@@ -4,6 +4,8 @@ extends "res://tests/virtual_player/t687_peak_probe.gd"
 
 
 func _lianyu_state(id: int) -> XState:
+	if OS.get_cmdline_user_args().has("--fix"):  # 试补偿：读表之后乘一次
+		load("res://tests/virtual_player/t867_modes.gd").apply_fix()
 	var s := super._lianyu_state(id)
 	if id != 147:
 		return s

@@ -117,6 +117,14 @@ const WEAPONS := {95: "katana", 122: "katana", 163: "fist", 167: "staff", 1: "sw
 	171: "sword", 179: "sword", 180: "staff", 153: "staff", 78: "staff", 99: "staff", 124: "staff", 2: "staff", 100: "staff", 127: "staff"}
 
 
+func _wpn(s: XState) -> Dictionary:
+	var o := {}
+	for a in s.members():
+		var e = a.equips[0]
+		o[str(a.actor_id)] = e.get("id", 0) if e is Dictionary else 0
+	return o
+
+
 func _load_done() -> void:
 	if out_path == "" or not FileAccess.file_exists(out_path):
 		return
@@ -161,6 +169,9 @@ func _run() -> void:
 				var stat := {}
 				for a in s.members():
 					stat[str(a.actor_id)] = [roundi(a.mhp), roundi(a.param(2)), roundi(a.param(4)), roundi(a.param(6))]
+				if sd == seeds[0]:
+					for a in s.members():
+						print("T867_GEAR|%s|%d|%s" % [key, int(a.actor_id), "、".join(PackedStringArray(a.equips.map(func(x): return str(x.get("name", x)) if x is Dictionary else (str(x.name) if x is Object and "name" in x else str(x)))))])
 				var L := Bench.new()
 				L.focus = int(c.focus)
 				var t1 := Time.get_ticks_msec()
@@ -171,7 +182,7 @@ func _run() -> void:
 				var row := {"key": key, "mode": mode, "case": c.case, "floor": fl, "seed": sd, "won": r.won, "lost": r.get("lost", false),
 					"turns": r.turns, "aborted": r.get("aborted", ""), "err": r.get("error", ""), "hp0": r.get("enemy_hp0", 0), "left": r.get("enemy_hp_left_pct", 0), "deaths": r.deaths,
 					"focus_dpt": roundi(float(L.dmg.get(int(c.focus), 0.0)) / turns), "team_dpt": roundi(team / turns),
-					"dmg": L.dmg, "trace": L.trace, "acts": L.acts, "casts": L.casts, "stat": stat, "ms": [t1 - t0, Time.get_ticks_msec() - t1]}
+					"dmg": L.dmg, "trace": L.trace, "acts": L.acts, "casts": L.casts, "stat": stat, "wpn": _wpn(s), "ms": [t1 - t0, Time.get_ticks_msec() - t1]}
 				if out_path != "":
 					var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
 					f.seek_end()

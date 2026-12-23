@@ -1,0 +1,27 @@
+x_w_zhige_a1_18	首领/w_zhige_a1_18	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=w_zhige	--actors=1,18	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_w_zhige_a171_179	首领/w_zhige_a171_179	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=w_zhige	--actors=171,179	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_w_zhanfeng_a1_18	首领/w_zhanfeng_a1_18	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=w_zhanfeng	--actors=1,18	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_w_zhanfeng_a171_179	首领/w_zhanfeng_a171_179	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=w_zhanfeng	--actors=171,179	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_w_other_a1_18	首领/w_other_a1_18	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=w_other	--actors=1,18	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_w_other_a171_179	首领/w_other_a171_179	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=w_other	--actors=171,179	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_now_a163_172	首领/now_a163_172	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=now	--actors=163,172	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_old_a163_172	首领/old_a163_172	old	res://tests/virtual_player/t867_boss_bench.tscn	--mode=old	--actors=163,172	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_act_a163_172	首领/act_a163_172	act	res://tests/virtual_player/t867_boss_bench.tscn	--mode=act	--actors=163,172	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_now_a151_98	首领/now_a151_98	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=now	--actors=151,98	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_old_a151_98	首领/old_a151_98	old	res://tests/virtual_player/t867_boss_bench.tscn	--mode=old	--actors=151,98	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_act_a151_98	首领/act_a151_98	act	res://tests/virtual_player/t867_boss_bench.tscn	--mode=act	--actors=151,98	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_now_a51_164	首领/now_a51_164	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=now	--actors=51,164	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_old_a51_164	首领/old_a51_164	old	res://tests/virtual_player/t867_boss_bench.tscn	--mode=old	--actors=51,164	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_act_a51_164	首领/act_a51_164	act	res://tests/virtual_player/t867_boss_bench.tscn	--mode=act	--actors=51,164	--floors=28,31,36	--seeds=1-5	--max-turns=8	--out={OUT}.jsonl
+x_fix_a150	首领/fix_a150	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=fix	--actors=150	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_fix_a163_172	首领/fix_a163_172	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=fix	--actors=163,172	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+x_pkfix1	峰值补/s1	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix2	峰值补/s2	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix3	峰值补/s3	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix4	峰值补/s4	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=4	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix5	峰值补/s5	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=5	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix6	峰值补/s6	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=6	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix7	峰值补/s7	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=7	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix8	峰值补/s8	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=8	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix9	峰值补/s9	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=9	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix
+x_pkfix10	峰值补/s10	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,172	--book-build=lianyu	--noisy	--seed=10	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix

@@ -4,9 +4,9 @@ import json, os, pathlib, re, subprocess, sys, time
 H = pathlib.Path(__file__).resolve().parent
 R = H.parents[4] / '03_再刷重制_Godot'
 P = {'now': R / '01_Godot工程', 'old': pathlib.Path('/tmp/t867/old'), 'act': pathlib.Path('/tmp/t867/act')}
-J = {j[0]: j for j in (l.rstrip('\n').split('\t') for l in open(H / 'jobs.txt') if l.strip())}
+J = {j[0]: j for j in (l.rstrip('\n').split('\t') for t in ('jobs.txt', 'jobs_补.txt') for l in open(H / t) if l.strip())}
 def cost(j):  # 粗估分钟，只用来分片
-    if 'boss' not in j[3]: return 8 if j[0].startswith('pk') else 12
+    if 'boss' not in j[3]: return 8 if j[0].startswith('pk') else 2 if j[0].startswith('x_') else 12
     if j[0].startswith('smoke'): return 1
     a = {x.split('=')[0]: x.split('=')[1] for x in j[4:] if '=' in x}
     n = len(a.get('--actors', a.get('--teams', '')).split(',')) * (int(a['--seeds'][-1]))
@@ -15,8 +15,8 @@ def plan(kind):
     if kind == '试':
         g = [('now', ['pk1o0', 'pk1o1']), ('all', ['smoke_act', 'smoke_armor', 'smoke_old'])]
     else:
-        left = [j for n, j in J.items() if not n.startswith('smoke')]
-        g, tot = [], sum(map(cost, left)); per = tot / 20
+        left = [j for n, j in J.items() if not n.startswith('smoke') and n.startswith('x_') == (kind == '补')]
+        g, tot = [], sum(map(cost, left)); per = tot / (12 if kind == '补' else 20)
         for pr in ('now', 'old', 'act'):
             js = sorted((j for j in left if j[2] == pr), key=cost, reverse=True)
             k = max(1, round(sum(map(cost, js)) / per)); b = [[0, []] for _ in range(k)]
