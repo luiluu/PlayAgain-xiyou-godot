@@ -1283,6 +1283,9 @@ static func _planned_hits(a: XActor, skill: Dictionary) -> int:
 	var rand_hits := (scope - 2) if scope in [4, 5, 6] else 1
 	var per := _seq_action_effects(skill)
 	var extra := maxi(0, floori(XTianqiAttackLine.attack_add(a, skill))) if a.is_attack(skill) else 0
+	var whole := XTianqiAttackLine.set_hits(a, skill)
+	if whole > 1:
+		return (1 + extra) * whole * rand_hits * per * _wrap_hits_mult(a, skill)
 	return (rep + extra) * rand_hits * per * _wrap_hits_mult(a, skill)
 
 
