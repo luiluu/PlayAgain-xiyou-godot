@@ -2,7 +2,7 @@
 
 - 车道／工作者：cc（claude-sonnet-5-6＋medium）
 - 基线：batch/qifeng-1223a（6d85c02c1）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -50,9 +50,14 @@
 - `xiyou_tianqi_ma_spar` 46/46（打满 10 回合停、总伤害与逐行之和一致、状态与成就不变、不写盘、熟练不记、中途逃跑、全员倒下、地图里取消与切磋、西游档不受影响）。
 - `xiyou_floor_reach004` 207/207（原版马老师敌群 662 路径照旧）。
 - `语法检查.py` 1545 个 .gd，0 问题；`发行空壳.py check` 退出码 0（特例加 1 条 `XTianqiMaSpar.result_message`）。
-- 云端选测：待填。
+- 云端选测（提交 670a13592，955 场景）：954 过、1 败，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51320429746
+  - 败的是 `xiyou_tianqi_medal_sure` 的 `extra_first_kill_1001`（55/56）。把本单改过的 8 个文件换回基线 6d85c02c1 在本机跑，同一条照样失败，是基线原有问题，本单没修，请总装派给对应的线。
 
 ## 截图
 
 - `截图/T880_对话.png`
 - `截图/T880_结算.png`
+
+## 本分支提交
+
+- 670a13592 实现、专项、截图、交付单
