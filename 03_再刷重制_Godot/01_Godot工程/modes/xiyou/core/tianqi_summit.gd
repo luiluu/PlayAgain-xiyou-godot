@@ -347,18 +347,26 @@ static func run_rechallenge(host, s: XState) -> bool:
 ## 再挑战一层（34～36）；大厅牢妲在天启篇的菜单（XTianqiTrim.run_laoda）也走这里
 static func rechallenge(host, s: XState, n: int) -> void:
 	var line := XTianqi.line_of(s)
+	await _fight_rechallenge(host, s, n, line)
+	_rechallenge = 0  # 这一场没开成时不留给下一场
+
+
+static func _fight_rechallenge(host, s: XState, n: int, line: String) -> void:
 	match n:
 		34:
+			_rechallenge = n
 			var r34 := await fight_hongjun(host, s)
 			await XTianqiRewards.after_hongjun(host, s, r34, "rechallenge34")  # 天启篇奖励：终焉核
 		35:
 			if XTianqiHorsemen.prepare(line, s, "shadow"):
+				_rechallenge = n
 				var r35: int = await host.start_battle(int(data().shell_troop), false, true)
 				await XTianqiRewards.after_shadow(host, s, line, r35, "rechallenge35")  # 天启篇奖励：终焉核（遗物只首次）
 			else:
 				await say(host, "not_ready")
 		36:
 			if XTianqiHorsemen.prepare(line, s, "body"):
+				_rechallenge = n
 				var r36: int = await host.start_battle(int(data().shell_troop), false, true)
 				await XTianqiRewards.after_final(host, s, line, r36, "rechallenge36")  # 天启篇奖励：终焉试炼只给终焉核
 			else:
@@ -390,12 +398,19 @@ static func pending() -> String:
 static var _last := ""
 
 
+## 下一场是 34～36 层再挑战（层号，0＝不是）；setup 取走，记在这一场的 tianqi_rechallenge 上，绝世掉落（XTianqiDrop.epic_here）认它
+static var _rechallenge := 0
+
+
 static func last_was_hongjun() -> bool:
 	return _last == "hongjun"
 
 
 ## BattleLogic.setup：敌群成员建完后调。prepare 过就把鸿蒙老祖那只换成鸿钧（名字、能力值 × rate；外观、行动、难度倍率、霸体照旧）
 static func setup(logic, s: XState) -> void:
+	if _rechallenge > 0 and allowed(s):
+		logic.set_meta("tianqi_rechallenge", _rechallenge)
+	_rechallenge = 0
 	var key := _pending
 	_pending = ""
 	_last = key

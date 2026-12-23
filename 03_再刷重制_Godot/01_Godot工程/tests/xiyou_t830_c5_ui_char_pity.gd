@@ -525,8 +525,9 @@ func _fx() -> void:
 	var four := on.keys().filter(func(k): return on[k] == 4)
 	four.sort()
 	_check("fx_tier4_three", four == ["armor:4486", "armor:4536", "armor:4538"], four)
-	_check("fx_tier3_myth", [on["weapon:2003"], on["armor:4279"]] == [3, 3], [on["weapon:2003"], on["armor:4279"]])
-	_check("fx_tier2_rare", ["armor:4483", "armor:7997", "armor:7998", "weapon:4002", "armor:4521", "weapon:467", "weapon:1819", "item:2903", "item:2935", "item:2937", "item:2944"].all(func(k): return on[k] == 2))
+	# 神话收藏：原来两件，D492 的四件跟着升到第 3 档（T834 合批）
+	_check("fx_tier3_myth", ["weapon:2003", "armor:4279", "weapon:2011", "armor:4483", "armor:7997", "armor:7998"].all(func(k): return on[k] == 3))
+	_check("fx_tier2_rare", ["weapon:4002", "armor:4521", "weapon:467", "weapon:1819", "item:2903", "item:2935", "item:2937", "item:2944"].all(func(k): return on[k] == 2))
 	_check("fx_tier1_random_boss", ["weapon:1829", "armor:4285", "weapon:1856", "armor:4332"].all(func(k): return on[k] == 1))
 	# 全部不朽逐件：点名的按名单，没点名的一律第 1 档（带 <dh:N> 的也是）
 	var off := []
