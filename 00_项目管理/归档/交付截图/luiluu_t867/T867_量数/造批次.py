@@ -19,7 +19,7 @@ def boss(mode, seeds, turns, floors='28,31,36', solo=SOLO, teams=range(6), n=2):
     solo, teams = list(solo), list(teams)
     for i in range(0, len(solo), n):
         a = ','.join(map(str, solo[i:i + n]))
-        L.append([f'b_{mode}_a{a}', f'首领/{mode}_a{a.replace(",", "_")}', proj, B, f'--mode={mode}', f'--actors={a}', f'--floors={floors}', f'--seeds={seeds}', f'--max-turns={turns}', '--out={OUT}.jsonl'])
+        L.append([f'b_{mode}_a{a.replace(",", "_")}', f'首领/{mode}_a{a.replace(",", "_")}', proj, B, f'--mode={mode}', f'--actors={a}', f'--floors={floors}', f'--seeds={seeds}', f'--max-turns={turns}', '--out={OUT}.jsonl'])
     for i in teams:
         L.append([f'b_{mode}_t{i}', f'首领/{mode}_t{i}', proj, B, f'--mode={mode}', f'--teams={i}', f'--floors={floors}', f'--seeds={seeds}', f'--max-turns={turns}', '--out={OUT}.jsonl'])
 for m in ('act', 'armor'):  # 冒烟
