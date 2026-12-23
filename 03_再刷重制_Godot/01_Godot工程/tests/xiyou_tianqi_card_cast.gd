@@ -551,7 +551,7 @@ func _gear_bad() -> Array:
 					seen[1] += 1
 					if not names.has(m.get_string(1)):
 						bad.append("%s%d %s 套装写 %s 实际 %s" % [t[0], i, raw.name, m.get_string(1), names.keys()])
-	_check("gear_seen", seen[0] > 500 and seen[1] > 100, seen) if XTianqi.active() and XTianqiBase.TUNE_T865 else null
+	_check("gear_seen", seen[0] > 500 and seen[1] > 100, seen) if XTianqi.active(XState.current) and XTianqiBase.TUNE_T865 else null
 	return bad
 
 
