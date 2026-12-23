@@ -785,7 +785,8 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
 		if fold != "":
 			sp = sp.duplicate()
-			sp.state_note = str(sp.state_note) + "；" + fold
+			var sn0 := str(sp.state_note)
+			sp.state_note = sn0.replace("（最多", "（%s，最多" % fold) if sn0.contains("（最多") else sn0 + "；" + fold
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）

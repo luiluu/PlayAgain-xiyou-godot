@@ -123,6 +123,35 @@ func _force_cut_checks() -> void:
 	_check("cut_piano_grows", ks.size() >= 3 and range(1, ks.size()).all(func(i): return sums[9967][ks[i]] > sums[9967][ks[i - 1]]), sums[9967])
 	for id in [9954, 9956, 9959, 9960, 9963]:
 		_check("cut_manual_%d" % id, not _cast_events(snap, id, true, 5).own.is_empty() and _cast_events(snap, id, true, 5).own == _cast_events(snap, id, false, 5).own)
+	# 1223c：连放中途暴击追加（状态脚本排的强制行动，走 take_forces）不打折，只有公共事件 339 排的打折
+	var mid := func(from_event: bool, on: bool) -> float:
+		XTianqiBase.TUNE_T870F = on
+		XTianqiSkills.reload_table()
+		var s2 := XState.from_dict(snap.duplicate(true))
+		XState._become_current(s2)
+		seed(5)
+		XEnemy.measure_hp_mult = 1e6
+		var lg := XBattleLogic.new()
+		lg.setup(2, s2, XBattleRandom.create(XRandomStream.hex64(5)))
+		var e = lg.alive(lg.enemies)[0]
+		lg.enemies = [e]
+		e.param_mark_dirty()
+		e.hp = e.mhp
+		XStateEffects.clear_queues()
+		lg.execute(s2.actor(149), XDB.rec("Skills", 9967), e, true)
+		lg._runner = XBattleCommonEvent.take(lg)
+		if lg._runner == null or int(lg._runner.get_meta("common_event", 0)) != 1683:
+			return -1.0
+		var hits := []
+		P._hits_skill(lg._force_action([1, 149, 9960, -1], null, from_event), e, hits)
+		XStateEffects.clear_queues()
+		lg.end_battle()
+		XEnemy.measure_hp_mult = 1.0
+		return hits.reduce(func(p, q): return p + q[1], 0.0)
+	var full: float = mid.call(true, false)
+	var crit_add: float = mid.call(false, true)
+	var by_event: float = mid.call(true, true)
+	_check("cut_only_event_339", full > 1000.0 and crit_add == full and absf(by_event / full - 0.28) < 0.002, [full, crit_add, by_event])
 	_check("cut_cleared", XTianqiSkills._force_cut.is_empty())
 	XTianqiBase.TUNE_T870F = true
 	XTianqiSkills.reload_table()
@@ -202,7 +231,7 @@ func _run() -> void:
 	_check("max_of_back", is_equal_approx(float(a.param(6)), agi0) and is_equal_approx(_f(a, e, 1232), m0[0]))
 	_check("max_of_card", str(XDB.rec("Skills", 1232).note).contains("折算：敏捷先乘2.4，再比高低"), str(XDB.rec("Skills", 1232).note).right(300))
 	_check("max_of_plain", not str(XDB.rec("Skills", 1177).note).contains("折算："))
-	_check("bone_note", str(XDB.rec("States", 502).note).contains("；幸运先乘3.3"), XDB.rec("States", 502).note)
+	_check("bone_note", str(XDB.rec("States", 502).note).contains("幸运×50%的伤害（幸运先乘3.3，最多3层）"), XDB.rec("States", 502).note)
 	_check("dot_atk_note", not str(XDB.rec("States", 106).note).contains("先乘"))
 	# 4. 单段上限、预算仍按卡面权重
 	var d73: Dictionary = XTianqiSkills.spec(9973).damage

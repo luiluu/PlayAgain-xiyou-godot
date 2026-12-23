@@ -2458,7 +2458,8 @@ func _page_meets(page: Dictionary, turn_end: bool) -> bool:
 ## 339 [敌我(0 敌人/1 角色), 敌人序号（<0 全体）或角色 ID, 技能, 目标(-2 上次目标、-1 随机、≥0 序号)]：
 ## 不在阵亡状态的才行动（Game_Interpreter.command339）；Game_Battler.forceAction 不检查能否使用（Game_Action._forcing），
 ## 行动后 onAllActionsEnd（行动结束的状态回合）；OTB 不计入本回合行动次数。
-func _force_action(p: Array, first_subject: XBattler) -> Array:
+## from_event：公共事件、敌群事件的 339 指令排出来的才是 true；状态脚本、暴击追加排进来的（take_forces）是 false
+func _force_action(p: Array, first_subject: XBattler, from_event := false) -> Array:
 	var users := []
 	if int(p[0]) == 0:
 		if int(p[1]) < 0:
@@ -2481,7 +2482,8 @@ func _force_action(p: Array, first_subject: XBattler) -> Array:
 	for u in users:
 		if u.is_dead() or skill.is_empty() or not XTianqiOldSkills.force_ok(self, u, int(p[2])):
 			continue
-		XTianqiSkills.force_cut_begin(self, u, int(p[2]))  # T870：祈求者连放牌带出来的招打折；西游档不进
+		if from_event:
+			XTianqiSkills.force_cut_begin(self, u, int(p[2]))  # T870：祈求者连放牌带出来的招打折；连放中途暴击追加的不打折；西游档不进
 		logs.append_array(_forced_run(u, skill, _forced_target(u, skill, int(p[3])), first_subject))
 		XTianqiSkills.force_cut_end()
 	return logs
