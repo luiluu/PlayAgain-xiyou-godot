@@ -35,6 +35,8 @@ func _run() -> void:
 			if not only.is_empty() and not only.has(aid):
 				continue
 			for arm in ["没学", "学了", "全拿满"]:
+				if OS.get_cmdline_user_args().has("--team-only") and arm != "全拿满":
+					continue
 				_arm = arm
 				for sd in bench_seeds:
 					_reset_crown_file(tmp_crown)
