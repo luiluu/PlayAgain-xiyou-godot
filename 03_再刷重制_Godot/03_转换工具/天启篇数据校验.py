@@ -5054,7 +5054,7 @@ def check_trumpet(_args) -> bool:
 
 
 WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast',), 'invite': ('throw', 'cast', 'cnt_skill'), 'ward': ('cast', 'guard_skill')}
-WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct'), 'ward': ('pct',)}
+WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct', 'owe_pct'), 'ward': ('pct',)}
 WEAK_PROJ_KEYS = {'stat_swap', 'mult_pct', 'scope', 'header', 'text', 'line'}
 
 
