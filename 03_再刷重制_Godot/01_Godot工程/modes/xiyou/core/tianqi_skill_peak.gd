@@ -358,6 +358,18 @@ static func cost_rate(a, skill: Dictionary) -> float:
 	return 1.0 - cut
 
 
+## 功能招 13 级比 12 级多省的那一档（界面用，不看现在几级）；拿了绵长、冷却的和没有消耗的是 0。规则同上面 cost_rate
+static func top_saving(a, skill: Dictionary) -> float:
+	if not ENABLED or not support_on() or not a is XActor or skill.is_empty() or XTianqiSkillLevel.type_of(a, int(skill.id)) != FUNCTION:
+		return 0.0
+	if conf().extend.has(str(int(skill.id))) or conf().cooldown.has(str(int(skill.id))):
+		return 0.0
+	var nc := XBattleLogic.note_costs(skill)
+	var paid := skill.has("mpCostCurrentRate") or (not nc.has("mpCost") and int(skill.get("mpCost", 0)) > 0) or (not nc.has("tpCost") and int(skill.get("tpCost", 0)) > 0) \
+		or ["mpCost", "mpCostPer", "tpCost", "tpCostPer", "hpCost", "hpCostPer"].any(func(k): return float(nc.get(k, 0.0)) > 0.0)
+	return float(conf().function_cost_step) if paid else 0.0
+
+
 ## 没有消耗的功能招；放完不占行动的不算（不然能一直切着回 TP）
 static func _free(logic, u, skill: Dictionary) -> bool:
 	if bool(XTianqiSkills.spec(int(skill.id)).get("free_action", false)) or skill.has("mpCostCurrentRate"):

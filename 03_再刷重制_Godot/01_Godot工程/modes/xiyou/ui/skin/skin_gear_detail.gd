@@ -343,7 +343,14 @@ func _draw_body() -> void:
 				for li in ep.size():
 					if y + elh >= 0 and y <= body.size.y:
 						var erg := ep[li]
-						XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), etext.substr(erg.x, erg.y - erg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
+						var part := etext.substr(erg.x, erg.y - erg.x)
+						var ex := 0.0
+						var epre := str(er.spans[0][0]) if li == 0 and not (er.get("spans", []) as Array).is_empty() else ""   # T886：「极限·」单独上金色
+						if epre != "" and part.begins_with(epre):
+							XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), epre, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.spans[0][1])
+							ex = font.get_string_size(epre, HORIZONTAL_ALIGNMENT_LEFT, -1, efs).x
+							part = part.substr(epre.length())
+						XUiSkin.ds(body, font, Vector2(ex, y + efs * 1.15), part, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
 					y += elh
 	else:
 		var fs := XUiSkin.FS_AUX_MAX

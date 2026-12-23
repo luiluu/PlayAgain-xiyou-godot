@@ -113,6 +113,7 @@ func _run() -> void:
 	_table()
 	_effects()
 	_gear()
+	_prefix()
 	_toast()
 	_list()
 	_west()
@@ -140,6 +141,7 @@ func _silent(tag: String, s: XState) -> void:
 	var without := _card(a, BURST)
 	Text.SHOW = true
 	s.set_variable(20, 11)
+	_check(tag + "_prefix", Text.prefix(a, BURST) == "" and Text.log_name(a, XDB.rec("Skills", BURST)) == "绿光普照")
 	_check(tag, _lines(a, BURST).is_empty() and _spans(a, BURST) == "" and with == without and Text.changes(a, a).is_empty()
 		and not Text.idle(a, gear("x", [entry(3, 506)])) and Text._risen.is_empty() and Text.hall_toast(4) == "")
 
@@ -182,10 +184,10 @@ func _levels() -> void:
 	_check("not_full_gear", _lines(a, BURST)[0] == "7 / 13 级　5 +2" and _spans(a, BURST) == "7 级|5 +2", _lines(a, BURST))
 	s.set_variable(20, 30)
 	learn(a, BURST, 10)
-	_check("twelve", _lines(a, BURST) == ["12 / 13 级　10 +2", "13 级　余势　下次凡技或普攻伤害 +40%"], _lines(a, BURST))
+	_check("twelve", _lines(a, BURST) == ["12 / 13 级　10 +2", "极限效果：下次凡技或普攻伤害 +40%"], _lines(a, BURST))
 	_check("twelve_row", _spans(a, BURST) == "12 级|10 +2", _spans(a, BURST))
 	wear(a, 4, BURST)
-	_check("over", _lines(a, BURST) == ["13 / 13 级　10 +4", "余势　下次凡技或普攻伤害 +40%"], _lines(a, BURST))
+	_check("over", _lines(a, BURST) == ["13 / 13 级　10 +4", "极限效果：下次凡技或普攻伤害 +40%"], _lines(a, BURST))
 	var card := XHelpCard.skin_card_data(_card(a, BURST), XDB.rec("Skills", BURST))
 	var first: Dictionary = card.sections.filter(func(x): return x.tag == "level")[0].rows[0]
 	_check("over_dim", "".join(PackedStringArray(first.spans.map(func(x): return x[0]))) == first.text and first.spans[1] == ["+4", Color(Text.ROW_DIM)]
@@ -281,14 +283,14 @@ func _table() -> void:
 
 func _effects() -> void:
 	var s := state(30)
-	var want := {[2, 504]: "余势　下次凡技或普攻伤害 +40%", [4, 3517]: "余势　下次凡技或普攻伤害 +80%", [2, 161]: "孤敌　场上只剩一个敌人时，此招伤害 +10%",
-		[3, 312]: "破绽先手　每次施放，第一段伤害 +30%", [2, 102]: "熟手　本场每施放一次，此招伤害 +2%，最多 +10%",
-		[56, 2089]: "盈护　溢出的治疗化为护盾，最多为目标生命上限的 8%", [56, 2095]: "绵长　增益多持续 1 回合", [2, 313]: ""}
+	var want := {[2, 504]: "下次凡技或普攻伤害 +40%", [4, 3517]: "下次凡技或普攻伤害 +80%", [2, 161]: "场上只剩一个敌人时，此技能伤害 +10%",
+		[3, 312]: "每次施放，第一段伤害 +30%", [2, 102]: "本场每施放一次，此技能伤害 +2%，最多 +10%",
+		[56, 2089]: "溢出的治疗化为护盾，最多为目标生命上限的 8%", [56, 2095]: "增益多持续 1 回合", [2, 313]: ""}
 	for k in want:
-		var got := Text.effect_text(s.actor(k[0]), k[1])
+		var got := Text.effect(s.actor(k[0]), k[1])
 		_check("effect_%d" % k[1], got == want[k], got)
 	XTianqiSkillPeak.EFFECTS = false
-	_check("effect_switch", Text.effect_text(s.actor(GREEN), BURST) == "")
+	_check("effect_switch", Text.effect(s.actor(GREEN), BURST) == "")
 	XTianqiSkillPeak.EFFECTS = true
 	# 治疗、复活、消耗行跟着战斗的倍率
 	var h := s.actor(56)
@@ -326,15 +328,62 @@ func _gear() -> void:
 	_check("dressed", at.size() == 3 and XSkillMastery.actual(a, BURST) == 13, at)
 	var temp := XEquipment.preview(a, at[0], null)
 	var ch := Text.changes(a, temp)
-	_check("preview", ch.size() == 1 and ch[0].before == 13 and ch[0].after == 12 and ch[0].lost == "余势", ch)
-	_check("preview_rows", Text.change_rows(a, temp).map(func(r): return r.text) == ["绿光普照 13 → 12 级 ▼", "失去余势"], Text.change_rows(a, temp))
-	_check("preview_back", Text.change_rows(temp, a).map(func(r): return r.text) == ["绿光普照 12 → 13 级 ▲", "获得余势"])
+	_check("preview", ch.size() == 1 and ch[0].before == 13 and ch[0].after == 12 and ch[0].lost and ch[0].prefix == "", ch)
+	_check("preview_rows", Text.change_rows(a, temp).map(func(r): return r.text) == ["绿光普照 13 → 12 级 ▼", "失去极限"], Text.change_rows(a, temp))
+	_check("preview_back", Text.change_rows(temp, a).map(func(r): return r.text) == ["极限·绿光普照 12 → 13 级 ▲", "达到极限"])
 	a.equips[at[0]] = null
 	a.param_mark_dirty()
 	_check("preview_real", XSkillMastery.actual(a, BURST) == ch[0].after)
 	at = dress(s, a, 4, BURST)
 	_check("preview_spare", Text.changes(a, XEquipment.preview(a, at[0], null)).is_empty())
 	_check("preview_keeps_trained", XSkillMastery.level(a, BURST) == 10)
+
+
+func _prefix() -> void:
+	var s := state(30)
+	var a := s.actor(GREEN)
+	learn(a, BURST, 10)
+	var rec := XDB.rec("Skills", BURST)
+	wear(a, 2, BURST)
+	_check("twelve_no_prefix", Text.prefix(a, BURST) == "" and Text.log_name(a, rec) == "绿光普照")
+	wear(a, 3, BURST)
+	_check("prefix", Text.prefix(a, BURST) == "极限·" and Text.log_name(a, rec) == "\\c[14]极限·\\c[0]绿光普照" and str(rec.name) == "绿光普照", Text.log_name(a, rec))
+	_check("prefix_enemy", Text.log_name(null, rec) == "绿光普照" and Text.log_name(s.actor(3), rec) == "绿光普照")
+	var b := XBattleScene.new()
+	b.logic.setup(3, s, XBattleRandom.create("0000000000000176"))
+	var row := b._list_entry(a, rec, false)
+	_check("battle_row", str(row.get("prefix", "")) + str(row.text) == "极限·绿光普照", row)
+	b.free()
+	wear(a, 3, 161)
+	learn(a, 161, 10)
+	_check("prefix_dot", Text.prefix(a, 161) == "极限 " and Text.prefix(a, BURST) == "", Text.prefix(a, 161))
+	# 没有单独新效果的：复活不写；要花消耗的功能招照实写再省一档，写的和战斗真省的一样；奈叶也加前缀
+	var h := s.actor(56)
+	learn(h, 2093, 10)
+	wear(h, 3, 2093)
+	_check("revive_prefix", Text.prefix(h, 2093) == "极限·" and _lines(h, 2093).size() == 1, _lines(h, 2093))
+	var said := []
+	var wrong := []
+	for k in XTianqiSkillLevel._groups:
+		var u := s.actor(int(k))
+		if u == null:
+			continue
+		for g in XTianqiSkillLevel._groups[k].values():
+			var id := int(g.root)
+			var sk := XDB.rec("Skills", id)
+			if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(id) <= 0 or not Text.effect(u, id).begins_with("消耗"):
+				continue
+			learn(u, id, 10)
+			wear(u, 2, id)
+			var c12 := XTianqiSkillPeak.cost_rate(u, sk)
+			wear(u, 3, id)
+			said.append(id)
+			if Text.effect(u, id) != "消耗再减 10%" or not is_equal_approx(c12 - XTianqiSkillPeak.cost_rate(u, sk), 0.1):
+				wrong.append([k, id, c12])
+	_check("saving_same_as_battle", said.size() > 5 and wrong.is_empty(), [said.size(), wrong.slice(0, 8)])
+	var f := XUiSkin.font("body")
+	var fit := XSkinList.fit_prefixed(f, "极限·", "医疗模式(点击切换为作战模式)", 120.0, 20, 15)
+	_check("name_cut_first", str(fit[0]).ends_with("…") and float(fit[2]) > 20.0 and float(fit[2]) + f.get_string_size(str(fit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(fit[1])).x <= 121.0, fit)
 
 
 func _toast() -> void:

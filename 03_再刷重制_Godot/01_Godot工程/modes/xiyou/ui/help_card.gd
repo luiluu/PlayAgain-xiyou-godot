@@ -75,6 +75,7 @@ static var KEEP_GAP_ROWS := true
 static var scene_actor = null
 ## T590：说明卡上的消耗按谁算（XSkillHelpFix）；只在技能页、战斗、遗忘页出卡时设，别处为 null（scene_actor 离开场景不清，不能直接用）
 static var cost_actor = null
+var _title_prefix := ""   # T886：看着的人这个技能到了 13 级，牌名前的「极限·」
 ## T590：战斗里出卡时的当前战斗（本场的消耗加费只认这个实例）；战斗外为 null
 static var cost_logic: XBattleLogic = null
 ## characterHelpView 的 listCosts（chars-gaps2）：原版 SceneManager._scene 是 Scene_Battle 或 Scene_Skill 时为真，技能列表里已经显示消耗，
@@ -1575,6 +1576,9 @@ func show_for(obj, kind := "", with_extras := true) -> void:
 	var battle := _battle_scene()
 	cost_logic = battle.logic if battle != null else null
 	rows = content(obj, kind, skill_copy, note_width(obj, card_width) - PAD * 2)
+	_title_prefix = XTianqiSkillText.prefix(cost_actor, int(obj.get("id", 0)), str(obj.get("name", ""))) if obj.has("stypeId") else ""   # T886
+	if _title_prefix != "" and not sectioned() and not rows.is_empty():
+		rows[0][0] = _title_prefix + str(rows[0][0])
 	cost_actor = null
 	cost_logic = null
 	quality = _quality(obj)
@@ -2059,7 +2063,7 @@ func _apply_sections(w: float) -> void:
 		skin_card.floating_s3 = true   # T360 F-11 返修：真实说明卡走这里画，浮层底改 S3 实底（detail_on() 关时照旧）
 		add_child(skin_card)
 	var d := skin_card_data(rows, _obj)
-	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0}, true)
+	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0, "title_prefix": _title_prefix}, true)
 	var bc := Color(XUiSkin.LINE, 0.38)
 	if robe_card:
 		bc = Color(XUiSkin.HP, 0.6)

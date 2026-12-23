@@ -21,6 +21,9 @@ const HALL_MAP := 4
 
 ## 「余势」里那一类招（type_of 的三种「常规」）叫什么（D512）：只写在这里，类别整套由 T893 做，到时接过去
 const NORMAL_NAME := "凡技"
+## 13 级的叫法和效果行的行首（D513）：都只写在这里
+const LIMIT := "极限"
+const EFFECT_HEAD := "极限效果："
 
 static var _risen := []  # [存档实例号, 新上限, 原上限]：打过守层者、还没回大厅
 
@@ -98,10 +101,10 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	var next := next_text(f)
 	if next != "":
 		out.append(_row(next))
-	var e := effect_text(a, id)
+	var e := effect(a, id)
 	if e != "":
 		var live: bool = f.level >= f.top
-		out.append(_row(e if live else "%d 级　%s" % [f.top, e], ROW_GOLD if live else ROW_DIM))
+		out.append(_row(EFFECT_HEAD + e, ROW_GOLD if live else ROW_DIM))
 	return out
 
 
@@ -120,33 +123,47 @@ static func _pct(v) -> String:
 	return XTianqiAffixText.num_text(snappedf(float(v) * 100.0, 0.01)) + "%"
 
 
-## 13 级新效果 [名, 说明]；这一招没有就返回空。数都从 skill_peak.json 来
-static func effect(a, skill_id: int) -> Array:
-	var k := XTianqiSkillPeak.effect_kind(a, skill_id)
+## 13 级新效果的一句话；这个技能没有就返回空。数都从 skill_peak.json 来
+static func effect(a, skill_id: int) -> String:
 	var c := XTianqiSkillPeak.conf()
-	match k:
+	match XTianqiSkillPeak.effect_kind(a, skill_id):
 		"carry":
-			return ["余势", "下次%s或普攻伤害 +%s" % [NORMAL_NAME, _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]]
+			return "下次%s或普攻伤害 +%s" % [NORMAL_NAME, _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
 		"lone_foe":
-			return ["孤敌", "场上只剩一个敌人时，此招伤害 +%s" % _pct(c.lone_foe)]
+			return "场上只剩一个敌人时，此技能伤害 +%s" % _pct(c.lone_foe)
 		"opener":
-			return ["破绽先手", "每次施放，第一段伤害 +%s" % _pct(c.opener)]
+			return "每次施放，第一段伤害 +%s" % _pct(c.opener)
 		"practice":
-			return ["熟手", "本场每施放一次，此招伤害 +%s，最多 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]]
+			return "本场每施放一次，此技能伤害 +%s，最多 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
 		"overheal":
-			return ["盈护", "溢出的治疗化为护盾，最多为目标生命上限的 %s" % _pct(c.overheal_shield)]
+			return "溢出的治疗化为护盾，最多为目标生命上限的 %s" % _pct(c.overheal_shield)
 		"extend":
-			return ["绵长", "增益多持续 %d 回合" % int(c.extend_turns)]
+			return "增益多持续 %d 回合" % int(c.extend_turns)
 		"pairs":
-			return ["", "多算 %d 对，不超过原有上限" % int(c.pairs[str(skill_id)])]
+			return "多算 %d 对，不超过原有上限" % int(c.pairs[str(skill_id)])
 		"cooldown":
-			return ["", "冷却缩短 %d 回合" % int(c.cooldown[str(skill_id)])]
-	return []
+			return "冷却缩短 %d 回合" % int(c.cooldown[str(skill_id)])
+	var save := XTianqiSkillPeak.top_saving(a, XDB.rec("Skills", skill_id))
+	return "消耗再减 %s" % _pct(save) if save > 0.0 else ""
 
 
-static func effect_text(a, skill_id: int) -> String:
-	var e := effect(a, skill_id)
-	return "" if e.is_empty() else (e[1] if e[0] == "" else "%s　%s" % e)
+# ---- 到了 13 级：技能名前的「极限·」（只在显示时加，数据里的名字不动） ----
+
+## 名字里已经有点的写「极限 」，不连着两个点；没到 13 级、不是我方角色返回空
+static func prefix(a, skill_id: int, name := "") -> String:
+	var f := info(a, skill_id)
+	if f.is_empty() or f.level < f.top:
+		return ""
+	if name == "":
+		name = str(XDB.rec("Skills", skill_id).get("name", ""))
+	return LIMIT + (" " if name.contains("·") or name.contains("•") else "·")
+
+
+## 战斗日志里的技能名（文字码上金色）；a＝出手的人
+static func log_name(a, skill: Dictionary) -> String:
+	var name := str(skill.get("name", ""))
+	var pre := prefix(a, int(skill.get("id", 0)), name) if skill.has("stypeId") else ""
+	return name if pre == "" else "\\c[14]%s\\c[0]%s" % [pre, name]
 
 
 # ---- 说明卡上的倍率：直接写成当前等级算好的 ----
@@ -285,7 +302,7 @@ static func learned(a, root: int) -> int:
 	return int(own[-1]) if not own.is_empty() else 0
 
 
-## 换上之后等级有变的招 [{name, before, after, lost, gained}]；temp＝换上后的角色
+## 换上之后等级有变的招 [{name, prefix, before, after, lost, gained}]；temp＝换上后的角色
 static func changes(a, temp) -> Array:
 	var out := []
 	if not on() or not a is XActor or not temp is XActor:
@@ -302,23 +319,24 @@ static func changes(a, temp) -> Array:
 		var y := info(temp, id)
 		if x.is_empty() or y.is_empty() or x.level == y.level:
 			continue
-		var e := effect(a, id)
-		var word: String = "" if e.is_empty() else (e[0] if e[0] != "" else "%d 级效果" % x.top)
-		out.append({"name": "普通攻击" if id == XTianqiSkillLevel.ATTACK else str(XDB.rec("Skills", id).get("name", "")), "before": x.level, "after": y.level,
-			"lost": word if x.level >= x.top and y.level < y.top else "", "gained": word if y.level >= y.top and x.level < x.top else ""})
+		var name := "普通攻击" if id == XTianqiSkillLevel.ATTACK else str(XDB.rec("Skills", id).get("name", ""))
+		out.append({"name": name, "prefix": prefix(temp, id, name), "before": x.level, "after": y.level,
+			"lost": x.level >= x.top and y.level < y.top, "gained": y.level >= y.top and x.level < x.top})
 	return out
 
 
-## 换装预览的几行 [{text, color}]
+## 换装预览的几行 [{text, color, spans}]；spans 第一段是金色的「极限·」（换上后到 13 级才有）
 static func change_rows(a, temp) -> Array:
 	var out := []
 	for c in changes(a, temp):
 		var up: bool = c.after > c.before
-		out.append({"text": "%s %d → %d 级 %s" % [c.name, c.before, c.after, "▲" if up else "▼"], "color": XUiSkin.UP if up else XUiSkin.DOWN})
-		if c.lost != "":
-			out.append({"text": "失去%s" % c.lost, "color": XUiSkin.DOWN})
-		elif c.gained != "":
-			out.append({"text": "获得%s" % c.gained, "color": XUiSkin.UP})
+		var col := XUiSkin.UP if up else XUiSkin.DOWN
+		var line := "%s %d → %d 级 %s" % [c.name, c.before, c.after, "▲" if up else "▼"]
+		out.append({"text": c.prefix + line, "color": col, "spans": [[c.prefix, XUiSkin.GOLD], [line, col]] if c.prefix != "" else []})
+		if c.lost:
+			out.append({"text": "失去" + LIMIT, "color": XUiSkin.DOWN})
+		elif c.gained:
+			out.append({"text": "达到" + LIMIT, "color": XUiSkin.UP})
 	return out
 
 

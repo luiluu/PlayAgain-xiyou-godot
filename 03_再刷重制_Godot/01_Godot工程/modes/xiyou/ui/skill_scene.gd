@@ -256,7 +256,7 @@ func _paint_list_now(c: XMVCanvas) -> void:
 		_paint_mastery_gauge(c, a, s, x, y, name_w, alpha)
 		if int(s.get("iconIndex", 0)) > 0:
 			c.icon(int(s.iconIndex), x + 2, y + 2, alpha)
-		c.text(str(s.name), x + 36, y, name_w - 36, "left", XQuality.list_color(s), XUI.FONT_SIZE, LH, alpha)
+		c.text(XTianqiSkillText.prefix(a, int(s.id), str(s.name)) + str(s.name), x + 36, y, name_w - 36, "left", XQuality.list_color(s), XUI.FONT_SIZE, LH, alpha)
 		_paint_mastery_level(c, a, s, x, y, alpha)
 		var dw := w
 		var costs := _costs(a, s)

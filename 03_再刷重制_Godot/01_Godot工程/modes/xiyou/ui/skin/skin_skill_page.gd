@@ -115,7 +115,7 @@ func _sync_now() -> void:
 		currencies = XTianqiSecrets.ui_gold_currency(XState.current) if XTianqiSecrets.is_secret_stype(st) else []
 		if top_layer != null:
 			top_layer.queue_redraw()
-	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", ""), r.get("sub_spans", [])])]
+	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", ""), r.get("sub_spans", []), r.get("prefix", "")])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(sc.index, 0, maxi(rows.size() - 1, 0)))
@@ -202,6 +202,7 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 		r.right_color = XUiSkin.DOWN if sealed else XUiSkin.GOLD
 	if XTianqiSkillText.on():   # T886：「12 级 10 +2」
 		r.sub_spans = XTianqiSkillText.row_spans(a, int(sk.get("id", 0)))
+		r.prefix = XTianqiSkillText.prefix(a, int(sk.get("id", 0)), r.text)
 		return r
 	var lv := a.skillMasteryLevelOf(int(sk.get("id", 0))) if int(sk.get("id", 0)) > 0 else 0
 	if lv > 0:
@@ -262,7 +263,7 @@ func _sync_card(a: XActor) -> void:
 	var split := XHelpCard.SECTIONS and soul.is_empty()
 	var sd := XHelpCard.skin_card_data(help, view) if split else {}
 	card.fold = split
-	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_color": name_color(sk),
+	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(a, int(sk.get("id", 0)), str(sk.get("name", ""))), "title_color": name_color(sk),
 		"subtitle": " · ".join(sub.filter(func(x): return str(x) != "")), "desc": sd.get("desc", ""), "sections": sd.sections if split else [{"title": "", "rows": rows}],
 		"buttons": _card_actions})
 	var scope := int(sk.get("scope", 0))
