@@ -328,7 +328,9 @@ def build():
             row = OrderedDict(root=root, name=base_name(sk[root]['name']), type=type_of(sk[root if root in forks else max(core)]), ids=g)
             row['type'] = ex['改型'].get(str(root), row['type'])
             mixed = {str(i): type_of(sk[i]) for i in core if type_of(sk[i]) != row['type']}
-            if mixed and str(root) not in ex['改型']:
+            if str(root) in ex['改型']:
+                mixed = {str(i): ex['按号改型'][str(i)] for i in core if str(i) in ex['按号改型']}
+            if mixed:
                 row['types'] = mixed
             if root in forks:
                 row['fork'] = True
