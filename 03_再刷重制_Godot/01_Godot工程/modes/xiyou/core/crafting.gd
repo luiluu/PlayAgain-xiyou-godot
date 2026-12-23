@@ -128,7 +128,7 @@ static func material_count(s: XState, m: Dictionary, r := {}) -> int:
 	if t == "item":
 		return s.item_count(int(m.id))
 	if t == "weapon" or t == "armor":
-		return s.gear_count(t, int(m.id))
+		return XGearSpend.count(s, t, int(m.id))  # T854：启封不数锁定、本命
 	return 0
 
 
@@ -136,7 +136,19 @@ static func has_materials(s: XState, r: Dictionary) -> bool:
 	for m in r.materials:
 		if material_count(s, m, r) < int(m.amount):
 			return false
-	return true
+	return XGearSpend.fits(s, r.materials)
+
+
+## 材料不够是因为锁着或是本命：说明（西游档、别的原因为 ""）
+static func kept_hint(s: XState, r: Dictionary) -> String:
+	if r.is_empty() or XGrowthForge.is_forge_recipe(int(r.id)):
+		return ""
+	for m in r.materials:
+		if str(m.type) in ["weapon", "armor"]:
+			var line := XGearSpend.hint(s, str(m.type), int(m.id), int(m.amount))
+			if line != "":
+				return line
+	return "" if XGearSpend.fits(s, r.materials) else "背包放不下材料上的宝珠，先腾出位置。"
 
 
 static func has_gold(s: XState, r: Dictionary) -> bool:
@@ -200,7 +212,7 @@ static func remove_materials(s: XState, r: Dictionary) -> void:
 		if t == "item":
 			s.gain_item(int(m.id), -int(m.amount))
 		elif t == "weapon" or t == "armor":
-			s.gain_gear(t, int(m.id), -mini(int(m.amount), s.gear_count(t, int(m.id))))
+			s.gain_gear(t, int(m.id), -mini(int(m.amount), XGearSpend.count(s, t, int(m.id))))
 	s.gain_gold(-int(r.goldCost))
 
 
@@ -209,6 +221,8 @@ static func remove_materials(s: XState, r: Dictionary) -> void:
 static func craft(s: XState, r: Dictionary, roll := -1.0) -> Dictionary:
 	if XGrowthForge.is_forge_recipe(int(r.id)):
 		return XGrowthForge.forge(s, int(r.id), XGrowthForge.forge_source)
+	if XGearSpend.on(s) and not has_materials(s, r):
+		return {}  # T854：连做几件时，前一件退回的宝珠把背包占满了，后面的不做
 	remove_materials(s, r)
 	var rate := success_rate(s, r)
 	if roll < 0.0:

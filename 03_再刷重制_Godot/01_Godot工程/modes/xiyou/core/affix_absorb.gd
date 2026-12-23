@@ -325,7 +325,7 @@ static func targets(s: XState, actor_id := 0) -> Array:
 static func materials(s: XState, target: Dictionary) -> Array:
 	target = real(target)
 	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon") + s.gear.filter(func(e): return str(e.get("kind", "")) == "armor")
-	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not _spirit_blocked(e) and not _stocking_material_blocked(e) and not extra_affixes(e).is_empty())
+	return list.filter(func(e): return not is_same(e, target) and not locked(e) and XGearSpend.kept(s, e) == "" and not _spirit_blocked(e) and not _stocking_material_blocked(e) and not extra_affixes(e).is_empty())
 
 
 ## 灵影禁当材料与红袜子开关无关（T803 R1 P2-2）：STOCKING 只回退红袜子目标与入口，不放开灵影
@@ -351,6 +351,8 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 		return "请先持有当前开放的专武。"
 	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material):
 		return "请选择背包中未锁定、未装备的材料。"
+	if XGearSpend.refuse(s, material) != "":
+		return XGearSpend.refuse(s, material) + "。"
 	if _worn(s, material):
 		return "材料正在装备中，请先卸下。"
 	if _spirit_blocked(material):
@@ -381,7 +383,7 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	var err := ""
 	if is_same(view(target, s), target):
 		err = "特效解析失败。"
-	elif not s.lose_gear(material) or _in_bag(s, material):
+	elif not XGearSpend.take(s, [material]) or _in_bag(s, material):
 		err = "材料消耗失败。"
 	if err != "":
 		if had:

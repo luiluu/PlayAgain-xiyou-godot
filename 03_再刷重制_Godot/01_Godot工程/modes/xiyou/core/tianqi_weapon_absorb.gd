@@ -66,7 +66,7 @@ static func targets(s: XState) -> Array:
 
 
 static func is_material(s: XState, target: Dictionary, item: Dictionary) -> bool:
-	return not is_same(item, target) and XAlienation._has(s.gear, item) and not XAlienation.locked(item) and not XAlienation.bound(s, item) \
+	return not is_same(item, target) and XAlienation._has(s.gear, item) and not XAlienation.locked(item) and not XAlienation.bound(s, item) and XGearSpend.kept(s, item) == "" \
 		and XTianqiAffixRoll.slot_key(item) in ["weapon", "offhand"] and not entries(item).is_empty()
 
 
@@ -93,6 +93,8 @@ static func error_of(s: XState, target: Dictionary, slot: int, material: Diction
 	var err := slot_error(target, slot)
 	if err != "":
 		return err
+	if XGearSpend.kept(s, material) in ["本命", "放不下"]:
+		return XGearSpend.refuse(s, material)
 	if not is_material(s, target, material):
 		return "材料要背包里未装备、未锁定的武器或副手"
 	var theirs := entries(material)
@@ -142,7 +144,7 @@ static func absorb(s: XState, target: Dictionary, slot: int, material: Dictionar
 	var price := price_of(s, e)
 	if int(s.gold) < price:
 		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
-	if not s.lose_gear(material) or XAlienation._has(s.gear, material):
+	if not XGearSpend.take(s, [material]) or XAlienation._has(s.gear, material):
 		return {"error": "材料消耗失败"}
 	s.gain_gold(-price)
 	e["tier"] = entry_tier(e)

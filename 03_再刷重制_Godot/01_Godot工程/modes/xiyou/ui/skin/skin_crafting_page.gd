@@ -265,6 +265,9 @@ func recipe_card(r: Dictionary) -> Dictionary:
 			"right_color": XUiSkin.TEXT if enough else XUiSkin.DOWN, "color": XUiSkin.TEXT if enough else XUiSkin.DOWN})
 	if not mats.is_empty():
 		secs.append({"title": "材料", "lines": mats})
+	var kept := XCrafting.kept_hint(s, r)
+	if kept != "":
+		secs.append({"title": "", "rows": [{"text": kept, "color": XUiSkin.DOWN}]})
 	if int(r.goldCost) > 0:
 		secs.append({"title": "费用", "lines": [{"left": currency_unit(), "right": XSkinTemplatePage._group(int(r.goldCost)),
 			"right_color": XUiSkin.GOLD_LIGHT if XCrafting.has_gold(s, r) else XUiSkin.DOWN}]})

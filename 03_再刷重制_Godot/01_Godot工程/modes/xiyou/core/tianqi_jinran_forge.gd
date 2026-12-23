@@ -130,10 +130,9 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 	# 宝珠先镶好再换装：换上时生命、法力上限不会先掉一截
 	_carry_slots(old, neu)
 	var back := _carry_gems(old, neu)
-	for id in back:
-		if s.item_gain_blocked(id) or XOrbs.free_space(s, id) < int(back[id]):
-			s.lose_gear(neu, false)
-			return {"error": "背包放不下拆下来的宝珠"}
+	if not XGearSpend.room_for(s, back):
+		s.lose_gear(neu, false)
+		return {"error": "背包放不下拆下来的宝珠"}
 	if XItemMarks.is_locked(s, old) and not XItemMarks.is_locked(s, neu):
 		XItemMarks.toggle_lock(s, neu)
 	var a := s.actor(actor_id)
@@ -152,10 +151,7 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 			XEquipment.change(s, a, slot, old)
 		s.lose_gear(neu, false)
 		return moved
-	var gems_back := 0
-	for id in back:
-		s.gain_item(id, int(back[id]))
-		gems_back += int(back[id])
+	var gems_back := XGearSpend.give_back(s, back)
 	s.gain_item(XTianqiJinran.material_id(), -int(r.cost))
 	s.lose_gear(old, false)
 	XActor.read_touch()

@@ -875,6 +875,11 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 				XTreasureBatch.note_gain(self, kind, base_id, str(inst.get("name", "")), int(inst.get("iconIndex", 0)), 1, inst)
 				XDropFx.on_state_gear_gain(self, inst)
 		XGrowthForge.on_gain(self, kind, base_id)  # 利维坦锻造／狂妄 gainItem 包装：第一次拥有心钢／狂妄一族时解锁锻造配方
+	elif XGearSpend.on(self):  # T854 启封：锁定、本命不当材料，先扣没镶没培养的；不够就能扣几件扣几件，说明原因
+		var line := XGearSpend.hint(self, kind, base_id, -amount)
+		XGearSpend.take(self, XGearSpend.usable(self, kind, base_id).slice(0, -amount), false)
+		if line != "":
+			XToast.show_text(line)
 	else:
 		for i in range(-amount):
 			var idx := gear.find_custom(func(e): return e.kind == kind and int(e.base) == base_id)

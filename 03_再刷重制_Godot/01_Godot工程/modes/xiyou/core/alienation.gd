@@ -293,12 +293,14 @@ static func dismantle(s: XState, i: Dictionary) -> Dictionary:
 		return XTianqiAlienGear.dismantle(s, i)
 	if not can_operate(s, i):
 		return {"error": OPERATE_ERROR}
+	if XGearSpend.refuse(s, i) != "":
+		return {"error": XGearSpend.refuse(s, i)}
 	var n := 5 if str(mark(i).origin) == "boss" else 1
 	if XRiftAlien.gear_energy(i) >= 0:
 		n = XRiftAlien.gear_energy(i)  # 漩涡异化怪掉的：按级 1／2／3
 	if s.item_count(energy_id()) + n > MAX_ITEMS:
 		return {"error": "异化能量已达持有上限"}
-	s.lose_gear(i)  # $gameParty.loseItem(i, 1)
+	XGearSpend.take(s, [i])  # $gameParty.loseItem(i, 1)
 	s.gain_item(energy_id(), n)
 	return {"ok": n}
 
