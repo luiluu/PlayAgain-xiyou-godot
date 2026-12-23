@@ -107,6 +107,44 @@ class SkillLevelRules(unittest.TestCase):
         self.bad('宿傩')
 
 
+class SkillPeakRules(unittest.TestCase):
+    """T884 技能 11～13 级"""
+
+    def setUp(self):
+        d = chk.DATA_DIR
+        self.t, self.g, self.a = (json.loads((d / n).read_text(encoding='utf-8')) for n in ('skill_peak.json', 'skill_groups.json', 'affix_table.json'))
+
+    def bad(self, text):
+        out = chk.skill_peak_rules(self.t, self.g, self.a)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.skill_peak_rules(self.t, self.g, self.a), [])
+
+    def test_numbers(self):
+        self.t['damage_per_level'] = 1
+        self.bad('damage_per_level')
+        self.t['carry']['大招'] = 0.1
+        self.bad('大招不低于爆发')
+        self.t['function_cost_step'] = 0.2
+        self.bad('不到一半')
+
+    def test_level_cap(self):
+        self.a['skill_level']['max_level'] = 12
+        self.bad('affix_table.skill_level')
+
+    def test_extend(self):
+        self.t['extend']['999999'] = [1]
+        self.bad('在归并表里')
+        ultimate = next(g['root'] for x in self.g['actors'].values() for g in x['groups'] if g['type'] == '大招')
+        self.t['extend'][str(ultimate)] = [1]
+        self.bad('只给功能招')
+
+    def test_carry_types(self):
+        self.t['carry_types'].append('大招')
+        self.bad('余势不给')
+
+
 class GuardianPhase4Rules(unittest.TestCase):
     def test_ok_and_absent(self):
         self.assertEqual(chk.guardian_phase4_rules(None), [])

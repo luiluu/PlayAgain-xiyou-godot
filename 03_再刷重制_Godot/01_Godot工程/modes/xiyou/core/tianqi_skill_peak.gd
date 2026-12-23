@@ -206,7 +206,7 @@ static func effect_mult(item: Dictionary, a, options: Dictionary) -> float:
 		return 1.0 if f.is_empty() else 1.0 + maxf(f.flat, float(conf().opener) if f.opener and f.first else 0.0)
 	var p := _plan(logic, a, item)
 	var more := maxf(0.0, float(conf().opener) - p.flat) if p.opener else 0.0
-	return 1.0 + p.flat + more / maxf(1.0, float(item.get("yepEffects", 1)))
+	return 1.0 + p.flat + more / maxf(1.0, float(item.get("yepEffects", 1)) * maxi(1, int(item.get("scope", 1)) - 2 if int(item.get("scope", 1)) <= 6 else 1))  # 随机几个目标的（范围 4～6）一轮打 2～4 段
 
 
 # ---- 持续伤害、持续回复、绵长 ----
