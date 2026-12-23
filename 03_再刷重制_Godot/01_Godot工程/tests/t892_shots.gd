@@ -114,7 +114,7 @@ func _shot_shop(tag: String) -> void:
 	add_child(shop)
 	await _frames(6)
 	if shop.skin != null:
-		shop.mode = "batch"
+		shop._mode = "onekey"
 		shop._refresh()
 		await _frames(4)
 	await _shot(tag + "_04_shop")

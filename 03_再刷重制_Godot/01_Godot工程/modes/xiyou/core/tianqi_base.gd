@@ -291,7 +291,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 		out = out.substr(0, ma.get_start()) + rep + out.substr(ma.get_end())
 		changed = true
 	# E. A、B[、C](平均|合计)×M（各占...）
-	var re_avg := RegEx.create_from_string("(%s(?:、%s)+)(?:平均|合计)×(\\d+(?:\\.\\d+)?)(%?)(?:（各占[^）]*）)?" % [_FOLD_NPAT, _FOLD_NPAT])
+	var re_avg := RegEx.create_from_string("(" + _FOLD_NPAT + "(?:、" + _FOLD_NPAT + ")+)(?:平均|合计)×(\\d+(?:\\.\\d+)?)(%?)(?:（各占[^）]*）)?")
 	var me_all := re_avg.search_all(out)
 	if not me_all.is_empty():
 		var buf := ""
@@ -315,7 +315,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 			changed = true
 		out = buf + out.substr(pos)
 	# D. A、B各×M(%)
-	var re_each := RegEx.create_from_string("(%s(?:、%s)+)各×(\\d+(?:\\.\\d+)?)(%?)" % [_FOLD_NPAT, _FOLD_NPAT])
+	var re_each := RegEx.create_from_string("(" + _FOLD_NPAT + "(?:、" + _FOLD_NPAT + ")+)各×(\\d+(?:\\.\\d+)?)(%?)")
 	var md_all := re_each.search_all(out)
 	if not md_all.is_empty():
 		var buf := ""
@@ -347,11 +347,11 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 			pos = md.get_end()
 		out = buf + out.substr(pos)
 	# B & C. (A×a＋B×b...)[÷D][×M...]
-	var term_p := "%s(?:×\\d+(?:\\.\\d+)?%?)?" % _FOLD_NPAT
-	var re_par := RegEx.create_from_string("[（(](%s(?:[＋+]%s)+)[）)](?:÷(\\d+))?((?:×\\d+(?:\\.\\d+)?%?)*)" % [term_p, term_p])
+	var term_p := _FOLD_NPAT + "(?:×\\d+(?:\\.\\d+)?%?)?"
+	var re_par := RegEx.create_from_string("[（(](" + term_p + "(?:[＋+]" + term_p + ")+)[）)](?:÷(\\d+))?((?:×\\d+(?:\\.\\d+)?%?)*)")
 	var mp_all := re_par.search_all(out)
 	if not mp_all.is_empty():
-		var re_it := RegEx.create_from_string("(%s)(?:×(\\d+(?:\\.\\d+)?)(%?))?" % _FOLD_NPAT)
+		var re_it := RegEx.create_from_string("(" + _FOLD_NPAT + ")(?:×(\\d+(?:\\.\\d+)?)(%?))?")
 		var re_mul := RegEx.create_from_string("×(\\d+(?:\\.\\d+)?)(%?)")
 		var buf := ""
 		var pos := 0
@@ -387,7 +387,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 		out = buf + out.substr(pos)
 	# G. 独立 属性×M(%)
 	if not changed:
-		var re_s := RegEx.create_from_string("(%s)×(\\d+(?:\\.\\d+)?)(%?)" % _FOLD_NPAT)
+		var re_s := RegEx.create_from_string("(" + _FOLD_NPAT + ")×(\\d+(?:\\.\\d+)?)(%?)")
 		var ms_all := re_s.search_all(out)
 		if not ms_all.is_empty():
 			var buf := ""
@@ -449,7 +449,7 @@ static func fold_dot_note(sn: String, stat_key: String) -> String:
 		return sn
 	var r := fold_rate(stat_key)
 	var nm := "敏捷" if stat_key == "agi" else "幸运"
-	var re := RegEx.create_from_string("(%s×)(\\d+(?:\\.\\d+)?)(%?)" % nm)
+	var re := RegEx.create_from_string("(" + nm + "×)(\\d+(?:\\.\\d+)?)(%?)")
 	var m := re.search(sn)
 	if m == null:
 		return sn
