@@ -565,3 +565,13 @@ cu179s7	收口/179_s7	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier
 cu179s8	收口/179_s8	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=179	--book-build=lianyu	--noisy	--seed=8	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
 cu179s9	收口/179_s9	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=179	--book-build=lianyu	--noisy	--seed=9	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
 cu179s10	收口/179_s10	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=179	--book-build=lianyu	--noisy	--seed=10	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s1	收口/49_s1	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s2	收口/49_s2	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s3	收口/49_s3	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s4	收口/49_s4	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=4	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s5	收口/49_s5	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=5	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s6	收口/49_s6	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=6	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s7	收口/49_s7	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=7	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s8	收口/49_s8	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=8	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s9	收口/49_s9	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=9	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json
+cu49s10	收口/49_s10	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=49	--book-build=lianyu	--noisy	--seed=10	--cap-nine=0	--force-all-tiers	--raw-fallback	--event-tail	--out={OUT}.json

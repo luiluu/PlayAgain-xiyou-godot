@@ -185,6 +185,25 @@ func _run() -> void:
 		a.add_param(row[1], -1000)
 		_check("grow_%d_%s" % [row[0], ST[row[1]]], v1 > v0 and is_equal_approx(_f(a, e, row[0]), v0), [v0, v1])
 	_check("one_pct_agi_like_atk", absf(r.agi * p.agi / p.main - 1.0) < 0.05 and absf(r.luk * p.luk / p.main - 1.0) < 0.05)
+	# 3b. 「几项取高」：疾风丸 1232 物攻、敏捷取高，敏捷先折再比；伤害和通过率都跟着敏捷涨
+	var d32: Dictionary = XTianqiSkills.spec(1232).damage
+	var it32: Dictionary = XDB.rec("Skills", 1232)
+	var m0 := [_f(a, e, 1232), XDamage.pass_attack(it32, a)[0]]
+	var agi0 := float(a.param(6))
+	a.add_param(6, 20000)
+	a.param_refresh()
+	var m1 := [_f(a, e, 1232), XDamage.pass_attack(it32, a)[0]]
+	_check("max_of_agi", m1[0] > m0[0] and is_equal_approx(m1[1], float(a.param(6)) * r.agi) and is_equal_approx(m1[0] / m0[0], m1[1] / m0[1]), [m0, m1, d32])
+	_sw(false)
+	_check("max_of_off", is_equal_approx(XDamage.pass_attack(XDB.rec("Skills", 1232), a)[0], maxf(a.atk, float(a.param(6)))))
+	_sw(true)
+	a.add_param(6, -20000)
+	a.param_refresh()
+	_check("max_of_back", is_equal_approx(float(a.param(6)), agi0) and is_equal_approx(_f(a, e, 1232), m0[0]))
+	_check("max_of_card", str(XDB.rec("Skills", 1232).note).contains("折算：敏捷先乘2.4，再比高低"), str(XDB.rec("Skills", 1232).note).right(300))
+	_check("max_of_plain", not str(XDB.rec("Skills", 1177).note).contains("折算："))
+	_check("bone_note", str(XDB.rec("States", 502).note).contains("；幸运先乘3.3"), XDB.rec("States", 502).note)
+	_check("dot_atk_note", not str(XDB.rec("States", 106).note).contains("先乘"))
 	# 4. 单段上限、预算仍按卡面权重
 	var d73: Dictionary = XTianqiSkills.spec(9973).damage
 	_check("hit_weight_card", is_equal_approx(XTianqiSkills.hit_weight(d73), float(d73.stats.atk) + float(d73.stats.agi)), d73)
@@ -201,6 +220,7 @@ func _run() -> void:
 	_sw(false)
 	_check("dot_ratio", is_equal_approx(dv / XTianqiSkills.dot_value(a, e, dot), r.luk), dv)
 	_check("card_off", not str(XDB.rec("Skills", 9973).note).contains("折算："))
+	_check("bone_note_off", not str(XDB.rec("States", 502).note).contains("先乘"))
 	var off_s := _snap()
 	var diff := []
 	for k in on_s:

@@ -331,7 +331,7 @@ static func main_stat_value(d: Dictionary, a: XBattler, method := "A") -> float:
 	if d.has("max_of"):
 		var hi := 0.0
 		for k in d.max_of:
-			hi = maxf(hi, float(a.param(XTianqiSkills.STATS.find(str(k)))))
+			hi = maxf(hi, float(a.param(XTianqiSkills.STATS.find(str(k)))) * XTianqiBase.fold_solo(a, str(k)))  # T870：同 _formula，敏捷、幸运先折再比
 		terms.append(["max_of", 1.0, 1.0, hi])
 	if method == "B":
 		var best: Array = []

@@ -3158,6 +3158,27 @@ def backtest_rules(base: dict, rework: dict) -> list:
     return bad
 
 
+def stat_fold_rules(sf) -> list:
+    """T870：副属性折算表。panel 四项是正整数；pct 三项是 100～500、取到 10 的整数百分比，而且正好等于由 panel 重算的值。"""
+    if not isinstance(sf, dict):
+        return ['stat_fold 要是对象（T870 副属性折算表）']
+    bad = []
+    panel, pct = sf.get('panel'), sf.get('pct')
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0
+    if not isinstance(panel, dict) or set(panel) != {'main', 'off', 'agi', 'luk'} or not all(whole(v) for v in panel.values()):
+        return ['stat_fold.panel 要正好是 main、off、agi、luk 四个正整数：%r' % (panel,)]
+    if not isinstance(pct, dict) or set(pct) != {'agi', 'luk', 'pair'}:
+        return ['stat_fold.pct 要正好是 agi、luk、pair 三项：%r' % (pct,)]
+    m = panel['main']
+    want = {'agi': m / panel['agi'], 'luk': m / panel['luk'], 'pair': 2 * m / (m + panel['off'])}
+    for k, v in pct.items():
+        if not whole(v) or v % 10 or not 100 <= v <= 500:
+            bad.append('stat_fold.pct.%s 要是 100～500、取到 10 的整数百分比：%r' % (k, v))
+        elif v != int(want[k] * 10 + 0.5) * 10:
+            bad.append('stat_fold.pct.%s=%s 和 panel 重算的 %d 对不上' % (k, v, int(want[k] * 10 + 0.5) * 10))
+    return bad
+
+
 def base_line_rules(table: dict, rework: dict = None) -> list:
     bad = []
     line = table.get('line', {})
@@ -3166,6 +3187,7 @@ def base_line_rules(table: dict, rework: dict = None) -> list:
             bad.append('line.%s 要是正数' % k)
     if (line.get('hp_mult'), line.get('mp_mult')) != (LINE_HP, LINE_MP):
         bad.append('line.hp_mult／mp_mult 起点都是 25（技能卡的权重按这个折的），现在 %s／%s' % (line.get('hp_mult'), line.get('mp_mult')))
+    bad.extend(stat_fold_rules(table.get('stat_fold')))
     roles = table.get('roles', {})
     if set(roles) != set(ROLE_NAMES):
         bad.append('roles 要正好是 %s' % '、'.join(ROLE_NAMES))

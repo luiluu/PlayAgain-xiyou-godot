@@ -31,6 +31,7 @@ jobs:
           [ "$GITHUB_REF_NAME" = ci-t870/fix ] && k=补
           [ "$GITHUB_REF_NAME" = ci-t870/ev ] && k=人
           [ "$GITHUB_REF_NAME" = ci-t870/cut ] && k=收
+          [ "$GITHUB_REF_NAME" = ci-t870/max ] && k=疾
           true
           m=$(python3 "$LAB/云端跑.py" plan $k)
           echo "matrix=$m" >> "$GITHUB_OUTPUT"

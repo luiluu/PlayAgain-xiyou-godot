@@ -180,6 +180,11 @@ static func fold_rate(key: String) -> float:
 	return int(line_data().get("stat_fold", {}).get("pct", {}).get(key, 100)) / 100.0
 
 
+## 单看一项属性的折算倍数（max_of、持续伤害用）：a 不折算时恒 1
+static func fold_solo(a, key: String) -> float:
+	return fold_rate(key) if key in ["agi", "luk"] and fold_on(a) else 1.0
+
+
 ## 一招里物攻、魔攻权重相同才算双攻对半
 static func fold_pair(stats: Dictionary) -> bool:
 	return float(stats.get("atk", 0)) > 0.0 and is_equal_approx(float(stats.get("atk", 0)), float(stats.get("mat", 0)))
@@ -199,16 +204,20 @@ static func fold_stats(stats: Dictionary) -> Dictionary:
 	return out
 
 
-## 卡面说明的一句话；这招不用折算返回空串
-static func fold_line(stats: Dictionary) -> String:
+## 卡面说明的一句话；这招不用折算返回空串。max_of＝「几项取高」的属性名；brief＝状态说明用的短句
+static func fold_line(stats: Dictionary, max_of := [], brief := false) -> String:
 	if not STAT_FOLD or not PHASE4:
 		return ""
 	var parts := []
 	if fold_pair(stats):
 		parts.append("物攻、魔攻各先乘%s" % _k_text(fold_rate("pair")))
 	for r in [["agi", "敏捷"], ["luk", "幸运"]]:
-		if float(stats.get(r[0], 0)) > 0.0:
+		if float(stats.get(r[0], 0)) > 0.0 or r[0] in max_of:
 			parts.append("%s先乘%s" % [r[1], _k_text(fold_rate(r[0]))])
+	if brief:
+		return "，".join(parts)
+	if not parts.is_empty() and not max_of.is_empty() and stats.is_empty():
+		return "折算：" + "，".join(parts) + "，再比高低"
 	return "" if parts.is_empty() else "折算：" + "，".join(parts) + "，再按上面的倍数算"
 
 

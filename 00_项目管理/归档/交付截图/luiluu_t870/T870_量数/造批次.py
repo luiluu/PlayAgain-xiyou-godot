@@ -31,7 +31,7 @@ for a in EV:
         for f in (0, 1):
             L.append([f'eq{a}s{s}f{f}', f'事件10/{a}_s{s}_f{f}', 'now', K, '--tier=all', f'--actors={a}', '--book-build=lianyu', '--noisy', f'--seed={s}', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--event-tail', f'--fold={f}', '--out={OUT}.json'] + (['--mat-weapon'] if a in MAT else []))
 # cu＝收口（协调 12-23）：祈求者连放牌打折，外加系数改成合规整数的 4 人，各 10 种子，一人一场，都带事件段
-for a in (149, 165, 147, 156, 179):
+for a in (149, 165, 147, 156, 179, 49):  # 49 疾风丸：小A 复核 P2-1，「物攻、敏捷取高」补上折算后重量
     for s in range(1, 11):
         L.append([f'cu{a}s{s}', f'收口/{a}_s{s}', 'now', K, '--tier=all', f'--actors={a}', '--book-build=lianyu', '--noisy', f'--seed={s}', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--event-tail', '--out={OUT}.json'])
 (H / 'jobs.txt').write_text('\n'.join('\t'.join(x) for x in L) + '\n')

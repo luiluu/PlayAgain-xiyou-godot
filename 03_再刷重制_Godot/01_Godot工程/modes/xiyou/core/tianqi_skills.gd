@@ -310,7 +310,7 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
 	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
-		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}))
+		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
 		if fold != "":
 			sp = sp.duplicate()
 			sp.desc = (sp.desc as Array) + [fold]
@@ -774,6 +774,11 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.tianqiKind = str(sp.state_kind)
 	var note := _note_edit(str(r.get("note", "")), sp)
 	note += str(sp.get("note_add", ""))
+	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870：持续伤害吃敏捷、幸运的，状态说明同样写清折算（白晶晶骨毒）
+		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
+		if fold != "":
+			sp = sp.duplicate()
+			sp.state_note = str(sp.state_note) + "；" + fold
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）
@@ -1217,7 +1222,7 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	if d.has("max_of"):  # 取几项里最高的那项（露丝：物攻、魔攻取高）
 		var hi := 0.0
 		for k in d.max_of:
-			hi = maxf(hi, float(a.param(STATS.find(str(k)))))
+			hi = maxf(hi, float(a.param(STATS.find(str(k)))) * XTianqiBase.fold_solo(a, str(k)))  # T870：敏捷、幸运先折成攻击再比高低（疾风丸 1232）
 		base += hi
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):

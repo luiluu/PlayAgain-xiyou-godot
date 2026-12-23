@@ -42,6 +42,7 @@ func _setup() -> Array:
 	g.recover_all()
 	var lg: XBattleLogic = _h._make_dummy_battle(s, 2, "0000000000000703")
 	var foe: XBattler = lg.enemies[0]
+	XEnemy.measure_hp_mult = 1e6  # T870（小A P2-2）：能力值上限会把加的血夹掉，木桩被打死后智能选招全返空
 	foe.add_param(0, 1.0e10)
 	foe.param_mark_dirty()
 	foe.param_refresh()
