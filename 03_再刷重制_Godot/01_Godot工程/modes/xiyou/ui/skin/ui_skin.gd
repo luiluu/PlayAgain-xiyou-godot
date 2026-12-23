@@ -307,7 +307,9 @@ const SEL_LINE := Color("ff5a48")    # 选中：细线用朱红
 const SEL_FILL := Color("cf2a1f")    # 选中：大块用绯红
 const GOLD := Color("e3bd72")        # 旧金：标题、提醒、点缀；事件（回合提示、换装成功）
 const GOLD_LIGHT := Color("f2d08a")  # 淡金：数值、货币
-const HP := Color("ff78b0")          # 生命（玫粉）
+const ROBE := Color("ff78b0")        # 天衣卡边的玫粉（原来借生命条的颜色）
+static var HP: Color:                # 生命（玫粉）；T888 启封里跟生命数字同一种红
+	get: return XStatText.COLORS.hp if XStatText.on() else Color("ff78b0")
 const MP := Color("4d8dff")          # 魔法
 const TP := Color("46e0b0")
 const HP_TEXT := Color("ffd3e6")     # 量条旁的数字（样稿 .bar b）

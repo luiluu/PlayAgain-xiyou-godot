@@ -12,8 +12,11 @@ static var RADIUS := 320.0
 static var SPAN_DEG := 126.0
 static var THICK := 14.0
 const TRACK_THICK := 24.0
-const HP_LIGHT := Color("ffc0dc")
-const HP_DEEP := Color("ff5c9e")
+## 渐变两头：玫粉；启封里跟 XUiSkin.HP 一起换成红（T888）
+static var HP_LIGHT: Color:
+	get: return XUiSkin.HP.lightened(0.5) if XStatText.on() else Color("ffc0dc")
+static var HP_DEEP: Color:
+	get: return XUiSkin.HP.darkened(0.08) if XStatText.on() else Color("ff5c9e")
 const NAME_Y := 96.0
 const NUM_Y := 130.0
 const FACE_C := Vector2(640, 52)

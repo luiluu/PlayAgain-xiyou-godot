@@ -646,7 +646,7 @@ func _select(label: String, values: Array, value: String, cb: Callable, term_pic
 		var option := s as OptionButton
 		option.fit_to_longest_item = false
 		for i in values.size():
-			option.add_item(str(values[i][1]).replace("\n", " "), i)
+			option.add_item(XStatText.show(str(values[i][1]).replace("\n", " ")), i)
 			option.set_item_metadata(i, str(values[i][0]))
 		option.select(selected)
 		var popup := option.get_popup()
@@ -690,7 +690,7 @@ static func _place_popup(popup: PopupMenu, target: Rect2, view: Vector2) -> void
 
 
 func _install_term_picker(button: Button, values: Array, selected: int, cb: Callable) -> void:
-	var rows := values.map(func(v): return {"text": str(v[1]).replace("\n", " ")})
+	var rows := values.map(func(v): return {"text": XStatText.show(str(v[1]).replace("\n", " "))})
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.text = (rows[selected].text + " ▾") if selected >= 0 else "▾"
 	var popup := PopupPanel.new()

@@ -17,7 +17,7 @@ const COLORS := {
 	"mp": Color("6ba6f8"),       # 魔法：蓝
 	"mat": Color("bf92f5"),      # 魔法攻击、魔法伤害：紫
 	"atk": Color("f0a04b"),      # 物理攻击、物理伤害：橙
-	"def": Color("ecd95a"),      # 物理抗性：黄
+	"def": Color("c9b318"),      # 物理抗性：土黄（跟雷电的亮黄、标题的旧金分得开）
 	"mdf": Color("5cd3d0"),      # 魔法抗性：青
 	"agi": Color("bfe06a"),      # 敏捷、速度：黄绿
 	"luk": Color("f3a6d2"),      # 幸运：粉

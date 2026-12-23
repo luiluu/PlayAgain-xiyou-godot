@@ -116,6 +116,9 @@ func _color() -> void:
 	for base in [XUiSkin.GOLD, XUiSkin.UP, XUiSkin.DOWN, XUiSkin.TEXT_3, XUiSkin.quality_color(6)]:   # 标题、涨跌、停用、品质名不碰
 		_check("keep_base", XStatText.spans("生命 +20%", base) == [["生命 +20%", base]] and XStatText.tint("生命", base) == base)
 	var s := "效果：目标双防 −10%（2回合），自己最大生命 +5%。"
+	_check("hp_bar", XUiSkin.HP == c.hp and XSkinArcGauge.color_of("boss") == c.hp)
+	for o in [Color(XHelpCard.ELEMENT_COLORS[5]), XUiSkin.GOLD]:   # 物抗的黄跟雷电、标题金同屏要分得开
+		_check("def_apart", absf(c.def.r - o.r) + absf(c.def.g - o.g) + absf(c.def.b - o.b) > 0.35, o)
 	# 只能放一种颜色的 Label：换成自己逐段画的，透明底、原色留在 base；没有属性词的和普通 Label 一样
 	var l := XWebPanel._label("进入睡眠状态，闪避率−100%，受到伤害醒来", 13, Color.WHITE)
 	_check("label_inline", l is XStatLabel and l.active and l.get_theme_color("font_color").a == 0.0 and l.base.a == 1.0)

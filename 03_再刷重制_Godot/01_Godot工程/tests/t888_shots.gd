@@ -204,6 +204,23 @@ func _workshop(_s: XState) -> Node:
 	return w
 
 
+func _shop(s: XState) -> Node:
+	s.gold = 10000000
+	var shop := XShop.new()
+	shop.setup([[2, int(s.gear.back().base), 0, 0], [1, 1, 0, 0]], false, "")
+	add_child(shop)
+	await _frames(4)
+	shop._mode = "buy"
+	shop._buy_index = 0
+	shop._refresh()
+	return shop
+
+
+## 换装页「插槽与镶嵌」
+func _socket(s: XState, slot: int) -> Node:
+	return await _equip(s, slot, 2)
+
+
 func _book_actor(_s: XState) -> Node:
 	var b := XActorBook.new()
 	add_child(b)
@@ -287,6 +304,8 @@ func _run() -> void:
 		await _pair("item", _item.bind(s))
 		await _pair("search", _search.bind(s))
 		await _pair("workshop", _workshop.bind(s))
+		await _pair("shop", _shop.bind(s))
+		await _pair("socket", _socket.bind(s, slot))
 		await _pair("book_actor", _book_actor.bind(s))
 		await _pair("book_enemy", _book_enemy.bind(s))
 		await _pair("battle_states", _battle.bind(s, true))
