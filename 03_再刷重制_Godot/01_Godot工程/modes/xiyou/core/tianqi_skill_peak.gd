@@ -244,12 +244,16 @@ static func _state_row(logic, b, id: int) -> Array:
 	return ((_peek(logic).get("states", {}) as Dictionary).get(b, {}) as Dictionary).get(id, [])
 
 
-## 按施加者能力算的持续伤害：施放时在 10 级以上几级，就多几份 10%
-static func dot_mult(logic, b, id: int) -> float:
-	if not ENABLED or not LEVELS or logic == null or not on(logic.state):
+## 按施加者能力算的持续伤害：施放时在 10 级以上几级，就多几份 10%；healing＝治疗招挂的、按这条路结算的每回合回血，跟治疗量走
+static func dot_mult(logic, b, id: int, healing := false) -> float:
+	if not ENABLED or logic == null or not on(logic.state):
 		return 1.0
 	var r := _state_row(logic, b, id)
-	return 1.0 + float(conf().damage_per_level) * int(r[0]) if not r.is_empty() and (conf().damage_types as Array).has(r[1]) else 1.0
+	if r.is_empty():
+		return 1.0
+	if healing:
+		return 1.0 + float(conf().heal_per_level) * int(r[0]) if SUPPORT and r[1] == HEAL else 1.0
+	return 1.0 + float(conf().damage_per_level) * int(r[0]) if LEVELS and (conf().damage_types as Array).has(r[1]) else 1.0
 
 
 ## 治疗招挂的每回合回血：多出来的那部分比例（XBattleLogic._regenerate 加进再生率）

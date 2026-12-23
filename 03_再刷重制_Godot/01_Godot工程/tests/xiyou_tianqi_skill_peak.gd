@@ -607,19 +607,26 @@ func _inner() -> void:
 	XTianqiSkillPeak.note_state(lg, u, foe, 732, XDB.rec("Skills", 4552))
 	_check("dot_reapply_ten", XTianqiSkillPeak.dot_mult(lg, foe, 732) == 1.0)
 	u.mastery_levels[4552] = 13
+	# 真放一次、真走一次回合结束，看那一跳
 	var tick := {}
-	for on in [false, true]:
-		foe.hp = foe.mhp
-		if on:
-			XTianqiSkillPeak.note_state(lg, u, foe, 732, XDB.rec("Skills", 4552))
-		foe.state_origins[732] = weakref(u)
-		foe.state_data["_stackingPoison"] = 1.0
-		var emitted := []
-		XStateEffects.run("regenerate", foe, {"random": lg._rule(), "variables": lg.vars(), "emit": func(e): emitted.append(e)})
-		for x in emitted:
-			if int(x.get("state", 0)) == 732:
-				tick[on] = float(x.hp)
-	_check("dot_real_tick", tick.size() == 2 and tick[false] > 0.0 and _near(tick[true] / tick[false], 1.3, 0.02), tick)
+	for lv in [10, 13]:
+		var l2 := _battle(s)
+		var c = l2.actors[2]
+		_lv(c, 4552, lv)
+		var f2 = l2.enemies[0]
+		f2.add_param(0, 1.0e8)
+		f2.hp = f2.mhp
+		_cast(l2, c, 4552)
+		var had: bool = f2.state_ids.has(732)
+		var logs := []
+		var hp0: float = f2.hp
+		l2.turn_end_battler(f2, logs)
+		tick[lv] = [had, hp0, f2.hp, logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == 732 and float(x.get("hp", 0.0)) != 0.0).map(func(x): return x.hp)]
+	_check("dot_real_tick", tick[10][3].size() == 1 and tick[13][3].size() == 1 and tick[10][3][0] > 0.0 and _near(tick[13][3][0] / maxf(1.0, tick[10][3][0]), 1.3, 0.02), tick)
+	XAlienBattle._logic_ref = weakref(lg)
+	# 治疗招挂的、走持续伤害那条路的每回合回血（645）跟治疗量，同一招挂的掉血（643）不涨
+	XTianqiSkillPeak._store(lg).states[foe] = {645: [3, "治疗"], 643: [3, "治疗"]}
+	_check("healing_dot", is_equal_approx(XTianqiSkillPeak.dot_mult(lg, foe, 645, true), 1.15) and XTianqiSkillPeak.dot_mult(lg, foe, 643) == 1.0)
 	# 治愈之歌的每回合回血
 	var h = lg.actors[3]
 	_lv(h, 623, 13)
