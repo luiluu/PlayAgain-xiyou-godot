@@ -866,6 +866,8 @@ func _operand(type: int, value: int) -> int:
 
 
 func _set_variables(p: Array) -> void:
+	if XTianqiSkillLevel.skips_cap_write(_map_id(), _event_id(), int(p[0]), int(p[1])):
+		return  # 天启篇技能上限按层数算，进塔那扇门不再抬变量 8
 	var value := 0.0
 	match int(p[3]):
 		0: value = float(p[4])

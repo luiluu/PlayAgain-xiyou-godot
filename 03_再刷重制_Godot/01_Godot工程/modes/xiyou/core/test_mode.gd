@@ -113,11 +113,11 @@ static func book_all() -> bool:
 
 # ---- 技能熟练度（使用后升满当前上限）----
 static func mastery_cap(b: XActor, skill_id: int) -> int:
-	var cap := XSkillMastery.max_level(skill_id)
+	var cap := XSkillMastery.max_level(skill_id, b)
 	if cap <= 0:
 		return 0
 	var s := XState.current
-	if s != null:
+	if s != null and not XTianqiSkillLevel.cap_on():
 		var limit := int(s.variable(8))
 		if limit > 0 and (int(s.variable(13)) == 1 or (b.actor_id == 172 and skill_id >= 10229 and skill_id <= 10238)):
 			cap = mini(cap, limit)

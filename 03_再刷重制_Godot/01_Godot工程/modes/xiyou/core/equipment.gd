@@ -92,6 +92,7 @@ static func clone(a: XActor) -> XActor:
 	b.state_data = a.state_data.duplicate(true)  # _stateCounter 等状态私有字段（原版 JsonEx 深拷贝整个对象）；漏了 1775 层数归 1
 	b.mastery_levels = a.mastery_levels.duplicate()  # _skillMasteryLevels／_skillMasteryUses（同上，深拷贝带着）：战力与预览的伤害预演读熟练度
 	b.mastery_uses = a.mastery_uses.duplicate()
+	b.mastery_group = a.mastery_group.duplicate()
 	b.refresh_passive()
 	return b
 
