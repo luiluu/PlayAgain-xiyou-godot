@@ -10,6 +10,8 @@ const FONT_SIZE := 18
 var logic
 ## Callable：返回 {战斗者: XBattlerSprite}
 var sprites_source: Callable
+## Callable：返回指令环、选择窗的矩形（同本层坐标）；角标压到就往右让（T855：正在行动的人头顶角标原来压住「攻击」）
+var blockers: Callable
 ## 当前显示：{战斗者: "文字"}（测试读它）
 var shown := {}
 var _t := 0.0
@@ -61,5 +63,16 @@ func _draw() -> void:
 		var text: String = shown[b]
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 		var p: Vector2 = s.position + Vector2(-w / 2.0, -s.height() - 10.0)
+		if b is XActor and blockers.is_valid():
+			p.x += clear_shift(Rect2(p + Vector2(-6, -FONT_SIZE), Vector2(w + 12, FONT_SIZE + 8)), blockers.call())
 		draw_rect(Rect2(p + Vector2(-6, -FONT_SIZE), Vector2(w + 12, FONT_SIZE + 8)), Color(0, 0, 0, 0.55))
 		draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(1.0, 0.86, 0.45))
+
+
+## 往右挪多少才不压这些矩形；要挪超过自己一个宽就不挪（那是整块盖住的大窗，跟着躲没有意义）
+static func clear_shift(box: Rect2, rects: Array) -> float:
+	var dx := 0.0
+	for r in rects:
+		if r is Rect2 and box.intersects(r):
+			dx = maxf(dx, r.end.x + 4.0 - box.position.x)
+	return dx if dx <= box.size.x else 0.0

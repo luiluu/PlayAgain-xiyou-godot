@@ -679,7 +679,9 @@ func _sync_card(a: XActor) -> void:
 		d = {"icon": null, "title": remove_text() if item_mode else sc.slot_name(sc._slot), "title_color": XUiSkin.TEXT,
 			"subtitle": "" if item_mode else "空", "desc": "", "sections": []}
 	else:
+		XTianqiWeakCard.viewer = a   # T855：专属词条按正在看的角色判断变灰
 		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec))
+		XTianqiWeakCard.viewer = null
 		var crowd := "" if item_mode else XTianqiSuits.note(a, rec)  # 天启篇一人最多两套：身上这件所属套装被挤掉时提示（T513）
 		if crowd != "":
 			d.sections = [{"title": "", "rows": [{"text": crowd, "color": XUiSkin.GOLD}]}] + d.get("sections", [])

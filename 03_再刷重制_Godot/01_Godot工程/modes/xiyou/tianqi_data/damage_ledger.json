@@ -446,13 +446,22 @@
    "phase2": "天启篇不挂这 4 个被动的开战状态（XActor.battle_start_state_tags 跳过）；物品下架是期三"
   },
   {
+   "id": "attack_line.toji",
+   "name": "甚尔普攻多一次攻击次数改为整套伤害提高",
+   "ref": "D494",
+   "fields": ["finalMultiplier"],
+   "status": "allowed",
+   "pool": "底数",
+   "note": "T863：代替多打一段，每多一次整套 +5%"
+  },
+  {
    "id": "breaker.zhanfeng",
    "name": "斩风新增攻击段的伤害比例",
    "ref": "D469",
    "fields": ["finalMultiplier"],
    "status": "allowed",
    "pool": "底数",
-   "note": "装备攻次确实增加时，仅新增一段乘 0.5"
+   "note": "装备攻次确实增加时，仅新增一段乘 0.5；T863 起道法连击、词条连击、红印、赤铜指虎多打的那一下也走这一条，按各自比例乘"
   },
   {
    "id": "qiyin_derived",

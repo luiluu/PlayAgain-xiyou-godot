@@ -451,7 +451,8 @@ static func open(logic, a) -> Array:
 	var logs := [_text(a.display_name() + "发动了神灶：开！")]
 	logs[0].sukuna_fx = "flame"  # 战斗画面播到这行时放神灶：开特效（XSukunaFx）
 	for t in logic.alive(logic.enemies).duplicate():
-		logs.append_array(perform(logic, a, 10233, t, p))
+		for i in KAMADO_SEGS if _kamado_two() else 1:
+			logs.append_array(perform(logic, a, 10233, t, p))  # 目标倒了 perform 自己不放
 	_end_domain(logic, a)
 	return logs
 
@@ -473,7 +474,7 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 		if int(left.get(t, 0)) <= 0:
 			return []
 		left[t] = int(left[t]) - 1
-	elif id == 10232 and not bool(target_data(t).charged):
+	elif id == 10232 and not bool(target_data(t).charged) and not _kamado_more(t):
 		return []
 	if not internal and cast.is_empty():
 		cast = _new_cast(a, id, t)
@@ -522,6 +523,22 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 		if hit:
 			target_data(t).charged = false
 	return logs
+
+
+## T865：T643 把神灶、神灶：开从一段×6 拆成两段×3，可第一段命中就清了「被斩过」、「开」又只结算一次，第二段从没打出来。
+## 启封里同一次神灶对同一目标放行到两段；开对每个敌人结算两次。
+const KAMADO_SEGS := 2
+
+
+static func _kamado_two() -> bool:
+	return XTianqiBase.TUNE_T865 and _tq() and XTianqiSkills.cards_on()
+
+
+static func _kamado_more(t) -> bool:
+	if internal or cast.is_empty() or not _kamado_two():
+		return false
+	var n := int((cast.get("kamado", {}) as Dictionary).get(t, {"n": 0}).n)
+	return n > 0 and n < KAMADO_SEGS
 
 
 ## T826 R2：神灶这次首放实际打中的目标 → 打了几次（一下都没命中的不算），给再放用

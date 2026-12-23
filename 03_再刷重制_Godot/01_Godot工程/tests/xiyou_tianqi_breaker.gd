@@ -254,7 +254,9 @@ func _cap_actors() -> void:
 			171:
 				var main: Dictionary = XDB.rec("Skills", XToji.MAIN[0])
 				var list := [t]
+				XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害（xiyou_tianqi_attack_line 测）；这里测关掉以后的段数
 				XToji.begin(lg, a, main, list)
+				XTianqiAttackLine.TOJI_WHOLE = true
 				var extra := int(XToji.action.get("extra", -1))
 				_check("甚尔.main_extra", extra - (1 if int(XToji.action.get("borrow", -1)) == 0 else 0) == int(own) + 1, XToji.action)
 				XToji.action = {}
@@ -436,7 +438,8 @@ func _zhihu() -> void:
 	B.after_apply(lg, a, _skill(), t, r)
 	B.act_end(lg)
 	_check("zh_skill_none", a.tp == 10.0)
-	# 实跑：两次出手回两次（别的 TP 来源用摘掉武器的同一次出手扣掉）
+	# 实跑：两次出手回两次（别的 TP 来源用摘掉武器的同一次出手扣掉；T863 指虎多打的一下自己也回 TP，关掉再比）
+	XTianqiAttackLine.ZHIHU = false
 	_put(a, 0, null)
 	a.tp = 0.0
 	a.mp = 0.0
@@ -447,6 +450,7 @@ func _zhihu() -> void:
 	a.tp = 0.0
 	a.mp = 0.0
 	lg.act(a, atk, t)
+	XTianqiAttackLine.ZHIHU = true
 	_check("zh_real", a.tp - tp0 == 10.0 and a.mp - mp0 == floorf(a.mmp * 0.05), [a.tp, tp0, a.mp, mp0])
 
 
@@ -567,6 +571,7 @@ func _red() -> Dictionary:
 
 ## 甚尔：红印单独 +1、红印＋连击还是 +1（begin 记的段数、真打出来的段数都看）
 func _r1_toji() -> void:
+	XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害（xiyou_tianqi_attack_line 测）；这里测关掉以后的段数
 	var s := _state(true, XToji.ACTOR)
 	var a: XActor = s.actor(XToji.ACTOR)
 	a.change_level_mv(80)
@@ -612,6 +617,7 @@ func _r1_toji() -> void:
 			break
 		_check("r1_toji_real." + str(spec[0]), got == 5 + int(base[id0]) + int(spec[1]), [got, base[id0]])
 	L.EQUIP_HITS = true
+	XTianqiAttackLine.TOJI_WHOLE = true
 
 
 ## 钝锋：黑闪、必爆都不暴击，黑闪本身照出；换别的武器照旧暴
