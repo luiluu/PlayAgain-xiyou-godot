@@ -57,14 +57,14 @@ const _WORDS := [
 	["cdm", "暴击伤害|爆击伤害|爆伤|暴伤"],
 	["eva", "暴击闪避率?|物理闪避率?|魔法闪避率?|闪避率?|回避率"],
 	["cri", "被暴击率?|暴击率?"],
-	["mat", "魔法攻击力?|魔攻|魔法伤害"],
-	["atk", "物理攻击力?|物攻|攻击力|双攻|物理伤害|(?<!普通)(?<!每次)(?<!次)攻击" + _SIGNED],
-	["mdf", "魔法抗性|魔抗"],
-	["def", "物理抗性|物抗|双抗"],
+	["mat", "(?:最大)?(?:魔法攻击力?|魔攻|魔法伤害)"],
+	["atk", "(?:最大(?=[物魔攻敏]))?(?:物理攻击力?|物攻|攻击力|双攻|物理伤害|(?<!普通)(?<!每次)(?<!次)攻击" + _SIGNED + ")"],
+	["mdf", "(?:最大)?(?:魔法抗性|魔抗)"],
+	["def", "(?:最大)?(?:物理抗性|物抗|双抗)"],
 	["hp", "最大生命值?|生命上限|生命值|当前生命|生命(?![之力体])|血量|(?<![A-Za-z])HP(?![A-Za-z])"],
 	["mp", "最大魔法值?|魔法上限|魔法值|法力值?|魔法消耗|(?<=生命[、和与])魔法(?![攻抗伤闪])|魔法" + _SIGNED + "|(?:\\d[\\d,]*+\\s*)?(?<![A-Za-z])MP(?![A-Za-z])"],
-	["agi", "敏捷|速度" + _SIGNED],
-	["luk", "幸运"],
+	["agi", "(?:最大(?=[物魔攻敏]))?(?:敏捷|速度" + _SIGNED + ")"],
+	["luk", "(?:最大)?(?:幸运)"],
 	["drain", "吸血"],
 	["shield", "护盾"],
 	["pen", "穿透率?"],
@@ -75,11 +75,12 @@ const _WORDS := [
 ]
 const _NUM := "[＋+\\-−－×*]?\\s*\\d[\\d,.]*+(?:\\s*[%％万亿])?"
 ## 紧跟在后面的数算同一项；后面是「2回合」「3段」这种计数的不算
-const _AFTER := "(?:(?:\\s*[：:]\\s*|\\s*各?\\s*)(?=[＋+\\-−－×*\\s：:各]|\\d[\\d.]*+[%％]|(?<=[：:\\s各]))" + _NUM + "(?:\\s*(?:→|～|~)\\s*" + _NUM + ")?(?!\\s*(?:回合|层|段|次|个|名|阶|级|秒|颗|件|点TP)))?"
+const _AFTER := "(?:(?:\\s*[：:]\\s*|\\s*各?\\s*)(?=[＋+\\-−－×*\\s：:各]|\\d[\\d.]*+[%％]|(?<=[：:\\s各]))" + _NUM + "(?:\\s*(?:→|～|~|/)\\s*" + _NUM + ")?(?!\\s*(?:回合|层|段|次|个|名|阶|级|秒|颗|件|点TP)))?"
 ## 紧贴在前面的百分比（「无视25%双抗」「回复 2%最大生命」）
 const _BEFORE := "(?:\\d[\\d.]*+\\s*[%％]\\s*(?:的|目标|自身|自己)?)?"
 
 const CACHE_MAX := 4000
+static var plain := false        # 画闲文时临时打开：只改名、不上色
 static var _re: RegEx
 static var _guard: RegEx
 static var _keys := []          # 第 k 个捕获组 → 颜色键
@@ -181,6 +182,12 @@ static func whole(s: String, base: Color) -> Color:
 	return Color(rs[0][2] as Color, base.a) if rs.size() == 1 and rs[0][0] == 0 and rs[0][1] == t.length() else base
 
 
+## 胶囊标签（金字、只有一种颜色）：开头就是属性的跟着属性走（「HP 380 / 482」），别的照旧
+static func lead(s: String, base: Color) -> Color:
+	var rs := runs(show(s))
+	return Color(rs[0][2] as Color, base.a) if not rs.is_empty() and rs[0][0] == 0 else base
+
+
 ## 量条旁的淡粉、淡蓝、淡青数字（HP_TEXT 这三个常量）换成表里的生命、魔法、怒气色
 static func bar_text(c: Color) -> Color:
 	for p in [[XUiSkin.HP_TEXT, "hp"], [XUiSkin.MP_TEXT, "mp"], [XUiSkin.TP_TEXT, "tp"]]:
@@ -213,7 +220,7 @@ static func _key_color(k) -> Color:
 
 ## 一段（已改名的）字里要上色的区间：[[起, 止, 颜色], …]。没有数字也没有标点的短词当名字看，不上色
 static func runs(s: String) -> Array:
-	if s.length() < 3 or not on():
+	if s.length() < 3 or plain or not on():
 		return []
 	if _runs_cache.has(s):
 		return _runs_cache[s]

@@ -107,11 +107,11 @@ static func style_button(b: Button, pad := Vector2(10, 6)) -> void:
 
 ## 字号跟「字体大小」全局档位（XFontScale，文字审 13-009：检索面板 12／13 号字小）；默认 100 档与原版读数相同
 static func _label(text: String, size: int, color: Color, bold := false) -> Label:
-	var l := Label.new()
+	var l := XStatLabel.new()
 	l.text = XStatText.show(text)
 	l.add_theme_font_override("font", _font(bold))
 	l.add_theme_font_size_override("font_size", XFontScale.size(size))
-	l.add_theme_color_override("font_color", XStatText.whole(text, skin_color(color)))
+	l.add_theme_color_override("font_color", l.setup(skin_color(color)))
 	_outline(l)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -268,7 +268,7 @@ static func pills(texts: Array, width := 1164.0) -> Control:
 	for t in texts:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.3), Color(1, 211 / 255.0, 115 / 255.0, 0.45), 6, 1, Vector2(7, 3)))
-		p.add_child(_fixed(_label(t, 13, GOLD), 20.8))
+		p.add_child(_fixed(_label(t, 13, XStatText.lead(t, GOLD)), 20.8))
 		items.append(p)
 	m.add_child(flow(items, width, 7, 7, 28.8))
 	return m

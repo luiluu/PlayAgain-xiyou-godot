@@ -1183,8 +1183,18 @@ static func span_lines(spans: Array, w: float, fs: int) -> int:
 	return maxi(XSkinText.line_count(text, XUiSkin.font("body"), fs, w), 1)
 
 
-## 备注：放不下（折行后超过这一块能放的行数，最多 4 行）时内部滚，右侧细滚动条；T366_V1 关＝照旧只画放得下的前几行
+## 备注多是闲文：没写数的那几行不按属性上色，写了数的照上
 func _draw_note(ci: CanvasItem, spans: Array, x: float, y: float, w: float, fs: int, lh: float, bottom: float) -> void:
+	var parts := []
+	for sp in spans:
+		parts.append_array(XStatText.refine([sp]) if RegEx.create_from_string("\\d").search(str(sp[0])) != null else [sp])
+	XStatText.plain = true
+	_draw_note_block(ci, parts, x, y, w, fs, lh, bottom)
+	XStatText.plain = false
+
+
+## 备注：放不下（折行后超过这一块能放的行数，最多 4 行）时内部滚，右侧细滚动条；T366_V1 关＝照旧只画放得下的前几行
+func _draw_note_block(ci: CanvasItem, spans: Array, x: float, y: float, w: float, fs: int, lh: float, bottom: float) -> void:
 	if not XSkinList.T366_V1:
 		_note_max = 0.0
 		draw_spans(ci, spans, x, y, w, fs, lh, bottom)

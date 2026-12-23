@@ -111,11 +111,24 @@ func _color() -> void:
 			["伤害：魔攻×3＋双防各×0.8", {"魔攻×3": c.mat, "双抗各×0.8": c.def}], ["效果：获得护盾2回合", {"护盾": c.shield}],
 			["最大生命值：379  敏捷：12", {"最大生命值：379": c.hp, "敏捷：12": c.agi}], ["效果：放完「生命之泉」回复 5%", {"回复 5%": c.heal}],
 			["造成真实伤害，无视25%防御。", {"真实伤害": c["true"], "25%双抗": c.def}], ["普通攻击+1次，命中后", {}], ["暴击率+5% 暴击伤害+30%", {"暴击率+5%": c.cri, "暴击伤害+30%": c.cdm}],
-			["火焰伤害 +10%", {"火焰伤害 +10%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["生命链接", {}]]:
+			["火焰伤害 +10%", {"火焰伤害 +10%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["生命链接", {}], ["mod特效：最大物防+20%", {"最大物抗+20%": c.def}], ["HP 380 / 482", {"HP 380 / 482": c.hp}]]:
 		_check("spans " + p[0], _spans(p[0]) == p[1], _spans(p[0]))
 	for base in [XUiSkin.GOLD, XUiSkin.UP, XUiSkin.DOWN, XUiSkin.TEXT_3, XUiSkin.quality_color(6)]:   # 标题、涨跌、停用、品质名不碰
 		_check("keep_base", XStatText.spans("生命 +20%", base) == [["生命 +20%", base]] and XStatText.tint("生命", base) == base)
 	var s := "效果：目标双防 −10%（2回合），自己最大生命 +5%。"
+	# 只能放一种颜色的 Label：换成自己逐段画的，透明底、原色留在 base；没有属性词的和普通 Label 一样
+	var l := XWebPanel._label("进入睡眠状态，闪避率−100%，受到伤害醒来", 13, Color.WHITE)
+	_check("label_inline", l is XStatLabel and l.active and l.get_theme_color("font_color").a == 0.0 and l.base.a == 1.0)
+	l.free()
+	l = XWebPanel._label("受到伤害醒来", 13, Color.WHITE)
+	_check("label_plain", not l.active and l.get_theme_color("font_color").a == 1.0)
+	l.free()
+	XStatText.ENABLED = false
+	l = XWebPanel._label("闪避率−100%，敏捷 +5%", 13, Color.WHITE)
+	_check("label_off", not l.active and l.get_theme_color("font_color").a == 1.0)
+	l.free()
+	XStatText.ENABLED = true
+	_check("lead", XStatText.lead("TP 17", XUiSkin.GOLD) == c.tp and XStatText.lead("本线异化 3", XUiSkin.GOLD) == XUiSkin.GOLD)
 	_check("join", "".join(XStatText.spans(s, XUiSkin.TEXT).map(func(x): return x[0])) == XStatText.show(s))
 
 

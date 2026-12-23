@@ -93,13 +93,19 @@ static func dress(s: XState, a: XActor) -> int:
 			continue
 		if (t.get("equipment", {}).get("affixes", []) as Array).size() < 9:
 			continue
+		if XQuality.grade(t) != 6:   # 要神话
+			continue
 		var n := (t.params as Array).filter(func(v): return v != null and float(v) != 0.0).size() * 100000 + int(t.params[3])
 		if n > top:
 			top = n
 			best = id
 	var slot := slots.find(int(XGear.template("armor", best).etypeId))
 	a.equips[slot] = roll(s, best, 784)
-	s.gear.append(roll(s, best, 99))
+	var spare := roll(s, best, 99)
+	var bases: Array = XTianqiAffixRoll.layer_candidates(spare, "base")
+	var specials: Array = XTianqiAffixRoll.layer_candidates(spare, "special")
+	XTianqiAffixRoll.set_affixes(spare, [bases[0], bases[bases.size() / 2], specials[0]].map(func(k): return {"key": str(k), "tier": 4, "grade": "normal", "extra": {}}))
+	s.gear.append(spare)   # 工坊「装备重铸」要有词条的
 	print("GEAR ", best, " ", a.equips[slot].get("name", "?"), " slot ", slot)
 	return slot
 
@@ -139,7 +145,7 @@ func _status(s: XState, p: int) -> Node:
 	var page := XStatusPage.new()
 	add_child(page)
 	await _frames(4)
-	page.page = p
+	page.set_page(p)
 	await _frames(4)
 	return page
 
@@ -192,6 +198,7 @@ func _search(s: XState) -> Node:
 func _workshop(_s: XState) -> Node:
 	XAlienWorkshop.selected = ""
 	var w := XAlienWorkshop.new()
+	w._skin_tab_name = "装备重铸"
 	w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(w)
 	return w

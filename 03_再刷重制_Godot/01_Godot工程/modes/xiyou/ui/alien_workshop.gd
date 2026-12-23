@@ -1230,13 +1230,13 @@ func _skin_color(c: Color) -> Color:
 
 ## 字：h1 页名宋体 34、h2 宋体 24、h3 黑体 19 旧金、正文 17；行距 4
 func _skin_label(text: String, size_px: int, color: Color, bold: bool) -> Label:
-	var l := Label.new()
+	var l := XStatLabel.new()
 	l.text = XStatText.show(text)
 	var ls := LabelSettings.new()
 	var big := bold and size_px >= SIZES.h2
 	ls.font = XUiSkin.font("title" if big else "body")
 	ls.font_size = XUiSkin.FS_PAGE if size_px >= SIZES.h1 else (24 if big else (XUiSkin.FS_LIST if bold else XUiSkin.FS_AUX_MAX))
-	ls.font_color = _skin_color(color)
+	ls.font_color = l.setup(_skin_color(color))
 	ls.outline_size = XUiSkin.outline_size()
 	ls.outline_color = XUiSkin.outline_color()
 	ls.line_spacing = 4
