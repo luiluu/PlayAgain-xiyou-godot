@@ -114,7 +114,7 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 
 ## 按主招吃什么发武器，和峰值口径同一把（没列的照 T438 自己挑）
 const WEAPONS := {95: "katana", 122: "katana", 163: "fist", 167: "staff", 1: "sword", 3: "staff", 18: "sword", 169: "katana",
-	171: "sword", 179: "sword", 180: "staff", 153: "staff", 78: "staff"}
+	171: "sword", 179: "sword", 180: "staff", 153: "staff", 78: "staff", 99: "staff", 124: "staff", 2: "staff", 100: "staff", 127: "staff"}
 
 
 func _load_done() -> void:
