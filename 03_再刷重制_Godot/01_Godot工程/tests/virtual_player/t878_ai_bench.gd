@@ -20,6 +20,7 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var picks: Array = []
 	var dealt := {}
 	var seen := {}  # {招号: [能放次数, 选中次数, 最好时的分÷当时第一名, 那次的估伤÷当时最强估伤]}：查「能放却从不被选」
+	var reach: Array = []  # 每次出手时最强一击对敌人总血的千分比
 	var dump := false
 
 	static func category(rec: Dictionary) -> String:
@@ -60,6 +61,7 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 		XActor.read_begin()
 		var ai := XSmartAI.new(self, a)
 		ai._choose(false, false, true)
+		reach.append(snappedf(1000.0 * XBattleEval.hit_share(float(ai.context.damageScale), foes), 0.001))
 		var rows := []
 		for s in ai.skill_list() + [a.attack_skill()]:
 			if rows.any(func(x): return x[0] == int(s.id)):
@@ -132,6 +134,8 @@ func _set_ai(v: String) -> void:
 	XBattleEval.TQ_BUFF_READY = p[3]
 	XBattleEval.TQ_TP_RATE = [p[4], p[5]]
 	XBattleEval.TQ_DEBUFF_HIT = p[6] if p.size() > 6 else 4200.0
+	XBattleEval.TQ_WEAK_BUFF = p[7] if p.size() > 7 else 1.0  # 纯辅助倍数，不写＝不抬
+	XBattleEval.TQ_WEAK_HIT = p[8] if p.size() > 8 else 0.001
 
 
 func _run() -> void:
@@ -180,7 +184,7 @@ func _run() -> void:
 					for k in lg.dealt:
 						all += float(lg.dealt[k])
 					rows.append({"actor": actor_arg, "field": t.field, "tpl": tpl, "floor": int(f), "seed": int(sd), "ai": v, "won": r.won, "turns": r.turns, "falls": r.falls_total,
-						"left": r.get("enemy_hp_left_pct", 1.0), "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "seen": lg.seen if who > 0 else {}, "ms": Time.get_ticks_msec() - ms})
+						"left": r.get("enemy_hp_left_pct", 1.0), "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "seen": lg.seen if who > 0 else {}, "reach": lg.reach, "ms": Time.get_ticks_msec() - ms})
 					print("T878 ", JSON.stringify(rows[-1]) if out_path == "" else "%d %s %d" % [actor_arg, v, int(sd)])
 	_cleanup_crown(tmp_crown, prev_crown)
 	if out_path != "":

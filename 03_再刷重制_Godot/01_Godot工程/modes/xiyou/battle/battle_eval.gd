@@ -28,6 +28,8 @@ static var TQ_BUFF_CAP := 6500.0  # 一招的增益分合计上限
 static var TQ_BUFF_READY := 0.5  # 有大招／爆发能放时增益分再乘
 static var TQ_TP_RATE := [0.05, 0.08]  # TP 代价系数：占上限、占现有（原 0.25、0.35）
 static var TQ_DEBUFF_HIT := 2500.0  # 伤害招附带的减益（不含控制）每个状态（原 4200：低伤带减益的招压过五倍伤害的招，艾坤 31 层一直投球不灌篮）；单独的减益招、控制不动
+static var TQ_WEAK_HIT := 0.001  # 最强一击不到敌人总血这个比例的算纯辅助（伤害效用按自己最强一击归一，两千点的普攻也有五千多分）
+static var TQ_WEAK_BUFF := 1.7  # 纯辅助的增益分再乘；0 分的（身上已有同一增益）照旧 0，只补缺的
 const TQ_ATTACK_BASE := 5500.0  # 长战里对单个首领最好一招的攻击分大约这么多
 const TQ_BIG_TP := 50.0  # 耗 TP 到这个数的伤害招算大招／爆发
 const TQ_BUFF_URGENT := 0.4  # 血＋盾低于这个比例算残血
@@ -293,6 +295,14 @@ func big_first() -> bool:
 ## 增益分的倍数：群攻打几个敌人分就翻几倍，增益也跟着这一刻最好的攻击分同比放大（单个敌人时约 1 倍），不然敌人一多辅助就再也不上增益
 static func buff_scale(best_attack: float) -> float:
 	return clampf(best_attack / TQ_ATTACK_BASE, 1.0, 4.0)
+
+
+## 最强一击对敌人总血的比例
+static func hit_share(best_hit: float, foes: Array) -> float:
+	var hp := 0.0
+	for t in foes:
+		hp += t.mhp
+	return best_hit / maxf(1.0, hp)
 
 
 ## 增益分封顶、放大、有大招能放时打折以后，和原来合计差多少（加回总分用；buffs＝这招各目标增益分合计）

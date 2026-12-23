@@ -1319,7 +1319,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	for t in foes:
 		whole += damage_utility(t, t.hp + shield_points(t), foes)
 	context.longFight = not foes.is_empty() and best_attack < whole * 0.92
-	context.buffScale = XBattleEval.buff_scale(best_attack)
+	context.buffScale = XBattleEval.buff_scale(best_attack) * (XBattleEval.TQ_WEAK_BUFF if XBattleEval.hit_share(scale, foes) < XBattleEval.TQ_WEAK_HIT else 1.0)
 	var ids := logic.state.items.keys().map(func(k): return int(k))
 	ids.sort()
 	for id in ([] if cannon_only or not allow_items else ids):
