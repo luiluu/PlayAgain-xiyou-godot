@@ -1435,7 +1435,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T865')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T865', 'T870', 'T870F')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1521,6 +1521,10 @@ def coef_integer_rules(table: dict) -> list:
             for c in d.get('conds', []):
                 if _plain_always(c):
                     bad.append('无条件倍率要并进系数：skills/%s/damage/conds always×%s' % (sid, num_text(c.get('mult', 1))))
+        if 'force_cut' in row:  # T870：连放牌带出来的招打折
+            fc = row['force_cut']
+            if not (isinstance(fc, dict) and set(fc) == {'ce', 'pct'} and all(isinstance(x, int) and not isinstance(x, bool) for x in fc.values()) and fc['ce'] > 0 and 1 <= fc['pct'] <= 100):
+                bad.append('force_cut 要写 {ce: 公共事件号, pct: 1～100 的整数百分比}：skills/%s=%r' % (sid, fc))
         pairs = row.get('gojo_pairs')
         if isinstance(pairs, list):
             for i, x in enumerate(pairs):
@@ -3169,6 +3173,27 @@ def backtest_rules(base: dict, rework: dict) -> list:
     return bad
 
 
+def stat_fold_rules(sf) -> list:
+    """T870：副属性折算表。panel 四项是正整数；pct 三项是 100～500、取到 10 的整数百分比，而且正好等于由 panel 重算的值。"""
+    if not isinstance(sf, dict):
+        return ['stat_fold 要是对象（T870 副属性折算表）']
+    bad = []
+    panel, pct = sf.get('panel'), sf.get('pct')
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0
+    if not isinstance(panel, dict) or set(panel) != {'main', 'off', 'agi', 'luk'} or not all(whole(v) for v in panel.values()):
+        return ['stat_fold.panel 要正好是 main、off、agi、luk 四个正整数：%r' % (panel,)]
+    if not isinstance(pct, dict) or set(pct) != {'agi', 'luk', 'pair'}:
+        return ['stat_fold.pct 要正好是 agi、luk、pair 三项：%r' % (pct,)]
+    m = panel['main']
+    want = {'agi': m / panel['agi'], 'luk': m / panel['luk'], 'pair': 2 * m / (m + panel['off'])}
+    for k, v in pct.items():
+        if not whole(v) or v % 10 or not 100 <= v <= 500:
+            bad.append('stat_fold.pct.%s 要是 100～500、取到 10 的整数百分比：%r' % (k, v))
+        elif v != int(want[k] * 10 + 0.5) * 10:
+            bad.append('stat_fold.pct.%s=%s 和 panel 重算的 %d 对不上' % (k, v, int(want[k] * 10 + 0.5) * 10))
+    return bad
+
+
 def base_line_rules(table: dict, rework: dict = None) -> list:
     bad = []
     line = table.get('line', {})
@@ -3177,6 +3202,7 @@ def base_line_rules(table: dict, rework: dict = None) -> list:
             bad.append('line.%s 要是正数' % k)
     if (line.get('hp_mult'), line.get('mp_mult')) != (LINE_HP, LINE_MP):
         bad.append('line.hp_mult／mp_mult 起点都是 25（技能卡的权重按这个折的），现在 %s／%s' % (line.get('hp_mult'), line.get('mp_mult')))
+    bad.extend(stat_fold_rules(table.get('stat_fold')))
     roles = table.get('roles', {})
     if set(roles) != set(ROLE_NAMES):
         bad.append('roles 要正好是 %s' % '、'.join(ROLE_NAMES))

@@ -2520,5 +2520,27 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         self.assertTrue(any('不漏不多' in x for x in bad), bad)
 
 
+class StatFoldAndForceCut(unittest.TestCase):
+    """T870：副属性折算表、连放牌打折的格式。"""
+    GOOD = {'panel': {'main': 12580, 'off': 3583, 'agi': 5182, 'luk': 3829}, 'pct': {'agi': 240, 'luk': 330, 'pair': 160}}
+
+    def test_stat_fold(self):
+        self.assertEqual(chk.stat_fold_rules(self.GOOD), [])
+        self.assertTrue(chk.stat_fold_rules(None))
+        for sec, k, v in (('pct', 'agi', 250), ('pct', 'luk', 3.3), ('pct', 'pair', 165), ('panel', 'agi', 0), ('panel', 'main', 25160)):
+            bad = copy.deepcopy(self.GOOD)
+            bad[sec][k] = v
+            self.assertTrue(chk.stat_fold_rules(bad), (sec, k, v))
+        bad = copy.deepcopy(self.GOOD)
+        del bad['pct']['pair']
+        self.assertTrue(chk.stat_fold_rules(bad))
+
+    def test_force_cut(self):
+        t = lambda fc: {'skills': {'9967': {'force_cut': fc}}}
+        self.assertEqual(chk.coef_integer_rules(t({'ce': 1683, 'pct': 28})), [])
+        for fc in ({'ce': 1683, 'pct': 0.28}, {'ce': 1683, 'pct': 0}, {'ce': 1683}, {'ce': 0, 'pct': 28}, 28):
+            self.assertTrue(chk.coef_integer_rules(t(fc)), fc)
+
+
 if __name__ == '__main__':
     unittest.main()

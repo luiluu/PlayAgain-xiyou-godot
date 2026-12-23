@@ -70,6 +70,13 @@ static var TUNE_T838A := true
 static var TUNE_T838B := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
+## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的
+## stat_fold 折成攻击再算伤害（fold_stats）；防御通过率拿权重最大的那项主属性算（XDamage.main_stat_value 的 B 口径）；叠 skill_rework.json 的 tune.T870（几名会冲出上沿的人压系数）。
+## 只在启封档、期四、出手的是我方角色时生效。回退：false＋XTianqiSkills.reload_table()
+static var STAT_FOLD := true
+## T870 收口：祈求者（149）一张牌连放好几招的，连放出来的每招伤害打折（tune.T870F 的 force_cut：民工三连 60%、钢琴卡 28%），手动放同一招不变。
+## 折算以后他这两张牌单次 308 万、731 万，远过上沿 225 万。跟着 STAT_FOLD 走；单独回退：false＋XTianqiSkills.reload_table()
+static var TUNE_T870F := true
 ## T783（D344，Kyo 12-09）：8 名角色代码常驻 sure()（拳一、渡鸦、米拉、黄泉、镜流、云裳、谷雨对敌招、流萤）在启封按配额收紧，
 ## 保留谷雨治疗必中与不暴击、米拉/渡鸦暴击与伤钩、五条悟领域、哈基米必中剑段；false＝回退到原版代码常驻必中。
 static var CODE_SURE_T783 := true
@@ -161,6 +168,59 @@ static func line(level: float, stat: String) -> float:
 	elif stat == "mmp":
 		v *= float(l.get("mp_mult", 25))
 	return v
+
+
+# ---- 副属性折算（T870）----
+
+## a 这次出手要不要折算。敌人（含心魔复制）面板比例不同，不折
+static func fold_on(a) -> bool:
+	return STAT_FOLD and a is XActor and on()
+
+
+## 某一项的折算倍数：agi／luk／pair；没写的是 1
+static func fold_rate(key: String) -> float:
+	return int(line_data().get("stat_fold", {}).get("pct", {}).get(key, 100)) / 100.0
+
+
+## 单看一项属性的折算倍数（max_of、持续伤害用）：a 不折算时恒 1
+static func fold_solo(a, key: String) -> float:
+	return fold_rate(key) if key in ["agi", "luk"] and fold_on(a) else 1.0
+
+
+## 一招里物攻、魔攻权重相同才算双攻对半
+static func fold_pair(stats: Dictionary) -> bool:
+	return float(stats.get("atk", 0)) > 0.0 and is_equal_approx(float(stats.get("atk", 0)), float(stats.get("mat", 0)))
+
+
+## 折算后的属性权重；没有要折的原样返回。只给算伤害用，单段上限、预算仍按卡面权重（hit_weight）
+static func fold_stats(stats: Dictionary) -> Dictionary:
+	var pair := fold_pair(stats)
+	if not pair and not stats.has("agi") and not stats.has("luk"):
+		return stats
+	var out := stats.duplicate()
+	for k in out:
+		if str(k) in ["agi", "luk"]:
+			out[k] = float(out[k]) * fold_rate(str(k))
+		elif pair and str(k) in ["atk", "mat"]:
+			out[k] = float(out[k]) * fold_rate("pair")
+	return out
+
+
+## 卡面说明的一句话；这招不用折算返回空串。max_of＝「几项取高」的属性名；brief＝状态说明用的短句
+static func fold_line(stats: Dictionary, max_of := [], brief := false) -> String:
+	if not STAT_FOLD or not PHASE4:
+		return ""
+	var parts := []
+	if fold_pair(stats):
+		parts.append("物攻、魔攻各先乘%s" % _k_text(fold_rate("pair")))
+	for r in [["agi", "敏捷"], ["luk", "幸运"]]:
+		if float(stats.get(r[0], 0)) > 0.0 or r[0] in max_of:
+			parts.append("%s先乘%s" % [r[1], _k_text(fold_rate(r[0]))])
+	if brief:
+		return "，".join(parts)
+	if not parts.is_empty() and not max_of.is_empty() and stats.is_empty():
+		return "折算：" + "，".join(parts) + "，再比高低"
+	return "" if parts.is_empty() else "折算：" + "，".join(parts) + "，再按上面的倍数算"
 
 
 ## 表里有没有这个人（不开放的 12 人、敌人、表外角色没有：照原版职业曲线；芙空／咩咩子 T647 读 placeholders 段）
