@@ -1,0 +1,102 @@
+# 临时：只在 ci-t867/ 分支上，不进 main。推 ci-t867/try 跑两片对数，推 ci-t867/all 跑全部。
+name: t867
+on:
+  push:
+    branches: ['ci-t867/**']
+permissions:
+  contents: read
+concurrency:
+  group: t867-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TOOL: 03_再刷重制_Godot/07_开发环境/云端选测.py
+  PROJECT: 03_再刷重制_Godot/01_Godot工程
+  GENERATED: 03_再刷重制_Godot/01_Godot工程/modes/xiyou/generated
+  LAB: 00_项目管理/归档/交付截图/luiluu_t867/T867_量数
+  GENREF: refs/ci/generated/cc/t867
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      matrix: ${{ steps.key.outputs.matrix }}
+      ws_key: ${{ steps.key.outputs.ws_key }}
+      godot_key: ${{ steps.key.outputs.godot_key }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: key
+        run: |
+          gen=$(git ls-remote origin "$GENREF" | cut -f1); [ -n "$gen" ]
+          k=try; [ "$GITHUB_REF_NAME" = ci-t867/all ] && k=all; [ "$GITHUB_REF_NAME" = ci-t867/foes ] && k=ext
+          if [ $k = all ]; then m=$(python3 "$LAB/云端跑.py" plan 全); elif [ $k = ext ]; then m=$(python3 "$LAB/云端跑.py" plan 三敌); else m=$(python3 "$LAB/云端跑.py" plan 试); fi
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+          echo "godot_key=godot-v2-${{ hashFiles('03_再刷重制_Godot/07_开发环境/环境登记.json') }}" >> "$GITHUB_OUTPUT"
+          echo "ws_key=t867-$gen" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/xiyou-godot
+          key: ${{ steps.key.outputs.godot_key }}
+      - id: godot
+        run: python3 "$TOOL" godot
+      - id: ws
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.PROJECT }}/.godot
+            ${{ env.GENERATED }}
+          key: ${{ steps.key.outputs.ws_key }}
+      - if: steps.ws.outputs.cache-hit != 'true'
+        run: python3 "$TOOL" fetch --ref "$GENREF"
+      - if: steps.ws.outputs.cache-hit != 'true'
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+        run: |
+          sed -i '/^textures\/webp_compression\//d' "$PROJECT/project.godot"
+          rc=0; timeout 2100 "$GODOT" --headless --path "$PROJECT" --import > import.log 2>&1 || rc=$?
+          echo "import $rc"; grep -cE 'SCRIPT ERROR|^ERROR:' import.log || true
+          [ "$rc" -eq 0 ]
+      - if: steps.ws.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.PROJECT }}/.godot
+            ${{ env.GENERATED }}
+          key: ${{ steps.key.outputs.ws_key }}
+  run:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    name: s${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/xiyou-godot
+          key: ${{ needs.prepare.outputs.godot_key }}
+      - id: godot
+        run: python3 "$TOOL" godot
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.PROJECT }}/.godot
+            ${{ env.GENERATED }}
+          key: ${{ needs.prepare.outputs.ws_key }}
+          fail-on-cache-miss: true
+      - if: matrix.proj != 'now'
+        run: |
+          for c in $(grep -oE '[0-9a-f]{40}' "$LAB/建副本.py" | sort -u); do git fetch -q --depth=1 origin $c; done
+          python3 "$LAB/建副本.py" /tmp/t867 > /dev/null; df -h / | tail -1
+      - env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+          JOBS_LIST: ${{ matrix.jobs }}
+        run: python3 "$LAB/云端跑.py" run "$JOBS_LIST"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r${{ matrix.shard }}
+          path: /tmp/out
+          retention-days: 1
+          if-no-files-found: ignore

@@ -66,6 +66,11 @@ func _weapon(which: String, key: String, s: XState, sd: int) -> Dictionary:
 	return q
 
 
+## T870：每次行动后把预约的公共事件、强制行动跑完（同战斗画面）。默认不跑，旧数逐字不变；t867_foes 打开。
+## 原来漏了：命运编织者 94 靠 6861 → CE1213 强制放命运招出伤，木桩上量成 0（小A 1223 批 1 复核第五节）
+var event_tail := false
+
+
 func _one(id: int, gear: Dictionary, key: String, which: String, rule: String, sd: int) -> Dictionary:
 	B.ENABLED = true
 	var s: XState = CT.build_state([id], gear, 31, 75, 99, 20261210, 75.0, false, "zhengdao")
@@ -113,6 +118,8 @@ func _one(id: int, gear: Dictionary, key: String, which: String, rule: String, s
 			var cmd := lg.decide(u)
 			var before: Array = ds.map(func(d): return float(d.hp))
 			lg.act(u, cmd[0], cmd[1])
+			if event_tail:
+				lg.run_events()
 			if u is XActor:
 				for i in ds.size():
 					total += maxf(0.0, before[i] - float(ds[i].hp))
