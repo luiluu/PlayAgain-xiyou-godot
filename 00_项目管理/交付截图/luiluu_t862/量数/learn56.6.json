@@ -1,0 +1,261 @@
+{
+ "brand_max_bonus": 0.5,
+ "brand_pct": 75.0,
+ "build": "full",
+ "caps": {
+  "弱者": 8.0,
+  "强者": 11.0,
+  "超强者": 4.4
+ },
+ "def": 8200.0,
+ "fabao_level": 99,
+ "gear_level": 80,
+ "hits": 20,
+ "k": 0.5,
+ "level": 81,
+ "mastery_max_level_seen": 0,
+ "metric": "cast_total",
+ "missing": [],
+ "rows": [
+  {
+   "actor": 56,
+   "atk": 14438.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】一发入魂",
+     "【真印】一发入魂",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "斑瞳",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "轻型歼敌弹",
+   "input_skill": 2092,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 56,
+      "atk": 14438.0,
+      "cond_fac": 1.0,
+      "input_name": "轻型歼敌弹",
+      "input_skill": 2092,
+      "mat": 3633.0,
+      "mhp": 724602.0,
+      "peak": 163467,
+      "peak_base": 163467,
+      "peak_single": 163467,
+      "segments": [
+       163467.0
+      ],
+      "segs_base": 1,
+      "skill": 2092,
+      "skill_name": "轻型歼敌弹",
+      "tail": [],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [
+     {
+      "actor": 56,
+      "atk": 14438.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "无人机炸弹",
+      "input_skill": 5494,
+      "mat": 3633.0,
+      "mhp": 724602.0,
+      "peak": 89170,
+      "peak_base": 89170,
+      "peak_single": 17834,
+      "segments": [
+       17834.0,
+       17834.0,
+       17834.0,
+       17834.0,
+       17834.0
+      ],
+      "segs_base": 5,
+      "skill": 5494,
+      "skill_name": "无人机炸弹",
+      "tail": [],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 0
+     }
+    ],
+    "gear": [
+     {
+      "actor": 56,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】一发入魂",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 56,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 56,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 56,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 56,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 56,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 56,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 56,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 56,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 56,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 0,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": false
+   },
+   "lottery_count": 0,
+   "mat": 3633.0,
+   "mhp": 724602.0,
+   "peak": 163467,
+   "peak_base": 163467,
+   "peak_single": 163467,
+   "segments": [
+    163467.0
+   ],
+   "segs_base": 1,
+   "skill": 2092,
+   "skill_name": "轻型歼敌弹",
+   "tail": [],
+   "tail_dropped": [],
+   "tail_suspect": [],
+   "tier": "弱者",
+   "variance": 0
+  }
+ ],
+ "t488_proposal": false,
+ "tiers": {
+  "弱者": {
+   "max": 163467.0,
+   "max_brand": 163467.0,
+   "median": 163467.0,
+   "n": 1
+  }
+ },
+ "trade_all": true,
+ "tune_d189": true,
+ "tune_d198": true,
+ "tune_d208": true,
+ "tune_d209": true
+}

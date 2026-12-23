@@ -45,6 +45,8 @@ static var _need_gear: Dictionary = {}  # T579：条件「要有」的 "e底号"
 static var _actor_trait_cache: Dictionary = {}  # int 角色号 → [原 data 引用, 过滤 traits_remove 后的副本]
 ## T411：天启篇状态命中追加伤害（hit_extra_pct，徐凤年剑一～剑八）与角色本体 traits_remove 开关；false＝回退
 static var HIT_EXTRA_ON := true
+## T862：状态命中追加的「每 N 段引爆一次」（千刃乱雨 1642）；false＝只有每段的固定追加。状态副本有缓存，改完要重建卡
+static var HIT_EXTRA_BURST := true
 static var ACTOR_TRAITS_STRIP := true
 ## T451/T564：gear_view、rec_state 与 build（仅天启篇）按改写后 note 重算 yep（清 60 件专武/防具＋36 个状态残留原版 elementAmplify，以及技能改写后 3857/3892 与 7006/7007/7327/7472/7473 残留 yep）；false＝回退
 static var YEP_RECOMPUTE := true
@@ -850,7 +852,12 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.dot = d
 	if sp.has("hit_extra_pct"):  # T411：攻击命中时按本次实际 HP 伤害整数 % 追加扣血（走 establish 阶段与 r.extra／r.hit_extra；原版 2530～2537 闭合标签笔误导致 effects 为空）
 		var effs: Array = (r.get("effects", []) as Array).duplicate(true) if r.get("effects") is Array else []
-		effs.append({"phase": "establish", "op": "hit_extra_pct", "pct": int(sp.hit_extra_pct)})
+		var ex := {"phase": "establish", "op": "hit_extra_pct", "pct": int(sp.hit_extra_pct)}
+		if HIT_EXTRA_BURST and int(sp.get("hit_extra_every", 0)) > 0:  # T862：同一目标每吃满 every 段，这一段再追加 burst%
+			ex.every = int(sp.hit_extra_every)
+			ex.burst = int(sp.get("hit_extra_burst", 0))
+			ex.state = id
+		effs.append(ex)
 		r.effects = effs
 	_state_recs[id] = [base, YEP_RECOMPUTE, r]
 	return r

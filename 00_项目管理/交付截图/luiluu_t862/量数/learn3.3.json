@@ -1,0 +1,360 @@
+{
+ "brand_max_bonus": 0.5,
+ "brand_pct": 75.0,
+ "build": "full",
+ "caps": {
+  "弱者": 8.0,
+  "强者": 11.0,
+  "超强者": 4.4
+ },
+ "def": 8200.0,
+ "fabao_level": 99,
+ "gear_level": 80,
+ "hits": 20,
+ "k": 0.5,
+ "level": 81,
+ "mastery_max_level_seen": 8,
+ "metric": "cast_total",
+ "missing": [],
+ "rows": [
+  {
+   "actor": 3,
+   "atk": 5429.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "袖声",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2474,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "大灌篮！",
+   "input_skill": 506,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 3,
+      "atk": 5429.0,
+      "cond_fac": 1.0,
+      "input_name": "带球灌篮",
+      "input_skill": 162,
+      "mat": 12524.0,
+      "mhp": 635971.0,
+      "peak": 170250,
+      "peak_base": 170250,
+      "peak_single": 170250,
+      "segments": [
+       170250.0
+      ],
+      "segs_base": 1,
+      "skill": 162,
+      "skill_name": "带球灌篮",
+      "tail": [],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 0
+     },
+     {
+      "actor": 3,
+      "atk": 5429.0,
+      "cond_fac": 1.0,
+      "input_name": "暴扣！",
+      "input_skill": 312,
+      "mat": 12524.0,
+      "mhp": 635971.0,
+      "peak": 191058,
+      "peak_base": 191058,
+      "peak_single": 63686,
+      "segments": [
+       63686.0,
+       63686.0,
+       63686.0
+      ],
+      "segs_base": 3,
+      "skill": 312,
+      "skill_name": "暴扣！",
+      "tail": [],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 0
+     },
+     {
+      "actor": 3,
+      "atk": 5429.0,
+      "cond_fac": 1.0,
+      "input_name": "大灌篮！",
+      "input_skill": 506,
+      "mat": 12524.0,
+      "mhp": 635971.0,
+      "peak": 769928,
+      "peak_base": 769928,
+      "peak_single": 191059,
+      "segments": [
+       191059.0,
+       191059.0,
+       191059.0,
+       27692.0,
+       36179.0,
+       39077.0,
+       31229.0,
+       33455.0,
+       29119.0
+      ],
+      "segs_base": 9,
+      "skill": 506,
+      "skill_name": "大灌篮！",
+      "tail": [
+       {
+        "fac": 1.0,
+        "kind": "follow",
+        "skill": 4370,
+        "sum": 196751
+       }
+      ],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 0
+     },
+     {
+      "actor": 3,
+      "atk": 5429.0,
+      "cond_fac": 1.0,
+      "input_name": "投球术",
+      "input_skill": 103,
+      "mat": 12524.0,
+      "mhp": 635971.0,
+      "peak": 154080,
+      "peak_base": 154080,
+      "peak_single": 154080,
+      "segments": [
+       154080.0
+      ],
+      "segs_base": 1,
+      "skill": 103,
+      "skill_name": "投球术",
+      "tail": [],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [
+     {
+      "actor": 3,
+      "atk": 5429.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "球来~！",
+      "input_skill": 4370,
+      "mat": 12524.0,
+      "mhp": 635971.0,
+      "peak": 203349,
+      "peak_base": 203349,
+      "peak_single": 37776,
+      "segments": [
+       37776.0,
+       36304.0,
+       37235.0,
+       31536.0,
+       31262.0,
+       29236.0
+      ],
+      "segs_base": 6,
+      "skill": 4370,
+      "skill_name": "球来~！",
+      "tail": [],
+      "tail_dropped": [],
+      "tail_suspect": [],
+      "variance": 30
+     }
+    ],
+    "gear": [
+     {
+      "actor": 3,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 3,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 3,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 3,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 3,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 3,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 3,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 3,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 3,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 3,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 12524.0,
+   "mhp": 635971.0,
+   "peak": 769928,
+   "peak_base": 769928,
+   "peak_single": 191059,
+   "segments": [
+    191059.0,
+    191059.0,
+    191059.0,
+    27692.0,
+    36179.0,
+    39077.0,
+    31229.0,
+    33455.0,
+    29119.0
+   ],
+   "segs_base": 9,
+   "skill": 506,
+   "skill_name": "大灌篮！",
+   "tail": [
+    {
+     "fac": 1.0,
+     "kind": "follow",
+     "skill": 4370,
+     "sum": 196751
+    }
+   ],
+   "tail_dropped": [],
+   "tail_suspect": [],
+   "tier": "弱者",
+   "variance": 0
+  }
+ ],
+ "t488_proposal": false,
+ "tiers": {
+  "弱者": {
+   "max": 769928.0,
+   "max_brand": 769928.0,
+   "median": 769928.0,
+   "n": 1
+  }
+ },
+ "trade_all": true,
+ "tune_d189": true,
+ "tune_d198": true,
+ "tune_d208": true,
+ "tune_d209": true
+}

@@ -684,6 +684,8 @@ func learn_skill(id: int) -> void:
 		id = STRONG_SKILL_REPLACE[id]
 	if XTianqiNoDiffPassive.blocks_learn(id):  # 天启篇开局不发难度被动（普通难度、难度适应、天道诅咒；O-421）
 		return
+	if XTianqiOldSkills.blocks_learn(id):  # 天启篇不学裴钱「天道注视」（T862）
+		return
 	if not XWeakChallenge.can_learn(self, id):  # 弱者挑战 learnSkill 包装：10357 只给本局已通关的弱者
 		return
 	if not XActorModules.can_learn(self, id) or (XPowerBooks.is_power(id) and not XPowerBooks.learn_reason(self, id).is_empty()):

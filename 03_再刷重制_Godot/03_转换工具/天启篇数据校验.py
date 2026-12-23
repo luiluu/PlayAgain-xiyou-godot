@@ -1369,6 +1369,10 @@ def skill_rework_rules(table: dict) -> list:
             v = row['hit_extra_pct']
             if not (isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 100):
                 bad.append('states/%s hit_extra_pct（命中追加伤害整数 %%，T411）要是 1～100 的整数：%r' % (sid, v))
+        if isinstance(row, dict) and ('hit_extra_every' in row or 'hit_extra_burst' in row):
+            ev, bu = row.get('hit_extra_every'), row.get('hit_extra_burst')
+            if 'hit_extra_pct' not in row or not all(type(v) is int for v in (ev, bu)) or not (2 <= ev <= 20 and 1 <= bu <= 100):
+                bad.append('states/%s hit_extra_every／hit_extra_burst（每 N 段引爆，T862）要成对、跟 hit_extra_pct 一起，段数 2～20、百分比 1～100 的整数：%r／%r' % (sid, ev, bu))
         if isinstance(row, dict) and 'effect_nums' in row:
             v = row['effect_nums']
             num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
@@ -1659,6 +1663,7 @@ INNATE_MUTEX_GROUPS = (
     frozenset(('sk:5859', 'sk:5861')),
     frozenset(('sk:7500', 'sk:7517')),
     frozenset(('sk:5877', 'sk:5879', 'sk:5880', 'sk:5881', 'sk:5882')),  # 88 西西卡血轮眼（T850）：CE1614 进化时学新忘旧，同时只会一个
+    frozenset('sk:%d' % x for x in range(4397, 4409)),  # 3 黄昏的信徒 +1～+12（T862）：CE819 学新忘旧，同时只会一个
     frozenset(('sk:10113', 'sk:10579', 'sk:10580', 'sk:10581', 'sk:10582', 'sk:10583',
                'sk:10585', 'sk:10586', 'sk:10587', 'sk:10588', 'sk:10589', 'sk:10591')),
 )

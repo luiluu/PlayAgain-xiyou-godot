@@ -492,7 +492,7 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 			var r2: Dictionary = ctx.record
 			var base_dmg := float(r2.get("hp", 0.0))
 			if base_dmg > 0.0 and c.target != c.user and int(c.item.get("damage", {}).get("type", 0)) in [1, 5]:
-				var amount2 := floorf(base_dmg * float(e.pct) / 100.0)
+				var amount2 := floorf(base_dmg * float(e.pct + _hit_burst(e, c.target)) / 100.0)
 				if amount2 > 0.0:
 					ctx.resources.gain(c.target, "hp", -amount2)
 					XNanoha.append_extra_popup(r2, amount2)
@@ -519,6 +519,16 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 	if owns_resources:
 		resources.publish()
 	return c.value
+
+
+## T862：同一目标身上按段计数，满 every 段清零并返回这一段多追加的百分比；计数挂在目标的 meta 上，敌人每场新建，不进存档
+static func _hit_burst(e: Dictionary, target) -> int:
+	if not e.has("every"):
+		return 0
+	var key := "tq_hit_burst_%d" % int(e.state)
+	var n := int(target.get_meta(key, 0)) + 1
+	target.set_meta(key, 0 if n >= int(e.every) else n)
+	return int(e.burst) if n >= int(e.every) else 0
 
 
 ## 伤害 react／confirm 一族（rules4）：整块小程序。字段 target._xmx 等读进局部量、跑完写回；origin.属性块开头读好。
