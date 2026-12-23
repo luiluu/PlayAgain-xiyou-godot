@@ -4,6 +4,7 @@ extends Node
 ## 窗口模式加 -- --out=<目录> 截图；再加 --wide 时整个窗口改 1600×720＋KEEP_HEIGHT（看 20:9 铺满后环和列表的位置）。
 
 const MAP_SCENE := "res://modes/xiyou/map/map_scene.tscn"
+const TestEnv = preload("res://tests/xiyou_test_env.gd")
 var results := []
 var out_dir := ""
 var tablet := false
@@ -113,6 +114,7 @@ func _global(w: Control, local: Vector2) -> Vector2:
 
 
 func _run() -> void:
+	TestEnv.isolate("xiyou_ui_skin_battle")
 	if tablet and DisplayServer.get_name() != "headless":   # p1fix：4:3 平板窗口（战斗不 request_wide，视口 1280×720 上下黑边）
 		get_window().size = Vector2i(1024, 768)
 		await _frames(5)
