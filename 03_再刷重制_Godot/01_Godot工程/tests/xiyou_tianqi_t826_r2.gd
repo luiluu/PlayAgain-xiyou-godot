@@ -243,7 +243,7 @@ func _test_kamado() -> void:
 			XSukuna.target_data(k.es[1]).charged = false
 			var t := _tally(k.L.act(k.a, _find_skill(k.a, 10232), k.es[0]), k.a, k.es, 10232)  # 收招追斩 10236 不算
 			if marked:
-				_check("kamado_marked_%s" % entry, t.hits.size() == 2 and t.hits == [[1, 0], [1, 0]], t)
+				_check("kamado_marked_%s" % entry, t.hits.size() == 2 and t.hits == [[2, 0], [2, 0]], t)  # T865：神灶补足设计的两段
 			else:
 				_check("kamado_unmarked_no_recast_%s" % entry, t.hits == [[0, 0]], t)
 			_close(k)

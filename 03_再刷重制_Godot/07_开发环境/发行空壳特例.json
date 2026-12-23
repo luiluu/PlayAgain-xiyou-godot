@@ -143,6 +143,7 @@
   "XTianqiRandom.battle_random": "s.reserve_battle_random()",
   "XTianqiBase.realm_rec": "base",
   "XTianqiGemPower.full_value": "v",
+  "XTianqiCardFix.suit_name": "fallback",
   "XTianqiWeakAffix.guide_targets": "list",
   "XTianqiSkillLevel.bonus": "0",
   "XTianqiSkillLevel.cap": "0",

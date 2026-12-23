@@ -32,11 +32,12 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 	for suit_id in item.get("equipment",{}).get("suits",[]):
 		var suit := XDB.rec("EquipSuits",int(suit_id))
 		if suit.is_empty():continue
+		var suit_title := XTianqiCardFix.suit_name(int(suit_id), str(suit.name))  # T865：套装正式名（西游档原样）
 		if XTianqiSuitFixed.is_fixed_suit(int(suit_id)):
 			var fbs := XTianqiSuitFixed.fixed_bonuses(int(suit_id))
 			if fbs.is_empty():
 				continue
-			text(parent,XTianqiSuitFixed.fixed_header(str(suit.name),int(suit_id)),XUI.SYSTEM)
+			text(parent,XTianqiSuitFixed.fixed_header(suit_title,int(suit_id)),XUI.SYSTEM)
 			for bonus in fbs:
 				var cd := XTianqiSuitFixed.combat_desc(int(suit_id))  # T717 R2（P3-2）：战斗类写实际效果
 				text(parent,cd if cd!="" else bonus_text(bonus),XUI.POWER_UP if a!=null else XUI.TEXT,20)
@@ -46,12 +47,12 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 		if sig_lines.is_empty():
 			sig_lines = XXmasRewards.suit_lines(int(suit_id))  # T800 圣诞老人套装：掉落效果不在套装表里，照招牌套写实际效果
 		if not sig_lines.is_empty():
-			var sig_name := str(sig_lines[0].get("name", suit.name))
+			var sig_name := str(sig_lines[0].get("name", suit_title))
 			text(parent,"%s（已装备 %d 件）"%[sig_name,count] if a!=null else sig_name,XUI.SYSTEM)
 			for row in sig_lines:
 				text(parent,"%d 件：%s"%[int(row.req),str(row.text)],XUI.POWER_UP if count>=int(row.req) else XUI.DIM,20)
 			continue
-		text(parent,"%s（已装备 %d 件）"%[suit.name,count] if a!=null else str(suit.name),XUI.SYSTEM)
+		text(parent,"%s（已装备 %d 件）"%[suit_title,count] if a!=null else suit_title,XUI.SYSTEM)
 		for bonus in suit.bonuses:
 			text(parent,"%d 件：%s"%[int(bonus.requirePieces),bonus_text(bonus)],XUI.POWER_UP if count>=int(bonus.requirePieces) else XUI.DIM,20)
 	if not item.get("upgrades",[]).is_empty():
