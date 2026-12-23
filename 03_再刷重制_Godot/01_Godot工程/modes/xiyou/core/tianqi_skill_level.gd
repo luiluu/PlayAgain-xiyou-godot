@@ -194,7 +194,7 @@ static func bonus_roots(b, skill_id: int) -> Array:
 	if _internal(b, skill_id, e):
 		return []
 	var parents: Array = row(b, int(e[0])).get("parents", [])
-	return parents.map(func(p): return [root(b, p), XSkillMastery.level(b, p)]) if not parents.is_empty() else [[int(e[0]), -1]]
+	return parents.map(func(p): return [root(b, p), XSkillMastery.level(b, p) if groups_on() else -1]) if not parents.is_empty() else [[int(e[0]), -1]]
 
 
 ## 归并表里这个角色的各招（一招一行）

@@ -408,9 +408,16 @@ func _levels() -> void:
 	ma.mastery_levels[378] = 5
 	_wear(ma, [[_entry(26, 377)], [_entry(26, 377)]])
 	_check("shared_sub_best_parent", ma.skillMasteryLevel(5142) == 6, ma.skillMasteryLevel(5142))
-	ma.forget_skill(5142)
-	_check("internal_sub_none", ma.skillMasteryLevel(5142) == 0, ma.skillMasteryLevel(5142))
+	# 追加招没学在身上＝内部结算，不加；学了就跟本招
+	b.learn_skill(506)
+	b.mastery_levels[506] = 5
+	b.forget_skill(4370)
+	_wear(b, [[_entry(3, 506)]])
+	_check("internal_sub_none", b.skillMasteryLevel(506) == 6 and b.skillMasteryLevel(4370) == 0, [b.skillMasteryLevel(506), b.skillMasteryLevel(4370)])
+	b.learn_skill(4370)
+	_check("learned_sub_follows", b.skillMasteryLevel(4370) == 6, b.skillMasteryLevel(4370))
 	XTianqiSkillLevel.ENABLED = false
+	_check("groups_off_shared_sub", ma.skillMasteryLevel(5142) == XSkillMastery.effective(ma, 5142) + 2, ma.skillMasteryLevel(5142))
 
 
 func _in_battle(s: XState, a: XActor) -> Array:
