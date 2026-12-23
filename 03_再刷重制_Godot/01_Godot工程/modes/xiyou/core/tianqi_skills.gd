@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T870"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T870": XTianqiBase.STAT_FOLD}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T870", "T870F"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -1243,8 +1243,32 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var wpct := XTianqiWeakAffix.dmg_pct(a, _cur_skill)  # 天启篇弱者专属词条批 2：波风水门第一次飞雷神这一根 −30%（整数百分比）
 	if wpct != 100:
 		v *= wpct / 100.0
+	if not _force_cut.is_empty() and is_same(_force_cut.user, a) and int(_force_cut.skill) == _cur_skill:
+		v *= int(_force_cut.pct) / 100.0  # T870：连放牌带出来的这一招打折（整数百分比）
 	v = maxf(0.0, v)
 	return -v if kind in [3, 4] else v
+
+
+# ---- 连放牌打折（T870，祈求者民工三连、钢琴卡）----
+## 技能行 force_cut {ce, pct}：这张牌预约的公共事件 ce 里，339 强制放出来的招伤害 ×pct%。只认本人、只认正在放的那一招；
+## 手动放同一招、别的公共事件和暴击追加排进来的强制行动都不进。XBattleLogic._force_action 前后各调一次
+static var _force_cut := {}
+
+
+static func force_cut_begin(logic, u, skill_id: int) -> void:
+	_force_cut = {}
+	if not (u is XActor) or logic._runner == null or not logic._runner.has_meta("common_event") or not cards_on():
+		return
+	var ce := int(logic._runner.get_meta("common_event"))
+	for k in data().get("tune", {}).get("T870F", {}).get("skills", {}):
+		var sp := spec(int(k))  # 开关关着时叠层没进表，这里没有 force_cut
+		if sp.has("force_cut") and int(sp.force_cut.ce) == ce and int(sp.get("actor", 0)) == int(u.actor_id):
+			_force_cut = {"user": u, "skill": skill_id, "pct": int(sp.force_cut.pct)}
+			return
+
+
+static func force_cut_end() -> void:
+	_force_cut = {}
 
 
 # ---- 全体招主副分算（T642：T628 v1.1 第一节 1.2「全体招两种写法」、第六节第 8 件 (a)，Kyo 12-01 全按推荐）----

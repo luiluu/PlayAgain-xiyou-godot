@@ -72,6 +72,9 @@ static var TUNE_T838B := true
 ## stat_fold 折成攻击再算伤害（fold_stats）；防御通过率拿权重最大的那项主属性算（XDamage.main_stat_value 的 B 口径）；叠 skill_rework.json 的 tune.T870（几名会冲出上沿的人压系数）。
 ## 只在启封档、期四、出手的是我方角色时生效。回退：false＋XTianqiSkills.reload_table()
 static var STAT_FOLD := true
+## T870 收口：祈求者（149）一张牌连放好几招的，连放出来的每招伤害打折（tune.T870F 的 force_cut：民工三连 60%、钢琴卡 28%），手动放同一招不变。
+## 折算以后他这两张牌单次 308 万、731 万，远过上沿 225 万。跟着 STAT_FOLD 走；单独回退：false＋XTianqiSkills.reload_table()
+static var TUNE_T870F := true
 ## T783（D344，Kyo 12-09）：8 名角色代码常驻 sure()（拳一、渡鸦、米拉、黄泉、镜流、云裳、谷雨对敌招、流萤）在启封按配额收紧，
 ## 保留谷雨治疗必中与不暴击、米拉/渡鸦暴击与伤钩、五条悟领域、哈基米必中剑段；false＝回退到原版代码常驻必中。
 static var CODE_SURE_T783 := true

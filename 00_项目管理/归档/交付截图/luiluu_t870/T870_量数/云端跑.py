@@ -8,6 +8,7 @@ J = {j[0]: j for j in (l.rstrip('\n').split('\t') for l in open(H / 'jobs.txt') 
 def plan(kind):
     if kind == '试': g = [['pk1o0', 'pk1o1'], ['pk1o2', 'pk1m0']]
     elif kind == '补': g = [x for x in ([n for n in J if n.startswith(('ev1', 'fx'))][i::12] for i in range(12)) if x]
+    elif kind == '收': g = [x for x in ([n for n in J if n.startswith('cu')][i::10] for i in range(10)) if x]
     elif kind == '人': g = [x for x in ([n for n in J if n.startswith('eq')][i::16] for i in range(16)) if x]
     else:
         js = [n for n in J if n.startswith('tj_')] + [n for n in J if n.startswith('pk')]; g = [js[i::20] for i in range(20)]

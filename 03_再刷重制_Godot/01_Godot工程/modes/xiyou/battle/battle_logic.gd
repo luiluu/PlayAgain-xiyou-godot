@@ -2464,7 +2464,9 @@ func _force_action(p: Array, first_subject: XBattler) -> Array:
 	for u in users:
 		if u.is_dead() or skill.is_empty() or not XTianqiOldSkills.force_ok(self, u, int(p[2])):
 			continue
+		XTianqiSkills.force_cut_begin(self, u, int(p[2]))  # T870：祈求者连放牌带出来的招打折；西游档不进
 		logs.append_array(_forced_run(u, skill, _forced_target(u, skill, int(p[3])), first_subject))
+		XTianqiSkills.force_cut_end()
 	return logs
 
 

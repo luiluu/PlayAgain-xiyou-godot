@@ -13,6 +13,8 @@ const ST := ["mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk"]
 const CASES := {9973: "物攻敏捷", 4940: "魔攻幸运", 10539: "双攻", 5850: "六维", 3496: "三样", 2195: "二比一"}
 const PLAIN := [6913, 10008, 10174]  # 纯物攻、纯魔攻、物魔权重不等
 
+const P := preload("res://tests/virtual_player/t445_book_probe.gd")
+
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -62,6 +64,69 @@ func _snap() -> Dictionary:
 	for k in XTianqiSkills.data().get("skills", {}):
 		out[str(k)] = JSON.stringify(XTianqiSkills.spec(int(k)))
 	return out
+
+
+## 祈求者连放牌：同种子开着、关着各放一次，逐招比「连放出来的伤害」；手动放同一招要一样
+func _cast_events(snap: Dictionary, id: int, on: bool, sd: int) -> Dictionary:
+	XTianqiBase.TUNE_T870F = on
+	XTianqiSkills.reload_table()
+	var s := XState.from_dict(snap.duplicate(true))
+	XState._become_current(s)
+	seed(sd)
+	XEnemy.measure_hp_mult = 1e6  # 起手一击就打倒了，连放的招量不到
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create(XRandomStream.hex64(sd)))
+	var e = lg.alive(lg.enemies)[0]
+	lg.enemies = [e]
+	e.param_mark_dirty()
+	e.hp = e.mhp
+	XStateEffects.clear_queues()
+	var own := []
+	P._hits_skill(lg.execute(s.actor(149), XDB.rec("Skills", id), e, true), e, own)
+	var ev := []
+	if XBattleCommonEvent.direct_reserved(lg) in [1681, 1682, 1683, 1684]:
+		P._hits_skill(lg.run_events(), e, ev)
+	XStateEffects.clear_queues()
+	lg.end_battle()
+	XEnemy.measure_hp_mult = 1.0
+	return {"own": own, "ev": ev}
+
+
+func _force_cut_checks() -> void:
+	XTianqi.start_new_game(3, "lianyu", [149, 148, 87])
+	XTianqi.take_pending()
+	var s := XState.current
+	XTianqi._joining = true
+	s.add_actor(149)
+	XTianqi._joining = false
+	s.actor(149).change_level(81)
+	s.actor(149).recover_all()
+	var snap: Dictionary = s.to_dict().duplicate(true)
+	var sums := {}
+	for row in [[9964, 60], [9967, 28], [9965, 100], [9966, 100]]:
+		var ok := true
+		var n := 0
+		var lens := {}
+		for sd in range(1, 13):
+			var x := _cast_events(snap, row[0], true, sd)
+			var y := _cast_events(snap, row[0], false, sd)
+			ok = ok and x.own == y.own and x.ev.size() == y.ev.size()
+			for i in mini(x.ev.size(), y.ev.size()):
+				ok = ok and x.ev[i][0] == y.ev[i][0] and absf(x.ev[i][1] - y.ev[i][1] * row[1] / 100.0) <= 1.0 + y.ev[i][1] * 0.001
+				n += 1
+			lens[x.ev.size()] = x.ev.reduce(func(p, q): return p + q[1], 0.0)
+		sums[row[0]] = lens
+		_check("cut_%d" % row[0], ok and n >= 24, [n, lens])
+	print("T870_CUT|", JSON.stringify(sums))
+	var ks: Array = sums[9967].keys()
+	ks.sort()
+	_check("cut_piano_grows", ks.size() >= 3 and range(1, ks.size()).all(func(i): return sums[9967][ks[i]] > sums[9967][ks[i - 1]]), sums[9967])
+	for id in [9954, 9956, 9959, 9960, 9963]:
+		_check("cut_manual_%d" % id, not _cast_events(snap, id, true, 5).own.is_empty() and _cast_events(snap, id, true, 5).own == _cast_events(snap, id, false, 5).own)
+	_check("cut_cleared", XTianqiSkills._force_cut.is_empty())
+	XTianqiBase.TUNE_T870F = true
+	XTianqiSkills.reload_table()
+	_check("cut_card", str(XDB.rec("Skills", 9967).note).contains("28%") and str(XDB.rec("Skills", 9964).note).contains("60%"))
 
 
 func _west_rows(ids: Array, a: XActor, e) -> Array:
@@ -142,7 +207,7 @@ func _run() -> void:
 		if on_s[k] != off_s.get(k):
 			diff.append(k)
 	_sw(true)
-	var tuned: Array = XTianqiSkills.data().tune.T870.skills.keys()
+	var tuned: Array = XTianqiSkills.data().tune.T870.skills.keys() + XTianqiSkills.data().tune.T870F.skills.keys()
 	diff.sort()
 	tuned.sort()
 	_check("tune_only_listed", diff == tuned, [diff, tuned])
@@ -172,6 +237,7 @@ func _run() -> void:
 	var hits := w_on.filter(func(x): return x[3] > 0.0).size()
 	print("T870_WEST|招 %d|有伤害 %d|不同 %d" % [ids.size(), hits, bad.size()])
 	_check("west_all_same", ids.size() > 50 and hits > 20 and bad.is_empty(), [ids.size(), hits, bad])
+	_force_cut_checks()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:

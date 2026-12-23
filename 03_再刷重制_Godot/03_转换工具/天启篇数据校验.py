@@ -1431,7 +1431,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T870', 'T870F')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1517,6 +1517,10 @@ def coef_integer_rules(table: dict) -> list:
             for c in d.get('conds', []):
                 if _plain_always(c):
                     bad.append('无条件倍率要并进系数：skills/%s/damage/conds always×%s' % (sid, num_text(c.get('mult', 1))))
+        if 'force_cut' in row:  # T870：连放牌带出来的招打折
+            fc = row['force_cut']
+            if not (isinstance(fc, dict) and set(fc) == {'ce', 'pct'} and all(isinstance(x, int) and not isinstance(x, bool) for x in fc.values()) and fc['ce'] > 0 and 1 <= fc['pct'] <= 100):
+                bad.append('force_cut 要写 {ce: 公共事件号, pct: 1～100 的整数百分比}：skills/%s=%r' % (sid, fc))
         pairs = row.get('gojo_pairs')
         if isinstance(pairs, list):
             for i, x in enumerate(pairs):
