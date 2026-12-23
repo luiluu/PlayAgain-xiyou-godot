@@ -61,6 +61,7 @@ func _logic(lineup: Array) -> XBattleLogic:
 		a.param_refresh()
 	for e in lg.enemies:
 		e.add_param(0, 1e12)
+		e.param_refresh()
 		e.hp = e.mhp
 	return lg
 

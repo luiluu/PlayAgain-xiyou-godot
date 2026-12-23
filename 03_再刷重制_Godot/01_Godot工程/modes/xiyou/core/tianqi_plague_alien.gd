@@ -213,6 +213,8 @@ static func _our(logic, b) -> bool:
 static func _mark(f: Dictionary, a) -> Dictionary:
 	if not f.marks.has(a):
 		f.marks[a] = {"poison": [], "defy": 0}
+	for k in f.marks[a]:
+		XTianqiHorsemen._permit_known(str(k), XTianqiHorsemen.MARK_PERMIT)  # T858 登记表
 	return f.marks[a]
 
 

@@ -634,6 +634,7 @@ static func actor_info(id: int) -> Dictionary:
 				showing = false
 			elif showing and line != "":
 				note.append(line)
+	note = XTianqiWeakCard.book_lines(id) + note   # T855：弱者专属词条排在备注最前（西游档／条目关着为空）
 	var head := []
 	if str(cls.get("name", "")) != "":
 		head.append(str(cls.get("name", "")))
@@ -1303,7 +1304,7 @@ func _draw_actor_body(ci: CanvasItem, a: Rect2, x: float, y: float, w: float) ->
 	# 备注先量（排在牌底），技能占中间
 	var note_spans := []
 	for i in (info.note as Array).size():
-		note_spans.append([str(info.note[i]) + ("\n" if i < (info.note as Array).size() - 1 else ""), XUiSkin.TEXT])
+		note_spans.append([str(info.note[i]) + ("\n" if i < (info.note as Array).size() - 1 else ""), XUiSkin.GOLD if XTianqiWeakCard.is_head(str(info.note[i])) else XUiSkin.TEXT])
 	var nfs := XUiSkin.FS_AUX_MAX
 	var nlh := nfs * 1.6
 	var note_h := 0.0
