@@ -111,7 +111,7 @@ func _color() -> void:
 			["伤害：魔攻×3＋双防各×0.8", {"魔攻×3": c.mat, "双抗各×0.8": c.def}], ["效果：获得护盾2回合", {"护盾": c.shield}],
 			["最大生命值：379  敏捷：12", {"最大生命值：379": c.hp, "敏捷：12": c.agi}], ["效果：放完「生命之泉」回复 5%", {"回复 5%": c.heal}],
 			["造成真实伤害，无视25%防御。", {"真实伤害": c["true"], "25%双抗": c.def}], ["普通攻击+1次，命中后", {}], ["暴击率+5% 暴击伤害+30%", {"暴击率+5%": c.cri, "暴击伤害+30%": c.cdm}],
-			["火焰伤害 +10%", {"火焰伤害 +10%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["生命链接", {}], ["mod特效：最大物防+20%", {"最大物抗+20%": c.def}], ["HP 380 / 482", {"HP 380 / 482": c.hp}]]:
+			["火焰伤害 +10%", {"火焰伤害 +10%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["生命链接", {}], ["mod特效：最大物防+20%", {"最大物抗+20%": c.def}], ["特效：双防x115%", {"双抗x115%": c.def}], ["HP 380 / 482", {"HP 380 / 482": c.hp}]]:
 		_check("spans " + p[0], _spans(p[0]) == p[1], _spans(p[0]))
 	for base in [XUiSkin.GOLD, XUiSkin.UP, XUiSkin.DOWN, XUiSkin.TEXT_3, XUiSkin.quality_color(6)]:   # 标题、涨跌、停用、品质名不碰
 		_check("keep_base", XStatText.spans("生命 +20%", base) == [["生命 +20%", base]] and XStatText.tint("生命", base) == base)
