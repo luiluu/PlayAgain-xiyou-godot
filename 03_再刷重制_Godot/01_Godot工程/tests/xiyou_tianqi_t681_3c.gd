@@ -22,6 +22,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261209)
+	XTianqiAttackLine.LIANJI = false  # T863 起连击改成普攻攻击次数 +1（xiyou_tianqi_attack_line 测）；这里测关掉以后的几率追加
 	XTianqiBase.clear_cache()
 	XTianqiBrand.clear_cache()
 	XTianqiBrandRealm.ENABLED = true

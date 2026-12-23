@@ -33,6 +33,8 @@ extends RefCounted
 ##   extend_debuff {turns, per_target_turn}       技能命中时随机延长目标 1 个非永久减益 turns 回合（每目标每回合限 per_target_turn 次）
 ##   attack_as_skill                              主动普攻算技能：吃技能伤加成
 ##   attack_restore {tp, mp_pct}                  主动普攻命中回 TP、最大魔法百分比，每次出手一次
+##   attack_line_hit {value}                      只给主动普攻的攻击次数，和装备攻次共用一格（XTianqiAttackLine.zhihu_adds，T863）
+##   warm {pct, max}                              热手：主动普攻命中后本场普攻伤害 +pct%（③池），每次出手一层，封顶 max%（T863）
 ##   star_mark {turns, hit_pct, crit_dmg_pct}     主动命中挂星标（turns 回合不叠加）：全队打带标目标命中 +hit_pct%、暴伤 +crit_dmg_pct%（④池）
 ##   silent_aid {hp_pct, tp}                      处于沉默或执行普攻／防御时，为生命最低的 1 名队友回复 hp_pct% 最大生命与 tp TP
 ##   attack_mp_restore {mp_pct}                   主动普攻命中回复自身 mp_pct% 最大魔法，每次出手一次
@@ -217,6 +219,7 @@ const T838_HALF := 0.5
 const T838_DESC := {
 	"zhanfeng": ["攻击次数 +1（装备攻次合计上限 +1）", "攻击次数 +1，多打的这一下伤害减半（装备攻次合计上限 +1）"],
 	"dunfeng": ["每 10% 暴击率转为 3% 伤害，上限 +25%", "每 10% 暴击率转为 3% 伤害，上限 +15%"],
+	"zhihu": XTianqiAttackLine.ZHIHU_DESC,  # T863
 }
 
 
@@ -236,7 +239,7 @@ static func desc_of(w: Dictionary) -> String:
 
 
 static func _retuned(k: String) -> bool:
-	return ZHANFENG_HALF_HIT if k == "zhanfeng" else DUNFENG_CRIT_CAP
+	return XTianqiAttackLine.ZHIHU if k == "zhihu" else ZHANFENG_HALF_HIT if k == "zhanfeng" else DUNFENG_CRIT_CAP
 
 
 ## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的斩风、钝锋说明里那一句按开关换成当前的（词条行不动）；只启封档，幂等。返回改了几件
@@ -293,7 +296,7 @@ static func extra_hit(logic, u, skill: Dictionary, t, prev_hit) -> Dictionary:
 	if int(logic._extra_seg) <= 0 or int(logic._extra_seg) != int(skill.get("id", 0)) or prev_hit != null or not (u is XActor) or not is_same(t, logic._direct_target) \
 			or deriving > 0 or XLiuying.sub or XTianqiSkills.counter_depth > 0 or XTianqiQiyinEffects.in_derived(logic) or XTianqiWeaponRework.deriving:
 		return {}
-	return {"u": u, "t": t, "id": int(skill.get("id", 0))}
+	return {"u": u, "t": t, "id": int(skill.get("id", 0)), "rate": float(logic._extra_rate)}
 
 
 static func is_extra_hit(logic, a, item: Dictionary, b) -> bool:
@@ -1279,7 +1282,10 @@ static func _planned_hits(a: XActor, skill: Dictionary) -> int:
 	var scope := int(skill.get("scope", 0))
 	var rand_hits := (scope - 2) if scope in [4, 5, 6] else 1
 	var per := _seq_action_effects(skill)
-	var extra := maxi(0, floori(a.attack_times_add())) if a.is_attack(skill) else 0
+	var extra := maxi(0, floori(XTianqiAttackLine.attack_add(a, skill))) if a.is_attack(skill) else 0
+	var whole := XTianqiAttackLine.set_hits(a, skill)
+	if whole > 1:
+		return (1 + extra) * whole * rand_hits * per * _wrap_hits_mult(a, skill)
 	return (rep + extra) * rand_hits * per * _wrap_hits_mult(a, skill)
 
 
@@ -1621,9 +1627,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var combo := fx(a, "turn_hits_skill_dmg")
 	if not combo.is_empty() and _boosts(a, item):
 		ops.append({"op": "add", "field": "normalAdd", "value": float(combo.value) / 100.0})
-	# 2b) T838：斩风攻击次数 +1 多打的那一下只打一半（哪一段是多打的由出手处标，见 extra_segs）
-	if logic != null and is_extra_hit(logic, a, item, b):
-		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF, "src": "breaker.zhanfeng"})
+	# 2b) T838／T863：多打的那一下按它的比例打（斩风一半；哪一段、多少由出手处标，见 XTianqiAttackLine.plan）
+	if logic != null and is_extra_hit(logic, a, item, b) and float(logic._extra_hit.rate) != 1.0:
+		ops.append({"op": "mul", "field": "finalMultiplier", "value": float(logic._extra_hit.rate), "src": "breaker.zhanfeng"})
 	# 3) 掠影刃：急影层数 → ③池
 	var sf := fx(a, "shadow_stack")
 	if not sf.is_empty() and logic != null and logic.has_meta(META) and _store(logic).units.has(a):
@@ -1776,7 +1782,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		un.shadow_until = int(logic.turn) + 1
 		if int(un.shadow_stacks) != prev_s:
 			u.param_mark_dirty()
-	# 3) 赤铜指虎：主动普攻回 TP 与 MP（每次出手一次）
+	# 3) 赤铜指虎：主动普攻回 TP 与 MP（每次出手一次）；T863 热手
+	XTianqiAttackLine.note_hit(logic, u, skill, f)
 	if not bool(f.restored):
 		var rs := fx(u, "attack_restore")
 		if not rs.is_empty() and u.is_attack(skill):

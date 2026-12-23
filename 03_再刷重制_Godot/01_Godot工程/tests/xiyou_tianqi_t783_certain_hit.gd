@@ -230,8 +230,8 @@ func _test_quota_and_beta() -> void:
 		not str(sk_10187.note).contains("必中") and not str(sk_5312.note).contains("必中") and (str(sk_5312.note).contains("命中类型:物理") or str(sk_5312.note).contains("命中类型：物理")),
 		[str(sk_10187.note).contains("必中"), str(sk_5312.note).left(200)])
 	_check("1.9 保留机制卡面 10642 五条悟领域与 10439 哈基米连斩未误删",
-		str(sk_10642.note).contains("术式必中") and str(sk_10439.note).contains("耗识破必中"),
-		[str(sk_10642.note).contains("术式必中"), str(sk_10439.note).contains("耗识破必中")])
+		str(sk_10642.note).contains("术式必中") and str(sk_10439.note).contains("耗去识破则必中"),
+		[str(sk_10642.note).contains("术式必中"), str(sk_10439.note).contains("耗去识破则必中")])
 	_check("1.10 流萤动态卡面 10622 写物理、10623 写物理（必中）",
 		ly_10622.has("命中类型：物理") and ly_10623.has("命中类型：物理（必中）"), [ly_10622[3], ly_10623[3]])
 

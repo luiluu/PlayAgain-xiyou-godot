@@ -834,7 +834,7 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		var ef_lj := daofa_effect("lianji")
 		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
 		var hits := int(ef_lj.get("extra_hits", 1))
-		line = "普攻 %d%% 几率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 几率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
+		line = XTianqiAttackLine.lianji_text(a) if XTianqiAttackLine.LIANJI else "普攻 %d%% 几率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 几率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
 	elif tag == "daofa:fenshen":
 		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
 		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
@@ -1000,6 +1000,8 @@ static func hufa_guard_for(logic, u, skill: Dictionary, t):
 
 ## 3C 道法·连击（暂定数）：普攻 chance_pct%（真形前 50%、问天 +30%）追加 extra_hits 击；T791 起独立判定、不占多动预算（LIANJI_INDEPENDENT_T791 关则仍受 take_extra 约束）
 static func lianji_followup(logic, u, skill, target) -> Array:
+	if XTianqiAttackLine.LIANJI:
+		return []  # T863：连击改成普攻攻击次数 +1（XTianqiAttackLine）
 	if logic == null or not daofa_on(logic.state) or _lianji_depth > 0:
 		return []
 	if not (u is XActor) or not u.is_alive() or logic.is_over() or not (skill is Dictionary) or skill.is_empty() or XBattleLogic.is_item(skill):
@@ -1278,7 +1280,7 @@ static func daofa_pick_page(s: XState, a: XActor, slot_r: int) -> Dictionary:
 		var ks := str(k)
 		var def := daofa_def(ks)
 		var nxt := {"page": "daofa_spec_tq", "id": a.actor_id, "r": slot_r, "k": ks, "p": 0} if (ks == "benming" or ks == "linggen") else {"page": "daofa_set_tq", "id": a.actor_id, "r": slot_r, "k": ks, "v": 0, "m": ""}
-		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), str(def.get("desc", ""))], "next": nxt})
+		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), XTianqiAttackLine.LIANJI_DESC if ks == "lianji" and XTianqiAttackLine.LIANJI else str(def.get("desc", ""))], "next": nxt})
 	opts.append({"label": "稍后再选", "next": {"page": "actor", "id": a.actor_id}})
 	return {"lines": ["\\C[6]%s\\C[0]「%s」悟道法（%d 选 1，选定后不可重选）" % [a.display_name(), XTianqiBrand.stage_name(slot_r), (roll.get("choices", []) as Array).size()],
 		"本次候选已钉住，返回或读档不变。"], "options": opts}
