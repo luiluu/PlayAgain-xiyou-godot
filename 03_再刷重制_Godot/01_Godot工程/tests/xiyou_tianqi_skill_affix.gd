@@ -460,3 +460,6 @@ func _west() -> void:
 	var a := s.actor(2)
 	_wear(a, [[_entry(2, 504)]])
 	_check("west_none", not XTianqiSkillAffix.on(s) and a.skillMasteryLevel(504) == XSkillMastery.effective(a, 504) and not s.flags.has("tianqi"))
+	var it := {"kind": "weapon", "description": "绿司机·绿光普照 等级 +1", "tianqi_affixes": [_entry(2, 504)]}
+	a.forget_skill(504)
+	_check("west_text", XTianqiAffixText.desc_base_of(it) == str(it.description), XTianqiAffixText.desc_base_of(it))

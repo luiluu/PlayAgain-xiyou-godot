@@ -286,7 +286,7 @@ static func unlearned(extra: Dictionary) -> bool:
 	var s := XState.current
 	var id := int(extra.get("actor", 0))
 	var root := int(extra.get("skill", 0))
-	if not ENABLED or s == null or root == ATTACK or not s.actors.has(id):
+	if not on(s) or root == ATTACK or not s.actors.has(id):
 		return false
 	var a = s.actors[id]
 	return not XTianqiSkillLevel.ids_of(id, root).any(func(k): return a.skill_ids.has(k))
@@ -294,7 +294,7 @@ static func unlearned(extra: Dictionary) -> bool:
 
 ## 说明里这一条写死的是「某人·某招 等级 +1」，还没学会时现补一句（学会了自动没有）
 static func decorate(item: Dictionary, desc: String) -> String:
-	if not ENABLED:
+	if not ENABLED or not on():
 		return desc
 	var e := entry_of(item)
 	if e.is_empty():
