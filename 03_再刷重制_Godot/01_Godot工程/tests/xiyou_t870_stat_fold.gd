@@ -1,0 +1,158 @@
+extends Node
+## T870（D502，Kyo 12-23）：副属性折算专项。
+## 1. 折算表：pct 由 panel 重算得出；只有这一处写数
+## 2. 公式：敏捷、幸运、对半双攻、六维混算按表折算；纯物攻、纯魔攻、权重不等的物魔混算不变
+## 3. 堆敏捷、堆幸运、堆双攻里低的那项，伤害都照涨，而且同样涨 1% 时敏捷和物攻值得差不多
+## 4. 防御通过率拿主属性，不再被敏捷、幸运拉低；单段上限、预算仍按卡面权重
+## 5. 开关关掉：公式、通过率、系数、卡面、持续伤害逐项回到旧口径
+## 6. 敌人出手（心魔复制）不折；西游档零改动
+
+var results: Array = []
+const ST := ["mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk"]
+## 技能号: 说明
+const CASES := {9973: "物攻敏捷", 4940: "魔攻幸运", 10539: "双攻", 5850: "六维", 3496: "三样", 2195: "二比一"}
+const PLAIN := [6913, 10008, 10174]  # 纯物攻、纯魔攻、物魔权重不等
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+func _state(tianqi: bool) -> XState:
+	var s: XState
+	if tianqi:
+		s = XTianqi.start_new_game(3, "lianyu", [150, 148, 87])
+		XTianqi.take_pending()
+	else:
+		s = XState.new_game_blank()
+		s.difficulty = 3
+	XState.current = s
+	for id in [150, 148, 87]:
+		XTianqi._joining = true
+		s.add_actor(id)
+		XTianqi._joining = false
+		s.actor(id).change_level(81)
+	s.map_id = 4
+	return s
+
+
+## 按给定倍数表手算 Σ 权重×倍数×属性
+func _sum(a, stats: Dictionary, mult: Dictionary) -> float:
+	var v := 0.0
+	for k in stats:
+		v += float(stats[k]) * float(mult.get(k, 1.0)) * float(a.param(ST.find(k)))
+	return v
+
+
+func _f(a, b, id: int) -> float:
+	return XTianqiSkills.formula(a, b, XDB.rec("Skills", id))
+
+
+func _sw(on: bool) -> void:
+	XTianqiBase.STAT_FOLD = on
+	XTianqiSkills.reload_table()
+
+
+func _snap() -> Dictionary:
+	var out := {}
+	for k in XTianqiSkills.data().get("skills", {}):
+		out[str(k)] = JSON.stringify(XTianqiSkills.spec(int(k)))
+	return out
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	seed(870)
+	var s := _state(true)
+	var a: XActor = s.actor(150)
+	var e := XEnemy.new().setup(1, 3, 100.0)
+	_check("setup", XTianqiBase.STAT_FOLD and XTianqiBase.fold_on(a) and XTianqiSkills.cards_on())
+	# 1. 表
+	var t: Dictionary = XTianqiBase.line_data().get("stat_fold", {})
+	var p: Dictionary = t.get("panel", {})
+	var want := {"agi": roundi(10.0 * p.main / p.agi) * 10, "luk": roundi(10.0 * p.main / p.luk) * 10, "pair": roundi(20.0 * p.main / (p.main + p.off)) * 10}
+	_check("table_pct_from_panel", want.keys().all(func(k): return int(t.pct[k]) == want[k]) and t.pct.size() == 3, [t.pct, want])
+	var r := {"agi": XTianqiBase.fold_rate("agi"), "luk": XTianqiBase.fold_rate("luk")}
+	var pr := XTianqiBase.fold_rate("pair")
+	# 2. 公式：开着÷关着＝手算之比（条件倍率、等级、上限两边一样，比值里消掉）；系数用关着的规格，排除 tune.T870
+	for id in CASES:
+		var st: Dictionary = XTianqiSkills.spec(id).damage.stats
+		var m := r.duplicate()
+		if st.has("atk") and st.has("mat"):
+			m["atk"] = pr
+			m["mat"] = pr
+		var c_on := float(XTianqiSkills.spec(id).damage.coef)
+		var on := _f(a, e, id)
+		var expect := _sum(a, st, m) * c_on
+		var pass_on := XDamage.pass_attack(XDB.rec("Skills", id), a)
+		_sw(false)
+		var st0: Dictionary = XTianqiSkills.spec(id).damage.stats
+		var old := _sum(a, st0, {}) * float(XTianqiSkills.spec(id).damage.coef)
+		var off := _f(a, e, id)
+		var pass_off := XDamage.pass_attack(XDB.rec("Skills", id), a)
+		var a_val := XDamage.main_stat_value(XTianqiSkills.spec(id).damage, a, "A")
+		_sw(true)
+		_check("formula_%d" % id, off > 0.0 and is_equal_approx(on / off, expect / old) and on > off, [CASES[id], on, off, expect / old])
+		var top := maxf(a.atk, a.mat) if st.has("atk") and st.has("mat") else (a.mat if st.has("mat") else a.atk)
+		_check("pass_%d" % id, pass_on == [top, top] and pass_off == [a_val, a_val], [pass_on, pass_off, top, a_val])
+	for id in PLAIN:
+		var on2 := _f(a, e, id)
+		_sw(false)
+		var off2 := _f(a, e, id)
+		_sw(true)
+		_check("plain_%d" % id, on2 > 0.0 and is_equal_approx(on2, off2), [on2, off2])
+	# 3. 堆属性照涨。直接改权重后的和，不碰角色本体：用一份只加某项的假人
+	for row in [[9973, 6], [4940, 7], [10539, 2], [10539, 4], [5850, 6], [5850, 7]]:
+		var v0 := _f(a, e, row[0])
+		a.add_param(row[1], 1000)
+		var v1 := _f(a, e, row[0])
+		a.add_param(row[1], -1000)
+		_check("grow_%d_%s" % [row[0], ST[row[1]]], v1 > v0 and is_equal_approx(_f(a, e, row[0]), v0), [v0, v1])
+	_check("one_pct_agi_like_atk", absf(r.agi * p.agi / p.main - 1.0) < 0.05 and absf(r.luk * p.luk / p.main - 1.0) < 0.05)
+	# 4. 单段上限、预算仍按卡面权重
+	var d73: Dictionary = XTianqiSkills.spec(9973).damage
+	_check("hit_weight_card", is_equal_approx(XTianqiSkills.hit_weight(d73), float(d73.stats.atk) + float(d73.stats.agi)), d73)
+	# 卡面
+	for row in [[9973, "敏捷先乘2.4"], [4940, "幸运先乘3.3"], [10539, "物攻、魔攻各先乘1.6"]]:
+		_check("card_%d" % row[0], str(XDB.rec("Skills", row[0]).note).contains(row[1]), XTianqiBase.fold_line(XTianqiSkills.spec(row[0]).damage.stats))
+	_check("card_plain_none", not str(XDB.rec("Skills", 6913).note).contains("折算："))
+	# 骨毒
+	var dot := {"stat": "luk", "per": 0.5, "state": 502}
+	var dv := XTianqiSkills.dot_value(a, e, dot)
+	# 5. 开关：只有 tune.T870 列的招变系数
+	var on_s := _snap()
+	_sw(false)
+	_check("dot_ratio", is_equal_approx(dv / XTianqiSkills.dot_value(a, e, dot), r.luk), dv)
+	_check("card_off", not str(XDB.rec("Skills", 9973).note).contains("折算："))
+	var off_s := _snap()
+	var diff := []
+	for k in on_s:
+		if on_s[k] != off_s.get(k):
+			diff.append(k)
+	_sw(true)
+	var tuned: Array = XTianqiSkills.data().tune.T870.skills.keys()
+	diff.sort()
+	tuned.sort()
+	_check("tune_only_listed", diff == tuned, [diff, tuned])
+	# 6. 敌人、西游档
+	_check("enemy_not_folded", not XTianqiBase.fold_on(e) and not XTianqiBase.fold_on(null))
+	var w := _state(false)
+	var wa: XActor = w.actor(150)
+	var rec_on: Dictionary = XDB.rec("Skills", 9973)
+	var west_on := [XTianqiBase.fold_on(wa), JSON.stringify(rec_on), XDamage.pass_attack(rec_on, wa), JSON.stringify(XDamage.calculate(rec_on, wa, e, {"critical": false, "variance": false}))]
+	_sw(false)
+	var rec_off: Dictionary = XDB.rec("Skills", 9973)
+	var west_off := [XTianqiBase.fold_on(wa), JSON.stringify(rec_off), XDamage.pass_attack(rec_off, wa), JSON.stringify(XDamage.calculate(rec_off, wa, e, {"critical": false, "variance": false}))]
+	_sw(true)
+	_check("west_same", not XTianqi.active(w) and west_on == west_off and west_on[0] == false and not west_on[1].contains("折算："), [west_on[2], west_off[2]])
+	XState.current = null
+	var passed := results.filter(func(x): return x.passed).size()
+	for x in results:
+		if not x.passed:
+			print("FAIL %s %s" % [x.name, str(x.detail)])
+	print("TEST_RESULT=%s" % JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit(0 if passed == results.size() else 1)
