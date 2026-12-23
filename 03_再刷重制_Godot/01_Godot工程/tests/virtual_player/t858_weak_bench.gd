@@ -29,6 +29,7 @@ class BenchLogic extends VPLogic:
 	var kinds := {}     # 本人每种出手扣了几次血（root／follow／recast／counter／derived）
 	var by_kind := {}   # 本人每种出手打掉的血（拆出超在哪一块）
 	var casts := {}     # 本人每招出手几次（技能号 → 次数），解释戴上以后出手换没换
+	var guard_rolls: Array = []  # 原生护短掷过的骰（查「不戴」那遍护短出没出）
 	var force_cast := 0  # 本人能放就放这一招（量「平时出手表不选它」的词条，如飞雷神）
 	var focus := 0
 	var _in := 0        # 几个扣血入口会互相套，只算最外层
@@ -41,6 +42,12 @@ class BenchLogic extends VPLogic:
 			if id == focus:
 				var k: String = WA.kind(self)
 				by_kind[k] = float(by_kind.get(k, 0.0)) + lost
+
+	func _float(tag := "") -> float:
+		var v: float = super(tag)
+		if tag == "tianqi_skill_guard":
+			guard_rolls.append(snappedf(v, 0.001))
+		return v
 
 	func decide(b: XBattler) -> Array:
 		var cmd: Array = super(b)
@@ -141,6 +148,7 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 	a.refresh_passive()
 	a.recover_all()
 	var params := [2, 3, 4, 5, 6, 7].map(func(i): return a.param(i))  # 攻、防、魔攻、魔防、敏、运：看配装对不对路
+	var cnt0 := snappedf(a.xparam(6), 0.001)  # 开场的原生反击率
 	var lg := BenchLogic.new()
 	lg.focus = aid
 	lg.force_cast = force_cast
@@ -157,7 +165,7 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 		all += float(x)
 	WA.test_entries.clear()
 	WA.ENABLED = true
-	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds, "casts": lg.casts, "by_kind": lg.by_kind, "params": params, "weapon": [str(a.equips[0].get("name", "")), int(a.equips[0].get("wtypeId", 0))] if a.equips[0] is Dictionary else [], "killed": int(r.get("killed", 0))}
+	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds, "casts": lg.casts, "by_kind": lg.by_kind, "guard_rolls": lg.guard_rolls, "cnt": cnt0, "foe": lg.enemies.map(func(e): return [e.enemy_id, e.param(2), e.param(6)]), "params": params, "weapon": [str(a.equips[0].get("name", "")), int(a.equips[0].get("wtypeId", 0))] if a.equips[0] is Dictionary else [], "killed": int(r.get("killed", 0))}
 
 
 ## 戴「属性换读」类词条（玛莎御风术）时按词条配装：挑装备那一刻把被换的招当成读新属性，装完马上还原。不戴照旧按魔攻配
@@ -228,6 +236,19 @@ func _equip_actor(s: XState, a: XActor, tpl: String, d: String, role: String, f:
 	return out
 
 
+## 木桩照本层守层者的攻击、敏捷、幸运出手。原木桩是一级小怪（物攻十几），大半打空、打中也是 0 伤害，靠挨打触发的原生机制全出不来
+func _arm_foe(d: XEnemy) -> void:
+	if not GUARDIAN.has(floor_no) and not XGuardianRework.TROOPS.has(floor_no):
+		return
+	var troop := int(GUARDIAN[floor_no]) if GUARDIAN.has(floor_no) else int(XGuardianRework.TROOPS[floor_no])
+	var g := XEnemy.new().setup(int(XDB.rec("Troops", troop).members[0].enemyId), d.difficulty_id, 100.0)
+	g.param_refresh()
+	for i in [2, 4, 6, 7]:
+		d.add_param(i, maxf(0.0, float(g.param(i)) - float(d.param(i))))
+	d.param_mark_dirty()
+	d.param_refresh()
+
+
 func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
 	seed(sd + 55555)
 	lg.setup(CT.dummy_troop(foes), s, XBattleRandom.create(str(s.random_master)))
@@ -244,6 +265,7 @@ func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
 		d.param_mark_dirty()
 		d.refresh_passive()
 		d.add_param(0, 1.0e10)
+		_arm_foe(d)
 		d.param_mark_dirty()
 	var falls := 0
 	var killed := 0  # 一回合里就被打倒的木桩（伤害会被剩余生命截断，出现就不能用）
@@ -263,6 +285,9 @@ func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
 			var u = lg.next_subject()
 			if u == null:
 				break
+			if u is XEnemy:
+				for a in lg.actors:
+					a.shield = 0.0  # 木桩场不留护盾：伤害全被吸掉的话原生护短出不来，「不戴」那遍会偏低（守层者场照真实情况留着）
 			var cmd := lg.decide(u)
 			lg.act(u, cmd[0], cmd[1])
 			if lg.is_over():
@@ -281,6 +306,9 @@ static func _bare(r: Dictionary) -> Dictionary:
 	x.erase("kinds")
 	x.erase("casts")
 	x.erase("by_kind")
+	x.erase("foe")
+	x.erase("cnt")
+	x.erase("guard_rolls")
 	return x
 
 
@@ -330,6 +358,9 @@ func _run() -> void:
 			if selfcheck:
 				one.dead.erase("casts")
 				one.dead.erase("by_kind")
+				one.dead.erase("foe")
+				one.dead.erase("cnt")
+				one.dead.erase("guard_rolls")
 				one.dead.erase("kinds")  # 总开关关掉就不分出手种类，只比伤害、回合、倒下
 			if selfcheck and JSON.stringify(one.dead) != JSON.stringify(_bare(one.off)):
 				print("T858_BAD|%s|种子 %d 总开关关掉仍和不戴不同|%s|%s" % [key, sd, one.dead, one.off])

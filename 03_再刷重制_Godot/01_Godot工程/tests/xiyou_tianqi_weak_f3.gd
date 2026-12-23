@@ -293,6 +293,17 @@ func _zhang_rest() -> void:
 		rows.append([ward != null, chased])
 		_fresh(k.lg)
 		_next_turn(k.lg)
+	# 护盾全吸、0 伤害：不追、不歇（同原生护短的「扣了血」）；同一回合真掉血了照追
+	_next_turn(k.lg)
+	if XTianqiWeakB2.ward_of(k.lg, k.u) == null:
+		_next_turn(k.lg)
+	var zero := []
+	for hp in [0.0, 1.0]:
+		var sk0 := XDB.rec("Skills", 1)
+		XTianqiWeakAffix.root_begin(k.lg, k.e0, sk0)
+		XTianqiWeakAffix.note_hit(k.lg, k.e0, sk0, XTianqiWeakB2.ward_of(k.lg, k.u), {"type": "hit", "hp": hp})
+		zero.append(_text_count(XTianqiWeakAffix.root_end(k.lg), "追击"))
+	_check("zhang_shielded_no_chase", zero == [0, 1], zero)
 	_check("zhang_chase_every_2_turns", rows == [[true, 0], [true, 1], [false, 0], [true, 1], [false, 0], [true, 1], [false, 0], [true, 1]], rows)
 	_close(k, "w86")
 

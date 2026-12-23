@@ -22,7 +22,7 @@ extends RefCounted
 ## w86 张三丰「太极宗师」：只在重构护短开着（XTianqiSkills.GUARD＋角色卡）时生效；戴着时 _guard 跳过他（masks_guard，原生护短整个关）。
 ##   每自然回合开始在场上活着的队友（不含他）里按生命比例最低选被护者，平局取出战栏靠前的；中途倒下不重选。被护者被敌方主动根直接有效命中
 ##   （四骑士主动技经 horseman_strike 同样记），敌人这一根全部结算完他对出手者追一次半伤太极拳（只太极拳、去掉太极再释放效果 44、不攒太极之力），
-##   每自然回合 1 次；他倒下、被控、出手者已倒：不追、不扣次数。F3：追成一次后歇一回合再选人（every＝2）。
+##   每自然回合 1 次；他倒下、被控、出手者已倒：不追、不扣次数。F3：被护者要扣了血才追（同原生护短），追成一次后歇一回合再选人（every＝2）。
 
 static var _installed := false
 
@@ -456,7 +456,8 @@ class Zhang:
 			s.said = true
 			logs.append(XTianqiWeakAffix.say("太极宗师：本回合守护 %s" % XTianqiWeakB2._name(ward)))
 		var u = f.get("user")
-		if ward == null or not (u is XEnemy) or XTianqiWeakAffix.hits_on(f, ward) <= 0:
+		# 要扣了血才算（F3）：和被它替换的原生护短同一把尺（_guard 只认 hp>0），护盾全吸、0 伤害不追
+		if ward == null or not (u is XEnemy) or not f.get("hits", []).any(func(h): return is_same(h.target, ward) and float(h.hp) > 0.0):
 			return logs
 		if not z.is_alive() or not u.is_alive() or not logic.can_move(z):
 			return logs  # 他倒下、被控、出手者已倒：不追，不扣次数
