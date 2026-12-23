@@ -21,7 +21,7 @@ var mates: Array = [13, 127, 96]
 var helper := 71
 var selfcheck := false
 var force_cast := 0  # --cast=技能号：戴、不戴都让本人能放就放这一招
-var sets: Array = []  # 临时改表里的数试算：--set=invite.owe_pct:0,ward.every:1（只对正在量的那条里有的格子生效）
+var sets: Array = []  # 临时改表里的数试算：--set=invite.owe_pct:0（只对正在量的那条里有的格子生效）
 
 
 class BenchLogic extends VPLogic:

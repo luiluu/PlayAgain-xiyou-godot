@@ -35,7 +35,7 @@ func _run() -> void:
 	XTianqiCombat.ENEMY_CNT_MRF_CAP = cap
 	for entry in ["", "affix", "zhen"]:
 		_brand_owe(entry)
-	_zhang_rest()
+	_zhang_every_turn()
 	_same_root_counter_once()
 	_jinran_on()
 	XTianqiWeakAffix.test_entries.clear()
@@ -277,15 +277,15 @@ func _brand_owe(entry: String) -> void:
 	_close(k, "w42")
 
 
-# ---- 86 收势（F3 数值）：每 2 回合最多追 1 次；没追成的回合不算歇 ----
-func _zhang_rest() -> void:
+# ---- 86：每回合都守、最多追 1 次；要扣了血才追 ----
+func _zhang_every_turn() -> void:
 	var k := _open(ZHANG, "w86", "", [5860, 5863])
 	var a1: XActor = k.lg.state.actor(1)
 	var rows := []
 	for i in 8:
 		var ward = XTianqiWeakB2.ward_of(k.lg, k.u)
 		var chased := 0
-		if i != 0:  # 第 1 回合没人挨打：不追、不歇
+		if i != 0:  # 第 1 回合没人挨打：不追
 			var sk := XDB.rec("Skills", 1)
 			XTianqiWeakAffix.root_begin(k.lg, k.e0, sk)
 			XTianqiWeakAffix.note_hit(k.lg, k.e0, sk, ward if ward != null else a1, {"type": "hit", "hp": 1.0})
@@ -293,10 +293,8 @@ func _zhang_rest() -> void:
 		rows.append([ward != null, chased])
 		_fresh(k.lg)
 		_next_turn(k.lg)
-	# 护盾全吸、0 伤害：不追、不歇（同原生护短的「扣了血」）；同一回合真掉血了照追
+	# 护盾全吸、0 伤害：不追、不占本回合次数（同原生护短的「扣了血」）；同一回合真掉血了照追
 	_next_turn(k.lg)
-	if XTianqiWeakB2.ward_of(k.lg, k.u) == null:
-		_next_turn(k.lg)
 	var zero := []
 	for hp in [0.0, 1.0]:
 		var sk0 := XDB.rec("Skills", 1)
@@ -304,7 +302,7 @@ func _zhang_rest() -> void:
 		XTianqiWeakAffix.note_hit(k.lg, k.e0, sk0, XTianqiWeakB2.ward_of(k.lg, k.u), {"type": "hit", "hp": hp})
 		zero.append(_text_count(XTianqiWeakAffix.root_end(k.lg), "追击"))
 	_check("zhang_shielded_no_chase", zero == [0, 1], zero)
-	_check("zhang_chase_every_2_turns", rows == [[true, 0], [true, 1], [false, 0], [true, 1], [false, 0], [true, 1], [false, 0], [true, 1]], rows)
+	_check("zhang_chase_every_turn", rows == [[true, 0], [true, 1], [true, 1], [true, 1], [true, 1], [true, 1], [true, 1], [true, 1]], rows)
 	_close(k, "w86")
 
 

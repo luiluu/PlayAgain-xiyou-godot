@@ -22,7 +22,7 @@ extends RefCounted
 ## w86 张三丰「太极宗师」：只在重构护短开着（XTianqiSkills.GUARD＋角色卡）时生效；戴着时 _guard 跳过他（masks_guard，原生护短整个关）。
 ##   每自然回合开始在场上活着的队友（不含他）里按生命比例最低选被护者，平局取出战栏靠前的；中途倒下不重选。被护者被敌方主动根直接有效命中
 ##   （四骑士主动技经 horseman_strike 同样记），敌人这一根全部结算完他对出手者追一次半伤太极拳（只太极拳、去掉太极再释放效果 44、不攒太极之力），
-##   每自然回合 1 次；他倒下、被控、出手者已倒：不追、不扣次数。F3：被护者要扣了血才追（同原生护短），追成一次后歇一回合再选人（every＝2）。
+##   每自然回合 1 次；他倒下、被控、出手者已倒：不追、不扣次数。F3：被护者要扣了血才追（同原生护短）。
 
 static var _installed := false
 
@@ -433,10 +433,6 @@ class Zhang:
 			return
 		var s := XTianqiWeakAffix.stock(logic, z, "w86")
 		s.said = false
-		if int(s.get("rest", 0)) > 0:
-			s.rest = int(s.rest) - 1
-			s.ward = null  # 收势（F3）：追击过后歇够 every−1 个回合，歇的回合不选人、不追；没追成就不歇，下回合照选
-			return
 		var best = null
 		for a in logic.actors:
 			if is_same(a, z) or not a.is_alive():
@@ -464,7 +460,6 @@ class Zhang:
 		if not XTianqiWeakAffix.take_turn(logic, z, "w86"):
 			return logs
 		var sp: Dictionary = XTianqiWeakAffix.entry("w86").get("ward", {})
-		s.rest = maxi(1, int(sp.get("every", 1))) - 1
 		var cast: Dictionary = XDB.rec("Skills", int(sp.get("cast", 0))).duplicate(true)
 		cast.effects = (cast.get("effects", []) as Array).filter(func(e): return int(e.get("code", 0)) != 44)  # 不带太极再释放、不攒太极之力（同原生护短）
 		var gs := XTianqiSkills._fstore(logic)
