@@ -2955,6 +2955,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			var _mp_before_tq := float(u.mp)
 			if XTianqiWeakAffix.take_mp_waiver(self, u):
 				pass  # 天启篇弱者专属词条（T858）：这一次的魔法已换成额外费用；口粮、熟练度照原费用算
+			elif _exec_forcing and XTianqiSkills.forced_free(self, skill):
+				pass  # T871：一株莲倒下时自动放不扣魔法（表里 forced_free）；手动放照扣，口粮照原费用算
 			elif XAlienBattle.glutton_mp(u) != null:
 				XAlienBattle.pay_glutton(u, c.mp)
 			else:

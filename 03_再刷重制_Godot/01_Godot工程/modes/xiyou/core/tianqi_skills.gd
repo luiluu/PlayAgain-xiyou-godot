@@ -1306,6 +1306,11 @@ static func force_cut_begin(logic, u, skill_id: int) -> void:
 			return
 
 
+## T871：这招被强制带出来时不扣魔法（一株莲 7303 倒下自动放）；手动放照扣。回退：TUNE_T871
+static func forced_free(logic, skill: Dictionary) -> bool:
+	return XTianqiBase.TUNE_T871 and XTianqi.active(logic.state) and bool(spec(int(skill.get("id", 0))).get("forced_free", false))
+
+
 static func force_cut_end() -> void:
 	_force_cut = {}
 

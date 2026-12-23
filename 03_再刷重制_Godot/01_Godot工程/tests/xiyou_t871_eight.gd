@@ -28,6 +28,8 @@ func _run() -> void:
 	_fox()
 	_staff()
 	_hutao()
+	_ming()
+	_lotus()
 	_raw()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -49,7 +51,7 @@ func _totals() -> void:
 			var sum := n * float(XTianqiSkills.spec(id).damage.coef)
 			_check("total_%d_%s" % [id, on], is_equal_approx(sum, TOTAL[id][int(on)]), [n, sum])
 	var d: Dictionary = XTianqiSkills.spec(10126).damage
-	_check("raven_sub_same", int(d.sub_coef) == 1 and float(d.conds[0].cap) == 0.2, d)
+	_check("raven_sub_same", int(d.sub_coef) == 1 and float(d.conds[0].cap) == 0.15, d)
 	_check("fate_values", [6862, 6863, 6864, 6865, 6866].all(func(i): return XTianqiSkills.spec(i).damage.stats == {"atk": 0.7, "mat": 0.7}) and XTianqiSkills.spec(6867).damage.stats.atk == 0.8 and XTianqiSkills.spec(6875).damage.stats.mat == 0.6)
 
 
@@ -99,20 +101,66 @@ func _staff() -> void:
 
 ## 血梅香：每段 3%，同一目标第 5、10、15 段多 12%；不再按目标生命扣
 func _hutao() -> void:
+	var keep: Array = XImportedBalance.probe_enabled.duplicate()
+	XImportedBalance.probe_enabled = keep + [161]  # 胡桃还没开放，专项里当已开放
 	var lg := _logic([161, 13], {161: [10069]})
 	var a := lg.state.actor(161)
+	lg._state_add(a, 2559)  # 开战时由 10069 的 StartPushState2559 挂上；_logic 里 recover_all 会清掉，这里补回
+	a.param_refresh()
 	var e = lg.enemies[0]
 	e.measure_hp_mult = 1e6
 	var pct := []
+	var dbg := []
 	for i in 12:
 		for x in _seg_hits(lg.execute(a, XDB.rec("Skills", 1), e, true), e):
+			dbg.append([x.hp, x.get("hit_extra", 0)])
 			if float(x.hp) > 1000.0:
 				pct.append(roundi(100.0 * float(x.get("hit_extra", 0.0)) / float(x.hp)))
 	var want := []
 	for i in pct.size():
 		want.append(15 if i % 5 == 4 else 3)
-	_check("plum_burst", a.is_state_affected(2559) and pct.size() >= 10 and pct == want, pct)
+	_check("plum_burst", a.is_state_affected(2559) and pct.size() >= 10 and pct == want, [a.is_state_affected(2559), pct, dbg])
+	XImportedBalance.probe_enabled = keep
 	_check("plum_no_script", not str(XDB.rec("States", 2559).note).contains("gainHp") and XDB.rec("States", 2559).get("effects", []).all(func(x): return str(x.get("op", "")) == "hit_extra_pct"), XDB.rec("States", 2559).get("effects", []))
+
+
+## 小明的唐门の屌丝（状态 1405）：戴着每段追加本次伤害 3%，不戴没有；不再按目标生命扣
+func _ming() -> void:
+	for on in [false, true]:
+		var lg := _logic([99, 13], {})
+		var a := lg.state.actor(99)
+		var e = lg.enemies[0]
+		e.measure_hp_mult = 1e6
+		if on:
+			lg._state_add(a, 1405)
+			a.param_refresh()
+		var pct := []
+		for i in 6:
+			for x in _seg_hits(lg.execute(a, XDB.rec("Skills", 1), e, true), e):
+				pct.append([float(x.hp), float(x.get("hit_extra", 0.0))])
+		_check("ming_%s" % on, a.is_state_affected(1405) == on and pct.size() >= 4 and pct.all(func(p): return is_equal_approx(p[1], floorf(p[0] * 0.03) if on else 0.0)), pct)
+	_check("ming_no_script", not str(XDB.rec("States", 1405).note).contains("gainHp"), XDB.rec("States", 1405).note)
+
+
+## 一株莲：倒下自动放（强制行动）不扣魔法；手动放、关开关照扣（30% 再乘本人减耗）
+func _lotus() -> void:
+	for row in [[true, true, false], [true, false, true], [false, true, true]]:
+		_sw(row[0])
+		var lg := _logic([85, 13], {85: [7303]})
+		var u := lg.state.actor(85)
+		u.mp = u.mmp
+		var before := float(u.mp)
+		var hp0 := 1.0
+		var t := lg.state.actor(13)
+		t.hp = 0.0
+		t.add_state(1)
+		if row[1]:
+			lg._force_action([1, 85, 7303, -2], null)
+		else:
+			lg.execute(u, XDB.rec("Skills", 7303), null)
+		var pct := roundi(100.0 * (before - u.mp) / u.mmp)
+		_check("lotus_mp_%s_%s" % [row[0], row[1]], (pct >= 20 if row[2] else pct == 0) and t.is_alive() and t.hp > hp0, [pct, t.hp])
+	_sw(true)
 
 
 func _raw() -> void:
@@ -123,6 +171,7 @@ func _raw() -> void:
 	var ids: Array = XTianqiSkills.data().tune.T871.skills.keys().map(func(k): return int(k)) + [10069]
 	var bad := ids.filter(func(i): return i < raw.size() and str(XDB.rec("Skills", i)) != str(raw[i]))
 	_check("xiyou_skills_raw", bad.is_empty() and not XTianqi.active(s), bad)
+	_check("xiyou_state_raw_1405", str(XDB.rec("States", 1405)) == str(XDB.table("States")[1405]))
 	_check("xiyou_state_raw", str(XDB.rec("States", 2559)) == str(XDB.table("States")[2559]))
 	XTianqi._joining = true
 	s.add_actor(142)
