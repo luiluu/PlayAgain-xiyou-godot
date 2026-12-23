@@ -157,7 +157,7 @@
    "desc": "主动普攻视为技能，吃技能伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
    "effects": [
     {"code": "attack_as_skill"},
-    {"code": "attack_restore", "tp": 10, "mp_pct": 5}
+    {"code": "attack_restore", "tp": 10, "mp_pct": 5}, {"code": "attack_line_hit", "value": 1}, {"code": "warm", "pct": 5, "max": 20}
    ]
   },
   {

@@ -604,7 +604,7 @@ static func _vars() -> Array:
 static func _repeat_count(a: XActor, item: Dictionary) -> float:
 	var base := float(item.get("repeats", 1))
 	if int(item.id) == a.attack_skill_id():
-		base += a.attack_times_add()
+		base = XTianqiAttackLine.effective(null, a, item, base + XTianqiAttackLine.attack_add(a, item))
 	var chance := 0.0
 	var by := "Zj" if int(item.get("stypeId", 0)) == 1 else "Mf" if int(item.get("stypeId", 0)) == 2 else ""
 	for o in a.equip_list() + a.skills() + a.states():

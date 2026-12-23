@@ -267,7 +267,7 @@ static func damage(item: Dictionary, a, initial: float) -> float:
 	if int(XYunshang.derived_frame.get("mastery_skill", 0)) == id:
 		lv = int(XYunshang.derived_frame.mastery)  # 云裳派生伤害（nativeDamage 里临时换掉 subject.skillMasteryLevel）
 	if XTianqiSkills.mastery_on():
-		return XTianqiSkills.mastery_damage(initial, lv)  # 天启篇：每级 +3%、上限 10 级
+		return XTianqiAttackLine.mastery(item, a, initial, XTianqiSkills.mastery_damage(initial, lv))  # 天启篇：每级 +3%、上限 10 级
 	var v := eval(f, initial, float(lv), cat)
 	return initial if is_nan(v) or is_inf(v) else v
 

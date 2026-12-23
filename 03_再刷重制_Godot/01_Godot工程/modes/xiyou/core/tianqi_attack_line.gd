@@ -1,0 +1,322 @@
+class_name XTianqiAttackLine
+extends RefCounted
+## T863（D494～D496，启封_普攻流派成长线_v0.2 卡 P1）：普攻流第一张。只在启封档生效，西游档每个入口都原样返回。
+## 数在 tianqi_data/skill_rework.json 的 attack_line 段；赤铜指虎的两条在 breaker_weapons.json（attack_line_hit、warm）。
+## 一次普攻每个目标的下数：本体 1（替换普攻自带多段的一整套算 1）＋自带 ≤1＋道法连击 1＋装备 1（词条连击、斩风、红印、赤铜指虎合起来只算 1），最多 4。
+## 道法连击和指虎的 +1 只在 attack_add 里加，不进 XActor.attack_times_add，读总攻次的技能（渡鸦冥羽）不受影响。
+## 多打的下排在该目标那几下的最后，各有自己的比例（plan().tail），出手处逐段标 logic._extra_seg／_extra_rate，结算里 XTianqiBreaker.damage_ops 2b 乘。
+## 每条各有开关，false＝回到 T863 之前那一条：
+
+## 道法「连击」＝主动普攻攻击次数 +1（真形前这一下 50%、真形起 100%、问天 130%）；false＝25% 几率追加一击
+static var LIANJI := true
+## 赤铜指虎「攻击次数 +1」和「热手」
+static var ZHIHU := true
+## 名单里的「额外每下」「热手」折扣；false＝都按全额
+static var DISCOUNT := true
+## 甚尔不加段，改整套伤害提高；false＝每多一次多打一段
+static var TOJI_WHOLE := true
+## 角色自带攻次封顶 1（负数一直按 0）
+static var OWN_CAP := true
+## 七本换普攻的秘籍额外每下 10%（吕布用大奉先例外）
+static var BOOK_DISCOUNT := true
+## 东方教主「千刃乱雨」（状态 1642）不随多打的那几下触发
+static var BLADE_RAIN := true
+## 普攻熟练临时封顶在本人系数（卡 P2 落地时去掉）
+static var MASTERY_CLAMP := true
+## 普攻打倒目标后，剩下几下转到别的站着的敌人，先打血少的
+static var REDIRECT := true
+## 道法「破甲」（T860）：所有主动攻击招命中都能挂；false＝只有带「攻击附带状态」（效果 21 号 0）的招挂得上
+static var POJIA_ALL := true
+
+const BLADE_STATE := 1642
+const POJIA_STATE := 2705
+const LVBU := 6
+
+
+static func _d() -> Dictionary:
+	return XTianqiSkills.data().get("attack_line", {})
+
+
+static func on() -> bool:
+	return XTianqi.active(XState.current)
+
+
+static func _row(a) -> Dictionary:
+	return _d().get("actors", {}).get(str(int(a.actor_id)), {})
+
+
+# ---- 下数 ----
+
+## 这一次普攻是不是主动出手：行动帧里主动那一招，或没人在行动（估伤、面板）。
+## 被强制的普攻（怒击）、反击、连珠弩、钥匙串、雷火弹、命中后引出的都不是
+static func strikes(a, skill: Dictionary) -> bool:
+	if not (a is XActor) or not on() or XBattleLogic.is_item(skill) or not a.is_attack(skill) or XTianqiBreaker.deriving > 0:
+		return false
+	var logic = XAlienBattle.active_logic()
+	if logic == null:
+		return true
+	if logic._hit_direct != null or logic._exec_forcing:
+		return false
+	if not logic.has_meta(XTianqiBreaker.META) or XTianqiBreaker._store(logic).frames.is_empty():
+		return true
+	return not XTianqiBreaker._main_frame(logic, a, skill).is_empty()
+
+
+static func lianji_adds(a, skill: Dictionary) -> bool:
+	return LIANJI and strikes(a, skill) and XTianqiBrandRealm.has_tianqi_daofa(a, "lianji") and lianji_pct(a) > 0
+
+
+## 道法连击多出的那一下的百分数（没乘名单折扣）
+static func lianji_pct(a) -> int:
+	return XTianqiBrandRealm.daofa_effective_pct(a, "lianji", int(_d().get("lianji_pct", 100)))
+
+
+static func _zhihu_worn(a) -> bool:
+	return ZHIHU and XTianqiLedger.equip_hits_on() and int(XTianqiBreaker.fx(a, "attack_line_hit").get("value", 0)) > 0
+
+
+## 指虎的 +1：和词条连击、斩风、特性 34 共用装备那一格，别的已经占了就不加
+static func zhihu_adds(a, skill: Dictionary) -> int:
+	return 1 if _zhihu_worn(a) and strikes(a, skill) and XTianqiLedger.equip_attack_times(a) < XTianqiLedger.EQUIP_EXTRA_HITS_CAP else 0
+
+
+## 普攻的攻击次数加值（XBattleLogic.attack_repeats、战力、行动帧估段数）。甚尔改整套伤害时恒 0
+static func attack_add(a, skill: Dictionary) -> float:
+	var n: float = a.attack_times_add()
+	if not (a is XActor) or not on():
+		return n
+	if toji_whole() and XToji.own(a) and XToji.is_main(int(skill.get("id", 0))):
+		return 0.0
+	return n + (1.0 if lianji_adds(a, skill) else 0.0) + float(zhihu_adds(a, skill))
+
+
+## 多打的一下的折扣：名单「额外每下」和换普攻秘籍取低
+static func rate_of(a, skill: Dictionary) -> float:
+	var r := 1.0
+	if DISCOUNT:
+		r = float(_row(a).get("extra_pct", 100)) / 100.0
+	if BOOK_DISCOUNT:
+		var b: Dictionary = _d().get("books", {})
+		var id := int(skill.get("id", 0))
+		if _has_id(b.get("skills", []), id) and not (int(a.actor_id) == LVBU and _has_id(b.get("lvbu_skills", []), id)):
+			r = minf(r, float(b.get("extra_pct", 100)) / 100.0)
+	return r
+
+
+static func _has_id(list: Array, id: int) -> bool:
+	return list.any(func(x): return int(x) == id)
+
+
+## 装备那一下自己的比例：只有斩风给的才减半，同时拿着指虎按指虎算
+static func _gear_rate(a) -> float:
+	return XTianqiBreaker.T838_HALF if XTianqiBreaker.zhanfeng_half(a) and not _zhihu_worn(a) else 1.0
+
+
+static func _seal(logic, a, skill: Dictionary) -> int:
+	if not XTianqiQiyinEffects._active(logic) or not XTianqiQiyinEffects._is_damage(skill) or int(XTianqiQiyinEffects._store(logic).depth) > 0:
+		return 0
+	return XTianqiLedger.seal_room(a, int(XTianqiQiyinEffects._p(logic, a, "extra_hits").get("value", 0)), skill)
+
+
+## 这次普攻多打的几下，每下的比例（没乘折扣），先道法后装备
+static func _sources(logic, a, skill: Dictionary) -> Array:
+	var out := []
+	if lianji_adds(a, skill):
+		out.append(float(lianji_pct(a)) / 100.0)
+	if XTianqiLedger.equip_hits_on() and (XTianqiLedger.equip_attack_times(a) > 0 or zhihu_adds(a, skill) > 0 or _seal(logic, a, skill) > 0):
+		out.append(_gear_rate(a))
+	return out
+
+
+## 这一招每个目标打几下、最后几下是多打的和各自比例：{times, tail}。只读。
+## times 是各层包装算完的段数；云裳双针并行整串 ×2，多打的也各 2 段。加了连击／指虎后不超过 max_hits（本来就更多的不往下砍）
+static func plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
+	if not (a is XActor) or not on() or XBattleLogic.is_item(skill) or not a.is_attack(skill) or not XTianqiLedger._counts_attack_times(a, skill):
+		var old := []
+		old.resize(XTianqiBreaker.extra_segs(a, skill, times))
+		old.fill(XTianqiBreaker.T838_HALF)
+		return {"times": times, "tail": old}
+	if times <= 1:
+		return {"times": times, "tail": []}
+	var mult := XYunshang.repeats(a, skill, 1)
+	var disc := rate_of(a, skill)
+	var tail := []
+	for r in _sources(logic, a, skill):
+		for i in mult:
+			tail.append(float(r) * disc)
+	var base := maxi(1, times - tail.size())
+	var added := (int(lianji_adds(a, skill)) + zhihu_adds(a, skill)) * mult
+	if added > 0:
+		times = mini(times, maxi(int(_d().get("max_hits", 4)), times - added))
+	return {"times": times, "tail": tail.slice(0, maxi(0, times - base))}
+
+
+## 出手处用：定下数并把七印「最后一段」记的计划段数对上
+static func cast_plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
+	var p := plan(logic, a, skill, times)
+	if int(p.times) != times and XTianqiQiyinEffects._active(logic) and XTianqiQiyinEffects._is_damage(skill) and int(XTianqiQiyinEffects._store(logic).depth) == 0:
+		XTianqiQiyinEffects._store(logic).act.planned = maxi(1, int(p.times))
+	return p
+
+
+## 估伤、战力用：n 段按多打那几下的比例折成等效段数
+static func effective(logic, a, skill: Dictionary, n: float) -> float:
+	if not (a is XActor) or not on() or not a.is_attack(skill):
+		return n
+	var p := plan(logic, a, skill, floori(n))
+	var out := n - float(floori(n) - int(p.times))
+	for r in p.tail:
+		out -= 1.0 - float(r)
+	return out
+
+
+# ---- 甚尔：不加段，整套伤害提高 ----
+
+static func toji_whole() -> bool:
+	return TOJI_WHOLE and on()
+
+
+## 整套伤害的乘数：每多一次攻击次数 +extra_pct%（连击按段位、斩风那一下照样减半），四把咒具一样
+static func toji_mult(logic, a, skill: Dictionary) -> float:
+	var own := maxi(0, floori(a.attack_times_add())) - XTianqiLedger.equip_attack_times(a) if XTianqiLedger.equip_hits_on() else maxi(0, floori(a.attack_times_add()))
+	var n := float(maxi(0, own))
+	for r in _sources(logic, a, skill):
+		n += float(r)
+	return 1.0 + n * float(_row(a).get("extra_pct", 5)) / 100.0
+
+
+## TOJI_WHOLE 关着时：他自己排段，多打的几段的比例
+static func toji_tail(logic, a, skill: Dictionary) -> Array:
+	var disc := rate_of(a, skill)
+	return _sources(logic, a, skill).map(func(r): return float(r) * disc)
+
+
+# ---- 伤害钩子、热手 ----
+
+## 主动普攻命中（XTianqiBreaker.after_apply，f＝行动帧）：热手 +1 层，每次出手最多一次，本场不清
+static func note_hit(logic, a, skill: Dictionary, f: Dictionary) -> void:
+	if not ZHIHU or bool(f.get("warmed", false)) or not a.is_attack(skill):
+		return
+	var w := XTianqiBreaker.fx(a, "warm")
+	if w.is_empty():
+		return
+	f.warmed = true
+	var un := XTianqiBreaker._unit(logic, a)
+	un.warm = mini(int(un.get("warm", 0)) + 1, floori(float(w.max) / float(w.pct)))
+
+
+## 热手现在给普攻加多少（0.05＝+5%）
+static func warm_bonus(logic, a) -> float:
+	if not ZHIHU or logic == null or not logic.has_meta(XTianqiBreaker.META):
+		return 0.0
+	var n := int(XTianqiBreaker._store(logic).units.get(a, {}).get("warm", 0))
+	if n <= 0:
+		return 0.0
+	var w := XTianqiBreaker.fx(a, "warm")
+	return float(n) * float(w.get("pct", 0)) / 100.0 * (float(_row(a).get("warm_pct", 100)) / 100.0 if DISCOUNT else 1.0)
+
+
+## XActorDamageHooks.module_parts：热手进伤害加成池；甚尔整套提高
+static func damage_ops(item: Dictionary, a, b) -> Array:
+	if not (a is XActor) or not (b is XEnemy) or not on() or not int(item.get("damage", {}).get("type", 0)) in [1, 5] or not a.is_attack(item):
+		return []
+	var out := []
+	var logic = XAlienBattle.active_logic()
+	var warm := warm_bonus(logic, a)
+	if warm > 0.0:
+		out.append({"op": "add", "field": "finalAdd", "value": warm})
+	if toji_whole() and XToji.own(a) and XToji.is_main(int(item.get("id", 0))):
+		var m := 1.0
+		if logic == null or logic._hit_direct == null:
+			m = toji_mult(logic, a, item)  # 估伤、面板
+		elif XTianqiLedger.is_recast(logic) or XTianqiBreaker._store(logic).frames.is_empty() or not XTianqiBreaker._main_frame(logic, a, item).is_empty():
+			m = float(XToji.action.get("line_mult", 1.0))  # 反击只有本来那一下，不提高
+		if m != 1.0:
+			out.append({"op": "mul", "field": "finalMultiplier", "value": m, "src": "attack_line.toji"})
+	return out
+
+
+## 普攻熟练的乘数（XSkillMastery.damage）：名单里的人不超过本人系数
+static func mastery(item: Dictionary, a, initial: float, value: float) -> float:
+	if not MASTERY_CLAMP or not (a is XActor) or not on() or not _row(a).has("mastery_cap") or not a.is_attack(item):
+		return value
+	var cap := initial * float(_row(a).mastery_cap) / 100.0
+	return minf(value, cap) if initial > 0.0 else maxf(value, cap)
+
+
+## 确认阶段的状态：正在打的是多打的那一下时，不跑千刃乱雨
+static func confirm_rows(rows: Array) -> Array:
+	if not BLADE_RAIN or not on() or not rows.any(func(s): return int(s.id) == BLADE_STATE):
+		return rows
+	var logic = XAlienBattle.active_logic()
+	if logic == null or logic._extra_hit.is_empty():
+		return rows
+	return rows.filter(func(s): return int(s.id) != BLADE_STATE)
+
+
+# ---- 转火 ----
+
+## 普攻的目标倒了（或 0 血等收尾倒下）还剩几下：转给另一个站着的敌人，先打血少的，同血按站位。不转返回 null。
+## 骑士、瘟疫异化挑衅时只转给挑衅者。只读写结算数据、不掷随机数
+static func redirect(logic, a, skill: Dictionary, t):
+	if not REDIRECT or not (a is XActor) or not (t is XEnemy) or XTianqiQiyinEffects.standing(t) or int(skill.get("scope", 0)) != 1 or not on():
+		return null
+	if XBattleLogic.is_item(skill) or not a.is_attack(skill) or XTianqiLedger.is_recast(logic):
+		return null
+	if XTianqiBreaker.on(logic.state) and XTianqiBreaker._main_frame(logic, a, skill).is_empty():
+		return null
+	var foes: Array = logic.enemies.filter(func(e): return XTianqiQiyinEffects.standing(e) and not e.hidden and not is_same(e, t))
+	if foes.is_empty():
+		return null
+	var aim: Array = XTianqiPlagueAlien.filter_targets(logic, a, skill, XTianqiHorsemen.filter_targets(logic, a, foes))
+	aim = aim.filter(func(e): return e is XEnemy and XTianqiQiyinEffects.standing(e) and not is_same(e, t))
+	if aim.is_empty():
+		aim = foes
+	var best = aim[0]
+	for e in aim:
+		if e.hp < best.hp:
+			best = e
+	return best
+
+
+# ---- 破甲（T860） ----
+
+## 这一次结算能不能挂道法破甲：主动那一招直接打在敌人身上的伤害段。再次释放、反击、追加、溅射、派生都不挂
+static func pojia_hit(logic, u, skill: Dictionary, t) -> bool:
+	if not pojia_rule(logic) or not (t is XEnemy) or not t.is_alive() or not is_same(t, logic._direct_target):
+		return false
+	if XBattleLogic.is_item(skill) or not int(skill.get("damage", {}).get("type", 0)) in [1, 2, 5, 6] or XTianqiLedger.is_recast(logic):
+		return false
+	if XTianqiBreaker.deriving > 0 or XLiuying.sub or XTianqiSkills.counter_depth > 0 or XTianqiQiyinEffects.in_derived(logic) or XTianqiWeakAffix.in_derived(logic) or XTianqiWeaponRework.deriving or XToji.internal:
+		return false
+	if not logic.has_meta(XTianqiBreaker.META):
+		return true
+	var frames: Array = XTianqiBreaker._store(logic).frames
+	return frames.is_empty() or bool(frames[-1].main) and is_same(frames[-1].u, XTusu.outer_subject(u, skill))
+
+
+## 出手者有破甲、而且归这条规则管
+static func pojia_rule(logic) -> bool:
+	return POJIA_ALL and logic != null and XTianqi.active(logic.state) and XZhenqi.pojia_actor != null
+
+
+# ---- 说明 ----
+
+const ZHIHU_DESC := ["主动普攻视为技能，吃技能伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
+	"主动普攻视为技能，攻击次数 +1；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%，至多 +20%（每次出手限 1 次）"]
+
+
+## 道法「连击」选择时的说明（没定到人）
+const LIANJI_DESC := "主动普攻的攻击次数 +1；多出的一击真形前造成 50% 伤害，真形起 100%"
+
+
+## 道法「连击」这个人现在的说明
+static func lianji_text(a) -> String:
+	var pct := lianji_pct(a)
+	if toji_whole() and XToji.own(a):
+		return "主动普攻的攻击次数 +1，改为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
+	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, a.attack_skill()))
+
+
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) and absf(v - int(v)) < 0.001 else str(snappedf(v, 0.1))
