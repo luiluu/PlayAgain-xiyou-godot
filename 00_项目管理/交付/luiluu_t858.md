@@ -81,10 +81,10 @@
   - **基线就有（2 个）**：`xiyou_tianqi_weak_b2` 59/60，红 `molei_fall_pct_carried`；`xiyou_tianqi_weak_b2b` 69/70，红 `brand_no_throw_no_counter`。把 `modes/` 换回底（bfa542b24）跑，这两条同样红。
 - 另有两条时红时绿：`xiyou_tianqi_weak_b1` 的 `kloss_kill_not_counted`、`xiyou_tianqi_weak_b2b` 的 `brand_latest_only`，早先一次在本分支和基线上都红，这次都绿了。没查原因。
 
-- `语法检查.py`：1517 个脚本，0 问题。
+- `语法检查.py`：1518 个脚本，0 问题。
 - `天启篇数据校验.py` 全部通过；`测试天启篇数据校验.py` 234 条通过（含本单新加的反例）。
 - `测试发行空壳.py` 34 条通过。先红过 3 条：新函数 `pay_extra`、`say` 被战斗核心调用但没登记，已在 `发行空壳特例.json` 写明理由。
-- `工具回归.py` 通过。
+- `工具回归.py` 26 项全部通过。
 - **没跑云端**：派单写明全量云端留给合批。选测对照本单选出 535 个场景，本机只跑了上面列的直接相关场景。
 
 ## 没核
@@ -126,6 +126,7 @@
 | `XBattleLogic._apply_effect` | 19 处，其中 `modes/` 1 处 | 19 处逐处结论：状态上成功之后多一次通知，不改返回值 |
 | `XTianqiHorsemen._skill`、`_mark`，`XTianqiPlagueAlien._mark` | `_skill` 155 处、`_mark` 83 处（同名函数一起数的，多数是别的类） | 逐处结论：只加了漏登记检查，返回值不变；四线专项跑下来没有漏登记 |
 | `XTianqiHorsemen.perform` 的盾击、拍板砖 | 同一函数内 2 处 | 2 处逐处结论：没有人挂引导时 `guide_targets` 原样还回目标 |
+| `XTianqiWeakAffix.start`／`finish`／`root_end`／`turn_end`／`enabled` | 按类名数，前四个在 `modes/` 里共 5 处，都在 `battle_logic.gd`（309、1870、1983、2545、5063 行）；`enabled` 只在弱者词条自己的脚本里用 | 5 处逐处结论：调用写法没变；没有条目用到新接口时只多记、多清一个本场引用。`enabled` 只对带额外费用的条目多看一个开关，现有条目都没带 |
 | `XTianqiWeakAffix.drop_candidates`、`guidable` | 4 处、7 处（`modes/` 各 1 处） | 11 处逐处结论：掉落名单变窄（F1 要的）；普通敌人技能的引导规则不变，骑士技能改问登记表 |
 
 ## 待交叉核查
