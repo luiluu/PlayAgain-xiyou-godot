@@ -3,6 +3,7 @@ extends Node
 ## 一、五档开局指令与实跑入包；开关关掉逐条回原样；原版难度分支借用时不重复发；
 ## 二、货单：五档、西游档、专精书货架、两个开关；真 EV061 开店、买下、扣券扣积分、学会；
 ## 三、奥尔夫尼与各宿主选单、EV061 每一项：点了都有话或有窗口。
+## 四、持有数缺陷（XTianqiCountFix）：花光后不能白抽、炼材变量归零；开关与西游档照原版。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const DIFFS := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"]
@@ -223,10 +224,10 @@ func _live() -> void:
 	var mastery: Array = XShop.auto_log.back().goods if not XShop.auto_log.is_empty() else []
 	_check("ev061_mastery_shop", r.done and r.pages.has("shop") and not mastery.is_empty() and not _has_book(mastery), [r.pages, mastery.size()])
 	s.gain_item(2201, -s.item_count(2201))
-	s.set_variable(1464, 0)   # 原版公共事件 2488 只在手里还有券时才刷新这个数（见交付单「可优化」），这里按零券算
+	s.set_variable(1464, 400)   # 花光前记下的旧数：修好后每次按背包重读，照样抽不了
 	map.refresh_events()
 	r = await _play(map, 61, [2, 0])
-	_check("ev061_draw_poor", r.done and "\n".join(r.said).contains("不够"), r.said)
+	_check("ev061_draw_poor", r.done and "\n".join(r.said).contains("不够") and s.variable(1464) == 0, [r.said, s.variable(1464)])
 	s.gain_item(2201, 25)
 	var bag := s.items.duplicate()
 	r = await _play(map, 61, [2, 0])
@@ -246,9 +247,69 @@ func _live() -> void:
 	_check("book_paid", s.item_count(XTianqiHall.BOOK_ITEM) == 1 and s.item_count(2201) == 0 and s.variable(206) == 0,
 		[s.item_count(XTianqiHall.BOOK_ITEM), s.item_count(2201), s.variable(206)])
 
+	await _stale_counts(map, s)
+
 	XShop.auto_close = false
 	XMessageBox.auto_answers = []
 	map.queue_free()
 	for _f in 60:
 		await get_tree().process_frame
 	await get_tree().create_timer(1.0).timeout
+
+
+const COUNT_VARS := {376: 1920, 380: 1953, 379: 1954, 541: 1955, 542: 2452, 543: 2453, 544: 2454, 545: 2455, 546: 2456}
+
+
+func _call_ce(map: XMapScene, id: int) -> void:
+	var interp := MVInterpreter.new(map, 4, 0, [{"code": 117, "indent": 0, "parameters": [id]}, {"code": 0, "indent": 0, "parameters": []}])
+	await interp.run()
+
+
+func _stale_counts(map: XMapScene, s: XState) -> void:
+	# 三个公共事件：守卫去掉后只剩写数指令；别的公共事件、关开关、西游档原样返回
+	for id in XTianqiCountFix.EVENTS:
+		var raw: Array = XDB.rec("CommonEvents", id).list
+		var fixed := XTianqiCountFix.event_list(s, id, raw)
+		var writes := func(l): return l.filter(func(c): return int(c.code) == 122).size()
+		_check("count_list_%d" % id, not fixed.any(func(c): return int(c.code) == 111 or int(c.code) == 412) and writes.call(fixed) == writes.call(raw),
+			[raw.size(), fixed.size()])
+		XTianqiCountFix.ENABLED = false
+		_check("count_off_%d" % id, XTianqiCountFix.event_list(s, id, raw) == raw)
+		XTianqiCountFix.ENABLED = true
+		var plain := XState.new_game_blank()
+		_check("count_plain_%d" % id, XTianqiCountFix.event_list(plain, id, raw) == raw)
+		XState.current = s   # new_game_blank 会把当前档换掉
+	var other: Array = XDB.rec("CommonEvents", 1440).list
+	_check("count_other_ce", XTianqiCountFix.event_list(s, 1440, other) == other)
+
+	# 九种炼材：花光归零，有货照实写
+	for v in COUNT_VARS:
+		s.gain_item(COUNT_VARS[v], -s.item_count(COUNT_VARS[v]))
+		s.set_variable(v, 40)
+	await _call_ce(map, 1315)
+	_check("materials_zero", COUNT_VARS.keys().all(func(v): return s.variable(v) == 0), COUNT_VARS.keys().map(func(v): return s.variable(v)))
+	s.gain_item(1953, 7)
+	await _call_ce(map, 1315)
+	_check("materials_real", s.variable(380) == 7 and s.variable(379) == 0, [s.variable(380), s.variable(379)])
+
+	# 丹药抽奖 EV063：21 层起、吃过四品丹（开关 2469）
+	s.set_switch(2469, true)
+	s.set_variable(20, 23)
+	map.refresh_events()
+	s.gain_item(2530, -s.item_count(2530))
+	s.set_variable(1478, 500)
+	var used := s.variable(1455)
+	var r: Dictionary = await _play(map, 63, [1])
+	_check("ev063_draw_poor", r.done and "\n".join(r.said).contains("数量不够") and s.variable(1455) == used and s.variable(1478) == 0, [r.said, s.variable(1455)])
+	s.gain_item(2530, 50)
+	r = await _play(map, 63, [1])
+	_check("ev063_draw_rich", r.done and s.item_count(2530) == 0 and s.variable(1455) == used + 1, [r.said, s.item_count(2530), s.variable(1455)])
+	r = await _play(map, 63, [1])
+	_check("ev063_no_second_free", r.done and s.variable(1455) == used + 1, [r.said, s.variable(1455)])
+	# 关开关：照原版，零碎片按旧数白抽
+	XTianqiCountFix.ENABLED = false
+	s.set_variable(1478, 100)
+	r = await _play(map, 63, [1])
+	_check("ev063_switch_off_original", r.done and s.variable(1455) == used + 2, [r.said, s.variable(1455)])
+	XTianqiCountFix.ENABLED = true
+	s.set_switch(2469, false)

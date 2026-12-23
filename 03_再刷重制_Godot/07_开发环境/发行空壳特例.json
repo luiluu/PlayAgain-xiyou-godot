@@ -106,6 +106,7 @@
   "XTianqiSect.page_blocked": "false",
   "XTianqiSect.page_override": "{}",
   "XTianqiSect.rewrite_message": "msg",
+  "XTianqiCountFix.event_list": "list",
   "XTianqiHall.shop_goods": "goods",
   "XTianqiSect.shop_goods": "goods",
   "XTianqiSect.troop_rec": "base",
