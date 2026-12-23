@@ -84,7 +84,28 @@ static func _full(a, skill_id: int) -> bool:
 
 ## 有没有自己的 13 级新效果：无限成长的角色不给，等级从来源招读的不重复给
 static func _own_effect(a, skill_id: int) -> bool:
-	return not (conf().no_effect as Array).has(float(a.actor_id)) and not XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id)).has("source") and _full(a, skill_id)
+	return _may_effect(a, skill_id) and _full(a, skill_id)
+
+
+static func _may_effect(a, skill_id: int) -> bool:
+	return not (conf().no_effect as Array).has(float(a.actor_id)) and not XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id)).has("source")
+
+
+## 这一招到 13 级会得到哪一样（界面用，不看现在几级）；没有返回 ""
+static func effect_kind(a, skill_id: int) -> String:
+	if not a is XActor or not effects_on() or not _may_effect(a, skill_id):
+		return ""
+	var key := str(skill_id)
+	if conf().pairs.has(key):
+		return "pairs"
+	if conf().cooldown.has(key):
+		return "cooldown"
+	if conf().extend.has(key):
+		return "extend"
+	var type := XTianqiSkillLevel.type_of(a, skill_id)
+	if conf().carry.has(type):
+		return "carry"
+	return {"常规·全体": "lone_foe", "常规·多段或随机": "opener", "常规·单体": "practice", HEAL: "overheal"}.get(type, "")
 
 
 ## XSkillMastery.damage：initial 乘等级。lv＝这一次读到的实际等级（云裳的派生伤害会临时换）

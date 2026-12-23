@@ -116,6 +116,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 	if LAYOUT_V043 and not rows.is_empty():
 		rows = panel_view(obj, rows, width if width > 0 else note_width(obj) - PAD * 2)
 	if not rows.is_empty():
+		rows.append_array(XTianqiSkillText.card_rows(cost_actor, obj))  # T886：技能等级一节（天启篇、等级重做开着、正看着某个人的技能时才有）
 		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 		rows.append_array(XTianqiJinranText.card_rows(obj))  # T603：本命法宝的品阶和器灵词条（西游档／关开关为空）
 	return rows
@@ -211,6 +212,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 		rows.append_array(XBlackFlash.help_rows(obj, scene_actor))  # 黑闪 Sprite_ItemHelp.setItem 包装（在 characterHelpView 之内）：卡尾两行现况
 		if not skill_copy:
 			rows.append_array(XTianqiGrowth.help_rows(obj, scene_actor))
+		XTianqiSkillText.scale_rows(cost_actor, obj, rows)  # T886：倍率写成当前等级算好的（默认关）
 	for r in rows:
 		r[0] = _terms(str(r[0]))
 	# v0.18 starredHead：名字行（第一行、名字字号）前加星级，只给武器/防具
@@ -1865,10 +1867,10 @@ func _paint(c: XMVCanvas) -> void:
 ## false＝回到旧画法（MV 排版换皮肤色）；皮肤关时本来就是旧画法。
 static var SECTIONS := true
 ## 节的显示次序（同样稿：基本信息→伤害怎么算→成长→效果；装备 自带→成长→这一场→词条）。行在各自节里保持 content() 给的先后
-const SECTION_ORDER := ["head", "desc", "base", "info", "formula", "growth", "now", "effect", "affix", "price"]
+const SECTION_ORDER := ["head", "desc", "level", "base", "info", "formula", "growth", "now", "effect", "affix", "price"]
 ## 合法的节标记（gap＝分组空行，不画）
-const SECTION_TAGS := ["head", "desc", "info", "base", "formula", "growth", "now", "effect", "affix", "price", "gap"]
-const SECTION_TITLES := {"info": "基本信息", "base": "自带", "formula": "伤害怎么算", "growth": "成长", "now": "这一场", "effect": "效果", "affix": "词条", "price": ""}
+const SECTION_TAGS := ["head", "desc", "level", "info", "base", "formula", "growth", "now", "effect", "affix", "price", "gap"]
+const SECTION_TITLES := {"level": "技能等级", "info": "基本信息", "base": "自带", "formula": "伤害怎么算", "growth": "成长", "now": "这一场", "effect": "效果", "affix": "词条", "price": ""}
 ## 节里不再重复的字头（小标题已经说了）：效果节的「效果：」、成长节的「成长：」、伤害怎么算的「伤害：」
 const SECTION_LABELS := {"effect": "^效果[：:]\\s*", "growth": "^成长[：:]\\s*", "formula": "^伤害[：:]\\s*"}
 const _SEC_ESC := "(?i)(?:\\\\|\u001b)(?:[a-z]+\\[\\d*\\]|[{}])"
@@ -1898,6 +1900,8 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 		if _gap_row(r):
 			tag = "gap"
 			block += 1
+		elif XTianqiSkillText.is_row(r):
+			tag = "level"
 		elif i == 0 or (gaps and block == 0) or _re("^品质[：:]", t):
 			tag = "head"
 		elif not gaps and i == 1 and r[1] != null and int(r[1]) == DESC_SIZE:
@@ -2009,6 +2013,8 @@ static func _section_color(tag: String, c: Color) -> Color:
 	match tag:
 		"growth":
 			return XUiSkin.UP
+		"level":
+			return c
 		"now", "price":
 			return XUiSkin.GOLD_LIGHT
 		"affix":

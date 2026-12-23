@@ -156,6 +156,7 @@
   "XTianqiSkillPeak.pairs": "n",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiSkillText.change_rows": "T886：skin_equip_page.gd、skin_gear_detail.gd 只把它接在换装对比后面，空数组＝不多写一节，就是西游档原样（真脚本在开关关着和西游档也返回 []）",
     "XTianqiSkillAffix.entry_of": "T873：alien_workshop.gd 的重铸页才调，先判 XTianqiSkillAffix.on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.trained": "T869：skill_mastery.gd 的 level／uses 才调，都先判 groups_on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.to_save": "T869：xstate.gd 只在 mastery_group 不空时调；它只由 XTianqiSkillLevel.write 写，西游档恒空，走不到",

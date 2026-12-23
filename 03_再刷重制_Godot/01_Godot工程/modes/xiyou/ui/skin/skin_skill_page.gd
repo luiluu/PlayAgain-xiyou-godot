@@ -115,7 +115,7 @@ func _sync_now() -> void:
 		currencies = XTianqiSecrets.ui_gold_currency(XState.current) if XTianqiSecrets.is_secret_stype(st) else []
 		if top_layer != null:
 			top_layer.queue_redraw()
-	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", "")])]
+	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", ""), r.get("sub_spans", [])])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(sc.index, 0, maxi(rows.size() - 1, 0)))
@@ -200,6 +200,9 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 	elif sm.has("badge"):
 		r.right = str(sm.badge)
 		r.right_color = XUiSkin.DOWN if sealed else XUiSkin.GOLD
+	if XTianqiSkillText.on():   # T886：「12 级 10＋2 已满」
+		r.sub_spans = XTianqiSkillText.row_spans(a, int(sk.get("id", 0)))
+		return r
 	var lv := a.skillMasteryLevelOf(int(sk.get("id", 0))) if int(sk.get("id", 0)) > 0 else 0
 	if lv > 0:
 		r.sub = str(XDB.plugin("YEP_SkillMasteryLevels").get("Text Format", "LV.%1")).replace("%1", XSkillScene.mastery_level_text(lv))

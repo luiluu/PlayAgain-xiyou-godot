@@ -481,6 +481,28 @@ func _relayout(instant := false) -> void:
 	queue_redraw()
 
 
+## T886：名字后的几段小字（行键 sub_spans：[{text, color}]）。和 sub 不同，它先占宽、名字让位；名字剩不到 SPAN_NAME_MIN 时从后往前省，第一段总留着
+const SPAN_GAP := 8.0
+const SPAN_NAME_MIN := 96.0
+
+
+func sub_spans_w(f: Font, spans: Array) -> float:
+	var w := 0.0
+	for sp in spans:
+		w += SPAN_GAP + f.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+	return w
+
+
+func sub_spans_fit(f: Font, it: Dictionary, w: float) -> Array:
+	var out: Array = (it.get("sub_spans", []) as Array).duplicate()
+	if out.is_empty():
+		return out
+	var name_w := minf(f.get_string_size(str(it.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, SPAN_NAME_MIN)
+	while out.size() > 1 and w - sub_spans_w(f, out) < name_w:
+		out.pop_back()
+	return out
+
+
 ## T828：按本行可用宽度与内容宽度计算右两列（right2、right）的实际字号与占位，保证不叠字、不裁字、左侧名字保留可读宽。
 ## 当 right2 为空串（例如血蓝条占位或差值为 0）时完整保留 r2_col_w，不破坏既有页面布局。
 static func compute_right_columns(avail_w: float, right_text: String, right2_text: String, has_right2: bool,
@@ -632,7 +654,9 @@ func _draw() -> void:
 				else:
 					break
 			tags_w = used
-		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
+		var spans := sub_spans_fit(body, it, max_w - tags_w - badge_w)
+		var spans_w := sub_spans_w(body, spans)
+		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w - spans_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
 		var text: String = fit[0]
 		var fs: int = fit[1]
 		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
@@ -655,6 +679,11 @@ func _draw() -> void:
 			if dx + 4.0 < x + max_w:
 				draw_circle(Vector2(dx, base), 4.0, Color(XUiSkin.GOLD, 0.45 if dis else 1.0))
 				after += 14.0
+		var px := x + body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + after
+		for sp in spans:
+			px += SPAN_GAP
+			XUiSkin.ds(self, body, Vector2(px, base + sub_size * 0.36), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, dis_color(i) if dis else sp.get("color", XUiSkin.TEXT_2))
+			px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
 		var sub := str(it.get("sub", ""))
 		if sub != "":
 			var tw := body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + after
