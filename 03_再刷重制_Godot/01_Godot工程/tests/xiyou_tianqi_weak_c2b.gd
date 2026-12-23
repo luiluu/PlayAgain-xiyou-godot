@@ -312,9 +312,8 @@ func _wukong() -> void:
 	var full_mp: int = lg.skill_cost(a, ball).mp
 	_check("w52_mp", small_mp > 0 and absf(float(small_mp) / full_mp - _pct("w52", "small_mp") / 0.2) < 0.01, [small_mp, full_mp])
 	_stock(lg, a, "w52").v = 8
-	a.mp = small_mp
-	_act(lg, a, 6013, e)
-	_check("w52_mp_paid", a.mp < 1.0, a.mp)
+	_act(lg, a, 6013, e)  # 出手前会补满蓝
+	_check("w52_mp_paid", absf(a.mmp - a.mp - small_mp) < 1.0, [a.mmp, a.mp, small_mp])
 	_stock(lg, a, "w52").v = 7
 	a.mp = a.mmp
 	_check("w52_blocked", not lg.can_use(a, ball))

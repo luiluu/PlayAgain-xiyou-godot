@@ -35,7 +35,7 @@ func _scenes(id: int) -> Array:
 	match id:
 		10: return ["fast", "slow"]  # 比对手快／慢
 		12: return ["weak", "none"]  # 目标有弱点／没有
-		32: return ["c40", "c70", "xinfa"]  # 暴击率钉到 40%／70%（满养成是 100%，这条什么都不做）；学了心法天怒焚身、大招 100 TP（也按 40%）
+		32: return ["full", "c40", "c70", "xinfa"]  # full＝满养成原样（暴击率 100% 以上）；暴击率钉到 40%／70%；学了心法天怒焚身、大招 100 TP（也按 40%）
 		58: return ["book", "nobook"]  # 学没学外门书
 	return [""]
 
@@ -78,7 +78,9 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 	for e in lg.enemies.filter(func(x): return not ds.has(x)):
 		e.hp = 0.0
 		e.add_state(1)
-	if id == 32:  # 用武器上的特性把对木桩的暴击率钉到要的值，两边一样
+	if id == 32 and _scene == "full" and lg.item_cri_raw(a, XDB.rec("Skills", 1696), ds[0]) < 1.0:
+		print("T883_WARN 满养成暴击率不到 100%")
+	if id == 32 and _scene != "full":  # 用武器上的特性把对木桩的暴击率钉到要的值，两边一样
 		var want := 0.7 if _scene == "c70" else 0.4
 		var sk: Dictionary = XDB.rec("Skills", 1696)
 		if not w.get("traits") is Array:
