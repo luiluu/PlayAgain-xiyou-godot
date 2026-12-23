@@ -12,6 +12,7 @@ const TIMEOUT_MS := 300000
 ## 不开地图的宿主：切磋开的战斗用下面的子类，指令由 plan 定
 class SparBattle extends XBattleScene:
 	var plan := "auto"
+	var over_skill := {}
 	var summary := {}
 	var turns := 0
 	var saved_during := true
@@ -22,6 +23,8 @@ class SparBattle extends XBattleScene:
 		saved_during = XSave.save(Kit.SLOT) or XSave.save_auto()
 		XAchievement.reward(95)
 		achieved_during = XState.current.achievements.get("95") == true
+		if u is XActor and plan == "over":  # 每个指令都先打一下超过总生命的
+			logic.apply(u, over_skill, logic.enemies[0])
 		if u is XActor and plan == "escape" and logic.turn >= 3:
 			logic.try_escape()
 			await _escape_success()
@@ -38,7 +41,7 @@ class SparBattle extends XBattleScene:
 		summary = XTianqiMaSpar.tallies(logic)
 		summary.reason = reason
 		summary.mastery = logic.actors.reduce(func(n, a): return n + a.mastery_uses.values().reduce(func(x, y): return x + y, 0.0), 0.0)
-		summary.lost = logic.enemies.reduce(func(n, e): return n + e.mhp - e.hp, 0.0)
+		summary.full = logic.enemies.all(func(e): return e.hp == e.mhp)
 		summary.alive = logic.enemies.all(func(e): return e.is_alive())
 		var e: XEnemy = logic.enemies[0]
 		summary.enemy = [e.def, e.mdf, e.mhp, e.pdr, e.mdr, range(1, XDB.system().elements.size()).map(func(i): return e.element_rate(i)), e.state_ids]
@@ -51,9 +54,33 @@ class Host:
 	var plan := "auto"
 	var battle: SparBattle
 
+	## 公式节点（照 Skills.json 的 formulaProgram）：数、目标属性、二元运算、三元
+	static func num(v: float) -> Dictionary:
+		return {"op": "literal", "pos": 0, "value": v}
+
+	static func target(name: String) -> Dictionary:
+		return {"op": "property", "pos": 0, "receiver": "b", "name": name}
+
+	static func bin(op: String, l: Dictionary, r: Dictionary) -> Dictionary:
+		return {"op": "binary", "pos": 0, "operator": op, "left": l, "right": r}
+
+	## 拿库里的百分比招 8202（测试用招，启封没按号改它）换一条公式：无浮动、无暴击、无属性、无附加效果
+	static func formula_skill(value: Dictionary) -> Dictionary:
+		var skill: Dictionary = XDB.rec("Skills", 8202).duplicate(true)
+		skill.damage.variance = 0
+		skill.damage.critical = false
+		skill.damage.elementId = 0
+		skill.damage.formulaProgram.steps = [{"op": "expr", "pos": 0, "value": value}]
+		skill.effects = []
+		skill.note = ""
+		skill.successRate = 100
+		skill.hitType = 0
+		return skill
+
 	func start_battle(troop: int, escape: bool, lose: bool) -> int:
 		battle = SparBattle.new()
 		battle.plan = plan
+		battle.over_skill = Host.formula_skill(Host.bin("*", Host.target("mhp"), Host.num(5.0)))
 		battle.setup(troop, escape, lose, XDB.map(5))
 		node.get_tree().root.add_child(battle)
 		var result: int = await battle.finished
@@ -89,7 +116,10 @@ func _run() -> void:
 	kit = Kit.new("xiyou_tianqi_ma_spar")
 	Engine.time_scale = 8.0
 	_texts()
+	_floor_hp()
+	_percent()
 	await _direct("auto")
+	await _direct("over")
 	await _direct("escape")
 	await _direct("wipe")
 	await _on_map()
@@ -114,6 +144,81 @@ func _texts() -> void:
 	_check("xiyou_text_untouched", XTianqiMaSpar.rewrite_message(plain, 82, 6, {"lines": [chair]}).lines.size() == 1
 		and XTianqiMaSpar.rewrite_message(plain, 31, 4, {"lines": ["\\n<勇者之塔>"]}).lines.size() == 1)
 	_check("intercept_scope", XTianqiMaSpar.intercepts(s, 5, 9) and not XTianqiMaSpar.intercepts(s, 5, 10) and not XTianqiMaSpar.intercepts(plain, 5, 9))
+
+
+## 生命照已通关最高层守层者
+func _guardian_mhp(s: XState, floor_no: int) -> float:
+	var keep := XState.current
+	var probe := XState.from_dict(s.to_dict().duplicate(true))
+	XState._become_current(probe)
+	var logic := XBattleLogic.new()
+	logic.setup(int(XGuardianRework.TROOPS[floor_no]), probe)
+	var out := 0.0
+	for e in logic.enemies:
+		if XGuardianRework.floor_of(e.enemy_id) == floor_no:
+			out = maxf(out, e.mhp)
+	logic.end_battle(-1)
+	XState._become_current(keep)
+	return out
+
+
+func _floor_hp() -> void:
+	var s := Kit.new_game()
+	s.set_variable(20, 0)
+	_check("floor_none", XTianqiMaSpar.hp_floor(s) == 1, s.variable(20))
+	var one := XTianqiMaSpar.guardian_hp(s)
+	_check("hp_floor1", one > 0.0 and one == _guardian_mhp(s, 1), [one, _guardian_mhp(s, 1)])
+	s.set_variable(20, 17)
+	var high := XTianqiMaSpar.guardian_hp(s)
+	_check("hp_floor16", XTianqiMaSpar.hp_floor(s) == 16 and high == _guardian_mhp(s, 16) and high > one, [high, one])
+	s.set_variable(20, 40)
+	_check("hp_floor_cap", XTianqiMaSpar.hp_floor(s) == XTianqiMaSpar.HP_FLOOR_MAX)
+	_check("probe_restores", XState.current == s)
+
+
+## 百分比招、超过总生命、斩杀：按定下的生命算，打完回满
+func _percent() -> void:
+	var s := Kit.new_game()
+	s.set_variable(20, 17)
+	var hp := XTianqiMaSpar.guardian_hp(s)
+	XTianqiMaSpar.dummy_hp = hp
+	XTianqiMaSpar.running = true
+	XTianqiMaSpar.damage = {}
+	XTianqiMaSpar.other = 0.0
+	var logic := XBattleLogic.new()
+	logic.setup(XTianqiMaSpar.TROOP, s)
+	var e: XEnemy = logic.enemies[0]
+	var a: XActor = logic.actors[0]
+	_check("dummy_hp", absf(e.mhp - hp) <= 2.0 and e.hp == e.mhp and e.def == 1.0, [e.mhp, hp, e.def])
+	var hit := func(value: Dictionary) -> float:
+		return float(logic.apply(a, Host.formula_skill(value), e).record_hp)
+	var tenth := Host.bin("*", Host.target("mhp"), Host.num(0.1))
+	var flat: float = hit.call(Host.num(10000000.0))
+	var pct: float = hit.call(tenth)
+	_check("percent_of_floor_hp", flat > 0.0 and absf(pct / flat - e.mhp * 0.1 / 10000000.0) < pct / flat * 0.001, [flat, pct, e.mhp])
+	var before := float(XTianqiMaSpar.damage.get(a.actor_id, 0.0))
+	var over: float = hit.call(Host.bin("*", Host.target("mhp"), Host.num(3.0)))
+	_check("over_total_unclamped", over > e.mhp and float(XTianqiMaSpar.damage.get(a.actor_id, 0.0)) - before == over, [over, e.mhp])
+	_check("over_still_alive", e.is_alive() and e.hp == e.mhp and not logic.is_over())
+	# 斩杀：目标生命不超过 25% 时翻倍；上一下打出了超过总生命的伤害，这一下看到的还是满血
+	var execute: float = hit.call({"op": "select", "pos": 0, "condition": Host.bin("<=", Host.target("hp"), Host.bin("*", Host.target("mhp"), Host.num(0.25))),
+		"yes": Host.num(20000000.0), "no": Host.num(10000000.0)})
+	_check("execute_sees_full_hp", execute == flat and e.is_alive(), [execute, flat])
+	var drain := Host.formula_skill(Host.bin("*", Host.target("mhp"), Host.num(3.0)))
+	drain.damage.type = 5
+	var sucked := float(logic.apply(a, drain, e).record_hp)
+	_check("drain_over_total_unclamped", sucked > e.mhp, [sucked, e.mhp])
+	before = float(XTianqiMaSpar.damage.get(a.actor_id, 0.0))
+	e.hp -= floorf(e.mhp * 0.03)  # 按百分比直接扣血（不经扣血结算）
+	var cut := e.mhp - e.hp
+	XTianqiMaSpar.refill(logic, a)
+	_check("direct_percent_counted", float(XTianqiMaSpar.damage.get(a.actor_id, 0.0)) - before == cut and e.hp == e.mhp, cut)
+	e.hp = 0.0
+	_check("never_zero", e.hp == 1.0 and e.is_alive())
+	XTianqiMaSpar.refill(logic)
+	XTianqiMaSpar.running = false
+	XTianqiMaSpar.dummy_hp = 0.0
+	logic.end_battle(-1)
 
 
 func _snapshot(s: XState) -> String:
@@ -161,12 +266,15 @@ func _direct(plan: String) -> void:
 	var sum := 0.0
 	for row in r.rows:
 		sum += row[1]
-	_check(plan + "_total_is_sum", sum == r.total and r.total == floorf(r.lost), [sum, r.total, r.lost, r.rows])
+	_check(plan + "_total_is_sum", sum == r.total, [sum, r.total, r.rows])
+	_check(plan + "_hp_set", r.full and absf(r.enemy[2] - XTianqiMaSpar.dummy_hp) <= 2.0, [r.enemy[2], XTianqiMaSpar.dummy_hp])
 	_check(plan + "_lines_fit", r.lines.size() <= 4, r.lines)
 	print(plan, " ", b.turns, " 回合 ", r.reason, " ", JSON.stringify(r.rows), " 敌 ", r.enemy)
 	match plan:
 		"auto":
 			_check("ten_turns", b.turns == XTianqiMaSpar.TURNS and r.total > 0.0, [b.turns, r.total])
+		"over":
+			_check("ten_turns_over_total", b.turns == XTianqiMaSpar.TURNS and r.total > r.enemy[2] * 10.0, [b.turns, r.total, r.enemy[2]])
 		"escape":
 			_check("escape_early", b.turns == 3 and r.reason == "这就收手了？", [b.turns, r.reason])
 		"wipe":

@@ -25,8 +25,15 @@ const CHOICES := ["切磋", "取消"]
 
 ## 正在切磋（战斗画面、逃跑、成就、存盘认它）
 static var running := false
-## 角色号 → 本场打到马老师身上的伤害（按招结算的部分；持续伤害等另记在「其他」）
+## 角色号 → 本场打到马老师身上的伤害（按打出的数记，超过他总生命也不截）
 static var damage := {}
+## 不归到某一名角色头上的掉血（持续伤害等），结算里写「其他」
+static var other := 0.0
+## 马老师本场的生命上限（开打时取守层者的），0＝不改
+static var dummy_hp := 0.0
+
+## 生命取哪一层：已通关最高层；没通关过取第 1 层。守层者表目前到 33 层（34 层鸿钧要先过四骑士布场，不在表里）
+const HP_FLOOR_MAX := 33
 
 
 static func on(s) -> bool:
@@ -45,11 +52,13 @@ static func run_event(host, s: XState) -> void:
 
 ## 开打：换上复制份，打完换回原状态。返回战斗结果码（切磋里恒为 0，开不了战是 -1）
 static func spar(host, original: XState) -> int:
+	dummy_hp = guardian_hp(original)
 	var data := original.to_dict().duplicate(true)  # 深拷贝：from_dict 直接引用字典，浅拷贝会把原状态一起改了
 	var dungeon_battle: Dictionary = XDungeon.battle.duplicate(true)
 	var copy := XState.from_dict(data)
 	running = true  # 放在读档之后：任何换档（XState._become_current）都会清掉这个标记
 	damage = {}
+	other = 0.0
 	var result: int = await host.start_battle(TROOP, true, true)
 	running = false
 	if XState.current != copy:  # 切磋中途换了档（回标题、读档）：不把旧状态盖回去
@@ -60,29 +69,81 @@ static func spar(host, original: XState) -> int:
 	return result
 
 
-## 马老师：固定成中性的数（不吃启封敌人倍率）——物防、魔防照敌人表的 1，不会倒下
+static func hp_floor(s: XState) -> int:
+	return clampi(XTianqi.cleared_floors(s), 1, HP_FLOOR_MAX)
+
+
+## 守层者生命：在复制份上照当前难度摆一次那一层的守层者战，取守层者本体（多名取最高的）的生命上限，摆完丢掉
+static func guardian_hp(original: XState) -> float:
+	var f := hp_floor(original)
+	var dungeon_battle: Dictionary = XDungeon.battle.duplicate(true)
+	var probe := XState.from_dict(original.to_dict().duplicate(true))
+	XState._become_current(probe)
+	var logic := XBattleLogic.new()
+	logic.setup(int(XGuardianRework.TROOPS[f]), probe)
+	var best := 0.0
+	var any := 0.0
+	for e in logic.enemies:
+		any = maxf(any, e.mhp)
+		if XGuardianRework.floor_of(e.enemy_id) == f:
+			best = maxf(best, e.mhp)
+	logic.end_battle(-1)
+	XState._become_current(original)
+	XDungeon.battle = dungeon_battle
+	return best if best > 0.0 else any
+
+
+## 马老师：双防固定成中性的数（不吃启封敌人倍率），生命换成守层者的；打不倒（生命最低留 1，所以击杀类效果不触发）
 static func setup_enemies(logic) -> void:
 	if not running:
 		return
 	for e in logic.enemies:
 		e.immortal = true
+		e.spar_dummy = true
+		if e.has_meta(XGuardianRework.META_FLOOR):  # 大厅地图会被当第 1 层小怪标层号
+			e.remove_meta(XGuardianRework.META_FLOOR)
 		e._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  # 照敌人表原数：物防 1、魔防 1
+		e.param_mark_dirty()
+		if dummy_hp > 0.0:
+			e._rates[0] = dummy_hp / e.mhp
+			e.param_mark_dirty()
 		e.hp = e.mhp
 
 
-static func tally(user, target, hp_damage: float) -> void:
-	if not running or not (user is XActor and target is XEnemy):
+## 扣血结算（XBattleLogic.execute_hp_damage）每一下记一次：按打出的数记到出手者头上，记完马上回满
+static func hit(user, target, value: float) -> void:
+	if not running or not (target is XEnemy and target.spar_dummy):
 		return
-	var d := floorf(maxf(0.0, hp_damage))
+	var d := floorf(maxf(0.0, value))
 	if d > 0.0:
-		damage[user.actor_id] = float(damage.get(user.actor_id, 0.0)) + d
+		if user is XActor:
+			damage[user.actor_id] = float(damage.get(user.actor_id, 0.0)) + d
+		else:
+			other += d
+	target.hp = target.mhp
+
+
+## 回满。不经扣血结算掉的血（按百分比直接扣、持续伤害）在这里记：知道是谁的行动就记给谁，否则记「其他」
+static func refill(logic, user = null) -> void:
+	if not running:
+		return
+	for e in logic.enemies:
+		if not e.spar_dummy:
+			continue
+		var lost := floorf(maxf(0.0, e.mhp - e.hp))
+		if lost > 0.0:
+			if user is XActor:
+				damage[user.actor_id] = float(damage.get(user.actor_id, 0.0)) + lost
+			else:
+				other += lost
+		e.hp = e.mhp
 
 
 static func turns_up(logic) -> bool:
 	return running and logic.turn >= TURNS
 
 
-## [[名字, 伤害], …]＋总伤害。总伤害＝各行之和；马老师掉的血多过各人招式之和时（持续伤害、反击以外的结算）单列「其他」
+## [[名字, 伤害], …]＋总伤害。总伤害＝各行之和；归不到人头上的单列「其他」
 static func tallies(logic) -> Dictionary:
 	var rows := []
 	var sum := 0.0
@@ -96,12 +157,9 @@ static func tallies(logic) -> Dictionary:
 		if not seen.has(id) and logic.state.actors.has(id):
 			rows.append([logic.state.actors[id].display_name(), float(damage[id])])
 			sum += float(damage[id])
-	var lost := 0.0
-	for e in logic.enemies:
-		lost += maxf(0.0, floorf(e.mhp - e.hp))
-	if lost > sum:
-		rows.append(["其他", lost - sum])
-		sum = lost
+	if other > 0.0:
+		rows.append(["其他", other])
+		sum += other
 	return {"rows": rows, "total": sum}
 
 

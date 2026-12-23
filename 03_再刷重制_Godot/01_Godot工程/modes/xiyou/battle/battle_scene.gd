@@ -3224,8 +3224,6 @@ func _hit_visual(l: Dictionary) -> bool:
 		combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l), int(l.get("combo_hits", 1)))
 	if record and hit:
 		record.record(l.user, t, float(l.get("record_hp", l.hp)), str(l.qiling.name) if l.has("qiling") else "")
-	if hit:
-		XTianqiMaSpar.tally(l.user, t, float(l.get("record_hp", l.hp)))  # T880 切磋总伤害（不看伤害统计开关）
 	if not hit:
 		_popup(t, 0, false, "miss")
 		ts.set_motion("evade")
