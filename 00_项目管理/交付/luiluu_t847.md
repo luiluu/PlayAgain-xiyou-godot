@@ -62,7 +62,7 @@
 - 新专项 `xiyou_t847`：五档开局指令与实跑入包、开关、原版难度分支不叠发；五档货单、西游档、专精书货架、两个开关；真事件里开 EV061 三项、扣券扣积分买下 I2230；死菜单两项；各宿主选单逐项点（欠债状态、23 层、天虎令在队），每项都有话或开了页面。92/92（第二个提交加了持有数缺陷的断言：三个公共事件的指令副本、开关、西游档、炼材归零与照实写、丹药抽奖零货抽不了／有货扣 50／关开关照原版白抽、秘籍抽奖花光后抽不了）。
 - `xiyou_tianqi_opening` 94/94（改了一条断言：九死开局现在有抽奖★★）。`xiyou_tianqi_hall` 74/74、`xiyou_tianqi_battle_seed` 79/79。本机，1 个 Godot。
 - `语法检查.py` 0 问题；`发行空壳.py check` 通过（`发行空壳特例.json` 登记 `XTianqiHall.shop_goods`）；`随机守卫.py` 通过。
-- 没跑全量与云端，留给合批。
+- 没跑云端：本单按派单在本机跑专项；全量与云端留给合批。
 
 ## 没核
 
@@ -98,6 +98,8 @@
 | `XTianqiHall.shop_goods`（新） | `map/mv_interpreter.gd` 指令 302 一处 | 只对 Map004 EV061 秘境被动书货架加一项，其余原样返回 |
 | `XTianqiHall.menu` | `intercepts`、`run_host` | 只多跳过两个源 |
 | `XTianqiCountFix.event_list`（新） | `core/mv_event_core.gd` 指令 117 一处（地图与战斗解释器共用） | 只改启封下的公共事件 2488／2489／1315，其余原样返回 |
+| `MVEventCore._execute` 指令 117 | 地图与战斗解释器共用的一处 | 多过一道 `event_list`；西游档、开关关、别的公共事件返回原列表 |
+| `XTianqiHall.hides`（逻辑没改，只是相邻处加了新函数） | 事件隐藏沿用原样 | `xiyou_tianqi_hall` 74/74 |
 | `XTianqi.opening_commands` | `start_new_game` 一处 | 只在开关开、九死以上时多几条指令 |
 
 ## 待交叉核查
