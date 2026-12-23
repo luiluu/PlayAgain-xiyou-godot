@@ -84,7 +84,9 @@ func _test_gamma() -> void:
 	var lg: XBattleLogic = stp[1]
 	var g: XActor = stp[2]
 	var foe: XBattler = stp[3]
+	XTianqiBase.STAT_FOLD = false  # T870：单段上限按卡面系数量，双攻折算不算进去
 	var per_hit := XTianqiSkills.formula(g, foe, XDB.rec("Skills", 10261)) / maxf(1e-9, _unit(g, foe, 10261))
+	XTianqiBase.STAT_FOLD = true
 	var cap := XTianqiBase.single_hit_cap(g, 10261)
 	_check("gamma_single_hit_cap", per_hit > 0.0 and per_hit <= cap + 1e-6, {"per_hit_game": per_hit, "cap": cap})
 	lg.end_battle(0)

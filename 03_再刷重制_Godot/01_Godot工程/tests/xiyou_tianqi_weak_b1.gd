@@ -174,7 +174,8 @@ func _marsha() -> void:
 	a.param_refresh()
 	var on_agi := [_f(a, e, 4507), _f(a, e, 10707)]
 	_check("marsha_reads_agi", _near(on_mat[0], on[0]) and _near(on_mat[1], on[1]) and on_agi[0] > on_mat[0] and on_agi[1] > on_mat[1], [off, on, on_mat, on_agi])
-	# 交换是等量的：把魔攻、敏捷两个值对调后，戴着的伤害＝没戴的伤害
+	# 交换是等量的：把魔攻、敏捷两个值对调后，戴着的伤害＝没戴的伤害 × 敏捷折算倍数（T870）
+	var k := XTianqiBase.fold_rate("agi")
 	var mat := float(a.param(4))
 	var agi := float(a.param(6))
 	var bare := [_f(a, e, 4507), 0.0]
@@ -185,7 +186,7 @@ func _marsha() -> void:
 	a.param_refresh()
 	_exclusive(a, "w21")
 	var swapped := [_f(a, e, 4507), _f(a, e, 10707)]
-	_check("marsha_swap_equal", _near(swapped[0], no_wear[0]) and _near(swapped[1], no_wear[1]), [bare, no_wear, swapped])
+	_check("marsha_swap_equal", _near(swapped[0], no_wear[0] * k) and _near(swapped[1], no_wear[1] * k), [bare, no_wear, swapped])
 	_exclusive(a, "")
 	var removed := _f(a, e, 4507)
 	_check("marsha_off_reads_mat", _near(removed, no_wear[0] if false else _f(a, e, 4507)) and _view(a, 4507).get(XTianqiWeakAffix.VIEW_MARK, "") == "", removed)
@@ -245,7 +246,7 @@ func _marsha() -> void:
 			a.param_refresh()
 			rows.append({"build": build, "wear": wear, "mat": a.param(4), "agi": a.param(6), "4507": roundi(_f(a, e, 4507)), "10707": roundi(_f(a, e, 10707))})
 	print("MARSHA_BUILDS ", JSON.stringify(rows))
-	_check("marsha_build_rows", rows[0]["4507"] == rows[3]["4507"] and rows[1]["4507"] == rows[2]["4507"], rows)  # 魔攻装没戴＝敏捷装戴着
+	_check("marsha_build_rows", absf(rows[0]["4507"] * k - rows[3]["4507"]) <= 2.0 and absf(rows[1]["4507"] - rows[2]["4507"] * k) <= 2.0, rows)  # 魔攻装没戴 ×敏捷折算＝敏捷装戴着（T870）
 	lg.end_battle(0)
 
 
@@ -267,6 +268,7 @@ func _kloss_setup(wear: bool, n_hp := 1e12) -> Array:
 	_exclusive(u, "w17" if wear else "")
 	for e in lg.enemies:
 		e.add_param(0, n_hp)
+		e.measure_hp_mult = 1e6  # T870：上面那句被生命上限夹住（只剩 1667 血），主招变强后一下就打死，追加出不来
 	_fresh(lg)
 	return [s, lg, u]
 
