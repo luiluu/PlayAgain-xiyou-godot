@@ -24,6 +24,9 @@ for f in glob.glob(H + '/峰值/s*.json'):
     s = int(os.path.basename(f)[1:].split('_')[0])
     for r in json.load(open(f))['rows']:
         val[r['actor']][s] = (r['peak_base'] if r['actor'] == 179 else r['peak']) / 4000; sk[r['actor']].append(r.get('skill'))
+for f in glob.glob(H + '/峰值补/s*.json'):  # 83 荒天弟：全员那趟冲出上沿，5999 由 90% 压到 60% 后本机补量 10 种子，盖掉全员那趟的数
+    s = int(os.path.basename(f)[1:].split('_')[0])
+    for r in json.load(open(f))['rows']: val[r['actor']][s] = r['peak'] / 4000
 for b, k in (('sun', 93), ('water', 93.5)):
     if os.path.exists(f'{H}/峰值93/{b}.json'):
         for i, r in enumerate(json.load(open(f'{H}/峰值93/{b}.json'))['seeds'], 1): val[k][i] = r['eq_wan']

@@ -17,5 +17,12 @@ def peak(s):
 for s in range(1, 11): peak(s)
 for b in ('sun', 'water'):
     L.append([f'tj_{b}', f'峰值93/{b}', 'now', 'res://tests/virtual_player/t760_tanjiro_t687_probe.tscn', '--book-build=lianyu', '--noisy', '--force-all-tiers', f'--branch={b}', '--seeds=1,2,3,4,5,6,7,8,9,10', '--out={OUT}.json'])
+# 补量（协调 12-23：公共事件、强制行动出伤的漏了）：ev1＝全员种子 1 带 --event-tail，找出谁受影响；fx＝荒天弟压系数后 10 种子
+ALL = [('o', ORI, 13), ('m', MAT, 2)]
+for t, xs, n in ALL:
+    for c in range(n):
+        L.append([f'ev1{t}{c}', f'事件/s1_{t}{c}', 'now', K, '--tier=all', '--actors=' + ','.join(map(str, xs[c::n])), '--book-build=lianyu', '--noisy', '--seed=1', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--event-tail', '--out={OUT}.json'] + (['--mat-weapon'] if t == 'm' else []))
+for s in range(1, 11):
+    L.append([f'fx{s}o83', f'峰值补/s{s}_o83', 'now', K, '--tier=all', '--actors=83', '--book-build=lianyu', '--noisy', f'--seed={s}', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--out={OUT}.json'])
 (H / 'jobs.txt').write_text('\n'.join('\t'.join(x) for x in L) + '\n')
 print(len(L), '条', len(ORI) + len(MAT), '人＋93')

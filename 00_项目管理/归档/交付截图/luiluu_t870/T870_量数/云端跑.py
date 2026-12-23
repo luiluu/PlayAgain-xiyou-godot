@@ -7,8 +7,10 @@ P = {'now': R / '01_Godot工程'}
 J = {j[0]: j for j in (l.rstrip('\n').split('\t') for l in open(H / 'jobs.txt') if l.strip())}
 def plan(kind):
     if kind == '试': g = [['pk1o0', 'pk1o1'], ['pk1o2', 'pk1m0']]
+    elif kind == '补': g = [x for x in ([n for n in J if n.startswith(('ev1', 'fx'))][i::12] for i in range(12)) if x]
+    elif kind == '人': g = [x for x in ([n for n in J if n.startswith('eq')][i::16] for i in range(16)) if x]
     else:
-        js = [n for n in J if n.startswith('tj_')] + [n for n in J if not n.startswith('tj_')]; g = [js[i::20] for i in range(20)]
+        js = [n for n in J if n.startswith('tj_')] + [n for n in J if n.startswith('pk')]; g = [js[i::20] for i in range(20)]
     print(json.dumps({'include': [{'shard': i, 'jobs': ','.join(x)} for i, x in enumerate(g)]}))
 CJK = re.compile('[\u3000-\u9fff]')
 def clean(x):

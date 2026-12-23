@@ -28,6 +28,9 @@ jobs:
         run: |
           gen=$(git ls-remote origin "$GENREF" | cut -f1); [ -n "$gen" ]
           k=试; [ "$GITHUB_REF_NAME" = ci-t870/all ] && k=全
+          [ "$GITHUB_REF_NAME" = ci-t870/fix ] && k=补
+          [ "$GITHUB_REF_NAME" = ci-t870/ev ] && k=人
+          true
           m=$(python3 "$LAB/云端跑.py" plan $k)
           echo "matrix=$m" >> "$GITHUB_OUTPUT"
           echo "godot_key=godot-v2-${{ hashFiles('03_再刷重制_Godot/07_开发环境/环境登记.json') }}" >> "$GITHUB_OUTPUT"
