@@ -91,10 +91,11 @@
 
 ## 验证
 
-- 新专项 xiyou_tianqi_skill_text 62/62：开关关着和西游档逐行不变；0～13 级界面等级、倍率和战斗伤害函数逐级相同；全部角色的招都出得来等级；预览和真脱下后的等级一致。
-- 直接相关 9 场全过：xiyou_ui_skin_1b 85/85、xiyou_ui_skin_1c 84/84、xiyou_help_card 1075/1075、xiyou_help_card_sections 35/35、xiyou_skill_page 39/39、xiyou_tianqi_skill_affix 96/96、xiyou_tianqi_skill_peak 85/85、xiyou_tianqi_skill_level 57/57、xiyou_toji 75/75。测试跑在 5c82e449e 上，之后只有文档提交。
+- 专项 xiyou_tianqi_skill_text 78/78：开关关着和西游档逐行不变；0～13 级界面等级、倍率和战斗伤害函数逐级相同；12 级没有「极限·」、13 级有，敌人和别人不带；预览和真脱下后的等级一致；启封档小标题是「伤害」、西游档仍是「伤害怎么算」。
+- 直接相关 14 场全过：xiyou_ui_skin_1b 85/85、xiyou_ui_skin_1c 84/84、xiyou_help_card 1075/1075、xiyou_help_card_sections 35/35、xiyou_skill_page 39/39、xiyou_tianqi_skill_affix 96/96、xiyou_tianqi_skill_peak 85/85、xiyou_tianqi_skill_level 57/57、xiyou_ui_skin_battle 69/69、xiyou_ui_skin_battle_v07 59/59、xiyou_action_sequence 117/117、xiyou_sequence_visual 73/73、xiyou_gear_detail 56/56、xiyou_toji 75/75。
+- 以上 15 场在云端指定场景跑（运行 51444278503，测的是 8fa2ad381；之后只多了截图、文档和 T884 的量数台子）。
 - 发行空壳 check、天启篇数据校验、漏项扫描 --strict 已过。
-- 没跑云端：派单要求只跑专项和直接相关的几场；动了 `xstate.gd`、`help_card.gd`，整套回归留给总装合批。
+- 没跑整套回归：默认选测会选出 964 场，派单不让推；我先误推了一次，发现后马上取消。这次还动了 `battle_scene.gd`、`skin_list.gd`、`skin_card.gd`、`help_card.gd`，请总装合批时跑整套。
 - 焦点与安全区：没有新增可聚焦的控件，按键、焦点走原来的列表和牌；内容都在原布局的安全区内。没在真手机上看过。
 
 ## 本分支提交
@@ -102,3 +103,7 @@
 - 73168f16c 文字模块与各处接线
 - b6eac87a1 专项与截图场景
 - 5c82e449e 等级另起一行、截图入库
+- 7db634bac 技能等级一节精简、小标题改「伤害」
+- 71123410f 「极限·」前缀、「极限效果：」
+- 8fa2ad381 发行包里技能名不丢
+- 21c3af9e9 截图重出
