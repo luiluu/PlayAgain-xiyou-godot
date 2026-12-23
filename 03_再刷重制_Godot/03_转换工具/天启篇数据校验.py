@@ -4934,7 +4934,7 @@ WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', '
 WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line'}
 WEAK_PROJ_KEYS |= {'pct', 'drop_if', 'drop_need'}  # T855：整数百分比倍率、拿走的条件加成（按条件名／按条件要的技能号）
 WEAK_STOCK_IDS = ('gain', 'release', 'mask', 'single', 'forms')  # T855 攒放表 stock：技能号列表
-WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state')
+WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state', 'over_tp')
 
 
 def _weak_stock_rules(w, e, skills, bad, check):

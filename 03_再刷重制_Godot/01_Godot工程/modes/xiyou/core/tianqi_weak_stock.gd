@@ -4,7 +4,7 @@ extends RefCounted
 ## 地基在 XTianqiWeakAffix（作用域、根、事件类型、次数、角标出口）；数值全在 weak_affix_table.json 的条目里，条目默认关。
 ##
 ## 一、共用件（Keeper）：条目里写 stock，就有「攒几份、什么时候放、角标」：
-##   stock {gain 哪些招攒, per 一次攒几份, cap 上限, cap_with {装备键: 上限}, once_turn 每自然回合只攒一次, gain_first 先攒再判放,
+##   stock {gain 哪些招攒, per 一次攒几份, cap 上限, cap_with {装备键: 上限}, once_turn 每自然回合只攒一次, over_tp 满了再攒改回多少 TP, gain_first 先攒再判放,
 ##          release 哪些招放, mask 拿走哪些原生追加招, label 角标名}；条目 need／ban：要学了、不能学的技能，不满足整条不生效（不攒、不放、不挡原生）。
 ##   一个人的处理对象继承 Keeper，只写 release(…)：放的时候打什么。
 ##   - 只认本人主动根的那一招（root_skill 记 stock_cast）：再次释放、技能追加、反击、专属派生、别人的行动都不攒不放。
@@ -187,8 +187,17 @@ class Keeper:
 		if bool(sp.get("once_turn", false)) and not XTianqiWeakAffix.take_turn(logic, a, key):
 			return []
 		if XTianqiWeakStock.add(logic, a, key, int(sp.get("per", 1)) + bonus(logic, a)) <= 0:
-			return []
+			return _overflow(logic, a, sp)
 		return [XTianqiWeakStock.say(XTianqiWeakStock.label(logic, a, key))]
+
+	## 已经满了还攒：条目写了 over_tp 就回这么多 TP（町甄；没写＝白攒）。TP 本来就满的不提示
+	func _overflow(logic, a, sp: Dictionary) -> Array:
+		var before := float(a.tp)
+		if int(sp.get("over_tp", 0)) > 0 and a.is_alive() and before < a.max_tp():  # 原生几处回 TP 不封顶，已经超了的别截回来
+			logic.sequence_gain(a, "TP", float(sp.over_tp))
+		if float(a.tp) <= before:
+			return []
+		return [XTianqiWeakStock.say("%s已满，回复 %d 点 TP" % [str(sp.get("label", "")), int(a.tp - before)])]
 
 	func badge(logic, b) -> String:
 		if not XTianqiWeakStock.ready(logic, b, key) or XTianqiWeakStock.count(logic, b, key) <= 0:

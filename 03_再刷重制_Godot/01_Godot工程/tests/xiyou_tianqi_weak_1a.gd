@@ -55,6 +55,10 @@ func _hero(key: String, on := true) -> Array:
 	if on:
 		_on(key)
 		_exclusive(a, key)
+	for e in lg.enemies:
+		if e.mhp < 1.0e12:
+			e.add_param(0, 1.0e12)
+		e.param_refresh()  # 能力值缓存照原版延迟刷新：不刷的话出手那一刻偶尔还读到原血 1667，当场被打死
 	_fresh(lg)
 	_ready_cd(a)
 	return [lg, a]
@@ -137,6 +141,7 @@ func _table() -> void:
 	var ents: Dictionary = XTianqiWeakAffix.data().entries
 	_check("table_default_off", KEYS.all(func(k): return not bool(ents[k].enabled)))
 	_check("table_names", KEYS.map(func(k): return ents[k].name) == ["真·悔过书", "吐纳太刀术", "芝士雪豹", "土钉", "蓄星·塞西莉", "蓄星·智甚"])
+	_check("table_line_61", str(ents.w61.proj["5522"].line).contains("回复 %d 点 TP" % int(ents.w61.stock.over_tp)))
 	_check("table_line_34", str(ents.w34.proj["1017"].line).contains("×%d%%" % int(ents.w34.stock.main_mpct)) and str(ents.w34.proj["1017"].line).contains("×%d%%" % int(ents.w34.stock.side_mpct)))
 	_check("table_line_62", str(ents.w62.proj["10715"].line).contains("×%d%%" % int(ents.w62.stock.mpct)) and str(ents.w62.proj["4506"].line) != "")
 	_check("table_line_73", str(ents.w73.proj["2731"].line).contains("×%d%%" % int(ents.w73.stock.one_mpct)) and str(ents.w73.proj["2729"].line).contains("×%d%%" % int(ents.w73.stock.all_mpct)) and str(ents.w73.proj["2735"].line).contains("×%d%%" % int(ents.w73.stock.all_mpct)))
@@ -397,6 +402,31 @@ func _leopard() -> void:
 	_next_turn(lg)
 	_go(lg, a, 5525)
 	_check("w61_two", _n(lg, a, "w61") == 2)
+	# 满两只再存：份数不变，改回自己 TP；同一回合第二次不再回；TP 满了不提示、不超上限；没满时存只加份数
+	var over := int(XTianqiWeakStock.spec("w61").over_tp)
+	var tps := []
+	for full in [true, false]:   # 戴着满 2 只／1 只各放一次同一招，差的就是溢出那份
+		_set_n(lg, a, "w61", 2 if full else 1)
+		_next_turn(lg)
+		a.tp = 0.0
+		logs = _go(lg, a, 5525)
+		tps.append(a.tp)
+		_check("w61_over_text_%s" % full, _has_text(logs, "雪豹已满，回复 %d 点 TP" % over) == full and _n(lg, a, "w61") == 2)
+	_check("w61_over_tp", tps[0] - tps[1] == over, tps)
+	_next_turn(lg)
+	_go(lg, a, 5525)
+	a.tp = 0.0
+	logs = _go(lg, a, 5525)
+	_check("w61_over_once_per_turn", not _has_text(logs, "雪豹已满"))
+	tps.clear()
+	for full in [true, false]:   # TP 本来就满：满 2 只和 1 只放完 TP 一样，不多不少
+		_set_n(lg, a, "w61", 2 if full else 1)
+		_next_turn(lg)
+		a.tp = a.max_tp()   # _go 会把 TP 拨回 100，这里走不真打的一根
+		logs = _root(lg, a, 5525, e0)
+		tps.append(a.tp)
+		_check("w61_over_capped_text_%s" % full, not _has_text(logs, "雪豹已满"))
+	_check("w61_over_capped", tps[0] == tps[1], tps)
 	# 队友放瑞克五代：不存
 	var ally: XActor = lg.state.actor(1)
 	_set_n(lg, a, "w61", 1)

@@ -39,6 +39,7 @@
   "XTianqiDrop.party_mult": "1.0",
   "XTianqiDrop.row_mult": "1.0",
   "XTianqiDrop.signature_base": "0.0",
+  "XTianqiWeakBadges.clear_shift": "0.0",
   "XTianqiDrop.table_rate": "0.2",
   "XTianqiGear.crown_bonus": "b",
   "XTianqiGear.effective_params": "item.get(\"params\", [])",
