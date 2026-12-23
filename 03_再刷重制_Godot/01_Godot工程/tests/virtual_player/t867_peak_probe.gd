@@ -17,6 +17,9 @@ func _ready() -> void:
 		XTianqiBase.STAT_FOLD = false
 		XTianqiSkills.reload_table()
 		print("T870|fold=0")
+	if OS.get_cmdline_user_args().has("--t871=0"):
+		XTianqiBase.TUNE_T871 = false
+		XTianqiSkills.reload_table()
 	super._ready()
 
 

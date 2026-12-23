@@ -26,6 +26,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fix="):
 			fix = a.substr(6)
+		elif a == "--mode=t870":  # T871 改前
+			load("res://tests/virtual_player/t867_modes.gd").apply("t870")
 		elif a.begins_with("--foes-list="):
 			fl = Array(a.substr(12).split(",")).map(func(x): return int(x))
 	if fix != "":
@@ -39,7 +41,7 @@ func _run() -> void:
 			continue
 		for r in gear[id]:
 			r.slot = int(r.slot)
-		var row := {"actor": id, "fix": fix}
+		var row := {"actor": id, "fix": fix, "wtype": gear[id].filter(func(r): return int(r.slot) == 0).map(func(r): return int(r.get("id", 0)))}
 		for n in fl:
 			foes = n
 			var v := []
