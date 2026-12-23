@@ -44,12 +44,12 @@
       "standalone": true
     },
     "normal": {
-      "name": "常规／爆发技能",
+      "name": "凡技／玄技",
       "mode": "damage",
       "standalone": true
     },
     "ult": {
-      "name": "大招",
+      "name": "天技",
       "mode": "damage",
       "standalone": true
     },

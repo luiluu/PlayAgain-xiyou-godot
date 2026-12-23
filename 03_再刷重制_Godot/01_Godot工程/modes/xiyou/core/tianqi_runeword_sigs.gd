@@ -917,7 +917,7 @@ static func end_action(logic, u: XBattler, skill) -> Array:
 				st.bite[u] = {"target": targets[-1], "stacks": 1}
 
 	# 2M 卓越（余威）：放完大招之后 3 回合自身伤害 +10%（全伤池）
-	if batch_on("2M", logic.state) and _has_sig(logic, u, "afterglow") and u.is_alive() and XTianqiRunewords.matches_skill("ult", skill):
+	if batch_on("2M", logic.state) and _has_sig(logic, u, "afterglow") and u.is_alive() and XTianqiRunewords.matches_skill("ult", skill, u):
 		st.afterglow[u] = {"turns": 3, "fresh_turn": int(logic.turn)}
 		_bump_stat(st, "afterglow")
 

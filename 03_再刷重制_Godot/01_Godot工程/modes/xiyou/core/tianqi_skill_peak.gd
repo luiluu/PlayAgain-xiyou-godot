@@ -133,13 +133,21 @@ static func _peek(logic) -> Dictionary:
 	return logic.get_meta(META) if logic != null and logic.has_meta(META) else {}
 
 
+## 这一招是否属于吃／消耗「余势」（极限加伤）的类别：启封下统一读 XTianqiSkillCategory（含通用书凡技）
+static func _takes_carry(u, skill: Dictionary, type: String, logic = null) -> bool:
+	var st = logic.state if logic != null else null
+	if XTianqiSkillCategory.on(st):
+		return u.is_attack(skill) or XTianqiSkillCategory.category_of(u, int(skill.id)) in ["basic", "fanji"]
+	return (conf().carry_types as Array).has(type)
+
+
 ## 这一招此刻出手吃到什么：flat＝整招都乘的，opener＝第一段另有破绽先手
 static func _plan(logic, u, skill: Dictionary) -> Dictionary:
 	var id := int(skill.id)
 	var type: String = ATTACK_TYPE if u.is_attack(skill) else XTianqiSkillLevel.type_of(u, id)
 	var out := {"type": type, "flat": 0.0, "opener": false}
 	var st := _peek(logic)
-	if (conf().carry_types as Array).has(type):
+	if _takes_carry(u, skill, type, logic):
 		out.flat = float((st.get("carry", {}) as Dictionary).get(u, 0.0))
 	if not _own_effect(u, id):
 		return out
@@ -168,7 +176,7 @@ static func begin(logic, u, skill, primary: bool) -> void:
 	var f := {"u": u, "skill": skill, "root": root, "depth": logic._exec_depth, "hits": {}, "total": 0, "first": false, "give": 0.0}
 	if EFFECTS:
 		f.merge(_plan(logic, u, skill))
-		if (conf().carry_types as Array).has(f.type):
+		if _takes_carry(u, skill, str(f.type), logic):
 			st.carry.erase(u)
 		elif conf().carry.has(f.type) and _own_effect(u, id) and not conf().pairs.has(str(id)):
 			f.give = float(conf().carry[f.type])
@@ -345,7 +353,10 @@ static func cost_rate(a, skill: Dictionary) -> float:
 		return 1.0
 	var id := int(skill.id)
 	var type := XTianqiSkillLevel.type_of(a, id)
-	if not type in [HEAL, REVIVE, FUNCTION]:
+	var is_sup_cat := type in [HEAL, REVIVE, FUNCTION]
+	if not is_sup_cat and XTianqiSkillCategory.on():
+		is_sup_cat = XTianqiSkillCategory.category_of(a, id) in ["heal", "revive", "support"]
+	if not is_sup_cat:
 		return 1.0
 	var top := int(conf().train_max)
 	var lv := XSkillMastery.actual(a, id, true)

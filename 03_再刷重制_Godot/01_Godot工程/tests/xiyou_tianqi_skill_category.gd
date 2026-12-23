@@ -42,6 +42,7 @@ func _run() -> void:
 	_check_all_155_actors()
 	_check_a_class_12_and_forks()
 	_check_extra_skills_and_affix_isolation()
+	_check_battle_unification(s)
 	_check_tag_parts(s)
 	_check_xiyou_isolation(s)
 
@@ -148,6 +149,65 @@ func _check_extra_skills_and_affix_isolation() -> void:
 	var p1 := XTianqiSkillAffix.pool(1)
 	var leaked := p167.any(func(x): return int(x[0]) == 10127) or p1.any(func(x): return int(x[0]) in [345, 2826, 6160])
 	_check("extra_not_in_affix_pool", not leaked, null)
+
+
+func _check_battle_unification(s: XState) -> void:
+	# 1. 符文之语 matches_skill 统一走 XTianqiSkillCategory：
+	#    - 通用书凡技(115)、玄技(2826) -> normal；通用书天技(6160) -> ult
+	#    - A 类改天技 5434/10146 -> ult（不再是 normal）
+	#    - 招牌招 3635 善恶有报 -> normal；芙空 11502/11519 -> normal、11511 -> ult、11501 -> basic
+	#    - 追加招 533 / 10486 / 10780 不误算 normal/ult；复活 313 / 辅助 2516 不误算 heal
+	var a1 := s.actor(1)
+	var a33 := _actor(33)
+	var a168 := _actor(168)
+	var a181 := s.actor(181)
+	var a8 := _actor(8)
+	_check("rw_general_books",
+		XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 115), a1)
+		and XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 2826), a1)
+		and XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 6160), a1)
+		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 6160), a1), null)
+	_check("rw_a_class_ult",
+		XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 5434), a33)
+		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 5434), a33)
+		and XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 10146), a168)
+		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 10146), a168), null)
+	_check("rw_fukong_and_signature",
+		XTianqiRunewords.matches_skill("basic", XDB.rec("Skills", 11501), a181)
+		and XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 11502), a181)
+		and XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 11519), a181)
+		and XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 11511), a181)
+		and XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 3635), a8), null)
+	_check("rw_no_followup_or_revive_leak",
+		not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 533), _actor(24))
+		and not XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 10486), _actor(147))
+		and not XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 10780), a168)
+		and not XTianqiRunewords.matches_skill("heal", XDB.rec("Skills", 313), _actor(2))
+		and not XTianqiRunewords.matches_skill("heal", XDB.rec("Skills", 2516), _actor(71)), null)
+	_check("rw_stat_kind_names",
+		XTianqiRunewords.stat_kind_name("normal") == "凡技／玄技"
+		and XTianqiRunewords.stat_kind_name("ult") == "天技"
+		and XTianqiRunewords.stat_kind_name("basic") == "普攻", null)
+	# 2. 13 级极限加伤（原余势）在启封下认通用书凡技（115 瞄准射击），不认通用书玄技（2826 斩天拔剑术）
+	var was_lv := XTianqiSkillLevel.ENABLED
+	var was_pk := XTianqiSkillPeak.ENABLED
+	XTianqiSkillLevel.ENABLED = true
+	XTianqiSkillPeak.ENABLED = true
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000000893"))
+	var hero = lg.actors[0]
+	var st := XTianqiSkillPeak._store(lg)
+	st.carry[hero] = 0.40
+	var m_gb_fanji := XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 115), hero, {"tianqi_logic": lg, "preview": true})
+	var m_gb_xuanji := XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 2826), hero, {"tianqi_logic": lg, "preview": true})
+	XTianqiSkillPeak.begin(lg, hero, XDB.rec("Skills", 115), true)
+	var consumed := not (st.carry as Dictionary).has(hero)
+	XTianqiSkillPeak.end(lg, hero)
+	_check("peak_carry_recognizes_general_book_fanji",
+		absf(m_gb_fanji - 1.40) < 0.001 and absf(m_gb_xuanji - 1.0) < 0.001 and consumed,
+		[m_gb_fanji, m_gb_xuanji, consumed])
+	XTianqiSkillLevel.ENABLED = was_lv
+	XTianqiSkillPeak.ENABLED = was_pk
 
 
 func _check_tag_parts(s: XState) -> void:

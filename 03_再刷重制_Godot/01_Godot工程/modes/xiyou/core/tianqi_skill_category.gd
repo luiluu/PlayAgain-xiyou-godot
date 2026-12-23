@@ -18,6 +18,7 @@ static var _cats := {}          # key -> {name, color, badge, tip, col: Color}
 static var _imap := {}          # 内部 type 键 -> category key
 static var _extra := {}         # int skill_id -> category key（表外主动招）
 static var _group_by_id := {}   # int skill_id -> 内部 type 键（无 actor 场景图鉴兜底）
+static var _sub_ids := {}       # int skill_id -> true（skill_groups.json 的追加／派生 sub 号）
 
 
 static func on(s = null) -> bool:
@@ -72,12 +73,32 @@ static func _ensure_group_index() -> void:
 			for sid in g.get("ids", []):
 				var i := int(sid)
 				_group_by_id[i] = str(mixed.get(str(i), base_t))
+			for sub_id in g.get("sub", []):
+				_sub_ids[int(sub_id)] = true
 	for aid in XTianqiSkillLevel._index:
 		var idx: Dictionary = XTianqiSkillLevel._index[aid]
 		for sid in idx:
 			var i := int(sid)
 			if not _group_by_id.has(i) and int(idx[sid][0]) == XTianqiSkillLevel.ATTACK:
 				_group_by_id[i] = "普攻"
+
+
+## 是否为追加／追击／派生／支援／合击等副招（用于符文之语避免与 followup 双匹配）
+static func is_followup_sub(actor, skill_id: int) -> bool:
+	if skill_id <= 0:
+		return false
+	if actor is XActor:
+		var e := XTianqiSkillLevel.entry(actor, skill_id)
+		if bool(e[1]):
+			return true
+	_ensure_group_index()
+	if _sub_ids.has(skill_id):
+		return true
+	var kd := str(XTianqiSkills.spec(skill_id).get("kind", ""))
+	for pfx in ["追加", "追击", "派生", "支援", "合击"]:
+		if kd.begins_with(pfx):
+			return true
+	return false
 
 
 ## 供测试重读用
@@ -89,6 +110,7 @@ static func clear_cache() -> void:
 	_imap = {}
 	_extra = {}
 	_group_by_id = {}
+	_sub_ids = {}
 
 
 ## 七类固定展示顺序：["basic", "fanji", "xuanji", "tianji", "heal", "revive", "support"]

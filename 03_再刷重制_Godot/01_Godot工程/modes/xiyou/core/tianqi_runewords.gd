@@ -370,7 +370,7 @@ static func team_active_signatures(s: XState = null) -> Dictionary:
 
 # ---- 招式类别匹配与九.6 甲单乘 ----
 
-static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
+static func matches_skill(stat_kind: String, item: Dictionary, actor = null) -> bool:
 	if stat_kind == "" or stat_kind == "none" or item.is_empty():
 		return false
 	# T675（核查 P3-2）：只认技能（带 stypeId），道具（含回血／回蓝药及与技能同号道具）一律不吃数段
@@ -384,13 +384,23 @@ static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
 	var dmg = item.get("damage", {})
 	var dmg_type := int((dmg as Dictionary).get("type", 0)) if dmg is Dictionary else 0
 	var is_dmg := dmg_type in [1, 2, 5, 6]
+	# T893（D512）：启封下普攻／凡技／玄技／天技／治疗统一读 XTianqiSkillCategory，与界面显示同一套类别
+	var use_cat := XTianqiSkillCategory.on()
+	var cat := XTianqiSkillCategory.category_of(actor, sid) if use_cat else ""
+	var is_sub := XTianqiSkillCategory.is_followup_sub(actor, sid) if use_cat else false
 	match stat_kind:
 		"basic":
+			if use_cat and cat != "":
+				return cat == "basic"
 			return sid == 1 or kd == "普攻" or kd.begins_with("普攻")
 		"normal":
+			if use_cat and cat != "":
+				return not is_sub and not kd.begins_with("终式") and cat in ["fanji", "xuanji"]
 			# T675（v0.16 六.5 第一步放宽对口）：补齐原表遗漏的「爆发／变招」类，使常规／爆发轮转招统一归口，保持九.6 甲 ×1.15 不抬数
 			return kd.begins_with("常规") or kd.begins_with("爆发") or kd.begins_with("变招")
 		"ult":
+			if use_cat and cat != "":
+				return not is_sub and (cat == "tianji" or kd.begins_with("终式"))
 			return kd.begins_with("大招") or kd.begins_with("终式")
 		"followup":
 			return kd.begins_with("追加") or kd.begins_with("追击")
@@ -403,12 +413,26 @@ static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
 		"debuff":
 			return tags.has("减益")
 		"heal":
+			if use_cat and cat != "":
+				return cat == "heal"
 			# T675（核查 P3-2）：只认 HP 治疗（dmg_type==3 或卡类含治疗且非回蓝），回蓝（dmg_type==4）不算治疗
 			return dmg_type == 3 or (dmg_type != 4 and kd.contains("治疗"))
 		"shield":
 			return kd == "护盾" or sp.has("shield")
 		_:
 			return false
+
+
+## 符文之语数段类别的玩家显示名（启封下从 XTianqiSkillCategory 读，不写死旧叫法）
+static func stat_kind_name(stat_kind: String) -> String:
+	if XTianqiSkillCategory.on():
+		var mapped := XTianqiSkillCategory.runeword_kind_name(stat_kind)
+		if mapped != "":
+			return mapped
+		if stat_kind == "heal":
+			return XTianqiSkillCategory.display_name("heal") + "量"
+	var kdef = table().get("stat_kinds", {}).get(stat_kind, {})
+	return str(kdef.get("name", "")) if kdef is Dictionary else ""
 
 
 ## T681（3C 补接 2K 劫印）：生效符文之语「数」段按境支劫印整数放大 ×1.5（西游档／关开关恒原值）
@@ -432,7 +456,7 @@ static func attack_mult(a, b, item: Dictionary) -> float:
 	var kdef = table().get("stat_kinds", {}).get(sk, {})
 	if not (kdef is Dictionary) or str(kdef.get("mode", "")) != "damage":
 		return 1.0
-	if not matches_skill(sk, item):
+	if not matches_skill(sk, item, a):
 		return 1.0
 	return 1.0 + float(pct) / 100.0
 
@@ -445,7 +469,7 @@ static func heal_mult(a, item: Dictionary) -> float:
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "heal":
 		return 1.0
 	var pct := _effective_pct(a, rec)
-	if pct <= 0 or not matches_skill("heal", item):
+	if pct <= 0 or not matches_skill("heal", item, a):
 		return 1.0
 	return 1.0 + float(pct) / 100.0
 
