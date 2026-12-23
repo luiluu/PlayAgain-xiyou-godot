@@ -427,6 +427,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 		y += XUiSkin.FS_AUX_MAX + 6
 	if notice != "":
 		y += 6
+		notice = XStatText.show(notice)
 		var nranges := XSkinText.wrap_ranges(notice, body, XUiSkin.FS_AUX, w - 20.0)   # T338 D2：避头尾＋防孤字
 		var nlh := roundf(XUiSkin.FS_AUX * 1.45)
 		var ncnt := maxi(1, nranges.size())
@@ -482,7 +483,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 					row_fs -= 1
 			if not dry and ov_fmt != "":
 				var row_lh := lh if lh >= 0.0 else roundf(float(row_fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
-				var row_h := float(XSkinText.wrap_ranges(line, body, row_fs, w).size()) * row_lh
+				var row_h := float(XSkinText.wrap_ranges(XStatText.show(line), body, row_fs, w).size()) * row_lh
 				var rem := sec_rows.size() - ri
 				if (rem > 1 and y + row_h + row_lh > bottom) or (rem == 1 and y + row_h > bottom):
 					if y + row_lh <= bottom:

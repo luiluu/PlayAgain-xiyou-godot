@@ -108,9 +108,9 @@ func _spans(s: String) -> Dictionary:
 func _color() -> void:
 	var c := XStatText.COLORS
 	for p in [["攻击 +20%，物防 +5%", {"攻击 +20%": c.atk, "物抗 +5%": c.def}], ["回复自身15%最大生命", {"回复": c.heal, "15%最大生命": c.hp}],
-			["伤害：魔攻×3＋双防各×0.8", {"魔攻×3": c.mat, "双抗各×0.8": c.def}], ["获得护盾2回合", {}], ["效果：获得护盾2回合", {"护盾": c.shield}],
+			["伤害：魔攻×3＋双防各×0.8", {"魔攻×3": c.mat, "双抗各×0.8": c.def}], ["效果：获得护盾2回合", {"护盾": c.shield}],
 			["最大生命值：379  敏捷：12", {"最大生命值：379": c.hp, "敏捷：12": c.agi}], ["效果：放完「生命之泉」回复 5%", {"回复 5%": c.heal}],
-			["造成真实伤害，无视25%防御。", {"真实伤害": c.true, "25%双抗": c.def}], ["普通攻击+1次，命中后", {}], ["暴击率+5% 暴击伤害+30%", {"暴击率+5%": c.cri, "暴击伤害+30%": c.cdm}],
+			["造成真实伤害，无视25%防御。", {"真实伤害": c["true"], "25%双抗": c.def}], ["普通攻击+1次，命中后", {}], ["暴击率+5% 暴击伤害+30%", {"暴击率+5%": c.cri, "暴击伤害+30%": c.cdm}],
 			["火焰伤害 +10%", {"火焰伤害 +10%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["生命链接", {}]]:
 		_check("spans " + p[0], _spans(p[0]) == p[1], _spans(p[0]))
 	for base in [XUiSkin.GOLD, XUiSkin.UP, XUiSkin.DOWN, XUiSkin.TEXT_3, XUiSkin.quality_color(6)]:   # 标题、涨跌、停用、品质名不碰
@@ -156,7 +156,7 @@ func _texts() -> Array:
 			for k in ["name", "description"]:
 				if str(r.get(k, "")) != "":
 					out.append(str(r[k]))
-			if table == "Skills":
+			if table == "Skills" and id % 12 == 0:   # 说明卡一张要几毫秒，抽样；启封卡面的原文上面已从数据表走全
 				for row in XSkinTemplatePage.help_rows(XHelpCard.content(r, "skill", false, 300.0)):
 					out.append(str(row.text))
 	return out

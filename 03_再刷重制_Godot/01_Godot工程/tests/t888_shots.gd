@@ -8,6 +8,7 @@ var out_dir := ""
 var only: PackedStringArray = []
 var views: PackedStringArray = ["1280", "phone"]
 var tag := ""
+var _rich := []
 
 
 func _ready() -> void:
@@ -87,16 +88,16 @@ static func dress(s: XState, a: XActor) -> int:
 	var best := 0
 	var top := -1
 	for id in range(1, 6000):
-		var t := XDB.rec("Armors", id)
+		var t := XGear.template("armor", id)
 		if t.is_empty() or not (int(t.get("etypeId", 0)) in [3, 4, 5, 6, 7, 8]) or not a.can_equip(t):
 			continue
-		if (XGear.template("armor", id).get("equipment", {}).get("affixes", []) as Array).size() < 9:
+		if (t.get("equipment", {}).get("affixes", []) as Array).size() < 9:
 			continue
 		var n := (t.params as Array).filter(func(v): return v != null and float(v) != 0.0).size() * 100000 + int(t.params[3])
 		if n > top:
 			top = n
 			best = id
-	var slot := slots.find(int(XDB.rec("Armors", best).etypeId))
+	var slot := slots.find(int(XGear.template("armor", best).etypeId))
 	a.equips[slot] = roll(s, best, 784)
 	s.gear.append(roll(s, best, 99))
 	print("GEAR ", best, " ", a.equips[slot].get("name", "?"), " slot ", slot)
@@ -104,7 +105,7 @@ static func dress(s: XState, a: XActor) -> int:
 
 
 static func state() -> XState:
-	var lineup := [1, 2, 3, 4, 5]
+	var lineup := [1, 8, 20, 52, 97]
 	var s := XTianqi.start_new_game(3, "zhengdao", lineup)
 	XTianqi.take_pending()
 	s.actor_max_level = 99
@@ -161,7 +162,7 @@ func _equip(s: XState, slot: int, tab: int) -> Node:
 
 func _skill(s: XState, i: int) -> Node:
 	var a: XActor = s.members()[i]
-	var sk := rich_skill(a)
+	var sk: Dictionary = _rich[i]
 	var page := XSkillScene.new()
 	page.actor_index = i
 	add_child(page)
@@ -171,6 +172,81 @@ func _skill(s: XState, i: int) -> Node:
 	page.index = maxi(0, page.entries().find_custom(func(x): return int(x.id) == int(sk.id)))
 	page._refresh()
 	return page
+
+
+func _host() -> Control:
+	var h := Control.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(h)
+	return h
+
+
+func _search(s: XState) -> Node:
+	XGearSearch.reset_session()
+	XGearSearch.filters_open = false
+	var h := _host()
+	XGearSearch.open(h, XGearQuery.collection(s))
+	return h
+
+
+func _workshop(_s: XState) -> Node:
+	XAlienWorkshop.selected = ""
+	var w := XAlienWorkshop.new()
+	w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(w)
+	return w
+
+
+func _book_actor(_s: XState) -> Node:
+	var b := XActorBook.new()
+	add_child(b)
+	await _frames(3)
+	b.select(XActorBook.index_ids().find(8))
+	return b
+
+
+func _book_enemy(s: XState) -> Node:
+	var id: int = XEnemyBook.ids()[40]
+	XEnemyBook.add(s, id)
+	var b := XEnemyBookPage.new()
+	add_child(b)
+	await _frames(3)
+	b.select(b.ids.find(id))
+	return b
+
+
+func _item(_s: XState) -> Node:
+	var page := XItemScene.new()
+	add_child(page)
+	await _frames(6)
+	page._cat = 3
+	page._refresh()
+	page._ok()
+	return page
+
+
+## 战斗：飘字（伤害、暴击、治疗、回魔、挡住）；states 开状态详情页
+func _battle(s: XState, states: bool) -> Node:
+	var b := XBattleScene.new()
+	b.setup(2, true, false, {})
+	add_child(b)
+	for i in 600:
+		if b.inputting:
+			break
+		await get_tree().physics_frame
+	var foe: XBattler = b.logic.enemies[0]
+	var me: XBattler = s.members()[0]
+	if states:
+		for id in [706, 10, 12]:
+			me.add_state(id)
+		XPartyStatusPanel.open(b, s.members(), me)
+		return b
+	b._popup(foe, 12345.0, true)
+	b._popup(me, 4567.0, false)
+	b._popup(s.members()[1], -3456.0, false)
+	b._popup(s.members()[2], -890.0, false, "", true)
+	await _frames(14)
+	return b
 
 
 func _run() -> void:
@@ -187,7 +263,11 @@ func _run() -> void:
 	var s := state()
 	var a: XActor = s.members()[0]
 	var slot := dress(s, a)
-	a.hp = a.mhp * 0.8
+	for m in s.members():
+		m.hp = m.mhp * 0.8
+		m.mp = m.mmp * 0.7
+		_rich.append(rich_skill(m))   # 改前改后拍同一招
+		print("RICH ", m.display_name(), " ", _rich.back().get("name", ""))
 	for v in views:
 		tag = v
 		XUiSkin.touch_override = VIEWS[v][2]
@@ -197,6 +277,13 @@ func _run() -> void:
 		await _pair("equip", _equip.bind(s, slot, -1))
 		await _pair("equip_detail", _equip.bind(s, slot, 0))
 		await _pair("equip_cmp", _equip.bind(s, slot, 1))
+		await _pair("item", _item.bind(s))
+		await _pair("search", _search.bind(s))
+		await _pair("workshop", _workshop.bind(s))
+		await _pair("book_actor", _book_actor.bind(s))
+		await _pair("book_enemy", _book_enemy.bind(s))
+		await _pair("battle_states", _battle.bind(s, true))
+		await _pair("battle_popup", _battle.bind(s, false))
 		for i in s.members().size():
 			await _pair("skill%d" % i, _skill.bind(s, i))
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))

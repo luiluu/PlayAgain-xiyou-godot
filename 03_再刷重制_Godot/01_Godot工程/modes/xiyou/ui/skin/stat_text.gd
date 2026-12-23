@@ -81,6 +81,7 @@ const _BEFORE := "(?:\\d[\\d.]*+\\s*[%％]\\s*(?:的|目标|自身|自己)?)?"
 
 const CACHE_MAX := 4000
 static var _re: RegEx
+static var _guard: RegEx
 static var _keys := []          # 第 k 个捕获组 → 颜色键
 static var _rename := []        # [[RegEx, 换成], …]
 static var _show_cache := {}
@@ -106,11 +107,13 @@ static func show(s: String) -> String:
 			# 无视、穿透的是「这一下该算的那道」，物理打物抗、魔法打魔抗，所以写双抗
 			["(无视[^，。；、（）\\n]{0,12}?)防御(?![姿状形])", "${1}双抗"],
 			["(\\d+[%％]\\s*的?)防御(?![姿状形效])", "${1}双抗"],
-			["防御(?=更高|越高)", "双抗"],
+			["防御(?=更高|越高|最多按)", "双抗"],
 			# 单写「防御」、跟着加减数或和别的属性并列：只指物抗那一项
 			["防御(?=\\s*[：:]?\\s*[＋+\\-−－×]\\s*\\d|[：:]\\s*\\d)", "物抗"],
 			["防御(?=[、与和](?:物抗|魔抗|魔法抗性|魔攻|敏捷|幸运|抗性))", "物抗"],
 			["((?:生命|敏捷|魔攻|幸运|物攻)[、与和])防御(?![姿状形效])", "${1}物抗"],
+			["([＋+\\-−－]\\d+)防御(?![姿状形效])", "${1}物抗"],
+			["防御(?=(?:下降|减少|提升|降低|提高)\\d|\\d|敏捷|随使用)", "物抗"],
 			["防御强化", "双抗强化"],
 		]:
 			_rename.append([RegEx.create_from_string(p[0]), p[1]])
@@ -199,6 +202,7 @@ static func _compile() -> void:
 			els.append(n)
 			parts.insert(0, "(%s(?:系|属性)?(?:抗性|伤害|元素|增幅|承伤|穿透|加成|伤(?![口痕者])))" % n if n != "物理" else "(物理系(?:抗性|伤害))")
 			_keys.insert(0, e)
+	_guard = RegEx.create_from_string("[\\d，。；：:、%％]")
 	# 「」『』《》【】里的是招名、物品名，整段跳过
 	_re = RegEx.create_from_string("「[^」]*」|『[^』]*』|《[^》]*》|【[^】]*】|" + _BEFORE + "(?:" + "|".join(parts) + ")" + _AFTER)
 
@@ -216,7 +220,7 @@ static func runs(s: String) -> Array:
 	if _re == null:
 		_compile()
 	var out := []
-	if RegEx.create_from_string("[\\d，。；：:、%％]").search(s) != null:
+	if _guard.search(s) != null:
 		for m in _re.search_all(s):
 			for g in range(1, m.get_group_count() + 1):
 				if m.get_start(g) >= 0 and m.get_end(g) > m.get_start(g):
