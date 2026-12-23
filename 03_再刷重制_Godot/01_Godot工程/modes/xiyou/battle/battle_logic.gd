@@ -3833,6 +3833,13 @@ func _state_context(u: XBattler, skill: Dictionary, t: XBattler, record := {}) -
 ## Game_Action.apply：行动者有道法「破甲」时，期间附加的破甲·真气（2705）用它的倍率（XZhenqi.pojia_actor）
 func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	u = XTusu.apply_subject(u, skill)  # 屠苏 Game_Action.apply／subject 包装（在绑定之外）：武装技能整个 apply 以屠苏为出手者
+	XTianqiSkillPeak.apply_begin(u, skill)  # T884：这一下里挂的状态认得出是哪一招
+	var r := _apply_body(u, skill, t)
+	XTianqiSkillPeak.apply_end()
+	return r
+
+
+func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if XBinding.blocks_apply(u, t):
 		return XBinding.unused_result(u, skill, t)  # 绑定 Game_Action.apply 包装：敌方效果打不到形态中的本体
 	if XGojo.infinity_block(self, u, skill, t):  # 天启篇五条悟无下限：花 1 苍印整次拦下（同闪避）
@@ -4439,7 +4446,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 						if rw_debuff_add > 0.0:
 							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
-						XTianqiSkillPeak.note_state(self, u, t, id, r.skill)  # T884：几级挂的、绵长（默认关）
+						XTianqiSkillPeak.extend_state(self, u, t, id, r.skill)  # T884 绵长（默认关）；几级挂的在 XBattler._add_state 记
 						XTianqiWeakAffix.note_state_added(self, t, id)
 						XTianqiWeakB2.note_state(self, u, t, id)  # 天启篇弱者专属词条批 2 露茜：记下持续回复是谁上的
 						XTianqiPlagueAlien.on_state_added(self, u, t, id)  # 天启篇瘟疫线异化：疫源让我方减益多几回合
@@ -4484,7 +4491,7 @@ func sequence_add_state(t: XBattler, id: int) -> void:
 		_die(t)
 		return
 	_state_add(t, id)
-	XTianqiSkillPeak.note_seq_state(self, t, id)  # T884
+	XTianqiSkillPeak.extend_seq_state(self, t, id)  # T884 绵长
 
 
 ## 行动序列 HP/MP/TP ±（gainHp/gainMp/gainTp）：HP 归零即倒下
