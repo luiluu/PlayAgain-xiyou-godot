@@ -70,6 +70,8 @@ static var TUNE_T838A := true
 static var TUNE_T838B := true
 ## T863：马宝国 3896 六段都打所选敌人（原版后 4 段写成我方全体）的覆盖层（tune.T863）。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T863 := true
+## T874：替换普攻的四件装备（tune.T874：蛇发女妖之弓改回全体、至臻霸王丸改走替换普攻、卡面）。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T874 := true
 ## T783（D344，Kyo 12-09）：8 名角色代码常驻 sure()（拳一、渡鸦、米拉、黄泉、镜流、云裳、谷雨对敌招、流萤）在启封按配额收紧，
 ## 保留谷雨治疗必中与不暴击、米拉/渡鸦暴击与伤钩、五条悟领域、哈基米必中剑段；false＝回退到原版代码常驻必中。
 static var CODE_SURE_T783 := true

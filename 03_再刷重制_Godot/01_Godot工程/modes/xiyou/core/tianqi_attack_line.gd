@@ -31,6 +31,14 @@ static var POJIA_ALL := true
 ## 符文「破晓」把替换过的普攻压成一段：物攻魔攻取高 ×1，再乘破晓的 60%；false＝沿用那一招自己的倍率和招内多段（核桃 3 倍变全体 1.8 倍）
 static var DAWN_ONE := true
 
+## T874：从普攻变出来的招仍算普攻——最后的牌的黄牌、蓝牌，霸王丸一系打出的霸王连斩、红丸；吃得到连击 +1、热手，不再算技能。false＝变招后不算普攻
+static var FORMS := true
+## T874：打队友、打自己的替换普攻（attack_line.one_share）一次只给一份，自带、词条、红印、双针给的攻击次数都不加。false＝只有连击和指虎不加
+static var ONE_SHARE := true
+
+## 变出来的招 → 普攻得是哪一招才算（0＝身上有打出它的武器触发就算）
+const FORM_OF := {3652: 3651, 3653: 3651, 2802: 0, 2806: 0}
+
 const DAWN_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {}, "max_of": ["atk", "mat"]}}
 const BLADE_STATE := 1642
 const POJIA_STATE := 2705
@@ -46,6 +54,18 @@ static func on() -> bool:
 
 static func _row(a) -> Dictionary:
 	return _d().get("actors", {}).get(str(int(a.actor_id)), {})
+
+
+## 这一招是不是由这个人此刻的普攻变出来的（XBattler.is_attack 认它）
+static func is_form(u, id: int) -> bool:
+	if not FORM_OF.has(id) or not FORMS or not (u is XActor) or not on():
+		return false
+	var from := int(FORM_OF[id])
+	return u.attack_skill_id() == from if from > 0 else u.weapon_unleashes().any(func(w): return int(w[0]) == id)
+
+
+static func one_share(a, skill: Dictionary) -> bool:
+	return ONE_SHARE and a is XActor and on() and not XBattleLogic.is_item(skill) and _d().get("one_share", []).any(func(x): return int(x) == int(skill.get("id", 0))) and a.is_attack(skill)
 
 
 # ---- 下数 ----
@@ -90,6 +110,8 @@ static func attack_add(a, skill: Dictionary) -> float:
 	var n: float = a.attack_times_add()
 	if not (a is XActor) or not on():
 		return n
+	if one_share(a, skill):
+		return 0.0
 	if toji_whole() and XToji.own(a) and XToji.is_main(int(skill.get("id", 0))):
 		return 0.0
 	return n + (1.0 if lianji_adds(a, skill) else 0.0) + float(zhihu_adds(a, skill))
@@ -142,6 +164,8 @@ static func _sources(logic, a, skill: Dictionary) -> Array:
 ## 这一招每个目标打几下、最后几下是多打的和各自比例：{times, tail}。只读。
 ## times 是各层包装算完的段数；云裳双针并行整串 ×2，多打的也各 2 段。加了连击／指虎后不超过 max_hits（本来就更多的不往下砍）
 static func plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
+	if one_share(a, skill):
+		return {"times": mini(times, 1), "tail": []}
 	if not (a is XActor) or not on() or XBattleLogic.is_item(skill) or not a.is_attack(skill) or not XTianqiLedger._counts_attack_times(a, skill):
 		var old := []
 		old.resize(XTianqiBreaker.extra_segs(a, skill, times))
