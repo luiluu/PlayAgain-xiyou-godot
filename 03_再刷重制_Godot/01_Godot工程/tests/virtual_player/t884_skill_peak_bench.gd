@@ -2,8 +2,9 @@ extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T884】技能 11～13 级量数：台同 T773（证道、75 级、31 层中位装备、钉住防御的木桩、10 回合，每回合给 25 TP、补满魔法），伤害是全部木桩合计、每回合。技能都按 10 级起。
 ##   off T884 关（现在）   on 开、全 10 级（只差治疗和功能招省消耗）   m13 主招（off 那遍伤害占比最高的招）练成 13 级   m13n 同 m13、只要等级不要新效果
 ##   （每件装备另按种子掷一套真词条，各模式同一套）   swap 三件装备各拿一条换成 +1 主招（T873 开，先换特效层，没有就换最后一条）   solo／solo13 全程只放一个常规招，10／13 级（放不出就普攻）
-##   top＝一次行动打出的最高伤害。--support：治疗、护盾的人，每回合对残血／快满血的队友放一次，量补了多少血、多少护盾、花多少蓝。
+##   top＝一次行动打出的最高伤害。--support：治疗、护盾的人，每回合对残血／快满血的队友放一次，量到回合结束队友多了多少血、放完有多少护盾、花多少蓝（都是上限的 %）；none＝不放招，自带的回血。
 ## 跑法：godot … res://tests/virtual_player/t884_skill_peak_bench.tscn -- --id=150 --seed=1 --out=/tmp/x.json（云端量数.py --each id=…）
+const MATE := 2  # 受治疗的队友
 const REGULAR := ["常规·全体", "常规·多段或随机", "常规·单体"]
 var aid := 0
 var sd0 := 1
@@ -27,8 +28,8 @@ func _ready() -> void:
 
 
 func _switches(mode: String) -> void:
-	XTianqiSkillLevel.ENABLED = mode != "off"
-	XTianqiSkillPeak.ENABLED = mode != "off"
+	XTianqiSkillLevel.ENABLED = not mode in ["off", "none"]
+	XTianqiSkillPeak.ENABLED = not mode in ["off", "none"]
 	XTianqiSkillPeak.EFFECTS = mode != "m13n"
 	XTianqiSkillAffix.ENABLED = false  # 掷词条时关着，各模式掷出来才一样；swap 换完再开
 
@@ -146,17 +147,21 @@ func _shot(gear: Dictionary, mode: String, main: int, foe_n: int, sd: int) -> Ar
 ## 治疗、护盾：队友每回合开始时生命定在 part 成，本人放那一招；返回 [队友和自己多的生命, 多的护盾, 花的魔法]，每回合平均、按生命上限的百分比
 func _heal(gear: Dictionary, mode: String, root: int, id: int, part: float) -> Array:
 	var sd := 8740 + sd0 * 101
-	var p := _prep([aid, 3], gear, mode, root)
+	var p := _prep([aid, MATE], gear, mode, root)
+	p[0].battle_slots[0] = aid
+	p[0].battle_slots[1] = MATE  # 队友也要上位，全体治疗才打得到
 	var a: XActor = p[1]
 	seed(sd)
 	var lg := XBattleLogic.new()
 	lg.setup(CT.dummy_troop(1), p[0], XBattleRandom.create(XRandomStream.hex64(sd)))
-	var mate: XActor = lg.actors.filter(func(x): return int(x.actor_id) == 3)[0]
+	var mate: XActor = lg.actors.filter(func(x): return int(x.actor_id) == MATE)[0]
 	var sk := XDB.rec("Skills", id)
 	var out := [0.0, 0.0, 0.0]
 	for _r in turns:
 		lg.start_turn()
 		lg.take_turn_start_logs()
+		if OS.get_cmdline_user_args().has("--trace") and _r == 0:
+			print("TRACE_TG ", mode, " ", lg.actors.map(func(x): return [x.actor_id, x.state_ids, x.is_dead()]), " guided ", lg._guided_targets(a, sk, mate, false).map(func(x): return x.actor_id), " seg ", XTianqiWeakAffix.segment_target(lg, a, sk, mate) != null)
 		a.cooldowns.clear()
 		a.warmups.clear()
 		a.mp = a.mmp
@@ -164,15 +169,19 @@ func _heal(gear: Dictionary, mode: String, root: int, id: int, part: float) -> A
 		a.hp = a.mhp
 		mate.hp = floorf(mate.mhp * part)
 		mate.shield = 0.0
-		if not lg.can_use(a, sk):
+		if mode != "none" and not lg.can_use(a, sk):
 			print("T884_WARN cannot ", id)
 			break
 		var hp: float = mate.hp
-		lg.act(a, sk, mate)
-		out[0] += (mate.hp - hp) / mate.mhp * 100.0
-		out[1] += mate.shield / mate.mhp * 100.0
+		if mode != "none":
+			lg.act(a, sk, mate)
 		out[2] += float(a.mmp - a.mp) / a.mmp * 100.0
+		out[1] += mate.shield / mate.mhp * 100.0
+		lg.turn_end_battler(mate, [])  # 每回合回血的招在各人自己的回合末才回
+		out[0] += (mate.hp - hp) / mate.mhp * 100.0
 		lg.end_turn()
+		if OS.get_cmdline_user_args().has("--trace"):
+			print("TRACE_HEAL ", mode, " ", id, " ", part, " ", mate.state_ids, " hp ", hp, " -> ", mate.hp, " / ", mate.mhp)
 	lg.end_battle(0)
 	return out.map(func(x): return snappedf(x / turns, 0.01))
 
@@ -182,7 +191,7 @@ func _run() -> void:
 	CT.JOIN_ALL = true
 	XGojo.unlock_override = 1
 	var t0 := Time.get_ticks_msec()
-	var team := [aid, 3] if support else [aid]
+	var team := [aid, MATE] if support else [aid]
 	var gear: Dictionary = CT.floor_gears(team, [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
 	for id in team:
 		for r in gear[id]:
@@ -198,7 +207,7 @@ func _run() -> void:
 				continue
 			var root := XTianqiSkillLevel.root(a, int(sk.id))
 			for part in [0.3, 0.97]:
-				for mode in ["off", "on", "h13"]:
+				for mode in ["none", "off", "on", "h13"]:
 					row.heal["%d_%d_%s" % [int(sk.id), int(part * 100.0), mode]] = _heal(gear, mode, root, int(sk.id), part)
 	else:
 		_shot(gear, "off", 0, 1, 8740)  # 主招按固定种子定，每个种子都量同一招
