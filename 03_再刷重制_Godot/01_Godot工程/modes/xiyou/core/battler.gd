@@ -810,6 +810,8 @@ func param_max(_i: int) -> float:
 
 func param_rate(i: int) -> float:
 	var r := traits_pi(TRAIT_PARAM, i)
+	if self is XEnemy:
+		r += XTianqiWeakB5A.slow_fix(self, i)  # 弱者专属词条（T885）：冻疮、敏捷封印和别的减速只算较重的一边；没有这两样恒 0
 	return r * XTianqiRunewordSigs.param_rate(self, i) * XTianqiOrbSets.param_rate(self, i) * XTianqiSuits.param_rate(self, i) if self is XEnemy else r  # T680／T764／T778（敌方符文之语／宝珠寒渊／冰冷套装敏捷减益；角色侧在 XActor.param_rate 乘，避免 super 双乘，西游档／关开关恒 1）
 
 func param_buff_rate(i: int) -> float:
