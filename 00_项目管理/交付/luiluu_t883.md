@@ -128,6 +128,7 @@
 
 ## 测试
 
+- **复核返修后的最终代码（b9ee10dbc）17 场全过**：`xiyou_tianqi_weak_c2b` 211/211；其余十份弱者专项、`general_books_b1` 20/20、`general_books_b2` 46/46、`xiyou_tianqi_skills` 257/257、`xiyou_determinism` 372/372、`card_cast` 13/13、`t870_stat_fold` 57/57。
 - 复核返修前：`xiyou_tianqi_weak_c2b` 203/203、`weak_affix` 101/101、`weak_b1` 32/32、`weak_b1b` 130/130、`xiyou_tianqi_skills` 257/257、`xiyou_determinism` 372/372、`xiyou_t870_stat_fold` 57/57。
 - 第一次合 1223c 之后、改涅斐莉和孙悟空之前过的：其余弱者旧专项、`skill_affix`、`attack_gear`。
 - 数据校验通过，发行空壳 check 通过。
