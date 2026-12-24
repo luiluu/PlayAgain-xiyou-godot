@@ -462,18 +462,18 @@ func _run() -> void:
 	_check("tq.6861_keeps_ce", _has_effect(hand, 44, 1213), hand.get("effects"))
 	var he: Array = XTianqiSkills.spec(6861).get("effects", [])
 	_check("tq.6861_card_same", he.size() == 1 and int(he[0].code) == 21 and int(he[0].dataId) == 1517 and absf(float(he[0].value1) - 0.1) < 0.0001, he)
-	var base := (0.6 * a.atk + 0.6 * a.mat) * XTianqiSkills.level_scale(a) * XTianqiBase.fold_rate("pair")  # T870：双攻对半
+	var base := (0.7 * a.atk + 0.7 * a.mat) * XTianqiSkills.level_scale(a) * XTianqiBase.fold_rate("pair")  # T870：双攻对半；T871：0.6→0.7
 	for sid in [6862, 6863, 6864, 6865, 6866]:
 		var r := XDB.rec("Skills", sid)
 		var v := XTianqiSkills.formula(a, foe, r)
 		_check("card.%d_seg" % sid, absf(v / base - 1.0) < 0.01 and int(r.damage.variance) == 38 and int(r.scope) == 1, [v, base, r.damage.variance])
 	var rc := XDB.rec("Skills", 6867)
 	var vc := XTianqiSkills.formula(a, foe, rc)
-	var base_c := (0.68 * a.atk + 0.68 * a.mat) * XTianqiSkills.level_scale(a) * XTianqiBase.fold_rate("pair")  # T870：双攻对半
+	var base_c := (0.8 * a.atk + 0.8 * a.mat) * XTianqiSkills.level_scale(a) * XTianqiBase.fold_rate("pair")  # T870：双攻对半；T871：0.68→0.8
 	_check("card.6867_chaos", absf(vc / base_c - 1.0) < 0.01 and int(rc.damage.variance) == 76, [vc, base_c, rc.damage.variance])
 	var ru := XDB.rec("Skills", 6875)
 	var vu := XTianqiSkills.formula(a, foe, ru)
-	var base_u := (0.5 * a.atk + 0.5 * a.mat) * XTianqiSkills.level_scale(a) * XTianqiBase.fold_rate("pair")  # T870：双攻对半
+	var base_u := (0.6 * a.atk + 0.6 * a.mat) * XTianqiSkills.level_scale(a) * XTianqiBase.fold_rate("pair")  # T870：双攻对半；T871：0.5→0.6
 	var un := str(ru.get("note", ""))
 	_check("card.6875_header_all", un.contains("对象:敌方全体") and not un.contains("单个敌人"), un.substr(0, 200))
 	_check("card.6875_ult", absf(vu / base_u - 1.0) < 0.01 and int(ru.scope) == 2 and int(ru.damage.variance) == 0, [vu, base_u, ru.scope, ru.damage.variance])
