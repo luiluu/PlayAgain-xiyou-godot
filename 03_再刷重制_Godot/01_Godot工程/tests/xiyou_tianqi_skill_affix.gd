@@ -516,6 +516,7 @@ func _levels() -> void:
 	var ma := s.actor(26)
 	for id in [377, 378, 379, 5142]:
 		ma.learn_skill(id)
+	XTianqiSkillLevel.START = false  # 起步等级在 xiyou_tianqi_skill_uses 里测
 	XTianqiSkillLevel.ENABLED = true
 	ma.mastery_levels[377] = 4
 	ma.mastery_levels[378] = 5
@@ -530,6 +531,7 @@ func _levels() -> void:
 	b.learn_skill(4370)
 	_check("learned_sub_follows", b.skillMasteryLevel(4370) == 6, b.skillMasteryLevel(4370))
 	XTianqiSkillLevel.ENABLED = false
+	XTianqiSkillLevel.START = true
 	_check("groups_off_shared_sub", ma.skillMasteryLevel(5142) == XSkillMastery.effective(ma, 5142) + 2, ma.skillMasteryLevel(5142))
 
 

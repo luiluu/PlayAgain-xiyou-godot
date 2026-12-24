@@ -2376,6 +2376,10 @@ def element_effects_rules(table: dict) -> list:
     for name in ('boss_chance_rate', 'dot_tick_cap'):
         if not (isinstance(rules.get(name), (int, float)) and 0 <= rules[name] <= 1):
             bad.append('effect_rules.%s 应在 [0, 1]' % name)
+    rt = rules.get('resist_through')  # T891：元素抗性折挂上几率的上下限
+    if not (isinstance(rt, dict) and set(rt) == {'min', 'max'}
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in rt.values()) and 0 <= rt['min'] <= rt['max'] <= 1):
+        bad.append('effect_rules.resist_through 应为 {min, max}，0 ≤ min ≤ max ≤ 1：%r' % (rt,))
     for k, v in table.get('effect_immunity', {}).items():
         if int(k) not in base or int(k) == 8:
             bad.append('effect_immunity 键应为神圣以外的基础十系：%s' % k)
@@ -2388,6 +2392,14 @@ def element_effects_rules(table: dict) -> list:
         for r in v.get('race', []):
             if not (isinstance(r, int) and 1 <= r <= 15):
                 bad.append('effect_immunity[%s].race 种族号应为 1～15：%r' % (k, r))
+    seen_old = set()
+    for k, v in table.get('old_state_elements', {}).items():  # T891：旧状态归系
+        if int(k) not in base or not isinstance(v, list) or not all(isinstance(x, int) and not isinstance(x, bool) and x > 1 for x in v):
+            bad.append('old_state_elements[%s] 应为基础十系 → 状态号列表' % k)
+            continue
+        if seen_old & set(v):
+            bad.append('old_state_elements 同一个状态归了两系：%r' % sorted(seen_old & set(v)))
+        seen_old |= set(v)
     for k, v in table.get('effect_merge', {}).items():
         if int(k) not in base or not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
             bad.append('effect_merge[%s] 应为基础十系 → BuffType 名列表' % k)
@@ -2834,6 +2846,10 @@ def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
     ext = t.get('extend', {})
     check('extend 每招挂的状态是编号列表', bool(ext) and all(k.isdigit() and isinstance(v, list) and v and all(_is_int(x) and x > 0 for x in v)
                                                   for k, v in ext.items()), ext)
+    sh = t.get('shield', {})
+    check('shield 每级、13 级加成在 0～0.2，多持续是正整数', frac(sh.get('per_level'), 0.2) and frac(sh.get('top'), 0.2) and _is_int(sh.get('turns')) and sh['turns'] >= 1, sh)
+    check('shield 名单只写 turns／amount', bool(sh.get('ids')) and set(sh['ids'].values()) <= {'turns', 'amount'}, sh.get('ids'))
+    check('护盾招不和绵长、冷却重复', not set(sh.get('ids', {})) & (set(ext) | set(t.get('cooldown', {}))), sh.get('ids'))
     if groups is not None:
         kinds, where = {}, {}
         for aid, x in groups.get('actors', {}).items():
@@ -2844,13 +2860,20 @@ def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
         for k in ('damage_types', 'carry_types'):
             check('%s 都是归并表的类别' % k, t.get(k) and set(t[k]) <= set(kinds) | {'普攻'}, t.get(k))
         check('余势不给爆发、大招', not set(t.get('carry_types', [])) & set(carry), t.get('carry_types'))
-        for k in list(ext) + list(t.get('pairs', {})) + list(t.get('cooldown', {})):
+        for k in list(ext) + list(t.get('pairs', {})) + list(t.get('cooldown', {})) + list(sh.get('ids', {})):
             check('手写名单里的招在归并表里', k in where, k)
         for k in ext:
             for aid, g in where.get(k, []):
                 check('绵长只给功能招', (g.get('types') or {}).get(k, g['type']) == '功能', (aid, k))
                 check('绵长不给宿傩借源的招', not g.get('source'), (aid, k))
                 check('绵长不给无限成长的角色', int(aid) not in t.get('no_effect', []), (aid, k))
+        for k in sh.get('ids', {}):
+            for aid, g in where.get(k, []):
+                check('护盾名单只收功能招', (g.get('types') or {}).get(k, g['type']) == '功能', (aid, k))
+        ups = groups.get('uses_by_level') or []
+        check('uses_by_level 从 1 级起、级数递增、次数是正整数且不减', bool(ups) and all(len(r) == 2 and _is_int(r[0]) and _is_int(r[1]) and r[1] > 0 for r in ups)
+              and ups[0][0] == 1 and all(x[0] < y[0] and x[1] <= y[1] for x, y in zip(ups, ups[1:])), ups)
+        check('start_below 是正整数', _is_int(groups.get('start_below')) and groups['start_below'] >= 1, groups.get('start_below'))
         check('no_effect 的角色在归并表里', bool(t.get('no_effect')) and all(str(a) in groups.get('actors', {}) for a in t['no_effect']), t.get('no_effect'))
     if affix is not None:
         check('max_level 和 affix_table.skill_level 一致', t.get('max_level') == affix.get('skill_level', {}).get('max_level'), t.get('max_level'))
@@ -5560,8 +5583,16 @@ WEAK_NAMES |= {14: '偃月拖刀', 18: '踏雪', 28: '战象分三砸', 49: '致
 WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 80: '长平先赊刀'}  # T857
 WEAK_NAMES |= {10: '先制猫步', 12: '变色龙', 20: '超·武神强踢', 32: '强袭之力', 52: '小元气弹', 58: '外门剑法精通', 97: '赤狐真体', 156: '阴晴圆缺'}  # T883
 WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破伤风射线', 66: '连环电', 90: '三法·莫名剑术', 91: '双龙'}  # T882
+WEAK_NAMES |= {5: '痣之威', 25: '萨满图腾', 33: '五芒星封印', 65: '制衡分气', 69: '木兰兵法', 74: '醉步', 105: '魂环·联动'}  # T885
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
+
+
+def WEAK_B5A_REFS(skills, states):
+    """b5a 里哪些字段是技能号、哪些是状态号（T885）"""
+    return [(f, skills) for f in ('skills', 'ice', 'field', 'field_up', 'stone', 'wind', 'wild', 'dragon_need', 'soul', 'soul_one', 'stasis', 'fire', 'skill', 'finisher', 'fists', 'givers', 'dragon', 'steps')] \
+        + [(f, states) for f in ('chills', 'as_state', 'field_states', 'drop', 'states', 'states_one')]
+
 
 
 def weak_extra_cost_rules(w: str, c, skills, bad: list, check) -> None:
@@ -5662,6 +5693,13 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
                 _need_ref(bad, w + '.mark.state', states, m['state'])
             check(w + '.mark.turns', _is_int(m.get('turns')) and m['turns'] > 0, '要是正整数')
             check(w + '.mark.shift', _is_int(m.get('shift')), '要是整数')
+        if 'b5a' in e:  # 卡 5A（T885）：XTianqiWeakB5A._p 读，正整数或正整数列表；技能号、状态号要在库里或新号表里
+            fd = e['b5a']
+            ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or (isinstance(x, list) and x and all(_is_int(y) and y > 0 for y in x)) for x in fd.values())
+            check(w + '.b5a', ok, '要是 {名字: 正整数或正整数列表}：%r' % (fd,))
+            for f, ids in WEAK_B5A_REFS(skills, states) if ok else ():
+                for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
+                    _need_ref(bad, '%s.b5a.%s' % (w, f), ids, x)
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))

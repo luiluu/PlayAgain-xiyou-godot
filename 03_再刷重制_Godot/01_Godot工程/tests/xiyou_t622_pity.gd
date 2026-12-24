@@ -307,8 +307,10 @@ func _crown() -> void:
 	# 启封档：不计
 	mode = "crown_qifeng"
 	_crown_state(true)
+	XDemonCrown.tq_roll_override = 0.9  # T901 起启封按本档随机流掷点，不用 _fight 传的数；同样喂 0.9，不然 40 场里会自然掉
 	for i in 40:
 		_fight(0, 0.9)
+	XDemonCrown.tq_roll_override = -1.0
 	_check("tianqi_no_pity", XDemonCrown.pity_of(s) == 0 and _crowns() == 0, [XDemonCrown.pity_of(s), _crowns()])
 	_check("mode", XTianqi.active(s))
 

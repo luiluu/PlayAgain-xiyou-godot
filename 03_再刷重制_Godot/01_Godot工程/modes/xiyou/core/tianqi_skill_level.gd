@@ -9,6 +9,12 @@ extends RefCounted
 ##   追加招（sub）学在身上才共用；没学的是内部结算，照旧读自己的（0 级）。几招共用的追加（parents）读那几招里最高的，自己不涨。
 ##   普攻：本人所有替换普攻共用技能 1 的等级；甚尔（各咒具各练各的）、宿傩（读来源招）除外。
 ## - 上限（CAP）：按变量 20（当前层，全工程只加不减）查表 4～10 级，不读变量 8、13，不靠大厅对话；练得比上限高的按原等级，只是不再涨。
+## - 次数（USES，T887，方案 2.2）：升到第几级要用几次查 skill_groups.json 的 uses_by_level，十一个另有公式的招和渡鸦也用这张表。
+##   到上限后接着记，最多存满下一级要的次数；上限一抬（XState.set_variable 写层数、读档后）存满的立刻升一级，次数归 0，所以不会连升两级。
+##   「已存几次」就是 XSkillMastery.uses，「一级要几次」就是 XSkillMastery.usage_max，界面读这两个。
+## - 起步（START，T887，方案 2.3）：第一次入队的人、队里的人新学会的招，从「当前上限 −3」起步，至少 1 级。只给一次没用过、也没有归并记录的招，
+##   所以有记录的招不会变高也不会变低，离队再回来不会再抬。没入过队的人先不记，入队那一刻才按当时的上限给。
+## - USES、START 都只写归并记录，要 GROUPS 开着才算数；关掉总开关旧记录原样。
 ## - 练的等级是 XSkillMastery.effective，实际等级（练的＋装备词条）是 XSkillMastery.actual；词条那一份由 XTianqiSkillAffix 给（S3，T873）。
 
 const PATH := "res://modes/xiyou/tianqi_data/skill_groups.json"
@@ -17,6 +23,7 @@ const ATTACK := 1
 const HALL_MAP := 4
 const HALL_DOOR := 36
 const OLD_CAP_VAR := 8
+const PASSIVE_TYPE := 4  # 技能类型「被动」
 const OLD_TOAST := "技能等级上限＝"
 
 ## 总开关
@@ -24,8 +31,12 @@ static var ENABLED := false
 ## 分开关（方案 6.4）：都要总开关开着才算数
 static var CAP := true
 static var GROUPS := true
+static var USES := true
+static var START := true
 
 static var _caps: Array = []  # [[从第几层起, 上限]…]
+static var _uses: Array = []  # [[从升到第几级起, 每级几次]…]
+static var _start_below := 0  # 起步比当前上限低几级
 static var _index := {}  # 角色号 → {技能号: [根, 是不是追加]}
 static var _groups := {}  # 角色号 → {根: 表里那一行}
 static var _attack := {}  # 共用的普攻技能号
@@ -45,6 +56,14 @@ static func groups_on(s = null) -> bool:
 	return GROUPS and on(s)
 
 
+static func uses_on(s = null) -> bool:
+	return USES and groups_on(s)
+
+
+static func start_on(s = null) -> bool:
+	return START and groups_on(s) and cap_on(s)
+
+
 static func _load() -> void:
 	if _loaded:
 		return
@@ -56,6 +75,8 @@ static func _load() -> void:
 		push_error("XTianqiSkillLevel: 读不了 " + PATH)
 		return
 	_caps = d.cap_by_floor
+	_uses = d.uses_by_level
+	_start_below = int(d.start_below)
 	for id in d.attack_shared:
 		_attack[int(id)] = true
 	for id in d.attack_apart:
@@ -112,6 +133,112 @@ static func max_level(b, skill_id: int) -> int:
 		return 0
 	var c := mini(own, cap())
 	return maxi(c, XSkillMastery.level(b, skill_id)) if b != null else c
+
+
+# ---- 次数和存次数 ----
+
+## 这一招的次数归新表管：我方角色、不是内部结算的追加
+static func counts(b, skill_id: int) -> bool:
+	return b is XActor and uses_on() and not is_internal(b, skill_id)
+
+
+## 升到 lv 级要用几次
+static func need(lv: int) -> int:
+	_load()
+	var out := 0
+	for r in _uses:
+		if out == 0 or lv >= int(r[0]):
+			out = int(r[1])
+	return out
+
+
+## 不算「已经练得更高」的上限
+static func _open_cap(skill_id: int) -> int:
+	var c := XSkillMastery.max_level(skill_id)
+	if not cap_on() and int(XState.current.variable(13)) == 1:  # 单独关了层数上限：gain_level 还会夹变量 8，别把存的次数清掉
+		c = mini(c, int(XState.current.variable(OLD_CAP_VAR))) if int(XState.current.variable(OLD_CAP_VAR)) > 0 else c
+	return c
+
+
+## 到了上限还能存次数：以后还有更高的级可升。练满的、几招共用的追加（自己不涨）、从来源招读等级的不存
+static func can_bank(b, skill_id: int) -> bool:
+	if not counts(b, skill_id):
+		return false
+	var g := row(b, root(b, skill_id))
+	return (g.get("parents", []) as Array).is_empty() and not g.has("source") \
+		and XSkillMastery.level(b, skill_id) < mini(XSkillMastery.note_max(skill_id), XTianqiSkills.mastery_cap())
+
+
+## XSkillMastery.set_uses 的启封写法：够数且没到上限就升一级，到上限的存着，最多存满（旧档本来就更多的不削）
+static func put_uses(b, skill_id: int, value: float) -> void:
+	var lv := XSkillMastery.level(b, skill_id)
+	var full := float(need(lv + 1))
+	if value >= full and lv < _open_cap(skill_id):
+		XSkillMastery.gain_level(b, skill_id, 1)
+	else:
+		write(b, skill_id, lv, minf(value, maxf(full, XSkillMastery.uses(b, skill_id))))
+
+
+## 存满的招升一级：抬层数时、读档后调。只看归并记录，旧档没再用过的招不动
+static func settle(s) -> void:
+	if s == null or s != XState.current or not uses_on(s):
+		return
+	for a in s.actors.values():
+		for r in a.mastery_group.keys():
+			var id := _shown(a, int(r))
+			var now := trained(a, id)
+			if is_internal(a, id) or XSkillMastery.note_max(id) <= 0:
+				continue
+			if now[1] >= need(now[0] + 1) and now[0] < _open_cap(id):
+				XSkillMastery.gain_level(a, id, 1)
+
+
+## 一招拿哪个技能号出面（升级通告写它的名字）：身上学会的那一阶，没有就用根号
+static func _shown(b, root_id: int) -> int:
+	var g := row(b, root_id)
+	var own: Array = (g.get("ids", []) as Array).filter(func(i): return b.skill_ids.has(i) and not (g.get("sub", []) as Array).has(i))
+	return int(own[-1]) if not own.is_empty() else root_id
+
+
+# ---- 起步 ----
+
+static func start_level(skill_id: int, s = null) -> int:
+	return mini(XSkillMastery.note_max(skill_id), maxi(1, cap(s) - _start_below))
+
+
+## 给一招起步等级：用过的、已经有记录的不动
+static func _start(s, a, skill_id: int) -> void:
+	var e := entry(a, skill_id)
+	var r := int(e[0])
+	var g := row(a, r)
+	if XSkillMastery.note_max(skill_id) <= 0 or a.mastery_group.has(r) or _internal(a, skill_id, e) \
+			or not (g.get("parents", []) as Array).is_empty() or g.has("source"):
+		return
+	if r != ATTACK and g.is_empty():  # 表外的（通用书、装备招）只认主动招，被动不涨级，记了会在技能页冒出等级
+		var rec := XDB.rec("Skills", skill_id)
+		if int(rec.get("occasion", 3)) == 3 or int(rec.get("stypeId", 0)) == PASSIVE_TYPE:
+			return
+	var was := trained(a, skill_id)
+	if was[0] <= 0 and was[1] <= 0.0:
+		a.mastery_group[r] = [start_level(skill_id, s), 0.0]
+
+
+## XState.add_actor：人刚进队
+static func joined(s, actor_id: int) -> void:
+	if not start_on(s):
+		return
+	var a = s.actor(actor_id)
+	if not attack_apart(actor_id):
+		_start(s, a, ATTACK)
+	for id in a.skill_ids:
+		_start(s, a, id)
+
+
+## XActor.learn_skill 之后：队里的人新学会一招。预览用的副本、读档时正在搭的角色不是当前存档里那一个，不算
+static func learned(a, skill_id: int) -> void:
+	var s = XState.current
+	if s != null and start_on(s) and s.party.has(int(a.actor_id)) and is_same(s.actors.get(int(a.actor_id)), a) and a.skill_ids.has(skill_id):
+		_start(s, a, skill_id)
 
 
 # ---- 归并 ----
