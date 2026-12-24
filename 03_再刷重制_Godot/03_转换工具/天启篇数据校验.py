@@ -2096,6 +2096,54 @@ def passive_castable_rules(table: dict, skills_db=None) -> list:
     return bad
 
 
+# T878：行动脚本各段用哪个键改（同 XTianqiSkills.build）。seq 改 whole、target；开头、收尾几段各用自己的键
+SEQ_PHASES = {'seq': ('whole', 'target'), 'setup_seq': ('setup',), 'follow_seq': ('follow',), 'finish_seq': ('finish',)}
+
+
+def seq_phase_rules(table: dict, db_skills=None) -> list:
+    """setup_seq／follow_seq／finish_seq 只能 drop_cmd、replace_cmd；四个键里按命令名找的改写，在对应段里要真有这条命令（写错段会一声不响地没删掉）。
+    db_skills＝原版 Skills.json（没有转换产物时给 None：只查格式）。"""
+    bad = []
+    base = {int(x['id']): x for x in (db_skills or []) if isinstance(x, dict) and x.get('id')}
+    for sid, row in table.get('skills', {}).items():
+        if not str(sid).isdigit() or not isinstance(row, dict):
+            continue
+        seqs = base.get(int(sid), {}).get('yepSeq')
+        for key, phases in SEQ_PHASES.items():
+            if key not in row:
+                continue
+            ops = row[key]
+            if key != 'seq' and not (isinstance(ops, list) and ops and all(
+                    isinstance(o, dict) and str(o.get('match') or '') and (o.get('op') == 'drop_cmd' or (o.get('op') == 'replace_cmd' and str(o.get('to') or ''))) for o in ops)):
+                bad.append('skills/%s %s 要是非空数组，每条 {op: drop_cmd, match} 或 {op: replace_cmd, match, to}' % (sid, key))
+                continue
+            if not isinstance(seqs, dict):
+                if key != 'seq' and db_skills is not None and int(sid) in base:
+                    bad.append('skills/%s 原版没有行动脚本，%s 改不到东西' % (sid, key))
+                continue
+            has = {str(c[0]) for ph in phases for c in (seqs.get(ph) or []) if isinstance(c, list) and c}
+            for o in ops:
+                if o.get('op') not in ('drop_cmd', 'replace_cmd'):
+                    continue
+                name = str(o.get('match') or '')
+                if name not in has:
+                    real = [ph for ph, cs in seqs.items() if isinstance(cs, list) and any(isinstance(c, list) and c and str(c[0]) == name for c in cs)]
+                    bad.append('skills/%s %s 要改的「%s」不在 %s 段里%s' % (sid, key, name, '／'.join(phases), '（在 %s 段，换对应的键）' % '／'.join(real) if real else ''))
+                elif o.get('op') == 'replace_cmd':
+                    has.add(str(o.get('to') or ''))
+    return bad
+
+
+def check_seq_phase(_args) -> bool:
+    try:
+        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'Skills.json'
+        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+        bad = _with_tune(lambda t: seq_phase_rules(t, db))(_read_table('skill_rework.json'))
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json', '行动脚本改写落在对的段（T878）', bad)
+
+
 def check_skill_rework(_args) -> bool:
     path = DATA_DIR / 'skill_rework.json'
     if not path.is_file():
@@ -7472,6 +7520,7 @@ CHECKS = [
     ('qiyin_refs', check_qiyin_refs),
     ('skill_rework', check_skill_rework),
     ('permanent_timed', check_permanent_timed),
+    ('seq_phase', check_seq_phase),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('elements_table', check_elements_table),
