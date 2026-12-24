@@ -6,6 +6,10 @@ extends RefCounted
 ##   CE1514 鼬觉醒：不再忘 7470、7480，不去状态 1317、1318；觉醒后每倒下一名队友叠一层「万花筒」（伤害 +10%，最多两层）
 ##   CE1314 小青六灭秘本：满 20 层后只提示，不再扣积分
 ##   CE1598／1599 张无忌：去掉击杀永久加生命（没有上限，卡面一直写着暂未实装）
+##   CE9022／9023 天虎令对手的红尘一步（T896）：原版从天虎令自己的 CE1406／1407 抄来，角色号错写成炭治郎（93），他不在队也误学；
+##   改回天虎令（104），在队才领悟，两招副本 10506、10507 换回本人的 7497、7500；对手出招不再替我方攒剑思、挂状态、放招
+##   CE1406／1407 天虎令「冉冉纤尘」（7502）的接招（T896）：原版写 90%，而且第一段掷进变量 1169、判的却是 1168，等于必接；
+##   主招每回合都打成三招。启封压到 20%，判的就是刚掷的那个数
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -19,6 +23,17 @@ static var ENABLED := true
 const CE_ITACHI := 1514
 const CE_XIAOQING := 1314
 const CE_WUJI := [1598, 1599]
+const CE_TIANHU_FOE := 9022
+const CE_TIANHU_FOE_CHAIN := 9023
+
+const CE_TIANHU_CHAIN := [1406, 1407]
+const TIANHU_CHAIN_VAR := 1169
+const TIANHU_CHAIN_RATE := 20
+
+const TIANHU := 104
+const TIANHU_WRONG := 93  # 原版抄错的角色号
+const TIANHU_COPY := {10506: 7497, 10507: 7500}  # 对手那份里的副本 → 本人的招（已改写）
+const TIANHU_ROLL_VAR := 1166  # 领悟的掷点，从这一条起都是领悟
 
 const ITACHI := 91
 const ITACHI_KEEP := [7470, 7480]  # 原事件觉醒时忘掉的两招
@@ -70,7 +85,42 @@ static func edit(id: int, list: Array) -> Array:
 		return _xiaoqing(list)
 	if CE_WUJI.has(id):
 		return _without_kill_growth(list)
+	if id == CE_TIANHU_FOE:
+		return _tianhu_foe(list)
+	if id == CE_TIANHU_FOE_CHAIN:
+		return [_cmd(0, 0)]
+	if CE_TIANHU_CHAIN.has(id):
+		return _tianhu_chain(list)
 	return list
+
+
+## 冉冉纤尘：只改「掷点 ≤ 90」那一条判断的变量和线，其余照旧
+static func _tianhu_chain(list: Array) -> Array:
+	var out := list.duplicate()
+	for i in out.size():
+		var p: Array = out[i].get("parameters", [])
+		if int(out[i].code) == 111 and int(p[0]) == 1 and [1168, TIANHU_CHAIN_VAR].has(int(p[1])) and int(p[3]) == 90:
+			out[i] = _cmd(111, int(out[i].indent), [1, TIANHU_CHAIN_VAR, 0, TIANHU_CHAIN_RATE, 2])
+	return out
+
+
+## 天虎令看对手使「红尘一步」：只留领悟那一半，改教天虎令本人，在队才算。领悟过的开关和 CE1406 共用，不会重学
+static func _tianhu_foe(list: Array) -> Array:
+	var from := 0
+	while from < list.size() and not (int(list[from].code) == 122 and int(list[from].parameters[0]) == TIANHU_ROLL_VAR):
+		from += 1
+	var out := [_cmd(111, 0, [4, TIANHU, 0])]
+	for c in list.slice(from):
+		var row: Dictionary = c.duplicate(true)
+		row.indent = int(c.indent) + 1
+		var p: Array = row.get("parameters", [])
+		if int(row.code) == 318 and int(p[1]) == TIANHU_WRONG:
+			p[1] = TIANHU
+			p[3] = TIANHU_COPY.get(int(p[3]), int(p[3]))
+		out.append(row)
+	out.append(_cmd(412, 0))
+	out.append(_cmd(0, 0))
+	return out
 
 
 ## 鼬：没觉醒照原事件掷 1/3（学 7481、7471、7476、7478，提示音效照旧），去掉忘招和去状态的几条，学完挂第一层万花筒；

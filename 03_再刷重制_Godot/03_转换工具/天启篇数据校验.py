@@ -1679,6 +1679,7 @@ INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
+    frozenset(('sk:3792', 'sk:3793')),  # 2 绿司机脱帽／戴帽（T896）：CE689／690 学新忘旧，同时只会一个
     frozenset(('sk:2768', 'sk:4772', 'sk:4773')),
     frozenset(('sk:6910', 'sk:6911')),
     frozenset(('sk:4944', 'sk:4945', 'sk:4946', 'sk:4947')),
