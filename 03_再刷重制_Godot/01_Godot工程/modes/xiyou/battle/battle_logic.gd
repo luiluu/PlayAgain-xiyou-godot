@@ -3573,7 +3573,7 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not yomi_no_cnt else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
 	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
 		cnt = 0.0
-	if cnt > 0.0 and XTianqiWeakB3B.no_counter(self, u, skill, t):  # 弱者专属词条卡 3B（T911）：专属还手不被反击；齐格鲁德逆鳞能出时原生反击让位
+	if cnt > 0.0 and XTianqiWeakB3B.stops_counter(self, u, skill, t):  # 弱者专属词条卡 3B（T911）：专属还手不被反击；齐格鲁德逆鳞能出时原生反击让位
 		cnt = 0.0
 	if cnt > 0.0 and XTianqiCombat.enemy_counter_blocked(self, u, t):  # T783（D344）：启封一次我方行动最多被敌人反击 1 次
 		cnt = 0.0

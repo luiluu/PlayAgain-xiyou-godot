@@ -303,7 +303,7 @@ func _sigurd_native() -> void:
 	a.tp = 10
 	logs = _foe_act(lg, e, a)
 	_check("w27_native_low_tp", _hits(logs, a, e) == 1 and not _texts(logs).contains("逆鳞"))
-	_check("w27_strike_uncounterable", XTianqiWeakB3B.no_counter(lg, a, {"id": 386, XTianqiWeakAffix.SHAPE: {"no_counter": true}}, e) and not XTianqiWeakB3B.no_counter(lg, a, XDB.rec("Skills", 386), e))
+	_check("w27_strike_uncounterable", XTianqiWeakB3B.stops_counter(lg, a, {"id": 386, XTianqiWeakAffix.SHAPE: {"no_counter": true}}, e) and not XTianqiWeakB3B.stops_counter(lg, a, XDB.rec("Skills", 386), e))
 	lg.end_battle(0)
 
 

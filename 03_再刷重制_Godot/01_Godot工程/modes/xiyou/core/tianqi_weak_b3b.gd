@@ -167,7 +167,7 @@ static func blocks(logic, a, skill: Dictionary) -> bool:
 
 
 ## XBattleLogic._invoke_core：真＝这一下不会被反击。还手、补放那几招；或者齐格鲁德这一根要用逆鳞还（原生反击让位）
-static func no_counter(logic, u, skill: Dictionary, t) -> bool:
+static func stops_counter(logic, u, skill: Dictionary, t) -> bool:
 	if bool(skill.get(XTianqiWeakAffix.SHAPE, {}).get("no_counter", false)):
 		return true
 	return u is XEnemy and t is XActor and int(t.actor_id) == int(XTianqiWeakAffix.entry("w27").get("actor", 0)) and XTianqiWeakAffix.kind(logic) == XTianqiWeakAffix.ROOT \
