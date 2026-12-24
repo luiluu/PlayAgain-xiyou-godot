@@ -260,6 +260,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XZhenqi.troop_setup(enemies.filter(func(e): return not e.hidden), s.difficulty, elite_roll, _rule())  # 瓶颈之战：幻化为参照守层者之力（Game_Troop.setup）
 	XGuardianRework.xinmo_setup(self, s)  # 天启篇心魔（T315）：幻化之后换成参照守层者的合成记录，按层重标血量、双防（守层者重算在上面，早于幻化，心魔战在那里跳过）
 	XTianqiMaSpar.setup_enemies(self)  # T880 马老师不会倒下
+	XTianqiResist.setup(self, s)  # T889 启封防御公式只看抗性：定这场算第几层、给敌人定出伤找平数（在所有重标之后）
 	XTianqiEnemyLine.shadow_of(self, s)  # 天启篇敌人统一线（T607 E1）影子模式：开关默认关；开着也只读现行数值、出新旧对照与待判，不改敌人
 	for i in range(actors.size()):
 		_ids[actors[i]] = "actor:%d:%d" % [i, actors[i].actor_id]
@@ -3380,7 +3381,7 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 			_action_resources.boss_output = previous.boss_output
 		_action_resources.boss_output.enter_action(u, e)
 		_action_resources.labels = {u: "a", e: "b"}
-		var value := floorf(base * _lotus_rate(u, skill, e, element))
+		var value := floorf(base * _lotus_rate(u, skill, e, element) * XTianqiResist.mech_rate(self, u, e, "lotus:7303"))  # T889（D511）：按回复量算的，不是从已减过的伤害折的，过一次魔抗
 		var r := {"type": "hit", "user": u, "target": e, "skill": skill, "missed": false, "evaded": false, "critical": false,
 			"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false, "lotus": true}
 		execute_hp_damage(u, e, value, false)

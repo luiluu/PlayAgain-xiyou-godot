@@ -615,7 +615,7 @@ static func map_element_id(e: int, s = null) -> int:
 static func pozhen_class(item: Dictionary, element: int, s = null) -> String:
 	if element != 1 or not (POZHEN_BY_TYPE or POZHEN_OFF) or not deck_on(s):
 		return ""
-	return XDamage.item_mode(item, true) if POZHEN_BY_TYPE else "mixed"  # T322（T317 核查 P3-2）：道具不借同号技能的 mode
+	return XTianqiResist.mode_of(item) if POZHEN_BY_TYPE else "mixed"  # T322（T317 核查 P3-2）：道具不借同号技能的 mode
 
 
 static func map_elements(es: Array, s = null) -> Array:

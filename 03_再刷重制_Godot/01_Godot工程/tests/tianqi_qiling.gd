@@ -142,7 +142,8 @@ func _boss_rules() -> void:
 	d.hp = d.mhp
 	var raw := Q.raw_attack(a, 60)
 	var el := Q.element_of(lg, d, Q.weapon_elements(a))
-	var want := XTianqiNoX6.scale_direct(a, d, floorf(raw * float(el.rate)))
+	var pass_q := XTianqiResist.mech_rate(lg, a, d, "qiling:attack")  # T889（D511）：按攻击算的器灵伤害过一次抗性
+	var want := XTianqiNoX6.scale_direct(a, d, floorf(raw * float(el.rate))) * pass_q
 	_check("1_gaze_unit", want < raw and _near(Q.base_value(a, d, raw, float(el.rate), false), want), [raw, want])
 	var k0: float = XTianqiBalance.data().combat_rules.base_damage
 	var amt: float = Q.base_value(a, d, raw, 1.0, false)
@@ -261,7 +262,7 @@ func _cap_and_overflow() -> void:
 	var none := {"rate": 1.0, "element": 0}
 	var cap := Q.hit_cap(a, d, Q.main_attack(a))
 	_check("3_cap_value", cap == floorf(XTianqiNoX6.scale_direct(a, d, floorf(maxf(a.atk, a.mat) * 3.0))) and cap > 0.0, cap)
-	_check("3_cap_attack", Q.settle(lg, a, d, Q.raw_attack(a, 375), {}, none, Q.item()) == cap \
+	_check("3_cap_attack", Q.settle(lg, a, d, Q.raw_attack(a, 375) / XTianqiResist.mech_rate(lg, a, d, "qiling:attack"), {}, none, Q.item()) == cap \
 		and Q.settle(lg, a, d, Q.raw_attack(a, 150), {}, none, Q.item()) < cap)
 	_check("3_cap_overflow", Q.settle(lg, a, d, 1e15, {"overflow": true}, none, Q.item()) == cap)
 	var caps := {"suiji": 320, "suihen": 650, "yishi": 300, "canguang": 300}

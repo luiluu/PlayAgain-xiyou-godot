@@ -57,6 +57,7 @@ func _expect(mode: String, v: float, e: XBattler) -> float:
 
 
 func _run() -> void:
+	XTianqiResist.ON = false  # T889：这条专项钉的是旧公式那一套（回退开关关着时要逐点一样）；新公式见 xiyou_t889_resist
 	var s := _state(true)
 	var a := _actor(s)
 	var e := XEnemy.new().setup(1, 3, 100.0)

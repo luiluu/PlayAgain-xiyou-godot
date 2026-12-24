@@ -1,0 +1,865 @@
+{
+ "_note": "T889 返工：启封档伤害只有物理、魔法、真实三种，不走 XDamage 自己扣血的最容易漏掉抗性。这里登记 modes/xiyou 下每个会让生命变少的函数（文件::函数，n＝里面几处）。kind 见 天启篇数据校验.py 的 HP_LOSS_KINDS；归「按面板」的函数里必须乘 XTianqiResist.mech_rate 或 strike_rate；mechs 是 damage_kinds.json 里对应的键（冒号结尾＝这一类）。新写一处没登记，检查.sh 会报。",
+ "sites": {
+  "battle/action_sequence.gd::_modify": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "seq:"
+   ]
+  },
+  "battle/battle_event_runner.gd::_change_enemy_hp": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "剧情事件直接改敌人生命"
+  },
+  "battle/battle_logic.gd::_apply": {
+   "kind": "正式结算",
+   "n": 1,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "battle/battle_logic.gd::_apply_effect": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "技能、道具的恢复效果；负的只有按生命上限比例的几招"
+  },
+  "battle/battle_logic.gd::_execute_hp_damage": {
+   "kind": "公共出口",
+   "n": 2,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "battle/battle_logic.gd::_execute_hp_damage_ledger": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "battle/battle_logic.gd::_life_steal": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "battle/battle_logic.gd::_lotus_strike": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "lotus:7303"
+   ]
+  },
+  "battle/battle_logic.gd::_regenerate": {
+   "kind": "按生命比例",
+   "n": 3,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "battle/battle_logic.gd::gain_hp": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "battle/battle_logic.gd::horseman_strike": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "battle/battle_logic.gd::pay_hp": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "battle/battle_logic.gd::qiling_strike": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "qiling:attack",
+    "qiling:overflow"
+   ]
+  },
+  "battle/battle_logic.gd::sequence_gain": {
+   "kind": "公共出口",
+   "n": 2,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "battle/smart_ai.gd::_followup_score": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "battle/smart_ai.gd::_tq_garou_next_serious": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::_lose_hp": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/alien_battle.gd::end_life": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::finish": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "alien:mirror"
+   ]
+  },
+  "core/alien_battle.gd::gain_hp_outside": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/alien_battle.gd::pay_hp": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/alien_battle.gd::route_gain": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/alien_battle.gd::route_life_gain": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/alien_battle.gd::set_life": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::setup_life": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::sync_pools": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::sync_possession": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::sync_relations": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/alien_battle.gd::tick_corrosion": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性",
+   "mechs": [
+    "alien:corrosion"
+   ]
+  },
+  "core/cat.gd::restore_trial": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/equipment.gd::clone": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/ext_dot.gd::_one": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "state:"
+   ]
+  },
+  "core/fest_road.gd::use_pause": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/flee_spirit.gd::_trigger_flee": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/flee_spirit.gd::check_after_step": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/flee_spirit.gd::intercept_death": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/flee_spirit.gd::start_battle": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/formula_execution.gd::_gain": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "skill:"
+   ]
+  },
+  "core/gojo.gd::after_hit": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/guyu.gd::protect": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/guyu.gd::regenerate": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/guyu.gd::root": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/heartsteel.gd::end_turn": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/liuying.gd::_pay_hp": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/liuying.gd::apply": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/liuying.gd::explode": {
+   "kind": "只在西游档",
+   "n": 1,
+   "why": "启封不走这一处"
+  },
+  "core/mira.gd::end_turn": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  },
+  "core/mira.gd::pay_hp": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/mv_event_core.gd::_change_resource": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "剧情事件直接改我方生命"
+  },
+  "core/nanoha.gd::post_damage": {
+   "kind": "从实扣折",
+   "n": 3,
+   "why": "同一下的数重复扣，已减过"
+  },
+  "core/pet_capture.gd::_vanish": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/power.gd::_cycle": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/power.gd::_expected": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/race.gd::_keep_ratio": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/race_battle.gd::_activate": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/race_battle.gd::settled_damage": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "race:poison",
+    "race:echo"
+   ]
+  },
+  "core/raven.gd::_direct": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  },
+  "core/resource_context.gd::_gain": {
+   "kind": "公共出口",
+   "n": 4,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/resource_context.gd::_refresh_base": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/resource_context.gd::_set_resource": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/resource_context.gd::gain": {
+   "kind": "公共出口",
+   "n": 2,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/resource_context.gd::set_resource": {
+   "kind": "公共出口",
+   "n": 2,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/resource_context.gd::silent_gain": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/rift_alien.gd::_kill": {
+   "kind": "只在西游档",
+   "n": 1,
+   "why": "启封不走这一处"
+  },
+  "core/rift_alien.gd::end_turn": {
+   "kind": "只在西游档",
+   "n": 2,
+   "why": "启封不走这一处"
+  },
+  "core/rimuru.gd::finish_action": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/state_effects.gd::_caocao_regenerate_106": {
+   "kind": "只在西游档",
+   "n": 1,
+   "why": "启封不走这一处"
+  },
+  "core/state_effects.gd::_erudition_establish_1450": {
+   "kind": "只在西游档",
+   "n": 1,
+   "why": "启封不走这一处"
+  },
+  "core/state_effects.gd::_gain": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "state:"
+   ]
+  },
+  "core/state_effects.gd::_gain_steps": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "状态脚本给持有者自己加减生命，状态在 damage_kinds.json 的 scripts 里登记"
+  },
+  "core/state_effects.gd::_phase_call": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "状态脚本把生命设成某个数（秒杀、清零），状态在 damage_kinds.json 的 scripts 里登记"
+  },
+  "core/state_effects.gd::_poison_tick": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "state:"
+   ]
+  },
+  "core/state_effects.gd::_revive": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/state_effects.gd::_tianhu_react_1341": {
+   "kind": "只在西游档",
+   "n": 1,
+   "why": "启封不走这一处"
+  },
+  "core/state_effects.gd::run_one": {
+   "kind": "按面板",
+   "n": 3,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "param:"
+   ]
+  },
+  "core/tianqi_alien_affix.gd::end_turn": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_brand.gd::burn": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/tianqi_brand.gd::strike": {
+   "kind": "正式结算",
+   "n": 1,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "core/tianqi_brand_realm.gd::after_hit": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_breaker_weapons.gd::_derived_attack_scaled": {
+   "kind": "正式结算",
+   "n": 1,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "core/tianqi_breaker_weapons.gd::_derived_fixed": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "breaker:fixed"
+   ]
+  },
+  "core/tianqi_breaker_weapons.gd::act_end": {
+   "kind": "从实扣折",
+   "n": 2,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "breaker:fixed"
+   ]
+  },
+  "core/tianqi_breaker_weapons.gd::after_apply": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "breaker:shield_bonus"
+   ]
+  },
+  "core/tianqi_breaker_weapons.gd::tick_dot": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "breaker:frostbite"
+   ]
+  },
+  "core/tianqi_death_alien.gd::_kill": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_death_alien.gd::end_turn": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "core/tianqi_death_alien.gd::hp_damage": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_element_effects.gd::tick_dot": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "element:burn"
+   ]
+  },
+  "core/tianqi_elements.gd::apply_space_erosion": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "element:space_erosion"
+   ]
+  },
+  "core/tianqi_famine_alien.gd::after_pay": {
+   "kind": "按生命比例",
+   "n": 2,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "core/tianqi_fukong_alien.gd::_settle_pending_heal": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_fukong_alien.gd::after_apply": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_fukong_alien.gd::begin": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/tianqi_fukong_alien.gd::finish": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/tianqi_fukong_red.gd::finish": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/tianqi_gojo_trial.gd::_restore": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_gojo_trial.gd::blocks_death": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_gojo_trial.gd::check_awaken": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_gojo_trial.gd::end_round": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性"
+  },
+  "core/tianqi_horsemen.gd::_check_kills": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_horsemen.gd::_devour": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性",
+   "mechs": [
+    "knight:hp_pct"
+   ]
+  },
+  "core/tianqi_horsemen.gd::_lose_hp": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/tianqi_horsemen.gd::_strike": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性"
+  },
+  "core/tianqi_horsemen.gd::_survive": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_horsemen.gd::end_turn": {
+   "kind": "按生命比例",
+   "n": 4,
+   "why": "按生命的百分比扣，不过抗性",
+   "mechs": [
+    "knight:hp_pct"
+   ]
+  },
+  "core/tianqi_horsemen.gd::lose_revive": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_miemiezi.gd::_finish_cast": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_miemiezi.gd::after_apply": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_orb_sets.gd::_apply_bonus_elem_damage": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "orb:bonus"
+   ]
+  },
+  "core/tianqi_plague_alien.gd::_poison_tick": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性",
+   "mechs": [
+    "plague:gland"
+   ]
+  },
+  "core/tianqi_qiling.gd::strike": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/tianqi_qiyin_dragon_run.gd::start_turn": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_qiyin_effects.gd::_lose_hp": {
+   "kind": "公共出口",
+   "n": 1,
+   "why": "只管扣，数由调用处算好；调用处各自登记"
+  },
+  "core/tianqi_qiyin_effects.gd::_star_fall": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "qiyin:star"
+   ]
+  },
+  "core/tianqi_qiyin_effects.gd::after_apply": {
+   "kind": "按面板",
+   "n": 4,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "qiyin:judgment",
+    "qiyin:execute"
+   ]
+  },
+  "core/tianqi_qiyin_effects.gd::begin_action": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/tianqi_qiyin_effects.gd::end_action": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "qiyin:overflow"
+   ]
+  },
+  "core/tianqi_qiyin_effects.gd::end_turn": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "qiyin:plague"
+   ]
+  },
+  "core/tianqi_qiyin_effects.gd::guard_share": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  },
+  "core/tianqi_qiyin_rule.gd::_lose": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "core/tianqi_rewards.gd::after_action": {
+   "kind": "正式结算",
+   "n": 2,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "core/tianqi_rewards.gd::doom_spared": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "core/tianqi_runeword_sigs.gd::_refresh_enemy_param": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_runeword_sigs.gd::turn_begin": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_skills.gd::_foe_drain": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "core/tianqi_skills.gd::_hp_equalize": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_skills.gd::_reflect": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "reflect"
+   ]
+  },
+  "core/tianqi_skills.gd::end_action": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "诛仙舍身剑·燃血放完自己降到 1 点（T881），自己付的代价，不过抗性"
+  },
+  "core/tianqi_suits.gd::_apply_chiyou_reflect": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "reflect"
+   ]
+  },
+  "core/tianqi_suits.gd::after_apply": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  },
+  "core/tianqi_trumpet.gd::turn_begin": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_war_alien.gd::_bomb": {
+   "kind": "按面板",
+   "n": 1,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "war:finale_bomb"
+   ]
+  },
+  "core/tianqi_weak_affix.gd::pay_extra": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/tianqi_weak_b2.gd::heal_once": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/tianqi_weak_b2a.gd::root_end": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "破伤风射线：伤口里攒的是炮火已经减过抗性的那两成，不再减一次"
+  },
+  "core/tianqi_weak_stock.gd::_overflow": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "加的是 TP"
+  },
+  "core/tianqi_weapon_rework.gd::splash": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "weapon:splash"
+   ]
+  },
+  "core/xiaoyao.gd::_resolve_batched": {
+   "kind": "正式结算",
+   "n": 1,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "core/xinmo_traits.gd::_niliu_wash": {
+   "kind": "按生命比例",
+   "n": 1,
+   "why": "按生命的百分比扣，不过抗性"
+  },
+  "core/xmas_gear_battle.gd::_deal_extra_damage": {
+   "kind": "正式结算",
+   "n": 2,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "core/xmas_gear_battle.gd::turn_begin": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/xmas_mount_battle.gd::turn_end": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/xmas_stocking_battle.gd::after_guard": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/xmas_tree_battle.gd::_kill_branch": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/xstate.gd::from_dict": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/yomi_jingliu.gd::_pay_blood": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/yomi_jingliu.gd::tq_end_turn": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/yunshang.gd::derived": {
+   "kind": "正式结算",
+   "n": 1,
+   "why": "XDamage 算完（抗性在里面）再扣"
+  },
+  "core/yunshang.gd::end_ghost": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "出手的人（或队友）自己付的血"
+  },
+  "core/yunshang.gd::end_turn": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  },
+  "core/yunshang.gd::finish": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/yunshang.gd::ghost_death": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
+  },
+  "core/yunshang.gd::hp_damage": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  },
+  "core/yunshang.gd::settle_debt": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折"
+  }
+ }
+}

@@ -96,11 +96,12 @@ static func r_tier(f: int, offset: int) -> int:
 	return clampi(r_floor(f) + offset, int(c[0]), int(c[1]))
 
 
-## 防 ＝ A × (100 − r_t) ÷ r_t，先算（不取整）→ 乘形状 → 最后取整一次（2.7）
-static func defense(a_ref: float, r_t: int, shape := 100) -> int:
+## 防 ＝ 本层基准 × (100 − r_t) ÷ r_t，先算（不取整）→ 乘形状 → 最后取整一次（2.7）。
+## T889（D508）：防御只看抗性，基准读游戏里那张表（XTianqiResist），不再用参考队的攻击
+static func defense(f: int, r_t: int, shape := 100) -> int:
 	if r_t <= 0:
 		return 0
-	return roundi(a_ref * float(100 - r_t) / float(r_t) * float(shape) / 100.0)
+	return roundi(XTianqiResist.resist_for(float(r_t), XTianqiResist.base_of(f)) * float(shape) / 100.0)
 
 
 static func seg_index(f: int) -> int:
@@ -285,16 +286,15 @@ static func max_hp_of(pool: int, dur: float, k_prop := 0.0) -> Dictionary:
 ## 轨迹 traj（固定，和 x 无关）：
 ##   turns: 目标回合 N；phi_atk: 物攻占比%（魔攻 100−phi）；A: 主攻参照（x_hi 起点）；focus_idx: 集火／爆发参照目标
 ##   team: [{mhp, def, mdf, take_phys, take_mag, take_certain, hit}]（参考队逐人，整数%）
-##   addon: {atk%, mat%}（每命中一段附加的真伤，随 x 线性；8111 轮回困难＝{100,100}），没有给 {}
+##   addon: {atk%, mat%}（每命中一段附加的攻击、魔攻，各过各的抗性，随 x 线性；8111 轮回困难＝{100,100}），没有给 {}
 ##   addon_w: [第 t 回合附伤已上身概率]（R2：按施放附伤招的真实回合入账，1−Π(1−p)；缺＝全程已上身，手搭轨迹照旧）
 ##   skills: {键: {power(每选中整招%), stat("atk"/"mat"), hit("phys"/"mag"/"certain"/"true"), segments, focus(bool), conc(集中点名次数)}}
 ##   uses: [{skill, per_turn: [每回合期望施放次数（长 N）], sel: [每次施放各人期望被选中次数], mult: [每回合成长倍率%（可缺，缺＝100）]}]
 
-static func pass_rate(a: float, d: float) -> float:
-	var fl := float(rule("pass_floor_pct", 5)) / 100.0
-	if a + d <= 0.0:
-		return fl
-	return maxf(fl, a / (a + d))
+## 敌人打我方一个人的通过率：直接用游戏里的公式（T889），只看那个人的抗性和层数，保底也照它的。
+## 不含开场的出伤找平（XTianqiResist.FOE_LEVEL）：那是给没调过的怪用的，照这张表铺过数的怪要关掉找平
+static func pass_rate(d: float, f: int) -> float:
+	return XTianqiResist.pass_rate(d, XTianqiResist.base_of(f))
 
 
 static func stats_of(x: int, phi_atk: int) -> Dictionary:
@@ -309,11 +309,13 @@ static func _addon_w(traj: Dictionary, t: int) -> float:
 	return float(w[t]) if t < w.size() else (float(w[-1]) if not w.is_empty() else 1.0)
 
 
-static func _addon(traj: Dictionary, st: Dictionary, t := -1) -> float:
+## T889 返工（D511⑥）：附伤的攻击、魔攻两份各过各的抗性，和结算（damage_kinds.json 的 param:atk／param:mat）一致
+static func _addon(traj: Dictionary, st: Dictionary, t := -1, tgt := {}) -> float:
 	var ad: Dictionary = traj.get("addon", {})
 	if ad.is_empty():
 		return 0.0
-	return (float(st.atk) * float(ad.get("atk", 0)) / 100.0 + float(st.mat) * float(ad.get("mat", 0)) / 100.0) * _addon_w(traj, t)
+	var f := int(traj.get("floor", 1))
+	return (float(st.atk) * float(ad.get("atk", 0)) / 100.0 * pass_rate(float(tgt.get("def", 0)), f) + float(st.mat) * float(ad.get("mat", 0)) / 100.0 * pass_rate(float(tgt.get("mdf", 0)), f)) * _addon_w(traj, t)
 
 
 ## 某招最早施放的回合（0 起）；没施放返回 -1。附伤上身概率不降，最早回合就是附伤最少的一次
@@ -337,7 +339,11 @@ static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary
 	var st := stats_of(x, int(traj.get("phi_atk", 50)))
 	var stat_name := str(sk.get("stat", "atk"))
 	var hit := str(sk.get("hit", "phys"))
-	var take := float(tgt.get({"phys": "take_phys", "mag": "take_mag", "certain": "take_certain"}.get(hit, "take_certain"), 100)) / 100.0
+	# T889（D511）：抗性和承伤率都按这招归的类型取（res：physical／magical／mixed／true），必中只管躲不掉；没给 res 的手搭轨迹按命中、再按主属性
+	var res := str(sk.get("res", "true" if hit == "true" else ("mixed" if stat_name == "atk_mat" else str({"phys": "physical", "mag": "magical"}.get(hit, "magical" if stat_name == "mat" else "physical")))))
+	var f := int(traj.get("floor", 1))
+	var tp := float(tgt.get("take_phys", 100)) / 100.0
+	var tm := float(tgt.get("take_mag", 100)) / 100.0
 	var power := float(power_override if power_override >= 0 else int(sk.get("power", 0)))
 	var hitp := float(tgt.get("hit", 100)) / 100.0
 	var main := 0.0
@@ -345,15 +351,17 @@ static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary
 		var phi := float(traj.get("phi_atk", 50)) / 100.0
 		var a1 := float(st.get("atk", 0))
 		var a2 := float(st.get("mat", 0))
-		var pr1 := 1.0 if hit == "true" else pass_rate(a1, float(tgt.get("def", 0)))
-		var pr2 := 1.0 if hit == "true" else pass_rate(a2, float(tgt.get("mdf", 0)))
-		main = power / 100.0 * (phi * a1 * pr1 + (1.0 - phi) * a2 * pr2) * take
+		var k1 := "mdf" if res == "magical" else "def"
+		var k2 := "def" if res == "physical" else "mdf"
+		var pr1 := 1.0 if res == "true" else pass_rate(float(tgt.get(k1, 0)), f) * ((tm if hit == "mag" else tp) if res == "mixed" else (tm if res == "magical" else tp))
+		var pr2 := 1.0 if res == "true" else pass_rate(float(tgt.get(k2, 0)), f) * ((tp if hit == "phys" else tm) if res == "mixed" else (tm if res == "magical" else tp))
+		main = power / 100.0 * (phi * a1 * pr1 + (1.0 - phi) * a2 * pr2)
 	else:
 		var a := float(st.get(stat_name, 0))
-		var dkey := "mdf" if stat_name == "mat" else "def"
-		var pr := 1.0 if hit == "true" else pass_rate(a, float(tgt.get(dkey, 0)))
-		main = power / 100.0 * a * pr * take
-	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t)) * hitp
+		var mag := res == "magical" or (res == "mixed" and stat_name == "mat")
+		var pr := 1.0 if res == "true" else pass_rate(float(tgt.get("mdf" if mag else "def", 0)), f) * (tm if mag else tp)
+		main = power / 100.0 * a * pr
+	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t, tgt)) * hitp
 
 
 static func _mult(u: Dictionary, t: int) -> float:
@@ -1152,14 +1160,13 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 			row.flags.append(fl)
 			pend.append({"idx": i, "what": fl})
 		var r_t := r_tier(f, int(tdef.get("pass_offset", 0)))
-		var a_ref: Dictionary = base.get("A", {})
 		var sh: Dictionary = shapes.get(str(row.id), {})
 		# 魔法（2.7）：不进预算、给足＝max(现值, 轨迹期望耗蓝)，状态待判
 		var mmp_new := maxi(int(row.old.mmp), ceili(float(tb.get("mp_need", 0.0)) - 1e-9))
 		row["new"] = {
 			"mhp": mh.mhp, "mmp": mmp_new, "atk": res.get("atk", null), "mat": res.get("mat", null),
-			"def": defense(float(a_ref.get("atk", 0)), r_t, int(sh.get("def", 100))),
-			"mdf": defense(float(a_ref.get("mat", 0)), r_t, int(sh.get("mdf", 100))),
+			"def": defense(f, r_t, int(sh.get("def", 100))),
+			"mdf": defense(f, r_t, int(sh.get("mdf", 100))),
 			"agi": roundi(float(base.get("S", 0)) * float(sh.get("speed", 100)) / 100.0),
 			"luk": roundi(float(base.get("L", 0))),
 		}
@@ -1541,7 +1548,7 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			best = float(team[i].mhp)
 			focus_idx = i
 	var nt := team.size()
-	var traj := {"turns": n, "team": team, "focus_idx": focus_idx, "A": maxi(int(base.get("A", {}).get("atk", 1)), int(base.get("A", {}).get("mat", 1))), "addon": {}, "skills": {}, "uses": []}
+	var traj := {"turns": n, "floor": f, "team": team, "focus_idx": focus_idx, "A": maxi(int(base.get("A", {}).get("atk", 1)), int(base.get("A", {}).get("mat", 1))), "addon": {}, "skills": {}, "uses": []}
 	var lin := {"dr": [], "pool_add": []}
 	var casts := {}   # 招号 → per_turn
 	var mech_items: Array = []
@@ -1950,7 +1957,8 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			flags.append("招 %d 主属性 %s 不是攻／魔攻，按攻" % [sid, stat])
 			stat = "atk"
 		var seg = row.get("segments", {}).get("count", null)
-		traj.skills[k] = {"power": power, "stat": stat, "hit": ["certain", "phys", "mag"][clampi(hit_type, 0, 2)], "segments": int(seg) if seg != null else 1, "focus": focus, "conc": conc}
+		var res_t := XTianqiResist.type_of(sk_rec)
+		traj.skills[k] = {"power": power, "stat": stat, "res": res_t if res_t != "" else ("magical" if stat == "mat" else "physical"), "hit": ["certain", "phys", "mag"][clampi(hit_type, 0, 2)], "segments": int(seg) if seg != null else 1, "focus": focus, "conc": conc}
 		if seg == null:
 			flags.append("招 %d 段数按原序列未定，按 1 段" % sid)
 		var use_row := {"skill": k, "per_turn": pt, "sel": sel}
