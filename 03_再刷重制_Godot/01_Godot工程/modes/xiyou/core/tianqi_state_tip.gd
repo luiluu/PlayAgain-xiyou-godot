@@ -23,6 +23,14 @@ const COL_DEBUFF := Color("#e5887e")
 const COL_BUFF := Color("#7ec8a0")
 const COL_PERM := Color("#e5c882")
 
+## P3-1：面板沿用的别名 → 真实状态 ID（只在状态本身有实读说明时生效，不写死数值）
+const _STATE_ALIASES := {
+	"佛灯照耀": 47,
+	"紫罗兰之力": 119,
+	"超越": 195,
+	"留步画饼": 848,
+}
+
 static var _idx_built := false
 static var _idx_stamp := -1
 static var _name_to_id := {}     # state_name -> int state_id
@@ -123,55 +131,111 @@ static func extract_hints(obj: Dictionary) -> Array:
 	if note != "":
 		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|RecPushState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
 			add_id.call(int(m.get_string(1)))
+		for m2 in _rx("(?i)addState\\(\\s*(\\d+)\\s*\\)").search_all(note):
+			add_id.call(int(m2.get_string(1)))
+	var sid := int(obj.get("id", 0))
+	if sid > 0 and obj.has("stypeId"):
+		var sp := XTianqiSkills.spec(sid)
+		for st_id in sp.get("self_states", []):
+			add_id.call(int(st_id))
 	return out
 
 
-## 状态显示色（异常暖红、增益青绿、常驻暖金）
-static func state_color(state_id: int) -> Color:
-	var st := XDB.rec("States", state_id)
-	if st.is_empty():
-		return COL_PERM
-	match XSideStatus.state_kind(st, false):
-		"异常":
-			return COL_DEBUFF
-		"增益":
-			return COL_BUFF
-		_:
-			return COL_PERM
+## 状态族名归一（去掉末尾罗马数字／级别尾号，并归一 灼烧＝灼伤，供 P2-1 本招同族优先匹配）
+static func _state_family(nm: String) -> String:
+	var s := nm.strip_edges()
+	s = _rx("(?:MAX|EX|VIII|VII|VI|IV|III|II|IX|I|V|X|\\d+)$").sub(s, "").strip_edges()
+	s = s.replace("灼烧", "灼伤")
+	return s
 
 
-## 扫描文本中的可点击状态名，返回不重叠的 [{start, end, state_id, name, color}]（按 start 升序）
+## 从状态词紧随其后的同行片段中提取本招写明的回合数（如「停滞　3 回合」「碎甲（…3回合）」），供 P2-2 优先展示本招回合
+static func _extract_inline_turns(text: String, end_pos: int) -> String:
+	var tail := text.substr(end_pos)
+	var nl := tail.find("\n")
+	if nl >= 0:
+		tail = tail.left(nl)
+	# 1. 标准同行「[　][几率%][　]N 回合」
+	var m1 := _rx("^[」』）)\\s　]*(?:\\d+(?:\\.\\d+)?%[\\s　]+)?(\\d+(?:[~～\\-]\\d+)?)\\s*回合").search(tail)
+	if m1 != null:
+		return "%s 回合" % m1.get_string(1)
+	# 2. 括号内「（……[持续]N回合）」
+	var m2 := _rx("^[」』\\s　]*[（(][^）)]*?(?:持续)?\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合[^）)]*[）)]").search(tail)
+	if m2 != null:
+		return "%s 回合" % m2.get_string(1)
+	return ""
+
+
+## 扫描文本中的可点击状态名，返回不重叠的 [{start, end, state_id, name, color, turns_override}]（按 start 升序）
+## P2-1：先在本招 hints 中按精确名 → 去等级尾号基名／灼烧＝灼伤匹配；本招有同族状态时绝不走全局同名兜底。
 static func find_spans(text: String, hints: Array = []) -> Array:
 	if text.length() < 2 or not on():
 		return []
 	_ensure_index()
-	# 候选名单：先放当前对象 hints 里的明确状态名（按长优先），再放全局索引名
-	var cands := []   # [[name, state_id]]
+	# 1. 优先收集当前对象 hints 里的明确状态名、去尾号基名与灼烧/灼伤等价名
+	var cands := []   # [[match_name, state_id, is_hint]]
 	var seen_nm := {}
-	var hint_pairs := []
+	var hint_families := {}
+	var hint_exact := []
+	var hint_base := []
 	for hid in hints:
-		var st := XDB.rec("States", int(hid))
+		var id := int(hid)
+		var st := XDB.rec("States", id)
 		var nm := str(st.get("name", "")).strip_edges()
-		if nm.length() >= 2 and not seen_nm.has(nm) and not nm.is_valid_int() and effect_text(st) != "":
+		if nm.length() < 2 or nm.is_valid_int() or effect_text(st) == "":
+			continue
+		var fam := _state_family(nm)
+		if fam.length() >= 2:
+			hint_families[fam] = true
+		if not seen_nm.has(nm):
 			seen_nm[nm] = true
-			hint_pairs.append([nm, int(hid)])
-	hint_pairs.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
-	cands.append_array(hint_pairs)
-	# 若文本较短或命中全局状态名，补扫全局状态表
+			hint_exact.append([nm, id, true])
+		# P2-1：同时登记去等级尾号基名与「灼伤→灼烧」别名，确保「碎甲」「冰冷」「灼烧」命中本招的「碎甲I」「冰冷II」「灼伤III」
+		var stripped := _rx("(?:MAX|EX|VIII|VII|VI|IV|III|II|IX|I|V|X|\\d+)$").sub(nm, "").strip_edges()
+		if stripped.length() >= 2 and stripped != nm and not _STOP_NAMES.has(stripped) and not seen_nm.has(stripped):
+			seen_nm[stripped] = true
+			hint_base.append([stripped, id, true])
+		if stripped.contains("灼伤"):
+			var burn_alias := stripped.replace("灼伤", "灼烧")
+			if burn_alias.length() >= 2 and not seen_nm.has(burn_alias):
+				seen_nm[burn_alias] = true
+				hint_base.append([burn_alias, id, true])
+	# P3-1：登记面板别名（优先匹配本招 hints 里的对应状态，也支持文本中出现别名）
+	for alias_nm in _STATE_ALIASES:
+		var aid := int(_STATE_ALIASES[alias_nm])
+		if not seen_nm.has(alias_nm) and text.contains(alias_nm):
+			var st_a := XDB.rec("States", aid)
+			if not st_a.is_empty() and effect_text(st_a) != "":
+				seen_nm[alias_nm] = true
+				var is_h := hints.has(aid)
+				hint_exact.append([alias_nm, aid, is_h])
+				var fam_a := _state_family(str(st_a.get("name", "")))
+				if is_h and fam_a.length() >= 2:
+					hint_families[fam_a] = true
+	hint_exact.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
+	hint_base.sort_custom(func(a, b): return str(a[0]).length() > str(b[0]).length())
+	cands.append_array(hint_exact)
+	cands.append_array(hint_base)
+	# 2. 补扫全局状态表（P2-1：若本招已有同族状态，绝不许用全局同名覆盖）
 	for nm in _sorted_names:
 		var s := str(nm)
-		if not seen_nm.has(s) and text.contains(s):
-			seen_nm[s] = true
-			cands.append([s, int(_name_to_id[s])])
+		if seen_nm.has(s) or not text.contains(s):
+			continue
+		var gfam := _state_family(s)
+		if gfam != "" and hint_families.has(gfam):
+			continue
+		seen_nm[s] = true
+		cands.append([s, int(_name_to_id[s]), false])
 	if cands.is_empty():
 		return []
-	# 贪心占位：长名／提示名优先，不重叠
+	# 贪心占位：本招状态／长名优先，不重叠
 	var used := PackedByteArray()
 	used.resize(text.length())
 	var hits := []
 	for pair in cands:
 		var nm := str(pair[0])
 		var st_id := int(pair[1])
+		var is_hint := bool(pair[2])
 		var nlen := nm.length()
 		var pos := 0
 		while pos <= text.length() - nlen:
@@ -187,11 +251,18 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 			if conflict:
 				continue
 			# 避免把更长词的一部分误标（如「暴怒肘击」里误标「暴怒」；若在 hints 中或前后是边界则放行）
-			if not hints.has(st_id) and not _is_name_boundary(text, idx, idx + nlen):
+			if not is_hint and not _is_name_boundary(text, idx, idx + nlen):
 				continue
 			for k in range(idx, idx + nlen):
 				used[k] = 1
-			hits.append({"start": idx, "end": idx + nlen, "state_id": st_id, "name": nm, "color": state_color(st_id)})
+			hits.append({
+				"start": idx,
+				"end": idx + nlen,
+				"state_id": st_id,
+				"name": nm,
+				"color": state_color(st_id),
+				"turns_override": _extract_inline_turns(text, idx + nlen),
+			})
 	hits.sort_custom(func(a, b): return int(a.start) < int(b.start))
 	return hits
 
@@ -274,15 +345,16 @@ static func effect_text(st: Dictionary) -> String:
 			else:
 				var rv := m.get_string(2)
 				parts.append("%s %s" % [pname, rv])
-	# 3c. <DoT Formula: ...>（启封按 abs_rescale.json 实读）
+	# 3c. <DoT Formula: ...>（启封按 abs_rescale.json 实读；P3-5 不写「系数」）
 	var m_dot := _rx("(?i)<DoT Formula:\\s*([^>]+)>").search(note)
 	if m_dot != null:
 		var dot_e := XTianqiBase.abs_entry("state_dot", id)
 		var expr := m_dot.get_string(1).strip_edges()
 		if not dot_e.is_empty() and str(dot_e.get("new", {}).get("mode", "")) != "raw":
 			var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
-			if dot_e.get("new", {}).has("base") and expr.contains("a.mat"):
-				parts.append("每回合受到生命上限 %d%% ＋ 魔攻系数持续伤害" % pct)
+			var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
+			if dot_e.get("new", {}).has("base") and m_mat != null:
+				parts.append("每回合受到生命上限 %d%% ＋ 魔攻 ×%s 持续伤害" % [pct, m_mat.get_string(1)])
 			elif pct > 0:
 				parts.append("每回合受到生命上限 %d%% 持续伤害" % pct)
 		else:
@@ -291,9 +363,22 @@ static func effect_text(st: Dictionary) -> String:
 	var m_reg := _rx("(?i)<Regen Formula:\\s*([^>]+)>").search(note)
 	if m_reg != null:
 		parts.append("每回合回复 %s 生命" % _humanize_formula(m_reg.get_string(1).strip_edges()))
-	# 3e. 常见 Custom Confirm/React 百分比
-	if parts.is_empty() and note.contains("Custom Confirm Effect") and note.contains("1.13"):
-		parts.append("造成伤害 +13%，受到生命伤害 −26%")
+	# 3e. P3-5：实读 Custom Confirm / Custom React 里的真实百分比乘数，绝不手写数值
+	if parts.is_empty():
+		var m_cf := _rx("(?is)<Custom Confirm Effect>(.*?)</Custom Confirm Effect>").search(note)
+		if m_cf != null:
+			var mm := _rx("value\\s*(?:\\*=|=\\s*Math\\.(?:ceil|floor|round)\\(\\s*value\\s*\\*)\\s*(\\d+(?:\\.\\d+)?)").search(m_cf.get_string(1))
+			if mm != null:
+				var dp := int(roundf((float(mm.get_string(1)) - 1.0) * 100.0))
+				if dp != 0:
+					parts.append("造成伤害 %s%d%%" % ["+" if dp > 0 else "−", absi(dp)])
+		var m_rc := _rx("(?is)<Custom React Effect>(.*?)</Custom React Effect>").search(note)
+		if m_rc != null:
+			var mr := _rx("value\\s*\\*=\\s*1\\s*-\\s*(\\d+(?:\\.\\d+)?)").search(m_rc.get_string(1))
+			if mr != null:
+				var rp := int(roundf(float(mr.get_string(1)) * 100.0))
+				if rp > 0:
+					parts.append("受到生命伤害 −%d%%" % rp)
 	return _clean_state_text("；".join(PackedStringArray(parts)))
 
 
@@ -366,8 +451,8 @@ static func cleanse_text(st: Dictionary) -> String:
 	return ""
 
 
-## 构造弹出状态说明卡的完整只读数据（没有的项不写，复用队伍状态页数据源）
-static func popup_data(state_id: int) -> Dictionary:
+## 构造弹出状态说明卡的完整只读数据（没有的项不写，复用队伍状态页数据源；P2-2 优先展示本招写明的回合数）
+static func popup_data(state_id: int, turns_override := "") -> Dictionary:
 	var st := XDB.rec("States", state_id)
 	if st.is_empty():
 		return {}
@@ -379,7 +464,7 @@ static func popup_data(state_id: int) -> Dictionary:
 	var icon_idx := int(st.get("iconIndex", 0))
 	var kv := []
 	var eff := effect_text(st)
-	var trn := turns_text(st)
+	var trn := turns_override.strip_edges() if turns_override.strip_edges() != "" else turns_text(st)
 	if trn != "":
 		kv.append({"label": "回合", "text": trn, "color": XUiSkin.TEXT})
 	var stk := stack_text(st)

@@ -837,6 +837,30 @@ func _check_review_fixes(s: XState) -> void:
 	pcard.queue_free()
 	await _frames(1)
 	_check("review_p3_5_phone_longest_tag_wraps", tag_h >= 46.0, {"tag_h": tag_h})
+	# P2-1 / P2-2 / P3-1 / P3-5(增量核查)：本招同族优先匹配、本招回合优先、别名可点、状态实读无停用词「系数」
+	var h103 := XTianqiStateTip.extract_hints(XDB.rec("Skills", 103))
+	var sp103 := XTianqiStateTip.find_spans("碎甲　3 回合", h103)
+	var h315 := XTianqiStateTip.extract_hints(XDB.rec("Skills", 315))
+	var sp315 := XTianqiStateTip.find_spans("冰冷", h315)
+	var h731 := XTianqiStateTip.extract_hints(XDB.rec("Skills", 731))
+	var sp731 := XTianqiStateTip.find_spans("灼烧　2 回合", h731)
+	var h675 := XTianqiStateTip.extract_hints(XDB.rec("Skills", 675))
+	var sp675 := XTianqiStateTip.find_spans("停滞　3 回合", h675)
+	var pd675 := XTianqiStateTip.popup_data(int(sp675[0].state_id), str(sp675[0].turns_override)) if not sp675.is_empty() else {}
+	var alias_ok := true
+	for pair in [[561, "佛灯照耀", 47], [1179, "紫罗兰之力", 119], [2095, "超越", 195], [4825, "留步画饼", 848]]:
+		var sp_a := XTianqiStateTip.find_spans(pair[1], XTianqiStateTip.extract_hints(XDB.rec("Skills", pair[0])))
+		if sp_a.is_empty() or int(sp_a[0].state_id) != int(pair[2]):
+			alias_ok = false
+	var eff643 := XTianqiStateTip.effect_text(XDB.rec("States", 643))
+	var eff1311 := XTianqiStateTip.effect_text(XDB.rec("States", 1311))
+	_check("review_inc_state_tip_fixes",
+		not sp103.is_empty() and int(sp103[0].state_id) == 12 and str(sp103[0].turns_override) == "3 回合"
+		and not sp315.is_empty() and int(sp315[0].state_id) == 23
+		and not sp731.is_empty() and int(sp731[0].state_id) == 19
+		and not pd675.is_empty() and (pd675.kv_rows as Array).any(func(k): return str(k.label) == "回合" and str(k.text) == "3 回合")
+		and alias_ok and not eff643.contains("系数") and eff1311.contains("+13%") and eff1311.contains("26%"),
+		{"sp103": sp103, "sp315": sp315, "sp731": sp731, "pd675": pd675, "alias_ok": alias_ok, "eff643": eff643, "eff1311": eff1311})
 
 
 ## Kyo 12-24 状态点击弹窗专项：数据实读一致、≥44px 热区、安全区防遮挡、切换与关闭、键盘焦点、战斗中不误放技能、不套娃

@@ -215,7 +215,7 @@ func _gui_input(event: InputEvent) -> void:
 				host.position = body.position
 				host.size = body.size
 				host.visible = true
-				host.open_state_popup(int(best.state_id), best.rect, false)
+				host.open_state_popup(int(best.state_id), best.rect, false, str(best.get("turns_override", "")))
 				XSound.system(0)
 				accept_event()
 				return
@@ -433,7 +433,7 @@ func _draw_body() -> void:
 							var pre_w := font.get_string_size(text.substr(rg.x, s0 - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if s0 > rg.x else 0.0
 							var seg_w := font.get_string_size(text.substr(s0, e0 - s0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 							var hh := maxf(lh + 8.0, XSkinCard.STATE_HIT_MIN_H)
-							_state_hits.append({"rect": Rect2(pre_w, y, seg_w, lh), "hit_rect": Rect2(pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name)})
+							_state_hits.append({"rect": Rect2(pre_w, y, seg_w, lh), "hit_rect": Rect2(pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
 							var scol: Color = sp.color
 							var dx := pre_w
 							while dx < pre_w + seg_w - 0.5:

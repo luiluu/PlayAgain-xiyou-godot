@@ -279,14 +279,14 @@ func step_state_focus(dir: int) -> void:
 		_sheet.queue_redraw()
 
 
-## 打开状态说明小弹窗（复用队伍状态页数据源，定位不盖住点击行、不出视口安全区，不做套娃）
-func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false) -> bool:
+## 打开状态说明小弹窗（复用队伍状态页数据源，定位不盖住点击行、不出视口安全区，不做套娃；P2-2 透传本招回合）
+func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false, turns_override := "") -> bool:
 	if state_id <= 0 or not XTianqiStateTip.on():
 		return false
 	if _open_state_id == state_id and _state_popup != null and _state_popup.visible:
 		close_state_popup()
 		return false
-	var data := XTianqiStateTip.popup_data(state_id)
+	var data := XTianqiStateTip.popup_data(state_id, turns_override)
 	if data.is_empty():
 		return false
 	_open_state_id = state_id
@@ -342,7 +342,7 @@ func _state_backdrop_input(event: InputEvent) -> void:
 				var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
 				var hit := _pick_state_hit(state_hits(), lp)
 				if not hit.is_empty():
-					open_state_popup(int(hit.state_id), hit.rect, expanded)
+					open_state_popup(int(hit.state_id), hit.rect, expanded, str(hit.get("turns_override", "")))
 				else:
 					close_state_popup()
 					_popup_swallow_mouse_up = true
@@ -361,7 +361,7 @@ func _state_backdrop_input(event: InputEvent) -> void:
 			var lp2: Vector2 = host2.get_global_transform().affine_inverse() * gp2
 			var hit2 := _pick_state_hit(state_hits(), lp2)
 			if not hit2.is_empty():
-				open_state_popup(int(hit2.state_id), hit2.rect, expanded)
+				open_state_popup(int(hit2.state_id), hit2.rect, expanded, str(hit2.get("turns_override", "")))
 			else:
 				close_state_popup()
 				_popup_swallow_mouse_up = true
@@ -601,7 +601,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_accept", true):
 			if not event.is_echo():
 				var h: Dictionary = hits[clampi(_state_focus, 0, hits.size() - 1)]
-				open_state_popup(int(h.state_id), h.rect, expanded)
+				open_state_popup(int(h.state_id), h.rect, expanded, str(h.get("turns_override", "")))
 				_popup_hold_actions["ui_accept"] = true
 				XSound.system(0)
 			XKeyMap.handled(self)
@@ -673,7 +673,7 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		var st_hit := _pick_state_hit(_state_hits, event.position)
 		if not st_hit.is_empty():
-			open_state_popup(int(st_hit.state_id), st_hit.rect, false)
+			open_state_popup(int(st_hit.state_id), st_hit.rect, false, str(st_hit.get("turns_override", "")))
 			XSound.system(0)
 			accept_event()
 			return
@@ -706,7 +706,7 @@ func _sheet_input(event: InputEvent) -> void:
 				else:
 					var sh_hit := _pick_state_hit(_sheet_state_hits, mb.position)
 					if not sh_hit.is_empty():
-						open_state_popup(int(sh_hit.state_id), sh_hit.rect, true)
+						open_state_popup(int(sh_hit.state_id), sh_hit.rect, true, str(sh_hit.get("turns_override", "")))
 						XSound.system(0)
 					elif _open_state_id > 0:
 						close_state_popup()
@@ -1165,7 +1165,7 @@ func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0
 		var hit_h := maxf(lh + 8.0, STATE_HIT_MIN_H)
 		var hit_rect := Rect2(sx - 6.0, row_y + (lh - hit_h) / 2.0, seg_w + 12.0, hit_h)
 		var hit_idx := bucket.size()
-		bucket.append({"rect": rect, "hit_rect": hit_rect, "state_id": int(sp.state_id), "name": str(sp.name)})
+		bucket.append({"rect": rect, "hit_rect": hit_rect, "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
 		var col: Color = sp.color
 		var is_open := _open_state_id == int(sp.state_id)
 		var is_foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == hit_idx
