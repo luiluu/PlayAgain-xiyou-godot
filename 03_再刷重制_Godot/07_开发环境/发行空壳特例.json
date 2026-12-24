@@ -192,6 +192,7 @@
     "XTianqiJinran.tier_name": "人物图鉴先过 XTianqiJinran.on，发行空壳里恒关，不取本命品阶名",
     "XTianqiDrop.party_mult_text": "T830-C5：只在 XStatusPage.drop_rate_text 里 XTianqiDrop.bonus_on(s) 为真时才调；空壳 bonus_on 恒 false，走不到，西游档照原来的连乘写法",
     "XTianqiBrand.cost_names": "T121：只在 guide.detail_rows 的天启篇分支（_tianqi_status_on 为真）且 XTianqiBrand.status_rows 非空时调；发行里天启篇关着、status_rows 空壳返回 []，走不到；即便走到，空表只显示「无」",
+    "XTianqiBrandText.cost_lines": "T904：只在 guide.detail_rows 的天启篇分支、XTianqiBrand.status_rows 非空时调；发行里天启篇关着走不到，空数组只是不加说明行",
     "XTianqiNature.line_of": "T482：只给图鉴、状态页画「角色属性」一行用；真脚本在西游档本身也返回 \"\"（ui_on 为假），空壳返回 \"\" 与它一致，界面见空串就不画",
     "XTianqiNature.split_line": "T482 返修 R2：只在 line_of／line_of_actor_id 返回非空串（天启篇）时才调去拆标签和值；空壳这两个恒返回 \"\"，调用处先判 != \"\"，走不到",
     "XTianqiElementEffects.skip_log": "T482：只在 take_skip 返回非空时才调（战斗逻辑 elem_skip != \"\" 分支）；空壳 take_skip 恒返回 \"\"，走不到",

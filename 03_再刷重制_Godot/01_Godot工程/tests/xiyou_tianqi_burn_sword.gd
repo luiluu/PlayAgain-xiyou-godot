@@ -9,7 +9,7 @@ const STATE := 2720
 func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
-	for f in [_cast_once, _taken, _ai, _card_text, _xiyou]:
+	for f in [_cast_once, _taken, _once_only, _ai, _card_text, _xiyou]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -70,6 +70,42 @@ func _taken() -> void:
 	a.remove_state(STATE)
 
 
+## 合批 1224d：T881 和 T899 各写过一份「受伤 +50%」，叠起来是 2.25 倍，git 不报冲突。真放一次再让敌人真打三种命中，
+## 每次都和去掉状态、同一随机种子的那一下比；谁再从别的层加一份就会红
+func _once_only() -> void:
+	var p := _stage()
+	var a: XActor = p[1]
+	var lg: XBattleLogic = p[2]
+	var e: XEnemy = lg.enemies[0]
+	lg.act(a, XDB.rec("Skills", SKILL), e)
+	for i in [2, 4]:
+		e.add_param(i, a.mhp * 0.04)  # 敌人攻击太小看不出倍率
+	_check("once.cast", a.hp == 1.0 and a.state_ids.has(STATE), a.hp)
+	for hit in [[1, "physical"], [2, "magical"], [0, "certain"]]:
+		var sk := XDB.rec("Skills", 1).duplicate(true)
+		sk.id = 99901
+		sk.hitType = hit[0]
+		sk.successRate = 100
+		sk.damage.variance = 0
+		sk.damage.critical = false
+		var lost := []
+		for on in [true, false]:
+			if on and not a.state_ids.has(STATE):
+				a.add_state(STATE)
+			elif not on:
+				a.remove_state(STATE)
+			a.hp = a.mhp
+			var r: Dictionary = lg.apply(e, sk, a)
+			lost.append(float(a.mhp) - a.hp)
+			if not on:
+				_check("once.%s" % hit[1], lost[1] > 100.0 and absf(lost[0] / lost[1] - 1.5) < 0.01, [lost, r.get("hp")])
+	var layers := []
+	for k in XTianqiSkills.data().tune:
+		if (XTianqiSkills.data().tune[k].get("states", {}) as Dictionary).has(str(STATE)):
+			layers.append(k)
+	_check("once.no_other_layer", layers.is_empty(), layers)
+
+
 func _ai() -> void:
 	var p := _stage()
 	var a: XActor = p[1]
@@ -87,8 +123,8 @@ func _ai() -> void:
 func _card_text() -> void:
 	var rec := XDB.rec("Skills", SKILL)
 	var c := XHelpCard.plain("\n".join(XHelpCard.content(rec, "skill").map(func(r): return str(r[0]))))
-	_check("card.text", c.contains("放完生命降到1点，受到的伤害 +50%，持续2回合") and not c.contains("极脆"), c)
-	_check("state.text", str(XDB.rec("States", STATE).note).contains("受到的伤害 +50%"))
+	_check("card.text", c.contains("放完生命降到 1 点，所受伤害 +50%，持续 2 回合") and not c.contains("极脆"), c)
+	_check("state.text", str(XDB.rec("States", STATE).note).contains("所受伤害 +50%"))
 
 
 func _xiyou() -> void:

@@ -374,6 +374,8 @@ static func detail_rows(s: XState, a: XActor) -> Array:
 				rows.append(_line(t))
 			var cn := XTianqiBrand.cost_names(a, s)
 			rows.append(_line(XTianqiBrand.TEXT_COSTS % ("、".join(cn) if not cn.is_empty() else "无")))
+			for t in XTianqiBrandText.cost_lines(a, s):
+				rows.append(_line(t))
 			rows.append({"type": "blank"})
 	var c := compare(a)
 	var ctx := context(s)

@@ -84,11 +84,11 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
-			for sec in ["skills", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
+			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
 				for k in tune.get(sec, {}):
 					if str(k).begins_with("_"):
 						continue
@@ -152,6 +152,7 @@ static func tune_merge(base: Dictionary, patch: Dictionary) -> Dictionary:
 ## 测试用：清掉缓存，下次重新读文件
 static func reload_table() -> void:
 	XActor.skills_touch()  # T546 R1 P3-1：技能记录读这张表，重载后角色技能表缓存作废
+	XBattler.forget_states()  # T899：状态的固定加减、类别按状态号记着，跟着表作废
 	XTianqiFukong.clear_cache()  # D469：咩咩子破棘灭尽旋的倍率卡随开关回读
 	_data = {}
 	_skills = {}
@@ -2314,6 +2315,7 @@ static func _when(c: Dictionary, a, b) -> bool:
 static func item_cri(u, skill: Dictionary, t, cri: float) -> float:
 	if not cards_flag() or not has(int(skill.get("id", 0))) or not cards_on():
 		return cri
+	cri += float(spec(int(skill.id)).get("crit_add", 0.0))  # T899：技能行 crit_add：只给本招加暴击率（雪清寒疾风杀意剑 +20%）
 	var c: Dictionary = spec(int(skill.id)).get("crit_if", {})
 	if c.is_empty():
 		return cri
@@ -2409,6 +2411,31 @@ static func _self_heal(u, skill: Dictionary) -> void:
 
 
 ## 技能行 consume [状态…]：放完把打到的目标身上这些状态去掉（劲夫乱打引爆怒拳）；consume_keep_with {要有: 几率} 有几率不去
+## T899：主动放完结算一次的几个技能行键（追加、公共事件放的不算）：
+## - consume_self [状态…]：去掉自己身上这些状态（陈醉拳用掉凝神；伤害已经算完，这一招照吃 +30%）
+## - extend_self [{state, turns, need}]：打到目标、自己带着这个状态时多 turns 回合（巨剑术延长酒神，三剑只算主招这一次）
+## - end_states [{state, need, to}]：放完挂状态，to＝target 挂给打到的目标（复活招要等人站起来才挂得上），不写挂自己
+## - cast_grow 键：成长次数 +1，同一套 grow 规则（希格雯每 every 次涨 per）
+static func _end_self(u, f: Dictionary) -> void:
+	var sp := spec(int(f.skill.get("id", 0)))
+	for id in sp.get("consume_self", []):
+		if u.is_state_affected(int(id)):
+			u.remove_state(int(id))
+	if not (f.targets as Array).is_empty():
+		for r in sp.get("extend_self", []):
+			var sid := int(r.state)
+			if u.is_state_affected(sid) and (not r.has("need") or owns(u, r.need)):
+				u.state_turns[sid] = int(u.state_turns.get(sid, 0)) + int(r.get("turns", 1))
+	for r in sp.get("end_states", []):
+		if r.has("need") and not owns(u, r.need):
+			continue
+		for t in (f.targets if str(r.get("to", "")) == "target" else [u]):
+			if t.is_alive():
+				t.add_state(int(r.state))
+	if sp.has("cast_grow") and u is XActor:
+		_grow_add(u, str(sp.cast_grow))
+
+
 ## 角色行 charge（白起杀气，第四期待办）：{var, cap, gain {技能号: 点}, gain_crit {need, n}, spend {技能号: [低档, 高档]}, refund_kill {need, rate}, start [{need, n}], full_again 技能号}。
 ## 卡开着时原版的凝聚／释放公共事件（422／423）从技能上去掉，由这里接管：放 gain 里的招得点（这次行动暴击过、学了 gain_crit.need 再多 n），封顶 cap；
 ## spend 里的招够高档耗高档、不然耗低档（不够低档不能放，技能行 need_var，见 meets）；这招打倒了目标、学了 refund_kill.need 时返还耗掉的 rate；
@@ -2557,11 +2584,16 @@ static func _kill_grow(logic, u, skill, t) -> void:
 		return
 	seen.append(t)
 	st.killed = seen
-	if g.has("need_skill") and not u.skill_ids.has(int(g.need_skill)):
+	_grow_add(u, key)
+
+
+## 成长次数 +1，封顶 cap÷per（×every）；grow.every＝每多少次才涨一档（T899 希格雯 100）
+static func _grow_add(u, key: String) -> void:
+	var g: Dictionary = data().get("actors", {}).get(str(int(u.actor_id)), {}).get("grow", {})
+	if str(g.get("key", "")) != key or (g.has("need_skill") and not u.skill_ids.has(int(g.need_skill))):
 		return
-	var s := XState.current
-	var cap := roundi(_grow_cap(g, u) / maxf(0.0001, float(g.get("per", 0.01))))
-	var grow: Dictionary = XTianqiSave.section(s, "skill_grow")
+	var cap := roundi(_grow_cap(g, u) / maxf(0.0001, float(g.get("per", 0.01)))) * int(g.get("every", 1))
+	var grow: Dictionary = XTianqiSave.section(XState.current, "skill_grow")
 	grow[key] = mini(cap, int(grow.get(key, 0)) + 1)
 	u.param_mark_dirty()
 
@@ -2575,7 +2607,7 @@ static func param_rate(a, i: int) -> float:
 		return 1.0
 	if g.has("need_skill") and not a.skill_ids.has(int(g.need_skill)):
 		return 1.0
-	return 1.0 + minf(_grow_cap(g, a), float(grow_count(str(g.key))) * float(g.per))
+	return 1.0 + minf(_grow_cap(g, a), floorf(float(grow_count(str(g.key))) / float(g.get("every", 1))) * float(g.per))
 
 
 ## 成长封顶：cap_with {要有: 封顶} 取最大（齐格鲁德平波 +20% → +30%）
@@ -2694,6 +2726,7 @@ static func end_action(logic, u, skill) -> Array:
 			XTianqiWeakB1C.note_drain(logic, u, f.skill, float(u.tp))  # 弱者专属词条 天蓬「天蓬神力」（T857）：耗掉的 TP 一半存成余气
 			u.tp = 0.0  # 技能行 tp_drain：放完耗光 TP（天蓬神霄净世诀）
 		_consume(logic, u, f)
+		_end_self(u, f)
 		_charge(logic, u, f)
 		_ally_state(u, f.skill)
 		_foe_drain(logic, u, f.skill)
