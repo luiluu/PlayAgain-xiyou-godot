@@ -14065,7 +14065,8 @@
     "(?i:TP COST|passiveAPLUS|AgainUse\\w+|SkillPass\\d+|Start(?:AE|WT|Rom(?:Act|Eme)?)?PushState\\d+|RecPushState\\d+|Custom (?:Damage|EXP) Mastery Formula|Mastery Effect)"
    ],
    "desc": [
-    "效果：激励全队并恢复资源"
+    "效果：全队获得「激励」（六维 +5%，2 回合）",
+    "效果：全队回复 50% 生命、50% 魔法、50 TP"
    ],
    "seq": [
     {
@@ -14200,6 +14201,7 @@
     "mhp_pct": 0.08
    },
    "desc": [
+    "效果：全队获得「PUA*终极大师版」（六维 +10%，2 回合）",
     "效果：恢复目标 8% 最大生命"
    ],
    "seq": [
@@ -14535,6 +14537,95 @@
   }
  },
  "states": {
+  "993": {
+   "name": "PUA*终极大师版",
+   "note_sub": [
+    [
+     "(?is)<G_ShuXing>.*?</G_shuxing>",
+     ""
+    ]
+   ],
+   "traits": [
+    {
+     "code": 21,
+     "dataId": 2,
+     "value": 1.1
+    },
+    {
+     "code": 21,
+     "dataId": 3,
+     "value": 1.1
+    },
+    {
+     "code": 21,
+     "dataId": 4,
+     "value": 1.1
+    },
+    {
+     "code": 21,
+     "dataId": 5,
+     "value": 1.1
+    },
+    {
+     "code": 21,
+     "dataId": 6,
+     "value": 1.1
+    },
+    {
+     "code": 21,
+     "dataId": 7,
+     "value": 1.1
+    }
+   ],
+   "turns": 2,
+   "state_note": "六维 +10%",
+   "note_remove": [
+    "passiveCrHarmRi"
+   ]
+  },
+  "994": {
+   "name": "激励",
+   "note_sub": [
+    [
+     "(?is)<G_ShuXing>.*?</G_shuxing>",
+     ""
+    ]
+   ],
+   "traits": [
+    {
+     "code": 21,
+     "dataId": 2,
+     "value": 1.05
+    },
+    {
+     "code": 21,
+     "dataId": 3,
+     "value": 1.05
+    },
+    {
+     "code": 21,
+     "dataId": 4,
+     "value": 1.05
+    },
+    {
+     "code": 21,
+     "dataId": 5,
+     "value": 1.05
+    },
+    {
+     "code": 21,
+     "dataId": 6,
+     "value": 1.05
+    },
+    {
+     "code": 21,
+     "dataId": 7,
+     "value": 1.05
+    }
+   ],
+   "turns": 2,
+   "state_note": "六维 +5%"
+  },
   "128": {
    "name": "衰弱",
    "note_sub": [

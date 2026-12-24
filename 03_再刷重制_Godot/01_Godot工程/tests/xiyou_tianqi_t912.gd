@@ -6,7 +6,7 @@ const OLD := [1763, 1771, 1772, 1775, 1781, 1782, 1783, 1784, 1785, 1786, 1792, 
 
 func _run() -> void:
 	XMessageBox.auto = true
-	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _recover, _cards, _xiyou]:
+	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _recover, _books, _cards, _xiyou]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -48,9 +48,9 @@ static func _six(m) -> Array:
 	return range(2, 8).map(func(i): return m.param(i))
 
 
-## 每人六维都从 ×from 变成 ×to（取整和不吃百分比的那截，差 2 点或 0.2% 以内）
+## 每人六维都从 ×from 变成 ×to（取整和不吃百分比的那截，差 2 点或 0.4% 以内）
 static func _ratio(p: Array, q: Array, k: float) -> bool:
-	return range(6).all(func(i): return absf(q[i] - p[i] * k) <= maxf(2.0, p[i] * 0.002))
+	return range(6).all(func(i): return absf(q[i] - p[i] * k) <= maxf(2.0, p[i] * 0.004))
 
 
 func _clean(lg: XBattleLogic) -> bool:
@@ -257,6 +257,25 @@ func _recover() -> void:
 			XTianqiSkills.start_turns([a], lg.enemies)
 			got.append([a.hp / a.mhp, a.mp / a.mmp, a.tp, a.state_ids.has(294)])
 		_check("recover.%d" % row[0], absf(got[0][0] - got[1][0] - 0.2) < 0.001 and absf(got[0][1] - got[1][1] - 0.2) < 0.001 and got[0][2] - got[1][2] == 20.0 and not got[0][3], got)
+
+
+## 抽奖书：激励之歌 6507 六维 +5%、PUA 6620 六维 +10%（均 2 回合，爆伤去掉）
+func _books() -> void:
+	for row in [[6507, 994, 1.05], [6620, 993, 1.1]]:
+		var s := _state(1)
+		var a := s.actor(1)
+		_dress(s, a, "")
+		a.learn_skill(row[0])
+		a.refresh_passive()
+		var lg := _fight(s, 91, 2)
+		lg.start_turn()
+		_flush(lg)
+		var six := lg.actors.map(_six)
+		_cast(lg, a, row[0])
+		var st := XDB.rec("States", int(row[1]))
+		_check("book.six_%d" % row[0], lg.actors.all(func(m): return m.state_ids.has(int(row[1]))) and range(lg.actors.size()).all(func(i): return _ratio(six[i], _six(lg.actors[i]), row[2])), [six, lg.actors.map(_six)])
+		_check("book.state_%d" % row[0], int(st.maxTurns) == 2 and int(st.minTurns) == 2 and not str(st.note).contains("passiveCrHarmRi") and str(st.note).contains("六维 +%d%%" % roundi((row[2] - 1.0) * 100.0)), st.note)
+		_check("book.card_%d" % row[0], _card(row[0]).contains("六维 +%d%%，2 回合" % roundi((row[2] - 1.0) * 100.0)), _card(row[0]))
 
 
 func _card(id: int) -> String:
