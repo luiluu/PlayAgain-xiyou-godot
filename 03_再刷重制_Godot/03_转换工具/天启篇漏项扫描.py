@@ -976,6 +976,58 @@ def is_counter_state(note: str) -> bool:
     return bool(g and re.search(r"=\s*[+-]?\s*\d", g.group(1)) and "_stateCounter" in note)
 
 
+PARAM_TRAIT_MIN, PARAM_TRAIT_MAX = 0.6, 1.5
+PARAM_FLAT_MIN = 200  # 备注 G_ShuXing 每层加减；启封按面板放大，+200 到 95 级就是几千
+PARAM_HP_MIN = 3000
+CE_CODE_DROPPED = {1619: {2027, 2032}}  # 公共事件里由代码拦掉的状态（XTianqiOldSkills.edit）
+
+
+def big_param(traits: list, note: str) -> bool:
+    """状态本身就大幅改八项属性（倍率或写死的加减）。妖狐舞 1599、外骨骼 956、金字塔 1677 都是这类（T912 实放扫出来）。"""
+    for t in traits:
+        if t.get("code") == 21 and not PARAM_TRAIT_MIN < float(t.get("value", 1)) < PARAM_TRAIT_MAX:
+            return True
+    g = G_SHUXING_RE.search(note)
+    for k, v in re.findall(r"(\w+)\s*=\s*([+-]?\s*\d+)\s*(?=[\n;<]|$)", g.group(1) if g else ""):
+        if abs(int(v.replace(" ", ""))) >= (PARAM_HP_MIN if k.lower() in ("mhp", "mmp") else PARAM_FLAT_MIN):
+            return True
+    return False
+
+
+def seq_states(sk: dict, sp: dict) -> set[int]:
+    """动作序列里 Add State 挂的状态。改写表 seq 的 drop_cmd（删一条命令）、drop_if（删整段 if…end）照运行时的规则先删掉。"""
+    ops = [o for k in ("seq", "setup_seq", "follow_seq", "finish_seq") for o in sp.get(k, []) or []]
+    out = set()
+    for cmds in (sk.get("yepSeq") or {}).values():
+        names = [str(c[0]) for c in cmds if isinstance(c, list) and c] if isinstance(cmds, list) else []
+        for o in ops:
+            m = str(o.get("match", ""))
+            if o.get("op") == "drop_cmd":
+                names = [n for n in names if n != m]
+            elif o.get("op") in ("drop_if", "if_to_effects"):
+                kept, i = [], 0
+                while i < len(names):
+                    if names[i].startswith("if ") and m in names[i]:
+                        depth, i = 1, i + 1
+                        while i < len(names) and depth:
+                            depth += 1 if names[i].startswith("if ") else -1 if names[i] == "end" else 0
+                            i += 1
+                        continue
+                    kept.append(names[i])
+                    i += 1
+                names = kept
+        out |= {int(m.group(1)) for n in names if (m := SEQ_ADD_STATE_RE.match(n))}
+    return out
+
+
+D_STATE_RE = re.compile(r"^\s*add state\s+(\d+)", re.I)
+
+
+def is_counter_state(note: str) -> bool:
+    g = G_SHUXING_RE.search(note)
+    return bool(g and re.search(r"=\s*[+-]?\s*\d", g.group(1)) and "_stateCounter" in note)
+
+
 def seq_states(sk: dict, sp: dict) -> set[int]:
     """动作序列里 Add State 挂的状态（改写表 seq 的 drop_cmd 删掉的不算）。"""
     dropped = {str(o.get("match", "")) for k in ("seq", "setup_seq", "follow_seq", "finish_seq") for o in sp.get(k, []) or [] if o.get("op") == "drop_cmd"}
@@ -1170,8 +1222,12 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
     foe_ces = enemy_ce_starts(enemies or {}, skills, eff_sr)
     ce_states = {cid: {int(c["parameters"][3]) for c in ce.get("list", []) or [] if c.get("code") == 313 and len(c.get("parameters") or []) > 3 and int(c["parameters"][2]) == 0} for cid, ce in ces.items()}
 
-    def counter_states(sid: int) -> list[int]:
-        """T912：放这一招会挂上的计数器状态。沿使用效果、备注、动作序列、状态脚本的 addState／预约公共事件（313、117）追到底。"""
+    def state_traits(stid: int) -> list:
+        sp = eff_sr.get("states", {}).get(str(stid)) or gb.get("states", {}).get(str(stid)) or {}
+        return sp.get("traits", states.get(stid, {}).get("traits", []) or [])
+
+    def reached_states(sid: int) -> set[int]:
+        """T912：放这一招会挂上的全部状态。沿使用效果、备注、动作序列、状态脚本的 addState／预约公共事件（313、117）追到底。"""
         effs, note = skill_view(sid)
         todo = {int(e["dataId"]) for e in effs if e.get("code") == 21} | {int(m) for m in D_STATE_RE.findall(note)}
         todo |= seq_states(skills.get(sid, {}), eff_sr.get("skills", {}).get(str(sid)) or {})
@@ -1184,7 +1240,7 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
                 if c not in seen_c and c in ce_act:
                     seen_c.add(c)
                     ce_todo |= set(ce_act[c]["calls"])
-                    todo |= ce_states.get(c, set())
+                    todo |= ce_states.get(c, set()) - CE_CODE_DROPPED.get(c, set())
                 continue
             st = todo.pop()
             if st in seen or st <= 0:
@@ -1193,7 +1249,7 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
             sn = state_note(st)
             todo |= {int(m) for m in ADD_STATE_JS_RE.findall(sn)}
             ce_todo |= _ce_refs_in_script(sn)
-        return sorted(x for x in seen if is_counter_state(state_note(x)))
+        return seen
 
     items = []
     for aid in sorted(open_actors):
@@ -1241,12 +1297,15 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
                     for s2, v2, c2 in follow_ce(aid, cid, sv, seen_ce):
                         queue.append((s2, v2, "state_script" if c2 == "force" else c2))
         for sid, info in sorted(got.items()):
-            counters = counter_states(sid) if sid > 7 else []
-            if (sid in reworked and not counters) or sid <= 7:  # 改写过的招也看：穹极改了卡面，动作序列照旧挂原版状态（T912）
+            reached = reached_states(sid) if sid > 7 else set()
+            counters = sorted(x for x in reached if is_counter_state(state_note(x)))
+            bigs = sorted(x for x in reached - set(counters) if x not in reworked_states and big_param(state_traits(x), state_note(x)))
+            if (sid in reworked and not counters and not bigs) or sid <= 7:  # 改写过的招也看：穹极改了卡面，动作序列照旧挂原版状态（T912）
                 continue
             row = _summarize_skill(sid, skills, states, reworked_states)
             row["counter_states"] = counters
-            if counters:
+            row["param_states"] = bigs
+            if counters or bigs:
                 row["high_risk"] = True
             sk = skills.get(sid, {})
             # 复活、治疗、回满生命的招没有伤害公式，_summarize_skill 判不出来（小马乱撞、伊邪那美就是这样漏的）

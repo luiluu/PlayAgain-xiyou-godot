@@ -588,6 +588,23 @@ class TestLeakScanner(unittest.TestCase):
         self.assertEqual(run({"102": {"actor": 1, "seq": [{"op": "drop_cmd", "match": "Add State 8"}]}}), {101})
         self.assertEqual(run({}, {"9": {"note_sub": [["(?is)<G_ShuXing>.*?</G_ShuXing>", ""]]}}), set())
 
+    def test_class_d_param_states(self) -> None:
+        """T912：状态写死的大加成、大倍率，改写过的招用动作序列或开战标签挂上也要拦；drop_if、drop_cmd 删掉的、状态改写过的、小幅的不报。"""
+        states = {9: {"id": 9, "name": "全属性", "note": "<G_ShuXing>\natk = +500\n</G_shuxing>"}, 8: {"id": 8, "name": "三倍半", "note": "", "traits": [{"code": 21, "dataId": 0, "value": 3.5}]},
+                  6: {"id": 6, "name": "小幅", "note": "<G_ShuXing>\ndef = +30\n</G_shuxing>", "traits": [{"code": 21, "dataId": 3, "value": 1.1}]}, 5: {"id": 5, "name": "开战", "note": "<G_ShuXing>\nmhp = +10000\n</G_shuxing>"}}
+        seq = [["if user._skills.includes(77)", []], ["Add State 9", ["actors"]], ["end", []], ["Add State 8", ["user"]], ["Add State 6", ["user"]]]
+        skills = {101: {"id": 101, "name": "序列", "note": "", "yepSeq": {"target": seq}}, 102: {"id": 102, "name": "开战", "note": "<StartPushState0005: 100%>"}}
+        learn = {1: {"learnings": [{"level": 1, "skillId": i} for i in skills]}}
+
+        def run(rows, st=None):
+            res = SCAN.scan_class_d({"tiers": {"强者": [1]}, "skills": rows, "states": st or {}}, {}, {}, {}, skills, states, {1: {"id": 1, "name": "甲", "classId": 1}}, learn, {}, {}, {})
+            return {x["id"]: x["param_states"] for x in res["items"] if x["high_risk"]}
+        card = {"actor": 1, "desc": ["只改了卡面"]}
+        self.assertEqual(run({"101": card, "102": card}), {101: [8, 9], 102: [5]})
+        self.assertEqual(run({"101": {**card, "seq": [{"op": "drop_if", "match": "includes(77)"}]}, "102": card}), {101: [8], 102: [5]})
+        self.assertEqual(run({"101": {**card, "seq": [{"op": "drop_if"}, {"op": "drop_cmd", "match": "Add State 8"}]}, "102": {**card, "note_remove": ["StartPushState0005"]}}), {})
+        self.assertEqual(run({"101": card, "102": card}, {"8": {}, "9": {}, "5": {}}), {})
+
     def test_real_repo_class_d_catches_nanoha(self) -> None:
         """T912：真库里拿掉奈叶这几行改写（穹极退回只有卡面的那一行），星煌、穹极、凤霞·解放、身经百战都要被拦。"""
         orig = SCAN.load_effective_skill_rework

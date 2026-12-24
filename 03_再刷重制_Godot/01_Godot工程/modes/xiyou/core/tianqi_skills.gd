@@ -2232,6 +2232,11 @@ static func start_turns(list: Array, foes: Array = []) -> void:
 		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_tp", []):  # 开场 TP（天蓬吞云）
 			if not r.has("need") or owns(a, r.need):
 				a.tp = maxf(float(a.tp), float(r.tp))
+		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_recover", []):  # 开场回复（T912 荒天弟第三至尊术、艾琳幽冥剑护：原版挂的 294 是加上限）
+			if owns(a, r.need) and a.hp > 0:
+				a.hp = minf(a.mhp, a.hp + floorf(a.mhp * float(r.hp)))
+				a.mp = minf(a.mmp, a.mp + floorf(a.mmp * float(r.mp)))
+				a.tp = minf(a.max_tp(), float(a.tp) + float(r.tp))
 		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_turns", []):
 			if not r.has("need") or owns(a, r.need):
 				for x in (list if r.get("party", false) else [a]):  # party：开局挂给全队的状态（花木兰念乡：振奋多 1 回合）

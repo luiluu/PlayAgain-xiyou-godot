@@ -6,7 +6,7 @@ const OLD := [1763, 1771, 1772, 1775, 1781, 1782, 1783, 1784, 1785, 1786, 1792, 
 
 func _run() -> void:
 	XMessageBox.auto = true
-	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _cards, _xiyou]:
+	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _recover, _cards, _xiyou]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -184,7 +184,7 @@ func _elysia() -> void:
 
 ## 结果扫描扫出来的同类漏写：动作序列里挂的原版状态，设计稿都没有。放完全队八项属性不变（瑞普学了模式融合是六维 +5%）
 func _leftovers() -> void:
-	for row in [[56, 2094, [], []], [56, 2094, [5495], []], [97, 7059, [7053], [1599]], [120, 5624, [], [1142]], [124, 6275, [], [1676, 1677, 1678]], [124, 6275, [6082], [1676, 1677, 1678]], [124, 6276, [], [1676, 1679]], [124, 6277, [], [1676]]]:
+	for row in [[56, 2094, [], []], [56, 2094, [5495], []], [97, 7059, [7053], [1599]], [120, 5624, [], [1142]], [124, 6275, [], [1676, 1677, 1678]], [124, 6275, [6082], [1676, 1677, 1678]], [124, 6276, [], [1676, 1679]], [124, 6277, [], [1676]], [124, 6271, [], [1672]], [124, 6272, [], [1673]]]:
 		var s := _state(int(row[0]))
 		var a := s.actor(int(row[0]))
 		_dress(s, a, "")
@@ -235,6 +235,28 @@ func _hujie() -> void:
 		_flush(lg)
 		_check("hujie.team_%d" % id, hp == lg.actors.map(func(m): return m.mhp) and range(lg.actors.size()).all(func(i): return _ratio(six[i], _six(lg.actors[i]), 1.0)) and not lg.actors.any(func(m): return m.state_ids.has(2027) or m.state_ids.has(2032)), [hp, six, lg.actors.map(_six)])
 		_check("hujie.foe_%d" % id, lg.enemies[0].state_ids.has(2031) and _ratio(foe, _six(lg.enemies[0]), 0.95), [foe, _six(lg.enemies[0]), lg.enemies[0].state_ids])
+
+
+## 荒天弟 5996、艾琳 7452：开场真的回 20%／20%／20 TP，不再挂原版 294（生命、魔法上限 +10000）
+func _recover() -> void:
+	for row in [[83, 5996], [90, 7452]]:
+		var got := []
+		for learned in [true, false]:
+			var s := _state(int(row[0]))
+			var a := s.actor(int(row[0]))
+			_dress(s, a, "")
+			if learned and not a.skill_ids.has(row[1]):
+				a.learn_skill(row[1])
+			elif not learned:
+				a.forget_skill(row[1])
+			a.refresh_passive()
+			var lg := _fight(s, 91, 2)
+			a.hp = floorf(a.mhp * 0.5)
+			a.mp = floorf(a.mmp * 0.3)
+			a.tp = 0.0
+			XTianqiSkills.start_turns([a], lg.enemies)
+			got.append([a.hp / a.mhp, a.mp / a.mmp, a.tp, a.state_ids.has(294)])
+		_check("recover.%d" % row[0], absf(got[0][0] - got[1][0] - 0.2) < 0.001 and absf(got[0][1] - got[1][1] - 0.2) < 0.001 and got[0][2] - got[1][2] == 20.0 and not got[0][3], got)
 
 
 func _card(id: int) -> String:
