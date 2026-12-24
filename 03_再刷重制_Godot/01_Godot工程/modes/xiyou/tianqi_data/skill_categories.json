@@ -1,15 +1,18 @@
 {
-  "_说明": "T893 技能类别系统唯一数据源（D512；XTianqiSkillCategory 读）。代码内部 type 键（skill_groups.json／skill_peak.json）不改，显示名、颜色、角标形状、点击说明、归类规矩、特例与表外主动招归类全写在这一处。",
-  "order": [
+  "_说明": "T893／T897 技能两轴分类系统唯一数据源（D512／D516；XTianqiSkillCategory 读）。两根轴：档次（basic/fanji/xuanji/tianji）与用途（damage/heal/revive/support）。代码内部 type 键（skill_groups.json／skill_peak.json）不改，显示名、配色、角标形状、点击说明、归类规矩、非伤害招档次表与表外主动招双轴归类全写在这一处。",
+  "tier_order": [
     "basic",
     "fanji",
     "xuanji",
-    "tianji",
+    "tianji"
+  ],
+  "role_order": [
+    "damage",
     "heal",
     "revive",
     "support"
   ],
-  "categories": {
+  "tiers": {
     "basic": {
       "name": "普攻",
       "color": "#b2ada6",
@@ -33,6 +36,14 @@
       "color": "#dec998",
       "badge": "star4",
       "tip": "满怒长息、倾力一击，足以定鼎战局的绝招。"
+    }
+  },
+  "roles": {
+    "damage": {
+      "name": "伤害",
+      "color": "#cfa096",
+      "badge": "blade",
+      "tip": "直击敌阵，以伤害制胜。"
     },
     "heal": {
       "name": "治疗",
@@ -53,27 +64,221 @@
       "tip": "护盾、增益、控场或易势，以机变助战。"
     }
   },
-  "internal_map": {
+  "internal_tier_map": {
     "普攻": "basic",
     "常规·单体": "fanji",
     "常规·全体": "fanji",
     "常规·多段或随机": "fanji",
     "爆发": "xuanji",
-    "大招": "tianji",
+    "大招": "tianji"
+  },
+  "internal_role_map": {
+    "普攻": "damage",
+    "常规·单体": "damage",
+    "常规·全体": "damage",
+    "常规·多段或随机": "damage",
+    "爆发": "damage",
+    "大招": "damage",
     "治疗": "heal",
     "复活": "revive",
     "功能": "support"
   },
+  "non_damage_tiers": {
+    "73": "fanji",
+    "108": "fanji",
+    "313": "tianji",
+    "320": "fanji",
+    "326": "tianji",
+    "329": "fanji",
+    "561": "fanji",
+    "622": "tianji",
+    "623": "fanji",
+    "692": "tianji",
+    "742": "tianji",
+    "749": "tianji",
+    "825": "tianji",
+    "1014": "tianji",
+    "1016": "fanji",
+    "1112": "xuanji",
+    "1118": "fanji",
+    "1120": "tianji",
+    "1122": "tianji",
+    "1123": "fanji",
+    "1170": "fanji",
+    "1172": "fanji",
+    "1173": "tianji",
+    "1179": "xuanji",
+    "1201": "tianji",
+    "2089": "fanji",
+    "2093": "tianji",
+    "2094": "fanji",
+    "2095": "tianji",
+    "2099": "tianji",
+    "2230": "tianji",
+    "2317": "xuanji",
+    "2318": "fanji",
+    "2320": "tianji",
+    "2384": "fanji",
+    "2385": "fanji",
+    "2411": "xuanji",
+    "2516": "tianji",
+    "2584": "xuanji",
+    "2682": "fanji",
+    "3221": "xuanji",
+    "3638": "fanji",
+    "3639": "fanji",
+    "3640": "fanji",
+    "3701": "tianji",
+    "3759": "fanji",
+    "3760": "tianji",
+    "3767": "fanji",
+    "3924": "tianji",
+    "4549": "tianji",
+    "4550": "fanji",
+    "4825": "xuanji",
+    "4826": "xuanji",
+    "4827": "tianji",
+    "4828": "fanji",
+    "4829": "tianji",
+    "4830": "tianji",
+    "5497": "fanji",
+    "5511": "fanji",
+    "5512": "tianji",
+    "5513": "tianji",
+    "5514": "tianji",
+    "5525": "xuanji",
+    "5527": "xuanji",
+    "5528": "xuanji",
+    "5541": "xuanji",
+    "5542": "tianji",
+    "5567": "fanji",
+    "5571": "tianji",
+    "5573": "tianji",
+    "5574": "fanji",
+    "5585": "xuanji",
+    "5589": "tianji",
+    "5591": "tianji",
+    "5602": "xuanji",
+    "5611": "xuanji",
+    "5613": "tianji",
+    "5614": "tianji",
+    "5623": "fanji",
+    "5637": "xuanji",
+    "5648": "xuanji",
+    "5651": "tianji",
+    "5658": "xuanji",
+    "5659": "tianji",
+    "5660": "tianji",
+    "5661": "tianji",
+    "5671": "xuanji",
+    "5672": "xuanji",
+    "5674": "tianji",
+    "5686": "xuanji",
+    "5691": "tianji",
+    "5692": "fanji",
+    "5723": "fanji",
+    "5726": "tianji",
+    "5727": "tianji",
+    "5737": "tianji",
+    "5752": "xuanji",
+    "5765": "fanji",
+    "5766": "tianji",
+    "5779": "tianji",
+    "5780": "fanji",
+    "5781": "xuanji",
+    "5782": "tianji",
+    "5874": "xuanji",
+    "5930": "fanji",
+    "6030": "tianji",
+    "6033": "tianji",
+    "6034": "tianji",
+    "6035": "xuanji",
+    "6037": "fanji",
+    "6257": "xuanji",
+    "6259": "tianji",
+    "6274": "tianji",
+    "6280": "tianji",
+    "6861": "fanji",
+    "7021": "xuanji",
+    "7025": "tianji",
+    "7059": "xuanji",
+    "7071": "tianji",
+    "7072": "fanji",
+    "7099": "xuanji",
+    "7100": "xuanji",
+    "7105": "xuanji",
+    "7130": "tianji",
+    "7131": "fanji",
+    "7132": "fanji",
+    "7303": "tianji",
+    "7316": "tianji",
+    "7476": "tianji",
+    "7480": "fanji",
+    "8021": "tianji",
+    "8026": "xuanji",
+    "8028": "tianji",
+    "8038": "tianji",
+    "8046": "xuanji",
+    "8152": "tianji",
+    "8153": "tianji",
+    "8155": "tianji",
+    "9936": "tianji",
+    "9943": "fanji",
+    "9946": "fanji",
+    "9955": "tianji",
+    "9958": "tianji",
+    "10050": "fanji",
+    "10051": "fanji",
+    "10053": "xuanji",
+    "10097": "xuanji",
+    "10152": "tianji",
+    "10262": "xuanji",
+    "10272": "xuanji",
+    "10288": "fanji",
+    "10289": "xuanji",
+    "10290": "fanji",
+    "10291": "fanji",
+    "10326": "xuanji",
+    "10335": "fanji",
+    "10336": "xuanji",
+    "10338": "tianji",
+    "10461": "xuanji",
+    "10494": "fanji",
+    "10559": "fanji",
+    "10560": "fanji",
+    "10561": "fanji",
+    "10562": "fanji",
+    "10563": "fanji",
+    "10564": "fanji",
+    "10565": "fanji",
+    "10566": "fanji",
+    "10621": "fanji",
+    "10637": "tianji",
+    "10706": "fanji",
+    "10728": "xuanji",
+    "10736": "tianji",
+    "10755": "tianji",
+    "11503": "xuanji",
+    "11509": "xuanji",
+    "11521": "tianji",
+    "11533": "xuanji",
+    "11542": "xuanji"
+  },
   "rules": {
-    "priority": [
-      "basic",
-      "revive",
-      "heal",
-      "support",
-      "tianji",
-      "xuanji",
-      "fanji"
-    ],
+    "axes": {
+      "tier": [
+        "basic",
+        "fanji",
+        "xuanji",
+        "tianji"
+      ],
+      "role": [
+        "damage",
+        "heal",
+        "revive",
+        "support"
+      ]
+    },
     "damage_tiers": {
       "fanji": {
         "tp_max": 35,
@@ -103,9 +308,10 @@
       "mp_only": "无TP无冷却仅写魔耗百分比时，≤10%归凡技，11%～19%归玄技，≥20%归天技；耗光全蓝/全怒或重自伤加自晕/趴下不降凡技。",
       "support_with_chip_damage": "原本是功能招、只附带少量伤害的归辅助（如社交交涉、绵指扣穴、离魂术）。",
       "prep_and_warmup": "需额外占1回合准备的蓄力伤害招（prep）不低于天技；开战预热（Warmup）不降档，也不把辅助/护盾招升为天技。",
-      "per_battle": "每场限用一次（cd=99）的伤害招一律归天技；辅助与复活招维持辅助或复活。",
+      "per_battle": "每场限用一次（cd=99）的主动招一律归天技（含伤害、治疗、复活、辅助）。",
       "custom_resource": "清空整套终结专属资源或需长冷却前置形态的伤害招归天技，耗中等专属资源归玄技，低门槛单层归凡技。",
-      "awakening_and_fork": "同一归并组觉醒前后或分路不同类时共用等级，类别按当前实际技能号独立读；内部变招与特效壳号继承入口主招类别。"
+      "awakening_and_fork": "同一归并组觉醒前后或分路不同类时共用等级，类别按当前实际技能号独立读；内部变招与特效壳号继承入口主招类别。",
+      "non_damage_tiers": "治疗、复活、辅助同样按消耗与冷却规矩（TP≤35/cd≤2/魔耗≤10% 归凡技；TP 40～65/cd 3～4 归玄技；TP≥80/cd≥6/魔耗≥20% 或 cd=5 且魔耗≥20% 归天技；两样取高；每场一次归天技）分档，不开私自特例。"
     }
   },
   "exceptions": [
@@ -209,296 +415,1148 @@
     }
   ],
   "extra_skills": {
-    "_说明": "表外主动招只供界面标签、筛选与图鉴读类别，不进 skill_groups.json，不进装备词条池与 13 级效果。",
+    "_说明": "表外主动招只供界面标签、筛选、图鉴与战斗判类读档次／用途，不进 skill_groups.json，不进装备词条池与 13 级效果。每招必含 tier（档次）与 role（用途）。",
     "actor_missing": {
-      "5496": "support",
-      "2525": "support",
-      "2526": "support",
-      "2527": "support",
-      "7306": "support",
-      "7307": "support",
-      "7315": "support",
-      "5689": "support",
-      "5694": "support",
-      "6044": "tianji",
-      "6045": "tianji",
-      "10455": "support",
-      "10127": "support",
-      "10212": "support",
-      "10213": "support",
-      "10214": "support",
-      "10215": "support",
-      "10273": "support",
-      "10302": "support",
-      "10303": "support",
-      "10304": "support",
-      "10305": "support",
-      "10306": "support",
-      "10307": "support",
-      "10308": "support",
-      "10309": "support",
-      "10310": "support",
-      "10311": "support",
-      "10334": "support",
-      "10364": "support"
+      "2525": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "2526": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "2527": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "5496": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "5689": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "5694": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "6044": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "6045": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "7306": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "7307": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "7315": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10127": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "10212": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10213": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10214": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10215": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10273": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "10302": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10303": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10304": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10305": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10306": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10307": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10308": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10309": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10310": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10311": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10334": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10364": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10455": {
+        "tier": "fanji",
+        "role": "support"
+      }
     },
     "gear_active": {
-      "306": "support",
-      "345": "xuanji",
-      "485": "xuanji",
-      "499": "revive",
-      "546": "heal",
-      "615": "xuanji",
-      "662": "xuanji",
-      "670": "xuanji",
-      "779": "support",
-      "810": "xuanji",
-      "812": "xuanji",
-      "861": "heal",
-      "1274": "xuanji",
-      "1687": "xuanji",
-      "1688": "xuanji",
-      "1836": "xuanji",
-      "1888": "xuanji",
-      "1911": "xuanji",
-      "2639": "xuanji",
-      "2790": "xuanji",
-      "2797": "xuanji",
-      "3175": "xuanji",
-      "3179": "xuanji",
-      "3180": "xuanji",
-      "3509": "xuanji",
-      "3510": "xuanji",
-      "3512": "xuanji",
-      "3526": "xuanji",
-      "3529": "xuanji",
-      "3549": "xuanji",
-      "3557": "xuanji",
-      "3564": "xuanji",
-      "3571": "xuanji",
-      "3574": "xuanji",
-      "3604": "xuanji",
-      "3605": "xuanji",
-      "3624": "xuanji",
-      "3625": "xuanji",
-      "3626": "xuanji",
-      "3627": "support",
-      "3647": "xuanji",
-      "3648": "xuanji",
-      "3650": "xuanji",
-      "3913": "xuanji",
-      "3926": "xuanji",
-      "3927": "xuanji",
-      "3928": "xuanji",
-      "3929": "xuanji",
-      "4709": "xuanji",
-      "4712": "xuanji",
-      "4715": "xuanji",
-      "4717": "support",
-      "4718": "xuanji",
-      "4719": "xuanji",
-      "6240": "revive",
-      "6243": "xuanji",
-      "6248": "support",
-      "10777": "support"
+      "306": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "345": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "485": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "499": {
+        "tier": "tianji",
+        "role": "revive"
+      },
+      "546": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "615": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "662": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "670": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "779": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "810": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "812": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "861": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "1274": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1687": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1688": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1836": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1888": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1911": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2639": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2790": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2797": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3175": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3179": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3180": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3509": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3510": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3512": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3526": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3529": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3549": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3557": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3564": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3571": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3574": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3604": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3605": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3624": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3625": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3626": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3627": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "3647": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3648": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3650": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3913": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3926": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3927": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3928": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3929": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4709": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4712": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4715": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4717": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "4718": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4719": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6240": {
+        "tier": "tianji",
+        "role": "revive"
+      },
+      "6243": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6248": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "10777": {
+        "tier": "tianji",
+        "role": "support"
+      }
     },
     "general_books": {
-      "115": "fanji",
-      "116": "fanji",
-      "117": "fanji",
-      "118": "fanji",
-      "119": "fanji",
-      "120": "fanji",
-      "121": "fanji",
-      "122": "fanji",
-      "123": "fanji",
-      "124": "xuanji",
-      "125": "fanji",
-      "126": "fanji",
-      "148": "fanji",
-      "275": "fanji",
-      "282": "xuanji",
-      "283": "fanji",
-      "284": "fanji",
-      "448": "fanji",
-      "449": "fanji",
-      "450": "fanji",
-      "451": "fanji",
-      "452": "fanji",
-      "453": "fanji",
-      "457": "fanji",
-      "458": "fanji",
-      "459": "fanji",
-      "460": "fanji",
-      "461": "fanji",
-      "462": "fanji",
-      "463": "fanji",
-      "553": "xuanji",
-      "642": "xuanji",
-      "783": "fanji",
-      "784": "fanji",
-      "785": "fanji",
-      "786": "fanji",
-      "787": "fanji",
-      "789": "fanji",
-      "790": "fanji",
-      "791": "fanji",
-      "792": "fanji",
-      "793": "fanji",
-      "794": "fanji",
-      "904": "xuanji",
-      "939": "xuanji",
-      "947": "xuanji",
-      "948": "xuanji",
-      "949": "xuanji",
-      "950": "xuanji",
-      "951": "xuanji",
-      "952": "xuanji",
-      "953": "xuanji",
-      "954": "xuanji",
-      "955": "xuanji",
-      "956": "xuanji",
-      "957": "xuanji",
-      "1710": "heal",
-      "1711": "heal",
-      "1821": "support",
-      "1951": "xuanji",
-      "1952": "xuanji",
-      "1953": "xuanji",
-      "1954": "xuanji",
-      "1955": "xuanji",
-      "1956": "xuanji",
-      "1957": "xuanji",
-      "1958": "xuanji",
-      "1959": "fanji",
-      "1960": "xuanji",
-      "2283": "xuanji",
-      "2799": "fanji",
-      "2800": "fanji",
-      "2801": "fanji",
-      "2824": "support",
-      "2826": "xuanji",
-      "2827": "fanji",
-      "2848": "xuanji",
-      "2852": "xuanji",
-      "2853": "fanji",
-      "2854": "fanji",
-      "2855": "fanji",
-      "2856": "fanji",
-      "2860": "xuanji",
-      "3178": "fanji",
-      "3182": "fanji",
-      "3187": "fanji",
-      "3669": "xuanji",
-      "3673": "xuanji",
-      "3677": "xuanji",
-      "3681": "xuanji",
-      "3682": "xuanji",
-      "3684": "xuanji",
-      "3688": "xuanji",
-      "3689": "xuanji",
-      "3691": "xuanji",
-      "3695": "xuanji",
-      "3696": "xuanji",
-      "3932": "xuanji",
-      "3933": "xuanji",
-      "3934": "xuanji",
-      "3935": "xuanji",
-      "4505": "fanji",
-      "4510": "xuanji",
-      "5168": "fanji",
-      "5169": "fanji",
-      "5170": "fanji",
-      "5171": "fanji",
-      "5172": "fanji",
-      "5173": "fanji",
-      "5174": "fanji",
-      "5175": "fanji",
-      "5176": "fanji",
-      "5177": "fanji",
-      "5178": "fanji",
-      "5179": "fanji",
-      "5180": "fanji",
-      "5181": "fanji",
-      "5182": "fanji",
-      "5183": "fanji",
-      "5184": "fanji",
-      "5185": "fanji",
-      "5309": "xuanji",
-      "5382": "fanji",
-      "5383": "fanji",
-      "5384": "fanji",
-      "5385": "fanji",
-      "5386": "fanji",
-      "5387": "fanji",
-      "5388": "fanji",
-      "5389": "fanji",
-      "5390": "fanji",
-      "5391": "fanji",
-      "5392": "fanji",
-      "5393": "fanji",
-      "5394": "fanji",
-      "5395": "fanji",
-      "5396": "fanji",
-      "5397": "fanji",
-      "5398": "fanji",
-      "5399": "fanji",
-      "5400": "fanji",
-      "5401": "fanji",
-      "5402": "fanji",
-      "5403": "xuanji",
-      "5404": "xuanji",
-      "5405": "xuanji",
-      "5406": "xuanji",
-      "5407": "xuanji",
-      "5408": "xuanji",
-      "5409": "xuanji",
-      "5410": "xuanji",
-      "5411": "xuanji",
-      "5412": "xuanji",
-      "5413": "xuanji",
-      "5414": "xuanji",
-      "5415": "xuanji",
-      "5416": "xuanji",
-      "5417": "xuanji",
-      "5544": "support",
-      "5545": "support",
-      "6126": "xuanji",
-      "6142": "xuanji",
-      "6160": "tianji",
-      "6169": "xuanji",
-      "6171": "xuanji",
-      "6186": "xuanji",
-      "6187": "xuanji",
-      "6188": "xuanji",
-      "6189": "xuanji",
-      "6190": "xuanji",
-      "6191": "xuanji",
-      "6217": "xuanji",
-      "6221": "xuanji",
-      "6222": "xuanji",
-      "6223": "xuanji",
-      "6224": "xuanji",
-      "6225": "xuanji",
-      "6226": "xuanji",
-      "6227": "xuanji",
-      "6228": "xuanji",
-      "6229": "xuanji",
-      "6230": "fanji",
-      "6231": "fanji",
-      "6244": "xuanji",
-      "6246": "xuanji",
-      "6507": "support",
-      "6525": "xuanji",
-      "6575": "xuanji",
-      "6609": "support",
-      "6620": "heal",
-      "6624": "heal",
-      "7163": "heal",
-      "7164": "heal",
-      "7165": "revive",
-      "7188": "support",
-      "7191": "xuanji"
+      "115": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "116": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "117": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "118": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "119": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "120": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "121": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "122": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "123": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "124": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "125": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "126": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "148": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "275": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "282": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "283": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "284": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "448": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "449": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "450": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "451": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "452": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "453": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "457": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "458": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "459": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "460": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "461": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "462": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "463": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "553": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "642": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "783": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "784": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "785": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "786": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "787": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "789": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "790": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "791": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "792": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "793": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "794": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "904": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "939": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "947": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "948": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "949": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "950": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "951": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "952": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "953": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "954": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "955": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "956": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "957": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1710": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "1711": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "1821": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "1951": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1952": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1953": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1954": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1955": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1956": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1957": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1958": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1959": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "1960": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2283": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2799": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2800": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2801": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2824": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "2826": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2827": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2848": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2852": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2853": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2854": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2855": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2856": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2860": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3178": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "3182": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "3187": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "3669": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3673": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3677": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3681": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3682": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3684": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3688": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3689": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3691": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3695": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3696": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3932": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3933": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3934": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3935": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4505": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "4510": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5168": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5169": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5170": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5171": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5172": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5173": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5174": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5175": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5176": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5177": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5178": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5179": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5180": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5181": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5182": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5183": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5184": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5185": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5309": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5382": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5383": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5384": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5385": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5386": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5387": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5388": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5389": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5390": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5391": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5392": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5393": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5394": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5395": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5396": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5397": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5398": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5399": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5400": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5401": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5402": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5403": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5404": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5405": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5406": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5407": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5408": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5409": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5410": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5411": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5412": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5413": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5414": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5415": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5416": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5417": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5544": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "5545": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "6126": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6142": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6160": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "6169": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6171": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6186": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6187": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6188": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6189": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6190": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6191": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6217": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6221": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6222": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6223": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6224": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6225": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6226": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6227": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6228": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6229": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6230": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "6231": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "6244": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6246": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6507": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "6525": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6575": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6609": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "6620": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "6624": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "7163": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "7164": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "7165": {
+        "tier": "tianji",
+        "role": "revive"
+      },
+      "7188": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "7191": {
+        "tier": "xuanji",
+        "role": "damage"
+      }
     }
   }
 }

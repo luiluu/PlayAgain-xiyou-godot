@@ -196,7 +196,7 @@ class SkillPeakRules(unittest.TestCase):
 
 
 class SkillCategoryRules(unittest.TestCase):
-    """T893 技能类别系统"""
+    """T893／T897 技能两轴分类系统"""
 
     def setUp(self):
         d = chk.DATA_DIR
@@ -213,21 +213,31 @@ class SkillCategoryRules(unittest.TestCase):
         self.assertEqual(chk.skill_categories_rules(self.t, self.g, self.r, self.b), [])
 
     def test_color_collision_and_badge_dup(self):
-        self.t['categories']['fanji']['color'] = '#f47c7c'
+        self.t['tiers']['fanji']['color'] = '#f47c7c'
         self.bad('不撞属性/品质色')
-        self.t['categories']['fanji']['color'] = '#c8c4bc'
-        self.t['categories']['xuanji']['badge'] = self.t['categories']['fanji']['badge']
+        self.t['tiers']['fanji']['color'] = '#c8c4bc'
+        self.t['roles']['damage']['badge'] = self.t['tiers']['fanji']['badge']
         self.bad('角标非空不重复')
 
-    def test_extra_overlap_and_missing(self):
-        self.t['extra_skills']['actor_missing']['101'] = 'fanji'
+    def test_non_damage_tiers_must_cover_all(self):
+        self.t['non_damage_tiers'].pop('313')
+        self.bad('每个主动招必须有档次和用途')
+        self.t['non_damage_tiers']['313'] = 'tianji'
+        self.t['non_damage_tiers']['999999'] = 'fanji'
+        self.bad('精确覆盖全部非伤害归并招且无多余键')
+
+    def test_extra_overlap_and_missing_axes(self):
+        self.t['extra_skills']['actor_missing']['101'] = {'tier': 'fanji', 'role': 'damage'}
         self.bad('不与 skill_groups 重叠')
         self.t['extra_skills']['actor_missing'].pop('101')
+        self.t['extra_skills']['actor_missing']['10127'] = {'tier': 'tianji'}
+        self.bad('每个主动招必须有档次和用途')
+        self.t['extra_skills']['actor_missing']['10127'] = {'tier': 'tianji', 'role': 'support'}
         self.t['extra_skills']['gear_active'].pop('345')
         self.bad('装备/套装主动招')
 
-    def test_internal_map_missing(self):
-        self.t['internal_map'].pop('爆发')
+    def test_internal_role_map_missing(self):
+        self.t['internal_role_map'].pop('爆发')
         self.bad('覆盖 skill_groups')
 
 

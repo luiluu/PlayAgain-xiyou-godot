@@ -1,10 +1,13 @@
 class_name XTianqiSkillCategory
 extends RefCounted
-## 【小A·天启篇·T893·未经审查】技能类别完整系统（D512：普攻、凡技、玄技、天技、治疗、复活、辅助）。
+## 【小A·天启篇·T893／T897·未经审查】技能两轴分类系统（D512／D516）。
+## 两根轴：
+##   - 档次（tier）：普攻（basic）、凡技（fanji）、玄技（xuanji）、天技（tianji）；每个主动招都有档次。
+##   - 用途（role）：伤害（damage）、治疗（heal）、复活（revive）、辅助（support）。
 ## 唯一数据源：tianqi_data/skill_categories.json。代码内部 type 键（skill_groups.json／skill_peak.json）不改，
-## 类别显示名、淡雅配色、角标形状、点击说明、归类规矩与表外主动招归类全从这一处读。
+## 显示名、淡雅配色、角标形状、点击说明、非伤害招档次表与表外主动招双轴归类全从这一处读。
 ## - 只在启封档（XTianqi.active）且 ENABLED 开着时生效；西游档零改动。
-## - 表外主动招（角色缺漏 30、装备主动 58、通用书主动 196）只供显示、筛选与图鉴读类别，不进 skill_groups.json，不进词条池。
+## - 表外主动招（角色缺漏 30、装备主动 58、通用书主动 196）只供显示、筛选、图鉴与战斗判类，不进 skill_groups.json，不进词条池。
 
 const PATH := "res://modes/xiyou/tianqi_data/skill_categories.json"
 
@@ -19,12 +22,18 @@ static func panel_v2_on(s = null) -> bool:
 
 static var _loaded := false
 static var _data := {}
-static var _order: Array = []
-static var _cats := {}          # key -> {name, color, badge, tip, col: Color}
-static var _imap := {}          # 内部 type 键 -> category key
-static var _extra := {}         # int skill_id -> category key（表外主动招）
-static var _group_by_id := {}   # int skill_id -> 内部 type 键（无 actor 场景图鉴兜底）
-static var _sub_ids := {}       # int skill_id -> true（skill_groups.json 的追加／派生 sub 号）
+static var _tier_order: Array = []   # ["basic", "fanji", "xuanji", "tianji"]
+static var _role_order: Array = []   # ["damage", "heal", "revive", "support"]
+static var _tiers := {}              # tier key -> {name, color, badge, tip, col: Color}
+static var _roles := {}              # role key -> {name, color, badge, tip, col: Color}
+static var _cats := {}               # 合并 _tiers + _roles（供统一查 name/color/badge/tip）
+static var _tier_imap := {}          # 内部 type 键 -> tier key（仅普攻／伤害招）
+static var _role_imap := {}          # 内部 type 键 -> role key（全内部 type 键）
+static var _non_dmg_tiers := {}      # int skill_id -> tier key（skill_groups 非伤害招档次表）
+static var _extra_tier := {}         # int skill_id -> tier key（表外主动招档次）
+static var _extra_role := {}         # int skill_id -> role key（表外主动招用途）
+static var _group_by_id := {}        # int skill_id -> 内部 type 键（无 actor 场景图鉴兜底）
+static var _sub_ids := {}            # int skill_id -> true（skill_groups.json 的追加／派生 sub 号）
 
 
 static func on(s = null) -> bool:
@@ -45,22 +54,41 @@ static func _ensure() -> Dictionary:
 		push_error("XTianqiSkillCategory: 读不了 " + PATH)
 		return _data
 	_data = d
-	_order = Array(d.get("order", []))
-	var raw_cats: Dictionary = d.get("categories", {})
-	for k in raw_cats:
-		var row: Dictionary = (raw_cats[k] as Dictionary).duplicate()
+	_tier_order = Array(d.get("tier_order", []))
+	_role_order = Array(d.get("role_order", []))
+	var raw_tiers: Dictionary = d.get("tiers", {})
+	for k in raw_tiers:
+		var row: Dictionary = (raw_tiers[k] as Dictionary).duplicate()
 		row["col"] = Color(str(row.get("color", "#c8c4bc")))
+		_tiers[str(k)] = row
 		_cats[str(k)] = row
-	var raw_imap: Dictionary = d.get("internal_map", {})
-	for k in raw_imap:
-		_imap[str(k)] = str(raw_imap[k])
+	var raw_roles: Dictionary = d.get("roles", {})
+	for k in raw_roles:
+		var row: Dictionary = (raw_roles[k] as Dictionary).duplicate()
+		row["col"] = Color(str(row.get("color", "#c8c4bc")))
+		_roles[str(k)] = row
+		_cats[str(k)] = row
+	var raw_timap: Dictionary = d.get("internal_tier_map", {})
+	for k in raw_timap:
+		_tier_imap[str(k)] = str(raw_timap[k])
+	var raw_rimap: Dictionary = d.get("internal_role_map", {})
+	for k in raw_rimap:
+		_role_imap[str(k)] = str(raw_rimap[k])
+	var raw_ndt: Dictionary = d.get("non_damage_tiers", {})
+	for sid in raw_ndt:
+		if str(sid).is_valid_int():
+			_non_dmg_tiers[int(sid)] = str(raw_ndt[sid])
 	var ex: Dictionary = d.get("extra_skills", {})
 	for bucket in ["actor_missing", "gear_active", "general_books"]:
 		var m = ex.get(bucket, {})
 		if m is Dictionary:
 			for sid in m:
-				if str(sid).is_valid_int():
-					_extra[int(sid)] = str(m[sid])
+				if not str(sid).is_valid_int():
+					continue
+				var entry = m[sid]
+				if entry is Dictionary:
+					_extra_tier[int(sid)] = str(entry.get("tier", ""))
+					_extra_role[int(sid)] = str(entry.get("role", ""))
 	return _data
 
 
@@ -111,26 +139,73 @@ static func is_followup_sub(actor, skill_id: int) -> bool:
 static func clear_cache() -> void:
 	_loaded = false
 	_data = {}
-	_order = []
+	_tier_order = []
+	_role_order = []
+	_tiers = {}
+	_roles = {}
 	_cats = {}
-	_imap = {}
-	_extra = {}
+	_tier_imap = {}
+	_role_imap = {}
+	_non_dmg_tiers = {}
+	_extra_tier = {}
+	_extra_role = {}
 	_group_by_id = {}
 	_sub_ids = {}
 
 
-## 七类固定展示顺序：["basic", "fanji", "xuanji", "tianji", "heal", "revive", "support"]
-static func order() -> Array:
+## 四档固定展示顺序：["basic", "fanji", "xuanji", "tianji"]
+static func tier_order() -> Array:
 	_ensure()
-	return _order.duplicate()
+	return _tier_order.duplicate()
 
 
-## 内部 type 键（如 "常规·单体"、"爆发"、"大招"、"功能"）或类别键本身 → 规范类别键（basic/fanji/xuanji/tianji/heal/revive/support）
+## 四用途固定展示顺序：["damage", "heal", "revive", "support"]
+static func role_order() -> Array:
+	_ensure()
+	return _role_order.duplicate()
+
+
+## 兼容旧 UI 入口：返回四档顺序（新代码请用 tier_order / role_order）
+static func order() -> Array:
+	return tier_order()
+
+
+## 内部 type 键（仅普攻／伤害招）或档次键本身 → 规范档次键（basic/fanji/xuanji/tianji）
+static func tier_key_of(raw: String) -> String:
+	_ensure()
+	if _tiers.has(raw):
+		return raw
+	return str(_tier_imap.get(raw, ""))
+
+
+## 内部 type 键或用途键本身 → 规范用途键（damage/heal/revive/support）
+static func role_key_of(raw: String) -> String:
+	_ensure()
+	if _roles.has(raw):
+		return raw
+	return str(_role_imap.get(raw, ""))
+
+
+## 通用键解析：先认档次键／用途键本身，再认内部 type 键（伤害招返回档次键，非伤害招返回用途键）
 static func key_of(raw: String) -> String:
 	_ensure()
 	if _cats.has(raw):
 		return raw
-	return str(_imap.get(raw, ""))
+	if _tier_imap.has(raw):
+		return str(_tier_imap[raw])
+	return str(_role_imap.get(raw, ""))
+
+
+static func tier_meta(raw: String) -> Dictionary:
+	_ensure()
+	var k := tier_key_of(raw)
+	return (_tiers.get(k, {}) as Dictionary)
+
+
+static func role_meta(raw: String) -> Dictionary:
+	_ensure()
+	var k := role_key_of(raw)
+	return (_roles.get(k, {}) as Dictionary)
 
 
 static func meta(raw: String) -> Dictionary:
@@ -139,7 +214,15 @@ static func meta(raw: String) -> Dictionary:
 	return (_cats.get(k, {}) as Dictionary)
 
 
-## 从唯一数据表取显示名（支持传类别键 "fanji" 或内部键 "常规·单体"/"爆发"/"大招"/"功能"）
+static func tier_name(raw: String) -> String:
+	return str(tier_meta(raw).get("name", ""))
+
+
+static func role_name(raw: String) -> String:
+	return str(role_meta(raw).get("name", ""))
+
+
+## 从唯一数据表取显示名（支持传档次键、用途键或内部 type 键）
 static func display_name(raw: String) -> String:
 	return str(meta(raw).get("name", ""))
 
@@ -157,66 +240,229 @@ static func tip(raw: String) -> String:
 	return str(meta(raw).get("tip", ""))
 
 
-## 技能归哪一类（返回七类键之一，被动或非主动招返回 ""）。
-## 优先级：1. skill_groups.json（按人按号读 XTianqiSkillLevel.type_of，与 13 级效果和词条同一套）
+static func _tier_from_internal(t: String, skill_id: int) -> String:
+	if t == "":
+		return ""
+	if _tier_imap.has(t):
+		return str(_tier_imap[t])
+	if _non_dmg_tiers.has(skill_id):
+		return str(_non_dmg_tiers[skill_id])
+	return ""
+
+
+## 取档次：返回 basic / fanji / xuanji / tianji，被动或非主动招返回 ""。
+## 优先级：1. skill_groups.json（按人按号读 XTianqiSkillLevel.type_of；伤害招直映，非伤害招查 non_damage_tiers）
 ##         2. 普攻共用号（skill 1 及 attack_shared）
-##         3. 无角色上下文（图鉴等）按技能号查 skill_groups 全表
-##         4. 表外主动招补录（extra_skills：角色缺漏／装备主动／通用书）
-static func category_of(actor, skill_id: int) -> String:
+##         3. 表外主动招补录（extra_skills：角色缺漏／装备主动／通用书）
+##         4. 有 actor 但跨角色借招时按全表兜底
+static func tier_of(actor, skill_id: int) -> String:
+	_ensure()
+	if skill_id <= 0:
+		return ""
+	if actor is XActor:
+		var t := XTianqiSkillLevel.type_of(actor, skill_id)
+		var tk := _tier_from_internal(t, skill_id)
+		if tk != "":
+			return tk
+	else:
+		_ensure_group_index()
+		if _group_by_id.has(skill_id):
+			var tk2 := _tier_from_internal(str(_group_by_id[skill_id]), skill_id)
+			if tk2 != "":
+				return tk2
+	if skill_id == XTianqiSkillLevel.ATTACK:
+		return "basic"
+	XTianqiSkillLevel._load()
+	if XTianqiSkillLevel._attack.has(skill_id):
+		return "basic"
+	if _extra_tier.has(skill_id):
+		return str(_extra_tier[skill_id])
+	if actor is XActor:
+		_ensure_group_index()
+		if _group_by_id.has(skill_id):
+			var tk3 := _tier_from_internal(str(_group_by_id[skill_id]), skill_id)
+			if tk3 != "":
+				return tk3
+	return ""
+
+
+## 取用途：返回 damage / heal / revive / support，被动或非主动招返回 ""。
+static func role_of(actor, skill_id: int) -> String:
 	_ensure()
 	if skill_id <= 0:
 		return ""
 	if actor is XActor:
 		var t := XTianqiSkillLevel.type_of(actor, skill_id)
 		if t != "":
-			var k := key_of(t)
-			if k != "":
-				return k
+			var rk := str(_role_imap.get(t, ""))
+			if rk != "":
+				return rk
 	else:
 		_ensure_group_index()
 		if _group_by_id.has(skill_id):
-			var k2 := key_of(str(_group_by_id[skill_id]))
-			if k2 != "":
-				return k2
+			var rk2 := str(_role_imap.get(str(_group_by_id[skill_id]), ""))
+			if rk2 != "":
+				return rk2
 	if skill_id == XTianqiSkillLevel.ATTACK:
-		return "basic"
+		return "damage"
 	XTianqiSkillLevel._load()
 	if XTianqiSkillLevel._attack.has(skill_id):
-		return "basic"
-	if _extra.has(skill_id):
-		return str(_extra[skill_id])
+		return "damage"
+	if _extra_role.has(skill_id):
+		return str(_extra_role[skill_id])
 	if actor is XActor:
 		_ensure_group_index()
 		if _group_by_id.has(skill_id):
-			var k3 := key_of(str(_group_by_id[skill_id]))
-			if k3 != "":
-				return k3
+			var rk3 := str(_role_imap.get(str(_group_by_id[skill_id]), ""))
+			if rk3 != "":
+				return rk3
 	return ""
 
 
-## 图鉴等仅有 actor_id 没有 XActor 实例时的查类入口（可精确区分觉醒前后／分路）
-static func category_of_actor_id(actor_id: int, skill_id: int) -> String:
+static func _internal_type_of_actor_id(actor_id: int, skill_id: int) -> String:
+	if actor_id <= 0 or skill_id <= 0:
+		return ""
+	XTianqiSkillLevel._load()
+	var idx: Dictionary = XTianqiSkillLevel._index.get(actor_id, {})
+	if not idx.has(skill_id):
+		return ""
+	var r := int(idx[skill_id][0])
+	if r == XTianqiSkillLevel.ATTACK:
+		return "普攻"
+	var g: Dictionary = XTianqiSkillLevel._groups.get(actor_id, {}).get(r, {})
+	return str(g.get("types", {}).get(str(skill_id), g.get("type", "")))
+
+
+## 图鉴等仅有 actor_id 没有 XActor 实例时的取档次入口（可精确区分觉醒前后／分路）
+static func tier_of_actor_id(actor_id: int, skill_id: int) -> String:
 	_ensure()
 	if skill_id <= 0:
 		return ""
-	if actor_id > 0:
-		XTianqiSkillLevel._load()
-		var idx: Dictionary = XTianqiSkillLevel._index.get(actor_id, {})
-		if idx.has(skill_id):
-			var r := int(idx[skill_id][0])
-			if r == XTianqiSkillLevel.ATTACK:
-				return "basic"
-			var g: Dictionary = XTianqiSkillLevel._groups.get(actor_id, {}).get(r, {})
-			var t := str(g.get("types", {}).get(str(skill_id), g.get("type", "")))
-			var k := key_of(t)
-			if k != "":
-				return k
-	return category_of(null, skill_id)
+	var t := _internal_type_of_actor_id(actor_id, skill_id)
+	var tk := _tier_from_internal(t, skill_id)
+	if tk != "":
+		return tk
+	return tier_of(null, skill_id)
 
 
-## 技能是否为伤害类（决定合成标签要不要写「伤害 · 元素」两项；治疗、复活、辅助不写后两项）
-static func shows_damage_tags(cat_key: String) -> bool:
-	return cat_key in ["basic", "fanji", "xuanji", "tianji"]
+## 图鉴等仅有 actor_id 没有 XActor 实例时的取用途入口（可精确区分觉醒前后／分路）
+static func role_of_actor_id(actor_id: int, skill_id: int) -> String:
+	_ensure()
+	if skill_id <= 0:
+		return ""
+	var t := _internal_type_of_actor_id(actor_id, skill_id)
+	if t != "":
+		var rk := str(_role_imap.get(t, ""))
+		if rk != "":
+			return rk
+	return role_of(null, skill_id)
+
+
+## 兼容旧 UI 入口：返回档次（新代码请分别调 tier_of / role_of）
+static func category_of(actor, skill_id: int) -> String:
+	return tier_of(actor, skill_id)
+
+
+## 兼容旧 UI 入口：返回档次（新代码请分别调 tier_of_actor_id / role_of_actor_id）
+static func category_of_actor_id(actor_id: int, skill_id: int) -> String:
+	return tier_of_actor_id(actor_id, skill_id)
+
+
+# ---- T893 筛选接口（按档次筛、按用途筛，各返回这一页实际有的项） ----
+
+static func _entry_skill_id(entry) -> int:
+	if entry is int:
+		return int(entry)
+	if entry is Dictionary:
+		return int(entry.get("id", 0))
+	return 0
+
+
+static func _resolve_tier(actor_or_id, sid: int) -> String:
+	if actor_or_id is int:
+		return tier_of_actor_id(int(actor_or_id), sid)
+	return tier_of(actor_or_id, sid)
+
+
+static func _resolve_role(actor_or_id, sid: int) -> String:
+	if actor_or_id is int:
+		return role_of_actor_id(int(actor_or_id), sid)
+	return role_of(actor_or_id, sid)
+
+
+## 这一页实际有的档次项（按 tier_order 排好）：[{key, name, color, badge, count}]
+## actor_or_id 支持 XActor / int(actor_id) / null；skills 元素支持技能 Dictionary 或 int 技能号
+static func available_tiers(actor_or_id, skills: Array) -> Array:
+	_ensure()
+	var counts := {}
+	for entry in skills:
+		var sid := _entry_skill_id(entry)
+		var tk := _resolve_tier(actor_or_id, sid)
+		if tk != "":
+			counts[tk] = int(counts.get(tk, 0)) + 1
+	var out := []
+	for k in _tier_order:
+		if counts.has(k):
+			out.append({"key": k, "name": tier_name(k), "color": color(k), "badge": badge(k), "count": int(counts[k])})
+	return out
+
+
+## 这一页实际有的用途项（按 role_order 排好）：[{key, name, color, badge, count}]
+static func available_roles(actor_or_id, skills: Array) -> Array:
+	_ensure()
+	var counts := {}
+	for entry in skills:
+		var sid := _entry_skill_id(entry)
+		var rk := _resolve_role(actor_or_id, sid)
+		if rk != "":
+			counts[rk] = int(counts.get(rk, 0)) + 1
+	var out := []
+	for k in _role_order:
+		if counts.has(k):
+			out.append({"key": k, "name": role_name(k), "color": color(k), "badge": badge(k), "count": int(counts[k])})
+	return out
+
+
+## 按档次筛这一页技能；tier_key 为空则返回原列表副本
+static func filter_by_tier(actor_or_id, skills: Array, tier_key: String) -> Array:
+	if tier_key == "":
+		return skills.duplicate()
+	var out := []
+	for entry in skills:
+		if _resolve_tier(actor_or_id, _entry_skill_id(entry)) == tier_key:
+			out.append(entry)
+	return out
+
+
+## 按用途筛这一页技能；role_key 为空则返回原列表副本
+static func filter_by_role(actor_or_id, skills: Array, role_key: String) -> Array:
+	if role_key == "":
+		return skills.duplicate()
+	var out := []
+	for entry in skills:
+		if _resolve_role(actor_or_id, _entry_skill_id(entry)) == role_key:
+			out.append(entry)
+	return out
+
+
+## 双轴组合筛选（任一轴为空则不限该轴）
+static func filter_skills(actor_or_id, skills: Array, tier_key := "", role_key := "") -> Array:
+	if tier_key == "" and role_key == "":
+		return skills.duplicate()
+	var out := []
+	for entry in skills:
+		var sid := _entry_skill_id(entry)
+		if tier_key != "" and _resolve_tier(actor_or_id, sid) != tier_key:
+			continue
+		if role_key != "" and _resolve_role(actor_or_id, sid) != role_key:
+			continue
+		out.append(entry)
+	return out
+
+
+## 技能用途是否为伤害类（决定合成标签要不要写「伤害类型 · 元素」，以及是否省略用途名）
+static func shows_damage_tags(role_key: String) -> bool:
+	return role_key == "damage"
 
 
 const _SEQ_ALL_ENEMIES := ["ENEMIES", "EXISTING ENEMIES", "ALIVE ENEMIES", "TROOP", "TROOPS", "ENEMIES ALL", "ALL ENEMIES", "OPPONENT", "OPPONENTS", "RIVALS", "FOES"]
@@ -358,23 +604,27 @@ static func element_text(actor, skill: Dictionary) -> String:
 	return "/".join(names)
 
 
-## 合成标签「类别 · 范围 · 伤害 · 元素」结构化结果（供技能页、详情卡、图鉴、战斗面板共用）。
+## 合成标签结构化结果（供技能页、详情卡、图鉴、战斗面板共用）。
+## - 伤害招（不写用途）：「档次 · 范围 · 伤害类型 · 元素」，如「玄技 · 全体 · 魔法 · 自然」
+## - 治疗／复活／辅助招：「档次 · 用途 · 范围」，如「玄技 · 治疗 · 全体队友」
 ## 非主动或未归类返回空字典。
 static func tag_parts(actor, skill: Dictionary) -> Dictionary:
 	if skill.is_empty() or not skill.has("stypeId"):
 		return {}
 	var sid := int(skill.get("id", 0))
-	var k := category_of(actor, sid)
-	if k == "":
+	var tier := tier_of(actor, sid)
+	var role := role_of(actor, sid)
+	if tier == "" or role == "":
 		return {}
-	var cname := display_name(k)
+	var tname := tier_name(tier)
+	var rname := role_name(role)
 	var sc := scope_text(skill, actor)
-	var parts := [cname]
-	if sc != "":
-		parts.append(sc)
+	var parts := [tname]
 	var dmg_t := ""
 	var elem_t := ""
-	if shows_damage_tags(k):
+	if shows_damage_tags(role):
+		if sc != "":
+			parts.append(sc)
 		dmg_t = damage_type_text(skill)
 		if dmg_t != "":
 			parts.append(dmg_t)
@@ -382,12 +632,28 @@ static func tag_parts(actor, skill: Dictionary) -> Dictionary:
 				elem_t = element_text(actor, skill)
 				if elem_t != "":
 					parts.append(elem_t)
+	else:
+		if rname != "":
+			parts.append(rname)
+		if sc != "":
+			parts.append(sc)
+	var t_tip := tip(tier)
+	var r_tip := tip(role)
+	var combined_tip := t_tip if shows_damage_tags(role) else (t_tip + "\n" + r_tip if t_tip != "" and r_tip != "" else (t_tip if t_tip != "" else r_tip))
 	return {
-		"key": k,
-		"name": cname,
-		"color": color(k),
-		"badge": badge(k),
-		"tip": tip(k),
+		"key": tier,
+		"name": tname,
+		"tier": tier,
+		"tier_name": tname,
+		"role": role,
+		"role_name": rname,
+		"color": color(tier),
+		"role_color": color(role),
+		"badge": badge(tier),
+		"role_badge": badge(role),
+		"tip": combined_tip,
+		"tier_tip": t_tip,
+		"role_tip": r_tip,
 		"scope": sc,
 		"damage_type": dmg_t,
 		"element": elem_t,
@@ -792,9 +1058,9 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			var live := int(lv_info.level) >= int(lv_info.top)
 			var col := Color(XTianqiSkillText.ROW_GOLD) if live else Color(XTianqiSkillText.ROW_DIM)
 			kv_rows.append({"label": "极限", "text": eff_txt, "color": col, "label_color": col, "dim": not live})
-	# 3. 伤害／治疗／复活
-	var cat_key := str(cat_tag.get("key", ""))
-	var formula_label := "治疗" if cat_key == "heal" else ("复活" if cat_key == "revive" else "伤害")
+	# 3. 伤害／治疗／复活（改问用途 role）
+	var role_key := str(cat_tag.get("role", ""))
+	var formula_label := "治疗" if role_key == "heal" else ("复活" if role_key == "revive" else "伤害")
 	for r in buckets.get("formula", []):
 		var ft := clean_formula_text(str(r.get("text", "")), cat_tag)
 		if ft != "":
@@ -948,3 +1214,16 @@ static func draw_badge(ci: CanvasItem, raw: String, center: Vector2, radius: flo
 			ci.draw_colored_polygon(hex, fill)
 			hex.append(hex[0])
 			ci.draw_polyline(hex, col, lw, true)
+		"blade":
+			var r := radius * 0.92
+			var pts := PackedVector2Array([
+				center + Vector2(0.0, -r),
+				center + Vector2(r * 0.42, -r * 0.12),
+				center + Vector2(0.0, r * 0.56),
+				center + Vector2(-r * 0.42, -r * 0.12),
+			])
+			ci.draw_colored_polygon(pts, fill)
+			pts.append(pts[0])
+			ci.draw_polyline(pts, col, lw, true)
+			ci.draw_line(center + Vector2(-r * 0.48, r * 0.42), center + Vector2(r * 0.48, r * 0.42), col, lw, true)
+			ci.draw_line(center + Vector2(0.0, r * 0.42), center + Vector2(0.0, r * 0.92), col, lw, true)
