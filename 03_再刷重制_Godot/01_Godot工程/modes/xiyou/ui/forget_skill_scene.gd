@@ -94,7 +94,7 @@ func _paint(c: XMVCanvas) -> void:
 		if i == index:
 			c.cursor(Rect2(0, y, c.size.x, LH))
 		var r: Dictionary = rows[i]
-		c.text(str(XDB.rec("Skills", r.id).get("name", "")), TEXT_PAD, y, title_w, "left", XUI.TEXT, XUI.FONT_SIZE, LH)
+		c.text(XTianqiSkillText.prefix(actor, int(r.id)) + str(XDB.rec("Skills", r.id).get("name", "")), TEXT_PAD, y, title_w, "left", XUI.TEXT, XUI.FONT_SIZE, LH)
 		c.text("未遗忘" if r.kept else "已遗忘", title_w, y, STATUS_W, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
 
 
@@ -269,7 +269,7 @@ func skin_card() -> Dictionary:
 	if not desc.is_empty():
 		secs.append({"title": T_DESC, "rows": desc})
 	secs.append({"title": T_AFTER, "rows": [{"text": T_AFTER_KEPT if r.kept else T_AFTER_GONE, "color": XUiSkin.TEXT if r.kept else XUiSkin.DOWN}]})
-	return {"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_color": XSkinSkillPage.name_color(sk),
+	return {"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(actor, int(r.id)), "title_color": XSkinSkillPage.name_color(sk),
 		"subtitle": type_name(sk) + ("　" + T_GONE if not r.kept else ""), "sections": secs,
 		"buttons": [{"text": T_FORGET if r.kept else T_RECALL, "primary": true}]}
 
@@ -278,7 +278,7 @@ func _skin_sync() -> void:
 	_skin_syncing = true
 	win.visible = false
 	skin.list_title = actor.display_name() if actor != null else ""
-	skin.set_items(rows.map(func(r): return skin_row(r)), clampi(index, 0, maxi(rows.size() - 1, 0)))
+	skin.set_items(rows.map(func(r): return skin_row(r).merged({"prefix": XTianqiSkillText.prefix(actor, int(r.id))})), clampi(index, 0, maxi(rows.size() - 1, 0)))
 	skin.card.visible = not rows.is_empty()   # 空列表右牌不画（T254 3.0「空列表」）
 	skin.card.fold = true
 	skin.set_card(skin_card())

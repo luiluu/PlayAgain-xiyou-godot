@@ -940,7 +940,7 @@ func tq_shield(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var sh: Dictionary = XTianqiSkills.spec(int(rec.get("id", 0))).get("shield", {})
 	if sh.is_empty() or (bool(sh.get("self", false)) and a != t):
 		return 0.0
-	return floorf(float(a.mhp) * float(sh.get("pct", 0.0)))
+	return floorf(float(a.mhp) * float(sh.get("pct", 0.0)) * XTianqiSkillPeak.shield_mult(a, int(rec.id)))
 
 
 static func _tq_entry(rec: Dictionary) -> bool:

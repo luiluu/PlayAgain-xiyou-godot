@@ -2044,9 +2044,10 @@ static func after_formula(a, b, item: Dictionary) -> void:
 	if sh.is_empty() or a == null:
 		return
 	var t = a if bool(sh.get("self", false)) or b == null else b
-	var base_sh := floorf(float(a.mhp) * float(sh.get("pct", 0.0)))
+	var pct := float(sh.get("pct", 0.0)) * XTianqiSkillPeak.shield_mult(a, int(item.id))  # T887：护盾招 11 级起盾量随等级
+	var base_sh := floorf(float(a.mhp) * pct)
 	var mult := XTianqiRunewords.battle_shield_mult(a)  # T720：2K 护盾量实战接线（技能卡重构护盾，受 WIRE_DEBUFF_SHIELD／STANDALONE／XTianqi.active 守卫；西游档恒 1.0）
-	var final_sh := floorf(float(a.mhp) * float(sh.get("pct", 0.0)) * mult) if mult != 1.0 else base_sh
+	var final_sh := floorf(float(a.mhp) * pct * mult) if mult != 1.0 else base_sh
 	if mult != 1.0:
 		XTianqiRunewords.record_shield_wire(base_sh, final_sh)
 	XTianqiRunewordSigs.set_shield_caster(a)  # T680 R1（P2-1）：2M 坚不可摧给盾来源追踪

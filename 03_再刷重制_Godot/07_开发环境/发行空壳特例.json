@@ -160,6 +160,8 @@
   "XTianqiSkillPeak.pairs": "n",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiSkillText.log_prefix": "T886：战斗日志里技能名前的「极限·」，空字就是不加前缀；名字由 battle_scene 自己接在后面，西游档本来就没有这一段",
+    "XTianqiSkillText.change_rows": "T886：skin_equip_page.gd、skin_gear_detail.gd 只把它接在换装对比后面，空数组＝不多写一节，就是西游档原样（真脚本在开关关着和西游档也返回 []）",
     "XTianqiSkills.desc_lines": "只在流萤两招的启封卡面（XLiuyingHelp.tq_lines）里拼说明行，外面先判 cards_on()，发行版恒为假，走西游自己的 lines()",
     "XTianqiSkillPeak.state_level": "T884：alien_battle.gd 抄状态施加者时顺手抄等级；真脚本关着也返回 null，只原样交给 put_state，空壳的 put_state 什么都不做",
     "XTianqiSkillAffix.entry_of": "T873：alien_workshop.gd 的重铸页才调，先判 XTianqiSkillAffix.on()，空壳恒 false，走不到",

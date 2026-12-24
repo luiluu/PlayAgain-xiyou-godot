@@ -115,7 +115,7 @@ func _sync_now() -> void:
 		currencies = XTianqiSecrets.ui_gold_currency(XState.current) if XTianqiSecrets.is_secret_stype(st) else []
 		if top_layer != null:
 			top_layer.queue_redraw()
-	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", "")])]
+	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", ""), r.get("sub_spans", []), r.get("prefix", "")])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(sc.index, 0, maxi(rows.size() - 1, 0)))
@@ -200,6 +200,10 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 	elif sm.has("badge"):
 		r.right = str(sm.badge)
 		r.right_color = XUiSkin.DOWN if sealed else XUiSkin.GOLD
+	if XTianqiSkillText.on():   # T886：「12 级 10 +2」
+		r.sub_spans = XTianqiSkillText.row_spans(a, int(sk.get("id", 0)))
+		r.prefix = XTianqiSkillText.prefix(a, int(sk.get("id", 0)), r.text)
+		return r
 	var lv := a.skillMasteryLevelOf(int(sk.get("id", 0))) if int(sk.get("id", 0)) > 0 else 0
 	if lv > 0:
 		r.sub = str(XDB.plugin("YEP_SkillMasteryLevels").get("Text Format", "LV.%1")).replace("%1", XSkillScene.mastery_level_text(lv))
@@ -249,12 +253,17 @@ func _sync_card(a: XActor) -> void:
 	XHelpCard.cost_actor = a
 	var help := XHelpCard.content(view, "skill", bool(view.get("skill_copy", false)), 300.0) if soul.is_empty() else []
 	XHelpCard.cost_actor = null
+	if XTianqiSkillText.on():   # T886：下面「消耗」已经写了的，牌头不再写一遍
+		var told := "\n".join(PackedStringArray(help.map(func(r): return XHelpCard.plain(str(r[0]))))).replace(",", "")
+		for c in sc._costs(a, sk):
+			if told.contains(str(c.text).replace(",", "")):
+				sub.erase(str(c.text))
 	var rows: Array = soul.map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2}) if not soul.is_empty() else XSkinTemplatePage.help_rows(help)
 	# T288 卡 S：长说明卡分节（XHelpCard.SECTIONS 关＝照旧一节无标题）；牌头小字仍用本页的「类型 · 消耗」
 	var split := XHelpCard.SECTIONS and soul.is_empty()
 	var sd := XHelpCard.skin_card_data(help, view) if split else {}
 	card.fold = split
-	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_color": name_color(sk),
+	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(a, int(sk.get("id", 0)), str(sk.get("name", ""))), "title_color": name_color(sk),
 		"subtitle": " · ".join(sub.filter(func(x): return str(x) != "")), "desc": sd.get("desc", ""), "sections": sd.sections if split else [{"title": "", "rows": rows}],
 		"buttons": _card_actions})
 	var scope := int(sk.get("scope", 0))

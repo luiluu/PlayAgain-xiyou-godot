@@ -2603,6 +2603,10 @@ def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
     ext = t.get('extend', {})
     check('extend 每招挂的状态是编号列表', bool(ext) and all(k.isdigit() and isinstance(v, list) and v and all(_is_int(x) and x > 0 for x in v)
                                                   for k, v in ext.items()), ext)
+    sh = t.get('shield', {})
+    check('shield 每级、13 级加成在 0～0.2，多持续是正整数', frac(sh.get('per_level'), 0.2) and frac(sh.get('top'), 0.2) and _is_int(sh.get('turns')) and sh['turns'] >= 1, sh)
+    check('shield 名单只写 turns／amount', bool(sh.get('ids')) and set(sh['ids'].values()) <= {'turns', 'amount'}, sh.get('ids'))
+    check('护盾招不和绵长、冷却重复', not set(sh.get('ids', {})) & (set(ext) | set(t.get('cooldown', {}))), sh.get('ids'))
     if groups is not None:
         kinds, where = {}, {}
         for aid, x in groups.get('actors', {}).items():
@@ -2613,13 +2617,20 @@ def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
         for k in ('damage_types', 'carry_types'):
             check('%s 都是归并表的类别' % k, t.get(k) and set(t[k]) <= set(kinds) | {'普攻'}, t.get(k))
         check('余势不给爆发、大招', not set(t.get('carry_types', [])) & set(carry), t.get('carry_types'))
-        for k in list(ext) + list(t.get('pairs', {})) + list(t.get('cooldown', {})):
+        for k in list(ext) + list(t.get('pairs', {})) + list(t.get('cooldown', {})) + list(sh.get('ids', {})):
             check('手写名单里的招在归并表里', k in where, k)
         for k in ext:
             for aid, g in where.get(k, []):
                 check('绵长只给功能招', (g.get('types') or {}).get(k, g['type']) == '功能', (aid, k))
                 check('绵长不给宿傩借源的招', not g.get('source'), (aid, k))
                 check('绵长不给无限成长的角色', int(aid) not in t.get('no_effect', []), (aid, k))
+        for k in sh.get('ids', {}):
+            for aid, g in where.get(k, []):
+                check('护盾名单只收功能招', (g.get('types') or {}).get(k, g['type']) == '功能', (aid, k))
+        ups = groups.get('uses_by_level') or []
+        check('uses_by_level 从 1 级起、级数递增、次数是正整数且不减', bool(ups) and all(len(r) == 2 and _is_int(r[0]) and _is_int(r[1]) and r[1] > 0 for r in ups)
+              and ups[0][0] == 1 and all(x[0] < y[0] and x[1] <= y[1] for x, y in zip(ups, ups[1:])), ups)
+        check('start_below 是正整数', _is_int(groups.get('start_below')) and groups['start_below'] >= 1, groups.get('start_below'))
         check('no_effect 的角色在归并表里', bool(t.get('no_effect')) and all(str(a) in groups.get('actors', {}) for a in t['no_effect']), t.get('no_effect'))
     if affix is not None:
         check('max_level 和 affix_table.skill_level 一致', t.get('max_level') == affix.get('skill_level', {}).get('max_level'), t.get('max_level'))

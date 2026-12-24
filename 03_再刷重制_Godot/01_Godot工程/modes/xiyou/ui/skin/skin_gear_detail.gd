@@ -27,6 +27,7 @@ var _key := []
 var _rows: Array = []        # [{text, color}]（装备详情、插槽）
 var _cmp: Array = []         # [[名, 当前, 换上后（-1＝不写）]]
 var _cmp_extra: Array = []   # [{text, color}]（T827：属性对比下的天衣神纹与随机词条变化）
+var _cmp_title := "词条与神纹变化"
 var body: Control
 ## D1c 测试用：最近一次 _draw_body 每行 [行号, 当前值右缘, 箭头中, 新值右缘, 差值右缘]（四列锚点每行都记（没箭头的行只画当前值））
 var last_cols: Array = []
@@ -84,6 +85,7 @@ func _build() -> void:
 				_rows = XSkinTemplatePage.help_rows(XHelpCard.detail_rows(absorb_view(item), 300.0))
 				XTianqiWeakCard.viewer = null
 				XTianqiSkinShow.dress_detail_rows(item, _rows)  # T827（D460）：天衣随机词条着色行
+				XTianqiSkillText.dim_rows(actor, item, _rows)  # T886：对这个人不起作用的技能等级词条变灰
 				var crowd := "" if compare else XTianqiSuits.note(actor, item)  # 天启篇一人最多两套（T513）
 				if crowd != "":
 					_rows.push_front({"text": crowd, "color": XUiSkin.GOLD})
@@ -98,6 +100,8 @@ func _build() -> void:
 					XActor.read_end()
 			if compare:
 				_cmp_extra = XTianqiSkinShow.compare_affix_lines(cur_item, item)
+				_cmp_title = "词条与神纹变化" if not _cmp_extra.is_empty() else "技能等级"
+				_cmp_extra = _cmp_extra + XTianqiSkillText.change_rows(actor, temp)  # T886
 		2:
 			if not item.is_empty():
 				_rows = XSkinTemplatePage.help_rows(XGearDetail.socket_rows(item, temp if compare and temp != null else actor), false)
@@ -333,7 +337,7 @@ func _draw_body() -> void:
 			var efs := XUiSkin.FS_AUX_MAX
 			var elh := roundf(efs * 1.6)
 			if y + elh >= 0 and y <= body.size.y:
-				XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), "词条与神纹变化", HORIZONTAL_ALIGNMENT_LEFT, -1, efs, XUiSkin.GOLD)
+				XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), _cmp_title, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, XUiSkin.GOLD)
 			y += elh
 			for er in _cmp_extra:
 				var etext := str(er.text)
@@ -341,7 +345,14 @@ func _draw_body() -> void:
 				for li in ep.size():
 					if y + elh >= 0 and y <= body.size.y:
 						var erg := ep[li]
-						XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), etext.substr(erg.x, erg.y - erg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
+						var part := etext.substr(erg.x, erg.y - erg.x)
+						var ex := 0.0
+						var epre := str(er.spans[0][0]) if li == 0 and not (er.get("spans", []) as Array).is_empty() else ""   # T886：「极限·」单独上金色
+						if epre != "" and part.begins_with(epre):
+							XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), epre, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.spans[0][1])
+							ex = font.get_string_size(epre, HORIZONTAL_ALIGNMENT_LEFT, -1, efs).x
+							part = part.substr(epre.length())
+						XUiSkin.ds(body, font, Vector2(ex, y + efs * 1.15), part, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
 					y += elh
 	else:
 		var fs := XUiSkin.FS_AUX_MAX
