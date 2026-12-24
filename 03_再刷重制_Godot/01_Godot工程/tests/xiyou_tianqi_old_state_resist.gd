@@ -14,6 +14,9 @@ func _run() -> void:
 	XTianqiBase.clear_cache()
 	seed(20261223)
 	var s := _tq_state()
+	_test_table_complete()
+	_test_texts()
+	_test_affix_resist(s)
 	_test_old_states(s)
 	XTianqiElements.EFFECT_RESIST = true
 	XTianqiElements.reload_table()
@@ -104,6 +107,78 @@ func _renew(a: XActor) -> void:
 	a.param_mark_dirty()
 	a.refresh_passive()
 	a.read_touch()
+
+
+## 自动盘点：凡是带几率挂上去、效果是「只对一系易伤」的状态，都得在归系表里归到那一系（八千梦 799 就是按名字归系漏掉的）
+func _test_table_complete() -> void:
+	var rated := {}
+	var re := RegEx.create_from_string("<PushState\\s*(\\d+)\\s*:\\s*([\\d.]+)")
+	for kind in ["Skills", "Weapons", "Armors", "States"]:
+		for i in XDB.table(kind).size():
+			var rec = XDB.rec(kind, i)
+			if not rec is Dictionary or rec.is_empty():
+				continue
+			for m in re.search_all(str(rec.get("note", ""))):
+				if float(m.get_string(2)) < 100.0:
+					rated.get_or_add(int(m.get_string(1)), []).append("%s%d" % [kind, i])
+			for e in rec.get("effects", []):
+				if int(e.get("code", 0)) == 21 and float(e.get("value1", 0.0)) > 0.0 and float(e.value1) < 1.0:
+					rated.get_or_add(int(e.dataId), []).append("%s%d" % [kind, i])
+	var missing := []
+	var seen := []
+	for sid in rated:
+		var vul := {}
+		for t in XDB.rec("States", sid).get("traits", []):
+			if int(t.get("code", 0)) == XBattler.TRAIT_ELEMENT_RATE and float(t.value) > 1.0:
+				vul[int(t.dataId)] = true
+		if vul.size() != 1 or not (XTianqiElements.data().base_elements as Array).has(float(vul.keys()[0])):
+			continue
+		seen.append(sid)
+		if XTianqiElementEffects.old_state_element(sid) != int(vul.keys()[0]):
+			missing.append([sid, vul.keys()[0], rated[sid]])
+	print("OLD 盘点：带几率状态 %d 个，单系易伤 %s" % [rated.size(), str(seen)])
+	_check("old_table_covers_single_element_vulnerability", seen.has(799) and missing.is_empty(), [seen, missing])
+
+
+## 首领状态窗、燃霜、元素抗性词条的说明
+func _test_texts() -> void:
+	var line := "灼伤、冰冷、碎甲、麻痹等概率状态，触发概率随对应抗性降低。"
+	var tips := [[[2], []], [[], [3]], [[], []]].map(func(x): return XTianqiElements.profile_tooltip({"weak": [4], "resist": x[0], "immune": x[1]}))
+	XTianqiElements.EFFECT_RESIST = false
+	var off := XTianqiElements.profile_tooltip({"weak": [4], "resist": [2], "immune": []})
+	XTianqiElements.EFFECT_RESIST = true
+	_check("text_boss_tooltip", str(tips[0]).contains("抗性（伤害、状态概率 −33%）：火焰\n" + line) and str(tips[1]).contains(line) and not str(tips[2]).contains(line)
+		and off.contains("抗性（-33%）：火焰") and not off.contains(line), [tips, off])
+	var br := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/breaker_weapons.json")
+	var af := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/affix_text.json")
+	_check("text_ranshuang_and_affix", br.contains("命中时 35% 概率附加 2 回合灼烧或冻伤（受目标火／冰抗性降低）") and br.contains("\"status_chance\": 35, \"status_turns\": 2")
+		and af.contains("对应元素状态的触发概率同样降低"))
+
+
+## 元素抗性词条说明写了「触发概率同样降低」：穿上雷抗 40% 的件，敌人挂麻痹的通过率 ×0.6，别系不动
+func _test_affix_resist(s: XState) -> void:
+	_reset()
+	_natures({})
+	_actor_natures({})
+	var lg := _normal_logic(s)
+	var a: XActor = s.battle_members()[0]
+	var en: XEnemy = lg.enemies[0]
+	var worn: Array = a.equips.duplicate()
+	var keep_un := a.keep_unequippable
+	a.keep_unequippable = true
+	var got := []
+	for affixes in [[], [{"key": "element_resist", "tier": 4, "grade": "perfect", "value": 40, "extra": {"element": "thunder"}}]]:
+		a.equips[1] = {"kind": "armor", "name": "T891雷抗件", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3, "tianqi_affixes": affixes}
+		_renew(a)
+		XTianqiAffixBattle.start(lg)
+		got.append([XTianqiElementEffects.old_state_through(lg, en, a, _stub(98990, 5), 100), XTianqiElementEffects.old_state_through(lg, en, a, _stub(98990, 2), 18)])
+	a.equips.assign(worn)
+	a.keep_unequippable = keep_un
+	_renew(a)
+	XTianqiAffixBattle.start(lg)
+	print("OLD 雷抗词条 40%%：[麻痹, 灼伤] 通过率 %s" % str(got))
+	_check("affix_element_resist_lowers_state", got[0][0] > 0.0 and is_equal_approx(got[1][0], got[0][0] * 0.6) and is_equal_approx(got[1][1], got[0][1]), got)
+	_reset()
 
 
 func _wear_suit(a: XActor, sid: int, n: int) -> void:
@@ -207,7 +282,7 @@ func _test_old_states(s: XState) -> void:
 	var keep_un := a.keep_unequippable
 	a.keep_unequippable = true
 	bad = []
-	for g in [[1841, 21, R], [1841, 26, R], [4105, 628, R], [4105, 72, 1.0], [4101, 627, R], [4302, 802, R]]:
+	for g in [[1841, 21, R], [1841, 26, R], [4105, 628, R], [4105, 72, 1.0], [4101, 627, R], [4302, 802, R], [4292, 799, R]]:
 		var w: Dictionary = (XDB.table("Armors")[g[0]] as Dictionary).duplicate(true)
 		w.kind = "armor"
 		a.equips[0] = w
