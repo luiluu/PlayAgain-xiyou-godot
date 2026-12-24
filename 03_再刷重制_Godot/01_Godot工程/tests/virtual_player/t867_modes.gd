@@ -29,11 +29,15 @@ static func apply(mode: String) -> void:
 			XTianqiJinran.ENABLED = false
 		"cap":  # 九线合用旧顶装回来（T687 拆的）
 			XTianqiLedger.CAP_NINE = true
+		"t870", "fox2":  # T871 改前；fox2＝再把金狐每回合两动还回去（T826 前的行动次数），量她原来的奶量
+			XTianqiBase.TUNE_T871 = false
 		"fix", "kirito2", "fist", "raven", "best":  # 试补法，见 SETS
 			pass
 		_:
 			push_error("T867 不认识的模式 " + mode)
 	XTianqiSkills.reload_table()
+	if mode == "fox2":
+		XTianqiSkills.data().actors["98"].erase("traits_remove")
 	if SETS.has(mode):
 		apply_fix(mode)
 	print("T867_MODE|" + mode)

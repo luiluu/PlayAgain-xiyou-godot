@@ -441,7 +441,7 @@ func _layout() -> void:
 			var items: Array = st._layout_items(dr.size.x)
 			var full := true
 			for k in st.rules.size():
-				if "".join(items[k].sum) != str(st.rules[k].summary).replace("\n", ""):
+				if "".join(items[k].sum) != XStatText.show(str(st.rules[k].summary)).replace("\n", ""):
 					full = false
 			_check("no_truncate_" + tag, full)
 			# 上层页开着：不吃 R、详卡收起

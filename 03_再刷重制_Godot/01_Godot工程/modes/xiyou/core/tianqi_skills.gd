@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -963,7 +963,8 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 	var row = data().get("actors", {}).get(str(id), {}) if ACTOR_TRAITS_STRIP and cards_on() else {}
 	var rem = row.get("traits_remove", []) if row is Dictionary else []
 	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.6）
-	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()):
+	var tadd = row.get("traits_add", []) if row is Dictionary else []  # T871：[[code, dataId, 值]]，本体没有就补一条（天海麒麟星能拿法杖）
+	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()) and (not tadd is Array or (tadd as Array).is_empty()):
 		return base
 	var hit = _actor_trait_cache.get(id)
 	if hit is Array and is_same(hit[0], base) and bool(hit[2]) == staff:
@@ -976,6 +977,9 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 		for t in traits:
 			if int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1]):
 				t.value = float(e[2])
+	for e in (tadd if tadd is Array else []):
+		if not traits.any(func(t): return int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1])):
+			traits.append({"code": int(e[0]), "dataId": int(e[1]), "value": float(e[2])})
 	if staff:
 		traits.append(XGojo.STAFF_TRAIT)  # D471：装备、商店预览、发装统一读武器类型特性
 	out.traits = traits
@@ -1258,9 +1262,11 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):
 		coef = float(d.sub_coef)  # T642：全体招主副分算，这一位不是主目标，吃副系数（单段上限按副系数算）
+	if wp.has("coef"):
+		coef = float(wp.coef)  # 弱者专属词条（T883）：整条系数换成表里的整数（斯盖龙炎 3→2）
 	if shape.has("stats"):
 		coef = 1.0  # 换掉整条系数：权重直接写在 stats 里
-	var shape_mult := int(shape.get("pct", 100)) / 100.0 * float(shape.get("mult", 1.0))  # wp.pct 已在 proj_mult 里乘过，这里不再乘
+	var shape_mult := int(shape.get("pct", 100)) / 100.0 * float(shape.get("mult", 1.0)) * (XTianqiWeakC2B.weak_mult(shape, b) if shape.has("weak_pct") else 1.0)  # wp.pct 已在 proj_mult 里乘过，这里不再乘
 	var v := base * coef * level_scale(a) * follow_scale * XTianqiWeakAffix.proj_mult(wp)
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
@@ -1276,8 +1282,8 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		eff *= m
 	if a is XActor:
 		for c in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("conds", []):
-			if XTianqiWeakAffix.drops_cond(wp, c):
-				continue  # 同上：布兰博的群山崩殒
+			if XTianqiWeakAffix.drops_cond(wp, c) or XTianqiWeakAffix.drops_cond(shape, c):
+				continue  # 同上：布兰博的群山崩殒、娜莎的神雷落九天（T882）
 			var m2 := _cond(c, a, b)
 			v *= m2
 			if not CAP_DECOUPLE_POOL or c.has("skills"):  # T641（T628 K-A）：伤池（无 skills 过滤）只乘伤害 v、不乘 eff
@@ -1310,6 +1316,11 @@ static func force_cut_begin(logic, u, skill_id: int) -> void:
 		if sp.has("force_cut") and int(sp.force_cut.ce) == ce and int(sp.get("actor", 0)) == int(u.actor_id):
 			_force_cut = {"user": u, "skill": skill_id, "pct": int(sp.force_cut.pct)}
 			return
+
+
+## T871：这招被强制带出来时不扣魔法（一株莲 7303 倒下自动放）；手动放照扣。回退：TUNE_T871
+static func forced_free(logic, skill: Dictionary) -> bool:
+	return XTianqiBase.TUNE_T871 and XTianqi.active(logic.state) and bool(spec(int(skill.get("id", 0))).get("forced_free", false))
 
 
 static func force_cut_end() -> void:
@@ -2663,6 +2674,7 @@ static func end_action(logic, u, skill) -> Array:
 	logs.append_array(wb.logs)
 	# 弱者专属词条：批 1A（T855）改成攒着放的那一份原生追加不掷；卡 1B（T856）雪清寒「踏雪」冰锥雨不再追加落雪剑
 	cands = XTianqiWeakB1B.drop_follow(logic, u, f.skill, XTianqiWeakStock.mask(logic, u, wb.cands))
+	cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, u, c[0]))  # 卡 2B（T883）孙悟空：小元气弹没有余波
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
 		st.depth = int(st.depth) + 1
@@ -2681,7 +2693,7 @@ static func end_action(logic, u, skill) -> Array:
 			break
 	if hit.is_empty():
 		return logs
-	var cast: Dictionary = hit[0]
+	var cast: Dictionary = XTianqiWeakB2A.follow_form(logic, u, hit[0])  # 弱者专属词条 吕布（T882）：灭爸再放鬼神连环击照首放每段的打法
 	# 追加的是全体技（敌方全体 2、我方全体 8）时打全场（单体治疗后接全体治疗、炎帝打倒目标后的余焰）；否则打这次行动打到、还活着的目标
 	var targets: Array = alive if alive.size() <= 1 else [alive[0]]
 	match int(cast.get("scope", 1)):

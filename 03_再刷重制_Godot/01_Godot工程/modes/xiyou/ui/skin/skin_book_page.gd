@@ -769,7 +769,7 @@ static func inlay_info(r: Dictionary, k: int) -> Dictionary:
 
 ## 带 \c[n] 的一段字 → [[字, 色]…]（色过旧颜色对照表）；「全伤」照旧写成「全属性伤害」（XHelpCard._terms）
 static func color_spans(raw: String) -> Array:
-	var s := XMVText.convert_escapes(XHelpCard._terms(raw))
+	var s := XStatText.source(XMVText.convert_escapes(XHelpCard._terms(raw)))
 	var out := []
 	var col := XUiSkin.TEXT
 	var buf := ""
@@ -1130,14 +1130,20 @@ func _cell(ci: CanvasItem, r: Rect2, label: String, value: String, vcol := XUiSk
 	var fs := XUiSkin.FS_LIST
 	var base := r.position.y + r.size.y / 2.0 + fs * 0.36
 	var vw := num.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	XUiSkin.ds(ci, num, Vector2(r.end.x - vw, base), value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, vcol)
-	XUiSkin.ds(ci, body, Vector2(r.position.x, base), label, HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - vw - 8.0, 8.0), fs, XUiSkin.TEXT_2)
+	XUiSkin.ds(ci, num, Vector2(r.end.x - vw, base), value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _cell_color(label, vcol))
+	XUiSkin.ds(ci, body, Vector2(r.position.x, base), XStatText.label(label), HORIZONTAL_ALIGNMENT_LEFT, maxf(r.size.x - vw - 8.0, 8.0), fs, XStatText.tint(label, XUiSkin.TEXT_2))
+
+
+## T888：格子里的数跟属性名同色（淡金的数也换；0 的暗灰、没有属性意思的照旧）
+static func _cell_color(label: String, vcol: Color) -> Color:
+	return XStatText.tint(label, XUiSkin.TEXT if vcol == XUiSkin.GOLD_LIGHT and XStatText.color_of(label) != null else vcol) if XStatText.on() else vcol
 
 
 ## 自动折行画一串 [[字, 色]…]（折行走 XSkinText：避头尾、英文数字不腰斩；DETAIL_V1 关时它自己回旧折行）；
 ## 超过 bottom 的行不画；返回全部行画完后的 y（下一行顶，不管有没有被 bottom 裁）
 static func draw_spans(ci: CanvasItem, spans: Array, x: float, y: float, w: float, fs: int, lh: float, bottom := INF, scroll := 0.0) -> float:
 	var f := XUiSkin.font("body")
+	spans = XStatText.refine(spans)
 	var text := ""
 	var owner := PackedInt32Array()   # 每个字属于第几段
 	for k in spans.size():
@@ -1177,8 +1183,18 @@ static func span_lines(spans: Array, w: float, fs: int) -> int:
 	return maxi(XSkinText.line_count(text, XUiSkin.font("body"), fs, w), 1)
 
 
-## 备注：放不下（折行后超过这一块能放的行数，最多 4 行）时内部滚，右侧细滚动条；T366_V1 关＝照旧只画放得下的前几行
+## 备注多是闲文：没写数的那几行不按属性上色，写了数的照上
 func _draw_note(ci: CanvasItem, spans: Array, x: float, y: float, w: float, fs: int, lh: float, bottom: float) -> void:
+	var parts := []
+	for sp in spans:
+		parts.append_array(XStatText.refine([sp]) if RegEx.create_from_string("\\d").search(str(sp[0])) != null else [sp])
+	XStatText.plain = true
+	_draw_note_block(ci, parts, x, y, w, fs, lh, bottom)
+	XStatText.plain = false
+
+
+## 备注：放不下（折行后超过这一块能放的行数，最多 4 行）时内部滚，右侧细滚动条；T366_V1 关＝照旧只画放得下的前几行
+func _draw_note_block(ci: CanvasItem, spans: Array, x: float, y: float, w: float, fs: int, lh: float, bottom: float) -> void:
 	if not XSkinList.T366_V1:
 		_note_max = 0.0
 		draw_spans(ci, spans, x, y, w, fs, lh, bottom)

@@ -152,6 +152,8 @@ static func reward(id: int, s: XState = null) -> void:
 		s = XState.current
 	if s == null or party_has(s, id):
 		return
+	if XTianqiMaSpar.running:  # T880 切磋不算成就（全局成就不随复制份丢掉，在这里挡）
+		return
 	if XXmasAchievements.is_xmas_ach(id) and not (XXmas.ENABLED and XXmas.is_xiyou_save(s)):
 		return  # 圣诞成就只给西游档
 	if id == KYO_ID and not global_has(id):

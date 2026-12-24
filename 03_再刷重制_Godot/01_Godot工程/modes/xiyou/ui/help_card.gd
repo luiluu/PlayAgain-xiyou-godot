@@ -75,6 +75,7 @@ static var KEEP_GAP_ROWS := true
 static var scene_actor = null
 ## T590：说明卡上的消耗按谁算（XSkillHelpFix）；只在技能页、战斗、遗忘页出卡时设，别处为 null（scene_actor 离开场景不清，不能直接用）
 static var cost_actor = null
+var _title_prefix := ""   # T886：看着的人这个技能到了 13 级，牌名前的「极限·」
 ## T590：战斗里出卡时的当前战斗（本场的消耗加费只认这个实例）；战斗外为 null
 static var cost_logic: XBattleLogic = null
 ## characterHelpView 的 listCosts（chars-gaps2）：原版 SceneManager._scene 是 Scene_Battle 或 Scene_Skill 时为真，技能列表里已经显示消耗，
@@ -116,6 +117,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 	if LAYOUT_V043 and not rows.is_empty():
 		rows = panel_view(obj, rows, width if width > 0 else note_width(obj) - PAD * 2)
 	if not rows.is_empty():
+		rows.append_array(XTianqiSkillText.card_rows(cost_actor, obj))  # T886：技能等级一节（天启篇、等级重做开着、正看着某个人的技能时才有）
 		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 		rows.append_array(XTianqiJinranText.card_rows(obj))  # T603：本命法宝的品阶和器灵词条（西游档／关开关为空）
 		rows.append_array(XTianqiWeakCard.card_rows(obj))  # T855：弱者专属词条，放最后（西游档／条目关着为空）
@@ -213,6 +215,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 		rows.append_array(XBlackFlash.help_rows(obj, scene_actor))  # 黑闪 Sprite_ItemHelp.setItem 包装（在 characterHelpView 之内）：卡尾两行现况
 		if not skill_copy:
 			rows.append_array(XTianqiGrowth.help_rows(obj, scene_actor))
+		XTianqiSkillText.scale_rows(cost_actor, obj, rows)  # T886：倍率写成当前等级算好的（默认关）
 	for r in rows:
 		r[0] = _terms(str(r[0]))
 	# v0.18 starredHead：名字行（第一行、名字字号）前加星级，只给武器/防具
@@ -1575,6 +1578,9 @@ func show_for(obj, kind := "", with_extras := true) -> void:
 	var battle := _battle_scene()
 	cost_logic = battle.logic if battle != null else null
 	rows = content(obj, kind, skill_copy, note_width(obj, card_width) - PAD * 2)
+	_title_prefix = XTianqiSkillText.prefix(cost_actor, int(obj.get("id", 0)), str(obj.get("name", ""))) if obj.has("stypeId") else ""   # T886
+	if _title_prefix != "" and not sectioned() and not rows.is_empty():
+		rows[0][0] = _title_prefix + str(rows[0][0])
 	cost_actor = null
 	cost_logic = null
 	quality = _quality(obj)
@@ -1818,7 +1824,7 @@ func _draw_frame() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = false
 		if robe_card:
-			sb.border_color = Color(XUiSkin.HP, 0.6)
+			sb.border_color = Color(XUiSkin.ROBE, 0.6)
 		elif quality > 0:
 			sb.border_color = Color(XUiSkin.quality_color(clampi(XQuality.grade_of(quality), 0, 6)), 0.58)
 		else:
@@ -1867,13 +1873,18 @@ func _paint(c: XMVCanvas) -> void:
 ## false＝回到旧画法（MV 排版换皮肤色）；皮肤关时本来就是旧画法。
 static var SECTIONS := true
 ## 节的显示次序（同样稿：基本信息→伤害怎么算→成长→效果；装备 自带→成长→这一场→词条）。行在各自节里保持 content() 给的先后
-const SECTION_ORDER := ["head", "desc", "base", "info", "formula", "growth", "now", "effect", "affix", "price"]
+const SECTION_ORDER := ["head", "desc", "level", "base", "info", "formula", "growth", "now", "effect", "affix", "price"]
 ## 合法的节标记（gap＝分组空行，不画）
-const SECTION_TAGS := ["head", "desc", "info", "base", "formula", "growth", "now", "effect", "affix", "price", "gap"]
-const SECTION_TITLES := {"info": "基本信息", "base": "自带", "formula": "伤害怎么算", "growth": "成长", "now": "这一场", "effect": "效果", "affix": "词条", "price": ""}
+const SECTION_TAGS := ["head", "desc", "level", "info", "base", "formula", "growth", "now", "effect", "affix", "price", "gap"]
+const SECTION_TITLES := {"level": "技能等级", "info": "基本信息", "base": "自带", "formula": "伤害怎么算", "growth": "成长", "now": "这一场", "effect": "效果", "affix": "词条", "price": ""}
 ## 节里不再重复的字头（小标题已经说了）：效果节的「效果：」、成长节的「成长：」、伤害怎么算的「伤害：」
 const SECTION_LABELS := {"effect": "^效果[：:]\\s*", "growth": "^成长[：:]\\s*", "formula": "^伤害[：:]\\s*"}
 const _SEC_ESC := "(?i)(?:\\\\|\u001b)(?:[a-z]+\\[\\d*\\]|[{}])"
+
+
+## 小标题。启封档里「伤害怎么算」只写「伤害」（Kyo 12-23，T886），西游档照旧
+static func section_title(tag: String) -> String:
+	return "伤害" if tag == "formula" and XTianqi.active(XState.current) else str(SECTION_TITLES.get(tag, ""))
 
 
 static func _gap_row(r: Array) -> bool:
@@ -1905,6 +1916,8 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 		if _gap_row(r):
 			tag = "gap"
 			block += 1
+		elif XTianqiSkillText.is_row(r):
+			tag = "level"
 		elif i == 0 or (gaps and block == 0) or _re("^品质[：:]", t):
 			tag = "head"
 		elif not gaps and i == 1 and r[1] != null and int(r[1]) == DESC_SIZE:
@@ -1984,15 +1997,17 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 					if lt == "":
 						continue
 					if SECTION_LABELS.has(tag):
-						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and _legacy_note_fix_on()) else str(SECTION_LABELS[tag])
+						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and (_legacy_note_fix_on() or XTianqi.active(XState.current))) else str(SECTION_LABELS[tag])
 						lt = RegEx.create_from_string(label_re).sub(lt, "")
 					buckets[tag].append({"text": lt, "color": _section_color(tag, _css(str(rows[i][2]))),
 						"dim": tag == "effect" and _re(XLiuyingHelp.LOCKED_ROW, _js_trim(ln))})
+					if tag == "level" and rows[i].size() > 5:
+						buckets[tag][-1]["spans"] = rows[i][5]  # T886：装备加的等级单独上色
 	var sections := []
 	for tag in SECTION_ORDER:
 		if not buckets.has(tag) or (buckets[tag] as Array).is_empty():
 			continue
-		var sec := {"title": SECTION_TITLES.get(tag, ""), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
+		var sec := {"title": section_title(tag), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
 		sec["cells" if tag in ["info", "base"] else "rows"] = buckets[tag]
 		sections.append(sec)
 	var icon_index := int(obj.get("iconIndex", 0)) if not obj.is_empty() else 0
@@ -2016,6 +2031,8 @@ static func _section_color(tag: String, c: Color) -> Color:
 	match tag:
 		"growth":
 			return XUiSkin.UP
+		"level":
+			return c
 		"now", "price":
 			return XUiSkin.GOLD_LIGHT
 		"affix":
@@ -2053,10 +2070,10 @@ func _apply_sections(w: float) -> void:
 		skin_card.floating_s3 = true   # T360 F-11 返修：真实说明卡走这里画，浮层底改 S3 实底（detail_on() 关时照旧）
 		add_child(skin_card)
 	var d := skin_card_data(rows, _obj)
-	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0}, true)
+	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0, "title_prefix": _title_prefix}, true)
 	var bc := Color(XUiSkin.LINE, 0.38)
 	if robe_card:
-		bc = Color(XUiSkin.HP, 0.6)
+		bc = Color(XUiSkin.ROBE, 0.6)
 	elif quality > 0:
 		bc = Color(XUiSkin.quality_color(clampi(XQuality.grade_of(quality), 0, 6)), 0.58)
 	d["border_color"] = bc

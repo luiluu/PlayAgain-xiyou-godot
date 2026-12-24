@@ -145,8 +145,8 @@ func _tianqi_off() -> void:
 
 
 func _xiyou() -> void:
-	var align := XRiftAlien.ALIGN_LOBBY
-	XRiftAlien.ALIGN_LOBBY = false
+	var alien := XRiftAlien.ENABLED
+	XRiftAlien.ENABLED = false  # 只关 ALIGN_LOBBY 照样异化（T859）
 	for combo in [[false, true], [true, true], [false, false]]:
 		XTianqiElements.POZHEN_BY_TYPE = combo[0]
 		XTianqiElements.POZHEN_OFF = combo[1]
@@ -156,7 +156,7 @@ func _xiyou() -> void:
 		_expect(tag, logic, 1047, {PHYS: 0, PHYS_LIGHT: 1000, MAG: 1000, MIXED: 1000})
 	XTianqiElements.POZHEN_BY_TYPE = false
 	XTianqiElements.POZHEN_OFF = true
-	XRiftAlien.ALIGN_LOBBY = align
+	XRiftAlien.ENABLED = alien
 
 
 func _ai() -> void:
@@ -232,14 +232,14 @@ func _transform_off() -> void:
 
 
 func _transform_xiyou() -> void:
-	var align := XRiftAlien.ALIGN_LOBBY
-	XRiftAlien.ALIGN_LOBBY = false
+	var alien := XRiftAlien.ENABLED
+	XRiftAlien.ENABLED = false  # 只关 ALIGN_LOBBY 照样异化（T859）
 	XGuardianRework.TRANSFORM_ANCHOR = true
 	var on := _transform_one(467, 929, false)
 	XGuardianRework.TRANSFORM_ANCHOR = false
 	var off := _transform_one(467, 929, false)
 	XGuardianRework.TRANSFORM_ANCHOR = true
-	XRiftAlien.ALIGN_LOBBY = align
+	XRiftAlien.ENABLED = alien
 	_check("tf_xy.same", on.after == off.after and float(on.after[2]) > float(on.before[2]), [on.after, off.after])
 
 
@@ -330,11 +330,11 @@ func _identity_minion() -> void:
 
 
 func _identity_xiyou() -> void:
-	var align := XRiftAlien.ALIGN_LOBBY
-	XRiftAlien.ALIGN_LOBBY = false
+	var alien := XRiftAlien.ENABLED
+	XRiftAlien.ENABLED = false  # 只关 ALIGN_LOBBY 照样异化（T859）
 	var r := _tf_grown(467, 929, false)
 	var r538 := _tf_grown(466, 538, false)
-	XRiftAlien.ALIGN_LOBBY = align
+	XRiftAlien.ENABLED = alien
 	_check("tfid_xy.none", r.tf_floor == 0 and not r.growth and r.source == "", [r.tf_floor, r.growth, r.source])
 	_check("tfid_xy.538_not_boss", r538.tf_floor == 0 and not r538.flag, [r538.tf_floor, r538.flag])  # T323：西游档 538 照原版不是首领
 

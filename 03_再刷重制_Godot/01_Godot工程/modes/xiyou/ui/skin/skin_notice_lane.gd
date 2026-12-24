@@ -455,7 +455,7 @@ static func ellipsize(s: String, f: Font, fs: int, max_w: float) -> String:
 ## 按宽度折行（中文逐字、英文按词），最多 max_lines 行，多出的末行加省略号
 static func wrap(s: String, f: Font, fs: int, max_w: float, max_lines: int) -> Array:
 	var out: Array = []
-	for para in s.split("\n"):
+	for para in XStatText.show(s).split("\n"):
 		var p := para.strip_edges()
 		if p == "":
 			continue

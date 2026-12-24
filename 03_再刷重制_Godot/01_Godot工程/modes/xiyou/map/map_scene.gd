@@ -572,6 +572,9 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	_place_party(x, y, d)
 	_setup_lobby_fx()
 	_show_current_map_name(true)
+	var level_note := XTianqiSkillText.hall_toast(id)  # 天启篇：技能等级上限提升，回大厅提示一次（T886，默认关）
+	if level_note != "":
+		XToast.show_text(level_note)
 	_setup_fest_fx()
 	_setup_xmas_fx()
 	_setup_monument_fx()
@@ -1206,6 +1209,13 @@ func run_event(e: MVEvent) -> void:
 	if XTianqiMoney.intercepts(XState.current, map_id, e.event_id):
 		_set_busy(true)
 		await XTianqiMoney.run_scale(self, XState.current)
+		_set_busy(false)
+		refresh_events()
+		return
+	# 启封马老师切磋（XTianqiMaSpar，T880）：一层方间林地 EV009
+	if XTianqiMaSpar.intercepts(XState.current, map_id, e.event_id):
+		_set_busy(true)
+		await XTianqiMaSpar.run_event(self, XState.current)
 		_set_busy(false)
 		refresh_events()
 		return

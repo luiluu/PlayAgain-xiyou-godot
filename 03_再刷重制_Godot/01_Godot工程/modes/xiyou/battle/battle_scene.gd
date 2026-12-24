@@ -976,8 +976,8 @@ func _log_add(text: String) -> void:
 
 
 ## YEP displayAction 不清日志时（饿狼追击／反击直接 apply）：再加一行「<SIMPLE>\i[图标]名字」
-func _log_add_action(skill: Dictionary) -> void:
-	_log_lines.append({"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), str(skill.get("name", ""))], "simple": true})
+func _log_add_action(skill: Dictionary, user = null) -> void:
+	_log_lines.append({"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true})
 	if _log_lines.size() > 10:
 		_log_lines.pop_front()
 	log_canvas.queue_redraw()
@@ -989,8 +989,8 @@ func _banner(text: String) -> void:
 
 
 ## YEP_BattleEngineCore displayAction：日志一行「<SIMPLE>\i[图标]名字」居中
-func _log_action(skill: Dictionary) -> void:
-	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), str(skill.get("name", ""))], "simple": true}]
+func _log_action(skill: Dictionary, user = null) -> void:
+	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true}]
 	log_canvas.queue_redraw()
 
 
@@ -1254,6 +1254,9 @@ func _main() -> void:
 			return
 		# BattleManager.checkBattleEnd（rpg_managers.js 2614）先判 $gameParty.isAllDead 再判 $gameTroop.isAllDead：
 		# 反伤、自爆同时打死最后一个敌人和最后一个我方时算输（审查第 75 期 P2-1，原来先判赢）
+		if XTianqiMaSpar.running and logic.is_lost():  # T880 切磋里全员倒下＝收场报数，不走战败
+			await _spar_end("都倒下了，到此为止。")
+			return
 		if logic.is_lost():
 			if logic.heartsteel_hangup and XHangUp.is_active(XState.current) and (logic.heartsteel_session_id == 0 or XHangUp.active_session_id(XState.current) == logic.heartsteel_session_id):
 				XHangUp.clear(XState.current)  # 原生全灭清本轮挂机态（不依赖 deathStop）
@@ -1293,6 +1296,9 @@ func _main() -> void:
 			# MV endTurn 给每个战斗成员（我方＋敌群全员）push 一条 popupDamage，日志窗一帧执行一条；之后一帧 updateTurnEnd → startTurn
 			await _pace_frames(logic.actors.size() + logic.enemies.size())
 		await _play_troop_events(logic.troop_events(null, true))
+		if XTianqiMaSpar.turns_up(logic):  # T880 打满 10 回合自动收场
+			await _spar_end("十回合到了。")
+			return
 		otb.show_orders(XXmasMountBattle.project(logic, logic.current_order), XXmasMountBattle.project(logic, logic.next_order, 1))
 		_refresh_status()
 		# T776：正式回合末敌群事件（复活／变身／出场页）全部完成后，再消费停挂与采样周期熔断
@@ -1395,6 +1401,9 @@ func _sync_appeared() -> void:
 static var ESCAPE_MAP_AUDIO_EARLY := true
 
 func _escape_success() -> void:
+	if XTianqiMaSpar.running:
+		await _spar_end("这就收手了？")
+		return
 	_set_active(null)  # T197 小A P3：逃跑成功关窗后清当前行动者，等消息窗时头顶宝石不再淡入
 	boss_hp.ended()
 	_close_windows()
@@ -1409,6 +1418,19 @@ func _escape_success() -> void:
 	logic.end_battle(1)
 	reserve_battle_end_event(XState.current, 1)
 	finished.emit(1)
+
+
+## T880 马老师切磋收场：报全队总伤害和每人伤害，不结算任何东西（当前状态是复制份，收场后整份丢掉）
+func _spar_end(reason: String) -> void:
+	_set_active(null)
+	boss_hp.ended()
+	_close_windows()
+	_end_record()
+	otb.hide_bar()
+	logic.escaped = true
+	await message.run(XTianqiMaSpar.result_message(logic, reason))
+	logic.end_battle(1)
+	finished.emit(0)
 
 
 ## T787：逃跑之灵退场收尾——停战斗界面、换回地图曲、弹普通消息窗（两行，固定留下「一份反馈」），按结果 1 退出战斗（不给击杀与经验）
@@ -2412,6 +2434,12 @@ func _list_entry(a: XActor, e: Dictionary, items: bool) -> Dictionary:
 	if items:
 		return item_list_row(logic.state, e, logic.can_use(a, e))
 	var row := {"text": str(e.name), "icon": int(e.get("iconIndex", 0)), "enabled": logic.can_use(a, e), "costs": []}
+	var pre := XTianqiSkillText.prefix(a, int(e.id), str(e.name))   # T886：13 级的技能名前加「极限·」（默认关）
+	if pre != "":
+		if XSkinBattle.on():
+			row.prefix = pre
+		else:
+			row.text = pre + row.text
 	var wu := int(ceilf(float(a.warmups.get(int(e.id), 0))))
 	var cd := int(ceilf(float(a.cooldowns.get(int(e.id), 0))))
 	if wu > 0:
@@ -3001,7 +3029,7 @@ func _play(logs: Array) -> void:
 				acting = true
 				combo.action_started()
 				var s: XBattlerSprite = sprites[l.user]
-				_log_action(l.skill)
+				_log_action(l.skill, l.user)
 				if l.user is XActor:
 					sprites[l.user].not_acting = int(l.skill.get("id", 0)) == XBattleLogic.GUARD_SKILL  # T206：防御指令不算 acting
 					_set_active(l.user)
@@ -3020,7 +3048,7 @@ func _play(logs: Array) -> void:
 				await _wait_frames(ACT_HIT_FRAMES)
 			"hit":
 				if l.has("garou_trigger"):
-					_log_add_action(l.skill)  # 饿狼 G.trigger 追击／反击：displayAction 加一行技能名，再放动画、弹伤害
+					_log_add_action(l.skill, l.get("user"))  # 饿狼 G.trigger 追击／反击：displayAction 加一行技能名，再放动画、弹伤害
 				await _show_hit(l)
 			"toast":
 				XToast.show_text(str(l.text))

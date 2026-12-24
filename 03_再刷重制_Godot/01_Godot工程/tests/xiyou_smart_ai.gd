@@ -138,7 +138,7 @@ func target_index(logic: XBattleLogic, t) -> int:
 
 func _run() -> void:
 	# 原版对照：漩涡怪物异化对齐大厅稿（Kyo 11-15 D8）二阶就把守层者、稀有等变成异化怪（XRift.stage() 恒为 2），这里关掉，由 tests/xiyou_rift_alien 核
-	XRiftAlien.ALIGN_LOBBY = false
+	XRiftAlien.ENABLED = false  # 漩涡异化会随机给敌人 ×1.5 等，参照探针不带；只关 ALIGN_LOBBY 只是换旧阶段表、照样异化（T859，读到三、四阶配置时时红时绿）
 	XSmartAI.o_seq_if_hits = false  # 原版对照：AI 段数照原版全算行动序列里的 ACTION EFFECT（O-544 关；开着的断言在 xiyou_nanoha auto.*）
 	var ref = JSON.parse_string(FileAccess.get_file_as_string("res://modes/xiyou/generated/oracle/smart_ai.json"))
 	if not ref is Dictionary:

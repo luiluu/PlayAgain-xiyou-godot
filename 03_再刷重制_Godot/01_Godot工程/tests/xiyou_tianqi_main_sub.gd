@@ -42,10 +42,13 @@ func _run() -> void:
 	var fold_was := XTianqiBase.STAT_FOLD
 	XTianqiBase.TUNE_T643 = false
 	XTianqiBase.STAT_FOLD = false  # T870 的表叠在 T643 上面，也给流萤 10623 写了主副倍数；只看 T643 关掉时要一起关
+	var t871_was := XTianqiBase.TUNE_T871
+	XTianqiBase.TUNE_T871 = false  # T871 也给渡鸦 10126 写了副倍数，同理
 	XTianqiSkills.reload_table()
 	var t643_off_sub := [5696, 5703, 5704, 5705, 5710, 6028, 10126, 10143, 10150, 10151, 10261, 10623].filter(func(i): return XTianqiSkills.spec(i).get("damage", {}).has("sub_coef"))
 	XTianqiBase.TUNE_T643 = t643_was
 	XTianqiBase.STAT_FOLD = fold_was
+	XTianqiBase.TUNE_T871 = t871_was
 	XTianqiSkills.reload_table()
 	_check("live_table_sub_valid", bad_sub.is_empty() and t643_off_sub.is_empty(), [bad_sub, t643_off_sub])
 	var zhongli_pairs := [5670, 5673].map(func(sid):

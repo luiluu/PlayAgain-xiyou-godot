@@ -1,0 +1,390 @@
+extends RefCounted
+## 【cc·T879】量基准模式（敌人统一线设计稿 2.2、5.1）：基准队对标准靶一回合打多少直伤，出 H、G、E、A、S、L 和参考队逐人值。
+## 只由 baseline_dps.gd 的 --base 调用；不给 --base 这里一行都不跑，原来的量法不变。只量、不改任何数据。
+##   … res://tests/virtual_player/baseline_dps.tscn -- --base --floors=22 --difficulty=jianxian --seed=1 --out=<json> [--foes=1-5] [--turns=N] [--sets=5] [--battles=10]
+##
+## 标准靶：n 只同一种普通敌人（只会普攻、无闪避、无回血、无被动、元素 1 倍），生命钉到不会被一下打穿，攻压到 1，双防按本队主攻 A 和本层目标通过率 r(f) 钉。
+##   开打前逐项断言，不合格直接报错退出，不出数。我方减防之类照常生效（只在开战前钉一次）。
+## 每回合两边生命补满；每次行动前靶子再补满。单体招一律打 1 号靶。目标回合数＝本档回合数（--turns 可改）。
+## 只计直伤：每次行动前后靶子掉的血；回合开始／回合末的持续伤害单列 dot，不算进 H；读靶子生命的那部分，同一随机种子换一倍血再打一遍，
+##   两遍一样的算直伤，不一样的按「常数＋比例×血」拆，只留常数；拆不开的（两遍行动对不上）整格标 split_ok=false，不冒充。
+## 建档：进度标尺的正式建档工具（T450）还没有，先用掉落中位装备（c_tier.floor_gears）＋标尺 4.1 的五档人数、沉淀近似，freeze.kit 写 approx_c_tier；
+##   正式建档好了用 --snapshots=<目录>（floor_<层>*.json）喂存档，freeze.kit 写 snapshot。
+
+const CT := preload("res://tests/virtual_player/c_tier.gd")
+const TB := preload("res://tests/virtual_player/team_builder.gd")
+const VERSION := "base-1"
+const LADDER := "v0.2"   # 进度标尺版本（人数、沉淀照它 4.1）
+## 难度 → [超强者, 强者, 弱者, 助力位档位, 沉淀%]
+const LINEUP := {"xunchang": [0, 2, 2, "weak", 40], "jianxian": [0, 3, 1, "strong", 55], "jiusi": [0, 4, 0, "strong", 70],
+	"lianyu": [2, 2, 0, "strong", 80], "zhengdao": [2, 2, 0, "super", 95]}
+const POOL_HP := 1.0e9
+
+var bd                    # baseline_dps 节点（借 level_cap、fabao_cap、_snapshot_bases）
+var foes: Array = [1, 2, 3, 4, 5]
+var turns := 0            # 0＝照本档目标回合
+var errors: Array = []
+
+
+func run(node, floors: Array, difficulty: String, seed_val: int, sets: int, battles: int) -> Dictionary:
+	bd = node
+	CT.JOIN_ALL = true   # 超强者和助力位都要进得来
+	var rows := []
+	var snap: bool = str(bd.snapshots) != ""
+	for f in floors:
+		var states := []
+		if snap:
+			for st in bd._snapshot_bases(f):
+				states.append(st)
+		else:
+			states.append(_approx_state(f, difficulty, seed_val, sets, battles))
+		for i in states.size():
+			if states[i] == null:
+				continue
+			var row := measure(states[i], f, difficulty, seed_val)
+			row["team_idx"] = i
+			rows.append(row)
+			print("BASE floor=%d diff=%s seed=%d H=%.0f G=%s E=%.0f A=%s ok=%s" % [f, difficulty, seed_val, float(row.H), JSON.stringify(row.G), float(row.E), JSON.stringify(row.A), row.split_ok])
+	CT.JOIN_ALL = false
+	return {"freeze": freeze("snapshot" if snap else "approx_c_tier", sets, battles), "rows": rows, "errors": errors}
+
+
+# ---------------- 建档 ----------------
+
+static func pick_team(difficulty: String, seed_val: int) -> Dictionary:
+	var spec: Array = LINEUP[difficulty]
+	var pool := XTianqi.pool(difficulty)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var bags := {}
+	for t in pool:
+		var b: Array = (pool[t] as Array).duplicate()
+		b.sort()
+		bags[t] = b
+	for _try in 4000:   # 职责人数要合配队器四个模板之一（1～2 输出，其余坦克、辅助）
+		var left := {}
+		for t in bags:
+			left[t] = (bags[t] as Array).duplicate()
+		var team := []
+		for p in [[XTier.SUPER, spec[0]], [XTier.STRONG, spec[1]], [XTier.WEAK, spec[2]]]:
+			for _i in int(p[1]):
+				if (left[p[0]] as Array).is_empty():
+					return {}
+				team.append(int(left[p[0]].pop_at(rng.randi_range(0, left[p[0]].size() - 1))))
+		var ht = {"weak": XTier.WEAK, "strong": XTier.STRONG, "super": XTier.SUPER}[spec[3]]
+		if (left[ht] as Array).is_empty():
+			return {}
+		var helper := int(left[ht][rng.randi_range(0, left[ht].size() - 1)])
+		var roles := {}
+		for id in team:
+			var ro := TB.role_of(int(id))
+			roles[ro] = int(roles.get(ro, 0)) + 1
+		if TB.legal(team, difficulty) and TB.TEMPLATES.values().any(func(t): return t == roles):
+			return {"team": team, "helper": helper}
+	return {}
+
+
+func _approx_state(f: int, difficulty: String, seed_val: int, sets: int, battles: int) -> XState:
+	var p := pick_team(difficulty, seed_val)
+	if p.is_empty():
+		errors.append("no_team:%s:%d" % [difficulty, seed_val])
+		return null
+	var all: Array = p.team + [p.helper]   # 第 5 个坐助力位，不在 battle_members 里：装备单独掷
+	var gear: Dictionary = CT.floor_gears(p.team, [f], sets, battles, seed_val, bd.level_cap, difficulty)[f].duplicate()
+	gear.merge(CT.floor_gears([p.helper], [f], sets, battles, seed_val, bd.level_cap, difficulty)[f])
+	return CT.build_state(all, gear, f, bd.level_cap(f), bd.fabao_cap(f), seed_val, float(LINEUP[difficulty][4]) / 100.0, true, difficulty)
+
+
+# ---------------- 一格 ----------------
+
+func measure(s: XState, f: int, difficulty: String, seed_val: int) -> Dictionary:
+	XState._become_current(s)
+	var members := s.battle_members().slice(0, 4)
+	for a in members:
+		a.recover_all()
+	var ref := party_ref(members, s)
+	var row := {"floor": f, "diff": difficulty, "seed": seed_val, "E": ref.E, "A": ref.A, "S": ref.S, "L": ref.L, "team": ref.team, "a_fill": ref.a_fill,
+		"helper": int(s.battle_slots[XTianqi.HELPER_SLOT]) if XTianqiCombat.has_helper(s) else 0, "r": XTianqiEnemyLine.r_floor(f), "split_ok": true, "per_foes": {}, "G": {}}
+	var df := XTianqiEnemyLine.defense(float(ref.A.atk), row.r)
+	var mdf := XTianqiEnemyLine.defense(float(ref.A.mat), row.r)
+	row["target"] = {"def": df, "mdf": mdf}
+	var n_turns: int = turns if turns > 0 else int(bd.TARGET_TURNS[difficulty])
+	row["turns"] = n_turns
+	var dump := s.to_dict().duplicate(true)
+	for n in foes:
+		var a := _fight(_copy(dump, s), n, n_turns, seed_val, POOL_HP, df, mdf)
+		var b := _fight(_copy(dump, s), n, n_turns, seed_val, POOL_HP * 2.0, df, mdf)
+		var r := split(a, b, n_turns)
+		row.per_foes[str(n)] = r
+		if not r.ok:
+			row.split_ok = false
+	var h := float(row.per_foes.get("1", {}).get("direct", 0.0))
+	row["H"] = roundi(h)
+	for n in foes:
+		if n > 1 and h > 0.0:
+			row.G[str(n)] = roundi(float(row.per_foes[str(n)].direct) / h * 100.0)
+	return row
+
+
+## 上场 4 人的 E、A、S、L 和逐人参照；A 只看输出位，按本人主招实际读的属性归物理／魔法侧，缺一侧就借另一侧并记 a_fill
+static func party_ref(members: Array, s: XState) -> Dictionary:
+	var team := []
+	var phys := []
+	var mag := []
+	for a in members:
+		var id := int(a.actor_id)
+		var tk := float(XTianqiCombat.taken_parts(a, s).get("mult", 1.0))
+		var tp: float = a.sparam(6)
+		var tm: float = a.sparam(7)
+		var w: Dictionary = CT.K.main_weights(a)
+		var is_phys := float(w.get("atk", 0.0)) >= float(w.get("mat", 0.0))
+		var out: bool = TB.role_of(id) == "输出"
+		if out:
+			(phys if is_phys else mag).append(float(a.param(2 if is_phys else 4)))
+		team.append({"id": id, "out": out, "phys": is_phys, "weak": XTianqiSkills.is_weak(id, true), "mhp": int(a.mhp), "atk": roundi(a.param(2)), "def": roundi(a.param(3)), "mat": roundi(a.param(4)),
+			"mdf": roundi(a.param(5)), "agi": roundi(a.param(6)), "luk": roundi(a.param(7)), "take_phys": roundi(tk * tp * 100.0), "take_mag": roundi(tk * tm * 100.0),
+			"take_certain": roundi(tk * minf(1.0, maxf(tp, tm)) * 100.0), "hit": 100, "eva": roundi(a.xparam(1) * 100.0), "mev": roundi(a.xparam(4) * 100.0)})
+	var fill := "" if not phys.is_empty() and not mag.is_empty() else "atk" if phys.is_empty() and not mag.is_empty() else "mat" if mag.is_empty() and not phys.is_empty() else "both"
+	return {"team": team, "E": team.reduce(func(t, m): return t + int(m.mhp), 0), "a_fill": fill,
+		"A": {"atk": roundi(median(phys if not phys.is_empty() else mag)), "mat": roundi(median(mag if not mag.is_empty() else phys))},
+		"S": roundi(median(team.map(func(m): return m.agi))), "L": roundi(median(team.map(func(m): return m.luk)))}
+
+
+static func median(v: Array) -> float:
+	if v.is_empty():
+		return 0.0
+	var a := v.duplicate()
+	a.sort()
+	return (float(a[(a.size() - 1) / 2]) + float(a[a.size() / 2])) / 2.0
+
+
+static func _copy(d: Dictionary, src: XState) -> XState:
+	var c := XState.from_dict(d.duplicate(true))
+	c.set_variable(20, src.variable(20))
+	return c
+
+
+## 两遍（血 P、2P）逐条对：一样的是直伤；不一样的按 常数＋k×血 拆，留常数（负的按 0）。行动顺序对不上就不拆，标 ok=false
+static func split(a: Dictionary, b: Dictionary, n_turns: int) -> Dictionary:
+	var direct := 0.0
+	var read_hp := 0.0
+	var per := []
+	per.resize(n_turns)
+	per.fill(0.0)
+	var ok: bool = a.rows.size() == b.rows.size()
+	var skills := {}
+	var diverge := []   # 第一处对不上：[a 的那条, b 的那条]，查原因用
+	for i in a.rows.size():
+		var x: Array = a.rows[i]   # [回合, 角色, 招, 第几只靶, 掉血]
+		var d := float(x[4])
+		if diverge.is_empty() and (i >= b.rows.size() or x.slice(0, 4) != b.rows[i].slice(0, 4)):
+			diverge = [x, b.rows[i] if i < b.rows.size() else []]
+		if ok:
+			var y: Array = b.rows[i]
+			if x.slice(0, 4) != y.slice(0, 4):
+				ok = false
+			elif d != float(y[4]):
+				var c := maxf(0.0, 2.0 * d - float(y[4]))
+				read_hp += d - c
+				d = c
+				skills[str(x[2])] = true
+		direct += d
+		per[int(x[0])] += d
+	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": [a.get("kills", 0), b.get("kills", 0)], "dot2": float(b.dot) / float(n_turns), "ok": ok, "diverge": diverge, "n_rows": [a.rows.size(), b.rows.size()]}
+
+
+# ---------------- 标准靶 ----------------
+
+static var _dummy := 0
+
+## 第一只合格的普通敌人：只会普攻、备注和被动为空、不是首领／守层者
+static func dummy_enemy() -> int:
+	if _dummy > 0:
+		return _dummy
+	for r in XDB.table("Enemies"):
+		if not r is Dictionary:
+			continue
+		var id := int(r.get("id", 0))
+		if id <= 0 or XGuardianRework.floor_of(id) > 0 or XEnemy.boss_id(id) or str(r.get("name", "")) == "":
+			continue
+		var acts: Array = r.get("actions", [])
+		if acts.is_empty() or not acts.all(func(x): return int(x.skillId) == 1):
+			continue
+		if str(r.get("note", "")).contains("assive") or not (r.get("traits", []) as Array).all(func(t): return int(t.code) == 22 and int(t.dataId) == 0 or int(t.code) == 31 or int(t.code) == 22 and float(t.value) == 0.0):
+			continue
+		_dummy = id
+		return id
+	return 0
+
+
+static func _pin(e, i: int, want: float) -> void:
+	for _n in 8:
+		e.param_mark_dirty()
+		e.param_refresh()
+		var cur := float(e.param(i))
+		if absf(cur - want) < 1.0:
+			break
+		var raw := float(e.param_base_unscaled(i)) + float(e.added_params.get(i, 0.0))
+		var k := cur / raw if raw > 0.0 and cur > 0.0 else 1.0
+		e.add_param(i, (want - cur) / maxf(1e-6, k))
+	e.param_mark_dirty()
+	e.param_refresh()
+
+
+static func check_dummy(e, hp: float, df: int, mdf: int) -> Array:
+	var bad := []
+	if absf(float(e.mhp) - hp) > hp * 1e-6:
+		bad.append("mhp=%s" % e.mhp)
+	for p in [[2, 1], [4, 1], [3, df], [5, mdf]]:
+		if absf(float(e.param(p[0])) - float(p[1])) > 1.0:
+			bad.append("param%d=%s want %s" % [p[0], e.param(p[0]), p[1]])
+	for i in [1, 4, 5, 6, 7]:   # 闪避、魔闪、魔反、反击、回血
+		if absf(float(e.xparam(i))) > 1e-9:
+			bad.append("xparam%d=%s" % [i, e.xparam(i)])
+	for i in [6, 7]:   # 物理／魔法承伤率
+		if absf(float(e.sparam(i)) - 1.0) > 1e-9:
+			bad.append("sparam%d=%s" % [i, e.sparam(i)])
+	for el in range(1, 16):
+		if absf(float(e.element_rate(el)) - 1.0) > 1e-9:
+			bad.append("element%d=%s" % [el, e.element_rate(el)])
+	if XTianqiElements.is_boss_enemy(e) or XGuardianRework._floor(e) > 0:
+		bad.append("boss_or_floor")
+	return bad
+
+
+func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, mdf: int) -> Dictionary:
+	XState._become_current(s)
+	for a in s.battle_members():
+		a.recover_all()
+	seed(seed_val)
+	var eid := dummy_enemy()
+	if eid <= 0:
+		errors.append("no_dummy")
+		return {"rows": [], "dot": 0.0}
+	# 借一个敌群号，内存里把成员换成 n 只标准靶、去掉事件页，开完就还原
+	var tid := CT.K._troop(null)
+	var tr: Dictionary = XDB.table("Troops")[tid]
+	var keep := [tr.members, tr.pages]
+	var ms := []
+	for i in n:
+		ms.append({"enemyId": eid, "x": 200 + i * 90, "y": 300, "hidden": false})
+	tr.members = ms
+	tr.pages = []
+	var logic := XBattleLogic.new()
+	logic.setup(tid, s, XBattleRandom.create(XRandomStream.hex64(seed_val * 1009 + n)))
+	logic.auto = true
+	var foe: Array = logic.enemies
+	for e in foe:
+		_pin(e, 0, hp)
+		_pin(e, 2, 1.0)
+		_pin(e, 4, 1.0)
+		_pin(e, 3, df)
+		_pin(e, 5, mdf)
+		e.hp = e.mhp
+	var bad := [] if foe.size() == n else ["foes=%d" % foe.size()]
+	for e in foe:
+		bad.append_array(check_dummy(e, hp, df, mdf))
+	if not bad.is_empty():
+		errors.append("dummy:%d:%s" % [n, ",".join(bad)])
+	var rows := []
+	var dot := 0.0
+	var kills := 0   # 靶子被按生命百分比的伤害、斩杀打死几次；当场复活（状态、强化照留），不让后面几回合没靶可打
+	for t in n_turns:
+		for a in logic.actors:
+			if a.hp <= 0:
+				a.remove_state(1)
+				if not logic.next_order.has(a):
+					logic.next_order.append(a)
+			a.hp = a.mhp
+		_fill(foe)
+		var snap: Dictionary = bd._enemy_snap(logic)
+		logic.start_turn()
+		logic.take_turn_start_logs()
+		dot += _lost(foe)
+		kills += _revive(logic, foe, snap)
+		var guard := 0
+		while guard < 120:
+			var u := logic.next_subject()
+			if u == null or logic.is_over():
+				break
+			guard += 1
+			_fill(foe)
+			var cmd := [null, null] if logic.take_cleared(u) else logic.decide(u)
+			if u is XActor and cmd[0] is Dictionary and int(cmd[0].get("scope", 0)) == 1:
+				cmd[1] = foe[0]
+			var pre: Array = foe.map(func(e): return float(e.hp))
+			snap = bd._enemy_snap(logic)
+			logic.act(u, cmd[0], cmd[1])
+			for i in foe.size():
+				var d := float(pre[i]) - float(foe[i].hp)
+				if d > 0.0:
+					rows.append([t, int(u.actor_id) if u is XActor else -1, int(cmd[0].get("id", 0)) if cmd[0] is Dictionary else 0, i, d])
+			kills += _revive(logic, foe, snap)
+		if logic.is_over():
+			errors.append("over:n%d:t%d" % [n, t])
+			break
+		_fill(foe)
+		snap = bd._enemy_snap(logic)
+		logic.end_turn()
+		dot += _lost(foe)
+		kills += _revive(logic, foe, snap)
+	logic.end_battle(0)
+	tr.members = keep[0]
+	tr.pages = keep[1]
+	return {"rows": rows, "dot": dot, "kills": kills}
+
+
+func _revive(logic, foe: Array, snap: Dictionary) -> int:
+	var n := foe.filter(func(e): return e.is_dead()).size()
+	if n > 0:
+		bd._revive_enemies(logic, snap)
+	return n
+
+
+static func _fill(foe: Array) -> void:
+	for e in foe:
+		if e.is_alive():
+			e.hp = e.mhp
+			e.immortal = true   # 靶子不倒：按生命百分比的持续伤害一回合能打掉九成多，两遍一边倒一边没倒，后面的出手就分叉了。行动序列收尾会清掉，所以每次补满都重挂
+
+
+static func _lost(foe: Array) -> float:
+	return foe.reduce(func(t, e): return t + float(e.mhp) - float(e.hp), 0.0)
+
+
+# ---------------- 冻结点 ----------------
+
+## 换了任何一项就算新一批，不和旧批混（设计稿 2.2 末条）
+func freeze(kit: String, sets: int, battles: int) -> Dictionary:
+	var code := HashingContext.new()
+	code.start(HashingContext.HASH_MD5)
+	var data := HashingContext.new()
+	data.start(HashingContext.HASH_MD5)
+	var off := {}
+	var re := RegEx.create_from_string("(?m)^static var ([A-Z][A-Z0-9_]*)\\s*:?=\\s*(true|false)\\b")
+	for p in _files("res://modes/xiyou", ".gd") + ["res://tests/virtual_player/base_line_mode.gd", "res://tests/virtual_player/c_tier.gd", "res://tests/virtual_player/team_builder.gd", "res://tests/virtual_player/k_calibrate.gd"]:
+		var txt := FileAccess.get_file_as_string(p)
+		code.update((p + txt).to_utf8_buffer())
+		var found := re.search_all(txt)
+		if found.is_empty():
+			continue
+		var sc = load(p)
+		for m in found:
+			var v = sc.get(m.get_string(1))
+			if v is bool and v != (m.get_string(2) == "true"):
+				off["%s.%s" % [p.get_file().get_basename(), m.get_string(1)]] = v
+	for p in _files("res://modes/xiyou/tianqi_data", ".json"):
+		data.update((p + FileAccess.get_file_as_string(p)).to_utf8_buffer())
+	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "sets": sets, "battles": battles,
+		"code_md5": code.finish().hex_encode(), "data_md5": data.finish().hex_encode(), "switches_off_default": off, "rules": XTianqi.RULES_VERSION, "pool_hp": POOL_HP}
+
+
+static func _files(dir: String, ext: String) -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(ext):
+			out.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_files(dir.path_join(d), ext))
+	out.sort()
+	return out

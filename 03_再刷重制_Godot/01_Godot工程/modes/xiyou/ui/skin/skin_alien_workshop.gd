@@ -105,7 +105,7 @@ static func option_buttons(sel: Dictionary, pick: Callable) -> Array:
 	var out := []
 	for o in sel.get("options", []):
 		var b := Button.new()
-		b.text = str(o.label)
+		b.text = XStatText.show(str(o.label))
 		XSkinButton.apply(b, "", XUiSkin.FS_AUX_MAX)
 		b.custom_minimum_size.y = 40
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
