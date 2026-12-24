@@ -381,6 +381,9 @@ func _jump() -> void:
 	_check("w68_jump", _marks_on(lg) == [2] and int(f[2].state_turns[MARK]) == 2 and is_same(f[2].state_origins[MARK].get_ref(), a) and _texts(logs).contains("转锁"), [_marks_on(lg), f[2].state_turns, _texts(logs)])
 	logs = _kill(lg, f[2])
 	_check("w68_jump_once", _marks_on(lg).is_empty() and not _texts(logs).contains("猎杀名单"), _marks_on(lg))
+	_put_mark(a, f[1])  # 同一回合重新点名的人再倒下，也不跳第二次
+	logs = _kill(lg, f[1])
+	_check("w68_jump_turn_cap", lg.alive(lg.enemies).size() > 0 and _marks_on(lg).is_empty() and not _texts(logs).contains("猎杀名单"), [_marks_on(lg), _texts(logs)])
 	lg.end_battle(0)
 	# 下一回合又能跳；剩 1 回合照搬；首领折一次
 	r = _youniya_setup()
