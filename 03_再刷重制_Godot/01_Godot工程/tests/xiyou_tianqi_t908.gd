@@ -60,6 +60,10 @@ func _vegeto() -> void:
 	var blue := XDB.rec("Skills", 10566)
 	lg.act(a, blue, a)
 	_check("vegeto.on", a.state_ids.has(2774), a.state_ids)
+	var st := XDB.rec("States", 2774)
+	_check("vegeto.not_debuff", XBossStatus.kind_of(st) != "Debuff" and not XSmartAI.harmful_state(2774) and not XTianqiRunewords.is_debuff_state(2774) and not XTianqiFukong._is_negative_state(2774), XBossStatus.kind_of(st))  # 自己人的净化挑不到它
+	_check("vegeto.not_stolen", not preload("res://modes/xiyou/core/xinmo_traits.gd").steal_safe_state(a, 2774) and not XYunshang.SHARE_BUFFS.has(2774))
+	print("T908_PAIR 2774=", XAlienBattle.positive_state(2774))
 	var atk := a.atk
 	lg._state_remove(a, 2774)
 	_check("vegeto.removed_alive", a.is_alive() and a.hp > 0.0 and not a.state_ids.has(2774) and a.atk < atk, [a.hp, atk, a.atk])
@@ -84,6 +88,11 @@ func _nanoha() -> void:
 	var m := a.mhp
 	lg.act(a, XDB.rec("Skills", 5691), a)
 	_check("nanoha.cost_real", a.state_ids.has(1789) and absf(a.mhp / m - 0.2) < 0.001 and a.hp <= a.mhp, [m, a.mhp, a.hp])
+	a.learn_skill(5699)
+	a.refresh_passive()
+	lg = _fight(p[0], 91, 2)
+	lg.act(a, XDB.rec("Skills", 5691), a)
+	_check("nanoha.free_after_5699", not a.state_ids.has(1789) and a.mhp >= m * 0.99, [m, a.mhp, a.state_ids])
 
 
 func _card(id: int) -> String:
@@ -95,7 +104,7 @@ func _cards() -> void:
 	for id in [7305, 7326]:
 		var c := _card(id)
 		_check("card.%d" % id, c.contains("每回合结束时，全队每人失去") and c.contains("当前生命 13% 的生命，最低保留 1 点") and not c.contains("{85}"), c)
-	_check("card.5691", _card(5691).contains("最大生命 −80%，持续到战斗结束"), _card(5691))
+	_check("card.5691", _card(5691).contains("最大生命 −80%，持续到战斗结束或被净化；习得「全力全開」后没有此代价"), _card(5691))
 	_check("card.10566", _card(10566).contains("中途被解除只失去增益，不会倒下"), _card(10566))
 
 
