@@ -1002,7 +1002,10 @@ func recovery_utility(t: XBattler, rec: Dictionary, item: bool, dir := {}) -> fl
 
 
 func benefit(t: XBattler, rec: Dictionary, ctx: Dictionary, dir := {}) -> float:
-	return eval_core().benefit(t, rec, bool(ctx.longFight), for_opponent(rec if dir.is_empty() else dir), for_friend(rec if dir.is_empty() else dir))
+	var core := eval_core()
+	var big := bool(ctx.get("bigReady", false)) and not XBattleEval.is_item(rec)
+	var rate := core.debuff_ready_rate(rec, float(logic.skill_cost(actor, rec).tp), true) if big else 1.0
+	return core.benefit(t, rec, bool(ctx.longFight), for_opponent(rec if dir.is_empty() else dir), for_friend(rec if dir.is_empty() else dir), rate)
 
 
 func cost_multiplier(rec: Dictionary, item: bool) -> float:

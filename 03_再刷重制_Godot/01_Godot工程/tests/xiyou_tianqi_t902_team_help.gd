@@ -9,7 +9,7 @@ const ROWS := [
 	[2066, 54, [], [194]], [2094, 56, [5495], [956]], [5525, 61, [], [971]], [5527, 61, [], [976]], [5528, 61, [], [977]],
 	[2704, 72, [], [965]], [2709, 72, [], [967]], [8048, 99, [], [1391]], [2318, 63, [2319], [230]],
 	[5541, 84, [5538], []], [7059, 97, [7053], []], [5567, 100, [5572], []], [5571, 100, [5572], []], [5574, 100, [5572], []],
-	[2317, 63, [2319], []], [2320, 63, [2319], []], [2377, 67, [], []], [5928, 89, [5934, 5938], []], [5935, 89, [5934, 5938], []]]
+	[2317, 63, [2319], [230]], [2320, 63, [2319], []], [2377, 67, [], []], [5928, 89, [5934, 5938], []], [5935, 89, [5934, 5938], []]]
 ## 没有改写卡、现在没人学得到的老招，同一个入口也该拦住
 const OLD := [[2579, 31, [], [56]], [7062, 97, [7053], [1599]], [4254, 37, [1097], [110]], [4255, 37, [1097], [110]], [4306, 37, [1097], [110]], [4307, 37, [1097], [110]]]
 
@@ -67,7 +67,7 @@ func _play(r: Array, on: bool, over_a := false) -> Dictionary:
 
 
 func _ids_of(b: XActor) -> Array:
-	var out := (b.state_ids as Array).duplicate()
+	var out := (b.state_ids as Array).filter(func(i): return int(i) != XTianqiElementEffects.ST_HOLY)  # 光元素按几率挂的，少一个目标随机数就错开，不比
 	out.sort()
 	return out
 
@@ -93,8 +93,8 @@ func _row(r: Array) -> void:
 ## 动作脚本的各种写法：只换掉脚本那一段，真放
 func _sequences() -> void:
 	var cases := [["HP +10%", "actors", "hp", true], ["MP +10%", "party", "mp", true], ["TP +7", "friends", "tp", true], ["ADD ATK BUFF", "all actors", "buff", true],
-		["ADD STATE 110", "alive actors", "s110", true], ["REMOVE STATE 6", "actors", "s6", true],
-		["HP -10%", "actors", "hp", false], ["ADD STATE 6", "actors", "s6", false], ["ADD ATK DEBUFF", "actors", "buff", false], ["REMOVE STATE 110", "actors", "s110", false],
+		["ADD STATE 110", "alive actors", "s110", true], ["REMOVE STATE 4", "actors", "s4", true],
+		["HP -10%", "actors", "hp", false], ["ADD STATE 4", "actors", "s4", false], ["ADD ATK DEBUFF", "actors", "buff", false], ["REMOVE STATE 110", "actors", "s110", false],
 		["HP +10%", "target", "hp", false], ["ADD STATE 110", "target", "s110", false]]
 	for c in cases:
 		for on in [false, true]:
@@ -110,8 +110,8 @@ func _sequences() -> void:
 			sk.yepSeq = {"setup": [], "whole": [], "target": [[c[0], [c[1]]]], "follow": [], "finish": []}
 			var before := [_read(o.b, c[2]), _read(o.c, c[2])]
 			o.lg.act(o.a, sk, o.b)
-			var got := _read(o.b, c[2]) != before[0]
-			var mate := _read(o.c, c[2]) != before[1]
+			var got: bool = _read(o.b, c[2]) != before[0]
+			var mate: bool = _read(o.c, c[2]) != before[1]
 			_check("seq_%s_%s_%s" % [c[0], c[1], "on" if on else "off"], got == not (on and c[3]) and (mate or c[1] == "target"), [before, _read(o.b, c[2]), _read(o.c, c[2])])
 
 
@@ -131,7 +131,7 @@ func _read(a: XActor, k: String):
 ## 公共事件的各种写法：放招的人给、没有放招的人（敌群、开场事件）给、事件里再套事件
 func _events() -> void:
 	var cases := [[311, [0, 0, 0, 0, 100, false], "hp", true], [312, [0, 0, 0, 0, 50], "mp", true], [326, [0, 0, 0, 0, 9], "tp", true], [314, [0, 0], "hp", true], [313, [0, 0, 0, 110], "s110", true],
-		[311, [0, 0, 1, 0, 100, false], "hp", false], [313, [0, 0, 0, 6], "s6", false], [311, [0, 28, 0, 0, 100, false], "hp", false], [313, [0, 28, 0, 110], "s110", false]]
+		[311, [0, 0, 1, 0, 100, false], "hp", false], [313, [0, 0, 0, 4], "s4", false], [311, [0, 28, 0, 0, 100, false], "hp", false], [313, [0, 28, 0, 110], "s110", false]]
 	for c in cases:
 		for how in ["off", "on", "nobody", "enemy", "child"]:
 			XTianqiBrand.FILTER_TEAM = how != "off"
@@ -165,18 +165,19 @@ func _items() -> void:
 	_check("item_found", not item.is_empty() and not one.is_empty())
 	_check("item_all", not o.lg.targets_for(o.a, item).has(o.b) and o.lg.targets_for(o.a, item).has(o.c) and o.lg.targets_for(o.b, item).has(o.b), item.get("id"))
 	_check("item_one", o.lg.targets_for(o.a, one, o.b) == [o.b], one.get("id"))
+	o = _team(63, [2319])  # 事件 328：在场的拉尔会 2319 时全队挂 230
 	var fake := item.duplicate(true)
-	fake.effects = [{"code": 44, "dataId": 91, "value1": 0, "value2": 0}]
+	fake.effects = [{"code": 44, "dataId": 328, "value1": 0, "value2": 0}]
 	XBattleCommonEvent.reserve_action(o.lg, o.a, fake, [o.c])
 	o.lg.run_events(o.a)
-	_check("item_ce", not o.b.is_state_affected(56) and o.c.is_state_affected(56), [_ids_of(o.b), _ids_of(o.c)])
-	o = _team(37, [])
-	XBattleCommonEvent.run_or_reserve(o.lg, 91, o.a)
+	_check("item_ce", not o.b.is_state_affected(230) and o.c.is_state_affected(230), [_ids_of(o.b), _ids_of(o.c)])
+	o = _team(63, [2319])
+	XBattleCommonEvent.run_or_reserve(o.lg, 328, o.a)
 	o.lg.run_events(o.a)
-	_check("seq_ce", not o.b.is_state_affected(56) and o.c.is_state_affected(56), [_ids_of(o.b), _ids_of(o.c)])
-	XBattleCommonEvent.reserve(o.lg, 91)
+	_check("seq_ce", not o.b.is_state_affected(230) and o.c.is_state_affected(230), [_ids_of(o.b), _ids_of(o.c)])
+	XBattleCommonEvent.reserve(o.lg, 328)
 	o.lg.run_events(o.a)
-	_check("ce_no_giver", o.b.is_state_affected(56), _ids_of(o.b))
+	_check("ce_no_giver", o.b.is_state_affected(230), _ids_of(o.b))
 	o = _team(37, [1094, 1097])
 	o.lg.remove_meta(XTianqiBrand.META)  # 西游档的战斗没有这份记录
 	o.lg.act(o.a, XDB.rec("Skills", 1094), o.e)
