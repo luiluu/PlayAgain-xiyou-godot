@@ -74,7 +74,7 @@ func render() -> void:
 	for t in ["HP %d / %d" % [int(a.hp), int(a.mhp)], "MP %d / %d" % [int(a.mp), int(a.mmp)], "TP %d" % int(a.tp)]:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.3), Color(1, 211 / 255.0, 115 / 255.0, 0.45), 6, 1, Vector2(7, 3)))
-		p.add_child(_fixed(_label(t, 13, GOLD), 20.8))
+		p.add_child(_fixed(_label(t, 13, XStatText.lead(t, GOLD)), 20.8))
 		p.set_meta("pill", true)
 		pill_items.append(p)
 	blocks.append(spaced(flow(pill_items, w, 7, 7, 28.8), 8, 8, w))

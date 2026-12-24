@@ -145,10 +145,16 @@ func pump() -> void:
 	_layout()
 
 
+## 技能名；这个人这个技能算上装备到了 13 级就带「极限·」（T886，默认关）
+static func skill_text(r: Dictionary) -> String:
+	var a = XState.current.actors.get(int(r.actorId)) if XState.current != null else null
+	return XTianqiSkillText.prefix(a, int(r.skillId), str(r.skillName)) + str(r.skillName)
+
+
 ## 提示道的一条：「角色 · 技能」（旧金）＋「技能升级 Lv a → Lv b」
 static func lane_item(r: Dictionary) -> Dictionary:
 	return {"kind": "skill", "key": "skill|%d:%d" % [int(r.actorId), int(r.skillId)], "replace": true,
-		"title": str(r.actorName) + " · " + str(r.skillName), "sub": lane_sub(int(r.from), int(r.to)),
+		"title": str(r.actorName) + " · " + skill_text(r), "sub": lane_sub(int(r.from), int(r.to)),
 		"from": int(r.from), "to": int(r.to), "sub_color": XUiSkin.UP, "merge_sub": XSkillNotice._merge_sub}
 
 
@@ -195,9 +201,9 @@ class NoticeBox extends Control:
 	func lines() -> Array:
 		if skinned:
 			return [["技能升级", 14, XUiSkin.GOLD, 0.0, XUiSkin.font("body")],
-				[str(row.actorName) + " · " + str(row.skillName), 18, XUiSkin.TEXT, 4.0, XUiSkin.font("body")],
+				[str(row.actorName) + " · " + XSkillNotice.skill_text(row), 18, XUiSkin.TEXT, 4.0, XUiSkin.font("body")],
 				["Lv %d → Lv %d" % [int(row.from), int(row.to)], 18, XUiSkin.UP, 4.0, XUiSkin.font("num")]]
-		return [["技能升级", TITLE_SIZE, SYSTEM, 0.0], [str(row.actorName) + " · " + str(row.skillName), BODY_SIZE, Color.WHITE, TITLE_GAP],
+		return [["技能升级", TITLE_SIZE, SYSTEM, 0.0], [str(row.actorName) + " · " + XSkillNotice.skill_text(row), BODY_SIZE, Color.WHITE, TITLE_GAP],
 			["Lv.%d → Lv.%d" % [int(row.from), int(row.to)], BODY_SIZE, LEVEL, LEVEL_GAP]]
 
 	func height() -> float:

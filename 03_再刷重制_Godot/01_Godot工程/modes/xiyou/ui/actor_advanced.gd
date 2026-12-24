@@ -940,10 +940,10 @@ func _skin_center(c: Control) -> void:
 		var row := k / 2
 		var px := x0 + col * (iw / 2.0 + 8.0)
 		var py := y + row * lh + fs_a
-		XUiSkin.ds(c, body, Vector2(px, py), ATTR[k], HORIZONTAL_ALIGNMENT_LEFT, -1, fs_a, XUiSkin.TEXT_2)
+		XUiSkin.ds(c, body, Vector2(px, py), ATTR[k], HORIZONTAL_ALIGNMENT_LEFT, -1, fs_a, XStatText.tint(ATTR[k], XUiSkin.TEXT_2))
 		var v := XMenu._group(int(cd.params[k]))
 		var vw := body.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_a).x
-		XUiSkin.ds(c, body, Vector2(px + iw / 2.0 - 16.0 - vw, py), v, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_a, XUiSkin.TEXT)
+		XUiSkin.ds(c, body, Vector2(px + iw / 2.0 - 16.0 - vw, py), v, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_a, XStatText.tint(ATTR[k], XUiSkin.TEXT))
 	y += 4 * lh + 14.0
 	if cd.learn == null:
 		return

@@ -34,6 +34,7 @@ static func line_count(text: String, font: Font, fs: int, max_w: float) -> int:
 ## 同 wrap_ranges，直接返回每行文字（不含换行符）
 static func wrap_lines(text: String, font: Font, fs: int, max_w: float, prevent_widow := true) -> Array:
 	var out := []
+	text = XStatText.show(text)   # T888：先改名再折行，词折到两行也不漏
 	for rg in wrap_ranges(text, font, fs, max_w, prevent_widow):
 		out.append(text.substr(rg.x, rg.y - rg.x))
 	return out

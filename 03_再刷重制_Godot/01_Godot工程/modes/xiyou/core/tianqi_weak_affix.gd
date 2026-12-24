@@ -180,9 +180,12 @@ static func start(logic) -> void:
 	XTianqiWeakStock.install()  # 批 1A 攒放六人（T855）的处理对象
 	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
 	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
+	XTianqiWeakC2B.install()  # 卡 2B 八人（T883）的处理对象
+	XTianqiWeakB2A.install()  # 卡 2A 七人（T882）的处理对象
 	if _active(logic):
 		_store(logic)
 	XTianqiWeakB1C.battle_start(logic)  # 至尊宝开战定持印人；要写库存，排在 _store 之后
+	XTianqiWeakC2B.battle_start(logic)  # 孙悟空开场元气（T883）
 
 
 ## BattleLogic.end_battle：库存、格数、标签全清（战斗结束、逃跑都走这里）
@@ -387,7 +390,7 @@ static func note_hit(logic, u, skill, t, r) -> void:
 		return
 	if u.is_actor() == t.is_actor() or _skill_key(skill) != str(f.skill):
 		return
-	f.hits.append({"user": u, "target": t, "hp": float(r.get("hp", 0.0))})
+	f.hits.append({"user": u, "target": t, "hp": float(r.get("hp", 0.0)), "added": r.get("added", [])})  # added：这一段新挂上的状态（T882）
 
 
 ## 这一根里直接有效命中过 t 的次数（多段算多次；专属自己决定「只算一次」）
@@ -741,6 +744,8 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	v[VIEW_MARK] = str(p.key)
 	if p.has("scope"):
 		v.scope = int(p.scope)
+	if p.has("tp_gain"):
+		v.tpGain = int(p.tp_gain)  # T883：命中回的 TP（小青剑气）
 	v.note = _proj_note(str(v.get("note", "")), p, fold)
 	for w in p.get("sub", {}):  # T856：说明里整句换掉（冰锥雨那句「之后追加……」）
 		v.note = str(v.note).replace(str(w), str(p.sub[w]))
@@ -954,7 +959,7 @@ static func snapshot_states(b) -> Array:
 		if state_banned(int(id)):
 			continue
 		var e := {"id": int(id), "turns": int(b.state_turns.get(id, 0)), "origin": b.state_origins.get(id), "boss": _boss(b),
-			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0}
+			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0, "peak": XTianqiSkillPeak.state_level(logic, b, int(id))}
 		if logic != null and logic.has_meta(META):
 			e.hopped = int(_store(logic).get("hopped", {}).get(b, {}).get(int(id), 0))
 		out.append(e)
@@ -1066,6 +1071,7 @@ static func _transfer(logic, from, to, id: int, opts: Dictionary, keep: bool) ->
 			to.state_origins[id] = e.origin  # 施放者倒下、离场照样记他，伤害归属不变
 		else:
 			to.state_origins.erase(id)
+		XTianqiSkillPeak.put_state(logic, to, id, e.get("peak"))  # T884：几级挂的跟着施加者走
 	_carry_stacks(to, id, e, opts, had)
 	if bool(opts.get("hop", false)):
 		take_turn(logic, to, hop_key)

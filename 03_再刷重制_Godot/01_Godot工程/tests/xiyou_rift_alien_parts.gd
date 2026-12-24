@@ -95,6 +95,9 @@ func _battle(troop: int, tiers: Dictionary) -> XBattleScene:
 func _close(b: XBattleScene) -> void:
 	if b.bgm:
 		b.bgm.stop()
+	# 游戏里每条收场路都先 end_battle 再释放场景；测试半路关场也要走一遍：敌群事件页没播完时
+	# logic._runner 和 runner.logic 互相引用，不清就整场战斗收不回，退出时打「resources still in use」被判红
+	b.logic.end_battle()
 	b.queue_free()
 	await _frames(3)
 

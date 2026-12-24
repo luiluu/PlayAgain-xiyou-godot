@@ -23,6 +23,7 @@ class Bench extends VPLogic:
 	var dmg := {}   # 角色号 → 打掉的血
 	var acts := {}  # 角色号 → 行动次数（不含再释放）
 	var casts := {}
+	var heal := 0.0  # T871：被量的人自己出手时，我方实际回上来的血（复活也算，溢出不算）
 	var trace: Array = []  # 每回合末的累计 [被量的人, 全队]，拆账批只打 8 回合，靠它和 now 的前 8 回合对齐
 	var focus := 0
 	var diag := false
@@ -58,7 +59,13 @@ class Bench extends VPLogic:
 			var id := int((u as XActor).actor_id)
 			acts[id] = int(acts.get(id, 0)) + 1
 			casts["%d:%d" % [id, int(skill.get("id", 0))]] = int(casts.get("%d:%d" % [id, int(skill.get("id", 0))], 0)) + 1
-		return super(u, skill, target)
+		if not (u is XActor and int(u.actor_id) == focus):
+			return super(u, skill, target)
+		var before: Array = actors.map(func(a): return maxf(0.0, float(a.hp)))
+		var logs: Array = super(u, skill, target)
+		for i in mini(before.size(), actors.size()):
+			heal += maxf(0.0, float(actors[i].hp) - float(before[i]))
+		return logs
 
 	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
 		var before := float(t.hp)
@@ -113,6 +120,13 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 		for sid in SUN:
 			if not a.skill_ids.has(sid):
 				a.learn_skill(sid)
+	if int(a.actor_id) == 71:  # 诸葛：五行招由遁甲天书·终篇（CE359）教，照事件的学会／忘掉顺序跑（T871；第一轮没补，整场普攻）
+		for c in XDB.rec("CommonEvents", 359).list:
+			if int(c.code) == 318:
+				if int(c.parameters[2]) == 0:
+					a.learn_skill(int(c.parameters[3]))
+				else:
+					a.forget_skill(int(c.parameters[3]))
 	a.param_mark_dirty()
 	a.refresh_passive()
 	if preferred_weapon == "":
@@ -192,7 +206,7 @@ func _run() -> void:
 				var row := {"key": key, "mode": mode, "case": c.case, "floor": fl, "seed": sd, "won": r.won, "lost": r.get("lost", false),
 					"turns": r.turns, "aborted": r.get("aborted", ""), "err": r.get("error", ""), "hp0": r.get("enemy_hp0", 0), "left": r.get("enemy_hp_left_pct", 0), "deaths": r.deaths,
 					"focus_dpt": roundi(float(L.dmg.get(int(c.focus), 0.0)) / turns), "team_dpt": roundi(team / turns),
-					"dmg": L.dmg, "trace": L.trace, "acts": L.acts, "casts": L.casts, "stat": stat, "wpn": _wpn(s), "ms": [t1 - t0, Time.get_ticks_msec() - t1]}
+					"dmg": L.dmg, "heal": roundi(L.heal / turns), "trace": L.trace, "acts": L.acts, "casts": L.casts, "stat": stat, "wpn": _wpn(s), "ms": [t1 - t0, Time.get_ticks_msec() - t1]}
 				if out_path != "":
 					var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
 					f.seek_end()

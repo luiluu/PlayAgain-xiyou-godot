@@ -7,6 +7,13 @@ extends "res://tests/virtual_player/t687_full_dummy.gd"
 func _weapon(which: String, key: String, s: XState, sd: int) -> Dictionary:
 	var a: XActor = s.battle_members()[0]
 	preload("res://tests/virtual_player/t438_d271_benchmark.gd")._apply_advance(s, a, "C")
+	if int(a.actor_id) == 71:  # T871：诸葛的五行招由遁甲天书·终篇（CE359）教，同 t867_boss_bench
+		for c in XDB.rec("CommonEvents", 359).list:
+			if int(c.code) == 318:
+				if int(c.parameters[2]) == 0:
+					a.learn_skill(int(c.parameters[3]))
+				else:
+					a.forget_skill(int(c.parameters[3]))
 	if sd == 7730:
 		print("T867F_ADV|%d|阶=%d|招=%s" % [a.actor_id, XAdvance.rank(s, a.actor_id), str(a.skill_ids)])
 	return super(which, key, s, sd)
@@ -26,6 +33,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fix="):
 			fix = a.substr(6)
+		elif a == "--mode=t870":  # T871 改前
+			load("res://tests/virtual_player/t867_modes.gd").apply("t870")
 		elif a.begins_with("--foes-list="):
 			fl = Array(a.substr(12).split(",")).map(func(x): return int(x))
 	if fix != "":
@@ -39,7 +48,7 @@ func _run() -> void:
 			continue
 		for r in gear[id]:
 			r.slot = int(r.slot)
-		var row := {"actor": id, "fix": fix}
+		var row := {"actor": id, "fix": fix, "wtype": gear[id].filter(func(r): return int(r.slot) == 0).map(func(r): return int(r.get("id", 0)))}
 		for n in fl:
 			foes = n
 			var v := []

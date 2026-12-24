@@ -976,8 +976,8 @@ func _log_add(text: String) -> void:
 
 
 ## YEP displayAction 不清日志时（饿狼追击／反击直接 apply）：再加一行「<SIMPLE>\i[图标]名字」
-func _log_add_action(skill: Dictionary) -> void:
-	_log_lines.append({"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), str(skill.get("name", ""))], "simple": true})
+func _log_add_action(skill: Dictionary, user = null) -> void:
+	_log_lines.append({"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true})
 	if _log_lines.size() > 10:
 		_log_lines.pop_front()
 	log_canvas.queue_redraw()
@@ -989,8 +989,8 @@ func _banner(text: String) -> void:
 
 
 ## YEP_BattleEngineCore displayAction：日志一行「<SIMPLE>\i[图标]名字」居中
-func _log_action(skill: Dictionary) -> void:
-	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), str(skill.get("name", ""))], "simple": true}]
+func _log_action(skill: Dictionary, user = null) -> void:
+	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true}]
 	log_canvas.queue_redraw()
 
 
@@ -2434,6 +2434,12 @@ func _list_entry(a: XActor, e: Dictionary, items: bool) -> Dictionary:
 	if items:
 		return item_list_row(logic.state, e, logic.can_use(a, e))
 	var row := {"text": str(e.name), "icon": int(e.get("iconIndex", 0)), "enabled": logic.can_use(a, e), "costs": []}
+	var pre := XTianqiSkillText.prefix(a, int(e.id), str(e.name))   # T886：13 级的技能名前加「极限·」（默认关）
+	if pre != "":
+		if XSkinBattle.on():
+			row.prefix = pre
+		else:
+			row.text = pre + row.text
 	var wu := int(ceilf(float(a.warmups.get(int(e.id), 0))))
 	var cd := int(ceilf(float(a.cooldowns.get(int(e.id), 0))))
 	if wu > 0:
@@ -3023,7 +3029,7 @@ func _play(logs: Array) -> void:
 				acting = true
 				combo.action_started()
 				var s: XBattlerSprite = sprites[l.user]
-				_log_action(l.skill)
+				_log_action(l.skill, l.user)
 				if l.user is XActor:
 					sprites[l.user].not_acting = int(l.skill.get("id", 0)) == XBattleLogic.GUARD_SKILL  # T206：防御指令不算 acting
 					_set_active(l.user)
@@ -3042,7 +3048,7 @@ func _play(logs: Array) -> void:
 				await _wait_frames(ACT_HIT_FRAMES)
 			"hit":
 				if l.has("garou_trigger"):
-					_log_add_action(l.skill)  # 饿狼 G.trigger 追击／反击：displayAction 加一行技能名，再放动画、弹伤害
+					_log_add_action(l.skill, l.get("user"))  # 饿狼 G.trigger 追击／反击：displayAction 加一行技能名，再放动画、弹伤害
 				await _show_hit(l)
 			"toast":
 				XToast.show_text(str(l.text))

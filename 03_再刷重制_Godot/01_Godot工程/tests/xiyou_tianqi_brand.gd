@@ -16,6 +16,7 @@ extends Node
 
 const XIAOYAO := 1
 const LVSIJI := 2
+const TestEnv = preload("res://tests/xiyou_test_env.gd")
 
 ## 规则流替身：按取数原因给定值（没给的 next_float 给 default_float，取序号给 0），数取了几次照记
 class FixStream extends XRandomStream:
@@ -58,6 +59,7 @@ func _arg(name: String, default := "") -> String:
 
 
 func _run() -> void:
+	TestEnv.isolate("xiyou_tianqi_brand")  # T880：直接起 godot 会读到本机开着的测试模式（技能升满），t119.seed_fits_happen 就红
 	XMessageBox.auto = true
 	seed(20261117)
 	XTianqiSkills.reload_table()

@@ -83,7 +83,7 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		return
 	var value := 0.0
 	if kind == "tianqi":  # 天启篇技能重构的层数持续伤害（曹操霸道真气）
-		value = XTianqiSkills.dot_value(a, b, d)
+		value = XTianqiSkills.dot_value(a, b, d) * XTianqiSkillPeak.dot_mult(logic, b, id, bool(d.get("healing", false)))  # T884：施放时 10 级以上的那几级
 		if not bool(d.get("healing", false)):
 			value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)  # T889（D511）：按面板算的持续伤害过一次物抗／魔抗
 	elif kind == "damagedot":
@@ -105,6 +105,8 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 			return
 		value = float(out.value)
 		value = XTianqiBase.dot_value(id, value, b, program)  # 天启篇期四（总开关关着原样）：常数持续伤害整条换成持有者生命上限的百分比（abs_rescale.json，T081）
+		if _reads_origin(program):
+			value *= XTianqiSkillPeak.dot_mult(logic, b, id, bool(d.get("healing", false)))  # T884：只跟按施加者能力算的
 		if not bool(d.get("healing", false)):
 			value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)  # T889（D511）：公式读施加者面板的过一次抗性（下一行换成本层生命比例的整个改写，不受影响）
 		value = XGuardianRework.dot_pct(id, value, a, b)  # T402（D257）：守层者本身挂的、表里单列的层（22 层三眼娃毒、出血）改按本层比例

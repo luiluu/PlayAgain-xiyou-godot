@@ -186,6 +186,8 @@ class PhaseValueProgram:
 					var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), src, _battlers[receiver], "state:%d" % int(pctx.get("state_id", 0)))
 					if pass_mult != 1.0:
 						amount = -floorf(-amount * pass_mult)
+				if amount < 0.0 and effects.get("dot", false):
+					amount *= XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), _battlers[receiver], int(effects.context.get("state_id", 0)))  # T884：毒奶这类每回合掉血的脚本，施放时 10 级以上的那几级（默认关恒 1）
 				amount = XTianqiNoX6.program_hp(pctx, _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
 		return UNDEFINED
@@ -548,6 +550,7 @@ static func _effect_program(e: Dictionary, phase: String, _state_id: int, holder
 	vm.effects = {"execute": execute, "resources": c.get("resources"), "context": c}
 	vm.effects.battlers = {"o": c.origin}
 	var regenerating: bool = phase == "regenerate" and execute
+	vm.effects.dot = regenerating
 	if regenerating:
 		(c.resources as XResourceContext).seed_result(holder, XResourceContext.empty_result())  # regenerateStateEffects 每个状态先 clearResult
 	var extra := {}
@@ -914,7 +917,8 @@ static func _poison_tick(e: Dictionary, holder: XBattler, c: Dictionary, ctx: Di
 	# regenerateStateEffects clears this holder's result, while retaining the source domain.
 	rc.seed_result(holder, XResourceContext.empty_result())
 	var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), c.get("origin"), holder, "state:%d" % int(c.state_id))  # T889（D511）：按施加者面板算的叠毒过一次抗性
-	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, float(out.value) if pass_mult == 1.0 else floorf(float(out.value) * pass_mult)))  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
+	var raw := float(out.value) * XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), holder, int(c.state_id))  # T884：施放时 10 级以上的那几级
+	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, raw if pass_mult == 1.0 else floorf(raw * pass_mult)))  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 	var r := rc.result(holder)
 	if ctx.get("emit") is Callable and ctx.emit.is_valid():
 		ctx.emit.call({"type": "regen", "target": holder, "hp": r.hpDamage, "animation": int(e.animation), "state": int(c.state_id)})

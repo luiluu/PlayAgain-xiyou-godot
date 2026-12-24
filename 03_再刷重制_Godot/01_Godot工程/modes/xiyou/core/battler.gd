@@ -665,6 +665,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		state_origins[id] = weakref(source)
 	elif fresh and XTianqi.active(XState.current):
 		state_origins.erase(id)  # T530 R3（小o P2-7）：天启篇无施加者新挂上的状态不沿用清除前的旧来源；R4（P2-8）西游档不动
+	XTianqiSkillPeak.state_landed(self, id, source)  # T884：几级挂的，和施加者记在同一处（默认关）
 	XTianqiTrumpet.state_added(self, id, source)  # 天启篇号卷三号：自己上的减益回合数 ×1.33
 	XTianqiRunewordSigs.on_state_added(self, id, source)  # T680（2N 镇定）：其他控制持续时间 -1 回合（最低 1，西游档／关开关无动作）
 	XTianqiSkills.state_cast(id, source)  # T570 R1：普通闪躲每次成功施放给绯红之夜一次保护

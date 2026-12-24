@@ -71,8 +71,6 @@ func _solo(id: int, f: int, gear: Dictionary, sd: int) -> Array:
 
 func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
 	var s := CT.build_state([id], gear, f, level_cap(f), fabao_cap(f), 20261223, 0.75, true, "lianyu")
-	for k in range(9987, 9995):  # 徐凤年剑一～剑八在启封是被动，自动战斗却会当主动招放（原版写死的固定伤害，剑八 1 万亿）：另报，这里先封住才量得到他本人
-		XDB.rec("Skills", k)["occasion"] = 3
 	XEnemy.measure_hp_mult = mult
 	seed(sd * 7919 + id)
 	var logic := XBattleLogic.new()

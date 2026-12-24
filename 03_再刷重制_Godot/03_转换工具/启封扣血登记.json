@@ -753,6 +753,11 @@
    "n": 1,
    "why": "回血、复活、换形态重设、机制即死、界面或智能战斗的试算，不是打出来的伤害"
   },
+  "core/tianqi_weak_b2a.gd::root_end": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "破伤风射线：伤口里攒的是炮火已经减过抗性的那两成，不再减一次"
+  },
   "core/tianqi_weak_stock.gd::_overflow": {
    "kind": "不是伤害",
    "n": 1,
