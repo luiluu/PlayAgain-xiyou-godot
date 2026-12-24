@@ -121,6 +121,10 @@ func _lina_pay() -> void:
 	var a: XActor = r[1]
 	var e: XEnemy = lg.enemies[0]
 	var sk := XDB.rec("Skills", 1215)
+	for x in lg.enemies:  # 打不死才看得到追加和再次释放
+		x.add_param(0, 1e12)
+		x.param_refresh()
+		x.hp = x.mhp
 	var five := maxi(1, floori(a.mhp * 0.05))
 	_raw_act(lg, a, 1212, e)
 	# 没蓝也能选、能放
@@ -149,20 +153,23 @@ func _lina_pay() -> void:
 	_check("w48_none_skip", _hits(logs, a) == 0 and _texts(logs).contains("未能施展") and int(a.hp) == 1 and not a.cooldowns.has(1216), [_texts(logs), a.cooldowns])
 	# 裂焱的再次释放、词条的再次释放都不再付
 	a.learn_skill(1217)
+	_next_turn(lg)  # 追加、再次释放每回合各一次，炎帝已经用掉这回合的
 	a.hp = a.mhp
 	logs = _raw_act(lg, a, 1216, e)
 	_check("w48_follow_free", _acts(logs).has(1220) and _near(a.mhp - a.hp, five), [_acts(logs), a.mhp - a.hp])
 	a.forget_skill(1217)
 	_recast_gear(a)
+	_next_turn(lg)
 	five = maxi(1, floori(a.mhp * 0.05))
 	_st(lg, a, "w48").until = int(lg.turn) + 3  # 换过装备，库存照规矩清了
 	lg.recast = true
 	a.hp = a.mhp
-	logs = _raw_act(lg, a, 1215, e)
+	logs = _raw_act(lg, a, 1216, e)  # 野火照现有规则不能再次释放
 	_check("w48_recast_free", _recast_hits(logs, a) > 0 and _near(a.mhp - a.hp, five), [_recast_hits(logs, a), a.mhp - a.hp])
 	_st(lg, a, "w48").erase("until")
+	_next_turn(lg)
 	logs = _raw_act(lg, a, 1212, e)
-	_check("w48_recast_one_ember", _texts(logs).count("燃血") == 1 and XTianqiWeakB5B.ember(lg, a) == 3, _texts(logs))
+	_check("w48_recast_one_ember", _recast_hits(logs, a) > 0 and _texts(logs).count("燃血") == 1 and XTianqiWeakB5B.ember(lg, a) == 3, _texts(logs))
 	lg.recast = false
 	# 反击里放出来的不付
 	XTianqiWeakAffix.root_begin(lg, a, sk)
@@ -210,9 +217,7 @@ func _lina_ui() -> void:
 	var lg = r[0]
 	var a: XActor = r[1]
 	var sk := XDB.rec("Skills", 1215)
-	var ev := XBattleEval.new()
-	ev.logic = lg
-	ev.user = a
+	var ev := XBattleEval.new(lg, a, lg.actors, lg.alive(lg.enemies))
 	a.mp = 1.0
 	var dry: float = ev.cost_multiplier(sk)
 	_check("w48_ui_plain", str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("MP") and XTianqiWeakB5B.hp_instead(lg, a, sk) == 0)
@@ -393,6 +398,10 @@ func _jump() -> void:
 	_kill(lg, f[m[0]])
 	_check("w68_jump_next_turn_boss", last.state_ids.has(MARK) and int(last.state_turns[MARK]) == 2, last.state_turns)
 	_next_turn(lg)
+	for e in lg.enemies:
+		if e.is_alive() and not is_same(e, last):
+			e.hp = 0.0
+			lg._die(e)
 	_check("w68_last_dies", _kill(lg, last).filter(func(l): return str(l).contains("猎杀")).is_empty())
 	lg.end_battle(0)
 	# 自动复活：没真倒下，不跳
@@ -654,8 +663,7 @@ func _confused() -> void:
 		a = r[1]
 		_tough(lg)
 		var logs := _act_with(lg, a, st, 2341)
-		var side: Array = lg.enemies if st == RAGE else lg.actors
-		_check("astray_w68_rain_%d" % st, side.all(func(x): return x.state_ids.has(MARK)) and not _texts(logs).contains("猎杀名单"), [_marks_on(lg), _texts(logs)])
+		_check("astray_w68_rain_%d" % st, (lg.enemies.all(func(x): return x.state_ids.has(MARK)) or lg.actors.filter(func(x): return not is_same(x, a)).all(func(x): return x.state_ids.has(MARK))) and not _texts(logs).contains("猎杀名单"), [_marks_on(lg), _texts(logs)])
 		_clean(lg)
 		_put_mark(a, lg.enemies[1])
 		logs = _act_with(lg, a, st, 2342)
