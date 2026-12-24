@@ -2,7 +2,7 @@
 
 - 车道／工作者：T911 弱者专属词条批 3B（罗琳、齐格鲁德、摇光、沙和尚、迪昂、虎姐）／cc（claude-opus-5-6＋medium）
 - 状态：可合并
-- 底：`luiluu/t906` 的 `ae39d73d0`（含 T885、T906）。这两单要先合或一起合
+- 底：`luiluu/t906` 的 `ae39d73d0`（含 T885、T906），已合进 main `80f5f4152`（dev.1099）。T906 要先合或一起合
 
 ## 变更记录草稿
 
@@ -40,12 +40,14 @@
 - 专项 `xiyou_tianqi_weak_b3b` 255/255（本机、云端各一次）。
 - 关掉修复会红，七处各跑一次都红：神盾补刷新、真执行才算、混乱照原招、能动才还手、原生反击让位、护体不接乱舞、说唱静音。
 - 跑专项时修掉一个真漏洞：给队友的神盾要等他下一次刷新才生效，挡不住第一下。现在收尾时补一次刷新。
-- 相关场，云端 31 个场景全过（提交 `386fc1671`，run 51651768194）。含 `xiyou_battle` 9/9、`xiyou_shield` 565/565、`xiyou_state_effects` 32816/32816、`xiyou_counter_guard` 27/27、`xiyou_smart_ai` 5355/5355、`xiyou_tianqi_skills` 257/257、`xiyou_tianqi_weak_b5a` 341/341、`xiyou_tianqi_weak_b5b` 200/200。之后只改了量数台。
+- 相关场，云端 31 个场景全过（合并 main 后的提交 `fd741a864`，run 51664973453；合并前 `386fc1671` 也全过）。含 `xiyou_battle` 9/9、`xiyou_shield` 565/565、`xiyou_state_effects` 32816/32816、`xiyou_counter_guard` 27/27、`xiyou_smart_ai` 5355/5355、`xiyou_tianqi_skills` 257/257、`xiyou_tianqi_weak_b5a` 342/342、`xiyou_tianqi_weak_b5b` 200/200。之后只改了交付单。
+- 合并 main 时 `battle_eval.gd` 的 `cost_multiplier` 有冲突：T906 的余烬付血和 T881 的降到 1 点代价两边都留。
 - `语法检查.py`、`天启篇数据校验.py`、`测试发行空壳.py` 34 条都过。
 - 云端量数和本机逐位一致：三批各 2 条。
 
 ## 没核
 
+- 量数是合并 main 之前跑的（守层者第一轮和木桩在 `386fc1671`），合并后没重量。
 - 整套回归、`检查.sh` 整轮、`--oracle` 没跑，留给合批。
 - 没做截图，角标和战报没看过画面。
 - 没量「多个敌人会还手」的场面，只有单个首领和不出手的木桩。
