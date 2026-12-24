@@ -2701,6 +2701,10 @@ func _gui_input(event: InputEvent) -> void:
 	# 触屏点按（含 Godot 由第一指转出的鼠标）不选战斗选项与目标；消息窗翻页照旧（上面先处理）
 	if not XTouchControls.battle_tap_allowed() and (event is InputEventScreenTouch or (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)):
 		return
+	# 改版皮肤的列表等松手才算点（按下可能是要拖），松手也要交过去；老列表只认按下，收到松手不做事
+	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _target_mode == "" and _mouse_to_window(event):
+		accept_event()
+		return
 	if event is InputEventMouseButton and event.pressed:
 		# 不在选目标时，左键／滚轮交给开着的技能（物品）列表或指令窗（Window_Selectable.processTouch／processWheel）：
 		# 本场景铺满全屏、MOUSE_FILTER_STOP，点击在这里就被收下，到不了列表的 _unhandled_input（Kyo 11-06 实机：鼠标选不了战技）
