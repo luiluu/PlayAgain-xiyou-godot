@@ -8,25 +8,38 @@
 ## 2026-12-23 【cc·未经审查】T884 技能 11～13 级和 13 级新效果（默认关）（dev.待定）
 
 - 依据：私密仓 `重制设定/启封_技能等级重做_v0.3.md` 2.4、2.5、4.2、4.4、卡 S4、6.4～6.6；D498、D500、D503。只管启封，西游档不动。
-- 接在 T873 上，已并入它复核通过的头 `f5153847a`。
+- 已合 main dev.1095（`0eb78b6bf`），T873、T858 F5 都在里面。
 - **总开关 `XTianqiSkillPeak.ENABLED` 默认关**，要和 T873 的 `XTianqiSkillAffix.ENABLED` 同一天开。分开关 `LEVELS`（等级伤害）、`EFFECTS`（13 级新效果）、`SUPPORT`（治疗和增益）。
 - 伤害招 11、12、13 级是 ×1.40、×1.50、×1.60。
 - 13 级新效果：爆发、大招给下一次常规招或普攻加伤（余势 40%、80%）；全体招只剩一个敌人时 +10%；多段或随机招第一段 +30%；单体招每放一次 +2%，至多 +10%。都乘在等级这一层，一次只取最高一样，只认主动放的招。
 - 治疗、复活、功能招每级省 2% 消耗；治疗招 11 级起每级多 5% 治疗量，13 级溢出的治疗变护盾，至多目标生命 8%；复活招 11 级起每级多 5 个百分点生命；功能招 11、12 级各再省 10%，13 级名单内的多持续 1 回合，名单外的再省 10%；没有消耗的功能招每 2 级多回 1 TP。
 - 数都在 `tianqi_data/skill_peak.json`，等定 K 只改这张表。
+- 持续伤害「是几级挂的」改成只在登记施加者那一处记，命中叠层挂的（毒奶、霸道真气、骨毒、亲母缠绕）也吃 11～13 级。
+- **启封现有的错一并修了**：追加放出来的招原来没登记是谁放的，曹操「霸者连环斩」叠的霸道真气每跳只有 1 点，现在按物攻算。开关 `XTianqiSkills.FOLLOW_ACTING`，默认开。
+- 爱莉「万古青天一株莲」移出技能等级词条的抽池。
 - 存档不加东西。
-- 玩家可见：无（默认关）
+- 玩家可见：启封里曹操「霸者连环斩」叠的霸道真气伤害恢复正常；13 级本身默认关，看不到
 
 ## 交接板
 
-- 下一步：小A Neon high 复核（甲档，攒批）；和 T873 同一天开；T881 合并时照下面「和 T881 的接法」。
+- 下一步：小A Neon high 复核（甲档，攒批）；T881、T886、T893 跟着合这个头，T881 照下面「和 T881 的接法」。
+- **总开关谁开、什么时候开**：总装开。T881、T886、T887 都合进 main 之后，在同一次合批里把 `XTianqiSkillAffix.ENABLED` 和 `XTianqiSkillPeak.ENABLED` 一起改成 `true`，改完跑整套回归。启封现在没有玩家，不用等定 K，数以后只改 `skill_peak.json`。两个不能只开一个：只开词条，11～13 级没有伤害；只开 13 级，没有办法练到。
 - 用户试玩说明：无
 - 需要用户决定：无。验收线有两条量下来超了（每回合涨幅、只放一个常规招），等定 K 时总协调一起看，见「数值报告」
+
+### 一株莲为什么要移出
+
+- 7303 谁也学不到，只在爱莉倒下时由状态 1301「往世乐土」强制放出来，每场一次。玩家点不到，词条掷中它，只多几点复活生命，等于白给一条传家装备词条。
+- 归并表原来只看「是不是主动招」，不看「学不学得到」。T862 把它写进改写表以后，它就进了 85 号的招组，也就进了抽池。
+- 修法：归并生成脚本自己认「备注里强制放出、职业和特性和改写表都不教」的招，标 `forced`，抽池跳过。认出来的要和例外表「只强制放出」一致，不一致就报错，以后新冒出来的会被拦。
+- 全部招组扫了一遍，同类只有这一招。同样会被强制放的琼霄断魂 5576、双蛟逐月 5577 学得到，照掷。3517、3589、5421、5434、5852、7071 靠进阶学到，也照掷。
+- 守着它的测试：`xiyou_tianqi_skill_affix` 的 `pool_lotus_out`、`pool_forced_but_learned`，`pool_clean` 也加了这一条。
 
 ### 绵长名单和持续伤害
 
 - 绵长：107 个功能招逐条看过，给 13 个、不给 94 个，见 [绵长名单](../../03_再刷重制_Godot/04_验证/T884_技能十三级/绵长名单.md)，请小A 核。
-- 持续伤害逐个看过，见 [持续伤害核查](../../03_再刷重制_Godot/04_验证/T884_技能十三级/持续伤害核查.md)。按施加者能力算的跟等级，按目标生命上限掉的不跟。
+- 持续伤害逐个看过，见 [持续伤害核查](../../03_再刷重制_Godot/04_验证/T884_技能十三级/持续伤害核查.md)。按施加者能力算的跟等级，按目标生命上限掉的不跟。**上一版写 106、502、1386 跟等级是错的**，当时只看代码没实战；现在十一组「角色＋招＋状态」都真放真跳过，除下面那条普攻外，13 级都是 10 级的 1.30 倍。
+- 白晶晶 10720 是普攻变出来的，叠的骨毒照普攻算，不吃这里的加成，归 T881。
 
 ### 我定的几处（稿里没写或没写细）
 
@@ -64,6 +77,7 @@
 ### 路上看到的，不在本单范围
 
 - 3 号艾坤收不到别人的全体治疗：目标列表里有他，但没结算。原因没查，可能是现有问题。
+- 曹操「霸者连环斩」那条已在本单修好，优化登记草稿：**O-待定　追加释放登记施加者**。原来：改写表里追加放出的招不登记是谁放的，挂的持续伤害找不到施加者的能力，每跳 1 点。现在：放之前登记、放完还原。开关 `XTianqiSkills.FOLLOW_ACTING`，只影响启封改写表里的追加。状态：保留。
 - 1179 紫罗兰能量：状态 119 的特性带「行动次数 +100%」，说明写的是「伤害 +20%」，两边对不上。
 - 归并表几处分类可疑：10 号寒锋、9 号叛逆十字军等单体招里有多段分支；2377、2055、4833、11508 归了全体，但范围是单个敌人。没改。
 
@@ -87,8 +101,12 @@
 | `XDamage.calculate`（两处加乘数、复活加值、治疗乘数） | 游戏 15、测试 344（`git grep -nE 'XDamage\._?calculate\(' -- '*.gd'`） | 签名没改。关着乘 1、加 0。派生追击不带 `preview` 也不在主动帧里，不吃新效果（连珠弩、xmas 装备原来会误吃，已改并进专项） |
 | `XBattleLogic._skill_cost`、`skill_hp_cost` | 游戏 2＋10、测试 2＋6（`git grep -nE '(_skill_cost\|skill_hp_cost)\(' -- '*.gd'`） | 排在各角色模块改完之后；只动治疗、复活、功能招，敌人和物品原样返回。面板和实战同一条路 |
 | `XBattleLogic.execute`／`_execute_body`／`_act_body` | 游戏 7＋1＋4、测试 48（`git grep -nE '(execute\|_execute_body\|_act_body)\(' -- '*.gd'`） | 加层数计数和主动帧开收；关着只多一次加减。连放、再次释放、强制行动不开帧 |
-| `XBattleLogic.apply` | 游戏 25、测试 77（`git grep -nE '(logic\.apply\|[ (=]apply\(u, )' -- '*.gd'`） | 开头数段、治疗后补盈护，都先判总开关和主动帧 |
-| `XBattleLogic._apply_effect`、`sequence_add_state` | 游戏 1＋9、测试 18＋4（`git grep -nE '(_apply_effect\|sequence_add_state)\(' -- '*.gd'`） | 挂完状态多记几级挂的；敌人挂的会清掉旧记录，不沿用 |
+| `XBattler._add_state` | 所有挂状态的路都经过（`git grep -nE '_add_state\(' -- '*.gd'`） | 登记施加者之后多登记等级；总开关关着立刻返回。西游档同一行也会走到，直接返回 |
+| `XTianqiSkills._cast` | 只在本文件里放追加（`git grep -nE '_cast\(' -- '*tianqi_skills.gd'`） | 放之前登记施加者、放完还原。只有启封改写表里的追加走这里 |
+| `XTianqiSkillAffix.pool` | 掷取、重铸都读它（`git grep -nE 'SkillAffix\.pool\(\|[ =(]pool\(' -- '*.gd'`） | 只少了 7303；权重和次序不变 |
+| `XTianqiWeakAffix.snapshot_states`／`_transfer`、`XAlienBattle.spread_pest` | 各自文件内（`git grep -nE '(snapshot_states\|_transfer\|spread_pest)\(' -- '*.gd'`） | 抄施加者时同抄等级，关着是空 |
+| `XBattleLogic.apply` | 游戏 25、测试 77（`git grep -nE '(logic\.apply\|[ (=]apply\(u, )' -- '*.gd'`） | 拆成外层和 `_apply_body`，外层记住正在结算哪一招，中间怎么返回都会收尾。开头数段、治疗后补盈护，都先判总开关和主动帧 |
+| `XBattleLogic._apply_effect`、`sequence_add_state` | 游戏 1＋9、测试 18＋4（`git grep -nE '(_apply_effect\|sequence_add_state)\(' -- '*.gd'`） | 等级不在这里记了，只剩绵长多持续 1 回合 |
 | `XBattleLogic._regenerate` | 游戏 1、测试 19（`git grep -nE '_regenerate\(' -- '*.gd'`） | 再生率加上治疗招多出来的那份，关着加 0 |
 | `XSkillMastery.damage`、`cooldown` | 游戏 1＋1、测试 9＋0（`git grep -nE 'XSkillMastery\.(damage\|cooldown)\(' -- '*.gd'`） | 只在启封分支换成 `mastered`；冷却只改天籁 |
 | `XExtDot`、`XStateEffects._poison_tick`、`_effect_program` | 游戏 1＋3＋1、测试 9＋2＋0（`git grep -nE '(XExtDot\.[a-z_]+\|_poison_tick\|_effect_program)\(' -- '*.gd'`） | 只乘 `dot_mult`，没有几级挂的记录就是 1 |
@@ -97,18 +115,21 @@
 
 ## 验证
 
-- 专项 `xiyou_tianqi_skill_peak` 85/85。含：关着和原来逐点相同；全部招 10 级和以下不变、11～13 级是 1.40／1.50／1.60；真穿词条装备 10＋1～3 级伤害跟着涨；余势只留一份，被动追击、强制行动、再次释放不吃也不抢；换一场不残留；盈护连放不过 8%；名单外状态回合不变；敌人不变；西游档不变。
-- 直接相关的几场（本机）：`xiyou_tianqi_skill_affix` 96/96、`xiyou_tianqi_skill_level` 57/57、`xiyou_skill_mastery` 306/306、`xiyou_tianqi_skills` 257/257、`xiyou_tianqi_smart_ai` 95/95、`xiyou_tianqi_extdot_cap` 23/23、`xiyou_tianqi_guardian_dot` 23/23、`xiyou_dot` 2259/2259、`xiyou_poison_collapse` 191/191、`xiyou_sukuna_battle` 700/700、`xiyou_regen_popup` 28/28、`xiyou_yunxiao_heal` 185/185、`xiyou_guardian_burn_regen` 48/48。
-- 语法检查 1549 个 0 问题；天启篇数据校验通过，它的回归 246 条通过；发行空壳 check 通过；归并生成 `--check` 通过。
+合完 dev.1095、改完叠层和一株莲之后重跑，本机，一次一个 Godot：
+
+- 专项 `xiyou_tianqi_skill_peak` 97/97。含：关着和原来逐点相同；全部招 10 级和以下不变、11～13 级是 1.40／1.50／1.60；叠层挂状态十一组真放真跳；真穿词条装备 10＋1～3 级伤害跟着涨；余势只留一份；换一场不残留；盈护连放不过 8%；敌人不变；西游档不变。
+- `xiyou_tianqi_skill_affix` 98/98，含一株莲不进抽池。
+- 连同直接相关的共 39 场，全部通过，用时 3547 秒：技能等级、熟练度、普攻流、技能重做、智能选招、持续伤害、弱者词条各批、副属性折算、重铸、异化战斗、T862 老招、装备技能、战斗日志、宿傩等。
+- 语法检查 1594 个 0 问题；天启篇数据校验通过；发行空壳 check 通过（134 个脚本，1470 个函数）；归并生成 `--check` 通过。
 - **没跑云端**影响面回归：总协调 12-23 定整套回归留给合批。
-- 没测：实机手感、界面；持续伤害只实战测了毒奶和治愈之歌的回血，其余看代码走同一个倍率函数；和 T873、T881 三个开关一起开的实战。
+- 没测：实机手感、界面；1073、3502、3511、3663、3664 没逐个实战；13 级、词条、T881 三个开关一起开的实战。
 
 ## 数值报告：逐种子分布（跑了多种子测量才写）
 
 逐种子全表：[量数.md](../../03_再刷重制_Godot/04_验证/T884_技能十三级/量数.md)。每人 10 个种子，全部计入，没有剔除。
 
 - 口径：证道 30 层毕业装（中位装备，词条按种子掷），木桩不还手、每回合补满，打 10 回合，**每回合给 25 TP，这是我按稿 4.2 的标准循环折的**。自动战斗选招。两边比的是同一个人的 10 级和 13 级。
-- 量数运行：[输出一](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51397020167)、[输出二](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51407930801)、[补位两人](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51406220510)、[治疗护盾一](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51401819269)、[治疗护盾二](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51409176120)。各先有 2 条和本机逐位一致，补位那份免了对照；临时分支已删。
+- 量数是合 dev.1095 和修叠层之前跑的。量过的人里没有曹操、小明、白晶晶、克莱德的伤害，122 的火痕原来就记得到，所以没有重量。运行：[输出一](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51397020167)、[输出二](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51407930801)、[补位两人](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51406220510)、[治疗护盾一](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51401819269)、[治疗护盾二](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51409176120)。各先有 2 条和本机逐位一致，补位那份免了对照；临时分支已删。
 - 原定强档的 152 徐凤年作废：他停用，剑一到剑八还是固定 300 亿伤害的旧公式。补了 122、164，所以强档有 5 人。
 
 ### 打一个木桩，相对 10 级（括号是 10 个种子的范围）
@@ -176,4 +197,4 @@
 
 ## 本分支提交
 
-- 见 `git log f5153847a..luiluu/t884`
+- 见 `git log main..luiluu/t884`
