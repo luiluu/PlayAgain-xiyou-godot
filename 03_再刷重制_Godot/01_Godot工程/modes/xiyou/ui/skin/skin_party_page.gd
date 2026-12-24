@@ -334,10 +334,10 @@ func _draw_body() -> void:
 			XUiSkin.GOLD if str(info.state) != "待命" else XUiSkin.TEXT_2)
 		y += 64 + 30
 		for k in [["生命", "hp", "mhp", XUiSkin.HP, XUiSkin.HP_TEXT], ["魔法", "mp", "mmp", XUiSkin.MP, XUiSkin.MP_TEXT]]:
-			XUiSkin.ds(body, f, Vector2(pad, y + XUiSkin.FS_AUX), str(k[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX, XUiSkin.TEXT_2)
+			XUiSkin.ds(body, f, Vector2(pad, y + XUiSkin.FS_AUX), str(k[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX, XStatText.tint(str(k[0]), XUiSkin.TEXT_2))
 			var t := "%s / %s" % [XMenu._group(int(info[k[1]])), XMenu._group(int(info[k[2]]))]
 			var tw := num.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX).x
-			XUiSkin.ds(body, num, Vector2(w - pad - tw, y + XUiSkin.FS_AUX), t, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX, k[4])
+			XUiSkin.ds(body, num, Vector2(w - pad - tw, y + XUiSkin.FS_AUX), t, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX, XStatText.tint(str(k[0]), XUiSkin.TEXT) if XStatText.on() else k[4])
 			XUiSkin.draw_gauge(body.get_canvas_item(), Rect2(pad, y + XUiSkin.FS_AUX + 8, w - pad * 2, 6),
 				float(info[k[1]]) / maxf(float(info[k[2]]), 1.0), k[3], 1.0, Color(1, 1, 1, 0.10), 3, true)
 			y += XUiSkin.FS_AUX + 26

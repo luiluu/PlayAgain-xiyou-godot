@@ -591,6 +591,8 @@ static func candidate_row(a: XActor, slot: int, rec: Dictionary, cur, seen_new :
 	if mp >= 0:
 		var v := param_of(rec, mp)
 		row.right = signed(v)
+		if XStatText.on():   # T888：主属性的数按属性上色（▲▼ 照旧管涨跌）
+			row.right_color = XStatText.tint(XGearQuery.PARAMS[mp], XUiSkin.TEXT)
 		var diff := v - param_of(cur, mp)
 		if diff > 0:
 			row.right2 = "▲" + XXiyouNumber.integer(diff)

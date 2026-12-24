@@ -221,7 +221,7 @@ static func menu_background(parent: Control) -> void:
 
 static func label(text: String, size := FONT_SIZE, color := TEXT) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = XStatText.show(text)
 	l.add_theme_font_size_override("font_size", XFontScale.size(size))
 	l.add_theme_color_override("font_color", color)
 	return l
@@ -229,7 +229,7 @@ static func label(text: String, size := FONT_SIZE, color := TEXT) -> Label:
 
 static func button(text: String, min_h := 44) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = XStatText.show(text)
 	b.custom_minimum_size.y = min_h
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return b
