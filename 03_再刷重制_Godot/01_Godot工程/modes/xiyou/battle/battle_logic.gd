@@ -846,7 +846,7 @@ static func skill_hp_cost(a: XBattler, skill: Dictionary) -> int:
 	if XTianqiSkills.hp_free(a, skill) or XTianqiTrumpet.free_all(a):  # 天启篇技能重构：心法免生命消耗（晴明两仪四象②）；号卷六号第 1 回合
 		return 0
 	var cost := maxi(0, floori(float(nc.get("hpCost", 0)) + XAlienBattle.hp_cost_mhp(a) * float(nc.get("hpCostPer", 0.0))))
-	return XTianqiFamineAlien.hp_cost(a, XSkillMastery.cost(a, skill, "hp", cost))  # YEP_SkillMasteryLevels skillHpCost 包装；天启篇饥荒线化形枯竭者再提高
+	return XTianqiFamineAlien.hp_cost(a, XTianqiSkillPeak.hp_cost(a, skill, XSkillMastery.cost(a, skill, "hp", cost)))  # YEP_SkillMasteryLevels skillHpCost 包装；天启篇饥荒线化形枯竭者再提高
 
 ## canPaySkillHpCost：费用为 0 能付，否则生命要大于费用；异化空壳／嫁祸／连命另看护盾、保护者、生命池（Adv:127）
 static func can_pay_hp(a: XBattler, skill: Dictionary) -> bool:
@@ -911,7 +911,7 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 	var cskill := XRaven.cost_skill(a, skill)
 	var nc := note_costs(cskill)
 	# YEP skillMpCost：(基础＋最大MP×比例)×mcr 向下取整、不低于 0；skillTpCost：基础＋最大TP×比例 向下取整
-	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
+	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * (float(nc.get("mpCostPer", 0.0)) + XTianqiWeakC2B.mp_shift(self, a, skill, float(nc.get("mpCostPer", 0.0))))  # 弱者专属词条 孙悟空（T883）：小元气弹耗蓝
 	if skill.has("mpCostCurrentRate"):
 		mp = floorf(a.mp * float(skill.mpCostCurrentRate))  # YEP <Custom MP Cost>（奈叶大招 5703～5709）：eval 把 cost 改写成 ⌊当前MP×比例⌋，再 ×mcr
 	var tp := float(nc.get("tpCost", skill.get("tpCost", 0))) + a.max_tp() * float(nc.get("tpCostPer", 0.0))
@@ -932,6 +932,7 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 		cost.mp = guyu  # 谷雨 skillMpCost 包装（米拉、异化之外，种族之内）：五个主动技按最大 MP 比例
 	cost.mp = XXuanBattle.mp_cost(a, skill, int(cost.mp))  # 璇 skillMpCost 包装：专属技能按 MP 上限百分比
 	cost.mp = XTusu.mp_cost(a, skill, int(cost.mp))  # 屠苏 skillMpCost 包装（谷雨之外、种族之内）：专属技能按比例、噬主费用、书相省蓝
+	cost = XTianqiSkillPeak.cost(a, skill, cost)  # 天启篇技能等级：治疗、复活、功能招省消耗（T884，默认关）
 	cost = XTianqiQiyinEffects.cost(a, skill, cost)  # 天启篇七印装备：黑印 2 件少耗、天平翻倍、默印 5 件免耗
 	cost = XTianqiAffixBattle.cost(a, skill, cost)  # 天启篇词条「技能消耗」（全身最多 −50%）
 	cost = XTianqiTrumpet.cost(a, skill, cost)  # 天启篇号卷六号：第 1 回合技能不花消耗
@@ -956,7 +957,7 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if XTianqiQiyinEffects.silenced(self, a) and not a.is_attack(skill) and int(skill.id) != GUARD_SKILL:
 		return false  # 天启篇默印 5 件：沉默中只能普攻、防御、用物品
 	# 云裳九曲回针 meetsSkillConditions：醒着的针眼每回合一次不看冷却（原版临时把冷却设 0 再判，预热照判）
-	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0:
+	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
 		return false
 	if not XCat.legal(self, a, skill):  # 小猫剑圣的剑技／试炼条件、178 没持剑不能用物理技能
 		return false
@@ -979,6 +980,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if not XTianqiSkills.meets(a, skill):  # 天启篇技能重构：点数不够不能放（白起断天休要 3 点杀气）
 		return false
 	if XTianqiWeakB1C.blocks(self, a, skill):  # 弱者专属词条 白起「长平先赊刀」（T857）：债没还清不能放断天休
+		return false
+	if XTianqiWeakC2B.blocks(self, a, skill):  # 弱者专属词条 孙悟空（T883）：元气不够一颗小的
 		return false
 	if not XTianqiQiyinRule.can_use(self, a, skill):  # 七印祭坛：寂静双数回合、限时用满时只能普攻、防御、用物品
 		return false
@@ -1811,6 +1814,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		if XTianqiWeakAffix.root_skipped(self):  # T858：付不起额外费用被跳过，收尾同被控跳过的行动（行动末减回合照走）
 			skipped = true
 			skill = null
+	XTianqiSkillPeak.end(self, u)  # T884：主动帧到此为止，之后的追击、反击、再次释放都不算
 	XTianqiBreaker.main_end(self)  # T773
 	XTianqiQiling.main_end(self)  # 法宝浸染器灵（T599）：主动那一招执行完
 	XTianqiWeakAffix.set_kind(self, XTianqiWeakAffix.FOLLOW)  # 天启篇弱者专属词条：主动根执行完，之后都是原生追加
@@ -2977,6 +2981,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			var _mp_before_tq := float(u.mp)
 			if XTianqiWeakAffix.take_mp_waiver(self, u):
 				pass  # 天启篇弱者专属词条（T858）：这一次的魔法已换成额外费用；口粮、熟练度照原费用算
+			elif _exec_forcing and XTianqiSkills.forced_free(self, skill):
+				pass  # T871：一株莲倒下时自动放不扣魔法（表里 forced_free）；手动放照扣，口粮照原费用算
 			elif XAlienBattle.glutton_mp(u) != null:
 				XAlienBattle.pay_glutton(u, c.mp)
 			else:
@@ -2991,7 +2997,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			elif not XTianqiTrumpet.famine_free(u):  # 号卷六号第 1 回合：口粮、透支照扣（Kyo 11-14），按没有六号时的原始费用判断零消耗
 				XTianqiTrumpet.famine_raw(func(): XTianqiFamineAlien.after_pay(self, u, skill, c_raw))
 	XTusu.pay_after(u, skill, tusu_who)
-	u.pay_cooldown(skill)
+	if not XTianqiWeakC2B.no_cooldown(self, u, skill):  # 弱者专属词条 孙悟空「小元气弹」（T883）：元气弹改看元气
+		u.pay_cooldown(skill)
 
 
 ## 执行一次行动：消耗、目标、连击、命中、伤害、效果。
@@ -3002,9 +3009,11 @@ func _lotus_all(skill: Dictionary) -> bool:
 
 ## 天启篇烙印烧命：act 的主行动交给 execute 前记下行动者，execute 确实出手时扣一次（T118 小A P3②）
 var _burn_armed: XBattler = null
+var _exec_depth := 0  # 第几层 execute（T884 主动帧认它，里面再施放的不算主动招）
 
 ## 天启篇元素效果（T480，§3.1）：一次 execute 是一次行动，开一帧，收尾时统一掷元素效果（西游档、开关关着不开帧）
 func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
+	_exec_depth += 1
 	var framed := XTianqiElementEffects.frame_begin(self, u)
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-1）：复用外层行动帧不重置上限；独立 execute／异人反击自带独立帧并在退出时确认延迟阵亡
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：所有 execute 出口自带成对招牌帧守卫（外部直调 execute 退出也必归 0）
@@ -3020,6 +3029,7 @@ func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false,
 	XTianqiCombat.end_action(self)
 	XTianqiSuits.end_action(self, u, skill, false, true)
 	XTianqiSuitFixed.end_action(self, u)
+	_exec_depth -= 1
 	return logs
 
 
@@ -3047,7 +3057,9 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	if u.is_dead():
 		return logs  # 被引爆的符针打倒：原版 _subject 清空，整次行动不执行
 	var from := skill
-	skill = XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
+	if not XTianqiWeakC2B.holds_form(self, u, skill):  # 弱者专属词条 美娜「先制猫步」（T883）：寒锋不掷变招，选完目标按敏捷定
+		var act := XTianqiWeakB2A.trick(self, u, skill, forcing)  # 天启篇弱者专属词条 安东尼「魔术戏法」（T882）：三魔术按幕次出，不掷变招
+		skill = act if not act.is_empty() else XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
@@ -3097,6 +3109,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XTianqiQiyinEffects.begin_action(self, u, skill)  # 天启篇七印装备：行动帧（砝码、倾囊、换系、舍身、蓄势）
 	XTianqiAffixBattle.begin_action(self, u, skill)  # 天启篇词条：先声、本次行动的目标与击杀
 	XTianqiSkills.begin_action(self, u, skill)  # 天启篇技能重构：记本次行动，追加释放用
+	XTianqiSkillPeak.begin(self, u, skill, primary)  # T884：主动帧（余势、孤敌、破绽先手、熟手）
 	XTianqiRunewordSigs.begin_action(self, u, skill)  # T680（2L～2O）：递增行动序号次段管控、捆仙绳计次、致密帧
 	XTianqiOrbSets.begin_action(self, u, skill)  # T764：递增行动序号，剑魄物理攻击锁定本次行动全程生效
 	XTianqiSuits.note_cast(self, u, skill, _sig_mp_paid)  # T778 R1（P1-1／P1-4）：记录最终施放招式与本次实际扣除 MP
@@ -3754,6 +3767,9 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	cri = XTianqiQiyinEffects.cri(self, u, cri)  # 天启篇黑印 5 件：一次用掉 5 层砝码必定暴击
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%
 	cri = XTianqiRunewordSigs.cri_force(self, u, skill, cri)  # T680（2L 曜日第 1 回合普攻必暴／2O 怒击反击必暴，在敌暴免之后）
+	var wv := XTianqiWeakC2B.crit_verdict(self, u)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：整招必暴／整招不暴（本来就必暴的照旧）
+	if wv != 0 and cri < 1.0:
+		cri = 1.0 if wv > 0 else 0.0
 	return maxf(0.0, cri)
 
 
@@ -3859,6 +3875,13 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 
 func _apply_wrapped(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	u = XTusu.apply_subject(u, skill)  # 屠苏 Game_Action.apply／subject 包装（在绑定之外）：武装技能整个 apply 以屠苏为出手者
+	XTianqiSkillPeak.apply_begin(u, skill)  # T884：这一下里挂的状态认得出是哪一招
+	var r := _apply_body(u, skill, t)
+	XTianqiSkillPeak.apply_end()
+	return r
+
+
+func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if XBinding.blocks_apply(u, t):
 		return XBinding.unused_result(u, skill, t)  # 绑定 Game_Action.apply 包装：敌方效果打不到形态中的本体
 	if XGojo.infinity_block(self, u, skill, t):  # 天启篇五条悟无下限：花 1 苍印整次拦下（同闪避）
@@ -3880,6 +3903,7 @@ func _apply_wrapped(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		return xuan_cmd
 	var hp_before := t.hp
 	XTianqiQiyinEffects.before_apply(self, u, skill, t)  # 天启篇七印装备：记这一击前的生命（大刀阔斧溢出）
+	XTianqiSkillPeak.note_hit(self, u, skill, t)  # T884：数段（破绽先手）
 	XTianqiAffixBattle.before_apply(self, u, skill, t)  # 天启篇词条：斩获、回春要的这一击前生命
 	var live := t is XEnemy and t.is_alive()
 	var states_before: Array = t.state_ids.duplicate() if t is XActor else []
@@ -3930,7 +3954,9 @@ func _apply_wrapped(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiOrbSets.after_apply(self, u, skill, t, r)  # T764 R1（P3-2）：宝珠十套共鸣先于击杀类钩子结算（焚雷／影猎附伤计入 record_hp 且击杀可见，寒渊／雷鸣／曜岳／剑魄触发）
 	XTianqiSuits.after_apply(self, u, skill, t, r)  # T778（2D 招牌套：幸运女神暴击闪避回能／蚩尤反伤／奥数波动回蓝与余波／冰冷减速与击杀／云压易伤／玄女驱散神赐）
 	XTianqiQiyinEffects.after_apply(self, u, skill, t, r)  # 天启篇七印装备：疫、判决、落星、处决、击倒记录
+	var shield_before := t.shield
 	XTianqiAffixBattle.after_apply(self, u, skill, t, r)  # 天启篇词条：吸血、斩获、破绽、压制、回春
+	XTianqiSkillPeak.overheal(self, u, skill, t, r, hp_before, shield_before)  # T884 盈护：排在回春之后，两样取高的上限
 	XTianqiSuitFixed.after_apply(self, u, t, hp_before, r)  # T721：#24 饮魔击杀敌人恢复最大魔法 10%
 	XTianqiElements.after_apply(self, u, skill, t, r, r.get("best_row", {}))  # 天启篇元素重做：免疫弹字、虚空吞没、弱点暴露
 	XTianqiElementEffects.note_hit(self, u, skill, t, r)  # 天启篇元素效果（T480）：段记录，只记账不掷
@@ -4136,7 +4162,7 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 		return
 	if void_attack:
 		XAlienBattle.push_action(u, {})  # 原版照挂时归墟的 addState 包装也不拦（参照 void.1580.apply）：垫一层不是攻击的行动帧
-	_push_rows(u, t, sign)
+	_push_rows(u, t, sign, XTianqiWeakB2A.is_arc(skill))
 	if void_attack:
 		XAlienBattle.pop_action()
 
@@ -4144,10 +4170,12 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 ## 已带着的状态不重挂（dsPassiveSkill 第 2048 行）。所以 <State Can Added Floor>、<Max State Floor: 0> 的隐月 1323～1327、2521 原版也叠不上层（CP_StateFloor 的层数只在
 ## addState 里涨，已带着的状态 isStateAddable 为假；实测恒 1 层）；说明「可无限叠加」与原版代码不符。
 ## O-178（rules10，Kyo 11-04「说明与代码不符一律按说明走」）：XBattler.FLOOR_YINYUE 开时，隐月已带着就再叠一层（不限层，每层同单层效果）；关回原版。
-func _push_rows(u: XBattler, t: XBattler, sign: float) -> void:
+func _push_rows(u: XBattler, t: XBattler, sign: float, arc := false) -> void:
 	var cache: Dictionary = u.passive_cache()
 	# 新源 v0.62.02：负值（治疗）时 recPushStates 只给行动者的友方（target.isActor()===subject.isActor()）；打到吸收属性回血的敌人不挂，也不掷
 	var rows: Array = cache.get("pushStates", []) if sign > 0.0 else (cache.get("recPushStates", []) if (t is XActor) == (u is XActor) else [])
+	if arc:
+		rows = []  # 天启篇弱者专属词条 娜莎「连环电」（T882）：传出去的电不再判附加状态
 	for row in rows:
 		if _float("push_state") * 100.0 < float(row.probability):
 			_push_row_state(t, int(row.stateId))
@@ -4401,7 +4429,9 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 		v2 = XTianqiBase.abs_value("item_fixed_heal", int(r.skill.get("id", 0)), v2, t, "mhp" if int(eff.code) == 11 else "mmp")  # 11 回生命、12 回魔法，各认表里自己那一行
 	match int(eff.code):
 		11:
-			var v := (t.mhp * v1 + v2) * t.rec * (u.pha if is_item(r.skill) else 1.0)
+			if v1 > 0.0:
+				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级（默认关）
+			var v := (t.mhp * v1 + v2) * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
 			v = floorf(v)
 			_action_resources.gain(t, "hp", v)
 			r.hp = -v
@@ -4461,6 +4491,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 						if rw_debuff_add > 0.0:
 							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
+						XTianqiSkillPeak.extend_state(self, u, t, id, r.skill)  # T884 绵长（默认关）；几级挂的在 XBattler._add_state 记
 						XTianqiWeakAffix.note_state_added(self, t, id)
 						XTianqiWeakB2.note_state(self, u, t, id)  # 天启篇弱者专属词条批 2 露茜：记下持续回复是谁上的
 						XTianqiPlagueAlien.on_state_added(self, u, t, id)  # 天启篇瘟疫线异化：疫源让我方减益多几回合
@@ -4505,6 +4536,7 @@ func sequence_add_state(t: XBattler, id: int) -> void:
 		_die(t)
 		return
 	_state_add(t, id)
+	XTianqiSkillPeak.extend_seq_state(self, t, id)  # T884 绵长
 
 
 ## 行动序列 HP/MP/TP ±（gainHp/gainMp/gainTp）：HP 归零即倒下
@@ -4714,7 +4746,7 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	var prayer_block := XAlienBattle.prayer_regen_block(b)
 	var rr: Array = b.regen_rates(prayer_block) if b is XEnemy else [b.hrg - prayer_block if prayer_block != 0.0 else b.hrg, b.rec, false]
 	var b_rec: float = rr[1]
-	var dh := floorf(b.mhp * float(rr[0]) * b_rec)
+	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（默认关加 0）
 	# 导入角色平衡：导入角色附加的状态里负的 HP 再生率（持续伤害）那部分 ×0.01（向下取整），其余照常；
 	# 两个值都按原顺序先乘 rec 再 floor，之后才拆出导入部分缩放（installImportedBalanceRuntime.js:496／506）
 	var imported := []  # 导入角色附加的状态（来源倍率不为 1）

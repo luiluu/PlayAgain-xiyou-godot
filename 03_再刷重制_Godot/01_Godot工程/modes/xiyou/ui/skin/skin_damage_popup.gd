@@ -70,6 +70,10 @@ static func draw(p: XDamagePopup) -> void:
 	var c: Array = COLORS.get(p.kind, [])
 	if c.is_empty():   # 自定义弹字（customPopup）：正文字、伤害近白／回复绿
 		c = COLORS["hp_heal"] if p._heal_color else COLORS["hp"]
+	if XStatText.on():   # T888：治疗绿、魔法蓝、怒气跟共用颜色表；普通伤害和暴击的数字照旧
+		var key: String = {"hp_heal": "heal", "mp": "mp", "mp_heal": "mp", "tp": "tp", "tp_heal": "tp"}.get(p.kind, "heal" if p.kind == "custom" and p._heal_color else "")
+		if key != "":
+			c = [XStatText.COLORS[key], c[1]]
 	var font := XUiSkin.font("title") if p.kind == "miss" or p.kind == "custom" else XUiSkin.font("num")
 	var fs := FS_MISS if p.kind == "miss" else (FS_CRIT if p.kind == "crit" else (FS_LABEL + 6 if p.kind == "custom" else FS))
 	var a := p._alpha

@@ -762,8 +762,11 @@ func variable(id: int) -> float:
 	return variables.get(id, 0)
 
 func set_variable(id: int, value: float) -> void:
+	var floor_before := variable(id) if id == XTianqiSkillLevel.FLOOR_VAR else 0.0
 	variables[id] = floorf(value)  # Game_Variables.setValue：数值一律 Math.floor。
 	XGlobalVars.on_variable(id, value)  # 跨存档变量存取整前的原值（同 Drill_VariablesAcrossArchive）
+	if id == XTianqiSkillLevel.FLOOR_VAR:
+		XTianqiSkillText.note_floor(self, floor_before)  # 天启篇：技能等级上限跟层数走，回大厅提示一次（T886，默认关）
 	if id == 20 and XMagicWeapon.scale_active(null, self):
 		XActor.read_touch()
 		for a in actors.values():

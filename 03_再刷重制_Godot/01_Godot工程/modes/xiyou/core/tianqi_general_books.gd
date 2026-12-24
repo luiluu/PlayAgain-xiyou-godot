@@ -263,6 +263,9 @@ static func formula(a, b, item: Dictionary) -> float:
 		v *= m
 		eff *= m
 	XTianqiSkills._cur_skill = prev
+	var shape_pct := int(item.get(XTianqiWeakAffix.SHAPE, {}).get("pct", 100)) / 100.0  # T883：弱者专属改过这一份招的威力（涅斐莉强袭 115%），口径同 XTianqiSkills._formula
+	v *= shape_pct
+	eff *= shape_pct
 	if hit_cap > 0.0 and eff > hit_cap * XTianqiSkills.cap_hits(d):
 		v *= hit_cap * XTianqiSkills.cap_hits(d) / eff
 	v = maxf(0.0, v)

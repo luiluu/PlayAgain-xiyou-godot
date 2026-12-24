@@ -261,8 +261,11 @@ static func help_rows(skill: Dictionary, a) -> Array:
 	if not skill.has("stypeId") or not is_main(id) or not knows(a, id):
 		return []
 	var active: bool = a.attack_skill_id() == id
+	var use := ["当前咒具；普通攻击使用此熟练度" if active else "切换至此咒具后，普通攻击使用此熟练度", 16, "#ffffff", false, 0]
+	if XTianqiSkillText.on():
+		return [use]  # T886：等级和次数写在「技能等级」一节
 	return [["咒具熟练：Lv%d；本级进度：%s/%s" % [XSkillMastery.level(a, id), XCharacterHelp.num(XSkillMastery.uses(a, id)), XCharacterHelp.num(XSkillMastery.usage_max(a, id))], 16, "#ffffff", false, 0],
-		["当前咒具；普通攻击使用此熟练度" if active else "切换至此咒具后，普通攻击使用此熟练度", 16, "#ffffff", false, 0]]
+		use]
 
 
 static func is_random(id: int) -> bool:
