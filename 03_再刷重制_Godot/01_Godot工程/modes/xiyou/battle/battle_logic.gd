@@ -1086,7 +1086,7 @@ func battle_skills(a: XActor) -> Array:
 	out.append_array(XTianqiQiyinEffects.battle_skills(a))  # 天启篇默印 5 件：附带技能「万籁俱寂」
 	out.append_array(XTianqiRunewordSigs.battle_skills(a))  # T680（2N 捆仙绳）：附带技能「捆仙绳」（西游档为空）
 	if XTianqiWeakAffix.on(state):  # 弱者专属词条卡 1C（T857）：此刻换了形态的招（十三娘满层独穹单体、白起赊刀）
-		out = out.map(func(s): return XTianqiWeakB1C.view(self, a, s))
+		out = out.map(func(s): return XTianqiWeakB5A.view(self, a, XTianqiWeakB1C.view(self, a, s)))  # 卡 5A（T885）：花木兰怒战随兵器
 	return out
 
 ## 战斗中可用的物品（MV Window_BattleItem：场合为「总是」或「战斗中」且持有）
@@ -1550,6 +1550,7 @@ func _tianqi_enter(h: XActor) -> void:
 	_finish_lifecycle_operation(resources, h)
 	h.start_warmups()
 	_battle_start_states([h])
+	XTianqiWeakB5A.entered(self, [h])  # 弱者专属词条卡 5A（T885）：换上场的花木兰定打法、小痔痔群归一人
 	XRaceBattle.state(self, h)
 	h.param_mark_dirty()
 	h.param_refresh()
@@ -1738,6 +1739,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	if skill is Dictionary and u is XActor:
 		skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：命令里存的是共享记录时也换成本人投影（范围）
 		skill = XTianqiWeakB1C.view(self, u, skill)  # 卡 1C（T857）：此刻的形态（赊刀、收网）
+		skill = XTianqiWeakB5A.view(self, u, skill)  # 卡 5A（T885）：花木兰怒战随兵器
 	logs.append_array(XTianqiWeakB1C.take_logs(self))
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：开一根（act 末尾 root_end 收）
 	XTianqiQiyinRule.on_act(self, u, skill)  # 七印祭坛限时：记我方本回合放了几个技能
@@ -1793,6 +1795,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XStateEffects.run("initiate", u, gctx)
 		XStateEffects.run("select", u, gctx)
 		u.guarding = true
+		XTianqiWeakB5A.guarded(self, u)  # 卡 5A（T885）：防御真做了（被控跳过的不算）
 		XTianqiBreaker.note_guard(self, u)  # T773 C2（破印兵器）：记录防御（裂山槌／贯岳／无声录）
 		_user_tp_gain(u, skill)  # apply 命中后的 applyItemUserEffect：防御技能 2 的 tpGain 10（参照 battle_gaps guard.*）
 		_otb_user_shift(u, skill)
@@ -2547,7 +2550,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
 	var xmas_frame := XXmasMountBattle.forced_begin(self)  # T802 R1（P2-1）：强制行动也开新行动帧（之影同目标至多一段、鹿角每次敌方行动顶一次），收尾还原
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
-	skill = XTianqiWeakB1C.view(self, u, XTianqiWeakAffix.skill_view(skill, u))  # 天启篇弱者专属词条批 1：本人投影（范围）；卡 1C（T857）此刻的形态
+	skill = XTianqiWeakB5A.view(self, u, XTianqiWeakB1C.view(self, u, XTianqiWeakAffix.skill_view(skill, u)))  # 天启篇弱者专属词条批 1：本人投影（范围）；卡 1C（T857）此刻的形态
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
 	XNanoha.begin(self)
 	var chain_step: int = 1 if XStateEffects.CHAIN_SKILLS.has(int(skill.get("id", 0))) else 0  # rules9 审查 39 P3-6：只有 5576／5577 自己打出的这一击算防连锁，别的强制行动不算

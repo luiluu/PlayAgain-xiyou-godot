@@ -2336,12 +2336,15 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 	var mates: Array = logic.alive(logic.actors) if u.is_actor() else logic.alive(logic.enemies)
 	if mates.is_empty():
 		return
+	var plain := XTianqiWeakB5A.equalize_begin(logic, u, skill, mates)  # 弱者专属词条 孙权「制衡分气」（T885）：不多回，记放之前的生命
 	var avg := 0.0
 	for m in mates:
 		avg += float(m.hp) / maxf(1.0, float(m.mhp))
-	avg = minf(1.0, avg / mates.size() + float(sp.hp_equalize))
+	avg = minf(1.0, avg / mates.size() + (0.0 if plain else float(sp.hp_equalize)))
 	for m in mates:
 		m.hp = clampi(floori(avg * float(m.mhp)), 1, int(m.mhp))
+	if plain:
+		XTianqiWeakB5A.equalize_end(logic)
 
 
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
@@ -2674,6 +2677,7 @@ static func end_action(logic, u, skill) -> Array:
 	logs.append_array(wb.logs)
 	# 弱者专属词条：批 1A（T855）改成攒着放的那一份原生追加不掷；卡 1B（T856）雪清寒「踏雪」冰锥雨不再追加落雪剑
 	cands = XTianqiWeakB1B.drop_follow(logic, u, f.skill, XTianqiWeakStock.mask(logic, u, wb.cands))
+	cands = XTianqiWeakB5A.follow(logic, u, f.skill, cands)  # 卡 5A（T885）：雷加尔兽魂按出招定、花木兰不追天崩击、小痔追加不带冰冷
 	cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, u, c[0]))  # 卡 2B（T883）孙悟空：小元气弹没有余波
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
@@ -2715,7 +2719,9 @@ static func end_action(logic, u, skill) -> Array:
 		return logs
 	st.depth = int(st.depth) + 1
 	follow_scale = float(hit[2])
+	XTianqiWeakB5A.casting(logic, u, cast)  # T885 雷加尔：记图腾
 	logs.append_array(_cast(logic, u, cast, targets))
+	XTianqiWeakB5A.casted(logic, u, cast, targets)
 	# 追加行 chain [技能号…]：同一次追加里依次接着放（非天剑*唯一 → 三尊封神剑火、冰、神圣），都打当时还活着的全体敌人，只占一次追加
 	for cid in (hit[4] if hit.size() > 4 else []):
 		var foes: Array = logic.alive(logic.enemies)
