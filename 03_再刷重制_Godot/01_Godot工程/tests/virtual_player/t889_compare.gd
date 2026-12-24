@@ -2,8 +2,8 @@ extends "res://tests/virtual_player/baseline_dps.gd"
 ## 【cc·T889】新旧公式单人对照（D503：强度线只按单人口径）：一个人带本层中位装备（c_tier.floor_gears）对本层守层者打 turns 回合，
 ## 敌人血量放大一百万倍打不死、本人每次行动前补满血且不倒，量每回合打出多少、守层者每回合打他多少。同种子换四套口径各打一遍：
 ##   main＝没有 T870 折算的旧公式；fold＝1223c（旧公式＋T870）；res＝只换公式（D508）；kinds＝再加结算归类（D511）
-## 每格 [每回合合计, 每回合挨打, 打了几回合, 其中直接伤害, 其中按目标生命百分比]：血放大后百分比伤害也跟着放大，
-## 所以数大得不对时换两百万倍再打一遍，两次一减拆出百分比那份，按真实血量折回来
+## 每格 [每回合合计, 每回合挨打, 打了几回合, 是不是重打的]：血放大后「按目标生命百分比」的伤害也跟着放大，
+## 所以数大得不对时改用真实血量重打一遍：首领不倒，每次行动、每回合结束后补满，百分比那份就是真实的数
 ## 参数：--trace 打印每次行动（查单个人用）；--actors=号,号 --floors=1,10,20,28,31 --seeds=1-10（或 --seed=N 只跑一个）--turns=6 --cfg=main,fold,res,kinds --out=<json>
 ## 不是专项，单独跑带 --audio-driver Dummy。
 
@@ -61,11 +61,7 @@ func _run() -> void:
 
 func _solo(id: int, f: int, gear: Dictionary, sd: int) -> Array:
 	var v := _play(id, f, gear, sd, 1e6)
-	var pct := 0.0
-	if v[0] > 1e8:
-		pct = (float(_play(id, f, gear, sd, 2e6)[0]) - float(v[0])) / 1e6
-	var direct := float(v[0]) - pct * 1e6
-	return [roundi(direct + pct), v[1], v[2], roundi(direct), roundi(pct)]
+	return v + [0] if v[0] < 1e8 else _play(id, f, gear, sd, 1.0) + [1]
 
 
 func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
@@ -80,6 +76,9 @@ func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
 	var a = logic.actors[0]
 	var out := 0.0
 	var n := 0
+	var refill := mult == 1.0
+	if refill:
+		_fill(logic)
 	for r in turns:
 		logic.start_turn()
 		logic.take_turn_start_logs()
@@ -97,8 +96,11 @@ func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
 				_why(logic, u, cmd[0], logic.enemies[0] if u is XActor else a, id, f, r + 1)
 			logic.act(u, cmd[0], cmd[1])
 			out += maxf(0.0, before - _enemy_hp(logic))
-			if _trace and before > _enemy_hp(logic):
-				print("TR %d t%d %s %s %s %.0f" % [id, r + 1, str(u), str(cmd[0].get("id", "")), str(cmd[0].get("name", "")), before - _enemy_hp(logic)])
+			var left := _enemy_hp(logic)
+			if refill:
+				_fill(logic)
+			if _trace and before > left:
+				print("TR %d t%d %s %s %s %.0f" % [id, r + 1, str(u), str(cmd[0].get("id", "")), str(cmd[0].get("name", "")), before - left])
 		if logic.is_over():
 			n = r + 1
 			break
@@ -106,15 +108,24 @@ func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
 		a.immortal = true
 		var b2 := _enemy_hp(logic)
 		logic.end_turn()
-		out += maxf(0.0, b2 - _enemy_hp(logic))
+		var b3 := _enemy_hp(logic)
+		out += maxf(0.0, b2 - b3)
+		if refill:
+			_fill(logic)
 		if _trace:
-			print("TR %d t%d end %.0f %s" % [id, r + 1, b2 - _enemy_hp(logic), str(logic.enemies.map(func(e): return e.state_ids))])
+			print("TR %d t%d end %.0f %s" % [id, r + 1, b2 - b3, str(logic.enemies.map(func(e): return e.state_ids))])
 		n = r + 1
 	var taken := 0.0
 	for e in logic.enemies:
 		taken += float(e.dealt)
 	XEnemy.measure_hp_mult = 1.0
 	return [roundi(out / maxf(1.0, n)), roundi(taken / maxf(1.0, n)), n]
+
+
+func _fill(logic) -> void:
+	for e in logic.enemies:
+		e.immortal = true
+		e.hp = e.mhp
 
 
 ## 这一下的通过率（含找平）、出手人的属性、挨打人的抗性：给涨跌归因用
