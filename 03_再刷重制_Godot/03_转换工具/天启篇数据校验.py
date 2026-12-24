@@ -1335,6 +1335,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('skills/%s desc 要是列表' % sid)
         if row.get('self_states_on_hit') is not None and (row['self_states_on_hit'] is not True or not row.get('self_states')):
             bad.append('skills/%s self_states_on_hit（强制放的技能命中时自挂状态，T264）要是 true 且带 self_states' % sid)
+        if 'self_hp_to' in row and (type(row['self_hp_to']) is not int or row['self_hp_to'] < 1):
+            bad.append('skills/%s self_hp_to（放完生命降到多少，T881）要是 1 以上的整数：%r' % (sid, row['self_hp_to']))
         cp = row.get('cast_pick')
         if cp is not None:
             pk = cp.get('pick') if isinstance(cp, dict) else None
@@ -1354,6 +1356,8 @@ def skill_rework_rules(table: dict) -> list:
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
+        if isinstance(row, dict) and 'taken_pct' in row and (type(row['taken_pct']) is not int or not 1 <= row['taken_pct'] <= 300):
+            bad.append('states/%s taken_pct（受到的伤害 +N%%，T881）要是 1～300 的整数：%r' % (sid, row['taken_pct']))
         if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
             bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
@@ -1403,9 +1407,9 @@ def skill_rework_rules(table: dict) -> list:
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
         for key, row in rp.get('skills', {}).items():
-            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'base_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) or not pos(row.get('base_pct', 100), 1000) \
                     or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
-                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, base_pct: 1～1000, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
         seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
         for why, group in rp.get('exempt', {}).items():
             if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
@@ -1417,8 +1421,15 @@ def skill_rework_rules(table: dict) -> list:
         if not all(pos(x, 99999) for x in al.get('one_share', [])) or not set(al.get('one_share', [])) <= set(seen):
             bad.append('attack_line/one_share（T874 一次只给一份的替换普攻）要技能号列表，且都登记在 replace 里：%r' % al.get('one_share'))
         for aid, row in al.get('actors', {}).items():
-            if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
-                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
+            top = {'extra_pct': 100, 'warm_pct': 100, 'mastery_cap': 200, 'level_pct': 1000, 'element': 15}
+            if not aid.isdigit() or set(row) - set(top) - {'counter_level'} or not all(pos(v, top[k]) for k, v in row.items() if k in top) or not isinstance(row.get('counter_level', True), bool):
+                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）、level_pct（1～1000）、element（1～15）整数和 counter_level：%r' % (aid, row))
+            if 'mastery_cap' in row and 'level_pct' not in row:
+                bad.append('attack_line/actors/%s 写了 mastery_cap 就要写 level_pct：等级开了 mastery_cap 退场，漏写会按 default_pct 涨（T881）：%r' % (aid, row))
+        lv = al.get('level')  # T881 普攻等级
+        if not isinstance(lv, dict) or set(lv) != {'default_pct', 'over_pct', 'aoe_pct', 'guard_level', 'guard_pct'} or not pos(lv['default_pct'], 1000) or not pos(lv['aoe_pct'], 100) \
+                or not pos(lv['guard_level'], 13) or not pos(lv['guard_pct'], 100) or not isinstance(lv['over_pct'], list) or len(lv['over_pct']) != 3 or not all(pos(x, 300) for x in lv['over_pct']):
+            bad.append('attack_line/level（T881）要 default_pct、over_pct（11～13 级三个数）、aoe_pct、guard_level、guard_pct 整数：%r' % (lv,))
     for sid, row in table.get('skills', {}).items():
         if isinstance(row, dict) and 'prep' in row:
             pr = row['prep']
@@ -5264,6 +5275,8 @@ def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
         check('refine 的 min_floor、level、quality 是正整数，gold 非负', all(_is_int(rf.get(k)) and rf[k] > 0 for k in ('min_floor', 'level', 'quality')) and _is_int(rf.get('gold')) and rf['gold'] >= 0, str(rf))
         check('refine.prefix 非空', isinstance(rf.get('prefix'), str) and bool(rf['prefix']))
         check('refine.weapons 是武器号', bool(rf.get('weapons')) and all(_is_int(x) and x in _db_ids('Weapons.json', db_dir) for x in rf.get('weapons', [])), str(rf.get('weapons')))
+        check('refine.prices 只写名单里的武器，物品号与数量有效', all(str(k).isdigit() and int(k) in rf.get('weapons', []) and _is_int(v.get('gold')) and v['gold'] >= 0 and v.get('items') and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in v['items']) for k, v in rf.get('prices', {}).items()), str(rf.get('prices')))
+        check('refine.main 只写名单里的武器，值是 atk／mat', all(str(k).isdigit() and int(k) in rf.get('weapons', []) and v in ('atk', 'mat') for k, v in rf.get('main', {}).items()), str(rf.get('main')))
         check('refine.items 物品号与数量有效', bool(rf.get('items')) and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in rf.get('items', [])), str(rf.get('items')))
     weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
     db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}

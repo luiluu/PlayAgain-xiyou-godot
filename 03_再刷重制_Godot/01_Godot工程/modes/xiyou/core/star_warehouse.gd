@@ -104,7 +104,7 @@ static func _refresh_text(s: XState, list: Array) -> void:
 ## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
 	var list := XAlienHide.filter_gear(gear().duplicate())
-	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e) and not XTianqiAffixRoll.star_robe_blocked(XState.current, e))  # T771／T809／T827：启封停产专武、西游圣诞装备、跨模式天衣不列出，原物留仓库
+	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e) and not XTianqiAffixRoll.star_robe_blocked(XState.current, e) and not XTianqiBreaker.star_refined_blocked(XState.current, e))  # T771／T809／T827／T881：启封停产专武、西游圣诞装备、跨模式天衣、西游档的精铸旧兵不列出，原物留仓库
 	_refresh_text(XState.current, list)
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
@@ -243,8 +243,8 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	last_error = ""
 	ensure_loaded()
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
-	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec) or XTianqiAffixRoll.star_robe_blocked(s, rec):
-		return false  # T771／T809／T827：停产专武、西游圣诞装备、跨模式天衣不能取，原物仍在仓库
+	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec) or XTianqiAffixRoll.star_robe_blocked(s, rec) or XTianqiBreaker.star_refined_blocked(s, rec):
+		return false  # T771／T809／T827／T881：停产专武、西游圣诞装备、跨模式天衣、西游档的精铸旧兵不能取，原物仍在仓库
 	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
 	if crown_block != "":
 		last_error = crown_block
@@ -802,7 +802,7 @@ static func can_withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	ensure_loaded()
 	if _gear.find_custom(func(e): return is_same(e, rec)) < 0:
 		return false
-	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec) or XTianqiAffixRoll.star_robe_blocked(s, rec):
+	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec) or XTianqiAffixRoll.star_robe_blocked(s, rec) or XTianqiBreaker.star_refined_blocked(s, rec):
 		return false
 	if XDemonCrown.star_withdraw_blocked(s, rec) != "":
 		return false

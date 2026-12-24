@@ -408,7 +408,7 @@ func cost_multiplier(rec: Dictionary) -> float:
 	if is_item(rec):
 		return 0.65
 	var c := logic.skill_cost(user, rec)
-	var hp := float(XBattleLogic.skill_hp_cost(user, rec))
+	var hp := float(XBattleLogic.skill_hp_cost(user, rec)) + XTianqiSkills.self_hp_loss(user, rec)  # T881：放完生命降到 1 点的招照生命代价算
 	var after := (user.hp - hp) / maxf(1.0, user.mhp)
 	var danger := (4.0 if after < 0.25 else 1.6 if after < 0.5 else 0.0) if hp > 0.0 else 0.0
 	var tp_rate: Array = TQ_TP_RATE if big_first() else [0.25, 0.35]
