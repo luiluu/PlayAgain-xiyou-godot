@@ -48,7 +48,7 @@
 
 ## 选招复量
 
-31～33 层、种子 7～12，每人 18 场，改前改后同种子配对，全部胜。「改前」是合了 T878 的版本。
+量在并入 main 之前（2f5de13e2），并入后没有重量。31～33 层、种子 7～12，每人 18 场，改前改后同种子配对，全部胜。「改前」是合了 T878 的版本。
 
 | 角色 | 全队每回合出伤（改后÷改前） | 打法没变的场 | 平均回合 |
 | --- | --- | --- | --- |
@@ -77,8 +77,8 @@
 
 ## 验证
 
-- 在最终代码（2f5de13e2）上本机跑了 19 场直接相关的老测试，全过（数字是通过条数）：`xiyou_action_sequence` 117、`xiyou_battle_common_event_child` 13、`xiyou_battle_common_events` 95、`xiyou_boss_sequence` 8315、`xiyou_hangup_heartsteel` 100、`xiyou_raven_reflect` 609、`xiyou_smart_ai` 5355、`xiyou_target_eval` 383、`xiyou_tianqi_brand` 248、`xiyou_tianqi_enemy_ai` 104、`xiyou_tianqi_smart_ai` 95、`xiyou_tianqi_smart_ai_eval` 70、`xiyou_tianqi_t703` 20、`xiyou_tianqi_t850_old_skills` 55、`xiyou_tianqi_t878` 50、`xiyou_tianqi_t899_seq_states` 70、`xiyou_tianqi_t899_seq_states_2` 70、`xiyou_tianqi_t899_seq_states_3` 110、`xiyou_troop_events` 7381。
-- 新专项 `xiyou_tianqi_t902_team_help` 191/191，也在最终代码上。
+- 并入 main 后（e9fb0ff7d）本机跑了 21 场，全过（数字是通过条数）：`xiyou_action_sequence` 117、`xiyou_battle_common_event_child` 13、`xiyou_battle_common_events` 95、`xiyou_boss_sequence` 8315、`xiyou_hangup_heartsteel` 100、`xiyou_raven_reflect` 609、`xiyou_smart_ai` 5355、`xiyou_target_eval` 383、`xiyou_tianqi_brand` 248、`xiyou_tianqi_enemy_ai` 104、`xiyou_tianqi_skill_peak` 97、`xiyou_tianqi_smart_ai` 95、`xiyou_tianqi_smart_ai_eval` 70、`xiyou_tianqi_t703` 20、`xiyou_tianqi_t850_old_skills` 55、`xiyou_tianqi_t878` 50、`xiyou_tianqi_t899_seq_states` 70、`xiyou_tianqi_t899_seq_states_2` 70、`xiyou_tianqi_t899_seq_states_3` 110、`xiyou_tianqi_t902_team_help` 191、`xiyou_troop_events` 7381。
+- `测试天启篇数据校验.py` 273 条全过。
 - 语法检查、`天启篇数据校验.py`、`发行空壳.py check` 通过。
 - **没跑云端选测**：派单写明不推整套。云端只跑了量数：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51649703143 、https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51651380710
 - 没测：实机界面。
@@ -110,3 +110,4 @@
 - be8e47668 统一入口
 - ab22f378e、9eba4f20b 选招
 - 2f5de13e2 专项 uid
+- e9fb0ff7d 并入 main，`天启篇数据校验.py` 有冲突，两边新规则都留
