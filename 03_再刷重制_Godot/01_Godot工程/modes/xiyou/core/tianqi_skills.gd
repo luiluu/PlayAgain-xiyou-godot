@@ -2391,7 +2391,6 @@ static func _self_heal(u, skill: Dictionary) -> void:
 ## - consume_self [状态…]：去掉自己身上这些状态（陈醉拳用掉凝神；伤害已经算完，这一招照吃 +30%）
 ## - extend_self [{state, turns, need}]：打到目标、自己带着这个状态时多 turns 回合（巨剑术延长酒神，三剑只算主招这一次）
 ## - end_states [{state, need, to}]：放完挂状态，to＝target 挂给打到的目标（复活招要等人站起来才挂得上），不写挂自己
-## - hp_to_one：自己生命降到 1 点（舍身剑·燃血）
 ## - cast_grow 键：成长次数 +1，同一套 grow 规则（希格雯每 every 次涨 per）
 static func _end_self(u, f: Dictionary) -> void:
 	var sp := spec(int(f.skill.get("id", 0)))
@@ -2409,8 +2408,6 @@ static func _end_self(u, f: Dictionary) -> void:
 		for t in (f.targets if str(r.get("to", "")) == "target" else [u]):
 			if t.is_alive():
 				t.add_state(int(r.state))
-	if sp.get("hp_to_one", false) and u.is_alive():
-		u.hp = 1.0
 	if sp.has("cast_grow") and u is XActor:
 		_grow_add(u, str(sp.cast_grow))
 

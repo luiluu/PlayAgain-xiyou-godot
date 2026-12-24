@@ -6,8 +6,8 @@ extends RefCounted
 ## 「每场限复活 1 次」本身就是一句话，不另写。
 const TEXT_BIRD := "出头鸟：上回合对敌出手后，更易成为敌方单体技能的目标"
 const TEXT_THIN := "皮薄：物抗、魔抗降低，随烙印加深，至多 %d%%"
-const TEXT_WEAK_HEAL := "虚不受补：战斗中生命高于 %d%% 时，回复仅 %d%%"
-const TEXT_NO_GROUP := "不合群：收不到队友的全体治疗、辅助、道具"
+const TEXT_WEAK_HEAL := "虚不受补：战斗中生命高于 %d%% 时，生命回复仅 %d%%"
+const TEXT_NO_GROUP := "不合群：队友的全体治疗、辅助、道具对自身无效"
 const TEXT_BURN := "烧命：出手前消耗当前生命 %d%%，不致死"
 const TEXT_ONE_LIFE := "一条命：战斗中无法被复活"
 
