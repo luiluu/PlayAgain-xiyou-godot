@@ -56,6 +56,8 @@ static func lines(id: int, r: int) -> Array:
 static func tq_lines(id: int, r: int) -> Array:
 	var out := ["伤害属性：火焰·物理", "目标：敌方单体" if id == XLiuying.TIANHUO else "目标：敌方全体"]
 	out.append_array(lines(id, r).filter(func(l): return str(l).begins_with("命中类型：") or str(l).begins_with("能否暴击：")))
+	if XTianqiResist.kinds_on():  # T889（D511）：这两张卡是手写的，表头不经 sync_type_header，在这里补上归的类型
+		out.insert(2, "伤害类型：" + XTianqiResist.type_name(XTianqiResist.type_of(XDB.rec("Skills", id))))
 	var s := XState.current
 	if id == XLiuying.TIANHUO:
 		out.append("攻击次数：%d" % (5 + (1 if s != null and s.actors.has(XLiuying.ACTOR) and XLiuying.learned(s.actor(XLiuying.ACTOR), XLiuying.XING_HE) else 0)))

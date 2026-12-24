@@ -169,6 +169,21 @@ func _shapes(s: XState) -> void:
 	check("raven.order", order.slice(0, 2) == ["info", "formula"] and order.has("effect"), [order, _texts(XHelpCard.content(raven, "skill", false, 300.0))])
 	check("raven.titles", d.sections.all(func(x): return str(x.title) == str(XHelpCard.section_title(x.tag))), d.sections.map(func(x): return x.title))
 	check("raven.info_cells", (_sec(d, "info").get("cells", []) as Array).has(["目标", "敌方单体"]), _sec(d, "info"))
+	# T889：「伤害类型」自己占一格，不跟「目标」挤在一起，字跟结算读的是同一个
+	var typed := 0
+	var bad_type := []
+	for rec in XDB.table("Skills"):
+		if not rec is Dictionary or not XTianqiResist.kinds_on():
+			continue
+		var sk := XDB.rec("Skills", int(rec.id))
+		if not str(sk.get("note", "")).contains("<pos=APs text=伤害类型："):
+			continue
+		var cells: Array = _sec(XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk), "info").get("cells", [])
+		var own := cells.filter(func(c): return str(c[0]) == "伤害类型")
+		typed += 1
+		if own.size() != 1 or str(own[0][1]) != XTianqiResist.type_name(XTianqiResist.type_of(sk)) or cells.any(func(c): return str(c[1]).contains("伤害类型")):
+			bad_type.append([int(rec.id), cells])
+	check("type_cell.own", bad_type.is_empty() and (typed > 800 or not XTianqiResist.kinds_on()), [typed, bad_type.size(), bad_type.slice(0, 5)])
 	# 专属技能里带成长行的：成长节在效果节前、字是 UP 绿；全段节次序都照 SECTION_ORDER
 	var grown := 0
 	var bad_order := []
