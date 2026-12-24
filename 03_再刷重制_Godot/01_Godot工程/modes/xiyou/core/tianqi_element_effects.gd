@@ -776,7 +776,7 @@ static func removable_debuff(id: int) -> bool:
 static func _dispel_one(logic, src, b) -> String:
 	for s in b.states():
 		var id := int(s.get("id", 0))
-		if not removable_debuff(id):
+		if not removable_debuff(id) or XTianqiWeakB3A.keeps(b, id):  # T905：替身的转化不洗
 			continue
 		if XTianqiPlagueAlien.purge_blocked(logic, src, b, id):
 			return ""

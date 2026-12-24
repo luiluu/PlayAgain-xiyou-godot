@@ -1043,7 +1043,7 @@ static func _transfer(logic, from, to, id: int, opts: Dictionary, keep: bool) ->
 		for x in snapshot_states(from):
 			if x.id == id:
 				e = x
-		if not keep and (XAlienBattle.blocks_removal(from, id, false) or XLiuying.mark_locked(from, id)):
+		if not keep and (XAlienBattle.blocks_removal(from, id, false) or XLiuying.mark_locked(from, id) or XTianqiWeakB3A.keeps(from, id)):
 			return _no("locked")  # 原件去不掉就不搬，免得变两份
 	elif int(e.id) != id:
 		return _no("missing")
