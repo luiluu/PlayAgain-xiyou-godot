@@ -508,18 +508,18 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			y = _paragraph(t, body, part, y, x0, w, XUiSkin.FS_AUX_MAX, XUiSkin.TEXT_2 if fold else XUiSkin.TEXT, bottom, [], dry)
 	for sec in sections:
 		var has_title := str(sec.get("title", "")) != ""
-		var min_sec_h := SECTION_H + (roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.5) if (not dry and has_title) else 0.0)
+		var min_sec_h := (SECTION_H if has_title else 14.0) + (roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.5) if (not dry and has_title) else 0.0)
 		if y + min_sec_h > bottom:
 			break
 		var big: bool = sec.has("size")
 		var fs := int(sec.get("size", XUiSkin.FS_AUX))
 		var lh := roundf(fs * 1.6) if big else -1.0
 		y += 6
-		var va := _vis(y, SECTION_H)
+		var va := _vis(y, SECTION_H if has_title else 12.0)
 		if not dry and va > 0.0:
 			XUiSkin.draw_divider(t, x0, x0 + w, y, false, va)
-		y += 4
-		if str(sec.get("title", "")) != "":
+		y += 6 if not has_title else 4
+		if has_title:
 			if not dry and va > 0.0:
 				var sx := x0
 				if pol:
@@ -527,6 +527,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 					sx += 7.0
 				XUiSkin.ds(t, body, Vector2(sx, y + XUiSkin.FS_AUX_MAX * 1.1), str(sec.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, w - (sx - x0), XUiSkin.FS_AUX_MAX, _fa(XUiSkin.GOLD, va))
 			y += SECTION_H - 10
+		if sec.has("kv_rows"):
+			y = _kv_rows(t, body, sec.kv_rows, y, x0, w, fs, lh, bottom, dry)
 		var sec_rows: Array = sec.get("rows", [])
 		var ov_fmt := str(sec.get("overflow_hint", ""))
 		for ri in sec_rows.size():
@@ -586,6 +588,32 @@ static func _has_cjk(t: String) -> bool:
 		if (c >= 0x4e00 and c <= 0x9fff) or (c >= 0x3400 and c <= 0x4dbf) or (c >= 0xf900 and c <= 0xfaff):
 			return true
 	return false
+
+
+## T893 第四步：一项一行两字名目键值清单（左列固定对齐两字名目，右列正文/spans 自动避头尾换行）
+func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
+	var row_lh := lh if lh >= 0.0 else roundf(float(fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
+	var label_w := ceilf(f.get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8)
+	var val_w := maxf(40.0, w - label_w)
+	var off := (row_lh - roundf(float(fs) * 1.5)) / 2.0
+	for kv in rows:
+		if y + row_lh > bottom:
+			break
+		var lbl := str(kv.get("label", ""))
+		var txt := str(kv.get("text", ""))
+		var is_dim := bool(kv.get("dim", false))
+		var lcol: Color = XUiSkin.TEXT_3 if is_dim else kv.get("label_color", XUiSkin.TEXT_2)
+		var vcol: Color = XUiSkin.TEXT_3 if is_dim else kv.get("color", XUiSkin.TEXT)
+		if lbl != "" and not dry:
+			var a := _vis(y, row_lh)
+			if a > 0.0:
+				XUiSkin.ds(t, f, Vector2(x0, y + off + float(fs) * 1.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(lcol, a))
+		var spans: Array = kv.get("spans", [])
+		if txt == "" and spans.is_empty():
+			y += row_lh
+		else:
+			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, fs, vcol, bottom, spans, dry, row_lh)
+	return y
 
 
 ## 两列「名 值」格子：名次要字、值正文，两格一行；一格比半宽还宽就独占一行（再长自动换行）

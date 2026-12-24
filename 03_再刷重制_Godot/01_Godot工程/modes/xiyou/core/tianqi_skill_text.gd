@@ -40,8 +40,10 @@ static func info(a, skill_id: int) -> Dictionary:
 	var g := XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id))
 	var cap := mini(XSkillMastery.note_max(skill_id), XTianqiSkillLevel.cap()) if XTianqiSkillLevel.cap_on() else XSkillMastery.max_level(skill_id, a)
 	var used := XSkillMastery.uses(a, skill_id)
+	var umax := maxi(1, ceili(XSkillMastery.usage_max(a, skill_id)))
 	return {"level": level, "trained": trained, "gear": raw - trained, "over": maxi(0, raw - level) if raw > trained else 0, "cap": cap,
 		"full": trained >= cap, "top": XTianqiSkillAffix.top(),
+		"used": mini(floori(used), umax), "usage_max": umax,
 		"need": maxi(1, ceili(XSkillMastery.usage_max(a, skill_id) - used)), "stored": floori(used),
 		"follows": _leads(a, g),
 		"next_floor": XTianqiSkillLevel.next_floor(maxi(trained, cap), XSkillMastery.note_max(skill_id)) if XTianqiSkillLevel.cap_on() else 0}
@@ -102,7 +104,7 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	var e := effect(a, id)
 	if e != "":
 		var live: bool = f.level >= f.top
-		out.append(_row(EFFECT_HEAD + e, ROW_GOLD if live else ROW_DIM))
+		out.append(_row(("极限　" if XTianqiSkillCategory.panel_v2_on() else EFFECT_HEAD) + e, ROW_GOLD if live else ROW_DIM))
 	return out
 
 
@@ -111,7 +113,7 @@ static func next_text(f: Dictionary) -> String:
 	if not f.follows.is_empty():
 		return "随%s提升" % "、".join(PackedStringArray(f.follows)) if not f.full or f.next_floor > 0 else ""
 	if not f.full:
-		return "再用 %d 次升级" % f.need
+		return "熟练 %d / %d" % [int(f.get("used", 0)), int(f.get("usage_max", 1))]
 	if f.next_floor <= 0:
 		return ""
 	return "至第 %d 层提升上限" % f.next_floor + ("　已存 %d 次" % f.stored if f.stored > 0 else "")

@@ -5,12 +5,15 @@ extends Node
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const T := preload("res://tests/xiyou_tianqi_skill_text.gd")
 var out_dir := ""
+var sample_only := false
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg == "--sample":
+			sample_only = true
 	_run.call_deferred()
 
 
@@ -129,6 +132,36 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	T.switches(true)
+	if sample_only:
+		XUiSkin.touch_override = 0
+		await _win(1280, 720)
+		var s := T.state(30, [149, 2, 99, 31])
+		s.orb_seed = 893001
+		s.actor_max_level = 80
+		for m in s.members():
+			m.change_level_mv(80)
+		# 1. 超震声波（149 祈求者 9963，0 级，0/6 熟练）
+		var a149 := s.actor(149)
+		a149.mastery_group.clear()
+		for sid in [9954, 9955, 9956, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 9967]:
+			a149.learn_skill(sid)
+		XSkillMastery._write(a149, 9963, 0, 0.0)
+		await _skill("1280_sample_1_chaozhen", s, 149, 9963)
+		# 2. 绿光普照（2 绿司机 504，12 级 = 10 +2）
+		var a2 := s.actor(2)
+		a2.mastery_group.clear()
+		_set_lv(a2, 504, 10)
+		T.wear(a2, 2, 504)
+		await _skill("1280_sample_2_lvguang", s, 2, 504)
+		# 3. 阴阳五雷（99 小明 8029，带三种状态：阴阳五雷／阳五雷蚀／阴五雷蚀，3 级 2/6 熟练）
+		var a99 := s.actor(99)
+		a99.mastery_group.clear()
+		a99.learn_skill(8029)
+		XSkillMastery._write(a99, 8029, 3, 2.0)
+		await _skill("1280_sample_3_yinyang", s, 99, 8029)
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
 	var lineup := [31, 2, 149, 123, 153]
 	for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
 		XUiSkin.touch_override = v[3]

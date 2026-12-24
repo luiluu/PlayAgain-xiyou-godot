@@ -237,8 +237,10 @@ static func skin_costs(logic: XBattleLogic, a: XActor, e: Dictionary, row: Dicti
 	return out
 
 
-## 目标：读异化投影后的范围（选目标时也按投影走）
+## 目标：读异化投影后的范围（启封档同步实际战斗范围，选目标时也按投影走）
 static func target_text(a: XActor, e: Dictionary) -> String:
+	if e.has("stypeId") and XTianqiSkillCategory.panel_v2_on():
+		return str(SCOPE_TEXT.get(XTianqiSkillCategory.actual_scope(e, a), ""))
 	var sk := XAlienBattle.project(a, e) if a != null else e
 	return str(SCOPE_TEXT.get(int(sk.get("scope", 0)), ""))
 

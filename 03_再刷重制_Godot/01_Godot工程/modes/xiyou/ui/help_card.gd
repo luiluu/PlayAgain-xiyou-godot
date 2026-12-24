@@ -2042,6 +2042,8 @@ static func skin_card_data(rows: Array, obj := {}, tag_actor = null) -> Dictiona
 		var cat_tag := XTianqiSkillCategory.tag_parts(ta, obj)
 		if not cat_tag.is_empty():
 			card["category_tag"] = cat_tag
+		if XTianqiSkillCategory.panel_v2_on():
+			XTianqiSkillCategory.build_skill_card(card, buckets, obj, ta)
 	return card
 
 

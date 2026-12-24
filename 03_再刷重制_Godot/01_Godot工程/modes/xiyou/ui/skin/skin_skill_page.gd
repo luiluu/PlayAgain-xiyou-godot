@@ -316,7 +316,7 @@ func _sync_card(a: XActor) -> void:
 	card.fold = split
 	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(a, int(sk.get("id", 0)), str(sk.get("name", ""))), "title_color": name_color(sk),
 		"category_tag": cat_tag, "subtitle": card_sub, "desc": sd.get("desc", ""), "sections": sd.sections if split else [{"title": "", "rows": rows}],
-		"buttons": _card_actions})
+		"detail_sections": sd.get("detail_sections", []), "buttons": _card_actions})
 	var scope := int(sk.get("scope", 0))
 	if sc.mode == "actor":
 		var tr := []
