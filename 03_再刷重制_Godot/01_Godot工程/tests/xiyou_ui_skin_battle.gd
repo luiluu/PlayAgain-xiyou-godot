@@ -238,7 +238,7 @@ func _skill_list(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 		var c := b.logic.skill_cost(a, cold)
 		_check("list_cost_text", e.skin_costs.size() > 0 and str(e.skin_costs[0].text) == "TP %d" % int(c.tp), e.skin_costs)
 		_check("list_usable_no_reason", bool(e.enabled) and str(e.reason) == "", e)
-		var want := "%s · 剩 TP %d" % [XSkinBattle.SCOPE_TEXT[int(cold.scope)], floori(a.tp) - int(c.tp)]
+		var want := "%s · 用后剩 TP %d" % [XSkinBattle.SCOPE_TEXT[int(cold.scope)], floori(a.tp) - int(c.tp)]
 		_check("list_foot_target_left", lw.foot_text() == want, [lw.foot_text(), want])
 		await _frames(2)
 		var hc: XHelpCard = b.help_card

@@ -627,7 +627,7 @@ func _test_non_item_block_feedback() -> void:
 	_check("text_review_p3_strings", XTianqiSecrets.learn_reason(sup, int(books[0][1]), s).contains("启封后生效") and XTianqiSecrets.learn_reason(sup, int(books[0][1]), s).contains("启封"))
 	sup.learn_skill(int(books[3][1]))
 	var up_full := XTianqiSecrets.unseal(s, sup, int(books[0][1]))
-	_check("text_review_p3_unseal_full", str(up_full.get("reason", "")).contains("生效中的") and str(up_full.get("reason", "")).contains("3 / 3"), up_full)
+	_check("text_review_p3_unseal_full", str(up_full.get("reason", "")).contains("须先封印") and str(up_full.get("reason", "")).contains("3 / 3"), up_full)
 
 
 # ---- 10. T473：天启篇运行时档位（95/2/22 → 3/4/4）＋老存档超量封印不丢书＋西游档零改动 ----
@@ -868,7 +868,7 @@ func _test_t475_difficulty_secret_cap() -> void:
 	_check("t475_ui_new_skin_lianyu_5_of_5",
 		p_new.skin != null
 		and p_new.skin.list_title.contains("秘籍格 5 / 5（炼狱 +2）")
-		and str(card_act.get("tag", "")) == "占秘籍格（5 / 5，炼狱 +2）",
+		and str(card_act.get("tag", "")) == "秘籍格 5 / 5（炼狱 +2）",
 		{"list_title": p_new.skin.list_title if p_new.skin != null else "", "card_tag": card_act.get("tag", "")})
 	await _shots_pair("t475_new_skin_lianyu_5of5")
 	p_new.queue_free()

@@ -232,8 +232,8 @@ func _absorb() -> void:
 	# 同名、层上限
 	var m3 := _put(s, "weapon", myth, [_e(sp[0]), _e(sp[5]), _e(lg[2]), _e(b[0])])
 	_check("dup_block", W.error_of(s, t2, 0, m3, 0).contains("同名"))
-	_check("special_cap", W.error_of(s, t2, 0, m3, 1).contains("满") and W.error_of(s, t2, 1, m3, 1) == "")
-	_check("legendary_cap", W.error_of(s, t2, 0, m3, 2).contains("满") and W.error_of(s, t2, 4, m3, 2) == "")
+	_check("special_cap", W.error_of(s, t2, 0, m3, 1).contains("上限") and W.error_of(s, t2, 1, m3, 1) == "")
+	_check("legendary_cap", W.error_of(s, t2, 0, m3, 2).contains("上限") and W.error_of(s, t2, 4, m3, 2) == "")
 	_check("same_key_same_slot_ok", W.error_of(s, t2, 0, m3, 3) == "")
 	_check("bad_index", W.error_of(s, t2, 9, m3, 0) != "" and W.error_of(s, t2, -1, m3, 0) != "" and W.error_of(s, t2, 0, m3, 9) != "")
 	# 身上的武器能当目标

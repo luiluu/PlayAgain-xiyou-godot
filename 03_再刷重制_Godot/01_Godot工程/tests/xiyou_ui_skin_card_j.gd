@@ -611,7 +611,7 @@ func _warehouse_page() -> void:
 	sysd["optExtraExp"] = true
 	check("wh.exp_note_opt_on", XSkinActorWarehousePage.exp_note_withdraw(s) == XSkinActorWarehousePage.T_EXP_WITHDRAW_ON)
 	sysd["optExtraExp"] = false
-	check("wh.exp_note_opt_off", XSkinActorWarehousePage.exp_note_withdraw(s).contains("不会获得"))
+	check("wh.exp_note_opt_off", XSkinActorWarehousePage.exp_note_withdraw(s).contains("仅出战"))
 	sysd["optExtraExp"] = old_opt
 	await shots("warehouse_store")
 	act(p, "ui_accept")
@@ -639,7 +639,7 @@ func _warehouse_page() -> void:
 	while s.party.size() > 1:
 		XActorWarehouse.deposit(s, 0)
 	p._reload()
-	check("wh.last_card", sk.card_data()._disabled and str(sk.card_data().sections).contains("无法存入"))
+	check("wh.last_card", sk.card_data()._disabled and str(sk.card_data().sections).contains("队伍至少 1 人"))
 	# 点灰掉的「存入」：蜂鸣、焦点框不留在灰按钮上（小A核 P3-1）
 	var wev := InputEventMouseButton.new()
 	wev.button_index = MOUSE_BUTTON_LEFT

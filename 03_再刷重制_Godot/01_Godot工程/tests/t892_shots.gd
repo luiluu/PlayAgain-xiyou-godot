@@ -6,6 +6,7 @@ const TestEnv = preload("res://tests/xiyou_test_env.gd")
 var out_dir := ""
 var only := ""
 var reforge_iid := ""
+var absorb_mat_iid := ""
 
 
 func _ready() -> void:
@@ -47,9 +48,9 @@ func _tq_state() -> XState:
 	s.party = [2, 10, 14, 21]
 	for aid in s.party:
 		var a := s.actor(aid)
-		a.level = 80
+		a.change_level(80)
 		a.recover_all()
-	s.gold = 500000
+	s.gold = 20000000
 	s.gain_item(XAlienation.stone_id(), 5)
 	for wid in [1, 2, 3, 50]:
 		s.gain_gear("weapon", wid, 1)
@@ -59,38 +60,47 @@ func _tq_state() -> XState:
 	if not alien_eq.is_empty():
 		s.gear.append(alien_eq)
 	XTianqiAlienGear.add_core(s, "plague", "insulation", "shigu", "test")
-	# 找一把角色 2 能穿的 4 阶神话武器，带 final_damage + recast 词条，用于装备页列表／Y 展开（P3-1／P3-4）与重铸／吸取
+	# 找一把角色 2 能穿的传说以上非专属武器（优先 4 阶，其次任意阶），带 3 条词条（含 final_damage + recast），
+	# 同时覆盖装备页列表／Y 展开（P3-1／P3-4）、重铸页多词条演示与武器词条吸取页填满
 	var a0 := s.actor(2)
 	var wid := 0
+	var best_score := -1
 	for r in XDB.table("Weapons"):
 		if r is Dictionary and str(r.get("name", "")) != "":
+			var nm := str(r.get("name", ""))
+			if nm.contains("测试"):
+				continue
 			var tpl := XGear.template("weapon", int(r.id))
-			if XQuality.grade(tpl) == 6 and XTianqiAffixRoll.tier_of(tpl) == 4 and not XEquipment.is_exclusive(tpl) and XEquipment.fits(a0, 0, tpl):
+			if XEquipment.is_exclusive(tpl):
+				continue
+			var g := XQuality.grade(tpl)
+			if g < 4:
+				continue
+			var fits := XEquipment.fits(a0, 0, tpl)
+			var tier := XTianqiAffixRoll.tier_of(tpl)
+			var sc := (1000 if fits else 0) + tier * 100 + g * 10
+			if sc > best_score:
+				best_score = sc
 				wid = int(r.id)
-				break
-	if wid == 0:
-		for r in XDB.table("Weapons"):
-			if r is Dictionary and str(r.get("name", "")) != "":
-				var tpl := XGear.template("weapon", int(r.id))
-				if not XEquipment.is_exclusive(tpl) and XEquipment.fits(a0, 0, tpl):
-					wid = int(r.id)
-					break
 	if wid > 0:
 		var it := XGear.create("weapon", wid, s)
+		var t := XTianqiWeaponAbsorb.tier_of(it)
 		XTianqiAffixRoll.set_affixes(it, [
-			{"key": "atk", "tier": 4, "grade": "normal", "extra": {}},
-			{"key": "final_damage", "tier": 4, "grade": "fine", "extra": {}},
-			{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}},
+			{"key": "atk", "tier": t, "grade": "normal", "extra": {}},
+			{"key": "final_damage", "tier": t, "grade": "fine", "extra": {}},
+			{"key": "recast", "tier": t, "grade": "perfect", "extra": {}},
 		])
 		s.register_gear(it)
 		s.gear.append(it)
 		reforge_iid = str(it.get("instanceId", ""))
 		var mat := XGear.create("weapon", wid, s)
 		XTianqiAffixRoll.set_affixes(mat, [
-			{"key": "agi", "tier": 4, "grade": "perfect", "extra": {}},
+			{"key": "agi", "tier": t, "grade": "perfect", "extra": {}},
+			{"key": "crit_damage", "tier": t, "grade": "fine", "extra": {}},
 		])
 		s.register_gear(mat)
 		s.gear.append(mat)
+		absorb_mat_iid = str(mat.get("instanceId", ""))
 	s.actor(2).learn_skill(331)
 	s.set_variable(20, 32)
 	XEnemyBook.add(s, 1)
@@ -116,6 +126,9 @@ func _shot_workshop(tag: String) -> void:
 					ws.cfg_vals["reforge"] = reforge_iid
 				if pair[0] == "武器词条吸取" and reforge_iid != "":
 					ws.cfg_vals["absorb"] = reforge_iid
+					ws.cfg_vals["absorb_slot"] = 0
+					if absorb_mat_iid != "":
+						ws.cfg_vals["absorb_mat"] = absorb_mat_iid
 				ws.render(true)
 				await _frames(8)
 				await _shot(tag + pair[1])
@@ -125,6 +138,18 @@ func _shot_workshop(tag: String) -> void:
 
 
 func _shot_equip(tag: String) -> void:
+	# 临时给角色 2 装上同款基础武器（使「变化」精简为无变化，一屏即可完整展示词条与 Y 展开完整规则）
+	var s := XState.current
+	var a0 := s.actor(2)
+	var old_w = a0.equips[0] if a0.equips.size() > 0 else null
+	var base_w := {}
+	for e in s.gear:
+		if str(e.get("instanceId", "")) == reforge_iid:
+			base_w = XGear.create("weapon", int(e.get("base", 0)), s)
+			break
+	if not base_w.is_empty() and a0.equips.size() > 0:
+		a0.equips[0] = base_w
+		a0.param_mark_dirty()
 	var page := XEquipScene.new()
 	page.actor_index = 0
 	add_child(page)
@@ -143,10 +168,15 @@ func _shot_equip(tag: String) -> void:
 	await _frames(6)
 	await _shot(tag + "_equip_list")
 	if page.skin != null and page.skin.card != null:
-		page.skin.card.toggle()
+		page.skin.card.set_expanded(true)
 		await _frames(6)
+		page.skin.card.scroll_by(9999.0)
+		await _frames(4)
 		await _shot(tag + "_equip_y")
 	page.queue_free()
+	if a0.equips.size() > 0:
+		a0.equips[0] = old_w
+		a0.param_mark_dirty()
 	await _frames(3)
 
 
@@ -231,6 +261,9 @@ func _run() -> void:
 		await _win(v[1], v[2])
 		if only == "ws":
 			await _shot_workshop(v[0])
+			continue
+		if only == "equip":
+			await _shot_equip(v[0])
 			continue
 		await _shot_workshop(v[0])
 		await _shot_equip(v[0])
