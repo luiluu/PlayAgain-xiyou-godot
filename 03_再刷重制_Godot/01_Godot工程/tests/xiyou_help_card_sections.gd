@@ -259,7 +259,8 @@ func _shapes(s: XState) -> void:
 		if XTianqiSkillCategory.on() and not tag_d.is_empty():
 			if XTianqiSkillCategory.shows_damage_tags(str(tag_d.role)):
 				typed += 1
-				if str(tag_d.damage_type) != want.replace("＋", "/"):
+				# 归成混合、公式却只吃物攻或只吃魔攻的，结算按占比只过一种抗性，标签照实写那一种
+				if str(tag_d.damage_type) != want.replace("＋", "/") and not (want == "物理＋魔法" and str(tag_d.damage_type) in ["物理", "魔法"]):
 					bad_type.append([int(rec.id), str(tag_d.damage_type), want])
 			if JSON.stringify(td.get("sections", [])).contains("伤害类型"):
 				bad_type.append([int(rec.id), "面板又写了一遍"])

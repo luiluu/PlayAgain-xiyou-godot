@@ -8,6 +8,7 @@ const NAME := "(最大生命|最大魔法|物攻|物抗|魔攻|魔抗|敏捷|幸
 static var _line := RegEx.create_from_string("^(主目标 |其余 |起手 |随机一名敌人 )?(每段 )?(.*?)(?: · (\\d+) 段)?(?: · 浮动 ±[\\d.]+%)?$")
 static var _term := RegEx.create_from_string("^" + NAME + "(各)?(?:×([\\d.]+)|([\\d.]+)%)?(?:×耗掉的魔法比例)?$")
 static var _top := RegEx.create_from_string("^(.+)取高×([\\d.]+)$")
+static var _step := RegEx.create_from_string("(×[\\d.]+)(?:／[\\d.]+)+")  # 「×1／2／3」分档写的：台上按最低一档搭场面，对第一个数
 static var _pct := RegEx.create_from_string("^(?:各吃)?([\\d.]+)%$")
 
 
@@ -15,7 +16,7 @@ static var _pct := RegEx.create_from_string("^(?:各吃)?([\\d.]+)%$")
 static func read(line: String, params: Array) -> Dictionary:
 	var m := _line.search(line)
 	var out := {"who": m.get_string(1).strip_edges(), "each": m.get_string(2) != "", "n": maxi(1, int(m.get_string(4))), "seg": m.get_string(4) != "", "v": 0.0, "rate": 0.0, "free": false, "ok": true}
-	var body := m.get_string(3).replace(" ", "")
+	var body := _step.sub(m.get_string(3).replace(" ", ""), "$1", true)
 	var p := _pct.search(body)
 	if out.who == "其余" and p != null:
 		out.rate = p.get_string(1).to_float() / 100.0

@@ -210,6 +210,10 @@ func _strip_conds() -> void:
 				d["conds"] = (d.conds as Array).filter(func(c): return str(c.get("if", "")) == "always")
 
 
+## 一招的波及由模块另开一个号打出来的：算回这一招
+const PART_OF := {XTianqiFukongRed.SK_DIVE_SPLASH: 11508}
+
+
 func _hits(logs, logic, acc: Array) -> void:
 	for x in logs:
 		if x is Array:
@@ -218,8 +222,9 @@ func _hits(logs, logic, acc: Array) -> void:
 			var at: int = logic.enemies.find(x.get("target"))
 			if OS.has_environment("T865_ROW") and at == 0:  # 调试：这一下的结算明细
 				print("ROW ", x.get("skill", {}).get("id", 0), " ", JSON.stringify(x.get("best_row", {})).left(1500))
+			var from := int(x.get("skill", {}).get("id", 0))
 			var shown := absf(float(x.get("shown", {}).get("hp", 0.0)) + float(x.get("hit_extra", 0.0)))
-			acc.append([int(x.get("skill", {}).get("id", 0)), at, roundi(shown), bare(x.get("best_row", {}), shown)])
+			acc.append([PART_OF.get(from, from), at, roundi(shown), bare(x.get("best_row", {}), shown)])
 
 
 ## 要先搭场面才放得出来的招：神灶要目标被斩过、神灶：开要在领域里、黑日焚界要先准备一回合、屠苏的支援招由武器自己放
@@ -240,6 +245,13 @@ func _fire(logic, a: XActor, sk: Dictionary):
 			XTusu._logs = []
 			XTusu.cast(logic, a, id, logic.enemies if id == 10319 else [logic.enemies[0]], true, {"support_bonus": 1.0})
 			return XTusu._logs
+		6044, 6045, 7481, 7482:  # 自己不出伤，公共事件放另一招；台上不跑事件，直接放那一招（面板写的就是它）
+			var to := XDB.rec("Skills", int(XTianqiSkillCategory._ensure().panel_cast[str(id)])).duplicate(true)
+			to.damage.merge({"variance": 0, "elementId": 0}, true)
+			to.hitType = 0
+			return logic.execute(a, to, logic.enemies[0], true)
+		10640, 10641:  # 茈：苍印、赫印各 1，凑成 1 对
+			XGojo.temp(a).merge({"blue": 1, "red": 1, "last": "blue" if id == 10640 else "red"}, true)
 	return logic.execute(a, sk, logic.enemies[0], true)
 
 
@@ -332,6 +344,8 @@ func _measure() -> Dictionary:
 	_strip_conds()
 	total = want.values().reduce(func(n, l): return n + l.size(), 0)
 	if part == EXTRA:
+		XGojo.unlock_override = 1  # 五条悟要解锁、芙空咩咩子还没开放：台上都放开，不然出手被拦、打不出伤害
+		XTianqiPlaceholders.unlock_override = {XTianqiFukong.ACTOR_FUKONG: true, XTianqiFukong.ACTOR_MIEMIEZI: true}
 		want = _extra(want)
 		total = want.values().reduce(func(n, l): return n + l.size(), 0)
 	else:
@@ -793,6 +807,8 @@ const PANEL_EXEMPT := {
 	"按谷雨攒下的生命储备算，台上没有储备": {10292: ["伤害行读不懂：谷雨生命储备 ×0.03"]},
 	"学会就带黑暗伤害 +5%，附加里写着，倍率行只写招式本身": {8054: ["倍率和实际差 ×1.05"]},
 	"第一段挂上戮仙印记，之后每段 ×4，附加里写着": {5576: ["倍率和实际差 ×4.00", "其余倍率和实际差 ×4.00"], 5577: ["倍率和实际差 ×4.00", "其余倍率和实际差 ×4.00"]},
+	"武器库追加招：打中别人的 16% 是「扩散」，附加里写着": {10223: ["其余敌人也挨了 1 段，面板没写"]},
+	"符针按枚数和拆段比例结算，附加里写着；双针并行（10277）让它打两遍、每下 55.5%，云丝展幅（10276）波及其余敌人，都写在被动自己的卡上": {10286: ["写 1 段，实际 2 段", "倍率和实际差 ×0.55", "其余敌人也挨了 2 段，面板没写"]},
 	"云裳的被动双针并行（10277）让伤害招打两遍、每下按 55.5%，加成写在被动自己的卡上": {10270: ["写 1 段，实际 2 段", "倍率和实际差 ×0.56"], 10271: ["写 1 段，实际 2 段", "倍率和实际差 ×0.56"], 10274: ["写 1 段，实际 2 段", "倍率和实际差 ×0.55"], 10282: ["写 1 段，实际 2 段", "倍率和实际差 ×0.56"]},
 }
 

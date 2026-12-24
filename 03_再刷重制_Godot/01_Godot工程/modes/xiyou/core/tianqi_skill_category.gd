@@ -614,12 +614,18 @@ static func actual_scope(skill: Dictionary, actor = null) -> int:
 
 ## 范围短字（只写范围，不重复段数；与实际战斗打到谁一致）
 static func scope_text(skill: Dictionary, actor = null) -> String:
-	return str(_SCOPE_TAG.get(scope_key(skill, actor), ""))
+	return str(_SCOPE_TAG.get(scope_key(_hitter(skill), actor), ""))
+
+
+## 自己没有伤害、由公共事件放出另一招的入口（panel_cast）：范围、伤害类型、元素都照放出的那一招写。只管显示，结算照旧
+static func _hitter(skill: Dictionary) -> Dictionary:
+	var to := int(_ensure().get("panel_cast", {}).get(str(int(skill.get("id", 0))), 0))
+	return XDB.rec("Skills", to) if to > 0 and int(skill.get("damage", {}).get("type", 0)) == 0 and skill.has("stypeId") else skill
 
 
 ## 战斗选招面板、底部提示与目标头顶提示共用的范围字（与标签范围 100% 同源一致）
 static func battle_target_text(skill: Dictionary, actor = null) -> String:
-	return str(_SCOPE_BATTLE.get(scope_key(skill, actor), ""))
+	return str(_SCOPE_BATTLE.get(scope_key(_hitter(skill), actor), ""))
 
 
 ## 伤害类型短字（D511：只有物理、魔法、真实三种；混合伤害只在实际物魔双抗都参与时写「物理/魔法」，
@@ -634,12 +640,12 @@ static func damage_type_text(skill: Dictionary) -> String:
 	var dt := int((dmg as Dictionary).get("type", 0)) if dmg is Dictionary else 0
 	if dt not in [1, 2, 5, 6] and not (dmg_sp is Dictionary and not dmg_sp.is_empty()):
 		return ""
-	if XTianqiResist.kinds_on():  # 伤害归类（T889）：跟结算、战报读的是同一个
-		var kind := XTianqiResist.type_name(XTianqiResist.type_of(skill))
-		if kind != "":
-			return kind.replace("＋", "/")
-	var mode := XDamage.item_mode(skill, true)
+	var mode := XTianqiResist.type_of(skill)  # 伤害归类（T889）：跟结算、战报读的是同一个；归成混合的再看下面实际吃哪几份
+	if mode == "":
+		mode = XDamage.item_mode(skill, true)
 	match mode:
+		"true":
+			return "真实"
 		"magical":
 			return "魔法"
 		"mixed":
@@ -706,11 +712,11 @@ static func tag_parts(actor, skill: Dictionary) -> Dictionary:
 	if shows_damage_tags(role):
 		if sc != "":
 			parts.append(sc)
-		dmg_t = damage_type_text(skill)
+		dmg_t = damage_type_text(_hitter(skill))
 		if dmg_t != "":
 			parts.append(dmg_t)
 			if dmg_t != "真实":
-				elem_t = element_text(actor, skill)
+				elem_t = element_text(actor, _hitter(skill))
 				if elem_t != "":
 					parts.append(elem_t)
 	else:
@@ -957,6 +963,7 @@ static func _norm_resources(s: String) -> String:
 	t = _prx("最大\\s*MP").sub(t, "最大魔法", true)
 	t = _prx("MP\\s*不足").sub(t, "魔法不足", true)
 	t = t.replace("蓝量", "魔法").replace("耗光", "耗尽")
+	t = t.replace("最高提至合计", "最高合计")
 	t = _prx("(\\d+(?:\\.\\d+)?)\\s*点\\s*(TP|MP|HP)").sub(t, "$1 $2", true)
 	return t
 
@@ -2240,6 +2247,18 @@ static func _damage_spec(obj: Dictionary) -> Dictionary:
 
 ## 每段打多少：{main, rest}（rest 只有主副分算的招有）；算不出为空字典
 static func real_formula(obj: Dictionary, actor) -> Dictionary:
+	if str(obj.get("damage", {}).get("formula", "")).begins_with("XTianqiFukong("):  # 芙空、咩咩子的倍率在自己模块里，直接问它
+		if not actor is XActor or actor.atk <= 0:
+			return {}
+		var per := XTianqiFukong.formula(actor, null, obj) / float(actor.atk) / XTianqiSkills.level_scale(actor)
+		if per <= 0.0:
+			return {}
+		var grow := XSkillMastery.damage(obj, actor, 1000.0) / 1000.0 if XTianqiSkillText.on() else 1.0
+		var got := {"main": "物攻 ×%s" % _fmt_num2(per * grow)}
+		var sub := XTianqiFukong.sub_coef_of(int(obj.get("id", 0)))
+		if sub > 0.0 and int(obj.get("scope", 0)) == 2:
+			got["rest"] = "物攻 ×%s" % _fmt_num2(sub * grow)
+		return got
 	var d := _damage_spec(obj)
 	if d.is_empty() or d.has("flat"):
 		return {}
