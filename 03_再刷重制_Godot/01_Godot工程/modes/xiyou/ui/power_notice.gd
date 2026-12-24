@@ -105,7 +105,7 @@ func _init() -> void:
 func show_text(text: String) -> void:
 	var on := XUiSkin.on()
 	box.skinned = on
-	box.text = text
+	box.text = XStatText.show(text)
 	var bf := XUiSkin.font("body") if on else box.font
 	var nf := XUiSkin.font("num") if on else box.font
 	var lines := text.split("\n")

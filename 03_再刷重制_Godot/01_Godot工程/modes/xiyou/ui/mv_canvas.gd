@@ -112,6 +112,11 @@ func text_width(s: String, size := XUI.FONT_SIZE) -> float:
 func text(s: String, x: float, y: float, max_w: float, align := "left", color := XUI.TEXT, size := XUI.FONT_SIZE, lh := XUI.LINE_HEIGHT, alpha := 1.0, zoom := 1.0, pivot := Vector2.ZERO, outline := OUTLINE) -> void:
 	if s == "":
 		return
+	if XStatText.on():   # T888：启封里属性改名、标色（系统蓝的属性名也换成属性色）
+		s = XStatText.show(s)
+		var stat = XStatText.color_of(s) if color == XUI.SYSTEM else null
+		if stat is Color:
+			color = Color(stat as Color, color.a)
 	size = XFontScale.size(size)
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var sx := 1.0
@@ -146,7 +151,8 @@ func text(s: String, x: float, y: float, max_w: float, align := "left", color :=
 			draw_string_outline(font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, EMBOLDEN, c)
 	elif outline.a > 0.0 and outline != OUTLINE:
 		draw_string(font, Vector2(0, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(outline, outline.a * alpha))
-	draw_string(font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+	if not (XStatText.on() and XStatText.paint(self, font, Vector2.ZERO, s, 0, s.length(), size, c)):
+		draw_string(font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 	draw_set_transform(Vector2.ZERO)
 
 

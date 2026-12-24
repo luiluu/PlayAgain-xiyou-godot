@@ -83,12 +83,26 @@ static func cap(s: XState = null) -> int:
 	_load()
 	if s == null:
 		s = XState.current
-	var f := int(s.variable(FLOOR_VAR)) if s != null else 1
+	return cap_at(int(s.variable(FLOOR_VAR)) if s != null else 1)
+
+
+## 在第 f 层时的上限
+static func cap_at(f: int) -> int:
+	_load()
 	var out := XTianqiSkills.mastery_cap() if _caps.is_empty() else int(_caps[0][1])
 	for r in _caps:
 		if f >= int(r[0]):
 			out = int(r[1])
 	return out
+
+
+## 到第几层上限才会高过 lv；own＝这一招自己的上限。再也不会高了返回 0
+static func next_floor(lv: int, own: int) -> int:
+	_load()
+	for r in _caps:
+		if mini(int(r[1]), own) > lv:
+			return int(r[0])
+	return 0
 
 
 ## 这一招能练到几级：表里的上限，已经练得更高的按现有等级（不压低）；标了不涨级的是 0
@@ -139,6 +153,10 @@ static func same(b, x: int, y: int) -> bool:
 ## 没学在身上的追加招：内部结算，用自己的旧记录
 static func _internal(b, skill_id: int, e: Array) -> bool:
 	return bool(e[1]) and not b.skill_ids.has(skill_id)
+
+
+static func is_internal(b, skill_id: int) -> bool:
+	return _internal(b, skill_id, entry(b, skill_id))
 
 
 ## 练的 [等级, 本级已用次数]

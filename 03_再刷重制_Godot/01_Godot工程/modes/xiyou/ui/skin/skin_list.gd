@@ -425,6 +425,15 @@ static func fit_text(f: Font, text: String, max_w: float, fs: int, min_fs: int) 
 	return [text.substr(0, n) + "…", s]
 
 
+## T886：名字前有不能截的一段（行键 prefix，「极限·」）：一起缩字，还放不下只截名字。返回 [名字, 字号, 前一段的宽]
+static func fit_prefixed(f: Font, pre: String, text: String, max_w: float, fs: int, min_fs: int) -> Array:
+	if pre == "":
+		return fit_text(f, text, max_w, fs, min_fs) + [0.0]
+	var s := int(fit_text(f, pre + text, max_w, fs, min_fs)[1])
+	var pw := f.get_string_size(pre, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
+	return [fit_text(f, text, maxf(1.0, max_w - pw), s, s)[0], s, pw]
+
+
 ## T049 翻页：往后（d>0）或往前（d<0）整整一页（visible_rows 行）；到头不动返回 false。
 ## move_index＝选中项跟着挪一页（光标留在同一屏位置）；列表没焦点（active＝false）时只翻不挪，免得悄悄换了选中项。
 func page(d: int, move_index := true) -> bool:
@@ -479,6 +488,27 @@ func _relayout(instant := false) -> void:
 			bar.visible = active and r.position.y >= 0 and r.end.y <= visible_rows() * row_height + 0.5
 		bar.move_to(r, instant or _sub != 0.0)
 	queue_redraw()
+
+
+## T886：名字下面另起一行的几段小字（行键 sub_spans：[{text, color}]），名字上移、宽度不受影响；这一行也放不下时从后往前省，第一段总留着。
+## 用不了的行里这几段照原色画（菜单里多数招都「用不了」，等级不该跟着变暗）
+const SPAN_GAP := 10.0
+const SPAN_UP := 0.19     # 名字上移、小字下移（占行高的比例）
+const SPAN_DOWN := 0.27
+
+
+func sub_spans_w(f: Font, spans: Array) -> float:
+	var w := 0.0
+	for sp in spans:
+		w += SPAN_GAP + f.get_string_size(str(sp.text) + str(sp.get("tail", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+	return w
+
+
+func sub_spans_fit(f: Font, it: Dictionary, w: float) -> Array:
+	var out: Array = (it.get("sub_spans", []) as Array).duplicate()
+	while out.size() > 1 and sub_spans_w(f, out) - SPAN_GAP > w:
+		out.pop_back()
+	return out
 
 
 ## T828：按本行可用宽度与内容宽度计算右两列（right2、right）的实际字号与占位，保证不叠字、不裁字、左侧名字保留可读宽。
@@ -632,9 +662,31 @@ func _draw() -> void:
 				else:
 					break
 			tags_w = used
-		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
+		var spans := sub_spans_fit(body, it, max_w)
+		if not spans.is_empty():
+			var py := base + r.size.y * SPAN_DOWN + sub_size * 0.36
+			var px := x
+			for sp in spans:
+				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("color", XUiSkin.TEXT_2))
+				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+				if str(sp.get("tail", "")) != "":   # 紧跟着换一种颜色的一截（「10 +4」的 +4）
+					XUiSkin.ds(self, body, Vector2(px, py), str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("tail_color", XUiSkin.TEXT_2))
+					px += body.get_string_size(str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+				px += SPAN_GAP
+			base -= r.size.y * SPAN_UP
+		var pre := str(it.get("prefix", ""))
+		var lead := str(it.get("lead", ""))   # 前缀再往前的一截（挂机顺序的序号），同名字一色，也不截
+		var fit := fit_prefixed(body, lead + pre, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
 		var text: String = fit[0]
 		var fs: int = fit[1]
+		if lead + pre != "":
+			var lw := 0.0
+			if lead != "":
+				XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), lead, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
+				lw = body.get_string_size(lead, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			XUiSkin.ds(self, body, Vector2(x + lw, base + fs * 0.36), pre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.GOLD)
+			x += fit[2]
+			max_w -= fit[2]
 		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
 		var after := 0.0   # 小标占掉的宽（sub 接在小标后面）
 		if not shown_tags.is_empty():

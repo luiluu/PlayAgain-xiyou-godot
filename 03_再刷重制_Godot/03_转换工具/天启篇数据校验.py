@@ -1388,6 +1388,11 @@ def skill_rework_rules(table: dict) -> list:
             tr = row['traits_remove']
             if not (isinstance(tr, list) and all(isinstance(p, list) and len(p) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in p) for p in tr)):
                 bad.append('actors/%s traits_remove（角色本体特性移除，T411）要是 [[code, dataId]…] 整数对列表：%r' % (aid, tr))
+        if isinstance(row, dict) and 'traits_add' in row:
+            ta = row['traits_add']
+            if not (isinstance(ta, list) and ta and all(isinstance(p, list) and len(p) == 3 and all(isinstance(x, int) and not isinstance(x, bool) for x in p[:2])
+                                                        and isinstance(p[2], (int, float)) and not isinstance(p[2], bool) for p in ta)):
+                bad.append('actors/%s traits_add（角色本体补特性，T871）要是 [[code, dataId, 值]…] 列表：%r' % (aid, ta))
         if isinstance(row, dict) and 'attack1' in row:
             bad += _attack1_shape(aid, row['attack1'])
     al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
@@ -1461,7 +1466,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T899')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -2256,6 +2261,34 @@ def check_seq_states(_args) -> bool:
     return _report('skill_rework.json', '动作脚本挂的状态都有出处（T899）', bad)
 
 
+# T895：被动类别的技能不能在战斗里主动放（启封徐凤年剑一～剑八改了类别没封场合，自动战斗放出 1 万亿）。
+# 下面三条是原版就用「点一下」开选择框／变身的功能键，照旧
+PASSIVE_ACTIVE_OK = {2504: '五行移位', 5883: '重生之流派选择系统', 10538: '完全形态*虚白'}
+PASSIVE_STYPE = 4
+
+
+def passive_castable_rules(table: dict, skills_db=None) -> list:
+    """技能改写 kind＝被动，或技能类型＝被动的技能，改写后场合不能是 0（总是）／1（战斗中）。要读 generated/db/Skills.json，不在时只查改写行自己写了场合的。"""
+    if skills_db is None:
+        try:
+            rows = json.loads((DB_DIR / 'Skills.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            rows = []
+        skills_db = {r['id']: r for r in rows if r}
+    sk = table.get('skills', {})
+    new = table.get('new_skills', {})
+    bad = []
+    for sid in sorted(set(skills_db) | {int(k) for k in sk if k.isdigit()} | {int(k) for k in new if k.isdigit()}):
+        row = sk.get(str(sid)) or {}
+        base = skills_db.get(sid) or skills_db.get((new.get(str(sid)) or {}).get('from')) or {}
+        fields = row.get('fields') or {}
+        occ = fields.get('occasion', base.get('occasion'))
+        stype = fields.get('stypeId', base.get('stypeId'))
+        if occ in (0, 1) and (row.get('kind') == '被动' or stype == PASSIVE_STYPE) and sid not in PASSIVE_ACTIVE_OK:
+            bad.append('skills/%d %s 是被动却能在战斗里主动放：改写行加 "fields": {"occasion": 3}' % (sid, row.get('name') or base.get('name', '')))
+    return bad
+
+
 def check_skill_rework(_args) -> bool:
     path = DATA_DIR / 'skill_rework.json'
     if not path.is_file():
@@ -2263,7 +2296,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table)
+        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)
@@ -2778,6 +2811,54 @@ def skill_level_rules(table: dict, text: dict = None, groups: dict = None) -> li
 
 def check_skill_level(_args) -> bool:
     return _run_table('affix_table.json', lambda t: skill_level_rules(t, _load_opt('affix_text.json'), _load_opt('skill_groups.json')))
+
+
+def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
+    """skill_peak.json（T884 技能 11～13 级和 13 级新效果，XTianqiSkillPeak 读）：数的范围、各档从低到高、手写名单都在归并表里、
+    渡鸦和宿傩借源的招不在绵长名单；给了 affix_table 就查等级上限和 T873 词条是同一个数。"""
+    bad, check = _checker()
+    frac = lambda v, top=1.0: _is_num(v) and 0 < v <= top
+    check('train_max 10、max_level 13', t.get('train_max') == 10 and t.get('max_level') == 13, (t.get('train_max'), t.get('max_level')))
+    for k, top in (('damage_per_level', 0.2), ('lone_foe', 0.5), ('opener', 1.0), ('heal_per_level', 0.2), ('revive_per_level', 0.2),
+                   ('overheal_shield', 0.2), ('cost_per_level', 0.05), ('function_cost_step', 0.2)):
+        check('%s 在 0～%s' % (k, top), frac(t.get(k), top), t.get(k))
+    carry = t.get('carry', {})
+    check('carry 只有爆发、大招，大招不低于爆发', sorted(carry) == sorted(['爆发', '大招']) and all(frac(v) for v in carry.values())
+          and carry['大招'] >= carry['爆发'], carry)
+    pr = t.get('practice', {})
+    check('practice 每次一档、封顶不低于一档', frac(pr.get('step'), 0.5) and frac(pr.get('cap'), 0.5) and pr['cap'] >= pr['step'], pr)
+    for k in ('free_tp_every', 'extend_turns'):
+        check('%s 是正整数' % k, _is_int(t.get(k)) and t[k] >= 1, t.get(k))
+    if all(frac(t.get(k)) for k in ('cost_per_level', 'function_cost_step')):
+        check('功能招最多省的不到一半', t['cost_per_level'] * 10 + t['function_cost_step'] * 3 <= 0.5 + 1e-9, (t['cost_per_level'], t['function_cost_step']))
+    ext = t.get('extend', {})
+    check('extend 每招挂的状态是编号列表', bool(ext) and all(k.isdigit() and isinstance(v, list) and v and all(_is_int(x) and x > 0 for x in v)
+                                                  for k, v in ext.items()), ext)
+    if groups is not None:
+        kinds, where = {}, {}
+        for aid, x in groups.get('actors', {}).items():
+            for g in x['groups']:
+                kinds.setdefault(g['type'], 0)
+                for i in [g['root']] + list(g.get('ids', [])):
+                    where.setdefault(str(i), []).append((aid, g))
+        for k in ('damage_types', 'carry_types'):
+            check('%s 都是归并表的类别' % k, t.get(k) and set(t[k]) <= set(kinds) | {'普攻'}, t.get(k))
+        check('余势不给爆发、大招', not set(t.get('carry_types', [])) & set(carry), t.get('carry_types'))
+        for k in list(ext) + list(t.get('pairs', {})) + list(t.get('cooldown', {})):
+            check('手写名单里的招在归并表里', k in where, k)
+        for k in ext:
+            for aid, g in where.get(k, []):
+                check('绵长只给功能招', (g.get('types') or {}).get(k, g['type']) == '功能', (aid, k))
+                check('绵长不给宿傩借源的招', not g.get('source'), (aid, k))
+                check('绵长不给无限成长的角色', int(aid) not in t.get('no_effect', []), (aid, k))
+        check('no_effect 的角色在归并表里', bool(t.get('no_effect')) and all(str(a) in groups.get('actors', {}) for a in t['no_effect']), t.get('no_effect'))
+    if affix is not None:
+        check('max_level 和 affix_table.skill_level 一致', t.get('max_level') == affix.get('skill_level', {}).get('max_level'), t.get('max_level'))
+    return bad
+
+
+def check_skill_peak(_args) -> bool:
+    return _run_table('skill_peak.json', lambda t: skill_peak_rules(t, _load_opt('skill_groups.json'), _load_opt('affix_table.json')))
 
 
 def check_reforge(_args) -> bool:
@@ -5441,6 +5522,7 @@ WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', '
 WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'mult_pct', 'scope', 'header', 'text', 'line'}
 WEAK_PROJ_KEYS |= {'pct', 'drop_if', 'drop_need'}  # T855：整数百分比倍率、拿走的条件加成（按条件名／按条件要的技能号）
 WEAK_PROJ_KEYS |= {'sub'}  # T856：说明整句换掉
+WEAK_PROJ_KEYS |= {'coef', 'tp_gain'}  # T883：整条系数换成这个整数、命中回的 TP
 WEAK_STOCK_IDS = ('gain', 'release', 'mask', 'single', 'forms')  # T855 攒放表 stock：技能号列表
 WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state', 'over_tp')
 
@@ -5476,6 +5558,8 @@ WEAK_NAMES = {3: '一坤年之威', 17: '精准击中', 21: '御风术', 23: '�
 WEAK_NAMES |= {34: '真·悔过书', 57: '吐纳太刀术', 61: '芝士雪豹', 62: '土钉', 73: '蓄星·塞西莉', 75: '蓄星·智甚'}  # T855
 WEAK_NAMES |= {14: '偃月拖刀', 18: '踏雪', 28: '战象分三砸', 49: '致残太刀', 53: '吞咒天罚'}  # T856
 WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 80: '长平先赊刀'}  # T857
+WEAK_NAMES |= {10: '先制猫步', 12: '变色龙', 20: '超·武神强踢', 32: '强袭之力', 52: '小元气弹', 58: '外门剑法精通', 97: '赤狐真体', 156: '阴晴圆缺'}  # T883
+WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破伤风射线', 66: '连环电', 90: '三法·莫名剑术', 91: '双龙'}  # T882
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
@@ -5552,6 +5636,9 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
                 check('%s.proj.%s.drop_if' % (w, sid), isinstance(v['drop_if'], list) and v['drop_if'] and all(_text(x) for x in v['drop_if']), '要是条件名列表：%r' % v['drop_if'])
             if 'mult' in v:
                 check('%s.proj.%s.mult' % (w, sid), _is_int(v['mult']) and v['mult'] > 0, '要是正整数倍率：%r' % v['mult'])
+            for f in ('coef', 'tp_gain'):  # T883
+                if f in v:
+                    check('%s.proj.%s.%s' % (w, sid, f), _is_int(v[f]) and v[f] > 0, '要是正整数：%r' % v[f])
             if 'scope' in v:
                 check('%s.proj.%s.scope' % (w, sid), _is_int(v['scope']) and v['scope'] > 0, '要是范围号：%r' % v['scope'])
         for sub, fields in WEAK_SUB_SKILL_KEYS.items():
@@ -5578,6 +5665,19 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
+        if 'c2b' in e:  # 卡 2B（T883）：XTianqiWeakC2B._p 读，全是正整数；技能号、状态号要在库里或新号表里
+            cd = e['c2b']
+            check(w + '.c2b', isinstance(cd, dict) and cd and all(_is_int(x) and x > 0 for x in cd.values()), '要是 {名字: 正整数}：%r' % (cd,))
+            for f, ids in (('cast', skills), ('wave', skills), ('state', states)):
+                if isinstance(cd, dict) and _is_int(cd.get(f)):
+                    _need_ref(bad, '%s.c2b.%s' % (w, f), ids, cd[f])
+        if 'b2a' in e:  # 卡 2A（T882）：XTianqiWeakB2A.p 读，正整数或正整数列表；技能号要存在
+            bd = e['b2a']
+            check(w + '.b2a', isinstance(bd, dict) and bd and all(_pos_ints(x) or (_is_int(x) and x > 0) for x in bd.values()), '要是 {名字: 正整数或正整数列表}：%r' % (bd,))
+            for f in ('skills', 'fire', 'others', 'rays', 'guns', 'dragons', 'flower', 'storm', 'ray', 'ball', 'sword', 'weave', 'water', 'drop_need'):
+                v = bd.get(f, []) if isinstance(bd, dict) else []
+                for sid in v if isinstance(v, list) else [v]:
+                    _need_ref(bad, '%s.b2a.%s' % (w, f), skills, sid)
         if 'thunder' in e:
             th = e['thunder'] if isinstance(e['thunder'], dict) else {}
             cs = th.get('casts')
@@ -7555,6 +7655,7 @@ CHECKS = [
     ('rewards', check_rewards),
     ('affix_slots', check_affix_slots),
     ('skill_level', check_skill_level),
+    ('skill_peak', check_skill_peak),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),

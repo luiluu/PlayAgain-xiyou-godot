@@ -88,7 +88,7 @@ static func make(key: String, cands: Array, tier: int, quality: String, rng: Cal
 
 # ---- 掷：人和招 ----
 
-## 这个人的招池 [[根号, 权重]…]：不看学没学会
+## 这个人的招池 [[根号, 权重]…]：不看学没学会。追加、读别招等级的、只会被强制放出来的（一株莲）不进
 static func pool(actor_id: int) -> Array:
 	if _pools.has(actor_id):
 		return _pools[actor_id]
@@ -99,7 +99,7 @@ static func pool(actor_id: int) -> Array:
 	if not XTianqiSkillLevel.attack_apart(actor_id):
 		out.append([ATTACK, heavy])
 	for g in XTianqiSkillLevel.actor_groups(actor_id):
-		if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(int(g.root)) <= 0:
+		if bool(g.get("only_sub", false)) or g.has("source") or bool(g.get("forced", false)) or XSkillMastery.note_max(int(g.root)) <= 0:
 			continue
 		out.append([int(g.root), heavy if main.has(str(g.type)) else 1])
 	_pools[actor_id] = out
@@ -268,8 +268,13 @@ static func levels(a) -> Dictionary:
 	return out
 
 
-## 这一招的实际等级比练的多几级（trained＝练的等级）
+## 这一招的实际等级比练的多几级（trained＝练的等级），最多到 13 级
 static func bonus(a, skill_id: int, trained: int) -> int:
+	return maxi(0, mini(top(), trained + raw_bonus(a, skill_id, trained)) - trained) if ENABLED else 0
+
+
+## 同上，但不管 13 级封顶（界面写「多出几级」用）
+static func raw_bonus(a, skill_id: int, trained: int) -> int:
 	if not ENABLED or not a is XActor or not effect_on():
 		return 0
 	var has := XTianqiAffixBattle.skill_levels(a)
@@ -285,7 +290,7 @@ static func bonus(a, skill_id: int, trained: int) -> int:
 	var best := trained
 	for r in XTianqiSkillLevel.bonus_roots(a, id):  # [[根号, 那一招练的等级]…]；几招共用的追加看几招里最高的
 		var lv := int(r[1]) if int(r[1]) >= 0 else trained
-		best = maxi(best, mini(top(), lv + int(has.get(int(r[0]), 0))))
+		best = maxi(best, lv + int(has.get(int(r[0]), 0)))
 	return best - trained
 
 

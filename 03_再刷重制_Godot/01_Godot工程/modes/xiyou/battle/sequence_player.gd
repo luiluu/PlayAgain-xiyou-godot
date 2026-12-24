@@ -381,7 +381,7 @@ func _exec(e: Dictionary) -> bool:
 				return false
 			return true
 		"DISPLAY ACTION":
-			methods.append(["addText", skill])
+			methods.append(["addText", skill, user])
 			return false
 		"IMMORTAL":
 			_play_results(_results())
@@ -450,7 +450,7 @@ func _log_update() -> void:
 	match m[0]:
 		"addText":
 			lines += 1
-			scene._log_action(m[1])
+			scene._log_action(m[1], m[2])
 			wait_count = MESSAGE_SPEED
 		"pushBaseLine":
 			base_lines.append(lines)
