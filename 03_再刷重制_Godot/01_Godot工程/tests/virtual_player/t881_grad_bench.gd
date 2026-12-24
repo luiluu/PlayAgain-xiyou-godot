@@ -14,6 +14,8 @@ var weapon := 0
 var foe_n := 1
 var sd0 := 1
 var stripped := false
+var only := []  # --only=skill：只跑这几种打法、只跑炼狱配装
+var order := []  # 每回合放的招，死了记「倒」
 var me := {}
 
 
@@ -30,6 +32,8 @@ func _ready() -> void:
 			weapon = int(x.substr(7).get_slice("_", 1))
 			if x.count("_") > 1:
 				foe_n = int(x.get_slice("_", 2))
+		elif x.begins_with("--only="):
+			only = Array(x.substr(7).split(","))
 		elif x.begins_with("--foes="):
 			foe_n = int(x.substr(7))
 		elif x.begins_with("--seed="):
@@ -135,6 +139,7 @@ func _fight(mode: String) -> int:
 	var foes: Array = lg.enemies.duplicate()
 	var total := 0.0
 	var casts := {}
+	order = []
 	for _r in TURNS:
 		for e in foes:
 			_pin_def(e)
@@ -157,12 +162,15 @@ func _fight(mode: String) -> int:
 				total += maxf(0.0, before)
 				if cmd[0] is Dictionary:
 					casts[str(cmd[0].id)] = int(casts.get(str(cmd[0].id), 0)) + 1
+					order.append("%d:%s" % [_r + 1, cmd[0].id])
+		if a.is_dead():
+			order.append("%d:倒" % (_r + 1))
 		if lg.is_over():
 			print("T881_WARN over ", aid, " ", mode, " r", _r)
 			break
 		lg.end_turn()
 	lg.end_battle(0)
-	me[mode] = {"casts": casts, "atk": roundi(a.atk), "mat": roundi(a.mat), "attack": a.attack_skill_id(), "wt": str(a.equips[0].get("name", ""))}
+	me[mode] = {"casts": casts, "order": order, "atk": roundi(a.atk), "mat": roundi(a.mat), "attack": a.attack_skill_id(), "wt": str(a.equips[0].get("name", ""))}
 	return roundi(total / TURNS)
 
 
@@ -179,7 +187,9 @@ func _bench() -> void:
 	var t0 := Time.get_ticks_msec()
 	var row := {"id": aid, "w": weapon, "foes": foe_n, "seed": sd0, "dpt": {}}
 	var modes := ["skill", "off", "l10", "l13"] if weapon == 0 else ["skill", "l10", "real"] + (["refined"] if BW.refine_price().weapons.any(func(x): return int(x) == weapon) else [])
-	for b in [LIANYU, ZHENGDAO]:  # 判定只看炼狱；证道同种子带一列作参考
+	if not only.is_empty():
+		modes = only
+	for b in ([LIANYU, ZHENGDAO] if only.is_empty() else [LIANYU]):  # 判定只看炼狱；证道同种子带一列作参考
 		book_build = b
 		brand_pct = 100.0 if b == ZHENGDAO else 75.0
 		me = {}

@@ -301,7 +301,7 @@ func _cards() -> void:
 		var res := B.refine(s, w)
 		var now := XTianqiGear.effective_params(XTianqiSkills.gear_view(w))
 		_check("cards.refine.%d" % wid, res.has("ok") and maxf(now[2], now[4]) > before and str(w.name).contains("精铸·"), [res.get("error"), before, now])
-	# 精铸后主涨变招吃的那种攻击：红丸全给魔攻，至臻霸王丸全给物攻，和同等级品质的霸王丸物攻一样高；没精铸的、关了开关的照原表
+	# 精铸后主涨变招吃的那种攻击：红丸全给魔攻，至臻霸王丸全给物攻（它原本是神话，精铸不降品质，物攻比不朽的霸王丸高一档）；没精铸的、关了开关的照原表
 	var made := {}
 	for wid in [1504, 1505, 1508, 1614, 1887]:
 		var w := XGear.create("weapon", wid, s)

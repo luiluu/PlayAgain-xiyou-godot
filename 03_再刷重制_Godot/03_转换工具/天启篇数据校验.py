@@ -1335,6 +1335,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('skills/%s desc 要是列表' % sid)
         if row.get('self_states_on_hit') is not None and (row['self_states_on_hit'] is not True or not row.get('self_states')):
             bad.append('skills/%s self_states_on_hit（强制放的技能命中时自挂状态，T264）要是 true 且带 self_states' % sid)
+        if 'self_hp_to' in row and (type(row['self_hp_to']) is not int or row['self_hp_to'] < 1):
+            bad.append('skills/%s self_hp_to（放完生命降到多少，T881）要是 1 以上的整数：%r' % (sid, row['self_hp_to']))
         cp = row.get('cast_pick')
         if cp is not None:
             pk = cp.get('pick') if isinstance(cp, dict) else None
@@ -1354,6 +1356,8 @@ def skill_rework_rules(table: dict) -> list:
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
+        if isinstance(row, dict) and 'taken_pct' in row and (type(row['taken_pct']) is not int or not 1 <= row['taken_pct'] <= 300):
+            bad.append('states/%s taken_pct（受到的伤害 +N%%，T881）要是 1～300 的整数：%r' % (sid, row['taken_pct']))
         if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
             bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
@@ -1420,6 +1424,8 @@ def skill_rework_rules(table: dict) -> list:
             top = {'extra_pct': 100, 'warm_pct': 100, 'mastery_cap': 200, 'level_pct': 1000, 'element': 15}
             if not aid.isdigit() or set(row) - set(top) - {'counter_level'} or not all(pos(v, top[k]) for k, v in row.items() if k in top) or not isinstance(row.get('counter_level', True), bool):
                 bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）、level_pct（1～1000）、element（1～15）整数和 counter_level：%r' % (aid, row))
+            if 'mastery_cap' in row and 'level_pct' not in row:
+                bad.append('attack_line/actors/%s 写了 mastery_cap 就要写 level_pct：等级开了 mastery_cap 退场，漏写会按 default_pct 涨（T881）：%r' % (aid, row))
         lv = al.get('level')  # T881 普攻等级
         if not isinstance(lv, dict) or set(lv) != {'default_pct', 'over_pct', 'aoe_pct', 'guard_level', 'guard_pct'} or not pos(lv['default_pct'], 1000) or not pos(lv['aoe_pct'], 100) \
                 or not pos(lv['guard_level'], 13) or not pos(lv['guard_pct'], 100) or not isinstance(lv['over_pct'], list) or len(lv['over_pct']) != 3 or not all(pos(x, 300) for x in lv['over_pct']):

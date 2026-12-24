@@ -2703,5 +2703,31 @@ class StatFoldAndForceCut(unittest.TestCase):
             self.assertTrue(chk.coef_integer_rules(t(fc)), fc)
 
 
+class T881Rows(unittest.TestCase):
+    """T881：mastery_cap 必带 level_pct、放完降生命 self_hp_to、状态受伤加成 taken_pct 的格式。"""
+    def setUp(self):
+        self.t = copy.deepcopy(chk._read_table('skill_rework.json'))
+
+    def bad(self, word):
+        return [x for x in chk.skill_rework_rules(self.t) if word in x]
+
+    def test_ok(self):
+        self.assertEqual(self.bad('T881'), [])
+
+    def test_mastery_cap_needs_level(self):
+        del self.t['attack_line']['actors']['152']['level_pct']
+        self.assertTrue(self.bad('就要写 level_pct'))
+
+    def test_self_hp_to(self):
+        for v in (0, 0.5, '1', True):
+            self.t['skills']['10458']['self_hp_to'] = v
+            self.assertTrue(self.bad('self_hp_to'), v)
+
+    def test_taken_pct(self):
+        for v in (0, 0.5, 301, True):
+            self.t['states']['2720']['taken_pct'] = v
+            self.assertTrue(self.bad('taken_pct'), v)
+
+
 if __name__ == '__main__':
     unittest.main()

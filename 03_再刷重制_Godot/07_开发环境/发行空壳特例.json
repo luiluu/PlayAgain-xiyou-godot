@@ -88,6 +88,8 @@
   "XTianqiCombat.cap_regen_after_dots": "dh",
   "XTianqiCombat.enemy_xparam": "e.xparam(i)",
   "XTianqiSkills.mastery_damage": "initial",
+  "XTianqiSkills.self_hp_loss": "0.0",
+  "XTianqiSkills.state_taken_mult": "1.0",
   "XTianqiSummit.map_name": "original",
   "XTianqiMerchant.bodies": "[]",
   "XTianqiSummit.run_event": "false",

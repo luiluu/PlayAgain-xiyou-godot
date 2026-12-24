@@ -2349,6 +2349,24 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 		m.hp = clampi(floori(avg * float(m.mhp)), 1, int(m.mhp))
 
 
+## 技能行 self_hp_to：放完自己的生命降到这个数（诛仙舍身剑·燃血降到 1 点，T881）。返回会掉多少，智能选招拿它当生命代价算
+static func self_hp_loss(u, skill: Dictionary) -> float:
+	if not (u is XActor) or not cards_flag() or not cards_on():
+		return 0.0
+	var to := int(spec(int(skill.get("id", 0))).get("self_hp_to", 0))
+	return maxf(0.0, float(u.hp) - float(to)) if to > 0 and not XBattleLogic.is_item(skill) and u.is_alive() else 0.0
+
+
+## 状态行 taken_pct：带着它受到的直接伤害 +N%（物理、魔法、必中都算；T881 诛仙舍身剑·燃血）。XDamage 的天启篇乘区里乘
+static func state_taken_mult(b) -> float:
+	var add := 0.0
+	for id in b.state_ids:
+		var r = _states.get(int(id))
+		if r is Dictionary and r.has("taken_pct"):
+			add += float(r.taken_pct) / 100.0
+	return 1.0 + add if add == 0.0 or cards_on() else 1.0
+
+
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
 static func _self_heal(u, skill: Dictionary) -> void:
 	var h: Dictionary = spec(int(skill.get("id", 0))).get("self_heal", {})
@@ -2658,6 +2676,7 @@ static func end_action(logic, u, skill) -> Array:
 			if not dmg or XTianqiLedger.take_extra(logic, u, "card.free_action"):
 				logic.current_order.push_front(u)  # 技能行 free_action：不占行动，放完马上再动一次（诸葛命星：战斗中切五行）
 		_hp_equalize(logic, u, f.skill)
+		u.hp = float(u.hp) - self_hp_loss(u, f.skill)
 		_self_heal(u, f.skill)
 		var tp_act := float(spec(int(f.skill.get("id", 0))).get("tp_act", 0))
 		for k in spec(int(f.skill.get("id", 0))).get("tp_act_with", {}):  # {要有: 多回的 TP}
