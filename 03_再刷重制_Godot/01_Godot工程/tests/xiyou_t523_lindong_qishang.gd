@@ -312,6 +312,9 @@ func _run_learn_ce(s: XState, ce_id: int, seed_hex: String, learner := 104) -> D
 	lg.elite_roll = 100.0
 	lg.setup(2, s, XBattleRandom.create(seed_hex))
 	var pool := _ce_learns(ce_id)
+	if ce_id == 9022:
+		pool += [7497, 7500]  # T896：启封换回天虎令本人的两招
+		pool.sort()
 	for sid in pool:
 		th.forget_skill(sid)
 	for sw in range(2241, 2255):
@@ -430,8 +433,9 @@ func _test_xiyou_fire_ce1627() -> void:
 
 func _test_tianqi_common_event_learn() -> void:
 	for ce_id in [1406, 1408, 9022]:
-		var learner: int = 93 if ce_id == 9022 else 104
-		var others: Array = _ce_learns(ce_id).filter(func(sid): return sid != 7492)
+		var learner := 104  # T896：CE9022 原版错写成炭治郎（93），启封改回天虎令，两招副本换成本人的
+		var others: Array = _ce_learns(ce_id).filter(func(sid): return sid != 7492).map(func(sid): return {10506: 7497, 10507: 7500}.get(sid, sid))
+		others.sort()
 		var res := _run_learn_ce(_make_tianqi([104, 1, 2, 3], 25), ce_id, "0000000000000525", learner)
 		check("tq.ce%d.no_7492_no_toast" % ce_id, res.rolled_3 and not res.learned.has(7492) and not res.switch_2243
 			and not res.toasts.any(func(t): return t.contains("气傲天苍")), res)
