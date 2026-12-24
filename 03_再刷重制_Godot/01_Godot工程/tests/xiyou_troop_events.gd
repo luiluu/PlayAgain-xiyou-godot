@@ -152,8 +152,8 @@ func setup(troop: int, paid := false, trial_seed := 1000, party: Array = []) -> 
 
 
 func _run() -> void:
-	# 原版对照：漩涡怪物异化对齐大厅稿（Kyo 11-15 D8）二阶就把守层者、稀有等变成异化怪（XRift.stage() 恒为 2），这里关掉，由 tests/xiyou_rift_alien 核
-	XRiftAlien.ALIGN_LOBBY = false
+	# 原版对照：这里关掉漩涡怪物异化，由 tests/xiyou_rift_alien 核
+	XRiftAlien.ENABLED = false  # 漩涡异化会随机改守层者等的数值和名字；只关 ALIGN_LOBBY 只是换旧阶段表、照样异化（T859）
 	# 原版对照：西游档利姆露重做（T708）改写了 9952（原版带 CE 1715），这里关掉，新行为由 tests/xiyou_rimuru_rework 核
 	XRimuru.original_data()
 	var ref = XDB.load_json("oracle/troop_events.json")

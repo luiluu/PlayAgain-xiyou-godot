@@ -268,6 +268,8 @@ static func set_uses(b, skill_id: int, value: float) -> void:
 
 ## paySkillCost 包装：战斗里记下这次付费的技能
 static func record(b, skill: Dictionary) -> void:
+	if XTianqiMaSpar.running:  # T880 马老师切磋不给技能熟练度（也不弹升级提示）
+		return
 	if not skill.is_empty() and not XBattleLogic.is_item(skill):
 		b.action_mastery.append(int(skill.id))
 

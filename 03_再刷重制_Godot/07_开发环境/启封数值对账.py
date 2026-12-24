@@ -1513,9 +1513,13 @@ def sec_leak_scan(D):
         ces = {i: r for i, r in enumerate(D.CE) if r}
         troops = {i: r for i, r in enumerate(D.T) if r}
         maps = LS.load_maps()
-        res_a = LS.scan_class_a(rw_eff, D.gbk, skills, weapons, armors, states, 50.0)
-        res_b = LS.scan_class_b(rw_eff, D.gbk, skills, items, weapons, armors, states, ces, troops, maps)
-        unexempt_a = [r for r in res_a.get('residuals', []) if not r.get('exempt') and r.get('category') == 'residual']
+        # 一律按名字传：原来按位置传，A 类武器和状态对调，B 类少传四张表、其余错位，结果恒为 0（dev.1096 修）
+        res_a = LS.scan_class_a(rw_eff, D.gbk, skills=skills, states=states, armors=armors, weapons=weapons,
+                                min_pct=50.0, elem_amp=D.ea)
+        res_b = LS.scan_class_b(rw_eff, D.gbk, sb=D.sbk, trumpet=load(TQ / 'trumpet.json'), skills=skills, states=states,
+                                actors=LS.load_table('Actors'), classes=LS.load_table('Classes'), ces=ces, items=items, troops=troops,
+                                maps=maps, note_tables={'armor': armors, 'weapon': weapons})
+        unexempt_a = [r for r in res_a['residuals'] if r['status'] == 'unexempted']  # 原来查 exempt／category，扫描器没有这两个字段，恒为 0
         return {
             'ok': True,
             'A_总残留': len(res_a.get('residuals', [])),
@@ -1871,10 +1875,10 @@ def build(D, diff):
         L.append(f"- **B 类（经公共事件学到的未改写技能）**：可达未改写组 **{leaks['B_可达未改写组']}**（高危 **{leaks['B_可达高危组']}**）、人工核对 **{leaks['B_人工核对']}**（高危 **{leaks['B_人工高危']}**）、动态 CE 调用 {leaks['B_动态CE调用']}、已证实删掉 {leaks['B_已证实删掉']}。")
         if leaks['A_未豁免前10']:
             L.append('')
-            L.append('| 来源 | 节 | 编号 | 名 | 标签 | 值 | 分类 |')
-            L.append('|---|---|---|---|---|---|---|')
+            L.append('| 来源 | 节 | 编号 | 名 | 标签 |')
+            L.append('|---|---|---|---|---|')
             for r in leaks['A_未豁免前10']:
-                L.append(f"| {r.get('source')} | {r.get('section')} | {r.get('id')} | {r.get('name')} | {r.get('tag')} | {r.get('value')} | {r.get('category')} |")
+                L.append(f"| {r.get('source')} | {r.get('section')} | {r.get('id')} | {r.get('name')} | {'、'.join(t['raw'] for t in r['tags'])} |")
     else:
         L.append(f"漏项扫描未运行：{leaks.get('error')}")
     L.append('')

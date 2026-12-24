@@ -7147,6 +7147,28 @@ def enemy_line_rules(table: dict) -> list:
         return bad
     for sec in ('pilot_floors', 'r_by_floor', 'difficulty', 'tiers', 'modifiers', 'rules', 'skill_grades', 'shapes', 'base_line', 'mechanics'):
         _int_only(table.get(sec), sec, bad)
+    fb = table.get('floor_by', {})  # T879：按哪层算（D505、D506）
+    ok_f = lambda v: type(v) is int and 1 <= v <= 36
+    for sec in ('maps', 'troops', 'excluded', 'seals', 'level_floor', 'breaks', 'trial_troops', 'presets'):
+        check('floor_by.' + sec, bool(fb.get(sec)), '缺这一段')
+    for sec in ('maps', 'troops'):
+        for k, r in fb.get(sec, {}).items():
+            check('floor_by.%s.%s' % (sec, k), k.isdigit() and ok_f(r.get('floor')), '键要是编号，floor 要是 1～36 的整数')
+    for ln, rows in fb.get('presets', {}).items():  # 骑士线剧情战单独写层（D509 同批定）
+        known = json.loads((DATA_DIR / (ln + '_line.json')).read_text(encoding='utf-8')).get('presets', {}) if ln in ('war', 'famine', 'plague', 'death') else {}
+        for k, r in rows.items():
+            check('floor_by.presets.%s.%s' % (ln, k), isinstance(known.get(k), dict) and ok_f(r.get('floor')), '要是这条线真有的剧情战，floor 要是 1～36 的整数')
+    check('floor_by.seals', set(fb.get('seals', {})) == {'bai', 'hong', 'hei', 'hui', 'xun', 'zhen', 'mo'} and all(ok_f(v) for v in fb.get('seals', {}).values()), '七印要齐，层是 1～36 的整数')
+    lf = fb.get('level_floor') or []
+    check('floor_by.level_floor', all(len(r) == 2 and ok_f(r[0]) and type(r[1]) is int for r in lf) and all(a[0] < b[0] and a[1] < b[1] for a, b in zip(lf, lf[1:])), '要是逐行递增的 [层, 等级上限]')
+    for k, r in fb.get('breaks', {}).items():
+        lv = r.get('levels') or []
+        check('floor_by.breaks.' + k, bool(lv) and all(type(v) is int for v in lv) and lv == sorted(lv) and bool(lf) and lv[-1] <= lf[-1][1], 'levels 要从低到高，且不超过等级表')
+    tiers = set(table.get('tiers', {}))
+    for loc, t in [('troops.' + k, r.get('tier')) for k, r in fb.get('troops', {}).items()] + [('breaks.' + k, r.get('tier')) for k, r in fb.get('breaks', {}).items()] + [('trial_troops', fb.get('trial_troops', {}).get('tier'))]:
+        check('floor_by.' + loc, t in tiers, '档位 %r 不在 tiers 里' % t)
+    ex = fb.get('excluded', {}).get('troops', [])
+    check('floor_by.excluded', not {str(t) for t in ex} & (set(fb.get('troops', {})) | set(fb.get('breaks', {}))), '不铺数的敌群不能同时又写死层')
     pf = table.get('pilot_floors')
     check('pilot_floors', isinstance(pf, list) and pf and all(type(f) is int and 1 <= f <= 36 for f in pf), '试点层要是 1～36 的整数')
     rt = table['r_by_floor']
@@ -7184,18 +7206,18 @@ def enemy_line_rules(table: dict) -> list:
             for col, val in (v.items() if isinstance(v, dict) else []):
                 check('difficulty.floor_overrides.%s.%s.%s' % (fk, dk, col), _el_pos(val), '要正整数（Q、R 是%，E_direct 是本档合计生命）')
     check('r_by_floor.after', type(rt.get('after', 60)) is int and 0 < rt.get('after', 60) <= 100, '1～100 整数%')
-    # R1 P2-3：rules 逐项类型与值域（生成器直接读，字符串、负数、0 都会把 D248 目标、爆发迭代、x 搜索弄坏）
+    # R1 P2-3：rules 逐项类型与值域（生成器直接读，字符串、负数、0 都会把 D248 目标、x 搜索弄坏）
     rules = table['rules']
     pct_rules = ('retinue_cap_pct', 'summon_pct', 'mech_over_pct', 'hp_floor_pool_pct', 'nonlinear_report_pct', 'focus_pct',
                  'xmin_pct', 'x_err_pct', 'pass_floor_pct', 'group_pct')
     for k in pct_rules:
         check('rules.' + k, _el_pos(rules.get(k)) and rules[k] <= 100, '要 1～100 整数%')
-    for k in ('head_weight', 'burst_iter_max', 'x_hi_cap'):
+    for k in ('head_weight', 'x_hi_cap'):
         check('rules.' + k, _el_pos(rules.get(k)), '要正整数')
     sc = rules.get('shape_clamp')
     check('rules.shape_clamp', isinstance(sc, list) and len(sc) == 2 and all(_el_pos(x) for x in sc) and sc[0] < sc[1], '要 [下限, 上限] 正整数%')
     for k in rules:
-        if not k.startswith('_') and k not in pct_rules + ('head_weight', 'burst_iter_max', 'x_hi_cap', 'shape_clamp'):
+        if not k.startswith('_') and k not in pct_rules + ('head_weight', 'x_hi_cap', 'shape_clamp'):
             bad.append('rules.%s：没登记的规则项（生成器不读，先在校验里登记值域）' % k)
     tiers = table['tiers']
     check('tiers', sorted(tiers) == sorted(ENEMY_LINE_TIERS), '十档要齐：%s' % ENEMY_LINE_TIERS)
@@ -7293,6 +7315,17 @@ def enemy_line_rules(table: dict) -> list:
         check(loc, isinstance(ad, dict) and _el_nonneg(ad.get('atk', 0)) and _el_nonneg(ad.get('mat', 0))
               and ad.get('per', 'segment') == 'segment',
               'addon_states 须为非负整数%且依 D437 维持按段触发（不得使用已撤回的 cast_target）')
+    for sid, r in mech.get('traj_rows', {}).get('rows', {}).items():  # T879：待判招的影子拆招
+        loc = 'mechanics.traj_rows.rows.' + str(sid)
+        ok = re.fullmatch(r'[1-9][0-9]*', str(sid)) and isinstance(r, dict) and isinstance(r.get('basis'), str) and r['basis']
+        if ok and r.get('kind') == 'direct':
+            tg, sg, hp = r.get('target', {}), r.get('segments', {}), r.get('hp', {})
+            ok = (r.get('role') in ('attack', 'minor', 'major', 'finisher') and r.get('stat') in ('atk', 'mat', 'atk_mat') and _el_pos(r.get('power_pct'))
+                  and tg.get('scope') in (1, 2, 3, 4, 5, 6) and _el_pos(tg.get('group_pct')) and _el_pos(sg.get('count'))
+                  and (not hp or hp.get('basis') == 'target_max_hp' and _el_pos(hp.get('rate_pct')) and hp['rate_pct'] <= 100 and hp.get('scope') in (1, 2, 3, 4, 5, 6)))
+        elif ok:
+            ok = r.get('kind') == 'keep'
+        check(loc, bool(ok), '拆招行：kind 只认 direct／keep，写明 basis；direct 要有定位、倍率、主属性、范围、段数')
     if 'easter_egg_excluded' in mech:
         for eid, ee in mech['easter_egg_excluded'].items():
             if str(eid).startswith('_'):

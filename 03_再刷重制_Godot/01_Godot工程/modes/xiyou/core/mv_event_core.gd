@@ -275,6 +275,7 @@ func _execute(c: Dictionary):
 			msg = XTianqiSect.rewrite_message(state(), _map_id(), _event_id(), msg)
 			msg = XTianqiHallText.rewrite_message(state(), _map_id(), _event_id(), msg)
 			msg = XTianqiWeaponRework.rewrite_message(state(), _map_id(), _event_id(), msg)  # T771 一护剧情里问斩月在不在背包的台词
+			msg = XTianqiMaSpar.rewrite_message(state(), _map_id(), _event_id(), msg)  # T880 主席、勇者之塔入口补建议层数
 			if index + 1 < list.size() and int(list[index + 1].code) == 102:
 				index += 1
 				_merge_choices(index)
