@@ -306,6 +306,7 @@ func _all_abyss() -> void:
 		await get_tree().process_frame
 	# 33 张里 151、159、216 是故意留着没用的（不在切片，进不去）；能进的 30 张都打了
 	check("abyss.count_30", n == 30, n)
+	await _to_unknown()
 	# 天之上三张一份账
 	var s2 := Kit.new_game()
 	for m in [107, 110, 113]:
@@ -315,6 +316,51 @@ func _all_abyss() -> void:
 		XAbyssMerchant.battle_ended(0)
 		await XAbyssMerchant.complete(s2)
 	check("sky.one_ledger", XAbyssMerchant.balance(s2, "layer:天之上:abyss") == 30, XAbyssMerchant.ledger(s2))
+
+
+# ---- 11 选去未知存在，两份点都给；10 图名 ----
+
+func _to_unknown() -> void:
+	var n := 0
+	for m in XAbyssMerchant.LAYERS:
+		if XAbyssMerchant.is_unknown(m) or not FileAccess.file_exists("res://modes/xiyou/generated/maps/Map%03d.json" % m):
+			continue
+		var page := boss_page(m)
+		var list: Array = DH.event_rec(m, page[0]).pages[page[1]].list
+		if not list.any(func(c): return int(c.code) == 201 and int(c.parameters[0]) == 0 and XAbyssMerchant.is_unknown(int(c.parameters[1]))):
+			continue
+		n += 1
+		var s := Kit.new_game()
+		s.set_variable(20, 26)
+		MVInterpreter.fixed_random = 0.1
+		var map := await _enter(m)
+		var key := XAbyssMerchant.layer_key(m)
+		XAbyssMerchant.ledger(s).misses[key] = 1
+		XMessageBox.auto_answers = [0] if m == 175 else [0, 0]
+		await MVInterpreter.new(map, m, int(page[0]), list).run()
+		var to := int(s.map_id)
+		var first := XAbyssMerchant.balance(s, key)
+		check("unknown.%d.moved" % m, XAbyssMerchant.is_unknown(to), to)
+		check("unknown.%d.points" % m, first >= 8 and map.says.filter(func(x): return x.contains("战利品点＋")).size() == 1, [first, map.says])
+		# 领了点就走：不提商人；保底计数不动（175 是当场开商人那条，照掷）
+		if not list.any(func(c): return int(c.code) == 117 and int(c.parameters[0]) == 1439 and list.find(c) < _unknown_at(list)) and m != 175:
+			check("unknown.%d.no_roll" % m, not map.says.any(func(x): return x.contains("商人")) and int(XAbyssMerchant.ledger(s).misses[key]) == 1, [map.says, XAbyssMerchant.ledger(s)])
+		var up := boss_page(to)
+		XMessageBox.auto_answers = [0]
+		await MVInterpreter.new(map, to, int(up[0]), DH.event_rec(to, up[0]).pages[up[1]].list).run()
+		check("unknown.%d.second" % m, XAbyssMerchant.balance(s, XAbyssMerchant.layer_key(to)) >= 8 and XAbyssMerchant.balance(s, key) == first, XAbyssMerchant.ledger(s))
+		map.queue_free()
+		await get_tree().process_frame
+	check("unknown.count", n >= 17, n)
+	for r in [[177, "深渊:未知存在"], [167, "深渊:浊之深渊"], [168, "深渊:蚀之魔渊"]]:
+		check("name.%d" % r[0], str(XDB.rec("MapInfos", r[0]).name) == r[1] and str(XDB.map(r[0]).displayName) == r[1] and str(XAbyssMerchant.route(r[0]).name) == r[1], [XDB.rec("MapInfos", r[0]).name, XDB.map(r[0]).displayName])
+
+
+static func _unknown_at(list: Array) -> int:
+	for i in list.size():
+		if int(list[i].code) == 201 and XAbyssMerchant.is_unknown(int(list[i].parameters[1])):
+			return i
+	return -1
 
 
 # ---- 西游档零差异 ----
@@ -345,6 +391,14 @@ func _xiyou() -> void:
 	XDungeon.battle_finished(344, 0, 107)
 	await MVInterpreter.new(host, 107, 5, [{"code": 355, "indent": 0, "parameters": [XAbyssMerchant.EXTRA_JS]}, {"code": 0, "indent": 0, "parameters": []}]).run()
 	check("xiyou.extra_only_merchant", s.boss_mastery.is_empty() and XAbyssMerchant.balance(s, "layer:天之上:abyss") == 10, [s.boss_mastery, XAbyssMerchant.ledger(s)])
+	check("xiyou.names_same", str(XDB.map(177).displayName) == "深渊:未知存在77" and str(XDB.rec("MapInfos", 167).name) == "深渊:浊之深渊1")
+	# 去未知存在照旧不补点
+	XAbyssMerchant.on_map_setup(s, 4, 37)
+	s.map_id = 37
+	XAbyssMerchant.battle_started(s, 145)
+	XAbyssMerchant.battle_ended(0)
+	await MVInterpreter.new(host, 37, 5, [{"code": 201, "indent": 0, "parameters": [0, 152, 9, 14, 0, 0]}, {"code": 0, "indent": 0, "parameters": []}]).run()
+	check("xiyou.unknown_no_points", s.map_id == 152 and XAbyssMerchant.balance(s, "layer:13:abyss") == 0, XAbyssMerchant.ledger(s))
 	# 门照原来：提示后走离开
 	host.trace.clear()
 	host.picks = [0]

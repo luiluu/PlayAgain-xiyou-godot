@@ -146,6 +146,14 @@ static func extra_reward(s: XState, js: String) -> bool:
 	return EXTRA_ROUTES and (js == EXTRA_JS or js == EXTRA_JS_OPEN) and XTianqi.active(s)
 
 
+## T928（启封）：打赢后选「前往未知存在」，原版在 CE1439 之前就换了图，刚打完这张的深渊点丢了。换图前只把点领了
+## （人要走，不掷商人、不动保底）；未知存在那份打赢后照领。已领过、没打赢、不是从深渊去未知存在的都不动
+static func before_transfer(interp, to: int) -> void:
+	var s := XState.current
+	if XTianqi.active(s) and is_unknown(to) and not is_unknown(int(s.map_id)):
+		await complete(s, interp, false, true)
+
+
 ## 商人出现时要不要当场打开（启封 175）
 static func opens_at_once(s: XState) -> bool:
 	return EXTRA_ROUTES and int(s.map_id) == 175 and XTianqi.active(s)
@@ -292,7 +300,8 @@ static func ledger_key(key: String) -> String:
 
 
 ## M.complete(interpreter)：领到点数返回 true；出现时提示（NO_FORCE_OPEN 关着时提示后直接打开商人，interp 为 null 时不开）
-static func complete(s: XState, interp = null, force_open := false) -> bool:
+## points_only（T928，启封选了去未知存在）：只领点，不掷商人、不动保底
+static func complete(s: XState, interp = null, force_open := false, points_only := false) -> bool:
 	var cur = run(s)
 	var r := route(int(s.map_id))
 	if cur == null or r.is_empty() or bool(cur.claimed) or battle.is_empty() or not bool(battle.won) or not bool(battle.eligible) \
@@ -307,8 +316,9 @@ static func complete(s: XState, interp = null, force_open := false) -> bool:
 	var gain := reward_of(who)
 	l.balances[who.key] = int(l.balances.get(who.key, 0)) + gain
 	var misses := int(l.misses.get(who.key, 0))
-	cur.appeared = misses >= int(c.pity) - 1 or MVEventCore.random_float(s) < float(c.encounterRate)
-	l.misses[who.key] = 0 if cur.appeared else misses + 1
+	cur.appeared = not points_only and (misses >= int(c.pity) - 1 or MVEventCore.random_float(s) < float(c.encounterRate))
+	if not points_only:
+		l.misses[who.key] = 0 if cur.appeared else misses + 1
 	# 按层合账时带上这一份现有的点数（Kyo 11-19 清单 3；玩家可见文字，待小A 审）
 	var total := ("（本层共 %d 点）" % int(l.balances[who.key])) if LAYER_LEDGER else ""
 	# T621：不强制弹出时提示玩家自己去找（玩家可见文字，待小A 审）

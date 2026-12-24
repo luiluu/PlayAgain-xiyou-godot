@@ -531,9 +531,11 @@ func _r1_merchant() -> void:
 	var s := _tq([13, 104, 106, 148])
 	s.map_id = 160
 	s.flags[XAbyssMerchant.RUN_FLAG] = {"sequence": 1, "claimed": true, "appeared": true, "used": 0, "seed": 1,
-		"identity": {"key": "abyss:", "kind": "深渊商人"}}
+		"identity": {"key": "abyss:", "kind": "深渊商人"},
+		"pool": XDB.table("CodexMerchants").routes["160"].pool.duplicate(true)}  # T928 起启封这张图的货架换过了；拿原表的池试「停产件不当本体」
+	check("r1m_route_no_retired", not XAbyssMerchant.route(160).pool.any(func(d): return XTianqiWeaponRework.retired("weapon", int(d.id)) and str(d.db) == "Weapons"))
 	var pool_bad := XAbyssMerchant.pool(s, "武器").filter(func(d): return XTianqiWeaponRework.retired("weapon", int(d.id)))
-	check("r1m_pool_has_retired", not pool_bad.is_empty(), pool_bad)  # 路线池里确有停产武器，下面的排除才有意义
+	check("r1m_pool_has_retired", not pool_bad.is_empty(), pool_bad)  # 原表的池里确有停产武器，下面的排除才有意义
 	for shelf in ["treasure", "collection"]:
 		check("r1m_bodies_" + shelf, not XTianqiMerchant.bodies(s, "武器", shelf).any(func(d): return XTianqiWeaponRework.retired("weapon", int(d.id))))
 	var got_bad := []

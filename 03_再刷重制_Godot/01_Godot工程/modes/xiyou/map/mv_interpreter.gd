@@ -298,6 +298,7 @@ func _host_command(c: Dictionary):
 				host.change_battleback(str(p[0]), str(p[1]))
 		201:
 			if int(p[0]) == 0:
+				await XAbyssMerchant.before_transfer(self, int(p[1]))  # T928：启封去未知存在前先领这张的深渊点
 				var to: Vector2i = TRANSFER_FIX.get("%d:%d:%d:%d:%d" % [map_id, event_id, int(p[1]), int(p[2]), int(p[3])], Vector2i(int(p[2]), int(p[3])))
 				await host.transfer(int(p[1]), to.x, to.y, int(p[4]), int(p[5]) if p.size() > 5 else 0)
 			else:
