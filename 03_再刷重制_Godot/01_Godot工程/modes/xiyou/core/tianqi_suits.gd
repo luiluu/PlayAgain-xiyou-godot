@@ -768,7 +768,7 @@ static func _is_curse_state(id: int) -> bool:
 
 
 ## T778 R1（P1-3）：九天玄女（#181）5 件仅响应治疗技能，显式排除治疗道具（如威德舍利）
-static func _is_heal_skill(skill: Dictionary, r: Dictionary) -> bool:
+static func _is_heal_skill(skill: Dictionary, r: Dictionary, actor = null) -> bool:
 	if skill.is_empty() or XBattleLogic.is_item(skill):
 		return false
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
@@ -776,7 +776,7 @@ static func _is_heal_skill(skill: Dictionary, r: Dictionary) -> bool:
 		return true
 	if float(r.get("hp", 0.0)) < 0.0:
 		return true
-	return XTianqiRunewords.matches_skill("heal", skill)
+	return XTianqiRunewords.matches_skill("heal", skill, actor)
 
 
 ## T778 R1（P1-2）：统一拦截一切派生／再释放／原生反射与反击／七印派生／兵器器灵派生／模块子段伤害，
@@ -1176,7 +1176,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				_sig_bump(st, "yunya_hits")
 
 	# 5. #181 九天玄女（5 件）：治疗技能驱散目标 1 个可清除减益并给 2 回合「神赐」（暴击率 +8%、刷新不叠）
-	if u is XActor and t is XActor and t.is_alive() and _is_heal_skill(skill, r):
+	if u is XActor and t is XActor and t.is_alive() and _is_heal_skill(skill, r, u):
 		var xn := _active_sig_cfg(u, "xuannv")
 		var bcri := int(xn.get("heal_bless_cri", 0))
 		var disp := int(xn.get("heal_dispel", 0))
