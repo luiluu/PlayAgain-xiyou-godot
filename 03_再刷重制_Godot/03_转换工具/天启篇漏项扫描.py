@@ -1020,26 +1020,6 @@ def seq_states(sk: dict, sp: dict) -> set[int]:
     return out
 
 
-D_STATE_RE = re.compile(r"^\s*add state\s+(\d+)", re.I)
-
-
-def is_counter_state(note: str) -> bool:
-    g = G_SHUXING_RE.search(note)
-    return bool(g and re.search(r"=\s*[+-]?\s*\d", g.group(1)) and "_stateCounter" in note)
-
-
-def seq_states(sk: dict, sp: dict) -> set[int]:
-    """动作序列里 Add State 挂的状态（改写表 seq 的 drop_cmd 删掉的不算）。"""
-    dropped = {str(o.get("match", "")) for k in ("seq", "setup_seq", "follow_seq", "finish_seq") for o in sp.get(k, []) or [] if o.get("op") == "drop_cmd"}
-    out = set()
-    for cmds in (sk.get("yepSeq") or {}).values():
-        for c in cmds if isinstance(cmds, list) else []:
-            m = SEQ_ADD_STATE_RE.match(str(c[0])) if isinstance(c, list) and c else None
-            if m and str(c[0]) not in dropped:
-                out.add(int(m.group(1)))
-    return out
-
-
 D_STATE_RE = re.compile(r"<\s*(?:Start\w*PushState|RecPushState|PushsubState|PushState)\s*0*(\d+)", re.I)
 
 
