@@ -1613,9 +1613,9 @@ func _t121_status() -> void:
 	_check("t121.page4", pr.contains("烙印：") and pr.contains("「砥柱」") and pr.contains("45%") and pr.contains("加深："), pr)
 	_check("t121.page5", str(det[0].text) == "烙印" and dr.contains("代价：出头鸟、皮薄、虚不受补") and dr.find("烙印") < dr.find("难度对照"), dr)
 	# T904：每条常驻代价都带一行说明，紧跟「代价」行、按表里顺序；没过线的不出
-	var want := {4500: [XGuide.TEXT_BIRD, XGuide.TEXT_THIN % 25, XGuide.TEXT_WEAK_HEAL % [50, 50]],
-		8000: [XGuide.TEXT_BIRD, XGuide.TEXT_THIN % 25, XGuide.TEXT_WEAK_HEAL % [50, 50], XGuide.TEXT_NO_GROUP, XGuide.TEXT_BURN % 4],
-		10000: [XGuide.TEXT_BIRD, XGuide.TEXT_THIN % 25, XGuide.TEXT_WEAK_HEAL % [50, 50], XGuide.TEXT_NO_GROUP, XGuide.TEXT_BURN % 4, XGuide.TEXT_ONE_LIFE],
+	var want := {4500: [XTianqiBrandText.TEXT_BIRD, XTianqiBrandText.TEXT_THIN % 25, XTianqiBrandText.TEXT_WEAK_HEAL % [50, 50]],
+		8000: [XTianqiBrandText.TEXT_BIRD, XTianqiBrandText.TEXT_THIN % 25, XTianqiBrandText.TEXT_WEAK_HEAL % [50, 50], XTianqiBrandText.TEXT_NO_GROUP, XTianqiBrandText.TEXT_BURN % 4],
+		10000: [XTianqiBrandText.TEXT_BIRD, XTianqiBrandText.TEXT_THIN % 25, XTianqiBrandText.TEXT_WEAK_HEAL % [50, 50], XTianqiBrandText.TEXT_NO_GROUP, XTianqiBrandText.TEXT_BURN % 4, XTianqiBrandText.TEXT_ONE_LIFE],
 		1000: []}
 	for v in want:
 		_setb(a, v, 6, true)
@@ -1623,7 +1623,7 @@ func _t121_status() -> void:
 		var names := XTianqiBrand.cost_names(a, s)
 		var at := lines.find(XTianqiBrand.TEXT_COSTS % ("、".join(names) if not names.is_empty() else "无"))
 		var n: int = (want[v] as Array).size()
-		_check("t904.cost_lines_%d" % v, at >= 0 and XGuide.cost_lines(a, s) == want[v] and lines.slice(at + 1, at + 1 + n) == want[v] and lines[at + 1 + n] == "", lines.slice(0, 14))
+		_check("t904.cost_lines_%d" % v, at >= 0 and XTianqiBrandText.cost_lines(a, s) == want[v] and lines.slice(at + 1, at + 1 + n) == want[v] and lines[at + 1 + n] == "", lines.slice(0, 14))
 	var all := pr + "\n" + dr
 	_check("t121.no_jing_anchor", not all.replace("秘境", "").contains("境") and not all.contains("锚") and not all.contains("真气"), all)
 
