@@ -6101,10 +6101,15 @@
  "T899": {
   "_note": "T899：动作脚本、公共事件里漏删的旧增益（名单 归档/交付截图/luiluu_t899/三类表.md）。开关 XTianqiBase.TUNE_T899，叠在最后",
   "skills": {
+   "1120": {"setup_seq": [{"op": "drop_if", "match": "includes(1121)"}], "end_states": [{"state": 115, "need": 1121, "to": "target"}]},
    "1199": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
    "1200": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}], "extend_self": [{"state": 120, "turns": 1, "need": 1202}]},
    "1205": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
    "1206": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
+   "1223": {"setup_seq": [{"op": "drop_if", "match": "includes(1230)"}]},
+   "1226": {"setup_seq": [{"op": "drop_if", "match": "includes(1230)"}]},
+   "1229": {"setup_seq": [{"op": "drop_if", "match": "includes(1230)"}]},
+   "1232": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 950"}], "crit_add": 0.2, "end_states": [{"state": 123, "need": 1230}]},
    "2320": {"effects_remove": [[44, 328]]},
    "2611": {"seq": [{"op": "drop_if", "match": "includes(2614)"}]},
    "2612": {"seq": [{"op": "drop_if", "match": "_skills.includes(26"}, {"op": "drop_cmd", "match": "Add State 266"}], "consume_self": [266]},
@@ -6130,8 +6135,23 @@
    "6276": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 3}, {"op": "drop_cmd", "match": "Add State 1676"}, {"op": "drop_cmd", "match": "Add State 1679"}]},
    "6277": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 4}, {"op": "drop_cmd", "match": "Add State 1676"}]},
    "7059": {"seq": [{"op": "drop_if", "match": "includes(7053)"}]},
+   "10458": {"hp_to_one": true},
    "10707": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 471"}]},
    "10719": {"seq": [{"op": "drop_if", "match": "_skills.includes(26"}, {"op": "keep_effects", "n": 5}, {"op": "drop_cmd", "match": "Add State 266"}]}
+  },
+  "states": {
+   "110": {"name": "天蓬法咒", "turns": 1, "auto": 2, "state_note": "伤害 +5%"},
+   "115": {"name": "大海庇护", "note_remove": ["passiveHarmRe\\d+"], "note_add": "<passiveSPBST6:-5%><passiveSPBST7:-5%>", "turns": 3, "auto": 2, "state_note": "承受伤害 −5%"},
+   "116": {"name": "野性印记", "turns": 3, "auto": 2, "state_note": "全属性 +5%"},
+   "122": {"name": "炽魂", "note_remove": ["Element Amplify \\d+"], "note_add": "<Element Amplify 2: +5%>", "traits": [{"code": 21, "dataId": 6, "value": 1.05}], "turns": 2, "auto": 2, "state_note": "敏捷 +5%，火焰伤害 +5%"},
+   "123": {"name": "连斩术", "turns": 2, "auto": 2, "state_note": "普通攻击两次"},
+   "125": {"auto": 2},
+   "956": {"note_sub": [["(?is)<G_ShuXing>.*?</G_ShuXing>", ""]], "note_remove": ["passiveCrHarmRi"], "traits": [{"code": 21, "dataId": 2, "value": 1.05}, {"code": 21, "dataId": 3, "value": 1.05}, {"code": 21, "dataId": 4, "value": 1.05}, {"code": 21, "dataId": 5, "value": 1.05}, {"code": 21, "dataId": 6, "value": 1.05}, {"code": 21, "dataId": 7, "value": 1.05}], "turns": 2, "auto": 2, "state_note": "全属性 +5%"},
+   "971": {"turns": 2, "auto": 2},
+   "972": {"turns": 2, "auto": 2},
+   "976": {"turns": 2, "auto": 2},
+   "977": {"turns": 2, "auto": 2},
+   "2720": {"name": "燃血", "state_kind": "异常", "effects_remove": true, "traits": [{"code": 23, "dataId": 6, "value": 1.5}, {"code": 23, "dataId": 7, "value": 1.5}], "turns": 2, "auto": 2, "state_note": "受到的伤害 +50%"}
   }
  }}
 }
