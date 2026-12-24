@@ -3065,6 +3065,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	_take_state_reserves()
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
 	XTianqiBreaker.note_form(self, u, from, skill)  # T874：普攻变出来的招仍算普攻，主动帧跟着换
+	skill = XTianqiAttackLine.typed(u, skill)  # T881：魔攻高的人 1 号普攻改法术招（默认关）
 	skill = XAlienBattle.project(u, skill)  # 异化行动道具投影（A.project 换掉 Game_Action.item）：祸祝等，之后各处都读投影
 	skill = XTianqiRunewordSigs.project_skill(self, u, skill)  # T680（2O 破晓拔剑）：主动普攻改为敌方全体神圣 60%（反击不改）
 	# 导入角色平衡：禁用角色／禁用号角的 useItem 直接返回（不扣物品、不付费、不进冷却、不前移），行动（含行动序列）对目标无效

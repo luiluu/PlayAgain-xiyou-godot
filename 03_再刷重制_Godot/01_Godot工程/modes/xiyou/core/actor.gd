@@ -1493,6 +1493,9 @@ func attack_skill_id() -> int:
 		return XTusu.attack_id(self, super.attack_skill_id())  # 屠苏 attackSkillId 包装：武具态恒为归形
 	return XTianqiFukong.attack_id(self, super.attack_skill_id())  # T647：芙空／咩咩子按形态替换普攻（仅天启篇）
 
+func attack_skill() -> Dictionary:
+	return XTianqiAttackLine.typed(self, super.attack_skill())  # T881：魔攻高的人 1 号普攻改法术招（默认关）
+
 ## 指令窗「攻击」那一项的名字：YEP_WeaponUnleash addAttackCommand 取技能的 commandAttackText（备注 <Command Text: x>／<Attack Text: x>，
 ## 同义 Name，后写的盖前面；没有就技能名）；甚尔（installNativeTojiRuntime）直接用技能名
 func attack_command_text() -> String:

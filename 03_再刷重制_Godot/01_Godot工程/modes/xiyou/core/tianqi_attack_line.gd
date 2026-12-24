@@ -35,6 +35,10 @@ static var WHOLE_SET := true
 
 ## T874：从普攻变出来的招仍算普攻——最后的牌的黄牌、蓝牌，霸王丸一系打出的霸王连斩、红丸；吃得到连击 +1、热手，不再算技能。false＝变招后不算普攻
 static var FORMS := true
+## T881（卡 P2）：普攻等级。普攻 0～10 级从 100% 匀速涨到本人系数，11～13 级再乘 108／115／123%；物攻、魔攻取高，魔攻高的 1 号普攻改成法术招、带本人主系别；
+## 换普攻的秘籍、装备和本人系数取低；13 级守势；MASTERY_CLAMP 的临时封顶不再管。默认关，还要 XTianqiSkillLevel 的总开关开着（等级上限、归并在那边）；关着逐点不变
+static var LEVEL := false
+
 ## T874：打队友、打自己的替换普攻（attack_line.one_share）一次只给一份，自带、词条、红印、双针给的攻击次数都不加。false＝只有连击和指虎不加
 static var ONE_SHARE := true
 
@@ -126,9 +130,13 @@ static func rate_of(a, skill: Dictionary) -> float:
 		r = float(_row(a).get("extra_pct", 100)) / 100.0
 	if BOOK_DISCOUNT:
 		var e := _replace_row(int(skill.get("id", 0)))
-		if not Array(e.get("except", [])).any(func(x): return int(x) == int(a.actor_id)) and Array(e.get("armors", [])).all(func(x): return a.has_base_equip("armor", int(x))):
+		if _replace_applies(a, e):
 			r = minf(r, float(e.get("extra_pct", 100)) / 100.0)
 	return r
+
+
+static func _replace_applies(a, e: Dictionary) -> bool:
+	return not Array(e.get("except", [])).any(func(x): return int(x) == int(a.actor_id)) and Array(e.get("armors", [])).all(func(x): return a.has_base_equip("armor", int(x)))
 
 
 ## 替换普攻那一招的折扣（attack_line.replace.skills）：只认换上的技能号，不管是秘籍、武器、副手还是法宝换的，换哪件都绕不过去。
@@ -258,8 +266,12 @@ static func relic_damage(logic, u, atk: Dictionary, t) -> float:
 	_relic = false
 	return v
 
-## 主动普攻命中（XTianqiBreaker.after_apply，f＝行动帧）：热手 +1 层，每次出手最多一次，本场不清
+## 主动普攻命中（XTianqiBreaker.after_apply，f＝行动帧）：热手 +1 层，每次出手最多一次，本场不清；13 级守势（T881）
 static func note_hit(logic, a, skill: Dictionary, f: Dictionary) -> void:
+	if level_on() and not bool(f.get("guard_set", false)) and a.is_attack(skill):
+		f.guard_set = true
+		if attack_level(a, skill) >= int(_lv().guard_level):
+			XTianqiBreaker._unit(logic, a).guard_until = int(logic.turn) + 1
 	if not ZHIHU or bool(f.get("warmed", false)) or not a.is_attack(skill):
 		return
 	var w := XTianqiBreaker.fx(a, "warm")
@@ -305,10 +317,144 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 
 ## 普攻熟练的乘数（XSkillMastery.damage）：名单里的人不超过本人系数
 static func mastery(item: Dictionary, a, initial: float, value: float) -> float:
-	if not MASTERY_CLAMP or not (a is XActor) or not on() or not _row(a).has("mastery_cap") or not a.is_attack(item):
+	if level_on() or not MASTERY_CLAMP or not (a is XActor) or not on() or not _row(a).has("mastery_cap") or not a.is_attack(item):
 		return value
 	var cap := initial * float(_row(a).mastery_cap) / 100.0
 	return minf(value, cap) if initial > 0.0 else maxf(value, cap)
+
+
+# ---- 普攻等级（T881，卡 P2） ----
+
+const MAX_LEVEL := 13
+const FULL_LEVEL := 10
+const MAG_KEY := "_t881_mag"
+
+
+static func level_on() -> bool:
+	return LEVEL and XTianqiSkillLevel.on()
+
+
+static func _lv() -> Dictionary:
+	return _d().get("level", {})
+
+
+## 这一招按普攻算时的等级（练的＋词条）。本人所有替换普攻共用 1 号的等级；甚尔各咒具、宿傩读来源招，照自己的
+static func attack_level(a, item: Dictionary) -> int:
+	var lv: int = a.skillMasteryLevelOf(int(item.id))
+	if not XToji.own(a) and not XSukuna.own(a):
+		lv = maxi(lv, a.skillMasteryLevelOf(XBattler.ATTACK_SKILL_ID))
+	return clampi(lv, 0, MAX_LEVEL)
+
+
+## 本人系数：普攻 10 级是 0 级的几倍
+static func level_coef(a) -> float:
+	return float(_row(a).get("level_pct", _lv().get("default_pct", 100))) / 100.0
+
+
+## 11、12、13 级在本人系数上再乘的
+static func over_mult(lv: int) -> float:
+	return float(_lv().over_pct[mini(lv, MAX_LEVEL) - FULL_LEVEL - 1]) / 100.0 if lv > FULL_LEVEL else 1.0
+
+
+## 这一招这个等级打几倍（1＝0 级）。换普攻的秘籍、装备：单下系数＝书上的和本人系数里低的那个，不再乘等级，10 级以上照乘。
+## 破晓、打全体的、打几个随机目标的（范围 2、4、5、6，不管是本人自带、装备、秘籍还是变招），涨的那部分只按 aoe_pct 算（成长线 4.2）；随机一个目标的（范围 3）算单体
+static func level_mult(a, item: Dictionary, lv: int) -> float:
+	var c := level_coef(a)
+	var over := over_mult(lv)
+	var dawned: bool = item.has("_t863_dawn") or bool(item.get("_rw_draw_sword", false))
+	var part := float(_lv().aoe_pct) / 100.0 if dawned or int(item.get("scope", 1)) in [2, 4, 5, 6] else 1.0
+	var e := {} if dawned else _replace_row(int(item.get("id", 0)))
+	if not e.is_empty() and e.has("base_pct") and _replace_applies(a, e):
+		return minf(1.0, c / (float(e.base_pct) / 100.0)) * (1.0 + (over - 1.0) * part)
+	return 1.0 + ((1.0 + (c - 1.0) * float(mini(lv, FULL_LEVEL)) / float(FULL_LEVEL)) * over - 1.0) * part
+
+
+## 这一下吃不吃普攻等级：主动普攻、再动多出来的普攻、估伤和面板吃；原生反击只有 counter_level 的人（战马哥）吃；
+## 护腕、怒击、连珠弩、钥匙串、雷火弹这些追加的普攻不吃，按 0 级打
+static func eats_level(a, item: Dictionary) -> bool:
+	if XTianqiBreaker.deriving > 0 or _relic:
+		return false
+	var logic = XAlienBattle.active_logic()
+	if logic == null:
+		return true
+	if XTianqiSkills.counter_depth > 0:
+		return bool(_row(a).get("counter_level", false))
+	if logic._exec_forcing:
+		return false
+	if logic._hit_direct == null or not logic.has_meta(XTianqiBreaker.META) or XTianqiBreaker._store(logic).frames.is_empty():
+		return true
+	return XTianqiLedger.is_recast(logic) or not XTianqiBreaker._main_frame(logic, XTusu.outer_subject(a, item), item).is_empty()
+
+
+## XSkillMastery.damage 和智能选招的估伤：普攻按等级乘多少；不归这条管返回 -1（照每级 +3%）
+static func level_rate(item: Dictionary, a) -> float:
+	if not level_on() or not (a is XActor) or not a.is_attack(item):
+		return -1.0
+	return level_mult(a, item, attack_level(a, item)) if eats_level(a, item) else 1.0
+
+
+static var _typing := false
+static var _mag := {}  # 系别 → [1 号记录, 法术副本]
+
+
+## 1 号普攻：魔攻比物攻高的人改成法术招，扣魔防，带本人主系别。有自己普攻规格的（徐凤年）不改
+static func typed(a, skill: Dictionary) -> Dictionary:
+	if not LEVEL or _typing or not (a is XActor) or int(skill.get("id", 0)) != XBattler.ATTACK_SKILL_ID or skill.has(MAG_KEY) or not level_on() \
+			or not XTianqiSkills.attack1_applies(skill, a) or XTianqiSkills.attack1_spec(a) != XTianqiSkills.ATTACK1_SPEC:
+		return skill
+	_typing = true
+	var e := main_element(a) if a.mat > a.atk else -1
+	_typing = false
+	if e < 0:
+		return skill
+	var hit = _mag.get(e)
+	if hit is Array and is_same(hit[0], skill):
+		return hit[1]
+	var copy := skill.duplicate(false)
+	copy["damage"] = (skill.damage as Dictionary).duplicate(false)
+	copy.damage["elementId"] = e
+	copy["hitType"] = 2
+	copy[MAG_KEY] = true
+	_mag[e] = [skill, copy]
+	return copy
+
+
+static var _elem := {}  # 角色号 → [会的技能号那一套, 主系别]；每次取普攻都要问，重数一遍技能表约 2 ms
+
+
+## 本人主系别：表里写了 element 认它；没写＝会的伤害招里最多的那一系，一样多取后学的；一招有系的都没有＝0（无属性）
+static func main_element(a) -> int:
+	if _row(a).has("element"):
+		return int(_row(a).element)
+	var key: Array = [a.actor_id, XActor._skills_epoch, XState.current.get_instance_id() if XState.current != null else 0, a._ids_held().duplicate()]
+	var kept = _elem.get(a.actor_id)
+	if kept is Array and kept[0] == key:
+		return kept[1]
+	var n := {}
+	var best := 0
+	for s in a.skills():
+		if int(s.id) == XBattler.ATTACK_SKILL_ID or not int(s.get("damage", {}).get("type", 0)) in [1, 5]:
+			continue
+		var e := int(s.damage.get("elementId", 0))
+		if e <= 1:
+			continue
+		n[e] = int(n.get(e, 0)) + 1
+		if best == 0 or int(n[e]) >= int(n[best]):
+			best = e
+	_elem[a.actor_id] = [key, best]
+	return best
+
+
+## 守势（13 级）：主动普攻命中后，到自己下次出手前受到的伤害 −guard_pct%，和境底、迎锋等同在承伤池里相加（XTianqiBrand.taken_mult）。不叠；一直出不了手的到下回合末为止
+static func guard_add(logic, b) -> float:
+	if not level_on() or logic == null or not logic.has_meta(XTianqiBreaker.META):
+		return 0.0
+	return -float(_lv().guard_pct) / 100.0 if int(XTianqiBreaker._store(logic).units.get(b, {}).get("guard_until", -1)) >= int(logic.turn) else 0.0
+
+
+## 出手了（XTianqiBreaker.act_begin）：上一次的守势到此为止
+static func guard_end(logic, a) -> void:
+	XTianqiBreaker._store(logic).units.get(a, {}).erase("guard_until")
 
 
 ## 确认阶段的状态：正在打的是多打的那一下时，不跑千刃乱雨

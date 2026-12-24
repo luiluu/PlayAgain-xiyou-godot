@@ -413,7 +413,7 @@ func _test_4_penetration_def_ignore_and_text() -> void:
 	# 给敌人挂固定减伤（harmRe = 5000）并给角色装 50% 百分比穿透装备与固定穿透测试装备
 	var harm_st := 0
 	for st in XDB.table("States"):
-		if st is Dictionary and str(st.get("note", "")).contains("<passiveHarmRe02:"):
+		if st is Dictionary and str(XDB.rec("States", int(st.id)).get("note", "")).contains("<passiveHarmRe02:"):  # 看生效的那份（T899 把 115 改成了百分比减伤，原表还是旧的）
 			harm_st = int(st.id)
 			break
 	if harm_st > 0:
@@ -777,7 +777,7 @@ func _test_7_xiyou_untouched() -> void:
 	# 西游档敌人固定减伤不清、不转无视防御、不建 bySource、文案照旧
 	var harm_st := 0
 	for st in XDB.table("States"):
-		if st is Dictionary and str(st.get("note", "")).contains("<passiveHarmRe02:"):
+		if st is Dictionary and str(XDB.rec("States", int(st.id)).get("note", "")).contains("<passiveHarmRe02:"):  # 看生效的那份（T899 把 115 改成了百分比减伤，原表还是旧的）
 			harm_st = int(st.id)
 			break
 	if harm_st > 0:

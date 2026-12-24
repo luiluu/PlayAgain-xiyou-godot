@@ -55,6 +55,8 @@ static func is_magical(item: Dictionary) -> bool:
 static func item_mode(item: Dictionary, skills_only := false) -> String:
 	if skills_only and not item.has("stypeId"):
 		return "magical" if is_magical(item) else "physical"
+	if item.has(XTianqiAttackLine.MAG_KEY):
+		return "magical"  # T881：魔攻高的人的 1 号普攻
 	var spec: Dictionary = elements_data().skills.get(str(int(item.get("id", 0))), {})
 	return str(spec.get("mode", "magical" if is_magical(item) else "physical"))
 
@@ -578,6 +580,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		tianqi *= XTianqiWeakB2A.out_mult(item, b)  # T882（弱者专属词条 橙的炮火八成、鼬的双龙主次；没换形态恒 1）
 		tianqi *= XTianqiWeakB1C.taken_mult(b)  # T857（弱者专属词条 白起）：每欠 1 点杀气受到的伤害 +5%（没欠、西游档恒 1）
 		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
+		tianqi *= XTianqiSkills.state_taken_mult(b)  # T881：状态行 taken_pct（诛仙舍身剑·燃血 +50%；没挂恒 1）
 	var tq_elem := tq_deck and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a, options)
 	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a, options))

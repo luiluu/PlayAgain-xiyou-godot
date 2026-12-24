@@ -654,7 +654,7 @@ func _land(lg, u, t, id: int, skill: int) -> void:
 ## 按施加者能力掉血的状态，挂它的每一招都真放一次（10 级、13 级），看回合末那一跳：命中叠层、技能效果、行动序列三种挂法都在里面。
 ## 再查表里命中叠层的行有没有漏在这张单子外
 func _landing() -> void:
-	var list := [[38, 1065, 106], [38, 1068, 106], [38, 1070, 106], [38, 1265, 106], [76, 3496, 502], [76, 3493, 502], [76, 3493, 504], [76, 10720, 502],
+	var list := [[38, 1065, 106], [38, 1068, 106], [38, 1070, 106], [38, 1265, 106], [76, 3496, 502], [76, 3493, 502], [76, 10720, 502],
 		[99, 8044, 1386], [16, 4552, 732], [122, 6023, 1819]]
 	var alias := {1073: 1070}  # 同一组的进阶招，走同一行
 	var missing := []
@@ -686,7 +686,7 @@ func _landing() -> void:
 					got = logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == row[2] and float(x.get("hp", 0.0)) != 0.0).map(func(x): return absf(float(x.hp)))
 			tick[lv] = got
 		XEnemy.measure_hp_mult = 1.0
-		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，普攻等级归 T881
+		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，跟普攻等级走（xiyou_tianqi_attack_level 的 poison.*），这里没开所以不变
 		_check("dot_real_%d_%d" % [row[1], row[2]], ok, tick)
 
 

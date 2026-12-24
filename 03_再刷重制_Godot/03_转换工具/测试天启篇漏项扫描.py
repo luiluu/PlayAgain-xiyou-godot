@@ -591,6 +591,56 @@ class TestLeakScanner(unittest.TestCase):
             (code / "a.gd").write_text("const DELETED := []\n", encoding="utf-8")
             self.assertEqual(len(run(row)), 1)
 
+    def test_class_d_advance_and_enemy_ce_entries(self) -> None:
+        """T896：角色进阶教的、对手出招带出的公共事件教的／强放的，都要追到；改写表删掉使用效果的敌招不算，装备招（actor_only）照原记录算。"""
+        dmg = {"type": 1, "formula": "a.atk*99"}
+        skills = {i: {"id": i, "name": f"招{i}", "note": "", "damage": dmg} for i in (201, 202, 203, 204)}
+        skills[200] = {"id": 200, "name": "进阶给的", "note": "", "effects": [{"code": 44, "dataId": 5}]}
+        skills[300] = {"id": 300, "name": "敌招", "note": "", "effects": [{"code": 44, "dataId": 6}]}
+        ces = {5: {"id": 5, "list": [{"code": 318, "parameters": [0, 1, 0, 201]}]},
+               6: {"id": 6, "list": [{"code": 318, "parameters": [0, 1, 0, 202]}, {"code": 339, "parameters": [1, 1, 203, -1]}, {"code": 318, "parameters": [0, 2, 0, 204]}]}}
+        plugins = {"Star_ActorAdvanced": {"Advanced 1": '{"AdvancedActId":"1","AdvancedActNum":"3","AdvancedSkiId":"[[9],[200,]]"}', "Advanced 2": ""}}
+        enemies = {7: {"id": 7, "actions": [{"skillId": 300}]}}
+
+        def run(rows=None, pl=plugins, en=enemies):
+            res = SCAN.scan_class_d({"tiers": {"强者": [1]}, "skills": rows or {}}, {}, {}, {}, skills, {}, {1: {"id": 1, "name": "甲", "classId": 1}},
+                                    {1: {"learnings": []}}, ces, {}, {}, pl, en)
+            return {x["id"]: x["channels"] for x in res["items"]}
+        self.assertEqual(run(), {200: ["advance"], 201: ["ce_learn"], 202: ["foe_ce_learn"], 203: ["foe_force"]})
+        self.assertEqual(run(pl={}), {202: ["foe_ce_learn"], 203: ["foe_force"]})
+        self.assertEqual(sorted(run({"300": {"effects_remove": [[44, 6]]}}, pl={})), [])
+        self.assertEqual(sorted(run({"300": {"effects_remove": [[44, 6]], "actor_only": True}}, pl={})), [202, 203])
+
+    def test_real_repo_t896_entries_caught(self) -> None:
+        """T896：真库里拿掉 3793 的改写、拿掉天虎令对手那条裁定，进阶和敌招两条入口都要报。"""
+        sr = SCAN.load_effective_skill_rework()
+        sr["skills"].pop("3793", None)
+        t = SCAN.load_table
+        res = SCAN.scan_class_d(sr, {}, {}, {}, t("Skills"), t("States"), t("Actors"), t("Classes"), t("CommonEvents"), {}, {}, SCAN.load_plugins(), t("Enemies"))
+        got = {(x["actor_id"], x["id"]): x for x in res["items"] if x["high_risk"]}
+        self.assertIn("进阶3", got[(2, 3793)]["chain"])
+        self.assertEqual(got[(93, 10506)]["channels"], ["foe_ce_learn"])
+        self.assertTrue(got[(93, 10504)]["exempt"])
+
+    def test_class_b_group_stacking_ce_state_and_dropped_manual(self) -> None:
+        """T896 分级：几招同名加成累计过线、事件自己挂没改写的强状态、元素易伤都算高危；人工核对里已删掉的进 dropped。"""
+        def scan(skills, ces, states):
+            return SCAN.scan_class_b({"tiers": {"强者": [1]}, "skills": {"90": {"actor": 1, "effects_remove": [[44, 3]]}}}, {}, {}, {}, skills, states,
+                                     {1: {"id": 1, "name": "甲", "classId": 1}}, {1: {"learnings": []}}, ces, {1: {"effects": [{"code": 44, "dataId": 2}]}}, {}, {})
+        learn = lambda *ids: [{"code": 318, "parameters": [0, 1, 0, i]} for i in ids]
+        sk = {i: {"id": i, "name": f"被动{i}", "note": "<passiveHarmRi:25>"} for i in (11, 12)}
+        sk[13] = {"id": 13, "name": "空被动", "note": ""}
+        sk[90] = {"id": 90, "name": "删掉的", "note": "", "effects": [{"code": 44, "dataId": 3}]}
+        st = {21: {"id": 21, "name": "增幅", "note": "<Element Amplify 2: +150%>"}, 22: {"id": 22, "name": "易伤", "note": "", "traits": [{"code": 11, "dataId": 1, "value": 1.2}]}}
+        one = lambda cmds: scan(sk, {2: {"id": 2, "name": "事件", "list": cmds}}, st)["groups"][0]
+        self.assertFalse(one(learn(11))["high_risk"])
+        self.assertTrue(one(learn(11, 12))["high_risk"])
+        for stid in (21, 22):
+            self.assertTrue(one(learn(13) + [{"code": 313, "parameters": [0, 1, 0, stid]}])["high_risk"])
+            self.assertFalse(one(learn(13) + [{"code": 313, "parameters": [0, 1, 1, stid]}])["high_risk"])
+        res = scan(sk, {3: {"id": 3, "name": "删掉的入口", "list": [{"code": 318, "parameters": [0, 0, 0, 11]}]}}, st)
+        self.assertEqual((res["manual_count"], res["dropped_count"]), (0, 1))
+
     def test_real_repo_class_d_all_judged(self) -> None:
         """T862：仓库现状——人工核对清单条条有裁定、裁定都还成立、没有过时登记。"""
         import contextlib, io, json as _json
