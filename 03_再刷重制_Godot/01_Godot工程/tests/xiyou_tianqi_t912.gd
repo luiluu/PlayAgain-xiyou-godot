@@ -6,7 +6,7 @@ const OLD := [1763, 1771, 1772, 1775, 1781, 1782, 1783, 1784, 1785, 1786, 1792, 
 
 func _run() -> void:
 	XMessageBox.auto = true
-	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _cards, _xiyou]:
+	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _cards, _xiyou]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -182,6 +182,61 @@ func _elysia() -> void:
 	_check("elysia.floor", mates.all(func(m): return m.hp == 1.0), mates.map(func(m): return m.hp))
 
 
+## 结果扫描扫出来的同类漏写：动作序列里挂的原版状态，设计稿都没有。放完全队八项属性不变（瑞普学了模式融合是六维 +5%）
+func _leftovers() -> void:
+	for row in [[56, 2094, [], []], [56, 2094, [5495], []], [97, 7059, [7053], [1599]], [120, 5624, [], [1142]], [124, 6275, [], [1676, 1677, 1678]], [124, 6275, [6082], [1676, 1677, 1678]], [124, 6276, [], [1676, 1679]], [124, 6277, [], [1676]]]:
+		var s := _state(int(row[0]))
+		var a := s.actor(int(row[0]))
+		_dress(s, a, "")
+		for id in [row[1]] + row[2]:
+			if not a.skill_ids.has(id):
+				a.learn_skill(id)
+		if (row[2] as Array).is_empty():
+			a.forget_skill(5495)
+		a.refresh_passive()
+		var lg := _fight(s, 91, 2)
+		lg.start_turn()
+		_flush(lg)
+		var tag := "%d%s" % [row[1], "".join((row[2] as Array).map(func(x): return "+%d" % x))]
+		var six := lg.actors.map(_six)
+		var hp := lg.actors.map(func(m): return [m.mhp, m.mmp])
+		var rec := XDB.rec("Skills", int(row[1]))
+		lg.act(a, rec, lg.enemies[0] if int(rec.scope) in [1, 2] else a)
+		_flush(lg)
+		var units: Array = lg.actors + lg.enemies
+		_check("left.no_old_state_%s" % tag, not units.any(func(m): return m.state_ids.any(func(x): return int(x) in row[3])), units.map(func(m): return m.state_ids))
+		_check("left.hp_same_%s" % tag, hp == lg.actors.map(func(m): return [m.mhp, m.mmp]), [hp, lg.actors.map(func(m): return [m.mhp, m.mmp])])
+		if int(row[1]) == 7059:
+			_check("left.six_%s" % tag, range(lg.actors.size()).all(func(i): return range(6).all(func(k): return absf(lg.actors[i].param(k + 2) - six[i][k] * (1.05 if k == 4 else 1.0)) <= maxf(2.0, six[i][k] * 0.002))), [six, lg.actors.map(_six)])
+		else:
+			var k := 1.05 if (row[2] as Array).has(5495) else 1.0
+			_check("left.six_%s" % tag, range(lg.actors.size()).all(func(i): return _ratio(six[i], _six(lg.actors[i]), k)), [six, lg.actors.map(_six)])
+			if k > 1.0:
+				_check("left.956_turns", lg.actors.all(func(m): return m.state_ids.has(956)) and int(XDB.rec("States", 956).maxTurns) == 2 and not str(XDB.rec("States", 956).note).contains("passiveCrHarmRi"))
+
+
+## 虎姐：公共事件 1619 不再给自己人挂 2027（双抗 −1000、生命 −30%）和 2032（全属性 +233、暴击 +50%）；敌方 2031 改六维 −5%
+func _hujie() -> void:
+	for id in [5928, 5935]:
+		var s := _state(89)
+		var a := s.actor(89)
+		_dress(s, a, "")
+		for x in [5928, 5935, 5934, 5938]:
+			if not a.skill_ids.has(x):
+				a.learn_skill(x)
+		a.refresh_passive()
+		var lg := _fight(s, 91, 2)
+		lg.start_turn()
+		_flush(lg)
+		var six := lg.actors.map(_six)
+		var hp := lg.actors.map(func(m): return m.mhp)
+		var foe: Array = _six(lg.enemies[0])
+		lg.act(a, XDB.rec("Skills", id), lg.enemies[0])
+		_flush(lg)
+		_check("hujie.team_%d" % id, hp == lg.actors.map(func(m): return m.mhp) and range(lg.actors.size()).all(func(i): return _ratio(six[i], _six(lg.actors[i]), 1.0)) and not lg.actors.any(func(m): return m.state_ids.has(2027) or m.state_ids.has(2032)), [hp, six, lg.actors.map(_six)])
+		_check("hujie.foe_%d" % id, lg.enemies[0].state_ids.has(2031) and _ratio(foe, _six(lg.enemies[0]), 0.95), [foe, _six(lg.enemies[0]), lg.enemies[0].state_ids])
+
+
 func _card(id: int) -> String:
 	return XHelpCard.plain("\n".join(XHelpCard.content(XDB.rec("Skills", id), "skill").map(func(r): return str(r[0]))))
 
@@ -195,6 +250,9 @@ func _cards() -> void:
 	_check("card.5689", _card(5689).contains("魔法攻击 +最大魔法×10%") and not _card(5689).contains("70%"), _card(5689))
 	_check("card.5685", _card(5685).contains("取两者的平均值") and not _card(5685).contains("50%"), _card(5685))
 	_check("card.5687", _card(5687).contains("凤霞姿态") and not _card(5687).contains("一成"), _card(5687))
+	XState.current = _state(89)
+	_check("card.5934", not _card(5934).contains("易碎") and _card(5934).contains("狠活值"), _card(5934))
+	_check("card.5938", _card(5938).contains("六维 −5%") and not _card(5938).contains("233"), _card(5938))
 	XState.current = _state(85)
 	for id in [7305, 7326]:
 		_check("card.%d" % id, _card(id).contains("当前生命 5% 的生命"), _card(id))
@@ -207,6 +265,7 @@ func _xiyou() -> void:
 	var raw: Array = [XDB.rec("Skills", 5694), XDB.rec("Skills", 5691), XDB.rec("Skills", 5689)]
 	_check("xiyou.skills", not XTianqi.active(s) and str(raw[0].note).contains("80%") and (raw[2].effects as Array).is_empty() and (raw[1].effects as Array).any(func(e): return int(e.dataId) == 1770), raw.map(func(r): return r.effects))
 	_check("xiyou.states", float(XDB.rec("States", 1789).traits[0].value) == 0.2 and XDB.rec("States", 1776).has("effects") and str(XDB.rec("States", 1306).effects).contains("0.13"))
+	_check("xiyou.leftovers", str(XDB.rec("Skills", 5624).yepSeq).contains("Add State 1142") and str(XDB.rec("Skills", 6275).yepSeq).contains("Add State 1677") and str(XDB.rec("States", 956).note).contains("+300") and str(XDB.rec("States", 2031).note).contains("-500") and XTianqiOldSkills.edit(1619, XDB.rec("CommonEvents", 1619).list).size() == XDB.rec("CommonEvents", 1619).list.size())
 	var a := s.actor(108)
 	a.state_ids.append(1769)
 	a.learn_skill(5685)

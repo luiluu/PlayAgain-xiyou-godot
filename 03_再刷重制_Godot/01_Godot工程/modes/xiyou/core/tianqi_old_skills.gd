@@ -48,6 +48,11 @@ const WUJI := 87
 const WUJI_FLIP := [5838, 5850]
 const META_FLIP := "tq_wuji_flip"
 
+## T912：虎姐放完头套／盛夏跑的公共事件。原版学会一眼万年给全队挂 2027（双抗 −1000、最大生命 −30%），
+## 学会我徒弟呢给全队挂 2032（全属性 +233、暴击 +50%）；设计稿都没有，只留敌方的 2031
+const CE_HUJIE := 1619
+const HUJIE_DROP := [2027, 2032]
+
 const XIXIKA_OLD := 5889
 const XIXIKA_NEW := 5890
 
@@ -91,6 +96,8 @@ static func edit(id: int, list: Array) -> Array:
 		return [_cmd(0, 0)]
 	if CE_TIANHU_CHAIN.has(id):
 		return _tianhu_chain(list)
+	if id == CE_HUJIE:
+		return list.filter(func(c): return not (int(c.code) == 313 and HUJIE_DROP.has(int(c.parameters[3]))))
 	return list
 
 
