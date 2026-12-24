@@ -36,6 +36,7 @@ const TROOP := 4  # 缺省敌群；_measure 里会往后找第一个「不是守
 const DEF := 8200.0
 const MYTH_QUALITY := "14"
 
+static var hold_states: Array = []
 var tier_arg := "super"
 var k_arg := -1.0
 var hits := 20
@@ -130,6 +131,8 @@ func _ready() -> void:
 			relic_stacks = int(a.substr(15))
 		elif a == "--noisy":
 			noisy = true
+		elif a.begins_with("--hold="):  # T912：开打后一直带着的状态（奈叶凤霞姿态 1769：标定层数魔法时要算进魔攻）
+			hold_states = Array(a.substr(7).split(",", false)).map(func(x): return int(x))
 		elif a.begins_with("--layers="):
 			layer_list = Array(a.substr(9).split(",")).map(func(x): return int(x))
 		elif a.begins_with("--reconfig="):
@@ -1063,6 +1066,8 @@ func _measure_in(s: XState, a, tier: String, greedy: bool) -> Dictionary:
 	var cap := XTianqiBase.single_hit_cap(a)
 	var logic := XBattleLogic.new()
 	logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master)))
+	for st in hold_states:
+		a.add_state(int(st))
 	var foes: Array = logic.alive(logic.enemies)
 	if foes.is_empty():
 		return {}
@@ -1337,6 +1342,8 @@ func _cast_ratio(s: XState, a, sk: Dictionary) -> Dictionary:
 	for n in CAST_RUNS:
 		var logic := XBattleLogic.new()
 		logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master) + str(n)))
+		for st in hold_states:
+			a.add_state(int(st))
 		var foes: Array = logic.alive(logic.enemies)
 		if foes.is_empty():
 			break

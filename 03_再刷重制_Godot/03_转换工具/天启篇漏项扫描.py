@@ -965,6 +965,29 @@ CLASS_D_EXEMPT = {int(k): str(v) for k, v in _D_REG.get("skills", {}).items()}
 CLASS_D_EXEMPT.update({int(k): f"{n}｜{g['verdict']}：{g['why']}" for g in CLASS_D_VERDICTS for k, n in g["ids"].items()})
 D_REPLACE_RE = re.compile(r"<\s*(?:ATTACK\s+REPLACE|REPLACE\s+ATTACK)\s*:\s*(\d+)\s*>", re.I)
 D_SHARE_RE = re.compile(r"<\s*ShareSkill\s*:\s*(\d+)\s*>", re.I)
+# T912：层数由脚本按面板算、备注只写「每层 +1」的计数器状态（奈叶星煌 1776）。特性是空的，按特性、标签、伤害公式都看不出来
+G_SHUXING_RE = re.compile(r"<\s*G_ShuXing\s*>(.*?)</\s*G_ShuXing\s*>", re.S | re.I)
+ADD_STATE_JS_RE = re.compile(r"addState\(\s*(\d+)\s*\)")
+SEQ_ADD_STATE_RE = re.compile(r"^\s*add state\s+(\d+)", re.I)
+
+
+def is_counter_state(note: str) -> bool:
+    g = G_SHUXING_RE.search(note)
+    return bool(g and re.search(r"=\s*[+-]?\s*\d", g.group(1)) and "_stateCounter" in note)
+
+
+def seq_states(sk: dict, sp: dict) -> set[int]:
+    """动作序列里 Add State 挂的状态（改写表 seq 的 drop_cmd 删掉的不算）。"""
+    dropped = {str(o.get("match", "")) for k in ("seq", "setup_seq", "follow_seq", "finish_seq") for o in sp.get(k, []) or [] if o.get("op") == "drop_cmd"}
+    out = set()
+    for cmds in (sk.get("yepSeq") or {}).values():
+        for c in cmds if isinstance(cmds, list) else []:
+            m = SEQ_ADD_STATE_RE.match(str(c[0])) if isinstance(c, list) and c else None
+            if m and str(c[0]) not in dropped:
+                out.add(int(m.group(1)))
+    return out
+
+
 D_STATE_RE = re.compile(r"<\s*(?:Start\w*PushState|RecPushState|PushsubState|PushState)\s*0*(\d+)", re.I)
 
 
@@ -1145,6 +1168,33 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
 
     advance = advance_learns(plugins or {})
     foe_ces = enemy_ce_starts(enemies or {}, skills, eff_sr)
+    ce_states = {cid: {int(c["parameters"][3]) for c in ce.get("list", []) or [] if c.get("code") == 313 and len(c.get("parameters") or []) > 3 and int(c["parameters"][2]) == 0} for cid, ce in ces.items()}
+
+    def counter_states(sid: int) -> list[int]:
+        """T912：放这一招会挂上的计数器状态。沿使用效果、备注、动作序列、状态脚本的 addState／预约公共事件（313、117）追到底。"""
+        effs, note = skill_view(sid)
+        todo = {int(e["dataId"]) for e in effs if e.get("code") == 21} | {int(m) for m in D_STATE_RE.findall(note)}
+        todo |= seq_states(skills.get(sid, {}), eff_sr.get("skills", {}).get(str(sid)) or {})
+        ce_todo = {int(e["dataId"]) for e in effs if e.get("code") == 44} | _ce_refs_in_script(note)
+        seen: set[int] = set()
+        seen_c: set[int] = set()
+        while todo or ce_todo:
+            if ce_todo:
+                c = ce_todo.pop()
+                if c not in seen_c and c in ce_act:
+                    seen_c.add(c)
+                    ce_todo |= set(ce_act[c]["calls"])
+                    todo |= ce_states.get(c, set())
+                continue
+            st = todo.pop()
+            if st in seen or st <= 0:
+                continue
+            seen.add(st)
+            sn = state_note(st)
+            todo |= {int(m) for m in ADD_STATE_JS_RE.findall(sn)}
+            ce_todo |= _ce_refs_in_script(sn)
+        return sorted(x for x in seen if is_counter_state(state_note(x)))
+
     items = []
     for aid in sorted(open_actors):
         a, cl = actors.get(aid, {}), classes.get(actors.get(aid, {}).get("classId", 0), {})
@@ -1191,9 +1241,13 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
                     for s2, v2, c2 in follow_ce(aid, cid, sv, seen_ce):
                         queue.append((s2, v2, "state_script" if c2 == "force" else c2))
         for sid, info in sorted(got.items()):
-            if sid in reworked or sid <= 7:
+            counters = counter_states(sid) if sid > 7 else []
+            if (sid in reworked and not counters) or sid <= 7:  # 改写过的招也看：穹极改了卡面，动作序列照旧挂原版状态（T912）
                 continue
             row = _summarize_skill(sid, skills, states, reworked_states)
+            row["counter_states"] = counters
+            if counters:
+                row["high_risk"] = True
             sk = skills.get(sid, {})
             # 复活、治疗、回满生命的招没有伤害公式，_summarize_skill 判不出来（小马乱撞、伊邪那美就是这样漏的）
             if not row["handled_by"] and (sk.get("damage", {}).get("type", 0) in (3, 4) or any(

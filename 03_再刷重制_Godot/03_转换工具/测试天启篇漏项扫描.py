@@ -568,6 +568,50 @@ class TestLeakScanner(unittest.TestCase):
         finally:
             SCAN.load_effective_skill_rework = orig
 
+    def test_class_d_counter_states(self) -> None:
+        """T912：备注每层 +1、层数由脚本算的状态：使用效果直接挂的、动作序列挂的、状态脚本预约公共事件再挂的，都要拦；改写过的招没删干净也要拦。"""
+        note = "<G_ShuXing>\ndef = +1\n</G_shuxing>\nuser._stateCounter[9] = 5;"
+        states = {9: {"id": 9, "name": "层", "note": note}, 8: {"id": 8, "name": "转", "note": "$gameTemp.reserveCommonEvent(7);"}, 6: {"id": 6, "name": "固定", "note": "<G_ShuXing>\ndef = +1\n</G_shuxing>"}}
+        skills = {
+            101: {"id": 101, "name": "直接挂", "note": "", "effects": [{"code": 21, "dataId": 9}]},
+            102: {"id": 102, "name": "序列挂", "note": "", "yepSeq": {"target": [["Add State 8", ["user"]]]}},
+            103: {"id": 103, "name": "固定值", "note": "", "effects": [{"code": 21, "dataId": 6}]},
+        }
+        ces = {7: {"id": 7, "list": [{"code": 117, "parameters": [5]}]}, 5: {"id": 5, "list": [{"code": 313, "parameters": [0, 1, 0, 9]}]}}
+        learn = {1: {"learnings": [{"level": 1, "skillId": i} for i in skills]}}
+
+        def run(rows, st=None):
+            res = SCAN.scan_class_d({"tiers": {"强者": [1]}, "skills": rows, "states": st or {}}, {}, {}, {}, skills, states, {1: {"id": 1, "name": "甲", "classId": 1}}, learn, ces, {}, {})
+            return {x["id"] for x in res["items"] if x["high_risk"]}
+        self.assertEqual(run({}), {101, 102})
+        self.assertEqual(run({"102": {"actor": 1, "desc": ["只改了卡面"]}}), {101, 102})
+        self.assertEqual(run({"102": {"actor": 1, "seq": [{"op": "drop_cmd", "match": "Add State 8"}]}}), {101})
+        self.assertEqual(run({}, {"9": {"note_sub": [["(?is)<G_ShuXing>.*?</G_ShuXing>", ""]]}}), set())
+
+    def test_real_repo_class_d_catches_nanoha(self) -> None:
+        """T912：真库里拿掉奈叶这几行改写（穹极退回只有卡面的那一行），星煌、穹极、凤霞·解放、身经百战都要被拦。"""
+        orig = SCAN.load_effective_skill_rework
+
+        def patched():
+            sr = orig()
+            for i in (5694, 5698, 5689, 5685):
+                sr["skills"].pop(str(i), None)
+            sr["skills"]["5691"] = {"actor": 108, "desc": ["效果：姿态：清除减益"]}
+            for i in (1769, 1776):
+                sr["states"].pop(str(i), None)
+            return sr
+        SCAN.load_effective_skill_rework = patched
+        try:
+            import contextlib, io, json as _json
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = SCAN.main(["--strict", "--json"])
+            self.assertEqual(rc, 1)
+            got = {x["id"] for x in _json.loads(buf.getvalue())["class_d"]["items"] if x["counter_states"] and not x["exempt"]}
+            self.assertEqual(got, {5694, 5689, 5691, 5685})  # 5698 是同名副本，没有学会的入口
+        finally:
+            SCAN.load_effective_skill_rework = orig
+
     def test_class_d_verdicts_catch_new_source_and_lost_gate(self) -> None:
         """T862：裁定走不到的招，多一处学会、多一处给道具／开开关、拦门的代码行没了，都要报。"""
         import tempfile
