@@ -94,7 +94,7 @@ func _paint(c: XMVCanvas) -> void:
 		if i == index:
 			c.cursor(Rect2(0, y, c.size.x, LH))
 		var r: Dictionary = rows[i]
-		c.text(str(XDB.rec("Skills", r.id).get("name", "")), TEXT_PAD, y, title_w, "left", XUI.TEXT, XUI.FONT_SIZE, LH)
+		c.text(XTianqiSkillText.prefix(actor, int(r.id)) + str(XDB.rec("Skills", r.id).get("name", "")), TEXT_PAD, y, title_w, "left", XUI.TEXT, XUI.FONT_SIZE, LH)
 		c.text("未遗忘" if r.kept else "已遗忘", title_w, y, STATUS_W, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
 
 

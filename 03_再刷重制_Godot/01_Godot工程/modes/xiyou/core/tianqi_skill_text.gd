@@ -59,14 +59,14 @@ static func _leads(a, g: Dictionary) -> Array:
 
 # ---- 技能页的一行 ----
 
-## 名字下面的小字 [{text, color}]：「12 级」「10 +2」（金；超出封顶变灰）。排不下时从后往前省
+## 名字下面的小字 [{text, color, tail, tail_color}]：「12 级」「10 +2」（只有 +2 上色：金；超出封顶变灰，同说明卡）。排不下时从后往前省
 static func row_spans(a, skill_id: int) -> Array:
 	var f := info(a, skill_id)
 	if f.is_empty() or f.level <= 0:
 		return []
 	var out := [{"text": "%d 级" % f.level, "color": XUiSkin.TEXT_2}]
 	if f.gear > 0:
-		out.append({"text": "%d +%d" % [f.trained, f.gear], "color": XUiSkin.TEXT_3 if f.over > 0 else XUiSkin.GOLD})
+		out.append({"text": "%d " % f.trained, "color": XUiSkin.TEXT_2, "tail": "+%d" % f.gear, "tail_color": XUiSkin.TEXT_3 if f.over > 0 else XUiSkin.GOLD})
 	return out
 
 
@@ -116,7 +116,7 @@ static func next_text(f: Dictionary) -> String:
 		return "再用 %d 次升级" % f.need
 	if f.next_floor <= 0:
 		return ""
-	return "至第 %d 层提升上限" % f.next_floor + ("　已存 %d 次" % f.stored if f.stored > 0 else "")
+	return "第 %d 层提升上限" % f.next_floor + ("　已存 %d 次" % f.stored if f.stored > 0 else "")
 
 
 static func _pct(v) -> String:
@@ -130,17 +130,17 @@ static func effect(a, skill_id: int) -> String:
 		"carry":
 			return "下次%s或普攻伤害 +%s" % [NORMAL_NAME, _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
 		"lone_foe":
-			return "场上只剩一个敌人时，此技能伤害 +%s" % _pct(c.lone_foe)
+			return "敌方仅存 1 人时，此技能伤害 +%s" % _pct(c.lone_foe)
 		"opener":
 			return "每次施放，第一段伤害 +%s" % _pct(c.opener)
 		"practice":
-			return "本场每施放一次，此技能伤害 +%s，最多 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
+			return "本场每施放 1 次，此技能伤害 +%s，上限 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
 		"overheal":
-			return "溢出的治疗化为护盾，最多为目标生命上限的 %s" % _pct(c.overheal_shield)
+			return "溢出治疗转为护盾，上限为目标最大生命 %s" % _pct(c.overheal_shield)
 		"extend":
 			return "增益多持续 %d 回合" % int(c.extend_turns)
 		"pairs":
-			return "多算 %d 对，不超过原有上限" % int(c.pairs[str(skill_id)])
+			return "额外计入 %d 对，不超原上限" % int(c.pairs[str(skill_id)])
 		"cooldown":
 			return "冷却缩短 %d 回合" % int(c.cooldown[str(skill_id)])
 	var save := XTianqiSkillPeak.top_saving(a, XDB.rec("Skills", skill_id))
