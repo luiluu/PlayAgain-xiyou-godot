@@ -2,7 +2,7 @@
 
 - 车道／工作者：T908／cc（claude-opus-5-6＋medium，甲档；和 T881 第三轮增量一起交小A 核）
 - 状态：可合并
-- 底：luiluu/t881 32794d2a4（已含 main 9208882cd）。先合 T881 再合本单，或直接合本单
+- 底：luiluu/t881 32794d2a4，交付前合了 main 542b04f79（dev.1098）。先合 T881 再合本单，或直接合本单
 - 云端：没推，按派单只跑本机
 
 ## 变更记录草稿
@@ -99,7 +99,10 @@
 - 新专项 `xiyou_tianqi_t908` 30/30。
 - 相关 24 场全过：t881 的 `burn_sword`、`attack_level`、`attack_gear`、`breaker`、`skill_affix`、`skill_peak`、`gear`、`t771`，三个角色的 `vegetto_form`、`vegeta_tune`、`nanoha`、`nanoha_batch`，以及 `state_effects` 32816/32816、`actor_p0`、`phase4`、`t524_leaks`、`t528`、`t568`、`t850_old_skills`、`pool_text`、`text_fix`、`skill_help_fix`、`card_cast`、`card_variance`。
 - 之后只改过穹极卡面一句和量数脚本，重跑 `t908` 30/30、`pool_text` 28/28、`skill_help_fix` 53/53、`card_variance` 13/13。
-- 语法 1625 个 0 问题；数据校验全过，校验回归 270 条全过；空壳齐。
+- 合 main 542b04f79 后重跑：21 场全过：`t908` 30/30、`burn_sword`、`attack_level`、`attack_gear`、`skill_peak` 98/98、`skill_uses` 73/73、`skill_affix`、`skill_level`、`breaker` 440/440、`gear`、`weak_b2`、`weak_b5a` 341/341、`old_state_resist`、`vegetto_form`、`nanoha` 311/311、`state_effects` 32816/32816、`pool_text`、`text_fix`、`t771_weapon_rework`、`card_cast`、`card_variance`。
+- 合并只有一处冲突：`tianqi_skill_peak.gd` `state_landed`。两边都留：T881 的普攻等级倍率，加 T887 的 `role_of` 归类。两边都改过的 `skill_rework.json`、`发行空壳特例.json` 按字段逐项比过，两边改动都在。
+- 合并后语法 1636 个 0 问题；数据校验全过，校验回归全过；空壳 1528 个函数都有。
+- 三个角色的量数是合 main 前跑的，合并后没重量。
 - 西游档：新规则在西游档直接返回原值，专项 2 条断言；`state_effects` 对原版 1306 的参照照旧全过。没做同种子整场对照。
 - 没跑：整套回归（归合批）。
 
@@ -121,3 +124,4 @@
 
 - ec0b500f8 WIP: T908 爱莉扣血留 1 点、超蓝战斗结束才倒、穹极卡面写代价、精铸补传存档（专项还没跑过）
 - 28a0df755 T908 穹极卡面写明代价何时消失；专项补净化、全力全開断言；量数台加被解除和第二次进阶两组
+- b268f5886 T908 合 main（542b04f79，dev.1098）：state_landed 留普攻等级倍率，归类改用 role_of
