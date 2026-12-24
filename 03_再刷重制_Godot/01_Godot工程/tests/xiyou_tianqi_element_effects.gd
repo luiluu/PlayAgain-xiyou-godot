@@ -50,6 +50,8 @@ func _force(chance := 1.0, boss_rate := 1.0) -> void:
 	for k in d.effect_tiers:
 		d.effect_tiers[k].chance = chance
 	d.effect_rules.boss_chance_rate = boss_rate
+	if chance >= 1.0:  # T891：拨到「必中」的夹具不看抗性，不然打到抗的那一系会时中时不中；抗性另有专项 elem_resist
+		d.effect_rules.resist_through.min = 1.0
 	d.element_effects["9"].boss.chance = chance * boss_rate  # T516：暗系首领档单列几率，跟着一起拨
 	d.enemy_effect_rules.base_chance = 2.0 if chance >= 1.0 else chance
 
