@@ -3831,7 +3831,8 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 	var ctx := _state_context(u, skill, t, _damage_record)
 	if push:
 		var sign := float(calc.value)  # 按 makeDamageValue（CodexDamage.calculate）的正负
-		ctx.after_confirm = func(): _push_states(u, skill, t, sign)
+		var push_row: Dictionary = calc.get("breakdown", {}).get("row", {})
+		ctx.after_confirm = func(): _push_states(u, skill, t, sign, push_row)
 	return XTusu.segment_value(XToji.record(u, skill, t, calc, XDamage.finish(calc, skill, u, t, true, ctx)))  # 甚尔术师杀手：结算后记反弹；止戈环分段 makeDamageValue 包装：每段 ×1.2/段数
 
 
@@ -4155,7 +4156,7 @@ var _push_sign := 0.0
 ## （正式引擎实测照挂，参照 pushstate void.*）。true 照本意排除；false 恢复原版照挂。
 static var VOID_PUSH_EXCLUDE := true
 
-func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> void:
+func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float, hit_row := {}) -> void:
 	_push_sign = sign
 	# 反射回行动者自己时目标就是行动者，照样挂给自己（参照 pushstate invoke.reflect）；反击由反击者结算（invoke.counter）
 	var void_attack := XAlienBattle.has(u, "void") and XAlienBattle.attack_damage(skill)
@@ -4163,7 +4164,7 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 		return
 	if void_attack:
 		XAlienBattle.push_action(u, {})  # 原版照挂时归墟的 addState 包装也不拦（参照 void.1580.apply）：垫一层不是攻击的行动帧
-	_push_rows(u, t, sign, XTianqiWeakB2A.is_arc(skill))
+	_push_rows(u, t, sign, skill, hit_row)
 	if void_attack:
 		XAlienBattle.pop_action()
 
@@ -4171,14 +4172,19 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 ## 已带着的状态不重挂（dsPassiveSkill 第 2048 行）。所以 <State Can Added Floor>、<Max State Floor: 0> 的隐月 1323～1327、2521 原版也叠不上层（CP_StateFloor 的层数只在
 ## addState 里涨，已带着的状态 isStateAddable 为假；实测恒 1 层）；说明「可无限叠加」与原版代码不符。
 ## O-178（rules10，Kyo 11-04「说明与代码不符一律按说明走」）：XBattler.FLOOR_YINYUE 开时，隐月已带着就再叠一层（不限层，每层同单层效果）；关回原版。
-func _push_rows(u: XBattler, t: XBattler, sign: float, arc := false) -> void:
+func _push_rows(u: XBattler, t: XBattler, sign: float, skill := {}, hit_row := {}) -> void:
 	var cache: Dictionary = u.passive_cache()
 	# 新源 v0.62.02：负值（治疗）时 recPushStates 只给行动者的友方（target.isActor()===subject.isActor()）；打到吸收属性回血的敌人不挂，也不掷
 	var rows: Array = cache.get("pushStates", []) if sign > 0.0 else (cache.get("recPushStates", []) if (t is XActor) == (u is XActor) else [])
-	if arc:
+	if XTianqiWeakB2A.is_arc(skill):
 		rows = []  # 天启篇弱者专属词条 娜莎「连环电」（T882）：传出去的电不再判附加状态
 	for row in rows:
-		if _float("push_state") * 100.0 < float(row.probability):
+		var push_roll := _float("push_state") * 100.0
+		if push_roll < float(row.probability):
+			if sign > 0.0 and float(row.probability) < 100.0:  # 启封（T891）：写明几率的该系状态看目标该系抗性，技能、装备一样；掷中了才算，不挪随机
+				var through := XTianqiElementEffects.old_state_through(self, u, t, skill, int(row.stateId), hit_row)
+				if through < 1.0 and push_roll >= float(row.probability) * through:
+					continue
 			_push_row_state(t, int(row.stateId))
 	if sign > 0.0:
 		for row in cache.get("pushSelfStates", []):
@@ -4463,6 +4469,8 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 					chance *= state_rate(t, id) * by.attack_states_rate(id) * _luk_rate(u, t)
 				elif int(r.skill.get("hitType", 0)) != 0:
 					chance *= state_rate(t, id) * _luk_rate(u, t)
+				if sid != 0 and v1 < 1.0 and chance > 0.0 and not is_item(r.skill):
+					chance *= XTianqiElementEffects.old_state_through(self, u, t, r.skill, id, r.get("best_row", {}))  # 启封（T891）：写明几率的旧状态看该系抗性；写必定的不动
 				var base_chance := chance
 				var rw_debuff_add := 0.0
 				if u is XActor and t is XEnemy and id != DEATH_STATE and chance > 0.0:
