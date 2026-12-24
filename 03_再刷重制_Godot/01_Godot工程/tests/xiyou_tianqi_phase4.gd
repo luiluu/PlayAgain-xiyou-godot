@@ -867,6 +867,7 @@ func _e2e(on: bool) -> void:
 		dot["variance"] = keep_var
 	# （2b）T246 公式型持续伤害：643「1025 + a.mat*2」开着底数 1025 换成持有者生命上限 15%，a.mat×2 照旧；ABS_DOT_FORMULA 关着照原式；
 	# 表里 mode＝raw 的 55（a.mat*5 回复）、95（b.mhp*0.03）开关都照原式（T246 起 raw 行也是字典，abs_value 不能把它当 pct 0 清零）
+	XTianqiResist.KINDS = false  # 这几条只核底数怎么换；643 过抗性由 xiyou_t889_resist 核
 	var mat := float(a.mat)
 	var e643 := XTianqiBase.abs_entry("state_dot", 643)
 	_check(tag + "dot643_row", not e643.is_empty() and int(e643.new.pct) == 15 and int(e643.new.base) == 1025, e643)
@@ -877,6 +878,7 @@ func _e2e(on: bool) -> void:
 	var d643_off := _dot_tick(lg, a, 643)
 	XTianqiBase.ABS_DOT_FORMULA = true
 	_check(tag + "dot643_switch_off", d643_off == 1025.0 + mat * 2.0, [d643_off, mat])
+	XTianqiResist.KINDS = true
 	var v55 := XTianqiBase.dot_value(55, 1234.0, a, {})  # 55 开着时被天启篇改写（没有 dot），直接问换算函数
 	_check(tag + "dot55_raw", v55 == 1234.0, v55)
 	var d95 := _dot_tick(lg, a, 95)

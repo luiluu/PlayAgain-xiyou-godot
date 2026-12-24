@@ -715,7 +715,7 @@ static func _is_sword_phys_skill(_a, skill: Dictionary, dmg_mode: String = "") -
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if not (dt in [1, 5]):
 		return false
-	var m := dmg_mode if dmg_mode != "" else XDamage.item_mode(skill, true)
+	var m := dmg_mode if dmg_mode != "" else XTianqiResist.mode_of(skill)
 	if m != "physical":
 		return false
 	var id := int(skill.get("id", 0))

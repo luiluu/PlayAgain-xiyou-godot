@@ -79,7 +79,7 @@ func _once_only() -> void:
 	var e: XEnemy = lg.enemies[0]
 	lg.act(a, XDB.rec("Skills", SKILL), e)
 	for i in [2, 4]:
-		e.add_param(i, a.mhp * 0.04)  # 敌人攻击太小看不出倍率
+		e.add_param(i, a.mhp * 0.015)  # 太小看不出倍率，太大会跨过器灵挡灾的 30% 线
 	_check("once.cast", a.hp == 1.0 and a.state_ids.has(STATE), a.hp)
 	for hit in [[1, "physical"], [2, "magical"], [0, "certain"]]:
 		var sk := XDB.rec("Skills", 1).duplicate(true)

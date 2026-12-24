@@ -350,6 +350,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		if sp.has("critical"):
 			dmg.critical = bool(sp.critical)
 		r.damage = dmg
+	r.note = XTianqiResist.sync_type_header(note, r, actor_only(id))  # T889（D511）：表头写明按物理／魔法／真实结算；要等伤害类型改完再读
+	r.meta = parse_meta(r.note)
 	if sp.has("seq") and r.get("yepSeq") is Dictionary:
 		var before := _seq_effect_count(r.yepSeq)
 		for ph in ["target", "whole"]:

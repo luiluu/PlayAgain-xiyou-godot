@@ -244,6 +244,34 @@ func _shapes(s: XState) -> void:
 		var dl := XHelpCard.skin_card_data(XHelpCard.content(lb, "skill", false, 300.0), lb)
 		var locked: Array = _sec(dl, "effect").get("rows", []).filter(func(r): return str(r.text).begins_with("解锁"))
 		check("liuying.locked_dim", locked.size() == 1 and bool(locked[0].dim), locked)
+	# T889：伤害类型跟结算读的是同一个。新面板写在合成标签里，不再另占一格；老面板自己占一格，不跟「目标」挤在一起
+	var typed := 0
+	var bad_type := []
+	for rec in XDB.table("Skills"):
+		if not rec is Dictionary or not XTianqiResist.kinds_on():
+			continue
+		var sk := XDB.rec("Skills", int(rec.id))
+		if not str(sk.get("note", "")).contains("<pos=APs text=伤害类型："):
+			continue
+		var td := XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk)
+		var want := XTianqiResist.type_name(XTianqiResist.type_of(sk))
+		var tag_d: Dictionary = td.get("category_tag", {})
+		if XTianqiSkillCategory.on() and not tag_d.is_empty():
+			if XTianqiSkillCategory.shows_damage_tags(str(tag_d.role)):
+				typed += 1
+				if str(tag_d.damage_type) != want.replace("＋", "/"):
+					bad_type.append([int(rec.id), str(tag_d.damage_type), want])
+			if JSON.stringify(td.get("sections", [])).contains("伤害类型"):
+				bad_type.append([int(rec.id), "面板又写了一遍"])
+			continue
+		if pv2:
+			continue
+		var cells: Array = _sec(td, "info").get("cells", [])
+		var own := cells.filter(func(c): return str(c[0]) == "伤害类型")
+		typed += 1
+		if own.size() != 1 or str(own[0][1]) != want or cells.any(func(c): return str(c[1]).contains("伤害类型")):
+			bad_type.append([int(rec.id), cells])
+	check("type_cell.own", bad_type.is_empty() and (typed > 700 or not XTianqiResist.kinds_on()), [typed, bad_type.size(), bad_type.slice(0, 12)])
 	var cases := _growth_cases().filter(func(p): return p[1] > 0)
 	if check("growth.has_pending_case", not cases.is_empty()):
 		var o: Dictionary = cases[0][0]

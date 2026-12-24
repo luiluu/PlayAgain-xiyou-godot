@@ -571,7 +571,8 @@ static func end_round(logic) -> Array:
 	elif f.gojo.is_alive():
 		var sk := XDB.rec("Skills", SLASH)
 		logs.append(_text("伏魔御厨子的斩击落下了！"))
-		logs.append(logic.horseman_strike(f.shadow, f.gojo, sk, floorf(formula(f.shadow, f.gojo, sk) * float(data().get("def_nominal", 0.75))), false))
+		var rate := XTianqiResist.strike_rate(logic, f.shadow, f.gojo, XTianqiResist.type_of(sk, logic.state) == "magical")  # T889：场上增减抗要起作用；0＝旧公式，照 def_nominal
+		logs.append(logic.horseman_strike(f.shadow, f.gojo, sk, floorf(formula(f.shadow, f.gojo, sk) * (rate if rate > 0.0 else float(data().get("def_nominal", 0.75)))), false))
 		logs.append_array(take_logs(logic))
 	f.domain = int(f.domain) - 1
 	if int(f.domain) <= 0:

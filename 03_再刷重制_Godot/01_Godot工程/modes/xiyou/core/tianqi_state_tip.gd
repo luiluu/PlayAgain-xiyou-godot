@@ -437,7 +437,7 @@ static func turns_text(st: Dictionary) -> String:
 		return ""
 	var note := str(st.get("note", ""))
 	if note.contains("<CodexTusu: cuoshi"):  # 屠苏挫势：数据表写整场，实际由 XTusu.end_turn 摘掉（霸体首领挂的是 cuoshi2，多一回合）
-		return "2 回合" if note.contains("cuoshi2") else "1 回合"
+		return "3 回合" if note.contains("cuoshi2") else "2 回合"
 	if note.to_lower().contains("<permanent>"):
 		return "常驻"
 	var auto := int(st.get("autoRemovalTiming", 0))

@@ -216,6 +216,108 @@ class AffixSlotRules(unittest.TestCase):
         self.bad('true_rest')
 
 
+class ResistRules(unittest.TestCase):
+    """T889 启封防御公式基准表、结算归类表"""
+
+    def setUp(self):
+        self.b, self.k = (json.loads((chk.DATA_DIR / n).read_text(encoding='utf-8')) for n in ('resist_base.json', 'damage_kinds.json'))
+
+    def bad(self, text):
+        out = chk.resist_base_rules(self.b) + chk.damage_kinds_rules(self.k)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.resist_base_rules(self.b) + chk.damage_kinds_rules(self.k), [])
+
+    def test_missing_floor(self):
+        del self.b['base']['17']
+        self.bad('1～36 层各一个正整数')
+
+    def test_not_int(self):
+        self.b['std_resist']['3'] = 450.5
+        self.bad('std_resist 是')
+
+    def test_drop(self):
+        self.b['base']['20'] = 1
+        self.bad('base 随层不降')
+
+    def test_map_floor(self):
+        self.b['horsemen']['body'] = 40
+        self.bad('horsemen')
+
+    def test_foe_set(self):
+        self.b['foe_set'] = {'2020': [22], '2015': []}
+        self.assertEqual(chk.resist_base_rules(self.b), [])
+        bads = [{'虎面剑客': [22]}, {'2020': 22}, {'2020': [40]}, {'2020': [22, 22]}]
+        if chk._db_ids('Enemies.json'):  # 云端没有转换产物时不查敌人号
+            bads.append({'99999999': [22]})
+        for bad in bads:
+            self.b['foe_set'] = bad
+            self.bad('foe_set')
+
+    def test_second_floor_table(self):
+        self.b['maps'] = {'69': 21}
+        self.bad('不在这里另写一份')
+
+    def test_kind_type(self):
+        self.k['skills']['7327']['type'] = 'fixed'
+        self.bad('skills/7327')
+
+    def test_too_many_true(self):
+        for s in ('5135', '5136', '5137'):
+            self.k['skills'][s]['type'] = 'true'
+        self.bad('不超过 3 个')
+
+    def test_true_needs_why(self):
+        del self.k['mechs']['state:106']['why']
+        self.bad('mechs/state:106')
+
+
+class HpLossRules(unittest.TestCase):
+    """T889 返工：直接扣血没登记就报"""
+
+    def setUp(self):
+        self.reg = json.loads(chk.HP_LOSS_REG.read_text(encoding='utf-8'))
+        self.mechs = json.loads((chk.DATA_DIR / 'damage_kinds.json').read_text(encoding='utf-8'))['mechs']
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / 'core').mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_on(self, code, sites):
+        (self.root / 'core' / 'x.gd').write_text(code, encoding='utf-8')
+        found = chk.hp_loss_sites(self.root)
+        return chk.hp_loss_rules({'sites': sites}, found, chk.hp_loss_bodies(self.root, found), self.mechs)
+
+    def test_current_ok(self):
+        sites = chk.hp_loss_sites(chk.MODES_DIR)
+        self.assertEqual(chk.hp_loss_rules(self.reg, sites, chk.hp_loss_bodies(chk.MODES_DIR, sites), self.mechs), [])
+
+    def test_every_write_form_is_seen(self):
+        for line in ('t.hp -= v', 't.hp = maxf(0.0, t.hp - v)', 'logic.gain_hp(t, -v)', 'rc.gain(t, "hp", -v)', 'logic.actors[i].hp -= v',
+                     'execute_hp_damage(u, t, v, false)', 'logic.horseman_strike(u, t, sk, v, false)', '_lose_hp(logic, t, v, logs)',
+                     'res.set_resource(t, "hp", 0.0)', 'logic.sequence_gain(t, "HP", -v)', 'b.set("hp", v)'):
+            bad = self.run_on('static func new_hit(logic, u, t, v):\n\t%s  # 注释\n' % line, {})
+            self.assertTrue(any('没登记' in b for b in bad), line)
+
+    def test_heal_and_comment_ignored(self):
+        self.assertEqual(self.run_on('func a(t):\n\t# t.hp -= 1\n\tt.hp = minf(t.mhp, t.hp + 5)\n\tt.hp = t.mhp\n\tif t.hp == 1.0:\n\t\tpass\n', {}), [])
+
+    def test_second_write_in_registered_func(self):
+        row = {'core/x.gd::a': {'kind': '公共出口', 'n': 1, 'why': '测试'}}
+        self.assertEqual(self.run_on('func a(t, v):\n\tt.hp -= v\n', row), [])
+        self.assertTrue(self.run_on('func a(t, v):\n\tt.hp -= v\n\tt.hp -= v\n', row))
+
+    def test_stat_needs_resist(self):
+        row = {'core/x.gd::a': {'kind': '按面板', 'n': 1, 'why': '测试', 'mechs': ['state:894']}}
+        self.assertTrue(any('没过抗性' in b for b in self.run_on('func a(t, v):\n\tt.hp -= v\n', row)))
+        self.assertEqual(self.run_on('func a(t, v):\n\tt.hp -= v * XTianqiResist.mech_rate(null, t, t, "state:894")\n', row), [])
+        row['core/x.gd::a']['mechs'] = ['没有这个']
+        self.assertTrue(any('不在 damage_kinds' in b for b in self.run_on('func a(t, v):\n\tt.hp -= v * mech_rate(t)\n', row)))
+
+
 class SkillLevelRules(unittest.TestCase):
     """T873 技能等级词条"""
 

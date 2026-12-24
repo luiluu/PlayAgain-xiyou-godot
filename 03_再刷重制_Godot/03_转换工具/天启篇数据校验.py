@@ -7909,7 +7909,120 @@ def check_placeholders(_args) -> bool:
     return _run_table('actor_names.json', lambda t: placeholder_rules(
         t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
+def resist_base_rules(table: dict) -> list:
+    """resist_base.json（T889 启封防御公式只看抗性，XTianqiResist 读）：36 层都有、整数、随层不降；骑士场次的层号在 1～36（别的场次、地图读 enemy_line.json 的 floor_by，不在这张表里另写）。"""
+    bad, check = _checker()
+    base, std = table.get('base', {}), table.get('std_resist', {})
+    want = [str(f) for f in range(1, 37)]
+    for name, row in (('base', base), ('std_resist', std)):
+        check('%s 是 1～36 层各一个正整数' % name, sorted(row) == sorted(want) and all(_is_int(v) and v > 0 for v in row.values()), sorted(set(want) ^ set(row)))
+    if sorted(base) == sorted(want):
+        drop = [f for f in range(2, 37) if base[str(f)] < base[str(f - 1)]]
+        check('base 随层不降', not drop, drop)
+    ok = lambda v: _is_int(v) and 1 <= v <= 36
+    for k in ('horsemen',):
+        wrong = {a: b for a, b in table.get(k, {}).items() if not ok(b)}
+        check('%s 有值且层号在 1～36' % k, table.get(k) and not wrong, wrong)
+    check('horsemen 三种场次齐', sorted(table.get('horsemen', {})) == ['body', 'shadow', 'survival'], sorted(table.get('horsemen', {})))
+    fs = table.get('foe_set', {})
+    ids = _db_ids('Enemies.json', None)
+    wrong = {k: v for k, v in fs.items() if not k.isdigit() or (ids and int(k) not in ids) or not isinstance(v, list) or not all(ok(f) for f in v) or len(set(v)) != len(v)}
+    check('foe_set 是 敌人号 → 不重复的层号数组（空＝哪层都算），敌人号在 Enemies.json 里', not wrong, wrong)
+    extra = sorted(set(table) & {'maps', 'seals', 'troops', 'level_cap'})
+    check('按哪层算不在这里另写一份', not extra, extra)
+    return bad
+
+
+def damage_kinds_rules(table: dict) -> list:
+    """damage_kinds.json（T889、D511，XTianqiResist.type_of／mech_rate 读）：类型只有物理、魔法、真实；真实的每条要写理由，招不超过 3 个。"""
+    bad, check = _checker()
+    skills, mechs = table.get('skills', {}), table.get('mechs', {})
+    for sid, r in skills.items():
+        check('skills/%s 类型是 physical／magical／mixed／true，写了 name、why' % sid, sid.isdigit() and r.get('type') in ('physical', 'magical', 'mixed', 'true') and r.get('name') and r.get('why'), r)
+    true_skills = [k for k, r in skills.items() if r.get('type') == 'true']
+    check('真实伤害的招不超过 3 个', len(true_skills) <= 3, true_skills)
+    check('keep 只写技能号、不和 skills 重复', all(k.isdigit() and v and k not in skills for k, v in table.get('keep', {}).items()), table.get('keep'))
+    for k, r in mechs.items():
+        check('mechs/%s 的 type、from、name' % k, r.get('type') in ('physical', 'magical', 'main', 'true') and r.get('from') in ('hit', 'stat', 'pct', 'true', 'def') and r.get('name'), r)
+        check('mechs/%s 真实的 type 和 from 要一起写并写 why' % k, (r.get('type') == 'true') == (r.get('from') == 'true') and (r.get('type') != 'true' or r.get('why')), r)
+    return bad
+
+
+# ---- 直接扣血登记（T889 返工）：代码里每一处动生命的地方都要归过类 ----
+
+MODES_DIR = DATA_DIR.parent
+HP_LOSS_REG = Path(__file__).resolve().parent / '启封扣血登记.json'
+HP_LOSS_KINDS = ('正式结算', '公共出口', '按面板', '从实扣折', '按生命比例', '真实', '自付代价', '不是伤害', '只在西游档')
+_HP_WRITE = re.compile(r'''(?<![\w.])(?!r\.|r2\.|cost\.|out\.)[\w.\[\]]+\.hp\s*(?:-=|=(?!=))|(?<!func )\b(?:gain|_gain|set_resource|_set_resource)\((?!\w+,\s*"(?:mp|tp)")[^,()]*,\s*("hp"|resource|kind\b|str\((?:step|e)\.resource)|(?<!func )\b(?:gain_hp|execute_hp_damage|_execute_hp_damage|horseman_strike|qiling_strike|sequence_gain|_lose_hp|_derived_fixed)\(|\.set\((?:resource|"hp")''')
+# 只会往上加、夹到上限的写法不用登记
+_HP_UP = re.compile(r'\.hp\s*=\s*(?:(\w+)\.mhp\s*$|minf\((?:float\()?[\w.]+mhp\)?,\s*(?:float\()?[\w.]+\.hp\)?\s*\+|minf\([\w.]+\.hp,\s*[\w.]+mhp\))')
+
+
+def hp_loss_sites(root: Path) -> dict:
+    """{'core/x.gd::func': [代码行…]}：modes/xiyou 下（界面、转换产物除外）会让生命变少的写法"""
+    out = {}
+    for f in sorted(root.rglob('*.gd')):
+        rel = f.relative_to(root).as_posix()
+        if rel.split('/')[0] in ('ui', 'generated'):
+            continue
+        fn = ''
+        for line in f.read_text(encoding='utf-8').splitlines():
+            m = re.match(r'\t?(?:static )?func (\w+)', line)
+            if m:
+                fn = m.group(1)
+                if not re.search(r':\s*return ', line):
+                    continue
+            code = re.sub(r'\s#.*', '', line).strip()
+            if code.startswith('#') or _HP_UP.search(code) or not _HP_WRITE.search(code):
+                continue
+            out.setdefault('%s::%s' % (rel, fn), []).append(code)
+    return out
+
+
+def hp_loss_bodies(root: Path, keys) -> dict:
+    out = {}
+    for key in keys:
+        rel, fn = key.split('::')
+        f = root / rel
+        m = re.search(r'^\t?(?:static )?func %s\(.*?(?=^\t?(?:static )?func |\Z)' % re.escape(fn), f.read_text(encoding='utf-8'), re.S | re.M) if f.is_file() else None
+        out[key] = m.group(0) if m else ''
+    return out
+
+
+def hp_loss_rules(reg: dict, sites: dict, bodies: dict, mechs: dict) -> list:
+    """每处都登记过、数目对得上；归「按面板」的函数里真的乘了抗性，写的 mechs 键在表里"""
+    bad, check = _checker()
+    rows = reg.get('sites', {})
+    for key, lines in sites.items():
+        row = rows.get(key)
+        if row is None:
+            bad.append('%s 直接改了生命，没登记：先想清楚过不过抗性，再写进 启封扣血登记.json。%s' % (key, ' ／ '.join(lines)[:200]))
+            continue
+        check('%s 登记 %s 处，代码里 %d 处' % (key, row.get('n'), len(lines)), row.get('n') == len(lines), ' ／ '.join(lines)[:200])
+    for key, row in rows.items():
+        check('%s 已经不在代码里，删掉登记' % key, key in sites)
+        check('%s 的 kind、why' % key, row.get('kind') in HP_LOSS_KINDS and row.get('why'), row)
+        for m in row.get('mechs', []):
+            check('%s 写的 %s 不在 damage_kinds.json 的 mechs' % (key, m), m in mechs or (m.endswith(':') and any(k.startswith(m) for k in mechs)))
+        if row.get('kind') == '按面板' and key in sites:
+            check('%s 归按面板，函数里却没过抗性（mech_rate／strike_rate）' % key, re.search(r'mech_rate\(|strike_rate\(|XTianqiQiling\.settle\(', bodies.get(key, '')))
+    return bad
+
+
+def check_hp_loss(_args) -> bool:
+    if not HP_LOSS_REG.is_file():
+        print('不通过：没有 启封扣血登记.json')
+        return False
+    sites = hp_loss_sites(MODES_DIR)
+    bad = hp_loss_rules(json.loads(HP_LOSS_REG.read_text(encoding='utf-8')), sites, hp_loss_bodies(MODES_DIR, sites), _load_opt('damage_kinds.json').get('mechs', {}))
+    print('直接扣血登记：%d 个函数，%s' % (len(sites), '通过' if not bad else '%d 条不通过' % len(bad)))
+    for b in bad:
+        print('  ' + b)
+    return not bad
+
+
 CHECKS = [
+    ('hp_loss', check_hp_loss),
     ('jinran', check_jinran),
     ('balance_table', lambda args: check_balance_table(args.params)),
     ('horsemen', lambda args: check_horsemen(args.params)),
@@ -7938,6 +8051,8 @@ CHECKS = [
     ('turns_tick', check_turns_tick),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
+    ('resist_base', lambda _args: _run_table('resist_base.json', resist_base_rules)),
+    ('damage_kinds', lambda _args: _run_table('damage_kinds.json', damage_kinds_rules)),
     ('elements_table', check_elements_table),
     ('enemy_nature', check_enemy_nature),
     ('actor_nature', check_actor_nature),

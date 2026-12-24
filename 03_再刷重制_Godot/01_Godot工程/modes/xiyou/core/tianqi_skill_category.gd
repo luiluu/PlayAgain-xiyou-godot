@@ -634,6 +634,10 @@ static func damage_type_text(skill: Dictionary) -> String:
 	var dt := int((dmg as Dictionary).get("type", 0)) if dmg is Dictionary else 0
 	if dt not in [1, 2, 5, 6] and not (dmg_sp is Dictionary and not dmg_sp.is_empty()):
 		return ""
+	if XTianqiResist.kinds_on():  # 伤害归类（T889）：跟结算、战报读的是同一个
+		var kind := XTianqiResist.type_name(XTianqiResist.type_of(skill))
+		if kind != "":
+			return kind.replace("＋", "/")
 	var mode := XDamage.item_mode(skill, true)
 	match mode:
 		"magical":
