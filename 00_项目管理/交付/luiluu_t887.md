@@ -1,7 +1,7 @@
 # 交付：luiluu/t887
 
 - 车道／工作者：T887 技能等级的升级次数、存次数、起步等级，加护盾招（方案 v0.3 的 S2 余下部分，cc，claude-opus-5-6＋medium）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -81,8 +81,8 @@
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XState.set_variable` | 游戏 49、测试 1041（`git grep -nE '\.set_variable\(' -- '*.gd'`） | 只在写变量 20（层数）时多调一次 `settle`；它先判是不是当前存档、开关开没开，西游档立刻返回 |
-| `XState.add_actor` | 游戏 20、测试 783（`git grep -nE '\.add_actor\(' -- '*.gd'`） | 真入了队才多调一次 `joined`，开关关着立刻返回 |
-| `XActor.learn_skill` | 游戏 60、测试 642（`git grep -nE '\.learn_skill\(' -- '*.gd'`） | 末尾多调一次 `learned`；只认当前存档里在队的那个人，预览副本、读档中的角色不算 |
+| `XState.add_actor` | 游戏 17、测试 783、验证和工具脚本 11（`git grep -nE '\.add_actor\(' -- '*.gd'`） | 真入了队才多调一次 `joined`，开关关着立刻返回 |
+| `XActor.learn_skill` | 游戏 60、测试 643、验证和工具脚本 7（`git grep -nE '\.learn_skill\(' -- '*.gd'`） | 末尾多调一次 `learned`；只认当前存档里在队的那个人，预览副本、读档中的角色不算 |
 | `XSkillMastery.set_uses`、`usage_max`、`all_actions_end` | 游戏 1＋2＋1、测试 2＋10＋8（`git grep -nE 'XSkillMastery\.(set_uses\|usage_max\|all_actions_end)\(' -- '*.gd'`） | 签名没改。敌人、西游档、内部追加招走原来的路 |
 | `XTianqiSave.after_load` | 游戏 1、测试 5（`git grep -nE 'XTianqiSave\.after_load\(' -- '*.gd'`） | 末尾多调一次 `settle`，幂等 |
 | `XTianqiSkills.after_formula`、`XSmartAI.tq_shield` | 游戏 1＋2、测试 4＋3（`git grep -nE '(XTianqiSkills\.after_formula\|tq_shield)\(' -- '*.gd'`） | 盾量乘 `shield_mult`，关着乘 1；实打和自动战斗估的是同一个数 |
@@ -93,7 +93,41 @@
 
 ## 验证
 
-@@验证@@
+逐场跑的，每次一个 Godot，都带 `--audio-driver Dummy`。24 场全过，没有脚本报错。
+
+| 场景 | 通过 |
+| --- | --- |
+| `xiyou_tianqi_skill_uses`（本单新专项） | 73/73 |
+| `xiyou_tianqi_skill_level` | 57/57 |
+| `xiyou_tianqi_skill_peak` | 98/98 |
+| `xiyou_tianqi_skill_text` | 85/85 |
+| `xiyou_tianqi_skill_affix` | 98/98 |
+| `xiyou_tianqi_weak_b2` | 61/61 |
+| `xiyou_tianqi_weak_f3` | 31/31 |
+| `xiyou_tianqi_trumpet` | 161/161 |
+| `xiyou_tianqi_fukong_k2`、`k3` | 63/63、83/83 |
+| `xiyou_tianqi_t850_old_skills` | 55/55 |
+| `xiyou_tianqi_ma_spar` | 99/99 |
+| `xiyou_tianqi_save` | 82/82 |
+| `xiyou_tianqi_skills` | 257/257 |
+| `xiyou_tianqi_smart_ai` | 95/95 |
+| `xiyou_smart_ai` | 5355/5355 |
+| `xiyou_skill_mastery` | 306/306 |
+| `xiyou_guyu_battle` | 1638/1638 |
+| `xiyou_tusu_battle` | 4977/4977 |
+| `xiyou_xuan_battle` | 272/272 |
+| `xiyou_raven_battle` | 368/368 |
+| `xiyou_toji` | 75/75 |
+| `xiyou_determinism` | 372/372 |
+| `xiyou_test_mode` | 88/88 |
+
+- 语法检查 1603 个脚本 0 问题；发行空壳核对通过；天启篇数据校验和它自己的测试通过。
+- 工具快速回归全过，那次跑在最后两次小改之前，之后没再动工具。
+- 中途红过 3 处，都已修：谷雨那条夹具的储备给多了，顶到盾量上限；`skill_affix` 有 2 条因为起步等级变了，那一段改成关着起步跑。
+
+**没跑的**：云端整套回归（总协调定了留给合批）；`--oracle`；关掉总开关后和 main 的逐点数值对照没有单独量，靠的是 `skill_uses` 里关着的断言和上面这些场景在默认关下全过。
+
+「挂机、打野、首领都记」没有分场测：记次数只有 `battle_logic.gd` 收行动时调 `all_actions_end` 这一处，不分是哪种战斗，专项只在一场普通战斗里实打过（`battle_counts_and_banks`），切磋不记有单独断言（`spar_not_counted`）。
 
 ## 数值报告：逐种子分布（跑了多种子测量才写）
 
