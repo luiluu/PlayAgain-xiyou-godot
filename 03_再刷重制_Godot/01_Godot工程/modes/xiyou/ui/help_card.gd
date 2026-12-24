@@ -406,6 +406,8 @@ static func _p43_pairs(fields: Array, size: int, color: String, width: float) ->
 
 
 static func _p43_meta_rank(t: String) -> int:
+	if XTianqiResist.kinds_on() and _re("^伤害类型[：:]", t):  # T889 给启封卡表头加的一行，跟在「目标」后面自己占一格；西游档有两招原文带这行，照旧不认
+		return 1
 	for i in P43_META.size():
 		if RegEx.create_from_string(P43_META[i]).search(t) != null:
 			return i

@@ -1417,7 +1417,7 @@ static func hp_damage(logic, _u, t, value: float, item: Dictionary = {}) -> floa
 		return value
 	if XTianqiQiyinEffects.doom_kill:
 		return value
-	if not item.is_empty() and str(item.get("_kind", "")) == "true":
+	if not item.is_empty() and XTianqiResist.type_of(item, logic.state) == "true":  # T889：原来认的 _kind 没有地方写，2602 的真伤被减半
 		return value
 	var st := _store(logic)
 	var out := value

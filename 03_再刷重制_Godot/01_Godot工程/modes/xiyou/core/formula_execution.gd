@@ -167,6 +167,10 @@ func _property(receiver: String, name: String):
 func _gain(receiver: String, resource: String, amount: float):
 	if not _error.is_empty():
 		return UNDEFINED
+	if resource == "hp" and amount < 0.0 and receiver == "b":  # T889（D511）：公式里顺手扣的固定数（净化之雷 3000）过一次抗性
+		var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), _battlers.a, _battlers.b, "skill:%d" % _skill_id)
+		if pass_mult != 1.0:
+			amount = -floorf(-amount * pass_mult)
 	resources.gain(_battlers[receiver], resource, amount)
 	if not resources.error.is_empty():
 		return _fail(resources.error)

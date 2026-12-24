@@ -302,7 +302,9 @@ func _table() -> void:
 		if sp.has("mp_pct") and not is_equal_approx(float(XBattleLogic.note_costs(r).get("mpCostPer", -1.0)), float(sp.mp_pct) / 100.0):
 			bad.append([id, "mp_pct"])
 		for tag in sp.get("note_remove", []):
-			if RegEx.create_from_string("<\\s*(?:%s)\\s*(?::[^>]*)?>" % str(tag)).search(str(r.note).replace(str(sp.get("note_add", "")), "")) != null:
+			# T889 把「伤害类型」一行插进 note_add 的表头中间，先去掉这一行，note_add 才能整段对上
+			var own := RegEx.create_from_string("\\n<pos=APs text=伤害类型：[^>]*>").sub(str(r.note), "").replace(str(sp.get("note_add", "")), "")
+			if RegEx.create_from_string("<\\s*(?:%s)\\s*(?::[^>]*)?>" % str(tag)).search(own) != null:
 				bad.append([id, "note_remove", tag])
 	_check("table_rows", bad.is_empty(), bad)
 	var effects := func(id, base := false): return ((XDB.table("Skills")[id] if base else XDB.rec("Skills", id)).yepSeq.target as Array).filter(func(c): return str(c[0]) == "action effect").size()
