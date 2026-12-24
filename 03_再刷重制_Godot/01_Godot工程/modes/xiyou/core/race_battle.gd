@@ -356,7 +356,7 @@ static func current(logic):
 
 ## 直接伤害（executeHpDamage 记有效伤害、蛮骨上限用）：钩子认得的技能，伤害类型 1／5，不是 percent／settled
 static func _direct(logic, r, item: Dictionary) -> bool:
-	return eligible(logic, r, item) and not str(_damage_spec(item).get("kind", "")) in ["percent", "settled"] \
+	return eligible(logic, r, item) and not XTianqiResist.kind_of(item, str(_damage_spec(item).get("kind", ""))) in ["percent", "settled"] \
 		and int(item.get("damage", {}).get("type", 0)) in [1, 5]
 
 

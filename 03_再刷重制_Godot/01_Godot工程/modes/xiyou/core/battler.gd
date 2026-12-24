@@ -992,6 +992,11 @@ func param(i: int) -> float:
 	v += param_state(i, v)
 	return roundf(clampf(v, param_min(i), param_max(i)))
 
+## T889：能力值没夹到 0 之前是多少（抗性被减过头时要知道负了多少，XTianqiResist.resist_of）
+func param_unclamped(i: int) -> float:
+	var v := (param_base(i) + param_plus(i)) * param_rate(i) * param_buff_rate(i)
+	return roundf(v + param_state(i, v))
+
 ## G_StateParam paramState：各状态 <G_ShuXing> 的固定值 × 层数之和。层数取 YEP 状态计数（state_data._stateCounter，
 ## 状态脚本写入）；v0.62.05 起每个状态只乘自己的层数（state_js_probe counter.carry；v0.28 的层数变量在循环外，会连带后面的状态）。
 ## pre：这一项在加状态固定值之前的数（T228：天启篇期四把固定值换成 pre 的百分比，XTianqiBase.shuxing_value；关着不读它）

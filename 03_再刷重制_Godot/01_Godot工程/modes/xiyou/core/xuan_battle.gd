@@ -576,7 +576,7 @@ static func param(a, i: int, v: float) -> float:
 static func damage_ops(item: Dictionary, a) -> Array:
 	if not XBinding.in_battle() or not a is XActor or is_xuan(a) or not int(item.get("damage", {}).get("type", 0)) in [1, 5]:
 		return []
-	if not str(XRaceBattle._damage_spec(item).get("kind", "normal")) in ["normal", "true"]:
+	if not XTianqiResist.kind_of(item, str(XRaceBattle._damage_spec(item).get("kind", "normal"))) in ["normal", "true"]:
 		return []
 	var x = xuan()
 	if not _live(x) or not _gongsu(x) or not in_cover(x, a) or _tq():  # 天启篇在 tq_ops（收口之后）
