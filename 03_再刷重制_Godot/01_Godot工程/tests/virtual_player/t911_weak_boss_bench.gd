@@ -50,7 +50,13 @@ class BenchLogic extends VPLogic:
 			fired["struck"] = int(fired.get("struck", 0)) + 1
 			if not XTianqiWeakB3B.can_sing(self, t):
 				fired["struck_mute"] = int(fired.get("struck_mute", 0)) + 1
-		return super(u, skill, t)
+		var had: Array = t.state_ids.duplicate()
+		var res := super(u, skill, t)
+		if u is XEnemy and t is XActor:  # 敌人给我方新挂上的状态号
+			for id in t.state_ids:
+				if not had.has(id):
+					fired["st%d" % id] = int(fired.get("st%d" % id, 0)) + 1
+		return res
 
 	func act(u: XBattler, skill, target) -> Array:
 		return note(super(u, skill, target))
