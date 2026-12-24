@@ -49,7 +49,7 @@ const SECTIONS := {
 	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"
 	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
 	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
-	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇／掉落序号、pity 33 场保底计数（不走外部账本）
+	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇序号、drop_seq 掉落序号（不走外部账本；启封没有保底）
 	"yunshang": {"v": 1, "owner": "XYunshangOrders"},  # T903 启封云裳订单本地账本：订单、流水、进阶、不朽天丝与已领记录（不走外部账本）
 }
 ## 已接进门面（section／after_load 管迁移）的分区（no_diff_passive 是 vkey 标记，由 sync_difficulty_after_load 在能力刷新前跑）

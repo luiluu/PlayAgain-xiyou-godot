@@ -4,8 +4,8 @@ extends Node
 ## 1. 启封新开两档、游戏内备份（已有头顶／仅有云裳编号／无编号）、直接复制存档文件：全流程不读写 crown_progress_v1，绝不串件／串层／删件／减半；
 ##    外部账本损坏或缺失不影响启封档。
 ## 2. 西游档对照用例：西游档行为零变化（仍走 crown_progress_v1，备份档串档根因如旧）。
-## 3. 确定性掉落随机流与 33 场保底：保底计数与遭遇序号写进本档 flags.tianqi.crown；同档读档重打同一场结果一致；
-##    连续 20,000 场独立抽样验证相邻场次不重复且 3% 掉率落在合理统计区间；33 场保底必出并归零、自然掉落重置、非合格战不计。
+## 3. 确定性掉落随机流：遭遇序号与掉落序号写进本档 flags.tianqi.crown；同档读档重打同一场结果一致；
+##    连续 20,000 场独立抽样验证相邻场次不重复且 3% 掉率落在合理统计区间；启封没有保底（33 场保底只给西游档，D302）：33 场以上不中也不必出、计数不涨。
 ## 4. 证道一命规则不变（限格、禁备份、禁导入）。
 ## 5. 星级仓库方案 1：西游↔启封头顶互相隔离（留在仓库、给游戏文字提示不含禁词、原件不丢不改）；
 ##    启封本档存取保层数、跨档取出归 0 且正常涨层减半；取出未存档读旧档（O-222）与取出未存档存回仓库（undo）均不丢不复制不洗原件层数；写盘失败回滚。
@@ -277,7 +277,7 @@ func _test_drop_rng_and_pity() -> void:
 	var s := _new_tq(20261224)
 	s.map_id = 162
 	s.flags[XYunshangOrders.ORIGIN_FLAG] = 57
-	_check("rng.pity_enabled", XDemonCrown.pity_on(s) and XDemonCrown.pity_of(s) == 0)
+	_check("rng.no_pity", XDemonCrown.PITY and not XDemonCrown.pity_on(s) and XDemonCrown.pity_of(s) == 0)  # 33 场保底只给西游档（D302）
 
 	# 1. 同档读档重打同一场 Map162 合格深渊：掷点与掉落结果逐比特一致
 	_check("rng.save_pre", XSave.save(1))
@@ -328,7 +328,7 @@ func _test_drop_rng_and_pity() -> void:
 	_check("rng.20k_mean_uniform", mean > 0.48 and mean < 0.52, mean)
 	_check("rng.20k_rate_3pct", rate >= 0.025 and rate <= 0.035, [hits, rate])
 
-	# 3. 33 场保底与 P2-2（掉落序号只在打赢合格深渊时＋1；逃跑／战败／普通战斗／读档均不变，再打同一场结果与保底一致）
+	# 3. 启封没有保底，与 P2-2（掉落序号只在打赢合格深渊时＋1；逃跑／战败／普通战斗／读档均不变，再打同一场结果一致）
 	_use_sub("tq_pity33")
 	s = _new_tq(20261225)
 	XDemonCrown.tq_roll_override = -1.0
@@ -349,35 +349,37 @@ func _test_drop_rng_and_pity() -> void:
 		and int(s.flags.get(XDemonCrown.SEQ_FLAG, 0)) == 5
 		and absf(r_after_noise - r_direct) < 1e-12,
 		[drop_seq_after_noise, XDemonCrown.pity_of(s), s.flags.get(XDemonCrown.SEQ_FLAG), r_direct, r_after_noise])
-	# 清理掉测试穿戴件，继续验证 33 场保底
+	# 清理掉测试穿戴件，继续验证 33 场以上不中也不必出
 	_equip(s, s.battle_members()[0], null)
 	s.lose_gear(c_tmp, true)
 	XDemonCrown.tq_roll_override = 0.5  # 永不自然中
 	for i in 32:
 		_fight_abyss_162(s, 0)
-	_check("pity.32_no_drop", XDemonCrown.owned(s).size() == 0 and XDemonCrown.pity_of(s) == 32
-		and int(s.flags.tianqi.crown.pity) == 32 and int(s.flags.tianqi.crown.drop_seq) == 32,
+	_check("no_pity.32_no_drop", XDemonCrown.owned(s).size() == 0 and XDemonCrown.pity_of(s) == 0
+		and not s.flags.tianqi.crown.has("pity") and int(s.flags.tianqi.crown.drop_seq) == 32,
 		[XDemonCrown.owned(s).size(), XDemonCrown.pity_of(s), s.flags.tianqi.get("crown")])
-	# 逃跑／败北／非合格地图不计保底、不推 drop_seq
+	# 逃跑／败北／非合格地图不推 drop_seq
 	_fight_abyss_162(s, 2)
 	_fight_abyss_162(s, 1)
 	_win_hi(s, 2)
-	_check("pity.non_eligible_unchanged", XDemonCrown.pity_of(s) == 32
+	_check("no_pity.non_eligible_unchanged", XDemonCrown.pity_of(s) == 0
 		and int(s.flags.tianqi.crown.drop_seq) == 32 and XDemonCrown.owned(s).size() == 0)
-	# 存读档保底计数保留
-	_check("pity.persists_save_reload", XSave.save(1) and XSave.load_slot(1) and XDemonCrown.pity_of(XState.current) == 32)
+	# 存读档后 drop_seq 保留、计数仍是 0
+	_check("no_pity.save_reload", XSave.save(1) and XSave.load_slot(1) and XDemonCrown.pity_of(XState.current) == 0
+		and int(XState.current.flags.tianqi.crown.drop_seq) == 32)
 	s = XState.current
-	# 第 33 场合格胜仗：保底必出并归 0
+	# 第 33 场合格胜仗不中：不必出，计数不涨
 	_fight_abyss_162(s, 0)
-	_check("pity.33rd_guaranteed", XDemonCrown.owned(s).size() == 1 and XDemonCrown.pity_of(s) == 0
+	_check("no_pity.33rd_not_guaranteed", XDemonCrown.owned(s).size() == 0 and XDemonCrown.pity_of(s) == 0
 		and not FileAccess.file_exists(XDemonCrown.path()), [XDemonCrown.owned(s).size(), XDemonCrown.pity_of(s)])
-	# 自然掉落清零保底：先攒 10 场未中，第 11 场自然中 → 再得 1 件且 pity 归 0
-	for i in 10:
+	# 再连打 40 场不中（累计 73 场，过两轮 33）：还是一件不出、计数不涨；随后自然中只得 1 件
+	for i in 40:
 		_fight_abyss_162(s, 0)
-	_check("pity.accum_10", XDemonCrown.pity_of(s) == 10)
+	_check("no_pity.73_no_drop", XDemonCrown.owned(s).size() == 0 and XDemonCrown.pity_of(s) == 0 and int(s.flags.tianqi.crown.drop_seq) == 73,
+		[XDemonCrown.owned(s).size(), XDemonCrown.pity_of(s), s.flags.tianqi.get("crown")])
 	XDemonCrown.tq_roll_override = 0.01
 	_fight_abyss_162(s, 0)
-	_check("pity.natural_resets", XDemonCrown.owned(s).size() == 2 and XDemonCrown.pity_of(s) == 0)
+	_check("no_pity.natural_drop", XDemonCrown.owned(s).size() == 1 and XDemonCrown.pity_of(s) == 0)
 	XDemonCrown.tq_roll_override = -1.0
 
 
@@ -598,7 +600,7 @@ func _test_rollback_switch() -> void:
 
 
 func _run() -> void:
-	_root = "/private/tmp/t901/test_t901_run_%d" % OS.get_process_id()
+	_root = OS.get_cache_dir().path_join("test_t901_run_%d" % OS.get_process_id())  # 不写死 Mac 的 /private/tmp：云端 Linux 建不了
 	_test_tq_isolation_and_no_ledger()
 	_test_xiyou_control()
 	_test_drop_rng_and_pity()

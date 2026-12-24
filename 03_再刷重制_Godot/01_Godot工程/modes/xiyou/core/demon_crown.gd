@@ -105,7 +105,7 @@ const ANC_MAX := 64
 const STAR_BLOCK_TEXT := "\"头顶\"成长记录暂不可用，这件\"头顶\"先留在仓库里"
 
 ## T901（仅启封／天启篇）：true＝启封档的「头顶」完全不读写外部账本 crown_progress_v1，成长直接记在装备实例上、
-## 遭遇序号／合格深渊掉落序号与 33 场保底计数记在本档 flags.tianqi.crown；合格深渊掉落按本档确定性随机流（orb_seed＋掉落序号＋地图＋敌群）掷点，
+## 遭遇序号／合格深渊掉落序号记在本档 flags.tianqi.crown；33 场保底只给西游档（D302），启封不计数、不触发；合格深渊掉落按本档确定性随机流（orb_seed＋掉落序号＋地图＋敌群）掷点，
 ## 掉落序号只在打赢合格深渊时＋1（逃跑／战败／普通战斗／读档均不变），同档读档重打同一场结果一致、连续合格胜仗独立抽样；
 ## 星级仓库按西游／启封隔离头顶（先查本档 _codexCrownKnown／账本归属，隔开件留在仓库并提示），启封间跨档取出归 0，同档重复 UID 换新 UID 保留各自层数。
 ## false＝回退到 T901 之前（启封档照旧走外部账本、星级仓库不隔离）。
@@ -542,8 +542,6 @@ static func fill_tq_section(d: Dictionary) -> void:
 		d["seq"] = 0
 	if not d.has("drop_seq"):
 		d["drop_seq"] = 0
-	if not d.has("pity"):
-		d["pity"] = 0
 
 static func _tq_sec(s: XState) -> Dictionary:
 	return XTianqiSave.section(s, TQ_SECTION)
@@ -566,12 +564,6 @@ static func _tq_drop_seq(s: XState) -> int:
 
 static func _tq_set_drop_seq(s: XState, v: int) -> void:
 	_tq_sec(s)["drop_seq"] = maxi(0, v)
-
-static func _tq_pity(s: XState) -> int:
-	return maxi(0, int(_tq_peek_sec(s).get("pity", 0)))
-
-static func _tq_set_pity(s: XState, v: int) -> void:
-	_tq_sec(s)["pity"] = maxi(0, v)
 
 ## 只读查 UID 是否在本档 _codexCrownKnown 名单里（不建新数组）
 static func _known_in_save(s: XState, uid: String) -> bool:
@@ -850,12 +842,12 @@ static func begin(s: XState, troop: int, roll: Callable, logic = null) -> void:
 		return true)
 
 static func pity_on(s: XState) -> bool:
-	return PITY and s != null and (not XTianqi.active(s) or TIANQI_LOCAL)
+	return PITY and s != null and not XTianqi.active(s)
 
-## 本档保底计数（启封本地模式读 flags.tianqi.crown.pity；西游档读账本 pity；不可用或没有＝0）
+## 本档账本里的保底计数（启封没有保底，本地模式恒 0；不可用或没有＝0；给专项和界面看）
 static func pity_of(s: XState) -> int:
 	if _tq_local(s):
-		return _tq_pity(s)
+		return 0
 	var p = profile(s)
 	return int(p.get(PITY_KEY, 0)) if p is Dictionary else 0
 
@@ -886,15 +878,6 @@ static func finish(s: XState, result: int) -> void:
 							dirty = true
 			if result == 0 and bool(b.get("eligible", false)):
 				var hit := float(b.get("roll", 1.0)) < DROP_RATE
-				var by_pity := false
-				if pity_on(s):
-					var c := _tq_pity(s) + (0 if hit else 1)
-					if not hit and c >= PITY_COUNT:
-						hit = true
-						by_pity = true
-					_tq_set_pity(s, 0 if hit else c)
-					if XTestMode.enabled():
-						print("[XTestMode] T901 启封头顶保底：计数 %d%s" % [_tq_pity(s), "（保底发出）" if by_pity else ("（自然掉，重算）" if hit else "")])
 				if hit:
 					_tq_create_item(s)
 					dirty = true
