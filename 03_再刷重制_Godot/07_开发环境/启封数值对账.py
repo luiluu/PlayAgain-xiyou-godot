@@ -1513,7 +1513,7 @@ def sec_leak_scan(D):
         ces = {i: r for i, r in enumerate(D.CE) if r}
         troops = {i: r for i, r in enumerate(D.T) if r}
         maps = LS.load_maps()
-        # 一律按名字传：原来按位置传，A 类武器和状态对调，B 类少传四张表、其余错位，结果恒为 0（dev.待定 修）
+        # 一律按名字传：原来按位置传，A 类武器和状态对调，B 类少传四张表、其余错位，结果恒为 0（dev.1096 修）
         res_a = LS.scan_class_a(rw_eff, D.gbk, skills=skills, states=states, armors=armors, weapons=weapons,
                                 min_pct=50.0, elem_amp=D.ea)
         res_b = LS.scan_class_b(rw_eff, D.gbk, sb=D.sbk, trumpet=load(TQ / 'trumpet.json'), skills=skills, states=states,
