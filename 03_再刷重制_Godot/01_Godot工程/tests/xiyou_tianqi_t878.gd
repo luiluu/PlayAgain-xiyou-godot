@@ -3,6 +3,7 @@ extends Node
 ## 一、玄心：没能量时先上全队增益，攒够就放大招；关开关复现原毛病（攒满仍放增益）；龙虎：122TP 选大招不选爆发；
 ## 二、治疗、救急、护盾、控场不受影响：残血队友先救、残血时增益不压、护盾照放、控制和减益的分不变、辅助位没能量时照上增益；
 ## 三、零件：封顶、打折、已有同一增益不重复给分；
+## 五、动作脚本 setup 段能改：签弟忏悔不再挂设计稿要去掉的 954／955，西游档照旧；
 ## 四、西游档与敌方 AI：开关开着和关着，选招、每个候选的分数全一样；选招不改战斗、不抽随机数。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const Sect := preload("res://tests/virtual_player/t848_sect_probe.gd")
@@ -32,6 +33,7 @@ func _run() -> void:
 	_no_group()
 	_weak_hit()
 	_reported()
+	_setup_seq()
 	_untouched()
 	XBattleEval.TQ_BIG_FIRST = true
 	kit.teardown()
@@ -239,6 +241,32 @@ func _ranking(lg: XBattleLogic, a: XActor, on: bool) -> String:
 	var r := XSmartAI.choose(lg, a)
 	XBattleEval.TQ_BIG_FIRST = true
 	return JSON.stringify([r.get("skill", {}).get("id", 0), r.get("score", 0.0), r.get("candidates", []).map(func(c): return [c.id, c.score])])
+
+
+## 签弟《我的忏悔》1016：原版在 setup 段挂 954（全队暴伤 +100%、终伤 +30%）、955，设计稿 v0.3 换成 10801／10802；seq 够不到 setup 段，要 setup_seq
+func _setup_seq() -> void:
+	var olds := ["Add State 954", "Add State 955"]
+	var names := func(cmds: Array) -> Array: return cmds.map(func(c): return str(c[0]))
+	for tianqi in [false, true]:
+		var lg := _logic([34, 100, 131, 1], 0, tianqi)
+		var tag := "tianqi" if tianqi else "xiyou"
+		var setup: Array = names.call(XDB.rec("Skills", 1016).yepSeq.setup)
+		_check("setup_seq.%s.rec" % tag, olds.all(func(n): return setup.has(n) != tianqi), setup)
+		var a := _who(lg, 34)
+		a.mp = a.mmp
+		lg.act(a, XDB.rec("Skills", 1016), null)
+		var got: Array = lg.actors.map(func(b): return [b.state_ids.has(954), b.state_ids.has(10801)])
+		_check("setup_seq.%s.team" % tag, got.all(func(x): return x == [not tianqi, tianqi]), got)
+		_check("setup_seq.%s.foe" % tag, lg.enemies.all(func(b): return b.state_ids.has(955) != tianqi), lg.enemies.map(func(b): return b.state_ids))
+	# 只删点名的命令，别的命令和别的段不动；三段各认自己的键
+	var base := {"id": 1, "effects": [], "yepSeq": {"setup": [["Add State 954", ["actors"]], ["wait", ["1"]]], "whole": [["action effect", []]], "target": [["Add State 954", ["target"]]],
+		"follow": [["Add State 7", ["user"]]], "finish": [["Add State 7", ["user"]]]}}
+	var ops := [{"op": "drop_cmd", "match": "Add State 954"}]
+	XTianqiSkills.data()
+	XTianqiSkills._skills[99999] = {"setup_seq": ops, "finish_seq": [{"op": "drop_cmd", "match": "Add State 7"}]}
+	var cut: Dictionary = XTianqiSkills.build(99999, base).yepSeq
+	XTianqiSkills._skills.erase(99999)
+	_check("setup_seq.only_named", [cut.setup, cut.target, cut.follow, cut.finish].map(names) == [["wait"], ["Add State 954"], ["Add State 7"], []] and base.yepSeq.setup.size() == 2, cut)
 
 
 func _untouched() -> void:
