@@ -19,13 +19,14 @@ func _run() -> void:
 	_yaoguang()
 	_sha()
 	_sha_late()
+	_sha_fallen()
 	_sha_turns()
 	_dion()
 	_tiger()
 	for row in ROWS3:
 		_common(row[0], row[1], row[2])
 	XTianqiWeakAffix.test_entries.clear()
-	_check("all_ran", results.size() > 250, results.size())  # 中途脚本报错会少跑一段，不能当全过
+	_check("all_ran", results.size() > 265, results.size())  # 中途脚本报错会少跑一段，不能当全过
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		print(("PASS " if r.passed else "FAIL "), r.name, " ", str(r.detail).left(400))
@@ -103,7 +104,7 @@ func _table7() -> void:
 			_check("%s_note_%s" % [r[1], id], ok and miss.is_empty(), miss)
 		lg.end_battle(0)
 	for id in XTianqiWeakAffix.entry("w54").b3b.states:
-		_check("w54_plain_%d" % id, not XEnemy.boss_control_state(int(id)) and not XTianqiWeakAffix.state_banned(int(id)) and not str(XDB.rec("States", int(id)).get("note", "")).contains("Regenerate"), XDB.rec("States", int(id)).get("name"))
+		_check("w54_plain_%d" % id, not XEnemy.boss_control_state(int(id)) and not XTianqiWeakAffix.state_banned(int(id)) and not str(XDB.rec("States", int(id)).get("note", "")).contains("Regenerate") and (XDB.rec("States", int(id)).get("effects", []) as Array).is_empty(), XDB.rec("States", int(id)).get("name"))
 
 
 # ---- 9 ----
@@ -165,6 +166,26 @@ func _luolin() -> void:
 	_check("w9_ally_source", not XTianqiWeakB3B.bears(mates[0], 9))
 	XImportedBalance.set_acting(e)
 	_check("w9_control_case", XTianqiWeakB3B.bears(mates[0], 9))
+	XImportedBalance.set_acting(null)
+	# 免疫还在、但被强制失效：终焉疫源、囚厄（特性没删，异常照样上得去）
+	XTianqiWeakAffix.root_end(lg)
+	_next_turn(lg)
+	XTianqiWeakAffix.root_begin(lg, e, {"id": 1})
+	XAlienBattle._store(lg).status = true
+	var keep_alien = XAlienBattle._logic_ref
+	XAlienBattle._logic_ref = weakref(lg)
+	a.set_meta("xalien_jail", {9: true})
+	XImportedBalance.set_acting(e)
+	_check("w9_forced_jail", XAlienBattle.forced_state(a, 9) and a.traits_set(XBattler.TRAIT_STATE_RESIST).has(9) and not XTianqiWeakB3B.bears(mates[0], 9) and XTianqiWeakAffix.turn_count(lg, a, "w9") == 0)
+	a.remove_meta("xalien_jail")
+	XAlienBattle._logic_ref = keep_alien
+	lg.remove_meta("xalien")
+	lg.set_meta(XTianqiPlagueAlien.META, {"units": {e: {"tier": "zhongyan", "kind": "source", "idx": 3}}, "queue": [], "marks": {}, "debuffs": {}, "layers": 0, "burst": false})
+	XTianqiPlagueAlien._logic_ref = weakref(lg)
+	_check("w9_forced_source", XTianqiPlagueAlien.forced_state(a, 9) and not XTianqiWeakB3B.bears(mates[0], 9) and XTianqiWeakAffix.turn_count(lg, a, "w9") == 0)
+	lg.remove_meta(XTianqiPlagueAlien.META)
+	XTianqiPlagueAlien._logic_ref = null
+	_check("w9_forced_gone", XTianqiWeakB3B.bears(mates[0], 9))
 	XImportedBalance.set_acting(null)
 	XTianqiWeakAffix.root_end(lg)
 	# 她倒下
@@ -350,6 +371,37 @@ func _yaoguang() -> void:
 	_next_turn(lg)
 	_cast35(lg, a)
 	_check("w35_only_one", m[1].state_ids.has(105) and not m[0].state_ids.has(105) and a.tp == 0.0, [m[0].state_ids, m[1].state_ids])
+	# 换人给盾：旧的那面当场失效，不能再白挡一次（先让旧持盾者的受击效果表热着）
+	for x in m:
+		x.remove_state(105)
+		x.runtime_result = XResourceContext.empty_result()  # 刚解除的到回合末才能再挂
+		x.param_refresh()
+		x.hp = x.mhp
+	m[1].hp = m[1].mhp * 0.5
+	_next_turn(lg)
+	_cast35(lg, a)
+	_check("w35_hot", m[1].effect_states("react").any(func(x): return int(x.id) == 105), m[1].state_ids)
+	m[0].hp = m[0].mhp * 0.2
+	_next_turn(lg)
+	_cast35(lg, a)
+	# 补的那次刷新只重算受击效果表，不提前清「还没进特性缓存」的状态（真放招时序列加状态自己会清，所以单独跑收尾这一步）
+	m[0].stale_state_ids.append(2018)
+	XTianqiWeakAffix._handlers.w35.root_end(lg, {"user": a, "w35": m[0]})
+	_check("w35_stale_kept", m[0].stale_state_ids.has(2018), m[0].stale_state_ids)
+	m[0].stale_state_ids.clear()
+	hp = m[1].hp
+	_foe_act(lg, e, m[1])
+	_check("w35_old_no_phantom", m[1].hp < hp and a.tp == 0.0 and m[0].state_ids.has(105), [hp, m[1].hp, a.tp])
+	hp = m[0].hp
+	_foe_act(lg, e, m[0])
+	_check("w35_new_blocks", _near(m[0].hp, hp) and not m[0].state_ids.has(105) and _near(a.tp, 20.0), [hp, m[0].hp, a.tp])
+	for x in m:
+		x.runtime_result = XResourceContext.empty_result()
+		x.hp = x.mhp
+	m[1].hp = m[1].mhp * 0.5
+	_next_turn(lg)
+	_cast35(lg, a)
+	_check("w35_again", m[1].state_ids.has(105) and not m[0].state_ids.has(105))
 	# 到时间消失：不回
 	for i in 4:
 		_tick(lg)
@@ -413,6 +465,14 @@ func _sha() -> void:
 	_act(lg, a, 1112)
 	logs = _foe_act(lg, e, null, [], true)
 	_check("w39_three", _user_acts(logs, a, 1108) == 3, _acts(logs))
+	# 我方自己那一根里，敌人反击打破的：盾算破了，但不反扑
+	_next_turn(lg)
+	_act(lg, a, 1112)
+	XTianqiWeakAffix.root_begin(lg, m[0], {"id": 1})
+	XTianqiWeakAffix.root_skill(lg, XDB.rec("Skills", 1))
+	logs = lg._counter_attack(m[0], e)
+	logs = logs + XTianqiWeakAffix.root_end(lg)
+	_check("w39_counter_break", _shields(lg) == 2 and _user_acts(logs, a, 1108) == 0 and int(_st(lg, a, "w39").left) == 3 and int(_st(lg, a, "w39").broken) == 1, [_shields(lg), _acts(logs)])
 	# 被控：不还、不占次数
 	_next_turn(lg)
 	_act(lg, a, 1112)
@@ -440,7 +500,7 @@ func _sha_late() -> void:
 		for i in 3:
 			_tick(lg)
 			late.append_array(XTianqiWeakB3B.take_logs(lg))
-		_check("w39_late_%s" % learned, _user_acts(late, a, 1114) == (1 if learned else 0) and _shields(lg) == 0 and (_hits(late, a) >= 4) == learned and _texts(late).contains("补上流沙乱舞") == learned, [_acts(late), _hits(late, a)])
+		_check("w39_late_%s" % learned, _user_acts(late, a, 1114) == (1 if learned else 0) and _shields(lg) == 0 and (_hits(late, a) >= 4) == learned and _texts(late).contains("补放「流沙乱舞」") == learned, [_acts(late), _hits(late, a)])
 		_check("w39_late_clean_%s" % learned, XTianqiWeakAffix._frame(lg).is_empty() and a.tp == 0.0, a.tp)
 		_tick(lg)
 		_check("w39_late_once_%s" % learned, XTianqiWeakB3B.take_logs(lg).is_empty())
@@ -451,6 +511,30 @@ func _sha_late() -> void:
 		_act_with(lg, a, RAGE, 1112)
 		_check("astray_w39_%s" % learned, (_st(lg, a, "w39").get("who", []) as Array).is_empty())
 		lg.end_battle(0)
+
+
+## 补放乱舞打倒的人，倒下时的结算（带印记、骨毒的那些）战报不能丢
+class FallSha extends XTianqiWeakB3B.Sha:
+	func on_fallen(_logic, _b, _snap: Array) -> Array:
+		return [XTianqiWeakB3B._say("倒下结算")]
+
+
+func _sha_fallen() -> void:
+	var r := _setup(39, [1112, 1113], "w39")
+	var lg = r[0]
+	var a: XActor = r[1]
+	var keep = XTianqiWeakAffix._handlers.w39
+	XTianqiWeakAffix.register("w39", FallSha.new())
+	_act(lg, a, 1112)
+	for e in lg.enemies:
+		e.hp = 1.0
+	var late := []
+	for i in 3:
+		_tick(lg)
+		late.append_array(XTianqiWeakB3B.take_logs(lg))
+	_check("w39_late_fallen", lg.enemies.any(func(x): return x.is_dead()) and _texts(late).contains("倒下结算"), _texts(late))
+	XTianqiWeakAffix.register("w39", keep)
+	lg.end_battle(0)
 
 
 ## 走完整的回合末：盾两回合后散，乱舞就在散掉的那个回合末放，记录进回合末日志
@@ -488,6 +572,20 @@ func _dion() -> void:
 	_check("w54_take", a.state_ids.has(12) and not m[0].state_ids.has(12) and is_same(a.state_origins[12].get_ref(), e) and _texts(logs).contains("接过") and XTianqiWeakAffix.badges(lg, a) == ["代受 1/3"], [a.state_ids, m[0].state_ids, _texts(logs)])
 	_foe_act(lg, e, m[0], [5])
 	_check("w54_once_turn", m[0].state_ids.has(5) and not a.state_ids.has(5))
+	m[0].remove_state(5)
+	# 被控、混乱：不接、不占次数
+	for st in [NUMB, CHARM]:
+		_next_turn(lg)
+		a.add_state(st)
+		_foe_act(lg, e, m[0], [5])
+		_check("w54_state_%d" % st, a.state_ids.has(st) and m[0].state_ids.has(5) and not a.state_ids.has(5) and XTianqiWeakAffix.turn_count(lg, a, "w54") == 0, a.state_ids)
+		a.remove_state(st)
+		m[0].remove_state(5)
+		m[0].runtime_result = XResourceContext.empty_result()
+	_next_turn(lg)
+	XImportedBalance.set_acting(e)
+	m[0].add_state(5)
+	XImportedBalance.set_acting(null)
 	# 早就挂着的不搬；控制不搬
 	_next_turn(lg)
 	_foe_act(lg, e, m[0], [10])
@@ -590,7 +688,9 @@ func _tiger() -> void:
 	logs = _sing_act(lg, a, RAGE)
 	_check("astray_w89", XTianqiWeakAffix.turn_count(lg, a, "w89") == _user_acts(logs, a, 5930), _acts(logs))
 	_next_turn(lg)
+	_check("w89_badge", XTianqiWeakAffix.badges(lg, a) == ["待返场"], XTianqiWeakAffix.badges(lg, a))
 	a.forget_skill(5929)
+	_check("w89_badge_no_5929", XTianqiWeakAffix.badges(lg, a).is_empty(), XTianqiWeakAffix.badges(lg, a))
 	logs = _foe_act(lg, e, a)
 	_check("w89_need_5929", _user_acts(logs, a, 5930) == 0 and not _texts(logs).contains("返场"))
 	lg.end_battle(0)

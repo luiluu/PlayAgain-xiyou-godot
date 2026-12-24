@@ -132,10 +132,12 @@ static func bears(b, id: int) -> bool:
 	if f.is_empty() or str(f.get("skill", "")).begins_with("h:") and not XTianqiWeakAffix.horsemen_permit(str(f.skill).get_slice(":", 1), "bear"):
 		return false
 	var a = holder(logic, "w9")
+	if a != null and (XTianqiPlagueAlien.forced_state(a, id) or XAlienBattle.forced_state(a, id)):
+		return false  # 终焉疫源、疫囊、囚厄让免疫失效（特性还在）：她自己也挡不住，不代受
 	if a == null or is_same(a, b) or not able(logic, a) or not a.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or not XTianqiWeakAffix.take_turn(logic, a, "w9"):
 		return false
 	_stock(logic, a, "w9").crush = 1
-	f.b3b_logs = (f.get("b3b_logs", []) as Array) + [_say("无异凡人：%s 替%s承受「%s」" % [_name(a), _name(b), str(XDB.rec("States", id).get("name", ""))])]
+	f.b3b_logs = (f.get("b3b_logs", []) as Array) + [_say("无异凡人：%s 替 %s 承受「%s」" % [_name(a), _name(b), str(XDB.rec("States", id).get("name", ""))])]
 	return true
 
 
@@ -204,7 +206,8 @@ static func shield_broken(b, id: int, by) -> void:
 	st.who = (st.who as Array).filter(func(x): return not is_same(x, b))
 	st.broken = int(st.get("broken", 0)) + 1
 	var f := XTianqiWeakAffix._frame(logic)
-	if by is XEnemy and not f.is_empty():
+	# 只认敌人自己那一根：反击打破的不还（第四节：反击不触发任何人的专属），盾照样算破了
+	if by is XEnemy and not f.is_empty() and XTianqiWeakAffix.kind(logic) == XTianqiWeakAffix.ROOT and is_same(f.get("user"), by):
 		f.w39 = (f.get("w39", []) as Array) + [by]
 
 
@@ -253,7 +256,7 @@ class Luolin extends Base:
 	func root_end(_logic, f: Dictionary) -> Array:
 		var out: Array = f.get("b3b_logs", [])
 		f.b3b_logs = []
-		return out + ([XTianqiWeakB3B._say("无异凡人：叛逆十字军必定碎甲！")] if bool(f.get("w9", false)) and XTianqiWeakB5A.ran(f) else [])
+		return out + ([XTianqiWeakB3B._say("无异凡人：「叛逆十字军」必定碎甲！")] if bool(f.get("w9", false)) and XTianqiWeakB5A.ran(f) else [])
 
 	func badge(logic, b) -> String:
 		return "碎甲待发" if b is XActor and int(b.actor_id) == 9 and XTianqiWeakB5A.wears(logic, b, "w9") and int(XTianqiWeakB3B._stock(logic, b, "w9").get("crush", 0)) > 0 else ""
@@ -276,7 +279,7 @@ class Sigurd extends Base:
 			return []
 		XTianqiWeakAffix.take_turn(logic, a, "w27")
 		a.tp = float(a.tp) - XTianqiWeakB3B._n("w27", "tp")
-		return logic.mark_views([XTianqiWeakB3B._say("逆鳞：%s 以愤怒连击还以颜色！" % XTianqiWeakB3B._name(a))]) \
+		return logic.mark_views([XTianqiWeakB3B._say("逆鳞：%s 以「愤怒连击」还以颜色！" % XTianqiWeakB3B._name(a))]) \
 			+ XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.RAGE_CAST, {"pct": XTianqiWeakB3B._n("w27", "pct")}, [u, u])
 
 	func badge(logic, b) -> String:
@@ -312,6 +315,7 @@ class Yaoguang extends Base:
 		var old = s.get("who")
 		if old != null and not is_same(old, t) and old.state_ids.has(XTianqiWeakB3B.SHIELD) and XTianqiWeakB3B._from(old, XTianqiWeakB3B.SHIELD, u):
 			logic._state_remove(old, XTianqiWeakB3B.SHIELD)  # 场上只留 1 面
+			old.param_refresh()  # 撤状态是先刷新后标脏，不补的话受击效果表里还留着旧盾，会白挡一次
 		s.who = null
 		f.w35 = t
 		var c := XTianqiWeakB1B._copy(skill, {})
@@ -320,7 +324,7 @@ class Yaoguang extends Base:
 		for cmd in c.yepSeq.target:
 			if str(cmd[0]).to_lower() == "add state %d" % XTianqiWeakB3B.SHIELD:
 				cmd[1] = ["actor %d" % logic.actors.find(t)]
-		return {"skill": c, "targets": targets, "logs": [XTianqiWeakB3B._say("神盾易主：%s 将护盾交予%s" % [XTianqiWeakB3B._name(u), XTianqiWeakB3B._name(t)])]}
+		return {"skill": c, "targets": targets, "logs": [XTianqiWeakB3B._say("神盾易主：%s 将护盾交予 %s" % [XTianqiWeakB3B._name(u), XTianqiWeakB3B._name(t)])]}
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var a = XTianqiWeakB3B.holder(logic, "w35")
@@ -328,7 +332,7 @@ class Yaoguang extends Base:
 			return []
 		if f.has("w35") and is_same(f.user, a) and f.w35.state_ids.has(XTianqiWeakB3B.SHIELD):
 			XTianqiWeakB3B._stock(logic, a, "w35").who = f.w35
-			logic._refresh_battler(f.w35)  # 序列加的状态要等本人下一次 refresh 才进受击效果表；队友这一根里没有别的刷新，不补就挡不住第一下
+			f.w35.param_refresh()  # 序列加的状态要等本人下一次刷新才进受击效果表，不补就挡不住第一下；只重算这张表，不走整套 refresh（那会提前清 stale_state_ids）
 		return XTianqiWeakB3B.repay(logic, a)
 
 	func turn_end(logic) -> void:
@@ -376,7 +380,7 @@ class Sha extends Base:
 			if not XTianqiWeakAffix.legal(logic, foe):
 				continue  # 打破盾的人已经倒下：这一次作废，不占次数
 			s.left = int(s.left) - 1
-			logs.append(XTianqiWeakB3B._say("流沙河神：%s 反扑%s！" % [XTianqiWeakB3B._name(a), XTianqiWeakB3B._name(foe)]))
+			logs.append(XTianqiWeakB3B._say("流沙河神：%s 反扑 %s！" % [XTianqiWeakB3B._name(a), XTianqiWeakB3B._name(foe)]))
 			logs.append_array(XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.CHARGE, {"pct": XTianqiWeakB3B._n("w39", "pct")}, [foe]))
 		return logs
 
@@ -395,8 +399,8 @@ class Sha extends Base:
 		var rec := XDB.rec("Skills", XTianqiWeakB3B.DANCE)
 		XTianqiWeakAffix.root_begin(logic, a, rec)
 		XTianqiWeakAffix.set_kind(logic, XTianqiWeakAffix.DERIVED)
-		var logs: Array = [XTianqiWeakB3B._say("流沙河神：沙盾未破，补上流沙乱舞")] + XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.DANCE, {}, XTianqiSkills._follow_foes(logic, a, rec, []))
-		XTianqiWeakAffix._settle_fallen(logic, st)
+		var logs: Array = [XTianqiWeakB3B._say("流沙河神：沙盾未破，补放「流沙乱舞」")] + XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.DANCE, {}, XTianqiSkills._follow_foes(logic, a, rec, []))
+		logs.append_array(XTianqiWeakAffix._settle_fallen(logic, st))
 		st.frames.pop_back()
 		XTianqiWeakB3B._late(logic, logs)
 
@@ -435,7 +439,7 @@ class Dion extends Base:
 			var id := int(got.pop_front())
 			logic._state_remove(a, id)
 			return logic.mark_views([XTianqiWeakB3B._say("免疫纯体：%s 震碎「%s」" % [XTianqiWeakB3B._name(a), str(XDB.rec("States", id).get("name", ""))])])
-		if not f.has("w54") or XTianqiWeakAffix.turn_count(logic, a, "w54") > 0 or XTianqiWeakB3B.carried(logic, a).size() >= XTianqiWeakB3B._n("w54", "max"):
+		if not f.has("w54") or not XTianqiWeakB3B.able(logic, a) or XTianqiWeakAffix.turn_count(logic, a, "w54") > 0 or XTianqiWeakB3B.carried(logic, a).size() >= XTianqiWeakB3B._n("w54", "max"):
 			return []  # 四骑士的合成技能不进 root_skill，没有 w54 快照，一概不转
 		for m in logic.actors:
 			if is_same(m, a) or not XTianqiWeakAffix.legal(logic, m) or not f.w54.has(m):
@@ -451,7 +455,7 @@ class Dion extends Base:
 				var got := XTianqiWeakB3B.carried(logic, a)
 				if not got.has(int(id)):
 					got.append(int(id))
-				return logic.mark_views([XTianqiWeakB3B._say("免疫纯体：%s 接过%s的「%s」" % [XTianqiWeakB3B._name(a), XTianqiWeakB3B._name(m), str(XDB.rec("States", int(id)).get("name", ""))])])
+				return logic.mark_views([XTianqiWeakB3B._say("免疫纯体：%s 接过 %s 的「%s」" % [XTianqiWeakB3B._name(a), XTianqiWeakB3B._name(m), str(XDB.rec("States", int(id)).get("name", ""))])])
 		return []
 
 	func badge(logic, b) -> String:
@@ -482,4 +486,4 @@ class Tiger extends Base:
 			+ XTianqiWeakB3B.strike(logic, a, XTianqiWeakB3B.SONG, {"heal_pct": XTianqiWeakB3B._n("w89", "guard_heal" if a.guarding else "heal")}, logic.alive(logic.actors))
 
 	func badge(logic, b) -> String:
-		return "待返场" if b is XActor and int(b.actor_id) == 89 and XTianqiWeakB5A.wears(logic, b, "w89") and XTianqiWeakAffix.turn_count(logic, b, "w89") < 1 else ""
+		return "待返场" if b is XActor and int(b.actor_id) == 89 and XTianqiWeakB5A.wears(logic, b, "w89") and XTianqiSkills.owns(b, XTianqiWeakB3B._n("w89", "need")) and XTianqiWeakAffix.turn_count(logic, b, "w89") < 1 else ""

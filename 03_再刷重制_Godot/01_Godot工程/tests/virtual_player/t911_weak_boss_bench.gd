@@ -12,7 +12,7 @@ var pol_arg := ""  # --pol=：两边都用这种打法
 
 
 ## 战报里的话 → 记录用的键（云端结果只留编号、数字和英文键）
-const WORDS := {"承受「": "bear", "必定碎甲": "crush", "还以颜色": "rage", "将护盾交予": "give", "护盾击破": "repay", "沙和尚 反扑": "counter", "补上流沙乱舞": "late", "接过": "take", "震碎": "shatter", "即兴开唱": "song"}
+const WORDS := {"承受「": "bear", "必定碎甲": "crush", "还以颜色": "rage", "将护盾交予": "give", "护盾击破": "repay", "沙和尚 反扑": "counter", "补放「流沙乱舞」": "late", "接过": "take", "震碎": "shatter", "即兴开唱": "song"}
 
 
 class BenchLogic extends VPLogic:
