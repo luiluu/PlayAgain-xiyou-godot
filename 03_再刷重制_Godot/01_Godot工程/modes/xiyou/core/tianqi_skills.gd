@@ -360,6 +360,11 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		# 原来只有 split_effects 乘 n，2058 删条件块后没减，核查 R2 P3）。口径同转换器 yep_action_effects：大小写不分、条件里的都算
 		if r.has("yepEffects"):
 			r.yepEffects = maxi(1, int(r.yepEffects) + _seq_effect_count(r.yepSeq) - before)
+	# T878：开头、收尾几段各用自己的键改（seq 只动 whole、target，原版在 setup 段挂的状态要写 setup_seq 才删得掉；名字同 general_books.json）。
+	# 这几段不算段数，不重算 yepEffects
+	for ph in ["setup", "follow", "finish"]:
+		if sp.has(ph + "_seq") and r.get("yepSeq") is Dictionary and r.yepSeq.get(ph) is Array:
+			r.yepSeq[ph] = _seq_edit(r.yepSeq[ph], sp[ph + "_seq"])
 	for k in sp.get("fields", {}):  # 记录上的其他字段直接改（奈叶自定义魔法消耗 mpCostCurrentRate／postDamageCostRepeat 关掉）
 		r[k] = sp.fields[k]
 	if sp.has("repeats"):
