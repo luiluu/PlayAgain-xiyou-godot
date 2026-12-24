@@ -597,6 +597,8 @@ static func xinmo_floor(e) -> int:
 static func guardian_floor(e) -> int:
 	if not e is XEnemy:
 		return 0
+	if (e as XEnemy).spar_floor > 0:  # T880 切磋里的马老师照这一层守层者算
+		return (e as XEnemy).spar_floor
 	var f := xinmo_floor(e)
 	if f <= 0:
 		f = floor_of((e as XEnemy).enemy_id)

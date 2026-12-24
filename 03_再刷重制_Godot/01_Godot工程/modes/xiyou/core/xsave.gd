@@ -33,6 +33,8 @@ static func path(slot: int) -> String:
 static func save(slot: int) -> bool:
 	if slot < 1 or slot > SLOTS or XState.current == null:
 		return false
+	if XTianqiMaSpar.running:  # T880 切磋中当前状态是一次性的复制份，不写盘
+		return false
 	if XTianqiZhengdaoWipe.save_blocked(XState.current, slot):  # T627：天启篇证道局只许存回绑定格（界面另有提示，这里兜底不写）
 		push_warning("XSave: 证道局只能存回绑定格 %d，不写存档 %d" % [XTianqiZhengdaoWipe.bound_slot(XState.current), slot])
 		return false
@@ -139,6 +141,8 @@ static func auto_path() -> String:
 	return XSaveSeal.resolve(dir().path_join("save_auto.json"))
 
 static func save_auto() -> bool:
+	if XTianqiMaSpar.running:  # T880 切磋中的复制份也不写自动存档
+		return false
 	if XState.current == null:
 		return false
 	if DirAccess.make_dir_recursive_absolute(dir()) != OK:

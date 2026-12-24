@@ -295,7 +295,7 @@ static func facts_of(logic, s: XState) -> Dictionary:
 		"qiyin_seal": str(qr.get("seal", "")) if bool(qr.get("boss", false)) and not bool(qr.get("enemy_only", false)) else "",
 		"summit": summit,
 		"line_spread": spread, "qiyin_elite": qiyin_elite,
-		"guardian_floor": XGuardianRework.troop_floor(logic) if not summit else 0,
+		"guardian_floor": XTianqiMaSpar.guard_floor(logic) if not summit else 0,
 		"enemy_ids": ids, "enemy_names": names,
 		"map": int(ev.get("map", s.map_id)), "event": int(ev.get("event", 0)), "troop": int(logic.troop_id),
 		"tier": tier_of(s),

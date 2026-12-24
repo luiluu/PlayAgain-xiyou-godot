@@ -521,9 +521,8 @@ func _first_diff(a: String, b: String) -> Array:
 
 func _run() -> void:
 	XMessageBox.auto = true
-	# 敌人数值按原版对照：漩涡怪物异化对齐大厅稿（O-468）二阶与三阶蚀骨（O-641，TestEnv.isolate 已记 rift3）都会把守层者变成异化怪，这里两开关一并关掉，由 tests/xiyou_rift_alien 核
-	XRiftAlien.ALIGN_LOBBY = false
-	XRiftAlien.STAGE3_ALIEN = false
+	# 原版对照：这里关掉漩涡怪物异化，由 tests/xiyou_rift_alien 核
+	XRiftAlien.ENABLED = false  # 漩涡异化会随机改守层者等的数值和名字；只关 ALIGN_LOBBY 只是换旧阶段表、照样异化（T859）
 	XBattleScene.force_auto = true
 	XEnemy.force_roll = 100.0
 	XGuide.MILESTONE_ENABLED = false   # 区段里程碑会在走路时插进对话（tests/xiyou_guide 另测）
