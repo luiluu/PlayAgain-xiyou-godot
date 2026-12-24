@@ -1369,6 +1369,10 @@ def skill_rework_rules(table: dict) -> list:
             v = row['hit_extra_pct']
             if not (isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 100):
                 bad.append('states/%s hit_extra_pct（命中追加伤害整数 %%，T411）要是 1～100 的整数：%r' % (sid, v))
+        if isinstance(row, dict) and ('hit_extra_every' in row or 'hit_extra_burst' in row):
+            ev, bu = row.get('hit_extra_every'), row.get('hit_extra_burst')
+            if 'hit_extra_pct' not in row or not all(type(v) is int for v in (ev, bu)) or not (2 <= ev <= 20 and 1 <= bu <= 100):
+                bad.append('states/%s hit_extra_every／hit_extra_burst（每 N 段引爆，T862）要成对、跟 hit_extra_pct 一起，段数 2～20、百分比 1～100 的整数：%r／%r' % (sid, ev, bu))
         if isinstance(row, dict) and 'effect_nums' in row:
             v = row['effect_nums']
             num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
@@ -1405,6 +1409,8 @@ def skill_rework_rules(table: dict) -> list:
                 seen += group
         if len(seen) != len(set(seen)):
             bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
+        if not all(pos(x, 99999) for x in al.get('one_share', [])) or not set(al.get('one_share', [])) <= set(seen):
+            bad.append('attack_line/one_share（T874 一次只给一份的替换普攻）要技能号列表，且都登记在 replace 里：%r' % al.get('one_share'))
         for aid, row in al.get('actors', {}).items():
             if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
                 bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
@@ -1454,7 +1460,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T865')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1477,7 +1483,7 @@ def apply_skill_tune(table: dict) -> dict:
     out = copy.deepcopy(table)
     for key in TUNE_KEYS:
         tune = table.get('tune', {}).get(key, {})
-        for sec in ('skills', 'actors', 'gear'):  # gear：T209＋D213 改百谷生卡面
+        for sec in ('skills', 'actors', 'gear', 'attack_line'):  # attack_line：T874；gear：T209＋D213 改百谷生卡面
             for k, v in tune.get(sec, {}).items():
                 if str(k).startswith('_'):
                     continue
@@ -1540,6 +1546,10 @@ def coef_integer_rules(table: dict) -> list:
             for c in d.get('conds', []):
                 if _plain_always(c):
                     bad.append('无条件倍率要并进系数：skills/%s/damage/conds always×%s' % (sid, num_text(c.get('mult', 1))))
+        if 'force_cut' in row:  # T870：连放牌带出来的招打折
+            fc = row['force_cut']
+            if not (isinstance(fc, dict) and set(fc) == {'ce', 'pct'} and all(isinstance(x, int) and not isinstance(x, bool) for x in fc.values()) and fc['ce'] > 0 and 1 <= fc['pct'] <= 100):
+                bad.append('force_cut 要写 {ce: 公共事件号, pct: 1～100 的整数百分比}：skills/%s=%r' % (sid, fc))
         pairs = row.get('gojo_pairs')
         if isinstance(pairs, list):
             for i, x in enumerate(pairs):
@@ -1659,6 +1669,7 @@ INNATE_MUTEX_GROUPS = (
     frozenset(('sk:5859', 'sk:5861')),
     frozenset(('sk:7500', 'sk:7517')),
     frozenset(('sk:5877', 'sk:5879', 'sk:5880', 'sk:5881', 'sk:5882')),  # 88 西西卡血轮眼（T850）：CE1614 进化时学新忘旧，同时只会一个
+    frozenset('sk:%d' % x for x in range(4397, 4409)),  # 3 黄昏的信徒 +1～+12（T862）：CE819 学新忘旧，同时只会一个
     frozenset(('sk:10113', 'sk:10579', 'sk:10580', 'sk:10581', 'sk:10582', 'sk:10583',
                'sk:10585', 'sk:10586', 'sk:10587', 'sk:10588', 'sk:10589', 'sk:10591')),
 )
@@ -3356,6 +3367,27 @@ def backtest_rules(base: dict, rework: dict) -> list:
     return bad
 
 
+def stat_fold_rules(sf) -> list:
+    """T870：副属性折算表。panel 四项是正整数；pct 三项是 100～500、取到 10 的整数百分比，而且正好等于由 panel 重算的值。"""
+    if not isinstance(sf, dict):
+        return ['stat_fold 要是对象（T870 副属性折算表）']
+    bad = []
+    panel, pct = sf.get('panel'), sf.get('pct')
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0
+    if not isinstance(panel, dict) or set(panel) != {'main', 'off', 'agi', 'luk'} or not all(whole(v) for v in panel.values()):
+        return ['stat_fold.panel 要正好是 main、off、agi、luk 四个正整数：%r' % (panel,)]
+    if not isinstance(pct, dict) or set(pct) != {'agi', 'luk', 'pair'}:
+        return ['stat_fold.pct 要正好是 agi、luk、pair 三项：%r' % (pct,)]
+    m = panel['main']
+    want = {'agi': m / panel['agi'], 'luk': m / panel['luk'], 'pair': 2 * m / (m + panel['off'])}
+    for k, v in pct.items():
+        if not whole(v) or v % 10 or not 100 <= v <= 500:
+            bad.append('stat_fold.pct.%s 要是 100～500、取到 10 的整数百分比：%r' % (k, v))
+        elif v != int(want[k] * 10 + 0.5) * 10:
+            bad.append('stat_fold.pct.%s=%s 和 panel 重算的 %d 对不上' % (k, v, int(want[k] * 10 + 0.5) * 10))
+    return bad
+
+
 def base_line_rules(table: dict, rework: dict = None) -> list:
     bad = []
     line = table.get('line', {})
@@ -3364,6 +3396,7 @@ def base_line_rules(table: dict, rework: dict = None) -> list:
             bad.append('line.%s 要是正数' % k)
     if (line.get('hp_mult'), line.get('mp_mult')) != (LINE_HP, LINE_MP):
         bad.append('line.hp_mult／mp_mult 起点都是 25（技能卡的权重按这个折的），现在 %s／%s' % (line.get('hp_mult'), line.get('mp_mult')))
+    bad.extend(stat_fold_rules(table.get('stat_fold')))
     roles = table.get('roles', {})
     if set(roles) != set(ROLE_NAMES):
         bad.append('roles 要正好是 %s' % '、'.join(ROLE_NAMES))
@@ -5122,6 +5155,12 @@ def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
         for m in blk.get('items', []):
             ok_item = _is_int(m.get('id')) and m['id'] in item_ids and _is_int(m.get('count')) and m['count'] > 0
             check('%s.items 物品号与数量有效' % sec, ok_item, str(m))
+    rf = t.get('refine')  # T874 旧兵精铸（XTianqiBreaker.refine）
+    if rf is not None:
+        check('refine 的 min_floor、level、quality 是正整数，gold 非负', all(_is_int(rf.get(k)) and rf[k] > 0 for k in ('min_floor', 'level', 'quality')) and _is_int(rf.get('gold')) and rf['gold'] >= 0, str(rf))
+        check('refine.prefix 非空', isinstance(rf.get('prefix'), str) and bool(rf['prefix']))
+        check('refine.weapons 是武器号', bool(rf.get('weapons')) and all(_is_int(x) and x in _db_ids('Weapons.json', db_dir) for x in rf.get('weapons', [])), str(rf.get('weapons')))
+        check('refine.items 物品号与数量有效', bool(rf.get('items')) and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in rf.get('items', [])), str(rf.get('items')))
     weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
     db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}
     qy_path = DATA_DIR / 'qiyin_gear.json'

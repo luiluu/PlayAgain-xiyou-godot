@@ -730,7 +730,10 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	var p := proj_of(a, id)
 	if p.is_empty():
 		return sk
-	var sig := JSON.stringify(p)
+	var fold := ""
+	if p.has("stat_swap"):  # T870：换成敏捷、幸运以后要折算，卡面补一行（玛莎御风术）
+		fold = XTianqiBase.fold_line(swap_stats(XTianqiSkills.spec(id).get("damage", {}).get("stats", {}), p.stat_swap))
+	var sig := JSON.stringify(p) + fold
 	var hit = _views.get(id)
 	if hit is Array and is_same(hit[0], sk) and str(hit[1]) == sig:
 		return hit[2]
@@ -738,7 +741,7 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	v[VIEW_MARK] = str(p.key)
 	if p.has("scope"):
 		v.scope = int(p.scope)
-	v.note = _proj_note(str(v.get("note", "")), p)
+	v.note = _proj_note(str(v.get("note", "")), p, fold)
 	for w in p.get("sub", {}):  # T856：说明里整句换掉（冰锥雨那句「之后追加……」）
 		v.note = str(v.note).replace(str(w), str(p.sub[w]))
 	v.meta = XTianqiSkills.parse_meta(v.note)
@@ -747,7 +750,7 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 
 
 ## 说明跟着变（v0.3.1 第二节第 4 条）：表头（对象）、「伤害」行里的属性名和 × 后面的系数、指定的词；末尾加一行专属说明
-static func _proj_note(note: String, p: Dictionary) -> String:
+static func _proj_note(note: String, p: Dictionary, fold := "") -> String:
 	var style := " size=18 color=rgba(255,255,255,1) line=false align=0"
 	var m := RegEx.create_from_string("<pos=APs text=[^>]*?( size=[^>]*)>").search(note)
 	if m != null:
@@ -771,8 +774,9 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 		pos = hit.get_end()
 	note = out + note.substr(pos)
 	var extra := str(p.get("line", ""))
-	if extra != "":
-		note += "\n<pos=APs text=\\c[1]%s%s>" % [extra, style]
+	for ln in [extra, "" if note.contains("折算：") else fold]:
+		if ln != "":
+			note += "\n<pos=APs text=\\c[1]%s%s>" % [ln, style]
 	return note
 
 
@@ -950,7 +954,7 @@ static func snapshot_states(b) -> Array:
 		if state_banned(int(id)):
 			continue
 		var e := {"id": int(id), "turns": int(b.state_turns.get(id, 0)), "origin": b.state_origins.get(id), "boss": _boss(b),
-			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0}
+			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0, "peak": XTianqiSkillPeak.state_level(logic, b, int(id))}
 		if logic != null and logic.has_meta(META):
 			e.hopped = int(_store(logic).get("hopped", {}).get(b, {}).get(int(id), 0))
 		out.append(e)
@@ -1062,6 +1066,7 @@ static func _transfer(logic, from, to, id: int, opts: Dictionary, keep: bool) ->
 			to.state_origins[id] = e.origin  # 施放者倒下、离场照样记他，伤害归属不变
 		else:
 			to.state_origins.erase(id)
+		XTianqiSkillPeak.put_state(logic, to, id, e.get("peak"))  # T884：几级挂的跟着施加者走
 	_carry_stacks(to, id, e, opts, had)
 	if bool(opts.get("hop", false)):
 		take_turn(logic, to, hop_key)

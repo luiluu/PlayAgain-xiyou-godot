@@ -535,7 +535,7 @@ func _execute_env(c: Dictionary):
 			logic.aborted = true
 			logs.append({"type": "abort"})
 		339:
-			logs.append_array(logic._force_action(p, first_subject))
+			logs.append_array(logic._force_action(p, first_subject, true))
 			index += 1
 			return {"kind": "forced_action"}
 		355:

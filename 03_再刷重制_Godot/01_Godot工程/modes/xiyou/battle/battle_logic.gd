@@ -2460,7 +2460,8 @@ func _page_meets(page: Dictionary, turn_end: bool) -> bool:
 ## 339 [敌我(0 敌人/1 角色), 敌人序号（<0 全体）或角色 ID, 技能, 目标(-2 上次目标、-1 随机、≥0 序号)]：
 ## 不在阵亡状态的才行动（Game_Interpreter.command339）；Game_Battler.forceAction 不检查能否使用（Game_Action._forcing），
 ## 行动后 onAllActionsEnd（行动结束的状态回合）；OTB 不计入本回合行动次数。
-func _force_action(p: Array, first_subject: XBattler) -> Array:
+## from_event：公共事件、敌群事件的 339 指令排出来的才是 true；状态脚本、暴击追加排进来的（take_forces）是 false
+func _force_action(p: Array, first_subject: XBattler, from_event := false) -> Array:
 	var users := []
 	if int(p[0]) == 0:
 		if int(p[1]) < 0:
@@ -2483,7 +2484,10 @@ func _force_action(p: Array, first_subject: XBattler) -> Array:
 	for u in users:
 		if u.is_dead() or skill.is_empty() or not XTianqiOldSkills.force_ok(self, u, int(p[2])):
 			continue
+		if from_event:
+			XTianqiSkills.force_cut_begin(self, u, int(p[2]))  # T870：祈求者连放牌带出来的招打折；连放中途暴击追加的不打折；西游档不进
 		logs.append_array(_forced_run(u, skill, _forced_target(u, skill, int(p[3])), first_subject))
+		XTianqiSkills.force_cut_end()
 	return logs
 
 
@@ -3027,10 +3031,12 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	logs.append_array(XYunshang.prepare(self, u, skill))  # 云裳 startAction 包装（prepareAction）：敌人引爆符针、钉影虚弱、余辉、收针
 	if u.is_dead():
 		return logs  # 被引爆的符针打倒：原版 _subject 清空，整次行动不执行
+	var from := skill
 	skill = XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
+	XTianqiBreaker.note_form(self, u, from, skill)  # T874：普攻变出来的招仍算普攻，主动帧跟着换
 	skill = XAlienBattle.project(u, skill)  # 异化行动道具投影（A.project 换掉 Game_Action.item）：祸祝等，之后各处都读投影
 	skill = XTianqiRunewordSigs.project_skill(self, u, skill)  # T680（2O 破晓拔剑）：主动普攻改为敌方全体神圣 60%（反击不改）
 	# 导入角色平衡：禁用角色／禁用号角的 useItem 直接返回（不扣物品、不付费、不进冷却、不前移），行动（含行动序列）对目标无效
@@ -3833,6 +3839,13 @@ func _state_context(u: XBattler, skill: Dictionary, t: XBattler, record := {}) -
 ## Game_Action.apply：行动者有道法「破甲」时，期间附加的破甲·真气（2705）用它的倍率（XZhenqi.pojia_actor）
 func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	u = XTusu.apply_subject(u, skill)  # 屠苏 Game_Action.apply／subject 包装（在绑定之外）：武装技能整个 apply 以屠苏为出手者
+	XTianqiSkillPeak.apply_begin(u, skill)  # T884：这一下里挂的状态认得出是哪一招
+	var r := _apply_body(u, skill, t)
+	XTianqiSkillPeak.apply_end()
+	return r
+
+
+func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if XBinding.blocks_apply(u, t):
 		return XBinding.unused_result(u, skill, t)  # 绑定 Game_Action.apply 包装：敌方效果打不到形态中的本体
 	if XGojo.infinity_block(self, u, skill, t):  # 天启篇五条悟无下限：花 1 苍印整次拦下（同闪避）
@@ -4439,8 +4452,8 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 						if rw_debuff_add > 0.0:
 							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
+						XTianqiSkillPeak.extend_state(self, u, t, id, r.skill)  # T884 绵长（默认关）；几级挂的在 XBattler._add_state 记
 						XTianqiWeakAffix.note_state_added(self, t, id)
-						XTianqiSkillPeak.note_state(self, u, t, id, r.skill)  # T884：几级挂的、绵长（默认关）
 						XTianqiWeakB2.note_state(self, u, t, id)  # 天启篇弱者专属词条批 2 露茜：记下持续回复是谁上的
 						XTianqiPlagueAlien.on_state_added(self, u, t, id)  # 天启篇瘟疫线异化：疫源让我方减益多几回合
 				if rw_debuff_add > 0.0:
@@ -4484,7 +4497,7 @@ func sequence_add_state(t: XBattler, id: int) -> void:
 		_die(t)
 		return
 	_state_add(t, id)
-	XTianqiSkillPeak.note_seq_state(self, t, id)  # T884
+	XTianqiSkillPeak.extend_seq_state(self, t, id)  # T884 绵长
 
 
 ## 行动序列 HP/MP/TP ±（gainHp/gainMp/gainTp）：HP 归零即倒下

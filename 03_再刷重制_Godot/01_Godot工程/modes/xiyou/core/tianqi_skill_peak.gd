@@ -232,33 +232,74 @@ static func effect_mult(item: Dictionary, a, options: Dictionary) -> float:
 
 # ---- 持续伤害、持续回复、绵长 ----
 
-## 状态由技能挂上之后：记下是几级挂的；主动帧里 13 级的功能招给名单内的状态多 1 回合
-static func note_state(logic, u, t, id: int, skill) -> void:
-	if not ENABLED or not on(logic.state) or not t.state_ids.has(id):
+## 正在结算的招 [出手者, 招]，一层套一层（XBattleLogic.apply 进出）。命中叠层、随机挂状态这些不带技能的写法靠它认招
+static var _applying := []
+
+
+static func apply_begin(u, skill) -> void:
+	_applying.append([u, skill])
+
+
+static func apply_end() -> void:
+	_applying.pop_back()
+
+
+## 记「这个状态是几级挂的」只有这一处：XBattler._add_state 记施加者的同一行。每次挂上、刷新都走，换了人、换了招就盖掉旧的。
+## 认正在结算的招；不在结算里（行动序列挂的）认主动帧那一招；施加者对不上、没有施加者的不算
+static func state_landed(b, id: int, source) -> void:
+	if not ENABLED:
 		return
-	var st := _store(logic)
-	var row: Dictionary = st.states.get(t, {})
-	row.erase(id)  # 换了人、换了招重新挂上的，不沿用旧的
-	st.states[t] = row
-	if not u is XActor or not _is_skill(skill):
+	var logic = XAlienBattle.active_logic()
+	if logic == null or not on(logic.state):
+		return
+	var by := []
+	if not _applying.is_empty():
+		by = _applying.back()
+	else:
+		var f: Dictionary = _peek(logic).get("frame", {})
+		if not f.is_empty() and int(f.depth) == logic._exec_depth:
+			by = [f.u, f.skill]
+	var row = null
+	if not by.is_empty() and source is XActor and is_same(by[0], source) and _is_skill(by[1]):
+		var n := over(source, int(by[1].id))
+		if n > 0:
+			row = [n, XTianqiSkillLevel.type_of(source, int(by[1].id))]
+	put_state(logic, b, id, row)
+
+
+## 状态是几级挂的：没有＝null。状态搬到别人身上（转移、传染）时和施加者一起带走
+static func state_level(logic, b, id: int):
+	return ((_peek(logic).get("states", {}) as Dictionary).get(b, {}) as Dictionary).get(id) if ENABLED else null
+
+
+static func put_state(logic, b, id: int, row) -> void:
+	if not ENABLED or logic == null or (row == null and _peek(logic).is_empty()):
+		return
+	var states: Dictionary = _store(logic).states
+	if not states.has(b):
+		states[b] = {}
+	if row == null:
+		states[b].erase(id)
+	else:
+		states[b][id] = row
+
+
+## 绵长：主动帧里 13 级的功能招给名单内的状态多 1 回合（状态挂上、回合数定完之后）
+static func extend_state(logic, u, t, id: int, skill) -> void:
+	if not ENABLED or not EFFECTS or not u is XActor or not t is XActor or not _is_skill(skill) or not on(logic.state) or not t.state_ids.has(id):
 		return
 	var sid := int(skill.id)
-	var n := over(u, sid)
-	if n > 0:
-		row[id] = [n, XTianqiSkillLevel.type_of(u, sid)]
-	if EFFECTS and t is XActor and (conf().extend.get(str(sid), []) as Array).has(float(id)) and _own_effect(u, sid) and not _match(logic, u, skill).is_empty():
+	if (conf().extend.get(str(sid), []) as Array).has(float(id)) and _own_effect(u, sid) and not _match(logic, u, skill).is_empty():
 		t.state_turns[id] = int(t.state_turns.get(id, 0)) + int(conf().extend_turns)
 
 
-## 行动序列、命中后挂的状态没带技能：认当前主动帧
-static func note_seq_state(logic, t, id: int) -> void:
+## 行动序列挂的状态没带技能：认当前主动帧
+static func extend_seq_state(logic, t, id: int) -> void:
 	if not ENABLED:
 		return
 	var f: Dictionary = _peek(logic).get("frame", {})
-	if f.is_empty() or int(f.depth) != logic._exec_depth:
-		note_state(logic, null, t, id, null)
-	else:
-		note_state(logic, f.u, t, id, f.skill)
+	if not f.is_empty() and int(f.depth) == logic._exec_depth:
+		extend_state(logic, f.u, t, id, f.skill)
 
 
 static func _state_row(logic, b, id: int) -> Array:

@@ -661,6 +661,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		state_origins[id] = weakref(source)
 	elif fresh and XTianqi.active(XState.current):
 		state_origins.erase(id)  # T530 R3（小o P2-7）：天启篇无施加者新挂上的状态不沿用清除前的旧来源；R4（P2-8）西游档不动
+	XTianqiSkillPeak.state_landed(self, id, source)  # T884：几级挂的，和施加者记在同一处（默认关）
 	XTianqiTrumpet.state_added(self, id, source)  # 天启篇号卷三号：自己上的减益回合数 ×1.33
 	XTianqiRunewordSigs.on_state_added(self, id, source)  # T680（2N 镇定）：其他控制持续时间 -1 回合（最低 1，西游档／关开关无动作）
 	XTianqiSkills.state_cast(id, source)  # T570 R1：普通闪躲每次成功施放给绯红之夜一次保护
@@ -1170,7 +1171,7 @@ func replace_attack_objects() -> Array:
 ## Game_Action.isAttack：这一招是不是此刻的「攻击」（item === $dataSkills[attackSkillId()]，物品恒否）；
 ## 异化投影（逆祷等，item() 是副本）不是同一个对象，恒否
 func is_attack(item: Dictionary) -> bool:
-	return not item.is_empty() and not XBattleLogic.is_item(item) and int(item.get("id", 0)) == attack_skill_id() and not item.has("_alienMode")
+	return not item.is_empty() and not XBattleLogic.is_item(item) and (int(item.get("id", 0)) == attack_skill_id() or XTianqiAttackLine.is_form(self, int(item.get("id", 0)))) and not item.has("_alienMode")
 
 ## O-478：替换后的普攻（<Replace Attack: x>、甚尔形态、宿傩等）按技能自己的动作演出；false＝原版（isAttack 就挥武器、不放施法动画）
 static var REPLACED_ATTACK_OWN_MOTION := true

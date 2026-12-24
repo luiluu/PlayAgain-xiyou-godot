@@ -289,6 +289,8 @@ static func pass_attack(item: Dictionary, a: XBattler, save_ctx = null, has_save
 	if d.is_empty():
 		return []
 	var v := main_stat_value(d, a)
+	if XTianqiBase.fold_on(a):  # T870：副属性不再拉低通过率；吃「攻击＋生命」的人加权平均本来更高，照旧（只消掉扣，不新增扣）
+		v = maxf(v, main_stat_value(d, a, "B"))
 	return [v, v]
 
 
@@ -312,7 +314,8 @@ static func card_damage_spec(item: Dictionary, a: XBattler) -> Dictionary:
 	return d
 
 
-## T533：主属性值。method "A"（产品口径）＝Σ(权重×属性)÷hit_weight；"B"（只给对照表）＝折算后权重最大的那一项 ÷ 折算倍数（并列物攻、魔攻优先）。
+## T533：主属性值。method "A"（产品口径）＝Σ(权重×属性)÷hit_weight；"B"（T870 起我方角色用）＝折算后权重最大的那一项 ÷ 折算倍数；
+## 并列时物攻、魔攻优先，物攻魔攻并列取高的那项；最大项是敏捷、幸运时按 XTianqiBase.fold_rate 折成攻击。
 ## 生命、魔法上限的折算倍数读标准线 hp_mult／mp_mult（默认 25），max_of（露丝）记成权重 1 的一项，值取几项里最高的。
 static func main_stat_value(d: Dictionary, a: XBattler, method := "A") -> float:
 	var l: Dictionary = XTianqiBase.line_data().get("line", {})
@@ -328,16 +331,20 @@ static func main_stat_value(d: Dictionary, a: XBattler, method := "A") -> float:
 	if d.has("max_of"):
 		var hi := 0.0
 		for k in d.max_of:
-			hi = maxf(hi, float(a.param(XTianqiSkills.STATS.find(str(k)))))
+			hi = maxf(hi, float(a.param(XTianqiSkills.STATS.find(str(k)))) * XTianqiBase.fold_solo(a, str(k)))  # T870：同 _formula，敏捷、幸运先折再比
 		terms.append(["max_of", 1.0, 1.0, hi])
 	if method == "B":
 		var best: Array = []
 		for t in terms:
 			if t[1] <= 0.0:
 				continue
-			if best.is_empty() or t[1] * t[2] > best[1] * best[2] or (t[1] * t[2] == best[1] * best[2] and t[0] in ["atk", "mat"] and not best[0] in ["atk", "mat"]):
+			var tie: bool = not best.is_empty() and is_equal_approx(t[1] * t[2], best[1] * best[2])
+			var main: bool = t[0] in ["atk", "mat"]
+			if best.is_empty() or (not tie and t[1] * t[2] > best[1] * best[2]) or (tie and main and (not best[0] in ["atk", "mat"] or t[3] > best[3])):
 				best = t
-		return a.atk if best.is_empty() else float(best[3]) / float(best[2])
+		if best.is_empty():
+			return a.atk
+		return float(best[3]) / float(best[2]) * (XTianqiBase.fold_rate(best[0]) if best[0] in ["agi", "luk"] and XTianqiBase.fold_on(a) else 1.0)
 	var num := 0.0
 	var den := 0.0
 	for t in terms:

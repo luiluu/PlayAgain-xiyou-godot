@@ -345,6 +345,7 @@ func _test_rollback_and_xiyou() -> void:
 	lg_on.end_battle(0)
 
 	XTianqiBase.TUNE_T643 = false
+	XTianqiBase.STAT_FOLD = false  # T870 叠在上面，给流萤 10623 另写了主副系数，一起关掉才是 T644 的样子
 	XTianqiSkills.reload_table()
 	var st := _setup(152)
 	var lg: XBattleLogic = st[1]
@@ -361,6 +362,7 @@ func _test_rollback_and_xiyou() -> void:
 	lg.end_battle(0)
 
 	XTianqiBase.TUNE_T643 = true
+	XTianqiBase.STAT_FOLD = true
 	XTianqiSkills.reload_table()
 	var sx: XState = _h._make_xiyou([152, 168, 171, 173], 25)
 	XState.current = sx

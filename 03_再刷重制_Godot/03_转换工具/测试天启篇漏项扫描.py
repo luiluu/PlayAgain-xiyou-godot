@@ -46,6 +46,16 @@ class TestLeakScanner(unittest.TestCase):
         self.assertEqual(len(res["duplicates"]), 1)
         self.assertEqual(res["duplicates"][0]["id"], "2")
 
+    def test_class_a_gear_elem_amp_owns_only_listed_elements(self) -> None:
+        note = "<Element Amplify 2: +100%>\n<Element Amplify 9: +100%>\n<SkillPass1:80>"
+        weapons = {i: {"id": i, "name": str(i), "note": note} for i in (1, 2)}
+        eff_sr = {"gear": {"weapon:1": {"note_add": "\nx"}, "weapon:2": {"note_add": "\nx"}}}
+        amp = {"weapons": {"1": {"amp": {"2": 18}}}, "armors": {"2": {"amp": {"2": 18}}}}
+        res = SCAN.scan_class_a(eff_sr, {}, {}, {}, {}, weapons, min_pct=50.0, elem_amp=amp)
+        tags = {r["id"]: [t["tag"] for t in r["tags"]] for r in res["residuals"]}
+        self.assertEqual(tags, {"weapon:1": ["Element Amplify 9", "SkillPass1"],
+                                "weapon:2": ["Element Amplify 2", "Element Amplify 9", "SkillPass1"]})
+
     def test_class_b_detects_ce_taught_unreworked_skill(self) -> None:
         skills = {
             100: {"id": 100, "name": "起始技能", "stypeId": 1, "effects": [{"code": 44, "dataId": 1}], "note": ""},
@@ -557,6 +567,38 @@ class TestLeakScanner(unittest.TestCase):
             self.assertEqual(want - got, set())
         finally:
             SCAN.load_effective_skill_rework = orig
+
+    def test_class_d_verdicts_catch_new_source_and_lost_gate(self) -> None:
+        """T862：裁定走不到的招，多一处学会、多一处给道具／开开关、拦门的代码行没了，都要报。"""
+        import tempfile
+        skills = {100: {"id": 100, "name": "走不到的招"}}
+        learn = [{"code": 318, "parameters": [0, 5, 0, 100]}]
+        maps = {1: {"events": [None, {"id": 1, "pages": [{"list": learn}]}]}}
+        ces = {9: {"id": 9, "list": [{"code": 121, "parameters": [7, 8, 0]}, {"code": 126, "parameters": [30, 0, 0, 1]}]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            code = Path(tmp)
+            (code / "a.gd").write_text("const DELETED := [57]\n", encoding="utf-8")
+            row = {"ids": {"100": "走不到的招"}, "verdict": "走不到", "why": "测试", "sources": ["map1:ev1"], "gates": [
+                {"file": "a.gd", "re": r"DELETED := \[57\]"}, {"switch": 8, "from": ["CE9"]}, {"item": 30, "from": ["CE9"]}]}
+
+            def run(r, m=maps, c=ces, cl=None):
+                return SCAN.check_verdicts([r], skills, c, {}, m, cl or {}, code)
+            self.assertEqual(run(row), [])
+            self.assertEqual(len(run({**row, "sources": []})), 1)
+            self.assertEqual(len(run(row, cl={3: {"learnings": [{"level": 1, "skillId": 100}]}})), 1)
+            self.assertEqual(len(run(row, c={**ces, 10: {"id": 10, "list": [{"code": 121, "parameters": [8, 8, 0]}]}})), 1)
+            self.assertEqual(len(run(row, c={**ces, 10: {"id": 10, "list": [{"code": 355, "parameters": ["$gameParty.gainItem($dataItems[30], 1);"]}]}})), 1)
+            (code / "a.gd").write_text("const DELETED := []\n", encoding="utf-8")
+            self.assertEqual(len(run(row)), 1)
+
+    def test_real_repo_class_d_all_judged(self) -> None:
+        """T862：仓库现状——人工核对清单条条有裁定、裁定都还成立、没有过时登记。"""
+        import contextlib, io, json as _json
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            SCAN.main(["--json"])
+        d = _json.loads(buf.getvalue())["class_d"]
+        self.assertEqual((d["manual_unjudged"], d["verdict_broken"], d["stale_exempt"], d["unexempted_count"]), ([], [], [], 0))
 
     def test_real_repo_strict_passes(self) -> None:
         rc = SCAN.main(["--strict", "--json"])
