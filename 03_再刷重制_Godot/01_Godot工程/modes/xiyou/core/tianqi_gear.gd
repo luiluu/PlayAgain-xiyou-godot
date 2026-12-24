@@ -248,6 +248,7 @@ static func drop_pool() -> Array:
 		for e in (enemies if enemies is Array else []):
 			if not e is Dictionary:
 				continue
+			e = XTianqiAbyss.enemy(e)
 			var rows := []
 			for d in e.get("dropItems", []):
 				if int(d.get("kind", 0)) in [2, 3] and float(d.get("denominator", 0)) > 0:

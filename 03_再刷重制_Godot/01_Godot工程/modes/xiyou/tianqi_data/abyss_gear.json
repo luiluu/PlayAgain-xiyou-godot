@@ -1,0 +1,328 @@
+{
+ "version": 1,
+ "_note": "T928 启封深渊装备覆盖层（XTianqiAbyss，只认启封存档；generated/ 不改）。remove＝没人能穿的 36 件（护符等已删栏位、学不到招的）和停产的 10 件，从全部深渊商人名单去掉。shelves＝整张换掉的货架。drops＝敌人掉落行：swap 旧件→新件（概率照原行，空串＝删掉这行），add＝另加的行 [件, 百分数]。armors＝防具记录：req_level 改需求等级（备注、卡面一起）。",
+ "remove": ["armor:935", "armor:1015", "armor:1022", "armor:1023", "armor:1627", "armor:2533", "armor:2577", "armor:2608", "armor:2666", "armor:2667", "armor:2944", "armor:2982", "armor:3586", "armor:3682", "armor:3687", "armor:3753", "armor:3758", "armor:3778", "armor:3783", "armor:4126", "armor:4127", "armor:4128", "armor:4129", "armor:4130", "armor:4131", "armor:4132", "armor:4133", "armor:4134", "armor:4135", "armor:4136", "armor:4137", "armor:4138", "armor:4139", "armor:4140", "armor:4476", "armor:4477", "weapon:1526", "weapon:1527", "weapon:1528", "weapon:1529", "weapon:1530", "weapon:1619", "weapon:1620", "weapon:1698", "weapon:1702", "weapon:2005"],
+ "shelves": {
+  "160": ["armor:1578", "armor:1579", "armor:1580", "armor:1581", "armor:1582", "armor:1583", "armor:2576", "armor:2578", "armor:2604", "weapon:1106", "weapon:1107", "weapon:1108", "weapon:1109", "weapon:1396", "weapon:1399", "weapon:1400"]
+ },
+ "drops": {
+  "149": {
+   "swap": {
+    "armor:1022": "armor:1013"
+   }
+  },
+  "150": {
+   "swap": {
+    "armor:935": "armor:1021"
+   }
+  },
+  "152": {
+   "swap": {
+    "armor:1023": "armor:1013",
+    "armor:1015": "armor:1021"
+   }
+  },
+  "153": {
+   "swap": {
+    "armor:1022": "armor:1013"
+   }
+  },
+  "154": {
+   "swap": {
+    "armor:935": "armor:1021"
+   }
+  },
+  "156": {
+   "swap": {
+    "armor:1023": "armor:1013",
+    "armor:1015": "armor:1021"
+   }
+  },
+  "220": {
+   "swap": {
+    "armor:2577": "armor:1581"
+   }
+  },
+  "223": {
+   "swap": {
+    "armor:2577": "armor:1581"
+   }
+  },
+  "249": {
+   "swap": {
+    "armor:1627": "armor:1631"
+   }
+  },
+  "253": {
+   "swap": {
+    "armor:1627": "armor:1631"
+   }
+  },
+  "296": {
+   "swap": {
+    "armor:2608": "armor:1628"
+   }
+  },
+  "297": {
+   "swap": {
+    "armor:2608": "armor:1628"
+   }
+  },
+  "383": {
+   "swap": {
+    "armor:2533": "armor:2523"
+   }
+  },
+  "388": {
+   "swap": {
+    "armor:2533": "armor:2523"
+   }
+  },
+  "429": {
+   "swap": {
+    "armor:2666": "armor:2660"
+   }
+  },
+  "430": {
+   "swap": {
+    "armor:2944": "armor:2662"
+   }
+  },
+  "431": {
+   "swap": {
+    "armor:2667": "armor:2937"
+   }
+  },
+  "433": {
+   "swap": {
+    "armor:2666": "armor:2660"
+   }
+  },
+  "434": {
+   "swap": {
+    "armor:2944": "armor:2662"
+   }
+  },
+  "435": {
+   "swap": {
+    "armor:2667": "armor:2937"
+   }
+  },
+  "472": {
+   "swap": {
+    "armor:2982": "armor:2979"
+   }
+  },
+  "584": {
+   "swap": {
+    "weapon:1526": ""
+   },
+   "add": [
+    ["weapon:1396", 0.5],
+    ["armor:1578", 0.5],
+    ["armor:1581", 0.5]
+   ]
+  },
+  "585": {
+   "swap": {
+    "weapon:1527": "",
+    "weapon:1702": ""
+   },
+   "add": [
+    ["weapon:1400", 0.5],
+    ["armor:2576", 0.5],
+    ["armor:1582", 0.5]
+   ]
+  },
+  "586": {
+   "swap": {
+    "weapon:1528": "",
+    "weapon:1698": ""
+   },
+   "add": [
+    ["weapon:1108", 0.5],
+    ["armor:1580", 0.5],
+    ["armor:2578", 0.5]
+   ]
+  },
+  "587": {
+   "swap": {
+    "weapon:1529": "",
+    "weapon:1620": "",
+    "weapon:2005": ""
+   },
+   "add": [
+    ["weapon:1109", 0.5],
+    ["weapon:1399", 0.5],
+    ["armor:1583", 0.5],
+    ["armor:2604", 0.5]
+   ]
+  },
+  "588": {
+   "swap": {
+    "weapon:1530": "",
+    "weapon:1619": ""
+   },
+   "add": [
+    ["weapon:1106", 0.5],
+    ["weapon:1107", 0.5],
+    ["armor:1579", 0.5]
+   ]
+  },
+  "592": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "593": {
+   "swap": {
+    "armor:3682": "armor:3679",
+    "armor:4476": ""
+   }
+  },
+  "594": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "595": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "596": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "601": {
+   "swap": {
+    "armor:3586": "armor:3685"
+   }
+  },
+  "602": {
+   "swap": {
+    "armor:3687": "weapon:1552"
+   }
+  },
+  "632": {
+   "swap": {
+    "armor:3778": "armor:3774"
+   }
+  },
+  "652": {
+   "swap": {
+    "armor:3753": "armor:3754"
+   }
+  },
+  "655": {
+   "swap": {
+    "armor:3758": "armor:2977",
+    "armor:4477": ""
+   }
+  },
+  "656": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "657": {
+   "swap": {
+    "armor:3758": "armor:2979",
+    "armor:4477": ""
+   }
+  },
+  "658": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "659": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "660": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "665": {
+   "swap": {
+    "armor:3783": "armor:3786"
+   }
+  },
+  "731": {
+   "swap": {
+    "armor:4140": "armor:4117"
+   }
+  },
+  "732": {
+   "swap": {
+    "armor:4139": "armor:4118"
+   }
+  },
+  "733": {
+   "swap": {
+    "armor:4138": "armor:4119"
+   }
+  },
+  "734": {
+   "swap": {
+    "armor:4137": "armor:4120"
+   }
+  },
+  "735": {
+   "swap": {
+    "armor:4136": "armor:4121"
+   }
+  },
+  "736": {
+   "swap": {
+    "armor:4135": "armor:4122"
+   }
+  },
+  "737": {
+   "swap": {
+    "armor:4134": "armor:4123"
+   }
+  },
+  "738": {
+   "swap": {
+    "armor:4133": "armor:4124"
+   }
+  },
+  "739": {
+   "swap": {
+    "armor:4132": "armor:4125"
+   }
+  },
+  "740": {
+   "swap": {
+    "armor:4131": "armor:4117"
+   }
+  },
+  "741": {
+   "swap": {
+    "armor:4130": "armor:4118"
+   }
+  },
+  "742": {
+   "swap": {
+    "armor:4126": "armor:4119",
+    "armor:4129": "armor:4120"
+   }
+  },
+  "743": {
+   "swap": {
+    "armor:4127": "armor:4121",
+    "armor:4128": "armor:4122"
+   }
+  }
+ },
+ "armors": {
+  "1583": {
+   "req_level": 40
+  }
+ }
+}

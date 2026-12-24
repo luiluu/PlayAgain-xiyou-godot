@@ -247,6 +247,8 @@ static func rec(name: String, id: int) -> Dictionary:
 			for command in out.list:
 				if int(command.code) == 355 and str(command.parameters[0]).begins_with("$.toaster("):
 					command.parameters[0] = str(command.parameters[0]).replace(original_name, out.name)
+	if (name == "Enemies" or name == "Armors") and XTianqiAbyss.touches(name, id):
+		out = XTianqiAbyss.rec(name, id, out)  # T928：启封深渊掉落行换掉没人能穿的和停产的；博学者需求等级 40
 	if name == "Troops" and XTianqiSect.has_troop(XState.current, id):
 		out = XTianqiSect.troop_rec(id, out)  # 天启篇教派连带内容（包丙）：讨债战敌群 747／766
 	if name == "Enemies" and XGuardianRework.strip_touches(id):

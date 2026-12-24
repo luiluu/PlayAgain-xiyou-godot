@@ -59,7 +59,7 @@ const STUCK_POS := {174: [Vector2i(13, 20), Vector2i(16, 14)], 184: [Vector2i(13
 ## 同一套出现率与保底、按层合账、按难度给点、不强制弹出。补在哪：53 照 37 的次序放在 CE1438 之后（「前往未知存在」选完之后，
 ## 选了去未知存在就换图、不领点，同 37）；107、110、113 放在首领战之后（这三张没有去未知存在的选项，也不调 CE1438）。
 ## 175（25 层）十个首领事件打完当场就要选「前往未知存在／否」，两头都换图，人留不下，所以补在战斗之后、选项之前，商人出现时
-## 照原版当场打开（关掉再选去向）；只补商人这一条，CE1439 别的奖励（肝帝积分券等）不补。只管西游档，天启篇不执行。
+## 照原版当场打开（关掉再选去向）；只补商人这一条，CE1439 别的奖励（肝帝积分券等）不补。启封五张都跑整份 CE1439（T928，extra_reward）。
 ## false＝不补（原版：这五张图商人从不出现）。
 static var EXTRA_ROUTES := true
 const EXTRA_JS := "CodexAbyssMerchant.completeExtra(this);"
@@ -134,7 +134,21 @@ static func config() -> Dictionary:
 
 
 static func route(map_id: int) -> Dictionary:
-	return config().get("routes", {}).get(str(map_id), {})
+	return XTianqiAbyss.route(map_id, config().get("routes", {}).get(str(map_id), {}))
+
+
+## T928：启封执行补的那条时跑整份 CE1439（肝帝积分券、首领熟练度、残片，末条就是领深渊点和商人），同别的深渊图。
+## 175 打完当场问去向、人留不下，所以商人在问去向之前当场打开（opens_at_once）。西游档照旧只补商人这一条
+const REWARD_EVENT := 1439
+
+
+static func extra_reward(s: XState, js: String) -> bool:
+	return EXTRA_ROUTES and (js == EXTRA_JS or js == EXTRA_JS_OPEN) and XTianqi.active(s)
+
+
+## 商人出现时要不要当场打开（启封 175）
+static func opens_at_once(s: XState) -> bool:
+	return EXTRA_ROUTES and int(s.map_id) == 175 and XTianqi.active(s)
 
 
 static func ledger(s: XState) -> Dictionary:
