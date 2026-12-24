@@ -102,7 +102,7 @@
 
 | 函数／开关 | 调用方 | 逐处结论 |
 | --- | --- | --- |
-| `XTianqiOldSkills.edit` | 调用方 2 处（`XBattleCommonEvent.command_list`、`XMapScene.run_common_event`） | 只多认 CE1406、1407、9022、9023 四个号，其余原样返回；西游档第一行就返回 |
+| `XTianqiOldSkills.edit` | 调用方 2 处（`XBattleCommonEvent.command_list`、`XMapScene.run_common_event`） | 生产调用就这 2 处（自检按函数名粗数 11 处，其余是测试和同名函数）；只多认 CE1406、1407、9022、9023 四个号，其余原样返回；西游档第一行就返回 |
 | 天启篇数据校验 `INNATE_MUTEX_GROUPS` | 角色自带上限校验 | 加绿司机 3792／3793（CE689／690 学新忘旧，同时只会一个） |
 
 ## 合批提醒
