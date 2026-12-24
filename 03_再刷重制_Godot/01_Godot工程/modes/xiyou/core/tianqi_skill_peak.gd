@@ -157,6 +157,8 @@ static func _takes_carry(u, skill: Dictionary, type: String, logic = null) -> bo
 	var st = logic.state if logic != null else null
 	if XTianqiSkillCategory.on(st):
 		var sid := int(skill.id)
+		if XTianqiSkillCategory.is_followup_sub(u, sid):
+			return false
 		if u.is_attack(skill) or XTianqiSkillCategory.tier_of(u, sid) == "basic":
 			return true
 		return XTianqiSkillCategory.tier_of(u, sid) == "fanji" and XTianqiSkillCategory.role_of(u, sid) == "damage"

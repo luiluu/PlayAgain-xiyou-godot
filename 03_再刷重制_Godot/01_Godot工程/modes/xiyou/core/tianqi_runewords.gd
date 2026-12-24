@@ -408,8 +408,18 @@ static func matches_skill(stat_kind: String, item: Dictionary, actor = null) -> 
 		"followup":
 			return kd.begins_with("追加") or kd.begins_with("追击")
 		"aoe":
+			if use_cat:
+				if not is_dmg or role != "damage":
+					return false
+				var eff_sc := XTianqiSkillCategory.actual_scope(item, actor)
+				return eff_sc in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机")
 			return is_dmg and (scope in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机"))
 		"single":
+			if use_cat:
+				if not is_dmg or role != "damage" or sid == 1:
+					return false
+				var eff_sc := XTianqiSkillCategory.actual_scope(item, actor)
+				return eff_sc == 1 and not kd.contains("全体") and not kd.contains("随机")
 			return is_dmg and sid != 1 and scope == 1 and not kd.contains("全体") and not kd.contains("随机")
 		"dot":
 			return tags.has("持续伤害")
@@ -427,12 +437,16 @@ static func matches_skill(stat_kind: String, item: Dictionary, actor = null) -> 
 
 
 ## T897（D516）：写「施放玄技后」「施放天技后」而不提伤害的效果（如卓越·余威 afterglow）——
-## 按档次判，不限用途，治疗／复活／辅助天技与玄技也算；关开关或西游档回退旧口径。
+## 按档次判，不限用途，治疗／复活／辅助天技与玄技也算；不占行动（free_action）的招不算（如诸葛切五行 10755）；
+## 关开关或西游档回退旧口径。
 static func matches_cast_tier(tier_key: String, item: Dictionary, actor = null) -> bool:
 	if tier_key == "" or item.is_empty() or not item.has("stypeId"):
 		return false
 	var sid := int(item.get("id", 0))
-	var kd := str(XTianqiSkills.spec(sid).get("kind", ""))
+	var sp := XTianqiSkills.spec(sid)
+	if bool(sp.get("free_action", false)):
+		return false
+	var kd := str(sp.get("kind", ""))
 	if XTianqiSkillCategory.on():
 		if XTianqiSkillCategory.is_followup_sub(actor, sid):
 			return false

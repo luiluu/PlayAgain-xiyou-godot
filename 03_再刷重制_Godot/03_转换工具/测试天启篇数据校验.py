@@ -240,6 +240,20 @@ class SkillCategoryRules(unittest.TestCase):
         self.t['internal_role_map'].pop('爆发')
         self.bad('覆盖 skill_groups')
 
+    def test_damage_role_tip_must_be_empty(self):
+        self.t['roles']['damage']['tip'] = '冗余说明'
+        self.bad('不写冗余提示')
+
+    def test_followup_sub_and_dual_attack(self):
+        self.t['followup_sub_ids'].append(999999)
+        self.bad('followup_sub_ids 均已在分类表中登记')
+        self.t['followup_sub_ids'].pop()
+        self.t['dual_attack_book_tiers']['999999'] = 'fanji'
+        self.bad('dual_attack_book_tiers 均在 skill_groups.attack_shared 中')
+        self.t['dual_attack_book_tiers'].pop('999999')
+        self.t['dual_attack_book_tiers']['3897'] = 'basic'
+        self.bad('dual_attack_book_tiers 为非空字典且值全为凡／玄／天技')
+
 
 class GuardianPhase4Rules(unittest.TestCase):
     def test_ok_and_absent(self):

@@ -43,7 +43,7 @@
       "name": "伤害",
       "color": "#cfa096",
       "badge": "blade",
-      "tip": "直击敌阵，以伤害制胜。"
+      "tip": ""
     },
     "heal": {
       "name": "治疗",
@@ -163,7 +163,7 @@
     "5613": "tianji",
     "5614": "tianji",
     "5623": "fanji",
-    "5637": "xuanji",
+    "5637": "tianji",
     "5648": "xuanji",
     "5651": "tianji",
     "5658": "xuanji",
@@ -193,7 +193,7 @@
     "6033": "tianji",
     "6034": "tianji",
     "6035": "xuanji",
-    "6037": "fanji",
+    "6037": "tianji",
     "6257": "xuanji",
     "6259": "tianji",
     "6274": "tianji",
@@ -251,7 +251,7 @@
     "10563": "fanji",
     "10564": "fanji",
     "10565": "fanji",
-    "10566": "fanji",
+    "10566": "tianji",
     "10621": "fanji",
     "10637": "tianji",
     "10706": "fanji",
@@ -283,7 +283,8 @@
       "fanji": {
         "tp_max": 35,
         "cd_max": 2,
-        "mp_pct_max": 10
+        "mp_pct_max": 10,
+        "hp_pct_max": 10
       },
       "xuanji": {
         "tp_min": 40,
@@ -291,7 +292,9 @@
         "cd_min": 3,
         "cd_max": 4,
         "mp_pct_min": 11,
-        "mp_pct_max": 19
+        "mp_pct_max": 19,
+        "hp_pct_min": 11,
+        "hp_pct_max": 19
       },
       "tianji": {
         "tp_min": 80,
@@ -300,18 +303,21 @@
           "cd_min": 5,
           "mp_pct_min": 20
         },
-        "mp_pct_min": 20
+        "mp_pct_min": 20,
+        "hp_pct_min": 20
       }
     },
     "boundaries": {
       "cooldown_only": "无TP仅写冷却时，0～2回合归凡技，3～4回合归玄技，6回合及以上（或5回合且魔耗≥20%）归天技；TP与冷却并存取较高档。",
       "mp_only": "无TP无冷却仅写魔耗百分比时，≤10%归凡技，11%～19%归玄技，≥20%归天技；耗光全蓝/全怒或重自伤加自晕/趴下不降凡技。",
+      "hp_cost_and_self_ko": "扣自己生命的比例套魔耗线（≤10%归凡技，11%～19%归玄技，≥20%归天技）；放完自己倒下或战后倒地的归天技。",
+      "free_action_no_cast_tier": "不占行动（free_action）的招不算「施放玄技后／施放天技后」，不触发卓越·余威等档次施放触发效果。",
       "support_with_chip_damage": "原本是功能招、只附带少量伤害的归辅助（如社交交涉、绵指扣穴、离魂术）。",
       "prep_and_warmup": "需额外占1回合准备的蓄力伤害招（prep）不低于天技；开战预热（Warmup）不降档，也不把辅助/护盾招升为天技。",
       "per_battle": "每场限用一次（cd=99）的主动招一律归天技（含伤害、治疗、复活、辅助）。",
       "custom_resource": "清空整套终结专属资源或需长冷却前置形态的伤害招归天技，耗中等专属资源归玄技，低门槛单层归凡技。",
       "awakening_and_fork": "同一归并组觉醒前后或分路不同类时共用等级，类别按当前实际技能号独立读；内部变招与特效壳号继承入口主招类别。",
-      "non_damage_tiers": "治疗、复活、辅助同样按消耗与冷却规矩（TP≤35/cd≤2/魔耗≤10% 归凡技；TP 40～65/cd 3～4 归玄技；TP≥80/cd≥6/魔耗≥20% 或 cd=5 且魔耗≥20% 归天技；两样取高；每场一次归天技）分档，不开私自特例。"
+      "non_damage_tiers": "治疗、复活、辅助同样按消耗与冷却规矩（TP≤35/cd≤2/魔耗或扣血≤10% 归凡技；TP 40～65/cd 3～4/魔耗或扣血 11%～19% 归玄技；TP≥80/cd≥6/魔耗或扣血≥20% 或 cd=5 且魔耗≥20% 或放完自倒／战后倒地归天技；两样取高；每场一次归天技）分档，不开私自特例。"
     }
   },
   "exceptions": [
@@ -342,13 +348,6 @@
       "name": "裂地冲撞",
       "category": "xuanji",
       "reason": "残暴冲撞50级进阶，冷却2回合、魔耗10%，因系数按玄技档给值，维持玄技。"
-    },
-    {
-      "id": 2358,
-      "actor": 64,
-      "name": "破血狂攻",
-      "category": "tianji",
-      "reason": "无TP无冷却，但耗35%当前生命且施放后自晕1回合，代价极重，维持天技。"
     },
     {
       "id": 7124,
@@ -724,11 +723,11 @@
         "role": "damage"
       },
       "3928": {
-        "tier": "xuanji",
+        "tier": "tianji",
         "role": "damage"
       },
       "3929": {
-        "tier": "xuanji",
+        "tier": "tianji",
         "role": "damage"
       },
       "4709": {
@@ -1616,5 +1615,18 @@
     "11540": "single_splash",
     "11544": "single_splash",
     "11542": "self_and_all"
+  },
+  "followup_sub_ids": [
+    2827,
+    6230,
+    6231
+  ],
+  "dual_attack_book_tiers": {
+    "3897": "fanji",
+    "3898": "fanji",
+    "3899": "xuanji",
+    "3900": "xuanji",
+    "6170": "xuanji",
+    "6181": "fanji"
   }
 }

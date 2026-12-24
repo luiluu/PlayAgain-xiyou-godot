@@ -2673,7 +2673,10 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
             names.add(nm)
             check('%s.%s 角标非空不重复' % (axis_name, k), isinstance(bdg, str) and bool(bdg) and bdg not in badges, bdg)
             badges.add(bdg)
-            check('%s.%s 提示短句 4～32 字' % (axis_name, k), isinstance(tip, str) and 4 <= len(tip) <= 32, tip)
+            if axis_name == 'roles' and k == 'damage':
+                check('roles.damage 不写冗余提示', tip == '', tip)
+            else:
+                check('%s.%s 提示短句 4～32 字' % (axis_name, k), isinstance(tip, str) and 4 <= len(tip) <= 32, tip)
             hex_ok = bool(re.match(r'^#[0-9a-f]{6}$', col))
             check('%s.%s 颜色为 #rrggbb 且不撞属性/品质色' % (axis_name, k), hex_ok and col not in forbidden, col)
             if hex_ok:
@@ -2727,7 +2730,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
           and f_r['cd_max'] < x_r['cd_min'] <= x_r['cd_max'] < t_r['cd_min'], dt)
     check('rules.boundaries 边界齐全',
           isinstance(rules.get('boundaries'), dict)
-          and {'cooldown_only', 'mp_only', 'support_with_chip_damage', 'prep_and_warmup', 'per_battle', 'custom_resource', 'awakening_and_fork', 'non_damage_tiers'} <= set(rules['boundaries'])
+          and {'cooldown_only', 'mp_only', 'hp_cost_and_self_ko', 'free_action_no_cast_tier', 'support_with_chip_damage', 'prep_and_warmup', 'per_battle', 'custom_resource', 'awakening_and_fork', 'non_damage_tiers'} <= set(rules['boundaries'])
           and all(isinstance(v, str) and bool(v) for v in rules['boundaries'].values()), list(rules.get('boundaries', {}).keys()))
     exc = t.get('exceptions', [])
     check('exceptions 每条含 id/category/reason',
@@ -2779,6 +2782,19 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 if k not in sg_ids and k not in seen_extra:
                     miss_gb.append(k)
             check('通用技能书主动招全部有档次和用途', not miss_gb, miss_gb[:10])
+    fsubs = t.get('followup_sub_ids', [])
+    check('followup_sub_ids 为非空正整数数组且无重复',
+          isinstance(fsubs, list) and bool(fsubs) and all(_is_int(x) and x > 0 for x in fsubs) and len(set(fsubs)) == len(fsubs), fsubs)
+    if isinstance(fsubs, list):
+        bad_fsub = [x for x in fsubs if str(x) not in seen_extra and str(x) not in sg_ids]
+        check('followup_sub_ids 均已在分类表中登记', not bad_fsub, bad_fsub)
+    dual = t.get('dual_attack_book_tiers', {})
+    check('dual_attack_book_tiers 为非空字典且值全为凡／玄／天技',
+          isinstance(dual, dict) and bool(dual) and all(str(k).isdigit() and v in non_basic_tiers for k, v in dual.items()), dual)
+    if isinstance(dual, dict) and groups is not None:
+        atk_shared = {str(i) for i in groups.get('attack_shared', [])}
+        bad_dual = [k for k in dual if k not in atk_shared]
+        check('dual_attack_book_tiers 均在 skill_groups.attack_shared 中', not bad_dual, bad_dual)
     return bad
 
 
