@@ -703,14 +703,23 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 				all_ids[int(sid_s)] = 1
 	var banned_hits := []
 	var old_title_hits := []
+	var ellipsis_hits := []
+	var bracket_hits := []
+	var copy_name_hits := []
+	var missing_dmg_hits := []
 	var dump_lines := ["ID\t技能名\t标签\t面板行\t完整说明"]
 	var actor_cache := {}
 	var sorted_ids: Array = all_ids.keys()
 	sorted_ids.sort()
+	# 非直接出伤的伤害类特殊入口／合击／控制招（不强求面板自带伤害行）
+	var no_dmg_exempt := {3: true, 543: true, 5514: true}
 	for sid in sorted_ids:
 		var rec := XDB.rec("Skills", int(sid))
 		if rec.is_empty():
 			continue
+		var rname := str(rec.get("name", ""))
+		if rname.contains("复制版"):
+			copy_name_hits.append([sid, rname])
 		var aid := int(all_ids[sid])
 		if not actor_cache.has(aid):
 			var ta := _actor(aid)
@@ -724,21 +733,33 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 		var sec_titles: Array = cd.get("sections", []).map(func(sec): return str(sec.get("title", "")))
 		for st_t in sec_titles:
 			if st_t in ["技能等级", "基本信息", "效果", "伤害怎么算"]:
-				old_title_hits.append([sid, rec.get("name", ""), st_t])
+				old_title_hits.append([sid, rname, st_t])
 		var parts := []
+		var has_dmg_val := false
 		for sec in cd.get("sections", []):
 			for kv in sec.get("kv_rows", []):
-				var txt := str(kv.get("text", ""))
+				var txt := XStatText.show(str(kv.get("text", "")))
 				var lbl := str(kv.get("label", ""))
 				parts.append("%s:%s" % [lbl, txt])
 				if re_ban.search(lbl + " " + txt) != null:
-					banned_hits.append([sid, rec.get("name", ""), lbl + ":" + txt])
+					banned_hits.append([sid, rname, lbl + ":" + txt])
+				if txt.contains("…"):
+					ellipsis_hits.append([sid, rname, lbl + ":" + txt])
+				if txt.count("（") != txt.count("）") or txt.count("(") != txt.count(")") or txt.count("「") != txt.count("」"):
+					bracket_hits.append([sid, rname, lbl + ":" + txt])
+				if lbl == "伤害" and (txt.contains("×") or txt.contains("%") or RegEx.create_from_string("\\d").search(txt) != null):
+					has_dmg_val = true
+		var role_k := str(cd.get("category_tag", {}).get("role", ""))
+		var sp_k := XTianqiSkills.spec(int(sid))
+		var has_spec_dmg := (sp_k.get("damage", {}) is Dictionary and not (sp_k.get("damage", {}) as Dictionary).is_empty())
+		if role_k == "damage" and has_spec_dmg and not has_dmg_val and not no_dmg_exempt.has(int(sid)):
+			missing_dmg_hits.append([sid, rname, " | ".join(PackedStringArray(parts))])
 		var det_parts := []
 		for dsec in cd.get("detail_sections", []):
 			for dr in dsec.get("rows", []):
-				det_parts.append(str(dr.get("text", "")))
+				det_parts.append(XStatText.show(str(dr.get("text", ""))))
 		if dump_path != "":
-			dump_lines.append("%d\t%s\t%s\t%s\t%s" % [int(sid), str(rec.get("name", "")).replace("\t", " "),
+			dump_lines.append("%d\t%s\t%s\t%s\t%s" % [int(sid), rname.replace("\t", " "),
 				str(cd.get("category_tag", {}).get("line", "")), " | ".join(PackedStringArray(parts)).replace("\n", " "),
 				" | ".join(PackedStringArray(det_parts)).replace("\n", " ")])
 	if dump_path != "":
@@ -749,6 +770,31 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 			print("DUMPED ", sorted_ids.size(), " skills to ", dump_path)
 	_check("step4_full_scan_zero_banned", banned_hits.is_empty() and old_title_hits.is_empty() and sorted_ids.size() >= 1300,
 		{"count": sorted_ids.size(), "banned": banned_hits.slice(0, 15), "old_titles": old_title_hits.slice(0, 10)})
+	_check("step4_no_truncation_brackets_and_damage_present",
+		ellipsis_hits.is_empty() and bracket_hits.is_empty() and copy_name_hits.is_empty() and missing_dmg_hits.is_empty(),
+		{"ellipsis": ellipsis_hits.slice(0, 10), "brackets": bracket_hits.slice(0, 10), "copy_names": copy_name_hits.slice(0, 10), "missing_dmg": missing_dmg_hits.slice(0, 10)})
+	# 6. 定案核对：4 个补上「·再释放」、单体＋全体 16 招符文按单体算、P2-10 效果行折算倍率对齐、万剑归宗写法
+	var recast_names := [5837, 5838, 5868, 5869].map(func(id): return str(XDB.rec("Skills", id).get("name", "")))
+	var single_all_rw_ok := [2609, 6189, 6224, 7487].all(func(id):
+		var sk := XDB.rec("Skills", id)
+		return XTianqiRunewords.matches_skill("single", sk, a2) and not XTianqiRunewords.matches_skill("aoe", sk, a2))
+	var p210_ok := str(XDB.rec("Skills", 3496).get("note", "")).contains("165%") \
+		and str(XDB.rec("Skills", 8044).get("note", "")).contains("165%") \
+		and str(XDB.rec("Skills", 6013).get("note", "")).contains("144%")
+	var a1_wj := _actor(1)
+	a1_wj.level = 80
+	a1_wj.learn_skill(1233)
+	XSkillMastery._write(a1_wj, 1233, 0, 0.0)
+	XHelpCard.cost_actor = a1_wj
+	var c1233 := XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", 1233), "skill", false, 300.0), XDB.rec("Skills", 1233), a1_wj)
+	XHelpCard.cost_actor = null
+	var s1233: Array = kv_str.call(c1233.sections[0].kv_rows)
+	var wj_ok := s1233.any(func(x): return str(x).begins_with("伤害|每段 物攻 ×0.92 · 12 段")) \
+		and s1233.any(func(x): return str(x).contains("随机 4 次，每次三段（共 12 段）"))
+	_check("step4_decisions_recast_single_all_p210_wanjian",
+		recast_names == ["混元太极·再释放", "乾坤倒置·再释放", "太极拳·再释放", "太极剑·再释放"]
+		and single_all_rw_ok and p210_ok and wj_ok,
+		{"recast_names": recast_names, "single_all_rw_ok": single_all_rw_ok, "p210_ok": p210_ok, "s1233": s1233})
 	XTianqiSkillLevel.ENABLED = was_lv
 	XTianqiSkillPeak.ENABLED = was_pk
 	XTianqiSkillAffix.ENABLED = was_af
@@ -975,7 +1021,7 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	b._picked.connect(func(v): picked_events.append(v))
 	b._pick_from_list(a2_b, blist, false, maxi(0, blist.find_custom(func(x): return int(x.id) == 504)))
 	await _frames(6)
-	var bcard: XSkinCard = b.help_card._skin_card if b.help_card != null else null
+	var bcard: XSkinCard = b.help_card.skin_card if b.help_card != null else null
 	var vp_b := get_viewport()
 	var make_key := func(kc: int, pressed: bool, echo := false) -> InputEventKey:
 		var ev := InputEventKey.new()

@@ -919,8 +919,8 @@ static func _cn_to_int(s: String) -> int:
 ## 项目经理点名 1：倍率统一 ×小数（最多两位），占比（生命上限／最大魔法等）去 × 留百分号
 static func _norm_mult_and_ratio(s: String) -> String:
 	var t := s
-	# 1. 占比去 × 留 %（如「生命上限 ×1%」→「生命上限 1%」、「最大魔法 ×10%」→「最大魔法 10%」）
-	t = _prx("(自身生命上限|目标生命上限|生命上限|最大生命|魔法上限|最大魔法|当前生命|已损失生命|已损生命|生命值|魔法值)\\s*×\\s*(\\d+(?:\\.\\d+)?%)").sub(t, "$1 $2", true)
+	# 1. 占比去 × 留 %（如「生命上限 ×1%」→「生命上限 1%」、「最大魔法 ×10%」→「最大魔法 10%」、「最大MP×5%」→「最大MP 5%」）
+	t = _prx("(自身生命上限|目标生命上限|生命上限|最大生命|魔法上限|最大魔法|最大MP|当前生命|已损失生命|已损生命|生命值|魔法值)\\s*×\\s*(\\d+(?:\\.\\d+)?%)").sub(t, "$1 $2", true)
 	# 2. 倍率 ×N% → ×小数（最多两位）
 	var re_pct := _prx("×\\s*(\\d+(?:\\.\\d+)?)%")
 	var out := ""
@@ -957,7 +957,7 @@ static func _space_cjk_num(s: String) -> String:
 
 ## 消耗／冷却短项排版：数字与单位间留半角空格（100TP → 100 TP、最大魔法10% → 最大魔法 10%、3回合 → 3 回合）
 static func _fmt_cost_part(s: String) -> String:
-	return _space_cjk_num(s.strip_edges())
+	return _space_cjk_num(_norm_mult_and_ratio(s.strip_edges()))
 
 
 ## 伤害／治疗公式清洗：去标签已写过的范围／元素／按防结算废话，属性名统一简称，倍率统一 ×小数，占比去 × 留 %
@@ -1029,6 +1029,7 @@ static func _tidy_prose(raw: String) -> String:
 	s = s.replace("下一次", "下次").replace("打倒", "击败").replace("打中", "命中").replace("被打", "受击")
 	s = s.replace("血量", "生命").replace("金币", "精魂").replace("攻击力", "物攻")
 	s = s.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
+	s = s.replace("（释魂刀时折算进伤害）", "（持释魂刀改为增伤）")
 	s = s.replace("打完", "施放后").replace("挨打", "受击").replace("放完耗光", "施放后耗尽").replace("放完", "施放后")
 	s = s.replace("必定命中", "必中").replace("学了", "习得").replace("学会", "习得")
 	s = _prx("的(?:概率|几率)").sub(s, "概率", true)
@@ -1053,8 +1054,8 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 	# 过滤原版偶发残留的难度对照表行
 	if t.begins_with("怪物难度：") or t.begins_with("怪物难度:"):
 		return []
-	# 0a. 拆通用书「[随机]攻击 N 次，每段造成<属性>的 M 倍/% 伤害[。其余规则]」→ 进伤害行（修 P1-1 47 招无倍率）
-	var m_cb_multi := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(?:随机)?(?:连续)?(?:攻击|打击|斩击)\\s*([一二两三四五六七八九十\\d]+)\\s*次[，,、 ]*每段造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
+	# 0a. 拆通用书「[随机]攻击 N 次，[每段]造成<属性>的 M 倍/% 伤害[。其余规则]」→ 进伤害行（修 P1-1 47 招无倍率）
+	var m_cb_multi := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(?:随机)?(?:连续)?(?:攻击|打击|斩击)\\s*([一二两三四五六七八九十\\d]+)\\s*次[，,、 ]*(?:每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
 	if m_cb_multi != null:
 		var hn := _cn_to_int(m_cb_multi.get_string(1))
 		var snm := m_cb_multi.get_string(2).replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
@@ -1063,14 +1064,14 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 			num_v = num_v / 100.0
 		if hn >= 2 and hit_ctx is Dictionary:
 			hit_ctx["hits"] = hn
-		var seg_tail := " · %d 段" % hn if hn >= 2 else ""
-		formula_out.append({"label": "伤害", "text": "每段 %s ×%s%s" % [snm, _fmt_num2(num_v), seg_tail], "color": XUiSkin.TEXT})
+		var txt_m := ("每段 %s ×%s · %d 段" % [snm, _fmt_num2(num_v), hn]) if hn >= 2 else ("%s ×%s" % [snm, _fmt_num2(num_v)])
+		formula_out.append({"label": "伤害", "text": txt_m, "color": XUiSkin.TEXT})
 		var rest_m := m_cb_multi.get_string(5).strip_edges()
 		if rest_m == "":
 			return []
 		t = rest_m
 	# 0b. 拆「[对...][每段]造成<属性>的 N 倍/% 伤害[。其余规则]」→ 进伤害行
-	var m_cb := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
+	var m_cb := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
 	if m_cb != null:
 		var pre_s := "每段 " if m_cb.get_string(1) != "" else ""
 		var snm := m_cb.get_string(2).replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
@@ -1242,8 +1243,8 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 			out.append({"label": "附加", "text": "　".join(PackedStringArray(segs)), "_kind": 0 if (p2 == "" or p2 == "100%") else 1})
 		if all_ok and not out.is_empty():
 			return out
-	# 4. 「状态名（具体数值，[持续]N回合）」型（全库 120+ 招标准写法，如「破胆（物攻、敏捷 −10%，持续3回合）」）
-	var m_st_paren := _prx("^「?([^（(，,；;：:」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|物攻|魔攻|物防|魔防|敏捷|幸运|命中|闪避|暴击|伤害|治疗|无法)[^）)]*)[）)]$").search(t)
+	# 4. 「[给目标上/获得]状态名（具体数值，[持续]N回合）」型（全库 120+ 招标准写法，如「破胆（物攻、敏捷 −10%，持续3回合）」）
+	var m_st_paren := _prx("^(?:给目标上|使目标获得|为目标施加|获得|施加|附加)?「?([^（(，,；;：:「」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|物攻|魔攻|物防|魔防|敏捷|幸运|命中|闪避|暴击|伤害|治疗|无法)[^）)]*)[）)]$").search(t)
 	if m_st_paren != null:
 		var nm := m_st_paren.get_string(1).strip_edges()
 		if not nm.contains("的") and not nm.contains("时") and not nm.contains("后") and not nm.contains("段"):
@@ -1428,7 +1429,10 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	for ef in extra_formulas:
 		formula_indices.append(kv_rows.size())
 		kv_rows.append(ef)
-	# 4.5 统一伤害行段数写法「· N 段」（用数字，不与附加行重复）
+	# 4.5 统一伤害行段数写法「· N 段」（用数字，不与附加行重复；MV 随机 2~4 名 scope=4..6 也补出段数）
+	var raw_scope := int(obj.get("scope", 0))
+	if int(hit_ctx.get("hits", 0)) <= 1 and raw_scope in [4, 5, 6]:
+		hit_ctx["hits"] = raw_scope - 2
 	var total_hits := int(hit_ctx.get("hits", 0))
 	if total_hits >= 2 and not formula_indices.is_empty():
 		var fidx := formula_indices[0]
@@ -1651,7 +1655,7 @@ static func _fallback_damage_line(obj: Dictionary, actor, total_hits: int) -> St
 	if coef <= 0.0:
 		coef = 1.0
 	var stats: Dictionary = dmg.get("stats", {})
-	var fold_r := XTianqiBase.fold_rates(stats) if XTianqiBase.fold_on() else {}
+	var fold_r := XTianqiBase.fold_rates(stats) if XTianqiBase.on() else {}
 	var sname := {"atk": "物攻", "mat": "魔攻", "def": "物防", "mdf": "魔防", "agi": "敏捷", "luk": "幸运", "mhp": "生命上限", "mmp": "魔法上限"}
 	var parts := []
 	for k in ["atk", "mat", "def", "mdf", "agi", "luk", "mhp", "mmp"]:

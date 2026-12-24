@@ -289,7 +289,7 @@ def passive_desc(output, stats, skills, states, system):
             ix = int(key.removeprefix('passiveXPBST'))
             labels.append(rate(XPARAM_NAMES[ix], -pct if ix == 3 else pct))
         elif key == 'passiveIRUP':
-            labels.append('物品掉率提高')
+            labels.append('物品掉落率提高')
         elif key == 'passiveGRUP':
             labels.append('精魂获取提高')
         elif key == 'passiveEXTTP':

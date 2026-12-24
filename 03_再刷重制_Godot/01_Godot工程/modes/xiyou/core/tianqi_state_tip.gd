@@ -289,6 +289,19 @@ static func _is_sep_char(ch: String) -> bool:
 	return ch in [" ", "　", "·", "、", "，", ",", "。", "；", ";", "：", ":", "（", "(", "）", ")", "「", "」", "『", "』", "+", "＋", "-", "−", "/", "／", "\n", "\t"]
 
 
+static func state_color(state_id: int) -> Color:
+	var st := XDB.rec("States", state_id)
+	if st.is_empty():
+		return COL_PERM
+	match XSideStatus.state_kind(st, false):
+		"异常":
+			return COL_DEBUFF
+		"增益":
+			return COL_BUFF
+		_:
+			return COL_PERM
+
+
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
 static func effect_text(st: Dictionary) -> String:
 	if st.is_empty():

@@ -196,6 +196,19 @@ func _run() -> void:
 			await _skill("%s_s4_7_yinyang_state" % v[0], s4, 99, 8029, "", false, "阴五雷蚀")
 			# 8. 筛选两组叠用（130 长崎爽世：同时选中「天技」＋「复活」，筛出复活天技并展示新短解释）
 			await _skill("%s_s4_8_dual_filter" % v[0], s4, 130, 5661, "tianji", true, "", "revive")
+			# 9~11. 原来被截最长的 3 招（7128 水龙、5928 头套给你薅一地、3928 搏命IV），验证完整折行不截断
+			var s93 := T.state(30, [93])
+			s93.orb_seed = 893001
+			s93.actor_max_level = 80
+			var a93 := s93.actor(93)
+			a93.change_level_mv(80)
+			a93.learn_skill(7128)
+			await _skill("%s_s4_9_long_7128" % v[0], s93, 93, 7128)
+			XState.current = s4
+			a99.learn_skill(5928)
+			await _skill("%s_s4_10_long_5928" % v[0], s4, 99, 5928)
+			a1.learn_skill(3928)
+			await _skill("%s_s4_11_long_3928" % v[0], s4, 1, 3928)
 		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 		get_tree().quit.call_deferred(0)
 		return

@@ -300,6 +300,7 @@ func _measure() -> Dictionary:
 				XTianqiSkills.reload_table()
 				_strip_conds()
 			row.card = _card(XDB.rec("Skills", sid))  # 云裳按等级自动补学被动，卡面跟着变，放完再取
+			row["tag_target"] = XTianqiSkillCategory.battle_target_text(XDB.rec("Skills", sid), a) if XTianqiSkillCategory.on() else ""
 			rows[str(sid)] = row
 		print("CAST ", id, " ", want[id].size())
 	XTianqiSkills.reload_table()
@@ -315,7 +316,7 @@ const CNUM := {"一": 1, "二": 2, "两": 2, "俩": 2, "双": 2, "三": 3, "四"
 static var _seg := RegEx.create_from_string("(?<![第每最追加外共满前后到这一二两三四五六七八九十])" + NUM + "\\s*(?:段(?!数)|刀|剑|箭|拳|连击|连斩|次攻击)(?![式主])")
 static var _seg2 := RegEx.create_from_string("(?:连续攻击|攻击|分|随机攻击|随机释放)\\s*" + NUM + "\\s*次|连[抽撞打发]\\s*" + NUM + "\\s*[鞭下枚]")  # 后半：小明「连抽三鞭」「连撞五下」「连发四枚」
 static var _panel := RegEx.create_from_string("段数：(\\d+)")
-static var _pick := RegEx.create_from_string("随机(?:攻击|释放|斩击)?\\s*" + NUM + "\\s*(?:个(?:敌人|目标)|名敌人|次|段|箭|道)")
+static var _pick := RegEx.create_from_string("随机(?:攻击|释放|斩击|敌人)?\\s*" + NUM + "\\s*(?:个(?:敌人|目标)|名(?:敌人)?|次|段|箭|道)")
 static var _each := RegEx.create_from_string("(?:各|每次|每道)\\s*(?:斩)?" + NUM + "\\s*段")
 static var _others := RegEx.create_from_string("其他敌人各\\s*" + NUM + "\\s*段")
 static var _cond := RegEx.create_from_string("再释放|再放|追加|额外|另外|随后|之后|觉醒|习得|学会|学了|若|时|几率|概率|多[一两]段|每多|强化后|进阶|级起|时分|满(?!载)|达到|\\+\\d段")
@@ -555,6 +556,20 @@ static func judge(sid: int, row: Dictionary) -> Array:
 		if int(h[1]) >= 0:
 			n[int(h[1])] += 1
 	var c := read_card(row.card)
+	# P2-3：启封档范围已统一挪至合成标签（tag_target），正文不再重复写「目标：」行
+	var tag_t := str(row.get("tag_target", ""))
+	if c.cls == "" and tag_t != "":
+		c.target = tag_t
+		_read_clause(tag_t, c)
+		if tag_t.contains("＋全体") or tag_t.contains("＋溅射"):
+			c.cls = "one"
+			c.spread = true
+		elif tag_t.contains("随机"):
+			c.cls = "some" if (row.card as Array).any(func(l): return str(l).contains("不同")) else "random"
+		elif tag_t.contains("全体"):
+			c.cls = "all"
+		elif tag_t.contains("单体"):
+			c.cls = "one"
 	var random: bool = int(row.scope) in [3, 4, 5, 6]
 	var cls: String = "random" if random else "all" if n[1] > 0 and n[2] > 0 else "one" if n[1] + n[2] == 0 else "some"
 	var said: String = "random" if c.pick > 0 else "all" if c.all else "one"

@@ -546,17 +546,54 @@ func _input(event: InputEvent) -> void:
 				XKeyMap.handled(self)
 				return
 	# 1. 状态说明弹窗开着时（P1-2 / P3-3）：
+	#    - 鼠标左／右键与触屏直接在 _input 拦截（不依赖 Control 树序，战斗列表盖在上层也不会穿透或误放）；
 	#    - 确定／取消／信息键的新按下关闭弹窗并锁住该键直到松手（连发 echo 只拦截不重复触发）；
-	#    - 右键关闭弹窗；
 	#    - 其余所有键盘与手柄按键（上下方向、Shift、Y 等）一律拦截不放行，防止改选技能或弹怪物图鉴。
 	if _open_state_id > 0:
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
-			if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
-				close_state_popup()
-				_popup_swallow_mouse_up = true
+			if mb.pressed:
+				if mb.button_index == MOUSE_BUTTON_LEFT:
+					var gp: Vector2 = mb.position
+					var in_pop := _state_popup != null and _state_popup.visible and _state_popup.get_global_rect().has_point(gp)
+					if in_pop:
+						close_state_popup()
+						_popup_swallow_mouse_up = true
+					else:
+						var host: Control = _sheet if (expanded and _sheet != null) else self
+						var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
+						var hit := _pick_state_hit(state_hits(), lp)
+						if not hit.is_empty():
+							open_state_popup(int(hit.state_id), hit.rect, expanded, str(hit.get("turns_override", "")))
+						else:
+							close_state_popup()
+						_popup_swallow_mouse_up = true
+					XSound.system(0)
+				elif mb.button_index == MOUSE_BUTTON_RIGHT:
+					close_state_popup()
+					_popup_swallow_mouse_up = true
+					XSound.system(0)
+			XKeyMap.handled(self)
+			return
+		if event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			if st.pressed:
+				var gp2: Vector2 = st.position
+				var in_pop2 := _state_popup != null and _state_popup.visible and _state_popup.get_global_rect().has_point(gp2)
+				if in_pop2:
+					close_state_popup()
+					_popup_swallow_mouse_up = true
+				else:
+					var host2: Control = _sheet if (expanded and _sheet != null) else self
+					var lp2: Vector2 = host2.get_global_transform().affine_inverse() * gp2
+					var hit2 := _pick_state_hit(state_hits(), lp2)
+					if not hit2.is_empty():
+						open_state_popup(int(hit2.state_id), hit2.rect, expanded, str(hit2.get("turns_override", "")))
+					else:
+						close_state_popup()
+					_popup_swallow_mouse_up = true
 				XSound.system(0)
-				XKeyMap.handled(self)
+			XKeyMap.handled(self)
 			return
 		if event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
 			var is_close_act := false
