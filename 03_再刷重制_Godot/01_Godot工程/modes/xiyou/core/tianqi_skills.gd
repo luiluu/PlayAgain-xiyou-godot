@@ -45,6 +45,8 @@ static var _need_gear: Dictionary = {}  # T579：条件「要有」的 "e底号"
 static var _actor_trait_cache: Dictionary = {}  # int 角色号 → [原 data 引用, 过滤 traits_remove 后的副本]
 ## T411：天启篇状态命中追加伤害（hit_extra_pct，徐凤年剑一～剑八）与角色本体 traits_remove 开关；false＝回退
 static var HIT_EXTRA_ON := true
+## T862：状态命中追加的「每 N 段引爆一次」（千刃乱雨 1642）；false＝只有每段的固定追加。状态副本有缓存，改完要重建卡
+static var HIT_EXTRA_BURST := true
 static var ACTOR_TRAITS_STRIP := true
 ## T451/T564：gear_view、rec_state 与 build（仅天启篇）按改写后 note 重算 yep（清 60 件专武/防具＋36 个状态残留原版 elementAmplify，以及技能改写后 3857/3892 与 7006/7007/7327/7472/7473 残留 yep）；false＝回退
 static var YEP_RECOMPUTE := true
@@ -82,11 +84,11 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T865"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T865：实放和卡面对平
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T865": XTianqiBase.TUNE_T865}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
-			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
+			for sec in ["skills", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
 				for k in tune.get(sec, {}):
 					if str(k).begins_with("_"):
 						continue
@@ -285,6 +287,16 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	return out
 
 
+## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的再接一行「折算」（自己拼卡面的地方也走这里，如 XLiuyingHelp）
+static func desc_lines(sp: Dictionary) -> Array:
+	var out: Array = (sp.get("desc", []) as Array).duplicate()
+	if sp.get("damage") is Dictionary:
+		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
+		if fold != "":
+			out.append(fold)
+	return out
+
+
 ## 按规格改写一条技能记录（不改原记录）
 static func build(id: int, base: Dictionary) -> Dictionary:
 	var sp := spec(id)
@@ -309,6 +321,9 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note = RegEx.create_from_string("(?i)<COOLDOWN:[^>]*>").sub(note, "", true)
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
+	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
+		sp = sp.duplicate()
+		sp.desc = desc_lines(sp)
 	note = _rewrite_desc(note, sp)
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
@@ -774,6 +789,12 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.tianqiKind = str(sp.state_kind)
 	var note := _note_edit(str(r.get("note", "")), sp)
 	note += str(sp.get("note_add", ""))
+	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870：持续伤害吃敏捷、幸运的，状态说明同样写清折算（白晶晶骨毒）
+		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
+		if fold != "":
+			sp = sp.duplicate()
+			var sn0 := str(sp.state_note)
+			sp.state_note = sn0.replace("（最多", "（%s，最多" % fold) if sn0.contains("（最多") else sn0 + "；" + fold
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）
@@ -850,7 +871,12 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.dot = d
 	if sp.has("hit_extra_pct"):  # T411：攻击命中时按本次实际 HP 伤害整数 % 追加扣血（走 establish 阶段与 r.extra／r.hit_extra；原版 2530～2537 闭合标签笔误导致 effects 为空）
 		var effs: Array = (r.get("effects", []) as Array).duplicate(true) if r.get("effects") is Array else []
-		effs.append({"phase": "establish", "op": "hit_extra_pct", "pct": int(sp.hit_extra_pct)})
+		var ex := {"phase": "establish", "op": "hit_extra_pct", "pct": int(sp.hit_extra_pct)}
+		if HIT_EXTRA_BURST and int(sp.get("hit_extra_every", 0)) > 0:  # T862：同一目标每吃满 every 段，这一段再追加 burst%
+			ex.every = int(sp.hit_extra_every)
+			ex.burst = int(sp.get("hit_extra_burst", 0))
+			ex.state = id
+		effs.append(ex)
 		r.effects = effs
 	_state_recs[id] = [base, YEP_RECOMPUTE, r]
 	return r
@@ -1219,12 +1245,14 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		stats = XTianqiWeakAffix.swap_stats(stats, wp.stat_swap)
 	var shape: Dictionary = item.get(XTianqiWeakAffix.SHAPE, {})  # 天启篇弱者专属词条卡 1B（T856）：这一份招被专属改过形态
 	stats = shape.get("stats", stats)
+	if XTianqiBase.fold_on(a):
+		stats = XTianqiBase.fold_stats(stats)  # T870：敏捷、幸运、对半双攻先折成攻击
 	for k in stats:
 		base += float(stats[k]) * float(a.param(STATS.find(str(k))))
 	if d.has("max_of"):  # 取几项里最高的那项（露丝：物攻、魔攻取高）
 		var hi := 0.0
 		for k in d.max_of:
-			hi = maxf(hi, float(a.param(STATS.find(str(k)))))
+			hi = maxf(hi, float(a.param(STATS.find(str(k)))) * XTianqiBase.fold_solo(a, str(k)))  # T870：敏捷、幸运先折成攻击再比高低（疾风丸 1232）
 		base += hi
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):
@@ -1259,8 +1287,32 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var wpct := XTianqiWeakAffix.dmg_pct(a, _cur_skill)  # 天启篇弱者专属词条批 2：波风水门第一次飞雷神这一根 −30%（整数百分比）
 	if wpct != 100:
 		v *= wpct / 100.0
+	if not _force_cut.is_empty() and is_same(_force_cut.user, a) and int(_force_cut.skill) == _cur_skill:
+		v *= int(_force_cut.pct) / 100.0  # T870：连放牌带出来的这一招打折（整数百分比）
 	v = maxf(0.0, v)
 	return -v if kind in [3, 4] else v
+
+
+# ---- 连放牌打折（T870，祈求者民工三连、钢琴卡）----
+## 技能行 force_cut {ce, pct}：这张牌预约的公共事件 ce 里，339 强制放出来的招伤害 ×pct%。只认本人、只认正在放的那一招；
+## 手动放同一招、别的公共事件和暴击追加排进来的强制行动都不进。XBattleLogic._force_action 前后各调一次
+static var _force_cut := {}
+
+
+static func force_cut_begin(logic, u, skill_id: int) -> void:
+	_force_cut = {}
+	if not (u is XActor) or logic._runner == null or not logic._runner.has_meta("common_event") or not cards_on():
+		return
+	var ce := int(logic._runner.get_meta("common_event"))
+	for k in data().get("tune", {}).get("T870F", {}).get("skills", {}):
+		var sp := spec(int(k))  # 开关关着时叠层没进表，这里没有 force_cut
+		if sp.has("force_cut") and int(sp.force_cut.ce) == ce and int(sp.get("actor", 0)) == int(u.actor_id):
+			_force_cut = {"user": u, "skill": skill_id, "pct": int(sp.force_cut.pct)}
+			return
+
+
+static func force_cut_end() -> void:
+	_force_cut = {}
 
 
 # ---- 全体招主副分算（T642：T628 v1.1 第一节 1.2「全体招两种写法」、第六节第 8 件 (a)，Kyo 12-01 全按推荐）----
@@ -2107,7 +2159,8 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 static func dot_value(a, b, d: Dictionary) -> float:
 	var n := int(b.state_data.get("_tq_stack_%d" % int(d.get("state", 0)), 1))
 	var stat := STATS.find(str(d.get("stat", "atk")))
-	return float(a.param(stat)) * float(d.get("per", 0.0)) * float(maxi(1, n)) * level_scale(a)
+	var fold := XTianqiBase.fold_rate(str(d.get("stat", "atk"))) if XTianqiBase.fold_on(a) else 1.0  # T870：白晶晶骨毒吃幸运，同一口径
+	return float(a.param(stat)) * fold * float(d.get("per", 0.0)) * float(maxi(1, n)) * level_scale(a)
 
 
 ## 角色行 start_main {tiers [技能号十位段，高段在前], states {状态: 门派号}}：这些开场光环只有主派的才挂（T848 R1 小明混搭九派）。
@@ -2503,7 +2556,7 @@ static var follow_scale := 1.0
 ## 霸者连环斩随机三段）；表里追加招的系数都是按「每段」填的。false 回到只 apply 一次（每个目标一段，只打出三分之一到五分之一）
 static var FOLLOW_FULL := true
 
-## 给己方放的招后面接的单体攻击打敌人（T855，O-待定）：目标原来一律取「这次行动碰过的第一个人」，主招是给自己、队友放的时就打到自己人身上
+## 给己方放的招后面接的单体攻击打敌人（T855，O-754）：目标原来一律取「这次行动碰过的第一个人」，主招是给自己、队友放的时就打到自己人身上
 ## （町甄 瑞克五代三招→半伤芝士雪豹、沙和尚 流沙护体→流沙乱舞）。81 号的口含先天序列自己打全体敌人，改不改都一样。主招本来打敌人的（含混乱打到队友）不动。false 回到旧选法
 static var FOLLOW_FOE := true
 

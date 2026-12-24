@@ -343,7 +343,7 @@ static func advance(s: XState, a, expected: int) -> Dictionary:
 	for id in next.learn:
 		if INHERIT.has(int(id)):
 			var src: int = INHERIT[int(id)]
-			inherit.append([int(id), a.skillMasteryLevel(src), XSkillMastery.uses(a, src)])
+			inherit.append([int(id), XSkillMastery.effective(a, src), XSkillMastery.uses(a, src)])  # 只继承练的，装备词条加的不带（T873）
 	for id in next.forget:
 		a.forget_skill(int(id))
 	for id in next.learn:
