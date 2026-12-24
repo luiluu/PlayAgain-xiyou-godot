@@ -231,7 +231,7 @@ func _test_combat_poison() -> void:
 		and rollback == roundf(per_level * 100.0), [scaled, native, rollback])
 
 
-## 1) 全库 222 件法宝（3 武器 + 219 防具）：原上限均 888，西游档 99 级精确等于 888 × 原始每级成长
+## 1) 全库 223 件法宝（3 武器 + 220 防具，含代码补的五条悟眼罩 8001，T913）：原上限均 888，西游档 99 级精确等于 888 × 原始每级成长
 func _test_db_all_222() -> void:
 	_make_xiyou(30)
 	var count := 0
@@ -256,7 +256,7 @@ func _test_db_all_222() -> void:
 					break
 			if all_match:
 				exact99_ok += 1
-	check("db.count_222", count == 222, count)
+	check("db.count_223", count == 223, count)
 	check("db.all_raw_max_888", max_ok == count, [max_ok, count])
 	check("db.all_99_exact_888", exact99_ok == count, [exact99_ok, count])
 
