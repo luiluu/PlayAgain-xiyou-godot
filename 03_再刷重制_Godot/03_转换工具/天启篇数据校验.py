@@ -5606,7 +5606,7 @@ WEAK_DISABLED = {141, 161}
 
 def WEAK_B5A_REFS(skills, states):
     """b5a 里哪些字段是技能号、哪些是状态号（T885）"""
-    return [(f, skills) for f in ('skills', 'ice', 'field', 'field_up', 'stone', 'wind', 'wild', 'dragon_need', 'soul', 'soul_one', 'stasis', 'fire', 'skill', 'finisher', 'fists', 'givers', 'dragon', 'steps')] \
+    return [(f, skills) for f in ('skills', 'ice', 'field', 'field_up', 'stone', 'wind', 'wild', 'dragon_need', 'soul', 'soul_one', 'stasis', 'fire', 'skill', 'finisher', 'givers', 'dragon', 'steps')] \
         + [(f, states) for f in ('chills', 'as_state', 'field_states', 'drop', 'states', 'states_one')]
 
 
