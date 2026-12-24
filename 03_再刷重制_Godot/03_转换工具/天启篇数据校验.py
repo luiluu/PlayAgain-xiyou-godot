@@ -7376,7 +7376,7 @@ def damage_kinds_rules(table: dict) -> list:
     check('真实伤害的招不超过 3 个', len(true_skills) <= 3, true_skills)
     check('keep 只写技能号、不和 skills 重复', all(k.isdigit() and v and k not in skills for k, v in table.get('keep', {}).items()), table.get('keep'))
     for k, r in mechs.items():
-        check('mechs/%s 的 type、from、name' % k, r.get('type') in ('physical', 'magical', 'main', 'true') and r.get('from') in ('hit', 'stat', 'pct', 'true') and r.get('name'), r)
+        check('mechs/%s 的 type、from、name' % k, r.get('type') in ('physical', 'magical', 'main', 'true') and r.get('from') in ('hit', 'stat', 'pct', 'true', 'def') and r.get('name'), r)
         check('mechs/%s 真实的 type 和 from 要一起写并写 why' % k, (r.get('type') == 'true') == (r.get('from') == 'true') and (r.get('type') != 'true' or r.get('why')), r)
     return bad
 

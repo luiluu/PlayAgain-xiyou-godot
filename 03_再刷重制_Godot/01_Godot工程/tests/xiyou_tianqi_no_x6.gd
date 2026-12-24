@@ -316,10 +316,12 @@ func _programs() -> void:
 		return before - target.hp
 	var t := XEnemy.new().setup(1, 3, 100.0)
 	t.add_param(0, 1.0e7)
+	XTianqiResist.KINDS = false  # 这条只核 ÷6；50 号过抗性由 xiyou_t889_resist 核
 	var hit50 := _both(func():
 		t.recover_all()
 		a.recover_all()
 		return [run50.call(a, t), ceilf(t.element_rate(5) * 1250.0)])
+	XTianqiResist.KINDS = true
 	_check("state50_extra_div6", absf(float(hit50[1][0]) - float(hit50[1][1])) <= 1.0 and absf(float(hit50[0][0]) - maxf(1.0, floorf(float(hit50[1][1]) / 6.0))) <= 1.0, hit50)
 
 
