@@ -837,6 +837,10 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 			r.effects = (r.effects as Array).filter(func(e): return not (e is Dictionary and str(e.get("phase", "")) in er))
 	elif er:  # 状态脚本（Custom Apply／Regenerate…）整段去掉，改用下面的 dot（曹操霸道真气）
 		r.erase("effects")
+	if bool(sp.get("end_down", false)) and r.get("effects") is Array:  # T908：移除脚本里的「加阵亡」去掉（还原外观照留），改到战斗结束时结算
+		for e in r.effects:
+			if e is Dictionary and str(e.get("phase", "")) == "remove" and int(e.get("addState", 0)) == 1:
+				e.erase("addState")
 	if sp.has("revive") and r.get("effects") is Array:  # 自动复活（rules3 的 revive 块）：rate 回血比例（不再回满魔法、TP）、chance 几率、once 复活后自己去掉（每场一次）
 		var rv: Dictionary = sp.revive
 		for e in r.effects:
@@ -2355,6 +2359,21 @@ static func self_hp_loss(u, skill: Dictionary) -> float:
 		return 0.0
 	var to := int(spec(int(skill.get("id", 0))).get("self_hp_to", 0))
 	return maxf(0.0, float(u.hp) - float(to)) if to > 0 and not XBattleLogic.is_item(skill) and u.is_alive() else 0.0
+
+
+## 状态行 hp_cost_floor：这条状态的脚本扣我方生命时最低留几点（T908 爱莉律者核心 1306：代价照收，不把队友扣到倒下）。amount 是带负号的扣血量；没写原样返回
+static func state_cost(id: int, b, amount: float) -> float:
+	if amount >= 0.0 or not (b is XActor) or not has_state(id) or not cards_on():
+		return amount
+	var r = _states[id]
+	if not (r is Dictionary and r.has("hp_cost_floor")):
+		return amount
+	return minf(0.0, maxf(amount, float(r.hp_cost_floor) - float(b.hp)))
+
+
+## 状态行 end_down：战斗结束时身上还带着它就倒下，中途被解除不倒（T908 贝吉特超蓝 2774；原版写在移除脚本里，一移除就倒）
+static func end_down(id: int) -> bool:
+	return has_state(id) and cards_on() and _states[id] is Dictionary and bool(_states[id].get("end_down", false))
 
 
 ## 状态行 taken_pct：带着它受到的直接伤害 +N%（物理、魔法、必中都算；T881 诛仙舍身剑·燃血）。XDamage 的天启篇乘区里乘

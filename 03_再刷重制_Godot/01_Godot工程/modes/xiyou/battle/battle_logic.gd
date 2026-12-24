@@ -5153,7 +5153,10 @@ func end_battle(result := -1) -> void:
 			XActor.batch_begin()  # 整批加减状态（XActor.STATE_BATCH）：一名角色的战斗状态一批拿完
 			for id in b.state_ids.duplicate():
 				if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+					var held: bool = b.state_ids.has(id)
 					_state_remove(b, id)
+					if held and XTianqiSkills.end_down(id):
+						_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 			XActor.batch_end()
 	if result >= 0 and result <= 2:
 		XStateEffects.run_unit(["victory", "escape", "defeat"][result], state.members(), {"random": _rule(), "variables": vars()})
@@ -5231,7 +5234,10 @@ func end_battle(result := -1) -> void:
 		XActor.batch_begin()
 		for id in b.state_ids.duplicate():
 			if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+				var held: bool = b.state_ids.has(id)
 				_state_remove(b, id)
+				if held and XTianqiSkills.end_down(id):
+					_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 		b.refresh_passive()
 		XActor.batch_end()
 		b.hp = minf(b.hp, b.mhp)

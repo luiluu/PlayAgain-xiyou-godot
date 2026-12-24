@@ -90,6 +90,8 @@
   "XTianqiSkills.mastery_damage": "initial",
   "XTianqiSkills.self_hp_loss": "0.0",
   "XTianqiSkills.state_taken_mult": "1.0",
+  "XTianqiSkills.state_cost": "amount",
+  "XTianqiSkills.end_down": "false",
   "XTianqiSummit.map_name": "original",
   "XTianqiMerchant.bodies": "[]",
   "XTianqiSummit.run_event": "false",

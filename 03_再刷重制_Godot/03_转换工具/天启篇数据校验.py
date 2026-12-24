@@ -1358,6 +1358,10 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
         if isinstance(row, dict) and 'taken_pct' in row and (type(row['taken_pct']) is not int or not 1 <= row['taken_pct'] <= 300):
             bad.append('states/%s taken_pct（受到的伤害 +N%%，T881）要是 1～300 的整数：%r' % (sid, row['taken_pct']))
+        if isinstance(row, dict) and 'hp_cost_floor' in row and (type(row['hp_cost_floor']) is not int or row['hp_cost_floor'] < 1):
+            bad.append('states/%s hp_cost_floor（代价扣生命最低留几点，T908）要是 1 以上的整数：%r' % (sid, row['hp_cost_floor']))
+        if isinstance(row, dict) and 'end_down' in row and row['end_down'] is not True:
+            bad.append('states/%s end_down（战斗结束时还带着就倒下，T908）只能写 true：%r' % (sid, row['end_down']))
         if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
             bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):

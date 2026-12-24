@@ -593,7 +593,7 @@ static func refine(s: XState, item: Dictionary, rng := Callable()) -> Dictionary
 		if item.has(k) and not str(item[k]).contains(str(r.prefix)):
 			item[k] = str(item[k]).replace(base, str(r.prefix) + base)
 	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
-	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng)
+	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng, s)  # T908：漏传存档，技能词条打开时精铸会崩
 	XTianqiAffixRoll.set_affixes(item, list)
 	_pay_price(s, refine_cost(item))
 	for a in s.members():
