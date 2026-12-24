@@ -236,12 +236,11 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 	var sid := int(sk.get("id", 0))
 	var tier := XTianqiSkillCategory.tier_of(a, sid) if XTianqiSkillCategory.on() else ""
 	var role := XTianqiSkillCategory.role_of(a, sid) if XTianqiSkillCategory.on() else ""
-	var badge_k := tier if tier != "" else role
 	var cat_spans := []
-	if badge_k != "":
-		cat_spans.append({"badge_cat": badge_k, "text": XTianqiSkillCategory.display_name(badge_k), "color": XTianqiSkillCategory.color(badge_k)})
-		if tier != "" and role != "":
-			cat_spans.append({"text": XTianqiSkillCategory.display_name(role), "color": XTianqiSkillCategory.color(role)})
+	if tier != "":
+		cat_spans.append({"badge_cat": tier, "text": XTianqiSkillCategory.tier_name(tier), "color": XTianqiSkillCategory.color(tier)})
+		if role != "" and role != "damage":
+			cat_spans.append({"text": XTianqiSkillCategory.role_name(role), "color": XTianqiSkillCategory.color(role)})
 	if XTianqiSkillText.on():   # T886：「12 级 10 +2」；T893：前置档次角标＋用途原色字
 		var spans := cat_spans.duplicate()
 		spans.append_array(XTianqiSkillText.row_spans(a, sid))
@@ -489,32 +488,23 @@ func _sync_cat_bar(a: XActor) -> void:
 	var show := false
 	var chips := []
 	if XTianqiSkillCategory.on():
-		var tiers_present := {}
-		var roles_present := {}
-		for sk in scene.raw_entries():
-			var sid := int(sk.get("id", 0))
-			var tk := XTianqiSkillCategory.tier_of(a, sid)
-			var rk := XTianqiSkillCategory.role_of(a, sid)
-			if tk != "":
-				tiers_present[tk] = true
-			if rk != "":
-				roles_present[rk] = true
-		if not tiers_present.is_empty() or not roles_present.is_empty():
+		var raw := scene.raw_entries()
+		var tiers := XTianqiSkillCategory.available_tiers(a, raw)
+		var roles := XTianqiSkillCategory.available_roles(a, raw).filter(func(x): return str(x.get("key", "")) != "damage")
+		var tier_keys := tiers.map(func(x): return str(x.key))
+		var role_keys := roles.map(func(x): return str(x.key))
+		if not tiers.is_empty() or not roles.is_empty():
 			show = true
 			chips.append({"key": "", "group": "all", "name": "全部", "sep_before": false})
-			var first_tier := true
-			for tk in XTianqiSkillCategory.TIER_ORDER:
-				if tiers_present.has(tk):
-					chips.append({"key": tk, "group": "tier", "name": XTianqiSkillCategory.display_name(tk), "sep_before": first_tier})
-					first_tier = false
-			var first_role := true
-			for rk in XTianqiSkillCategory.ROLE_ORDER:
-				if roles_present.has(rk):
-					chips.append({"key": rk, "group": "role", "name": XTianqiSkillCategory.display_name(rk), "sep_before": first_role})
-					first_role = false
-			if scene.category_filter != "" and not tiers_present.has(scene.category_filter):
+			for i in tiers.size():
+				var t: Dictionary = tiers[i]
+				chips.append({"key": str(t.key), "group": "tier", "name": str(t.name), "sep_before": i == 0})
+			for i in roles.size():
+				var r: Dictionary = roles[i]
+				chips.append({"key": str(r.key), "group": "role", "name": str(r.name), "sep_before": i == 0})
+			if scene.category_filter != "" and not tier_keys.has(scene.category_filter):
 				scene.category_filter = ""
-			if scene.role_filter != "" and not roles_present.has(scene.role_filter):
+			if scene.role_filter != "" and not role_keys.has(scene.role_filter):
 				scene.role_filter = ""
 	else:
 		scene.category_filter = ""

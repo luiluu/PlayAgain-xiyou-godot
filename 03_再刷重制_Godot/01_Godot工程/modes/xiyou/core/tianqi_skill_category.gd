@@ -470,19 +470,66 @@ const _SEQ_ALL_ALLIES := ["ACTORS", "EXISTING ACTORS", "ALIVE ACTORS", "ACTORS A
 const _SEQ_SELF := ["SUBJECT", "USER"]
 
 
-## 实际战斗打到谁（结合异化投影、云裳云丝展幅与 yepSeq 顶层 action effect 目标参数）
-static func actual_scope(skill: Dictionary, actor = null) -> int:
+const _SCOPE_TAG := {
+	"single": "单体",
+	"all": "全体",
+	"single_and_all": "单体＋全体",
+	"single_splash": "单体＋溅射",
+	"self_and_all": "自身＋全体",
+	"random_1": "随机",
+	"random_2": "随机",
+	"random_3": "随机",
+	"random_4": "随机",
+	"ally": "队友",
+	"allies_3": "3 名队友",
+	"all_allies": "全体队友",
+	"dead_ally": "倒下队友",
+	"dead_allies": "全体倒下队友",
+	"self": "自身",
+}
+
+const _SCOPE_BATTLE := {
+	"single": "敌方单体",
+	"all": "敌方全体",
+	"single_and_all": "敌方单体＋全体",
+	"single_splash": "敌方单体＋溅射",
+	"self_and_all": "自身＋敌方全体",
+	"random_1": "敌方随机 1 名",
+	"random_2": "敌方随机 2 名",
+	"random_3": "敌方随机 3 名",
+	"random_4": "敌方随机 4 名",
+	"ally": "我方单体",
+	"allies_3": "我方 3 名",
+	"all_allies": "我方全体",
+	"dead_ally": "我方倒下单体",
+	"dead_allies": "我方倒下全体",
+	"self": "自身",
+}
+
+const _SCOPE_INT_TO_KEY := {
+	1: "single", 2: "all", 3: "random_1", 4: "random_2", 5: "random_3", 6: "random_4",
+	7: "ally", 8: "all_allies", 9: "dead_ally", 10: "dead_allies", 11: "self",
+}
+
+
+## 实际战斗打到谁的范围键（合并 scope_overrides 实测校准、异化投影、云裳云丝展幅与 yepSeq 顶层 action effect 目标参数）
+static func scope_key(skill: Dictionary, actor = null) -> String:
+	_ensure()
 	var sk := skill
 	if actor is XActor:
 		var proj := XAlienBattle.project(actor, skill)
 		if proj is Dictionary and not proj.is_empty():
 			sk = proj
-		var sid := int(sk.get("id", 0))
-		if int(actor.actor_id) == 174 and sid in [10270, 10271, 10274, 10282]:
+		var sid0 := int(sk.get("id", 0))
+		if int(actor.actor_id) == 174 and sid0 in [10270, 10271, 10274, 10282]:
 			var g: Array = XYunshang.GATES.get(10276, [1, 0])
 			var rk := XAdvance.rank(XState.current, 174) if XState.current != null else 0
 			if actor.skill_ids.has(10276) and int(actor.level) >= int(g[0]) and rk >= int(g[1]):
-				return 2
+				return "all"
+	var sid := int(sk.get("id", 0))
+	var ov = _data.get("scope_overrides", {})
+	if ov is Dictionary and ov.has(str(sid)):
+		return str(ov[str(sid)])
 	var sc := int(sk.get("scope", 0))
 	var seq = sk.get("yepSeq")
 	if seq is Dictionary:
@@ -522,38 +569,35 @@ static func actual_scope(skill: Dictionary, actor = null) -> int:
 						has_self = true
 					else:
 						has_default = true
+		if has_default and has_all_enemy and sc == 1:
+			return "single_and_all"
 		if not has_default:
 			if has_all_enemy and not has_all_ally:
-				return 2
+				return "all"
 			if has_all_ally and not has_all_enemy:
-				return 8
+				return "all_allies"
 			if has_self and not has_all_enemy and not has_all_ally:
-				return 11
-	return sc
+				return "self"
+	return str(_SCOPE_INT_TO_KEY.get(sc, ""))
+
+
+## 兼容旧整数接口：实际战斗打到谁的数字范围码
+static func actual_scope(skill: Dictionary, actor = null) -> int:
+	var k := scope_key(skill, actor)
+	for num in _SCOPE_INT_TO_KEY:
+		if str(_SCOPE_INT_TO_KEY[num]) == k:
+			return int(num)
+	return int(skill.get("scope", 0))
 
 
 ## 范围短字（只写范围，不重复段数；与实际战斗打到谁一致）
 static func scope_text(skill: Dictionary, actor = null) -> String:
-	var sc := actual_scope(skill, actor)
-	match sc:
-		1:
-			return "单体"
-		2:
-			return "全体"
-		3, 4, 5, 6:
-			return "随机"
-		7:
-			return "队友"
-		8:
-			return "全体队友"
-		9:
-			return "倒下队友"
-		10:
-			return "全体倒下队友"
-		11:
-			return "自身"
-		_:
-			return ""
+	return str(_SCOPE_TAG.get(scope_key(skill, actor), ""))
+
+
+## 战斗选招面板、底部提示与目标头顶提示共用的范围字（与标签范围 100% 同源一致）
+static func battle_target_text(skill: Dictionary, actor = null) -> String:
+	return str(_SCOPE_BATTLE.get(scope_key(skill, actor), ""))
 
 
 ## 伤害类型短字（D511：只有物理、魔法、真实三种；混合伤害只在实际物魔双抗都参与时写「物理/魔法」，
@@ -927,8 +971,8 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 		if rest == "":
 			return []
 		t = rest
-	# 拆「复活一名友方/友军并恢复 N% 最大生命」（复活通用书/角色招常见句式）→ 进复活行
-	var m_rev := _prx("^复活(?:一名)?(?:友方|友军|队友|全体倒下队友)[，,、并\\s]*(?:恢复|回复)\\s*(\\d+(?:\\.\\d+)?%)\\s*(?:最大生命|生命上限|生命)").search(t)
+	# 拆「复活一名/全体友方/友军/队友并恢复 N% 最大生命」（复活通用书/角色招常见句式）→ 进复活行
+	var m_rev := _prx("^复活(?:一名|全体|所有|倒下)?(?:倒下)?(?:友方|友军|队友|同伴)[，,、并\\s]*(?:恢复|回复)\\s*(\\d+(?:\\.\\d+)?%)\\s*(?:最大生命|生命上限|生命)").search(t)
 	if m_rev != null:
 		formula_out.append({"label": "复活", "text": "回复生命上限 %s" % m_rev.get_string(1), "color": XUiSkin.TEXT})
 		return []
@@ -1139,6 +1183,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	var sid := int(obj.get("id", 0))
 	var cat_tag: Dictionary = card.get("category_tag", {})
 	var is_active := not cat_tag.is_empty()
+	if str(card.get("desc", "")).strip_edges() in ["魔法", "战技", "功法", "特技", "技能", "被动", "奥义", "主动"]:
+		card["desc"] = ""
 	var kv_rows := []
 	var detail_rows := []
 	# 1. 消耗／冷却／准备／不暴击
@@ -1246,10 +1292,13 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	for ex in extra_info:
 		attach_rows.append({"label": "附加", "text": str(ex), "color": XUiSkin.TEXT_2, "_kind": 2})
 	# 状态行靠前（必挂 100% 在前、概率状态次之、其它附带规则在后），保持同组内原有顺序
+	var has_once := cost_val.contains("每场一次") or cd_val.contains("每场一次")
 	var sorted_attach := []
 	for k_ord in [0, 1, 2]:
 		for item in attach_rows:
 			if int(item.get("_kind", 2)) == k_ord:
+				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)一次$").search(str(item.get("text", "")).strip_edges()) != null:
+					continue
 				var clean_item: Dictionary = item.duplicate()
 				clean_item.erase("_kind")
 				sorted_attach.append(clean_item)

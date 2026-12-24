@@ -1102,7 +1102,8 @@ func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0
 				dx += 5.5
 
 
-## T893：技能名下一行合成标签「[角标] 类别 · 范围 · 伤害 · 元素」；点击可展开／收起一句短解释
+## T893：技能名下一行合成标签「[角标] 档次 · [用途] · 范围 · [伤害 · 元素]」；点击可展开／收起短解释
+## P3-5：手机横屏最长标签行不缩字（保持 15px 清晰可读），单行放不下时按「 · 」自然折成两行
 func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bottom: float, dry: bool) -> float:
 	var key := str(category_tag.get("key", ""))
 	var cname := str(category_tag.get("name", ""))
@@ -1110,23 +1111,31 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 		return y
 	var col: Color = category_tag.get("color", XUiSkin.TEXT_2)
 	var parts: Array = category_tag.get("parts", [cname])
-	var rest := ""
-	if parts.size() > 1:
-		rest = " · " + " · ".join(PackedStringArray(parts.slice(1).map(func(p): return str(p))))
-	var fs := mini(XUiSkin.FS_AUX, 16)
+	var fs := mini(XUiSkin.FS_AUX, 15)
 	var pad_x := 8.0
 	var badge_r := 6.5
 	var badge_w := badge_r * 2.0 + 6.0
 	var hint_w := 18.0
-	var full_txt := cname + rest
-	while fs > 11 and pad_x * 2.0 + badge_w + f.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + hint_w > w:
-		fs -= 1
-	var pill_h := maxf(26.0, float(fs) + 10.0)
+	var line1_budget := maxf(40.0, w - pad_x * 2.0 - badge_w - hint_w)
+	var line1_parts: Array[String] = [str(parts[0])]
+	var line2_parts: Array[String] = []
+	for pi in range(1, parts.size()):
+		var seg := str(parts[pi])
+		var cand := " · ".join(PackedStringArray(line1_parts + [seg]))
+		if line2_parts.is_empty() and f.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= line1_budget:
+			line1_parts.append(seg)
+		else:
+			line2_parts.append(seg)
+	var line1_txt := " · ".join(PackedStringArray(line1_parts))
+	var line2_txt := " · ".join(PackedStringArray(line2_parts))
+	var row_h := maxf(22.0, float(fs) + 6.0)
+	var pill_h := maxf(26.0, float(fs) + 10.0) if line2_parts.is_empty() else (row_h * 2.0 + 8.0)
 	y += 4.0
 	if y + pill_h > bottom:
 		return y
-	var text_w := f.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var pill_w := minf(w, pad_x * 2.0 + badge_w + text_w + hint_w)
+	var w1 := f.get_string_size(line1_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w2 := f.get_string_size(line2_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if not line2_parts.is_empty() else 0.0
+	var pill_w := minf(w, pad_x * 2.0 + badge_w + maxf(w1 + hint_w, w2 + 4.0))
 	var pill_rect := Rect2(x0, y, pill_w, pill_h)
 	var hit_rect := Rect2(x0, y - 3.0, w, pill_h + 6.0)
 	if not dry:
@@ -1142,36 +1151,40 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 			sb.set_border_width_all(1)
 			sb.set_corner_radius_all(6)
 			sb.draw(t.get_canvas_item(), pill_rect)
-			var cy := y + pill_h / 2.0
+			var cy1 := y + (pill_h / 2.0 if line2_parts.is_empty() else (4.0 + row_h / 2.0))
 			var bx := x0 + pad_x + badge_r
-			XTianqiSkillCategory.draw_badge(t, key, Vector2(bx, cy), badge_r, va, col)
+			XTianqiSkillCategory.draw_badge(t, key, Vector2(bx, cy1), badge_r, va, col)
 			var tx := x0 + pad_x + badge_w
-			var ty := cy + fs * 0.36
-			XUiSkin.ds(t, f, Vector2(tx, ty), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, va))
-			var cw := f.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var ty1 := cy1 + fs * 0.36
 			var role_name := str(category_tag.get("role_name", ""))
-			if role_name != "" and rest.begins_with(" · " + role_name):
-				var dot_w := f.get_string_size(" · ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				XUiSkin.ds(t, f, Vector2(tx + cw, ty), " · ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
-				var rcol: Color = category_tag.get("role_color", XUiSkin.TEXT_2)
-				XUiSkin.ds(t, f, Vector2(tx + cw + dot_w, ty), role_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(rcol, va))
-				var rnw := f.get_string_size(role_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				var after_role := rest.substr((" · " + role_name).length())
-				if after_role != "":
-					var max_rw2 := maxf(8.0, pill_w - pad_x * 2.0 - badge_w - cw - dot_w - rnw - hint_w + 4.0)
-					var rfit2 := XSkinList.fit_text(f, after_role, max_rw2, fs, fs)
-					XUiSkin.ds(t, f, Vector2(tx + cw + dot_w + rnw, ty), str(rfit2[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
-			elif rest != "":
-				var max_rw := maxf(8.0, pill_w - pad_x * 2.0 - badge_w - cw - hint_w + 4.0)
-				var rfit := XSkinList.fit_text(f, rest, max_rw, fs, fs)
-				XUiSkin.ds(t, f, Vector2(tx + cw, ty), str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
+			var role_key := str(category_tag.get("role", ""))
+			var show_role_col := role_name != "" and role_key != "" and role_key != "damage"
+			var rcol: Color = category_tag.get("role_color", XUiSkin.TEXT_2)
+			var dot_w := f.get_string_size(" · ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			# 第 1 行分段上色：第 0 项用档次色，非伤害用途项用用途原色，其余用次要色
+			var cx := tx
+			for pi in line1_parts.size():
+				if pi > 0:
+					XUiSkin.ds(t, f, Vector2(cx, ty1), " · ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
+					cx += dot_w
+				var seg := line1_parts[pi]
+				var scol := col if pi == 0 else (rcol if (pi == 1 and show_role_col and seg == role_name) else XUiSkin.TEXT_2)
+				XUiSkin.ds(t, f, Vector2(cx, ty1), seg, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(scol, va))
+				cx += f.get_string_size(seg, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			# 第 2 行（超长标签如手机横屏超震声波，保持 15px 清晰不缩字）
+			if not line2_parts.is_empty():
+				var cy2 := y + 4.0 + row_h + row_h / 2.0
+				var ty2 := cy2 + fs * 0.36
+				var max_w2 := maxf(24.0, pill_w - pad_x * 2.0 - badge_w)
+				var fit2 := XSkinList.fit_text(f, line2_txt, max_w2, fs, fs)
+				XUiSkin.ds(t, f, Vector2(tx, ty2), str(fit2[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
 			var hx := pill_rect.end.x - pad_x - 5.0
 			var hfs := maxi(11, fs - 2)
 			if _cat_tip_open:
-				var tri := PackedVector2Array([Vector2(hx, cy - 2.5), Vector2(hx + 3.8, cy + 2.3), Vector2(hx - 3.8, cy + 2.3)])
+				var tri := PackedVector2Array([Vector2(hx, cy1 - 2.5), Vector2(hx + 3.8, cy1 + 2.3), Vector2(hx - 3.8, cy1 + 2.3)])
 				t.draw_colored_polygon(tri, _fa(Color(col, 0.85), va))
 			else:
-				XUiSkin.ds(t, f, Vector2(hx - 4.0, cy + hfs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, _fa(Color(col, 0.78), va))
+				XUiSkin.ds(t, f, Vector2(hx - 4.0, cy1 + hfs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, _fa(Color(col, 0.78), va))
 	y += pill_h + 2.0
 	if _cat_tip_open:
 		var tip_txt := str(category_tag.get("tip", ""))
@@ -1179,8 +1192,11 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 			y += 4.0
 			var tfs := mini(XUiSkin.FS_AUX, 15)
 			var tlh := roundf(tfs * 1.45)
-			var tranges := XSkinText.wrap_ranges(tip_txt, f, tfs, w - 22.0)
-			var th := float(maxi(1, tranges.size())) * tlh + 10.0
+			var tlines: Array[String] = []
+			for para in tip_txt.split("\n", false):
+				for rg in XSkinText.wrap_ranges(para, f, tfs, w - 22.0):
+					tlines.append(para.substr(rg.x, rg.y - rg.x))
+			var th := float(maxi(1, tlines.size())) * tlh + 10.0
 			if y + th <= bottom:
 				var va2 := _vis(y, th)
 				if not dry and va2 > 0.0:
@@ -1191,9 +1207,8 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 					tsb.set_corner_radius_all(6)
 					tsb.draw(t.get_canvas_item(), Rect2(x0, y, w, th))
 					t.draw_rect(Rect2(x0 + 1.0, y + 4.0, 2.5, maxf(4.0, th - 8.0)), Color(col.r, col.g, col.b, 0.85 * va2))
-					for li in tranges.size():
-						var rg := tranges[li]
-						XUiSkin.ds(t, f, Vector2(x0 + 11.0, y + 5.0 + float(li) * tlh + tfs * 0.94), tip_txt.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, tfs, _fa(XUiSkin.TEXT, va2))
+					for li in tlines.size():
+						XUiSkin.ds(t, f, Vector2(x0 + 11.0, y + 5.0 + float(li) * tlh + tfs * 0.94), tlines[li], HORIZONTAL_ALIGNMENT_LEFT, -1, tfs, _fa(XUiSkin.TEXT, va2))
 				y += th + 2.0
 	return y
 

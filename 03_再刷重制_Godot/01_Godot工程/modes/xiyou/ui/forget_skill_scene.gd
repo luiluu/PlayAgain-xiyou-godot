@@ -253,10 +253,15 @@ static func skin_row(r: Dictionary) -> Dictionary:
 	var row := {"text": str(sk.get("name", "")), "icon": int(sk.get("iconIndex", 0)), "color": XSkinSkillPage.name_color(sk), "sub": type_name(sk),
 		"right": T_KEPT if r.kept else T_GONE, "right_color": XUiSkin.TEXT_2 if r.kept else XUiSkin.DOWN}
 	if XTianqiSkillCategory.on():
-		var cat := XTianqiSkillCategory.category_of(null, int(r.id))
-		if cat != "":
+		var sid := int(r.id)
+		var tier := XTianqiSkillCategory.tier_of(null, sid)
+		if tier != "":
 			row["sub"] = ""
-			row["sub_spans"] = [{"badge_cat": cat, "text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)}]
+			var spans := [{"badge_cat": tier, "text": XTianqiSkillCategory.tier_name(tier), "color": XTianqiSkillCategory.color(tier)}]
+			var role := XTianqiSkillCategory.role_of(null, sid)
+			if role != "" and role != "damage":
+				spans.append({"text": XTianqiSkillCategory.role_name(role), "color": XTianqiSkillCategory.color(role)})
+			row["sub_spans"] = spans
 	return row
 
 

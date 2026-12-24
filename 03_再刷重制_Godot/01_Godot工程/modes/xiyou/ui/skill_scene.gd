@@ -119,17 +119,7 @@ func raw_entries() -> Array:
 func entries() -> Array:
 	var out := raw_entries()
 	if (category_filter != "" or role_filter != "") and skin != null and XTianqiSkillCategory.on():
-		var a := actor()
-		out = out.filter(func(s):
-			var sid := int(s.get("id", 0))
-			if category_filter != "":
-				var t := XTianqiSkillCategory.tier_of(a, sid)
-				if t != category_filter and XTianqiSkillCategory.category_of(a, sid) != category_filter:
-					return false
-			if role_filter != "":
-				if XTianqiSkillCategory.role_of(a, sid) != role_filter:
-					return false
-			return true)
+		out = XTianqiSkillCategory.filter_skills(actor(), out, category_filter, role_filter)
 	return out
 
 
@@ -139,7 +129,7 @@ func set_category_filter(cat: String) -> void:
 			return
 		category_filter = ""
 		role_filter = ""
-	elif cat in XTianqiSkillCategory.ROLE_ORDER:
+	elif cat in ["heal", "revive", "support"]:
 		role_filter = cat
 		category_filter = ""
 	else:

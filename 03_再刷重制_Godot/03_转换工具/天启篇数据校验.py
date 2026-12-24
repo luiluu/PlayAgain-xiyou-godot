@@ -2673,7 +2673,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
             names.add(nm)
             check('%s.%s 角标非空不重复' % (axis_name, k), isinstance(bdg, str) and bool(bdg) and bdg not in badges, bdg)
             badges.add(bdg)
-            check('%s.%s 提示短句 6～32 字' % (axis_name, k), isinstance(tip, str) and 6 <= len(tip) <= 32, tip)
+            check('%s.%s 提示短句 4～32 字' % (axis_name, k), isinstance(tip, str) and 4 <= len(tip) <= 32, tip)
             hex_ok = bool(re.match(r'^#[0-9a-f]{6}$', col))
             check('%s.%s 颜色为 #rrggbb 且不撞属性/品质色' % (axis_name, k), hex_ok and col not in forbidden, col)
             if hex_ok:

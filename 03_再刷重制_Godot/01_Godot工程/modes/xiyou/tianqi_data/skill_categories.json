@@ -17,25 +17,25 @@
       "name": "普攻",
       "color": "#b2ada6",
       "badge": "ring_dot",
-      "tip": "寻常出手，无耗无息，用以积蓄怒气。"
+      "tip": "无消耗，积攒 TP"
     },
     "fanji": {
       "name": "凡技",
       "color": "#c8c4bc",
       "badge": "diamond",
-      "tip": "耗微无阻，随手可出，常用来衔接周转。"
+      "tip": "低消耗，冷却 2 回合以内"
     },
     "xuanji": {
       "name": "玄技",
       "color": "#9ab5c9",
       "badge": "double_diamond",
-      "tip": "蓄势而发，约半槽怒气或三息冷却，攻守中坚。"
+      "tip": "中消耗，或冷却 3～4 回合"
     },
     "tianji": {
       "name": "天技",
       "color": "#dec998",
       "badge": "star4",
-      "tip": "满怒长息、倾力一击，足以定鼎战局的绝招。"
+      "tip": "高消耗或长冷却，每场限次"
     }
   },
   "roles": {
@@ -49,19 +49,19 @@
       "name": "治疗",
       "color": "#9ec4ad",
       "badge": "cross",
-      "tip": "抚伤续命，为己方回复生命。"
+      "tip": "回复生命"
     },
     "revive": {
       "name": "复活",
       "color": "#d8b2a8",
       "badge": "wings",
-      "tip": "起死回生，令倒下的同伴重返战阵。"
+      "tip": "复活倒下的队友"
     },
     "support": {
       "name": "辅助",
       "color": "#b9afc4",
       "badge": "hexagon",
-      "tip": "护盾、增益、控场或易势，以机变助战。"
+      "tip": "护盾、增益、控制"
     }
   },
   "internal_tier_map": {
@@ -1558,5 +1558,63 @@
         "role": "damage"
       }
     }
+  },
+  "scope_overrides": {
+    "504": "all",
+    "2055": "all",
+    "2377": "all",
+    "3518": "all",
+    "3737": "all",
+    "3738": "all",
+    "3739": "all",
+    "3740": "all",
+    "3741": "all",
+    "3742": "all",
+    "4449": "all",
+    "4755": "all",
+    "4756": "all",
+    "4757": "all",
+    "4758": "all",
+    "4759": "all",
+    "4760": "all",
+    "4774": "all",
+    "4775": "all",
+    "4833": "all",
+    "5132": "all",
+    "5540": "all",
+    "6917": "all",
+    "10015": "all",
+    "10172": "all",
+    "10173": "all",
+    "10174": "all",
+    "10217": "all",
+    "10622": "all",
+    "2609": "single_and_all",
+    "2611": "single_and_all",
+    "5163": "single_and_all",
+    "5164": "single_and_all",
+    "5165": "single_and_all",
+    "5166": "single_and_all",
+    "5167": "single_and_all",
+    "5918": "single_and_all",
+    "6189": "single_and_all",
+    "6224": "single_and_all",
+    "6225": "single_and_all",
+    "6226": "single_and_all",
+    "6227": "single_and_all",
+    "6228": "single_and_all",
+    "7317": "single_and_all",
+    "7487": "single_and_all",
+    "1083": "random_2",
+    "1223": "random_2",
+    "1172": "allies_3",
+    "821": "single",
+    "1055": "single",
+    "1229": "single",
+    "11508": "single_splash",
+    "11531": "single_splash",
+    "11540": "single_splash",
+    "11544": "single_splash",
+    "11542": "self_and_all"
   }
 }

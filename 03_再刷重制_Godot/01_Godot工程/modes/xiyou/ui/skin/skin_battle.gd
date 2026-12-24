@@ -70,9 +70,13 @@ static func decorate(logic: XBattleLogic, a: XActor, e: Dictionary, row: Diction
 	r.left = left_text(logic, a, e, items)
 	r.desc = desc_text(e)
 	if not items and XTianqiSkillCategory.on():
-		var cat := XTianqiSkillCategory.category_of(a, int(e.get("id", 0)))
-		if cat != "":
-			r.cat_key = cat
+		var sid := int(e.get("id", 0))
+		var tier := XTianqiSkillCategory.tier_of(a, sid)
+		if tier != "":
+			r.cat_key = tier
+			var role := XTianqiSkillCategory.role_of(a, sid)
+			if role != "" and role != "damage":
+				r.role_key = role
 			if r.desc == "":
 				r.desc = str(XTianqiSkillCategory.tag_parts(a, e).get("line", ""))
 	return r
@@ -237,10 +241,10 @@ static func skin_costs(logic: XBattleLogic, a: XActor, e: Dictionary, row: Dicti
 	return out
 
 
-## 目标：读异化投影后的范围（启封档同步实际战斗范围，选目标时也按投影走）
+## 目标：读异化投影后的范围（启封档同步实际战斗范围，选目标时与标签、底部提示三处一致）
 static func target_text(a: XActor, e: Dictionary) -> String:
-	if e.has("stypeId") and XTianqiSkillCategory.panel_v2_on():
-		return str(SCOPE_TEXT.get(XTianqiSkillCategory.actual_scope(e, a), ""))
+	if e.has("stypeId") and XTianqiSkillCategory.on():
+		return XTianqiSkillCategory.battle_target_text(e, a)
 	var sk := XAlienBattle.project(a, e) if a != null else e
 	return str(SCOPE_TEXT.get(int(sk.get("scope", 0)), ""))
 

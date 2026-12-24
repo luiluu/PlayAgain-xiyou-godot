@@ -50,6 +50,7 @@ func _run() -> void:
 	_check_filter_api(s)
 	await _check_ui_and_cards(s)
 	_check_step4_panel_and_full_scan(s)
+	await _check_review_fixes(s)
 	await _check_state_popup_and_battle_safety(s)
 	_check_text_sync(s)
 	await _check_xiyou_isolation(s)
@@ -82,8 +83,21 @@ func _check_two_axes() -> void:
 	for b in badges:
 		uniq_b[b] = true
 	_check("eight_unique_badges", uniq_b.size() == 8 and not badges.has(""), badges)
-	var tips_ok := all_keys.all(func(k): return XTianqiSkillCategory.tip(k).length() >= 6)
-	_check("eight_tips", tips_ok, all_keys.map(func(k): return XTianqiSkillCategory.tip(k)))
+	var want_tips := {
+		"basic": "无消耗，积攒 TP",
+		"fanji": "低消耗，冷却 2 回合以内",
+		"xuanji": "中消耗，或冷却 3～4 回合",
+		"tianji": "高消耗或长冷却，每场限次",
+		"heal": "回复生命",
+		"revive": "复活倒下的队友",
+		"support": "护盾、增益、控制",
+	}
+	var bad_tips := []
+	for k in want_tips:
+		var got := XTianqiSkillCategory.tip(k)
+		if got != want_tips[k] or got.contains("怒气"):
+			bad_tips.append([k, got, want_tips[k]])
+	_check("review_p2_5_tips_exact", bad_tips.is_empty(), bad_tips)
 	_check("internal_map",
 		XTianqiSkillCategory.display_name("常规·单体") == "凡技"
 		and XTianqiSkillCategory.display_name("常规·全体") == "凡技"
@@ -631,6 +645,91 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 	XTianqiSkillAffix.ENABLED = was_af
 
 
+## 复核退回项专项断言（P1-1 / P2-1 45+11 招三处范围一致、P3-3 无混合属性重复、P3-4 三招风味句、P3-5 手机最长标签折两行不缩字）
+func _check_review_fixes(s: XState) -> void:
+	var a2 := s.actor(2)
+	var logic := XBattleLogic.new()
+	logic.setup(2, s)
+	var blist := XSkinBattleSkillList.new()
+	blist.size = Vector2(440, 260)
+	add_child(blist)
+	var scope_cases := {
+		# 26 纯全体 + 3 入口招（4755/4757/4759）
+		504: ["全体", "敌方全体"], 2055: ["全体", "敌方全体"], 2377: ["全体", "敌方全体"],
+		3518: ["全体", "敌方全体"], 3737: ["全体", "敌方全体"], 3738: ["全体", "敌方全体"],
+		3739: ["全体", "敌方全体"], 3740: ["全体", "敌方全体"], 3741: ["全体", "敌方全体"],
+		3742: ["全体", "敌方全体"], 4449: ["全体", "敌方全体"],
+		4755: ["全体", "敌方全体"], 4756: ["全体", "敌方全体"], 4757: ["全体", "敌方全体"],
+		4758: ["全体", "敌方全体"], 4759: ["全体", "敌方全体"], 4760: ["全体", "敌方全体"],
+		4774: ["全体", "敌方全体"], 4775: ["全体", "敌方全体"], 4833: ["全体", "敌方全体"],
+		5132: ["全体", "敌方全体"], 5540: ["全体", "敌方全体"], 6917: ["全体", "敌方全体"],
+		10015: ["全体", "敌方全体"], 10172: ["全体", "敌方全体"], 10173: ["全体", "敌方全体"],
+		10174: ["全体", "敌方全体"], 10217: ["全体", "敌方全体"], 10622: ["全体", "敌方全体"],
+		# 16 单体＋全体
+		2609: ["单体＋全体", "敌方单体＋全体"], 2611: ["单体＋全体", "敌方单体＋全体"],
+		5163: ["单体＋全体", "敌方单体＋全体"], 5164: ["单体＋全体", "敌方单体＋全体"],
+		5165: ["单体＋全体", "敌方单体＋全体"], 5166: ["单体＋全体", "敌方单体＋全体"],
+		5167: ["单体＋全体", "敌方单体＋全体"], 5918: ["单体＋全体", "敌方单体＋全体"],
+		6189: ["单体＋全体", "敌方单体＋全体"], 6224: ["单体＋全体", "敌方单体＋全体"],
+		6225: ["单体＋全体", "敌方单体＋全体"], 6226: ["单体＋全体", "敌方单体＋全体"],
+		6227: ["单体＋全体", "敌方单体＋全体"], 6228: ["单体＋全体", "敌方单体＋全体"],
+		7317: ["单体＋全体", "敌方单体＋全体"], 7487: ["单体＋全体", "敌方单体＋全体"],
+		# P2-1 另 3 招
+		1083: ["随机", "敌方随机 2 名"], 1223: ["随机", "敌方随机 2 名"], 1172: ["3 名队友", "我方 3 名"],
+		# 3 招原始序列有 enemies 但启封实打单体
+		821: ["单体", "敌方单体"], 1055: ["单体", "敌方单体"], 1229: ["单体", "敌方单体"],
+		# 芙空／咩咩子卡面核对 5 招
+		11508: ["单体＋溅射", "敌方单体＋溅射"], 11531: ["单体＋溅射", "敌方单体＋溅射"],
+		11540: ["单体＋溅射", "敌方单体＋溅射"], 11544: ["单体＋溅射", "敌方单体＋溅射"],
+		11542: ["自身＋全体", "自身＋敌方全体"],
+	}
+	var scope_bad := []
+	for sid in scope_cases:
+		var rec := XDB.rec("Skills", int(sid))
+		var want_tag: String = scope_cases[sid][0]
+		var want_btl: String = scope_cases[sid][1]
+		var tag_sc := str(XTianqiSkillCategory.tag_parts(a2, rec).get("scope", ""))
+		var dec := XSkinBattle.decorate(logic, a2, rec, {"text": str(rec.get("name", "")), "enabled": true}, false)
+		blist.entries = [dec]
+		blist.index = 0
+		var foot := blist.foot_text(0)
+		if tag_sc != want_tag or str(dec.get("target", "")) != want_btl or not foot.contains(want_btl):
+			scope_bad.append([sid, tag_sc, want_tag, dec.get("target", ""), foot, want_btl])
+	blist.queue_free()
+	await _frames(1)
+	_check("review_p1_1_p2_1_scope_45_plus_three_places", scope_bad.is_empty(), scope_bad.slice(0, 10))
+	# P3-3：9963 / 9959 / 9962 不含混合属性重复文字
+	var p33_bad := []
+	for sid in [9963, 9959, 9962]:
+		var rec := XDB.rec("Skills", sid)
+		if str(rec.get("note", "")).contains("混合属性"):
+			p33_bad.append([sid, "note"])
+	_check("review_p3_3_no_mixed_attr_dup", p33_bad.is_empty(), p33_bad)
+	# P3-4：821 / 1055 / 1229 启封风味句不误导打全体
+	var p34_bad := []
+	for sid in [821, 1055, 1229]:
+		var dtxt := str(XDB.rec("Skills", sid).get("description", ""))
+		if dtxt.contains("所有敌人") or dtxt.contains("烟消云散"):
+			p34_bad.append([sid, dtxt])
+	_check("review_p3_4_single_flavor_text", p34_bad.is_empty(), p34_bad)
+	# P3-5：手机横屏窄卡（320px）超震声波标签折两行且高度 >= 46px（不缩字到 11px）
+	XUiSkin.FORCE = true
+	var pcard := XSkinCard.new()
+	pcard.size = Vector2(320, 480)
+	add_child(pcard)
+	var a149 := _actor(149)
+	a149.learn_skill(9963)
+	XHelpCard.cost_actor = a149
+	var d9963 := XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", 9963), "skill", false, 300.0), XDB.rec("Skills", 9963), a149)
+	XHelpCard.cost_actor = null
+	pcard.setup(d9963)
+	await _frames(2)
+	var tag_h := pcard._cat_tag_rect.size.y
+	pcard.queue_free()
+	await _frames(1)
+	_check("review_p3_5_phone_longest_tag_wraps", tag_h >= 46.0, {"tag_h": tag_h})
+
+
 ## Kyo 12-24 状态点击弹窗专项：数据实读一致、≥44px 热区、安全区防遮挡、切换与关闭、键盘焦点、战斗中不误放技能、不套娃
 func _check_state_popup_and_battle_safety(s: XState) -> void:
 	XUiSkin.FORCE = true
@@ -728,9 +827,9 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	await _frames(2)
 	# 5. D516 档次+用途双组叠加筛选验证
 	var a2_p := s.actor(2)
-	a2_p.learn_skill(504)
-	a2_p.learn_skill(313)
-	a2_p.learn_skill(102)
+	a2_p.learn_skill(504)  # 玄技 · 伤害
+	a2_p.learn_skill(313)  # 天技 · 复活
+	a2_p.learn_skill(102)  # 凡技 · 伤害
 	var sp := XSkillScene.new()
 	sp.actor_index = s.party.find(2)
 	add_child(sp)
@@ -741,13 +840,15 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	var only_xj := sp.entries().all(func(x): return XTianqiSkillCategory.tier_of(a2_p, int(x.id)) == "xuanji")
 	sp.toggle_skill_filter("role", "revive")
 	var combo_empty := sp.entries().is_empty()
-	sp.toggle_skill_filter("tier", "xuanji")  # 取消档次，只留复活
+	sp.toggle_skill_filter("tier", "tianji")  # 切换档次为天技，与复活叠加命中 313
+	var combo_tianji_rev := not sp.entries().is_empty() and sp.entries().all(func(x): return XTianqiSkillCategory.tier_of(a2_p, int(x.id)) == "tianji" and XTianqiSkillCategory.role_of(a2_p, int(x.id)) == "revive")
+	sp.toggle_skill_filter("tier", "tianji")  # 取消档次，只留复活
 	var only_rev := not sp.entries().is_empty() and sp.entries().all(func(x): return XTianqiSkillCategory.role_of(a2_p, int(x.id)) == "revive")
 	sp.toggle_skill_filter("all", "")
 	sp.queue_free()
 	await _frames(2)
-	_check("battle_no_miscast_and_dual_filter", after_battle_accept and only_xj and combo_empty and only_rev,
-		{"after_battle_accept": after_battle_accept, "only_xj": only_xj, "combo_empty": combo_empty, "only_rev": only_rev})
+	_check("battle_no_miscast_and_dual_filter", after_battle_accept and only_xj and combo_empty and combo_tianji_rev and only_rev,
+		{"after_battle_accept": after_battle_accept, "only_xj": only_xj, "combo_empty": combo_empty, "combo_tianji_rev": combo_tianji_rev, "only_rev": only_rev})
 	XTianqiSkillLevel.ENABLED = was_lv
 	XTianqiSkillPeak.ENABLED = was_pk
 	XUiSkin.FORCE = false
