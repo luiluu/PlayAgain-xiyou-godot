@@ -1261,9 +1261,11 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):
 		coef = float(d.sub_coef)  # T642：全体招主副分算，这一位不是主目标，吃副系数（单段上限按副系数算）
+	if wp.has("coef"):
+		coef = float(wp.coef)  # 弱者专属词条（T883）：整条系数换成表里的整数（斯盖龙炎 3→2）
 	if shape.has("stats"):
 		coef = 1.0  # 换掉整条系数：权重直接写在 stats 里
-	var shape_mult := int(shape.get("pct", 100)) / 100.0 * float(shape.get("mult", 1.0))  # wp.pct 已在 proj_mult 里乘过，这里不再乘
+	var shape_mult := int(shape.get("pct", 100)) / 100.0 * float(shape.get("mult", 1.0)) * (XTianqiWeakC2B.weak_mult(shape, b) if shape.has("weak_pct") else 1.0)  # wp.pct 已在 proj_mult 里乘过，这里不再乘
 	var v := base * coef * level_scale(a) * follow_scale * XTianqiWeakAffix.proj_mult(wp)
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
@@ -2662,6 +2664,7 @@ static func end_action(logic, u, skill) -> Array:
 	logs.append_array(wb.logs)
 	# 弱者专属词条：批 1A（T855）改成攒着放的那一份原生追加不掷；卡 1B（T856）雪清寒「踏雪」冰锥雨不再追加落雪剑
 	cands = XTianqiWeakB1B.drop_follow(logic, u, f.skill, XTianqiWeakStock.mask(logic, u, wb.cands))
+	cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, u, c[0]))  # 卡 2B（T883）孙悟空：小元气弹没有余波
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
 		st.depth = int(st.depth) + 1

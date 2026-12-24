@@ -911,7 +911,7 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 	var cskill := XRaven.cost_skill(a, skill)
 	var nc := note_costs(cskill)
 	# YEP skillMpCost：(基础＋最大MP×比例)×mcr 向下取整、不低于 0；skillTpCost：基础＋最大TP×比例 向下取整
-	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
+	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * (float(nc.get("mpCostPer", 0.0)) + XTianqiWeakC2B.mp_shift(self, a, skill, float(nc.get("mpCostPer", 0.0))))  # 弱者专属词条 孙悟空（T883）：小元气弹耗蓝
 	if skill.has("mpCostCurrentRate"):
 		mp = floorf(a.mp * float(skill.mpCostCurrentRate))  # YEP <Custom MP Cost>（奈叶大招 5703～5709）：eval 把 cost 改写成 ⌊当前MP×比例⌋，再 ×mcr
 	var tp := float(nc.get("tpCost", skill.get("tpCost", 0))) + a.max_tp() * float(nc.get("tpCostPer", 0.0))
@@ -956,7 +956,7 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if XTianqiQiyinEffects.silenced(self, a) and not a.is_attack(skill) and int(skill.id) != GUARD_SKILL:
 		return false  # 天启篇默印 5 件：沉默中只能普攻、防御、用物品
 	# 云裳九曲回针 meetsSkillConditions：醒着的针眼每回合一次不看冷却（原版临时把冷却设 0 再判，预热照判）
-	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0:
+	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
 		return false
 	if not XCat.legal(self, a, skill):  # 小猫剑圣的剑技／试炼条件、178 没持剑不能用物理技能
 		return false
@@ -979,6 +979,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if not XTianqiSkills.meets(a, skill):  # 天启篇技能重构：点数不够不能放（白起断天休要 3 点杀气）
 		return false
 	if XTianqiWeakB1C.blocks(self, a, skill):  # 弱者专属词条 白起「长平先赊刀」（T857）：债没还清不能放断天休
+		return false
+	if XTianqiWeakC2B.blocks(self, a, skill):  # 弱者专属词条 孙悟空（T883）：元气不够一颗小的
 		return false
 	if not XTianqiQiyinRule.can_use(self, a, skill):  # 七印祭坛：寂静双数回合、限时用满时只能普攻、防御、用物品
 		return false
@@ -2991,7 +2993,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			elif not XTianqiTrumpet.famine_free(u):  # 号卷六号第 1 回合：口粮、透支照扣（Kyo 11-14），按没有六号时的原始费用判断零消耗
 				XTianqiTrumpet.famine_raw(func(): XTianqiFamineAlien.after_pay(self, u, skill, c_raw))
 	XTusu.pay_after(u, skill, tusu_who)
-	u.pay_cooldown(skill)
+	if not XTianqiWeakC2B.no_cooldown(self, u, skill):  # 弱者专属词条 孙悟空「小元气弹」（T883）：元气弹改看元气
+		u.pay_cooldown(skill)
 
 
 ## 执行一次行动：消耗、目标、连击、命中、伤害、效果。
@@ -3047,7 +3050,8 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	if u.is_dead():
 		return logs  # 被引爆的符针打倒：原版 _subject 清空，整次行动不执行
 	var from := skill
-	skill = XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
+	if not XTianqiWeakC2B.holds_form(self, u, skill):  # 弱者专属词条 美娜「先制猫步」（T883）：寒锋不掷变招，选完目标按敏捷定
+		skill = XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
@@ -3754,6 +3758,9 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	cri = XTianqiQiyinEffects.cri(self, u, cri)  # 天启篇黑印 5 件：一次用掉 5 层砝码必定暴击
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%
 	cri = XTianqiRunewordSigs.cri_force(self, u, skill, cri)  # T680（2L 曜日第 1 回合普攻必暴／2O 怒击反击必暴，在敌暴免之后）
+	var wv := XTianqiWeakC2B.crit_verdict(self, u)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：整招必暴／整招不暴（本来就必暴的照旧）
+	if wv != 0 and cri < 1.0:
+		cri = 1.0 if wv > 0 else 0.0
 	return maxf(0.0, cri)
 
 

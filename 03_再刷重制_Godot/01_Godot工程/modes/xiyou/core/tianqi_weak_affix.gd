@@ -180,9 +180,11 @@ static func start(logic) -> void:
 	XTianqiWeakStock.install()  # 批 1A 攒放六人（T855）的处理对象
 	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
 	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
+	XTianqiWeakC2B.install()  # 卡 2B 八人（T883）的处理对象
 	if _active(logic):
 		_store(logic)
 	XTianqiWeakB1C.battle_start(logic)  # 至尊宝开战定持印人；要写库存，排在 _store 之后
+	XTianqiWeakC2B.battle_start(logic)  # 孙悟空开场元气（T883）
 
 
 ## BattleLogic.end_battle：库存、格数、标签全清（战斗结束、逃跑都走这里）
@@ -741,6 +743,8 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	v[VIEW_MARK] = str(p.key)
 	if p.has("scope"):
 		v.scope = int(p.scope)
+	if p.has("tp_gain"):
+		v.tpGain = int(p.tp_gain)  # T883：命中回的 TP（小青剑气）
 	v.note = _proj_note(str(v.get("note", "")), p, fold)
 	for w in p.get("sub", {}):  # T856：说明里整句换掉（冰锥雨那句「之后追加……」）
 		v.note = str(v.note).replace(str(w), str(p.sub[w]))

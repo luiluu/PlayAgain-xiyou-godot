@@ -5248,6 +5248,7 @@ WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', '
 WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'mult_pct', 'scope', 'header', 'text', 'line'}
 WEAK_PROJ_KEYS |= {'pct', 'drop_if', 'drop_need'}  # T855：整数百分比倍率、拿走的条件加成（按条件名／按条件要的技能号）
 WEAK_PROJ_KEYS |= {'sub'}  # T856：说明整句换掉
+WEAK_PROJ_KEYS |= {'coef', 'tp_gain'}  # T883：整条系数换成这个整数、命中回的 TP
 WEAK_STOCK_IDS = ('gain', 'release', 'mask', 'single', 'forms')  # T855 攒放表 stock：技能号列表
 WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state', 'over_tp')
 
@@ -5283,6 +5284,7 @@ WEAK_NAMES = {3: '一坤年之威', 17: '精准击中', 21: '御风术', 23: '�
 WEAK_NAMES |= {34: '真·悔过书', 57: '吐纳太刀术', 61: '芝士雪豹', 62: '土钉', 73: '蓄星·塞西莉', 75: '蓄星·智甚'}  # T855
 WEAK_NAMES |= {14: '偃月拖刀', 18: '踏雪', 28: '战象分三砸', 49: '致残太刀', 53: '吞咒天罚'}  # T856
 WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 80: '长平先赊刀'}  # T857
+WEAK_NAMES |= {10: '先制猫步', 12: '变色龙', 20: '超·武神强踢', 32: '强袭之力', 52: '小元气弹', 58: '外门剑法精通', 97: '赤狐真体', 156: '阴晴圆缺'}  # T883
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
@@ -5359,6 +5361,9 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
                 check('%s.proj.%s.drop_if' % (w, sid), isinstance(v['drop_if'], list) and v['drop_if'] and all(_text(x) for x in v['drop_if']), '要是条件名列表：%r' % v['drop_if'])
             if 'mult' in v:
                 check('%s.proj.%s.mult' % (w, sid), _is_int(v['mult']) and v['mult'] > 0, '要是正整数倍率：%r' % v['mult'])
+            for f in ('coef', 'tp_gain'):  # T883
+                if f in v:
+                    check('%s.proj.%s.%s' % (w, sid, f), _is_int(v[f]) and v[f] > 0, '要是正整数：%r' % v[f])
             if 'scope' in v:
                 check('%s.proj.%s.scope' % (w, sid), _is_int(v['scope']) and v['scope'] > 0, '要是范围号：%r' % v['scope'])
         for sub, fields in WEAK_SUB_SKILL_KEYS.items():
@@ -5385,6 +5390,12 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
+        if 'c2b' in e:  # 卡 2B（T883）：XTianqiWeakC2B._p 读，全是正整数；技能号、状态号要在库里或新号表里
+            cd = e['c2b']
+            check(w + '.c2b', isinstance(cd, dict) and cd and all(_is_int(x) and x > 0 for x in cd.values()), '要是 {名字: 正整数}：%r' % (cd,))
+            for f, ids in (('cast', skills), ('wave', skills), ('state', states)):
+                if isinstance(cd, dict) and _is_int(cd.get(f)):
+                    _need_ref(bad, '%s.c2b.%s' % (w, f), ids, cd[f])
         if 'thunder' in e:
             th = e['thunder'] if isinstance(e['thunder'], dict) else {}
             cs = th.get('casts')

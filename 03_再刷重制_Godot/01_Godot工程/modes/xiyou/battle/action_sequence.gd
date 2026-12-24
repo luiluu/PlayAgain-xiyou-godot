@@ -403,6 +403,9 @@ func _action_effect(args: Array) -> void:
 		return
 	# T268 天启篇命运编织者：终极命运逐段换属性、副属性抬下限收窄浮动（XTianqiSkills.seg_view；别的招 seg_on 为假，原记录照用）
 	var sk := XTianqiSkills.seg_view(user, skill, _seg_index()) if XTianqiSkills.seg_on(user, skill) else skill
+	var wsk := XTianqiWeakC2B.seg_view(sk, _seg_index()) if sk.has(XTianqiWeakAffix.SHAPE) else {}  # 弱者专属词条 伯伦希尔（T883）：多踢的几段另一份系数
+	if not wsk.is_empty():
+		sk = wsk
 	_last_hit = false
 	var whole := _phase != "target" and not extra_tail.is_empty() and list == all_targets
 	var li := -1
