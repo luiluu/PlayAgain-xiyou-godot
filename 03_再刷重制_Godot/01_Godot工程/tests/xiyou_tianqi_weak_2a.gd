@@ -270,6 +270,16 @@ func _w19() -> void:
 	s.finale = false
 	l = _act(lg, a, 6929, e[0])
 	_check("w19_after_seal", _rows(l, a, 4847).size() == 3 and _badge(lg, a) == "下一幕 火 陨星+1", _badge(lg, a))
+	# 混乱时不翻幕、不得陨星（1224b 手改）
+	s = _stock(lg, a, "w19")
+	s.act = 2
+	s.erase("finale")
+	lg._state_add(a, 124)
+	l = _act(lg, a, 6929, e[0])
+	_check("w19_confused_no_turn", XConfusion.confused(a) and not _rows(l, a).is_empty() and int(s.act) == 2 and not s.has("finale"), [XConfusion.confused(a), _rows(l, a).size(), s.duplicate()])
+	lg._state_remove(a, 124)
+	s.act = 0
+	s.finale = true
 	# 这一次没挂上：身上原有的不续（小A P3-2）
 	s.finale = false
 	e[0].state_turns[21] = 5

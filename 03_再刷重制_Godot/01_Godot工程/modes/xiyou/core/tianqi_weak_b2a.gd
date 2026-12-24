@@ -220,7 +220,7 @@ const ACT_NAMES := ["火", "冰", "电"]
 ## execute 的变招那一步：安东尼的三魔术按幕次出。{}＝不管，照原来掷。forcing：强制行动带出的那一遍照上一幕。
 ## 这里只定这一招出哪一幕；翻幕、记陨星在 Andongni.root_skill（过了封印、付费才算放出来）
 static func trick(logic, u, skill: Dictionary, forcing: bool) -> Dictionary:
-	if not wears(logic, u, "w19") or not listed("w19", "fire", _id(skill)):
+	if not wears(logic, u, "w19") or not listed("w19", "fire", _id(skill)) or XConfusion.confused(u):  # 混乱时打的可能是队友：照原来掷，不翻幕、不得陨星
 		return {}
 	var f := XTianqiWeakAffix._frame(logic)
 	if f.is_empty() or XTianqiWeakAffix.kind(logic) != XTianqiWeakAffix.ROOT or not is_same(f.user, u) or f.has("w19"):
