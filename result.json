@@ -1,0 +1,22 @@
+{
+ "sha": "45e6d39e5bf901c949512fa9e88e83497856ac77",
+ "branch": "ci/luiluu/t899",
+ "mode": "affected",
+ "base": "bb28274fb1a06c34cd066ddc0414f548d965ac29",
+ "passed": true,
+ "scenes": 1,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 134.2,
+ "testSeconds": 132,
+ "generatedRef": "refs/ci/generated/luiluu/t899",
+ "generatedCommit": "7c9d867963d24720128c09dafd6860a3b0666d0f",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51605414988",
+ "sceneNames": [
+  "xiyou_tianqi_skill_peak.tscn"
+ ],
+ "time": "2026-12-24T14:37:59+00:00"
+}
