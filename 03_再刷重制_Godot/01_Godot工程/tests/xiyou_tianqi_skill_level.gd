@@ -62,6 +62,8 @@ func _raw(a, id: int, lv: int, used := 0.0) -> void:
 
 
 func _run() -> void:
+	XTianqiSkillLevel.USES = false  # 次数表、存次数、起步是 T887 加的，在 xiyou_tianqi_skill_uses 里测；这里照老次数测归并和上限
+	XTianqiSkillLevel.START = false
 	kit = Kit.new("xiyou_tianqi_skill_level")
 	_check("default_off", not XTianqiSkillLevel.ENABLED)
 	var s0 := _state([2])

@@ -23,6 +23,7 @@ const ATTACK := 1
 const HALL_MAP := 4
 const HALL_DOOR := 36
 const OLD_CAP_VAR := 8
+const PASSIVE_TYPE := 4  # 技能类型「被动」
 const OLD_TOAST := "技能等级上限＝"
 
 ## 总开关
@@ -213,6 +214,10 @@ static func _start(s, a, skill_id: int) -> void:
 	if XSkillMastery.note_max(skill_id) <= 0 or a.mastery_group.has(r) or _internal(a, skill_id, e) \
 			or not (g.get("parents", []) as Array).is_empty() or g.has("source"):
 		return
+	if r != ATTACK and g.is_empty():  # 表外的（通用书、装备招）只认主动招，被动不涨级，记了会在技能页冒出等级
+		var rec := XDB.rec("Skills", skill_id)
+		if int(rec.get("occasion", 3)) == 3 or int(rec.get("stypeId", 0)) == PASSIVE_TYPE:
+			return
 	var was := trained(a, skill_id)
 	if was[0] <= 0 and was[1] <= 0.0:
 		a.mastery_group[r] = [start_level(skill_id, s), 0.0]

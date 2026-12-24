@@ -6,7 +6,7 @@ extends Node
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const Text := preload("res://modes/xiyou/core/tianqi_skill_text.gd")
 const GREEN := 2
-const MAIN := 102
+const MAIN := 161  # 60 级就会的常规全体招
 var results: Array = []
 var kit
 
@@ -38,7 +38,7 @@ func _switch(v: bool) -> void:
 
 ## 新开一局：先按 floor_no 放好层数，再让 lineup 入队
 func _state(lineup: Array, floor_no := 1, level := 60) -> XState:
-	var s := XTianqi.start_new_game(3, "jianxian", lineup.slice(0, 5))
+	var s := XTianqi.start_new_game(3, "lianyu", lineup.slice(0, 5))
 	XTianqi.take_pending()
 	XState._become_current(s)
 	s.actor_max_level = 80
@@ -77,6 +77,7 @@ func _put(a, id: int, lv: int, used := 0.0) -> void:
 
 func _run() -> void:
 	kit = Kit.new("xiyou_tianqi_skill_uses")
+	XTianqiPlaceholders.unlock_override[181] = true  # 芙空还没开放，测试里放开
 	_check("default_off", not XTianqiSkillLevel.ENABLED and XTianqiSkillLevel.USES and XTianqiSkillLevel.START)
 	_table()
 	_bank()
@@ -87,6 +88,7 @@ func _run() -> void:
 	_outside()
 	_switch(false)
 	XAlienBattle._logic_ref = null
+	XTianqiPlaceholders.unlock_override.erase(181)
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -236,6 +238,7 @@ func _start() -> void:
 	var got := {}
 	for f in {1: 1, 5: 1, 6: 2, 11: 3, 16: 4, 21: 5, 26: 6, 30: 7}:
 		var x := _state([GREEN], 1)
+		x.actor(14).change_level_mv(60)  # 入队前就会的招：当时不记，入队才给
 		x.set_variable(20, f)
 		_join(x, 14)
 		got[f] = [_now(x.actor(14), 1)[0]] + x.actor(14).skill_ids.filter(func(i): return XSkillMastery.note_max(i) > 0 and XDB.rec("Skills", i).occasion == 1).map(func(i): return _now(x.actor(14), i)[0])
@@ -279,12 +282,14 @@ func _start() -> void:
 	_check("rejoin_same", b.mastery_group.values().map(func(v): return v[0]) == first and first.has(5), first)
 	# 预览用的副本学招不算；几招共用的追加、宿傩借源的招、不涨级的招不记
 	var c = XEquipment.clone(a)
-	c.learn_skill(161)
-	_check("clone_not_marked", not c.mastery_group.has(XTianqiSkillLevel.root(c, 161)), c.mastery_group)
+	c.learn_skill(104)
+	_check("clone_not_marked", c.skill_ids.has(104) and not c.mastery_group.has(XTianqiSkillLevel.root(c, 104)), c.mastery_group)
 	_join(s, 172)
 	_join(s, 23)
 	_join(s, 171)
 	var u: XActor = s.actor(172)
+	_check("no_passives", [u, s.actor(171), s.actor(23), a, b].all(func(x): return x.mastery_group.keys().all(func(k): return k == 1 or int(XDB.rec("Skills", k).occasion) != 3)), s.actor(171).mastery_group)
+	_check("strong_joined", [171, 172, 23].all(func(k): return s.party.has(k)), s.party)
 	_check("no_source_no_parents", not u.mastery_group.has(10233) and not u.mastery_group.has(10236) and not u.mastery_group.has(1) and not s.actor(23).mastery_group.has(533), u.mastery_group)
 	_check("no_zero_cap", [s.actor(23), u, s.actor(171)].all(func(x): return x.mastery_group.keys().all(func(k): return XSkillMastery.note_max(k) > 0)))
 	var t: XActor = s.actor(171)
@@ -339,6 +344,9 @@ func _battle_counts() -> void:
 ## 放一次，返回 [原生盾, 各来源账本盾和剩几回合]
 func _shield(who: int, id: int, lv: int, mates := [31, 4, 14]) -> Dictionary:
 	var s := _state([who] + mates, 30, 80)
+	if who == 181:
+		XTianqiSave.section(s, "fukong")["route"] = "alien" if id == 11521 else "red"
+		XTianqiFukong.sync_skills(s.actor(who))
 	var a: XActor = s.actor(who)
 	if not a.skill_ids.has(id):
 		a.skill_ids.append(id)
@@ -348,7 +356,7 @@ func _shield(who: int, id: int, lv: int, mates := [31, 4, 14]) -> Dictionary:
 		for e in lg.enemies:
 			XTianqiFukongAlien.add_erosion(lg, e, 5, a)
 	if who == 175:
-		XGuyu.reserves[175] = a.mhp * 0.5  # 储备 30%＝谷雨生命上限的 15%，离每人 20% 的上限还有余地
+		XGuyu.reserves[175] = XGuyu.base_mhp(a) * 0.5  # 储备 30%＝谷雨生命上限的 15%，离每人 20% 的上限还有余地
 	var t = lg.actors[1]
 	var was := [a.shield, t.shield]
 	_cast(lg, a, id, a)
@@ -412,7 +420,7 @@ func _shields() -> void:
 	for lv in [10, 11, 12, 13]:
 		_put(a, 5671, lv)
 		c.append(snappedf(XTianqiSkillPeak.cost_rate(a, XDB.rec("Skills", 5671)), 0.0001))
-	_check("shield_cost", c == [0.8, 0.7, 0.6, 0.6], c)
+	_check("shield_cost", str(c) == str([0.8, 0.7, 0.6, 0.6]), c)
 	# 自动战斗估的盾量和实际给的一样
 	lg = _battle(s)
 	var ai := XSmartAI.new(lg, a)

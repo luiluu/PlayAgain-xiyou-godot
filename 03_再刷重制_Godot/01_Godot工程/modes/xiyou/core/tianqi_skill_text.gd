@@ -216,7 +216,7 @@ static func scale_shield(t: String, k: float) -> String:
 		return t
 	var f := func(v): return v * k
 	t = _numbers(t, "((?:生命上限|最大生命))(%s)%%(?=的护盾)" % _NUM, f)
-	t = _numbers(t, "(护盾(?:＝|（)[^；，（]*?(?:生命上限|最大生命))(%s)%%" % _NUM, f)
+	t = _numbers(t, "(护盾(?:＝|（)[^；，（不]*?(?:生命上限|最大生命))(%s)%%" % _NUM, f)
 	t = _numbers(t, "(星影队友)(%s)%%" % _NUM, f)
 	return t.replace("获得等量护盾", "获得其 %s%% 的护盾" % num(100.0 * k))
 
