@@ -152,6 +152,21 @@ def replace_attack_ids():
     return ids
 
 
+def forced_only(sk_learn):
+    """只会被备注脚本强制放出来、谁也学不到的招（爱莉「万古青天一株莲」：倒下时由状态 1301 放）。
+
+    玩家点不到它，技能等级词条掷中等于白给，抽池要跳过。学法只看职业、特性和改写表的 learn：
+    被强制放、又靠别的路子（进阶、事件）学到的招会被误认，所以认出来的要和例外表「只强制放出」对上才放行。"""
+    hit = set()
+    for n in ('Weapons', 'Armors', 'States', 'Skills', 'Actors', 'Classes'):
+        for r in load(DB / (n + '.json')):
+            sk_learn |= {t['dataId'] for t in (r or {}).get('traits') or [] if t['code'] == 43}
+            for m in re.finditer(r'queueForceAction\(\s*\w+\s*,\s*(\d+)', (r or {}).get('note', '') or ''):
+                hit.add(int(m[1]))
+    learn = {l['skillId'] for c in load(DB / 'Classes.json') if c for l in c['learnings']} | sk_learn
+    return hit - learn
+
+
 def casts(row):
     """这一行会放出来的 [(技能号, 是不是变招)]"""
     out = []
@@ -215,6 +230,7 @@ def build():
     maxed0 = {i for i, s in db.items() if re.search(r'(?i)<MAX MASTERY LEVEL: 0>', s.get('note') or '')} | set(RAVEN_NO_LEVEL)
     source = borrowed()
     forks = set(ex['分路'])
+    forced = forced_only({int(i) for v in load(REWORK).get('learn', {}).values() for _lv, i in v})
     for i, kind in ex.get('改类', {}).items():
         sk[int(i)] = dict(sk[int(i)], kind=kind)
     err = []
@@ -336,6 +352,8 @@ def build():
                 row['fork'] = True
             if root in source:
                 row['source'] = source[root]
+            if all(i in forced for i in g):
+                row['forced'] = True
             if sub:
                 row['sub'] = sub
             ps = sorted({p for i in g for p in shared.get(i, [])})
@@ -353,8 +371,11 @@ def build():
         seen = [i for row in rows for i in row['ids']] + attack
         if sorted(seen) != sorted(ids):
             err.append('角色 %d 有招没归属或重复' % a)
+    marked = sorted(i for i in forced if i in owned)
+    if marked != sorted(ex['只强制放出']):
+        err.append('只会被强制放出的招和例外表「只强制放出」对不上：认出 %s，表里 %s' % (marked, ex['只强制放出']))
     data = OrderedDict([
-        ('_说明', '03_转换工具/天启篇技能归并生成.py 生成，别手改；要改例外改 天启篇技能归并_例外.json 再重跑。ids＝归一招的全部技能号；sub＝追加招（学在身上才共用等级）；parents＝几招共用的追加，读这些招里最高的等级；only_sub＝没有本招的追加，不算一招；types＝和 type 不同类的那几个号；fork＝两条觉醒路互斥，type 只是觉醒前的，类别按号读；source＝等级从来源招读，不单独掷词条'),
+        ('_说明', '03_转换工具/天启篇技能归并生成.py 生成，别手改；要改例外改 天启篇技能归并_例外.json 再重跑。ids＝归一招的全部技能号；sub＝追加招（学在身上才共用等级）；parents＝几招共用的追加，读这些招里最高的等级；only_sub＝没有本招的追加，不算一招；types＝和 type 不同类的那几个号；fork＝两条觉醒路互斥，type 只是觉醒前的，类别按号读；source＝等级从来源招读，不单独掷词条；forced＝学不到、只会被强制放出，不掷词条'),
         ('cap_by_floor', ex['上限表']), ('attack_shared', shared_attack), ('attack_apart', sorted(apart)), ('actors', out)])
     info = dict(sk=sk, renamed=renamed, loose=loose, toggles=toggles, multi=multi, dual=dual, zero=zero, actors=actors, ex=ex)
     return data, info, err
