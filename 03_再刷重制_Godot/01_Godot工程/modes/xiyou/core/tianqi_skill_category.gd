@@ -1012,7 +1012,7 @@ static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 	if cat_tag.is_empty():
 		return false
 	# 纯元素／混合属性声明（标签行已经写了）
-	if _prx("^[冰火雷风土水光暗神圣黑暗自然奥术物理魔法＋+/、\\s]+(?:混合)?(?:属性|伤害|攻击)$").search(t) != null:
+	if _prx("^[寒冰火焰雷电风土水光暗神圣黑暗自然奥术物理魔法＋+/、\\s]+(?:混合)?(?:属性|伤害|攻击)$").search(t) != null:
 		return true
 	if _prx("^(?:全体|单体|随机|敌方全体|敌方单体|对敌方单体|对一名敌人|对敌方全体)(?:物理|魔法)?(?:攻击|伤害)$").search(t) != null:
 		return true
@@ -1102,10 +1102,15 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
 	# 0. 去掉与标签重复的纯属性／纯段数声明（段数记进 hit_ctx 供伤害行统一写「· N 段」，绝不丢非段数效果）
 	if not cat_tag.is_empty():
-		# 0a. 开头纯属性标签重复（如「雷电属性，随机敌人两段」「火焰＋寒冰混合属性，全体两段」→ 剥掉属性词）
-		var m_lead_el := _prx("^[冰火雷风土水光暗神圣黑暗自然奥术物理魔法＋+/、]+(?:混合)?属性[，,、\\s]*(.+)$").search(t)
+		# 0a. 开头或结尾纯属性标签重复（如「雷电属性，随机敌人两段」「火焰＋寒冰混合属性，全体两段」「随机两个敌人，自然属性」→ 剥掉属性词）
+		var m_lead_el := _prx("^[寒冰火焰雷电风土水光暗神圣黑暗自然奥术物理魔法＋+/、]+(?:混合)?属性[，,、\\s]*(.+)$").search(t)
 		if m_lead_el != null:
 			t = m_lead_el.get_string(1).strip_edges()
+			if _is_redundant_effect(t, cat_tag):
+				return []
+		var m_tail_el := _prx("^(.+?)[，,、]\\s*[寒冰火焰雷电风土水光暗神圣黑暗自然奥术物理魔法＋+/、]+(?:混合)?属性$").search(t)
+		if m_tail_el != null:
+			t = m_tail_el.get_string(1).strip_edges()
 			if _is_redundant_effect(t, cat_tag):
 				return []
 		# 0b. 「随机 4 次，每次三段（共 12 段）」一类特殊明确标注共 N 段的，把总段数记进 hit_ctx 并原样保留给附加行
@@ -1140,9 +1145,9 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 			if hn3 >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
 				hit_ctx["hits"] = hn3
 			return []
-		# 0f. 「随机 N 个敌人／目标」去「随机」留个数（标签已有「随机」）
+		# 0f. 「随机[攻击] N 个敌人／目标」去「随机」留个数（标签已有「随机」）
 		if str(cat_tag.get("scope", "")) == "随机":
-			var m_rng := _prx("^随机\\s*([一二两三四五六七八九十\\d]+)\\s*个(?:不同的)?(?:敌人|目标)$").search(t)
+			var m_rng := _prx("^随机(?:攻击|打击)?\\s*([一二两三四五六七八九十\\d]+)\\s*个(?:不同的)?(?:敌人|目标)$").search(t)
 			if m_rng != null:
 				var rn := _cn_to_int(m_rng.get_string(1))
 				if rn >= 1:
@@ -1157,7 +1162,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 	# 1. 「愤怒（30%的概率使敌人愤怒[，2~4回合]）」型
 	var m_pct_desc := _prx("^([^（(：:]{1,12})[（(](\\d+(?:\\.\\d+)?%)的?(?:概率|几率)[^）)]*?(?:(\\d+(?:[~～\\-]\\d+)?)\\s*回合)?[^）)]*[）)]$").search(t)
 	if m_pct_desc != null:
-		var st_name := m_pct_desc.get_string(1).strip_edges()
+		var st_name := _tidy_prose(m_pct_desc.get_string(1).strip_edges())
 		var prob := m_pct_desc.get_string(2)
 		var turns := m_pct_desc.get_string(3)
 		var segs0 := [st_name]
@@ -1476,9 +1481,13 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			kv_rows.append({"label": "本场", "text": nt, "color": XUiSkin.GOLD_LIGHT})
 	# 5.5 补充状态详述：若技能 effects 附带了含 <StateNote> 的专有状态且 detail_rows 尚未写清效果与数值，自动补入完整说明
 	_append_state_details(obj, detail_rows)
-	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐
+	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格
 	var prev_lbl := ""
 	for kv in kv_rows:
+		if not kv.has("spans"):
+			var kt := str(kv.get("text", ""))
+			if kt != "":
+				kv["text"] = _space_cjk_num(kt)
 		var lbl := str(kv.get("label", ""))
 		if lbl != "" and lbl == prev_lbl:
 			kv["label"] = ""
