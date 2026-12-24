@@ -717,6 +717,11 @@
     "reflect"
    ]
   },
+  "core/tianqi_skills.gd::end_action": {
+   "kind": "自付代价",
+   "n": 1,
+   "why": "诛仙舍身剑·燃血放完自己降到 1 点（T881），自己付的代价，不过抗性"
+  },
   "core/tianqi_suits.gd::_apply_chiyou_reflect": {
    "kind": "从实扣折",
    "n": 1,
