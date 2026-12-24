@@ -2,11 +2,14 @@ extends "res://tests/virtual_player/baseline_dps.gd"
 ## 【cc·T889】新旧公式单人对照（D503：强度线只按单人口径）：一个人带本层中位装备（c_tier.floor_gears）对本层守层者打 turns 回合，
 ## 敌人血量放大一百万倍打不死、本人每次行动前补满血且不倒，量每回合打出多少、守层者每回合打他多少。同种子换四套口径各打一遍：
 ##   main＝没有 T870 折算的旧公式；fold＝1223c（旧公式＋T870）；res＝只换公式（D508）；kinds＝再加结算归类（D511）
-## 参数：--actors=号,号 --floors=1,10,20,28,31 --seeds=1-10（或 --seed=N 只跑一个）--turns=6 --cfg=main,fold,res,kinds --out=<json>
+## 每格 [每回合合计, 每回合挨打, 打了几回合, 其中直接伤害, 其中按目标生命百分比]：血放大后百分比伤害也跟着放大，
+## 所以数大得不对时换两百万倍再打一遍，两次一减拆出百分比那份，按真实血量折回来
+## 参数：--trace 打印每次行动（查单个人用）；--actors=号,号 --floors=1,10,20,28,31 --seeds=1-10（或 --seed=N 只跑一个）--turns=6 --cfg=main,fold,res,kinds --out=<json>
 ## 不是专项，单独跑带 --audio-driver Dummy。
 
 var _actors: Array = []
 var _seeds: Array = [1]
+var _trace := false
 var _cfgs: Array = ["main", "fold", "res", "kinds"]
 
 
@@ -19,6 +22,8 @@ func _ready() -> void:
 			_seeds = range(int(p[0]), int(p[p.size() - 1]) + 1)
 		elif x.begins_with("--seed="):
 			_seeds = [int(x.substr(7))]
+		elif x == "--trace":
+			_trace = true
 		elif x.begins_with("--cfg="):
 			_cfgs = Array(x.substr(6).split(","))
 	super._ready()
@@ -55,8 +60,19 @@ func _run() -> void:
 
 
 func _solo(id: int, f: int, gear: Dictionary, sd: int) -> Array:
+	var v := _play(id, f, gear, sd, 1e6)
+	var pct := 0.0
+	if v[0] > 1e8:
+		pct = (float(_play(id, f, gear, sd, 2e6)[0]) - float(v[0])) / 1e6
+	var direct := float(v[0]) - pct * 1e6
+	return [roundi(direct + pct), v[1], v[2], roundi(direct), roundi(pct)]
+
+
+func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
 	var s := CT.build_state([id], gear, f, level_cap(f), fabao_cap(f), 20261223, 0.75, true, "lianyu")
-	XEnemy.measure_hp_mult = 1e6
+	for k in range(9987, 9995):  # 徐凤年剑一～剑八在启封是被动，自动战斗却会当主动招放（原版写死的固定伤害，剑八 1 万亿）：另报，这里先封住才量得到他本人
+		XDB.rec("Skills", k)["occasion"] = 3
+	XEnemy.measure_hp_mult = mult
 	seed(sd * 7919 + id)
 	var logic := XBattleLogic.new()
 	logic.setup(_troop_for(s, f), s, XBattleRandom.create(XRandomStream.hex64(sd * 104729 + id * 31 + f)))
@@ -77,8 +93,12 @@ func _solo(id: int, f: int, gear: Dictionary, sd: int) -> Array:
 			a.immortal = true
 			var before := _enemy_hp(logic)
 			var cmd := logic.decide(u)
+			if _trace:
+				_why(logic, u, cmd[0], logic.enemies[0] if u is XActor else a, id, f, r + 1)
 			logic.act(u, cmd[0], cmd[1])
 			out += maxf(0.0, before - _enemy_hp(logic))
+			if _trace and before > _enemy_hp(logic):
+				print("TR %d t%d %s %s %s %.0f" % [id, r + 1, str(u), str(cmd[0].get("id", "")), str(cmd[0].get("name", "")), before - _enemy_hp(logic)])
 		if logic.is_over():
 			n = r + 1
 			break
@@ -87,9 +107,19 @@ func _solo(id: int, f: int, gear: Dictionary, sd: int) -> Array:
 		var b2 := _enemy_hp(logic)
 		logic.end_turn()
 		out += maxf(0.0, b2 - _enemy_hp(logic))
+		if _trace:
+			print("TR %d t%d end %.0f %s" % [id, r + 1, b2 - _enemy_hp(logic), str(logic.enemies.map(func(e): return e.state_ids))])
 		n = r + 1
 	var taken := 0.0
 	for e in logic.enemies:
 		taken += float(e.dealt)
 	XEnemy.measure_hp_mult = 1.0
 	return [roundi(out / maxf(1.0, n)), roundi(taken / maxf(1.0, n)), n]
+
+
+## 这一下的通过率（含找平）、出手人的属性、挨打人的抗性：给涨跌归因用
+func _why(logic, u, item: Dictionary, t, id: int, f: int, turn: int) -> void:
+	var c: Dictionary = XDamage.calculate(item, u, t, {"critical": false, "variance": false, "vars": logic.vars(), "tianqi_logic": logic})
+	var row = c.get("breakdown", {}).get("row", {}) if c.get("breakdown") is Dictionary else {}
+	print("WHY %d f%d t%d %s res=%s fold=%s %s pass=%.3f atk=%d mat=%d agi=%d luk=%d mhp=%d def=%d mdf=%d | def=%d mdf=%d" % [id, f, turn, "我" if u is XActor else "敌", XTianqiResist.ON, XTianqiBase.STAT_FOLD, str(item.get("name", "")), float(row.get("defense", -1.0)) if row is Dictionary else -1.0,
+		u.param(2), u.param(4), u.param(6), u.param(7), u.param(0), u.param(3), u.param(5), t.param(3), t.param(5)])
