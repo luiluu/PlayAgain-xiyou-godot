@@ -168,7 +168,7 @@
   {
    "key": "element_resist",
    "line": "受到{element}伤害 −{v}%",
-   "detail": "受到的{element}伤害 −{v}%。获得时从{elements}里随机定一系。"
+   "detail": "受到的{element}伤害 −{v}%，对应元素状态的触发概率同样降低。获得时从{elements}里随机定一系。"
   },
   {
    "key": "state_resist",

@@ -313,7 +313,7 @@ static func new_game_blank(is_tianqi := false) -> XState:
 	s.y = int(sys.get("startY", 0))
 	s.direction = 2
 	XSave.current_slot = 0
-	XGlobalVars.apply(s)  # Game_Map.initialize：跨存档变量盖到新局
+	XGlobalVars.apply(s, is_tianqi)  # Game_Map.initialize：跨存档变量盖到新局（启封与西游各记一份，T903）
 	_become_current(s)
 	if not is_tianqi:
 		XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发（天启篇开局不写）
@@ -416,6 +416,7 @@ func add_actor(id: int, notice := Callable()) -> void:
 	XItemMarks.enforce_party(self)
 	XWeakChallenge.check(self)  # 弱者挑战 addActor 包装：最终战阵容重判
 	if joining and party.has(id):
+		XTianqiSkillLevel.joined(self, id)  # 天启篇：新入队的招从当前上限 −3 起步（T887，默认关）
 		if not XTianqi.active(self):
 			XAffixAbsorb.sync_actor(actor(id), self)  # T779：西游档老档未重载直接招募已建档开放专武角色时补学 10455（天启篇不动）
 		if id == XRimuru.ACTOR and XRimuru.xiyou_save_on(self):
@@ -756,7 +757,7 @@ func switch(id: int) -> bool:
 
 func set_switch(id: int, on: bool) -> void:
 	switches[id] = on
-	XGlobalVars.on_switch(id, on)  # 跨存档开关（Drill_VariablesAcrossArchive）
+	XGlobalVars.on_switch(id, on, self)  # 跨存档开关（Drill_VariablesAcrossArchive）
 
 func variable(id: int) -> float:
 	return variables.get(id, 0)
@@ -764,9 +765,10 @@ func variable(id: int) -> float:
 func set_variable(id: int, value: float) -> void:
 	var floor_before := variable(id) if id == XTianqiSkillLevel.FLOOR_VAR else 0.0
 	variables[id] = floorf(value)  # Game_Variables.setValue：数值一律 Math.floor。
-	XGlobalVars.on_variable(id, value)  # 跨存档变量存取整前的原值（同 Drill_VariablesAcrossArchive）
+	XGlobalVars.on_variable(id, value, self)  # 跨存档变量存取整前的原值（同 Drill_VariablesAcrossArchive）
 	if id == XTianqiSkillLevel.FLOOR_VAR:
 		XTianqiSkillText.note_floor(self, floor_before)  # 天启篇：技能等级上限跟层数走，回大厅提示一次（T886，默认关）
+		XTianqiSkillLevel.settle(self)  # 天启篇：上限抬了，存满次数的招立刻升（T887，默认关）
 	if id == 20 and XMagicWeapon.scale_active(null, self):
 		XActor.read_touch()
 		for a in actors.values():

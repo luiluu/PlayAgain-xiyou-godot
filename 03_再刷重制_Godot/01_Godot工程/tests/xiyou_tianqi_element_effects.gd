@@ -50,6 +50,8 @@ func _force(chance := 1.0, boss_rate := 1.0) -> void:
 	for k in d.effect_tiers:
 		d.effect_tiers[k].chance = chance
 	d.effect_rules.boss_chance_rate = boss_rate
+	if chance >= 1.0:  # T891：拨到「必中」的夹具不看抗性，不然打到抗的那一系会时中时不中；抗性另有专项 elem_resist
+		d.effect_rules.resist_through.min = 1.0
 	d.element_effects["9"].boss.chance = chance * boss_rate  # T516：暗系首领档单列几率，跟着一起拨
 	d.enemy_effect_rules.base_chance = 2.0 if chance >= 1.0 else chance
 
@@ -131,8 +133,12 @@ func _run() -> void:
 	_test_holy_real_db()
 	_test_r2_table_and_shield()
 	_test_b2_enemy_to_actor_and_nature()
+	XTianqiElements.EFFECT_RESIST = false  # T891：这组夹具按韧性、停手次数卡几率，受试角色自带 10% 抗性会搅进来；抗性另由 xiyou_tianqi_elem_resist 验
 	_test_b2_actor_judgment_and_slots()
+	XTianqiElements.EFFECT_RESIST = true
+	XTianqiElements.EFFECT_RESIST = false  # T891：这组夹具按韧性、停手次数卡几率，受试角色自带 10% 抗性会搅进来；抗性另由 xiyou_tianqi_elem_resist 验
 	_test_b2_enemy_budgets_and_holy()
+	XTianqiElements.EFFECT_RESIST = true
 	_test_b2_higher_no_expand_and_guard()
 	_test_stream_and_switch()
 	_test_t482_ui()
@@ -1058,18 +1064,33 @@ func _test_b2_enemy_budgets_and_holy() -> void:
 	var elite_pred := XTianqiElementEffects.effect_elite(le, ee)
 	a.recover_all()
 	b.recover_all()
-	var got_stops := []
-	for round_i in 3:
-		_hit(le, ee, _stub(98662 + round_i, 5, "200"), a)
-		got_stops.append(a.state_ids.has(XTianqiElementEffects.ST_PARALYZE))
-		if a.state_ids.has(XTianqiElementEffects.ST_PARALYZE):
-			le.act(a, a.attack_skill(), ee)  # 吃位
-			for k in 5:
-				le.act(a, a.attack_skill(), ee)  # 走完 5 次共用冷却
-		le.turn += 3
-	_hit(le, ee, _stub(98666, 5, "200"), b)
-	_check("b2_elite_max_2_stops_per_actor", elite_pred and got_stops == [true, true, false]
-		and b.state_ids.has(XTianqiElementEffects.ST_PARALYZE), [elite_pred, got_stops, b.state_ids])
+	# T891：走冷却用 5 点伤害的招，怪不会死。原来用普攻，第 2 下就把怪打死，冷却走不完，后两次怎么都挂不上（main 上也红），考不到上限
+	var elite_out := {}
+	for cap in [2, 3]:  # 3 是反证：上限拨到 3，第三次就挂得上，说明第三次落空确实是被「最多 2 次」挡的
+		le = _normal_logic(s)
+		ee = le.enemies[0]
+		ee.elite = true
+		XTianqiElements.data().enemy_effect_rules.elite_stun_per_battle = cap
+		a.recover_all()
+		b.recover_all()
+		var got_stops := []
+		var ready := []
+		for round_i in 3:
+			ready.append(ee.is_alive() and int(XTianqiElementEffects._unit(XTianqiElementEffects._fx(le), a).stop_need) == 0)
+			_hit(le, ee, _stub(98662 + round_i, 5, "200"), a)
+			got_stops.append(a.state_ids.has(XTianqiElementEffects.ST_PARALYZE))
+			if a.state_ids.has(XTianqiElementEffects.ST_PARALYZE):
+				for k in 6:  # 第 1 位被吃掉，后 5 次走完共用冷却
+					ee.hp = ee.mhp
+					a.hp = a.mhp
+					le.act(a, _stub(98669, 1), ee)  # 5 点伤害的无特效招：普攻会把怪打死
+			le.turn += 3
+		ee.hp = ee.mhp
+		_hit(le, ee, _stub(98666, 5, "200"), b)
+		elite_out[cap] = [got_stops, ready, b.state_ids.has(XTianqiElementEffects.ST_PARALYZE)]
+	XTianqiElements.data().enemy_effect_rules.elite_stun_per_battle = 2
+	_check("b2_elite_max_2_stops_per_actor", elite_pred and elite_out[2] == [[true, true, false], [true, true, true], true]
+		and elite_out[3] == [[true, true, true], [true, true, true], true], [elite_pred, elite_out])
 	# ④ 首领（含终焉）：每次行动最多 1 个新效果；被体质免疫的目标不占预算，下一人照挂
 	var lb := _boss_logic(s)
 	var boss: XEnemy = lb.enemies[0]

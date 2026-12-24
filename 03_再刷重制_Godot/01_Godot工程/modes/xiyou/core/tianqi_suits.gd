@@ -1156,7 +1156,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		if not ic.is_empty():
 			if hp_skill and hp_dealt > 0.0 and (settled_elem == 3 or attack_elem == 3) and enemy.is_alive():
 				var ch := int(ic.get("ice_slow_chance", 20))
-				if ch > 0 and logic._float("tianqi_suit_ice_slow") * 100.0 < float(ch):
+				if ch > 0 and logic._float("tianqi_suit_ice_slow") * 100.0 < float(ch) * XTianqiElementEffects.elem_through(logic, u, enemy, skill, 3, best_row):  # T891：看寒冰抗性
 					st.ice_slow[enemy] = {"turns": int(ic.get("ice_slow_turns", 2)), "pct": int(ic.get("ice_slow_agi_pct", 15))}
 					_refresh_battler(enemy)
 					_sig_bump(st, "ice_slow_hits")
@@ -1171,7 +1171,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		var yy := _active_sig_cfg(actor, "yunya")
 		if not yy.is_empty() and (hp_dealt > 0.0 or mp_dealt > 0.0) and enemy.is_alive():
 			var ych := int(yy.get("yunya_chance", 30))
-			if ych > 0 and logic._float("tianqi_suit_yunya") * 100.0 < float(ych):
+			if ych > 0 and logic._float("tianqi_suit_yunya") * 100.0 < float(ych) * XTianqiElementEffects.elem_through(logic, u, enemy, skill, 9, best_row):  # T891：看黑暗抗性
 				st.yunya[enemy] = {"turns": int(yy.get("yunya_turns", 2)), "pct": int(yy.get("yunya_dark_vuln", 10))}
 				_sig_bump(st, "yunya_hits")
 

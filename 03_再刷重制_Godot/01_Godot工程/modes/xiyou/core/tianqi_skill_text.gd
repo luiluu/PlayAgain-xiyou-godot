@@ -139,6 +139,10 @@ static func effect(a, skill_id: int) -> String:
 			return "溢出治疗转护盾，上限 %s 生命" % _pct(c.overheal_shield)
 		"extend":
 			return "增益多持续 %d 回合" % int(c.extend_turns)
+		"shield_turns":
+			return "护盾多持续 %d 回合" % int(c.shield.turns)
+		"shield_amount":
+			return "护盾量再 +%s" % _pct(c.shield.top)
 		"pairs":
 			return "额外计入 %d 对，不超原上限" % int(c.pairs[str(skill_id)])
 		"cooldown":
@@ -189,6 +193,7 @@ static func scale_rows(a, skill: Dictionary, rows: Array) -> void:
 	var heal := XTianqiSkillPeak.heal_mult(a, rec)
 	var revive := XTianqiSkillPeak.revive_add(a, rec) * 100.0
 	var cost := XTianqiSkillPeak.cost_rate(a, rec)
+	var shield := XTianqiSkillPeak.shield_mult(a, id)
 	for r in rows:
 		var t := str(r[0])
 		var p := XHelpCard.plain(t).strip_edges()
@@ -202,7 +207,18 @@ static func scale_rows(a, skill: Dictionary, rows: Array) -> void:
 			t = _numbers(t, "((?:治疗|回复)[：:][^；，]*?生命上限)(%s)%%" % _NUM, func(v): return v * heal)
 			if revive > 0.0 and (p.contains("复活") or p.begins_with("回复")):
 				t = _numbers(t, "((?:回复|恢复)(?:其|[：:]生命上限)?)(%s)%%" % _NUM, func(v): return v + revive)
-		r[0] = t
+		r[0] = scale_shield(t, shield)
+
+
+## 护盾招的盾量（T887）：「生命上限20%的护盾」「护盾＝屠苏生命上限20%」「护盾（最大生命15%）」；「每人不超过…20%」是上限，不动
+static func scale_shield(t: String, k: float) -> String:
+	if is_equal_approx(k, 1.0):
+		return t
+	var f := func(v): return v * k
+	t = _numbers(t, "((?:生命上限|最大生命))(%s)%%(?=的护盾)" % _NUM, f)
+	t = _numbers(t, "(护盾(?:＝|（)[^；，（不]*?(?:生命上限|最大生命))(%s)%%" % _NUM, f)
+	t = _numbers(t, "(星影队友)(%s)%%" % _NUM, f)
+	return t.replace("获得等量护盾", "获得其 %s%% 的护盾" % num(100.0 * k))
 
 
 ## 把 pattern 第 2 组的数换掉（第 1 组原样留着）

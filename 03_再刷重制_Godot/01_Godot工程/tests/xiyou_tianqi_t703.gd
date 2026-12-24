@@ -8,6 +8,7 @@ extends Node
 ##     R2（小A 核 P1-3／P2-1）：防御也算一次行动、结束关模式；跨回合试算推进七印寂静，单数回合不空开模式。
 
 const T541 = preload("res://tests/xiyou_t541_equip_skills.gd")
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
 var _h
 
@@ -55,6 +56,7 @@ func _unit(a, b, id: int) -> float:
 
 
 func _run() -> void:
+	var kit := Kit.new("xiyou_tianqi_t703")  # T878：本机开着测试模式时技能升满，silence_next_even_no_mode 会红；存档、设置、测试模式都隔开
 	XTianqi.JOIN_GIFTS = false
 	XMessageBox.auto = true
 	seed(20261205)
@@ -64,6 +66,7 @@ func _run() -> void:
 	_test_smart_ai()
 	XState.current = null
 	_h.free()
+	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
