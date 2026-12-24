@@ -5,7 +5,7 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ##   godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/t878_ai_bench.tscn -- \
 ##     --actor=99006 --seeds=1,2 --ai=off,base --floors=32 --templates=C --out=<json>
 ##   --actor=99001～99009＝小明九派；0＝原队不换人
-##   --ai：off＝关开关；其余写 每人/单人/上限/打折/占上限/占现有[/伤害招带的减益，不写＝4200]，如 1800/5000/6500/0.5/0.05/0.08/2500；base＝代码里的现值
+##   --ai：off＝关开关；其余写 每人/单人/上限/打折/占上限/占现有[/伤害招带的减益，不写＝4200]，如 1800/5000/6500/0.5/0.05/0.08/2500；base＝代码里的现值；solo＝只有换上的那位用新打分、rest＝只有队友用
 const Sect := preload("res://tests/virtual_player/t848_sect_probe.gd")
 
 var actor_arg := 0
@@ -22,6 +22,7 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var seen := {}  # {招号: [能放次数, 选中次数, 最好时的分÷当时第一名, 那次的估伤÷当时最强估伤]}：查「能放却从不被选」
 	var reach: Array = []  # 每次出手时最强一击对敌人总血的千分比
 	var dump := false
+	var mode := ""  # solo＝只有 watch 用新打分；rest＝只有别人用；空＝不管
 
 	static func category(rec: Dictionary) -> String:
 		var t := int(rec.get("damage", {}).get("type", 0))
@@ -34,6 +35,8 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 		return "buff" if XBattleEval.for_friend(rec) else "other"
 
 	func auto_battle_action(a: XActor) -> Array:
+		if mode != "":
+			XBattleEval.TQ_BIG_FIRST = (int(a.actor_id) == watch) == (mode == "solo")
 		var r: Array = super(a)
 		if watch > 0 and int(a.actor_id) != watch:
 			return r
@@ -125,7 +128,7 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 
 func _set_ai(v: String) -> void:
 	XBattleEval.TQ_BIG_FIRST = v != "off"
-	if v == "off" or v == "base":
+	if v in ["off", "base", "solo", "rest"]:
 		return
 	var p := Array(v.split("/")).map(func(x): return float(x))
 	XBattleEval.TQ_BUFF_TEAM = p[0]
@@ -178,13 +181,14 @@ func _run() -> void:
 					var lg := Rec.new()
 					lg.watch = who
 					lg.dump = dump
+					lg.mode = v if v in ["solo", "rest"] else ""
 					var ms := Time.get_ticks_msec()
 					var r := _fight_d271_floor(built.state, int(f), "war", int(sd), lg)
 					var all := 0.0
 					for k in lg.dealt:
 						all += float(lg.dealt[k])
 					rows.append({"actor": actor_arg, "field": t.field, "tpl": tpl, "floor": int(f), "seed": int(sd), "ai": v, "won": r.won, "turns": r.turns, "falls": r.falls_total,
-						"left": r.get("enemy_hp_left_pct", 1.0), "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "seen": lg.seen if who > 0 else {}, "reach": lg.reach, "ms": Time.get_ticks_msec() - ms})
+						"left": r.get("enemy_hp_left_pct", 1.0), "by": lg.dealt, "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "seen": lg.seen if who > 0 else {}, "reach": lg.reach, "ms": Time.get_ticks_msec() - ms})
 					print("T878 ", JSON.stringify(rows[-1]) if out_path == "" else "%d %s %d" % [actor_arg, v, int(sd)])
 	_cleanup_crown(tmp_crown, prev_crown)
 	if out_path != "":
