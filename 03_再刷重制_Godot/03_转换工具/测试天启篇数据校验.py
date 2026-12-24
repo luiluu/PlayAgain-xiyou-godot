@@ -36,6 +36,34 @@ def run(fn, *a):
     return ok, buf.getvalue()
 
 
+class AbyssGearRules(unittest.TestCase):
+    """T928：深渊货架不得为空、不得有没人能穿的（反向：改坏一处要报）。"""
+
+    def bad(self, change):
+        t = chk._read_table('abyss_gear.json')
+        change(t)
+        return ' '.join(chk.abyss_gear_rules(t))
+
+    def setUp(self):
+        if not (chk.DB_DIR / 'CodexMerchants.json').is_file():
+            self.skipTest('没有生成数据')
+
+    def test_real(self):
+        self.assertEqual(self.bad(lambda t: None), '')
+
+    def test_empty_shelf(self):
+        self.assertIn('深渊货架不为空：图 160', self.bad(lambda t: t['shelves'].__setitem__('160', [])))
+
+    def test_dead_on_shelf(self):
+        self.assertIn('深渊货架没有没人能穿的：图 160', self.bad(lambda t: t['shelves']['160'].append('armor:1015')))
+        self.assertIn('深渊货架没有没人能穿的：图 160', self.bad(lambda t: t['shelves']['160'].append('weapon:1526')))
+        self.assertIn('深渊货架没有没人能穿的：图 37', self.bad(lambda t: t['remove'].remove('armor:1015')))
+
+    def test_drops(self):
+        self.assertIn('深渊怪掉落没有没人能穿的：149', self.bad(lambda t: t['drops'].pop('149')))
+        self.assertIn('深渊怪原来掉装备的现在也掉：665', self.bad(lambda t: t['drops']['665']['swap'].__setitem__('armor:3783', '')))
+
+
 class PermanentTimedRules(unittest.TestCase):
     """T876：限时状态带 <Permanent> 要报；登记过的放行，登记过时也报。"""
     DB = [None, {'id': 1, 'name': '甲', 'note': '<Permanent>', 'autoRemovalTiming': 2}, {'id': 2, 'name': '乙', 'note': '<permanent>', 'autoRemovalTiming': 0}]

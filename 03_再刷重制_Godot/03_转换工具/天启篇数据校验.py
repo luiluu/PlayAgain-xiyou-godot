@@ -3220,6 +3220,95 @@ def check_abyss_shelves(_args) -> bool:
                       lambda t: abyss_shelves_rules(t, _load_opt('affix_table.json'), quality_keys()))
 
 
+# abyss_gear.json：XTianqiAbyss（T928 启封深渊覆盖层）＋两条门禁：深渊货架不得为空、货架和深渊怪掉落里不得有没人能穿的
+
+_DROP_LINE = re.compile(r'(?im)^\s*(Weapon|Armor)\s+(\d+):\s*([\d.]+)%')
+
+
+def _gd_ints(path: Path, name: str) -> set:
+    """从 .gd 里取一个整数数组常量"""
+    m = re.search(r'const %s\s*:?=\s*\[([^\]]*)\]' % name, path.read_text(encoding='utf-8'))
+    if not m:
+        raise ValueError('%s 里找不到 %s' % (path.name, name))
+    return {int(x) for x in re.findall(r'\d+', m.group(1))}
+
+
+def abyss_gear_rules(table: dict, db_dir: Path = None) -> list:
+    bad, check = _checker()
+    db_dir = Path(db_dir) if db_dir else DB_DIR
+    need = [db_dir / (n + '.json') for n in ('CodexMerchants', 'Weapons', 'Armors', 'Enemies', 'Classes')]
+    if not all(f.is_file() for f in need):
+        return bad
+    merch, weapons, armors, enemies, classes = (json.loads(f.read_text(encoding='utf-8')) for f in need)
+    core = TIANQI_GEAR_GD.parent
+    slots = _gd_ints(core / 'tianqi_gear.gd', 'ORDER')
+    retired = _gd_ints(core / 'tianqi_weapon_rework.gd', 'WEAPONS')
+    can = {51: set(), 52: set()}
+    for c in classes:
+        for t in (c or {}).get('traits', []):
+            if t.get('code') in can:
+                can[t['code']].add(int(t['dataId']))
+    removed = set(table.get('remove', []))
+    check('remove 不重复', len(removed) == len(table.get('remove', [])))
+
+    def why(key: str) -> str:
+        """这件为什么不能用；能用返回空"""
+        kind, _, num = key.partition(':')
+        rows = {'weapon': weapons, 'armor': armors}.get(kind)
+        if rows is None or not num.isdigit() or int(num) >= len(rows) or not rows[int(num)]:
+            return '数据库里没有'
+        r = rows[int(num)]
+        if key in removed:
+            return '在 remove 名单里'
+        if kind == 'weapon':
+            if int(num) in retired:
+                return '启封停产的专武'
+            return '' if int(r.get('wtypeId', 0)) in can[51] else '没有职业能拿'
+        if int(r.get('etypeId', 0)) not in slots:
+            return '启封没有这个栏位'
+        return '' if int(r.get('atypeId', 0)) in can[52] else '没有职业能穿'
+
+    shelves = table.get('shelves', {})
+    routes = merch.get('routes', {})
+    check('shelves 都是深渊商人路线图', all(m in routes for m in shelves), [m for m in shelves if m not in routes])
+    foes = set()
+    for m, r in routes.items():
+        old = ['%s:%d' % ('weapon' if p['db'] == 'Weapons' else 'armor', p['id']) for p in r.get('pool', [])]
+        pool = shelves[m] if m in shelves else [k for k in old if k not in removed]
+        check('深渊货架不为空：图 %s' % m, bool(pool), pool)
+        check('深渊货架不重复：图 %s' % m, len(set(pool)) == len(pool), pool)
+        no = {k: why(k) for k in pool if why(k)}
+        check('深渊货架没有没人能穿的：图 %s' % m, not no, no)
+        foes |= set(r.get('enemyIds', []))
+    drops = table.get('drops', {})
+    for e in enemies:
+        if not e:
+            continue
+        row = drops.get(str(e['id']), {})
+        m = re.search(r'(?is)<Enemy Drops>(.*?)</Enemy Drops>', e.get('note', ''))
+        old = ['%s:%s' % (a.lower(), b) for a, b, _ in _DROP_LINE.findall(m.group(1))] if m else []
+        swap = row.get('swap', {})
+        gone = [k for k in swap if k not in old]
+        check('drops.swap 的旧件在这只怪的掉落行里：%d' % e['id'], not gone, gone)
+        if e['id'] not in foes:
+            continue
+        now = [swap.get(k, k) for k in old if swap.get(k, k)] + [a[0] for a in row.get('add', [])]
+        now += ['%s:%d' % ({2: 'weapon', 3: 'armor'}[d['kind']], d['dataId']) for d in e.get('dropItems', []) if d.get('kind') in (2, 3)]
+        check('深渊怪原来掉装备的现在也掉：%d' % e['id'], bool(now) or not old, now)
+        check('深渊怪掉落行不重复：%d' % e['id'], len(set(now)) == len(now), now)
+        no = {k: why(k) for k in now if why(k)}
+        check('深渊怪掉落没有没人能穿的：%d' % e['id'], not no, no)
+        check('drops.add 是 [件, 0～100 的百分数]：%d' % e['id'],
+              all(isinstance(a, list) and len(a) == 2 and _is_num(a[1]) and 0 < a[1] <= 100 for a in row.get('add', [])), row.get('add'))
+    for k, row in table.get('armors', {}).items():
+        check('armors.%s.req_level 是正整数' % k, _is_int(row.get('req_level')) and row['req_level'] > 0, row)
+    return bad
+
+
+def check_abyss_gear(_args) -> bool:
+    return _run_table('abyss_gear.json', abyss_gear_rules)
+
+
 # qiyin_equip.json：XTianqiQiyinEquip（armor.parts[部位].base_id／params、armor.atype、weapons[武器类型键]、artifact.base_id、quality_legacy、names）
 
 def _params_ok(p) -> bool:
@@ -7728,6 +7817,7 @@ CHECKS = [
     ('reforge', check_reforge),
     ('alien_gear', check_alien_gear),
     ('abyss_shelves', check_abyss_shelves),
+    ('abyss_gear', check_abyss_gear),
     ('qiyin_equip', check_qiyin_equip),
     ('qiyin_show', check_qiyin_show),
     ('qiyin_dragon_run', check_qiyin_dragon_run),
