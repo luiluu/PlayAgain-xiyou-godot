@@ -26,7 +26,7 @@ static var STATE_TEXT: Array:
 	get: return ["· 未开启", "◇ 可揭开", "◆ 已揭开"] if XUiSkin.COMFORT_V2 else ["未开启", "可揭开", "已揭开"]
 const RULES := [
 	"通关对应楼层开启此印，可进入里副本",
-	"掉落装备均封存入印库，结算或回祭坛解封后可穿戴",
+	"掉落入印库，解封后可穿戴",
 	"首通后可「直取」，直接挑战首领",
 	"入场前可献祭印屑，指定首件掉落部位",
 ]
@@ -115,9 +115,9 @@ static func cond_text(key: String) -> String:
 	if not u is Dictionary:
 		return ""
 	if u.has("floor"):
-		return "打过第 %d 层开启" % int(u.floor)
+		return "击破第 %d 层开启" % int(u.floor)
 	if u.has("after_seals"):
-		return "前六印的首领都打过后开启"
+		return "击败前六印首领后开启"
 	return ""
 
 

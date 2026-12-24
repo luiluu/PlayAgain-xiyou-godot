@@ -296,7 +296,7 @@ func _save_page() -> void:
 		check("save.seal_failed_notice_back", fp._phase == "list" and fp.skin.dialog == null)
 		# 校验失败格删除：实际改名留着（XSave.remove → quarantine），弹窗不写「无法找回」（小A核 P2-1）
 		key(fp, KEY_X)
-		check("save.seal_failed_delete_text", fp._phase == "confirm" and str(fp.skin.dialog.body).contains("改名保留") and not str(fp.skin.dialog.body).contains("无法找回"), fp.skin.dialog.body if fp.skin.dialog != null else null)
+		check("save.seal_failed_delete_text", fp._phase == "confirm" and str(fp.skin.dialog.body).contains("另存备份") and not str(fp.skin.dialog.body).contains("无法找回"), fp.skin.dialog.body if fp.skin.dialog != null else null)
 		act(fp, "ui_cancel")
 	fp.queue_free()
 	await frames(2)
@@ -307,7 +307,7 @@ func _save_page() -> void:
 		fs.act = 1
 		fs._refresh()
 		act(fs, "ui_accept")
-		check("save.seal_failed_overwrite_text", fs._phase == "confirm" and str(fs.skin.dialog.body).contains("改名保留") and not str(fs.skin.dialog.body).contains("无法找回"), fs.skin.dialog.body if fs.skin.dialog != null else null)
+		check("save.seal_failed_overwrite_text", fs._phase == "confirm" and str(fs.skin.dialog.body).contains("另存备份") and not str(fs.skin.dialog.body).contains("无法找回"), fs.skin.dialog.body if fs.skin.dialog != null else null)
 		act(fs, "ui_cancel")
 		fs.queue_free()
 	await frames(2)

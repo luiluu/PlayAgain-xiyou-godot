@@ -211,8 +211,34 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 			continue
 		var dt := _fill(str(entry(k).get("detail", "")), f)
 		if dt != "":
-			out.append("· %s：%s" % [entry_line(a, t, false), dt])
+			var el_txt := entry_line(a, t, false)
+			var body_txt := body(k, t, g, extra)
+			var tail := _rule_tail(body_txt, dt)
+			out.append("· %s（%s）" % [el_txt, tail] if tail != "" else "· %s" % el_txt)
 	return out
+
+
+## 去掉 detail 开头与短行重复的前缀，避免 Y 展开出现「伤害 +15%：伤害 +15%，与……相加」（P3-4）
+static func _rule_tail(short_body: String, dt: String) -> String:
+	var s := dt.strip_edges().trim_suffix("。")
+	if short_body != "" and s.begins_with(short_body):
+		s = s.substr(short_body.length()).strip_edges()
+		for sep in ["，", "：", "；", ":"]:
+			if s.begins_with(sep):
+				s = s.substr(sep.length()).strip_edges()
+				break
+		return s
+	# 首击（first_strike）短行写「每回合第一次造成伤害的技能伤害 +X%」，detail 写「每回合自身首个伤害技能，伤害 +X%（同类相加）」
+	if s.begins_with("每回合自身首个伤害技能，"):
+		var p := s.find("（")
+		if p >= 0 and s.ends_with("）"):
+			return s.substr(p + 1, s.length() - p - 2)
+		return s
+	# 再释放（recast）短行已写「技能放完后 X% 概率再次释放」，detail 开头重述了同一句
+	var idx := s.find("免费再放")
+	if idx > 0:
+		return s.substr(idx)
+	return s
 
 
 # ---- T827（D460）：天衣随机词条展示辅助（只读；发行空壳自动返回安全默认值） ----

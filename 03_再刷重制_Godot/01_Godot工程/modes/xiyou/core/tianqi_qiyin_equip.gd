@@ -547,7 +547,7 @@ static func _run_melt(host, s: XState) -> void:
 		return
 	var r := melt(s, main, sub, slot, int(choices[c]))
 	if not r.ok:
-		await _say(host, str(n.get("fail_" + str(r.reason), n.fail_other)))
+		await _say(host, str(n.get("fail_" + str(r.reason), n.get("fail_melt", n.fail_other))))
 		return
 	await _say(host, str(n.melt_done) % [str(main.name), affix_line(mine[slot])])
 
@@ -579,7 +579,7 @@ static func _run_dismantle(host, s: XState) -> void:
 	var i: int = await _ask(host, str(n.dismantle_head) + _kept_tail(s), labels)
 	if i < 0 or i >= list.size():
 		return
-	var ok: int = await _ask(host, str(n.dismantle_confirm) % str(list[i].name), ["分解", "算了"])
+	var ok: int = await _ask(host, str(n.dismantle_confirm) % str(list[i].name), ["分解", "取消"])
 	if ok != 0:
 		return
 	var v := dismantle(s, list[i])
@@ -601,6 +601,6 @@ static func _run_exchange(host, s: XState) -> void:
 		return
 	var r := exchange(s, kind, str(seals[j]), XTianqiQiyin._rng(s))
 	if not r.ok:
-		await _say(host, str(n.get("fail_" + str(r.reason), n.fail_other)))
+		await _say(host, str(n.get("fail_" + str(r.reason), n.get("fail_exchange", n.fail_other))))
 		return
 	await _say(host, str(n.exchange_done) % XTianqiQiyin.sealed_label(r.item))

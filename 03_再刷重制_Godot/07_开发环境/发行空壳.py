@@ -83,8 +83,7 @@ MIXED_STR = {
     'modes/xiyou/core/power_books.gd': (4, '号卷说法都是 XTianqiTrumpet.on() 的真分支，空壳恒 false'),
     'modes/xiyou/ui/power_forget.gd': (8, '号卷／封卷说法都是 tq＝XTianqiTrumpet.on() 的真分支，空壳恒 false'),
     'modes/xiyou/ui/skin/skin_alien_workshop.gd': (3, 'T892：异化核刻印确认弹窗，仅天启篇新皮肤异化工坊进入，发行里新皮肤与异化核均关'),
-    'modes/xiyou/ui/alien_workshop.gd': (24, 'T772 吸取六条在 _absorb_section／_absorb（XTianqiWeaponAbsorb.on 才调，空壳恒 false）和 _reforge 里吸取来的条的确认，R1 新增「七印原生，不能重铸」在 _reforge_section（XTianqiReforge.on 才调）；215 在 tq_on 分支（空本线怪池）、264／266 确认取核在 confirming_core、450 本线异化图鉴在 XTianqiAlienCodex.on 才调；216、265 在 confirming_core（只由天启篇取核钮置真）、379/381 在 _core_section（tq_on 才调）、'
-        '399～422 在 _reforge_section（XTianqiReforge.on 才调），434/442 是该节按钮回调的报错；XTianqiAlienGear／XTianqiReforge 空壳恒 false'),
+    'modes/xiyou/ui/alien_workshop.gd': (17, 'T892 返修：alien_workshop 启封分支（异化核刻印、装备重铸、武器词条吸取、确认取核），均在 XTianqiAlienGear／XTianqiReforge／XTianqiWeaponAbsorb.on 守卫内，发行空壳恒 false'),
     'modes/xiyou/ui/skin/ui_skin.gd': (1, '工坊菜单「异化工坊」说明，只在新界面菜单显示，发行恒关（XUiSkin.on false）'),
     'modes/xiyou/ui/save_scene.gd': (1, '「天启之路」行在 save_line(d) 非空时，XTianqiLook.line_of_save 空壳给 ""'),
     'modes/xiyou/ui/skin/skin_save_page.gd': (1, 'T_LINE 只在天启篇存档行用；新界面发行恒关（XUiSkin.on false）'),

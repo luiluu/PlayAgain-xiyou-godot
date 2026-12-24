@@ -319,7 +319,7 @@ func _item_list(b: XBattleScene, a: XActor) -> void:
 	_check("item_row_count", i >= 0, lw.entries.map(func(e): return e.get("skin_costs")))
 	if i >= 0:
 		lw.select(i)
-		_check("item_foot", lw.foot_text().ends_with("剩 ×%d" % (n - 1)), lw.foot_text())
+		_check("item_foot", lw.foot_text().ends_with("用后剩 ×%d" % (n - 1)), lw.foot_text())
 	await _shot("battle_2a_item_list")
 	await _press("ui_cancel")
 	await _frames(3)

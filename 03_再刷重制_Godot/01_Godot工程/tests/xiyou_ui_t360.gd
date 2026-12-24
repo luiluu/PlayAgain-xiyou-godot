@@ -104,7 +104,7 @@ func _stats_off() -> void:
 
 
 func _reason_basic() -> void:
-	_check("reason_fallback_new", XSkinBattle.reason(null, null, {}, false) == "当前条件不满足")
+	_check("reason_fallback_new", XSkinBattle.reason(null, null, {}, false) == "条件不足")
 	for t in [XSkinBattle.T_REASON_SILENCED, XSkinBattle.T_REASON_SILENCE_USED, XSkinBattle.T_REASON_QIYIN_SILENT, XSkinBattle.T_REASON_QIYIN_EXAM,
 			XSkinBattle.T_REASON_WTYPE, XSkinBattle.T_REASON_ITEM_OCCASION, XSkinBattle.T_REASON_ITEM_EMPTY, XSkinBattle.T_REASON_FALLBACK]:
 		_check("reason_short_%s" % t, t.length() <= 14 and not t.contains("！") and not t.ends_with("。"), t.length())
@@ -164,7 +164,7 @@ func _reason_logic() -> void:
 	_check("silence_usable_first", lg.can_use(a, sil))
 	XTianqiQiyinEffects._unit(lg, a).silence_used = 99
 	_check("silence_used_up", XSkinBattle.qiyin_reason(lg, a, sil) == "本场次数已用完", XSkinBattle.qiyin_reason(lg, a, sil))
-	_check("silence_not_worn_fallback", XSkinBattle.qiyin_reason(lg, b, sil) == "当前条件不满足", XSkinBattle.qiyin_reason(lg, b, sil))
+	_check("silence_not_worn_fallback", XSkinBattle.qiyin_reason(lg, b, sil) == "条件不足", XSkinBattle.qiyin_reason(lg, b, sil))
 	_check("silence_not_rule_text", not XSkinBattle.qiyin_reason(lg, a, sil).contains("七印"))
 	# 七印祭坛规则：寂静／限时
 	var sk := {"id": 99999, "occasion": 0}

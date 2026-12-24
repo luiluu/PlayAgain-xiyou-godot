@@ -142,7 +142,7 @@ func _tabs_and_title() -> void:
 	_full_state()
 	var ws := await _open()
 	var names: Array = ws.skin_tabs.map(func(x): return str(x[0]))
-	check("tabs_five", names.size() == 5 and names[0] == "异化装备" and names[1].begins_with("异化核") and names[2] == "装备重铸" and names[3] == "武器词条吸取" and names[4].begins_with("本线异化图鉴"), names)
+	check("tabs_five", names.size() == 5 and names[0] == "异化装备" and names[1].begins_with("异化核") and names[2] == "装备重铸" and names[3] == "武器词条吸取" and names[4].begins_with("异化图鉴"), names)
 	var head: Node = _all(ws, func(c): return c.name == "SkinHeader").front()
 	var title: Label = _all(head, func(c): return c is Label and c.text == "异化工坊").front()
 	check("title_white", title.label_settings.font_color == XUiSkin.TEXT, title.label_settings.font_color)
@@ -155,7 +155,7 @@ func _dismantle_dialog() -> void:
 	var s := _full_state()
 	var ws := await _open()
 	var n0 := s.gear.filter(func(e): return XTianqiAlienGear.is_tq(e)).size()
-	var dis := _btn(ws, func(b): return b.text.begins_with("分解为"))
+	var dis := _btn(ws, func(b): return b.text.begins_with("分解（"))
 	dis.pressed.emit()
 	await frames(4)
 	var dlg := ws.skin_dialog()
@@ -170,7 +170,7 @@ func _dismantle_dialog() -> void:
 	check("dismantle_cancel", ws.skin_dialog() == null and not ws.confirming and s.gear.filter(func(e): return XTianqiAlienGear.is_tq(e)).size() == n0)
 	check("cancel_not_close_page", is_instance_valid(ws) and ws.is_inside_tree())
 	# 再按一次，光标挪到「分解」确定
-	dis = _btn(ws, func(b): return b.text.begins_with("分解为"))
+	dis = _btn(ws, func(b): return b.text.begins_with("分解（"))
 	dis.pressed.emit()
 	await frames(4)
 	await _key("ui_left")
@@ -185,7 +185,7 @@ func _reroll_dialog() -> void:
 	var s := _full_state()
 	var ws := await _open()
 	var stones := s.item_count(XAlienation.stone_id())
-	var rr := _btn(ws, func(b): return b.text.begins_with("使用1颗异化石重抽"))
+	var rr := _btn(ws, func(b): return b.text.begins_with("重抽（"))
 	rr.pressed.emit()
 	await frames(3)
 	var dlg := ws.skin_dialog()
@@ -193,7 +193,7 @@ func _reroll_dialog() -> void:
 	dlg.activate(1)   # 取消
 	await frames(3)
 	check("reroll_cancel_kept", ws.skin_dialog() == null and s.item_count(XAlienation.stone_id()) == stones and XAlienation.ledger(s).pending == null)
-	rr = _btn(ws, func(b): return b.text.begins_with("使用1颗异化石重抽"))
+	rr = _btn(ws, func(b): return b.text.begins_with("重抽（"))
 	rr.pressed.emit()
 	await frames(3)
 	ws.skin_dialog().activate(0)
@@ -219,7 +219,7 @@ func _core_dialog_and_purify() -> void:
 	dlg.cancelled.emit()
 	await frames(3)
 	check("core_cancel", ws.skin_dialog() == null and not ws.confirming_core)
-	var pu := _btn(ws, func(b): return b.text.begins_with("使用1颗异化石净化"))
+	var pu := _btn(ws, func(b): return b.text.begins_with("净化（"))
 	pu.pressed.emit()
 	await frames(3)
 	dlg = ws.skin_dialog()
@@ -236,12 +236,12 @@ func _empty_list() -> void:
 	var ws := await _open()
 	var lst: Node = _all(ws, func(c): return c.name == "SkinList").front()
 	var em: Array = _all(lst, func(c): return c.name == "SkinEmpty")
-	check("empty_label", em.size() == 1 and (em[0] as Label).text == "尚未获得异化装备。", em.map(func(l): return l.text))
+	check("empty_label", em.size() == 1 and (em[0] as Label).text == "暂无异化装备", em.map(func(l): return l.text))
 	if not em.is_empty():
 		var ls: LabelSettings = (em[0] as Label).label_settings
 		check("empty_style", ls.font_color == XUiSkin.TEXT_3 and ls.font_size == XUiSkin.fs(19) and (em[0] as Label).horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER)
 	var dp: Node = _all(ws, func(c): return c.name == "SkinDetail").front()
-	check("empty_guide_kept", not _all(dp, func(c): return c is Label and c.text == "如何获得异化装备").is_empty())
+	check("empty_guide_kept", not _all(dp, func(c): return c is Label and c.text == "获取方式").is_empty())
 	# 空的异化核页（没有核）：整块一句空状态
 	check("empty_core_tab", await _goto_tab(ws, "异化核"))
 	var ce: Array = _all(ws, func(c): return c.name == "SkinSectionEmpty")
@@ -262,7 +262,7 @@ func _core_tab() -> void:
 	check("core_list_rows", rows.size() == opts.size() and rows.size() >= 2, [rows.size(), opts.size()])
 	var cur: Array = rows.filter(func(b): return b.has_meta("current"))
 	check("core_list_current", cur.size() == 1 and cur[0].get_theme_stylebox("normal") is XSkinSelectStyle)
-	check("core_list_title", not _all(lst[0], func(c): return c is Label and c.text == "刻到哪件").is_empty())
+	check("core_list_title", not _all(lst[0], func(c): return c is Label and c.text == "刻印目标").is_empty())
 	check("core_focus_current", get_viewport().gui_get_focus_owner() == cur[0] if not cur.is_empty() else false)
 	# 点另一件：选中跟过去
 	var other: Button = rows.filter(func(b): return b.text == str(plain.name))[0]
@@ -270,13 +270,13 @@ func _core_tab() -> void:
 	await frames(4)
 	check("core_pick", str(ws.cfg_vals.get("engrave")) == str(plain.instanceId))
 	var dp: Node = _all(ws, func(c): return c.name == "SkinDetail").front()
-	check("core_card_engrave", _btn(dp, func(b): return b.text == "刻上（1颗异化石）") != null)
+	check("core_card_engrave", _btn(dp, func(b): return b.text == "刻印（异化石 1）") != null)
 	# 刻到已有词条的那件：先弹确认
 	var alien: Dictionary = s.gear.filter(func(e): return XTianqiAlienGear.is_tq(e) and not XAlienation.mark(e).is_empty())[0]
 	if check("engrave_alien_listed", _all(ws, func(c): return c is Button and c.text == str(alien.name)).size() > 0):
 		ws.set_value("engrave", str(alien.instanceId))
 		await frames(4)
-		_btn(ws, func(b): return b.text == "刻上（1颗异化石）").pressed.emit()
+		_btn(ws, func(b): return b.text == "刻印（异化石 1）").pressed.emit()
 		await frames(3)
 		var dlg := ws.skin_dialog()
 		check("engrave_replace_dialog", dlg != null and dlg.danger and dlg.title.contains(str(alien.name)), [dlg.title] if dlg else null)
@@ -286,7 +286,7 @@ func _core_tab() -> void:
 	# 刻到没词条的：直接刻
 	ws.set_value("engrave", str(plain.instanceId))
 	await frames(4)
-	_btn(ws, func(b): return b.text == "刻上（1颗异化石）").pressed.emit()
+	_btn(ws, func(b): return b.text == "刻印（异化石 1）").pressed.emit()
 	await frames(4)
 	check("engrave_plain_direct", ws.skin_dialog() == null and XTianqiAlienGear.cores(s).is_empty() and str(XTianqiAlienGear.tq(plain).get("level", "")) == "shigu")
 	ws.queue_free()
@@ -302,7 +302,7 @@ func _reforge_tab() -> void:
 	check("reforge_list_rows", rows.size() == XTianqiReforge.targets(s).size() and rows.size() >= 1, rows.size())
 	var dp: Node = _all(ws, func(c): return c.name == "SkinDetail").front()
 	var g0 := s.gold
-	var rf := _btn(dp, func(b): return b.text.begins_with("重铸第1条"))
+	var rf := _btn(dp, func(b): return b.text.begins_with("重铸（"))
 	check("reforge_card_btn", rf != null)
 	if rf != null:
 		rf.pressed.emit()
@@ -332,8 +332,15 @@ func _screen_texts(ws: XAlienWorkshop) -> Dictionary:
 
 
 func _found(text: String, seen: Dictionary) -> bool:
-	if seen.has(text) or text == "返回":   # 「返回」框换成左上「‹」（T361）
+	var st := XStatText.show(text)
+	if seen.has(text) or seen.has(st) or text == "返回":   # 「返回」框换成左上「‹」（T361）
 		return true
+	if text.contains("："):   # D515 两列行：左名目与右值分两个 Label（无冒号）
+		var pos := text.find("：")
+		var k := text.substr(0, pos)
+		var v := XStatText.show(text.substr(pos + 1))
+		if seen.has(k) and (seen.has(v) or seen.has(text.substr(pos + 1))):
+			return true
 	if text.begins_with("确认") and text.length() > 2:   # 确认框标题／钮：弹窗里写成「分解 X？」「分解」
 		var rest := text.substr(2)
 		for k in seen:
@@ -351,7 +358,7 @@ func _parity() -> void:
 	for mode in ["plain", "dismantle", "core"]:
 		var ws := await _open()
 		if mode == "dismantle":
-			_btn(ws, func(b): return b.text.begins_with("分解为")).pressed.emit()
+			_btn(ws, func(b): return b.text.begins_with("分解（")).pressed.emit()
 			await frames(4)
 		elif mode == "core":
 			_btn(ws, func(b): return b.text == "取核").pressed.emit()
@@ -399,12 +406,12 @@ func _rollback() -> void:
 	var head: Node = _all(ws, func(c): return c.name == "SkinHeader").front()
 	var title: Label = _all(head, func(c): return c is Label and c.text == "异化工坊").front()
 	check("rb_title_gold", title.label_settings.font_color == XUiSkin.GOLD)
-	_btn(ws, func(b): return b.text.begins_with("分解为")).pressed.emit()
+	_btn(ws, func(b): return b.text.begins_with("分解（")).pressed.emit()
 	await frames(4)
 	check("rb_inline_confirm", ws.skin_dialog() == null and _btn(ws.root, func(b): return b.text == "确认分解") != null)
 	ws._cancel_confirm()
 	await frames(3)
-	_btn(ws, func(b): return b.text.begins_with("使用1颗异化石重抽")).pressed.emit()
+	_btn(ws, func(b): return b.text.begins_with("重抽（")).pressed.emit()
 	await frames(4)
 	check("rb_reroll_direct", ws.skin_dialog() == null and XAlienation.ledger(XState.current).pending != null)
 	ws.queue_free()
@@ -423,7 +430,7 @@ func _skin_off() -> void:
 	XUiSkin.ENABLED = false
 	var ws := await _open()
 	check("off_old", not ws.skin and ws.skin_dialog() == null and _all(ws, func(c): return c is PanelContainer and c.get_theme_stylebox("panel") is XAlienWorkshop.PaneFrame).size() > 0)
-	var dis := _btn(ws, func(b): return b.text.begins_with("分解为"))
+	var dis := _btn(ws, func(b): return b.text.begins_with("分解（"))
 	dis.pressed.emit()
 	await frames(4)
 	check("off_inline_confirm", ws.skin_dialog() == null and _btn(ws, func(b): return b.text == "确认分解") != null)

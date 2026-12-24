@@ -185,13 +185,13 @@ func _rows() -> void:
 	check("rows_states", rows.map(func(r): return int(r.state)) == [2, 1, 1, 0, 0, 0, 0], rows.map(func(r): return r.state))
 	check("rows_same_as_menu", rows.map(func(r): return int(r.state)) == XSkinMainMenu.seal_states(s))
 	check("rows_seal_names", str(rows[0].seal) == str(XTianqiQiyin.seal_info("bai").seal) and str(rows[0].place) == str(XTianqiQiyin.seal_info("bai").name))
-	check("rows_cond_floor", rows[0].cond == "打过第 31 层开启" and rows[2].cond == "打过第 32 层开启" and rows[3].cond == "打过第 33 层开启", rows.map(func(r): return r.cond))
-	check("rows_cond_mo", rows[6].cond == "前六印的首领都打过后开启", rows[6].cond)
+	check("rows_cond_floor", rows[0].cond == "击破第 31 层开启" and rows[2].cond == "击破第 32 层开启" and rows[3].cond == "击破第 33 层开启", rows.map(func(r): return r.cond))
+	check("rows_cond_mo", rows[6].cond == "击败前六印首领后开启", rows[6].cond)
 	check("rows_restless", rows[1].restless and not rows[0].restless)
 	check("rows_sealed_counts", int(rows[2].set) == 2 and int(rows[2].weapon) == 1 and int(rows[0].set) == 0, [rows[2].set, rows[2].weapon])
 	check("sealed_lines", XTianqiSkinAltar.sealed_lines(rows[2]) == [["封存套装件", 2], ["封存毕业武器", 1]] and XTianqiSkinAltar.sealed_lines(rows[0]).is_empty())
 	var lines := XTianqiSkinAltar._card_lines(rows[1])
-	check("card_lines", lines[0][0] == XTianqiSkinAltar.STATE_TEXT[1] and lines[1][0] == "打过第 31 层开启" and lines[2][0] == "躁动中", lines.map(func(l): return l[0]))
+	check("card_lines", lines[0][0] == XTianqiSkinAltar.STATE_TEXT[1] and lines[1][0] == "击破第 31 层开启" and lines[2][0] == "躁动中", lines.map(func(l): return l[0]))
 	check("state_texts", XTianqiSkinAltar.STATE_TEXT == (["· 未开启", "◇ 可揭开", "◆ 已揭开"] if XUiSkin.COMFORT_V2 else ["未开启", "可揭开", "已揭开"]))
 
 

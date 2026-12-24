@@ -357,7 +357,7 @@ static func choose_and_run(host, s: XState, preset := "") -> int:
 	await say(host, "enter", [info.name, "%s——%s" % [info.rule_name, info.rule_text]])
 	var direct := false
 	if XTianqiQiyinDrop.direct_allowed(progress(s).drop, key):
-		var m: int = await ask(host, "mode", ["打满三场", "直取（只打首领，没有前两场的印屑）", "返回"])
+		var m: int = await ask(host, "mode", ["三场全战", "直取（仅战首领，无前两场印屑）", "返回"])
 		if m < 0 or m == 2:
 			return -1
 		direct = m == 1
@@ -383,16 +383,16 @@ static func _ask_offering(host, s: XState, key: String):
 	if can_shards:
 		opts.append("献 %d 个印屑，指定第一件的部位" % cost)
 	if not weapons.is_empty():
-		opts.append("献一把本印毕业武器（本次毕业武器概率翻倍、必为同类型武器）")
+		opts.append("献祭本印毕业武器（本次毕业武器概率 ×2，必为同类型）")
 	elif kept != "":
-		opts.append("献一把本印毕业武器（没有能献的）")
+		opts.append("献祭本印毕业武器（无可献祭）")
 	opts.append("返回")
 	var i: int = await ask(host, "offer_head", opts, [shards(s)])
 	if i == 0:
 		return {}
 	if i < 0 or i >= opts.size() - 1:
 		return null
-	if str(opts[i]).begins_with("献一把"):
+	if str(opts[i]).begins_with("献祭"):
 		if weapons.is_empty():
 			await host.show_text("", 0, [kept])
 			return null

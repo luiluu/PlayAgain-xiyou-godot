@@ -379,7 +379,7 @@ func _forge_menu() -> void:
 	var h4 := FakeHost.new()
 	h4.answers = [0]
 	await XTianqiQiyinEquip.run_forge(h4, s)
-	_check("forge_melt_none", _has(h4, "没有能熔的"))
+	_check("forge_melt_none", _has(h4, "无可熔装备"))
 
 
 # ---- 六、献武器 ----

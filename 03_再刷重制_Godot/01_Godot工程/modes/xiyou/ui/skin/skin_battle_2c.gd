@@ -1346,7 +1346,7 @@ class GameOverView extends Control:
 				XSkin2C._text(c, cx - 400.0, 502.0, str(summary[1]), XUiSkin.fs(15), Color(XUiSkin.TEXT_3, a), HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 		var touch := XSkinKeyHints.touch_mode()
 		var fs := XUiSkin.fs(15)
-		var key := "轻触" if touch else "任意键"
+		var key := "轻触" if touch else "确定"
 		var desc := "返回标题"
 		var kw := XSkin2C._tw(key, fs) + (0.0 if touch else 16.0)
 		var w := kw + 8.0 + XSkin2C._tw(desc, fs) + 28.0

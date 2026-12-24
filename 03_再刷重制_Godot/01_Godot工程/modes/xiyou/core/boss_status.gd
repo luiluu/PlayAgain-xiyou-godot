@@ -197,7 +197,7 @@ static func entries(b) -> Array:
 		rows.append({"id": id, "kind": panel_kind(state), "name": clean(state.name), "icon": int(state.get("iconIndex", 0)),
 			"stack": " · ".join(meta), "turns": duration(turns, state),
 			"remaining": float(turns) if counted and finite else INF,
-			"description": desc if desc != "" else "无说明"})
+			"description": desc if desc != "" else ("无说明" if XTianqi.active(XState.current) else "此状态没有文字说明。")})
 	for i in range(b.buffs.size()):
 		var level: int = b.buffs[i]
 		if level == 0 or i >= LABELS.size():

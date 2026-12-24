@@ -457,7 +457,7 @@ func _fill_card(slot: int) -> void:
 		var e := _label("空", "title", XUiSkin.fs(30), XUiSkin.TEXT_3)
 		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(_at(e, Vector2(0, 160), Vector2(w, 44)))
-		var tip := _label("新局将绑定这一格。\n开局后所有存档都会保存在此。", "body", XUiSkin.fs(17), XUiSkin.TEXT_2)
+		var tip := _label("新局绑定此存档位，\n进度均存于此。", "body", XUiSkin.fs(17), XUiSkin.TEXT_2)
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(_at(tip, Vector2(24, 280), Vector2(w - 48, 60)))
 		var pick := _button("选定", "TianqiPickSlot", true)
@@ -502,7 +502,7 @@ func _fill_card(slot: int) -> void:
 				nl.clip_text = true
 				card.add_child(_at(nl, Vector2(x, y + 60), Vector2(72, 24)))
 			y += 96.0
-	var warn := _label("这一格已有存档。选它开新局，第一次到达方桌大厅时会覆盖原存档。", "body", XUiSkin.fs(17), XUiSkin.DOWN)
+	var warn := _label("此位已有存档，首次抵达方桌大厅时覆盖。", "body", XUiSkin.fs(17), XUiSkin.DOWN)
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(_at(warn, Vector2(24, CARD_RECT.size.y - 24 - 52 - 16 - 54), Vector2(w - 48, 54)))
 	var bw := (w - 48 - 16) / 2.0

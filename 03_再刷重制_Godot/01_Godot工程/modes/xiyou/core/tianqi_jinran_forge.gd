@@ -11,7 +11,7 @@ const MAP := 132
 const EVENT_ID := 12
 const FACE := ["Package2", 1]
 const WHO := "炼器师"
-const SHOP := "看看法宝"
+const SHOP := "法宝商店"
 const LEAVE := "离开"
 
 
@@ -65,10 +65,10 @@ static func _can_replace(s: XState, a: XActor, slot: int, item: Dictionary) -> b
 static func check(s: XState, actor_id: int) -> Dictionary:
 	var r := row(actor_id)
 	if not XTianqiJinran.on(s) or r.is_empty() or not s.party.has(actor_id):
-		return {"error": "现在不能升阶"}
+		return {"error": "不可升阶"}
 	var it = XTianqiJinran._bound_source(s, actor_id)
 	if not it is Dictionary or int(it.get("base", 0)) != int(r.from):
-		return {"error": "没有可升阶的本命法宝"}
+		return {"error": "无可升阶的本命法宝"}
 	if XTianqiJinran.bound_item(s, actor_id) == null:
 		return {"error": "请先从仓库取出法宝"}
 	if XTianqi.cleared_floors(s) < int(r.floor):
@@ -80,7 +80,7 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 		return {"error": "%d 级以后再来" % level}
 	var slot := a.equips.find_custom(func(e): return is_same(e, it))
 	if slot >= 0 and not _can_replace(s, a, slot, template):
-		return {"error": "当前不能换下这件法宝"}
+		return {"error": "此法宝不可卸下"}
 	if XTianqiJinran.material_id() <= 0 or XTianqiJinran.material_count(s) < int(r.cost):
 		return {"error": "异源不足（需 %d）" % int(r.cost)}
 	return {}

@@ -836,14 +836,14 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		var ef_lj := daofa_effect("lianji")
 		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
 		var hits := int(ef_lj.get("extra_hits", 1))
-		line = XTianqiAttackLine.lianji_text(a) if XTianqiAttackLine.LIANJI else "普攻 %d%% 几率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 几率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
+		line = XTianqiAttackLine.lianji_text(a) if XTianqiAttackLine.LIANJI else "普攻 %d%% 概率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 概率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
 	elif tag == "daofa:fenshen":
 		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
 		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
 	elif tag == "daofa:lingtai":
 		var p := daofa_effective_pct(a, "lingtai", int(daofa_effect("lingtai").get("keep_tp_pct", 30)))
 		var cap := int(daofa_effect("lingtai").get("tp_cap", 50))
-		line = "战后保留 %d%% 能量带入下一场（上限 %d）" % [p, cap]
+		line = "战后保留 %d%% TP（上限 %d）" % [p, cap]
 	elif tag.begins_with("daofa:benming:"):
 		var p := daofa_effective_pct(a, "benming", int(daofa_effect("benming").get("skill_add_pct", 10)))
 		line = "装备指定武器时技能伤害 +%d%%" % p

@@ -20,10 +20,10 @@ const T_MIN_ONE := XActorWarehouse.LAST_ACTOR_TEXT   # 「队伍最少保留一�
 const T_OFF := "停用"
 ## 替补经验（T294）：战斗经验只发队伍里的人（battle_logic.gd 发奖励段：state.members()），仓库角色不拿；
 ## 队伍里出战位（天启篇含助力位）拿满，其余后备按 System「后备成员获得经验」optExtraExp（开＝拿满、关＝0）
-const T_EXP_DEPOSIT := "在仓库中不会获得战斗经验。"
-const T_EXP_WITHDRAW_ON := "未出战也可获得全额战斗经验。"
-const T_EXP_WITHDRAW_OFF := "未出战不会获得战斗经验；编入出战位才能获得。"
-const T_EXP_WITHDRAW_OFF_HELPER := "未出战不会获得战斗经验；编入出战位或助力位才能获得。"
+const T_EXP_DEPOSIT := "仓库内无战斗经验"
+const T_EXP_WITHDRAW_ON := "待命亦得全额经验"
+const T_EXP_WITHDRAW_OFF := "仅出战获得经验"
+const T_EXP_WITHDRAW_OFF_HELPER := "仅出战（或助力）获得经验"
 
 var scene: XActorWarehouseScene
 var inner_tabs: XSkinInnerTabs
@@ -143,20 +143,20 @@ func card_data() -> Dictionary:
 	var disabled := false
 	head = verb + "后"   # 「存入后」「取出后」，同按钮（小A文字审）
 	if not XActorWarehouse.enabled(id):
-		rows.append({"text": "该角色已停用，无法存取。", "color": XUiSkin.DOWN})
+		rows.append({"text": "角色已停用", "color": XUiSkin.DOWN})
 		disabled = true
 	elif sc.deposit_mode():
 		if s.party.size() <= 1:
-			rows.append({"text": "队伍只剩最后一人，无法存入。", "color": XUiSkin.DOWN})
+			rows.append({"text": "队伍至少 1 人", "color": XUiSkin.DOWN})
 			disabled = true
 		else:
-			rows.append({"text": "暂离队伍；等级、技能、装备都会保留，随时可取出。", "color": XUiSkin.TEXT})
+			rows.append({"text": "暂离队伍，等级、技能、装备保留", "color": XUiSkin.TEXT})
 			if s.battle_slots.has(id):
-				rows.append({"text": "当前在出战栏中：存入后将按队伍前 5 人重排出战位。", "color": XUiSkin.TEXT})
+				rows.append({"text": "出战中：存入后按队伍前 5 人补位", "color": XUiSkin.TEXT})
 		rows.append({"text": T_EXP_DEPOSIT, "color": XUiSkin.TEXT})
 		rows.append({"text": T_MIN_ONE, "color": XUiSkin.TEXT_2})
 	else:
-		rows.append({"text": "回到队伍末尾，暂不出战；需出战请到「整队」编入。", "color": XUiSkin.TEXT})
+		rows.append({"text": "归入队尾，待命。出战请至「整队」", "color": XUiSkin.TEXT})
 		rows.append({"text": exp_note_withdraw(s), "color": XUiSkin.TEXT})
 	return {"icon": null, "title": a.display_name(), "subtitle": "Lv %s%s" % [XMenu._group(a.level), " · " + cls if cls != "" else ""],
 		"sections": [{"title": "", "lines": lines}, {"title": head, "rows": rows}],

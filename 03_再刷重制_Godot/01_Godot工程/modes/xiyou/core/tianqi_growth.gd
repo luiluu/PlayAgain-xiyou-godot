@@ -379,4 +379,4 @@ static func crown_hint(s: XState = null) -> String:
 		s = XState.current
 	if not CROWN_FLOOR or s == null or not XTianqi.active(s) or data().is_empty():
 		return ""
-	return "仅最高层向下 %d 层内及终局副本获胜成长" % crown_window()  # 打头的 ※ 由 XDemonCrown.describe 拼
+	return "仅最高层往下 %d 层内、高难与终局副本获胜时成长" % crown_window()  # 打头的 ※ 由 XDemonCrown.describe 拼

@@ -323,8 +323,8 @@ func _pure() -> void:
 	XSkinList.T366_V1 = true
 	check("r19_row_on", XSkinMainMenu.row_item() == 72.0)
 	# T367 P3：净化确认正文补两句
-	var spec := XSkinAlienWorkshop.ask_spec("使用1颗异化石净化", "测试装备")
-	check("t367_purify_body", str(spec.get("body", "")).contains("会用掉 1 颗异化石") and str(spec.body).contains("装备保留"), spec)
+	var spec := XSkinAlienWorkshop.ask_spec("净化（异化石 1）", "测试装备")
+	check("t367_purify_body", str(spec.get("body", "")).contains("耗异化石 1") and str(spec.body).contains("保留装备"), spec)
 	XSkinList.T366_V1 = not old
 
 

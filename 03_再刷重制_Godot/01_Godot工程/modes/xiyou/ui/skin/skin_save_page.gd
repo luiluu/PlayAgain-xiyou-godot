@@ -281,10 +281,10 @@ func confirm_data() -> Dictionary:
 			return {"title": "读取这份存档？", "body": "从%s继续游戏" % what, "buttons": ["读取", "取消"]}
 		"save":
 			if sc.seal_failed(sc.slot()):   # 校验失败的旧文件写盘时会改名留着（XSaveSeal.quarantine_if_failed），不是找不回来
-				return {"title": "覆盖这份存档？", "body": "存入%s；原校验失败文件将改名保留" % what, "buttons": ["覆盖", "取消"], "danger": true}
+				return {"title": "覆盖这份存档？", "body": "存入%s；损坏的旧档另存备份" % what, "buttons": ["覆盖", "取消"], "danger": true}
 			return {"title": "覆盖这份存档？", "body": "覆盖%s？原存档不可恢复" % what, "buttons": ["覆盖", "取消"], "danger": true}
 	if sc.seal_failed(sc.slot()):   # 校验失败的档删除时同样改名留着（XSave.remove → XSaveSeal.quarantine_if_failed），不是找不回来（小A核 P2-1）
-		return {"title": "删除这份存档？", "body": "清空%s；原校验失败文件将改名保留" % what, "buttons": ["删除", "取消"], "danger": true}
+		return {"title": "删除这份存档？", "body": "清空%s；损坏的旧档另存备份" % what, "buttons": ["删除", "取消"], "danger": true}
 	return {"title": "删除这份存档？", "body": "删除%s？不可恢复" % what, "buttons": ["删除", "取消"], "danger": true}
 
 

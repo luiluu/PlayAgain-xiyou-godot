@@ -121,7 +121,7 @@ static func option_buttons(sel: Dictionary, pick: Callable) -> Array:
 	return out
 
 
-## D515 风格的一行：左边两字名目（次要灰，固定宽），右边值（无冒号）
+## D515 风格的一行：左边两字名目（次要灰，固定宽），右边值（无冒号，调 T888 XStatText 上色）
 static func kv_row(label: String, value: String, color: Color, label_w := 0.0) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
@@ -139,12 +139,12 @@ static func kv_row(label: String, value: String, color: Color, label_w := 0.0) -
 	k.custom_minimum_size.x = label_w if label_w > 0.0 else float(XUiSkin.fs(44))
 	k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	k.mouse_filter = Control.MOUSE_FILTER_PASS
-	var v := Label.new()
-	v.text = value
+	var v := XStatLabel.new()
+	v.text = XStatText.show(value)
 	var vls := LabelSettings.new()
 	vls.font = XUiSkin.font("body")
 	vls.font_size = XUiSkin.fs(XUiSkin.FS_AUX_MAX)
-	vls.font_color = color
+	vls.font_color = v.setup(XStatText.tint(label, color))
 	vls.outline_size = XUiSkin.outline_size()
 	vls.outline_color = XUiSkin.outline_color()
 	vls.line_spacing = 4

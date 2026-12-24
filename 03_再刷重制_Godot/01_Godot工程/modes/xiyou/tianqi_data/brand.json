@@ -150,7 +150,7 @@
   "branch_pct": 3,
   "branches": [
    {"realm": "不染", "list": [
-    {"key": "dichen", "name": "涤尘", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "turn_end_cleanse", "owner": "brand_branch", "effect": {"chance_pct": 15, "count": 1}, "link": "回合末 15% 概率自驱 1 减益"},
+    {"key": "dichen", "name": "涤尘", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "turn_end_cleanse", "owner": "brand_branch", "effect": {"chance_pct": 15, "count": 1}, "link": "回合末 15% 概率解除自身 1 个减益"},
     {"key": "qingxin", "name": "清心", "params": ["mmp", "mdf"], "pool_group": "utility", "pool": "utility", "target": "daofa_choices", "owner": "brand_branch", "effect": {"choices": 5}, "link": "悟道法候选增至 5 项", "src": "D129 去攻：魔攻换魔防"},
     {"key": "yingyuan", "name": "映元", "params": ["agi", "luk"], "pool_group": "utility", "pool": "utility", "target": "weak_hit_mp", "owner": "brand_branch", "effect": {"mmp_pct": 3}, "link": "命中本层弱点时回复最大魔法 3%（每次行动限 1 次）", "src": "D129 去攻：物攻魔攻换敏捷幸运"}]},
    {"realm": "铸骨", "list": [
@@ -159,11 +159,11 @@
     {"key": "suihuo", "name": "髓火", "params": ["mmp", "mdf"], "pool_group": "amplify", "pool": "amplify_race", "target": "race_blessing", "owner": "brand_branch", "effect": {"rank_plus": 1, "max_rank": 7}, "link": "种族祝福按高一阶算", "src": "D129 去攻：魔攻换魔防"}]},
    {"realm": "砥柱", "list": [
     {"key": "buyi", "name": "不移", "params": ["def", "mdf"], "pool_group": "taken", "pool": "taken_realm", "target": "taken", "owner": "brand_branch", "effect": {"taken": -8, "cond": "guard_or_taunt"}, "link": "掩护、嘲讽期间承伤 −8%"},
-    {"key": "huilan", "name": "回澜", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "heal_shield_out", "owner": "brand_branch", "effect": {"out_pct": 6}, "link": "自己给出的治疗、护盾 +6%", "src": "D129 去攻：魔攻换生命"},
+    {"key": "huilan", "name": "回澜", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "heal_shield_out", "owner": "brand_branch", "effect": {"out_pct": 6}, "link": "施放的治疗、护盾 +6%", "src": "D129 去攻：魔攻换生命"},
     {"key": "jisha", "name": "积沙", "params": ["agi", "mmp"], "pool_group": "utility", "pool": "utility", "target": "skill_cost", "owner": "brand_branch", "effect": {"cost_pct": -6}, "link": "技能消耗 −6%"}]},
    {"realm": "真形", "list": [
-    {"key": "dingxing", "name": "定形", "params": ["mhp", "mdf"], "pool_group": "taken", "pool": "taken_realm", "target": "taken", "owner": "brand_branch", "effect": {"taken": -6, "cond": "alien_huaxing_plus"}, "link": "受化形以上异化敌伤害 −6%"},
-    {"key": "zhaoxing", "name": "照形", "params": ["agi", "luk"], "pool_group": "amplify", "pool": "amplify_alien_affix", "target": "alien_affix", "owner": "brand_branch", "effect": {"amp_pct": 20, "exclude_finale": true}, "link": "自己身上异化词条的效果 +20%"},
+    {"key": "dingxing", "name": "定形", "params": ["mhp", "mdf"], "pool_group": "taken", "pool": "taken_realm", "target": "taken", "owner": "brand_branch", "effect": {"taken": -6, "cond": "alien_huaxing_plus"}, "link": "受化形级以上异化怪伤害 −6%"},
+    {"key": "zhaoxing", "name": "照形", "params": ["agi", "luk"], "pool_group": "amplify", "pool": "amplify_alien_affix", "target": "alien_affix", "owner": "brand_branch", "effect": {"amp_pct": 20, "exclude_finale": true}, "link": "自身异化词条效果 +20%"},
     {"key": "huaren", "name": "化刃", "params": [], "trade": true, "pool_group": "amplify", "pool": "amplify_orb", "target": "orb", "owner": "brand_branch", "effect": {"rank_plus": 1, "max_rank": 5}, "link": "镶的宝珠按高一阶算", "src": "D145 换伤支"}]},
    {"realm": "迎劫", "list": [
     {"key": "yingfeng", "name": "迎锋", "params": ["def", "mhp"], "pool_group": "taken", "pool": "taken_realm", "target": "taken", "owner": "brand_branch", "effect": {"taken": -6, "cond": "boss_apostle_horseman"}, "link": "对首领、使徒、骑士承伤 −6%"},
@@ -189,11 +189,11 @@
    "list": [
     {"key": "lianji", "name": "连击", "group": "atk", "pool": "extra_action", "provisional": true, "from_slot": 3, "effect": {"chance_pct": 25, "extra_hits": 1}, "desc": "普攻有概率追加一击（独立判定，不占多动次数）"},
     {"key": "fenshen", "name": "分神", "group": "def", "pool": "mech_block", "effect": {"per_battle": 1}, "desc": "每场 1 次，替身挡下 1 次敌方单体技能"},
-    {"key": "lingtai", "name": "灵台", "group": "func", "pool": "utility", "provisional": true, "effect": {"keep_tp_pct": 30, "tp_cap": 50}, "desc": "战后保留部分能量带入下一场（上限 50）"},
+    {"key": "lingtai", "name": "灵台", "group": "func", "pool": "utility", "provisional": true, "effect": {"keep_tp_pct": 30, "tp_cap": 50}, "desc": "战后保留部分 TP（上限 50）"},
     {"key": "benming", "name": "本命兵", "group": "atk", "pool": "skill_add", "spec": "weapon", "effect": {"skill_add_pct": 10}, "desc": "指定一类武器，装备该类武器时技能伤提高"},
     {"key": "linggen", "name": "灵根", "group": "atk", "pool": "elem_add", "spec": "element", "effect": {"elem_add_pct": 10}, "desc": "指定一系，本系伤害提高"},
-    {"key": "huichun", "name": "回春", "group": "sup", "pool": "heal_out", "effect": {"heal_out_pct": 10}, "desc": "自己给出的治疗效果提高"},
-    {"key": "jinshen", "name": "金身", "group": "def", "pool": "shield_in", "effect": {"shield_in_pct": 20}, "desc": "自己获得的护盾提高"},
+    {"key": "huichun", "name": "回春", "group": "sup", "pool": "heal_out", "effect": {"heal_out_pct": 10}, "desc": "施放的治疗效果提高"},
+    {"key": "jinshen", "name": "金身", "group": "def", "pool": "shield_in", "effect": {"shield_in_pct": 20}, "desc": "自身获得的护盾提高"},
     {"key": "pojia", "name": "破甲", "group": "atk", "pool": "def_debuff", "effect": {"def_drop_pct": 10, "turns": 2, "boss_half": true}, "desc": "攻击附带 2 回合降防（首领减半）"},
     {"key": "hufa", "name": "护法", "group": "def", "pool": "taken_realm", "provisional": true, "effect": {"taken_pct": -10, "guard_hp_below_pct": 30, "guard_per_battle": 1}, "desc": "常驻降低承伤，并每场 1 次替残血队友挡下单体伤害"}
    ]

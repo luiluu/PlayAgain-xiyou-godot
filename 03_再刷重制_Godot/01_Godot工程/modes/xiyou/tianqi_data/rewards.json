@@ -44,7 +44,7 @@
       "plague": {"name": "混子之盾（碎）",
         "full": {"taunt_turns": 1, "def_pct": 33, "dmg_dealt_pct": 22},
         "half": {"taunt_turns": 1, "def_pct": 16, "dmg_dealt_pct": 11},
-        "text": "开场嘲讽 %d 回合（敌人只打你），物防、魔防 +%d%%。代价：自己的伤害 −%d%%。",
+        "text": "开场嘲讽 %d 回合（敌人只打你），双抗 +%d%%。代价：自身伤害 −%d%%。",
         "desc": "盾碎了，混子还在。"}
     }
   },
