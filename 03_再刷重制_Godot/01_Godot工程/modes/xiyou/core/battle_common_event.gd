@@ -39,11 +39,16 @@ const TIANQI_FIRE_LEARNED := [7517, 7518]
 const START_EVENT := 1320
 
 
-static func reserve(logic, id: int, user = null) -> void:
+## giver：放招的人，只给烙印不合群认（T902）；user 才有的再释放等照旧只看 battle_ce_user
+static func reserve(logic, id: int, user = null, giver = null) -> void:
 	if XTianqiLedger.is_recast(logic):
 		return
 	if id > 0:
 		logic.set_meta("battle_ce", id)
+		if user != null or giver != null:
+			logic.set_meta("battle_ce_giver", user if user != null else giver)
+		elif logic.has_meta("battle_ce_giver"):
+			logic.remove_meta("battle_ce_giver")
 		# 预约它的行动者（ACTION COMMON EVENT 才有）；CE1327 再释放按它（O-149）
 		if user != null:
 			logic.set_meta("battle_ce_user", user)
@@ -53,15 +58,17 @@ static func reserve(logic, id: int, user = null) -> void:
 
 ## ActSeqPack1 actionCommonEvent：$gameTroop 事件运行中 → $gameTroop._interpreter.setupChild(list, 0)，否则预约。
 ## 参照 tests/fixtures/battle_common_event_child_oracle.json（mv_oracle/battle_common_event_child_probe.cjs）。
-static func run_or_reserve(logic, id: int) -> void:
+static func run_or_reserve(logic, id: int, giver = null) -> void:
 	if XTianqiLedger.is_recast(logic):
 		return
 	if logic._runner == null:
-		reserve(logic, id)
+		reserve(logic, id, null, giver)
 		return
 	var ce := XDB.rec("CommonEvents", id)
 	if not ce.is_empty():
 		logic._runner.setup_child(command_list(id, ce), id)
+		if giver != null:
+			logic._runner._child.giver = giver
 
 
 ## 公共事件实际要跑的指令表（天启篇收口见 TIANQI_SKIP_SHELL_LEARN；只返回副本，不改数据库）
@@ -181,6 +188,10 @@ static func take(logic) -> XBattleEventRunner:
 	if logic.has_meta("battle_ce_user"):
 		user = logic.get_meta("battle_ce_user")
 		logic.remove_meta("battle_ce_user")
+	var giver = null
+	if logic.has_meta("battle_ce_giver"):
+		giver = logic.get_meta("battle_ce_giver")
+		logic.remove_meta("battle_ce_giver")
 	logic.remove_meta("battle_ce")
 	var ce := XDB.rec("CommonEvents", id)
 	if ce.is_empty():
@@ -193,6 +204,7 @@ static func take(logic) -> XBattleEventRunner:
 	var r := XBattleEventRunner.new(logic, command_list(id, ce), logic._check.get("first"))
 	r.set_meta("page", -1)
 	r.set_meta("common_event", id)
+	r.giver = giver
 	if user != null:
 		r.set_meta("ce_user", user)
 	return r

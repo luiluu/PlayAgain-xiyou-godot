@@ -19,6 +19,7 @@ extends RefCounted
 ## | def_rate(角色, i) | 皮薄：过 25% 每多 3 点物防、魔防 −1%，100% 时 −25% | XActor.param_rate |
 ## | heal(角色, 量) | 虚不受补：过 40%、生命一半以上时受到的回复 ×0.5（各线削减之后乘） | XResourceContext._gain、BattleLogic._regenerate |
 ## | filter_group(logic, 施放者, 技能, 目标) | 不合群：过 55%，队友放的全体友方（scope 8）落不到身上 | BattleLogic.targets_for |
+## | filter_team(logic, 放招的人, 目标) | 不合群：动作脚本、公共事件点名全队给的好处（T902） | XActionSequence.make_team、XBattleEventRunner._team_give |
 ## | burn(logic, 角色) | 烧命：过 70%，每次出手前付当前生命 4%（扣不死、不算受到伤害） | BattleLogic.act |
 ## | blocks_revive／on_revive | 一条命：过 70% 一场只能被复活一次，过 85% 不能被复活；战斗外不拦 | XBattler.remove_state(1) |
 ## | start_turn(logic) | T073-d1 自己疯：回合开始掷、顺延的先发；保护（隔 2 回合、同回合最多 2 人、生 1／熟 3 回合不掷） | BattleLogic.start_turn 末尾 |
@@ -473,10 +474,31 @@ static func filter_group(logic, a, skill: Dictionary, list: Array) -> Array:
 		return list
 	match int(skill.get("scope", 0)):
 		8:
-			return list.filter(func(b): return b == a or not has_cost(b, "no_group", logic.state))
+			return _no_group(logic, a, list)
 		7:
 			return list.filter(func(b): return b == a or not blacked_out(logic, b))
 	return list
+
+
+## T902 不合群的另一半：不走 scope 8、由动作脚本或公共事件「点名全队」给的好处，也落不到过 55% 的人身上。
+## 动作脚本（XActionSequence.make_team）、公共事件（XBattleEventRunner._team_give）都从这里过，别在单个招上打补丁。
+## giver 是放招、用道具的人；没有放招的人（开场事件、敌群事件）、敌人放的都不管。好处才拦，减益、扣血照旧（调用方用 helps_state 等判）
+static var FILTER_TEAM := true
+
+
+static func filter_team(logic, giver, list: Array) -> Array:
+	if not FILTER_TEAM or logic == null or not giver is XActor or fight(logic).is_empty():
+		return list
+	return _no_group(logic, giver, list)
+
+
+static func _no_group(logic, giver, list: Array) -> Array:
+	return list.filter(func(b): return b == giver or not b is XActor or not has_cost(b, "no_group", logic.state))
+
+
+## 加（add）或解这个状态对受的人是不是好处：加增益、解减益算
+static func helps_state(id: int, add: bool) -> bool:
+	return (XBossStatus.panel_kind(XTianqiSkills.rec_state(id, XDB.rec("States", id))) != "Debuff") == add
 
 
 ## 烧命：每次出手（技能、物品；防御、被控跳过不算）前付当前生命的 hp_pct，向下取整、扣不死；直接改生命，不算受到伤害、不涨灼痕。返回给画面的记录（没扣为空）

@@ -2427,9 +2427,10 @@ static var CMD313_NO_EXTRA_REFRESH := true
 ## T774（奈叶进阶开场卡，仅西游档生效）：全队 313（如领域 CE2478／2479）进入 XActor.batch_begin／end，
 ## 且在开战阶段即打开 XActor._hold_on，复用技能表、特性表与卸装检查；false 回退。
 static var CMD313_BATCH := true
-func _change_actor_state(p: Array) -> void:
+## team：对象是全队时谁收得到（T902 烙印不合群由事件游标先过滤）
+func _change_actor_state(p: Array, team: Array = actors) -> void:
 	var id := int(p[1]) if int(p[0]) == 0 else int(state.variable(int(p[1])))
-	var targets: Array = actors.duplicate() if id == 0 else []
+	var targets: Array = team.duplicate() if id == 0 else []
 	if id > 0:
 		var a := state.actor(id)
 		if a != null:
