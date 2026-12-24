@@ -1857,9 +1857,9 @@ func _preview(a: XBattler, skill, targets: Array = []) -> void:
 ## 防御、物品、逃跑（OTB Escape Actor Window：总是列出，不能逃时灰显）；云裳的天衣指令（XYunshang.command_entries）；魔族再加「血契：开／关」。
 func _command_entries(a: XActor) -> Array:
 	var terms: Array = XDB.system().terms.commands
-	var atk := a.attack_skill()
+	var atk := XTianqiReid.command_attack(logic, a)
 	var grd := XDB.rec("Skills", XBattleLogic.GUARD_SKILL)
-	var opts := [{"text": a.attack_command_text(), "key": "attack", "enabled": logic.can_use(a, atk), "preview": atk}]
+	var opts := [{"text": XTianqiReid.command_text(a, atk), "key": "attack", "enabled": logic.can_use(a, atk), "preview": atk}]
 	var stypes: Array = XDB.system().skillTypes
 	var forced = XActorModules.battle_skill_types(a)  # 渡鸦／宿傩／饿狼 addSkillCommands 包装：固定几栏、照次序
 	if XTusu.bound_tusu(a):
@@ -2220,7 +2220,7 @@ func _command_for(a: XActor):
 			continue
 		match pick:
 			"attack":
-				var atk := a.attack_skill()  # YEP_WeaponUnleash commandAttack：attackSkillId
+				var atk := XTianqiReid.command_attack(logic, a)  # YEP_WeaponUnleash commandAttack：attackSkillId
 				var t = await _pick_target(atk, a, false)
 				if logic.auto:
 					return "auto"

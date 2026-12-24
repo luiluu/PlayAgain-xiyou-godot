@@ -48,6 +48,7 @@ const SECTIONS := {
 	"jinran": {"v": 1, "owner": "XTianqiJinran"},  # 法宝浸染（T597 J1）：bound 角色号→本命实例号、got 异源首胜键；T598 J2 进 WIRED，读档后 XTianqiJinran.after_load 补绑
 	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"
 	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
+	"reid": {"v": 1, "owner": "XTianqiReid"},  # T915 轮回者·里德：start＝起手道 0～5（人道起）
 	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
 	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇序号、drop_seq 掉落序号（不走外部账本；启封没有保底）
 	"yunshang": {"v": 1, "owner": "XYunshangOrders"},  # T903 启封云裳订单本地账本：订单、流水、进阶、不朽天丝与已领记录（不走外部账本）
@@ -57,7 +58,7 @@ const WIRED := [
 	"war", "famine", "plague", "death",
 	"famine_prologue", "summit", "weak_clear", "rewards",
 	"qiyin", "drop", "elements", "money", "trumpet", "skill_grow",
-	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "skill_affix", "crown", "yunshang",
+	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "reid", "skill_affix", "crown", "yunshang",
 ]
 ## 根上的散键（开局写一次或单值）：rules 规则版本、difficulty、lineup、line、draws／offer 抽角色、reincarnate、
 ## join_gifts 入队赠品已给过的角色号（XTianqi.on_join，T398；老档缺当空）
@@ -271,6 +272,8 @@ static func _fill(s: XState, name: String, d, made: bool) -> void:
 			XTianqiJinran.fill(d)
 		"fukong":
 			XTianqiFukong.fill(d)
+		"reid":
+			XTianqiReid.fill(d)
 		"skill_affix":
 			XTianqiSkillAffix.fill(d)
 		"crown":

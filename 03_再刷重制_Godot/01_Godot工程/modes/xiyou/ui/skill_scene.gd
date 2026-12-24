@@ -549,6 +549,11 @@ func use_skill() -> void:
 	if int(s.get("id", 0)) == XActor.AFFIX_ABSORB_SKILL:
 		open_absorb()  # installIntegratedV029Runtime 的 Scene_Skill.useItem 包装：不付消耗，打开专武·特效吸取
 		return
+	if int(s.get("id", 0)) == XTianqiReid.RESOLVE and XTianqiReid.own(actor()):  # T915：点「决心」换起手道，不付消耗
+		XTianqiReid.cycle_start(XState.current)
+		XSound.system(23)
+		_refresh()
+		return
 	var a := actor()
 	var members := XState.current.members()
 	var friend := _for_friend(s)

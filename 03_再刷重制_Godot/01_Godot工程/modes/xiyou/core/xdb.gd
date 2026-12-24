@@ -132,6 +132,7 @@ static func table(name: String) -> Variant:
 			XStateEffects.patch_states(_tables[name])  # 半步真仙效果 1666 从持有者自删（FIX_HALFSTEP_1666，T205 R1）
 		if name == "Plugins" and _tables[name] is Dictionary:
 			XGojo.patch_plugins(_tables[name])  # 五条悟的进阶行
+			XTianqiReid.patch_plugins(_tables[name])  # 轮回者·里德的进阶行（T915）
 			XTextFix.patch_actor_advance(_tables[name])
 		if name == "Armors" and _tables[name] is Array:
 			# H／U.describe 在 isDatabaseLoaded 里就地改四件成长装备原件的说明与成长行（installNativeHeartsteel／HubrisRuntime；
@@ -187,6 +188,10 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiSkills.new_rec(id, t)  # 天启篇技能重构补的招（表外号段，按底号复制）
 	if name == "Classes" and id >= t.size() and XTianqiFukong.has_class(id):
 		return XTianqiFukong.class_rec(id, t)  # 天启篇芙空／咩咩子职业（T647，表外 179／180，仅天启篇）
+	if name == "Classes" and XTianqiReid.has_class(id):
+		return XTianqiReid.class_rec(id, t)  # 天启篇轮回者·里德职业（T915，表外 181，仅天启篇）
+	if name == "Armors" and XTianqiReid.has_armor(id):
+		return XTianqiReid.armor_rec(t)  # 天启篇六道木剑（T915，8002，仅天启篇）
 	if name == "Skills" and id >= t.size() and XTianqiFukong.has_skill(id):
 		return XTianqiFukong.skill_rec(id, t)  # 天启篇芙空／咩咩子技能（T647，表外 11501～11559，仅天启篇）
 	if name == "States" and id >= t.size() and XTianqiFukong.has_state(id):
@@ -230,6 +235,8 @@ static func rec(name: String, id: int) -> Dictionary:
 	var out: Dictionary = t[id]
 	if name == "Actors" and XTianqiFukong.touches_actor(id):
 		out = XTianqiFukong.actor_rec(id, out)  # 天启篇芙空／咩咩子角色记录（T647，仅天启篇）
+	if name == "Actors" and XTianqiReid.touches_actor(id):
+		out = XTianqiReid.actor_rec(out)  # 天启篇轮回者·里德角色记录（T915，仅天启篇）
 	if name == "Items" and XTianqiOrbs.touches_item(id):
 		out = XTianqiOrbs.item_view(id, out)  # 天启篇宝珠新表：说明文字换新表数（T518）
 	if name == "Items" and XTianqiSlotSwap.touches_item(id):

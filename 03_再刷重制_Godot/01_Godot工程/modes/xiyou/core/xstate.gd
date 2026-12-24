@@ -458,6 +458,7 @@ func _add_actor(id: int, notice := Callable()) -> void:
 			return
 		inherit_difficulty(actor(id))
 		party.append(id)
+		XTianqiReid.on_join(self, id)  # 天启篇轮回者·里德入队：装上六道木剑
 		XGojo.on_join(self, id)  # 天启篇五条悟入队：装上专属法宝「眼罩」
 	_ensure_slots()
 	if battle_slots.has(id) or not battle_slots.has(0):
