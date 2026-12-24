@@ -6,6 +6,7 @@ extends RefCounted
 ##   CE1514 鼬觉醒：不再忘 7470、7480，不去状态 1317、1318；觉醒后每倒下一名队友叠一层「万花筒」（伤害 +10%，最多两层）
 ##   CE1314 小青六灭秘本：满 20 层后只提示，不再扣积分
 ##   CE1598／1599 张无忌：去掉击杀永久加生命（没有上限，卡面一直写着暂未实装）
+##   DROP（T899）：公共事件里设计稿已去掉的旧增益，逐条命令删，其余照跑
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -19,6 +20,11 @@ static var ENABLED := true
 const CE_ITACHI := 1514
 const CE_XIAOQING := 1314
 const CE_WUJI := [1598, 1599]
+
+## T899：事件号 → 要删的命令 [代码, 状态号（−1＝这个代码全删）]。随 XTianqiBase.TUNE_T899 开关
+## 236 青龙乱舞永久加物攻（击杀 +1% 已由 kill_grow 做）；334 真气珠多回的 20 TP；1084 给敌人减伤的 851；
+## 1619／1622 全队「易碎」2027、「我跟你没完」2032；9039 除魔值永久加八维（老档已加的不回收，点数照涨）
+const DROP := {236: [[317, -1]], 334: [[326, -1]], 1084: [[333, 851]], 1619: [[313, 2027], [313, 2032]], 1622: [[313, 2032]], 9039: [[317, -1]]}
 
 const ITACHI := 91
 const ITACHI_KEEP := [7470, 7480]  # 原事件觉醒时忘掉的两招
@@ -70,7 +76,16 @@ static func edit(id: int, list: Array) -> Array:
 		return _xiaoqing(list)
 	if CE_WUJI.has(id):
 		return _without_kill_growth(list)
+	if DROP.has(id) and XTianqiBase.TUNE_T899:
+		return list.filter(func(c): return not DROP[id].any(func(d): return _drops(c, d)))
 	return list
+
+
+static func _drops(c: Dictionary, d: Array) -> bool:
+	if int(c.code) != int(d[0]):
+		return false
+	var p: Array = c.get("parameters", [])
+	return int(d[1]) < 0 or int(p[3] if int(d[0]) == 313 else p[2]) == int(d[1])
 
 
 ## 鼬：没觉醒照原事件掷 1/3（学 7481、7471、7476、7478，提示音效照旧），去掉忘招和去状态的几条，学完挂第一层万花筒；

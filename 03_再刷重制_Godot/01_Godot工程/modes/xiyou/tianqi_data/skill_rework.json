@@ -6097,5 +6097,41 @@
    "9964": {"force_cut": {"ce": 1681, "pct": 60}, "desc": ["效果：起手一击，随后强袭飓风、混沌陨石、超震声波一气连出；连出的招只有平常60%的伤害", "伤害：起手 物理攻击、魔法攻击各×90%"]},
    "9967": {"force_cut": {"ce": 1683, "pct": 28}, "desc": ["效果：起手一击，随后十指翻飞，连奏三至八招；连奏的招只有平常28%的伤害", "伤害：起手 物理攻击、魔法攻击各×90%"]}
   }
+ },
+ "T899": {
+  "_note": "T899：动作脚本、公共事件里漏删的旧增益（名单 归档/交付截图/luiluu_t899/三类表.md）。开关 XTianqiBase.TUNE_T899，叠在最后",
+  "skills": {
+   "1199": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
+   "1200": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}], "extend_self": [{"state": 120, "turns": 1, "need": 1202}]},
+   "1205": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
+   "1206": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
+   "2320": {"effects_remove": [[44, 328]]},
+   "2611": {"seq": [{"op": "drop_if", "match": "includes(2614)"}]},
+   "2612": {"seq": [{"op": "drop_if", "match": "_skills.includes(26"}, {"op": "drop_cmd", "match": "Add State 266"}], "consume_self": [266]},
+   "3493": {"seq": [{"op": "drop_if", "match": "includes(3501)"}, {"op": "drop_cmd", "match": "Add State 504"}]},
+   "4507": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 471"}]},
+   "4893": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 471"}]},
+   "5445": {"seq": [{"op": "drop_cmd", "match": "Add State 190"}, {"op": "drop_cmd", "match": "Add State 192"}]},
+   "5541": {"seq": [{"op": "drop_if", "match": "includes(5538)"}]},
+   "5567": {"seq": [{"op": "drop_if", "match": "includes(5572)"}]},
+   "5571": {"seq": [{"op": "drop_if", "match": "includes(5572)"}]},
+   "5572": {"follow_seq": [{"op": "drop_cmd", "match": "add state 1062"}]},
+   "5574": {"seq": [{"op": "drop_if", "match": "includes(5572)"}]},
+   "5586": {"seq": [{"op": "drop_cmd", "match": "Hp -1%"}]},
+   "5588": {"seq": [{"op": "drop_if", "match": "includes(5592)"}, {"op": "drop_cmd", "match": "Hp -1%"}]},
+   "5624": {"seq": [{"op": "drop_cmd", "match": "Add State 1142"}]},
+   "5691": {"seq": [{"op": "drop_cmd", "match": "Add State 1789"}, {"op": "drop_cmd", "match": "Add State 1771"}]},
+   "5906": {"seq": [{"op": "drop_if", "match": "includes(588"}, {"op": "drop_cmd", "match": "Add State 190"}, {"op": "drop_cmd", "match": "Add State 192"}]},
+   "6270": {"seq": [{"op": "drop_if", "match": "includes(6084)"}, {"op": "drop_cmd", "match": "Add State 1663"}]},
+   "6271": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 3}, {"op": "drop_cmd", "match": "Add State 1672"}]},
+   "6272": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "drop_cmd", "match": "Add State 1673"}]},
+   "6273": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 3}, {"op": "drop_cmd", "match": "Add State 1674"}]},
+   "6275": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 3}, {"op": "drop_cmd", "match": "Add State 1676"}, {"op": "drop_cmd", "match": "Add State 1677"}]},
+   "6276": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 3}, {"op": "drop_cmd", "match": "Add State 1676"}, {"op": "drop_cmd", "match": "Add State 1679"}]},
+   "6277": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 4}, {"op": "drop_cmd", "match": "Add State 1676"}]},
+   "7059": {"seq": [{"op": "drop_if", "match": "includes(7053)"}]},
+   "10707": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 471"}]},
+   "10719": {"seq": [{"op": "drop_if", "match": "_skills.includes(26"}, {"op": "keep_effects", "n": 5}, {"op": "drop_cmd", "match": "Add State 266"}]}
+  }
  }}
 }
