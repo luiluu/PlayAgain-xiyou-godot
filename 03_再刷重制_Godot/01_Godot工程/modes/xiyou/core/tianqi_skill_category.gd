@@ -1017,6 +1017,8 @@ static func _fmt_cost_part(s: String) -> String:
 	var m_cn_cd := _prx("^([一二两三四五六七八九十])\\s*个?回合$").search(t)
 	if m_cn_cd != null:
 		t = "%d 回合" % _cn_to_int(m_cn_cd.get_string(1))
+	t = _prx("(^|[　，])(TP|MP)\\s*(\\d+)(?!\\s*%)").sub(t, "$1$3 $2", true)  # 「TP 35」→「35 TP」，跟别的招一个写法
+	t = t.replace("自身最大生命的", "最大生命")
 	return _space_cjk_num(_norm_mult_and_ratio(t))
 
 
@@ -2121,6 +2123,7 @@ static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
 		var body := _prx("\\s+").sub(m.get_string(1).strip_edges(), " ", true)
 		if body == "":
 			continue
+		body = _space_cjk_num(_prx("([\\x{4e00}-\\x{9fff}])\\s*-(?=\\d)").sub(body, "$1 −", true))
 		seen_names[st_name] = true
 		var t_str := XTianqiStateTip.turns_text(st)  # 不会自己到期的状态不写回合数
 		t_str = "（%s）" % t_str if t_str.contains("回合") and not body.contains("回合") else ""

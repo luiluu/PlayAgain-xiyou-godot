@@ -250,6 +250,11 @@ func _fire(logic, a: XActor, sk: Dictionary):
 			to.damage.merge({"variance": 0, "elementId": 0}, true)
 			to.hitType = 0
 			return logic.execute(a, to, logic.enemies[0], true)
+		11508:  # 波及其余敌人在红光路的收尾里
+			var had := a.skill_ids.duplicate()
+			XTianqiFukong.set_fukong_route(a, "red")
+			a.skill_ids = had
+			a.refresh_passive()
 		10640, 10641:  # 茈：苍印、赫印各 1，凑成 1 对
 			XGojo.temp(a).merge({"blue": 1, "red": 1, "last": "blue" if id == 10640 else "red"}, true)
 	return logic.execute(a, sk, logic.enemies[0], true)
@@ -762,6 +767,8 @@ func _run() -> void:
 				if rows.has(str(id)) and not used.has("%d|%s" % [id, b]):
 					stale.append("%d %s（%s）" % [id, b, why])
 	_check("no_stale_exempt", stale.is_empty(), stale)
+	if part == EXTRA:
+		_panel_negative(rows)
 	if part == 1:
 		_gear_cards()
 		_switch_off()
@@ -841,6 +848,30 @@ func _check_panel(rows: Dictionary) -> void:
 	print("PANEL 对账 ", rows.size(), " 招，例外 ", used.size(), " 条")
 	_check("panel_matches_cast", red.is_empty(), red.slice(0, 40))
 	_check("panel_no_stale_exempt", stale.is_empty(), stale)
+
+
+## 反例：拿对得上的行改坏，对账要红；差 2% 以内不红；关掉「倍率取生效公式」会冒出对不上的
+func _panel_negative(rows: Dictionary) -> void:
+	var one: Dictionary = rows.get("615", {})  # 单体四段
+	var both: Dictionary = rows.get("11511", {})  # 主目标、其余各四段
+	var bad := []
+	var says := func(row: Dictionary, lines: Array) -> Array:
+		var r := row.duplicate()
+		r["panel"] = lines
+		return PCast.judge(r)
+	if one.is_empty() or both.is_empty() or not says.call(one, one.panel).is_empty() or not says.call(both, both.panel).is_empty():
+		_check("panel_negative", false, [one.get("panel"), both.get("panel")])
+		return
+	var p := str(one.panel[0])
+	var k := RegEx.create_from_string("×([\\d.]+)").search(p).get_string(1).to_float()
+	var m := str(both.panel[0])
+	var o := str(both.panel[1])
+	for c in [[one, [p.replace("×%s" % snappedf(k, 0.01), "×%.3f" % (k * 1.04))]], [one, [p.replace("4 段", "3 段")]], [one, [p.replace(" · 4 段", "")]], [one, [p.trim_prefix("每段 ")]], [one, [p, "其余 " + p]], [one, []], [one, ["按谷雨储备算"]],
+			[both, [m]], [both, [m, o.replace("4 段", "2 段")]], [both, [m, m.replace("主目标", "其余")]], [both, [m, "其余 各吃 50%"]]]:
+		if says.call(c[0], c[1]).is_empty():
+			bad.append(c[1])
+	_check("panel_negative", bad.is_empty(), bad)
+	_check("panel_tolerance", says.call(one, [p.replace("×%s" % snappedf(k, 0.01), "×%.3f" % (k * 1.02))]).is_empty(), p)
 
 
 static func excuse(id: int, b: String) -> String:
