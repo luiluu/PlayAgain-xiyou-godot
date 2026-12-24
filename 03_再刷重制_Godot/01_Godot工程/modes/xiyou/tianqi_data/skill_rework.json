@@ -6101,6 +6101,9 @@
  "T899": {
   "_note": "T899：动作脚本、公共事件里漏删的旧增益（名单 归档/交付截图/luiluu_t899/三类表.md）。开关 XTianqiBase.TUNE_T899，叠在最后",
   "skills": {
+   "402": {"seq": [{"op": "drop_cmd", "match": "Add State 467"}, {"op": "drop_cmd", "match": "Remove State 467"}]},
+   "622": {"finish_seq": [{"op": "drop_if", "match": "includes(1269)"}]},
+   "825": {"finish_seq": [{"op": "drop_if", "match": "includes(1269)"}]},
    "1120": {"setup_seq": [{"op": "drop_if", "match": "includes(1121)"}], "end_states": [{"state": 115, "need": 1121, "to": "target"}]},
    "1199": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}]},
    "1200": {"setup_seq": [{"op": "drop_if", "match": "includes(1202)"}], "extend_self": [{"state": 120, "turns": 1, "need": 1202}]},
@@ -6110,7 +6113,10 @@
    "1226": {"setup_seq": [{"op": "drop_if", "match": "includes(1230)"}]},
    "1229": {"setup_seq": [{"op": "drop_if", "match": "includes(1230)"}]},
    "1232": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 950"}], "crit_add": 0.2, "end_states": [{"state": 123, "need": 1230}]},
+   "1805": {"seq": [{"op": "drop_cmd", "match": "Add State 467"}, {"op": "drop_cmd", "match": "Remove State 467"}]},
+   "2094": {"seq": [{"op": "drop_if", "match": "_states.includes(957)"}]},
    "2320": {"effects_remove": [[44, 328]]},
+   "2443": {"setup_seq": [{"op": "drop_cmd", "match": "Tp +20"}, {"op": "drop_cmd", "match": "Mp +2000"}]},
    "2611": {"seq": [{"op": "drop_if", "match": "includes(2614)"}]},
    "2612": {"seq": [{"op": "drop_if", "match": "_skills.includes(26"}, {"op": "drop_cmd", "match": "Add State 266"}], "consume_self": [266]},
    "3493": {"seq": [{"op": "drop_if", "match": "includes(3501)"}, {"op": "drop_cmd", "match": "Add State 504"}]},
@@ -6118,12 +6124,14 @@
    "4893": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 471"}]},
    "5445": {"seq": [{"op": "drop_cmd", "match": "Add State 190"}, {"op": "drop_cmd", "match": "Add State 192"}]},
    "5541": {"seq": [{"op": "drop_if", "match": "includes(5538)"}]},
+   "5542": {"setup_seq": [{"op": "drop_if", "match": "includes(5534)"}]},
    "5567": {"seq": [{"op": "drop_if", "match": "includes(5572)"}]},
    "5571": {"seq": [{"op": "drop_if", "match": "includes(5572)"}]},
    "5572": {"follow_seq": [{"op": "drop_cmd", "match": "add state 1062"}]},
    "5574": {"seq": [{"op": "drop_if", "match": "includes(5572)"}]},
    "5586": {"seq": [{"op": "drop_cmd", "match": "Hp -1%"}]},
    "5588": {"seq": [{"op": "drop_if", "match": "includes(5592)"}, {"op": "drop_cmd", "match": "Hp -1%"}]},
+   "5622": {"effects_remove": [[44, 2487]], "cast_grow": "sigewen"},
    "5624": {"seq": [{"op": "drop_cmd", "match": "Add State 1142"}]},
    "5691": {"seq": [{"op": "drop_cmd", "match": "Add State 1789"}, {"op": "drop_cmd", "match": "Add State 1771"}]},
    "5906": {"seq": [{"op": "drop_if", "match": "includes(588"}, {"op": "drop_cmd", "match": "Add State 190"}, {"op": "drop_cmd", "match": "Add State 192"}]},
@@ -6135,11 +6143,13 @@
    "6276": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 3}, {"op": "drop_cmd", "match": "Add State 1676"}, {"op": "drop_cmd", "match": "Add State 1679"}]},
    "6277": {"seq": [{"op": "drop_if", "match": "hasSkill"}, {"op": "keep_effects", "n": 4}, {"op": "drop_cmd", "match": "Add State 1676"}]},
    "7059": {"seq": [{"op": "drop_if", "match": "includes(7053)"}]},
+   "7071": {"setup_seq": [{"op": "drop_if", "match": "includes(7069)"}]},
    "10458": {"hp_to_one": true},
    "10707": {"setup_seq": [{"op": "drop_cmd", "match": "Add State 471"}]},
    "10719": {"seq": [{"op": "drop_if", "match": "_skills.includes(26"}, {"op": "keep_effects", "n": 5}, {"op": "drop_cmd", "match": "Add State 266"}]}
   },
   "states": {
+   "76": {"note_sub": [["(?is)<G_ShuXing>.*?</G_ShuXing>", ""]], "traits": [{"code": 21, "dataId": 6, "value": 1.04}]},
    "110": {"name": "天蓬法咒", "turns": 1, "auto": 2, "state_note": "伤害 +5%"},
    "115": {"name": "大海庇护", "note_remove": ["passiveHarmRe\\d+"], "note_add": "<passiveSPBST6:-5%><passiveSPBST7:-5%>", "turns": 3, "auto": 2, "state_note": "承受伤害 −5%"},
    "116": {"name": "野性印记", "turns": 3, "auto": 2, "state_note": "全属性 +5%"},
@@ -6151,7 +6161,12 @@
    "972": {"turns": 2, "auto": 2},
    "976": {"turns": 2, "auto": 2},
    "977": {"turns": 2, "auto": 2},
+   "1342": {"name": "业火冉冉", "note_remove": ["Element Amplify \\d+"], "note_add": "<passiveHarmRi:10>", "state_note": "伤害 +10%，物攻 +5%，敏捷 +5%"},
+   "2031": {"note_sub": [["(?is)<G_ShuXing>.*?</G_ShuXing>", ""]], "traits": [{"code": 21, "dataId": 2, "value": 0.95}, {"code": 21, "dataId": 3, "value": 0.95}, {"code": 21, "dataId": 4, "value": 0.95}, {"code": 21, "dataId": 5, "value": 0.95}, {"code": 21, "dataId": 6, "value": 0.95}, {"code": 21, "dataId": 7, "value": 0.95}], "state_note": "全属性 −5%"},
    "2720": {"name": "燃血", "state_kind": "异常", "effects_remove": true, "traits": [{"code": 23, "dataId": 6, "value": 1.5}, {"code": 23, "dataId": 7, "value": 1.5}], "turns": 2, "auto": 2, "state_note": "受到的伤害 +50%"}
+  },
+  "actors": {
+   "120": {"grow": {"key": "sigewen", "param": 0, "per": 0.01, "every": 100, "cap": 0.2}}
   }
  }}
 }
