@@ -5,6 +5,29 @@
 
 ## 变更记录草稿
 
+## 2026-12-24 【小A·未经审查】T893 第四步与复核收口：技能面板整块重排去大白话、点击状态名弹窗说明、D516 双轴 UI 接线与 45+ 招范围校准（dev.待定）
+
+- 依据：Kyo 12-24 审图指示（去大白话、废「效果」/「再用 N 次升级」、点击状态名弹窗看说明、D516 治疗/复活/辅助归凡玄天双轴筛选）、T893 第三步复核报告 `T893_复核.md`（P1-1、P2-1、P2-5、P3-3、P3-4、P3-5）。
+- **技能面板整块重排去大白话**（`modes/xiyou/core/tianqi_skill_category.gd` `PANEL_V2` 开关、`core/tianqi_skill_text.gd`、`ui/help_card.gd`、`ui/skin/skin_card.gd`、`ui/forget_skill_scene.gd`）：
+  - 一项一行，左边两字名目（`消耗`/`冷却`、`等级`、`极限`、`伤害`/`治疗`/`复活`、`条件`/`武器`、`附加`、`成长`、`本场`、`特质`），右边只写数或精炼短句；连续同名目（如多行「附加」）只首行写名目、后续留空对齐；无内容整栏不显示；废旧大标题「技能等级」「基本信息」「效果」「伤害怎么算」。
+  - 「再用 N 次升级」全库 0 处，改同行「熟练 已用 / 需要」（实读 `XSkillMastery.uses` 与 `usage_max`），满级或随他招时不显示；有装备加成写 `等级　12 / 13（10 +2）`。
+  - 全部倍率写乘好结果，无「折算」「先乘」「再按」「上面的」（已核实超震声波 `fold_stats` 0.5×1.6×6 = 4.8 且 `pass_attack` 取 `max(atk, mat)`，卡面 `物攻 ×4.8 ＋ 魔攻 ×4.8` 与战斗实算 100% 一致）；13 级极限行名目改「极限」、13 级前灰到了变金、全部极限句收短到一行放下。
+  - 状态行改「名字　几率　回合」（几率 100% 不写）；超 16 字特殊规则压短句，完整细则与专有状态详述归 `detail_sections`（Y 详情 → 完整说明）；统一应用于说明卡、战斗选招、遗忘页、换装预览与人物图鉴。
+  - D511 核对「标签两种、伤害一种」19 招（17 纯物理 + 2 纯魔法：5696 星光爆裂 ex-fb、8029 阴阳五雷）对齐 `XDamage._mixed_weights` 改为单抗性标签；全库 1336 主动技能面板实时导出（`03_再刷重制_Godot/04_验证/T893_技能类别/全技能面板导出.tsv`），自动扫查禁用句式与旧标题均为 **0 处**。
+- **点击状态名弹出状态说明卡**（新建 `modes/xiyou/core/tianqi_state_tip.gd`；接入 `ui/skin/skin_card.gd`、`ui/skin/skin_gear_detail.gd`、`ui/help_card.gd`）：
+  - 技能卡、战斗选招、图鉴、遗忘页、装备与词条详情页里出现的状态名均带状态色细虚线可点；弹窗复用队伍状态页数据源（`XPartyStatusPanel.description`、`XSideStatus.state_kind`、`XTianqiElementEffects.state_detail/removable_debuff`、`XTianqiBase.abs_entry`、`XBattler.floor_stackable` 及 `<Element Amplify>`/`<G_ShuXing>`/`<DoT Formula>`/`<Regen Formula>` 实读，不手写数值、不套娃弹窗）；无内容项不显示；补齐 19 个空说明状态实读（详见 `第四步核查清单.md`），并修正 `skill_rework.json["623"]` 状态别名对齐真名「治愈之歌」。
+  - 手机热区高 ≥ 44px，弹窗避开点击行且不出视口安全区；支持键盘（`I`）与手柄（`Select/Back`、`R3`）移动焦点、确定打开、取消/点空白/再点/切技能关闭；战斗选招里点开消费确认键，绝不误放技能。
+- **D516 六处 UI 接线与双组叠加筛选**（合入 `luiluu/t897` 最终头 `84c4b4a96`）：
+  - `ui/skill_scene.gd`（`filter_skills`）、`ui/skin/skin_skill_page.gd`（`available_tiers`/`available_roles` 排成「全部｜凡技 玄技 天技｜治疗 复活 辅助」只显本页有的且两组可叠筛，列表行先画档次角标＋非伤害招用途原色字）、`ui/skin/skin_battle.gd`、`ui/forget_skill_scene.gd`、`ui/skin/skin_book_page.gd`、`ui/skin/skin_card.gd`（支持两行 `tip` 与用途原色分段渲染）全部切齐双轴接口。
+- **第三步复核意见逐条收口**（对照 `T893_复核.md`）：
+  - P1-1／P2-1：`skill_categories.json` 新增 `scope_overrides` 并升级 `XTianqiSkillCategory.scope_key`/`scope_text`/`battle_target_text` 接入 `XSkinBattle.target_text`，对报告第二节 45 招＋3 入口招（4755/4757/4759）＋3 实打单体（821/1055/1229）＋5 芙空/咩咩子招共 56 招，在标签、战斗选招面板、底部提示三处 100% 对齐并写入常驻专项断言。
+  - P2-5：7 条短解释按报告第五节逐字改短去「怒气」（并同步 `天启篇数据校验.py`）。
+  - P3-3：`skill_rework.json` 删 9963／9959／9962（主表与 T191 段）重复「混合属性」文字。
+  - P3-4：`skill_rework.json` 经 `fields.description` 修正 821／1055／1229 启封风味句（西游档 `Skills.json` 零改动）。
+  - P3-5：`ui/skin/skin_card.gd` 标签行固定 15px 不再缩字，手机横屏最长标签行（超震声波）按「 · 」优雅折两行。
+  - （P2-2／P2-3／P2-4／P3-1 已按协调指示由 T897 最终头 `84c4b4a96` 处理并合入本分支。）
+- 玩家可见：启封篇技能说明卡重排为简洁两字名目对齐表（去大白话与旧大标题、显示真实熟练度与乘好倍率），技能与装备词条中的状态名可点击／手柄键盘聚焦查看实时状态说明卡；治疗／复活／辅助在标签、列表和筛选条统一按「档次＋用途」双轴显示并支持两组叠加筛选；手机横屏超长标签行两行清晰展示不缩字；全库范围标签与战斗目标提示一致；西游档逐字不变。
+
 ## 2026-12-23 【小A·未经审查】T893 技能类别系统：唯一数据源、战斗判类统一、界面接线与全处文字同步（dev.待定）
 
 - 依据：D512（技能类别单独优化成完整系统，名「普攻、凡技、玄技、天技、治疗、复活、辅助」）、D511（伤害仅物理、魔法、真实三类，混合写「物理/魔法」）、D513（13 级效果不单独起名、不显示「余势」二字，技能名前加「极限·」，行标「极限效果：」，「这招／此招／本招」一律「此技能」，小标题「伤害」）。
@@ -20,17 +43,18 @@
 
 ## 交接板
 
-- 下一步：由 cc 核查本分支代码与截图，随 T884／T886 整套归合批并由总装合批统一跑云端选测；全员重量时重点复看 A 类 12 招与方案 B 253 条增伤技能号。
-- 用户试玩说明：在启封档打开技能页、战斗选招、人物图鉴或遗忘页即可看到七类技能的淡色几何角标与类别筛选条，点选说明卡技能名下方的类别标签条可展开一句简短说明；西游档界面和文案不变。
-- 需要用户决定：角标形状与淡色均集中在 `modes/xiyou/tianqi_data/skill_categories.json` 与 `modes/xiyou/core/tianqi_skill_category.gd` 一处，角标小样 `03_再刷重制_Godot/04_验证/T893_技能类别/角标小样.png` 与实机 20 张验收图可供 Kyo 复看，若要调整只改一处即可。
+- 下一步：由 cc 连同 T897（已合入本分支最终头 `84c4b4a96`）一起核查本分支第四步代码、16 张新实机验收图与复核收口项；随 T884／T886／T892／T897 整套归合批并由总装合批统一跑云端选测；全员重量时重点复看 A 类 12 招与方案 B 253 条增伤技能号。
+- 用户试玩说明：在启封档打开技能页、战斗选招、人物图鉴、遗忘页或装备详情，可见去大白话后的新技能面板（两字名目对齐、熟练度已用/需要、乘好倍率）、凡玄天＋治疗/复活/辅助双组可叠加筛选条，以及带状态色细虚线的可点击状态名（点击或按 `I`／手柄 `Back`/`R3` 弹状态说明卡，战斗中不误放技能）；西游档界面与文案逐字不变。
+- 需要用户决定：角标、配色、短解释集中在 `skill_categories.json`，面板重排有总开关 `XTianqiSkillCategory.PANEL_V2` 可一键回退；16 张 1280 与手机横屏实机图（含超震声波、绿光普照、多段随机、治疗玄技、复活天技、阴阳五雷＋点开阴五雷蚀、筛选两组叠用、手机最长标签折两行）存于 `03_再刷重制_Godot/04_验证/T893_技能类别/step4_shots/` 供 Kyo 复看。
 
 ## 合并与冲突处理记录
 
-1. **合并 `luiluu/t886`（`23179a224` → 提交 `a27b19d61`，定稿 `3ca52af59` → 提交 `c5d396559`）**：
-   - `03_再刷重制_Godot/04_验证/T869_技能归并/分类表.md`、`skill_groups.json`：重跑 `天启篇技能归并生成.py` 保留两边改动；定稿合并无新增冲突。
-2. **合并 `github/main`（`0eb78b6bf` → 提交 `0718a6980`）**：冲突 2 处，两边都留：
-   - `03_再刷重制_Godot/04_验证/T869_技能归并/分类表.md`：`0eb78b6bf`（T862）在 `skill_groups.json` 新增玛莎 `4893 风旋术*秘` 与爱莉 `7303 万古青天一株莲`，与本分支 A 类 12 招改类在头部汇总行冲突。解法：重跑 `python3 03_再刷重制_Godot/03_转换工具/天启篇技能归并生成.py` 重生成，两边改动完整保留（727 招、1052 主动号：普攻 3，爆发 172，大招 103，常规·全体 81，常规·多段或随机 107，常规·单体 105，治疗 34，复活 25，功能 97）。
-   - `03_再刷重制_Godot/07_开发环境/发行空壳特例.json`：`"已确认空值安全"` 段首冲突（本分支来自 T886 的 `XTianqiSkillText.log_prefix` / `change_rows`，`0eb78b6bf` 新增的 `XTianqiSkills.desc_lines`）。解法：两条都保留，合并后 `发行空壳.py check` 0 错。
+1. **合并 `luiluu/t886`（`23179a224` → `a27b19d61`；`3ca52af59` → `c5d396559`；`40fc77695` → `42147d3fb`；定稿 `6bc652803` → `18d759123`）**：
+   - 前期 `分类表.md`/`skill_groups.json` 重跑归并生成器保留两边；定稿 `6bc652803` 合并冲突 3 处：`skin_list.gd` 兼留角标 `badge_cat` 与 `tail` 双色，`tianqi_skill_text.gd` 与 `tests/xiyou_tianqi_skill_text.gd` 保留第四步收短的极限句与 `PANEL_V2` 断言。
+2. **合并 `github/main`（`0eb78b6bf` → `0718a6980`）**：`分类表.md` 重跑归并生成器、`发行空壳特例.json` 两边保留。
+3. **合并 `luiluu/t892`（`7f04282e2` → `651a0fe1d`）**：7 处冲突全部解完保留两边改动，折算并入倍率与文案以 T892 为准。
+4. **合并 `luiluu/t884` 交付头（`3fa7607cd` → `94365f7a0`）**：`天启篇技能归并_例外.json` 保留 `"只强制放出": [7303]` 与本单 A 类 12 招改型并重跑 `天启篇技能归并生成.py`。
+5. **合并 `luiluu/t897`（`c69252f33` → `fa0054774`；最终交付头 `84c4b4a96` → `04161695d`）**：双轴分档数据、查询/筛选接口与五处战斗判定以 T897 为准，同时保留本单 `scope_overrides`、P2-5 新短解释与第四步面板重排管线。
 
 ## A 类 12 招真实改类影响账（提交 `573e8a00d`，系数零改动，全员重量时一起看）
 
@@ -87,29 +111,42 @@
 | `XSkinBattle.decorate` | 2 处（`battle_scene.gd` 技能／物品列表装饰，`git grep 'XSkinBattle\.decorate('`） | 调用方 2 处逐处结论：仅 `not items and XTianqiSkillCategory.on()` 时写入可选 `cat_key` 与空 `desc` 兜底，西游档与物品列表零改动；`xiyou_ui_skin_battle` 69/69 全过 |
 | `XHelpCard.skin_card_data` | 21 处（`git grep 'XHelpCard\.skin_card_data('`） | 调用方 21 处逐处结论：新增可选参数 `tag_actor = null` 保持兼容，仅在 `kind == "skill"` 且 `XTianqiSkillCategory.on()` 时附加 `category_tag`，西游档与非技能卡原样；`xiyou_help_card_sections` 35/35、`xiyou_tianqi_skill_category` 34/34 |
 | `XSkinCard.setup` / `_gui_input` | 15 处（`git grep -E 'skin_card\.setup\(|card\.setup\('`） | 调用方 15 处逐处结论：未传 `category_tag` 时清空不绘制，仅技能卡带 `category_tag` 时画合成标签条并响应点击展开／收起短解释；西游档走旧 `XHelpCard` 不经过 |
-| `XSkinList.fit_text` / `XSkinSkillPage._row` | `fit_text` 53 处（`git grep 'XSkinList\.fit_text('`）；`_row` 本文件 1 处 | 调用方 54 处逐处结论：`fit_text` 与 `sub_spans` 新增可选 `badge_cat` 渲染仅当 span 带 `badge_cat` 时生效，不带该键的原调用全部原样；技能页与遗忘页已实测并通过截图核查 |
+| `XSkinList.fit_text` / `XSkinSkillPage._row` | `fit_text` 53 处（`git grep 'XSkinList\.fit_text('`）；`_row` 本文件 1 处 | 调用方 54 处逐处结论：`fit_text` 与 `sub_spans` 新增可选 `badge_cat` 与 `tail` 双色渲染仅在传对应键时生效，不带该键的原调用全部原样；技能页与遗忘页已实测并通过截图核查 |
+| `XTianqiSkillCategory.PANEL_V2` / `build_skill_card` / `scope_key` / `battle_target_text` | `PANEL_V2` 2 处、`build_skill_card` 1 处（`help_card.gd`）、`battle_target_text` 1 处（`skin_battle.gd:247`）（`git grep 'PANEL_V2\|build_skill_card\|battle_target_text'`） | 调用方均受 `XTianqiSkillCategory.on()` 守卫，西游档永不进入且 `PANEL_V2 = false` 可一键回退；`xiyou_tianqi_skill_category` 54/54、`t892_west_diff` 1/1 |
+| `XSkinBattle.target_text` | 2 处（`skin_battle.gd:69,293`，`git grep 'target_text('`） | 启封下调 `XTianqiSkillCategory.battle_target_text` 使战斗选招面板、底部提示、目标提示与标签 100% 同源一致；西游档走原 `SCOPE_TEXT` 零改动；`xiyou_ui_skin_battle` 69/69 |
+| `XTianqiStateTip` / `XSkinCard` / `XSkinGearDetail` 状态弹窗 | `XTianqiStateTip` 8 处（`help_card.gd`、`skin_card.gd`、`skin_gear_detail.gd`，`git grep 'XTianqiStateTip'`） | 均受 `XTianqiStateTip.on()` 守卫，西游档零扫描零弹窗；启封下实读状态数据、≥44px 触屏热区、防遮挡安全区定位、键盘/手柄焦点、战斗不误放全过专项；`xiyou_ui_skin_card_j` 114/114、`xiyou_ui_skin_card_p` 106/106 |
 
 ## 验证
 
-- **没跑云端**：按派单「整套归合批」，由总装合批（T884＋T886＋T893）统一跑云端选测。
-- **静态检查与数据校验**（跑在最新头 `0de696b24`）：
-  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1600 个 `.gd`，0 个问题
-  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：136 个脚本，1486 个函数都有，退出码 0
-  - `python3 03_再刷重制_Godot/03_转换工具/天启篇技能归并生成.py --check`：退出码 0
-  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（含 `skill_categories.json` 规则自检通过）
-  - 旧类别名全文扫描（`modes/xiyou/tianqi_data/*.json` 与 `modes/xiyou/**/*.gd`）：启封玩家可见文本中旧类别名（常规技／常规招／爆发技／爆发招／大招／功能技／功能招／终极技／必杀技／余势／终式／这招／此招／本招）为 **0 处**（仅剩 `core/rimuru.gd:1875` 西游档专属文案按口径不动，以及内部规则键／注释）。
-- **Godot 专项与直接相关测试**（`--headless --audio-driver Dummy -s res://tests/test_main_loop.gd`）：
-  - `xiyou_tianqi_skill_category.tscn`（`0de696b24`）：**34/34**
-  - `xiyou_help_card_sections.tscn`（`0de696b24`）：**35/35**
-  - `xiyou_tianqi_skill_text.tscn`（`0de696b24`）：**78/78**
-  - `xiyou_ui_skin_card_p.tscn`（`b7c2333f1`）：**105/105**
-  - `xiyou_ui_skin_battle.tscn`（`2120a7267`）：**69/69**（已在干净 `main` `0eb78b6bf` 单跑复现相同 142 失败，确认非本单引入，根因为缺 `TestEnv.isolate` 读入本机 `codexBattleAutoDefault=true`）
-  - `xiyou_tianqi_skill_peak.tscn`（`435f43da8`，固定 `orb_seed = 884002`）：连跑 **20/20 次** `free_tp` 全部通过（均为 `{"0":50.0,"1":50.0,"6":53.0,"10":55.0,"13":56.0}`，总分 84/85，仅余 T884 的 `dot_real_tick`）
-  - （前期 `c9a8718ea` / `573e8a00d` 跑过：`xiyou_tianqi_runewords.tscn` 46/46、`xiyou_tianqi_runeword_sigs.tscn` 48/48、`xiyou_tianqi_skill_level.tscn` 57/57、`xiyou_tianqi_skill_affix.tscn` 96/96）
-- **1280×720 与手机横屏（2340×1080 触屏）20 张实机截图验收**（`tests/t893_shots.tscn`，图存于 `03_再刷重制_Godot/04_验证/T893_技能类别/`）：
-  - 1280：`1280_1_basic.jpg`（普攻 171 伏黑甚尔 游云）、`1280_2_fanji_tip.jpg`（凡技＋短解释展开）、`1280_3_xuanji_filter.jpg`（玄技筛选＋13 级极限·绿光普照）、`1280_4_tianji_longest.jpg`（天技＋最长标签行＋短解释展开）、`1280_5_heal.jpg`（治疗省伤害/元素）、`1280_6_revive.jpg`（复活省伤害/元素）、`1280_7_support.jpg`（辅助＋12 招多技能列表）、`1280_8_allelem.jpg`（全元素 惠惠真·爆裂魔法）、`1280_9_battle.jpg`（战斗选招角标＋详情卡）、`1280_10_book.jpg`（人物图鉴技能详情）。
-  - 手机横屏：`phone_1_basic.jpg` ～ `phone_10_book.jpg`（同上 10 场景）。
-  - 首轮逐张目检后当场返修重截 4 处：展开短解释收起箭头 `▴` 缩成小点→改为矢量三角绘制（`skin_card.gd`）；`1_basic` 181 芙空未入队空白→改用 171 伏黑甚尔 10216 游云等 3 招真普攻；`3_xuanji_filter` `T.learn` 清组致未出 13 级→修正为 10+3=13 级显示「极限·绿光普照」；`9_battle` 切至「魔法」并收起指令环、排布无重叠。复检 20 张全部清晰、角标不糊、无截断无重叠无同屏重复。
+- **没跑云端**：按派单「整套归合批」，由总装合批（T884＋T886＋T892＋T893＋T897）统一跑云端选测。
+- **静态检查与数据校验**（跑在最终合并头 `04161695d`）：
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1603 个 `.gd`，0 个问题
+  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：137 个脚本，1507 个函数都有，退出码 0
+  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）
+  - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py`：265/265 OK（退出码 0）
+  - 全库 1336 主动技能面板文字自动扫描（导出表 `03_再刷重制_Godot/04_验证/T893_技能类别/全技能面板导出.tsv`）：禁用句式（`再用 N 次升级`、`折算`、`先乘`、`再按上面的`、`极限效果：`、`的概率使`、`按物防/魔防结算`）与旧大标题（`技能等级`/`基本信息`/`效果`/`伤害怎么算`）均为 **0 处**；完整核查与复核对照见 `03_再刷重制_Godot/04_验证/T893_技能类别/第四步核查清单.md`。
+- **Godot 10 场回归测试**（`并行测试.py --jobs 1`，全部记在最终合并头 `04161695d` 名下，**655/655 全绿**）：
+  - `xiyou_tianqi_skill_category.tscn`：**54/54**（含 T897 最终双轴＋五处战斗判定、56 招三处范围一致、1336 全库 0 禁用句式、状态点击弹窗与战斗不误放、P2-5/P3-3/P3-4/P3-5、西游隔离）
+  - `xiyou_tianqi_skill_text.tscn`：**85/85**
+  - `xiyou_tianqi_skill_peak.tscn`：**97/97**
+  - `xiyou_tianqi_runewords.tscn`：**46/46**
+  - `xiyou_tianqi_runeword_sigs.tscn`：**48/48**
+  - `xiyou_help_card_sections.tscn`：**35/35**
+  - `xiyou_ui_skin_battle.tscn`：**69/69**
+  - `xiyou_ui_skin_card_j.tscn`：**114/114**
+  - `xiyou_ui_skin_card_p.tscn`：**106/106**
+  - `t892_west_diff.tscn`：**1/1**（西游档零差异对照通过）
+- **1280×720 与手机横屏（2340×1080 触屏）实机截图验收**：
+  - 第四步＋D516＋状态弹窗＋复核收口 16 张新图（`03_再刷重制_Godot/04_验证/T893_技能类别/step4_shots/`，1280 与手机横屏各 8 张，已逐张目检通过）：
+    - `1280_s4_1_chaozhen.jpg` / `phone_s4_1_chaozhen.jpg`：超震声波（0 级 0/6 熟练、`物攻 ×4.8 ＋ 魔攻 ×4.8`；手机端验证最长标签行 P3-5 不缩字折两行）
+    - `1280_s4_2_lvguang.jpg` / `phone_s4_2_lvguang.jpg`：绿光普照（12 级 10 +2、`玄技 · 全体 · 魔法 · 自然`、`附加 愤怒 30%`）
+    - `1280_s4_3_random_multi.jpg` / `phone_s4_3_random_multi.jpg`：多段随机招（万剑归宗）
+    - `1280_s4_4_heal.jpg` / `phone_s4_4_heal.jpg`：治疗玄技（长崎爽世 和声安抚：`玄技 · 治疗 · 全体队友`，4 个状态带细虚线可点击）
+    - `1280_s4_5_revive.jpg` / `phone_s4_5_revive.jpg`：复活天技（长崎爽世 共鸣重奏：`天技 · 复活 · 全体倒下队友`，`复活 回复生命上限 30%`）
+    - `1280_s4_6_yinyang.jpg` / `phone_s4_6_yinyang.jpg`：带三种状态的招（阴阳五雷：修正单抗性「魔法」、100% 不写几率、三状态带状态色细虚线）
+    - `1280_s4_7_yinyang_state.jpg` / `phone_s4_7_yinyang_state.jpg`：阴阳五雷点开「阴五雷蚀」状态说明卡（实读数值/回合/不可净化，不遮挡点击行、不出安全区）
+    - `1280_s4_8_dual_filter.jpg` / `phone_s4_8_dual_filter.jpg`：筛选两组叠用（同时选中「天技」＋「复活」，筛出复活天技，并展开两行新短解释无「怒气」）
+  - 第三步 20 张实机图继续保留在 `03_再刷重制_Godot/04_验证/T893_技能类别/`。
 
 ## 本分支提交
 
@@ -126,4 +163,14 @@
 - `2120a7267` T893 补 xiyou_ui_skin_battle 测试环境隔离 TestEnv.isolate（避免受本机 codexBattleAutoDefault 影响，69/69）
 - `435f43da8` T893 改 skill_peak 夹具 orb_seed=884002（避开 884001 给 4 号掷出浓·哺主 +7 TP）
 - `0de696b24` T893 截图自检收口：展开箭头改矢量三角、修截图夹具并入库 20 张 1280 与手机横屏验收图
-- （本提交）T893 定稿交付单与 t893_shots.gd.uid（可合并）
+- `4bca57707` T893 定稿交付单与 t893_shots.gd.uid（可合并）
+- `651a0fe1d` T893 合入 luiluu/t892（7f04282e2）：保留两边改动，文案与折算以 T892 为准
+- `42147d3fb` T893 合入 luiluu/t886（40fc77695）
+- `b1924bc4e` WIP: T893 第四步技能面板整块重排样板（超震声波／绿光普照／阴阳五雷）
+- `29249a14a` T893 第四步：全库技能面板重排去大白话、点击状态说明弹窗与 19 招抗性纠偏
+- `fa0054774` T893 合入 luiluu/t897（c69252f33）：保留两边改动，双轴分档数据与查询接口以 T897 为准
+- `94365f7a0` T893 合入 luiluu/t884 交付头（3fa7607cd）：保留两边归并例外并重生成 skill_groups.json
+- `18d759123` T893 合入 luiluu/t886 定稿头（6bc652803）：保留两边改动（skin_list 兼顾角标与 tail 双色，极限短句以 T893 为准）
+- `4938d3224` T893 接齐 D516 六处 UI 与双组筛选、收清复核 P1-1/P2-1/P2-5/P3-3/P3-4/P3-5 并入库 16 张验收图
+- `04161695d` T893 合入 luiluu/t897 最终交付头（84c4b4a96）：保留两边改动（scope_overrides 与 P2-5 新短解释，及 T897 五处战斗判定与二轮通用规矩）
+- （本提交）T893 第四步与复核收口交付单定稿（可合并）
