@@ -207,6 +207,7 @@ static func after_load(s: XState) -> void:
 	XTianqiBreaker.refresh_desc(s)  # T838：斩风、钝锋说明按开关重写（西游档不动，幂等）
 	XTianqiOldSkills.after_load(s)  # T850：已觉醒的鼬补回被原事件忘掉的两招，幂等
 	_raven_clamp(s)
+	XTianqiSkillLevel.settle(s)  # T887：开关关着时抬过层的，读档补升存满的招，幂等
 
 
 ## 本档手上的全部装备：背包、各人身上、普通仓库（PH_Warehouse）。T838 刷新说明用

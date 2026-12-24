@@ -377,7 +377,7 @@ static func user_effect(logic, u, skill: Dictionary, t: XBattler) -> void:
 				data.record.protect = true
 			_tonggui_strike(logic, u)  # 同轨：回光内置一次棱光式协同
 		"libi":
-			XShieldLedger.grant(t, "xuan.libi", shield_amount(u, t), LIBI_TURNS, XUAN)
+			XShieldLedger.grant(t, "xuan.libi", floorf(shield_amount(u, t) * XTianqiSkillPeak.shield_mult(u, int(skill.id))), LIBI_TURNS + XTianqiSkillPeak.shield_turns(u, int(skill.id)), XUAN)
 			_tonggui_strike(logic, u)
 		"liexing":
 			_liexing(logic, u)

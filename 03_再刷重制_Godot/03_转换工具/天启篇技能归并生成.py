@@ -375,8 +375,8 @@ def build():
     if marked != sorted(ex['只强制放出']):
         err.append('只会被强制放出的招和例外表「只强制放出」对不上：认出 %s，表里 %s' % (marked, ex['只强制放出']))
     data = OrderedDict([
-        ('_说明', '03_转换工具/天启篇技能归并生成.py 生成，别手改；要改例外改 天启篇技能归并_例外.json 再重跑。ids＝归一招的全部技能号；sub＝追加招（学在身上才共用等级）；parents＝几招共用的追加，读这些招里最高的等级；only_sub＝没有本招的追加，不算一招；types＝和 type 不同类的那几个号；fork＝两条觉醒路互斥，type 只是觉醒前的，类别按号读；source＝等级从来源招读，不单独掷词条；forced＝学不到、只会被强制放出，不掷词条'),
-        ('cap_by_floor', ex['上限表']), ('attack_shared', shared_attack), ('attack_apart', sorted(apart)), ('actors', out)])
+        ('_说明', '03_转换工具/天启篇技能归并生成.py 生成，别手改；要改例外改 天启篇技能归并_例外.json 再重跑。ids＝归一招的全部技能号；sub＝追加招（学在身上才共用等级）；parents＝几招共用的追加，读这些招里最高的等级；only_sub＝没有本招的追加，不算一招；types＝和 type 不同类的那几个号；fork＝两条觉醒路互斥，type 只是觉醒前的，类别按号读；source＝等级从来源招读，不单独掷词条；forced＝学不到、只会被强制放出，不掷词条；uses_by_level＝[从升到第几级起, 每级用几次]；start_below＝新人、新招起步比当前上限低几级'),
+        ('cap_by_floor', ex['上限表']), ('uses_by_level', ex['次数表']), ('start_below', ex['起步低几级']), ('attack_shared', shared_attack), ('attack_apart', sorted(apart)), ('actors', out)])
     info = dict(sk=sk, renamed=renamed, loose=loose, toggles=toggles, multi=multi, dual=dual, zero=zero, actors=actors, ex=ex)
     return data, info, err
 

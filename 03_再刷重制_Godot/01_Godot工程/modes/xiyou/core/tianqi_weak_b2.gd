@@ -121,7 +121,7 @@ static func settle(logic, u, t, id: int, r: Dictionary) -> bool:
 	if not XTianqiWeakAffix.take_turn(logic, t, "w31"):
 		return false  # 同回合第二次：照原生刷新
 	var left := int(t.state_turns.get(sid, 0))
-	var healed := heal_once(logic, u, t, floorf(t.mhp * tick_rate(sid) * left * t.rec))
+	var healed := heal_once(logic, u, t, floorf(t.mhp * tick_rate(sid) * XTianqiSkillPeak.dot_mult(logic, t, sid, true) * left * t.rec))
 	logic._state_remove(t, sid)
 	r.removed.append(sid)
 	XTianqiWeakAffix._store(logic).get("regen_src", {}).erase(t)
