@@ -41,7 +41,7 @@
 - 六人专项 `xiyou_tianqi_weak_b3a` 236/236：触发、上限、互斥、再次释放和反击不重复、存读档、换装卸下、本人倒下、战斗结束清空，加上被控跳过、混乱类照原招打。
 - **会红的反证**：逐处拆掉 11 处关键判断再跑，10 处会红。没红的一处是仪式、怒吼共用的「真执行过才算」：没执行的行动既没有目标也没有命中，后面的判断已经挡住，这一层是双保险。
 - 云端相关场 26 场全部通过（合 main 之前的代码）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51641455125 。含弱者各批、混乱、技能总表、元素效果、甚尔、破印兵器、境界、套装、璇、确定性。
-- 定数、合 main 之后重跑 28 场（多 `xiyou_tianqi_t878`、`xiyou_tianqi_skill_uses`）：跑着，待补
+- 定数、合 main 之后重跑 28 场（多 `xiyou_tianqi_t878`、`xiyou_tianqi_skill_uses`）：全部通过，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51651758771
 - `语法检查.py`（合 main 前）、`天启篇数据校验.py`、`测试天启篇数据校验.py`（合 main 前）、`发行空壳.py check`、`测试发行空壳.py`（合 main 前）：全部通过。
 - 云端量数和本机逐位一致：木桩 2 条、守层者 2 条。
 
