@@ -1612,6 +1612,10 @@ func _t121_status() -> void:
 	var dr := "\n".join(det.map(func(x): return str(x.get("text", ""))))
 	_check("t121.page4", pr.contains("烙印：") and pr.contains("「砥柱」") and pr.contains("45%") and pr.contains("加深："), pr)
 	_check("t121.page5", str(det[0].text) == "烙印" and dr.contains("代价：出头鸟、皮薄、虚不受补") and dr.find("烙印") < dr.find("难度对照"), dr)
+	_check("t904.no_group_line_off", not dr.contains(XGuide.TEXT_NO_GROUP), dr)
+	_setb(a, 7000, 4, true)  # 过 55%：「不合群」要带一行白话说明
+	var lines := XGuide.detail_rows(s, a).map(func(x): return str(x.get("text", "")))
+	_check("t904.no_group_line", lines.has(XGuide.TEXT_NO_GROUP) and lines.find(XGuide.TEXT_NO_GROUP) == lines.find(XTianqiBrand.TEXT_COSTS % "、".join(XTianqiBrand.cost_names(a, s))) + 1, lines.slice(0, 8))
 	var all := pr + "\n" + dr
 	_check("t121.no_jing_anchor", not all.replace("秘境", "").contains("境") and not all.contains("锚") and not all.contains("真气"), all)
 

@@ -350,6 +350,10 @@ static func _ratio(base: float, now: float) -> float:
 	return now / base if base else 1.0
 
 
+## 启封烙印代价「不合群」的白话说明（XTianqiBrand.filter_group：队友放的全体友方技能、物品不落到本人）
+const TEXT_NO_GROUP := "不合群：收不到队友的全体治疗、辅助和道具；单体照常"
+
+
 ## G.detailRows：第二页「修行·详细」。「战力构成」一段（CodexZones 五乘区预算）照 O-044 不移植，连同其后的空行整段不显示。
 static func detail_rows(s: XState, a: XActor) -> Array:
 	var rows := []
@@ -374,6 +378,8 @@ static func detail_rows(s: XState, a: XActor) -> Array:
 				rows.append(_line(t))
 			var cn := XTianqiBrand.cost_names(a, s)
 			rows.append(_line(XTianqiBrand.TEXT_COSTS % ("、".join(cn) if not cn.is_empty() else "无")))
+			if XTianqiBrand.has_cost(a, "no_group", s):  # T904：「不合群」只有名字时玩家以为是治疗坏了
+				rows.append(_line(TEXT_NO_GROUP))
 			rows.append({"type": "blank"})
 	var c := compare(a)
 	var ctx := context(s)
