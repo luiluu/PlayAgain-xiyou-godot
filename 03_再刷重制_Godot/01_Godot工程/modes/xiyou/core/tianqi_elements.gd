@@ -553,6 +553,8 @@ static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 	var gfloor := XGuardianRework.floor_of(enemy.enemy_id)
 	if gfloor <= 0:
 		gfloor = XGuardianRework.transform_floor(enemy)
+	if gfloor <= 0:
+		gfloor = enemy.spar_floor  # T880 马老师的弱抗表照同层守层者
 	if gfloor >= 1 and gfloor <= 33:
 		var fd2 := floor_deck(s, gfloor)
 		return {"weak": fd2.weak.duplicate(), "resist": fd2.resist.duplicate(), "immune": fd2.immune.duplicate(), "source": "guardian", "floor": gfloor, "phase": 0}

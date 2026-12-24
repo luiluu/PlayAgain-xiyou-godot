@@ -33,6 +33,10 @@ var dealt := 0.0
 ## installBossDifficultyRuntime：本场出战人数快照；倍率在原生缓存外结算。
 var boss_strong_count := 0
 var boss_difficulty_boss := false
+## T880 启封马老师切磋（XTianqiMaSpar）：有几层守层者的筋骨（层号决定抗性、固定减伤、暴击闪避档、弱抗表）；0＝普通敌人
+var spar_floor := 0
+## 同上：照抄守层者补上的特性行（减伤倍率）
+var spar_traits: Array = []
 var boss_hyper_armor := false
 var _updating_boss_armor := false
 static var _boss_ids := {}
@@ -447,6 +451,8 @@ func buff_limit(pid: int, positive: bool) -> int:
 
 func trait_objects() -> Array:
 	var out := [data()]
+	if not spar_traits.is_empty():
+		out.append({"traits": spar_traits})
 	out.append_array(states())
 	out.append_array(floor_states())  # CP_StateFloor：隐月多出的层
 	return out
