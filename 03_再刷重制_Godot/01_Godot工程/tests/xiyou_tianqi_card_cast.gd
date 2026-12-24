@@ -403,8 +403,25 @@ const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|�
 static var _term := RegEx.create_from_string("(（?)(" + NAMES + "(?:[、＋]" + NAMES + ")*)(）?)(?:÷(\\d+))?\\s*(取高|各)?\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
 
 
+static var _max_term := RegEx.create_from_string("(" + NAMES + "(?:×\\d+(?:\\.\\d+)?)?(?:、+" + NAMES + "(?:×\\d+(?:\\.\\d+)?)?)+)\\s*取高\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
+
+
 ## 一句公式 → {v 按 params 算出来的数, k 倍率之和, head 公式前面的字}；没有公式 v 为 0
 static func _formula(c: String, params: Array) -> Dictionary:
+	var mm := _max_term.search(c)
+	if mm != null:
+		var best := 0.0
+		var sub_re := RegEx.create_from_string("(" + NAMES + ")(?:×(\\d+(?:\\.\\d+)?))?")
+		for sm in sub_re.search_all(mm.get_string(1)):
+			var nm := sm.get_string(1)
+			var sk := sm.get_string(2).to_float() if sm.get_string(2) != "" else 1.0
+			var idxs := [3, 5] if nm == "双防" else [2, 4] if nm == "双攻" else [STAT_IDX[nm]]
+			for ix in idxs:
+				best = maxf(best, float(params[ix]) * sk)
+		var ok := mm.get_string(2).to_float() if mm.get_string(2) != "" else 1.0
+		if mm.get_string(3) == "%":
+			ok /= 100.0
+		return {"v": best * ok, "k": ok, "head": c.substr(0, mm.get_start())}
 	var v := 0.0
 	var ks := 0.0
 	var last := -1
@@ -500,7 +517,7 @@ static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
 			elif p != null:
 				out["rest"] = p.get_string(1).to_float() / 100.0
 	for row in card:
-		var cut := RegEx.create_from_string("每段按([\\d.]+)%算").search(str(row))
+		var cut := RegEx.create_from_string("每段(?:按)?\\s*([\\d.]+)%(?:算)?").search(str(row))
 		if cut != null:
 			out.v *= cut.get_string(1).to_float() / 100.0
 		var more := RegEx.create_from_string("每段伤害额外附带其([\\d.]+)%").search(str(row))  # 小明 取死之道

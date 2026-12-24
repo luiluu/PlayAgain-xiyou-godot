@@ -6,7 +6,7 @@ extends RefCounted
 ## 只认期四总开关 XTianqiBase.PHASE4 且这件装备读表（XTianqiGear.applies）；否则每个函数都返回空，界面逐字节回原样。
 const NAME := "光耀"
 const NOTE := "数字为光耀100%；低级装备光耀不足"
-const PREVIEW_HEAD := "这颗宝石镶在这件装备上："
+const PREVIEW_HEAD := "镶嵌效果："
 const LINE_COLOR := "#cfe8ff"
 
 

@@ -181,8 +181,11 @@ static func status_ops(r: Dictionary, kind: int) -> Array:
 	var mats: Array = r.get("materials", [])
 	if not mats.is_empty():
 		y += LH
-		ops.append(_t("镶嵌顺序:", x, y, COLW))
-		ops.append(_t("镶嵌顺序为从左到右显示", x, LH * 18, CW, XUI.TEXT, "right"))
+		if XTianqi.active(XState.current):
+			ops.append(_t("镶嵌顺序（从左到右）：", x, y, COLW))
+		else:
+			ops.append(_t("镶嵌顺序:", x, y, COLW))
+			ops.append(_t("镶嵌顺序为从左到右显示", x, LH * 18, CW, XUI.TEXT, "right"))
 		y += LH
 	nx = _w("  ") + x
 	for i in mats.size():

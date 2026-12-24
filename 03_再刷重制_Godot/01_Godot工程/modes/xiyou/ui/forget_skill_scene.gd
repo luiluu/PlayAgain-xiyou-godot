@@ -204,15 +204,15 @@ func _gui_input(event: InputEvent) -> void:
 # ---- T307 卡 O：天启篇新界面（版型一、不画环）----
 ## 玩家可见新字（待小A 审）
 const T_TITLE := "技能遗忘"
-const T_KEPT := "记着"
+const T_KEPT := "已习得"
 const T_GONE := "已遗忘"
 const T_FORGET := "遗忘"
-const T_RECALL := "记回来"
-const T_EMPTY := "没有可以遗忘的技能"
+const T_RECALL := "恢复"
+const T_EMPTY := "无可遗忘技能"
 const T_DESC := "说明"
-const T_AFTER := "遗忘了会怎样"
-const T_AFTER_KEPT := "遗忘后不能再使用这个技能，如果它带有被动效果也会暂时失效；随时可以再来记回来。"
-const T_AFTER_GONE := "已经遗忘，现在用不了，如果它带有被动效果也已失效；点「记回来」就能恢复。"
+const T_AFTER := "说明"
+const T_AFTER_KEPT := "遗忘后不可用，被动失效；可随时恢复。"
+const T_AFTER_GONE := "已遗忘，被动失效；点「恢复」重用。"
 
 var _skin_syncing := false
 

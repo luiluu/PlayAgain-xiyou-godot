@@ -1050,16 +1050,16 @@ static func ui_card_actions(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 	if is_entry_sealed(sk):
 		var sid := int(sk.get("id", 0))
 		var can_up := (is_conversion_skill(sid) and active_conversion_id(a, s) > 0) or used_slots(a, s) < limit(a, s)
-		tag = "已封印 · 不生效"
+		tag = "秘籍格 %d / %d" % [used_slots(a, s), limit(a, s)]
 		btns.append({"text": "启封秘籍", "action": "unseal", "disabled": not can_up})
 	else:
 		var cost := seal_cost(s, a)
 		var bonus := difficulty_bonus(s)
 		var dname := difficulty_name(s) if bonus > 0 else ""
 		if bonus > 0 and dname != "":
-			tag = "占秘籍格（%d / %d，%s +%d）" % [used_slots(a, s), limit(a, s), dname, bonus]
+			tag = "秘籍格 %d / %d（%s +%d）" % [used_slots(a, s), limit(a, s), dname, bonus]
 		else:
-			tag = "占秘籍格（%d / %d）" % [used_slots(a, s), limit(a, s)]
+			tag = "秘籍格 %d / %d" % [used_slots(a, s), limit(a, s)]
 		if cost == 0:
 			btns.append({"text": "免费封印", "action": "seal", "disabled": false})
 		else:

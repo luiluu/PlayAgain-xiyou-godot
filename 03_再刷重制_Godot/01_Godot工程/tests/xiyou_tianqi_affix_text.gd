@@ -128,7 +128,7 @@ func _run() -> void:
 	# 四、抽查（设计稿 v0.3 与 Kyo 11-11 01:21 整数版）
 	for c in [
 		["物攻四阶极", X.line("atk", 4, "perfect"), "极·物攻 +8%"],
-		["终伤四阶上品", X.line("final_damage", 4, "fine"), "上品·伤害加成 +12%"],
+		["终伤四阶上品", X.line("final_damage", 4, "fine"), "上品·伤害 +12%"],
 		["再动四阶极", X.line("reaction", 4, "perfect"), "极·〔稀有〕每回合有 15% 概率多行动一次"],
 		["再释放四阶极", X.line("recast", 4, "perfect"), "极·〔稀有〕技能放完后 15% 概率再次释放"],
 		["全能光环四阶极", X.line("aura_versatile", 4, "perfect"), "极·全队·八项属性 +6%"],
@@ -143,7 +143,7 @@ func _run() -> void:
 	_check("吸血写出单次不超过最大生命 10%", "不超过自己最大生命的 10%" in X.detail("lifesteal", 4, "perfect"))
 	var ex_d := X.detail("expose", 4, "normal")
 	_check("破绽写出持续 2 回合、同一目标只有一层", "持续 2 回合" in ex_d and "只有一层" in ex_d, ex_d)
-	_check("光环说明写出同名全队只生效最高", "同名光环全队只生效数值最高的一条" in X.detail("aura_guard", 2, "normal"))
+	_check("光环说明写出同名全队只生效最高", "同名光环全队只生效最高一条" in X.detail("aura_guard", 2, "normal"))
 	var er := X.detail("element_resist", 3, "fine")
 	_check("元素说明写全九系", td.get("elements", []).all(func(e): return str(e.name) in er), er)
 	_check("连击说明不写阶和成色", X.detail("combo", 4, "perfect").split("\n")[0] == "传说词条", X.detail("combo", 4, "perfect"))

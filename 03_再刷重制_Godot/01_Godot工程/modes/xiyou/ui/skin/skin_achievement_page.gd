@@ -193,7 +193,7 @@ func sync() -> void:
 			have += 1
 	list_title = str(types[sc.type_index]) if sc.type_index < types.size() else ""
 	list_right = "%d / %d" % [have, sc.list.size()]
-	list.empty_text = "这一类没有成就"
+	list.empty_text = "暂无成就"
 	var rows := []
 	for id in sc.list:
 		rows.append(row_for(int(id)))
@@ -208,7 +208,7 @@ func sync() -> void:
 	list.active = sc.mode == "list"
 	_sync_card()
 	if sc.mode == "list":
-		set_hint_list([["Q / E", "翻页"], ["取消", "回到分类"]])
+		set_hint_list([["Q / E", "翻页"], ["取消", "返回"]])
 	else:
 		set_hint_list([["确定", "进入列表"], ["取消", "返回"]])
 	_syncing = false

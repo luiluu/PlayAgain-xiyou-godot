@@ -1887,9 +1887,17 @@ const SECTION_LABELS := {"effect": "^效果[：:]\\s*", "growth": "^成长[：:]
 const _SEC_ESC := "(?i)(?:\\\\|\u001b)(?:[a-z]+\\[\\d*\\]|[{}])"
 
 
-## 小标题。启封档里「伤害怎么算」只写「伤害」（Kyo 12-23，T886），西游档照旧
+## 小标题。启封档里「伤害怎么算→伤害」「自带→基础」「这一场→本场」（T886／T892），西游档照旧
 static func section_title(tag: String) -> String:
-	return "伤害" if tag == "formula" and XTianqi.active(XState.current) else str(SECTION_TITLES.get(tag, ""))
+	if XTianqi.active(XState.current):
+		match tag:
+			"formula":
+				return "伤害"
+			"base":
+				return "基础"
+			"now":
+				return "本场"
+	return str(SECTION_TITLES.get(tag, ""))
 
 
 static func _gap_row(r: Array) -> bool:
@@ -1991,9 +1999,16 @@ static func skin_card_data(rows: Array, obj := {}, tag_actor = null) -> Dictiona
 			"info", "base":
 				if not buckets.has(tag):
 					buckets[tag] = []
+				var tq_card := XTianqi.active(XState.current)
 				for c in cells:
 					for ln in str(c).split("\n", false):
-						buckets[tag].append(_cell(_js_trim(ln)))
+						var cell := _cell(_js_trim(ln))
+						if tq_card and tag == "info" and cell[0] == "暴击":
+							if cell[1] == "可":
+								continue
+							if cell[1] == "不可":
+								cell = ["不可暴击", ""]
+						buckets[tag].append(cell)
 			_:
 				if not buckets.has(tag):
 					buckets[tag] = []

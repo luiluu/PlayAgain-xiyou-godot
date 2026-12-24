@@ -266,22 +266,22 @@
   "forge_exchange": "印屑兑换（%d 个一件套装件，%d 个一把毕业武器）",
   "melt_none": "没有能熔的：要同印同部位的两件套装件（真印只和真印熔，武器不能熔），副件在背包里。",
   "melt_main": "熔到哪一件上（主件）？",
-  "melt_sub": "拿哪一件当副件？（熔完副件就没了）",
+  "melt_sub": "选副件（熔后销毁）",
   "melt_slot": "换掉主件的哪一条？",
   "melt_pick": "从副件里挑哪一条换过去？",
   "melt_dup": "副件的词条主件别处都有了（同名只生效一条），或换过来会超过这件的特效／传说上限，换不了。",
-  "melt_done": "熔好了：%s 换上了「%s」。",
+  "melt_done": "熔炼完成：%s 得「%s」。",
   "dismantle_none": "背包里没有能分解的七印装备（已装备的先卸下）。",
   "dismantle_head": "分解哪一件？",
   "dismantle_item": "%s（%d 个印屑）",
-  "dismantle_confirm": "分解「%s」？分了就没了。",
+  "dismantle_confirm": "分解「%s」？不可恢复",
   "dismantle_done": "\\I[310301]得到印屑 %d 个。",
   "exchange_head": "换什么？（印屑 %d）",
   "exchange_set": "一件随机部位的套装装备（%d 个）",
   "exchange_weapon": "一把毕业武器，流派自选、类型随机（%d 个）",
   "exchange_seal": "哪一印？",
-  "exchange_done": "换到了：%s。封着的，回祭坛揭开。",
-  "fail_no_shards": "印屑不够。",
-  "fail_other": "没成。"
+  "exchange_done": "换得「%s」（已封存，回祭坛解封）。",
+  "fail_no_shards": "印屑不足。",
+  "fail_other": "熔炼失败"
  }
 }

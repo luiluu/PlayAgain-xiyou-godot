@@ -70,7 +70,7 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 	if not it is Dictionary or int(it.get("base", 0)) != int(r.from):
 		return {"error": "没有可升阶的本命法宝"}
 	if XTianqiJinran.bound_item(s, actor_id) == null:
-		return {"error": "先把法宝从仓库取出来"}
+		return {"error": "请先从仓库取出法宝"}
 	if XTianqi.cleared_floors(s) < int(r.floor):
 		return {"error": "打过 %d 层再来" % int(r.floor)}
 	var a := s.actor(actor_id)
@@ -82,7 +82,7 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 	if slot >= 0 and not _can_replace(s, a, slot, template):
 		return {"error": "当前不能换下这件法宝"}
 	if XTianqiJinran.material_id() <= 0 or XTianqiJinran.material_count(s) < int(r.cost):
-		return {"error": "异源不足（要 %d）" % int(r.cost)}
+		return {"error": "异源不足（需 %d）" % int(r.cost)}
 	return {}
 
 
@@ -132,7 +132,7 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 	var back := _carry_gems(old, neu)
 	if not XGearSpend.room_for(s, back):
 		s.lose_gear(neu, false)
-		return {"error": "背包放不下拆下来的宝珠"}
+		return {"error": "背包空间不足，无法卸下宝珠"}
 	if XItemMarks.is_locked(s, old) and not XItemMarks.is_locked(s, neu):
 		XItemMarks.toggle_lock(s, neu)
 	var a := s.actor(actor_id)
@@ -180,11 +180,11 @@ static func run(host, s: XState, e) -> void:
 		await host.show_text(str(FACE[0]), int(FACE[1]), ["\\n<%s>%s。" % [WHO, str(bad.error)]])
 		return
 	var ask := ["\\n<%s>花 %d 个异源，升成%s。" % [WHO, int(r.cost), to_name], "品阶、词条、法宝等级和锁定都留着。", "宝珠孔不会变少，宝珠跟着换过去。"]
-	var yes: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), ask, ["升阶", "算了"], 1)
+	var yes: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), ask, ["升阶", "取消"], 1)
 	if yes != 0:
 		return
 	var res := upgrade(s, id)
 	var said := ["\\n<%s>%s" % [WHO, ("成了，拿好。" if res.has("ok") else str(res.get("error", "")) + "。")]]
 	if int(res.get("gems_back", 0)) > 0:
-		said.append("新法宝装不下的 %d 颗宝珠，退回背包了。" % int(res.gems_back))
+		said.append("孔位不足，%d 颗宝珠退回背包。" % int(res.gems_back))
 	await host.show_text(str(FACE[0]), int(FACE[1]), said)

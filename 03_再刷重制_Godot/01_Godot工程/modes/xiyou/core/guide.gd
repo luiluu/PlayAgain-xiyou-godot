@@ -557,8 +557,7 @@ static func advice_texts(s: XState) -> Array:
 		p1 += "守层者已全部通过，可继续推进34～36层或挑战副本首领获取养成材料与专属掉落。" if f >= 33 else "下一个守层者在第%d层（每层只能打一次；每通关 5 层高塔可抽取一位新伙伴）。" % (f + 1)
 		out.append(p1)
 		if not seg.is_empty():
-			var rate := pct(float(XDB.table("CodexOrbs").get("dropRate", 0.1)))
-			out.append("\\C[4]%s\\C[0]可反复刷：%s。胜利给抽奖券（另加 层数÷3 张）；同一个副本首领打满 1／10／50 次另给 10／30／100 张券，10 次后专属书掉率×2、50 次后×3；每场另有 %s 掉未鉴定神秘珠（菜单「宝珠坊」鉴定，高层品质更好）。" % [str(seg.title).replace("神魔之塔", "高塔"), _boss_summary(seg, 5), rate])
+			out.append("\\C[4]%s\\C[0]可反复刷：%s。胜利给抽奖券（另加 层数÷3 张）；同一副本首领打满 1／10／50 次另给 10／30／100 张券，10 次后专属书掉率 ×2、50 次后 ×3；胜利后概率掉落未鉴定神秘珠（宝珠坊鉴定，高层品质更好）。" % [str(seg.title).replace("神魔之塔", "高塔"), _boss_summary(seg, 5)])
 			var sp := "".join(PackedStringArray(seg.get("special", [])))
 			if sp != "":
 				out.append(sp)

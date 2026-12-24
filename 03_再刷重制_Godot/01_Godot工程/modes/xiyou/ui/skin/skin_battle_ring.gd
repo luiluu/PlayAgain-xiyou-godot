@@ -89,7 +89,7 @@ static func create_ring(parent: Control, list: Array, actor_name := "") -> XSkin
 	w.align = "center"
 	w.rows = maxi(list.size(), 1)
 	w.padding = 0.0
-	w.title = ("%s的行动" % actor_name) if actor_name != "" else ""   # T096：同样稿「美娜的行动」；「某某的回合」留给换人提示
+	w.title = ("%s的回合" % actor_name) if actor_name != "" else ""
 	w.canvas.visible = false
 	w._layout_ring()
 	w.sel_scale = XSkinSelScale.attach(w, peak())

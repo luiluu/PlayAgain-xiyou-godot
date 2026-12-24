@@ -258,7 +258,7 @@ func _test_cross_turn() -> void:
 	_check("legacy_turn_end_clears", on2 and not XGarou.saitama, {"on": on2, "after": XGarou.saitama})
 	# 卡面：天启篇模式卡不再写「本回合」「回合结束时关闭」
 	var note := str(XDB.rec("Skills", XGarou.MODE).get("note", ""))
-	_check("mode_card_next_action", note.contains("下一次行动可使用认真一拳；该次行动结束后关闭（跨回合保留）") and not note.contains("回合结束时关闭") and not note.contains("本回合"), note)
+	_check("mode_card_next_action", note.contains("下次行动可使用认真一拳；该次行动结束后关闭（跨回合保留）") and not note.contains("回合结束时关闭") and not note.contains("本回合"), note)
 
 	# R2（小A 核 P1-3）：天启篇防御也算一次行动——开模式→下回合防御→关；中间隔着敌人的行动（施放帧是别人的）也一样
 	g.cooldowns.clear()

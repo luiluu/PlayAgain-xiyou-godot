@@ -443,9 +443,10 @@ static func _now_growth_rows(obj: Dictionary, a) -> Variant:
 		10288:
 			return ["成长：治疗比例" + pct.call(c.call([0.25, 0.30, 0.35, 0.40]))]
 		10293:
-			return ["成长：队友储备比例" + pct.call(c.call([1, 1.25, 1.5, 1.75]) + 0.15 * rank), "成长：追加伤害系数" + x.call(c.call([5, 6, 7, 8]))]
+			var tq_w := "倍率" if XTianqi.active(XState.current) else "系数"
+			return ["成长：队友储备比例" + pct.call(c.call([1, 1.25, 1.5, 1.75]) + 0.15 * rank), "成长：追加伤害" + tq_w + x.call(c.call([5, 6, 7, 8]))]
 		10292:
-			return ["成长：伤害系数" + x.call(c.call([33, 50], [40, 60]))]
+			return ["成长：伤害" + ("倍率" if XTianqi.active(XState.current) else "系数") + x.call(c.call([33, 50], [40, 60]))]
 	return null
 
 
@@ -461,12 +462,13 @@ static func _tusu_xuan_growth_rows(obj: Dictionary, a) -> Variant:
 	var coef := func(actor_id: int, k: String) -> String: return str(floori(XGuyu.curve(lv, XTusuXuan.DAMAGE[actor_id].get(k, [0, 0, 0, 0]), XTusuXuan.LEVELS)))
 	var w: float = c.call([0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 1], [1, 10, 20, 30, 40, 50, 60])
 	var id := int(obj.get("id", 0))
+	var cw := "倍率" if XTianqi.active(XState.current) else "系数"
 	if TUSU_GROWTH.has(id):
-		return ["成长：伤害系数" + coef.call(XTusuXuan.TUSU, TUSU_GROWTH[id])]
+		return ["成长：伤害" + cw + coef.call(XTusuXuan.TUSU, TUSU_GROWTH[id])]
 	var lock: String = "锁定倍率×" + x.call(c.call([1.3, 1.5], [20, 60]))
 	var heming: String = "和鸣倍率×" + x.call(c.call([1.2, 1.5], [20, 60]))
 	var huzhen: String = "护阵倍率×" + x.call(c.call([0.85, 0.70], [20, 60]))
-	var hg: String = "治疗系数" + x.call(c.call([10, 20], [1, 60]))
+	var hg: String = "治疗" + cw + x.call(c.call([10, 20], [1, 60]))
 	var hgf: String = pct.call(c.call([0.20, 0.35], [1, 60]))
 	var lbf: String = pct.call(c.call([0.15, 0.35], [1, 60]))
 	# X.gongsuDefenseRate／gongsuDamageRate：学会共宿且 10 级解锁才有
@@ -487,7 +489,7 @@ static func _tusu_xuan_growth_rows(obj: Dictionary, a) -> Variant:
 		10320:
 			return ["成长：" + lock]
 		10321:
-			return ["成长：护盾系数" + pct.call(w) + "；保底比例" + pct.call(c.call([0.1, 0.3], [1, 60]))]
+			return ["成长：护盾" + cw + pct.call(w) + "；保底比例" + pct.call(c.call([0.1, 0.3], [1, 60]))]
 		10322:
 			return ["成长：" + heming]
 		10358:
@@ -502,17 +504,17 @@ static func _tusu_xuan_growth_rows(obj: Dictionary, a) -> Variant:
 		10335:
 			return ["成长：" + hg + "；保底比例" + hgf]
 		10326:  # 铸环守（屠苏本体）：新源 v0.62.12 nowGrowthRows 新加的一条，按屠苏等级，同 10321（悟空 newsrc9；其余「成长：」措辞归界面）
-			return ["成长：护盾系数" + pct.call(w) + "；保底比例" + pct.call(c.call([0.1, 0.3], [1, 60]))]
+			return ["成长：护盾" + cw + pct.call(w) + "；保底比例" + pct.call(c.call([0.1, 0.3], [1, 60]))]
 		10336:
-			return ["成长：护盾系数" + pct.call(w) + "；保底比例" + lbf]
+			return ["成长：护盾" + cw + pct.call(w) + "；保底比例" + lbf]
 		10337:
-			return ["成长：伤害系数" + coef.call(XTusuXuan.XUAN, "lengguang")]
+			return ["成长：伤害" + cw + coef.call(XTusuXuan.XUAN, "lengguang")]
 		10338, 10363:
 			return [shadow]
 		10339:
 			return ["成长：" + gs.replace("双防共享比例", "物防、魔防共享比例"), "成长：" + offense]
 		10361:
-			return ["成长：" + hg + "；治疗保底比例" + hgf, "成长：璃壁护盾系数" + pct.call(w) + "；璃壁护盾保底比例" + lbf]
+			return ["成长：" + hg + "；治疗保底比例" + hgf, "成长：璃壁护盾" + cw + pct.call(w) + "；璃壁护盾保底比例" + lbf]
 		10362:
 			return ["成长：" + gs.replace("双防共享比例", "物防、魔防共享") + "；触发加快" + str(floori(c.call([1, 3], [20, 60])) if lv >= 20 else 0)]
 	return null
@@ -564,7 +566,7 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 		var soul := XRaven.soul(a)
 		var p := XRaven.progress(a) if a != null else 0.0
 		if id >= 10122 and id <= 10126:
-			out["成长：魄倍率"] = "成长：魄倍率" + n2.call(XRaven.legion_rate(a)) + "；阶位系数" + n2.call(XRaven.skill_coefficient(a, id))
+			out["成长：魄倍率"] = "成长：魄倍率" + n2.call(XRaven.legion_rate(a)) + "；阶位" + ("倍率" if XTianqi.active(XState.current) else "系数") + n2.call(XRaven.skill_coefficient(a, id))
 		if id == 10128 or id == 10135:
 			out["成长：下一阶门槛"] = "成长：下一阶门槛" + str(XRaven.REQUIRE[st + 1]) + "灵魂（已有" + str(floori(soul)) + "）" if st < 5 else "成长：已完成五阶"
 		if id == 10130:
@@ -596,7 +598,7 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 			out["成长：共鸣倍率"] = "成长：共鸣倍率×" + n2.call(dmg if on and not dragon and lv >= 5 else 1.0) + "；暴击率＋" + pc.call(cr * 100 if on else 0.0)
 	if who == 169 and id >= 10171 and id <= 10174:
 		var seg := XYomiJingliu.repeats(a, id)
-		out["段数："] = "段数：" + str(seg) + ("（幸运达到物攻一半 +1段、等于物攻 +2段，多的每段算半段）" if XTianqiSkills.cards_on() else "（幸运每6666点＋1段，最多＋6）")
+		out["段数："] = "段数：" + str(seg) + ("（幸运达物攻一半 +1 段、等于物攻 +2 段，额外段半伤）" if XTianqiSkills.cards_on() else "（幸运每6666点＋1段，最多＋6）")
 	if who == 170:  # chars-gaps2：原版 dyn2 who===170（J.visibleSoulRows 取「：」后最后一段）
 		if id == 10194:
 			var souls := []
@@ -611,7 +613,7 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 			out["成长：最大生命"] = "成长：最大生命＋" + pc.call(lv * 10) + "；物攻、速度＋" + pc.call(lv * 5)
 			out["成长：暴击率"] = "成长：暴击率＋" + pc.call(lv * 10) + "；爆伤、伤害＋" + pc.call(lv * 40)
 		if id == 10205 or id == 10211 or (id >= 10216 and id <= 10223):
-			out["成长：咒具成长系数"] = "成长：咒具成长系数×" + num(roundf(XToji.output_growth_at(lv, id == 10205 or (id >= 10216 and id <= 10219)) * 1000.0) / 1000.0)
+			out["成长：咒具成长系数"] = "成长：咒具成长" + ("倍率" if XTianqi.active(XState.current) else "系数") + "×" + num(roundf(XToji.output_growth_at(lv, id == 10205 or (id >= 10216 and id <= 10219)) * 1000.0) / 1000.0)
 	if who == 172:
 		if [10239, 10247, 10248, 10249].has(id):
 			out["成长：术式威力"] = "成长：术式威力" + num(XSukuna.coefficient(a) if a != null else 88888.0)
@@ -621,12 +623,13 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 			var emp := int(d.get("emp", 0))
 			var awake: bool = a != null and a.state_ids.has(XSukuna.AWAKE)
 			var dom: bool = a != null and int(d.get("domain", 0)) > 0 and a.state_ids.has(XSukuna.DOMAIN)
-			out["成长：斩击强化"] = "成长：斩击强化：下一次斩击＋" + pc.call(((0.35 if dom else 0.2) + (emp - 1) * 0.05) * 100) if emp and awake else "成长：斩击强化：未储存"
+			var nx_w := "下次" if XTianqi.active(XState.current) else "下一次"
+			out["成长：斩击强化"] = "成长：斩击强化：" + nx_w + "斩击＋" + pc.call(((0.35 if dom else 0.2) + (emp - 1) * 0.05) * 100) if emp and awake else "成长：斩击强化：未储存"
 	if who == 173:
 		var f := XGarou.form(a)
 		var ps: Dictionary = f.passives
 		if id >= 10250 and id <= 10263:
-			out["成长：形态系数"] = "成长：形态系数" + str(f.scale)
+			out["成长：形态系数"] = "成长：形态" + ("倍率" if XTianqi.active(XState.current) else "系数") + str(f.scale)
 		if id == 10266:
 			out["成长：每层进化"] = "成长：每层进化伤害＋" + str(ps.evolution_base_per_stack_percent if ps.evolution_enabled else 0) + "%"
 		if id == 10267:
@@ -642,7 +645,7 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 			out["目标："] = "目标：" + ("敌方全体" if yh.call(10276) else "敌方单体")
 			out["段数："] = "段数：" + ("2" if yh.call(10277) else "1")
 			if yh.call(10277) and XTianqiBase.TUNE_T865 and XTianqiSkills.cards_on():
-				out["段数："] = "段数：2（每段按55.5%算）"  # T865：双针并行每针 ×0.555，伤害行写的是单针全额
+				out["段数："] = "段数：2 段（每段 55.5%）"  # T865：双针并行每针 ×0.555，伤害行写的是单针全额
 		var mul := "4" if lv >= 50 and rank >= 2 else "3" if lv >= 40 and rank >= 1 else "2.5" if lv >= 35 and rank >= 1 else "2" if lv >= 30 else "1.5" if lv >= 25 else "1"
 		if id >= 10276 and id <= 10281 and id != 10280:
 			var t := "成长：生命、魔攻、敏捷成长×" + mul

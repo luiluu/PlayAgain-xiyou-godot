@@ -229,16 +229,17 @@ func _run() -> void:
 	a.add_param(6, -20000)
 	a.param_refresh()
 	_check("max_of_back", is_equal_approx(float(a.param(6)), agi0) and is_equal_approx(_f(a, e, 1232), m0[0]))
-	_check("max_of_card", str(XDB.rec("Skills", 1232).note).contains("折算：敏捷先乘2.4，再比高低"), str(XDB.rec("Skills", 1232).note).right(300))
+	_check("max_of_card", str(XDB.rec("Skills", 1232).note).contains("物攻、敏捷×2.4取高×1") and not str(XDB.rec("Skills", 1232).note).contains("折算："), str(XDB.rec("Skills", 1232).note).right(300))
 	_check("max_of_plain", not str(XDB.rec("Skills", 1177).note).contains("折算："))
-	_check("bone_note", str(XDB.rec("States", 502).note).contains("幸运×50%的伤害（幸运先乘3.3，最多3层）"), XDB.rec("States", 502).note)
+	_check("bone_note", str(XDB.rec("States", 502).note).contains("幸运×165%的伤害（最多3层）") and not str(XDB.rec("States", 502).note).contains("先乘"), XDB.rec("States", 502).note)
 	_check("dot_atk_note", not str(XDB.rec("States", 106).note).contains("先乘"))
 	# 4. 单段上限、预算仍按卡面权重
 	var d73: Dictionary = XTianqiSkills.spec(9973).damage
 	_check("hit_weight_card", is_equal_approx(XTianqiSkills.hit_weight(d73), float(d73.stats.atk) + float(d73.stats.agi)), d73)
-	# 卡面
-	for row in [[9973, "敏捷先乘2.4"], [4940, "幸运先乘3.3"], [10539, "物攻、魔攻各先乘1.6"]]:
-		_check("card_%d" % row[0], str(XDB.rec("Skills", row[0]).note).contains(row[1]), XTianqiBase.fold_line(XTianqiSkills.spec(row[0]).damage.stats))
+	# 卡面（T892：折算倍数直接乘进伤害行，不挂单独折算行）
+	for row in [[9973, "物理攻击×36%＋敏捷×86.4%"], [4940, "魔法攻击×2＋幸运×6.6"], [10539, "物理攻击、魔法攻击各×120%"]]:
+		var ntxt := str(XDB.rec("Skills", row[0]).note)
+		_check("card_%d" % row[0], ntxt.contains(row[1]) and not ntxt.contains("折算："), ntxt.right(260))
 	_check("card_plain_none", not str(XDB.rec("Skills", 6913).note).contains("折算："))
 	_check("card_book_none", XTianqiGeneralBooks.on() and str(XDB.rec("Skills", 6227).note).contains("幸运") and not str(XDB.rec("Skills", 6227).note).contains("折算："), str(XDB.rec("Skills", 6227).note).right(300))  # 通用书公式不折算，卡面不许写
 	# 骨毒

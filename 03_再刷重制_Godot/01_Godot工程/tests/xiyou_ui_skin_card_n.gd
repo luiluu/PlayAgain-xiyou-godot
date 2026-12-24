@@ -553,10 +553,10 @@ func _merchant() -> void:
 	XAbyssMerchant.ledger(s).balances[key0] = cost0 - 4
 	page.tiers("武器")
 	var cs := tr.card_data(tr.rows[0])
-	check("mc.tier.short_gray_button", cs.buttons[0].disabled and cs.buttons[0].text == XSkinMerchantPage.T_SHORT_POINTS and str(cs.sections).contains("还差 4 点"), cs)
+	check("mc.tier.short_gray_button", cs.buttons[0].disabled and cs.buttons[0].text == XSkinMerchantPage.T_SHORT_POINTS and str(cs.sections).contains("缺 4 点"), cs)
 	await shots("merchant_tier_short")
 	# 灰行行尾写原因（T254 3.18）：点数不够／次数已用完／（首页池空）不可选；灰按钮点一下蜂鸣、焦点不留
-	check("mc.row_reason_short", tr.list.items[0].get("right", "") == "点数不够" and tr.list.items[0].get("disabled", false), tr.list.items)
+	check("mc.row_reason_short", tr.list.items[0].get("right", "") == "点数不足" and tr.list.items[0].get("disabled", false), tr.list.items)
 	var wev := _click(tr.card.button_rect(0).get_center())
 	XSound.system_log.clear()
 	tr._on_card_gui(wev)
@@ -566,7 +566,7 @@ func _merchant() -> void:
 	XAbyssMerchant.ledger(s).balances[key0] = 100
 	XAbyssMerchant.run(s).used = int(XAbyssMerchant.config().get("visitLimit", 0))
 	page.tiers("武器")
-	check("mc.row_reason_times", tr.list.items[0].get("right", "") == "次数已用完" and tr.card_data(tr.rows[0]).buttons[0].text == "次数已用完", tr.list.items)
+	check("mc.row_reason_times", tr.list.items[0].get("right", "") == "次数已尽" and tr.card_data(tr.rows[0]).buttons[0].text == "次数已尽", tr.list.items)
 	XAbyssMerchant.run(s).used = run_used
 	# 珍藏行：按钮文字与可否进入跟列表行一致（不写「抽取」）
 	XAbyssMerchant.ledger(s).balances[key0] = 100

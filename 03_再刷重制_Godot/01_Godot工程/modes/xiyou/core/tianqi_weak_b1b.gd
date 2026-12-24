@@ -74,7 +74,7 @@ class Guanyu:
 		if not bool(f.get("w14", false)) or not XTianqiWeakB1B._is(skill, XTianqiWeakB1B._p("w14").get("skills", [])):
 			return {}
 		return {"skill": XTianqiWeakB1B._copy(skill, {"force": ["target_hp_above", "target_hp_below"]}), "targets": targets,
-			"logs": [XTianqiWeakB1B._say("偃月拖刀：此技能以双倍伤害斩出！")]}
+			"logs": [XTianqiWeakB1B._say("偃月拖刀：此技能伤害翻倍！")]}
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var u = f.get("user")

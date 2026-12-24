@@ -262,7 +262,7 @@ def share_damage_budget(sid, output, stats):
 def passive_desc(output, stats, skills, states, system):
     labels, elements, types = [], {}, {}
     named_skills, weapons, procs = defaultdict(list), defaultdict(list), defaultdict(list)
-    misc = {'passiveHarmRi': '最终伤害', 'passiveCrHarmRi': '暴击伤害',
+    misc = {'passiveHarmRi': '伤害', 'passiveCrHarmRi': '暴击伤害',
             'passivePREE': '先攻概率', 'passiveASUP': '防偷袭概率',
             'ConsumeReduceAll': '资源消耗'}
 
@@ -291,7 +291,7 @@ def passive_desc(output, stats, skills, states, system):
         elif key == 'passiveIRUP':
             labels.append('物品掉率提高')
         elif key == 'passiveGRUP':
-            labels.append('金钱获取提高')
+            labels.append('精魂获取提高')
         elif key == 'passiveEXTTP':
             labels.append(f'TP 上限 +{pct}')
         elif key.startswith('passiveSPBST'):
@@ -429,7 +429,7 @@ def passive_row(sk, ce_skills, skills, states, system):
     if stats:
         output['CodexParamRate'] = ','.join(f'{ix}:{stats[ix]}' for ix in sorted(stats))
     if sid in (2822, 6139, 6159):
-        labels.append('最终伤害 +15%' if sid == 2822 else '最终伤害 +10%')
+        labels.append('伤害 +15%' if sid == 2822 else '伤害 +10%')
     if certain_hit:
         labels.append('所有攻击必定命中')
     if attack:

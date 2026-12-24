@@ -206,11 +206,11 @@ static func status_line(key: String, a) -> String:
 	var n := layers(cnt, base, share)
 	match key:
 		RAVEN:
-			return "冥冠：灵魂 %s → 魔法攻击 +%s（超 20 万起算，越往后涨得越慢）" % [_fmt_int(floori(cnt)), _fmt_int(flat_amount(RAVEN, 4, n))]
+			return "灵魂 %s → 魔攻 +%s（超 20 万起算，渐缓）" % [_fmt_int(floori(cnt)), _fmt_int(flat_amount(RAVEN, 4, n))]
 		NANOHA:
-			return "超限适应：适应 %s 次 → 额外最大生命 +%s、最大魔法 +%s（超 2,000 次起算，越往后涨得越慢）" % [_fmt_num(cnt), _fmt_int(flat_amount(NANOHA, 0, n)), _fmt_int(flat_amount(NANOHA, 1, n))]
+			return "适应 %s 次 → 额外最大生命 +%s、最大魔法 +%s（超 2,000 次起算，渐缓）" % [_fmt_num(cnt), _fmt_int(flat_amount(NANOHA, 0, n)), _fmt_int(flat_amount(NANOHA, 1, n))]
 		LIUYING:
-			return "不熄之火：胜场 %s → 额外余烬生命 +%s、伤害 +%d%%（超 300 场起算，越往后涨得越慢）" % [_fmt_int(floori(cnt)), _fmt_int(ember_bonus(n)), dmg_pct_of(n)]
+			return "胜场 %s → 额外余烬生命 +%s、伤害 +%d%%（超 300 场起算，渐缓）" % [_fmt_int(floori(cnt)), _fmt_int(ember_bonus(n)), dmg_pct_of(n)]
 	return ""
 
 
@@ -379,4 +379,4 @@ static func crown_hint(s: XState = null) -> String:
 		s = XState.current
 	if not CROWN_FLOOR or s == null or not XTianqi.active(s) or data().is_empty():
 		return ""
-	return "仅在当前最高层往下%d层内（及高难／终局副本）获胜才会成长" % crown_window()  # 小A 文字审（Neon 11-26）定稿；打头的 ※ 由 XDemonCrown.describe 拼
+	return "仅最高层向下 %d 层内及终局副本获胜成长" % crown_window()  # 打头的 ※ 由 XDemonCrown.describe 拼

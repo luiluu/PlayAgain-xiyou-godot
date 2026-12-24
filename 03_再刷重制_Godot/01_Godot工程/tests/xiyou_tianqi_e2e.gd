@@ -617,11 +617,11 @@ func _cancel_and_overwrite() -> void:
 	_check("cancel.new_game", await _title_key("new_game"))
 	await _wait(func(): return _btn("TianqiSlot%d" % SLOT) != null, 60)
 	await _press_focused(_btn("TianqiSlot%d" % SLOT))
-	_check("cancel.overwrite_page", _btn_text("覆盖它") != null and _btn_text("换一格") != null, _page_title())
+	_check("cancel.overwrite_page", _btn_text("覆盖") != null and _btn_text("换槽位") != null, _page_title())
 	await _press_focused(_btn_text("换一格"))
 	_check("cancel.back_to_slots", _btn("TianqiSlot%d" % SLOT) != null, _page_title())
 	await _press_focused(_btn("TianqiSlot%d" % SLOT))
-	await _press_focused(_btn_text("覆盖它"))
+	await _press_focused(_btn_text("覆盖"))
 	_check("cancel.overwrite_to_difficulty", _btn("TianqiDifficulty_jiusi") != null, _page_title())
 	await _press_focused(_btn("TianqiDifficulty_jiusi"))
 	_check("cancel.lineup_page", _btn("TianqiReroll") != null, _page_title())
@@ -651,7 +651,7 @@ func _touch_main() -> void:
 	if not _check("touch.slot_page", slot_btn != null, _page_title()):
 		return
 	await _tap_node(slot_btn)
-	var over := _btn_text("覆盖它")
+	var over := _btn_text("覆盖")
 	_check("touch.overwrite_page", over != null, _page_title())
 	if over != null:
 		await _tap_node(over)

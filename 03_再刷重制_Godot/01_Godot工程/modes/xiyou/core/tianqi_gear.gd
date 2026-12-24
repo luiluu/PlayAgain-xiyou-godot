@@ -1637,7 +1637,7 @@ static func _build_xiandao_armor_note(cfg: Dictionary) -> String:
 	var stock := int(cfg.get("shop_stock", 1))
 	var hit_p := int(cfg.get("hit_pct", 30))
 	var cri_p := int(cfg.get("cri_pct", 25))
-	var eff := str(cfg.get("effect_text", "开战触发仙道破虚（保留变身外观）：前3回合最终伤害+20%、爆伤+25%，第4回合起转为常驻最终伤害+8%"))
+	var eff := str(cfg.get("effect_text", "开战触发仙道破虚（保留变身外观）：前 3 回合伤害 +20%、爆伤 +25%，第 4 回合起转为常驻伤害 +8%"))
 	return "\n".join([
 		"<dh:183>",
 		"<req_level:%d>" % req,
@@ -1729,7 +1729,7 @@ static func xiandao_state_rec(id: int, base_table: Array) -> Dictionary:
 	out["autoRemovalTiming"] = 0
 	out["removeAtBattleEnd"] = true
 	var note := _xiandao_re_harm.sub(str(src.get("note", "")), "", true)
-	var sn := str(cfg.get("state_note", "前3回合最终伤害+20%、爆伤+25%；第4回合起转为常驻最终伤害+8%"))
+	var sn := str(cfg.get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%"))
 	if _xiandao_re_statenote.search(note) != null:
 		note = _xiandao_re_statenote.sub(note, "<StateNote>\n%s\n</StateNote>" % sn, true)
 	else:

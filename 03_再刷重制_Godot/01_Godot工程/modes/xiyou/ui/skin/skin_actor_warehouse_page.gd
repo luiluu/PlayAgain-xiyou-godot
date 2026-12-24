@@ -15,7 +15,7 @@ static var ENABLED := true
 ## 玩家可见文字（待小A 审）
 const T_TITLE := "角色仓库"
 const T_TABS := ["队伍", "仓库"]
-const T_EMPTY_STORE := "仓库是空的"
+const T_EMPTY_STORE := "空无一物"
 const T_MIN_ONE := XActorWarehouse.LAST_ACTOR_TEXT   # 「队伍最少保留一位角色」，同旧页提示（小A文字审）
 const T_OFF := "停用"
 ## 替补经验（T294）：战斗经验只发队伍里的人（battle_logic.gd 发奖励段：state.members()），仓库角色不拿；

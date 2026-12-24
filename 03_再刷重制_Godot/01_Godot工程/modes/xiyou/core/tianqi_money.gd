@@ -375,15 +375,15 @@ static func scale_price(s: XState) -> int:
 ## 买一样：返回 {ok} 或 {error}
 static func buy_good(s: XState, good: String) -> Dictionary:
 	if not scale_on(s) or not GOODS.has(good):
-		return {"error": "现在不能买"}
+		return {"error": "不可购买"}
 	var sc := scale_state(s)
 	if (sc.goods as Array).has(good):
-		return {"error": "这一层已经买过%s了" % GOODS_NAME[good]}
+		return {"error": "本层已购%s" % GOODS_NAME[good]}
 	if int(sc.buys) >= int(_sec("scale").get("max_buys", 3)):
-		return {"error": "这一层买不了更多了"}
+		return {"error": "本层已达上限"}
 	var cost := scale_price(s)
 	if int(s.gold) < cost:
-		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "")), cost]}
+		return {"error": "%s不足（需 %d）" % [str(XDB.system().get("currencyUnit", "")), cost]}
 	s.gain_gold(-cost)
 	(sc.goods as Array).append(good)
 	sc.buys = int(sc.buys) + 1
@@ -423,17 +423,17 @@ static func run_scale(host, s: XState) -> void:
 			labels.append(_good_label(s, g, sc))
 		labels.append("离开")
 		var unit := str(XDB.system().get("currencyUnit", ""))
-		var head := "第 %d 层（只管这一层）　已买 %d／%d　下一样 %d%s　身上 %d%s" % [int(sc.floor), int(sc.buys), int(_sec("scale").get("max_buys", 3)),
+		var head := "第 %d 层（本层有效）　已购 %d／%d　下项 %d %s　持有 %d %s" % [int(sc.floor), int(sc.buys), int(_sec("scale").get("max_buys", 3)),
 			scale_price(s), unit, int(s.gold), unit]
 		var i: int = await host.show_text_with_choices("", 0, [head], labels, labels.size() - 1)
 		if i < 0 or i >= GOODS.size():
 			break
 		var r := buy_good(s, GOODS[i])
-		await host.show_text("", 0, [str(r.error) if r.has("error") else "买下了%s，只管这一层。" % GOODS_NAME[GOODS[i]]])
+		await host.show_text("", 0, [str(r.error) if r.has("error") else "购得%s，本层有效。" % GOODS_NAME[GOODS[i]]])
 
 
 static func _good_label(s: XState, g: String, sc: Dictionary) -> String:
 	var t := _sec("scale")
 	var desc: String = {"wheat": "每场开战全队回满生命与魔法", "oil": "全队承伤 −%d%%" % roundi(float(t.get("oil", 0.1)) * 100),
 		"wine": "全队伤害 +%d%%" % roundi(float(t.get("wine", 0.1)) * 100)}[g]
-	return "%s：%s%s" % [GOODS_NAME[g], desc, "（已买）" if (sc.goods as Array).has(g) else ""]
+	return "%s：%s%s" % [GOODS_NAME[g], desc, "（已购）" if (sc.goods as Array).has(g) else ""]

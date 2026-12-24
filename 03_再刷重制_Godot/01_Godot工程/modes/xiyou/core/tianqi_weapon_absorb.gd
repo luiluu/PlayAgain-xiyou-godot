@@ -123,7 +123,7 @@ static func error_of(s: XState, target: Dictionary, slot: int, material: Diction
 			same += 1
 	var lim := T.per_item_max(layer, q)
 	if lim >= 0 and same + 1 > lim:
-		return "目标武器这一层的词条满了"
+		return "目标武器此层词条已达上限"
 	return ""
 
 
@@ -143,7 +143,7 @@ static func absorb(s: XState, target: Dictionary, slot: int, material: Dictionar
 	var e: Dictionary = (entries(material)[idx] as Dictionary).duplicate(true)
 	var price := price_of(s, e)
 	if int(s.gold) < price:
-		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
+		return {"error": "%s不足（需 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
 	if not XGearSpend.take(s, [material]) or XAlienation._has(s.gear, material):
 		return {"error": "材料消耗失败"}
 	s.gain_gold(-price)

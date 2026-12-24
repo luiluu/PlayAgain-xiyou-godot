@@ -219,11 +219,11 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 			r.autoRemovalTiming = 2
 			r.minTurns = OVERLOAD_TURNS
 			r.maxTurns = OVERLOAD_TURNS
-			desc = "2回合内自己主动放的下一招伤害招，伤害+60%。"
+			desc = "2回合内主动施放的下次伤害技，伤害+60%。"
 		ST_FREE_ULT:
 			r.name = "彗星待发"
 			r.iconIndex = 881
-			desc = "下一次奥义·赤红彗星不需要龙气，且无视冷却。"
+			desc = "下次「奥义·赤红彗星」免龙气、无视冷却。"
 	r.note = "<BuffType:%s>\n<StateNote>%s</StateNote>" % [buff_type, desc]
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	r.erase("yep")

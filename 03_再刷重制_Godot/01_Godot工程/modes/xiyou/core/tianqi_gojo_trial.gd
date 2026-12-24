@@ -67,7 +67,7 @@ const LAST_STATE := 2802
 
 const TEXT_LOST := "试炼未通过，可以再次挑战。"
 const TEXT_WIN := "试炼「%s」通过！%s完成%s进阶。"
-const TEXT_PASSED := "试炼「%s」通过！条件够了就能在进阶界面进阶。"
+const TEXT_PASSED := "试炼「%s」通过！满足条件即可进阶。"
 const TEXT_LACK := "试炼：%s"
 
 static var _data := {}

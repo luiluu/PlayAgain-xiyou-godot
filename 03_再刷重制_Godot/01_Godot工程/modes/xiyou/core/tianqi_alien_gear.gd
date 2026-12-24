@@ -202,7 +202,7 @@ static func _strip(n: String) -> String:
 ## 给一件装备打上天启篇异化（掉落、刻印共用）。affix 空＝本线本级随机
 static func attach(s: XState, i: Dictionary, line: String, level: String, affix := "", rng := Callable()) -> Dictionary:
 	if level_info(level).is_empty() or line_keys(line).is_empty():
-		return {"error": "没有这条线或这一级"}
+		return {"error": "无效路线或等级"}
 	var fam := family(line, level)
 	if affix == "":
 		if fam.is_empty():
@@ -357,7 +357,7 @@ static func reroll(s: XState, i: Dictionary) -> Dictionary:
 	if pool.is_empty():
 		return {"error": "这一级没有别的词条可抽"}
 	if s.item_count(XAlienation.stone_id()) < _cost("reroll"):
-		return {"error": "缺少异化石"}
+		return {"error": "异化石不足"}
 	s.gain_item(XAlienation.stone_id(), -_cost("reroll"))
 	var roll := XTianqiRandom.item_roll(s, i, "alien_reroll")  # 存档派生（装备随机身份 tq_seed_id＋tq_rng_n），读档、进出仓库都不能重抽出别的（O-449）
 	XAlienation.ledger(s).pending = {"uid": m.uid, "kind": XAlienation.kind(i), "id": str(i.get("instanceId", "")), "old": m.affix,
@@ -368,7 +368,7 @@ static func reroll(s: XState, i: Dictionary) -> Dictionary:
 ## 取核：装备没了，得一颗同线同级同词条的异化核
 static func extract_core(s: XState, i: Dictionary) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能取核"}
+		return {"error": "不可取核"}
 	if not XAlienation.can_operate(s, i):
 		return {"error": XAlienation.OPERATE_ERROR}
 	if XGearSpend.refuse(s, i) != "":
@@ -396,7 +396,7 @@ static func engrave(s: XState, index: int, target: Dictionary) -> Dictionary:
 	if not engrave_targets(s).any(func(e): return is_same(e, target)):
 		return {"error": "只能刻到背包里未装备、未锁定、未绑定的武器或防具上"}
 	if s.item_count(XAlienation.stone_id()) < _cost("engrave"):
-		return {"error": "缺少异化石"}
+		return {"error": "异化石不足"}
 	var core: Dictionary = list[index]
 	var r := attach(s, target, str(core.line), str(core.level), str(core.affix))
 	if r.has("error"):
@@ -413,7 +413,7 @@ static func purify(s: XState, i: Dictionary) -> Dictionary:
 	if not XAlienation.can_operate(s, i):
 		return {"error": XAlienation.OPERATE_ERROR}
 	if s.item_count(XAlienation.stone_id()) < _cost("purify"):
-		return {"error": "缺少异化石"}
+		return {"error": "异化石不足"}
 	var n := purify_refund(i)
 	s.gain_item(XAlienation.stone_id(), -_cost("purify"))
 	i.name = str(XAlienation.mark(i).get("plainName", i.name))

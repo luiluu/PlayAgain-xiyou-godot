@@ -316,7 +316,7 @@ static func altar_options(s: XState) -> Array:
 	var out := [{"id": "enter", "label": "揭印（进里副本）"}]
 	var n := sealed_items(s).size()
 	if n > 0:
-		out.append({"id": "reveal", "label": "揭开封着的（%d 件）" % n})
+		out.append({"id": "reveal", "label": "解封（%d 件）" % n})
 	if not progress(s).bag.is_empty():
 		out.append({"id": "bag", "label": "看印库"})
 	if XTianqiQiyinEquip.on(s):
@@ -398,7 +398,7 @@ static func _ask_offering(host, s: XState, key: String):
 			return null
 		var labels: Array = weapons.map(func(w): return str(w.name))
 		labels.append("返回")
-		var w: int = await host.show_text_with_choices("", 0, ["献哪一把？（献了就没了）"], labels, labels.size() - 1)
+		var w: int = await host.show_text_with_choices("", 0, ["献祭哪把？（不可恢复）"], labels, labels.size() - 1)
 		if w < 0 or w >= weapons.size():
 			return null
 		return XTianqiQiyinEquip.weapon_offering(weapons[w])
@@ -517,7 +517,7 @@ static func settle(host, s: XState, key: String, offering: Dictionary, run: Dict
 	if refund:
 		await say(host, "key_refund")
 	if not got.is_empty():
-		var i: int = await host.show_text_with_choices("", 0, ["现在就揭开吗？"], ["揭开", "先收着"], 1)
+		var i: int = await host.show_text_with_choices("", 0, ["立即解封？"], ["解封", "暂存印库"], 1)
 		if i == 0:
 			for idx in range(first_idx, first_idx + got.size()):
 				await XTianqiQiyinShow.reveal(host, progress(s).bag[idx])  # 演出：封印碎开

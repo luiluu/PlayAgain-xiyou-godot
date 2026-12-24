@@ -591,7 +591,7 @@ static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 		return {"error": "这件已浸染过"}
 	var iid := str(item.get("instanceId", ""))
 	if iid == "":
-		return {"error": "这件没有实例号"}
+		return {"error": "不可浸染"}
 	var j := _blank()
 	j.slots[0] = _roll_entry(s, actor_id, j, 1)
 	j.n = 1
@@ -606,7 +606,7 @@ static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 ## 强化换件（3.2 唯一例外）：本命的整份 jinran 搬到 new_item、bound 改指新实例，旧件的 jinran 清掉（含旧件存于普通方桌仓库）。J2 在原机制换件的同一次提交里调
 static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能搬"}
+		return {"error": "不可转移"}
 	var old = _bound_source(s, actor_id)
 	if old == null:
 		return {"error": "没有本命"}
@@ -680,7 +680,7 @@ static func advance(s: XState, actor_id: int) -> Dictionary:
 	var to := tier + 1
 	var cost := step_cost(to)
 	if material_id() <= 0 or material_count(s) < cost:
-		return {"error": "异源不足（要 %d）" % cost}
+		return {"error": "异源不足（需 %d）" % cost}
 	var rate := int(rate_of(j, to).rate)
 	var n := int(j.n)
 	s.gain_item(material_id(), -cost)
@@ -715,12 +715,12 @@ static func wash(s: XState, actor_id: int, slot: int) -> Dictionary:
 		return it
 	var j: Dictionary = it[FIELD]
 	if int(j.tier) < MAX_TIER:
-		return {"error": "异构后才能洗"}
+		return {"error": "异构后可重洗"}
 	if slot < 1 or slot > SLOTS or not j.slots[slot - 1] is Dictionary:
 		return {"error": "没有这一格"}
 	var cost := wash_cfg("cost", 40)
 	if material_id() <= 0 or material_count(s) < cost:
-		return {"error": "异源不足（要 %d）" % cost}
+		return {"error": "异源不足（需 %d）" % cost}
 	var n := int(j.n)
 	s.gain_item(material_id(), -cost)
 	var cands := _draw(s, actor_id, j, slot)
@@ -811,11 +811,11 @@ static func spend_marks(s: XState, actor_id: int, slot: int) -> Dictionary:
 		return it
 	var j: Dictionary = it[FIELD]
 	if int(j.wash_marks) < wash_cfg("marks_need", 6):
-		return {"error": "洗痕不够"}
+		return {"error": "强化进度不足"}
 	if slot < 1 or slot > SLOTS or not j.slots[slot - 1] is Dictionary:
 		return {"error": "没有这一格"}
 	if str(j.slots[slot - 1].get("tone", "")) == "nong":
-		return {"error": "已经是浓的"}
+		return {"error": "已达上限"}
 	j.slots[slot - 1].tone = "nong"
 	j.wash_marks = 0
 	return {"ok": j.slots[slot - 1]}

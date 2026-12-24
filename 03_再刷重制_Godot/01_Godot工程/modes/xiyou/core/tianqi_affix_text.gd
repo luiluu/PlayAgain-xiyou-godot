@@ -186,6 +186,35 @@ static func detail(key: String, tier: int, grade: String, extra := {}) -> String
 	return "\n".join(PackedStringArray(lines))
 
 
+const _DETAIL_RULE_KEYS := ["final_damage", "first_strike", "last_stand", "headhunter", "skill_level", "recast", "combo", "reaction"]
+
+
+## 装备 Y 展开「完整说明」时追加的词条规则行（承接短行略去的相加/生效条件，T892 D514）
+static func detail_rule_rows(obj: Dictionary) -> Array:
+	if not XTianqi.active(XState.current) or obj.is_empty():
+		return []
+	var list = obj.get("tianqi_affixes", null)
+	if not (list is Array) or (list as Array).is_empty():
+		return []
+	var out := []
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		var k := str(a.get("key", ""))
+		if not (k in _DETAIL_RULE_KEYS):
+			continue
+		var t := int(a.get("tier", 1))
+		var g := str(a.get("grade", "normal"))
+		var extra: Dictionary = a.get("extra", {}) if a.get("extra") is Dictionary else {}
+		var f := _fills(k, t, g, extra)
+		if f.is_empty():
+			continue
+		var dt := _fill(str(entry(k).get("detail", "")), f)
+		if dt != "":
+			out.append("· %s：%s" % [entry_line(a, t, false), dt])
+	return out
+
+
 # ---- T827（D460）：天衣随机词条展示辅助（只读；发行空壳自动返回安全默认值） ----
 
 static func tier_name(tier: int) -> String:

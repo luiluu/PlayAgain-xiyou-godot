@@ -89,6 +89,11 @@ func _build() -> void:
 				var crowd := "" if compare else XTianqiSuits.note(actor, item)  # 天启篇一人最多两套（T513）
 				if crowd != "":
 					_rows.push_front({"text": crowd, "color": XUiSkin.GOLD})
+				var extra_rules := XTianqiAffixText.detail_rule_rows(item) + XTianqiQiyinGear.detail_rule_rows(item)
+				if not extra_rules.is_empty():
+					_rows.append({"text": "── 完整规则 ──", "color": XUiSkin.GOLD})
+					for er in extra_rules:
+						_rows.append({"text": str(er), "color": XUiSkin.TEXT_2})
 		1:
 			var names: Array = XDB.system().get("terms", {}).get("params", [])
 			if actor != null:
