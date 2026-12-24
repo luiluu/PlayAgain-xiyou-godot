@@ -572,7 +572,7 @@ func _extend() -> void:
 					t.state_ids.assign([sid])
 					t.state_turns = {sid: 5}
 					XTianqiSkillPeak._store(lg).frame = {"u": a, "skill": sk, "root": XTianqiSkillLevel.root(a, int(v)), "depth": lg._exec_depth}
-					XTianqiSkillPeak.note_state(lg, a, t, sid, sk)
+					XTianqiSkillPeak.extend_state(lg, a, t, sid, sk)
 					var listed: bool = (XTianqiSkillPeak.conf().extend.get(str(int(v)), []) as Array).has(float(sid))
 					if t.state_turns[sid] != (6 if listed else 5):
 						bad.append([v, sid, t.state_turns[sid]])
@@ -600,30 +600,18 @@ func _inner() -> void:
 	var u = lg.actors[2]
 	_lv(u, 4552, 13)
 	var foe = lg.enemies[0]
-	foe.add_state(732)
-	XTianqiSkillPeak.note_state(lg, u, foe, 732, XDB.rec("Skills", 4552))
+	_land(lg, u, foe, 732, 4552)
 	_check("dot_follows_cast_level", is_equal_approx(XTianqiSkillPeak.dot_mult(lg, foe, 732), 1.3), XTianqiSkillPeak.dot_mult(lg, foe, 732))
 	u.mastery_levels[4552] = 10
 	_check("dot_level_at_cast", is_equal_approx(XTianqiSkillPeak.dot_mult(lg, foe, 732), 1.3))
-	XTianqiSkillPeak.note_state(lg, u, foe, 732, XDB.rec("Skills", 4552))
+	_land(lg, u, foe, 732, 4552)
 	_check("dot_reapply_ten", XTianqiSkillPeak.dot_mult(lg, foe, 732) == 1.0)
 	u.mastery_levels[4552] = 13
-	# 真放一次、真走一次回合结束，看那一跳
-	var tick := {}
-	for lv in [10, 13]:
-		var l2 := _battle(s)
-		var c = l2.actors[2]
-		_lv(c, 4552, lv)
-		var f2 = l2.enemies[0]
-		f2.add_param(0, 1.0e8)
-		f2.hp = f2.mhp
-		_cast(l2, c, 4552)
-		var had: bool = f2.state_ids.has(732)
-		var logs := []
-		var hp0: float = f2.hp
-		l2.turn_end_battler(f2, logs)
-		tick[lv] = [had, hp0, f2.hp, logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == 732 and float(x.get("hp", 0.0)) != 0.0).map(func(x): return x.hp)]
-	_check("dot_real_tick", tick[10][3].size() == 1 and tick[13][3].size() == 1 and tick[10][3][0] > 0.0 and _near(tick[13][3][0] / maxf(1.0, tick[10][3][0]), 1.3, 0.02), tick)
+	# 同一状态，不是这一招带出来的（装备、别人直接挂）：盖掉旧记录，不沿用 13 级
+	_land(lg, u, foe, 732, 4552)
+	foe.add_state(732)
+	_check("dot_other_source_clears", XTianqiSkillPeak.dot_mult(lg, foe, 732) == 1.0)
+	_landing()
 	XAlienBattle._logic_ref = weakref(lg)
 	# 治疗招挂的、走持续伤害那条路的每回合回血（645）跟治疗量，同一招挂的掉血（643）不涨
 	XTianqiSkillPeak._store(lg).states[foe] = {645: [3, "治疗"], 643: [3, "治疗"]}
@@ -633,12 +621,59 @@ func _inner() -> void:
 	_lv(h, 623, 13)
 	var t = lg.actors[1]
 	t.hp = 1.0
-	t.add_state(55)
-	XTianqiSkillPeak.note_state(lg, h, t, 55, XDB.rec("Skills", 623))
+	_land(lg, h, t, 55, 623)
 	_check("regen_follows", is_equal_approx(XTianqiSkillPeak.regen_add(lg, t), 0.05 * 0.15), XTianqiSkillPeak.regen_add(lg, t))
 	XTianqiSkillPeak.ENABLED = false
 	_check("regen_off", XTianqiSkillPeak.regen_add(lg, t) == 0.0 and XTianqiSkillPeak.dot_mult(lg, foe, 732) == 1.0)
 	_switch(false)
+
+
+## 结算 skill 时挂上 id，和实战同一个入口
+func _land(lg, u, t, id: int, skill: int) -> void:
+	XImportedBalance.set_acting(u)
+	XTianqiSkillPeak.apply_begin(u, XDB.rec("Skills", skill))
+	t.add_state(id)
+	XTianqiSkillPeak.apply_end()
+	XImportedBalance.set_acting(null)
+
+
+## 按施加者能力掉血的状态，挂它的每一招都真放一次（10 级、13 级），看回合末那一跳：命中叠层、技能效果、行动序列三种挂法都在里面。
+## 再查表里命中叠层的行有没有漏在这张单子外
+func _landing() -> void:
+	var list := [[38, 1065, 106], [38, 1068, 106], [38, 1070, 106], [38, 1265, 106], [76, 3496, 502], [76, 3493, 502], [76, 3493, 504], [76, 10720, 502],
+		[99, 8044, 1386], [16, 4552, 732], [122, 6023, 1819]]
+	var alias := {1073: 1070}  # 同一组的进阶招，走同一行
+	var missing := []
+	var actors: Dictionary = XTianqiSkills.data().actors
+	for aid in actors:
+		for r in actors[aid].get("on_hit", []):
+			if r.has("stack"):
+				for sk in r.skills:
+					var want := [int(aid), int(alias.get(int(sk), int(sk))), int(r.stack.state)]
+					if not list.has(want):
+						missing.append(want)
+	_check("dot_stack_rows_covered", missing.is_empty(), missing)
+	for row in list:
+		var s := _state([row[0], 2, 4, 14])
+		var tick := {}
+		XEnemy.measure_hp_mult = 1.0e6  # 血不够会一下打死，挂上的状态跟着清掉
+		for lv in [10, 13]:
+			var lg := _battle(s)
+			var c = s.actor(row[0])
+			if row[0] == 38:
+				c.learn_skill(1066)  # 霸道真气要会这个被动才叠
+			_lv(c, row[1], lv)
+			_cast(lg, c, row[1])
+			var got := []
+			for e in lg.enemies:
+				if e.state_ids.has(row[2]) and got.is_empty():
+					var logs := []
+					lg.turn_end_battler(e, logs)
+					got = logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == row[2] and float(x.get("hp", 0.0)) != 0.0).map(func(x): return absf(float(x.hp)))
+			tick[lv] = got
+		XEnemy.measure_hp_mult = 1.0
+		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，普攻等级归 T881
+		_check("dot_real_%d_%d" % [row[1], row[2]], ok, tick)
 
 
 # ---- 八、手写名单 ----
