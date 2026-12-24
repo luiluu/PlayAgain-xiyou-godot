@@ -107,6 +107,8 @@ func _case_robe(sw: bool) -> Dictionary:
 
 func _run() -> void:
 	var was := XBattler.TQ_ADD_CLAMP
+	XTianqiBase.TUNE_T899 = false  # T899 后启封的 2720 不再降生命上限；这里要的是「降上限的状态」，关掉改数用旧燃血
+	XTianqiSkills.reload_table()
 	for way in ["add", "skill"]:
 		var on := _case(true, true, way)
 		check("tq.on.%s.ready" % way, on.ok and on.has2720, on)
@@ -130,5 +132,7 @@ func _run() -> void:
 	check("robe.on.full_hp_kept", r_on.ok and r_on.hp == r_on.full and r_on.mhp == r_on.full_mhp, r_on)
 	check("robe.off.full_hp_kept", r_off.ok and r_off.hp == r_off.full and r_off.mhp == r_off.full_mhp, r_off)   # 两次开局天衣实例不同，上限不逐项比
 	XBattler.TQ_ADD_CLAMP = was
+	XTianqiBase.TUNE_T899 = true
+	XTianqiSkills.reload_table()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit.call_deferred(0)

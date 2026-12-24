@@ -1,0 +1,578 @@
+只有毒鸡汤 5 ['1065', '1068', '1070', '1073', '1265']
+## 615 终极秘剑·火产炎灵 角色None 爆发 ao=True 改seq=True
+  卡: 效果：对一名敌人造成 4 段火焰伤害 ; 伤害：每段物理攻击×75%，4 段合计物理攻击×300% ; 消耗：TP 35 ; 冷却：3回合
+  效果: ['挂0@1'] self None foe None ally None _note: T549 装备招批 1（漏项扫描 C 类）：原 1275+a.atk * 9.5 - (0 * 2) → 爆发档合计 3（4 段×75%×1 属性），去固定底数／熟练度／条件连段
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 616 炎鬼 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成火焰伤害 ; 伤害：物理攻击×100%
+  效果: ['挂0@1'] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 1075+a.atk * 6 - (0 * 2) → 普攻 1.0，1 段×每段 物理攻击100%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 647 连发 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成 2 段伤害（属性同普通攻击）；自身获得「换弹」，自身获得「狂热」 ; 伤害：每段物理攻击×50%，2 段合计物理攻击×100%
+  效果: ['挂0@1'] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 500+a.atk * 4 - (0 * 2) → 普攻 1.0，2 段×每段 物理攻击50%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - target Add State 58 ['user'] 
+  - target Add State 59 ['user'] 
+## 788 肆虐之风 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成风伤害 ; 伤害：魔法攻击×100%
+  效果: [] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 1550 + a.mat * (8.4 + user.skillMasteryLevel(item.id)) - (0  → 普攻 1.0，1 段×每段 魔法攻击100%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - setup Add State 76 ['user'] 
+## 849 石中剑 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为拔出石中剑：进入防御状态，回复 20 TP，并获得「石中剑」（物理伤害 +15%，3回合）
+  效果: [] self None foe None ally None _note: T564 功能主动·替换普攻（T549 R1 P2-2）：石中剑原回 35 TP＋物理伤 +25% → 回 20 TP＋状态 78 物理伤害 +15%（3回合）＋防御
+  - target Add State 78 ['user'] 
+  - target Add State 2 ['user'] 
+  - target Tp +20 ['user'] 
+## 995 汲血斩 角色None 普攻 ao=None 改seq=True
+  卡: 效果：对一名敌人挥砍两次，每段挥击命中后恢复自身 7% 最大生命 ; 效果：穿齐血月披风、血月护手和血月腰带时，再挥砍两次 ; 伤害：每段物理攻击×50%，两段合计物理攻击×100%，穿齐时四段合计物理攻击×200%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Hp +7% ['user', 'show', 'hit'] 
+  - target Hp +7% ['user', 'show', 'hit'] 
+  - target Hp +7% ['user', 'show', 'hit'] IF user.hasArmor($dataArmors[1568]) && user.hasArmor($dataArmors[1569]) && user.hasArmor($dataArmors[1570])
+  - target Hp +7% ['user', 'show', 'hit'] IF user.hasArmor($dataArmors[1568]) && user.hasArmor($dataArmors[1569]) && user.hasArmor($dataArmors[1570])
+## 1004 炽烈火柱 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成火焰伤害；命中时附加「灼伤IV」，必定命中 ; 伤害：魔法攻击×100%
+  效果: ['挂20灼伤IV@1'] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 1500 + a.mat * (9 + user.skillMasteryLevel(item.id)) - (0 *  → 普攻 1.0，1 段×每段 魔法攻击100%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1274 美杜莎之瞳 角色None 爆发全体 ao=True 改seq=True
+  卡: 效果：对全体敌人各造成 5 段大地伤害；附加「石化」 ; 伤害：每段魔法攻击×40%，5 段合计（每个目标）魔法攻击×200% ; 消耗：最大魔法15% ; 冷却：3回合
+  效果: [] self None foe None ally None _note: T549 装备招批 1（漏项扫描 C 类）：原 2000 → 爆发档合计 2（5 段×40%×1 属性），去固定底数／熟练度／条件连段
+  - target Add State 126 ['target'] 
+## 1970 彻地钉 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对全体敌人造成无属性伤害；命中时附加「碎甲V」，命中时附加「断筋」，自身获得「再次释放」 ; 伤害：魔法攻击×100%
+  效果: ['挂16碎甲V@1', '挂182断筋@1'] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 4250 + a.mat * 30 - (0 * 3) → 普攻 1.0（每个目标），1 段×每段 魔法攻击100%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - target Add State 345 ['user'] 
+## 2443 海神之浪 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成水伤害；必定命中 ; 伤害：物理攻击、魔法攻击取高×100%
+  效果: [] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 a.atk >= a.mat ? 10000+a.atk*120-(0*2) : 10000+a.mat * 120 - → 普攻 1.0，1 段×每段 物理攻击、魔法攻击取高100%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - setup Tp +20 ['user', 'show'] 
+  - setup Mp +2000 ['user', 'show'] 
+## 3189 墨龙 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成 2 段寒冰伤害；命中时附加「冰冷III」，自身获得「凝神」 ; 伤害：每段物理攻击×50%，2 段合计物理攻击×100%
+  效果: ['挂24冰冷III@1'] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 350 + a.atk * 5 - (0 * 2) → 普攻 1.0，2 段×每段 物理攻击50%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - target Add State 266 ['user'] 
+## 3191 墨龙*极 角色None 普攻 ao=True 改seq=True
+  卡: 效果：普通攻击变为对一名敌人造成 2 段寒冰伤害；命中时附加「冰冷V」，自身获得「凝神」 ; 伤害：每段物理攻击×50%，2 段合计物理攻击×100%
+  效果: ['挂26冰冷V@1'] self None foe None ally None _note: T549 装备招批 2（替换普攻，Kyo 事项 82 甲）：原 700 + a.atk * 9 - (0 * 2) → 普攻 1.0，2 段×每段 物理攻击50%（原公式全部属性、原权重，生命按 25 倍折攻击当量），去固定底数／熟练度／条件连段／耗蓝冷却
+  - target Add State 266 ['user'] 
+## 3647 汲血连环斩 角色None 爆发 ao=True 改seq=True
+  卡: 效果：对一名敌人造成 6 段物理伤害；必定命中，每段命中回复 10 TP ; 效果：穿齐血月披风、血月护手和血月腰带时，再打 6 段 ; 效果：每打完 3 段，若第 3 段命中，恢复自身最大生命的 2%（全部命中时：未穿齐合计 4%，穿齐血月三件套合计 8%） ; 伤害：每段物理攻击×50%，6 段合计物理攻击×300%，穿齐时 12 段合计物理攻击×600% ; 冷却：3回合
+  效果: ['挂0@1'] self None foe None ally None _note: T549 装备招批 1（漏项扫描 C 类）：原 1855 + a.atk * 25 - (0 * 4) → 爆发档合计 3（6 段×50%×1 属性），去固定底数／熟练度／条件连段；T565（D296，Kyo 11-27 事项 87）恢复血月额外释放（不再 drop_if），Hp +1500 → Hp +2% 命中才回（穿齐 12 段合计 8%、没穿齐 4%，整数里最接近「约 7%」）
+  - target Hp +2% ['user', 'show', 'hit'] 
+  - target Hp +2% ['user', 'show', 'hit'] 
+  - target Hp +2% ['user', 'show', 'hit'] IF user.hasArmor($dataArmors[1568]) && user.hasArmor($dataArmors[1569]) && user.hasArmor($dataArmors[1570])
+  - target Hp +2% ['user', 'show', 'hit'] IF user.hasArmor($dataArmors[1568]) && user.hasArmor($dataArmors[1569]) && user.hasArmor($dataArmors[1570])
+## 6240 刀神武士复活术 角色None 复活 ao=True 改seq=False
+  卡: 效果：复活一名队友，恢复其 30% 最大生命和 30% 最大魔法，并补满 TP ; 效果：施放者学会「天道诅咒」时，被复活的队友附加「平静（圣树之风）」（暴击伤害 −100%） ; 消耗：最大魔法30% ; 冷却：3回合
+  效果: ['解1', 'MP0.3/0', 'TP100'] self None foe None ally None _note: T549 装备招批 1：原复活回满生命魔法、无冷却 → 30%＋冷却 3、耗最大魔法 30%（技能重构 v0.2 §一.3、§一.7 复活标准）
+  - setup Add State 1049 ['target'] IF user._skills.includes(6168)
+## 164 鬼神连环击 角色6 常规 ao=None 改seq=True
+  卡: 效果：连续攻击三次，使用后眩晕1回合 ; 伤害：每段 物理攻击×2
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 30 ['user'] 
+  - target Tp +20 ['user', 'show'] IF user._skills.includes(751)
+## 4504 火球术 角色7 常规 ao=None 改seq=True
+  卡: 效果：三段伤害 ; 伤害：每段 魔法攻击×89%；火法天下第一每层 +1%，最多 +20% ; 消耗：最大魔法5%
+  效果: ['CE942火法天下第一'] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 73 PUA 角色13 单体治疗 ao=None 改seq=False
+  卡: 效果：PUA（双攻 +10%，持续3回合） ; 治疗：生命上限30% ; 消耗：最大魔法10%
+  效果: ['挂31PUA@1', 'CE43PUA'] self None foe None ally None _note: None
+  - setup Add State 345 ['user'] 
+## 4507 风旋术 角色21 常规 ao=None 改seq=True
+  卡: 效果：三段伤害；风之气息（自己敏捷 +10%，2回合） ; 伤害：每段 魔法攻击×1；风法天下第一每层 +1%，最多 +20% ; 消耗：最大魔法5%
+  效果: ['CE945风法天下第一'] self None foe None ally None _note: None
+  - setup Add State 471 ['user'] 
+## 4893 风旋术*秘 角色21 追加 ao=None 改seq=True
+  卡: 效果：学会「风的秘密」后，放风旋术有30%概率追加 ; 效果：一段伤害；风之气息（自己敏捷 +10%，2回合） ; 伤害：魔法攻击×1＋敏捷×1，对魔防；风法天下第一每层 +1%，最多 +20% ; 折算：敏捷先乘2.4，再按上面的倍数算
+  效果: [] self None foe None ally None _note: T862：原公式随 v525 平方增长、无上限；去掉再调公共事件 945，免得自己带出自己
+  - setup Add State 471 ['user'] 
+## 10707 狂风术 角色21 常规全体 ao=None 改seq=False
+  卡: 效果：全体三段伤害（20级学会） ; 伤害：每个敌人每段 魔法攻击×50%；风法天下第一每层 +1%，最多 +20% ; 消耗：最大魔法5%
+  效果: ['CE945风法天下第一'] self None foe None ally None _note: None
+  - setup Add State 471 ['user'] 
+## 228 风怒 角色25 常规 ao=None 改seq=False
+  卡: 效果：两段；学会风元素赐福后30%再次释放，否则追加兽魂之力 ; 伤害：每段 物理攻击×1 ; 消耗：最大魔法5%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 345 ['user'] 
+## 400 连铡刀 角色28 常规随机 ao=None 改seq=False
+  卡: 效果：随机两个敌人，附加恶拳 ; 伤害：每段 物理攻击×2
+  效果: ['挂0@1', '挂935破阵——恶拳@1'] self None foe None ally None _note: None
+  - target Add State 935 ['target'] 
+## 401 击木楔 角色28 常规 ao=None 改seq=False
+  卡: 效果：三段（随被动解锁增至五段，总伤害不变），回复 30 TP；附加恶拳 ; 伤害：合计 物理攻击×3
+  效果: ['挂0@1', '挂935破阵——恶拳@1'] self None foe None ally None _note: None
+  - target Add State 935 ['target'] 
+  - target Add State 467 ['user'] 
+  - target Remove State 467 ['user'] 
+## 402 必杀·战象狂击 角色28 爆发 ao=None 改seq=False
+  卡: 效果：六段（随被动解锁增至九段，总伤害不变）；附加恶拳 ; 伤害：合计 物理攻击×6
+  效果: ['挂0@1', '挂935破阵——恶拳@1'] self None foe None ally None _note: None
+  - target Add State 935 ['target'] 
+  - target Add State 467 ['user'] IF user._skills.includes(741)
+  - target Remove State 467 ['user'] IF user._skills.includes(741)
+## 1804 击木楔·再释放 角色28 追加 ao=None 改seq=False
+  卡: 伤害：三段，合计 物理攻击×3
+  效果: ['挂0@1', '挂935破阵——恶拳@1'] self None foe None ally None _note: None
+  - target Add State 935 ['target'] 
+  - target Add State 467 ['user'] 
+  - target Remove State 467 ['user'] 
+## 1805 必杀·战象狂击·再释放 角色28 追加 ao=None 改seq=False
+  卡: 伤害：六段，合计 物理攻击×6
+  效果: ['挂0@1', '挂935破阵——恶拳@1'] self None foe None ally None _note: None
+  - target Add State 935 ['target'] 
+  - target Add State 467 ['user'] IF user._skills.includes(741)
+  - target Remove State 467 ['user'] IF user._skills.includes(741)
+## 5421 恶拳·狂击 角色28 大招随机 ao=None 改seq=True
+  卡: 效果：随机 3 次，每次四段 ; 伤害：每段 物理攻击×70%；带恶拳 +30%，带怒拳再 +30%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 935 ['target'] 
+## 692 佛陀真身 角色29 功能 ao=None 改seq=False
+  卡: 效果：佛陀真身（暴击率 +15%，普通攻击变为如来神掌（魔法攻击×3），持续3回合） ; 效果：战斗开始时进入佛陀真身，持续2回合
+  效果: [] self None foe None ally None _note: None
+  - target Add State 66 ['user'] 
+  - target Remove State 66 ['user'] IF user._skills.includes(1260)
+  - target Add State 125 ['user'] IF user._skills.includes(1260)
+## 622 复苏之歌 角色31 复活 ao=None 改seq=False
+  卡: 效果：复活友军，恢复30%生命 ; 消耗：最大魔法30%
+  效果: ['解1', 'HP0.3/0', 'CE1159'] self None foe None ally None _note: None
+  - finish Add State 237 ['target'] IF user._skills.includes(1269)
+## 825 生命赞歌 角色31 复活全体 ao=None 改seq=False
+  卡: 效果：复活全体友军，恢复30%生命 ; 效果：每场战斗只能用一次 ; 消耗：最大魔法30%
+  效果: ['解1', 'HP0.3/0', 'CE1159'] self None foe None ally None _note: None
+  - finish Add State 237 ['target'] IF user._skills.includes(1269)
+## 1016 《我的忏悔》 角色34 全体治疗 ao=None 改seq=False
+  卡: 效果：长恨（队友暴击伤害 +10%，持续2回合） ; 效果：流离（敌人全体双攻 −10%，持续2回合） ; 治疗：每人生命上限10% ; 消耗：最大魔法10%
+  效果: ['挂10801长恨@1'] self None foe [{'state': 10802, 'rate': 1.0}] ally None _note: None
+  - setup Add State 954 ['actors'] 
+  - setup Add State 955 ['enemies'] 
+## 1060 圣临一击 角色35 大招 ao=None 改seq=True
+  卡: 效果：每段分3次打出；为自己增加一个圣光护盾，能够抵挡一次除神圣属性以外的任何伤害，持续3回合 ; 效果：回复30 TP ; 伤害：每次 物理攻击×4
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 105 ['user'] 
+## 1083 真火连击 角色36 常规 ao=None 改seq=False
+  卡: 效果：攻击2个不同的敌人 ; 伤害：每个目标 物理攻击×2
+  效果: [] self None foe None ally None _note: None
+  - target Add State 108 ['target'] IF user._skills.includes(1089)
+  - target Add State 109 ['user'] IF user._skills.includes(1089)
+## 1086 横扫千军 角色36 爆发 ao=None 改seq=True
+  卡: 效果：连续攻击三次 ; 伤害：每段 物理攻击×2
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 108 ['target'] IF user._skills.includes(1089)
+  - target Add State 109 ['user'] IF user._skills.includes(1089)
+## 1094 九天净雷 角色37 常规 ao=None 改seq=False
+  卡: 效果：寒冰属性；之后30%追加一次九天净雷 ; 伤害：物理攻击×2＋魔法攻击×2 ; 消耗：最大魔法5% ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 110 ['actors'] IF user._skills.includes(1097)
+## 1095 群体九天净雷 角色37 常规全体 ao=None 改seq=False
+  卡: 伤害：每个敌人 物理攻击×90%＋魔法攻击×90% ; 消耗：最大魔法5% ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 110 ['actors'] IF user._skills.includes(1097)
+## 1098 神霄净世诀 角色37 大招全体 ao=None 改seq=True
+  卡: 效果：五段全体攻击，放完耗光TP；银河钉锤多一段 ; 伤害：每段 物攻×50%＋魔攻×50%；TP每10点 +3%（最多 +30%） ; 消耗：最大魔法20% ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 110 ['actors'] IF user._skills.includes(1097)
+## 1102 神霄净世诀 角色37 追加全体 ao=None 改seq=True
+  卡: 效果：五段全体攻击 ; 伤害：每段 物攻×50%＋魔攻×50% ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 110 ['actors'] IF user._skills.includes(1097)
+## 1103 九天净雷 角色37 追加 ao=None 改seq=False
+  卡: 伤害：物理攻击×2＋魔法攻击×2 ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 110 ['actors'] IF user._skills.includes(1097)
+## 1104 群体九天净雷 角色37 追加全体 ao=None 改seq=False
+  卡: 伤害：每个敌人 物理攻击×90%＋魔法攻击×90% ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 110 ['actors'] IF user._skills.includes(1097)
+## 1067 枭雄霸气 角色38 常规全体 ao=None 改seq=True
+  卡: 伤害：每个敌人 每段 物理攻击×90%，两段，另扣敌人最大生命1%（首领无效） ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - target Hp -1% ['target'] 
+## 1108 流沙冲锋 角色39 常规 ao=None 改seq=True
+  卡: 效果：大地属性；回复20 TP ; 伤害：物理攻击×88%＋生命上限×3%＋物理防御×56%＋魔法防御×56%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 111 ['target'] IF user._skills.includes(1110)
+## 1109 流沙风暴 角色39 常规全体 ao=None 改seq=False
+  卡: 效果：附带流沙（敏捷 −10%，3回合） ; 伤害：每个敌人 物理攻击×1 ; 消耗：最大魔法5%
+  效果: ['挂111流沙@1'] self None foe None ally None _note: None
+  - setup Add State 111 ['target'] IF user._skills.includes(1110)
+## 1118 生命之水 角色40 单体治疗 ao=None 改seq=False
+  卡: 效果：水之祝福（全属性伤害 +5%，持续2回合）；学了生命之泉后对全体再次释放（5%） ; 治疗：生命上限30% ; 消耗：最大魔法10%
+  效果: ['挂113水之祝福@1'] self None foe None ally None _note: None
+  - setup Add State 115 ['target'] IF user._skills.includes(1121)
+## 1120 复苏之水 角色40 复活 ao=None 改seq=False
+  卡: 效果：复活友军，恢复30%生命 ; 消耗：最大魔法30%
+  效果: ['解1', 'HP0.3/0'] self None foe None ally None _note: None
+  - setup Add State 115 ['target'] IF user._skills.includes(1121)
+## 1122 龙涎 角色40 功能 ao=None 改seq=False
+  卡: 效果：龙之精华（目标死亡时立即复活一次，持续5回合） ; 治疗：30%生命值 ; 消耗：最大魔法20%
+  效果: ['挂114龙涎@1', 'HP0.3/0'] self None foe None ally None _note: None
+  - setup Add State 115 ['target'] IF user._skills.includes(1121)
+## 1123 生命之水 角色40 全体治疗 ao=None 改seq=False
+  卡: 效果：水之祝福（全属性伤害 +5%，持续2回合） ; 治疗：每人生命上限5%
+  效果: ['挂113水之祝福@1'] self None foe None ally None _note: None
+  - setup Add State 115 ['target'] IF user._skills.includes(1121)
+## 1180 紫气东来拳 角色43 爆发 ao=None 改seq=True
+  卡: 效果：七段攻击 ; 伤害：每段 物攻、魔攻取高×1（合计7）
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target force critical [] 
+## 3702 紫气东来拳 角色43 普攻 ao=None 改seq=True
+  卡: 效果：五段攻击，可附着特效 ; 伤害：每段 物理攻击、魔法攻击取高×20%（合计1），对物防
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target force critical [] 
+## 1170 回春术 角色44 单体治疗 ao=None 改seq=False
+  卡: 效果：回春（每回合回复5%生命，持续3回合）；学了自然之触后再治疗血最少的友军 ; 治疗：生命上限30% ; 消耗：最大魔法10%
+  效果: ['挂117回春@1', 'TP10'] self None foe None ally None _note: None
+  - setup Add State 116 ['target'] IF user._skills.includes(1168)
+## 1172 回春术 角色44 治疗 ao=None 改seq=False
+  卡: 效果：回春（每回合回复5%生命，持续3回合） ; 治疗：生命上限10%
+  效果: ['挂117回春@1'] self None foe None ally None _note: None
+  - setup Add State 116 ['target'] IF user._skills.includes(1168)
+## 1173 宁静 角色44 功能 ao=None 改seq=False
+  卡: 效果：宁静（驱散并免疫沉默、愤怒、睡眠、眩晕、魅惑、混乱，持续2回合） ; 效果：全队回复20%生命 ; 消耗：最大魔法20%
+  效果: ['解6', '解7', '解8', '解124', '解9', '解10', '解29', '挂118宁静@1', 'HP0.2/0'] self None foe None ally None _note: None
+  - setup Add State 116 ['target'] IF user._skills.includes(1168)
+## 5445 毁灭烈焰 角色46 追加全体 ao=None 改seq=False
+  卡: 效果：全体三段；凋零、腐朽 ; 伤害：每个敌人每段 魔法攻击×50%
+  效果: ['挂189凋零@1', '挂191腐朽@1'] self None foe None ally None _note: None
+  - target Add State 189 ['target'] 
+  - target Add State 190 ['target'] 
+  - target Add State 191 ['target'] 
+  - target Add State 192 ['target'] 
+## 1199 剑去 角色47 常规随机 ao=None 改seq=True
+  卡: 效果：随机3个敌人；回复10 TP ; 伤害：每段 物理攻击×1
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - setup Add State 121 ['user'] IF user._skills.includes(1202)
+## 1200 巨剑术 角色47 爆发 ao=None 改seq=True
+  卡: 效果：学了除魔天地间后连放三剑；必定命中 ; 伤害：物理攻击×2，第二剑×3，第三剑×3（合计8）
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 121 ['user'] IF user._skills.includes(1202)
+## 1205 巨剑术 角色47 追加 ao=None 改seq=True
+  卡: 效果：第二剑 ; 伤害：物理攻击×3
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 121 ['user'] IF user._skills.includes(1202)
+## 1206 巨剑术 角色47 追加 ao=None 改seq=True
+  卡: 效果：第三剑；带照妖时必定暴击 ; 伤害：物理攻击×3
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 121 ['user'] IF user._skills.includes(1202)
+## 1211 光击阵 角色48 常规 ao=None 改seq=False
+  卡: 伤害：随机一名敌人 魔法攻击×4 ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1212 炎帝 角色48 大招 ao=None 改seq=True
+  卡: 效果：2段伤害；放完失去一半魔法；之后对全体再造成一次伤害（魔法攻击×2） ; 伤害：每段 魔法攻击×5，浮动25%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1215 野火 角色48 常规全体 ao=None 改seq=False
+  卡: 效果：灼伤II（每回合失去2%生命，持续2回合） ; 伤害：每个敌人 魔法攻击×2 ; 消耗：最大魔法5%
+  效果: ['挂18灼伤II@1'] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1216 裂焱 角色48 爆发 ao=None 改seq=False
+  卡: 效果：灼烧；学了玩火后再次释放 ; 伤害：魔法攻击×4，第二下×0～8（浮动100%） ; 消耗：最大魔法10%
+  效果: ['挂19灼伤III@1'] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1219 野火 角色48 追加全体 ao=None 改seq=False
+  卡: 伤害：每个敌人 魔法攻击×2
+  效果: ['挂18灼伤II@1'] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1220 裂焱 角色48 追加 ao=None 改seq=False
+  卡: 伤害：魔法攻击×4
+  效果: ['挂19灼伤III@1'] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 5132 烈焰元气弹 角色48 追加全体 ao=None 改seq=False
+  卡: 效果：三段全体 ; 伤害：每个敌人每段 魔法攻击×1（合计3）
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1212)
+## 10708 炎帝余焰 角色48 追加全体 ao=None 改seq=False
+  卡: 伤害：每个敌人 魔法攻击×2
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1210)
+## 1223 二段斩 角色49 常规 ao=None 改seq=False
+  卡: 效果：攻击2个不同的敌人 ; 伤害：每个目标 物理攻击×2
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 123 ['user'] IF user._skills.includes(1230)
+  - target Add State 108 ['target'] IF user._skills.includes(1089)
+  - target Add State 109 ['user'] IF user._skills.includes(1089)
+## 1226 疾风连斩 角色49 常规 ao=None 改seq=False
+  卡: 效果：速斩（敏捷高于目标时攻击3次，否则2次） ; 伤害：两段 物理攻击×2；三段时每段伤害 −20%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - setup Add State 123 ['user'] IF user._skills.includes(1230)
+## 1229 拔刀斩 角色49 常规 ao=None 改seq=False
+  卡: 伤害：物理攻击×4
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 123 ['user'] IF user._skills.includes(1230)
+## 1232 疾风杀意剑 角色49 爆发 ao=None 改seq=True
+  卡: 效果：六段攻击；物攻和敏捷取高 ; 伤害：每段 物攻、敏捷取高×1 ; 折算：敏捷先乘2.4，再比高低
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 950 ['user'] 
+## 1337 无情腿法 角色50 常规 ao=None 改seq=False
+  卡: 效果：施加怒拳印记（2回合） ; 伤害：物理攻击×4
+  效果: ['挂942怒拳@1'] self None foe None ally None _note: None
+  - target Add State 942 ['target'] 
+## 1339 乌鸦坐飞机 角色50 常规 ao=None 改seq=True
+  卡: 效果：两段；施加怒拳印记；回复20 TP ; 伤害：每段 物理攻击×2
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 942 ['target'] 
+## 6013 元气弹 角色52 大招 ao=None 改seq=True
+  卡: 效果：三段；之后对全体再炸一次（物理攻击×90%＋魔法攻击×90%） ; 伤害：每段 物理攻击、魔法攻击各×1，浮动±50% ; 消耗：最大魔法20% ; 折算：物攻、魔攻各先乘1.6，再按上面的倍数算
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 122 ['user'] IF user._skills.includes(1212)
+## 2066 战斗怒吼 角色54 常规全体 ao=None 改seq=False
+  卡: 效果：先手；全体友方获得战斗怒吼（物理伤害 +5%，持续3回合） ; 伤害：每个敌人 物理攻击×2 ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 194 ['actors'] 
+## 2094 战场修复装置2.0 角色56 全体治疗 ao=None 改seq=False
+  卡: 效果：回复10 TP ; 治疗：每人生命上限10% ; 消耗：最大魔法10%
+  效果: ['TP10'] self None foe None ally None _note: None
+  - target Add State 956 ['actors'] IF user._skills.includes(5495)
+  - target Add State 957 ['actors'] IF user._states.includes(957)
+## 5494 无人机炸弹 角色56 追加全体 ao=None 改seq=True
+  卡: 效果：五段全体炸弹 ; 伤害：每个敌人每段 物理攻击×24%（合计 120%）
+  效果: [] self None foe None ally None _note: None
+  - target Add State 959 ['target'] 
+  - target Add State 957 ['user'] 
+## 2121 飞龙剑诀 角色57 常规 ao=None 改seq=False
+  卡: 效果：速斩（敏捷高于目标时攻击3次，否则2次）；积攒幽光 ; 伤害：两段 物理攻击×2；三段时每段伤害 −20%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - setup Add State 123 ['user'] IF user._skills.includes(1230)
+## 6140 圣灵剑法 角色58 爆发 ao=None 改seq=True
+  卡: 效果：五段；学会「六灭秘本」后六段 ; 效果：打完给目标挂灼伤VI（每回合2%生命，2回合）；打已灼伤VI的目标伤害 +30% ; 伤害：每段 物理攻击×60%，对物防 ; 消耗：50 TP
+  效果: [] self None foe None ally None _note: None
+  - target Add State 10860 ['target'] 
+## 5525 瑞克五代 角色61 功能 ao=None 改seq=False
+  卡: 效果：自己回复20%生命、20 TP ; 效果：全队天眷之雾（暴击伤害 +10%；没学的队友也能用瑞克五代） ; 效果：敌全体天弃之雾（造成的伤害 −5%）
+  效果: ['CE1309瑞克五代', 'HP0.2/0', 'TP20'] self None foe None ally None _note: None
+  - target Add State 971 ['actors'] 
+  - target Add State 972 ['enemies'] 
+## 5527 瑞克五代·PLUS版 角色61 功能 ao=None 改seq=False
+  卡: 效果：自己回复25%生命、20 TP ; 效果：全队天眷之雾（暴击伤害 +10%；没学的队友也能用瑞克五代） ; 效果：敌全体天弃之雾（造成的伤害 −5%） ; 效果：充电升级版，额外提高自身生命回复比例
+  效果: ['CE1310瑞克五代·PLUS版', 'HP0.25/0', 'TP20'] self None foe None ally None _note: None
+  - target Add State 976 ['actors'] 
+  - target Add State 972 ['enemies'] 
+## 5528 瑞克五代·PROMAX版 角色61 功能 ao=None 改seq=False
+  卡: 效果：自己回复30%生命、20 TP ; 效果：全队天眷之雾（暴击伤害 +10%；没学的队友也能用瑞克五代） ; 效果：敌全体天弃之雾（造成的伤害 −5%） ; 效果：充电升级版，额外提高自身生命回复比例
+  效果: ['CE1311瑞克五代·PROMAX版', 'HP0.3/0', 'TP20'] self None foe None ally None _note: None
+  - target Add State 977 ['actors'] 
+  - target Add State 972 ['enemies'] 
+## 2358 破血狂攻 角色64 大招全体 ao=None 改seq=True
+  卡: 效果：连续攻击三次（30级起打全体）；使用后眩晕1回合，并获得防御效果 ; 效果：之后回复30%生命 ; 伤害：每段 物理攻击×1＋生命上限×1% ; 消耗：35%当前生命
+  效果: [] self None foe None ally None _note: None
+  - target Add State 234 ['user'] IF user._skills.includes(2361)
+  - target Add State 235 ['user'] IF user._skills.includes(2361)
+  - target Add State 234 ['user'] IF NOT/ELSE user._skills.includes(2361)
+  - target Add State 235 ['user'] IF NOT/ELSE user._skills.includes(2361)
+  - target Hp +30% ['user'] 
+## 2704 仪式:神光 角色72 常规 ao=None 改seq=True
+  卡: 效果：六段神圣伤害；给目标上「邪光」，全队「神光」（伤害 +5%，2回合） ; 效果：目标带「魇惧」时伤害翻倍并消耗印记 ; 效果：仪式之血每滴 +5%，最多6滴 ; 伤害：每段 魔法攻击×42% ; 消耗：最大魔法5%
+  效果: ['CE1307仪式之血'] self None foe None ally None _note: None
+  - target Add State 964 ['target'] 
+  - target Add State 965 ['actors'] 
+## 2709 仪式:恶魇 角色72 常规 ao=None 改seq=True
+  卡: 效果：六段黑暗伤害；给目标上「魇惧」（造成的伤害 −5%，2回合） ; 效果：目标带「邪光」时伤害翻倍并消耗印记 ; 效果：仪式之血每滴 +5%，最多6滴 ; 伤害：每段 魔法攻击×42% ; 消耗：最大魔法5%
+  效果: ['CE1307仪式之血'] self None foe None ally None _note: None
+  - target Add State 966 ['target'] 
+  - target Add State 967 ['actors'] 
+## 2726 碎冰 角色73 常规随机 ao=None 改seq=False
+  卡: 效果：随机攻击三次 ; 伤害：每段 魔法攻击×1（合计3） ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 285 ['user'] IF user._skills.includes(2736)
+## 2729 刺骨寒风 角色73 常规全体 ao=None 改seq=False
+  卡: 伤害：每个敌人 魔法攻击×2 ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 285 ['user'] IF user._skills.includes(2736)
+## 2731 爆冰 角色73 常规 ao=None 改seq=False
+  卡: 效果：目标生命高于80%时伤害翻倍 ; 伤害：魔法攻击×3 ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 285 ['user'] IF user._skills.includes(2736)
+## 2735 冰川枪雨 角色73 大招 ao=None 改seq=False
+  卡: 效果：5段伤害 ; 伤害：每段 魔法攻击×2（合计10） ; 消耗：最大魔法20%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 285 ['user'] IF user._skills.includes(2736)
+## 5121 雪沓流星 角色73 追加 ao=None 改seq=True
+  卡: 效果：流星落向全体敌人 ; 伤害：每个敌人 魔法攻击×60%
+  效果: [] self None foe None ally None _note: None
+  - setup Add State 285 ['user'] IF user._skills.includes(2736)
+## 2609 喷火 角色74 常规 ao=None 改seq=False
+  卡: 效果：主目标两段，其他敌人各一段；使用后获得凝神 ; 伤害：每段 物理攻击×1 ; 消耗：最大魔法5%
+  效果: ['挂17灼伤I@1'] self None foe None ally None _note: None
+  - target Add State 266 ['user'] 
+## 2611 神鹤引顶踢 角色74 常规 ao=None 改seq=False
+  卡: 效果：主目标两段，其他敌人各一段；使用后获得凝神；回复 20 TP ; 伤害：每段 物理攻击×1
+  效果: [] self None foe None ally None _note: None
+  - target Add State 266 ['user'] 
+  - target Tp +35 ['user', 'show'] IF user._skills.includes(2614)
+## 2612 醉拳 角色74 爆发 ao=None 改seq=True
+  卡: 效果：16段伤害；有凝神时 +30% ; 伤害：每段 物理防御、魔法防御各×16%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 266 ['user'] 
+## 2613 升龙霸 角色74 常规 ao=None 改seq=False
+  卡: 效果：有凝神时打三段并消耗凝神 ; 伤害：物理攻击×3（凝神时三段，合计×5）
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Remove State 266 ['user'] IF user._states.includes(266)
+## 10719 醉拳 角色74 普攻 ao=None 改seq=True
+  卡: 效果：普攻变为五段醉拳 ; 伤害：每段 物理防御、魔法防御各×10%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 266 ['user'] 
+## 3493 幻骨锁魂 角色76 常规 ao=None 改seq=True
+  卡: 效果：两段伤害；上一层骨毒（每层每回合 幸运×50%，3回合，最多3层） ; 伤害：每段 幸运、敏捷、物理攻击各×50% ; 折算：敏捷先乘2.4，幸运先乘3.3，再按上面的倍数算
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 345 ['user'] 
+  - target Add State 504 ['target'] 
+## 3496 幻骨锁魂 角色76 常规 ao=None 改seq=True
+  卡: 效果：两段伤害；上一层骨毒（每层每回合 幸运×50%，3回合，最多3层） ; 伤害：每段 幸运、敏捷、物理攻击各×50% ; 折算：敏捷先乘2.4，幸运先乘3.3，再按上面的倍数算
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 345 ['user'] 
+  - target Add State 502 ['target'] 
+## 3502 毒爆 角色76 爆发 ao=None 改seq=True
+  卡: 效果：四段伤害；每层骨毒伤害 +33%并引爆（三层时翻倍） ; 伤害：每段 幸运、敏捷、物理攻击各×30% ; 折算：敏捷先乘2.4，幸运先乘3.3，再按上面的倍数算
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 345 ['user'] 
+## 3664 毒爆 角色76 爆发 ao=None 改seq=True
+  卡: 效果：四段伤害；每层骨毒伤害 +33%并引爆（三层时翻倍） ; 伤害：每段 幸运、敏捷、物理攻击各×30% ; 折算：敏捷先乘2.4，幸运先乘3.3，再按上面的倍数算
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 345 ['user'] 
+## 10720 幻骨锁魂 角色76 普攻 ao=None 改seq=True
+  卡: 效果：四段；35级起普攻变为半伤的幻骨锁魂（上骨毒） ; 伤害：每段 幸运、敏捷、物理攻击各×25% ; 折算：敏捷先乘2.4，幸运先乘3.3，再按上面的倍数算
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 345 ['user'] 
+  - target Add State 502 ['target'] 
+## 5541 小毒的战歌 角色84 全体治疗 ao=None 改seq=False
+  卡: 效果：小毒的战歌（全属性 +5%，持续2回合）；回复20 TP ; 治疗：每人生命上限10% ; 消耗：最大魔法10%
+  效果: ['挂1029破阵——小毒的战歌@1', 'CE1335小毒治疗后释放DEBUFF之斩', 'TP20'] self None foe None ally None _note: None
+  - target Add State 1027 ['actors'] IF user._skills.includes(5538)
+## 5542 小毒的复活 角色84 复活 ao=None 改seq=False
+  卡: 效果：复活友方，恢复30%生命 ; 消耗：最大魔法30%
+  效果: ['解1', 'HP0.3/0'] self None foe None ally None _note: None
+  - setup Add State 1030 ['target'] IF user._skills.includes(5534)
+## 5906 毁灭烈焰 复制版 角色88 追加 ao=None 改seq=True
+  卡: 效果：复制队友的「毁灭烈焰」，全体三段；凋零、腐朽 ; 伤害：每个敌人每段 魔法攻击×40%
+  效果: ['挂189凋零@1', '挂191腐朽@1'] self None foe None ally None _note: None
+  - target Add State 189 ['target'] 
+  - target Add State 190 ['target'] 
+  - target Add State 191 ['target'] 
+  - target Add State 192 ['target'] 
+## 7059 妖狐之舞 角色97 全体增益 ao=None 改seq=False
+  卡: 效果：妖狐之舞（全队伤害 +5%、敏捷 +5%，3回合）
+  效果: ['挂1598妖狐之舞@1'] self None foe None ally None _note: None
+  - target Add State 1599 ['actors'] IF user._skills.includes(7053)
+## 7071 月光之念 角色98 复活 ao=None 改seq=False
+  卡: 效果：复活一名队友，恢复30%生命 ; 消耗：最大魔法30%
+  效果: ['解1', 'HP0.3/0'] self None foe None ally None _note: None
+  - setup Add State 1597 ['target'] IF user._skills.includes(7069)
+## 8048 诸神黄昏 角色99 爆发全体 ao=None 改seq=True
+  卡: 效果：黄昏降临，每个敌人两段 ; 效果：黄昏领域（敌我双方伤害 +10%，2回合） ; 效果：放完回复20TP ; 效果：施放时选一名敌人作主目标 ; 伤害：主目标每段 魔法攻击×2，其余每个敌人 魔法攻击×1，按魔防结算 ; 特性：神圣伤害 +5% ; 消耗：50TP
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1391 ['actors'] 
+  - target Add State 1391 ['enemies'] 
+## 5567 黄庭甘露 角色100 全体治疗 ao=None 改seq=False
+  卡: 治疗：每人生命上限10% ; 效果：黄庭经（全属性 +5%，2回合） ; 效果：之后自动释放九曲黄河阵·生门 ; 消耗：最大魔法10%
+  效果: ['挂1063黄庭经@1', 'CE1219云霄治疗后释放九曲黄河阵'] self None foe None ally None _note: None
+  - target Add State 1027 ['actors'] IF user._skills.includes(5572)
+## 5571 黄庭圣经 角色100 全体治疗 ao=None 改seq=False
+  卡: 治疗：每人生命上限20% ; 效果：每人获得云霄生命上限20%的护盾 ; 效果：黄庭圣经（全属性 +10%、伤害 +10%，2回合）；之后自动释放生门 ; 消耗：最大魔法20%
+  效果: ['挂1058黄庭圣经@1', 'CE1219云霄治疗后释放九曲黄河阵'] self None foe None ally None _note: None
+  - target Add State 1027 ['actors'] IF user._skills.includes(5572)
+## 5572 九曲黄河阵·生门 角色100 追加全体 ao=None 改seq=False
+  卡: 怪物难度:宝宝简单普通*1 困难*2 地狱*3 天灾*5 灭世*8 ; 效果：治疗后自动释放，两段伤害；敌全体造成的伤害 −10%（1回合）；必定命中 ; 伤害：每个敌人每段 魔法攻击×50%（合计1）
+  效果: ['挂10816生门@1'] self None foe None ally None _note: None
+  - follow add state 1062 ['enemies'] 
+## 5574 黄庭甘露·治 角色100 全体治疗 ao=None 改seq=False
+  卡: 治疗：每人生命上限10% ; 效果：黄庭经（全属性 +5%，2回合） ; 消耗：最大魔法10%
+  效果: ['挂1063黄庭经@1'] self None foe None ally None _note: None
+  - target Add State 1027 ['actors'] IF user._skills.includes(5572)
+## 5586 缚龙击 角色102 常规全体 ao=None 改seq=False
+  卡: 效果：全体两段，按双防算 ; 伤害：每个敌人每段 物理防御、魔法防御各×30%
+  效果: [] self None foe None ally None _note: None
+  - target Hp -1% ['target'] 
+## 5588 缚龙索 角色102 常规 ao=None 改seq=False
+  卡: 效果：20%概率捆住目标1回合 ; 伤害：物理防御、魔法防御各×1，浮动50%
+  效果: ['挂1129缚龙索@0.2'] self None foe None ally None _note: None
+  - target Hp -1% ['target'] 
+  - target Hp -1% ['target'] IF user._skills.includes(5592)
+## 5691 穹极 角色108 功能 ao=None 改seq=False
+  卡: 效果：姿态：清除减益
+  效果: ['解1770'] self None foe None ally None _note: None
+  - target Add State 1789 ['user'] 
+  - target Add State 1771 ['user'] 
+## 5624 弹跳水疗法·蓄力重击 角色120 爆发全体 ao=None 改seq=False
+  卡: 效果：水属性全体两段，按生命上限算；15%禁锢1回合 ; 伤害：每个敌人每段 生命上限×5%（合计相当于250） ; 消耗：最大魔法10%
+  效果: ['挂1141禁锢@0.15'] self None foe None ally None _note: None
+  - target Add State 1142 ['user'] 
+## 5625 过饱和心意注射 角色120 大招全体 ao=None 改seq=True
+  卡: 效果：水属性全体两段，按生命上限算，另扣目标最大生命3%（首领无效）；必定命中 ; 伤害：每个敌人每段 生命上限×7% ; 效果：每场战斗只能用一次 ; 消耗：最大魔法20%
+  效果: [] self None foe None ally None _note: None
+  - target Hp -3% ['target'] 
+## 6270 拜托了,另一个我 角色124 大招全体 ao=None 改seq=True
+  卡: 效果：黑暗属性全体五段，随机倍率；对生命低于30%的目标取浮动上限（+50%）；必定命中 ; 伤害：每个敌人每段 魔法攻击×60%＋魔法上限×2%，浮动50% ; 消耗：最大魔法20%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1663 ['target'] 
+## 6271 潮汐·龙语 角色124 常规全体 ao=None 改seq=True
+  卡: 效果：自然属性，随机倍率 ; 伤害：每个敌人每段 魔法攻击×30%＋魔法上限×1%，三段，浮动67% ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1672 ['target'] 
+## 6272 潮汐·雷龙 角色124 常规 ao=None 改seq=True
+  卡: 效果：雷电属性，随机倍率 ; 伤害：每段 魔法攻击×36%＋魔法上限×1%，五段，浮动67% ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1673 ['target'] 
+## 6273 薪炎•点火 角色124 常规全体 ao=None 改seq=True
+  卡: 效果：火焰属性，随机倍率 ; 伤害：每个敌人每段 魔法攻击×30%＋魔法上限×1%，三段，浮动67% ; 消耗：最大魔法5%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1674 ['target'] 
+## 6275 白昼·金字塔 角色124 爆发全体 ao=None 改seq=True
+  卡: 效果：大地属性，随机倍率 ; 伤害：每个敌人每段 魔法攻击×60%＋魔法上限×2%，三段，浮动67% ; 消耗：最大魔法10%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1676 ['user'] 
+  - target Add State 1677 ['user'] 
+## 6276 白昼·曜日爆 角色124 爆发全体 ao=None 改seq=True
+  卡: 效果：寒冰属性，随机倍率 ; 伤害：每个敌人每段 魔法攻击×60%＋魔法上限×2%，三段，浮动67% ; 消耗：最大魔法10%
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1676 ['user'] 
+  - target Add State 1679 ['user'] 
+## 6277 白昼·㐅 角色124 爆发 ao=None 改seq=True
+  卡: 效果：奥术属性，随机倍率 ; 伤害：每段 魔法攻击×90%＋魔法上限×4%，四段，浮动65% ; 效果：放完回复魔法（通灵·奥术）
+  效果: [] self None foe None ally None _note: None
+  - target Add State 1676 ['user'] 
+## 9958 灵动迅捷 角色149 功能 ao=None 改seq=False
+  卡: 效果：一名队友伤害 +10%（3回合） ; 消耗：最大魔法10%
+  效果: ['挂10825灵动迅捷@1'] self None foe None ally None _note: None
+  - setup Add State 2174 ['target'] IF user._skills.includes(5688)
+  - setup Add State 2168 ['target'] IF NOT/ELSE user._skills.includes(5688)
+## 10006 爆裂火球 角色153 爆发 ao=None 改seq=True
+  卡: 效果：2段伤害；火焰属性；魔力满时 +50%（按当前魔力比例）；放完耗光魔力，趴下1回合 ; 伤害：每段 魔法攻击×3
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Mp -100% ['user'] 
+  - target Add State 29 ['user'] 
+## 10007 真·爆裂魔法 角色153 大招全体 ao=None 改seq=True
+  卡: 效果：2段伤害；吃最高的元素加成；魔力满时 +50%；放完耗光魔力，趴下2回合；必定命中 ; 伤害：每个敌人每段 魔法攻击×2.5
+  效果: ['挂0@1'] self [10826] foe None ally None _note: None
+  - target Mp -1% ['user'] IF user.hasSkill(5745) && user.hasSkill(5733)
+  - target Add State 5 ['user'] IF user.hasSkill(5745) && user.hasSkill(5733)
+## 10055 灼烂歼鬼•炮•连珠炮 角色159 常规全体 ao=None 改seq=False
+  卡: 效果：炮架势；火焰全体六段，攒100火力值 ; 伤害：每个敌人每段 物理攻击×30%
+  效果: [] self None foe None ally None _note: None
+  - target change variable 1510 += 100 [] 
+  - target Common event ['1712'] 
+## 10056 灼烂歼鬼•炮•聚合炮 角色159 爆发 ao=None 改seq=False
+  卡: 效果：炮架势；火焰属性，耗500火力值；火力值每100点 +6%（最多 +30%） ; 伤害：物理攻击×7
+  效果: [] self None foe None ally None _note: None
+  - target change variable 1510 -= 500 [] 
+  - target Common event ['1712'] 
+## 10057 灼烂歼鬼•毁灭之炎 角色159 爆发 ao=None 改seq=False
+  卡: 效果：斧架势；耗500火力值；火力值每100点 +6%（最多 +30%）；必定命中 ; 伤害：物理攻击×7
+  效果: [] self None foe None ally None _note: None
+  - target change variable 1510 -= 500 [] 
+  - target Common event ['1709'] 
+## 10058 灼烂歼鬼•炎舞 角色159 常规全体 ao=None 改seq=False
+  卡: 效果：斧架势；物理全体两段，攒100火力值 ; 伤害：每个敌人每段 物理攻击×89%
+  效果: [] self None foe None ally None _note: None
+  - target change variable 1510 += 100 [] 
+  - target Common event ['1709'] 
+## 10456 舍身剑 角色162 常规 ao=None 改seq=True
+  卡: 效果：随机三个目标各三段；每段扣自己2%生命 ; 伤害：每段 物理攻击×44%
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Hp -2% ['user'] 
+  - target Hp -2% ['user'] 
+  - target Hp -2% ['user'] 
+## 10458 舍身剑·燃血 角色162 大招 ao=None 改seq=False
+  卡: 效果：随机 3 次，每次三段；生命低于一半时每次多一段；生命降到1点，之后2回合极脆 ; 伤害：每段 物理攻击×1（合计9）
+  效果: ['挂0@1'] self None foe None ally None _note: None
+  - target Add State 2720 ['user'] 

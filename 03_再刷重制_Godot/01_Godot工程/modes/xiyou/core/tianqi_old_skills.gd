@@ -10,6 +10,7 @@ extends RefCounted
 ##   改回天虎令（104），在队才领悟，两招副本 10506、10507 换回本人的 7497、7500；对手出招不再替我方攒剑思、挂状态、放招
 ##   CE1406／1407 天虎令「冉冉纤尘」（7502）的接招（T896）：原版写 90%，而且第一段掷进变量 1169、判的却是 1168，等于必接；
 ##   主招每回合都打成三招。启封压到 20%，判的就是刚掷的那个数
+##   DROP（T899）：公共事件里设计稿已去掉的旧增益，逐条命令删，其余照跑
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -34,6 +35,11 @@ const TIANHU := 104
 const TIANHU_WRONG := 93  # 原版抄错的角色号
 const TIANHU_COPY := {10506: 7497, 10507: 7500}  # 对手那份里的副本 → 本人的招（已改写）
 const TIANHU_ROLL_VAR := 1166  # 领悟的掷点，从这一条起都是领悟
+
+## T899：事件号 → 要删的命令 [代码, 状态号（−1＝这个代码全删）]。随 XTianqiBase.TUNE_T899 开关
+## 236 青龙乱舞永久加物攻（击杀 +1% 已由 kill_grow 做）；334 真气珠多回的 20 TP；1084 给敌人减伤的 851；
+## 1619／1622 全队「易碎」2027、「我跟你没完」2032；9039 除魔值永久加八维（老档已加的不回收，点数照涨）
+const DROP := {236: [[317, -1]], 334: [[326, -1]], 1084: [[333, 851]], 1619: [[313, 2027], [313, 2032]], 1622: [[313, 2032]], 9039: [[317, -1]]}
 
 const ITACHI := 91
 const ITACHI_KEEP := [7470, 7480]  # 原事件觉醒时忘掉的两招
@@ -91,6 +97,8 @@ static func edit(id: int, list: Array) -> Array:
 		return [_cmd(0, 0)]
 	if CE_TIANHU_CHAIN.has(id):
 		return _tianhu_chain(list)
+	if DROP.has(id) and XTianqiBase.TUNE_T899:
+		return list.filter(func(c): return not DROP[id].any(func(d): return _drops(c, d)))
 	return list
 
 
@@ -121,6 +129,13 @@ static func _tianhu_foe(list: Array) -> Array:
 	out.append(_cmd(412, 0))
 	out.append(_cmd(0, 0))
 	return out
+
+
+static func _drops(c: Dictionary, d: Array) -> bool:
+	if int(c.code) != int(d[0]):
+		return false
+	var p: Array = c.get("parameters", [])
+	return int(d[1]) < 0 or int(p[3] if int(d[0]) == 313 else p[2]) == int(d[1])
 
 
 ## 鼬：没觉醒照原事件掷 1/3（学 7481、7471、7476、7478，提示音效照旧），去掉忘招和去状态的几条，学完挂第一层万花筒；

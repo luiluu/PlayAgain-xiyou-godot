@@ -115,6 +115,68 @@ class SeqPhaseRules(unittest.TestCase):
         self.assertEqual(self.bad({'setup_seq': [self.DROP]}, db=None), [])
 
 
+class TurnsTickRules(unittest.TestCase):
+    """T899：写了几回合、解除时机却是 0（引擎不倒数，等于整场）要报。"""
+    DB = [None, {'id': 1, 'name': '甲', 'autoRemovalTiming': 0}, {'id': 2, 'name': '乙', 'autoRemovalTiming': 2}]
+
+    def bad(self, sp, sid='1', books=False):
+        t, b = ({}, {'states': {sid: sp}}) if books else ({'states': {sid: sp}}, {})
+        return chk.turns_tick_rules(t, b, self.DB)
+
+    def test_never_ticks(self):
+        self.assertEqual(len(self.bad({'turns': 3})), 1)
+        self.assertEqual(len(self.bad({'turns': 3, 'auto': 0}, '2')), 1)
+        self.assertEqual(len(self.bad({'turns': 3}, books=True)), 1)
+
+    def test_ok(self):
+        self.assertEqual(self.bad({'turns': 3, 'auto': 2}), [])
+        self.assertEqual(self.bad({'turns': 3}, '2'), [])
+        self.assertEqual(self.bad({'turns': 99}), [])  # 有意整场
+        self.assertEqual(self.bad({}), [])
+
+
+class SeqStateRules(unittest.TestCase):
+    """T899：动作脚本、公共事件挂的状态，效果表和卡面都没写要报；进白名单的放行，白名单没理由、过时也报。"""
+    ST = {7: {'id': 7, 'name': '破阵——炽魂'}}
+    CE = {5: {'id': 5, 'list': [{'code': 313, 'parameters': [0, 1, 0, 7]}]}}
+
+    def bad(self, row=None, seq=(['Add State 7', ['user']],), eff=(), white=None, drops=None, extra=None):
+        db = [None, {'id': 1, 'yepSeq': {'whole': list(seq)}, 'effects': list(eff)}]
+        t = {'skills': {'1': dict({'desc': ['造成伤害。']}, **(row or {})), **(extra or {})}}
+        return chk.seq_state_rules(t, db, self.ST, self.CE, drops or {}, white or {})
+
+    def test_hidden_state(self):
+        out = self.bad()
+        self.assertEqual(len(out), 1)
+        self.assertIn('动作脚本 whole 段挂了状态 7', out[0])
+
+    def test_written_or_dropped(self):
+        self.assertEqual(self.bad({'desc': ['自身获得炽魂。']}), [])
+        self.assertEqual(self.bad(eff=[{'code': 21, 'dataId': 7}]), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_cmd', 'match': 'Add State 7'}]}), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_if', 'match': 'isLearned'}]}, seq=(['if isLearned(9)', []], ['Add State 7', ['user']], ['end', []])), [])
+
+    def test_condition_card(self):  # 条件里点名的被动写了就算写了
+        seq = (['if user.isLearnedSkill(9)', []], ['Add State 7', ['user']], ['end', []])
+        self.assertEqual(self.bad(seq=seq, extra={'9': {'desc': ['攻击后获得炽魂。']}}), [])
+        self.assertEqual(len(self.bad(seq=seq, extra={'9': {'desc': ['攻击 +5%。']}})), 1)
+
+    def test_common_event(self):
+        eff = [{'code': 44, 'dataId': 5}]
+        self.assertIn('公共事件 5', self.bad(seq=(), eff=eff)[0])
+        self.assertEqual(self.bad(seq=(), eff=eff, drops={5: [[313, 7]]}), [])
+        self.assertEqual(self.bad(seq=(), eff=eff, drops={5: [[313, -1]]}), [])
+
+    def test_white(self):
+        self.assertEqual(self.bad(white={'skills': {'1': {'7': '内部标记'}}}), [])
+        self.assertEqual(self.bad(white={'states': {'7': '内部标记'}}), [])
+        self.assertEqual(len(self.bad(white={'states': {'7': ''}})), 1)
+        self.assertEqual(len(self.bad(seq=(), white={'skills': {'1': {'7': '内部标记'}}})), 1)
+
+    def test_event_drops_parse(self):
+        self.assertIn([333, 851], chk.event_drops()[1084])
+
+
 class AffixSlotRules(unittest.TestCase):
     """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
     def setUp(self):
@@ -2730,6 +2792,11 @@ class T881Rows(unittest.TestCase):
         for v in (0, 0.5, 301, True):
             self.t['states']['2720']['taken_pct'] = v
             self.assertTrue(self.bad('taken_pct'), v)
+
+    def test_taken_pct_not_twice(self):
+        self.t['tune']['T899']['states']['2720'] = {'traits': [{'code': 23, 'dataId': 6, 'value': 1.5}]}
+        self.t = chk.apply_skill_tune(self.t)
+        self.assertTrue(self.bad('写了两份'))
 
 
 if __name__ == '__main__':
