@@ -323,3 +323,69 @@ static func auto_tier(logic, a: XActor) -> Dictionary:
 		if not sk.is_empty() and logic.can_use(a, sk):
 			return sk
 	return {}
+
+
+# ---- 启封姿态（T912，设计稿 天启篇_全角色技能重构_v0.3 108 号） ----
+## 技能行 nanoha：star＝星煌（最大生命 −30%，全队魔法领域六维 +5%→+10%）、phoenix＝凤霞·解放（魔法上限的一成算进魔攻），两个姿态只能开一个；
+## clear＝穹极（瞬发，不占姿态）：清自身减益，缺了魔法领域的队友补回来。
+## 原版三招走计数器状态 1769／1772／1775／1776 和公共事件 2478／2482（备注「每层 +1」、层数按面板算），启封一律不挂不跑。
+const STAR := 1776  # 奈叶自己的领域并进这条（六维 +10%），队友挂 DOMAIN_STAR
+const STAR_COST := 1789  # 最大生命 −30%；「全力全開」5699 免疫这一条
+const PHOENIX := 1769
+const DOMAIN_TQ := 10818
+const DOMAIN_STAR := 10882
+const PHOENIX_RATE := 0.1
+
+
+static func stance(logic, u, skill: Dictionary) -> void:
+	if not (u is XActor) or not u.is_alive():
+		return
+	match str(XTianqiSkills.spec(int(skill.get("id", 0))).get("nanoha", "")):
+		"star":
+			u.remove_state(PHOENIX)
+			u.add_state(STAR)
+			if not XTianqiSkills.owns(u, 5699):  # 「全力全開」：星煌不扣生命（add_state 不看免疫，自己判）
+				u.add_state(STAR_COST)
+		"phoenix":
+			u.remove_state(STAR)
+			u.remove_state(STAR_COST)
+			u.add_state(PHOENIX)
+		"clear":
+			while XTianqiSuits._cleanse_one_debuff(logic, u) > 0:
+				pass
+		_:
+			return
+	domain_sync(logic, u)
+
+
+## 按奈叶现在开没开星煌，把在场活着的人的魔法领域换成对应的一条；没学魔法领域的不给
+static func domain_sync(logic, u: XActor) -> void:
+	var star: bool = u.state_ids.has(STAR)
+	for m in logic.actors:
+		if not m.is_alive():
+			continue
+		var want := DOMAIN_STAR if star else DOMAIN_TQ
+		if star and m == u or not u.skill_ids.has(5682):
+			want = 0
+		for id in [DOMAIN_TQ, DOMAIN_STAR]:
+			if id != want and m.state_ids.has(id):
+				m.remove_state(id)
+		if want > 0 and not m.state_ids.has(want):
+			m.add_state(want)
+
+
+## 魔攻平加：凤霞姿态下魔法上限的一成（XActor.param_before_alien 夹值之前加）
+static func param_flat(a, i: int) -> float:
+	if i != 4 or int(a.actor_id) != ACTOR or not a.state_ids.has(PHOENIX) or not XTianqiSkills.cards_on() or not XTianqiSkills.spec(5689).has("nanoha"):
+		return 0.0
+	return floorf(a.param_before_alien(1) * PHOENIX_RATE)
+
+
+## 智能选招：已经开着一个姿态就不再切（两招估分一样，会每回合来回换）；穹极只在身上有清得掉的减益时放
+static func ai_skip(a, skill: Dictionary) -> bool:
+	if not (a is XActor) or int(a.actor_id) != ACTOR or not XTianqiSkills.cards_on():
+		return false
+	match str(XTianqiSkills.spec(int(skill.get("id", 0))).get("nanoha", "")):
+		"star", "phoenix":
+			return a.state_ids.has(STAR) or a.state_ids.has(PHOENIX)
+	return false
