@@ -474,7 +474,7 @@ func _reforge_section(st: XState) -> Dictionary:
 		kids.append(kv(unit, XMenu._group(st.gold), "alien-gold"))
 		if XTianqiMoney.reforge_on(st):
 			kids.append(kv("已铸", "%d 次" % int(item.get("tq_reforges", 0))))
-			kids.append(kv("计价", "每次重铸 +30%，上限 10 倍；锁条 ×3", "alien-note"))
+			kids.append(kv("计价", "每次重铸 +30%，上限 10 倍；锁条＝其余各条合计 ×3", "alien-note"))
 		kids.append(hr())
 		var list: Array = XTianqiReforge.list_of(item)
 		for n in list.size():

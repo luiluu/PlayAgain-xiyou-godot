@@ -175,7 +175,7 @@ func _marsha() -> void:
 	a.param_refresh()
 	var on_agi := [_f(a, e, 4507), _f(a, e, 10707)]
 	_check("marsha_reads_agi", _near(on_mat[0], on[0]) and _near(on_mat[1], on[1]) and on_agi[0] > on_mat[0] and on_agi[1] > on_mat[1], [off, on, on_mat, on_agi])
-	_check("marsha_fold_card", str(_view(a, 4507).note).contains("敏捷×2.4") and str(_view(a, 10707).note).contains("敏捷×120%") and not str(_view(a, 4507).note).contains("折算：") and not shared_note.contains("折算："))
+	_check("marsha_fold_card", str(_view(a, 4507).note).contains("敏捷×4.8") and str(_view(a, 10707).note).contains("敏捷×2.4") and not str(_view(a, 4507).note).contains("折算：") and not shared_note.contains("折算："))
 	# 交换是等量的：把魔攻、敏捷两个值对调后，戴着的伤害＝没戴的伤害 × 敏捷折算倍数（T870）
 	var k := XTianqiBase.fold_rate("agi")
 	var mat := float(a.param(4))

@@ -72,7 +72,7 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 	if XTianqiJinran.bound_item(s, actor_id) == null:
 		return {"error": "请先从仓库取出法宝"}
 	if XTianqi.cleared_floors(s) < int(r.floor):
-		return {"error": "打过 %d 层再来" % int(r.floor)}
+		return {"error": "击破第 %d 层后开启" % int(r.floor)}
 	var a := s.actor(actor_id)
 	var template := XGear.template("armor", int(r.to))
 	var level := int(template.get("meta", {}).get("req_level", 0))
@@ -142,7 +142,7 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 	if slot >= 0:
 		if not XEquipment.change(s, a, slot, neu):
 			s.lose_gear(neu, false)
-			return {"error": "当前不能换下这件法宝"}
+			return {"error": "此法宝不可卸下"}
 		moved = {"ok": neu} if is_same(XTianqiJinran.bound_item(s, actor_id), neu) else XTianqiJinran.move_to(s, actor_id, neu)
 	else:
 		moved = XTianqiJinran.move_to(s, actor_id, neu)

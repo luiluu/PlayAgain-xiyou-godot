@@ -411,6 +411,9 @@ static func matches_skill(stat_kind: String, item: Dictionary, actor = null) -> 
 			if use_cat:
 				if not is_dmg or role != "damage":
 					return false
+				# 定案：「单体＋全体」的 16 招（主目标多段＋其余波及）按单体算，不归 aoe
+				if XTianqiSkillCategory.scope_key(item, actor) == "single_and_all":
+					return false
 				var eff_sc := XTianqiSkillCategory.actual_scope(item, actor)
 				return eff_sc in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机")
 			return is_dmg and (scope in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机"))
@@ -418,6 +421,9 @@ static func matches_skill(stat_kind: String, item: Dictionary, actor = null) -> 
 			if use_cat:
 				if not is_dmg or role != "damage" or sid == 1:
 					return false
+				# 定案：「单体＋全体」的 16 招在符文之语中按单体技结算
+				if XTianqiSkillCategory.scope_key(item, actor) == "single_and_all":
+					return true
 				var eff_sc := XTianqiSkillCategory.actual_scope(item, actor)
 				return eff_sc == 1 and not kd.contains("全体") and not kd.contains("随机")
 			return is_dmg and sid != 1 and scope == 1 and not kd.contains("全体") and not kd.contains("随机")

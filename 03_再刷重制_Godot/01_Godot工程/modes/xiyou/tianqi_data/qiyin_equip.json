@@ -284,6 +284,6 @@
   "fail_no_shards": "印屑不足。",
   "fail_melt": "熔炼失败",
   "fail_exchange": "兑换失败",
-  "fail_other": "操作失败"
+  "fail_other": "未能完成"
  }
 }

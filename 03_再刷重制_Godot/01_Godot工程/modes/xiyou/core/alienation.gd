@@ -235,7 +235,7 @@ static func create(s: XState, kind_key: String, id: int, origin: String, affix_k
 
 static func craft(s: XState, amount := 1) -> Dictionary:
 	if ledger(s).pending != null or amount < 1:
-		return {"error": "现在不能合成"}
+		return {"error": "不可合成" if XTianqi.active(s) else "现在不能合成"}
 	var cost := amount * int(config().energyCost)
 	if s.item_count(energy_id()) < cost or s.item_count(stone_id()) + amount > MAX_ITEMS:
 		return {"error": "能量不足或异化石已达持有上限"}

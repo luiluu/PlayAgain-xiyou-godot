@@ -147,7 +147,7 @@ func inventory() -> Array:
 
 func result_page(result: Dictionary, back: Callable, path := []) -> void:
 	if not result.ok:
-		var fail_t := "操作失败" if XTianqi.active(s()) else "操作未完成"
+		var fail_t := "未能完成" if XTianqi.active(s()) else "操作未完成"
 		choose([{"label": "返回"}], func(_r): back.call(), func(): back.call(), [fail_t, result.reason], crumb(path + [fail_t]).merged({"result": true}))
 		return
 	var title := "鉴定完成：%d枚神秘珠" % int(result.quantity) if result.kind == "identify" else ("兑换完成" if result.kind == "buy" else "分解完成")

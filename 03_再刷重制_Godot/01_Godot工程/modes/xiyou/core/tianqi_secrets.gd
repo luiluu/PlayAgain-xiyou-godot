@@ -685,7 +685,8 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 		var cap43 := limit(target, s)
 		var used43 := used_slots(target, s)
 		if cap43 > 0 and used43 + need43 > cap43:
-			return "%s%s秘籍上限 %d（%d / %d，本书需 %d 格），须先封印 1 本" % [_cap_prefix(s), tier_of(target, s), cap43, used43, cap43, need43]
+			var lack43 := used43 + need43 - cap43
+			return "%s%s秘籍上限 %d（%d / %d，本书需 %d 格），须先封印 %d 本" % [_cap_prefix(s), tier_of(target, s), cap43, used43, cap43, need43, lack43]
 		return ""
 	# 3) 公共事件教技能（code 44）
 	if _ce_item_info.has(iid):
@@ -733,9 +734,10 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 		var cap := limit(target, s)
 		var used := act.size()
 		if cap > 0 and used + max_need > cap:
+			var lack := used + max_need - cap
 			if max_need > 1:
-				return "%s%s秘籍上限 %d（%d / %d，本书需 %d 格），须先封印 1 本" % [_cap_prefix(s), who, cap, used, cap, max_need]
-			return "%s%s秘籍上限 %d（%d / %d），须先封印 1 本" % [_cap_prefix(s), who, cap, used, cap]
+				return "%s%s秘籍上限 %d（%d / %d，本书需 %d 格），须先封印 %d 本" % [_cap_prefix(s), who, cap, used, cap, max_need, lack]
+			return "%s%s秘籍上限 %d（%d / %d），须先封印 %d 本" % [_cap_prefix(s), who, cap, used, cap, lack]
 	return ""
 
 
@@ -1127,7 +1129,7 @@ static func ui_action_toast(action: String, sk_name: String, res: Dictionary) ->
 	if not on():
 		return ""
 	if not bool(res.get("ok", false)):
-		return str(res.get("reason", "操作失败"))
+		return str(res.get("reason", "未能完成"))
 	var qnm := _quote_name(sk_name)
 	match action:
 		"seal":
@@ -1456,7 +1458,7 @@ static func _build_state_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 		traits.append({"code": 21, "dataId": i, "value": rate})
 	out["traits"] = traits
 	var fd := int(sp.get("final_dmg_pct", 8))
-	var sn := str(sp.get("state_note", "全属性+%d%%，最终伤害+%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
+	var sn := str(sp.get("state_note", "全属性+%d%%，伤害+%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
 	var note := "<BuffType:祝福>\n<StateNote>\n%s\n</StateNote>\n<passiveHarmRi:%d>" % [sn, fd]
 	out["note"] = note
 	out["meta"] = XTianqiSkills.parse_meta(note)

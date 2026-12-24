@@ -1,5 +1,5 @@
 {
-  "_说明": "T893／T897 技能两轴分类系统唯一数据源（D512／D516；XTianqiSkillCategory 读）。两根轴：档次（basic/fanji/xuanji/tianji）与用途（damage/heal/revive/support）。代码内部 type 键（skill_groups.json／skill_peak.json）不改，显示名、配色、角标形状、点击说明、归类规矩、非伤害招档次表与表外主动招双轴归类全写在这一处。",
+  "_说明": "T893／T897 技能两轴分类系统唯一数据源（D512／D516；XTianqiSkillCategory 读）。两根轴：档次（basic/fanji/xuanji/tianji）与用途（damage/heal/revive/support）。代码内部 type 键（skill_groups.json／skill_peak.json）不改，显示名、配色、角标形状、点击说明、归类规矩、非伤害招档次表与表外主动招双轴归类全写在这一处。定案：范围标「单体＋全体」的 16 招（先打主目标再波及全体）在符文之语中统一按单体技结算。",
   "tier_order": [
     "basic",
     "fanji",

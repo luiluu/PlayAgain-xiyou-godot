@@ -422,7 +422,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.name = "裂伤·" + CN_NUM[n]
 		r.iconIndex = 706  # 独立编号与图标，不和宿傩「裂伤」（状态 2637、它自己的图标）共用（5.3 挂点 8）；图标暂借，美术另单
 		buff_type = "流血"
-		desc = "裂伤（咩咩子，%d/5层）：持续3回合；行动前每层受咩咩子攻击力80%%物理伤害，可暴击。" % n
+		desc = "裂伤（咩咩子，%d/5层）：持续3回合；行动前每层受咩咩子物攻 ×80%%物理伤害，可暴击。" % n
 	r.note = "<BuffType:%s>\n<StateNote>%s</StateNote>" % [buff_type, desc]
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	r.erase("yep")
@@ -435,8 +435,8 @@ static func skill_specs() -> Dictionary:
 		return {}
 	return {
 		SK_THORN: ["飞刺", true, 1, 1, 1, 0, 0, 64, 1, ["目标：敌方单体", "伤害：物理，按触发技能倍率"]],
-		SK_BLEED: ["裂伤", true, 1, 0, 1, 0, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层裂伤咩咩子攻击力80%"]],
-		SK_DETONATE: ["裂伤·引爆", true, 1, 0, 1, 0, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆每层咩咩子攻击力80%"]],
+		SK_BLEED: ["裂伤", true, 1, 0, 1, 0, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层裂伤咩咩子物攻 ×80%"]],
+		SK_DETONATE: ["裂伤·引爆", true, 1, 0, 1, 0, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆每层咩咩子物攻 ×80%"]],
 	}
 
 
@@ -452,7 +452,7 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 			r.repeats = DIVE_HITS
 			r.erase("yepSeq")
 			if dive_mult() < 1.0:  # T838：卡面倍率跟着 ×0.7（80%→56%、40%→28%）
-				var subs := [["每段物理攻击力80%", "每段物理攻击力56%"], ["每段40%", "每段28%"], ["各80%", "各56%"],
+				var subs := [["每段物攻 ×80%", "每段物攻 ×56%"], ["每段40%", "每段28%"], ["各80%", "各56%"],
 					["引爆全场裂伤，每层回 2% 生命（上限 30%）", "引爆全场裂伤每层 56%，每层回 2% 生命（上限 30%）"]]
 				for k in ["note", "description"]:
 					var t := str(r.get(k, ""))
