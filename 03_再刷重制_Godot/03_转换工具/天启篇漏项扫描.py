@@ -124,6 +124,10 @@ def load_table(name: str) -> dict[int, dict]:
     return {int(r["id"]): r for r in raw if isinstance(r, dict) and r.get("id") is not None}
 
 
+def load_plugins() -> dict[str, dict]:
+    return json.loads((DB_DIR / "Plugins.json").read_text(encoding="utf-8"))
+
+
 def load_maps() -> dict[int, dict]:
     out: dict[int, dict] = {}
     for f in sorted(MAP_DIR.glob("Map[0-9][0-9][0-9]*.json")):
@@ -385,7 +389,10 @@ def _summarize_skill(
             if (t.get("code") == 21 and float(t.get("value", 1)) >= 1.3)
             or (t.get("code") == 22 and abs(float(t.get("value", 0))) >= 0.3)
             or t.get("code") == 61
+            or (t.get("code") == 11 and float(t.get("value", 1)) >= 1.1)  # T896：元素易伤（挂给敌人＝全队增伤）
         ]
+        if not in_sr:  # T896：状态备注里的元素增幅、伤害加成（业火冉冉 1342 就是这样漏的）
+            big_tr += [m.group(0) for m in COMBAT_TAG_RE.finditer(str(st.get("note", ""))) if parse_tag_magnitude(m.group(1), m.group(2))[0] >= 50]
         has_confirm = "Custom Confirm Effect" in str(st.get("note", ""))
         if not in_sr and (big_tr or has_confirm):
             high_risk = True
@@ -614,6 +621,35 @@ def _event_pages_cmds(maps: dict, troops: dict):
     for tid, t in (troops or {}).items():
         for pg in (t or {}).get("pages", []) or []:
             yield (f"troop{tid}", pg.get("list", []) or [])
+
+
+STACK_TAG_RE = re.compile(r"^(passive(?:CrHarmRi|HarmRi|ELUP\d+)|SkillPass\d+|SkETypeHarmRi\d+)$", re.I)
+STACK_MIN = 50.0
+
+
+def _group_risk(sk_rows: list[dict], cmds: list, actor_id: int | None, states: dict[int, dict], reworked_states: set[int]) -> list[str]:
+    """T896：逐条看都不到线、合起来才失控的：同一事件一次教的几招同名加成累计过线，或事件自己（313）给这个角色挂没改写的强状态。"""
+    out = []
+    total: dict[str, float] = defaultdict(float)
+    for r in sk_rows:
+        if r["handled_by"]:
+            continue
+        for t in r["combat_tags"]:
+            for m in COMBAT_TAG_RE.finditer(t):
+                if STACK_TAG_RE.match(m.group(1).strip()):
+                    v = re.search(r"-?\d+(?:\.\d+)?", m.group(2))
+                    total[m.group(1).strip()] += float(v.group(0)) if v else 0.0
+    out += [f"同组累计 {k} +{v:g}%" for k, v in sorted(total.items()) if v >= STACK_MIN]
+    for c in cmds:
+        p = c.get("parameters") or []
+        if c.get("code") != 313 or len(p) < 4 or int(p[2]) != 0:
+            continue
+        if actor_id is not None and int(p[0]) == 0 and int(p[1]) not in (0, actor_id):
+            continue
+        st = _summarize_skill(0, {0: {"effects": [{"code": 21, "dataId": int(p[3])}]}}, states, reworked_states)
+        if st["high_risk"]:
+            out.append(f"事件挂状态 {p[3]} {states.get(int(p[3]), {}).get('name', '')}")
+    return sorted(set(out))
 
 
 def scan_class_b(
@@ -857,13 +893,15 @@ def scan_class_b(
                 base_cache[aid] = actor_base_skills(aid)
             info = trigger_info(cid, base_cache[aid])
             sk_rows = [summarize_skill(s) for s in sorted(taught_fixed[cid][aid])]
+            group_risk = _group_risk(sk_rows, ces[cid].get("list", []) or [], aid, states, reworked_states)
             row = {
                 "actor_id": aid,
                 "actor_name": actors.get(aid, {}).get("name", ""),
+                "group_risk": group_risk,
                 "ce_id": cid,
                 "ce_name": ces[cid].get("name", ""),
                 **info,
-                "high_risk": any(r["high_risk"] for r in sk_rows),
+                "high_risk": bool(group_risk) or any(r["high_risk"] for r in sk_rows),
                 "taught_count": len(sk_rows),
                 "taught": sk_rows,
             }
@@ -877,12 +915,15 @@ def scan_class_b(
             by_how[how].add((-1 if sid is None else sid, expr))
         for how, pairs in sorted(by_how.items()):
             sk_rows = [summarize_skill(None if s < 0 else s, e) for s, e in sorted(pairs)]
-            manual.append({
+            group_risk = _group_risk(sk_rows, ces[cid].get("list", []) or [], None, states, reworked_states)
+            # 已证实删掉的（调用方全是启封删掉的技能）跟固定角色组一样进 dropped，不占人工核对（T896：CE1501）
+            (dropped if info["reach"] == "dropped" else manual).append({
                 "ce_id": cid,
                 "ce_name": ces[cid].get("name", ""),
                 "target": how,
+                "group_risk": group_risk,
                 **info,
-                "high_risk": any(r["high_risk"] for r in sk_rows),
+                "high_risk": bool(group_risk) or any(r["high_risk"] for r in sk_rows),
                 "taught_count": len(sk_rows),
                 "taught": sk_rows,
             })
@@ -949,6 +990,42 @@ def _walk_cmds(ces: dict, maps: dict, troops: dict):
         yield f"CE{cid}", ce.get("list", []) or []
 
 
+def advance_learns(plugins: dict) -> dict[int, list[tuple[int, str]]]:
+    """T896：角色进阶（插件 Star_ActorAdvanced，兑换大厅奉神老妪）每一阶教的技能：{角色: [(技能, 来路)]}。解析口径同 core/advance.gd。"""
+    out: dict[int, list[tuple[int, str]]] = defaultdict(list)
+    tbl = plugins.get("Star_ActorAdvanced", {}) or {}
+    for k, raw in tbl.items():
+        if not k.startswith("Advanced ") or not str(raw).strip():
+            continue
+        try:
+            row = json.loads(raw)
+        except ValueError:
+            raise ValueError(f"Star_ActorAdvanced 的「{k}」解析不了，D 类会漏掉这一阶")
+        if not isinstance(row, dict) or not str(row.get("AdvancedActId", "")).strip().isdecimal():
+            continue
+        last = re.findall(r"\[[^\[\]]*\]", str(row.get("AdvancedSkiId", "")))  # 逗号表达式取最后一个数组
+        for sid in re.findall(r"\d+", last[-1]) if last else []:
+            out[int(row["AdvancedActId"])].append((int(sid), f"进阶{row.get('AdvancedActNum', '')}（{k}）"))
+    return out
+
+
+def enemy_ce_starts(enemies: dict[int, dict], skills: dict[int, dict], eff_sr: dict) -> dict[int, list[str]]:
+    """T896：敌方行动表里的招带的公共事件（使用效果 44）：{公共事件号: [来路]}。对手出招也能给我方教招、强制放招。
+    敌人拿的也是改写后的记录（XDB.foe_skill），只有 actor_only 的装备招照原记录。"""
+    out: dict[int, list[str]] = defaultdict(list)
+    for eid, e in sorted((enemies or {}).items()):
+        for sid in sorted({int(a["skillId"]) for a in e.get("actions", []) or []}):
+            sp = eff_sr.get("skills", {}).get(str(sid)) or {}
+            if sp.get("actor_only"):
+                sp = {}
+            rem = {(int(x[0]), int(x[1])) for x in sp.get("effects_remove", [])}
+            effs = [f for f in skills.get(sid, {}).get("effects", []) or [] if (int(f.get("code", -1)), int(f.get("dataId", -1))) not in rem]
+            for f in effs + list(sp.get("effects_add", [])):
+                if f.get("code") == 44:
+                    out[int(f["dataId"])].append(f"敌{eid}>{sid}")
+    return out
+
+
 def check_verdicts(verdicts: list, skills, ces, troops, maps, classes, code_dir: Path) -> list[str]:
     """T862：裁定过「走不到」的招，来源多出来、门闩没了就报；空列表＝都还成立。"""
     learn: dict[int, set[str]] = defaultdict(set)
@@ -992,7 +1069,7 @@ def check_verdicts(verdicts: list, skills, ces, troops, maps, classes, code_dir:
     return bad
 
 
-def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops=None, maps=None) -> dict:
+def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops=None, maps=None, plugins=None, enemies=None) -> dict:
     reworked = _reworked_skill_ids(eff_sr, gb, sb, trumpet)
     reworked_states = _reworked_state_ids(eff_sr, gb)
     hidden = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])}
@@ -1056,6 +1133,8 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
                     yield s, here, "force"
             stack.extend((n, here) for n in sorted(ce_act[c]["calls"]))
 
+    advance = advance_learns(plugins or {})
+    foe_ces = enemy_ce_starts(enemies or {}, skills, eff_sr)
     items = []
     for aid in sorted(open_actors):
         a, cl = actors.get(aid, {}), classes.get(actors.get(aid, {}).get("classId", 0), {})
@@ -1063,6 +1142,9 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
         queue += [(int(l[1]), "天启篇 learn", "level") for l in eff_sr.get("learn", {}).get(str(aid), [])]
         queue += [(int(t["dataId"]), "自带特性", "level") for obj in (a, cl) for t in obj.get("traits", []) if t.get("code") == 43]
         queue += [(sid, via, "map_event" if via.startswith("map") else "troop_event") for sid, via in start.get(aid, [])]
+        queue += [(sid, via, "advance") for sid, via in advance.get(aid, [])]
+        for cid, vias in sorted(foe_ces.items()):
+            queue += [(sid, via, "foe_" + ch) for sid, via, ch in follow_ce(aid, cid, vias[0], set())]
         got: dict[int, dict] = {}
         seen_ce: set[int] = set()
         seen_st: set[int] = set()
@@ -1571,7 +1653,7 @@ def main(argv: list[str] | None = None) -> int:
     suit_tpl = json.loads((TQ_DIR / "suit_template.json").read_text(encoding="utf-8"))
     res_c = scan_class_c(eff_sr, gb, sb, trumpet, skills, states, weapons, armors, suits, suit_tpl)
 
-    res_d = scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops, maps)
+    res_d = scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops, maps, load_plugins(), load_table("Enemies"))
 
     res_d["verdict_broken"] = check_verdicts(CLASS_D_VERDICTS, skills, ces, troops, maps, classes, GODOT_DIR / "modes/xiyou")
 

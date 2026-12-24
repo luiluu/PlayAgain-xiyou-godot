@@ -274,6 +274,7 @@
   "2772": {"actor": 2, "name": "快快上车", "kind": "领袖", "note_remove": ["passiveAPLUS", "AgainUseAll"], "note_add": "<passiveXPBST7:5%><passiveXPBST8:5%>", "desc": ["效果：每回合恢复5%的生命、魔法"]},
   "746": {"actor": 2, "name": "绿气环身", "kind": "被动", "note_remove": ["passiveELUP06", "passiveXPBST\\d", "passiveHarmRi"], "note_add": "<passiveELUP06:10%><passiveXPBST1:5%><passiveXPBST4:5%>", "desc": ["效果：自然伤害 +10%", "效果：免疫沉默", "效果：闪避率 +5%", "效果：魔法闪避率 +5%"]},
   "3792": {"actor": 2, "name": "万物皆绿", "kind": "被动", "note_remove": ["passiveHarmRi", "passiveELUP06"], "note_add": "<passiveELUP06:10%>", "desc": ["效果：自然伤害 +10%", "效果：对愤怒中的敌人伤害 +20%"]},
+  "3793": {"actor": 2, "name": "心死如灰", "kind": "被动", "note_remove": ["passiveHarmRi", "passiveELUP06", "SkillPass\\d+"], "note_sub": [["<pos=APs[^>]*>\\n?", ""]], "note_add": "<passiveELUP06:10%><SkillPass0504:10%><SkillPass4755:10%><SkillPass4756:10%><SkillPass4757:10%><SkillPass4758:10%><SkillPass4759:10%><SkillPass4760:10%>", "desc": ["效果：自然伤害 +10%", "效果：「绿光普照」系列伤害 +10%"], "_note": "T896：3 阶进阶后戴帽（CE689）学到，换掉万物皆绿；去掉原终伤 +55%、绿光普照 +400%"},
   "1747": {"actor": 2, "name": "觉醒:绿司机", "kind": "被动", "note_remove": ["SkillPass\\d+"], "note_add": "<passiveELUP06:10%>", "desc": ["效果：自然伤害 +10%"]},
   "103": {"actor": 3, "name": "投球术", "kind": "常规", "tags": ["减益"], "damage": {"stats": {"mat": 1}, "coef": 3.0}, "mp_pct": 5, "desc": ["效果：碎甲（物理防御 −10%，持续3回合）", "伤害：魔法攻击×3.0", "消耗：最大魔法5%"]},
   "162": {"actor": 3, "name": "带球灌篮", "kind": "常规", "damage": {"stats": {"mat": 1}, "coef": 3.0}, "mp_pct": 5, "desc": ["伤害：魔法攻击×3.0", "消耗：最大魔法5%"]},
