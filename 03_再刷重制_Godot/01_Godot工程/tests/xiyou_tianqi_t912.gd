@@ -6,7 +6,7 @@ const OLD := [1763, 1771, 1772, 1775, 1781, 1782, 1783, 1784, 1785, 1786, 1792, 
 
 func _run() -> void:
 	XMessageBox.auto = true
-	for f in [_star, _phoenix, _clear, _free, _ai, _elysia, _cards, _xiyou]:
+	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _cards, _xiyou]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -131,6 +131,29 @@ func _free() -> void:
 	a.refresh_passive()
 
 
+func _mean() -> void:
+	var p := _open()
+	var a: XActor = p[1]
+	var lg: XBattleLogic = p[2]
+	var six := _six(a)
+	a.learn_skill(5685)
+	a.refresh_passive()
+	var got := _six(a)
+	var want: float = (six[2] + six[3]) / 2.0
+	_check("mean.both", six[2] > six[3] + 100.0 and absf(got[2] - want) <= 1.0 and absf(got[3] - want) <= 1.0, [six, got])
+	_check("mean.others", [0, 1, 4, 5].all(func(i): return got[i] == six[i]), [six, got])
+	lg = _fight(p[0], 91, 2)
+	lg.start_turn()
+	_flush(lg)
+	var before := _six(a)
+	_cast(lg, a, 5710)
+	_check("mean.no_action_gain", _six(a) == before and not a.state_ids.has(1780) and _clean(lg), [before, _six(a), a.state_ids])
+	_cast(lg, a, 5689)
+	_check("mean.phoenix_full", absf(_six(a)[2] - before[2] - a.mmp * 0.1) <= 2.0 and _six(a)[3] == before[3], [before, _six(a), a.mmp])
+	a.forget_skill(5685)
+	a.refresh_passive()
+
+
 func _ai() -> void:
 	var p := _open()
 	var a: XActor = p[1]
@@ -170,6 +193,7 @@ func _cards() -> void:
 		_check("card.%d" % id, c.contains("由六维 +5% 提高到 +10%") and c.contains("最大生命 −30%") and not c.contains("双防") and not c.contains("80"), c)
 	_check("card.5691", _card(5691).contains("清除自身减益") and _card(5691).contains("重新展开「魔法领域」") and not _card(5691).contains("属性加成"), _card(5691))
 	_check("card.5689", _card(5689).contains("魔法攻击 +最大魔法×10%") and not _card(5689).contains("70%"), _card(5689))
+	_check("card.5685", _card(5685).contains("取两者的平均值") and not _card(5685).contains("50%"), _card(5685))
 	_check("card.5687", _card(5687).contains("凤霞姿态") and not _card(5687).contains("一成"), _card(5687))
 	XState.current = _state(85)
 	for id in [7305, 7326]:
@@ -185,4 +209,6 @@ func _xiyou() -> void:
 	_check("xiyou.states", float(XDB.rec("States", 1789).traits[0].value) == 0.2 and XDB.rec("States", 1776).has("effects") and str(XDB.rec("States", 1306).effects).contains("0.13"))
 	var a := s.actor(108)
 	a.state_ids.append(1769)
+	a.learn_skill(5685)
+	_check("xiyou.mean", XNanoha.param_mean(a, 4, 77.0) == 77.0 and str(XDB.rec("Skills", 5685).note).contains("StartPushState1780"))
 	_check("xiyou.flat", XNanoha.param_flat(a, 4) == 0.0 and not XNanoha.ai_skip(a, raw[0]))

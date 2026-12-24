@@ -381,6 +381,15 @@ static func param_flat(a, i: int) -> float:
 	return floorf(a.param_before_alien(1) * PHOENIX_RATE)
 
 
+## 身经百战 5685（设计稿：保留为被动，魔攻和魔防各取两者的平均）：原版每次行动把双防之和的一半加进双攻、双攻之和的一半加进双防。
+## 接在 XActor.param_before_alien 各层百分比之后、平加之前；凤霞的一成魔法不参加平均
+static func param_mean(a, i: int, v: float) -> float:
+	if (i != 4 and i != 5) or int(a.actor_id) != ACTOR or not a.skill_ids.has(5685) or not XTianqiSkills.cards_on() \
+			or not XTianqiSkills.spec(5685).has("nanoha"):
+		return v
+	return (v + a.param_stack(9 - i)) / 2.0
+
+
 ## 智能选招：已经开着一个姿态就不再切（两招估分一样，会每回合来回换）；穹极只在身上有清得掉的减益时放
 static func ai_skip(a, skill: Dictionary) -> bool:
 	if not (a is XActor) or int(a.actor_id) != ACTOR or not XTianqiSkills.cards_on():
