@@ -84,7 +84,28 @@ static func _full(a, skill_id: int) -> bool:
 
 ## 有没有自己的 13 级新效果：无限成长的角色不给，等级从来源招读的不重复给
 static func _own_effect(a, skill_id: int) -> bool:
-	return not (conf().no_effect as Array).has(float(a.actor_id)) and not XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id)).has("source") and _full(a, skill_id)
+	return _may_effect(a, skill_id) and _full(a, skill_id)
+
+
+static func _may_effect(a, skill_id: int) -> bool:
+	return not (conf().no_effect as Array).has(float(a.actor_id)) and not XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id)).has("source")
+
+
+## 这一招到 13 级会得到哪一样（界面用，不看现在几级）；没有返回 ""
+static func effect_kind(a, skill_id: int) -> String:
+	if not a is XActor or not effects_on() or not _may_effect(a, skill_id):
+		return ""
+	var key := str(skill_id)
+	if conf().pairs.has(key):
+		return "pairs"
+	if conf().cooldown.has(key):
+		return "cooldown"
+	if conf().extend.has(key):
+		return "extend"
+	var type := XTianqiSkillLevel.type_of(a, skill_id)
+	if conf().carry.has(type):
+		return "carry"
+	return {"常规·全体": "lone_foe", "常规·多段或随机": "opener", "常规·单体": "practice", HEAL: "overheal"}.get(type, "")
 
 
 ## XSkillMastery.damage：initial 乘等级。lv＝这一次读到的实际等级（云裳的派生伤害会临时换）
@@ -376,6 +397,18 @@ static func cost_rate(a, skill: Dictionary) -> float:
 			n -= 1  # 13 级拿了绵长或冷却的，不再多省这一档
 		cut += float(conf().function_cost_step) * n
 	return 1.0 - cut
+
+
+## 功能招 13 级比 12 级多省的那一档（界面用，不看现在几级）；拿了绵长、冷却的和没有消耗的是 0。规则同上面 cost_rate
+static func top_saving(a, skill: Dictionary) -> float:
+	if not ENABLED or not support_on() or not a is XActor or skill.is_empty() or XTianqiSkillLevel.type_of(a, int(skill.id)) != FUNCTION:
+		return 0.0
+	if conf().extend.has(str(int(skill.id))) or conf().cooldown.has(str(int(skill.id))):
+		return 0.0
+	var nc := XBattleLogic.note_costs(skill)
+	var paid := skill.has("mpCostCurrentRate") or (not nc.has("mpCost") and int(skill.get("mpCost", 0)) > 0) or (not nc.has("tpCost") and int(skill.get("tpCost", 0)) > 0) \
+		or ["mpCost", "mpCostPer", "tpCost", "tpCostPer", "hpCost", "hpCostPer"].any(func(k): return float(nc.get(k, 0.0)) > 0.0)
+	return float(conf().function_cost_step) if paid else 0.0
 
 
 ## 没有消耗的功能招；放完不占行动的不算（不然能一直切着回 TP）

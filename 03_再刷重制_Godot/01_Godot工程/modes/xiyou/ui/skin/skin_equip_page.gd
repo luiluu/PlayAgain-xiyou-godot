@@ -684,6 +684,7 @@ func _sync_card(a: XActor) -> void:
 		XTianqiWeakCard.viewer = a   # T855：专属词条按正在看的角色判断变灰
 		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec))
 		XTianqiWeakCard.viewer = null
+		XTianqiSkillText.dim_sections(a, rec, d.get("sections", []))  # T886：技能等级词条点的不是这个人（或没学会）时变灰
 		var crowd := "" if item_mode else XTianqiSuits.note(a, rec)  # 天启篇一人最多两套：身上这件所属套装被挤掉时提示（T513）
 		if crowd != "":
 			d.sections = [{"title": "", "rows": [{"text": crowd, "color": XUiSkin.GOLD}]}] + d.get("sections", [])
@@ -695,7 +696,9 @@ func _sync_card(a: XActor) -> void:
 		lines.append({"left": "能力值不变" if ch.lines.is_empty() else "其余 %d 项不变" % int(ch.same), "color": XUiSkin.TEXT_3})
 		var sec := {"title": "换上后", "lines": lines}
 		var cmp_sec := XTianqiSkinShow.compare_affix_section(sc._slot_item(), rec)
-		d.sections = ([sec, cmp_sec] if not cmp_sec.is_empty() else [sec]) + d.get("sections", [])
+		var lv_rows: Array = ch.get("levels", [])  # T886：换上后技能等级的变化
+		var lv_sec := [{"title": "技能等级", "rows": lv_rows, "size": XUiSkin.FS_AUX_MAX}] if not lv_rows.is_empty() else []
+		d.sections = ([sec, cmp_sec] if not cmp_sec.is_empty() else [sec]) + lv_sec + d.get("sections", [])
 		if XTianqiOrbSets.on():  # T764：装备页显示换装后的宝珠共鸣（西游档／关开关不显示）
 			var orb_after := XTianqiOrbSets.active_of(temp if temp != null else a)
 			var orb_now := XTianqiOrbSets.active_of(a)
@@ -734,6 +737,7 @@ func _cache_compare(a: XActor, temp: XActor) -> void:
 	if XEquipScene.CACHE_CANDIDATES:
 		XActor.read_begin()  # 只读窗口（O-348）：两名角色各读 8 项能力值
 	_compare = change_lines(a, temp)
+	_compare["levels"] = XTianqiSkillText.change_rows(a, temp)
 	if XEquipScene.CACHE_CANDIDATES:
 		XActor.read_end()
 

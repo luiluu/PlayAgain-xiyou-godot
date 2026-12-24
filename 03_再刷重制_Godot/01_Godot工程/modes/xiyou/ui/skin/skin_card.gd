@@ -13,6 +13,8 @@ signal expanded_changed(on: bool)
 var icon: Texture2D
 var icon_overlay: Texture2D
 var title := ""
+## T886：名字前不截的一段（「极限·」，金色）；每次 setup 不给就清掉
+var title_prefix := ""
 var title_color := XUiSkin.TEXT
 var title_size := XUiSkin.FS_CARD
 var subtitle := ""
@@ -71,6 +73,7 @@ func _init() -> void:
 
 func setup(d: Dictionary) -> XSkinCard:
 	icon_overlay = d.get("icon_overlay")
+	title_prefix = ""
 	for k in d:
 		set(k, d[k])
 	if not fold:   # fold 由真切假（如技能页切到渡鸦账本说明）：展开的牌收掉，Y／取消回到页面（小A核 P2-2）
@@ -78,7 +81,7 @@ func setup(d: Dictionary) -> XSkinCard:
 		if expanded:
 			set_expanded(false)
 	else:
-		var key := str([title, subtitle, desc, sections])
+		var key := str([title_prefix + title, subtitle, desc, sections])
 		if key != _content_key:   # 换了一张牌：收起、回到顶
 			_content_key = key
 			scroll = 0.0
@@ -413,7 +416,10 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 	if title != "":
 		if not dry and _vis(y, 48.0) > 0.0:
 			var ty := y + (48 - title_size) / 2.0 + title_size * 0.86 if icon != null else y + title_size * 0.86
-			var fit := XSkinList.fit_text(head, title, x0 + w - x, title_size, 20)   # 长名字先缩到 20 号，再放不下加省略号
+			var fit := XSkinList.fit_prefixed(head, title_prefix, title, x0 + w - x, title_size, 20)   # 长名字先缩到 20 号，再放不下加省略号
+			if title_prefix != "":
+				XUiSkin.ds(t, head, Vector2(x, ty), title_prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, fit[1], XUiSkin.GOLD)
+				x += fit[2]
 			XUiSkin.ds(t, head, Vector2(x, ty), fit[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fit[1], title_color)
 		y += maxf(48.0 if icon != null else 0.0, title_size * 1.25)
 	if subtitle != "":
