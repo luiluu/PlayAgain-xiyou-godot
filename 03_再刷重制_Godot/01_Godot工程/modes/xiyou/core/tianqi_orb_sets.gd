@@ -808,7 +808,7 @@ static func _is_nature_or_heal(u: XActor, skill: Dictionary) -> bool:
 	var dmg_type := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if dmg_type == 3:
 		return true
-	if XTianqiRunewords.matches_skill("heal", skill):
+	if XTianqiRunewords.matches_skill("heal", skill, u):
 		return true
 	if XDamage.action_elements(skill, u).has(6) or XDamage.original_elements(skill, u).has(6):
 		return true

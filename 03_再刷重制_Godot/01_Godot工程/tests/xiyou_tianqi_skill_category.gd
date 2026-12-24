@@ -1,11 +1,14 @@
 extends Node
-## T893 技能类别数据层专项（XTianqiSkillCategory）：
-## 1. 七类从 skill_categories.json 读出，名称、角标、颜色、提示齐全且不为空；
-## 2. 155 人归并表全量技能号映射无遗漏，A 类 12 招改类后与 XTianqiSkillLevel.type_of 一致；
-## 3. 觉醒前后／分路 8 组按技能号独立读类别；
-## 4. 表外 284 个主动招（角色缺漏 30、装备主动 58、通用书 196）能读到类别，且不进词条池；
-## 5. 合成标签 tag_parts（伤害招 3～4 项、治疗/复活/辅助不写伤害与元素、混合伤写「物理/魔法」、真实伤写「真实」）；
-## 6. 启封门控与西游档隔离。
+## T893／T897 技能两轴分类与战斗判类专项（XTianqiSkillCategory）：
+## 1. 两根轴（档次 4 档 × 用途 4 类）从 skill_categories.json 读出，名称、角标（8 个唯一）、颜色、提示齐全；
+## 2. 155 人归并表全量技能号（含治疗 35、复活 25、辅助 98 组）均有合法档次与用途；
+## 3. 觉醒前后／分路 8 组按技能号独立读档次与用途；
+## 4. 表外 284 个主动招均有合法档次与用途，且不进词条池与 skill_groups；
+## 5. 战斗判类统一：写「伤害」的效果只认伤害招（余势不认也不消耗治疗／辅助凡技、符文伤害数段不认带伤辅助招、13 级极限按用途走）；
+##    写「施放天技后」不提伤害的效果（卓越·余威），治疗／复活／辅助天技同样触发；
+## 6. 合成标签 tag_parts（伤害招不写用途、治疗／复活／辅助写「档次 · 用途 · 范围」）；
+## 7. T893 筛选接口（available_tiers／available_roles／filter_by_tier／filter_by_role／filter_skills）；
+## 8. 启封门控与西游档逐位不变。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
@@ -38,12 +41,13 @@ func _run() -> void:
 		XTianqi._joining = false
 	XState._become_current(s)
 
-	_check_seven_categories()
+	_check_two_axes()
 	_check_all_155_actors()
-	_check_a_class_12_and_forks()
+	_check_non_damage_tiers_and_forks()
 	_check_extra_skills_and_affix_isolation()
 	_check_battle_unification(s)
 	_check_tag_parts(s)
+	_check_filter_api(s)
 	await _check_ui_and_cards(s)
 	_check_text_sync(s)
 	await _check_xiyou_isolation(s)
@@ -56,18 +60,28 @@ func _run() -> void:
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
 
 
-func _check_seven_categories() -> void:
-	var ord := XTianqiSkillCategory.order()
-	_check("seven_order", ord == ["basic", "fanji", "xuanji", "tianji", "heal", "revive", "support"], ord)
-	var names := ord.map(func(k): return XTianqiSkillCategory.display_name(k))
-	_check("seven_names", names == ["普攻", "凡技", "玄技", "天技", "治疗", "复活", "辅助"], names)
-	var badges := ord.map(func(k): return XTianqiSkillCategory.badge(k))
+func _check_two_axes() -> void:
+	var t_ord := XTianqiSkillCategory.tier_order()
+	var r_ord := XTianqiSkillCategory.role_order()
+	_check("two_axes_order",
+		t_ord == ["basic", "fanji", "xuanji", "tianji"]
+		and r_ord == ["damage", "heal", "revive", "support"]
+		and XTianqiSkillCategory.order() == t_ord,
+		[t_ord, r_ord])
+	var t_names := t_ord.map(func(k): return XTianqiSkillCategory.tier_name(k))
+	var r_names := r_ord.map(func(k): return XTianqiSkillCategory.role_name(k))
+	_check("two_axes_names",
+		t_names == ["普攻", "凡技", "玄技", "天技"]
+		and r_names == ["伤害", "治疗", "复活", "辅助"],
+		[t_names, r_names])
+	var all_keys := t_ord + r_ord
+	var badges := all_keys.map(func(k): return XTianqiSkillCategory.badge(k))
 	var uniq_b := {}
 	for b in badges:
 		uniq_b[b] = true
-	_check("seven_unique_badges", uniq_b.size() == 7 and not badges.has(""), badges)
-	var tips_ok := ord.all(func(k): return XTianqiSkillCategory.tip(k).length() >= 8)
-	_check("seven_tips", tips_ok, ord.map(func(k): return XTianqiSkillCategory.tip(k)))
+	_check("eight_unique_badges", uniq_b.size() == 8 and not badges.has(""), badges)
+	var tips_ok := all_keys.all(func(k): return XTianqiSkillCategory.tip(k).length() >= 6)
+	_check("eight_tips", tips_ok, all_keys.map(func(k): return XTianqiSkillCategory.tip(k)))
 	_check("internal_map",
 		XTianqiSkillCategory.display_name("常规·单体") == "凡技"
 		and XTianqiSkillCategory.display_name("常规·全体") == "凡技"
@@ -77,7 +91,8 @@ func _check_seven_categories() -> void:
 		and XTianqiSkillCategory.display_name("功能") == "辅助"
 		and XTianqiSkillCategory.display_name("普攻") == "普攻"
 		and XTianqiSkillCategory.display_name("治疗") == "治疗"
-		and XTianqiSkillCategory.display_name("复活") == "复活", null)
+		and XTianqiSkillCategory.display_name("复活") == "复活"
+		and XTianqiSkillCategory.display_name("damage") == "伤害", null)
 	_check("carry_and_runeword_labels",
 		XTianqiSkillCategory.carry_label() == "凡技或普攻"
 		and XTianqiSkillCategory.runeword_kind_name("normal") == "凡技／玄技"
@@ -88,60 +103,89 @@ func _check_all_155_actors() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(XTianqiSkillLevel.PATH))
 	var bad := []
 	var count := 0
+	var valid_tiers := ["basic", "fanji", "xuanji", "tianji"]
+	var valid_roles := ["damage", "heal", "revive", "support"]
 	for a_str in d.actors:
 		var a := _actor(int(a_str))
 		for sid in d.actors[a_str].attack:
 			count += 1
-			if XTianqiSkillCategory.category_of(a, int(sid)) != "basic":
-				bad.append([a_str, sid, "basic"])
+			if XTianqiSkillCategory.tier_of(a, int(sid)) != "basic" or XTianqiSkillCategory.role_of(a, int(sid)) != "damage":
+				bad.append([a_str, sid, "basic/damage"])
 		for g in d.actors[a_str].groups:
 			for sid in g.ids:
 				count += 1
-				var k := XTianqiSkillCategory.category_of(a, int(sid))
-				var want := XTianqiSkillCategory.key_of(XTianqiSkillLevel.type_of(a, int(sid)))
-				if k == "" or k != want:
-					bad.append([a_str, sid, k, want])
-	_check("all_155_actors_mapped", bad.is_empty() and count >= 1000, {"count": count, "bad": bad.slice(0, 10)})
+				var i := int(sid)
+				var tk := XTianqiSkillCategory.tier_of(a, i)
+				var rk := XTianqiSkillCategory.role_of(a, i)
+				var raw_t := XTianqiSkillLevel.type_of(a, i)
+				var want_r := XTianqiSkillCategory.role_key_of(raw_t)
+				if not (tk in valid_tiers) or not (rk in valid_roles) or rk != want_r:
+					bad.append([a_str, sid, tk, rk, want_r])
+				if rk == "damage":
+					var want_t := XTianqiSkillCategory.tier_key_of(raw_t)
+					if tk != want_t:
+						bad.append([a_str, sid, "dmg_tier", tk, want_t])
+	_check("all_155_actors_two_axes_mapped", bad.is_empty() and count >= 1000, {"count": count, "bad": bad.slice(0, 10)})
 
 
-func _check_a_class_12_and_forks() -> void:
+func _check_non_damage_tiers_and_forks() -> void:
+	# [actor_id, skill_id, want_tier, want_role]
 	var cases := [
-		[14, 322, "xuanji"], [149, 9964, "xuanji"], [149, 9965, "xuanji"], [149, 9966, "xuanji"], [149, 9967, "xuanji"],
-		[174, 10271, "xuanji"], [176, 10318, "xuanji"],
-		[33, 5434, "tianji"], [168, 10146, "tianji"],
-		[119, 5613, "support"], [123, 6034, "support"], [123, 6035, "support"],
+		# A 类 12 招与伤害分路
+		[14, 322, "xuanji", "damage"], [149, 9964, "xuanji", "damage"], [174, 10271, "xuanji", "damage"],
+		[33, 5434, "tianji", "damage"], [168, 10146, "tianji", "damage"],
+		[119, 5613, "tianji", "support"], [123, 6034, "tianji", "support"], [123, 6035, "xuanji", "support"],
+		# 治疗凡／玄／天技
+		[7, 108, "fanji", "heal"], [31, 623, "fanji", "heal"],
+		[84, 5541, "xuanji", "heal"], [102, 5585, "xuanji", "heal"], [130, 5658, "xuanji", "heal"],
+		[99, 8038, "tianji", "heal"], [100, 5571, "tianji", "heal"], [124, 6274, "tianji", "heal"], [180, 10637, "tianji", "heal"],
+		# 复活（全天技：MP 30% 或每场一次）
+		[2, 313, "tianji", "revive"], [31, 622, "tianji", "revive"], [31, 825, "tianji", "revive"], [72, 5512, "tianji", "revive"],
+		# 辅助凡／玄／天技（含代码定义冷却的芙空／咩咩子／谷雨与内部变招 8153）
+		[25, 329, "fanji", "support"], [175, 10288, "fanji", "heal"], [175, 10289, "xuanji", "support"],
+		[175, 10290, "fanji", "support"], [175, 10291, "fanji", "support"],
+		[4, 749, "tianji", "support"], [29, 692, "tianji", "support"], [31, 742, "tianji", "support"],
+		[71, 10755, "tianji", "support"], [96, 8152, "tianji", "support"], [96, 8153, "tianji", "support"],
+		[39, 1112, "xuanji", "support"], [43, 1179, "xuanji", "support"],
+		[182, 11533, "xuanji", "support"], [182, 11542, "xuanji", "support"],
 		# 觉醒前后／分路不同
-		[181, 11502, "fanji"], [181, 11508, "fanji"], [181, 11519, "xuanji"],
-		[181, 11503, "support"], [181, 11509, "support"], [181, 11520, "xuanji"],
-		[29, 560, "fanji"], [29, 4917, "xuanji"],
-		[88, 5889, "xuanji"], [88, 5890, "tianji"],
-		[32, 1699, "xuanji"], [32, 6913, "tianji"],
-		[156, 10035, "fanji"], [156, 10558, "xuanji"],
-		[67, 2377, "fanji"], [67, 2384, "heal"], [67, 2385, "heal"],
+		[181, 11502, "fanji", "damage"], [181, 11508, "fanji", "damage"], [181, 11519, "xuanji", "damage"],
+		[181, 11503, "xuanji", "support"], [181, 11509, "xuanji", "support"], [181, 11520, "xuanji", "damage"],
+		[181, 11521, "tianji", "support"],
+		[29, 560, "fanji", "damage"], [29, 4917, "xuanji", "damage"],
+		[88, 5889, "xuanji", "damage"], [88, 5890, "tianji", "damage"],
+		[32, 1699, "xuanji", "damage"], [32, 6913, "tianji", "damage"],
+		[156, 10035, "fanji", "damage"], [156, 10558, "xuanji", "damage"],
+		[67, 2377, "fanji", "damage"], [67, 2384, "fanji", "heal"], [67, 2385, "fanji", "heal"],
 	]
 	var bad := []
 	for c in cases:
-		var got := XTianqiSkillCategory.category_of(_actor(c[0]), c[1])
-		if got != c[2]:
-			bad.append([c, got])
-	_check("a_class_12_and_forks", bad.is_empty(), bad)
+		var a := _actor(c[0])
+		var got_t := XTianqiSkillCategory.tier_of(a, c[1])
+		var got_r := XTianqiSkillCategory.role_of(a, c[1])
+		if got_t != c[2] or got_r != c[3]:
+			bad.append([c, got_t, got_r])
+	_check("non_damage_tiers_and_forks", bad.is_empty(), bad)
 
 
 func _check_extra_skills_and_affix_isolation() -> void:
-	# 角色缺漏主动招、装备主动招、通用书主动招均能读出类别
+	# [actor_id, skill_id, want_tier, want_role]
 	var samples := [
-		[167, 10127, "support"], [171, 10212, "support"], [174, 10273, "support"],
-		[176, 10302, "support"], [177, 10334, "support"], [177, 10364, "support"],
-		[123, 6044, "tianji"], [123, 6045, "tianji"], [56, 5496, "support"],
-		[1, 345, "xuanji"], [1, 499, "revive"], [1, 546, "heal"], [1, 10777, "support"],
-		[1, 115, "fanji"], [1, 2826, "xuanji"], [1, 6160, "tianji"], [1, 7165, "revive"], [1, 7163, "heal"],
+		[167, 10127, "tianji", "support"], [171, 10212, "fanji", "support"], [174, 10273, "xuanji", "support"],
+		[176, 10302, "fanji", "support"], [177, 10334, "fanji", "support"], [177, 10364, "fanji", "support"],
+		[123, 6044, "tianji", "damage"], [123, 6045, "tianji", "damage"], [56, 5496, "fanji", "support"],
+		[1, 345, "xuanji", "damage"], [1, 499, "tianji", "revive"], [1, 546, "xuanji", "heal"], [1, 10777, "tianji", "support"],
+		[1, 115, "fanji", "damage"], [1, 2826, "xuanji", "damage"], [1, 6160, "tianji", "damage"],
+		[1, 7165, "tianji", "revive"], [1, 7163, "fanji", "heal"], [1, 7164, "xuanji", "heal"],
+		[1, 2824, "xuanji", "support"], [1, 6609, "tianji", "support"],
 	]
 	var bad := []
 	for c in samples:
 		var a := _actor(c[0])
-		var got := XTianqiSkillCategory.category_of(a, c[1])
-		if got != c[2]:
-			bad.append([c, got])
+		var got_t := XTianqiSkillCategory.tier_of(a, c[1])
+		var got_r := XTianqiSkillCategory.role_of(a, c[1])
+		if got_t != c[2] or got_r != c[3]:
+			bad.append([c, got_t, got_r])
 		# 确认不进 XTianqiSkillLevel.type_of（不污染 13 级效果）
 		if XTianqiSkillLevel.type_of(a, c[1]) != "":
 			bad.append(["leaked_into_level", c[1]])
@@ -154,16 +198,15 @@ func _check_extra_skills_and_affix_isolation() -> void:
 
 
 func _check_battle_unification(s: XState) -> void:
-	# 1. 符文之语 matches_skill 统一走 XTianqiSkillCategory：
-	#    - 通用书凡技(115)、玄技(2826) -> normal；通用书天技(6160) -> ult
-	#    - A 类改天技 5434/10146 -> ult（不再是 normal）
-	#    - 招牌招 3635 善恶有报 -> normal；芙空 11502/11519 -> normal、11511 -> ult、11501 -> basic
-	#    - 追加招 533 / 10486 / 10780 不误算 normal/ult；复活 313 / 辅助 2516 不误算 heal
 	var a1 := s.actor(1)
 	var a33 := _actor(33)
 	var a168 := _actor(168)
 	var a181 := s.actor(181)
 	var a8 := _actor(8)
+	var a119 := _actor(119)
+	var a123 := _actor(123)
+	var a99 := _actor(99)
+	# 1. 符文之语伤害数段（normal／ult）只认伤害招；治疗／复活／带少量伤辅助招不吃伤害数段
 	_check("rw_general_books",
 		XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 115), a1)
 		and XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 2826), a1)
@@ -174,6 +217,15 @@ func _check_battle_unification(s: XState) -> void:
 		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 5434), a33)
 		and XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 10146), a168)
 		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 10146), a168), null)
+	_check("rw_damage_stat_excludes_non_damage_tiers",
+		not XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 5613), a119)   # 社交交涉（天技·辅助，带少量伤害）
+		and not XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 6034), a123)  # 绵指扣穴（天技·辅助）
+		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 6035), a123)  # 离魂术（玄技·辅助）
+		and not XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 8038), a99)   # 神爱世人（天技·治疗）
+		and not XTianqiRunewords.matches_skill("ult", XDB.rec("Skills", 313), _actor(2))  # 气死回生（天技·复活）
+		and not XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 5541), _actor(84))  # 小毒的战歌（玄技·治疗）
+		and XTianqiRunewords.matches_skill("heal", XDB.rec("Skills", 8038), a99)
+		and XTianqiRunewords.matches_skill("heal", XDB.rec("Skills", 5541), _actor(84)), null)
 	_check("rw_fukong_and_signature",
 		XTianqiRunewords.matches_skill("basic", XDB.rec("Skills", 11501), a181)
 		and XTianqiRunewords.matches_skill("normal", XDB.rec("Skills", 11502), a181)
@@ -190,7 +242,44 @@ func _check_battle_unification(s: XState) -> void:
 		XTianqiRunewords.stat_kind_name("normal") == "凡技／玄技"
 		and XTianqiRunewords.stat_kind_name("ult") == "天技"
 		and XTianqiRunewords.stat_kind_name("basic") == "普攻", null)
-	# 2. 13 级极限加伤（原余势）在启封下认通用书凡技（115 瞄准射击），不认通用书玄技（2826 斩天拔剑术）
+
+	# 2. 写「施放天技后」而不提伤害的效果（卓越·余威 afterglow）：治疗天技、复活天技、辅助天技也触发
+	_check("rw_cast_tier_includes_non_damage",
+		XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 8038), a99)    # 治疗天技
+		and XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 313), _actor(2))  # 复活天技
+		and XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 749), _actor(4))  # 辅助天技
+		and XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 11521), a181)  # 芙空共生吸气（辅助天技）
+		and not XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 108), _actor(7))  # 治疗凡技不算天技
+		and not XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 5541), _actor(84))  # 治疗玄技不算天技
+		and not XTianqiRunewords.matches_cast_tier("tianji", XDB.rec("Skills", 10486), _actor(147)), null)  # 追加招不算
+
+	var lg_rw := XBattleLogic.new()
+	lg_rw.setup(2, s, XBattleRandom.create("0000000000000897"))
+	var h_rw = lg_rw.actors[1]  # 绿司机（actor 2）
+	var rw_st := XTianqiRunewordSigs._store(lg_rw)
+	rw_st.actor_sig[h_rw] = "afterglow"
+	# 放治疗凡技（108）不触发卓越余威
+	XTianqiRunewordSigs.end_action(lg_rw, h_rw, XDB.rec("Skills", 108))
+	var ag_after_fanji := (rw_st.afterglow as Dictionary).has(h_rw)
+	# 放复活天技（313 气死回生）触发卓越余威 3 回合 +10%
+	XTianqiRunewordSigs.end_action(lg_rw, h_rw, XDB.rec("Skills", 313))
+	var ag_after_revive_tianji := (rw_st.afterglow as Dictionary).has(h_rw) and int(rw_st.afterglow[h_rw].turns) == 3
+	rw_st.afterglow.erase(h_rw)
+	# 放治疗天技（8038 神爱世人）触发卓越余威
+	XTianqiRunewordSigs.end_action(lg_rw, h_rw, XDB.rec("Skills", 8038))
+	var ag_after_heal_tianji := (rw_st.afterglow as Dictionary).has(h_rw)
+	rw_st.afterglow.erase(h_rw)
+	# 放辅助天技（749 冷血）触发卓越余威
+	XTianqiRunewordSigs.end_action(lg_rw, h_rw, XDB.rec("Skills", 749))
+	var ag_after_sup_tianji := (rw_st.afterglow as Dictionary).has(h_rw)
+	_check("afterglow_triggers_on_heal_revive_support_tianji",
+		not ag_after_fanji and ag_after_revive_tianji and ag_after_heal_tianji and ag_after_sup_tianji,
+		[ag_after_fanji, ag_after_revive_tianji, ag_after_heal_tianji, ag_after_sup_tianji])
+
+	# 3. 13 级极限（XTianqiSkillPeak）：
+	#    - 余势只认伤害凡技／普攻，放治疗凡技（108）或辅助凡技（329）不生效也不消耗；
+	#    - 13 级极限效果仍按用途走：治疗玄技（5541）与治疗天技（8038）仍为 overheal，不给 carry；
+	#      辅助天技（742）仍为 extend，不给 carry；复活天技（313）无 carry。
 	var was_lv := XTianqiSkillLevel.ENABLED
 	var was_pk := XTianqiSkillPeak.ENABLED
 	XTianqiSkillLevel.ENABLED = true
@@ -200,14 +289,42 @@ func _check_battle_unification(s: XState) -> void:
 	var hero = lg.actors[0]
 	var st := XTianqiSkillPeak._store(lg)
 	st.carry[hero] = 0.40
+	var m_heal_fanji := XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 108), hero, {"tianqi_logic": lg, "preview": true})
+	var m_sup_fanji := XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 329), hero, {"tianqi_logic": lg, "preview": true})
+	XTianqiSkillPeak.begin(lg, hero, XDB.rec("Skills", 108), true)
+	var kept_after_heal := absf(float((st.carry as Dictionary).get(hero, 0.0)) - 0.40) < 0.001
+	XTianqiSkillPeak.end(lg, hero)
+	XTianqiSkillPeak.begin(lg, hero, XDB.rec("Skills", 329), true)
+	var kept_after_sup := absf(float((st.carry as Dictionary).get(hero, 0.0)) - 0.40) < 0.001
+	XTianqiSkillPeak.end(lg, hero)
 	var m_gb_fanji := XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 115), hero, {"tianqi_logic": lg, "preview": true})
 	var m_gb_xuanji := XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 2826), hero, {"tianqi_logic": lg, "preview": true})
 	XTianqiSkillPeak.begin(lg, hero, XDB.rec("Skills", 115), true)
-	var consumed := not (st.carry as Dictionary).has(hero)
+	var consumed_by_dmg_fanji := not (st.carry as Dictionary).has(hero)
 	XTianqiSkillPeak.end(lg, hero)
-	_check("peak_carry_recognizes_general_book_fanji",
-		absf(m_gb_fanji - 1.40) < 0.001 and absf(m_gb_xuanji - 1.0) < 0.001 and consumed,
-		[m_gb_fanji, m_gb_xuanji, consumed])
+	_check("peak_carry_ignores_heal_and_support_fanji",
+		absf(m_heal_fanji - 1.0) < 0.001
+		and absf(m_sup_fanji - 1.0) < 0.001
+		and kept_after_heal and kept_after_sup
+		and absf(m_gb_fanji - 1.40) < 0.001
+		and absf(m_gb_xuanji - 1.0) < 0.001
+		and consumed_by_dmg_fanji,
+		[m_heal_fanji, m_sup_fanji, kept_after_heal, kept_after_sup, m_gb_fanji, m_gb_xuanji, consumed_by_dmg_fanji])
+	_check("peak_13_effects_follow_role",
+		XTianqiSkillPeak.effect_kind(_actor(84), 5541) == "overheal"   # 治疗玄技 → 盈护，不给余势
+		and XTianqiSkillPeak.effect_kind(_actor(99), 8038) == "overheal"  # 治疗天技 → 盈护，不给余势
+		and XTianqiSkillPeak.effect_kind(_actor(31), 742) == "extend"     # 辅助天技 → 绵长，不给余势
+		and XTianqiSkillPeak.effect_kind(_actor(4), 749) == ""            # 辅助天技 → 不给余势
+		and XTianqiSkillPeak.effect_kind(_actor(2), 313) == ""            # 复活天技 → 照旧，不给余势
+		and XTianqiSkillPeak.effect_kind(_actor(2), 504) == "carry",      # 伤害玄技 → 照旧给余势
+		[
+			XTianqiSkillPeak.effect_kind(_actor(84), 5541),
+			XTianqiSkillPeak.effect_kind(_actor(99), 8038),
+			XTianqiSkillPeak.effect_kind(_actor(31), 742),
+			XTianqiSkillPeak.effect_kind(_actor(4), 749),
+			XTianqiSkillPeak.effect_kind(_actor(2), 313),
+			XTianqiSkillPeak.effect_kind(_actor(2), 504),
+		])
 	XTianqiSkillLevel.ENABLED = was_lv
 	XTianqiSkillPeak.ENABLED = was_pk
 
@@ -215,25 +332,47 @@ func _check_battle_unification(s: XState) -> void:
 func _check_tag_parts(s: XState) -> void:
 	var a1 := s.actor(1)  # 狗逍遥
 	var a2 := s.actor(2)  # 绿司机
-	var t_101 := XTianqiSkillCategory.tag_parts(a1, XDB.rec("Skills", 101))  # 御剑术
-	_check("tag_fanji_phys", t_101.get("key") == "fanji" and t_101.get("scope") == "单体" and t_101.get("damage_type") == "物理" and str(t_101.get("line")).begins_with("凡技 · 单体 · 物理"), t_101)
-	var t_504 := XTianqiSkillCategory.tag_parts(a2, XDB.rec("Skills", 504))  # 绿光普照
-	_check("tag_xuanji_magic_elem", t_504.get("key") == "xuanji" and t_504.get("damage_type") == "魔法" and t_504.get("element") == "自然", t_504)
-	var t_313 := XTianqiSkillCategory.tag_parts(a2, XDB.rec("Skills", 313))  # 气死回生（复活，无伤害后两项）
-	_check("tag_revive_no_dmg", t_313.get("key") == "revive" and t_313.get("damage_type") == "" and t_313.get("element") == "", t_313)
-	var t_108 := XTianqiSkillCategory.tag_parts(_actor(7), XDB.rec("Skills", 108))  # 治疗，无伤害后两项
-	_check("tag_heal_no_dmg", t_108.get("key") == "heal" and t_108.get("damage_type") == "" and t_108.get("element") == "", t_108)
-	var t_749 := XTianqiSkillCategory.tag_parts(_actor(4), XDB.rec("Skills", 749))  # 冷血（辅助，无伤害后两项）
-	_check("tag_support_no_dmg", t_749.get("key") == "support" and t_749.get("damage_type") == "" and t_749.get("element") == "", t_749)
+	var t_101 := XTianqiSkillCategory.tag_parts(a1, XDB.rec("Skills", 101))  # 御剑术（凡技·伤害）
+	_check("tag_fanji_phys", t_101.get("tier") == "fanji" and t_101.get("role") == "damage" and t_101.get("scope") == "单体" and t_101.get("damage_type") == "物理" and str(t_101.get("line")).begins_with("凡技 · 单体 · 物理"), t_101)
+	var t_504 := XTianqiSkillCategory.tag_parts(a2, XDB.rec("Skills", 504))  # 绿光普照（玄技·伤害）
+	_check("tag_xuanji_magic_elem", t_504.get("tier") == "xuanji" and t_504.get("role") == "damage" and t_504.get("damage_type") == "魔法" and t_504.get("element") == "自然" and str(t_504.get("line")) == "玄技 · 全体 · 魔法 · 自然", t_504)
+	var t_313 := XTianqiSkillCategory.tag_parts(a2, XDB.rec("Skills", 313))  # 气死回生（天技·复活）
+	_check("tag_revive_two_axes", t_313.get("tier") == "tianji" and t_313.get("role") == "revive" and t_313.get("damage_type") == "" and t_313.get("element") == "" and str(t_313.get("line")) == "天技 · 复活 · 倒下队友", t_313)
+	var t_5541 := XTianqiSkillCategory.tag_parts(_actor(84), XDB.rec("Skills", 5541))  # 小毒的战歌（玄技·治疗）
+	_check("tag_heal_xuanji_two_axes", t_5541.get("tier") == "xuanji" and t_5541.get("role") == "heal" and t_5541.get("damage_type") == "" and t_5541.get("element") == "" and str(t_5541.get("line")).begins_with("玄技 · 治疗 · "), t_5541)
+	var t_749 := XTianqiSkillCategory.tag_parts(_actor(4), XDB.rec("Skills", 749))  # 冷血（天技·辅助）
+	_check("tag_support_two_axes", t_749.get("tier") == "tianji" and t_749.get("role") == "support" and t_749.get("damage_type") == "" and t_749.get("element") == "" and str(t_749.get("line")) == "天技 · 辅助 · 自身", t_749)
 	var t_2602 := XTianqiSkillCategory.tag_parts(a1, XDB.rec("Skills", 2602))  # 固定 100 真实伤害
 	_check("tag_true_damage", t_2602.get("damage_type") == "真实" and t_2602.get("element") == "", t_2602)
-	# 无 actor 上下文（图鉴）也能读到类别；混合伤写「物理/魔法」；全元素简写「全元素」
+	# 无 actor 上下文（图鉴）也能读到双轴；混合伤写「物理/魔法」；全元素简写「全元素」
 	var t_codex := XTianqiSkillCategory.tag_parts(null, XDB.rec("Skills", 1233))  # 万剑归宗
-	_check("tag_codex_no_actor", t_codex.get("key") == "tianji" and t_codex.get("name") == "天技", t_codex)
+	_check("tag_codex_no_actor", t_codex.get("tier") == "tianji" and t_codex.get("role") == "damage" and t_codex.get("name") == "天技", t_codex)
 	var t_mixed := XTianqiSkillCategory.tag_parts(_actor(149), XDB.rec("Skills", 9963))  # 祈求者 超震声波（混合+多元素）
-	_check("tag_mixed_multi", t_mixed.get("key") == "tianji" and t_mixed.get("damage_type") == "物理/魔法" and str(t_mixed.get("element", "")).contains("/"), t_mixed)
+	_check("tag_mixed_multi", t_mixed.get("tier") == "tianji" and t_mixed.get("damage_type") == "物理/魔法" and str(t_mixed.get("element", "")).contains("/"), t_mixed)
 	var t_allelem := XTianqiSkillCategory.tag_parts(_actor(153), XDB.rec("Skills", 10007))  # 惠惠 真·爆裂魔法（10元素→全元素）
 	_check("tag_all_elements", t_allelem.get("element") == "全元素", t_allelem)
+
+
+func _check_filter_api(s: XState) -> void:
+	var a2 := s.actor(2)  # 绿司机：102 绿光一闪(凡·伤)、504 绿光普照(玄·伤)、313 气死回生(天·复)
+	var page_skills := [XDB.rec("Skills", 102), XDB.rec("Skills", 504), XDB.rec("Skills", 313)]
+	var tiers := XTianqiSkillCategory.available_tiers(a2, page_skills)
+	var roles := XTianqiSkillCategory.available_roles(a2, page_skills)
+	var t_keys := tiers.map(func(x): return str(x.key))
+	var r_keys := roles.map(func(x): return str(x.key))
+	var f_tian := XTianqiSkillCategory.filter_by_tier(a2, page_skills, "tianji")
+	var f_rev := XTianqiSkillCategory.filter_by_role(a2, page_skills, "revive")
+	var f_dmg_xuan := XTianqiSkillCategory.filter_skills(a2, page_skills, "xuanji", "damage")
+	# 也支持传 actor_id 与 int 技能号（图鉴用）
+	var r_by_id := XTianqiSkillCategory.available_roles(84, [5541, 5542])  # 小毒：治疗玄技 + 复活天技
+	_check("filter_api_for_t893",
+		t_keys == ["fanji", "xuanji", "tianji"]
+		and r_keys == ["damage", "revive"]
+		and f_tian.size() == 1 and int(f_tian[0].id) == 313
+		and f_rev.size() == 1 and int(f_rev[0].id) == 313
+		and f_dmg_xuan.size() == 1 and int(f_dmg_xuan[0].id) == 504
+		and r_by_id.map(func(x): return str(x.key)) == ["heal", "revive"],
+		{"t_keys": t_keys, "r_keys": r_keys, "r_by_id": r_by_id})
 
 
 func _frames(n := 2) -> void:
@@ -255,34 +394,33 @@ func _check_ui_and_cards(s: XState) -> void:
 	XHelpCard.cost_actor = null
 	var card504 := XHelpCard.skin_card_data(rows504, XDB.rec("Skills", 504), a2)
 	var ct504: Dictionary = card504.get("category_tag", {})
-	var info504 := []
+	var kv504 := []
 	for sec in card504.get("sections", []):
-		if str(sec.get("tag", "")) == "info":
-			info504 = sec.get("cells", [])
-	var flat504 := "\n".join(PackedStringArray(info504.map(func(c): return str(c[0]) + ":" + str(c[1]))))
-	_check("card_504_tag_and_compressed",
-		ct504.get("key") == "xuanji"
-		and str(ct504.get("line", "")).begins_with("玄技 · 单体 · 魔法 · 自然")
-		and not info504.any(func(c): return str(c[0]) in ["伤害属性", "目标", "命中", "暴击"])
-		and flat504.count("消耗:") <= 1
-		and flat504.contains("冷却"),
-		{"tag": ct504, "info": info504})
-	# 不能暴击的技能（如 749 冷血或其它 critical=false 招）显示「不暴击」
+		if str(sec.get("tag", "")) == "skill_kv":
+			kv504 = sec.get("kv_rows", [])
+	_check("card_504_tag_and_v2_rows",
+		ct504.get("tier") == "xuanji" and ct504.get("role") == "damage"
+		and str(ct504.get("line", "")).begins_with("玄技 · 全体 · 魔法 · 自然")
+		and kv504.any(func(r): return str(r.get("label", "")) == "伤害")
+		and kv504.any(func(r): return str(r.get("label", "")) in ["消耗", "冷却"]),
+		{"tag": ct504, "kv_count": kv504.size()})
+	# 不能暴击的辅助天技（749 冷血）显示「天技 · 辅助 · 自身」与「不可暴击」
 	var a4 := _actor(4)
 	a4.learn_skill(749)
 	XHelpCard.cost_actor = a4
 	var rows749 := XHelpCard.content(XDB.rec("Skills", 749), "skill", false, 300.0)
 	XHelpCard.cost_actor = null
 	var card749 := XHelpCard.skin_card_data(rows749, XDB.rec("Skills", 749), a4)
-	var info749 := []
+	var ct749: Dictionary = card749.get("category_tag", {})
+	var kv749 := []
 	for sec in card749.get("sections", []):
-		if str(sec.get("tag", "")) == "info":
-			info749 = sec.get("cells", [])
-	_check("card_749_no_crit_and_support",
-		card749.get("category_tag", {}).get("key") == "support"
-		and info749.any(func(c): return str(c[0]) == "不暴击")
-		and not info749.any(func(c): return str(c[0]) in ["伤害属性", "目标", "命中"]),
-		{"tag": card749.get("category_tag", {}), "info": info749})
+		if str(sec.get("tag", "")) == "skill_kv":
+			kv749 = sec.get("kv_rows", [])
+	_check("card_749_no_crit_and_support_tianji",
+		ct749.get("tier") == "tianji" and ct749.get("role") == "support"
+		and str(ct749.get("line", "")) == "天技 · 辅助 · 自身"
+		and kv749.any(func(r): return str(r.get("text", "")).contains("不可暴击")),
+		{"tag": ct749, "kv": kv749})
 	# 2. 技能页：左环分页不动、类别筛选条可用、列表行带角标、右牌点标签出短解释
 	var page := XSkillScene.new()
 	page.actor_index = s.party.find(2)
@@ -302,9 +440,9 @@ func _check_ui_and_cards(s: XState) -> void:
 	page.set_category_filter("xuanji")
 	await _frames(2)
 	var filt_entries := page.entries()
-	var filt_ok := not filt_entries.is_empty() and filt_entries.size() < all_n and filt_entries.all(func(sk): return XTianqiSkillCategory.category_of(a2, int(sk.id)) == "xuanji")
+	var filt_ok := not filt_entries.is_empty() and filt_entries.size() < all_n and filt_entries.all(func(sk): return XTianqiSkillCategory.tier_of(a2, int(sk.id)) == "xuanji")
 	var card_node: XSkinCard = skin.card
-	var tag_ok := card_node != null and str(card_node.category_tag.get("key", "")) == "xuanji" and not card_node.is_category_tip_open()
+	var tag_ok := card_node != null and str(card_node.category_tag.get("tier", "")) == "xuanji" and not card_node.is_category_tip_open()
 	if card_node != null:
 		card_node.toggle_category_tip()
 	var tip_open := card_node != null and card_node.is_category_tip_open() and str(card_node.category_tag.get("tip", "")) == XTianqiSkillCategory.tip("xuanji")
