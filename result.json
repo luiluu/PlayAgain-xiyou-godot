@@ -1,0 +1,22 @@
+{
+ "sha": "0cd5112574911320d4b9d7fd724d3efa80aaa8fd",
+ "branch": "ci/luiluu/t899",
+ "mode": "affected",
+ "base": "a262e97681d62c7f17ef130d067b5ff2dca1ed3b",
+ "passed": true,
+ "scenes": 1,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 22.8,
+ "testSeconds": 21,
+ "generatedRef": "refs/ci/generated/luiluu/t899",
+ "generatedCommit": "7c9d867963d24720128c09dafd6860a3b0666d0f",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51559120605",
+ "sceneNames": [
+  "xiyou_t584_add_clamp.tscn"
+ ],
+ "time": "2026-12-24T09:53:55+00:00"
+}
