@@ -207,6 +207,17 @@ func _floors() -> void:
 		check("floors.fight_cleared.%d.%d" % [row[0], row[1]], XDungeon.fight_floor(row[0]) == XDungeon.map_floor(row[0]))
 
 
+	# 死亡线两场剧情战借勇者之塔的图，按 5 层（D509 表 presets）
+	s = Kit.new_game("jianxian", "death")
+	for row in [["omen", 82, 291], ["spread", 84, 294]]:
+		s.map_id = row[1]
+		check("floors.death.%s.prepare" % row[0], XTianqiDeathAlien.prepare(row[0], s))
+		var lg := XBattleLogic.new()
+		lg.setup(row[2], s, XBattleRandom.create("0000000000000928"))
+		check("floors.death.%s" % row[0], XDungeon.fight_floor(row[1]) == 5 and XTianqiSegAlien.floor_of(s) == 5, [XDungeon.fight_floor(row[1]), lg.get_meta(XTianqiDeathAlien.META, {}).get("preset")])
+		lg.end_battle(1)
+
+
 func XTianqiCombat_floor(s: XState) -> int:
 	return XDungeon.fight_floor(s.map_id)
 
