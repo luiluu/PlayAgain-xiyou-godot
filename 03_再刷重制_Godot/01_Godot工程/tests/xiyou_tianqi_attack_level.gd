@@ -289,7 +289,7 @@ func _cards() -> void:
 	XState.current = s
 	var it := XGear.create("weapon", 1614, s)
 	var note := str(XTianqiSkills.gear_view(it).note)
-	_check("cards.last_card", not note.contains("攻击次数+1") and not note.contains("平手牌") and note.count("卡牌大师（") == 1 and note.contains("三张牌都算普通攻击）"), note.left(900))
+	_check("cards.last_card", not note.contains("攻击次数+1") and not note.contains("平手牌") and note.count("卡牌大师（") == 1 and note.contains("普攻变为 2 段红牌，有概率打出 4 段黄牌或 5 段蓝牌，均视为普攻）"), note.left(900))
 	s.set_variable(20, 25)
 	for wid in [1504, 1505, 1508, 1614, 1887]:
 		var w := XGear.create("weapon", wid, s)

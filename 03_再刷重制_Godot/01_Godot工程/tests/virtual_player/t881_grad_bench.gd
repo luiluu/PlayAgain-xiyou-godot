@@ -14,7 +14,7 @@ var weapon := 0
 var foe_n := 1
 var sd0 := 1
 var stripped := false
-var only := []  # --only=skill：只跑这几种打法、只跑炼狱配装
+var only_mode := []  # --only=skill：只跑这几种打法、只跑炼狱配装
 var order := []  # 每回合放的招，死了记「倒」
 var me := {}
 
@@ -33,7 +33,7 @@ func _ready() -> void:
 			if x.count("_") > 1:
 				foe_n = int(x.get_slice("_", 2))
 		elif x.begins_with("--only="):
-			only = Array(x.substr(7).split(","))
+			only_mode = Array(x.substr(7).split(","))
 		elif x.begins_with("--foes="):
 			foe_n = int(x.substr(7))
 		elif x.begins_with("--seed="):
@@ -187,9 +187,9 @@ func _bench() -> void:
 	var t0 := Time.get_ticks_msec()
 	var row := {"id": aid, "w": weapon, "foes": foe_n, "seed": sd0, "dpt": {}}
 	var modes := ["skill", "off", "l10", "l13"] if weapon == 0 else ["skill", "l10", "real"] + (["refined"] if BW.refine_price().weapons.any(func(x): return int(x) == weapon) else [])
-	if not only.is_empty():
-		modes = only
-	for b in ([LIANYU, ZHENGDAO] if only.is_empty() else [LIANYU]):  # 判定只看炼狱；证道同种子带一列作参考
+	if not only_mode.is_empty():
+		modes = only_mode
+	for b in ([LIANYU, ZHENGDAO] if only_mode.is_empty() else [LIANYU]):  # 判定只看炼狱；证道同种子带一列作参考
 		book_build = b
 		brand_pct = 100.0 if b == ZHENGDAO else 75.0
 		me = {}
