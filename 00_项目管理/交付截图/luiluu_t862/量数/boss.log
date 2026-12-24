@@ -1,0 +1,30 @@
+等槽：t862 已等 60 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 120 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 181 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 241 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 301 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 362 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 422 秒（占 1 槽，共用上限 4）
+等槽：t862 已等 483 秒（占 1 槽，共用上限 4）
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t850_old_skills_boss_bench|real=true|isolated=false
+T862_BOSS {"actor":148,"arm":"全拿满","casts":{"1":1,"10536":1,"10551":9},"dpt":60986,"floor":28,"seed":1,"turns":10,"won":false}
+T862_BOSS {"actor":148,"arm":"全拿满","casts":{"1":4,"10536":3,"10551":4},"dpt":60175,"floor":28,"seed":2,"turns":10,"won":false}
+T862_BOSS {"actor":148,"arm":"全拿满","casts":{"1":1,"10551":7,"9950":2},"dpt":70121,"floor":28,"seed":3,"turns":10,"won":false}
+T862_BOSS {"actor":149,"arm":"全拿满","casts":{"1":1,"9954":3,"9958":1,"9959":4,"9962":1},"dpt":122883,"floor":28,"seed":1,"turns":10,"won":false}
+T862_BOSS {"actor":149,"arm":"全拿满","casts":{"9954":1,"9955":1,"9958":2,"9959":3},"dpt":58903,"floor":28,"seed":2,"turns":10,"won":false}
+T862_BOSS {"actor":149,"arm":"全拿满","casts":{"1":1,"9954":2,"9955":1,"9956":1,"9958":1,"9959":3,"9960":1,"9962":1,"9963":1,"9964":1},"dpt":198671,"floor":28,"seed":3,"turns":10,"won":false}
+T862_BOSS {"actor":45,"arm":"全拿满","casts":{"6161":7},"dpt":114301,"floor":28,"seed":1,"turns":10,"won":false}
+T862_BOSS {"actor":45,"arm":"全拿满","casts":{"6161":6},"dpt":84721,"floor":28,"seed":2,"turns":10,"won":false}
+T862_BOSS {"actor":45,"arm":"全拿满","casts":{"6161":8},"dpt":110622,"floor":28,"seed":3,"turns":10,"won":false}
+T862_BOSS {"actor":3,"arm":"全拿满","casts":{"103":9},"dpt":41187,"floor":28,"seed":1,"turns":10,"won":false}
+T862_BOSS {"actor":3,"arm":"全拿满","casts":{"103":9},"dpt":29593,"floor":28,"seed":2,"turns":10,"won":false}
+T862_BOSS {"actor":3,"arm":"全拿满","casts":{"1":1,"103":8},"dpt":38472,"floor":28,"seed":3,"turns":10,"won":false}
+T862_BOSS {"actor":85,"arm":"全拿满","casts":{"7313":25,"7314":17,"7315":10,"7316":1,"7320":1},"dpt":660523,"floor":28,"seed":1,"turns":10,"won":false}
+T862_BOSS {"actor":85,"arm":"全拿满","casts":{"1":1,"7313":19,"7314":14,"7315":10,"7316":1,"7320":4},"dpt":511410,"floor":28,"seed":2,"turns":10,"won":false}
+T862_BOSS {"actor":85,"arm":"全拿满","casts":{"7313":20,"7314":14,"7315":10,"7316":1,"7318":1},"dpt":619282,"floor":28,"seed":3,"turns":10,"won":true}
+T862_BOSS {"actor":88,"arm":"全拿满","casts":{"10725":9},"dpt":120814,"floor":28,"seed":1,"turns":10,"won":false}
+T862_BOSS {"actor":88,"arm":"全拿满","casts":{"10725":9},"dpt":123143,"floor":28,"seed":2,"turns":10,"won":false}
+T862_BOSS {"actor":88,"arm":"全拿满","casts":{"10725":5,"4716":2,"5888":3,"5910":1,"5919":2},"dpt":185505,"floor":28,"seed":3,"turns":10,"won":false}
+T862_BOSS_DONE

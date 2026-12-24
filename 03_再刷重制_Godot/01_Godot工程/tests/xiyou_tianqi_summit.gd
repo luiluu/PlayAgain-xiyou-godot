@@ -294,10 +294,12 @@ func _honghuang() -> void:
 	var s4 := _state(36)
 	s4.set_switch(2483, true)
 	XTianqi.NO_HEAVEN_GAZE = false
+	XTianqiOldSkills.ENABLED = false  # T862：6213 在学技能那一步也拦着，两个开关都关才回到原版
 	host = FakeHost.new()
 	host.answers = [0, 0]
 	await XTianqiSummit.run_door(host, s4)
 	XTianqi.NO_HEAVEN_GAZE = true
+	XTianqiOldSkills.ENABLED = true
 	_check("gaze_learn", s4.members().all(func(a): return a.native_skill_ids().has(6213)))
 	XTianqiTrim.NO_HONGHUANG = true
 

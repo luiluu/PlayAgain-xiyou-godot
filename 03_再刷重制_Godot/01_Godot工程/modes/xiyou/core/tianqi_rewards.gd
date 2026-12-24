@@ -521,7 +521,7 @@ static func hp_damage(logic, u, t, value: float, item := {}) -> float:
 			value = floorf(value * (100.0 - _nilin_penalty_pct(u, float(pp.dmg_dealt_pct))) / 100.0)
 		var pf := _relic_p(u, "famine")
 		if not pf.is_empty() and t is XEnemy and value >= t.hp and t.hp > 0.0 and not item.is_empty() \
-				and int(item.get("id", 0)) != u.attack_skill_id() and not logic.is_item(item) and u.has_meta(META):
+				and int(item.get("id", 0)) != u.attack_skill_id() and not XTianqiAttackLine.is_form(u, int(item.get("id", 0))) and not logic.is_item(item) and u.has_meta(META):
 			var m: Dictionary = u.get_meta(META)
 			if int(m.stacks) < int(pf.max_stacks):
 				m.stacks = int(m.stacks) + 1
@@ -593,7 +593,7 @@ static func after_action(logic, u, skill: Dictionary) -> Array:
 		return []
 	var logs := []
 	var pd := _relic_p(u, "death")
-	if not pd.is_empty() and int(skill.get("id", 0)) != u.attack_skill_id() and int(skill.get("id", 0)) != 2 \
+	if not pd.is_empty() and int(skill.get("id", 0)) != u.attack_skill_id() and not XTianqiAttackLine.is_form(u, int(skill.get("id", 0))) and int(skill.get("id", 0)) != 2 \
 			and int(f.extra_turn.get(u, -1)) != int(logic.turn):
 		f.extra_turn[u] = int(logic.turn)
 		if logic._float("tq_relic_death") < float(pd.extra_attack_chance) / 100.0:

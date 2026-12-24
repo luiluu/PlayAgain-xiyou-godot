@@ -302,7 +302,7 @@ static func describe(item: Dictionary) -> void:
 
 
 static func affix_line(a: Dictionary) -> String:
-	return XTianqiAffixText.entry_line(a, 4)
+	return XTianqiAffixText.entry_line(a, 4, false)
 
 
 ## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的止戈（含不立文字刻的，D481）按当前开关重写说明；只启封档，幂等。返回重写了几件

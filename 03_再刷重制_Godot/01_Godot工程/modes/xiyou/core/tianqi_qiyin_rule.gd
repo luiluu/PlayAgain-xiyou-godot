@@ -286,7 +286,7 @@ static func _plain(logic, a, skill: Dictionary) -> bool:
 	if XBattleLogic.is_item(skill):
 		return true
 	var id := int(skill.get("id", 0))
-	return id == XBattleLogic.GUARD_SKILL or id == a.attack_skill_id()
+	return id == XBattleLogic.GUARD_SKILL or id == a.attack_skill_id() or XTianqiAttackLine.is_form(a, id)
 
 
 ## BattleLogic.can_use 末尾：寂静的双数回合、限时用满 5 个技能时，我方只能普攻、防御、用物品
