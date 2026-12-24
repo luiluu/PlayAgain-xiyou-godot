@@ -439,7 +439,7 @@ func param_now(i: int) -> float:
 
 func param_unclamped(i: int) -> float:
 	var v := (param_base_unscaled(i) + param_plus(i)) * (param_rate(i) * float(_rates[i])) * param_buff_rate(i)
-	return roundf(v + param_state(i, v))
+	return roundf(roundf(roundf(v + param_state(i, v)) * warehouse_rate()) * boss_attribute_rate())  # 和 _param_raw 同样乘仓库、首领倍率，正负抗跨 0 点不跳
 
 ## 守层者成长招削弱（XGuardianRework.GROWTH_NERF）：正向强化每层 +12%、最多 3 层；负向、别的敌人照原版
 func param_buff_rate(i: int) -> float:

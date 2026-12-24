@@ -3363,7 +3363,7 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 			_action_resources.boss_output = previous.boss_output
 		_action_resources.boss_output.enter_action(u, e)
 		_action_resources.labels = {u: "a", e: "b"}
-		var value := floorf(base * _lotus_rate(u, skill, e, element))
+		var value := floorf(base * _lotus_rate(u, skill, e, element) * XTianqiResist.mech_rate(self, u, e, "lotus:7303"))  # T889（D511）：按回复量算的，不是从已减过的伤害折的，过一次魔抗
 		var r := {"type": "hit", "user": u, "target": e, "skill": skill, "missed": false, "evaded": false, "critical": false,
 			"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false, "lotus": true}
 		execute_hp_damage(u, e, value, false)

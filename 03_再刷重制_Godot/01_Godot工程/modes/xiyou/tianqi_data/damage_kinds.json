@@ -1,5 +1,5 @@
 {
- "_note": "T889（D511，Kyo 12-23）：伤害只有三种结算——物理、魔法、真实。统一从 XTianqiResist.type_of 读。skills＝跟原表（CodexDamageElements 的 mode）不一样的招，其余照原表；keep＝按生命百分比扣我方血的首领机制，先不归类、照旧不过抗性（减伤口径等调怪一起定）；mechs＝不走技能结算的伤害：type 归哪种（main＝看施放者物攻、魔攻哪项高），from＝hit 从实际扣血折出来（抗性已经减过一次，不再减）、stat 按面板算（过抗性）、pct 按生命百分比（不过抗性）、true 真实。 foe＝敌人招（同名统一：术法归魔法，拳脚、践踏、啃食、撕裂归物理）；抗性、承伤率都按 type 取，命中（能不能闪、能不能反射）照原表。",
+ "_note": "T889（D511，Kyo 12-23）：伤害只有三种结算——物理、魔法、真实。统一从 XTianqiResist.type_of 读。skills＝跟原表（CodexDamageElements 的 mode）不一样的招，其余照原表；keep＝按生命百分比扣我方血的首领机制，先不归类、照旧不过抗性（减伤口径等调怪一起定）；mechs＝不走技能结算的伤害：type 归哪种（main＝看施放者物攻、魔攻哪项高），from＝hit 从实际扣血折出来（抗性已经减过一次，不再减）、stat 按面板算（过抗性）、pct 按生命百分比（不过抗性）、true 真实。 foe＝敌人招（同名统一：术法归魔法，拳脚、践踏、啃食、撕裂归物理）；抗性、承伤率都按 type 取，命中（能不能闪、能不能反射）照原表。 mechs 的键：state:状态号（叠毒、持续伤害、状态脚本）、param:能力值（轮回困难每段附加）、skill:技能号（公式里顺手扣的血）、seq:技能号（动作序列里写死扣的血），其余是代码里单独的机制。scripts＝状态脚本里动了生命、但不用过抗性的状态：写明为什么；数据里有动生命的状态、技能，两边都没登记，xiyou_t889_resist 会报。",
  "skills": {
   "5135": {
    "name": "豹魂之力",
@@ -785,6 +785,198 @@
    "name": "疫囊者 毒",
    "type": "magical",
    "from": "pct"
+  },
+  "state:460": {
+   "name": "死亡之眼",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:484": {
+   "name": "蛇毒",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:488": {
+   "name": "紫毒",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:498": {
+   "name": "鬼气",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:504": {
+   "name": "骨毒2",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:505": {
+   "name": "紫毒II",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:506": {
+   "name": "紫毒III",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:547": {
+   "name": "蛇毒II",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:548": {
+   "name": "动脉出血",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:550": {
+   "name": "混乱剑气",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:687": {
+   "name": "菊花枪",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:703": {
+   "name": "指甲油",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:831": {
+   "name": "紫毒IV",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:894": {
+   "name": "雄的怒吼",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:43": {
+   "name": "猛击之伤",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:487": {
+   "name": "骨毒",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:643": {
+   "name": "奇怪的治疗",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:644": {
+   "name": "奇怪的复活",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:50": {
+   "name": "雷鸣符文手套 附加伤害",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:97": {
+   "name": "狂风符文手套 附加伤害",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:224": {
+   "name": "附骨之疽",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:260": {
+   "name": "附骨之疽",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:566": {
+   "name": "吞云II",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:577": {
+   "name": "吞云III",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:1394": {
+   "name": "蛤蟆神功 反弹",
+   "type": "physical",
+   "from": "hit"
+  },
+  "param:atk": {
+   "name": "轮回困难 每段附加攻击",
+   "type": "physical",
+   "from": "stat"
+  },
+  "param:mat": {
+   "name": "轮回困难 每段附加魔攻",
+   "type": "magical",
+   "from": "stat"
+  },
+  "lotus:7303": {
+   "name": "万古青天一株莲 伤害段",
+   "type": "magical",
+   "from": "stat"
+  },
+  "skill:857": {
+   "name": "净化之雷 固定扣 3000",
+   "type": "magical",
+   "from": "stat"
+  },
+  "skill:858": {
+   "name": "净化之雷 固定扣 3000",
+   "type": "magical",
+   "from": "stat"
+  },
+  "skill:4013": {
+   "name": "净化之雷 固定扣 3000",
+   "type": "magical",
+   "from": "stat"
+  },
+  "seq:8081": {
+   "name": "神之制裁 动作里固定扣血",
+   "type": "magical",
+   "from": "stat"
+  },
+  "seq:8084": {
+   "name": "圣之制裁 动作里固定扣血",
+   "type": "physical",
+   "from": "stat"
+  },
+  "seq:7319": {
+   "name": "以此身，诀别世间 动作里固定扣血",
+   "type": "magical",
+   "from": "stat"
   }
+ },
+ "scripts": {
+  "79": "给自己回血",
+  "83": "把自己的生命清零，是代价",
+  "102": "给自己回血",
+  "734": "开战给自己回血",
+  "735": "开战给自己回血",
+  "736": "扣自己一成生命，是代价",
+  "1112": "受击回血",
+  "1257": "按目标当前生命的比例扣",
+  "1299": "从这一击的伤害折，已减过",
+  "1301": "拉起倒下的人",
+  "1306": "按自己当前生命的比例扣队友",
+  "1405": "按目标当前生命的比例扣",
+  "1450": "从这一击的伤害折，已减过",
+  "1580": "保命回血",
+  "1661": "按目标生命上限的比例扣",
+  "1666": "从这一击的伤害折，已减过",
+  "1731": "按生命上限的比例扣自己",
+  "2554": "保命回血",
+  "2559": "按目标当前生命的比例扣",
+  "2720": "扣自己的生命，是代价"
  }
 }

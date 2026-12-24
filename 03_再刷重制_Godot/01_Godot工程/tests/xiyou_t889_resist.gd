@@ -7,6 +7,7 @@ extends Node
 ## 5. 敌人出伤找平：打本层标准抗性的人跟旧公式一样，场上加攻不改通过率；FOE_LEVEL 关掉＝纯通过率
 ## 6. 开关 ON 关：逐点回旧公式（含 T533／T870 那段）；西游档开关无关
 ## 7. D511：固定数归进物理／魔法、必中按类型取承伤、keep 照旧不过抗性、面板型机制过一次、实扣型不再过；KINDS 关＝只换公式
+## 9. 直接扣血：叠毒、附骨之疽、轮回困难附加、一株莲各过一次抗性；真伤不被铜墙铁壁减半；数据里动生命的状态、技能都登记过
 ## 8. 说明卡表头「伤害类型」跟结算读的是同一个
 
 var results: Array = []
@@ -59,6 +60,144 @@ func _calc(item: Dictionary, a, b, more := {}) -> Dictionary:
 
 func _row(item: Dictionary, a, b, more := {}) -> Dictionary:
 	return _calc(item, a, b, more).get("breakdown", {}).get("row", {})
+
+
+## 9. 直接扣血的入口（T889 返工：小A 复核 P1-1、P1-2、P2-1、P2-2、P2-4）
+func _walk(node, f: Callable) -> void:
+	if node is Dictionary:
+		f.call(node)
+		for k in node:
+			_walk(node[k], f)
+	elif node is Array:
+		for c in node:
+			_walk(c, f)
+
+
+## 状态脚本跑一次，回持有者（或目标）掉了多少血
+func _script_loss(phase: String, id: int, holder, src, victim, item := {}) -> float:
+	var hp0: float = victim.hp
+	victim.hp = victim.mhp
+	holder.state_data["_stackingPoison"] = 0
+	holder.state_origins[id] = weakref(src)
+	var before: float = victim.hp
+	var ctx := {"execute": true, "attacker": src, "defender": victim, "item": item, "value": 100.0, "record": {}, "resources": XResourceContext.new()}
+	XStateEffects.run_one(phase, holder, XDB.rec("States", id), ctx)
+	var lost: float = before - victim.hp
+	victim.hp = hp0
+	victim.refresh_resources()
+	return lost
+
+
+func _direct_loss(s: XState, lg, a: XActor, e: XEnemy, base: float) -> void:
+	XAlienBattle._logic_ref = weakref(lg)
+	var std := R.std_resist(R.current_floor(lg))
+	for spec in [["894", 3, "regenerate"], ["550", 3, "regenerate"], ["260", 5, "regenerate"]]:
+		var id := int(spec[0])
+		var i: int = spec[1]
+		R.KINDS = false
+		var old := _script_loss(spec[2], id, a, e, a)
+		R.KINDS = true
+		var got := _script_loss(spec[2], id, a, e, a)
+		var want := old * R.pass_rate(R.resist_of(a, i), base) / R.pass_rate(std, base)
+		_check("d9_state_%d" % id, old > 0.0 and absf(got - minf(want, a.mhp)) <= 2.0 and got != old, [old, got, want])
+		a.add_param(i, 20000)
+		var hard := _script_loss(spec[2], id, a, e, a)
+		a.add_param(i, -20000)
+		_check("d9_state_%d_resist_matters" % id, hard < got, [got, hard])
+	# 我方挂给敌人的不找平
+	_check("d9_ours_no_level", _near(R.mech_rate(lg, a, e, "state:550"), R.pass_rate(R.resist_of(e, 3), base)))
+	# 轮回困难：攻击、魔攻各过各的
+	R.KINDS = false
+	var add_old := _script_loss("establish", 1460, e, e, a, _raw())
+	R.KINDS = true
+	var add_new := _script_loss("establish", 1460, e, e, a, _raw())
+	var want_add := floorf(roundf(e.atk * e.output_scale) * R.mech_rate(lg, e, a, "param:atk")) + floorf(roundf(e.mat * e.output_scale) * R.mech_rate(lg, e, a, "param:mat"))
+	_check("d9_param_damage", add_old > 0.0 and absf(add_new - minf(want_add, a.mhp)) <= 2.0, [add_old, add_new, want_add])
+	# 一株莲：同一份回复量，按各自魔抗
+	var sk := XDB.rec("Skills", 7303)
+	var ally: XActor = s.actor(int(s.party[1]))
+	ally.hp = ally.mhp
+	var loss := []
+	for plus in [0, 50000]:
+		e.add_param(5, plus)
+		e.param_cells = []
+		e.hp = e.mhp
+		var rows: Array = lg._lotus_strike(a, sk, [ally], {ally: ally.mhp - 200.0})
+		loss.append([rows[0].hp, floorf(100.0 * lg._lotus_rate(a, sk, e, int(sk.damage.elementId)) * R.pass_rate(R.resist_of(e, 5), base))])
+		e.add_param(5, -plus)
+		e.param_cells = []
+	e.hp = e.mhp
+	_check("d9_lotus", loss[0][0] == loss[0][1] and loss[1][0] == loss[1][1] and loss[1][0] < loss[0][0], loss)
+	# 3640 不带毒
+	_check("d9_3640_clean", XDB.rec("Skills", 3640).effects.filter(func(x): return int(x.code) == 21 and int(x.dataId) == 643).is_empty(), XDB.rec("Skills", 3640).effects)
+	# 真伤不被铜墙铁壁、天使庇护减半，也不消耗次数
+	var RS := XTianqiRunewordSigs
+	var st := RS._store(lg)
+	st.first_hit_ready[a] = true
+	st.aegis[a] = true
+	var act: bool = RS._active(lg)
+	var tv := RS.hp_damage(lg, e, a, 100.0, XDB.rec("Skills", 2602))
+	_check("d9_true_not_halved", act and tv == 100.0 and st.first_hit_ready[a] == true and st.aegis.has(a), [act, tv])
+	_check("d9_normal_halved", RS.hp_damage(lg, e, a, 100.0, phys_rec()) < 60.0)
+	st.first_hit_ready[a] = false
+	st.aegis.erase(a)
+	# 正负抗跨 0 点：仓库、首领倍率两边都乘
+	_check("d9_unclamped_same_scale", _near(e.param_unclamped(3), e.param(3), 2e-3), [e.param_unclamped(3), e.param(3), e.warehouse_rate(), e.boss_attribute_rate()])
+	# 登记齐不齐：启封实际生效的状态、技能里动生命的都要在 mechs 或 scripts
+	var mechs: Dictionary = R.kinds().mechs
+	var ok_scripts: Dictionary = R.kinds().scripts
+	var miss := []
+	var seen := 0
+	for i in XDB.table("States").size():
+		var rec := XDB.rec("States", i)
+		if rec.is_empty():
+			continue
+		var key := "state:%d" % i
+		var hit := false
+		for ef in rec.get("effects", []):
+			var op := str(ef.get("op", ""))
+			if op == "poison_tick":
+				hit = true
+			elif op == "user_param_damage":
+				for p in ef.params:
+					if not mechs.has("param:" + str(p)):
+						miss.append("param:" + str(p))
+			elif not op in ["hit_extra_pct", "revive"]:  # 从实扣折的、拉起倒下的人
+				var found := [str(ef.get("resource", "")) == "hp"]
+				_walk(ef, func(d): found[0] = found[0] or str(d.get("resource", "")) == "hp" or str(d.get("name", "")) == "set_hp")
+				hit = hit or found[0]
+		var d = rec.get("dot")
+		if d is Dictionary and not d.is_empty() and not bool(d.get("healing", false)):
+			var pct := not XTianqiBase.abs_entry("state_dot", i).is_empty() and str(XTianqiBase.abs_entry("state_dot", i).new.get("mode", "")) != "raw"
+			hit = hit or str(d.get("kind", "")) == "tianqi" or XExtDot._reads_origin(d.get("program", {})) or not (pct or _reads_holder(d.get("program", {})))
+		if hit:
+			seen += 1
+			if not mechs.has(key) and not ok_scripts.has(str(i)):
+				miss.append("%s %s" % [key, rec.get("name")])
+	for i in XDB.table("Skills").size():
+		for rec in [XDB.rec("Skills", i), XDB.foe_skill(i)]:
+			var got := {}
+			_walk(rec.get("damage", {}), func(d): if str(d.get("op", "")) == "gain" and str(d.get("resource", "")) == "hp" and str(d.get("receiver", "")) == "b": got["skill:%d" % i] = 1)
+			for ph in (rec.get("yepSeq") if rec.get("yepSeq") is Dictionary else {}).values():
+				for row in ph:
+					var cmd := str(row[0]).strip_edges().to_upper()
+					if cmd.begins_with("HP -") and not cmd.contains("%") and not (row.size() > 1 and str(row[1]).to_upper().contains("USER")):
+						got["seq:%d" % i] = 1
+			seen += got.size()
+			for k in got:
+				if not mechs.has(k) and not miss.has(k):
+					miss.append(k)
+	_check("d9_all_registered", seen > 40 and miss.is_empty(), [seen, miss])
+
+
+func phys_rec() -> Dictionary:
+	return XDB.rec("Skills", 1)
+
+
+func _reads_holder(program: Dictionary) -> bool:
+	var f := [false]
+	_walk(program, func(d): f[0] = f[0] or (str(d.get("receiver", "")) == "b" and str(d.get("name", "")) == "mhp"))
+	return f[0]
 
 
 func _run() -> void:
@@ -195,22 +334,21 @@ func _run() -> void:
 				by[nm] = by.get(nm, {})
 				by[nm][R.type_of(sk, s)] = int(ac.skillId)
 	_check("k7_same_name_same_type", by.size() > 40 and by.keys().filter(func(n): return by[n].size() > 1).is_empty(), by.keys().filter(func(n): return by[n].size() > 1))
-	# 8. 说明卡
+	_direct_loss(s, lg, a, e, base)
+	# 8. 说明卡：带「命中类型」表头的伤害招必须有「伤害类型」一行，跟结算读的是同一个，用全角冒号
 	var bad := []
 	var n := 0
-	for k in XTianqiSkills.data().get("skills", {}):
-		var r := XDB.rec("Skills", int(k))
-		var note := str(r.get("note", ""))
-		var i := note.find("<pos=APs text=伤害类型")
-		if i < 0 or r.is_empty():
-			continue
-		n += 1
-		var t := R.type_name(R.type_of(r, s))
-		if t == "" and not note.contains("伤害类型:魔法"):
-			bad.append(k)
-		elif t != "" and not note.substr(i, 40).contains(t):
-			bad.append(k)
-	_check("h8_header_matches", n > 100 and bad.is_empty(), [n, bad.slice(0, 10)])
+	for table in [XTianqiSkills.data().get("skills", {}), XTianqiGeneralBooks.data().get("skills", {})]:
+		for k in table:
+			var r := XDB.rec("Skills", int(k))
+			var note := str(r.get("note", ""))
+			var t := R.type_name(R.type_of(r, s, XTianqiSkills.actor_only(int(k))))
+			if r.is_empty() or t == "" or not note.contains("<pos=APs text=命中类型"):
+				continue
+			n += 1
+			if not note.contains("<pos=APs text=伤害类型：%s size=" % t) or not str(r.get("meta", {})).contains("伤害类型：" + t):
+				bad.append("%s %s" % [k, r.get("name")])
+	_check("h8_header_matches", n > 100 and bad.is_empty(), [n, bad.size(), bad.slice(0, 40)])
 	# 西游档
 	var sx := _state(false)
 	var ax: XActor = sx.actor(int(sx.party[0]))

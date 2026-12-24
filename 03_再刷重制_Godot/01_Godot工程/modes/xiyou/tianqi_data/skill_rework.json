@@ -346,7 +346,7 @@
   "3923": {"name": "昂首", "kind": "被动", "note_remove": ["SkillPass\\d+"], "note_add": "<SkillPass3635: 20%><SkillPass3636: 20%><SkillPass3637: 20%><SkillPass3641: 20%><SkillPass3642: 20%><SkillPass3643: 20%><SkillPass3644: 20%><SkillPass3645: 20%><SkillPass3646: 20%><SkillPass3665: 20%><SkillPass3666: 20%><SkillPass4410: 20%><SkillPass4411: 20%><SkillPass4412: 20%>", "desc": ["效果：「善恶有报」、「叛逆十字军」、「寒锋」、「英勇打击」伤害 +20%、必定命中"]},
   "3638": {"actor": 8, "name": "奇怪治疗术", "kind": "全体治疗", "heal": {"mhp_pct": 0.1}, "mp_pct": 10, "desc": ["治疗：每人生命上限10%", "消耗：最大魔法10%"]},
   "3639": {"actor": 8, "name": "奇怪治疗术", "kind": "全体治疗", "heal": {"mhp_pct": 0.1}, "desc": ["治疗：每人生命上限10%"]},
-  "3640": {"actor": 8, "name": "奇怪治疗术", "kind": "全体治疗", "heal": {"mhp_pct": 0.1}, "desc": ["治疗：每人生命上限10%"]},
+  "3640": {"actor": 8, "name": "奇怪治疗术", "kind": "全体治疗", "heal": {"mhp_pct": 0.1}, "effects_remove": [[21, 643]], "desc": ["治疗：每人生命上限10%"]},
   "3635": {"actor": 8, "name": "善恶有报", "kind": "招牌", "damage": {"stats": {"mat": 1}, "coef": 1.0, "conds": [{"if": "always", "need_skill": 3922, "mult": 0.5}, {"if": "var_bonus", "var": 207, "per": 0.01, "cap": 0.2}]}, "mp_pct": 5, "desc": ["效果：概率打出善、大善、恶、大恶", "伤害：平时 魔法攻击×2.0；滑稽值每点 +1%，最多 +20%", "消耗：最大魔法5%"]},
   "3636": {"actor": 8, "name": "善恶有报*善", "kind": "招牌", "damage": {"stats": {"mat": 1}, "coef": 0.6667, "conds": [{"if": "always", "need_skill": 3922, "mult": 0.6}, {"if": "var_bonus", "var": 207, "per": 0.01, "cap": 0.2}]}, "desc": ["伤害：魔法攻击×2.0"]},
   "3665": {"actor": 8, "name": "善恶有报*大善", "kind": "招牌", "damage": {"stats": {"mat": 1}, "coef": 1.0, "conds": [{"if": "always", "need_skill": 3922, "mult": 0.6}, {"if": "var_bonus", "var": 207, "per": 0.01, "cap": 0.2}]}, "desc": ["伤害：魔法攻击×3.0"]},

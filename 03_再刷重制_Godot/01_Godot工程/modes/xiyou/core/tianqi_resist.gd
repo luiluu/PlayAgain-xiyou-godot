@@ -123,11 +123,11 @@ static func sync_type_header(note: String, r: Dictionary, worn := false) -> Stri
 	if n == "" or note.contains("<pos=APs text=伤害类型"):
 		return note
 	if _hdr_re == null:
-		_hdr_re = RegEx.create_from_string("<pos=APs text=命中类型([：:])[^>]*?( size=[^>]*)>")
+		_hdr_re = RegEx.create_from_string("<pos=APs text=命中类型[：:][^>]*?( size=[^>]*)>")
 	var m := _hdr_re.search(note)
 	if m == null:
 		return note
-	return note.substr(0, m.get_end()) + "\n<pos=APs text=伤害类型%s%s%s>" % [m.get_string(1), n, m.get_string(2)] + note.substr(m.get_end())
+	return note.substr(0, m.get_end()) + "\n<pos=APs text=伤害类型：%s%s>" % [n, m.get_string(1)] + note.substr(m.get_end())
 
 
 ## 原表记成固定数、百分比的（fixed、percent）：归类开着时照物理／魔法过抗性，除了 keep 里那几个按生命百分比扣血的首领机制
@@ -149,13 +149,15 @@ static func mech_type(key: String, src = null) -> String:
 	return t
 
 
-## 这类伤害还要不要过一次抗性：只有按面板算出来的（from＝stat）才过；从实际扣血折出来的已经减过一次，返回 1
-static func mech_rate(logic, src, t, key: String) -> float:
+## 这类伤害还要不要过一次抗性：只有按面板算出来的（from＝stat）才过；从实际扣血折出来的已经减过一次，返回 1。
+## 敌人打我方照 fixed_out 找平：这些原来都不过抗性，打本层标准抗性的人还是原来那么多，抗性高的少挨、低的多挨。
+## 新写一处「自己算数直接扣血」的，要在 damage_kinds.json 的 mechs 加一条并乘这个数，再登记进 03_转换工具/启封扣血登记.json（天启篇数据校验会查漏）
+static func mech_rate(logic, src, t, key: String, type := "") -> float:
 	var s = logic.state if logic != null else XState.current
 	if t == null or not kinds_on(s) or str(kinds().get("mechs", {}).get(key, {}).get("from", "")) != "stat":
 		return 1.0
-	var i := 5 if mech_type(key, src) == "magical" else 3
-	return pass_rate(resist_of(t, i), base_of(current_floor(logic, s))) * float(foe_out(logic, src, t)[1 if i == 5 else 0] if src is XBattler else 1.0)
+	var i := 5 if (type if type != "" else mech_type(key, src)) == "magical" else 3
+	return pass_rate(resist_of(t, i), base_of(current_floor(logic, s))) * float(fixed_out(logic, src, t)[0] if src is XBattler else 1.0)
 
 
 # ---- 公式 ----
