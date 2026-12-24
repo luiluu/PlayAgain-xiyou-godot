@@ -983,7 +983,13 @@ static func _compute_core(item: Dictionary) -> Array:
 	var b := {} if qiyin else XGear.template(_kind(src), int(src.get("base", src.get("id", 0))))
 	var t := {} if qiyin or b.is_empty() else XGear.affix_template(src, b)
 	var bp: Array = b.get("params", params) if not b.is_empty() else params
-	var nb := new_base(src, bp)
+	var main := XTianqiBreaker.refine_main(src)  # T881：精铸旧兵主涨变招吃的那种攻击，另一种不涨
+	var ref := bp
+	if main > 0:
+		ref = bp.duplicate()
+		ref[main] = maxf(float(bp[2]), float(bp[4]))
+		ref[6 - main] = 0.0
+	var nb := new_base(src, ref)
 	var out := []
 	if qiyin or b.is_empty():
 		# 七印装备：实例八项是占位（底表填 1），只有宝珠是后加的；底装备找不到的退回只换底子
@@ -1005,7 +1011,9 @@ static func _compute_core(item: Dictionary) -> Array:
 		var rwi := float(rw[i]) if not rw.is_empty() else 0.0
 		var fixed: float = affix + float(up.fixed[i]) + float(orb[i]) + rwi
 		var v: float = float(nb[i]) + r * (fixed + float(absorb[i]))
-		if keep:
+		if keep and main > 0 and i == 6 - main:
+			pass  # 不涨的那一项底子是 0，出厂浮动也不留
+		elif keep:
 			var leg_rwi := float(leg_rw[i]) if leg_rw.size() >= 8 else 0.0
 			var resid: float = float(params[i]) - float(tp[i]) - float(up.fixed[i]) - float(up_strip[i]) - float(orb[i]) - rwi - leg_rwi
 			if float(nb[i]) == 0.0:  # 新底子为 0 的项（MP、副属性）：没有「±10%」可夹，符文之语／随机石加的数照比例放行（T148，T104 小A P3）

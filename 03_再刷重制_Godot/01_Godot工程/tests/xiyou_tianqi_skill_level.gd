@@ -108,11 +108,14 @@ func _table() -> void:
 	_check("table_rows_ok", gone.is_empty(), gone)
 	_check("table_size", d.actors.size() == 155 and moves > 600, [d.actors.size(), moves])
 	# 改写表里有角色、又不是被动、运行时能涨级的技能都有归属
+	# 停用角色没进等级表，先跳过（T896 给胡桃 161 预备了 10070）；从停用名单拿掉后这条会报红，提醒补等级表
 	var passive := ["被动", "光环", "心法", "血脉", "领袖", "领袖说明", "进阶", "<null>", ""]
 	var lost := []
 	for id in XTianqiSkills._skills:
 		var sp: Dictionary = XTianqiSkills.spec(id)
 		if sp.get("actor") == null or passive.has(str(sp.get("kind", ""))) or bool(sp.get("actor_only", false)) or XSkillMastery.note_max(int(id)) <= 0:
+			continue
+		if XImportedBalance.DISABLED_ACTORS.has(int(sp.actor)):
 			continue
 		var who: Dictionary = d.actors.get(str(int(sp.actor)), {})
 		if not (who.get("attack", []) as Array).has(float(id)) and not who.get("groups", []).any(func(g): return (g.ids as Array).has(float(id))):

@@ -807,7 +807,7 @@ static func power_commit(a, item: Dictionary, value: float, p: Dictionary) -> vo
 		p.godUsed = true
 	if power_blood(a, item, p):
 		p.bloodUsed = true
-	if int(d.race) == 4 and int(item.get("id", 0)) != a.attack_skill_id():
+	if int(d.race) == 4 and not a.is_attack(item):
 		if p.previous != null and int(p.previous.group) == key:
 			p.echoUsed = true
 		p.last = {"group": key, "turn": int(p.turn)}

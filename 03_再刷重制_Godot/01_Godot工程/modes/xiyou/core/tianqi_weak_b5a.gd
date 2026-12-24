@@ -545,14 +545,11 @@ static func _gain_calm(logic, a) -> bool:
 
 
 class Drunk extends Base:
-	func reshape(logic, f: Dictionary, u, skill: Dictionary, targets: Array) -> Dictionary:
+	func reshape(logic, f: Dictionary, u, skill: Dictionary, _targets: Array) -> Dictionary:
 		if XBattleLogic.is_item(skill) or not XTianqiWeakB5A.acting(logic, u, "w74"):
 			return {}
 		f.w74 = XTianqiWeakB5A.calm(logic, u)
-		if not XTianqiWeakB5A._has("w74", "fists", int(skill.get("id", 0))):
-			return {}
-		var c := XTianqiWeakB1B._copy(skill, {}, [{"op": "drop_cmd", "match": "Add State %d" % XTianqiWeakB5A.CALM}])  # 醉拳打完不再给凝神
-		return {"skill": c, "targets": targets, "logs": []}
+		return {}  # 只记出手前有几份
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var u = f.get("user")

@@ -47,6 +47,11 @@ static func on(s = null) -> bool:
 	return ENABLED and XTianqiSkills.mastery_on(s) and not conf().is_empty()
 
 
+## 要不要记「状态是几级挂的」：技能 11～13 级或普攻等级（T881）有一个开着就记
+static func _marks() -> bool:
+	return ENABLED or XTianqiAttackLine.LEVEL
+
+
 static func effects_on() -> bool:
 	return EFFECTS and on()
 
@@ -199,7 +204,7 @@ static func _plan(logic, u, skill: Dictionary) -> Dictionary:
 
 ## 主行动付完费、确实要出手时开帧（XBattleLogic._execute_body）。余势在这里用掉：打空也算用了
 static func begin(logic, u, skill, primary: bool) -> void:
-	if not primary or not u is XActor or not on(logic.state):
+	if not primary or not u is XActor or not (on(logic.state) or XTianqiAttackLine.level_on()):  # 只开普攻等级（T881）也开帧：结算外面挂的状态靠它认招，新效果照旧不给
 		return
 	var st := _store(logic)
 	st.frame = {}
@@ -208,7 +213,7 @@ static func begin(logic, u, skill, primary: bool) -> void:
 	var id := int(skill.id)
 	var root := XTianqiSkillLevel.root(u, id)
 	var f := {"u": u, "skill": skill, "root": root, "depth": logic._exec_depth, "hits": {}, "total": 0, "first": false, "give": 0.0}
-	if EFFECTS:
+	if EFFECTS and on(logic.state):
 		f.merge(_plan(logic, u, skill))
 		if _takes_carry(u, skill, str(f.type), logic):
 			st.carry.erase(u)
@@ -288,11 +293,12 @@ static func apply_end() -> void:
 
 ## 记「这个状态是几级挂的」只有这一处：XBattler._add_state 记施加者的同一行。每次挂上、刷新都走，换了人、换了招就盖掉旧的。
 ## 认正在结算的招；不在结算里（行动序列挂的）认主动帧那一招；施加者对不上、没有施加者的不算
+## 普攻挂的（白晶晶 10720 的骨毒）记这一下普攻等级的倍数 [倍数, 普攻]，只看 XTianqiAttackLine.LEVEL，不用本类的总开关（T881）
 static func state_landed(b, id: int, source) -> void:
-	if not ENABLED:
+	if not _marks():
 		return
 	var logic = XAlienBattle.active_logic()
-	if logic == null or not on(logic.state):
+	if logic == null or not (on(logic.state) or XTianqiAttackLine.level_on()):
 		return
 	var by := []
 	if not _applying.is_empty():
@@ -303,19 +309,22 @@ static func state_landed(b, id: int, source) -> void:
 			by = [f.u, f.skill]
 	var row = null
 	if not by.is_empty() and source is XActor and is_same(by[0], source) and _is_skill(by[1]):
-		var n := over(source, int(by[1].id))
-		if n > 0:
+		var rate := XTianqiAttackLine.level_rate(by[1], source)
+		var n := over(source, int(by[1].id)) if rate < 0.0 and on(logic.state) else 0
+		if rate >= 0.0 and rate != 1.0:
+			row = [rate, ATTACK_TYPE]
+		elif n > 0:
 			row = [n, role_of(source, int(by[1].id))]
 	put_state(logic, b, id, row)
 
 
 ## 状态是几级挂的：没有＝null。状态搬到别人身上（转移、传染）时和施加者一起带走
 static func state_level(logic, b, id: int):
-	return ((_peek(logic).get("states", {}) as Dictionary).get(b, {}) as Dictionary).get(id) if ENABLED else null
+	return ((_peek(logic).get("states", {}) as Dictionary).get(b, {}) as Dictionary).get(id) if _marks() else null
 
 
 static func put_state(logic, b, id: int, row) -> void:
-	if not ENABLED or logic == null or (row == null and _peek(logic).is_empty()):
+	if not _marks() or logic == null or (row == null and _peek(logic).is_empty()):
 		return
 	var states: Dictionary = _store(logic).states
 	if not states.has(b):
@@ -350,10 +359,14 @@ static func _state_row(logic, b, id: int) -> Array:
 
 ## 按施加者能力算的持续伤害：施放时在 10 级以上几级，就多几份 10%；healing＝治疗招挂的、按这条路结算的每回合回血，跟治疗量走
 static func dot_mult(logic, b, id: int, healing := false) -> float:
-	if not ENABLED or logic == null or not on(logic.state):
+	if not _marks() or logic == null:
 		return 1.0
 	var r := _state_row(logic, b, id)
 	if r.is_empty():
+		return 1.0
+	if r[1] == ATTACK_TYPE:
+		return float(r[0]) if not healing and XTianqiAttackLine.level_on() else 1.0
+	if not on(logic.state):
 		return 1.0
 	if healing:
 		return 1.0 + float(conf().heal_per_level) * int(r[0]) if SUPPORT and r[1] == HEAL else 1.0
