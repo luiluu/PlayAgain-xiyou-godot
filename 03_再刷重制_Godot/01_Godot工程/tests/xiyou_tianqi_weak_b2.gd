@@ -220,6 +220,15 @@ func _lucy() -> void:
 	logs = _act(lg, lucy, 623)
 	_check("lucy_heal_rate_once", ally.rec < 1.0 and _texts(logs).any(func(x): return x.contains("回复 %d）" % int(want_rec))), [ally.rec, want_rec, _texts(logs)])
 	ally.remove_state(10806)
+	# ④之二 13 级治愈之歌挂的：结清也多 15%（T884 复核 P3-2）
+	var healed := []
+	for lv in [0, 3]:
+		XTianqiSkillPeak.ENABLED = lv > 0
+		ally.hp = 1.0
+		_lucy_direct(lg, lucy, ally, func(): XTianqiSkillPeak.put_state(lg, ally, 55, [lv, XTianqiSkillPeak.HEAL] if lv > 0 else null))
+		healed.append(ally.hp - 1.0)
+	XTianqiSkillPeak.ENABLED = false
+	_check("lucy_settle_level_13", healed[0] > 0.0 and absf(healed[1] / healed[0] - 1.15) < 0.01, healed)
 	# ⑤ 满血结清：全部浪费，不超过上限
 	_next_turn(lg)
 	_act(lg, lucy, 623)  # 无 55 的人拿到新的

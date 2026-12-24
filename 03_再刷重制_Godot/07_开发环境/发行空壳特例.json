@@ -148,6 +148,8 @@
   "XTianqiCardFix.suit_name": "fallback",
   "XTianqiWeakAffix.guide_targets": "list",
   "XTianqiSkillAffix.bonus": "0",
+  "XTianqiSkillLevel.need": "0",
+  "XTianqiSkillPeak.shield_turns": "0",
   "XTianqiSkillPeak.mastered": "initial",
   "XTianqiSkillPeak.effect_mult": "1.0",
   "XTianqiSkillPeak.dot_mult": "1.0",

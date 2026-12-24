@@ -450,7 +450,7 @@ static func _free(logic, u, skill: Dictionary) -> bool:
 		return false
 	if (not nc.has("mpCost") and int(skill.get("mpCost", 0)) > 0) or (not nc.has("tpCost") and int(skill.get("tpCost", 0)) > 0):
 		return false
-	var c: Dictionary = logic.skill_cost(u, skill, true)
+	var c: Dictionary = XTianqiTrumpet.famine_raw(func(): return logic.skill_cost(u, skill, true))  # 按招本来的消耗判：号卷六号第 1 回合全免不算没有消耗（T884 复核 P3-1）
 	return int(c.mp) <= 0 and int(c.tp) <= 0
 
 
