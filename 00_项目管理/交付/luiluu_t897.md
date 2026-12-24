@@ -118,7 +118,7 @@
 - **静态校验**：
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）
   - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py`：265/265 通过（退出码 0）
-  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：本分支零新增告警（底座 `luiluu/t893` `b1924bc4e` 原有 `XTianqiSkillCategory.actual_scope` 与 `XTianqiSkillPeak.state_level` 2 条未动）
+  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：通过（退出码 0；顺手补齐底座 `b1924bc4e` 的 `XTianqiSkillCategory.actual_scope` 顶层发行值 `"0"` 与 `XTianqiSkillPeak.state_level` 空值安全登记）
 - **本机 6 场指定 Godot 专项**（`并行测试.py --jobs 1`）：
   - `xiyou_tianqi_skill_category.tscn`：39/39
   - `xiyou_tianqi_skill_level.tscn`：57/57
@@ -131,3 +131,4 @@
 
 - `f148a65b8` T897: 治疗复活辅助双轴分档数据、XTianqiSkillCategory 查询与筛选接口及校验（阶段一头，供 T893 合并）
 - `5469ec3b5` T897: 全库战斗判类改问双轴（档次×用途）并补齐专项测试
+- `f31082f31` T897: 添加交付单 luiluu_t897.md
