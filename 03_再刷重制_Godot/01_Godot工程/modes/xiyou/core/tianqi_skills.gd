@@ -2578,11 +2578,20 @@ static func _follow_foes(logic, u, cast: Dictionary, touched: Array) -> Array:
 	return [foes[0]] if not foes.is_empty() else logic.targets_for(u, cast)
 
 
+## 追加释放挂的状态也记施加者（T884）：追加排在主行动收尾之后，那时「当前出手者」已经清掉，挂上的持续伤害找不到施加者，
+## 就拿中招的人自己的能力算（曹操霸者连环斩叠的霸道真气每跳只有 1 点）。false 回到不记
+static var FOLLOW_ACTING := true
+
+
 ## 放一次追加（或 then 接的招）：画面一条 action，再按 FOLLOW_FULL 打满或只打一段
 static func _cast(logic, u, cast: Dictionary, targets: Array) -> Array:
 	var before := XTianqiQiyinEffects.fu_snap(logic, u)  # T240：追加释放打倒的记进七印的追加击倒窗口（窗口只在行动者自己的 act 收尾开着）
 	XTianqiOrbSets.begin_exec(logic, u)  # T764 R1（P3-1）：追加物理释放共享本帧剑魄并在追加结束消耗，不白吃
+	var acting := XImportedBalance.acting_battler()
+	if FOLLOW_ACTING:
+		XImportedBalance.set_acting(u)
 	var logs := _cast_run(logic, u, cast, targets)
+	XImportedBalance.set_acting(acting)
 	XTianqiOrbSets.end_exec(logic, u)
 	XTianqiQiyinEffects.fu_note(logic, u, before)
 	return logs

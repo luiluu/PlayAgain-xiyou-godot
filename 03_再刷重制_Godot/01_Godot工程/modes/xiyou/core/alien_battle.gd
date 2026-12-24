@@ -1207,6 +1207,7 @@ static func spread_pest(logic) -> void:
 				e.state_turns[id] = maxi(int(turn), mine) if before else mine
 				if a.state_origins.has(id):
 					e.state_origins[id] = a.state_origins[id]
+					XTianqiSkillPeak.put_state(logic, e, id, XTianqiSkillPeak.state_level(logic, a, id))  # T884：几级挂的跟着施加者走
 				if id == corrosion_id():
 					var own = corrosion_until(a)
 					var until: int = maxi(int(expiry if expiry != null else 0), int(own if own != null else r)) if before else int(own if own != null else r)
