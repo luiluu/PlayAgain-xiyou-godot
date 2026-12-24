@@ -113,6 +113,8 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 		if u is XActor:
 			for l in logs:
 				if l is Dictionary and l.get("type") == "hit" and is_same(l.get("user"), u) and l.get("target") is XEnemy:
+					if dump:
+						print("T878_HIT|%d|%d|%s|%.0f|暴 %s|我方状态 %s|攻魔 %.0f/%.0f 暴伤 %.2f TP %.0f 血 %.2f|敌状态 %s" % [turn, int(u.actor_id), str(skill.get("name", "")) if skill is Dictionary else str(skill), float(l.get("hp", 0.0)), l.get("critical", l.get("crit", null)), u.state_ids, u.atk, u.mat, 0.0, u.tp, u.hp / maxf(1.0, u.mhp), l.target.state_ids])
 					dealt[int(u.actor_id)] = float(dealt.get(int(u.actor_id), 0.0)) + maxf(0.0, float(l.get("hp", 0.0)))
 		return logs
 

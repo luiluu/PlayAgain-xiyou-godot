@@ -4,6 +4,7 @@
 import collections, json, math, os, statistics as st, sys
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '汇总.py')).read().split('def stat')[0].replace("sys.argv[1:]", "sys.argv[1:2]"))
 drop = {tuple(map(int, sys.argv[sys.argv.index('--drop') + 1].split('/')))} if '--drop' in sys.argv else set()
+rows = [r for r in rows if 152 not in r['field']]  # 徐凤年 9987～9994 本该是被动却能主动放（T895），含徐凤年的场剔除
 D = collections.defaultdict(dict); who = collections.defaultdict(list)
 for r in rows:
     f = tuple(sorted(r['field'])) + ((r['actor'],) if r['actor'] > 99000 else ())
