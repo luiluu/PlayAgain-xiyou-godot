@@ -1,10 +1,12 @@
 class_name XTianqiAbyss
 extends RefCounted
 ## T928 启封深渊装备覆盖层（表 tianqi_data/abyss_gear.json）：15 层未知存在的货架整张换成 40 级不朽；各深渊商人名单去掉没人能穿的
-## 和停产的装备；怪的掉落行里这些死件换成同图货架的活件（概率照原行）；博学者需求等级改 40。
+## 和停产的装备；怪的掉落行里这些死件换成同图货架的活件（概率照原行）；博学者需求等级改 40；三张图名去掉多余的数字。
 ## 只认启封存档：西游档 XDB.rec 走快路、route 原样返回，generated/ 的原表不动。
 
 const PATH := "res://modes/xiyou/tianqi_data/abyss_gear.json"
+
+const SECTION := {"Enemies": "drops", "Armors": "armors", "MapInfos": "map_names"}
 
 static var _data: Dictionary = {}
 static var _dead := {}
@@ -50,6 +52,9 @@ static func route(map_id: int, r: Dictionary) -> Dictionary:
 		out.pool = (shelf as Array).map(func(k): return {"db": "Weapons" if str(k).begins_with("weapon:") else "Armors", "id": int(str(k).get_slice(":", 1))})
 	else:
 		out.pool = (r.get("pool", []) as Array).filter(func(d): return not dead(str(d.db), int(d.id)))
+	var title := _map_name(map_id)
+	if title != "":
+		out.name = title
 	_routes[map_id] = [r, out]
 	return out
 
@@ -57,7 +62,17 @@ static func route(map_id: int, r: Dictionary) -> Dictionary:
 static func touches(name: String, id: int) -> bool:
 	if not on():
 		return false
-	return data().get("drops" if name == "Enemies" else "armors", {}).has(str(id))
+	return data().get(SECTION[name], {}).has(str(id))
+
+
+static func _map_name(map_id: int) -> String:
+	return str(data().get("map_names", {}).get(str(map_id), ""))
+
+
+## XDB.map 载入时改显示名（换档会清地图缓存重读，见 XTextFix.sync_mode）
+static func patch_map(map_id: int, map) -> void:
+	if on() and map is Dictionary and _map_name(map_id) != "":
+		map.displayName = _map_name(map_id)
 
 
 static func rec(name: String, id: int, src: Dictionary) -> Dictionary:
@@ -65,7 +80,13 @@ static func rec(name: String, id: int, src: Dictionary) -> Dictionary:
 	var hit = _recs.get(key)
 	if hit != null and is_same(hit[0], src):
 		return hit[1]
-	var out := _enemy_rec(src, data().drops[str(id)]) if name == "Enemies" else _armor_rec(src, data().armors[str(id)])
+	var out: Dictionary
+	match name:
+		"Enemies": out = _enemy_rec(src, data().drops[str(id)])
+		"Armors": out = _armor_rec(src, data().armors[str(id)])
+		_:
+			out = src.duplicate()
+			out.name = _map_name(id)
 	_recs[key] = [src, out]
 	return out
 

@@ -775,12 +775,9 @@ static func floor_info(logic, s: XState) -> Dictionary:
 
 ## T928（D509，Kyo 12-23 点过的表）：floor_by.maps 里的图在启封按固定层算，血量、元素、掉落、金钱、异化、成长都从 XDungeon.map_floor
 ## 取这一处。原来这些图沿地图树找不到层号，落到爬塔进度；勇者之塔三张名字带「一层」「二层」「三层」，被当成塔的 1～3 层。
-## 西游档、不在表里的图返回 0。false＝回到改前
-static var FIXED_FLOOR := true
-
-
+## 西游档、不在表里的图返回 0
 static func fixed_floor(map_id: int) -> int:
-	if not FIXED_FLOOR or not XTianqi.active(XState.current):
+	if not XTianqi.active(XState.current):
 		return 0
 	return int(table().get("floor_by", {}).get("maps", {}).get(str(map_id), {}).get("floor", 0))
 

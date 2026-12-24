@@ -1,5 +1,5 @@
 extends Node
-## T928 第 3 条量数（不是测试）：D509 表里每张图取一场（事件里血最厚的敌群，没有就取随机遇敌里血最厚的），改前（FIXED_FLOOR 关）、
+## T928 第 3 条量数（不是测试）：D509 表里每张图取一场（事件里血最厚的敌群，没有就取随机遇敌里血最厚的），改前（把表里的 maps 拿掉）、
 ## 改后各布阵一次，打印总血、同层守层者总血、掉落按哪层。进度取 PROGRESS，难度取艰险。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
@@ -58,21 +58,21 @@ func _run() -> void:
 				ev[int(r.troopId)] = true
 		var best := 0
 		var most := -1.0
-		XTianqiEnemyLine.FIXED_FLOOR = false
+		XTianqiEnemyLine.table().floor_by.maps = {}
 		for t in ev:
 			var h: float = hp_of(s, t)[0]
 			if h > most:
 				most = h
 				best = t
 		var was := hp_of(s, best) if best > 0 else []
-		XTianqiEnemyLine.FIXED_FLOOR = true
+		XTianqiEnemyLine.table().floor_by.maps = maps
 		var now := hp_of(s, best) if best > 0 else []
 		print("MEASURE=" + JSON.stringify({"map": int(m), "name": maps[m].name, "floor": f, "from": from, "troop": best, "troop_name": str(XDB.rec("Troops", best).get("name", "")), "guard": guard[f], "was": was, "now": now, "troops": ev.size()}))
 	for row in [[82, 661], [138, 661], [189, 661], [198, 668]]:
 		s.map_id = row[0]
-		XTianqiEnemyLine.FIXED_FLOOR = false
+		XTianqiEnemyLine.table().floor_by.maps = {}
 		var was2 := hp_of(s, row[1])
-		XTianqiEnemyLine.FIXED_FLOOR = true
+		XTianqiEnemyLine.table().floor_by.maps = maps
 		print("MEASURE=" + JSON.stringify({"map": row[0], "name": maps[str(row[0])].name, "floor": 16, "from": "主席", "troop": row[1], "troop_name": "主席", "guard": guard[16], "was": was2, "now": hp_of(s, row[1]), "troops": 1}))
 	kit.teardown()
 	get_tree().quit.call_deferred(0)
