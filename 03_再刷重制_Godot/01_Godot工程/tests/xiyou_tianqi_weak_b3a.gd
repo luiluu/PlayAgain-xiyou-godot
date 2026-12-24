@@ -121,7 +121,7 @@ func _zhang() -> void:
 	_check("w15_bare", _hit_by(lg, f[0], lg.actors[0]) == 1)
 	_exclusive(a, "w15")
 	var logs := _act(lg, a, 80)
-	_check("w15_half", _near(_dmg(logs, a), bare * 0.5), [bare, _dmg(logs, a)])
+	_check("w15_pct", _near(_dmg(logs, a), bare * B3A._n("w15", "pct") / 100.0), [bare, _dmg(logs, a)])
 	_check("w15_mark", f.all(func(e): return XTianqiWeakAffix.guiders_of(lg, e) == [a] and XTianqiWeakAffix.badges(lg, e).has("受慑")) and _texts(logs).contains("一夫当关"), _texts(logs))
 	a.tp = 0
 	for i in 5:
@@ -181,7 +181,7 @@ func _mande() -> void:
 	var bare := _dmg(_act(lg, a, 378, e), a)
 	_exclusive(a, "w26")
 	var logs := _act(lg, a, 378, e)
-	_check("w26_pct", _near(_dmg(logs, a), bare * 0.75), [bare, _dmg(logs, a)])
+	_check("w26_pct", _near(_dmg(logs, a), bare * B3A._n("w26", "pct") / 100.0), [bare, _dmg(logs, a)])
 	_check("w26_hide", B3A.hidden(lg, a) and XTianqiWeakAffix.badges(lg, a) == ["匿影"])
 	for i in 6:
 		_check("w26_dodge_%d" % i, _hit_by(lg, e, a) in [1, 2])
@@ -262,8 +262,8 @@ func _ma() -> void:
 	a.tp = 50
 	var mp: float = a.mp
 	_check("w60_take", _hit_by(lg, e, lg.actors[0]) == 60)
-	# 本招物攻×3，还手物攻×60%
-	_check("w60_back", absf(_dmg(last, a) / mine - 0.2) < 0.005 and _acts(last, a) == [e], [mine, _dmg(last, a)])
+	# 本招物攻×3，还手按表里的百分比
+	_check("w60_back", absf(_dmg(last, a) / mine - B3A._n("w60", "pct") / 300.0) < 0.005 and _acts(last, a) == [e], [mine, _dmg(last, a)])
 	_check("w60_no_tp", int(a.tp) <= 50 and is_equal_approx(a.mp, mp), [a.tp, a.mp, mp])
 	_check("w60_once", _hit_by(lg, e, lg.actors[0]) == 1 and _dmg(last, a) == 0.0 and XTianqiWeakAffix.badges(lg, a).is_empty())
 	_next_turn(lg)

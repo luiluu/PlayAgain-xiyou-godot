@@ -9,6 +9,8 @@ var _on := false
 var _scene := ""
 var first := 0
 var tp_add := 0
+var only_pol := ""  # --pol=：只跑这一种打法
+var count := false  # --count：数本人真打出去的每一招（变招、追加、再次释放都算）
 
 
 func _ready() -> void:
@@ -19,6 +21,10 @@ func _ready() -> void:
 			first = int(a.substr(8))
 		elif a.begins_with("--tp="):
 			tp_add = int(a.substr(5))
+		elif a.begins_with("--pol="):
+			only_pol = a.substr(6)
+		elif a == "--count":
+			count = true
 		elif a.begins_with("--set="):
 			P.apply_set(a.substr(6))
 	super()
@@ -98,7 +104,13 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 			var cmd := P.pick(lg, a, _pol, st)
 			var before: Array = ds.map(func(d): return float(d.hp))
 			var tp0: Array = lg.actors.map(func(m): return float(m.tp))
-			lg.act(u, cmd[0], cmd[1])
+			var al: Array = lg.act(u, cmd[0], cmd[1])
+			if count:
+				st.done = st.get("done", {})
+				for l in al:
+					if l is Dictionary and l.get("type") == "action" and is_same(l.get("user"), a):
+						var k := str(int(l.skill.id))
+						st.done[k] = int(st.done.get(k, 0)) + 1
 			for i in lg.actors.size():
 				if not is_same(lg.actors[i], a):
 					st.mate_tp += maxf(0.0, lg.actors[i].tp - tp0[i])
@@ -109,6 +121,8 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 			print("T905_WARN over ", id, " r", r, " ab=", lg.aborted, " foes=", ds.map(func(d): return [d.hp, d.mhp]))
 			break
 		lg.end_turn()
+	if count:
+		print("T905C|%d|%s|%s|%d|%.0f|%s" % [id, _on, _pol, sd, total / turns, JSON.stringify(st.get("done", {}))])
 	lg.end_battle(0)
 	return {"dpt": total / turns, "acts": acts, "casts": st.casts, "tps": st.tps, "mate_tp": st.mate_tp, "foe": st.foe / turns, "struck": st.struck, "downs": st.downs, "cri": st.cri}
 
@@ -158,7 +172,7 @@ func _run() -> void:
 				var best := {}
 				for on in [false, true]:
 					_on = on
-					for pol in P.KITS[id].pols:
+					for pol in ([only_pol] if only_pol != "" else P.KITS[id].pols):
 						_pol = pol
 						var v := []
 						var last := {}
