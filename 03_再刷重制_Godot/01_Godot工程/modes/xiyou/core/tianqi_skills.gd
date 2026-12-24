@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -963,7 +963,8 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 	var row = data().get("actors", {}).get(str(id), {}) if ACTOR_TRAITS_STRIP and cards_on() else {}
 	var rem = row.get("traits_remove", []) if row is Dictionary else []
 	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.6）
-	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()):
+	var tadd = row.get("traits_add", []) if row is Dictionary else []  # T871：[[code, dataId, 值]]，本体没有就补一条（天海麒麟星能拿法杖）
+	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()) and (not tadd is Array or (tadd as Array).is_empty()):
 		return base
 	var hit = _actor_trait_cache.get(id)
 	if hit is Array and is_same(hit[0], base) and bool(hit[2]) == staff:
@@ -976,6 +977,9 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 		for t in traits:
 			if int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1]):
 				t.value = float(e[2])
+	for e in (tadd if tadd is Array else []):
+		if not traits.any(func(t): return int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1])):
+			traits.append({"code": int(e[0]), "dataId": int(e[1]), "value": float(e[2])})
 	if staff:
 		traits.append(XGojo.STAFF_TRAIT)  # D471：装备、商店预览、发装统一读武器类型特性
 	out.traits = traits
@@ -1309,6 +1313,11 @@ static func force_cut_begin(logic, u, skill_id: int) -> void:
 		if sp.has("force_cut") and int(sp.force_cut.ce) == ce and int(sp.get("actor", 0)) == int(u.actor_id):
 			_force_cut = {"user": u, "skill": skill_id, "pct": int(sp.force_cut.pct)}
 			return
+
+
+## T871：这招被强制带出来时不扣魔法（一株莲 7303 倒下自动放）；手动放照扣。回退：TUNE_T871
+static func forced_free(logic, skill: Dictionary) -> bool:
+	return XTianqiBase.TUNE_T871 and XTianqi.active(logic.state) and bool(spec(int(skill.get("id", 0))).get("forced_free", false))
 
 
 static func force_cut_end() -> void:

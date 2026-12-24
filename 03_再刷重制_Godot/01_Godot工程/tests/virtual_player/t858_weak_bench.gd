@@ -146,6 +146,8 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 			var box = e.get(path.get_slice(".", 0))
 			if box is Dictionary and box.has(path.get_slice(".", 1)):
 				box[path.get_slice(".", 1)] = int(x.get_slice(":", 1))
+			if path.get_slice_count(".") == 3:  # T871：proj.4507.mult_pct 这类三层的，没有就补上
+				e[path.get_slice(".", 0)][path.get_slice(".", 1)][path.get_slice(".", 2)] = int(x.get_slice(":", 1))
 		WA.test_entries[key] = e
 		WA.ENABLED = arm != "dead"
 	a.param_mark_dirty()

@@ -139,7 +139,9 @@ func _run() -> void:
 		_check("r1.%d_desc_no_arith" % sid2, not dd.contains("原技能") and not dd.contains("复制版 ×") and not dd.contains("模式融合"), dd)
 	_check("tq.5912_no_ce1155", not _has_effect(XDB.rec("Skills", 5912), 44, 1155))
 	_check("tq.5919_no_ce1186", not _has_effect(XDB.rec("Skills", 5919), 44, 1186))
-	# 系数：原技能卡的 80%（取整数百分比后），不会比原技能还大
+	# 系数：原技能卡的 80%（取整数百分比后），不会比原技能还大。T871 只补酒剑仙本人，巨剑术复制版（5894）不跟，按补之前的原技能比
+	XTianqiBase.TUNE_T871 = false
+	XTianqiSkills.reload_table()
 	for sid in COPY_IDS:
 		var cd: Dictionary = XTianqiSkills.spec(sid).get("damage", {})
 		var sd: Dictionary = XTianqiSkills.spec(SRC[sid]).get("damage", {})
@@ -154,6 +156,8 @@ func _run() -> void:
 		var ratio := cs / maxf(ss, 0.0001)
 		_line("ratio%d" % sid, "原技能 %.2f" % ss, "复制版 %.2f" % cs, "比值 %.2f" % ratio)
 		_check("ratio.%d_about_0_8" % sid, ratio >= 0.5 and ratio <= 1.0, ratio)
+	XTianqiBase.TUNE_T871 = true
+	XTianqiSkills.reload_table()
 
 	# 二、T261 遗留：瑞普 5494 五段、24%（合计 120%）；624 不再写妖精之羽；5838 旧行「效果:两段伤害」不见了
 	var r5494: Dictionary = XDB.rec("Skills", 5494)
