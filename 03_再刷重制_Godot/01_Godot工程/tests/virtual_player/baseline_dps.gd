@@ -83,16 +83,28 @@ var brand_pct := 75.0
 var _gears := {}   # 队伍键 → {层: gear}
 
 
+## 【cc·T879】--base：量基准模式（标准靶、每回合补满、只计直伤、1～5 只靶），全在 base_line_mode.gd；缺省关，关着时本文件照旧
+var base_mode := false
+var base_foes: Array = [1, 2, 3, 4, 5]
+var base_turns := 0
+
+
 func _ready() -> void:
 	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "baseline_dps"):  # T689：量数一律关测试模式，关不掉就拒跑
 		return
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--out="):
+		if a == "--base":
+			base_mode = true
+		elif a.begins_with("--foes="):
+			var fp := a.substr(7).split("-")
+			base_foes = range(int(fp[0]), int(fp[fp.size() - 1]) + 1)
+		elif a.begins_with("--out="):
 			out_path = a.substr(6)
 		elif a.begins_with("--teams="):
 			teams = int(a.substr(8))
 		elif a.begins_with("--turns="):
 			turns = int(a.substr(8))
+			base_turns = turns
 		elif a.begins_with("--difficulty="):
 			difficulty = a.substr(13)
 		elif a.begins_with("--iters="):
@@ -558,7 +570,30 @@ func _search(list: Array) -> void:
 	get_tree().quit(0)
 
 
+func _run_base() -> void:
+	var sc = load("res://tests/virtual_player/base_line_mode.gd")
+	if sc == null or not sc.can_instantiate():
+		push_error("BASE_LOAD_FAILED")
+		get_tree().quit(2)
+		return
+	var m = sc.new()
+	m.foes = base_foes
+	m.turns = base_turns
+	var out: Dictionary = m.run(self, floors, difficulty, seed, sets, battles)
+	if out_path != "":
+		var fh := FileAccess.open(out_path, FileAccess.WRITE)
+		fh.store_string(JSON.stringify(out))
+		fh.close()
+	for e in out.errors:
+		print("BASE_ERROR ", e)
+	print("BASELINE_DONE")
+	get_tree().quit(1 if not out.errors.is_empty() or out.rows.is_empty() else 0)
+
+
 func _run() -> void:
+	if base_mode:
+		_run_base()
+		return
 	XEnemy.force_roll = 100.0   # 守层者不按神话
 	var list := _teams()
 	var rows := []

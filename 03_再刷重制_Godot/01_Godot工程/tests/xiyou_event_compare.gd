@@ -298,8 +298,8 @@ func _run() -> void:
 	XDungeon.restore_difficulty = false
 	# 法宝与积分重构（O-388、O-389）：法宝上限、抽奖范围对照原版语义关掉；本身由 tests/xiyou_fabao_rework 核
 	XMagicWeapon.LEVEL_99 = false
-	# 漩涡怪物异化对齐大厅稿（Kyo 11-15 D8，O-468）：二阶就出异化怪（XRift.stage() 恒为 2），比原版翻译时关掉，由 tests/xiyou_rift_alien 核
-	XRiftAlien.ALIGN_LOBBY = false
+	# 原版对照：这里关掉漩涡怪物异化，由 tests/xiyou_rift_alien 核
+	XRiftAlien.ENABLED = false  # 漩涡异化会随机改守层者等的数值和名字；只关 ALIGN_LOBBY 只是换旧阶段表、照样异化（T859）
 	XLotteryRework.EV_NOT_POSITIVE = false
 	XFabaoFeed.NO_PILLS = false
 	# 大厅全图鉴 NPC 只留怪物图鉴（Kyo 11-12，O-354）：比原版翻译时照原版整页，由 tests/xiyou_lobby_debug_npc 单独量

@@ -339,6 +339,8 @@ static func xparam_cap_table() -> Dictionary:
 
 ## 敌人所在层：守层者按敌群定层（鸿钧 34）；骑士、援军、七印里副本、七首之龙 0；别的敌人取楼层缩放时记下的层，再不行取当前地图的层
 static func enemy_floor(e) -> int:
+	if e is XEnemy and e.spar_floor > 0:  # T880 切磋里的马老师照这一层守层者
+		return e.spar_floor
 	var f := XGuardianRework.params_floor(e)
 	if f > 0 or not e.horseman.is_empty():
 		return f

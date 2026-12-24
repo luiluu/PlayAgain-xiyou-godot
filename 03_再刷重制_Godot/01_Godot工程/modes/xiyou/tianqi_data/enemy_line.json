@@ -106,6 +106,75 @@
       "4": 150
     }
   },
+  "floor_by": {
+    "_note": "这场按哪一层算（D505、D506、D509，Kyo 2026-12-23）。生成器和 03_转换工具/启封调怪 共用这一份。先后：excluded 只挂标记 → 七印 seals（七印书卷借规则的不算）→ 守层者认敌群 → 心魔 → troops → 角色挑战 breaks → 神兵试炼 trial_troops → 骑士线剧情战 presets → maps → 地图名里的层 → 都没有才用修行进度层。maps 是定稿（D509，Kyo 点了「按这张表」）；城隍庙只有主席，主席由 troops 固定 16，地图这条也写 16，免得以后加怪读错。presets 只写要和地图分开的：死亡线两场借勇者之塔的图，层照 death_line.json「开场在 5 层左右打」；另三条线照地图。",
+    "maps": {
+      "67": {"floor": 30, "name": "牛马关"},
+      "69": {"floor": 21, "name": "天之上"},
+      "75": {"floor": 17, "name": "食人魔防线"},
+      "76": {"floor": 17, "name": "厄运要塞"},
+      "78": {"floor": 21, "name": "厄运城堡"},
+      "79": {"floor": 17, "name": "厄运监狱"},
+      "80": {"floor": 17, "name": "厄运王座"},
+      "82": {"floor": 16, "name": "勇者之塔:一层"},
+      "83": {"floor": 16, "name": "勇者之塔:二层"},
+      "84": {"floor": 16, "name": "勇者之塔:三层"},
+      "85": {"floor": 16, "name": "勇者之塔:王座"},
+      "86": {"floor": 17, "name": "王后闺房"},
+      "87": {"floor": 31, "name": "毒蛇沼泽"},
+      "92": {"floor": 29, "name": "洛水河畔"},
+      "93": {"floor": 25, "name": "猴山"},
+      "94": {"floor": 25, "name": "猛虎岭"},
+      "105": {"floor": 21, "name": "鹿吴山"},
+      "106": {"floor": 14, "name": "演武遗迹"},
+      "107": {"floor": 21, "name": "深渊:魔王之渊"},
+      "109": {"floor": 21, "name": "贪婪宫殿"},
+      "110": {"floor": 21, "name": "深渊:蚀之深渊"},
+      "113": {"floor": 21, "name": "深渊:蚀之魔渊"},
+      "114": {"floor": 25, "name": "混沌避难所"},
+      "115": {"floor": 21, "name": "火焰之河"},
+      "138": {"floor": 23, "name": "牛马之森"},
+      "140": {"floor": 24, "name": "战场外围"},
+      "149": {"floor": 11, "name": "无尽矿洞"},
+      "179": {"floor": 24, "name": "战场中心"},
+      "186": {"floor": 30, "name": "神魔战场"},
+      "189": {"floor": 16, "name": "城隍庙"},
+      "196": {"floor": 17, "name": "青训部"},
+      "198": {"floor": 17, "name": "工会主席"},
+      "199": {"floor": 17, "name": "财务部"},
+      "200": {"floor": 17, "name": "行政部"},
+      "201": {"floor": 17, "name": "销售部"},
+      "202": {"floor": 17, "name": "技术部"},
+      "203": {"floor": 17, "name": "宣传部"}
+    },
+    "troops": {
+      "661": {"floor": 16, "tier": "boss", "ref": "D506", "name": "副本协会主席，不随图变"},
+      "668": {"floor": 16, "tier": "boss", "ref": "D506", "name": "虚脱的主席"}
+    },
+    "presets": {
+      "death": {
+        "omen": {"floor": 5, "name": "一层，敌群 291"},
+        "spread": {"floor": 5, "name": "三层，敌群 294"}
+      }
+    },
+    "excluded": {
+      "troops": [662, 663, 664, 665, 666],
+      "ref": "D506",
+      "reason": "马老师改成 10 回合切磋（T880），不铺数"
+    },
+    "seals": {"bai": 31, "hong": 31, "hei": 32, "hui": 33, "xun": 34, "zhen": 35, "mo": 36},
+    "level_floor": [[1, 10], [5, 15], [6, 20], [8, 25], [10, 30], [12, 33], [13, 35], [14, 38], [15, 40], [16, 43], [17, 45], [18, 48], [19, 50], [21, 55], [23, 60], [25, 65], [29, 75], [34, 80], [36, 81]],
+    "breaks": {
+      "823": {"actor": 99, "levels": [45], "tier": "boss"},
+      "824": {"actor": 99, "levels": [60, 75], "tier": "boss"},
+      "825": {"actor": 99, "levels": [80], "tier": "boss"},
+      "902": {"actor": 87, "levels": [45], "tier": "boss"},
+      "901": {"actor": 86, "levels": [45], "tier": "boss"},
+      "2028": {"actor": 154, "levels": [50], "tier": "boss"},
+      "1999": {"actor": 0, "levels": [35], "tier": "boss"}
+    },
+    "trial_troops": {"troops": [903, 904, 905, 906, 907, 908, 909, 2005, 2006, 2007, 2008, 2009], "tier": "guardian", "floor": "progress"}
+  },
   "tiers": {
     "minion": {
       "no": 1,
@@ -332,7 +401,6 @@
     "xmin_pct": 1,
     "x_err_pct": 1,
     "x_hi_cap": 2147483648,
-    "burst_iter_max": 3,
     "pass_floor_pct": 5,
     "group_pct": 60
   },
@@ -480,6 +548,165 @@
       },
       "current_hp_max": 50,
       "current_hp_nonlethal": true
+    },
+    "traj_rows": {
+      "_note": "【T879】覆盖表（skill_overrides.json）里还待判或没有的招，生成器先按编译后的序列照实拆出来算轨迹，只给影子用，不替 T609 定档；覆盖表定了之后以覆盖表为准，这里的行自动不用。hp：直伤之外序列里另按最大生命%扣的血，照 4.4 按本档封顶。",
+      "rows": {
+        "765": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "mat",
+          "target": {
+            "scope": 2,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "全体魔法直伤一段，半血以下才放；按小招。原招还按造成伤害的 1000% 吸血，照 D299 另算"
+        },
+        "3802": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 2,
+            "mode": "override",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "序列里「action effect: actors」打我方全体一段，照 3801（D438）的先例按全体；无条件常用，按小招"
+        },
+        "4179": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "mat",
+          "target": {
+            "scope": 2,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 5
+          },
+          "basis": "全体，每人连挨五段；这只唯一的伤害招，无条件，按小招。另有石化 1 回合没折"
+        },
+        "8079": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "mat",
+          "target": {
+            "scope": 2,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 2
+          },
+          "hp": {
+            "basis": "target_max_hp",
+            "rate_pct": 10,
+            "scope": 2
+          },
+          "basis": "全体两段常数伤害，改乘魔攻、按小招；另按最大生命扣血每招全队只扣一次 10%（2026-12-23 定；现行序列是每打一个目标扣一次，四个合计 40%，落地时要改序列）"
+        },
+        "8080": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 4,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": true
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "hp": {
+            "basis": "target_max_hp",
+            "rate_pct": 10,
+            "scope": 2
+          },
+          "basis": "随机两人各一段；另按最大生命扣血每招全队只扣一次 10%（2026-12-23 定；现行序列是每打一个目标扣一次，合计 20%，落地时要改序列）"
+        },
+        "8081": {
+          "kind": "direct",
+          "role": "major",
+          "power_pct": 250,
+          "stat": "mat",
+          "target": {
+            "scope": 1,
+            "mode": "original",
+            "group_pct": 100,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "单体一段，每 3 回合一次，按大招；另扣的 9999 点固定血照 4.4 清零"
+        },
+        "10447": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 1,
+            "mode": "original",
+            "group_pct": 100,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "小猫试炼专用爪击，单体一段；按四人参考队算，单挑另折"
+        },
+        "10613": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 5,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": true
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "随机三人各一段，这只唯一的招，按小招；另有三成几率石化没折"
+        },
+        "4439": {
+          "kind": "keep",
+          "basis": "给我方回满血、蓝、怒气，不打人"
+        },
+        "4440": {
+          "kind": "keep",
+          "basis": "给我方回满血、蓝、怒气，不打人"
+        }
+      }
     }
   }
 }
