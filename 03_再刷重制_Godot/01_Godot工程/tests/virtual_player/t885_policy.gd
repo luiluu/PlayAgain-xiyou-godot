@@ -66,6 +66,8 @@ static func pick(lg, a, pol: String, st: Dictionary) -> Array:
 
 
 static func dress(a, on: bool, scene := "") -> void:
+	if soul_fix:
+		fix_soul()  # 启封改写表铺好之后再改，早了会被盖掉
 	var tag := "%d:%s" % [int(a.actor_id), scene]
 	for id in (KITS[int(a.actor_id)].learn as Array) + (EXTRA.get(tag, []) as Array):
 		if not a.skill_ids.has(int(id)):
@@ -94,6 +96,9 @@ static func dress(a, on: bool, scene := "") -> void:
 
 
 ## --fix-soul：晴明原有的失魂、停滞、封禁之术解除时机是 0（写 3 回合、实际整场不掉）；诊断用，只在本进程把它们改成真 3 回合
+static var soul_fix := false
+
+
 static func fix_soul() -> void:
 	for id in [60, 61, 62, 1032, 1033]:
 		XDB.rec("States", id).autoRemovalTiming = 2

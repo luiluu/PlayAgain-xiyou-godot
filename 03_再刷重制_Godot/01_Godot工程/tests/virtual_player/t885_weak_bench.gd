@@ -20,7 +20,7 @@ func _ready() -> void:
 		elif a.begins_with("--tp="):
 			tp_add = int(a.substr(5))
 		elif a == "--fix-soul":
-			P.fix_soul()
+			P.soul_fix = true
 		elif a.begins_with("--set="):
 			P.apply_set(a.substr(6))
 	super()
