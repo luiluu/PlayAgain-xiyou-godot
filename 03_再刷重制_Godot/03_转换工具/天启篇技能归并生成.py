@@ -237,7 +237,7 @@ def build():
     by_actor = defaultdict(list)
     zero = []
     for i, r in sorted(sk.items()):
-        if r.get('actor') is None or r.get('kind') in PASSIVE or r.get('actor_only'):
+        if r.get('actor') is None or r.get('kind') in PASSIVE or r.get('actor_only') or r['actor'] in ex['停用先不收']:
             continue
         if i in maxed0:
             zero.append(i)

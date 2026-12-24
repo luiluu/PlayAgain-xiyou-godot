@@ -78,13 +78,16 @@ func _once_only() -> void:
 	var lg: XBattleLogic = p[2]
 	var e: XEnemy = lg.enemies[0]
 	lg.act(a, XDB.rec("Skills", SKILL), e)
+	for i in [2, 4]:
+		e.add_param(i, a.mhp * 0.04)  # 敌人攻击太小看不出倍率
 	_check("once.cast", a.hp == 1.0 and a.state_ids.has(STATE), a.hp)
 	for hit in [[1, "physical"], [2, "magical"], [0, "certain"]]:
 		var sk := XDB.rec("Skills", 1).duplicate(true)
 		sk.id = 99901
 		sk.hitType = hit[0]
 		sk.successRate = 100
-		sk.damage = {"type": 1, "elementId": 0, "formula": "%d" % int(a.mhp * 0.2), "variance": 0, "critical": false}
+		sk.damage.variance = 0
+		sk.damage.critical = false
 		var lost := []
 		for on in [true, false]:
 			if on and not a.state_ids.has(STATE):
