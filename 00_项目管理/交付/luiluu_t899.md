@@ -66,6 +66,7 @@
 | `XTianqiSkills.item_cri` | 1 处（战斗算暴击） | 多读技能行 `crit_add`，只有 1232 有 |
 | `XTianqiSkills._kill_grow`、`param_rate` | 各 1 处 | 加次数抽成 `_grow_add`；`every` 缺省 1，关羽、张飞、齐格鲁德、白晶晶的数不变 |
 | `XTianqiSkills.end_action` | 1 处 | 多调 `_end_self`，只认新加的五个技能行键 |
+| `XTianqiSkills.reload_table`、新 `XBattler.forget_states` | 只有切开关的测试和工具会调 | 多清三份按状态号记的缓存。原来不清，同一进程里先读旧表再切新表，状态的固定加减还是旧数；正式游戏不中途换表，不受影响 |
 | `XTianqiOldSkills.edit` | 2 处（战斗、地图公共事件） | 只多删 `DROP` 里的命令 |
 
 @@数值@@
@@ -79,9 +80,10 @@
 - T896：天虎令那边也可能动 7485、1342，合并时对一下。
 - T878：954、955 和 1016 归它，本单没碰。
 
-## 顺手改的三条老测试
+## 顺手改的四条老测试
 
 - `xiyou_t530_ledger_core`：借用 115 大海庇护当「固定减伤」样本，115 改成百分比减伤后没了，改成按生效的备注挑样本。
+- `xiyou_t584_add_clamp`：拿旧燃血（生命上限 ×0.01）验「加状态后夹住生命」，燃血改了设计，测试里关掉 `TUNE_T899` 继续用旧燃血验。
 - `xiyou_tianqi_t570`：异常状态 74 → 75，多的是 2720 燃血。
 - `xiyou_tianqi_card_cast`：10458、5624 的两条「倍率和实际差」豁免删掉，这两处毛病随本单修好了。
 

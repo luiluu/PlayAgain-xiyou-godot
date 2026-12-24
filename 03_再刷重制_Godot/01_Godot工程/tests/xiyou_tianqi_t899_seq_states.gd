@@ -32,6 +32,9 @@ const ROWS := [
 ## 改后的状态给多少：能力值倍率 {能力号: 倍率}（用挂上、去掉两次读数之比）
 const RATES := {122: {6: 1.05}, 116: {2: 1.05, 3: 1.05, 7: 1.05}, 956: {2: 1.05, 3: 1.05, 4: 1.05, 5: 1.05, 6: 1.05, 7: 1.05}, 76: {6: 1.04}, 1342: {2: 1.05, 6: 1.05}, 2031: {2: 0.95, 3: 0.95, 4: 0.95, 5: 0.95, 6: 0.95, 7: 0.95}, 2720: {0: 1.0, 2: 1.0, 3: 1.0}}
 
+## 一场跑完要六分多钟，拆三场：1 改前逐招（本场景）、2 改后逐招（_2）、3 其余（_3）
+@export var part := 1
+
 ## 写着几回合、实际整场不掉的（原版解除时机 0，改写行只写了回合数）：{状态: 回合}。BOOKS 在通用书表里，不归开关管
 const TICKS := {125: 3, 500: 3, 535: 3, 536: 3, 61: 3, 62: 3, 1032: 3, 1033: 3, 60: 3, 942: 2, 196: 3, 859: 3, 860: 3, 1158: 2, 1172: 2, 602: 3, 10803: 3, 10804: 3, 10805: 3, 137: 1, 138: 1}
 const BOOKS := {1004: 3, 1007: 3, 1241: 2, 1242: 2, 1243: 2, 1244: 2}
@@ -73,22 +76,23 @@ func _run() -> void:
 	XMessageBox.auto = true
 	var kit := Kit.new("xiyou_tianqi_t899_seq_states")
 	seed(20261224)
-	for on in [false, true]:
-		_switch(on)
+	if part < 3:
+		_switch(part == 2)
 		for r in ROWS:
-			_row(r, on)
+			_row(r, part == 2)
 	_switch(true)
-	_rates()
-	_numbers()
-	_ticks()
-	await _events()
-	_cards()
+	if part == 3:
+		_rates()
+		_numbers()
+		_ticks()
+		await _events()
+		_cards()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
 			print("FAIL ", r.name, " ", JSON.stringify(r.detail))
-	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_tianqi_t899_seq_states", "passed": passed, "total": results.size()}))
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_tianqi_t899_seq_states", "part": part, "passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
 
 
