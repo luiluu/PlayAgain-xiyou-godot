@@ -525,6 +525,16 @@ static func is_refined(item) -> bool:
 	return int(item.get("meta", {}).get("req_level", 0)) >= int(r.level) and int(XDB.rec("Weapons", int(item.base)).get("meta", {}).get("req_level", 0)) < int(r.level)
 
 
+## 精铸后面板主涨哪一项（2＝物攻，4＝魔攻，-1＝照原表）：变招实际吃的那一种（refine.main.<武器号>）。原表是照物攻、魔攻哪列高分的，
+## 红丸只写了物攻、变招却吃魔攻，至臻霸王丸两列一样、变招只吃物攻。REFINE_MAIN＝false 退回照原表
+static var REFINE_MAIN := true
+static func refine_main(item) -> int:
+	if not REFINE_MAIN or not (item is Dictionary) or str(item.get("kind", "")) != "weapon":
+		return -1
+	var m := str(refine_price().get("main", {}).get(str(int(item.get("base", 0))), ""))
+	return -1 if m == "" or not is_refined(item) else (4 if m == "mat" else 2)
+
+
 ## 星级仓库：精铸过的旧兵西游档不列、不能取（名字、等级、词条在那边都不对），原物留在仓库；启封档之间照常互通
 static func star_refined_blocked(s: XState, item) -> bool:
 	return is_refined(item) and not (s != null and XTianqi.active(s))

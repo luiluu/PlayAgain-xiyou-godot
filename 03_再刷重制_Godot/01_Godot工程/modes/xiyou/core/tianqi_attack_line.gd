@@ -357,23 +357,16 @@ static func over_mult(lv: int) -> float:
 
 
 ## 这一招这个等级打几倍（1＝0 级）。换普攻的秘籍、装备：单下系数＝书上的和本人系数里低的那个，不再乘等级，10 级以上照乘。
-## 破晓和别人的全体普攻，涨的那部分只按 aoe_pct 算
+## 破晓、打全体的、打几个随机目标的（范围 2、4、5、6，不管是本人自带、装备、秘籍还是变招），涨的那部分只按 aoe_pct 算（成长线 4.2）；随机一个目标的（范围 3）算单体
 static func level_mult(a, item: Dictionary, lv: int) -> float:
 	var c := level_coef(a)
 	var over := over_mult(lv)
-	var id := int(item.get("id", 0))
 	var dawned: bool = item.has("_t863_dawn") or bool(item.get("_rw_draw_sword", false))
-	var e := {} if dawned else _replace_row(id)
+	var part := float(_lv().aoe_pct) / 100.0 if dawned or int(item.get("scope", 1)) in [2, 4, 5, 6] else 1.0
+	var e := {} if dawned else _replace_row(int(item.get("id", 0)))
 	if not e.is_empty() and e.has("base_pct") and _replace_applies(a, e):
-		return minf(1.0, c / (float(e.base_pct) / 100.0)) * over
-	var m := (1.0 + (c - 1.0) * float(mini(lv, FULL_LEVEL)) / float(FULL_LEVEL)) * over
-	if dawned or int(item.get("scope", 1)) == 2 and not _own_attack(id):
-		m = 1.0 + (m - 1.0) * float(_lv().aoe_pct) / 100.0
-	return m
-
-
-static func _own_attack(id: int) -> bool:
-	return _d().get("replace", {}).get("exempt", {}).get("名单里本人的招，按 actors 那行打折", []).any(func(x): return int(x) == id)
+		return minf(1.0, c / (float(e.base_pct) / 100.0)) * (1.0 + (over - 1.0) * part)
+	return 1.0 + ((1.0 + (c - 1.0) * float(mini(lv, FULL_LEVEL)) / float(FULL_LEVEL)) * over - 1.0) * part
 
 
 ## 这一下吃不吃普攻等级：主动普攻、再动多出来的普攻、估伤和面板吃；原生反击只有 counter_level 的人（战马哥）吃；

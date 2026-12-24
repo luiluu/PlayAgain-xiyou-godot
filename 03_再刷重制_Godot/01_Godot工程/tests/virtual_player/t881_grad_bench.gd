@@ -25,9 +25,11 @@ func _ready() -> void:
 			aid = int(x.substr(5))
 		elif x.begins_with("--weapon="):
 			weapon = int(x.substr(9))
-		elif x.begins_with("--case="):  # 角色_武器，给 云端量数.py 的 --each 用
+		elif x.begins_with("--case="):  # 角色_武器[_木桩数]，给 云端量数.py 的 --each 用
 			aid = int(x.substr(7).get_slice("_", 0))
 			weapon = int(x.substr(7).get_slice("_", 1))
+			if x.count("_") > 1:
+				foe_n = int(x.get_slice("_", 2))
 		elif x.begins_with("--foes="):
 			foe_n = int(x.substr(7))
 		elif x.begins_with("--seed="):

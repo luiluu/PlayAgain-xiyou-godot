@@ -74,7 +74,7 @@ func _low() -> void:
 			var v := L.level_mult(a, {"id": p[0], "scope": 1}, q[0])
 			_check("low.%d.%d" % [p[0], q[0]], is_equal_approx(v, float(p[1]) * float(q[1])), v)
 	for id in [2802, 2806]:
-		_check("low.%d_as_plain" % id, is_equal_approx(L.level_mult(a, {"id": id, "scope": 3}, 10), 1.45))
+		_check("low.%d_as_plain" % id, is_equal_approx(L.level_mult(a, {"id": id, "scope": 1}, 10), 1.45))  # 不和书取低；真放时是随机多目标，见 aoe
 	_check("low.lvbu_own_book", is_equal_approx(L.level_mult(_actor(6), {"id": 3521, "scope": 1}, 10), 1.45))
 	_check("low.lvbu_other_book", is_equal_approx(L.level_mult(_actor(6), {"id": 3930, "scope": 1}, 10), 1.45 / 3.0))
 	_check("low.blood_set_unworn", is_equal_approx(L.level_mult(a, {"id": 995, "scope": 1}, 10), 1.45))
@@ -83,8 +83,11 @@ func _low() -> void:
 func _aoe() -> void:
 	var a := _actor(162)
 	_check("aoe.dawn_half", is_equal_approx(L.level_mult(a, {"id": 1, "scope": 2, "_rw_draw_sword": true}, 10), 1.225))
-	_check("aoe.own_group_found", L._own_attack(3222) and L._own_attack(1199) and not L._own_attack(636))
-	_check("aoe.others_half", is_equal_approx(L.level_mult(a, {"id": 554, "scope": 2}, 10), 1.225) and is_equal_approx(L.level_mult(a, {"id": 3222, "scope": 2}, 10), 1.45))
+	for sc in [2, 4, 5, 6]:  # 打全体、打几个随机目标：别人的、本人自带的、变招都只吃一半
+		for id in [554, 598, 1199, 2802, 2806]:
+			_check("aoe.half.%d.%d" % [id, sc], is_equal_approx(L.level_mult(a, {"id": id, "scope": sc}, 10), 1.225) and is_equal_approx(L.level_mult(a, {"id": id, "scope": sc}, 13), 1.0 + (1.45 * 1.23 - 1.0) * 0.5) and L.level_mult(a, {"id": id, "scope": sc}, 0) == 1.0)
+	_check("aoe.single_full", [1, 3].all(func(sc): return is_equal_approx(L.level_mult(a, {"id": 10718, "scope": sc}, 10), 1.45)))  # 随机一个目标的算单体
+	_check("aoe.book_half", is_equal_approx(L.level_mult(a, {"id": 3930, "scope": 5}, 10), 1.45 / 3.0) and is_equal_approx(L.level_mult(a, {"id": 3930, "scope": 5}, 13), 1.45 / 3.0 * 1.115))
 	_check("aoe.dawn_over_book", is_equal_approx(L.level_mult(a, {"id": 3930, "scope": 2, "_rw_draw_sword": true, "_t863_dawn": true}, 10), 1.225))
 
 
@@ -243,8 +246,30 @@ func _cards() -> void:
 		var res := B.refine(s, w)
 		var now := XTianqiGear.effective_params(XTianqiSkills.gear_view(w))
 		_check("cards.refine.%d" % wid, res.has("ok") and maxf(now[2], now[4]) > before and str(w.name).contains("精铸·"), [res.get("error"), before, now])
+	# 精铸后主涨变招吃的那种攻击：红丸全给魔攻，至臻霸王丸全给物攻，和同等级品质的霸王丸物攻一样高；没精铸的、关了开关的照原表
+	var made := {}
+	for wid in [1504, 1505, 1508, 1614, 1887]:
+		var w := XGear.create("weapon", wid, s)
+		s.register_gear(w)
+		var raw := XTianqiGear.effective_params(w).duplicate()
+		B.REFINE_MAIN = false
+		XTianqiGear.clear_effective_cache()
+		_check("main.raw_same.%d" % wid, raw == XTianqiGear.effective_params(w))
+		s.gear.append(w)
+		s.gain_item(2530, 999)
+		s.gain_item(3411, 99)
+		_check("main.refine.%d" % wid, B.refine(s, w).has("ok"))
+		XTianqiGear.clear_effective_cache()
+		var old := XTianqiGear.effective_params(w).duplicate()
+		B.REFINE_MAIN = true
+		XTianqiGear.clear_effective_cache()
+		made[wid] = [old, XTianqiGear.effective_params(w).duplicate()]
+	_check("main.hongwan_mat", made[1508][1][4] == made[1508][0][2] and made[1508][1][2] == 0.0, made[1508])
+	_check("main.zhizhen_atk", made[1887][1][2] > made[1887][0][2] * 1.9 and made[1887][1][4] == 0.0 and made[1887][0][2] == made[1887][0][4], made[1887])
+	_check("main.others_same", [1504, 1505, 1614].all(func(x): return made[x][0] == made[x][1]), made)
+	_check("main.rest_same", [1508, 1887].all(func(x): return [0, 1, 3, 5, 6, 7].all(func(i): return made[x][0][i] == made[x][1][i])))
 	var price := func(wid): return B.refine_cost(XGear.create("weapon", wid, s)).items.map(func(x): return int(x.count))
-	_check("cards.price", price.call(1505) == [70, 6] and price.call(1504) == [70, 6] and price.call(1748) == [70, 6] and price.call(1887) == [50, 4] and price.call(1508) == [35, 3] and price.call(1614) == [35, 3], [1505, 1504, 1748, 1887, 1508, 1614].map(price))
+	_check("cards.price", price.call(1505) == [70, 6] and price.call(1504) == [70, 6] and price.call(1748) == [70, 6] and price.call(1887) == [70, 6] and price.call(1508) == [70, 6] and price.call(1614) == [35, 3], [1505, 1504, 1748, 1887, 1508, 1614].map(price))
 	_check("cards.bow_not_yet", not B.refinable(XGear.create("weapon", 1123, s)))
 
 
