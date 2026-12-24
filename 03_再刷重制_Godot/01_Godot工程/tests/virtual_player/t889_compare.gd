@@ -4,12 +4,13 @@ extends "res://tests/virtual_player/baseline_dps.gd"
 ##   main＝没有 T870 折算的旧公式；fold＝1223c（旧公式＋T870）；res＝只换公式（D508）；kinds＝再加结算归类（D511）
 ## 每格 [每回合合计, 每回合挨打, 打了几回合, 是不是重打的]：血放大后「按目标生命百分比」的伤害也跟着放大，
 ## 所以数大得不对时改用真实血量重打一遍：首领不倒，每次行动、每回合结束后补满，百分比那份就是真实的数
-## 参数：--trace 打印每次行动（查单个人用）；--actors=号,号 --floors=1,10,20,28,31 --seeds=1-10（或 --seed=N 只跑一个）--turns=6 --cfg=main,fold,res,kinds --out=<json>
+## 参数：--trace 打印每次行动（查单个人用）；--events 跑敌群事件（默认不跑）；--ban=防具号 不穿这件、换次好的；--troop=N 换敌群；--actors=号,号 --floors=1,10,20,28,31 --seeds=1-10（或 --seed=N 只跑一个）--turns=6 --cfg=main,fold,res,kinds --out=<json>
 ## 不是专项，单独跑带 --audio-driver Dummy。
 
 var _actors: Array = []
 var _seeds: Array = [1]
 var _trace := false
+var _events := false
 var _cfgs: Array = ["main", "fold", "res", "kinds"]
 
 
@@ -22,6 +23,10 @@ func _ready() -> void:
 			_seeds = range(int(p[0]), int(p[p.size() - 1]) + 1)
 		elif x.begins_with("--seed="):
 			_seeds = [int(x.substr(7))]
+		elif x == "--events":
+			_events = true   # 跑敌群事件：守层者开场给自己挂「轮回困难」（每段附加一份攻击和魔攻）等
+		elif x.begins_with("--ban="):
+			CT.BAN = Array(x.substr(6).split(",")).map(func(v): return int(v))
 		elif x == "--trace":
 			_trace = true
 		elif x.begins_with("--cfg="):
@@ -73,6 +78,8 @@ func _play(id: int, f: int, gear: Dictionary, sd: int, mult: float) -> Array:
 	var logic := XBattleLogic.new()
 	logic.setup(_troop_for(s, f), s, XBattleRandom.create(XRandomStream.hex64(sd * 104729 + id * 31 + f)))
 	logic.auto = true
+	if _events:
+		_drain(logic, logic.troop_events())
 	var a = logic.actors[0]
 	var out := 0.0
 	var n := 0
