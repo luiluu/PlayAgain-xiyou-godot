@@ -2049,6 +2049,21 @@ def permanent_timed_rules(rework: dict, books: dict, db_states) -> list:
     return bad
 
 
+def turns_tick_rules(rework: dict, books: dict, db_states: list) -> list:
+    """T899：改写行写了 turns（99 回合以上当整场），解除时机却是 0：引擎不倒数，几回合都等于整场。没有原版库时只查行里写了 auto 0 的。"""
+    base = {int(x['id']): x for x in (db_states or []) if isinstance(x, dict) and x.get('id')}
+    bad = []
+    for name, table in (('skill_rework', rework), ('general_books', books)):
+        for sid, sp in table.get('states', {}).items():
+            if not str(sid).isdigit() or not isinstance(sp, dict) or int(sp.get('turns', 99)) >= 99:
+                continue
+            frm = (table.get('new_states', {}).get(str(sid)) or {}).get('from', sid)
+            rec = base.get(int(frm))
+            if int(sp.get('auto', (rec.get('autoRemovalTiming') or 0) if rec else (2 if not base else 0)) or 0) == 0:
+                bad.append('%s states/%s「%s」写了 %s 回合，解除时机却是 0，整场不掉：加 "auto": 2（回合末）或 1（行动后）；有意整场的删掉 turns，卡面写「本场」' % (name, sid, sp.get('name', ''), sp['turns']))
+    return bad
+
+
 def check_permanent_timed(_args) -> bool:
     try:
         path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json'
@@ -2097,6 +2112,16 @@ def seq_phase_rules(table: dict, db_skills=None) -> list:
                 elif o.get('op') == 'replace_cmd':
                     has.add(str(o.get('to') or ''))
     return bad
+
+
+def check_turns_tick(_args) -> bool:
+    try:
+        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json'
+        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+        bad = turns_tick_rules(apply_skill_tune(_read_table('skill_rework.json')), _read_table('general_books.json'), db)
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json＋general_books.json', '写了回合数的状态会倒数（T899）', bad)
 
 
 def check_seq_phase(_args) -> bool:
@@ -7539,6 +7564,7 @@ CHECKS = [
     ('permanent_timed', check_permanent_timed),
     ('seq_phase', check_seq_phase),
     ('seq_states', check_seq_states),
+    ('turns_tick', check_turns_tick),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('elements_table', check_elements_table),
