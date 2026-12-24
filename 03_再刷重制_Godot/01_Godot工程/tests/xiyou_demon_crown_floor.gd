@@ -234,19 +234,24 @@ func _e2e() -> void:
 	var lg := _real(s, 158, 0, func(): XTianqiHorsemen.prepare("war", s))
 	lg.end_battle(0)
 	_check("e2e_meta_cleared_after_end", not G.crown_floor_ok(s, lg), XTianqiGrowth.facts(s, lg))
-	# SL：存开战前档 → 低层赢（不涨、结算）→ 读回同一遭遇序号再打同一场：不涨、不重掷，账本那一行不变
+	# T901：启封档不写外部账本，成长与序号随本档保存；低层赢不涨、读回同档序号复原，改打高层正常涨层；Map162 掉落按确定性随机流读档同结果
+	_check("e2e_tq_no_external_ledger", XDemonCrown.record(s) == null and not FileAccess.file_exists(XDemonCrown.path()))
 	_check("e2e_sl_save", kit.save())
 	var seq := int(s.flags.get(XDemonCrown.SEQ_FLAG, 0))
-	var key := "b:%d" % seq
 	_real_fight("sl_first", low, 1, false)
-	var row1: Dictionary = _rows(s).get(key, {}).duplicate(true)
 	s = kit.reload()
 	_check("e2e_sl_reload_seq", s != null and int(s.flags.get(XDemonCrown.SEQ_FLAG, 0)) == seq)
 	_real_fight("sl_again", low, 1, false)
-	_check("e2e_sl_row_same", bool(row1.get("settled", false)) and _rows(s).get(key, {}) == row1, [row1, _rows(s).get(key)])
-	# 读回再改打高层同一序号：账本那一行已结过，不涨（老规矩，防 SL 换场刷成长）
 	s = kit.reload()
-	_real_fight("sl_hi_same_ordinal", hi, 1, false, null, "", true)  # 层数够，但这一序号已结过
+	_real_fight("sl_hi_same_ordinal", hi, 1, true, null, "", true)  # T901：启封本档记成长，读回战前档改打高层正常涨层
+	# 同档读档重打同一场 Map162 合格深渊：确定性掉落掷点完全一致
+	s = kit.reload()
+	s.map_id = 162
+	var r1 := XDemonCrown.tq_drop_roll(s, seq, 539)
+	s = kit.reload()
+	s.map_id = 162
+	var r2 := XDemonCrown.tq_drop_roll(s, seq, 539)
+	_check("e2e_sl_drop_roll_same", absf(r1 - r2) < 1e-12, [r1, r2])
 
 
 func _xiyou() -> void:

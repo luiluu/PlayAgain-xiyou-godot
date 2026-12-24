@@ -622,7 +622,7 @@ static func user_effect(logic, u, skill: Dictionary, t) -> void:
 		if XShieldLedger.amount(t, "tusu.jintang") > before:
 			_act.successful = true
 	if key == "body.guard" and is_tusu(u):
-		XShieldLedger.grant(t, "tusu.body", floorf(u.mhp * 0.2) if _tq() else shield_amount(u, t) * BODY_GUARD_RATE, BODY_GUARD_TURNS, ACTOR)  # 天启篇：屠苏生命上限 20%
+		XShieldLedger.grant(t, "tusu.body", floorf(u.mhp * 0.2 * XTianqiSkillPeak.shield_mult(u, int(skill.id))) if _tq() else shield_amount(u, t) * BODY_GUARD_RATE, BODY_GUARD_TURNS + XTianqiSkillPeak.shield_turns(u, int(skill.id)), ACTOR)  # 天启篇：屠苏生命上限 20%
 	if key == "arm.huzhen":
 		logic._state_add(t, state_id("huzhen"))
 		if owner_actor() != null and _guard == null:

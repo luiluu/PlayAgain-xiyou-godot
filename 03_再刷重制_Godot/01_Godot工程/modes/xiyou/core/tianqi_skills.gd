@@ -360,6 +360,11 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		# 原来只有 split_effects 乘 n，2058 删条件块后没减，核查 R2 P3）。口径同转换器 yep_action_effects：大小写不分、条件里的都算
 		if r.has("yepEffects"):
 			r.yepEffects = maxi(1, int(r.yepEffects) + _seq_effect_count(r.yepSeq) - before)
+	# T878：开头、收尾几段各用自己的键改（seq 只动 whole、target，原版在 setup 段挂的状态要写 setup_seq 才删得掉；名字同 general_books.json）。
+	# 这几段不算段数，不重算 yepEffects
+	for ph in ["setup", "follow", "finish"]:
+		if sp.has(ph + "_seq") and r.get("yepSeq") is Dictionary and r.yepSeq.get(ph) is Array:
+			r.yepSeq[ph] = _seq_edit(r.yepSeq[ph], sp[ph + "_seq"])
 	for k in sp.get("fields", {}):  # 记录上的其他字段直接改（奈叶自定义魔法消耗 mpCostCurrentRate／postDamageCostRepeat 关掉）
 		r[k] = sp.fields[k]
 	if sp.has("repeats"):
@@ -1934,7 +1939,8 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 				if not pd.has(t):
 					pd.append(t)
 					f.pick_done = pd
-					logic.sequence_add_state(t, int(pk.foe))
+					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})):  # T891：看该系抗性
+						logic.sequence_add_state(t, int(pk.foe))
 			if pk.has("self") and not bool(f.get("pick_self_done", false)):
 				f.pick_self_done = true
 				logic.sequence_add_state(u, int(pk.self))
@@ -2055,9 +2061,10 @@ static func after_formula(a, b, item: Dictionary) -> void:
 	if sh.is_empty() or a == null:
 		return
 	var t = a if bool(sh.get("self", false)) or b == null else b
-	var base_sh := floorf(float(a.mhp) * float(sh.get("pct", 0.0)))
+	var pct := float(sh.get("pct", 0.0)) * XTianqiSkillPeak.shield_mult(a, int(item.id))  # T887：护盾招 11 级起盾量随等级
+	var base_sh := floorf(float(a.mhp) * pct)
 	var mult := XTianqiRunewords.battle_shield_mult(a)  # T720：2K 护盾量实战接线（技能卡重构护盾，受 WIRE_DEBUFF_SHIELD／STANDALONE／XTianqi.active 守卫；西游档恒 1.0）
-	var final_sh := floorf(float(a.mhp) * float(sh.get("pct", 0.0)) * mult) if mult != 1.0 else base_sh
+	var final_sh := floorf(float(a.mhp) * pct * mult) if mult != 1.0 else base_sh
 	if mult != 1.0:
 		XTianqiRunewords.record_shield_wire(base_sh, final_sh)
 	XTianqiRunewordSigs.set_shield_caster(a)  # T680 R1（P2-1）：2M 坚不可摧给盾来源追踪

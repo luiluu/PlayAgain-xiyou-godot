@@ -57,6 +57,12 @@ const UNKNOWN := {141: {"troops": [577, 578, 579, 580, 581, 582], "immortal": [1
 	223: {"troops": [647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659], "immortal": [184], "unpaired": true}}
 const STORAGE_TEXT := "云裳订单记录不可用，制作/进阶及天丝奖励暂停"
 
+## T903（仅启封／天启篇）：true＝启封档的云裳订单、流水、进阶、碎片消耗、天衣归属与已领记录全部存在本档
+## flags.tianqi.yunshang，完全不读写外部账本 yunshang_orders_v1；备份／复制文件互不串档，外部账本损坏不影响启封。
+## false＝退回改前（启封档照旧走外部账本）。西游档行为恒不受此开关影响。
+static var TIANQI_LOCAL := true
+const TQ_SECTION := "yunshang"
+
 ## 测试改路径；空则跟 XSave.dir()
 static var path_override := ""
 static var _loaded_path := "<unloaded>"
@@ -148,9 +154,56 @@ static func _new_profile(s: XState) -> Dictionary:
 	return {"journal": [], "order": null, "clears": 0, "stage": XAdvance.rank(s, XYunshang.ACTOR) if o_profile_stage else 0, "recruited": false}
 
 
-## profile()：本档那一条；没有编号就新建（旧档按读档身份对上）。编号在、账本里没有＝记录缺失，返回 null
+static func _tq_local(s: XState) -> bool:
+	return TIANQI_LOCAL and s != null and XTianqi.active(s)
+
+
+## XTianqiSave._fill 回调：补齐 flags.tianqi.yunshang 本档订单账本默认键
+static func fill_tq_section(s: XState, d: Dictionary) -> void:
+	if not d.get("journal") is Array:
+		d["journal"] = []
+	if not d.has("order"):
+		d["order"] = null
+	if not d.has("clears"):
+		d["clears"] = 0
+	if not d.has("bonusClears"):
+		d["bonusClears"] = 0
+	if not d.has("stage"):
+		d["stage"] = XAdvance.rank(s, XYunshang.ACTOR) if (o_profile_stage and s != null) else 0
+	if not d.has("recruited"):
+		d["recruited"] = false
+	if not d.has("seq"):
+		d["seq"] = (d["journal"] as Array).size()
+	if not d.has("orderSeq"):
+		d["orderSeq"] = 0
+	if not d.get("claimed") is Dictionary:
+		d["claimed"] = {}
+
+
+static func _tq_peek(s: XState) -> Dictionary:
+	var sec = XTianqiSave.peek(s, TQ_SECTION)
+	return sec if sec is Dictionary else {}
+
+
+static func _tq_profile(s: XState) -> Dictionary:
+	var sec: Dictionary = XTianqiSave.section(s, TQ_SECTION)
+	fill_tq_section(s, sec)
+	return sec
+
+
+static func _has_order_context(s: XState) -> bool:
+	if _tq_local(s):
+		var sec := _tq_peek(s)
+		return not sec.is_empty() and sec.get("order") != null
+	return str(s.flags.get(PROFILE_FLAG, "")) != ""
+
+
+## profile()：本档那一条；启封本地模式直接返回本档 flags.tianqi.yunshang，绝不读写外部账本。
+## 西游档没有编号就新建（旧档按读档身份对上），编号在、账本里没有＝记录缺失，返回 null。
 static func profile(s: XState):
 	_for(s)
+	if _tq_local(s):
+		return _tq_profile(s)
 	var l = load_ledger()
 	if l == null:
 		return null
@@ -173,7 +226,7 @@ static func profile(s: XState):
 	return _ledger.profiles[id]
 
 
-## 存档里的数读回是浮点：按 _yunUid 找身上与背包里的天衣
+## 存档里的数读回是浮点：按 _yunUid 找身上与背包里的天衣（启封本地模式同时检查方桌仓库，防存仓后重发）
 static func find_uid(s: XState, uid: String) -> Dictionary:
 	if uid == "":
 		return {}
@@ -184,6 +237,16 @@ static func find_uid(s: XState, uid: String) -> Dictionary:
 		for e in a.raw_equip_list():
 			if str(e.get("_yunUid", "")) == uid:
 				return e
+	if _tq_local(s):
+		for w in s.warehouses.values():
+			if not (w is Dictionary) or not (w.get("items") is Dictionary):
+				continue
+			for cat in XWarehouse.CATEGORIES:
+				var arr = (w.items as Dictionary).get(cat, [])
+				if arr is Array:
+					for e in arr:
+						if e is Dictionary and str(e.get("_yunUid", "")) == uid:
+							return e
 	return {}
 
 
@@ -248,9 +311,16 @@ static func _used_uids(s: XState) -> Dictionary:
 	var used := {}
 	for e in _all_uid_gear(s):
 		used[str(e.get("_yunUid", ""))] = true
-	var pid := str(s.flags.get(PROFILE_FLAG, ""))
-	if pid != "" and _ledger is Dictionary and _ledger.get("profiles") is Dictionary and (_ledger.profiles as Dictionary).has(pid):
-		var p: Dictionary = _ledger.profiles[pid]
+	var p = null
+	if _tq_local(s):
+		var sec := _tq_peek(s)
+		if not sec.is_empty():
+			p = sec
+	else:
+		var pid := str(s.flags.get(PROFILE_FLAG, ""))
+		if pid != "" and _ledger is Dictionary and _ledger.get("profiles") is Dictionary and (_ledger.profiles as Dictionary).has(pid):
+			p = _ledger.profiles[pid]
+	if p is Dictionary:
 		var ord = p.get("order")
 		if ord is Dictionary and ord.get("spec") is Dictionary:
 			var ou := str((ord.spec as Dictionary).get("_yunUid", ""))
@@ -267,6 +337,11 @@ static func _used_uids(s: XState) -> Dictionary:
 					var ru := str(op.get("remove", ""))
 					if ru != "":
 						used[ru] = true
+		var claimed = p.get("claimed", {})
+		if claimed is Dictionary:
+			for cu in claimed.values():
+				if str(cu) != "":
+					used[str(cu)] = true
 	return used
 
 
@@ -434,14 +509,16 @@ static func advance_removes(journal: Array) -> Dictionary:
 	return out
 
 
-## replay：从 _yunSeq 起把日志补到当前存档，再把云裳的进阶次数设成账本的
+## replay：从已重放序号起把日志补到当前存档，再把云裳的进阶次数设成账本的
 static func replay(s: XState) -> bool:
 	var p = profile(s)
 	if p == null:
 		return false
 	var journal: Array = p.journal
 	var consumed := advance_removes(journal)
-	for j in range(int(s.flags.get(SEQ_FLAG, 0)), journal.size()):
+	var is_local := _tq_local(s)
+	var start_seq := int(p.get("seq", 0)) if is_local else int(s.flags.get(SEQ_FLAG, 0))
+	for j in range(start_seq, journal.size()):
 		var op: Dictionary = journal[j]
 		if op.has("delta"):
 			s.gain_item(int(op.item), int(op.delta))
@@ -449,7 +526,14 @@ static func replay(s: XState) -> bool:
 			grant_spec(s, op.grant)
 		if op.has("remove"):
 			remove_uid(s, str(op.remove), str(op.get("instance", "")), int(op.get("baseId", 0)), consumed.has(j), not op.has("src"))
-		s.flags[SEQ_FLAG] = j + 1
+		if is_local:
+			p["seq"] = j + 1
+		else:
+			s.flags[SEQ_FLAG] = j + 1
+	if is_local and not journal.is_empty():
+		# T903 R1（P3-3）：启封已不依赖跨档重放，已结清流水即刻裁掉，避免存档随制作次数无限膨胀
+		journal.clear()
+		p["seq"] = 0
 	if s.actors.has(XYunshang.ACTOR):
 		if int(p.stage) > 0:
 			s.actor_advance[XYunshang.ACTOR] = int(p.stage)
@@ -459,8 +543,12 @@ static func replay(s: XState) -> bool:
 	return true
 
 
-## transaction：复制整份、改本档那条、写盘、重放
+## transaction：启封本地模式直接改本档 flags.tianqi.yunshang 并重放（零外部写盘）；西游档复制整份、改本档那条、写盘、重放
 static func transaction(s: XState, fn: Callable) -> bool:
+	if _tq_local(s):
+		var p_local := _tq_profile(s)
+		fn.call(p_local)
+		return replay(s)
 	if profile(s) == null:
 		return false
 	var n: Dictionary = _ledger.duplicate(true)
@@ -471,6 +559,9 @@ static func transaction(s: XState, fn: Callable) -> bool:
 ## optionalJournal：本局出过错就不再写；这次出错记下、提示一次
 static func _optional(s: XState, fn: Callable) -> void:
 	_for(s)
+	if _tq_local(s):
+		fn.call()
+		return
 	if storage_error != "":
 		return
 	error = ""
@@ -486,6 +577,9 @@ static func ledger(s: XState):
 
 
 static func order(s: XState):
+	if _tq_local(s):
+		var sec := _tq_peek(s)
+		return sec.get("order") if not sec.is_empty() else null
 	var p = profile(s)
 	return p.order if p != null else null
 
@@ -551,13 +645,20 @@ static func migrate_tianqi_ledger(s: XState) -> bool:
 	if s == null or not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on(s):
 		return false
 	_for(s)
-	var pid := str(s.flags.get(PROFILE_FLAG, ""))
-	if pid == "":
-		return false
-	var l = load_ledger()
-	if l == null or not (l.profiles as Dictionary).has(pid):
-		return false
-	var p: Dictionary = l.profiles[pid]
+	var p = null
+	if _tq_local(s):
+		var sec := _tq_peek(s)
+		if sec.is_empty():
+			return false
+		p = sec
+	else:
+		var pid := str(s.flags.get(PROFILE_FLAG, ""))
+		if pid == "":
+			return false
+		var l = load_ledger()
+		if l == null or not (l.profiles as Dictionary).has(pid):
+			return false
+		p = l.profiles[pid]
 	var need := p.get("order") is Dictionary and _needs_robe_migration((p.order as Dictionary).get("spec"))
 	if not need and p.get("journal") is Array:
 		for op in p.journal:
@@ -582,12 +683,24 @@ static func migrate_tianqi_ledger(s: XState) -> bool:
 
 # ---- 读档 ----
 ## extractSaveContents 包装：记下旧档身份（第几格＋文件的 sha256），重放；出错只记下、普通读档照常。
-## 存档里没有编号、账本里也没有这个旧档身份时不新建（原版这里会建一条并写进 $gameSystem；重制的新局要到第一次用账本才建，
-## 读这种档时什么都不用补，存档读回再存一字不差）
+## 启封本地模式（T903）完全不读写外部 yunshang_orders_v1：只在本档已有 flags.tianqi.yunshang 时重放并同步进阶。
 static func after_load(s: XState, identity: String) -> void:
 	_for(s)
 	_legacy = identity
 	error = ""
+	if _tq_local(s):
+		storage_error = ""
+		kept_on_load = []
+		if not _tq_peek(s).is_empty():
+			_loading = true
+			_load_dup_items = _collect_dup_uid_items(s)
+			replay(s)
+			_load_dup_items = []
+			_loading = false
+			migrate_tianqi_ledger(s)
+		dedup_uids(s)
+		XTianqiAffixRoll.backfill_yunshang_robes(s)
+		return
 	if str(s.flags.get(PROFILE_FLAG, "")) == "":
 		var l = load_ledger()
 		if l == null or not (l.legacyProfiles as Dictionary).has(identity):
@@ -664,8 +777,26 @@ static func submit(s: XState) -> String:
 		return "35级才能解锁首批制作池"
 	if s.item_count(SILK) < COST:
 		return "需要15份不朽天丝"
-	var r: Array = list[mini(floori(XGear.roll(s) * list.size()), list.size() - 1)]
-	var uid := uuid()
+	var is_local := _tq_local(s)
+	var order_seq := maxi(0, int(p.get("orderSeq", 0)))
+	var robe_roll := 0.0
+	var uid := ""
+	var oid := ""
+	if is_local:
+		# T903 R1（P2-1）：启封开工选件与 _yunUid 均由本档 orb_seed ＋ 订单序号派生，读档重开结果一致，换下一单才变
+		var base_hex := XRandomStream.hex64(int(s.orb_seed))
+		var order_hex := XRandomStream.derive(base_hex, "tianqi_yunshang_order|%d" % order_seq)
+		if not XGear.roll_seq.is_empty() or XGear.force_roll >= 0.0:
+			robe_roll = XGear.roll(s)
+		else:
+			robe_roll = XRandomStream.create(order_hex, "tianqi_yunshang_order").next_float("robe")
+		uid = "tq-yun-%d-%s" % [order_seq, order_hex.left(16)]
+		oid = "tq-ord-%d-%s" % [order_seq, order_hex.substr(16, 16)]
+	else:
+		robe_roll = XGear.roll(s)
+		uid = uuid()
+		oid = uuid()
+	var r: Array = list[mini(floori(robe_roll * list.size()), list.size() - 1)]
 	var tq_robe := XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s)
 	var locked := XGear.template("armor", int(r[0]))
 	var spec: Dictionary
@@ -707,8 +838,10 @@ static func submit(s: XState) -> String:
 	XOrbs.layout(spec, s.orb_seed)
 	spec.erase("instanceId")
 	var ok := transaction(s, func(n):
+		if is_local:
+			n["orderSeq"] = order_seq + 1
 		n.journal.append({"item": SILK, "delta": -COST})
-		n.order = {"id": uuid(), "spec": spec, "progress": 0, "roundTokens": []})
+		n.order = {"id": oid, "spec": spec, "progress": 0, "roundTokens": []})
 	return "" if ok else error
 
 
@@ -725,7 +858,23 @@ static func claim(s: XState) -> String:
 		result.erase("tq_reforges")
 		XTianqiAffixRoll.roll_yunshang_robe(result, s)  # 兜底：确保写进 journal.grant 的天衣必带锁定词条与版本标记
 	var uid := str(result.get("_yunUid", ""))
+	if _tq_local(s):
+		var oid := str(p.order.get("id", ""))
+		var claimed: Dictionary = p.get("claimed", {}) if p.get("claimed") is Dictionary else {}
+		if oid != "" and claimed.has(oid):
+			transaction(s, func(n):
+				n.order = null)
+			return "订单尚未完成"
+		if uid != "" and not find_uid(s, uid).is_empty():
+			# T903 R1（P3-1）：本档未领过此单，但已持有同 UID 天衣（如备份档经星级仓库取出）→ 换新 UID 照常发，宁可多不可吞单
+			var used := _used_uids(s)
+			uid = _fresh_uid(used)
+			result._yunUid = uid
 	var ok := transaction(s, func(n):
+		if _tq_local(s):
+			var oid2 := str(n.order.get("id", ""))
+			if oid2 != "":
+				n.claimed[oid2] = uid
 		n.journal.append({"grant": result, "order": n.order.id})
 		n.order = null)
 	if not ok:
@@ -757,10 +906,10 @@ static func start_battle() -> void:
 	_round_end = -1
 
 
-## endTurn 包装：云裳在出战成员里时记 1 格（同一回合一次）。本档还没有账本编号就不可能有订单，不去建（原版这里会建一条空的）
+## endTurn 包装：云裳在出战成员里时记 1 格（同一回合一次）。本档还没有账本编号／订单就不去建
 static func end_turn(logic) -> void:
 	var s: XState = logic.state
-	if s == null or _round_end == int(logic.turn) or str(s.flags.get(PROFILE_FLAG, "")) == "":
+	if s == null or _round_end == int(logic.turn) or not _has_order_context(s):
 		return
 	_round_end = int(logic.turn)
 	if logic.actors.any(func(a): return XYunshang.own(a)):
@@ -795,7 +944,7 @@ static var V062 := true
 ## endBattle 包装（原 endBattle 之前）：胜利时补记本回合订单进度；胜利且是不朽的未知战斗，每场一次给不朽天丝
 static func end_battle(logic, result: int) -> void:
 	var s: XState = logic.state
-	if V062 and s != null and result == 0 and battle_id != "" and int(logic.turn) > 0 and str(s.flags.get(PROFILE_FLAG, "")) != "" \
+	if V062 and s != null and result == 0 and battle_id != "" and int(logic.turn) > 0 and _has_order_context(s) \
 			and logic.actors.any(func(a): return XYunshang.own(a)):
 		_optional(s, func(): return progress(s, "%s:%d" % [battle_id, int(logic.turn)]) != null)
 	if s == null or result != 0 or _rewarded or not immortal_clear(s, int(logic.troop_id)):

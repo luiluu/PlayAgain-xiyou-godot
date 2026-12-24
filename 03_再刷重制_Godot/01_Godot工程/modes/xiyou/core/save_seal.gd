@@ -65,7 +65,7 @@ const KEY_FILE := "res://content/save_seal_key.json"
 ## 明文上限 128 MiB（现在最大的存档几 MB）；文件上限按明文上限加头尾算（deflate 最坏也只比原文多一点）
 const MAX_PLAIN := 128 * 1024 * 1024
 const MAX_FILE := MAX_PLAIN + MAX_PLAIN / 64 + 1024
-const STEMS := ["save_auto", "yunshang_orders_v1", "crown_progress_v1", "star_warehouse", "global"]
+const STEMS := ["save_auto", "yunshang_orders_v1", "crown_progress_v1", "star_warehouse", "global", "global_tianqi"]
 ## 公开测试密钥（号 0）：只给开发、测试用，发行构建不认。不是发行密钥。
 const TEST_SECRET := "xiyou-remake-save-seal-PUBLIC-TEST-KEY-not-for-release"
 

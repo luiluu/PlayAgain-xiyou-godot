@@ -94,6 +94,10 @@ func _craft_and_claim(s: XState, seed_roll := 0.0) -> Dictionary:
 	return XYunshangOrders.find_uid(s, uid)
 
 
+func _affix_sig(list) -> String:
+	return JSON.stringify(JSON.parse_string(JSON.stringify(list if list is Array else [])))
+
+
 func _layer_count(list: Array, layer: String) -> int:
 	return list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == layer).size()
 
@@ -179,10 +183,11 @@ func _test_craft_and_tiers() -> void:
 	_check("craft.claim_75_first", XYunshangOrders.claim(s) == "")
 	var r75_a := XYunshangOrders.find_uid(s, str(order_spec._yunUid))
 	_check("craft.75_matches_order", JSON.stringify(r75_a.get("tianqi_affixes", [])) == JSON.stringify(order_aff))
-	# 冷读领取前存档（账本已记 grant，重放直接发出同一件）
+	# T903：启封订单改存本档（不写外部账本），冷读领取前存档需重新领取，且词条与首次领取一字不差、不重出不多得
 	_check("craft.load_pre_claim", XSave.load_slot(1))
+	_check("craft.reclaim_after_reload", XYunshangOrders.claim(XState.current) == "")
 	var r75_b := XYunshangOrders.find_uid(XState.current, str(order_spec._yunUid))
-	_check("craft.75_after_reload_same", not r75_b.is_empty() and JSON.stringify(r75_b.get("tianqi_affixes", [])) == JSON.stringify(order_aff))
+	_check("craft.75_after_reload_same", not r75_b.is_empty() and _affix_sig(r75_b.get("tianqi_affixes", [])) == _affix_sig(order_aff))
 
 	# 白板仍按神话 2.0 系数（未改 1.8）
 	var p75 := XTianqiGear.effective_params(r75_b)
@@ -418,10 +423,11 @@ func _test_p2_1_old_order_lock() -> void:
 	_check("p2_1.a_claim_lv80_still_tier2", JSON.stringify(got_a.get("tianqi_affixes", [])) == JSON.stringify(locked_aff) \
 		and (got_a.get("tianqi_affixes", []) as Array).all(func(a): return int(a.tier) == 2), got_a.get("tianqi_affixes"))
 
-	# 冷读 1 号档（40 级、领取前）：账本重放发出同一件，词条与 80 级领到的逐字一致
-	_check("p2_1.a_reload_slot1", XSave.load_slot(1))
+	# T903：启封订单存本档不写外部账本；保存后冷读领完后的档，件数与词条逐字一致；冷读领取前 1 号档仍是未领状态不跨档重放
+	_check("p2_1.a_save_after_claim", XSave.save(2) and XSave.load_slot(2))
 	var replayed_a := XYunshangOrders.find_uid(XState.current, "uid-p2-1-a")
-	_check("p2_1.a_replay_same_as_claim", JSON.stringify(replayed_a.get("tianqi_affixes", [])) == JSON.stringify(locked_aff), [replayed_a.get("tianqi_affixes"), locked_aff])
+	_check("p2_1.a_replay_same_as_claim", _affix_sig(replayed_a.get("tianqi_affixes", [])) == _affix_sig(locked_aff), [replayed_a.get("tianqi_affixes"), locked_aff])
+	_check("p2_1.a_reload_slot1", XSave.load_slot(1) and XYunshangOrders.find_uid(XState.current, "uid-p2-1-a").is_empty())
 
 	# 场景 B（复核报告原复现路径）：不经 40 级读档，直接 40 级存 4 号档 → 升 80 级直接领取 → 再冷读 4 号档（40 级）
 	_setup_paths()
@@ -444,12 +450,14 @@ func _test_p2_1_old_order_lock() -> void:
 	var got_b := XYunshangOrders.find_uid(sb, "uid-p2-1-b")
 	var aff_b_str := JSON.stringify(got_b.get("tianqi_affixes", []))
 	_check("p2_1.b_claim_lv80_tier4", (got_b.get("tianqi_affixes", []) as Array).all(func(a): return int(a.tier) == 4))
-	# 冷读 4 号档（40 级、领取前）：重放出的仍是同一套四阶，不再变成二阶
-	_check("p2_1.b_reload_lv40_same", XSave.load_slot(4))
+	# T903：启封订单存本档；存盘后冷读已领档仍是同一套四阶，冷读领取前 4 号档仍是未领订单不跨档重放
+	_check("p2_1.b_save_after_claim", XSave.save(6) and XSave.load_slot(6))
 	var rep_b := XYunshangOrders.find_uid(XState.current, "uid-p2-1-b")
-	_check("p2_1.b_replay_identical", JSON.stringify(rep_b.get("tianqi_affixes", [])) == aff_b_str, [rep_b.get("tianqi_affixes"), aff_b_str])
+	_check("p2_1.b_replay_identical", _affix_sig(rep_b.get("tianqi_affixes", [])) == _affix_sig(got_b.get("tianqi_affixes", [])), [rep_b.get("tianqi_affixes"), aff_b_str])
+	_check("p2_1.b_reload_lv40_same", XSave.load_slot(4) and XYunshangOrders.find_uid(XState.current, "uid-p2-1-b").is_empty())
 
-	# 场景 C：旧 journal.grant 迁移＋写盘失败时不污染 storage_error 且恢复后可补写
+	# 场景 C（T903＋P3-3）：启封本地模式下旧 journal.grant 重放即发出并迁移锁定 v1，已结清流水自动裁空，不写外部账本；
+	# 写盘失败保护仅在回退开关 TIANQI_LOCAL=false（外部账本模式）下适用
 	_setup_paths()
 	var sc := _tq_state("lianyu", 40, 1)
 	var old_g := XGear.template("armor", 7921)
@@ -460,23 +468,27 @@ func _test_p2_1_old_order_lock() -> void:
 	old_g.erase("tq_robe_affix_v")
 	XYunshangOrders.transaction(sc, func(p):
 		p.journal.append({"grant": old_g, "order": "ord-old-g"}))
-	# 构造只读/非法写盘目标模拟迁移写盘失败
-	var orig_path := XYunshangOrders.path_override
 	_check("p2_1.c_save_slot5", XSave.save(5))
-	# 把路径设为已存在目录（写盘必然失败），再调 migrate_tianqi_ledger
+	_check("p2_1.c_load_slot5", XSave.load_slot(5))
+	var p_c = XYunshangOrders.profile(XState.current)
+	var g_locked: Dictionary = XYunshangOrders.find_uid(XState.current, "uid-p2-1-c")
+	_check("p2_1.c_journal_grant_migrated", int(g_locked.get("tq_robe_affix_v", 0)) == XTianqiAffixRoll.ROBE_AFFIX_VER \
+		and (g_locked.get("tianqi_affixes", []) as Array).size() == T.slot_count("shenhua")
+		and (p_c.journal as Array).is_empty()
+		and not FileAccess.file_exists(XYunshangOrders.path()), [g_locked.get("tianqi_affixes"), p_c.journal])
+	# 回退开关 TIANQI_LOCAL = false 下验证外部账本写盘失败保护照常
+	XYunshangOrders.TIANQI_LOCAL = false
+	var sc_off := _tq_state("lianyu", 40, 1)
+	XYunshangOrders.transaction(sc_off, func(p):
+		p.journal.append({"grant": old_g.duplicate(true), "order": "ord-old-g-off"}))
+	var orig_path := XYunshangOrders.path_override
 	XYunshangOrders.path_override = ProjectSettings.globalize_path(DIR)
 	XYunshangOrders._loaded_path = XYunshangOrders.path()
-	var fail_ok := XYunshangOrders.migrate_tianqi_ledger(sc)
+	var fail_ok := XYunshangOrders.migrate_tianqi_ledger(sc_off)
 	_check("p2_1.c_write_fail_no_corrupt", not fail_ok and XYunshangOrders.storage_error == "", [fail_ok, XYunshangOrders.storage_error])
-	# 恢复路径后冷读 5 号档，旧 grant 写回账本并锁定 v1
 	XYunshangOrders.path_override = orig_path
 	XYunshangOrders.reload()
-	_check("p2_1.c_load_slot5", XSave.load_slot(5))
-	XYunshangOrders.reload()
-	var p_c = XYunshangOrders.profile(XState.current)
-	var g_locked: Dictionary = p_c.journal[0].grant
-	_check("p2_1.c_journal_grant_migrated", int(g_locked.get("tq_robe_affix_v", 0)) == XTianqiAffixRoll.ROBE_AFFIX_VER \
-		and (g_locked.get("tianqi_affixes", []) as Array).size() == T.slot_count("shenhua"), g_locked.get("tianqi_affixes"))
+	XYunshangOrders.TIANQI_LOCAL = true
 
 
 # ---- 4C. R1 P2-2：星级仓库旧件跨档取出确定性（不同等级、不同种子、不同难度完全相同）----

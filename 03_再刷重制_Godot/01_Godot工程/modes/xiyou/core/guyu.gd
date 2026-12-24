@@ -779,7 +779,7 @@ static func apply(logic, u, skill: Dictionary, t, inner := Callable()) -> Dictio
 	if active_battle and not mine:  # isolated(a, run)：不是当前行动的 apply（反击、绽放等）另开一个事件
 		temp = _new_event(null, false)
 		_events.append(temp)
-	_special(logic, u, k, t)
+	_special(logic, u, k, t, int(skill.get("id", 0)))
 	if own(u) and k in ["open", "transfer", "shield", "finish"] and not _special_done:
 		healing = prev
 		isolated_end(temp)
@@ -796,7 +796,7 @@ static func apply(logic, u, skill: Dictionary, t, inner := Callable()) -> Dictio
 
 
 ## doSpecial
-static func _special(logic, u, k: String, t) -> void:
+static func _special(logic, u, k: String, t, skill_id := 0) -> void:
 	if not own(u) or active() == null or not UNLOCK.has(k) or not unlocked(u, k):
 		return
 	if k == "open" and not _special_done:
@@ -829,8 +829,9 @@ static func _special(logic, u, k: String, t) -> void:
 				return
 			_special_done = true
 			pay(u, _shield_value)
-		var v := minf(_shield_value, floorf(base_mhp(u) * 0.2 if _tq() else base_mhp(t)))  # 天启篇：每人不超过谷雨生命上限 20%
-		_grant_shield(u, t, v)
+		# T887：护盾招等级只加盾量、多持续回合，不多消耗储备；每人上限照旧
+		var v := minf(floorf(_shield_value * XTianqiSkillPeak.shield_mult(u, skill_id)), floorf(base_mhp(u) * 0.2 if _tq() else base_mhp(t)))  # 天启篇：每人不超过谷雨生命上限 20%
+		_grant_shield(u, t, v, XTianqiSkillPeak.shield_turns(u, skill_id))
 		var r := _row(t)
 		if int(r.spring_action) != _action_serial:
 			r.spring_action = _action_serial
@@ -852,8 +853,8 @@ static func shield_value(g) -> float:
 
 
 ## CodexShieldLedger.grant(target, 'guyu.shield', v, 2, 谷雨, {noDecay, noHalve, noBonus, skip: 谷雨付费中})：同源取较高、期限到 round()＋1
-static func _grant_shield(u, t, v: float) -> void:
-	XShieldLedger.grant(t, "guyu.shield", v, 2, int(u.actor_id), {"noDecay": true, "noHalve": true, "noBonus": true, "skip": _unprotected})
+static func _grant_shield(u, t, v: float, more_turns := 0) -> void:
+	XShieldLedger.grant(t, "guyu.shield", v, 2 + more_turns, int(u.actor_id), {"noDecay": true, "noHalve": true, "noBonus": true, "skip": _unprotected})
 
 
 static func _unprotected() -> bool:

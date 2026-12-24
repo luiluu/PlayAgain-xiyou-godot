@@ -463,7 +463,7 @@ static func finish(logic, u, id: int) -> Array:
 			var cost := floorf(float(u.hp) * OVERLOAD_HP_COST)
 			u.hp = maxf(1.0, float(u.hp) - cost)
 			XTianqiFukong.set_qi(logic, u, XTianqiFukong.QI_MAX)
-			u.add_shield(floorf(float(u.mhp) * OVERLOAD_SHIELD))
+			u.add_shield(floorf(float(u.mhp) * OVERLOAD_SHIELD * XTianqiSkillPeak.shield_mult(u, id)))
 			logic._state_add(u, ST_OVERLOAD)
 		FLASH:
 			logs.append_array(_aftershock(logic, u, ctx))

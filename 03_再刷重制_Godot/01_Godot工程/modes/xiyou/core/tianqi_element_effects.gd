@@ -324,7 +324,7 @@ static func note_hit(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		var hp_loss := float(r.get("hp_loss", 0.0))
 		var e := int(row.get("element", 0))
 		_frame_for(fx, u).segs.append({"hit_target": hit_t, "settled_element": e, "element_kind": str(row.get("tianqiKind", "")),
-			"hp_loss": hp_loss, "origin": "skill"})
+			"hp_loss": hp_loss, "origin": "skill", "through": resist_through(float(row.get("resistance", 1.0)))})
 		return
 	# 神圣对己方用（§3.5 己方目标入口，敌我镜像）：非伤害技能（不是道具）算神圣己方技、目标是自己人、结算了（活着）
 	if dtype in [1, 5]:
@@ -414,6 +414,7 @@ static func _settle(logic, f: Dictionary) -> Array:
 	var src = f.src
 	var order := []
 	var base := {}
+	var through := {}  # T891：各段元素通过率按实际扣血加权（同一次行动里抗性没变时就是那一个数）
 	var holy_hit := false
 	for s in f.segs:
 		var e := int(s.settled_element)
@@ -433,18 +434,82 @@ static func _settle(logic, f: Dictionary) -> Array:
 			order.append(key)
 			found = order.size() - 1
 		base[found] = float(base.get(found, 0.0)) + float(s.hp_loss)
+		through[found] = float(through.get(found, 0.0)) + float(s.hp_loss) * float(s.get("through", 1.0))
 	var budget := {"applied": 0, "stops": 0}
 	for i in order.size():
 		var t = order[i][0]
 		if is_instance_valid(t) and t.is_alive():
-			_try_apply(logic, src, t, int(order[i][1]), float(base.get(i, 0.0)), budget)
+			_try_apply(logic, src, t, int(order[i][1]), float(base.get(i, 0.0)), budget, float(through[i]) / float(base[i]))
 	var allies: Array = f.holy_allies
 	if (holy_hit or not allies.is_empty()) and is_instance_valid(src) and src.is_alive():
 		_try_holy(logic, src, allies, holy_hit, budget)
 	return _take_logs(fx)
 
 
+# ---- 旧状态（写明几率的，不管来自技能、装备还是词条）也看抗性（T891 追加，D510） ----
+
+## 旧状态属于哪一系：elements_table.old_state_elements（灼伤火、冰冷冰、碎甲地、麻痹雷，火语等单系易伤归那一系）；不在表里＝跟元素无关，返回 0
+static func old_state_element(sid: int) -> int:
+	var tab: Dictionary = data().get("old_state_elements", {})
+	for e in tab:
+		if (tab[e] as Array).has(float(sid)) or (tab[e] as Array).has(sid):
+			return int(e)
+	return 0
+
+
+## 旧状态挂上几率要乘的元素通过率。西游档、开关关、自己人之间、跟元素无关的状态恒 1。
+## row＝这一下的伤害明细：结算系就是这个状态的系时直接用那个有效度；否则用同一招指定这一系走一遍 XDamage.calculate 预览取有效度（不掷骰、不结算），不另写抗性公式。
+## 只乘在旧状态自己的几率上；行动收尾另掷的十系特效是另一次判定，各乘一次
+static func old_state_through(logic, u, t, skill: Dictionary, sid: int, row := {}) -> float:
+	if not XTianqiElements.EFFECT_RESIST:
+		return 1.0
+	return elem_through(logic, u, t, skill, old_state_element(sid), row)
+
+
+## 指定一系的通过率（套装这类不走状态表、自己记层的也用它：冰冷套装的敏捷下降、云压套装的云压）
+static func elem_through(logic, u, t, skill: Dictionary, e: int, row := {}) -> float:
+	if e <= 0 or not XTianqiElements.EFFECT_RESIST or logic == null or not XTianqiElements.on(logic.state) or not _side_ok(u, t):
+		return 1.0
+	if int(row.get("element", 0)) == e:
+		return resist_through(float(row.get("resistance", 1.0)))
+	if int(skill.get("damage", {}).get("type", 0)) in [1, 5]:
+		var r1 := _probe_row(logic, u, t, skill, e)
+		if int(r1.get("element", 0)) == e:
+			return resist_through(float(r1.get("resistance", 1.0)))
+	# 不带伤害的技能，或这一招被锁成别的系：拿一下最普通的该系伤害来问
+	var r2 := _probe_row(logic, u, t, {"id": 0, "name": "", "scope": 1, "hitType": 2, "stypeId": 0, "note": "", "meta": {}, "effects": [],
+		"damage": {"type": 1, "elementId": e, "critical": false, "variance": 0, "formula": "1"}}, e)
+	return resist_through(float(r2.get("resistance", 1.0))) if int(r2.get("element", 0)) == e else 1.0
+
+
+static func _probe_row(logic, u, t, item: Dictionary, e: int) -> Dictionary:
+	var guard := XTianqiLedger.GUARD
+	XTianqiLedger.GUARD = false  # 同 XDamage.preview_detail：预览不记违规
+	var res := XDamage.calculate(item, u, t, {"preview": true, "variance": false, "critical": false, "rawValue": 1000.0, "vars": logic.vars(),
+		"battleRound": maxi(1, int(logic.turn)), "tianqi_logic": logic, "elements": [e]})
+	XTianqiLedger.GUARD = guard
+	return res.get("breakdown", {}).get("row", {})
+
+
+## 施放时已掷好几率的（技能行 cast_pick）：落到目标身上前按通过率再掷一次，走效果子流，不动战斗主流
+static func old_state_lands(logic, u, t, skill: Dictionary, sid: int, row := {}) -> bool:
+	if not XTianqiElements.EFFECT_RESIST or not XTianqiElements.on(logic.state) or old_state_element(sid) <= 0:
+		return true
+	var fx := _fx(logic)
+	var roll: float = fx.stream.next_float("tianqi_old_state", "%d" % sid) if not fx.is_empty() else logic._float("tianqi_old_state")
+	return roll < old_state_through(logic, u, t, skill, sid, row)
+
+
 # ---- 判定与施加 ----
+
+## T891（D510）元素通过率：伤害明细里这一下实际用的元素有效度（1－抗性，无视抗性、降抗都已算进去），夹在 0～1。
+## 怕这一系（有效度 > 1）不加几率。只乘挂上几率；每跳伤害按实际扣血算，抗性已经减过，不再乘
+static func resist_through(rate: float) -> float:
+	if not XTianqiElements.EFFECT_RESIST:
+		return 1.0
+	var lim: Dictionary = _rules().get("resist_through", {})
+	return clampf(rate, float(lim.get("min", 0.0)), float(lim.get("max", 1.0)))
+
 
 static func _immune(t, elem: int) -> bool:
 	var imm: Dictionary = data().get("effect_immunity", {}).get(str(elem), {})
@@ -536,7 +601,7 @@ static func _stop_ok(logic, t, touch := true) -> bool:
 	return int(_unit(_fx(logic), t).stop_need) <= 0
 
 
-static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}) -> void:
+static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}, through := 1.0) -> void:
 	var fx := _fx(logic)
 	var spec := _spec(elem)
 	if spec.is_empty() or elem == 8:
@@ -635,6 +700,7 @@ static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}) -
 		chance *= eff_rate
 		if stop:
 			chance *= XTianqiSixDim.control_state_rate(t, sid, logic)  # §4.4 停手类再乘一次六维韧性（只乘一次）
+	chance *= through  # T891：连乘在最后，免疫跳字的预览骰同步；0 时下面照样取一次随机数再判失败
 	if imm:
 		var peek := XRandomStream.restore(fx.stream.snapshot())  # 复制一份流再取一次：等于「下一次效果骰」，正式流不动
 		if peek != null and peek.next_float("tianqi_elem_effect", "%d" % elem) < chance:
