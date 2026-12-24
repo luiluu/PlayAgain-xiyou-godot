@@ -238,9 +238,9 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 	var role := XTianqiSkillCategory.role_of(a, sid) if XTianqiSkillCategory.on() else ""
 	var cat_spans := []
 	if tier != "":
-		cat_spans.append({"badge_cat": tier, "text": XTianqiSkillCategory.tier_name(tier), "color": XTianqiSkillCategory.color(tier)})
+		cat_spans.append({"badge_cat": tier, "text": XTianqiSkillCategory.tier_name(tier), "color": XTianqiSkillCategory.color(tier), "keep": true})
 		if role != "" and role != "damage":
-			cat_spans.append({"text": XTianqiSkillCategory.role_name(role), "color": XTianqiSkillCategory.color(role)})
+			cat_spans.append({"text": XTianqiSkillCategory.role_name(role), "color": XTianqiSkillCategory.color(role), "keep": true})
 	if XTianqiSkillText.on():   # T886：「12 级 10 +2」；T893：前置档次角标＋用途原色字
 		var spans := cat_spans.duplicate()
 		spans.append_array(XTianqiSkillText.row_spans(a, sid))

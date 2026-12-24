@@ -83,6 +83,9 @@ var _open_state_anchor := Rect2()
 var _open_state_in_sheet := false
 var _state_popup: Control
 var _state_backdrop: Control
+## P1-2：记录弹窗消费过但尚未松开的确定／取消键与鼠标按下，松手前的连发与松手事件一律拦截，绝不落到战斗列表误放技能
+var _popup_hold_actions: Dictionary = {}
+var _popup_swallow_mouse_up := false
 
 
 func _init() -> void:
@@ -231,7 +234,7 @@ static func _is_state_focus_key(event: InputEvent) -> bool:
 		return k.pressed and not k.echo and k.keycode == KEY_I
 	if event is InputEventJoypadButton:
 		var j := event as InputEventJoypadButton
-		return j.pressed and (j.button_index == JOY_BUTTON_BACK or j.button_index == JOY_BUTTON_RIGHT_STICK)
+		return j.pressed and j.button_index == JOY_BUTTON_RIGHT_STICK
 	return false
 
 
@@ -329,24 +332,57 @@ func close_state_popup() -> void:
 
 
 func _state_backdrop_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var gp: Vector2 = _state_backdrop.get_global_transform() * (event as InputEventMouseButton).position
-		# 若点到另一个状态名直接切换，否则关闭弹窗（不穿透到底层防战斗误放）
-		var host: Control = _sheet if (expanded and _sheet != null) else self
-		var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
-		var hit := _pick_state_hit(state_hits(), lp)
-		if not hit.is_empty():
-			open_state_popup(int(hit.state_id), hit.rect, expanded)
-		else:
-			close_state_popup()
-		XSound.system(0)
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				var gp: Vector2 = _state_backdrop.get_global_transform() * mb.position
+				# 若点到另一个状态名直接切换，否则关闭弹窗（不穿透到底层防战斗误放）
+				var host: Control = _sheet if (expanded and _sheet != null) else self
+				var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
+				var hit := _pick_state_hit(state_hits(), lp)
+				if not hit.is_empty():
+					open_state_popup(int(hit.state_id), hit.rect, expanded)
+				else:
+					close_state_popup()
+					_popup_swallow_mouse_up = true
+				XSound.system(0)
+			elif mb.button_index == MOUSE_BUTTON_RIGHT:
+				close_state_popup()
+				_popup_swallow_mouse_up = true
+				XSound.system(0)
+		_state_backdrop.accept_event()
+		return
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			var gp2: Vector2 = _state_backdrop.get_global_transform() * st.position
+			var host2: Control = _sheet if (expanded and _sheet != null) else self
+			var lp2: Vector2 = host2.get_global_transform().affine_inverse() * gp2
+			var hit2 := _pick_state_hit(state_hits(), lp2)
+			if not hit2.is_empty():
+				open_state_popup(int(hit2.state_id), hit2.rect, expanded)
+			else:
+				close_state_popup()
+				_popup_swallow_mouse_up = true
+			XSound.system(0)
 		_state_backdrop.accept_event()
 
 
 func _state_popup_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		close_state_popup()
-		XSound.system(0)
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			close_state_popup()
+			_popup_swallow_mouse_up = true
+			XSound.system(0)
+		_state_popup.accept_event()
+		return
+	if event is InputEventScreenTouch:
+		if (event as InputEventScreenTouch).pressed:
+			close_state_popup()
+			_popup_swallow_mouse_up = true
+			XSound.system(0)
 		_state_popup.accept_event()
 
 
@@ -490,14 +526,54 @@ func _draw_state_popup() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	# 1. 状态说明弹窗开着时：取消／确定／信息键全部先关闭弹窗，绝不落到战斗列表误放技能
+	# 0. P1-2：刚刚用于打开／关闭状态弹窗的鼠标松手或确定／取消键松开前，所有连发和松手一律拦截，绝不落到战斗列表误放或误退
+	if _popup_swallow_mouse_up:
+		if event is InputEventMouseButton and not (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			_popup_swallow_mouse_up = false
+			XKeyMap.handled(self)
+			return
+		if event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed:
+			_popup_swallow_mouse_up = false
+			XKeyMap.handled(self)
+			return
+	if not _popup_hold_actions.is_empty():
+		for act in _popup_hold_actions.keys():
+			if event.is_action_released(act):
+				_popup_hold_actions.erase(act)
+				XKeyMap.handled(self)
+				return
+			if event.is_action_pressed(act, true):
+				XKeyMap.handled(self)
+				return
+	# 1. 状态说明弹窗开着时（P1-2 / P3-3）：
+	#    - 确定／取消／信息键的新按下关闭弹窗并锁住该键直到松手（连发 echo 只拦截不重复触发）；
+	#    - 右键关闭弹窗；
+	#    - 其余所有键盘与手柄按键（上下方向、Shift、Y 等）一律拦截不放行，防止改选技能或弹怪物图鉴。
 	if _open_state_id > 0:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept") or _is_state_focus_key(event):
-			close_state_popup()
-			XSound.system(0)
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+				close_state_popup()
+				_popup_swallow_mouse_up = true
+				XSound.system(0)
+				XKeyMap.handled(self)
+			return
+		if event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
+			var is_close_act := false
+			for act in ["ui_cancel", "ui_accept"]:
+				if event.is_action_pressed(act, true):
+					is_close_act = true
+					if not event.is_echo():
+						close_state_popup()
+						_popup_hold_actions[act] = true
+						XSound.system(0)
+					break
+			if not is_close_act and _is_state_focus_key(event):
+				close_state_popup()
+				XSound.system(0)
 			XKeyMap.handled(self)
 		return
-	# 2. 键盘／手柄进入状态焦点（I 键或手柄 Select/Back／R3）
+	# 2. 键盘／手柄进入状态焦点（I 键或手柄 R3；不占用手柄 Back，留给队伍栏收放）
 	var hits := state_hits()
 	if not hits.is_empty() and _is_state_focus_key(event):
 		if _state_focus >= 0:
@@ -510,7 +586,7 @@ func _input(event: InputEvent) -> void:
 			_sheet.queue_redraw()
 		XKeyMap.handled(self)
 		return
-	# 3. 焦点停在状态名上：方向键移动、确定键打开弹窗（不穿透）、取消键退出焦点
+	# 3. 焦点停在状态名上：方向键移动、确定键打开弹窗（不穿透、连发不落到列表）、取消键退出焦点
 	if _state_focus >= 0 and not hits.is_empty():
 		if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_left", true):
 			step_state_focus(-1)
@@ -522,18 +598,22 @@ func _input(event: InputEvent) -> void:
 			XSound.system(0)
 			XKeyMap.handled(self)
 			return
-		if event.is_action_pressed("ui_accept"):
-			var h: Dictionary = hits[clampi(_state_focus, 0, hits.size() - 1)]
-			open_state_popup(int(h.state_id), h.rect, expanded)
-			XSound.system(0)
+		if event.is_action_pressed("ui_accept", true):
+			if not event.is_echo():
+				var h: Dictionary = hits[clampi(_state_focus, 0, hits.size() - 1)]
+				open_state_popup(int(h.state_id), h.rect, expanded)
+				_popup_hold_actions["ui_accept"] = true
+				XSound.system(0)
 			XKeyMap.handled(self)
 			return
-		if event.is_action_pressed("ui_cancel"):
-			_state_focus = -1
-			XSound.system(0)
-			queue_redraw()
-			if _sheet != null and _sheet.visible:
-				_sheet.queue_redraw()
+		if event.is_action_pressed("ui_cancel", true):
+			if not event.is_echo():
+				_state_focus = -1
+				_popup_hold_actions["ui_cancel"] = true
+				XSound.system(0)
+				queue_redraw()
+				if _sheet != null and _sheet.visible:
+					_sheet.queue_redraw()
 			XKeyMap.handled(self)
 			return
 	if not fold or not (expanded or _overflow):

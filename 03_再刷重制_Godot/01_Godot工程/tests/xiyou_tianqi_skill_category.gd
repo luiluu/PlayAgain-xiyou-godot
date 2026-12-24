@@ -907,33 +907,143 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	ke_ok.pressed = true
 	card._input(ke_ok)
 	var opened_by_key := card.open_state_id() == 7  # 绿光普照挂 7 愤怒
+	var ke_ok_up := InputEventAction.new()
+	ke_ok_up.action = "ui_accept"
+	ke_ok_up.pressed = false
+	card._input(ke_ok_up)
 	var ke_esc := InputEventAction.new()
 	ke_esc.action = "ui_cancel"
 	ke_esc.pressed = true
 	card._input(ke_esc)
 	var closed_by_key := card.open_state_id() == 0
+	var jb_back := InputEventJoypadButton.new()
+	jb_back.button_index = JOY_BUTTON_BACK
+	jb_back.pressed = true
+	var back_not_stolen := not XSkinCard._is_state_focus_key(jb_back)
 	_check("state_popup_switch_and_keyboard",
-		closed_on_switch and focused and opened_by_key and closed_by_key,
-		{"closed_on_switch": closed_on_switch, "focused": focused, "opened_by_key": opened_by_key, "closed_by_key": closed_by_key})
+		closed_on_switch and focused and opened_by_key and closed_by_key and back_not_stolen,
+		{"closed_on_switch": closed_on_switch, "focused": focused, "opened_by_key": opened_by_key, "closed_by_key": closed_by_key, "back_not_stolen": back_not_stolen})
 	card.queue_free()
 	await _frames(2)
-	# 4. 战斗中点开状态卡不误放技能（弹窗开着按 ui_accept 被消费，战斗选招回调不触发）
-	var battle_card := XSkinCard.new()
-	battle_card.position = Vector2(760, 40)
-	battle_card.size = Vector2(360, 460)
-	add_child(battle_card)
-	battle_card.setup(d504)
+	# 4. P1-2 & P2-5 & P3-3：真 XBattleScene 实测（单按、长按连发确定／取消、I+长按确定打开、上下／Shift 拦截、右键／鼠标／触屏关窗），监听 _picked 绝不误放技能
+	var a2_b := s.actor(2)
+	a2_b.change_level_mv(80)
+	a2_b.learn_skill(504)
+	a2_b.learn_skill(102)
+	a2_b.mp = float(a2_b.mmp)
+	XMessageBox.auto = true
+	var b := XBattleScene.new()
+	b.setup(2, true, false, XDB.map(5))
+	add_child(b)
+	for _i in 600:
+		if b.cmd_win != null:
+			break
+		await get_tree().process_frame
+	XMessageBox.auto = false
+	await _frames(6)
+	if b.cmd_win != null:
+		b.cmd_win.active = false
+		b.cmd_win.visible = false
+	XSkinBattle.help_open = true
+	var blist: Array = b.logic.battle_skills(a2_b).filter(func(x): return int(x.stypeId) == int(XDB.rec("Skills", 504).stypeId))
+	b._active = a2_b
+	var picked_events := []
+	b._picked.connect(func(v): picked_events.append(v))
+	b._pick_from_list(a2_b, blist, false, maxi(0, blist.find_custom(func(x): return int(x.id) == 504)))
+	await _frames(6)
+	var bcard: XSkinCard = b.help_card._skin_card if b.help_card != null else null
+	var vp_b := get_viewport()
+	var make_key := func(kc: int, pressed: bool, echo := false) -> InputEventKey:
+		var ev := InputEventKey.new()
+		ev.keycode = kc
+		ev.physical_keycode = kc
+		ev.pressed = pressed
+		ev.echo = echo
+		return ev
+	var real_battle_ok := bcard != null and b.list_win != null and not bcard.state_hits().is_empty()
+	var detail_b := {}
+	if real_battle_ok:
+		var h0: Dictionary = bcard.state_hits()[0]
+		# (a) 弹窗开着，按确定关掉后不松手连续 echo：不触发 _picked
+		bcard.open_state_popup(int(h0.state_id), h0.rect, false)
+		await _frames(2)
+		vp_b.push_input(make_key.call(KEY_ENTER, true, false))
+		vp_b.push_input(make_key.call(KEY_ENTER, true, true))
+		vp_b.push_input(make_key.call(KEY_ENTER, true, true))
+		vp_b.push_input(make_key.call(KEY_ENTER, false, false))
+		await _frames(2)
+		detail_b["hold_accept_close"] = bcard.open_state_id() == 0 and picked_events.is_empty()
+		# (b) 弹窗开着，按取消关掉后不松手连续 echo：不退出技能列表（_picked 为空）
+		bcard.open_state_popup(int(h0.state_id), h0.rect, false)
+		await _frames(2)
+		vp_b.push_input(make_key.call(KEY_ESCAPE, true, false))
+		vp_b.push_input(make_key.call(KEY_ESCAPE, true, true))
+		vp_b.push_input(make_key.call(KEY_ESCAPE, false, false))
+		await _frames(2)
+		detail_b["hold_cancel_close"] = bcard.open_state_id() == 0 and picked_events.is_empty()
+		# (c) 按 I 聚焦状态 → 按住确定打开弹窗不松手连续 echo：弹窗保持打开、不触发 _picked
+		vp_b.push_input(make_key.call(KEY_I, true, false))
+		vp_b.push_input(make_key.call(KEY_I, false, false))
+		vp_b.push_input(make_key.call(KEY_ENTER, true, false))
+		vp_b.push_input(make_key.call(KEY_ENTER, true, true))
+		vp_b.push_input(make_key.call(KEY_ENTER, true, true))
+		vp_b.push_input(make_key.call(KEY_ENTER, false, false))
+		await _frames(2)
+		detail_b["i_hold_accept_open"] = bcard.open_state_id() == int(h0.state_id) and picked_events.is_empty()
+		# (d) 弹窗开着按上下键与 Shift：列表索引不变、弹窗仍开着
+		var idx_before: int = b.list_win.index
+		vp_b.push_input(make_key.call(KEY_DOWN, true, false))
+		vp_b.push_input(make_key.call(KEY_DOWN, false, false))
+		vp_b.push_input(make_key.call(KEY_SHIFT, true, false))
+		vp_b.push_input(make_key.call(KEY_SHIFT, false, false))
+		await _frames(2)
+		detail_b["block_nav_shift"] = bcard.open_state_id() == int(h0.state_id) and b.list_win.index == idx_before and picked_events.is_empty()
+		# (e) 右键关闭弹窗且不触发 _picked
+		var rmb := InputEventMouseButton.new()
+		rmb.button_index = MOUSE_BUTTON_RIGHT
+		rmb.pressed = true
+		rmb.position = Vector2(20, 20)
+		vp_b.push_input(rmb)
+		var rmb_up := InputEventMouseButton.new()
+		rmb_up.button_index = MOUSE_BUTTON_RIGHT
+		rmb_up.pressed = false
+		rmb_up.position = Vector2(20, 20)
+		vp_b.push_input(rmb_up)
+		await _frames(2)
+		detail_b["rmb_close"] = bcard.open_state_id() == 0 and picked_events.is_empty()
+		# (f) 鼠标左键点列表区域空白／触屏点空白：只关弹窗不触发 _picked
+		bcard.open_state_popup(int(h0.state_id), h0.rect, false)
+		await _frames(2)
+		var lmb := InputEventMouseButton.new()
+		lmb.button_index = MOUSE_BUTTON_LEFT
+		lmb.pressed = true
+		lmb.position = Vector2(100, 100)
+		vp_b.push_input(lmb)
+		var lmb_up := InputEventMouseButton.new()
+		lmb_up.button_index = MOUSE_BUTTON_LEFT
+		lmb_up.pressed = false
+		lmb_up.position = Vector2(100, 100)
+		vp_b.push_input(lmb_up)
+		await _frames(2)
+		detail_b["lmb_close"] = bcard.open_state_id() == 0 and picked_events.is_empty()
+		bcard.open_state_popup(int(h0.state_id), h0.rect, false)
+		await _frames(2)
+		var tch := InputEventScreenTouch.new()
+		tch.index = 0
+		tch.pressed = true
+		tch.position = Vector2(100, 100)
+		vp_b.push_input(tch)
+		var tch_up := InputEventScreenTouch.new()
+		tch_up.index = 0
+		tch_up.pressed = false
+		tch_up.position = Vector2(100, 100)
+		vp_b.push_input(tch_up)
+		await _frames(2)
+		detail_b["touch_close"] = bcard.open_state_id() == 0 and picked_events.is_empty()
+	b.queue_free()
+	XSkinBattle.reset_help()
 	await _frames(2)
-	battle_card.open_state_popup(7, battle_card.state_hits()[0].rect, false)
-	await _frames(1)
-	var cast_triggered := false
-	var ev_accept := InputEventAction.new()
-	ev_accept.action = "ui_accept"
-	ev_accept.pressed = true
-	battle_card._input(ev_accept)
-	var after_battle_accept := battle_card.open_state_id() == 0 and not cast_triggered
-	battle_card.queue_free()
-	await _frames(2)
+	var after_battle_accept := real_battle_ok and detail_b.values().all(func(v): return bool(v))
 	# 5. D516 档次+用途双组叠加筛选验证
 	var a2_p := s.actor(2)
 	a2_p.learn_skill(504)  # 玄技 · 伤害
@@ -957,7 +1067,7 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	sp.queue_free()
 	await _frames(2)
 	_check("battle_no_miscast_and_dual_filter", after_battle_accept and only_xj and combo_empty and combo_tianji_rev and only_rev,
-		{"after_battle_accept": after_battle_accept, "only_xj": only_xj, "combo_empty": combo_empty, "combo_tianji_rev": combo_tianji_rev, "only_rev": only_rev})
+		{"detail_b": detail_b, "picked": picked_events, "only_xj": only_xj, "combo_empty": combo_empty, "combo_tianji_rev": combo_tianji_rev, "only_rev": only_rev})
 	XTianqiSkillLevel.ENABLED = was_lv
 	XTianqiSkillPeak.ENABLED = was_pk
 	XUiSkin.FORCE = false
