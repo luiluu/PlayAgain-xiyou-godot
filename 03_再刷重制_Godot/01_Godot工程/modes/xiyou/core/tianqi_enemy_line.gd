@@ -286,7 +286,7 @@ static func max_hp_of(pool: int, dur: float, k_prop := 0.0) -> Dictionary:
 ## 轨迹 traj（固定，和 x 无关）：
 ##   turns: 目标回合 N；phi_atk: 物攻占比%（魔攻 100−phi）；A: 主攻参照（x_hi 起点）；focus_idx: 集火／爆发参照目标
 ##   team: [{mhp, def, mdf, take_phys, take_mag, take_certain, hit}]（参考队逐人，整数%）
-##   addon: {atk%, mat%}（每命中一段附加的真伤，随 x 线性；8111 轮回困难＝{100,100}），没有给 {}
+##   addon: {atk%, mat%}（每命中一段附加的攻击、魔攻，各过各的抗性，随 x 线性；8111 轮回困难＝{100,100}），没有给 {}
 ##   addon_w: [第 t 回合附伤已上身概率]（R2：按施放附伤招的真实回合入账，1−Π(1−p)；缺＝全程已上身，手搭轨迹照旧）
 ##   skills: {键: {power(每选中整招%), stat("atk"/"mat"), hit("phys"/"mag"/"certain"/"true"), segments, focus(bool), conc(集中点名次数)}}
 ##   uses: [{skill, per_turn: [每回合期望施放次数（长 N）], sel: [每次施放各人期望被选中次数], mult: [每回合成长倍率%（可缺，缺＝100）]}]
@@ -309,11 +309,13 @@ static func _addon_w(traj: Dictionary, t: int) -> float:
 	return float(w[t]) if t < w.size() else (float(w[-1]) if not w.is_empty() else 1.0)
 
 
-static func _addon(traj: Dictionary, st: Dictionary, t := -1) -> float:
+## T889 返工（D511⑥）：附伤的攻击、魔攻两份各过各的抗性，和结算（damage_kinds.json 的 param:atk／param:mat）一致
+static func _addon(traj: Dictionary, st: Dictionary, t := -1, tgt := {}) -> float:
 	var ad: Dictionary = traj.get("addon", {})
 	if ad.is_empty():
 		return 0.0
-	return (float(st.atk) * float(ad.get("atk", 0)) / 100.0 + float(st.mat) * float(ad.get("mat", 0)) / 100.0) * _addon_w(traj, t)
+	var f := int(traj.get("floor", 1))
+	return (float(st.atk) * float(ad.get("atk", 0)) / 100.0 * pass_rate(float(tgt.get("def", 0)), f) + float(st.mat) * float(ad.get("mat", 0)) / 100.0 * pass_rate(float(tgt.get("mdf", 0)), f)) * _addon_w(traj, t)
 
 
 ## 某招最早施放的回合（0 起）；没施放返回 -1。附伤上身概率不降，最早回合就是附伤最少的一次
@@ -359,7 +361,7 @@ static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary
 		var mag := res == "magical" or (res == "mixed" and stat_name == "mat")
 		var pr := 1.0 if res == "true" else pass_rate(float(tgt.get("mdf" if mag else "def", 0)), f) * (tm if mag else tp)
 		main = power / 100.0 * a * pr
-	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t)) * hitp
+	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t, tgt)) * hitp
 
 
 static func _mult(u: Dictionary, t: int) -> float:
