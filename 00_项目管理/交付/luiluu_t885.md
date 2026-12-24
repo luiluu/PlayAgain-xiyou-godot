@@ -2,7 +2,7 @@
 
 - 车道／工作者：T885 弱者专属词条批 5A（小痔、雷加尔、晴明、孙权、花木兰、陈、唐三）／cc（claude-opus-5-6＋medium）
 - 状态：可合并
-- 底：合批头 `batch/qifeng-1224b`（`3e94e6084`，含 T882、T883），已合进本分支；6 个文件的相邻冲突两边都留，单独一笔 `0ae250ffe`
+- 底：main `9208882cd`（dev.1097），已合进本分支。先合的合批头 `3e94e6084`（含 T882、T883），6 个文件的相邻冲突两边都留，单独一笔 `0ae250ffe`；再合 main 只多两份记录和一条无关测试
 
 ## 变更记录草稿
 
@@ -67,9 +67,9 @@
 
 ## 验证
 
-- 返修之后跑的（底 `3e94e6084`）：
+- 返修之后跑的（底 `3e94e6084`；之后合的 main 没动游戏代码，没重跑）：
   - 七人专项 `xiyou_tianqi_weak_b5a` 341/341：原有的触发、上限、互斥、再次释放和反击不重复、存读档、换装卸下、本人倒下、战斗结束清空，加上返修四组。
-  - 相关场：@@R@@。
+  - 相关场：`xiyou_tianqi_weak_2a` 240/240、`xiyou_tianqi_weak_c2b` 211/211、`xiyou_tianqi_weak_affix` 101/101、`xiyou_tianqi_weak_1c` 119/119、`xiyou_tianqi_weak_b1b` 130/130、`xiyou_tianqi_skills` 257/257、`xiyou_confusion` 406/406、`xiyou_tianqi_skill_affix` 98/98、`xiyou_tianqi_t862_old_skills` 49/49。
   - `语法检查.py`、`天启篇数据校验.py`、`测试天启篇数据校验.py`、`发行空壳.py check`（139 个脚本 1508 个函数）、`测试发行空壳.py`：全部通过。
 - 第一次交付前跑的（底 `f49d4d9a1`，返修后没重跑）：`xiyou_tianqi_weak_0b` 124/124、`xiyou_tianqi_weak_1a` 227/227、`xiyou_tianqi_weak_b1` 31/31、`xiyou_tianqi_weak_b1b` 130/130、`xiyou_tianqi_weak_b2` 60/60、`xiyou_tianqi_weak_b2b` 70/70、`xiyou_tianqi_weak_clear` 46/46、`xiyou_tianqi_weak_f3` 31/31、`xiyou_tianqi_t876` 265/265、`xiyou_tianqi_determinism` 310/310、`xiyou_action_sequence` 117/117、`xiyou_param_cache` 61/61；`工具回归.py` 全部通过。
 - 云端量数和本机逐位一致：木桩 2 条、守层者 4 场。
