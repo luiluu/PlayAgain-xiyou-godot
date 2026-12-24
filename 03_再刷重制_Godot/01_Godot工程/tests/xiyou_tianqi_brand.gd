@@ -1612,10 +1612,18 @@ func _t121_status() -> void:
 	var dr := "\n".join(det.map(func(x): return str(x.get("text", ""))))
 	_check("t121.page4", pr.contains("烙印：") and pr.contains("「砥柱」") and pr.contains("45%") and pr.contains("加深："), pr)
 	_check("t121.page5", str(det[0].text) == "烙印" and dr.contains("代价：出头鸟、皮薄、虚不受补") and dr.find("烙印") < dr.find("难度对照"), dr)
-	_check("t904.no_group_line_off", not dr.contains(XGuide.TEXT_NO_GROUP), dr)
-	_setb(a, 7000, 4, true)  # 过 55%：「不合群」要带一行白话说明
-	var lines := XGuide.detail_rows(s, a).map(func(x): return str(x.get("text", "")))
-	_check("t904.no_group_line", lines.has(XGuide.TEXT_NO_GROUP) and lines.find(XGuide.TEXT_NO_GROUP) == lines.find(XTianqiBrand.TEXT_COSTS % "、".join(XTianqiBrand.cost_names(a, s))) + 1, lines.slice(0, 8))
+	# T904：每条常驻代价都带一行说明，紧跟「代价」行、按表里顺序；没过线的不出
+	var want := {4500: [XGuide.TEXT_BIRD, XGuide.TEXT_THIN % 25, XGuide.TEXT_WEAK_HEAL % [50, 50]],
+		8000: [XGuide.TEXT_BIRD, XGuide.TEXT_THIN % 25, XGuide.TEXT_WEAK_HEAL % [50, 50], XGuide.TEXT_NO_GROUP, XGuide.TEXT_BURN % 4],
+		10000: [XGuide.TEXT_BIRD, XGuide.TEXT_THIN % 25, XGuide.TEXT_WEAK_HEAL % [50, 50], XGuide.TEXT_NO_GROUP, XGuide.TEXT_BURN % 4, XGuide.TEXT_ONE_LIFE],
+		1000: []}
+	for v in want:
+		_setb(a, v, 6, true)
+		var lines := XGuide.detail_rows(s, a).map(func(x): return str(x.get("text", "")))
+		var names := XTianqiBrand.cost_names(a, s)
+		var at := lines.find(XTianqiBrand.TEXT_COSTS % ("、".join(names) if not names.is_empty() else "无"))
+		var n: int = (want[v] as Array).size()
+		_check("t904.cost_lines_%d" % v, at >= 0 and XGuide.cost_lines(a, s) == want[v] and lines.slice(at + 1, at + 1 + n) == want[v] and lines[at + 1 + n] == "", lines.slice(0, 14))
 	var all := pr + "\n" + dr
 	_check("t121.no_jing_anchor", not all.replace("秘境", "").contains("境") and not all.contains("锚") and not all.contains("真气"), all)
 
