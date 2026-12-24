@@ -161,7 +161,7 @@ func _add(message: String) -> void:
 		accent.offset_top = 8
 		accent.offset_bottom = -8
 	var label := Label.new()
-	label.text = text
+	label.text = XStatText.show(text)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 与浏览器一样：句末标点不单独起行
 	label.add_theme_font_override("font", font)
 	label.add_theme_constant_override("line_spacing", 0)

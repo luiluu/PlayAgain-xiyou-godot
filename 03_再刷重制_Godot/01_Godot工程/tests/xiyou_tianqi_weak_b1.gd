@@ -200,8 +200,8 @@ func _marsha() -> void:
 	# 说明跟着变
 	var v4507 := str(_view(a, 4507).get("note", ""))
 	var v10707 := str(_view(a, 10707).get("note", ""))
-	_check("marsha_text", v4507.contains("每段 敏捷×2.4") and not v4507.contains("魔法攻击×1") and v4507.contains("专属·御风术")
-		and v10707.contains("敏捷×120%") and not v10707.contains("魔法攻击×50%"), [_lines(v4507), _lines(v10707)])
+	_check("marsha_text", v4507.contains("每段 敏捷×4.8") and not v4507.contains("魔法攻击×2") and v4507.contains("专属·御风术")
+		and v10707.contains("每段 敏捷×2.4") and not v10707.contains("魔法攻击×"), [_lines(v4507), _lines(v10707)])
 	var hc := XHelpCard.kind_of(_view(a, 4507))
 	_check("marsha_help_card_kind", hc == "skill", hc)
 	# 别人装：照读魔攻，文字变灰

@@ -1829,7 +1829,7 @@ func _draw_frame() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.draw_center = false
 		if robe_card:
-			sb.border_color = Color(XUiSkin.HP, 0.6)
+			sb.border_color = Color(XUiSkin.ROBE, 0.6)
 		elif quality > 0:
 			sb.border_color = Color(XUiSkin.quality_color(clampi(XQuality.grade_of(quality), 0, 6)), 0.58)
 		else:
@@ -2104,7 +2104,7 @@ func _apply_sections(w: float) -> void:
 	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0, "title_prefix": _title_prefix}, true)
 	var bc := Color(XUiSkin.LINE, 0.38)
 	if robe_card:
-		bc = Color(XUiSkin.HP, 0.6)
+		bc = Color(XUiSkin.ROBE, 0.6)
 	elif quality > 0:
 		bc = Color(XUiSkin.quality_color(clampi(XQuality.grade_of(quality), 0, 6)), 0.58)
 	d["border_color"] = bc

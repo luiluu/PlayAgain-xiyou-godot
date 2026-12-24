@@ -985,7 +985,7 @@ func _label(text: String, size_px := BODY_SIZE, color := TEXT, bold := false) ->
 ## 按钮：XWebPanel 主题（内距 9/12、高 47.2）；gp-primary 青边浅青底、gp-danger 红字红边；选中项光标色；不可点整体 0.4
 func _button(text: String, cls := "", disabled := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = XStatText.show(text)
 	b.disabled = disabled
 	if skin:
 		return _skin_button(b, cls)
@@ -1082,7 +1082,7 @@ func _make(n: Dictionary) -> Control:
 			ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var pick := -1
 			for idx in n.options.size():
-				ob.add_item(str(n.options[idx].label), idx)
+				ob.add_item(XStatText.show(str(n.options[idx].label)), idx)
 				if n.value != null and str(n.options[idx].value) == str(n.value):
 					pick = idx
 			ob.select(pick)
@@ -1231,13 +1231,13 @@ func _skin_color(c: Color) -> Color:
 
 ## 字：h1 页名宋体 34、h2 宋体 24、h3 黑体 19 旧金、正文 17；行距 4
 func _skin_label(text: String, size_px: int, color: Color, bold: bool) -> Label:
-	var l := Label.new()
-	l.text = text
+	var l := XStatLabel.new()
+	l.text = XStatText.show(text)
 	var ls := LabelSettings.new()
 	var big := bold and size_px >= SIZES.h2
 	ls.font = XUiSkin.font("title" if big else "body")
 	ls.font_size = XUiSkin.FS_PAGE if size_px >= SIZES.h1 else (24 if big else (XUiSkin.FS_LIST if bold else XUiSkin.FS_AUX_MAX))
-	ls.font_color = _skin_color(color)
+	ls.font_color = l.setup(_skin_color(color))
 	ls.outline_size = XUiSkin.outline_size()
 	ls.outline_color = XUiSkin.outline_color()
 	ls.line_spacing = 4

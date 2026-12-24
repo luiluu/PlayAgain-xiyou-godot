@@ -344,6 +344,7 @@ func _test_rollback_and_xiyou() -> void:
 	var on_caps_bad := T643_CLEARED_PENDING.filter(func(sid): return not is_equal_approx(XTianqiBase.single_hit_cap(xu_on, sid), 4.4))
 	lg_on.end_battle(0)
 
+	XTianqiBase.TUNE_T871 = false  # T871 也给渡鸦 10126 写了副系数，同理
 	XTianqiBase.TUNE_T643 = false
 	XTianqiBase.STAT_FOLD = false  # T870 叠在上面，给流萤 10623 另写了主副系数，一起关掉才是 T644 的样子
 	XTianqiSkills.reload_table()
@@ -361,6 +362,7 @@ func _test_rollback_and_xiyou() -> void:
 		[r9995_off, d10218_off, any_sub_off, on_caps_bad, off_caps_bad])
 	lg.end_battle(0)
 
+	XTianqiBase.TUNE_T871 = true
 	XTianqiBase.TUNE_T643 = true
 	XTianqiBase.STAT_FOLD = true
 	XTianqiSkills.reload_table()

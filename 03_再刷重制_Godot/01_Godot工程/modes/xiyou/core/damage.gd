@@ -108,6 +108,9 @@ static func action_elements(item: Dictionary, a: XBattler, options := {}) -> Arr
 	var id := int(a.passive_cache().get("damageElement", 0))
 	if id == 0:
 		id = int(item.damage.elementId)
+	var we := XTianqiWeakC2B.element_of(item)  # 弱者专属词条 斯盖「变色龙」（T883）：这一份招转成的元素
+	if we > 0:
+		id = we
 	var es: Array = a.attack_elements() if id < 0 else ([id] if id > 0 else [])
 	es = es.duplicate()
 	var multi: Array = item.get("yep", {}).get("multipleElements", [])
@@ -136,6 +139,9 @@ static func conversion_id(item: Dictionary, a: XBattler, options := {}) -> int:
 	var ctx_save = _context_save(options)
 	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
 	var raw_id := int(a.passive_cache().get("damageElement", 0))
+	var we := XTianqiWeakC2B.element_of(item)  # T883：同上，按转属算（弱点 ×125%，攻击方增伤照原属性）
+	if we > 0:
+		raw_id = we
 	var id := XTianqiElements.map_element_id(raw_id, ctx_save) if tq_deck else raw_id
 	return id if id >= 1 and id <= 15 else 0
 
@@ -535,6 +541,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var critical_mult := maxf(1.0, critical_base + float(frame.criticalAdd)) if critical else 1.0
 	if ctx_tq:
 		critical_mult = XTianqiElementEffects.crit_mult(a, critical_mult)  # 天启篇元素效果（T480）遮蔽锋芒：暴击多出的部分 −33%（没挂恒原值）
+		if critical:
+			critical_mult -= XTianqiWeakC2B.crit_cut(options.get("tianqi_logic"), a, critical_mult)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：必暴那一招暴击伤害加成打折
 	var final_mult := maxf(0.0, 1.0 + float(frame.finalAdd)) * maxf(0.0, float(frame.finalMultiplier))
 	var normal_mult := maxf(0.0, 1.0 + float(frame.normalAdd))
 	var xmas_locked := XXmasGearBattle.locked_elements(item, options)
@@ -567,6 +575,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
 		tianqi *= XTianqiRunewordSigs.out_mult(a, item, options) * XTianqiRunewordSigs.taken_mult(b, kind, options)  # T680（2L～2O 石心／破晓缩减与守护之魂／庇护阵／石心／盾碎承伤减免；西游档／关开关恒 1）
+		tianqi *= XTianqiWeakB2A.out_mult(item, b)  # T882（弱者专属词条 橙的炮火八成、鼬的双龙主次；没换形态恒 1）
 		tianqi *= XTianqiWeakB1C.taken_mult(b)  # T857（弱者专属词条 白起）：每欠 1 点杀气受到的伤害 +5%（没欠、西游档恒 1）
 		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
 	var tq_elem := tq_deck and b is XEnemy
@@ -688,7 +697,9 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		XTianqiLedger.audit(item, a, report.trace, facts, {"skill_pass": maxf(0.0, 1.0 + pass_rate), "race": race.multiplier, "independent": float(self_rates[0]) * float(self_rates[1]), "suit": float(best.get("suit", 1.0))})
 	var settled: float = best.value
 	if options.get("variance", true) and not options.get("preview", false):
+		var steady := settled
 		settled = apply_variance(settled, int(item.damage.variance), options.get("random"))
+		settled += XTianqiWeakC2B.moon_shift(item, steady, settled)  # 弱者专属词条 嫦娥「阴晴圆缺」（T883）：浮动只取一半
 	var out_value := XPower.js_round(settled)  # JS Math.round：负数的 .5 往大取整（roundf 会远离零）
 	if settled > 0.0 and out_value == 0.0:
 		out_value = 1.0

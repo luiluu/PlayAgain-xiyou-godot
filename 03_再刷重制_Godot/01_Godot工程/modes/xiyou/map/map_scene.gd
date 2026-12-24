@@ -1212,6 +1212,13 @@ func run_event(e: MVEvent) -> void:
 		_set_busy(false)
 		refresh_events()
 		return
+	# 启封马老师切磋（XTianqiMaSpar，T880）：一层方间林地 EV009
+	if XTianqiMaSpar.intercepts(XState.current, map_id, e.event_id):
+		_set_busy(true)
+		await XTianqiMaSpar.run_event(self, XState.current)
+		_set_busy(false)
+		refresh_events()
+		return
 	# 天启篇大厅牢妲（XTianqiTrim，O-405）：只剩挑战守层者，难度开关和怪物难度属性不出
 	if XTianqiTrim.intercepts(XState.current, map_id, e.event_id):
 		_set_busy(true)

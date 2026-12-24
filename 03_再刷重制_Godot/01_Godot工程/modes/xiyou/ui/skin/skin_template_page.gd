@@ -460,7 +460,7 @@ static func help_rows(rows: Array, skip_first := true) -> Array:
 		if skip_first and k == 0:
 			continue
 		var r: Array = rows[k]
-		var t := esc.sub(col.sub(XMVText.convert_escapes(str(r[0])), "　　", true), "", true).strip_edges()
+		var t := XStatText.source(esc.sub(col.sub(XMVText.convert_escapes(str(r[0])), "　　", true), "", true).strip_edges())
 		if t == "":
 			continue
 		var c := XHelpCard._css(str(r[2])) if r.size() > 2 else XUiSkin.TEXT_2
@@ -531,6 +531,12 @@ static func _split_stat(chunk: String) -> Array:
 
 ## 给一行「自带」加 spans：[[字, 颜色], …]。认不出任何属性就原样返回
 static func with_stat_spans(r: Dictionary) -> Dictionary:
+	if XStatText.on():   # T888：启封走共用颜色表，名和数同色；冒号照旧统一成全角
+		var c0: Color = XUiSkin.TEXT_2 if XStatText.neutral(r.get("color", XUiSkin.TEXT_2)) else r.color
+		var one := r.duplicate()
+		one["text"] = RegEx.create_from_string("[：:][ \\t　]*(?=[+\\-]?\\d)").sub(str(r.get("text", "")), "：", true)
+		one["color"] = c0
+		return one
 	if not XUiSkin.detail_on():
 		return _with_stat_spans_legacy(r)
 	var base: Color = r.get("color", XUiSkin.TEXT_2)

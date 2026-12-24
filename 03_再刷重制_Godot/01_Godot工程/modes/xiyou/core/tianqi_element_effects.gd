@@ -317,7 +317,7 @@ static func _frame_for(fx: Dictionary, src) -> Dictionary:
 ## BattleLogic.apply 末尾：只记账不掷（§3.1 段记录）
 static func note_hit(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var fx := _fx(logic)
-	if fx.is_empty() or u == null or t == null:
+	if fx.is_empty() or u == null or t == null or XTianqiWeakB2A.is_arc(skill):  # T882：娜莎传出去的电不判雷属性的麻痹
 		return
 	if bool(r.get("missed", false)) or bool(r.get("evaded", false)) or bool(r.get("unused", false)):
 		return

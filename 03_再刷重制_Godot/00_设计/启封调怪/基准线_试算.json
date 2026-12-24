@@ -1,0 +1,11364 @@
+{
+ "_note": "【试算，不是实量】H＝现行守层者那场艰险开场血 ÷ 8 回合，再抹成逐层不降；参考队＝艰险丙档中位装备 3 强 1 弱一支队，隔几层读一次、中间沿用低的那层；群效率 G 用设计稿 2.6.7 的示意数；五档 Q、R 都先当 100。E2 量完整份换掉。",
+ "freeze": {
+  "K": 0.5,
+  "enemy_hp_pct": 40.0,
+  "kind": "试算"
+ },
+ "raw_H": {
+  "1": 412,
+  "2": 884,
+  "3": 3000,
+  "4": 5960,
+  "5": 4280,
+  "6": 3428,
+  "7": 2620,
+  "8": 27440,
+  "9": 31640,
+  "10": 8560,
+  "11": 26480,
+  "12": 11720,
+  "13": 10440,
+  "14": 18120,
+  "15": 13520,
+  "16": 20720,
+  "17": 257200,
+  "18": 330000,
+  "19": 47200,
+  "20": 740000,
+  "21": 326800,
+  "22": 556000,
+  "23": 259600,
+  "24": 183200,
+  "25": 984000,
+  "26": 460000,
+  "27": 188000,
+  "28": 612000,
+  "29": 1284000,
+  "30": 78000,
+  "31": 648000,
+  "32": 98800,
+  "33": 32200,
+  "34": 3000000
+ },
+ "base": {
+  "1": {
+   "xunchang": {
+    "H": 412,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 412,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 412,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 412,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 412,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "2": {
+   "xunchang": {
+    "H": 884,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 884,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 884,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 884,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 884,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "3": {
+   "xunchang": {
+    "H": 3000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "4": {
+   "xunchang": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 85443.0,
+    "A": {
+     "atk": 532,
+     "mat": 641
+    },
+    "S": 275,
+    "L": 231,
+    "team": [
+     {
+      "mhp": 27360.0,
+      "def": 685,
+      "mdf": 685,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 26120.0,
+      "def": 596,
+      "mdf": 580,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 18836.0,
+      "def": 283,
+      "mdf": 276,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 7,
+      "mev": 0
+     },
+     {
+      "mhp": 13127.0,
+      "def": 254,
+      "mdf": 247,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "5": {
+   "xunchang": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "6": {
+   "xunchang": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "7": {
+   "xunchang": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3891,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "8": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "9": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "10": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 150081.0,
+    "A": {
+     "atk": 915,
+     "mat": 972
+    },
+    "S": 403,
+    "L": 359,
+    "team": [
+     {
+      "mhp": 37304.0,
+      "def": 841,
+      "mdf": 841,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 17,
+      "mev": 0
+     },
+     {
+      "mhp": 38381.0,
+      "def": 803,
+      "mdf": 782,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 39907.0,
+      "def": 768,
+      "mdf": 748,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 9,
+      "mev": 0
+     },
+     {
+      "mhp": 34489.0,
+      "def": 771,
+      "mdf": 751,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "11": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "12": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "13": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "14": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "15": {
+   "xunchang": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 16647,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "16": {
+   "xunchang": {
+    "H": 20720,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 20720,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 20720,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 20720,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 20720,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "17": {
+   "xunchang": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 333716.0,
+    "A": {
+     "atk": 1966,
+     "mat": 2193
+    },
+    "S": 868,
+    "L": 716,
+    "team": [
+     {
+      "mhp": 82072.0,
+      "def": 2093,
+      "mdf": 2093,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 77563.0,
+      "def": 1735,
+      "mdf": 1691,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 5,
+      "mev": 0
+     },
+     {
+      "mhp": 104045.0,
+      "def": 2328,
+      "mdf": 2269,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 6,
+      "mev": 0
+     },
+     {
+      "mhp": 70036.0,
+      "def": 1501,
+      "mdf": 1463,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "18": {
+   "xunchang": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "19": {
+   "xunchang": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 158821,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "20": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "21": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "22": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "23": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "24": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 571097.0,
+    "A": {
+     "atk": 3476,
+     "mat": 4153
+    },
+    "S": 1648,
+    "L": 1361,
+    "team": [
+     {
+      "mhp": 124124.0,
+      "def": 3117,
+      "mdf": 3117,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 18,
+      "mev": 0
+     },
+     {
+      "mhp": 140201.0,
+      "def": 3193,
+      "mdf": 3111,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 8,
+      "mev": 0
+     },
+     {
+      "mhp": 184257.0,
+      "def": 4164,
+      "mdf": 4057,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 10,
+      "mev": 0
+     },
+     {
+      "mhp": 122515.0,
+      "def": 2513,
+      "mdf": 2449,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 4,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "25": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "26": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "27": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "28": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "29": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 953325.0,
+    "A": {
+     "atk": 6082,
+     "mat": 6690
+    },
+    "S": 2582,
+    "L": 1953,
+    "team": [
+     {
+      "mhp": 216417.0,
+      "def": 5846,
+      "mdf": 5846,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 65,
+      "mev": 0
+     },
+     {
+      "mhp": 248505.0,
+      "def": 5692,
+      "mdf": 5546,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 26,
+      "mev": 0
+     },
+     {
+      "mhp": 259223.0,
+      "def": 5829,
+      "mdf": 5679,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 22,
+      "mev": 0
+     },
+     {
+      "mhp": 229180.0,
+      "def": 5444,
+      "mdf": 5304,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 3,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "30": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "31": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "32": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "33": {
+   "xunchang": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 307879,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "34": {
+   "xunchang": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "35": {
+   "xunchang": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  },
+  "36": {
+   "xunchang": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jianxian": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "jiusi": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "lianyu": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   },
+   "zhengdao": {
+    "H": 3000000,
+    "G": {
+     "2": 150,
+     "3": 180,
+     "4": 200,
+     "5": 220
+    },
+    "E": 1375167.0,
+    "A": {
+     "atk": 7828,
+     "mat": 9022
+    },
+    "S": 3588,
+    "L": 2995,
+    "team": [
+     {
+      "mhp": 323855.0,
+      "def": 8769,
+      "mdf": 8769,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 67,
+      "mev": 20
+     },
+     {
+      "mhp": 360925.0,
+      "def": 8546,
+      "mdf": 8327,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 30,
+      "mev": 30
+     },
+     {
+      "mhp": 364593.0,
+      "def": 8284,
+      "mdf": 8071,
+      "take_phys": 88,
+      "take_mag": 88,
+      "take_certain": 88,
+      "hit": 100,
+      "eva": 55,
+      "mev": 0
+     },
+     {
+      "mhp": 325794.0,
+      "def": 7421,
+      "mdf": 7231,
+      "take_phys": 98,
+      "take_mag": 98,
+      "take_certain": 98,
+      "hit": 100,
+      "eva": 13,
+      "mev": 0
+     }
+    ]
+   }
+  }
+ },
+ "difficulty": {
+  "Q": {
+   "xunchang": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "jianxian": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "jiusi": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "lianyu": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "zhengdao": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ]
+  },
+  "R": {
+   "xunchang": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "jianxian": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "jiusi": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "lianyu": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "zhengdao": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ]
+  }
+ }
+}
