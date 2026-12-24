@@ -2058,6 +2058,34 @@ def check_permanent_timed(_args) -> bool:
     return _report('skill_rework.json＋general_books.json', '限时状态不带永久标记（T876）', bad)
 
 
+# T895：被动类别的技能不能在战斗里主动放（启封徐凤年剑一～剑八改了类别没封场合，自动战斗放出 1 万亿）。
+# 下面三条是原版就用「点一下」开选择框／变身的功能键，照旧
+PASSIVE_ACTIVE_OK = {2504: '五行移位', 5883: '重生之流派选择系统', 10538: '完全形态*虚白'}
+PASSIVE_STYPE = 4
+
+
+def passive_castable_rules(table: dict, skills_db=None) -> list:
+    """技能改写 kind＝被动，或技能类型＝被动的技能，改写后场合不能是 0（总是）／1（战斗中）。要读 generated/db/Skills.json，不在时只查改写行自己写了场合的。"""
+    if skills_db is None:
+        try:
+            rows = json.loads((DB_DIR / 'Skills.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            rows = []
+        skills_db = {r['id']: r for r in rows if r}
+    sk = table.get('skills', {})
+    new = table.get('new_skills', {})
+    bad = []
+    for sid in sorted(set(skills_db) | {int(k) for k in sk if k.isdigit()} | {int(k) for k in new if k.isdigit()}):
+        row = sk.get(str(sid)) or {}
+        base = skills_db.get(sid) or skills_db.get((new.get(str(sid)) or {}).get('from')) or {}
+        fields = row.get('fields') or {}
+        occ = fields.get('occasion', base.get('occasion'))
+        stype = fields.get('stypeId', base.get('stypeId'))
+        if occ in (0, 1) and (row.get('kind') == '被动' or stype == PASSIVE_STYPE) and sid not in PASSIVE_ACTIVE_OK:
+            bad.append('skills/%d %s 是被动却能在战斗里主动放：改写行加 "fields": {"occasion": 3}' % (sid, row.get('name') or base.get('name', '')))
+    return bad
+
+
 def check_skill_rework(_args) -> bool:
     path = DATA_DIR / 'skill_rework.json'
     if not path.is_file():
@@ -2065,7 +2093,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table)
+        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)
