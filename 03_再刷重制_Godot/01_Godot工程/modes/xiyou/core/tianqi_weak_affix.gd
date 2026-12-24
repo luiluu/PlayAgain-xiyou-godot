@@ -181,6 +181,7 @@ static func start(logic) -> void:
 	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
 	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
 	XTianqiWeakC2B.install()  # 卡 2B 八人（T883）的处理对象
+	XTianqiWeakB2A.install()  # 卡 2A 七人（T882）的处理对象
 	if _active(logic):
 		_store(logic)
 	XTianqiWeakB1C.battle_start(logic)  # 至尊宝开战定持印人；要写库存，排在 _store 之后
@@ -389,7 +390,7 @@ static func note_hit(logic, u, skill, t, r) -> void:
 		return
 	if u.is_actor() == t.is_actor() or _skill_key(skill) != str(f.skill):
 		return
-	f.hits.append({"user": u, "target": t, "hp": float(r.get("hp", 0.0))})
+	f.hits.append({"user": u, "target": t, "hp": float(r.get("hp", 0.0)), "added": r.get("added", [])})  # added：这一段新挂上的状态（T882）
 
 
 ## 这一根里直接有效命中过 t 的次数（多段算多次；专属自己决定「只算一次」）

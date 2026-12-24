@@ -15,6 +15,29 @@ var results: Array = []
 ## 命中、闪避、再次释放固定，其余抽样照原来
 class RollLogic extends XBattleLogic:
 	var recast := false
+	var dodger = null  # 这个人必定躲开（T882）
+	var resist := 0  # 这个状态谁都挂不上（T882）
+	var answer = null  # 挨了娜莎传电的人立刻还一手（T882）：{u 谁, skill 用什么}
+	var answer_segs := []  # 还手前后元素效果记下的段数
+	func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
+		return 0.0 if dodger != null and is_same(t, dodger) else super(u, skill, t)
+	func state_rate(b: XBattler, id: int) -> float:
+		return 0.0 if id == resist else super(b, id)
+	func _segs() -> int:
+		var fx := XTianqiElementEffects._fx(self)
+		var n := 0
+		for f in fx.get("frames", []) + fx.get("loose", []):
+			n += f.get("segs", []).size()
+		return n
+	func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+		var r := super(u, skill, t)
+		if answer != null and is_same(t, answer.u) and is_same(u, answer.target) and XTianqiWeakAffix.kind(self) != XTianqiWeakAffix.ROOT:
+			var x = answer
+			answer = null
+			var n0 := _segs()
+			super.apply(x.u, x.skill, u)
+			answer_segs = [n0, _segs()]
+		return r
 	func _float(tag: String) -> float:
 		var v := super(tag)
 		match tag:
