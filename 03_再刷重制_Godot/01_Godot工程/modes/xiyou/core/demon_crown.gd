@@ -104,6 +104,21 @@ const ANC_KEY := "anc"
 const ANC_MAX := 64
 const STAR_BLOCK_TEXT := "\"头顶\"成长记录暂不可用，这件\"头顶\"先留在仓库里"
 
+## T901（仅启封／天启篇）：true＝启封档的「头顶」完全不读写外部账本 crown_progress_v1，成长直接记在装备实例上、
+## 遭遇序号／合格深渊掉落序号与 33 场保底计数记在本档 flags.tianqi.crown；合格深渊掉落按本档确定性随机流（orb_seed＋掉落序号＋地图＋敌群）掷点，
+## 掉落序号只在打赢合格深渊时＋1（逃跑／战败／普通战斗／读档均不变），同档读档重打同一场结果一致、连续合格胜仗独立抽样；
+## 星级仓库按西游／启封隔离头顶（先查本档 _codexCrownKnown／账本归属，隔开件留在仓库并提示），启封间跨档取出归 0，同档重复 UID 换新 UID 保留各自层数。
+## false＝回退到 T901 之前（启封档照旧走外部账本、星级仓库不隔离）。
+## 注意（P3-3）：若启封档在 TIANQI_LOCAL＝true 期间已于本档装备上积累新成长，将本开关关回 false 后，读档／重放会用外部账本的旧层数覆盖装备上的新成长。
+static var TIANQI_LOCAL := true
+## 测试钩子（仅启封档）：非负时替代合格深渊掉落确定性掷点（<0 为正常确定性随机流）
+static var tq_roll_override := -1.0
+const TQ_SECTION := "crown"
+const TQ_STAR_TQ_KEY := "tq_crown_star_tq"
+const TQ_STAR_SRC_KEY := "tq_crown_star_src"
+## 玩家可见文字（待小A 文字审）：星级仓库跨模式取出头顶时的提示（P3-1 定稿）
+const STAR_MODE_BLOCK_TEXT := "这件\"头顶\"与当前存档不相容，暂留仓库"
+
 ## 测试改路径；空则跟 XSave.dir()
 static var path_override := ""
 static var _loaded_path := "<unloaded>"
@@ -228,8 +243,9 @@ static func describe(item: Dictionary) -> void:
 	item.meta.ici = str(q)
 	var rate := 1.0 + XTianqiGear.crown_bonus(bonus(item)) / 100.0  # 天启篇八项加成夹上限（账本里的成长不截）
 	var traits: Array = (item.get("traits", []) as Array).filter(func(t): return not bool(t.get("_codexCrown", false)))
+	var err_zero := storage_error != "" and not _tq_local(XState.current)
 	for n in range(8):
-		traits.append({"code": 21, "dataId": n, "value": 1.0 if storage_error != "" else rate, "_codexCrown": true})
+		traits.append({"code": 21, "dataId": n, "value": 1.0 if err_zero else rate, "_codexCrown": true})
 	item.traits = traits
 	note = RegEx.create_from_string("<pos=APs text=成长[：:]八项全属性[^>]*>\\s*").sub(note, "", true)
 	note = RegEx.create_from_string("<pos=APs text=%s[^>]*>\\s*" % HINT_MARK).sub(note, "", true)
@@ -303,8 +319,10 @@ static func profile(s: XState):
 		s.flags[PROFILE_FLAG] = id
 	return _ledger.profiles[id]
 
-## D.record：本档那条的副本（null＝不可用）
+## D.record：本档那条的副本（null＝不可用；启封本地模式不走外部账本，返回 null）
 static func record(s: XState):
+	if _tq_local(s):
+		return null
 	var p = profile(s)
 	return p.duplicate(true) if p != null else null
 
@@ -515,6 +533,133 @@ static func _spec(s: XState) -> Dictionary:
 static func _xiyou_fix(s: XState) -> bool:
 	return CROSS_SAVE_FIX and s != null and not XTianqi.active(s)
 
+static func _tq_local(s: XState) -> bool:
+	return TIANQI_LOCAL and s != null and XTianqi.active(s)
+
+## XTianqiSave._fill 回调：补齐 flags.tianqi.crown 分区默认键
+static func fill_tq_section(d: Dictionary) -> void:
+	if not d.has("seq"):
+		d["seq"] = 0
+	if not d.has("drop_seq"):
+		d["drop_seq"] = 0
+	if not d.has("pity"):
+		d["pity"] = 0
+
+static func _tq_sec(s: XState) -> Dictionary:
+	return XTianqiSave.section(s, TQ_SECTION)
+
+static func _tq_peek_sec(s: XState) -> Dictionary:
+	var sec = XTianqiSave.peek(s, TQ_SECTION)
+	return sec if sec is Dictionary else {}
+
+static func _tq_seq(s: XState) -> int:
+	var sec := _tq_peek_sec(s)
+	return maxi(int(sec.get("seq", 0)), int(s.flags.get(SEQ_FLAG, 0)))
+
+static func _tq_set_seq(s: XState, v: int) -> void:
+	var val := maxi(0, v)
+	_tq_sec(s)["seq"] = val
+	s.flags[SEQ_FLAG] = val
+
+static func _tq_drop_seq(s: XState) -> int:
+	return maxi(0, int(_tq_peek_sec(s).get("drop_seq", 0)))
+
+static func _tq_set_drop_seq(s: XState, v: int) -> void:
+	_tq_sec(s)["drop_seq"] = maxi(0, v)
+
+static func _tq_pity(s: XState) -> int:
+	return maxi(0, int(_tq_peek_sec(s).get("pity", 0)))
+
+static func _tq_set_pity(s: XState, v: int) -> void:
+	_tq_sec(s)["pity"] = maxi(0, v)
+
+## 只读查 UID 是否在本档 _codexCrownKnown 名单里（不建新数组）
+static func _known_in_save(s: XState, uid: String) -> bool:
+	if s == null or uid == "":
+		return false
+	var arr = s.flags.get(KNOWN_FLAG)
+	return arr is Array and arr.has(uid)
+
+static func _note_known(s: XState, uid: String) -> void:
+	if s == null or uid == "":
+		return
+	var k := _known(s)
+	if not k.has(uid):
+		k.append(uid)
+
+## T901 启封档合格深渊掉落确定性掷点：
+## 种子只由本档 orb_seed ＋ 合格深渊获胜序号 drop_ordinal（仅打赢合格深渊时＋1）经 SHA-256 派生，不带敌群号（P2-4），
+## 同档读档、换到不同敌群（539～542）、逃跑、战败、先打普通仗后再打同一场合格深渊，drop_ordinal 不变，掷点结果完全一致（防 SL）；
+## 连续打赢两场合格深渊因 drop_ordinal 递增（k → k+1）经 SHA-256 雪崩效应派生独立种子，不会连出相同结果。
+static func tq_drop_roll(s: XState, drop_ordinal: int, _troop := 0) -> float:
+	if tq_roll_override >= 0.0:
+		return tq_roll_override
+	var base_hex := XRandomStream.hex64(int(s.orb_seed))
+	var key := "tianqi_demon_crown_drop|%d" % drop_ordinal
+	var derived := XRandomStream.derive(base_hex, key)
+	return XRandomStream.create(derived, "tianqi_demon_crown").next_float("drop")
+
+static func _tq_all_crowns(s: XState) -> Array:
+	var out := owned(s)
+	for e in stored(s):
+		if not out.any(func(x): return is_same(x, e)):
+			out.append(e)
+	return out
+
+static func _tq_has_other_uid(s: XState, uid: String, exclude = null) -> bool:
+	if uid == "":
+		return false
+	for e in _tq_all_crowns(s):
+		if (exclude == null or not is_same(e, exclude)) and str(e.get(UID, "")) == uid:
+			return true
+	return false
+
+static func _tq_create_item(s: XState) -> Dictionary:
+	var item := _spec(s)
+	var uid := uuid()
+	item[UID] = uid
+	_note_known(s, uid)
+	s.register_gear(item)
+	s.gear.append(item)
+	describe(item)
+	return item
+
+static func _tq_sync_all(s: XState) -> void:
+	var seen := {}
+	for e in _tq_all_crowns(s):
+		e.erase(STAR_SRC_KEY)
+		e.erase(TQ_STAR_SRC_KEY)
+		e.erase(TQ_STAR_TQ_KEY)
+		e.erase(STAR_IN_KEY)
+		var u := str(e.get(UID, ""))
+		if u == "" or seen.has(u):
+			u = uuid()
+			while seen.has(u):
+				u = uuid()
+			e[UID] = u
+		seen[u] = true
+		_note_known(s, u)
+		describe(e)
+	for a in s.actors.values():
+		if not gear(a).is_empty():
+			a.refresh_passive()
+			a.param_mark_dirty()
+	var seq := _tq_seq(s)
+	if seq > 0 or not _tq_peek_sec(s).is_empty():
+		_tq_set_seq(s, seq)
+
+## 星级仓库里这件头顶是否属于启封（天启篇）模式：
+## - 有显式 TQ_STAR_TQ_KEY 时直接认它；
+## - 无归属标记的旧件：带西游来源键 STAR_SRC_KEY 算西游件；否则带天启随机／词条／来源键算启封件，其余算西游件。
+static func is_tianqi_crown(rec) -> bool:
+	if not is_gear(rec):
+		return false
+	if rec.has(TQ_STAR_TQ_KEY):
+		return bool(rec.get(TQ_STAR_TQ_KEY, false))
+	if rec.has(STAR_SRC_KEY):
+		return false
+	return XTianqiRandom.has_seed_id(rec) or rec.has("tq_rng_n") or rec.has("tianqi_affixes") or rec.has(TQ_STAR_SRC_KEY)
+
 static func _all_crowns(s: XState) -> Array:
 	var out := owned(s)
 	if _xiyou_fix(s) and WAREHOUSE_KEEP:
@@ -610,8 +755,16 @@ static func _idle(s: XState) -> bool:
 
 
 # ---- 接线 ----
-## gainItem 包装：得到数据库那件改由账本发，返回发了几件
+## gainItem 包装：得到数据库那件改由账本发（启封本地模式直接本档造件，不碰外部账本），返回发了几件
 static func grant(s: XState, amount: int) -> int:
+	if _tq_local(s):
+		var local_got := 0
+		for i in range(amount):
+			_tq_create_item(s)
+			local_got += 1
+		if local_got > 0:
+			XPower.clear_cache()
+		return local_got
 	var got := 0
 	for i in range(amount):
 		var uid := uuid()
@@ -622,8 +775,10 @@ static func grant(s: XState, amount: int) -> int:
 static func mutating() -> bool:
 	return _mutating
 
-## gainItem 包装：带 uid 的被直接失去，记 removed（重放时移除）；成功返回 true
+## gainItem 包装：带 uid 的被直接失去，记 removed（重放时移除）；成功返回 true（启封本地模式不写外部账本，返回 false 交由 XState.lose_gear 移除）
 static func lost(s: XState, item: Dictionary) -> bool:
+	if _tq_local(s):
+		return false
 	var uid := str(item.get(UID, ""))
 	if _mutating or uid == "":
 		return false
@@ -637,7 +792,29 @@ static func lost(s: XState, item: Dictionary) -> bool:
 static func begin(s: XState, troop: int, roll: Callable, logic = null) -> void:
 	_for(s)
 	battle = null
-	if storage_error != "" or s == null:
+	if s == null:
+		return
+	if _tq_local(s):
+		var eligible_local := _drop_battle(s, troop)
+		var crowns_local := _tq_all_crowns(s)
+		if crowns_local.is_empty() and not eligible_local:
+			return
+		_tq_sync_all(s)
+		var wears_local := []
+		for a in s.battle_members():
+			var g := gear(a)
+			if a.is_alive() and not g.is_empty() and str(g.get(UID, "")) != "":
+				wears_local.append({"actor": int(a.actor_id), "uid": str(g[UID]), "valid": true})
+		if wears_local.is_empty() and not eligible_local:
+			return
+		var ordinal_local := _tq_seq(s)
+		var drop_ordinal_local := _tq_drop_seq(s)
+		var roll_local = tq_drop_roll(s, drop_ordinal_local, troop) if eligible_local else null
+		battle = {"local": true, "key": "b:%d" % ordinal_local, "ordinal": ordinal_local, "drop_ordinal": drop_ordinal_local,
+			"troop": troop, "map": s.map_id, "eligible": eligible_local, "roll": roll_local, "wears": wears_local,
+			"serial": {}, "same": true, "finished": false, "row": null, "floor": XTianqiGrowth.crown_facts(s, logic) if logic != null else null}
+		return
+	if storage_error != "":
 		return
 	if _idle(s) and not _drop_battle(s, troop):
 		return
@@ -673,10 +850,12 @@ static func begin(s: XState, troop: int, roll: Callable, logic = null) -> void:
 		return true)
 
 static func pity_on(s: XState) -> bool:
-	return PITY and s != null and not XTianqi.active(s)
+	return PITY and s != null and (not XTianqi.active(s) or TIANQI_LOCAL)
 
-## 本档账本里的保底计数（不可用或没有＝0；给专项和界面看）
+## 本档保底计数（启封本地模式读 flags.tianqi.crown.pity；西游档读账本 pity；不可用或没有＝0）
 static func pity_of(s: XState) -> int:
+	if _tq_local(s):
+		return _tq_pity(s)
 	var p = profile(s)
 	return int(p.get(PITY_KEY, 0)) if p is Dictionary else 0
 
@@ -689,6 +868,43 @@ static func finish(s: XState, result: int) -> void:
 	if b == null or b.finished:
 		return
 	b.finished = true
+	if bool(b.get("local", false)):
+		if s != null:
+			var members := s.battle_members()
+			var grow := result == 0 and XTianqiGrowth.crown_floor_ok_snap(s, b.get("floor"), XRaceBattle.active_logic())
+			var dirty := false
+			if grow:
+				for x in (b.wears as Array):
+					var a: XActor = s.actors.get(int(x.actor))
+					if bool(x.valid) and a != null and a.is_alive() and members.has(a):
+						var g := gear(a)
+						if not g.is_empty() and str(g.get(UID, "")) == str(x.uid):
+							g[BONUS] = next(bonus(g))
+							describe(g)
+							a.refresh_passive()
+							a.param_mark_dirty()
+							dirty = true
+			if result == 0 and bool(b.get("eligible", false)):
+				var hit := float(b.get("roll", 1.0)) < DROP_RATE
+				var by_pity := false
+				if pity_on(s):
+					var c := _tq_pity(s) + (0 if hit else 1)
+					if not hit and c >= PITY_COUNT:
+						hit = true
+						by_pity = true
+					_tq_set_pity(s, 0 if hit else c)
+					if XTestMode.enabled():
+						print("[XTestMode] T901 启封头顶保底：计数 %d%s" % [_tq_pity(s), "（保底发出）" if by_pity else ("（自然掉，重算）" if hit else "")])
+				if hit:
+					_tq_create_item(s)
+					dirty = true
+					XToast.show_text(DROP_TEXT)
+				_tq_set_drop_seq(s, int(b.get("drop_ordinal", 0)) + 1)  # P2-2：掉落序号仅在打赢合格深渊时＋1
+			if dirty:
+				XPower.clear_cache()
+			_tq_set_seq(s, int(b.ordinal) + 1)
+		battle = null
+		return
 	_safely(s, func():
 		var p = profile(s)
 		if p == null:
@@ -732,9 +948,21 @@ static func finish(s: XState, result: int) -> void:
 		return true)
 	battle = null
 
-## addNewState 包装：穿着的人新倒下，b 减半（战斗中按人按次、战斗外按世界序号各一次）
+## addNewState 包装：穿着的人新倒下，b 减半（启封本地模式直接改装备实例，不碰外部账本；西游档按人按次／世界序号写账本）
 static func on_death(s: XState, a) -> void:
-	if _mutating or s == null or not (a is XActor) or not is_same(s.actors.get(a.actor_id), a) or storage_error != "":
+	if _mutating or s == null or not (a is XActor) or not is_same(s.actors.get(a.actor_id), a):
+		return
+	if _tq_local(s):
+		var g_local := gear(a)
+		if g_local.is_empty():
+			return
+		g_local[BONUS] = bonus(g_local) * 0.5
+		describe(g_local)
+		a.refresh_passive()
+		a.param_mark_dirty()
+		XPower.clear_cache()
+		return
+	if storage_error != "":
 		return
 	var g := gear(a)
 	var uid := str(g.get(UID, ""))
@@ -784,19 +1012,29 @@ static func equip_changed(a) -> void:
 		if int(x.actor) == int(a.actor_id) and str(x.uid) != uid:
 			x.valid = false
 
-## makeSaveContents 包装：收编、重放
+## makeSaveContents 包装：收编、重放（启封本地模式只同步本档内存，绝不碰外部账本）
 static func before_save(s: XState) -> void:
-	if _mutating or s == null or _idle(s):
+	if _mutating or s == null:
+		return
+	if _tq_local(s):
+		_for(s)
+		_tq_sync_all(s)
+		return
+	if _idle(s):
 		return
 	_for(s)
 	_safely(s, func(): return _heal(s) and _adopt(s) and replay(s))
 
-## extractSaveContents 包装：记旧档身份，收编、重放（本档没碰过账本、也没有魔冠就什么都不做）
+## extractSaveContents 包装：记旧档身份，收编、重放（启封本地模式只刷新本档实例，绝不碰外部账本）
 static func after_load(s: XState, identity: String) -> void:
 	_for(s)
 	_legacy = identity
 	error = ""
 	battle = null
+	if _tq_local(s):
+		storage_error = ""
+		_tq_sync_all(s)
+		return
 	if _idle(s):
 		return
 	if WAREHOUSE_KEEP:
@@ -863,10 +1101,31 @@ static func _peek_profile_id(s: XState, l) -> String:
 	return str((l.get("legacy", {}) as Dictionary).get(key, "")) if key != "" else ""
 
 
-## 星级仓库取出前：带 UID 的头顶、来源是本档或不明，但账本读不了／本档记录缺失时分不清本档跨档，先不让取（原件留在仓库，恢复记录后再取）。
-## 返回提示文字，可以取为 ""（T745 R1 P1-3）
+## 星级仓库取出前：
+## 1. T901（TIANQI_LOCAL 开）：先看 UID 在不在本档 _codexCrownKnown（西游再兜底查本档账本 items），在就认本档直接放行，
+##    绝不误拦改版前旧库存与西游本档自存件（P1-1／P2-1）；否则再按西游／启封模式归属隔离，不相容的留在仓库并返回简短提示；
+##    启封档放行后不依赖外部账本；
+## 2. 西游档取西游头顶（T745 R1 P1-3）：带 UID 且来源是本档或不明，但账本读不了／本档记录缺失时先不让取。
+## 返回提示文字，可以取为 ""。
 static func star_withdraw_blocked(s: XState, rec: Dictionary) -> String:
-	if not _xiyou_fix(s) or not is_gear(rec) or str(rec.get(UID, "")) == "":
+	if s == null or not is_gear(rec):
+		return ""
+	if TIANQI_LOCAL:
+		var is_tq_save := XTianqi.active(s)
+		var uid_chk := str(rec.get(UID, ""))
+		var own_known := _known_in_save(s, uid_chk)
+		if not own_known:
+			var own_xy_ledger := false
+			if not is_tq_save and uid_chk != "":
+				var l0 = load_ledger()
+				var pid0 := _peek_profile_id(s, l0) if l0 is Dictionary else ""
+				if pid0 != "" and (l0.profiles as Dictionary).has(pid0):
+					own_xy_ledger = ((l0.profiles[pid0] as Dictionary).get("items", {}) as Dictionary).has(uid_chk)
+			if not own_xy_ledger and is_tq_save != is_tianqi_crown(rec):
+				return STAR_MODE_BLOCK_TEXT
+		if is_tq_save:
+			return ""
+	if not _xiyou_fix(s) or str(rec.get(UID, "")) == "":
 		return ""
 	var l = load_ledger()
 	if l == null:
@@ -879,7 +1138,7 @@ static func star_withdraw_blocked(s: XState, rec: Dictionary) -> String:
 
 
 ## 头顶上与仓库来源有关的几个键（回滚、取消取出时整组还原）
-const _STAR_KEYS := [UID, BONUS, STAR_SRC_KEY, STAR_IN_KEY]
+const _STAR_KEYS := [UID, BONUS, STAR_SRC_KEY, STAR_IN_KEY, TQ_STAR_TQ_KEY, TQ_STAR_SRC_KEY]
 
 static func _star_snap(rec: Dictionary) -> Dictionary:
 	var out := {}
@@ -897,11 +1156,24 @@ static func _star_apply(rec: Dictionary, snap: Dictionary) -> void:
 	describe(rec)
 
 
-## 存入星级仓库前：记下本档 profile 编号（写盘失败由 rollback_star_deposit 还原）。
-## undo＝星级仓库取消的那笔「取出中」（取出后没存档又存回来，O-222）：跨档取出时已经清了 UID、层数归 0，
-## 这里按取出前的快照把来源档、原 UID 和层数原样放回（T745 R1 P2-1），不再按本档重写来源。
+## 存入星级仓库前：记下本档来源（写盘失败由 rollback_star_deposit 还原）。
+## - 启封本地模式（T901）：打 TQ_STAR_TQ_KEY＝true 与来源档 orb_seed；取消未存档的跨档取出（undo）时按快照原样放回原件；
+## - 西游档（T745）：记本档 profile 编号，取消未存档的跨档取出按快照放回原件（R1 P2-1）。
 static func before_star_deposit(s: XState, rec: Dictionary, undo: Dictionary = {}) -> Dictionary:
-	if not _xiyou_fix(s) or not is_gear(rec):
+	if s == null or not is_gear(rec):
+		return {}
+	if _tq_local(s):
+		var snap_tq := {"touched": true, "star_keys": _star_snap(rec), "traits": (rec.get("traits", []) as Array).duplicate(true), "note": rec.get("note")}
+		var before_tq = undo.get("rec") if undo.get("rec") is Dictionary else null
+		if before_tq != null and is_gear(before_tq) and str(before_tq.get(UID, "")) != str(rec.get(UID, "")):
+			_star_apply(rec, _star_snap(before_tq))
+			return snap_tq
+		rec.erase(STAR_IN_KEY)
+		rec.erase(STAR_SRC_KEY)
+		rec[TQ_STAR_TQ_KEY] = true
+		rec[TQ_STAR_SRC_KEY] = str(int(s.orb_seed))
+		return snap_tq
+	if not _xiyou_fix(s):
 		return {}
 	var snap := {"touched": true, "star_keys": _star_snap(rec), "traits": (rec.get("traits", []) as Array).duplicate(true), "note": rec.get("note")}
 	var before = undo.get("rec") if undo.get("rec") is Dictionary else null
@@ -934,11 +1206,43 @@ static func rollback_star_deposit(rec: Dictionary, snap: Dictionary) -> void:
 		rec["note"] = snap.note
 
 
-## 从星级仓库取出后：西游档按方案 B——本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（下次存档／开战由 _adopt 重签本档 UID）。
-## 仓库里已存的无来源旧件：UID 在本档账本里算本档（本档编号按 _peek_profile_id 只读查，含旧档原文身份），否则按跨档归 0。
-## 回退开关关掉、天启档：什么都不动，来源标记也留着（T745 R1 P3-1，照修复前原样搬运）。
+## 从星级仓库取出后：
+## - 启封本地模式（T901）：本档（同 orb_seed）取回保留原 UID 与层数；跨启封档取出层数归 0 并重签本地 UID；
+## - 西游档（T745 方案 B）：本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（下次存档／开战由 _adopt 重签本档 UID）。
+## 回退开关关掉：什么都不动，来源标记也留着。
 static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
-	if s == null or not is_gear(rec) or not _xiyou_fix(s):
+	if s == null or not is_gear(rec):
+		return
+	if _tq_local(s):
+		var tq_src := str(rec.get(TQ_STAR_SRC_KEY, ""))
+		var old_uid := str(rec.get(UID, ""))
+		rec.erase(TQ_STAR_SRC_KEY)
+		rec.erase(TQ_STAR_TQ_KEY)
+		rec.erase(STAR_SRC_KEY)
+		rec.erase(STAR_IN_KEY)
+		# P1-1：先查本档 _codexCrownKnown（兼容改版前无来源标记旧库存），再看来源标记 orb_seed
+		var same_tq := _known_in_save(s, old_uid) or (tq_src != "" and tq_src == str(int(s.orb_seed)))
+		if same_tq:
+			# P2-3：本档已存在同 UID 的另一件时换新 UID、保留各自层数，保证两件互不连累
+			if old_uid == "" or _tq_has_other_uid(s, old_uid, rec):
+				var fresh_uid := uuid()
+				while _tq_has_other_uid(s, fresh_uid, rec):
+					fresh_uid = uuid()
+				rec[UID] = fresh_uid
+				_note_known(s, fresh_uid)
+			else:
+				_note_known(s, old_uid)
+			describe(rec)
+			return
+		var new_uid := uuid()
+		while _tq_has_other_uid(s, new_uid, rec):
+			new_uid = uuid()
+		rec[UID] = new_uid
+		_note_known(s, new_uid)
+		rec[BONUS] = 0.0
+		describe(rec)
+		return
+	if not _xiyou_fix(s):
 		return
 	var src := str(rec.get(STAR_SRC_KEY, ""))
 	rec.erase(STAR_SRC_KEY)

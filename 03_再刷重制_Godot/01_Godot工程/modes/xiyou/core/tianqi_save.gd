@@ -49,13 +49,15 @@ const SECTIONS := {
 	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"
 	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
 	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
+	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇／掉落序号、pity 33 场保底计数（不走外部账本）
+	"yunshang": {"v": 1, "owner": "XYunshangOrders"},  # T903 启封云裳订单本地账本：订单、流水、进阶、不朽天丝与已领记录（不走外部账本）
 }
 ## 已接进门面（section／after_load 管迁移）的分区（no_diff_passive 是 vkey 标记，由 sync_difficulty_after_load 在能力刷新前跑）
 const WIRED := [
 	"war", "famine", "plague", "death",
 	"famine_prologue", "summit", "weak_clear", "rewards",
 	"qiyin", "drop", "elements", "money", "trumpet", "skill_grow",
-	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "skill_affix",
+	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "skill_affix", "crown", "yunshang",
 ]
 ## 根上的散键（开局写一次或单值）：rules 规则版本、difficulty、lineup、line、draws／offer 抽角色、reincarnate、
 ## join_gifts 入队赠品已给过的角色号（XTianqi.on_join，T398；老档缺当空）
@@ -84,6 +86,8 @@ const GEAR_KEYS := {
 	"tq_robe_star_tq": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：天启篇天衣存入星级仓库的模式隔离标记（西游档不可见）
 	"tq_affix_v": {"owner": "XTianqiAffixRoll", "copy": true},  # T826（D463）：旧存档再动／再释放词条一次性迁移版本号（只换一次，复制带走）
 	"tq_affix_bak": {"owner": "XTianqiAffixRoll", "copy": true},  # T826 R1：旧存档再动／再释放词条迁移前原始条目与阶位备份（关开关可完整回退还原）
+	"tq_crown_star_tq": {"owner": "XDemonCrown", "copy": true},  # T901：启封头顶存入星级仓库的模式归属标记（与西游档隔离）
+	"tq_crown_star_src": {"owner": "XDemonCrown", "copy": false},  # T901：启封头顶存入星级仓库的来源档 orb_seed（取出即删、复制不带走）
 }
 
 
@@ -268,6 +272,10 @@ static func _fill(s: XState, name: String, d, made: bool) -> void:
 			XTianqiFukong.fill(d)
 		"skill_affix":
 			XTianqiSkillAffix.fill(d)
+		"crown":
+			XDemonCrown.fill_tq_section(d)
+		"yunshang":
+			XYunshangOrders.fill_tq_section(s, d)
 
 
 ## 复制装备时去掉 copy＝false 的键（复制品另拿随机身份）

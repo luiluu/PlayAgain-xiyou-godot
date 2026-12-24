@@ -147,6 +147,7 @@ func _gain(s: XState, kind: String, base: int) -> Dictionary:
 ## 画面参照的摆法：背包武器本体 2、52、3，防具本体 2；宠物 1／2／3，第 2 只出战
 func _setup_ui() -> XState:
 	var s := XState.new_game_blank()
+	s.random_master = "6fcd2edebff74777"  # T901 R2：固定随机主种子，避免学徒斗篷偶发滚出高品质金色文字导致 95/99
 	for id in [1, 8, 9, 10]:
 		s.add_actor(id)
 	XState.current = s
