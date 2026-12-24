@@ -81,6 +81,9 @@ func _run() -> void:
 	var list: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LIST))
 	var rows := []
 	for aid: int in actors_arg:
+		var part := aid - 1000  # 1000～1011：0 组（书、号卷、装备招 387 招）分 12 份跑
+		if part >= 0:
+			aid = 0
 		var who: int = aid if aid > 0 else 1
 		var sd: int = 20261224 + int(aid)
 		_reset_crown_file(crown)
@@ -92,8 +95,11 @@ func _run() -> void:
 		var ctrl := panel(L)
 		rows.append(row0)
 		print("T912 " + JSON.stringify(row0))
-		for sk in list.get(str(aid), []):
-			var id := int(sk)
+		var ids: Array = list.get(str(aid), [])
+		for n in ids.size():
+			var id := int(ids[n])
+			if part >= 0 and n % 12 != part:
+				continue
 			if not only.is_empty() and not only.has(id):
 				continue
 			var t0 := Time.get_ticks_msec()
