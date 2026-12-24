@@ -1,6 +1,6 @@
 extends "res://tests/xiyou_tianqi_elem_resist.gd"
 ## T891 追加（D510）：技能自带、写明几率的旧状态（灼伤、冰冷、碎甲、麻痹）也看该系抗性。
-## 12 条逐条、开关开关各抽一遍比倍率；写「必定」的、跟元素无关的、装备给的不动；弱点不加成、免疫归零、敌打我按我方抗性。
+## 12 条逐条、开关开关各抽一遍比倍率；装备、套装给的同样乘；写「必定」的、跟元素无关的不动；弱点不加成、免疫归零、敌打我按我方抗性。
 
 const M := 1000
 
@@ -31,9 +31,9 @@ func _run() -> void:
 # ---- 旧状态（技能自带、写明几率） ----
 
 const R := 0.4  # 夹具里目标对每一系的有效度（抗性 60%）
-const OLD_HIT := {3643: 521, 4810: 521, 5084: 16, 2225: 100, 7225: 1082, 3650: 274}  # 技能效果：技能 → 状态
-const OLD_PUSH := {4536: 100, 4532: 522, 4533: 523, 2776: 21}  # 造成伤害时附加（被动）：技能 → 状态
-const OLD_RATE := {3643: 0.5, 4810: 0.5, 5084: 0.01, 2225: 0.2, 7225: 0.2, 3650: 0.05}
+const OLD_HIT := {8059: 10852, 7120: 1619, 6026: 1822, 3643: 521, 4810: 521, 5084: 16, 2225: 100, 7225: 1082, 3650: 274}  # 技能效果：技能 → 状态
+const OLD_PUSH := {4540: 722, 4541: 723, 4542: 724, 4543: 725, 4544: 726, 4545: 727, 4546: 728, 4547: 729, 3850: 599, 3852: 600, 4536: 100, 4532: 522, 4533: 523, 2776: 21}  # 造成伤害时附加（被动）：技能 → 状态
+const OLD_RATE := {8059: 0.2, 7120: 0.3, 6026: 0.25, 3643: 0.5, 4810: 0.5, 5084: 0.01, 2225: 0.2, 7225: 0.2, 3650: 0.05}
 
 
 ## 普通怪借副本首领那条路拿一副「全系都抗」的牌：不带首领状态抗性，挂不挂只看几率
@@ -106,6 +106,16 @@ func _renew(a: XActor) -> void:
 	a.read_touch()
 
 
+func _wear_suit(a: XActor, sid: int, n: int) -> void:
+	a.keep_unequippable = true
+	for i in a.equips.size():
+		a.equips[i] = {}
+	for i in n:
+		a.equips[i + 1] = {"kind": "armor", "name": "T891件%d" % sid, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3 + i,
+			"meta": {"req_level": "1"}, "equipment": {"suits": [sid]}}
+	_renew(a)
+
+
 func _with_skill(a: XActor, id: int, body: Callable) -> void:
 	a.skill_ids.append(id)
 	_renew(a)
@@ -146,18 +156,19 @@ func _test_old_states(s: XState) -> void:
 		_with_skill(a, id, func():
 			var sid: int = OLD_PUSH[id]
 			var rows: Array = a.passive_cache().get("pushStates", []).filter(func(x): return int(x.stateId) == sid)
-			for elem in [1, XTianqiElementEffects.old_state_element(sid)]:  # 普通物理招、同系招各一遍
+			for elem in ([1, XTianqiElementEffects.old_state_element(sid)] if id in [4536, 4532, 4533, 2776] else [1]):  # 普通物理招、同系招各一遍
 				var p := _pair(lg, a, _stub(98990, elem), en, sid)
 				print("OLD 伤害附加 %d 状态%d 原%s%% 招系%d：%.3f→%.3f" % [id, sid, str(rows.map(func(x): return x.probability)), elem, p[0], p[1]])
 				if rows.size() != 1 or not _ratio_ok(p, R):
 					bad.append([id, elem, rows, p]))
 	_check("old_push_states_x_resist", bad.is_empty(), bad)
-	# 拳抚夕月的致盲、眩晕、沉默跟元素无关：通过率恒 1
+	# 拳抚夕月的致盲、眩晕、沉默跟元素无关：通过率恒 1；冰封血脉看寒冰。斩沉是物理易伤，没有抗性档，不乘
 	var free := []
 	_with_skill(a, 4376, func():
 		for x in a.passive_cache().get("pushStates", []):
 			free.append([int(x.stateId), XTianqiElementEffects.old_state_through(lg, a, en, _stub(98990, 9), int(x.stateId))]))
-	_check("old_unrelated_states_untouched", free.any(func(x): return x[0] == 37) and free.all(func(x): return x[1] == 1.0), free)
+	_check("old_unrelated_states_untouched", free.size() == 4 and free.all(func(x): return is_equal_approx(x[1], R if x[0] == 72 else 1.0))
+		and XTianqiElementEffects.old_state_through(lg, a, en, _stub(98990, 1), 730) == 1.0, free)
 	# 施放时先掷好的（命运两招）：拨到必中签，看落到目标身上的比例
 	for id in [6865, 6867]:
 		var cp: Dictionary = XTianqiSkills.spec(id).cast_pick
@@ -191,31 +202,46 @@ func _test_old_states(s: XState) -> void:
 			ok = ok and absf(got - want) <= 5.0 * sqrt(want * (1.0 - want) / tally[k][1]) + 1e-9
 		print("OLD 施放时掷 %d 原%d%%：%s" % [id, int(keep), str(tally)])
 		_check("old_cast_pick_%d" % id, ok, tally)
-	# 装备给的命中附加不在这次范围：照旧
+	# 装备给的命中附加：写明几率的同样乘，必定的（冷月护腿的冰封血脉）不动
 	var old = a.equips[0]
 	var keep_un := a.keep_unequippable
 	a.keep_unequippable = true
-	var w: Dictionary = {}
-	for x in XDB.table("Weapons"):
-		if x is Dictionary and str(x.get("note", "")).contains("PushState0021") and str(x.get("note", "")).contains("75%"):
-			w = x
-			break
-	if w.is_empty():
-		for x in XDB.table("Armors"):
-			if x is Dictionary and str(x.get("note", "")).contains("PushState0021") and str(x.get("note", "")).contains("75%"):
-				w = x
-				break
-	if not w.is_empty():
-		w = w.duplicate(true)
+	bad = []
+	for g in [[1841, 21, R], [1841, 26, R], [4105, 628, R], [4105, 72, 1.0], [4101, 627, R], [4302, 802, R]]:
+		var w: Dictionary = (XDB.table("Armors")[g[0]] as Dictionary).duplicate(true)
 		w.kind = "armor"
-	a.equips[0] = w if not w.is_empty() else old
-	_renew(a)
-	var gp := _pair(lg, a, _stub(98990, 2), en, 21, 1000)
-	print("OLD 装备附加 %s：%.3f→%.3f" % [str(w.get("name", "")), gp[0], gp[1]])
-	_check("old_gear_push_unchanged", gp[0] > 0.5 and absf(gp[0] - gp[1]) < 0.1, [w.get("name", ""), gp])
+		a.equips[0] = w
+		_renew(a)
+		var gp := _pair(lg, a, _stub(98990, 1), en, g[1])
+		var pr: Array = a.passive_cache().get("pushStates", []).filter(func(x): return int(x.stateId) == g[1]).map(func(x): return x.probability)
+		print("OLD 装备附加 %s 状态%d 原%s%%：%.3f→%.3f" % [w.name, g[1], str(pr), gp[0], gp[1]])
+		if pr.size() != 1 or not _ratio_ok(gp, g[2]):
+			bad.append([g, pr, gp])
 	a.equips[0] = old
 	a.keep_unequippable = keep_un
 	_renew(a)
+	_check("old_gear_push_x_resist", bad.is_empty(), bad)
+	# 套装自己记层的两条：冰冷套装 20% 降敏、云压套装 30% 云压
+	bad = []
+	var worn: Array = a.equips.duplicate()
+	for g in [[196, 3, "ice_slow", 3], [210, 2, "yunya", 9]]:
+		_wear_suit(a, g[0], g[1])
+		var got := [0, 0]
+		for on in 2:
+			XTianqiElements.EFFECT_RESIST = on == 1
+			for i in M:
+				XTianqiSuits.sig_debug_state(lg)[g[2]].erase(en)
+				XTianqiSuits.after_apply(lg, a, _stub(98990, g[3]), en, {"hp": 100.0, "missed": false, "evaded": false, "critical": false, "best_row": {"element": g[3], "resistance": R}})
+				got[on] += int(XTianqiSuits.sig_debug_state(lg)[g[2]].has(en))
+		XTianqiElements.EFFECT_RESIST = true
+		var sp := [got[0] / float(M), got[1] / float(M)]
+		print("OLD 套装 %d %s：%.3f→%.3f" % [g[0], g[2], sp[0], sp[1]])
+		if not _ratio_ok(sp, R):
+			bad.append([g, sp])
+	a.equips.assign(worn)
+	a.keep_unequippable = keep_un
+	_renew(a)
+	_check("old_suit_procs_x_resist", bad.is_empty(), bad)
 	# 敌打我：按我方该系有效度
 	var th := []
 	var st: Array = XDB.table("States")

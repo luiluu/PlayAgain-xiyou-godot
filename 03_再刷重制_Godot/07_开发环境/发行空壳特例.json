@@ -8,7 +8,6 @@
     "XGojo.listed": "战斗技能列表过滤：非五条悟角色返回 true，否则西游全员技能列表为空",
     "XGojo.meets": "战斗技能可用条件：非五条悟角色返回 true，否则西游全员无法放技能",
     "XTianqi.join_allowed": "入队门槛：天启篇未开时返回 true，否则西游无法招募角色",
-    "XTianqiElementEffects.push_row_from_gear": "T891：battle_logic.gd _push_rows 一处调用，只在 old_state_through < 1 时才走到；空壳 old_state_through 恒 1.0，走不到",
     "XTianqiDrop.keeps_row": "掉落表行过滤：天启篇通用掉落未开时返回 true，否则西游怪物不掉原表物品",
     "XTianqiGear.allows": "穿戴栏位与神器白名单：天启篇未开时返回 true，否则西游无法穿戴防具饰品",
     "XTianqiOldSkills.force_ok": "强制行动放行（T850）：天启篇未开时返回 true，否则西游公共事件里的强制行动全部不出手",

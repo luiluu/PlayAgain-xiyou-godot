@@ -2163,8 +2163,8 @@ def element_effects_rules(table: dict) -> list:
                 bad.append('effect_immunity[%s].race 种族号应为 1～15：%r' % (k, r))
     seen_old = set()
     for k, v in table.get('old_state_elements', {}).items():  # T891：旧状态归系
-        if int(k) not in base or int(k) == 8 or not isinstance(v, list) or not all(isinstance(x, int) and not isinstance(x, bool) and x > 1 for x in v):
-            bad.append('old_state_elements[%s] 应为神圣以外的基础十系 → 状态号列表' % k)
+        if int(k) not in base or not isinstance(v, list) or not all(isinstance(x, int) and not isinstance(x, bool) and x > 1 for x in v):
+            bad.append('old_state_elements[%s] 应为基础十系 → 状态号列表' % k)
             continue
         if seen_old & set(v):
             bad.append('old_state_elements 同一个状态归了两系：%r' % sorted(seen_old & set(v)))

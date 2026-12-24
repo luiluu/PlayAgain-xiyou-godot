@@ -446,9 +446,9 @@ static func _settle(logic, f: Dictionary) -> Array:
 	return _take_logs(fx)
 
 
-# ---- 旧状态（技能自带、写明几率）也看抗性（T891 追加，D510） ----
+# ---- 旧状态（写明几率的，不管来自技能、装备还是词条）也看抗性（T891 追加，D510） ----
 
-## 旧状态属于哪一系：elements_table.old_state_elements（灼伤火、冰冷冰、碎甲地、麻痹雷）；不在表里＝跟元素无关，返回 0
+## 旧状态属于哪一系：elements_table.old_state_elements（灼伤火、冰冷冰、碎甲地、麻痹雷，火语等单系易伤归那一系）；不在表里＝跟元素无关，返回 0
 static func old_state_element(sid: int) -> int:
 	var tab: Dictionary = data().get("old_state_elements", {})
 	for e in tab:
@@ -457,14 +457,18 @@ static func old_state_element(sid: int) -> int:
 	return 0
 
 
-## 技能自带的旧状态挂上几率要乘的元素通过率。西游档、开关关、自己人之间、跟元素无关的状态恒 1。
+## 旧状态挂上几率要乘的元素通过率。西游档、开关关、自己人之间、跟元素无关的状态恒 1。
 ## row＝这一下的伤害明细：结算系就是这个状态的系时直接用那个有效度；否则用同一招指定这一系走一遍 XDamage.calculate 预览取有效度（不掷骰、不结算），不另写抗性公式。
 ## 只乘在旧状态自己的几率上；行动收尾另掷的十系特效是另一次判定，各乘一次
 static func old_state_through(logic, u, t, skill: Dictionary, sid: int, row := {}) -> float:
-	if not XTianqiElements.EFFECT_RESIST or logic == null or not XTianqiElements.on(logic.state) or not _side_ok(u, t):
+	if not XTianqiElements.EFFECT_RESIST:
 		return 1.0
-	var e := old_state_element(sid)
-	if e <= 0:
+	return elem_through(logic, u, t, skill, old_state_element(sid), row)
+
+
+## 指定一系的通过率（套装这类不走状态表、自己记层的也用它：冰冷套装的敏捷下降、云压套装的云压）
+static func elem_through(logic, u, t, skill: Dictionary, e: int, row := {}) -> float:
+	if e <= 0 or not XTianqiElements.EFFECT_RESIST or logic == null or not XTianqiElements.on(logic.state) or not _side_ok(u, t):
 		return 1.0
 	if int(row.get("element", 0)) == e:
 		return resist_through(float(row.get("resistance", 1.0)))
@@ -485,15 +489,6 @@ static func _probe_row(logic, u, t, item: Dictionary, e: int) -> Dictionary:
 		"battleRound": maxi(1, int(logic.turn)), "tianqi_logic": logic, "elements": [e]})
 	XTianqiLedger.GUARD = guard
 	return res.get("breakdown", {}).get("row", {})
-
-
-## 伤害时附加（<PushState号: 几率%>）这一行是不是装备给的：装备命中附加不在这次范围，照旧
-static func push_row_from_gear(u, sid: int, probability: float) -> bool:
-	for it in u.stat_equips():
-		for m in XActor._note_scans(str(it.get("note", "")))[7]:
-			if int(m[0]) == sid and is_equal_approx(float(m[1]), probability):
-				return true
-	return false
 
 
 ## 施放时已掷好几率的（技能行 cast_pick）：落到目标身上前按通过率再掷一次，走效果子流，不动战斗主流

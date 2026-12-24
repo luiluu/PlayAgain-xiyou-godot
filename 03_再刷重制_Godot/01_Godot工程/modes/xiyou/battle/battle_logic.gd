@@ -4126,9 +4126,9 @@ func _push_rows(u: XBattler, t: XBattler, sign: float, skill := {}, hit_row := {
 	for row in rows:
 		var push_roll := _float("push_state") * 100.0
 		if push_roll < float(row.probability):
-			if sign > 0.0 and float(row.probability) < 100.0:  # 启封（T891）：技能写明几率的灼伤、冰冷、碎甲、麻痹看目标该系抗性；掷中了才算，不挪随机
+			if sign > 0.0 and float(row.probability) < 100.0:  # 启封（T891）：写明几率的该系状态看目标该系抗性，技能、装备一样；掷中了才算，不挪随机
 				var through := XTianqiElementEffects.old_state_through(self, u, t, skill, int(row.stateId), hit_row)
-				if through < 1.0 and push_roll >= float(row.probability) * through and not XTianqiElementEffects.push_row_from_gear(u, int(row.stateId), float(row.probability)):
+				if through < 1.0 and push_roll >= float(row.probability) * through:
 					continue
 			_push_row_state(t, int(row.stateId))
 	if sign > 0.0:

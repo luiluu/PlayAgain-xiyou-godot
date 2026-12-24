@@ -62,6 +62,9 @@ func _state(tianqi := true) -> XState:
 	return s
 
 
+var _fight_no := 0
+
+
 func _fight(s: XState, troop_id := 0, rule := "") -> XBattleLogic:
 	var tid := troop_id
 	if tid <= 0:
@@ -75,8 +78,9 @@ func _fight(s: XState, troop_id := 0, rule := "") -> XBattleLogic:
 		tid = 2
 	if rule != "":
 		XTianqiQiyinRule.prepare(rule)
+	_fight_no += 1
 	var lg := XBattleLogic.new()
-	lg.setup(tid, s)
+	lg.setup(tid, s, XBattleRandom.create(XRandomStream.hex64(7732000 + _fight_no)))  # T891：每场固定种子，不再时红时绿
 	for e in lg.enemies:
 		e.horseman = {}
 		e._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
@@ -751,7 +755,7 @@ func _r1_p1_regressions() -> void:
 	var two_hit_detail := []
 	for _k in 200:
 		var logs := lg.act(a, single_sk, t)
-		var hits := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)))
+		var hits := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)) and not bool(x.get("qiling_log", false)))
 		if hits.size() == 1:
 			var row1: Dictionary = hits[0].get("best_row", {})
 			var di1: Dictionary = row1.get("defIgnore", {})
@@ -776,7 +780,7 @@ func _r1_p1_regressions() -> void:
 		lg.end_turn()
 		lg.start_turn()
 		var logs_p := lg.act(a, single_sk, t)
-		var hits_p := logs_p.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)))
+		var hits_p := logs_p.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)) and not bool(x.get("qiling_log", false)))
 		if hits_p.size() >= 2:
 			saw_poise_2hits = true
 			var rh0: Dictionary = hits_p[0].get("best_row", {})
