@@ -91,13 +91,11 @@
 
 ## 验证
 
-- 专项 xiyou_tianqi_skill_text 78/78：开关关着和西游档逐行不变；0～13 级界面等级、倍率和战斗伤害函数逐级相同；12 级没有「极限·」、13 级有，敌人和别人不带；预览和真脱下后的等级一致；启封档小标题是「伤害」、西游档仍是「伤害怎么算」。
-- 合入 main（dev.1094）后在云端跑了 22 场（运行 51446638432，测的是 23179a224），20 场全过：xiyou_ui_skin_1b 85/85、xiyou_ui_skin_1c 84/84、xiyou_help_card 1075/1075、xiyou_help_card_sections 35/35、xiyou_skill_page 39/39、xiyou_tianqi_skill_affix 96/96、xiyou_tianqi_skill_level 57/57、xiyou_ui_skin_battle 69/69、xiyou_ui_skin_battle_v07 59/59、xiyou_action_sequence 117/117、xiyou_sequence_visual 73/73、xiyou_gear_detail 56/56、xiyou_toji 75/75、xiyou_tianqi_attack1 15/15、xiyou_tianqi_attack_line 131/131、xiyou_tianqi_weak_0b 124/124、xiyou_tianqi_weak_1a 227/227、xiyou_tianqi_weak_1c 119/119、xiyou_tianqi_weak_affix 101/101、xiyou_tianqi_weak_f3 31/31。
-- 云端红的两场：
-  - xiyou_tianqi_skill_text 77/78：甘雨 7222 在 main 里按普攻封顶（T863），实战不随等级涨，卡面也没涨，是对的；改了专项的判定，本机重跑 78/78。
-  - **xiyou_tianqi_skill_peak 红一条 `dot_real_tick`，没修，是 T884 和 main 撞出来的**（合 main 前 85/85）：T858 F5 把毒奶术（4552）改成命中叠层，走 `core/tianqi_skills.gd` 的 on_hit「stack」那段 `t.add_state(...)`，不经过 `XTianqiSkillPeak.note_state`，记不到施放时的等级，13 级多的 30% 对毒奶失效。建议在那一行后面补一次 `XTianqiSkillPeak.note_state(logic, u, t, 状态号, 技能)`；别的走 on_hit 叠层的持续伤害也会一起生效，要 T884 核一遍。总开关默认关，现在玩家碰不到。
+- 专项 xiyou_tianqi_skill_text 85/85：开关关着和西游档逐行不变；0～13 级界面等级、倍率和战斗伤害函数逐级相同；12 级没有「极限·」、13 级有，敌人和别人不带；挂机设置（次数、顺序，新旧窗口）和升级提示 13 级带、12 级不带；预览和真脱下后的等级一致；启封档小标题是「伤害」、西游档仍是「伤害怎么算」。
+- 直接相关 23 场全过：xiyou_action_sequence 117/117、xiyou_gear_detail 56/56、xiyou_hangup_auto 239/239、xiyou_hangup_options 58/58、xiyou_help_card 1075/1075、xiyou_help_card_sections 35/35、xiyou_notice_options 73/73、xiyou_sequence_visual 73/73、xiyou_skill_mastery 306/306、xiyou_skill_page 39/39、xiyou_tianqi_attack_line 131/131、xiyou_tianqi_skill_affix 98/98、xiyou_tianqi_skill_level 57/57、xiyou_tianqi_skill_peak 97/97、xiyou_toji 75/75、xiyou_ui_skin_1b 85/85、xiyou_ui_skin_1c 84/84、xiyou_ui_skin_4b 123/123、xiyou_ui_skin_battle 69/69、xiyou_ui_skin_battle_v07 59/59、xiyou_ui_skin_card_l 222/222、xiyou_ui_skin_card_m 150/150、xiyou_ui_skin_card_o 126/126。
+- 以上连专项共 24 场，在云端指定场景跑（运行 51528212909，测的是 43bb2f902，已含 main dev.1095 和 T884 到 48865c564；之后只多了截图和文档）。上一版红的 `dot_real_tick` 已由 T884 修好。
 - 发行空壳 check、天启篇数据校验、漏项扫描 --strict 已过。
-- 没跑整套回归：默认选测会选出近千场，派单不让推。`云端选测.py run` 一推就自动起整套，我两次都取消了，改用工作流的「只跑这些场景」。这次还动了 `battle_scene.gd`、`skin_list.gd`、`skin_card.gd`、`help_card.gd`，请总装合批时跑整套。
+- 没跑整套回归：默认选测会选出近千场，派单不让推。`云端选测.py run` 一推就自动起整套，每次都马上取消了，改用工作流的「只跑这些场景」。这次还动了 `battle_scene.gd`、`skin_list.gd`、`skin_card.gd`、`help_card.gd`，请总装合批时跑整套。
 - 焦点与安全区：没有新增可聚焦的控件，按键、焦点走原来的列表和牌；内容都在原布局的安全区内。没在真手机上看过。
 
 ## 本分支提交
@@ -110,3 +108,6 @@
 - 8fa2ad381 发行包里技能名不丢
 - 21c3af9e9 截图重出
 - 23179a224 合入 main（dev.1094）。冲突三处，两边都留：`battle_logic.gd` 两处（T884 和 T858 各加一行）、`skin_equip_page.gd`（T855 和本单各加一行）；`skill_mastery.gd` 里 T863 的普攻封顶包在外面、T884 的 11～13 级放里面
+- dbcd28da4 小A 退回项：挂机设置、升级提示、遗忘页原版窗口补「极限·」，五句改写，超出只灰「+4」
+- 40fc77695、33029a334 合入 T884（含 main dev.1095）
+- 540293402 截图重出
