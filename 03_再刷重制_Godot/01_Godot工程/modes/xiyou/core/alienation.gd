@@ -172,18 +172,19 @@ static func details(s: XState, i: Dictionary) -> Array:
 	else:
 		var boss := str(m.origin) == "boss"
 		out = ["异化：" + str(f.name), "收益：" + str(f.benefit), "代价：" + str(f.cost), "来源：" + ("异化首领" if boss else "异化小怪") + "；分解获得" + ("5" if boss else "1") + "点能量"]
+	var tq := XTianqi.active(s)
 	var c: Dictionary = m.get("config", {})
 	if c.has("actorId"):
-		out.append("使用角色：" + (s.actor(int(c.actorId)).display_name() if s.actors.has(int(c.actorId)) else "配置失效"))
+		out.append(("角色：" if tq else "使用角色：") + (s.actor(int(c.actorId)).display_name() if s.actors.has(int(c.actorId)) else "配置失效"))
 	if c.has("partnerId"):
-		out.append("绑定队友：" + (s.actor(int(c.partnerId)).display_name() if s.actors.has(int(c.partnerId)) else "配置失效"))
+		out.append(("绑定：" if tq else "绑定队友：") + (s.actor(int(c.partnerId)).display_name() if s.actors.has(int(c.partnerId)) else "配置失效"))
 	if c.has("skillId"):
 		var sk := XDB.rec("Skills", int(c.skillId))
-		out.append("作用技能：" + (str(sk.name) if not sk.is_empty() else "配置失效"))
+		out.append(("技能：" if tq else "作用技能：") + (str(sk.name) if not sk.is_empty() else "配置失效"))
 	if c.has("donorId"):
 		var donor = (owned(s) + _equipped(s)).filter(func(e): return str(e.get("instanceId", "")) == str(c.donorId))
-		out.append("借用武器：" + (str(donor[0].name) if not donor.is_empty() else "配置失效"))
-	if ["swallow", "offer", "possession", "wish", "silence", "erosion", "insulation", "jail", "glutton"].has(str(m.affix)):
+		out.append(("供体：" if tq else "借用武器：") + (str(donor[0].name) if not donor.is_empty() else "配置失效"))
+	if not tq and ["swallow", "offer", "possession", "wish", "silence", "erosion", "insulation", "jail", "glutton"].has(str(m.affix)):
 		out.append("适配：仅作用于已登记的普通特性、技能或状态；身份、剧情、唯一与自定义机制不转换。")
 	return out
 

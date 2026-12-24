@@ -46,13 +46,14 @@ const PANE_W := 1080.0
 const PANE_BORDER := 12.0
 const PANE_PAD := Vector2(20, 16)
 const LIST_W := 1016.0 * 0.33              # .alien-list width:33%（含右内距 14 与 1px 线）
-const PRIMARY_RE := "采用新|保存配置|合成|能量 →|应用到|使用1颗|开始抽取|确认|刻上|重铸"
-const DANGER_RE := "确认分解|分解为|取核"
+const PRIMARY_RE := "采用新|保存配置|合成|能量 →|应用到|使用1颗|重抽|开始抽取|确认|刻上|刻印|重铸"
+const DANGER_RE := "确认分解|分解为|分解（|取核"
 ## 优化 O-087：false（默认）列表按钮左对齐、不出横向滚动条；true 照原版 button+button 把第 2 个起右推 7，宽仍 100%，撑出横向滚动条
 static var list_indent_quirk := false
 ## 优化 O-089：true（默认）打开／重画后焦点放在第一个按钮（不画框，方向键可直接走）；false 照原版不聚焦任何按钮（键盘先按 Tab）
 static var focus_first := true
 const PARAM_NAMES := ["生命", "法力", "物攻", "物防", "魔攻", "魔防", "速度", "幸运"]
+const TQ_PARAM_NAMES := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 
 ## 选中的异化装备 uid：原版是工坊模块的变量，关掉再开、读档后都还记着（uid 对上才生效）
 static var selected := ""
@@ -164,11 +165,25 @@ static func el(tag: String, text = null, cls := "", children := []) -> Dictionar
 	return n
 
 
-static func btn(text: String, on: Callable, disabled := false, cls := "") -> Dictionary:
+static func btn(text: String, on: Callable, disabled := false, cls := "", key := "") -> Dictionary:
 	var n := el("button", text, cls)
 	n.disabled = disabled
 	n.on = on
+	if key != "":
+		n.key = key
 	return n
+
+
+static func kv(label: String, value: String, cls := "", label_w := 0.0) -> Dictionary:
+	var n := el("p", "%s：%s" % [label, value], cls)
+	n.kv = [label, value]
+	if label_w > 0.0:
+		n.kv_w = label_w
+	return n
+
+
+static func hr() -> Dictionary:
+	return {"tag": "hr", "children": []}
 
 
 static func num(v: float) -> String:
@@ -177,14 +192,15 @@ static func num(v: float) -> String:
 
 func build() -> Array:
 	var st := s()
+	var tq := XTianqi.active(st)
 	var cfg := XAlienation.config()
 	var energy := st.item_count(XAlienation.energy_id())
 	var stones := st.item_count(XAlienation.stone_id())
 	var lg := XAlienation.ledger(st)
 	var pane := []
 	pane.append(el("div", null, "alien-heading", [el("h1", "异化工坊"), btn("返回", close)]))
-	pane.append(el("div", null, "alien-summary", [el("span", "异化能量 %d　异化石 %d" % [energy, stones]),
-		btn("20点能量 → 1颗异化石", _act.bind(func(): return XAlienation.craft(st, 1)), lg.pending != null or energy < 20)]))
+	pane.append(el("div", null, "alien-summary", [el("span", ("能量 %d　异化石 %d" if tq else "异化能量 %d　异化石 %d") % [energy, stones]),
+		btn("合成异化石（能量 20）" if tq else "20点能量 → 1颗异化石", _act.bind(func(): return XAlienation.craft(st, 1)), lg.pending != null or energy < 20)]))
 	var err := el("p", error_text, "alien-error")
 	if error_text == "":
 		err.hidden = true
@@ -192,38 +208,45 @@ func build() -> Array:
 	if lg.pending != null:
 		var p: Dictionary = lg.pending
 		var i = XAlienation.pending_item(st)
-		pane.append(el("h2", "选择本次重抽结果"))
-		pane.append(el("p", "异化石已经消耗。两种选择均不返还材料，关闭界面会保留本次待选结果。"))
+		pane.append(el("h2", "重抽结果" if tq else "选择本次重抽结果"))
+		pane.append(el("p", "新旧择一。离开后保留待选。" if tq else "异化石已经消耗。两种选择均不返还材料，关闭界面会保留本次待选结果。"))
 		if i == null:
-			err.text = "待选装备不可用，请保留当前存档以便检查。"
+			err.text = "待选装备异常，请保留存档并反馈" if tq else "待选装备不可用，请保留当前存档以便检查。"
 			err.erase("hidden")
 			return [el("div", null, "alien-pane", pane)]
 		pane.append(el("h3", i.name))
 		var cards := []
 		for x in [[p.old, "保留旧异化", false], [p.next, "采用新异化", true]]:
 			var f := XTianqiAlienGear.affix_view(st, str(x[0]), str(XTianqiAlienGear.tq(i).get("level", "")))  # 天启篇存档换新名字、新词条读天启篇的表；原版档同 XAlienation.affix
-			cards.append(el("section", null, "", [el("h2", f.name), el("p", "收益：" + str(f.benefit), "alien-benefit"),
-				el("p", "代价：" + str(f.cost), "alien-cost"), btn(x[1], _act.bind(XAlienation.resolve.bind(st, x[2])))]))
+			if tq:
+				cards.append(el("section", null, "", [el("h2", f.name), kv("收益", str(f.benefit), "alien-benefit"),
+					kv("代价", str(f.cost), "alien-cost"), btn(x[1], _act.bind(XAlienation.resolve.bind(st, x[2])))]))
+			else:
+				cards.append(el("section", null, "", [el("h2", f.name), el("p", "收益：" + str(f.benefit), "alien-benefit"),
+					el("p", "代价：" + str(f.cost), "alien-cost"), btn(x[1], _act.bind(XAlienation.resolve.bind(st, x[2])))]))
 		pane.append(el("div", null, "alien-choices", cards))
 		return [el("div", null, "alien-pane", pane)]
-	pane.append(el("p", "普通装备不能使用异化石。每名角色最多穿戴一件异化装备；需配置的词条请先配置再穿戴。", "alien-note"))
+	pane.append(el("p", "每人限穿 1 件异化装备。\n含配置词条，先配置后穿戴。" if tq else "普通装备不能使用异化石。每名角色最多穿戴一件异化装备；需配置的词条请先配置再穿戴。", "alien-note"))
 	var list := []
 	var detail := []
 	var all := XAlienation.owned(st).filter(func(e): return not XAlienation.mark(e).is_empty())
 	var tq_on := XTianqiAlienGear.on(st)
 	if all.is_empty() and tq_on:  # 天启篇：异化装备只有本线异化怪掉
-		list.append(el("p", "尚未获得异化装备。"))
-		detail.append(el("div", null, "alien-guide", [el("h2", "如何获得异化装备"),
-			el("p", "只有本路线的异化怪会掉落：侵染、蚀骨、化形按概率掉落一件，终焉必定掉落。词条从本路线 4 条中抽取，异化等级跟随对应怪物。"),
-			el("p", "分解按异化等级给予能量；取核把词条连同异化等级取出，消耗 1 颗异化石刻印到其他装备上；净化移除词条，退还部分能量。")]))
+		list.append(el("p", "暂无异化装备"))
+		detail.append(el("div", null, "alien-guide", [el("h2", "获取方式"),
+			kv("掉落", "本路线异化怪掉落，终焉必掉。词条取自本路线 4 条，等级随怪物"),
+			kv("分解", "按异化等级得能量"),
+			kv("取核", "毁装备，留词条与等级"),
+			kv("刻印", "耗异化石 1，写入新装备"),
+			kv("净化", "耗异化石 1，去词条，返部分能量")]))
 	elif all.is_empty():
-		list.append(el("p", "尚未获得异化装备。"))
+		list.append(el("p", "暂无异化装备" if tq else "尚未获得异化装备。"))
 		var maps := []
 		for id in cfg.get("mobMaps", []):
 			var info := XDB.rec("MapInfos", int(id))
 			if not info.is_empty() and str(info.get("name", "")) != "":
 				maps.append(str(info.name))
-		var guide := [el("h2", "如何获得异化装备")]
+		var guide := [el("h2", "获取方式" if tq else "如何获得异化装备")]
 		var tq_w := XTianqi.active(st)
 		for t in [("在" + "、".join(PackedStringArray(maps)) + ("的小怪战斗中，有较低概率遭遇紫色异化敌人。" if tq_w else "的小怪战斗中，每场有1%机会出现紫色的异化敌人。")) if not maps.is_empty() else "",
 				"部分首领有较低概率异化，击败可得强力异化装备。" if tq_w else "部分首领每场最多有1%机会异化，奖励来自该首领装备池的强力异化装备。",
@@ -241,35 +264,55 @@ func build() -> Array:
 		selected = str(XAlienation.mark(item).uid)
 		detail.append(el("h2", item.name))
 		for t in XAlienation.details(st, item):
-			detail.append(el("p", t, "alien-benefit" if t.begins_with("收益：") else ("alien-cost" if t.begins_with("代价：") else "")))
-		detail.append(el("p", "品质、普通词条、强化、镶嵌和独立成长全部保留。"))
+			var ts := str(t)
+			var cls := "alien-benefit" if ts.begins_with("收益：") else ("alien-cost" if ts.begins_with("代价：") or ts.begins_with("未生效：") else ("alien-gold" if ts.begins_with("词条：") or ts.begins_with("分解：") else ""))
+			if tq and ts.contains("："):
+				var pos: int = ts.find("：")
+				detail.append(kv(ts.substr(0, pos), ts.substr(pos + 1), cls))
+			else:
+				detail.append(el("p", ts, cls))
+		if not tq:
+			detail.append(el("p", "品质、普通词条、强化、镶嵌和独立成长全部保留。"))
 		var stats := []
+		var stat_pairs := []
+		var pnames := TQ_PARAM_NAMES if tq else PARAM_NAMES
 		for n in 8:
 			var v := float(XTianqiGear.effective_params(item)[n]) if item.has("params") else 0.0  # 期四装备八项（T104）：关着同 item.params
 			if v != 0:
-				stats.append(PARAM_NAMES[n] + ("+" if v > 0 else "") + num(v))
-		detail.append(el("p", "装备属性：" + "　".join(PackedStringArray(stats)), "alien-note"))
+				var sv := ("+" if v > 0 else "") + num(v)
+				stats.append(pnames[n] + sv)
+				stat_pairs.append([pnames[n], sv])
+		if tq:
+			if not stat_pairs.is_empty():
+				detail.append(hr())
+				for sp in stat_pairs:
+					detail.append(kv(str(sp[0]), str(sp[1])))
+		else:
+			detail.append(el("p", "装备属性：" + "　".join(PackedStringArray(stats)), "alien-note"))
 		var eligible := XAlienation.can_operate(st, item)
 		if not eligible:
-			detail.append(el("p", "操作前请卸下装备、解除锁定与绑定。"))
+			if tq:
+				detail.append(kv("限制", "须先卸下、解锁、解绑", "alien-cost"))
+			else:
+				detail.append(el("p", "操作前请卸下装备、解除锁定与绑定。"))
 		var boss := str(XAlienation.mark(item).origin) == "boss"
 		var tq_item := XTianqiAlienGear.is_tq(item)
 		var gain := XTianqiAlienGear.dismantle_gain(item) if tq_item else (5 if boss else 1)
-		var actions := [btn("使用1颗异化石重抽", _act.bind(XAlienation.reroll.bind(st, item)), not eligible or stones < 1),
-			btn("分解为%d点能量" % gain, _confirm, not eligible)]
+		var actions := [btn("重抽（异化石 1）" if tq else "使用1颗异化石重抽", _act.bind(XAlienation.reroll.bind(st, item)), not eligible or stones < 1),
+			btn(("分解（能量 +%d）" if tq else "分解为%d点能量") % gain, _confirm, not eligible)]
 		if tq_item and tq_on:  # 天启篇：取核、净化
 			actions.append(btn("取核", _confirm_core, not eligible))
-			actions.append(btn("使用1颗异化石净化", _act.bind(XTianqiAlienGear.purify.bind(st, item)), not eligible or stones < 1))
+			actions.append(btn("净化（异化石 1）" if tq else "使用1颗异化石净化", _act.bind(XTianqiAlienGear.purify.bind(st, item)), not eligible or stones < 1))
 		if XAlienation.needs_configuration(item):
-			actions.append(btn("配置异化", _open_config.bind(item), not eligible))
+			actions.append(btn("配置" if tq else "配置异化", _open_config.bind(item), not eligible))
 		detail.append(el("div", null, "alien-actions", actions))
 		if confirming_core:
 			detail.append(el("section", null, "alien-confirm", [el("h3", "确认取核 " + str(item.name)),
-				el("p", "原装备将会销毁，得到一颗记录词条与异化等级的异化核，之后消耗 1 颗异化石刻印到其他武器或防具上。"),
+				el("p", "装备销毁，得异化核 1（保留词条与等级），可刻印至其他装备。" if tq else "原装备将会销毁，得到一颗记录词条与异化等级的异化核，之后消耗 1 颗异化石刻印到其他武器或防具上。"),
 				btn("确认取核", _extract_core.bind(item)), btn("取消", _cancel_confirm)]))
 		if confirming:
 			detail.append(el("section", null, "alien-confirm", [el("h3", "确认分解 " + str(item.name)),
-				el("p", "整件装备及其普通词条、强化、宝石、经验和成长将全部销毁。分解不会保留异化词条。"),
+				el("p", "装备连同强化、宝珠、成长全部销毁，不可恢复。" if tq else "整件装备及其普通词条、强化、宝石、经验和成长将全部销毁。分解不会保留异化词条。"),
 				btn("确认分解", _dismantle.bind(item)), btn("取消", _cancel_confirm)]))
 		if cfg_open:
 			detail.append(_config_section(st, item))
@@ -375,7 +418,7 @@ func _extract_core(item: Dictionary) -> void:
 	render(r.has("error"))
 
 
-## 异化核一节：选刻到哪件，每颗核一个「刻上」
+## 异化核一节：选刻印目标，每颗核一个「刻印」
 func _core_section(st: XState, stones: int) -> Dictionary:
 	var list := XTianqiAlienGear.cores(st)
 	var targets := XTianqiAlienGear.engrave_targets(st)
@@ -384,57 +427,64 @@ func _core_section(st: XState, stones: int) -> Dictionary:
 		cfg_vals["engrave"] = opts[0].value if not opts.is_empty() else null
 	var kids := [el("h2", "异化核（%d）" % list.size())]
 	if list.is_empty():
-		kids.append(el("p", "取核或击败骑士、34～36 层首领可得异化核。"))
+		kids.append(el("p", "取核或击败骑士、34～36 层首领可得异化核"))
 		return el("section", null, "alien-cores", kids)
 	if opts.is_empty() and _v3():   # T366（T367 P3）：有核但没有能刻的装备＝整节一句空状态（原来是个没有选项的下拉＋灰掉的钮）
-		kids.append(el("p", "背包里没有能刻异化词条的装备（已装备、锁定或绑定的不能刻）。", "alien-note"))
+		kids.append(el("p", "无可刻印装备（已装备、锁定、绑定除外）", "alien-note"))
 		return el("section", null, "alien-cores", kids)
-	kids.append(_select_node("刻到哪件", opts, cfg_vals.get("engrave"), "engrave"))
+	kids.append(_select_node("刻印目标", opts, cfg_vals.get("engrave"), "engrave"))
 	var target = _engrave_target(st)
+	if target != null:
+		kids.append(el("h2", str(target.name)))
 	if target != null and not XAlienation.mark(target).is_empty():
-		kids.append(el("p", "这件已有词条，刻上会替换掉。", "alien-cost"))
+		kids.append(kv("覆盖", "将覆盖原异化词条", "alien-cost"))
 	for n in list.size():
 		kids.append(el("div", null, "alien-actions", [el("p", XTianqiAlienGear.core_label(list[n])),
-			btn("刻上（1颗异化石）", _engrave.bind(n), target == null or stones < 1)]))
+			btn("刻印（异化石 1）", _engrave.bind(n), target == null or stones < 1, "", "engrave:%d" % n)]))
 	return el("section", null, "alien-cores", kids)
 
 
-## 装备重铸（XTianqiReforge）：选一件，每条词条一行「重铸（N金钱）」
+## 装备重铸（XTianqiReforge）：选一件，每条词条一行「重铸（N 精魂）」
 func _reforge_section(st: XState) -> Dictionary:
 	var targets := XTianqiReforge.targets(st)
 	var kids := [el("h2", "装备重铸")]
 	if targets.is_empty():
-		kids.append(el("p", "背包里没有带天启篇词条的装备（已装备或锁定的不能重铸）。", "alien-note"))
+		kids.append(el("p", "无可重铸装备（已装备、锁定除外）", "alien-note"))
 		return el("section", null, "alien-reforge", kids)
 	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("reforge") == null or not opts.any(func(o): return str(o.value) == str(cfg_vals.reforge)):
 		cfg_vals["reforge"] = opts[0].value
-	kids.append(_select_node("重铸哪件", opts, cfg_vals.get("reforge"), "reforge"))
+	kids.append(_select_node("重铸目标", opts, cfg_vals.get("reforge"), "reforge"))
 	var item = _reforge_target(st)
 	if item != null:
 		var unit := str(XDB.system().get("currencyUnit", "精魂"))
+		kids.append(el("h2", str(item.name)))
+		kids.append(kv(unit, str(st.gold), "alien-gold"))
+		if XTianqiMoney.reforge_on(st):
+			kids.append(kv("已铸", "%d 次" % int(item.get("tq_reforges", 0))))
+			kids.append(kv("计价", "每次 +30%（上限 10 倍）；锁条 ×3", "alien-note"))
+		kids.append(hr())
 		var list: Array = XTianqiReforge.list_of(item)
 		for n in list.size():
 			var a: Dictionary = list[n]
 			if not XTianqiReforge.slot_open(item, n):  # 七印原生词条不许洗
-				kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))), el("p", "七印原生，不能重铸", "alien-note")]))
+				kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))), el("p", "七印原生，不可重铸", "alien-note")]))
 				continue
 			var price := XTianqiReforge.price_of(st, item, n)
 			var row := [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))),
-				btn("重铸第%d条（%d%s）" % [n + 1, price, unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n, st).is_empty())]
+				btn("重铸（%d %s）" % [price, unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n, st).is_empty(), "", "reforge:%d" % n)]
 			if XTianqiReforge.can_lock(st, item):  # 天启篇金钱重构：锁这一条、洗其余
 				var lp := XTianqiMoney.lock_price(st, item, n)
-				row.append(btn("锁第%d条洗其余（%d%s）" % [n + 1, lp, unit], _reforge_lock.bind(n), st.gold < lp or XTianqiReforge.washable(item, n).is_empty()))
+				row.append(btn("锁条重铸（%d %s）" % [lp, unit], _reforge_lock.bind(n), st.gold < lp or XTianqiReforge.washable(item, n).is_empty(), "", "reforge_lock:%d" % n))
 			kids.append(el("div", null, "alien-actions", row))
-		kids.append(el("p", "同品阶重抽 1 条（不重复，不出「连击」「再动」），成色随机重掷。", "alien-note"))
+		kids.append(hr())
+		kids.append(kv("规则", "同品阶重抽 1 条（不重复，不出连击／再动），成色随机", "alien-note"))
 		if XTianqiSkillAffix.on(st) and not XTianqiSkillAffix.entry_of(item).is_empty():
-			kids.append(el("p", "含技能等级词条均按四阶计费，重铸随机更换队中角色的随机技能。", "alien-note"))
+			kids.append(kv("技能", "技能等级词条按四阶计费，重铸后角色与技能随机", "alien-note"))
 		if XTianqiWeaponAbsorb.used(item) > 0:
-			kids.append(el("p", "标〔吸〕为吸取词条，锁条重铸时不洗去。", "alien-note"))
+			kids.append(kv("吸取", "〔吸〕＝吸取词条，锁条重铸时保留", "alien-note"))
 		if str(confirming_tq.get("where", "")) == "reforge":
 			kids.append(_tq_confirm())
-		if XTianqiMoney.reforge_on(st):
-			kids.append(el("p", "这件已重铸 %d 次：每重铸一次涨价三成，最多涨到 10 倍；锁一条洗其余三倍价。" % int(item.get("tq_reforges", 0)), "alien-note"))
 	return el("section", null, "alien-reforge", kids)
 
 
@@ -452,51 +502,56 @@ func _reforge(index: int, redo_absorbed := false) -> void:
 			"yes": "确认重铸", "do": _reforge.bind(index, true)})
 		return
 	confirming_tq = {}
-	var r: Dictionary = XTianqiReforge.reforge(st, item, index, Callable(), redo_absorbed) if item != null else {"error": "请先选重铸装备"}
+	var r: Dictionary = XTianqiReforge.reforge(st, item, index, Callable(), redo_absorbed) if item != null else {"error": "未选重铸目标"}
 	error_text = str(r.error) if r.has("error") else ""
 	render(r.has("error"))
 
 
-## 武器词条吸取（XTianqiWeaponAbsorb，T772）：选武器→选换哪条→选材料→选吸哪条
+## 武器词条吸取（XTianqiWeaponAbsorb，T772）：选武器→选替换词条→选材料→选吸取词条
 ## 天启篇类一律写全名调用：起别名（var W := XTianqi…）发行空壳认不出，会漏生成函数（T846）
 func _absorb_section(st: XState) -> Dictionary:
 	var targets := XTianqiWeaponAbsorb.targets(st)
 	var kids := [el("h2", "武器词条吸取")]
 	if targets.is_empty():
-		kids.append(el("p", "无可吸取武器（需传说以上、带词条）。", "alien-note"))
+		kids.append(el("p", "无可吸取武器（需传说以上、带词条）", "alien-note"))
 		return el("section", null, "alien-absorb", kids)
 	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("absorb") == null or not opts.any(func(o): return str(o.value) == str(cfg_vals.absorb)):
 		cfg_vals["absorb"] = opts[0].value
 		cfg_vals["absorb_slot"] = -1
-	kids.append(_select_node("选目标武器", opts, cfg_vals.get("absorb"), "absorb"))
+	kids.append(_select_node("吸取目标", opts, cfg_vals.get("absorb"), "absorb"))
 	var target := _by_instance(targets, cfg_vals.absorb)
 	var unit := str(XDB.system().get("currencyUnit", "精魂"))
 	var list: Array = XTianqiWeaponAbsorb.entries(target)
-	kids.append(el("p", "吸取次数 %d／%d。先选要换掉的词条，再选材料；材料整件消失。" % [XTianqiWeaponAbsorb.used(target), XTianqiWeaponAbsorb.cap(target)], "alien-note"))
+	kids.append(el("h2", str(target.name)))
+	kids.append(kv(unit, str(st.gold), "alien-gold"))
+	kids.append(kv("次数", "%d / %d" % [XTianqiWeaponAbsorb.used(target), XTianqiWeaponAbsorb.cap(target)]))
+	kids.append(kv("规则", "选定替换词条与材料，材料销毁", "alien-note"))
+	kids.append(hr())
 	var slot := int(cfg_vals.get("absorb_slot", -1))
 	if XTianqiWeaponAbsorb.slot_error(target, slot) != "":
 		slot = -1
 	for n in list.size():
 		kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(list[n], XTianqiWeaponAbsorb.entry_tier(list[n]))),
-			btn("已选第%d条" % (n + 1) if n == slot else "换掉第%d条" % (n + 1), set_value.bind("absorb_slot", n), n == slot or XTianqiWeaponAbsorb.slot_error(target, n) != "")]))
+			btn("已选" if n == slot else "替换", set_value.bind("absorb_slot", n), n == slot or XTianqiWeaponAbsorb.slot_error(target, n) != "", "", "absorb_slot:%d" % n)]))
 	var mats := XTianqiWeaponAbsorb.materials(st, target)
 	if mats.is_empty():
-		kids.append(el("p", "背包里没有能当材料的武器或副手（已装备、锁定或占用的不能用）。", "alien-cost"))
+		kids.append(el("p", "无可用材料（武器、副手；已装备、锁定、占用除外）", "alien-cost"))
 		return el("section", null, "alien-absorb", kids)
 	if slot < 0:
 		return el("section", null, "alien-absorb", kids)
+	kids.append(hr())
 	var mopts := mats.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("absorb_mat") == null or not mopts.any(func(o): return str(o.value) == str(cfg_vals.absorb_mat)):
 		cfg_vals["absorb_mat"] = mopts[0].value
-	kids.append(_select_node("选材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
+	kids.append(_select_node("材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
 	var mat := _by_instance(mats, cfg_vals.absorb_mat)
 	var theirs: Array = XTianqiWeaponAbsorb.entries(mat)
 	for n in theirs.size():
 		var price := XTianqiWeaponAbsorb.price_of(st, theirs[n])
 		var err := XTianqiWeaponAbsorb.error_of(st, target, slot, mat, n)
 		var row := [el("p", XTianqiAffixText.entry_line(theirs[n], XTianqiWeaponAbsorb.entry_tier(theirs[n]))),
-			btn("吸取第%d条（%d%s）" % [n + 1, price, unit], _absorb.bind(slot, n), err != "" or st.gold < price)]
+			btn("吸取（%d %s）" % [price, unit], _absorb.bind(slot, n), err != "" or st.gold < price, "", "absorb:%d" % n)]
 		if err != "":
 			row.append(el("p", err, "alien-note"))
 		kids.append(el("div", null, "alien-actions", row))
@@ -545,7 +600,7 @@ func _tq_confirm() -> Dictionary:
 func _reforge_lock(keep: int) -> void:
 	var st := s()
 	var item = _reforge_target(st)
-	var r: Dictionary = XTianqiReforge.reforge_locked(st, item, keep) if item != null else {"error": "先选重铸哪件"}
+	var r: Dictionary = XTianqiReforge.reforge_locked(st, item, keep) if item != null else {"error": "未选重铸目标"}
 	error_text = str(r.error) if r.has("error") else ""
 	render(r.has("error"))
 
@@ -558,7 +613,7 @@ func _codex_section(line: String) -> Dictionary:
 		var cells := PackedStringArray()
 		for c in r.cells:
 			cells.append(str(c.name) if c.seen else "？？")
-		kids.append(el("p", "%s：%s" % [str(r.name), "　".join(cells)], "alien-benefit" if r.cells.any(func(c): return c.seen) else "alien-note"))
+		kids.append(kv(str(r.name), "　".join(cells), "alien-benefit" if r.cells.any(func(c): return c.seen) else "alien-note", 140.0))
 	return el("section", null, "alien-codex", kids)
 
 
@@ -570,7 +625,7 @@ func _engrave_target(st: XState):
 func _engrave(index: int) -> void:
 	var st := s()
 	var target = _engrave_target(st)
-	var r: Dictionary = XTianqiAlienGear.engrave(st, index, target) if target != null else {"error": "先选刻到哪件"}
+	var r: Dictionary = XTianqiAlienGear.engrave(st, index, target) if target != null else {"error": "未选刻印目标"}
 	error_text = str(r.error) if r.has("error") else ""
 	if not r.has("error"):
 		selected = str(XAlienation.mark(target).uid)
@@ -582,7 +637,7 @@ func _toggle_recent() -> void:
 	render(true)
 
 
-## 测试用：按按钮文字点（参照路线的写法）；@n 点列表第 n 项
+## 测试用：按按钮文字点（参照路线的写法）；@n 点列表第 n 项；@key:<k> 按按钮键点
 func click(label: String) -> bool:
 	var found := _find(tree, label)
 	if found.is_empty() or bool(found.get("disabled", false)):
@@ -593,7 +648,9 @@ func click(label: String) -> bool:
 
 func _find(nodes: Array, label: String, list_index := [-1]) -> Dictionary:
 	for n in nodes:
-		if label.begins_with("@") and n.get("class", "") == "alien-list":
+		if label.begins_with("@key:") and n.tag == "button" and str(n.get("key", "")) == label.substr(5):
+			return n
+		if label.begins_with("@") and not label.begins_with("@key:") and n.get("class", "") == "alien-list":
 			var buttons: Array = n.children.filter(func(c): return c.tag == "button")
 			var k := int(label.substr(1))
 			return buttons[k] if k < buttons.size() else {}
@@ -730,11 +787,12 @@ func _config_section(st: XState, item: Dictionary) -> Dictionary:
 	var kids := [el("h3", "战前技能配置"), _select_node("使用角色", _actor_options(st), cfg_vals.get("actor"), "actor")]
 	var fields := []
 	var k := str(XAlienation.mark(item).affix)
+	var tq := XTianqi.active(st)
 	if actor != null:
 		match _field_kind(item):
 			"bound":
 				fields.append(_select_node("绑定队友", XAlienation.binding_options(st, actor, k).map(func(a): return _opt(a.actor_id, a.display_name())), cfg_vals.get("partner"), "partner"))
-				fields.append(el("p", "绑定对象需存活并出战，且不能被其他生命或夺舍关系重复占用。"))
+				fields.append(el("p", "对象须存活且出战，每人限绑一次。" if tq else "绑定对象需存活并出战，且不能被其他生命或夺舍关系重复占用。"))
 				fields.append(btn("保存配置", _save_config.bind(item)))
 				fields.append(btn("解除配置", _clear_config.bind(item)))
 			"skill":
@@ -742,13 +800,13 @@ func _config_section(st: XState, item: Dictionary) -> Dictionary:
 				fields.append(btn("保存配置", _save_config.bind(item)))
 			"swallow":
 				fields.append(_select_node("借用武器", _donor_options(st, item), cfg_vals.get("donor"), "donor"))
-				fields.append(el("p", "仅借用登记特性；供体保留但被占用，战斗中关闭衣服栏。解除配置可释放供体。"))
+				fields.append(el("p", "借用所选武器特性，武器占用中，战斗中衣物栏失效。解除配置即归还。" if tq else "仅借用登记特性；供体保留但被占用，战斗中关闭衣服栏。解除配置可释放供体。"))
 				fields.append(btn("保存配置", _save_config.bind(item)))
 				fields.append(btn("解除配置", _clear_config.bind(item)))
 			"mimic":
 				fields.append(_select_node("替换原生技能", _own_options(actor), cfg_vals.get("replace"), "replace"))
 				fields.append(btn("保存配置", _save_config.bind(item)))
-				fields.append(el("p", "每场战斗重新观察敌人；最多记录3项，只有一个仿形槽。"))
+				fields.append(el("p", "每场重新记录，最多 3 招，仿形槽 1 格。" if tq else "每场战斗重新观察敌人；最多记录3项，只有一个仿形槽。"))
 			_:
 				for n in 2:
 					var row: Dictionary = cfg_vals.rows[n]
@@ -1043,6 +1101,8 @@ func _make(n: Dictionary) -> Control:
 		return null
 	var cls := str(n.get("class", ""))
 	match str(n.tag):
+		"hr":
+			return XSkinAlienWorkshop.divider() if skin else null
 		"h1", "h2", "h3":
 			var t := str(n.text)
 			# h3 系统色；「战力 …」「装备战力 …」标题金色（gp-power）
@@ -1061,6 +1121,11 @@ func _make(n: Dictionary) -> Control:
 					col = GOOD
 				"alien-cost":
 					col = BAD
+				"alien-gold":
+					col = XWebPanel.GOLD
+			if skin and n.has("kv"):
+				var sc := XUiSkin.GOLD_LIGHT if cls == "alien-gold" else _skin_color(col)
+				return XSkinAlienWorkshop.kv_row(str(n.kv[0]), str(n.kv[1]), sc, float(n.get("kv_w", 0.0)))
 			return _label(str(n.text), BODY_SIZE, col)
 		"legend":
 			return _label(str(n.text))
@@ -1473,10 +1538,13 @@ func _render_skin(nodes: Array) -> void:
 			page.add_child(pc)
 			var sc := _skin_scroll()
 			pc.add_child(sc)
-			# 一节的内容直接放进面板（不再套一层盒子）；「最近异化掉落」的展开按钮就是页签，行直接列出来
+			# 一节的内容直接放进面板（不再套一层盒子）；「最近异化掉落」的展开按钮就是页签，行直接列出来；与页签同名的 h2 不重复画
+			var tab_t := _section_title(sec)
 			var kids: Array = sec.children
 			if str(sec.tag) == "details":
 				kids = kids.filter(func(k): return str(k.tag) != "summary")
+			else:
+				kids = kids.filter(func(k): return not (str(k.tag) == "h2" and str(k.get("text", "")) == tab_t))
 			var v := _stack(kids)
 			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sc.add_child(v)
@@ -1803,7 +1871,8 @@ func _skin_section_v3(page: Control, sec: Dictionary, r: Rect2) -> Control:
 	page.add_child(dp)
 	var dsc := _skin_scroll()
 	dp.add_child(dsc)
-	var inner := _stack(kids.filter(func(k): return not is_same(k, lab) and str(k.get("class", "")) != "alien-confirm"), 10)  # 确认框走弹窗
+	var tab_t := _section_title(sec)
+	var inner := _stack(kids.filter(func(k): return not is_same(k, lab) and str(k.get("class", "")) != "alien-confirm" and not (str(k.tag) == "h2" and str(k.get("text", "")) == tab_t)), 10)  # 确认框走弹窗；与页签同名的 h2 不重复画
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dsc.add_child(inner)
 	return items

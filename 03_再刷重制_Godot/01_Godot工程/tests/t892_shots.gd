@@ -3,12 +3,15 @@ extends Node
 ## 用法：占槽.py --label T892 -- perl -e "alarm 600; exec @ARGV" -- 03_再刷重制_Godot/07_开发环境/godot --audio-driver Dummy --path 03_再刷重制_Godot/01_Godot工程 res://tests/t892_shots.tscn -- --out=<目录>
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 var out_dir := ""
+var only := ""
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg.begins_with("--only="):
+			only = arg.substr(7)
 	_run.call_deferred()
 
 
@@ -54,6 +57,36 @@ func _tq_state() -> XState:
 	if not alien_eq.is_empty():
 		s.gear.append(alien_eq)
 	XTianqiAlienGear.add_core(s, "plague", "insulation", "shigu", "test")
+	# 补一件带多条词条的神话武器和一件材料武器，供重铸／吸取／装备页展示
+	var wid := 0
+	for r in XDB.table("Weapons"):
+		if wid == 0 and r is Dictionary and str(r.get("name", "")) != "":
+			var tpl := XGear.template("weapon", int(r.id))
+			if XQuality.grade(tpl) == 6 and XTianqiAffixRoll.tier_of(tpl) == 4 and not XEquipment.is_exclusive(tpl):
+				wid = int(r.id)
+	if wid > 0:
+		var it := XGear.create("weapon", wid, s)
+		var b_c := XTianqiAffixRoll.layer_candidates(it, "base")
+		var s_c := XTianqiAffixRoll.layer_candidates(it, "special")
+		var l_c := XTianqiAffixRoll.layer_candidates(it, "legend")
+		var affs := []
+		if not b_c.is_empty():
+			affs.append({"key": str(b_c[0]), "tier": 4, "grade": "normal", "extra": {}})
+		if not s_c.is_empty():
+			affs.append({"key": str(s_c[0]), "tier": 4, "grade": "fine", "extra": {}})
+		if not l_c.is_empty():
+			affs.append({"key": str(l_c[0]), "tier": 4, "grade": "perfect", "extra": {}})
+		XTianqiAffixRoll.set_affixes(it, affs)
+		s.register_gear(it)
+		s.gear.append(it)
+		var mat := XGear.create("weapon", wid, s)
+		var mb := XTianqiAffixRoll.layer_candidates(mat, "base")
+		if mb.size() > 1:
+			XTianqiAffixRoll.set_affixes(mat, [
+				{"key": str(mb[1]), "tier": 4, "grade": "perfect", "extra": {}},
+			])
+		s.register_gear(mat)
+		s.gear.append(mat)
 	s.actor(2).learn_skill(331)
 	XEnemyBook.add(s, 1)
 	XEnemyBook.add(s, 2)
@@ -128,7 +161,16 @@ func _shot_workshop(tag: String) -> void:
 	ws.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(ws)
 	await _frames(8)
-	await _shot(tag + "_05_workshop")
+	await _shot(tag + "_ws1_equip")
+	for pair in [["异化核", "_ws2_core"], ["装备重铸", "_ws3_reforge"], ["武器词条吸取", "_ws4_absorb"]]:
+		for i in ws.skin_tabs.size():
+			if str(ws.skin_tabs[i][0]).begins_with(pair[0]):
+				ws.skin_tab = i
+				ws._skin_tab_name = str(ws.skin_tabs[i][0])
+				ws.render(true)
+				await _frames(8)
+				await _shot(tag + pair[1])
+				break
 	ws.queue_free()
 	await _frames(3)
 
@@ -190,6 +232,9 @@ func _run() -> void:
 	for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
 		XUiSkin.touch_override = v[3]
 		await _win(v[1], v[2])
+		if only == "ws":
+			await _shot_workshop(v[0])
+			continue
 		await _shot_skill(v[0], s)
 		await _shot_equip(v[0])
 		await _shot_status(v[0])
