@@ -143,12 +143,16 @@ func _pools() -> void:
 			if root == 1:
 				continue
 			var g: Dictionary = rows.get(root, {})
-			if g.is_empty() or g.get("only_sub", false) or g.has("source") or root >= 10127 and root <= 10139 or id == 172 and XSukuna.MASTERY_SOURCE.has(root):
+			if g.is_empty() or g.get("only_sub", false) or g.has("source") or g.has("forced") or root >= 10127 and root <= 10139 or id == 172 and XSukuna.MASTERY_SOURCE.has(root):
 				bad.append([id, root])
 			if int(r[1]) != (3 if str(g.type) in ["爆发", "大招", "普攻", "治疗", "复活"] else 1):
 				bad.append([id, root, r[1]])
 	_check("pool_clean", bad.is_empty(), bad.slice(0, 8))
 	_check("pool_nonempty", empty.is_empty() and d.actors.size() >= 150, empty)
+	# 爱莉「万古青天一株莲」只在倒下时由状态 1301 放出来，谁也学不到：不许掷中；同样会被强制放、但琼霄天生就会的断魂照掷
+	var elysia: Array = XTianqiSkillAffix.pool(85).map(func(r): return r[0])
+	_check("pool_lotus_out", not elysia.has(7303) and elysia.size() >= 3 and not XTianqiSkillLevel.actor_groups(85).filter(func(g): return int(g.root) == 7303).is_empty(), elysia)
+	_check("pool_forced_but_learned", XTianqiSkillAffix.pool(101).any(func(r): return r[0] == 5576))
 	_check("pool_raven", XTianqiSkillAffix.pool(167).map(func(r): return r[0]) == [1, 10122, 10123, 10124, 10125, 10126], XTianqiSkillAffix.pool(167))
 	_check("pool_sukuna", XTianqiSkillAffix.pool(172).map(func(r): return r[0]) == [10229, 10230, 10231, 10232], XTianqiSkillAffix.pool(172))
 	_check("pool_toji", XTianqiSkillAffix.pool(171).map(func(r): return r[0]) == [10216, 10217, 10218, 10219], XTianqiSkillAffix.pool(171))
