@@ -326,6 +326,7 @@ class Yaoguang extends Base:
 			return []
 		if f.has("w35") and is_same(f.user, a) and f.w35.state_ids.has(XTianqiWeakB3B.SHIELD):
 			XTianqiWeakB3B._stock(logic, a, "w35").who = f.w35
+			logic._refresh_battler(f.w35)  # 序列加的状态要等本人下一次 refresh 才进受击效果表；队友这一根里没有别的刷新，不补就挡不住第一下
 		return XTianqiWeakB3B.repay(logic, a)
 
 	func turn_end(logic) -> void:
