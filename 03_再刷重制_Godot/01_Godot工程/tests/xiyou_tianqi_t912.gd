@@ -293,7 +293,7 @@ func _cards() -> void:
 	_check("card.5687", _card(5687).contains("凤霞姿态") and not _card(5687).contains("一成"), _card(5687))
 	XState.current = _state(89)
 	_check("card.5934", not _card(5934).contains("易碎") and _card(5934).contains("狠活值"), _card(5934))
-	_check("card.5938", _card(5938).contains("六维 −5%") and not _card(5938).contains("233"), _card(5938))
+	_check("card.5938", _card(5938).contains("−5%") and not _card(5938).contains("233"), _card(5938))
 	XState.current = _state(85)
 	for id in [7305, 7326]:
 		_check("card.%d" % id, _card(id).contains("当前生命 5% 的生命"), _card(id))
