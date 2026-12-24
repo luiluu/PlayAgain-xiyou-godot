@@ -86,6 +86,35 @@ class PermanentTimedRules(unittest.TestCase):
         self.assertEqual(len(chk.permanent_timed_rules({}, {}, self.DB)), 1)
 
 
+class SeqPhaseRules(unittest.TestCase):
+    """T878：动作脚本改写要落在有这条命令的段；开头、收尾几段只许删、换命令。"""
+    DB = [None, {'id': 1, 'yepSeq': {'setup': [['Add State 954', ['actors']]], 'whole': [['action effect', []]], 'target': [['Add State 7', ['target']]]}}, {'id': 2}]
+    DROP = {'op': 'drop_cmd', 'match': 'Add State 954'}
+
+    def bad(self, row, sid='1', db=DB):
+        return chk.seq_phase_rules({'skills': {sid: row}}, db)
+
+    def test_ok(self):
+        self.assertEqual(self.bad({'setup_seq': [self.DROP]}), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_cmd', 'match': 'Add State 7'}, {'op': 'drop_if', 'match': 'x'}]}), [])
+        self.assertEqual(self.bad({'setup_seq': [{'op': 'replace_cmd', 'match': 'Add State 954', 'to': 'Add State 8'}, {'op': 'drop_cmd', 'match': 'Add State 8'}]}), [])
+
+    def test_wrong_phase(self):  # 签弟忏悔第一次就是这么写的：seq 够不到 setup 段
+        out = self.bad({'seq': [self.DROP]})
+        self.assertEqual(len(out), 1)
+        self.assertIn('在 setup 段', out[0])
+        self.assertTrue(self.bad({'finish_seq': [self.DROP]}))
+
+    def test_format(self):
+        for ops in ([], {}, [{'op': 'keep_effects', 'n': 1}], [{'op': 'drop_cmd'}], [{'op': 'replace_cmd', 'match': 'Add State 954'}]):
+            self.assertTrue(self.bad({'setup_seq': ops}), ops)
+            self.assertTrue(self.bad({'setup_seq': ops}, db=None), ops)
+
+    def test_no_script(self):
+        self.assertTrue(self.bad({'setup_seq': [self.DROP]}, '2'))
+        self.assertEqual(self.bad({'setup_seq': [self.DROP]}, db=None), [])
+
+
 class AffixSlotRules(unittest.TestCase):
     """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
     def setUp(self):
