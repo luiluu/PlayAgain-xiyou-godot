@@ -113,9 +113,9 @@ func _rates() -> void:
 		for i in 8:
 			b.add_param(i, 100000.0)  # 敌人的能力值太小，取整看不出 5%
 		b.add_state(id)
-		var had := b.is_state_affected(id)
+		var had: bool = b.is_state_affected(id)
 		var p := range(8).map(func(i): return float(b.param(i)))
-		b.remove_state(id)  # 基准读去掉以后的：刚加完能力值还没刷新，那时读的不准
+		b.remove_state(id)  # 基准读去掉以后的：刚加完能力值时生命还没刷新
 		var bad := []
 		for i in RATES[id]:
 			if absf(p[i] / float(b.param(i)) - float(RATES[id][i])) > 0.0005:

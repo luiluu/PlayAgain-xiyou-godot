@@ -1,5 +1,6 @@
 extends "res://tests/virtual_player/t876_boss_bench.gd"
 ## T899：动作脚本漏删增益清掉前后，同种子单人各打一场守层者（台子照 T876：九死档 B 模板、75 级；--solo=0 时带固定队友 13／127／96）。
+## 改前、改后分两个进程跑（--order=old／--order=new），免得静态缓存串数。
 ## 用法：… res://tests/virtual_player/t899_solo_bench.tscn -- --actors=21,46 --floors=12,16,20,24,28 --seeds=1,2,3,4,5 --out=<json>
 
 var solo := true

@@ -152,6 +152,7 @@ static func tune_merge(base: Dictionary, patch: Dictionary) -> Dictionary:
 ## 测试用：清掉缓存，下次重新读文件
 static func reload_table() -> void:
 	XActor.skills_touch()  # T546 R1 P3-1：技能记录读这张表，重载后角色技能表缓存作废
+	XBattler.forget_states()  # T899：状态的固定加减、类别按状态号记着，跟着表作废
 	XTianqiFukong.clear_cache()  # D469：咩咩子破棘灭尽旋的倍率卡随开关回读
 	_data = {}
 	_skills = {}
