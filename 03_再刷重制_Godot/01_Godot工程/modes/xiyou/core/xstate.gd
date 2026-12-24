@@ -4,6 +4,7 @@ extends RefCounted
 ## 只属于西游模式；存档读写 to_dict()/from_dict()，保存位置由 GameApp.save_directory() 决定。
 
 const SAVE_VERSION := 2
+const SEED_PIN := preload("res://modes/xiyou/core/seed_pin.gd")  # T864：只给测试用的固定种子入口
 static var current: XState
 
 ## Game_Temp's one runtime slot: menu/map producers overwrite each other.
@@ -74,7 +75,7 @@ var next_gear_id := 1
 ## 保存次数（$gameSystem._saveCount：每次存档写盘前加 1；存读档页显示；旧档缺省 0）
 var save_count := 0
 ## 宝珠孔的存档种子（$gameSystem._codexOrbRng.seed：新游戏随机，之后随存档保存；见 XOrbs）
-var orb_seed: int = _fresh_seed()
+var orb_seed: int = _new_orb_seed()
 ## 宝珠坊：随机流序号 n、暂存宝珠 returns、神秘珠暂存箱 inbox、最近鉴定 recent（见 XOrbs）
 var orb_state := {"n": {}, "returns": {}, "inbox": {}, "recent": []}
 var gear: Array = []                # 背包里的装备实例
@@ -249,6 +250,12 @@ var hang_up_session_id := 0
 
 
 ## 新种子用独立的随机数生成器取，不动全局 randi 序列（战斗等测试按全局种子复现）
+## 新状态的存档种子：测试公共启动固定过就用固定序列（SEED_PIN，发行包里不生效），否则现取随机。
+static func _new_orb_seed() -> int:
+	var pinned := SEED_PIN.next()
+	return pinned if pinned >= 0 else _fresh_seed()
+
+
 static func _fresh_seed() -> int:
 	var r := RandomNumberGenerator.new()
 	r.randomize()
@@ -261,6 +268,7 @@ static func _become_current(s: XState) -> void:
 	if current != null and current != s:
 		XRimuru.flush_unrun_horn(current)  # T708（R2 P2-4）：切档前结算旧档未执行的号角预约退款
 	current = s
+	XTianqiMaSpar.running = false  # T880：换档即结束切磋标记，免得存盘一直被挡
 	XTianqiFukong.clear_cache()  # T838 R1：芙空／咩咩子的技能、状态记录缓存不跨档
 	XTextFix.end_load()
 	XTextFix.sync_mode()  # D126：西游档／天启篇的去西游化文字口径不同，换档重读表

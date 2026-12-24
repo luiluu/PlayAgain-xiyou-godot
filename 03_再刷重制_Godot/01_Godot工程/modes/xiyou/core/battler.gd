@@ -27,6 +27,8 @@ static var FIX_RESTRICT_REMOVE := true
 var hp := 0.0:
 	set(v):
 		v = XFleeSpirit.guard_hp(self, v)
+		if spar_dummy and v < 1.0:
+			v = 1.0  # T880 切磋里的马老师打不到 0
 		if immortal and v > 0.0 and hp <= 0.0:
 			immortal_rescues += 1  # T232 R1：序列 IMMORTAL 下 0 血被救回（回血／复活）的次数，七印待定击倒认溢出用
 		if v > 0.0 and hp <= 0.0:
@@ -36,6 +38,8 @@ var hp := 0.0:
 		hp = v
 		XActor._read_gen += 1
 		XActor._write_gen += 1
+## T880 启封马老师切磋里的马老师（XTianqiMaSpar）：生命最低 1
+var spar_dummy := false
 ## YEP 行动序列的 IMMORTAL（Game_Battler._immortalState）：期间 HP 为 0 也不倒下、阵亡状态视为抵抗
 var immortal := false
 ## T232 R1：挂 IMMORTAL 时从 0 血被救回（hp 从 ≤0 写成 >0）计一次；不参与任何结算，只给七印判「待定击倒的溢出还算不算数」

@@ -258,6 +258,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	_garou_boss = XGarou.boss_battle(enemies)  # 开战时的敌群成员（含隐藏）有没有 Boss 血条
 	XZhenqi.troop_setup(enemies.filter(func(e): return not e.hidden), s.difficulty, elite_roll, _rule())  # 瓶颈之战：幻化为参照守层者之力（Game_Troop.setup）
 	XGuardianRework.xinmo_setup(self, s)  # 天启篇心魔（T315）：幻化之后换成参照守层者的合成记录，按层重标血量、双防（守层者重算在上面，早于幻化，心魔战在那里跳过）
+	XTianqiMaSpar.setup_enemies(self)  # T880 马老师不会倒下
 	XTianqiResist.setup(self, s)  # T889 启封防御公式只看抗性：定这场算第几层、给敌人定出伤找平数（在所有重标之后）
 	XTianqiEnemyLine.shadow_of(self, s)  # 天启篇敌人统一线（T607 E1）影子模式：开关默认关；开着也只读现行数值、出新旧对照与待判，不改敌人
 	for i in range(actors.size()):
@@ -1554,12 +1555,15 @@ func _tianqi_enter(h: XActor) -> void:
 
 ## 回合开始（YEP startTurn）：回合数 +1、冷却 -1、排顺序。
 func start_turn() -> void:
+	XTianqiMaSpar.refill(self)  # T880 切磋：每回合开始满血
 	if not end_turn_audit:
 		_start_turn_body()
+		XTianqiMaSpar.refill(self)
 		return
 	XTianqiHpAudit.sync_of(self, "before_turn_start")  # T538：回合开始效果（回合初持续伤害、异化等）单记一步
 	_start_turn_body()
 	XTianqiHpAudit.step_of(self, "turn_start", [], -1, -1, "out_budget")
+	XTianqiMaSpar.refill(self)
 
 
 func _start_turn_body() -> void:
@@ -1690,10 +1694,13 @@ func brand_forced(b: XBattler) -> Array:
 ## 执行一位行动者的一次行动，返回记录。skill 为 null（或 {}）表示放弃本次行动（逃跑失败、敌人没有可用行动）。
 func act(u: XBattler, skill, target) -> Array:
 	if not end_turn_audit:
-		return _act_body(u, skill, target)
+		var plain := _act_body(u, skill, target)
+		XTianqiMaSpar.refill(self, u)  # T880 切磋：每下结算后回满
+		return plain
 	XTianqiHpAudit.begin_act_of(self, u, skill)  # T538：行动里打的那一栏（act 前后逐只敌人的血差）
 	var out := _act_body(u, skill, target)
 	XTianqiHpAudit.end_act_of(self, out)
+	XTianqiMaSpar.refill(self, u)
 	return out
 
 
@@ -1925,6 +1932,12 @@ func _audit_log_states(prefix: String, logs: Array, from_idx: int) -> void:
 
 ## 回合结束（MV onTurnEnd）：解除防御、再生、状态回合 -1；恢复行动的人只补进下个回合。
 func end_turn() -> Array:
+	var out := _end_turn_body()
+	XTianqiMaSpar.refill(self)  # T880 切磋：回合末的掉血记「其他」、回满
+	return out
+
+
+func _end_turn_body() -> Array:
 	var logs := []
 	XTianqiBrand.yy_clear(self)  # T791：回合末独立结算（领域到期等）不沿用上一行动的映元登记
 	var aud := end_turn_audit
@@ -2035,6 +2048,11 @@ func end_turn() -> Array:
 
 ## 单个战斗者的 onTurnEnd。krz 前后各标一次 dirty，中间 regenerateAll 已 refresh（活着时）。
 func turn_end_battler(b: XBattler, logs: Array) -> void:
+	_turn_end_battler_body(b, logs)
+	XTianqiMaSpar.refill(self)
+
+
+func _turn_end_battler_body(b: XBattler, logs: Array) -> void:
 	var aud := end_turn_audit and b is XEnemy
 	var aud_actor := end_turn_audit and b is XActor
 	var ahp := _audit_enemy_hp() if aud else 0.0
@@ -3833,6 +3851,12 @@ func _state_context(u: XBattler, skill: Dictionary, t: XBattler, record := {}) -
 
 ## Game_Action.apply：行动者有道法「破甲」时，期间附加的破甲·真气（2705）用它的倍率（XZhenqi.pojia_actor）
 func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+	var out := _apply_wrapped(u, skill, t)
+	XTianqiMaSpar.refill(self, u)  # T880 切磋：这一下里不经扣血结算掉的血也记上、回满
+	return out
+
+
+func _apply_wrapped(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	u = XTusu.apply_subject(u, skill)  # 屠苏 Game_Action.apply／subject 包装（在绑定之外）：武装技能整个 apply 以屠苏为出手者
 	if XBinding.blocks_apply(u, t):
 		return XBinding.unused_result(u, skill, t)  # 绑定 Game_Action.apply 包装：敌方效果打不到形态中的本体
@@ -4176,6 +4200,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	_aizen_direct = not ql and (not item.is_empty() or _horseman_direct)
 	var out := _execute_hp_damage_ledger(u, t, value, drain, item)
 	_aizen_direct = prev_aizen_direct
+	XTianqiMaSpar.hit(u, t, out)  # T880 切磋：按打出的数记、马上回满（挂在后续各挂钩之前，斩杀、首领分段看到的是满血）
 	if not ql:
 		XTianqiFukong.restore_shield(t, fk_shield)
 	XHubris.after_hp(self, u, t, value, hubris_before)  # 狂妄 executeHpDamage 包装：贡献、本方击杀、首领分段
@@ -4257,7 +4282,7 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：扣血前再夹一次（护盾账本之后还有出手者倍率）
 	value = t.absorb_shield(value)
 	value = XTianqiSuits.aizen_mp_absorb(self, u, t, value, _aizen_direct)  # T778 R1（#200 蓝染 3 件）：仅敌人直接伤害，在护盾／阻伤之后、真正落到 HP 扣除前结算 25% MP 代伤
-	if drain:
+	if drain and not t.spar_dummy:  # T880 切磋：吸取招超过总生命也按打出的数记
 		value = minf(value, t.hp)
 	# 种族蛮骨（YEP setHp 里的 CodexRaces.limitHp）只限扣血量；受伤充 TP 仍按原值（onDamage(value)）
 	var hp_was: float = t.hp
@@ -4750,6 +4775,9 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 ## MV：逃跑率在战斗开始时算一次（0.5×我方平均敏捷/敌方平均敏捷），每失败一次 +0.1。
 ## 逃跑失败在 OTB 下只消耗这名角色的本次行动（由画面层调用 act(u, null, null)）。
 func try_escape() -> bool:
+	if XTianqiMaSpar.running:  # T880 切磋随时可以收手，不掷随机数
+		escaped = true
+		return true
 	if XTianqiHorsemen.blocks_escape(self) or XTianqiDeathAlien.blocks_escape(self):  # 天启四骑士：死亡骑士战逃跑必定失败（没变身的当场变身骑士队长）；死亡线骑士队长异化在场同样
 		escaped = false
 		return false

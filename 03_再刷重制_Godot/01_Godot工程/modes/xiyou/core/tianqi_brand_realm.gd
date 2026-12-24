@@ -255,6 +255,8 @@ static func is_boss_attacker(attacker, logic = null) -> bool:
 	if not attacker is XEnemy:
 		return false
 	var e: XEnemy = attacker
+	if e.spar_floor > 0:  # T880 切磋里的马老师算首领（破甲减半、迎锋）
+		return true
 	if not e.horseman.is_empty():
 		if bool(e.horseman.get("knight", false)):
 			return true
