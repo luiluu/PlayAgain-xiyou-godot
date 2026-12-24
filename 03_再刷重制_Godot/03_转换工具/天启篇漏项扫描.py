@@ -150,6 +150,16 @@ def tune_merge(base: dict, patch: dict) -> dict:
     return out
 
 
+PREPARED_CLOSED = (161,)  # T896：停用角色先备了改写行的（胡桃 10070）；还在 DISABLED_ACTORS 里就不当开放角色扫，一启用就自动整个人扫进来
+
+
+def closed_actors() -> set[int]:
+    src = (GODOT_DIR / "modes/xiyou/core/imported_balance.gd").read_text(encoding="utf-8")
+    m = re.search(r"const DISABLED_ACTORS := \[([\d, ]*)\]", src)
+    off = {int(x) for x in re.findall(r"\d+", m.group(1))} if m else set()
+    return off & set(PREPARED_CLOSED)
+
+
 def load_effective_skill_rework() -> dict:
     sr = json.loads((TQ_DIR / "skill_rework.json").read_text(encoding="utf-8"))
     eff = copy.deepcopy(sr)
@@ -678,7 +688,7 @@ def scan_class_b(
     reworked_skills = _reworked_skill_ids(eff_sr, gb, sb, trumpet)
     reworked_states = _reworked_state_ids(eff_sr, gb)
 
-    hidden_actors = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])}
+    hidden_actors = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])} | closed_actors()
     open_actors: set[int] = set()
     for t, arr in eff_sr.get("tiers", {}).items():
         if t != "不开放" and isinstance(arr, list):
@@ -1072,7 +1082,7 @@ def check_verdicts(verdicts: list, skills, ces, troops, maps, classes, code_dir:
 def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops=None, maps=None, plugins=None, enemies=None) -> dict:
     reworked = _reworked_skill_ids(eff_sr, gb, sb, trumpet)
     reworked_states = _reworked_state_ids(eff_sr, gb)
-    hidden = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])}
+    hidden = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])} | closed_actors()
     open_actors = {int(sp["actor"]) for sp in eff_sr.get("skills", {}).values() if isinstance(sp, dict) and sp.get("actor")}
     for t, arr in eff_sr.get("tiers", {}).items():
         if t != "不开放" and isinstance(arr, list):
@@ -1319,7 +1329,7 @@ def scan_class_c(
     """
     reworked_skills = _reworked_skill_ids(eff_sr, gb, sb, trumpet)
     reworked_states = _reworked_state_ids(eff_sr, gb)
-    hidden_actors = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])}
+    hidden_actors = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])} | closed_actors()
     gear_specs = eff_sr.get("gear", {})
 
     by_skill: dict[int, list[dict]] = defaultdict(list)
@@ -1577,7 +1587,8 @@ def print_text_report(res_a: dict, res_b: dict, res_c: dict | None = None, res_d
         _print_group(m, f"[{m['target']}]")
     print(f"\n=== B 类判不可达而略过：{res_b['dropped_count']} 组（已知调用方全是天启篇删掉的技能或不可达的公共事件）===")
     for g in res_b["dropped"]:
-        print(f"  - 角色 {g['actor_id']}({g['actor_name']}) CE {g['ce_id']}({g['ce_name']}) 删掉的调用={g['removed_callers']} 公共事件调用={g['ce_callers']} -> {g['taught_count']} 招")
+        who = f"角色 {g['actor_id']}({g['actor_name']})" if "actor_id" in g else g["target"]
+        print(f"  - {who} CE {g['ce_id']}({g['ce_name']}) 删掉的调用={g['removed_callers']} 公共事件调用={g['ce_callers']} -> {g['taught_count']} 招")
 
     if res_c is not None:
         print(f"\n=== C 类扫描：装备赋予／触发的未改写技能（共 {res_c['skill_count']} 招，其中高危 {res_c['high_risk_count']} 招；未登记豁免 {res_c.get('unexempted_count', 0)} 条）===")
