@@ -2,8 +2,8 @@
 
 - 车道／工作者：T912／cc（claude-opus-5-6＋medium，甲档；交小A Neon high 核）
 - 状态：可合并
-- 底：luiluu/t908 b781555f8。**偏离派单**：漏项扫描要改 T896 的新版，所以合了 luiluu/t896（c05210366，它已在合批 qifeng-1224d 里）。请先合 T908、T896 再合本单
-- 云端：只推了量数分支 ci-bench/t912-*，收完已删；没推整套回归
+- 底：luiluu/t908 b781555f8。**偏离派单**：漏项扫描要改 T896 的新版，所以合了 luiluu/t896（c05210366）。交付前又合了 main 80f5f4152（dev.1099，含 T881／T896／T899）；T908 随本单一起进
+- 云端：没跑云端选测（派单写明不推整套回归，只跑本机专项）。只推了量数分支 ci-bench/t912-*，收完已删
 
 ## 变更记录草稿
 
@@ -177,22 +177,19 @@
 
 - 新专项 `xiyou_tianqi_t912` 90/90。反证：换回奈叶、爱莉旧行，38 条里红 25 条；换回瑞普等旧行，76 条里红 20 条；单独去掉身经百战，红 1 条。荒天弟、艾琳、伊莉雅 6271／6272 和两本书没有另做换回旧表的反证；两本书的断言在改表之前跑过，是红的。
 - 相关专项过：`t908`、`phase4`、`growth`、`growth_count`、`nanoha`、`nanoha_batch`、`nanoha_start`、`actor_p0`、`smart_ai`、`smart_ai_eval`、`general_books_b1`、`general_books_b2`、`t528`、`twin_fox`、`weak_c2b`、`pool_text`、`card_variance`、`skill_peak`、`forced_b1`、`old_state_resist`、`random`、`t610_boss_mechanics`、`skills_xcall`、`yunxiao_heal`、`state_effects` 32816/32816、`skill_help_fix`、`t850_old_skills`、`text_fix`、`card_cast` 四片。
-- **一条红，不是本单的**：`xiyou_tianqi_t570` 的异常状态计数写死 74，合了 T896 后是 75；合批 1224d 已改成 75。
+- **一条红，不是本单的**：`xiyou_tianqi_t570` 的异常状态计数写死 74，合了 T896 后是 75；main 已改成 75。
 - 数据校验全过，校验回归 270 条过；漏项扫描 --strict 过，扫描回归 28 条过；语法 1645 个 0 问题；发行空壳回归 34 条过。
 - 西游档：12 场自动战斗加 18 次单放，改前改后逐字节一致。自动战斗每场只有 1～3 回合。脚本 `tests/virtual_player/t912_xiyou_ab.tscn`。
 - 云端和本机：奈叶那批前两条逐位一致，爱莉和超强者两批没再对；两批里奈叶的 10 个种子完全一样。
-- 没跑：整套回归（归合批）；合进 1224e 之后的任何测试。
+@@MERGED@@
+- 没跑：整套回归（归合批）；合进 1224e 之后的任何测试。西游档对照是合 main 前跑的。
 
-## 给总装：跟合批 1224e 的冲突
+## 给总装：合并情况
 
-对 main 没有冲突。**T899 同时改了本单 12 招里的大部分，定的数和本单一样**，只有卡面用词不同（它写「全属性 ±5%」，本单写「六维」），它的覆盖层叠在上面，以它为准。
-
-| 文件 | 怎么解 |
-| --- | --- |
-| `tianqi_old_skills.gd` | 用 T899 的 `DROP`，删本单的 `CE_HUJIE`、`HUJIE_DROP` 和那段 `if` |
-| `state_effects.gd` | 用合批的 `pctx` 那行，后面留 T908 的 `state_cost` 那行 |
-| `skill_rework.json` | 1306 留本单，2720 用合批 |
-| `天启篇数据校验.py`、`测试天启篇数据校验.py` | 两边都留 |
+- **已合 main 80f5f4152**，解了 4 处冲突：`tianqi_old_skills.gd` 用 T899 的 `DROP`，删掉本单重复的虎姐那段；`skill_rework.json` 1306 留本单、2720 用 main；`天启篇数据校验.py` 和它的回归两边都留。
+- **T899 同时改了本单 12 招里的大部分，定的数和本单一样**，只有卡面用词不同（它写「全属性 ±5%」，本单写「六维」）。它的覆盖层叠在上面，以它为准。
+- 合批 1224e（含 T889）还会冲突 `state_effects.gd`：用合批的 `pctx` 那行，后面留 T908 的 `state_cost` 那行。
+- 量数都是合 main 前跑的，合并后没重量；全员重量在 T889 合入后做。
 
 ## 可优化（流程／工具／效率）
 
@@ -206,7 +203,6 @@
 | `XTianqiSkills` `end_action` 调 `XNanoha.stance` | 1 处（`rg 'XNanoha.stance' modes`） | 只有写了 `nanoha` 字段的技能进 |
 | `XSmartAI` legal 加 `XNanoha.ai_skip` | 1 处（`rg 'ai_skip' modes`） | 已开一个姿态就不再切；其他人返回 false |
 | `XTianqiSkills.start_turns` 认 `start_recover` | 1 处（`rg 'start_recover' modes`） | 只有 83、90 两人写了 |
-| `XTianqiOldSkills.edit` 加 1619 | 2 处以内（`rg 'XTianqiOldSkills.edit' modes`） | 只删虎姐给自己人挂的两个状态；西游档原样 |
 
 ## 本分支提交
 
@@ -221,4 +217,4 @@
 - b919897c4 两本抽奖书（单独一笔）
 - 4ed9bc51a 漏项扫描删掉重复函数
 - a376b42ce 期四专项断言
-- 之后两笔：发行空壳发行值、通用书生成器、西游档对照台；过期豁免和本交付单
+- 之后：发行空壳发行值、通用书生成器、西游档对照台；过期豁免和本交付单；合 main 80f5f4152
