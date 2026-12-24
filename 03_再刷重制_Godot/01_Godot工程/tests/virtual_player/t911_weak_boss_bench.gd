@@ -11,6 +11,10 @@ var _on := false
 var pol_arg := ""  # --pol=：两边都用这种打法
 
 
+## 战报里的话 → 记录用的键（云端结果只留编号、数字和英文键）
+const WORDS := {"承受「": "bear", "必定碎甲": "crush", "还以颜色": "rage", "将护盾交予": "give", "护盾击破": "repay", "沙和尚 反扑": "counter", "补上流沙乱舞": "late", "接过": "take", "震碎": "shatter", "即兴开唱": "song"}
+
+
 class BenchLogic extends VPLogic:
 	var focus_aid := 0
 	var focus_dmg := 0.0
@@ -32,12 +36,21 @@ class BenchLogic extends VPLogic:
 	func note(logs: Array) -> Array:
 		for l in logs:
 			if l is Dictionary and l.get("type") == "battle_text":
-				for k in ["替", "必定碎甲", "还以颜色", "将护盾交予", "护盾击破", "补上流沙乱舞", "接过", "震碎", "即兴开唱"]:
-					if str(l.text).contains(k) and str(l.text).contains("："):
-						fired[k] = int(fired.get(k, 0)) + 1
-				if str(l.text).contains("反扑") and str(l.text).ends_with("！"):
-					fired["反扑"] = int(fired.get("反扑", 0)) + 1
+				for k in WORDS:
+					if str(l.text).contains(k):
+						fired[WORDS[k]] = int(fired.get(WORDS[k], 0)) + 1
+			elif l is Dictionary and l.get("type") == "action" and l.get("user") is XActor and int(l.user.actor_id) == focus_aid and int(l.skill.id) in [5930, 1114, 1108, 386]:
+				var a := "act%d" % int(l.skill.id)
+				fired[a] = int(fired.get(a, 0)) + 1
 		return logs
+
+	## 本人被敌人那一根打中：总次数、当时唱不出来的次数（封技、不能动、混乱）
+	func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+		if u is XEnemy and t is XActor and int(t.actor_id) == focus_aid:
+			fired["struck"] = int(fired.get("struck", 0)) + 1
+			if not XTianqiWeakB3B.can_sing(self, t):
+				fired["struck_mute"] = int(fired.get("struck_mute", 0)) + 1
+		return super(u, skill, t)
 
 	func act(u: XBattler, skill, target) -> Array:
 		return note(super(u, skill, target))
