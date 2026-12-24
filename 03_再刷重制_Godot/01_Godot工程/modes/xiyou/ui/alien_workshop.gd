@@ -1081,7 +1081,7 @@ func _make(n: Dictionary) -> Control:
 			ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var pick := -1
 			for idx in n.options.size():
-				ob.add_item(str(n.options[idx].label), idx)
+				ob.add_item(XStatText.show(str(n.options[idx].label)), idx)
 				if n.value != null and str(n.options[idx].value) == str(n.value):
 					pick = idx
 			ob.select(pick)
