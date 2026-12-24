@@ -403,7 +403,7 @@ static func _scale_hp(e: XEnemy, k: float) -> void:
 static func _world(logic, s: XState) -> void:
 	if not WORLD:
 		return
-	var f := mini(XDungeon.map_floor(s.map_id), 33)
+	var f := mini(XDungeon.fight_floor(s.map_id), 33)
 	if f <= 0 or not HP_BASE.has(f) or old_total(f) <= 0.0:
 		return
 	for e in logic.enemies:

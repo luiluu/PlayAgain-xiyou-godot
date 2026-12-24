@@ -773,6 +773,40 @@ static func floor_info(logic, s: XState) -> Dictionary:
 	return out.merged({"floor": XTianqiSegAlien.floor_of(s), "src": "map_name" if XDungeon.map_floor(int(s.map_id)) > 0 else "progress"}, true)
 
 
+## T928（D509，Kyo 12-23 点过的表）：floor_by.maps 里的图在启封按固定层算，血量、元素、掉落、金钱、异化、成长都从 XDungeon.map_floor
+## 取这一处。原来这些图沿地图树找不到层号，落到爬塔进度；勇者之塔三张名字带「一层」「二层」「三层」，被当成塔的 1～3 层。
+## 西游档、不在表里的图返回 0。false＝回到改前
+static var FIXED_FLOOR := true
+
+
+static func fixed_floor(map_id: int) -> int:
+	if not FIXED_FLOOR or not XTianqi.active(XState.current):
+		return 0
+	return int(table().get("floor_by", {}).get("maps", {}).get(str(map_id), {}).get("floor", 0))
+
+
+## 正在打的这一场单独定的层 {map, floor}；空＝跟地图
+static var _fight := {}
+
+
+## BattleLogic.setup 里（各线预设异化认完之后、按段异化之前）：固定层表的图上，D505／D506 另定了层的场次记下那一层
+static func fight_begin(logic, s: XState) -> void:
+	_fight = {}
+	if s == null or not XTianqi.active(s) or fixed_floor(int(s.map_id)) <= 0:
+		return
+	var fi := floor_info(logic, s)
+	if str(fi.src) in ["troop", "level", "trial", "preset", "seal", "xinmo"] and int(fi.floor) > 0:
+		_fight = {"map": int(s.map_id), "floor": int(fi.floor)}
+
+
+static func fight_end() -> void:
+	_fight = {}
+
+
+static func fight_floor(map_id: int) -> int:
+	return int(_fight.floor) if not _fight.is_empty() and int(_fight.map) == map_id else 0
+
+
 ## 角色等级 → 等级上限第一次够得着它的那层
 static func level_floor(lv: int) -> int:
 	var rows: Array = table().get("floor_by", {}).get("level_floor", [])

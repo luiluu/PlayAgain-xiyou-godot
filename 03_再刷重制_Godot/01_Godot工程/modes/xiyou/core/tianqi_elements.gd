@@ -596,7 +596,7 @@ static func _active_floor(logic, s: XState) -> int:
 		if gf >= 1 and gf <= 33:
 			return gf
 	if s != null:
-		var f := XDungeon.map_floor(s.map_id)
+		var f := XDungeon.fight_floor(s.map_id)
 		if f >= 1 and f <= 33:
 			return f
 	return 1
