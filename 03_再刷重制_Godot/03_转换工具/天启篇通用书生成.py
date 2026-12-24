@@ -49,7 +49,10 @@ SPECIAL_ACTIVE = {124, 282, 642}
 ACTIVE_KEEP_EVENTS = {5544, 5545}
 RANKED_SERIES = (5091, 5095, 6128, 6150, 6163)
 UTILITY = {1821: '解除中毒', 2824: '为全队施加光明护盾', 5544: '解除敌方护盾',
-           5545: '转换敌方免疫', 6507: '激励全队并恢复资源', 6609: '为自身充能'}
+           5545: '转换敌方免疫', 6507: '全队获得「激励」（六维 +5%，2 回合）', 6609: '为自身充能'}
+# T912：给全队挂增益的两本。状态 994、993 的数写在 general_books.json 的 states；6507 排在说明后面，6620 排在治疗前面
+BUFF_TAIL = {6507: '效果：全队回复 50% 生命、50% 魔法、50 TP'}
+BUFF_HEAD = {6620: '效果：全队获得「PUA*终极大师版」（六维 +10%，2 回合）'}
 
 
 def load(path):
@@ -171,6 +174,10 @@ def active_row(sk, states, replacement=False):
         row['desc'] = [f'效果：恢复目标 {heal}% 最大生命']
     else:
         row['desc'] = [f'效果：{UTILITY[sid]}']
+    if sid in BUFF_TAIL:
+        row['desc'].append(BUFF_TAIL[sid])
+    if sid in BUFF_HEAD:
+        row['desc'].insert(0, BUFF_HEAD[sid])
 
     # 移走伤害书旧强制施放公共事件。纯辅助两项保留其原生功能入口。
     removed = [[44, e['dataId']] for e in sk['effects'] if e['code'] == 44 and sid not in ACTIVE_KEEP_EVENTS]
