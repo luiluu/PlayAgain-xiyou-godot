@@ -1795,6 +1795,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XStateEffects.run("initiate", u, gctx)
 		XStateEffects.run("select", u, gctx)
 		u.guarding = true
+		XTianqiWeakB5A.guarded(self, u)  # 卡 5A（T885）：防御真做了（被控跳过的不算）
 		XTianqiBreaker.note_guard(self, u)  # T773 C2（破印兵器）：记录防御（裂山槌／贯岳／无声录）
 		_user_tp_gain(u, skill)  # apply 命中后的 applyItemUserEffect：防御技能 2 的 tpGain 10（参照 battle_gaps guard.*）
 		_otb_user_shift(u, skill)

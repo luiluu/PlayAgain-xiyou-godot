@@ -2335,13 +2335,15 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 	var mates: Array = logic.alive(logic.actors) if u.is_actor() else logic.alive(logic.enemies)
 	if mates.is_empty():
 		return
-	var plain := XTianqiWeakB5A.equalize_begin(logic, u, skill, mates)  # 弱者专属词条 孙权「制衡分气」（T885）：不多回，记放之前的血线
+	var plain := XTianqiWeakB5A.equalize_begin(logic, u, skill, mates)  # 弱者专属词条 孙权「制衡分气」（T885）：不多回，记放之前的生命
 	var avg := 0.0
 	for m in mates:
 		avg += float(m.hp) / maxf(1.0, float(m.mhp))
 	avg = minf(1.0, avg / mates.size() + (0.0 if plain else float(sp.hp_equalize)))
 	for m in mates:
 		m.hp = clampi(floori(avg * float(m.mhp)), 1, int(m.mhp))
+	if plain:
+		XTianqiWeakB5A.equalize_end(logic)
 
 
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
