@@ -1174,7 +1174,7 @@ func replace_attack_objects() -> Array:
 ## Game_Action.isAttack：这一招是不是此刻的「攻击」（item === $dataSkills[attackSkillId()]，物品恒否）；
 ## 异化投影（逆祷等，item() 是副本）不是同一个对象，恒否
 func is_attack(item: Dictionary) -> bool:
-	return not item.is_empty() and not XBattleLogic.is_item(item) and int(item.get("id", 0)) == attack_skill_id() and not item.has("_alienMode")
+	return not item.is_empty() and not XBattleLogic.is_item(item) and (int(item.get("id", 0)) == attack_skill_id() or XTianqiAttackLine.is_form(self, int(item.get("id", 0)))) and not item.has("_alienMode")
 
 ## O-478：替换后的普攻（<Replace Attack: x>、甚尔形态、宿傩等）按技能自己的动作演出；false＝原版（isAttack 就挥武器、不放施法动画）
 static var REPLACED_ATTACK_OWN_MOTION := true

@@ -1626,11 +1626,14 @@ static func ev54_breaker_menu(s: XState) -> Array:
 	if not ev54_on(s) or not XTianqiBreaker.on(s) or s == null:
 		return []
 	var cands := XTianqiBreaker.upgrade_candidates(s)
-	return [
+	var out := [
 		["铸造试锋胚（65级·传说）", ["craft"]],
 		["破印升阶（持有 %d 件试锋胚）" % cands.size(), ["upgrade"]],
-		["返回", []],
 	]
+	if XTianqiBreaker.REFINE:
+		out.append(["旧兵精铸（持有 %d 件）" % XTianqiBreaker.refine_candidates(s).size(), ["refine"]])
+	out.append(["返回", []])
+	return out
 
 
 static func ev54_gongfa_menu(s: XState) -> Array:
@@ -1741,6 +1744,30 @@ static func _run_ev54_breaker(host, s: XState, face: String, face_idx: int, spea
 			await _run_ev54_breaker_craft(host, s, face, face_idx, speaker)
 		elif str(act[0]) == "upgrade":
 			await _run_ev54_breaker_upgrade(host, s, face, face_idx, speaker)
+		elif str(act[0]) == "refine":
+			await _run_ev54_breaker_refine(host, s, face, face_idx, speaker)
+
+
+## T874 旧兵精铸
+static func _run_ev54_breaker_refine(host, s: XState, face: String, face_idx: int, speaker: String) -> void:
+	var r := XTianqiBreaker.refine_price()
+	var names := "、".join(r.weapons.map(func(x): return str(XDB.rec("Weapons", int(x)).name)))
+	while true:
+		var cands := XTianqiBreaker.refine_candidates(s)
+		if cands.is_empty():
+			await host.show_text(face, face_idx, ["\\n<%s>能回炉的旧兵只有%s。带一件来，我替你重开炉火。" % [speaker, names]])
+			return
+		var labels := cands.map(func(c): return "%s［%s］" % [str(c.item.name), "装备中·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"])
+		labels.append("返回")
+		var pick: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>旧兵有灵，不必换新。精铸后升至 %d 级不朽，词条补满，招式、宝珠与旧词条都留着。\n精铸所需：%s" % [speaker, int(r.level), _breaker_cost_text(s, r)]], labels, labels.size() - 1)
+		if pick < 0 or pick >= cands.size():
+			return
+		var it: Dictionary = cands[pick].item
+		var old := str(it.name)
+		if await host.show_text_with_choices(face, face_idx, ["\\n<%s>把【%s】投进炉里？\n消耗：%s" % [speaker, old, _breaker_cost_text(s, r)]], ["确认精铸", "返回"], 1) != 0:
+			continue
+		var res := XTianqiBreaker.refine(s, it)
+		await host.show_text(face, face_idx, ["\\n<%s>%s" % [speaker, "炉火一开，旧音犹在。【%s】已成【%s】。" % [old, str(it.name)] if res.has("ok") else str(res.get("error", "精铸未成"))]])
 
 
 static func _run_ev54_breaker_craft(host, s: XState, face: String, face_idx: int, speaker: String) -> void:

@@ -48,13 +48,14 @@ const SECTIONS := {
 	"jinran": {"v": 1, "owner": "XTianqiJinran"},  # 法宝浸染（T597 J1）：bound 角色号→本命实例号、got 异源首胜键；T598 J2 进 WIRED，读档后 XTianqiJinran.after_load 补绑
 	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"
 	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
+	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
 }
 ## 已接进门面（section／after_load 管迁移）的分区（no_diff_passive 是 vkey 标记，由 sync_difficulty_after_load 在能力刷新前跑）
 const WIRED := [
 	"war", "famine", "plague", "death",
 	"famine_prologue", "summit", "weak_clear", "rewards",
 	"qiyin", "drop", "elements", "money", "trumpet", "skill_grow",
-	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong",
+	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "skill_affix",
 ]
 ## 根上的散键（开局写一次或单值）：rules 规则版本、difficulty、lineup、line、draws／offer 抽角色、reincarnate、
 ## join_gifts 入队赠品已给过的角色号（XTianqi.on_join，T398；老档缺当空）
@@ -265,6 +266,8 @@ static func _fill(s: XState, name: String, d, made: bool) -> void:
 			XTianqiJinran.fill(d)
 		"fukong":
 			XTianqiFukong.fill(d)
+		"skill_affix":
+			XTianqiSkillAffix.fill(d)
 
 
 ## 复制装备时去掉 copy＝false 的键（复制品另拿随机身份）

@@ -17,7 +17,8 @@
   "num",
   "den",
   "min_tier",
-  "weight"
+  "weight",
+  "skill_level"
  ],
  "tiers": [
   {
@@ -1608,5 +1609,59 @@
     "luk"
    ]
   }
- ]
+ ],
+ "skill_level": {
+  "_note": "T873 技能等级词条（方案 v0.3 S3；默认关，XTianqiSkillAffix.ENABLED）。不在 affixes 里，只有掷装备、升阶补条、重铸三处加进候选。special_odds＝三阶起兵器、饰品的特效层几率（从基础层挪，传说层不动），和 affix.weight 要一起改。main_types 的招权重 main_weight，其余 1。price_tier＝带这条的装备重铸一律按几阶收钱；price_mult_cap＝洗这一条时难度价格倍数封顶。",
+  "affix": {
+   "key": "skill_level",
+   "name": "技能等级",
+   "layer": "special",
+   "tag": "atk",
+   "slots": [
+    "weapon",
+    "offhand",
+    "necklace",
+    "ring"
+   ],
+   "min_tier": 3,
+   "min_quality": "shishi",
+   "effect": "某人某招等级 +1",
+   "values": [
+    1
+   ],
+   "unit": "count",
+   "weight": 4,
+   "stack": "sum",
+   "pool": "skill_level",
+   "fixed": true
+  },
+  "special_odds": {
+   "bingqi": {
+    "xunchang": 0.14,
+    "jianxian": 0.25,
+    "jiusi": 0.34,
+    "lianyu": 0.45,
+    "zhengdao": 0.58
+   },
+   "shipin": {
+    "xunchang": 0.13,
+    "jianxian": 0.23,
+    "jiusi": 0.32,
+    "lianyu": 0.41,
+    "zhengdao": 0.5
+   }
+  },
+  "seats": 5,
+  "main_types": [
+   "爆发",
+   "大招",
+   "普攻",
+   "治疗",
+   "复活"
+  ],
+  "main_weight": 3,
+  "max_level": 13,
+  "price_tier": 4,
+  "price_mult_cap": 0.8
+ }
 }

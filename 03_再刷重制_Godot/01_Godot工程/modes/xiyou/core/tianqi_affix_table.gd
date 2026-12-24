@@ -40,6 +40,8 @@ static func _find(list_key: String, key: String) -> Dictionary:
 
 
 static func affix(key: String) -> Dictionary:
+	if key == "skill_level":  # 技能等级词条另放一节，不进 affixes／candidates（T873，XTianqiSkillAffix）
+		return data().get("skill_level", {}).get("affix", {})
 	return _find("affixes", key)
 
 

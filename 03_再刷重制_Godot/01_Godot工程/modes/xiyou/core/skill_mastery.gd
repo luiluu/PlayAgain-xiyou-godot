@@ -176,7 +176,7 @@ static func _write(b, skill_id: int, lv: int, used) -> void:
 ## 实际等级＝练的（effective）＋装备词条；伤害、费用、冷却、界面都读这个，升不升级看练的
 static func actual(b, skill_id: int, obj := false) -> int:
 	var lv := effective(b, skill_id, obj)
-	return lv + XTianqiSkillLevel.bonus(b, skill_id) if b is XActor and XTianqiSkillLevel.on() else lv
+	return lv + XTianqiSkillAffix.bonus(b, skill_id, lv)
 
 
 ## 包装后的 skillMasteryLevel（只有角色有包装；敌人是原始等级）。obj：原版这处传的是技能对象（伤害、费用、甚尔、技能窗），见 o_alien_object

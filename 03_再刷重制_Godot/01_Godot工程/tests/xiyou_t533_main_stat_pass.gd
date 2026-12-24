@@ -3,7 +3,7 @@ extends Node
 ## 1. 纯物攻／纯魔攻卡招：通过率用的攻击值＝物攻／魔攻，开关开关结果一样（零变化）
 ## 2. 吃物防的卡招（5647）：通过率＝defense_rate(物防, 目标那一防)；开关关回物攻
 ## 3. 吃生命的卡招（5673）：主属性值＝生命上限 ÷25（标准线 hp_mult）
-## 4. 露丝 max_of（1177）：主属性值＝物攻魔攻取高；多属性（1094 物攻魔攻各半）A＝加权平均、B＝取最大项（只给对照表）
+## 4. 露丝 max_of（1177）：主属性值＝物攻魔攻取高；多属性（1094 物攻魔攻各半）A＝加权平均、B＝取最大项（T870 起我方角色正式用；A 只剩开关关掉时）
 ## 5. 我方 1 号普攻（T553 ATTACK1_SPEC）＝物攻；原版公式招（非卡）、开关关、西游档一律 []（照旧）
 ## 6. 正式结算 XDamage.calculate 的 breakdown.row.defense 跟着变；无视防御（T530 def_ignore）那一路也用主属性值
 
@@ -95,7 +95,7 @@ func _run() -> void:
 	var it_am: Dictionary = XDB.rec("Skills", 1094)
 	var d_am := XDamage.card_damage_spec(it_am, a)
 	_check("g4_atk_mat_half_A_avg", _near(XDamage.main_stat_value(d_am, a, "A"), 0.5 * a.atk + 0.5 * a.mat), d_am)
-	_check("g4_atk_mat_half_B_atk", _near(XDamage.main_stat_value(d_am, a, "B"), a.atk))
+	_check("g4_atk_mat_half_B_max", _near(XDamage.main_stat_value(d_am, a, "B"), maxf(a.atk, a.mat)))  # T870：并列取高的那项
 	var mix := {"stats": {"atk": 1.5, "def": 0.8, "mdf": 0.8}}
 	_check("g4_weighted_formula", _near(XDamage.main_stat_value(mix, a, "A"), (1.5 * a.atk + 0.8 * a.def + 0.8 * a.mdf) / 3.1)
 		and _near(XDamage.main_stat_value(mix, a, "B"), a.atk))
