@@ -50,6 +50,10 @@ func _play(sid: int, id: int, learn: Array, tgt: String, times := 1, prep := Cal
 	if tgt == "d":
 		o.m.hp = 0
 		o.m.add_state(1)
+	else:
+		o.m.hp = floorf(o.m.mhp * 0.5)  # 1172 只挑受伤的队友
+	if o.e.is_state_affected(190):
+		o.e.remove_state(190)  # 46 号被动「魔渊之咒」开场挂的，卡面写着，先去掉才看得出招式挂没挂
 	o.a.tp = 40.0
 	o.a.mp = floorf(o.a.mmp * 0.6)
 	if prep.is_valid():
@@ -108,13 +112,15 @@ func _rates() -> void:
 		var b = lg.enemies[0] if id == 2031 else lg.state.actor(48)
 		for i in 8:
 			b.add_param(i, 100000.0)  # 敌人的能力值太小，取整看不出 5%
-		var p := range(8).map(func(i): return float(b.param(i)))
 		b.add_state(id)
+		var had := b.is_state_affected(id)
+		var p := range(8).map(func(i): return float(b.param(i)))
+		b.remove_state(id)  # 基准读去掉以后的：刚加完能力值还没刷新，那时读的不准
 		var bad := []
 		for i in RATES[id]:
-			if absf(float(b.param(i)) / p[i] - float(RATES[id][i])) > 0.0005:
-				bad.append([i, p[i], b.param(i)])
-		_check("rate_%d" % id, b.is_state_affected(id) and bad.is_empty(), bad)
+			if absf(p[i] / float(b.param(i)) - float(RATES[id][i])) > 0.0005:
+				bad.append([i, b.param(i), p[i]])
+		_check("rate_%d" % id, had and bad.is_empty(), bad)
 
 
 ## 挂上以后真走回合结束，数第几回合掉（12 回合还在算整场，记 0）
@@ -148,9 +154,8 @@ func _numbers() -> void:
 		_check(tag + "_2443", (h.a.tp == h.tp and h.a.mp == h.mp) if on else (h.a.tp == h.tp + 20.0 and h.a.mp == h.mp + 2000.0), [h.tp, h.a.tp, h.mp, h.a.mp])
 		var z := _play(2377, 67, [2376, 2379], "e", 1, func(o): o.m.tp = 0.0)
 		_check(tag + "_2377_tp", z.m.tp == (10.0 if on else 30.0), z.m.tp)
-		var k1 := _play(2611, 74, [], "e")
-		var k2 := _play(2611, 74, [2614], "e")
-		_check(tag + "_2611_tp", k2.a.tp - k1.a.tp == (0.0 if on else 35.0), [k1.a.tp, k2.a.tp])
+		var k := _play(2611, 74, [2614], "e")
+		_check(tag + "_2611_tp", k.a.tp == (120.0 if on else 155.0), k.a.tp)
 		var g := _play(521, 14, [4526], "e", 8)
 		_check(tag + "_521_atk", (g.a.param(2) == g.params[2][0]) == on, [g.params[2][0], g.a.param(2)])
 		var q := _play(5691, 108, [], "s")
