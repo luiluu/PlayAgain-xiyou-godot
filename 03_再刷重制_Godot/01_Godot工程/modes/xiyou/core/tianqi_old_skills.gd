@@ -8,6 +8,8 @@ extends RefCounted
 ##   CE1598／1599 张无忌：去掉击杀永久加生命（没有上限，卡面一直写着暂未实装）
 ##   CE9022／9023 天虎令对手的红尘一步（T896）：原版从天虎令自己的 CE1406／1407 抄来，角色号错写成炭治郎（93），他不在队也误学；
 ##   改回天虎令（104），在队才领悟，两招副本 10506、10507 换回本人的 7497、7500；对手出招不再替我方攒剑思、挂状态、放招
+##   CE1406／1407 天虎令「冉冉纤尘」（7502）的接招（T896）：原版写 90%，而且第一段掷进变量 1169、判的却是 1168，等于必接；
+##   主招每回合都打成三招。启封压到 20%，判的就是刚掷的那个数
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -23,6 +25,10 @@ const CE_XIAOQING := 1314
 const CE_WUJI := [1598, 1599]
 const CE_TIANHU_FOE := 9022
 const CE_TIANHU_FOE_CHAIN := 9023
+
+const CE_TIANHU_CHAIN := [1406, 1407]
+const TIANHU_CHAIN_VAR := 1169
+const TIANHU_CHAIN_RATE := 20
 
 const TIANHU := 104
 const TIANHU_WRONG := 93  # 原版抄错的角色号
@@ -83,7 +89,19 @@ static func edit(id: int, list: Array) -> Array:
 		return _tianhu_foe(list)
 	if id == CE_TIANHU_FOE_CHAIN:
 		return [_cmd(0, 0)]
+	if CE_TIANHU_CHAIN.has(id):
+		return _tianhu_chain(list)
 	return list
+
+
+## 冉冉纤尘：只改「掷点 ≤ 90」那一条判断的变量和线，其余照旧
+static func _tianhu_chain(list: Array) -> Array:
+	var out := list.duplicate()
+	for i in out.size():
+		var p: Array = out[i].get("parameters", [])
+		if int(out[i].code) == 111 and int(p[0]) == 1 and [1168, TIANHU_CHAIN_VAR].has(int(p[1])) and int(p[3]) == 90:
+			out[i] = _cmd(111, int(out[i].indent), [1, TIANHU_CHAIN_VAR, 0, TIANHU_CHAIN_RATE, 2])
+	return out
 
 
 ## 天虎令看对手使「红尘一步」：只留领悟那一半，改教天虎令本人，在队才算。领悟过的开关和 CE1406 共用，不会重学

@@ -9,8 +9,10 @@ const RUIPU := [5487, 5491, 5492, 5493, 5494]
 const RUIPU_OUT := [2087, 2094, 2096, 2099, 5497]
 const ARMS := {
 	2: {"base": {}, "hat_off": {"learn": [3792]}, "hat_on": {"learn": [3793]}, "hat_on_old": {"learn": [3793], "raw": [3793]}},
-	104: {"base": {}, "no7520": {"learn": TIANHU}, "all": {"learn": TIANHU + [7520]}},
+	104: {"base": {}, "no7520": {"learn": TIANHU}, "all": {"learn": TIANHU + [7520]},
+		"no7501": {"learn": TIANHU + [7520], "forget": [7501]}, "no7502": {"learn": TIANHU + [7520], "forget": [7502]}, "no_both": {"learn": TIANHU + [7520], "forget": [7501, 7502]}},
 	56: {"base": {}, "war_no3": {"learn": RUIPU, "forget": RUIPU_OUT}, "war": {"learn": RUIPU + [5488, 5489, 5490], "forget": RUIPU_OUT}},
+	161: {"skill": {"learn": [10070]}},
 	86: {"base": {}, "land": {"learn": [5870], "forget": [5856]}},
 }
 
@@ -31,12 +33,12 @@ static func teach(a: XActor) -> void:
 	var arm := str(c[1])
 	var sp: Dictionary = ARMS.get(int(a.actor_id), {}).get(arm, {})
 	for id in sp.get("raw", []):
-		XTianqiSkills.data().skills.erase(str(id))
+		XTianqiSkills._skills.erase(id)  # has()／spec() 读的是这份整数键缓存
 		XTianqiSkills._recs.clear()
 	for id in sp.get("forget", []):
 		a.forget_skill(id)
 	for id in sp.get("learn", []):
-		if not a.skill_ids.has(id):
+		if not a.skill_ids.has(id) and not sp.get("forget", []).has(id):
 			a.learn_skill(id)
 	a.param_mark_dirty()
 	a.refresh_passive()

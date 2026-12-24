@@ -68,6 +68,15 @@ func _tianhu() -> void:
 	var list: Array = XBattleCommonEvent.command_list(9022, XDB.rec("CommonEvents", 9022))
 	_check("foe_list_learn_only", not list.any(func(c): return int(c.code) in [339, 313] or (int(c.code) == 122 and int(c.parameters[0]) != 1166) or (int(c.code) == 318 and int(c.parameters[1]) != 104) or (int(c.code) == 318 and int(c.parameters[3]) == 7492)))
 	_check("foe_chain_empty", XBattleCommonEvent.command_list(9023, XDB.rec("CommonEvents", 9023)).size() == 1)
+	# 冉冉纤尘：判的是刚掷的 1169，线 20
+	for ce in [1406, 1407]:
+		var own: Array = XBattleCommonEvent.command_list(ce, XDB.rec("CommonEvents", ce))
+		var tests: Array = own.filter(func(c): return int(c.code) == 111 and int(c.parameters[0]) == 1 and [1168, 1169].has(int(c.parameters[1])))
+		_check("chain_20_%d" % ce, tests.size() == 1 and tests[0].parameters.map(func(x): return int(x)) == [1, 1169, 0, 20, 2] and own.any(func(c): return int(c.code) == 122 and int(c.parameters[0]) == 1169), tests)
+	_check("chain_card", _reworked([7502]) and XTianqiSkills.desc_lines(XTianqiSkills.spec(7502)).all(func(t): return str(t).contains("20%")))
+	# 停用的胡桃 10070：固定系数、没有 0～99 随机，八段
+	var burst: Dictionary = XDB.rec("Skills", 10070)
+	_check("hutao_burst", _reworked([10070]) and not str(burst.damage.get("formula", "")).contains("random") and not str(burst.damage.get("formula", "")).contains("6666666") and int(burst.yepEffects) == 8, [burst.yepEffects, burst.damage.get("formula")])
 	_check("own_event_kept", XBattleCommonEvent.command_list(1406, XDB.rec("CommonEvents", 1406)).any(func(c): return int(c.code) == 339))
 
 
@@ -79,5 +88,5 @@ func _off_and_xiyou() -> void:
 	XTianqiOldSkills.ENABLED = true
 	var s := XState.new_game_blank(false)
 	XState._become_current(s)
-	_check("xiyou_original", not XTianqi.active(s) and [689, 690, 9022, 9023].all(func(i): return XBattleCommonEvent.command_list(i, raw[i]) == raw[i].list)
+	_check("xiyou_original", not XTianqi.active(s) and [689, 690, 1406, 1407, 9022, 9023].all(func(i): return XBattleCommonEvent.command_list(i, raw[i]) == raw[i].list)
 		and str(XDB.rec("Skills", 3793).note) == str(XDB.table("Skills")[3793].note))
