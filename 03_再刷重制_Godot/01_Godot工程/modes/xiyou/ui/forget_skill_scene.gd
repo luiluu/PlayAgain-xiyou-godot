@@ -272,12 +272,14 @@ func skin_card() -> Dictionary:
 	XHelpCard.cost_actor = null
 	var secs := []
 	var dsecs := []
+	var shints := []
 	var card_desc := ""
 	var cat_tag := XTianqiSkillCategory.tag_parts(actor, view) if XTianqiSkillCategory.on() else {}
 	if XHelpCard.SECTIONS and XTianqiSkillCategory.panel_v2_on():
 		var sd := XHelpCard.skin_card_data(help, view, actor)
 		secs = (sd.get("sections", []) as Array).duplicate()
 		dsecs = (sd.get("detail_sections", []) as Array).duplicate()
+		shints = (sd.get("state_hints", []) as Array).duplicate()
 		card_desc = str(sd.get("desc", ""))
 		if cat_tag.is_empty():
 			cat_tag = sd.get("category_tag", {})
@@ -288,7 +290,7 @@ func skin_card() -> Dictionary:
 	secs.append({"title": T_AFTER, "rows": [{"text": T_AFTER_KEPT if r.kept else T_AFTER_GONE, "color": XUiSkin.TEXT if r.kept else XUiSkin.DOWN}]})
 	var sub_txt := (T_GONE if not r.kept else "") if not cat_tag.is_empty() else (type_name(sk) + ("　" + T_GONE if not r.kept else ""))
 	return {"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(actor, int(r.id)), "title_color": XSkinSkillPage.name_color(sk),
-		"category_tag": cat_tag, "subtitle": sub_txt, "desc": card_desc, "sections": secs, "detail_sections": dsecs,
+		"category_tag": cat_tag, "subtitle": sub_txt, "desc": card_desc, "sections": secs, "detail_sections": dsecs, "state_hints": shints,
 		"buttons": [{"text": T_FORGET if r.kept else T_RECALL, "primary": true}]}
 
 

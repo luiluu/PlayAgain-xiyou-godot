@@ -214,6 +214,31 @@ static func category_of_actor_id(actor_id: int, skill_id: int) -> String:
 	return category_of(null, skill_id)
 
 
+## D516：档次与用途两组顺序（筛选条排「全部｜档次｜用途」，两组可叠加）
+const TIER_ORDER := ["basic", "fanji", "xuanji", "tianji"]
+const ROLE_ORDER := ["heal", "revive", "support"]
+
+
+## D516：档次键（basic/fanji/xuanji/tianji）；T897 补表后优先读表内 tier 字段，未合前伤害招返回自身、非伤害招返回 ""
+static func tier_of(actor, skill_id: int) -> String:
+	_ensure()
+	var tmap = _data.get("tiers", {})
+	if tmap is Dictionary and tmap.has(str(skill_id)):
+		return str(tmap[str(skill_id)])
+	var k := category_of(actor, skill_id)
+	return k if k in TIER_ORDER else ""
+
+
+## D516：用途键（heal/revive/support）；伤害招返回 "" 不写用途
+static func role_of(actor, skill_id: int) -> String:
+	_ensure()
+	var rmap = _data.get("roles", {})
+	if rmap is Dictionary and rmap.has(str(skill_id)):
+		return str(rmap[str(skill_id)])
+	var k := category_of(actor, skill_id)
+	return k if k in ROLE_ORDER else ""
+
+
 ## 技能是否为伤害类（决定合成标签要不要写「伤害 · 元素」两项；治疗、复活、辅助不写后两项）
 static func shows_damage_tags(cat_key: String) -> bool:
 	return cat_key in ["basic", "fanji", "xuanji", "tianji"]
@@ -310,7 +335,8 @@ static func scope_text(skill: Dictionary, actor = null) -> String:
 			return ""
 
 
-## 伤害类型短字（D511：只有物理、魔法、真实三种；混合伤害写「物理/魔法」）
+## 伤害类型短字（D511：只有物理、魔法、真实三种；混合伤害只在实际物魔双抗都参与时写「物理/魔法」，
+## 与 XDamage._mixed_weights 对 atk／mat 求偏导的实算严格一致）
 static func damage_type_text(skill: Dictionary) -> String:
 	var sid := int(skill.get("id", 0))
 	var sp := XTianqiSkills.spec(sid)
@@ -326,6 +352,16 @@ static func damage_type_text(skill: Dictionary) -> String:
 		"magical":
 			return "魔法"
 		"mixed":
+			# 核对实际公式（角色卡 stats／max_of）：若只有物攻或只有魔攻，_mixed_weights 偏导另一侧为 0，实际只算单抗性
+			if dmg_sp is Dictionary and not dmg_sp.is_empty():
+				var st: Dictionary = dmg_sp.get("stats", {})
+				var mo: Array = dmg_sp.get("max_of", [])
+				var has_atk := float(st.get("atk", 0.0)) > 0.0 or mo.has("atk")
+				var has_mat := float(st.get("mat", 0.0)) > 0.0 or mo.has("mat")
+				if has_atk and not has_mat:
+					return "物理"
+				if has_mat and not has_atk:
+					return "魔法"
 			return "物理/魔法"
 		_:
 			return "物理"
@@ -358,23 +394,28 @@ static func element_text(actor, skill: Dictionary) -> String:
 	return "/".join(names)
 
 
-## 合成标签「类别 · 范围 · 伤害 · 元素」结构化结果（供技能页、详情卡、图鉴、战斗面板共用）。
+## 合成标签「[档次角标] 档次 · [用途] · 范围 · [伤害 · 元素]」结构化结果（D516 档次与用途分开，伤害招不写用途）。
 ## 非主动或未归类返回空字典。
 static func tag_parts(actor, skill: Dictionary) -> Dictionary:
 	if skill.is_empty() or not skill.has("stypeId"):
 		return {}
 	var sid := int(skill.get("id", 0))
-	var k := category_of(actor, sid)
+	var tier := tier_of(actor, sid)
+	var role := role_of(actor, sid)
+	var k := tier if tier != "" else role
 	if k == "":
 		return {}
 	var cname := display_name(k)
+	var role_name := display_name(role) if (tier != "" and role != "") else ""
 	var sc := scope_text(skill, actor)
 	var parts := [cname]
+	if role_name != "":
+		parts.append(role_name)
 	if sc != "":
 		parts.append(sc)
 	var dmg_t := ""
 	var elem_t := ""
-	if shows_damage_tags(k):
+	if role == "" and shows_damage_tags(k):
 		dmg_t = damage_type_text(skill)
 		if dmg_t != "":
 			parts.append(dmg_t)
@@ -382,18 +423,24 @@ static func tag_parts(actor, skill: Dictionary) -> Dictionary:
 				elem_t = element_text(actor, skill)
 				if elem_t != "":
 					parts.append(elem_t)
-	return {
+	var out := {
 		"key": k,
 		"name": cname,
 		"color": color(k),
 		"badge": badge(k),
 		"tip": tip(k),
+		"tier": tier,
+		"role": role,
 		"scope": sc,
 		"damage_type": dmg_t,
 		"element": elem_t,
 		"parts": parts,
 		"line": " · ".join(parts),
 	}
+	if role_name != "":
+		out["role_name"] = role_name
+		out["role_color"] = color(role)
+	return out
 
 
 ## 13 级「余势」等玩家可见说明统一从这里拼类别名，不在别处硬写「常规招／凡技／普攻」
@@ -567,15 +614,17 @@ static func clean_formula_text(raw: String, cat_tag := {}) -> String:
 	t = _prx("^(?:基础)?(?:伤害|治疗|回复|复活)(?:公式)?[：:]\\s*").sub(t, "")
 	# 去掉标签行已有的目标范围重复词
 	if not cat_tag.is_empty():
-		t = _prx("^(?:对)?(?:每个敌人|敌方全体|全体敌人|所有敌人|敌方单体|单个敌人|一名敌人|目标)\\s*").sub(t, "")
+		t = _prx("^(?:对)?(?:每个敌人|敌方全体|全体敌人|所有敌人|敌方单体|单个敌人|一名敌人|目标|每人)\\s*").sub(t, "")
 		t = _prx("(?<=^每段)\\s*(?:对)?(?:每个敌人|敌方全体|全体敌人|一名敌人)\\s*").sub(t, " ")
 		t = _prx("^[对向](?:自身|自己|我方全体|全体队友|队友)\\s*").sub(t, "")
-	# 去掉「按物防结算／按魔防减伤」及括号里重复的纯元素标注
-	t = _prx("[，,；;]\\s*按[物魔]防(?:结算|减伤)").sub(t, "", true)
-	t = _prx("（(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|光|暗|奥术)[，,、]?\\s*(?:按[物魔]防(?:结算|减伤))?）").sub(t, "", true)
+	# 去掉「按物防结算／按魔防减伤／对物防」及括号里重复的纯元素标注
+	t = _prx("[，,；;]?\\s*(?:按[物魔]防(?:结算|减伤)|对[物魔]防)").sub(t, "", true)
+	t = _prx("（(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|光|暗|奥术)[，,、]?\\s*）").sub(t, "", true)
 	t = _prx("（(?:火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|光|暗|奥术)[，,]\\s*([^）]+)）").sub(t, "（$1）", true)
+	t = t.replace("（）", "").replace("()", "")
 	# 属性名统一简称
 	t = t.replace("物理攻击", "物攻").replace("魔法攻击", "魔攻").replace("物理防御", "物防").replace("魔法防御", "魔防")
+	t = t.replace("最大生命值", "生命上限").replace("最大魔法值", "魔法上限").replace("生命最大值", "生命上限").replace("魔法最大值", "魔法上限")
 	# 「物攻、魔攻各×4.8」展开为「物攻 ×4.8 ＋ 魔攻 ×4.8」
 	var m_each := _prx("([\\x{4e00}-\\x{9fff}]+(?:、[\\x{4e00}-\\x{9fff}]+)+)各\\s*×\\s*(\\d+(?:\\.\\d+)?%?)").search(t)
 	if m_each != null:
@@ -589,6 +638,7 @@ static func clean_formula_text(raw: String, cat_tag := {}) -> String:
 	t = _prx("([\\x{4e00}-\\x{9fff}\\)）])\\s*×\\s*(\\d)").sub(t, "$1 ×$2", true)
 	t = _prx("\\s*[＋+]\\s*(?=物攻|魔攻|物防|魔防|敏捷|幸运|生命|魔法|最大)").sub(t, " ＋ ", true)
 	t = _prx("(最大生命|生命上限|最大魔法|魔法上限)\\s*(\\d+(?:\\.\\d+)?%)").sub(t, "$1 $2", true)
+	t = _prx("(\\d)\\s*(回合|层|点|次|段)").sub(t, "$1 $2", true)
 	t = _prx("\\s{2,}").sub(t, " ", true).strip_edges()
 	return t
 
@@ -602,28 +652,109 @@ static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 	if cat_tag.is_empty():
 		return false
 	# 纯元素／混合属性声明（标签行已经写了）
-	if _prx("^[冰火雷风土水光暗神圣黑暗自然奥术物理魔法/、\\s]+(?:混合)?(?:属性|伤害)$").search(t) != null:
+	if _prx("^[冰火雷风土水光暗神圣黑暗自然奥术物理魔法＋+/、\\s]+(?:混合)?(?:属性|伤害)$").search(t) != null:
 		return true
-	if _prx("^(?:全体|单体|随机|敌方全体|敌方单体)(?:物理|魔法)?(?:攻击|伤害)$").search(t) != null:
+	if _prx("^(?:全体|单体|随机|敌方全体|敌方单体|对敌方单体|对一名敌人|对敌方全体)(?:物理|魔法)?(?:攻击|伤害)$").search(t) != null:
 		return true
 	return false
 
 
-## 把一条「效果」文字拆成若干 {label, text} 附加行，细则（状态具体数值或超过 16 字的原文）送进 detail_rows
-static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Dictionary) -> Array:
+## 常见口语／说明书句式轻度规整（全库统一用词，不改原意）
+static func _tidy_prose(raw: String) -> String:
+	var s := raw.strip_edges()
+	s = s.replace("物理攻击", "物攻").replace("魔法攻击", "魔攻").replace("物理防御", "物防").replace("魔法防御", "魔防")
+	s = s.replace("最大生命值", "生命上限").replace("最大魔法值", "魔法上限")
+	s = s.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
+	s = s.replace("打完", "施放后").replace("挨打", "受击").replace("放完耗光", "施放后耗尽").replace("放完", "施放后")
+	s = s.replace("必定命中", "必中").replace("学了", "习得").replace("学会", "习得")
+	s = _prx("的(?:概率|几率)").sub(s, "概率", true)
+	s = _prx("(\\d+%)\\s*变成").sub(s, "$1 转为", true)
+	s = _prx("概率变成").sub(s, "概率转为", true)
+	s = _prx("^(?:施放后|使用后|命中后)?(?:回复|恢复)\\s*(\\d+(?:\\.\\d+)?)\\s*(TP|MP|HP)").sub(s, "回复 $1 $2")
+	s = _prx("当敌人生命值低于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 <$1 伤害翻倍", true)
+	s = _prx("当敌人生命值高于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 >$1 伤害翻倍", true)
+	s = _prx("^(?:普攻有概率改为此技能|普通攻击变为)[：:]?\\s*.*$").sub(s, "普攻替换")
+	s = _prx("^对一名敌人造成\\s*(?:\\d+\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术)?伤害$").sub(s, "")
+	s = _prx("(?:该技能|此技能)?(?:视为|算作)\\s*([\\d\\-]+)\\s*级?技能?").sub(s, "视为 $1 级技能", true)
+	s = _fmt_cost_part(s)
+	return s.strip_edges()
+
+
+## 把一条「效果」文字按顶层分号拆句，再分别洗成 {label, text} 附加行；状态详情与超 16 字细则送进 detail_rows
+static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Dictionary, formula_out := []) -> Array:
 	var t := _prx("^效果[：:]\\s*").sub(raw.strip_edges(), "").strip_edges()
 	if _is_redundant_effect(t, cat_tag):
 		return []
+	# 过滤原版偶发残留的难度对照表行
+	if t.begins_with("怪物难度：") or t.begins_with("怪物难度:"):
+		return []
+	# 拆「[对全体敌人/对一名敌人]造成物攻的 N 倍伤害。[其余规则]」（通用书常见句式）：前半转进伤害行，后半留给附加
+	var m_cb := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?造成(物理攻击|魔法攻击|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*倍伤害(?:[。，,；;]\\s*(.*))?$").search(t)
+	if m_cb != null:
+		var snm := m_cb.get_string(1).replace("物理攻击", "物攻").replace("魔法攻击", "魔攻")
+		formula_out.append({"label": "伤害", "text": "%s ×%s" % [snm, m_cb.get_string(2)], "color": XUiSkin.TEXT})
+		var rest := m_cb.get_string(3).strip_edges()
+		if rest == "":
+			return []
+		t = rest
+	# 拆「复活一名友方/友军并恢复 N% 最大生命」（复活通用书/角色招常见句式）→ 进复活行
+	var m_rev := _prx("^复活(?:一名)?(?:友方|友军|队友|全体倒下队友)[，,、并\\s]*(?:恢复|回复)\\s*(\\d+(?:\\.\\d+)?%)\\s*(?:最大生命|生命上限|生命)").search(t)
+	if m_rev != null:
+		formula_out.append({"label": "复活", "text": "回复生命上限 %s" % m_rev.get_string(1), "color": XUiSkin.TEXT})
+		return []
+	var clauses := _split_top_level(t, "；")
+	var out := []
+	for cl in clauses:
+		var seg := str(cl).strip_edges()
+		if seg == "" or _is_redundant_effect(seg, cat_tag):
+			continue
+		out.append_array(_parse_attach_clause(seg, detail_rows, cat_tag))
+	return out
+
+
+static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Dictionary) -> Array:
+	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
+	# 0. 去掉开头纯重复元素声明（如「火焰＋寒冰混合属性，全体两段」／「奥术属性全体两段」→「两段攻击」）
+	if not cat_tag.is_empty():
+		var m_lead_el := _prx("^[冰火雷风土水光暗神圣黑暗自然奥术物理魔法＋+/、]+(?:混合)?属性[，,]?\\s*(.+)$").search(t)
+		if m_lead_el != null:
+			t = m_lead_el.get_string(1).strip_edges()
+			if _is_redundant_effect(t, cat_tag):
+				return []
+		# 去掉纯重复「对一名敌人／全体敌人造成 N 段XX伤害」
+		var m_one := _prx("^对(?:一名敌人|全体敌人|敌方全体|敌方单体|所有敌人|目标)造成\\s*(?:(\\d+)\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术)?伤害$").search(t)
+		if m_one != null:
+			var nstr := m_one.get_string(1)
+			return [] if nstr == "" else [{"label": "附加", "text": "%s 段攻击" % nstr, "_kind": 2}]
+		# 纯段数＋已写范围／元素（如「全体两段」「三段伤害」「六段物理单体伤害」）收成简洁「N段攻击」
+		var m_hits := _prx("^(?:全体|单体|随机|敌方全体|敌方单体)?([二两三四五六七八九十\\d]+)段(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术|全体|单体|随机|攻击|伤害)*$").search(t)
+		if m_hits != null:
+			var hn := m_hits.get_string(1)
+			return [{"label": "附加", "text": ("%s 段攻击" % hn if hn.is_valid_int() else "%s段攻击" % hn), "_kind": 2}]
 	# 1. 「愤怒（30%的概率使敌人愤怒[，2~4回合]）」型
 	var m_pct_desc := _prx("^([^（(：:]{1,12})[（(](\\d+(?:\\.\\d+)?%)的?(?:概率|几率)[^）)]*?(?:(\\d+(?:[~～\\-]\\d+)?)\\s*回合)?[^）)]*[）)]$").search(t)
 	if m_pct_desc != null:
 		var st_name := m_pct_desc.get_string(1).strip_edges()
 		var prob := m_pct_desc.get_string(2)
 		var turns := m_pct_desc.get_string(3)
-		var line := "%s %s" % [st_name, prob] + ("　%s 回合" % turns if turns != "" else "")
-		return [{"label": "附加", "text": line, "_kind": 1}]
+		var segs0 := [st_name]
+		if prob != "" and prob != "100%":
+			segs0.append(prob)
+		if turns != "":
+			segs0.append("%s 回合" % turns)
+		var line := (" ".join(PackedStringArray(segs0)) if segs0.size() == 2 and turns == "" else "　".join(PackedStringArray(segs0)))
+		return [{"label": "附加", "text": line, "_kind": 0 if (prob == "" or prob == "100%") else 1}]
+	# 1.5 「使队友获得N回合的「状态」：详」或「为敌方施加「状态」：详」型
+	var m_colon_st := _prx("^(?:使队友|使目标|为敌方|为队友|令目标)?(?:获得|施加|附加)(?:([一二两三四五六七八九十\\d]+)回合的)?「([^」]{2,12})」[：:]\\s*(.+)$").search(t)
+	if m_colon_st != null:
+		var tm_raw := m_colon_st.get_string(1)
+		var nm := m_colon_st.get_string(2).strip_edges()
+		var det := _tidy_prose(m_colon_st.get_string(3))
+		var tm := tm_raw.replace("两", "2").replace("一", "1").replace("三", "3").replace("四", "4").replace("五", "5")
+		detail_rows.append({"text": "%s：%s%s" % [nm, det, ("（%s 回合）" % tm if tm != "" and not det.contains("回合") else "")], "color": XUiSkin.TEXT_2})
+		return [{"label": "附加", "text": nm + ("　%s 回合" % tm if tm != "" else ""), "_kind": 0}]
 	# 2. 「各50%概率附加A（详）、B（详），3回合」型（多状态同一概率）
-	var m_multi := _prx("^各?\\s*(\\d+(?:\\.\\d+)?%)\\s*(?:概率|几率)?(?:附加|施加|使目标|使敌人)(.+?)(?:[，,]\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合)?$").search(t)
+	var m_multi := _prx("^各?\\s*(\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)?(?:附加|施加|附带|使目标|使敌人)(.+?)(?:[，,]\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合)?$").search(t)
 	if m_multi != null and m_multi.get_string(2).contains("、"):
 		var prob := m_multi.get_string(1)
 		var body := m_multi.get_string(2).strip_edges()
@@ -631,22 +762,27 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 		var items := _split_top_level(body, "、")
 		var out := []
 		for it in items:
-			var part := str(it).strip_edges()
+			var part := str(it).strip_edges().trim_prefix("「").trim_suffix("」")
 			var mp := _prx("^([^（(]+?)(?:[（(]([^）)]+)[）)])?$").search(part)
 			if mp != null:
-				var nm := mp.get_string(1).strip_edges()
-				var det := mp.get_string(2).strip_edges()
+				var nm := mp.get_string(1).strip_edges().trim_prefix("「").trim_suffix("」")
+				var det := _tidy_prose(mp.get_string(2))
 				var tm := turns
 				if det != "":
-					var mt := _prx("[，,；;]?\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合").search(det)
+					var mt := _prx("[，,；;]?\\s*(?:持续)?\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合").search(det)
 					if mt != null and tm == "":
 						tm = mt.get_string(1)
 					detail_rows.append({"text": "%s：%s%s" % [nm, det, ("（%s 回合）" % tm if tm != "" and not det.contains("回合") else "")], "color": XUiSkin.TEXT_2})
-				out.append({"label": "附加", "text": "%s　%s%s" % [nm, prob, ("　%s 回合" % tm if tm != "" else "")], "_kind": 1})
+				var segs_m := [nm]
+				if prob != "" and prob != "100%":
+					segs_m.append(prob)
+				if tm != "":
+					segs_m.append("%s 回合" % tm)
+				out.append({"label": "附加", "text": "　".join(PackedStringArray(segs_m)), "_kind": 0 if (prob == "" or prob == "100%") else 1})
 		if not out.is_empty():
 			return out
-	# 3. 「[N%概率]附加/附带 状态名（说明，N回合）」型（单个或并列状态）
-	var m_add := _prx("^(?:(\\d+(?:\\.\\d+)?%)\\s*(?:概率|几率)?)?(?:必附|附加|附带|施加)\\s*(.+)$").search(t)
+	# 3. 「[命中时][N%概率]附加/附带/施加 「?状态名」?（说明，N回合）」型（单个或并列状态）
+	var m_add := _prx("^(?:命中时)?(?:(\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)?)?(?:必附|附加|附带|施加|挂上)\\s*(.+)$").search(t)
 	if m_add != null:
 		var prob := m_add.get_string(1)
 		var body := m_add.get_string(2).strip_edges()
@@ -660,48 +796,86 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 		var all_ok := true
 		for it in items:
 			var part := str(it).strip_edges()
-			var mp := _prx("^([^（(，,；;]{1,14})(?:[（(]([^）)]+)[）)])?$").search(part)
+			var mp := _prx("^「?([^（(，,；;」]{1,14})」?(?:[（(]([^）)]+)[）)])?$").search(part)
 			if mp == null:
 				all_ok = false
 				break
 			var nm := mp.get_string(1).strip_edges()
-			var det := mp.get_string(2).strip_edges()
+			var det := _tidy_prose(mp.get_string(2))
 			var tm := tail_turns
 			var p2 := prob
 			if det != "":
 				var mt := _prx("(?:各|持续)?\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合").search(det)
 				if mt != null and tm == "":
 					tm = mt.get_string(1)
-				var mpr := _prx("(\\d+(?:\\.\\d+)?%)\\s*(?:概率|几率)").search(det)
+				var mpr := _prx("(\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)").search(det)
 				if mpr != null and p2 == "":
 					p2 = mpr.get_string(1)
 				detail_rows.append({"text": "%s：%s%s" % [nm, det, ("（%s 回合）" % tm if tm != "" and not det.contains("回合") else "")], "color": XUiSkin.TEXT_2})
 			var segs := [nm]
-			if p2 != "":
+			if p2 != "" and p2 != "100%":
 				segs.append(p2)
-			elif detail_rows.size() > 0 or tm != "":
-				segs.append("100%")
 			if tm != "":
 				segs.append("%s 回合" % tm)
 			out.append({"label": "附加", "text": "　".join(PackedStringArray(segs)), "_kind": 0 if (p2 == "" or p2 == "100%") else 1})
 		if all_ok and not out.is_empty():
 			return out
-	# 4. 「放完回复40TP」／「回复 40 TP」等常规短句清理
-	var short := t
-	short = _prx("^(?:放完|施放后|使用后|命中后)?(?:回复|恢复)\\s*(\\d+(?:\\.\\d+)?)\\s*(TP|MP|HP)").sub(short, "回复 $1 $2")
-	short = _fmt_cost_part(short)
-	# 超过 16 字的特殊规则：压成 ≤16 字短句，完整细则放完整说明
+	# 4. 「状态名（具体数值，[持续]N回合）」型（全库 120+ 招标准写法，如「破胆（物攻、敏捷 −10%，持续3回合）」）
+	var m_st_paren := _prx("^「?([^（(，,；;：:」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|物攻|魔攻|物防|魔防|敏捷|幸运|命中|闪避|暴击|伤害|治疗|无法)[^）)]*)[）)]$").search(t)
+	if m_st_paren != null:
+		var nm := m_st_paren.get_string(1).strip_edges()
+		if not nm.contains("的") and not nm.contains("时") and not nm.contains("后") and not nm.contains("段"):
+			var det := _tidy_prose(m_st_paren.get_string(2))
+			var tm := ""
+			var p2 := ""
+			var mt := _prx("(?:持续)?\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合").search(det)
+			if mt != null:
+				tm = mt.get_string(1)
+			var mpr := _prx("(\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)").search(det)
+			if mpr != null:
+				p2 = mpr.get_string(1)
+			detail_rows.append({"text": "%s：%s" % [nm, det], "color": XUiSkin.TEXT_2})
+			var segs_p := [nm]
+			if p2 != "" and p2 != "100%":
+				segs_p.append(p2)
+			if tm != "":
+				segs_p.append("%s 回合" % tm)
+			return [{"label": "附加", "text": "　".join(PackedStringArray(segs_p)), "_kind": 0 if (p2 == "" or p2 == "100%") else 1}]
+	# 5. 「[有 ]N%概率使敌人/目标 [状态名] [T回合]」型
+	var m_prob_st := _prx("^(?:有\\s*)?(\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)(?:使敌人|使目标|令目标|令敌人)?([\\x{4e00}-\\x{9fff}]{2,8})(?:\\s*(?:持续)?\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合)?[。！!]?$").search(t)
+	if m_prob_st != null:
+		var prob := m_prob_st.get_string(1)
+		var nm := m_prob_st.get_string(2).strip_edges()
+		var tm := m_prob_st.get_string(3)
+		var segs_q := [nm]
+		if prob != "100%":
+			segs_q.append(prob)
+		if tm != "":
+			segs_q.append("%s 回合" % tm)
+		return [{"label": "附加", "text": "　".join(PackedStringArray(segs_q)), "_kind": 0 if prob == "100%" else 1}]
+	# 6. 常规附加短句：清理口语与冗余词；超过 16 字的压成 ≤16 字短句，完整原句进完整说明
+	var short := _tidy_prose(t)
+	if short == "":
+		return []
 	if short.length() > 16:
 		detail_rows.append({"text": short, "color": XUiSkin.TEXT_2})
-		var cut := short
-		for sep_c in ["；", "，", "（", "("]:
-			var idx := cut.find(sep_c)
-			if idx >= 4 and idx <= 16:
-				cut = cut.left(idx)
-				break
-		if cut.length() > 16:
-			cut = cut.left(15) + "…"
-		short = cut
+		# 优先尝试结构化短摘要（联动追加、状态条件增伤等），避免生硬截断
+		var m_link := _prx("^习得「?([^」后]{2,8})」?后(?:\\s*(\\d+%)\\s*)?(?:追加|接着放).*?「?([^」]{2,8})」?$").search(short)
+		if m_link != null:
+			short = "习得%s：追加%s" % [m_link.get_string(1), m_link.get_string(3)]
+		var m_cond_dbl := _prx("^目标带「([^」]{2,8})」时伤害翻倍").search(short)
+		if short.length() > 16 and m_cond_dbl != null:
+			short = "目标带%s时伤害翻倍" % m_cond_dbl.get_string(1)
+		if short.length() > 16:
+			var cut := short
+			for sep_c in ["，", "（", "("]:
+				var idx := cut.find(sep_c)
+				if idx >= 4 and idx <= 16:
+					cut = cut.left(idx)
+					break
+			if cut.length() > 16:
+				cut = cut.left(15) + "…"
+			short = cut
 	return [{"label": "附加", "text": short, "_kind": 2}]
 
 
@@ -742,6 +916,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	var cost_val := ""
 	var cd_val := ""
 	var extra_info := []
+	var cond_info := []
 	for cell in info_cells:
 		var k := str(cell[0]).strip_edges()
 		var v := str(cell[1]).strip_edges() if cell.size() > 1 else ""
@@ -751,6 +926,10 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			cd_val = _fmt_cost_part(v)
 		elif k in ["不暴击", "不可暴击"]:
 			extra_info.append("不可暴击")
+		elif k == "武器限制" and v != "" and v != "无":
+			cond_info.append({"label": "武器", "text": v, "color": XUiSkin.TEXT_2})
+		elif k == "使用限制":
+			continue  # 战斗专用已在列表侧标注，面板不冗余
 		elif k != "" and not _prx("^(?:伤害属性|攻击属性|伤害类型|目标|对象|命中类型|命中|暴击|能否暴击)$").search(k):
 			extra_info.append(k + (" " + _fmt_cost_part(v) if v != "" else ""))
 	if cost_val != "":
@@ -800,9 +979,10 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		if ft != "":
 			kv_rows.append({"label": formula_label, "text": ft, "color": XUiSkin.TEXT})
 	# 4. 条件／附加／治疗／复活（从旧 effect 桶拆出来，彻底消灭「效果」）
-	var cond_rows := []
+	var cond_rows := cond_info
 	var attach_rows := []
 	var trait_rows := []
+	var extra_formulas := []
 	for r in buckets.get("effect", []):
 		var raw_t := str(r.get("text", "")).strip_edges()
 		if raw_t == "":
@@ -821,17 +1001,18 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			continue
 		var m_trait := _prx("^(特性|心法)[：:]\\s*(.+)$").search(raw_t)
 		if m_trait != null:
-			trait_rows.append({"label": m_trait.get_string(1), "text": m_trait.get_string(2).strip_edges(), "color": XUiSkin.TEXT, "dim": is_dim})
+			trait_rows.append({"label": m_trait.get_string(1), "text": _tidy_prose(m_trait.get_string(2)), "color": XUiSkin.TEXT, "dim": is_dim})
 			continue
 		if not is_active:
-			var pt := _prx("^效果[：:]\\s*").sub(raw_t, "").strip_edges()
+			var pt := _tidy_prose(_prx("^效果[：:]\\s*").sub(raw_t, "").strip_edges())
 			if pt != "" and not _is_redundant_effect(pt, cat_tag):
 				trait_rows.append({"label": "特质", "text": pt, "color": XUiSkin.TEXT, "dim": is_dim})
 			continue
-		for item in _parse_attach_line(raw_t, detail_rows, cat_tag):
+		for item in _parse_attach_line(raw_t, detail_rows, cat_tag, extra_formulas):
 			if is_dim:
 				item["dim"] = true
 			attach_rows.append(item)
+	kv_rows.append_array(extra_formulas)
 	for ex in extra_info:
 		attach_rows.append({"label": "附加", "text": str(ex), "color": XUiSkin.TEXT_2, "_kind": 2})
 	# 状态行靠前（必挂 100% 在前、概率状态次之、其它附带规则在后），保持同组内原有顺序
@@ -854,7 +1035,17 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		var nt := str(r.get("text", "")).strip_edges()
 		if nt != "":
 			kv_rows.append({"label": "本场", "text": nt, "color": XUiSkin.GOLD_LIGHT})
-	# 6. 写回 sections 与 detail_sections（无内容栏目整栏不显示）
+	# 5.5 补充状态详述：若技能 effects 附带了含 <StateNote> 的专有状态且 detail_rows 尚未写清效果与数值，自动补入完整说明
+	_append_state_details(obj, detail_rows)
+	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐
+	var prev_lbl := ""
+	for kv in kv_rows:
+		var lbl := str(kv.get("label", ""))
+		if lbl != "" and lbl == prev_lbl:
+			kv["label"] = ""
+		else:
+			prev_lbl = lbl
+	# 7. 写回 sections 与 detail_sections（无内容栏目整栏不显示）
 	if not kv_rows.is_empty():
 		card["sections"] = [{"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "skill_kv", "kv_rows": kv_rows}]
 	else:
@@ -863,6 +1054,52 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		var dsecs: Array = card.get("detail_sections", []).duplicate()
 		dsecs.append({"title": "完整说明", "size": XUiSkin.FS_AUX_MAX, "tag": "detail", "rows": detail_rows})
 		card["detail_sections"] = dsecs
+
+
+## 常见一眼即明的基础状态名（无需在完整说明里重复解释）
+const _PLAIN_STATES := ["眩晕", "睡眠", "沉默", "中毒", "流血", "灼伤", "愤怒", "混乱", "魅惑", "冰冻", "石化", "失明", "嘲讽", "即死"]
+
+
+## 为技能附加的状态补充 <StateNote> 效果和数值进完整说明（已写入的不重复）
+static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
+	var effs = obj.get("effects", [])
+	if not (effs is Array) or effs.is_empty():
+		return
+	var seen_names := {}
+	for dr in detail_rows:
+		var s := str(dr.get("text", ""))
+		var idx := s.find("：")
+		if idx > 0:
+			seen_names[s.left(idx).strip_edges()] = true
+	var sn_re := _prx("(?s)<StateNote>\\s*(.*?)\\s*</StateNote>")
+	var seen_ids := {}
+	for e in effs:
+		if not (e is Dictionary) or int(e.get("code", 0)) != 21:
+			continue
+		var st_id := int(e.get("dataId", 0))
+		if st_id <= 0 or seen_ids.has(st_id):
+			continue
+		seen_ids[st_id] = true
+		var st := XDB.rec("States", st_id)
+		if st.is_empty():
+			continue
+		var st_name := str(st.get("name", "")).strip_edges()
+		if st_name == "" or st_name == "0" or seen_names.has(st_name) or _PLAIN_STATES.has(st_name):
+			continue
+		var note := str(st.get("note", ""))
+		var m := sn_re.search(note)
+		if m == null:
+			continue
+		var body := _prx("\\s+").sub(m.get_string(1).strip_edges(), " ", true)
+		if body == "":
+			continue
+		seen_names[st_name] = true
+		var min_t := int(st.get("minTurns", 0))
+		var max_t := int(st.get("maxTurns", 0))
+		var t_str := ""
+		if max_t > 0 and not body.contains("回合"):
+			t_str = "（%d 回合）" % min_t if min_t == max_t else "（%d~%d 回合）" % [min_t, max_t]
+		detail_rows.append({"text": "%s：%s%s" % [st_name, body, t_str], "color": XUiSkin.TEXT_2})
 
 
 ## 在 CanvasItem 上矢量绘制七类角标（与 04_验证/T893_技能类别/角标小样.png 逐形一致，缩放不糊、色弱靠形可辨）

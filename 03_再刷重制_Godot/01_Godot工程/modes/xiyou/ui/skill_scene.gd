@@ -48,8 +48,9 @@ var secret_pick := 0
 var _free_pick_touched: Dictionary = {}
 var help_card: XHelpCard
 var logic: XBattleLogic
-## T893：技能页类别筛选（""＝全部，非空＝七类键之一；只在启封档且新皮肤开着时生效，西游档恒空）
+## T893：技能页类别筛选（""＝全部；D516 拆成档次 category_filter 与用途 role_filter，两组可叠加，西游档恒空）
 var category_filter := ""
+var role_filter := ""
 ## 新界面（天启篇，XUiSkin.on() 时）：同一套状态换成模板页布局画（XSkinSkillPage）；关着时为 null，旧页一行不变
 var skin: XSkinSkillPage
 
@@ -117,16 +118,47 @@ func raw_entries() -> Array:
 
 func entries() -> Array:
 	var out := raw_entries()
-	if category_filter != "" and skin != null and XTianqiSkillCategory.on():
+	if (category_filter != "" or role_filter != "") and skin != null and XTianqiSkillCategory.on():
 		var a := actor()
-		out = out.filter(func(s): return XTianqiSkillCategory.category_of(a, int(s.get("id", 0))) == category_filter)
+		out = out.filter(func(s):
+			var sid := int(s.get("id", 0))
+			if category_filter != "":
+				var t := XTianqiSkillCategory.tier_of(a, sid)
+				if t != category_filter and XTianqiSkillCategory.category_of(a, sid) != category_filter:
+					return false
+			if role_filter != "":
+				if XTianqiSkillCategory.role_of(a, sid) != role_filter:
+					return false
+			return true)
 	return out
 
 
 func set_category_filter(cat: String) -> void:
-	if category_filter == cat:
-		return
-	category_filter = cat
+	if cat == "":
+		if category_filter == "" and role_filter == "":
+			return
+		category_filter = ""
+		role_filter = ""
+	elif cat in XTianqiSkillCategory.ROLE_ORDER:
+		role_filter = cat
+		category_filter = ""
+	else:
+		category_filter = cat
+		role_filter = ""
+	index = 0
+	top = 0
+	_refresh()
+
+
+## D516：档次与用途两组各自独立切换并支持叠加筛选；传 "" 清空两组
+func toggle_skill_filter(group: String, key: String) -> void:
+	if key == "":
+		category_filter = ""
+		role_filter = ""
+	elif group == "role":
+		role_filter = "" if role_filter == key else key
+	else:
+		category_filter = "" if category_filter == key else key
 	index = 0
 	top = 0
 	_refresh()
@@ -632,6 +664,7 @@ func change_actor(d: int) -> void:
 	type_index = 0
 	type_top = 0
 	category_filter = ""
+	role_filter = ""
 	index = 0
 	top = 0
 	_refresh()
@@ -646,6 +679,7 @@ func _move(d: int, horizontal: bool, wrap: bool) -> void:
 			type_index = XMenu._move(type_index, d, types().size(), wrap)
 			type_top = XMenu._scroll_to(type_index, type_top, TYPE_ROWS)
 			category_filter = ""
+			role_filter = ""
 			index = 0
 			top = 0
 		"list":

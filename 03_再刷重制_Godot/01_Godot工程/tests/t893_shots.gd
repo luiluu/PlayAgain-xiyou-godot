@@ -6,6 +6,7 @@ const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const T := preload("res://tests/xiyou_tianqi_skill_text.gd")
 var out_dir := ""
 var sample_only := false
+var step4_shots := false
 
 
 func _ready() -> void:
@@ -14,6 +15,8 @@ func _ready() -> void:
 			out_dir = arg.substr(6)
 		elif arg == "--sample":
 			sample_only = true
+		elif arg == "--step4":
+			step4_shots = true
 	_run.call_deferred()
 
 
@@ -45,7 +48,7 @@ func _win(w: int, h: int) -> void:
 	await _frames(10)
 
 
-func _skill(tag: String, s: XState, actor_id: int, skill_id: int, filter_cat := "", open_tip := false) -> void:
+func _skill(tag: String, s: XState, actor_id: int, skill_id: int, filter_cat := "", open_tip := false, open_state_name := "") -> void:
 	var page := XSkillScene.new()
 	page.actor_index = s.party.find(actor_id)
 	add_child(page)
@@ -58,10 +61,16 @@ func _skill(tag: String, s: XState, actor_id: int, skill_id: int, filter_cat := 
 		await _frames(2)
 	page.index = maxi(0, page.entries().find_custom(func(x): return int(x.id) == skill_id))
 	page._refresh()
-	await _frames(3)
+	await _frames(4)
 	if open_tip and page.skin != null and page.skin.card != null:
 		page.skin.card.toggle_category_tip()
 		await _frames(2)
+	if open_state_name != "" and page.skin != null and page.skin.card != null:
+		for h in page.skin.card.state_hits():
+			if str(h.name) == open_state_name:
+				page.skin.card.open_state_popup(int(h.state_id), h.rect, false)
+				await _frames(3)
+				break
 	await _shot(tag)
 	page.queue_free()
 	await _frames(3)
@@ -132,6 +141,55 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	T.switches(true)
+	if step4_shots:
+		for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
+			XUiSkin.touch_override = v[3]
+			await _win(v[1], v[2])
+			var s4 := T.state(30, [149, 2, 1, 31, 99])
+			s4.orb_seed = 893001
+			s4.actor_max_level = 80
+			for m in s4.members():
+				m.change_level_mv(80)
+			# 1. 超震声波（149 祈求者 9963，0 级 0/6 熟练）
+			var a149 := s4.actor(149)
+			a149.mastery_group.clear()
+			for sid in [9954, 9955, 9956, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 9967]:
+				a149.learn_skill(sid)
+			XSkillMastery._write(a149, 9963, 0, 0.0)
+			await _skill("%s_s4_1_chaozhen" % v[0], s4, 149, 9963)
+			# 2. 绿光普照（2 绿司机 504，12 级 10+2，范围「全体」）
+			var a2 := s4.actor(2)
+			a2.mastery_group.clear()
+			_set_lv(a2, 504, 10)
+			T.wear(a2, 2, 504)
+			await _skill("%s_s4_2_lvguang" % v[0], s4, 2, 504)
+			# 3. 多段随机招（1 狗逍遥 1233 万剑归宗）
+			var a1 := s4.actor(1)
+			a1.mastery_group.clear()
+			a1.learn_skill(1233)
+			XSkillMastery._write(a1, 1233, 5, 3.0)
+			await _skill("%s_s4_3_random_multi" % v[0], s4, 1, 1233)
+			# 4. 治疗（31 露茜 623 治愈之歌）
+			var a31 := s4.actor(31)
+			a31.mastery_group.clear()
+			for sid in [622, 623, 625, 742, 825]:
+				a31.learn_skill(sid)
+			XSkillMastery._write(a31, 623, 6, 1.0)
+			await _skill("%s_s4_4_heal" % v[0], s4, 31, 623)
+			# 5. 复活（31 露茜 622 复苏之歌）
+			XSkillMastery._write(a31, 622, 4, 2.0)
+			await _skill("%s_s4_5_revive" % v[0], s4, 31, 622)
+			# 6. 带三种状态的招（99 小明 8029 阴阳五雷）
+			var a99 := s4.actor(99)
+			a99.mastery_group.clear()
+			a99.learn_skill(8029)
+			XSkillMastery._write(a99, 8029, 3, 2.0)
+			await _skill("%s_s4_6_yinyang" % v[0], s4, 99, 8029)
+			# 7. 阴阳五雷点开「阴五雷蚀」状态说明卡
+			await _skill("%s_s4_7_yinyang_state" % v[0], s4, 99, 8029, "", false, "阴五雷蚀")
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
 	if sample_only:
 		XUiSkin.touch_override = 0
 		await _win(1280, 720)

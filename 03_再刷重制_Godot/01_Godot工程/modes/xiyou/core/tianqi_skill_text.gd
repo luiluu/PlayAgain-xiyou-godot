@@ -123,20 +123,20 @@ static func _pct(v) -> String:
 	return XTianqiAffixText.num_text(snappedf(float(v) * 100.0, 0.01)) + "%"
 
 
-## 13 级新效果的一句话；这个技能没有就返回空。数都从 skill_peak.json 来
+## 13 级新效果的一句话；这个技能没有就返回空。数都从 skill_peak.json 来（T893 第四步收短，每条一行放下）
 static func effect(a, skill_id: int) -> String:
 	var c := XTianqiSkillPeak.conf()
 	match XTianqiSkillPeak.effect_kind(a, skill_id):
 		"carry":
 			return "下次%s伤害 +%s" % [XTianqiSkillCategory.carry_label(), _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
 		"lone_foe":
-			return "场上只剩一个敌人时，此技能伤害 +%s" % _pct(c.lone_foe)
+			return "仅余一敌时伤害 +%s" % _pct(c.lone_foe)
 		"opener":
-			return "每次施放，第一段伤害 +%s" % _pct(c.opener)
+			return "首段伤害 +%s" % _pct(c.opener)
 		"practice":
-			return "本场每施放一次，此技能伤害 +%s，最多 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
+			return "每次施放伤害 +%s，上限 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
 		"overheal":
-			return "溢出的治疗化为护盾，最多为目标生命上限的 %s" % _pct(c.overheal_shield)
+			return "溢出治疗转护盾，上限 %s 生命" % _pct(c.overheal_shield)
 		"extend":
 			return "增益多持续 %d 回合" % int(c.extend_turns)
 		"pairs":

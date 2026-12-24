@@ -2037,6 +2037,10 @@ static func skin_card_data(rows: Array, obj := {}, tag_actor = null) -> Dictiona
 	var overlay := XTianqiJinranArt.overlay(obj, XState.current)
 	if overlay != null:
 		card.icon_overlay = overlay
+	if not obj.is_empty() and XTianqiStateTip.on():
+		var sh := XTianqiStateTip.extract_hints(obj)
+		if not sh.is_empty():
+			card["state_hints"] = sh
 	if not obj.is_empty() and kind_of(obj) == "skill" and XTianqiSkillCategory.on():
 		var ta = tag_actor if tag_actor != null else (cost_actor if cost_actor != null else scene_actor)
 		var cat_tag := XTianqiSkillCategory.tag_parts(ta, obj)

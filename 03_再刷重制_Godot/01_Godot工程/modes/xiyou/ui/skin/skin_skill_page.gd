@@ -234,18 +234,23 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 		r.right = str(sm.badge)
 		r.right_color = XUiSkin.DOWN if sealed else XUiSkin.GOLD
 	var sid := int(sk.get("id", 0))
-	var cat := XTianqiSkillCategory.category_of(a, sid) if XTianqiSkillCategory.on() else ""
-	if XTianqiSkillText.on():   # T886：「12 级 10 +2」；T893：前置类别角标与淡色名
-		var spans := []
-		if cat != "":
-			spans.append({"badge_cat": cat, "text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)})
+	var tier := XTianqiSkillCategory.tier_of(a, sid) if XTianqiSkillCategory.on() else ""
+	var role := XTianqiSkillCategory.role_of(a, sid) if XTianqiSkillCategory.on() else ""
+	var badge_k := tier if tier != "" else role
+	var cat_spans := []
+	if badge_k != "":
+		cat_spans.append({"badge_cat": badge_k, "text": XTianqiSkillCategory.display_name(badge_k), "color": XTianqiSkillCategory.color(badge_k)})
+		if tier != "" and role != "":
+			cat_spans.append({"text": XTianqiSkillCategory.display_name(role), "color": XTianqiSkillCategory.color(role)})
+	if XTianqiSkillText.on():   # T886：「12 级 10 +2」；T893：前置档次角标＋用途原色字
+		var spans := cat_spans.duplicate()
 		spans.append_array(XTianqiSkillText.row_spans(a, sid))
 		r.sub_spans = spans
 		r.prefix = XTianqiSkillText.prefix(a, sid, r.text)
 		return r
 	var lv := a.skillMasteryLevelOf(sid) if sid > 0 else 0
-	if cat != "":
-		var spans := [{"badge_cat": cat, "text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)}]
+	if not cat_spans.is_empty():
+		var spans := cat_spans.duplicate()
 		if lv > 0:
 			spans.append({"text": str(XDB.plugin("YEP_SkillMasteryLevels").get("Text Format", "LV.%1")).replace("%1", XSkillScene.mastery_level_text(lv)), "color": XUiSkin.TEXT_2})
 		r.sub_spans = spans
@@ -316,7 +321,7 @@ func _sync_card(a: XActor) -> void:
 	card.fold = split
 	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(a, int(sk.get("id", 0)), str(sk.get("name", ""))), "title_color": name_color(sk),
 		"category_tag": cat_tag, "subtitle": card_sub, "desc": sd.get("desc", ""), "sections": sd.sections if split else [{"title": "", "rows": rows}],
-		"detail_sections": sd.get("detail_sections", []), "buttons": _card_actions})
+		"detail_sections": sd.get("detail_sections", []), "state_hints": sd.get("state_hints", []), "buttons": _card_actions})
 	var scope := int(sk.get("scope", 0))
 	if sc.mode == "actor":
 		var tr := []
@@ -338,6 +343,7 @@ func _on_ring_changed(i: int) -> void:
 	scene.mode = "type"
 	scene.type_index = i
 	scene.category_filter = ""
+	scene.role_filter = ""
 	scene.index = 0
 	scene.top = 0
 	XSound.system(0)
@@ -475,7 +481,7 @@ func input(event: InputEvent) -> bool:
 	return false
 
 
-# ---- T893：技能页类别筛选条 ----
+# ---- T893：技能页类别筛选条（D516：全部｜档次组｜用途组，只显示本页有的，两组可叠加） ----
 
 func _sync_cat_bar(a: XActor) -> void:
 	if cat_bar == null:
@@ -483,21 +489,36 @@ func _sync_cat_bar(a: XActor) -> void:
 	var show := false
 	var chips := []
 	if XTianqiSkillCategory.on():
-		var present := {}
+		var tiers_present := {}
+		var roles_present := {}
 		for sk in scene.raw_entries():
-			var k := XTianqiSkillCategory.category_of(a, int(sk.get("id", 0)))
-			if k != "":
-				present[k] = true
-		if not present.is_empty():
+			var sid := int(sk.get("id", 0))
+			var tk := XTianqiSkillCategory.tier_of(a, sid)
+			var rk := XTianqiSkillCategory.role_of(a, sid)
+			if tk != "":
+				tiers_present[tk] = true
+			if rk != "":
+				roles_present[rk] = true
+		if not tiers_present.is_empty() or not roles_present.is_empty():
 			show = true
-			chips.append({"key": "", "name": "全部"})
-			for k in XTianqiSkillCategory.order():
-				if present.has(k):
-					chips.append({"key": k, "name": XTianqiSkillCategory.display_name(k)})
-			if scene.category_filter != "" and not present.has(scene.category_filter):
+			chips.append({"key": "", "group": "all", "name": "全部", "sep_before": false})
+			var first_tier := true
+			for tk in XTianqiSkillCategory.TIER_ORDER:
+				if tiers_present.has(tk):
+					chips.append({"key": tk, "group": "tier", "name": XTianqiSkillCategory.display_name(tk), "sep_before": first_tier})
+					first_tier = false
+			var first_role := true
+			for rk in XTianqiSkillCategory.ROLE_ORDER:
+				if roles_present.has(rk):
+					chips.append({"key": rk, "group": "role", "name": XTianqiSkillCategory.display_name(rk), "sep_before": first_role})
+					first_role = false
+			if scene.category_filter != "" and not tiers_present.has(scene.category_filter):
 				scene.category_filter = ""
+			if scene.role_filter != "" and not roles_present.has(scene.role_filter):
+				scene.role_filter = ""
 	else:
 		scene.category_filter = ""
+		scene.role_filter = ""
 	var vis_changed := cat_bar.visible != show
 	cat_bar.visible = show
 	_cat_chips = chips
@@ -510,9 +531,10 @@ func _sync_cat_bar(a: XActor) -> void:
 func cycle_category_filter(step: int) -> void:
 	if _cat_chips.size() <= 1:
 		return
+	var active_key := scene.role_filter if (scene.category_filter == "" and scene.role_filter != "") else scene.category_filter
 	var cur := 0
 	for i in _cat_chips.size():
-		if str(_cat_chips[i].key) == scene.category_filter:
+		if str(_cat_chips[i].key) == active_key:
 			cur = i
 			break
 	var nxt := posmod(cur + step, _cat_chips.size())
@@ -524,6 +546,7 @@ func _layout_cat_chips(f: Font) -> Array:
 	var avail := cat_bar.size.x
 	var fs := mini(XUiSkin.FS_AUX, 14)
 	var gap := 6.0
+	var sep_gap := 10.0
 	var pad_x := 10.0
 	var badge_w := 17.0
 	var widths := []
@@ -533,14 +556,15 @@ func _layout_cat_chips(f: Font) -> Array:
 		total = 0.0
 		for i in _cat_chips.size():
 			var ch: Dictionary = _cat_chips[i]
-			var has_b := str(ch.key) != ""
+			var has_b := str(ch.get("group", "")) == "tier"
 			var w := pad_x * 2.0 + (badge_w if has_b else 0.0) + f.get_string_size(str(ch.name), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			widths.append(w)
-			total += w + (gap if i > 0 else 0.0)
+			total += w + ((sep_gap if bool(ch.get("sep_before", false)) else gap) if i > 0 else 0.0)
 		if total <= avail or attempt == 3:
 			break
 		if attempt == 0:
 			gap = 4.0
+			sep_gap = 8.0
 			pad_x = 7.0
 		elif attempt == 1:
 			fs = maxi(11, fs - 1)
@@ -553,9 +577,14 @@ func _layout_cat_chips(f: Font) -> Array:
 	var h := 28.0
 	var y := (cat_bar.size.y - h) / 2.0
 	for i in _cat_chips.size():
+		var ch: Dictionary = _cat_chips[i]
+		var sep_x := -1.0
+		if i > 0 and bool(ch.get("sep_before", false)):
+			sep_x = x - sep_gap * 0.5
 		var w := float(widths[i])
-		out.append({"key": str(_cat_chips[i].key), "name": str(_cat_chips[i].name), "rect": Rect2(x, y, w, h), "fs": fs, "pad_x": pad_x, "badge_w": badge_w})
-		x += w + gap
+		out.append({"key": str(ch.key), "group": str(ch.get("group", "all")), "name": str(ch.name), "rect": Rect2(x, y, w, h), "fs": fs, "pad_x": pad_x, "badge_w": badge_w, "sep_x": sep_x})
+		var next_sep := (i + 1 < _cat_chips.size() and bool(_cat_chips[i + 1].get("sep_before", false)))
+		x += w + (sep_gap if next_sep else gap)
 	return out
 
 
@@ -566,9 +595,14 @@ func _draw_cat_bar() -> void:
 	var items := _layout_cat_chips(body)
 	var ci := cat_bar.get_canvas_item()
 	for it in items:
+		var sx := float(it.get("sep_x", -1.0))
+		if sx >= 0.0:
+			var r0: Rect2 = it.rect
+			cat_bar.draw_line(Vector2(sx, r0.position.y + 5.0), Vector2(sx, r0.end.y - 5.0), Color(XUiSkin.LINE, 0.35), 1.0)
 		var key := str(it.key)
+		var grp := str(it.get("group", "all"))
 		var r: Rect2 = it.rect
-		var sel := key == scene.category_filter
+		var sel := (scene.category_filter == "" and scene.role_filter == "") if grp == "all" else (key == scene.role_filter if grp == "role" else key == scene.category_filter)
 		var col := XTianqiSkillCategory.color(key) if key != "" else XUiSkin.TEXT
 		var sb := StyleBoxFlat.new()
 		sb.set_corner_radius_all(14)
@@ -583,7 +617,7 @@ func _draw_cat_bar() -> void:
 		var cy := r.position.y + r.size.y / 2.0
 		var tx := r.position.x + float(it.pad_x)
 		var fs := int(it.fs)
-		if key != "":
+		if grp == "tier" and key != "":
 			var br := 5.5 if fs <= 12 else 6.0
 			XTianqiSkillCategory.draw_badge(cat_bar, key, Vector2(tx + br, cy), br, 1.0, Color.WHITE if sel else col)
 			tx += float(it.badge_w)
@@ -601,9 +635,10 @@ func _on_cat_bar_input(event: InputEvent) -> void:
 		var hit: Rect2 = (it.rect as Rect2).grow_individual(2.0, 5.0, 2.0, 5.0)
 		if hit.has_point(mb.position):
 			var k := str(it.key)
+			var grp := str(it.get("group", "all"))
 			if scene.mode == "type":
 				scene.mode = "list"
 			XSound.system(0)
-			scene.set_category_filter("" if (k != "" and scene.category_filter == k) else k)
+			scene.toggle_skill_filter(grp, k)
 			cat_bar.accept_event()
 			return

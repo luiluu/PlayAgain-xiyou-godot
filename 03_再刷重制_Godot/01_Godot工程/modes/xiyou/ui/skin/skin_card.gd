@@ -54,9 +54,12 @@ var floating_s3 := false
 var scroll := 0.0
 ## 仅展开态（Y 详情）才显示的补充规则节，收起时隐藏但会触发「Y 详情 ▾」入口
 var detail_sections: Array = []
+## T893：当前对象明确挂出的状态 ID 列表（消歧用，不给也能匹配全局状态表）；每次 setup 清空
+var state_hints: Array = []
 const FADE_H := 56.0
 const STRIP_H := 40.0
 const SCROLL_STEP := 54.0
+const STATE_HIT_MIN_H := 44.0
 var _overflow := false
 var _max_scroll := 0.0
 var _content_key := ""
@@ -70,6 +73,16 @@ var _press := -1   # T339 D3：按着的按钮（按下 0ms 微缩压暗，松�
 var _cat_tip_open := false
 var _cat_tag_rect := Rect2()
 var _sheet_cat_tag_rect := Rect2()
+## T893：可点击状态名热区、键盘/手柄焦点与状态说明小弹窗（不套娃）
+var _state_hits: Array = []
+var _sheet_state_hits: Array = []
+var _state_focus := -1
+var _open_state_id := 0
+var _open_state_data: Dictionary = {}
+var _open_state_anchor := Rect2()
+var _open_state_in_sheet := false
+var _state_popup: Control
+var _state_backdrop: Control
 
 
 func _init() -> void:
@@ -78,16 +91,26 @@ func _init() -> void:
 	resized.connect(queue_redraw)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		if _open_state_id > 0 or _state_focus >= 0:
+			close_state_popup()
+			_state_focus = -1
+
+
 func setup(d: Dictionary) -> XSkinCard:
 	icon_overlay = d.get("icon_overlay")
 	title_prefix = ""
 	category_tag = {}
 	detail_sections = []
+	state_hints = []
 	for k in d:
 		set(k, d[k])
 	var cat_key := str([title_prefix + title, category_tag.get("line", ""), subtitle, desc, sections, detail_sections])
 	if cat_key != _content_key:
 		_cat_tip_open = false
+		_state_focus = -1
+		close_state_popup()
 	if not fold:   # fold 由真切假（如技能页切到渡鸦账本说明）：展开的牌收掉，Y／取消回到页面（小A核 P2-2）
 		_overflow = false
 		_content_key = cat_key
@@ -152,6 +175,8 @@ func can_expand() -> bool:
 func set_expanded(on: bool) -> void:
 	if on == expanded:
 		return
+	close_state_popup()
+	_state_focus = -1
 	expanded = on
 	scroll = 0.0
 	if on:
@@ -200,9 +225,318 @@ static func _is_y(event: InputEvent) -> bool:
 	return false
 
 
-## Y 展开／收起、展开时上下键滚动、取消收回：在页面收键之前先看（只在可展开或已展开时管）
+static func _is_state_focus_key(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var k := event as InputEventKey
+		return k.pressed and not k.echo and k.keycode == KEY_I
+	if event is InputEventJoypadButton:
+		var j := event as InputEventJoypadButton
+		return j.pressed and (j.button_index == JOY_BUTTON_BACK or j.button_index == JOY_BUTTON_RIGHT_STICK)
+	return false
+
+
+## 当前可见面（收起牌或展开浮层）里的可点状态热区列表
+func state_hits() -> Array:
+	return _sheet_state_hits if expanded else _state_hits
+
+
+func open_state_id() -> int:
+	return _open_state_id
+
+
+func state_popup_data() -> Dictionary:
+	return _open_state_data
+
+
+func state_popup_rect() -> Rect2:
+	if _state_popup == null or not _state_popup.visible:
+		return Rect2()
+	return Rect2(_state_popup.get_global_rect().position if _state_popup.is_inside_tree() else _state_popup.position, _state_popup.size)
+
+
+func focus_state(idx: int) -> void:
+	var hits := state_hits()
+	if hits.is_empty() or idx < 0:
+		_state_focus = -1
+	else:
+		_state_focus = posmod(idx, hits.size())
+	queue_redraw()
+	if _sheet != null and _sheet.visible:
+		_sheet.queue_redraw()
+
+
+func step_state_focus(dir: int) -> void:
+	var hits := state_hits()
+	if hits.is_empty():
+		_state_focus = -1
+		return
+	_state_focus = 0 if _state_focus < 0 else posmod(_state_focus + dir, hits.size())
+	queue_redraw()
+	if _sheet != null and _sheet.visible:
+		_sheet.queue_redraw()
+
+
+## 打开状态说明小弹窗（复用队伍状态页数据源，定位不盖住点击行、不出视口安全区，不做套娃）
+func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false) -> bool:
+	if state_id <= 0 or not XTianqiStateTip.on():
+		return false
+	if _open_state_id == state_id and _state_popup != null and _state_popup.visible:
+		close_state_popup()
+		return false
+	var data := XTianqiStateTip.popup_data(state_id)
+	if data.is_empty():
+		return false
+	_open_state_id = state_id
+	_open_state_data = data
+	_open_state_anchor = anchor
+	_open_state_in_sheet = in_sheet
+	if _state_backdrop == null:
+		_state_backdrop = Control.new()
+		_state_backdrop.z_index = 39
+		_state_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+		_state_backdrop.gui_input.connect(_state_backdrop_input)
+		add_child(_state_backdrop)
+	if _state_popup == null:
+		_state_popup = Control.new()
+		_state_popup.z_index = 40
+		_state_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+		_state_popup.draw.connect(_draw_state_popup)
+		_state_popup.gui_input.connect(_state_popup_input)
+		add_child(_state_popup)
+	_place_state_popup()
+	_state_backdrop.visible = true
+	_state_popup.visible = true
+	_state_popup.queue_redraw()
+	queue_redraw()
+	if _sheet != null and _sheet.visible:
+		_sheet.queue_redraw()
+	return true
+
+
+func close_state_popup() -> void:
+	if _open_state_id == 0 and (_state_popup == null or not _state_popup.visible):
+		return
+	_open_state_id = 0
+	_open_state_data = {}
+	_open_state_anchor = Rect2()
+	if _state_backdrop != null:
+		_state_backdrop.visible = false
+	if _state_popup != null:
+		_state_popup.visible = false
+	queue_redraw()
+	if _sheet != null and _sheet.visible:
+		_sheet.queue_redraw()
+
+
+func _state_backdrop_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var gp: Vector2 = _state_backdrop.get_global_transform() * (event as InputEventMouseButton).position
+		# 若点到另一个状态名直接切换，否则关闭弹窗（不穿透到底层防战斗误放）
+		var host: Control = _sheet if (expanded and _sheet != null) else self
+		var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
+		var hit := _pick_state_hit(state_hits(), lp)
+		if not hit.is_empty():
+			open_state_popup(int(hit.state_id), hit.rect, expanded)
+		else:
+			close_state_popup()
+		XSound.system(0)
+		_state_backdrop.accept_event()
+
+
+func _state_popup_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		close_state_popup()
+		XSound.system(0)
+		_state_popup.accept_event()
+
+
+func _pick_state_hit(hits: Array, pt: Vector2) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for h in hits:
+		var hr: Rect2 = h.hit_rect
+		if hr.has_point(pt):
+			var c: Vector2 = (h.rect as Rect2).get_center()
+			var d := pt.distance_squared_to(c)
+			if d < best_d:
+				best_d = d
+				best = h
+	return best
+
+
+func _measure_state_popup(w: float) -> float:
+	if _open_state_data.is_empty():
+		return 84.0
+	var p := 14.0
+	var inner_w := maxf(80.0, w - p * 2.0)
+	var body := XUiSkin.font("body")
+	var fs := XUiSkin.FS_AUX
+	var y := p + 28.0 + 10.0   # 标题行 + 分割线
+	var eff := str(_open_state_data.get("effect", ""))
+	if eff != "":
+		var lh := roundf(float(fs) * 1.52)
+		y += float(maxi(1, XSkinText.wrap_ranges(eff, body, fs, inner_w).size())) * lh + 6.0
+	var kvs: Array = _open_state_data.get("kv_rows", [])
+	if not kvs.is_empty():
+		var klh := roundf(float(fs) * 1.52)
+		var lw := ceilf(body.get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8)
+		var vw := maxf(40.0, inner_w - lw)
+		for kv in kvs:
+			y += float(maxi(1, XSkinText.wrap_ranges(str(kv.get("text", "")), body, fs, vw).size())) * klh
+	return maxf(84.0, y + p)
+
+
+func _place_state_popup() -> void:
+	if _state_popup == null or _state_backdrop == null:
+		return
+	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
+	var my_g := get_global_rect().position if is_inside_tree() else position
+	_state_backdrop.position = -my_g
+	_state_backdrop.size = vp
+	var safe := 16.0
+	var pw := clampf(maxf(size.x, 300.0), 260.0, maxf(260.0, vp.x - safe * 2.0))
+	var ph := minf(_measure_state_popup(pw), maxf(84.0, vp.y - safe * 2.0))
+	var host: Control = _sheet if (_open_state_in_sheet and _sheet != null) else self
+	var host_g := host.get_global_rect().position if host.is_inside_tree() else host.position
+	var anchor_g := Rect2(host_g + _open_state_anchor.position, _open_state_anchor.size) if _open_state_anchor.size.x > 0.0 else Rect2(host_g, Vector2(host.size.x, 32.0))
+	var gx := clampf(host_g.x, safe, maxf(safe, vp.x - safe - pw))
+	var gap := 10.0
+	var gy := 0.0
+	if anchor_g.end.y + gap + ph <= vp.y - safe:
+		gy = anchor_g.end.y + gap
+	elif anchor_g.position.y - gap - ph >= safe:
+		gy = anchor_g.position.y - gap - ph
+	else:
+		# 两侧都略紧时，优先放空余更大的一侧，绝不盖住点击行且不出安全区
+		var below := (vp.y - safe) - (anchor_g.end.y + gap)
+		var above := (anchor_g.position.y - gap) - safe
+		if below >= above:
+			gy = clampf(anchor_g.end.y + gap, safe, maxf(safe, vp.y - safe - ph))
+		else:
+			gy = clampf(anchor_g.position.y - gap - ph, safe, maxf(safe, vp.y - safe - ph))
+	_state_popup.position = Vector2(gx, gy) - my_g
+	_state_popup.size = Vector2(pw, ph)
+
+
+func _draw_state_popup() -> void:
+	if _state_popup == null or _open_state_data.is_empty():
+		return
+	var s := _state_popup
+	var r := Rect2(Vector2.ZERO, s.size)
+	var ci := s.get_canvas_item()
+	var col: Color = _open_state_data.get("color", XUiSkin.GOLD_LIGHT)
+	draw_float_s3(ci, r)
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(col.r, col.g, col.b, 0.72)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(XUiSkin.RADIUS)
+	sb.draw(ci, r)
+	var p := 14.0
+	var x0 := p
+	var w := s.size.x - p * 2.0
+	var y := p
+	var body := XUiSkin.font("body")
+	var head := XUiSkin.font("title")
+	var ic: Texture2D = _open_state_data.get("icon")
+	var tx := x0
+	if ic != null:
+		s.draw_texture_rect(ic, Rect2(tx, y + 2.0, 24.0, 24.0), false)
+		tx += 30.0
+	var nm := str(_open_state_data.get("name", ""))
+	var kind := str(_open_state_data.get("kind", ""))
+	var kw := body.get_string_size(kind, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX).x if kind != "" else 0.0
+	var hfit := XSkinList.fit_text(head, nm, maxf(40.0, x0 + w - tx - kw - 8.0), 19, 15)
+	XUiSkin.ds(s, head, Vector2(tx, y + 20.0), str(hfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(hfit[1]), col)
+	if kind != "":
+		XUiSkin.ds(s, body, Vector2(x0 + w - kw, y + 19.0), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX, Color(col.r, col.g, col.b, 0.85))
+	y += 30.0
+	XUiSkin.draw_divider(s, x0, x0 + w, y, false, 1.0)
+	y += 8.0
+	var fs := XUiSkin.FS_AUX
+	var lh := roundf(float(fs) * 1.52)
+	var eff := str(_open_state_data.get("effect", ""))
+	if eff != "":
+		var saved_top := _top_cut
+		var saved_cut := _cut_y
+		var saved_fade := _fade_y
+		_top_cut = -INF
+		_cut_y = INF
+		_fade_y = INF
+		y = _paragraph(s, body, eff, y, x0, w, fs, XUiSkin.TEXT, s.size.y - p, [], false, lh, false)
+		y += 6.0
+		var kvs: Array = _open_state_data.get("kv_rows", [])
+		if not kvs.is_empty():
+			y = _kv_rows(s, body, kvs, y, x0, w, fs, lh, s.size.y - p, false, false)
+		_top_cut = saved_top
+		_cut_y = saved_cut
+		_fade_y = saved_fade
+	else:
+		var kvs2: Array = _open_state_data.get("kv_rows", [])
+		if not kvs2.is_empty():
+			var saved_top2 := _top_cut
+			var saved_cut2 := _cut_y
+			var saved_fade2 := _fade_y
+			_top_cut = -INF
+			_cut_y = INF
+			_fade_y = INF
+			y = _kv_rows(s, body, kvs2, y, x0, w, fs, lh, s.size.y - p, false, false)
+			_top_cut = saved_top2
+			_cut_y = saved_cut2
+			_fade_y = saved_fade2
+
+
+## Y 展开／收起、状态焦点与弹窗键盘/手柄拦截、展开时上下键滚动、取消收回：在页面收键之前先看
 func _input(event: InputEvent) -> void:
-	if not fold or not is_visible_in_tree() or not (expanded or _overflow):
+	if not is_visible_in_tree():
+		return
+	# 1. 状态说明弹窗开着时：取消／确定／信息键全部先关闭弹窗，绝不落到战斗列表误放技能
+	if _open_state_id > 0:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept") or _is_state_focus_key(event):
+			close_state_popup()
+			XSound.system(0)
+			XKeyMap.handled(self)
+		return
+	# 2. 键盘／手柄进入状态焦点（I 键或手柄 Select/Back／R3）
+	var hits := state_hits()
+	if not hits.is_empty() and _is_state_focus_key(event):
+		if _state_focus >= 0:
+			_state_focus = -1
+		else:
+			_state_focus = 0
+		XSound.system(0)
+		queue_redraw()
+		if _sheet != null and _sheet.visible:
+			_sheet.queue_redraw()
+		XKeyMap.handled(self)
+		return
+	# 3. 焦点停在状态名上：方向键移动、确定键打开弹窗（不穿透）、取消键退出焦点
+	if _state_focus >= 0 and not hits.is_empty():
+		if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_left", true):
+			step_state_focus(-1)
+			XSound.system(0)
+			XKeyMap.handled(self)
+			return
+		if event.is_action_pressed("ui_down", true) or event.is_action_pressed("ui_right", true):
+			step_state_focus(1)
+			XSound.system(0)
+			XKeyMap.handled(self)
+			return
+		if event.is_action_pressed("ui_accept"):
+			var h: Dictionary = hits[clampi(_state_focus, 0, hits.size() - 1)]
+			open_state_popup(int(h.state_id), h.rect, expanded)
+			XSound.system(0)
+			XKeyMap.handled(self)
+			return
+		if event.is_action_pressed("ui_cancel"):
+			_state_focus = -1
+			XSound.system(0)
+			queue_redraw()
+			if _sheet != null and _sheet.visible:
+				_sheet.queue_redraw()
+			XKeyMap.handled(self)
+			return
+	if not fold or not (expanded or _overflow):
 		return
 	if _is_y(event):   # Y 只管展开／收回这张牌，不放行给页面（战斗里不再顺带关详情，小A核 P2-1）
 		set_expanded(not expanded)
@@ -252,7 +586,19 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 				return
 		if not category_tag.is_empty() and _cat_tag_rect.has_point(event.position):
+			close_state_popup()
 			toggle_category_tip()
+			XSound.system(0)
+			accept_event()
+			return
+		var st_hit := _pick_state_hit(_state_hits, event.position)
+		if not st_hit.is_empty():
+			open_state_popup(int(st_hit.state_id), st_hit.rect, false)
+			XSound.system(0)
+			accept_event()
+			return
+		if _open_state_id > 0:
+			close_state_popup()
 			XSound.system(0)
 			accept_event()
 			return
@@ -274,11 +620,20 @@ func _sheet_input(event: InputEvent) -> void:
 				_drag.press(mb.position, scroll)
 			elif _drag.release():
 				if not category_tag.is_empty() and _sheet_cat_tag_rect.has_point(mb.position):
+					close_state_popup()
 					toggle_category_tip()
 					XSound.system(0)
 				else:
-					set_expanded(false)
-					XSound.system(0)
+					var sh_hit := _pick_state_hit(_sheet_state_hits, mb.position)
+					if not sh_hit.is_empty():
+						open_state_popup(int(sh_hit.state_id), sh_hit.rect, true)
+						XSound.system(0)
+					elif _open_state_id > 0:
+						close_state_popup()
+						XSound.system(0)
+					else:
+						set_expanded(false)
+						XSound.system(0)
 			_sheet.accept_event()
 	elif event is InputEventMouseMotion and _drag.active():
 		var to := _drag.motion((event as InputEventMouseMotion).position, XSkinDrag.is_touch_event(event))
@@ -469,8 +824,10 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 	if not dry:
 		if t == self:
 			_cat_tag_rect = Rect2()
+			_state_hits = []
 		else:
 			_sheet_cat_tag_rect = Rect2()
+			_sheet_state_hits = []
 	if not category_tag.is_empty():
 		y = _draw_category_tag(t, body, x0, y, w, bottom, dry)
 	if subtitle != "":
@@ -528,9 +885,10 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 				XUiSkin.ds(t, body, Vector2(sx, y + XUiSkin.FS_AUX_MAX * 1.1), str(sec.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, w - (sx - x0), XUiSkin.FS_AUX_MAX, _fa(XUiSkin.GOLD, va))
 			y += SECTION_H - 10
 		if sec.has("kv_rows"):
-			y = _kv_rows(t, body, sec.kv_rows, y, x0, w, fs, lh, bottom, dry)
+			y = _kv_rows(t, body, sec.kv_rows, y, x0, w, fs, lh, bottom, dry, true)
 		var sec_rows: Array = sec.get("rows", [])
 		var ov_fmt := str(sec.get("overflow_hint", ""))
+		var sec_scan_states := str(sec.get("tag", "")) != "detail" and XTianqiStateTip.on()
 		for ri in sec_rows.size():
 			var row: Dictionary = sec_rows[ri]
 			var col: Color = XUiSkin.TEXT_3 if bool(row.get("dim", false)) else row.get("color", XUiSkin.TEXT_2)
@@ -545,9 +903,9 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 				var rem := sec_rows.size() - ri
 				if (rem > 1 and y + row_h + row_lh > bottom) or (rem == 1 and y + row_h > bottom):
 					if y + row_lh <= bottom:
-						y = _paragraph(t, body, ov_fmt % rem, y, x0, w, row_fs, XUiSkin.TEXT_3, bottom, [], false, lh)
+						y = _paragraph(t, body, ov_fmt % rem, y, x0, w, row_fs, XUiSkin.TEXT_3, bottom, [], false, lh, false)
 					break
-			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh)
+			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh, sec_scan_states)
 		if sec.has("cells"):
 			y = _cells(t, body, sec.cells, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("text"):
@@ -591,7 +949,7 @@ static func _has_cjk(t: String) -> bool:
 
 
 ## T893 第四步：一项一行两字名目键值清单（左列固定对齐两字名目，右列正文/spans 自动避头尾换行）
-func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
+func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool, scan_states := false) -> float:
 	var row_lh := lh if lh >= 0.0 else roundf(float(fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
 	var label_w := ceilf(f.get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8)
 	var val_w := maxf(40.0, w - label_w)
@@ -609,10 +967,17 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			if a > 0.0:
 				XUiSkin.ds(t, f, Vector2(x0, y + off + float(fs) * 1.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(lcol, a))
 		var spans: Array = kv.get("spans", [])
+		var row_scan := scan_states and not is_dim and lbl not in ["消耗", "冷却", "等级", "熟练", "上限", "极限"]
+		var val_fs := fs
+		if lbl in ["消耗", "冷却", "等级", "极限"] and txt != "":
+			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x
+			if tw > val_w and tw <= val_w * 1.42:
+				while val_fs > 13 and f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x > val_w:
+					val_fs -= 1
 		if txt == "" and spans.is_empty():
 			y += row_lh
 		else:
-			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, fs, vcol, bottom, spans, dry, row_lh)
+			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, val_fs, vcol, bottom, spans, dry, row_lh, row_scan)
 	return y
 
 
@@ -652,24 +1017,89 @@ func _cells(t: Control, f: Font, cells: Array, y: float, x0: float, w: float, fs
 
 ## spans（可选）：[[字, 颜色], …] 拼起来＝text，逐段上色（装备「自带」属性分色，T095）
 ## lh：行距（<0＝字号×1.5，同旧；美化态 100% 字号下略舒展至 1.56，130% 保持 1.5 防溢出）；展开滚动、渐隐按 _vis
-func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float, fs: int, col: Color, bottom: float, spans := [], dry := false, lh := -1.0) -> float:
+## scan_states：启封模式下识别状态名、画细虚线并记录 ≥44px 点击热区（弹窗自身恒为 false 不套娃）
+func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float, fs: int, col: Color, bottom: float, spans := [], dry := false, lh := -1.0, scan_states := false) -> float:
 	if lh < 0.0:
 		var mult := 1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5
 		lh = roundf(fs * mult)
 	var ranges := XSkinText.wrap_ranges(text, f, fs, w)   # T338 D2：避头尾＋防孤字（返回字符区间，spans 分色照用）
 	var off := (lh - roundf(fs * 1.5)) / 2.0
+	var st_spans: Array = []
+	if scan_states and not dry and XTianqiStateTip.on():
+		st_spans = XTianqiStateTip.find_spans(text, state_hints)
+	var eff_spans := spans
+	if eff_spans.is_empty() and not st_spans.is_empty():
+		eff_spans = _build_state_color_spans(text, col, st_spans)
+	var hit_bucket: Array = _state_hits if t == self else _sheet_state_hits
 	for li in ranges.size():
 		if y + lh > bottom:
 			break
 		var a := _vis(y, lh)
 		if not dry and a > 0.0:
 			var line_text_range := ranges[li]
-			if spans.is_empty():
-				XUiSkin.ds(t, f, Vector2(x0, y + off + fs * 1.1), text.substr(line_text_range.x, line_text_range.y - line_text_range.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, a))
+			var base_y := y + off + fs * 1.1
+			if not st_spans.is_empty():
+				_draw_state_decor(t, f, text, line_text_range.x, line_text_range.y, x0, y, base_y, lh, fs, a, st_spans, hit_bucket)
+			if eff_spans.is_empty():
+				XUiSkin.ds(t, f, Vector2(x0, base_y), text.substr(line_text_range.x, line_text_range.y - line_text_range.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, a))
 			else:
-				_span_line(t, f, spans, line_text_range.x, line_text_range.y, Vector2(x0, y + off + fs * 1.1), fs, a)
+				_span_line(t, f, eff_spans, line_text_range.x, line_text_range.y, Vector2(x0, base_y), fs, a)
 		y += lh
 	return y
+
+
+## 按状态词位置切分整行着色 spans（状态名用状态色，其余保持正文色）
+static func _build_state_color_spans(text: String, base_col: Color, st_spans: Array) -> Array:
+	var out := []
+	var pos := 0
+	for sp in st_spans:
+		var s := int(sp.start)
+		var e := int(sp.end)
+		if s > pos:
+			out.append([text.substr(pos, s - pos), base_col])
+		out.append([text.substr(s, e - s), sp.color])
+		pos = e
+	if pos < text.length():
+		out.append([text.substr(pos), base_col])
+	return out
+
+
+## 画可点击状态名下的细虚线、聚焦/打开高亮底框，并记录 ≥44px 高的触屏热区
+func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0: float, row_y: float, base_y: float, lh: float, fs: int, alpha: float, st_spans: Array, bucket: Array) -> void:
+	for sp in st_spans:
+		var s := maxi(from, int(sp.start))
+		var e := mini(to, int(sp.end))
+		if e <= s:
+			continue
+		var pre_w := f.get_string_size(text.substr(from, s - from), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if s > from else 0.0
+		var seg_w := f.get_string_size(text.substr(s, e - s), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var sx := x0 + pre_w
+		var rect := Rect2(sx, row_y, seg_w, lh)
+		var hit_h := maxf(lh + 8.0, STATE_HIT_MIN_H)
+		var hit_rect := Rect2(sx - 6.0, row_y + (lh - hit_h) / 2.0, seg_w + 12.0, hit_h)
+		var hit_idx := bucket.size()
+		bucket.append({"rect": rect, "hit_rect": hit_rect, "state_id": int(sp.state_id), "name": str(sp.name)})
+		var col: Color = sp.color
+		var is_open := _open_state_id == int(sp.state_id)
+		var is_foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == hit_idx
+		if is_open or is_foc:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(col.r, col.g, col.b, (0.22 if is_open else 0.16) * alpha)
+			sb.border_color = Color(col.r, col.g, col.b, (0.78 if is_foc else 0.55) * alpha)
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(4)
+			sb.draw(t.get_canvas_item(), Rect2(sx - 3.0, row_y + 1.0, seg_w + 6.0, lh - 2.0))
+		# 细虚线（打开或聚焦时实线，常态细虚线：看得出可点又不吵）
+		var uy := base_y + 3.0
+		var line_col := _fa(Color(col.r, col.g, col.b, 0.82 if (is_open or is_foc) else 0.68), alpha)
+		if is_open or is_foc:
+			t.draw_line(Vector2(sx, uy), Vector2(sx + seg_w, uy), line_col, 1.3, true)
+		else:
+			var dx := sx
+			while dx < sx + seg_w - 0.5:
+				var dx2 := minf(dx + 3.0, sx + seg_w)
+				t.draw_line(Vector2(dx, uy), Vector2(dx2, uy), line_col, 1.2, true)
+				dx += 5.5
 
 
 ## T893：技能名下一行合成标签「[角标] 类别 · 范围 · 伤害 · 元素」；点击可展开／收起一句短解释
@@ -719,7 +1149,19 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 			var ty := cy + fs * 0.36
 			XUiSkin.ds(t, f, Vector2(tx, ty), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, va))
 			var cw := f.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			if rest != "":
+			var role_name := str(category_tag.get("role_name", ""))
+			if role_name != "" and rest.begins_with(" · " + role_name):
+				var dot_w := f.get_string_size(" · ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				XUiSkin.ds(t, f, Vector2(tx + cw, ty), " · ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
+				var rcol: Color = category_tag.get("role_color", XUiSkin.TEXT_2)
+				XUiSkin.ds(t, f, Vector2(tx + cw + dot_w, ty), role_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(rcol, va))
+				var rnw := f.get_string_size(role_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var after_role := rest.substr((" · " + role_name).length())
+				if after_role != "":
+					var max_rw2 := maxf(8.0, pill_w - pad_x * 2.0 - badge_w - cw - dot_w - rnw - hint_w + 4.0)
+					var rfit2 := XSkinList.fit_text(f, after_role, max_rw2, fs, fs)
+					XUiSkin.ds(t, f, Vector2(tx + cw + dot_w + rnw, ty), str(rfit2[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
+			elif rest != "":
 				var max_rw := maxf(8.0, pill_w - pad_x * 2.0 - badge_w - cw - hint_w + 4.0)
 				var rfit := XSkinList.fit_text(f, rest, max_rw, fs, fs)
 				XUiSkin.ds(t, f, Vector2(tx + cw, ty), str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))

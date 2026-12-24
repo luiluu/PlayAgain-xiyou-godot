@@ -71,6 +71,8 @@ func set_data(rec: Dictionary, a: XActor, t: XActor, cmp: bool, cur: Dictionary 
 	actor = a
 	temp = t
 	compare = cmp
+	_state_hints = XTianqiStateTip.extract_hints(rec) if XTianqiStateTip.on() else []
+	close_state_popup()
 	_build()
 
 
@@ -161,6 +163,24 @@ func tab_rect(i: int) -> Rect2:
 
 
 var _drag := XSkinDrag.new()
+var _state_hits: Array = []
+var _state_hints: Array = []
+var _state_card_host: XSkinCard
+
+
+func _ensure_state_host() -> XSkinCard:
+	if _state_card_host == null:
+		_state_card_host = XSkinCard.new()
+		_state_card_host.visible = false
+		_state_card_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_state_card_host)
+	return _state_card_host
+
+
+func close_state_popup() -> void:
+	if _state_card_host != null:
+		_state_card_host.close_state_popup()
+		_state_card_host.visible = false
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -175,8 +195,28 @@ func _gui_input(event: InputEvent) -> void:
 	elif mb.button_index == MOUSE_BUTTON_LEFT:
 		for i in TABS.size():
 			if tab_rect(i).has_point(mb.position):
+				close_state_popup()
 				XSound.system(0)
 				choose(i)
+				accept_event()
+				return
+		if not _state_hits.is_empty() and XTianqiStateTip.on():
+			var bpt := mb.position - body.position
+			var best := {}
+			var best_d := INF
+			for h in _state_hits:
+				if (h.hit_rect as Rect2).has_point(bpt):
+					var d := bpt.distance_squared_to((h.rect as Rect2).get_center())
+					if d < best_d:
+						best_d = d
+						best = h
+			if not best.is_empty():
+				var host := _ensure_state_host()
+				host.position = body.position
+				host.size = body.size
+				host.visible = true
+				host.open_state_popup(int(best.state_id), best.rect, false)
+				XSound.system(0)
 				accept_event()
 				return
 
@@ -360,15 +400,48 @@ func _draw_body() -> void:
 						XUiSkin.ds(body, font, Vector2(ex, y + efs * 1.15), part, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
 					y += elh
 	else:
+		_state_hits = []
 		var fs := XUiSkin.FS_AUX_MAX
 		var lh := roundf(fs * 1.6)
+		var scan_st := XTianqiStateTip.on()
 		for r in _rows:
 			var text := str(r.text)
+			var base_col: Color = r.get("color", XUiSkin.TEXT_2)
+			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st else []
 			var p := _para(text, w, fs)
 			for li in p.size():
 				if y + lh >= 0 and y <= body.size.y:
 					var rg := p[li]
-					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, r.get("color", XUiSkin.TEXT_2))
+					var by := y + fs * 1.15
+					if st_spans.is_empty():
+						XUiSkin.ds(body, font, Vector2(0, by), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, base_col)
+					else:
+						for sp in st_spans:
+							var s0 := maxi(rg.x, int(sp.start))
+							var e0 := mini(rg.y, int(sp.end))
+							if e0 <= s0:
+								continue
+							var pre_w := font.get_string_size(text.substr(rg.x, s0 - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if s0 > rg.x else 0.0
+							var seg_w := font.get_string_size(text.substr(s0, e0 - s0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+							var hh := maxf(lh + 8.0, XSkinCard.STATE_HIT_MIN_H)
+							_state_hits.append({"rect": Rect2(pre_w, y, seg_w, lh), "hit_rect": Rect2(pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name)})
+							var scol: Color = sp.color
+							var dx := pre_w
+							while dx < pre_w + seg_w - 0.5:
+								body.draw_line(Vector2(dx, by + 3.0), Vector2(minf(dx + 3.0, pre_w + seg_w), by + 3.0), Color(scol.r, scol.g, scol.b, 0.68), 1.2, true)
+								dx += 5.5
+						var spans := XSkinCard._build_state_color_spans(text, base_col, st_spans)
+						var off := 0
+						var px := 0.0
+						for sp2 in spans:
+							var stxt := str(sp2[0])
+							var a0 := maxi(rg.x, off)
+							var b0 := mini(rg.y, off + stxt.length())
+							if b0 > a0:
+								var piece := stxt.substr(a0 - off, b0 - a0)
+								XUiSkin.ds(body, font, Vector2(px, by), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sp2[1])
+								px += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+							off += stxt.length()
 				y += lh
 		if _rows.is_empty():
 			XUiSkin.ds(body, font, Vector2(0, fs * 1.15), "空" if tab == 2 or item.is_empty() else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_3)
