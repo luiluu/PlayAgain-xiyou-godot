@@ -73,6 +73,19 @@ func _equip(tag: String, s: XState, actor: int, slot: int, detail_tab := -1) -> 
 	await _frames(3)
 
 
+## 挂机设置的技能顺序，连同一条技能升级提示
+func _hang(tag: String, a: XActor) -> void:
+	var page := XHangUpSubPage.new()
+	page.kind = "order"
+	page.actor = a
+	add_child(page)
+	XSkinNoticeLane.push(XSkillNotice.lane_item({"actorId": 2, "skillId": 504, "actorName": a.display_name(), "skillName": "绿光普照", "from": 9, "to": 10}))
+	await _frames(30)
+	await _shot(tag)
+	page.queue_free()
+	await get_tree().create_timer(6.0).timeout
+
+
 ## 战斗：技能列表（带说明卡）和跳出的技能名
 func _battle(tag: String, s: XState, a: XActor) -> void:
 	XMessageBox.auto = true
@@ -134,6 +147,7 @@ func _run() -> void:
 		await _skill("%s_8_dot_name" % v[0], s, 2, 161)
 		T.wear(a, 3, 504)
 		await _battle("%s_9_battle" % v[0], s, a)
+		await _hang("%s_10_hangup" % v[0], a)
 		XSkillMastery._write(a, 161, 7, 3)
 		# 装备：身上那件点的是自己，候选点的是别人；换上去从 13 掉到 12
 		a.change_level(90)

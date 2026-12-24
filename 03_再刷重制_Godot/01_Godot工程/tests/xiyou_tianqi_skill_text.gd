@@ -98,7 +98,7 @@ func _lines(a, id: int) -> Array:
 
 
 func _spans(a, id: int) -> String:
-	return "|".join(PackedStringArray(Text.row_spans(a, id).map(func(x): return str(x.text))))
+	return "|".join(PackedStringArray(Text.row_spans(a, id).map(func(x): return str(x.text) + str(x.get("tail", "")))))
 
 
 func _run() -> void:
@@ -173,12 +173,12 @@ func _levels() -> void:
 	_check("below_cap", _lines(a, BURST).slice(0, 2) == ["5 / 13 级", "熟练 1 / %d" % umax], _lines(a, BURST))
 	_check("below_row", _spans(a, BURST) == "5 级", _spans(a, BURST))
 	learn(a, BURST, 6)
-	_check("at_cap", _lines(a, BURST).slice(0, 2) == ["6 / 13 级", "至第 16 层提升上限"], _lines(a, BURST))
+	_check("at_cap", _lines(a, BURST).slice(0, 2) == ["6 / 13 级", "第 16 层提升上限"], _lines(a, BURST))
 	_check("at_cap_row", _spans(a, BURST) == "6 级", _spans(a, BURST))
 	learn(a, BURST, 6, 12.0)
-	_check("stored", _lines(a, BURST)[1] == "至第 16 层提升上限　已存 12 次", _lines(a, BURST))
+	_check("stored", _lines(a, BURST)[1] == "第 16 层提升上限　已存 12 次", _lines(a, BURST))
 	learn(a, BURST, 8)
-	_check("old_save", _lines(a, BURST).slice(0, 2) == ["8 / 13 级", "至第 26 层提升上限"], _lines(a, BURST))
+	_check("old_save", _lines(a, BURST).slice(0, 2) == ["8 / 13 级", "第 26 层提升上限"], _lines(a, BURST))
 	learn(a, BURST, 5)
 	wear(a, 2, BURST)
 	_check("not_full_gear", _lines(a, BURST)[0] == "7 / 13 级　5 +2" and _spans(a, BURST) == "7 级|5 +2", _lines(a, BURST))
@@ -192,7 +192,7 @@ func _levels() -> void:
 	var kv_lv: Array = card.sections[0].kv_rows.filter(func(x): return str(x.get("label", "")) == "等级")
 	var first: Dictionary = kv_lv[0]
 	_check("over_dim", "".join(PackedStringArray(first.spans.map(func(x): return x[0]))) == first.text and first.spans.has(["+4", Color(Text.ROW_DIM)])
-		and Text.row_spans(a, BURST)[1].color == XUiSkin.TEXT_3, first)
+		and Text.row_spans(a, BURST)[1].tail_color == XUiSkin.TEXT_3 and Text.row_spans(a, BURST)[1].color == XUiSkin.TEXT_2, first)
 	_check("damage_title", XHelpCard.section_title("formula") == "伤害" and card.sections[0].kv_rows.any(func(x): return str(x.get("label", "")) == "伤害"), card.sections[0].kv_rows)
 	_check("follows", Text.next_text({"follows": ["甲", "乙"], "full": false, "next_floor": 0}) == "随甲、乙提升" and Text.next_text({"follows": ["甲"], "full": true, "next_floor": 0}) == ""
 		and Text._leads(s.actor(2), {"source": BURST}) == ["绿光普照"])
@@ -340,6 +340,30 @@ func _gear() -> void:
 	_check("preview_keeps_trained", XSkillMastery.level(a, BURST) == 10)
 
 
+## 挂机设置（次数、顺序，新旧两种窗口）、升级提示、遗忘页写的名字
+func _others(s: XState, a: XActor, pre: String) -> void:
+	var tag := "limit" if pre != "" else "plain"
+	var rec := XDB.rec("Skills", BURST)
+	var full := pre + "绿光普照"
+	for kind in ["counts", "order"]:
+		var p := XHangUpSubPage.new()
+		p.kind = kind
+		p.actor = a
+		p._skills = [rec]
+		p._order = {"skills": [{"skill": rec}], "order": [1]}
+		var row: Dictionary = p.skin_rows()[0]
+		var card: Dictionary = p.skin_card(0)
+		_check("hangup_%s_%s" % [kind, tag], p.rows()[0][0] == full and str(row.get("lead", "")) + str(row.get("prefix", "")) + str(row.text) == ("1　" if kind == "order" else "") + full and str(card.get("title_prefix", "")) + str(card.title) == full, [p.rows()[0], row, card.title])
+		p.free()
+	var n := {"actorId": GREEN, "skillId": BURST, "actorName": "绿司机", "skillName": "绿光普照", "from": 9, "to": 10}
+	var box := XSkillNotice.NoticeBox.new()
+	box.row = n
+	var old: String = box.lines()[1][0]
+	box.skinned = true
+	_check("notice_" + tag, XSkillNotice.lane_item(n).title == "绿司机 · " + full and old == "绿司机 · " + full and box.lines()[1][0] == old, old)
+	box.free()
+
+
 func _prefix() -> void:
 	var s := state(30)
 	var a := s.actor(GREEN)
@@ -355,6 +379,10 @@ func _prefix() -> void:
 	var row := b._list_entry(a, rec, false)
 	_check("battle_row", str(row.get("prefix", "")) + str(row.text) == "极限·绿光普照", row)
 	b.free()
+	_others(s, a, "极限·")
+	_check("notice_other_actor", XSkillNotice.skill_text({"actorId": 3, "skillId": BURST, "skillName": "绿光普照"}) == "绿光普照")
+	wear(a, 2, BURST)
+	_others(s, a, "")
 	wear(a, 3, 161)
 	learn(a, 161, 10)
 	_check("prefix_dot", Text.prefix(a, 161) == "极限 " and Text.prefix(a, BURST) == "", Text.prefix(a, 161))

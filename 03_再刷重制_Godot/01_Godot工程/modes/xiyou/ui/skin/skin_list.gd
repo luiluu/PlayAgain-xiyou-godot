@@ -501,7 +501,7 @@ func sub_spans_w(f: Font, spans: Array) -> float:
 	var w := 0.0
 	for sp in spans:
 		var bw := 14.0 if str(sp.get("badge_cat", "")) != "" else 0.0
-		w += SPAN_GAP + bw + f.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+		w += SPAN_GAP + bw + f.get_string_size(str(sp.text) + str(sp.get("tail", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
 	return w
 
 
@@ -674,14 +674,23 @@ func _draw() -> void:
 					XTianqiSkillCategory.draw_badge(self, bc, Vector2(px + 5.5, py - sub_size * 0.34), 5.5, 1.0, sc)
 					px += 14.0
 				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sc)
-				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x + SPAN_GAP
+				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+				if str(sp.get("tail", "")) != "":   # 紧跟着换一种颜色的一截（「10 +4」的 +4）
+					XUiSkin.ds(self, body, Vector2(px, py), str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("tail_color", XUiSkin.TEXT_2))
+					px += body.get_string_size(str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+				px += SPAN_GAP
 			base -= r.size.y * SPAN_UP
 		var pre := str(it.get("prefix", ""))
-		var fit := fit_prefixed(body, pre, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
+		var lead := str(it.get("lead", ""))   # 前缀再往前的一截（挂机顺序的序号），同名字一色，也不截
+		var fit := fit_prefixed(body, lead + pre, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
 		var text: String = fit[0]
 		var fs: int = fit[1]
-		if pre != "":
-			XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), pre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.GOLD)
+		if lead + pre != "":
+			var lw := 0.0
+			if lead != "":
+				XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), lead, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
+				lw = body.get_string_size(lead, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			XUiSkin.ds(self, body, Vector2(x + lw, base + fs * 0.36), pre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.GOLD)
 			x += fit[2]
 			max_w -= fit[2]
 		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)

@@ -94,6 +94,11 @@ func _ready() -> void:
 		closed.emit.call_deferred()
 
 
+## 这个人这个技能到了 13 级，名字前的「极限·」（T886，默认关，没有返回空）
+func _limit(sk: Dictionary) -> String:
+	return XTianqiSkillText.prefix(actor, int(sk.id), str(sk.name))
+
+
 func _load() -> void:
 	var s := _s()
 	match kind:
@@ -125,12 +130,12 @@ func rows() -> Array:
 			var n := XHangUpAuto.counts(s, actor, _skills)
 			var out := []
 			for i in _skills.size():
-				out.append([str(_skills[i].name), str(n[i])])
+				out.append([_limit(_skills[i]) + str(_skills[i].name), str(n[i])])
 			return out
 		"order":
 			var out := []
 			for i in _order.skills.size():
-				out.append([str(_order.skills[i].skill.name), str(_order.order[i])])
+				out.append([_limit(_order.skills[i].skill) + str(_order.skills[i].skill.name), str(_order.order[i])])
 			return out
 		"medication":
 			var r := XHangUpAuto.recovery(s)
@@ -369,12 +374,16 @@ func skin_rows() -> Array:
 			var n := XHangUpAuto.counts(s, actor, _skills)
 			for i in _skills.size():
 				var k := int(n[i])
-				out.append({"text": str(_skills[i].name), "icon": int(_skills[i].get("iconIndex", 0)),
+				out.append({"text": str(_skills[i].name), "prefix": _limit(_skills[i]), "icon": int(_skills[i].get("iconIndex", 0)),
 					"right": "%d 次" % k if k > 0 else "不用", "right_color": XUiSkin.GOLD_LIGHT if k > 0 else XUiSkin.TEXT_2})
 		"order":
 			for i in _order.skills.size():
 				var sk: Dictionary = _order.skills[i].skill
-				out.append({"text": "%s　%s" % [str(_order.order[i]), str(sk.name)], "icon": int(sk.get("iconIndex", 0))})
+				var pre := _limit(sk)
+				var row := {"text": "%s　%s" % [str(_order.order[i]), str(sk.name)], "icon": int(sk.get("iconIndex", 0))}
+				if pre != "":
+					row.merge({"text": str(sk.name), "lead": "%s　" % str(_order.order[i]), "prefix": pre}, true)
+				out.append(row)
 		"med_tabs":
 			var r: Array = rows()
 			out.append({"text": r[0][0], "right": r[0][1] + "%", "right_color": XUiSkin.GOLD_LIGHT})
@@ -411,11 +420,13 @@ func skin_card(i: int) -> Dictionary:
 	var d := {"title": str(row.text), "subtitle": str(row.get("right", "")), "desc": "", "sections": []}
 	match kind:
 		"counts":
+			d.title_prefix = _limit(_skills[i])
 			d.subtitle = actor.display_name() + "　" + str(row.right)
 			d.desc = str(_skills[i].get("description", ""))
 			d.sections = [{"title": "操作", "text": "这个技能在挂机出招顺序里排几次，0 次＝不用。→ 加一次、← 减一次（0～20 循环），确定也是加一次。Q／E 换人。"}]
 		"order":
 			d.title = str(_order.skills[i].skill.name)
+			d.title_prefix = _limit(_order.skills[i].skill)
 			d.subtitle = "%s　第 %s 个出手" % [actor.display_name(), str(_order.order[i])]
 			d.desc = str(_order.skills[i].skill.get("description", ""))
 			d.sections = [{"title": "操作", "text": "挂机时按序号从小到大轮流出招。确定或 → 把这一项提前一位。Q／E 换人。"}]
