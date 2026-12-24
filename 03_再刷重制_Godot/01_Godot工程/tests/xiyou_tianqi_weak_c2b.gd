@@ -23,7 +23,7 @@ func _run() -> void:
 	for row in ROWS:
 		_common(row[0], row[1], row[2])
 	XTianqiWeakAffix.test_entries.clear()
-	_check("all_ran", results.size() >= 190, results.size())  # 中途脚本报错会少跑一段，不能当全过
+	_check("all_ran", results.size() >= 205, results.size())  # 中途脚本报错会少跑一段，不能当全过
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		print(("PASS " if r.passed else "FAIL "), r.name, " ", str(r.detail).left(400))
@@ -196,6 +196,12 @@ func _bolun() -> void:
 	var head := XTianqiWeakC2B.seg_view(sk, 5)
 	var tail := XTianqiWeakC2B.seg_view(sk, 6)
 	_check("w20_seg_coef", head.is_empty() and _near(_f(a, e, tail), _f(a, e, XDB.rec("Skills", 530)) * _pct("w20", "pct")))
+	# 混乱时不清 TP、不加段（复核 P3-1）
+	lg._state_add(a, 124)
+	a.tp = 65
+	sk = _shape(lg, a, 530, [lg.actors[1]]).skill
+	_check("w20_confused", XConfusion.confused(a) and not sk.has(XTianqiWeakAffix.SHAPE) and a.tp == 65.0, [XConfusion.confused(a), a.tp])
+	lg._state_remove(a, 124)
 	lg.end_battle(0)
 
 
@@ -275,6 +281,21 @@ func _niefeili() -> void:
 	_stock(cl, a, "w32").v = 50.0
 	rows2 = _hit_rows(_act(cl, a, 1696, ce), a, ce)
 	_check("w32_full_crit", not rows2.is_empty() and rows2.all(func(r): return bool(r.critical)) and float(_stock(cl, a, "w32").v) == 0.0, _stock(cl, a, "w32"))
+	# 通用书的伤害技、普攻也吃这 15%（复核 P2-1）
+	for id in [OUT_SKILL, 1]:
+		_stock(cl, a, "w32").v = 50.0
+		r32 = _shape(cl, a, id, [ce])
+		var plain := absf(float(XFormulaExecution.run_item(XDB.rec("Skills", id), a, ce, {}).value))
+		var power := absf(float(XFormulaExecution.run_item(r32.skill, a, ce, {}).value))
+		_check("w32_full_power_%d" % id, plain > 0.0 and _near(power, plain * _pct("w32", "full_pct")) and float(_stock(cl, a, "w32").v) == 0.0, [power, plain, _stock(cl, a, "w32")])
+	var old: Dictionary = XDB.rec("Skills", 1696).duplicate(true)  # 假装是没改写过的老招：公式不认威力改写
+	old.damage.formulaProgram = {"version": 1, "status": "unsupported"}
+	_stock(cl, a, "w32").v = 50.0
+	XTianqiWeakAffix.root_begin(cl, a, old)
+	XTianqiWeakAffix.root_skill(cl, old)
+	XTianqiWeakAffix._frame(cl).main = ce
+	_check("w32_full_old_kept", XTianqiWeakAffix.reshape(cl, a, old, [ce]).is_empty() and float(_stock(cl, a, "w32").v) == 50.0, _stock(cl, a, "w32"))
+	XTianqiWeakAffix.root_end(cl)
 	_stock(cl, a, "w32").v = 50.0
 	cl.cr = 0.4  # 掉到 100% 以下：回到攒暴击，这一次没满、整招不暴
 	rows2 = _hit_rows(_act(cl, a, 1696, ce), a, ce)
@@ -356,6 +377,15 @@ func _wukong() -> void:
 	_check("w52_alone_usable", lg.can_use(a, ball))
 	logs = _act(lg, a, 6013, e)
 	_check("w52_alone_native", _hits(logs, a, e) == 4 and a.cooldown_left(6013) > 0, [_hits(logs, a, e), a.cooldown_left(6013)])
+	_check("w52_alone_no_qi", XTianqiWeakC2B.qi(lg, a) == 0, XTianqiWeakC2B.qi(lg, a))  # 复核 P2-2：没有队友可借
+	_stock(lg, a, "w52").v = 8
+	a.mp = a.mmp
+	_check("w52_alone_cd", not lg.can_use(a, ball))
+	lg.actors[1].remove_state(1)
+	lg.actors[1].hp = lg.actors[1].mhp
+	_check("w52_revive_same_turn", lg.can_use(a, ball), a.cooldown_left(6013))  # 队友同回合起来：当回合就能放
+	_act(lg, lg.actors[1], 1, e)
+	_check("w52_revive_cd_gone", a.cooldown_left(6013) <= 0 and XTianqiWeakC2B.qi(lg, a) == 9, [a.cooldown_left(6013), XTianqiWeakC2B.qi(lg, a)])
 	lg.end_battle(0)
 
 

@@ -110,7 +110,7 @@ static func mp_shift(logic, a, skill: Dictionary, rate: float) -> float:
 	return _p("w52", "small_mp", 7) / 100.0 - rate
 
 
-## pay_skill_cost：元气弹不进冷却
+## pay_skill_cost：元气弹不进冷却；can_use：也不看冷却
 static func no_cooldown(logic, u, skill: Dictionary) -> bool:
 	return int(skill.get("id", 0)) == BALL and not XBattleLogic.is_item(skill) and wears(logic, u, "w52") and not alone(logic)
 
@@ -136,6 +136,12 @@ static func crit_cut(logic, a, mult: float) -> float:
 	if logic == null or crit_verdict(logic, a) != 1:
 		return 0.0
 	return maxf(0.0, mult - 1.0) * (100 - _p("w32", "crit_pct", 90)) / 100.0
+
+
+## 这一招的公式读不读 SHAPE 的 pct：改写过的技能、通用书、我方 1 号普攻
+static func takes_pct(skill: Dictionary, u) -> bool:
+	var m := str(skill.get("damage", {}).get("formulaProgram", {}).get("module", ""))
+	return m != "" and m in [XTianqiSkills.MODULE, XTianqiGeneralBooks.MODULE] or XTianqiSkills.attack1_applies(skill, u)
 
 
 ## 这一份招转成的元素（没有＝0）
@@ -243,7 +249,7 @@ class Bolun:
 	const KICKS := [530, 4852, 4853]
 
 	func reshape(_logic, _f: Dictionary, u, skill: Dictionary, targets: Array) -> Dictionary:
-		if not XTianqiWeakB1B._is(skill, KICKS):
+		if not XTianqiWeakB1B._is(skill, KICKS) or XConfusion.confused(u):  # 混乱时踢的可能是队友：不清 TP、不加段
 			return {}
 		var n := mini(XTianqiWeakC2B._p("w20", "max", 6), floori(maxf(0.0, float(u.tp)) / XTianqiWeakC2B._p("w20", "per", 10)))
 		u.tp = 0.0  # 零头一起清；保留 TP 的效果挡不住
@@ -272,6 +278,8 @@ class Niefeili:
 		var rate: float = logic.item_cri(u, skill, t)  # 已扣掉目标的暴击闪避
 		var s := XTianqiWeakAffix.stock(logic, u, "w32")
 		if rate >= 1.0:  # 本来就必暴：不碰暴击（不设 f.w32），攒满换威力
+			if not XTianqiWeakC2B.takes_pct(skill, u):
+				return {}  # 公式读不到威力改写的招：不攒也不扣，免得白吞
 			var w := float(s.get("v", 0.0)) + XTianqiWeakC2B._p("w32", "full_add", 50)
 			s.v = w - 100.0 if w >= 100.0 else w
 			if w < 100.0:
@@ -301,12 +309,12 @@ class Wukong:
 	func turn_begin(logic) -> void:
 		var a = XTianqiWeakB1C._holder(logic, "w52")
 		if a != null and not XTianqiWeakC2B.alone(logic):
-			a.cooldowns.erase(XTianqiWeakC2B.BALL)  # 独自一人时进的冷却，队友起来后作废
+			a.cooldowns.erase(XTianqiWeakC2B.BALL)  # 独自一人时进的冷却，队友起来后作废；回合中途起来的在 root_end 清
 
 	func root_skill(logic, f: Dictionary, skill) -> void:
 		var u = f.get("user")
 		if u is XActor and logic.actors.has(u) and skill is Dictionary and not XBattleLogic.is_item(skill) and not int(skill.get("id", 0)) in [XBattleLogic.GUARD_SKILL, 7]:
-			f.w52 = true  # 防御、待机、用道具不算出手
+			f.w52 = not XTianqiWeakC2B.alone(logic)  # 防御、待机、用道具不算出手；只剩一人时没有队友可借，也不给自己加
 
 	func reshape(logic, f: Dictionary, u, skill: Dictionary, targets: Array) -> Dictionary:
 		if not XTianqiWeakB1B._is(skill, XTianqiWeakC2B.BALL) or XTianqiWeakC2B.alone(logic):
@@ -324,6 +332,8 @@ class Wukong:
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var a = XTianqiWeakB1C._holder(logic, "w52")
+		if a != null and not XTianqiWeakC2B.alone(logic):
+			a.cooldowns.erase(XTianqiWeakC2B.BALL)
 		if a != null and bool(f.get("w52", false)) and XTianqiWeakAffix.take_turn(logic, a, "w52", XTianqiWeakC2B._p("w52", "per_turn", 4)):
 			var s := XTianqiWeakAffix.stock(logic, a, "w52")
 			s.v = mini(XTianqiWeakC2B._p("w52", "full", 24), int(s.get("v", 0)) + 1)
@@ -352,7 +362,7 @@ class Xiaoqing:
 		var u = f.get("user")
 		if not XTianqiWeakC2B.wears(logic, u, "w58") or not XTianqiWeakC2B.is_outside(XTianqiWeakC2B._sid(f)) or not XTianqiWeakC2B.has_sword(u):
 			return []
-		var t = f.get("main")
+		var t = f.get("main")  # 全体招也只认排第一的主目标：它闪避了、别人中了，照共用口径不追、不换人
 		if t == null or XTianqiWeakAffix.hits_on(f, t) <= 0 or not XTianqiWeakAffix.legal(logic, t) or not XTianqiWeakAffix.take_turn(logic, u, "w58"):
 			return []  # 没打中、主目标已倒：不追、不占次数
 		var cast := XTianqiWeakB1B._copy(XDB.rec("Skills", XTianqiWeakC2B._p("w58", "cast", 2108)), {"stats": {"atk": XTianqiWeakC2B._p("w58", "pct", 100) / 100.0}})
