@@ -437,6 +437,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 		y += XUiSkin.FS_AUX_MAX + 6
 	if notice != "":
 		y += 6
+		notice = XStatText.show(notice)
 		var nranges := XSkinText.wrap_ranges(notice, body, XUiSkin.FS_AUX, w - 20.0)   # T338 D2：避头尾＋防孤字
 		var nlh := roundf(XUiSkin.FS_AUX * 1.45)
 		var ncnt := maxi(1, nranges.size())
@@ -492,7 +493,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 					row_fs -= 1
 			if not dry and ov_fmt != "":
 				var row_lh := lh if lh >= 0.0 else roundf(float(row_fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
-				var row_h := float(XSkinText.wrap_ranges(line, body, row_fs, w).size()) * row_lh
+				var row_h := float(XSkinText.wrap_ranges(XStatText.show(line), body, row_fs, w).size()) * row_lh
 				var rem := sec_rows.size() - ri
 				if (rem > 1 and y + row_h + row_lh > bottom) or (rem == 1 and y + row_h > bottom):
 					if y + row_lh <= bottom:
@@ -511,7 +512,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 				break
 			if not dry and _vis(y, llh) > 0.0:
 				var base := y + llh / 2.0
-				XUiSkin.ds(t, body, Vector2(x0, base + lfs * 0.36), str(ln.get("left", "")), HORIZONTAL_ALIGNMENT_LEFT, w * 0.6, lfs, ln.get("color", XUiSkin.TEXT_2))
+				XUiSkin.ds(t, body, Vector2(x0, base + lfs * 0.36), XStatText.label(str(ln.get("left", ""))), HORIZONTAL_ALIGNMENT_LEFT, w * 0.6, lfs, XStatText.tint(str(ln.get("left", "")), ln.get("color", XUiSkin.TEXT_2)))
 				var rt := str(ln.get("right", ""))
 				if rt != "":
 					# 右标签：带汉字（「现在」「默认」）走正文字、同左边字号（T300 小A核 P2-4）；数字和符号（→▲▼✓✗）照旧窄体数字字（T304 小A核 P2-1）
@@ -546,15 +547,17 @@ func _cells(t: Control, f: Font, cells: Array, y: float, x0: float, w: float, fs
 	var half := w / 2.0
 	var col := 0
 	for c in cells:
-		var nm := str(c[0])
+		var nm := XStatText.label(str(c[0]))
 		var val := str(c[1]) if c.size() > 1 else ""
+		var nm_col := XStatText.tint(nm, XUiSkin.TEXT_2)   # T888：属性名和数同色
+		var val_col := XStatText.tint(nm, XUiSkin.TEXT)
 		var nw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var cw := nw + (8.0 + f.get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if val != "" else 0.0)
 		if cw > half - 8.0:
 			if col == 1:
 				y += lh
 				col = 0
-			var spans := [[nm + ("　" if val != "" else ""), XUiSkin.TEXT_2], [val, XUiSkin.TEXT]]
+			var spans := [[nm + ("　" if val != "" else ""), nm_col], [val, val_col]]
 			y = _paragraph(t, f, nm + ("　" if val != "" else "") + val, y, x0, w, fs, XUiSkin.TEXT, bottom, spans, dry, lh)
 			continue
 		if col == 0 and y + lh > bottom:
@@ -563,9 +566,9 @@ func _cells(t: Control, f: Font, cells: Array, y: float, x0: float, w: float, fs
 		if not dry and a > 0.0:
 			var cx := x0 + half * col
 			var by := y + fs * 1.1 + (lh - roundf(fs * 1.5)) / 2.0
-			XUiSkin.ds(t, f, Vector2(cx, by), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, a))
+			XUiSkin.ds(t, f, Vector2(cx, by), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(nm_col, a))
 			if val != "":
-				XUiSkin.ds(t, f, Vector2(cx + nw + 8.0, by), val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT, a))
+				XUiSkin.ds(t, f, Vector2(cx + nw + 8.0, by), val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(val_col, a))
 		col += 1
 		if col == 2:
 			col = 0
@@ -581,6 +584,9 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 	if lh < 0.0:
 		var mult := 1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5
 		lh = roundf(fs * mult)
+	if XStatText.on():   # T888：整段先改名、找出属性词再折行，词折到两行也认得
+		text = XStatText.show(text)
+		spans = XStatText.refine(spans)
 	var ranges := XSkinText.wrap_ranges(text, f, fs, w)   # T338 D2：避头尾＋防孤字（返回字符区间，spans 分色照用）
 	var off := (lh - roundf(fs * 1.5)) / 2.0
 	for li in ranges.size():
@@ -589,7 +595,9 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 		var a := _vis(y, lh)
 		if not dry and a > 0.0:
 			var line_text_range := ranges[li]
-			if spans.is_empty():
+			if spans.is_empty() and XStatText.paint(t, f, Vector2(x0, y + off + fs * 1.1), text, line_text_range.x, line_text_range.y, fs, _fa(XUiSkin.paint_color(col), a), XUiSkin.outline_size(), XUiSkin.outline_color(a)):
+				pass
+			elif spans.is_empty():
 				XUiSkin.ds(t, f, Vector2(x0, y + off + fs * 1.1), text.substr(line_text_range.x, line_text_range.y - line_text_range.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, a))
 			else:
 				_span_line(t, f, spans, line_text_range.x, line_text_range.y, Vector2(x0, y + off + fs * 1.1), fs, a)

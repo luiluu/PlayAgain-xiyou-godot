@@ -673,7 +673,7 @@ func _draw_foot() -> void:
 		if right == "":
 			XUiSkin.ds(foot, body, Vector2(0, base + XUiSkin.FS_AUX * 0.36), str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, w, XUiSkin.FS_AUX, ln[2])
 		else:
-			XUiSkin.ds(foot, body, Vector2(0, base + XUiSkin.FS_AUX_MAX * 0.36), str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, w * 0.4, XUiSkin.FS_AUX_MAX, XUiSkin.TEXT_2)
+			XUiSkin.ds(foot, body, Vector2(0, base + XUiSkin.FS_AUX_MAX * 0.36), XStatText.label(str(ln[0])), HORIZONTAL_ALIGNMENT_LEFT, w * 0.4, XUiSkin.FS_AUX_MAX, XStatText.tint(str(ln[0]), XUiSkin.TEXT_2))
 			var fit := XSkinList.fit_text(num, right, w * 0.6, 21, 15)
 			var rw := num.get_string_size(str(fit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(fit[1])).x
 			XUiSkin.ds(foot, num, Vector2(w - rw, base + int(fit[1]) * 0.36), str(fit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(fit[1]), ln[2])

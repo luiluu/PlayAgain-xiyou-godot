@@ -254,11 +254,11 @@ func _measure() -> float:
 			var elh := roundf(efs * 1.6)
 			h1 += 12.0 + elh
 			for er in _cmp_extra:
-				h1 += _para(str(er.text), w, efs).size() * elh
+				h1 += _para(XStatText.show(str(er.text)), w, efs).size() * elh
 		return h1
 	var h := 0.0
 	for r in _rows:
-		h += _para(str(r.text), w, XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
+		h += _para(XStatText.show(str(r.text)), w, XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
 	return h
 
 
@@ -306,7 +306,14 @@ func _draw_body() -> void:
 			if y + ROW_H >= 0 and y <= body.size.y:
 				body.draw_rect(Rect2(0, y + 2, w, ROW_H - 4), stripe)
 				var base := y + ROW_H / 2.0
-				XUiSkin.ds(body, font, Vector2(12, base + 17 * 0.36), str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, w * 0.4, 17, XUiSkin.TEXT_2)
+				XUiSkin.ds(body, font, Vector2(12, base + 17 * 0.36), XStatText.label(str(r[0])), HORIZONTAL_ALIGNMENT_LEFT, w * 0.4, 17, XStatText.tint(str(r[0]), XUiSkin.TEXT_2))
+				var mit := XStatText.mitigation(actor, _cmp.find(r))   # D508：减伤百分比写在名字后面，换上后有变就写「前 → 后」
+				if mit != "":
+					var mit2 := XStatText.mitigation(temp, _cmp.find(r)) if compare and temp != null else ""
+					if mit2 != "" and mit2 != mit:
+						mit += " → " + mit2.trim_prefix("减伤 ")
+					var nw0 := font.get_string_size(XStatText.label(str(r[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+					XUiSkin.ds(body, font, Vector2(12 + nw0 + 8.0, base + XUiSkin.FS_MIN * 0.36), mit, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_MIN, XStatText.tint(str(r[0]), XUiSkin.TEXT_2))
 				var before: int = r[1]
 				var after: int = r[2]
 				var done := false
@@ -314,7 +321,7 @@ func _draw_body() -> void:
 					var cfs: int = cols.fs
 					var by := base + cfs * 0.36
 					last_cols.append([last_cols.size(), cols.cur_r, cols.arrow_c, cols.new_r, cols.delta_r])
-					XUiSkin.draw_num_right(body, num, cols.cur_r, by, XMenu._group(before), cfs, XUiSkin.TEXT)
+					XUiSkin.draw_num_right(body, num, cols.cur_r, by, XMenu._group(before), cfs, XStatText.tint(str(r[0]), XUiSkin.TEXT))
 					if compare and after >= 0 and after != before:
 						var d := after - before
 						var col2 := XUiSkin.UP if d > 0 else XUiSkin.DOWN
@@ -341,23 +348,25 @@ func _draw_body() -> void:
 				XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), "词条与神纹变化", HORIZONTAL_ALIGNMENT_LEFT, -1, efs, XUiSkin.GOLD)
 			y += elh
 			for er in _cmp_extra:
-				var etext := str(er.text)
+				var etext := XStatText.show(str(er.text))
 				var ep := _para(etext, w, efs)
 				for li in ep.size():
 					if y + elh >= 0 and y <= body.size.y:
 						var erg := ep[li]
-						XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), etext.substr(erg.x, erg.y - erg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
+						if not XStatText.paint(body, font, Vector2(0, y + efs * 1.15), etext, erg.x, erg.y, efs, XUiSkin.paint_color(er.get("color", XUiSkin.TEXT_2)), XUiSkin.outline_size(), XUiSkin.outline_color()):
+							XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), etext.substr(erg.x, erg.y - erg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
 					y += elh
 	else:
 		var fs := XUiSkin.FS_AUX_MAX
 		var lh := roundf(fs * 1.6)
 		for r in _rows:
-			var text := str(r.text)
+			var text := XStatText.show(str(r.text))
 			var p := _para(text, w, fs)
 			for li in p.size():
 				if y + lh >= 0 and y <= body.size.y:
 					var rg := p[li]
-					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, r.get("color", XUiSkin.TEXT_2))
+					if not XStatText.paint(body, font, Vector2(0, y + fs * 1.15), text, rg.x, rg.y, fs, XUiSkin.paint_color(r.get("color", XUiSkin.TEXT_2)), XUiSkin.outline_size(), XUiSkin.outline_color()):
+						XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, r.get("color", XUiSkin.TEXT_2))
 				y += lh
 		if _rows.is_empty():
 			XUiSkin.ds(body, font, Vector2(0, fs * 1.15), "空" if tab == 2 or item.is_empty() else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_3)

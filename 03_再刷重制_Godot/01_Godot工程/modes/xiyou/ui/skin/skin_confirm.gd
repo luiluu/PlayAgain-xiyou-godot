@@ -157,7 +157,7 @@ static func btn_gap() -> float:
 static func _lines(f: Font, text: String, w: float, fs: int) -> int:
 	if text == "":
 		return 0
-	return maxi(1, XSkinText.wrap_ranges(text, f, fs, w).size())
+	return maxi(1, XSkinText.wrap_ranges(XStatText.show(text), f, fs, w).size())
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -348,6 +348,7 @@ func _para(f: Font, text: String, at: Vector2, w: float, fs: int, lh: float, col
 	if text == "":
 		return at.y
 	var y := at.y
+	text = XStatText.show(text)
 	for rg in XSkinText.wrap_ranges(text, f, fs, w):
 		XUiSkin.ds(self, f, Vector2(at.x, y + fs * 1.0), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)   # -1：挂出的行尾标点不裁
 		y += lh

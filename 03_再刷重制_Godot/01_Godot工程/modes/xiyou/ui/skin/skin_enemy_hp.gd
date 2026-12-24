@@ -11,8 +11,11 @@ static var ENABLED := true
 enum Style { FEET, HEAD }
 static var STYLE := Style.FEET
 
-const HP_LIGHT := Color("ffc0dc")
-const HP_DEEP := Color("ff5c9e")
+## 渐变两头：玫粉；启封里跟 XUiSkin.HP 一起换成红（T888）
+static var HP_LIGHT: Color:
+	get: return XUiSkin.HP.lightened(0.5) if XStatText.on() else Color("ffc0dc")
+static var HP_DEEP: Color:
+	get: return XUiSkin.HP.darkened(0.08) if XStatText.on() else Color("ff5c9e")
 const H := 6.0            # 条高（1280×720 画面）
 const W_MIN := 72.0
 const W_MAX := 120.0

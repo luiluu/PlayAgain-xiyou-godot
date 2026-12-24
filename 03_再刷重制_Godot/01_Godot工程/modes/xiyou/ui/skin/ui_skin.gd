@@ -307,7 +307,9 @@ const SEL_LINE := Color("ff5a48")    # 选中：细线用朱红
 const SEL_FILL := Color("cf2a1f")    # 选中：大块用绯红
 const GOLD := Color("e3bd72")        # 旧金：标题、提醒、点缀；事件（回合提示、换装成功）
 const GOLD_LIGHT := Color("f2d08a")  # 淡金：数值、货币
-const HP := Color("ff78b0")          # 生命（玫粉）
+const ROBE := Color("ff78b0")        # 天衣卡边的玫粉（原来借生命条的颜色）
+static var HP: Color:                # 生命（玫粉）；T888 启封里跟生命数字同一种红
+	get: return XStatText.COLORS.hp if XStatText.on() else Color("ff78b0")
 const MP := Color("4d8dff")          # 魔法
 const TP := Color("46e0b0")
 const HP_TEXT := Color("ffd3e6")     # 量条旁的数字（样稿 .bar b）
@@ -638,6 +640,11 @@ static func outline_color(a := 1.0) -> Color:
 ## 新皮肤画字的唯一入口（替代 draw_string）：FONT_V00300 开着先描 1px 黑 0.45 边再写字；关着＝原样 draw_string。
 static func ds(ci: CanvasItem, font: Font, pos: Vector2, text: String, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, fs: int = 16, color: Color = Color.WHITE, just: int = 3) -> void:
 	var col := paint_color(color)
+	if XStatText.on():   # T888：启封里属性改名、标色
+		text = XStatText.show(text)
+		col = XStatText.bar_text(col)
+		if XStatText.paint_line(ci, font, pos, text, align, width, fs, col, T100_OUTLINE_PX if FONT_V00300 else 0, outline_color(col.a)):
+			return
 	if FONT_V00300 and col.a > 0.0:
 		ci.draw_string_outline(font, pos, text, align, width, fs, T100_OUTLINE_PX, outline_color(col.a))
 	ci.draw_string(font, pos, text, align, width, fs, col, just)
