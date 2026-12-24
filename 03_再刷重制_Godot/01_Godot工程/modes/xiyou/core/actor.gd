@@ -701,6 +701,7 @@ func learn_skill(id: int) -> void:
 	XTianqiElements.learned_skill(self, id)  # 天启篇元素重做：元素转换书技能互斥遗忘
 	XTianqiSecrets.learned_skill(self, id)  # 天启篇功法重标（T443）：同门后重顶替前重，只占 1 格
 	XTianqiOldSkills.learned(self, id)  # 天启篇老招改写（T850）：斯盖天龙帝爪接过龙魂强击的熟练度
+	XTianqiSkillLevel.learned(self, id)  # 天启篇：新学会的招从当前上限 −3 起步（T887，默认关）
 
 func forget_skill(id: int) -> void:
 	read_touch()

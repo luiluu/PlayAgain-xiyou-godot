@@ -416,6 +416,7 @@ func add_actor(id: int, notice := Callable()) -> void:
 	XItemMarks.enforce_party(self)
 	XWeakChallenge.check(self)  # 弱者挑战 addActor 包装：最终战阵容重判
 	if joining and party.has(id):
+		XTianqiSkillLevel.joined(self, id)  # 天启篇：新入队的招从当前上限 −3 起步（T887，默认关）
 		if not XTianqi.active(self):
 			XAffixAbsorb.sync_actor(actor(id), self)  # T779：西游档老档未重载直接招募已建档开放专武角色时补学 10455（天启篇不动）
 		if id == XRimuru.ACTOR and XRimuru.xiyou_save_on(self):
@@ -764,6 +765,8 @@ func variable(id: int) -> float:
 func set_variable(id: int, value: float) -> void:
 	variables[id] = floorf(value)  # Game_Variables.setValue：数值一律 Math.floor。
 	XGlobalVars.on_variable(id, value)  # 跨存档变量存取整前的原值（同 Drill_VariablesAcrossArchive）
+	if id == XTianqiSkillLevel.FLOOR_VAR:
+		XTianqiSkillLevel.settle(self)  # 天启篇：上限抬了，存满次数的招立刻升（T887，默认关）
 	if id == 20 and XMagicWeapon.scale_active(null, self):
 		XActor.read_touch()
 		for a in actors.values():
