@@ -417,7 +417,8 @@ func _plague_minions() -> void:
 	var ha := la.filter(func(l): return l.type == "hit")
 	_check("minion_a_most_defiance", ha.size() == 1 and is_same(ha[0].target, top), ha.map(func(l): return l.target.display_name()))
 	var calib_p := float(XTianqiHorsemen.elem_calib_pct(f)) / 100.0
-	var raw_a := XTianqiHorsemen.hit_value(adds[0].atk, top.def, adds[0].atk * float(mt.A.coef) * calib_p, float(XTianqiCombat.taken_parts(top, lg.state).mult))
+	# T889：通过率只看抗性，骑士直伤也走 XTianqiResist.strike_rate（关掉时是 0，回 攻÷(攻＋防)）
+	var raw_a := XTianqiHorsemen.hit_value(adds[0].atk, top.def, adds[0].atk * float(mt.A.coef) * calib_p, float(XTianqiCombat.taken_parts(top, lg.state).mult), XTianqiResist.strike_rate(lg, adds[0], top, false))
 	var want_a := floorf(raw_a * XTianqiHorsemen.strike_element_rate(top, int(mt.A.element), lg.state))
 	_check("minion_a_physical", not ha.is_empty() and absf(float(ha[0].hp) - want_a) <= 1.0, [ha[0].hp if not ha.is_empty() else -1, want_a])
 	_check("minion_a_no_defiance", int(XTianqiHorsemen.mark_of(lg, top).defiance) == 3)
@@ -425,7 +426,7 @@ func _plague_minions() -> void:
 	var lb := XTianqiHorsemen.perform(lg, adds[1], XTianqiHorsemen._minion_pick("B")[0], null)
 	var hb := lb.filter(func(l): return l.type == "hit")
 	var t0: XActor = hb[0].target if not hb.is_empty() else lg.actors[0]
-	var raw_b := XTianqiHorsemen.hit_value(adds[1].mat, t0.mdf, adds[1].mat * float(mt.B.coef) * calib_p, float(XTianqiCombat.taken_parts(t0, lg.state).mult))
+	var raw_b := XTianqiHorsemen.hit_value(adds[1].mat, t0.mdf, adds[1].mat * float(mt.B.coef) * calib_p, float(XTianqiCombat.taken_parts(t0, lg.state).mult), XTianqiResist.strike_rate(lg, adds[1], t0, true))
 	var want_b := floorf(raw_b * XTianqiHorsemen.strike_element_rate(t0, int(mt.B.element), lg.state))
 	_check("minion_b_all", hb.size() == lg.alive(lg.actors).size() and hb.size() >= 2, [hb.size(), lg.alive(lg.actors).size()])
 	_check("minion_b_magical", bool(hb[0].skill.magical) and absf(float(hb[0].hp) - want_b) <= 1.0, [hb[0].hp, want_b])
@@ -564,7 +565,8 @@ func _review_fixes() -> void:
 		var logs := XTianqiHorsemen._famine_perform(lg, f, kn, sk, t)
 		var hits := logs.filter(func(l): return l.type == "hit" and is_same(l.target, t))
 		var hp: float = hits[0].hp if not hits.is_empty() else -1.0
-		var want := plain * XTianqiHorsemen.hit_value(kn.mat, roundf(mdf0 * keep), base, 1.0) / maxf(1.0, XTianqiHorsemen.hit_value(kn.mat, mdf0, base, 1.0))
+		var k_base := XTianqiResist.base_of(XTianqiResist.current_floor(lg))  # T889：减双防之后按新的抗性过公式，找平数前后一样约掉
+		var want := plain * XTianqiResist.pass_rate(roundf(mdf0 * keep), k_base) / XTianqiResist.pass_rate(mdf0, k_base)
 		if on:
 			_check("review1_bankrupt_hits_mdf_" + tag, hp > plain and absf(hp - want) <= maxf(2.0, want * 0.01), [hp, plain, want, mdf0])
 		else:
@@ -731,7 +733,7 @@ func _elements() -> void:
 	XTianqiHorsemen.SKILL_ELEMENTS = false
 	var sk_off: Dictionary = XTianqiHorsemen._death_shadow_pick(lg_ds, XTianqiHorsemen.fight(lg_ds))[0]
 	var v_off := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)
-	var want_off := XTianqiHorsemen.hit_value(kn_ds.atk, t_ds.def, 100000.0, float(XTianqiCombat.taken_parts(t_ds, lg_ds.state).mult))
+	var want_off := XTianqiHorsemen.hit_value(kn_ds.atk, t_ds.def, 100000.0, float(XTianqiCombat.taken_parts(t_ds, lg_ds.state).mult), XTianqiResist.strike_rate(lg_ds, kn_ds, t_ds, bool(sk_dsh.get("magical", false))))
 	_check("elem_switch_off_rollback", int(sk_off.damage.elementId) == 0
 		and XTianqiHorsemen.elem_calib_pct(XTianqiHorsemen.fight(lg_ds)) == 100
 		and XTianqiHorsemen.strike_element_rate(t_ds, 9, lg_ds.state) == 1.0

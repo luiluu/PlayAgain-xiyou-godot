@@ -83,6 +83,10 @@ static func raw(a, t, rec: Dictionary):
 		var value := XMira.formula(a, t, rec)
 		var physical := XDamage.defense_rate(a.atk, t.def)
 		var magical := XDamage.defense_rate(a.mat, t.mdf)
+		if XTianqiResist.on():  # T889：启封通过率只看抗性
+			var r := XTianqiResist.rates(t, 1.0, 1.0, XTianqiResist.base_of(XTianqiResist.current_floor()))
+			physical = r[0]
+			magical = r[1]
 		return value * (magical if id in [10142, 10143, 10149] else (physical + magical) / 2.0 if id in [10146, 10147, 10151] else physical)
 	if id >= 10122 and id <= 10126 and str(rec.get("damage", {}).get("formulaProgram", {}).get("module", "")) == "raven":
 		return XRaven.formula(a, t, rec)

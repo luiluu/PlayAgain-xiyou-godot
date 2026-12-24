@@ -572,6 +572,10 @@ func _modify(kind: String, name: String, list: Array) -> void:
 			continue  # 天启篇：卡里按目标生命比例扣血的招对首领无效（曹操枭雄霸气、希格雯心意注射）
 		var base: float = t.mhp if kind == "HP" else (t.mmp if kind == "MP" else t.max_tp())
 		var v := js_parse_int(base * change * 0.01 if percent else change)
+		if kind == "HP" and v < 0.0 and not percent and not is_same(t, user):  # T889（D511）：动作序列里写死扣多少血的过一次抗性（按生命比例的不过）
+			var pass_mult := XTianqiResist.mech_rate(logic, user, t, "seq:%d" % int(skill.get("id", 0)))
+			if pass_mult != 1.0:
+				v = -maxf(1.0, floorf(-v * pass_mult))
 		if logic.end_turn_audit and percent and kind == "HP" and t is XEnemy and v != 0.0:
 			XTianqiHpAudit.note_target_dep_of(logic, t, "seq_hp_pct")
 		_gains.append([t, kind, logic.sequence_gain(t, kind, v, user, _resources if kind in ["HP", "MP"] else null)])
