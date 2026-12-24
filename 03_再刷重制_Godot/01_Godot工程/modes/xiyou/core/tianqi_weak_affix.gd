@@ -388,7 +388,7 @@ static func note_hit(logic, u, skill, t, r) -> void:
 		return
 	if u.is_actor() == t.is_actor() or _skill_key(skill) != str(f.skill):
 		return
-	f.hits.append({"user": u, "target": t, "hp": float(r.get("hp", 0.0))})
+	f.hits.append({"user": u, "target": t, "hp": float(r.get("hp", 0.0)), "added": r.get("added", [])})  # added：这一段新挂上的状态（T882）
 
 
 ## 这一根里直接有效命中过 t 的次数（多段算多次；专属自己决定「只算一次」）

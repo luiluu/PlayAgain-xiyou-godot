@@ -25,7 +25,6 @@ const KEYS := {6: "w6", 19: "w19", 30: "w30", 55: "w55", 66: "w66", 90: "w90", 9
 const FORM := "b2a"  # _tq_weak 里记是谁的形态
 
 static var _installed := false
-static var _arcing := false  # 正在打娜莎传出去的电：不判麻痹
 
 
 static func install() -> void:
@@ -169,9 +168,12 @@ static func out_mult(item: Dictionary, b) -> float:
 	return 1.0
 
 
-## 传出去的电不判麻痹：被动的附加状态、雷电的元素效果都不掷
-static func arcing() -> bool:
-	return _arcing
+## 这一段是不是娜莎传出去的电：不判麻痹（被动的附加状态、雷电的元素效果都不掷）。只认招式拷贝上的记号，传电途中别人还手的照常
+static func is_arc(skill) -> bool:
+	if not (skill is Dictionary):
+		return false
+	var sh = skill.get(XTianqiWeakAffix.SHAPE)
+	return sh is Dictionary and bool(sh.get("arc", false))
 
 
 # ---- w6 吕布「辕门斩」 ----
@@ -215,7 +217,8 @@ class Lvbu:
 const ACT_NAMES := ["火", "冰", "电"]
 
 
-## execute 的变招那一步：安东尼的三魔术按幕次出。{}＝不管，照原来掷。forcing：强制行动带出的那一遍照上一幕
+## execute 的变招那一步：安东尼的三魔术按幕次出。{}＝不管，照原来掷。forcing：强制行动带出的那一遍照上一幕。
+## 这里只定这一招出哪一幕；翻幕、记陨星在 Andongni.root_skill（过了封印、付费才算放出来）
 static func trick(logic, u, skill: Dictionary, forcing: bool) -> Dictionary:
 	if not wears(logic, u, "w19") or not listed("w19", "fire", _id(skill)):
 		return {}
@@ -225,15 +228,21 @@ static func trick(logic, u, skill: Dictionary, forcing: bool) -> Dictionary:
 	var s := XTianqiWeakAffix.stock(logic, u, "w19")
 	var act := int(s.get("last", 0)) if forcing else int(s.get("act", 0))
 	f.w19 = act
-	if not forcing:
-		s.last = act
-		s.act = (act + 1) % ACT_NAMES.size()
-		if act == ACT_NAMES.size() - 1:
-			s.finale = true  # 三幕演完；只留 1 份
+	f.w19_turn = not forcing
 	return skill if act == 0 else XTianqiWeakAffix.skill_view(XDB.rec("Skills", int((p("w19", "others") as Array)[act - 1])), u)
 
 
 class Andongni:
+	func root_skill(logic, f: Dictionary, _skill) -> void:
+		if not bool(f.get("w19_turn", false)):
+			return
+		f.w19_turn = false
+		var s := XTianqiWeakAffix.stock(logic, f.user, "w19")
+		s.last = int(f.w19)
+		s.act = (int(f.w19) + 1) % XTianqiWeakB2A.ACT_NAMES.size()
+		if int(f.w19) == XTianqiWeakB2A.ACT_NAMES.size() - 1:
+			s.finale = true  # 三幕演完；只留 1 份
+
 	func reshape(logic, f: Dictionary, u, skill: Dictionary, targets: Array) -> Dictionary:
 		if not XTianqiWeakB2A.wears(logic, u, "w19"):
 			return {}
@@ -259,7 +268,7 @@ class Andongni:
 		var sid := int((XTianqiWeakB2A.p("w19", "states") as Array)[int(f.w19)])
 		var seen := []
 		for h in f.get("hits", []):
-			if not seen.has(h.target):
+			if not seen.has(h.target) and h.added.has(sid):  # 这一次真挂上的才续；原来就有、这次没挂上的不动
 				seen.append(h.target)
 				XTianqiWeakAffix.extend_state(logic, h.target, sid, XTianqiWeakB2A.pi("w19", "more"))
 		return []
@@ -403,7 +412,7 @@ static func numb(b) -> bool:
 
 ## 传出去的一段：不带「神雷落九天」、不带原招附带的公共事件；雷法天下第一的加成照吃
 static func arc_cast(a, mpct: int) -> Dictionary:
-	var c := _copy(XTianqiWeakAffix.skill_view(XDB.rec("Skills", pi("w66", "ball")), a), "w66", {"stats": {"mat": mpct / 100.0}, "drop_need": p("w66", "drop_need")})
+	var c := _copy(XTianqiWeakAffix.skill_view(XDB.rec("Skills", pi("w66", "ball")), a), "w66", {"stats": {"mat": mpct / 100.0}, "drop_need": p("w66", "drop_need"), "arc": true})
 	c.effects = []
 	if c.get("yepSeq") is Dictionary:
 		c.yepSeq = (c.yepSeq as Dictionary).duplicate()
@@ -412,10 +421,7 @@ static func arc_cast(a, mpct: int) -> Dictionary:
 
 
 static func _arc(logic, a, mpct: int, targets: Array) -> Array:
-	_arcing = true
-	var out := XTianqiWeakB1B._derive(logic, a, arc_cast(a, mpct), targets)
-	_arcing = false
-	return out
+	return XTianqiWeakB1B._derive(logic, a, arc_cast(a, mpct), targets)
 
 
 class Nasha:
@@ -435,9 +441,12 @@ class Nasha:
 		var list: Array = (others.filter(XTianqiWeakB2A.numb) + others.filter(func(e): return not XTianqiWeakB2A.numb(e))).slice(0, XTianqiWeakB2A.pi("w66", "arcs"))
 		if list.is_empty():
 			return []
-		var back: bool = list.any(XTianqiWeakB2A.numb)
+		var numbed := list.filter(XTianqiWeakB2A.numb)
 		var logs := [XTianqiWeakB2A._say("连环电：电流窜向 %s" % "、".join(list.map(XTianqiWeakB2A._name)))]
 		logs.append_array(XTianqiWeakB2A._arc(logic, a, XTianqiWeakB2A.pi("w66", "arc_mpct"), list))
+		# 麻痹的那名真挨上了才弹：躲开的不算
+		var back := logs.any(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a) and numbed.any(func(e): return is_same(e, l.get("target"))) \
+			and not bool(l.get("missed", false)) and not bool(l.get("evaded", false)) and not bool(l.get("reflected", false)))
 		if back and a.is_alive() and XTianqiWeakAffix.legal(logic, f.w66):
 			logs.append(XTianqiWeakB2A._say("连环电：借麻痹之躯弹回 %s" % XTianqiWeakB2A._name(f.w66)))
 			logs.append_array(XTianqiWeakB2A._arc(logic, a, XTianqiWeakB2A.pi("w66", "back_mpct"), [f.w66]))

@@ -249,12 +249,43 @@ func _w19() -> void:
 	_check("w19_recast_turns", int(e[0].state_turns.get(26, 0)) == base[26] + 1, e[0].state_turns)
 	lg.recast = false
 	a.equips[1] = null
+	# 被封印（天逆鉾）、付不起额外费用被跳过：招没放出来，幕次不翻，第三幕也不白得陨星（小A P2-1）
+	var s := _stock(lg, a, "w19")
+	s.act = 2
+	s.last = 1
+	s.finale = false
+	lg._state_add(a, XToji.SEAL)
+	l = _act(lg, a, 6929, e[0])
+	_check("w19_sealed_no_turn", _rows(l, a).is_empty() and not a.state_ids.has(XToji.SEAL) and _badge(lg, a) == "下一幕 电" and int(s.last) == 1, [_rows(l, a).size(), a.state_ids, _badge(lg, a), s])
+	s.act = 2
+	s.last = 1
+	s.finale = false
+	XTianqiWeakAffix.test_entries["w19"].extra_cost = {"skills": [4847], "kind": "hp", "pct": 50, "replace_mp": false, "fallback": "block"}
+	a.hp = 1.0
+	l = _act(lg, a, 6929, e[0])
+	_check("w19_skipped_no_turn", _texts(l).contains(XTianqiWeakAffix.SKIP_TEXT) and _rows(l, a).is_empty() and _badge(lg, a) == "下一幕 电" and int(s.last) == 1, [_texts(l), _badge(lg, a), s])
+	XTianqiWeakAffix.test_entries["w19"].erase("extra_cost")
+	a.hp = a.mhp
+	s.act = 2
+	s.finale = false
+	l = _act(lg, a, 6929, e[0])
+	_check("w19_after_seal", _rows(l, a, 4847).size() == 3 and _badge(lg, a) == "下一幕 火 陨星+1", _badge(lg, a))
+	# 这一次没挂上：身上原有的不续（小A P3-2）
+	s.finale = false
+	e[0].state_turns[21] = 5
+	if not e[0].state_ids.has(21):
+		lg._state_add(e[0], 21)
+		e[0].state_turns[21] = 5
+	lg.resist = 21
+	_act(lg, a, 6929, e[0])
+	_check("w19_resisted_not_longer", int(e[0].state_turns.get(21, 0)) == 5, e[0].state_turns)
+	lg.resist = 0
 	# 使多打（4848）：合计不变，条件照旧
 	_stock(lg, a, "w19").act = 1
 	_learn2(a, [4848])
 	r = _rows(_act(lg, a, 6929, e[0]), a, 4846)
 	_check("w19_4848_total", r.size() == 9 and roundi(_coef(a, r[0], "mat") * 100) == 87, [r.size(), _coef(a, r[0], "mat")])
-	# 专业魔术师（6925）：不变招，整条不生效
+	# 三咒凝魄（6925）：不变招，整条不生效
 	_learn2(a, [6925])
 	_check("w19_6925_off", not B.wears(lg, a, "w19") and _badge(lg, a) == "")
 	# 6930（带三咒凝魄）：强制再放一次不往下翻
@@ -431,6 +462,19 @@ func _w66() -> void:
 	_check("w66_numb_on", B.numb(e[2]))
 	r = _rows(_act(lg, a, 4508, e[1]), a, 4508)
 	_check("w66_back", _idx(lg, r) == [1, 1, 1, 2, 0, 1] and absf(_coef(a, r[5], "mat") - 0.6 * w) < 0.01, [_idx(lg, r), r.map(func(x): return _coef(a, x, "mat"))])
+	# 麻痹的那名躲开了传电：不弹（小A P2-2①）；躲的是没麻痹的，照弹
+	lg.dodger = e[2]
+	_check("w66_back_needs_hit", _idx(lg, _rows(_act(lg, a, 4508, e[1]), a, 4508)) == [1, 1, 1, 0], _idx(lg, _rows(_act(lg, a, 4508, e[1]), a, 4508)))
+	lg.dodger = e[0]
+	_check("w66_back_other_dodged", _idx(lg, _rows(_act(lg, a, 4508, e[1]), a, 4508)) == [1, 1, 1, 2, 1])
+	lg.dodger = null
+	# 传电途中敌人还手：还手那一下的元素效果照记（小A P2-2②）
+	var hit_back := XDB.rec("Skills", 4508).duplicate()
+	hit_back.scope = 1
+	lg.answer = {"u": e[0], "skill": hit_back, "target": a}
+	_act(lg, a, 4508, e[1])
+	a.hp = a.mhp
+	_check("w66_answer_counted", lg.answer_segs.size() == 2 and lg.answer_segs[1] == lg.answer_segs[0] + 1, lg.answer_segs)
 	# 只有主目标麻痹：不弹
 	lg._state_remove(e[2], 10852)
 	lg._state_add(e[1], 10852)
@@ -443,14 +487,13 @@ func _w66() -> void:
 	# 传电不判附加状态、不判雷属性麻痹；电球本身照判
 	_learn2(a, [4536])
 	var rolls := {"arc": 0, "ball": 0}
+	var arc := B.arc_cast(a, 150)
 	for i in 30:
-		B._arcing = true
 		var n0: int = lg.random.count if "count" in lg.random else 0
-		lg._push_rows(a, e[0], 1.0)
-		B._arcing = false
+		lg._push_states(a, arc, e[0], 1.0)
 		rolls.arc += (1 if B.numb(e[0]) else 0) + ((lg.random.count if "count" in lg.random else 0) - n0)
 	for i in 80:
-		lg._push_rows(a, e[2], 1.0)
+		lg._push_states(a, XDB.rec("Skills", 4508), e[2], 1.0)
 	rolls.ball = 1 if B.numb(e[2]) else 0
 	_check("w66_arc_no_push", rolls.arc == 0 and rolls.ball == 1, rolls)
 	for x in e:

@@ -4111,7 +4111,7 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 		return
 	if void_attack:
 		XAlienBattle.push_action(u, {})  # 原版照挂时归墟的 addState 包装也不拦（参照 void.1580.apply）：垫一层不是攻击的行动帧
-	_push_rows(u, t, sign)
+	_push_rows(u, t, sign, XTianqiWeakB2A.is_arc(skill))
 	if void_attack:
 		XAlienBattle.pop_action()
 
@@ -4119,11 +4119,11 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 ## 已带着的状态不重挂（dsPassiveSkill 第 2048 行）。所以 <State Can Added Floor>、<Max State Floor: 0> 的隐月 1323～1327、2521 原版也叠不上层（CP_StateFloor 的层数只在
 ## addState 里涨，已带着的状态 isStateAddable 为假；实测恒 1 层）；说明「可无限叠加」与原版代码不符。
 ## O-178（rules10，Kyo 11-04「说明与代码不符一律按说明走」）：XBattler.FLOOR_YINYUE 开时，隐月已带着就再叠一层（不限层，每层同单层效果）；关回原版。
-func _push_rows(u: XBattler, t: XBattler, sign: float) -> void:
+func _push_rows(u: XBattler, t: XBattler, sign: float, arc := false) -> void:
 	var cache: Dictionary = u.passive_cache()
 	# 新源 v0.62.02：负值（治疗）时 recPushStates 只给行动者的友方（target.isActor()===subject.isActor()）；打到吸收属性回血的敌人不挂，也不掷
 	var rows: Array = cache.get("pushStates", []) if sign > 0.0 else (cache.get("recPushStates", []) if (t is XActor) == (u is XActor) else [])
-	if XTianqiWeakB2A.arcing():
+	if arc:
 		rows = []  # 天启篇弱者专属词条 娜莎「连环电」（T882）：传出去的电不再判附加状态
 	for row in rows:
 		if _float("push_state") * 100.0 < float(row.probability):
