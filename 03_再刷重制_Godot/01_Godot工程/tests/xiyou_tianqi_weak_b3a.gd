@@ -523,6 +523,8 @@ func _skips() -> void:
 			_st(lg, a, "w83").bone = 2
 		elif r[0] == 26:
 			_st(lg, a, "w26").left = 2
+		if r[0] == 72:
+			lg.actors[0].add_state(969)  # 身上本来就有转化：被跳过的仪式也不能把他认成替身
 		_act_with(lg, a, STUN, r[2], lg.actors[0] if r[0] == 72 else e)
 		match int(r[0]):
 			15: _check("skip_w15", XTianqiWeakAffix.guiders_of(lg, e).is_empty())

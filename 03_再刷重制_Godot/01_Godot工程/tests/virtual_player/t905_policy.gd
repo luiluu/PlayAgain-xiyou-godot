@@ -93,7 +93,7 @@ static func dress(a, on: bool, _scene := "") -> void:
 
 ## --set=w60.pct=50：试系数，只改本进程内存里的表
 static func apply_set(arg: String) -> void:
-	for one in arg.split(",", false):
+	for one in arg.replace("+", ",").split(",", false):
 		var kv := one.split("=")
 		var p := kv[0].split(".")
 		XTianqiWeakAffix.data().entries[p[0]].b3a[p[1]] = int(kv[1])
