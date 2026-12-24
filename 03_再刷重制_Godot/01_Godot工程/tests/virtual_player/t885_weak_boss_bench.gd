@@ -8,6 +8,7 @@ var only: Array = [5, 25, 33, 65, 69, 74, 105]
 var bench_seeds: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 var bench_floors: Array = [28]
 var _on := false
+var pol_arg := ""  # --pol=：两边都用这种打法
 var trace := false
 
 
@@ -18,7 +19,6 @@ class BenchLogic extends VPLogic:
 	var st := {"casts": {}, "turn": -1}
 	var team_dmg := 0.0
 	var trace := false
-var pol_arg := ""  # --pol=：两边都用这种打法
 	var acted := []
 	var boss_seen := false
 	var order_rows := []  # 每回合首领第一次出手时：[已经出过手的角色数, 场上活着的角色数]
