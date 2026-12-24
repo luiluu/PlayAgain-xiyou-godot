@@ -7,6 +7,7 @@ const T := preload("res://tests/xiyou_tianqi_skill_text.gd")
 var out_dir := ""
 var sample_only := false
 var step4_shots := false
+var polish_shots := false
 
 
 func _ready() -> void:
@@ -17,6 +18,8 @@ func _ready() -> void:
 			sample_only = true
 		elif arg == "--step4":
 			step4_shots = true
+		elif arg == "--polish":
+			polish_shots = true
 	_run.call_deferred()
 
 
@@ -148,6 +151,37 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	T.switches(true)
+	if polish_shots:
+		XGojo.unlock_override = 1
+		for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
+			XUiSkin.touch_override = v[3]
+			await _win(v[1], v[2])
+			var pairs := [
+				[18, 195, "195"],
+				[93, 7116, "7116"],
+				[93, 7128, "7128"],
+				[108, 5705, "5705"],
+				[1, 4753, "4753"],
+				[180, 10641, "10641"],
+				[1, 5496, "5496"],
+				[177, 10336, "10336"],
+			]
+			for pr in pairs:
+				var aid := int(pr[0])
+				var sid := int(pr[1])
+				var tag_s := str(pr[2])
+				var sp := T.state(30, [aid])
+				sp.orb_seed = 893001
+				sp.actor_max_level = 80
+				var ac := sp.actor(aid)
+				ac.change_level_mv(80)
+				ac.mastery_group.clear()
+				ac.learn_skill(sid)
+				XSkillMastery._write(ac, sid, 0, 0.0)
+				await _skill("%s_p_%s" % [v[0], tag_s], sp, aid, sid)
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
 	if step4_shots:
 		for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
 			XUiSkin.touch_override = v[3]

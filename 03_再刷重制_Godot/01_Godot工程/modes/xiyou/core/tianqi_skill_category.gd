@@ -945,35 +945,81 @@ static func _norm_mult_and_ratio(s: String) -> String:
 	return t
 
 
-## 汉字与数字之间补半角空格（不破坏全角对齐空格　，不拆 ×数字 与 +数字%）
-static func _space_cjk_num(s: String) -> String:
+## 资源名统一（规则四）：最大生命、最大魔法、TP；去掉生命上限/魔法上限/最大MP/MP不足/蓝量/点TP
+static func _norm_resources(s: String) -> String:
 	var t := s
+	t = t.replace("最大生命值", "最大生命").replace("生命最大值", "最大生命").replace("生命上限", "最大生命")
+	t = t.replace("最大魔法值", "最大魔法").replace("魔法最大值", "最大魔法").replace("魔法上限", "最大魔法").replace("蓝量上限", "最大魔法")
+	t = _prx("最大\\s*MP").sub(t, "最大魔法", true)
+	t = _prx("MP\\s*不足").sub(t, "魔法不足", true)
+	t = t.replace("蓝量", "魔法").replace("耗光", "耗尽")
+	t = _prx("(\\d+(?:\\.\\d+)?)\\s*点\\s*(TP|MP|HP)").sub(t, "$1 $2", true)
+	return t
+
+
+## 汉字与数字、±、% 之间补半角空格（规则五；不破坏全角对齐空格　，不拆 ×数字 与 +数字%）
+static func _space_cjk_num(s: String) -> String:
+	var t := _norm_resources(s)
 	t = _prx("(\\d+(?:\\.\\d+)?)(MP|TP|HP)\\b").sub(t, "$1 $2", true)
 	t = _prx("([\\x{4e00}-\\x{9fff}])(\\d)").sub(t, "$1 $2", true)
 	t = _prx("(\\d%?)([\\x{4e00}-\\x{9fff}])").sub(t, "$1 $2", true)
+	t = _prx("([\\x{4e00}-\\x{9fff}])±\\s*").sub(t, "$1 ±", true)
+	t = _prx("([^\\s（(])±\\s*").sub(t, "$1 ±", true)
+	t = _prx("±\\s+(\\d)").sub(t, "±$1", true)
 	t = _prx(" {2,}").sub(t, " ", true)
 	return t
 
 
+## 把公式里每一项的倍率（×a／b／c）或占比（a%）按段数 div 均分（把「N 段合计」转为「每段」）
+static func _scale_formula_div(expr: String, div: int) -> String:
+	if div <= 1:
+		return expr
+	var fd := float(div)
+	var re_x := _prx("×\\s*(\\d+(?:\\.\\d+)?(?:[／/]\\d+(?:\\.\\d+)?)*)")
+	var out := ""
+	var pos := 0
+	for m in re_x.search_all(expr):
+		out += expr.substr(pos, m.get_start() - pos)
+		var segs := m.get_string(1).replace("/", "／").split("／", false)
+		var scaled := []
+		for sg in segs:
+			scaled.append(_fmt_num2(float(sg) / fd))
+		out += "×" + "／".join(PackedStringArray(scaled))
+		pos = m.get_end()
+	var t := out + expr.substr(pos) if pos > 0 else expr
+	var re_p := _prx("(?<!±)(\\d+(?:\\.\\d+)?)%")
+	var out2 := ""
+	var pos2 := 0
+	for m2 in re_p.search_all(t):
+		out2 += t.substr(pos2, m2.get_start() - pos2)
+		out2 += _fmt_num2(float(m2.get_string(1)) / fd) + "%"
+		pos2 = m2.get_end()
+	return out2 + t.substr(pos2) if pos2 > 0 else t
+
+
 ## 消耗／冷却短项排版：数字与单位间留半角空格（100TP → 100 TP、最大魔法10% → 最大魔法 10%、3回合 → 3 回合）
 static func _fmt_cost_part(s: String) -> String:
-	return _space_cjk_num(_norm_mult_and_ratio(s.strip_edges()))
+	var t := s.strip_edges()
+	var m_cn_cd := _prx("^([一二两三四五六七八九十])\\s*回合$").search(t)
+	if m_cn_cd != null:
+		t = "%d 回合" % _cn_to_int(m_cn_cd.get_string(1))
+	return _space_cjk_num(_norm_mult_and_ratio(t))
 
 
-## 伤害／治疗公式清洗：去标签已写过的范围／元素／按防结算废话，属性名统一简称，倍率统一 ×小数，占比去 × 留 %
+## 伤害／治疗公式核心词清洗（保留基础表达式清洗，供伤害与治疗/复活共用）
 static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> String:
 	var t := raw.strip_edges()
 	t = _prx("^(?:基础)?(?:伤害|治疗|回复|复活)(?:公式)?[：:]\\s*").sub(t, "")
 	# 去掉标签行已有的目标范围重复词
 	if not cat_tag.is_empty():
-		t = _prx("^(?:对)?(?:每个敌人|敌方全体|全体敌人|所有敌人|敌方单体|单个敌人|一名敌人|目标|每人)\\s*").sub(t, "")
+		t = _prx("^(?:对)?(?:每个敌人|敌方全体|全体敌人|所有敌人|敌方单体|单个敌人|一名敌人|目标|每人|每个目标)\\s*").sub(t, "")
 		t = _prx("(?<=^每段)\\s*(?:对)?(?:每个敌人|敌方全体|全体敌人|一名敌人)\\s*").sub(t, " ")
 		t = _prx("^[对向](?:自身|自己|我方全体|全体队友|队友)\\s*").sub(t, "")
-		t = _prx("^(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|奥术)[，,、]\\s*").sub(t, "")
+		t = _prx("^(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|奥术|空间|星象|混沌|虚空)[，,、]\\s*").sub(t, "")
 	# 去掉「按物防结算／按魔防减伤／对物防」及括号里重复的纯元素标注
 	t = _prx("[，,；;]?\\s*(?:按[物魔]防(?:结算|减伤)|对[物魔]防)").sub(t, "", true)
-	t = _prx("（(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|光|暗|奥术)[，,、]?\\s*）").sub(t, "", true)
-	t = _prx("（(?:火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|光|暗|奥术)[，,]\\s*([^）]+)）").sub(t, "（$1）", true)
+	t = _prx("（(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|火|冰|雷|光|暗|奥术)[，,、]?\\s*）").sub(t, "", true)
+	t = _prx("（(?:火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|火|冰|雷|光|暗|奥术)[，,]\\s*([^）]+)）").sub(t, "（$1）", true)
 	t = t.replace("（）", "").replace("()", "")
 	# 若公式括号里带「N段合计×M」提取段数到 hit_ctx
 	var m_seg := _prx("([二两三四五六七八九十\\d]+)\\s*段合计").search(t)
@@ -984,8 +1030,9 @@ static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> Str
 	# 属性名统一简称
 	t = t.replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
 	t = t.replace("物理防御", "物防").replace("魔法防御", "魔防")
-	t = t.replace("最大生命值", "生命上限").replace("最大魔法值", "魔法上限").replace("生命最大值", "生命上限").replace("魔法最大值", "魔法上限")
+	t = _norm_resources(t)
 	t = t.replace("攻击力", "物攻")
+	t = _prx("(?<![物魔双])攻击\\s*×").sub(t, "物攻 ×", true)
 	# 「物攻、魔攻各×4.8」展开为「物攻 ×4.8 ＋ 魔攻 ×4.8」
 	var m_each := _prx("([\\x{4e00}-\\x{9fff}]+(?:、[\\x{4e00}-\\x{9fff}]+)+)各\\s*×\\s*(\\d+(?:\\.\\d+)?%?)").search(t)
 	if m_each != null:
@@ -1003,6 +1050,219 @@ static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> Str
 	return t.strip_edges()
 
 
+## 规则一：清洗单条伤害公式片段，返回 {text, hits, has_hits, var_str}，剥出的附加说明追加进 out_attach
+static func _clean_one_damage_expr(raw: String, cat_tag: Dictionary, out_attach: Array) -> Dictionary:
+	var t := raw.strip_edges()
+	var var_str := ""
+	var hits := 0
+	var is_total_form := false
+	# 1. 提取浮动并移到行尾
+	var m_var := _prx("[，,；;·\\s]*[（(]?浮动\\s*±\\s*(\\d+(?:\\.\\d+)?%)[）)]?").search(t)
+	if m_var != null:
+		var_str = m_var.get_string(1)
+		t = (t.left(m_var.get_start()) + t.substr(m_var.get_end())).strip_edges()
+	# 1.5 按顶层句号「。」拆分（如 10314/10315「物攻 ×2。60 级起装备止戈环时分两段」→ 句号后移附加行）
+	var dot_pos := t.find("。")
+	if dot_pos > 0:
+		var after_dot := t.substr(dot_pos + 1).strip_edges()
+		if after_dot != "":
+			out_attach.append(after_dot)
+		t = t.left(dot_pos).strip_edges()
+	# 2. 提取所有括号里的段数/合计/附加条件（彻底清理伤害行中的括号）
+	var re_par := _prx("[（(]([^（）()]+)[）)]")
+	for _guard in 8:
+		var mp := re_par.search(t)
+		if mp == null:
+			break
+		var inside := mp.get_string(1).strip_edges()
+		# 判断是不是数学乘法括号，如 (物攻 ×1 ＋ 物防 ×0.1) ×0.9
+		var after_str := t.substr(mp.get_end()).strip_edges()
+		if after_str.begins_with("×") or after_str.begins_with("÷"):
+			# 展开乘法分配率：(A ×a ＋ B ×b) ×k → A ×(a*k) ＋ B ×(b*k)
+			var m_mul := _prx("^×\\s*(\\d+(?:\\.\\d+)?)").search(after_str)
+			if m_mul != null:
+				var factor := float(m_mul.get_string(1))
+				var scaled := _scale_formula_mul(inside, factor)
+				t = (t.left(mp.get_start()) + scaled + after_str.substr(m_mul.get_end())).strip_edges()
+				continue
+			break
+		# 提取括号里的段数信息
+		var m_ph := _prx("(?:共|基础)?\\s*([一二两三四五六七八九十\\d]+)\\s*段").search(inside)
+		if m_ph != null:
+			var hn := _cn_to_int(m_ph.get_string(1))
+			if hn >= 2 and hits <= 1:
+				hits = hn
+		# 剥掉括号里纯段数/合计/元素部分，剩下的条件进附加行
+		var rest_notes := []
+		for sub in _split_top_level(inside.replace("；", "，"), "，"):
+			var ss := str(sub).strip_edges()
+			if ss == "":
+				continue
+			if _prx("^(?:(?:共|基础)?[一二两三四五六七八九十\\d]+\\s*段(?:合计)?(?:\\s*[×x]?\\s*[\\d.%]+)?|合计\\s*[×x]?\\s*[\\d.%]+|每个目标|屠苏属性|火|冰|雷|风|土|水|光|暗|火焰|寒冰|雷电|自然|神圣|黑暗|奥术|物理|魔法|按[物魔]防(?:结算|减伤))$").search(ss) != null:
+				continue
+			if ss == "满级":
+				continue
+			if ss == "1 级一半":
+				rest_notes.append("1 级伤害减半")
+			else:
+				rest_notes.append(ss)
+		for rn in rest_notes:
+			out_attach.append(rn)
+		t = (t.left(mp.get_start()) + t.substr(mp.get_end())).strip_edges()
+	# 3. 剥离句首「N段，每段...」「每道两段，每段...」「两段，合计...」「N段合计 ...」「主动施放打两段，每段...」「平时两段，合计...」
+	var m_h_each := _prx("^(?:主动施放打|平时|连刺)?([一二两三四五六七八九十\\d]+)\\s*段[，,、\\s]*每段\\s*(.+)$").search(t)
+	if m_h_each != null:
+		var hn := _cn_to_int(m_h_each.get_string(1))
+		if hn >= 2:
+			hits = hn
+		t = "每段 " + m_h_each.get_string(2).strip_edges()
+	var m_dao := _prx("^每道([一二两三四五六七八九十\\d]+)\\s*段[，,、\\s]*(.+)$").search(t)
+	if m_dao != null:
+		t = m_dao.get_string(2).strip_edges()
+	var m_h_tot := _prx("^(?:平时)?([一二两三四五六七八九十\\d]+)\\s*段[，,、\\s]*合计(?:造成)?\\s*(.+)$").search(t)
+	if m_h_tot != null:
+		var hn := _cn_to_int(m_h_tot.get_string(1))
+		if hn >= 2:
+			hits = hn
+			is_total_form = true
+		t = m_h_tot.get_string(2).strip_edges()
+	var m_h_bare := _prx("^([一二两三四五六七八九十\\d]+)\\s*段\\s+(.+)$").search(t)
+	if m_h_bare != null and not t.begins_with("每段"):
+		var hn := _cn_to_int(m_h_bare.get_string(1))
+		if hn >= 2:
+			hits = hn
+		t = "每段 " + m_h_bare.get_string(2).strip_edges()
+	# 4. 剥离句中/句尾逗号后「，N段合计...」「，打 N 段」「，连刺 N 段」「，两段」「，其余附加句」
+	var cparts := _split_top_level(t, "，")
+	if cparts.size() >= 2:
+		var kept := str(cparts[0]).strip_edges()
+		for i in range(1, cparts.size()):
+			var seg := str(cparts[i]).strip_edges()
+			if seg == "":
+				continue
+			var m_ctot := _prx("^([一二两三四五六七八九十\\d]+)\\s*段合计").search(seg)
+			if m_ctot != null:
+				var hn := _cn_to_int(m_ctot.get_string(1))
+				if hn >= 2 and hits <= 1:
+					hits = hn
+				continue
+			var m_chit := _prx("^(?:打|连刺)?\\s*([一二两三四五六七八九十\\d]+)\\s*段$").search(seg)
+			if m_chit != null:
+				var hn := _cn_to_int(m_chit.get_string(1))
+				if hn >= 2 and hits <= 1:
+					hits = hn
+				continue
+			if seg.begins_with("合计"):
+				continue
+			if seg.begins_with("每段"):
+				# 如「每层龙气打 1 段，每段物攻 ×1」：把前段条件移附加，保留每段公式
+				out_attach.append(kept)
+				kept = seg
+				continue
+			out_attach.append(seg)
+		t = kept
+	# 5. 去掉残余「合计造成」「造成...的伤害」「受到...的伤害」「承受...的伤害」「约 」「每次 」
+	t = _prx("^每段\\s*约\\s*").sub(t, "每段 ")
+	t = _prx("^(?:每段\\s*)?(?:造成|受到|承受)\\s*").sub(t, "每段 " if t.begins_with("每段") else "")
+	t = _prx("^(?:合计造成|合计)\\s*").sub(t, "")
+	t = _prx("\\s*的伤害$").sub(t, "")
+	t = _prx("^每次\\s+").sub(t, "")
+	t = _prx("^每段(?=[\\x{4e00}-\\x{9fff}])").sub(t, "每段 ")
+	# 6. 若原文是「N 段合计 <公式>」，均分为每段公式
+	if is_total_form and hits >= 2:
+		t = _scale_formula_div(t, hits)
+	t = _space_cjk_num(_norm_mult_and_ratio(t.strip_edges()))
+	return {"text": t, "hits": hits, "var_str": var_str}
+
+
+static func _scale_formula_mul(expr: String, factor: float) -> String:
+	var re_x := _prx("×\\s*(\\d+(?:\\.\\d+)?)")
+	var out := ""
+	var pos := 0
+	for m in re_x.search_all(expr):
+		out += expr.substr(pos, m.get_start() - pos)
+		out += "×" + _fmt_num2(float(m.get_string(1)) * factor)
+		pos = m.get_end()
+	var t := out + expr.substr(pos) if pos > 0 else expr
+	return t
+
+
+## 规则一总入口：把一条 formula 桶文本整理成标准伤害行列表（支持单段/多段/主目标与其余两行/浮动在行尾），附加说明写入 out_attach
+static func _format_damage_bucket(raw: String, cat_tag: Dictionary, hit_ctx: Dictionary, formula_label: String, out_rows: Array, out_attach: Array) -> void:
+	var base := clean_formula_text(raw, cat_tag, hit_ctx)
+	if base == "":
+		return
+	if formula_label != "伤害":
+		out_rows.append({"label": formula_label, "text": base, "color": XUiSkin.TEXT})
+		return
+	# 1. 按顶层「；」拆分：首段主公式，其余段若含「其余/其他敌人」作次行，否则全进附加行
+	var semi_parts := _split_top_level(base.replace(";", "；"), "；")
+	var main_raw := str(semi_parts[0]).strip_edges()
+	var rest_raw := ""
+	for i in range(1, semi_parts.size()):
+		var sp := str(semi_parts[i]).strip_edges()
+		if sp == "":
+			continue
+		if _prx("^(?:其余|其他)(?:每个)?(?:敌人|目标)").search(sp) != null:
+			rest_raw = sp
+		else:
+			out_attach.append(sp)
+	# 2. 检查主公式内部是否以逗号拼着「主目标...，其余/其他敌人...」
+	if rest_raw == "":
+		var m_split := _prx("^(.+?)[，,]\\s*((?:其余|其他)(?:每个)?(?:敌人|目标).+)$").search(main_raw)
+		if m_split != null:
+			main_raw = m_split.get_string(1).strip_edges()
+			rest_raw = m_split.get_string(2).strip_edges()
+	# 3. 处理「主目标」＋「其余」双行格式
+	if rest_raw != "" or main_raw.begins_with("主目标"):
+		var m_clean_in := _prx("^主目标\\s*").sub(main_raw, "").strip_edges()
+		var dm := _clean_one_damage_expr(m_clean_in, cat_tag, out_attach)
+		var mh := int(dm.hits)
+		if mh >= 2 and int(hit_ctx.get("hits", 0)) <= 1:
+			hit_ctx["hits"] = mh
+		var mtxt := str(dm.text)
+		var m_hits := mh if mh >= 2 else int(hit_ctx.get("hits", 0))
+		if m_hits >= 2:
+			if not mtxt.begins_with("每段 "):
+				mtxt = "每段 " + mtxt
+			mtxt += " · %d 段" % m_hits
+		else:
+			mtxt = _prx("^每段\\s+").sub(mtxt, "")
+		if str(dm.var_str) != "":
+			mtxt += " · 浮动 ±%s" % str(dm.var_str)
+		out_rows.append({"label": "伤害", "text": "主目标 " + mtxt, "color": XUiSkin.TEXT, "_norm_done": true, "_has_main_rest": true})
+		if rest_raw != "":
+			var r_in := _prx("^(?:其余|其他)(?:每个)?(?:敌人|目标)\\s*").sub(rest_raw, "").strip_edges()
+			var dr := _clean_one_damage_expr(r_in, cat_tag, out_attach)
+			var rtxt := str(dr.text)
+			var rh := int(dr.hits) if int(dr.hits) >= 2 else m_hits
+			# 其余若是「各吃 30%」「承受一半」等比例描述，不加每段/段数
+			if _prx("^(?:各吃|承受|为主目标)").search(rtxt) != null:
+				rtxt = _prx("^每段\\s+").sub(rtxt, "")
+			elif rh >= 2:
+				if not rtxt.begins_with("每段 "):
+					rtxt = "每段 " + rtxt
+				rtxt += " · %d 段" % rh
+			else:
+				rtxt = _prx("^每段\\s+").sub(rtxt, "")
+			if str(dr.var_str) != "":
+				rtxt += " · 浮动 ±%s" % str(dr.var_str)
+			out_rows.append({"label": "伤害", "text": "其余 " + rtxt, "color": XUiSkin.TEXT, "_norm_done": true, "_has_main_rest": true})
+		return
+	# 4. 普通单行伤害格式
+	var d := _clean_one_damage_expr(main_raw, cat_tag, out_attach)
+	var dh := int(d.hits)
+	if dh >= 2 and int(hit_ctx.get("hits", 0)) <= 1:
+		hit_ctx["hits"] = dh
+	out_rows.append({
+		"label": "伤害",
+		"text": str(d.text),
+		"color": XUiSkin.TEXT,
+		"_var_str": str(d.var_str),
+		"_own_hits": dh,
+	})
+
+
 ## 判断这一条效果行是否完全与标签行重复或为废话折算行，直接丢弃
 static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 	if t == "":
@@ -1011,10 +1271,12 @@ static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 		return true
 	if cat_tag.is_empty():
 		return false
-	# 纯元素／混合属性声明（标签行已经写了）
+	# 纯元素／混合属性声明、程序话／无用档位声明（标签行或系统已处理）
 	if _prx("^[寒冰火焰雷电风土水光暗神圣黑暗自然奥术物理魔法＋+/、\\s]+(?:混合)?(?:属性|伤害|攻击)$").search(t) != null:
 		return true
-	if _prx("^(?:全体|单体|随机|敌方全体|敌方单体|对敌方单体|对一名敌人|对敌方全体)(?:物理|魔法)?(?:攻击|伤害)$").search(t) != null:
+	if _prx("^(?:全体|单体|随机|敌方全体|敌方单体|对敌方单体|对一名敌人|对敌方全体|对所有敌人)(?:物理|魔法)?(?:攻击|伤害)$").search(t) != null:
+		return true
+	if _prx("^(?:(?:此技能|该技能)?(?:为|视为|算作)\\s*[\\d\\-～~]+\\s*级?技能|攻击对象[：:].*)$").search(t) != null:
 		return true
 	return false
 
@@ -1024,13 +1286,13 @@ static func _tidy_prose(raw: String) -> String:
 	var s := raw.strip_edges()
 	s = s.replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
 	s = s.replace("物理防御", "物防").replace("魔法防御", "魔防")
-	s = s.replace("最大生命值", "生命上限").replace("最大魔法值", "魔法上限")
+	s = _norm_resources(s)
 	s = s.replace("受到的伤害", "受伤害").replace("最终伤害", "伤害").replace("所有伤害", "伤害")
 	s = s.replace("下一次", "下次").replace("打倒", "击败").replace("打中", "命中").replace("被打", "受击")
 	s = s.replace("血量", "生命").replace("金币", "精魂").replace("攻击力", "物攻")
 	s = s.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
 	s = s.replace("（释魂刀时折算进伤害）", "（持释魂刀改为增伤）")
-	s = s.replace("打完", "施放后").replace("挨打", "受击").replace("放完耗光", "施放后耗尽").replace("放完", "施放后")
+	s = s.replace("打完", "施放后").replace("挨打", "受击").replace("放完耗尽", "施放后耗尽").replace("放完", "施放后")
 	s = s.replace("必定命中", "必中").replace("学了", "习得").replace("学会", "习得")
 	s = _prx("的(?:概率|几率)").sub(s, "概率", true)
 	s = _prx("(\\d+%)\\s*变成").sub(s, "$1 转为", true)
@@ -1039,8 +1301,9 @@ static func _tidy_prose(raw: String) -> String:
 	s = _prx("当敌人生命值低于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 <$1 伤害翻倍", true)
 	s = _prx("当敌人生命值高于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 >$1 伤害翻倍", true)
 	s = _prx("^(?:普攻有概率改为此技能|普通攻击变为)[：:]?\\s*.*$").sub(s, "普攻替换")
-	s = _prx("^对一名敌人造成\\s*(?:\\d+\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术)?伤害$").sub(s, "")
-	s = _prx("(?:该技能|此技能)?(?:视为|算作)\\s*([\\d\\-]+)\\s*级?技能?").sub(s, "视为 $1 级技能", true)
+	s = _prx("^对(?:一名敌人|所有敌人|全体敌人)造成\\s*(?:[一二两三四五六七八九十\\d]+\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术)?伤害$").sub(s, "")
+	s = _prx("^(?:此技能|该技能)?(?:为|视为|算作)\\s*[\\d\\-～~]+\\s*级?技能$").sub(s, "")
+	s = _prx("^(?:单体|全体)(?:物理|魔法)?伤害[（(]([^）)]+)[）)]$").sub(s, "$1")
 	s = _norm_mult_and_ratio(s)
 	s = _space_cjk_num(s)
 	return s.strip_edges()
@@ -1100,6 +1363,95 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 
 static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Dictionary, hit_ctx := {}) -> Array:
 	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
+	# 0.0 规则三：复合句自动拆行与通用精炼
+	var m_hit_add := _prx("^命中时附加「([^」]+)」(?:[（(](\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)[）)])?(?:[，,]\\s*(必定命中|必中))?(?:[，,]\\s*施放时消耗.*)?$").search(t)
+	if m_hit_add != null:
+		var h_nm := m_hit_add.get_string(1).strip_edges()
+		var h_pr := m_hit_add.get_string(2)
+		var h_res := [{"label": "附加", "text": (h_nm + "　" + h_pr if h_pr != "" and h_pr != "100%" else h_nm), "_kind": 1 if h_pr != "" else 0}]
+		if m_hit_add.get_string(3) != "":
+			h_res.append({"label": "附加", "text": "必中", "_kind": 2})
+		return h_res
+	var m_and_add := _prx("^(.+?)[，,]\\s*(?:并(?:附加|附带|获得|追放))(.+)$").search(t)
+	if m_and_add != null:
+		var a1 := _parse_attach_clause(m_and_add.get_string(1).strip_edges(), detail_rows, cat_tag, hit_ctx)
+		var rhs := m_and_add.get_string(2).strip_edges()
+		var a2 := _parse_attach_clause(("附加" + rhs if not rhs.begins_with("「") and not rhs.begins_with("追放") else rhs), detail_rows, cat_tag, hit_ctx)
+		a1.append_array(a2)
+		return a1
+	var m_all_dmg := _prx("^对(?:全体敌人|所有敌人|一名敌人)(?:各)?造成\\s*(?:([一二两三四五六七八九十\\d]+)\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|大地|风|土|水|奥术|无属性)?伤害(?:[，,]\\s*(.+)|[（(]([^）)]+)[）)])?$").search(t)
+	if m_all_dmg != null:
+		var hn_a := _cn_to_int(m_all_dmg.get_string(1))
+		if hn_a >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
+			hit_ctx["hits"] = hn_a
+		var tail_a := m_all_dmg.get_string(2).strip_edges()
+		if tail_a == "":
+			tail_a = m_all_dmg.get_string(3).strip_edges()
+		if tail_a == "":
+			return []
+		return _parse_attach_clause(tail_a, detail_rows, cat_tag, hit_ctx)
+	var m_seg_cond := _prx("^(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|大地|奥术)?(?:全体|单体)?([一二两三四五六七八九十\\d]+)\\s*段(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|大地|奥术|全体|单体|伤害)*[（(]([^）)]+)[）)]$").search(t)
+	if m_seg_cond != null:
+		var hn_c := _cn_to_int(m_seg_cond.get_string(1))
+		if hn_c >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
+			hit_ctx["hits"] = hn_c
+		var cond_c := _tidy_prose(m_seg_cond.get_string(2).strip_edges())
+		if cond_c.length() > 30:
+			cond_c = cond_c.replace("习得心法「持恒万刃」对应分支后为六段，合计伤害 +20%", "持恒万刃对应分支：6 段，伤害 +20%")
+			cond_c = cond_c.replace("随强者之心 I／II／III 依次增至六／八／十一段", "强者之心 I／II／III 增至 6／8／11 段")
+		return [{"label": "附加", "text": cond_c, "_kind": 2}]
+	var m_el_seg_tail := _prx("^(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|大地|奥术)(?:全体|单体)([一二两三四五六七八九十\\d]+)\\s*段[，,]\\s*(.+)$").search(t)
+	if m_el_seg_tail != null:
+		var hn_e := _cn_to_int(m_el_seg_tail.get_string(1))
+		if hn_e >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
+			hit_ctx["hits"] = hn_e
+		return _parse_attach_clause(m_el_seg_tail.get_string(2).strip_edges(), detail_rows, cat_tag, hit_ctx)
+	if _prx("^暴击率超过\\s*100%\\s*的部分每\\s*10%\\s*(?:伤害\\s*)?\\+3%").search(t) != null:
+		return [{"label": "附加", "text": "超 100% 暴击每 10% 增伤 +3%（上限 +30%）", "_kind": 2}]
+	if _prx("^幸运达到物攻一半\\s*\\+1\\s*段、等于物攻\\s*\\+2\\s*段").search(t) != null:
+		return [{"label": "附加", "text": "幸运达物攻半／全额 +1／2 段（多段半伤）", "_kind": 2}]
+	if t.contains("我徒弟呢") and t.contains("我不到啊"):
+		detail_rows.append({"text": "我不到啊：全属性 −500、暴击闪避 −25%（1 回合）", "color": XUiSkin.TEXT_2})
+		return [{"label": "附加", "text": "习得「我徒弟呢」附加「我不到啊」　1 回合", "_kind": 2}]
+	var m_boss_alt := _prx("^(.+?)[（(](首领改[为成][^）)]+)[）)]$").search(t)
+	if m_boss_alt != null and t.length() > 28:
+		var b_main := _parse_attach_clause(m_boss_alt.get_string(1).strip_edges(), detail_rows, cat_tag, hit_ctx)
+		var b_alt := _tidy_prose(m_boss_alt.get_string(2).strip_edges())
+		# 精简首领潮压长描述（保留全部规则：伤害 -20%、持续到下次行动结束，细则入完整说明）
+		if b_alt.contains("潮压") and b_alt.length() > 30:
+			detail_rows.append({"text": b_alt, "color": XUiSkin.TEXT_2})
+			b_alt = "首领改为「潮压」：伤害 −20%，到其下次行动结束"
+		b_main.append({"label": "附加", "text": b_alt, "_kind": 2})
+		return b_main
+	if t.begins_with("剑势：") and t.length() > 30:
+		detail_rows.append({"text": _tidy_prose(t), "color": XUiSkin.TEXT_2})
+		return [{"label": "附加", "text": "剑势：物攻贴近最大生命 13% 时增伤", "_kind": 2}]
+	var m_aura := _prx("^主派光环[（(]([^）)]+)[）)][：:]\\s*战斗开始时[^，,]+[，,]\\s*(.+)$").search(t)
+	if m_aura != null:
+		var eff_s := _tidy_prose(m_aura.get_string(2)).replace("，持续整场", "（整场）").replace("，持续 ", " ").replace("敌方全体", "全敌")
+		return [
+			{"label": "附加", "text": "主派光环（最高记忆为本门生效）", "_kind": 2},
+			{"label": "附加", "text": "开战 " + eff_s, "_kind": 2},
+		]
+	var m_tusu := _prx("^(?:代价\\s*)?屠苏(?:MP|魔法)不足时[，,]\\s*由持有者支付其最大(?:MP|魔法)\\s*(\\d+%)\\s*[；;]\\s*双方都不足时屠苏变回人形$").search(t)
+	if m_tusu != null:
+		return [
+			{"label": "代价", "text": "屠苏魔法不足由持有者付最大魔法 %s" % m_tusu.get_string(1), "_kind": 2},
+			{"label": "代价", "text": "双方均不足时屠苏恢复人形", "_kind": 2},
+		]
+	var m_each_st := _prx("^(?:每段\\s*)?(\\d+(?:\\.\\d+)?%)\\s*(?:概率|几率)(?:使目标|使敌人|令目标)?([\\x{4e00}-\\x{9fff}]{2,8})\\s*(\\d+(?:[~～\\-]\\d+)?)\\s*回合$").search(t)
+	if m_each_st != null:
+		return [{"label": "附加", "text": "%s　%s　%s 回合" % [m_each_st.get_string(2), m_each_st.get_string(1), m_each_st.get_string(3)], "_kind": 1}]
+	# 0.05 「随机 M 个敌人/次/道，各/每次[斩] K 段」（如 195、7116）：总段数 = M * K 写入 hit_ctx，绝不覆盖为目标数 M！
+	var m_rand_each := _prx("^(?:[^，,]{2,8}[，,]\\s*)?随机(?:对)?([一二两三四五六七八九十\\d]+)\\s*(?:个|名)?(?:敌人|目标|次|道)[，,]?\\s*(?:各|每次|每道)(?:斩|打)?([一二两三四五六七八九十\\d]+)\\s*段$").search(t)
+	if m_rand_each != null:
+		var rm := _cn_to_int(m_rand_each.get_string(1))
+		var rk := _cn_to_int(m_rand_each.get_string(2))
+		if rm >= 1 and rk >= 2:
+			if hit_ctx is Dictionary:
+				hit_ctx["hits"] = rm * rk
+				hit_ctx["hits_locked"] = true
+			return [{"label": "附加", "text": "随机 %d 次，每次 %d 段" % [rm, rk], "_kind": 2}]
 	# 0. 去掉与标签重复的纯属性／纯段数声明（段数记进 hit_ctx 供伤害行统一写「· N 段」，绝不丢非段数效果）
 	if not cat_tag.is_empty():
 		# 0a. 开头或结尾纯属性标签重复（如「雷电属性，随机敌人两段」「火焰＋寒冰混合属性，全体两段」「随机两个敌人，自然属性」→ 剥掉属性词）
@@ -1113,6 +1465,13 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 			t = m_tail_el.get_string(1).strip_edges()
 			if _is_redundant_effect(t, cat_tag):
 				return []
+		# 0a2. 剥完前导元素后再次检查「全体三段（条件）」（如 7224 霜华矢）
+		var m_seg_cond2 := _prx("^(?:全体|单体)?([一二两三四五六七八九十\\d]+)\\s*段(?:伤害)?[（(]([^）)]+)[）)]$").search(t)
+		if m_seg_cond2 != null:
+			var hn_c2 := _cn_to_int(m_seg_cond2.get_string(1))
+			if hn_c2 >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
+				hit_ctx["hits"] = hn_c2
+			return [{"label": "附加", "text": _tidy_prose(m_seg_cond2.get_string(2).strip_edges()), "_kind": 2}]
 		# 0b. 「随机 4 次，每次三段（共 12 段）」一类特殊明确标注共 N 段的，把总段数记进 hit_ctx 并原样保留给附加行
 		var m_total_seg := _prx("共\\s*(\\d+)\\s*段").search(t)
 		if m_total_seg != null and hit_ctx is Dictionary:
@@ -1125,8 +1484,8 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 			if hn0 >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
 				hit_ctx["hits"] = hn0
 			t = m_lead_seg.get_string(2).strip_edges()
-		# 0d. 整句只是纯段数声明（如「基础四段伤害」「六段」「两段攻击」「随机敌人两段」「全体九段」「连续攻击12次」「一段」）→ 记入 hit_ctx 并删除重复行
-		var m_pure_seg := _prx("^(?:基础|全体|单体|随机(?:敌人)?|敌方全体|敌方单体)?([一二两三四五六七八九十\\d]+)\\s*段(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术|全体|单体|随机|攻击|伤害|雷击)*$").search(t)
+		# 0d. 整句只是纯段数声明（如「基础四段伤害」「六段」「两段攻击」「随机敌人两段」「全体九段」「对所有敌人三段」「连续攻击12次」「一段」）→ 记入 hit_ctx 并删除重复行
+		var m_pure_seg := _prx("^(?:对所有敌人|对全体敌人|对一名敌人|对敌方全体|对敌方单体|基础|全体|单体|随机(?:敌人)?|敌方全体|敌方单体)?([一二两三四五六七八九十\\d]+)\\s*段(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术|全体|单体|随机|攻击|伤害|雷击)*$").search(t)
 		if m_pure_seg != null:
 			var hn1 := _cn_to_int(m_pure_seg.get_string(1))
 			if hn1 >= 2 and hit_ctx is Dictionary and int(hit_ctx.get("hits", 0)) <= 1:
@@ -1318,8 +1677,11 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	var sid := int(obj.get("id", 0))
 	var cat_tag: Dictionary = card.get("category_tag", {})
 	var is_active := not cat_tag.is_empty()
-	if str(card.get("desc", "")).strip_edges() in ["魔法", "战技", "功法", "特技", "技能", "被动", "奥义", "主动"]:
-		card["desc"] = ""
+	var raw_d := str(card.get("desc", "")).strip_edges()
+	raw_d = _prx("^(?:魔法|战技|功法|特技|技能|被动|奥义|主动)[：:]?\\s*\\n").sub(raw_d, "").strip_edges()
+	if raw_d in ["魔法", "战技", "功法", "特技", "技能", "被动", "奥义", "主动"]:
+		raw_d = ""
+	card["desc"] = raw_d
 	var kv_rows := []
 	var detail_rows := []
 	var hit_ctx := {"hits": 0}
@@ -1347,6 +1709,28 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			cond_info.append({"label": "武器", "text": v, "color": XUiSkin.TEXT_2})
 		elif k == "使用限制":
 			continue  # 战斗专用已在列表侧标注，面板不冗余
+		elif k in ["条件", "限制", "代价", "时点", "解锁"] and v != "":
+			# 芙空／咩咩子 info 行含「条件 X｜目标：敌方…｜冷却：N 回合」：拆掉重复目标，冷却合入冷却栏
+			if v.contains("｜"):
+				for seg in v.split("｜", false):
+					var ss := str(seg).strip_edges()
+					if ss.begins_with("目标：") or ss.begins_with("目标:"):
+						continue
+					var m_cd2 := _prx("^冷却[：:]\\s*(.+)$").search(ss)
+					if m_cd2 != null:
+						if cd_val == "":
+							cd_val = _fmt_cost_part(m_cd2.get_string(1))
+						continue
+					if ss != "":
+						cond_info.append({"label": k, "text": _tidy_prose(ss), "color": XUiSkin.TEXT_2})
+			elif k == "代价" and v.contains("屠苏") and v.contains("变回人形"):
+				for sub_c in _parse_attach_clause(v, detail_rows, cat_tag, hit_ctx):
+					cond_info.append({"label": "代价", "text": str(sub_c.get("text", "")), "color": XUiSkin.TEXT_2})
+			elif k == "限制" and v.contains("开放专武") and v.contains("；"):
+				for sub_l in v.split("；", false):
+					cond_info.append({"label": "限制", "text": _tidy_prose(str(sub_l)), "color": XUiSkin.TEXT_2})
+			else:
+				cond_info.append({"label": k, "text": _tidy_prose(v), "color": XUiSkin.TEXT_2})
 		elif k != "" and not _prx("^(?:伤害属性|攻击属性|伤害类型|目标|对象|命中类型|命中|暴击|能否暴击)$").search(k):
 			extra_info.append(k + (" " + _fmt_cost_part(v) if v != "" else ""))
 	if cost_val != "":
@@ -1388,20 +1772,24 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			var live := int(lv_info.level) >= int(lv_info.top)
 			var col := Color(XTianqiSkillText.ROW_GOLD) if live else Color(XTianqiSkillText.ROW_DIM)
 			kv_rows.append({"label": "极限", "text": eff_txt, "color": col, "label_color": col, "dim": not live})
-	# 3. 伤害／治疗／复活（改问用途 role）
+	# 3. 伤害／治疗／复活（改问用途 role；规则一统一走 _format_damage_bucket）
 	var role_key := str(cat_tag.get("role", ""))
 	var formula_label := "治疗" if role_key == "heal" else ("复活" if role_key == "revive" else "伤害")
 	var formula_indices: Array[int] = []
+	var dmg_extra_attach := []
 	for r in buckets.get("formula", []):
-		var ft := clean_formula_text(str(r.get("text", "")), cat_tag, hit_ctx)
-		if ft != "":
-			formula_indices.append(kv_rows.size())
-			kv_rows.append({"label": formula_label, "text": ft, "color": XUiSkin.TEXT})
+		var before_n := kv_rows.size()
+		_format_damage_bucket(str(r.get("text", "")), cat_tag, hit_ctx, formula_label, kv_rows, dmg_extra_attach)
+		for idx_f in range(before_n, kv_rows.size()):
+			formula_indices.append(idx_f)
 	# 4. 条件／附加／治疗／复活（从旧 effect 桶拆出来，彻底消灭「效果」）
 	var cond_rows := cond_info
 	var attach_rows := []
 	var trait_rows := []
 	var extra_formulas := []
+	for da in dmg_extra_attach:
+		for item in _parse_attach_line(str(da), detail_rows, cat_tag, extra_formulas, hit_ctx):
+			attach_rows.append(item)
 	for r in buckets.get("effect", []):
 		var raw_t := str(r.get("text", "")).strip_edges()
 		if raw_t == "":
@@ -1409,7 +1797,13 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		var is_dim := bool(r.get("dim", false))
 		var m_cond := _prx("^(条件|限制|代价|时点|解锁)[：:]\\s*(.+)$").search(raw_t)
 		if m_cond != null:
-			cond_rows.append({"label": m_cond.get_string(1), "text": _tidy_prose(m_cond.get_string(2)), "color": XUiSkin.TEXT_2, "dim": is_dim})
+			var clbl := m_cond.get_string(1)
+			var cbody := m_cond.get_string(2).strip_edges()
+			if clbl == "代价" and cbody.contains("屠苏") and cbody.contains("变回人形"):
+				for sub_c in _parse_attach_clause(cbody, detail_rows, cat_tag, hit_ctx):
+					cond_rows.append({"label": "代价", "text": str(sub_c.get("text", "")), "color": XUiSkin.TEXT_2, "dim": is_dim})
+			else:
+				cond_rows.append({"label": clbl, "text": _tidy_prose(cbody), "color": XUiSkin.TEXT_2, "dim": is_dim})
 			continue
 		var m_heal := _prx("^(治疗|回复|复活)[：:]\\s*(.+)$").search(raw_t)
 		if m_heal != null:
@@ -1434,23 +1828,66 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	for ef in extra_formulas:
 		formula_indices.append(kv_rows.size())
 		kv_rows.append(ef)
-	# 4.5 统一伤害行段数写法「· N 段」（用数字，不与附加行重复；MV 随机 2~4 名 scope=4..6 也补出段数）
+	# 4.5 统一伤害行段数写法「· N 段」与行尾「· 浮动 ±N%」（绝不覆盖已确定的多段/随机每段总数；段数只写一次）
 	var raw_scope := int(obj.get("scope", 0))
-	if int(hit_ctx.get("hits", 0)) <= 1 and raw_scope in [4, 5, 6]:
+	if int(hit_ctx.get("hits", 0)) <= 1 and not bool(hit_ctx.get("hits_locked", false)) and raw_scope in [4, 5, 6]:
 		hit_ctx["hits"] = raw_scope - 2
 	var total_hits := int(hit_ctx.get("hits", 0))
-	if total_hits >= 2 and not formula_indices.is_empty():
-		var fidx := formula_indices[0]
+	var has_main_rest := false
+	for fidx in formula_indices:
 		var frow: Dictionary = kv_rows[fidx]
+		if bool(frow.get("_has_main_rest", false)):
+			has_main_rest = true
+		if bool(frow.get("_norm_done", false)):
+			frow.erase("_norm_done")
+			frow.erase("_has_main_rest")
+			continue
+		if str(frow.get("label", "")) != "伤害":
+			frow.erase("_var_str")
+			frow.erase("_own_hits")
+			continue
 		var ftxt := str(frow.get("text", ""))
-		if str(frow.get("label", "")) == "伤害" and not _prx("·\\s*\\d+\\s*段").search(ftxt) and not _prx("\\d+\\s*段").search(ftxt):
-			var semi := ftxt.find("；")
-			if semi > 0:
-				frow["text"] = ftxt.left(semi) + " · %d 段" % total_hits + ftxt.substr(semi)
-			else:
-				frow["text"] = ftxt + " · %d 段" % total_hits
+		var vstr := str(frow.get("_var_str", ""))
+		var own_h := int(frow.get("_own_hits", 0))
+		frow.erase("_var_str")
+		frow.erase("_own_hits")
+		var use_h := total_hits if bool(hit_ctx.get("hits_locked", false)) else (own_h if own_h >= 2 else total_hits)
+		if use_h >= 2 and not _prx("\\d+\\s*段").search(ftxt):
+			if not ftxt.begins_with("每段 "):
+				ftxt = "每段 " + ftxt
+			ftxt += " · %d 段" % use_h
+		elif use_h <= 1 and not _prx("\\d+\\s*段").search(ftxt):
+			ftxt = _prx("^每段\\s+").sub(ftxt, "")
+		if vstr != "" and not ftxt.contains("浮动"):
+			ftxt += " · 浮动 ±%s" % vstr
+		frow["text"] = ftxt
+	# 4.55 启封面板覆写（用于极少数原版散文／特例招的精准文案，仅影响面板显示、不动数值与西游档）
+	var pov: Dictionary = _ensure().get("panel_overrides", {}).get(str(sid), {})
+	if not pov.is_empty():
+		if pov.has("desc") and str(pov.desc) != "":
+			card["desc"] = str(pov.desc)
+		if pov.has("damage"):
+			var keep_kv := []
+			for kv in kv_rows:
+				if str(kv.get("label", "")) != "伤害":
+					keep_kv.append(kv)
+			kv_rows = keep_kv
+			for dline in (pov.damage as Array):
+				kv_rows.append({"label": "伤害", "text": str(dline), "color": XUiSkin.TEXT})
+			formula_indices = [kv_rows.size() - 1]
+		if pov.has("attach"):
+			attach_rows.clear()
+			for aline in (pov.attach as Array):
+				attach_rows.append({"label": "附加", "text": str(aline), "color": XUiSkin.TEXT_2, "_kind": 2})
+		if pov.has("cond"):
+			cond_rows.clear()
+			for cline in (pov.cond as Array):
+				cond_rows.append({"label": "条件", "text": str(cline), "color": XUiSkin.TEXT_2})
+		if pov.has("detail"):
+			for detline in (pov.detail as Array):
+				detail_rows.append({"text": str(detline), "color": XUiSkin.TEXT_2})
 	# 4.6 兜底核对：伤害类主动招若 buckets 与 effect 都没抽到伤害行，则从 XTianqiSkills.spec 实读基础倍率，确保面板永远看得到倍率（P1-1）
-	if is_active and role_key == "damage" and formula_indices.is_empty():
+	if is_active and role_key == "damage" and formula_indices.is_empty() and not pov.has("no_damage"):
 		var fb := _fallback_damage_line(obj, actor, total_hits)
 		if fb != "":
 			kv_rows.append({"label": "伤害", "text": fb, "color": XUiSkin.TEXT})
@@ -1462,7 +1899,12 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	for k_ord in [0, 1, 2]:
 		for item in attach_rows:
 			if int(item.get("_kind", 2)) == k_ord:
-				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)一次$").search(str(item.get("text", "")).strip_edges()) != null:
+				var it_txt := str(item.get("text", "")).strip_edges()
+				if it_txt == "":
+					continue
+				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)一次$").search(it_txt) != null:
+					continue
+				if has_main_rest and it_txt == "施放时选一名敌人作主目标":
 					continue
 				var clean_item: Dictionary = item.duplicate()
 				clean_item.erase("_kind")
@@ -1665,7 +2107,7 @@ static func _fallback_damage_line(obj: Dictionary, actor, total_hits: int) -> St
 		coef = 1.0
 	var stats: Dictionary = dmg.get("stats", {})
 	var fold_r := XTianqiBase.fold_rates(stats) if XTianqiBase.on() else {}
-	var sname := {"atk": "物攻", "mat": "魔攻", "def": "物防", "mdf": "魔防", "agi": "敏捷", "luk": "幸运", "mhp": "生命上限", "mmp": "魔法上限"}
+	var sname := {"atk": "物攻", "mat": "魔攻", "def": "物防", "mdf": "魔防", "agi": "敏捷", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
 	var parts := []
 	for k in ["atk", "mat", "def", "mdf", "agi", "luk", "mhp", "mmp"]:
 		if not stats.has(k):

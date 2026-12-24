@@ -2899,12 +2899,47 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
         atk_shared = {str(i) for i in groups.get('attack_shared', [])}
         bad_dual = [k for k in dual if k not in atk_shared]
         check('dual_attack_book_tiers 均在 skill_groups.attack_shared 中', not bad_dual, bad_dual)
+    pov = t.get('panel_overrides', {})
+    if pov:
+        check('panel_overrides 为字典且键为数字技能号',
+              isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
+              list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
+        if isinstance(pov, dict):
+            allow_k = {'desc', 'damage', 'attach', 'cond', 'detail', 'no_damage'}
+            bad_pov = []
+            for k, v in pov.items():
+                if not isinstance(v, dict):
+                    continue
+                extra_k = set(v) - allow_k
+                if extra_k:
+                    bad_pov.append((k, '非法键', sorted(extra_k)))
+                for lst_k in ('attach', 'cond'):
+                    for line in v.get(lst_k, []):
+                        if not isinstance(line, str) or len(line) > 30:
+                            bad_pov.append((k, lst_k, line))
+            check('panel_overrides 字段合法且附加/条件单行 ≤ 30 字', not bad_pov, bad_pov[:8])
     return bad
 
 
 def check_skill_categories(_args) -> bool:
-    return _run_table('skill_categories.json', lambda t: skill_categories_rules(
+    ok = _run_table('skill_categories.json', lambda t: skill_categories_rules(
         t, _load_opt('skill_groups.json'), _load_opt('skill_rework.json'), _load_opt('general_books.json')))
+    base_dir = Path(__file__).resolve().parents[1]
+    tsv_p = base_dir / '04_验证' / 'T893_技能类别' / '全技能面板导出.tsv'
+    ex_p = base_dir / '04_验证' / 'T893_技能类别' / '面板校验例外.json'
+    if tsv_p.exists():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('export_skill_panel', Path(__file__).resolve().parent / '导出技能面板.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        errs = mod.check_tsv(tsv_p, ex_p)
+        if errs:
+            print(f'全技能面板导出.tsv 规则自检不通过（{len(errs)} 处）：')
+            for r, sid, nm, det in errs[:12]:
+                print(f'  [{r}] {sid} {nm} | {det}')
+            return False
+        print('全技能面板导出.tsv 规则自检：通过（0 处违规）')
+    return ok
 
 
 def check_reforge(_args) -> bool:
