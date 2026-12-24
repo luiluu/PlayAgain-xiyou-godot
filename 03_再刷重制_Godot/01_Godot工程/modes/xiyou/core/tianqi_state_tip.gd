@@ -251,7 +251,7 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 			if conflict:
 				continue
 			# 避免把更长词的一部分误标（如「暴怒肘击」里误标「暴怒」；若在 hints 中或前后是边界则放行）
-			if not is_hint and not _is_name_boundary(text, idx, idx + nlen):
+			if not is_hint and not (_is_name_boundary(text, idx, idx + nlen) and _is_applied(text, idx, idx + nlen)):
 				continue
 			for k in range(idx, idx + nlen):
 				used[k] = 1
@@ -261,10 +261,26 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 				"state_id": st_id,
 				"name": nm,
 				"color": state_color(st_id),
-				"turns_override": _extract_inline_turns(text, idx + nlen),
+				"turns_override": NO_TURNS if _is_immune(text, idx) else _extract_inline_turns(text, idx + nlen),
 			})
 	hits.sort_custom(func(a, b): return int(a.start) < int(b.start))
 	return hits
+
+
+## 「免疫混乱、魅惑」里的状态不是挂上的，弹窗只讲它是什么，不写回合和净化
+const NO_TURNS := "-"
+
+
+static func _is_immune(text: String, start: int) -> bool:
+	return _rx("免疫[^，,；;。（(]*$").search(text.left(start)) != null
+
+
+## 不是本招挂的状态，要有「附加、获得、施加、进入、免疫、解除」这类字领着，或整行就是「状态名　几率　N 回合」才认；
+## 光写着同一个词的（伤害属性「火焰＋黑暗」、技能名、道具名）不认
+static func _is_applied(text: String, start: int, end: int) -> bool:
+	if _rx("(?:附加|附带|附|获得|施加|进入|免疫|解除|挂上|处于|陷入|受到)[^，,；;。]*$").search(text.left(start)) != null:
+		return true
+	return text.left(start).strip_edges() in ["", "「"] and _rx("^」?(?:　| ?\\d|$)").search(text.substr(end)) != null
 
 
 ## 判断全局状态名在 text[start..end) 处是否是合理词边界（避免从长技能名或复合词里误抠两字）
@@ -313,8 +329,11 @@ static func effect_text(st: Dictionary) -> String:
 		return _clean_state_text(elem_dt)
 	# 2. 复用队伍状态页 XPartyStatusPanel.description（<StateNote> → trait_description → 1号/行动限制）
 	var base_desc := XPartyStatusPanel.description(st)
-	if base_desc != "":
+	if base_desc != "" and base_desc.strip_edges() != str(st.get("name", "")).strip_edges():  # 原版有几个状态的说明只把名字又写一遍
 		return _clean_state_text(base_desc)
+	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
+	if re_note != "":
+		return _clean_state_text(re_note)
 	# 3. 补充从备注标签实读（覆盖原版无 <StateNote> 也无 traits 的 19 个技能状态）
 	var note := str(st.get("note", ""))
 	if note == "":
@@ -417,6 +436,8 @@ static func turns_text(st: Dictionary) -> String:
 	if st.is_empty():
 		return ""
 	var note := str(st.get("note", ""))
+	if note.contains("<CodexTusu: cuoshi"):  # 屠苏挫势：数据表写整场，实际由 XTusu.end_turn 摘掉（霸体首领挂的是 cuoshi2，多一回合）
+		return "2 回合" if note.contains("cuoshi2") else "1 回合"
 	if note.to_lower().contains("<permanent>"):
 		return "常驻"
 	var auto := int(st.get("autoRemovalTiming", 0))
@@ -477,13 +498,14 @@ static func popup_data(state_id: int, turns_override := "") -> Dictionary:
 	var icon_idx := int(st.get("iconIndex", 0))
 	var kv := []
 	var eff := effect_text(st)
-	var trn := turns_override.strip_edges() if turns_override.strip_edges() != "" else turns_text(st)
+	var only_what := turns_override == NO_TURNS
+	var trn := "" if only_what else turns_override.strip_edges() if turns_override.strip_edges() != "" else turns_text(st)
 	if trn != "":
 		kv.append({"label": "回合", "text": trn, "color": XUiSkin.TEXT})
 	var stk := stack_text(st)
 	if stk != "":
 		kv.append({"label": "叠层", "text": stk, "color": XUiSkin.TEXT})
-	var cln := cleanse_text(st)
+	var cln := "" if only_what else cleanse_text(st)
 	if cln != "":
 		kv.append({"label": "净化", "text": cln, "color": XUiSkin.UP if cln == "可净化" else XUiSkin.DOWN})
 	return {

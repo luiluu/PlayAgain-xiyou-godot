@@ -3069,7 +3069,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'damage', 'attach', 'cond', 'detail', 'no_damage'}
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'no_damage'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3082,6 +3082,13 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                         if not isinstance(line, str) or len(line) > 30:
                             bad_pov.append((k, lst_k, line))
             check('panel_overrides 字段合法且附加/条件单行 ≤ 30 字', not bad_pov, bad_pov[:8])
+    hits = {k: v for k, v in t.get('panel_hits', {}).items() if k != '_说明'}
+    bad_hits = [(k, v) for k, v in hits.items() if not (k.isdigit() and isinstance(v, dict) and set(v) <= {'main', 'rest', 'split', 'rest_rate'}
+                and all(isinstance(n, int) and n >= 1 for n in v.values()) and 'main' in v)]
+    check('panel_hits 键为技能号、值为正整数段数', not bad_hits, bad_hits[:8])
+    cast = {k: v for k, v in t.get('panel_cast', {}).items() if k != '_说明'}
+    bad_cast = [(k, v) for k, v in cast.items() if not (k.isdigit() and isinstance(v, int) and v > 0 and str(v) not in cast)]
+    check('panel_cast 键和值都是技能号，不连环', not bad_cast, bad_cast[:8])
     return bad
 
 
@@ -3096,7 +3103,7 @@ def check_skill_categories(_args) -> bool:
         spec = importlib.util.spec_from_file_location('export_skill_panel', Path(__file__).resolve().parent / '导出技能面板.py')
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        errs = mod.check_tsv(tsv_p, ex_p)
+        errs = mod.check_tsv(tsv_p, ex_p, base_dir)
         if errs:
             print(f'全技能面板导出.tsv 规则自检不通过（{len(errs)} 处）：')
             for r, sid, nm, det in errs[:12]:

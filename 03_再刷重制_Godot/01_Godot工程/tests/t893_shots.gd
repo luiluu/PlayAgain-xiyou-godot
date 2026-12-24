@@ -8,6 +8,7 @@ var out_dir := ""
 var sample_only := false
 var step4_shots := false
 var polish_shots := false
+var rework_shots := false  # 返修（cc）：普攻、凡技、玄技、天技、治疗、复活、辅助各抽两招
 
 
 func _ready() -> void:
@@ -20,6 +21,9 @@ func _ready() -> void:
 			step4_shots = true
 		elif arg == "--polish":
 			polish_shots = true
+		elif arg == "--rework":
+			polish_shots = true
+			rework_shots = true
 	_run.call_deferred()
 
 
@@ -166,6 +170,16 @@ func _run() -> void:
 				[1, 5496, "5496"],
 				[177, 10336, "10336"],
 			]
+			if rework_shots:
+				pairs = [
+					[76, 10720, "1basic_10720"], [85, 7317, "1basic_7317"],
+					[174, 10270, "2fanji_10270"], [101, 5576, "2fanji_5576"],
+					[1, 402, "3xuanji_402"], [172, 10230, "3xuanji_10230"],
+					[169, 10174, "4tianji_10174"], [99, 8054, "4tianji_8054"],
+					[1, 4550, "5heal_4550"], [1, 7164, "5heal_7164"],
+					[2, 313, "6revive_313"], [85, 7303, "6revive_7303"],
+					[177, 10336, "7support_10336"], [85, 7306, "7support_7306"],
+				]
 			for pr in pairs:
 				var aid := int(pr[0])
 				var sid := int(pr[1])
@@ -178,7 +192,7 @@ func _run() -> void:
 				ac.mastery_group.clear()
 				ac.learn_skill(sid)
 				XSkillMastery._write(ac, sid, 0, 0.0)
-				await _skill("%s_p_%s" % [v[0], tag_s], sp, aid, sid)
+				await _skill(("%s_%s" if rework_shots else "%s_p_%s") % [v[0], tag_s], sp, aid, sid)
 		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 		get_tree().quit.call_deferred(0)
 		return

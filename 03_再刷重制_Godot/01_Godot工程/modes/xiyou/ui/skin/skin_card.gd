@@ -86,6 +86,7 @@ var _state_backdrop: Control
 ## P1-2：记录弹窗消费过但尚未松开的确定／取消键与鼠标按下，松手前的连发与松手事件一律拦截，绝不落到战斗列表误放技能
 var _popup_hold_actions: Dictionary = {}
 var _popup_swallow_mouse_up := false
+var _open_state_frame := -1  # 弹窗是哪一帧打开的：触屏点一下同一帧送来两份事件（模拟鼠标、触屏），第二份不能又把它关掉
 
 
 func _init() -> void:
@@ -284,12 +285,15 @@ func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false,
 	if state_id <= 0 or not XTianqiStateTip.on():
 		return false
 	if _open_state_id == state_id and _state_popup != null and _state_popup.visible:
+		if Engine.get_process_frames() == _open_state_frame:
+			return true
 		close_state_popup()
 		return false
 	var data := XTianqiStateTip.popup_data(state_id, turns_override)
 	if data.is_empty():
 		return false
 	_open_state_id = state_id
+	_open_state_frame = Engine.get_process_frames()
 	_open_state_data = data
 	_open_state_anchor = anchor
 	_open_state_in_sheet = in_sheet
@@ -528,6 +532,10 @@ func _input(event: InputEvent) -> void:
 		return
 	# 0. P1-2：刚刚用于打开／关闭状态弹窗的鼠标松手或确定／取消键松开前，所有连发和松手一律拦截，绝不落到战斗列表误放或误退
 	if _popup_swallow_mouse_up:
+		# 两指点一下：第一指已把弹窗关掉，第二指转出来的右键不能再把下面的列表也退掉
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			XKeyMap.handled(self)
+			return
 		if event is InputEventMouseButton and not (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			_popup_swallow_mouse_up = false
 			XKeyMap.handled(self)
@@ -1072,10 +1080,12 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 	var label_w := ceilf(f.get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8)
 	var val_w := maxf(40.0, w - label_w)
 	var off := (row_lh - roundf(float(fs) * 1.5)) / 2.0
+	var under := ""  # 左边留空的行归上面那个名目
 	for kv in rows:
 		if y + row_lh > bottom:
 			break
 		var lbl := str(kv.get("label", ""))
+		under = lbl if lbl != "" else under
 		var txt := str(kv.get("text", ""))
 		var is_dim := bool(kv.get("dim", false))
 		var lcol: Color = XUiSkin.TEXT_3 if is_dim else kv.get("label_color", XUiSkin.TEXT_2)
@@ -1085,7 +1095,7 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			if a > 0.0:
 				XUiSkin.ds(t, f, Vector2(x0, y + off + float(fs) * 1.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(lcol, a))
 		var spans: Array = kv.get("spans", [])
-		var row_scan := scan_states and not is_dim and lbl not in ["消耗", "冷却", "等级", "熟练", "上限", "极限"]
+		var row_scan := scan_states and not is_dim and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器"]
 		var val_fs := fs
 		if lbl in ["消耗", "冷却", "等级", "极限"] and txt != "":
 			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x

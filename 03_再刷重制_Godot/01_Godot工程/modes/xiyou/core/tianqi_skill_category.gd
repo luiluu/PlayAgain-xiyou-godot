@@ -543,7 +543,7 @@ static func scope_key(skill: Dictionary, actor = null) -> String:
 		if proj is Dictionary and not proj.is_empty():
 			sk = proj
 		var sid0 := int(sk.get("id", 0))
-		if int(actor.actor_id) == 174 and sid0 in [10270, 10271, 10274, 10282]:
+		if int(actor.actor_id) == 174 and sid0 in YUNSHANG_SPREAD:
 			var g: Array = XYunshang.GATES.get(10276, [1, 0])
 			var rk := XAdvance.rank(XState.current, 174) if XState.current != null else 0
 			if actor.skill_ids.has(10276) and int(actor.level) >= int(g[0]) and rk >= int(g[1]):
@@ -963,6 +963,8 @@ static func _space_cjk_num(s: String) -> String:
 	t = _prx("(\\d+(?:\\.\\d+)?)(MP|TP|HP)\\b").sub(t, "$1 $2", true)
 	t = _prx("([\\x{4e00}-\\x{9fff}])(\\d)").sub(t, "$1 $2", true)
 	t = _prx("(\\d%?)([\\x{4e00}-\\x{9fff}])").sub(t, "$1 $2", true)
+	t = _prx("([\\x{4e00}-\\x{9fff}])(TP|MP|HP)").sub(t, "$1 $2", true)
+	t = _prx("(TP|MP|HP)([\\x{4e00}-\\x{9fff}])").sub(t, "$1 $2", true)
 	t = _prx("([\\x{4e00}-\\x{9fff}])±\\s*").sub(t, "$1 ±", true)
 	t = _prx("([^\\s（(])±\\s*").sub(t, "$1 ±", true)
 	t = _prx("±\\s+(\\d)").sub(t, "±$1", true)
@@ -999,8 +1001,8 @@ static func _scale_formula_div(expr: String, div: int) -> String:
 
 ## 消耗／冷却短项排版：数字与单位间留半角空格（100TP → 100 TP、最大魔法10% → 最大魔法 10%、3回合 → 3 回合）
 static func _fmt_cost_part(s: String) -> String:
-	var t := s.strip_edges()
-	var m_cn_cd := _prx("^([一二两三四五六七八九十])\\s*回合$").search(t)
+	var t := _prx("冷却\\s*一\\s*回合").sub(s.strip_edges(), "冷却 1 回合")
+	var m_cn_cd := _prx("^([一二两三四五六七八九十])\\s*个?回合$").search(t)
 	if m_cn_cd != null:
 		t = "%d 回合" % _cn_to_int(m_cn_cd.get_string(1))
 	return _space_cjk_num(_norm_mult_and_ratio(t))
@@ -1164,6 +1166,7 @@ static func _clean_one_damage_expr(raw: String, cat_tag: Dictionary, out_attach:
 	# 5. 去掉残余「合计造成」「造成...的伤害」「受到...的伤害」「承受...的伤害」「约 」「每次 」
 	t = _prx("^每段\\s*约\\s*").sub(t, "每段 ")
 	t = _prx("^(?:每段\\s*)?(?:造成|受到|承受)\\s*").sub(t, "每段 " if t.begins_with("每段") else "")
+	var said_total := _prx("^(?:合计造成|合计)\\s*").search(t) != null  # 段数写在别处的「合计 ×N」，段数定下来后再均分
 	t = _prx("^(?:合计造成|合计)\\s*").sub(t, "")
 	t = _prx("\\s*的伤害$").sub(t, "")
 	t = _prx("^每次\\s+").sub(t, "")
@@ -1171,8 +1174,9 @@ static func _clean_one_damage_expr(raw: String, cat_tag: Dictionary, out_attach:
 	# 6. 若原文是「N 段合计 <公式>」，均分为每段公式
 	if is_total_form and hits >= 2:
 		t = _scale_formula_div(t, hits)
+		said_total = false
 	t = _space_cjk_num(_norm_mult_and_ratio(t.strip_edges()))
-	return {"text": t, "hits": hits, "var_str": var_str}
+	return {"text": t, "hits": hits, "var_str": var_str, "total": said_total}
 
 
 static func _scale_formula_mul(expr: String, factor: float) -> String:
@@ -1260,12 +1264,15 @@ static func _format_damage_bucket(raw: String, cat_tag: Dictionary, hit_ctx: Dic
 		"color": XUiSkin.TEXT,
 		"_var_str": str(d.var_str),
 		"_own_hits": dh,
+		"_total": bool(d.total),
 	})
 
 
 ## 判断这一条效果行是否完全与标签行重复或为废话折算行，直接丢弃
 static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 	if t == "":
+		return true
+	if _prx("^(?:此|该)技能(?:属于|为)\\s*[\\d\\-～~]+\\s*级?技能$").search(t) != null:
 		return true
 	if t.begins_with("折算：") or t.begins_with("折算:") or t.contains("再按上面的") or t.contains("先乘"):
 		return true
@@ -1302,6 +1309,7 @@ static func _tidy_prose(raw: String) -> String:
 	s = _prx("当敌人生命值高于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 >$1 伤害翻倍", true)
 	s = _prx("^(?:普攻有概率改为此技能|普通攻击变为)[：:]?\\s*.*$").sub(s, "普攻替换")
 	s = _prx("^对(?:一名敌人|所有敌人|全体敌人)造成\\s*(?:[一二两三四五六七八九十\\d]+\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术)?伤害$").sub(s, "")
+	s = _prx("^此技能与(.{2})加成相关$").sub(s, "受$1加成影响")
 	s = _prx("^(?:此技能|该技能)?(?:为|视为|算作)\\s*[\\d\\-～~]+\\s*级?技能$").sub(s, "")
 	s = _prx("^(?:单体|全体)(?:物理|魔法)?伤害[（(]([^）)]+)[）)]$").sub(s, "$1")
 	s = _norm_mult_and_ratio(s)
@@ -1354,11 +1362,38 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 	var clauses := _split_top_level(t, "；")
 	var out := []
 	for cl in clauses:
-		var seg := str(cl).strip_edges()
+		var seg := _drop_seg_talk(str(cl).strip_edges(), hit_ctx)
 		if seg == "" or _is_redundant_effect(seg, cat_tag):
 			continue
 		out.append_array(_parse_attach_clause(seg, detail_rows, cat_tag, hit_ctx))
 	return out
+
+
+## 段数已写进伤害行的招，附加里「主目标两段，其他敌人各一段」「每个敌人两段」「每段分 2 次打出」这类只报段数的短句删掉，别的字原样留。
+## 「波动幅度 ±N%」记进 hit_ctx.var，写到伤害行尾
+static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
+	if int(hit_ctx.get("real", 0)) < 2:
+		return t
+	var m_var := _prx("[（(]?波动幅度\\s*±\\s*(\\d+(?:\\.\\d+)?%)[）)]?").search(t)
+	if m_var != null:
+		hit_ctx["var"] = m_var.get_string(1)
+		t = (t.left(m_var.get_start()) + t.substr(m_var.get_end())).strip_edges()
+	const N := "[一二两三四五六七八九十\\d]+"
+	var m_rnd := _prx("^随机(?:攻击)?(?:敌人)?\\s*(%s)\\s*次[，,]\\s*每次\\s*(%s)\\s*段(?:(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗)?伤害)?((?:[，,（(].*)?)$" % [N, N]).search(t)
+	if m_rnd != null:
+		var tail := _prx("^[（(]共\\s*\\d+\\s*段[）)]").sub(m_rnd.get_string(3), "")
+		if _cn_to_int(m_rnd.get_string(2)) < 2:
+			return tail.trim_prefix("，").strip_edges()
+		return "随机 %d 次，每次 %d 段%s" % [_cn_to_int(m_rnd.get_string(1)), _cn_to_int(m_rnd.get_string(2)), tail]
+	var kept := []
+	for c in _split_top_level(t, "，"):
+		var x := str(c).strip_edges()
+		var m := _prx("^(?:主目标|其他敌人各|每个敌人|固定|每段分|连续攻击|随机攻击|疾刺|连射|随机)?\\s*%s\\s*(?:段|次|箭)(?:打出|群体|全体|单体|水系|水|伤害|攻击|炸弹|贯刺|剑气|物理|魔法|火焰|寒冰|雷电|自然|黑暗|神圣)*(?:[（(](.+)[）)])?$" % N).search(x)
+		if m == null:
+			kept.append(x)
+		elif m.get_string(1) != "":
+			kept.append("已按半伤计" if m.get_string(1) == "半伤" else m.get_string(1))
+	return "，".join(PackedStringArray(kept))
 
 
 static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Dictionary, hit_ctx := {}) -> Array:
@@ -1433,7 +1468,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 			{"label": "附加", "text": "主派光环（最高记忆为本门生效）", "_kind": 2},
 			{"label": "附加", "text": "开战 " + eff_s, "_kind": 2},
 		]
-	var m_tusu := _prx("^(?:代价\\s*)?屠苏(?:MP|魔法)不足时[，,]\\s*由持有者支付其最大(?:MP|魔法)\\s*(\\d+%)\\s*[；;]\\s*双方都不足时屠苏变回人形$").search(t)
+	var m_tusu := _prx("^(?:代价\\s*)?屠苏\\s*(?:MP|魔法)\\s*不足时[，,]\\s*由持有者支付其最大\\s*(?:MP|魔法)\\s*[×的]?\\s*(\\d+%)\\s*[；;]\\s*双方都不足时屠苏变回人形$").search(t)
 	if m_tusu != null:
 		return [
 			{"label": "代价", "text": "屠苏魔法不足由持有者付最大魔法 %s" % m_tusu.get_string(1), "_kind": 2},
@@ -1684,7 +1719,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	card["desc"] = raw_d
 	var kv_rows := []
 	var detail_rows := []
-	var hit_ctx := {"hits": 0}
+	var hit_ctx := {"hits": 0, "real": real_hits(obj) if REAL_DAMAGE else 0}
 	# 1. 消耗／冷却／准备／不暴击（攻击次数／段数只收进 hit_ctx 供伤害行统一写「· N 段」，不再单独占行）
 	var info_cells: Array = buckets.get("info", [])
 	var cost_val := ""
@@ -1845,14 +1880,19 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		if str(frow.get("label", "")) != "伤害":
 			frow.erase("_var_str")
 			frow.erase("_own_hits")
+			frow.erase("_total")
 			continue
 		var ftxt := str(frow.get("text", ""))
 		var vstr := str(frow.get("_var_str", ""))
 		var own_h := int(frow.get("_own_hits", 0))
 		frow.erase("_var_str")
 		frow.erase("_own_hits")
+		var is_total := bool(frow.get("_total", false))
+		frow.erase("_total")
 		var use_h := total_hits if bool(hit_ctx.get("hits_locked", false)) else (own_h if own_h >= 2 else total_hits)
 		if use_h >= 2 and not _prx("\\d+\\s*段").search(ftxt):
+			if is_total:
+				ftxt = _scale_formula_div(ftxt, use_h)
 			if not ftxt.begins_with("每段 "):
 				ftxt = "每段 " + ftxt
 			ftxt += " · %d 段" % use_h
@@ -1861,6 +1901,9 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		if vstr != "" and not ftxt.contains("浮动"):
 			ftxt += " · 浮动 ±%s" % vstr
 		frow["text"] = ftxt
+	# 4.52 治根：伤害行换成实际生效的倍率和段数
+	if REAL_DAMAGE and is_active and role_key == "damage":
+		_apply_real(kv_rows, formula_indices, attach_rows, obj, actor, str(hit_ctx.get("var", "")))
 	# 4.55 启封面板覆写（用于极少数原版散文／特例招的精准文案，仅影响面板显示、不动数值与西游档）
 	var pov: Dictionary = _ensure().get("panel_overrides", {}).get(str(sid), {})
 	if not pov.is_empty():
@@ -1875,23 +1918,34 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			for dline in (pov.damage as Array):
 				kv_rows.append({"label": "伤害", "text": str(dline), "color": XUiSkin.TEXT})
 			formula_indices = [kv_rows.size() - 1]
+		if pov.has("cost"):  # 旧说明没写进消耗的代价
+			var had := str(kv_rows[0].text) if not kv_rows.is_empty() and str(kv_rows[0].label) in ["消耗", "冷却"] else ""
+			if had != "":
+				had = "　" + ("冷却 " if str(kv_rows[0].label) == "冷却" else "") + had
+				kv_rows.pop_front()
+			kv_rows.push_front({"label": "消耗", "text": str(pov.cost) + had, "color": XUiSkin.TEXT})
+		if pov.has("revive"):  # 旧说明把复活写成了治疗，或把别的句子当成复活
+			kv_rows = kv_rows.filter(func(x): return not str(x.label) in ["治疗", "复活"])
+			kv_rows.append({"label": "复活", "text": _fill(str(pov.revive), obj, actor), "color": XUiSkin.TEXT})
 		if pov.has("attach"):
 			attach_rows.clear()
 			for aline in (pov.attach as Array):
-				attach_rows.append({"label": "附加", "text": str(aline), "color": XUiSkin.TEXT_2, "_kind": 2})
+				attach_rows.append({"label": "附加", "text": _fill(str(aline), obj, actor), "color": XUiSkin.TEXT_2, "_kind": 2})
 		if pov.has("cond"):
 			cond_rows.clear()
 			for cline in (pov.cond as Array):
-				cond_rows.append({"label": "条件", "text": str(cline), "color": XUiSkin.TEXT_2})
+				cond_rows.append({"label": "条件", "text": _fill(str(cline), obj, actor), "color": XUiSkin.TEXT_2})
 		if pov.has("detail"):
 			for detline in (pov.detail as Array):
-				detail_rows.append({"text": str(detline), "color": XUiSkin.TEXT_2})
+				detail_rows.append({"text": _fill(str(detline), obj, actor), "color": XUiSkin.TEXT_2})
 	# 4.6 兜底核对：伤害类主动招若 buckets 与 effect 都没抽到伤害行，则从 XTianqiSkills.spec 实读基础倍率，确保面板永远看得到倍率（P1-1）
 	if is_active and role_key == "damage" and formula_indices.is_empty() and not pov.has("no_damage"):
 		var fb := _fallback_damage_line(obj, actor, total_hits)
 		if fb != "":
 			kv_rows.append({"label": "伤害", "text": fb, "color": XUiSkin.TEXT})
 	for ex in extra_info:
+		if attach_rows.any(func(x): return str(x.text).replace(" ", "") in [str(ex), "不会暴击", "不能暴击"]):
+			continue
 		attach_rows.append({"label": "附加", "text": str(ex), "color": XUiSkin.TEXT_2, "_kind": 2})
 	# 状态行靠前（必挂 100% 在前、概率状态次之、其它附带规则在后），保持同组内原有顺序
 	var has_once := cost_val.contains("每场一次") or cd_val.contains("每场一次")
@@ -1909,9 +1963,14 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				var clean_item: Dictionary = item.duplicate()
 				clean_item.erase("_kind")
 				sorted_attach.append(clean_item)
-	kv_rows.append_array(cond_rows)
-	kv_rows.append_array(sorted_attach)
-	kv_rows.append_array(trait_rows)
+	if role_key != "damage":  # 只给盾的招，名目就叫「护盾」
+		for sa in sorted_attach:
+			var m_sh := _prx("^护盾[＝：:]\\s*").search(str(sa.text))
+			if m_sh != null:
+				sa["label"] = "护盾"
+				sa["text"] = str(sa.text).substr(m_sh.get_end())
+	var dmg_txt := " ".join(PackedStringArray(kv_rows.filter(func(x): return str(x.label) == "伤害").map(func(x): return str(x.text))))
+	kv_rows.append_array(_tidy_rows(cond_rows + sorted_attach + trait_rows, dmg_txt, has_once))
 	# 5. 成长与本场
 	for r in buckets.get("growth", []):
 		var gt := _prx("^成长[：:]\\s*").sub(str(r.get("text", "")).strip_edges(), "").strip_edges()
@@ -1944,6 +2003,70 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		var dsecs: Array = card.get("detail_sections", []).duplicate()
 		dsecs.append({"title": "完整说明", "size": XUiSkin.FS_AUX_MAX, "tag": "detail", "rows": detail_rows})
 		card["detail_sections"] = dsecs
+
+
+## 条件／代价／附加收尾：超 30 字的按「；」再按「，」拆行；说过的话只留一遍
+static func _tidy_rows(rows: Array, dmg_txt: String, has_once: bool) -> Array:
+	var cut := []
+	for r in rows:
+		var parts := [str(r.text)]
+		for sep in ["；", "，"]:
+			var next := []
+			for p in parts:
+				if p.length() <= 30:
+					next.append(p)
+					continue
+				var buf := ""
+				for c in _split_top_level(p, sep):
+					if buf != "" and (sep == "；" or buf.length() + c.length() + 1 > 30):
+						next.append(buf)
+						buf = ""
+					buf += ("" if buf == "" else sep) + c
+				next.append(buf)
+			parts = next
+		for p in parts:
+			var one: Dictionary = r.duplicate()
+			one["text"] = p
+			cut.append(one)
+	var all := cut.map(func(r): return str(r.text).replace(" ", ""))
+	var out := []
+	var seen := {}
+	for i in cut.size():
+		var t: String = all[i]
+		if t == "" or seen.has(t):
+			continue
+		seen[t] = true
+		if t in ["随机倍率", "半伤"] and (dmg_txt.contains("浮动") or all.has("已按半伤计") or all.has("已按半伤算")):
+			continue
+		if _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(t) != null and (has_once or all.slice(0, i).any(func(x): return _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(x) != null)):
+			continue
+		if _prx("^(?:此|该)技能(?:属于|为)[\\d\\-～~]+级?技能$").search(t) != null:
+			continue
+		out.append(cut[i])
+	return out
+
+
+## 覆写里的占位：{turns:状态} 回合、{state:状态} 状态效果、{hp}／{mp}／{tp} 这一招实际回复量、{revive} 复活后的生命、{dmg:技能} 那一招的倍率和段数。会变的数一律由数据填，不手写
+static func _fill(text: String, obj: Dictionary, actor) -> String:
+	if not text.contains("{"):
+		return text
+	var out := text
+	for m in _prx("\\{(turns|state):(\\d+)\\}").search_all(text):
+		var st := XDB.rec("States", int(m.get_string(2)))
+		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))
+	for m in _prx("\\{dmg:(\\d+)\\}").search_all(text):  # 说到别的招时，写那一招的实际倍率和段数
+		var other := XDB.rec("Skills", int(m.get_string(1)))
+		out = out.replace(m.get_string(), _with_hits(str(real_formula(other, actor).get("main", "")), real_hits(other)))
+	var heal := XTianqiSkillPeak.heal_mult(actor, obj) if actor is XActor else 1.0
+	for k in {"hp": 11, "mp": 12, "tp": 13}:
+		var v: float = float(XTianqiSkills.spec(int(obj.get("id", 0))).get("heal", {}).get("mhp_pct", 0.0)) * 100.0 * heal if k == "hp" else 0.0
+		for e in obj.get("effects", []):
+			if int(e.get("code", 0)) == int({"hp": 11, "mp": 12, "tp": 13}[k]):
+				v += float(e.get("value1", 0.0)) * (100.0 * heal if k == "hp" else 100.0 if k == "mp" else 1.0)
+		out = out.replace("{%s}" % k, _fmt_num2(v) + ("" if k == "tp" else "%"))
+		if k == "hp" and out.contains("{revive}"):
+			out = out.replace("{revive}", _fmt_num2(v + (XTianqiSkillPeak.revive_add(actor, obj) * 100.0 if actor is XActor else 0.0)) + "%")
+	return out
 
 
 ## 常见一眼即明的基础状态名（无需在完整说明里重复解释）
@@ -1984,11 +2107,8 @@ static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
 		if body == "":
 			continue
 		seen_names[st_name] = true
-		var min_t := int(st.get("minTurns", 0))
-		var max_t := int(st.get("maxTurns", 0))
-		var t_str := ""
-		if max_t > 0 and not body.contains("回合"):
-			t_str = "（%d 回合）" % min_t if min_t == max_t else "（%d~%d 回合）" % [min_t, max_t]
+		var t_str := XTianqiStateTip.turns_text(st)  # 不会自己到期的状态不写回合数
+		t_str = "（%s）" % t_str if t_str.contains("回合") and not body.contains("回合") else ""
 		detail_rows.append({"text": "%s：%s%s" % [st_name, body, t_str], "color": XUiSkin.TEXT_2})
 
 
@@ -2090,40 +2210,190 @@ static func draw_badge(ci: CanvasItem, raw: String, center: Vector2, radius: flo
 			ci.draw_line(center + Vector2(0.0, r * 0.42), center + Vector2(0.0, r * 0.92), col, lw, true)
 
 
-## P1-1 兜底：若伤害类主动招未在 buckets/effect 抽出伤害行，直接从 XTianqiSkills.spec 实读基础倍率与折算，绝不漏倍率
-static func _fallback_damage_line(obj: Dictionary, actor, total_hits: int) -> String:
+## 治根（T893 返修）：伤害行的倍率、段数直接从实际生效的公式（改写表 damage）和行动序列取，不再从旧说明的句子里摘。
+## 关掉 REAL_DAMAGE 回到只摘旧说明。读不了的（公式写在角色模块里、条件段）返回空／0，照旧用旧说明那一行。
+static var REAL_DAMAGE := true
+## 云裳学了云丝展幅（10276）后，这四招波及其余敌人
+const YUNSHANG_SPREAD := [10270, 10271, 10274, 10282]
+const _STAT_NAME := {"atk": "物攻", "mat": "魔攻", "def": "物防", "mdf": "魔防", "agi": "敏捷", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
+
+
+## 这一招公式的改写行：只认公式真由改写表／通用书表算的
+static func _damage_spec(obj: Dictionary) -> Dictionary:
+	var f := str(obj.get("damage", {}).get("formula", ""))
 	var sid := int(obj.get("id", 0))
-	var sp := XTianqiSkills.spec(sid)
-	var dmg = sp.get("damage", {})
-	if not (dmg is Dictionary) or dmg.is_empty():
-		return ""
-	var lv_mult := 1.0
-	if actor is XActor and XTianqiSkillText.on():
-		lv_mult = XSkillMastery.damage(obj, actor, 1000.0) / 1000.0
-	var coef := float(dmg.get("coef", 0.0))
-	if coef <= 0.0 and dmg.has("coef_pct"):
-		coef = float(dmg.get("coef_pct", 0.0)) / 100.0
-	if coef <= 0.0:
-		coef = 1.0
-	var stats: Dictionary = dmg.get("stats", {})
-	var fold_r := XTianqiBase.fold_rates(stats) if XTianqiBase.on() else {}
-	var sname := {"atk": "物攻", "mat": "魔攻", "def": "物防", "mdf": "魔防", "agi": "敏捷", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
+	var d = null
+	if f.begins_with("XTianqiSkills.formula("):
+		d = XTianqiSkills.spec(sid).get("damage")
+	elif f.begins_with("XTianqiGeneralBooks.formula("):
+		d = XTianqiGeneralBooks.spec(sid).get("damage")
+	return d if d is Dictionary else {}
+
+
+## 每段打多少：{main, rest}（rest 只有主副分算的招有）；算不出为空字典
+static func real_formula(obj: Dictionary, actor) -> Dictionary:
+	var d := _damage_spec(obj)
+	if d.is_empty() or d.has("flat"):
+		return {}
+	var k := float(d.get("coef_pct", 0.0)) / 100.0 if d.has("coef_pct") else float(d.get("coef", 0.0))
+	var lv := XSkillMastery.damage(obj, actor, 1000.0) / 1000.0 if actor is XActor and XTianqiSkillText.on() else 1.0
+	var tail := ""
+	for c in d.get("conds", []):
+		if str(c.get("if", "")) == "always" and not c.has("need") and not c.has("need_skill") and not c.has("skills"):
+			lv *= float(c.get("mult", 1.0))
+		elif str(c.get("if", "")) == "self_mp_frac":
+			tail = "×耗掉的魔法比例"
+	if k <= 0.0:
+		return {}
+	lv /= XTianqiSkills.cap_hits(d, obj)  # 合计由模块平分到各段的，写每段
+	var book := str(obj.damage.formula).begins_with("XTianqiGeneralBooks.")
+	var out := {"main": _formula_text(d, k * lv, book)}
+	if out.main == "":
+		return {}
+	out.main += tail
+	if d.has("sub_coef") and int(obj.get("scope", 0)) == 2:
+		out["rest"] = _formula_text(d, float(d.sub_coef) * lv, book) + tail
+	return out
+
+
+static func _formula_text(d: Dictionary, k: float, book := false) -> String:
+	var stats: Dictionary = d.get("stats", {"atk": 1})
+	var tops: Array = d.get("max_of", [])
+	var fold := XTianqiBase.fold_rates(stats, tops) if XTianqiBase.on() and not book else {}  # 通用书公式不折算副属性
 	var parts := []
-	for k in ["atk", "mat", "def", "mdf", "agi", "luk", "mhp", "mmp"]:
-		if not stats.has(k):
-			continue
-		var w := float(stats[k])
+	for s in _STAT_NAME:
+		var w := float(stats.get(s, 0.0)) * float(fold.get(s, 1.0)) * k
 		if w <= 0.0:
 			continue
-		var fr := float(fold_r.get(k, 1.0))
-		var eff := w * coef * fr * lv_mult
-		if k in ["mhp", "mmp"]:
-			parts.append("%s %s%%" % [sname[k], _fmt_num2(eff * 100.0)])
-		else:
-			parts.append("%s ×%s" % [sname[k], _fmt_num2(eff)])
-	if parts.is_empty():
-		return ""
-	var out := " ＋ ".join(PackedStringArray(parts))
-	if total_hits >= 2:
-		out = "每段 " + out + " · %d 段" % total_hits
-	return out
+		parts.append("%s %s%%" % [_STAT_NAME[s], _fmt_num2(w * 100.0)] if s in ["mhp", "mmp"] else "%s ×%s" % [_STAT_NAME[s], _fmt_num2(w)])
+	if not tops.is_empty():
+		var names := []
+		for s in tops:
+			var r := float(fold.get(str(s), 1.0))
+			names.append(str(_STAT_NAME[str(s)]) + ("" if is_equal_approx(r, 1.0) else " ×" + _fmt_num2(r)))
+		parts.append("%s取高 ×%s" % ["、".join(PackedStringArray(names)), _fmt_num2(k)])
+	return " ＋ ".join(PackedStringArray(parts))
+
+
+## 实际打几段（随机招是总段数）
+static func real_hits(obj: Dictionary) -> int:
+	return int(_hits_of(obj).get("main", 0))
+
+
+## 主目标、其余各打几段 {main, rest}：数行动序列里必定执行的 ACTION EFFECT，TARGET 段只算主目标、整队段两边都算；
+## 没有序列按 repeats。模块自己把合计分到各段的按 cap_hits。条件段按条件不成立数（多出来的段由附加写明）；另指目标的数不准，返回空
+static func _hits_of(obj: Dictionary) -> Dictionary:
+	var fixed := _panel_hits(int(obj.get("id", 0)))
+	if fixed.has("main"):
+		return {"main": int(fixed.main), "rest": int(fixed.get("rest", 0)), "split": bool(fixed.get("split", false)), "rest_rate": int(fixed.get("rest_rate", 0))}
+	var scope := int(obj.get("scope", 0))
+	var cap := int(XTianqiSkills.cap_hits(_damage_spec(obj), obj))
+	if cap > 1:
+		return {"main": cap, "rest": cap if scope == 2 else 0}
+	var n := 0
+	var rest := 0
+	if XActionSequence.has_sequence(obj):
+		for ph in obj.yepSeq:
+			var skip := []  # 每层条件：这一支要不要跳过
+			for c in obj.yepSeq[ph]:
+				var nm := str(c[0]).strip_edges().to_upper()
+				if nm.begins_with("IF "):
+					skip.append(true)
+				elif nm == "ELSE" and not skip.is_empty():
+					skip[-1] = false
+				elif nm == "END":
+					skip.pop_back()
+				elif nm == "ACTION EFFECT" and not skip.has(true):
+					var who := str(c[1][0]).strip_edges().to_upper() if c.size() > 1 and not (c[1] as Array).is_empty() else ""
+					if who in ["", "TARGET", "TARGETS"] or scope == 2:
+						n += 1
+					elif scope == 1 and who in _SEQ_ALL_ENEMIES:
+						n += 1
+						rest += 1
+					elif scope == 1 and who in ["NOT FOCUS", "NONPARTICIPANTS"]:
+						rest += 1
+					else:
+						return {}
+	else:
+		n = maxi(1, int(obj.get("repeats", 1)))
+	return {"main": n * (scope - 2) if scope in [3, 4, 5, 6] else n, "rest": n if scope == 2 else rest}
+
+
+## 段数由角色模块或条件段决定、表里数不出来的招：{main, rest, split 公式是合计、按段均分, rest_rate 其余各吃几成（%）}，写在 skill_categories.json 的 panel_hits；
+## 数对不对由 xiyou_tianqi_card_cast 每轮实放核
+static func _panel_hits(sid: int) -> Dictionary:
+	return _ensure().get("panel_hits", {}).get(str(sid), {})
+
+
+## 把旧说明摘出来的伤害行换成实际值：倍率按 real_formula、段数按 real_hits；主目标／其余分行，行尾浮动照旧。
+## 摘错成伤害的说明句（没有倍率）挪去附加
+static func _apply_real(kv_rows: Array, idx: Array[int], attach_rows: Array, obj: Dictionary, actor, wave := "") -> void:
+	var sid := int(obj.get("id", 0))
+	var from := int(_ensure().get("panel_cast", {}).get(str(sid), 0))
+	if from > 0:  # 自己不出伤、由公共事件或变招放出另一招的：读那一招
+		obj = XDB.rec("Skills", from)
+	var f := real_formula(obj, actor)
+	var got := _hits_of(obj)
+	var hits := int(got.get("main", 0))
+	var rest_hits := int(got.get("rest", 0))
+	if got.get("split", false) and not f.is_empty():
+		f["main"] = _scale_formula_div(str(f.main), hits)
+	if not f.is_empty() and not f.has("rest") and rest_hits > 0 and scope_key(obj, actor) == "single_and_all":
+		f["rest"] = f.main  # 单体招里另有整队一段：其余敌人按同一公式挨
+	var rows := []
+	for i in idx:
+		if str(kv_rows[i].get("label", "")) == "伤害":
+			rows.append(kv_rows[i])
+	if not f.is_empty():
+		for r in rows.duplicate():
+			if _prx("[×%]|取高|一半").search(str(r.text)) == null and not str(r.text).begins_with("其余"):
+				var note := _prx(" · \\d+ 段$").sub(_prx("^每段\\s*").sub(str(r.text), ""), "")
+				attach_rows.append({"label": "附加", "text": _tidy_prose(note), "color": XUiSkin.TEXT_2, "_kind": 2})
+				rows.erase(r)
+				kv_rows.erase(r)
+				idx.clear()
+	if rows.is_empty():
+		if f.is_empty():
+			return
+		rows.append({"label": "伤害", "text": f.main, "color": XUiSkin.TEXT})
+		kv_rows.append(rows[0])
+	idx.clear()
+	idx.append(kv_rows.find(rows[0]))
+	var has_rest := false
+	for r in rows:
+		var m := _prx("^(主目标 |其余 |起手 |随机一名敌人 )?(?:每段\\s*)?(.*?)(?: · (\\d+) 段)?( · 浮动 ±[\\d.]+%)?$").search(str(r.text))
+		var head := m.get_string(1)
+		var body := m.get_string(2)
+		var n := int(m.get_string(3))
+		if head == "其余 ":
+			has_rest = true
+			if f.has("rest"):
+				body = str(f.rest)
+			if int(got.get("rest_rate", 0)) > 0:
+				body = "各吃 %d%%" % int(got.rest_rate)
+			n = rest_hits if rest_hits > 0 else n
+			if _prx("^(?:各吃|按|承受|为主目标|一半)").search(body) != null:
+				n = 0
+		elif r == rows[0]:
+			if not f.is_empty():
+				body = str(f.main)
+			if hits > 0:
+				n = hits
+		r["text"] = head + _with_hits(body, n) + (m.get_string(4) if m.get_string(4) != "" or wave == "" else " · 浮动 ±" + wave)
+	if f.has("rest") and not has_rest:
+		var first: Dictionary = rows[0]
+		first["text"] = "主目标 " + str(first.text)
+		kv_rows.insert(kv_rows.find(first) + 1, {"label": "伤害", "text": "其余 " + _with_hits(str(f.rest), rest_hits) + ("" if wave == "" else " · 浮动 ±" + wave), "color": XUiSkin.TEXT})
+	elif not has_rest and sid in YUNSHANG_SPREAD and scope_key(obj, actor) == "all":
+		kv_rows[idx[0]]["text"] = "主目标 " + str(kv_rows[idx[0]].text)
+		kv_rows.insert(idx[0] + 1, {"label": "伤害", "text": "其余 各吃 %s%%" % _fmt_num2(XYunshang._spread_rate(actor) * 100.0), "color": XUiSkin.TEXT})
+
+
+static func _with_hits(expr: String, hits: int) -> String:
+	return "每段 %s · %d 段" % [expr, hits] if hits >= 2 else expr
+
+
+## P1-1 兜底：若伤害类主动招未在 buckets/effect 抽出伤害行，直接从实际公式出一行，绝不漏倍率
+static func _fallback_damage_line(obj: Dictionary, actor, total_hits: int) -> String:
+	var f := real_formula(obj, actor)
+	return "" if f.is_empty() else _with_hits(str(f.main), maxi(real_hits(obj), total_hits))

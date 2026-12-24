@@ -790,7 +790,7 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 	XHelpCard.cost_actor = null
 	var s1233: Array = kv_str.call(c1233.sections[0].kv_rows)
 	var wj_ok := s1233.any(func(x): return str(x).begins_with("伤害|每段 物攻 ×0.92 · 12 段")) \
-		and s1233.any(func(x): return str(x).contains("随机 4 次，每次三段（共 12 段）"))
+		and s1233.any(func(x): return str(x).contains("随机 4 次，每次 3 段"))
 	_check("step4_decisions_recast_single_all_p210_wanjian",
 		recast_names == ["混元太极·再释放", "乾坤倒置·再释放", "太极拳·再释放", "太极剑·再释放"]
 		and single_all_rw_ok and p210_ok and wj_ok,

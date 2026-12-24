@@ -8,12 +8,13 @@
   导出技能面板.py --self-test           # 故意写坏各条规则，验证每条规则都能报红
 """
 import argparse
-import csv
+import hashlib
 import json
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 # ---- 规则正则（一、三、四、五）----
 RE_R1_TOTAL = re.compile(r"合计|共\s*(?:[一二两三四五六七八九十]+|\d+)\s*段|[一二两三四五六七八九十]+\s*段|[（(][^）)]*段[^）)]*[）)]")
@@ -37,6 +38,17 @@ RE_R4_RES = re.compile(r"生命上限|魔法上限|最大生命值|最大魔法�
 # 中文与数字、±、% 之间必须留半角空格；± 前留空格、后紧跟数字
 RE_R5_CJK_NUM = re.compile(r"[\u4e00-\u9fff]\d|(?:\d|%)[\u4e00-\u9fff]")
 RE_R5_PM = re.compile(r"[\u4e00-\u9fff]±|±[\u4e00-\u9fff]|±\s+\d|[^\s（(]±")
+
+RE_R5_RES = re.compile(r"[\u4e00-\u9fff](?:TP|MP|HP)|\d(?:TP|MP|HP)|(?:TP|MP|HP)[\u4e00-\u9fff\d]")
+RE_R5_MINUS = re.compile(r"(?<![A-Za-z0-9])-\d")
+RE_R1_HAS_MULT = re.compile(r"×\s*\d|\d%|^其余 (?:一半|按扩散结算)$")
+RE_R1_SEG_TAIL = re.compile(r" · \d+ 段")
+RE_STAT = re.compile(r"最大生命|最大魔法|物攻|物抗|魔攻|魔抗|敏捷|幸运")
+RE_R3_EACH = re.compile(r"每段\s*[^，；]*×\s*\d")
+RE_R3_TALK = re.compile(r"有机会|[让使]敌人|晕过去|%\s*的?(?:概率|几率)使|的(?:概率|几率)")
+LONG_LABELS = ("附加", "条件", "特质", "代价", "限制", "特性", "心法", "时点", "护盾")
+MIN_ROWS = 1300
+HASH_HEAD = "# 数据表"
 
 RE_PCT_MULT = re.compile(r"×\s*\d+(?:\.\d+)?%")
 RE_OLD_STAT = re.compile(r"物理攻击|魔法攻击|物理防御|魔法防御|物防|魔防")
@@ -98,15 +110,30 @@ def check_row(sid: str, name: str, tag: str, body: str, exemptions: dict) -> lis
             add("R1_PROSE", f"伤害行夹说明或标点：{dl}")
         if RE_PCT_MULT.search(dl):
             add("R1_PCT_MULT", f"伤害行倍率未转小数：{dl}")
+        if not RE_R1_HAS_MULT.search(dl):
+            add("R1_NO_MULT", f"伤害行没有倍率：{dl or '（空）'}")
+        if ("每段 " in dl) != bool(RE_R1_SEG_TAIL.search(dl)):
+            add("R1_EACH_SEG", f"「每段」和「· N 段」要同时写：{dl}")
+        stats = RE_STAT.findall(dl.split("取高")[-1] if "取高" in dl else dl)
+        if len(stats) != len(set(stats)):
+            add("R1_DUP_STAT", f"同一属性写了两遍：{dl}")
 
     # ---- 三、附加行 & 通用大白话/截断 ----
     for al in att_lines:
-        if len(al) > 30:
-            add("R3_LEN30", f"附加单行超 30 字（{len(al)} 字）：{al}")
+        if RE_PCT_MULT.search(al):
+            add("R3_PCT_MULT", f"附加行倍率未转小数：{al}")
+        if RE_R3_EACH.search(al):
+            add("R3_EACH_MULT", f"每段倍率要写在伤害行：{al}")
         if RE_R3_DUP_TAG.search(al):
             add("R3_DUP_TAG", f"附加行重复标签/段数/套话：{al}")
 
+    if len(kv) != len({(lbl, val) for lbl, val in kv}):
+        add("R3_DUP_ROW", "有两行一样的字")
     for lbl, val in kv:
+        if lbl in LONG_LABELS and len(val) > 30:
+            add("R3_LEN30", f"{lbl}单行超 30 字（{len(val)} 字）：{val}")
+        if RE_R3_TALK.search(val):
+            add("R3_TALK", f"{lbl} 是大白话：{val}")
         if RE_R3_JARGON.search(val):
             add("R3_JARGON", f"{lbl} 含禁词/程序话：{val}")
         if "…" in val or "..." in val:
@@ -123,11 +150,65 @@ def check_row(sid: str, name: str, tag: str, body: str, exemptions: dict) -> lis
             add("R5_SPACE", f"{lbl} 中文与数字/% 缺空格：{val}")
         if RE_R5_PM.search(val):
             add("R5_PM_SPACE", f"{lbl} ± 空格不规范：{val}")
+        if RE_R5_RES.search(val):
+            add("R5_RES_SPACE", f"{lbl} TP／MP／HP 两边要空格：{val}")
+        if RE_R5_MINUS.search(val):
+            add("R5_MINUS", f"{lbl} 负号要用「−」：{val}")
 
     return errs
 
 
-def check_tsv(tsv_path: pathlib.Path, ex_path: pathlib.Path) -> list[tuple[str, str, str, str]]:
+def check_override(sid: str, ov: dict) -> list[tuple[str, str, str, str]]:
+    """覆写原文走同一套规则。倍率和段数由程序从实际公式取，覆写里不许再写伤害行。"""
+    if not isinstance(ov, dict):
+        return [("OV_SHAPE", sid, "覆写", "不是字典")]
+    errs = []
+    if ov.get("damage"):
+        errs.append(("OV_DAMAGE", sid, "覆写", f"伤害行不许手写：{ov['damage']}"))
+    parts = [f"伤害:{x}" for x in ov.get("damage", [])]
+    parts += [f"附加:{x}" for x in ov.get("attach", [])]
+    parts += [f"条件:{x}" for x in ov.get("cond", [])]
+    parts += [f"说明:{x}" for x in ov.get("detail", [])]
+    parts += [f"{lbl}:{ov[k]}" for k, lbl in (("cost", "消耗"), ("revive", "复活")) if ov.get(k)]
+    if ov.get("desc"):
+        parts.append(f"简介:{ov['desc']}")
+    # {state:801} 这类由程序填：状态效果当一段字（不同状态不同字），其余当一个数
+    plain = [re.sub(r"\{state:(\d+)\}", lambda m: "效果" + chr(0x4E00 + int(m[1])), x) for x in parts]
+    plain = [re.sub(r"\{[a-z]+(?::[\d.]+)?\}", "10", x) for x in plain]
+    got = check_row(sid, "覆写", "辅助", " | ".join(plain), {})
+    return errs + got
+
+
+def table_hash(ids, root: pathlib.Path) -> str:
+    """面板用到的两张数据表的指纹：改写表只算导出的这些招（和状态），别的角色数据改了不用重导。"""
+    data = root / "01_Godot工程/modes/xiyou/tianqi_data"
+    rework = json.loads((data / "skill_rework.json").read_text(encoding="utf-8"))
+    cats = json.loads((data / "skill_categories.json").read_text(encoding="utf-8"))
+    h = lambda v: hashlib.sha256(json.dumps(v, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+    layers = {k: v for k, v in rework.get("tune", {}).items() if isinstance(v, dict)}  # 调数层叠在 skills 上，一样会改面板
+    pick = lambda t: {i: t[i] for i in sorted(ids) if i in t}
+    part = {"skills": pick(rework.get("skills", {})), "states": rework.get("states", {}),
+            "tune": {k: {"skills": pick(v.get("skills", {})), "states": v.get("states", {})} for k, v in layers.items()}}
+    return f"{HASH_HEAD}\tskill_rework={h(part)}\tskill_categories={h(cats)}"
+
+
+def read_tsv(path: pathlib.Path) -> tuple[list[list[str]], str]:
+    rows, stamp = [], ""
+    for ln in path.read_text(encoding="utf-8").split("\n")[1:]:
+        if ln.startswith(HASH_HEAD):
+            stamp = ln
+        elif ln.strip():
+            rows.append(ln.split("\t"))
+    return rows, stamp
+
+
+def stamp_tsv(path: pathlib.Path, root: pathlib.Path) -> None:
+    lines = [x for x in path.read_text(encoding="utf-8").rstrip("\n").split("\n") if not x.startswith(HASH_HEAD)]
+    ids = [x.split("\t")[0] for x in lines[1:]]
+    path.write_text("\n".join([lines[0], table_hash(ids, root)] + lines[1:]) + "\n", encoding="utf-8")
+
+
+def check_tsv(tsv_path: pathlib.Path, ex_path: pathlib.Path, root: pathlib.Path | None = None) -> list[tuple[str, str, str, str]]:
     exemptions = {}
     if ex_path.exists():
         raw = json.loads(ex_path.read_text(encoding="utf-8"))
@@ -135,16 +216,21 @@ def check_tsv(tsv_path: pathlib.Path, ex_path: pathlib.Path) -> list[tuple[str, 
         for sid, info in exemptions.items():
             if not info.get("reason", "").strip():
                 raise ValueError(f"例外表 {sid} 缺少 reason 说明")
+    rows, stamp = read_tsv(tsv_path)
     all_errs = []
-    with tsv_path.open(encoding="utf-8") as f:
-        reader = csv.reader(f, delimiter="\t")
-        header = next(reader, None)
-        if not header:
-            raise ValueError("TSV 为空")
-        for r in reader:
-            if len(r) < 4:
-                continue
-            all_errs.extend(check_row(r[0], r[1], r[2], r[3], exemptions))
+    if len(rows) < MIN_ROWS:
+        all_errs.append(("F_ROWS", "-", "导出表", f"只有 {len(rows)} 行，少于 {MIN_ROWS}"))
+    for r in rows:
+        if len(r) < 4:
+            all_errs.append(("F_COLS", r[0], "导出表", f"缺列（{len(r)} 列）"))
+            continue
+        all_errs.extend(check_row(r[0], r[1], r[2], r[3], exemptions))
+    if root is not None:
+        if stamp != table_hash([r[0] for r in rows], root):
+            all_errs.append(("F_STALE", "-", "导出表", "数据表改过、面板没重导：跑 导出技能面板.py --check"))
+        cats = json.loads((root / "01_Godot工程/modes/xiyou/tianqi_data/skill_categories.json").read_text(encoding="utf-8"))
+        for sid, ov in cats.get("panel_overrides", {}).items():
+            all_errs.extend(check_override(sid, ov))
     return all_errs
 
 
@@ -180,13 +266,80 @@ def run_self_test() -> int:
         ("R4_RES", "消耗:最大MP 8% | 伤害:物攻 ×1 ＋ 生命上限 1%"),
         ("R5_SPACE", "伤害:物攻 ×1 | 附加:眩晕 30% 1回合"),
         ("R5_PM_SPACE", "伤害:物攻 ×1 · 浮动±25%"),
+        # T893 第三轮核查自造的坏样本：原来一条都拦不住
+        ("R1_NO_MULT", "伤害:单独判定暴击"),
+        ("R1_NO_MULT", "伤害:"),
+        ("R1_NO_MULT", "伤害:剥落 2 层金刚棘"),
+        ("R1_EACH_SEG", "伤害:每段 物攻 ×1"),
+        ("R1_EACH_SEG", "伤害:物攻 ×1 · 3 段"),
+        ("R1_DUP_STAT", "伤害:物攻 ×1 ＋ 物攻 ×2"),
+        ("R1_PCT_MULT", "伤害:物攻 ×99%"),
+        ("R1_VAR", "伤害:每段 物攻 ×1 · 浮动 ±25% · 2 段"),
+        ("R3_PCT_MULT", "伤害:物攻 ×1 | 附加:追击 物攻 ×150%"),
+        ("R3_EACH_MULT", "伤害:物攻 ×1 | 附加:追击每段 魔攻 ×0.33"),
+        ("R3_LEN30", "伤害:物攻 ×1 | 条件:这是一段故意超过三十个字用来验证条件单行超长拦截的测试文字内容"),
+        ("R3_LEN30", "伤害:物攻 ×1 | 特质:这是一段故意超过三十个字用来验证特质单行超长拦截的测试文字内容"),
+        ("R3_DUP_ROW", "伤害:物攻 ×1 | 附加:回复 10 TP | :回复 10 TP"),
+        ("R3_TALK", "伤害:物攻 ×1 | 附加:有机会让敌人晕过去"),
+        ("R3_TALK", "伤害:物攻 ×1 | 附加:30% 的概率使敌人眩晕"),
+        ("R5_RES_SPACE", "伤害:物攻 ×1 | 附加:不另耗TP"),
+        ("R5_RES_SPACE", "伤害:物攻 ×1 | 附加:回复 10TP"),
+        ("R5_MINUS", "伤害:物攻 ×1 | 附加:承伤 -20%"),
+        ("R4_RES", "伤害:物攻 ×1 | 附加:回复 10 点 TP"),
+        ("R3_BRACKET", "伤害:物攻 ×1 | 附加:追加「水龙"),
+        ("R3_OLD_STAT", "伤害:物攻 ×1 | 附加:魔防 −10%"),
     ]
     for expect_rule, bad_body in cases:
         res = check_row("99900", "坏样本", "凡技 · 单体 · 物理", bad_body, {})
         got_rules = {e[0] for e in res}
         assert expect_rule in got_rules, f"未拦住 {expect_rule}！样本={bad_body} 实得={res}"
         print(f"  ✓ 故意写坏 [{expect_rule}] 成功报红：{bad_body}")
-    print(f"SELF-TEST OK：全部 {len(cases)} 条坏样本均红，2 条合规样本 0 报。")
+    ov_cases = [
+        ("OV_DAMAGE", {"damage": ["两段合计 物攻 ×99%，浮动±25%"]}),
+        ("OV_DAMAGE", {"damage": ["魔攻 ×999"]}),
+        ("R3_JARGON", {"attach": ["命中时附加灼伤II，持续两回合…"]}),
+        ("R3_TRUNC", {"attach": ["命中时附加灼伤II，持续两回合…"]}),
+        ("R5_SPACE", {"cond": ["目标生命低于30% 时"]}),
+    ]
+    for expect_rule, bad_ov in ov_cases:
+        got_rules = {e[0] for e in check_override("99900", bad_ov)}
+        assert expect_rule in got_rules, f"覆写没拦住 {expect_rule}！样本={bad_ov} 实得={got_rules}"
+        print(f"  ✓ 覆写写坏 [{expect_rule}] 成功报红：{bad_ov}")
+    root = pathlib.Path(__file__).resolve().parents[1]
+    none = pathlib.Path("/nonexistent")
+    line = "\t".join(["%d", "招", "凡技 · 单体 · 物理", "伤害:物攻 ×1", ""])
+    full = ["ID\t技能名\t标签\t面板行\t完整说明"] + [line % i for i in range(1, MIN_ROWS + 101)]
+    with tempfile.TemporaryDirectory() as tmp:
+        t = pathlib.Path(tmp) / "x.tsv"
+
+        def rules(lines, stamp=True):
+            t.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            if stamp:
+                stamp_tsv(t, root)
+            return {e[0] for e in check_tsv(t, none, root) if e[0].startswith("F_")}
+
+        assert rules(full) == set(), "完整导出表误报"
+        files = [("F_ROWS", full[:1], True), ("F_ROWS", full[:-500], True), ("F_COLS", full + ["9\t招\t凡技"], True), ("F_STALE", full, False)]
+        for expect_rule, lines, st in files:
+            assert expect_rule in rules(lines, st), f"文件级没拦住 {expect_rule}"
+            print(f"  ✓ 导出表写坏 [{expect_rule}] 成功报红")
+        # 改了数据表没重导：系数、旧说明各改一处，指纹都要变
+        fake = pathlib.Path(tmp) / "r"
+        dst = fake / "01_Godot工程/modes/xiyou/tianqi_data"
+        dst.mkdir(parents=True)
+        src = root / "01_Godot工程/modes/xiyou/tianqi_data"
+        cats = (src / "skill_categories.json").read_text(encoding="utf-8")
+        rework = json.loads((src / "skill_rework.json").read_text(encoding="utf-8"))
+        (dst / "skill_categories.json").write_text(cats, encoding="utf-8")
+        ids = ["7101", "7104"]
+        base = table_hash(ids, root)
+        for sid, edit in (("7104", lambda k: k["damage"].update(coef=k["damage"]["coef"] + 2)), ("7101", lambda k: k.update(desc=["效果：有机会让敌人晕过去"]))):
+            one = json.loads(json.dumps(rework))
+            edit(one["skills"][sid])
+            (dst / "skill_rework.json").write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
+            assert table_hash(ids, fake) != base, f"改了 {sid} 指纹没变"
+            print(f"  ✓ 改数据表不重导 [{sid}] 成功报红")
+    print(f"SELF-TEST OK：全部 {len(cases) + len(ov_cases) + len(files) + 2} 条坏样本均红，2 条合规样本 0 报。")
     return 0
 
 
@@ -221,9 +374,10 @@ def main() -> int:
         rc = subprocess.call(cmd)
         if rc != 0:
             return rc
+        stamp_tsv(pathlib.Path(args.out), root)
 
     if args.check or args.check_only:
-        errs = check_tsv(pathlib.Path(args.out), pathlib.Path(args.exemptions))
+        errs = check_tsv(pathlib.Path(args.out), pathlib.Path(args.exemptions), root)
         by_rule: dict[str, int] = {}
         for r, _, _, _ in errs:
             by_rule[r] = by_rule.get(r, 0) + 1
@@ -234,7 +388,7 @@ def main() -> int:
             if len(errs) > args.limit:
                 print(f"  ... 其余 {len(errs) - args.limit} 处省略")
             return 1
-        print("PANEL CHECK PASSED：1336 招一、三、四、五硬校验全部归零（0 处违规）")
+        print("PANEL CHECK PASSED：全部主动招和覆写硬校验归零（0 处违规）")
     return 0
 
 

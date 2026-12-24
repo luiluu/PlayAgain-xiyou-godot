@@ -1,6 +1,7 @@
 extends Node
 ## T865 启封卡面与实放对账（常驻）：会放、能放的主动攻击招对着三个木桩各实放一遍，卡面写的段数、目标、倍率和实际不一致就红。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
+const PCast := preload("res://tests/lib/tq_panel_cast.gd")
 ## 全放一遍要六分多钟，按角色分成 PARTS 份，各有一个同名带号的场景（_2～_4 只换 part）；装备卡面和关开关对照只在第 1 份里跑
 const PARTS := 4
 @export var part := 1
@@ -222,6 +223,35 @@ func _cast(st: XState, a: XActor, sk: Dictionary, troop: int, n: int) -> Array:
 	return segs
 
 
+## T893 新面板的伤害行（玩家眼里的字）；放招那名角色、当前等级
+static func panel_lines(sid: int, a: XActor) -> Array:
+	var rec := XDB.rec("Skills", sid)
+	XHelpCard.cost_actor = a
+	var card: Dictionary = XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 4000.0), rec, a)
+	XHelpCard.cost_actor = null
+	var out := []
+	var label := ""
+	for sec in card.get("sections", []):
+		for kv in sec.get("kv_rows", []):
+			label = str(kv.label) if str(kv.get("label", "")) != "" else label
+			if label == "伤害":
+				out.append(XStatText.show(str(kv.get("text", ""))))
+	return out
+
+
+## 拿存下来的实放结果重核时，面板按现在的代码重出
+func _repanel(rows: Dictionary) -> void:
+	var made := {}
+	for k in rows:
+		var id := int(rows[k].actor)
+		if not made.has(id):
+			made[id] = _solo(id).actor(id)
+			made[id].change_level_mv(99)
+		var only: Array[int] = [int(k)]
+		made[id].skill_ids = only
+		rows[k]["panel"] = panel_lines(int(k), made[id])
+
+
 static var _esc := RegEx.create_from_string("(?i)\\\\[a-z]+\\[[^\\]]*\\]|\\\\[a-z{}!.|^<>]")
 
 
@@ -299,6 +329,7 @@ func _measure() -> Dictionary:
 					row.runs = again
 				XTianqiSkills.reload_table()
 				_strip_conds()
+			row["panel"] = panel_lines(sid, a)
 			row.card = _card(XDB.rec("Skills", sid))  # 云裳按等级自动补学被动，卡面跟着变，放完再取
 			row["tag_target"] = XTianqiSkillCategory.battle_target_text(XDB.rec("Skills", sid), a) if XTianqiSkillCategory.on() else ""
 			rows[str(sid)] = row
@@ -638,6 +669,7 @@ func _run() -> void:
 	var rows: Dictionary
 	if OS.has_environment("T865_ROWS"):
 		rows = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("T865_ROWS")))
+		_repanel(rows)
 	else:
 		rows = _measure()
 	if OS.has_environment("T865_OUT"):
@@ -649,6 +681,7 @@ func _run() -> void:
 		row["bad"] = judge(int(k), row)
 		row["own"] = own_hits(int(k), row.runs)
 		row["bad"].append_array(judge_mult(row))
+		row["panel_bad"] = _judge_panel(int(k), row)
 	var red := []
 	var used := {}
 	for k in rows:
@@ -662,6 +695,7 @@ func _run() -> void:
 			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, b, " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
 	_check("cast_all_moves", total >= 900 and rows.size() >= total / PARTS - 60, [rows.size(), total])
 	_check("card_matches_cast", red.is_empty(), red.slice(0, 40))
+	_check_panel(rows)
 	var stale := []
 	for why in EXEMPT:
 		for id in EXEMPT[why]:
@@ -699,6 +733,51 @@ const EXEMPT := {
 	"合击：由在场的刘关张各放自己那一招（632～634），自身不出伤": {543: ["放出来没有伤害", "伤害行读不出倍率"]},
 	"第一段挂上戮仙印记，之后每段 ×4；启封要不要留、卡上怎么写另开卡": {5576: ["倍率和实际差 ×4.00", "其他敌人倍率和实际差 ×4.00"], 5577: ["倍率和实际差 ×4.00", "其他敌人倍率和实际差 ×4.00"]},
 }
+
+
+# ---- 新面板的伤害行（T893）：每段倍率、段数、主次目标对实放，差 3% 以上就红。例外同上一张表的规矩 ----
+
+const PANEL_EXEMPT := {
+	"幸运到物攻一半、等于物攻各多一段，附加里写着；台上六维一样高，两段全吃到": {10171: ["写 2 段，实际 4 段"], 10172: ["写 2 段，实际 4 段"], 10173: ["写 2 段，实际 4 段"], 10174: ["写 6 段，实际 8 段"]},
+	"敏捷高于目标多打一段、三段时每段 −20%，附加里写着；台上敏捷高": {1226: ["写 2 段，实际 3 段"], 2121: ["写 2 段，实际 3 段"]},
+	"敏捷到目标 1.5 倍多两段，附加里写着；台上敏捷高": {10439: ["写 4 段，实际 6 段"]},
+	"控制招，只挂长梦，面板不写伤害": {5514: ["面板没有伤害行"]},
+	"原版连击普攻，没有改写卡，面板不写伤害": {3: ["面板没有伤害行"]},
+	"合击：由在场的刘关张各放自己那一招（632～634），木桩台上只有一个人，自身不出伤": {543: ["放出来没有伤害"]},
+	"岚脚会变成别的五式，两遍都变了招；变招各自另有一条对账": {223: ["倍率和实际差 ×1.33"]},
+	"按谷雨攒下的生命储备算，台上没有储备": {10292: ["伤害行读不懂：谷雨生命储备 ×0.03"]},
+	"学会就带黑暗伤害 +5%，附加里写着，倍率行只写招式本身": {8054: ["倍率和实际差 ×1.05"]},
+	"第一段挂上戮仙印记，之后每段 ×4，附加里写着": {5576: ["倍率和实际差 ×4.00", "其余倍率和实际差 ×4.00"], 5577: ["倍率和实际差 ×4.00", "其余倍率和实际差 ×4.00"]},
+	"云裳的被动双针并行（10277）让伤害招打两遍、每下按 55.5%，加成写在被动自己的卡上": {10270: ["写 1 段，实际 2 段", "倍率和实际差 ×0.56"], 10271: ["写 1 段，实际 2 段", "倍率和实际差 ×0.56"], 10274: ["写 1 段，实际 2 段", "倍率和实际差 ×0.55"], 10282: ["写 1 段，实际 2 段", "倍率和实际差 ×0.56"]},
+}
+
+
+func _judge_panel(sid: int, row: Dictionary) -> Array:
+	var r := row.duplicate()
+	r["own"] = own_hits(int(XTianqiSkillCategory._ensure().get("panel_cast", {}).get(str(sid), sid)), row.runs)
+	if r.own.is_empty():
+		r["own"] = own_hits(sid, row.runs)
+	return PCast.judge(r)
+
+
+func _check_panel(rows: Dictionary) -> void:
+	var red := []
+	var used := {}
+	for k in rows:
+		for b in rows[k].panel_bad:
+			if PANEL_EXEMPT.values().any(func(t): return (t.get(int(k), []) as Array).has(b)):
+				used["%s|%s" % [k, b]] = true
+			else:
+				red.append("%s %s：%s（面板 %s）" % [k, rows[k].name, b, rows[k].panel])
+	var stale := []
+	for why in PANEL_EXEMPT:
+		for id in PANEL_EXEMPT[why]:
+			for b in PANEL_EXEMPT[why][id]:
+				if rows.has(str(id)) and not used.has("%d|%s" % [id, b]):
+					stale.append("%d %s（%s）" % [id, b, why])
+	print("PANEL 对账 ", rows.size(), " 招，例外 ", used.size(), " 条")
+	_check("panel_matches_cast", red.is_empty(), red.slice(0, 40))
+	_check("panel_no_stale_exempt", stale.is_empty(), stale)
 
 
 static func excuse(id: int, b: String) -> String:
