@@ -979,6 +979,12 @@ func cached_param(i: int, compute: Callable) -> float:
 		param_cells[i] = compute.call(i)
 	return param_cells[i]
 
+## T899：状态表的改写换了（XTianqiSkills.reload_table，测试切开关用），按状态号记的几份都作废；不清的话先读过旧表的状态一直用旧数
+static func forget_states() -> void:
+	_state_param_cache = {}
+	_state_class_table = null
+	XActor._state_passive_table = null
+
 ## G_StateParam（未装 YEP_BaseParamControl 的分支）：(基础＋加值)×比率×强化率 之后再加状态备注 <G_ShuXing> 的固定值
 func param(i: int) -> float:
 	var v := param_base(i) + param_plus(i)

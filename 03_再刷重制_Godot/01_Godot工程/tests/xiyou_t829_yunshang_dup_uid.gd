@@ -402,9 +402,15 @@ func _test_p2_1_advance_dup_reload_unsaved(tianqi: bool) -> void:
 	var err := XYunshangOrders.advance(s1, XYunshangOrders.owned(s1))
 	check(tag + ".advance_ok", err == "" and XAdvance.rank(s1, XYunshang.ACTOR) == 1 and XYunshangOrders.owned(s1).is_empty(), err)
 	var s2 := _cold_load(1)
-	check(tag + ".reload_consistent_0_left",
-		s2 != null and XAdvance.rank(s2, XYunshang.ACTOR) == 1 and XYunshangOrders.owned(s2).is_empty(),
-		[XAdvance.rank(s2, XYunshang.ACTOR) if s2 != null else -1, XYunshangOrders.owned(s2).size() if s2 != null else -1])
+	if tianqi:
+		# T903：启封云裳订单改纯本档存储，不存档重读旧档整体回到进阶前（0 阶且 3 件俱在，件数与阶数一致）
+		check(tag + ".reload_consistent_0_left",
+			s2 != null and XAdvance.rank(s2, XYunshang.ACTOR) == 0 and XYunshangOrders.owned(s2).size() == 3,
+			[XAdvance.rank(s2, XYunshang.ACTOR) if s2 != null else -1, XYunshangOrders.owned(s2).size() if s2 != null else -1])
+	else:
+		check(tag + ".reload_consistent_0_left",
+			s2 != null and XAdvance.rank(s2, XYunshang.ACTOR) == 1 and XYunshangOrders.owned(s2).is_empty(),
+			[XAdvance.rank(s2, XYunshang.ACTOR) if s2 != null else -1, XYunshangOrders.owned(s2).size() if s2 != null else -1])
 
 	# 4 件同号（留第 1 件 A，只用 B/C/D 进阶）→ 不存档重读旧档：只剩 A 且进阶 1 次
 	_use_env(tag + "_keep1")
@@ -429,9 +435,16 @@ func _test_p2_1_advance_dup_reload_unsaved(tianqi: bool) -> void:
 	check(tag + "_k1.advance_ok", err4 == "" and XYunshangOrders.owned(sa1).size() == 1, err4)
 	var sa2 := _cold_load(1)
 	var rem4 := XYunshangOrders.owned(sa2)
-	check(tag + "_k1.reload_keeps_only_unselected",
-		sa2 != null and XAdvance.rank(sa2, XYunshang.ACTOR) == 1 and rem4.size() == 1 and str(rem4[0].get("instanceId", "")) == keep_id,
-		[XAdvance.rank(sa2, XYunshang.ACTOR) if sa2 != null else -1, rem4.size() if sa2 != null else -1])
+	if tianqi:
+		# T903：启封纯本档存储，不存档重读旧档整体回到进阶前（0 阶且 4 件俱在、保留件也在）
+		check(tag + "_k1.reload_keeps_only_unselected",
+			sa2 != null and XAdvance.rank(sa2, XYunshang.ACTOR) == 0 and rem4.size() == 4
+			and rem4.any(func(e): return str(e.get("instanceId", "")) == keep_id),
+			[XAdvance.rank(sa2, XYunshang.ACTOR) if sa2 != null else -1, rem4.size() if sa2 != null else -1])
+	else:
+		check(tag + "_k1.reload_keeps_only_unselected",
+			sa2 != null and XAdvance.rank(sa2, XYunshang.ACTOR) == 1 and rem4.size() == 1 and str(rem4[0].get("instanceId", "")) == keep_id,
+			[XAdvance.rank(sa2, XYunshang.ACTOR) if sa2 != null else -1, rem4.size() if sa2 != null else -1])
 
 
 ## T829 R1（P2-2）：A 穿在身上、B 在背包（以及方桌仓库另有一件 C），同 _yunUid → 读档 → A 脱下进星级仓库再取出 → 卖 A → 不存档重读旧档：B 不能被删，方桌仓库 C 也不受影响
@@ -498,10 +511,17 @@ func _test_p2_2_star_roundtrip_sell_worn_reload_unsaved(tianqi: bool) -> void:
 	XWarehouse.create(sw, "<纯仓:50>")
 	XWarehouse.deposit(sw, "armor", rw)
 	check(tag + "_wh.save", XSave.save(1))
-	var raw_led: Dictionary = JSON.parse_string(XSaveSeal.read_text(XYunshangOrders.path()))
-	var pid := str(sw.flags[XYunshangOrders.PROFILE_FLAG])
-	(raw_led.profiles[pid].journal as Array).append({"remove": wuid, "instance": "xg:999999", "baseId": int(rw.base), "src": "lose"})
-	XSaveSeal.store(XYunshangOrders.path(), JSON.stringify(raw_led))
+	if tianqi:
+		# T903 R1（P1-1）：启封云裳走本档 flags.tianqi.yunshang，不生成外部账本；往存档文件本档分区塞未重放 remove 验证不误伤方桌仓库
+		var raw_save: Dictionary = JSON.parse_string(XSaveSeal.read_text(XSave.path(1)))
+		var ysec: Dictionary = raw_save.flags.tianqi.yunshang
+		(ysec.journal as Array).append({"remove": wuid, "instance": "xg:999999", "baseId": int(rw.base), "src": "lose"})
+		XSaveSeal.store(XSave.path(1), JSON.stringify(raw_save))
+	else:
+		var raw_led: Dictionary = JSON.parse_string(XSaveSeal.read_text(XYunshangOrders.path()))
+		var pid := str(sw.flags[XYunshangOrders.PROFILE_FLAG])
+		(raw_led.profiles[pid].journal as Array).append({"remove": wuid, "instance": "xg:999999", "baseId": int(rw.base), "src": "lose"})
+		XSaveSeal.store(XYunshangOrders.path(), JSON.stringify(raw_led))
 	var sw2 := _cold_load(1)
 	check(tag + "_wh.wh_intact", sw2 != null and sw2.warehouses["纯仓"].items["armor"].size() == 1)
 

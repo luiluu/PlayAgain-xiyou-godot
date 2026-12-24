@@ -504,11 +504,40 @@ static func refine_price() -> Dictionary:
 	return data().get("refine", {})
 
 
+## 这一件的精铸价：表里 prices.<武器号> 有单写的用它，没有用统一价
+static func refine_cost(item: Dictionary) -> Dictionary:
+	var r := refine_price()
+	return r.get("prices", {}).get(str(int(item.get("base", 0))), r)
+
+
 ## 能精铸的：表里的旧兵，等级还没到精铸那一档（精铸只改等级、品质，不另记标记）
 static func refinable(item) -> bool:
 	var r := refine_price()
 	return item is Dictionary and str(item.get("kind", "")) == "weapon" and not XTianqiGear.borrowed_base(item) and not r.is_empty() \
 		and r.weapons.any(func(x): return int(x) == int(item.get("base", 0))) and int(item.get("meta", {}).get("req_level", 0)) < int(r.level)
+
+
+## 精铸过的旧兵：名单里的武器，等级已到精铸那一档、原表没到（精铸不另记标记）。不看 REFINE，关了开关也认得出
+static func is_refined(item) -> bool:
+	var r := refine_price()
+	if not (item is Dictionary) or r.is_empty() or str(item.get("kind", "")) != "weapon" or not r.weapons.any(func(x): return int(x) == int(item.get("base", 0))):
+		return false
+	return int(item.get("meta", {}).get("req_level", 0)) >= int(r.level) and int(XDB.rec("Weapons", int(item.base)).get("meta", {}).get("req_level", 0)) < int(r.level)
+
+
+## 精铸后面板主涨哪一项（2＝物攻，4＝魔攻，-1＝照原表）：变招实际吃的那一种（refine.main.<武器号>）。原表是照物攻、魔攻哪列高分的，
+## 红丸只写了物攻、变招却吃魔攻，至臻霸王丸两列一样、变招只吃物攻。REFINE_MAIN＝false 退回照原表
+static var REFINE_MAIN := true
+static func refine_main(item) -> int:
+	if not REFINE_MAIN or not (item is Dictionary) or str(item.get("kind", "")) != "weapon":
+		return -1
+	var m := str(refine_price().get("main", {}).get(str(int(item.get("base", 0))), ""))
+	return -1 if m == "" or not is_refined(item) else (4 if m == "mat" else 2)
+
+
+## 星级仓库：精铸过的旧兵西游档不列、不能取（名字、等级、词条在那边都不对），原物留在仓库；启封档之间照常互通
+static func star_refined_blocked(s: XState, item) -> bool:
+	return is_refined(item) and not (s != null and XTianqi.active(s))
 
 
 static func refine_candidates(s: XState) -> Array:
@@ -537,7 +566,7 @@ static func refine_error(s: XState, item: Dictionary) -> String:
 		return "未持有这件兵器"
 	if who != null and int(who.level) < int(r.level):
 		return "佩戴者尚未达到 %d 级，请先卸下" % int(r.level)
-	return _price_error(s, r)
+	return _price_error(s, refine_cost(item))
 
 
 ## 原地精铸：同一个实例，词条、宝珠、镶嵌都不动，等级品质换档，词条补满条数。返回 {ok: 新补的词条} 或 {error}，失败不动材料
@@ -566,7 +595,7 @@ static func refine(s: XState, item: Dictionary, rng := Callable()) -> Dictionary
 	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
 	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng)
 	XTianqiAffixRoll.set_affixes(item, list)
-	_pay_price(s, r)
+	_pay_price(s, refine_cost(item))
 	for a in s.members():
 		a.param_mark_dirty()
 		a.refresh_passive()
@@ -984,6 +1013,7 @@ static func act_begin(logic, u, skill) -> void:
 	var next_pen := false
 	if u is XActor and skill is Dictionary and not is_it:
 		var un := _unit(logic, u)
+		XTianqiAttackLine.guard_end(logic, u)
 		last_elem_snap = int(un.last_elem)
 		poise = _poise_ready(logic, u)
 		thunder = is_dmg and is_skill(u, skill) and has(u, "odd_thunder") and bool(un.thunder_ready)
@@ -1916,7 +1946,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			var chosen_elem := _pick_fire_or_ice_elem(logic, t, best_fi)
 			if chosen_elem > 0:
 				f.ranshuang_done = true
-				if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance):
+				# T891（D510）：灼烧／冻伤是元素特效，几率同样乘这一下的元素通过率
+				var res_fi := float(best_fi.resistance) if best_fi.has("resistance") else float(_elem_effective_rate(logic, t, chosen_elem)[0])
+				if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance) * XTianqiElementEffects.resist_through(res_fi):
 					_apply_fire_or_ice(logic, u, t, int(fi.status_turns), hp_loss, chosen_elem)
 	# 9) 穿云弩（P2-6）：主动命中附加当前护盾 25% 稳定伤害（按派生来源记账，补齐 animationId，避免 died=true 与独立 collapse 双倒地）
 	if not bool(f.shield_bonus_done) and float(u.shield) > 0.0 and t.is_alive():

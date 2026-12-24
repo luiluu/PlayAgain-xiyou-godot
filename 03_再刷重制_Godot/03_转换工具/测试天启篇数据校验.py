@@ -86,6 +86,97 @@ class PermanentTimedRules(unittest.TestCase):
         self.assertEqual(len(chk.permanent_timed_rules({}, {}, self.DB)), 1)
 
 
+class SeqPhaseRules(unittest.TestCase):
+    """T878：动作脚本改写要落在有这条命令的段；开头、收尾几段只许删、换命令。"""
+    DB = [None, {'id': 1, 'yepSeq': {'setup': [['Add State 954', ['actors']]], 'whole': [['action effect', []]], 'target': [['Add State 7', ['target']]]}}, {'id': 2}]
+    DROP = {'op': 'drop_cmd', 'match': 'Add State 954'}
+
+    def bad(self, row, sid='1', db=DB):
+        return chk.seq_phase_rules({'skills': {sid: row}}, db)
+
+    def test_ok(self):
+        self.assertEqual(self.bad({'setup_seq': [self.DROP]}), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_cmd', 'match': 'Add State 7'}, {'op': 'drop_if', 'match': 'x'}]}), [])
+        self.assertEqual(self.bad({'setup_seq': [{'op': 'replace_cmd', 'match': 'Add State 954', 'to': 'Add State 8'}, {'op': 'drop_cmd', 'match': 'Add State 8'}]}), [])
+
+    def test_wrong_phase(self):  # 签弟忏悔第一次就是这么写的：seq 够不到 setup 段
+        out = self.bad({'seq': [self.DROP]})
+        self.assertEqual(len(out), 1)
+        self.assertIn('在 setup 段', out[0])
+        self.assertTrue(self.bad({'finish_seq': [self.DROP]}))
+
+    def test_format(self):
+        for ops in ([], {}, [{'op': 'keep_effects', 'n': 1}], [{'op': 'drop_cmd'}], [{'op': 'replace_cmd', 'match': 'Add State 954'}]):
+            self.assertTrue(self.bad({'setup_seq': ops}), ops)
+            self.assertTrue(self.bad({'setup_seq': ops}, db=None), ops)
+
+    def test_no_script(self):
+        self.assertTrue(self.bad({'setup_seq': [self.DROP]}, '2'))
+        self.assertEqual(self.bad({'setup_seq': [self.DROP]}, db=None), [])
+
+
+class TurnsTickRules(unittest.TestCase):
+    """T899：写了几回合、解除时机却是 0（引擎不倒数，等于整场）要报。"""
+    DB = [None, {'id': 1, 'name': '甲', 'autoRemovalTiming': 0}, {'id': 2, 'name': '乙', 'autoRemovalTiming': 2}]
+
+    def bad(self, sp, sid='1', books=False):
+        t, b = ({}, {'states': {sid: sp}}) if books else ({'states': {sid: sp}}, {})
+        return chk.turns_tick_rules(t, b, self.DB)
+
+    def test_never_ticks(self):
+        self.assertEqual(len(self.bad({'turns': 3})), 1)
+        self.assertEqual(len(self.bad({'turns': 3, 'auto': 0}, '2')), 1)
+        self.assertEqual(len(self.bad({'turns': 3}, books=True)), 1)
+
+    def test_ok(self):
+        self.assertEqual(self.bad({'turns': 3, 'auto': 2}), [])
+        self.assertEqual(self.bad({'turns': 3}, '2'), [])
+        self.assertEqual(self.bad({'turns': 99}), [])  # 有意整场
+        self.assertEqual(self.bad({}), [])
+
+
+class SeqStateRules(unittest.TestCase):
+    """T899：动作脚本、公共事件挂的状态，效果表和卡面都没写要报；进白名单的放行，白名单没理由、过时也报。"""
+    ST = {7: {'id': 7, 'name': '破阵——炽魂'}}
+    CE = {5: {'id': 5, 'list': [{'code': 313, 'parameters': [0, 1, 0, 7]}]}}
+
+    def bad(self, row=None, seq=(['Add State 7', ['user']],), eff=(), white=None, drops=None, extra=None):
+        db = [None, {'id': 1, 'yepSeq': {'whole': list(seq)}, 'effects': list(eff)}]
+        t = {'skills': {'1': dict({'desc': ['造成伤害。']}, **(row or {})), **(extra or {})}}
+        return chk.seq_state_rules(t, db, self.ST, self.CE, drops or {}, white or {})
+
+    def test_hidden_state(self):
+        out = self.bad()
+        self.assertEqual(len(out), 1)
+        self.assertIn('动作脚本 whole 段挂了状态 7', out[0])
+
+    def test_written_or_dropped(self):
+        self.assertEqual(self.bad({'desc': ['自身获得炽魂。']}), [])
+        self.assertEqual(self.bad(eff=[{'code': 21, 'dataId': 7}]), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_cmd', 'match': 'Add State 7'}]}), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_if', 'match': 'isLearned'}]}, seq=(['if isLearned(9)', []], ['Add State 7', ['user']], ['end', []])), [])
+
+    def test_condition_card(self):  # 条件里点名的被动写了就算写了
+        seq = (['if user.isLearnedSkill(9)', []], ['Add State 7', ['user']], ['end', []])
+        self.assertEqual(self.bad(seq=seq, extra={'9': {'desc': ['攻击后获得炽魂。']}}), [])
+        self.assertEqual(len(self.bad(seq=seq, extra={'9': {'desc': ['攻击 +5%。']}})), 1)
+
+    def test_common_event(self):
+        eff = [{'code': 44, 'dataId': 5}]
+        self.assertIn('公共事件 5', self.bad(seq=(), eff=eff)[0])
+        self.assertEqual(self.bad(seq=(), eff=eff, drops={5: [[313, 7]]}), [])
+        self.assertEqual(self.bad(seq=(), eff=eff, drops={5: [[313, -1]]}), [])
+
+    def test_white(self):
+        self.assertEqual(self.bad(white={'skills': {'1': {'7': '内部标记'}}}), [])
+        self.assertEqual(self.bad(white={'states': {'7': '内部标记'}}), [])
+        self.assertEqual(len(self.bad(white={'states': {'7': ''}})), 1)
+        self.assertEqual(len(self.bad(seq=(), white={'skills': {'1': {'7': '内部标记'}}})), 1)
+
+    def test_event_drops_parse(self):
+        self.assertIn([333, 851], chk.event_drops()[1084])
+
+
 class AffixSlotRules(unittest.TestCase):
     """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
     def setUp(self):
@@ -1872,9 +1963,12 @@ class ElementEffectsRules(unittest.TestCase):
             (lambda t: t['effect_tiers']['many'].__setitem__('chance', 2), 'chance'),
             (lambda t: t['effect_tier_of'].__setitem__('5', 'huge'), 'effect_tier_of'),
             (lambda t: t['effect_rules'].__setitem__('stun_shared_cooldown', -1), 'stun_shared_cooldown'),
+            (lambda t: t['effect_rules'].pop('resist_through'), 'resist_through'),
+            (lambda t: t['effect_rules']['resist_through'].__setitem__('max', 1.5), 'resist_through'),
             (lambda t: t['effect_immunity']['2']['constitution'].append(11), 'constitution'),
             (lambda t: t['effect_immunity'].__setitem__('8', {}), '神圣以外'),
             (lambda t: t['effect_merge'].__setitem__('2', ''), 'effect_merge'),
+            (lambda t: t['old_state_elements']['3'].append(17), '归了两系'),
             (lambda t: t['holy_ally'].__setitem__('by_nature', 1), 'by_nature'),
             (lambda t: t['holy_ally']['skills'].append('5571'), 'holy_ally.skills'),
             (lambda t: t['holy_ally']['exclude'].append(5571), '重叠'),
@@ -2672,6 +2766,37 @@ class StatFoldAndForceCut(unittest.TestCase):
         self.assertEqual(chk.coef_integer_rules(t({'ce': 1683, 'pct': 28})), [])
         for fc in ({'ce': 1683, 'pct': 0.28}, {'ce': 1683, 'pct': 0}, {'ce': 1683}, {'ce': 0, 'pct': 28}, 28):
             self.assertTrue(chk.coef_integer_rules(t(fc)), fc)
+
+
+class T881Rows(unittest.TestCase):
+    """T881：mastery_cap 必带 level_pct、放完降生命 self_hp_to、状态受伤加成 taken_pct 的格式。"""
+    def setUp(self):
+        self.t = copy.deepcopy(chk._read_table('skill_rework.json'))
+
+    def bad(self, word):
+        return [x for x in chk.skill_rework_rules(self.t) if word in x]
+
+    def test_ok(self):
+        self.assertEqual(self.bad('T881'), [])
+
+    def test_mastery_cap_needs_level(self):
+        del self.t['attack_line']['actors']['152']['level_pct']
+        self.assertTrue(self.bad('就要写 level_pct'))
+
+    def test_self_hp_to(self):
+        for v in (0, 0.5, '1', True):
+            self.t['skills']['10458']['self_hp_to'] = v
+            self.assertTrue(self.bad('self_hp_to'), v)
+
+    def test_taken_pct(self):
+        for v in (0, 0.5, 301, True):
+            self.t['states']['2720']['taken_pct'] = v
+            self.assertTrue(self.bad('taken_pct'), v)
+
+    def test_taken_pct_not_twice(self):
+        self.t['tune']['T899']['states']['2720'] = {'traits': [{'code': 23, 'dataId': 6, 'value': 1.5}]}
+        self.t = chk.apply_skill_tune(self.t)
+        self.assertTrue(self.bad('写了两份'))
 
 
 if __name__ == '__main__':

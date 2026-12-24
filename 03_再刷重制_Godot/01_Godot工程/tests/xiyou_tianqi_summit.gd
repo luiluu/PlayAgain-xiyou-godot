@@ -283,7 +283,8 @@ func _honghuang() -> void:
 	host.answers = [0, 0, 0]
 	await XTianqiSummit.run_door(host, s2)
 	_check("honghuang_done", int(s2.variable(1476)) == 1 and _has(host, "完美通关") and bool(XTianqiSummit.progress(s2).honghuang), host.said)
-	_check("honghuang_global", float(XGlobalVars.stored().variables.get(1476, 0)) == 1.0, XGlobalVars.stored())
+	# T903：启封的跨存档变量记在自己那份里，西游那份不许动
+	_check("honghuang_global", float(XGlobalVars.stored(true).variables.get(1476, 0)) == 1.0 and not XGlobalVars.stored(false).variables.has(1476), [XGlobalVars.stored(true), XGlobalVars.stored(false)])
 	# 开着、没打过鸿钧：天启篇默认不学 6213；开关关掉照原版学
 	var s3 := _state(36)
 	s3.set_switch(2483, true)

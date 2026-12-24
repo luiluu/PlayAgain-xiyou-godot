@@ -11,6 +11,7 @@ extends RefCounted
 ## - HIGHER_EFFECTS（O-435）：高阶属性（11 虚空吞没 / 12 混沌随机 / 13 空间空蚀 15% 真伤）
 ## - SKILL_SHIFTS（O-436）：技能/被动转属（水/风/虚空/混沌）、转换书（1039 改名、3101~3105、互斥与仅炼狱/证道掉落）
 ## - EFFECTS（O-664，T480）：元素独特效果（XTianqiElementEffects，设计稿《天启篇_元素独特效果_v0.3》）：十系效果、圣护、行动位停手；false＝回到改前（不记账、不取子流、不挂效果状态）
+## - EFFECT_RESIST（O-775，T891／D510）：元素抗性也抵抗该系特效，挂上几率 ×（1－抗性）（XTianqiElementEffects.resist_through；燃霜的灼烧／冻伤同吃）；false＝几率不看抗性
 ## - PHYSICAL_DUAL_KEEP_NEUTRAL：待确认项 B（true＝8 个自然物攻保留 [0, 水/风] 双属性；false＝默认单水/单风）
 
 static var ENABLED := true
@@ -19,6 +20,7 @@ static var WEAK_EXPOSURE := true
 static var HIGHER_EFFECTS := true
 static var SKILL_SHIFTS := true
 static var EFFECTS := true
+static var EFFECT_RESIST := true
 static var PHYSICAL_DUAL_KEEP_NEUTRAL := false
 ## T317：破阵 1047「物理免疫」／1048「元素免疫」原版查「行动元素里有没有物理（元素 1）」；DECK 把物理转成无属性后再没有招带元素 1，
 ## 1048 挡掉一切、1047 什么都不挡（31～34 层守层者过 30% 血后全免疫）。只在 DECK 生效时改（DECK 关着元素 1 还在，照原版查元素）；西游档不变。
@@ -1224,7 +1226,12 @@ static func profile_tooltip(prof: Dictionary) -> String:
 		lines.append("当前阶段：第 %d 阶段" % int(prof.phase))
 	var fmt := func(arr: Array): return "、".join(arr.map(func(e): return element_name(int(e)))) if not arr.is_empty() else "无"
 	lines.append("弱点（+50%% / 转换书+25%%）：%s" % fmt.call(prof.get("weak", [])))
-	lines.append("抗性（-33%%）：%s" % fmt.call(prof.get("resist", [])))
+	if EFFECT_RESIST:
+		lines.append("抗性（伤害、状态概率 −%d%%）：%s" % [roundi((1.0 - float(data().get("rates", {}).get("resist", 0.67))) * 100.0), fmt.call(prof.get("resist", []))])
+	else:
+		lines.append("抗性（-33%%）：%s" % fmt.call(prof.get("resist", [])))
+	if EFFECT_RESIST and not ((prof.get("resist", []) as Array).is_empty() and (prof.get("immune", []) as Array).is_empty()):
+		lines.append("灼伤、冰冷、碎甲、麻痹等概率状态，触发概率随对应抗性降低。")
 	lines.append("免疫（无效 0%%）：%s" % fmt.call(prof.get("immune", [])))
 	lines.append(XTianqiNature.FLOOR_HELP)  # T482：楼层免疫是伤害倍率 0，和角色属性（只挡元素效果）两回事
 	return "\n".join(lines)

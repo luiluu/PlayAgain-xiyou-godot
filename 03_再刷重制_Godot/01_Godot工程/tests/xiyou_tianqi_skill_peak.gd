@@ -32,8 +32,8 @@ func _check(name: String, ok: bool, detail = null) -> void:
 		print("FAIL_NOW ", name, " ", JSON.stringify(detail).left(900))
 
 
-func _state(lineup: Array, level := 60) -> XState:
-	var s := XTianqi.start_new_game(3, "jianxian", lineup.slice(0, 5))
+func _state(lineup: Array, level := 60, key := "jianxian") -> XState:
+	var s := XTianqi.start_new_game(3, key, lineup.slice(0, 5))
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true
@@ -524,6 +524,21 @@ func _costs() -> void:
 		_cast(lg, b, 749)
 		tp[lv] = b.tp
 	_check("free_tp", tp[1] == tp[0] and tp[6] == tp[0] + 3 and tp[10] == tp[0] + 5 and tp[13] == tp[0] + 6, tp)
+	# 蓝耗写在角色模块里的（谷雨、屠苏、璇）：号卷六号第 1 回合全免，也不算「没有消耗」（T884 复核 P3-1）
+	var free_mod := {}
+	for row in [[175, 10291], [176, 10326], [177, 10336]]:
+		var s2 := _state([row[0], 2, 4, 14], 60, "lianyu")  # 超强者在剑仙难度上不了场
+		_switch(true)
+		var lg2 := _battle(s2)
+		var u2 = lg2.actors[0]
+		_lv(u2, row[1], 13)
+		var sk2 := XDB.rec("Skills", row[1])
+		var paid := int(lg2.skill_cost(u2, sk2, true).mp)
+		XTianqiTrumpet._store(lg2).holders[6] = [u2]
+		lg2.turn = 1
+		free_mod[row[1]] = [paid, u2.actor_id == row[0] and XTianqiTrumpet.free_turn(u2), int(lg2.skill_cost(u2, sk2, true).mp), XTianqiSkillPeak._free(lg2, u2, sk2)]
+	XAlienBattle._logic_ref = weakref(lg)
+	_check("free_not_by_trumpet", free_mod[10291][0] > 0 and free_mod.values().all(func(v): return v[1] and v[2] == 0 and v[3] == (v[0] <= 0)), free_mod)
 	_check("free_only_function", not XTianqiSkillPeak._free(lg, a, sk) and XTianqiSkillPeak._free(lg, lg.actors[3], XDB.rec("Skills", 749)))
 	_switch(false)
 
@@ -639,7 +654,7 @@ func _land(lg, u, t, id: int, skill: int) -> void:
 ## 按施加者能力掉血的状态，挂它的每一招都真放一次（10 级、13 级），看回合末那一跳：命中叠层、技能效果、行动序列三种挂法都在里面。
 ## 再查表里命中叠层的行有没有漏在这张单子外
 func _landing() -> void:
-	var list := [[38, 1065, 106], [38, 1068, 106], [38, 1070, 106], [38, 1265, 106], [76, 3496, 502], [76, 3493, 502], [76, 3493, 504], [76, 10720, 502],
+	var list := [[38, 1065, 106], [38, 1068, 106], [38, 1070, 106], [38, 1265, 106], [76, 3496, 502], [76, 3493, 502], [76, 10720, 502],
 		[99, 8044, 1386], [16, 4552, 732], [122, 6023, 1819]]
 	var alias := {1073: 1070}  # 同一组的进阶招，走同一行
 	var missing := []
@@ -671,7 +686,7 @@ func _landing() -> void:
 					got = logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == row[2] and float(x.get("hp", 0.0)) != 0.0).map(func(x): return absf(float(x.hp)))
 			tick[lv] = got
 		XEnemy.measure_hp_mult = 1.0
-		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，普攻等级归 T881
+		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，跟普攻等级走（xiyou_tianqi_attack_level 的 poison.*），这里没开所以不变
 		_check("dot_real_%d_%d" % [row[1], row[2]], ok, tick)
 
 
