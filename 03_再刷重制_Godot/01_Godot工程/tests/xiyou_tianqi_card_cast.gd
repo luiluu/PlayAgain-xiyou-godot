@@ -4,6 +4,7 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const PCast := preload("res://tests/lib/tq_panel_cast.gd")
 ## 全放一遍要六分多钟，按角色分成 PARTS 份，各有一个同名带号的场景（_2～_4 只换 part）；装备卡面和关开关对照只在第 1 份里跑
 const PARTS := 4
+const EXTRA := 5  # 第 5 份：前四份没收进来、面板却写着伤害行的招，只核面板
 @export var part := 1
 const STAND_IN := 3
 var results: Array = []
@@ -116,6 +117,45 @@ func _wanted() -> Dictionary:
 		if r.is_empty() or str(r.get("name", "")).strip_edges() == "" or not int(r.get("damage", {}).get("type", 0)) in [1, 5] or not int(r.get("scope", 0)) in range(1, 7) or int(r.get("occasion", 0)) == 3 or int(r.get("stypeId", 0)) == 4:  # 4＝被动，战斗里不列（剑一～剑八）
 			continue
 		out.get_or_add(own[sid], []).append(sid)
+	return out
+
+
+## 第 EXTRA 份专放的招：面板表里写着伤害行、上面没收进来的（装备带的、自动触发的、五条悟和芙空咩咩子自己一套的）。
+## 从面板表现算，不列名单：谁新加一招伤害招，不在前四份里就自动落到这里
+func _extra(base: Dictionary) -> Dictionary:
+	var have := {}
+	for id in base:
+		for sid in base[id]:
+			have[int(sid)] = true
+	var who := {}
+	var groups: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(XTianqiSkillLevel.PATH)).actors
+	for id in groups:
+		for sid in groups[id].attack:
+			who[int(sid)] = int(id)
+		for g in groups[id].groups:
+			for sid in g.ids:
+				who[int(sid)] = int(id)
+	var more: Dictionary = XTianqiSkillCategory._ensure().get("extra_skills", {})
+	for b in more:
+		if more[b] is Dictionary:
+			for sid in more[b]:
+				who.get_or_add(int(sid), STAND_IN)
+	var out := {}
+	var made := {}
+	for sid in who:
+		if have.has(sid):
+			continue
+		var id: int = who[sid]
+		var own = XTianqiSkills.spec(sid).get("actor")
+		if typeof(own) in [TYPE_INT, TYPE_FLOAT]:
+			id = int(own)
+		if XTianqiFukong.owns_actor(id):
+			id = XTianqiFukong.ACTOR_FUKONG if sid < XTianqiFukong.MM_FLYING_SPIKE else XTianqiFukong.ACTOR_MIEMIEZI
+		if not made.has(id):
+			made[id] = _solo(id).actor(id)
+			made[id].change_level_mv(99)
+		if not panel_lines(sid, made[id]).is_empty():
+			out.get_or_add(id, []).append(sid)
 	return out
 
 
@@ -291,7 +331,11 @@ func _measure() -> Dictionary:
 	var want := _wanted()
 	_strip_conds()
 	total = want.values().reduce(func(n, l): return n + l.size(), 0)
-	want = _share(want)
+	if part == EXTRA:
+		want = _extra(want)
+		total = want.values().reduce(func(n, l): return n + l.size(), 0)
+	else:
+		want = _share(want)
 	if OS.has_environment("T865_ONLY"):  # 只放这几招（调试）
 		var only_ids := Array(OS.get_environment("T865_ONLY").split(",")).map(func(x): return int(x))
 		for id in want:
@@ -678,9 +722,10 @@ func _run() -> void:
 		f.close()
 	for k in rows:
 		var row: Dictionary = rows[k]
-		row["bad"] = judge(int(k), row)
+		row["bad"] = [] if part == EXTRA else judge(int(k), row)
 		row["own"] = own_hits(int(k), row.runs)
-		row["bad"].append_array(judge_mult(row))
+		if part != EXTRA:
+			row["bad"].append_array(judge_mult(row))
 		row["panel_bad"] = _judge_panel(int(k), row)
 	var red := []
 	var used := {}
@@ -693,7 +738,7 @@ func _run() -> void:
 				continue
 			red.append("%s %s：%s" % [k, row.name, b])
 			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, b, " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
-	_check("cast_all_moves", total >= 900 and rows.size() >= total / PARTS - 60, [rows.size(), total])
+	_check("cast_all_moves", rows.size() >= 80 if part == EXTRA else total >= 900 and rows.size() >= total / PARTS - 60, [rows.size(), total])
 	_check("card_matches_cast", red.is_empty(), red.slice(0, 40))
 	_check_panel(rows)
 	var stale := []
@@ -775,6 +820,8 @@ func _check_panel(rows: Dictionary) -> void:
 			for b in PANEL_EXEMPT[why][id]:
 				if rows.has(str(id)) and not used.has("%d|%s" % [id, b]):
 					stale.append("%d %s（%s）" % [id, b, why])
+	for b in red:
+		print("PBAD ", b)
 	print("PANEL 对账 ", rows.size(), " 招，例外 ", used.size(), " 条")
 	_check("panel_matches_cast", red.is_empty(), red.slice(0, 40))
 	_check("panel_no_stale_exempt", stale.is_empty(), stale)

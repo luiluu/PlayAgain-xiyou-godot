@@ -957,7 +957,7 @@ static func _norm_resources(s: String) -> String:
 	return t
 
 
-## 汉字与数字、±、% 之间补半角空格（规则五；不破坏全角对齐空格　，不拆 ×数字 与 +数字%）
+## 汉字与数字、±、% 之间补半角空格（规则五；不破坏全角对齐空格　，不拆 ×数字 与 +数字%，只在它们和前面的汉字之间补）
 static func _space_cjk_num(s: String) -> String:
 	var t := _norm_resources(s)
 	t = _prx("(\\d+(?:\\.\\d+)?)(MP|TP|HP)\\b").sub(t, "$1 $2", true)
@@ -965,6 +965,7 @@ static func _space_cjk_num(s: String) -> String:
 	t = _prx("(\\d%?)([\\x{4e00}-\\x{9fff}])").sub(t, "$1 $2", true)
 	t = _prx("([\\x{4e00}-\\x{9fff}])(TP|MP|HP)").sub(t, "$1 $2", true)
 	t = _prx("(TP|MP|HP)([\\x{4e00}-\\x{9fff}])").sub(t, "$1 $2", true)
+	t = _prx("([\\x{4e00}-\\x{9fff}])(?=[+＋−≥≤×]\\d)").sub(t, "$1 ", true)
 	t = _prx("([\\x{4e00}-\\x{9fff}])±\\s*").sub(t, "$1 ±", true)
 	t = _prx("([^\\s（(])±\\s*").sub(t, "$1 ±", true)
 	t = _prx("±\\s+(\\d)").sub(t, "±$1", true)
@@ -1374,7 +1375,7 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
 	if int(hit_ctx.get("real", 0)) < 2:
 		return t
-	var m_var := _prx("[（(]?波动幅度\\s*±\\s*(\\d+(?:\\.\\d+)?%)[）)]?").search(t)
+	var m_var := _prx("[（(]?(?:波动幅度|伤害浮动)\\s*±?\\s*(\\d+(?:\\.\\d+)?%)[）)]?").search(t)
 	if m_var != null:
 		hit_ctx["var"] = m_var.get_string(1)
 		t = (t.left(m_var.get_start()) + t.substr(m_var.get_end())).strip_edges()
@@ -1397,6 +1398,7 @@ static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
 
 
 static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Dictionary, hit_ctx := {}) -> Array:
+	t = _prx("^附(?=冰冷|灼伤|麻痹|眩晕|流血|中毒)").sub(t, "")  # 「附冰冷」的「附」已由名目「附加」说了
 	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
 	# 0.0 规则三：复合句自动拆行与通用精炼
 	var m_hit_add := _prx("^命中时附加「([^」]+)」(?:[（(](\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)[）)])?(?:[，,]\\s*(必定命中|必中))?(?:[，,]\\s*施放时消耗.*)?$").search(t)
@@ -1981,6 +1983,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		if nt != "":
 			kv_rows.append({"label": "本场", "text": nt, "color": XUiSkin.GOLD_LIGHT})
 	# 5.5 补充状态详述：若技能 effects 附带了含 <StateNote> 的专有状态且 detail_rows 尚未写清效果与数值，自动补入完整说明
+	# 只剩「某状态：N 回合」的行没说清效果（回合数附加里已写），去掉，让位给状态说明
+	detail_rows = detail_rows.filter(func(x): return _prx("^[^：]+：[\\d～ ]+回合$").search(str(x.get("text", ""))) == null)
 	_append_state_details(obj, detail_rows)
 	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格
 	var prev_lbl := ""
