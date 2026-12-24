@@ -87,7 +87,7 @@ static func slot_error(target: Dictionary, slot: int) -> String:
 ## 材料第 idx 条能不能换到目标第 slot 条；能＝""（不看精魂）
 static func error_of(s: XState, target: Dictionary, slot: int, material: Dictionary, idx: int) -> String:
 	if not on(s):
-		return "现在不能吸取"
+		return "不可吸取"
 	if not is_target(s, target):
 		return "只有传说以上、带词条的武器能吸取"
 	var err := slot_error(target, slot)
@@ -99,19 +99,19 @@ static func error_of(s: XState, target: Dictionary, slot: int, material: Diction
 		return "材料要背包里未装备、未锁定的武器或副手"
 	var theirs := entries(material)
 	if idx < 0 or idx >= theirs.size():
-		return "材料没有这条词条"
+		return "材料无此词条"
 	var e: Dictionary = theirs[idx]
 	var key := str(e.get("key", ""))
 	if T.is_action_rare(key):
-		return "再动、再释放词条不能被吸取"
+		return "再动、再释放不可吸取"
 	var layer := str(T.affix(key).get("layer", ""))
 	if layer == "":
-		return "材料没有这条词条"
+		return "材料无此词条"
 	if entry_tier(e) > tier_of(target):
 		return "这条词条的阶比目标武器高"
 	var q := XTianqiAffixRoll.quality_key(target)
 	if not T.quality_layers(q).has(layer):
-		return "目标武器的品质不能带这一层词条"
+		return "目标品质不足，不可承载此阶词条"
 	var same := 0
 	var list := entries(target)
 	for i in list.size():

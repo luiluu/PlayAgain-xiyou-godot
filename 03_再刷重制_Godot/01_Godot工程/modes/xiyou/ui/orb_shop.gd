@@ -147,7 +147,8 @@ func inventory() -> Array:
 
 func result_page(result: Dictionary, back: Callable, path := []) -> void:
 	if not result.ok:
-		choose([{"label": "返回"}], func(_r): back.call(), func(): back.call(), ["操作未完成", result.reason], crumb(path + ["操作未完成"]).merged({"result": true}))
+		var fail_t := "操作失败" if XTianqi.active(s()) else "操作未完成"
+		choose([{"label": "返回"}], func(_r): back.call(), func(): back.call(), [fail_t, result.reason], crumb(path + [fail_t]).merged({"result": true}))
 		return
 	var title := "鉴定完成：%d枚神秘珠" % int(result.quantity) if result.kind == "identify" else ("兑换完成" if result.kind == "buy" else "分解完成")
 	var rows: Array = result.outputs.map(func(x): return {"id": int(x.id), "label": name_of(int(x.id)) + " ×" + str(int(x.quantity))})
@@ -244,15 +245,16 @@ func buy_menu() -> void:
 
 
 func dismantle_menu() -> void:
+	var tq := XTianqi.active(s())
 	var rows: Array = inventory().map(func(id): return {"id": id, "label": name_of(id) + " ×" + str(count(id))})
 	if rows.is_empty():
-		rows.append({"label": "尚无可分解的背包宝珠", "empty": true})
+		rows.append({"label": "无可分解宝珠" if tq else "尚无可分解的背包宝珠", "empty": true})
 	choose(rows, func(row):
 		if row.get("empty", false):
 			home()
 		else:
 			dismantle_detail(int(row.id)),
-		home, ["分解宝珠", "只处理背包宝珠；镶嵌中的宝珠请先卸下"], crumb(["分解宝珠"]))
+		home, ["分解宝珠", "仅限背包宝珠，镶嵌中的须先卸下" if tq else "只处理背包宝珠；镶嵌中的宝珠请先卸下"], crumb(["分解宝珠"]))
 
 
 func dismantle_detail(id: int) -> void:
@@ -272,7 +274,7 @@ func dismantle_detail(id: int) -> void:
 				result_page(XOrbs.dismantle(s(), id, int(row.quantity)), dismantle_menu, ["分解宝珠", name_of(id)])
 			else:
 				dismantle_detail(id),
-			func(): dismantle_detail(id), [name_of(id), "分解后宝珠消失，获得 %d 宝珠残片" % (n * int(row.quantity))],
+			func(): dismantle_detail(id), [name_of(id), ("宝珠残片 +%d，不可恢复" if XTianqi.active(s()) else "分解后宝珠消失，获得 %d 宝珠残片") % (n * int(row.quantity))],
 			crumb(["分解宝珠", name_of(id)]).merged({"confirm": {"danger": true}})),
 		dismantle_menu, info, crumb(["分解宝珠", name_of(id)]))
 
@@ -310,9 +312,9 @@ func set_guide() -> void:
 			detail_lines = XTianqiOrbSets.shop_detail_lines(int(row.index), fam_names)
 		elif no_dmg:
 			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
-				"全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套",
-				"共鸣效果正在重做，暂时没有效果",
-				"每颗宝珠自己的元素伤害和属性加成照常生效"]
+				"全身镶嵌其中 2 种或 3 种，激活套装",
+				"共鸣暂未生效",
+				"单颗宝珠加成照常生效"]
 		else:
 			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
 				"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应凝砂／蕴灵／通玄／化境／归真",
@@ -348,8 +350,8 @@ func set_guide() -> void:
 			choose([{"label": "返回套装列表"}], func(_r): set_guide(), set_guide, lines, crumb(["套装图谱", str(st.name), "当前配装"])),
 			set_guide, detail_lines,
 			crumb(["套装图谱", str(st.name)])),
-		home, (["套装图谱", "每人同时最多生效1套共鸣（优先件数多，其次阶位高，再按图谱顺序）", "每颗宝珠自身的属性与元素加成照常生效；水、风两族暂不入套"] if tq_sets
-			else (["套装图谱", "共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效"] if no_dmg
+		home, (["套装图谱", "每人限 1 套共鸣（件数＞阶位＞图谱顺序）", "单颗宝珠加成照常生效；水、风两族暂不入套"] if tq_sets
+			else (["套装图谱", "共鸣暂未生效；单颗宝珠加成照常生效"] if no_dmg
 			else ["套装图谱", "全部伤害加成，镶嵌后实时生效"])), crumb(["套装图谱"]))
 
 
@@ -378,7 +380,7 @@ func returns_menu() -> void:
 			returns_menu(),
 			returns_menu, [name_of(id) if id > 0 else "待领取宝珠", "暂存 %d 颗；可入背包 %d 颗" % [int(box.get(row.token, 0)), room]],
 			crumb(["暂存宝珠", name_of(id) if id > 0 else "待领取宝珠"])),
-		home, ["暂存宝珠", status, "腾出对应宝珠的背包空间后，再次领取；暂存记录随存档保存"], crumb(["暂存宝珠"]))
+		home, ["暂存宝珠", status, "清出背包空间后领取，暂存随存档保留" if XTianqi.active(s()) else "腾出对应宝珠的背包空间后，再次领取；暂存记录随存档保存"], crumb(["暂存宝珠"]))
 
 
 func home() -> void:

@@ -1058,7 +1058,7 @@ static func run_line_choice(host, s: XState) -> void:
 			i = await host.pick_line(LINES, LINES.map(func(l): return line_playable(str(l.key))))
 		else:
 			var opts := LINES.map(func(l): return "%s·%s　%s" % [l.name, l.knight, l.pick])
-			opts.append("再想想")
+			opts.append("返回")
 			var head := "方桌的裂纹裂成了四块，每一块里都映着一位骑士。你要踏上哪一条路？"
 			i = await host.show_text_with_choices("", 0, _line(head), opts, opts.size() - 1)
 		if i < 0 or i >= LINES.size():
@@ -1070,7 +1070,7 @@ static func run_line_choice(host, s: XState) -> void:
 		if not line_playable(str(l.key)):
 			await host.show_text("", 0, _line("……这条路暂未开放，换一条吧。"))
 			continue
-		var sure: int = await host.show_text_with_choices("", 0, _line("选定后这个存档不能再换。确定走%s之路吗？" % l.name), ["确定", "再想想"], 1)
+		var sure: int = await host.show_text_with_choices("", 0, _line("踏上%s之路？本存档不可更改" % l.name), ["确定", "返回"], 1)
 		if sure != 0:
 			continue
 		if choose_line(s, str(l.key)):

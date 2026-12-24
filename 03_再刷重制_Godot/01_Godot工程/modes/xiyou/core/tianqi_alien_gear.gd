@@ -104,6 +104,23 @@ static func is_new_affix(key: String) -> bool:
 	return data().get("new_affixes", {}).has(key) and key != "_note"
 
 
+## 启封档下原版 12 条异化词条的精炼说明（不改西游档共用的 alienation.json；属性名照 T888 用物抗／双抗）
+const TQ_AFFIX_TEXT := {
+	"hollow": {"benefit": "最大生命改为 1，原生命转为护盾上限；回复魔法按比例转为护盾", "cost": "初始护盾按剩余生命换算；治疗与吸血失效，护盾正常衰减"},
+	"prayer": {"benefit": "部分攻击技能转为治疗，按治疗量结算", "cost": "自身对敌伤害失效；原有治疗、辅助与被动保留"},
+	"void": {"benefit": "自身攻击无视元素抗性、吸收与免疫", "cost": "失去元素增伤、附加状态与持续伤害；双抗与通用减伤照算"},
+	"inversebone": {"benefit": "物理技能的物攻项改按物抗 1:1 计算", "cost": "不再读取物攻；物抗不再抵御物理伤害"},
+	"swallow": {"benefit": "保留本武器并借用背包 1 件武器的特性", "cost": "不继承供体属性、成长与异化；战斗中衣物栏失效，供体占用"},
+	"faceless": {"benefit": "从已拥有角色借入最多 2 个主动技能，按自身属性结算", "cost": "替换自身主动技能，不继承来源被动、资源与额外行动"},
+	"possession": {"benefit": "获得绑定队友的主动技能与普通被动，按自身属性与消耗结算", "cost": "绑定队友退出战斗，不提供装备与行动；自身倒下则两人退场"},
+	"scapegoat": {"benefit": "所受伤害交由绑定队友承受，按其双抗与护盾结算", "cost": "无独立生命与护盾，治疗失效；持续伤害、反噬与生命消耗由保护者承担"},
+	"sacrifice": {"benefit": "自身获得的治疗、护盾与增益转给绑定队友", "cost": "自身不获得收益；目标倒下则失效"},
+	"lifelink": {"benefit": "与 1 名队友共享合并生命，各自双抗与护盾独立结算", "cost": "全体攻击命中两人扣两次；合并生命归零则同倒，治疗仅计一次"},
+	"mimic": {"benefit": "记录敌方招式（最多 3 招），择一施放", "cost": "占用 1 个主动技能；开场为空，切换耗 1 次行动"},
+	"insulation": {"benefit": "免疫外来减益、控制与驱散", "cost": "不受外来治疗、护盾、增益、回魔、再动与复活；自给保留"},
+}
+
+
 ## 工坊卡片用的词条说明 {key, name, benefit, cost}：天启篇存档里换新名字、新词条读本表；原版档照原版。
 ## level 给了（侵染／蚀骨／化形／终焉）且 TIER_TEXT 开着时，新词条的收益按这一级 effects 的数出文案（评审 v0.1 第 6 条：原来一律是化形的数）
 static func affix_view(s: XState, key: String, level := "") -> Dictionary:
@@ -118,6 +135,9 @@ static func affix_view(s: XState, key: String, level := "") -> Dictionary:
 			f.benefit = f.benefit.replace("{every}", "／".join(XTianqiAlienAffix.again_every_all().map(func(x): return str(x))))
 	if s != null and XTianqiLine.open_for(s) and not f.is_empty():
 		f.name = affix_name(key)
+		if TQ_AFFIX_TEXT.has(key):
+			f.benefit = str(TQ_AFFIX_TEXT[key].benefit)
+			f.cost = str(TQ_AFFIX_TEXT[key].cost)
 	return f
 
 
@@ -131,14 +151,14 @@ static func tier_benefit(key: String, idx: int) -> String:
 	var v := func(field: String) -> String: return String.num(XTianqiAlienAffix.value(key, field, idx), 0)
 	match key:
 		"dying":
-			return "受到致命伤害时本回合不死（每场一次），本回合攻击提高 %s%%。" % v.call("atk_rate")
+			return "致命伤害时本回合不死（每场 1 次），本回合攻击 +%s%%" % v.call("atk_rate")
 		"again":
-			return "每 %d 回合多行动一次。" % XTianqiAlienAffix.again_every(idx)  # 和行为同一个来源（AGAIN_EVERY_V2 关掉时跟旧表）
+			return "每 %d 回合多行动 1 次" % XTianqiAlienAffix.again_every(idx)  # 和行为同一个来源（AGAIN_EVERY_V2 关掉时跟旧表）
 		"thrift":
-			return "技能消耗降低 %s%%。" % v.call("cost")
+			return "技能消耗 −%s%%" % v.call("cost")
 		"venom":
 			var c := XTianqiAlienAffix.value(key, "chance", idx, 100.0)
-			return "攻击附带中毒。" if c >= 100.0 else "攻击有 %s%% 概率附带中毒。" % String.num(c, 0)
+			return "攻击附带中毒" if c >= 100.0 else "攻击 %s%% 概率附带中毒" % String.num(c, 0)
 	return ""
 
 
@@ -206,7 +226,7 @@ static func attach(s: XState, i: Dictionary, line: String, level: String, affix 
 	var fam := family(line, level)
 	if affix == "":
 		if fam.is_empty():
-			return {"error": "这一级没有能出的词条"}
+			return {"error": "此等级无可用词条"}
 		if not rng.is_valid():  # 兜底：存档派生（账本 sequence 每打一件 +1、随存档），读档不能重掷（O-449）
 			rng = XTianqiRandom.save_roll(s, "alien_attach|%d" % int(XAlienation.ledger(s).sequence))
 		affix = str(_pick(fam, rng))
@@ -355,7 +375,7 @@ static func reroll(s: XState, i: Dictionary) -> Dictionary:
 	m.pool = family(str(t.line), str(t.level))
 	var pool: Array = m.pool.filter(func(k): return k != m.affix)
 	if pool.is_empty():
-		return {"error": "这一级没有别的词条可抽"}
+		return {"error": "此等级无其他词条"}
 	if s.item_count(XAlienation.stone_id()) < _cost("reroll"):
 		return {"error": "异化石不足"}
 	s.gain_item(XAlienation.stone_id(), -_cost("reroll"))
@@ -387,14 +407,14 @@ static func engrave_targets(s: XState) -> Array:
 ## 刻印：花异化石把第 index 颗核刻到 target 上（已有词条的替换）
 static func engrave(s: XState, index: int, target: Dictionary) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能刻印"}
+		return {"error": "不可刻印"}
 	var list := cores(s)
 	if index < 0 or index >= list.size():
-		return {"error": "没有这颗异化核"}
+		return {"error": "异化核不存在"}
 	if XAlienation.ledger(s).pending != null:
-		return {"error": "先完成待选重抽"}
+		return {"error": "有待选重抽未处理"}
 	if not engrave_targets(s).any(func(e): return is_same(e, target)):
-		return {"error": "只能刻到背包里未装备、未锁定、未绑定的武器或防具上"}
+		return {"error": "仅可刻印至背包中未装备、未锁定、未绑定的武器或防具"}
 	if s.item_count(XAlienation.stone_id()) < _cost("engrave"):
 		return {"error": "异化石不足"}
 	var core: Dictionary = list[index]
@@ -409,7 +429,7 @@ static func engrave(s: XState, index: int, target: Dictionary) -> Dictionary:
 ## 净化：去掉词条还原成普通装备，退还一部分分解能量
 static func purify(s: XState, i: Dictionary) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能净化"}
+		return {"error": "不可净化"}
 	if not XAlienation.can_operate(s, i):
 		return {"error": XAlienation.OPERATE_ERROR}
 	if s.item_count(XAlienation.stone_id()) < _cost("purify"):
@@ -428,9 +448,10 @@ static func details(s: XState, i: Dictionary) -> Array:
 	var t := tq(i)
 	var key := str(m.get("affix", ""))
 	var f := affix_view(s, key, str(t.get("level", "")))
-	var out := ["异化：%s（%s）" % [affix_name(key), level_name(str(t.level))],
+	var out := ["词条：%s · %s" % [affix_name(key), level_name(str(t.level))],
 		"收益：" + str(f.get("benefit", "")), "代价：" + str(f.get("cost", "")),
-		"来源：%s线异化怪；分解获得%d点能量" % [str(XTianqi.line_info(str(t.line)).get("name", t.line)), dismantle_gain(i)]]
+		"来源：%s线异化怪" % str(XTianqi.line_info(str(t.line)).get("name", t.line)),
+		"分解：能量 +%d" % dismantle_gain(i)]
 	if is_new_affix(key) and not XTianqiAlienAffix.ENABLED:
-		out.append("未生效：本路线新词条的战斗效果暂未启用。")
+		out.append("未生效：本路线新词条暂未启用")
 	return out

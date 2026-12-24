@@ -212,7 +212,7 @@ func _fill_list() -> void:
 	for row in shown:
 		items.append({"text": str(row.name), "icon": int(row.icon), "sub": meta_text(row),
 			"color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT})
-	list.empty_text = "当前没有%s状态" % ("" if tab == "全部" else tab)   # 同首领详情的「当前没有异常状态」（核查文字必改）
+	list.empty_text = "无%s状态" % ("" if tab == "全部" else tab)
 	list.set_items(items)
 	tab_row.queue_redraw()
 	_fill_card()

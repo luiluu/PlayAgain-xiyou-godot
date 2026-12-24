@@ -15,7 +15,7 @@ const LIST_W := 360.0
 
 ## 按钮要不要先弹确认（重抽、净化、刻到有词条的装备）；返回 XSkinConfirm.setup 的字典，空＝不用确认
 static func ask_spec(text: String, item_name: String, engrave_replaces := false, target_name := "") -> Dictionary:
-	if text.begins_with("使用1颗异化石重抽"):
+	if text.begins_with("使用1颗异化石重抽") or text.begins_with("重抽（"):
 		return {"title": "重抽异化词条？", "body": "%s：耗异化石 1，新旧择一保留" % item_name,
 			"buttons": ["重抽", "取消"], "danger": true}
 	if text.begins_with("使用1颗异化石净化") or text.begins_with("净化"):
@@ -119,3 +119,53 @@ static func option_buttons(sel: Dictionary, pick: Callable) -> Array:
 		b.pressed.connect(func(): pick.call(v))
 		out.append(b)
 	return out
+
+
+## D515 风格的一行：左边两字名目（次要灰，固定宽），右边值（无冒号，调 T888 XStatText 上色）
+static func kv_row(label: String, value: String, color: Color, label_w := 0.0) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var k := Label.new()
+	k.text = label
+	var kls := LabelSettings.new()
+	kls.font = XUiSkin.font("body")
+	kls.font_size = XUiSkin.fs(XUiSkin.FS_AUX_MAX)
+	kls.font_color = XUiSkin.TEXT_3
+	kls.outline_size = XUiSkin.outline_size()
+	kls.outline_color = XUiSkin.outline_color()
+	k.label_settings = kls
+	k.autowrap_mode = TextServer.AUTOWRAP_OFF
+	k.custom_minimum_size.x = label_w if label_w > 0.0 else float(XUiSkin.fs(44))
+	k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	k.mouse_filter = Control.MOUSE_FILTER_PASS
+	var v := XStatLabel.new()
+	v.text = XStatText.show(value)
+	var vls := LabelSettings.new()
+	vls.font = XUiSkin.font("body")
+	vls.font_size = XUiSkin.fs(XUiSkin.FS_AUX_MAX)
+	vls.font_color = v.setup(XStatText.tint(label, color))
+	vls.outline_size = XUiSkin.outline_size()
+	vls.outline_color = XUiSkin.outline_color()
+	vls.line_spacing = 4
+	v.label_settings = vls
+	v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	v.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.add_child(k)
+	h.add_child(v)
+	return h
+
+
+## 面板内细分隔线
+static func divider() -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_top", 2)
+	m.add_theme_constant_override("margin_bottom", 2)
+	var line := ColorRect.new()
+	line.color = Color(XUiSkin.LINE, 0.22)
+	line.custom_minimum_size.y = 1
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(line)
+	return m

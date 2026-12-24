@@ -140,7 +140,7 @@ func _run() -> void:
 	]:
 		_check("抽查 " + c[0], c[1] == c[2], [c[1], c[2]])
 	_check("技能消耗写出 −50% 上限", "−50%" in X.detail("skill_cost", 4, "perfect"), X.detail("skill_cost", 4, "perfect"))
-	_check("吸血写出单次不超过最大生命 10%", "不超过自己最大生命的 10%" in X.detail("lifesteal", 4, "perfect"))
+	_check("吸血写出单次不超过最大生命 10%", "不超过自身最大生命的 10%" in X.detail("lifesteal", 4, "perfect"))
 	var ex_d := X.detail("expose", 4, "normal")
 	_check("破绽写出持续 2 回合、同一目标只有一层", "持续 2 回合" in ex_d and "只有一层" in ex_d, ex_d)
 	_check("光环说明写出同名全队只生效最高", "同名光环全队只生效最高一条" in X.detail("aura_guard", 2, "normal"))

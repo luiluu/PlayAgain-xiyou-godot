@@ -594,7 +594,7 @@ func _casino() -> void:
 	sk = dlg.skin
 	check("cs.rows_twenty", sk.stock_text() == "持有奖券 65 张" and sk.max_text() == "最多能抽 3 次（20 连）", [sk.stock_text(), sk.max_text()])
 	check("cs.twenty_status", sk.status_text == "共 20 抽，消耗 20 张券；积分门槛 -200000。", sk.status_text)
-	check("cs.twenty_body", sk.body.begins_with("每次消耗20张券"))
+	check("cs.twenty_body", sk.body.begins_with("券 20／次，连抽 20 回"))
 	await shots("casino_twenty")
 	sk.stepper.to_max()
 	sk._on_chosen(1)

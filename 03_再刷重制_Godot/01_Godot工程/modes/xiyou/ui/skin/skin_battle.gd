@@ -118,10 +118,10 @@ const T_REASON_SILENCED := "沉默中，无法使用技能"
 const T_REASON_SILENCE_USED := "本场次数已用完"
 const T_REASON_QIYIN_SILENT := "寂静回合，无法使用技能"
 const T_REASON_QIYIN_EXAM := "本回合技能次数已满"
-const T_REASON_WTYPE := "当前武器无法使用该技能"
+const T_REASON_WTYPE := "武器不符"
 const T_REASON_ITEM_OCCASION := "战斗中无法使用"
 const T_REASON_ITEM_EMPTY := "物品已用完"
-const T_REASON_FALLBACK := "当前条件不满足"
+const T_REASON_FALLBACK := "条件不足"
 
 
 static func reason(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool) -> String:
@@ -256,7 +256,7 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 	if items:
 		if not bool(e.get("consumable", true)):
 			return ""
-		return "剩 ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
+		return "用后剩 ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
 	var c := logic.skill_cost(a, e)
 	var parts := []
 	if int(c.tp) > 0:
@@ -268,7 +268,7 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 		parts.append("生命 %s" % XMenu._group(floori(a.hp) - hp))
 	if parts.is_empty():
 		return ""
-	return "剩 " + "、".join(parts)
+	return "用后剩 " + "、".join(parts)
 
 
 ## 目标提示：开着新皮肤时在选中的目标头上挂提示（名字＋范围），null 收起；关着什么也不做

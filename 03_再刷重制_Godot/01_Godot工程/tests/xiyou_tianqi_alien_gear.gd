@@ -95,15 +95,15 @@ func _data() -> void:
 	_check("old_affix_new_name", str(XTianqiAlienGear.affix_view(_state(), "hollow").name) == "血铠")
 	# 评审 v0.1 第 6 条：新词条收益按装备真实级出文案（侵染 20%／每 5 回合／20%／50% 几率；化形同原文案）
 	var sv := _state()
-	_check("review6_tier_dying", str(XTianqiAlienGear.affix_view(sv, "dying", "qinran").benefit).contains("提高 20%") and str(XTianqiAlienGear.affix_view(sv, "dying", "zhongyan").benefit).contains("提高 80%"),
+	_check("review6_tier_dying", str(XTianqiAlienGear.affix_view(sv, "dying", "qinran").benefit).contains("+20%") and str(XTianqiAlienGear.affix_view(sv, "dying", "zhongyan").benefit).contains("+80%"),
 		[XTianqiAlienGear.affix_view(sv, "dying", "qinran").benefit, XTianqiAlienGear.affix_view(sv, "dying", "zhongyan").benefit])
 	# 再动间隔跟 XTianqiAlienAffix.again_every（七印终局 O-428 起 6／5／3／2）
-	_check("review6_tier_again", str(XTianqiAlienGear.affix_view(sv, "again", "qinran").benefit) == "每 %d 回合多行动一次。" % XTianqiAlienAffix.again_every(0) and str(XTianqiAlienGear.affix_view(sv, "again", "zhongyan").benefit) == "每 %d 回合多行动一次。" % XTianqiAlienAffix.again_every(3),
+	_check("review6_tier_again", str(XTianqiAlienGear.affix_view(sv, "again", "qinran").benefit) == "每 %d 回合多行动 1 次" % XTianqiAlienAffix.again_every(0) and str(XTianqiAlienGear.affix_view(sv, "again", "zhongyan").benefit) == "每 %d 回合多行动 1 次" % XTianqiAlienAffix.again_every(3),
 		[XTianqiAlienGear.affix_view(sv, "again", "qinran").benefit, XTianqiAlienGear.affix_view(sv, "again", "zhongyan").benefit])
-	_check("review6_tier_thrift_venom", str(XTianqiAlienGear.affix_view(sv, "thrift", "shigu").benefit) == "技能消耗降低 25%。" and str(XTianqiAlienGear.affix_view(sv, "venom", "qinran").benefit) == "攻击有 50% 概率附带中毒。",
+	_check("review6_tier_thrift_venom", str(XTianqiAlienGear.affix_view(sv, "thrift", "shigu").benefit) == "技能消耗 −25%" and str(XTianqiAlienGear.affix_view(sv, "venom", "qinran").benefit) == "攻击 50% 概率附带中毒",
 		[XTianqiAlienGear.affix_view(sv, "thrift", "shigu").benefit, XTianqiAlienGear.affix_view(sv, "venom", "qinran").benefit])
 	# 再动不在内：不给级时文案是四级合写（「按级每 6／5／3／2 回合…」），给化形级就是化形那一格
-	_check("review6_huaxing_again", str(XTianqiAlienGear.affix_view(sv, "again", "huaxing").benefit) == "每 %d 回合多行动一次。" % XTianqiAlienAffix.again_every(2), XTianqiAlienGear.affix_view(sv, "again", "huaxing").benefit)
+	_check("review6_huaxing_again", str(XTianqiAlienGear.affix_view(sv, "again", "huaxing").benefit) == "每 %d 回合多行动 1 次" % XTianqiAlienAffix.again_every(2), XTianqiAlienGear.affix_view(sv, "again", "huaxing").benefit)
 	for k in ["dying", "thrift", "venom"]:
 		_check("review6_huaxing_same_" + k, str(XTianqiAlienGear.affix_view(sv, k, "huaxing").benefit) == str(XTianqiAlienGear.affix_view(sv, k).benefit), [XTianqiAlienGear.affix_view(sv, k, "huaxing").benefit, XTianqiAlienGear.affix_view(sv, k).benefit])
 	XTianqiAlienGear.TIER_TEXT = false
@@ -178,7 +178,7 @@ func _rules() -> void:
 	s.gear.append(i)
 	_check("create_name", str(i.name) == "蚀骨·装甲冲击·草帽", i.name)
 	var det := XAlienation.details(s, i)
-	_check("details", str(det[0]).contains("装甲冲击") and str(det[0]).contains("蚀骨") and str(det[3]).contains("2点"), det)
+	_check("details", str(det[0]).contains("装甲冲击") and str(det[0]).contains("蚀骨") and str(det[4]).contains("+2"), det)
 	# 存档往返
 	XState.current = s
 	var back := kit.roundtrip()
@@ -253,13 +253,13 @@ func _page() -> void:
 	add_child(page)
 	await get_tree().process_frame
 	var texts := _flat_texts(page)
-	_check("page_buttons", texts.has("取核") and texts.has("使用1颗异化石净化") and texts.has("分解为5点能量"), texts)
-	_check("page_cores", texts.has("异化核（1）") and texts.has("蚀骨·心无旁骛 异化核") and texts.has("刻上（1颗异化石）"), texts)
-	# 刻上：默认刻到第一件能刻的（背包里的草帽异化件或毛布裤），改选毛布裤
+	_check("page_buttons", texts.has("取核") and texts.has("净化（异化石 1）") and texts.has("分解（能量 +5）"), texts)
+	_check("page_cores", texts.has("异化核（1）") and texts.has("蚀骨·心无旁骛 异化核") and texts.has("刻印（异化石 1）"), texts)
+	# 刻印：默认刻到第一件能刻的（背包里的草帽异化件或毛布裤），改选毛布裤
 	var target: Dictionary = s.gear.filter(func(e): return int(e.base) == 53)[0]
 	page.set_value("engrave", str(target.instanceId))
 	await get_tree().process_frame
-	_check("page_engrave", page.click("刻上（1颗异化石）") and str(XTianqiAlienGear.tq(target).get("level", "")) == "shigu" and XTianqiAlienGear.cores(s).is_empty(), target.get("name"))
+	_check("page_engrave", page.click("刻印（异化石 1）") and str(XTianqiAlienGear.tq(target).get("level", "")) == "shigu" and XTianqiAlienGear.cores(s).is_empty(), target.get("name"))
 	# 取核要确认
 	XAlienWorkshop.selected = str(i.alien.uid)
 	page.render()

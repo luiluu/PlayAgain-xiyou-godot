@@ -41,53 +41,80 @@ func _run() -> void:
 	assert(not XTianqi.active(s), "must be west save")
 
 	var snap := {}
-	# 1. XHelpCard.content + skin_card_data（技能/武器/防具/物品）
-	var help_skills := {}
-	var card_titles := {}
-	for sid in [331, 9973, 4940, 10539, 1232, 10122, 10171, 10205, 10242, 10250, 10270, 10292, 10293, 10321, 10337]:
-		var sk := XDB.rec("Skills", sid)
-		if sk.is_empty():
-			continue
-		XHelpCard.cost_actor = s.actor(167) if sid == 10122 else s.actor(172) if sid == 10242 else s.actor(173) if sid == 10250 else s.actor(174) if sid == 10270 else s.actor(1)
-		XHelpCard.scene_actor = XHelpCard.cost_actor
-		var rows := XHelpCard.content(sk, "skill", false, 300.0)
-		help_skills[str(sid)] = _row_texts(rows)
-		var scd := XHelpCard.skin_card_data(rows, sk)
-		var secs := []
-		for sec in scd.get("sections", []):
-			secs.append([str(sec.get("title", "")), sec.get("cells", []), sec.get("rows", []).map(func(x): return str(x.get("text", "")))])
-		card_titles[str(sid)] = secs
-	snap["help_skills"] = help_skills
-	snap["help_card_sections"] = card_titles
+	# 1. 全表 XHelpCard.content + skin_card_data（全部 Skills/Items/Weapons/Armors，P3-3 覆盖全表）
+	var card_count := 0
+	var tables := [["Skills", "skill"], ["Items", "item"], ["Weapons", "weapon"], ["Armors", "armor"]]
+	for tb in tables:
+		var tname := str(tb[0])
+		var kind := str(tb[1])
+		var h := HashingContext.new()
+		h.start(HashingContext.HASH_SHA256)
+		var n_rows := 0
+		for rec in XDB.table(tname):
+			if not (rec is Dictionary) or rec.is_empty():
+				continue
+			var rid := int(rec.get("id", 0))
+			if rid <= 0:
+				continue
+			XHelpCard.cost_actor = s.actor(1)
+			XHelpCard.scene_actor = s.actor(1)
+			var rows := XHelpCard.content(rec, kind, false, 300.0)
+			var scd := XHelpCard.skin_card_data(rows, rec)
+			var secs := []
+			for sec in scd.get("sections", []):
+				secs.append([str(sec.get("title", "")), sec.get("cells", []), sec.get("rows", []).map(func(x): return str(x.get("text", "")))])
+			var line := JSON.stringify([rid, _row_texts(rows), secs]) + "\n"
+			h.update(line.to_utf8_buffer())
+			n_rows += 1
+		snap["table_" + tname] = {"count": n_rows, "sha256": h.finish().hex_encode()}
+		card_count += n_rows
+	snap["total_cards"] = card_count
 
-	var help_gear := {}
-	for gid in [["weapon", 1], ["weapon", 50], ["armor", 52], ["armor", 4520]]:
-		var g := XGear.template(gid[0], gid[1])
-		if not g.is_empty():
-			help_gear["%s:%d" % [gid[0], gid[1]]] = _row_texts(XHelpCard.content(g, gid[0], false, 300.0))
-	snap["help_gear"] = help_gear
+	# 2. 全部 7 名角色的 XStatusPage + XGuide
+	var actors_snap := {}
+	for aid in s.party:
+		var a := s.actor(aid)
+		var rops := XStatusPage._resist_ops(a)
+		var rtexts := []
+		for op in rops:
+			if op is Array and op.size() > 1:
+				rtexts.append(str(op[1]))
+		var pops := XStatusPage.page_ops(a, 1)
+		var ptexts := []
+		for op in pops:
+			if op is Array and op.size() > 1:
+				ptexts.append(str(op[1]))
+		actors_snap[str(aid)] = {
+			"global_bonuses": XStatusPage.global_bonuses(a),
+			"resist": rtexts,
+			"page1": ptexts,
+			"guide": XGuide.detail_rows(s, a),
+		}
+	snap["actors"] = actors_snap
 
-	# 2. XStatusPage（西游档加成与抗性）
-	var a0 := s.actor(1)
-	snap["status_global_bonuses"] = XStatusPage.global_bonuses(a0)
-	var rops := XStatusPage._resist_ops(a0)
-	var rtexts := []
-	for op in rops:
-		if op is Array and op.size() > 1:
-			rtexts.append(str(op[1]))
-	snap["status_resistance_texts"] = rtexts
+	# 3. 整张 States 表
+	var sh := HashingContext.new()
+	sh.start(HashingContext.HASH_SHA256)
+	var st_n := 0
+	for rec in XDB.table("States"):
+		if rec is Dictionary and not rec.is_empty() and int(rec.get("id", 0)) > 0:
+			sh.update((JSON.stringify([int(rec.id), str(rec.get("name", "")), str(rec.get("note", ""))]) + "\n").to_utf8_buffer())
+			st_n += 1
+	snap["states"] = {"count": st_n, "sha256": sh.finish().hex_encode()}
 
-	# 3. XGuide / XAbyssMerchant / States(502,996) / XStatusPage.page_ops
-	snap["guide_detail"] = XGuide.detail_rows(s, a0)
+	# 4. 首领状态面板（P2-8 兜底说明）、异化工坊（西游档节点树）、深渊商人
+	var dummy_enemy := XEnemy.new()
+	dummy_enemy.setup(1, 0)
+	dummy_enemy.state_ids.append(2)  # 无文字说明的状态，用于核 P2-8
+	snap["boss_status_entries"] = XBossStatus.entries(dummy_enemy)
 	snap["abyss_err"] = str(XAbyssMerchant.draw(s, 99))
-	snap["state_502"] = str(XDB.rec("States", 502).get("note", ""))
-	snap["state_996"] = str(XDB.rec("States", 996).get("note", ""))
-	var pops := XStatusPage.page_ops(a0, 1)
-	var ptexts := []
-	for op in pops:
-		if op is Array and op.size() > 1:
-			ptexts.append(str(op[1]))
-	snap["status_page1_texts"] = ptexts
+	var ar := XAlienation.create(s, "a", 52, "boss", "mimic")
+	if ar.has("ok"):
+		s.gear.append(ar.ok)
+	XAlienWorkshop.selected = ""
+	var ws := XAlienWorkshop.new()
+	snap["alien_workshop_west"] = XAlienWorkshop.flatten(ws.build())
+	ws.free()
 
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(snap, "  "))

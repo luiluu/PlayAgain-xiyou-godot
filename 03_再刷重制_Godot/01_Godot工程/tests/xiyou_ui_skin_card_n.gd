@@ -402,7 +402,7 @@ func _star() -> void:
 	XState.current.gear.clear()
 	var he := _star_open(true)
 	await frames(3)
-	check("sw.hidden.empty_focus_list", he.skin.focus == "list" and he.mode == "list" and he.data.is_empty() and not str(he.skin._hints()).contains("进入列表") and he.skin.list.empty_text == "背包里没有可存放的装备", [he.skin.focus, he.skin._hints()])
+	check("sw.hidden.empty_focus_list", he.skin.focus == "list" and he.mode == "list" and he.data.is_empty() and not str(he.skin._hints()).contains("进入列表") and he.skin.list.empty_text == "无可存装备", [he.skin.focus, he.skin._hints()])
 	he.queue_free()
 	await frames(2)
 	XState.current.gear.assign(bag_keep)

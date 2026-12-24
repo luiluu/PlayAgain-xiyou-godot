@@ -14,7 +14,7 @@ extends XSkinTemplatePage
 const T_TITLE := "星级仓库"
 const T_SAVE := "存放"
 const T_TAKE := "取出"
-const T_EMPTY_SAVE := "背包里没有可存放的装备"
+const T_EMPTY_SAVE := "无可存装备"
 const T_EMPTY_TAKE := "空无一物"
 const T_CATS := ["装备", "宠物"]
 const CAT_ICONS := [160, 116]
