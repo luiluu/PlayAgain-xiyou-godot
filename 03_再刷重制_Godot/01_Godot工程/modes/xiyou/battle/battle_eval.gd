@@ -28,9 +28,10 @@ static var TQ_BUFF_CAP := 6500.0  # 一招的增益分合计上限
 static var TQ_BUFF_READY := 0.5  # 有大招／爆发能放时增益分再乘
 static var TQ_TP_RATE := [0.05, 0.08]  # TP 代价系数：占上限、占现有（原 0.25、0.35）
 static var TQ_DEBUFF_HIT := 2500.0  # 伤害招附带的减益（不含控制）每个状态（原 4200：低伤带减益的招压过五倍伤害的招，艾坤 31 层一直投球不灌篮）；单独的减益招、控制不动
-static var TQ_DEBUFF_READY := 0.5  # T902：手里有大招／爆发能放时，不是大招的伤害招附带的减益（控制不算）再乘；和增益打折同一个道理。只剩一个敌人时小招顺带的减益常把大招压下去。1＝回退
+static var TQ_DEBUFF_READY := 0.5  # T902：手里有大招／爆发能放时，估伤又明显低的小招附带的减益（控制不算）再乘；和增益打折同一个道理。只剩一个敌人时小招顺带的减益常把大招压下去。1＝回退
 static var TQ_WEAK_HIT := 0.002  # 最强一击不到敌人总血这个比例的算纯辅助（伤害效用按自己最强一击归一，两千点的普攻也有五千多分）
 static var TQ_WEAK_BUFF := 1.7  # 纯辅助的增益分再乘；0 分的（身上已有同一增益）照旧 0，只补缺的
+static var TQ_DEBUFF_WEAK := 0.75  # T902：小招估伤低于本回合最强一击这个比例才打折；伤害差不多的小招留着减益分，省下的能量不亏
 const TQ_ATTACK_BASE := 5500.0  # 长战里对单个首领最好一招的攻击分大约这么多
 const TQ_BIG_TP := 50.0  # 耗 TP 到这个数的伤害招算大招／爆发
 const TQ_BUFF_URGENT := 0.4  # 血＋盾低于这个比例算残血
@@ -306,9 +307,9 @@ static func hit_share(best_hit: float, foes: Array) -> float:
 	return best_hit / maxf(1.0, hp)
 
 
-## T902：这一招附带减益的分乘几。单独的减益招、控制、大招自己不打折
-func debuff_ready_rate(rec: Dictionary, tp: float, big_ready: bool) -> float:
-	return TQ_DEBUFF_READY if big_ready and tp < TQ_BIG_TP and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() else 1.0
+## T902：这一招附带减益的分乘几。单独的减益招、控制、大招自己、估伤接近本回合最强一击（best）的不打折
+func debuff_ready_rate(rec: Dictionary, tp: float, damage: float, best: float) -> float:
+	return TQ_DEBUFF_READY if damage < best * TQ_DEBUFF_WEAK and tp < TQ_BIG_TP and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() else 1.0
 
 
 ## 增益分封顶、放大、有大招能放时打折以后，和原来合计差多少（加回总分用；buffs＝这招各目标增益分合计）

@@ -169,6 +169,17 @@ func _parts() -> void:
 	var pure := {"scope": 1, "damage": {"type": 0}, "effects": ball.effects}
 	_check("part.debuff_hit", is_equal_approx(ev.benefit(foe, ball, true, true, false), XBattleEval.TQ_DEBUFF_HIT * lg.state_rate(foe, 12)), ev.benefit(foe, ball, true, true, false))
 	_check("part.debuff_pure", is_equal_approx(ev.benefit(foe, pure, true, true, false), 4200.0 * lg.state_rate(foe, 12)), ev.benefit(foe, pure, true, true, false))
+	# T902 有大招能放时，估伤明显低的小招附带的减益再打折；估伤接近的、大招自己、单独的减益招、敌人、关开关都不打折；控制分不动
+	var rate := XBattleEval.TQ_DEBUFF_READY
+	_check("ready.rate", ev.debuff_ready_rate(ball, 0.0, 50.0, 100.0) == rate and ev.debuff_ready_rate(ball, 100.0, 50.0, 100.0) == 1.0 and ev.debuff_ready_rate(pure, 0.0, 50.0, 100.0) == 1.0)
+	_check("ready.close", ev.debuff_ready_rate(ball, 0.0, 80.0, 100.0) == 1.0)
+	_check("ready.enemy", XBattleEval.create_for(lg, foe).debuff_ready_rate(ball, 0.0, 50.0, 100.0) == 1.0)
+	XBattleEval.TQ_BIG_FIRST = false
+	_check("ready.off", ev.debuff_ready_rate(ball, 0.0, 50.0, 100.0) == 1.0)
+	XBattleEval.TQ_BIG_FIRST = true
+	_check("ready.debuff", is_equal_approx(ev.benefit(foe, ball, true, true, false, rate), rate * ev.benefit(foe, ball, true, true, false)))
+	var only_stun := {"scope": 1, "damage": {"type": 1}, "effects": [stun.effects[0]]}
+	_check("ready.control", ev.benefit(foe, only_stun, true, true, false, rate) > 0.0 and ev.benefit(foe, only_stun, true, true, false, rate) == ev.benefit(foe, only_stun, true, true, false))
 
 
 ## 不合群：烙印过 55% 的队友收不到治愈之歌。收得到的都挂上了就别再唱；原来每回合白唱
