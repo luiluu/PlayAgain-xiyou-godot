@@ -10,6 +10,8 @@ extends RefCounted
 ## - 表外主动招（角色缺漏 30、装备主动 58、通用书主动 196）只供显示、筛选、图鉴与战斗判类，不进 skill_groups.json，不进词条池。
 
 const PATH := "res://modes/xiyou/tianqi_data/skill_categories.json"
+const TIER_ORDER := ["basic", "fanji", "xuanji", "tianji"]
+const ROLE_ORDER := ["damage", "heal", "revive", "support"]
 
 ## 回退总开关：false＝所有界面与标签回退原样
 static var ENABLED := true
@@ -34,6 +36,8 @@ static var _extra_tier := {}         # int skill_id -> tier key（表外主动�
 static var _extra_role := {}         # int skill_id -> role key（表外主动招用途）
 static var _group_by_id := {}        # int skill_id -> 内部 type 键（无 actor 场景图鉴兜底）
 static var _sub_ids := {}            # int skill_id -> true（skill_groups.json 的追加／派生 sub 号）
+static var _extra_sub_ids := {}      # int skill_id -> true（skill_categories.json 的书技追加 sub 号，如 2827／6230／6231）
+static var _dual_attack_tiers := {}  # int skill_id -> tier key（兼作替换普攻与书技主动放的招，按书技消耗分档）
 
 
 static func on(s = null) -> bool:
@@ -89,6 +93,13 @@ static func _ensure() -> Dictionary:
 				if entry is Dictionary:
 					_extra_tier[int(sid)] = str(entry.get("tier", ""))
 					_extra_role[int(sid)] = str(entry.get("role", ""))
+	for sid in d.get("followup_sub_ids", []):
+		if int(sid) > 0:
+			_extra_sub_ids[int(sid)] = true
+	var raw_dual: Dictionary = d.get("dual_attack_book_tiers", {})
+	for sid in raw_dual:
+		if str(sid).is_valid_int():
+			_dual_attack_tiers[int(sid)] = str(raw_dual[sid])
 	return _data
 
 
@@ -117,10 +128,13 @@ static func _ensure_group_index() -> void:
 				_group_by_id[i] = "普攻"
 
 
-## 是否为追加／追击／派生／支援／合击等副招（用于符文之语避免与 followup 双匹配）
+## 是否为追加／追击／派生／支援／合击等副招（用于符文之语避免与 followup 双匹配，含书技追加 2827／6230／6231）
 static func is_followup_sub(actor, skill_id: int) -> bool:
 	if skill_id <= 0:
 		return false
+	_ensure()
+	if _extra_sub_ids.has(skill_id):
+		return true
 	if actor is XActor:
 		var e := XTianqiSkillLevel.entry(actor, skill_id)
 		if bool(e[1]):
@@ -151,6 +165,8 @@ static func clear_cache() -> void:
 	_extra_role = {}
 	_group_by_id = {}
 	_sub_ids = {}
+	_extra_sub_ids = {}
+	_dual_attack_tiers = {}
 
 
 ## 四档固定展示顺序：["basic", "fanji", "xuanji", "tianji"]
@@ -259,6 +275,12 @@ static func tier_of(actor, skill_id: int) -> String:
 	_ensure()
 	if skill_id <= 0:
 		return ""
+	# P3-1：兼作替换普攻与书技主动放的招（3897～3900／6170／6181）：
+	# 当前角色确实以该招替换普攻时算 basic，当书技主动放或无角色图鉴时按书技消耗分档
+	if _dual_attack_tiers.has(skill_id):
+		if actor is XActor and (actor.attack_skill_id() == skill_id or XTianqiAttackLine.is_form(actor, skill_id)):
+			return "basic"
+		return str(_dual_attack_tiers[skill_id])
 	if actor is XActor:
 		var t := XTianqiSkillLevel.type_of(actor, skill_id)
 		var tk := _tier_from_internal(t, skill_id)

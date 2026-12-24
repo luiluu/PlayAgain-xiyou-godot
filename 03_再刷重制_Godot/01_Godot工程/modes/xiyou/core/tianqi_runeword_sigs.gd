@@ -710,7 +710,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 		return
 
 	# #5 泥泞（陷泥）：全体技命中敌人敏捷 -8%（首领 -4%），2 回合刷新不叠
-	if sig == "mire" and is_foe and dmg_skill and not immune and t.is_alive() and XTianqiRunewords.matches_skill("aoe", skill):
+	if sig == "mire" and is_foe and dmg_skill and not immune and t.is_alive() and XTianqiRunewords.matches_skill("aoe", skill, u):
 		st.mire[t] = 2
 		_refresh_enemy_param(t, false)
 		_bump_stat(st, "mire")

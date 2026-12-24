@@ -39,7 +39,7 @@ TUNES = ['D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645',
 PASSIVE = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
 SUKUNA = XY / 'core' / 'sukuna.gd'
 RAVEN_NO_LEVEL = range(10127, 10140)  # 同 XSkillMastery.note_max：渡鸦这一段运行时上限写死 0
-SUB_PREFIX = ('追加', '追击', '派生', '终式', '支援', '合击')  # 被放出来、不付费的
+SUB_PREFIX = ('追加', '追击', '派生', '支援', '合击')  # 被放出来、不付费的（终式是主动绝招，不是追加）
 TYPES = ['普攻', '爆发', '大招', '常规·全体', '常规·多段或随机', '常规·单体', '治疗', '复活', '功能']
 
 
@@ -205,7 +205,7 @@ def type_of(row):
         return '治疗'
     if k.startswith('爆发'):
         return '爆发'
-    if k.startswith('大招'):
+    if k.startswith('大招') or k.startswith('终式') or ((row.get('cooldown') or 0) >= 99 and row.get('damage')):
         return '大招'
     if k.startswith('常规') or (k in ('招牌', '变招', '功能') or is_sub(k)) and row.get('damage'):
         if '全体' in k or (not k.startswith('常规') and re.search('全体|每个敌人', desc)):
