@@ -419,7 +419,7 @@ func _test_global_vars_split() -> void:
 
 
 func _run() -> void:
-	_root = "/private/tmp/t903/test_t903_run_%d" % OS.get_process_id()
+	_root = OS.get_cache_dir().path_join("test_t903_run_%d" % OS.get_process_id())  # 不写死 Mac 的 /private/tmp：云端 Linux 建不了
 	_test_yunshang_backup_and_copy()
 	_test_yunshang_mid_claim_and_antidup()
 	_test_yunshang_r1_determinism_and_star_claim()
