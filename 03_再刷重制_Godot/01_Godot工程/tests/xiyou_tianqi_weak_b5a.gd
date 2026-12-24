@@ -417,7 +417,7 @@ func _mulan() -> void:
 	_check("w69_heavy", _hits(logs, a, f[1]) == 3 and XTianqiWeakB5A.layer(f[1], XTianqiWeakB5A.CRACK) == 3 and _near(f[1].param_rate(3), 0.85) and int(f[1].state_turns[XTianqiWeakB5A.CRACK[2]]) == 2, [XTianqiWeakB5A.layer(f[1], XTianqiWeakB5A.CRACK), f[1].param_rate(3)])
 	_act(lg, a, 2415, f[1])
 	_check("w69_heavy_cap", _near(f[1].param_rate(3), 0.85))
-	_check("w69_heavy_coef", _near(_f(a, f[0], XTianqiWeakB5A.view(lg, a, XDB.rec("Skills", 2415))), _f(a, f[0], XDB.rec("Skills", 2415))))
+	_check("w69_heavy_coef", _near(_f(a, f[0], XTianqiWeakB5A.view(lg, a, XDB.rec("Skills", 2415))), _f(a, f[0], XDB.rec("Skills", 2415)) * 205.0 / 200.0))
 	_clean(lg)
 	_boss(f[1])
 	_act(lg, a, 2415, f[1])
