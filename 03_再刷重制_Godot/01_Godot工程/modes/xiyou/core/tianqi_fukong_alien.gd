@@ -820,7 +820,7 @@ static func finish(logic, u, skill) -> Array:
 				var total := clear_all_erosion(logic)
 				var absorbed := mini(SYMBIOSIS_MAX_LAYERS, total)
 				if absorbed > 0:
-					u.add_shield(floorf(float(u.mhp) * SYMBIOSIS_SHIELD_PER * float(absorbed)))
+					u.add_shield(floorf(float(u.mhp) * SYMBIOSIS_SHIELD_PER * float(absorbed) * XTianqiSkillPeak.shield_mult(u, id)))
 				d.pulse_until = int(logic.turn) + PULSE_TURNS
 				d.pulse_cdmg = SYMBIOSIS_CDMG_PER * float(absorbed)
 				if not u.state_ids.has(ST_PULSE):

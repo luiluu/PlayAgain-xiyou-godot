@@ -1946,7 +1946,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			var chosen_elem := _pick_fire_or_ice_elem(logic, t, best_fi)
 			if chosen_elem > 0:
 				f.ranshuang_done = true
-				if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance):
+				# T891（D510）：灼烧／冻伤是元素特效，几率同样乘这一下的元素通过率
+				var res_fi := float(best_fi.resistance) if best_fi.has("resistance") else float(_elem_effective_rate(logic, t, chosen_elem)[0])
+				if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance) * XTianqiElementEffects.resist_through(res_fi):
 					_apply_fire_or_ice(logic, u, t, int(fi.status_turns), hp_loss, chosen_elem)
 	# 9) 穿云弩（P2-6）：主动命中附加当前护盾 25% 稳定伤害（按派生来源记账，补齐 animationId，避免 died=true 与独立 collapse 双倒地）
 	if not bool(f.shield_bonus_done) and float(u.shield) > 0.0 and t.is_alive():

@@ -32,8 +32,8 @@ func _check(name: String, ok: bool, detail = null) -> void:
 		print("FAIL_NOW ", name, " ", JSON.stringify(detail).left(900))
 
 
-func _state(lineup: Array, level := 60) -> XState:
-	var s := XTianqi.start_new_game(3, "jianxian", lineup.slice(0, 5))
+func _state(lineup: Array, level := 60, key := "jianxian") -> XState:
+	var s := XTianqi.start_new_game(3, key, lineup.slice(0, 5))
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true
@@ -524,6 +524,21 @@ func _costs() -> void:
 		_cast(lg, b, 749)
 		tp[lv] = b.tp
 	_check("free_tp", tp[1] == tp[0] and tp[6] == tp[0] + 3 and tp[10] == tp[0] + 5 and tp[13] == tp[0] + 6, tp)
+	# 蓝耗写在角色模块里的（谷雨、屠苏、璇）：号卷六号第 1 回合全免，也不算「没有消耗」（T884 复核 P3-1）
+	var free_mod := {}
+	for row in [[175, 10291], [176, 10326], [177, 10336]]:
+		var s2 := _state([row[0], 2, 4, 14], 60, "lianyu")  # 超强者在剑仙难度上不了场
+		_switch(true)
+		var lg2 := _battle(s2)
+		var u2 = lg2.actors[0]
+		_lv(u2, row[1], 13)
+		var sk2 := XDB.rec("Skills", row[1])
+		var paid := int(lg2.skill_cost(u2, sk2, true).mp)
+		XTianqiTrumpet._store(lg2).holders[6] = [u2]
+		lg2.turn = 1
+		free_mod[row[1]] = [paid, u2.actor_id == row[0] and XTianqiTrumpet.free_turn(u2), int(lg2.skill_cost(u2, sk2, true).mp), XTianqiSkillPeak._free(lg2, u2, sk2)]
+	XAlienBattle._logic_ref = weakref(lg)
+	_check("free_not_by_trumpet", free_mod[10291][0] > 0 and free_mod.values().all(func(v): return v[1] and v[2] == 0 and v[3] == (v[0] <= 0)), free_mod)
 	_check("free_only_function", not XTianqiSkillPeak._free(lg, a, sk) and XTianqiSkillPeak._free(lg, lg.actors[3], XDB.rec("Skills", 749)))
 	_switch(false)
 

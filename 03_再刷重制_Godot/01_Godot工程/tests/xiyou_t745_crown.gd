@@ -448,11 +448,15 @@ func _test_tianqi_and_rollback() -> void:
 	var expTq := XSaveTransfer.export_text(1)
 	_check("tianqi.export_no_crown", not str(expTq.text).contains("crownSealed") and not str(expTq.text).contains("\"crown\""))
 	_equip(tqA, tqA.battle_members()[0], null)
-	_check("tianqi.star_dep", XStarWarehouse.deposit_gear(tqA, cTq) == "" and not XStarWarehouse.gear()[0].has(XDemonCrown.STAR_SRC_KEY))
+	_check("tianqi.star_dep", XStarWarehouse.deposit_gear(tqA, cTq) == "" and not XStarWarehouse.gear()[0].has(XDemonCrown.STAR_SRC_KEY)
+		and bool(XStarWarehouse.gear()[0].get(XDemonCrown.TQ_STAR_TQ_KEY, false)))
 	var tqB := Kit.new_game()
 	_check("tianqi.star_wd_unchanged", XStarWarehouse.withdraw_gear(tqB, XStarWarehouse.gear()[0]))
 	var gotTq: Dictionary = tqB.gear.filter(XDemonCrown.is_gear).back()
-	_check("tianqi.star_keeps_old_behavior", str(gotTq.get(XDemonCrown.UID, "")) == uidTq and absf(XDemonCrown.bonus(gotTq) - bTq) < 1e-4)
+	# T901 新规则：启封之间跨档取出层数归 0、重签本地 UID（不再留孤儿件）
+	_check("tianqi.star_keeps_old_behavior", str(gotTq.get(XDemonCrown.UID, "")) != ""
+		and str(gotTq.get(XDemonCrown.UID, "")) != uidTq and XDemonCrown.bonus(gotTq) == 0.0,
+		[gotTq.get(XDemonCrown.UID), uidTq, XDemonCrown.bonus(gotTq)])
 
 	# 回退开关 CROSS_SAVE_FIX = false
 	_use_dir("rollback_off")
@@ -912,10 +916,13 @@ func _test_r1_marker_guard() -> void:
 	_check("r1.marker.dep2", XStarWarehouse.deposit_gear(a.s, c2) == "")
 	XTianqi.JOIN_GIFTS = false
 	var tq := Kit.new_game()
-	_check("r1.marker.tq_wd", XStarWarehouse.withdraw_gear(tq, _wh_crowns()[0]))
-	var got2: Dictionary = tq.gear.filter(XDemonCrown.is_gear).back()
-	_check("r1.marker.tq_keeps_src", str(got2.get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof
-		and str(got2.get(XDemonCrown.UID, "")) == str(c2.get(XDemonCrown.UID, "")) and not got2.has(XDemonCrown.STAR_IN_KEY))
+	# T901 新规则：西游头顶与启封档跨篇章隔离，留在仓库并给提示、原件与来源标记不被改动
+	_check("r1.marker.tq_wd", not XStarWarehouse.withdraw_gear(tq, _wh_crowns()[0])
+		and XStarWarehouse.last_error == XDemonCrown.STAR_MODE_BLOCK_TEXT
+		and _wh_crowns().size() == 1)
+	var kept_wh: Dictionary = _wh_crowns()[0]
+	_check("r1.marker.tq_keeps_src", str(kept_wh.get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof
+		and str(kept_wh.get(XDemonCrown.UID, "")) == str(c2.get(XDemonCrown.UID, "")) and not kept_wh.has(XDemonCrown.STAR_IN_KEY))
 
 
 func _run() -> void:

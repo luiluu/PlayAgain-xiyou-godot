@@ -8,6 +8,8 @@ extends RefCounted
 ## - 13 级新效果（EFFECTS）：余势（爆发、大招 → 下一次主动常规招或普攻）、孤敌、破绽先手、熟手，都乘在「等级」这一层，一次出手只取最高一样；
 ##   盈护（溢出治疗变盾）、绵长（名单内状态 +1 回合）、茈多算一对、天籁冷却 −1。
 ##   只认主动帧：XBattleLogic 主行动那一次 execute 从付完费到执行完。追击、反击、再次释放、追加释放、强制行动都不在帧里，不给也不吃。
+## - 护盾招（T887）：给盾的功能招 11 级起每级盾量 +5%（SUPPORT）；13 级计回合的盾多持续 1 回合，不计回合的盾量再 +10%（EFFECTS）。
+##   这两样挂在给盾的地方，不分主动帧：不会被别的招借走，也不会循环。
 ## - 治疗和增益（SUPPORT）：治疗、复活、功能招省消耗；治疗量、复活生命按级加；没有消耗的功能招每 2 级多回 1 TP。
 ## 本场的东西（余势、放过几次、状态是几级挂的）记在这一场的战斗逻辑上，换一场自然清零，不进存档。
 
@@ -56,6 +58,12 @@ static func effects_on() -> bool:
 
 static func support_on() -> bool:
 	return SUPPORT and on()
+
+
+## 这一招的用途（治疗／复活／功能，其余是伤害招的档次）。要不要省消耗、算不算功能招、给不给盾都从这里问。
+## T897 合进 main 后换成 XTianqiSkillCategory.role_of（heal／revive／support／damage），只改这一处
+static func role_of(a, skill_id: int) -> String:
+	return XTianqiSkillLevel.type_of(a, skill_id)
 
 
 static func _is_skill(skill) -> bool:
@@ -107,6 +115,8 @@ static func effect_kind(a, skill_id: int) -> String:
 		return "cooldown"
 	if conf().extend.has(key):
 		return "extend"
+	if shield_kind(a, skill_id) != "":
+		return "shield_" + shield_kind(a, skill_id)
 	var type := XTianqiSkillLevel.type_of(a, skill_id)
 	if conf().carry.has(type):
 		return "carry"
@@ -194,7 +204,7 @@ static func end(logic, u) -> void:
 		return
 	if f.give > 0.0:
 		st.carry[u] = f.give  # 只留一份，后来的盖前面的
-	if support_on() and XTianqiSkillLevel.type_of(u, int(f.skill.id)) == FUNCTION and _free(logic, u, f.skill):
+	if support_on() and role_of(u, int(f.skill.id)) == FUNCTION and _free(logic, u, f.skill):
 		var tp := floorf(XSkillMastery.actual(u, int(f.skill.id), true) / float(conf().free_tp_every))
 		u.tp = minf(u.max_tp(), float(u.tp) + XTianqiFamineAlien.tp_gain(logic, u, tp))
 
@@ -272,7 +282,7 @@ static func state_landed(b, id: int, source) -> void:
 		if rate >= 0.0 and rate != 1.0:
 			row = [rate, ATTACK_TYPE]
 		elif n > 0:
-			row = [n, XTianqiSkillLevel.type_of(source, int(by[1].id))]
+			row = [n, role_of(source, int(by[1].id))]
 	put_state(logic, b, id, row)
 
 
@@ -349,14 +359,14 @@ static func regen_add(logic, b) -> float:
 # ---- 治疗、复活、盈护 ----
 
 static func heal_mult(a, item: Dictionary) -> float:
-	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or XTianqiSkillLevel.type_of(a, int(item.id)) != HEAL:
+	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or role_of(a, int(item.id)) != HEAL:
 		return 1.0
 	return 1.0 + float(conf().heal_per_level) * over(a, int(item.id))
 
 
 ## 复活后的生命多几成（生命上限的比例）
 static func revive_add(a, item: Dictionary) -> float:
-	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or XTianqiSkillLevel.type_of(a, int(item.id)) != REVIVE:
+	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or role_of(a, int(item.id)) != REVIVE:
 		return 0.0
 	return float(conf().revive_per_level) * over(a, int(item.id))
 
@@ -365,7 +375,7 @@ static func revive_add(a, item: Dictionary) -> float:
 static func overheal(logic, u, skill: Dictionary, t, r: Dictionary, hp_before: float, shield0: float) -> void:
 	if not ENABLED or not effects_on() or not u is XActor or not t is XActor or not t.is_alive() or float(r.get("hp", 0.0)) >= 0.0:
 		return
-	if _match(logic, u, skill).is_empty() or XTianqiSkillLevel.type_of(u, int(skill.id)) != HEAL or not _own_effect(u, int(skill.id)):
+	if _match(logic, u, skill).is_empty() or role_of(u, int(skill.id)) != HEAL or not _own_effect(u, int(skill.id)):
 		return
 	var cap := floorf(t.mhp * float(conf().overheal_shield))
 	var over_heal := -float(r.hp) - maxf(0.0, t.hp - hp_before)
@@ -375,6 +385,26 @@ static func overheal(logic, u, skill: Dictionary, t, r: Dictionary, hp_before: f
 		t.add_shield(add)
 		if t.shield > now:
 			t.shield = maxf(now, minf(t.shield, cap))  # 护盾加成也不许冲过 8%
+
+
+# ---- 护盾招（T887） ----
+
+## 名单在 skill_peak.json 的 shield.ids：turns＝计回合的盾，13 级多持续几回合；amount＝不计回合的盾，13 级盾量再加一成
+static func shield_kind(a, skill_id: int) -> String:
+	return str(conf().shield.ids.get(str(skill_id), "")) if role_of(a, skill_id) == FUNCTION else ""
+
+
+## 给出的盾量乘多少：11 级起每级 +5%，不计回合的盾 13 级再 +10%。每招原来的盾量上限在乘完之后照旧封
+static func shield_mult(a, skill_id: int) -> float:
+	if not ENABLED or not a is XActor or not on() or shield_kind(a, skill_id) == "":
+		return 1.0
+	var out := 1.0 + (float(conf().shield.per_level) * over(a, skill_id) if SUPPORT else 0.0)
+	return out + (float(conf().shield.top) if EFFECTS and shield_kind(a, skill_id) == "amount" and _own_effect(a, skill_id) else 0.0)
+
+
+## 计回合的盾 13 级多持续几回合
+static func shield_turns(a, skill_id: int) -> int:
+	return int(conf().shield.turns) if ENABLED and a is XActor and effects_on() and shield_kind(a, skill_id) == "turns" and _own_effect(a, skill_id) else 0
 
 
 # ---- 消耗、冷却 ----
@@ -398,7 +428,7 @@ static func cost_rate(a, skill: Dictionary) -> float:
 	if not ENABLED or not support_on() or not a is XActor or not _is_skill(skill):
 		return 1.0
 	var id := int(skill.id)
-	var type := XTianqiSkillLevel.type_of(a, id)
+	var type := role_of(a, id)
 	if not type in [HEAL, REVIVE, FUNCTION]:
 		return 1.0
 	var top := int(conf().train_max)
@@ -406,17 +436,17 @@ static func cost_rate(a, skill: Dictionary) -> float:
 	var cut := float(conf().cost_per_level) * mini(lv, top)
 	if type == FUNCTION:
 		var n := clampi(lv - top, 0, int(conf().max_level) - top)
-		if n == int(conf().max_level) - top and (conf().extend.has(str(id)) or conf().cooldown.has(str(id))):
-			n -= 1  # 13 级拿了绵长或冷却的，不再多省这一档
+		if n == int(conf().max_level) - top and (conf().extend.has(str(id)) or conf().cooldown.has(str(id)) or conf().shield.ids.has(str(id))):
+			n -= 1  # 13 级拿了绵长、冷却或护盾的，不再多省这一档
 		cut += float(conf().function_cost_step) * n
 	return 1.0 - cut
 
 
 ## 功能招 13 级比 12 级多省的那一档（界面用，不看现在几级）；拿了绵长、冷却的和没有消耗的是 0。规则同上面 cost_rate
 static func top_saving(a, skill: Dictionary) -> float:
-	if not ENABLED or not support_on() or not a is XActor or skill.is_empty() or XTianqiSkillLevel.type_of(a, int(skill.id)) != FUNCTION:
+	if not ENABLED or not support_on() or not a is XActor or skill.is_empty() or role_of(a, int(skill.id)) != FUNCTION:
 		return 0.0
-	if conf().extend.has(str(int(skill.id))) or conf().cooldown.has(str(int(skill.id))):
+	if conf().extend.has(str(int(skill.id))) or conf().cooldown.has(str(int(skill.id))) or conf().shield.ids.has(str(int(skill.id))):
 		return 0.0
 	var nc := XBattleLogic.note_costs(skill)
 	var paid := skill.has("mpCostCurrentRate") or (not nc.has("mpCost") and int(skill.get("mpCost", 0)) > 0) or (not nc.has("tpCost") and int(skill.get("tpCost", 0)) > 0) \
@@ -433,7 +463,7 @@ static func _free(logic, u, skill: Dictionary) -> bool:
 		return false
 	if (not nc.has("mpCost") and int(skill.get("mpCost", 0)) > 0) or (not nc.has("tpCost") and int(skill.get("tpCost", 0)) > 0):
 		return false
-	var c: Dictionary = logic.skill_cost(u, skill, true)
+	var c: Dictionary = XTianqiTrumpet.famine_raw(func(): return logic.skill_cost(u, skill, true))  # 按招本来的消耗判：号卷六号第 1 回合全免不算没有消耗（T884 复核 P3-1）
 	return int(c.mp) <= 0 and int(c.tp) <= 0
 
 

@@ -214,7 +214,10 @@ func _fresh() -> void:
 	for uid in snaps:
 		var tag := "fresh." + ("dropped" if snaps.keys().find(uid) == 0 else "worn")
 		_check(tag + ".bag_after_reload", _where(uid) == "bag", _where(uid))
-		_check(tag + ".ledger_kept", _row(uid) != null and not _removed(uid), _row(uid))
+		if mode == "xiyou":
+			_check(tag + ".ledger_kept", _row(uid) != null and not _removed(uid), _row(uid))
+		else:
+			_check(tag + ".tq_no_external_ledger", _row(uid) == null and not FileAccess.file_exists(XDemonCrown.path()))
 		var it := _item(uid)
 		if not it.is_empty():
 			_check(tag + ".identical", _snap(it) == snaps[uid], _diff(snaps[uid], _snap(it)))
@@ -238,6 +241,14 @@ func _stored() -> void:
 	var used := XWarehouse.used(s)
 	_check("stored.save", kit.save(1) and _reload(1))
 	_check("stored.in_warehouse_after_reload", _where(uid) == "warehouse" and XWarehouse.used(s) == used, [_where(uid), XWarehouse.used(s), used])
+	if mode == "qifeng":
+		# T901：启封档不走外部账本，仓库内头顶保留自身层数与属性，取出存读完整一致
+		var wq := _stored_rec(uid)
+		_check("stored.tq_no_external_ledger", not FileAccess.file_exists(XDemonCrown.path()) and XDemonCrown.bonus(wq) == 0.0)
+		_check("stored.withdraw", XWarehouse.withdraw(s, "armor", wq))
+		_check("stored.save2", kit.save(1) and _reload(1))
+		_check("stored.bag_bonus", _where(uid) == "bag" and XDemonCrown.bonus(_item(uid)) == 0.0, [_where(uid), XDemonCrown.bonus(_item(uid))])
+		return
 	_check("stored.ledger_change", XDemonCrown.transaction(s, func(p): p.items[uid].bonus = 123.0))
 	var w := _stored_rec(uid)
 	_check("stored.bonus_follows_ledger", absf(XDemonCrown.bonus(w) - 123.0) < 1e-6 and absf(_crown_rate(w) - (1.0 + XTianqiGear.crown_bonus(123.0) / 100.0)) < 1e-6, [XDemonCrown.bonus(w), _crown_rate(w)])
@@ -248,6 +259,19 @@ func _stored() -> void:
 
 ## 修复前（开关关掉）复现，再开开关读修复前的档恢复
 func _repro_heal() -> void:
+	if mode == "qifeng":
+		# T901：启封档完全不走外部账本，存仓库不记 removed、取出存档绝不消失
+		_new_state(true)
+		var qa := _grant()
+		_wear(qa)
+		_win(3)
+		_unwear()
+		var qua := _uid(qa)
+		var qba := XDemonCrown.bonus(qa)
+		_check("tq_local.dep_wd_save", XWarehouse.deposit(s, "armor", qa) and XWarehouse.withdraw(s, "armor", _stored_rec(qua))
+			and kit.save(1) and _reload(1) and _where(qua) == "bag" and absf(XDemonCrown.bonus(_item(qua)) - qba) < 1e-6
+			and not FileAccess.file_exists(XDemonCrown.path()))
+		return
 	_new_state(mode == "qifeng")
 	XDemonCrown.WAREHOUSE_KEEP = false
 	var a := _grant()  # 身上卸下、有成长；存仓库之前存过一份（slot 2）
@@ -299,6 +323,16 @@ func _repro_heal() -> void:
 
 ## 修复后真卖掉：读卖之前的档照旧移除（背包、仓库）
 func _sold() -> void:
+	if mode == "qifeng":
+		# T901：启封档不写外部账本，卖出仅从本档移除，不跨档／不生成外部账本
+		_new_state(true)
+		var qa := _grant()
+		var qua := _uid(qa)
+		_check("tq_sold.save_pre", kit.save(4))
+		XItemMarks.sell(s, qa)
+		_check("tq_sold.removed_locally", _where(qua) == "" and not FileAccess.file_exists(XDemonCrown.path()))
+		_check("tq_sold.reload_pre_keeps", _reload(4) and _where(qua) == "bag")
+		return
 	_new_state(mode == "qifeng")
 	var a := _grant()
 	var ua := _uid(a)

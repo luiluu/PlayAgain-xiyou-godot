@@ -149,6 +149,8 @@ static func raven_cap() -> int:
 
 ## masteryFormula(level)：从 level−1 级升到 level 级要用几次
 static func usage_max(b, skill_id: int) -> float:
+	if XTianqiSkillLevel.counts(b, skill_id):
+		return float(XTianqiSkillLevel.need(level(b, skill_id) + 1))  # 天启篇：统一的次数表（T887，默认关）
 	return eval(str(data(skill_id).exp), 0.0, float(level(b, skill_id) + 1), 0.0, 0.0)
 
 
@@ -261,6 +263,9 @@ static func gain_level(b, skill_id: int, value: int) -> void:
 static func set_uses(b, skill_id: int, value: float) -> void:
 	if XDB.rec("Skills", skill_id).is_empty():
 		return
+	if XTianqiSkillLevel.counts(b, skill_id):
+		XTianqiSkillLevel.put_uses(b, skill_id, maxf(0.0, value))
+		return
 	_write(b, skill_id, level(b, skill_id), maxf(0.0, value))
 	if maxf(0.0, value) >= usage_max(b, skill_id):
 		gain_level(b, skill_id, 1)
@@ -280,7 +285,7 @@ static func all_actions_end(b) -> int:
 	var test_used := XTestMode.used_skills(b)  # 测试模式：这次付过费的技能，结算完直接升到当前上限
 	while not b.action_mastery.is_empty():
 		var id: int = b.action_mastery.pop_front()
-		if XDB.rec("Skills", id).is_empty() or is_maxed(b, id):
+		if XDB.rec("Skills", id).is_empty() or (is_maxed(b, id) and not XTianqiSkillLevel.can_bank(b, id)):  # 天启篇到上限后接着存次数（T887）
 			continue
 		var before := effective(b, id)
 		set_uses(b, id, uses(b, id) + 1)

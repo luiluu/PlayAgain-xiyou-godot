@@ -1086,7 +1086,7 @@ func battle_skills(a: XActor) -> Array:
 	out.append_array(XTianqiQiyinEffects.battle_skills(a))  # 天启篇默印 5 件：附带技能「万籁俱寂」
 	out.append_array(XTianqiRunewordSigs.battle_skills(a))  # T680（2N 捆仙绳）：附带技能「捆仙绳」（西游档为空）
 	if XTianqiWeakAffix.on(state):  # 弱者专属词条卡 1C（T857）：此刻换了形态的招（十三娘满层独穹单体、白起赊刀）
-		out = out.map(func(s): return XTianqiWeakB1C.view(self, a, s))
+		out = out.map(func(s): return XTianqiWeakB5A.view(self, a, XTianqiWeakB1C.view(self, a, s)))  # 卡 5A（T885）：花木兰怒战随兵器
 	return out
 
 ## 战斗中可用的物品（MV Window_BattleItem：场合为「总是」或「战斗中」且持有）
@@ -1550,6 +1550,7 @@ func _tianqi_enter(h: XActor) -> void:
 	_finish_lifecycle_operation(resources, h)
 	h.start_warmups()
 	_battle_start_states([h])
+	XTianqiWeakB5A.entered(self, [h])  # 弱者专属词条卡 5A（T885）：换上场的花木兰定打法、小痔痔群归一人
 	XRaceBattle.state(self, h)
 	h.param_mark_dirty()
 	h.param_refresh()
@@ -1738,6 +1739,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	if skill is Dictionary and u is XActor:
 		skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：命令里存的是共享记录时也换成本人投影（范围）
 		skill = XTianqiWeakB1C.view(self, u, skill)  # 卡 1C（T857）：此刻的形态（赊刀、收网）
+		skill = XTianqiWeakB5A.view(self, u, skill)  # 卡 5A（T885）：花木兰怒战随兵器
 	logs.append_array(XTianqiWeakB1C.take_logs(self))
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：开一根（act 末尾 root_end 收）
 	XTianqiQiyinRule.on_act(self, u, skill)  # 七印祭坛限时：记我方本回合放了几个技能
@@ -1793,6 +1795,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XStateEffects.run("initiate", u, gctx)
 		XStateEffects.run("select", u, gctx)
 		u.guarding = true
+		XTianqiWeakB5A.guarded(self, u)  # 卡 5A（T885）：防御真做了（被控跳过的不算）
 		XTianqiBreaker.note_guard(self, u)  # T773 C2（破印兵器）：记录防御（裂山槌／贯岳／无声录）
 		_user_tp_gain(u, skill)  # apply 命中后的 applyItemUserEffect：防御技能 2 的 tpGain 10（参照 battle_gaps guard.*）
 		_otb_user_shift(u, skill)
@@ -2547,7 +2550,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
 	var xmas_frame := XXmasMountBattle.forced_begin(self)  # T802 R1（P2-1）：强制行动也开新行动帧（之影同目标至多一段、鹿角每次敌方行动顶一次），收尾还原
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
-	skill = XTianqiWeakB1C.view(self, u, XTianqiWeakAffix.skill_view(skill, u))  # 天启篇弱者专属词条批 1：本人投影（范围）；卡 1C（T857）此刻的形态
+	skill = XTianqiWeakB5A.view(self, u, XTianqiWeakB1C.view(self, u, XTianqiWeakAffix.skill_view(skill, u)))  # 天启篇弱者专属词条批 1：本人投影（范围）；卡 1C（T857）此刻的形态
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
 	XNanoha.begin(self)
 	var chain_step: int = 1 if XStateEffects.CHAIN_SKILLS.has(int(skill.get("id", 0))) else 0  # rules9 审查 39 P3-6：只有 5576／5577 自己打出的这一击算防连锁，别的强制行动不算
@@ -3829,7 +3832,8 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 	var ctx := _state_context(u, skill, t, _damage_record)
 	if push:
 		var sign := float(calc.value)  # 按 makeDamageValue（CodexDamage.calculate）的正负
-		ctx.after_confirm = func(): _push_states(u, skill, t, sign)
+		var push_row: Dictionary = calc.get("breakdown", {}).get("row", {})
+		ctx.after_confirm = func(): _push_states(u, skill, t, sign, push_row)
 	return XTusu.segment_value(XToji.record(u, skill, t, calc, XDamage.finish(calc, skill, u, t, true, ctx)))  # 甚尔术师杀手：结算后记反弹；止戈环分段 makeDamageValue 包装：每段 ×1.2/段数
 
 
@@ -4153,7 +4157,7 @@ var _push_sign := 0.0
 ## （正式引擎实测照挂，参照 pushstate void.*）。true 照本意排除；false 恢复原版照挂。
 static var VOID_PUSH_EXCLUDE := true
 
-func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> void:
+func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float, hit_row := {}) -> void:
 	_push_sign = sign
 	# 反射回行动者自己时目标就是行动者，照样挂给自己（参照 pushstate invoke.reflect）；反击由反击者结算（invoke.counter）
 	var void_attack := XAlienBattle.has(u, "void") and XAlienBattle.attack_damage(skill)
@@ -4161,7 +4165,7 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 		return
 	if void_attack:
 		XAlienBattle.push_action(u, {})  # 原版照挂时归墟的 addState 包装也不拦（参照 void.1580.apply）：垫一层不是攻击的行动帧
-	_push_rows(u, t, sign, XTianqiWeakB2A.is_arc(skill))
+	_push_rows(u, t, sign, skill, hit_row)
 	if void_attack:
 		XAlienBattle.pop_action()
 
@@ -4169,14 +4173,19 @@ func _push_states(u: XBattler, skill: Dictionary, t: XBattler, sign: float) -> v
 ## 已带着的状态不重挂（dsPassiveSkill 第 2048 行）。所以 <State Can Added Floor>、<Max State Floor: 0> 的隐月 1323～1327、2521 原版也叠不上层（CP_StateFloor 的层数只在
 ## addState 里涨，已带着的状态 isStateAddable 为假；实测恒 1 层）；说明「可无限叠加」与原版代码不符。
 ## O-178（rules10，Kyo 11-04「说明与代码不符一律按说明走」）：XBattler.FLOOR_YINYUE 开时，隐月已带着就再叠一层（不限层，每层同单层效果）；关回原版。
-func _push_rows(u: XBattler, t: XBattler, sign: float, arc := false) -> void:
+func _push_rows(u: XBattler, t: XBattler, sign: float, skill := {}, hit_row := {}) -> void:
 	var cache: Dictionary = u.passive_cache()
 	# 新源 v0.62.02：负值（治疗）时 recPushStates 只给行动者的友方（target.isActor()===subject.isActor()）；打到吸收属性回血的敌人不挂，也不掷
 	var rows: Array = cache.get("pushStates", []) if sign > 0.0 else (cache.get("recPushStates", []) if (t is XActor) == (u is XActor) else [])
-	if arc:
+	if XTianqiWeakB2A.is_arc(skill):
 		rows = []  # 天启篇弱者专属词条 娜莎「连环电」（T882）：传出去的电不再判附加状态
 	for row in rows:
-		if _float("push_state") * 100.0 < float(row.probability):
+		var push_roll := _float("push_state") * 100.0
+		if push_roll < float(row.probability):
+			if sign > 0.0 and float(row.probability) < 100.0:  # 启封（T891）：写明几率的该系状态看目标该系抗性，技能、装备一样；掷中了才算，不挪随机
+				var through := XTianqiElementEffects.old_state_through(self, u, t, skill, int(row.stateId), hit_row)
+				if through < 1.0 and push_roll >= float(row.probability) * through:
+					continue
 			_push_row_state(t, int(row.stateId))
 	if sign > 0.0:
 		for row in cache.get("pushSelfStates", []):
@@ -4461,6 +4470,8 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 					chance *= state_rate(t, id) * by.attack_states_rate(id) * _luk_rate(u, t)
 				elif int(r.skill.get("hitType", 0)) != 0:
 					chance *= state_rate(t, id) * _luk_rate(u, t)
+				if sid != 0 and v1 < 1.0 and chance > 0.0 and not is_item(r.skill):
+					chance *= XTianqiElementEffects.old_state_through(self, u, t, r.skill, id, r.get("best_row", {}))  # 启封（T891）：写明几率的旧状态看该系抗性；写必定的不动
 				var base_chance := chance
 				var rw_debuff_add := 0.0
 				if u is XActor and t is XEnemy and id != DEATH_STATE and chance > 0.0:

@@ -1944,7 +1944,8 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 				if not pd.has(t):
 					pd.append(t)
 					f.pick_done = pd
-					logic.sequence_add_state(t, int(pk.foe))
+					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})):  # T891：看该系抗性
+						logic.sequence_add_state(t, int(pk.foe))
 			if pk.has("self") and not bool(f.get("pick_self_done", false)):
 				f.pick_self_done = true
 				logic.sequence_add_state(u, int(pk.self))
@@ -2065,9 +2066,10 @@ static func after_formula(a, b, item: Dictionary) -> void:
 	if sh.is_empty() or a == null:
 		return
 	var t = a if bool(sh.get("self", false)) or b == null else b
-	var base_sh := floorf(float(a.mhp) * float(sh.get("pct", 0.0)))
+	var pct := float(sh.get("pct", 0.0)) * XTianqiSkillPeak.shield_mult(a, int(item.id))  # T887：护盾招 11 级起盾量随等级
+	var base_sh := floorf(float(a.mhp) * pct)
 	var mult := XTianqiRunewords.battle_shield_mult(a)  # T720：2K 护盾量实战接线（技能卡重构护盾，受 WIRE_DEBUFF_SHIELD／STANDALONE／XTianqi.active 守卫；西游档恒 1.0）
-	var final_sh := floorf(float(a.mhp) * float(sh.get("pct", 0.0)) * mult) if mult != 1.0 else base_sh
+	var final_sh := floorf(float(a.mhp) * pct * mult) if mult != 1.0 else base_sh
 	if mult != 1.0:
 		XTianqiRunewords.record_shield_wire(base_sh, final_sh)
 	XTianqiRunewordSigs.set_shield_caster(a)  # T680 R1（P2-1）：2M 坚不可摧给盾来源追踪
@@ -2345,12 +2347,15 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 	var mates: Array = logic.alive(logic.actors) if u.is_actor() else logic.alive(logic.enemies)
 	if mates.is_empty():
 		return
+	var plain := XTianqiWeakB5A.equalize_begin(logic, u, skill, mates)  # 弱者专属词条 孙权「制衡分气」（T885）：不多回，记放之前的生命
 	var avg := 0.0
 	for m in mates:
 		avg += float(m.hp) / maxf(1.0, float(m.mhp))
-	avg = minf(1.0, avg / mates.size() + float(sp.hp_equalize))
+	avg = minf(1.0, avg / mates.size() + (0.0 if plain else float(sp.hp_equalize)))
 	for m in mates:
 		m.hp = clampi(floori(avg * float(m.mhp)), 1, int(m.mhp))
+	if plain:
+		XTianqiWeakB5A.equalize_end(logic)
 
 
 ## 技能行 self_hp_to：放完自己的生命降到这个数（诛仙舍身剑·燃血降到 1 点，T881）。返回会掉多少，智能选招拿它当生命代价算
@@ -2717,6 +2722,7 @@ static func end_action(logic, u, skill) -> Array:
 	logs.append_array(wb.logs)
 	# 弱者专属词条：批 1A（T855）改成攒着放的那一份原生追加不掷；卡 1B（T856）雪清寒「踏雪」冰锥雨不再追加落雪剑
 	cands = XTianqiWeakB1B.drop_follow(logic, u, f.skill, XTianqiWeakStock.mask(logic, u, wb.cands))
+	cands = XTianqiWeakB5A.follow(logic, u, f.skill, cands)  # 卡 5A（T885）：雷加尔兽魂按出招定、花木兰不追天崩击、小痔追加不带冰冷
 	cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, u, c[0]))  # 卡 2B（T883）孙悟空：小元气弹没有余波
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
@@ -2758,7 +2764,9 @@ static func end_action(logic, u, skill) -> Array:
 		return logs
 	st.depth = int(st.depth) + 1
 	follow_scale = float(hit[2])
+	XTianqiWeakB5A.casting(logic, u, cast)  # T885 雷加尔：记图腾
 	logs.append_array(_cast(logic, u, cast, targets))
+	XTianqiWeakB5A.casted(logic, u, cast, targets)
 	# 追加行 chain [技能号…]：同一次追加里依次接着放（非天剑*唯一 → 三尊封神剑火、冰、神圣），都打当时还活着的全体敌人，只占一次追加
 	for cid in (hit[4] if hit.size() > 4 else []):
 		var foes: Array = logic.alive(logic.enemies)
