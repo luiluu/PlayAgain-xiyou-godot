@@ -303,6 +303,11 @@ static func start_battle(logic) -> void:
 			d.pos = start_of(logic.state)
 			d.start = d.pos
 			d.layers = 1 if wears_sword(a) else 0
+
+
+static func setup_done(logic) -> void:
+	for a in _d:
+		if own(a):
 			_sync(logic, a)
 
 

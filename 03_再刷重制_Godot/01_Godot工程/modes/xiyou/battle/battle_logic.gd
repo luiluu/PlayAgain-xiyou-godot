@@ -337,6 +337,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XXmasMountBattle.battle_setup(self)  # T802 圣诞G：清本场坐骑账（西游档才建）
 	XXmasStockingBattle.battle_setup(self)  # T802 圣诞G：清本场平安夜账
 	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.battle_setup(self)))  # T802 接 F 挂点 1：冻铃开场降敏、偷塞糖果护盾
+	XTianqiReid.setup_done(self)  # 天启篇轮回者·里德（T915）：开战清状态之后再挂当前这一道
 	random.phase = ""  # 布阵结束：之后（先手偷袭、回合内）取 rule
 
 func _new_lifecycle_resources() -> XResourceContext:

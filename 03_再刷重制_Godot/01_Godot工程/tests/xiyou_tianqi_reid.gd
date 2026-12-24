@@ -1,0 +1,436 @@
+extends Node
+## T915 轮回者·里德（183）专项：名单与隐藏、习得、六道每道效果、轮回、定／转、不吃普攻加成、类别、转世、四小强、
+## 初心、进阶与必中、六道木剑联动、神环状态接口与事件、智能选招、起手道存读档、收场清空、西游档不受影响。
+
+var passed := 0
+var total := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func check(name: String, ok: bool, detail = null) -> void:
+	total += 1
+	if ok:
+		passed += 1
+	else:
+		print("FAIL ", name, " ", JSON.stringify(detail))
+
+
+func near(a: float, b: float, tol := 0.02) -> bool:
+	return absf(a - b) <= tol * maxf(1.0, absf(b))
+
+
+func _run() -> void:
+	var saved := XState.current
+	_roster()
+	XTianqiPlaceholders.unlock_override = {183: true}
+	_opened_roster()
+	_daos()
+	_hold_turn()
+	_not_attack()
+	_rebirth()
+	_four()
+	_novice_sure()
+	_wheel_api()
+	_ai()
+	_save()
+	_xiyou()
+	XTianqiPlaceholders.unlock_override = {}
+	XState.current = saved
+	print("TEST_RESULT=", JSON.stringify({"name": "xiyou_tianqi_reid", "passed": passed, "total": total}))
+	get_tree().quit(0 if passed == total else 1)
+
+
+func _state() -> XState:
+	var s := XTianqi.start_new_game(3, "lianyu", [8, 9, 10])
+	XTianqi.take_pending()
+	XState.current = s
+	return s
+
+
+func _logic(ids: Array, level := 60, sword := false, troop := 2) -> XBattleLogic:
+	var s := _state()
+	s.party.clear()
+	s.battle_slots.clear()
+	for id in ids:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+		var a := s.actor(int(id))
+		if level > int(a.level):
+			a.change_level(level)
+		if int(id) == 183 and not sword:
+			for i in a.equips.size():
+				if a.equips[i] is Dictionary and int(a.equips[i].get("base", 0)) == XTianqiReid.ARMOR:
+					a.equips[i] = null
+			a.refresh_passive()
+		a.recover_all()
+	var l := XBattleLogic.new()
+	l.elite_roll = 100.0
+	l.setup(troop, s)
+	for e in l.enemies:
+		e.add_param(0, 9999999.0)
+		e.param_refresh()
+		e.hp = e.mhp
+	return l
+
+
+func _reid(l: XBattleLogic) -> XActor:
+	for a in l.actors:
+		if a is XActor and int(a.actor_id) == 183:
+			return a
+	return null
+
+
+func _hit(l: XBattleLogic, a: XActor) -> Array:
+	return l.act(a, XTianqiReid.command_attack(l, a), l.alive(l.enemies)[0])
+
+
+func _types(logs: Array, t: String) -> Array:
+	return logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == t)
+
+
+func _put(a: XActor, pos: int, n := 0) -> void:
+	var d := XTianqiReid.data(a)
+	d.pos = pos
+	d.steps = 0
+	d.layers = n
+	d.walked = []
+	d.hold = false
+
+
+func _roster() -> void:
+	XTianqiPlaceholders.unlock_override = {}
+	var s := _state()
+	check("locked_hidden", XTianqiPlaceholders.hidden(183) and XTianqiSkills.tier_of(183) == "" and not XTianqiSkills.ids(XTier.SUPER).has(183))
+	check("locked_pool", not XTianqi.pool("lianyu").get(XTier.SUPER, []).has(183))
+	s.add_actor(183)
+	check("locked_no_join", not s.party.has(183), s.party)
+
+
+func _opened_roster() -> void:
+	XState.current = null
+	var with_super := []
+	for key in XTianqi.DIFFICULTIES.map(func(d): return d.key if d is Dictionary else d):
+		var allow: bool = XTianqi.difficulty(str(key)).get("pool", []).has(XTier.SUPER)
+		check("pool_" + str(key), XTianqi.pool(str(key)).get(XTier.SUPER, []).has(183) == allow, allow)
+		if allow:
+			with_super.append(key)
+	check("pool_some", with_super.size() > 0 and with_super.size() < 5, with_super)
+	var s := _state()
+	XTianqi._joining = true
+	s.add_actor(183)
+	XTianqi._joining = false
+	check("open_join", s.party.has(183))
+	var a := s.actor(183)
+	check("identity", str(a.data().name) == "轮回者·里德" and a.class_id == 181 and XTianqiSkills.battle_tier(183) == XTier.SUPER, [a.data().name, a.class_id])
+	check("other_reid", int(s.actor(11).class_id) == 11 and XTianqiSkills.tier_of(11) != XTier.SUPER)
+	check("sword_on_join", XTianqiReid.wears_sword(a), a.equips)
+	for row in [[1, [11701, 11710]], [10, [11708]], [20, [11711]], [30, [11709]], [50, [11712, 11713]]]:
+		if row[0] > 1:
+			check("not_before_%d" % row[0], row[1].all(func(i): return not a.skill_ids.has(i)))
+			a.change_level(row[0])
+		check("learn_%d" % row[0], row[1].all(func(i): return a.skill_ids.has(i)), a.skill_ids)
+	check("no_old_skills", not a.skill_ids.has(4410) and not a.skill_ids.has(33), a.skill_ids)
+	check("desc_six_rows", (XTianqiSkills.spec(11704).desc as Array).slice(0, 6).filter(func(x): return str(x).begins_with("▶")).size() == 1 and str(XTianqiSkills.spec(11704).desc[3]).begins_with("▶ 修罗道"))
+
+
+func _daos() -> void:
+	var l := _logic([183, 13])
+	var a := _reid(l)
+	var foe: XBattler = l.enemies[0]
+	check("start_human", XTianqiReid.current_id(a) == 11701 and a.state_ids.has(11701))
+	a.tp = 0
+	var seen := []
+	var dmg := {}
+	for i in 6:
+		var id := XTianqiReid.current_id(a)
+		seen.append(id)
+		a.hp = a.mhp * 0.5
+		l.actors[1].hp = l.actors[1].mhp * 0.5
+		foe.hp = foe.mhp
+		var tp0 := float(a.tp)
+		var hp0 := float(a.hp)
+		var ally0 := float(l.actors[1].hp)
+		var logs := _hit(l, a)
+		var hits := _types(logs, "hit").filter(func(x): return is_same(x.get("target"), foe) and not x.get("missed", false))
+		dmg[id] = [foe.mhp - foe.hp, hits.size()]
+		match i:
+			0: check("human_tp", near(a.tp - tp0, 10.0, 0.5) or a.tp >= a.max_tp(), [tp0, a.tp])
+			1: check("beast_tp", a.tp - tp0 >= 19.0 or a.tp >= a.max_tp(), [tp0, a.tp])
+			2: check("hungry_drain", a.hp > hp0 or hits.is_empty(), [hp0, a.hp])
+			3: check("asura_crit", hits.all(func(x): return bool(x.get("critical", false))), hits.map(func(x): return x.get("critical")))
+			4: check("hell_burn", foe.state_ids.has(11711) or hits.is_empty(), foe.state_ids)
+			5: check("heaven_heal", near(l.actors[1].hp - ally0, floorf(l.actors[1].mhp * 0.1), 0.02) and a.hp > hp0, [ally0, l.actors[1].hp, l.actors[1].mhp])
+	check("order", seen == [11701, 11702, 11703, 11704, 11705, 11706], seen)
+	check("one_layer", XTianqiReid.layers(a) == 1 and XTianqiReid.current_id(a) == 11701 and a.state_ids.has(11707), XTianqiReid.wheel(a))
+	check("hit_counts", [11701, 11702, 11703, 11704, 11705, 11706].map(func(i): return dmg[i][1]) == [1, 2, 1, 2, 2, 3], dmg)
+	for i in 18:
+		_hit(l, a)
+		a.hp = a.mhp
+	check("cap_three", XTianqiReid.layers(a) == 3 and a.state_ids.has(11709) and not a.state_ids.has(11707), XTianqiReid.wheel(a))
+	_put(a, 5, 3)
+	check("heaven_all", XTianqiReid.current_id(a) == 11707 and int(XDB.rec("Skills", 11707).scope) == 2 and XTianqiSkills.splits(XDB.rec("Skills", 11707)))
+	_put(a, 0, 0)
+	var sk := XDB.rec("Skills", 11704)
+	var v0 := XTianqiSkills.formula(a, foe, sk)
+	_put(a, 0, 3)
+	check("samsara_not_capped", near(XTianqiSkills.formula(a, foe, sk), v0 * 1.3, 0.001), [v0, XTianqiSkills.formula(a, foe, sk)])
+	check("samsara_only_dao", XTianqiReid.samsara_mult(a, 1) == 1.0 and XTianqiReid.samsara_mult(a, 11707) > 1.29)
+	var types := {11701: "常规", 11702: "常规", 11703: "常规", 11704: "爆发", 11705: "爆发", 11706: "大招", 11707: "大招"}
+	check("kind_by_dao", types.keys().all(func(i): return str(XTianqiSkillLevel.type_of(a, i)).begins_with(types[i])), types.keys().map(func(i): return XTianqiSkillLevel.type_of(a, i)))
+	check("one_level_group", types.keys().all(func(i): return XTianqiSkillLevel.root(a, i) == 11701))
+	l.end_battle(0)
+	check("clean_after", XTianqiReid._d.is_empty() and not range(11701, 11711).any(func(i): return a.state_ids.has(i)), a.state_ids)
+
+
+func _hold_turn() -> void:
+	var l := _logic([183, 13])
+	var a := _reid(l)
+	var hold := XDB.rec("Skills", 11708)
+	var turn := XDB.rec("Skills", 11709)
+	check("listed_battle", l.battle_skills(a).map(func(s): return int(s.id)).filter(func(i): return i >= 11701 and i <= 11714) == [11708, 11709], l.battle_skills(a).map(func(s): return int(s.id)))
+	_put(a, 5)
+	l.current_order.erase(a)
+	l.act(a, hold, a)
+	check("hold_free", l.current_order.size() > 0 and is_same(l.current_order[0], a) and a.state_ids.has(11710))
+	check("hold_once", not l.can_use(a, hold))
+	a.cooldowns.clear()
+	check("hold_once_turn_even_no_cd", not l.can_use(a, hold))
+	var ally: XBattler = l.actors[1]
+	ally.hp = ally.mhp * 0.3
+	var h0 := float(ally.hp)
+	_hit(l, a)
+	var h1 := float(ally.hp)
+	check("hold_stay", XTianqiReid.current_id(a) == 11706 and int(XTianqiReid.data(a).steps) == 0 and h1 > h0)
+	a.cooldowns.clear()
+	check("hold_still_once_after_hit", not l.can_use(a, hold))
+	_hit(l, a)
+	check("hold_two_heals_one_step", ally.hp > h1 and int(XTianqiReid.data(a).steps) == 1 and int(XTianqiReid.data(a).pos) == 0, XTianqiReid.wheel(a))
+	_put(a, 5)
+	ally.hp = ally.mhp * 0.3
+	h0 = float(ally.hp)
+	var e0 := float(l.enemies[0].hp)
+	var logs := l.act(a, turn, a)
+	check("turn_skips_heaven", int(XTianqiReid.data(a).pos) == 0 and int(XTianqiReid.data(a).steps) == 1 and ally.hp == h0 and l.enemies[0].hp == e0)
+	check("turn_event", _types(logs, "reid_dao").size() == 1 and bool(_types(logs, "reid_dao")[0].skipped) and int(_types(logs, "reid_dao")[0].dao) == 5)
+	a.cooldowns.clear()
+	check("turn_no_chain", not l.can_use(a, turn))
+	l.turn += 1
+	check("next_turn_ok", l.can_use(a, turn) and l.can_use(a, hold))
+	l.act(a, turn, a)
+	check("turn_cooldown", a.cooldown_left(11709) >= 3, a.cooldown_left(11709))
+	_put(a, 2)
+	XTianqiReid.data(a).steps = 5
+	l.turn += 1
+	a.cooldowns.clear()
+	l.act(a, turn, a)
+	check("turn_completes_round", XTianqiReid.layers(a) == 1 and int(XTianqiReid.data(a).pos) == 3)
+
+
+func _not_attack() -> void:
+	var l := _logic([183, 13])
+	var a := _reid(l)
+	check("attack_id_plain", a.attack_skill_id() == 1 and int(a.attack_skill().id) == 1)
+	for i in range(11701, 11708):
+		var sk := XDB.rec("Skills", i)
+		check("no_attack_state_%d" % i, not (sk.effects as Array).any(func(e): return int(e.code) == 21 and int(e.dataId) == 0), sk.effects)
+		check("no_cost_%d" % i, l.skill_cost(a, sk).mp == 0 and l.skill_cost(a, sk).tp == 0 and l.can_use(a, sk))
+	# 攻击次数 +N（特性 34）只管普攻：普攻多打，六道段数不变
+	var before := {}
+	for i in 6:
+		_put(a, i)
+		before[i] = _types(_hit(l, a), "hit").size()
+	var plain0 := _types(l.act(a, XDB.rec("Skills", 1), l.enemies[0]), "hit").size()
+	var base: Dictionary = XDB.rec("Classes", 181)
+	var old: Array = base.traits
+	base.traits = old + [{"code": 34, "dataId": 0, "value": 2.0}]
+	a.refresh_passive()
+	a.param_mark_dirty()
+	a.param_refresh()
+	var plain1 := _types(l.act(a, XDB.rec("Skills", 1), l.enemies[0]), "hit").size()
+	check("plain_gains_hits", plain1 > plain0, [plain0, plain1])
+	for i in 6:
+		_put(a, i)
+		var n := _types(_hit(l, a), "hit").size()
+		check("dao_same_hits_%d" % i, n == before[i], [before[i], n])
+	base.traits = old
+	a.refresh_passive()
+	# 普攻等级：1 号练到 10 级，六道伤害不变
+	var foe: XBattler = l.enemies[0]
+	var sk1 := XDB.rec("Skills", 11701)
+	var lv0 := XSkillMastery.actual(a, 11701, true)
+	a.mastery_levels[1] = 10
+	check("attack_level_apart", XSkillMastery.actual(a, 11701, true) == lv0 and XTianqiSkillLevel.root(a, 11701) == 11701 and foe != null and not sk1.is_empty())
+
+
+func _rebirth() -> void:
+	var l := _logic([183])
+	var a := _reid(l)
+	_put(a, 3, 2)
+	a.add_state(1)
+	check("rebirth_pending", a.is_dead() and not l.is_lost())
+	XTianqiReid.flush(l)
+	check("rebirth", a.is_alive() and near(a.hp, floorf(a.mhp * 0.3)) and XTianqiReid.layers(a) == 1 and XTianqiReid.current_id(a) == 11701, XTianqiReid.wheel(a))
+	a.add_state(1)
+	check("rebirth_once", l.is_lost())
+	XTianqiReid.flush(l)
+	check("no_second", a.is_dead() and XTianqiReid.layers(a) == 0 and l.is_lost())
+	l = _logic([183, 13])
+	a = _reid(l)
+	_put(a, 3, 0)
+	a.add_state(1)
+	XTianqiReid.flush(l)
+	check("no_layer_no_rebirth", a.is_dead() and int(XTianqiReid.data(a).pos) == 0)
+	a.remove_state(1)
+	check("others_revive_ok", a.is_alive() and XTianqiReid.layers(a) == 0)
+	# 禁复活照样拦
+	l = _logic([183, 13])
+	a = _reid(l)
+	a.zhenqi.brand_realm = 6
+	a.zhenqi.brand = 9000  # 烙印过 85%：本场不能被复活
+	l = XBattleLogic.new()
+	l.elite_roll = 100.0
+	l.setup(2, XState.current)
+	_put(a, 2, 3)
+	a.add_state(1)
+	check("blocked_setup", XTianqiBrand.blocks_revive(a), XTianqiBrand.value(a))
+	XTianqiReid.flush(l)
+	check("blocked_rebirth", a.is_dead() and XTianqiReid.layers(a) == 0 and not bool(XTianqiReid.data(a).reborn))
+	# 真被打倒、最后一人、整回合跑完
+	l = _logic([183])
+	a = _reid(l)
+	_put(a, 0, 1)
+	for i in 30:
+		if bool(XTianqiReid.data(a).reborn):
+			break
+		a.hp = 1.0
+		l.act(l.enemies[0], XDB.rec("Skills", 1), a)
+	check("killed_and_back", bool(XTianqiReid.data(a).reborn) and a.is_alive() and near(a.hp, floorf(a.mhp * 0.3)) and XTianqiReid.layers(a) == 0 and not l.is_lost(), a.hp)
+	# 行动之外倒下（回合末持续伤害之类），最后一人：回合末那次结算
+	l = _logic([183])
+	a = _reid(l)
+	_put(a, 0, 1)
+	l._state_add(a, 1)
+	l.end_turn()
+	check("end_turn_rebirth", bool(XTianqiReid.data(a).reborn) and a.is_alive() and not l.is_lost(), [a.hp, a.state_ids])
+
+
+func _four() -> void:
+	var l := _logic([183, 8, 9, 11])
+	var a := _reid(l)
+	check("four_pct", XTianqiReid.heaven_heal_pct(l, a) == 25, XTianqiReid.heaven_heal_pct(l, a))
+	for x in l.actors:
+		var ops := XTianqiReid.damage_ops(XDB.rec("Skills", 1), x)
+		check("four_dmg_%d" % x.actor_id, (ops.size() == 1 and near(ops[0].value, 1.05, 0.0001)) if int(x.actor_id) in [8, 9, 10, 11] else ops.is_empty(), ops)
+	l.actors[1].add_state(1)
+	check("dead_not_counted", XTianqiReid.heaven_heal_pct(l, a) == 20)
+	a.add_state(1)
+	check("reid_dead_no_bonus", XTianqiReid.damage_ops(XDB.rec("Skills", 1), l.actors[2]).is_empty())
+	l = _logic([183, 8], 40)
+	check("needs_soul", XTianqiReid.heaven_heal_pct(l, _reid(l)) == 10 and XTianqiReid.damage_ops(XDB.rec("Skills", 1), l.actors[1]).is_empty())
+
+
+func _novice_sure() -> void:
+	var s := _state()
+	XTianqi._joining = true
+	s.add_actor(183)
+	XTianqi._joining = false
+	var a := s.actor(183)
+	var wt := func() -> int: return range(1, 13).filter(func(w): return a.traits_set(51).has(w)).size()
+	a.change_level(19)
+	var n0: int = wt.call()
+	a.change_level(20)
+	check("novice_weapons", n0 < 12 and wt.call() == 12, [n0, wt.call()])
+	var adv: Dictionary = XDB.table("Plugins").Star_ActorAdvanced
+	var rows := range(521, 525).map(func(i): return JSON.parse_string(str(adv.get("Advanced %d" % i, "{}"))))
+	check("advance_rows", rows.map(func(r): return [int(r.AdvancedActId), int(r.AdvancedActLevel), str(r.AdvancedItem)]) == [[183, 50, "[[188,1]]"], [183, 60, "[[188,2],[180,15]]"], [183, 70, "[[188,3],[180,30]]"], [183, 80, "[[188,6],[180,30]]"]], rows)
+	var l := _logic([183, 13])
+	a = _reid(l)
+	var sk := XDB.rec("Skills", 11701)
+	check("not_sure_before", not XTianqiReid.sure(a, sk))
+	a.learn_skill(11714)
+	check("sure_after", l.item_hit(a, sk, l.enemies[0]) == 1.0 and range(11701, 11708).all(func(i): return XTianqiReid.sure(a, XDB.rec("Skills", i))) and not XTianqiReid.sure(a, XDB.rec("Skills", 1)))
+
+
+func _wheel_api() -> void:
+	var l := _logic([183, 13], 60, true)
+	var a := _reid(l)
+	check("sword_layer", XTianqiReid.layers(a) == 1 and a.state_ids.has(11707), a.equips)
+	l = _logic([183, 13])
+	a = _reid(l)
+	check("wheel_begin", XTianqiReid.wheel(a) == {"start": 0, "walked": [], "last": -1, "next": 0, "layers": 0, "hold": false}, XTianqiReid.wheel(a))
+	var logs := _hit(l, a)
+	var ev := _types(logs, "reid_dao")
+	check("event_dao", ev.size() == 1 and int(ev[0].dao) == 0 and not bool(ev[0].skipped) and is_same(ev[0].user, a), ev.size())
+	check("wheel_one", XTianqiReid.wheel(a).walked == [0] and XTianqiReid.wheel(a).last == 0 and XTianqiReid.wheel(a).next == 1)
+	l.act(a, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), null)
+	check("guard_keeps", XTianqiReid.wheel(a).walked == [0] and XTianqiReid.wheel(a).next == 1)
+	for i in 4:
+		_hit(l, a)
+	check("five_walked", XTianqiReid.wheel(a).walked == [0, 1, 2, 3, 4])
+	logs = _hit(l, a)
+	var lv := _types(logs, "reid_layer")
+	check("event_layer", lv.size() == 1 and int(lv[0].layers) == 1 and bool(lv[0].gained) and XTianqiReid.wheel(a).walked == [], XTianqiReid.wheel(a))
+	_put(a, 5, 3)
+	XTianqiReid.data(a).steps = 5
+	lv = _types(_hit(l, a), "reid_layer")
+	check("event_layer_full", lv.size() == 1 and not bool(lv[0].gained) and int(lv[0].layers) == 3)
+	_hit(l, a)
+	a.add_state(1)
+	XTianqiReid.flush(l)
+	check("wheel_after_death", XTianqiReid.wheel(a).walked == [] and XTianqiReid.wheel(a).last == -1 and XTianqiReid.wheel(a).start == 0, XTianqiReid.wheel(a))
+
+
+func _ai() -> void:
+	var l := _logic([183, 13])
+	var a := _reid(l)
+	var used := {}
+	for t in 24:
+		var guard := 0
+		while guard < 5:
+			guard += 1
+			var pick := XSmartAI.choose(l, a)
+			var id := int(pick.get("skill", {}).get("id", 0))
+			used[id] = int(used.get(id, 0)) + 1
+			l.act(a, pick.skill, pick.target)
+			l.current_order.clear()
+			if not id in [11708, 11709]:
+				break
+		l.turn += 1
+		a.update_cooldowns()
+		a.hp = a.mhp
+	check("ai_uses_hold_and_turn", used.has(11708) and used.has(11709), used)
+	check("ai_uses_dao", range(11701, 11708).any(func(i): return used.has(i)) and not used.has(1), used)
+	check("auto_battle_dao", XTianqiReid.is_dao(int(XTianqiReid.command_attack(l, a).id)))
+
+
+func _save() -> void:
+	var s := _state()
+	XTianqi._joining = true
+	s.add_actor(183)
+	XTianqi._joining = false
+	check("start_default", XTianqiReid.start_of(s) == 0)
+	check("cycle", XTianqiReid.cycle_start(s) == "畜生道" and XTianqiReid.cycle_start(s) == "饿鬼道")
+	var back := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	XState.current = back
+	check("save_round", XTianqiReid.start_of(back) == 2 and back.party.has(183) and XTianqiReid.wheel(back.actor(183)).start == 2, XTianqiReid.start_of(back))
+	check("save_sword", XTianqiReid.wears_sword(back.actor(183)))
+	var l := XBattleLogic.new()
+	l.elite_roll = 100.0
+	l.setup(2, back)
+	check("battle_from_start", XTianqiReid.current_id(_reid(l)) == 11703 and XTianqiReid.wheel(_reid(l)).start == 2)
+	for i in 6:
+		XTianqiReid.cycle_start(back)
+	check("cycle_wraps", XTianqiReid.start_of(back) == 2)
+
+
+func _xiyou() -> void:
+	var s := XState.new_game(0, 1, [])
+	XState.current = s
+	check("xiyou_hidden", XTianqiPlaceholders.hidden(183) and XDB.rec("Classes", 181).is_empty() and XDB.rec("Armors", 8002).is_empty() and XTianqiSkills.tier_of(183) == "")
+	check("xiyou_no_start", XTianqiReid.start_of(s) == 0 and XTianqiReid.cycle_start(s) == "")
+	var a := s.actor(11)
+	check("xiyou_attack", is_same(XTianqiReid.command_attack(null, a), a.attack_skill()) and XTianqiReid.damage_ops(XDB.rec("Skills", 1), a).is_empty())

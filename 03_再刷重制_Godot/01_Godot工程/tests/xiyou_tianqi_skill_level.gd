@@ -106,7 +106,7 @@ func _table() -> void:
 				seen[int(id)] = true
 	_check("table_no_dup", dup.is_empty(), dup)
 	_check("table_rows_ok", gone.is_empty(), gone)
-	_check("table_size", d.actors.size() == 155 and moves > 600, [d.actors.size(), moves])
+	_check("table_size", d.actors.size() == 156 and moves > 600, [d.actors.size(), moves])
 	# 改写表里有角色、又不是被动、运行时能涨级的技能都有归属
 	var passive := ["被动", "光环", "心法", "血脉", "领袖", "领袖说明", "进阶", "<null>", ""]
 	var lost := []
