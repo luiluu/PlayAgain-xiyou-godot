@@ -303,7 +303,7 @@ static func damage(item: Dictionary, a, initial: float) -> float:
 		var rate := XTianqiAttackLine.level_rate(item, a)  # T881 普攻等级
 		if rate >= 0.0:
 			return initial * rate
-		return XTianqiAttackLine.mastery(item, a, initial, XTianqiSkills.mastery_damage(initial, lv))  # 天启篇：每级 +3%、上限 10 级
+		return XTianqiAttackLine.mastery(item, a, initial, XTianqiSkillPeak.mastered(item, a, initial, lv))  # 天启篇：每级 +3%、上限 10 级；11～13 级每级 +10%（T884，默认关）
 	var v := eval(f, initial, float(lv), cat)
 	return initial if is_nan(v) or is_inf(v) else v
 
@@ -324,7 +324,7 @@ static func cooldown(b, skill_id: int, turns: float) -> float:
 		return turns
 	var v := eval(str(data(skill_id).cooldown), turns, float(actual(b, skill_id, true)), 0.0, turns)
 	var lo := float(XDB.plugin("YEP_SkillMasteryLevels").get("Minimum Cooldown", "1"))
-	return maxf(lo, floorf(v) if not (is_nan(v) or is_inf(v)) else turns)
+	return XTianqiSkillPeak.cooldown(b, skill_id, maxf(lo, floorf(v) if not (is_nan(v) or is_inf(v)) else turns))
 
 
 static func to_save(b) -> Array:

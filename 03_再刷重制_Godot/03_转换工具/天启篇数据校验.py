@@ -2587,6 +2587,54 @@ def check_skill_level(_args) -> bool:
     return _run_table('affix_table.json', lambda t: skill_level_rules(t, _load_opt('affix_text.json'), _load_opt('skill_groups.json')))
 
 
+def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
+    """skill_peak.json（T884 技能 11～13 级和 13 级新效果，XTianqiSkillPeak 读）：数的范围、各档从低到高、手写名单都在归并表里、
+    渡鸦和宿傩借源的招不在绵长名单；给了 affix_table 就查等级上限和 T873 词条是同一个数。"""
+    bad, check = _checker()
+    frac = lambda v, top=1.0: _is_num(v) and 0 < v <= top
+    check('train_max 10、max_level 13', t.get('train_max') == 10 and t.get('max_level') == 13, (t.get('train_max'), t.get('max_level')))
+    for k, top in (('damage_per_level', 0.2), ('lone_foe', 0.5), ('opener', 1.0), ('heal_per_level', 0.2), ('revive_per_level', 0.2),
+                   ('overheal_shield', 0.2), ('cost_per_level', 0.05), ('function_cost_step', 0.2)):
+        check('%s 在 0～%s' % (k, top), frac(t.get(k), top), t.get(k))
+    carry = t.get('carry', {})
+    check('carry 只有爆发、大招，大招不低于爆发', sorted(carry) == sorted(['爆发', '大招']) and all(frac(v) for v in carry.values())
+          and carry['大招'] >= carry['爆发'], carry)
+    pr = t.get('practice', {})
+    check('practice 每次一档、封顶不低于一档', frac(pr.get('step'), 0.5) and frac(pr.get('cap'), 0.5) and pr['cap'] >= pr['step'], pr)
+    for k in ('free_tp_every', 'extend_turns'):
+        check('%s 是正整数' % k, _is_int(t.get(k)) and t[k] >= 1, t.get(k))
+    if all(frac(t.get(k)) for k in ('cost_per_level', 'function_cost_step')):
+        check('功能招最多省的不到一半', t['cost_per_level'] * 10 + t['function_cost_step'] * 3 <= 0.5 + 1e-9, (t['cost_per_level'], t['function_cost_step']))
+    ext = t.get('extend', {})
+    check('extend 每招挂的状态是编号列表', bool(ext) and all(k.isdigit() and isinstance(v, list) and v and all(_is_int(x) and x > 0 for x in v)
+                                                  for k, v in ext.items()), ext)
+    if groups is not None:
+        kinds, where = {}, {}
+        for aid, x in groups.get('actors', {}).items():
+            for g in x['groups']:
+                kinds.setdefault(g['type'], 0)
+                for i in [g['root']] + list(g.get('ids', [])):
+                    where.setdefault(str(i), []).append((aid, g))
+        for k in ('damage_types', 'carry_types'):
+            check('%s 都是归并表的类别' % k, t.get(k) and set(t[k]) <= set(kinds) | {'普攻'}, t.get(k))
+        check('余势不给爆发、大招', not set(t.get('carry_types', [])) & set(carry), t.get('carry_types'))
+        for k in list(ext) + list(t.get('pairs', {})) + list(t.get('cooldown', {})):
+            check('手写名单里的招在归并表里', k in where, k)
+        for k in ext:
+            for aid, g in where.get(k, []):
+                check('绵长只给功能招', (g.get('types') or {}).get(k, g['type']) == '功能', (aid, k))
+                check('绵长不给宿傩借源的招', not g.get('source'), (aid, k))
+                check('绵长不给无限成长的角色', int(aid) not in t.get('no_effect', []), (aid, k))
+        check('no_effect 的角色在归并表里', bool(t.get('no_effect')) and all(str(a) in groups.get('actors', {}) for a in t['no_effect']), t.get('no_effect'))
+    if affix is not None:
+        check('max_level 和 affix_table.skill_level 一致', t.get('max_level') == affix.get('skill_level', {}).get('max_level'), t.get('max_level'))
+    return bad
+
+
+def check_skill_peak(_args) -> bool:
+    return _run_table('skill_peak.json', lambda t: skill_peak_rules(t, _load_opt('skill_groups.json'), _load_opt('affix_table.json')))
+
+
 def check_reforge(_args) -> bool:
     return _run_table('reforge.json', lambda t: reforge_rules(t, _load_opt('affix_table.json')))
 
@@ -7331,6 +7379,7 @@ CHECKS = [
     ('rewards', check_rewards),
     ('affix_slots', check_affix_slots),
     ('skill_level', check_skill_level),
+    ('skill_peak', check_skill_peak),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),

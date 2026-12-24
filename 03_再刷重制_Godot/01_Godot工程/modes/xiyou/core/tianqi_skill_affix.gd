@@ -88,7 +88,7 @@ static func make(key: String, cands: Array, tier: int, quality: String, rng: Cal
 
 # ---- 掷：人和招 ----
 
-## 这个人的招池 [[根号, 权重]…]：不看学没学会
+## 这个人的招池 [[根号, 权重]…]：不看学没学会。追加、读别招等级的、只会被强制放出来的（一株莲）不进
 static func pool(actor_id: int) -> Array:
 	if _pools.has(actor_id):
 		return _pools[actor_id]
@@ -99,7 +99,7 @@ static func pool(actor_id: int) -> Array:
 	if not XTianqiSkillLevel.attack_apart(actor_id):
 		out.append([ATTACK, heavy])
 	for g in XTianqiSkillLevel.actor_groups(actor_id):
-		if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(int(g.root)) <= 0:
+		if bool(g.get("only_sub", false)) or g.has("source") or bool(g.get("forced", false)) or XSkillMastery.note_max(int(g.root)) <= 0:
 			continue
 		out.append([int(g.root), heavy if main.has(str(g.type)) else 1])
 	_pools[actor_id] = out

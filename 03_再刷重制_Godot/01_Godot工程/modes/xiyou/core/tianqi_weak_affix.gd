@@ -954,7 +954,7 @@ static func snapshot_states(b) -> Array:
 		if state_banned(int(id)):
 			continue
 		var e := {"id": int(id), "turns": int(b.state_turns.get(id, 0)), "origin": b.state_origins.get(id), "boss": _boss(b),
-			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0}
+			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0, "peak": XTianqiSkillPeak.state_level(logic, b, int(id))}
 		if logic != null and logic.has_meta(META):
 			e.hopped = int(_store(logic).get("hopped", {}).get(b, {}).get(int(id), 0))
 		out.append(e)
@@ -1066,6 +1066,7 @@ static func _transfer(logic, from, to, id: int, opts: Dictionary, keep: bool) ->
 			to.state_origins[id] = e.origin  # 施放者倒下、离场照样记他，伤害归属不变
 		else:
 			to.state_origins.erase(id)
+		XTianqiSkillPeak.put_state(logic, to, id, e.get("peak"))  # T884：几级挂的跟着施加者走
 	_carry_stacks(to, id, e, opts, had)
 	if bool(opts.get("hop", false)):
 		take_turn(logic, to, hop_key)

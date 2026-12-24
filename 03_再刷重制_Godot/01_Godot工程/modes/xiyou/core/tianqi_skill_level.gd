@@ -141,6 +141,10 @@ static func _internal(b, skill_id: int, e: Array) -> bool:
 	return bool(e[1]) and not b.skill_ids.has(skill_id)
 
 
+static func is_internal(b, skill_id: int) -> bool:
+	return _internal(b, skill_id, entry(b, skill_id))
+
+
 ## 练的 [等级, 本级已用次数]
 static func trained(b, skill_id: int) -> Array:
 	var e := entry(b, skill_id)

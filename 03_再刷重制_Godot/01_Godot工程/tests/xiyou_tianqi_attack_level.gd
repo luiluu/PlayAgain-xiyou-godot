@@ -29,7 +29,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	_on(true)
-	for f in [_mults, _shared, _low, _aoe, _eats, _magic, _guard, _off, _cards, _warehouse]:
+	for f in [_mults, _shared, _low, _aoe, _eats, _poison, _magic, _guard, _off, _cards, _warehouse]:
 		f.call()
 	_on(false)
 	XState.current = null
@@ -123,6 +123,61 @@ func _eats() -> void:
 	_check("eats.relic_no", L.level_rate(a.attack_skill(), a) == 1.0)
 	L._relic = false
 	_check("eats.estimate_yes", is_equal_approx(L.level_rate(a.attack_skill(), a), 1.45))
+
+
+## 白晶晶 10720（普攻变出来的）真放一次、真跳一次：叠的骨毒 502 和这一下普攻同一个倍数；强制放的按 0 级；两边开关一起开也一样；关着和 0 级一样；
+## 同一层骨毒换成技能 10 级刷新，就不再带普攻的倍数
+func _poison() -> void:
+	XEnemy.measure_hp_mult = 1.0e6
+	var tick := func(lv: int, how := "act", then := 0) -> Array:
+		var a := _actor(76)
+		var s := XState.current
+		s.actor_max_level = 80
+		a.change_level_mv(60)  # 35 级起普攻才变成 10720
+		_dress(s, a, "")
+		_train(a, lv)
+		var lg := _fight(s, 91)
+		XAlienBattle._logic_ref = weakref(lg)
+		var sk := a.attack_skill()
+		if int(sk.id) != 10720:
+			return [int(sk.id), a.level]
+		if how == "forced":
+			lg.execute(a, sk, lg.enemies[0], true)
+		else:
+			lg.act(a, sk, lg.enemies[0])
+		for e in lg.enemies:
+			if e.state_ids.has(502):
+				if then > 0:
+					a.mastery_levels[then] = 10
+					XImportedBalance.set_acting(a)
+					XTianqiSkillPeak.apply_begin(a, XDB.rec("Skills", then))
+					e.add_state(502)
+					XTianqiSkillPeak.apply_end()
+					XImportedBalance.set_acting(null)
+				var logs := []
+				lg.turn_end_battler(e, logs)
+				var hp := logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == 502 and float(x.get("hp", 0.0)) != 0.0).map(func(x): return absf(float(x.hp)))
+				return [10720, hp[0] if hp.size() == 1 else -1.0, L.level_mult(a, sk, lv)]
+		return [10720]
+	var zero: Array = tick.call(0)
+	_check("poison.ticks", zero.size() == 3 and zero[1] > 100.0, zero)
+	if zero.size() == 3 and zero[1] > 0.0:
+		for lv in [10, 13]:
+			var r: Array = tick.call(lv)
+			_check("poison.lv%d" % lv, r.size() == 3 and r[2] > 1.1 and absf(r[1] / zero[1] - r[2]) < 0.01, [r, zero])
+		var f: Array = tick.call(13, "forced")
+		_check("poison.forced_as_zero", f.size() == 3 and absf(f[1] / zero[1] - 1.0) < 0.01, [f, zero])
+		var k: Array = tick.call(13, "act", 3496)
+		_check("poison.skill_refresh_clears", k.size() == 3 and absf(k[1] / zero[1] - 1.0) < 0.01, [k, zero])
+		XTianqiSkillPeak.ENABLED = true
+		var both: Array = tick.call(13)
+		_check("poison.with_peak_on", both.size() == 3 and absf(both[1] / zero[1] - both[2]) < 0.01, [both, zero])
+		XTianqiSkillPeak.ENABLED = false
+		L.LEVEL = false
+		var off: Array = tick.call(13)
+		L.LEVEL = true
+		_check("poison.off_same", off.size() == 3 and absf(off[1] / zero[1] - 1.0) < 0.01, [off, zero])
+	XEnemy.measure_hp_mult = 1.0
 
 
 func _magic() -> void:
