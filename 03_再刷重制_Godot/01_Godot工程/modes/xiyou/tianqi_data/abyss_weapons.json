@@ -546,7 +546,6 @@
     "code": "aegis",
     "turns": 2,
     "heal_pct": 25,
-    "each": 1,
     "team": 2
    }
   },

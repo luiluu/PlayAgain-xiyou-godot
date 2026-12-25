@@ -1160,10 +1160,10 @@ static func extra_used(logic, u, in_action := false) -> int:
 ## 统一入口：UNCAP_ACTIONS 开着时再动与再释放分账，仅受三道防死循环熔断与「再释放中不触发再动」约束；
 ## 关着时回退到旧 max_extra_actions = 1 玩法上限。不归预算管的（敌人、西游档、开关关）恒真。
 static func take_extra(logic, u, source: String, recast := false, in_action := false) -> bool:
-	if not budget_on(logic, u):
-		return true
 	if XTianqiAbyssWeapons.silent(logic, u):
 		return false  # T932 默风再动的那一次，不再引出再动、再次释放
+	if not budget_on(logic, u):
+		return true
 	var b := _budget(logic)
 	if not UNCAP_ACTIONS:
 		var ok_old := extra_used(logic, u, in_action) < max_extra()

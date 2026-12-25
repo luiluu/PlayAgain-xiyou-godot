@@ -202,6 +202,16 @@ class AbyssWeaponRules(unittest.TestCase):
         self.assertIn('卡面写了每个参数的数', self.bad(lambda w: w[0]['effect'].__setitem__('pct', 16)))
         self.assertIn('element_pct', self.bad(lambda w: w[0].__setitem__('elements', [])))
 
+    def test_replace_rows(self):
+        """T932：原表就有的 28 层武器（replace）"""
+        at = next(i for i, w in enumerate(chk._read_table('abyss_weapons.json')['weapons']) if w['id'] == 1858)
+        self.assertIn('不写 shelf', self.bad(lambda w: w[at].__setitem__('shelf', 210)))
+        self.assertIn('attack_element 只给', self.bad(lambda w: w[0].__setitem__('attack_element', 2)))
+        self.assertIn('elements 是', self.bad(lambda w: w[at].__setitem__('elements', [14])))
+        if (chk.DB_DIR / 'Weapons.json').is_file():
+            self.assertIn('名字、类型、图标同原表', self.bad(lambda w: w[at].__setitem__('name', '火目')))
+            self.assertIn('号在原表之外', self.bad(lambda w: w[at].pop('replace')))
+
     def test_drop_each(self):
         if not (chk.DB_DIR / 'CodexMerchants.json').is_file():
             self.skipTest('没有生成数据')

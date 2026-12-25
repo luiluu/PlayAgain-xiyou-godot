@@ -1,12 +1,14 @@
 extends Node
-## T931 启封深渊新武器：记录、生成、能不能穿、卡面、底子、存读档、货架、掉落；西游档一律没有。
-## 14 条特效在 xiyou_t931_fx。
+## T931、T932 启封深渊武器（26 层 14 把新的；28 层 12 把换过的旧武器、2 把新的）：记录、生成、能不能穿、卡面、底子、存读档、货架、掉落；西游档一律没有。
+## 特效在 xiyou_t931_fx、xiyou_t932_fx。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const W := preload("res://modes/xiyou/core/tianqi_abyss_weapons.gd")
 
 var results: Array = []
 var kit: Kit
+## 原表双攻就偏一边的：只抬主攻，不清另一边
+const LEAN := [1861, 1866, 1867]
 
 
 func _ready() -> void:
@@ -48,13 +50,13 @@ func _wearers() -> Array:
 func _records() -> void:
 	var s := Kit.new_game()
 	var who := _wearers()
-	check("rec.count", W.ids().size() == 14, W.ids())
-	check("rec.off_table", W.ids().all(func(i): return i >= XDB.table("Weapons").size()))
+	check("rec.count", W.ids().size() == 28 and W.ids().filter(func(i): return W.row(i).has("replace")).size() == 12, W.ids())
+	check("rec.off_table", W.ids().all(func(i): return (i >= XDB.table("Weapons").size()) == not W.row(i).has("replace")))
 	for id in W.ids():
 		var w := W.row(id)
 		var r := XDB.rec("Weapons", id)
 		var n := str(w.name)
-		check("rec.%s" % n, int(r.get("id", 0)) == id and str(r.name) == n and int(r.wtypeId) == int(w.wtype) and int(r.meta.req_level) == 70 and int(r.meta.quality) == 8, r)
+		check("rec.%s" % n, int(r.get("id", 0)) == id and str(r.name) == n and int(r.wtypeId) == int(w.wtype) and int(r.meta.req_level) == _lv(w) and int(r.meta.quality) == 8, r)
 		var it := XGear.create("weapon", id, s)
 		check("make.%s" % n, not it.is_empty() and int(it.base) == id and str(it.name).contains(n), it)
 		XTianqiAffixRoll.set_affixes(it, [])  # 随机词条会加命中、减伤，量卡面普通数时清掉
@@ -66,10 +68,12 @@ func _records() -> void:
 		check("wear.%s" % n, a != null)
 		if a == null:
 			continue
-		# 主攻只给一边：和 70 级不朽标准线同数，另一边是 0
+		# 主攻只给一边：和同级不朽标准线同数，另一边是 0（原表就偏一边的三把照原表）
 		var base := XTianqiGear.new_base(it, r.params)
 		var main := 2 if str(w.main) == "atk" else 4
-		check("base.%s" % n, float(base[main]) > 0.0 and float(base[6 - main]) == 0.0 and is_equal_approx(float(base[main]), _peer_main(w)), [base, _peer_main(w)])
+		check("base.%s" % n, float(base[main]) > 0.0 and (float(base[6 - main]) == 0.0 or id in LEAN) and is_equal_approx(float(base[main]), _peer_main(w)), [base, _peer_main(w), r.params])
+		if w.has("replace"):
+			_replaced(id, w, r, it)
 		a.equips[0] = {}
 		a.refresh_passive()
 		var before := _panel(a)
@@ -126,21 +130,23 @@ func _sources() -> void:
 	for m in routes:
 		on[int(m)] = ids.call(int(m))
 	var drops := {}
-	for m in [184, 223]:
+	for m in [184, 210, 211, 223]:
 		for e in routes[str(m)].enemyIds:
 			drops[int(e)] = _rows(int(e))
 	W.ENABLED = false
 	for m in on:
-		var mine: Array = W.data().weapons.filter(func(w): return int(w.shelf) == m).map(func(w): return "Weapons:%d" % int(w.id))
-		if m in [184, 223]:
-			check("shelf.%d.seven" % m, mine.size() == 7 and on[m] == ids.call(m) + mine, on[m])
+		var mine: Array = W.data().weapons.filter(func(w): return int(w.get("shelf", 0)) == m).map(func(w): return "Weapons:%d" % int(w.id))
+		if m in [184, 210, 211, 223]:
+			check("shelf.%d.new" % m, mine.size() == (7 if m in [184, 223] else 1) and on[m] == ids.call(m) + mine, on[m])
 		elif on[m] != ids.call(m):
 			check("shelf.%d.same" % m, false, on[m])
-	for w in W.data().weapons:
+	for w in W.data().weapons.filter(func(x): return x.has("shelf")):
+		# 26 层照同一只怪的防具；28 层照同图别的武器（那图的防具是特例，稀有得多）
+		var like := "2:18" if int(w.shelf) in [210, 211] else "3:"
 		var k := "2:%d" % int(w.id)
 		var from: Array = drops.keys().filter(func(e): return drops[e].has(k))
 		var ok: bool = from.size() == 1 and routes[str(int(w.shelf))].enemyIds.map(func(x): return int(x)).has(from[0])
-		check("drop.%d" % int(w.id), ok and drops[from[0]].keys().filter(func(x): return x.begins_with("3:")).all(func(x): return is_equal_approx(drops[from[0]][x], drops[from[0]][k])), [from])
+		check("drop.%d" % int(w.id), ok and routes[str(int(w.shelf))].enemyIds.all(func(e): return drops[int(e)].keys().filter(func(x): return x.begins_with(like) and (like != "3:" or int(e) == from[0])).all(func(x): return is_equal_approx(drops[int(e)][x], drops[from[0]][k]))), [from])
 	check("off.no_drop", drops.keys().all(func(e): return _rows(e).keys().all(func(x): return not x.begins_with("2:83"))))
 	var kept := drops.keys().all(func(e): return _rows(e).keys() == drops[e].keys().filter(func(x): return not x.begins_with("2:83")))
 	check("off.other_drops_same", kept)
@@ -151,6 +157,34 @@ func _sources() -> void:
 		s.map_id = m
 		var got: Array = XTianqiMerchant.bodies(s, "武器", "treasure")
 		check("shelf.%d.bodies" % m, got.size() == 7 and got.all(func(d): return W.ids().has(int(d.id)) and int(XAbyssMerchant.item(d).meta.req_level) == 70), got)
+
+
+func _lv(w: Dictionary) -> int:
+	return int(w.get("level", 70))
+
+
+## 28 层旧武器：记录里的标签恰好是表里写的那几条；原表对象不动；攻击属性照原表（火目剑改火焰）；开关关掉回到原记录
+func _replaced(id: int, w: Dictionary, r: Dictionary, it: Dictionary) -> void:
+	var n := str(w.name)
+	var src: Dictionary = XDB.table("Weapons")[id]
+	var before := JSON.stringify(src)
+	var allow := ["dh", "PushDct", "req_level", "Random Variance", "Variable 201 sell Price", "quality", "ici", "pos"]
+	allow.append_array((w.elements as Array).map(func(e): return "Element Amplify %d" % int(e)))
+	for p in [["heal_pct", ["Element Amplify 10"]], ["skill_pct", ["SkillTypesDvupA", "SkillTypesDvupB", "SkillTypesDvupC"]], ["crit_dmg_pct", ["passiveCrHarmRi"]], ["replace_attack", ["Replace Attack"]]]:
+		if w.has(p[0]):
+			allow.append_array(p[1])
+	var tags := []
+	for m in RegEx.create_from_string("<([^:>=]+)").search_all(str(r.note)):
+		tags.append(m.get_string(1).strip_edges())
+	check("replace.tags.%s" % n, tags.all(func(x): return x in allow) and allow.all(func(x): return x in tags), tags)
+	var el := func(rec): return rec.traits.filter(func(t): return int(t.code) == 31).map(func(t): return int(t.dataId))
+	check("replace.attack_element.%s" % n, el.call(r) == ([2] if id == 1858 else el.call(src)), [el.call(r), el.call(src)])
+	check("replace.price_two_hand.%s" % n, r.price == src.price and r.animationId == src.animationId and r.traits.filter(func(t): return int(t.code) == 54).size() == src.traits.filter(func(t): return int(t.code) == 54).size())
+	check("replace.no_old_amp.%s" % n, is_same(XTianqiGear.elem_amp_view(it), it) or JSON.stringify(XTianqiGear.elem_amp_view(it).get("yep", {})) == JSON.stringify(it.yep), it.yep)
+	W.ENABLED = false
+	check("replace.off_original.%s" % n, str(XDB.rec("Weapons", id).note) == str(src.note))
+	W.ENABLED = true
+	check("replace.table_untouched.%s" % n, JSON.stringify(XDB.table("Weapons")[id]) == before)
 
 
 ## 同等级品质的旧武器，主攻全给一边时的底子
@@ -169,7 +203,7 @@ func _xiyou() -> void:
 	var s := XState.new()
 	XState.current = s
 	XTextFix.sync_mode()
-	check("xiyou.no_rec", W.ids().all(func(i): return XDB.rec("Weapons", i).is_empty()))
+	check("xiyou.no_rec", W.ids().all(func(i): return XDB.rec("Weapons", i).is_empty() if not W.row(i).has("replace") else is_same(XDB.rec("Weapons", i), XDB.table("Weapons")[i])))
 	check("xiyou.off", not W.on(s))
 	check("xiyou.shelf_same", [184, 223].all(func(m): return is_same(XAbyssMerchant.route(m), XDB.table("CodexMerchants").routes[str(m)])))
-	check("xiyou.drop_same", range(723, 744).all(func(e): return is_same(XDB.rec("Enemies", e), XDB.table("Enemies")[e])))
+	check("xiyou.drop_same", (range(723, 744) + [840, 844]).all(func(e): return is_same(XDB.rec("Enemies", e), XDB.table("Enemies")[e])))

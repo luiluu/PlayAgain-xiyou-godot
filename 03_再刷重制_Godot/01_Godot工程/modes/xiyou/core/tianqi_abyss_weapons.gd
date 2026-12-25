@@ -60,7 +60,7 @@ static func shelf_ids(map_id: int) -> Array:
 
 ## 掉落行里的这件（"weapon:编号"）是表外武器、开关又关着：这一行不加
 static func source_off(key: String) -> bool:
-	return not ENABLED and key.begins_with("weapon:") and not row(int(key.get_slice(":", 1))).is_empty()
+	return not ENABLED and key.begins_with("weapon:") and has_new("Weapons", int(key.get_slice(":", 1)))
 
 
 # ---- 表外武器记录 ----
@@ -223,8 +223,13 @@ static func start_battle(logic) -> void:
 
 
 static func finish(logic) -> void:
-	if logic != null and logic.has_meta(META):
-		logic.remove_meta(META)
+	if logic == null or not logic.has_meta(META):
+		return
+	var units: Dictionary = logic.get_meta(META).units
+	logic.remove_meta(META)
+	for a in units:
+		if int(units[a].layers) > 0:
+			a.param_mark_dirty()  # 粉碎的减防跟着收场没了
 
 
 ## 这个人的叠层；武器换了就是新的一份
@@ -256,7 +261,7 @@ static func act_begin(logic, u, skill) -> void:
 		return
 	for a in st.units.keys():
 		if a.is_dead():
-			st.units.erase(a)
+			on_die(logic, a)
 	var f := {"u": u, "chosen": skill if skill is Dictionary else {}, "skill": skill if skill is Dictionary else {}, "main": true, "ran": false,
 		"guarded": false, "hits": {}, "healed": {}, "before": {}, "struck": [], "effect": held(u).get("effect", {}), "last": false,
 		"weak": 0, "silent": 0, "hot": 0, "snap": 0, "halo_to": []}

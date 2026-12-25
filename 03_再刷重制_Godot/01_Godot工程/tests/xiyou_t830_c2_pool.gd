@@ -197,10 +197,10 @@ func _pool_removal() -> void:
 			in_pool["%d:%d" % [int(row[0]), int(row[1])]] = true
 			pool_total += 1
 	var leaked := removed.filter(func(x): return in_pool.has("%d:%d" % [int(x[0]), int(x[1])]))
-	# T931：26 层 14 把新武器（掉率同同图防具，正好压 0.002 线）全在不朽池里
-	var new931 := XTianqiAbyssWeapons.ids()
-	_check("t931_fourteen_in_immortal_pool", new931.size() == 14 and new931.all(func(i): return XTianqiDrop.pool(5).any(func(r): return int(r[0]) == 2 and int(r[1]) == i)), new931)
-	_check("pool_size_and_no_leak", pool_total == 1765 + 14 and leaked.is_empty(), [pool_total, leaked.size()])
+	# T931、T932：26 层 14 把、28 层 2 把新武器（掉率同同图防具，正好压 0.002 线）全在不朽池里
+	var new931 := XTianqiAbyssWeapons.ids().filter(func(i): return i > 8000)
+	_check("t931_new_in_immortal_pool", new931.size() == 16 and new931.all(func(i): return XTianqiDrop.pool(5).any(func(r): return int(r[0]) == 2 and int(r[1]) == i)), new931)
+	_check("pool_size_and_no_leak", pool_total == 1765 + 16 and leaked.is_empty(), [pool_total, leaked.size()])
 	# AC-3 前半：47 件随机头目不朽全部移出通用池
 	var rb47_bad := []
 	for p in RB47:

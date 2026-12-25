@@ -3562,6 +3562,8 @@ def abyss_gear_rules(table: dict, db_dir: Path = None, new_weapons: dict = None)
         check('drops.add 是 [件, 0～100 的百分数]：%d' % e['id'],
               all(isinstance(a, list) and len(a) == 2 and _is_num(a[1]) and 0 < a[1] <= 100 for a in row.get('add', [])), row.get('add'))
     for w in new_rows.values():  # T931：表外武器上哪张图的货架，就由哪张图的怪掉，各一行
+        if 'replace' in w:
+            continue  # 原表就有的，来源没动
         at = [int(e) for e, row in drops.items() for a in row.get('add', []) if a[0] == 'weapon:%d' % w['id']]
         ids = routes.get(str(w.get('shelf')), {}).get('enemyIds', [])
         check('表外武器 %d 只由它货架那张图（%s）的一只怪掉' % (w['id'], w.get('shelf')), len(at) == 1 and at[0] in ids, at)
@@ -3603,9 +3605,26 @@ ABYSS_WEAPON_FX = {
     'last_rite': ('pct',),
     'no_return': ('pct', 'max'),
     'butterfly': ('chance', 'step', 'pct'),
+    # T932 28 层
+    'scorch_eye': ('pct', 'max'),
+    'quick_draw': ('pct', 'turns', 'cut'),
+    'dragon_bite': ('pct', 'max'),
+    'count_bone': ('turns', 'full'),
+    'scorpion': ('turns', 'max', 'cut', 'pct'),
+    'shatter': ('max', 'pct'),
+    'halo': ('per_turn', 'max', 'pct'),
+    'dread_wave': ('every', 'pct', 'turns', 'cut'),
+    'aegis': ('turns', 'heal_pct', 'team'),
+    'ember': ('pct', 'every'),
+    'soul_burn': ('step', 'pct'),
+    'silent_wind': ('need', 'cut'),
+    'tide': ('tp', 'pct', 'max'),
+    'await_thunder': ('pct', 'max'),
 }
 ABYSS_WEAPON_PCTS = ('hit_crit_pct', 'skill_pct', 'crit_dmg_pct', 'heal_pct', 'mhp_pct', 'damage_reduction_pct')
-ABYSS_WEAPON_KEYS = {'id', 'name', 'wtype', 'template', 'icon', 'main', 'elements', 'element_pct', 'shelf', 'effect_name', 'effect_text', 'effect'} | set(ABYSS_WEAPON_PCTS)
+ABYSS_WEAPON_KEYS = {'id', 'name', 'wtype', 'template', 'icon', 'main', 'elements', 'element_pct', 'shelf', 'effect_name', 'effect_text', 'effect',
+                     'level', 'replace', 'attack_element', 'attack_times', 'replace_attack', 'extra_lines'} | set(ABYSS_WEAPON_PCTS)
+ABYSS_WEAPON_ELEMENTS = set(range(1, 10)) | {15}  # 15 风
 # 沿用原表里拿不到的旧武器的名字（设计稿定的），别的不许和原表重名
 ABYSS_WEAPON_OLD_NAMES = {'袭击者', '狩猎大弓', '流星蝴蝶剑'}
 
@@ -3624,11 +3643,16 @@ def abyss_weapons_rules(t: dict, db_dir: Path = None) -> list:
         n = '武器 %s' % w.get('id')
         check(n + ' 没有不认识的键', set(w) <= ABYSS_WEAPON_KEYS, sorted(set(w) - ABYSS_WEAPON_KEYS))
         check(n + ' name、effect_name、effect_text 是非空文字', all(isinstance(w.get(k), str) and w[k] for k in ('name', 'effect_name', 'effect_text')))
-        check(n + ' id、icon、template、shelf 是正整数', all(_is_int(w.get(k)) and w[k] > 0 for k in ('id', 'icon', 'template', 'shelf')))
+        old = 'replace' in w  # 原表就有的武器整条换：来源不动，没有 shelf
+        ints = ['id', 'icon', 'template'] + ([] if old else ['shelf']) + [k for k in ('level', 'attack_element', 'attack_times', 'replace_attack') if k in w]
+        check(n + ' id、icon、template、shelf 等是正整数', all(_is_int(w.get(k)) and w[k] > 0 for k in ints), {k: w.get(k) for k in ints})
+        check(n + ' replace 只写 true、不写 shelf', not old or (w['replace'] is True and 'shelf' not in w))
+        check(n + ' attack_element 只给 replace 的', 'attack_element' not in w or (old and w['attack_element'] in ABYSS_WEAPON_ELEMENTS))
+        check(n + ' extra_lines 是非空文字', 'extra_lines' not in w or (bool(w['extra_lines']) and all(isinstance(x, str) and x for x in w['extra_lines'])))
         check(n + ' wtype 1～12', _is_int(w.get('wtype')) and 1 <= w['wtype'] <= 12, w.get('wtype'))
         check(n + ' main 是 atk／mat', w.get('main') in ('atk', 'mat'), w.get('main'))
         el = w.get('elements')
-        check(n + ' elements 是 1～9、最多两系、不重复', isinstance(el, list) and len(el) <= 2 and len(set(el)) == len(el) and all(_is_int(x) and 1 <= x <= 9 for x in el), el)
+        check(n + ' elements 是 1～9 或 15、最多两系、不重复', isinstance(el, list) and len(el) <= 2 and len(set(el)) == len(el) and all(_is_int(x) and x in ABYSS_WEAPON_ELEMENTS for x in el), el)
         check(n + ' element_pct 有系才有数', _is_int(w.get('element_pct')) and (w['element_pct'] > 0) == bool(el), w.get('element_pct'))
         for k in ABYSS_WEAPON_PCTS:
             check('%s %s 是 1～100 的整数' % (n, k), k not in w or (_is_int(w[k]) and 0 < w[k] <= 100), w.get(k))
@@ -3642,6 +3666,11 @@ def abyss_weapons_rules(t: dict, db_dir: Path = None) -> list:
         text = {int(x) for x in re.findall(r'\d+', str(w.get('effect_text', '')))}
         check(n + ' 卡面写了每个参数的数', {fx[k] for k in need if _is_int(fx.get(k))} <= text, [fx, w.get('effect_text')])
         if db:
+            if old:
+                src = db[w['id']] if _is_int(w.get('id')) and 0 < w['id'] < len(db) else None
+                check(n + ' replace 的号在原表里，名字、类型、图标同原表', bool(src) and [src['name'], src['wtypeId'], src['iconIndex'], src['id']] == [w.get('name'), w.get('wtype'), w.get('icon'), w.get('template')],
+                      [w.get('name'), src and src['name']])
+                continue
             check(n + ' 号在原表之外', _is_int(w.get('id')) and w['id'] >= len(db), w.get('id'))
             tpl = db[w['template']] if _is_int(w.get('template')) and 0 < w['template'] < len(db) else None
             check(n + ' template 同类型、不是专武', bool(tpl) and tpl.get('wtypeId') == w.get('wtype') and '<req_actors' not in str(tpl.get('note', '')), w.get('template'))
