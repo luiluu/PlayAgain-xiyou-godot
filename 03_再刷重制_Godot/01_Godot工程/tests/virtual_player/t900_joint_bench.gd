@@ -2,8 +2,9 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ## 【cc·T900】启封养成开关全部打开后的联动实战：四种构筑各打守层者和四骑士，专找失控（不评强弱，强弱归 T890）。只量数，不是专项。
 ##   --team=0 普攻连击 ｜ 1 召唤追击 ｜ 2 治疗护盾 ｜ 3 弱者词条（按种子和层轮换，59 条都轮得到）
 ##   --mode=on 现在的默认 ｜ off 养成开关全关（同种子对照）
+##   --case=队-开关-敌人血倍数（如 0-on-12；血拉厚是为了打久一点看会不会失控，胜负和回合数不作数）
 ##   --floors=20,28,36  --seeds=1-4  --out=<json>
-## 每人四个词条都给主招（普攻队给普攻），主招练满：等级顶到 13、巅峰效果必开。偶数种子烙印拉满，会发作真换人。
+## 每人四个词条都给主招（普攻队给普攻），主招练满：等级顶到 13、巅峰效果必开。种子除以 4 余 2、3 的烙印拉满（余 3 正好是死亡线），会发作真换人。
 ## 看：同一人一回合出手次数、一次行动引出的记录数、护盾／生命上限、TP／MP 越界、打满 60 回合、引擎报错、打完出战栏复原、死期跟着人走。
 
 const FIELDS := [
@@ -15,6 +16,7 @@ const TURN_CAP := 62
 
 var team := 0
 var bench_mode := "on"
+var hp_mult := 1.0
 
 
 class ErrLog extends Logger:
@@ -109,7 +111,7 @@ class Bench extends VPLogic:
 			if sh > max_shield:
 				max_shield = sh
 				max_shield_who = int(b.actor_id)
-			if (b.tp < -0.01 or b.mp < -0.01 or b.tp > b.max_tp() + 0.01 or b.mp > b.mmp + 1.0 or is_nan(b.hp) or is_inf(b.hp) or is_nan(b.tp) or is_nan(b.mp)) and bad_res.size() < 5:
+			if b.is_alive() and (b.tp < -0.01 or b.mp < -0.01 or b.tp > b.max_tp() + 0.01 or b.mp > b.mmp + 1.0 or is_nan(b.hp) or is_inf(b.hp) or is_nan(b.tp) or is_nan(b.mp)) and bad_res.size() < 5:
 				bad_res.append([int(b.actor_id), b.hp, b.mp, b.mmp, b.tp, b.max_tp()])
 
 	func _add(u, v: float) -> void:
@@ -149,6 +151,11 @@ func _ready() -> void:
 			team = int(a.substr(7))
 		elif a.begins_with("--mode="):
 			bench_mode = a.substr(7)
+		elif a.begins_with("--case="):  # 队-开关-敌人血倍数，云端一条任务一个
+			var c := a.substr(7).split("-")
+			team = int(c[0])
+			bench_mode = c[1]
+			hp_mult = float(c[2])
 		elif a.begins_with("--floors="):
 			floors = Array(a.substr(9).split(",", false)).map(func(x): return int(x))
 		elif a.begins_with("--seeds=") or a.begins_with("--seed="):
@@ -253,22 +260,24 @@ func _run() -> void:
 			for a in s.members():
 				mains[str(a.actor_id)] = _dress(a)
 				lvs[str(a.actor_id)] = a.skillMasteryLevel(mains[str(a.actor_id)])
-				if int(sd) % 2 == 0:
+				if int(sd) % 4 in [2, 3]:
 					_brand(a)
 			var slots := str(s.battle_slots)
 			var n0 := log.errors.size()
 			var L := Bench.new()
-			L.ripe_off = int(sd) % 2 == 0
+			L.ripe_off = int(sd) % 4 in [2, 3]
 			var t0 := Time.get_ticks_msec()
+			XEnemy.measure_hp_mult = hp_mult
 			var r := _fight_d271_floor(s, fl, ln, bs, L)
+			XEnemy.measure_hp_mult = 1.0
 			var turns := maxi(1, int(r.turns))
 			var dpt := {}
 			for id in L.turns_in:
 				dpt[str(id)] = roundi(float(L.dmg.get(id, 0.0)) / maxi(1, int(L.turns_in[id])))
-			var row := {"team": team, "mode": bench_mode, "floor": fl, "seed": int(sd), "won": r.won, "lost": r.get("lost", false), "turns": turns, "deaths": r.deaths,
+			var row := {"team": team, "mode": bench_mode, "hpx": hp_mult, "floor": fl, "seed": int(sd), "won": r.won, "lost": r.get("lost", false), "turns": turns, "deaths": r.deaths,
 				"left": r.get("enemy_hp_left_pct", 0), "dpt": dpt, "main": mains, "lv": lvs, "max_acts": L.max_acts, "acts_who": L.max_acts_who, "max_logs": L.max_logs,
 				"logs_who": L.max_logs_who, "shield": snappedf(L.max_shield, 0.01), "shield_who": L.max_shield_who, "bad_res": L.bad_res, "swaps": L.swaps, "fits": L.fits,
-				"dup": L.dup, "doom_lost": L.doom_lost, "slots_back": str(s.battle_slots) == slots, "errors": log.errors.size() - n0, "err1": log.errors.slice(n0, n0 + 3),
+				"dup": L.dup, "doom_lost": L.doom_lost, "slots_back": str(s.battle_slots) == slots, "slots": [slots, str(s.battle_slots)], "errors": log.errors.size() - n0, "err1": log.errors.slice(n0, n0 + 3),
 				"aborted": str(r.get("aborted", "")) not in ["", "false"], "ms": [roundi(L.pick_ms), Time.get_ticks_msec() - t0]}
 			rows.append(row)
 			print("T900J " + JSON.stringify(row))
