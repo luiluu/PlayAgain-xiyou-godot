@@ -148,12 +148,12 @@ func _tianqi() -> void:
 	var note := _note(s, wearer)
 	var hint_at := note.find("text=" + XDemonCrown.HINT_MARK)
 	var grow_at := note.find("text=成长：八项全属性")
-	_check("tq_hint_note", hint_at >= 0 and grow_at > hint_at and note.count("text=" + XDemonCrown.HINT_MARK) == 1 and note.contains("往下3层内（及高难／终局副本）获胜"), note)
+	_check("tq_hint_note", hint_at >= 0 and grow_at > hint_at and note.count("text=" + XDemonCrown.HINT_MARK) == 1 and note.contains("仅最高层往下 3 层内、高难与终局副本获胜时成长"), note)
 	var card := "\n".join(XHelpCard.content(XDemonCrown.gear(wearer), "armor", false, 400.0).map(func(r): return str(r[0])))
 	var c_grow := card.find("成长：八项全属性")
-	var c_hint := card.find("往下3层")
+	var c_hint := card.find("往下 3 层内")
 	_check("tq_hint_card_below_growth", c_grow >= 0 and c_hint > c_grow, card)
-	_check("tq_hint_card_text", card.replace("\n", "").contains("※仅在当前最高层往下3层内（及高难／终局副本）获胜才会成长") and not card.contains("※※"), card)  # 小A 文字审定稿，数字两侧不留空格
+	_check("tq_hint_card_text", card.replace("\n", "").contains("※仅最高层往下 3 层内、高难与终局副本获胜时成长") and not card.contains("※※"), card)  # T892／T893 定稿
 	print("CARD_TEXT=", JSON.stringify(card))
 	XDemonCrown.describe(XDemonCrown.gear(wearer))
 	_check("tq_hint_once_after_redescribe", _note(s, wearer).count("text=" + XDemonCrown.HINT_MARK) == 1)

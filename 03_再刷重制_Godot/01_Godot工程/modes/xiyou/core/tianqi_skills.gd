@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -2360,6 +2360,8 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		_cur_skill = id
 		var on := not p.is_empty() and (not p.has("need") or owns(a, p.need)) and (not p.has("when") or _when(p.when, a, b))
 		_cur_skill = prev
+		if on and XTianqiBase.TUNE_T935 and XSukuna.replaced(a):
+			on = false  # T935：解、捌换成终式时只按终式自己的 50% 算，不再叠原招的 20%／30%
 		if on:
 			var keep := 1.0 - float(p.get("rate", 0.0))
 			ops.append({"op": "mul", "field": "physicalDefenseRate", "value": keep})
@@ -2469,7 +2471,11 @@ static func state_taken_mult(b) -> float:
 
 
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
+## self_mp {pct, need_skill}：同上，回最大魔法的这个比例（T935 白昼·㐅，学了通灵·奥术回 30%）
 static func _self_heal(u, skill: Dictionary) -> void:
+	var g: Dictionary = spec(int(skill.get("id", 0))).get("self_mp", {})
+	if not g.is_empty() and u.is_alive() and (not g.has("need_skill") or owns(u, g.need_skill)):
+		u.mp = minf(float(u.mmp), float(u.mp) + floorf(float(u.mmp) * float(g.get("pct", 0.0))))
 	var h: Dictionary = spec(int(skill.get("id", 0))).get("self_heal", {})
 	if h.is_empty() or not u.is_alive() or (h.has("need_skill") and not owns(u, h.need_skill)):
 		return

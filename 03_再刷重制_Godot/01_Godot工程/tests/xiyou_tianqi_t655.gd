@@ -31,7 +31,7 @@ func _mul_product(ops: Array, field: String) -> float:
 
 
 func _clear_target(e: XBattler) -> void:
-	for sid in [XMira.DEBUFF_PDEF, XMira.DEBUFF_MDEF, 4]:
+	for sid in [XMira.DEBUFF_PDEF, XMira.DEBUFF_MDEF, XMira.WING_SLOW, 4]:
 		if e.state_ids.has(sid):
 			e.remove_state(sid)
 	for i in e.buffs.size():
@@ -126,13 +126,13 @@ func _run() -> void:
 	_check("kinds_1_mdef_2594", XMira.tq_sovereignty_kinds(e) == 1 and is_equal_approx(_mul_product(XMira.tq_ops(atk1, mira, e), "finalMultiplier"), 1.05),
 		[XMira.tq_sovereignty_kinds(e), XMira.tq_ops(atk1, mira, e)])
 
-	# 敏捷下降经真技能 10150 天坠翼击施加，验证引擎落点为 buffs[6] < 0
+	# 敏捷下降经真技能 10150 天坠翼击施加，T935 起落点是状态 10895「坠翼」（敏捷 −10%），不再压 buffs[6]
 	_clear_target(e)
 	mira.tp = 100.0
 	mira.mp = mira.mmp
 	mira.hp = mira.mhp
 	lg.act(mira, sk10150, e)
-	_check("kinds_1_agi_via_10150", int(e.buffs[XMira.DEBUFF_AGI_PARAM]) < 0 and XMira.tq_sovereignty_kinds(e) == 1
+	_check("kinds_1_agi_via_10150", int(e.buffs[XMira.DEBUFF_AGI_PARAM]) == 0 and e.state_ids.has(XMira.WING_SLOW) and XMira.tq_sovereignty_kinds(e) == 1
 		and is_equal_approx(_mul_product(XMira.tq_ops(atk1, mira, e), "finalMultiplier"), 1.05),
 		{"buffs": e.buffs, "kinds": XMira.tq_sovereignty_kinds(e), "ops": XMira.tq_ops(atk1, mira, e)})
 

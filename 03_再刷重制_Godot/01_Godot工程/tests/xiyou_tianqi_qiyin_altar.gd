@@ -215,7 +215,7 @@ func _dungeon() -> void:
 	_check("dungeon_first_clear", bool(p.drop.first_clear.get("bai", false)))
 	_check("dungeon_first_clear_piece", p.bag.size() >= bag0 + 1 and p.bag.slice(bag0).all(func(i): return str(i.seal) == "bai" and not bool(i.revealed)), p.bag.slice(bag0))
 	_check("dungeon_first_clear_said", _has(host, "首通"))
-	_check("dungeon_reveal_asked", host.asked.any(func(o): return o.has("先收着")))
+	_check("dungeon_reveal_asked", host.asked.any(func(o): return o.has("暂存印库")))
 	_check("dungeon_enter_count", int(p.drop.enter_count) == 1)
 	# 魔塔：每场前三选一捡宝石，累计进下一场
 	var s2 := _state(34)
@@ -326,7 +326,7 @@ func _reveal() -> void:
 	_check("reveal_all", XTianqiQiyin.sealed_items(s).is_empty(), p.bag)
 	var h2 := FakeHost.new()
 	await XTianqiQiyin.run_reveal(h2, s)
-	_check("reveal_none", _has(h2, "没有封着"))
+	_check("reveal_none", _has(h2, "无待解封装备"))
 	# 当场揭：结算时选「揭开」
 	p.keys = 3
 	var h3 := FakeHost.new()

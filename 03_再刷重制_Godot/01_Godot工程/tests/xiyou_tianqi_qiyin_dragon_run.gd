@@ -132,7 +132,7 @@ func _rift() -> void:
 	host.answers = [1]
 	var r: int = await XTianqiQiyinDragonRun.offer(host, s, true)
 	_check("rift_store", r == 2 and str(XTianqiQiyinDragonRun.state(s).rift) == "stored" and host.battles.is_empty(), r)
-	_check("rift_ask_options", host.asked.back().size() == 2 and str(host.asked.back()[1]).contains("先存着"))
+	_check("rift_ask_options", host.asked.back().size() == 2 and str(host.asked.back()[1]).contains("暂存（整队再来）"))
 	var opts := XTianqiQiyin.altar_options(s)
 	_check("altar_menu_dragon", opts.any(func(o): return o.id == "dragon") and opts.back().id == "leave", opts)
 	# 祭坛菜单进存着的龙隙：输了合上
@@ -342,7 +342,7 @@ func _blood() -> void:
 	await XTianqiQiyinDragonRun.run_option(host, s, "dragon_blood")
 	d = XTianqiQiyinDragonRun.state(s)
 	_check("blood_three_max", int(d.blood.get(str(id), 0)) == 3 and int(d.blood_stock) == 2, d)
-	_check("blood_full_said", _has(host, "已经喝满"))
+	_check("blood_full_said", _has(host, "已饮满"))
 	_check("blood_rate", is_equal_approx(XTianqiQiyinDragonRun.param_rate(a, 2), 1.09), XTianqiQiyinDragonRun.param_rate(a, 2))
 	a.param_mark_dirty()
 	_check("blood_param_up", a.param(2) > base, [base, a.param(2)])

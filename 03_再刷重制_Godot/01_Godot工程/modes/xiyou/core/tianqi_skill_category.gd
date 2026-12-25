@@ -1761,6 +1761,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	var cd_val := ""
 	var extra_info := []
 	var cond_info := []
+	var fukong := bool(obj.get("_tq_fukong_k1", false))  # 芙空／咩咩子：卡面只有这一份，目标限定和代价也要上面板
 	for cell in info_cells:
 		var k := str(cell[0]).strip_edges()
 		var v := str(cell[1]).strip_edges() if cell.size() > 1 else ""
@@ -1820,6 +1821,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		kv_rows.append({"label": "消耗", "text": line, "color": XUiSkin.TEXT})
 	elif cd_val != "":
 		kv_rows.append({"label": "冷却", "text": cd_val, "color": XUiSkin.TEXT})
+	for tn in (obj.get("_tq_target", []) if fukong else []):
+		cond_info.append({"label": "目标", "text": _tidy_prose(str(tn)), "color": XUiSkin.TEXT_2})
 	# 2. 等级＋熟练（同行）；极限（紧随其后，13 级前灰，13 级金）
 	var lv_info := XTianqiSkillText.info(actor, sid) if XTianqiSkillText.on() and actor is XActor else {}
 	if not lv_info.is_empty():
@@ -1949,6 +1952,22 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 4.52 治根：伤害行换成实际生效的倍率和段数
 	if REAL_DAMAGE and is_active and role_key == "damage":
 		_apply_real(kv_rows, formula_indices, attach_rows, obj, actor, str(hit_ctx.get("var", "")))
+	if fukong and is_active:  # 代价并进「消耗」行
+		var paid := cond_rows.filter(func(x): return str(x.label) == "代价")
+		if not paid.is_empty():
+			cond_rows = cond_rows.filter(func(x): return str(x.label) != "代价")
+			var pay := "　".join(PackedStringArray(paid.map(func(x): return str(x.text).replace(" ", "").replace("（至少留1点）", "，至少留 1 点"))))
+			var at := -1
+			for i in kv_rows.size():
+				if str(kv_rows[i].label) in ["消耗", "冷却"]:
+					at = i
+					break
+			if at < 0:
+				kv_rows.push_front({"label": "消耗", "text": pay, "color": XUiSkin.TEXT})
+			elif str(kv_rows[at].label) == "冷却":
+				kv_rows[at] = {"label": "消耗", "text": pay + "　冷却 " + str(kv_rows[at].text), "color": XUiSkin.TEXT}
+			else:
+				kv_rows[at]["text"] = str(kv_rows[at].text) + "　" + pay
 	# 4.55 启封面板覆写（用于极少数原版散文／特例招的精准文案，仅影响面板显示、不动数值与西游档）
 	var pov: Dictionary = _ensure().get("panel_overrides", {}).get(str(sid), {})
 	if not pov.is_empty():
@@ -2004,9 +2023,9 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 状态行靠前（必挂 100% 在前、概率状态次之、其它附带规则在后），保持同组内原有顺序
 	var has_once := cost_val.contains("每场一次") or cd_val.contains("每场一次")
 	var sorted_attach := []
-	for k_ord in [0, 1, 2]:
+	for k_ord in ([-1] if fukong else [0, 1, 2]):  # 芙空／咩咩子照卡面先后（发生顺序）
 		for item in attach_rows:
-			if int(item.get("_kind", 2)) == k_ord:
+			if k_ord < 0 or int(item.get("_kind", 2)) == k_ord:
 				var it_txt := str(item.get("text", "")).strip_edges()
 				if it_txt == "":
 					continue
@@ -2024,7 +2043,15 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				sa["label"] = "护盾"
 				sa["text"] = str(sa.text).substr(m_sh.get_end())
 	var dmg_txt := " ".join(PackedStringArray(kv_rows.filter(func(x): return str(x.label) == "伤害").map(func(x): return str(x.text))))
-	kv_rows.append_array(_tidy_rows(cond_rows + sorted_attach + trait_rows, dmg_txt, has_once))
+	if pov.has("rows"):  # 定稿的整段行（里德六道一道一行）：原样摆，不拆行、不改语序
+		detail_rows.clear()
+		for row in (pov.rows as Array):
+			kv_rows.append({"label": str(row.label), "text": str(row.text), "color": XUiSkin.TEXT if str(row.text).begins_with("▶") else XUiSkin.TEXT_2, "verbatim": true})
+	else:
+		kv_rows.append_array(_tidy_rows(cond_rows + sorted_attach + trait_rows, dmg_txt, has_once))
+	if fukong:  # 卡面里的「攻击」指物攻
+		for kv in kv_rows:
+			kv["text"] = _prx("(?<![物魔普反受追被次])攻击(?=\\s*[×+＋−\\-])").sub(str(kv.text), "物攻", true)
 	# 5. 成长与本场
 	for r in buckets.get("growth", []):
 		var gt := _prx("^成长[：:]\\s*").sub(str(r.get("text", "")).strip_edges(), "").strip_edges()
@@ -2041,7 +2068,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格
 	var prev_lbl := ""
 	for kv in kv_rows:
-		if not kv.has("spans"):
+		if not kv.has("spans") and not kv.get("verbatim", false):
 			var kt := str(kv.get("text", ""))
 			if kt != "":
 				kv["text"] = _space_cjk_num(kt)

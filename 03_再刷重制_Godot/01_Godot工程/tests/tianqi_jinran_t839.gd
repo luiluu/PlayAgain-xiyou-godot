@@ -481,7 +481,7 @@ func _forge_keeps_gems() -> void:
 	await XTianqiHall.run_host(talk, sd2, ev)
 	ev.free()
 	var says := func(w): return talk.text.any(func(l): return str(l).contains(w))
-	_check("7_dialog_tells", says.call("锁定都留着") and says.call("宝珠孔不会变少") and says.call("1 颗宝珠，退回背包了")
+	_check("7_dialog_tells", says.call("锁定都留着") and says.call("宝珠孔不会变少") and says.call("孔位不足，1 颗宝珠退回背包")
 		and talk.text.all(func(l): return str(l).count("\\n") <= 1), talk.text)
 	var on2 := _gems_on(J.bound_item(sd2, 108))
 	_check("7_over_cap_refunds_one", gd.size() == XOrbs.max_sockets(J.bound_item(sd2, 108)) + 1 and on2 == gd.slice(0, -1) and sd2.item_count(int(gd[-1])) == 1, [gd, on2])
