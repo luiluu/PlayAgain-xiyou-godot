@@ -361,3 +361,47 @@ func _spirits() -> void:
 		var list := XXuanBattle.extend_targets(x, XDB.rec("Skills", XTusuXuan.skill_id(177, "huiguang")), [o.d])
 		_check("xuan_shadow_%s" % on, list.has(o.b) != on and list.has(o.c) and list.has(o.d), list.size())
 	XXuanBattle.data = {}
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		o = _bound(177)
+		XXuanBattle.data.auto = true
+		XBinding.data(o.x).charges = 9
+		for k in ["b", "c"]:
+			o[k].hp = floorf(o[k].mhp * 0.3)
+		var was := [o.b.hp, o.c.hp]
+		var ok := XXuanBattle._cast(o.lg, o.x, "huiguang", [o.c, o.b], {}, true)
+		_check("xuan_cast_%s" % on, ok and (o.b.hp == was[0]) == on and o.c.hp > was[1], [ok, was, o.b.hp, o.c.hp])
+	_brand(o.c, OVER)  # 宿主自己过线：只给他一个算点名
+	XBinding.data(o.x).charges = 9
+	o.x.cooldowns.clear()
+	var host_hp: float = o.c.hp
+	_check("xuan_host_named", XXuanBattle._cast(o.lg, o.x, "huiguang", [o.c], {}, true) and o.c.hp > host_hp, [host_hp, o.c.hp])
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		o = _bound(176)
+		var ok := XTusu.round_support(o.lg, o.x, "jintang", true)
+		_check("tusu_jintang_%s" % on, ok and (XSmartAI.shield_points(o.b) == 0.0) == on and XSmartAI.shield_points(o.c) > 0.0, [ok, XSmartAI.shield_points(o.b), XSmartAI.shield_points(o.c)])
+
+
+## 附身场：x（璇 177／屠苏 176）附在 c 身上，b 过线
+func _bound(id: int) -> Dictionary:
+	var s := _state([28, 48, 31])
+	XTianqi._joining = true
+	XTusuXuan.recruit(s, id)
+	XTianqi._joining = false
+	s.set_battle_slot(3, id)
+	var x := s.actor(id)
+	x.change_level(99)
+	for sid in XTusuXuan.keys(id):
+		x.learn_skill(int(sid))
+	x.recover_all()
+	var lg := XBattleLogic.new()
+	lg.setup(2, s)
+	var o := {"lg": lg, "x": x, "b": s.actor(28), "c": s.actor(48)}
+	_brand(o.b, OVER)
+	_brand(o.c, 0)
+	XBinding.bind(x, o.c)
+	lg.start_turn()
+	x.mp = x.mmp
+	x.tp = x.max_tp()
+	return o
