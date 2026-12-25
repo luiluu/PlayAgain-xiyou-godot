@@ -398,7 +398,7 @@ static func _seq_effect_count(seq: Dictionary) -> int:
 
 ## 行动序列（yepSeq，转换器预编译）：段数在这里。drop_if 删掉条件段（match 是条件里的子串，空＝所有条件段）、if_keep 条件段只留前 n 段（cmd 换成别的命令前缀，如 "Add State"）、replace_cmd 整条换命令名、
 ## if_to_effects 把条件段换成固定 n 段、add_effects 在最后一段后面再加 n 段、clear_effect_args 把「action effect: enemies」改成只打目标、
-## split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）
+## keep_effects 加 "skip_if": true 只管条件段外面的；split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）
 static func _seq_edit(cmds: Array, ops: Array) -> Array:
 	var out: Array = cmds.duplicate(true)
 	for op in ops:
@@ -463,8 +463,11 @@ static func _seq_edit(cmds: Array, ops: Array) -> Array:
 			"keep_effects":  # 整条序列只留前 n 段（迪昂普攻版狂乱·灭：一段）
 				var kept2 := 0
 				var res3 := []
+				var in_if := 0  # skip_if（T928）：条件段里的不数也不删，留给穿着那件装备才多打的几段
 				for c in out:
-					if str(c[0]) == "action effect":
+					if bool(op.get("skip_if", false)):
+						in_if += 1 if str(c[0]).begins_with("if ") else -1 if str(c[0]) == "end" else 0
+					if str(c[0]) == "action effect" and in_if <= 0:
 						kept2 += 1
 						if kept2 > int(op.get("n", 1)):
 							continue
@@ -629,6 +632,8 @@ static func again_sources() -> Dictionary:
 		for key in _gear:
 			if _gear[key] is Dictionary and str(_gear[key].get("note_add", "")).contains("AgainUse"):
 				out[str(key)] = true
+		for key in XTianqiAbyss.again_keys():  # T928：深渊装备覆盖层写的（奔走之友）
+			out[key] = true
 		_again = out
 	return _again
 

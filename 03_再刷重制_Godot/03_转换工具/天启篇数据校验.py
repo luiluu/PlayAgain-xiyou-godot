@@ -3300,9 +3300,48 @@ def abyss_gear_rules(table: dict, db_dir: Path = None) -> list:
         check('深渊怪掉落没有没人能穿的：%d' % e['id'], not no, no)
         check('drops.add 是 [件, 0～100 的百分数]：%d' % e['id'],
               all(isinstance(a, list) and len(a) == 2 and _is_num(a[1]) and 0 < a[1] <= 100 for a in row.get('add', [])), row.get('add'))
-    for k, row in table.get('armors', {}).items():
-        check('armors.%s.req_level 是正整数' % k, _is_int(row.get('req_level')) and row['req_level'] > 0, row)
+    fields = {'req_level', 'quality', 'note_remove', 'note_sub', 'note_add', 'desc', 'traits', 'suits', 'description'}
+    for sec, rows in (('armors', armors), ('weapons', weapons)):
+        for k, row in table.get(sec, {}).items():
+            tag = '%s.%s' % (sec, k)
+            rec = rows[int(k)] if k.isdigit() and int(k) < len(rows) else None
+            check('%s 数据库里有' % tag, bool(rec))
+            check('%s 字段认识、不空' % tag, bool(row) and set(row) <= fields, sorted(set(row) - fields))
+            if not rec:
+                continue
+            if 'req_level' in row:
+                check('%s.req_level 是正整数' % tag, _is_int(row['req_level']) and row['req_level'] > 0, row['req_level'])
+            if 'quality' in row:
+                check('%s.quality 只能是 8（不朽），原来比它低' % tag, row['quality'] == 8 and int(rec['meta'].get('quality', 0)) < 8, row['quality'])
+            # 替换串对着原版备注试：原版的错字读表时已改（奥数→奥术），两种写法都试
+            note = rec.get('note', '')
+            for pat, _to in row.get('note_sub', []):
+                check('%s.note_sub 命中原版备注' % tag, any(re.search('(?s)' + pat, n) for n in (note, note.replace('奥数', '奥术'))), pat)
+            for pat in row.get('note_remove', []):
+                check('%s.note_remove 命中原版备注' % tag, re.search(r'<\s*(?:%s)\s*(?::[^>]*)?>' % pat, note, re.I) is not None, pat)
     return bad
+
+
+def abyss_rec(sec: str, k, rec: dict, table=None) -> dict:
+    """装备原件套上 abyss_gear.json 的覆盖（同 XTianqiAbyss._gear_rec，只做别的校验要看的：备注、元素增幅、套装）"""
+    table = _load_opt('abyss_gear.json') if table is None else table
+    row = ((table or {}).get(sec) or {}).get(str(k))
+    if not row or not rec:
+        return rec
+    out = dict(rec)
+    note = rec.get('note', '')
+    for pat in row.get('note_remove', []):
+        note = re.sub(r'<\s*(?:%s)\s*(?::[^>]*)?>' % pat, '', note, flags=re.I)
+    for pat, to in row.get('note_sub', []):
+        note = re.sub('(?s)' + pat, lambda _m, t=to: t, note)
+    out['note'] = note + row.get('note_add', '')
+    amp = {}
+    for a, b in re.findall(r'(?i)<Element Amplify (\d+): *([+-]\d+)[%％]>', out['note']):
+        amp[a] = amp.get(a, 0) + int(b) / 100
+    out['yep'] = {**(rec.get('yep') or {}), 'elementAmplify': amp}
+    if 'suits' in row:
+        out['equipment'] = {**(rec.get('equipment') or {}), 'suits': row['suits']}
+    return out
 
 
 def check_abyss_gear(_args) -> bool:
@@ -6425,8 +6464,9 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
                 if gid >= len(raw_db) or not isinstance(raw_db[gid], dict):
                     bad.append('%s 不存在于原版库' % gkey)
                     continue
-                rec = raw_db[gid]
-                note = str(rec.get('note', ''))
+                raw_note = str(raw_db[gid].get('note', ''))
+                rec = abyss_rec(sec, k, raw_db[gid])
+                note = raw_note + '\n' + str(rec.get('note', ''))  # 卡面旧串两边都认：读表时先套覆盖再换
                 rl_str = str((rec.get('meta') or {}).get('req_level', '')).strip()
                 lv = int(rl_str) if rl_str.isdigit() else None
                 if lv is None:
@@ -6498,6 +6538,7 @@ def suit_real_members(suit_id: int) -> list:
             f = EQUIP_SUITS_DB.parent / fn
             for r in json.loads(f.read_text(encoding='utf-8')):
                 if isinstance(r, dict):
+                    r = abyss_rec(fn[:-5].lower(), r.get('id'), r)
                     for s in (r.get('equipment') or {}).get('suits', []):
                         idx.setdefault(int(s), []).append((r.get('etypeId'), r.get('id'), r.get('name')))
         _SUIT_MEMBERS_CACHE.clear()

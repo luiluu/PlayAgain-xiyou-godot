@@ -4436,7 +4436,25 @@
     "stats": {
      "mat": 1
     },
-    "coef": 3
+    "coef": 3,
+    "conds": [
+     {
+      "if": "always",
+      "need": "armor:3750",
+      "mult": 0.224
+     },
+     {
+      "if": "always",
+      "need": "armor:3746",
+      "mult": 0.53
+     },
+     {
+      "if": "always",
+      "need": "armor:3750",
+      "mult": 1.657,
+      "need_skill": "armor:3746"
+     }
+    ]
    },
    "desc": [
     "效果：造成魔法攻击的 3 倍伤害"
@@ -4449,14 +4467,34 @@
    ],
    "seq": [
     {
-     "op": "drop_if"
+     "op": "drop_if",
+     "match": "484"
+    },
+    {
+     "op": "drop_if",
+     "match": "3723"
+    },
+    {
+     "op": "drop_if",
+     "match": "3742"
+    },
+    {
+     "op": "replace_cmd",
+     "match": "if user.hasArmor($dataArmors[3664])",
+     "to": "if user.hasArmor($dataArmors[3746])"
+    },
+    {
+     "op": "if_keep",
+     "match": "3746",
+     "n": 1
     },
     {
      "op": "clear_effect_args"
     },
     {
      "op": "keep_effects",
-     "n": 1
+     "n": 1,
+     "skip_if": true
     }
    ]
   },
@@ -5003,10 +5041,17 @@
     "stats": {
      "atk": 1
     },
-    "coef": 2
+    "coef": 2,
+    "conds": [
+     {
+      "if": "always",
+      "need": "weapon:1045",
+      "mult": 0.373
+     }
+    ]
    },
    "desc": [
-    "效果：造成物理攻击的 2 倍伤害"
+    "效果：3 段，合计造成物理攻击的 2 倍伤害"
    ],
    "effects_remove": [
     [
@@ -5024,6 +5069,10 @@
     {
      "op": "keep_effects",
      "n": 1
+    },
+    {
+     "op": "add_effects",
+     "n": 2
     }
    ],
    "setup_seq": [
@@ -5031,7 +5080,8 @@
      "op": "drop_cmd",
      "match": "Add State 345"
     }
-   ]
+   ],
+   "_note": "T928：启封没有这本书，只有装备龙拳才会，段数写死 3 段"
   },
   "488": {
    "group": "remaining_books",
@@ -5504,21 +5554,31 @@
     "stats": {
      "atk": 1
     },
-    "coef": 2
+    "coef": 2,
+    "conds": [
+     {
+      "if": "always",
+      "need": "weapon:1108",
+      "mult": 0.28
+     }
+    ]
    },
    "desc": [
     "效果：造成物理攻击的 2 倍伤害"
    ],
    "seq": [
     {
-     "op": "drop_if"
+     "op": "if_keep",
+     "match": "1108",
+     "n": 3
     },
     {
      "op": "clear_effect_args"
     },
     {
      "op": "keep_effects",
-     "n": 1
+     "n": 1,
+     "skip_if": true
     },
     {
      "op": "drop_cmd",
@@ -5618,7 +5678,14 @@
     "stats": {
      "mat": 1
     },
-    "coef": 3
+    "coef": 3,
+    "conds": [
+     {
+      "if": "always",
+      "need": "armor:1578",
+      "mult": 0.373
+     }
+    ]
    },
    "desc": [
     "效果：造成魔法攻击的 3 倍伤害"
@@ -5631,14 +5698,12 @@
    ],
    "seq": [
     {
-     "op": "drop_if"
-    },
-    {
      "op": "clear_effect_args"
     },
     {
      "op": "keep_effects",
-     "n": 1
+     "n": 1,
+     "skip_if": true
     },
     {
      "op": "drop_cmd",
@@ -5761,7 +5826,14 @@
     "stats": {
      "mat": 1
     },
-    "coef": 3
+    "coef": 3,
+    "conds": [
+     {
+      "if": "always",
+      "need": "armor:1600",
+      "mult": 0.373
+     }
+    ]
    },
    "desc": [
     "效果：造成魔法攻击的 3 倍伤害"
@@ -5774,14 +5846,21 @@
    ],
    "seq": [
     {
-     "op": "drop_if"
-    },
-    {
      "op": "clear_effect_args"
     },
     {
-     "op": "keep_effects",
+     "op": "replace_cmd",
+     "match": "if user.hasArmor($dataArmors[1566])",
+     "to": "if user.hasArmor($dataArmors[1600])"
+    },
+    {
+     "op": "add_effects",
      "n": 1
+    },
+    {
+     "op": "keep_effects",
+     "n": 1,
+     "skip_if": true
     },
     {
      "op": "drop_cmd",
@@ -6428,21 +6507,26 @@
     "stats": {
      "atk": 1
     },
-    "coef": 3
+    "coef": 3,
+    "conds": [
+     {
+      "if": "always",
+      "need": "armor:2534",
+      "mult": 0.28
+     }
+    ]
    },
    "desc": [
     "效果：造成物理攻击的 3 倍伤害"
    ],
    "seq": [
     {
-     "op": "drop_if"
-    },
-    {
      "op": "clear_effect_args"
     },
     {
      "op": "keep_effects",
-     "n": 1
+     "n": 1,
+     "skip_if": true
     }
    ]
   },

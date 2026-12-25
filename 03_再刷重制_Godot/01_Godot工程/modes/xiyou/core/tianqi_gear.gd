@@ -1430,7 +1430,12 @@ static func _rewrite_elem_amp_note(src_note: String, sp: Dictionary) -> String:
 		if pair is Array and pair.size() >= 3 and str(pair[2]) == "re":  # T549 R1：第三项 re 按正则替换（装备卡面行按锚点换，XTextFix 改过的字逐字对不上）
 			note = RegEx.create_from_string("(?s)" + str(pair[0])).sub(note, str(pair[1]), true)
 		elif pair is Array and pair.size() >= 2:
-			note = note.replace(str(pair[0]), str(pair[1]))
+			var from := str(pair[0])
+			var to := str(pair[1])
+			if not note.contains(from):  # T928：表里抄的是原版文字，读表时 XTextFix 已把「奥数」「最终伤害」这类字改过，旧串对不上就两边同样改一遍再换
+				from = _card_text_fixed(from)
+				to = _card_text_fixed(to)
+			note = note.replace(from, to)
 	note = _elem_amp_tag_re.sub(note, "", true).strip_edges()
 	var add_lines: PackedStringArray = []
 	var amp: Dictionary = sp.get("amp", {})
@@ -1441,6 +1446,12 @@ static func _rewrite_elem_amp_note(src_note: String, sp: Dictionary) -> String:
 	if add_lines.is_empty():
 		return note
 	return (note + "\n" if note != "" else "") + "\n".join(add_lines)
+
+
+## 一段卡面文字照 XTextFix 读表时的改法走一遍
+static func _card_text_fixed(text: String) -> String:
+	var out := XTextFix.fix(text)
+	return XTextFix._fix_tq_note(out) if XTextFix.DICT and XTextFix.tq_on() else out
 
 
 static func _rescaled_elem_amp_yep(item: Dictionary, kind: String, base_id: int, amp: Dictionary) -> Dictionary:

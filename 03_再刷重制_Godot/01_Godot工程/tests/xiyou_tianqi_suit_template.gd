@@ -129,9 +129,9 @@ func _run() -> void:
 	XTianqiAffixBattle.ENABLED = true
 	XTianqiSuits.reload_template()
 	var tbl := XTianqiSuits.template_table()
-	_check("table_loaded", not tbl.is_empty() and tbl.get("suits", {}).size() == 97 and tbl.get("signatures", {}).size() == 13 and tbl.get("values_by_kind", {}).has("atk_element"),
+	_check("table_loaded", not tbl.is_empty() and tbl.get("suits", {}).size() == 98 and tbl.get("signatures", {}).size() == 13 and tbl.get("values_by_kind", {}).has("atk_element"),
 		[tbl.get("suits", {}).size(), tbl.get("signatures", {}).size(), tbl.get("values_by_kind", {}).keys()])
-	# T670／T694／T778 2C：全量非 2D 招牌多件套（97 套，160/181/182/200 已迁出升格 2D 招牌）四类齐全，不碰 2D 招牌套 13 ID 名单
+	# T670／T694／T778 2C：全量非 2D 招牌多件套（98 套，160/181/182/200 已迁出升格 2D 招牌）四类齐全，不碰 2D 招牌套 13 ID 名单
 	var sig_2d := [6, 12, 160, 164, 181, 182, 187, 196, 200, 201, 210, 217, 220]
 	var kinds_seen := {}
 	var sample_ok := true
@@ -159,7 +159,7 @@ func _run() -> void:
 			if kn == "atk_element" and str(t.get("element", "")) == "":
 				sample_ok = false
 	_check("sample15_four_types", sample_ok and ["atk_final", "atk_element", "def_reduce", "def_hp", "func_cost", "func_regen", "func_cri", "drop"].all(func(k): return kinds_seen.has(k)) and tbl.get("kinds", {}).has("func_state"), kinds_seen.keys())
-	_check("t694_no_2d_signatures", hit_2d.is_empty() and tbl.get("suits", {}).size() == 97, [hit_2d, tbl.get("suits", {}).size()])
+	_check("t694_no_2d_signatures", hit_2d.is_empty() and tbl.get("suits", {}).size() == 98, [hit_2d, tbl.get("suits", {}).size()])
 	# T670／T694：归类套必须有足够真实成员装备（部位数 ≥ 最高生效档）；143 是旧账 0 成员空套，列明豁免
 	var slots_of := {}
 	for tn in ["Weapons", "Armors"]:

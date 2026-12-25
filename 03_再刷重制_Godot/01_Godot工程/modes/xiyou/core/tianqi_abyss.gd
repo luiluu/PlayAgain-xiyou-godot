@@ -1,12 +1,13 @@
 class_name XTianqiAbyss
 extends RefCounted
 ## T928 启封深渊装备覆盖层（表 tianqi_data/abyss_gear.json）：15 层未知存在的货架整张换成 40 级不朽；各深渊商人名单去掉没人能穿的
-## 和停产的装备；怪的掉落行里这些死件换成同图货架的活件（概率照原行）；博学者需求等级改 40；三张图名去掉多余的数字。
+## 和停产的装备；怪的掉落行里这些死件换成同图货架的活件（概率照原行）；三张图名去掉多余的数字；武器防具记录按表改（博学者 40 级、
+## 24／25 层 15 件传说升不朽、苍苍白骨改偏生存、写错的元素标签、特效说明，见 _gear_rec）。
 ## 只认启封存档：西游档 XDB.rec 走快路、route 原样返回，generated/ 的原表不动。
 
 const PATH := "res://modes/xiyou/tianqi_data/abyss_gear.json"
 
-const SECTION := {"Enemies": "drops", "Armors": "armors", "MapInfos": "map_names"}
+const SECTION := {"Enemies": "drops", "Armors": "armors", "Weapons": "weapons", "MapInfos": "map_names"}
 
 static var _data: Dictionary = {}
 static var _dead := {}
@@ -83,7 +84,7 @@ static func rec(name: String, id: int, src: Dictionary) -> Dictionary:
 	var out: Dictionary
 	match name:
 		"Enemies": out = _enemy_rec(src, data().drops[str(id)])
-		"Armors": out = _armor_rec(src, data().armors[str(id)])
+		"Armors", "Weapons": out = _gear_rec(src, data()[SECTION[name]][str(id)])
 		_:
 			out = src.duplicate()
 			out.name = _map_name(id)
@@ -127,16 +128,48 @@ static func _drop_line(k: String, pct: String) -> String:
 	return "%s %s: %s%%" % [k.get_slice(":", 0).capitalize(), k.get_slice(":", 1), pct]
 
 
-static func _armor_rec(src: Dictionary, row: Dictionary) -> Dictionary:
+## 装备记录：req_level／quality 改数（quality 连名字颜色 ici、dh 一起换成不朽那套）；note_remove／note_sub／note_add 同 skill_rework.json 的写法；
+## desc＝整张卡面的特效行换成这几条（需求等级行留着）；traits 整组换；suits 改套装登记
+const IMMORTAL := {"quality": "8", "ici": "9", "dh": "183"}
+
+
+## 覆盖层给了再次释放标签的件（"armor:编号"／"weapon:编号"），XTianqiSkills.again_sources 用
+static func again_keys() -> Array:
+	var out := []
+	for sec in ["armors", "weapons"]:
+		for id in data().get(sec, {}):
+			if str(data()[sec][id].get("note_add", "")).contains("AgainUse"):
+				out.append("%s:%s" % [sec.trim_suffix("s"), id])
+	return out
+
+
+static func _gear_rec(src: Dictionary, row: Dictionary) -> Dictionary:
 	var out := src.duplicate()
+	var old := str(src.get("note", ""))
+	var note := XTianqiSkills._note_edit(old, row)
 	if row.has("req_level"):
 		var lv := str(int(row.req_level))
-		out.note = RegEx.create_from_string("<req_level:\\s*\\d+>").sub(str(src.note), "<req_level:%s>" % lv)
-		out.note = RegEx.create_from_string("(text=等级需求:)\\d+").sub(str(out.note), "${1}%s" % lv)
-		var meta: Dictionary = src.get("meta", {}).duplicate()
-		meta["req_level"] = lv
-		for k in meta:
-			if str(k).ends_with("text=等级需求"):
-				meta[k] = RegEx.create_from_string("^\\d+").sub(str(meta[k]), lv)
-		out.meta = meta
+		note = RegEx.create_from_string("<req_level:\\s*\\d+>").sub(note, "<req_level:%s>" % lv)
+		note = RegEx.create_from_string("(text=等级需求:)\\d+").sub(note, "${1}%s" % lv)
+	if row.has("quality"):
+		for k in IMMORTAL:
+			note = RegEx.create_from_string("<%s:\\s*\\d+>" % k).sub(note, "<%s:%s>" % [k, IMMORTAL[k]])
+	if row.has("desc"):
+		note = RegEx.create_from_string("<pos=APs text=(?!等级需求)[^>]*>\\n?").sub(note, "", true)
+		for line in row.desc:
+			note += "\n<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % str(line)
+	note += str(row.get("note_add", ""))
+	out.note = note
+	out.meta = XTianqiSkills.parse_meta(note)
+	out.yep = XTianqiSkills._merge_yep(src.get("yep", {}), XTianqiSkills.parse_yep(old), XTianqiSkills.parse_yep(note))
+	if (out.yep as Dictionary).is_empty():
+		out.erase("yep")
+	if row.has("traits"):
+		out.traits = (row.traits as Array).duplicate(true)
+	if row.has("suits"):
+		var eq: Dictionary = (src.get("equipment", {}) as Dictionary).duplicate()
+		eq.suits = (row.suits as Array).duplicate()
+		out.equipment = eq
+	if row.has("description"):
+		out.description = str(row.description)
 	return out
