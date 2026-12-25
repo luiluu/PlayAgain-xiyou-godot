@@ -605,7 +605,7 @@ func _page() -> void:
 	a.equips[ART] = XTianqiRewards.make_item("relic", "death", 1, false)
 	await _bump(page)
 	check("page_band_art", ring.style_art.get("band") is Texture2D and ring.style_art.get("circle") is Texture2D and ring.orb_dots.size() == 5)
-	check("page_caption", sk.caption() == "身上 7 件 · 黑印 · 死亡遗物", sk.caption())
+	check("page_caption", sk.caption() == "已装备 7 件 · 黑印 · 死亡遗物", sk.caption())
 	var cf := sk.center_frame()
 	var cr := sk.center_frame_rect(cf) if cf != null else Rect2()
 	check("page_center_frame", cf != null and cr.size == Vector2(96, 96) and cr.position == cr.position.round() \
@@ -665,7 +665,7 @@ func _page() -> void:
 	XTianqiRingStyle.ENABLED = false
 	await _bump(page)
 	check("page_enabled_off_plain", ring.style_art.is_empty() and ring.orb_frames.is_empty() and ring.orb_dots.is_empty() and ring.labels_on == "parent" \
-		and ring.style == XSkinEquipPage.base_style() and sk.center_frame() == null and sk.caption() == "身上 7 件", sk.caption())
+		and ring.style == XSkinEquipPage.base_style() and sk.center_frame() == null and sk.caption() == "已装备 7 件", sk.caption())
 	var t1 := Time.get_ticks_usec()
 	for k in 13:
 		page._unhandled_input(_key("ui_down"))

@@ -639,7 +639,7 @@ func _run() -> void:
 	XSkinMenuTreePage.ENABLED = prev_skin
 	_check("ui_orb_shop_10sets_and_party",
 		ok_sets and ok_fl and ok_fl_party
-		and list_txt.contains("每人同时最多生效1套共鸣")
+		and list_txt.contains("每人限 1 套共鸣（件数＞阶位＞图谱顺序）")
 		and fl_detail.contains("2件：3／5／6／8／10%") and fl_detail.contains("3件：6／8／10／12／15%")
 		and fl_party.contains("3件 归真（当前生效："),
 		[list_txt, fl_detail, fl_party])

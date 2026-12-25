@@ -195,12 +195,12 @@ func _run() -> void:
 	var list_flat := str(ui_tq.list).replace("\n", "")
 	var detail_flat := str(ui_tq.detail).replace("\n", "")
 	_check("tq_ui_list_new_text",
-		list_flat.contains("共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效") and not list_flat.contains("全部伤害加成"),
+		list_flat.contains("共鸣暂未生效；单颗宝珠加成照常生效") and not list_flat.contains("全部伤害加成"),
 		ui_tq.list)
 	_check("tq_ui_detail_new_text",
-		detail_flat.contains("全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套")
-		and detail_flat.contains("共鸣效果正在重做，暂时没有效果")
-		and detail_flat.contains("每颗宝珠自己的元素伤害和属性加成照常生效")
+		detail_flat.contains("全身镶嵌其中 2 种或 3 种，激活套装")
+		and detail_flat.contains("共鸣暂未生效")
+		and detail_flat.contains("单颗宝珠加成照常生效")
 		and not detail_flat.contains("全部伤害") and not detail_flat.contains("×(1＋"),
 		ui_tq.detail)
 	_check("tq_ui_party_new_text",

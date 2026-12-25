@@ -328,7 +328,7 @@ func _equip_layout(lay: int) -> void:
 		var tag := "L%d_%s" % [lay, "touch" if touch == 1 else "key"]
 		check("equip13_n_" + tag, n == 13, n)
 		check("equip13_all_on_ring_" + tag, sk.ring.items.size() == n, sk.ring.items.size())
-		check("equip13_no_page_text_" + tag, not sk.caption().contains("页") and sk.caption().begins_with("身上"), sk.caption())
+		check("equip13_no_page_text_" + tag, not sk.caption().contains("页") and sk.caption() == "已装备 1 件", sk.caption())
 		# 球不重叠、点按范围不串、都在左块里
 		var ring := sk.ring
 		var hit_r := ring.orb_radius * 1.2
@@ -408,14 +408,14 @@ func _equip_layout(lay: int) -> void:
 	XTianqiGear.ENABLED = false
 	var p19 := await _build_equip(false)
 	check("equip19_no_branch", not XSkinEquipPage.branched() and p19.slot_view().size() == 19 and p19.skin.ring.custom.is_empty() \
-		and p19.skin.ring.items.size() == 10 and p19.skin.caption().contains("栏位第 1 / 2 页"), [p19.slot_view().size(), p19.skin.ring.items.size(), p19.skin.caption()])
+		and p19.skin.ring.items.size() == 10 and p19.skin.caption() == "已装备 1 件 · 第 1 / 2 页", [p19.slot_view().size(), p19.skin.ring.items.size(), p19.skin.caption()])
 	p19.queue_free()
 	await frames(3)
 	XTianqiGear.ENABLED = true
 	# 关掉 ONE_PAGE：回 7＋6 两页、环下写页数
 	XSkinEquipPage.ONE_PAGE = false
 	var p2 := await _build_equip(false)
-	check("equip13_off_two_pages", p2.skin.ring.items.size() == 7 and p2.skin.caption().contains("栏位第 1 / 2 页") and p2.skin.ring.label_inner == 0.0,
+	check("equip13_off_two_pages", p2.skin.ring.items.size() == 7 and p2.skin.caption() == "已装备 1 件 · 第 1 / 2 页" and p2.skin.ring.label_inner == 0.0,
 		[p2.skin.ring.items.size(), p2.skin.caption()])
 	p2.queue_free()
 	await frames(3)

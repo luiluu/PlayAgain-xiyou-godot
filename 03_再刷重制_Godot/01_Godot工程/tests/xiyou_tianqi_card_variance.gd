@@ -35,7 +35,7 @@ func _old_cost_lines() -> void:
 	_check("tq_10458_state_text", c10458.contains("放完生命降到 1 点，所受伤害 +50%，持续 2 回合") and not c10458.contains("生命上限") and not c10458.contains("怒气") and not c10458.contains("99.99") and str(XDB.rec("Skills", 10458).note).contains("Add State 2720: user"), c10458)
 	var rec := XDB.rec("Skills", 10462)
 	var c10462 := _card(rec)
-	_check("tq_10462_no_mp_text", int(rec.mpCost) == 0 and not str(rec.note).contains("<MP Cost") and not c10462.contains("怒气") and not c10462.contains("最大魔法") and not c10462.contains("释放需求") and c10462.contains("100TP"), c10462)
+	_check("tq_10462_no_mp_text", int(rec.mpCost) == 0 and not str(rec.note).contains("<MP Cost") and not c10462.contains("怒气") and not c10462.contains("最大魔法") and not c10462.contains("释放需求") and c10462.contains("消耗：100 TP"), c10462)
 	XTianqiCardVariance.OLD_COST_FIX = false
 	_check("tq_old_cost_switch_off", _card(rec).contains("最大魔法"), _card(rec))
 	XTianqiCardVariance.OLD_COST_FIX = true

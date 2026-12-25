@@ -37,11 +37,13 @@ func _cards() -> void:
 		check("formula_%d" % id, str(r.damage.formula) == "XTianqiSkills.formula(a,b,%d)" % id and not str(r.note).contains("StartPushState2731"))
 		# 卡面百分比＝真实权重
 		var line := ""
-		for d in XTianqiSkills.spec(id).desc:
+		for d in XTianqiSkills.desc_lines(XTianqiSkills.spec(id)):  # T892：双攻折算直接乘进伤害行，玩家看到的就是这一行
 			if str(d).begins_with("伤害："):
 				line = str(d)
-		var w := float(XTianqiSkills.spec(id).damage.stats.atk)
-		check("card_%d" % id, line.ends_with("×1" if w == 1.0 else "×%d%%" % roundi(w * 100)) and str(r.note).contains(line), line)
+		var st: Dictionary = XTianqiSkills.spec(id).damage.stats
+		var w := float(st.atk) * (XTianqiBase.fold_rate("pair") if st.get("mat", 0) == st.atk else 1.0)
+		var shown := RegEx.create_from_string("各×(\\d+(?:\\.\\d+)?)(%?)$").search(line)
+		check("card_%d" % id, shown != null and is_equal_approx(shown.get_string(1).to_float() / (100.0 if shown.get_string(2) == "%" else 1.0), w) and str(r.note).contains(line), line)
 	check("sanzun_cap", is_equal_approx(_sum(10486) + _sum(10487) + _sum(10488), 1.8))
 	check("no_ce9020", not XDB.rec("Skills", 10485).effects.any(func(e): return int(e.code) == 44))
 	check("ce9026_kept", XDB.rec("Skills", 10494).effects.any(func(e): return int(e.code) == 44 and int(e.dataId) == 9026))
