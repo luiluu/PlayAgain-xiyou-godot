@@ -433,7 +433,7 @@ func _gear_card() -> void:
 	var it := _set_item(s)
 	check("gear_made", XTianqiQiyinEquip.is_qiyin(it), it.keys())
 	var d := XSkinItemPage.card_data(it)
-	check("gear_subtitle", str(d.subtitle).begins_with("白印 · 七印套装 · 真印"), d.subtitle)
+	check("gear_subtitle", str(d.subtitle).begins_with("白印 · 七印套装 · ") and not str(d.subtitle).contains("真印"), d.subtitle)
 	check("gear_subtitle_quality", str(d.subtitle).contains(" · 神话"), d.subtitle)
 	check("gear_grades", not JSON.stringify(d.sections).contains("成色　") and d.sections.any(func(sec): return str(sec.get("tag", "")) == "gear_affix"), d.sections)
 	check("gear_no_quality_row", not d.sections.any(func(sec): return (sec.get("rows", []) as Array).any(func(r): return str(r.text).begins_with("品质："))), d.sections)

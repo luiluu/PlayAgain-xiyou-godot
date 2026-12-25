@@ -319,6 +319,8 @@ func _screen_texts(ws: XAlienWorkshop) -> Dictionary:
 		out[str(c.text).replace("\n", "")] = true
 		for k in str(c.text).split("　"):
 			out[k] = true
+	for c in _all(ws, func(c): return c is XSkinNumRows.Line and c.is_visible_in_tree()):   # T907：词条行自绘（色块＋数＋名目），按「名目 数」记
+		out["%s %s" % [c.item.name, c.item.num]] = true
 	for c in _all(ws, func(c): return c is OptionButton):
 		for i in (c as OptionButton).item_count:
 			out[(c as OptionButton).get_item_text(i)] = true
