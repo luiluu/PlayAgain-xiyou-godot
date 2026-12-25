@@ -351,8 +351,9 @@ func _run() -> void:
 	var inc_guard_rw := XDamage.calculate(XDB.rec("Skills", 1), e0, actor, {"tianqi_logic": logic, "variance": false, "critical": false})
 	actor.remove_state(2)
 	var inc_noguard_rw := XDamage.calculate(XDB.rec("Skills", 1), e0, actor, {"tianqi_logic": logic, "variance": false, "critical": false})
-	var r_guard := float(inc_guard_rw.settled) / maxf(1.0, float(inc_guard_base.settled))
-	_check("mult_guard_reduce_15pct", absf(r_guard - 0.85) < 0.002 and absf(float(inc_guard_rw.breakdown.row.get("runewordGuard", 0.0)) - 0.85) < 1e-6 and absf(float(inc_guard_rw.breakdown.row.get("residual", {}).get("runewordGuardMultiplier", 0.0)) - 0.85) < 1e-6 and absf(float(inc_noguard_rw.settled) - float(inc_base.settled)) < 0.01, [r_guard, inc_guard_base.settled, inc_guard_rw.settled, inc_guard_rw.breakdown.row.get("residual")])
+	# T889：穿上这件甲抗性也变了，新公式下通过率跟着动，把两边的通过率除掉，只看符文之语那一档
+	var r_guard := float(inc_guard_rw.settled) / maxf(1.0, float(inc_guard_base.settled)) / (float(inc_guard_rw.breakdown.row.defense) / float(inc_guard_base.breakdown.row.defense))
+	_check("mult_guard_reduce_15pct", absf(r_guard - 0.85) < 0.002 and absf(float(inc_guard_rw.breakdown.row.get("runewordGuard", 0.0)) - 0.85) < 1e-6 and absf(float(inc_guard_rw.breakdown.row.get("residual", {}).get("runewordGuardMultiplier", 0.0)) - 0.85) < 1e-6 and absf(float(inc_noguard_rw.settled) / float(inc_noguard_rw.breakdown.row.defense) - float(inc_base.settled) / float(inc_base.breakdown.row.defense)) < 0.01, [r_guard, inc_guard_base.settled, inc_guard_rw.settled, inc_guard_rw.breakdown.row.get("residual")])
 
 	# 6b) 替队友挡（substitute_for 真路径）：独立存档环境，替挡者非防御状态，替濒死队友挡下物理攻击时吃 -15% 并进 residual
 	var sub_s := Kit.new_game("jianxian")

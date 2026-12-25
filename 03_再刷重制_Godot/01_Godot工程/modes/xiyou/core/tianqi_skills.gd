@@ -352,6 +352,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		if sp.has("critical"):
 			dmg.critical = bool(sp.critical)
 		r.damage = dmg
+	r.note = XTianqiResist.sync_type_header(note, r, actor_only(id))  # T889（D511）：表头写明按物理／魔法／真实结算；要等伤害类型改完再读
+	r.meta = parse_meta(r.note)
 	if sp.has("seq") and r.get("yepSeq") is Dictionary:
 		var before := _seq_effect_count(r.yepSeq)
 		for ph in ["target", "whole"]:
@@ -1208,6 +1210,7 @@ static func formula(a, b, item: Dictionary) -> float:
 ## 回退：ATTACK1 = false（我方普攻回原版 a.atk*4）。
 static var ATTACK1 := true
 const ATTACK1_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {"atk": 1}}}
+const ATTACK1_MAG_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {"mat": 1}}}  # T881：魔攻高的人，XTianqiAttackLine.typed
 
 
 ## T565（T553 核查 P2-2）：只认技能记录（带 stypeId）；同号 1 的道具（小治疗药水）照原版公式。
@@ -1217,7 +1220,7 @@ static func attack1_applies(item: Dictionary, a) -> bool:
 
 static func attack1_formula(a, b, item: Dictionary) -> float:
 	var prev := _cur_skill
-	var v := _formula(a, b, item, XTianqiAttackLine.DAWN_SPEC if item.has("_t863_dawn") else attack1_spec(a))
+	var v := _formula(a, b, item, XTianqiAttackLine.DAWN_SPEC if item.has("_t863_dawn") else ATTACK1_MAG_SPEC if item.has(XTianqiAttackLine.MAG_KEY) else attack1_spec(a))
 	_cur_skill = prev
 	return v
 
@@ -1234,7 +1237,7 @@ static func attack1_spec(a) -> Dictionary:
 
 ## 1 号普攻（或被破晓压成一段的替换普攻，T863）按哪几项属性算，主属性判定用
 static func attack1_damage(item: Dictionary) -> Dictionary:
-	return XTianqiAttackLine.DAWN_SPEC.damage if item.has("_t863_dawn") else ATTACK1_SPEC.damage
+	return XTianqiAttackLine.DAWN_SPEC.damage if item.has("_t863_dawn") else ATTACK1_MAG_SPEC.damage if item.has(XTianqiAttackLine.MAG_KEY) else ATTACK1_SPEC.damage
 
 
 static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> float:
@@ -2355,6 +2358,24 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 		XTianqiWeakB5A.equalize_end(logic)
 
 
+## 技能行 self_hp_to：放完自己的生命降到这个数（诛仙舍身剑·燃血降到 1 点，T881）。返回会掉多少，智能选招拿它当生命代价算
+static func self_hp_loss(u, skill: Dictionary) -> float:
+	if not (u is XActor) or not cards_flag() or not cards_on():
+		return 0.0
+	var to := int(spec(int(skill.get("id", 0))).get("self_hp_to", 0))
+	return maxf(0.0, float(u.hp) - float(to)) if to > 0 and not XBattleLogic.is_item(skill) and u.is_alive() else 0.0
+
+
+## 状态行 taken_pct：带着它受到的直接伤害 +N%（物理、魔法、必中都算；T881 诛仙舍身剑·燃血）。XDamage 的天启篇乘区里乘
+static func state_taken_mult(b) -> float:
+	var add := 0.0
+	for id in b.state_ids:
+		var r = _states.get(int(id))
+		if r is Dictionary and r.has("taken_pct"):
+			add += float(r.taken_pct) / 100.0
+	return 1.0 + add if add == 0.0 or cards_on() else 1.0
+
+
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
 static func _self_heal(u, skill: Dictionary) -> void:
 	var h: Dictionary = spec(int(skill.get("id", 0))).get("self_heal", {})
@@ -2372,7 +2393,6 @@ static func _self_heal(u, skill: Dictionary) -> void:
 ## - consume_self [状态…]：去掉自己身上这些状态（陈醉拳用掉凝神；伤害已经算完，这一招照吃 +30%）
 ## - extend_self [{state, turns, need}]：打到目标、自己带着这个状态时多 turns 回合（巨剑术延长酒神，三剑只算主招这一次）
 ## - end_states [{state, need, to}]：放完挂状态，to＝target 挂给打到的目标（复活招要等人站起来才挂得上），不写挂自己
-## - hp_to_one：自己生命降到 1 点（舍身剑·燃血）
 ## - cast_grow 键：成长次数 +1，同一套 grow 规则（希格雯每 every 次涨 per）
 static func _end_self(u, f: Dictionary) -> void:
 	var sp := spec(int(f.skill.get("id", 0)))
@@ -2390,8 +2410,6 @@ static func _end_self(u, f: Dictionary) -> void:
 		for t in (f.targets if str(r.get("to", "")) == "target" else [u]):
 			if t.is_alive():
 				t.add_state(int(r.state))
-	if sp.get("hp_to_one", false) and u.is_alive():
-		u.hp = 1.0
 	if sp.has("cast_grow") and u is XActor:
 		_grow_add(u, str(sp.cast_grow))
 
@@ -2698,6 +2716,7 @@ static func end_action(logic, u, skill) -> Array:
 			if not dmg or XTianqiLedger.take_extra(logic, u, "card.free_action"):
 				logic.current_order.push_front(u)  # 技能行 free_action：不占行动，放完马上再动一次（诸葛命星：战斗中切五行）
 		_hp_equalize(logic, u, f.skill)
+		u.hp = float(u.hp) - self_hp_loss(u, f.skill)
 		_self_heal(u, f.skill)
 		var tp_act := float(spec(int(f.skill.get("id", 0))).get("tp_act", 0))
 		for k in spec(int(f.skill.get("id", 0))).get("tp_act_with", {}):  # {要有: 多回的 TP}

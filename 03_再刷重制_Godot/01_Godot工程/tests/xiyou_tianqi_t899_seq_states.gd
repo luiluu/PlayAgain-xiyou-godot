@@ -178,7 +178,7 @@ func _numbers() -> void:
 	c = _play(2612, 74, [], "e", 1, func(o): o.a.add_state(266))
 	_check("2612_consume", not c.a.is_state_affected(266), c.a.state_ids)
 	c = _play(10458, 162, [], "e")
-	_check("10458_hp1", int(c.a.hp) == 1 and is_equal_approx(c.a.sparam(6), 1.5) and is_equal_approx(c.a.sparam(7), 1.5) and c.a.param(0) == c.params[0][0], [c.a.hp, c.a.sparam(6)])
+	_check("10458_hp1", int(c.a.hp) == 1 and is_equal_approx(c.a.sparam(6), 1.0) and is_equal_approx(c.a.sparam(7), 1.0) and is_equal_approx(XTianqiSkills.state_taken_mult(c.a), 1.5) and c.a.param(0) == c.params[0][0], [c.a.hp, c.a.sparam(6)])
 	c.a.remove_state(2720)
 	_check("10458_no_backlash", int(c.a.hp) == 1 and c.a.is_alive(), c.a.hp)
 	c = _play(1232, 49, [1230], "e")
@@ -210,8 +210,8 @@ func _events() -> void:
 
 
 func _cards() -> void:
-	var want := {2612: "并消耗凝神", 1232: "暴击率 +20%", 1230: "普通攻击两次", 1168: "野性印记（全属性 +5%，3回合）", 2094: "全属性 +5%，2回合", 5525: "暴击伤害 +10%，2回合", 10458: "受到的伤害 +50%",
-		788: "敏捷 +4%", 7520: "伤害 +10%", 5622: "每放100次", 5938: "全属性 −5%", 401: "暴击率 +20%", 1804: "附加恶拳", 1805: "附加恶拳", 5421: "附加恶拳", 7226: "仇恨 ×10"}
+	var want := {2612: "并消耗「凝神」", 1232: "此技能暴击率 +20%", 1230: "普攻 2 次", 1168: "野性印记（全属性 +5%，3回合）", 2094: "全属性 +5%，2回合", 5525: "暴击伤害 +10%，2回合", 10458: "所受伤害 +50%",
+		788: "敏捷 +4%，持续 2 回合", 7520: "伤害 +10%", 5622: "每放 100 次", 5938: "全属性 −5%", 401: "暴击率 +20%", 1804: "附加恶拳", 1805: "附加恶拳", 5421: "附加恶拳", 7226: "更易被选为目标（×10）"}
 	for id in want:
 		_check("card_%d" % id, str(XDB.rec("Skills", id).note).contains(want[id]), str(XTianqiSkills.spec(id).get("desc")))
 	for r in [[5928, "−500"], [5935, "−500"], [5938, "+233"], [2379, "TP"], [5934, "易碎"], [6240, "天道诅咒"], [7520, "150%"]]:

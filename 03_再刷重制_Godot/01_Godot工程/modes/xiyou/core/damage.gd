@@ -19,6 +19,8 @@ static var CERTAIN_INCOMING := true
 ## T714（Kyo 12-05 事项 136）：西游档确认阶段若把原本非负的伤害候选算成负数，进入固定减伤前钳到 0（同原版 finishSettlement），
 ## 保留原本的属性吸收与治疗；仅西游档生效，天启篇与无存档静态参照零改动；false＝回退。
 static var FIX_CONFIRM_NEG_CLAMP := true
+## T889 量数用：真结算（不是预览）每一下回调一次通过率明细；游戏里恒空
+static var pass_tap := Callable()
 static var _formulas := {}
 
 
@@ -55,6 +57,8 @@ static func is_magical(item: Dictionary) -> bool:
 static func item_mode(item: Dictionary, skills_only := false) -> String:
 	if skills_only and not item.has("stypeId"):
 		return "magical" if is_magical(item) else "physical"
+	if item.has(XTianqiAttackLine.MAG_KEY):
+		return "magical"  # T881：魔攻高的人的 1 号普攻
 	var spec: Dictionary = elements_data().skills.get(str(int(item.get("id", 0))), {})
 	return str(spec.get("mode", "magical" if is_magical(item) else "physical"))
 
@@ -273,7 +277,16 @@ static func defense_rate(attack: float, defense: float) -> float:
 	return 1.0 if a + d == 0.0 else maxf(0.05, a / (a + d))
 
 ## 防御通过率＋物魔伤害乘区（T530 抽成独立接口）。pass_att＝[物理侧攻击值, 魔法侧攻击值]，空＝照旧 a.atk／a.mat（T533 主属性见 pass_attack）
-static func _calc_defense(a: XBattler, b: XBattler, mode: String, kind: String, weights: Array, frame: Dictionary, phys_rate: float, mag_rate: float, pass_att: Array = []) -> float:
+static func _calc_defense(a: XBattler, b: XBattler, mode: String, kind: String, weights: Array, frame: Dictionary, phys_rate: float, mag_rate: float, pass_att: Array = [], res_base := 0.0, foe_out: Array = [1.0, 1.0]) -> float:
+	if res_base > 0.0:  # T889（D508）启封：通过率只看抗性和本层基准，不看攻击方任何属性（XTianqiResist）
+		if ["true", "fixed", "percent"].has(kind):
+			return weights[0] * float(frame.physicalDamageMultiplier) + weights[1] * float(frame.magicalDamageMultiplier)
+		var r := XTianqiResist.rates(b, phys_rate, mag_rate, res_base)
+		var p: float = weights[0] * float(r[0]) * float(foe_out[0])
+		var m: float = weights[1] * float(r[1]) * float(foe_out[1])
+		if mode == "mixed" and kind == "normal":
+			return p * float(frame.physicalDamageMultiplier) + m * float(frame.magicalDamageMultiplier)
+		return (p + m) * (weights[0] * float(frame.physicalDamageMultiplier) + weights[1] * float(frame.magicalDamageMultiplier))
 	var pa: float = float(pass_att[0]) if pass_att.size() == 2 else a.atk
 	var ma: float = float(pass_att[1]) if pass_att.size() == 2 else a.mat
 	var defense := 1.0
@@ -410,8 +423,17 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var vars: Array = options.get("vars", [])
 	var spec: Dictionary = elements_data().skills.get(str(int(item.id)), {})
 	var cache: Dictionary = a.passive_cache()
+	var ctx_save = _context_save(options)
+	var kinds_on := XTianqiResist.kinds_on(ctx_save)  # T889（D511）：伤害只分物理、魔法、真实
 	var mode := item_mode(item)
 	var kind := str(options.get("kind", spec.get("kind", "normal")))
+	var was_fixed := kinds_on and kind in ["fixed", "percent"]
+	if kinds_on and not options.has("kind"):
+		kind = XTianqiResist.kind_of(item, kind, ctx_save)
+		var tp := XTianqiResist.type_of(item, ctx_save)
+		if tp in ["physical", "magical", "mixed"]:
+			mode = tp
+	was_fixed = was_fixed and kind == "normal"
 	var skill_pass: Dictionary = cache.get("skillPass", {}).get(int(item.id), {})
 	var final_add := float(cache.get("globalHarmRi", 0.0))
 	var critical_add := float(cache.get("critHarmRi", 0.0))
@@ -432,7 +454,6 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		for t in (parsed if parsed is Array else []):
 			normal_add += float(cache.get("skillTypeDvup", {}).get(str(t), 0.0))
 
-	var ctx_save = _context_save(options)
 	var ctx_tq := ctx_save != null and XTianqi.active(ctx_save)
 	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
 	var dmg_type := int(item.damage.type)
@@ -509,8 +530,11 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var weights := [0.0, 1.0] if mode == "magical" else [1.0, 0.0]
 	if mode == "mixed":
 		weights = _mixed_weights(item, a, b, vars)
-	var pass_att := pass_attack(item, a, ctx_save, true)  # T533：卡公式招按主属性算通过率（空＝照旧物攻／魔攻）
-	var defense := _calc_defense(a, b, mode, kind, weights, frame, float(frame.physicalDefenseRate), float(frame.magicalDefenseRate), pass_att)
+	var res_logic = options.get("tianqi_logic", XAlienBattle.active_logic()) if ctx_tq else null
+	var res_base := XTianqiResist.base_of(XTianqiResist.current_floor(res_logic, ctx_save)) if ctx_tq and XTianqiResist.on(ctx_save) else 0.0  # T889：＞0＝启封新公式
+	var foe_out: Array = (XTianqiResist.fixed_out(res_logic, a, b) if was_fixed else XTianqiResist.foe_out(res_logic, a, b)) if res_base > 0.0 else [1.0, 1.0]
+	var pass_att := pass_attack(item, a, ctx_save, true) if res_base <= 0.0 else []  # T533：旧公式里卡公式招按主属性算通过率（空＝照旧物攻／魔攻）；新公式不看攻击方，整段不进
+	var defense := _calc_defense(a, b, mode, kind, weights, frame, float(frame.physicalDefenseRate), float(frame.magicalDefenseRate), pass_att, res_base, foe_out)
 
 	var race := _race_factors(a, b)
 	if ctx_tq and race.multiplier != 1.0 and XTianqiLedger.pool_on("POOL_ENEMY_RACE"):  # 伤害加成总账期二：<EnemyRaceBo> 进③
@@ -568,6 +592,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var physical := mode == "physical" if options.has("mode") else is_physical(item)
 	var magical := mode == "magical" if options.has("mode") else is_magical(item)
 	var incoming := _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
+	if kinds_on and kind != "true" and not options.has("mode") and (mode != "mixed" or int(item.get("hitType", 0)) == 0):  # T889（D511）：承伤率跟抗性一样按归的类型取，命中只管躲不躲得掉（接替 T534 的「两项取低」，T534 开关只在归类关着时起作用）；混合招有命中类型的照旧，必中的按两份占比
+		incoming = weights[0] * _calc_incoming(b, true, false, kind, frame) + weights[1] * _calc_incoming(b, false, true, kind, frame)
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
 	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
@@ -578,6 +604,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		tianqi *= XTianqiWeakB2A.out_mult(item, b)  # T882（弱者专属词条 橙的炮火八成、鼬的双龙主次；没换形态恒 1）
 		tianqi *= XTianqiWeakB1C.taken_mult(b)  # T857（弱者专属词条 白起）：每欠 1 点杀气受到的伤害 +5%（没欠、西游档恒 1）
 		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
+		tianqi *= XTianqiSkills.state_taken_mult(b)  # T881：状态行 taken_pct（诛仙舍身剑·燃血 +50%；没挂恒 1）
 	var tq_elem := tq_deck and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a, options)
 	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a, options))
@@ -624,7 +651,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			if no_enemy_flat and a is XActor and not ["true", "fixed", "percent"].has(kind):
 				def_info = XTianqiLedger.def_ignore_summary(a, b, oe if oe > 0 else e, frame, report.trace, facts, item, options)
 				if bool(def_info.get("active", false)):
-					cand_defense = _calc_defense(a, b, mode, kind, weights, frame, float(def_info.eff_p_rate), float(def_info.eff_m_rate), pass_att)
+					cand_defense = _calc_defense(a, b, mode, kind, weights, frame, float(def_info.eff_p_rate), float(def_info.eff_m_rate), pass_att, res_base, foe_out)
 			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b), ctx_save, true)
 			var bonus: float = 1.0 if eff_no_element or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
 			var flat_element := 0.0 if eff_no_element or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
@@ -695,6 +722,9 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if ctx_tq and XTianqiLedger.auditing(a):  # 伤害加成总账守卫：单独相乘的口子都要能认出来源（只记、不改数）
 		var self_rates := _self_rates(a, ctx_tq)
 		XTianqiLedger.audit(item, a, report.trace, facts, {"skill_pass": maxf(0.0, 1.0 + pass_rate), "race": race.multiplier, "independent": float(self_rates[0]) * float(self_rates[1]), "suit": float(best.get("suit", 1.0))})
+	if pass_tap.is_valid() and not bool(options.get("preview", false)) and not ["true", "fixed", "percent"].has(kind):
+		pass_tap.call({"a": a, "b": b, "item": int(item.id), "weights": weights, "att": pass_att if pass_att.size() == 2 else [a.atk, a.mat], "res": [b.def, b.mdf],
+			"rates": best.get("defIgnore", {"eff_p_rate": frame.physicalDefenseRate, "eff_m_rate": frame.magicalDefenseRate}), "pass": best.defense, "value": best.value})
 	var settled: float = best.value
 	if options.get("variance", true) and not options.get("preview", false):
 		var steady := settled

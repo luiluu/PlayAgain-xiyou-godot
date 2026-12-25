@@ -2,7 +2,8 @@ extends Node
 ## T584 角色加状态后生命不夹上限（XBattler.TQ_ADD_CLAMP，O-689）回归专项。
 ## 来源：虚拟玩家 climb（T533 R2，种子 1）报「生命高于上限 角色 162 [22690, 9062]」。根因：原版 _Fix_StackOverflow 在 addState
 ## 期间吞掉 Game_Battler.refresh，诛仙 162 舍身剑·燃血 10458 收尾给自己挂 2720（生命上限×0.01）时生命不夹。
-## 1) 天启篇开关开：直接加 2720、真放 10458，两条路之后生命都不高于上限；2720 到期仍扣满血倒下（原效果不变）；
+## 1) 天启篇开关开：直接加 77 黝石重踏（生命上限×0.8），生命不高于上限。启封的 2720 从 T881 起不减上限也不倒下，换 77 来咬；
+##    真放 10458：上限不变、挂着 2720，到期还活着；
 ## 2) 天启篇开关关：照原版生命高于上限（证明专项能咬住）；
 ## 3) 西游档：开关开／关两支生命、上限逐项相等，且都照原版高于上限（西游档零改动）。
 ## 4) R1（小o P2-1）：天启篇 162 穿百厄成锦（天衣 1）醒着，满血吃 77 黝石重踏（生命上限×0.8）——收录后当场去掉，
@@ -59,12 +60,12 @@ func _case(tianqi: bool, sw: bool, way: String) -> Dictionary:
 	a.mp = a.mmp
 	var full := a.hp
 	if way == "add":
-		a.add_state(2720)
+		a.add_state(77 if tianqi else 2720)
 	else:
 		logic.execute(a, XDB.rec("Skills", 10458), logic.enemies[0], true)
-	var out := {"ok": true, "full": full, "hp": a.hp, "mhp": a.mhp, "mp": a.mp, "mmp": a.mmp, "has2720": a.state_ids.has(2720)}
-	if tianqi and sw and way == "add":
-		a.remove_state_auto(2720)   # 自然消失：gainHp(-mhp)，上限回来了照样扣满血
+	var out := {"ok": true, "full": full, "hp": a.hp, "mhp": a.mhp, "mp": a.mp, "mmp": a.mmp, "has2720": a.state_ids.has(77 if tianqi and way == "add" else 2720)}
+	if tianqi and sw and way == "skill":
+		a.remove_state_auto(2720)
 		out["dead_after_leave"] = a.is_dead()
 	return out
 
@@ -106,17 +107,16 @@ func _case_robe(sw: bool) -> Dictionary:
 
 func _run() -> void:
 	var was := XBattler.TQ_ADD_CLAMP
-	XTianqiBase.TUNE_T899 = false  # T899 后启封的 2720 不再降生命上限；这里要的是「降上限的状态」，关掉改数用旧燃血
-	XTianqiSkills.reload_table()
 	for way in ["add", "skill"]:
 		var on := _case(true, true, way)
 		check("tq.on.%s.ready" % way, on.ok and on.has2720, on)
 		check("tq.on.%s.hp_le_mhp" % way, on.ok and on.hp <= on.mhp and on.hp > 0.0, on)
 		check("tq.on.%s.mp_le_mmp" % way, on.ok and on.mp <= on.mmp, on)
-		if way == "add":
-			check("tq.on.add.leave_still_kills", on.ok and bool(on.get("dead_after_leave", false)), on)
+		if way == "skill":
+			check("tq.on.skill.no_cut_no_death", on.ok and on.mhp == on.full and not bool(on.get("dead_after_leave", true)), on)
 		var off := _case(true, false, way)
-		check("tq.off.%s.original_over" % way, off.ok and off.has2720 and off.hp > off.mhp, off)
+		if way == "add":
+			check("tq.off.add.original_over", off.ok and off.has2720 and off.hp > off.mhp, off)
 		var xon := _case(false, true, way)
 		var xoff := _case(false, false, way)
 		print("T584|%s tq_on=%s tq_off=%s xiyou_on=%s" % [way, on, off, xon])
@@ -130,7 +130,5 @@ func _run() -> void:
 	check("robe.on.full_hp_kept", r_on.ok and r_on.hp == r_on.full and r_on.mhp == r_on.full_mhp, r_on)
 	check("robe.off.full_hp_kept", r_off.ok and r_off.hp == r_off.full and r_off.mhp == r_off.full_mhp, r_off)   # 两次开局天衣实例不同，上限不逐项比
 	XBattler.TQ_ADD_CLAMP = was
-	XTianqiBase.TUNE_T899 = true
-	XTianqiSkills.reload_table()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit.call_deferred(0)

@@ -29,10 +29,10 @@ func _plain_card(obj: Dictionary) -> String:
 	return out
 
 
-## 改写稿残留的原版费用句：10462 整行没有，10458 换成状态的说法；开关关掉照旧
+## 改写稿残留的原版费用句：10462 整行没有，10458 的旧费用行整行没有、代价写在效果行里；开关关掉照旧
 func _old_cost_lines() -> void:
 	var c10458 := _card(XDB.rec("Skills", 10458))
-	_check("tq_10458_state_text", c10458.contains("施放后生命上限降至原来的1%，持续2回合") and not c10458.contains("怒气") and not c10458.contains("99.99") and str(XDB.rec("Skills", 10458).note).contains("Add State 2720: user"), c10458)
+	_check("tq_10458_state_text", c10458.contains("放完生命降到 1 点，所受伤害 +50%，持续 2 回合") and not c10458.contains("生命上限") and not c10458.contains("怒气") and not c10458.contains("99.99") and str(XDB.rec("Skills", 10458).note).contains("Add State 2720: user"), c10458)
 	var rec := XDB.rec("Skills", 10462)
 	var c10462 := _card(rec)
 	_check("tq_10462_no_mp_text", int(rec.mpCost) == 0 and not str(rec.note).contains("<MP Cost") and not c10462.contains("怒气") and not c10462.contains("最大魔法") and not c10462.contains("释放需求") and c10462.contains("100TP"), c10462)

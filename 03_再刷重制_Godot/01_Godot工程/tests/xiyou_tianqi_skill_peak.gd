@@ -686,7 +686,7 @@ func _landing() -> void:
 					got = logs.filter(func(x): return x is Dictionary and int(x.get("state", 0)) == row[2] and float(x.get("hp", 0.0)) != 0.0).map(func(x): return absf(float(x.hp)))
 			tick[lv] = got
 		XEnemy.measure_hp_mult = 1.0
-		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，普攻等级归 T881
+		var ok: bool = tick[10].size() == 1 and tick[13].size() == 1 and tick[10][0] > 10.0 and _near(tick[13][0] / maxf(1.0, tick[10][0]), 1.0 if row[1] == 10720 else 1.3, 0.02)  # 10720 是变出来的普攻，跟普攻等级走（xiyou_tianqi_attack_level 的 poison.*），这里没开所以不变
 		_check("dot_real_%d_%d" % [row[1], row[2]], ok, tick)
 
 

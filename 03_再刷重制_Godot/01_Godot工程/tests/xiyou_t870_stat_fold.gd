@@ -166,6 +166,7 @@ func _west_rows(ids: Array, a: XActor, e) -> Array:
 
 
 func _run() -> void:
+	XTianqiResist.ON = false  # T889：这条专项钉的是旧公式那一套（回退开关关着时要逐点一样）；新公式见 xiyou_t889_resist
 	XMessageBox.auto = true
 	seed(870)
 	var s := _state(true)

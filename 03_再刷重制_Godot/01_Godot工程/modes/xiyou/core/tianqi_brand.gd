@@ -813,6 +813,7 @@ static func taken_mult(b, attacker = null) -> float:
 	var until = fight(logic).get("guard_break", {}).get(b)
 	if until != null and int(logic.turn) <= int(until):
 		add += float(fit_row("break_guard").get("taken_up", 0.3))
+	add += XTianqiAttackLine.guard_add(logic, b)  # T881：普攻 13 级守势
 	return maxf(0.0, 1.0 + add)
 
 
