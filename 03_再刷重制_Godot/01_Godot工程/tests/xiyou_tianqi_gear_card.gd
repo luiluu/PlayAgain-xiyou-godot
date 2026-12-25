@@ -70,6 +70,12 @@ func _code_fx() -> void:
 			if r is Dictionary:
 				for m in rx.search_all(JSON.stringify(r)):
 					used["%s:%s" % [m.get_string(1).to_lower(), m.get_string(2)]] = true
+	# 启封技能改写表里用 "e装备号" 点名的（条件、上限、几率、治疗量……）
+	var need := RegEx.create_from_string("\"e(\\d+)\"")
+	for m in need.search_all(JSON.stringify(XTianqiSkills.data())):
+		var gk := str(XTianqiSkills._need_gear.get("e" + m.get_string(1), ""))
+		if gk != "":
+			used[gk] = true
 	for kind in C.CODE_FX:
 		for id in C.CODE_FX[kind]:
 			used["%s:%d" % [kind, id]] = true
@@ -106,6 +112,8 @@ func _found() -> void:
 	for c in [
 		["armor", 1014, ["+10% 物品掉落率"], []], ["armor", 240, ["+7% 物品掉落率"], []], ["armor", 4514, ["+10% 物品掉落率"], []], ["armor", 4537, ["物品掉落率 +10%"], []],
 		["armor", 4100, ["受到的生命伤害有 30% 改由魔法值承受，魔法扣完后不再分担"], []], ["armor", 487, ["+5% 造成的生命伤害"], []], ["weapon", 1071, ["+30% 命中"], []], ["armor", 4094, ["每回合恢复魔法 25% 与 25 TP"], []],
+		["armor", 3588, ["刘备治疗效果 +10%"], []], ["armor", 3614, ["茉蕾治疗效果 +10%"], []], ["armor", 4306, ["修治疗效果 +10%"], []], ["armor", 4564, ["缚龙索捆住的目标受到碧霄的伤害 +10%"], []],
+		["armor", 3822, ["安抚之光多持续 1 回合"], []],
 		["armor", 3819, ["−20% 战技消耗"], []], ["armor", 4130, ["爆伤 +30%，该状态承伤每段 −2,000"], []],
 		["armor", 13, ["剑诀多一段（+20%）"], []], ["armor", 49, ["加成翻倍（60 点就满）"], []], ["armor", 4523, ["对首领也有效（回合减半，至少 1 回合）"], []], ["armor", 3823, ["杰诺承受伤害 −10%（破血狂攻后的防御更稳）"], []],
 		["armor", 7904, ["当前等级：1/888", "每层再 +1%（满层共 +10%）"], []], ["armor", 8010, ["物攻、魔攻 +1（60 级封顶）"], []], ["armor", 5180, ["终极穿透（500 参悟值）"], []],
@@ -155,6 +163,7 @@ func _click(c: Control, at: Vector2, down: bool) -> void:
 
 ## 装备详情页：拖着滚不弹词条、松手才弹；手柄焦点有框；折行的词条第二行也能点；没凑够的套装档压暗
 func _tips(s: XState) -> void:
+	_check("没有名字的内部招不写空书名号", range(1, 3000).all(func(i): return XDB.rec("Skills", i).is_empty() or not XTianqiGearCard._skill(i).contains("「」")) and range(1, 3000).any(func(i): return not XDB.rec("Skills", i).is_empty() and str(XDB.rec("Skills", i).get("name", "")).strip_edges() == ""))
 	s.party = [1]
 	var a := s.actor(1)
 	var it := _item(s, "armor", 4012, AFF)
@@ -190,7 +199,10 @@ func _tips(s: XState) -> void:
 		var mv := InputEventMouseMotion.new()
 		mv.position = at + Vector2(0, 40)
 		g._gui_input(mv)
-		_click(g, mv.position, false)
+		mv = mv.duplicate()
+		mv.position = at   # 拖出去又拖回来：松手时正好落在词条上，也不能弹
+		g._gui_input(mv)
+		_click(g, at, false)
 		_check("拖过再松手不弹", host.open_state_id() == 0)
 		_click(g, at, true)
 		_click(g, at, false)

@@ -176,6 +176,45 @@ def refs():
             if r and not (f == "CommonEvents" and str(r.get("name", "")).startswith("招募")):
                 for a, i in set(re.findall(r"data(Armors|Weapons)\[(\d+)\]", json.dumps(r, ensure_ascii=False))):
                     out[("A:" if a == "Armors" else "W:") + i].append("%s %d %s" % (cn, r["id"], r.get("name", "")))
+    for (kind, i), names in rework_refs().items():
+        out[("A:" if kind == "armor" else "W:") + str(i)] += names
+    return out
+
+
+def rework_refs():
+    """启封技能改写表里用 "e装备号" 点名的（条件、上限、几率、治疗量、回合数……）：{("armor", 3588): ["启封技能表 actors/13/heal_mult"]}。
+    底号两边都有时按 gear 表登记的类别认（同 XTianqiSkills.owns）"""
+    s = json.loads((MODE / "tianqi_data/skill_rework.json").read_text(encoding="utf8"))
+    kinds = collections.defaultdict(list)
+    for k in s.get("gear", {}):
+        if ":" in k:
+            kinds[int(k.split(":")[1])].append(k.split(":")[0])
+    out = collections.defaultdict(list)
+
+    def add(i, path):
+        ks = kinds.get(i) or ["weapon", "armor"]
+        for kd in ks if len(ks) == 1 else ["weapon", "armor"]:
+            if path not in out[(kd, i)]:
+                out[(kd, i)].append(path)
+
+    def walk(o, path):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                m = re.fullmatch(r"e(\d+)", k)
+                if m:
+                    add(int(m[1]), "启封技能表 " + path)
+                walk(v, path + "/" + k if path else k)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, path)
+        elif isinstance(o, str):
+            m = re.fullmatch(r"e(\d+)", o) or re.fullmatch(r"(weapon|armor):(\d+)", o)
+            if m and m.lastindex == 1:
+                add(int(m[1]), "启封技能表 " + path)
+            elif m and "启封技能表 " + path not in out[(m[1], int(m[2]))]:
+                out[(m[1], int(m[2]))].append("启封技能表 " + path)
+
+    walk({k: v for k, v in s.items() if k != "gear"}, "")
     return out
 
 
@@ -353,11 +392,11 @@ def check(d):
                     hit = [q for q in tr if bare(c) and (bare(c) in q[1] or q[1] and q[1] in bare(c) or loose(c, q[1]))]
                     ks = [q[0] for q in hit]
                     same = [q[0] for q in tr if q[1] == bare(c)]
-                    if not (same and all(x in ("none", "dead") for x in same)) and said(c, text, tn, tb):   # 卡面自己记了「没写」的，别被同名同数的行蒙过去
+                    if not (same and all(x in ("none", "dead") for x in same)) and said(c, text, tn, tb) and (k not in ref or close(c, tb)):   # 卡面自己记了「没写」的，别被同名同数的行蒙过去
                         put("on", c, "")
                     elif any(x in ("row", "off") for x in ks):
                         put("on", c, "照实际数据写成能力行（说明的数是旧的或没算封顶）")
-                    elif any(x in MADE and any(a in MADE[x] for a, b in card["rows"]) for x in ks) or "fixed" in ks and v["fixed"] or "certain" in ks:
+                    elif "多持续" not in c and any(x in MADE and any(a in MADE[x] for a, b in card["rows"]) for x in ks) or "fixed" in ks and v["fixed"] or "certain" in ks:
                         put("on", c, "照实际数据另写成行")
                     elif any(x in ("none", "dead") for x in ks):
                         q = next(q for q in hit if q[0] in ("none", "dead"))

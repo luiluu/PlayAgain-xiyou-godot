@@ -1131,10 +1131,10 @@ static var trace = null
 ## 效果写在技能动作、公共事件或角色模块里、按「装着这件」判断的（特性里读不到）：带这类话的那句整句照写，不拿能力去核。
 ## 武器、防具各一份底装备号；xiyou_tianqi_gear_card 从数据库反查，漏登记会红
 const CODE_FX := {
-	"armor": [241, 484, 491, 648, 3666, 3677, 3800, 3824, 4582, 4992, 4998, 4999],
+	"armor": [241, 484, 491, 648, 3588, 3614, 3666, 3677, 3800, 3824, 4306, 4564, 4582, 4992, 4998, 4999],
 	"weapon": [402, 1025, 1100, 1926, 1927],
 }
-const CODE_FX_RX := "多一段|再次释放|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标"
+const CODE_FX_RX := "多一段|再次释放|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标"
 
 
 static func code_fx(obj: Dictionary) -> bool:
@@ -1252,6 +1252,9 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			var part := push.filter(func(r): return not bool(r.get("whole", true)) or has_num and _rx("\\d").search(str(r.text).get_slice("　", 1)) == null)
 			if part.is_empty():
 				_note("push", t, [push_txt])
+				for c in _split(inner):   # 「安抚之光多持续 1 回合」说的是技能挂的状态，不是上面这几行
+					if c.contains("多持续"):
+						out.extra.append({"label": "附加", "text": _clean(c)})
 				continue
 			out["said_push"] = part  # 状态自己的说明不全：照写原句，那几行不全的不另写
 			var said := _split(inner)
