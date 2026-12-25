@@ -322,6 +322,7 @@
     "XTianqiFukong.finish": "T647：返回战斗日志数组，调用处 append_array，空＝无日志；西游档真脚本恒 []",
     "XTianqiReid.actor_rec": "T915：xdb.gd 先过 touches_actor，空壳恒 false，走不到",
     "XTianqiReid.armor_rec": "T915：xdb.gd 先过 has_armor，空壳恒 false，走不到",
+    "XTianqiReid.book_learn": "T915：人物图鉴技能栏逐条遍历，空＝不多列一条；西游档真脚本恒 []",
     "XTianqiReid.class_rec": "T915：xdb.gd 先过 has_class，空壳恒 false，走不到",
     "XTianqiReid.finish": "T915：返回战斗日志数组，调用处 append_array，空＝无日志；西游档真脚本恒 []",
     "XTianqiReid.flush": "T915：返回战斗日志数组，调用处 append_array，空＝无日志；西游档真脚本恒 []",
