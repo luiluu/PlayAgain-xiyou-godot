@@ -2684,6 +2684,10 @@
     "10217": {
       "main": 1,
       "rest_rate": 30
+    },
+    "463": {
+      "main": 3,
+      "split": true
     }
   },
   "panel_cast": {

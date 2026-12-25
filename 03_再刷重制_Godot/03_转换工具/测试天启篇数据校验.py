@@ -107,8 +107,70 @@ class CardElemRules(unittest.TestCase):
         self.assertIn('armor:996「敲鱼短棍」卡面写了元素增幅、实际没有', self.bad())
 
     def test_stale_register(self):
-        self.a['armors']['328'] = {'note_add': '\n<Element Amplify 3: +18%>'}
-        self.assertIn('armor:328 已经不是', self.bad())
+        self.r['gear']['armor:3588'].setdefault('note_add', '')
+        self.r['gear']['armor:3588']['note_add'] += '\n<passiveELUP10:5%>'
+        self.assertIn('armor:3588 元素 10 已经不是', self.bad())
+
+    def test_register_only_shrinks(self):
+        """登记的底册：只剩专属治疗和测试武器。要加新的，先去补能力或改卡面"""
+        base = {'armor:3588': (10,), 'armor:3614': (10,), 'armor:4306': (10,), 'armor:4513': (10,), 'weapon:1518': tuple(range(1, 10))}
+        for k, v in chk.CARD_ELEM_MISSING.items():
+            self.assertLessEqual(set(v), set(base.get(k, ())), k)
+
+    def test_register_by_element(self):
+        """登记了治疗的件，别的元素照查（原来整件跳过）"""
+        self.r['gear']['armor:3588']['note_add'] = '\n<pos=APs text=神圣伤害+9% size=18>'
+        self.assertIn('armor:3588「仁德」卡面写了元素增幅、实际没有：神圣伤害+9%，元素 [8]', self.bad())
+
+    def test_t936_pieces(self):
+        """补能力的件拿掉能力要报、删文字的件拿掉删除也要报"""
+        for sec, k in (('armors', '328'), ('armors', '4079'), ('weapons', '1510'), ('weapons', '1523')):
+            self.t[sec].pop(k)
+            self.a[sec].pop(k)
+        for k in ('127', '632', '4045', '4368', '122'):
+            self.a['armors'].pop(k)
+        self.t['armors']['2939']['final']['amp'].pop('8')
+        self.t['armors']['2939']['amp'].pop('8')
+        self.a['armors']['2939']['note_sub'] = [['<Element Amplify 8: \\+60%>', '']]
+        out = self.bad()
+        for k in ('armor:328', 'armor:4079', 'weapon:1510', 'weapon:1523', 'armor:127', 'armor:632', 'armor:4045', 'armor:4368', 'armor:122', 'armor:2939'):
+            self.assertIn(k + '「', out)
+
+    def test_unsaid(self):
+        """有能力没写字的也报"""
+        self.a['weapons'].pop('1563')
+        self.a['armors']['1668'].pop('note_add')
+        out = self.bad()
+        self.assertIn('weapon:1563「负能大斧」有元素增幅、卡面没写：{1: 20}', out)
+        self.assertIn('armor:1668「冰风魔术之裤」有元素增幅、卡面没写', out)
+
+    def test_unsaid_words(self):
+        def one(text, amp):
+            return chk.card_elem_unsaid('<pos=APs text=%s size=18>' % text, amp)
+        self.assertEqual(one('特效:物理+6%', {1: 6}), [])
+        self.assertEqual(one('特效:物理+6%', {1: 7}), [1])
+        self.assertEqual(one('特效:所有元素伤害+5%', {1: 5, 3: 5, 11: 5}), [])
+        self.assertEqual(one('特效:物理攻击+6%', {1: 6}), [1])
+        self.assertEqual(one('特效:全属性*110%', {2: 110}), [2])
+        self.assertEqual(one('受到的寒冰伤害-5%', {3: 5}), [3])
+        self.assertEqual(one('符石:石块(大地伤害+50%)', {3: 50}), [])
+
+    def test_wide_words(self):
+        def one(text):
+            got = chk.card_elem_lines('<pos=APs text=%s size=18>' % text)
+            return got[0][1] if got else {}
+        every = {e: (99, 99) for e in range(1, 10)}
+        self.assertEqual(one('全属性伤害+99%'), every)
+        self.assertEqual(one('所有属性伤+99%'), every)
+        self.assertEqual(one('寒冰伤害提高99%'), {3: (99, 99)})
+        self.assertEqual(one('所有伤害提升 99%'), every)
+        self.assertEqual(one('物伤、火伤+20%'), {1: (20, 20), 2: (20, 20)})
+        self.assertEqual(one('寒冰、暗伤+20%'), {3: (20, 20), 9: (20, 20)})
+        self.assertEqual(one('元素伤+28%'), {e: (28, 28) for e in range(2, 10)})
+        self.assertEqual(one('奥术及黑暗元素伤害+2%'), {7: (2, 2), 9: (2, 2)})
+        self.assertEqual(one('火焰，冰霜，雷电伤害+1%'), {2: (1, 1), 3: (1, 1), 5: (1, 1)})
+        self.assertEqual(one('使其受到的所有伤害提高15%'), {})
+        self.assertEqual(one('爆伤、终伤+300%'), {})
 
     def test_words(self):
         def one(text):
@@ -118,6 +180,49 @@ class CardElemRules(unittest.TestCase):
         self.assertEqual(one('特效:甲(除神圣及黑暗外，所有元素伤害+2%)'), {e: (2, 2) for e in range(2, 8)})
         self.assertEqual(one('特效:乙(所有伤害+15%～18%，暴击伤害+45%)'), {e: (15, 18) for e in range(1, 10)})
         self.assertEqual(one('套装(2)：物理伤害+5%'), {})
+
+
+class OffTableRules(unittest.TestCase):
+    """T936：新状态、新技能、表外物品同一个号登记两次要报（T912 和 T928 都用过 10882）。"""
+
+    def setUp(self):
+        self.x = {f.name: f.read_text(encoding='utf-8') for f in chk.DATA_DIR.glob('*.json')}
+
+    def bad(self):
+        return ' '.join(chk.off_table_rules(self.x))
+
+    def edit(self, fname, fn):
+        t = json.loads(self.x[fname])
+        fn(t)
+        self.x[fname] = json.dumps(t, ensure_ascii=False)
+
+    def test_real(self):
+        self.assertEqual(self.bad(), '')
+
+    def test_same_key_twice(self):
+        """两条车道各登记一次、合并时两边都留：json.loads 只剩后一个，这里要报"""
+        s = self.x['skill_rework.json']
+        self.assertIn('"10882": {"from": 1759}', s)
+        self.x['skill_rework.json'] = s.replace('"10882": {"from": 1759}', '"10882": {"from": 1759}, "10882": {"from": 222}')
+        self.assertIn("skill_rework.json 同一个键写了两遍：['10882']", self.bad())
+
+    def test_state_in_code_range(self):
+        self.edit('skill_rework.json', lambda t: t['new_states'].__setitem__('10945', {'from': 26}))
+        self.assertIn('states 表外号 10945 重复登记', self.bad())
+
+    def test_skill_two_tables(self):
+        self.edit('skill_rework.json', lambda t: t['new_skills'].__setitem__('11301', {'from': 26}))
+        self.assertIn('skills 表外号 11301 重复登记：skill_rework.new_skills、secret_books.skills', self.bad())
+
+    def test_item(self):
+        self.edit('jinran.json', lambda t: t.__setitem__('material_item', 3411))
+        self.edit('secret_books.json', lambda t: t['skills']['11301'].__setitem__('item', 3305))
+        self.assertIn('items 表外号 3411 重复登记', self.bad())
+        self.assertIn('items 表外号 3305 重复登记', self.bad())
+
+    def test_armor(self):
+        self.edit('gear_table.json', lambda t: t['element_fabaos']['items'][-1].__setitem__('id', 8101))
+        self.assertIn('armors 表外号 8101 重复登记', self.bad())
 
 
 class PermanentTimedRules(unittest.TestCase):

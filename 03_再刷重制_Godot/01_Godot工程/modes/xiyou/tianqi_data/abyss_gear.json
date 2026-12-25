@@ -438,11 +438,64 @@
   "177": "深渊:未知存在"
  },
  "armors": {
+  "122": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效：火伤\\+166% *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "127": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效：全伤\\+50% *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "261": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：寒冰伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "328": {
+   "note_remove": [
+    "Element Amplify 3"
+   ],
+   "note_add": "\n<Element Amplify 3: +18%>"
+  },
+  "489": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：神圣伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
   "496": {
    "note_sub": [
     [
      "<Element Amplify 4: \\+14%>",
      "<Element Amplify 6: +14%>"
+    ]
+   ]
+  },
+  "498": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：雷电伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "632": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:饮魔\\(所有元素伤害\\+12%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "634": {
+   "note_add": "\n<Element Amplify 4: +20%>"
+  },
+  "642": {
+   "note_add": "\n<Element Amplify 8: +20%>"
+  },
+  "833": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:神圣祷告\\(神圣伤害\\+25%\\) *size=[^>]*>\\n?",
+     ""
     ]
    ]
   },
@@ -466,6 +519,9 @@
      "Element Amplify 7:"
     ]
    ]
+  },
+  "985": {
+   "note_add": "\n<Element Amplify 1: +10%>"
   },
   "988": {
    "note_sub": [
@@ -499,8 +555,17 @@
     ]
    ]
   },
+  "1086": {
+   "note_add": "\n<Element Amplify 4: +20%>"
+  },
+  "1096": {
+   "note_add": "\n<Element Amplify 3: +22%>"
+  },
   "1538": {
    "note_add": "\n<Element Amplify 1: +18%>"
+  },
+  "1562": {
+   "note_add": "\n<Element Amplify 1: +15%>"
   },
   "1578": {
    "note_sub": [
@@ -578,6 +643,15 @@
     ]
    ]
   },
+  "1668": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：所有元素伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "1736": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：大地伤害 +2% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "1743": {
+   "note_add": "\n<Element Amplify 1: +20%>"
+  },
   "1745": {
    "note_sub": [
     [
@@ -586,8 +660,20 @@
     ]
    ]
   },
+  "1764": {
+   "note_add": "\n<Element Amplify 2: +28%>\n<Element Amplify 3: +28%>\n<Element Amplify 4: +28%>\n<Element Amplify 5: +28%>\n<Element Amplify 6: +28%>\n<Element Amplify 7: +28%>\n<Element Amplify 8: +28%>\n<Element Amplify 9: +28%>"
+  },
+  "1845": {
+   "note_add": "\n<Element Amplify 1: +20%>"
+  },
+  "1846": {
+   "note_add": "\n<Element Amplify 1: +35%>"
+  },
   "1851": {
    "note_add": "\n<Element Amplify 7: +30%>"
+  },
+  "1854": {
+   "note_add": "\n<Element Amplify 3: +20%>"
   },
   "1869": {
    "note_sub": [
@@ -597,6 +683,9 @@
     ]
    ]
   },
+  "2318": {
+   "note_add": "\n<Element Amplify 7: +70%>"
+  },
   "2534": {
    "note_sub": [
     [
@@ -605,6 +694,9 @@
     ]
    ],
    "note_add": "\n<pos=APs text=\\c[1]特效：「死亡弹幕」追加 3 段，总伤害 +12% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "2564": {
+   "note_add": "\n<Element Amplify 3: +15%>"
   },
   "2580": {
    "note_sub": [
@@ -623,6 +715,9 @@
     ]
    ]
   },
+  "2595": {
+   "note_add": "\n<Element Amplify 1: +10%>"
+  },
   "2597": {
    "note_remove": [
     "Element Amplify (?:3|4|5|6|7|8|9)"
@@ -638,6 +733,9 @@
      "DepassiveHarmRe05:"
     ]
    ]
+  },
+  "2939": {
+   "note_add": "\n<Element Amplify 10: +25%>"
   },
   "2976": {
    "note_sub": [
@@ -663,6 +761,20 @@
     ]
    ]
   },
+  "3601": {
+   "note_add": "\n<Element Amplify 5: +15%>"
+  },
+  "3607": {
+   "note_add": "\n<Element Amplify 1: +15%>\n<Element Amplify 2: +15%>\n<Element Amplify 3: +15%>\n<Element Amplify 4: +15%>\n<Element Amplify 5: +15%>\n<Element Amplify 6: +15%>\n<Element Amplify 7: +15%>\n<Element Amplify 8: +15%>\n<Element Amplify 9: +15%>"
+  },
+  "3610": {
+   "note_sub": [
+    [
+     "全伤\\+30%，",
+     ""
+    ]
+   ]
+  },
   "3645": {
    "note_sub": [
     [
@@ -670,6 +782,9 @@
      "自然伤害"
     ]
    ]
+  },
+  "3650": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：大地伤害 +2% size=18 color=rgba(255,255,255,1) line=false align=0>"
   },
   "3746": {
    "note_sub": [
@@ -795,6 +910,15 @@
   "4013": {
    "note_add": "\n<Element Amplify 1: +45%>"
   },
+  "4014": {
+   "note_sub": [
+    [
+     "\npos=APs text=",
+     "\n<pos=APs text="
+    ]
+   ],
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
   "4023": {
    "note_add": "\n<Element Amplify 1: +60%>"
   },
@@ -804,6 +928,78 @@
   "4025": {
    "note_add": "\n<Element Amplify 1: +45%>"
   },
+  "4035": {
+   "note_sub": [
+    [
+     "火焰、黑暗伤\\+70%，",
+     ""
+    ]
+   ]
+  },
+  "4036": {
+   "note_sub": [
+    [
+     "火焰、黑暗伤\\+65%，",
+     ""
+    ]
+   ]
+  },
+  "4037": {
+   "note_sub": [
+    [
+     "火焰、黑暗伤\\+55%，",
+     ""
+    ]
+   ]
+  },
+  "4039": {
+   "note_sub": [
+    [
+     "大地、寒冰伤\\+70%，",
+     ""
+    ]
+   ]
+  },
+  "4040": {
+   "note_sub": [
+    [
+     "大地、寒冰伤\\+65%，",
+     ""
+    ]
+   ]
+  },
+  "4041": {
+   "note_sub": [
+    [
+     "大地、寒冰伤\\+55%，",
+     ""
+    ]
+   ]
+  },
+  "4043": {
+   "note_sub": [
+    [
+     "全伤\\+60%，",
+     ""
+    ]
+   ]
+  },
+  "4044": {
+   "note_sub": [
+    [
+     "全伤\\+55%，",
+     ""
+    ]
+   ]
+  },
+  "4045": {
+   "note_sub": [
+    [
+     "全伤伤\\+45%，",
+     ""
+    ]
+   ]
+  },
   "4073": {
    "note_sub": [
     [
@@ -811,6 +1007,12 @@
      "Element Amplify 7:"
     ]
    ]
+  },
+  "4079": {
+   "note_remove": [
+    "Element Amplify1"
+   ],
+   "note_add": "\n<Element Amplify 1: +50%>"
   },
   "4110": {
    "note_add": "\n<AgainUseAll: 5>",
@@ -877,6 +1079,34 @@
      "Element Amplify 2:"
     ]
    ]
+  },
+  "4368": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]雷电伤\\+40% *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "4381": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:畸变\\(物理伤害\\+45%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "7997": {
+   "note_sub": [
+    [
+     "<Element Amplify  8: \\+150%>",
+     "<Element Amplify 8: +2%>"
+    ],
+    [
+     "神圣伤害\\+150%",
+     "神圣伤害+2%"
+    ]
+   ]
   }
  },
  "weapons": {
@@ -939,6 +1169,9 @@
     ]
    ]
   },
+  "1077": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
   "1108": {
    "note_sub": [
     [
@@ -946,6 +1179,15 @@
      "特效：「十字斩」追加 3 段，总伤害 +12%"
     ]
    ]
+  },
+  "1146": {
+   "note_add": "\n<Element Amplify 1: +17%>"
+  },
+  "1154": {
+   "note_add": "\n<Element Amplify 1: +25%>"
+  },
+  "1155": {
+   "note_add": "\n<Element Amplify 1: +30%>"
   },
   "1344": {
    "note_sub": [
@@ -963,6 +1205,9 @@
     ]
    ]
   },
+  "1392": {
+   "note_add": "\n<Element Amplify 1: +65%>"
+  },
   "1400": {
    "note_sub": [
     [
@@ -971,6 +1216,21 @@
     ]
    ]
   },
+  "1504": {
+   "note_add": "\n<Element Amplify 3: +10%>"
+  },
+  "1507": {
+   "note_add": "\n<Element Amplify 1: +15%>"
+  },
+  "1510": {
+   "note_add": "\n<Element Amplify 4: +15%>"
+  },
+  "1521": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "1523": {
+   "note_add": "\n<Element Amplify 9: +25%>"
+  },
   "1538": {
    "note_sub": [
     [
@@ -978,6 +1238,9 @@
      "Element Amplify 1:"
     ]
    ]
+  },
+  "1563": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：物理伤害 +20% size=18 color=rgba(255,255,255,1) line=false align=0>"
   },
   "1609": {
    "quality": 8
@@ -1031,6 +1294,9 @@
      "Element Amplify 7:"
     ]
    ]
+  },
+  "1833": {
+   "note_add": "\n<Element Amplify 1: +200%>"
   }
  }
 }

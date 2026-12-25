@@ -6784,38 +6784,47 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
 
 # ---- T928 复核 P2-1：卡面写的元素百分比要等于实际（全库武器、防具）----
 CARD_ELEMS = {'物理': (1,), '火焰': (2,), '寒冰': (3,), '冰霜': (3,), '大地': (4,), '雷电': (5,), '自然': (6,), '奥术': (7,), '神圣': (8,), '黑暗': (9,),
-              '治疗': (10,), '虚空': (11,), '混沌': (12,), '空间': (13,), '所有元素': tuple(range(2, 10)), '全元素': tuple(range(2, 10)),
-              '所有': tuple(range(1, 10)), '全': tuple(range(1, 10))}
+              '治疗': (10,), '虚空': (11,), '阴阳': (11,), '混沌': (12,), '空间': (13,), '所有元素': tuple(range(2, 10)), '全元素': tuple(range(2, 10)),
+              '所有': tuple(range(1, 10)), '全': tuple(range(1, 10)), '全属性': tuple(range(1, 10)), '所有属性': tuple(range(1, 10))}
 _CARD_W = '|'.join(sorted(CARD_ELEMS, key=len, reverse=True))
-# 「物理及大地伤害+8%」「自然、大地伤+3%」「所有伤害+15%(物理+22%)」；词后面要跟「伤」「效果」，括号里的特例（物理+22%）另认
-_RE_CARD_PCT = re.compile(r'((?:%s)(?:(?:伤害|伤)?(?:及|和|与|级|、)(?:%s))*)(?:伤害|伤|效果)+\s*[+＋]\s*(\d+)[%%％]' % (_CARD_W, _CARD_W))
+# 简写「物伤、火伤」先换成全称再认；「寒冰伤」「大地伤」这类全称里的末字不动
+_CARD_SHORT = {'物': '物理', '火': '火焰', '冰': '寒冰', '地': '大地', '雷': '雷电', '电': '雷电', '圣': '神圣', '暗': '黑暗'}
+_RE_CARD_SHORT = re.compile(r'(?<![寒大神黑雷])([物火冰地雷电圣暗])(?=伤)')
+_RE_CARD_BARE = re.compile(r'(?<![全有理焰冰霜地电然术圣暗])元素(?=伤)')  # 只写「元素伤」；「黑暗元素伤」不是
+# 「物理及大地伤害+8%」「自然、大地伤+3%」「所有伤害+15%(物理+22%)」「所有伤害提高13%」；词后面要跟「伤」「效果」，括号里的特例（物理+22%）另认
+_CARD_UP = r'\s*(?:[+＋]|(?:提高|提升|增加)\s*[+＋]?)\s*'
+_RE_CARD_PCT = re.compile(r'((?:%s)(?:(?:伤害|伤)?(?:及|和|与|级|、|，|,| )(?:%s))*)(?:元素)?(?:伤害|伤|效果)+%s(\d+)[%%％]' % (_CARD_W, _CARD_W, _CARD_UP))
 _RE_CARD_OTHER = re.compile(r'(?:[(（]|，)(%s)[+＋](\d+)[%%％]' % _CARD_W)
 # 不是常驻增幅的行：套装、限时、符石、挂在目标或队友身上的（光环加的是全队，不在自己的增幅表里）
 _RE_CARD_BUT = re.compile(r'除((?:%s|及|和|与|、)+)(?:之)?外' % _CARD_W)
 _RE_CARD_RANGE = re.compile(r'[+＋](\d+)[%％]?[～~](\d+)[%％]')
 _RE_CARD_SKIP = re.compile(r'套装|回合|符石|持续|目标|光环|每(?:唱|次|层)|直到|战斗开始')
+_RE_CARD_TAKEN = re.compile(r'受到的?[^，；,;]*|无视[^，；,;]*')  # 「受到的寒冰伤害提高 5%」「无视物理伤害抵抗」说的不是自己打出去的
 
 
-# 卡面写着、启封里没有这个常驻增幅的，只登记不改（交付单 T928 列过）：原版标签漏写或写法不认；专属角色的治疗；测试武器。
+# 卡面写着、启封里没有这个常驻增幅的，按「装备 → 缺的元素」登记；同一件的别的元素照查。只减不增（单测里有底册，加一条就红）。
 # 新出现的要么补上能力，要么改掉卡面；修好了要从这里删掉
-CARD_ELEM_MISSING = frozenset((
-    # 原版标签漏写、写法不认或早被去掉，卡面还留着
-    'weapon:1077', 'weapon:1146', 'weapon:1154', 'weapon:1155', 'weapon:1392', 'weapon:1510', 'armor:127', 'armor:328', 'armor:632', 'armor:634',
-    'armor:642', 'armor:833', 'armor:985', 'armor:1086', 'armor:1096', 'armor:1562', 'armor:1743', 'armor:1764', 'armor:1845', 'armor:1846',
-    'armor:1854', 'armor:2318', 'armor:2564', 'armor:2595', 'armor:2939', 'armor:3601', 'armor:3607', 'armor:3610', 'armor:4035', 'armor:4036',
-    'armor:4037', 'armor:4039', 'armor:4040', 'armor:4041', 'armor:4043', 'armor:4044', 'armor:4045', 'armor:4079', 'armor:4368', 'armor:4381',
-    'armor:7997',
-    # 只对专属角色的治疗（不是自己的元素增幅）；测试武器
-    'armor:3588', 'armor:3614', 'armor:4306', 'armor:4513', 'weapon:1518',
-))
+CARD_ELEM_MISSING = {
+    # 只对专属角色的治疗（不是自己的元素增幅）
+    'armor:3588': (10,), 'armor:3614': (10,), 'armor:4306': (10,), 'armor:4513': (10,),
+    # 测试武器
+    'weapon:1518': (1, 2, 3, 4, 5, 6, 7, 8, 9),
+}
+
+
+def card_full_words(line: str) -> str:
+    """简写换成全称，去掉说「受到的伤害」「无视抗性」的半句"""
+    line = _RE_CARD_BARE.sub('所有元素', _RE_CARD_TAKEN.sub('', line))
+    return _RE_CARD_SHORT.sub(lambda m: _CARD_SHORT[m[1]], line)
 
 
 def card_elem_lines(note: str) -> list:
     """[(整行, {元素号: (最小, 最大百分比)})]，只认常驻的"""
     out = []
-    for line in re.findall(r'<pos=APs text=([^>]*?)\s*size=', note):
-        if _RE_CARD_SKIP.search(line):
+    for raw in re.findall(r'<pos=APs text=([^>]*?)\s*size=', note):
+        if _RE_CARD_SKIP.search(raw):
             continue
+        line = card_full_words(raw)
         rng = _RE_CARD_RANGE.search(line)
         but = {e for m in _RE_CARD_BUT.findall(line) for w in re.findall(_CARD_W, m) for e in CARD_ELEMS[w]}
         want = {}
@@ -6824,8 +6833,25 @@ def card_elem_lines(note: str) -> list:
             for w in re.findall(_CARD_W, words):
                 want.update({e: (int(pct), hi) for e in CARD_ELEMS[w] if e not in but})
         if want:
-            out.append((line, want))
+            out.append((raw, want))
     return out
+
+
+def card_elem_unsaid(note: str, amp: dict) -> list:
+    """反过来查：有这个增幅、卡面哪一行都没写（元素名和这个百分数要在同一行）。符石不查；写了「所有元素」「全伤」的，物理、治疗和
+    11～15 号这些一起算写了（1～9 号逐个写全的也是）；15 号以后不是元素，不查。"""
+    lines = [card_full_words(x) for x in re.findall(r'<pos=APs text=([^>]*?)\s*size=', note)]
+    if any('符石' in x for x in lines):
+        return []
+    said = set()
+    for line in lines:
+        pcts = {int(x) for x in re.findall(r'(\d+)[%％]', line)}
+        words = set(re.findall(_CARD_W, re.sub(r'物理攻击|全属性(?=[+＋*x×])', '', line)))
+        got = {e for w in words for e in CARD_ELEMS[w]}
+        if words & {'所有元素', '全元素', '所有', '全', '全属性', '所有属性'} or got >= set(range(1, 10)):
+            got |= set(amp)
+        said |= {e for e in got if amp.get(e) in pcts or any(int(a) <= amp.get(e, -1) <= int(b) for a, b in _RE_CARD_RANGE.findall(line))}
+    return sorted(e for e in amp if amp[e] and e <= 15 and e not in said)
 
 
 def card_elem_view(sec: str, k: str, raw: dict, table: dict, rework: dict, abyss: dict) -> tuple:
@@ -6857,13 +6883,14 @@ def card_elem_view(sec: str, k: str, raw: dict, table: dict, rework: dict, abyss
 
 
 def card_elem_rules(table: dict, rework: dict = None, abyss: dict = None, db_dir: Path = None) -> list:
-    """T928：卡面上每个常驻的元素百分比都要等于实际增幅，全库武器防具都查；实际没有的登记在 CARD_ELEM_MISSING。"""
+    """T928／T936：卡面上每个常驻的元素百分比都要等于实际增幅，有增幅的卡面也要写；全库武器防具都查。
+    写了、实际没有的按「装备 → 元素」登记在 CARD_ELEM_MISSING，登记过时也报。"""
     abyss = abyss or {}
     gone = {str(x) for x in abyss.get('remove', [])}
     core = TIANQI_GEAR_GD.parent
     slots = _gd_ints(core / 'tianqi_gear.gd', 'ORDER')
     retired = _gd_ints(core / 'tianqi_weapon_rework.gd', 'WEAPONS')
-    bad, seen = [], set()
+    bad, seen = [], {}
     for sec, fn in (('weapons', 'Weapons.json'), ('armors', 'Armors.json')):
         p = (db_dir or DB_DIR) / fn
         if not p.is_file():
@@ -6878,21 +6905,97 @@ def card_elem_rules(table: dict, rework: dict = None, abyss: dict = None, db_dir
             note, amp = card_elem_view(sec, k, raw, table, rework, abyss)
             for line, want in card_elem_lines(note):
                 none = [e for e in want if not amp.get(e)]
+                seen.setdefault(key, set()).update(none)
+                none = [e for e in none if e not in CARD_ELEM_MISSING.get(key, ())]
                 if none:
-                    seen.add(key)
-                    if key not in CARD_ELEM_MISSING:
-                        bad.append('%s「%s」卡面写了元素增幅、实际没有：%s，元素 %s' % (key, raw['name'], line, none))
+                    bad.append('%s「%s」卡面写了元素增幅、实际没有：%s，元素 %s' % (key, raw['name'], line, none))
                 diff = {e: amp[e] for e in want if amp.get(e) and not want[e][0] <= amp[e] <= want[e][1]}
                 if diff:
                     bad.append('%s「%s」卡面和实际对不上：%s，实际 %s' % (key, raw['name'], line, diff))
-    for key in sorted(CARD_ELEM_MISSING - seen):
-        bad.append('%s 已经不是「卡面写了、实际没有」，从 CARD_ELEM_MISSING 里删掉' % key)
+            unsaid = card_elem_unsaid(note, amp)
+            if unsaid:
+                bad.append('%s「%s」有元素增幅、卡面没写：%s' % (key, raw['name'], {e: amp[e] for e in unsaid}))
+    for key, elems in sorted(CARD_ELEM_MISSING.items()):
+        for e in sorted(set(elems) - seen.get(key, set())):
+            bad.append('%s 元素 %d 已经不是「卡面写了、实际没有」，从 CARD_ELEM_MISSING 里删掉' % (key, e))
     return bad
 
 
 def check_gear_elem_amp(_args) -> bool:
     return _run_table('gear_elem_amp.json', lambda t: gear_elem_amp_rules(t, _load_opt('skill_rework.json'), _load_opt('gear_table.json'))
                       + card_elem_rules(t, _load_opt('skill_rework.json'), _load_opt('abyss_gear.json')))
+
+
+# ---- 表外号登记（T936；T912 和 T928 都登记过状态 10882）----
+# 只写在脚本常量里、表里没有登记的号段：表里的新号不许落进来。加新号段要在这里补一行
+OFF_TABLE_CODE = {
+    'states': ((10940, 10951, '元素效果 tianqi_element_effects.gd'), (10961, 10961, '破印冻伤 tianqi_breaker_weapons.gd'),
+               (11501, 11539, '芙空、咩咩子 tianqi_fukong*.gd'), (11600, 11629, '咩咩子 tianqi_miemiezi.gd')),
+    'skills': ((10634, 10658, '五条悟 gojo.gd'), (11501, 11573, '芙空、咩咩子 tianqi_fukong*.gd')),
+    'items': ((3301, 3310, '宝珠水、风 tianqi_orbs.gd'),),
+    'armors': ((8001, 8001, '五条悟眼罩 gojo.gd'), (8010, 8012, '冠军戒指 fest_ring.gd')),
+}
+# 原表长（表外号从这里起）
+OFF_TABLE_FROM = {'states': 2792, 'skills': 10634, 'items': 3064, 'armors': 8001}
+
+
+def json_dup_keys(text: str) -> list:
+    """JSON 里同一个对象写了两遍的键（json.loads 会悄悄留后一个）"""
+    dup = []
+
+    def hook(pairs):
+        seen = set()
+        for k, _v in pairs:
+            if k in seen:
+                dup.append(k)
+            seen.add(k)
+        return dict(pairs)
+
+    json.loads(text, object_pairs_hook=hook)
+    return dup
+
+
+def off_table_ids(tabs: dict) -> list:
+    """表里登记的表外号：[(种类, 号, 在哪登记)]"""
+    out = []
+    rework = tabs.get('skill_rework.json') or {}
+    for kind in ('states', 'skills'):
+        out += [(kind, int(k), 'skill_rework.new_%s' % kind) for k in rework.get('new_' + kind, {})]
+    books = (tabs.get('elements_table.json') or {}).get('conversion_books', {})
+    for part in ('shop_pair', 'higher'):
+        for r in books.get(part, []):
+            out += [('items', r['item'], 'elements_table.' + part), ('skills', r['skill'], 'elements_table.' + part)]
+    for k, r in (tabs.get('secret_books.json') or {}).get('skills', {}).items():
+        out.append(('skills', int(k), 'secret_books.skills'))
+        if _is_int(r.get('item')):
+            out.append(('items', r['item'], 'secret_books.skills.item'))
+    for fname, key in (('jinran.json', 'material_item'), ('breaker_weapons.json', 'iron_item')):
+        if _is_int((tabs.get(fname) or {}).get(key)):
+            out.append(('items', tabs[fname][key], '%s.%s' % (fname[:-5], key)))
+    for r in ((tabs.get('gear_table.json') or {}).get('element_fabaos') or {}).get('items', []):
+        out.append(('armors', r['id'], 'gear_table.element_fabaos'))
+    return [x for x in out if x[1] >= OFF_TABLE_FROM[x[0]]]
+
+
+def off_table_rules(texts: dict) -> list:
+    """texts：{文件名: 原文}。同一个号登记两次、落进脚本占着的号段都报"""
+    bad = []
+    for fname, text in sorted(texts.items()):
+        dup = json_dup_keys(text)
+        if dup:
+            bad.append('%s 同一个键写了两遍：%s' % (fname, sorted(set(dup))))
+    who = {}
+    for kind, i, where in off_table_ids({k: json.loads(v) for k, v in texts.items()}):
+        who.setdefault((kind, i), []).append(where)
+    for (kind, i), at in sorted(who.items()):
+        at = at + [name for lo, hi, name in OFF_TABLE_CODE[kind] if lo <= i <= hi]
+        if len(at) > 1:
+            bad.append('%s 表外号 %d 重复登记：%s' % (kind, i, '、'.join(at)))
+    return bad
+
+
+def check_off_table(_args) -> bool:
+    return _report('表外号', '登记', off_table_rules({f.name: f.read_text(encoding='utf-8') for f in DATA_DIR.glob('*.json')}))
 
 
 # ---- 原版套装模板 suit_template.json（养成线二期 2B，T515／T529；XTianqiSuits 读）----
@@ -8393,6 +8496,7 @@ CHECKS = [
     ('secret_books', check_secret_books),
     ('general_books', check_general_books),
     ('gear_elem_amp', check_gear_elem_amp),
+    ('off_table', check_off_table),
     ('suit_template', check_suit_template),
     ('suit_single_fixed', check_suit_single_fixed),
     ('runewords', check_runewords),

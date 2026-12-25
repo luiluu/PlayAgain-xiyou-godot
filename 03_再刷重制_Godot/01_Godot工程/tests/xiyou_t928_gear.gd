@@ -52,6 +52,20 @@ const ELEM := {"weapon:679": [3], "weapon:724": [2, 6], "weapon:968": [6, 10], "
 	"armor:1620": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1621": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1622": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1851": [2, 3, 4, 5, 6, 7, 8, 9],
 	"armor:496": [6], "armor:843": [6], "armor:996": [8], "armor:1538": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:3936": [1, 2, 3, 4, 5, 6, 7, 8, 9],
 	"armor:4025": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2611": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2976": [1], "armor:2978": [1]}
+## T936：卡面写着、原来没能力的件，补完的 [元素, 百分比]（卡面也写这个数）；光明独角兽是坐骑，直接写在标签上
+const T936_ADD := {"armor:328": [[3], 1], "armor:634": [[4], 2], "armor:642": [[8], 2], "armor:985": [[1], 1], "armor:1086": [[4], 2], "armor:1096": [[3], 2],
+	"armor:1562": [[1], 1], "armor:1743": [[1], 2], "armor:1764": [[2, 3, 4, 5, 6, 7, 8, 9], 2], "armor:1845": [[1], 2], "armor:1846": [[1], 2], "armor:1854": [[3], 2],
+	"armor:2318": [[7], 2], "armor:2564": [[3], 2], "armor:2595": [[1], 1], "armor:2939": [[8, 10], 2], "armor:3601": [[5], 1],
+	"armor:3607": [[1, 2, 3, 4, 5, 6, 7, 8, 9], 1], "armor:4079": [[1], 3], "armor:7997": [[8], 2],
+	"weapon:1077": [[1], 15], "weapon:1146": [[1], 5], "weapon:1154": [[1], 10], "weapon:1155": [[1], 10], "weapon:1392": [[1], 15], "weapon:1510": [[4], 8],
+	"weapon:1504": [[3], 5], "weapon:1507": [[1], 5], "weapon:1521": [[1], 15], "weapon:1523": [[9], 10]}
+## 启封没投放、删掉那句的 → 卡面剩下的特效行里不许再有的字
+const T936_CUT := ["armor:122", "armor:127", "armor:632", "armor:833", "armor:3610", "armor:4035", "armor:4036", "armor:4037", "armor:4039", "armor:4040", "armor:4041",
+	"armor:4043", "armor:4044", "armor:4045", "armor:4368", "armor:4381"]
+## 有能力、原来没写字的 → 补上的那行
+const T936_SAY := {"armor:261": "\\c[1]特效：寒冰伤害 +1%", "armor:489": "\\c[1]特效：神圣伤害 +1%", "armor:498": "\\c[1]特效：雷电伤害 +1%", "armor:1668": "\\c[1]特效：所有元素伤害 +1%",
+	"armor:1736": "\\c[1]特效：大地伤害 +2%", "armor:3650": "\\c[1]特效：大地伤害 +2%", "weapon:1563": "\\c[1]特效：物理伤害 +20%", "armor:4014": "\\c[1]特效:全伤+2%，终伤+15%，40-45技能伤+15%",
+	"armor:4325": "\\c[1]特效:物理、奥术伤+3%"}
 const NAMES := {"所有元素": 2, "所有": 2, "全": 2, "治疗": 10, "物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
 
 
@@ -83,6 +97,7 @@ func _run() -> void:
 	_suits(s)
 	_quality()
 	_elements()
+	_t936(s)
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -383,6 +398,43 @@ func _elements() -> void:
 						if roundi(float(amp[e]) * 100.0) != int(m.get_string(2)):
 							bad.append([k, l, amp[e]])
 	check("elem.card_percent", bad.is_empty() and n > 500, [n, bad])
+
+
+static func amp_of(it: Dictionary) -> Dictionary:
+	var amp: Dictionary = XHelpCard.gear_note_views(it).get("yep", {}).get("elementAmplify", {})
+	var out := {}
+	for e in amp:
+		if absf(float(amp[e])) > 1e-9:
+			out[int(e)] = roundi(float(amp[e]) * 100.0)
+	return out
+
+
+func _t936(s: XState) -> void:
+	var a: XActor = s.actor(int(s.party[0]))
+	for k in T936_ADD:
+		var want := {}
+		for e in T936_ADD[k][0]:
+			want[e] = T936_ADD[k][1]
+		var got := amp_of(gear(k))
+		check("t936.amp.%s" % k, got.size() == want.size() and want.keys().all(func(e): return got.get(e) == want[e]), [got, want])
+		check("t936.card.%s" % k, lines(k).any(func(l): return l.contains("+%d%%" % T936_ADD[k][1]) and l.contains("伤")), lines(k))
+		check("t936.no_flat.%s" % k, (gear(k).get("yep", {}).get("elementAmplifyN", {}) as Dictionary).is_empty(), gear(k).get("yep"))
+		# 真穿上，人身上这一系的增幅就多这么多
+		wear(a, [])
+		var was := {}
+		for e in want:
+			was[e] = XDamage.own_bonus(a, e)
+		wear(a, [k])
+		for e in want:
+			check("t936.worn.%s.%d" % [k, e], absf(XDamage.own_bonus(a, e) - was[e] - want[e] / 100.0) < 1e-6, [was[e], XDamage.own_bonus(a, e)])
+	var pat := RegEx.create_from_string("(物理|火焰|寒冰|大地|雷电|黑暗|神圣|元素|全|火)(?:伤害|伤)+[+＋]")
+	for k in T936_CUT:
+		check("t936.cut.%s" % k, amp_of(gear(k)).is_empty() and lines(k).size() >= 1 and not lines(k).any(func(l): return pat.search(l) != null) and not lines(k).any(func(l): return l.strip_edges() in ["", "\\c[1]", "\\c[1]特效:"]), lines(k))
+	for k in T936_SAY:
+		check("t936.say.%s" % k, lines(k).count(T936_SAY[k]) == 1, lines(k))
+	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 28, [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
+	# 流光和星煌各用各的号
+	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域·星煌", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
 
 
 func _xiyou() -> void:
