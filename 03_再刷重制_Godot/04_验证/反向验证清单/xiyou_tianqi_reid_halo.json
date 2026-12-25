@@ -1,0 +1,145 @@
+{
+ "tests": [
+  "xiyou_tianqi_reid_halo"
+ ],
+ "items": [
+  {
+   "name": "只认 183",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "a is XActor and int(a.actor_id) == XTianqiReid.ACTOR and ENABLED and XTianqiReid.own(a) and not views().is_empty()",
+   "replace": "a is XActor and not views().is_empty()"
+  },
+  {
+   "name": "压在身体下面",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\t\tn.move_child(h, 0)  # 压在影子、身体下面",
+   "replace": "\t\tpass"
+  },
+  {
+   "name": "跟身体同倍数",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "k = SCALE * host.body_scale",
+   "replace": "k = SCALE"
+  },
+  {
+   "name": "跟着浮起",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "at = host.sprite.position",
+   "replace": "at = Vector2.ZERO"
+  },
+  {
+   "name": "走过的微亮",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "(WALKED if walked.has(i) else 0.0)",
+   "replace": "0.0"
+  },
+  {
+   "name": "指针慢慢转",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_turn = 1.0 if first else 0.0",
+   "replace": "_turn = 1.0"
+  },
+  {
+   "name": "读演出快照",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\t\t\t\t_snap = v.reid",
+   "replace": "\t\t\t\tpass"
+  },
+  {
+   "name": "读数带轮盘",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiReid.view_into(v, b)",
+   "replace": "\tpass  #"
+  },
+  {
+   "name": "走满闪一次",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\t\t\tXTianqiReidHalo.note(sprites.get(l.user), l)",
+   "replace": "\t\t\t\tpass  #"
+  },
+  {
+   "name": "闪完才转",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "if not flashing and int(w.next) != target",
+   "replace": "if int(w.next) != target"
+  },
+  {
+   "name": "倒下隐去",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\treturn not dead\n",
+   "replace": "\treturn true\n"
+  },
+  {
+   "name": "先看演出读数再判倒下",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "host.view.dead if not host.view.is_empty() else actor.is_dead()",
+   "replace": "actor.is_dead()"
+  },
+  {
+   "name": "藏人一起藏",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "and (on_map or host.sprite.visible)",
+   "replace": ""
+  },
+  {
+   "name": "关特效省掉",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "var want := XGraphics.fx_on()",
+   "replace": "var want := true"
+  },
+  {
+   "name": "镜像时字翻回来",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_flip = host.mirrored",
+   "replace": "_flip = false"
+  },
+  {
+   "name": "背面在人前",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "show_behind_parent = on_map and not bool(views()[key].front)",
+   "replace": "show_behind_parent = on_map"
+  },
+  {
+   "name": "四向换图",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "DIR_KEYS.get(host.direction, \"front\")",
+   "replace": "\"front\""
+  },
+  {
+   "name": "地图脚底",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "0 if host.is_object() else 6",
+   "replace": "0"
+  },
+  {
+   "name": "地图透明隐去",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "return not host.transparent and",
+   "replace": "return"
+  },
+  {
+   "name": "离队摘下",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "if h != null and (not want or h.actor != a):",
+   "replace": "if false:"
+  },
+  {
+   "name": "地图挂上",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/map_scene.gd",
+   "find": "\t\tXTianqiReidHalo.update_map(c)",
+   "replace": "\t\tpass  #"
+  },
+  {
+   "name": "图标分流",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/xui.gd",
+   "find": "if XTianqiReidHalo.is_icon(index):",
+   "replace": "if false:"
+  },
+  {
+   "name": "状态图标号",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd",
+   "find": "\t\tr.iconIndex = int(sp.icon)",
+   "replace": "\t\tpass"
+  }
+ ]
+}

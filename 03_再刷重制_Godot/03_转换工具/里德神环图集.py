@@ -20,7 +20,7 @@ OUT = Path(__file__).resolve().parent.parent / '01_Godot工程/content/tianqi/re
 REALMS = ['ren', 'chu', 'gui', 'xiu', 'di', 'tian']  # 同 XTianqiReid 的 0～5
 WIDTH = 1024
 # 轮回·一～三也用「天」，和当前道是天道时那枚一模一样，右下角加层数角标区分
-DIGITS = {1: ('.##..', '###..', '.##..', '.##..', '.##..', '.##..', '####.'),
+DIGITS = {1: ('..##.', '.###.', '..##.', '..##.', '..##.', '..##.', '.####'),
           2: ('####.', '...##', '...##', '.###.', '##...', '##...', '#####'),
           3: ('####.', '...##', '...##', '.###.', '...##', '...##', '####.')}
 GAP = 2
@@ -70,7 +70,7 @@ def build(src):
 
 def layer_icon(src, n):
     img = Image.open(src / 'icons/icon_realm_tian.png').convert('RGBA')
-    x0, y0, w, h = 19, 17, 13, 15
+    x0, y0, w, h = 17, 13, 15, 19
     for y in range(h):
         for x in range(w):
             if (x in (0, w - 1)) and (y in (0, h - 1)):
@@ -80,7 +80,8 @@ def layer_icon(src, n):
     for y, row in enumerate(DIGITS[n]):
         for x, c in enumerate(row):
             if c == '#':
-                img.putpixel((x0 + 4 + x, y0 + 4 + y), (40, 20, 0, 255))
+                for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):  # 放大 2 倍：状态栏里图标只画约 18 像素
+                    img.putpixel((x0 + 3 + x * 2 + dx, y0 + 2 + y * 2 + dy), (40, 20, 0, 255))
     return img
 
 

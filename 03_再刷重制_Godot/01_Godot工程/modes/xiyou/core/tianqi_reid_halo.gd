@@ -17,7 +17,7 @@ const ICONS := ["realm_ren", "realm_chu", "realm_gui", "realm_xiu", "realm_di", 
 const REALMS := ["ren", "chu", "gui", "xiu", "di", "tian"]  # 同 XTianqiReid 的 0～5
 const DIR_KEYS := {2: "front", 4: "left", 6: "right", 8: "back"}
 const SCALE := 0.5
-const WALKED := 0.45  # 本轮走过的道：亮珠叠多浓
+const WALKED := 0.55  # 本轮走过的道：亮珠叠多浓
 const TURN_SEC := 0.28  # 指针转一格
 const LIGHT_SPEED := 5.0  # 珠子每秒亮暗多少
 const FLASH_SEC := 0.7
@@ -189,7 +189,7 @@ func _shown() -> bool:
 	if on_map:
 		return not host.transparent and host.opacity > 0 and not host._anim_hidden and host.tile_id <= 0
 	var dead: bool = host.view.dead if not host.view.is_empty() else actor.is_dead()
-	return not dead and host.sprite.visible
+	return not dead
 
 
 func _process(delta: float) -> void:
@@ -199,12 +199,11 @@ func _process(delta: float) -> void:
 func _sync(delta: float) -> void:
 	_place()
 	var show := _shown()
-	var cut: bool = on_map or not host.sprite.visible  # 地图透明、演出藏人：当场跟着；倒下、站起：淡出淡入
-	if _fade < 0.0 or cut:
+	if _fade < 0.0 or on_map:  # 地图透明当场跟着；战斗里倒下、站起淡出淡入
 		_fade = 1.0 if show else 0.0
 	else:
 		_fade = move_toward(_fade, 1.0 if show else 0.0, delta / FADE_SEC)
-	visible = _fade > 0.0
+	visible = _fade > 0.0 and (on_map or host.sprite.visible)  # 演出藏人、闪烁当场跟着
 	modulate.a = _fade * (host.opacity / 255.0 if on_map else minf(1.0, host.sprite.modulate.a))
 	if not show:
 		flash_left = 0.0
