@@ -303,7 +303,7 @@ static func card_data(rec: Dictionary) -> Dictionary:
 	if not fx.is_empty():
 		lines.append({"left": "效果", "right_text": "、".join(fx)})
 	var occ := int(rec.get("occasion", 0))
-	if occ >= 0 and occ < OCCASION_TEXT.size() and int(rec.get("itypeId", 1)) != 2:
+	if occ >= 0 and occ < OCCASION_TEXT.size() and int(rec.get("itypeId", 1)) != 2 and not (occ == 3 and XTianqi.active(s)):  # T919 复核：启封的材料卡不写「不能使用」
 		lines.append({"left": "用法", "right_text": OCCASION_TEXT[occ]})
 	if not lines.is_empty():
 		d.sections.append({"title": "", "rows": lines.map(func(l): return {"text": "%s　%s" % [l.left, l.right_text], "color": XUiSkin.TEXT})})

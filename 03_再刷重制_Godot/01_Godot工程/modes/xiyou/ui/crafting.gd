@@ -546,6 +546,9 @@ func ok() -> void:
 				mode = "pick"
 				_refresh()
 				return
+			var once := XTianqiFukongParts.craft_hint(XState.current, r)
+			if once != "" and skin == null:  # T919：旧页没有提示行，进确认时弹一句；新页写在右牌上
+				XToast.show_text(once, true)
 			_enter_confirm()
 		"pick":
 			var src := forge_shown()

@@ -242,6 +242,12 @@ func _paint_status(c: XMVCanvas) -> void:
 	c.text("当前值", cols[2], y, cw)
 	y += LH * 4
 	var r = XAdvance.row(s, a.actor_id)
+	if XTianqiFukongForge.guides(s, a):  # T920 芙空不在这里进阶，指去铁匠
+		c.text(XTianqiFukongForge.guide_text(s), 0, y, cw * 2)
+		var lack := XTianqiFukongForge.guide_lack(s, a)
+		if not lack.is_empty():
+			c.text(T_LACK + "、".join(lack), 0, y + LH, cw * 2)
+		return
 	if r == null:
 		c.text("已达最大进阶次数", 0, y, cw)
 		return
@@ -687,7 +693,9 @@ func _skin_sync() -> void:
 	var rows := []
 	for m: XActor in members:
 		var r = XAdvance.row(s, m.actor_id)
-		if r == null:
+		if XTianqiFukongForge.guides(s, m):
+			rows.append(XSkinRosterPage.roster_row(m, XTianqiFukongForge.roster_tag(s), XUiSkin.GOLD_LIGHT))
+		elif r == null:
 			rows.append(XSkinRosterPage.roster_row(m, T_TOP, XUiSkin.TEXT_3))
 		else:
 			rows.append(XSkinRosterPage.roster_row(m, "进阶 %d / %d" % [XAdvance.rank(s, m.actor_id), XAdvance.max_text(s, m.actor_id)], XUiSkin.GOLD_LIGHT))
@@ -812,6 +820,18 @@ func skin_card() -> Dictionary:
 	var cls := str(XDB.rec("Classes", a.class_id).get("name", ""))
 	var d := {"title": a.display_name(), "subtitle": "Lv %s%s" % [XMenu._group(a.level), " · " + cls if cls != "" else ""], "sections": [], "buttons": []}
 	var r = XAdvance.row(s, a.actor_id)
+	if XTianqiFukongForge.guides(s, a):
+		var gl := XTianqiFukongForge.guide_lines(s, a).map(func(g): return {"left": ("✓ " if g.ok else ("　 " if g.get("spare", false) else "✗ ")) + str(g.text), "right": str(g.right),
+			"color": XUiSkin.UP if g.ok else (XUiSkin.TEXT_3 if g.get("spare", false) else XUiSkin.DOWN), "right_color": XUiSkin.GOLD_LIGHT if g.ok else XUiSkin.TEXT_3})
+		if not gl.is_empty():
+			d.sections.append({"title": T_REQ, "lines": gl})
+		var gr := [{"text": XTianqiFukongForge.guide_text(s), "color": XUiSkin.TEXT}]
+		var gk := XTianqiFukongForge.guide_lack(s, a)
+		if not gk.is_empty():
+			gr.append({"text": T_LACK + "、".join(gk), "color": XUiSkin.DOWN})
+		d.sections.append({"title": "", "rows": gr})
+		d.buttons = [{"text": "进阶", "primary": true, "disabled": true}]
+		return d
 	if r == null:
 		d.sections = [{"title": "", "rows": [{"text": "已达最大进阶次数", "color": XUiSkin.TEXT_2}]}]
 		d.buttons = [{"text": "进阶", "primary": true, "disabled": true}]
@@ -885,8 +905,9 @@ func skin_center_data() -> Dictionary:
 	var params := []
 	for k in 8:
 		params.append(roundi(a.param(k)))
+	var routed := XTianqiFukongForge.guides(s, a)  # T920 芙空只有铁匠升阶这一阶
 	return {"name": a.display_name(), "level": a.level, "class": str(XDB.rec("Classes", a.class_id).get("name", "")), "battler": str(a.data().get("battlerName", "")),
-		"rank": XAdvance.rank(s, a.actor_id), "max": XAdvance.max_text(s, a.actor_id), "params": params, "learn": (r.learn as Array).map(func(x): return int(x)) if r != null else null}
+		"rank": (1 if XTianqiFukong.route_of(s) != "base" else 0) if routed else XAdvance.rank(s, a.actor_id), "max": 1 if routed else XAdvance.max_text(s, a.actor_id), "params": params, "learn": (r.learn as Array).map(func(x): return int(x)) if r != null else null}
 
 
 ## 中块：法阵上的侧视战斗图（旧状态窗同一张图、0,1,2,1 每 12 帧）、名字、Lv、职业、进阶次数、八项能力、进阶后学会

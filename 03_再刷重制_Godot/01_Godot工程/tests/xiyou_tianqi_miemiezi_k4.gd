@@ -75,6 +75,7 @@ func _sk(id: int) -> Dictionary:
 
 func _run() -> void:
 	XMessageBox.auto = true
+	XTianqiFukongRelic.ENABLED = false  # T918：本场量技能本身，不戴专属法宝（法宝联动在 xiyou_tianqi_fukong_relic）
 	XTianqiFukong.ENABLED = true
 	XTianqiMiemiezi.ENABLED = true
 	XTianqiFukong.clear_cache()
@@ -90,6 +91,7 @@ func _run() -> void:
 	_test_r1_fixes()
 
 	XTianqiPlaceholders.unlock_override = {}
+	XTianqiFukongRelic.ENABLED = true
 	XTianqiFukong.ENABLED = true
 	XTianqiMiemiezi.ENABLED = true
 	XState.current = null

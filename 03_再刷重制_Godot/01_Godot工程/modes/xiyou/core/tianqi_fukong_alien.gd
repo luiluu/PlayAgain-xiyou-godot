@@ -807,6 +807,7 @@ static func finish(logic, u, skill) -> Array:
 						logs.append_array(_derived_hit(logic, u, SK_SPIN_SLASH, main, COEF_SPIN_SLASH, "spin_slash", "module.fukong.spin_slash"))
 			PULSE_SWEEP:
 				var detonated := 0
+				var blown := []
 				for e in logic.alive(logic.enemies).duplicate():
 					if not u.is_alive():
 						break
@@ -814,6 +815,8 @@ static func finish(logic, u, skill) -> Array:
 					if n > 0:
 						logs.append_array(_detonate(logic, u, e, n))
 						detonated += n
+						blown.append([e, n])
+				logs.append_array(XTianqiFukongRelic.after_detonate(logic, u, blown))  # T918 天赫龙核·黑脉
 				if detonated >= SWEEP_EXTRA_MIN and u.is_alive():
 					XTianqiFukong.queue_extra(logic, u, "fukong.sweep")
 			SYMBIOSIS:

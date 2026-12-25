@@ -3057,6 +3057,10 @@ JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
 # T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
 JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180),
                        8002: (PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_reid.gd', 'FABAO_NOTE', 183)}
+# T918：芙空天赫龙核三形态、咩咩子万龙头骨（同一组每级成长）
+_FUKONG_RELIC = PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_fukong_relic.gd'
+JINRAN_CODE_ARMORS.update({8121: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8122: (_FUKONG_RELIC, 'FABAO_NOTE', 181),
+                           8123: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8124: (_FUKONG_RELIC, 'FABAO_NOTE', 182)})
 PER_LEVEL_KEY = re.compile(r'^(mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+(\.\d+)? per Level$')
 
 

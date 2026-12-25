@@ -112,12 +112,14 @@ func _run() -> void:
 	XTianqiPlaceholders.unlock_override = {XTianqiReid.ACTOR: true}  # T915：轮回者·里德开放时也在名册里
 	J.ENABLED = true
 
-	# ---- 6 本命表＝现开放名册 ----
+	# ---- 6 本命表＝现开放名册＋还没开放、已配好专属法宝的 181 芙空、182 咩咩子（T918） ----
 	var roster := _roster()
 	var table: Dictionary = J.data().get("benming", {})
 	var tk := table.keys().map(func(k): return int(k))
 	tk.sort()
-	_check("6_table_is_roster", roster.size() == 155 and tk == roster, [roster.size(), tk.size(), roster.filter(func(x): return not tk.has(x)), tk.filter(func(x): return not roster.has(x))])
+	var want_tk := roster + [181, 182]
+	want_tk.sort()
+	_check("6_table_is_roster", roster.size() == 155 and tk == want_tk, [roster.size(), tk.size(), want_tk.filter(func(x): return not tk.has(x)), tk.filter(func(x): return not want_tk.has(x))])
 
 	# ---- 5 逐人对齐：每人一个新档单独入队，断言合同（自选的五人断言「等玩家选」且没生成） ----
 	var bad := []
