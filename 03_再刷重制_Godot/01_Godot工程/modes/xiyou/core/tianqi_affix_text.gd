@@ -186,6 +186,61 @@ static func detail(key: String, tier: int, grade: String, extra := {}) -> String
 	return "\n".join(PackedStringArray(lines))
 
 
+const _DETAIL_RULE_KEYS := ["final_damage", "first_strike", "last_stand", "headhunter", "skill_level", "recast", "combo", "reaction"]
+
+
+## 装备 Y 展开「完整说明」时追加的词条规则行（承接短行略去的相加/生效条件，T892 D514）
+static func detail_rule_rows(obj: Dictionary) -> Array:
+	if not XTianqi.active(XState.current) or obj.is_empty():
+		return []
+	var list = obj.get("tianqi_affixes", null)
+	if not (list is Array) or (list as Array).is_empty():
+		return []
+	var out := []
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		var k := str(a.get("key", ""))
+		if not (k in _DETAIL_RULE_KEYS):
+			continue
+		var t := int(a.get("tier", 1))
+		var g := str(a.get("grade", "normal"))
+		var extra: Dictionary = a.get("extra", {}) if a.get("extra") is Dictionary else {}
+		var f := _fills(k, t, g, extra)
+		if f.is_empty():
+			continue
+		var dt := _fill(str(entry(k).get("detail", "")), f)
+		if dt != "":
+			var el_txt := entry_line(a, t, false)
+			var body_txt := body(k, t, g, extra)
+			var tail := _rule_tail(body_txt, dt)
+			out.append("· %s（%s）" % [el_txt, tail] if tail != "" else "· %s" % el_txt)
+	return out
+
+
+## 去掉 detail 开头与短行重复的前缀，避免 Y 展开出现「伤害 +15%：伤害 +15%，与……相加」（P3-4）
+static func _rule_tail(short_body: String, dt: String) -> String:
+	var s := dt.strip_edges().trim_suffix("。")
+	if short_body != "" and s.begins_with(short_body):
+		s = s.substr(short_body.length()).strip_edges()
+		for sep in ["，", "：", "；", ":"]:
+			if s.begins_with(sep):
+				s = s.substr(sep.length()).strip_edges()
+				break
+		return s
+	# 首击（first_strike）短行写「每回合第一次造成伤害的技能伤害 +X%」，detail 写「每回合自身首个伤害技能，伤害 +X%（同类相加）」
+	if s.begins_with("每回合自身首个伤害技能，"):
+		var p := s.find("（")
+		if p >= 0 and s.ends_with("）"):
+			return s.substr(p + 1, s.length() - p - 2)
+		return s
+	# 再释放（recast）短行已写「技能放完后 X% 概率再次释放」，detail 开头重述了同一句
+	var idx := s.find("免费再放")
+	if idx > 0:
+		return s.substr(idx)
+	return s
+
+
 # ---- T827（D460）：天衣随机词条展示辅助（只读；发行空壳自动返回安全默认值） ----
 
 static func tier_name(tier: int) -> String:

@@ -17,7 +17,7 @@ const PAD_X := 7.0
 const GAP := 6.0
 const EMPTY_FS := 19
 ## 用旧金的小标（开头认：「出战 1」「出战 2」都算）
-const GOLD_TAGS := ["新", "穿着", "出战", "领队"]
+const GOLD_TAGS := ["新", "已装备", "穿着", "出战", "领队"]
 
 
 static func color_for(text: String) -> Color:

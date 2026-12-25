@@ -36,6 +36,195 @@ def run(fn, *a):
     return ok, buf.getvalue()
 
 
+class AbyssGearRules(unittest.TestCase):
+    """T928：深渊货架不得为空、不得有没人能穿的（反向：改坏一处要报）。"""
+
+    def bad(self, change):
+        t = chk._read_table('abyss_gear.json')
+        change(t)
+        return ' '.join(chk.abyss_gear_rules(t))
+
+    def setUp(self):
+        if not (chk.DB_DIR / 'CodexMerchants.json').is_file():
+            self.skipTest('没有生成数据')
+
+    def test_real(self):
+        self.assertEqual(self.bad(lambda t: None), '')
+
+    def test_gear_rows(self):
+        """T928 第 8、12 条：改的件和字段都得真有；特效条件写的件要登记过"""
+        self.assertNotEqual(self.bad(lambda t: t['armors'].__setitem__('999999', {'quality': 8})), '')
+        self.assertNotEqual(self.bad(lambda t: t['armors']['3774'].__setitem__('quality', 99)), '')
+        self.assertNotEqual(self.bad(lambda t: t['weapons']['1108'].__setitem__('note_sub', [['没有这句', 'x']])), '')
+        books = chk._read_table('general_books.json')
+        self.assertEqual(chk.need_gear_rules(books), [])
+        books['skills']['793']['damage']['conds'][0]['need'] = 'weapon:999999'
+        self.assertIn('weapon:999999', ' '.join(chk.need_gear_rules(books)))
+
+    def test_empty_shelf(self):
+        self.assertIn('深渊货架不为空：图 160', self.bad(lambda t: t['shelves'].__setitem__('160', [])))
+
+    def test_dead_on_shelf(self):
+        self.assertIn('深渊货架没有没人能穿的：图 160', self.bad(lambda t: t['shelves']['160'].append('armor:1015')))
+        self.assertIn('深渊货架没有没人能穿的：图 160', self.bad(lambda t: t['shelves']['160'].append('weapon:1526')))
+        self.assertIn('深渊货架没有没人能穿的：图 37', self.bad(lambda t: t['remove'].remove('armor:1015')))
+
+    def test_drops(self):
+        self.assertIn('深渊怪掉落没有没人能穿的：149', self.bad(lambda t: t['drops'].pop('149')))
+        self.assertIn('深渊怪原来掉装备的现在也掉：665', self.bad(lambda t: t['drops']['665']['swap'].__setitem__('armor:3783', '')))
+
+
+class CardElemRules(unittest.TestCase):
+    """T928 复核 P2-1：卡面写的元素百分比要等于实际（反向：漏写、写错、只写一半、登记过时都要报）。"""
+
+    def setUp(self):
+        if not (chk.DB_DIR / 'Armors.json').is_file():
+            self.skipTest('没有生成数据')
+        self.t, self.r, self.a = (chk._read_table(n) for n in ('gear_elem_amp.json', 'skill_rework.json', 'abyss_gear.json'))
+
+    def bad(self):
+        return ' '.join(chk.card_elem_rules(self.t, self.r, self.a))
+
+    def test_real(self):
+        self.assertEqual(self.bad(), '')
+
+    def test_missing_final_text(self):
+        """原来漏的那种：最终数值有、卡面没换"""
+        self.t['armors']['157']['final'].pop('subs')
+        self.assertIn('armor:157「仙灵饰品」卡面和实际对不上', self.bad())
+
+    def test_heal_and_all(self):
+        self.t['armors']['1196']['final']['amp']['10'] = 3
+        self.t['armors']['3936']['final']['amp'].pop('1')
+        self.a['armors'].pop('3936')
+        out = self.bad()
+        self.assertIn('armor:1196「圣疗挂坠」卡面和实际对不上', out)
+        self.assertIn('armor:3936「古代遗迹护手」卡面写了元素增幅、实际没有', out)
+
+    def test_wrong_element(self):
+        self.a['armors'].pop('996')
+        self.t['armors']['996']['final']['amp'] = {'3': 2}
+        self.assertIn('armor:996「敲鱼短棍」卡面写了元素增幅、实际没有', self.bad())
+
+    def test_stale_register(self):
+        self.r['gear']['armor:3588'].setdefault('note_add', '')
+        self.r['gear']['armor:3588']['note_add'] += '\n<passiveELUP10:5%>'
+        self.assertIn('armor:3588 元素 10 已经不是', self.bad())
+
+    def test_register_only_shrinks(self):
+        """登记的底册：只剩专属治疗和测试武器。要加新的，先去补能力或改卡面"""
+        base = {'armor:3588': (10,), 'armor:3614': (10,), 'armor:4306': (10,), 'armor:4513': (10,), 'weapon:1518': tuple(range(1, 10))}
+        for k, v in chk.CARD_ELEM_MISSING.items():
+            self.assertLessEqual(set(v), set(base.get(k, ())), k)
+
+    def test_register_by_element(self):
+        """登记了治疗的件，别的元素照查（原来整件跳过）"""
+        self.r['gear']['armor:3588']['note_add'] = '\n<pos=APs text=神圣伤害+9% size=18>'
+        self.assertIn('armor:3588「仁德」卡面写了元素增幅、实际没有：神圣伤害+9%，元素 [8]', self.bad())
+
+    def test_t936_pieces(self):
+        """补能力的件拿掉能力要报、删文字的件拿掉删除也要报"""
+        for sec, k in (('armors', '328'), ('armors', '4079'), ('weapons', '1510'), ('weapons', '1523')):
+            self.t[sec].pop(k)
+            self.a[sec].pop(k)
+        for k in ('127', '632', '4045', '4368', '122'):
+            self.a['armors'].pop(k)
+        self.t['armors']['2939']['final']['amp'].pop('8')
+        self.t['armors']['2939']['amp'].pop('8')
+        self.a['armors']['2939']['note_sub'] = [['<Element Amplify 8: \\+60%>', '']]
+        out = self.bad()
+        for k in ('armor:328', 'armor:4079', 'weapon:1510', 'weapon:1523', 'armor:127', 'armor:632', 'armor:4045', 'armor:4368', 'armor:122', 'armor:2939'):
+            self.assertIn(k + '「', out)
+
+    def test_unsaid(self):
+        """有能力没写字的也报"""
+        self.a['weapons'].pop('1563')
+        self.a['armors']['1668'].pop('note_add')
+        out = self.bad()
+        self.assertIn('weapon:1563「负能大斧」有元素增幅、卡面没写：{1: 20}', out)
+        self.assertIn('armor:1668「冰风魔术之裤」有元素增幅、卡面没写', out)
+
+    def test_unsaid_words(self):
+        def one(text, amp):
+            return chk.card_elem_unsaid('<pos=APs text=%s size=18>' % text, amp)
+        self.assertEqual(one('特效:物理+6%', {1: 6}), [])
+        self.assertEqual(one('特效:物理+6%', {1: 7}), [1])
+        self.assertEqual(one('特效:所有元素伤害+5%', {1: 5, 3: 5, 11: 5}), [])
+        self.assertEqual(one('特效:物理攻击+6%', {1: 6}), [1])
+        self.assertEqual(one('特效:全属性*110%', {2: 110}), [2])
+        self.assertEqual(one('受到的寒冰伤害-5%', {3: 5}), [3])
+        self.assertEqual(one('符石:石块(大地伤害+50%)', {3: 50}), [])
+
+    def test_wide_words(self):
+        def one(text):
+            got = chk.card_elem_lines('<pos=APs text=%s size=18>' % text)
+            return got[0][1] if got else {}
+        every = {e: (99, 99) for e in range(1, 10)}
+        self.assertEqual(one('全属性伤害+99%'), every)
+        self.assertEqual(one('所有属性伤+99%'), every)
+        self.assertEqual(one('寒冰伤害提高99%'), {3: (99, 99)})
+        self.assertEqual(one('所有伤害提升 99%'), every)
+        self.assertEqual(one('物伤、火伤+20%'), {1: (20, 20), 2: (20, 20)})
+        self.assertEqual(one('寒冰、暗伤+20%'), {3: (20, 20), 9: (20, 20)})
+        self.assertEqual(one('元素伤+28%'), {e: (28, 28) for e in range(2, 10)})
+        self.assertEqual(one('奥术及黑暗元素伤害+2%'), {7: (2, 2), 9: (2, 2)})
+        self.assertEqual(one('火焰，冰霜，雷电伤害+1%'), {2: (1, 1), 3: (1, 1), 5: (1, 1)})
+        self.assertEqual(one('使其受到的所有伤害提高15%'), {})
+        self.assertEqual(one('爆伤、终伤+300%'), {})
+
+    def test_words(self):
+        def one(text):
+            got = chk.card_elem_lines('<pos=APs text=%s size=18>' % text)
+            return got[0][1] if got else {}
+        self.assertEqual(one('特效：火焰、寒冰伤害 +10%'), {2: (10, 10), 3: (10, 10)})
+        self.assertEqual(one('特效:甲(除神圣及黑暗外，所有元素伤害+2%)'), {e: (2, 2) for e in range(2, 8)})
+        self.assertEqual(one('特效:乙(所有伤害+15%～18%，暴击伤害+45%)'), {e: (15, 18) for e in range(1, 10)})
+        self.assertEqual(one('套装(2)：物理伤害+5%'), {})
+
+
+class OffTableRules(unittest.TestCase):
+    """T936：新状态、新技能、表外物品同一个号登记两次要报（T912 和 T928 都用过 10882）。"""
+
+    def setUp(self):
+        self.x = {f.name: f.read_text(encoding='utf-8') for f in chk.DATA_DIR.glob('*.json')}
+
+    def bad(self):
+        return ' '.join(chk.off_table_rules(self.x))
+
+    def edit(self, fname, fn):
+        t = json.loads(self.x[fname])
+        fn(t)
+        self.x[fname] = json.dumps(t, ensure_ascii=False)
+
+    def test_real(self):
+        self.assertEqual(self.bad(), '')
+
+    def test_same_key_twice(self):
+        """两条车道各登记一次、合并时两边都留：json.loads 只剩后一个，这里要报"""
+        s = self.x['skill_rework.json']
+        self.assertIn('"10882": {"from": 1759}', s)
+        self.x['skill_rework.json'] = s.replace('"10882": {"from": 1759}', '"10882": {"from": 1759}, "10882": {"from": 222}')
+        self.assertIn("skill_rework.json 同一个键写了两遍：['10882']", self.bad())
+
+    def test_state_in_code_range(self):
+        self.edit('skill_rework.json', lambda t: t['new_states'].__setitem__('10945', {'from': 26}))
+        self.assertIn('states 表外号 10945 重复登记', self.bad())
+
+    def test_skill_two_tables(self):
+        self.edit('skill_rework.json', lambda t: t['new_skills'].__setitem__('11301', {'from': 26}))
+        self.assertIn('skills 表外号 11301 重复登记：skill_rework.new_skills、secret_books.skills', self.bad())
+
+    def test_item(self):
+        self.edit('jinran.json', lambda t: t.__setitem__('material_item', 3411))
+        self.edit('secret_books.json', lambda t: t['skills']['11301'].__setitem__('item', 3305))
+        self.assertIn('items 表外号 3411 重复登记', self.bad())
+        self.assertIn('items 表外号 3305 重复登记', self.bad())
+
+    def test_armor(self):
+        self.edit('gear_table.json', lambda t: t['element_fabaos']['items'][-1].__setitem__('id', 8101))
+        self.assertIn('armors 表外号 8101 重复登记', self.bad())
+
+
 class PermanentTimedRules(unittest.TestCase):
     """T876：限时状态带 <Permanent> 要报；登记过的放行，登记过时也报。"""
     DB = [None, {'id': 1, 'name': '甲', 'note': '<Permanent>', 'autoRemovalTiming': 2}, {'id': 2, 'name': '乙', 'note': '<permanent>', 'autoRemovalTiming': 0}]
@@ -386,6 +575,72 @@ class SkillPeakRules(unittest.TestCase):
     def test_carry_types(self):
         self.t['carry_types'].append('大招')
         self.bad('余势不给')
+
+
+class SkillCategoryRules(unittest.TestCase):
+    """T893／T897 技能两轴分类系统"""
+
+    def setUp(self):
+        d = chk.DATA_DIR
+        self.t, self.g, self.r, self.b = (
+            json.loads((d / n).read_text(encoding='utf-8'))
+            for n in ('skill_categories.json', 'skill_groups.json', 'skill_rework.json', 'general_books.json')
+        )
+
+    def bad(self, text):
+        out = chk.skill_categories_rules(self.t, self.g, self.r, self.b)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.skill_categories_rules(self.t, self.g, self.r, self.b), [])
+
+    def test_color_collision_and_badge_dup(self):
+        self.t['tiers']['fanji']['color'] = '#f47c7c'
+        self.bad('不撞属性/品质色')
+        self.t['tiers']['fanji']['color'] = '#c8c4bc'
+        self.t['roles']['damage']['badge'] = self.t['tiers']['fanji']['badge']
+        self.bad('角标非空不重复')
+
+    def test_non_damage_tiers_must_cover_all(self):
+        self.t['non_damage_tiers'].pop('313')
+        self.bad('每个主动招必须有档次和用途')
+        self.t['non_damage_tiers']['313'] = 'tianji'
+        self.t['non_damage_tiers']['999999'] = 'fanji'
+        self.bad('精确覆盖全部非伤害归并招且无多余键')
+
+    def test_extra_overlap_and_missing_axes(self):
+        self.t['extra_skills']['actor_missing']['101'] = {'tier': 'fanji', 'role': 'damage'}
+        self.bad('不与 skill_groups 重叠')
+        self.t['extra_skills']['actor_missing'].pop('101')
+        self.t['extra_skills']['actor_missing']['10127'] = {'tier': 'tianji'}
+        self.bad('每个主动招必须有档次和用途')
+        self.t['extra_skills']['actor_missing']['10127'] = {'tier': 'tianji', 'role': 'support'}
+        self.t['extra_skills']['gear_active'].pop('345')
+        self.bad('装备/套装主动招')
+
+    def test_internal_role_map_missing(self):
+        self.t['internal_role_map'].pop('爆发')
+        self.bad('覆盖 skill_groups')
+
+    def test_damage_role_tip_must_be_empty(self):
+        self.t['roles']['damage']['tip'] = '冗余说明'
+        self.bad('不写冗余提示')
+
+    def test_panel_detail_only(self):
+        self.t['panel_overrides']['3493']['detail_only'] = 1
+        self.bad('panel_overrides 字段合法')
+        self.t['panel_overrides']['3493'] = {'desc': '甩出骨链。', 'detail_only': True}  # 清空了解释，自己又没写
+        self.bad('panel_overrides 字段合法')
+
+    def test_followup_sub_and_dual_attack(self):
+        self.t['followup_sub_ids'].append(999999)
+        self.bad('followup_sub_ids 均已在分类表中登记')
+        self.t['followup_sub_ids'].pop()
+        self.t['dual_attack_book_tiers']['999999'] = 'fanji'
+        self.bad('dual_attack_book_tiers 均在 skill_groups.attack_shared 中')
+        self.t['dual_attack_book_tiers'].pop('999999')
+        self.t['dual_attack_book_tiers']['3897'] = 'basic'
+        self.bad('dual_attack_book_tiers 为非空字典且值全为凡／玄／天技')
 
 
 class GuardianPhase4Rules(unittest.TestCase):

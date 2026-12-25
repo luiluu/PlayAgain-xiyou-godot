@@ -174,7 +174,7 @@ func _rift() -> void:
 	var got := _rewards_in(s)
 	_check("rift_seal", got.size() == 1 and int(XTianqiRewards.tag(got[0]).tier) == 1 and str(XTianqiRewards.tag(got[0]).line) == "famine")
 	_check("rift_survival", s.gold == 5000 and s.item_count(2873) == stone + 3, [s.gold, s.item_count(2873)])
-	_check("rift_said", host.said.any(func(t): return str(t).contains("净印·存粮")) and host.said.any(func(t): return str(t).contains("天外裂")))
+	_check("rift_said", host.said.any(func(t): return str(t).contains("净印·存粮")) and host.said.any(func(t): return str(t).contains("渡过裂隙，获得 ")))
 	await XTianqiRewards.after_rift(host, s, "famine", true)
 	_check("rift_once", _rewards_in(s).size() == 1 and s.gold == 5000)
 	# 输了：只给净印

@@ -419,6 +419,7 @@ func _process(delta: float) -> void:
 		var k := str(view.get("look", _look_key)) if not view.is_empty() else XAppearance.battler_key(battler)
 		if k != _look_key:
 			swap_look(k)
+		XTianqiReidHalo.update_sprite(self)  # 天启篇轮回者·里德：背后的六道神环（T925）；换完图再问，换装卡一亮环就不在
 		XXuanTusuArt.update(self)  # 璇、屠苏：绑定形态、持武、星魂
 		if XSvPngFd.REFRESH_V051:
 			refresh_fd()

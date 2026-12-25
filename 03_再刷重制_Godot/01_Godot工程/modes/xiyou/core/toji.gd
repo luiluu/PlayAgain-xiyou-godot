@@ -299,10 +299,13 @@ static func damage_ops(item: Dictionary, a) -> Array:
 		return []
 	var ops := [{"op": "set", "field": "mode", "value": "magical" if id == REFLECT else "physical"}]
 	if _tq():  # 天启篇：五感无视物防 10%；释魂刀穿透最多 10%；倍率乘区去掉（游云按五段折、溅射比例在 tq_ops）
-		if knows(a, SENSES):
+		var once := XTianqiBase.TUNE_T935 and id == MAIN[2]  # T935：释魂刀的 30% 在改写表的 pierce 里，五感 10%、旧穿透 10% 不再叠上去
+		if knows(a, SENSES) and not once:
 			ops.append({"op": "mul", "field": "physicalDefenseRate", "value": 0.9})
 			ops.append({"op": "mul", "field": "magicalDefenseRate", "value": 0.9})
-		if id == MAIN[2] or id == RANDOM[2] or (is_main(id) and int(action.get("borrow", -1)) == 2):
+		if once:
+			pass
+		elif id == MAIN[2] or id == RANDOM[2] or (is_main(id) and int(action.get("borrow", -1)) == 2):
 			ops.append({"op": "set", "field": "physicalIncomingPierce", "value": 0.1})
 		var m := spread_rate if spread_rate > 0.0 else 1.0
 		if id == MAIN[0]:

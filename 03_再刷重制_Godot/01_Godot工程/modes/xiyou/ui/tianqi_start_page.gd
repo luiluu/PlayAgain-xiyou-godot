@@ -314,7 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func build_slots(focus_slot: int, on_pick: Callable, on_exit: Callable) -> void:
 	_on_pick = on_pick
 	_on_exit = on_exit
-	_frame(0, on_exit, [["↑ / ↓", "换一格"], ["确定", "选这一格"], ["取消", "返回标题"]])
+	_frame(0, on_exit, [["↑ / ↓", "换槽位"], ["确定", "选定"], ["取消", "返回标题"]])
 	summaries.clear()
 	for slot in range(1, 11):
 		summaries.append(XSave.summary_dict(slot))
@@ -434,7 +434,7 @@ func _leave_card() -> void:
 	var row: Button = rows[cur_slot - 1]
 	row.remove_theme_stylebox_override("normal")
 	row.grab_focus()
-	_set_hints([["↑ / ↓", "换一格"], ["确定", "选这一格"], ["取消", "返回标题"]])
+	_set_hints([["↑ / ↓", "换槽位"], ["确定", "选定"], ["取消", "返回标题"]])
 
 
 func _fill_card(slot: int) -> void:
@@ -457,10 +457,10 @@ func _fill_card(slot: int) -> void:
 		var e := _label("空", "title", XUiSkin.fs(30), XUiSkin.TEXT_3)
 		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(_at(e, Vector2(0, 160), Vector2(w, 44)))
-		var tip := _label("新局将绑定这一格。\n开局后所有存档都会保存在此。", "body", XUiSkin.fs(17), XUiSkin.TEXT_2)
+		var tip := _label("新局绑定此存档位，\n进度均存于此。", "body", XUiSkin.fs(17), XUiSkin.TEXT_2)
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(_at(tip, Vector2(24, 280), Vector2(w - 48, 60)))
-		var pick := _button("选这一格", "TianqiPickSlot", true)
+		var pick := _button("选定", "TianqiPickSlot", true)
 		pick.focus_mode = Control.FOCUS_CLICK
 		card.add_child(_at(pick, Vector2(24, CARD_RECT.size.y - 24 - 52), Vector2(w - 48, 52)))
 		pick.pressed.connect(func(): _on_pick.call(slot))
@@ -502,12 +502,12 @@ func _fill_card(slot: int) -> void:
 				nl.clip_text = true
 				card.add_child(_at(nl, Vector2(x, y + 60), Vector2(72, 24)))
 			y += 96.0
-	var warn := _label("这一格已有存档。选它开新局，第一次到达方桌大厅时会覆盖原存档。", "body", XUiSkin.fs(17), XUiSkin.DOWN)
+	var warn := _label("此位已有存档，首次抵达方桌大厅时覆盖。", "body", XUiSkin.fs(17), XUiSkin.DOWN)
 	warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(_at(warn, Vector2(24, CARD_RECT.size.y - 24 - 52 - 16 - 54), Vector2(w - 48, 54)))
 	var bw := (w - 48 - 16) / 2.0
-	var over := _button("覆盖它", "TianqiOverwrite", true)
-	var back := _button("换一格", "WindowBack")
+	var over := _button("覆盖", "TianqiOverwrite", true)
+	var back := _button("换槽位", "WindowBack")
 	card.add_child(_at(over, Vector2(24, CARD_RECT.size.y - 24 - 52), Vector2(bw, 52)))
 	card.add_child(_at(back, Vector2(24 + bw + 16, CARD_RECT.size.y - 24 - 52), Vector2(bw, 52)))
 	for pair in [[over, back], [back, over]]:
@@ -533,7 +533,7 @@ func _fill_card(slot: int) -> void:
 
 ## focus_key：光标停哪一档（""＝第一档）。on_pick(key)：选了没锁的一档；on_back：取消（回存档位）
 func build_difficulty(slot: int, focus_key: String, on_pick: Callable, on_back: Callable) -> void:
-	_frame(1, on_back, [["← / →", "换一档"], ["确定", "选这一档"], ["取消", "换存档位"]])
+	_frame(1, on_back, [["← / →", "换难度"], ["确定", "选定"], ["取消", "换存档位"]])
 	_info_text("存档", "body", XUiSkin.TEXT_2)
 	_info_text(str(slot), "num", XUiSkin.TEXT, 19)
 	var n := XTianqi.DIFFICULTIES.size()
@@ -788,7 +788,7 @@ func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable, on_f
 	# 底部右：按钮（默认 3 个；本机开发自选开启时左侧加「自选角色」）
 	var free_btn: Button = null
 	var roll := _button("重新随机", "TianqiReroll")
-	var ok := _button("就是他们了", "TianqiConfirm", true)
+	var ok := _button("确认出战", "TianqiConfirm", true)
 	var back := _button("返回", "WindowBack")
 	var right := 1280.0 - x0
 	var specs: Array = [[roll, 172.0], [ok, 212.0], [back, 132.0]]

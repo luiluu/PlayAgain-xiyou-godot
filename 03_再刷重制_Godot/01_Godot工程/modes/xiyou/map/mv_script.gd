@@ -240,7 +240,7 @@ static func run(code: String, interp) -> Array:
 	# 深渊／不朽商人（installAbyssMerchantRuntime，XAbyssMerchant）：CE1439 末条领战利品点、商人事件第 2 页打开商人。
 	# 只在 MVEvent.MERCHANT29_FIX 时能整段走到这里（原版字符串参数只剩第一个字符，见 MVInterpreter 355）
 	if js == "if(window.CodexAbyssMerchant)CodexAbyssMerchant.complete(this);":
-		await XAbyssMerchant.complete(s, interp)
+		await XAbyssMerchant.complete(s, interp, XAbyssMerchant.opens_at_once(s))
 		return []
 	if js.begins_with(XTianqiDrop.STONE_JS) and XTianqiDrop.stone_on(s):  # T830-C5：命座石保底（XTianqiDrop.boss_event_list 换进来的）
 		XTianqiDrop.stone_script(s, js)

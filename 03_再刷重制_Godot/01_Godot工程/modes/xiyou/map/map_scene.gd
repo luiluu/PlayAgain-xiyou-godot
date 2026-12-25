@@ -862,6 +862,8 @@ func refresh_party_sprites() -> void:
 	for f in followers:
 		f.refresh_image()
 		f.visible = s == null or s.followers_visible
+	for c in followers + [player]:
+		XTianqiReidHalo.update_map(c)  # 天启篇轮回者·里德：队首或跟随时背后有六道神环（T925）
 
 
 ## Game_Followers.updateMove：从最后一个开始各追前一个人

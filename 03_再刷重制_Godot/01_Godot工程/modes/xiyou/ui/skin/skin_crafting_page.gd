@@ -15,7 +15,7 @@ extends XSkinTemplatePage
 ## 新皮肤关着、或 XSkinMenuTreePage.ENABLED＝false（卡 K 一个开关）时 XCraftingScene 不建这一页，旧页一行不变。
 
 ## 玩家可见文字（待小A 审）
-const T_EMPTY := "这一类还没有配方"
+const T_EMPTY := "暂无配方"
 const T_FAIL := "制作失败"
 const T_PICK := "选原件"
 const PICK_CRUMB := ["锻造", "选原件"]
@@ -171,7 +171,7 @@ static func recipe_row(s: XState, r: Dictionary) -> Dictionary:
 	var it := XCrafting.item_of(r.result)
 	var row := {"text": str(it.get("name", "")), "icon": int(it.get("iconIndex", 0)), "color": XQuality.list_color(it)}
 	if XCrafting.craftable(s, r):
-		row.right = "可做 %d" % XCrafting.amount_craftable(s, r)
+		row.right = "可制 %d" % XCrafting.amount_craftable(s, r)
 		row.right_color = XUiSkin.GOLD_LIGHT
 	else:
 		row.right = block_reason(s, r)
@@ -182,14 +182,14 @@ static func recipe_row(s: XState, r: Dictionary) -> Dictionary:
 ## 做不了的原因（行尾）：等级 → 材料 → 费用
 static func block_reason(s: XState, r: Dictionary) -> String:
 	if not XCrafting.has_level(s, r):
-		return "等级不够"
+		return "等级不足"
 	if XGrowthForge.is_forge_recipe(int(r.id)):
-		return "材料不够"
+		return "材料不足"
 	if not XCrafting.has_materials(s, r):
-		return "材料不够"
+		return "材料不足"
 	if not XCrafting.has_gold(s, r):
-		return currency_unit() + "不够"
-	return "做不了"
+		return currency_unit() + "不足"
+	return "无法制作"
 
 
 static func currency_unit() -> String:
@@ -202,7 +202,7 @@ static func pick_row(s: XState, id: int, item: Dictionary) -> Dictionary:
 	var row := {"text": str(item.get("name", "")), "icon": int(item.get("iconIndex", 0)), "color": XQuality.list_color(item), "sub": XGrowthForge.source_row(s, id, item)}
 	if not XGrowthForge.can_forge(s, id, item):
 		row.disabled = true
-		row.right = "材料不够" if s.item_count(XGrowthForge.FRAGMENT) < XGrowthForge.FRAGMENT_COST or s.item_count(XGrowthForge.HAMMER) < XGrowthForge.HAMMER_COST else "不能锻造"
+		row.right = "材料不足" if s.item_count(XGrowthForge.FRAGMENT) < XGrowthForge.FRAGMENT_COST or s.item_count(XGrowthForge.HAMMER) < XGrowthForge.HAMMER_COST else "无法锻造"
 	return row
 
 
@@ -216,7 +216,7 @@ func _sync_card() -> void:
 		var n_ok := sc.list.filter(func(r): return XCrafting.craftable(s, r)).size()
 		set_card({"title": XCrafting.CATEGORIES[sc.cat_index], "icon": XUiSkin.icon(XCrafting.CATEGORY_ICONS[sc.cat_index]),
 			"subtitle": level_text(s, sc.cat_index), "sections": [{"title": "", "lines": [{"left": "配方", "right": str(sc.list.size())},
-				{"left": "现在能做", "right": str(n_ok), "right_color": XUiSkin.GOLD_LIGHT}]}], "buttons": []})
+				{"left": "可制作", "right": str(n_ok), "right_color": XUiSkin.GOLD_LIGHT}]}], "buttons": []})
 		card.visible = true
 		_place_foot()
 		return
@@ -229,7 +229,7 @@ func _sync_card() -> void:
 	card.visible = true
 	if sc.mode == "pick" and sc.source_shown and not sc.forge_shown().is_empty():
 		var d := XSkinItemPage.card_data(sc.forge_shown())   # Y／Shift：这一件的词条
-		d.buttons = [{"text": "选这件", "primary": true, "disabled": not XGrowthForge.can_forge(s, int(r.id), sc.forge_shown())}]
+		d.buttons = [{"text": "选用", "primary": true, "disabled": not XGrowthForge.can_forge(s, int(r.id), sc.forge_shown())}]
 		set_card(d)
 		_place_foot()
 		return
@@ -281,7 +281,7 @@ func recipe_card(r: Dictionary) -> Dictionary:
 	if forge and sc.mode == "list":
 		btn.text = T_PICK
 	elif sc.mode == "pick":
-		btn = {"text": "选这件", "primary": true, "disabled": not XGrowthForge.can_forge(s, int(r.id), sc.forge_shown())}
+		btn = {"text": "选用", "primary": true, "disabled": not XGrowthForge.can_forge(s, int(r.id), sc.forge_shown())}
 	if not forge and ok and bool(r.get("craftMultiple", true)) and sc.mode in ["list", "confirm"]:
 		stepper.visible = true
 		stepper.enabled = true
@@ -382,7 +382,7 @@ func _hints() -> Array:
 			var r := sc.current()
 			return [["确定", list_verb(XState.current, r)], ["Q / E", "翻页"], ["取消", "返回"]]
 		"pick":
-			return [["确定", "选这件"], ["Y", "返回升级预览" if sc.source_shown else "看词条"], ["取消", "返回"]]
+			return [["确定", "选用"], ["Y", "返回升级预览" if sc.source_shown else "词条"], ["取消", "返回"]]
 		"confirm":
 			if stepper.visible:
 				return [["← / →", "±1"], ["↑ / ↓", "±10"], ["Q / E", "1 / 最多"], ["确定", XCraftingScene.CRAFT_TEXT], ["取消", "返回"]]

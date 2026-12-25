@@ -104,7 +104,20 @@ static func _may_effect(a, skill_id: int) -> bool:
 	return not (conf().no_effect as Array).has(float(a.actor_id)) and not XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id)).has("source")
 
 
+## T897：启封下问「是不是治疗／复活／辅助」改问用途（XTianqiSkillCategory.role_of），
+## 仅认 skill_groups 内的有级招（防止表外 0 耗切形态招误触无耗回 TP）；关开关或西游档回退内部 type。
+static func _is_grouped_role(a, skill_id: int, role_key: String, legacy_type: String, s = null) -> bool:
+	var t := XTianqiSkillLevel.type_of(a, skill_id)
+	if t == "":
+		return false
+	if XTianqiSkillCategory.on(s):
+		return XTianqiSkillCategory.role_of(a, skill_id) == role_key
+	return t == legacy_type
+
+
 ## 这一招到 13 级会得到哪一样（界面用，不看现在几级）；没有返回 ""
+## T897：13 级极限效果仍按用途走——治疗＝盈护，辅助＝绵长／冷却／再省耗，复活照旧；
+## 治疗／复活／辅助的玄技、天技绝不给伤害余势（carry），治疗／辅助凡技绝不给伤害凡技极限。
 static func effect_kind(a, skill_id: int) -> String:
 	if not a is XActor or not effects_on() or not _may_effect(a, skill_id):
 		return ""
@@ -115,12 +128,16 @@ static func effect_kind(a, skill_id: int) -> String:
 		return "cooldown"
 	if conf().extend.has(key):
 		return "extend"
+	if _is_grouped_role(a, skill_id, "heal", HEAL):
+		return "overheal"
 	if shield_kind(a, skill_id) != "":
 		return "shield_" + shield_kind(a, skill_id)
 	var type := XTianqiSkillLevel.type_of(a, skill_id)
+	if XTianqiSkillCategory.on() and XTianqiSkillCategory.role_of(a, skill_id) != "damage":
+		return ""
 	if conf().carry.has(type):
 		return "carry"
-	return {"常规·全体": "lone_foe", "常规·多段或随机": "opener", "常规·单体": "practice", HEAL: "overheal"}.get(type, "")
+	return {"常规·全体": "lone_foe", "常规·多段或随机": "opener", "常规·单体": "practice"}.get(type, "")
 
 
 ## XSkillMastery.damage：initial 乘等级。lv＝这一次读到的实际等级（云裳的派生伤害会临时换）
@@ -148,13 +165,28 @@ static func _peek(logic) -> Dictionary:
 	return logic.get_meta(META) if logic != null and logic.has_meta(META) else {}
 
 
+## 这一招是否属于吃／消耗「余势」（极限加伤）的类别：
+## T897（D516）：写「下次凡技或普攻伤害 +40%」只认伤害招——普攻或伤害凡技才吃并消耗，
+## 放治疗凡技、辅助凡技时不生效也不消耗。
+static func _takes_carry(u, skill: Dictionary, type: String, logic = null) -> bool:
+	var st = logic.state if logic != null else null
+	if XTianqiSkillCategory.on(st):
+		var sid := int(skill.id)
+		if XTianqiSkillCategory.is_followup_sub(u, sid):
+			return false
+		if u.is_attack(skill) or XTianqiSkillCategory.tier_of(u, sid) == "basic":
+			return true
+		return XTianqiSkillCategory.tier_of(u, sid) == "fanji" and XTianqiSkillCategory.role_of(u, sid) == "damage"
+	return (conf().carry_types as Array).has(type)
+
+
 ## 这一招此刻出手吃到什么：flat＝整招都乘的，opener＝第一段另有破绽先手
 static func _plan(logic, u, skill: Dictionary) -> Dictionary:
 	var id := int(skill.id)
 	var type: String = ATTACK_TYPE if u.is_attack(skill) else XTianqiSkillLevel.type_of(u, id)
 	var out := {"type": type, "flat": 0.0, "opener": false}
 	var st := _peek(logic)
-	if (conf().carry_types as Array).has(type):
+	if _takes_carry(u, skill, type, logic):
 		out.flat = float((st.get("carry", {}) as Dictionary).get(u, 0.0))
 	if not _own_effect(u, id):
 		return out
@@ -183,7 +215,7 @@ static func begin(logic, u, skill, primary: bool) -> void:
 	var f := {"u": u, "skill": skill, "root": root, "depth": logic._exec_depth, "hits": {}, "total": 0, "first": false, "give": 0.0}
 	if EFFECTS and on(logic.state):
 		f.merge(_plan(logic, u, skill))
-		if (conf().carry_types as Array).has(f.type):
+		if _takes_carry(u, skill, str(f.type), logic):
 			st.carry.erase(u)
 		elif conf().carry.has(f.type) and _own_effect(u, id) and not conf().pairs.has(str(id)):
 			f.give = float(conf().carry[f.type])
@@ -204,7 +236,7 @@ static func end(logic, u) -> void:
 		return
 	if f.give > 0.0:
 		st.carry[u] = f.give  # 只留一份，后来的盖前面的
-	if support_on() and role_of(u, int(f.skill.id)) == FUNCTION and _free(logic, u, f.skill):
+	if support_on() and _is_grouped_role(u, int(f.skill.id), "support", FUNCTION, logic.state) and _free(logic, u, f.skill):
 		var tp := floorf(XSkillMastery.actual(u, int(f.skill.id), true) / float(conf().free_tp_every))
 		u.tp = minf(u.max_tp(), float(u.tp) + XTianqiFamineAlien.tp_gain(logic, u, tp))
 
@@ -242,7 +274,7 @@ static func effect_mult(item: Dictionary, a, options: Dictionary) -> float:
 		return 1.0 if f.is_empty() else 1.0 + maxf(f.flat, float(conf().opener) if f.opener and f.first else 0.0)
 	var p := _plan(logic, a, item)
 	var more := maxf(0.0, float(conf().opener) - p.flat) if p.opener else 0.0
-	return 1.0 + p.flat + more / maxf(1.0, float(item.get("yepEffects", 1)) * maxi(1, int(item.get("scope", 1)) - 2 if int(item.get("scope", 1)) <= 6 else 1))  # 随机几个目标的（范围 4～6）一轮打 2～4 段
+	return 1.0 + p.flat + more / maxf(1.0, maxf(1.0, float(item.get("yepEffects", 1)) - XTianqiSkills.gear_if_off(a, item)) * maxi(1, int(item.get("scope", 1)) - 2 if int(item.get("scope", 1)) <= 6 else 1))  # 随机几个目标的（范围 4～6）一轮打 2～4 段
 
 
 # ---- 持续伤害、持续回复、绵长 ----
@@ -359,14 +391,14 @@ static func regen_add(logic, b) -> float:
 # ---- 治疗、复活、盈护 ----
 
 static func heal_mult(a, item: Dictionary) -> float:
-	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or role_of(a, int(item.id)) != HEAL:
+	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or not _is_grouped_role(a, int(item.id), "heal", HEAL):
 		return 1.0
 	return 1.0 + float(conf().heal_per_level) * over(a, int(item.id))
 
 
 ## 复活后的生命多几成（生命上限的比例）
 static func revive_add(a, item: Dictionary) -> float:
-	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or role_of(a, int(item.id)) != REVIVE:
+	if not ENABLED or not support_on() or not a is XActor or not _is_skill(item) or not _is_grouped_role(a, int(item.id), "revive", REVIVE):
 		return 0.0
 	return float(conf().revive_per_level) * over(a, int(item.id))
 
@@ -375,7 +407,7 @@ static func revive_add(a, item: Dictionary) -> float:
 static func overheal(logic, u, skill: Dictionary, t, r: Dictionary, hp_before: float, shield0: float) -> void:
 	if not ENABLED or not effects_on() or not u is XActor or not t is XActor or not t.is_alive() or float(r.get("hp", 0.0)) >= 0.0:
 		return
-	if _match(logic, u, skill).is_empty() or role_of(u, int(skill.id)) != HEAL or not _own_effect(u, int(skill.id)):
+	if _match(logic, u, skill).is_empty() or not _is_grouped_role(u, int(skill.id), "heal", HEAL, logic.state) or not _own_effect(u, int(skill.id)):
 		return
 	var cap := floorf(t.mhp * float(conf().overheal_shield))
 	var over_heal := -float(r.hp) - maxf(0.0, t.hp - hp_before)
@@ -391,7 +423,7 @@ static func overheal(logic, u, skill: Dictionary, t, r: Dictionary, hp_before: f
 
 ## 名单在 skill_peak.json 的 shield.ids：turns＝计回合的盾，13 级多持续几回合；amount＝不计回合的盾，13 级盾量再加一成
 static func shield_kind(a, skill_id: int) -> String:
-	return str(conf().shield.ids.get(str(skill_id), "")) if role_of(a, skill_id) == FUNCTION else ""
+	return str(conf().shield.ids.get(str(skill_id), "")) if _is_grouped_role(a, skill_id, "support", FUNCTION) else ""
 
 
 ## 给出的盾量乘多少：11 级起每级 +5%，不计回合的盾 13 级再 +10%。每招原来的盾量上限在乘完之后照旧封
@@ -428,13 +460,16 @@ static func cost_rate(a, skill: Dictionary) -> float:
 	if not ENABLED or not support_on() or not a is XActor or not _is_skill(skill):
 		return 1.0
 	var id := int(skill.id)
-	var type := role_of(a, id)
-	if not type in [HEAL, REVIVE, FUNCTION]:
+	var type := XTianqiSkillLevel.type_of(a, id)
+	var is_sup_cat := type in [HEAL, REVIVE, FUNCTION]
+	if not is_sup_cat and XTianqiSkillCategory.on():
+		is_sup_cat = XTianqiSkillCategory.role_of(a, id) in ["heal", "revive", "support"]
+	if not is_sup_cat:
 		return 1.0
 	var top := int(conf().train_max)
 	var lv := XSkillMastery.actual(a, id, true)
 	var cut := float(conf().cost_per_level) * mini(lv, top)
-	if type == FUNCTION:
+	if _is_grouped_role(a, id, "support", FUNCTION):
 		var n := clampi(lv - top, 0, int(conf().max_level) - top)
 		if n == int(conf().max_level) - top and (conf().extend.has(str(id)) or conf().cooldown.has(str(id)) or conf().shield.ids.has(str(id))):
 			n -= 1  # 13 级拿了绵长、冷却或护盾的，不再多省这一档
@@ -444,7 +479,7 @@ static func cost_rate(a, skill: Dictionary) -> float:
 
 ## 功能招 13 级比 12 级多省的那一档（界面用，不看现在几级）；拿了绵长、冷却的和没有消耗的是 0。规则同上面 cost_rate
 static func top_saving(a, skill: Dictionary) -> float:
-	if not ENABLED or not support_on() or not a is XActor or skill.is_empty() or role_of(a, int(skill.id)) != FUNCTION:
+	if not ENABLED or not support_on() or not a is XActor or skill.is_empty() or not _is_grouped_role(a, int(skill.id), "support", FUNCTION):
 		return 0.0
 	if conf().extend.has(str(int(skill.id))) or conf().cooldown.has(str(int(skill.id))) or conf().shield.ids.has(str(int(skill.id))):
 		return 0.0

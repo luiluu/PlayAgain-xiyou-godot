@@ -61,7 +61,7 @@ func _ready() -> void:
 	layout.left.add_child(filters)
 	search_edit = LineEdit.new()
 	search_edit.visible = false
-	search_edit.placeholder_text = "搜装备名或词条，空格隔开"
+	search_edit.placeholder_text = "搜名称或词条（空格分隔）"
 	search_edit.add_theme_font_override("font", XUiSkin.font("body"))
 	search_edit.add_theme_font_size_override("font_size", XUiSkin.FS_AUX_MAX)
 	search_edit.add_theme_color_override("font_color", XUiSkin.TEXT)
@@ -98,7 +98,7 @@ func _ready() -> void:
 	list.index_changed.connect(_on_list_index)
 	list.gui_input.connect(_list_tapped)   # R1 P2-3：点列表行＝焦点回到列表
 	list.empty_center = true
-	list.empty_text = "没有符合的装备，放宽条件再找找。"
+	list.empty_text = "未找到匹配装备"
 	set_focus("list")
 	rebuild_chips()
 
@@ -615,7 +615,7 @@ static func row_of(r: Dictionary) -> Dictionary:
 	var row := {"text": XGearSearch.star_name(item), "icon": int(item.get("iconIndex", 0)), "color": XQuality.color(item),
 		"right": "%d条" % rec.rows.size(), "right_color": XUiSkin.TEXT_2}
 	if str(r.owner) != "":
-		row.tags = ["穿着"]
+		row.tags = ["已装备"]
 	return row
 
 

@@ -96,8 +96,8 @@
   {
    "name": "右牌还写停用",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_actor_warehouse_page.gd",
-   "find": "\"尚未解锁\" if not_unlocked(id) else \"已停用\"",
-   "replace": "\"已停用\""
+   "find": "\"角色尚未解锁\" if not_unlocked(id) else \"角色已停用\"",
+   "replace": "\"角色已停用\""
   },
   {
    "name": "灰行小标还写停用",

@@ -20,8 +20,8 @@ const T198_OLD := {6070: ["天道", "启示"], 6071: ["天道", "启示"], 6101:
 ## 备注（字段 note）里天启篇该换的字面：旧 → 新
 const NOTE_SWAPS := [["效果:你使用劫运神镖杀死天道眷顾者(能释放天道状态)后，能劫取它们的气运，60%的几率获取一颗“天运果·运势”，20%的几率获取一颗“天运果·魔能”，20%的几率获取一颗“天运果·攻伐”", "效果：使用劫运神镖击杀启示眷属（可施放「启示」状态）后，可劫取其气运，以 60% 概率获得 1 颗「天运果·运势」、20% 概率获得「天运果·魔能」、20% 概率获得「天运果·攻伐」"],
 	["效果:当阿语使用仪式:神光或仪式:恶魇杀死强大存在(能释放天道状态)时，仪式之血数量+1", "效果：阿语使用「仪式·神光」或「仪式·恶魇」击杀强大存在（可施放「启示」状态）时，仪式之血 +1"],
-	["所有天道状态有效度*60%", "所有「启示」状态有效度 ×60%"], ["所有天道状态有效度*80%", "所有「启示」状态有效度 ×80%"],
-	["<RightDownNote:\"天道诅咒\">", "<RightDownNote:\"启示诅咒\">"], ["所有天道状态有效度", "所有启示状态有效度"],
+	["所有天道状态有效度*60%", "所有「启示」状态效果 ×60%"], ["所有天道状态有效度*80%", "所有「启示」状态效果 ×80%"],
+	["<RightDownNote:\"天道诅咒\">", "<RightDownNote:\"启示诅咒\">"], ["所有天道状态有效度", "所有启示状态效果"],
 	["<RightDownNote:\"挣脱天道的枷锁\">", "<RightDownNote:\"挣脱启示的枷锁\">"], ["能释放天道状态", "能释放启示状态"],
 	["天道·封魔", "启示·封魔"], ["天道·封技", "启示·封技"]]
 const NOTE_STATES := [995, 996, 997, 1001, 1002, 1003, 2442]
@@ -131,8 +131,8 @@ func _run() -> void:
 			bad.append([id, _t("States", id).note])
 	_check("tq_state_notes", bad.is_empty(), bad)
 	_check("tq_995_rdn", str(_t("States", 995).note).contains("<RightDownNote:\"启示诅咒\">"))
-	_check("tq_996_note", str(_t("States", 996).note).contains("所有「启示」状态有效度 ×60%") and str(_t("States", 996).note).contains("<RightDownNote:\"胜天半子\">"))
-	_check("tq_997_note", str(_t("States", 997).note).contains("所有「启示」状态有效度 ×60%") and str(_t("States", 997).note).contains("<RightDownNote:\"胜天半子……吗？\">"))
+	_check("tq_996_note", str(_t("States", 996).note).contains("所有「启示」状态效果 ×60%") and str(_t("States", 996).note).contains("<RightDownNote:\"胜天半子\">"))
+	_check("tq_997_note", str(_t("States", 997).note).contains("所有「启示」状态效果 ×60%") and str(_t("States", 997).note).contains("<RightDownNote:\"胜天半子……吗？\">"))
 	_check("tq_1001_rdn", str(_t("States", 1001).note).contains("挣脱启示的枷锁") and str(_t("States", 2442).note).contains("挣脱启示的枷锁"))
 	# 三、技能说明
 	bad = []

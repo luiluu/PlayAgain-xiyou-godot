@@ -474,6 +474,9 @@ func _test_advance_core() -> void:
 	check("rank_and_max_before", XAdvance.rank(s, 182) == 0 and XAdvance.max_text(s, 182) == 1 and not s.actor_advance.has(182))
 	check("confirm_body_text", S.confirm_body(s) == "消耗「灭龙之荒魂」×1，不可恢复。\n花费精魂 100,000。", S.confirm_body(s))
 	check("confirm_body_no_green", XStatText.runs(S.confirm_body(s)).is_empty() and XStatText.runs("咩咩子已倒下，恢复后再来。").is_empty(), XStatText.runs(S.confirm_body(s)))
+	# 「恢复对应角色 25 TP」是真回复，「恢复」照标色
+	var beer := "使用后恢复对应角色25TP"
+	check("heal_green_beer", XStatText.runs(beer).any(func(r): return beer.substr(r[0], r[1] - r[0]) == "恢复"), XStatText.runs(beer))
 	# 49 级、缺钱、缺荒魂、荒魂在仓库、倒下、非当前档、非咩咩子，全拒绝且零改动
 	var cases := {
 		"level_49": [func(st): st.actor(182).change_level(49); st.gold = 100000; st.gain_item(S.SOUL, 1), "等级49/50"],
@@ -680,7 +683,34 @@ func _test_ui() -> void:
 	sc_old.confirm_index = 0
 	sc_old.ok()
 	check("classic_style_confirm_ok", sc_s.gold == 100000 and sc_s.item_count(S.SOUL) == 0 and M.is_king_saved(sc_s) and sc_old.show_layer != null)
+	# 棘刺按她实际看得见的身高画（约 103），不是固定 220
+	sc_old.show_layer.t = 0.5  # 要停在演出段（END 画的是结果卡）
+	sc_old.show_layer.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("king_spike_height", absf(sc_old.show_layer.spike_h - 103.0) <= 6.0, sc_old.show_layer.spike_h)
 	sc_old.queue_free()
+	# 原版确认窗变高后，点「是／否」的行号跟着正文行数走
+	var sc_c := _state(50)
+	sc_c.gold = 200000
+	sc_c.gain_item(S.SOUL, 1)
+	var clicker := await _open_adv(map, sc_c)
+	clicker.ok()
+	clicker.ok()
+	var box := clicker._confirm_rect()
+	var click := func(choice: int) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = true
+		ev.position = box.position + Vector2(box.size.x * 0.5, XMVWindow.PADDING + (clicker._confirm_lines().size() + choice + 0.5) * XActorAdvancedScene.LH)
+		clicker._gui_input(ev)
+	click.call(0)
+	check("classic_click_yes_row", clicker.mode == "confirm" and clicker.confirm_index == 0 and sc_c.gold == 200000, [clicker.mode, clicker.confirm_index])
+	click.call(1)
+	check("classic_click_no_row", clicker.mode == "confirm" and clicker.confirm_index == 1, [clicker.mode, clicker.confirm_index])
+	click.call(1)
+	check("classic_click_no", clicker.mode == "list" and sc_c.gold == 200000 and sc_c.item_count(S.SOUL) == 1, [clicker.mode, sc_c.gold])
+	clicker.queue_free()
 	XUiSkin.FORCE = was_force
 	XConfig._values["codexUiSkin"] = was_cfg
 	map.queue_free()

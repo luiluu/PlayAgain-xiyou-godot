@@ -14,8 +14,8 @@ extends XSkinTemplatePage
 const T_TITLE := "星级仓库"
 const T_SAVE := "存放"
 const T_TAKE := "取出"
-const T_EMPTY_SAVE := "背包里没有可存放的装备"
-const T_EMPTY_TAKE := "仓库里没有东西"
+const T_EMPTY_SAVE := "无可存装备"
+const T_EMPTY_TAKE := "空无一物"
 const T_CATS := ["装备", "宠物"]
 const CAT_ICONS := [160, 116]
 ## 无环时左块的箱子图标（物品袋 116，同交付单）
@@ -158,7 +158,7 @@ func _hints() -> Array:
 	var sc := scene
 	if sc.mode == "category":
 		return [["确定", "进入列表"], ["取消", "离开"]]
-	return [["确定", T_SAVE if sc.save_mode else T_TAKE], ["取消", "回分类" if show_ring else "离开"]]
+	return [["确定", T_SAVE if sc.save_mode else T_TAKE], ["取消", "返回" if show_ring else "离开"]]
 
 
 # ---- 按键：列表上 Q／E 整页翻（按列数×可见行数跳）；其余照旧走 XStarWarehouseScene ----

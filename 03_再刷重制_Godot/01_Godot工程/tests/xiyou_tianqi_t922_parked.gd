@@ -324,7 +324,7 @@ func _page() -> void:
 			p._refresh()
 			var card := str(p.skin.card_data())
 			var tags := str(p.skin.row_for(id).tags)
-			var want := ["该角色已停用，无法存取。", "停用"] if id == 143 else ["该角色尚未解锁，无法存取。", "未解锁"]
+			var want := ["角色已停用", "停用"] if id == 143 else ["角色尚未解锁", "未解锁"]
 			check("page.%d" % id, p.index >= 0 and card.contains(want[0]) and tags == str([want[1]]) and bool(p.skin.card_data()._disabled), [p.index, tags, card])
 		if out_dir != "":
 			p.index = p.data.find(181)

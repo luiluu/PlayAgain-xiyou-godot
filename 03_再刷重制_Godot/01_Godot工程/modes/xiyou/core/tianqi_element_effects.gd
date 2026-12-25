@@ -39,17 +39,23 @@ const KEY_STATE := {"burn": ST_BURN, "slow": ST_SLOW, "freeze": ST_FREEZE, "shat
 const SPECS := {
 	ST_BURN: ["灼烧", 1072, "灼伤", [], "回合结束受到火焰持续伤害", 2, "", false],
 	ST_SLOW: ["迟缓", 420, "减益", [{"code": 21, "dataId": 6, "mode": "rate"}], "敏捷 −{v}%", 2, "3", false],
-	ST_FREEZE: ["冰冻", 1168, "冰冻", [], "跳过下一次行动", 0, "", false],
+	ST_FREEZE: ["冰冻", 1168, "冰冻", [], "跳过下次行动", 0, "", false],
 	ST_SHATTER: ["碎甲", 706, "破甲", [{"code": 21, "dataId": 3, "mode": "rate"}], "物理防御 −{v}%", 2, "4", false],
-	ST_PARALYZE: ["麻痹", 1029, "麻痹", [], "跳过下一次行动", 0, "", false],
-	ST_PARASITE: ["寄生", 1214, "减益", [], "回合结束受自然伤害，为施加方血量最低者回等量血", 2, "", false],
+	ST_PARALYZE: ["麻痹", 1029, "麻痹", [], "跳过下次行动", 0, "", false],
+	ST_PARASITE: ["寄生", 1214, "减益", [], "回合末受自然伤害，为施加方生命最低者回等量生命", 2, "", false],
 	ST_SOAK: ["浸湿", 955, "减益", [], "造成伤害 −{v}%", 2, "14", false],
 	ST_GUST: ["乱流", 921, "减益", [{"code": 22, "dataId": 0, "mode": "minus"}, {"code": 22, "dataId": 1, "mode": "minus"}], "命中 −{v}%，闪避 −{v}%", 2, "15", false],
 	ST_ARCANE: ["魔蚀", 706, "破甲", [{"code": 21, "dataId": 5, "mode": "rate"}], "魔法防御 −{v}%", 2, "7", false],
-	ST_HOLY: ["圣佑", 1184, "增益", [], "抵挡下一次可净化的负面状态，不挡伤害（1次）", 2, "", false],
-	ST_VEIL: ["遮蔽锋芒", 920, "减益", [], "暴击多出的伤害 −{v}%", 2, "9", false],
+	ST_HOLY: ["圣佑", 1184, "增益", [], "抵挡下次减益", 2, "", false],
+	ST_VEIL: ["遮蔽锋芒", 920, "减益", [], "暴击额外伤害 −{v}%", 2, "9", false],
 	ST_SHOCK: ["感电", 945, "减益", [], "受到的伤害 +{v}%（与弱点暴露、破绽取高）", 2, "5", true],
 }
+
+## 状态完整规则（Y 详情展开，避免短句丢条件／次数；T892 D514 例 8）
+static func state_detail(id: int) -> String:
+	if id == ST_HOLY:
+		return "抵挡下次可净化的负面状态，不挡伤害（限 1 次）。"
+	return ""
 
 static var _recs: Dictionary = {}
 ## 当前战斗（add_state 钩子没有 logic 参数时用）；start 设、finish 清。只存弱引用：不能替战斗对象续命（T181 swap_hold 靠战斗对象释放来放开）

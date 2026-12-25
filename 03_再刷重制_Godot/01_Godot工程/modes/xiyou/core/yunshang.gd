@@ -77,7 +77,7 @@ const TRANSFER_DEBUFFS := [5, 6, 7, 8, 9, 10, 17, 18, 19, 20, 21, 29, 30, 33, 37
 	1650, 1654, 1755, 2503, 2504, 2505, 2506, 2507, 2508, 2509, 2510, 2511, 2512, 2513, 2580]
 const SHARE_BUFFS := [43, 55, 64, 65, 72, 78, 82, 92, 113, 117, 119, 123, 130, 158, 162, 166, 168, 174, 193, 194, 205, 207, 209, 211, 215, 222, 230,
 	232, 237, 248, 267, 271, 273, 276, 287, 327, 380, 472, 519, 525, 531, 557, 565, 576, 592, 593, 619, 624, 626, 628, 635, 645, 688, 689, 803, 805, 806,
-	807, 808, 828, 829, 834, 933, 953, 1013, 1017, 1027, 1046, 1303, 1304, 1321, 1598, 1606, 1619, 1620, 1655, 2517, 2628, 2629]
+	807, 808, 828, 829, 834, 933, 953, 1013, 1017, 1027, 1046, 1303, 1304, 1321, 1598, 1606, 1619, 1620, 1655, 2517, 2628, 2629, 10890]  # 10890 流光（T928 启封专用，烁能护腿）
 const RECRUIT_TEXT := "云裳已加入队伍"
 const RECRUITED_FLAG := "_codexYunshangRecruited"
 const GATES := {10270: [1, 0], 10271: [10, 0], 10272: [20, 0], 10273: [35, 1], 10274: [50, 2], 10275: [35, 1], 10276: [25, 0], 10277: [30, 0],
@@ -85,6 +85,8 @@ const GATES := {10270: [1, 0], 10271: [10, 0], 10272: [20, 0], 10273: [35, 1], 1
 const COEFFICIENTS := {PIN: 66.66, CUT: 111.88, GATHER: 246.21, NEEDLE: 33.33, MOUNTAIN: 888.88}
 ## robeDamageCoefficients：山河作骨 bank、赊月偿星 debt 转附加伤害的倍率（Y.storedDamage）
 const STORED := {"bank": 188.88, "debt": 188.88}
+## 山河作骨蓄势上限：最大生命的几倍
+const BANK_CAP := 3.0
 
 
 static func own(a) -> bool:
@@ -886,7 +888,10 @@ static func _robe_hit(logic, u, d: Dictionary) -> Array:
 		logs.append_array(derived(logic, u, target, NEEDLE, {"raw": n * STORED.debt, "kind": "debt", "mastery": int(frame.get("debt_mastery", 0))}))
 		frame.debt = 0.0
 	if int(d.key) == 0 and float(frame.bank) > 0.0:
-		logs.append_array(derived(logic, u, target, MOUNTAIN, {"raw": float(frame.bank) * STORED.bank, "kind": "bank"}))
+		if _tq() and XTianqiBase.TUNE_T935:  # T935：攒了上限的几成，就按山河击一段伤害的几成放，攒满也只等于本体一段
+			logs.append_array(derived(logic, u, target, MOUNTAIN, {"rate": clampf(float(frame.bank) / maxf(1.0, u.mhp * BANK_CAP), 0.0, 1.0)}))
+		else:
+			logs.append_array(derived(logic, u, target, MOUNTAIN, {"raw": float(frame.bank) * STORED.bank, "kind": "bank"}))
 		frame.bank = 0.0
 	return logs
 
@@ -1251,7 +1256,7 @@ static func hp_damage(logic, _u, t, value: float) -> float:
 				var take := each + (remainder if i == 0 else 0.0)
 				var before: float = g.hp
 				logic.gain_hp(g, -take)
-				data(g).bank = minf(g.mhp * 3.0, float(data(g).bank) + minf(before, take))
+				data(g).bank = minf(g.mhp * BANK_CAP, float(data(g).bank) + minf(before, take))
 	var d := data(t)
 	if int(d.get("key", -1)) == 2:
 		var delay := minf(floorf(value * 0.5), maxf(0.0, t.mhp * 2.0 - debt_total(d)))

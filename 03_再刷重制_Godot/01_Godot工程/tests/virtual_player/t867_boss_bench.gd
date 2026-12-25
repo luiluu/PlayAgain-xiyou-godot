@@ -24,6 +24,7 @@ class Bench extends VPLogic:
 	var acts := {}  # 角色号 → 行动次数（不含再释放）
 	var casts := {}
 	var heal := 0.0  # T871：被量的人自己出手时，我方实际回上来的血（复活也算，溢出不算）
+	var derived := {}  # T935：被量的人出手时，云裳那条派生伤害（山河击蓄势等，直接扣血、不进 dmg）按技能号合计
 	var trace: Array = []  # 每回合末的累计 [被量的人, 全队]，拆账批只打 8 回合，靠它和 now 的前 8 回合对齐
 	var focus := 0
 	var diag := false
@@ -47,7 +48,13 @@ class Bench extends VPLogic:
 			var id := int(u.actor_id)
 			dmg[id] = float(dmg.get(id, 0.0)) + v
 
+	static var force := Callable()  # T935：被量的人固定打法 (台子, 人, 本来选的招, 目标) → [招, 目标]
+
 	func act(u: XBattler, skill, target) -> Array:
+		if force.is_valid() and u is XActor and int(u.actor_id) == focus:
+			var pick: Array = force.call(self, u, skill, target)
+			skill = pick[0]
+			target = pick[1]
 		if diag and u is XActor and int(u.actor_id) == focus:  # 查「整场普攻」：蓝、状态、被封的技能类、哪些招能放
 			var sk: Array = u.skills().filter(func(x): return int(x.get("occasion", 0)) <= 1 and int(x.get("stypeId", 0)) > 0)
 			for e in alive(enemies):
@@ -63,6 +70,10 @@ class Bench extends VPLogic:
 			return super(u, skill, target)
 		var before: Array = actors.map(func(a): return maxf(0.0, float(a.hp)))
 		var logs: Array = super(u, skill, target)
+		for x in logs:
+			if x is Dictionary and str(x.get("type", "")) == "yunshang_derived":
+				var k := str(int(x.skill.id))
+				derived[k] = float(derived.get(k, 0.0)) + float(x.hp)
 		for i in mini(before.size(), actors.size()):
 			heal += maxf(0.0, float(actors[i].hp) - float(before[i]))
 		return logs
@@ -206,7 +217,7 @@ func _run() -> void:
 				var row := {"key": key, "mode": mode, "case": c.case, "floor": fl, "seed": sd, "won": r.won, "lost": r.get("lost", false),
 					"turns": r.turns, "aborted": r.get("aborted", ""), "err": r.get("error", ""), "hp0": r.get("enemy_hp0", 0), "left": r.get("enemy_hp_left_pct", 0), "deaths": r.deaths,
 					"focus_dpt": roundi(float(L.dmg.get(int(c.focus), 0.0)) / turns), "team_dpt": roundi(team / turns),
-					"dmg": L.dmg, "heal": roundi(L.heal / turns), "trace": L.trace, "acts": L.acts, "casts": L.casts, "stat": stat, "wpn": _wpn(s), "ms": [t1 - t0, Time.get_ticks_msec() - t1]}
+					"dmg": L.dmg, "heal": roundi(L.heal / turns), "trace": L.trace, "acts": L.acts, "derived": L.derived, "casts": L.casts, "stat": stat, "wpn": _wpn(s), "ms": [t1 - t0, Time.get_ticks_msec() - t1]}
 				if out_path != "":
 					var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
 					f.seek_end()

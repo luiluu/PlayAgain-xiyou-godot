@@ -341,7 +341,7 @@ func _r1_keys(gs: XGearSearch, p: XSkinGearSearch) -> void:
 	check("r1_fixed_h_matches_layout", absf(last.end.y - (XSkinGearSearch.FIXED_H + _type_rows_h(p))) < 0.5, [last.end.y, XSkinGearSearch.FIXED_H, _type_rows_h(p)])
 	# P3：文字、部位名预览
 	check("r1_p3_sort_names", p.sort_short("original") == "默认" and p.sort_short("term") == "词条")
-	check("r1_p3_search_text", str(p.chips[_chips(p, "search")[0]].text) == "搜词条" and p.search_edit.placeholder_text == "搜装备名或词条，空格隔开")
+	check("r1_p3_search_text", str(p.chips[_chips(p, "search")[0]].text) == "搜词条" and p.search_edit.placeholder_text == "搜名称或词条（空格分隔）")
 	p.set_focus("filters")
 	p.cursor = _chips(p, "type")[1]
 	check("r1_p3_type_preview", p.group_note("type").contains(str(p.chips[p.cursor].text)) and str(XGearSearch.filter.type) == "", p.group_note("type"))
@@ -516,7 +516,7 @@ func _detail_parity(gs: XGearSearch, p: XSkinGearSearch) -> void:
 # ---- 没有结果、取消顺序 ----
 func _empty_and_cancel(gs: XGearSearch, p: XSkinGearSearch, host: Control) -> void:
 	gs._on_field("这词不存在zzz", "query")
-	check("empty_list", p.list.items.is_empty() and p.list.empty_center and p.list.empty_text.contains("没有符合"))
+	check("empty_list", p.list.items.is_empty() and p.list.empty_center and p.list.empty_text.contains("未找到匹配装备"))
 	check("empty_card", p.card.title == "" and p.card.sections.is_empty())
 	check("empty_title", p.list_title.begins_with("符合 0 / "), p.list_title)
 	gs._on_field("", "query")

@@ -459,28 +459,50 @@ func _test_cards() -> void:
 	XTianqiSkills.reload_table()
 	XState.current = h._make_tianqi([3, 1, 2, 4], 25)
 	var bad := ["标准线", "折算", "物攻×1", "各×", "命中后，"]
+	var re_num := {}
+	var stat_name := {"atk": "物理攻击", "mat": "魔法攻击", "agi": "敏捷", "luk": "幸运"}
+	for k in stat_name:
+		re_num[k] = RegEx.create_from_string("%s×(\\d+(?:\\.\\d+)?)%%" % stat_name[k])
+	var n_num := 0
 	for sid in _actor_only_ids() + [995, 3549, 3624]:
 		var sp := XTianqiSkills.spec(sid)
 		var note := str(XDB.rec("Skills", sid).get("note", ""))
 		var ok := true
-		for line in sp.get("desc", []):
+		for line in XTianqiSkills.desc_lines(sp):  # T892：折算倍数直接乘进伤害行，卡面就是这几行
 			if not note.contains("\\c[1]" + str(line)):
 				ok = false
 			for w in bad:
 				if str(line).contains(w):
 					ok = false
-		check("t549.card.%d.desc" % sid, ok, sp.get("desc"))
+		check("t549.card.%d.desc" % sid, ok, XTianqiSkills.desc_lines(sp))
+		# 卡面伤害行的百分比＝表里原句的百分比×这一项的折算倍数（倍数从 base_line.json 单独取，不走写行函数）
+		var dmg_st: Dictionary = sp.get("damage", {}).get("stats", {}) if sp.get("damage") is Dictionary else {}
+		var raw_line := "".join(sp.get("desc", []).filter(func(l): return str(l).begins_with("伤害：")).map(func(l): return str(l)))
+		var now_line := "".join(XTianqiSkills.desc_lines(sp).filter(func(l): return str(l).begins_with("伤害：")).map(func(l): return str(l)))
+		for k in dmg_st:
+			if not re_num.has(k):
+				continue
+			var m0: Array = re_num[k].search_all(raw_line)
+			var m1: Array = re_num[k].search_all(now_line)
+			var pair: bool = float(dmg_st.get("atk", 0)) > 0.0 and dmg_st.get("atk") == dmg_st.get("mat")
+			var f: float = XTianqiBase.fold_rate("pair" if k in ["atk", "mat"] else k) if pair or k in ["agi", "luk"] else 1.0
+			var same := m0.size() == m1.size()
+			for i in m0.size() if same else 0:
+				n_num += 1
+				same = same and absf(m1[i].get_string(1).to_float() - m0[i].get_string(1).to_float() * f) <= maxf(0.006, m0[i].get_string(1).to_float() * f * 0.008)
+			check("t549.card.%d.fold_%s" % [sid, k], same, [raw_line, now_line, f])
 		for key in sp.get("header", {}):
 			check("t549.card.%d.header.%s" % [sid, key], note.contains("<pos=APs text=%s:%s " % [key, sp.header[key]]), sp.header)
 		if note.contains("<pos=APs text=TP消耗:"):
 			check("t549.card.%d.tp_header" % sid, note.contains("<pos=APs text=TP消耗:%s " % (str(int(sp.get("tp", 0))) if int(sp.get("tp", 0)) > 0 else "无")), sp.get("tp"))
 	# 指名：嘤嘤嘤顶栏随机三次、龙马补满 TP、风语者自然之风、红牌变牌、武器触发写「有几率」、搏命不写折算
+	check("t549.card.fold_checked", n_num >= 60, n_num)
 	check("t549.card.2797.target", str(XDB.rec("Skills", 2797).note).contains("<pos=APs text=对象:随机敌人3次 "), str(XDB.rec("Skills", 2797).note).left(400))
 	check("t549.card.6240.tp", str(XTianqiSkills.spec(6240).desc).contains("补满 TP"), XTianqiSkills.spec(6240).desc)
 	check("t549.card.861.state", str(XTianqiSkills.spec(861).desc).contains("「自然之风」"), XTianqiSkills.spec(861).desc)
-	check("t549.card.3651.change", str(XTianqiSkills.spec(3651).desc).contains("20% 几率改为黄牌") and str(XTianqiSkills.spec(3651).desc).contains("另有 20% 几率改为蓝牌"), XTianqiSkills.spec(3651).desc)
+	check("t549.card.3651.change", str(XTianqiSkills.spec(3651).desc).contains("20% 概率改为黄牌") and str(XTianqiSkills.spec(3651).desc).contains("另有 20% 概率改为蓝牌"), XTianqiSkills.spec(3651).desc)
 	for sid in [127, 258, 259, 638]:
-		check("t549.card.%d.unleash_wording" % sid, str(XTianqiSkills.spec(sid).desc[0]).begins_with("效果：普通攻击时有几率"), XTianqiSkills.spec(sid).desc)
+		check("t549.card.%d.unleash_wording" % sid, str(XTianqiSkills.spec(sid).desc[0]).begins_with("效果：普攻有概率改为此技能："), XTianqiSkills.spec(sid).desc)
 	for sid in [2802, 2806]:  # T874：霸王丸系连斩由普攻变出，仍算普攻
 		check("t549.card.%d.unleash_wording" % sid, str(XTianqiSkills.spec(sid).desc[0]).begins_with("效果：由普通攻击变出，仍算普通攻击"), XTianqiSkills.spec(sid).desc)
 	check("t549.card.3913.hp", str(XTianqiSkills.spec(3913).desc).contains("自身最大生命的 12%"), XTianqiSkills.spec(3913).desc)

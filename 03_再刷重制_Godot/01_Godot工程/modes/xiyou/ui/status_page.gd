@@ -392,17 +392,24 @@ static func _resist_ops(a: XActor) -> Array:
 	y += LH
 	var cache := a.passive_cache()
 	var equip_cut := XTianqiLedger.equip_element_panel_cut(a, cache)
+	var tq := XTianqi.active(XState.current)
 	for e in range(1, elements.size()):
 		var x := left + 120
 		var el_label := "无属性" if (e == 1 and XTianqiElements.deck_on()) else (str(elements[e]) if str(elements[e]) != "" else "元素%d" % e)
-		ops.append(_t(el_label, x, y, name_w, "left", _element_color(0 if (e == 1 and XTianqiElements.deck_on()) else e)))
-		x += name_w + gap
-		ops.append(_t(_pct2(XDamage.element_bonus(a, e) - float(equip_cut.get(e, 0.0))), x, y, passive_w, "center"))
-		x += passive_w + gap
-		ops.append(_t(_num(float(cache.get("penetratePercent", {}).get(e, 0.0))) + "%", x, y, pen_w, "center"))
-		x += pen_w + gap
+		var bonus_v := XDamage.element_bonus(a, e) - float(equip_cut.get(e, 0.0))
+		var pen_v := float(cache.get("penetratePercent", {}).get(e, 0.0))
 		var rate := a.element_rate(e)
-		var color := XUI.TEXT
+		var neutral := tq and is_zero_approx(bonus_v) and is_zero_approx(pen_v) and is_equal_approx(rate, 1.0)
+		var el_c := Color(0.55, 0.55, 0.55) if neutral else _element_color(0 if (e == 1 and XTianqiElements.deck_on()) else e)
+		var val_c := Color(0.55, 0.55, 0.55) if neutral else XUI.TEXT
+		ops.append(_t(el_label, x, y, name_w, "left", el_c))
+		x += name_w + gap
+		ops.append(_t(_pct2(bonus_v), x, y, passive_w, "center", val_c))
+		x += passive_w + gap
+		var pen_str := "—" if (tq and is_zero_approx(pen_v)) else (_num(pen_v) + "%")
+		ops.append(_t(pen_str, x, y, pen_w, "center", val_c))
+		x += pen_w + gap
+		var color := val_c
 		for k in range(RESIST_THRESHOLDS.size()):
 			if rate >= RESIST_THRESHOLDS[k]:
 				if RESIST_COLORS[k] >= 0:
@@ -412,12 +419,16 @@ static func _resist_ops(a: XActor) -> Array:
 		y += LH
 	var wy := LH * (HEADER_LINES + 1)
 	for i in range(1, wtypes.size()):
+		var wb := float(cache.get("SkETypeHarmRi", {}).get(i, 0.0)) * 100.0
+		var held := XBattleLogic.wtype_equipped(a, i)
+		if tq and is_zero_approx(wb) and not held:
+			continue
 		var x := left + name_w + passive_w + pen_w + resist_w + gap * 4 + 170
 		ops.append(_t(str(wtypes[i]) if str(wtypes[i]) != "" else "武器类型%d" % i, x, wy, wt_w, "center", XUI.SYSTEM))
 		x += wt_w + gap
-		var wtext := _num(float(cache.get("SkETypeHarmRi", {}).get(i, 0.0)) * 100) + "%"
+		var wtext := _num(wb) + "%"
 		if WTYPE_HOLD_V041:
-			wtext += " 生效" if XBattleLogic.wtype_equipped(a, i) else " 未持有"
+			wtext += " 生效" if held else " 未持有"
 		ops.append(_t(wtext, x, wy, wbonus_w, "center"))
 		wy += LH
 	var qy := LH * (HEADER_LINES + 1)
@@ -425,7 +436,7 @@ static func _resist_ops(a: XActor) -> Array:
 		ops.append(_t(row[0], col7, qy, 100, "center", XUI.SYSTEM))
 		# T501 R2 小A 核 P3-4：「伤害压制 50%」比数字长，放不下时放宽这一格，不压窄字；只动启封档这两行，其余（含西游档）照原版宽度
 		var gaze := str(row[0]) == XTianqiBase.GAZE_NAME
-		var wide := gaze or (str(row[0]) == "全队掉率" and _show_tq(XState.current))
+		var wide := gaze or (str(row[0]) in ["全队掉率", "全队掉宝率"] and _show_tq(XState.current))
 		var vw := maxf(80.0, _tw(str(row[1])) + PAD) if wide else 80.0
 		# T830-C5：放宽的格左沿不动、往右伸，不压到左边的名字；关开关＝照旧以原中线往两边溢出
 		var vx := col8 if wide and STATUS_SHOW_TQ and XTianqiDrop.REDESIGN_V10 else col8 + 40.0 - vw / 2.0
@@ -476,6 +487,24 @@ static func global_bonuses(a: XActor) -> Array:
 	var dvup: Dictionary = cache.get("skillTypeDvup", {})
 	var pct := func(v: float) -> String: return "%d%%" % int(XPower.js_round(v * 100))
 	var gaze := XTianqiBase.gaze_row()  # 天启篇期四「天启注视」：K＜1 写「伤害压制 N%」、否则「伤害 ×K」（T501 R2；总开关关着没有这一行）
+	if XTianqi.active(XState.current):
+		var tq_rows := ([] if gaze.is_empty() else [gaze]) + [
+			["爆伤加成", pct.call(float(cache.get("critHarmRi", 0.0)))],
+			["伤害加成", pct.call(float(cache.get("globalHarmRi", 0.0)))],
+			["全队掉宝率", drop_rate_text()],
+		]
+		if not is_zero_approx(again_action):
+			tq_rows.append(["再次行动", pct.call(again_action)])
+		tq_rows.append(["攻击次数", _num(again_atk + 1)])
+		tq_rows.append(["战技消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Zj))])
+		if again_use.All + again_use.Zj != 0:
+			tq_rows.append(["战技连击", "%d%%" % (again_use.All + again_use.Zj)])
+		tq_rows.append(["魔法消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Mf))])
+		if again_use.All + again_use.Mf != 0:
+			tq_rows.append(["魔法连击", "%d%%" % (again_use.All + again_use.Mf)])
+		if element > 0 and element < XDB.system().elements.size():
+			tq_rows.append(["元素转换", str(XDB.system().elements[element])])
+		return tq_rows
 	return ([gaze] if not gaze.is_empty() else []) + [["爆伤加成", pct.call(float(cache.get("critHarmRi", 0.0)))],
 		["伤害加成", pct.call(float(cache.get("globalHarmRi", 0.0)))],
 		["全队掉率", drop_rate_text()],

@@ -189,7 +189,7 @@ static func _j_tq_mult(a, b, id: int) -> float:
 	if mine and bool(_j_frame.get("supplemental", false)):
 		var per := float(XTianqiSkills.spec(id).get("damage", {}).get("coef", 1.0))
 		if id == 10190:
-			m *= 3.0 / maxf(0.01, per)
+			m *= J_REPEATS[10190] * 0.5 if XTianqiBase.TUNE_T935 else 3.0 / maxf(0.01, per)  # T935：每段系数取整后 3.0 成了 60%，改成按本招五段的一半算
 		elif id == 10192:
 			m *= 2.0 / maxf(0.01, per)
 	return m

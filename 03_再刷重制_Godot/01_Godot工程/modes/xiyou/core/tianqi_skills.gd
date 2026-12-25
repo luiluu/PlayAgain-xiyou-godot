@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -288,13 +288,11 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	return out
 
 
-## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的再接一行「折算」（自己拼卡面的地方也走这里，如 XLiuyingHelp）
+## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的直接把折算倍数乘进伤害行（T892 DEL-00；自己拼卡面的地方也走这里，如 XLiuyingHelp）
 static func desc_lines(sp: Dictionary) -> Array:
 	var out: Array = (sp.get("desc", []) as Array).duplicate()
 	if sp.get("damage") is Dictionary:
-		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
-		if fold != "":
-			out.append(fold)
+		out = XTianqiBase.fold_desc_rows(out, sp.damage.get("stats", {}), sp.damage.get("max_of", []))
 	return out
 
 
@@ -322,7 +320,7 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note = RegEx.create_from_string("(?i)<COOLDOWN:[^>]*>").sub(note, "", true)
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
-	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
+	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870＋T892：副属性折算直接乘进伤害行倍数，不再单挂「折算：」行
 		sp = sp.duplicate()
 		sp.desc = desc_lines(sp)
 	note = _rewrite_desc(note, sp)
@@ -396,9 +394,45 @@ static func _seq_effect_count(seq: Dictionary) -> int:
 	return n
 
 
+static var _gear_if := {}  # 技能号 → [记录, [[种类, 底号, 段数]…]]，记录换了就重算
+
+## T928：「穿着某件才多打几段」的条件段里，这个人没穿、打不出来的段数。yepEffects 把条件段全算上，
+## 按段数估值或均摊的地方（战力、熟手均摊、XBattleEval）要减掉；西游档恒 0
+static func gear_if_off(a, rec: Dictionary) -> int:
+	if not (a is XActor) or not XTianqi.active(XState.current) or not rec.get("yepSeq") is Dictionary:
+		return 0
+	var id := int(rec.get("id", 0))
+	var hit = _gear_if.get(id)
+	if hit == null or not is_same(hit[0], rec.yepSeq):
+		var list := []
+		var re := RegEx.create_from_string("^if user\\.has(Weapon|Armor)\\(\\$data(?:Weapons|Armors)\\[(\\d+)\\]\\)$")
+		for ph in ["whole", "target"]:
+			var cur = null
+			for c in rec.yepSeq.get(ph, []):
+				if not c is Array or c.is_empty():
+					continue
+				var name := str(c[0]).strip_edges()
+				if name.begins_with("if "):
+					var m := re.search(name)
+					cur = [m.get_string(1).to_lower(), int(m.get_string(2)), 0] if m != null else null
+					if cur != null:
+						list.append(cur)
+				elif name.begins_with("else") or name == "end":
+					cur = null
+				elif cur != null and name.to_upper() == "ACTION EFFECT":
+					cur[2] += 1
+		hit = [rec.yepSeq, list]
+		_gear_if[id] = hit
+	var n := 0
+	for r in hit[1]:
+		if not a.has_base_equip(r[0], r[1]):
+			n += int(r[2])
+	return n
+
+
 ## 行动序列（yepSeq，转换器预编译）：段数在这里。drop_if 删掉条件段（match 是条件里的子串，空＝所有条件段）、if_keep 条件段只留前 n 段（cmd 换成别的命令前缀，如 "Add State"）、replace_cmd 整条换命令名、
 ## if_to_effects 把条件段换成固定 n 段、add_effects 在最后一段后面再加 n 段、clear_effect_args 把「action effect: enemies」改成只打目标、
-## split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）
+## keep_effects 加 "skip_if": true 只管条件段外面的；split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）
 static func _seq_edit(cmds: Array, ops: Array) -> Array:
 	var out: Array = cmds.duplicate(true)
 	for op in ops:
@@ -463,8 +497,11 @@ static func _seq_edit(cmds: Array, ops: Array) -> Array:
 			"keep_effects":  # 整条序列只留前 n 段（迪昂普攻版狂乱·灭：一段）
 				var kept2 := 0
 				var res3 := []
+				var in_if := 0  # skip_if（T928）：条件段里的不数也不删，留给穿着那件装备才多打的几段
 				for c in out:
-					if str(c[0]) == "action effect":
+					if bool(op.get("skip_if", false)):
+						in_if += 1 if str(c[0]).begins_with("if ") else -1 if str(c[0]) == "end" else 0
+					if str(c[0]) == "action effect" and in_if <= 0:
 						kept2 += 1
 						if kept2 > int(op.get("n", 1)):
 							continue
@@ -629,6 +666,8 @@ static func again_sources() -> Dictionary:
 		for key in _gear:
 			if _gear[key] is Dictionary and str(_gear[key].get("note_add", "")).contains("AgainUse"):
 				out[str(key)] = true
+		for key in XTianqiAbyss.again_keys():  # T928：深渊装备覆盖层写的（奔走之友）
+			out[key] = true
 		_again = out
 	return _again
 
@@ -793,16 +832,17 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 	var r: Dictionary = base.duplicate(true)
 	if sp.has("name"):  # T566：改写表的名字进运行时记录（原版名带旧数值、带 BOM 或为空，空名在状态窗整条被滤掉）
 		r.name = str(sp.name)
+	if sp.has("icon"):  # T925：状态图标号（六道神环图标）
+		r.iconIndex = int(sp.icon)
 	if sp.has("state_kind"):  # T566：状态窗页签按改写表显式指定（持续火伤、承伤上升、输出下降进「异常」），见 XSideStatus.state_kind
 		r.tianqiKind = str(sp.state_kind)
 	var note := _note_edit(str(r.get("note", "")), sp)
 	note += str(sp.get("note_add", ""))
-	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870：持续伤害吃敏捷、幸运的，状态说明同样写清折算（白晶晶骨毒）
-		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
-		if fold != "":
+	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870＋T892：持续伤害副属性折算直接乘进状态说明系数
+		var folded_sn := XTianqiBase.fold_dot_note(str(sp.state_note), str(sp.dot.get("stat", "atk")))
+		if folded_sn != str(sp.state_note):
 			sp = sp.duplicate()
-			var sn0 := str(sp.state_note)
-			sp.state_note = sn0.replace("（最多", "（%s，最多" % fold) if sn0.contains("（最多") else sn0 + "；" + fold
+			sp.state_note = folded_sn
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）
@@ -2323,6 +2363,8 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		_cur_skill = id
 		var on := not p.is_empty() and (not p.has("need") or owns(a, p.need)) and (not p.has("when") or _when(p.when, a, b))
 		_cur_skill = prev
+		if on and XTianqiBase.TUNE_T935 and XSukuna.replaced(a):
+			on = false  # T935：解、捌换成终式时只按终式自己的 50% 算，不再叠原招的 20%／30%
 		if on:
 			var keep := 1.0 - float(p.get("rate", 0.0))
 			ops.append({"op": "mul", "field": "physicalDefenseRate", "value": keep})
@@ -2429,7 +2471,11 @@ static func state_taken_mult(b) -> float:
 
 
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
+## self_mp {pct, need_skill}：同上，回最大魔法的这个比例（T935 白昼·㐅，学了通灵·奥术回 30%）
 static func _self_heal(u, skill: Dictionary) -> void:
+	var g: Dictionary = spec(int(skill.get("id", 0))).get("self_mp", {})
+	if not g.is_empty() and u.is_alive() and (not g.has("need_skill") or owns(u, g.need_skill)):
+		u.mp = minf(float(u.mmp), float(u.mp) + floorf(float(u.mmp) * float(g.get("pct", 0.0))))
 	var h: Dictionary = spec(int(skill.get("id", 0))).get("self_heal", {})
 	if h.is_empty() or not u.is_alive() or (h.has("need_skill") and not owns(u, h.need_skill)):
 		return

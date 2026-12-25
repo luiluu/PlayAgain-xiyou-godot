@@ -470,9 +470,9 @@ func _draw_tag(r: Dictionary, at: Vector2, on_ring: bool) -> String:
 			if names.is_empty():
 				segs = [["暂无", f15, XUiSkin.TEXT_3]]
 			elif names.size() > 2:
-				segs = [["%s 等 %d 人　回合结束时死" % ["、".join(names.slice(0, 2)), names.size()], f15, XUiSkin.DOWN]]
+				segs = [["%s 等 %d 人　回合末必死" % ["、".join(names.slice(0, 2)), names.size()], f15, XUiSkin.DOWN]]
 			else:
-				segs = [["、".join(names) + "　回合结束时死", f15, XUiSkin.DOWN]]
+				segs = [["、".join(names) + "　回合末必死", f15, XUiSkin.DOWN]]
 		"famine":
 			var m: Array = _dial_info().get("famine", [1.0, 1.0])
 			segs = [["消耗", f15, XUiSkin.TEXT_2], [" ×" + _num(float(m[0])) + "　", f17, _mult_color(float(m[0]), true)],

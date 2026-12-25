@@ -191,6 +191,11 @@ static func tq_terminal_seg_coef(terminal: int) -> float:
 
 
 
+## 这一下解、捌是不是换成了终式（空间斩、次元斩）
+static func replaced(a) -> bool:
+	return own(a) and int(cast.get("terminal", 0)) != 0
+
+
 static func tq_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	if own(b) and int(temp(b).adapt) > 0 and not own(a):  # 魔虚罗：每层受到的伤害 −5%
@@ -262,7 +267,7 @@ static func damage_ops(item: Dictionary, a) -> Array:
 		ops.append({"op": "set", "field": "mode", "value": "magical" if id == 10232 or id == 10233 else "physical"})
 		if _tq():  # 天启篇：解无视物防 20%、捌 30%、终式 50%（不再是真实伤害），其余不无视
 			var keep := 1.0 if int(cast.get("terminal", 0)) != 0 or id in [10234, 10235] else (0.8 if id == 10229 else (0.7 if id == 10230 else 1.0))  # 终式的 50% 在 tq_ops（收口之后，不被夹到七成）
-			if keep < 1.0:
+			if keep < 1.0 and not XTianqiBase.TUNE_T935:  # T935：20%／30% 已写在改写表的 pierce 里，这里再减就叠乘了（36%／51%）
 				ops.append({"op": "mul", "field": "physicalDefenseRate", "value": keep})
 		elif true_hit(a, item):
 			ops.append({"op": "set", "field": "kind", "value": "true"})

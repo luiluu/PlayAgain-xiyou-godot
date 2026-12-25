@@ -182,11 +182,13 @@ func _options_tianqi() -> void:
 	await frames(2)
 	check("opt_ok_toggles", XConfig.flag("MapXy") != before)
 	check("opt_row_status_updates", str(sk.list.items[0].right) == ("开" if XConfig.flag("MapXy") else "关"), sk.list.items[0])
-	check("opt_card_title", sk.card.title == "坐标显示" and sk.card.desc != "", [sk.card.title, sk.card.desc])
-	# 屏蔽掉落是会话开关但确定进子页：详情牌写「确定进入」；战斗变速第 4 档显示「原速」；状态词没有英文 ON／OFF
+	check("opt_card_title", sk.card.title == "坐标显示" and sk.card.desc == "", [sk.card.title, sk.card.desc])
+	# 屏蔽掉落是会话开关但确定进子页：T892 DEL-24 去掉与底栏重复的「操作」节；战斗变速第 4 档显示「原速」；状态词没有英文 ON／OFF
 	var pi: int = page._list.find_custom(func(o): return o[1] == "pingbiDrop")
 	sk._sync_card(pi)
-	check("opt_pingbi_card_enter", str(sk.card.sections[0].text) == "确定进入。", sk.card.sections)
+	check("opt_pingbi_card_enter", sk.card.sections.is_empty(), sk.card.sections)
+	# 名字说得清的项（坐标显示）不写说明；要解释的项照写，逐字认定稿
+	check("opt_card_desc_text", sk.card.title == "屏蔽掉落" and sk.card.desc == "屏蔽指定品质装备", [sk.card.title, sk.card.desc])
 	var bi: int = page._list.find_custom(func(o): return o[1] == "battleAniSpeed")
 	var sp0 := XConfig.battle_speed()
 	XConfig.set_battle_speed(4)

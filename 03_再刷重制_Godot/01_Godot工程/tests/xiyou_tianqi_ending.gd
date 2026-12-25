@@ -147,7 +147,7 @@ func _codex_page() -> void:
 	await get_tree().process_frame
 	var texts := XAlienWorkshop.flatten(page.tree).map(func(r): return str(r.get("text", "")))
 	var total: int = int(XTianqiAlienCodex.progress("war")[1])
-	_check("page_codex", texts.has("本线异化图鉴（1／%d）" % total) and texts.has("战狂：？？　蚀骨　？？　？？"), texts)
+	_check("page_codex", texts.has("异化图鉴（1／%d）" % total) and texts.has("战狂：？？　蚀骨　？？　？？"), texts)
 	page.queue_free()
 	XState.current = s
 

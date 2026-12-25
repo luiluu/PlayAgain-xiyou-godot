@@ -1037,7 +1037,7 @@ func _test_skin_card_groups_rolled_affixes() -> void:
 		var titles := []
 		var has_base := false
 		for section in sections:
-			if section.title == "自带" and not section.rows.is_empty():
+			if section.title == "基础" and not section.rows.is_empty():
 				has_base = true
 			for row in section.rows:
 				if str(row.text).begins_with(str(fixture[2])):

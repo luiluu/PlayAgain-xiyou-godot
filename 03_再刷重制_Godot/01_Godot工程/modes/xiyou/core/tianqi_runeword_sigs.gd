@@ -710,7 +710,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 		return
 
 	# #5 泥泞（陷泥）：全体技命中敌人敏捷 -8%（首领 -4%），2 回合刷新不叠
-	if sig == "mire" and is_foe and dmg_skill and not immune and t.is_alive() and XTianqiRunewords.matches_skill("aoe", skill):
+	if sig == "mire" and is_foe and dmg_skill and not immune and t.is_alive() and XTianqiRunewords.matches_skill("aoe", skill, u):
 		st.mire[t] = 2
 		_refresh_enemy_param(t, false)
 		_bump_stat(st, "mire")
@@ -718,7 +718,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	# #9 喜悦之舞（借舞回气）：每回合首次给队友治疗或加增益时自回 3% 最大魔法
 	if sig == "dance_mp" and is_ally and u.is_alive():
 		var is_teammate: bool = (not is_same(t, u)) or (logic.alive(logic.actors).size() <= 1)
-		if is_teammate and int(st.dance_mp_turn.get(u, -1)) != int(logic.turn) and _is_heal_or_buff(skill, r):
+		if is_teammate and int(st.dance_mp_turn.get(u, -1)) != int(logic.turn) and _is_heal_or_buff(skill, r, u):
 			st.dance_mp_turn[u] = int(logic.turn)
 			var gain := floorf(u.mmp * 0.03)
 			if gain > 0.0 and not XTianqiHorsemen.starved(u, "mp", gain):
@@ -779,7 +779,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 				_bump_stat(st, "siphon")
 
 	# #19 天使庇护（庇护）：治疗友方给 1 层庇护（不叠），下次受击 -30%
-	if sig == "aegis" and is_ally and t.is_alive() and _is_heal_hit(skill, r):
+	if sig == "aegis" and is_ally and t.is_alive() and _is_heal_hit(skill, r, u):
 		st.aegis[t] = true
 		_bump_stat(st, "aegis")
 
@@ -808,7 +808,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 			_refresh_enemy_param(t, false)
 
 	# #33 治疗之神（神明疗愈）：治疗友方给目标伤害 +8%，3 回合（全伤池，不叠）
-	if sig == "divine_heal" and is_ally and t.is_alive() and _is_heal_hit(skill, r):
+	if sig == "divine_heal" and is_ally and t.is_alive() and _is_heal_hit(skill, r, u):
 		st.divine_heal[t] = 3
 		_bump_stat(st, "divine_heal")
 
@@ -819,16 +819,16 @@ static func _pair_key(u: XBattler, t: XBattler, logic) -> String:
 	return "%d:%d" % [uid, tid]
 
 
-static func _is_heal_hit(skill: Dictionary, r: Dictionary) -> bool:
+static func _is_heal_hit(skill: Dictionary, r: Dictionary, actor = null) -> bool:
 	if float(r.get("hp", 0.0)) < 0.0:
 		return true
-	if XTianqiRunewords.matches_skill("heal", skill):
+	if XTianqiRunewords.matches_skill("heal", skill, actor):
 		return true
 	return false
 
 
-static func _is_heal_or_buff(skill: Dictionary, r: Dictionary) -> bool:
-	if _is_heal_hit(skill, r):
+static func _is_heal_or_buff(skill: Dictionary, r: Dictionary, actor = null) -> bool:
+	if _is_heal_hit(skill, r, actor):
 		return true
 	var scope := int(skill.get("scope", 0))
 	if not (scope in [7, 8, 9, 10, 11]):
@@ -916,8 +916,8 @@ static func end_action(logic, u: XBattler, skill) -> Array:
 				# 全体技命中多目标，换到最后一个目标重新从 1 层起算（不跨目标沿用旧叠层）
 				st.bite[u] = {"target": targets[-1], "stacks": 1}
 
-	# 2M 卓越（余威）：放完大招之后 3 回合自身伤害 +10%（全伤池）
-	if batch_on("2M", logic.state) and _has_sig(logic, u, "afterglow") and u.is_alive() and XTianqiRunewords.matches_skill("ult", skill):
+	# 2M 卓越（余威）：放完天技之后 3 回合自身伤害 +10%（全伤池；T897：不提伤害，治疗／复活／辅助天技也算）
+	if batch_on("2M", logic.state) and _has_sig(logic, u, "afterglow") and u.is_alive() and XTianqiRunewords.matches_cast_tier("tianji", skill, u):
 		st.afterglow[u] = {"turns": 3, "fresh_turn": int(logic.turn)}
 		_bump_stat(st, "afterglow")
 
