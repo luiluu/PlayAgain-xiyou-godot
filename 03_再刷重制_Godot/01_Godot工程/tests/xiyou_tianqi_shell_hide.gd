@@ -62,9 +62,13 @@ func _run() -> void:
 	for k in XTianqiSkills.data().get("skills", {}):
 		if XTianqiSkills.is_shell(int(k)):
 			n += 1
-	# 上限＝实际数 273：T524（dev.934）前 247，T524 有意新增 24 个——裴钱武夫十境 4415～4424、练气十境 4426～4435（并入天赋无敌）、三笠 8143～8146（并入锻炼）；
-	# T543（dev.1005，db8b10d30）新增 1 个——黄泉 10182 斩意（原固定物攻加成已移除）；T663（dev.1006，0b2f519d0）新增 1 个——黄泉 10183 赤雨暴烈（原暴击伤害加成已移除），均属无实效被动收口本意隐藏（T668）。
-	_check("shell_count", n >= 240 and n <= 273, n)
+	# 上限＝实际数 278：T524（dev.934）前 247，T524 有意新增 24 个——裴钱武夫十境 4415～4424、练气十境 4426～4435（并入天赋无敌）、三笠 8143～8146（并入锻炼）；
+	# T543（dev.1005，db8b10d30）新增 1 个——黄泉 10182 斩意（原固定物攻加成已移除）；T663（dev.1006，0b2f519d0）新增 1 个——黄泉 10183 赤雨暴烈（原暴击伤害加成已移除），均属无实效被动收口本意隐藏（T668）；
+	# T927（dev.1104）有意新增 5 个——半步圣人 5777（原效果已移除）、奈叶 5688／5695／5701（已并入「魔法领域」）与 5693（已并入「穹极」）。
+	_check("shell_count", n >= 240 and n <= 278, n)
+	var t927_shells := [5688, 5693, 5695, 5701, 5777]
+	_check("shell_t927_five", t927_shells.all(func(id): return XTianqiSkills.is_shell(id)),
+		t927_shells.filter(func(id): return not XTianqiSkills.is_shell(id)))
 	var a: XActor = s.actor(25)
 	a.learn_skill(SHELL)
 	_check("learned", a.skill_ids.has(SHELL))
