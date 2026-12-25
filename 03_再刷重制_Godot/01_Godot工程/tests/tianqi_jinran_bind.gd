@@ -109,12 +109,12 @@ func _run() -> void:
 	XGojo.unlock_override = 1
 	J.ENABLED = true
 
-	# ---- 6 本命表＝现开放名册 ----
+	# ---- 6 本命表＝现开放名册＋还没开放、已配好专属法宝的 181 芙空、182 咩咩子（T918） ----
 	var roster := _roster()
 	var table: Dictionary = J.data().get("benming", {})
 	var tk := table.keys().map(func(k): return int(k))
 	tk.sort()
-	_check("6_table_is_roster", roster.size() == 154 and tk == roster, [roster.size(), tk.size(), roster.filter(func(x): return not tk.has(x)), tk.filter(func(x): return not roster.has(x))])
+	_check("6_table_is_roster", roster.size() == 154 and tk == roster + [181, 182], [roster.size(), tk.size(), roster.filter(func(x): return not tk.has(x)), tk.filter(func(x): return not roster.has(x))])
 
 	# ---- 5 逐人对齐：每人一个新档单独入队，断言合同（自选的五人断言「等玩家选」且没生成） ----
 	var bad := []
