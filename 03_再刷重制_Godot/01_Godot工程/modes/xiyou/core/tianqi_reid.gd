@@ -44,6 +44,8 @@ const WTYPES := 12  # 武器类型 1～12（System.weaponTypes）
 const ARMOR := 8002  # 专属法宝「六道木剑」
 const ARMOR_SLOT_TYPE := 13
 const TEMPLATE_ARMOR := 4581  # 同五条悟眼罩（XGojo.TEMPLATE_ARMOR）
+## 数同五条悟眼罩（XGojo.FABAO_NOTE，T913：超强者输出型专属法宝 12 件的中位），主攻一列归到物攻、副攻归魔攻
+const FABAO_NOTE := "\n<Magic Weapon>\n<Init Exp: 0>\n<Init Level: 1>\n<Max Level: 888>\n<mhp Param +17 per Level>\n<mmp Param +19 per Level>\n<atk Param +32 per Level>\n<def Param +17 per Level>\n<mat Param +15 per Level>\n<mdf Param +17 per Level>\n<agi Param +18 per Level>\n<luk Param +15 per Level>\n<quality:9>\n<ici:9>"
 const ADVANCE_ROW := 521
 const SAVE_SECTION := "reid"
 
@@ -93,9 +95,9 @@ static func actor_rec(base: Dictionary) -> Dictionary:
 	r.equips = [0, 0, 0, 0, 0]
 	r.initialLevel = 1
 	r.maxLevel = 99
-	r.profile = "英勇打击按六道轮转，走满一轮得一层轮回。"
+	r.profile = "「英勇打击」依六道轮转，走满一轮获 1 层轮回。"
 	r.traits = (r.get("traits", []) as Array).filter(func(t): return int(t.code) != 43)  # 11 号本体自带的决心（33）换成 11710
-	r.note = "<Actorquality: 10>\n<ActorNote>走完一整轮回来的初心者，只会英勇打击，按六道转着打。</ActorNote>\n<KyoTier:超强者>"
+	r.note = "<Actorquality: 10>\n<ActorNote>走完一整轮回来的初心者，只会「英勇打击」，依六道轮转出招。</ActorNote>\n<KyoTier:超强者>"
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	_actor_cache = [base, r]
 	return r
@@ -127,16 +129,17 @@ static func has_armor(id: int) -> bool:
 	return id == ARMOR and on()
 
 
-## 六道木剑。等级、每级属性、浸染、喂入等 T913（专属法宝口径）合进 main 再接，现在只有联动
+## 六道木剑：按正常专属法宝走（等级、喂入、浸染，本命登记在 jinran.json 183 行），外加「开战自带 1 层轮回」
 static func armor_rec(t: Array) -> Dictionary:
 	if _armor_cache.is_empty() and t.size() > TEMPLATE_ARMOR and t[TEMPLATE_ARMOR] is Dictionary:
 		var r: Dictionary = (t[TEMPLATE_ARMOR] as Dictionary).duplicate(true)
 		var who := XTianqiPlaceholders.name_of(ACTOR)
 		r.id = ARMOR
 		r.name = "六道木剑"
-		r.description = "法宝\n%s用了一整轮的木剑，剑身刻着六道。" % who
+		r.description = "法宝\n%s携行一整轮的木剑，剑身刻有六道。" % who
 		r.traits = []
-		r.note = "<req_level:1>\n<req_actors: %d>\n<pos=APs text=\\c[2]专属：%s size=18 color=rgba(255,255,255,1) line=false align=0>\n<pos=APs text=\\c[1]特效：每场战斗开局自带1层轮回 size=18 color=rgba(255,255,255,1) line=false align=0>" % [ACTOR, who]
+		r.note = "<req_level:1>\n<req_actors: %d>\n<pos=APs text=\\c[2]专属：%s size=18 color=rgba(255,255,255,1) line=false align=0>\n<pos=APs text=\\c[1]特效：开战时自带 1 层轮回 size=18 color=rgba(255,255,255,1) line=false align=0>" % [ACTOR, who]
+		r.note += FABAO_NOTE
 		r.meta = XTianqiSkills.parse_meta(r.note)
 		if r.get("equipment") is Dictionary:
 			r.equipment.requirements = {"actors": [ACTOR]}
@@ -210,6 +213,11 @@ static func cycle_start(s) -> String:
 	var d: Dictionary = XTianqiSave.section(s, SAVE_SECTION)
 	d["start"] = (start_of(s) + 1) % 6
 	return DAO_NAMES[int(d.start)]
+
+
+## 技能页那一行「英勇打击」：放起手那一道的卡（名字和「▶」跟着起手道走），等级、熟练度本来就六道共用
+static func menu_skill(a, sk: Dictionary) -> Dictionary:
+	return XDB.rec("Skills", DAOS[start_of()]) if int(sk.get("id", 0)) == DAOS[0] and own(a) else sk
 
 
 # ---- 战斗内状态 ----
@@ -495,7 +503,7 @@ static func flush(logic) -> Array:
 				d.reborn = true
 				a.hp = maxf(1.0, floorf(float(a.mhp) * REBIRTH_PCT / 100.0))
 				n -= 1
-				logs.append({"type": "battle_text", "text": "%s消耗1层轮回，转世归来！" % a.display_name()})
+				logs.append({"type": "battle_text", "text": "%s 消耗 1 层轮回，转世归来！" % a.display_name()})
 				logs.append({"type": "regen", "target": a, "hp": -float(a.hp), "views": logic.views([a])})
 			else:
 				n = 0

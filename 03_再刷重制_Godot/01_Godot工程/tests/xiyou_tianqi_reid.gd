@@ -36,6 +36,8 @@ func _run() -> void:
 	_wheel_api()
 	_ai()
 	_save()
+	_sword_fabao()
+	await _resolve_page()
 	_xiyou()
 	XTianqiPlaceholders.unlock_override = {}
 	XState.current = saved
@@ -425,6 +427,142 @@ func _save() -> void:
 	for i in 6:
 		XTianqiReid.cycle_start(back)
 	check("cycle_wraps", XTianqiReid.start_of(back) == 2)
+
+
+## 六道木剑按正常专属法宝走（照五条悟眼罩 T913 的专项）
+func _sword_fabao() -> void:
+	var s := _state()
+	XTianqi._joining = true
+	s.add_actor(183)
+	XTianqi._joining = false
+	var a := s.actor(183)
+	a.change_level(99)
+	s.set_variable(20, 36)
+	a.refresh_passive()
+	var J := XTianqiJinran
+	var sw = J.bound_item(s, 183)
+	var n_sword := func() -> int:
+		return a.raw_equip_list().filter(func(e): return e is Dictionary and int(e.get("base", 0)) == 8002).size() + s.gear.filter(func(e): return int(e.get("base", 0)) == 8002).size()
+	check("fb_bound", sw is Dictionary and int(sw.base) == 8002 and n_sword.call() == 1 and XTianqiReid.wears_sword(a), n_sword.call())
+	if not sw is Dictionary:
+		return
+	check("fb_magic", XMagicWeapon.is_magic(sw) and int(XMagicWeapon.level_of(sw)) == 1 and XMagicWeapon.max_level(sw) == 99.0, [XMagicWeapon.level_of(sw), XMagicWeapon.max_level(sw)])
+	check("fb_grade", XQuality.grade(sw) == 5 and not sw.has("tianqi_affixes"), XQuality.grade(sw))
+	check("fb_per_level", XActor.magic_per_level(sw) == [17.0, 19.0, 32.0, 17.0, 15.0, 17.0, 18.0, 15.0], XActor.magic_per_level(sw))
+	# 主攻换成物攻、别的列都跟眼罩一样
+	var mask: Array = XActor.magic_per_level(XDB.rec("Armors", XGojo.ARMOR))
+	var mine: Array = XActor.magic_per_level(sw)
+	check("fb_same_as_mask", mine[2] == mask[4] and mine[4] == mask[2] and [0, 1, 3, 5, 6, 7].all(func(i): return mine[i] == mask[i]), [mine, mask])
+	check("fb_table_hp_atk", XActor.magic_param(sw, 0) > 0.0 and XActor.magic_param(sw, 2) > 0.0 and XActor.magic_param(sw, 4) == 0.0, [XActor.magic_param(sw, 0), XActor.magic_param(sw, 2)])
+	var tier := int(sw[J.FIELD].tier)
+	check("fb_coef", J.item_coef_pct(sw, 180, s) == J.coef_pct(180, tier), tier)
+	var atk1 := XActor.magic_param(sw, 2)
+	sw[J.FIELD].tier = J.MAX_TIER
+	check("fb_coef_tier_up", XActor.magic_param(sw, 2) > atk1)
+	sw[J.FIELD].tier = tier
+	var atk_before := a.atk
+	XMagicWeapon.gain_exp(sw, 150.0, a)
+	check("fb_level_up", XMagicWeapon.level_of(sw) > 1.0 and a.atk > atk_before, [XMagicWeapon.level_of(sw), atk_before, a.atk])
+	# 当目标能喂；当材料不能喂、不能卖、不能丢
+	var junk_id := 0
+	for r in XDB.table("Armors"):
+		if r is Dictionary and str(r.get("name", "")) != "" and int(r.get("etypeId", 0)) == 3 and XQuality.grade(r) == 0 and not str(r.get("note", "")).contains("req_actors"):
+			junk_id = int(r.id)
+			break
+	s.gain_gear("armor", junk_id, 1)
+	var junk: Dictionary = s.gear.back()
+	var was := [XMagicWeapon.level_of(sw), XMagicWeapon.exp_of(sw)]
+	var fed := XFabaoFeed.feed(s, sw, [junk], a)
+	check("fb_feed", int(fed.used) == 1 and [XMagicWeapon.level_of(sw), XMagicWeapon.exp_of(sw)] != was, fed)
+	var slot := a.equip_slots().find(XTianqiReid.ARMOR_SLOT_TYPE)
+	XEquipment.change(s, a, slot, null)
+	check("fb_unequip", not XTianqiReid.wears_sword(a) and s.gear.any(func(e): return is_same(e, sw)))
+	XTianqi._joining = true
+	s.add_actor(13)
+	XTianqi._joining = false
+	var other = J.bound_item(s, 13)
+	if not other is Dictionary:
+		check("fb_other", false, s.party)
+		return
+	check("fb_not_food", XFabaoFeed.reason(s, other, sw) == "本命不能喂入" and int(XFabaoFeed.feed(s, other, [sw], null, true).used) == 0, XFabaoFeed.reason(s, other, sw))
+	check("fb_not_sold", J.is_benming(s, sw) and XSafeSell.reason(s, sw) == "本命" and not XItemMarks.can_sell(sw), XSafeSell.reason(s, sw))
+	XEquipment.change(s, a, slot, sw)
+	# 读档两次：等级、经验都在，只有一件；队里重新入队也不多给
+	var seen := []
+	for i in 2:
+		XState.current = XState.from_dict(JSON.parse_string(JSON.stringify(XState.current.to_dict())))
+		var w = J.bound_item(XState.current, 183)
+		var own: Array = XState.current.actor(183).raw_equip_list().filter(func(e): return e is Dictionary and int(e.get("base", 0)) == 8002)
+		var bag: Array = XState.current.gear.filter(func(e): return int(e.get("base", 0)) == 8002)
+		seen.append([own.size(), bag.size(), w != null and XMagicWeapon.level_of(w) == XMagicWeapon.level_of(sw) and XMagicWeapon.exp_of(w) == XMagicWeapon.exp_of(sw)])
+	check("fb_reload", seen == [[1, 0, true], [1, 0, true]], seen)
+
+
+func _press(action: String) -> void:
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+
+
+## 技能页点「决心」：走真的按键，两套界面各来一遍——换起手道、出提示、「英勇打击」那一行的名字和「▶」跟着走
+func _resolve_page() -> void:
+	for on in [false, true]:
+		var tag := "skin" if on else "old"
+		XUiSkin.FORCE = on
+		XConfig.ensure_loaded()
+		XConfig._values["codexUiSkin"] = on
+		var s := _state()
+		XTianqi._joining = true
+		s.add_actor(183)
+		XTianqi._joining = false
+		var page := XSkillScene.new()
+		page.actor_index = s.party.find(183)
+		add_child(page)
+		for i in 4:
+			await get_tree().process_frame
+		check("page_skin_" + tag, (page.skin != null) == on)
+		var a := s.actor(183)
+		var find := func(id: int) -> Array:
+			for t in page.types().size():
+				page.type_index = t
+				var at: int = page.entries().find_custom(func(k): return int(k.id) == id)
+				if at >= 0:
+					return [t, at]
+			return [-1, -1]
+		check("page_row_human_" + tag, find.call(11701)[1] >= 0)
+		var at: Array = find.call(XTianqiReid.RESOLVE)
+		check("page_has_resolve_" + tag, at[1] >= 0, page.types())
+		page.type_index = at[0]
+		page.index = at[1]
+		page.mode = "list"
+		page._refresh()
+		var mp0 := a.mp
+		check("page_resolve_usable_" + tag, page.usable(page.current()), page.current().get("name"))
+		XToast.shown.clear()
+		await _press("ui_accept")
+		await get_tree().process_frame
+		check("page_switched_" + tag, XTianqiReid.start_of(s) == 1 and page.mode == "list" and a.mp == mp0, [XTianqiReid.start_of(s), page.mode])
+		check("page_toast_" + tag, XToast.shown == ["起手之道已切为「畜生道」"], XToast.shown)
+		var row: Array = find.call(11702)
+		check("page_row_follows_" + tag, row[1] >= 0 and find.call(11701)[1] < 0)
+		page.type_index = row[0]
+		page.index = maxi(row[1], 0)
+		var sk := page.current()
+		var marked := (XTianqiSkills.spec(int(sk.id)).desc as Array).filter(func(x): return str(x).begins_with("▶"))
+		check("page_mark_" + tag, str(sk.name) == "英勇打击·畜生道" and marked.size() == 1 and str(marked[0]).begins_with("▶ 畜生道"), [sk.name, marked])
+		# 连点五下转回人道
+		page.type_index = at[0]
+		page.index = at[1]
+		page._refresh()
+		for i in 5:
+			await _press("ui_accept")
+		check("page_wrap_" + tag, XTianqiReid.start_of(s) == 0 and str(XToast.shown.back()) == "起手之道已切为「人道」", XToast.shown)
+		page.queue_free()
+		await get_tree().process_frame
+	XUiSkin.FORCE = false
 
 
 func _xiyou() -> void:
