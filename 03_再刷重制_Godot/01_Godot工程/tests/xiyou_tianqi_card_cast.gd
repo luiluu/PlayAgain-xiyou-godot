@@ -351,7 +351,7 @@ func _measure() -> Dictionary:
 	total = want.values().reduce(func(n, l): return n + l.size(), 0)
 	if part == EXTRA:
 		XGojo.unlock_override = 1  # 五条悟要解锁、芙空咩咩子还没开放：台上都放开，不然出手被拦、打不出伤害
-		XTianqiPlaceholders.unlock_override = {XTianqiFukong.ACTOR_FUKONG: true, XTianqiFukong.ACTOR_MIEMIEZI: true}
+		XTianqiPlaceholders.unlock_override = {XTianqiFukong.ACTOR_FUKONG: true, XTianqiFukong.ACTOR_MIEMIEZI: true, XTianqiReid.ACTOR: true}
 		want = _extra(want)
 		total = want.values().reduce(func(n, l): return n + l.size(), 0)
 	else:

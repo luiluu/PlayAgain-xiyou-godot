@@ -2024,7 +2024,12 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				sa["label"] = "护盾"
 				sa["text"] = str(sa.text).substr(m_sh.get_end())
 	var dmg_txt := " ".join(PackedStringArray(kv_rows.filter(func(x): return str(x.label) == "伤害").map(func(x): return str(x.text))))
-	kv_rows.append_array(_tidy_rows(cond_rows + sorted_attach + trait_rows, dmg_txt, has_once))
+	if pov.has("rows"):  # 定稿的整段行（里德六道一道一行）：原样摆，不拆行、不改语序
+		detail_rows.clear()
+		for row in (pov.rows as Array):
+			kv_rows.append({"label": str(row.label), "text": str(row.text), "color": XUiSkin.TEXT if str(row.text).begins_with("▶") else XUiSkin.TEXT_2, "verbatim": true})
+	else:
+		kv_rows.append_array(_tidy_rows(cond_rows + sorted_attach + trait_rows, dmg_txt, has_once))
 	# 5. 成长与本场
 	for r in buckets.get("growth", []):
 		var gt := _prx("^成长[：:]\\s*").sub(str(r.get("text", "")).strip_edges(), "").strip_edges()
@@ -2041,7 +2046,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格
 	var prev_lbl := ""
 	for kv in kv_rows:
-		if not kv.has("spans"):
+		if not kv.has("spans") and not kv.get("verbatim", false):
 			var kt := str(kv.get("text", ""))
 			if kt != "":
 				kv["text"] = _space_cjk_num(kt)

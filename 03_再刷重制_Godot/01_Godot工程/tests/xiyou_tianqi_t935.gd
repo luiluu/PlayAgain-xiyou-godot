@@ -63,10 +63,10 @@ func _flat(logs, out := []) -> Array:
 
 
 ## 出手一次，返回这一招（号在 ids 里）打出的每一下
-func _act(lg: XBattleLogic, a: XActor, id: int, ids := []) -> Array:
+func _act(lg: XBattleLogic, a: XActor, id: int, ids := [], force_crit := true) -> Array:
 	var sk := XDB.rec("Skills", id).duplicate(true)
 	sk.damage["variance"] = 0
-	XStateEffects.force_critical = true
+	XStateEffects.force_critical = force_crit
 	var logs := _flat(lg.act(a, sk, lg.enemies[0]))
 	XStateEffects.force_critical = false
 	var want: Array = [id] if ids.is_empty() else ids
@@ -183,21 +183,31 @@ func _bank(on: bool, tag: String) -> void:
 	for id in [174, 172]:
 		var got := {}
 		for k in [0.0, 0.25, 1.0]:
-			var st := _solo(id)
-			var a := st.actor(id)
-			_all_skills(a, [XYunshang.MOUNTAIN])
-			_robe_on(st, a)
-			var lg := _open(st)
-			XYunshang.data(a)["bank"] = a.mhp * XYunshang.BANK_CAP * k
-			var rows := _act(lg, a, XYunshang.MOUNTAIN)
-			var body := rows.filter(func(x): return str(x.type) == "hit")
-			var bank := rows.filter(func(x): return str(x.type) == "yunshang_derived")
-			got[k] = [_total(body, lg.enemies[0]), _total(bank, lg.enemies[0]), bank.size()]
-			if k == 1.0:
-				_check(tag + "bank_spent_%d" % id, float(XYunshang.data(a).bank) == 0.0, XYunshang.data(a).bank)
+			# 蓄势那一击自己掷暴击、不吃必爆；重来到整招全暴或全不暴，比值才比得准
+			for attempt in 40:
+				var st := _solo(id)
+				var a := st.actor(id)
+				_all_skills(a, [XYunshang.MOUNTAIN])
+				_robe_on(st, a)
+				var lg := _open(st)
+				XYunshang.data(a)["bank"] = a.mhp * XYunshang.BANK_CAP * k
+				for _i in attempt:
+					lg._float("t935_reroll")
+				var rows := _act(lg, a, XYunshang.MOUNTAIN, [], false)
+				if rows.any(func(x): return bool(x.get("critical", false)) != bool(rows[0].get("critical", false))):
+					continue
+				var body := rows.filter(func(x): return str(x.type) == "hit")
+				var bank := rows.filter(func(x): return str(x.type) == "yunshang_derived")
+				got[k] = [_total(body, lg.enemies[0]), _total(bank, lg.enemies[0]), bank.size()]
+				if k == 1.0:
+					_check(tag + "bank_spent_%d" % id, float(XYunshang.data(a).bank) == 0.0, XYunshang.data(a).bank)
+				break
+			_check(tag + "bank_samecrit_%d_%s" % [id, str(k)], got.has(k), k)
+		if got.size() < 3:
+			continue
 		var full: float = got[1.0][1] / maxf(1.0, got[1.0][0])
 		if on:
-			_check("bank_%d" % id, got[0.0][2] == 0 and got[1.0][2] == 1 and full > 0.05 and full <= 1.0 and absf(got[0.25][1] / got[1.0][1] - 0.25) < 0.03, [got, full])
+			_check("bank_%d" % id, got[0.0][2] == 0 and got[1.0][2] == 1 and full > 0.7 and full <= 1.0 + 1e-6 and absf(got[0.25][1] / got[1.0][1] - 0.25) < 0.03, [got, full])
 		else:
 			_check(tag + "bank_%d" % id, full > 5.0, [got, full])
 
