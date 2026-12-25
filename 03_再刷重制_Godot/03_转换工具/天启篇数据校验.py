@@ -6670,7 +6670,8 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
     w_lv = {1: (1, 29), 2: (30, 49), 3: (50, 69), 4: (70, 80), 5: (81, 999)}
     a_lv = {1: (1, 29), 2: (30, 49), 3: (50, 69), 4: (70, 79), 5: (80, 999)}
     # 原版元素增幅低于 5% 的两件防具白名单（不私涨原值：armor:327 原 3%，armor:501 原 4% 避 4 降 3%）
-    low_orig_whitelist = {('armor', '327'), ('armor', '501')}
+    # weapon:1146 的物理是 T936 补的，量过只给 +2%（协调 12-25 定，补多了超同位中位 1.15 倍；T890 重量时再校）
+    low_orig_whitelist = {('armor', '327'), ('armor', '501'), ('weapon', '1146')}
     rw_gear = set((rework or {}).get('gear', {}).keys())
     efabao = {int(r['id']) for r in (gear_table or {}).get('element_fabaos', {}).get('items', []) if isinstance(r, dict) and 'id' in r}
 

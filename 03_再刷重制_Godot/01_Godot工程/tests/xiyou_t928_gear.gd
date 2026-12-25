@@ -57,7 +57,7 @@ const T936_ADD := {"armor:328": [[3], 1], "armor:634": [[4], 2], "armor:642": [[
 	"armor:1562": [[1], 1], "armor:1743": [[1], 2], "armor:1764": [[2, 3, 4, 5, 6, 7, 8, 9], 2], "armor:1845": [[1], 2], "armor:1846": [[1], 2], "armor:1854": [[3], 2],
 	"armor:2318": [[7], 2], "armor:2564": [[3], 2], "armor:2595": [[1], 1], "armor:2939": [[8, 10], 2], "armor:3601": [[5], 1],
 	"armor:3607": [[1, 2, 3, 4, 5, 6, 7, 8, 9], 1], "armor:4079": [[1], 3],
-	"weapon:1077": [[1], 15], "weapon:1146": [[1], 5], "weapon:1154": [[1], 10], "weapon:1155": [[1], 10], "weapon:1392": [[1], 15], "weapon:1510": [[4], 8],
+	"weapon:1077": [[1], 10], "weapon:1146": [[1], 2], "weapon:1154": [[1], 10], "weapon:1155": [[1], 10], "weapon:1392": [[1], 15], "weapon:1510": [[4], 8],
 	"weapon:1504": [[3], 5], "weapon:1507": [[1], 5], "weapon:1521": [[1], 15], "weapon:1523": [[9], 10]}
 ## 启封没投放、删掉那句的（7997 是坐骑：启封坐骑只给敏捷和先制，本体加成不算）→ 卡面剩下的特效行里不许再有的字
 const T936_CUT := ["armor:122", "armor:127", "armor:632", "armor:833", "armor:3610", "armor:4035", "armor:4036", "armor:4037", "armor:4039", "armor:4040", "armor:4041",
@@ -432,7 +432,7 @@ func _t936(s: XState) -> void:
 		check("t936.cut.%s" % k, amp_of(gear(k)).is_empty() and lines(k).size() >= 1 and not lines(k).any(func(l): return pat.search(l) != null) and not lines(k).any(func(l): return l.strip_edges() in ["", "\\c[1]", "\\c[1]特效:"]), lines(k))
 	for k in T936_SAY:
 		check("t936.say.%s" % k, lines(k).count(T936_SAY[k]) == 1, lines(k))
-	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 28, [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
+	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 12 and amp_of(gear("weapon:1833")).get(2) == 28 and lines("weapon:1833").any(func(l): return l.contains("全属性伤+28%(物理+12%)")), [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
 	# 流光和星煌各用各的号
 	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域·星煌", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
 
