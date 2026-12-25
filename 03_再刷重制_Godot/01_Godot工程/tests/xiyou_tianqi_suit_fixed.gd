@@ -967,7 +967,7 @@ func _run() -> void:
 	XState.current = s
 
 	# 4m. T721（D310／D315／R2 P2-1）：#24 饮魔固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，
-	# 去掉底材同名旧元素增伤备注（所有元素伤害+12%），保留攻击速度+3 与合入独立词缀，关开关回原样；
+	# 去掉底材同名旧元素增伤备注（所有元素伤害+12%），保留攻击速度+3 与合入独立词缀；关开关只收起固有特效（底材那句旧元素增伤写了没能力，T936 起启封不显示）；
 	# #135 黄金腰包 D316 改为「黄金，黄金！」掉率／金钱各 +5%，同样无内部字眼。
 	var y_det: Array = inst_rows.call("armor", 632)
 	var y_card: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
@@ -991,8 +991,7 @@ func _run() -> void:
 		and y_card.any(func(t): return str(t).contains("攻击速度+3")) \
 		and y_old.has(want_desc_24) \
 		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) \
-		and y_det_off.any(func(t): return str(t).contains("所有元素伤害+12%")) \
-		and y_card_off.any(func(t): return str(t).contains("所有元素伤害+12%")) \
+		and not (y_det_off + y_card_off).any(func(t): return str(t).contains("所有元素伤害+12%") or str(t).contains("固有特效：饮魔")) \
 		and y_mod_rows.has("Mod特效：物品掉落+20%") and no_yinmo_bad.call(y_mod_rows) \
 		and no_internal.call(belt_det) and no_internal.call(belt_card)
 	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_det_off, y_mod_rows, y_old, b_old])

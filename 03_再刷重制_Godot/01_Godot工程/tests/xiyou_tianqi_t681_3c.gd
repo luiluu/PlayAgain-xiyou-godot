@@ -490,7 +490,7 @@ func _test_links_ten_hooks() -> void:
 			break
 	var rw_wp := {"kind": "weapon", "id": 1, "wtypeId": 1, "runewords": [int(rw15.get("id", 0))], "runewordName": str(rw15.get("name", ""))}
 	a.equips = [rw_wp]
-	var single_sk := {"id": 999906, "name": "测单", "stypeId": 1, "scope": 1, "damage": {"type": 1, "elementId": 1}}
+	var single_sk: Dictionary = XDB.rec("Skills", 793)  # 十字斩：T893 起单体数段按分类表认招，要用登记过的真技能
 	var rw_m_on := XTianqiRunewords.attack_mult(a, foe, single_sk)
 	_pick_all(a, {5: "yingfeng"})
 	var rw_m_off := XTianqiRunewords.attack_mult(a, foe, single_sk)

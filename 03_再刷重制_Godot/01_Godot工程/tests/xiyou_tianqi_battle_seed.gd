@@ -206,7 +206,9 @@ func _same_fight() -> void:
 	var off2 := _fight(_load_at(map, troop, key_k), troop)
 	_check("off_unpinned", not off1.pinned and not off2.pinned and str(off1.setup) == "" and str(off1.rule) != "[]")
 	_check("off_rule_differs", off1.rule != off2.rule, [off1.rule, off2.rule])
-	_check("off_no_counter", not (XState.current.flags.tianqi.get("rng", {}) as Dictionary).has("battle|%d" % troop))
+	# _load_at 在 key_k > 0 时自己会写计数，所以比「没往前推」，不比「没有这个键」
+	var off_rng := XState.current.flags.tianqi.get("rng", {}) as Dictionary
+	_check("off_no_counter", int(off_rng.get("battle|%d" % troop, 0)) == key_k, [off_rng, key_k])
 	XTianqiRandom.BATTLE_FROM_SAVE = true
 	XTianqiDrop.SIGNATURE = true
 	XTianqiDrop.GENERIC = true

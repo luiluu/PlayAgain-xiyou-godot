@@ -245,6 +245,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiFamineAlien.setup(self, s)  # 天启篇饥荒线异化（prepare 过才变）：饥饿、口粮、枯竭者、荒年者、掠夺者、熬夜者、透支者
 	XTianqiPlagueAlien.setup(self, s)  # 天启篇瘟疫线异化（prepare 过才变）：病灶、病弱、毒腺、混乱者、挑衅者、传染者、疫源
 	XTianqiDeathAlien.setup(self, s)  # 天启篇死亡线异化（prepare 过才变）：死期、宣判者、收尸人、丧钟、替身、骑士队长
+	XTianqiEnemyLine.fight_begin(self, s)  # T928（D509）：固定层表的图上，另定了层的场次（主席、骑士线剧情战）记下那一层
 	XTianqiSummit.setup(self, s)  # 天启篇 34 层（prepare 过才换）：鸿蒙老祖那只换成鸿钧
 	XRiftAlien.setup(self, s)  # 漩涡阶段怪物异化（西游，天启篇存档不动）：二阶只有画面，三阶起稀有、首领、守层者、深渊怪按阶段表异化（自己的随机流）
 	XTianqiSegAlien.setup(self, s)  # 天启篇按段异化（四线共用）：6 层起稀有、首领、守层者、深渊怪按段表异化，交给本线异化模块（在各线预设异化、34 层鸿钧之后）
@@ -3532,6 +3533,8 @@ var _direct_target: XBattler = null
 var _hit_direct = null
 ## T838 R1 斩风半伤：出手处正在打的这一段是武器多打的时＝技能号，否则 0；_extra_hit＝这一次 apply 就是那一段（XTianqiBreaker.extra_hit）
 var _extra_seg := 0
+## T928：正在打装备条件段追加的那几段时的出手者（XActionSequence._in_gear_if），这几段不回 TP
+var _gear_seg_user = null
 var _extra_rate := XTianqiBreaker.T838_HALF  # T863：那一段的伤害比例
 var _exec_forcing := false  # T863：正在跑的 execute 是不是强制行动（怒击之类的普攻不吃连击、指虎）
 var _extra_hit := {}
@@ -4225,7 +4228,8 @@ func _push_row_state(b: XBattler, id: int) -> void:
 ## Game_Action.applyItemUserEffect：行动者得 floor(tpGain × tcr)（gainSilentTp）
 func _user_tp_gain(u: XBattler, skill: Dictionary) -> void:
 	var resources := _operation_resources(u)  # 防御支不经 _apply，没有本次行动的资源上下文
-	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, floorf(float(skill.get("tpGain", 0)) * u.tcr)))  # 天启篇饥荒线：熬夜者
+	var gain := 0.0 if _gear_seg_user != null and is_same(u, _gear_seg_user) else floorf(float(skill.get("tpGain", 0)) * u.tcr)  # T928：装备追加的段数不额外回 TP
+	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, gain))  # 天启篇饥荒线：熬夜者
 	_finish_lifecycle_operation(resources, u)
 
 
@@ -5167,6 +5171,7 @@ func _phase(name: String) -> void:
 ## result：0 胜、1 逃、2 败，-1 不跑胜逃败效果（测试夹具等）。
 ## Custom Victory／Escape／Defeat Effect 只对我方（含后备），在原 endBattle 之前；胜利时 processVictory 已先 removeBattleStates。
 func end_battle(result := -1) -> void:
+	XTianqiEnemyLine.fight_end()  # T928：这一场另定的层到此为止（掉落、经验在这之前已经算完）
 	XActor.hold_off()  # T576：技能 id 表的保留不带出战斗
 	tianqi_restore()  # T086-a：收口开头再还原一次（打输、逃跑、事件中止、回标题都经过这里；结算前已还原过的是空的）
 	XTianqiEnemyAI.note_decision(self, null, [])  # 天启篇六维（T277 r1 P3-1）：不在静态变量里留上一场的敌人

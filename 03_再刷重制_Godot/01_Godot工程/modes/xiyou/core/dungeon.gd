@@ -197,8 +197,12 @@ static func battle_finished(troop: int, result: int, map_id: int) -> void:
 
 # ---- 副本 Boss 奖励（CE1439 的 Codex 脚本） ----
 
-## installNativeHonghuangRuntime.mapFloor：沿地图树往上找名字里的「N层」或「十二层」
+## installNativeHonghuangRuntime.mapFloor：沿地图树往上找名字里的「N层」或「十二层」。
+## 启封先查固定层表（XTianqiEnemyLine.fixed_floor，D509，T928）：沿树找不到层号的图、名字里的「一层」不是塔层的勇者之塔都按表
 static func map_floor(map_id: int) -> int:
+	var fixed := XTianqiEnemyLine.fixed_floor(map_id)
+	if fixed > 0:
+		return fixed
 	var i := map_id
 	var guard := 0
 	while i > 0 and guard < 20:
@@ -211,6 +215,12 @@ static func map_floor(map_id: int) -> int:
 			return f
 		i = int(info.get("parentId", 0))
 	return 0
+
+
+## 正在打的这一场按哪一层：D505／D506 单独定了层的（主席、骑士线剧情战等，见 XTianqiEnemyLine.fight_begin）照那层，其余同 map_floor
+static func fight_floor(map_id: int) -> int:
+	var f := XTianqiEnemyLine.fight_floor(map_id)
+	return f if f > 0 else map_floor(map_id)
 
 
 static func parse_floor(t: String) -> int:
@@ -230,7 +240,7 @@ static func parse_floor(t: String) -> int:
 
 ## CodexHonghuang.bossFloor：地图所在层，否则修行进度层（CodexZhenqi.progressFloor：变量 20 − 1，限 0～33）
 static func boss_floor(map_id: int) -> int:
-	var f := map_floor(map_id)
+	var f := fight_floor(map_id)
 	if f > 0:
 		return f
 	var s := XState.current

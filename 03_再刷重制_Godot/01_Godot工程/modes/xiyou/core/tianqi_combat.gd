@@ -351,7 +351,7 @@ static func enemy_floor(e) -> int:
 	if f > 0:
 		return f
 	var s := XState.current
-	return XDungeon.map_floor(s.map_id) if s != null else 0
+	return XDungeon.fight_floor(s.map_id) if s != null else 0
 
 
 const META_KEEP_FLOOR := "t285_floor"

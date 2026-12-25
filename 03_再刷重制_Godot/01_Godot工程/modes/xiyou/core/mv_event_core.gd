@@ -264,6 +264,9 @@ func _execute(c: Dictionary):
 			212, 230:
 				if casino_root:
 					return null
+	if code == 355 and XAbyssMerchant.extra_reward(state(), str(p[0])):  # T928：启封里补的那条换成整份通关奖励 CE1439
+		code = 117
+		p = [XAbyssMerchant.REWARD_EVENT]
 	match code:
 		101:
 			# MV command101：文字、紧跟的选项/数值输入合成一条消息

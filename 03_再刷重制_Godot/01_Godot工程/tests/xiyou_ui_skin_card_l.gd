@@ -175,7 +175,7 @@ func _graphics() -> void:
 		check("gfx_card_%s" % row[0], c.desc == row[2] and c.subtitle == page.status_text(i) and c.sections[0].title == "可选", c)
 		var labels: Array = (c.sections[0].lines as Array).map(func(l): return l.left)
 		check("gfx_choices_%s" % row[0], labels.size() == XGraphicsOptionsScene.choices(row[0]).size(), labels)
-		var now := (c.sections[0].lines as Array).filter(func(l): return l.right.contains("现在"))
+		var now := (c.sections[0].lines as Array).filter(func(l): return l.right.contains("当前"))
 		check("gfx_now_%s" % row[0], now.size() == 1, now)
 	page.index = 0
 	await shots("L_画质_常态")

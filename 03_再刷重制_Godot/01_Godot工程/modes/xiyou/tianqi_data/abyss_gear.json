@@ -1,0 +1,1302 @@
+{
+ "version": 1,
+ "_note": "T928 启封深渊装备覆盖层（XTianqiAbyss，只认启封存档；generated/ 不改）。remove＝没人能穿的 36 件（护符等已删栏位、学不到招的）和停产的 10 件，从全部深渊商人名单去掉。shelves＝整张换掉的货架。drops＝敌人掉落行：swap 旧件→新件（概率照原行，空串＝删掉这行），add＝另加的行 [件, 百分数]。map_names＝深渊图名（地图表、显示名、商人路线名三处）。armors／weapons＝装备记录：req_level 改需求等级（备注、卡面一起），quality 8 升不朽（连颜色标签），note_remove／note_sub／note_add 同 skill_rework.json，desc 换整张卡面的特效行，traits 整组换，suits 改套装登记，description 换说明。",
+ "remove": [
+  "armor:935",
+  "armor:1015",
+  "armor:1022",
+  "armor:1023",
+  "armor:1627",
+  "armor:2533",
+  "armor:2577",
+  "armor:2608",
+  "armor:2666",
+  "armor:2667",
+  "armor:2944",
+  "armor:2982",
+  "armor:3586",
+  "armor:3682",
+  "armor:3687",
+  "armor:3753",
+  "armor:3758",
+  "armor:3778",
+  "armor:3783",
+  "armor:4126",
+  "armor:4127",
+  "armor:4128",
+  "armor:4129",
+  "armor:4130",
+  "armor:4131",
+  "armor:4132",
+  "armor:4133",
+  "armor:4134",
+  "armor:4135",
+  "armor:4136",
+  "armor:4137",
+  "armor:4138",
+  "armor:4139",
+  "armor:4140",
+  "armor:4476",
+  "armor:4477",
+  "weapon:1526",
+  "weapon:1527",
+  "weapon:1528",
+  "weapon:1529",
+  "weapon:1530",
+  "weapon:1619",
+  "weapon:1620",
+  "weapon:1698",
+  "weapon:1702",
+  "weapon:2005"
+ ],
+ "shelves": {
+  "160": [
+   "armor:1578",
+   "armor:1579",
+   "armor:1580",
+   "armor:1581",
+   "armor:1582",
+   "armor:1583",
+   "armor:2576",
+   "armor:2578",
+   "armor:2604",
+   "weapon:1106",
+   "weapon:1107",
+   "weapon:1108",
+   "weapon:1109",
+   "weapon:1396",
+   "weapon:1399",
+   "weapon:1400"
+  ]
+ },
+ "drops": {
+  "149": {
+   "swap": {
+    "armor:1022": "armor:1013"
+   }
+  },
+  "150": {
+   "swap": {
+    "armor:935": "armor:1021"
+   }
+  },
+  "152": {
+   "swap": {
+    "armor:1023": "armor:1013",
+    "armor:1015": "armor:1021"
+   }
+  },
+  "153": {
+   "swap": {
+    "armor:1022": "armor:1013"
+   }
+  },
+  "154": {
+   "swap": {
+    "armor:935": "armor:1021"
+   }
+  },
+  "156": {
+   "swap": {
+    "armor:1023": "armor:1013",
+    "armor:1015": "armor:1021"
+   }
+  },
+  "220": {
+   "swap": {
+    "armor:2577": "armor:1581"
+   }
+  },
+  "223": {
+   "swap": {
+    "armor:2577": "armor:1581"
+   }
+  },
+  "249": {
+   "swap": {
+    "armor:1627": "armor:1631"
+   }
+  },
+  "253": {
+   "swap": {
+    "armor:1627": "armor:1631"
+   }
+  },
+  "296": {
+   "swap": {
+    "armor:2608": "armor:1628"
+   }
+  },
+  "297": {
+   "swap": {
+    "armor:2608": "armor:1628"
+   }
+  },
+  "383": {
+   "swap": {
+    "armor:2533": "armor:2523"
+   }
+  },
+  "388": {
+   "swap": {
+    "armor:2533": "armor:2523"
+   }
+  },
+  "429": {
+   "swap": {
+    "armor:2666": "armor:2660"
+   }
+  },
+  "430": {
+   "swap": {
+    "armor:2944": "armor:2662"
+   }
+  },
+  "431": {
+   "swap": {
+    "armor:2667": "armor:2937"
+   }
+  },
+  "433": {
+   "swap": {
+    "armor:2666": "armor:2660"
+   }
+  },
+  "434": {
+   "swap": {
+    "armor:2944": "armor:2662"
+   }
+  },
+  "435": {
+   "swap": {
+    "armor:2667": "armor:2937"
+   }
+  },
+  "472": {
+   "swap": {
+    "armor:2982": "armor:2979"
+   }
+  },
+  "584": {
+   "swap": {
+    "weapon:1526": ""
+   },
+   "add": [
+    [
+     "weapon:1396",
+     0.5
+    ],
+    [
+     "armor:1578",
+     0.5
+    ],
+    [
+     "armor:1581",
+     0.5
+    ]
+   ]
+  },
+  "585": {
+   "swap": {
+    "weapon:1527": "",
+    "weapon:1702": ""
+   },
+   "add": [
+    [
+     "weapon:1400",
+     0.5
+    ],
+    [
+     "armor:2576",
+     0.5
+    ],
+    [
+     "armor:1582",
+     0.5
+    ]
+   ]
+  },
+  "586": {
+   "swap": {
+    "weapon:1528": "",
+    "weapon:1698": ""
+   },
+   "add": [
+    [
+     "weapon:1108",
+     0.5
+    ],
+    [
+     "armor:1580",
+     0.5
+    ],
+    [
+     "armor:2578",
+     0.5
+    ]
+   ]
+  },
+  "587": {
+   "swap": {
+    "weapon:1529": "",
+    "weapon:1620": "",
+    "weapon:2005": ""
+   },
+   "add": [
+    [
+     "weapon:1109",
+     0.5
+    ],
+    [
+     "weapon:1399",
+     0.5
+    ],
+    [
+     "armor:1583",
+     0.5
+    ],
+    [
+     "armor:2604",
+     0.5
+    ]
+   ]
+  },
+  "588": {
+   "swap": {
+    "weapon:1530": "",
+    "weapon:1619": ""
+   },
+   "add": [
+    [
+     "weapon:1106",
+     0.5
+    ],
+    [
+     "weapon:1107",
+     0.5
+    ],
+    [
+     "armor:1579",
+     0.5
+    ]
+   ]
+  },
+  "592": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "593": {
+   "swap": {
+    "armor:3682": "armor:3679",
+    "armor:4476": ""
+   }
+  },
+  "594": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "595": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "596": {
+   "swap": {
+    "armor:4476": ""
+   }
+  },
+  "601": {
+   "swap": {
+    "armor:3586": "armor:3685"
+   }
+  },
+  "602": {
+   "swap": {
+    "armor:3687": "weapon:1552"
+   }
+  },
+  "632": {
+   "swap": {
+    "armor:3778": "armor:3774"
+   }
+  },
+  "652": {
+   "swap": {
+    "armor:3753": "armor:3754"
+   }
+  },
+  "655": {
+   "swap": {
+    "armor:3758": "armor:2977",
+    "armor:4477": ""
+   }
+  },
+  "656": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "657": {
+   "swap": {
+    "armor:3758": "armor:2979",
+    "armor:4477": ""
+   }
+  },
+  "658": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "659": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "660": {
+   "swap": {
+    "armor:4477": ""
+   }
+  },
+  "665": {
+   "swap": {
+    "armor:3783": "armor:3786"
+   }
+  },
+  "731": {
+   "swap": {
+    "armor:4140": "armor:4117"
+   }
+  },
+  "732": {
+   "swap": {
+    "armor:4139": "armor:4118"
+   }
+  },
+  "733": {
+   "swap": {
+    "armor:4138": "armor:4119"
+   }
+  },
+  "734": {
+   "swap": {
+    "armor:4137": "armor:4120"
+   }
+  },
+  "735": {
+   "swap": {
+    "armor:4136": "armor:4121"
+   }
+  },
+  "736": {
+   "swap": {
+    "armor:4135": "armor:4122"
+   }
+  },
+  "737": {
+   "swap": {
+    "armor:4134": "armor:4123"
+   }
+  },
+  "738": {
+   "swap": {
+    "armor:4133": "armor:4124"
+   }
+  },
+  "739": {
+   "swap": {
+    "armor:4132": "armor:4125"
+   }
+  },
+  "740": {
+   "swap": {
+    "armor:4131": "armor:4117"
+   }
+  },
+  "741": {
+   "swap": {
+    "armor:4130": "armor:4118"
+   }
+  },
+  "742": {
+   "swap": {
+    "armor:4126": "armor:4119",
+    "armor:4129": "armor:4120"
+   }
+  },
+  "743": {
+   "swap": {
+    "armor:4127": "armor:4121",
+    "armor:4128": "armor:4122"
+   }
+  }
+ },
+ "map_names": {
+  "167": "深渊:浊之深渊",
+  "168": "深渊:蚀之魔渊",
+  "177": "深渊:未知存在"
+ },
+ "armors": {
+  "122": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效：火伤\\+166% *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "127": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效：全伤\\+50% *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "261": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：寒冰伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "328": {
+   "note_remove": [
+    "Element Amplify 3"
+   ],
+   "note_add": "\n<Element Amplify 3: +18%>"
+  },
+  "489": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：神圣伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "496": {
+   "note_sub": [
+    [
+     "<Element Amplify 4: \\+14%>",
+     "<Element Amplify 6: +14%>"
+    ]
+   ]
+  },
+  "498": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：雷电伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "632": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:饮魔\\(所有元素伤害\\+12%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "634": {
+   "note_add": "\n<Element Amplify 4: +20%>"
+  },
+  "642": {
+   "note_add": "\n<Element Amplify 8: +20%>"
+  },
+  "833": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:神圣祷告\\(神圣伤害\\+25%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "843": {
+   "note_sub": [
+    [
+     "<Element Amplify 5: \\+24%>",
+     "<Element Amplify 6: +24%>"
+    ]
+   ]
+  },
+  "919": {
+   "note_remove": [
+    "Element Amplify (?:5)"
+   ]
+  },
+  "946": {
+   "note_sub": [
+    [
+     "Element Amplify 3:",
+     "Element Amplify 7:"
+    ]
+   ]
+  },
+  "985": {
+   "note_add": "\n<Element Amplify 1: +10%>"
+  },
+  "988": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 3:"
+    ]
+   ]
+  },
+  "996": {
+   "note_sub": [
+    [
+     "<Element Amplify 3: \\+30%>",
+     "<Element Amplify 8: +30%>"
+    ]
+   ]
+  },
+  "1009": {
+   "note_sub": [
+    [
+     "Element Amplify 3:",
+     "Element Amplify 4:"
+    ]
+   ]
+  },
+  "1054": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "1086": {
+   "note_add": "\n<Element Amplify 4: +20%>"
+  },
+  "1096": {
+   "note_add": "\n<Element Amplify 3: +22%>"
+  },
+  "1538": {
+   "note_add": "\n<Element Amplify 1: +18%>"
+  },
+  "1562": {
+   "note_add": "\n<Element Amplify 1: +15%>"
+  },
+  "1578": {
+   "note_sub": [
+    [
+     "特效:深渊之力\\([^>]*?\\)(?= size)",
+     "特效：「坍缩黑洞」追加 2 段，总伤害 +12%"
+    ]
+   ]
+  },
+  "1583": {
+   "req_level": 40
+  },
+  "1595": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 1:"
+    ]
+   ]
+  },
+  "1596": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 1:"
+    ]
+   ]
+  },
+  "1597": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "1598": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "1600": {
+   "note_sub": [
+    [
+     "特效:凛霜\\([^>]*?\\)(?= size)",
+     "特效：「星辰碎冰」追加 2 段，总伤害 +12%"
+    ]
+   ]
+  },
+  "1620": {
+   "note_add": "\n<Element Amplify 7: +25%>"
+  },
+  "1621": {
+   "note_add": "\n<Element Amplify 7: +30%>"
+  },
+  "1622": {
+   "note_add": "\n<Element Amplify 7: +20%>"
+  },
+  "1638": {
+   "note_sub": [
+    [
+     "Element Amplify 1:",
+     "Element Amplify 4:"
+    ]
+   ]
+  },
+  "1651": {
+   "note_sub": [
+    [
+     "Element Amplify 3:",
+     "Element Amplify 4:"
+    ]
+   ]
+  },
+  "1668": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：所有元素伤害 +1% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "1736": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：大地伤害 +2% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "1743": {
+   "note_add": "\n<Element Amplify 1: +20%>"
+  },
+  "1745": {
+   "note_sub": [
+    [
+     "Element Amplify 3:",
+     "Element Amplify 4:"
+    ]
+   ]
+  },
+  "1764": {
+   "note_add": "\n<Element Amplify 2: +28%>\n<Element Amplify 3: +28%>\n<Element Amplify 4: +28%>\n<Element Amplify 5: +28%>\n<Element Amplify 6: +28%>\n<Element Amplify 7: +28%>\n<Element Amplify 8: +28%>\n<Element Amplify 9: +28%>"
+  },
+  "1845": {
+   "note_add": "\n<Element Amplify 1: +20%>"
+  },
+  "1846": {
+   "note_add": "\n<Element Amplify 1: +35%>"
+  },
+  "1851": {
+   "note_add": "\n<Element Amplify 7: +30%>"
+  },
+  "1854": {
+   "note_add": "\n<Element Amplify 3: +20%>"
+  },
+  "1869": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 3:"
+    ]
+   ]
+  },
+  "2318": {
+   "note_add": "\n<Element Amplify 7: +70%>"
+  },
+  "2534": {
+   "note_sub": [
+    [
+     "特效:死亡枪手\\([^>]*?\\)(?= size)",
+     "特效：枪械伤害 +20%"
+    ]
+   ],
+   "note_add": "\n<pos=APs text=\\c[1]特效：「死亡弹幕」追加 3 段，总伤害 +12% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "2564": {
+   "note_add": "\n<Element Amplify 3: +15%>"
+  },
+  "2580": {
+   "note_sub": [
+    [
+     "特效:烁灭\\([^>]*?\\)(?= size)",
+     "特效：开场身化流光，所有闪避 +50%，持续 1 回合"
+    ]
+   ],
+   "note_add": "\n<StartPushState10890: 100%>"
+  },
+  "2592": {
+   "note_sub": [
+    [
+     "Element Amplify 1:",
+     "Element Amplify 5:"
+    ]
+   ]
+  },
+  "2595": {
+   "note_add": "\n<Element Amplify 1: +10%>"
+  },
+  "2597": {
+   "note_remove": [
+    "Element Amplify (?:3|4|5|6|7|8|9)"
+   ]
+  },
+  "2611": {
+   "note_add": "\n<Element Amplify 2: +20%>\n<Element Amplify 3: +20%>\n<Element Amplify 4: +20%>\n<Element Amplify 5: +20%>\n<Element Amplify 6: +20%>\n<Element Amplify 7: +20%>\n<Element Amplify 8: +20%>\n<Element Amplify 9: +20%>"
+  },
+  "2938": {
+   "note_sub": [
+    [
+     "DepassiveHarmRe07:",
+     "DepassiveHarmRe05:"
+    ]
+   ]
+  },
+  "2939": {
+   "note_add": "\n<Element Amplify 10: +25%>"
+  },
+  "2976": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 1:"
+    ]
+   ]
+  },
+  "2978": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 1:"
+    ]
+   ]
+  },
+  "2985": {
+   "note_sub": [
+    [
+     "Element Amplify 9:",
+     "Element Amplify 8:"
+    ]
+   ]
+  },
+  "3601": {
+   "note_add": "\n<Element Amplify 5: +15%>"
+  },
+  "3607": {
+   "note_add": "\n<Element Amplify 1: +15%>\n<Element Amplify 2: +15%>\n<Element Amplify 3: +15%>\n<Element Amplify 4: +15%>\n<Element Amplify 5: +15%>\n<Element Amplify 6: +15%>\n<Element Amplify 7: +15%>\n<Element Amplify 8: +15%>\n<Element Amplify 9: +15%>"
+  },
+  "3610": {
+   "note_sub": [
+    [
+     "全伤\\+30%，",
+     ""
+    ]
+   ]
+  },
+  "3645": {
+   "note_sub": [
+    [
+     "火焰伤害",
+     "自然伤害"
+    ]
+   ]
+  },
+  "3650": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：大地伤害 +2% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "3746": {
+   "note_sub": [
+    [
+     "特效:奥[数术]波动额外释放一次",
+     "特效：「奥术波动」追加 1 段，总伤害 +3%"
+    ]
+   ]
+  },
+  "3750": {
+   "note_sub": [
+    [
+     "特效:奥[数术]波动额外释放4次",
+     "特效：「奥术波动」追加 4 段，总伤害 +9%"
+    ]
+   ]
+  },
+  "3774": {
+   "note_sub": [
+    [
+     "特效:终伤、爆伤\\+25%",
+     "特效：伤害、爆伤 +25%"
+    ]
+   ],
+   "quality": 8,
+   "description": "头盔·布甲\n三眼神将留下的发冠，额心一道细缝，似睁非睁。"
+  },
+  "3775": {
+   "quality": 8
+  },
+  "3776": {
+   "quality": 8
+  },
+  "3777": {
+   "quality": 8
+  },
+  "3784": {
+   "quality": 8
+  },
+  "3785": {
+   "quality": 8
+  },
+  "3786": {
+   "quality": 8,
+   "note_sub": [
+    [
+     "Element Amplify 3:",
+     "Element Amplify 7:"
+    ],
+    [
+     "DepassiveHarmRe06:",
+     "DepassiveHarmRe07:"
+    ],
+    [
+     "特效:无视奥[数术]防御\\+1%",
+     "特效：无视敌人奥术抗性 +1%"
+    ]
+   ]
+  },
+  "3936": {
+   "note_add": "\n<Element Amplify 1: +55%>"
+  },
+  "3937": {
+   "note_add": "\n<Element Amplify 1: +35%>"
+  },
+  "3940": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 3:"
+    ],
+    [
+     "DepassiveHarmRe04:",
+     "DepassiveHarmRe03:"
+    ]
+   ]
+  },
+  "3981": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "3982": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "3983": {
+   "note_add": "\n<Element Amplify 1: +50%>"
+  },
+  "3984": {
+   "note_add": "\n<Element Amplify 1: +70%>"
+  },
+  "3985": {
+   "note_add": "\n<Element Amplify 1: +40%>"
+  },
+  "3986": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4002": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "4003": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4004": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "4005": {
+   "note_add": "\n<Element Amplify 1: +55%>"
+  },
+  "4006": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4007": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4010": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4011": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "4012": {
+   "note_add": "\n<Element Amplify 1: +55%>"
+  },
+  "4013": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4014": {
+   "note_sub": [
+    [
+     "\npos=APs text=",
+     "\n<pos=APs text="
+    ]
+   ],
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4023": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "4024": {
+   "note_add": "\n<Element Amplify 1: +55%>"
+  },
+  "4025": {
+   "note_add": "\n<Element Amplify 1: +45%>"
+  },
+  "4035": {
+   "note_sub": [
+    [
+     "火焰、黑暗伤\\+70%，",
+     ""
+    ]
+   ]
+  },
+  "4036": {
+   "note_sub": [
+    [
+     "火焰、黑暗伤\\+65%，",
+     ""
+    ]
+   ]
+  },
+  "4037": {
+   "note_sub": [
+    [
+     "火焰、黑暗伤\\+55%，",
+     ""
+    ]
+   ]
+  },
+  "4039": {
+   "note_sub": [
+    [
+     "大地、寒冰伤\\+70%，",
+     ""
+    ]
+   ]
+  },
+  "4040": {
+   "note_sub": [
+    [
+     "大地、寒冰伤\\+65%，",
+     ""
+    ]
+   ]
+  },
+  "4041": {
+   "note_sub": [
+    [
+     "大地、寒冰伤\\+55%，",
+     ""
+    ]
+   ]
+  },
+  "4043": {
+   "note_sub": [
+    [
+     "全伤\\+60%，",
+     ""
+    ]
+   ]
+  },
+  "4044": {
+   "note_sub": [
+    [
+     "全伤\\+55%，",
+     ""
+    ]
+   ]
+  },
+  "4045": {
+   "note_sub": [
+    [
+     "全伤伤\\+45%，",
+     ""
+    ]
+   ]
+  },
+  "4073": {
+   "note_sub": [
+    [
+     "Element Amplify 9:",
+     "Element Amplify 7:"
+    ]
+   ]
+  },
+  "4079": {
+   "note_remove": [
+    "Element Amplify1"
+   ],
+   "note_add": "\n<Element Amplify 1: +50%>"
+  },
+  "4110": {
+   "note_add": "\n<AgainUseAll: 5>",
+   "note_sub": [
+    [
+     "特效:敏捷\\*110%，技能再次释放\\+5%",
+     "特效：敏捷 +10%，技能再次释放 +5%"
+    ]
+   ],
+   "traits": [
+    {
+     "code": 22,
+     "dataId": 2,
+     "value": 0.3
+    },
+    {
+     "code": 21,
+     "dataId": 6,
+     "value": 1.1
+    }
+   ]
+  },
+  "4115": {"note_remove": ["Element Amplify 1", "passiveHarmRi"], "note_sub": [["<passiveCrHarmRi:30\\s*(?=\n)", "<passiveCrHarmRi:10>"]], "traits": [{"code": 22, "dataId": 2, "value": 0.3}, {"code": 22, "dataId": 0, "value": 0.3}, {"code": 21, "dataId": 0, "value": 1.15}, {"code": 21, "dataId": 3, "value": 1.2}, {"code": 21, "dataId": 5, "value": 1.2}, {"code": 22, "dataId": 1, "value": 0.25}, {"code": 22, "dataId": 4, "value": 0.25}], "desc": ["暴击、命中 +30%", "所有闪避 +25%", "\\c[1]特效：生命 +15%", "\\c[1]特效：物抗、魔抗 +20%", "\\c[1]特效：爆伤 +10%"]},
+  "4141": {
+   "note_sub": [
+    [
+     "特效:死亡弹幕\\*灭额外攻击3次",
+     "特效：「死亡弹幕*灭」追加 3 段，总伤害 +12%"
+    ],
+    [
+     "套装\\(2\\):'死亡弹幕\\*灭'伤害\\+150%",
+     "套装（2）：伤害 +5%"
+    ]
+   ]
+  },
+  "4286": {
+   "note_sub": [
+    [
+     "Element Amplify 7:",
+     "Element Amplify 4:"
+    ],
+    [
+     "Element Amplify 8:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "4287": {
+   "note_sub": [
+    [
+     "Element Amplify 7:",
+     "Element Amplify 3:"
+    ],
+    [
+     "Element Amplify 8:",
+     "Element Amplify 5:"
+    ]
+   ]
+  },
+  "4315": {
+   "note_sub": [
+    [
+     "Element Amplify 3:",
+     "Element Amplify 2:"
+    ]
+   ]
+  },
+  "4368": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]雷电伤\\+40% *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "4381": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:畸变\\(物理伤害\\+45%\\) *size=[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "7997": {
+   "note_sub": [
+    [
+     "<pos=APs text=\\\\c\\[1\\]特效:神圣伤害\\+150% *size=[^>]*>\\n?",
+     ""
+    ],
+    [
+     "<Element Amplify  8: \\+150%>\\n?",
+     ""
+    ]
+   ]
+  }
+ },
+ "weapons": {
+  "679": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 3:"
+    ]
+   ]
+  },
+  "724": {
+   "note_sub": [
+    [
+     "Element Amplify 4:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "968": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "1045": {
+   "traits": [
+    {
+     "code": 31,
+     "dataId": 1,
+     "value": 0
+    },
+    {
+     "code": 22,
+     "dataId": 2,
+     "value": 0.15
+    },
+    {
+     "code": 54,
+     "dataId": 2,
+     "value": 1
+    },
+    {
+     "code": 22,
+     "dataId": 0,
+     "value": 0.15
+    },
+    {
+     "code": 43,
+     "dataId": 463,
+     "value": 1
+    }
+   ],
+   "note_sub": [
+    [
+     "特效:龙拳\\([^>]*?\\)(?= size)",
+     "特效：习得「升龙拳」（3 段），总伤害 +12%"
+    ]
+   ]
+  },
+  "1077": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "1108": {
+   "note_sub": [
+    [
+     "特效:十字斩·灭绝式\\([^>]*?\\)(?= size)",
+     "特效：「十字斩」追加 3 段，总伤害 +12%"
+    ]
+   ]
+  },
+  "1146": {
+   "note_add": "\n<Element Amplify 1: +17%>"
+  },
+  "1154": {
+   "note_add": "\n<Element Amplify 1: +25%>"
+  },
+  "1155": {
+   "note_add": "\n<Element Amplify 1: +30%>"
+  },
+  "1344": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 1:"
+    ]
+   ]
+  },
+  "1378": {
+   "note_sub": [
+    [
+     "Element Amplify 1:",
+     "Element Amplify 6:"
+    ]
+   ]
+  },
+  "1392": {
+   "note_add": "\n<Element Amplify 1: +65%>"
+  },
+  "1400": {
+   "note_sub": [
+    [
+     "Element Amplify 1:",
+     "Element Amplify 2:"
+    ]
+   ]
+  },
+  "1504": {
+   "note_add": "\n<Element Amplify 3: +10%>"
+  },
+  "1507": {
+   "note_add": "\n<Element Amplify 1: +15%>"
+  },
+  "1510": {
+   "note_add": "\n<Element Amplify 4: +15%>"
+  },
+  "1521": {
+   "note_add": "\n<Element Amplify 1: +60%>"
+  },
+  "1523": {
+   "note_add": "\n<Element Amplify 9: +25%>"
+  },
+  "1538": {
+   "note_sub": [
+    [
+     "Element Amplify 2:",
+     "Element Amplify 1:"
+    ]
+   ]
+  },
+  "1563": {
+   "note_add": "\n<pos=APs text=\\c[1]特效：物理伤害 +20% size=18 color=rgba(255,255,255,1) line=false align=0>"
+  },
+  "1609": {
+   "quality": 8
+  },
+  "1610": {
+   "quality": 8
+  },
+  "1611": {
+   "quality": 8
+  },
+  "1612": {
+   "quality": 8
+  },
+  "1613": {
+   "quality": 8
+  },
+  "1614": {
+   "quality": 8
+  },
+  "1615": {
+   "quality": 8
+  },
+  "1616": {
+   "quality": 8
+  },
+  "1659": {
+   "note_add": "\n<Element Amplify 1: +245%>"
+  },
+  "1684": {
+   "suits": [
+    189
+   ],
+   "note_sub": [
+    [
+     "<Equip Suit: 188>",
+     "<Equip Suit: 189>"
+    ],
+    [
+     "套装\\(2\\):'死亡弹幕\\*灭'伤害\\+150%",
+     "套装（2）：伤害 +5%"
+    ]
+   ]
+  },
+  "1686": {
+   "note_add": "\n<Element Amplify 2: +185%>\n<Element Amplify 3: +185%>\n<Element Amplify 4: +185%>\n<Element Amplify 5: +185%>\n<Element Amplify 6: +185%>\n<Element Amplify 7: +185%>\n<Element Amplify 8: +185%>\n<Element Amplify 9: +185%>"
+  },
+  "1755": {
+   "note_sub": [
+    [
+     "Element Amplify 5:",
+     "Element Amplify 7:"
+    ]
+   ]
+  },
+  "1833": {
+   "note_add": "\n<Element Amplify 1: +200%>"
+  }
+ }
+}

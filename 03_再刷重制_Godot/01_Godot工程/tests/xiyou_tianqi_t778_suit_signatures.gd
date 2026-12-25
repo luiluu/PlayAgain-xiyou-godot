@@ -125,15 +125,15 @@ func _run() -> void:
 	XTianqiLedger.SPLIT_CAPS = true
 	XTianqiSuits.reload_template()
 
-	# 0. 表结构核查：13 个 2D ID 全在 signatures，97 套在 suits，零重叠，无 signature_interim
+	# 0. 表结构核查：13 个 2D ID 全在 signatures，98 套在 suits，零重叠，无 signature_interim
 	var tbl := XTianqiSuits.template_table()
 	var sig_map: Dictionary = tbl.get("signatures", {})
 	var suits_map: Dictionary = tbl.get("suits", {})
-	var sig_ok := not tbl.has("signature_interim") and sig_map.size() == 13 and suits_map.size() == 97
+	var sig_ok := not tbl.has("signature_interim") and sig_map.size() == 13 and suits_map.size() == 98
 	for sid in SIG_IDS:
 		if not sig_map.has(str(sid)) or suits_map.has(str(sid)) or not XTianqiSuits.is_signature_2d(sid):
 			sig_ok = false
-	_check("t778_table_13_sigs_97_suits", sig_ok and not XTianqiSuits.is_signature_2d(14) and not XTianqiSuits.is_signature_2d(183),
+	_check("t778_table_13_sigs_98_suits", sig_ok and not XTianqiSuits.is_signature_2d(14) and not XTianqiSuits.is_signature_2d(183),
 		[sig_map.size(), suits_map.size(), tbl.has("signature_interim")])
 
 	var lg := _logic(true)

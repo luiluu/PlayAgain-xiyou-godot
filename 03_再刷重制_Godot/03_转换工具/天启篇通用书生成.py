@@ -54,6 +54,24 @@ UTILITY = {1821: '解除中毒', 2824: '为全队施加光明护盾', 5544: '解
 BUFF_TAIL = {6507: '效果：全队回复 50% 生命、50% 魔法、50 TP'}
 BUFF_HEAD = {6620: '效果：全队获得「PUA*终极大师版」（六维 +10%，2 回合）'}
 
+# T928：戴着某件装备才多打几段的招（段数在 seq 里留，总增量在 conds 的 mult 里压平），生成完整行后盖上去
+GEAR_HITS = {
+    282: {'conds': [{'if': 'always', 'need': 'armor:3750', 'mult': 0.218}, {'if': 'always', 'need': 'armor:3746', 'mult': 0.515}, {'if': 'always', 'need': 'armor:3750', 'mult': 1.667, 'need_skill': 'armor:3746'}],
+          'seq': [{'op': 'drop_if', 'match': '484'}, {'op': 'drop_if', 'match': '3723'}, {'op': 'drop_if', 'match': '3742'}, {'op': 'replace_cmd', 'match': 'if user.hasArmor($dataArmors[3664])', 'to': 'if user.hasArmor($dataArmors[3746])'}, {'op': 'if_keep', 'match': '3746', 'n': 1}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}]},
+    463: {'coef': 0.67, 'conds': [{'if': 'always', 'need': 'weapon:1045', 'mult': 1.12}],
+          'seq': [{'op': 'drop_if'}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1}, {'op': 'add_effects', 'n': 2}],
+          'desc': ['效果：三段物理单体伤害', '伤害：每段 物理攻击×67%'],
+          '_note': 'T928：启封没有这本书，只有装备龙拳才会，段数写死 3 段；T936：原来的 2 倍拆进每段系数，龙拳那条只写 +12%'},
+    793: {'conds': [{'if': 'always', 'need': 'weapon:1108', 'mult': 0.28}],
+          'seq': [{'op': 'if_keep', 'match': '1108', 'n': 3}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}, {'op': 'drop_cmd', 'match': 'Tp +30'}]},
+    939: {'conds': [{'if': 'always', 'need': 'armor:1578', 'mult': 0.373}],
+          'seq': [{'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}, {'op': 'drop_cmd', 'match': 'Add State 345'}]},
+    949: {'conds': [{'if': 'always', 'need': 'armor:1600', 'mult': 0.373}],
+          'seq': [{'op': 'clear_effect_args'}, {'op': 'replace_cmd', 'match': 'if user.hasArmor($dataArmors[1566])', 'to': 'if user.hasArmor($dataArmors[1600])'}, {'op': 'add_effects', 'n': 1}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}, {'op': 'drop_cmd', 'match': 'Add State 345'}]},
+    1956: {'conds': [{'if': 'always', 'need': 'armor:2534', 'mult': 0.28}],
+          'seq': [{'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}]},
+}
+
 
 def load(path):
     return json.loads(path.read_text(encoding='utf-8'))
@@ -525,6 +543,12 @@ def plan(table, db_dir=DB, data_dir=DATA):
             generated[key] = passive_row(sk, ce | taught_by_skill, skills, states, system)
         else:
             raise ValueError(f'未归类的书教技能 {sid}（类别 {stype}）')
+    for sid, over in GEAR_HITS.items():
+        row = generated[str(sid)]
+        row['damage']['conds'] = over['conds']
+        if 'coef' in over:
+            row['damage']['coef'] = over['coef']
+        row.update({f: v for f, v in over.items() if f not in ('conds', 'coef')})
     stats = {'direct_skills': len(direct), 'ce_items': ce_count, 'ce_skills': len(ce),
              'replacement_skills': len(replacement), 'change_to_skills': len(morphs),
              'skill_ce_taught': len(taught_by_skill),
