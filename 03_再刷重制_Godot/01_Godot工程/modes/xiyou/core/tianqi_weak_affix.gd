@@ -182,6 +182,7 @@ static func start(logic) -> void:
 	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
 	XTianqiWeakB5A.install()  # 卡 5A 七人（T885）的处理对象
 	XTianqiWeakB5B.install()  # 卡 5B 三人（T906）的处理对象
+	XTianqiWeakB3B.install()  # 卡 3B 六人（T911）的处理对象
 	XTianqiWeakC2B.install()  # 卡 2B 八人（T883）的处理对象
 	XTianqiWeakB2A.install()  # 卡 2A 七人（T882）的处理对象
 	if _active(logic):

@@ -5601,6 +5601,7 @@ WEAK_NAMES |= {10: '先制猫步', 12: '变色龙', 20: '超·武神强踢', 32:
 WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破伤风射线', 66: '连环电', 90: '三法·莫名剑术', 91: '双龙'}  # T882
 WEAK_NAMES |= {5: '痣之威', 25: '萨满图腾', 33: '五芒星封印', 65: '制衡分气', 69: '木兰兵法', 74: '醉步', 105: '魂环·联动'}  # T885
 WEAK_NAMES |= {48: '燃血', 68: '猎杀名单', 76: '感染骨毒'}  # T906
+WEAK_NAMES |= {9: '无异凡人', 27: '逆鳞', 35: '神盾易主', 39: '流沙河神', 54: '免疫纯体', 89: '返场'}  # T911
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
@@ -5726,6 +5727,18 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
                     _need_ref(bad, '%s.b5b.%s' % (w, f), ids, x)
             if ok and 'stack_pct' in fd:
                 check(w + '.b5b.stack_pct', fd['stack_pct'] <= 100, '百分比不超过 100：%r' % fd['stack_pct'])
+        if 'b3b' in e:  # 卡 3B（T911）：XTianqiWeakB3B._p 读，正整数或编号列表；技能号、状态号要在库里或新号表里
+            fd = e['b3b']
+            ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
+            check(w + '.b3b', ok, '要是 {名字: 正整数或编号列表}：%r' % (fd,))
+            for f, ids in (('skill', skills), ('skills', skills), ('forms', skills), ('guard', skills), ('need', skills), ('states', states), ('crush', states)) if ok else ():
+                for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
+                    _need_ref(bad, '%s.b3b.%s' % (w, f), ids, x)
+            for f in ('pct', 'heal', 'guard_heal', 'tp'):
+                if ok and f in fd:
+                    check('%s.b3b.%s' % (w, f), _is_int(fd[f]) and fd[f] <= 100, '不超过 100：%r' % fd[f])
+            if ok and ('skills' in fd or 'forms' in fd):
+                check(w + '.b3b.forms', isinstance(fd.get('skills'), list) and isinstance(fd.get('forms'), list) and len(fd['skills']) == len(fd['forms']), 'skills 和 forms 要一一对应')
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
