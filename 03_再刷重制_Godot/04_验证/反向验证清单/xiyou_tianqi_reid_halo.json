@@ -24,8 +24,8 @@
   {
    "name": "跟着浮起",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": "at = host.sprite.position + Vector2(0, _drop)",
-   "replace": "at = Vector2(0, _drop)"
+   "find": "at = host.sprite.position + _drop",
+   "replace": "at = _drop"
   },
   {
    "name": "走过的微亮",
@@ -145,7 +145,7 @@
    "name": "后上站位往下挪",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
    "find": "_drop = drop_at(_home, k)",
-   "replace": "_drop = 0.0"
+   "replace": "_drop = Vector2.ZERO"
   },
   {
    "name": "只挪后上站位",
@@ -176,6 +176,12 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
    "find": "\t\t\th._sink(false)",
    "replace": "\t\t\tpass"
+  },
+  {
+   "name": "往人后挪一点",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "roundf(y * DROP_SIDE)",
+   "replace": "0.0"
   }
  ]
 }

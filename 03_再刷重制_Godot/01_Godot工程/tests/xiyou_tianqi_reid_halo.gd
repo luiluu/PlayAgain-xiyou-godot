@@ -200,10 +200,11 @@ func _station_test(b: XBattleScene, sp: XBattlerSprite, h: XTianqiReidHalo, lay:
 	for p in points:
 		sp.home = p
 		h._sync(0.0)
-		drops.append(h.position.y - sp.sprite.position.y)
+		drops.append(h.position - sp.sprite.position)
 		var r := Rect2(p + h.position + (Vector2(orb[4], orb[5]) - Vector2(lay.foot[0], lay.foot[1])) * h.scale.x, Vector2(orb[2], orb[3]) * h.scale.x)
 		check("orb_clear_%d" % drops.size(), not r.intersects(panel), [p, r, panel])
-	check("only_back_top_drops", drops[0] == 0.0 and drops[1] == 0.0 and drops[2] > 0.0 and drops[2] < XTianqiReidHalo.DROP_MAX and drops[3] == 0.0, drops)
+	check("only_back_top_drops", drops[0] == Vector2.ZERO and drops[1] == Vector2.ZERO and drops[2].y > 0.0 and drops[2].y < XTianqiReidHalo.DROP_MAX and drops[3] == Vector2.ZERO, drops)
+	check("back_top_side", drops[2].x >= 15.0 and drops[2].x <= 20.0, drops)  # 「地」珠不落到头后面
 	XUiSkin.FORCE = skin0
 	sp.home = home0
 	h._sync(0.0)

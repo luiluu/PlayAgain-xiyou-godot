@@ -26,6 +26,7 @@ const GLOW := 0.3  # 呼吸光平均浓度
 const GLOW_SWING := 0.15
 const DOTS := 6
 const DROP_MAX := 40.0  # 后排靠上的站位环最多往下挪多少
+const DROP_SIDE := 0.6  # 每往下挪 1，再往人后挪多少（只往下挪「地」珠会落到头后面）
 const MATE_GAP := 40.0  # 地图：队友离这么远，身体就不跟里德叠
 
 static var _views := {}
@@ -59,7 +60,7 @@ var _live := {}
 var _dirty := true
 var _flip := false
 var _home := Vector2.INF
-var _drop := 0.0
+var _drop := Vector2.ZERO
 
 
 # ---- 素材 ----
@@ -235,7 +236,7 @@ func _place() -> void:
 		if _home != host.home:
 			_home = host.home
 			_drop = drop_at(_home, k)
-		at = host.sprite.position + Vector2(0, _drop)
+		at = host.sprite.position + _drop
 		if _flip != host.mirrored:
 			_flip = host.mirrored
 			_dirty = true
@@ -255,14 +256,16 @@ func _place() -> void:
 		_sink(front and _mate_ahead())
 
 
-## 战斗：后排靠上的站位（两排错开 4 人的「后上」）环顶伸进右上队伍栏，往下挪到「天」珠亮着时也露全；别的站位是 0。
+## 战斗：后排靠上的站位（两排错开 4 人的「后上」）环顶伸进右上队伍栏，往下挪到「天」珠亮着时也露全，
+## 同时往人后挪一点，「地」珠不被头挡住；别的站位是 0。
 ## 队伍栏按展开的高度算，收起、展开时环不动
-static func drop_at(home: Vector2, k: float) -> float:
+static func drop_at(home: Vector2, k: float) -> Vector2:
 	if not XUiSkin.on() or home.x < XSkinSideStatus.panel_x() or XState.current == null:
-		return 0.0
+		return Vector2.ZERO
 	var v: Dictionary = views().battle
 	var bottom := XSkinSideStatus.row_pos(XState.current.battle_members().size()).y + XSkinSideStatus.PAD_Y
-	return clampf(ceilf(bottom - home.y - (v.parts.orb_tian_lit[5] - v.foot[1]) * k), 0.0, DROP_MAX)
+	var y := clampf(ceilf(bottom - home.y - (v.parts.orb_tian_lit[5] - v.foot[1]) * k), 0.0, DROP_MAX)
+	return Vector2(roundf(y * DROP_SIDE), y)
 
 
 ## 地图背面：环在里德人前，前面（画面上方）的队友本来先画，会被环盖住。这时里德连环一起沉一层，队友画在环上面；
