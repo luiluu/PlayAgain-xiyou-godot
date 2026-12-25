@@ -206,7 +206,7 @@ func card_info() -> Dictionary:
 		lv_word = str(basic[1])
 	for i in mini(XState.MAX_BATTLE_MEMBERS, p.size()):
 		var id := int(p[i])
-		var rec := XDB.rec("Actors", id)
+		var rec := XTianqiFukong.actor_rec_for(id, XSave._is_tianqi_data(d), XDB.rec("Actors", id))
 		var row: Dictionary = d.actors.get(str(id), {})
 		party.append({"name": party_name(d, id), "lv": "%s %s" % [lv_word, XMenu._group(int(row.get("level", 1)))],
 			"face": XUiSkin.face(str(rec.get("faceName", "")), int(rec.get("faceIndex", 0)))})

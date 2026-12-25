@@ -193,6 +193,11 @@ static func leave(s: XState) -> void:
 ## 事件战斗（指令 301）：setup 时取 Boss 所在楼层，结束记胜负（result 0 为胜）
 static func battle_finished(troop: int, result: int, map_id: int) -> void:
 	battle = {"troop": troop, "floor": boss_floor(map_id), "won": result == 0 and battle_end_counts, "orb": false, "supply": false, "jinran": false}
+	if battle.won:
+		for t in XTianqiFukongParts.after_run(XState.current, troop, map_id):  # T919：芙空进阶稀有料（只启封档）
+			XToast.show_text(t)
+		for t in XTianqiMiemieziSoul.after_run(XState.current, troop, map_id):  # T921：咩咩子进阶用的荒魂（只启封档）
+			XToast.show_text(t)
 
 
 # ---- 副本 Boss 奖励（CE1439 的 Codex 脚本） ----

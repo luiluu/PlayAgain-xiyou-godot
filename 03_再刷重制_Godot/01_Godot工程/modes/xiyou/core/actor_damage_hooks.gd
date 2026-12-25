@@ -59,7 +59,7 @@ static func module_parts(item: Dictionary, a: XBattler, b: XBattler, options := 
 		XToji.damage_ops(item, a), XToji.incoming_ops(item, a, b), XGarou.damage_ops(item, a, b), XYunshang.damage_ops(item, a, b), XBlackFlash.damage_ops(b),
 		XXuanBattle.cast_ops(item, a), XXuanBattle.incoming_ops(item, a, b), XXuanBattle.damage_ops(item, a), XTusu.damage_ops(item, a, b), XLiuying.damage_ops(item, a, b),
 		XHubris.damage_ops(item, a), XWeakChallenge.damage_ops(a), XTianqiQiyinEffects.damage_ops(item, a, b), XTianqiAffixBattle.damage_ops(item, a, b),
-		XTianqiSkills.damage_ops(item, a, b), XTianqiModules.damage_ops(item, a, b), XTianqiTrumpet.damage_ops(item, a, b), XGojo.damage_ops(item, a),
+		XTianqiSkills.damage_ops(item, a, b), XTianqiModules.damage_ops(item, a, b), XTianqiTrumpet.damage_ops(item, a, b), XGojo.damage_ops(item, a) + XTianqiReid.damage_ops(item, a),
 		XFestRoad.damage_ops(a) + XFestRing.damage_ops(a) + XQilinxing.damage_ops(item, a, b), XRimuru.damage_ops(item, a), XTianqiBreaker.damage_ops(item, a, b) + XTianqiAttackLine.damage_ops(item, a, b),
 		XXmasGearBattle.damage_ops(item, a, b, options)]
 

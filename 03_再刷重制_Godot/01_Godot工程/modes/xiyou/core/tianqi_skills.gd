@@ -964,6 +964,17 @@ static func book_mastery_traits(id: int, class_id: int, base: Array) -> Array:
 
 
 ## T411：角色本体（Actors.json）特性清理——actors.<id>.traits_remove [[code, dataId]…] 只在天启篇卡开着时生效，西游档原样返回 base（首句 return base 供发行空壳规则 2 照搬）
+static var _novice_cache := []
+
+
+static func _novice_base(base: Dictionary, add: Array) -> Dictionary:
+	if _novice_cache.size() != 2 or not is_same(_novice_cache[0], base):
+		var out := base.duplicate(false)
+		out.traits = (base.get("traits", []) as Array) + add
+		_novice_cache = [base, out]
+	return _novice_cache[1]
+
+
 static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 	if not (a is XActor) or base.is_empty():
 		return base
@@ -973,6 +984,9 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 	var rem = row.get("traits_remove", []) if row is Dictionary else []
 	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.6）
 	var tadd = row.get("traits_add", []) if row is Dictionary else []  # T871：[[code, dataId, 值]]，本体没有就补一条（天海麒麟星能拿法杖）
+	var novice := XTianqiReid.novice_traits(a)  # T915 初心：能拿任何类型的武器
+	if not novice.is_empty():
+		base = _novice_base(base, novice)
 	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()) and (not tadd is Array or (tadd as Array).is_empty()):
 		return base
 	var hit = _actor_trait_cache.get(id)
@@ -1559,6 +1573,8 @@ static func _cond(c: Dictionary, a, b) -> float:
 		if owns(a, k):
 			per = maxf(per, float(c.per_with[k]))
 	match str(c.get("if", "")):
+		"reid_samsara":  # T915 轮回者·里德：轮回每层六道 +10%
+			return XTianqiReid.samsara_mult(a, _cur_skill)
 		"var_bonus":
 			var s := XState.current
 			var v := float(s.variable(int(c["var"]))) if s != null else 0.0
@@ -1821,6 +1837,8 @@ static func tier_of(actor_or_id, force := false) -> String:
 		return ""  # 五条悟没解锁最强之名
 	if XTianqiFukong.owns_actor(id):
 		return "" if XTianqiPlaceholders.hidden(id) else XTier.SUPER  # T647：芙空／咩咩子仅在天启篇且开放时算超强者
+	if id == XTianqiReid.ACTOR:
+		return "" if XTianqiReid.locked(id) else XTier.SUPER  # T915：轮回者·里德只看开放了没有（开新局时当前存档还不是天启篇）
 	if XTier.tier_of(id) == "" and id != XGojo.ACTOR:  # XTier 在原版档不算五条悟，天启篇名单照表
 		return ""
 	var t := str(_tier.get(id, XTier.WEAK))
@@ -1842,6 +1860,8 @@ static func ids(tier: String, force := false) -> Array:
 				out.append(int(id))
 	if XGojo.ENABLED and not out.has(XGojo.ACTOR) and tier_of(XGojo.ACTOR, true) == tier:
 		out.append(XGojo.ACTOR)  # 五条悟：XTier 在当前不是天启篇存档时不列他（开新局抽阵容时）
+	if tier == XTier.SUPER and not XTianqiReid.locked(XTianqiReid.ACTOR):
+		out.append(XTianqiReid.ACTOR)  # T915：开放了才进超强者名单
 	out.sort()
 	return out
 

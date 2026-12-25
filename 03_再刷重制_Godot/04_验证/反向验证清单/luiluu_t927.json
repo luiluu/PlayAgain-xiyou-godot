@@ -1,0 +1,16 @@
+{"tests": ["xiyou_tianqi_t927"], "items": [
+ {"name": "魔法过半不算", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "return u.state_ids.has(STAR) or u.mp > u.mmp * DOMAIN_MP", "replace": "return u.state_ids.has(STAR)"},
+ {"name": "正好一半也算", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "u.mp > u.mmp * DOMAIN_MP", "replace": "u.mp >= u.mmp * DOMAIN_MP"},
+ {"name": "回合开始不重判", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd", "find": "\tXNanoha.turn_begin(self)", "replace": "\tpass"},
+ {"name": "旧领域不摘（叠加）", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "\t\t\t\t\tm.remove_state(id)\n", "replace": "\t\t\t\t\tpass\n"},
+ {"name": "凤霞不吃魔力强化", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "const POWER_PHOENIX := 1.2", "replace": "const POWER_PHOENIX := 1.0"},
+ {"name": "穹极不清队友", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "\t\t\tif u.skill_ids.has(POWER):", "replace": "\t\t\tif false:"},
+ {"name": "没学魔力强化也清队友", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "\t\t\tif u.skill_ids.has(POWER):", "replace": "\t\t\tif true:"},
+ {"name": "倒下的也清", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "if m != u and m.is_alive():", "replace": "if m != u:"},
+ {"name": "超线队友也升 +10%", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "\tvar allow := XTianqiBrand.filter_team(logic, u, logic.actors)", "replace": "\tvar allow: Array = logic.actors"},
+ {"name": "升上去后才超线的不退回", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "\t\t\t\tif id != mine:", "replace": "\t\t\t\tif id != mine and (ok or want != DOMAIN_STAR):"},
+ {"name": "超线队友原有的 +5% 被摘掉", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "DOMAIN_TQ if want == DOMAIN_STAR and not ok else want", "replace": "want if ok else 0"},
+ {"name": "超线队友缺领域也补", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "(had or give and ok and m.is_alive())", "replace": "(had or m.is_alive())"},
+ {"name": "穹极也清超线队友", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/nanoha.gd", "find": "for m in XTianqiBrand.filter_team(logic, u, logic.actors):", "replace": "for m in logic.actors:"},
+ {"name": "全自动不放无人机炸弹", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_rework.json", "find": "\"5497\": {\"actor\": 56, ", "replace": "\"5497\": {\"actor\": 56, \"effects_remove\": [[44, 1303]], "}
+]}

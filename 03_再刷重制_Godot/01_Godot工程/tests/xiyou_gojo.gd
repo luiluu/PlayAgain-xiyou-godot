@@ -509,6 +509,7 @@ func _unit_of(lg: XBattleLogic) -> XActor:
 func _fabao_all_benming() -> void:
 	var bad := []
 	var n := 0
+	XTianqiPlaceholders.unlock_override = {183: true}  # 里德没开放时查不到六道木剑（T915），这里按开放了查
 	for key in XTianqiJinran.data().get("benming", {}):
 		if str(key).begins_with("_"):
 			continue
@@ -517,4 +518,5 @@ func _fabao_all_benming() -> void:
 			var r := XDB.rec("Armors", int(base))
 			if not XMagicWeapon.is_magic(r) or XMagicWeapon.raw_max_level(r) <= 1.0 or XPower.magic_growth(r).all(func(v): return float(v) == 0.0):
 				bad.append([key, base])
+	XTianqiPlaceholders.unlock_override = {}
 	_check("all_benming_have_level_and_growth", n >= 154 and bad.is_empty(), [n, bad])

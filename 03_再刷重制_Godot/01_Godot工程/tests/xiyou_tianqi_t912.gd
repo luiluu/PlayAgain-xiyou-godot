@@ -23,10 +23,11 @@ func _open(forget := []) -> Array:
 	for id in [5682, 5689, 5691, 5694]:
 		if not a.skill_ids.has(id):
 			a.learn_skill(id)
-	for id in forget + [5685]:  # 身经百战每次行动改双攻双抗，单独测
+	for id in forget + [5685, 5702]:  # 身经百战每次行动改双攻双抗，单独测；魔力强化（凤霞 ×1.2、穹极清队友）在 t927 测
 		a.forget_skill(id)
 	a.refresh_passive()
 	var lg := _fight(s, 91, 2)
+	a.mp = floorf(a.mmp * 0.4)  # T927 起魔法高于 50% 领域也是 +10%；这里量的是姿态本身，压到一半以下
 	lg.start_turn()
 	_flush(lg)
 	return [s, a, lg]

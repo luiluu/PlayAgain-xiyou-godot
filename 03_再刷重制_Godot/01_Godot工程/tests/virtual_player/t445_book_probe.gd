@@ -209,6 +209,7 @@ func _ensure_t488_proposal() -> void:
 
 
 func _run() -> void:
+	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	XTianqiLedger.violations.clear()
 	_t488_applied = false
 	if _is_d271_build():

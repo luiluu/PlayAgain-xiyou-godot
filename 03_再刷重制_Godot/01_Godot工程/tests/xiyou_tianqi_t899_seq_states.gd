@@ -163,7 +163,8 @@ func _numbers() -> void:
 		var g := _play(521, 14, [4526], "e", 8)
 		_check(tag + "_521_atk", (g.a.param(2) == g.params[2][0]) == on, [g.params[2][0], g.a.param(2)])
 		var q := _play(5691, 108, [], "s")
-		q.m.remove_state(10818)  # 5691 由 T912 整招改写（不随本开关）：队友只多自然领域这一条，去掉以后能力值要和放之前一样
+		for id in [10818, 10882]:  # T927：满魔法时领域是 10882
+			q.m.remove_state(id)  # 5691 由 T912 整招改写（不随本开关）：队友只多自然领域这一条，去掉以后能力值要和放之前一样
 		_check(tag + "_5691_ally", range(8).all(func(i): return q.m.param(i) == q.params[i][1]) and not [1771, 1782, 1783, 1784, 1789, 1792, 1793, 1794, 1798, 1799].any(func(i): return q.a.is_state_affected(i) or q.m.is_state_affected(i)), [q.a.state_ids, q.m.state_ids])
 		var hp := _play(5622, 120, [], "e", 2)
 		_check(tag + "_5622_mhp", (hp.a.param(0) == hp.params[0][0]) == on, [hp.params[0][0], hp.a.param(0)])

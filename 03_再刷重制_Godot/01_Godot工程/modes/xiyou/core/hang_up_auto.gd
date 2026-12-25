@@ -189,7 +189,7 @@ static func scheduled_skill(s: XState, logic: XBattleLogic, a: XActor, turn: int
 		return {}
 	if id > XBattleLogic.GUARD_SKILL and not a.skills().any(func(x): return int(x.id) == id):
 		return {}
-	var attack := a.attack_skill()  # makeAction：表里是 1 或退回时都 setSkill(attackSkillId)
+	var attack := XTianqiReid.command_attack(logic, a)  # T915：183 换成当前这一道。 makeAction：表里是 1 或退回时都 setSkill(attackSkillId)
 	var usable := logic.usable_skills(a)
 	var listed := usable.any(func(x): return int(x.id) == id or id == 1 or id == 2)
 	if listed and (REAL_COST or float(sk.get("mpCost", 0)) <= a.mp and float(sk.get("tpCost", 0)) <= a.tp):
