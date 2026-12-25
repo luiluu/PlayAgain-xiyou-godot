@@ -13,28 +13,33 @@ const ROWS := [
 ## 没有改写卡、现在没人学得到的老招，同一个入口也该拦住
 const OLD := [[2579, 31, [], [56]], [7062, 97, [7053], [1599]], [4254, 37, [1097], [110]], [4255, 37, [1097], [110]], [4306, 37, [1097], [110]], [4307, 37, [1097], [110]]]
 
+## 1＝逐招实打；2＝各种写法与返修各条（xiyou_tianqi_t902_team_help_2）
+var part := 1
+
 
 func _run() -> void:
 	XMessageBox.auto = true
 	var kit := Kit.new("xiyou_tianqi_t902_team_help")
-	for r in ROWS + OLD:
-		_row(r)
-	_sequences()
-	_events()
-	_items()
-	XTianqiBrand.FILTER_TEAM = true
-	_revives()
-	_auto_picks()
-	_yunshang()
-	_scripts()
-	_spirits()
+	if part == 1:
+		for r in ROWS + OLD:
+			_row(r)
+	else:
+		_sequences()
+		_events()
+		_items()
+		XTianqiBrand.FILTER_TEAM = true
+		_revives()
+		_auto_picks()
+		_yunshang()
+		_scripts()
+		_spirits()
 	XTianqiBrand.FILTER_TEAM = true
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
 			print("FAIL ", r.name, " ", JSON.stringify(r.detail))
-	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_tianqi_t902_team_help", "passed": passed, "total": results.size()}))
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_tianqi_t902_team_help", "part": part, "passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
 
 
