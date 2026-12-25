@@ -456,6 +456,8 @@ func _change_actor_state(p: Array) -> void:
 
 
 func _team_give(members: Array, kind: int, param: int, good: bool, fallen := false) -> Array:
+	if not XTianqi.active(state()):
+		return members
 	var whole := (param if kind == 0 else int(state().variable(param))) == 0
 	return XTianqiBrand.filter_team(logic, giver, members, fallen) if good and whole else members
 

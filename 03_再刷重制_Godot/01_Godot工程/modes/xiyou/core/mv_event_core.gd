@@ -453,7 +453,8 @@ func _execute(c: Dictionary):
 		313:
 			_change_actor_state(p)
 		314:
-			for a in _team_give(_actors_ex(int(p[0]), int(p[1])), int(p[0]), int(p[1]), true, true):  # 完全恢复 [指定方式, 角色/变量]（Game_Interpreter.command314）；T902 起认参数，点名单体只给他
+			var targets := _actors_ex(int(p[0]), int(p[1])) if XTianqi.active(state()) else _party_members()  # 完全恢复 [指定方式, 角色/变量]（Game_Interpreter.command314）；T902 启封档认参数，西游档保持原样全队恢复
+			for a in _team_give(targets, int(p[0]), int(p[1]), true, true):
 				a.recover_all()
 		316:
 			# 增减等级 [指定方式, 角色/变量, 0 增 1 减, 操作数类型, 操作数, 显示升级]；角色 0 为全队（iterateActorEx）

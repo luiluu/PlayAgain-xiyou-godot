@@ -237,13 +237,34 @@ func _revives() -> void:
 		o.d.hp = 100.0
 		_ce_run(o, c[0], c[1])
 		_check("revive_ce_%d" % c[0], o.b.is_alive(), [o.b.hp, o.b.state_ids])
-	# P2-1：完全恢复点名单体
+	# P2-1：完全恢复点名单体（启封档认参数；P1-4 西游档保持改前全队恢复）
 	for who in [[28, "b", "c"], [48, "c", "b"]]:
 		o = _four(37, [], [28, 48, 31])
 		for k in ["b", "c", "d"]:
 			o[k].hp = 100.0
 		_ce_run(o, 314, [0, who[0]])
 		_check("recover_one_%d" % who[0], o[who[1]].hp == o[who[1]].mhp and o[who[2]].hp == 100.0 and o.d.hp == 100.0, [o.b.hp, o.c.hp, o.d.hp])
+	var prev_state := XState.current
+	var xs := XState.new_game(0, 1, [28, 48, 31])
+	XState.current = xs
+	var xlg := XBattleLogic.new()
+	xlg.setup(2, xs)
+	for m in xs.battle_members():
+		m.change_level(20)
+		m.recover_all()
+		m.hp = 50.0
+	var xr := XBattleEventRunner.new(xlg, [{"code": 314, "indent": 0, "parameters": [0, 164]}, {"code": 0, "indent": 0, "parameters": []}])
+	xr.giver = xs.actor(1)
+	for _i in 8:
+		if str(xr.advance().get("kind", "done")) == "done":
+			break
+	_check("recover_xiyou_314_164", xs.battle_members().size() == 4 and xs.battle_members().all(func(m): return m.hp == m.mhp), xs.battle_members().map(func(m): return [m.actor_id, m.hp, m.mhp]))
+	XState.current = prev_state
+	o = _four(37, [], [28, 48, 31])
+	for k in ["b", "c", "d"]:
+		o[k].hp = 100.0
+	_ce_run(o, 314, [0, 28])
+	_check("recover_tq_314_named", o.b.hp == o.b.mhp and o.c.hp == 100.0 and o.d.hp == 100.0, [o.b.hp, o.c.hp, o.d.hp])
 
 
 func _ce_run(o: Dictionary, code: int, p: Array) -> void:
