@@ -102,6 +102,8 @@ static func _make_rec(w: Dictionary, tpl: Dictionary) -> Dictionary:
 	if not old:
 		out.price = 10000
 	out.description = str(tpl.get("description", "")).get_slice("\n", 0)
+	if (tpl.get("traits", []) as Array).any(func(t): return int(t.code) == 54) and not str(out.description).contains("(双手)"):
+		out.description += "(双手)"  # 1657 是双手，原表首行漏写
 	# 主攻只给一边（new_base 看哪边大）；敏捷、幸运同同类武器，按副属性留一小份
 	var params := [0, 0, 0, 0, 0, 0, int(d.agi), int(d.luk)]
 	params[2 if str(w.main) == "atk" else 4] = int(d.attack)
@@ -219,7 +221,7 @@ static func start_battle(logic) -> void:
 	if logic.has_meta(META):
 		logic.remove_meta(META)
 	if on(logic.state):
-		logic.set_meta(META, {"units": {}, "frames": [], "direct": null, "dealt": {}, "dealt_turn": 0, "weak": {}, "saved": [], "logs": []})
+		logic.set_meta(META, {"units": {}, "frames": [], "direct": null, "pre": 0.0, "dealt": {}, "dealt_turn": 0, "weak": {}, "saved": [], "logs": []})
 
 
 static func finish(logic) -> void:
@@ -263,8 +265,8 @@ static func act_begin(logic, u, skill) -> void:
 		if a.is_dead():
 			on_die(logic, a)
 	var f := {"u": u, "chosen": skill if skill is Dictionary else {}, "skill": skill if skill is Dictionary else {}, "main": true, "ran": false,
-		"guarded": false, "hits": {}, "healed": {}, "before": {}, "struck": [], "effect": held(u).get("effect", {}), "last": false,
-		"weak": 0, "silent": 0, "hot": 0, "snap": 0, "halo_to": []}
+		"guarded": false, "hits": {}, "healed": {}, "before": {}, "after": {}, "foreign": {}, "unhurt": true, "struck": [], "effect": held(u).get("effect", {}), "last": false,
+		"weak": 0, "silent": 0, "hot": 0, "snap": 0, "claws": [], "halo_to": []}
 	if u is XEnemy and not (f.skill as Dictionary).is_empty():
 		f.weak = int(st.weak.get(u, 0))
 	match str(f.effect.get("code", "")):
@@ -281,9 +283,15 @@ static func act_begin(logic, u, skill) -> void:
 					if int(sk.id) != int(skill.get("id", 0)) and u.cooldown_left(int(sk.id)) > 0:
 						n += 1
 			f.snap = mini(n * int(f.effect.pct), int(f.effect.max))
+		"halo":  # 出手那一刻有几缕、钳着谁；行动中间新得的留给下一次
+			f.snap = int(_unit(st, u).halo)
+		"scorpion":
+			f.claws = _claws(logic, _unit(st, u)).map(func(x): return x[0])
 	if str(f.effect.get("code", "")) == "last_rite":
 		var mates: Array = logic.actors.filter(func(a): return not is_same(a, u) and a.is_alive())
 		f.last = not mates.is_empty() and mates.all(func(a): return int(logic._acted.get(a, 0)) > 0)
+	if str(f.effect.get("code", "")) == "stalk":
+		f.unhurt = int(_unit(st, u).hurt_turn) != int(logic.turn)  # 出手那一刻算；打出去之后才挨的反击不倒扣
 	st.frames.append(f)
 
 
@@ -322,18 +330,28 @@ static func note_guard(logic, u) -> void:
 
 static func main_end(logic) -> void:
 	var st := _st(logic)
-	if not st.is_empty() and not st.frames.is_empty():
-		st.frames[-1].main = false
+	if st.is_empty() or st.frames.is_empty():
+		return
+	var f: Dictionary = st.frames[-1]
+	f.main = false
+	if str(f.effect.get("code", "")) == "record":  # 主段一完就盘点，后面的再次释放、追击、破印挂上的不算
+		for t in f.hits:
+			f.after[t] = debuff_kinds(logic, t)
 
 
-## XBattleLogic.apply 开头：这一下是不是主动那一招直接打在目标上。返回外层的值，结尾还给 direct_end
+## XBattleLogic.apply 开头：这一下是不是主动那一招直接打在目标上。返回外层的值，结尾还给 direct_end。
+## 录罪：主段里夹着的反击、派生，挂上的异常另记一份（foreign），盘点时扣掉
 static func direct_begin(logic, u, skill: Dictionary, t):
 	var st := _st(logic)
 	if st.is_empty():
 		return null
-	var prev = st.direct
-	st.direct = prev == null and not st.frames.is_empty() and _is_main(logic, st.frames[-1], u, skill, t)
-	return prev
+	var out := {"direct": st.direct, "pre": st.pre, "kinds": null}
+	st.direct = st.direct == null and not st.frames.is_empty() and _is_main(logic, st.frames[-1], u, skill, t)
+	st.pre = 0.0
+	if not st.direct and t is XEnemy and not st.frames.is_empty() and bool(st.frames[-1].main) and str(st.frames[-1].effect.get("code", "")) == "record":
+		out.kinds = debuff_kinds(logic, t)
+		out["target"] = t
+	return out
 
 
 static func _is_main(logic, f: Dictionary, u, skill: Dictionary, t) -> bool:
@@ -344,8 +362,15 @@ static func _is_main(logic, f: Dictionary, u, skill: Dictionary, t) -> bool:
 
 static func direct_end(logic, prev) -> void:
 	var st := _st(logic)
-	if not st.is_empty():
-		st.direct = prev
+	if st.is_empty() or prev == null:
+		return
+	st.direct = prev.direct
+	st.pre = prev.pre
+	if prev.kinds != null and not st.frames.is_empty():
+		var other: Dictionary = st.frames[-1].foreign.get_or_add(prev.target, {})
+		for k in debuff_kinds(logic, prev.target):
+			if not prev.kinds.has(k):
+				other[k] = true
 
 
 ## XBattleLogic.apply 收尾（direct_end 之前）：直接打中的记账
@@ -360,23 +385,24 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			_clamp(logic, st, u, t)
 		return
 	var hp := float(r.get("hp", 0.0))
-	if t is XEnemy and hp > 0.0 and is_damage(u, skill):  # 怒龙之咬：本回合每个人对它打出的直接伤害
+	if t is XEnemy and is_damage(u, skill):  # 怒龙之咬：本回合每个人对它打出的直接伤害，被护盾挡下的同样按扣盾前
 		if int(st.dealt_turn) != int(logic.turn):
 			st.dealt = {}
 			st.dealt_turn = int(logic.turn)
 		if not st.dealt.has(t):
 			st.dealt[t] = {}
-		st.dealt[t][u] = float(st.dealt[t].get(u, 0.0)) + hp
+		st.dealt[t][u] = float(st.dealt[t].get(u, 0.0)) + maxf(maxf(0.0, hp), float(st.pre))
 	elif t is XActor and not is_same(t, u) and is_heal_skill(u, skill) and not f.halo_to.any(func(x): return is_same(x, t)) and not fx(t, "halo").is_empty():
 		f.halo_to.append(t)
 		_halo_gain(logic, st, t)
 	if (f.effect as Dictionary).is_empty():
 		return
-	if t is XEnemy and is_damage(u, skill):  # 被护盾整段挡下的也算命中 1 段，伤害只记真掉的血（追加从实扣折，同破印）
+	if t is XEnemy and is_damage(u, skill):  # 被护盾挡下的也算打中：有护盾就记扣盾前那个数（已过抗性），没有就记真掉的血
 		if not f.hits.has(t):
-			f.hits[t] = {"n": 0, "dmg": 0.0, "fresh": int(logic._acted.get(t, 0)) == 0}
+			f.hits[t] = {"n": 0, "dmg": 0.0, "lost": 0.0, "fresh": int(logic._acted.get(t, 0)) == 0}
 		f.hits[t].n += 1
-		f.hits[t].dmg += maxf(0.0, hp)
+		f.hits[t].dmg += maxf(maxf(0.0, hp), float(st.pre))
+		f.hits[t].lost += maxf(0.0, hp)  # 真掉的血：焚魂认血线用
 	elif t is XActor and (hp < 0.0 or str(f.effect.code) == "aegis"):  # 护佑：满血、没回到血的也算受到治疗技
 		f.healed[t] = float(f.healed.get(t, 0.0)) - hp
 
@@ -602,6 +628,7 @@ static func absorb_shield(logic, u, t, value: float) -> float:
 	var st := _st(logic)
 	if st.is_empty() or st.direct != true or not (t is XEnemy) or value <= 0.0 or float(t.shield) <= 0.0:
 		return t.absorb_shield(value)
+	st.pre += value  # after_apply 用：扣盾前本应受的伤害
 	var f := _rampart(logic, u, st.frames[-1].skill)
 	if f.is_empty():
 		return t.absorb_shield(value)
@@ -615,8 +642,9 @@ static func absorb_shield(logic, u, t, value: float) -> float:
 
 # ---- 判招 ----
 
+## 按最后打出来的那一招算：选普攻、变招成伤害技的算伤害技
 static func is_attack(u, f: Dictionary) -> bool:
-	return u.is_attack(f.chosen) or u.is_attack(f.skill) or XTianqiAttackLine.is_form(u, int(f.skill.get("id", 0)))
+	return u.is_attack(f.skill) or XTianqiAttackLine.is_form(u, int(f.skill.get("id", 0)))
 
 
 static func is_damage(_u, skill: Dictionary) -> bool:
@@ -654,13 +682,10 @@ static func burning(b) -> bool:
 	return b.state_ids.has(XTianqiElementEffects.ST_BURN) or XTianqiElementEffects._has_buff_type(b, "灼伤")
 
 
-## 点火：每跳按这次打掉的血折。护盾整段挡下也算命中，照样烧着、每跳只有 1 点；原来就烧着的不拿这 1 点去换
 static func _ignite(logic, u, t, dmg: float) -> void:
-	if dmg <= 0.0 and burning(t):
-		return
 	var sp := XTianqiElementEffects._spec(2)
 	var turns := int((sp.get("boss", {}) if XTianqiElementEffects.effect_boss(logic, t) else sp).get("turns", 2))
-	XTianqiBreaker._apply_fire_or_ice(logic, u, t, turns, maxf(1.0, dmg), 2)
+	XTianqiBreaker._apply_fire_or_ice(logic, u, t, turns, dmg, 2)
 
 
 static func _burn_out(logic, t) -> void:
@@ -800,7 +825,7 @@ static func _after(logic, st: Dictionary, un: Dictionary, f: Dictionary, first: 
 				if t.is_alive():
 					_ignite(logic, u, t, f.hits[t].dmg)
 		"silent_wind":
-			var id := int(f.chosen.get("id", 0))
+			var id := int((f.skill if u.is_attack(f.chosen) else f.chosen).get("id", 0))  # 同不归：选普攻变出来的，按变出来的那一招
 			if first and int(f.silent) == 0 and int(un.last_skill) != 0 and int(un.last_skill) != id:
 				un.wind = mini(int(un.wind) + 1, int(e.need))
 			un.last_skill = id
@@ -814,7 +839,7 @@ static func _pct(dmg: float, pct: int) -> float:
 	return floorf(dmg * float(pct) / 100.0)
 
 
-## 真掉了血的每名目标各追加 pct%
+## 打中且有伤害的每名目标各追加 pct%（被护盾挡下的按扣盾前算）
 static func _each(f: Dictionary, pct: int) -> Array:
 	return f.hits.keys().filter(func(t): return f.hits[t].dmg > 0.0).map(func(t): return [t, _pct(f.hits[t].dmg, pct)])
 
@@ -840,12 +865,13 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			un.mirror = 0
 			return _each(f, mini(n * int(e.pct), int(e.max)))
 		"stalk":
-			return _each(f, int(e.pct)) if first and int(un.hurt_turn) != turn else []
+			return _each(f, int(e.pct)) if first and bool(f.unhurt) else []
 		"record":
 			var out := []
 			for t in f.hits:
 				var old: Dictionary = f.before.get(t, {})
-				var n: int = debuff_kinds(logic, t).keys().filter(func(k): return not old.has(k)).size()
+				var other: Dictionary = f.foreign.get(t, {})
+				var n: int = (f.after.get(t, {}) as Dictionary).keys().filter(func(k): return not old.has(k) and not other.has(k)).size()
 				if n > 0:
 					out.append([t, _pct(f.hits[t].dmg, mini(n * int(e.pct), int(e.max)))])
 			return out
@@ -866,11 +892,11 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			var top := 0.0
 			for t in f.hits:
 				top = maxf(top, f.hits[t].dmg)
-			return logic.enemies.filter(func(x): return x.is_alive()).map(func(x): return [x, _pct(f.hits[x].dmg if f.hits.has(x) else top, int(e.pct))])
+			return logic.enemies.filter(func(x): return x.is_alive()).map(func(x): return [x, _pct(f.hits[x].dmg if f.hits.has(x) and f.hits[x].dmg > 0.0 else top, int(e.pct))])
 		"skewer":
 			if not skill or not hit or int(f.skill.get("scope", 0)) != 1:
 				return []
-			var t = f.hits.keys()[0]
+			var t = f.hits.keys().filter(func(x): return f.hits[x].dmg > 0.0)[0]
 			var next = _next_enemy(logic, t)
 			return [[next, _pct(f.hits[t].dmg, int(e.pct))]] if next != null else [[t, _pct(f.hits[t].dmg, int(e.solo_pct))]]
 		"chain_blast":
@@ -881,7 +907,7 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			un.used_turn = turn
 			return _each(f, int(e.pct))
 		"no_return":
-			var id := int(f.chosen.get("id", 0))
+			var id := int((f.skill if u.is_attack(f.chosen) else f.chosen).get("id", 0))  # 选普攻变出来的，按变出来的那一招数
 			if not skill:
 				un.last_skill = 0
 				un.same = 0
@@ -902,18 +928,17 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			f["drew"] = true
 			return _each(f, int(e.pct))
 		"scorpion":
-			var held_now: Array = _claws(logic, un).map(func(x): return x[0])
 			if int(un.used_turn) == turn:
 				return []
-			var out := _each(f, int(e.pct)).filter(func(r): return held_now.any(func(x): return is_same(x, r[0])))
+			var out := _each(f, int(e.pct)).filter(func(r): return f.claws.any(func(x): return is_same(x, r[0])))
 			if not out.is_empty():
 				un.used_turn = turn
 			return out
 		"halo":
-			var n := int(un.halo)
+			var n := int(f.snap)
 			if n == 0 or not skill or not hit:
 				return []
-			un.halo = 0
+			un.halo = maxi(0, int(un.halo) - n)
 			return _each(f, n * int(e.pct))
 		"dread_wave":
 			if not skill:
@@ -931,7 +956,7 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			var out := []
 			f["lit"] = []
 			for t in f.hits:
-				if bool(f.before.get(t, false)) and burning(t) and f.hits[t].dmg > 0.0 and turn >= int(un.ember.get(t, 0)):
+				if bool(f.before.get(t, false)) and f.hits[t].dmg > 0.0 and turn >= int(un.ember.get(t, 0)):
 					un.ember[t] = turn + int(e.every)
 					_burn_out(logic, t)
 					out.append([t, _pct(f.hits[t].dmg, int(e.pct))])
@@ -942,7 +967,7 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			var out := []
 			for t in f.hits:
 				var was := float(f.before.get(t, 0.0))
-				var now: float = was - f.hits[t].dmg
+				var now: float = was - f.hits[t].lost  # 血线看真掉的血，被护盾挡下的不算
 				var used: Array = un.lines.get(t, [])
 				var crossed := false
 				for p in range(int(e.step), 100, int(e.step)):  # 一次打穿两道只追加一次，两道都算用掉
@@ -972,7 +997,7 @@ static func _next_enemy(logic, t):
 	return null
 
 
-## 追加的一下：从已打出的伤害折算，过护盾、首领免伤，不再过抗性、不暴击
+## 追加的一下：从已打出的伤害折算（被护盾挡下的按扣盾前），过护盾、首领免伤，不再过抗性、不暴击
 static func _strike(logic, u, t, amount: float, label: String) -> Array:
 	XTianqiBreaker.deriving += 1
 	XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)

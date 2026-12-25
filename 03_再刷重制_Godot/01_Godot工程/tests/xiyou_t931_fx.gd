@@ -46,6 +46,8 @@ func _run() -> void:
 	_no_return()
 	_butterfly()
 	_common()
+	_shielded()
+	_attack_forms()
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -271,6 +273,23 @@ func _stalk() -> void:
 	_hit(_skill(98937, 3, 7), b)
 	l = _hit()
 	check("stalk.heal_uses_first", _is(l, a, {}), _why(l))
+	# 出手之后才挨的反击不倒扣；同回合下一次照样不是首次
+	t.add_state(_state_of(6, 1.0))
+	t.param_mark_dirty()
+	_turn()
+	var phys := _skill(98944)
+	phys.hitType = 1
+	var countered := 0
+	for k in 20:
+		_turn()
+		var hp := a.hp
+		l = _hit(phys)
+		if a.hp < hp and _sum(_direct(l, a, t)) > 0.0:
+			countered += 1
+			check("stalk.counter_after_%d" % countered, _is(l, a, {t: 15}), _why(l))
+			if countered >= 3:
+				break
+	check("stalk.counter_happened", countered >= 3, _why(l))
 
 
 func _rampart() -> void:
@@ -412,6 +431,23 @@ func _iron_guard() -> void:
 	var l0 := _sum(_direct(_hit(_skill(98934), a, t), t, a))
 	W.ENABLED = true
 	check("guard.taken_95", l0 > 0.0 and absf(l1 / l0 - 0.95) < 0.001, [l1, l0])
+	# 和词条减伤相乘以后一起封顶 25%（小A P2-3）：没到顶照乘，到顶停在 0.75，真挨打也是
+	var dr := {"key": "damage_reduction", "tier": 4, "grade": "normal", "extra": {}}
+	for n in [1, 10]:
+		var it := _make(8306)
+		var list := []
+		for i in n:
+			list.append(dr.duplicate(true))
+		XTianqiAffixRoll.set_affixes(it, list)
+		_put(a, 0, it)
+		_battle()
+		var got := float(XTianqiAffixBattle.personal(a).get("damage_reduction", 1.0))
+		var l2 := _sum(_direct(_hit(_skill(98934), a, t), t, a))
+		W.ENABLED = false
+		var affix_only := float(XTianqiAffixBattle.fold(list).damage_reduction)
+		W.ENABLED = true
+		var want2 := maxf(0.75, affix_only * 0.95)
+		check("guard.cap_25_%d" % n, (affix_only * 0.95 < 0.75) == (n == 10) and is_equal_approx(got, want2) and absf(l2 / l0 - want2) < 0.001, [got, want2, l2, l0])
 
 
 func _record() -> void:
@@ -440,6 +476,8 @@ func _record() -> void:
 	t.buffs[2] = -1
 	l = _hit(sk1)
 	check("record.old_kind_none", _is(l, a, {}), _why(l))
+	_record_extra()
+	_arena(8307)
 	# 状态类：按状态号认一种
 	t.buffs.fill(0)
 	var sid := 0
@@ -464,6 +502,52 @@ func _record() -> void:
 		if int(t.buffs[2]) < 0:
 			break
 	check("record.per_target", _extra(l).any(func(x): return is_same(x[0], t)) and not _extra(l).any(func(x): return is_same(x[0], t2)), _why(l))
+
+
+## 只认主段：再次释放挂上的不算（小A P1-1 的场景）；主段里夹着的派生、反击挂上的也不算
+func _record_extra() -> void:
+	var it := _make(8307)
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	_put(a, 0, it)
+	_battle()
+	var sk := _skill(98961)
+	sk.effects.append({"code": 21, "dataId": 4, "value1": 0.3, "value2": 0.0})
+	var only := 0
+	var first := 0
+	var bad := []
+	for k in 400:
+		t.state_ids.clear()
+		var l := _hit(sk)
+		var hs := l.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and not x.get("abyss_weapon", false) and is_same(x.user, a))
+		var at := hs.map(func(x): return JSON.stringify(x.get("added", [])).contains("4"))
+		var main: bool = not at.is_empty() and at[0]
+		if main:
+			first += 1
+		elif at.has(true):
+			only += 1
+		if _extra(l).size() != (1 if main else 0):
+			bad.append([at, _why(l)])
+		if only >= 5 and first >= 5:
+			break
+	check("record.recast_not_counted", only >= 5 and first >= 5 and bad.is_empty(), [only, first, bad.slice(0, 2)])
+	var sure := _skill(98962)
+	sure.effects.append({"code": 21, "dataId": 4, "value1": 100.0, "value2": 0.0})
+	for own in [false, true]:
+		_arena(8307)
+		t.state_ids.clear()
+		var plain := _skill()
+		W.act_begin(lg, a, plain)
+		lg._exec_depth = 1
+		W.note_exec(lg, a, plain)
+		lg._exec_depth = 0
+		W._st(lg).frames[-1].hits[t] = {"n": 1, "dmg": 1000.0, "fresh": true}
+		if own:
+			t.add_state(4)
+		else:
+			lg.apply(b, sure, t)  # 别人的一下，夹在 a 的主段里
+		W.main_end(lg)
+		var l := W.act_end(lg, true, false)
+		check("record.nested_%s" % ("own" if own else "foreign"), t.state_ids.has(4) and _extra(l).size() == (1 if own else 0), _why(l))
 
 
 func _brand(who: XActor, v: int) -> void:
@@ -687,23 +771,19 @@ func _common() -> void:
 	W.ENABLED = true
 	check("common.no_tp_no_rng", seen[0][0] == seen[1][0] and seen[0][1] == seen[1][1] and seen[0][4] == seen[1][4], seen)
 	check("common.extra_is_all", seen[0][3] > 0.0 and seen[1][3] == 0.0 and seen[0][2] - seen[1][2] == seen[0][3], seen)
-	# 护盾：整段被挡没有追加，先手的次数留着；追加的那一下自己也先扣目标的护盾
-	_arena(8301)
-	t.shield = 1e9
-	check("common.shielded_none", _is(_hit(), a, {}) and t.shield < 1e9)
-	t.shield = 0.0
-	check("common.shielded_keeps_count", _is(_hit(), a, {t: 15}))
+	# 追加的那一下自己也先扣目标的护盾
 	_arena(8310)
 	t2.shield = 1e9
 	var hp1 := t2.hp
 	var d := _sum(_direct(_hit(), a, t))
 	check("common.extra_hits_shield", d > 0.0 and t2.hp == hp1 and 1e9 - t2.shield == floorf(d * 0.3), [d, 1e9 - t2.shield])
-	# 三段里头一段被护盾挡掉，照样算命中 3 段，按真掉的血追加
+	# 三段里头一段被护盾挡掉，照样算命中 3 段，三段都按扣盾前算
 	_arena(8311)
-	t.shield = _sum(_direct(_hit(), a, t))
+	var one := _sum(_direct(_hit(), a, t))
+	t.shield = one
 	var l1 := _hit(_skill(98933, 1, 1, 3))
 	var ds1 := _direct(l1, a, t)
-	check("common.shielded_seg_counts", ds1.size() == 3 and ds1[0] == 0.0 and _is(l1, a, {t: 10}), _why(l1))
+	check("common.shielded_seg_counts", ds1.size() == 3 and ds1[0] == 0.0 and _extra(l1).size() == 1 and _extra(l1)[0][1] == floorf(one * 3.0 * 0.1), _why(l1))
 	t.shield = 0.0
 	_arena(8301)
 	# 副手那把不生效，主手那把照常
@@ -767,6 +847,125 @@ func _common() -> void:
 	check("common.extra_kills", t.is_dead() and _extra(l2).size() == 1 and not lg.alive(lg.enemies).has(t), _why(l2))
 	lg.end_battle(0)
 	check("common.finish_clears", not lg.has_meta(W.META))
+
+
+## 往状态表尾加一条只带一项特性的测试状态，返回编号
+func _state_of(xparam: int, value: float) -> int:
+	var tab: Array = XDB.table("States")
+	tab.append({"id": tab.size(), "name": "T931_%d" % xparam, "traits": [{"code": 22, "dataId": xparam, "value": value}],
+		"note": "", "meta": {}, "iconIndex": 0, "restriction": 0, "autoRemovalTiming": 0, "removeAtBattleEnd": true})
+	return tab.size() - 1
+
+
+## 不带特效时这一下打 t 多少（固定底数，每次一样）
+func _plain() -> float:
+	W.ENABLED = false
+	var d := _sum(_direct(_hit(), a, t))
+	W.ENABLED = true
+	return d
+
+
+## 被护盾整段挡下也算打中：各条特效都按扣盾前的伤害追加，追加那一下照样扣盾
+func _shielded() -> void:
+	for row in [[8301, 15, "first"], [8302, 6, "mirror"], [8303, 15, "stalk"], [8308, 12, "stagger"], [8311, 10, "chain"], [8312, 15, "rite"], [8313, 6, "noreturn"], [8314, 20, "butterfly"]]:
+		_arena(row[0])
+		var d := _plain()
+		_turn()
+		var sk := _skill()
+		match row[2]:
+			"mirror": _hit(_skill(98934), a, t)
+			"stagger":
+				_hit(_skill(126))
+				sk = _skill(282)
+			"chain": sk = _skill(98933, 1, 1, 3)
+			"rite":
+				for m in lg.actors.slice(1):
+					lg._acted[m] = 1
+			"noreturn": _hit()
+			"butterfly": W._unit(W._st(lg), a).misses = 3
+		var n := 3.0 if row[2] == "chain" else 1.0
+		t.shield = 1e12
+		var hp := t.hp
+		var l := _hit(sk)
+		var used := 1e12 - t.shield
+		check("shielded.%s" % row[2], d > 0.0 and t.hp == hp and _extra(l).size() == 1 and used == d * n + floorf(d * n * row[1] / 100.0), [d, used, _why(l)])
+	# 挡了一半：按整下算，不按漏过来的那点血算
+	_arena(8301)
+	var d := _plain()
+	_turn()
+	t.shield = floorf(d / 2.0)
+	var l := _hit()
+	check("shielded.half", _extra(l).size() == 1 and _extra(l)[0][1] == floorf(d * 0.15) and _sum(_direct(l, a, t)) < d, _why(l))
+	# 录罪：被挡下、异常照样挂上
+	_arena(8307)
+	d = _plain()
+	t.shield = 1e12
+	var sk := _skill(98960)
+	sk.effects.append({"code": 21, "dataId": 4, "value1": 100.0, "value2": 0.0})
+	t.state_ids.clear()
+	l = _hit(sk)
+	check("shielded.record", t.state_ids.has(4) and _extra(l).size() == 1 and 1e12 - t.shield == d + floorf(d * 0.08), [d, 1e12 - t.shield, _why(l)])
+	# 贯阵：主目标被挡下，贯出去的照扣盾前算
+	_arena(8310)
+	d = _plain()
+	t.shield = 1e12
+	l = _hit()
+	check("shielded.skewer", _extra(l).size() == 1 and is_same(_extra(l)[0][0], t2) and _extra(l)[0][1] == floorf(d * 0.3), _why(l))
+	# 落雷第 3 次群攻（小A P2-1 的场景）：一个掉血、一个被挡下、一个没打中，三个都吃到追加
+	_arena(8309)
+	d = _plain()
+	var t3: XEnemy = lg.enemies[2]
+	var aoe := _skill(98932, 1, 2)
+	# 必中类技能的命中底数极高，成功率一直压到算出来大约六成半，才掷得出「只有一个没打中」
+	aoe.successRate = 100.0
+	while aoe.successRate > 0.000001 and lg.item_hit(a, aoe, t3) > 0.7:
+		aoe.successRate *= 0.9
+	var ok := false
+	for k in 200:
+		W._unit(W._st(lg), a).casts = 2
+		t2.shield = 1e12
+		var hp3 := t3.hp
+		l = _hit(aoe)
+		var rows := l.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and not x.get("abyss_weapon", false))
+		var missed: Array = rows.filter(func(x): return x.get("missed", false) or x.get("evaded", false)).map(func(x): return x.target)
+		if not (missed.size() == 1 and is_same(missed[0], t3)):
+			continue
+		var add := floorf(d * 0.25)
+		ok = _extra(l).any(func(x): return is_same(x[0], t) and x[1] == add) and 1e12 - t2.shield == d + add and hp3 - t3.hp == add
+		break
+	check("shielded.thunder_hit_blocked_missed", ok, [d, aoe.successRate, lg.item_hit(a, aoe, t3), 1e12 - t2.shield, _why(l)])
+	# 只打中一个、还被挡下：全体照它扣盾前的数
+	_arena(8309)
+	d = _plain()
+	W._unit(W._st(lg), a).casts = 2
+	t.shield = 1e12
+	l = _hit()
+	check("shielded.thunder_single", _extra(l).size() == lg.alive(lg.enemies).size() and 1e12 - t.shield == d + floorf(d * 0.25) and _extra(l).filter(func(x): return not is_same(x[0], t)).all(func(x): return x[1] == floorf(d * 0.25)), _why(l))
+
+
+## 选普攻、变招打出伤害技：按打出来的那一招算（小A P2-2 的场景）
+func _attack_forms() -> void:
+	var form := func() -> Dictionary:
+		var sk: Dictionary = a.attack_skill().duplicate(true)
+		sk.note = "<ChangeTo[0951]: Math.random() < 2>"
+		return sk
+	_arena(8308)
+	_hit(_skill(126))
+	var l := _hit(form.call())
+	check("form.stagger", not _direct(l, a, t).is_empty() and _is(l, a, {t: 12}), _why(l))
+	_arena(8309)
+	_hit(form.call())
+	_hit(form.call())
+	l = _hit(form.call())
+	check("form.thunder", _extra(l).size() == lg.alive(lg.enemies).size(), _why(l))
+	_arena(8313)
+	_hit(form.call())
+	l = _hit(form.call())
+	check("form.noreturn", _is(l, a, {t: 6}), _why(l))
+	l = _hit(_skill(951))
+	check("form.noreturn_same_skill", _extra(l).size() == 1, _why(l))
+	_hit(a.attack_skill())
+	check("form.plain_attack_still_resets", _is(_hit(_skill(951)), a, {}))
 
 
 ## 西游档：表外号认不出；就算把启封的武器塞到手上，也没有本场数据、没有追加，开关两边同种子逐项相同

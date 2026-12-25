@@ -59,6 +59,27 @@ func _pierce(target, sk := _skill()) -> float:
 	return W.def_ignore_rate(a, target, sk, {"tianqi_logic": lg})
 
 
+## 只摘掉特效做一件事（总开关会把旧武器的普通加成也换回去，不能拿来比）
+func _bare(what: Callable) -> void:
+	var row := W.held(a)
+	var fx: Dictionary = row.effect
+	row.effect = {}
+	what.call()
+	row.effect = fx
+
+
+## 护盾整段挡下：血没掉，护盾扣掉的恰好是这一下加上按扣盾前算的 pct%
+func _blocked(name: String, pct: int, sk: Dictionary, target) -> void:
+	target.shield = 1e12
+	_bare(func(): _hit(sk, target))
+	var d: float = 1e12 - target.shield
+	target.shield = 1e12
+	var hp: float = target.hp
+	var l := _hit(sk, target)
+	check(name, d > 0.0 and target.hp == hp and 1e12 - target.shield == d + floorf(d * pct / 100.0) and _extra(l).size() == (1 if pct > 0 else 0), [d, 1e12 - target.shield, _why(l)])
+	target.shield = 0.0
+
+
 func _boss(e: XEnemy, yes: bool) -> void:
 	var was := XTianqiElementEffects.effect_boss(lg, e)
 	if was == yes:
@@ -96,9 +117,9 @@ func _scorch_eye() -> void:
 	check("eye.only_marked", W.debuff_kinds(lg, t2).size() > 0 and _pierce(t2) == 0.0)
 	t2.buffs.fill(0)
 	var with := _loss(_skill(), t)
-	W.ENABLED = false
-	var without := _loss(_skill(), t)
-	W.ENABLED = true
+	var got := [0.0]
+	_bare(func(): got[0] = _loss(_skill(), t))
+	var without: float = got[0]
 	check("eye.real_damage", with > without and without > 0.0, [with, without])
 	_hit(_skill(98932, 1, 2), t2)
 	check("eye.aoe_keeps", is_same(_un().mark, t))
@@ -106,17 +127,15 @@ func _scorch_eye() -> void:
 	check("eye.switch", is_same(_un().mark, t2) and W.burning(t2))
 	_hit(_heal(), a)
 	check("eye.heal_keeps", is_same(_un().mark, t2))
-	# 护盾整段挡下也算打中：照样锁定、照样烧着；已经烧着的不换成 1 点那种
-	_arena(1858)
-	t.shield = 1e12
-	_hit()
-	check("eye.shielded_counts", is_same(_un().mark, t) and W.burning(t))
-	t.shield = 0.0
-	_hit()
-	var dot := JSON.stringify(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.burn)
-	t.shield = 1e12
-	_hit()
-	check("eye.shielded_keeps_dot", JSON.stringify(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.burn) == dot, dot)
+	# 护盾整段挡下也算打中：照样锁定，灼烧按扣盾前的伤害折
+	var dots := []
+	for up in [false, true]:
+		_arena(1858)
+		t.shield = 1e12 if up else 0.0
+		_hit()
+		check("eye.shielded_marks_%s" % up, is_same(_un().mark, t) and W.burning(t))
+		dots.append(float(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.burn.tick))
+	check("eye.shielded_same_burn", dots[0] == dots[1] and dots[0] > 1.0, dots)
 
 
 # ---- 1859 拔枪 ----
@@ -148,6 +167,14 @@ func _quick_draw() -> void:
 	check("draw.miss_not_hot", int(_un().heat) == 0 and _is(_hit(xuan), a, {t: 30}))
 	_hit(_skill(FAN))
 	check("draw.fan_none", _is(_hit(_skill(FAN)), a, {}))
+	_blocked("draw.shielded", 30, _skill(XUAN), t)
+	check("draw.shielded_hot", int(_un().heat) == lg.turn + 2)
+	# 选普攻、变招打出玄技：按打出来的那一招算
+	_hit(_skill(FAN))
+	var form: Dictionary = a.attack_skill().duplicate(true)
+	form.note = "<ChangeTo[0951]: Math.random() < 2>"
+	l = _hit(form)
+	check("draw.attack_form_counts", XTianqiSkillCategory.tier_of(a, 951) == "xuanji" and _is(l, a, {t: 30}), _why(l))
 
 
 # ---- 1860 怒龙之咬 ----
@@ -181,6 +208,15 @@ func _dragon_bite() -> void:
 	_hit(_skill(), t, b)
 	l = lg.end_turn()
 	check("bite.one_target_latest", _extra(l).is_empty() and _un().bite == null, _extra(l))
+	# 护盾挡下的照扣盾前算，两边都是
+	lg.start_turn()
+	t.shield = 1e12
+	_hit(_skill())
+	_hit(_skill(), t, b)
+	l = W.end_turn(lg)  # 只结算龙咬，避开回合末护盾自己的衰减
+	check("bite.shielded", _extra(l).size() == 1 and W._st(lg).dealt[t] == {a: one, b: mate} and 1e12 - t.shield == one + mate + floorf(mate * 0.05), [one, mate, W._st(lg).dealt[t].values(), 1e12 - t.shield])
+	t.shield = 0.0
+	lg.end_turn()
 	lg.start_turn()
 	_hit(_skill())
 	_hit(_skill(), t, b)
@@ -239,6 +275,8 @@ func _scorpion() -> void:
 	var l := _hit()
 	check("claw.extra", _is(l, a, {t: 22}), _why(l))
 	check("claw.once_a_turn", _is(_hit(), a, {}))
+	_un().used_turn = 0
+	_blocked("claw.shielded", 22, _skill(), t)
 	_turn()
 	# 至多 2 名：第三名打中不加；群攻时两名都追加
 	var t3: XEnemy = lg.enemies[2]
@@ -337,6 +375,9 @@ func _halo() -> void:
 		all[e] = 30
 	check("halo.spent_all", _is(l, a, all) and int(_un().halo) == 0, _why(l))
 	check("halo.after_none", _is(_hit(), a, {}))
+	_un().halo = 2
+	_blocked("halo.shielded", 20, _skill(), t)
+	check("halo.shielded_spent", int(_un().halo) == 0)
 
 
 # ---- 1866 戾波 ----
@@ -359,14 +400,12 @@ func _dread_wave() -> void:
 	_hit()
 	l = _hit()
 	check("wave.shared_gap", _is(l, a, {t: 45}) and not t.state_ids.has(W.ST_STUN), [_why(l), t.state_ids])
-	# 护盾整段挡下也算 1 次命中：第 3 次没有追加，照样压首领
-	t2.shield = 1e12
+	# 护盾整段挡下也算 1 次命中：第 3 次照样追加（扣盾）、照样压首领
 	_un().waves[t2] = 2
-	l = _hit(_skill(), t2)
-	check("wave.shielded_counts", _is(l, a, {}) and int(_un().waves[t2]) == 0 and int(W._st(lg).weak.get(t2, 0)) == 15, _why(l))
+	_blocked("wave.shielded", 45, _skill(), t2)
+	check("wave.shielded_counts", int(_un().waves[t2]) == 0 and int(W._st(lg).weak.get(t2, 0)) == 15)
 	W._st(lg).weak.clear()
 	_un().waves[t2] = 1
-	t2.shield = 0.0
 	# 这回合已经动过的：晕到下回合末
 	var t3: XEnemy = lg.enemies[2]
 	_boss(t3, false)
@@ -492,6 +531,11 @@ func _ember() -> void:
 	# 队友点的灼烧也认
 	W._ignite(lg, b, t, 1000.0)
 	check("ember.mate_fire", W.burning(t) and _is(_hit(), a, {t: 35}))
+	_turn()
+	_turn()
+	W._ignite(lg, b, t, 1000.0)
+	_blocked("ember.shielded", 35, _skill(), t)
+	check("ember.shielded_out", not W.burning(t))
 
 
 # ---- 1869 焚魂 ----
@@ -522,6 +566,17 @@ func _soul_burn() -> void:
 	_turn()
 	at.call(75.0)
 	check("soul.healed_no_repeat", _is(_hit(), a, {}))
+	# 被护盾挡下的没掉血，不算过线，那道线也不用掉；半挡的按真掉的血认线、按扣盾前的数追加
+	_un().lines.clear()
+	_turn()
+	at.call(75.0)
+	_blocked("soul.shielded_no_line", 0, _skill(), t)
+	check("soul.shielded_line_kept", _un().lines.get(t, []) == [])
+	t.hp = floorf(t.mhp * 0.75) + 100.0
+	t.refresh_resources()
+	t.shield = 1000.0
+	l = _hit()
+	check("soul.half_shielded", _un().lines.get(t, []) == [75] and _extra(l).size() == 1 and _extra(l)[0][1] == floorf(d * 0.45) and _sum(_direct(l, a, t)) < d, [d, _why(l)])
 	# 一下打穿两道：只追加一次，两道都用掉
 	var d2 := _loss(_skill(), t2)
 	var big := _skill(98970)
@@ -564,6 +619,16 @@ func _silent_wind() -> void:
 	check("wind.half", absf((hp - t.hp) / full - 0.5) < 0.001 and is_equal_approx(_sum(_direct(l, a, t)), hp - t.hp), [full, hp - t.hp, _why(l)])
 	check("wind.no_chain", int(_un().wind) == 0 and int(_un().silent_turn) == 0 and lg.current_order.size() == 1)
 	check("wind.third_full", is_equal_approx(_loss(_skill(98939), t), full) and not W.blocks(lg, a, _skill(TIAN)))
+	# 选普攻、变招打出别的招：按打出来的那一招比
+	_un().wind = 0
+	var form: Dictionary = a.attack_skill().duplicate(true)
+	form.note = "<ChangeTo[0951]: Math.random() < 2>"
+	_turn()
+	_hit(_skill(951))
+	_un().wind = 0
+	_turn()
+	_hit(form)
+	check("wind.attack_form_same", int(_un().wind) == 0 and int(_un().last_skill) == 951, [_un().wind, _un().last_skill])
 	# 治疗也减半；再动那次不引出别的再动
 	for w in [false, true]:
 		b.hp = floorf(b.mhp * 0.1)
@@ -596,6 +661,8 @@ func _tide() -> void:
 	var pay := _skill()
 	pay.tpCost = 50
 	check("tide.before_cost", _is(_hit(pay), a, {t: 10}))
+	a.tp = 100.0
+	_blocked("tide.shielded", 20, _skill(), t)
 
 
 func _await_thunder() -> void:
