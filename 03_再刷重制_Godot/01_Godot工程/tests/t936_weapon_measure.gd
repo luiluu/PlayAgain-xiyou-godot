@@ -27,6 +27,8 @@ func hit(s: XState, a: XActor, it: Dictionary, e: int, floor_n: int) -> float:
 	var lg := XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[floor_n]), s, XBattleRandom.create("0000000000000936"))
 	var total := 0.0
+	var each := []
+	var states := {}
 	for i in N:
 		a.recover_all()
 		a.tp = 100
@@ -36,6 +38,13 @@ func hit(s: XState, a: XActor, it: Dictionary, e: int, floor_n: int) -> float:
 		for r in lg.act(a, sk, t):
 			if r is Dictionary and r.get("type") == "hit" and r.get("target") != a:
 				total += maxf(0.0, float(r.get("hp", 0.0)))
+				each.append([roundi(float(r.get("hp", 0.0))), r.get("critical", false), int((r.get("skill", {}) as Dictionary).get("id", 0))])
+		for x in t.state_ids:
+			states[int(x)] = int(states.get(int(x), 0)) + 1
+	if OS.get_environment("T936_EACH") != "":
+		var plain := each.filter(func(x): return not x[1] and x[0] > 0 and x[2] == int(sk.id)).map(func(x): return x[0])
+		plain.sort()
+		print("EACH ", it.name, " 增幅 ", XDamage.own_bonus(a, e), " 不暴击 ", plain.size(), " 下，中位 ", plain[plain.size() / 2] if not plain.is_empty() else 0, "；共 ", each.size(), " 下；目标身上状态 ", states, " ", each.slice(0, 6))
 	lg.end_battle(1)
 	return total / N
 
@@ -66,7 +75,7 @@ func _run() -> void:
 		rows[str(w[0])] = row
 		var list := {}
 		for r in pool:
-			if int(r[0]) != 2 or int(r[1]) == w[0]:
+			if int(r[0]) != 2 or int(r[1]) == w[0] or OS.get_environment("T936_EACH") != "":
 				continue
 			var it := XGear.template("weapon", int(r[1]))
 			if it.is_empty() or int(it.wtypeId) != int(me.wtypeId) or absi(level_of(it) - int(w[3])) > 5:
