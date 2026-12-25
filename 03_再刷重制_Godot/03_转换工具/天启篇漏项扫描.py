@@ -63,7 +63,7 @@ DB_DIR = GODOT_DIR / "modes/xiyou/generated/db"
 MAP_DIR = GODOT_DIR / "modes/xiyou/generated/maps"
 TQ_DIR = GODOT_DIR / "modes/xiyou/tianqi_data"
 
-TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871")  # 与 XTianqiSkills.data 同序
+TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899")  # 与 XTianqiSkills.data 同序
 
 # 参与战斗数值结算的旧标签正则（用于 A 类残留检测）
 COMBAT_TAG_RE = re.compile(
@@ -165,7 +165,7 @@ def load_effective_skill_rework() -> dict:
     eff = copy.deepcopy(sr)
     for key in TUNE_ORDER:
         tune = sr.get("tune", {}).get(key, {})
-        for sec in ("skills", "actors", "gear"):
+        for sec in ("skills", "actors", "gear", "states"):
             for k, v in tune.get(sec, {}).items():
                 if str(k).startswith("_"):
                     continue

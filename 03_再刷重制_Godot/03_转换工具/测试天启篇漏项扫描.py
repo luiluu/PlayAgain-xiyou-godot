@@ -711,6 +711,13 @@ class TestLeakScanner(unittest.TestCase):
         d = _json.loads(buf.getvalue())["class_d"]
         self.assertEqual((d["manual_unjudged"], d["verdict_broken"], d["stale_exempt"], d["unexempted_count"]), ([], [], [], 0))
 
+    def test_tune_order_matches_game(self) -> None:
+        """T912：T899 进了游戏的叠加顺序，扫描器这份没跟上，它改过的招全被当成没改写。两边一字不差才行。"""
+        import re
+        src = (HERE.parent / "01_Godot工程/modes/xiyou/core/tianqi_skills.gd").read_text(encoding="utf-8")
+        m = re.search(r'for key in \[("D189"[^\]]*)\]', src)
+        self.assertEqual(tuple(re.findall(r'"(\w+)"', m.group(1))), SCAN.TUNE_ORDER)
+
     def test_real_repo_strict_passes(self) -> None:
         rc = SCAN.main(["--strict", "--json"])
         self.assertEqual(rc, 0)
