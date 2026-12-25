@@ -1,25 +1,15 @@
 # 交付：luiluu/t925
 
 - 车道／工作者：T925 里德光环接进战斗和地图（cc，claude-opus-5-6＋medium）
-- 状态：进行中
-
-## 接续要点（WIP 交接，2026-12-25）
-
-派单写明「上下文压缩一次就提交 WIP 交接」，已压缩一次，所以在这里交。功能已全部接上、专项全绿，还差下面几件：
-
-1. **要修：后排靠上的站位，环顶的「天」珠被右上队伍栏遮掉一截**（违反「上排不被裁」）。脚底在 (1044, 420) 时，珠心约在 y 272，队伍栏约占 x≥975、y≤272；暗珠要露全约下移 14 像素，亮珠约 27 像素（看截图量的，动手前请实测）。我打算在 `tianqi_reid_halo.gd` 的 `_place` 里只对这个站位把环往下挪，别的站位不动；没动手。修完补一条专项断言和一条反证。
-2. **要修：截图工具的摆拍顺序**。`tests/t925_shots.gd` 的 `_act` 在指令窗已开着时才改道，所以图里指令栏写「人道」而环指天道。这是摆拍造成的；重拍前先设好道再开指令窗。
-3. **截图要重拍、重看、提交**：放 `00_项目管理/归档/交付截图/luiluu_t925/`。还没放大看过的：手机地图各图、手机战斗的一部分、1280 新一轮战斗图；浅地砖那组（18,15）裁框没对准人物。要附的状态栏图是 `*_mid_icons`。
-4. **反证没有结果**：清单 `04_验证/反向验证清单/xiyou_tianqi_reid_halo.json` 23 条，dry-run 都能定位，正式跑只起了头就停了（第 1 条要改完再跑才算数）。注意 `反向验证.py` 直接改工作树源码，中途停会留下改坏的文件，停后先看 `git status`。
-5. **相关旧专项没跑完**：计划 25 场只跑了 `xiyou_tianqi_reid` 和本卡专项，其余 23 场没跑：xiyou_determinism、xiyou_battle_ui、xiyou_battle_layout、xiyou_battle_actor_size、xiyou_battle_stream、xiyou_battle_log、xiyou_appearance、xiyou_sukuna_fx、xiyou_gojo、xiyou_quality_icons、xiyou_side_status_order、xiyou_enemy_state_icon、xiyou_map_draw_batching、xiyou_map_balloon、xiyou_costume_battle、xiyou_tianqi_battle_seed、xiyou_tianqi_t566、xiyou_tianqi_t570、xiyou_ui_skin_battle、xiyou_skill_page、xiyou_actor_advanced、tianqi_jinran_bind、xiyou_tianqi_fukong_relic。
-6. 收尾：补下面「动了的共用函数」的调用处数字，跑 `工具回归.py`、`交付自检.py`，状态改成可合并，再交小A 核。
+- 状态：可合并
 
 ## 变更记录草稿
 
 ## 2026-12-25 【cc·未经审查】T925 里德六道神环：战斗、地图和图标（dev.待定）
 
 - 启封的里德背后有六道神环：指针转向当前道，当前的珠子和字发光、邻段染光，走过的道微亮，六道走满整圈闪一次再清空；倒下时隐去。
-- 地图上正、左、右三向环在人后，背面在人前且淡；在队首或跟随队列里才画。
+- 地图上正、左、右三向环在人后，也在全队人物后面；背面在里德人前且淡，不盖别的队友。在队首或跟随队列里才画。
+- 战斗两排错开的「后上」站位，环往下、往人后各挪一点，「天」珠不再被队伍栏遮住；别的站位不动。
 - 11701～11711 的状态和相关技能换成各自的图标，不再共用 2640。
 - 普通里德（11 号）和西游档没有环。
 - 玩家可见：启封里德在战斗和地图上有六道神环，六道状态各有自己的图标。
@@ -32,27 +22,33 @@
 
 ## 进度账
 
-- 部分：待写
+- 部分：启封角色美术与演出（里德六道神环）
 
 ## 偏离
 
 - 轮回·一～三用「天」图标，「定」用技能「定」自己的图标（415）：协调答复按 A 做。轮回三层和天道 11706 都是「天」，所以给轮回的图标加了层数角标；手机截图里「天」和「天＋3」能分清。
 - 更衣换了形象时不画环。
-- 没跑云端：`选测.py` 判定要跑整轮，派单规定整套只由合批跑。
+- 后上站位除了往下挪约 28 像素，还往人后挪了约 17 像素（1280×720 画面）：只往下挪的话，「地」珠会整颗落到里德头后面，轮到地狱道时看不见当前道。
+- 地图上里德面朝上、前面有队友时，里德连环一起沉一层，让队友画在环上面。全队叠在一格（刚进图）或正穿过队伍时不沉。
+- 上下排队时，环大半被前后队友挡住，这是「环在全队人物下面」的结果。
+- 5 人出战时「后上」的里德，头和环顶仍会被队伍栏压住：那个站位人本身就在栏下面，本卡没动站位。
+- 没跑选测和整轮：`选测.py` 判定要跑整轮，派单规定整套只由合批跑。云端只点名跑了 25 场。
 
 ## 验证
 
-- 专项 `xiyou_tianqi_reid_halo` 65/65，`xiyou_tianqi_reid` 205/205（12-25 重跑）。
+- 专项（本机）：`xiyou_tianqi_reid_halo` 86/86，`xiyou_tianqi_reid` 205/205。
+- 反证：清单 30 条（原 23 条，加本轮 7 条）正式跑完，全部咬住；跑完源码都已还原。
+- 旧专项：云端点名 25 场全过，跑的是 4cf7ef293，之后只改了截图工具和文档。https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51748990482
 - 语法检查 1700 个 .gd、0 个问题；`发行空壳.py check` 通过；天启篇数据校验全部通过。
-- 神环图集 `--check`：136 张，不同 0。
-- 西游档同种子对照：敌群 2、30、90 各 3 个种子、各 6 回合，战斗记录和单位快照的指纹，新版与合并基准 9 组全同；同版跑两遍也全同。对照含普通里德（11 号）。范围只到战斗逻辑，没比画面。
-- 云端：没跑云端，原因见「偏离」。
+- 神环图集 `--check`：136 张，不同 0（上一轮跑的，本轮没动图集）。
+- 西游档同种子对照（上一轮跑的，本轮没动战斗逻辑）：敌群 2、30、90 各 3 个种子、各 6 回合，战斗记录和单位快照的指纹，新版与合并基准 9 组全同；同版跑两遍也全同。对照含普通里德（11 号）。范围只到战斗逻辑，没比画面。
+- 截图：`00_项目管理/归档/交付截图/luiluu_t925/`，1280×720（`1280_`）和 2340×1080（`phone_`）各 24 张。`map_light` 浅地砖四向，`map_carpet` 红毯正、背面，`map_queue` 四人排队四向，`rear` 后上站位六道、满轮闪光、倒下，`front`／`low` 前上、后下站位，`mid_icons` 状态栏图标，`act` 指令栏和出招。截图是测试场景摆出来的，不是真机。
 
 ## 每帧开销（1280×720 战斗，本机）
 
-- 每帧多 4 次绘制；脚本约 11.3 微秒（环停着时）。
-- 渲染 CPU 中位数两轮：开 2.81／关 2.45 毫秒，开 3.34／关 3.52 毫秒，差别在波动里。
-- GPU 读数为 0，没量到。手机实机没测。
+- 环停着时每帧多 4 次绘制（394 对 390），脚本约 7 微秒。
+- 渲染 CPU 中位数两轮：开 3.39／关 2.44 毫秒，开 2.40／关 2.42 毫秒，两轮不一致，没看出稳定差别。
+- GPU 读数为 0，没量到。地图上的开销和手机实机没测。
 
 ## 可优化（流程／工具／效率）
 
@@ -60,18 +56,23 @@
 
 ## 动了的共用函数和开关
 
-调用处还没逐处核，交付前要补数字和结论。
+grep 都在 `01_Godot工程/` 下跑，只数 `modes`，测试另说。
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XBattleLogic._view_now` | 待写 | 末尾多写一份里德快照（`XTianqiReid.view_into`） |
-| `XBattleScene._play` | 待写 | 多认 `reid_dao`、`reid_layer` 两种事件 |
-| `XBattlerSprite._process` | 待写 | 多调 `XTianqiReidHalo.update_sprite` |
-| `XTianqiSkills.rec_state` | 待写 | 状态表可带 `icon` |
-| `map_scene.gd` 的 `refresh_party_sprites` | 待写 | 末尾调 `update_map` |
-| `ui/xui.gd` 图标入口 | 待写 | 370001～370009 分流到神环图标 |
+| `XBattleLogic._view_now` | 1 处（`grep -rnE "_view_now\(" modes`） | 只有 `view_of` 调。末尾多写一份里德快照（`XTianqiReid.view_into`），不是 183 不加键 |
+| `XBattleScene._play` | 7 处，都在 `battle_scene.gd`（`grep -rnE "[^a-z_]_play\(" modes/xiyou/battle`） | 七处都是逐条播日志，参数和返回没变；多认 `reid_dao`、`reid_layer`，两种都不等待，只有里德会发 |
+| `XBattlerSprite._process` | 引擎每帧调，0 处手调 | 在我方分支里多调一次 `update_sprite`，不是 183 第一行就返回 |
+| `XTianqiSkills.rec_state` | 3 处（`grep -rnE "XTianqiSkills\.rec_state\(\|return rec_state\(" modes`） | `xdb.gd` 查状态、`new_state_rec` 建新状态都要带新图标；`tianqi_brand.gd` 只看好坏归类，不读图标。没写 `icon` 的状态不变 |
+| `XMapScene.refresh_party_sprites` | 9 处（`grep -rnE "refresh_party_sprites\(" modes`，去掉定义） | 进图、换人、更衣、显示跟随、五条悟试炼借用形象，都是行走图定下来之后调；末尾对每人问一次 `update_map`，没里德就什么也不挂 |
+| `XUI.icon_texture` | 13 处（`grep -rnE "XUI\.icon_texture\(" modes`） | 参数和返回没变；370001～370009 分流到神环图标，别处没用这段号 |
+| `MVCharacter.z_index`（没改函数，改了值） | 只由 `XTianqiReidHalo._sink` 写 | 只写挂着环的里德那一个角色，优先级为 1 时才写；摘下环时还原成 0 |
+| 开关 `XTianqiReidHalo.ENABLED` | 默认开 | 关掉不画环，图标照旧；专项两边都跑 |
 
 ## 本分支提交
 
 - 9b4d74297 WIP：战斗、地图显示层和图标
 - c5125f238 WIP：专项、截图工具、反证清单
+- f9798bac3 WIP：后上站位环往下挪、地图环压到全队人物下面、专项与反证
+- ac62b9ba5、3b5f56d7a WIP：截图工具
+- 4cf7ef293 WIP：后上站位的环同时往人后挪一点
