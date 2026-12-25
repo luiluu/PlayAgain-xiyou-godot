@@ -18,6 +18,7 @@ const T_TABS := ["队伍", "仓库"]
 const T_EMPTY_STORE := "仓库是空的"
 const T_MIN_ONE := XActorWarehouse.LAST_ACTOR_TEXT   # 「队伍最少保留一位角色」，同旧页提示（小A文字审）
 const T_OFF := "停用"
+const T_LOCKED := "未解锁"   # 启封档里有、这台机器没解锁的（五条悟、芙空、咩咩子、轮回者里德）
 ## 替补经验（T294）：战斗经验只发队伍里的人（battle_logic.gd 发奖励段：state.members()），仓库角色不拿；
 ## 队伍里出战位（天启篇含助力位）拿满，其余后备按 System「后备成员获得经验」optExtraExp（开＝拿满、关＝0）
 const T_EXP_DEPOSIT := "在仓库中不会获得战斗经验。"
@@ -118,7 +119,13 @@ func sync() -> void:
 
 func row_for(id: int) -> Dictionary:
 	var on := XActorWarehouse.enabled(id)
-	return XSkinPartyPage.roster_row(XState.current.actor(id), on, T_OFF)
+	return XSkinPartyPage.roster_row(XState.current.actor(id), on, T_LOCKED if not_unlocked(id) else T_OFF)
+
+
+## 存取不了是因为没解锁，不是停用（只在启封档）
+static func not_unlocked(id: int) -> bool:
+	var s := XState.current
+	return XTianqi.active(s) and (XGojo.locked(id) or (XTianqiPlaceholders.owned(id, s) and not XActorWarehouse.enabled(id)))
 
 
 func current_id() -> int:
@@ -143,7 +150,7 @@ func card_data() -> Dictionary:
 	var disabled := false
 	head = verb + "后"   # 「存入后」「取出后」，同按钮（小A文字审）
 	if not XActorWarehouse.enabled(id):
-		rows.append({"text": "该角色已停用，无法存取。", "color": XUiSkin.DOWN})
+		rows.append({"text": "该角色%s，无法存取。" % ("尚未解锁" if not_unlocked(id) else "已停用"), "color": XUiSkin.DOWN})
 		disabled = true
 	elif sc.deposit_mode():
 		if s.party.size() <= 1:

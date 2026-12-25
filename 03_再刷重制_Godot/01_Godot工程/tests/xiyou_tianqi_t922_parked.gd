@@ -13,11 +13,15 @@ const SWORD := 1  # 换装用：背包里给一把普通武器
 var passed := 0
 var total := 0
 var flag := ""
+var out_dir := ""  # -- --out=<目录>：只截仓库灰行（要开窗口）
 var weak: Array = []
 var by_gate := false  # 真：本机自选闸门放开／关上；假：跨存档记录有／没有
 
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out_dir = arg.substr(6)
 	_run.call_deferred()
 
 
@@ -49,15 +53,19 @@ func _run() -> void:
 	XState.current = null
 	_open(false)
 	weak = XTianqi.pool("lianyu")[XTier.WEAK].filter(func(id): return not XActorModules.IDS.has(id))
-	for gate in [false, true]:
+	XConfig._values["codexUiSkin"] = true
+	for gate in ([] if out_dir != "" else [false, true]):
 		by_gate = gate
 		var t := "闸门" if gate else "记录"
 		for kind in ["冷读", "热读", "换装后读", "进阶后读"]:
 			_round(t + "." + kind, kind)
 	by_gate = false
-	_drawn()
-	_emptied()
-	_others()
+	if out_dir == "":
+		_drawn()
+		_emptied()
+		_front_empty()
+		_others()
+	await _page()
 	_open(false)
 	XTianqi.local_free_pick_override = ""
 	XState.current = null
@@ -209,6 +217,15 @@ func _drawn() -> void:
 	l.setup(2, t)
 	XBattleEventRunner.new(l, XDB.rec("CommonEvents", 17).list).advance()
 	check("drawn.no_create", not KNIGHTS.any(func(id): return t.actors.has(id)))
+	# 列表按传进来的那份档判，不看当前档（T922 复核 P3-1）：启封档里开放着、当前是西游档时照样列
+	XState.current = t
+	var listed := XActorWarehouse.list(t, false)
+	XTianqiPlaceholders.unlock_override = {184: true}
+	t.actors[184] = XActor.new().setup(184)
+	t.saved_actors.append(184)
+	XState.current = XState.new_game(SLOT, 23, [8, 9, 10])
+	check("drawn.list_by_state", XActorWarehouse.list(t, false) == listed + [184], [listed, XActorWarehouse.list(t, false)])
+	XState.current = null
 	# 自选闸门开着、没有正式记录：档里已经有的能用，没有的不放出来
 	by_gate = true
 	_open(true)
@@ -245,6 +262,81 @@ func _emptied() -> void:
 			reps.append(t.party.duplicate())
 			XGojo.unlock_override = gojo_was
 		check("empty.%s.same_as_gojo" % [kept], reps[0] == reps[1] and (kept.is_empty() or reps[0] == kept), reps)
+
+
+## 前排全是没解锁的人、只剩助力位（T922 复核 P1-1）：助力位的人顶到前排第一格，不同时占两格；前排还有人就不动助力位
+func _front_empty() -> void:
+	var a: int = weak[0]
+	var b: int = weak[1]
+	for row in [["只剩助力位", [181, 182, 183, a], [181, 182, 183, 0, a], [a, 0, 0, 0, 0]],
+			["另有替补", [181, a, b], [181, 0, 0, 0, a], [a, 0, 0, 0, 0]],
+			["助力位也空", [181, 182, a], [181, 182, 0, 0, 0], [a, 0, 0, 0, 0]],
+			["助力位也没解锁", [181, 183, a], [181, 0, 0, 0, 183], [a, 0, 0, 0, 0]],
+			["前排还有人", [181, a, b], [181, a, 0, 0, b], [0, a, 0, 0, b]]]:
+		var s := _state()
+		s.party.assign(row[1])
+		s.battle_slots = row[2].duplicate()
+		XSave.save(SLOT)
+		_open(false)
+		for cold in [true, false]:
+			var t := _load(cold)
+			var slots := t.battle_slots.map(func(v): return int(v))
+			check("front.%s.%s" % [row[0], "冷读" if cold else "热读"], slots == row[3] and t.battle_members().size() == 1 and t.leader() != null and t.leader().actor_id == a, [slots, t.party])
+		XSave.save(SLOT)
+		check("front.%s.再读" % row[0], _load().battle_slots.map(func(v): return int(v)) == row[3])
+	# 西游档走原路：停用角色挪走后前 4 格空、第 5 格有人，照旧不动
+	var x := XState.new_game(SLOT, 23, [8, 9, 10])
+	XState.current = x
+	x.party.assign([143, 8])
+	x.battle_slots = [143, 0, 0, 0, 8]
+	check("front.xiyou_same", XImportedBalance.migrate_party(x, false) and x.battle_slots == [0, 0, 0, 0, 8], x.battle_slots)
+	x.party.assign([143, 8])
+	x.battle_slots = [143, 0, 0, 0, 8]
+	check("front.xiyou_same_null", XImportedBalance.migrate_party(x) and x.battle_slots == [0, 0, 0, 0, 8], x.battle_slots)
+	XState.current = null
+
+
+## 仓库页：没解锁的写「尚未解锁」（五条悟同），真停用的还是「已停用」
+func _page() -> void:
+	XGojo.unlock_override = 1
+	var s := _state()
+	XTianqi._joining = true
+	s.add_actor(XGojo.ACTOR)
+	XTianqi._joining = false
+	XSave.save(SLOT)
+	_open(false)
+	XGojo.unlock_override = 0
+	var t := _load()
+	t.actor(143)
+	if out_dir == "":
+		t.saved_actors.append(143)
+	for v in ([["", 1280, 720, 0]] if out_dir == "" else [["电脑", 1280, 720, 0], ["手机", 2340, 1080, 1]]):
+		XUiSkin.touch_override = v[3]
+		get_window().size = Vector2i(v[1], v[2])
+		var p := XActorWarehouseScene.new()
+		add_child(p)
+		p.cmd = 1
+		p._reload()
+		await get_tree().process_frame
+		check("page.skin", p.skin != null)
+		for id in THREE + [XGojo.ACTOR] + ([143] if out_dir == "" else []):
+			p.index = p.data.find(id)
+			p._refresh()
+			var card := str(p.skin.card_data())
+			var tags := str(p.skin.row_for(id).tags)
+			var want := ["该角色已停用，无法存取。", "停用"] if id == 143 else ["该角色尚未解锁，无法存取。", "未解锁"]
+			check("page.%d" % id, p.index >= 0 and card.contains(want[0]) and tags == str([want[1]]) and bool(p.skin.card_data()._disabled), [p.index, tags, card])
+		if out_dir != "":
+			p.index = p.data.find(181)
+			p._refresh()
+			await get_tree().create_timer(6.0).timeout  # 等成就弹窗散掉
+			await RenderingServer.frame_post_draw
+			check("shot." + v[0], get_viewport().get_texture().get_image().save_jpg(out_dir.path_join("仓库灰行_%s.jpg" % v[0]), 0.92) == OK)
+		p.queue_free()
+		await get_tree().process_frame
+	XUiSkin.touch_override = -1
+	XGojo.unlock_override = -1
+	XState.current = null
 
 
 ## 四骑士照旧丢弃；西游档读到这些号照旧丢弃、仓库不列

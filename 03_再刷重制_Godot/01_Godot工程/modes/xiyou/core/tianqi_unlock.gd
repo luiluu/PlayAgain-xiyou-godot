@@ -96,11 +96,10 @@ static func _met(r: Dictionary, f: Dictionary, before: Array, difficulty: String
 	return not r.has("with") or f.fielded.has(_id_of(str(r.with)))
 
 
-# ---- 玩家文字（待小A 审；T930 里没有这几句） ----
+# ---- 玩家文字（小A 12-25 定稿，T922 复核 P2-1） ----
 
 static func toast(id: int) -> String:
-	var nm := XTianqiPlaceholders.name_of(id)
-	return "%s已解锁：之后天启篇的候选池里会出现%s。" % [nm, nm]
+	return "已解锁伙伴「%s」：此后开局阵容与通关招募中皆可遇见。" % XTianqiPlaceholders.name_of(id)
 
 
 ## 图鉴剪影下的一行条件；没有解锁规则的角色返回空
@@ -111,5 +110,5 @@ static func condition_text(id: int) -> String:
 	var where := "或".join(PackedStringArray((r.get("difficulties", []) as Array).map(func(k): return str(XTianqi.difficulty(str(k)).get("name", k)))))
 	var need := "解锁%s后，" % XTianqiPlaceholders.name_of(_id_of(str(r.needs))) if r.has("needs") else ""
 	var team := "携%s上场，" % XTianqiPlaceholders.name_of(_id_of(str(r.with))) if r.has("with") else ""
-	var rounds := " %d 回合内" % int(r.max_rounds) if r.has("max_rounds") else ""
+	var rounds := "，%d 回合内" % int(r.max_rounds) if r.has("max_rounds") else ""
 	return "解锁条件：%s%s于%s难度%s击败 36 层骑士" % [need, team, where, rounds]

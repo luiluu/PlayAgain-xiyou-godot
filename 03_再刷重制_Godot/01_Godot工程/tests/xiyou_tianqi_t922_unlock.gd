@@ -26,7 +26,7 @@ class Host extends RefCounted:
 		l.setup(troop, XState.current)
 		return fight.call(l)
 	func toasts() -> Array:
-		return said.filter(func(t): return str(t).contains("已解锁"))
+		return said.filter(func(t): return str(t).contains("已解锁伙伴"))
 
 
 var passed := 0
@@ -184,7 +184,35 @@ func _fukong() -> void:
 	var other := _state("lianyu", five)
 	await XTianqiRewards.after_final(h2, other, "war", 0)
 	check("fukong.other_save", _is([]))
-	check("fukong.toast", XTianqiUnlock.toast(181) == "芙空已解锁：之后天启篇的候选池里会出现芙空。")
+	check("fukong.toast", XTianqiUnlock.toast(181) == "已解锁伙伴「芙空」：此后开局阵容与通关招募中皆可遇见。" and XTianqiUnlock.toast(182) == "已解锁伙伴「咩咩子」：此后开局阵容与通关招募中皆可遇见。")
+	await _lines()
+
+
+## 另三条线的 36 层骑士（T922 复核 P3-3）：打赢都解锁，提示一次；超回合不解锁
+func _lines() -> void:
+	var limit := int(XTianqiUnlock.rule(181).max_rounds)
+	for key in ["famine", "plague", "death"]:
+		for rounds in [limit, limit + 1]:
+			_lock()
+			var s := _state("lianyu", weak.slice(0, 5))
+			s.flags.tianqi["line"] = key
+			XTianqiLine.progress(key, s)["stage"] = XTianqiWarLine.STAGE_DONE
+			var h := Host.new()
+			h.fight = func(l):
+				for _i in rounds:
+					l.start_turn()
+				l.end_battle(0)
+				return 0
+			var r := -1
+			match key:
+				"famine":
+					r = await XTianqiFamineLine.run_final(h, s)
+				"plague":
+					r = await XTianqiPlagueLine.run_final(h, s)
+				"death":
+					r = await XTianqiDeathLine.run_final(h, s)
+			var ok: bool = rounds <= limit
+			check("line.%s.%d回合" % [key, rounds], r == 0 and _is([181] if ok else []) and h.toasts().size() == (1 if ok else 0), [r, XConfig._values.codexTianqiUnlocks, h.toasts()])
 
 
 func _miemiezi() -> void:
@@ -198,7 +226,7 @@ func _miemiezi() -> void:
 	check("mie.not_same_fight", XTianqiPlaceholders.formally_unlocked(181) and not XTianqiPlaceholders.formally_unlocked(182))
 	# 带着芙空、超过回合也行，哪个难度都看
 	var h := await _fight(s, 12)
-	check("mie.any_rounds", _is(BOTH) and h.toasts().size() == 1 and str(h.toasts()[0]).begins_with("咩咩子已解锁"), h.toasts())
+	check("mie.any_rounds", _is(BOTH) and h.toasts().size() == 1 and str(h.toasts()[0]).begins_with("已解锁伙伴「咩咩子」"), h.toasts())
 	_lock(["fukong"])
 	await _fight(_state("jiusi", fk), 1)
 	check("mie.jiusi_no", _is([181]))
@@ -295,7 +323,7 @@ func _locked() -> void:
 		var hint: Array = inf.get("hint", [])
 		check("locked.book.%d" % id, bool(inf.get("silhouette", false)) and not inf.has("params") and hint.size() == 2 and hint[0] == "尚未解锁", inf)
 		check("locked.hidden.%d" % id, XTianqiPlaceholders.hidden(id, s) and XImportedBalance.is_disabled_actor(id, s))
-	check("locked.cond.181", XTianqiUnlock.condition_text(181) == "解锁条件：于炼狱或证道难度 %d 回合内击败 36 层骑士" % int(XTianqiUnlock.rule(181).max_rounds), XTianqiUnlock.condition_text(181))
+	check("locked.cond.181", XTianqiUnlock.condition_text(181) == "解锁条件：于炼狱或证道难度，%d 回合内击败 36 层骑士" % int(XTianqiUnlock.rule(181).max_rounds), XTianqiUnlock.condition_text(181))
 	check("locked.cond.182", XTianqiUnlock.condition_text(182) == "解锁条件：解锁芙空后，携芙空上场，于炼狱或证道难度击败 36 层骑士", XTianqiUnlock.condition_text(182))
 	var ops := XActorBook.status_ops(182, func(t, _z): return 10.0 * t.length())
 	check("locked.old_book", "".join(PackedStringArray(ops.slice(2).map(func(o): return o[1]))) == XTianqiUnlock.condition_text(182), ops)
@@ -494,7 +522,7 @@ func _final(m: XMapScene, s: XState, got: Array) -> void:
 ## 一句一句按过去，停在解锁那句
 func _wait_toast(m: XMapScene) -> bool:
 	for _i in 4000:
-		if str(m.message._msg.get("lines", [])).contains("已解锁"):
+		if str(m.message._msg.get("lines", [])).contains("已解锁伙伴"):
 			await _frames(60)
 			return true
 		if _i % 10 == 0:

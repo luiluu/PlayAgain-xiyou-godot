@@ -1,20 +1,127 @@
-{"tests": ["xiyou_tianqi_t922_unlock"], "items": [
- {"name": "不看难度", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\tif not (r.get(\"difficulties\", []) as Array).has(difficulty):", "replace": "\tif false:"},
- {"name": "不看回合", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "int(f.rounds) > int(r.max_rounds)", "replace": "false"},
- {"name": "少算一回合", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "int(f.rounds) > int(r.max_rounds)", "replace": "int(f.rounds) >= int(r.max_rounds)"},
- {"name": "回合数没记", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\t\tfight.rounds = int(logic.turn)", "replace": "\t\tfight.rounds = 0"},
- {"name": "打输逃跑没打完也算", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "or int(f.result) != 0 or", "replace": "or"},
- {"name": "别的存档也算", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": " or int(f.state) != s.get_instance_id()", "replace": ""},
- {"name": "一场能结算两遍", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\tvar f := fight\n\tfight = {}", "replace": "\tvar f := fight"},
- {"name": "同一场连着解锁两人", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "not before.has(_id_of(str(r.needs)))", "replace": "not XTianqiPlaceholders.formally_unlocked(_id_of(str(r.needs)))"},
- {"name": "不用先解锁芙空", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\tif r.has(\"needs\") and", "replace": "\tif false and"},
- {"name": "不用带芙空", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\treturn not r.has(\"with\") or", "replace": "\treturn true or"},
- {"name": "换上场的不算", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd", "find": "\tXTianqiUnlock.note_fielded(h)", "replace": "\tpass"},
- {"name": "收场没接", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd", "find": "\tXTianqiUnlock.end_battle(self, result)", "replace": "\tpass"},
- {"name": "开战没接", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd", "find": "\tXTianqiUnlock.start_battle(self, everyone)", "replace": "\tpass"},
- {"name": "结算没接", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_rewards.gd", "find": "\t\tfor id in XTianqiUnlock.settle(s):", "replace": "\t\tfor id in []:"},
- {"name": "没有提示", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_rewards.gd", "find": "\t\t\tawait _say(host, XTianqiUnlock.toast(id))", "replace": "\t\t\tpass"},
- {"name": "不写盘", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xconfig.gd", "find": "\t\t_values.codexTianqiUnlocks.append(key)\n\t\t_write()", "replace": "\t\t_values.codexTianqiUnlocks.append(key)"},
- {"name": "读配置丢记录", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xconfig.gd", "find": "\t\t\t\telif key == \"codexTianqiUnlocks\":", "replace": "\t\t\t\telif key == \"codexTianqiUnlocksX\":"},
- {"name": "迁移名单漏登", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xconfig_transfer.gd", "find": ", \"codexTianqiUnlocks\"]", "replace": "]"}
-]}
+{
+ "tests": [
+  "xiyou_tianqi_t922_unlock"
+ ],
+ "items": [
+  {
+   "name": "不看难度",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\tif not (r.get(\"difficulties\", []) as Array).has(difficulty):",
+   "replace": "\tif false:"
+  },
+  {
+   "name": "不看回合",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "int(f.rounds) > int(r.max_rounds)",
+   "replace": "false"
+  },
+  {
+   "name": "少算一回合",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "int(f.rounds) > int(r.max_rounds)",
+   "replace": "int(f.rounds) >= int(r.max_rounds)"
+  },
+  {
+   "name": "回合数没记",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\t\tfight.rounds = int(logic.turn)",
+   "replace": "\t\tfight.rounds = 0"
+  },
+  {
+   "name": "打输逃跑没打完也算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "or int(f.result) != 0 or",
+   "replace": "or"
+  },
+  {
+   "name": "别的存档也算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": " or int(f.state) != s.get_instance_id()",
+   "replace": ""
+  },
+  {
+   "name": "一场能结算两遍",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\tvar f := fight\n\tfight = {}",
+   "replace": "\tvar f := fight"
+  },
+  {
+   "name": "同一场连着解锁两人",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "not before.has(_id_of(str(r.needs)))",
+   "replace": "not XTianqiPlaceholders.formally_unlocked(_id_of(str(r.needs)))"
+  },
+  {
+   "name": "不用先解锁芙空",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\tif r.has(\"needs\") and",
+   "replace": "\tif false and"
+  },
+  {
+   "name": "不用带芙空",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\treturn not r.has(\"with\") or",
+   "replace": "\treturn true or"
+  },
+  {
+   "name": "换上场的不算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiUnlock.note_fielded(h)",
+   "replace": "\tpass"
+  },
+  {
+   "name": "收场没接",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiUnlock.end_battle(self, result)",
+   "replace": "\tpass"
+  },
+  {
+   "name": "开战没接",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiUnlock.start_battle(self, everyone)",
+   "replace": "\tpass"
+  },
+  {
+   "name": "结算没接",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_rewards.gd",
+   "find": "\t\tfor id in XTianqiUnlock.settle(s):",
+   "replace": "\t\tfor id in []:"
+  },
+  {
+   "name": "没有提示",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_rewards.gd",
+   "find": "\t\t\tawait _say(host, XTianqiUnlock.toast(id))",
+   "replace": "\t\t\tpass"
+  },
+  {
+   "name": "不写盘",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xconfig.gd",
+   "find": "\t\t_values.codexTianqiUnlocks.append(key)\n\t\t_write()",
+   "replace": "\t\t_values.codexTianqiUnlocks.append(key)"
+  },
+  {
+   "name": "读配置丢记录",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xconfig.gd",
+   "find": "\t\t\t\telif key == \"codexTianqiUnlocks\":",
+   "replace": "\t\t\t\telif key == \"codexTianqiUnlocksX\":"
+  },
+  {
+   "name": "迁移名单漏登",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xconfig_transfer.gd",
+   "find": ", \"codexTianqiUnlocks\"]",
+   "replace": "]"
+  },
+  {
+   "name": "提示用旧文字",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "已解锁伙伴「%s」：此后开局阵容与通关招募中皆可遇见。",
+   "replace": "%s已解锁：之后天启篇的候选池里会出现。"
+  },
+  {
+   "name": "另三条线不结算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_line.gd",
+   "find": "\t\tawait XTianqiRewards.after_final(host, s, key, r)",
+   "replace": "\t\tif key == \"war\":\n\t\t\tawait XTianqiRewards.after_final(host, s, key, r)"
+  }
+ ]
+}

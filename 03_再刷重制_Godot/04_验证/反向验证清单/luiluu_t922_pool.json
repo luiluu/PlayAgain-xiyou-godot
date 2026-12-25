@@ -1,15 +1,91 @@
-{"tests": ["xiyou_tianqi_t922_unlock_pool"], "items": [
- {"name": "没解锁也进名单", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd", "find": "== tier and XTianqiPlaceholders.formally_unlocked(id) and tier_of(id, true) == tier:", "replace": "== tier:"},
- {"name": "解锁了不进名单", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd", "find": "== tier and XTianqiPlaceholders.formally_unlocked(id) and", "replace": "== tier and false and"},
- {"name": "解锁了仍当停用", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi.gd", "find": "\t\treturn not XTianqiPlaceholders.formally_unlocked(id)  # T922", "replace": "\t\treturn true  # T922"},
- {"name": "解锁不看记录", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd", "find": "else XTianqiUnlock.unlocked(id)", "replace": "else ROSTER.has(id) and id <= MIEMIEZI"},
- {"name": "解锁接口断开", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd", "find": "else XTianqiUnlock.unlocked(id)", "replace": "else false"},
- {"name": "里德四骑士塞键就放开", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "return ENABLED and not rule(id).is_empty() and", "replace": "return ENABLED and"},
- {"name": "名单漏两人", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_rework.json", "find": "180, 181, 182]", "replace": "180]"},
- {"name": "图鉴没条件", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd", "find": "\tvar cond := XTianqiUnlock.condition_text(id)", "replace": "\tvar cond := \"\""},
- {"name": "西游档也记", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\tif not XTianqi.active(logic.state):", "replace": "\tif false:"},
- {"name": "西游档也结算", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": " or not XTianqi.active(s) or", "replace": " or"},
- {"name": "自选混进正式", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd", "find": "else XTianqiUnlock.unlocked(id)", "replace": "else XTianqiUnlock.unlocked(id) or locally_unlocked(id)"},
- {"name": "发行里一律不开", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "\treturn ENABLED and not rule", "replace": "\treturn not ReleaseEntry.is_release() and ENABLED and not rule"},
- {"name": "开关关不掉", "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd", "find": "return ENABLED and not rule(id)", "replace": "return not rule(id)"}
-]}
+{
+ "tests": [
+  "xiyou_tianqi_t922_unlock_pool"
+ ],
+ "items": [
+  {
+   "name": "没解锁也进名单",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd",
+   "find": "== tier and XTianqiPlaceholders.formally_unlocked(id) and tier_of(id, true) == tier:",
+   "replace": "== tier:"
+  },
+  {
+   "name": "解锁了不进名单",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd",
+   "find": "== tier and XTianqiPlaceholders.formally_unlocked(id) and",
+   "replace": "== tier and false and"
+  },
+  {
+   "name": "解锁了仍当停用",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi.gd",
+   "find": "\t\treturn not XTianqiPlaceholders.formally_unlocked(id)  # T922",
+   "replace": "\t\treturn true  # T922"
+  },
+  {
+   "name": "解锁不看记录",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd",
+   "find": "else XTianqiUnlock.unlocked(id)",
+   "replace": "else ROSTER.has(id) and id <= MIEMIEZI"
+  },
+  {
+   "name": "解锁接口断开",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd",
+   "find": "else XTianqiUnlock.unlocked(id)",
+   "replace": "else false"
+  },
+  {
+   "name": "里德四骑士塞键就放开",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "return ENABLED and not rule(id).is_empty() and",
+   "replace": "return ENABLED and"
+  },
+  {
+   "name": "名单漏两人",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_rework.json",
+   "find": "180, 181, 182]",
+   "replace": "180]"
+  },
+  {
+   "name": "图鉴没条件",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd",
+   "find": "\tvar cond := XTianqiUnlock.condition_text(id)",
+   "replace": "\tvar cond := \"\""
+  },
+  {
+   "name": "西游档也记",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\tif not XTianqi.active(logic.state):",
+   "replace": "\tif false:"
+  },
+  {
+   "name": "西游档也结算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": " or not XTianqi.active(s) or",
+   "replace": " or"
+  },
+  {
+   "name": "自选混进正式",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_placeholders.gd",
+   "find": "else XTianqiUnlock.unlocked(id)",
+   "replace": "else XTianqiUnlock.unlocked(id) or locally_unlocked(id)"
+  },
+  {
+   "name": "发行里一律不开",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "\treturn ENABLED and not rule",
+   "replace": "\treturn not ReleaseEntry.is_release() and ENABLED and not rule"
+  },
+  {
+   "name": "开关关不掉",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "return ENABLED and not rule(id)",
+   "replace": "return not rule(id)"
+  },
+  {
+   "name": "条件少逗号",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_unlock.gd",
+   "find": "，%d 回合内",
+   "replace": " %d 回合内"
+  }
+ ]
+}

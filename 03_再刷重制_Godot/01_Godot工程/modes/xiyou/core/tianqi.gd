@@ -476,6 +476,17 @@ static func _add_local_picks(p: Dictionary, d: Dictionary) -> void:
 			p[XTier.SUPER].append(id)
 
 
+## 读档挪走停用角色后（XImportedBalance.migrate_party）：前排 4 格全空、助力位还有人，就让他顶到前排第一格。
+## 助力位也空的不管，走那边原有的兜底。只看出战栏，不看 flags（读档途中 flags 还没读）
+static func promote_helper(s: XState) -> void:
+	if s.battle_slots.size() <= HELPER_SLOT or s.battle_slots.slice(0, HELPER_SLOT).any(func(id): return int(id) > 0):
+		return
+	var id := int(s.battle_slots[HELPER_SLOT])
+	s.battle_slots[HELPER_SLOT] = 0
+	if id > 0 and s.party.has(id):
+		s.set_battle_slot(0, id)
+
+
 # ---- 开新档 ----
 
 ## 建新局并把开局指令放进待跑：存档位 slot（1～10）、难度 key、阵容 lineup（第一个是 1 号位）。

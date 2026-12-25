@@ -68,6 +68,54 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xstate.gd",
    "find": "\t\tif XTianqiPlaceholders.drop_from_save(int(id), is_tq):\n\t\t\tcontinue  # 核查 P1-1：没开放",
    "replace": "\t\tif XTianqiPlaceholders.hidden(int(id), self):\n\t\t\tcontinue  # 核查 P1-1：没开放"
+  },
+  {
+   "name": "助力位不顶上",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/imported_balance.gd",
+   "find": "\t\tXTianqi.promote_helper(s)",
+   "replace": "\t\tpass"
+  },
+  {
+   "name": "西游档也顶",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/imported_balance.gd",
+   "find": "\tif is_tq if is_tq is bool else XTianqi.active(s):",
+   "replace": "\tif true:"
+  },
+  {
+   "name": "助力位不清空",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi.gd",
+   "find": "\ts.battle_slots[HELPER_SLOT] = 0\n\tif id",
+   "replace": "\tif id"
+  },
+  {
+   "name": "前排有人也动",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi.gd",
+   "find": " or s.battle_slots.slice(0, HELPER_SLOT).any(func(id): return int(id) > 0):",
+   "replace": ":"
+  },
+  {
+   "name": "右牌还写停用",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_actor_warehouse_page.gd",
+   "find": "\"尚未解锁\" if not_unlocked(id) else \"已停用\"",
+   "replace": "\"已停用\""
+  },
+  {
+   "name": "灰行小标还写停用",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_actor_warehouse_page.gd",
+   "find": "T_LOCKED if not_unlocked(id) else T_OFF",
+   "replace": "T_OFF"
+  },
+  {
+   "name": "五条悟没一起改",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_actor_warehouse_page.gd",
+   "find": "(XGojo.locked(id) or (XTianqiPlaceholders.owned(id, s) and not XActorWarehouse.enabled(id)))",
+   "replace": "(XTianqiPlaceholders.owned(id, s) and not XActorWarehouse.enabled(id))"
+  },
+  {
+   "name": "仓库列表看当前档",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/actor_warehouse.gd",
+   "find": "is_hidden_actor(id, s) or",
+   "replace": "is_hidden_actor(id) or"
   }
  ]
 }
