@@ -654,10 +654,13 @@ static func burning(b) -> bool:
 	return b.state_ids.has(XTianqiElementEffects.ST_BURN) or XTianqiElementEffects._has_buff_type(b, "灼伤")
 
 
+## 点火：每跳按这次打掉的血折。护盾整段挡下也算命中，照样烧着、每跳只有 1 点；原来就烧着的不拿这 1 点去换
 static func _ignite(logic, u, t, dmg: float) -> void:
+	if dmg <= 0.0 and burning(t):
+		return
 	var sp := XTianqiElementEffects._spec(2)
 	var turns := int((sp.get("boss", {}) if XTianqiElementEffects.effect_boss(logic, t) else sp).get("turns", 2))
-	XTianqiBreaker._apply_fire_or_ice(logic, u, t, turns, dmg, 2)
+	XTianqiBreaker._apply_fire_or_ice(logic, u, t, turns, maxf(1.0, dmg), 2)
 
 
 static func _burn_out(logic, t) -> void:

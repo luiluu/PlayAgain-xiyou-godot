@@ -92,7 +92,9 @@ func _scorch_eye() -> void:
 	for i in [4, 5, 6]:
 		t.buffs[i] = -1
 	check("eye.cap", is_equal_approx(_pierce(t), 0.18), _pierce(t))
-	check("eye.only_marked", _pierce(t2) == 0.0)
+	t2.buffs[2] = -1
+	check("eye.only_marked", W.debuff_kinds(lg, t2).size() > 0 and _pierce(t2) == 0.0)
+	t2.buffs.fill(0)
 	var with := _loss(_skill(), t)
 	W.ENABLED = false
 	var without := _loss(_skill(), t)
@@ -104,6 +106,17 @@ func _scorch_eye() -> void:
 	check("eye.switch", is_same(_un().mark, t2) and W.burning(t2))
 	_hit(_heal(), a)
 	check("eye.heal_keeps", is_same(_un().mark, t2))
+	# 护盾整段挡下也算打中：照样锁定、照样烧着；已经烧着的不换成 1 点那种
+	_arena(1858)
+	t.shield = 1e12
+	_hit()
+	check("eye.shielded_counts", is_same(_un().mark, t) and W.burning(t))
+	t.shield = 0.0
+	_hit()
+	var dot := JSON.stringify(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.burn)
+	t.shield = 1e12
+	_hit()
+	check("eye.shielded_keeps_dot", JSON.stringify(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.burn) == dot, dot)
 
 
 # ---- 1859 拔枪 ----
@@ -293,8 +306,12 @@ func _shatter() -> void:
 	_turn()
 	_hit()
 	check("shatter.again", a.param(3) < d0)
-	lg.end_battle(0)
+	W.finish(lg)
 	check("shatter.finish_restores", a.param(3) == d0, [a.param(3), d0])
+	_arena(1863)
+	t.shield = 1e12
+	_hit()
+	check("shatter.shielded_counts", int(_un().layers) == 1)
 
 
 # ---- 1865 圣芒 ----
@@ -342,6 +359,14 @@ func _dread_wave() -> void:
 	_hit()
 	l = _hit()
 	check("wave.shared_gap", _is(l, a, {t: 45}) and not t.state_ids.has(W.ST_STUN), [_why(l), t.state_ids])
+	# 护盾整段挡下也算 1 次命中：第 3 次没有追加，照样压首领
+	t2.shield = 1e12
+	_un().waves[t2] = 2
+	l = _hit(_skill(), t2)
+	check("wave.shielded_counts", _is(l, a, {}) and int(_un().waves[t2]) == 0 and int(W._st(lg).weak.get(t2, 0)) == 15, _why(l))
+	W._st(lg).weak.clear()
+	_un().waves[t2] = 1
+	t2.shield = 0.0
 	# 这回合已经动过的：晕到下回合末
 	var t3: XEnemy = lg.enemies[2]
 	_boss(t3, false)
@@ -406,6 +431,18 @@ func _aegis() -> void:
 	check("aegis.team_two", _un().aegis.is_empty() and W._st(lg).saved.size() == 2)
 	lethal.call(d)
 	check("aegis.team_two_dies", d.is_dead())
+	# 所受伤害 −8% 和词条减伤相乘后一起封顶 25%
+	var one := 1.0
+	for n in [0, 1, 5]:
+		var it := _make(1867)
+		XTianqiAffixRoll.set_affixes(it, range(n).map(func(_i): return {"key": "damage_reduction", "tier": 4, "grade": "perfect", "extra": {}}))
+		_put(a, 0, it)
+		var got := float(XTianqiAffixBattle.personal(a).get("damage_reduction", 1.0))
+		if n == 1:
+			one = got / 0.92
+			check("aegis.dr_affix_real", one > 0.9 and one < 1.0, one)
+		check("aegis.dr_with_%d" % n, is_equal_approx(got, maxf(0.75, 0.92 * pow(one, n))) and (n < 5 or got == 0.75), [one, got])
+	_put(a, 0, _make(1867))
 	# 别的免死先用；不合群的队友护不到；普通攻击不护；佩戴者倒下就没了
 	_arena(1867)
 	_brand(b, 5501)

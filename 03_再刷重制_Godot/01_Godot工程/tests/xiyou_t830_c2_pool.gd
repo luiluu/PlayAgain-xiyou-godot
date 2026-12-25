@@ -181,7 +181,9 @@ func _pool_removal() -> void:
 				at_002_kept += 1
 			else:
 				at_002_removed.append([int(item[0]), int(item[1])])
-	_check("removed_exact_132", removed.size() == 132 and by_grade == {0: 3, 3: 2, 4: 30, 5: 95, 6: 2},
+	# T932：28 层两把新武器和同图旧武器一样千分之一，同样不进通用池，移出名单多 2 件
+	_check("removed_exact_132", removed.size() == 132 + 2 and by_grade == {0: 3, 3: 2, 4: 30, 5: 95 + 2, 6: 2}
+		and [8315, 8316].all(func(i): return removed.any(func(x): return int(x[0]) == 2 and int(x[1]) == i)),
 		[removed.size(), by_grade])
 	# 299 件 bns == 0.002 中，仅 A7998（1 级坐骑，rare_gear == true）被移出，其余 298 件主力装全部保留
 	_check("border_002_298_of_299_kept", at_002_total == 299 + 14 and at_002_kept == 298 + 14 and at_002_removed == [[3, 7998]],
@@ -197,10 +199,10 @@ func _pool_removal() -> void:
 			in_pool["%d:%d" % [int(row[0]), int(row[1])]] = true
 			pool_total += 1
 	var leaked := removed.filter(func(x): return in_pool.has("%d:%d" % [int(x[0]), int(x[1])]))
-	# T931、T932：26 层 14 把、28 层 2 把新武器（掉率同同图防具，正好压 0.002 线）全在不朽池里
-	var new931 := XTianqiAbyssWeapons.ids().filter(func(i): return i > 8000)
-	_check("t931_new_in_immortal_pool", new931.size() == 16 and new931.all(func(i): return XTianqiDrop.pool(5).any(func(r): return int(r[0]) == 2 and int(r[1]) == i)), new931)
-	_check("pool_size_and_no_leak", pool_total == 1765 + 16 and leaked.is_empty(), [pool_total, leaked.size()])
+	# T931：26 层 14 把新武器（掉率同同图防具，正好压 0.002 线）全在不朽池里
+	var new931 := XTianqiAbyssWeapons.ids().filter(func(i): return i > 8000 and not i in [8315, 8316])
+	_check("t931_fourteen_in_immortal_pool", new931.size() == 14 and new931.all(func(i): return XTianqiDrop.pool(5).any(func(r): return int(r[0]) == 2 and int(r[1]) == i)), new931)
+	_check("pool_size_and_no_leak", pool_total == 1765 + 14 and leaked.is_empty(), [pool_total, leaked.size()])
 	# AC-3 前半：47 件随机头目不朽全部移出通用池
 	var rb47_bad := []
 	for p in RB47:
@@ -691,7 +693,7 @@ func _switches_back_to_c1() -> void:
 	var c1_sum := 0
 	for n in pool_c1:
 		c1_sum += int(n)
-	_check("switch_off_pool_back_to_c1", c1_sum == 1894 + 14 and not XTianqiDrop.is_pool_rare(3, 3612) and not XTianqiDrop.is_pool_rare(2, 1829),
+	_check("switch_off_pool_back_to_c1", c1_sum == 1894 + 16 and not XTianqiDrop.is_pool_rare(3, 3612) and not XTianqiDrop.is_pool_rare(2, 1829),
 		[pool_on, pool_c1, c1_sum])
 	_check("switch_off_roll_grade_back_to_c1", XTianqiDrop.roll_grade(12, 0.29, 1.0, s) == 1 and XTianqiDrop.roll_grade(28, 0.29, 1.0, s) == 3)
 	# 遍历全部 2,028 只敌人：实战 drop_chances 与图鉴 XMapTransfer.drops 逐行精确回到 C1 公式
@@ -746,7 +748,7 @@ func _switches_back_to_c1() -> void:
 	var v08_pool_sum := 0
 	for g in range(7):
 		v08_pool_sum += XTianqiDrop.pool(g).size()
-	var v08_ok := v08_pool_sum == 1894 + 14 and not XTianqiDrop.pool_slot_on(s) and _near(XTianqiDrop.signature_base(1, 306, 0.0005), 0.005, 1e-12)
+	var v08_ok := v08_pool_sum == 1894 + 16 and not XTianqiDrop.pool_slot_on(s) and _near(XTianqiDrop.signature_base(1, 306, 0.0005), 0.005, 1e-12)
 	XTianqiDrop.REDESIGN_V10 = true
 	_check("redesign_off_back_to_v08", v08_ok, v08_pool_sum)
 	lg.end_battle(1)
