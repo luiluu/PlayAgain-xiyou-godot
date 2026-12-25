@@ -634,7 +634,7 @@ static func help_sections(rows: Array, item := {}) -> Array:
 	var affix_re := RegEx.create_from_string("^(?:特效|效果|词条|成长|异化|吸取|专武|被动|◆|●|★|【)")
 	var set_re := RegEx.create_from_string("套装|^\\d\\s*件[：:]|\\(\\d/\\d\\)|（\\d/\\d）")
 	var xmas_affixes := _xmas_affix_texts(item)
-	var buckets := {"自带": [], "词条": [], "套装": [], "说明": [], "专属": []}
+	var buckets := {"基础": [], "词条": [], "套装": [], "说明": [], "专属": []}
 	for r in rows:
 		var t := str(r.get("text", ""))
 		if not (buckets["专属"] as Array).is_empty() or XTianqiWeakCard.is_head(t):   # T855：弱者专属词条是末尾连着的几行，单列一节
@@ -643,14 +643,14 @@ static func help_sections(rows: Array, item := {}) -> Array:
 			buckets["套装"].append(r)
 		elif affix_re.search(t) != null or (not xmas_affixes.is_empty() and xmas_affixes.has(_xmas_affix_text_key(t))):
 			buckets["词条"].append(r)
-		elif RegEx.create_from_string(XTianqiGemPower.NAME + "\\d+%").search(t) != null:   # T164：宝石光耀度行（含宝石名行）留「说明」，不被 base_re 吸进「自带」
+		elif RegEx.create_from_string(XTianqiGemPower.NAME + "\\d+%").search(t) != null:   # T164：宝石光耀度行（含宝石名行）留「说明」，不被 base_re 吸进「基础」
 			buckets["说明"].append(r)
 		elif base_re.search(t) != null:
-			buckets["自带"].append(with_stat_spans(r) if STAT_COLORS_ON else r)
+			buckets["基础"].append(with_stat_spans(r) if STAT_COLORS_ON else r)
 		else:
 			buckets["说明"].append(r)
 	var out := []
-	for k in ["自带", "专属", "词条", "套装", "说明"]:   # 专属紧跟自带：装备页选候选时牌只够看前两节，变灰要当场看得到（T855）
+	for k in ["基础", "专属", "词条", "套装", "说明"]:   # 专属紧跟基础：装备页选候选时牌只够看前两节，变灰要当场看得到（T855）
 		if not (buckets[k] as Array).is_empty():
 			out.append({"title": k, "rows": buckets[k]})
 	return out

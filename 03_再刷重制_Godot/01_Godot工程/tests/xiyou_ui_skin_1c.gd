@@ -201,15 +201,15 @@ func _equip_page() -> void:
 	check("equip_row_delta_up", str(row1.right2).begins_with("▲") or XSkinEquipPage.param_of(c0, mp) <= 0, row1.right2)
 	check("equip_card_title", sk.card.title == XQuality.list_name(c0), sk.card.title)
 	check("equip_card_button", sk.card.buttons.size() == 1 and sk.card.buttons[0].text == "装备")
-	check("equip_card_change_section", sk.card.sections.size() >= 1 and sk.card.sections[0].title == "换上后")
+	check("equip_card_change_section", sk.card.sections.size() >= 1 and sk.card.sections[0].title == "变化")
 	var temp := XEquipment.preview(a, page._slot, c0)
 	var changed := 0
 	for i in 8:
 		if int(a.param(i)) != int(temp.param(i)):
 			changed += 1
 	var lines: Array = sk.card.sections[0].lines
-	check("equip_change_only_changed", lines.size() == changed + 1, [lines.size(), changed])
-	check("equip_change_rest", str(lines[-1].left) == ("能力值不变" if changed == 0 else "其余 %d 项不变" % (8 - changed)), lines[-1])
+	check("equip_change_only_changed", lines.size() == (1 if changed == 0 else changed), [lines.size(), changed])
+	check("equip_change_rest", changed > 0 or str(lines[-1].left) == "无变化", lines[-1])
 	await shots("ui_skin_1c_equip_list")
 	# 挪光标不重建列表行（O-374 卡顿那次：列表一次刷新重算六七遍）
 	var src = sk._rows_src
@@ -245,8 +245,8 @@ func _equip_page() -> void:
 	page._unhandled_input(_key("ui_cancel"))
 	check("equip_detail_cancel_collapses", not sk.expanded and page._mode == "item" and sk.list_panel.visible and sk.ring.mouse_filter == Control.MOUSE_FILTER_STOP)
 	# 按键提示（小A文字审 P2-2）：候选时也有「Q / E 换人」，栏位时清空写「键盘 C」
-	check("equip_item_hints_qe", sk.hint_list == [["确定", "装备"], ["取消", "回栏位"], ["Y", "全部属性与词条"], ["X", "检索排序"], ["Q / E", "换人"]], sk.hint_list)
-	check("equip_slot_hints_c", XSkinEquipPage.slot_hints() == [["确定", "更换"], ["取消", "返回"], ["Y", "全部属性与词条"], ["X", "检索排序"], ["键盘 C", "清空"], ["Q / E", "换人"]])
+	check("equip_item_hints_qe", sk.hint_list == [["确定", "装备"], ["取消", "返回"], ["Y", "详情"], ["X", "检索排序"], ["Q / E", "换人"]], sk.hint_list)
+	check("equip_slot_hints_c", XSkinEquipPage.slot_hints() == [["确定", "更换"], ["取消", "返回"], ["Y", "详情"], ["X", "检索排序"], ["键盘 C", "清空"], ["Q / E", "换人"]])
 	# 换上
 	page._unhandled_input(_key("ui_accept"))
 	check("equip_changed", is_same(a.equips[int(view[0])], pick) and page._mode == "slot" and sk.focus == "ring", page._mode)

@@ -109,9 +109,9 @@ const GROWTH_CAP := 3
 const GROWTH_HEAL := {6104: 10, 6106: 12, 6056: 12}
 ## 名字与说明（待小A 审）
 const GROWTH_TEXT := {
-	6104: {"name": "伤痕淬体", "desc": ["效果：自身最大生命 +1 层（每层 +12%，最多 3 层）", "治疗：自身最大生命的 10%"]},
-	6106: {"name": "裂隙共鸣", "desc": ["效果：自身最大生命与六项能力各 +1 层（每层 +12%，最多 3 层）", "治疗：自身最大生命的 12%"]},
-	6056: {"name": "灾厄淬炼", "desc": ["效果：自身最大生命与六项能力各 +1 层（每层 +12%，最多 3 层）", "治疗：自身最大生命的 12%"]},
+	6104: {"name": "伤痕淬体", "desc": ["效果：最大生命 +1 层（每层 +12%，上限 3 层）；回复最大生命 10%"]},
+	6106: {"name": "裂隙共鸣", "desc": ["效果：最大生命与六项基础属性各 +1 层（每层 +12%，上限 3 层）；回复最大生命 12%"]},
+	6056: {"name": "灾厄淬炼", "desc": ["效果：最大生命与六项基础属性各 +1 层（每层 +12%，上限 3 层）；回复最大生命 12%"]},
 }
 static var _growth_recs := {}
 
@@ -403,7 +403,7 @@ static func _scale_hp(e: XEnemy, k: float) -> void:
 static func _world(logic, s: XState) -> void:
 	if not WORLD:
 		return
-	var f := mini(XDungeon.map_floor(s.map_id), 33)
+	var f := mini(XDungeon.fight_floor(s.map_id), 33)
 	if f <= 0 or not HP_BASE.has(f) or old_total(f) <= 0.0:
 		return
 	for e in logic.enemies:

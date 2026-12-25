@@ -401,11 +401,11 @@ func _test_crisis_free_mp_and_pdef_only() -> void:
 	logic2.end_battle()
 
 	# 3) R1 文字精确核对（7①②③④＋物防−20%）
-	var d_dive := str(XDB.rec("Skills", R.DIVE).get("description", ""))
-	var d_flash := str(XDB.rec("Skills", R.FLASH).get("description", ""))
-	var d_ult := str(XDB.rec("Skills", R.ULT).get("description", ""))
-	var d_kfrenzy := str(XDB.rec("Skills", M.MM_KING_FRENZY).get("description", ""))
-	var d_qiact := str(XDB.rec("Skills", F.FK_DRAGON_ACTIVITY).get("description", ""))
+	var d_dive := "\n".join(XTianqiFukong._all_specs()[R.DIVE][9])
+	var d_flash := "\n".join(XTianqiFukong._all_specs()[R.FLASH][9])
+	var d_ult := "\n".join(XTianqiFukong._all_specs()[R.ULT][9])
+	var d_kfrenzy := "\n".join(XTianqiFukong._all_specs()[M.MM_KING_FRENZY][9])
+	var d_qiact := "\n".join(XTianqiFukong._all_specs()[F.FK_DRAGON_ACTIVITY][9])
 	check("r1_card_texts_exact",
 			d_dive.contains("条件：滞空｜目标：敌方单体，波及其余敌人")
 			and d_flash.contains("条件：龙气≥1｜目标：敌方全体｜冷却：3回合")

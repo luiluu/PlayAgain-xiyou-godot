@@ -125,15 +125,15 @@ func _run() -> void:
 	XTianqiLedger.SPLIT_CAPS = true
 	XTianqiSuits.reload_template()
 
-	# 0. 表结构核查：13 个 2D ID 全在 signatures，97 套在 suits，零重叠，无 signature_interim
+	# 0. 表结构核查：13 个 2D ID 全在 signatures，98 套在 suits，零重叠，无 signature_interim
 	var tbl := XTianqiSuits.template_table()
 	var sig_map: Dictionary = tbl.get("signatures", {})
 	var suits_map: Dictionary = tbl.get("suits", {})
-	var sig_ok := not tbl.has("signature_interim") and sig_map.size() == 13 and suits_map.size() == 97
+	var sig_ok := not tbl.has("signature_interim") and sig_map.size() == 13 and suits_map.size() == 98
 	for sid in SIG_IDS:
 		if not sig_map.has(str(sid)) or suits_map.has(str(sid)) or not XTianqiSuits.is_signature_2d(sid):
 			sig_ok = false
-	_check("t778_table_13_sigs_97_suits", sig_ok and not XTianqiSuits.is_signature_2d(14) and not XTianqiSuits.is_signature_2d(183),
+	_check("t778_table_13_sigs_98_suits", sig_ok and not XTianqiSuits.is_signature_2d(14) and not XTianqiSuits.is_signature_2d(183),
 		[sig_map.size(), suits_map.size(), tbl.has("signature_interim")])
 
 	var lg := _logic(true)
@@ -571,11 +571,11 @@ func _run() -> void:
 		[210, "Armors", 4231, ["黑暗伤害+6%", "受黑暗伤害+10%"], ["+100%", "提高50%"]],
 		[220, "Armors", 4383, ["造成伤害+10%", "物攻与魔攻+3%"], ["所有伤害+100%"]],
 		[6, "Armors", 332, ["全元素伤害+5%", "蓝耗-15%"], ["所有元素伤害+30%"]],
-		[12, "Armors", 519, ["物品掉落率+5%", "回复10点能量"], ["物品掉落率+25%"]],
-		[217, "Armors", 4375, ["物品掉落率+8%", "回复10点能量"], ["物品掉落率+50%"]],
+		[12, "Armors", 519, ["物品掉落率+5%", "回复 10 TP"], ["物品掉落率+25%"]],
+		[217, "Armors", 4375, ["物品掉落率+8%", "回复 10 TP"], ["物品掉落率+50%"]],
 		[200, "Armors", 4180, ["受到伤害-10%", "25%伤害改由魔法值承担"], ["降低15%", "50%由魔法值替代"]],
 		[181, "Armors", 3995, ["治疗量+10%", "暴击率+8%"], ["治疗效果+35%", "全属性+150"]],
-		[182, "Armors", 3936, ["保留50%当前能量", "补至30"], ["套装(2)：保留能量值"]],
+		[182, "Armors", 3936, ["保留 50% TP", "开战 TP 至少 30"], ["套装(2)：保留能量值"]],
 		[160, "Weapons", 1560, ["习得战技「剑来」", "剑类物理技能伤害+6%"], ["获得战技剑来"]],
 	]
 	var detail_ok := true

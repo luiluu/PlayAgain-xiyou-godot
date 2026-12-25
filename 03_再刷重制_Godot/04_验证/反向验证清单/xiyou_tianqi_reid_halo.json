@@ -1,0 +1,271 @@
+{
+ "tests": [
+  "xiyou_tianqi_reid_halo"
+ ],
+ "items": [
+  {
+   "name": "只认 183",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "a is XActor and int(a.actor_id) == XTianqiReid.ACTOR and ENABLED and XTianqiReid.own(a) and not views().is_empty()",
+   "replace": "a is XActor and not views().is_empty()"
+  },
+  {
+   "name": "压在身体下面",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\t\tn.move_child(h, 0)  # 压在影子、身体下面",
+   "replace": "\t\tpass"
+  },
+  {
+   "name": "跟身体同倍数",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "k = SCALE * host.body_scale",
+   "replace": "k = SCALE"
+  },
+  {
+   "name": "跟着浮起",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "at = host.sprite.position + _drop",
+   "replace": "at = _drop"
+  },
+  {
+   "name": "走过的微亮",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "(WALKED if walked.has(i) else 0.0)",
+   "replace": "0.0"
+  },
+  {
+   "name": "指针慢慢转",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_turn = 1.0 if first else 0.0",
+   "replace": "_turn = 1.0"
+  },
+  {
+   "name": "读演出快照",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\t\t\t\t_snap = v.reid",
+   "replace": "\t\t\t\tpass"
+  },
+  {
+   "name": "读数带轮盘",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiReid.view_into(v, b)",
+   "replace": "\tpass  #"
+  },
+  {
+   "name": "走满闪一次",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\t\t\tXTianqiReidHalo.note(sprites.get(l.user), l)  #",
+   "replace": "\t\t\t\tpass  #"
+  },
+  {
+   "name": "闪完才转",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "if not flashing and int(w.next) != target",
+   "replace": "if int(w.next) != target"
+  },
+  {
+   "name": "倒下隐去",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\treturn not dead\n",
+   "replace": "\treturn true\n"
+  },
+  {
+   "name": "先看演出读数再判倒下",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "host.view.dead if not host.view.is_empty() else actor.is_dead()",
+   "replace": "actor.is_dead()"
+  },
+  {
+   "name": "藏人一起藏",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "and (on_map or host.sprite.visible)",
+   "replace": ""
+  },
+  {
+   "name": "关特效省掉",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "var want := XGraphics.fx_on()",
+   "replace": "var want := true"
+  },
+  {
+   "name": "镜像时字翻回来",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_flip = host.mirrored",
+   "replace": "_flip = false"
+  },
+  {
+   "name": "背面在人前",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "(0 if front else -1)",
+   "replace": "(-1)"
+  },
+  {
+   "name": "四向换图",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "DIR_KEYS.get(host.direction, \"front\")",
+   "replace": "\"front\""
+  },
+  {
+   "name": "地图脚底",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "0 if host.is_object() else 6",
+   "replace": "0"
+  },
+  {
+   "name": "地图透明隐去",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "return not host.transparent and",
+   "replace": "return"
+  },
+  {
+   "name": "离队摘下",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "if h != null and (not want or h.actor != a):",
+   "replace": "if false:"
+  },
+  {
+   "name": "地图挂上",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/map_scene.gd",
+   "find": "\t\tXTianqiReidHalo.update_map(c)",
+   "replace": "\t\tpass  #"
+  },
+  {
+   "name": "图标分流",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/xui.gd",
+   "find": "if XTianqiReidHalo.is_icon(index):",
+   "replace": "if false:"
+  },
+  {
+   "name": "状态图标号",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd",
+   "find": "\t\tr.iconIndex = int(sp.icon)",
+   "replace": "\t\tpass"
+  },
+  {
+   "name": "后上站位往下挪",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_drop = drop_at(_home, k)",
+   "replace": "_drop = Vector2.ZERO"
+  },
+  {
+   "name": "只挪后上站位",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "home.x < XSkinSideStatus.panel_x()",
+   "replace": "false"
+  },
+  {
+   "name": "环在全队人物下面",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "(0 if front else -1)",
+   "replace": "(0)"
+  },
+  {
+   "name": "背面不盖前面的队友",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_sink(front and under == SINK)",
+   "replace": "_sink(false)"
+  },
+  {
+   "name": "叠在一起不沉",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " or (gap.y > -MATE_GAP and absf(gap.x) < MATE_GAP)",
+   "replace": ""
+  },
+  {
+   "name": "摘下时层次还原",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\t\t\th._sink(false)",
+   "replace": "\t\t\tpass"
+  },
+  {
+   "name": "往人后挪一点",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "roundf(y * DROP_SIDE)",
+   "replace": "0.0"
+  },
+  {
+   "name": "神环提示打断序列（返修前）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\tif type == \"seq_phase\":",
+   "replace": "\t\tif type == \"reid_dao\":\n\t\t\treturn -1\n\t\tif type == \"seq_phase\":"
+  },
+  {
+   "name": "只放行字和神环（别的照旧打断）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\tif type == \"action\" or type.begins_with(\"seq\"):",
+   "replace": "\t\tif not type in [\"battle_text\", \"reid_dao\", \"reid_layer\"]:"
+  },
+  {
+   "name": "越过下一次行动找序列",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\tif type == \"action\" or type.begins_with(\"seq\"):",
+   "replace": "\t\tif type.begins_with(\"seq\"):"
+  },
+  {
+   "name": "夹着的那条不放出来",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\t\t\t_lead_visual(t)",
+   "replace": "\t\t\t\tpass"
+  },
+  {
+   "name": "更衣同图集不比序号",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " and int(ch.character_index) == int(a.data().characterIndex)",
+   "replace": ""
+  },
+  {
+   "name": "换装卡不隐",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " and not sp._look_key.contains(\"|card\")",
+   "replace": ""
+  },
+  {
+   "name": "转走满先转指针",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "(l.wheel.walked as Array).size() >= 6",
+   "replace": "false"
+  },
+  {
+   "name": "不看地图上的 NPC",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "[map.events, map.followers, [map.player]]",
+   "replace": "[map.followers, [map.player]]"
+  },
+  {
+   "name": "盖住角色下方的人",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "z_index = -2 if under == LOW else",
+   "replace": "z_index ="
+  },
+  {
+   "name": "隐身的人也算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " or c.transparent or c.opacity <= 0 or c._anim_hidden",
+   "replace": ""
+  },
+  {
+   "name": "地上的物件也算人",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\treturn c.priority_type != 0 or not c.is_object()",
+   "replace": "\treturn true"
+  },
+  {
+   "name": "西游档也走新规则",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\tif XTianqi.active(logic.state):\n\t\treturn _seq_start(logs, from)",
+   "replace": "\tif true:\n\t\treturn _seq_start(logs, from)"
+  },
+  {
+   "name": "启封退回旧规则",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\tif XTianqi.active(logic.state):\n\t\treturn _seq_start(logs, from)",
+   "replace": "\tif false:\n\t\treturn _seq_start(logs, from)"
+  },
+  {
+   "name": "西游档连字也不放过",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "str(logs[k].type) == \"battle_text\":\n\t\tk += 1",
+   "replace": "false:\n\t\tk += 1"
+  }
+ ]
+}

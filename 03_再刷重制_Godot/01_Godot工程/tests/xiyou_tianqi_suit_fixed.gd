@@ -586,7 +586,7 @@ func _run() -> void:
 	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
 		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
 		and XTianqiSuitFixed.combat_desc(135) == "" and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
-		and XTianqiSuitFixed.combat_desc(192) == "开战时恢复200能量" and XTianqiSuitFixed.combat_desc(193) == "开战时恢复200能量"
+		and XTianqiSuitFixed.combat_desc(192) == "开战 TP +200" and XTianqiSuitFixed.combat_desc(193) == "开战 TP +200"
 	_equip_records(a, [_db_gear("armor", 2543)])
 	var belt_states := a.states().map(func(x): return int(x.get("id", 0)))
 	var belt_suits := XTianqiSuitFixed.active_suits(a)
@@ -599,9 +599,9 @@ func _run() -> void:
 	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
 		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
 	var fx_ok: bool = fx_rows[487].has("特效：缝合(造成的生命伤害+5%)") and not fx_rows[487].any(func(t): return str(t).contains("暴击伤害+5%")) \
-		and fx_rows[1662].has("特效：战斗开始能量+200") and not fx_rows[1662].any(func(t): return str(t).contains("+75")) \
+		and fx_rows[1662].has("特效：开战 TP +200") and not fx_rows[1662].any(func(t): return str(t).contains("+75")) \
 		and fx_rows[1662].any(func(t): return str(t).contains("暴击降低目标50W的物抗")) \
-		and fx_rows[4094].any(func(t): return str(t).strip_edges() == "特效：回合结束时恢复25%魔法和25点能量") \
+		and fx_rows[4094].any(func(t): return str(t).strip_edges() == "特效：回合结束时恢复 25% 魔法与 25 TP") \
 		and fx_rows[4094].any(func(t): return str(t).contains("技能消耗-50%")) \
 		and fx_rows[637].has("特效：雷鸣符文附魔(物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化)") \
 		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文附魔(物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化)")) \
@@ -968,7 +968,7 @@ func _run() -> void:
 	XState.current = s
 
 	# 4m. T721（D310／D315／R2 P2-1）：#24 饮魔固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，
-	# 去掉底材同名旧元素增伤备注（所有元素伤害+12%），保留攻击速度+3 与合入独立词缀，关开关回原样；
+	# 去掉底材同名旧元素增伤备注（所有元素伤害+12%），保留攻击速度+3 与合入独立词缀；关开关只收起固有特效（底材那句旧元素增伤写了没能力，T936 起启封不显示）；
 	# #135 黄金腰包 D316 改为「黄金，黄金！」掉率／金钱各 +5%，同样无内部字眼。
 	var y_det: Array = inst_rows.call("armor", 632)
 	var y_card: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
@@ -992,8 +992,7 @@ func _run() -> void:
 		and y_card.any(func(t): return str(t).contains("攻击速度+3")) \
 		and y_old.has(want_desc_24) \
 		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) \
-		and y_det_off.any(func(t): return str(t).contains("所有元素伤害+12%")) \
-		and y_card_off.any(func(t): return str(t).contains("所有元素伤害+12%")) \
+		and not (y_det_off + y_card_off).any(func(t): return str(t).contains("所有元素伤害+12%") or str(t).contains("固有特效：饮魔")) \
 		and y_mod_rows.has("Mod特效：物品掉落+20%") and no_yinmo_bad.call(y_mod_rows) \
 		and no_internal.call(belt_det) and no_internal.call(belt_card)
 	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_det_off, y_mod_rows, y_old, b_old])

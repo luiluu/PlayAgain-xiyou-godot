@@ -175,7 +175,7 @@ func _marsha() -> void:
 	a.param_refresh()
 	var on_agi := [_f(a, e, 4507), _f(a, e, 10707)]
 	_check("marsha_reads_agi", _near(on_mat[0], on[0]) and _near(on_mat[1], on[1]) and on_agi[0] > on_mat[0] and on_agi[1] > on_mat[1], [off, on, on_mat, on_agi])
-	_check("marsha_fold_card", str(_view(a, 4507).note).contains("折算：敏捷先乘2.4") and str(_view(a, 10707).note).contains("折算：敏捷先乘2.4") and not shared_note.contains("折算："))
+	_check("marsha_fold_card", str(_view(a, 4507).note).contains("敏捷×4.8") and str(_view(a, 10707).note).contains("敏捷×2.4") and not str(_view(a, 4507).note).contains("折算：") and not shared_note.contains("折算："))
 	# 交换是等量的：把魔攻、敏捷两个值对调后，戴着的伤害＝没戴的伤害 × 敏捷折算倍数（T870）
 	var k := XTianqiBase.fold_rate("agi")
 	var mat := float(a.param(4))
@@ -200,8 +200,8 @@ func _marsha() -> void:
 	# 说明跟着变
 	var v4507 := str(_view(a, 4507).get("note", ""))
 	var v10707 := str(_view(a, 10707).get("note", ""))
-	_check("marsha_text", v4507.contains("每段 敏捷×2") and not v4507.contains("魔法攻击×1") and v4507.contains("专属·御风术")
-		and v10707.contains("每段 敏捷×1") and not v10707.contains("魔法攻击×"), [_lines(v4507), _lines(v10707)])
+	_check("marsha_text", v4507.contains("每段 敏捷×4.8") and not v4507.contains("魔法攻击×2") and v4507.contains("专属·御风术")
+		and v10707.contains("每段 敏捷×2.4") and not v10707.contains("魔法攻击×"), [_lines(v4507), _lines(v10707)])
 	var hc := XHelpCard.kind_of(_view(a, 4507))
 	_check("marsha_help_card_kind", hc == "skill", hc)
 	# 别人装：照读魔攻，文字变灰
@@ -288,8 +288,8 @@ func _kloss() -> void:
 	var views := [188, 189, 190].map(func(id): return _view(u, id))
 	var notes: Array = views.map(func(v): return str(v.get("note", "")))
 	_check("kloss_scope_all3", views.all(func(v): return int(v.get("scope", 0)) == 1 and v.get(XTianqiWeakAffix.VIEW_MARK, "") == "w17"), views.map(func(v): return v.get("scope")))
-	_check("kloss_text", notes[0].contains("单个敌人 物理攻击、敏捷、幸运各×44%") and notes[0].contains("对象:单个敌人") and notes[1].contains("各×7.7%")
-		and notes[2].contains("各×14.3%") and notes[0].contains("专属·精准击中"), notes.map(func(n): return _lines(n)))
+	_check("kloss_text", notes[0].contains("单个敌人 物理攻击×44%＋敏捷×105.6%＋幸运×145.2%") and notes[0].contains("对象:单个敌人") and notes[1].contains("物理攻击×7.7%＋敏捷×18.48%＋幸运×25.41%")
+		and notes[2].contains("物理攻击×14.3%＋敏捷×34.32%＋幸运×47.19%") and notes[0].contains("专属·精准击中"), notes.map(func(n): return _lines(n)))
 	var follow_rows := XTianqiSkills._follow_of(u, XDB.rec("Skills", 188))
 	_check("kloss_follow_cast_single", follow_rows.size() == 2 and follow_rows.all(func(c): return int(c[0].scope) == 1), follow_rows.map(func(c): return [c[0].id, c[0].scope]))
 	# 系数 ×1.1（三招；F3 从 ×2 压下来）

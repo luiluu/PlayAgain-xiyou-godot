@@ -133,7 +133,7 @@ func _build() -> void:
 		super_cap, "，助力位可再放 1 名" if XTianqi.HELPER_RULES and bool(d.get("helper_super", false)) else "，助力位不可放超强者"]
 	var title := _lbl("本机开发 · 自选启封阵容（%s · %s）" % [diff_name, rule_brief], "title", XUiSkin.fs(22), XUiSkin.GOLD)
 	_put(_box, title, Vector2(24, 14), Vector2(820, 36))
-	var dev_note := _lbl("仅限本机开发 · 未来发行版硬禁用", "body", XUiSkin.fs(14), XUiSkin.TEXT_2)
+	var dev_note := _lbl("本机测试", "body", XUiSkin.fs(14), XUiSkin.TEXT_2)
 	dev_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_put(_box, dev_note, Vector2(BOX_SIZE.x - 320, 22), Vector2(296, 24))
 
@@ -340,7 +340,7 @@ func _refresh_grid() -> void:
 		c.queue_free()
 	var ids := _filtered_ids()
 	if ids.is_empty():
-		var empty := _lbl("当前筛选条件下没有可选角色（可清空搜索条件）", "body", XUiSkin.fs(16), XUiSkin.TEXT_2)
+		var empty := _lbl("无匹配角色", "body", XUiSkin.fs(16), XUiSkin.TEXT_2)
 		_grid.add_child(empty)
 		_wire_focus()
 		if refocus_aid > 0:
@@ -538,7 +538,7 @@ func _refresh_status() -> void:
 	elif helper_super and not XTianqi.helper_super_key(_key):
 		_status_lbl.text = "%s助力位不可放超强者，请换到前 4 位或更换非超强者。" % str(d.get("name", ""))
 	else:
-		_status_lbl.text = "请按当前难度规则选满 5 名不重复角色后再应用。"
+		_status_lbl.text = "选满 5 名不同角色"
 
 
 func _detach_focus_fence() -> void:

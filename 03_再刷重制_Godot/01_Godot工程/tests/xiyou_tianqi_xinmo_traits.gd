@@ -105,7 +105,7 @@ func _table() -> void:
 	_check("table.done", range(1, 7).all(func(i): return XTianqiXinmoTraits.trait_key(i) != ""))
 	var p: Dictionary = XTianqiXinmoTraits.row(3).get("params", {})
 	_check("table.niliu_params", int(p.get("high_hp_heal_pct", 0)) == 50 and int(p.get("low_hp_heal_pct", 0)) == 115 and int(p.get("wash_hp_pct", 0)) == 60 and int(p.get("max_surge_pct", 0)) == 20, p)
-	_check("table.niliu_desc_r3", str(XTianqiXinmoTraits.row(3).get("desc", "")).contains("已有虚不受补的不再减"))
+	_check("table.niliu_desc_r3", str(XTianqiXinmoTraits.row(3).get("desc", "")).contains("已有「虚不受补」不重复减"))
 
 
 func _mount() -> void:

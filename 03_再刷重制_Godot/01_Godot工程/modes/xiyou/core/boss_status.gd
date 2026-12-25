@@ -16,10 +16,10 @@ const ICON_DEBUFF_START := 48
 ## 【T279】战商档一句话提示；档名在 six_dim.json 的 ai_tier_names
 const TIER_HINTS := {
 	1: "全无章法，按本能随机出招",
-	2: "选目标时有一半概率盯紧生命比例最低者",
+	2: "一半概率盯紧生命比例最低者",
 	3: "会避开免疫与重复控制，优先打弱点",
 	4: "专盯弱点与可斩杀目标，优先点治疗者",
-	5: "遇厚盾与护持会留大招，先铺垫再爆发",
+	5: "遇厚盾与护持会留天技，先铺垫再发力",
 }
 const IMMUNE_LINE := "免疫控制状态"
 
@@ -197,7 +197,7 @@ static func entries(b) -> Array:
 		rows.append({"id": id, "kind": panel_kind(state), "name": clean(state.name), "icon": int(state.get("iconIndex", 0)),
 			"stack": " · ".join(meta), "turns": duration(turns, state),
 			"remaining": float(turns) if counted and finite else INF,
-			"description": desc if desc != "" else "此状态没有文字说明。"})
+			"description": desc if desc != "" else ("无说明" if XTianqi.active(XState.current) else "此状态没有文字说明。")})
 	for i in range(b.buffs.size()):
 		var level: int = b.buffs[i]
 		if level == 0 or i >= LABELS.size():

@@ -11,7 +11,7 @@ signal activated(index: int)
 
 ## [{name, face（Texture2D）, kind（hp/mp/tp）, cur, max, right（右侧预估字）, right_color, dim（不能用在他身上时变暗）}]
 var rows: Array = []
-var title := "给谁用"
+var title := "选目标"
 var index := 0
 var selectable := false:
 	set(v):

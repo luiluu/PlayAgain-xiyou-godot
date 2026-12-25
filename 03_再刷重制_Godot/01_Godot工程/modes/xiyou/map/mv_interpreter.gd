@@ -38,6 +38,8 @@ static var seal_check_fix := {"78:2": 17, "78:5": 16, "23:2": 7, "29:2": 8, "69:
 ## 奖励（变量 94／140 不重掷，同一件），持邀请函进的还被吞掉不退（正式引擎实跑确认）。重制在这句提示之后改走同一选项的
 ## 「离开这是非之地」分支（回厄运城堡、重置副本、退邀请函）。键「地图:事件」→ 改走的选项序号；设为空字典 {} 恢复原版。
 static var removed_gate_fix := {"80:13": 1}
+## T928：启封里厄运王座的深渊之门（原版三份机会里两份通向已移除的 108）一律通到 107 魔王之渊，同另一份的传送 [图, x, y, 朝向]
+const TIANQI_GATE := {"80:13": [107, 19, 24, 8]}
 
 
 func _init(h: Node, map: int, event: int, commands: Array, depth := 0) -> void:
@@ -296,6 +298,7 @@ func _host_command(c: Dictionary):
 				host.change_battleback(str(p[0]), str(p[1]))
 		201:
 			if int(p[0]) == 0:
+				await XAbyssMerchant.before_transfer(self, int(p[1]))  # T928：启封去未知存在前先领这张的深渊点
 				var to: Vector2i = TRANSFER_FIX.get("%d:%d:%d:%d:%d" % [map_id, event_id, int(p[1]), int(p[2]), int(p[3])], Vector2i(int(p[2]), int(p[3])))
 				await host.transfer(int(p[1]), to.x, to.y, int(p[4]), int(p[5]) if p.size() > 5 else 0)
 			else:
@@ -432,6 +435,10 @@ func _host_command(c: Dictionary):
 			host.return_to_title()
 			return false
 		355:
+			var gate: Array = TIANQI_GATE.get("%d:%d" % [map_id, event_id], [])
+			if not gate.is_empty() and str(p[0]).begins_with("CodexMapRemoval.notice(") and XTianqi.active(state()):
+				await host.transfer(int(gate[0]), int(gate[1]), int(gate[2]), int(gate[3]), 0)
+				return true
 			var start_idx := index
 			var code := str(p[0])
 			if MVEvent.MERCHANT29_FIX and list[index].has("mvStringParameters"):

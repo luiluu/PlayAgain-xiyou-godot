@@ -98,6 +98,7 @@ func _run() -> void:
 
 
 func _collect() -> void:
+	_state(DIFFS[0], 0.0)  # T928：有 15 件在启封里升了不朽，品质要在启封存档里读
 	for e in XDB.table("Enemies"):
 		if not e is Dictionary or int(e.get("id", 0)) <= 0:
 			continue

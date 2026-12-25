@@ -40,7 +40,7 @@ func _init(d: XCasinoDialog) -> void:
 	name = "SkinCasinoDialog"
 	var rules: Dictionary = session.rules
 	var twenty: bool = session.mode == "twenty"
-	setup({"title": str(rules.title), "body": ("每次消耗20张券，完整执行一次20连抽，逐次判定二阶段、欧皇之证及原生奖励。" if twenty else "每抽消耗1张券，逐次判定二阶段与欧皇之证。")
+	setup({"title": str(rules.title), "body": ("券 20／次，连抽 20 回。" if twenty else "每抽消耗 1 张券，逐次判定二阶段与欧皇之证。")
 		+ "自动选择「赢下所有」，积分不足时停止。", "buttons": [T_CANCEL, T_START], "index": 1, "width": PANEL_W})
 	chosen.connect(_on_chosen)
 	cancelled.connect(func(): if can_cancel(): XCasinoBatch.cancel())
@@ -145,7 +145,7 @@ func confirm() -> void:
 	var n := refresh_limit()
 	var value := stepper.value
 	if n < 1 or value < 1 or value > n:
-		set_status("请输入1～%d之间的整数。" % n if n >= 1 else "抽奖券不足。", true)
+		set_status("输入 1～%d" % n if n >= 1 else "抽奖券不足。", true)
 		return
 	XCasinoBatch.begin(value)
 

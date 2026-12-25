@@ -375,7 +375,7 @@ func _saint() -> void:
 func _cards927() -> void:
 	XState.current = _state(108)
 	var dom := _card(5682)
-	_check("card.5682", not dom.contains("{") and dom.contains("六维 +5%") and dom.contains("当前魔法高于 50% 时为 +10%") and dom.contains("不叠加") and not dom.contains("等级*1%"), dom)
+	_check("card.5682", not dom.contains("{") and dom.contains("六维 +5%") and dom.contains("当前魔法超 50% 时 +10%") and dom.contains("不叠加") and not dom.contains("等级*1%"), dom)
 	for id in [5694, 5698]:
 		_check("card.%d" % id, _card(id).contains("当前魔法高于 50% 时「魔法领域」已是 +10%"), _card(id))
 	for r in [[5688, "魔法领域"], [5693, "穹极"], [5695, "魔法领域"], [5701, "魔法领域"]]:

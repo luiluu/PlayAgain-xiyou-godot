@@ -205,7 +205,7 @@ func _make_weapons() -> void:
 	var desc := str(w.description)
 	_check("weapon_desc_mark", desc.contains("后面的段伤害 +1%") and not desc.contains("攻击次数 +1")
 		and desc.contains(str(sc.true_extra[0].text)), desc)
-	_check("weapon_desc_unique", desc.contains("对敌方全体各补 1 段"), desc)
+	_check("weapon_desc_unique", desc.contains("对敌方全体各追 1 段"), desc)
 	_check("weapon_true_name", str(w.name).begins_with("【真印】") and str(w.name).contains("止戈"), w.name)
 	var keys: Array = XTianqiQiyinEffects.mark_of(w).affixes.map(func(x): return str(x.key))
 	_check("weapon_affix_group", keys.size() == 3 and keys.all(func(k): return XTianqiAffixTable.candidates(str(XTianqiAffixTable.affix(k).layer), "bingqi").has(k)), keys)
@@ -368,18 +368,18 @@ func _forge_menu() -> void:
 	var h2 := FakeHost.new()
 	h2.answers = [2, 0, 0]  # 兑换 → 套装件 → 第一个印
 	await XTianqiQiyinEquip.run_forge(h2, s)
-	_check("forge_exchange", p.bag.size() == n0 + 1 and XTianqiQiyin.shards(s) == 0 and _has(h2, "换到了"), h2.said)
+	_check("forge_exchange", p.bag.size() == n0 + 1 and XTianqiQiyin.shards(s) == 0 and _has(h2, "换得"), h2.said)
 	var ab := _pair(s, "hong", "waist")
 	p.shards = 3
 	var h3 := FakeHost.new()
 	h3.answers = [0, 0, 0, 0, 0]  # 熔 → 主件 → 副件 → 换第 0 条 → 选项第 1 个（def 主件有了不给选，第一个是 cri）
 	await XTianqiQiyinEquip.run_forge(h3, s)
 	var am := XTianqiQiyinEffects.mark_of(ab[0])
-	_check("forge_melt", XTianqiQiyin.shards(s) == 0 and str(am.affixes[0].key) == "cri" and _has(h3, "熔好了"), [am.affixes, h3.said])
+	_check("forge_melt", XTianqiQiyin.shards(s) == 0 and str(am.affixes[0].key) == "cri" and _has(h3, "熔炼完成"), [am.affixes, h3.said])
 	var h4 := FakeHost.new()
 	h4.answers = [0]
 	await XTianqiQiyinEquip.run_forge(h4, s)
-	_check("forge_melt_none", _has(h4, "没有能熔的"))
+	_check("forge_melt_none", _has(h4, "无可熔装备"))
 
 
 # ---- 六、献武器 ----
@@ -398,7 +398,7 @@ func _offer_weapon() -> void:
 	var h := FakeHost.new()
 	h.answers = [0, 1, 0, 1]  # 选 bai → 献武器（印屑不够，只有「不献」「献一把」「返回」）→ 第一把 → 结算先收着
 	var r: int = await XTianqiQiyin.choose_and_run(h, s)
-	_check("offer_weapon_asked", h.asked.any(func(o): return o.any(func(x): return str(x).begins_with("献一把"))), h.asked)
+	_check("offer_weapon_asked", h.asked.any(func(o): return o.any(func(x): return str(x).begins_with("献祭"))), h.asked)
 	_check("offer_weapon_consumed", r == 0 and not s.gear.any(func(e): return is_same(e, w)) and h.battles.size() == 3, [r, h.battles.size()])
 	var keys_before := XTianqiQiyin.keys(s)
 	var r2 := await XTianqiQiyin.run_dungeon(FakeHost.new(), s, "bai", false, off)

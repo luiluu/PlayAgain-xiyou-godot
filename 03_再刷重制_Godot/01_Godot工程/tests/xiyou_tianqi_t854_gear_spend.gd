@@ -372,7 +372,7 @@ func _qiyin(mode: String) -> void:
 	var h := FakeHost.new()
 	h.answers = [0]
 	await XTianqiQiyinEquip.run_forge(h, s)
-	_check("menu_melt_hint", h.said.any(func(t): return str(t).contains("没有能熔的") and str(t).contains("锁定的 2 件")), h.said)
+	_check("menu_melt_hint", h.said.any(func(t): return str(t).contains("无可熔装备") and str(t).contains("锁定的 2 件")), h.said)
 	h = FakeHost.new()
 	h.answers = [1]
 	await XTianqiQiyinEquip.run_forge(h, s)
@@ -383,7 +383,7 @@ func _qiyin(mode: String) -> void:
 	h.answers = [2]
 	XTianqiQiyin.progress(s).shards = 9
 	var off = await XTianqiQiyin._ask_offering(h, s, "bai")
-	_check("menu_offer_hint", off == null and h.asked[0].any(func(t): return str(t).contains("没有能献的")) and h.said.any(func(t): return str(t).contains("锁定的 1 件")), [off, h.asked, h.said])
+	_check("menu_offer_hint", off == null and h.asked[0].any(func(t): return str(t).contains("无可献祭")) and h.said.any(func(t): return str(t).contains("锁定的 1 件")), [off, h.asked, h.said])
 	var free := _blade(s)
 	_check("menu_offer_free", XTianqiQiyinEquip.offer_weapons(s, "bai") == [free])
 

@@ -134,31 +134,31 @@ static func choices(item: Dictionary, index: int, s: XState = null) -> Array:
 ## 重铸第 index 条；rng 返回 [0,1)（缺省存档派生流 XTianqiRandom.item_roll，开关关着回到 randf）。返回 {ok: 新的那条} 或 {error}
 static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), redo_absorbed := false) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能重铸"}
+		return {"error": "不可重铸"}
 	if not targets(s).any(func(i): return is_same(i, item)):
 		return {"error": "只能重铸背包里未装备、未锁定的装备"}
 	var list: Array = list_of(item).duplicate(true)
 	if index < 0 or index >= list.size():
-		return {"error": "没有这条词条"}
+		return {"error": "词条不存在"}
 	if not slot_open(item, index):
-		return {"error": "七印原生词条不能重铸，只能重铸吸取来的"}
+		return {"error": "七印原生词条不可重铸，仅吸取词条可重铸"}
 	if bool(list[index].get("absorbed", false)) and not redo_absorbed:
 		return {"error": "这条是吸取来的，默认不重铸", "absorbed": true}
 	var c := choices(item, index, s)
 	if c.is_empty():
-		return {"error": "这条没有别的词条可重铸"}
+		return {"error": "无其他可出词条"}
 	if XTianqiSkillAffix.is_entry(list[index]) and not XTianqiSkillAffix.can_swap(s, list[index]):
-		return {"error": "没有别的招可换"}
+		return {"error": "无可替换技能"}
 	var price := price_of(s, item, index)
 	if int(s.gold) < price:
-		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
+		return {"error": "%s不足（需 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
 	if not rng.is_valid():
 		rng = XTianqiRandom.item_roll(s, item, "reforge")  # 存档派生（装备 instanceId＋tq_rng_n），读档不能重掷（O-449）
 	var key := XTianqiAffixRoll._pick(c, rng)
 	var old: Dictionary = list[index]
 	var e := XTianqiSkillAffix.make(key, c, effective_tier(item, old), effective_quality(item), rng, s, old)
 	if e.is_empty():
-		return {"error": "这条没有别的词条可重铸"}
+		return {"error": "无其他可出词条"}
 	if not bool(data().get("allow_perfect", true)) and str(e.grade) == "perfect":
 		e.grade = "fine"
 	if is_qiyin(item) and index < 3 and bool(item.qiyin.get("true_seal", false)) and not XTianqiSkillAffix.is_entry(e):
@@ -176,17 +176,17 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 ## 锁住第 keep 条，其余各条依次重抽（每条都不和这件当时别的词条重复）。返回 {ok: 新列表} 或 {error}
 static func reforge_locked(s: XState, item: Dictionary, keep: int, rng := Callable()) -> Dictionary:
 	if not on(s) or not can_lock(s, item):
-		return {"error": "现在不能锁词条重铸"}
+		return {"error": "不可锁定重铸"}
 	if not targets(s).any(func(i): return is_same(i, item)):
 		return {"error": "只能重铸背包里未装备、未锁定的装备"}
 	var list: Array = item.get("tianqi_affixes", [])
 	if keep < 0 or keep >= list.size():
-		return {"error": "没有这条词条"}
+		return {"error": "词条不存在"}
 	if washable(item, keep).is_empty():
-		return {"error": "没有能洗的词条"}
+		return {"error": "无可重铸词条"}
 	var price := XTianqiMoney.lock_price(s, item, keep)
 	if int(s.gold) < price:
-		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
+		return {"error": "%s不足（需 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
 	if not rng.is_valid():
 		rng = XTianqiRandom.item_roll(s, item, "reforge_lock")  # 同上
 	var work: Array = list.duplicate(true)

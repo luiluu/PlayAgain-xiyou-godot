@@ -36,7 +36,7 @@ const T_INLAY_LIST := "符文之语"
 const T_ACTOR_COUNT := "%d 位"
 const T_ENEMY_COUNT := "登记 %d / %d"
 const T_INLAY_COUNT := "%d 种"
-const T_ABILITY := "1 级时的能力"
+const T_ABILITY := "初始"
 const T_SKILLS := "技能"
 const T_NOTE := "备注"
 const T_SKILL_DETAIL := "技能详情"
@@ -48,7 +48,7 @@ const T_ARMOR := "防具"
 const T_ALL := "全部"
 const T_LOCKED := "未解锁"
 const T_UNKNOWN_ACTOR := "？？？"
-const T_NOT_MET := "还没遇到过"
+const T_NOT_MET := "未曾遭遇"
 const T_RACE := "种族 %s"
 const T_MAPS := "出没于 %s"
 const T_NO_MAPS := "出没于 无记录"
@@ -56,16 +56,16 @@ const T_POWER := "能力"
 const T_DEFEAT := "击败数"
 const T_WEAK := "弱"
 const T_RESIST := "抗"
-const T_MOVES := "会用的招"
+const T_MOVES := "技能"
 const T_WEIGHT := "权重 %s"
 const T_DROPS := "掉落"
-const T_NO_DROPS := "没有掉落"
-const T_SLOTS := "能镶在：%s"
-const T_INLAY_PARAMS := "镶好后的属性"
-const T_INLAY_EFFECT := "镶好后的效果"
+const T_NO_DROPS := "无掉落"
+const T_SLOTS := "可镶：%s"
+const T_INLAY_PARAMS := "属性"
+const T_INLAY_EFFECT := "效果"
 const T_INLAY_ORDER := "镶嵌顺序（从左到右）"
-const T_INLAY_EMPTY := "这一类没有符文之语"
-const T_NO_SKILLS := "没有技能"
+const T_INLAY_EMPTY := "空无一物"
+const T_NO_SKILLS := "无"
 
 const LEFT_W := 336.0
 const LIST_TOP := 48.0
@@ -359,7 +359,7 @@ func _sync_actor() -> void:
 		if card.visible:
 			var s: Dictionary = h.skill_list[h.skill_index].duplicate()
 			s.note = RegEx.create_from_string("(?i)<HelpWidth:\\s*\\d+>").sub(str(s.get("note", "")), "", true)
-			card.setup(help_card_data(s, "skill", true, card.size.x))
+			card.setup(help_card_data(s, "skill", true, card.size.x, XActorBook._live(id)))
 	else:
 		_detail_key = []
 		if card.expanded:
@@ -456,9 +456,20 @@ static func inlay_row(r: Dictionary, kind: int) -> Dictionary:
 	return {"text": str(r.get("name", "")), "icon": icon if icon > 0 else blank_icon(), "color": XQuality.list_color(tpl) if not tpl.is_empty() else XUiSkin.TEXT}
 
 
-## 人物技能详情一行：图标＋名字（品质色）、类型小标；没学会的（特殊角色）变灰、行尾「未解锁」
+## 人物技能详情一行：图标＋名字（品质色）、类型小标（T893/D516：启封主动技同步档次色＋非伤害招附加用途原色）；没学会的（特殊角色）变灰、行尾「未解锁」
 static func skill_row(id: int, s: Dictionary, known: Array) -> Dictionary:
-	var row := {"text": str(s.get("name", "")), "icon": int(s.get("iconIndex", 0)), "color": XQuality.list_color(s), "tags": [{"text": skill_type(id, s), "color": XUiSkin.TEXT_2}]}
+	var col := XUiSkin.TEXT_2
+	var sid := int(s.get("id", 0))
+	var role := ""
+	if XTianqiSkillCategory.on():
+		var tier := XTianqiSkillCategory.tier_of_actor_id(id, sid)
+		if tier != "":
+			col = XTianqiSkillCategory.color(tier)
+			role = XTianqiSkillCategory.role_of_actor_id(id, sid)
+	var tags := [{"text": skill_type(id, s), "color": col}]
+	if role != "" and role != "damage":
+		tags.append({"text": XTianqiSkillCategory.role_name(role), "color": XTianqiSkillCategory.color(role)})
+	var row := {"text": str(s.get("name", "")), "icon": int(s.get("iconIndex", 0)), "color": XQuality.list_color(s), "tags": tags}
 	if id in XActorBook.PREVIEW_ACTORS and not XTestMode.book_all() and not known.has(int(s.id)):   # 同旧页 list_row_ops 的 preview
 		row["disabled"] = true
 		row["right"] = T_LOCKED
@@ -466,10 +477,14 @@ static func skill_row(id: int, s: Dictionary, known: Array) -> Dictionary:
 	return row
 
 
-## 旧技能详情的「【类型】」（去掉方括号）：光环、被动、战技等（skillTypes）、其他；米拉黑龙段带「黑龙·」
+## 旧技能详情的「【类型】」（去掉方括号）：光环、被动、战技等（skillTypes）、其他；米拉黑龙段带「黑龙·」；T893/D516 启封主动技改读档次显示名，西游档保持原样
 static func skill_type(id: int, s: Dictionary) -> String:
-	var sid := int(s.id)
+	var sid := int(s.get("id", 0))
 	var dragon := id == 168 and ((sid >= 10148 and sid <= 10154) or (sid >= 10161 and sid <= 10164) or sid == 10167)
+	if XTianqiSkillCategory.on():
+		var tier := XTianqiSkillCategory.tier_of_actor_id(id, sid)
+		if tier != "":
+			return ("黑龙·" if dragon else "") + XTianqiSkillCategory.tier_name(tier)
 	var t := int(s.stypeId)
 	var types: Array = XDB.system().get("skillTypes", [])
 	var tn := "光环" if XActorBook.is_aura_note(s) else "被动" if t == 4 else str(types[t]) if t < types.size() and str(types[t]) != "" else "其他"
@@ -497,13 +512,13 @@ static func drop_row(r: Dictionary) -> Dictionary:
 
 
 ## 长说明卡（卡 S）：说明行照 XHelpCard.content 给（不改字、不改次序），按节画；放不下 Y 展开
-static func help_card_data(obj: Dictionary, k: String, skill_copy: bool, width: float) -> Dictionary:
+static func help_card_data(obj: Dictionary, k: String, skill_copy: bool, width: float, tag_actor = null) -> Dictionary:
 	if obj.has(XAffixAbsorb.KEY):
 		obj = XAffixAbsorb.view(obj)
 	var rows := XHelpCard.content(obj, k, skill_copy, XHelpCard.note_width(obj, width) - XHelpCard.PAD * 2)
 	var d := {}
 	if XHelpCard.SECTIONS:
-		d = XHelpCard.skin_card_data(rows, obj)
+		d = XHelpCard.skin_card_data(rows, obj, tag_actor)
 	else:
 		var hr := XSkinTemplatePage.help_rows(rows)
 		d = {"title": str(obj.get("name", "")), "title_color": XQuality.list_color(obj), "icon": XUiSkin.icon(int(obj.get("iconIndex", 0))) if int(obj.get("iconIndex", 0)) > 0 else null,
@@ -968,17 +983,17 @@ func _hints() -> Array:
 	match kind:
 		"actor":
 			if (host as XActorBook).mode == "skills":
-				return [["上下", "选技能"], ["取消", "回目录"]]
+				return [["上下", "选技能"], ["取消", "返回"]]
 			if XTianqiPlaceholders.book_silhouette((host as XActorBook).actor_id()):   # T706 R1：剪影态进不了详情
 				return [["Q / E", "翻页"], ["取消", "返回"]]
-			return [["确定", "看技能详情"], ["Q / E", "翻页"], ["取消", "返回"]]
+			return [["确定", "技能详情"], ["Q / E", "翻页"], ["取消", "返回"]]
 		"enemy":
 			var h: XEnemyBookPage = host
 			if h.in_battle:
 				return [["上下", "选敌人"], ["取消", "返回"]]
 			if h.mode == "drops":
-				return [["上下", "选掉落"], ["取消", "回目录"]]
-			return [["确定", "看掉落"], ["左右", "翻页"], ["取消", "返回"]]
+				return [["上下", "选掉落"], ["取消", "返回"]]
+			return [["确定", "掉落"], ["左右", "翻页"], ["取消", "返回"]]
 	return [["Q / E", "武器 / 防具"], ["左右", "翻页"], ["取消", "返回"]]
 
 
@@ -1715,18 +1730,15 @@ func _draw_moves(ci: CanvasItem, r: Rect2) -> void:
 		if bool(info.hide):
 			XUiSkin.ds(ci, body, Vector2(rx, base + lfs * 0.36), XEnemyBookPage.UNKNOWN_DATA, HORIZONTAL_ALIGNMENT_LEFT, -1, lfs, XUiSkin.TEXT_3)
 			continue
-		var wt := T_WEIGHT % mv.weight
-		var wfs := XUiSkin.FS_AUX
-		var ww := body.get_string_size(wt, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x
-		XUiSkin.ds(ci, body, Vector2(rx + rw - ww, base + wfs * 0.36), wt, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, XUiSkin.TEXT_3)
+		var ww := 0.0
 		var cond := str(mv.cond)
 		var cfs := XUiSkin.FS_AUX
 		var nw := body.get_string_size(str(mv.name), HORIZONTAL_ALIGNMENT_LEFT, -1, lfs).x
-		var cmax := maxf(rw - ww - 12.0 - minf(nw, rw * 0.4) - 16.0, 40.0)
+		var cmax := maxf(rw - ww - minf(nw, rw * 0.4) - 16.0, 40.0)
 		var cfit := XSkinList.fit_text(body, cond, cmax, cfs, XUiSkin.FS_MIN)
 		var cww := body.get_string_size(str(cfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(cfit[1])).x
-		XUiSkin.ds(ci, body, Vector2(rx + rw - ww - 12.0 - cww, base + int(cfit[1]) * 0.36), str(cfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(cfit[1]), XUiSkin.TEXT_2)
-		var nfit := XSkinList.fit_text(body, str(mv.name), rw - ww - cww - 28.0, lfs, XUiSkin.FS_MIN)
+		XUiSkin.ds(ci, body, Vector2(rx + rw - cww, base + int(cfit[1]) * 0.36), str(cfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(cfit[1]), XUiSkin.TEXT_2)
+		var nfit := XSkinList.fit_text(body, str(mv.name), rw - cww - 16.0, lfs, XUiSkin.FS_MIN)
 		XUiSkin.ds(ci, body, Vector2(rx, base + int(nfit[1]) * 0.36), str(nfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(nfit[1]), mv.color)
 	if _skill_max > 0.0:
 		var track := Rect2(r.end.x - 4.0, r.position.y, 4.0, r.size.y)

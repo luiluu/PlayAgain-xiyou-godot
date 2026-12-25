@@ -137,7 +137,7 @@ static func finish(host, s: XState, r: int) -> bool:
 		if ACHIEVEMENT:
 			XAchievement.reward(ACHIEVEMENT_ID, s)
 	if host != null and host.has_method("show_text"):
-		await host.show_text("", 0, ["\\c[2]全弱者通关（本档）\\c[0]　%s难度，出战的全是弱者。" % str(XTianqi.difficulty(diff).get("name", diff))])
+		await host.show_text("", 0, ["\\c[2]全弱者通关（本档）\\c[0]　%s难度，全弱者阵容通关。" % str(XTianqi.difficulty(diff).get("name", diff))])
 	return first
 
 

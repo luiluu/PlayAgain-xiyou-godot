@@ -370,7 +370,7 @@ static func team_active_signatures(s: XState = null) -> Dictionary:
 
 # ---- 招式类别匹配与九.6 甲单乘 ----
 
-static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
+static func matches_skill(stat_kind: String, item: Dictionary, actor = null) -> bool:
 	if stat_kind == "" or stat_kind == "none" or item.is_empty():
 		return false
 	# T675（核查 P3-2）：只认技能（带 stypeId），道具（含回血／回蓝药及与技能同号道具）一律不吃数段
@@ -384,31 +384,99 @@ static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
 	var dmg = item.get("damage", {})
 	var dmg_type := int((dmg as Dictionary).get("type", 0)) if dmg is Dictionary else 0
 	var is_dmg := dmg_type in [1, 2, 5, 6]
+	# T893／T897（D512／D516）：启封下双轴判类统一读 XTianqiSkillCategory（档次 tier_of × 用途 role_of）
+	# 写「伤害」的数段（normal／ult）只认伤害招（role == "damage"），带少量伤害的辅助招不吃凡／玄／天伤害数段；
+	# 治疗（heal）改问用途 role_of == "heal"。
+	var use_cat := XTianqiSkillCategory.on()
+	var tier := XTianqiSkillCategory.tier_of(actor, sid) if use_cat else ""
+	var role := XTianqiSkillCategory.role_of(actor, sid) if use_cat else ""
+	var is_sub := XTianqiSkillCategory.is_followup_sub(actor, sid) if use_cat else false
 	match stat_kind:
 		"basic":
+			if use_cat and tier != "":
+				return tier == "basic"
 			return sid == 1 or kd == "普攻" or kd.begins_with("普攻")
 		"normal":
+			if use_cat and tier != "":
+				return not is_sub and not kd.begins_with("终式") and role == "damage" and tier in ["fanji", "xuanji"]
 			# T675（v0.16 六.5 第一步放宽对口）：补齐原表遗漏的「爆发／变招」类，使常规／爆发轮转招统一归口，保持九.6 甲 ×1.15 不抬数
 			return kd.begins_with("常规") or kd.begins_with("爆发") or kd.begins_with("变招")
 		"ult":
+			if use_cat and tier != "":
+				return not is_sub and ((tier == "tianji" and role == "damage") or kd.begins_with("终式"))
 			return kd.begins_with("大招") or kd.begins_with("终式")
 		"followup":
 			return kd.begins_with("追加") or kd.begins_with("追击")
 		"aoe":
+			if use_cat:
+				if not is_dmg or role != "damage":
+					return false
+				# 定案：「单体＋全体」的 16 招（主目标多段＋其余波及）按单体算，不归 aoe
+				if XTianqiSkillCategory.scope_key(item, actor) == "single_and_all":
+					return false
+				var eff_sc := XTianqiSkillCategory.actual_scope(item, actor)
+				return eff_sc in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机")
 			return is_dmg and (scope in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机"))
 		"single":
+			if use_cat:
+				if not is_dmg or role != "damage" or sid == 1:
+					return false
+				# 定案：「单体＋全体」的 16 招在符文之语中按单体技结算
+				if XTianqiSkillCategory.scope_key(item, actor) == "single_and_all":
+					return true
+				var eff_sc := XTianqiSkillCategory.actual_scope(item, actor)
+				return eff_sc == 1 and not kd.contains("全体") and not kd.contains("随机")
 			return is_dmg and sid != 1 and scope == 1 and not kd.contains("全体") and not kd.contains("随机")
 		"dot":
 			return tags.has("持续伤害")
 		"debuff":
 			return tags.has("减益")
 		"heal":
+			if use_cat and role != "":
+				return role == "heal"
 			# T675（核查 P3-2）：只认 HP 治疗（dmg_type==3 或卡类含治疗且非回蓝），回蓝（dmg_type==4）不算治疗
 			return dmg_type == 3 or (dmg_type != 4 and kd.contains("治疗"))
 		"shield":
 			return kd == "护盾" or sp.has("shield")
 		_:
 			return false
+
+
+## T897（D516）：写「施放玄技后」「施放天技后」而不提伤害的效果（如卓越·余威 afterglow）——
+## 按档次判，不限用途，治疗／复活／辅助天技与玄技也算；不占行动（free_action）的招不算（如诸葛切五行 10755）；
+## 关开关或西游档回退旧口径。
+static func matches_cast_tier(tier_key: String, item: Dictionary, actor = null) -> bool:
+	if tier_key == "" or item.is_empty() or not item.has("stypeId"):
+		return false
+	var sid := int(item.get("id", 0))
+	var sp := XTianqiSkills.spec(sid)
+	if bool(sp.get("free_action", false)):
+		return false
+	var kd := str(sp.get("kind", ""))
+	if XTianqiSkillCategory.on():
+		if XTianqiSkillCategory.is_followup_sub(actor, sid):
+			return false
+		var tier := XTianqiSkillCategory.tier_of(actor, sid)
+		if tier_key == "tianji":
+			return tier == "tianji" or kd.begins_with("终式")
+		return tier == tier_key
+	if tier_key == "tianji":
+		return matches_skill("ult", item, actor)
+	if tier_key == "basic":
+		return matches_skill("basic", item, actor)
+	return false
+
+
+## 符文之语数段类别的玩家显示名（启封下从 XTianqiSkillCategory 读，不写死旧叫法）
+static func stat_kind_name(stat_kind: String) -> String:
+	if XTianqiSkillCategory.on():
+		var mapped := XTianqiSkillCategory.runeword_kind_name(stat_kind)
+		if mapped != "":
+			return mapped
+		if stat_kind == "heal":
+			return XTianqiSkillCategory.display_name("heal") + "量"
+	var kdef = table().get("stat_kinds", {}).get(stat_kind, {})
+	return str(kdef.get("name", "")) if kdef is Dictionary else ""
 
 
 ## T681（3C 补接 2K 劫印）：生效符文之语「数」段按境支劫印整数放大 ×1.5（西游档／关开关恒原值）
@@ -432,7 +500,7 @@ static func attack_mult(a, b, item: Dictionary) -> float:
 	var kdef = table().get("stat_kinds", {}).get(sk, {})
 	if not (kdef is Dictionary) or str(kdef.get("mode", "")) != "damage":
 		return 1.0
-	if not matches_skill(sk, item):
+	if not matches_skill(sk, item, a):
 		return 1.0
 	return 1.0 + float(pct) / 100.0
 
@@ -445,7 +513,7 @@ static func heal_mult(a, item: Dictionary) -> float:
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "heal":
 		return 1.0
 	var pct := _effective_pct(a, rec)
-	if pct <= 0 or not matches_skill("heal", item):
+	if pct <= 0 or not matches_skill("heal", item, a):
 		return 1.0
 	return 1.0 + float(pct) / 100.0
 

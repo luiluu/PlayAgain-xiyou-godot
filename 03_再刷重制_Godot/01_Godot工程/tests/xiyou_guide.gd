@@ -392,7 +392,7 @@ func _tianqi_advice_and_status() -> void:
 	check("tq_advice_no_jing", not all_adv.replace("秘境", "").contains("境"), all_adv)
 	tq.set_variable(20, 1)
 	var adv0 := "\n".join(XGuide.advice_texts(tq))
-	check("tq_advice_f0", adv0.contains("难度：九死，已通过第0层") and adv0.contains("下一个守层者在第1层") and adv0.contains("5 层高塔可抽取一位新伙伴") and adv0.contains("高塔 1～6 层") and adv0.contains("10% 掉未鉴定神秘珠（菜单「宝珠坊」鉴定，高层品质更好）") and adv0.contains("状态界面「修行」与「修行·详细」页"), adv0)
+	check("tq_advice_f0", adv0.contains("难度：九死，已通过第0层") and adv0.contains("下一个守层者在第1层") and adv0.contains("5 层高塔可抽取一位新伙伴") and adv0.contains("高塔 1～6 层") and adv0.contains("胜利后概率掉落未鉴定神秘珠（宝珠坊鉴定，高层品质更好）") and not adv0.contains("10% 掉") and adv0.contains("状态界面「修行」与「修行·详细」页"), adv0)
 	tq.set_variable(20, 34)
 	var adv33 := "\n".join(XGuide.advice_texts(tq))
 	check("tq_advice_f33", adv33.contains("守层者已全部通过，可继续推进34～36层") and adv33.contains("高塔 26～33 层"), adv33)

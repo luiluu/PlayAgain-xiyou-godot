@@ -402,7 +402,7 @@ func _star() -> void:
 	XState.current.gear.clear()
 	var he := _star_open(true)
 	await frames(3)
-	check("sw.hidden.empty_focus_list", he.skin.focus == "list" and he.mode == "list" and he.data.is_empty() and not str(he.skin._hints()).contains("进入列表") and he.skin.list.empty_text == "背包里没有可存放的装备", [he.skin.focus, he.skin._hints()])
+	check("sw.hidden.empty_focus_list", he.skin.focus == "list" and he.mode == "list" and he.data.is_empty() and not str(he.skin._hints()).contains("进入列表") and he.skin.list.empty_text == "无可存装备", [he.skin.focus, he.skin._hints()])
 	he.queue_free()
 	await frames(2)
 	XState.current.gear.assign(bag_keep)
@@ -553,10 +553,10 @@ func _merchant() -> void:
 	XAbyssMerchant.ledger(s).balances[key0] = cost0 - 4
 	page.tiers("武器")
 	var cs := tr.card_data(tr.rows[0])
-	check("mc.tier.short_gray_button", cs.buttons[0].disabled and cs.buttons[0].text == XSkinMerchantPage.T_SHORT_POINTS and str(cs.sections).contains("还差 4 点"), cs)
+	check("mc.tier.short_gray_button", cs.buttons[0].disabled and cs.buttons[0].text == XSkinMerchantPage.T_SHORT_POINTS and str(cs.sections).contains("缺 4 点"), cs)
 	await shots("merchant_tier_short")
 	# 灰行行尾写原因（T254 3.18）：点数不够／次数已用完／（首页池空）不可选；灰按钮点一下蜂鸣、焦点不留
-	check("mc.row_reason_short", tr.list.items[0].get("right", "") == "点数不够" and tr.list.items[0].get("disabled", false), tr.list.items)
+	check("mc.row_reason_short", tr.list.items[0].get("right", "") == "点数不足" and tr.list.items[0].get("disabled", false), tr.list.items)
 	var wev := _click(tr.card.button_rect(0).get_center())
 	XSound.system_log.clear()
 	tr._on_card_gui(wev)
@@ -566,7 +566,7 @@ func _merchant() -> void:
 	XAbyssMerchant.ledger(s).balances[key0] = 100
 	XAbyssMerchant.run(s).used = int(XAbyssMerchant.config().get("visitLimit", 0))
 	page.tiers("武器")
-	check("mc.row_reason_times", tr.list.items[0].get("right", "") == "次数已用完" and tr.card_data(tr.rows[0]).buttons[0].text == "次数已用完", tr.list.items)
+	check("mc.row_reason_times", tr.list.items[0].get("right", "") == "次数已尽" and tr.card_data(tr.rows[0]).buttons[0].text == "次数已尽", tr.list.items)
 	XAbyssMerchant.run(s).used = run_used
 	# 珍藏行：按钮文字与可否进入跟列表行一致（不写「抽取」）
 	XAbyssMerchant.ledger(s).balances[key0] = 100

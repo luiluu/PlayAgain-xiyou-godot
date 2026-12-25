@@ -227,7 +227,7 @@ func _test_intercept_and_seal() -> void:
 	_check("item_scene_full_ineffective", not isc._effective(sup))
 	isc._use()
 	_check("item_scene_full_no_consume", s.item_count(extra_item_id) == 2 and not sup.skill_ids.has(extra_skill_id), [s.item_count(extra_item_id), sup.skill_ids.has(extra_skill_id)])
-	_check("item_scene_full_toast_shown", not XToast.shown.is_empty() and str(XToast.shown[XToast.shown.size() - 1]).contains("最多装备 3 本秘籍"), XToast.shown)
+	_check("item_scene_full_toast_shown", not XToast.shown.is_empty() and str(XToast.shown[XToast.shown.size() - 1]).contains("秘籍上限 3"), XToast.shown)
 	# CE 元素转换书 1035 也被拦、不消耗
 	isc._item = XDB.rec("Items", 1035)
 	_check("item_scene_conv_full_ineffective", not isc._effective(sup))
@@ -627,7 +627,7 @@ func _test_non_item_block_feedback() -> void:
 	_check("text_review_p3_strings", XTianqiSecrets.learn_reason(sup, int(books[0][1]), s).contains("启封后生效") and XTianqiSecrets.learn_reason(sup, int(books[0][1]), s).contains("启封"))
 	sup.learn_skill(int(books[3][1]))
 	var up_full := XTianqiSecrets.unseal(s, sup, int(books[0][1]))
-	_check("text_review_p3_unseal_full", str(up_full.get("reason", "")).contains("生效中的") and str(up_full.get("reason", "")).contains("3 / 3"), up_full)
+	_check("text_review_p3_unseal_full", str(up_full.get("reason", "")).contains("须先封印") and str(up_full.get("reason", "")).contains("3 / 3"), up_full)
 
 
 # ---- 10. T473：天启篇运行时档位（95/2/22 → 3/4/4）＋老存档超量封印不丢书＋西游档零改动 ----
@@ -648,7 +648,7 @@ func _test_t473_runtime_tier_and_migration() -> void:
 	_check("t473_secrets_limit_mikasa_green_willy",
 		caps == [3, 4, 4, 6]
 		and tiers == [XTier.SUPER, XTier.STRONG, XTier.STRONG, XTier.WEAK]
-		and r95.contains("超强者最多装备 3 本秘籍"),
+		and r95.contains("超强者秘籍上限 3"),
 		{"caps": caps, "tiers": tiers, "r95": r95})
 	# 老存档超量封印：模拟 T446 旧档下 95/2/22 已装 4/6/6 本书，读档时 XState.current 置 null（模拟标题页读档）走 XTianqiSave.after_load
 	var legacy := Kit.new_game()
@@ -842,8 +842,8 @@ func _test_t475_difficulty_secret_cap() -> void:
 	# 满格提示文案（单技能 + code 43 多技能 + unseal + confirm）
 	var r_single := XTianqiSecrets.learn_reason(ui_sup, int(books[5][1]), ui_s)
 	var r_multi := XTianqiSecrets.item_learn_reason(ui_sup, XDB.rec("Items", 1998), ui_s)
-	var lianyu_msg_ok := r_single.contains("炼狱难度下超强者最多装备 5 本秘籍（当前 5 / 5）") \
-		and r_multi.contains("炼狱难度下超强者最多装备 5 本秘籍（当前 5 / 5，本书需 2 格）")
+	var lianyu_msg_ok := r_single.contains("炼狱难度下超强者秘籍上限 5（5 / 5）") \
+		and r_multi.contains("炼狱难度下超强者秘籍上限 5（5 / 5，本书需 2 格）")
 	# 证道弱者 9 格满格文案
 	var zd_w_s := Kit.new_game("zhengdao")
 	var zd_w := _find_actor_by_tier(zd_w_s, XTier.WEAK)
@@ -851,7 +851,7 @@ func _test_t475_difficulty_secret_cap() -> void:
 		zd_w.learn_skill(int(books[i][1]))
 	var r_zd_w := XTianqiSecrets.learn_reason(zd_w, int(books[9][1]), zd_w_s)
 	_check("t475_full_slot_wording_by_difficulty",
-		lianyu_msg_ok and r_zd_w.contains("证道难度下弱者最多装备 9 本秘籍（当前 9 / 9）"),
+		lianyu_msg_ok and r_zd_w.contains("证道难度下弱者秘籍上限 9（9 / 9）"),
 		{"r_single": r_single, "r_multi": r_multi, "r_zd_w": r_zd_w})
 
 	# 切回炼狱档验证新旧两套皮肤功法页 UI 显示「秘籍格 5 / 5（炼狱 +2）」与详情牌副标题
@@ -868,7 +868,7 @@ func _test_t475_difficulty_secret_cap() -> void:
 	_check("t475_ui_new_skin_lianyu_5_of_5",
 		p_new.skin != null
 		and p_new.skin.list_title.contains("秘籍格 5 / 5（炼狱 +2）")
-		and str(card_act.get("tag", "")) == "占秘籍格（5 / 5，炼狱 +2）",
+		and str(card_act.get("tag", "")) == "秘籍格 5 / 5（炼狱 +2）",
 		{"list_title": p_new.skin.list_title if p_new.skin != null else "", "card_tag": card_act.get("tag", "")})
 	await _shots_pair("t475_new_skin_lianyu_5of5")
 	p_new.queue_free()

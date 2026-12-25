@@ -16,10 +16,10 @@ extends XSkinTemplatePage
 ## T306 回退开关：false＝天启篇新皮肤下仓库、星级仓库、深渊商人三页都回旧页（一个开关管三页）
 static var ENABLED := true
 ## 玩家可见文字（待小A 审）
-const T_TABS := ["存进去（背包）", "取出来（仓库）"]
+const T_TABS := ["存入（背包）", "取出（仓库）"]
 const T_SPACE := "仓库空间"
-const T_EMPTY := "这一类没有东西"
-const T_FULL := "仓库满了"
+const T_EMPTY := "空无一物"
+const T_FULL := "仓库已满"
 const T_DEPOSIT := "存入"
 const T_WITHDRAW := "取出"
 ## 环上四个球的图标（同物品页的分类图标）
@@ -211,7 +211,7 @@ func _hints() -> Array:
 	var sc := scene
 	if sc.mode == "category":
 		return [["确定", "进入列表"], ["Q / E", "存／取"], ["取消", "离开"]]
-	return [["确定", T_WITHDRAW if sc.option == 0 else T_DEPOSIT], ["Q / E", "存／取"], ["取消", "回分类"]]
+	return [["确定", T_WITHDRAW if sc.option == 0 else T_DEPOSIT], ["Q / E", "存／取"], ["取消", "返回"]]
 
 
 # ---- 按键：Q／E 换页签；环上 ↑↓ 也换类；其余（上下左右、确定、取消）照旧走 XWarehouseScene ----

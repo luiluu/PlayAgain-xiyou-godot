@@ -71,7 +71,7 @@ static func class_of(e) -> String:
 
 ## 战斗所在楼层：地图所在层，找不到按修行进度层（变量 20 − 1）
 static func floor_of(s: XState) -> int:
-	var f := XDungeon.map_floor(int(s.map_id))
+	var f := XDungeon.fight_floor(int(s.map_id))
 	if f <= 0:
 		f = XTianqi.cleared_floors(s)
 	return mini(f, int(data().get("floor_max", 36)))

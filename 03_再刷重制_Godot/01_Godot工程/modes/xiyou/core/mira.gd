@@ -54,6 +54,7 @@ const DEBUFF_PDEF := 2593
 const DEBUFF_MDEF := 2594
 const DEBUFF_AGI_PARAM := 6
 const SOVEREIGNTY_PCT := 5
+const WING_SLOW := 10895  # 启封天坠翼击挂的减速（敏捷 −10%，2 回合，tune.T935）
 const DRAGON_ATTACKS := [10148, 10149, 10150, 10151]
 const LIBERATE := 10146
 const FLAME := 10147
@@ -364,7 +365,7 @@ static func tq_sovereignty_kinds(b) -> int:
 		n += 1
 	if b.state_ids.has(DEBUFF_MDEF):
 		n += 1
-	if b.buffs.size() > DEBUFF_AGI_PARAM and int(b.buffs[DEBUFF_AGI_PARAM]) < 0:
+	if b.buffs.size() > DEBUFF_AGI_PARAM and int(b.buffs[DEBUFF_AGI_PARAM]) < 0 or b.state_ids.has(WING_SLOW):  # T935：天坠翼击改挂状态
 		n += 1
 	return n
 

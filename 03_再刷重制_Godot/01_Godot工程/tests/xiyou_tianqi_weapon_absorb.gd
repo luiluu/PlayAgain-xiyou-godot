@@ -232,8 +232,8 @@ func _absorb() -> void:
 	# 同名、层上限
 	var m3 := _put(s, "weapon", myth, [_e(sp[0]), _e(sp[5]), _e(lg[2]), _e(b[0])])
 	_check("dup_block", W.error_of(s, t2, 0, m3, 0).contains("同名"))
-	_check("special_cap", W.error_of(s, t2, 0, m3, 1).contains("满") and W.error_of(s, t2, 1, m3, 1) == "")
-	_check("legendary_cap", W.error_of(s, t2, 0, m3, 2).contains("满") and W.error_of(s, t2, 4, m3, 2) == "")
+	_check("special_cap", W.error_of(s, t2, 0, m3, 1).contains("上限") and W.error_of(s, t2, 1, m3, 1) == "")
+	_check("legendary_cap", W.error_of(s, t2, 0, m3, 2).contains("上限") and W.error_of(s, t2, 4, m3, 2) == "")
 	_check("same_key_same_slot_ok", W.error_of(s, t2, 0, m3, 3) == "")
 	_check("bad_index", W.error_of(s, t2, 9, m3, 0) != "" and W.error_of(s, t2, -1, m3, 0) != "" and W.error_of(s, t2, 0, m3, 9) != "")
 	# 身上的武器能当目标
@@ -269,10 +269,10 @@ func _page() -> void:
 	page.set_value("absorb", str(t.instanceId))
 	await get_tree().process_frame
 	var price := W.price_of(s, W.entries(m)[0])
-	_check("page_slot", page.click("换掉第1条"))
+	_check("page_slot", page.click("@key:absorb_slot:0"))
 	page.set_value("absorb_mat", str(m.instanceId))
 	await get_tree().process_frame
-	var label := "吸取第1条（%d%s）" % [price, str(XDB.system().get("currencyUnit", "精魂"))]
+	var label := "吸取（%s %s）" % [XMenu._group(price), str(XDB.system().get("currencyUnit", "精魂"))]
 	_check("page_ask", page.click(label) and XAlienation._has(s.gear, m) and not page.confirming_tq.is_empty(), XAlienWorkshop.flatten(page.tree).map(func(x): return str(x.get("text", ""))))
 	_check("page_cancel", page.click("取消") and XAlienation._has(s.gear, m) and page.confirming_tq.is_empty())
 	page.click(label)
@@ -280,8 +280,7 @@ func _page() -> void:
 	# 重铸吸取来的条：先问，确认了才洗
 	page.set_value("reforge", str(t.instanceId))
 	await get_tree().process_frame
-	var rl := "重铸第2条（%d%s）" % [XTianqiReforge.price_of(s, t, 1), str(XDB.system().get("currencyUnit", "精魂"))]
-	_check("page_reforge_ask", page.click(rl) and str(W.entries(t)[1].key) == "agi" and not page.confirming_tq.is_empty())
+	_check("page_reforge_ask", page.click("@key:reforge:1") and str(W.entries(t)[1].key) == "agi" and not page.confirming_tq.is_empty())
 	_check("page_reforge_do", page.click("确认重铸") and not W.entries(t)[1].has("absorbed") and W.used(t) == 1, W.entries(t))
 	page.queue_free()
 	await get_tree().process_frame

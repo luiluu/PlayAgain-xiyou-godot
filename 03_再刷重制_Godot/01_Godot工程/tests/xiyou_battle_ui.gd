@@ -149,6 +149,7 @@ func _echo(code: Key) -> void:
 
 
 func _run() -> void:
+	preload("res://tests/xiyou_test_env.gd").isolate("xiyou_battle_ui")  # 本机开着自动战斗时指令窗不出现，后面全空
 	XPartyFormation.ENABLED = false  # 对照原版站位：战斗站位回退到原版竖排（新阵型见 xiyou_party_formation）
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0

@@ -894,6 +894,7 @@ static func best_rate(kind: int, id: int) -> float:
 		for e in (enemies if enemies is Array else []):
 			if not e is Dictionary:
 				continue
+			e = XTianqiAbyss.enemy(e)
 			for d in e.get("dropItems", []):
 				if int(d.get("kind", 0)) in [2, 3] and float(d.get("denominator", 0)) > 0:
 					_note_rate("%d:%d" % [int(d.kind), int(d.dataId)], 1.0 / float(d.denominator))
@@ -914,6 +915,7 @@ static func best_non_sure_rate(kind: int, id: int) -> float:
 		for e in (enemies if enemies is Array else []):
 			if not e is Dictionary:
 				continue
+			e = XTianqiAbyss.enemy(e)
 			for d in e.get("dropItems", []):
 				if int(d.get("kind", 0)) in [2, 3] and float(d.get("denominator", 0)) > 0:
 					var p := 1.0 / float(d.denominator)
