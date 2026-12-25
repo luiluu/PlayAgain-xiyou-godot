@@ -894,8 +894,16 @@ func react_zero(a: XBattler, t: XBattler, rec: Dictionary) -> bool:
 
 
 # ---- 打分 ----
+## T900：一次选招里同一批敌人的威胁度只算一次（每个候选、每个目标都要用；读双方三项能力值）。换视图各记各的
+var _threat_cache := {}
+
 func threat(t: XBattler, foes: Array) -> float:
-	return XBattleEval.threat_in(t, foes)
+	if not preview_on():
+		return XBattleEval.threat_in(t, foes)
+	var key := [t.get_instance_id(), _view, foes.size(), foes.map(func(f): return f.get_instance_id())]
+	if not _threat_cache.has(key):
+		_threat_cache[key] = XBattleEval.threat_in(t, foes)
+	return _threat_cache[key]
 
 
 ## shieldPoints：原生护盾（没有吸收屏障与来源护盾账本）
