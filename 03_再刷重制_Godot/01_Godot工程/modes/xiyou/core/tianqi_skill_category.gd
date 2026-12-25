@@ -1297,7 +1297,7 @@ static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 		return true
 	if _prx("^(?:全体|单体|随机|敌方全体|敌方单体|对敌方单体|对一名敌人|对敌方全体|对所有敌人)(?:物理|魔法)?(?:攻击|伤害)$").search(t) != null:
 		return true
-	if _prx("^(?:(?:此技能|该技能)?(?:为|视为|算作)\\s*[\\d\\-～~]+\\s*级?技能|攻击对象[：:].*)$").search(t) != null:
+	if _prx("^(?:(?:此技能|该技能)?(?:为|视为|算作)?\\s*[\\d\\-～~]+\\s*(?:级技能|级|技能)|攻击对象[：:].*|出手速度[：:]\\s*0|CD时间[：:].*)$").search(t) != null:
 		return true
 	return false
 
@@ -1783,6 +1783,16 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				cond_info.append({"label": k, "text": _tidy_prose(v), "color": XUiSkin.TEXT_2})
 		elif k != "" and not _prx("^(?:伤害属性|攻击属性|伤害类型|目标|对象|命中类型|命中|暴击|能否暴击)$").search(k):
 			extra_info.append(k + (" " + _fmt_cost_part(v) if v != "" else ""))
+	var cd_real := real_cooldown(obj) if REAL_DAMAGE else 0
+	if cd_real > 0:  # 冷却照实际生效的写；旧说明多半没提，提了的也常是原版的数
+		cost_val = _prx("　?(?:冷却 [^　]*回合|每场一次)").sub(cost_val, "", true).strip_edges()
+		if cd_real >= ONCE_COOLDOWN:
+			cost_val += ("　" if cost_val != "" else "") + "每场一次"
+			cd_val = ""
+		else:
+			cd_val = "%d 回合" % cd_real
+	if REAL_DAMAGE and cost_val.contains("最大魔法") and not obj.get("meta", {}).has("MP Cost"):  # 说明写按比例，实际没有这个标记：照实际扣的写
+		cost_val = _prx("最大魔法 [\\d.]+%").sub(cost_val, "%d MP" % int(obj.get("mpCost", 0)) if int(obj.get("mpCost", 0)) > 0 else "").strip_edges()
 	if cost_val != "":
 		var line := cost_val
 		if cd_val != "" and not line.contains("冷却"):
@@ -1950,6 +1960,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			cond_rows.clear()
 			for cline in (pov.cond as Array):
 				cond_rows.append({"label": "条件", "text": _fill(str(cline), obj, actor), "color": XUiSkin.TEXT_2})
+		if pov.get("detail_only", false):  # 旧说明里的解释已经不准，只留覆写写的
+			detail_rows.clear()
 		if pov.has("detail"):
 			for detline in (pov.detail as Array):
 				detail_rows.append({"text": _fill(str(detline), obj, actor), "color": XUiSkin.TEXT_2})
@@ -1971,7 +1983,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				var it_txt := str(item.get("text", "")).strip_edges()
 				if it_txt == "":
 					continue
-				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)一次$").search(it_txt) != null:
+				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(it_txt) != null:
 					continue
 				if has_main_rest and it_txt == "施放时选一名敌人作主目标":
 					continue
@@ -2070,7 +2082,7 @@ static func _fill(text: String, obj: Dictionary, actor) -> String:
 	var out := text
 	for m in _prx("\\{(turns|state):(\\d+)\\}").search_all(text):
 		var st := XDB.rec("States", int(m.get_string(2)))
-		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))
+		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))))
 	for m in _prx("\\{dmg:(\\d+)\\}").search_all(text):  # 说到别的招时，写那一招的实际倍率和段数
 		var other := XDB.rec("Skills", int(m.get_string(1)))
 		out = out.replace(m.get_string(), _with_hits(str(real_formula(other, actor).get("main", "")), real_hits(other)))
@@ -2306,6 +2318,15 @@ static func _formula_text(d: Dictionary, k: float, book := false) -> String:
 
 
 ## 实际打几段（随机招是总段数）
+## 冷却几回合：战斗里付冷却时读的同一个标记（XBattler.pay_cooldown）；没有为 0
+const ONCE_COOLDOWN := 99  # 冷却写到 99 的就是每场一次
+
+
+static func real_cooldown(obj: Dictionary) -> int:
+	var cd = obj.get("meta", {}).get("Cooldown")
+	return 0 if cd == null or XBattler.cooldown_bypass(int(obj.get("id", 0))) else int(str(cd).to_float())
+
+
 static func real_hits(obj: Dictionary) -> int:
 	return int(_hits_of(obj).get("main", 0))
 

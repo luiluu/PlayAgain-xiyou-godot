@@ -8,6 +8,7 @@
   导出技能面板.py --self-test           # 故意写坏各条规则，验证每条规则都能报红
 """
 import argparse
+import difflib
 import hashlib
 import json
 import pathlib
@@ -24,7 +25,7 @@ RE_R1_MAIN_REST_MIX = re.compile(r"(主目标.*(?:其余|其他)|(?:其余|其�
 RE_R1_PROSE = re.compile(r"[；;。，,（()）]")
 
 RE_R3_JARGON = re.compile(
-    r"此技能为|视为\s*[\d\-～~]+\s*级?技能|你可以|强制释放变为|效果[：:]|攻击对象[：:]|前置条件[：:]|命中时附加|并附加|并附带"
+    r"此技能为|视为\s*[\d\-～~]+\s*级?技能|你可以|强制释放变为|效果[：:]|攻击对象[：:]|前置条件[：:]|命中时附加|并附加|并附带|出手速度[：:]|CD\s*时间|\d+\s*级技能"
 )
 RE_R3_DUP_TAG = re.compile(
     r"对所有敌人|对一名敌人|敌方全体|敌方单体|全体敌人|一名敌人"
@@ -79,6 +80,67 @@ def parse_panel_rows(body: str) -> list[tuple[str, str]]:
     return out
 
 
+def near_dup(a: str, b: str) -> bool:
+    """两行说的是同一件事：去掉空格标点后，短的那行有大半连续出现在长的里。"""
+    x, y = (re.sub(r"[\s，。；、：「」（）]", "", v) for v in (a, b))
+    short = min(len(x), len(y))
+    if "　" in a and "　" in b:  # 「状态　几率　回合」这种列着写的，名字像不算
+        return False
+    if short >= 4 and (x in y or y in x):
+        return True
+    if short < 5:
+        return False
+    size = difflib.SequenceMatcher(None, x, y, autojunk=False).find_longest_match(0, len(x), 0, len(y)).size
+    return size >= 5 and size >= 0.75 * short
+
+
+RE_OLD_DROP = re.compile(r"[\s，。；、「」：:（）()]")
+
+
+def _plain_old(s: str) -> str:
+    s = RE_OLD_DROP.sub("", s)
+    for a, b in (("物理防御", "物抗"), ("魔法防御", "魔抗"), ("物防", "物抗"), ("魔防", "魔抗"), ("速度", "敏捷"), ("－", "-"), ("−", "-"), ("＋", "+"), ("％", "%")):
+        s = s.replace(a, b)
+    return s
+
+
+def old_numbers(sid: str, body: str, note: str, rework: str) -> list[str]:
+    """附加、条件、时点里带数字、数字只在原版旧说明里有而重做稿没提的行：多半是西游档的旧数。"""
+    note, rework, out = _plain_old(note), _plain_old(rework), []
+    for lbl, val in parse_panel_rows(body):
+        t = _plain_old(val)
+        if lbl not in ("附加", "条件", "时点") or not re.search(r"\d", t):
+            continue
+        pct = re.findall(r"\d+(?:\.\d+)?%", t)
+        if (t in note and t not in rework) or (pct and all(x in note for x in pct) and not all(x in rework for x in pct)):
+            out.append(val)
+    return out
+
+
+def check_old_numbers(rows, root: pathlib.Path) -> list[tuple[str, str, str, str]]:
+    """每一条旧数都要对过代码、登记在「旧说明数字已核.json」；新冒出来的、字变了的都红。没有转换出来的原版表就跳过。"""
+    db = root / "01_Godot工程/modes/xiyou/generated/db/Skills.json"
+    if not db.exists():
+        print("（没有 generated/db/Skills.json，跳过旧说明数字核对）")
+        return []
+    skills = json.loads(db.read_text(encoding="utf-8"))
+    data = root / "01_Godot工程/modes/xiyou/tianqi_data"
+    rework = json.loads((data / "skill_rework.json").read_text(encoding="utf-8"))
+    cats = json.loads((data / "skill_categories.json").read_text(encoding="utf-8")).get("panel_overrides", {})
+    seen = json.loads((root / "04_验证/T893_技能类别/旧说明数字已核.json").read_text(encoding="utf-8"))["skills"]
+    layers = [rework.get("skills", {})] + [v.get("skills", {}) for v in rework.get("tune", {}).values() if isinstance(v, dict)]
+    errs = []
+    for r in rows:
+        sid = r[0]
+        if len(r) < 4 or "attach" in cats.get(sid, {}):
+            continue
+        rec = skills[int(sid)] if int(sid) < len(skills) else None
+        got = old_numbers(sid, r[3], (rec or {}).get("note", ""), json.dumps([x[sid] for x in layers if sid in x], ensure_ascii=False))
+        ok = seen.get(sid, {}).get("lines", [])
+        errs += [("R6_OLD_NUM", sid, r[1], f"旧说明里的数没核过：{x}") for x in got if x not in ok]
+    return errs
+
+
 def check_row(sid: str, name: str, tag: str, body: str, exemptions: dict) -> list[tuple[str, str, str, str]]:
     """检查单条技能面板，返回 [(rule_id, sid, name, detail), ...]。"""
     errs = []
@@ -129,6 +191,11 @@ def check_row(sid: str, name: str, tag: str, body: str, exemptions: dict) -> lis
 
     if len(kv) != len({(lbl, val) for lbl, val in kv}):
         add("R3_DUP_ROW", "有两行一样的字")
+    prose = [val for lbl, val in kv if lbl in ("附加", "条件", "时点", "武器")]
+    for i, a in enumerate(prose):
+        for b in prose[i + 1:]:
+            if a != b and near_dup(a, b):
+                add("R3_NEAR_DUP", f"两行说的是同一件事：{a}／{b}")
     for lbl, val in kv:
         if lbl in LONG_LABELS and len(val) > 30:
             add("R3_LEN30", f"{lbl}单行超 30 字（{len(val)} 字）：{val}")
@@ -228,6 +295,7 @@ def check_tsv(tsv_path: pathlib.Path, ex_path: pathlib.Path, root: pathlib.Path 
     if root is not None:
         if stamp != table_hash([r[0] for r in rows], root):
             all_errs.append(("F_STALE", "-", "导出表", "数据表改过、面板没重导：跑 导出技能面板.py --check"))
+        all_errs.extend(check_old_numbers(rows, root))
         cats = json.loads((root / "01_Godot工程/modes/xiyou/tianqi_data/skill_categories.json").read_text(encoding="utf-8"))
         for sid, ov in cats.get("panel_overrides", {}).items():
             all_errs.extend(check_override(sid, ov))
@@ -280,6 +348,11 @@ def run_self_test() -> int:
         ("R3_LEN30", "伤害:物攻 ×1 | 条件:这是一段故意超过三十个字用来验证条件单行超长拦截的测试文字内容"),
         ("R3_LEN30", "伤害:物攻 ×1 | 特质:这是一段故意超过三十个字用来验证特质单行超长拦截的测试文字内容"),
         ("R3_DUP_ROW", "伤害:物攻 ×1 | 附加:回复 10 TP | :回复 10 TP"),
+        ("R3_NEAR_DUP", "伤害:物攻 ×1 | 条件:消耗 9 点残梦；本技能不获得残梦 | 附加:耗 9 点残梦"),
+        ("R3_NEAR_DUP", "伤害:物攻 ×1 | 武器:剑或太刀 | 附加:限剑或太刀"),
+        ("R3_JARGON", "伤害:物攻 ×1 | 附加:出手速度：0"),
+        ("R3_JARGON", "伤害:物攻 ×1 | 附加:CD时间：5 回合"),
+        ("R3_JARGON", "伤害:物攻 ×1 | 附加:45 级技能"),
         ("R3_TALK", "伤害:物攻 ×1 | 附加:有机会让敌人晕过去"),
         ("R3_TALK", "伤害:物攻 ×1 | 附加:30% 的概率使敌人眩晕"),
         ("R5_RES_SPACE", "伤害:物攻 ×1 | 附加:不另耗TP"),
@@ -305,6 +378,10 @@ def run_self_test() -> int:
         got_rules = {e[0] for e in check_override("99900", bad_ov)}
         assert expect_rule in got_rules, f"覆写没拦住 {expect_rule}！样本={bad_ov} 实得={got_rules}"
         print(f"  ✓ 覆写写坏 [{expect_rule}] 成功报红：{bad_ov}")
+    note, plan = "效果：命中使目标物防－30%，持续3回合", "目标物防 −10%（2回合）"
+    assert old_numbers("1", "附加:命中使目标物抗－30%，持续 3 回合", note, plan), "旧数没拦住"
+    assert not old_numbers("1", "附加:目标物抗 −10%　2 回合", note, plan), "新数误报"
+    print("  ✓ 旧说明的数漏上面板 [R6_OLD_NUM] 成功报红")
     root = pathlib.Path(__file__).resolve().parents[1]
     none = pathlib.Path("/nonexistent")
     line = "\t".join(["%d", "招", "凡技 · 单体 · 物理", "伤害:物攻 ×1", ""])
@@ -339,7 +416,7 @@ def run_self_test() -> int:
             (dst / "skill_rework.json").write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
             assert table_hash(ids, fake) != base, f"改了 {sid} 指纹没变"
             print(f"  ✓ 改数据表不重导 [{sid}] 成功报红")
-    print(f"SELF-TEST OK：全部 {len(cases) + len(ov_cases) + len(files) + 2} 条坏样本均红，2 条合规样本 0 报。")
+    print(f"SELF-TEST OK：全部 {len(cases) + len(ov_cases) + len(files) + 3} 条坏样本均红，2 条合规样本 0 报。")
     return 0
 
 

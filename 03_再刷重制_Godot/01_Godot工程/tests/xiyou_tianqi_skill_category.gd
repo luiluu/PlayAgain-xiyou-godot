@@ -707,6 +707,8 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 	var bracket_hits := []
 	var copy_name_hits := []
 	var missing_dmg_hits := []
+	var cd_hits := []  # 面板写的冷却和战斗里实际付的对不上
+	var re_cd := RegEx.create_from_string("冷却[: ](\\d+) 回合")
 	var dump_lines := ["ID\t技能名\t标签\t面板行\t完整说明"]
 	var actor_cache := {}
 	var sorted_ids: Array = all_ids.keys()
@@ -749,6 +751,12 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 					bracket_hits.append([sid, rname, lbl + ":" + txt])
 				if lbl == "伤害" and (txt.contains("×") or txt.contains("%") or RegEx.create_from_string("\\d").search(txt) != null):
 					has_dmg_val = true
+		var cd_m := re_cd.search(" | ".join(PackedStringArray(parts)))
+		var cd_shown := int(cd_m.get_string(1)) if cd_m != null else XTianqiSkillCategory.ONCE_COOLDOWN if parts.any(func(x): return str(x).begins_with("消耗:") and str(x).contains("每场一次")) else 0
+		var cd_probe := XBattler.new()
+		cd_probe.pay_cooldown(rec)
+		if cd_probe.cooldown_left(int(sid)) != cd_shown and int(sid) != 10440:  # 哈基米至圣斩的冷却由小猫剑自己记（满层剑心少 1 回合），卡上单独一行
+			cd_hits.append([sid, rname, cd_probe.cooldown_left(int(sid)), cd_shown])
 		var role_k := str(cd.get("category_tag", {}).get("role", ""))
 		var sp_k := XTianqiSkills.spec(int(sid))
 		var has_spec_dmg := (sp_k.get("damage", {}) is Dictionary and not (sp_k.get("damage", {}) as Dictionary).is_empty())
@@ -770,6 +778,7 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 			print("DUMPED ", sorted_ids.size(), " skills to ", dump_path)
 	_check("step4_full_scan_zero_banned", banned_hits.is_empty() and old_title_hits.is_empty() and sorted_ids.size() >= 1300,
 		{"count": sorted_ids.size(), "banned": banned_hits.slice(0, 15), "old_titles": old_title_hits.slice(0, 10)})
+	_check("panel_cooldown_same_as_battle", cd_hits.is_empty(), {"n": cd_hits.size(), "hits": cd_hits.slice(0, 15)})
 	_check("step4_no_truncation_brackets_and_damage_present",
 		ellipsis_hits.is_empty() and bracket_hits.is_empty() and copy_name_hits.is_empty() and missing_dmg_hits.is_empty(),
 		{"ellipsis": ellipsis_hits.slice(0, 10), "brackets": bracket_hits.slice(0, 10), "copy_names": copy_name_hits.slice(0, 10), "missing_dmg": missing_dmg_hits.slice(0, 10)})
