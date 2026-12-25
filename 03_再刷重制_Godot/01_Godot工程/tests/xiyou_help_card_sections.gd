@@ -8,6 +8,7 @@ extends Node
 ##   展开时 Y、确定键被牌收下（不落到列表）；fold 由真切假时展开清掉；expand_wide 关（战斗详情）只往上下长、不加宽（小A核 P2-1、P2-2）；
 ## - 回退：SECTIONS 关时浮动说明卡照旧画（不建详情牌）、技能页右牌照旧一节无标题（行＝help_rows）；皮肤关时不分节。
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
+const GEAR_ORDER := ["base", "gear_own", "gear_kv", "gear_affix", "gear_suit", "flavor", "compare"]
 var results: Array = []
 
 
@@ -78,6 +79,8 @@ func _cover(tag: String, obj: Dictionary, rows: Array) -> bool:
 			if str(sec.get("title", "")) in ["技能等级", "基本信息", "效果", "伤害怎么算"]:
 				return check("keep." + tag, false, {"old_title": sec.title})
 		return true
+	if XTianqiGearCard.on() and XHelpCard.kind_of(obj) in ["weapon", "armor"]:
+		return _gear_face(tag, d, rows)
 	var bag := str(d.subtitle) + "\n" + str(d.desc)
 	for sec in d.sections:
 		for r in sec.get("rows", []):
@@ -102,6 +105,35 @@ func _cover(tag: String, obj: Dictionary, rows: Array) -> bool:
 				if core != "" and not bag.contains(core.strip_edges()):
 					return check("keep." + tag, false, {"row": t, "bag": bag})
 	return true
+
+
+## 启封装备卡（T907）：数照能力重写，不逐行抄旧说明（数对不对由 装备卡核数.py 全库核）。这里核每一节都有内容、没有旧小标题，
+## 成长装备的层数、倍率、本场几层一句不少
+func _gear_face(tag: String, d: Dictionary, rows: Array) -> bool:
+	var bag := ""
+	for sec in d.sections:
+		var n := 0
+		for k in ["cells", "nums", "kv_rows", "rows"]:
+			n += (sec.get(k, []) as Array).size()
+			for r in sec.get(k, []):
+				bag += "\n" + (str(r[0]) + str(r[1]) if r is Array else str(r.get("name", "")) + str(r.get("num", "")) + str(r.get("text", "")))
+		if n == 0 or str(sec.title) != "":
+			return check("keep." + tag, false, {"empty_or_titled": sec})
+	bag = _squash(bag)
+	for r in rows:
+		for ln in str(XHelpCard.plain(str(r[0]))).split("\n", false):
+			var t := ln.strip_edges()
+			if not (t.begins_with("成长：") or t.begins_with("本场成长")) or not (t.contains("心钢") or t.contains("盛名")):
+				continue
+			for part in t.split("；", false):
+				if not part.ends_with("×1") and not bag.contains(_squash(part)):
+					return check("keep." + tag, false, {"row": part, "bag": bag})
+	return true
+
+
+## 比字用：去空格和千分位，全角加号、属性长短名统一
+func _squash(t: String) -> String:
+	return t.replace(" ", "").replace(",", "").replace("＋", "+").replace("物理攻击", "物攻")
 
 
 func _run() -> void:
@@ -143,6 +175,15 @@ func _coverage(s: XState) -> void:
 			if kind == "skill" and _texts(XHelpCard.content(rec, "skill", false, 300.0)) != _texts(rows):
 				bad.append("stable.%d" % id)
 		counts[table] = n
+	# 新卡面关掉时还是旧说明行，一行不许丢
+	XTianqiGearCard.ENABLED = false
+	for table in ["Weapons", "Armors"]:
+		var kind := "weapon" if table == "Weapons" else "armor"
+		for id in range(1, XDB.table(table).size()):
+			var rec := XDB.rec(table, id)
+			if not rec.is_empty() and str(rec.get("name", "")) != "" and not _cover("%s_old.%d" % [kind, id], rec, XHelpCard.content(rec, kind)):
+				bad.append("%s_old.%d" % [kind, id])
+	XTianqiGearCard.ENABLED = true
 	print("cover counts ", counts)
 	check("cover.all_tables", bad.is_empty() and counts.get("Skills", 0) > 1000 and counts.get("Weapons", 0) > 100 and counts.get("Armors", 0) > 100 and counts.get("Items", 0) > 100, [counts, bad.slice(0, 20)])
 	for r in range(0, 5):
@@ -279,10 +320,20 @@ func _shapes(s: XState) -> void:
 		(XHeartsteel._ledger if XHeartsteel.is_gear(o) else XHubris._ledger).append({"item": o, "gain": cases[0][1]})
 		var dg := XHelpCard.skin_card_data(XHelpCard.detail_rows(o, 300.0), o)
 		var now := _sec(dg, "now")
-		check("growth.now_section", not now.is_empty() and str(now.title) == ("本场" if XTianqi.active(s) else "这一场") and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
-		var g_tags: Array = dg.sections.map(func(x): return str(x.tag))
-		var g_head: Array = ["growth", "now"] if XTianqiGear.cap_on() and XTianqiGear.is_growth_artifact(o) and XTianqiGear.effective_params(o).all(func(v): return float(v) == 0.0) else ["base", "growth", "now"]
-		check("growth.order", g_tags.slice(0, g_head.size()) == g_head, g_tags)  # T678：天启篇成长神器白板归零、没有词条时不出八项那一节
+		if not _sec(dg, "gear_kv").is_empty():
+			# T907：成长装备并进固有之后那一段，本场成长排最前、紧跟着是总层数
+			var kvs: Array = _sec(dg, "gear_kv").kv_rows.map(func(r): return str(r.text))
+			var at := kvs.find_custom(func(t): return str(t).begins_with("本场成长"))
+			check("growth.now_section", at >= 0 and at + 1 < kvs.size() and str(kvs[at + 1]).begins_with("成长"), kvs)
+			var g_tags: Array = dg.sections.map(func(x): return str(x.tag))
+			var g_want := g_tags.duplicate()
+			g_want.sort_custom(func(a, b): return GEAR_ORDER.find(a) < GEAR_ORDER.find(b))
+			check("growth.order", g_tags == g_want and g_tags.all(func(t): return GEAR_ORDER.has(t)), g_tags)
+		else:
+			check("growth.now_section", not now.is_empty() and str(now.title) == ("本场" if XTianqi.active(s) else "这一场") and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
+			var g_tags: Array = dg.sections.map(func(x): return str(x.tag))
+			var g_head: Array = ["growth", "now"] if XTianqiGear.cap_on() and XTianqiGear.is_growth_artifact(o) and XTianqiGear.effective_params(o).all(func(v): return float(v) == 0.0) else ["base", "growth", "now"]
+			check("growth.order", g_tags.slice(0, g_head.size()) == g_head, g_tags)  # T678：天启篇成长神器白板归零、没有词条时不出八项那一节
 		XHeartsteel._ledger.clear()
 		XHubris._ledger.clear()
 

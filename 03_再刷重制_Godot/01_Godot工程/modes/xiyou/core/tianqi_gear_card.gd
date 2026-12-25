@@ -843,6 +843,10 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		if mo != null:
 			out.owner = mo.get_string(1)
 			continue
+		# 心钢、盛名的层数和倍率由成长模块结算，不在装备特性里：整行照写，不拿特性去核；倍率正好 1 的不写
+		if _rx("^(?:本场)?成长[：:]").search(t) != null and _rx("心钢|盛名").search(t) != null:
+			out.extra.append({"label": "附加", "text": _clean(_rx("[；;，,]?[^；;，,]*[×xX*]\\s*1$").sub(t, ""))})
+			continue
 		t = _rx("法宝等级上限随楼层提升[，,；;]?").sub(t, "")
 		if not by_skill.is_empty() and t.begins_with("光环"):  # 光环行照技能数据另写
 			continue
