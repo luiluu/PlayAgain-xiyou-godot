@@ -200,7 +200,7 @@ func _test_skeleton_and_learns() -> void:
 			and XTianqiFukong.passive_skill_ids(mm1).size() == 6
 			and XTianqiFukong.skill_bar_count(mm1) <= XTianqiFukong.MAX_SKILL_BAR_SLOTS)
 
-	# 技能卡行数与字数（含 P3-4 血色逆喷射 ≤35 字）
+	# 技能卡行数与字数：面板按「；」拆成一行一条（T893），所以查每条 ≤35 字，不查整行，原文最多 4 行
 	var bad_cards := []
 	for sid in range(XTianqiFukong.FK_WING_SWEEP, XTianqiFukong.MM_KING_APEX + 1):
 		var sk := XDB.rec("Skills", sid)
@@ -208,11 +208,12 @@ func _test_skeleton_and_learns() -> void:
 			bad_cards.append([sid, "missing"])
 			continue
 		var lines := str(sk.get("description", "")).split("\n")
-		if lines.size() > 3:
+		if lines.size() > 4:
 			bad_cards.append([sid, "lines", lines.size()])
 		for ln in lines:
-			if ln.length() > 35:
-				bad_cards.append([sid, "len", ln.length(), ln])
+			for seg in ln.split("；"):
+				if seg.length() > 35:
+					bad_cards.append([sid, "len", seg.length(), seg])
 	check("skill_cards_format_p3_4", bad_cards.is_empty(), bad_cards)
 
 

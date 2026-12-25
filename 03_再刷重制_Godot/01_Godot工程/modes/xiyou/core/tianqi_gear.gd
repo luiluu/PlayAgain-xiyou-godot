@@ -248,6 +248,7 @@ static func drop_pool() -> Array:
 		for e in (enemies if enemies is Array else []):
 			if not e is Dictionary:
 				continue
+			e = XTianqiAbyss.enemy(e)
 			var rows := []
 			for d in e.get("dropItems", []):
 				if int(d.get("kind", 0)) in [2, 3] and float(d.get("denominator", 0)) > 0:
@@ -1302,7 +1303,7 @@ static func _efabao_clean_yep(item: Dictionary, elem: int, pct: int) -> Dictiona
 static func element_fabao_view(item):
 	if not element_fabaos_on() or not (item is Dictionary) or item.is_empty():
 		return item
-	if str(item.get("kind", "armor")) != "armor":
+	if _kind(item) != "armor":  # 同号的技能、物品不是法宝，不能套法宝说明
 		return item
 	var base_id := int(item.get("base", item.get("id", 0)))
 	var sp: Dictionary = _efabao_map().get(base_id, {})
@@ -1429,7 +1430,12 @@ static func _rewrite_elem_amp_note(src_note: String, sp: Dictionary) -> String:
 		if pair is Array and pair.size() >= 3 and str(pair[2]) == "re":  # T549 R1：第三项 re 按正则替换（装备卡面行按锚点换，XTextFix 改过的字逐字对不上）
 			note = RegEx.create_from_string("(?s)" + str(pair[0])).sub(note, str(pair[1]), true)
 		elif pair is Array and pair.size() >= 2:
-			note = note.replace(str(pair[0]), str(pair[1]))
+			var from := str(pair[0])
+			var to := str(pair[1])
+			if not note.contains(from):  # T928：表里抄的是原版文字，读表时 XTextFix 已把「奥数」「最终伤害」这类字改过，旧串对不上就两边同样改一遍再换
+				from = _card_text_fixed(from)
+				to = _card_text_fixed(to)
+			note = note.replace(from, to)
 	note = _elem_amp_tag_re.sub(note, "", true).strip_edges()
 	var add_lines: PackedStringArray = []
 	var amp: Dictionary = sp.get("amp", {})
@@ -1440,6 +1446,12 @@ static func _rewrite_elem_amp_note(src_note: String, sp: Dictionary) -> String:
 	if add_lines.is_empty():
 		return note
 	return (note + "\n" if note != "" else "") + "\n".join(add_lines)
+
+
+## 一段卡面文字照 XTextFix 读表时的改法走一遍
+static func _card_text_fixed(text: String) -> String:
+	var out := XTextFix.fix(text)
+	return XTextFix._fix_tq_note(out) if XTextFix.DICT and XTextFix.tq_on() else out
 
 
 static func _rescaled_elem_amp_yep(item: Dictionary, kind: String, base_id: int, amp: Dictionary) -> Dictionary:
@@ -1645,7 +1657,7 @@ static func _build_xiandao_armor_note(cfg: Dictionary) -> String:
 	var stock := int(cfg.get("shop_stock", 1))
 	var hit_p := int(cfg.get("hit_pct", 30))
 	var cri_p := int(cfg.get("cri_pct", 25))
-	var eff := str(cfg.get("effect_text", "开战触发仙道破虚（保留变身外观）：前3回合最终伤害+20%、爆伤+25%，第4回合起转为常驻最终伤害+8%"))
+	var eff := str(cfg.get("effect_text", "开战触发仙道破虚（保留变身外观）：前 3 回合伤害 +20%、爆伤 +25%，第 4 回合起转为常驻伤害 +8%"))
 	return "\n".join([
 		"<dh:183>",
 		"<req_level:%d>" % req,
@@ -1737,7 +1749,7 @@ static func xiandao_state_rec(id: int, base_table: Array) -> Dictionary:
 	out["autoRemovalTiming"] = 0
 	out["removeAtBattleEnd"] = true
 	var note := _xiandao_re_harm.sub(str(src.get("note", "")), "", true)
-	var sn := str(cfg.get("state_note", "前3回合最终伤害+20%、爆伤+25%；第4回合起转为常驻最终伤害+8%"))
+	var sn := str(cfg.get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%"))
 	if _xiandao_re_statenote.search(note) != null:
 		note = _xiandao_re_statenote.sub(note, "<StateNote>\n%s\n</StateNote>" % sn, true)
 	else:

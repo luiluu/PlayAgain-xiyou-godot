@@ -192,7 +192,7 @@ func sync() -> void:
 	var pos := clampi(int(scene.index), 0, maxi(rows.size() - 1, 0))
 	var key := str(rows)
 	list.empty_center = true
-	list.empty_text = str(scene.skin_empty()) if scene.has_method("skin_empty") else "这里没有东西"
+	list.empty_text = str(scene.skin_empty()) if scene.has_method("skin_empty") else "空无一物"
 	if key != _key:
 		_key = key
 		set_items(rows, pos)
@@ -236,7 +236,7 @@ static func choices_section(labels: Array, cur: int, default_idx := -1) -> Dicti
 	for k in labels.size():
 		var tags := []
 		if k == cur:
-			tags.append("现在")
+			tags.append("当前")
 		if k == default_idx:
 			tags.append("默认")
 		lines.append({"left": str(labels[k]), "right": "·".join(tags),

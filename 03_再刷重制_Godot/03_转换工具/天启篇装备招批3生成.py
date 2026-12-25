@@ -254,14 +254,14 @@ MANUAL_SKILLS: dict[int, dict] = {
         '_note': f'{TAG} 异常免疫光环（纯功能 passiveSTREG，保留）',
     },
     3608: {
-        'name': '套装:奥数璀璨(4)', 'kind': '被动',
+        'name': '套装:奥术璀璨(4)', 'kind': '被动',
         'note_remove': ['SkillPass\\d+'],
         'note_add': '\n<SkillPass0282:10%>\n<SkillPass0288:10%>\n<SkillPass0289:10%>\n<SkillPass8087:10%>',
         'desc': ['效果：「奥术飞弹」「奥术冲击」「奥术弹幕」等技能伤害 +10%'],
         '_note': f'{TAG} 高危套装被动：4 件套专属 SkillPass +500% → +10%',
     },
     3609: {
-        'name': '套装:奥数璀璨(6)', 'kind': '被动',
+        'name': '套装:奥术璀璨(6)', 'kind': '被动',
         'note_remove': ['SkillPass\\d+'],
         'note_add': '\n<SkillPass0282:15%>\n<SkillPass0288:15%>\n<SkillPass0289:15%>\n<SkillPass8087:15%>',
         'desc': ['效果：「奥术飞弹」「奥术冲击」「奥术弹幕」等技能伤害 +15%，普通攻击次数 +1'],

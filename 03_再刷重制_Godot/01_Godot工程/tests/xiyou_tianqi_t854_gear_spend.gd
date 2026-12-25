@@ -372,7 +372,7 @@ func _qiyin(mode: String) -> void:
 	var h := FakeHost.new()
 	h.answers = [0]
 	await XTianqiQiyinEquip.run_forge(h, s)
-	_check("menu_melt_hint", h.said.any(func(t): return str(t).contains("没有能熔的") and str(t).contains("锁定的 2 件")), h.said)
+	_check("menu_melt_hint", h.said.any(func(t): return str(t).contains("无可熔装备") and str(t).contains("锁定的 2 件")), h.said)
 	h = FakeHost.new()
 	h.answers = [1]
 	await XTianqiQiyinEquip.run_forge(h, s)

@@ -259,7 +259,7 @@ func _keyboard() -> void:
 	if skin:
 		# 并进详情牌：列表还在，焦点跳进牌里停在「覆盖它」，左右换到「换一格」
 		var wb := _find("WindowBack") as Button
-		_check("kb_overwrite_prompt", _find("TianqiSlot1") != null and _focus_name() == "TianqiOverwrite" and wb != null and wb.text == "换一格"
+		_check("kb_overwrite_prompt", _find("TianqiSlot1") != null and _focus_name() == "TianqiOverwrite" and wb != null and wb.text == "换槽位"
 			and wb.is_visible_in_tree() and _find("TianqiDifficulty_jiusi") == null, _focus_name())
 		await _key(KEY_RIGHT)
 		_check("kb_overwrite_to_change", _focus_name() == "WindowBack", _focus_name())

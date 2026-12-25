@@ -25,11 +25,11 @@ static func on_event(event: String, logic, ctx: Dictionary) -> void:
 		"state":
 			if ctx.source is XEnemy and _common_state(ctx.b, int(ctx.id)) and _tunyan(logic, ctx.b):
 				ctx.swallow = true
-				ctx.logs.append(_text("器灵吞掉了%s身上的%s。" % [ctx.b.display_name(), XDB.rec("States", int(ctx.id)).get("name", "")]))
+				ctx.logs.append(_text("器灵吞噬%s的「%s」。" % [ctx.b.display_name(), XDB.rec("States", int(ctx.id)).get("name", "")]))
 		"debuff":
 			if ctx.u is XEnemy and _tunyan(logic, ctx.b):
 				ctx.swallow = true
-				ctx.logs.append(_text("器灵吞掉了%s的能力降低。" % ctx.b.display_name()))
+				ctx.logs.append(_text("器灵吞噬%s的能力减益。" % ctx.b.display_name()))
 
 
 static func _text(t: String) -> Dictionary:
@@ -97,7 +97,7 @@ static func _buzhu(logic, a, logs: Array) -> void:
 	res.silent_gain(a, "tp", minf(XTianqiFamineAlien.tp_gain(logic, a, float(n)), maxf(0.0, a.max_tp() - a.tp)))  # 熬夜者照样减
 	logic._finish_lifecycle_operation(res, a)
 	if a.tp > before:
-		logs.append(_text("器灵给%s补了 %d 点 TP。" % [a.display_name(), int(a.tp - before)]))
+		logs.append(_text("器灵为%s回复 %d TP。" % [a.display_name(), int(a.tp - before)]))
 
 
 static func _dangzai(logic, ctx: Dictionary) -> void:

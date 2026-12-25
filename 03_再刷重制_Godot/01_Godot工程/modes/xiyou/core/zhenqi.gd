@@ -189,6 +189,9 @@ static func parse_floor(text: String) -> int:
 
 ## Z.mapFloor：MapInfos 的地图名，其次地图显示名
 static func map_floor(map_id: int) -> int:
+	var fixed := XTianqiEnemyLine.fixed_floor(map_id)  # 启封的固定层表（D509，T928），同 XDungeon.map_floor
+	if fixed > 0:
+		return fixed
 	var info := XDB.rec("MapInfos", map_id)
 	var f := parse_floor(str(info.get("name", "")))
 	# 显示名只在已转换的地图里有（切片外与地图号 0 不读，免得 XDB 报读取失败）

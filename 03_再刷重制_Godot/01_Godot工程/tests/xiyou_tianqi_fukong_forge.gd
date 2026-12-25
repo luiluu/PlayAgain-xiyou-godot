@@ -407,7 +407,7 @@ func _test_nanoha() -> void:
 	check("nanoha_listed", JF.offers(s) == [id] and G.offered(s), JF.offers(s))
 	G.upgrade(s, "red")
 	check("nanoha_still_after", JF.offers(s) == [id] and not G.offered(s) and JF.intercepts(s, JF.MAP, JF.EVENT_ID))
-	check("nanoha_check_same", str(JF.check(s, id).get("error", "")) == "打过 %d 层再来" % int(JF.row(id).floor), JF.check(s, id))
+	check("nanoha_check_same", str(JF.check(s, id).get("error", "")) == "击破第 %d 层后开启" % int(JF.row(id).floor), JF.check(s, id))
 
 
 func _test_hidden() -> void:

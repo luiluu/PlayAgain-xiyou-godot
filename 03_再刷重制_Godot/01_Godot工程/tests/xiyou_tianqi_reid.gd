@@ -167,16 +167,21 @@ func _cards() -> void:
 		var sk := XDB.rec("Skills", id)
 		var lines := []
 		for sec in XHelpCard.skin_card_data(XHelpCard.content(sk, "skill"), sk).sections:
-			if str(sec.tag) == "effect":
-				lines = sec.rows.map(func(r): return str(r.text))
+			for kv in sec.get("kv_rows", []):  # T893 新面板：六道在「附加」里各占一行（名目只写在第一行），长的一道会拆成两行
+				lines.append(str(kv.get("text", "")))
 		var at := mini(i, 5)
-		var ok := lines.size() == 7 and not str(lines[6]).begins_with("▶") and str(lines[6]).contains("轮转")
-		for k in mini(lines.size(), 6):
-			ok = ok and str(lines[k]).begins_with(("▶ " if k == at else "") + names[k])
+		var pos := []  # 六道各在第几行；要都在、从人到天排、只有当前那道带「▶」
+		for k in 6:
+			pos.append(lines.find_custom(func(l): return str(l).begins_with(("▶ " if k == at else "") + names[k]) and str(l).contains("：")))
+		var turn := lines.find_custom(func(l): return str(l).contains("轮转"))
+		var ok: bool = pos[0] >= 0 and turn > pos[5] and lines.filter(func(l): return str(l).begins_with("▶")).size() == 1
+		for k in range(1, 6):
+			ok = ok and pos[k] > pos[k - 1]
 		check("card_order_%d" % id, ok, lines)
 		if ok:
 			var dmg: Dictionary = XTianqiSkills.spec(id).damage
-			check("card_coef_%d" % id, str(lines[at]).contains("物理攻击 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or str(lines[at]).contains("其余每段 ×%d" % int(dmg.sub_coef))), [lines[at], dmg])
+			var mine := "，".join(lines.slice(pos[at], pos[at + 1] if at < 5 else turn))  # 当前这道占的那几行
+			check("card_coef_%d" % id, mine.contains("物攻 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or mine.contains("其余每段 ×%d" % int(dmg.sub_coef))), [mine, dmg])
 	check("coefs", range(11701, 11708).map(func(i): return [int(XTianqiSkills.spec(i).damage.coef), int(XTianqiSkills.spec(i).damage.get("sub_coef", 0))]) == [[2, 0], [1, 0], [2, 0], [2, 0], [2, 1], [4, 0], [4, 2]])
 
 

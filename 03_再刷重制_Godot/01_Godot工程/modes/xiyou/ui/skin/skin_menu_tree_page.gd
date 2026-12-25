@@ -229,7 +229,7 @@ static func info_card(lines: Array, result := false) -> Dictionary:
 	if lines.size() > 1:
 		d.sections = [{"title": "说明", "rows": lines.slice(1).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2})}]
 	if result:
-		d.buttons = [{"text": "知道了", "primary": true}]
+		d.buttons = [{"text": "确定", "primary": true}]
 	return d
 
 

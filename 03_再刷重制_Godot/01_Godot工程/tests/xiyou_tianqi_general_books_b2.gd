@@ -40,7 +40,7 @@ func _run() -> void:
 		var sp := XTianqiGeneralBooks.spec(case[0])
 		var sk := XDB.rec("Skills", case[0])
 		_check(case[1], sp.template == case[1] and int(sp.damage.coef) == case[2]
-			and int(str(sk.meta["MP Cost"]).strip_edges().trim_suffix("%")) == case[3] and int(sk.yepEffects) == 1)
+			and int(str(sk.meta["MP Cost"]).strip_edges().trim_suffix("%")) == case[3] and int(sk.yepEffects) - XTianqiSkills.gear_if_off(actor, sk) == 1)  # T928：282 穿对装备才多几段
 	_check("B3_old_cast_removed", XDB.rec("Skills", 282).effects.is_empty())
 	_check("active_tooltip_matches_cast", str(XDB.rec("Skills", 282).note).contains("冷却时间:3 回合")
 		and not str(XDB.rec("Skills", 450).note).contains("效果:五段攻击"))

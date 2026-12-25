@@ -59,7 +59,7 @@ const STUCK_POS := {174: [Vector2i(13, 20), Vector2i(16, 14)], 184: [Vector2i(13
 ## 同一套出现率与保底、按层合账、按难度给点、不强制弹出。补在哪：53 照 37 的次序放在 CE1438 之后（「前往未知存在」选完之后，
 ## 选了去未知存在就换图、不领点，同 37）；107、110、113 放在首领战之后（这三张没有去未知存在的选项，也不调 CE1438）。
 ## 175（25 层）十个首领事件打完当场就要选「前往未知存在／否」，两头都换图，人留不下，所以补在战斗之后、选项之前，商人出现时
-## 照原版当场打开（关掉再选去向）；只补商人这一条，CE1439 别的奖励（肝帝积分券等）不补。只管西游档，天启篇不执行。
+## 照原版当场打开（关掉再选去向）；只补商人这一条，CE1439 别的奖励（肝帝积分券等）不补。启封五张都跑整份 CE1439（T928，extra_reward）。
 ## false＝不补（原版：这五张图商人从不出现）。
 static var EXTRA_ROUTES := true
 const EXTRA_JS := "CodexAbyssMerchant.completeExtra(this);"
@@ -134,7 +134,29 @@ static func config() -> Dictionary:
 
 
 static func route(map_id: int) -> Dictionary:
-	return config().get("routes", {}).get(str(map_id), {})
+	return XTianqiAbyss.route(map_id, config().get("routes", {}).get(str(map_id), {}))
+
+
+## T928：启封执行补的那条时跑整份 CE1439（肝帝积分券、首领熟练度、残片，末条就是领深渊点和商人），同别的深渊图。
+## 175 打完当场问去向、人留不下，所以商人在问去向之前当场打开（opens_at_once）。西游档照旧只补商人这一条
+const REWARD_EVENT := 1439
+
+
+static func extra_reward(s: XState, js: String) -> bool:
+	return EXTRA_ROUTES and (js == EXTRA_JS or js == EXTRA_JS_OPEN) and XTianqi.active(s)
+
+
+## T928（启封）：打赢后选「前往未知存在」，原版在 CE1439 之前就换了图，刚打完这张的深渊点丢了。换图前只把点领了
+## （人要走，不掷商人、不动保底）；未知存在那份打赢后照领。已领过、没打赢、不是从深渊去未知存在的都不动
+static func before_transfer(interp, to: int) -> void:
+	var s := XState.current
+	if XTianqi.active(s) and is_unknown(to) and not is_unknown(int(s.map_id)):
+		await complete(s, interp, false, true)
+
+
+## 商人出现时要不要当场打开（启封 175）
+static func opens_at_once(s: XState) -> bool:
+	return EXTRA_ROUTES and int(s.map_id) == 175 and XTianqi.active(s)
 
 
 static func ledger(s: XState) -> Dictionary:
@@ -278,7 +300,8 @@ static func ledger_key(key: String) -> String:
 
 
 ## M.complete(interpreter)：领到点数返回 true；出现时提示（NO_FORCE_OPEN 关着时提示后直接打开商人，interp 为 null 时不开）
-static func complete(s: XState, interp = null, force_open := false) -> bool:
+## points_only（T928，启封选了去未知存在）：只领点，不掷商人、不动保底
+static func complete(s: XState, interp = null, force_open := false, points_only := false) -> bool:
 	var cur = run(s)
 	var r := route(int(s.map_id))
 	if cur == null or r.is_empty() or bool(cur.claimed) or battle.is_empty() or not bool(battle.won) or not bool(battle.eligible) \
@@ -293,14 +316,18 @@ static func complete(s: XState, interp = null, force_open := false) -> bool:
 	var gain := reward_of(who)
 	l.balances[who.key] = int(l.balances.get(who.key, 0)) + gain
 	var misses := int(l.misses.get(who.key, 0))
-	cur.appeared = misses >= int(c.pity) - 1 or MVEventCore.random_float(s) < float(c.encounterRate)
-	l.misses[who.key] = 0 if cur.appeared else misses + 1
+	cur.appeared = not points_only and (misses >= int(c.pity) - 1 or MVEventCore.random_float(s) < float(c.encounterRate))
+	if not points_only:
+		l.misses[who.key] = 0 if cur.appeared else misses + 1
 	# 按层合账时带上这一份现有的点数（Kyo 11-19 清单 3；玩家可见文字，待小A 审）
 	var total := ("（本层共 %d 点）" % int(l.balances[who.key])) if LAYER_LEDGER else ""
 	# T621：不强制弹出时提示玩家自己去找（玩家可见文字，待小A 审）
 	var walk := NO_FORCE_OPEN and not force_open
 	var met := (str(who.kind) + ("出现了，走过去和他对话就能交易。" if walk else "出现了。")) if cur.appeared else ""
 	var text := "获得%s＋%d%s。" % [points_name(str(who.key)), gain, total] + met
+	if XTianqi.active(s):  # T928：启封照文字审定稿，西游档留原文
+		met = (str(who.kind) + ("已现身，前往对话即可交易。" if walk else "已现身。")) if cur.appeared else ""
+		text = "获得%s +%d%s。" % [points_name(str(who.key)), gain, total] + met
 	if interp != null:
 		if interp.host.has_method("refresh_events"):
 			interp.host.refresh_events()
@@ -363,7 +390,7 @@ static func draw(s: XState, tier, g := "") -> Variant:
 	if not has_merchant(s) or not cur.has("identity"):
 		return "当前没有可交易的商人。"
 	if not (tier is int) or tier < 0 or tier > 2:
-		return "抽奖档位无效。"
+		return "层级无效。" if XTianqi.active(s) else "抽奖档位无效。"
 	var c := config()
 	var key := str(cur.identity.key)
 	var cost := int(c.costs[tier])

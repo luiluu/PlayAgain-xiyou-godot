@@ -204,7 +204,7 @@
   },
   {
    "key": "zhenhaichu", "name": "镇海杵", "wtype": 3, "direction": 6, "base_id": 738, "element": 1,
-   "desc": "最大生命 +10%\n全队承受群体掉血或机制扣血后，为全体队友施加自身 5% 最大生命护盾（每 2 回合限 1 次）",
+   "desc": "最大生命 +10%\n全队承受群体损血或机制扣血后，为全体队友施加自身 5% 最大生命护盾（每 2 回合限 1 次）",
    "effects": [
     {"code": "stat_rate", "param": 0, "value": 10},
     {"code": "party_loss_shield", "hp_pct": 5, "cooldown": 2}
