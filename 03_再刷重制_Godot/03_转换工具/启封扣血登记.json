@@ -763,6 +763,11 @@
    "n": 1,
    "why": "破伤风射线：伤口里攒的是炮火已经减过抗性的那两成，不再减一次"
   },
+  "core/tianqi_weak_b3a.gd::rise": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "杰诺撑过昏迷回 30% 生命，只加不减"
+  },
   "core/tianqi_weak_stock.gd::_overflow": {
    "kind": "不是伤害",
    "n": 1,

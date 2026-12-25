@@ -202,7 +202,7 @@ class Zhang extends Base:
 			for e in XTianqiWeakB5A._struck(logic, f):
 				XTianqiWeakAffix.mark_guide(logic, e, a, "w15")
 				n += 1
-			return [XTianqiWeakB3A._say("一夫当关：%d 名敌人本回合只盯着%s" % [n, XTianqiWeakB3A._name(a)])] if n > 0 else []
+			return [XTianqiWeakB3A._say("一夫当关：%d 名敌人本回合皆锁定 %s" % [n, XTianqiWeakB3A._name(a)])] if n > 0 else []
 		if not bool(f.get("b3a_single", false)) or not XTianqiWeakB3A._struck_by_foe(f, a) or not XTianqiWeakAffix.guiders_of(logic, f.user).has(a):
 			return []
 		var give := XTianqiWeakB3A._n("w15", "tp")
