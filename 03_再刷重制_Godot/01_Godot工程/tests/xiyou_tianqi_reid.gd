@@ -1,9 +1,21 @@
 extends Node
 ## T915 轮回者·里德（183）专项：名单与隐藏、习得、六道每道效果、轮回、定／转、不吃普攻加成、类别、转世、四小强、
 ## 初心、进阶与必中、六道木剑联动、神环状态接口与事件、智能选招、起手道存读档、收场清空、西游档不受影响。
+## 返修（小A 复核）：助力位换上场、被队友救起、再次释放与各种收尾里倒下，都走真的换人／放技能／行动流程。
 
 var passed := 0
 var total := 0
+
+
+## 定死的随机流：按用途给数，数组就一次取一个（取完用默认）
+class FixStream extends XRandomStream:
+	var floats := {}
+	func next_float(reason: String, _event_key := "") -> float:
+		draws += 1
+		var v = floats.get(reason, 0.5)
+		if v is Array:
+			return float(v.pop_front()) if not v.is_empty() else 0.99
+		return float(v)
 
 
 func _ready() -> void:
@@ -31,6 +43,11 @@ func _run() -> void:
 	_hold_turn()
 	_not_attack()
 	_rebirth()
+	_swap_in()
+	_ally_revive()
+	_recast_end()
+	_late_end()
+	_brief()
 	_four()
 	_novice_sure()
 	_wheel_api()
@@ -110,6 +127,7 @@ func _roster() -> void:
 	check("locked_pool", not XTianqi.pool("lianyu").get(XTier.SUPER, []).has(183))
 	s.add_actor(183)
 	check("locked_no_join", not s.party.has(183), s.party)
+	check("locked_no_sword", XDB.rec("Armors", 8002).is_empty(), XDB.rec("Armors", 8002).get("name"))
 
 
 func _opened_roster() -> void:
@@ -363,6 +381,173 @@ func _rebirth() -> void:
 	check("end_turn_rebirth", bool(XTianqiReid.data(a).reborn) and a.is_alive() and not l.is_lost(), [a.hp, a.state_ids])
 
 
+## 证道档，里德坐助力位（出战栏第 5 格，不在场）开战
+func _bench_logic() -> XBattleLogic:
+	var s := XTianqi.start_new_game(3, "zhengdao", [8, 9, 10])
+	XTianqi.take_pending()
+	XState.current = s
+	s.party.clear()
+	s.battle_slots.clear()
+	for id in [8, 9, 10, 13, 183]:
+		XTianqi._joining = true
+		s.add_actor(id)
+		XTianqi._joining = false
+		var a := s.actor(id)
+		if int(a.level) < 60:
+			a.change_level(60)
+		a.recover_all()
+	var l := XBattleLogic.new()
+	l.elite_roll = 100.0
+	l.setup(2, s)
+	for e in l.enemies:
+		e.add_param(0, 9999999.0)
+		e.param_refresh()
+		e.hp = e.mhp
+	return l
+
+
+func _icons(a: XActor) -> Array:
+	return range(11701, 11711).filter(func(i): return a.state_ids.has(i))
+
+
+## P1-1：从助力位换上场，轮盘、木剑的 1 层、定／转、转世都正常；每人每场只建一次，换下再换上接着用
+func _swap_in() -> void:
+	var l := _bench_logic()
+	var a: XActor = l.state.actor(183)
+	check("bench_setup", l.state.helper() == a and not l.actors.has(a) and XTianqiReid.wears_sword(a) and _icons(a).is_empty(), l.state.battle_slots)
+	var out: XActor = l.actors[3]
+	check("bench_swap", l.tianqi_swap(out) == a and l.actors.has(a))
+	check("bench_layer", XTianqiReid.layers(a) == 1 and _icons(a) == [11701, 11707], [XTianqiReid.wheel(a), _icons(a)])
+	var logs := _hit(l, a)
+	check("bench_human", _types(logs, "reid_dao").size() == 1 and int(_types(logs, "reid_dao")[0].dao) == 0 and XTianqiReid.current_id(a) == 11702 and _icons(a) == [11702, 11707], [XTianqiReid.wheel(a), _icons(a)])
+	var turn := XDB.rec("Skills", 11709)
+	l.act(a, turn, a)
+	a.cooldowns.clear()
+	check("bench_turn_once", XTianqiReid.current_id(a) == 11703 and not l.can_use(a, turn) and l.can_use(a, XDB.rec("Skills", 11708)))
+	# 换下：图标收起；换回来：还是饿鬼道、还是 1 层，不再给一次
+	check("bench_out", l.tianqi_swap(a) == out and not l.actors.has(a) and _icons(a).is_empty(), _icons(a))
+	check("bench_back", l.tianqi_swap(out) == a and XTianqiReid.current_id(a) == 11703 and XTianqiReid.layers(a) == 1 and int(XTianqiReid.data(a).steps) == 2 and _icons(a) == [11703, 11707], [XTianqiReid.wheel(a), _icons(a)])
+	a.cooldowns.clear()
+	check("bench_back_turn_still_once", not l.can_use(a, turn))
+	# 倒下转世用掉 1 层；换下再上也不会又给一层、又能转世
+	_kill(l, a)
+	check("bench_rebirth", a.is_alive() and bool(XTianqiReid.data(a).reborn) and XTianqiReid.layers(a) == 0 and _icons(a) == [11701], [a.hp, XTianqiReid.wheel(a), _icons(a)])
+	l.tianqi_swap(a)
+	l.tianqi_swap(out)
+	check("bench_no_regive", l.actors.has(a) and XTianqiReid.layers(a) == 0 and bool(XTianqiReid.data(a).reborn), XTianqiReid.wheel(a))
+	l.end_battle(0)
+	check("bench_clean", XTianqiReid._d.is_empty() and _icons(a).is_empty(), _icons(a))
+
+
+## 让敌人用普通一击真打倒（最多打 40 下）
+func _kill(l: XBattleLogic, a: XActor) -> void:
+	var d := XTianqiReid.data(a)
+	var had := bool(d.reborn)
+	for i in 40:
+		if a.is_dead() or bool(d.reborn) != had:
+			return
+		a.hp = 1.0
+		l.act(l.enemies[0], XDB.rec("Skills", 1), a)
+
+
+## P2-1：0 层倒下、转世用过后第二次倒下，被队友放复活技救起，当前道图标都在
+func _ally_revive() -> void:
+	var l := _logic([183, 13])
+	var a := _reid(l)
+	var ally: XActor = l.actors[1]
+	ally.learn_skill(499)
+	_put(a, 3, 0)
+	_kill(l, a)
+	check("revive_down", a.is_dead() and int(XTianqiReid.data(a).pos) == 0 and _icons(a).is_empty(), _icons(a))
+	l.act(ally, XDB.rec("Skills", 499), a)
+	check("revive_icon", a.is_alive() and _icons(a) == [11701], [a.hp, _icons(a)])
+	_put(a, 4, 1)
+	_kill(l, a)
+	check("revive_reborn", a.is_alive() and bool(XTianqiReid.data(a).reborn))
+	_put(a, 2, 2)
+	_kill(l, a)
+	check("revive_second_down", a.is_dead() and XTianqiReid.layers(a) == 0)
+	ally.cooldowns.clear()
+	l.act(ally, XDB.rec("Skills", 499), a)
+	check("revive_second_icon", a.is_alive() and _icons(a) == [11701] and XTianqiReid.layers(a) == 0, [a.hp, _icons(a)])
+
+
+## 身上带「再释放」词条、随机数定死的一场。counter＝每次判反击依次取的数（敌人带天马典：反击 25%）
+func _recast_logic(ids: Array, counter: Array) -> XBattleLogic:
+	var l := _logic(ids)
+	var a := _reid(l)
+	a.keep_unequippable = true
+	a.equips[1] = {"kind": "armor", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3, "tianqi_affixes": [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}]}
+	a.param_mark_dirty()
+	a.param_refresh()
+	a.recover_all()
+	l.setup(2, l.state)
+	for e in l.enemies:
+		e.add_param(0, 9999999.0)
+		e.param_refresh()
+		e.hp = e.mhp
+		if not counter.is_empty():
+			l._state_add(e, 739)
+	var fs := FixStream.new()
+	fs.domain = "rule"
+	fs.floats = {"tianqi_affix_recast": 0.0, "counter": counter, "hit": 0.0, "evade": 0.99, "reflection": 0.99}
+	l.random.rule = fs
+	return l
+
+
+## P2-2：再次释放也吸血；再次释放时被反击打死，当场转世、不判负；没有层数才判负
+func _recast_end() -> void:
+	var l := _recast_logic([183, 13], [])
+	var a := _reid(l)
+	_put(a, 2)
+	a.hp = 1.0
+	var logs := _hit(l, a)
+	var acts := _types(logs, "action").filter(func(x): return x.get("recast", false))
+	var dealt := 0.0
+	for e in l.enemies:
+		dealt += e.mhp - e.hp
+	check("recast_drain", acts.size() == 1 and _types(logs, "hit").size() == 2 and near(a.hp - 1.0, dealt * 0.3, 0.001), [acts.size(), a.hp, dealt * 0.3])
+	check("recast_one_step", XTianqiReid.current_id(a) == 11704 and int(XTianqiReid.data(a).steps) == 1, XTianqiReid.wheel(a))
+	for n in [1, 0]:
+		l = _recast_logic([183], [0.99, 0.0])
+		a = _reid(l)
+		_put(a, 0, n)  # 人道只打一下：首放取 0.99 不被反击，再放取 0 被反击
+		a.hp = 1.0
+		logs = _hit(l, a)
+		var order := logs.map(func(x): return "recast" if x.get("recast", false) else str(x.get("type", "")))
+		check("recast_countered_%d" % n, order.has("recast") and order.find("counter") > order.find("recast"), order)
+		if n == 1:
+			check("recast_rebirth", a.is_alive() and bool(XTianqiReid.data(a).reborn) and near(a.hp, floorf(a.mhp * 0.3)) and XTianqiReid.layers(a) == 0 and not l.is_lost(), [a.hp, XTianqiReid.wheel(a)])
+		else:
+			check("recast_lost", a.is_dead() and l.is_lost(), a.hp)
+
+
+## P2-2：整次行动最后才倒下（终焉烟火师：敌人行动收尾火花满，全体轰炸），也当场转世；全队只剩里德时不先判负
+func _late_end() -> void:
+	for n in [1, 0]:
+		var l := _logic([183])
+		var a := _reid(l)
+		l.state.flags.tianqi["line"] = "war"
+		XTianqiLine.progress("war", l.state)["stage"] = XTianqiLine.stage_done("war")
+		var foe: XBattler = l.enemies[0]
+		XTianqiLine.alien_apply("war", l, l.state, [{"enemy": foe, "tier": "zhongyan", "kind": "pyro"}])
+		XTianqiWarAlien.fight(l).sparks = XTianqiWarAlien.spark_full(l) - 1
+		_put(a, 3, n)
+		a.hp = 1.0
+		var logs := l.act(foe, XDB.rec("Skills", 2), foe)  # 防御：这一下不打人，倒下只可能是收尾的轰炸
+		check("late_bombed_%d" % n, _types(logs, "collapse").any(func(x): return is_same(x.get("target"), a)), logs.map(func(x): return x.get("type")))
+		if n == 1:
+			check("late_rebirth", a.is_alive() and bool(XTianqiReid.data(a).reborn) and near(a.hp, floorf(a.mhp * 0.3)) and not l.is_lost(), [a.hp, XTianqiReid.wheel(a)])
+		else:
+			check("late_lost", a.is_dead() and l.is_lost(), a.hp)
+
+
+## P2-3：战技列表底下那行简介
+func _brief() -> void:
+	check("brief_hold", XSkinBattle.desc_text(XDB.rec("Skills", 11708)).contains("不占行动，下次英勇打击留在当前之道"), XSkinBattle.desc_text(XDB.rec("Skills", 11708)))
+	check("brief_turn", XSkinBattle.desc_text(XDB.rec("Skills", 11709)).contains("不占行动，轮盘推进 1 格并计入轮回"), XSkinBattle.desc_text(XDB.rec("Skills", 11709)))
+
+
 func _four() -> void:
 	var l := _logic([183, 8, 9, 11])
 	var a := _reid(l)
@@ -596,6 +781,10 @@ func _resolve_page() -> void:
 		var sk := page.current()
 		var marked := (XTianqiSkills.spec(int(sk.id)).desc as Array).filter(func(x): return str(x).begins_with("▶"))
 		check("page_mark_" + tag, str(sk.name) == "英勇打击·畜生道" and marked.size() == 1 and str(marked[0]).begins_with("▶ 畜生道"), [sk.name, marked])
+		if on:   # P3-2：道名那一行行尾不写「战斗专用」；定、转和别人的战斗招照旧写
+			var r1: Dictionary = page.skin._row(a, sk)
+			var r2: Dictionary = page.skin._row(a, XDB.rec("Skills", 11708))
+			check("page_row_name", str(r1.text) == "英勇打击·畜生道" and str(r1.get("reason", "")) == "" and str(r2.get("reason", "")) == "战斗专用", [r1, r2])
 		# 连点五下转回人道
 		page.type_index = at[0]
 		page.index = at[1]

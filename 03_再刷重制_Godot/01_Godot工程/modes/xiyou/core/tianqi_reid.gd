@@ -336,6 +336,7 @@ static func on_swap(logic, out, h) -> void:
 				logic._state_remove(out, id)
 	if own(h) and _logic != null and is_same(_logic.get_ref(), logic):
 		_first_enter(logic, h)
+		h.runtime_result = XResourceContext.empty_result()  # 换下时收图标留的「刚解除」没人清，不清的话同一个图标加不回来
 		_sync(logic, h)
 
 
@@ -528,7 +529,7 @@ static func pending(logic) -> bool:
 	return logic.actors.any(func(a): return own(a) and _d.has(a) and _can_rebirth(a))
 
 
-## 主招收尾、再次释放之后、整次行动最后（破印、反伤等都跑完）、回合末各问一次：
+## 主招收尾、整次行动最后（再次释放、破印、反伤等都跑完）、回合末各问一次：
 ## 先收再次释放攒下的吸血，再给倒下过的结算转世，或清层回人道
 static func flush(logic) -> Array:
 	var logs := []
