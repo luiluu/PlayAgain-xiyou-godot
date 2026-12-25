@@ -1864,6 +1864,9 @@ static func ids(tier: String, force := false) -> Array:
 				out.append(int(id))
 	if XGojo.ENABLED and not out.has(XGojo.ACTOR) and tier_of(XGojo.ACTOR, true) == tier:
 		out.append(XGojo.ACTOR)  # 五条悟：XTier 在当前不是天启篇存档时不列他（开新局抽阵容时）
+	for id in XTianqiPlaceholders.ids():  # T922：芙空、咩咩子在名单里（_tier），正式开放了才列；本机自选放开的不算
+		if str(_tier.get(id, "")) == tier and XTianqiPlaceholders.formally_unlocked(id) and tier_of(id, true) == tier:
+			out.append(id)
 	if tier == XTier.SUPER and not XTianqiReid.pool_locked():
 		out.append(XTianqiReid.ACTOR)  # T915：开放了才进超强者名单
 	out.sort()

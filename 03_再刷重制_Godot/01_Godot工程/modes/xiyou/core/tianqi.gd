@@ -334,6 +334,8 @@ static func _disabled(id: int) -> bool:
 		return true  # T708：利姆露天启篇双保险隔离（开新局抽阵容时 XState.current 尚未切入天启篇）
 	if id == XTianqiReid.ACTOR:
 		return XTianqiReid.pool_locked()  # T915：同五条悟，开新局时只看开放了没有
+	if XTianqiFukong.owns_actor(id):
+		return not XTianqiPlaceholders.formally_unlocked(id)  # T922：芙空、咩咩子同上
 	return XGojo.locked(id) if id == XGojo.ACTOR else XImportedBalance.is_disabled_actor(id)
 
 

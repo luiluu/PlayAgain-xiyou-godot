@@ -23,7 +23,7 @@ const DEFAULTS := {"MapXy": false, "codexSmartAI": true, "alwaysDash": true, "co
 	"codexNotices": {"race": true, "chest": true, "zhenqi": true, "points": true, "drop": true, "learn": true, "dungeon": true, "share": true},
 	"codexSkillLevelNotice": true, "cq": false, "codexPowerEnabled": true, "codexBossStatusPanel": true,
 	"codexEquipmentSort": {"sort": "quality", "term": ""}, "SAchievementS": {}, "ChangeClothesLite": [], "DesignationN": {},
-	"codexWeakFiveClearV2": false, "codexWhisperSeen": [], "codexTianqiBadges": [], "codexTianqiAliens": [], "codexTianqiQiyinParts": [], "codexTianqiArtifacts": [], "codexTianqiGojo": false,
+	"codexWeakFiveClearV2": false, "codexWhisperSeen": [], "codexTianqiBadges": [], "codexTianqiAliens": [], "codexTianqiQiyinParts": [], "codexTianqiArtifacts": [], "codexTianqiGojo": false, "codexTianqiUnlocks": [],
 	"codexScreenFx": true,  # 重制新增「画面特效」（大厅初步异化的光尘与小字，XLobbyCorruption）
 	"codexScreenSmooth": false,  # 重制新增「画面平滑」（XScreenScale）；没亲手选过时按 XScreenScale.default_on()（默认都关，ensure_loaded）
 	"codexBattleAutoDefault": false,  # 重制新增「进战斗默认自动」
@@ -133,6 +133,10 @@ static func ensure_loaded() -> void:
 					_values[key] = Array(saved).map(func(v): return str(v)) if saved is Array else []
 				elif key == "codexTianqiBadges":
 					# 天启篇骑士徽记（重制新加，XTianqiRewards）：数组才认，每项转字符串（线键）
+					var saved = data.get(key)
+					_values[key] = Array(saved).map(func(v): return str(v)) if saved is Array else []
+				elif key == "codexTianqiUnlocks":
+					# 天启篇角色解锁（T922，XTianqiUnlock）：数组才认，每项转字符串（角色 key）
 					var saved = data.get(key)
 					_values[key] = Array(saved).map(func(v): return str(v)) if saved is Array else []
 				elif key == "codexWeakFiveClearV2":
@@ -433,6 +437,19 @@ static func tianqi_badge_mark(line: String) -> bool:
 	_values.codexTianqiBadges.append(line)
 	_write()
 	return true
+
+
+## 天启篇角色解锁（XTianqiUnlock）：解锁过的角色 key，记在配置 codexTianqiUnlocks（跨存档）
+static func tianqi_unlocked(key: String) -> bool:
+	ensure_loaded()
+	return (_values.codexTianqiUnlocks as Array).has(key)
+
+
+static func tianqi_unlock_mark(key: String) -> void:
+	ensure_loaded()
+	if not (_values.codexTianqiUnlocks as Array).has(key):
+		_values.codexTianqiUnlocks.append(key)
+		_write()
 
 
 ## 天启篇七印外观（XTianqiQiyinLook）：揭到过的套装件「印:部位」，记在配置 codexTianqiQiyinParts（跨存档，只带外观）

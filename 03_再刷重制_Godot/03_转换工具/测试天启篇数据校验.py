@@ -2928,5 +2928,44 @@ class T913BlindfoldRules(unittest.TestCase):
             self.assertIsNone(chk.jinran_code_armor(8001))
 
 
+class T922Unlock(unittest.TestCase):
+    """T922：超强者名单按六维表核；rewards.unlocks 两人的解锁规则。"""
+
+    def setUp(self):
+        self.rw, self.six, self.rew = (chk._load_opt(n) for n in ('skill_rework.json', 'six_dim.json', 'rewards.json'))
+
+    def test_real_ok(self):
+        self.assertEqual(chk.super_roster_rules(self.rw, self.six), [])
+        self.assertEqual(chk.rewards_rules(self.rew), [])
+        self.assertTrue({181, 182} <= set(self.rw['tiers']['超强者']))
+        self.assertNotIn(183, self.rw['tiers']['超强者'])
+
+    def test_roster_bad(self):
+        names = self.rw['tiers']['超强者']
+        for change, word in ((lambda: names.remove(181), '缺 [181]'), (lambda: names.append(183), '多出 [183]'),
+                             (lambda: names.append(1), '多出 [1]'), (lambda: names.append(180), '重复')):
+            keep = list(names)
+            change()
+            self.assertTrue(any(word in b for b in chk.super_roster_rules(self.rw, self.six)), word)
+            names[:] = keep
+        self.assertTrue(chk.super_roster_rules(self.rw, {}))
+
+    def test_base_line_placeholder_rows(self):
+        base = chk._load_opt('base_line.json')
+        self.assertFalse([b for b in chk.base_line_rules(base, self.rw) if '填三格' in b])
+        base['placeholders']['181']['role'] = '待定'
+        del base['placeholders']['182']
+        self.assertEqual(len([b for b in chk.base_line_rules(base, self.rw) if '填三格' in b]), 2)
+
+    def test_unlock_bad(self):
+        for change in (lambda u: u.pop('miemiezi'), lambda u: u.update(knight_war={'difficulties': ['lianyu', 'zhengdao']}),
+                       lambda u: u['fukong'].update(max_rounds=0), lambda u: u['fukong'].update(max_rounds=2.5), lambda u: u['fukong'].pop('max_rounds'),
+                       lambda u: u['fukong'].update(difficulties=['jiusi']), lambda u: u['fukong'].update(rounds=3),
+                       lambda u: u['miemiezi'].pop('needs'), lambda u: u['miemiezi'].pop('with'), lambda u: u['miemiezi'].update(needs='miemiezi')):
+            t = chk._load_opt('rewards.json')
+            change(t['unlocks'])
+            self.assertTrue(chk.rewards_rules(t))
+
+
 if __name__ == '__main__':
     unittest.main()

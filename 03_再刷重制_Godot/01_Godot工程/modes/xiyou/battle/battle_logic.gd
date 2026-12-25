@@ -278,6 +278,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XDemonCrown.begin(state, int(troop_id), func(): return _rule().next_float("demon_crown.roll"), self)  # 魔冠 startBattle 包装（main.js 第 151 行，最外层、原 startBattle 之前）：收编、记穿着的人、掉落战斗开战掷点
 	XToji.start_battle(self)  # 甚尔 startBattle 包装（原 startBattle 之前）：设第一形态（随后开战清 removeAtBattleEnd 状态）
 	XSukuna.start_battle(self)  # 宿傩 startBattle 包装（之前）：清战斗数据、同步技能
+	XTianqiUnlock.start_battle(self, everyone)  # 启封角色解锁（T922）：记出战名单（五条悟最强之名也看它）
 	XGojo.start_battle(self)  # 天启篇五条悟：清苍印赫印、领域
 	XRimuru.start_battle(self)  # 西游档利姆露：清捕食出手快照（T708）
 	XTianqiReid.start_battle(self)  # 天启篇轮回者·里德（T915）：轮盘、轮回层数
@@ -1478,6 +1479,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	XTianqiSkills.prep_leave(self, out)  # T644（小A 核 P2-4）：离场清准备状态与记号，换回来要重新准备
 	_swap_logs.append_array(XGojo.leave(self, out))  # T086-a：五条悟离场（发作、手动都算），无量空处当场消散
 	XTianqiWeakClear.note_actor(h, state)  # 天启篇全弱者通关资格：换上场的记下（没行动就倒下也算）
+	XTianqiUnlock.note_fielded(h)  # 启封角色解锁（T922）：换上来的也算上场
 	actors[actors.find(out)] = h
 	for list in [current_order, next_order]:
 		for k in list.size():
@@ -5240,6 +5242,7 @@ func end_battle(result := -1) -> void:
 	XYomiJingliu.end_battle()  # 黄泉 endBattle 包装：残梦清零
 	XLiuying.end_battle(self)  # 流萤 endBattle 包装：去掉形态、免疫、免死，清本场字段
 	XSukuna.end_battle(self)  # 宿傩 endBattle 包装：清战斗数据与领域、适应、觉醒状态
+	XTianqiUnlock.end_battle(self, result)  # 启封角色解锁（T922）：记结果和回合数
 	XGojo.end_battle(self)  # 天启篇五条悟：清苍印赫印、领域
 	XRimuru.end_battle()  # 西游档利姆露：清出手快照（T708）
 	XTianqiReid.end_battle(self)  # 天启篇轮回者·里德（T915）

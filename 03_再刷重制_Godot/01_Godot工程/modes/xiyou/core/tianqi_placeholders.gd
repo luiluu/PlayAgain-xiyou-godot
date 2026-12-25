@@ -9,13 +9,13 @@ extends RefCounted
 ##   名字读 tianqi_data/actor_names.json 的 placeholders 段；备注清空（不带 <KyoTier> 等标签，XTier、超强者缓存都认不到）。
 ##   编号被正式源占用时不覆盖、报错。
 ## - 隐藏：hidden(id) 为真时 XImportedBalance 当停用（不能入队）、图鉴与仓库不列，全角色学技能的循环跳过（跟 XGojo.hidden 同一批地方）。
-##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 formally_unlocked(id)：现在恒为否（测试用 unlock_override），
-##   以后的解锁卡（芙空、咩咩子 K4；轮回者·里德「用里德通关炼狱并进入轮回」；四骑士进「审判」）把各自的条件接到这里。
+##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 formally_unlocked(id)（测试用 unlock_override）：
+##   芙空、咩咩子的条件在 XTianqiUnlock（T922）；以后的解锁卡（轮回者·里德「用里德通关炼狱并进入轮回」；四骑士进「审判」）把各自的条件接到这里。
 ##   开放了也只在天启篇存档里不隐藏（XTianqi.active）。
 ## - 本机自选（T937）：本机开发自选闸门 XTianqi.local_free_pick() 为真时，LOCAL_PICK（181／182／183）能在开局自选弹窗里选，
 ##   只在选了他们的那份天启篇存档里不隐藏（看 flags.tianqi.lineup）。随机阵容、通关抽角色、超强者名单、图鉴全貌都只认正式开放。
 ##   闸门关着读这种档：他们的角色行丢弃，队里编号挪进角色仓库（仓库不列），其余人照旧；关着再存盘，他们的等级装备就没了。
-## - 不进候选池：skill_rework.json 档位名单里没有他们（芙空、咩咩子进超强者名单是 K1 之后的事，天启篇数据校验.py 写死 17 人）。
+## - 候选池：芙空、咩咩子写在 skill_rework.json 超强者名单里，正式开放了才进（XTianqiSkills.ids、XTianqi._disabled）；其余的不在名单里。
 ## 开关：ENABLED＝false 不补记录、不隐藏（回到没有这七个号）。
 
 static var ENABLED := true
@@ -41,7 +41,7 @@ const ROSTER := {
 	KNIGHT_PLAGUE: {"key": "knight_plague", "tier": "待定", "knight": "plague", "source": "主线大纲 v0.2 Q4"},
 }
 
-## 测试用：{角色号: true／false} 强制开放与否；没写的按 unlocked() 的真条件（现在都没开放）
+## 测试用：{角色号: true／false} 强制开放与否；没写的按真条件
 static var unlock_override := {}
 
 ## T937：本机自选能选的占位角色（四骑士没做完，不放）
@@ -59,9 +59,9 @@ static func ids() -> Array:
 	return ROSTER.keys() if ENABLED else []
 
 
-## 正式开放了没有（接口；解锁机制不在这一单，现在只认 unlock_override）。随机阵容、抽角色、图鉴全貌认这个
+## 正式开放了没有：芙空、咩咩子看 XTianqiUnlock（T922），其余的还没有开放条件。随机阵容、抽角色、图鉴全貌认这个
 static func formally_unlocked(id: int) -> bool:
-	return bool(unlock_override.get(id, false))
+	return bool(unlock_override[id]) if unlock_override.has(id) else XTianqiUnlock.unlocked(id)
 
 
 ## 本机自选闸门放开的（T937）：发行构建、模拟发行、专项、截图里 local_free_pick 恒为假
@@ -101,6 +101,12 @@ static func in_book(id: int, st: XState = null) -> bool:
 		return false
 	var s := st if st != null else XState.current
 	return s != null and XTianqi.active(s)
+
+
+## 剪影态名字下面的说明，一项一行：尚未解锁、解锁条件（T922，有条件的角色才有）
+static func silhouette_lines(id: int) -> Array:
+	var cond := XTianqiUnlock.condition_text(id)
+	return [BOOK_SILHOUETTE_HINT] if cond == "" else [BOOK_SILHOUETTE_HINT, cond]
 
 
 ## T706：图鉴里只露名字＋剪影（不露立绘、技能、数值）：在目录里、没开放、本机测试模式没开
