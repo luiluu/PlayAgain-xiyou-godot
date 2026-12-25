@@ -525,6 +525,8 @@ static func num_item(r: Dictionary) -> Dictionary:
 	if m == null:
 		return {}
 	var lbl := str(r.label)
+	if lbl == "免疫":  # 「秩序-1」是状态名，不是数
+		return {}
 	var sub := m.get_string(1).strip_edges()
 	var nm := lbl
 	if sub != "":
@@ -568,7 +570,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 		var team := str(sk.get("note", "")).contains("<Share:ShareSkill>")
 		var parts := []
 		for r in stat_rows(cap):
-			parts.append(str(r.label) + " " + str(r.text) if r.label not in ["增伤"] else str(r.text) if str(r.text).begins_with("所有伤害") else str(r.text).insert(str(r.text).rfind(" "), "伤害"))
+			parts.append(str(r.label) + " " + str(r.text) if r.label not in ["增伤", "掉落"] else str(r.text) if r.label == "掉落" else str(r.text) if str(r.text).begins_with("所有伤害") else str(r.text).insert(str(r.text).rfind(" "), "伤害"))
 		for m in _rx("<passive(X?)PBSTEX(\\d):\\s*([+-]?[\\d.]+)(%?)\\s*,\\s*(HP|MP|TP)(UP|LW)\\s*,\\s*(\\d+)").search_all(str(sk.get("note", ""))):
 			var x := m.get_string(1) != ""
 			var i := int(m.get_string(2))
@@ -647,6 +649,9 @@ static func rule_rows(v: Dictionary) -> Array:
 			54:
 				if id > 0 and id < sys.equipTypes.size() and str(sys.equipTypes[id]) != "":
 					seal.append(str(sys.equipTypes[id]))
+			31:
+				if id > 1 and _element(id) != "":  # 普攻和「属性同普攻」的招都按它算；物理是默认，不写
+					out.append({"label": "属性", "text": "攻击属性 " + _element(id), "color": XUiSkin.TEXT})
 			55: if id == 1: out.append({"label": "双持", "text": "可装备两把武器", "color": XUiSkin.TEXT})
 			64: if _PARTY.has(id): out.append({"label": "队伍", "text": _PARTY[id], "color": XUiSkin.TEXT})
 	if not wt.is_empty():
@@ -661,13 +666,17 @@ static func rule_rows(v: Dictionary) -> Array:
 const _PUSH := [
 	["<StartPushState(\\d+):\\s*(\\d+)%?>", "开场", "自身"], ["<StartWTPushState(\\d+):\\s*(\\d+)%?>", "开场", "全队"], ["<StartAEPushState(\\d+):\\s*(\\d+)%?>", "开场", "敌方全体"],
 	["<StartRomActPushState(\\d+):\\s*(\\d+)%?>", "开场", "随机一名队友"], ["<StartRomEmePushState(\\d+):\\s*(\\d+)%?>", "开场", "随机一名敌人"],
+	["<HitTraitState(\\d+):\\s*(\\d+)%?>", "普攻命中", "目标"],
 	["<PushState(\\d+):\\s*(\\d+)%?>", "命中", "目标"], ["<PushsubState(\\d+):\\s*(\\d+)%?>", "命中", "自身"], ["<RecPushState(\\d+):\\s*(\\d+)%?>", "治疗", "目标"],
 ]
 
 
 ## 开场、命中、治疗时挂的状态：几率、对象、状态名、效果、回合都读数据
-static func push_rows(note: String) -> Array:
+static func push_rows(note: String, traits: Array = []) -> Array:
 	var out := []
+	for t in traits:  # 特性 32：普攻命中附带的状态。备注里已经写了同一个状态的不重写
+		if int(t.get("code", 0)) == 32 and _rx("<PushState0*%d:" % int(t.dataId)).search(note) == null:
+			note += "<HitTraitState%d: %d%%>" % [int(t.dataId), roundi(float(t.value) * 100.0)]
 	for p in _PUSH:
 		for m in _rx(p[0]).search_all(note):
 			var st := XDB.rec("States", int(m.get_string(1)))
@@ -675,15 +684,37 @@ static func push_rows(note: String) -> Array:
 			if st.is_empty() or nm == "" or nm == "0":
 				continue
 			var pct := int(m.get_string(2))
+			var who := str(p[2])
+			var lbl := str(p[1])
+			for e in st.get("effects", []):  # 名叫「暴击时」的状态只是个挂钩：暴击了才给施加者挂上真正的那个
+				if str(e.get("op", "")) == "add_state" and bool(e.get("criticalOnly", false)):
+					st = XDB.rec("States", int(e.id))
+					nm = str(st.get("name", "")).strip_edges()
+					if who == "自身":
+						lbl = "暴击"
+					else:  # 挂钩在目标身上：要目标自己暴击才触发，状态也落在目标自己身上（XStateEffects 的 establish 只跑攻击者自己的状态）
+						who = "目标下次暴击时，给它自己"
 			var eff := state_effect(st)
 			var turns := XTianqiStateTip.turns_text(st).replace("~", "～")
-			var t: String = ("%d%% 概率" % pct if pct < 100 else "") + str(p[2]) + ("附加" if p[1] != "开场" else "") + "「%s」" % nm
+			var t: String = ("%d%% 概率" % pct if pct < 100 else "") + who + ("附加" if lbl != "开场" else "") + "「%s」" % nm
 			if eff != "" and eff != nm:
 				t += "　" + eff
 			if turns != "" and turns != "本场战斗" and turns != "常驻" and not eff.contains("回合"):
 				t += "，" + turns
-			out.append({"label": p[1], "text": _space(t), "color": XUiSkin.TEXT})
+			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "state": nm, "pct": pct})
 	return out
+
+
+## 状态的效果写全了没有：状态里还有持续伤害、自定义结算，而说明里一个字没提的，算没写全（这时照留装备自己那句）
+static func state_whole(st: Dictionary, eff: String) -> bool:
+	if eff == "":
+		return false
+	if st.has("dot") and _rx("回合结束|每回合").search(eff) == null:
+		return false
+	for e in st.get("effects", []):
+		if str(e.get("phase", "")) in ["confirm", "react", "respond"] and _rx("结果 ×|造成伤害|受到|承伤|伤害加成|复活|免").search(eff) == null:
+			return false
+	return true
 
 
 ## 状态的效果。没写说明、照特性拼出来的「最大生命 90%」改成「最大生命 −10%」
@@ -882,9 +913,9 @@ static func _space(s: String) -> String:
 ## 原版说明里剩下的句子：口语换掉、属性名统一、加减号和空格统一
 static func _clean(raw: String) -> String:
 	var t := raw.strip_edges().replace("%%", "%").replace("＋", "+").replace("－", "-").replace("％", "%").replace("\"", "")
-	t = _rx("\\*(?=\\s*\\d)").sub(t, "×", true)   # 只有后面跟着数的才是乘号；招名里的「灭*极」照写
+	t = _rx("\\*(?=\\s*[+−-]?\\d)").sub(t, "×", true)   # 只有后面跟着数的才是乘号；招名里的「灭*极」照写
 	for p in [["你的任何伤害都?会?", "伤害"], ["造成任何伤害(?:都)?会?", "造成伤害时"], ["为(?:敌人|对方|目标)(?:附加|施加|添加)", "附加"], ["对(?:敌人|对方|目标)(?:附加|施加)", "附加"],
-			["(?:都)?有?(\\d+(?:\\.\\d+)?%)的?(?:几率|概率)", "$1 概率"], ["使(?:敌人|目标|其)的?", ""], ["提高自身", "自身"], ["当你", ""], ["你的", ""], ["你", ""],
+			["(?:都)?有?(\\d+(?:\\.\\d+)?%)的?(?:几率|概率)", "$1 概率"], ["(\\d)[wW](?![a-zA-Z])", "$1 万"], ["hpmptp", "生命、魔法、TP"], ["雷电意外的", "雷电以外的"], ["时{2,}", "时"], ["提高自身", "自身"], ["当你", ""], ["你的", ""], ["你", ""],
 			["提高(\\d)", "+$1"], ["增加(\\d)", "+$1"], ["降低(\\d)", "-$1"], ["[xX](?=\\d)", "×"],
 			["物理(?:伤害)?抵抗", "物理抗性"], ["伤害抵抗", "抗性"], ["双防", "双抗"], ["物理防御(?:力)?|物防", "物抗"], ["魔法防御(?:力)?|魔防", "魔抗"], ["(?<=\\d)能量|能量(?=\\s*[+\\-\\d])", " TP"], ["法力", "魔法"],
 			["([物火冰雷土风圣暗奥]|物理|火焰|寒冰|雷电|大地|自然|神圣|黑暗|奥术|虚空|混沌)伤(?!害)", "$1伤害"], ["爆伤|暴伤", "暴击伤害"]]:
@@ -962,7 +993,7 @@ static func _keys_of(clause: String, st: Dictionary, note: String) -> Array:
 			if en == "治疗" and p in ["治疗效果", "治疗量"] and st.has("el:%d" % e):
 				keys.append("el:%d" % e)
 				hit = true
-			elif en != "" and p in [en + "伤害", en + "伤", en, en.left(1) + "伤"]:
+			elif en != "" and p in [en + "伤害", en + "伤", en, en.left(1) + "伤"] or e == 4 and p in ["电伤", "电伤害"]:
 				keys.append("el:%d" % e)
 				hit = true
 		for k in st:
@@ -980,7 +1011,8 @@ const _TOPIC := [
 	["承伤每段|受到的?.{0,8}伤害|受伤害|免伤|减伤", ["flat", "rate", "s6", "s7"]],
 	["免疫", ["imm"]],
 	["\\d技能?伤|级.{0,2}能伤|三阶.*伤|技能伤(?:害)?\\s*[+＋]|传承技能伤|魔法类型技能伤", ["sk", "skp"]],
-	["(?:物品|精魂)掉落率|经验获取", ["s9"]],
+	["(?:物品|精魂)掉落|经验获取", ["s9", "drop"]],
+	["^治疗值", ["eln:10"]],
 	["每回合.{0,4}(?:回复|恢复)|回合结束时.{0,2}(?:回复|恢复)", ["x7", "x8", "x9"]],
 	["无视.{0,8}(?:抗|防|性|伤害)|穿透", ["pen"]],
 	["反击|魔反|反射", ["x6", "x5"]],
@@ -1045,7 +1077,7 @@ static func nums_match(c: String, keys: Array, st: Dictionary, raw: Dictionary) 
 
 
 ## 只有名目和数的句子，没有别的意思
-const PURE_RX := "^(?!命中双|暴击敏捷|所有人)(?:造成|所有|全系|全|物理|魔法|最终|最|终|爆伤|暴击率?|命中率?|闪避率?|全闪避|伤害|伤|双攻|双抗|幸运|敏捷|生命|[、和的 ])+[+−×]\\s*\\d+(?:\\.\\d+)?%?(?:～\\d+%)?(?:[（(][^）)]*[）)])?$"
+const PURE_RX := "^(?!命中双|暴击敏捷|所有人)(?:物品掉落率?|治疗值|造成|所有|全系|全|物理|魔法|最终|最|终|爆伤|暴击率?|命中率?|闪避率?|全闪避|伤害|伤|双攻|双抗|幸运|敏捷|生命|[、和的 ])+(?:[+−×]|(?<=治疗值 ))\\s*\\d+(?:\\.\\d+)?%?(?:～\\d+%)?(?:[（(][^）)]*[）)])?$"
 
 
 static func _note(kind: String, c: String, keys := []) -> void:
@@ -1094,6 +1126,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 	var party := []  # 特性里已经另写成行的
 	for t in obj.get("traits", []):
 		match int(t.get("code", 0)):
+			31: party.append(_rx("^攻击属性"))
 			55: party.append(_rx("装备(?:两|2)把|双持"))
 			51, 52: party.append(_rx("(?:可以|能够|可)(?:装备|使用|穿戴).*(?:武器|盔甲|护甲|甲)"))
 			54: party.append(_rx("(?:无法|不能|不可)(?:再)?(?:装备|穿戴|佩戴)|招式的限制"))
@@ -1164,15 +1197,33 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		if has_attack and _rx("普通攻击|普攻").search(inner) != null:
 			var keep := []
 			for c in _split(inner):
-				if _rx("普通攻击|普攻|合计|每段.*×|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
+				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|物理攻击|魔法攻击|物攻|魔攻)\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
 				else:
 					_note("attack", c)
 			if not keep.is_empty():
 				out.extra.append({"label": "普攻", "text": "，".join(PackedStringArray(keep))})
 			continue
-		if not push.is_empty() and _rx("战斗开始|开战|任何伤害|附带|附加|施加|添加|造成伤害|命中敌人|命中时|进入战斗|开局|提高自身|治疗时|治疗效果时|治愈效果").search(inner) != null:
-			_note("push", t, [push_txt])
+		if not push.is_empty() and (_rx("战斗开始|开战|任何伤害|附带|附加|施加|添加|造成伤害|命中敌人|命中时|进入战斗|开局|自身无法行动|提高自身|治疗时|治疗效果时|治愈效果|暴击时|暴击使").search(inner) != null or push.any(func(r): return fx != "" and str(r.get("state", "")).begins_with(fx))):
+			var has_num := _rx("\\d").search(inner) != null
+			var part := push.filter(func(r): return not bool(r.get("whole", true)) or has_num and _rx("\\d").search(str(r.text).get_slice("　", 1)) == null)
+			if part.is_empty():
+				_note("push", t, [push_txt])
+				continue
+			out["said_push"] = part  # 状态自己的说明不全：照写原句，那几行不全的不另写
+			var said := _split(inner)
+			while said.size() > 1:  # 打头的常驻加成、停用的再动另有去处，不跟着重写
+				var ks := _keys_of(said[0], st, note)
+				var gone := not ks.is_empty() and ks.all(func(k): return DEAD.has(k))
+				if not gone and (ks.is_empty() or not ks.all(func(k): return st.has(k)) or not nums_match(said[0], ks, st, raw)):
+					break
+				_note("dead" if gone else "row", said[0], ks)
+				said.pop_front()
+			var sent := _clean(_named(fx, base, "，".join(PackedStringArray(said))))
+			if part.size() == 1 and int(part[0].get("pct", 100)) < 100:  # 几率以数据为准
+				sent = _rx("^([^%]*?)\\d+(?=% 概率)").sub(sent, "${1}%d" % int(part[0].pct))
+			_note("text", sent)
+			out.extra.append({"label": "附加", "text": sent + (" · 唯一" if uniq else "")})
 			continue
 		var parts := _split(inner)
 		var rest := []
@@ -1183,6 +1234,12 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			var pure := _rx("^[^，]{1,10}?\\s*[+＋\\-−xX×*]\\s*\\d+(?:\\.\\d+)?%?$").search(c) != null
 			var known := _keys_of(c, st, note)
 			cond = cond or not (not known.is_empty() and known.all(func(k): return st.has(k))) and _rx(COND_RX).search(c) != null and not pure and _rx("每回合.{0,6}(?:回复|恢复)").search(c) == null and _rx("^(?:.{0,4}有)?\\s*\\d+%.{0,2}(?:概率|几率|的几率)(?:再次|再动|再释)").search(c) == null
+			if cond and _fixed_says(c, fixed_txt):
+				_note("fixed", c)
+				continue
+			if cond and i > 0 and _rx("^(?:开局|开场|战斗开始|进入战斗)").search(parts[0]) != null and not known.is_empty() and known.all(func(k): return st.has(k)) and nums_match(c, known, st, raw):
+				_note("row", c, known)   # 「开局恢复…，无视物理抗性 +1%」：后半句是常驻的，已经写成行
+				continue
 			if cond:
 				rest.append(c)
 				continue
@@ -1260,6 +1317,8 @@ static func _named(fx: String, base: String, txt: String) -> String:
 	fx = _rx("^被动\\s*[：:]\\s*").sub(fx, "")
 	if fx == "" or DROP_NAMES.has(fx) or base.contains(_bare(fx)) or _bare(fx).contains(base):
 		return txt
+	if fx.contains("：") or fx.contains(":"):
+		return "%s（%s）" % [_clean(fx), txt]
 	return "「%s」　%s" % [fx, txt]
 
 
@@ -1466,9 +1525,9 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		lines = lines.filter(func(l): return not dup.call(l))
 		desc = desc.filter(func(l): return not dup.call(l))
 		var atk := attack_rows(note, actor)
-		var push := push_rows(note)
 		var sv := XTianqiGear.stat_list([obj])
 		var src: Dictionary = sv[0] if not sv.is_empty() else obj
+		var push := push_rows(note, src.get("traits", []))
 		var sks := skill_rows(src, note, actor)
 		var fixed := fixed_fx(obj)
 		own.append_array(fixed.nums)
@@ -1477,9 +1536,12 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		kv.append_array(atk)
 		kv.append_array(p.extra.filter(func(e): return e.label == "普攻"))
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
+		var learnt := "".join(PackedStringArray(sks.rows.map(func(r): return str(r.text))))
+		p.extra = p.extra.filter(func(e): return not learnt.contains("「%s」" % e.text))   # 只写了招名，上面「习得」已经有
 		var said := "".join(PackedStringArray(p.extra.map(func(e): return str(e.text))))
 		kv = kv.filter(func(r): return str(r.get("key", "")) != "sr" or not said.contains(str(r.text).get_slice("%", 0) + "%"))   # 原句已经写了这个几率
-		kv.append_array(push)
+		var over: Array = p.get("said_push", [])
+		kv.append_array(push.filter(func(r): return not over.has(r)))
 		kv.append_array(sks.rows)
 		kv.append_array(fixed.rows)
 		var robe := ["常驻", "唤醒"]
