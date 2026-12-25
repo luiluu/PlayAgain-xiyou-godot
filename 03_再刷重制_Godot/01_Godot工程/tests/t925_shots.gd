@@ -193,6 +193,15 @@ func _map(tag: String) -> void:
 			map.player.set_direction(d)
 			await _frames(4)
 			await _shot("%s_map_%s_dir%d" % [tag, m[0], d])
+		if m[0] == "light":  # 正前方一格站着 NPC：环不盖人
+			var npc := MVEvent.new()
+			npc.tilemap = map.player.tilemap
+			npc.set_image("Actor1", 0)
+			map.events.append(npc)
+			map.chars.add_child(npc)
+			npc.process_mode = Node.PROCESS_MODE_DISABLED
+			npc.locate(m[1], m[2] - 1)
+			await _shot("%s_map_npc_dir8" % tag)
 		map.queue_free()
 		await _frames(8)
 	var map := await _open_map(16, 15, [8, REID, 9, 10])
