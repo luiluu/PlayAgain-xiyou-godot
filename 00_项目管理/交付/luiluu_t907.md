@@ -15,6 +15,7 @@
 - 词条成色 普通／上品／极 改叫 凡／玄／天，前缀改「玄·」「天·」，颜色跟技能档次的凡技、玄技、天技同一组；洗词条、吸收、七印、祭坛、商人、掉落提示一起改。内部键没改。
 - 属性名「暴击」在装备卡和词条里一律写「暴击率」，「命中率」写「命中」。
 - 接上新排法的入口：装备页、装备详情页、背包、仓库、星级仓库、商店、商人、图鉴掉落卡、打造、说明卡。背包、仓库、商店、打造的牌放不下时，牌底「详情 ▾」（Y 键或点一下）展开看全。
+- 效果写在技能动作或角色模块里、按「装着这件」判断的 17 件（多一段、再次释放、反弹等），原句整句上卡；心钢、盛名的层数和倍率照写。登记表 `XTianqiGearCard.CODE_FX`，专项从数据库反查，漏登记会红。
 - 开关 `XTianqiGearCard.ENABLED`，关掉回到旧卡面；西游档不走。
 - 玩家可见：启封装备卡重排，数字改为实际生效值，词条成色改叫凡、玄、天，长的卡可以展开看全。
 
@@ -34,15 +35,15 @@
 
 ## 检查结果
 
-- 新专项 `xiyou_tianqi_gear_card` 46/46；反向验证 8 处全部被它抓到（清单 `04_验证/反向验证清单/xiyou_tianqi_gear_card.json`）。
-@@TESTS@@
-- 西游档对照：同一脚本在改前（e1e04cb1b）和改后各导出一遍，武器和防具的卡面、说明、列表行、抽样技能说明，加 300 件同种子随机装备，共 5262 行逐字一致。
-- 逐件核数 `装备卡核数.py`：@@NUM@@
+- 新专项 `xiyou_tianqi_gear_card` 47/47；反向验证 10 处全部抓到（清单 `04_验证/反向验证清单/xiyou_tianqi_gear_card.json` 9 处、`xiyou_help_card_sections.json` 1 处）。
+- 直接相关的旧专项 19 场全过：tianqi_jinran_ui 205/205、xiyou_alien_workshop 45/45、xiyou_crafting 49/49、xiyou_gear_detail 56/56、xiyou_help_card 1075/1075、xiyou_help_card_sections 36/36、xiyou_star_warehouse 99/99、xiyou_t828_equip_list_width 33/33、xiyou_tianqi_affix_text 39/39、xiyou_tianqi_qiyin_altar 172/172、xiyou_tianqi_qiyin_equip 105/105、xiyou_tianqi_reforge 16/16、xiyou_tianqi_stat_text 620/620、xiyou_tianqi_weapon_absorb 81/81、xiyou_ui_skin_1c 84/84、xiyou_ui_skin_3a 90/90、xiyou_ui_skin_card_n 95/95、xiyou_ui_skin_shop 124/124、xiyou_warehouse 32/32。
+- 西游档对照：同一脚本在改前（e1e04cb1b）和改后各导出一遍，武器和防具的卡面、说明、列表行、抽样技能说明，加 300 件同种子随机装备，共 5262 行逐字一致。对照之后只再改过启封专用的 `XTianqiGearCard.parse` 和启封词条说明两处字，西游档走不到，没有重导。
+- 逐件核数 `装备卡核数.py`：全库 3429 件、能力 6373 项、普攻 17 条、套装 459 件，全部对上。原版说明写了、启封不给的 547 句不上卡，脚本能逐句列出。
 - 语法检查、天启篇数据校验、发行空壳 check 通过。发行空壳补了 7 条登记：不补的话，发行包里西游档的属性名会变空。
 - 工具回归 26 项：「发行空壳」一项红，补登记后单跑通过；「量数公共脚手架」2 条红，是本树稀疏检出没有 `归档/交付截图/luiluu_t692/量数/run.sh`，文件在提交里，跟本单无关。
 - 截图：`03_再刷重制_Godot/04_验证/T907_装备卡样子/`，每个入口电脑、手机各一张。
 
-改了断言的旧专项（都是口径变了，不是放宽）：`xiyou_t828_equip_list_width`（启封要带千分位；启封样例由 1250 万改成 125 万，单件主属性实际最高 75,300）、`xiyou_ui_skin_card_n`（商人翻页改对新卡面的每一项）、`xiyou_ui_skin_1c`、`xiyou_ui_skin_3a`、`xiyou_tianqi_affix_text`、`xiyou_tianqi_qiyin_altar`（成色新名）。
+改了断言的旧专项（都是口径变了，不是放宽）：`xiyou_t828_equip_list_width`（启封要带千分位；启封样例由 1250 万改成 125 万，单件主属性实际最高 75,300）、`xiyou_ui_skin_card_n`（商人翻页改对新卡面的每一项）、`xiyou_ui_skin_1c`、`xiyou_ui_skin_3a`、`xiyou_tianqi_affix_text`、`xiyou_tianqi_qiyin_altar`（成色新名）、`tianqi_jinran_ui`（装备卡没有小标题了，改查品阶、器灵两句在不在）、`xiyou_help_card_sections`（新卡面改查每节有内容、成长神器层数和倍率不少；开关关掉时仍逐行核旧说明，全库武器防具各跑一遍）。
 
 ## 合并时留意
 
@@ -63,6 +64,9 @@ T893 正在改同样的文件，这次没动：`skill_rework.json`（约 63 处�
 4. 64 招超两行说明的短定稿。
 5. 其余错字：已登记的在 `XTianqiGearCard.TYPO`，背景文字只读了约三成。
 6. W1503 破杀说明写附加「残毒」，数据另挂「碎甲V」，要确认残毒是不是真的有。
+
+7. 有些法宝写了效果，但技能、公共事件和代码里都没找到按这件判断的地方，卡上没写，要确认是漏做还是改掉了：武心 A3632、鸣勤 A3575、音叉 A3614、默雪 A4306、海神三叉戟 A4524、缚龙索 A4564、星笺吟 A4565、仁德 A3588 的「治疗效果 +10%」。
+8. 龙虎の屌丝 A4999 说明写雷电伤害 +10%，状态 1409 的数据是 5 号属性受伤 ×5，照说明写了，没核启封实际算多少。
 
 另记：8 件装备的增伤、爆伤备注冒号后多了空格（A3670、A3681、A3778、A3785、A4369、A4389、W1539、W2021），实战读不到，卡面照实不写，数据没动。
 
