@@ -1,0 +1,55 @@
+{
+  "tests": [
+    "xiyou_tianqi_gear_card"
+  ],
+  "items": [
+    {
+      "name": "词条不按天玄凡排",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_text.gd",
+      "find": "return by.perfect + by.fine + by.normal + by[\"\"]",
+      "replace": "return by.normal + by.fine + by.perfect + by[\"\"]"
+    },
+    {
+      "name": "数字项不带千分位",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "return {\"num\": group_nums(m.get_string(2)), \"name\": nm,",
+      "replace": "return {\"num\": m.get_string(2), \"name\": nm,"
+    },
+    {
+      "name": "分页丢掉换页那一行",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\t\tmore[kind] = list.slice(i, i + step)\n",
+      "replace": "\t\t\t\tmore[kind] = list.slice(i + step, i + step)\n"
+    },
+    {
+      "name": "洗词条成色字不上色",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/stat_text.gd",
+      "find": "\t\tif s.substr(at, 2) == g[0]:",
+      "replace": "\t\tif false and s.substr(at, 2) == g[0]:"
+    },
+    {
+      "name": "列表变化不走同一算法",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_equip_page.gd",
+      "find": "var d := XTianqiGearCard.real_delta(a, XEquipment.preview(a, scene._slot, _rows_src[k].rec), mp)",
+      "replace": "var d := param_of(_rows_src[k].rec, mp) - param_of(scene._slot_item(), mp)"
+    },
+    {
+      "name": "折叠不还原",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_template_page.gd",
+      "find": "\tif _fold_by_data and not want_fold:",
+      "replace": "\tif false and not want_fold:"
+    },
+    {
+      "name": "西游档也走新排法",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\tif not on() or obj.is_empty()",
+      "replace": "\tif obj.is_empty()"
+    },
+    {
+      "name": "数字项不折行",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_num_rows.gd",
+      "find": "for r in XSkinText.wrap_ranges(name, f, fs, maxf(w - nx, fs * 4.0)):",
+      "replace": "for r in [Vector2i(0, mini(name.length(), 6))]:"
+    }
+  ]
+}

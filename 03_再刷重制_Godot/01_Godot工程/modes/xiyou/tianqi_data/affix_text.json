@@ -83,7 +83,7 @@
   {
    "key": "hit",
    "line": "命中 +{v}%",
-   "detail": "命中率 +{v}%。"
+   "detail": "命中 +{v}%。"
   },
   {
    "key": "mhp",
@@ -298,7 +298,7 @@
   {
    "key": "aura_focus",
    "line": "命中 +{v}%",
-   "detail": "全队命中率 +{v}%。"
+   "detail": "全队命中 +{v}%。"
   },
   {
    "key": "aura_haste",
