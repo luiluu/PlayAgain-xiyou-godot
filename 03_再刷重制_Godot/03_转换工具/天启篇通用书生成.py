@@ -60,7 +60,7 @@ GEAR_HITS = {
           'seq': [{'op': 'drop_if', 'match': '484'}, {'op': 'drop_if', 'match': '3723'}, {'op': 'drop_if', 'match': '3742'}, {'op': 'replace_cmd', 'match': 'if user.hasArmor($dataArmors[3664])', 'to': 'if user.hasArmor($dataArmors[3746])'}, {'op': 'if_keep', 'match': '3746', 'n': 1}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}]},
     463: {'conds': [{'if': 'always', 'need': 'weapon:1045', 'mult': 0.373}],
           'seq': [{'op': 'drop_if'}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1}, {'op': 'add_effects', 'n': 2}],
-          'desc': ['效果：3 段，合计造成物理攻击的 2 倍伤害'],
+          'desc': ['效果：造成物理攻击的 2 倍伤害'],
           '_note': 'T928：启封没有这本书，只有装备龙拳才会，段数写死 3 段'},
     793: {'conds': [{'if': 'always', 'need': 'weapon:1108', 'mult': 0.28}],
           'seq': [{'op': 'if_keep', 'match': '1108', 'n': 3}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}, {'op': 'drop_cmd', 'match': 'Tp +30'}]},

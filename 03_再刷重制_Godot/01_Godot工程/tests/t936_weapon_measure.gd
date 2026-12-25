@@ -47,17 +47,23 @@ func _run() -> void:
 	var a: XActor = s.actor(int(s.party[0]))
 	a.keep_unequippable = true
 	var pool := XTianqiGear.drop_pool()
+	var only := OS.get_environment("T936_ONLY")  # "1077,1523"：只量这几把
+	hit(s, a, XGear.template("weapon", 1108), 1, 17)  # 头一场先空跑一遍，免得第一把吃亏
 	for w in WS:
+		if only != "" and not only.split(",").has(str(w[0])):
+			continue
 		a.change_level(int(w[3]))
 		var me := XGear.template("weapon", w[0])
 		var off := me.duplicate(true)
-		off.id = 0  # 不走分档表，标签也拿掉
-		off["base"] = 0
 		off.note = RegEx.create_from_string("(?i)<Element Amplify[^>]*>").sub(str(off.note), "", true)
 		if off.has("yep"):
 			off.yep.erase("elementAmplify")
 		var with := hit(s, a, me, w[1], w[2])
+		var rows: Dictionary = XTianqiGear.elem_amp_table().weapons
+		var row = rows[str(w[0])]
+		rows.erase(str(w[0]))  # 分档表这一行也拿掉，别的（号、等级、攻防底子）都不动
 		var bare := hit(s, a, off, w[1], w[2])
+		rows[str(w[0])] = row
 		var list := {}
 		for r in pool:
 			if int(r[0]) != 2 or int(r[1]) == w[0]:

@@ -52,16 +52,16 @@ const ELEM := {"weapon:679": [3], "weapon:724": [2, 6], "weapon:968": [6, 10], "
 	"armor:1620": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1621": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1622": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1851": [2, 3, 4, 5, 6, 7, 8, 9],
 	"armor:496": [6], "armor:843": [6], "armor:996": [8], "armor:1538": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:3936": [1, 2, 3, 4, 5, 6, 7, 8, 9],
 	"armor:4025": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2611": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2976": [1], "armor:2978": [1]}
-## T936：卡面写着、原来没能力的件，补完的 [元素, 百分比]（卡面也写这个数）；光明独角兽是坐骑，直接写在标签上
+## T936：卡面写着、原来没能力的件，补完的 [元素, 百分比]（卡面也写这个数）
 const T936_ADD := {"armor:328": [[3], 1], "armor:634": [[4], 2], "armor:642": [[8], 2], "armor:985": [[1], 1], "armor:1086": [[4], 2], "armor:1096": [[3], 2],
 	"armor:1562": [[1], 1], "armor:1743": [[1], 2], "armor:1764": [[2, 3, 4, 5, 6, 7, 8, 9], 2], "armor:1845": [[1], 2], "armor:1846": [[1], 2], "armor:1854": [[3], 2],
 	"armor:2318": [[7], 2], "armor:2564": [[3], 2], "armor:2595": [[1], 1], "armor:2939": [[8, 10], 2], "armor:3601": [[5], 1],
-	"armor:3607": [[1, 2, 3, 4, 5, 6, 7, 8, 9], 1], "armor:4079": [[1], 3], "armor:7997": [[8], 2],
+	"armor:3607": [[1, 2, 3, 4, 5, 6, 7, 8, 9], 1], "armor:4079": [[1], 3],
 	"weapon:1077": [[1], 15], "weapon:1146": [[1], 5], "weapon:1154": [[1], 10], "weapon:1155": [[1], 10], "weapon:1392": [[1], 15], "weapon:1510": [[4], 8],
 	"weapon:1504": [[3], 5], "weapon:1507": [[1], 5], "weapon:1521": [[1], 15], "weapon:1523": [[9], 10]}
-## 启封没投放、删掉那句的 → 卡面剩下的特效行里不许再有的字
+## 启封没投放、删掉那句的（7997 是坐骑：启封坐骑只给敏捷和先制，本体加成不算）→ 卡面剩下的特效行里不许再有的字
 const T936_CUT := ["armor:122", "armor:127", "armor:632", "armor:833", "armor:3610", "armor:4035", "armor:4036", "armor:4037", "armor:4039", "armor:4040", "armor:4041",
-	"armor:4043", "armor:4044", "armor:4045", "armor:4368", "armor:4381"]
+	"armor:4043", "armor:4044", "armor:4045", "armor:4368", "armor:4381", "armor:7997"]
 ## 有能力、原来没写字的 → 补上的那行
 const T936_SAY := {"armor:261": "\\c[1]特效：寒冰伤害 +1%", "armor:489": "\\c[1]特效：神圣伤害 +1%", "armor:498": "\\c[1]特效：雷电伤害 +1%", "armor:1668": "\\c[1]特效：所有元素伤害 +1%",
 	"armor:1736": "\\c[1]特效：大地伤害 +2%", "armor:3650": "\\c[1]特效：大地伤害 +2%", "weapon:1563": "\\c[1]特效：物理伤害 +20%", "armor:4014": "\\c[1]特效:全伤+2%，终伤+15%，40-45技能伤+15%",
@@ -446,7 +446,7 @@ func _xiyou() -> void:
 	for sec in [["Armors", "armors"], ["Weapons", "weapons"]]:
 		var raw: Array = XDB.table(sec[0])
 		for id in XTianqiAbyss.data()[sec[1]]:
-			if not is_same(XDB.rec(sec[0], int(id)), raw[int(id)]):
+			if str(id) != "127" and not is_same(XDB.rec(sec[0], int(id)), raw[int(id)]):  # 127 见下
 				diff.append([sec[0], id])
 	var sk: Array = XDB.table("Skills")
 	for r in HITS:
@@ -466,3 +466,47 @@ func _xiyou() -> void:
 		runs.append([a.param(0), a.param(2), a.param(6), a.xparam(2), str(raw_view.note), JSON.stringify(raw_view.get("yep", {}))])
 		XTianqiAbyss._data = keep
 	check("xiyou.same_worn", runs[0] == runs[1], runs)
+	# T936：补了能力、删了字的件在西游档原样；同种子三场，开着启封的表和拿掉表逐下一样
+	var same := []
+	for k in T936_ADD.keys() + T936_CUT + T936_SAY.keys():
+		var sec := "Weapons" if str(k).begins_with("weapon") else "Armors"
+		if k != "armor:127" and not is_same(XDB.rec(sec, int(str(k).get_slice(":", 1))), XDB.table(sec)[int(str(k).get_slice(":", 1))]):
+			same.append(k)  # 127 在西游档本来就换成利姆露重做的副本（T708），不看启封的表
+	check("xiyou.t936_records", same.is_empty(), same)
+	var rimuru := XDB.rec("Armors", 127)
+	check("xiyou.t936_127", str(rimuru.note).contains("特效：全伤") or XRimuru.touches("Armors", 127), rimuru.get("note"))
+	for f in [[213, "0000000000009361", ["weapon:1077", "armor:328", "armor:3607", "armor:4079"]], [100, "0000000000009362", ["weapon:1521", "armor:1845", "armor:1846", "armor:7997"]],
+			[584, "0000000000009363", ["weapon:1833", "armor:2939", "armor:2318", "armor:4014"]]]:
+		var got := []
+		for drop in [false, true]:
+			var keep: Dictionary = XTianqiAbyss._data
+			var amp: Dictionary = XTianqiGear.elem_amp_table()
+			if drop:
+				XTianqiAbyss._data = {"version": 1}
+				XTianqiGear._elem_amp_table = {"version": 2}
+			XTianqiAbyss._recs.clear()
+			XTianqiGear._elem_amp_views.clear()
+			got.append(_xiyou_fight(s, a, f))
+			XTianqiAbyss._data = keep
+			XTianqiGear._elem_amp_table = amp
+		check("xiyou.t936_fight.%d" % f[0], got[0].size() > 10 and got[0] == got[1], [got[0].size(), got[1].size(), got[0].slice(0, 4), got[1].slice(0, 4)])
+
+
+func _xiyou_fight(s: XState, a: XActor, f: Array) -> Array:
+	wear(a, f[2])
+	a.recover_all()
+	var out := []
+	var lg := XBattleLogic.new()
+	lg.setup(f[0], s, XBattleRandom.create(f[1]))
+	if out.is_empty():
+		print("XIYOU_FIGHT ", f[0], " 敌 ", lg.enemies.size(), " 我 ", lg.actors.size(), " ", lg.actors.has(a), " ", s.party, " ", a.actor_id)
+	for i in 12:
+		for e in lg.enemies.filter(func(x): return not x.hidden):
+			a.hp = a.mhp
+			e.hp = e.mhp
+			for r in lg.act(a, XDB.rec("Skills", 1), e) + lg.act(e, XDB.rec("Skills", 1), a):
+				if r is Dictionary:
+					out.append([r.get("type"), r.get("hp", 0), r.get("critical", false)])
+	out.append([a.param(0), a.param(2), a.param(4), a.xparam(2)])
+	lg.end_battle(1)
+	return out
