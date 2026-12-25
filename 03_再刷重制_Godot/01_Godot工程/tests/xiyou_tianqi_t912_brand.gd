@@ -88,6 +88,7 @@ func _setup(over_nanoha := false) -> Dictionary:
 	_brand(s.actor(9), 0)
 	var lg := XBattleLogic.new()
 	lg.setup(2, s, XBattleRandom.create(XRandomStream.hex64(20261225)))
+	a.mp = floorf(a.mmp * 0.4)  # T927 起魔法高于 50% 领域也是 +10%；这里量的是姿态本身，压到一半以下
 	lg.start_turn()
 	_flush(lg)
 	return {"s": s, "lg": lg, "a": a, "b": b, "c": c, "h": s.actor(9)}
