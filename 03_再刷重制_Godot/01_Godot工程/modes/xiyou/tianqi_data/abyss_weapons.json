@@ -1,0 +1,327 @@
+{
+ "version": 1,
+ "_note": "T931 启封深渊新武器（XTianqiAbyssWeapons，只认启封存档；表外武器号 8301 起，原表不改）。template＝同类 70 级不朽旧武器，只借装备栏位、动画、能不能带副手；main＝主攻给哪一项；elements 第一个是攻击元素，element_pct 每系同一个数；shelf＝上哪张深渊图的货架；effect.code 见 core/tianqi_abyss_weapons.gd。",
+ "level": 70,
+ "quality": 8,
+ "attack": 800,
+ "agi": 200,
+ "luk": 200,
+ "weapons": [
+  {
+   "id": 8301,
+   "name": "袭击者",
+   "wtype": 1,
+   "template": 1669,
+   "icon": 1985,
+   "main": "atk",
+   "elements": [
+    1,
+    9
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 184,
+   "effect_name": "先手",
+   "effect_text": "命中本回合尚未行动的敌人时，追加 15% 伤害，每回合 1 次",
+   "effect": {
+    "code": "first_strike",
+    "pct": 15
+   }
+  },
+  {
+   "id": 8302,
+   "name": "映罪剑",
+   "wtype": 2,
+   "template": 1652,
+   "icon": 4837,
+   "main": "atk",
+   "elements": [
+    1,
+    8
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 184,
+   "effect_name": "镜返",
+   "effect_text": "每受敌人直接命中 1 次，下次出手追加 6% 伤害，至多 18%",
+   "effect": {
+    "code": "mirror",
+    "pct": 6,
+    "max": 18
+   }
+  },
+  {
+   "id": 8303,
+   "name": "狩猎大弓",
+   "wtype": 7,
+   "template": 1676,
+   "icon": 4951,
+   "main": "atk",
+   "elements": [
+    1
+   ],
+   "element_pct": 24,
+   "hit_crit_pct": 35,
+   "skill_pct": 10,
+   "shelf": 184,
+   "effect_name": "潜猎",
+   "effect_text": "本回合未受伤害时，首次出手追加 15% 伤害",
+   "effect": {
+    "code": "stalk",
+    "pct": 15
+   }
+  },
+  {
+   "id": 8304,
+   "name": "裂垒重炮",
+   "wtype": 8,
+   "template": 1684,
+   "icon": 5593,
+   "main": "atk",
+   "elements": [
+    1,
+    2
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 184,
+   "effect_name": "裂垒",
+   "effect_text": "伤害技无视敌人 20% 物抗与魔抗，对护盾伤害 +50%",
+   "effect": {
+    "code": "rampart",
+    "def_ignore": 20,
+    "shield_pct": 50
+   }
+  },
+  {
+   "id": 8305,
+   "name": "圣咏木槌",
+   "wtype": 3,
+   "template": 1671,
+   "icon": 5444,
+   "main": "mat",
+   "elements": [
+    8
+   ],
+   "element_pct": 20,
+   "hit_crit_pct": 25,
+   "heal_pct": 18,
+   "shelf": 184,
+   "effect_name": "三祷",
+   "effect_text": "每第 3 次施放治疗技时，再为全队回复本次治疗量的 30%",
+   "effect": {
+    "code": "third_prayer",
+    "every": 3,
+    "pct": 30
+   }
+  },
+  {
+   "id": 8306,
+   "name": "铁卫长戟",
+   "wtype": 9,
+   "template": 1664,
+   "icon": 5208,
+   "main": "atk",
+   "elements": [],
+   "element_pct": 0,
+   "hit_crit_pct": 25,
+   "mhp_pct": 8,
+   "damage_reduction_pct": 5,
+   "shelf": 184,
+   "effect_name": "铁卫",
+   "effect_text": "防御时，为生命最低的队友施加自身最大生命 8% 的护盾，持续 2 回合；每 2 回合 1 次",
+   "effect": {
+    "code": "iron_guard",
+    "hp_pct": 8,
+    "turns": 2,
+    "every": 2
+   }
+  },
+  {
+   "id": 8307,
+   "name": "罪典",
+   "wtype": 10,
+   "template": 1666,
+   "icon": 5633,
+   "main": "mat",
+   "elements": [
+    9,
+    7
+   ],
+   "element_pct": 24,
+   "hit_crit_pct": 35,
+   "skill_pct": 10,
+   "shelf": 184,
+   "effect_name": "录罪",
+   "effect_text": "每令敌人新受 1 种异常或减益，追加 8% 伤害，每次出手至多 16%",
+   "effect": {
+    "code": "record",
+    "pct": 8,
+    "max": 16
+   }
+  },
+  {
+   "id": 8308,
+   "name": "星砂杖",
+   "wtype": 6,
+   "template": 1678,
+   "icon": 5413,
+   "main": "mat",
+   "elements": [
+    7,
+    3
+   ],
+   "element_pct": 24,
+   "hit_crit_pct": 35,
+   "skill_pct": 10,
+   "shelf": 223,
+   "effect_name": "错落",
+   "effect_text": "凡技、玄技、天技交替施放，伤害技类别与上次不同时追加 12% 伤害",
+   "effect": {
+    "code": "stagger",
+    "pct": 12
+   }
+  },
+  {
+   "id": 8309,
+   "name": "鸣雷锤",
+   "wtype": 3,
+   "template": 1671,
+   "icon": 5426,
+   "main": "atk",
+   "elements": [
+    5,
+    4
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 223,
+   "effect_name": "落雷",
+   "effect_text": "每第 3 次施放伤害技时，对全体敌人追加 25% 伤害",
+   "effect": {
+    "code": "thunderfall",
+    "every": 3,
+    "pct": 25
+   }
+  },
+  {
+   "id": 8310,
+   "name": "贯阵长枪",
+   "wtype": 9,
+   "template": 1664,
+   "icon": 5186,
+   "main": "atk",
+   "elements": [
+    5,
+    1
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 223,
+   "effect_name": "贯阵",
+   "effect_text": "单体伤害技贯穿至另 1 名敌人，造成 30% 伤害；仅剩 1 名敌人时，改为对其追加 9% 伤害",
+   "effect": {
+    "code": "skewer",
+    "pct": 30,
+    "solo_pct": 9
+   }
+  },
+  {
+   "id": 8311,
+   "name": "连爆指虎",
+   "wtype": 5,
+   "template": 1685,
+   "icon": 5265,
+   "main": "atk",
+   "elements": [
+    1,
+    2
+   ],
+   "element_pct": 24,
+   "hit_crit_pct": 35,
+   "skill_pct": 10,
+   "shelf": 223,
+   "effect_name": "连爆",
+   "effect_text": "单次出手命中同一敌人 3 段以上时，追加 10% 伤害",
+   "effect": {
+    "code": "chain_blast",
+    "hits": 3,
+    "pct": 10
+   }
+  },
+  {
+   "id": 8312,
+   "name": "送葬巨斧",
+   "wtype": 4,
+   "template": 1661,
+   "icon": 5065,
+   "main": "atk",
+   "elements": [
+    1,
+    4
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 223,
+   "effect_name": "终葬",
+   "effect_text": "所有队友均已行动后出手时，追加 15% 伤害，每回合 1 次",
+   "effect": {
+    "code": "last_rite",
+    "pct": 15
+   }
+  },
+  {
+   "id": 8313,
+   "name": "不归",
+   "wtype": 11,
+   "template": 1657,
+   "icon": 4884,
+   "main": "atk",
+   "elements": [
+    1,
+    3
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 35,
+   "crit_dmg_pct": 16,
+   "shelf": 223,
+   "effect_name": "无返",
+   "effect_text": "连续施放同一伤害技时，第 2 次追加 6% 伤害，第 3 次起追加 12% 伤害；换招重置",
+   "effect": {
+    "code": "no_return",
+    "pct": 6,
+    "max": 12
+   }
+  },
+  {
+   "id": 8314,
+   "name": "流星蝴蝶剑",
+   "wtype": 12,
+   "template": 1668,
+   "icon": 5558,
+   "main": "atk",
+   "elements": [
+    1,
+    8
+   ],
+   "element_pct": 24,
+   "hit_crit_pct": 35,
+   "skill_pct": 10,
+   "shelf": 223,
+   "effect_name": "化蝶",
+   "effect_text": "出手命中时 25% 概率追加 20% 伤害；每未触发 1 次，概率 +25%，触发后重置",
+   "effect": {
+    "code": "butterfly",
+    "chance": 25,
+    "step": 25,
+    "pct": 20
+   }
+  }
+ ]
+}

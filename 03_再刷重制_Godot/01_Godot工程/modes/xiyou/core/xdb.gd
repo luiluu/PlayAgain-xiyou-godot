@@ -223,6 +223,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiJinran.new_rec(id, t)  # 天启篇法宝浸染（T602 J4）：表外材料物品「异源」（3401，仅启封档）
 	if id >= t.size() and XTianqiBreaker.has_new(name, id):
 		return XTianqiBreaker.new_rec(name, id, t)  # 天启篇破印兵器（T773 C2）：表外材料「破印铁」（3411）与状态「冻伤」（10961），仅启封档
+	if name == "Weapons" and id >= t.size() and XTianqiAbyssWeapons.has_new(name, id):
+		return XTianqiAbyssWeapons.new_rec(id, t)  # T931：启封深渊新武器（表外 8301 起，仅启封档）
 	if id >= t.size() and XXmasRecords.has_out_rec(name, id, t):
 		return XXmasRecords.out_rec(name, id, t)  # 西游档圣诞活动表外记录（T796）：仅西游档可读，不动共享原表
 	if id <= 0 or id >= t.size() or t[id] == null:
