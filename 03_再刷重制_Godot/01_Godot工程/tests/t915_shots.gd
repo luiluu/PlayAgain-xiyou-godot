@@ -25,6 +25,12 @@ func _reid_state() -> XState:
 	return s
 
 
+func _shot(name: String) -> void:
+	if not name.ends_with("_skill_resolve"):  # 那一张就是要看提示条，别的都先清掉
+		XSkinNoticeLane.reset()
+	await super(name)
+
+
 func _page_done(page: Node) -> void:
 	page.queue_free()
 	await _frames(4)
@@ -99,9 +105,11 @@ func _shot_battle(tag: String) -> void:
 			break
 		b._picked.emit("guard")
 		await _frames(4)
-	print("CMD ", tag, " ", _cmd_text(b), " states=", me.state_ids)
+	print("CMD ", tag, " ", b.cmd_win.entries.map(func(e): return str(e.text)), " states=", me.state_ids)
 	await get_tree().create_timer(0.6).timeout
 	await _shot(tag + "_battle_cmd")
+	b.cmd_win.select(b.cmd_win.entries.find_custom(func(e): return str(e.key) == "stype:1"))  # 先选中「战技」再打开，列表标题才是「战技」
+	await _frames(2)
 	b._picked.emit("stype:1")
 	await get_tree().create_timer(0.6).timeout
 	await _shot(tag + "_battle_list")
