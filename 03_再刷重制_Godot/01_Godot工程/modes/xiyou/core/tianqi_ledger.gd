@@ -2186,7 +2186,7 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 	var race_m_ign := clampf(1.0 - race_m_rate, 0.0, 1.0)
 	var hubris_p_ign := clampf(1.0 - hubris_p_rate, 0.0, 1.0)
 	var orb_ign := XTianqiOrbSets.def_ignore_rate(a, element, item, options)
-	var breaker_ign := XTianqiBreaker.def_ignore_rate(a, b, item, options)  # T773 C2：破印兵器无视防御（计入总上限）
+	var breaker_ign := XTianqiBreaker.def_ignore_rate(a, b, item, options) + XTianqiAbyssWeapons.def_ignore_rate(a, b, item, options)  # T773 C2：破印兵器无视防御；T931 裂垒（计入总上限）
 	var denom_p := race_p_rate * hubris_p_rate
 	var non_q_p := 0.0 if p_raw <= 0.0 else (p_raw / denom_p if denom_p > 1e-9 else 1.0)
 	var non_q_m := 0.0 if m_raw <= 0.0 else (m_raw / race_m_rate if race_m_rate > 1e-9 else 1.0)

@@ -317,6 +317,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiSuits.start(self)  # T778（2D 十二套招牌套）：初始化本场状态与 #182 古代遗迹开战能量恢复／补足 30（西游档无操作）
 	turn_start_logs.append_array(XTianqiOrbSets.start(self))  # T764（宝珠十套共鸣）：快照生效共鸣、坤岳开战护盾（西游档为空）
 	XTianqiBreaker.start_battle(self)  # T773 C2（破印兵器）：压阵枪开战护盾与本场初始化
+	XTianqiAbyssWeapons.start_battle(self)  # T931 深渊新武器：本场数据
 	XSukuna.start_tp(self)  # 宿傩 startBattle 包装（之后）：TP 至少 60
 	XCat.trial_start_battle(self)  # 小猫试炼 startBattle 包装（之后）：178 回满、TP 满
 	XTianqiMiemiezi.start_states(self)  # 天启篇咩咩子（T650）：开战移除状态之后补挂白刺／金刚棘状态栏
@@ -1731,6 +1732,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
 	XTianqiBreaker.act_begin(self, u, skill)  # T773 破印兵器：主动出手的行动帧
+	XTianqiAbyssWeapons.act_begin(self, u, skill)  # T931 深渊新武器：行动帧
 	logs.append_array(XTianqiQiling.act_begin(self, u, skill))  # 法宝浸染器灵（T599）：自然回合开始、行动帧
 	XTianqiSuitFixed.begin_action(self, u)  # T721：#24 饮魔整次行动击杀回魔帧（含主段、派生、追加，同行动最多触发 1 次）
 	XTianqiSuits.begin_action(self, u, skill if skill is Dictionary else {}, true)  # T778 R1（P1-1）：招牌套外层行动帧，与 act 末尾 end_action 严格成对
@@ -1802,6 +1804,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		u.guarding = true
 		XTianqiWeakB5A.guarded(self, u)  # 卡 5A（T885）：防御真做了（被控跳过的不算）
 		XTianqiBreaker.note_guard(self, u)  # T773 C2（破印兵器）：记录防御（裂山槌／贯岳／无声录）
+		XTianqiAbyssWeapons.note_guard(self, u)  # T931 铁卫
 		_user_tp_gain(u, skill)  # apply 命中后的 applyItemUserEffect：防御技能 2 的 tpGain 10（参照 battle_gaps guard.*）
 		_otb_user_shift(u, skill)
 		XStateEffects.run("deselect", u, gctx)
@@ -1822,6 +1825,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 			skill = null
 	XTianqiSkillPeak.end(self, u)  # T884：主动帧到此为止，之后的追击、反击、再次释放都不算
 	XTianqiBreaker.main_end(self)  # T773
+	XTianqiAbyssWeapons.main_end(self)  # T931
 	XTianqiQiling.main_end(self)  # 法宝浸染器灵（T599）：主动那一招执行完
 	XTianqiWeakAffix.set_kind(self, XTianqiWeakAffix.FOLLOW)  # 天启篇弱者专属词条：主动根执行完，之后都是原生追加
 	XAlienBattle.idle_window(self, u)  # O-116：敌人能动却没有有效行动，也算蚀术的原有合法行动窗口
@@ -1871,6 +1875,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiOrbSets.end_action(self, u, skill, started, skipped))  # T764（剑魄消耗／春生急救回复／夜行闪避刷新）
 	XTianqiSuits.end_action(self, u, skill, started, skipped)  # T778（2D 招牌套：冰冷延迟击杀／龙人叠双攻／秘术与奥数回蓝）
 	logs.append_array(XTianqiBreaker.act_end(self, started, skipped))  # T773 破印兵器：行动收尾（追击、溅射、反击、回能与击倒结算）
+	logs.append_array(XTianqiAbyssWeapons.act_end(self, started, skipped))  # T931 深渊新武器：特效结算（破印算完之后）
 	logs.append_array(XTianqiQiling.act_end(self, u, skill))  # 法宝浸染器灵（T599）：行动收尾（七首之龙看断首之前）
 	logs.append_array(XTianqiQiyinDragonRun.end_action(self))  # 七首之龙：打到段底断首、揭下一道印
 	XTianqiSkills.clear_main(u)  # T642：这次行动（含追加释放）定的主目标到此为止，之后的 AI 预演按主目标系数
@@ -3159,6 +3164,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
+		XTianqiAbyssWeapons.note_exec(self, u, skill)  # T931：最终那一招
 		if list.size() != guided.size() * maxi(1, times):
 			extra = []  # 甚尔主技能把目标收成一个、自己排段，由 XToji.effects 标
 		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary, extra)
@@ -3189,6 +3195,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
+	XTianqiAbyssWeapons.note_exec(self, u, skill)  # T931：最终那一招
 	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary, extra)
 	cast_segments(u, skill, targets, repeats, logs, extra)
 	XTianqiAffixBattle.note_cast_done(self, plan)
@@ -3305,6 +3312,7 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 		_die(t)
 		r.died = true
 	XTianqiSuits.after_horseman_strike(self, u, skill, t, r, hm_direct)  # T778 R3（P1-2）：四骑士主技能直伤补齐不死蚩尤 6 件反伤挂点（机制追加段 follow 不触发）
+	XTianqiAbyssWeapons.horseman_hit(self, u, t, hm_direct)  # T931 镜返：四骑士主技能也算直接命中
 	r.views = views([t, u])
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：四骑士主动技的直接命中也发同一个通知（v0.3.1 第二节第 2 条）
 	XTianqiBrandRealm.after_hit(self)  # 天启篇逆命境底（T514 核 P1-1）
@@ -3957,6 +3965,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	_hit_direct = XTianqiBreaker.hit_direct(self, u, skill, t)  # T773 R1：直接命中来源（斩风、指虎认它）
 	var prev_extra := _extra_hit
 	_extra_hit = XTianqiBreaker.extra_hit(self, u, skill, t, prev_hit)  # T838 R1：斩风多打的那一段（半伤）
+	var abyss_direct = XTianqiAbyssWeapons.direct_begin(self, u, skill, t)  # T931：主动那一招直接打中的
 	var r: Dictionary = XGuyu.apply(self, u, skill, t, func() -> Dictionary:
 		# 心钢 Game_Action.apply 包装（在谷雨之内，谷雨已置行动执行标记）：巨人吞噬没放成或已结算过，整次不生效（审查第 29 期 P3-2）
 		if XHeartsteel.blocks_apply(u, skill):
@@ -3969,6 +3978,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	_extra_hit = prev_extra
 	if blocked[0]:
 		_hit_direct = prev_hit
+		XTianqiAbyssWeapons.direct_end(self, abyss_direct)
 		return r  # 心钢拦下：里层的奈叶、心钢记账都不跑
 	if not XTianqiLedger.is_recast(self):
 		_after_eval_force(u, skill)  # YEP_SkillCore Game_Action.apply 末尾的 <After Eval>（六耳猕猴「模仿」856）
@@ -3989,6 +3999,8 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
 	XTianqiBreaker.after_apply(self, u, skill, t, r)  # T773 破印兵器：攒段、普攻回能
+	XTianqiAbyssWeapons.after_apply(self, u, skill, t, r)  # T931 深渊新武器：按目标记段数和伤害
+	XTianqiAbyssWeapons.direct_end(self, abyss_direct)
 	var direct = _hit_direct
 	_hit_direct = prev_hit
 	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r, direct)  # 法宝浸染器灵（T599）：命中、溢出、记账
@@ -4270,6 +4282,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	if not ql:
 		XXuanBattle.hp_after(u, t, value, item)  # 璇 60 级列星：归宿、星幕的消费
 	XTianqiBrand.sear_hit(self, u, t, hubris_before)  # 天启篇烙印灼痕：敌人打中我方、生命确实掉了才涨（开关关着不取数）
+	XTianqiAbyssWeapons.hurt(self, u, t, hubris_before)  # T931 潜猎：本回合被敌人打掉过血
 	XTianqiXinmoTraits.after_hp(self, u, t, value, hubris_before, item)  # 天启篇心魔特点（T318）：沾尘挂弱化、透骨叠／消骨裂
 	XTianqiBrandRealm.note_hit(self, t, value, hubris_before)  # 天启篇逆命境底（T514）：只记「真掉了血」，回复等这一击结算完（apply／horseman_strike 末尾）
 	return out
@@ -4341,7 +4354,7 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 	if troop_id > 0:
 		value = XZhenqi.hp_damage(t, value)
 	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：扣血前再夹一次（护盾账本之后还有出手者倍率）
-	value = t.absorb_shield(value)
+	value = XTianqiAbyssWeapons.absorb_shield(self, u, t, value)  # T931 裂垒：对护盾伤害 +50%；其余照 t.absorb_shield
 	value = XTianqiSuits.aizen_mp_absorb(self, u, t, value, _aizen_direct)  # T778 R1（#200 蓝染 3 件）：仅敌人直接伤害，在护盾／阻伤之后、真正落到 HP 扣除前结算 25% MP 代伤
 	if drain and not t.spar_dummy:  # T880 切磋：吸取招超过总生命也按打出的数记
 		value = minf(value, t.hp)
@@ -4686,6 +4699,7 @@ func _die(b: XBattler) -> void:
 	if XTianqiLedger.is_recast(self) and not nanoha_frame.is_empty():
 		(nanoha_frame.get("targets", []) as Array).erase(b)  # T826 R1：再放击倒不触发奈叶队友击杀永久属性奖励
 	XTianqiQiling.on_die(self, b)  # 法宝浸染器灵（T599）：倒下
+	XTianqiAbyssWeapons.on_die(self, b)  # T931 深渊新武器：倒下清叠层
 	XXmasGearBattle.on_actor_died(self, b)  # T802 接 F 挂点 5：姜饼人记倒下回合
 
 
@@ -5212,6 +5226,7 @@ func end_battle(result := -1) -> void:
 	XXmasStockingBattle.end_battle(self)  # T802 圣诞G：清平安夜账、摘先手标记
 	XTianqiQiyinRule.end(self, result)  # 七印祭坛：清本场规则；31～35 层野外打赢掉印钥
 	XTianqiBreaker.finish(self)  # T773 破印兵器：清本场数据
+	XTianqiAbyssWeapons.finish(self)  # T931 深渊新武器：清本场数据
 	XTianqiQiling.finish(self)  # 法宝浸染器灵（T599）：记账、清本场数据
 	XTianqiQiyinEffects.finish(self)  # 天启篇七印装备：清本场数据
 	XTianqiAffixBattle.finish(self)  # 天启篇词条：清本场数据
