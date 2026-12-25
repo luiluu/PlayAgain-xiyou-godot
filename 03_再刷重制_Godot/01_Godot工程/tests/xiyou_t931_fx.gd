@@ -47,6 +47,7 @@ func _run() -> void:
 	_butterfly()
 	_common()
 	_shielded()
+	_ledger_entries()
 	_attack_forms()
 	_xiyou()
 	kit.teardown()
@@ -889,6 +890,14 @@ func _shielded() -> void:
 		var l := _hit(sk)
 		var used := 1e12 - t.shield
 		check("shielded.%s" % row[2], d > 0.0 and t.hp == hp and _extra(l).size() == 1 and used == d * n + floorf(d * n * row[1] / 100.0), [d, used, _why(l)])
+		if row[2] in ["first", "rite"]:  # 打在护盾上也算用掉：同回合再打一个没动过的，不再触发；下一回合又有
+			t2.shield = 1e12
+			l = _hit(_skill(), t2)
+			check("shielded.%s_used_up" % row[2], _extra(l).is_empty() and 1e12 - t2.shield == d, _why(l))
+			_turn()
+			for m in lg.actors.slice(1):
+				lg._acted[m] = 1
+			check("shielded.%s_next_turn" % row[2], _extra(_hit(_skill(), t2)).size() == 1)
 	# 挡了一半：按整下算，不按漏过来的那点血算
 	_arena(8301)
 	var d := _plain()
@@ -941,6 +950,143 @@ func _shielded() -> void:
 	t.shield = 1e12
 	l = _hit()
 	check("shielded.thunder_single", _extra(l).size() == lg.alive(lg.enemies).size() and 1e12 - t.shield == d + floorf(d * 0.25) and _extra(l).filter(func(x): return not is_same(x[0], t)).all(func(x): return x[1] == floorf(d * 0.25)), _why(l))
+
+
+## 副手戴一把破印兵器（不封副手的单手新武器才戴得上）
+func _offhand(key: String) -> void:
+	var it := XTianqiBreaker.make(key, "seal", s)
+	s.register_gear(it)
+	XTianqiAffixRoll.set_affixes(it, [])
+	_put(a, 1, it)
+	_battle()
+
+
+## 开一个 a 的主段，里面跑 fn，返回这段时间记下的账 {目标: {n, dmg}}
+func _book(fn: Callable, sk: Dictionary, depth := 1) -> Dictionary:
+	W.act_begin(lg, a, sk)
+	lg._exec_depth = 1
+	W.note_exec(lg, a, sk)
+	lg._direct_target = t
+	lg._exec_depth = depth
+	fn.call()
+	lg._exec_depth = 0
+	lg._direct_target = null
+	W.main_end(lg)
+	return W._st(lg).frames.pop_back().hits
+
+
+## 记账入口逐个过：哪些算进「这次出手打出的伤害」，哪些不算。敌人有护盾、没护盾各来一遍，两遍记的数要一样
+func _ledger_entries() -> void:
+	for sh in [0.0, 1e12]:
+		var tag := "shield" if sh > 0.0 else "bare"
+		_arena(8301)
+		var d := _plain()
+		_battle()
+		var fill := func() -> void:
+			for e in lg.enemies:
+				e.shield = sh
+		var lost := func(e) -> float: return (e.mhp - e.hp) if sh == 0.0 else (sh - e.shield)
+		# 主段：记
+		fill.call()
+		var l := _hit()
+		check("book.main_%s" % tag, _extra(l).size() == 1 and lost.call(t) == d + floorf(d * 0.15), [d, lost.call(t), _why(l)])
+		# 多段：每段都记，合起来折一次
+		_battle()
+		fill.call()
+		l = _hit(_skill(98933, 1, 1, 3))
+		check("book.multi_%s" % tag, _extra(l).size() == 1 and lost.call(t) == d * 3.0 + floorf(d * 3.0 * 0.15), [d, lost.call(t), _why(l)])
+		# 群体：每名目标记自己的
+		_battle()
+		fill.call()
+		var each := []
+		W.ENABLED = false
+		_hit(_skill(98932, 1, 2))
+		for e in lg.enemies:
+			each.append(lost.call(e))
+		W.ENABLED = true
+		var alive_n := lg.enemies.size()
+		_battle()
+		fill.call()
+		l = _hit(_skill(98932, 1, 2))
+		var ok := _extra(l).size() == alive_n
+		for i in alive_n:
+			var e: XEnemy = lg.enemies[i]
+			var own: float = each[i]
+			ok = ok and own > 0.0 and lost.call(e) == own + floorf(own * 0.15)
+		check("book.group_%s" % tag, ok, [each, _why(l)])
+		# 溅射：不记。同一招带到别人身上的那一下、破印轰雷筒溅出去的都不算
+		_battle()
+		fill.call()
+		var sk := _skill()
+		var pair := func() -> void:
+			lg.apply(a, sk, t)
+			lg.apply(a, sk, t2)
+		var book := _book(pair, sk)
+		check("book.splash_same_skill_%s" % tag, book.size() == 1 and book.has(t) and book[t].n == 1 and book[t].dmg == d and lost.call(t2) > 0.0, book.values())
+		_offhand("hongleitong")
+		var runs := []
+		for on in [false, true]:  # 主目标不给护盾：破印全被挡下时本来就不溅；溅到的那名照 sh 给
+			W.ENABLED = on
+			_battle()
+			fill.call()
+			t.shield = 0.0
+			l = _hit()
+			runs.append([t.mhp - t.hp, lg.enemies.slice(1).reduce(func(m, e): return m + lost.call(e), 0.0)])
+		check("book.splash_breaker_%s" % tag, runs[0][1] > 0.0 and runs[1] == [runs[0][0] + floorf(runs[0][0] * 0.15), runs[0][1]], [runs, _why(l)])
+		# 派生：不记。副手穿云弩的附伤夹在直接命中收尾之前（小A P1-2 的场景）
+		_arena(8301)
+		_offhand("chuanyunnu")
+		a.shield = 100000.0
+		fill.call()
+		W.ENABLED = false
+		_hit()
+		var both: float = lost.call(t)
+		W.ENABLED = true
+		_battle()
+		a.shield = 100000.0
+		fill.call()
+		l = _hit()
+		check("book.derived_%s" % tag, both > d and _extra(l).size() == 1 and lost.call(t) == both + floorf(d * 0.15), [d, both, lost.call(t), _why(l)])
+		# 主段伤害为 0、只有附伤：不触发，次数也不用掉
+		_battle()
+		a.shield = 100000.0
+		fill.call()
+		var zero := _skill(98971)
+		zero.damage.formula = "0"
+		zero.damage.formulaProgram.source.sha256 = "t931_zero"
+		zero.damage.formulaProgram.steps[0].value.value = 0.0
+		l = _hit(zero)
+		check("book.derived_zero_main_%s" % tag, lost.call(t) > 0.0 and _extra(l).is_empty(), [lost.call(t), _why(l)])
+		check("book.derived_zero_keeps_count_%s" % tag, _extra(_hit()).size() == 1)
+		# 反击：不记。夹在自己主段里、拿同一招反击也不算
+		_arena(8301)
+		fill.call()
+		book = _book(func(): lg._counter_attack(t, a, sk), sk)
+		check("book.counter_%s" % tag, book.is_empty() and lost.call(t) > 0.0, [book.values(), lost.call(t)])
+		# 再次释放：不记。真的再放出来那次，追加仍只按第一下折
+		_arena(8301)
+		XTianqiAffixRoll.set_affixes(a.equips[0], [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+		_battle()
+		var seen := false
+		for k in 200:
+			fill.call()
+			for e in lg.enemies:
+				e.hp = e.mhp
+			l = _hit()
+			if _direct(l, a, t).size() == 2:
+				seen = true
+				check("book.recast_%s" % tag, _extra(l).size() == 1 and lost.call(t) == d * 2.0 + floorf(d * 0.15), [d, lost.call(t), _why(l)])
+				break
+			_turn()
+		check("book.recast_seen_%s" % tag, seen)
+		# 召唤：不记。启封里我方没有召唤物，唯一会「召唤」补一下的圣诞老人之影只有西游档能造；真有了也是另一个出手者，走下一行
+		check("book.summon_none_in_tianqi_%s" % tag, XXmasGear.create(s, "armor", XXmas.ARMOR_SHADOW).is_empty())
+		# 别人出手、自己的招里又放出一次同一招：都不算主段
+		_arena(8301)
+		book = _book(func(): lg.apply(b, sk, t), sk)
+		check("book.other_user_%s" % tag, book.is_empty(), book.values())
+		book = _book(func(): lg.apply(a, sk, t), sk, 2)
+		check("book.nested_cast_%s" % tag, book.is_empty(), book.values())
 
 
 ## 选普攻、变招打出伤害技：按打出来的那一招算（小A P2-2 的场景）

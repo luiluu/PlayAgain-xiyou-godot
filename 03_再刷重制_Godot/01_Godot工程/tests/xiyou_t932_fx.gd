@@ -27,6 +27,7 @@ func _run() -> void:
 	_tide()
 	_await_thunder()
 	_shared()
+	_derived28()
 	_xiyou28()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -749,6 +750,82 @@ func _shared() -> void:
 	check("shared.offhand_none", int(_un().halo) == 0 and W.fx(a, "halo").is_empty())
 	lg.end_battle(0)
 	check("shared.finish_clears", not lg.has_meta(W.META))
+
+
+## 命中后夹进来的附伤不混进主段：副手穿云弩的附伤在直接命中收尾之前打出来，打护盾时也不算进「扣盾前的伤害」。
+## 双手武器真局里戴不上副手，这里直接放进去，只为把每条读账的特效都过一遍
+func _derived28() -> void:
+	var rows := [
+		[1859, 30, "draw", func(): pass],
+		[1862, 22, "claw", func(): _hit(_skill(98934), a, t)],
+		[1865, 10, "halo", func(): _un().halo = 1],
+		[1866, 45, "wave", func(): _un().waves[t] = 2],
+		[1868, 35, "ember", func(): W._ignite(lg, b, t, 1000.0)],
+		[8315, 20, "tide", func(): a.tp = 100.0],
+		[8316, 7, "await", func():
+			for id in [FAN, XUAN, TIAN, 951, 130, 131, 132]:
+				a.learn_skill(id)
+			a.cooldowns.clear()
+			a.warmups.clear()
+			a.cooldowns[int(lg.battle_skills(a)[0].id)] = 5],
+	]
+	for row in rows:
+		for sh in [0.0, 1e12]:
+			_arena(row[0])
+			_offhand("chuanyunnu")
+			var got := {}
+			for fx in [false, true]:
+				for bolt in [false, true]:  # 自己没护盾，穿云弩不附伤；有护盾才附
+					_battle()
+					row[3].call()
+					a.shield = 100000.0 if bolt else 0.0
+					t.shield = sh
+					var hp: float = t.hp
+					var sk := _skill(XUAN) if row[2] == "draw" else _skill()
+					if fx:
+						_hit(sk)
+					else:
+						_bare(func(): _hit(sk))
+					got[[fx, bolt]] = (hp - t.hp) if sh == 0.0 else (sh - t.shield)
+			var d: float = got[[false, false]]
+			var add := floorf(d * row[1] / 100.0)
+			check("derived.%s_%s" % [row[2], "shield" if sh > 0.0 else "bare"], add > 0.0 and got[[false, true]] > d and got[[true, false]] == d + add and got[[true, true]] == got[[false, true]] + add, got)
+	# 龙咬记的账、灼瞳点火的底子、焚魂的追加
+	for sh in [0.0, 1e12]:
+		var tag := "shield" if sh > 0.0 else "bare"
+		_arena(1860)
+		_offhand("chuanyunnu")
+		var book := []
+		for bolt in [false, true]:
+			_battle()
+			a.shield = 100000.0 if bolt else 0.0
+			t.shield = sh
+			var hp: float = t.hp
+			_hit()
+			book.append([W._st(lg).dealt[t][a], (hp - t.hp) if sh == 0.0 else (sh - t.shield)])
+		check("derived.bite_%s" % tag, book[0][0] > 0.0 and book[1][0] == book[0][0] and book[1][1] > book[0][1], book)
+		_arena(1858)
+		_offhand("chuanyunnu")
+		book.clear()
+		for bolt in [false, true]:
+			_battle()
+			a.shield = 100000.0 if bolt else 0.0
+			t.shield = sh
+			var hp: float = t.hp
+			_hit()
+			book.append([XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.get("burn", {}).get("tick", 0.0), (hp - t.hp) if sh == 0.0 else (sh - t.shield)])
+		check("derived.eye_%s" % tag, book[0][0] > 0.0 and book[1][0] == book[0][0] and book[1][1] > book[0][1], book)
+	_arena(1869)
+	_offhand("chuanyunnu")
+	var half := []
+	for bolt in [false, true]:
+		_battle()
+		a.shield = 100000.0 if bolt else 0.0
+		t.hp = floorf(t.mhp * 0.75) + 100.0
+		t.refresh_resources()
+		t.shield = 1000.0
+		half.append(_extra(_hit()).map(func(x): return x[1]))
+	check("derived.soul_half", half[0].size() == 1 and half[0][0] > 0.0 and half[1] == half[0], half)
 
 
 ## 西游档：这 12 把旧武器照原记录，没有本场数据、没有特效；开关两边同种子逐项相同

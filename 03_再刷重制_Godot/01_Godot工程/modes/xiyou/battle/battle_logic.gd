@@ -4275,6 +4275,7 @@ static func _boss_output_value(u: XBattler, t: XBattler, value: float) -> float:
 ## 击穿后减半 → 吸取取 min(目标 HP) → 扣血；正伤害 onDamage 按扣量充 TP；吸取再给行动者回血。返回实际扣量。
 func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
 	var ql := XTianqiQiling.striking  # 法宝浸染器灵（T599）：器灵这一下跳过只跟出手者有关的几层（专属模块记账、无视护盾、吸血），目标侧、场地规则照过
+	var abyss_seg := XTianqiAbyssWeapons.seg_begin(self, item)  # T931：是不是主段自己那一下（引出的附伤不带招）
 	value = XTusu.book_heal(value)  # 止戈环 executeHpDamage 包装（最外层）：开刃·书的护持治疗 ×hemingRate
 	value = XTianqiXinmoTraits.hp_damage(self, u, t, value, item)  # 天启篇心魔特点（T318）：心魔打我方的整数倍率（在下面各保命之前）
 	value = XTianqiBrandRealm.big_hit(self, t, value)  # 天启篇迎劫境底（T514）：一下超过最大生命一半的部分少受三成（削减在保命之前）
@@ -4307,6 +4308,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	XTianqiAbyssWeapons.aegis_heal(self, t)  # T932 护佑：挡下后回血
 	XTianqiXinmoTraits.after_hp(self, u, t, value, hubris_before, item)  # 天启篇心魔特点（T318）：沾尘挂弱化、透骨叠／消骨裂
 	XTianqiBrandRealm.note_hit(self, t, value, hubris_before)  # 天启篇逆命境底（T514）：只记「真掉了血」，回复等这一击结算完（apply／horseman_strike 末尾）
+	XTianqiAbyssWeapons.seg_end(self, abyss_seg)
 	return out
 
 
