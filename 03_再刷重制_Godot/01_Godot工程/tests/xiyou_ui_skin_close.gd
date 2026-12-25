@@ -116,7 +116,7 @@ func _core() -> void:
 	check("core_drop_rows", not texts.any(func(t): return t.begins_with("品质") or t.begins_with("武器种类") or t.contains("价格")), texts)
 	check("core_row_colors", rows[0].color == XUiSkin.TEXT and rows[1].color == XUiSkin.TEXT, rows)
 	var secs := XSkinTemplatePage.help_sections(rows)
-	check("core_sections", secs.map(func(x): return x.title) == ["自带", "词条", "套装", "说明"] and secs[0].rows.size() == 3 and secs[3].rows[0].text == "一把普通的剑。", secs.map(func(x): return [x.title, x.rows.size()]))
+	check("core_sections", secs.map(func(x): return x.title) == ["基础", "词条", "套装", "说明"] and secs[0].rows.size() == 3 and secs[3].rows[0].text == "一把普通的剑。", secs.map(func(x): return [x.title, x.rows.size()]))
 	check("core_battle_card_above_otb", XSkinBattle.help_card_pos(Vector2(400, 500), Vector2(412, 310)).y + 310 <= XSkinOTBBar.POS.y - 12.0 \
 		and XSkinBattle.help_card_pos(Vector2(400, 100), Vector2(412, 310)).y == 100.0)
 	XUiSkin.CORE_V2 = false

@@ -28,50 +28,50 @@ const HIDDEN_SYMBOLS := ["wxxonoff", "wxlonoff", "wxtonoff"]
 const RENAME := {"battleCamera": "战斗镜头"}
 ## 一句话说明（小A文字审）；没写的显示空
 const DESC := {
-	"MapXy": "在地图上显示当前所在的坐标。",
-	"alwaysDash": "开启后角色始终奔跑，不用再按住加速键。",
-	"commandRemember": "战斗中记住每个角色上一次选的指令。",
-	"dhtg": "对话快速显示并自动跳过（选项除外）。只在本次游戏有效。",
-	"codexFollow": "队友是否跟在队长身后行走。",
-	"cq": "开启后可以穿过地图上的障碍。",
+	"MapXy": "",
+	"alwaysDash": "",
+	"commandRemember": "",
+	"dhtg": "对话快进（选项除外），仅本次运行",
+	"codexFollow": "",
+	"cq": "",
 	"codexCostumes": "选择各角色在战斗里的外观。",
-	"pingbiDrop": "屏蔽指定品质的武器与防具掉落，进入后设置。",
+	"pingbiDrop": "屏蔽指定品质装备",
 	"codexNotices": "选择哪些类别的消息要弹出提醒。",
 	"battleCamera": "战斗中的镜头移动和特写演出。",
 	"MOG_TrPopUpBattle_Key": "战斗中掉落物品时弹出的动画。",
-	"rareDropFxMode": "获得稀有装备与物品时的像素掉落演出。可选完整、柔和去闪、仅横幅或关。",
-	"CombatDamageRecordKey": "战斗中在右下角实时统计出战角色的伤害与占比。",
+	"rareDropFxMode": "稀有掉落演出：完整／柔和／横幅／关",
+	"CombatDamageRecordKey": "右下显示伤害统计",
 	"CombatDamageShow": "战斗中在敌我双方身上显示伤害与恢复数字。",
-	"CombatSkillAnimation": "战斗中播放技能动画。关闭后战斗更快。",
+	"CombatSkillAnimation": "播放技能动画，关闭可提速",
 	"codexSmartAI": "自动战斗时，由智能战斗 AI 来选择行动。",
-	"battleAniSpeed": "战斗动画与行动节奏的播放速度。倍数越高越快，「原速」为正常速度。",
-	"codexBattleAutoDefault": "开启后，每场战斗一开始就是自动战斗。",
-	"codexPartyFormation": "设置我方战斗中的站位阵型，按编队顺序站位。下一场战斗生效。",
+	"battleAniSpeed": "",
+	"codexBattleAutoDefault": "",
+	"codexPartyFormation": "站位阵型，下场战斗生效",
 	"codexBossStatusPanel": "与首领战斗时，显示首领的状态面板。",
 	"codexPowerEnabled": "显示战力数值与估算。",
-	"Boss": "本次游戏只遇到「稀有」的敌群。只在本次游戏有效。",
-	"BOSS": "本次游戏只遇到「罕见」的敌群。只在本次游戏有效。",
-	"boss": "本次游戏只遇到「极其稀有」的敌群。只在本次游戏有效。",
-	"codexEncounterTarget": "指定要遇到的敌群稀有度，档位越高对应越稀有的敌群。",
-	"ydgb": "本次游戏不再遇到随机战斗。",
-	"yd100": "本次游戏每走一步都会遇敌。",
-	"codexScreenFx": "大厅里的光尘、庆典粒子与氛围特效。",
-	"codexScreenSmooth": "开启后画面柔和放大；关闭后按屏幕分辨率直接绘制，更锐利。",
-	"codexQuality": "帧率、窗口大小、省电等画质选项，进入后设置。",
-	"codexUiSkin": "「新」是天启篇的新界面，「原版」沿用旧界面。切换后本页立即生效，退出设置将返回地图。",
-	"codexBattleDim": "在战斗背景上盖一层暗色，雪地、沙漠这类亮背景上的字和角色更清楚。可选关、15%、30%。",
-	"codexRingStyle": "穿齐七印套装、戴上骑士遗物或毕业武器时，装备页的栏位环换成对应的纹样。只改外观，不影响数值；关掉后所有人都用默认的环。",
-	"codexUiMotion": "选中条呼吸光、法阵转动等界面动画。选「简化」或「关」，选中条就不再呼吸。省电模式下默认为简化。",
-	"bgmVolume": "背景音乐的音量。每次调整 20。",
-	"bgsVolume": "环境音的音量。每次调整 20。",
-	"meVolume": "演出音乐的音量。每次调整 20。",
-	"seVolume": "音效的音量。每次调整 20。",
-	"HangUp": "设置自动挂机的范围、逃跑、技能、吃药与卖出等规则，进入后设置。",
-	"codexAndroidControls": "调整手机屏幕上的虚拟按键，进入后设置。",
-	"codexTestMode": "打开本机的测试功能。",
+	"Boss": "仅遇「稀有」敌群，仅本次运行有效。",
+	"BOSS": "仅遇「罕见」敌群，仅本次运行有效。",
+	"boss": "仅遇「极其稀有」敌群，仅本次运行有效。",
+	"codexEncounterTarget": "指定遇敌稀有度，越高越稀有。",
+	"ydgb": "仅本次运行不遇随机战斗。",
+	"yd100": "仅本次运行每步必遇敌。",
+	"codexScreenFx": "大厅光尘、庆典粒子与氛围特效。",
+	"codexScreenSmooth": "开启后画面柔和放大；关闭后按屏幕分辨率锐利绘制。",
+	"codexQuality": "帧率、窗口大小、省电等画质设置。",
+	"codexUiSkin": "「新」为天启篇界面，「原版」沿用旧界面。切换后立即生效，退出返回地图。",
+	"codexBattleDim": "战斗背景压暗（关／15%／30%）",
+	"codexRingStyle": "穿齐七印套装、遗物或毕业武器时切换装备环纹样（仅外观）。",
+	"codexUiMotion": "界面动画：完整／简化／关（省电默认简化）",
+	"bgmVolume": "",
+	"bgsVolume": "",
+	"meVolume": "",
+	"seVolume": "",
+	"HangUp": "设置自动挂机的范围、逃跑、技能、用药与出售规则。",
+	"codexAndroidControls": "调整手机虚拟按键。",
+	"codexTestMode": "打开本机测试功能。",
 	"codexGM": "打开测试工具。",
-	"codexWhatsNew": "再看一次这次更新了哪些内容。",
-	"codexConfigTransfer": "把当前设置导出成一段文本发给别人，或导入别人的配置，进入后操作。",
+	"codexWhatsNew": "查看更新说明。",
+	"codexConfigTransfer": "导出或导入配置文本。",
 }
 ## 子页类（确定进入，左右无用）
 const PAGE_SYMBOLS := ["HangUp", "pingbiDrop", "codexNotices", "codexAndroidControls", "codexQuality", "codexCostumes", "codexGM", "codexWhatsNew", "codexConfigTransfer"]
@@ -242,14 +242,7 @@ func status_of(i: int) -> String:
 
 func _sync_card(i: int) -> void:
 	var sym := str(scene._list[i][1])
-	var how := ""
-	if PAGE_SYMBOLS.has(sym):   # 先判子页：屏蔽掉落属会话开关，但确定是进子页
-		how = "确定进入。"
-	elif XOptionsScene._group(sym) in ["flag", "session"] or sym in ["codexFollow", "codexTestMode", "codexUiSkin"]:
-		how = "确定切换，左右键直接选择。"
-	else:
-		how = "确定或左右键调整。"
-	var sections := [{"title": "操作", "text": how}]
+	var sections := []
 	set_card({"title": row_name(i), "subtitle": status_of(i), "desc": str(DESC.get(sym, "")), "sections": sections})
 	card.queue_redraw()
 

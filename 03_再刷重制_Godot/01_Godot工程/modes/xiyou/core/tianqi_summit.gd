@@ -333,7 +333,7 @@ static func rechallenge_options(s: XState) -> Array:
 static func run_rechallenge(host, s: XState) -> bool:
 	var opts := rechallenge_options(s)
 	var labels := opts.map(func(n): return _rechallenge_label(s, int(n)))
-	labels.append("别的事")
+	labels.append("其他")
 	labels.append("离开")
 	var i: int = await host.show_text_with_choices("", 0, [XTianqiWarLine.line_text(scene("rechallenge_head")[0])], labels, labels.size() - 1)
 	if i == opts.size():

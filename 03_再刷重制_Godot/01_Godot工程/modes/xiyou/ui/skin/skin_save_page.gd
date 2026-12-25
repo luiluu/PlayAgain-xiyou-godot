@@ -22,9 +22,9 @@ static var ENABLED := true
 const T_LOAD_TITLE := "读档"
 const T_SAVE_TITLE := "存档"
 const T_EMPTY := "空"
-const T_RECENT := "最近存的"
+const T_RECENT := "最近保存"
 const T_PARTY := "队伍"
-const T_THIS := "这一档"
+const T_THIS := "本存档"
 const T_LINE := "天启之路"
 const LIST_W := 392.0
 const FACE_D := 76.0
@@ -195,7 +195,7 @@ func card_info() -> Dictionary:
 	var d = sc.data(slot_no)
 	if d == null:
 		return {"empty": true, "title": sc.plugin("Empty Game Text", T_EMPTY),
-			"subtitle": "按确定将当前进度存到这一格。" if sc.mode == "save" else "这一格还没有存档。"}
+			"subtitle": "确定存入当前进度" if sc.mode == "save" else "空档位"}
 	var out := {"title": location(d), "recent": slot_no == _recent,
 		"subtitle": "%s · %s" % [str(XDB.system().get("gameTitle", "")), file_name(slot_no)]}
 	var party := []
@@ -277,15 +277,15 @@ func confirm_data() -> Dictionary:
 	match str(XSaveScene.ACTIONS[sc.act][1]):
 		"load":
 			if sc.mode == "save":   # 游戏里（存档模式）读档：现在没存的进度会丢，找不回来——同覆盖、删除：橙边、光标停「取消」（协调 T292 返修）
-				return {"title": "读取这份存档？", "body": "读取后将回到%s。当前未保存的进度会丢失，无法找回。" % what, "buttons": ["读取", "取消"], "danger": true}
-			return {"title": "读取这份存档？", "body": "从%s继续游戏。" % what, "buttons": ["读取", "取消"]}
+				return {"title": "读取这份存档？", "body": "读取%s？未保存进度将丢失，不可恢复" % what, "buttons": ["读取", "取消"], "danger": true}
+			return {"title": "读取这份存档？", "body": "从%s继续游戏" % what, "buttons": ["读取", "取消"]}
 		"save":
 			if sc.seal_failed(sc.slot()):   # 校验失败的旧文件写盘时会改名留着（XSaveSeal.quarantine_if_failed），不是找不回来
-				return {"title": "覆盖这份存档？", "body": "将当前进度存入%s；原校验失败的文件会改名保留。" % what, "buttons": ["覆盖", "取消"], "danger": true}
-			return {"title": "覆盖这份存档？", "body": "用当前进度覆盖%s。原存档会消失，无法找回。" % what, "buttons": ["覆盖", "取消"], "danger": true}
+				return {"title": "覆盖这份存档？", "body": "存入%s；损坏的旧档另存备份" % what, "buttons": ["覆盖", "取消"], "danger": true}
+			return {"title": "覆盖这份存档？", "body": "覆盖%s？原存档不可恢复" % what, "buttons": ["覆盖", "取消"], "danger": true}
 	if sc.seal_failed(sc.slot()):   # 校验失败的档删除时同样改名留着（XSave.remove → XSaveSeal.quarantine_if_failed），不是找不回来（小A核 P2-1）
-		return {"title": "删除这份存档？", "body": "清空%s这一格；原校验失败的文件会改名保留。" % what, "buttons": ["删除", "取消"], "danger": true}
-	return {"title": "删除这份存档？", "body": "删除%s。删除后无法找回。" % what, "buttons": ["删除", "取消"], "danger": true}
+		return {"title": "删除这份存档？", "body": "清空%s；损坏的旧档另存备份" % what, "buttons": ["删除", "取消"], "danger": true}
+	return {"title": "删除这份存档？", "body": "删除%s？不可恢复" % what, "buttons": ["删除", "取消"], "danger": true}
 
 
 func _on_dialog_index(i: int) -> void:

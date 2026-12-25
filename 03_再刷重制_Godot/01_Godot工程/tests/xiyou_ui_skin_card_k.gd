@@ -296,7 +296,7 @@ func _orb() -> void:
 	t.index = 0
 	t.ok()
 	await frames()
-	var res_ok: bool = t.card.title_color == XUiSkin.GOLD and t.card.buttons.size() == 1 and str(t.card.buttons[0].text) == "知道了" and t.crumb.back() == "鉴定完成"
+	var res_ok: bool = t.card.title_color == XUiSkin.GOLD and t.card.buttons.size() == 1 and str(t.card.buttons[0].text) == "确定" and t.crumb.back() == "鉴定完成"
 	check("orb_result", res_ok, [t.card.title, t.card.buttons, t.crumb])
 	await shots("orb_result")
 	t.card.button_pressed.emit(0)
@@ -521,9 +521,9 @@ func _craft() -> void:
 		var r: Dictionary = page.list[i]
 		var it: Dictionary = sk.list.items[i]
 		if XCrafting.craftable(s, r):
-			rows_ok = rows_ok and it.right == "可做 %d" % XCrafting.amount_craftable(s, r) and not it.get("disabled", false)
+			rows_ok = rows_ok and it.right == "可制 %d" % XCrafting.amount_craftable(s, r) and not it.get("disabled", false)
 		else:
-			rows_ok = rows_ok and it.get("disabled", false) and it.right in ["等级不够", "材料不够", XSkinCraftingPage.currency_unit() + "不够"]
+			rows_ok = rows_ok and it.get("disabled", false) and it.right in ["等级不足", "材料不足", XSkinCraftingPage.currency_unit() + "不足"]
 		rows_ok = rows_ok and it.text == str(XCrafting.item_of(r.result).get("name", ""))
 	check("craft_rows", rows_ok, sk.list.items.slice(0, 3))
 	# 详情：说明、要求、材料（持有 / 需要）、费用

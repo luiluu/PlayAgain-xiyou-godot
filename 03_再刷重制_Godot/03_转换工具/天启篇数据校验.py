@@ -914,7 +914,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     # 3. 抽查（设计稿 v0.3 与 Kyo 11-11 01:21 整数版）
     spot = [
         ('物攻四阶极', x.line('atk', 4, 'perfect'), '极·物攻 +8%'),
-        ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '上品·伤害加成 +12%'),
+        ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '上品·伤害 +12%'),
         ('再动四阶极', x.line('reaction', 4, 'perfect'), '极·〔稀有〕每回合有 15% 概率多行动一次'),
         ('全能光环四阶极', x.line('aura_versatile', 4, 'perfect'), '极·全队·八项属性 +6%'),
         ('连击', x.line('combo', 4, 'perfect'), '〔稀有〕攻击次数 +1'),
@@ -926,9 +926,9 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     for name, got, exp in spot:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
-    check('吸血写出单次不超过最大生命 10%', '不超过自己最大生命的 10%' in x.detail('lifesteal', 4, 'perfect'))
+    check('吸血写出单次不超过最大生命 10%', '不超过自身最大生命的 10%' in x.detail('lifesteal', 4, 'perfect'))
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
-    check('光环说明写出同名全队只生效最高', '同名光环全队只生效数值最高的一条' in x.detail('aura_guard', 2, 'normal'))
+    check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
     check('连击说明不写阶和成色', (x.detail('combo', 4, 'perfect').splitlines() or [''])[0] == '传说词条', x.detail('combo', 4, 'perfect'))
     return bad
@@ -2900,6 +2900,224 @@ def skill_peak_rules(t: dict, groups: dict = None, affix: dict = None) -> list:
 
 def check_skill_peak(_args) -> bool:
     return _run_table('skill_peak.json', lambda t: skill_peak_rules(t, _load_opt('skill_groups.json'), _load_opt('affix_table.json')))
+
+
+def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, books: dict = None) -> list:
+    """skill_categories.json（T893／T897 技能两轴分类系统，XTianqiSkillCategory 读）：
+    档次四档（basic/fanji/xuanji/tianji）＋用途四类（damage/heal/revive/support）齐全、角标唯一、
+    淡雅配色避开 T888 属性色与品质色且在暗炭底 #1e1b1b 对比度 ≥ 4.5、
+    internal_tier_map／internal_role_map 覆盖 skill_groups 全类别、
+    non_damage_tiers 精确覆盖 skill_groups 全部非伤害主动招（治疗／复活／功能）且无多余键、
+    每个主动招（含 155 人归并表、共用普攻、角色缺漏、装备主动、通用书主动）必须同时有合法档次和合法用途。"""
+    bad, check = _checker()
+    want_tiers = ['basic', 'fanji', 'xuanji', 'tianji']
+    want_roles = ['damage', 'heal', 'revive', 'support']
+    non_basic_tiers = ['fanji', 'xuanji', 'tianji']
+    check('tier_order 为四档固定顺序', t.get('tier_order') == want_tiers, t.get('tier_order'))
+    check('role_order 为四用途固定顺序', t.get('role_order') == want_roles, t.get('role_order'))
+    tiers = t.get('tiers', {})
+    roles = t.get('roles', {})
+    check('tiers 恰好包含四档', isinstance(tiers, dict) and set(tiers) == set(want_tiers), sorted(tiers) if isinstance(tiers, dict) else tiers)
+    check('roles 恰好包含四用途', isinstance(roles, dict) and set(roles) == set(want_roles), sorted(roles) if isinstance(roles, dict) else roles)
+    # T888 属性色＋品质色（不得撞色）
+    forbidden = {
+        '#f47c7c', '#86d67f', '#6ba6f8', '#bf92f5', '#f0a04b', '#c9b318', '#5cd3d0',
+        '#bfe06a', '#f3a6d2', '#46e0b0',
+        '#ebf0f7', '#8fdc5a', '#80ff1c', '#39b9ff', '#9d88ff', '#ffa040', '#ffd65a', '#ff483c', '#ff5c84',
+    }
+
+    def _lum(hx: str) -> float:
+        r, g, b = (int(hx[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+        f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+    bg_lum = _lum('#1e1b1b')
+    badges = set()
+    names = set()
+    for axis_name, axis_keys, axis_map in (('tiers', want_tiers, tiers), ('roles', want_roles, roles)):
+        for k in axis_keys:
+            row = axis_map.get(k, {}) if isinstance(axis_map, dict) else {}
+            nm = row.get('name', '')
+            col = str(row.get('color', '')).lower()
+            bdg = row.get('badge', '')
+            tip = row.get('tip', '')
+            check('%s.%s 名称非空不重复' % (axis_name, k), isinstance(nm, str) and bool(nm) and nm not in names, nm)
+            names.add(nm)
+            check('%s.%s 角标非空不重复' % (axis_name, k), isinstance(bdg, str) and bool(bdg) and bdg not in badges, bdg)
+            badges.add(bdg)
+            if axis_name == 'roles' and k == 'damage':
+                check('roles.damage 不写冗余提示', tip == '', tip)
+            else:
+                check('%s.%s 提示短句 4～32 字' % (axis_name, k), isinstance(tip, str) and 4 <= len(tip) <= 32, tip)
+            hex_ok = bool(re.match(r'^#[0-9a-f]{6}$', col))
+            check('%s.%s 颜色为 #rrggbb 且不撞属性/品质色' % (axis_name, k), hex_ok and col not in forbidden, col)
+            if hex_ok:
+                cr = (_lum(col) + 0.05) / (bg_lum + 0.05)
+                check('%s.%s 在暗炭底对比度 ≥ 4.5' % (axis_name, k), cr >= 4.5, round(cr, 2))
+    timap = t.get('internal_tier_map', {})
+    rimap = t.get('internal_role_map', {})
+    check('internal_tier_map 全部落入四档', isinstance(timap, dict) and bool(timap) and all(v in want_tiers for v in timap.values()), timap)
+    check('internal_role_map 全部落入四用途', isinstance(rimap, dict) and bool(rimap) and all(v in want_roles for v in rimap.values()), rimap)
+    ndt = t.get('non_damage_tiers', {})
+    check('non_damage_tiers 为非空字典且值全为凡／玄／天技',
+          isinstance(ndt, dict) and bool(ndt) and all(str(k).isdigit() and v in non_basic_tiers for k, v in ndt.items()),
+          len(ndt) if isinstance(ndt, dict) else ndt)
+    if groups is not None:
+        g_types = set()
+        nd_ids = set()
+        miss_tier_or_role = []
+        for x in groups.get('actors', {}).values():
+            for g in x.get('groups', []):
+                base_t = g.get('type', '')
+                g_types.add(base_t)
+                mixed = g.get('types') or {}
+                for v in mixed.values():
+                    g_types.add(v)
+                for sid in g.get('ids', []):
+                    s_id = str(sid)
+                    eff = mixed.get(s_id, base_t)
+                    role = rimap.get(eff, '')
+                    if eff in timap:
+                        tier = timap[eff]
+                    else:
+                        nd_ids.add(s_id)
+                        tier = ndt.get(s_id, '') if isinstance(ndt, dict) else ''
+                    if tier not in want_tiers or role not in want_roles:
+                        miss_tier_or_role.append((s_id, eff, tier, role))
+        g_types.add('普攻')
+        check('internal_role_map 覆盖 skill_groups 全部内部类别', g_types <= set(rimap), sorted(g_types - set(rimap)))
+        check('skill_groups 每个主动招必须有档次和用途', not miss_tier_or_role, miss_tier_or_role[:10])
+        if isinstance(ndt, dict):
+            extra_ndt = sorted(set(ndt) - nd_ids)
+            miss_ndt = sorted(nd_ids - set(ndt))
+            check('non_damage_tiers 精确覆盖全部非伤害归并招且无多余键', not extra_ndt and not miss_ndt, {'extra': extra_ndt[:10], 'miss': miss_ndt[:10]})
+    rules = t.get('rules', {})
+    dt = rules.get('damage_tiers', {}) if isinstance(rules, dict) else {}
+    f_r, x_r, t_r = dt.get('fanji', {}), dt.get('xuanji', {}), dt.get('tianji', {})
+    check('damage_tiers TP 阈值严格递增',
+          all(_is_int(v) for v in (f_r.get('tp_max'), x_r.get('tp_min'), x_r.get('tp_max'), t_r.get('tp_min')))
+          and f_r['tp_max'] < x_r['tp_min'] <= x_r['tp_max'] < t_r['tp_min'], dt)
+    check('damage_tiers 冷却阈值严格递增',
+          all(_is_int(v) for v in (f_r.get('cd_max'), x_r.get('cd_min'), x_r.get('cd_max'), t_r.get('cd_min')))
+          and f_r['cd_max'] < x_r['cd_min'] <= x_r['cd_max'] < t_r['cd_min'], dt)
+    check('rules.boundaries 边界齐全',
+          isinstance(rules.get('boundaries'), dict)
+          and {'cooldown_only', 'mp_only', 'hp_cost_and_self_ko', 'free_action_no_cast_tier', 'support_with_chip_damage', 'prep_and_warmup', 'per_battle', 'custom_resource', 'awakening_and_fork', 'non_damage_tiers'} <= set(rules['boundaries'])
+          and all(isinstance(v, str) and bool(v) for v in rules['boundaries'].values()), list(rules.get('boundaries', {}).keys()))
+    exc = t.get('exceptions', [])
+    check('exceptions 每条含 id/category/reason',
+          isinstance(exc, list) and bool(exc) and all(_is_int(e.get('id')) and e.get('category') in want_tiers and isinstance(e.get('reason'), str) and bool(e['reason']) for e in exc), len(exc))
+    ex = t.get('extra_skills', {})
+    buckets = ('actor_missing', 'gear_active', 'general_books')
+    seen_extra = {}
+    for b in buckets:
+        m = ex.get(b, {}) if isinstance(ex, dict) else {}
+        check('extra_skills.%s 为非空字典' % b, isinstance(m, dict) and bool(m), b)
+        for sid, row in (m.items() if isinstance(m, dict) else []):
+            ok_pair = isinstance(row, dict) and set(row) == {'tier', 'role'} and row.get('tier') in want_tiers and row.get('role') in want_roles
+            check('extra_skills.%s 每个主动招必须有档次和用途' % b, str(sid).isdigit() and ok_pair, (sid, row))
+            check('extra_skills 跨桶不重复', sid not in seen_extra, (sid, seen_extra.get(sid), b))
+            seen_extra[sid] = b
+    sg_ids = set()
+    if groups is not None:
+        sg_ids.update(str(i) for i in groups.get('attack_shared', []))
+        for x in groups.get('actors', {}).values():
+            sg_ids.update(str(i) for i in x.get('attack', []))
+            for g in x.get('groups', []):
+                sg_ids.update(str(i) for i in g.get('ids', []))
+        overlap = sorted(set(seen_extra) & sg_ids)
+        check('extra_skills 不与 skill_groups 重叠', not overlap, overlap[:10])
+    if rework is not None and groups is not None:
+        passive = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
+        miss_gear = []
+        for k, v in rework.get('skills', {}).items():
+            if not k.isdigit() or not isinstance(v, dict):
+                continue
+            if not (v.get('actor') is None or v.get('actor_only')):
+                continue
+            if v.get('kind') in passive or v.get('kind') == '敌人自疗':
+                continue
+            if k not in sg_ids and k not in seen_extra:
+                miss_gear.append(k)
+        check('装备/套装主动招全部有档次和用途', not miss_gear, miss_gear[:10])
+    if books is not None and groups is not None:
+        db_path = DATA_DIR.parent / 'generated' / 'db' / 'Skills.json'
+        if db_path.is_file():
+            db_sk = {s['id']: s for s in json.loads(db_path.read_text(encoding='utf-8')) if s}
+            miss_gb = []
+            for k in books.get('skills', {}):
+                if not k.isdigit():
+                    continue
+                s = db_sk.get(int(k), {})
+                if s.get('stypeId') in (4, 10, 11) or s.get('occasion', 3) == 3:
+                    continue
+                if k not in sg_ids and k not in seen_extra:
+                    miss_gb.append(k)
+            check('通用技能书主动招全部有档次和用途', not miss_gb, miss_gb[:10])
+    fsubs = t.get('followup_sub_ids', [])
+    check('followup_sub_ids 为非空正整数数组且无重复',
+          isinstance(fsubs, list) and bool(fsubs) and all(_is_int(x) and x > 0 for x in fsubs) and len(set(fsubs)) == len(fsubs), fsubs)
+    if isinstance(fsubs, list):
+        bad_fsub = [x for x in fsubs if str(x) not in seen_extra and str(x) not in sg_ids]
+        check('followup_sub_ids 均已在分类表中登记', not bad_fsub, bad_fsub)
+    dual = t.get('dual_attack_book_tiers', {})
+    check('dual_attack_book_tiers 为非空字典且值全为凡／玄／天技',
+          isinstance(dual, dict) and bool(dual) and all(str(k).isdigit() and v in non_basic_tiers for k, v in dual.items()), dual)
+    if isinstance(dual, dict) and groups is not None:
+        atk_shared = {str(i) for i in groups.get('attack_shared', [])}
+        bad_dual = [k for k in dual if k not in atk_shared]
+        check('dual_attack_book_tiers 均在 skill_groups.attack_shared 中', not bad_dual, bad_dual)
+    pov = t.get('panel_overrides', {})
+    if pov:
+        check('panel_overrides 为字典且键为数字技能号',
+              isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
+              list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
+        if isinstance(pov, dict):
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            bad_pov = []
+            for k, v in pov.items():
+                if not isinstance(v, dict):
+                    continue
+                extra_k = set(v) - allow_k
+                if extra_k:
+                    bad_pov.append((k, '非法键', sorted(extra_k)))
+                # detail_only＝清掉旧说明带出来的解释、只留覆写的；得是 true，且本条自己写了内容
+                if 'detail_only' in v and (v['detail_only'] is not True or not (v.get('detail') or v.get('attach'))):
+                    bad_pov.append((k, 'detail_only', v['detail_only']))
+                for lst_k in ('attach', 'cond'):
+                    for line in v.get(lst_k, []):
+                        if not isinstance(line, str) or len(line) > 30:
+                            bad_pov.append((k, lst_k, line))
+            check('panel_overrides 字段合法且附加/条件单行 ≤ 30 字', not bad_pov, bad_pov[:8])
+    hits = {k: v for k, v in t.get('panel_hits', {}).items() if k != '_说明'}
+    bad_hits = [(k, v) for k, v in hits.items() if not (k.isdigit() and isinstance(v, dict) and set(v) <= {'main', 'rest', 'split', 'rest_rate'}
+                and all(isinstance(n, int) and n >= 1 for n in v.values()) and 'main' in v)]
+    check('panel_hits 键为技能号、值为正整数段数', not bad_hits, bad_hits[:8])
+    cast = {k: v for k, v in t.get('panel_cast', {}).items() if k != '_说明'}
+    bad_cast = [(k, v) for k, v in cast.items() if not (k.isdigit() and isinstance(v, int) and v > 0 and str(v) not in cast)]
+    check('panel_cast 键和值都是技能号，不连环', not bad_cast, bad_cast[:8])
+    return bad
+
+
+def check_skill_categories(_args) -> bool:
+    ok = _run_table('skill_categories.json', lambda t: skill_categories_rules(
+        t, _load_opt('skill_groups.json'), _load_opt('skill_rework.json'), _load_opt('general_books.json')))
+    base_dir = Path(__file__).resolve().parents[1]
+    tsv_p = base_dir / '04_验证' / 'T893_技能类别' / '全技能面板导出.tsv'
+    ex_p = base_dir / '04_验证' / 'T893_技能类别' / '面板校验例外.json'
+    if tsv_p.exists():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('export_skill_panel', Path(__file__).resolve().parent / '导出技能面板.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        errs = mod.check_tsv(tsv_p, ex_p, base_dir)
+        if errs:
+            print(f'全技能面板导出.tsv 规则自检不通过（{len(errs)} 处）：')
+            for r, sid, nm, det in errs[:12]:
+                print(f'  [{r}] {sid} {nm} | {det}')
+            return False
+        print('全技能面板导出.tsv 规则自检：通过（0 处违规）')
+    return ok
 
 
 def check_reforge(_args) -> bool:
@@ -7885,6 +8103,7 @@ CHECKS = [
     ('affix_slots', check_affix_slots),
     ('skill_level', check_skill_level),
     ('skill_peak', check_skill_peak),
+    ('skill_categories', check_skill_categories),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),

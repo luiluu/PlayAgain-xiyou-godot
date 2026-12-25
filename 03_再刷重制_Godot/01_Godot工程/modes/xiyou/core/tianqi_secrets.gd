@@ -602,8 +602,8 @@ static func learn_reason(a, skill_id: int, s: XState = null) -> String:
 				return "此秘籍仅%s可修习" % who_nm
 	if a.skill_ids.has(skill_id):
 		if is_sealed(a, skill_id, s):
-			return "已学会此秘籍（已封印），请在技能页启封，启封后生效"
-		return "已经学会这本秘籍"
+			return "已习得（封印中），启封后生效"
+		return "已习得"
 	if gongfa_on(s) and _gongfa_by_skill.has(skill_id):
 		var higher := _owned_school_higher_or_same(a, skill_id)
 		if higher > 0:
@@ -618,7 +618,7 @@ static func learn_reason(a, skill_id: int, s: XState = null) -> String:
 	var cap := limit(a, s)
 	var used := used_slots(a, s)
 	if cap > 0 and used >= cap:
-		return "%s%s最多装备 %d 本秘籍（当前 %d / %d），请先在技能页封印已有秘籍" % [_cap_prefix(s), tier_of(a, s), cap, used, cap]
+		return "%s%s秘籍上限 %d（%d / %d），须先封印 1 本" % [_cap_prefix(s), tier_of(a, s), cap, used, cap]
 	return ""
 
 
@@ -681,11 +681,12 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 				continue
 			need43 += 1
 		if need43 == 0:
-			return "已学会此秘籍（已封印），请在技能页启封，启封后生效" if has_sealed43 else "已经学会这本秘籍"
+			return "已习得（封印中），启封后生效" if has_sealed43 else "已习得"
 		var cap43 := limit(target, s)
 		var used43 := used_slots(target, s)
 		if cap43 > 0 and used43 + need43 > cap43:
-			return "%s%s最多装备 %d 本秘籍（当前 %d / %d，本书需 %d 格），请先在技能页封印已有秘籍" % [_cap_prefix(s), tier_of(target, s), cap43, used43, cap43, need43]
+			var lack43 := used43 + need43 - cap43
+			return "%s%s秘籍上限 %d（%d / %d，本书需 %d 格），须先封印 %d 本" % [_cap_prefix(s), tier_of(target, s), cap43, used43, cap43, need43, lack43]
 		return ""
 	# 3) 公共事件教技能（code 44）
 	if _ce_item_info.has(iid):
@@ -721,7 +722,7 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 					break
 		if max_need == 0:
 			var any_sealed := slot_sids.any(func(id): return is_sealed(target, id, s))
-			var msg0 := "已学会此秘籍（已封印），请在技能页启封，启封后生效" if any_sealed else "已经学会这本秘籍"
+			var msg0 := "已习得（封印中），启封后生效" if any_sealed else "已习得"
 			return ("%s：%s" % [target.display_name(), msg0]) if fixed_actor > 0 else msg0
 		# 非固定角色且每条分支只学 1 个技能的升星/多选一类 CE（精通 1~5★、小药丸、通用心法）：
 		# 若当前生效格已有同组中任意一本，则为原地替换/升星，净增 0 格，放行
@@ -733,9 +734,10 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 		var cap := limit(target, s)
 		var used := act.size()
 		if cap > 0 and used + max_need > cap:
+			var lack := used + max_need - cap
 			if max_need > 1:
-				return "%s%s最多装备 %d 本秘籍（当前 %d / %d，本书需 %d 格），请先在技能页封印已有秘籍" % [_cap_prefix(s), who, cap, used, cap, max_need]
-			return "%s%s最多装备 %d 本秘籍（当前 %d / %d），请先在技能页封印已有秘籍" % [_cap_prefix(s), who, cap, used, cap]
+				return "%s%s秘籍上限 %d（%d / %d，本书需 %d 格），须先封印 %d 本" % [_cap_prefix(s), who, cap, used, cap, max_need, lack]
+			return "%s%s秘籍上限 %d（%d / %d），须先封印 %d 本" % [_cap_prefix(s), who, cap, used, cap, lack]
 	return ""
 
 
@@ -781,16 +783,16 @@ static func seal_cost(s: XState, a = null) -> int:
 
 static func seal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 	if not on(s):
-		return {"ok": false, "reason": "秘籍格系统未开启"}
+		return {"ok": false, "reason": "秘籍格未开启"}
 	if s == null:
 		s = XState.current
 	if a == null or not a.skill_ids.has(skill_id) or not occupies_slot(skill_id):
-		return {"ok": false, "reason": "该技能不属于可封印的秘籍"}
+		return {"ok": false, "reason": "非秘籍技能"}
 	if is_sealed(a, skill_id, s):
-		return {"ok": false, "reason": "该秘籍已经处于封印状态"}
+		return {"ok": false, "reason": "已封印"}
 	var cost := seal_cost(s, a)
 	if cost > 0 and s.gold < cost:
-		return {"ok": false, "reason": "精魂不足（封印需要 %s 精魂）" % XMenu._group(cost), "cost": cost}
+		return {"ok": false, "reason": "精魂不足（需 %s）" % XMenu._group(cost), "cost": cost}
 	if cost > 0:
 		s.gold -= cost
 	var row := _write_actor(s, a.actor_id)
@@ -804,11 +806,11 @@ static func seal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 
 static func unseal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 	if not on(s):
-		return {"ok": false, "reason": "秘籍格系统未开启"}
+		return {"ok": false, "reason": "秘籍格未开启"}
 	if s == null:
 		s = XState.current
 	if a == null or not is_sealed(a, skill_id, s):
-		return {"ok": false, "reason": "该秘籍未处于封印状态"}
+		return {"ok": false, "reason": "未封印"}
 	if gongfa_on(s):
 		_ensure_index()
 		var sp: Dictionary = _gongfa_by_skill.get(skill_id, {})
@@ -828,7 +830,7 @@ static func unseal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 		var cap := limit(a, s)
 		var used := used_slots(a, s)
 		if cap > 0 and used >= cap:
-			return {"ok": false, "reason": "秘籍格已满（%d / %d），请先封印一本生效中的秘籍" % [used, cap]}
+			return {"ok": false, "reason": "秘籍格已满（%d / %d），须先封印 1 本" % [used, cap]}
 	var row := _write_actor(s, a.actor_id)
 	var arr: Array = row["sealed"]
 	arr.erase(skill_id)
@@ -1050,16 +1052,16 @@ static func ui_card_actions(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 	if is_entry_sealed(sk):
 		var sid := int(sk.get("id", 0))
 		var can_up := (is_conversion_skill(sid) and active_conversion_id(a, s) > 0) or used_slots(a, s) < limit(a, s)
-		tag = "已封印 · 不生效"
+		tag = "秘籍格 %d / %d" % [used_slots(a, s), limit(a, s)]
 		btns.append({"text": "启封秘籍", "action": "unseal", "disabled": not can_up})
 	else:
 		var cost := seal_cost(s, a)
 		var bonus := difficulty_bonus(s)
 		var dname := difficulty_name(s) if bonus > 0 else ""
 		if bonus > 0 and dname != "":
-			tag = "占秘籍格（%d / %d，%s +%d）" % [used_slots(a, s), limit(a, s), dname, bonus]
+			tag = "秘籍格 %d / %d（%s +%d）" % [used_slots(a, s), limit(a, s), dname, bonus]
 		else:
-			tag = "占秘籍格（%d / %d）" % [used_slots(a, s), limit(a, s)]
+			tag = "秘籍格 %d / %d" % [used_slots(a, s), limit(a, s)]
 		if cost == 0:
 			btns.append({"text": "免费封印", "action": "seal", "disabled": false})
 		else:
@@ -1089,12 +1091,12 @@ static func ui_confirm_spec(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 		var can_up := true
 		if old_conv > 0:
 			var old_nm := str(XDB.rec("Skills", old_conv).get("name", ""))
-			body = "启封后将与当前生效的%s互换（不额外占格），被动立即生效。" % _quote_name(old_nm)
+			body = "与%s互换，不占格，即刻生效。" % _quote_name(old_nm)
 		elif used_slots(a, s) >= limit(a, s):
 			can_up = false
-			body = "当前秘籍格已满（%d / %d），请先封印一本生效中的秘籍。" % [used_slots(a, s), limit(a, s)]
+			body = "秘籍格已满（%d / %d），须先封印 1 本。" % [used_slots(a, s), limit(a, s)]
 		else:
-			body = "启封后将占用 1 个秘籍格（当前 %d / %d），被动立即生效。" % [used_slots(a, s), limit(a, s)]
+			body = "占 1 秘籍格（%d / %d），即刻生效。" % [used_slots(a, s), limit(a, s)]
 		var buttons: Array = [{"text": "确认启封", "disabled": not can_up, "action": "unseal"}]
 		if free:
 			buttons.append({"text": "结束免费期", "disabled": false, "action": "finish_free"})
@@ -1127,7 +1129,7 @@ static func ui_action_toast(action: String, sk_name: String, res: Dictionary) ->
 	if not on():
 		return ""
 	if not bool(res.get("ok", false)):
-		return str(res.get("reason", "操作失败"))
+		return str(res.get("reason", "未能完成"))
 	var qnm := _quote_name(sk_name)
 	match action:
 		"seal":
@@ -1456,7 +1458,7 @@ static func _build_state_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 		traits.append({"code": 21, "dataId": i, "value": rate})
 	out["traits"] = traits
 	var fd := int(sp.get("final_dmg_pct", 8))
-	var sn := str(sp.get("state_note", "全属性+%d%%，最终伤害+%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
+	var sn := str(sp.get("state_note", "全属性+%d%%，伤害+%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
 	var note := "<BuffType:祝福>\n<StateNote>\n%s\n</StateNote>\n<passiveHarmRi:%d>" % [sn, fd]
 	out["note"] = note
 	out["meta"] = XTianqiSkills.parse_meta(note)

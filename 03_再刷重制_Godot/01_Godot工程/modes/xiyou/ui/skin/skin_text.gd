@@ -77,7 +77,11 @@ static func _in_token(seg: String, i: int) -> bool:
 	var b := seg[i]
 	if _is_alnum(a) and (_is_alnum(b) or b == "%"):
 		return true
-	if (a == "+" or a == "-") and _is_digit(b):
+	if a in "+-−±×＋" and _is_digit(b):
+		return true
+	if b == "±" and a == " " and seg.substr(maxi(0, i - 3), 3) == "浮动 ":
+		return true
+	if (a == "浮" and b == "动") or (a == "动" and b == " " and seg.substr(i, 2) == " ±"):
 		return true
 	if _is_alnum(a) and b == "-" and i + 1 < seg.length() and _is_alnum(seg[i + 1]):
 		return true

@@ -485,7 +485,7 @@ static func upgrade(s: XState, item: Dictionary, rng := Callable()) -> Dictionar
 		item.description = snap_desc
 		if had_desc_base:
 			item["tianqi_desc_base"] = snap_desc_base
-		return {"error": "升阶词条补全异常，材料未消耗"}
+		return {"error": "升阶失败，材料未消耗"}
 	_pay_price(s, upgrade_price())
 	XTianqiAffixRoll.set_affixes(item, list)
 	for a in s.members():

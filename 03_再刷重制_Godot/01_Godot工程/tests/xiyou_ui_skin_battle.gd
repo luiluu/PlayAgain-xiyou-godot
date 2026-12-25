@@ -4,6 +4,7 @@ extends Node
 ## 窗口模式加 -- --out=<目录> 截图；再加 --wide 时整个窗口改 1600×720＋KEEP_HEIGHT（看 20:9 铺满后环和列表的位置）。
 
 const MAP_SCENE := "res://modes/xiyou/map/map_scene.tscn"
+const TestEnv = preload("res://tests/xiyou_test_env.gd")
 var results := []
 var out_dir := ""
 var tablet := false
@@ -113,6 +114,7 @@ func _global(w: Control, local: Vector2) -> Vector2:
 
 
 func _run() -> void:
+	TestEnv.isolate("xiyou_ui_skin_battle")
 	if tablet and DisplayServer.get_name() != "headless":   # p1fix：4:3 平板窗口（战斗不 request_wide，视口 1280×720 上下黑边）
 		get_window().size = Vector2i(1024, 768)
 		await _frames(5)
@@ -179,7 +181,7 @@ func _ring(b: XBattleScene, a: XActor) -> void:
 		return
 	var ring: XSkinBattleRing = r
 	_check("ring_entries", ring.entries.map(func(e): return e.text) == ["攻击", "战技", "魔法", "防御", "物品", "逃跑"], ring.entries.map(func(e): return e.text))
-	_check("ring_title", ring.title == a.display_name() + "的行动", ring.title)   # T096：同样稿
+	_check("ring_title", ring.title == a.display_name() + "的回合", ring.title)   # T892：「的行动」统一改「的回合」
 	var feet: Vector2 = b._origin + b.sprites[a].position
 	# 环心＝脚底＋OFFSET，整环夹在画面里（战斗站位两排错开／菱形时下排角色站得低，环会被往上夹，party-formation 合并后）
 	var want: Vector2 = b.sprites[a].position + XSkinBattleRing.OFFSET - ring.center
@@ -281,7 +283,7 @@ func _reasons(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 	a.tp = 0.0
 	var row := b._list_entry(a, cold, false)
 	var d := XSkinBattle.decorate(L, a, cold, row, false)
-	_check("reason_tp_short", not bool(d.enabled) and str(d.reason) == "TP 不够", d.reason)
+	_check("reason_tp_short", not bool(d.enabled) and str(d.reason) == "TP 不足", d.reason)
 	var one := XSkinBattleSkillList.create_list(b.ui, [d], "战技")
 	one.active = false  # 只看说明栏，不收键
 	# T371：列表压在敌人名牌上，说明栏第一行不被名牌挡（截图：新层级／旧层级对照）
@@ -293,13 +295,13 @@ func _reasons(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 	one.z_index = XSkinBattleSkillList.GAUGE_Z
 	one.position = Vector2(300, 260)   # T360 F-16 截图：不能用的行＋说明栏写原因
 	await _shot("t360_reason_foot")
-	_check("reason_foot_only_reason", one.foot_text() == "TP 不够", one.foot_text())
+	_check("reason_foot_only_reason", one.foot_text() == "TP 不足", one.foot_text())
 	one.queue_free()
 	await _frames(1)
 	a.tp = tp
 	_check("reason_restored", L.can_use(a, cold))
 	# 范围文字：攻击（scope 1）、全体（2）、自己（11）
-	_check("scope_texts", XSkinBattle.target_text(a, XDB.rec("Skills", 1)) == "敌方单体" and XSkinBattle.SCOPE_TEXT[2] == "敌方全体" and XSkinBattle.SCOPE_TEXT[11] == "自己")
+	_check("scope_texts", XSkinBattle.target_text(a, XDB.rec("Skills", 1)) == "敌方单体" and XSkinBattle.SCOPE_TEXT[2] == "敌方全体" and XSkinBattle.SCOPE_TEXT[11] == "自身")
 
 
 ## 物品列表：标题「物品」、右侧「×数量」、说明栏「用完剩 ×n」

@@ -1,0 +1,2714 @@
+{
+  "_说明": "T893／T897 技能两轴分类系统唯一数据源（D512／D516；XTianqiSkillCategory 读）。两根轴：档次（basic/fanji/xuanji/tianji）与用途（damage/heal/revive/support）。代码内部 type 键（skill_groups.json／skill_peak.json）不改，显示名、配色、角标形状、点击说明、归类规矩、非伤害招档次表与表外主动招双轴归类全写在这一处。定案：范围标「单体＋全体」的 16 招（先打主目标再波及全体）在符文之语中统一按单体技结算。",
+  "tier_order": [
+    "basic",
+    "fanji",
+    "xuanji",
+    "tianji"
+  ],
+  "role_order": [
+    "damage",
+    "heal",
+    "revive",
+    "support"
+  ],
+  "tiers": {
+    "basic": {
+      "name": "普攻",
+      "color": "#b2ada6",
+      "badge": "ring_dot",
+      "tip": "无消耗，积攒 TP"
+    },
+    "fanji": {
+      "name": "凡技",
+      "color": "#c8c4bc",
+      "badge": "diamond",
+      "tip": "低消耗，冷却 2 回合以内"
+    },
+    "xuanji": {
+      "name": "玄技",
+      "color": "#9ab5c9",
+      "badge": "double_diamond",
+      "tip": "中消耗，或冷却 3～4 回合"
+    },
+    "tianji": {
+      "name": "天技",
+      "color": "#dec998",
+      "badge": "star4",
+      "tip": "高消耗或长冷却，每场限次"
+    }
+  },
+  "roles": {
+    "damage": {
+      "name": "伤害",
+      "color": "#cfa096",
+      "badge": "blade",
+      "tip": ""
+    },
+    "heal": {
+      "name": "治疗",
+      "color": "#9ec4ad",
+      "badge": "cross",
+      "tip": "回复生命"
+    },
+    "revive": {
+      "name": "复活",
+      "color": "#d8b2a8",
+      "badge": "wings",
+      "tip": "复活倒下的队友"
+    },
+    "support": {
+      "name": "辅助",
+      "color": "#b9afc4",
+      "badge": "hexagon",
+      "tip": "护盾、增益、控制"
+    }
+  },
+  "internal_tier_map": {
+    "普攻": "basic",
+    "常规·单体": "fanji",
+    "常规·全体": "fanji",
+    "常规·多段或随机": "fanji",
+    "爆发": "xuanji",
+    "大招": "tianji"
+  },
+  "internal_role_map": {
+    "普攻": "damage",
+    "常规·单体": "damage",
+    "常规·全体": "damage",
+    "常规·多段或随机": "damage",
+    "爆发": "damage",
+    "大招": "damage",
+    "治疗": "heal",
+    "复活": "revive",
+    "功能": "support"
+  },
+  "non_damage_tiers": {
+    "73": "fanji",
+    "108": "fanji",
+    "313": "tianji",
+    "320": "fanji",
+    "326": "tianji",
+    "329": "fanji",
+    "561": "fanji",
+    "622": "tianji",
+    "623": "fanji",
+    "692": "tianji",
+    "742": "tianji",
+    "749": "tianji",
+    "825": "tianji",
+    "1014": "tianji",
+    "1016": "fanji",
+    "1112": "xuanji",
+    "1118": "fanji",
+    "1120": "tianji",
+    "1122": "tianji",
+    "1123": "fanji",
+    "1170": "fanji",
+    "1172": "fanji",
+    "1173": "tianji",
+    "1179": "xuanji",
+    "1201": "tianji",
+    "2089": "fanji",
+    "2093": "tianji",
+    "2094": "fanji",
+    "2095": "tianji",
+    "2099": "tianji",
+    "2230": "tianji",
+    "2317": "xuanji",
+    "2318": "fanji",
+    "2320": "tianji",
+    "2384": "fanji",
+    "2385": "fanji",
+    "2411": "xuanji",
+    "2516": "tianji",
+    "2584": "xuanji",
+    "2682": "fanji",
+    "3221": "xuanji",
+    "3638": "fanji",
+    "3639": "fanji",
+    "3640": "fanji",
+    "3701": "tianji",
+    "3759": "fanji",
+    "3760": "tianji",
+    "3767": "fanji",
+    "3924": "tianji",
+    "4549": "tianji",
+    "4550": "fanji",
+    "4825": "xuanji",
+    "4826": "xuanji",
+    "4827": "tianji",
+    "4828": "fanji",
+    "4829": "tianji",
+    "4830": "tianji",
+    "5497": "fanji",
+    "5511": "fanji",
+    "5512": "tianji",
+    "5513": "tianji",
+    "5514": "tianji",
+    "5525": "xuanji",
+    "5527": "xuanji",
+    "5528": "xuanji",
+    "5541": "xuanji",
+    "5542": "tianji",
+    "5567": "fanji",
+    "5571": "tianji",
+    "5573": "tianji",
+    "5574": "fanji",
+    "5585": "xuanji",
+    "5589": "tianji",
+    "5591": "tianji",
+    "5602": "xuanji",
+    "5611": "xuanji",
+    "5613": "tianji",
+    "5614": "tianji",
+    "5623": "fanji",
+    "5637": "tianji",
+    "5648": "xuanji",
+    "5651": "tianji",
+    "5658": "xuanji",
+    "5659": "tianji",
+    "5660": "tianji",
+    "5661": "tianji",
+    "5671": "xuanji",
+    "5672": "xuanji",
+    "5674": "tianji",
+    "5686": "xuanji",
+    "5691": "tianji",
+    "5692": "fanji",
+    "5723": "fanji",
+    "5726": "tianji",
+    "5727": "tianji",
+    "5737": "tianji",
+    "5752": "xuanji",
+    "5765": "fanji",
+    "5766": "tianji",
+    "5779": "tianji",
+    "5780": "fanji",
+    "5781": "xuanji",
+    "5782": "tianji",
+    "5874": "xuanji",
+    "5930": "fanji",
+    "6030": "tianji",
+    "6033": "tianji",
+    "6034": "tianji",
+    "6035": "xuanji",
+    "6037": "tianji",
+    "6257": "xuanji",
+    "6259": "tianji",
+    "6274": "tianji",
+    "6280": "tianji",
+    "6861": "fanji",
+    "7021": "xuanji",
+    "7025": "tianji",
+    "7059": "xuanji",
+    "7071": "tianji",
+    "7072": "fanji",
+    "7099": "xuanji",
+    "7100": "xuanji",
+    "7105": "xuanji",
+    "7130": "tianji",
+    "7131": "fanji",
+    "7132": "fanji",
+    "7303": "tianji",
+    "7316": "tianji",
+    "7476": "tianji",
+    "7480": "fanji",
+    "8021": "tianji",
+    "8026": "xuanji",
+    "8028": "tianji",
+    "8038": "tianji",
+    "8046": "xuanji",
+    "8152": "tianji",
+    "8153": "tianji",
+    "8155": "tianji",
+    "9936": "tianji",
+    "9943": "fanji",
+    "9946": "fanji",
+    "9955": "tianji",
+    "9958": "tianji",
+    "10050": "fanji",
+    "10051": "fanji",
+    "10053": "xuanji",
+    "10097": "xuanji",
+    "10152": "tianji",
+    "10262": "xuanji",
+    "10272": "xuanji",
+    "10288": "fanji",
+    "10289": "xuanji",
+    "10290": "fanji",
+    "10291": "fanji",
+    "10326": "xuanji",
+    "10335": "fanji",
+    "10336": "xuanji",
+    "10338": "tianji",
+    "10461": "xuanji",
+    "10494": "fanji",
+    "10559": "fanji",
+    "10560": "fanji",
+    "10561": "fanji",
+    "10562": "fanji",
+    "10563": "fanji",
+    "10564": "fanji",
+    "10565": "fanji",
+    "10566": "tianji",
+    "10621": "fanji",
+    "10637": "tianji",
+    "10706": "fanji",
+    "10728": "xuanji",
+    "10736": "tianji",
+    "10755": "tianji",
+    "11503": "xuanji",
+    "11509": "xuanji",
+    "11521": "tianji",
+    "11533": "xuanji",
+    "11542": "xuanji"
+  },
+  "rules": {
+    "axes": {
+      "tier": [
+        "basic",
+        "fanji",
+        "xuanji",
+        "tianji"
+      ],
+      "role": [
+        "damage",
+        "heal",
+        "revive",
+        "support"
+      ]
+    },
+    "damage_tiers": {
+      "fanji": {
+        "tp_max": 35,
+        "cd_max": 2,
+        "mp_pct_max": 10,
+        "hp_pct_max": 10
+      },
+      "xuanji": {
+        "tp_min": 40,
+        "tp_max": 65,
+        "cd_min": 3,
+        "cd_max": 4,
+        "mp_pct_min": 11,
+        "mp_pct_max": 19,
+        "hp_pct_min": 11,
+        "hp_pct_max": 19
+      },
+      "tianji": {
+        "tp_min": 80,
+        "cd_min": 6,
+        "cd_mp_combo": {
+          "cd_min": 5,
+          "mp_pct_min": 20
+        },
+        "mp_pct_min": 20,
+        "hp_pct_min": 20
+      }
+    },
+    "boundaries": {
+      "cooldown_only": "无TP仅写冷却时，0～2回合归凡技，3～4回合归玄技，6回合及以上（或5回合且魔耗≥20%）归天技；TP与冷却并存取较高档。",
+      "mp_only": "无TP无冷却仅写魔耗百分比时，≤10%归凡技，11%～19%归玄技，≥20%归天技；耗光全蓝/全怒或重自伤加自晕/趴下不降凡技。",
+      "hp_cost_and_self_ko": "扣自己生命的比例套魔耗线（≤10%归凡技，11%～19%归玄技，≥20%归天技）；放完自己倒下或战后倒地的归天技。",
+      "free_action_no_cast_tier": "不占行动（free_action）的招不算「施放玄技后／施放天技后」，不触发卓越·余威等档次施放触发效果。",
+      "support_with_chip_damage": "原本是功能招、只附带少量伤害的归辅助（如社交交涉、绵指扣穴、离魂术）。",
+      "prep_and_warmup": "需额外占1回合准备的蓄力伤害招（prep）不低于天技；开战预热（Warmup）不降档，也不把辅助/护盾招升为天技。",
+      "per_battle": "每场限用一次（cd=99）的主动招一律归天技（含伤害、治疗、复活、辅助）。",
+      "custom_resource": "清空整套终结专属资源或需长冷却前置形态的伤害招归天技，耗中等专属资源归玄技，低门槛单层归凡技。",
+      "awakening_and_fork": "同一归并组觉醒前后或分路不同类时共用等级，类别按当前实际技能号独立读；内部变招与特效壳号继承入口主招类别。",
+      "non_damage_tiers": "治疗、复活、辅助同样按消耗与冷却规矩（TP≤35/cd≤2/魔耗或扣血≤10% 归凡技；TP 40～65/cd 3～4/魔耗或扣血 11%～19% 归玄技；TP≥80/cd≥6/魔耗或扣血≥20% 或 cd=5 且魔耗≥20% 或放完自倒／战后倒地归天技；两样取高；每场一次归天技）分档，不开私自特例。"
+    }
+  },
+  "exceptions": [
+    {
+      "id": 11519,
+      "actor": 181,
+      "name": "血色逆喷射",
+      "category": "xuanji",
+      "reason": "冷却2回合、魔耗10%，因系数按玄技档给值，维持玄技。"
+    },
+    {
+      "id": 11520,
+      "actor": 181,
+      "name": "脉动爆发·横扫",
+      "category": "xuanji",
+      "reason": "冷却2回合、魔耗10%，因系数按玄技档给值，维持玄技。"
+    },
+    {
+      "id": 11532,
+      "actor": 182,
+      "name": "残暴冲撞",
+      "category": "xuanji",
+      "reason": "冷却2回合、魔耗10%，因系数按玄技档给值，维持玄技。"
+    },
+    {
+      "id": 11541,
+      "actor": 182,
+      "name": "裂地冲撞",
+      "category": "xuanji",
+      "reason": "残暴冲撞50级进阶，冷却2回合、魔耗10%，因系数按玄技档给值，维持玄技。"
+    },
+    {
+      "id": 7124,
+      "actor": 93,
+      "name": "水之呼吸·捌之型 泷壶",
+      "category": "xuanji",
+      "reason": "50TP＋冷却5回合＋10%魔耗，未达cd=5且魔耗≥20%线，维持玄技。"
+    },
+    {
+      "id": 10485,
+      "actor": 147,
+      "name": "剑*唯一",
+      "category": "tianji",
+      "reason": "冷却4回合＋20%魔耗，由6回合天技进阶而来且带20%高魔耗，维持天技。"
+    },
+    {
+      "id": 10006,
+      "actor": 153,
+      "name": "爆裂火球",
+      "category": "xuanji",
+      "reason": "无冷却但放完耗光全部魔力并倒地1回合，代价远超凡技，维持玄技。"
+    },
+    {
+      "id": 10008,
+      "actor": 153,
+      "name": "终极爆裂·爆裂火球",
+      "category": "tianji",
+      "reason": "冷却3回合且放完耗光全部魔力并倒地1回合，维持天技。"
+    },
+    {
+      "id": 7320,
+      "actor": 85,
+      "name": "妖精的魔法",
+      "category": "xuanji",
+      "reason": "无冷却但放完耗光全部TP，维持玄技。"
+    },
+    {
+      "id": 5635,
+      "actor": 129,
+      "name": "独奏风暴",
+      "category": "xuanji",
+      "reason": "无冷却但放完耗光全部TP并自损生命，维持玄技。"
+    },
+    {
+      "id": 6032,
+      "actor": 123,
+      "name": "一气化九百",
+      "category": "tianji",
+      "reason": "自身冷却1回合，但须先施放6回合冷却的阴阳合一，维持天技。"
+    },
+    {
+      "id": 6036,
+      "actor": 123,
+      "name": "昊阳震宇",
+      "category": "tianji",
+      "reason": "自身冷却1回合，但须先施放6回合冷却的阴阳合一，维持天技。"
+    },
+    {
+      "id": 10233,
+      "actor": 172,
+      "name": "神灶：开",
+      "category": "tianji",
+      "reason": "18%魔耗无独立冷却，须领域结束后放出，维持天技。"
+    }
+  ],
+  "extra_skills": {
+    "_说明": "表外主动招只供界面标签、筛选、图鉴与战斗判类读档次／用途，不进 skill_groups.json，不进装备词条池与 13 级效果。每招必含 tier（档次）与 role（用途）。",
+    "actor_missing": {
+      "2525": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "2526": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "2527": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "5496": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "5689": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "5694": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "6044": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "6045": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "7306": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "7307": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "7315": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10127": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "10212": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10213": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10214": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10215": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10273": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "10302": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10303": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10304": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10305": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10306": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10307": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10308": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10309": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10310": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10311": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10334": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10364": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "10455": {
+        "tier": "fanji",
+        "role": "support"
+      }
+    },
+    "gear_active": {
+      "306": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "345": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "485": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "499": {
+        "tier": "tianji",
+        "role": "revive"
+      },
+      "546": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "615": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "662": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "670": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "779": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "810": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "812": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "861": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "1274": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1687": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1688": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1836": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1888": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1911": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2639": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2790": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2797": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3175": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3179": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3180": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3509": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3510": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3512": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3526": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3529": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3549": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3557": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3564": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3571": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3574": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3604": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3605": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3624": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3625": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3626": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3627": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "3647": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3648": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3650": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3913": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3926": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3927": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3928": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "3929": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "4709": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4712": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4715": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4717": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "4718": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4719": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6240": {
+        "tier": "tianji",
+        "role": "revive"
+      },
+      "6243": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6248": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "10777": {
+        "tier": "tianji",
+        "role": "support"
+      }
+    },
+    "general_books": {
+      "115": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "116": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "117": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "118": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "119": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "120": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "121": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "122": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "123": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "124": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "125": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "126": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "148": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "275": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "282": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "283": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "284": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "448": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "449": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "450": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "451": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "452": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "453": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "457": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "458": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "459": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "460": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "461": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "462": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "463": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "553": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "642": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "783": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "784": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "785": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "786": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "787": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "789": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "790": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "791": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "792": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "793": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "794": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "904": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "939": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "947": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "948": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "949": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "950": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "951": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "952": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "953": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "954": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "955": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "956": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "957": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1710": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "1711": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "1821": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "1951": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1952": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1953": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1954": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1955": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1956": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1957": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1958": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "1959": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "1960": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2283": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2799": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2800": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2801": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2824": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "2826": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2827": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2848": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2852": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2853": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2854": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2855": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2856": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "2860": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3178": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "3182": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "3187": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "3669": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3673": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3677": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3681": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3682": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3684": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3688": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3689": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3691": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3695": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3696": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3932": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3933": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3934": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "3935": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "4505": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "4510": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5168": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5169": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5170": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5171": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5172": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5173": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5174": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5175": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5176": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5177": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5178": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5179": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5180": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5181": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5182": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5183": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5184": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5185": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5309": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5382": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5383": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5384": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5385": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5386": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5387": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5388": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5389": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5390": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5391": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5392": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5393": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5394": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5395": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5396": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5397": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5398": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5399": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5400": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5401": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5402": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "5403": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5404": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5405": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5406": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5407": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5408": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5409": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5410": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5411": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5412": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5413": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5414": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5415": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5416": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5417": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "5544": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "5545": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "6126": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6142": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6160": {
+        "tier": "tianji",
+        "role": "damage"
+      },
+      "6169": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6171": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6186": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6187": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6188": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6189": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6190": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6191": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6217": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6221": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6222": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6223": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6224": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6225": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6226": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6227": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6228": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6229": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6230": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "6231": {
+        "tier": "fanji",
+        "role": "damage"
+      },
+      "6244": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6246": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6507": {
+        "tier": "xuanji",
+        "role": "support"
+      },
+      "6525": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6575": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "6609": {
+        "tier": "tianji",
+        "role": "support"
+      },
+      "6620": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "6624": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "7163": {
+        "tier": "fanji",
+        "role": "heal"
+      },
+      "7164": {
+        "tier": "xuanji",
+        "role": "heal"
+      },
+      "7165": {
+        "tier": "tianji",
+        "role": "revive"
+      },
+      "7188": {
+        "tier": "fanji",
+        "role": "support"
+      },
+      "7191": {
+        "tier": "xuanji",
+        "role": "damage"
+      }
+    }
+  },
+  "scope_overrides": {
+    "504": "all",
+    "2055": "all",
+    "2377": "all",
+    "3518": "all",
+    "3737": "all",
+    "3738": "all",
+    "3739": "all",
+    "3740": "all",
+    "3741": "all",
+    "3742": "all",
+    "4449": "all",
+    "4755": "all",
+    "4756": "all",
+    "4757": "all",
+    "4758": "all",
+    "4759": "all",
+    "4760": "all",
+    "4774": "all",
+    "4775": "all",
+    "4833": "all",
+    "5132": "all",
+    "5540": "all",
+    "6917": "all",
+    "10015": "all",
+    "10172": "all",
+    "10173": "all",
+    "10174": "all",
+    "10217": "all",
+    "10622": "all",
+    "2609": "single_and_all",
+    "2611": "single_and_all",
+    "5163": "single_and_all",
+    "5164": "single_and_all",
+    "5165": "single_and_all",
+    "5166": "single_and_all",
+    "5167": "single_and_all",
+    "5918": "single_and_all",
+    "6189": "single_and_all",
+    "6224": "single_and_all",
+    "6225": "single_and_all",
+    "6226": "single_and_all",
+    "6227": "single_and_all",
+    "6228": "single_and_all",
+    "7317": "single_and_all",
+    "7487": "single_and_all",
+    "1083": "random_2",
+    "1223": "random_2",
+    "1172": "allies_3",
+    "821": "single",
+    "1055": "single",
+    "1229": "single",
+    "11508": "single_splash",
+    "11531": "single_splash",
+    "11540": "single_splash",
+    "11544": "single_splash",
+    "11542": "self_and_all"
+  },
+  "followup_sub_ids": [
+    2827,
+    6230,
+    6231
+  ],
+  "dual_attack_book_tiers": {
+    "3897": "fanji",
+    "3898": "fanji",
+    "3899": "xuanji",
+    "3900": "xuanji",
+    "6170": "xuanji",
+    "6181": "fanji"
+  },
+  "panel_overrides": {
+    "188": {
+      "attach": [
+        "30% 追加绿矢*破，或 50% 追加绿矢*极",
+        "每回合最多 1 次"
+      ]
+    },
+    "313": {
+      "revive": "最大生命 {revive}、{tp} TP",
+      "attach": []
+    },
+    "402": {
+      "desc": "此技能极为凶险，倾泻连绵不绝的致命重击。"
+    },
+    "543": {
+      "attach": [
+        "刘备、关羽、张飞在场的各出 1 招",
+        "必中"
+      ]
+    },
+    "692": {
+      "attach": [
+        "开战自动进入，那次持续 2 回合",
+        "佛陀真身　3 回合",
+        "暴击率 +15%",
+        "普攻变为「如来神掌」"
+      ]
+    },
+    "1060": {
+      "attach": [
+        "回复 30 TP",
+        "圣光护盾　3 回合",
+        "可抵挡 1 次非神圣伤害"
+      ]
+    },
+    "1090": {
+      "attach": [
+        "真火印记追击，伤害减半"
+      ]
+    },
+    "1340": {
+      "attach": [
+        "目标有怒拳印记时伤害 ×1.8",
+        "打完引爆印记",
+        "必中"
+      ]
+    },
+    "1348": {
+      "attach": [
+        "由「怒拳·乱打」再释放时伤害减半"
+      ]
+    },
+    "1805": {
+      "desc": "此技能极为凶险，倾泻连绵不绝的致命重击。"
+    },
+    "1888": {
+      "desc": "催动万千蛊毒化作风暴，席卷敌方全体。"
+    },
+    "2004": {
+      "attach": [
+        "30% 追加「大威天龙*佛怒」"
+      ],
+      "detail": [
+        "大威天龙*佛怒：{dmg:2011}"
+      ]
+    },
+    "2124": {
+      "desc": "拔刀斩出凌厉剑芒，直击目标要害。"
+    },
+    "2516": {
+      "detail": [
+        "七星续命：3 回合内受到致命伤害时复活，回复生命 30%"
+      ],
+      "detail_only": true
+    },
+    "2826": {
+      "attach": [
+        "习得「天魔星」后追加一次「斩天拔剑术·再释放」"
+      ]
+    },
+    "2827": {
+      "attach": [
+        "由天魔星触发"
+      ]
+    },
+    "2843": {
+      "attach": [
+        "每有一名其他半人马上场 +5%，最多 +15%",
+        "习得「招式解禁」后追加三段"
+      ],
+      "detail": [
+        "追加三段：{dmg:2844}"
+      ]
+    },
+    "3175": {
+      "detail": [
+        "失神：1% 概率无法使用魔法"
+      ],
+      "detail_only": true
+    },
+    "3493": {
+      "attach": [
+        "骨毒 +1 层　{turns:502}"
+      ],
+      "detail_only": true,
+      "detail": [
+        "骨毒：{state:502}"
+      ]
+    },
+    "3496": {
+      "attach": [
+        "骨毒 +1 层　{turns:502}"
+      ],
+      "detail_only": true,
+      "detail": [
+        "骨毒：{state:502}"
+      ]
+    },
+    "3647": {
+      "attach": [
+        "必中",
+        "每段命中回复 10 TP",
+        "穿齐血月三件套再打 6 段",
+        "每第 3 段命中回最大生命 2%"
+      ]
+    },
+    "3761": {
+      "attach": [
+        "封印敌方战技、魔法　{turns:592}",
+        "10% 不进冷却"
+      ]
+    },
+    "3762": {
+      "attach": [
+        "封印敌方战技、魔法　{turns:593}",
+        "不进冷却"
+      ]
+    },
+    "4549": {
+      "desc": "以魔力唤醒倒下的队友。"
+    },
+    "4550": {
+      "desc": "以温和魔力抚平全队伤势。",
+      "attach": [
+        "施放后对全敌放 1 次毒奶术"
+      ]
+    },
+    "4717": {
+      "attach": [
+        "进入防御状态",
+        "雷火充能　{turns:801}"
+      ]
+    },
+    "5121": {
+      "attach": []
+    },
+    "5309": {
+      "desc": "聚幽光于刃，拔刀斩出凛冽剑芒。"
+    },
+    "5310": {
+      "desc": "聚幽光于刃，拔刀斩出凛冽剑芒。"
+    },
+    "5312": {
+      "desc": "聚幽光于刃，拔刀斩出凛冽剑芒。"
+    },
+    "5434": {
+      "attach": [
+        "随机封印一项属性 −30%　3 回合",
+        "范围：双攻、双抗或敏捷"
+      ]
+    },
+    "5496": {
+      "attach": [
+        "战斗中切换为医疗模式",
+        "防御形态　{turns:958}",
+        "外骨骼装置时无人机炸弹伤害 ×2"
+      ],
+      "detail": [
+        "防御形态：{state:958}（{turns:958}）"
+      ]
+    },
+    "5540": {
+      "desc": "魔力凝成斩击，连斩敌方全体。"
+    },
+    "5576": {
+      "attach": [
+        "首段施加「戮仙印记」，第 2～4 段伤害 ×4"
+      ]
+    },
+    "5577": {
+      "attach": [
+        "首段施加「戮仙印记」，第 2 段伤害 ×4"
+      ]
+    },
+    "5601": {
+      "attach": [
+        "必中",
+        "每名 MyGO 队友 +8.3%（上限 +33.3%）"
+      ]
+    },
+    "5613": {
+      "attach": [
+        "混乱　1 回合",
+        "首领改为伤害 −20%",
+        "目标{state:1567}　{turns:1567}"
+      ]
+    },
+    "5614": {
+      "attach": [
+        "全队{state:1568}　{turns:1568}",
+        "全队回复生命 {hp}、{tp} TP"
+      ]
+    },
+    "5637": {
+      "attach": [
+        "队友回复生命 {hp}、{tp} TP",
+        "{state:1160}　{turns:1160}"
+      ],
+      "cost": "最大生命 30%"
+    },
+    "5689": {
+      "attach": [
+        "凤霞解放",
+        "自身最大魔法 +70%",
+        "提升值全额转生命、50% 转魔攻"
+      ]
+    },
+    "5692": {
+      "attach": [
+        "可选「凰霞风暴」或「厄临星爆」",
+        "风暴：耗魔法 20%，全体出伤",
+        "星爆：耗尽魔法，单体多段出伤"
+      ],
+      "detail": [
+        "凰霞风暴：主目标 {dmg:5703}，其余减半，耗魔法 20%",
+        "厄临星爆：{dmg:5706}，耗尽魔法"
+      ]
+    },
+    "5694": {
+      "attach": [
+        "星煌",
+        "自身最大生命 −80%",
+        "30% 转双抗，25% 转魔法，25% 转领域"
+      ]
+    },
+    "5737": {
+      "attach": [
+        "全队伤害 +15%、全属性 +10%　2～3 回合",
+        "全队免疫死亡　{turns:10822}"
+      ]
+    },
+    "6030": {
+      "attach": [
+        "阴阳合一　{turns:1825}"
+      ]
+    },
+    "6038": {
+      "desc": "自身生命越低，威力越盛，乃绝境杀招。"
+    },
+    "6044": {
+      "cond": [
+        "需「阴阳合一」，否则转为「一气化三千」"
+      ],
+      "attach": [
+        "敌全抗 −10%　2 回合"
+      ]
+    },
+    "6045": {
+      "cond": [
+        "需「阴阳合一」，否则转为「一气化三千」"
+      ],
+      "attach": [
+        "无视目标 20% 双抗"
+      ]
+    },
+    "6140": {
+      "detail": [
+        "灼伤VI：每回合失去生命 2%，2 回合"
+      ],
+      "detail_only": true
+    },
+    "6189": {
+      "attach": [
+        "习得「死生轮转」后主目标再多两段"
+      ]
+    },
+    "6240": {
+      "attach": [
+        "复活队友，回复最大生命、最大魔法各 30%",
+        "补满被复活队友 TP",
+        "习得天道诅咒时附加「平静（圣树之风）」"
+      ],
+      "detail": [
+        "平静（圣树之风）：{state:104}"
+      ]
+    },
+    "6270": {
+      "desc": "呼唤另一个自己降临，以黑暗之力席卷全场。"
+    },
+    "6271": {
+      "desc": "咏唱古老龙语，引动自然潮汐冲刷敌阵。"
+    },
+    "6272": {
+      "desc": "唤出雷龙直扑目标，以雷霆之势贯击敌人。"
+    },
+    "6273": {
+      "desc": "引燃炽烈薪炎，烈焰席卷敌方全体。"
+    },
+    "6274": {
+      "desc": "降下白昼精灵的祝佑，抚慰全队伤势并振奋士气。"
+    },
+    "6275": {
+      "desc": "召出白昼金字塔压镇全场，以厚土之力重击敌阵。",
+      "attach": []
+    },
+    "6276": {
+      "desc": "引爆凛冽曜日寒芒，重创敌方全体。"
+    },
+    "6277": {
+      "desc": "凝结白昼奥术秘印，重击目标。",
+      "attach": []
+    },
+    "6280": {
+      "attach": [
+        "敌全体造成的伤害 −10%　{turns:1664}",
+        "敌全体命中 −10%　{turns:1664}",
+        "开战前 3 回合全队伤害 ×1.1",
+        "敏捷 +300%，魔法消耗 ×0.3"
+      ]
+    },
+    "6867": {
+      "attach": [
+        "幸运高于同级标准时伤害下限提高",
+        "下限最高提到合计 ×3，上限不变",
+        "随机触发 1 项效果",
+        "目标灼伤 2 回合或麻痹 1 回合",
+        "或目标敏捷 −10%　3 回合",
+        "或自身敏捷 +10%、承伤 −10%　2 回合"
+      ]
+    },
+    "6909": {
+      "attach": [
+        "段数固定，不赌星数"
+      ]
+    },
+    "6917": {
+      "attach": [
+        "「心法邪练：铁块」之后放出"
+      ]
+    },
+    "7007": {
+      "attach": [
+        "必中",
+        "觉醒后击杀目标返还 50 TP"
+      ]
+    },
+    "7021": {
+      "attach": [
+        "敌方各扣当前生命 3%（首领无效）",
+        "全队回复生命 {hp}"
+      ]
+    },
+    "7098": {
+      "desc": "旋身炎轮，斩击两名敌人。",
+      "attach": [
+        "灼伤I　{turns:17}"
+      ]
+    },
+    "7099": {
+      "desc": "双弧护身。",
+      "attach": [
+        "宁静　{turns:118}"
+      ]
+    },
+    "7101": {
+      "desc": "跃斩敌方。",
+      "attach": [
+        "灼伤II　{turns:18}",
+        "回复 10 TP"
+      ]
+    },
+    "7103": {
+      "attach": [
+        "灼伤III　{turns:19}",
+        "目标带灼伤时伤害 +40%"
+      ]
+    },
+    "7104": {
+      "desc": "阳炎迷目，重斩目标。",
+      "attach": [
+        "灼伤III　{turns:19}",
+        "灵狐　{turns:1596}"
+      ]
+    },
+    "7105": {
+      "desc": "腾空倒斩蓄势。",
+      "attach": [
+        "斜阳转身　{turns:10835}"
+      ]
+    },
+    "7106": {
+      "desc": "螺旋烈焰横扫。",
+      "attach": [
+        "灼伤III　{turns:19}"
+      ]
+    },
+    "7107": {
+      "desc": "炎龙盘舞。",
+      "attach": [
+        "灼伤III　{turns:19}"
+      ]
+    },
+    "7108": {
+      "desc": "双炎连舞。",
+      "attach": [
+        "灼伤III　{turns:19}"
+      ]
+    },
+    "7110": {
+      "desc": "日之呼吸十二型相连，自圆舞至炎舞一气呵成。",
+      "attach": [
+        "灼伤III　{turns:19}"
+      ]
+    },
+    "7116": {
+      "desc": "旋身化轮，连续斩击。",
+      "attach": [
+        "随机 2 次，每次 2 段",
+        "水车护流　{turns:10836}"
+      ],
+      "detail": [
+        "水车护流：{state:10836}（{turns:10836}）"
+      ]
+    },
+    "7117": {
+      "desc": "踏步如流。",
+      "attach": [
+        "35% 概率变招为「流流舞动 二段」",
+        "变招提升伤害并回复 10 TP"
+      ]
+    },
+    "7119": {
+      "desc": "重浪连拍。",
+      "attach": [
+        "眩晕　25%　1 回合",
+        "首领改为「潮压」：伤害 −20%，到其下次行动结束"
+      ]
+    },
+    "7120": {
+      "desc": "先落寒刃再追物斩。",
+      "attach": [
+        "冰封撕裂　30%　{turns:1619}",
+        "自身回复最大生命 10%",
+        "自动追放「乾天的慈雨 物理」"
+      ]
+    },
+    "7121": {
+      "attach": [
+        "冰封撕裂　30%　{turns:1619}",
+        "「乾天的慈雨 寒冰」后自动追放",
+        "回复 15 TP"
+      ]
+    },
+    "7122": {
+      "desc": "漩涡绞杀。",
+      "attach": [
+        "旋涡冰封　{turns:1620}"
+      ]
+    },
+    "7124": {
+      "desc": "如瀑重劈。",
+      "attach": [
+        "水车护流　{turns:10836}",
+        "追放「不死不灭」获不死之身　{turns:1621}"
+      ],
+      "detail": [
+        "水车护流：{state:10836}（{turns:10836}）",
+        "不死之身：{state:1621}"
+      ]
+    },
+    "7125": {
+      "desc": "轻步疾斩。",
+      "attach": [
+        "追放「免疫负面」获宁静　{turns:118}"
+      ]
+    },
+    "7126": {
+      "desc": "奔流旋斩。",
+      "attach": [
+        "20% 概率变招为「生生流转 二阶」",
+        "变招时追加「生生流转 水龙」"
+      ]
+    },
+    "7127": {
+      "attach": [
+        "「生生流转 一阶」变招触发",
+        "施放后自动追放「生生流转 水龙」",
+        "回复 10 TP"
+      ]
+    },
+    "7128": {
+      "desc": "水龙贯扫。",
+      "attach": [
+        "眩晕　30%　1 回合",
+        "首领改为「潮压」：伤害 −20%，到其下次行动结束",
+        "二阶后自动施放",
+        "回复 10 TP"
+      ]
+    },
+    "7129": {
+      "desc": "水之呼吸诸型相连，自水面斩击至生生流转奔涌成潮。",
+      "attach": [
+        "无视目标 20% 物抗",
+        "自身回复最大生命 15%"
+      ]
+    },
+    "7132": {
+      "attach": [
+        "「水流飞沫·乱」追放",
+        "宁静　{turns:118}"
+      ]
+    },
+    "7164": {
+      "attach": [
+        "全队回复最大生命 12%、最大魔法 10%",
+        "全队回复 10 TP"
+      ]
+    },
+    "7303": {
+      "desc": "显化青莲虚影，唤回倒下队友并以青莲之力反噬敌方全体。",
+      "revive": "全体队友，每人最大生命 {revive}",
+      "attach": [
+        "倒下时自动放出，不消耗魔法",
+        "全敌受本次总回复量 50% 的自然伤害",
+        "每场一次"
+      ]
+    },
+    "7306": {
+      "attach": [
+        "魔法的时间到了　{turns:1303}",
+        "移除队友「物理的时间到了」"
+      ],
+      "detail": [
+        "魔法的时间到了：{state:1303}（{turns:1303}）"
+      ]
+    },
+    "7307": {
+      "desc": "",
+      "attach": [
+        "物理的时间到了　{turns:1304}",
+        "移除队友「魔法的时间到了」"
+      ],
+      "detail": [
+        "物理的时间到了：{state:1304}（{turns:1304}）"
+      ]
+    },
+    "7315": {
+      "attach": [
+        "回合初拉全敌入结界，每敌耗最大魔法 1.3%",
+        "魔法射击额外放 1 次，结界内伤害翻倍",
+        "本回合累计 5 次后移出所有目标"
+      ]
+    },
+    "7316": {
+      "attach": [
+        "始源之律者　{turns:1309}",
+        "普攻变为「星海圆舞曲」",
+        "{state:1311}　{turns:1311}"
+      ]
+    },
+    "7320": {
+      "attach": [
+        "耗尽 TP：每 10 TP +3%（上限 +30%）"
+      ]
+    },
+    "7327": {
+      "attach": [
+        "12 系元素加成连乘 ×0.0001",
+        "主要计装备元素加成"
+      ],
+      "detail": [
+        "伤害公式：0.0001 × 物理/火焰/寒冰/大地/雷电/自然/奥术/神圣/黑暗/治疗/虚空/混沌伤加成（仅限超级首领二阶段）"
+      ]
+    },
+    "7467": {
+      "attach": [
+        "随机 4 道，每道 2 段"
+      ]
+    },
+    "7471": {
+      "cost": "生命 20%",
+      "attach": [
+        "灼烧　{turns:1314}　每回合失去生命 2%",
+        "闪避 −10%　{turns:1319}"
+      ]
+    },
+    "7473": {
+      "attach": [
+        "冰冷　{turns:10810}",
+        "受寒冰加成影响"
+      ]
+    },
+    "7481": {
+      "attach": [
+        "灼烧　{turns:1314}　每回合失去生命 2%",
+        "闪避 −10%　{turns:1319}",
+        "点「三色丸子」可关掉演出动画"
+      ]
+    },
+    "7482": {
+      "attach": [
+        "灼烧　{turns:1314}　每回合失去生命 2%",
+        "闪避 −10%　{turns:1319}",
+        "点「三色丸子」可打开演出动画"
+      ]
+    },
+    "8037": {
+      "attach": [
+        "物理伤害 +5%",
+        "回复 40 TP",
+        "消力：自身承伤 −10%　2 回合",
+        "不可暴击"
+      ]
+    },
+    "8054": {
+      "attach": [
+        "每段命中追加该段伤害的 5%",
+        "目标生命低于 30% 时伤害 +20%",
+        "习得后黑暗伤害 +5%"
+      ]
+    },
+    "8057": {
+      "desc": "挪移乾坤。",
+      "attach": [
+        "物理伤害 +5%",
+        "敌人{state:1397}　{turns:1397}"
+      ]
+    },
+    "8059": {
+      "attach": [
+        "雷电伤害 +5%",
+        "麻痹　20%　1 回合（首领无效）"
+      ]
+    },
+    "8150": {
+      "desc": "朵莉亚咏唱四道凛冽声波向外扩散，连番冲击敌方全体。"
+    },
+    "8152": {
+      "attach": [
+        "回复生命 {hp}、魔法 {mp}、{tp} TP",
+        "随后开启泳池（逐浪·再释放）"
+      ]
+    },
+    "9946": {
+      "attach": [
+        "选自在（闪避 +20%）",
+        "或选自我（伤害 +10%、受伤害 +10%）"
+      ]
+    },
+    "9965": {
+      "attach": [
+        "起手 1 击后连放强袭飓风、电磁脉冲、急速冷却",
+        "连放技能威力与常规相同"
+      ]
+    },
+    "9966": {
+      "attach": [
+        "起手 1 击后连放强袭飓风、寒冰之墙、熔炉精灵",
+        "连放技能威力与常规相同"
+      ]
+    },
+    "9995": {
+      "attach": [
+        "目标生命低于 30% 时伤害翻倍",
+        "必中"
+      ]
+    },
+    "10123": {
+      "attach": [
+        "每段单独判定暴击和残响"
+      ]
+    },
+    "10140": {
+      "attach": [
+        "目标{state:2593}　{turns:2593}"
+      ]
+    },
+    "10142": {
+      "attach": [
+        "目标{state:2594}　{turns:2594}"
+      ]
+    },
+    "10143": {
+      "attach": [
+        "目标有王焰·魔抗崩解时 +20%"
+      ]
+    },
+    "10148": {
+      "cond": [
+        "黑龙形态时可用"
+      ],
+      "attach": [
+        "目标{state:2593}　{turns:2593}"
+      ]
+    },
+    "10149": {
+      "cond": [
+        "黑龙形态时可用"
+      ],
+      "attach": [
+        "目标{state:2594}　{turns:2594}"
+      ]
+    },
+    "10150": {
+      "cond": [
+        "黑龙形态时可用"
+      ],
+      "attach": [
+        "先制",
+        "目标敏捷 −10%　2 回合"
+      ]
+    },
+    "10151": {
+      "cond": [
+        "黑龙形态时可用"
+      ],
+      "attach": [
+        "施放前需准备 1 回合，下回合再选放出",
+        "必中"
+      ]
+    },
+    "10152": {
+      "cond": [
+        "黑龙形态时可用"
+      ],
+      "attach": [
+        "{state:2595}　{turns:2595}",
+        "{state:2596}　{turns:2596}"
+      ]
+    },
+    "10174": {
+      "cond": [
+        "消耗 9 点残梦，此技能不攒残梦"
+      ],
+      "attach": [
+        "幸运达物攻半／全额 +1／2 段（多段半伤）",
+        "必中"
+      ]
+    },
+    "10187": {
+      "attach": [
+        "命中后获得朔望，挂霜痕",
+        "剑势：物攻贴近最大生命 13% 时增伤",
+        "施放前每层朔望 ±6%（以 2.5 层为准）",
+        "目标有霜痕、月隙各 +10%"
+      ]
+    },
+    "10188": {
+      "cond": [
+        "消耗 1 层朔望；其余队友各失最大生命 3%"
+      ],
+      "attach": [
+        "有霜痕时 +20%",
+        "剑势：物攻贴近最大生命 13% 时增伤",
+        "施放前每层朔望 ±6%（以 2.5 层为准）",
+        "目标有霜痕、月隙各 +10%"
+      ]
+    },
+    "10190": {
+      "cond": [
+        "消耗 1 层朔望；其余队友各失最大生命 5%"
+      ],
+      "attach": [
+        "有月隙时其他敌人各吃 3 段的量",
+        "剑势：物攻贴近最大生命 13% 时增伤",
+        "施放前每层朔望 ±6%（以 2.5 层为准）",
+        "目标有霜痕、月隙各 +10%"
+      ]
+    },
+    "10192": {
+      "cond": [
+        "消耗 1 层朔望；其余队友各失最大生命 8%"
+      ],
+      "attach": [
+        "收尾对场上敌人各打 2 段的量",
+        "剑势：物攻贴近最大生命 13% 时增伤",
+        "施放前每层朔望 ±6%（以 2.5 层为准）",
+        "目标有霜痕、月隙各 +10%"
+      ]
+    },
+    "10216": {
+      "attach": [
+        "伏黑觉醒时多攻击 1 段",
+        "敏锐五感生效时无视物抗 10%",
+        "多出的攻击次数改为提高整套伤害"
+      ]
+    },
+    "10217": {
+      "attach": [
+        "伏黑觉醒时其余改吃 50%",
+        "敏锐五感生效时无视物抗 10%",
+        "武器库借到游云时多打 1 段",
+        "多出的攻击次数改为提高整套伤害"
+      ]
+    },
+    "10219": {
+      "attach": [
+        "目标下次主动技能失效（伏黑觉醒时 2 次）",
+        "首领不受封，同一目标 3 回合内只封 1 次",
+        "敏锐五感生效时无视物抗 10%",
+        "武器库借到游云时多打 1 段",
+        "多出的攻击次数改为提高整套伤害"
+      ]
+    },
+    "10229": {
+      "attach": [
+        "命中 +1 层看破（每回合最多 2 层）",
+        "无视物抗 20%",
+        "伏魔御厨子领域中斩击伤害 +20%"
+      ],
+      "detail_only": true
+    },
+    "10230": {
+      "attach": [
+        "体术、斩击交替两轮",
+        "体术可触发黑闪",
+        "无视物抗 30%",
+        "目标有护盾时斩击伤害 +30%",
+        "伏魔御厨子领域中斩击伤害 +20%"
+      ]
+    },
+    "10231": {
+      "cond": [
+        "领域结束后隔 2 个完整回合可再展开"
+      ],
+      "attach": [
+        "领域持续 3 回合，每回合末按此斩全敌",
+        "展开时立即发动 1 次「解」（合 1 次行动）",
+        "领域内主动斩击与追斩伤害 +20%",
+        "每轮攒 1 准备（上限 4），结束自动放神灶：开",
+        "必中"
+      ]
+    },
+    "10232": {
+      "cond": [
+        "目标被大爷的主动斩击命中过"
+      ],
+      "attach": [
+        "命中后消耗这次资格",
+        "领域完成第一轮后，改为神灶：开"
+      ]
+    },
+    "10236": {
+      "attach": []
+    },
+    "10237": {
+      "cond": [
+        "领域的 3 个回合末自动施放，不占行动"
+      ],
+      "attach": []
+    },
+    "10238": {
+      "attach": [
+        "命中回复 20 TP",
+        "普攻与捌的前置体术，可触发黑闪"
+      ]
+    },
+    "10250": {
+      "attach": [
+        "命中回复 20 TP"
+      ]
+    },
+    "10270": {
+      "attach": [
+        "命中后种下符针，敌人行动前引爆",
+        "唤醒中的队友命中可提前引爆一枚",
+        "目标下次出手伤害 −20%（首领 −10%）"
+      ]
+    },
+    "10271": {
+      "attach": [
+        "驱散主目标 1 个可转移普通增益",
+        "成功后净化一名队友 1 个普通减益"
+      ]
+    },
+    "10282": {
+      "attach": [
+        "进入守势，持续到下回合结束",
+        "敌人下次出手时反击一次，伤害减半",
+        "有蓄势时另打一击"
+      ]
+    },
+    "10289": {
+      "cond": [
+        "花期结束后 2 回合内不可再开"
+      ],
+      "attach": [
+        "开启花期（本回合及下回合），倒下换目标",
+        "花期中队友攻击或施法后追加自然伤害"
+      ]
+    },
+    "10291": {
+      "attach": [
+        "耗谷雨当前储备 30%，全队获等量护盾",
+        "单人护盾上限为谷雨最大生命 20%",
+        "持续本回合及下回合，重复取高"
+      ]
+    },
+    "10337": {
+      "attach": [
+        "每次命中降目标双抗　2 回合",
+        "列星时每个星影再打 2 段（按段分摊）",
+        "每个星影倍率 +20%（上限 +60%）"
+      ]
+    },
+    "10338": {
+      "attach": [
+        "全队变星影 2 回合",
+        "回光、璃壁同时覆盖星影队友，只付一次消耗"
+      ]
+    },
+    "10460": {
+      "desc": "以灵气化剑攻杀敌人，传闻曾有人凭此技化出无穷剑影。"
+    },
+    "10622": {
+      "attach": [
+        "仅 1 目标时 +20%",
+        "叠 1 层印记",
+        "习得过载时 +10%",
+        "耗掉的生命转等量护盾，至少留 1 点"
+      ]
+    },
+    "10623": {
+      "attach": [
+        "施放后回复全部生命",
+        "仅 1 目标时 +50%",
+        "叠 3 层印记",
+        "耗全部护盾，每 10% 最大生命 +10%（上限 +30%）",
+        "习得过载时 +10%",
+        "必中"
+      ]
+    },
+    "10642": {
+      "attach": [
+        "领域内五条悟术式必中",
+        "持续 3 回合：苍类 +1 赫印，赫类 +1 苍印",
+        "信息过载：普通敌 30%、首领 15% 无法行动"
+      ]
+    },
+    "10720": {
+      "attach": [
+        "骨毒 +1 层　{turns:502}"
+      ],
+      "detail_only": true,
+      "detail": [
+        "骨毒：{state:502}"
+      ]
+    },
+    "10730": {
+      "attach": [
+        "雷枪　{turns:10815}",
+        "30 级习得"
+      ]
+    },
+    "10731": {
+      "attach": [
+        "专砍要害",
+        "目标生命 <30% 必暴且无视 30% 物抗",
+        "50 级习得",
+        "必中"
+      ]
+    },
+    "10755": {
+      "attach": [
+        "战斗中切换当前五行（带着命星时才有，不占行动）"
+      ]
+    },
+    "10777": {
+      "attach": [
+        "沉默　1 回合",
+        "我方下回合技能不耗魔法与 TP",
+        "默印套装 5 件附带，每场 1 次"
+      ]
+    },
+    "11508": {
+      "cond": [
+        "滞空"
+      ],
+      "attach": [
+        "主目标无视 30% 双抗",
+        "主目标为空间，其余为火焰",
+        "施放后结束滞空"
+      ]
+    },
+    "11521": {
+      "cond": [
+        "全场侵蚀合计 ≥3 层"
+      ],
+      "attach": [
+        "吸走全场侵蚀（上限 10 层）",
+        "每层获最大生命 3% 护盾、爆伤 +5%",
+        "进入脉动 3 回合，立刻再动 1 次"
+      ]
+    },
+    "11542": {
+      "attach": [
+        "畏缩（物攻 −15%）　2 回合",
+        "2 回合内伤害的 20% 回复生命",
+        "解除自身负面，补满金刚棘，立刻再动 1 次",
+        "2 回合内免疫控制"
+      ]
+    }
+  },
+  "panel_hits": {
+    "_说明": "段数写在角色模块里、数据表数不出来的招：main 主目标段数，rest 其余敌人段数，split 公式是合计、按段均分，rest_rate 其余敌人各吃几成（%）。xiyou_tianqi_card_cast 每轮实放核。",
+    "10172": {
+      "main": 2
+    },
+    "10173": {
+      "main": 2
+    },
+    "10174": {
+      "main": 6
+    },
+    "10188": {
+      "main": 3
+    },
+    "10189": {
+      "main": 2
+    },
+    "10190": {
+      "main": 5
+    },
+    "10191": {
+      "main": 2
+    },
+    "10192": {
+      "main": 7
+    },
+    "10218": {
+      "main": 2
+    },
+    "10230": {
+      "main": 4
+    },
+    "10556": {
+      "main": 2
+    },
+    "10720": {
+      "main": 4
+    },
+    "2377": {
+      "main": 1,
+      "rest": 1
+    },
+    "11508": {
+      "main": 2,
+      "rest": 1
+    },
+    "10171": {
+      "main": 2
+    },
+    "10216": {
+      "main": 5,
+      "split": true
+    },
+    "10217": {
+      "main": 1,
+      "rest_rate": 30
+    }
+  },
+  "panel_cast": {
+    "_说明": "自己不出伤、由公共事件或必定变招放出另一招的：伤害行读那一招。",
+    "543": 632,
+    "4755": 4756,
+    "4757": 4758,
+    "4759": 4760,
+    "6044": 6032,
+    "6045": 6036,
+    "7481": 7471,
+    "7482": 7471
+  }
+}

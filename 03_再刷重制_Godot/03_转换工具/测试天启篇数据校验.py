@@ -388,6 +388,72 @@ class SkillPeakRules(unittest.TestCase):
         self.bad('余势不给')
 
 
+class SkillCategoryRules(unittest.TestCase):
+    """T893／T897 技能两轴分类系统"""
+
+    def setUp(self):
+        d = chk.DATA_DIR
+        self.t, self.g, self.r, self.b = (
+            json.loads((d / n).read_text(encoding='utf-8'))
+            for n in ('skill_categories.json', 'skill_groups.json', 'skill_rework.json', 'general_books.json')
+        )
+
+    def bad(self, text):
+        out = chk.skill_categories_rules(self.t, self.g, self.r, self.b)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.skill_categories_rules(self.t, self.g, self.r, self.b), [])
+
+    def test_color_collision_and_badge_dup(self):
+        self.t['tiers']['fanji']['color'] = '#f47c7c'
+        self.bad('不撞属性/品质色')
+        self.t['tiers']['fanji']['color'] = '#c8c4bc'
+        self.t['roles']['damage']['badge'] = self.t['tiers']['fanji']['badge']
+        self.bad('角标非空不重复')
+
+    def test_non_damage_tiers_must_cover_all(self):
+        self.t['non_damage_tiers'].pop('313')
+        self.bad('每个主动招必须有档次和用途')
+        self.t['non_damage_tiers']['313'] = 'tianji'
+        self.t['non_damage_tiers']['999999'] = 'fanji'
+        self.bad('精确覆盖全部非伤害归并招且无多余键')
+
+    def test_extra_overlap_and_missing_axes(self):
+        self.t['extra_skills']['actor_missing']['101'] = {'tier': 'fanji', 'role': 'damage'}
+        self.bad('不与 skill_groups 重叠')
+        self.t['extra_skills']['actor_missing'].pop('101')
+        self.t['extra_skills']['actor_missing']['10127'] = {'tier': 'tianji'}
+        self.bad('每个主动招必须有档次和用途')
+        self.t['extra_skills']['actor_missing']['10127'] = {'tier': 'tianji', 'role': 'support'}
+        self.t['extra_skills']['gear_active'].pop('345')
+        self.bad('装备/套装主动招')
+
+    def test_internal_role_map_missing(self):
+        self.t['internal_role_map'].pop('爆发')
+        self.bad('覆盖 skill_groups')
+
+    def test_damage_role_tip_must_be_empty(self):
+        self.t['roles']['damage']['tip'] = '冗余说明'
+        self.bad('不写冗余提示')
+
+    def test_panel_detail_only(self):
+        self.t['panel_overrides']['3493']['detail_only'] = 1
+        self.bad('panel_overrides 字段合法')
+        self.t['panel_overrides']['3493'] = {'desc': '甩出骨链。', 'detail_only': True}  # 清空了解释，自己又没写
+        self.bad('panel_overrides 字段合法')
+
+    def test_followup_sub_and_dual_attack(self):
+        self.t['followup_sub_ids'].append(999999)
+        self.bad('followup_sub_ids 均已在分类表中登记')
+        self.t['followup_sub_ids'].pop()
+        self.t['dual_attack_book_tiers']['999999'] = 'fanji'
+        self.bad('dual_attack_book_tiers 均在 skill_groups.attack_shared 中')
+        self.t['dual_attack_book_tiers'].pop('999999')
+        self.t['dual_attack_book_tiers']['3897'] = 'basic'
+        self.bad('dual_attack_book_tiers 为非空字典且值全为凡／玄／天技')
+
+
 class GuardianPhase4Rules(unittest.TestCase):
     def test_ok_and_absent(self):
         self.assertEqual(chk.guardian_phase4_rules(None), [])

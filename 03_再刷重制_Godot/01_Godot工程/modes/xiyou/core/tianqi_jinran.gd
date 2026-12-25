@@ -584,14 +584,14 @@ static func _roll_entry(s: XState, actor_id: int, j: Dictionary, slot: int) -> D
 ## 不花材料、必成。选哪件当本命、穿不穿、何时调，归 J2 的 ensure_bound。返回 {ok: jinran} 或 {error}
 static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能浸染"}
+		return {"error": "不可浸染"}
 	if _bound_source(s, actor_id) != null or _has_wh_receipt(s, actor_id):
 		return {"error": "已有本命"}
 	if item.get(FIELD) is Dictionary:
 		return {"error": "这件已浸染过"}
 	var iid := str(item.get("instanceId", ""))
 	if iid == "":
-		return {"error": "这件没有实例号"}
+		return {"error": "不可浸染"}
 	var j := _blank()
 	j.slots[0] = _roll_entry(s, actor_id, j, 1)
 	j.n = 1
@@ -606,10 +606,10 @@ static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 ## 强化换件（3.2 唯一例外）：本命的整份 jinran 搬到 new_item、bound 改指新实例，旧件的 jinran 清掉（含旧件存于普通方桌仓库）。J2 在原机制换件的同一次提交里调
 static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能搬"}
+		return {"error": "不可转移"}
 	var old = _bound_source(s, actor_id)
 	if old == null:
-		return {"error": "没有本命"}
+		return {"error": "无本命法宝"}
 	var iid := str(new_item.get("instanceId", ""))
 	var b = XTianqiSave.peek(s, SECTION)
 	var bound_used: bool = b is Dictionary and b.get("bound") is Dictionary and (b.bound as Dictionary).values().any(func(v): return str(v) == iid)
@@ -658,10 +658,10 @@ static func preview(s: XState, actor_id: int) -> Dictionary:
 
 static func _check_common(s: XState, actor_id: int) -> Variant:
 	if not on(s):
-		return {"error": "现在不能浸染"}
+		return {"error": "不可浸染"}
 	var it = bound_item(s, actor_id)
 	if it == null:
-		return {"error": "没有本命"}
+		return {"error": "无本命法宝"}
 	var j := _norm(it[FIELD])
 	if j.pending != null:
 		return {"error": "先选完待选的词条"}
@@ -680,7 +680,7 @@ static func advance(s: XState, actor_id: int) -> Dictionary:
 	var to := tier + 1
 	var cost := step_cost(to)
 	if material_id() <= 0 or material_count(s) < cost:
-		return {"error": "异源不足（要 %d）" % cost}
+		return {"error": "异源不足（需 %d）" % cost}
 	var rate := int(rate_of(j, to).rate)
 	var n := int(j.n)
 	s.gain_item(material_id(), -cost)
@@ -715,12 +715,12 @@ static func wash(s: XState, actor_id: int, slot: int) -> Dictionary:
 		return it
 	var j: Dictionary = it[FIELD]
 	if int(j.tier) < MAX_TIER:
-		return {"error": "异构后才能洗"}
+		return {"error": "异构后可重洗"}
 	if slot < 1 or slot > SLOTS or not j.slots[slot - 1] is Dictionary:
-		return {"error": "没有这一格"}
+		return {"error": "词条格不存在"}
 	var cost := wash_cfg("cost", 40)
 	if material_id() <= 0 or material_count(s) < cost:
-		return {"error": "异源不足（要 %d）" % cost}
+		return {"error": "异源不足（需 %d）" % cost}
 	var n := int(j.n)
 	s.gain_item(material_id(), -cost)
 	var cands := _draw(s, actor_id, j, slot)
@@ -788,17 +788,17 @@ static func _draw(s: XState, actor_id: int, j: Dictionary, slot: int) -> Array:
 ## 结算待选：index 0＝留旧的（二选一里是沉睡那条；洗一条里是本格原来那条），1… ＝第几个新候选。只结算一次。返回 {ok: 选中的} 或 {error}
 static func choose(s: XState, actor_id: int, index: int) -> Dictionary:
 	if not on(s):
-		return {"error": "现在不能浸染"}
+		return {"error": "不可浸染"}
 	var it = bound_item(s, actor_id)
 	if it == null:
-		return {"error": "没有本命"}
+		return {"error": "无本命法宝"}
 	var j := _norm(it[FIELD])
 	var p = j.pending
 	if not p is Dictionary:
-		return {"error": "没有待选"}
+		return {"error": "无待选词条"}
 	var opts := [p.get("old")] + (p.get("cands", []) as Array)
 	if index < 0 or index >= opts.size() or not opts[index] is Dictionary:
-		return {"error": "没有这个选项"}
+		return {"error": "选项无效"}
 	j.slots[int(p.slot) - 1] = opts[index]
 	j.pending = null
 	return {"ok": opts[index]}
@@ -811,11 +811,11 @@ static func spend_marks(s: XState, actor_id: int, slot: int) -> Dictionary:
 		return it
 	var j: Dictionary = it[FIELD]
 	if int(j.wash_marks) < wash_cfg("marks_need", 6):
-		return {"error": "洗痕不够"}
+		return {"error": "强化进度不足"}
 	if slot < 1 or slot > SLOTS or not j.slots[slot - 1] is Dictionary:
-		return {"error": "没有这一格"}
+		return {"error": "词条格不存在"}
 	if str(j.slots[slot - 1].get("tone", "")) == "nong":
-		return {"error": "已经是浓的"}
+		return {"error": "已达上限"}
 	j.slots[slot - 1].tone = "nong"
 	j.wash_marks = 0
 	return {"ok": j.slots[slot - 1]}
@@ -972,7 +972,7 @@ static func pick_options(s: XState, actor_id: int) -> Array:
 ## 自选定本命（J5 界面调）：优先原地绑定身上已穿的所选底本实例，再查所选底本的背包候选，没有才生成；激活后穿上（已穿则不动，穿不上登记重试）
 static func pick(s: XState, actor_id: int, base: int) -> Dictionary:
 	if not pick_options(s, actor_id).has(base):
-		return {"error": "现在不能选"}
+		return {"error": "不可选择"}
 	var worn = _worn_legal(s, actor_id, [base])
 	var item: Dictionary
 	if worn is Dictionary:

@@ -51,6 +51,9 @@ func _place() -> void:
 	var pad := float(XUiSkin.PAD_LG)
 	body.position = Vector2(pad, pad + HEAD_H + TAB_H + XUiSkin.GRID)
 	body.size = Vector2(maxf(size.x - pad * 2, 1.0), maxf(size.y - body.position.y - pad, 1.0))
+	if _state_card_host != null:
+		_state_card_host.position = body.position
+		_state_card_host.size = body.size
 	queue_redraw()
 	body.queue_redraw()
 
@@ -71,6 +74,10 @@ func set_data(rec: Dictionary, a: XActor, t: XActor, cmp: bool, cur: Dictionary 
 	actor = a
 	temp = t
 	compare = cmp
+	_state_hints = XTianqiStateTip.extract_hints(rec) if XTianqiStateTip.on() else []
+	if XTianqiStateTip.on():
+		_ensure_state_host()
+	close_state_popup()
 	_build()
 
 
@@ -89,6 +96,11 @@ func _build() -> void:
 				var crowd := "" if compare else XTianqiSuits.note(actor, item)  # 天启篇一人最多两套（T513）
 				if crowd != "":
 					_rows.push_front({"text": crowd, "color": XUiSkin.GOLD})
+				var extra_rules := XTianqiAffixText.detail_rule_rows(item) + XTianqiQiyinGear.detail_rule_rows(item)
+				if not extra_rules.is_empty():
+					_rows.append({"text": "── 完整规则 ──", "color": XUiSkin.GOLD})
+					for er in extra_rules:
+						_rows.append({"text": str(er), "color": XUiSkin.TEXT_2})
 		1:
 			var names: Array = XDB.system().get("terms", {}).get("params", [])
 			if actor != null:
@@ -117,6 +129,7 @@ static func absorb_view(rec: Dictionary) -> Dictionary:
 
 
 func choose(i: int) -> void:
+	close_state_popup()
 	var n := TABS.size()
 	tab = posmod(i, n)
 	scroll = 0.0
@@ -156,6 +169,31 @@ func tab_rect(i: int) -> Rect2:
 
 
 var _drag := XSkinDrag.new()
+var _state_hits: Array = []
+var _state_hints: Array = []
+var _state_card_host: XSkinCard
+
+
+func _ensure_state_host() -> XSkinCard:
+	if _state_card_host == null:
+		_state_card_host = XSkinCard.new()
+		_state_card_host.tip_only = true
+		_state_card_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_state_card_host.position = body.position
+		_state_card_host.size = body.size
+		_state_card_host.draw.connect(body.queue_redraw)  # 焦点、弹窗一变，状态名的底框跟着重画
+		add_child(_state_card_host)
+	return _state_card_host
+
+
+func state_hits() -> Array:
+	return _state_hits
+
+
+func close_state_popup() -> void:
+	if _state_card_host != null:
+		_state_card_host.focus_state(-1)
+		_state_card_host.close_state_popup()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -172,6 +210,22 @@ func _gui_input(event: InputEvent) -> void:
 			if tab_rect(i).has_point(mb.position):
 				XSound.system(0)
 				choose(i)
+				accept_event()
+				return
+		if not _state_hits.is_empty() and XTianqiStateTip.on():
+			var bpt := mb.position - body.position
+			var best := {}
+			var best_d := INF
+			for h in _state_hits:
+				if (h.hit_rect as Rect2).has_point(bpt):
+					var d := bpt.distance_squared_to((h.rect as Rect2).get_center())
+					if d < best_d:
+						best_d = d
+						best = h
+			if not best.is_empty():
+				var host := _ensure_state_host()
+				host.open_state_popup(int(best.state_id), best.rect, false, str(best.get("turns_override", "")))
+				XSound.system(0)
 				accept_event()
 				return
 
@@ -296,6 +350,7 @@ func _draw_body() -> void:
 	var w := maxf(body.size.x - 12.0, 10.0)
 	var y := -scroll
 	last_cols = []
+	_state_hits = []
 	if tab == 1:
 		var cols := cmp_cols(num, w, _cmp, compare) if XUiSkin.detail_on() else {}
 		var stripe := Color(0.95, 0.90, 0.82, 0.045) if XUiSkin.polish_on() else Color(1, 1, 1, 0.04)
@@ -365,17 +420,58 @@ func _draw_body() -> void:
 	else:
 		var fs := XUiSkin.FS_AUX_MAX
 		var lh := roundf(fs * 1.6)
+		var scan_st := XTianqiStateTip.on()
 		for r in _rows:
 			var text := XStatText.show(str(r.text))
+			var base_col: Color = r.get("color", XUiSkin.TEXT_2)
+			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st else []
 			var p := _para(text, w, fs)
 			for li in p.size():
 				if y + lh >= 0 and y <= body.size.y:
 					var rg := p[li]
-					if not XStatText.paint(body, font, Vector2(0, y + fs * 1.15), text, rg.x, rg.y, fs, XUiSkin.paint_color(r.get("color", XUiSkin.TEXT_2)), XUiSkin.outline_size(), XUiSkin.outline_color()):
-						XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, r.get("color", XUiSkin.TEXT_2))
+					var by := y + fs * 1.15
+					if st_spans.is_empty():
+						if not XStatText.paint(body, font, Vector2(0, by), text, rg.x, rg.y, fs, XUiSkin.paint_color(base_col), XUiSkin.outline_size(), XUiSkin.outline_color()):
+							XUiSkin.ds(body, font, Vector2(0, by), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, base_col)
+					else:
+						for sp in st_spans:
+							var s0 := maxi(rg.x, int(sp.start))
+							var e0 := mini(rg.y, int(sp.end))
+							if e0 <= s0:
+								continue
+							var pre_w := font.get_string_size(text.substr(rg.x, s0 - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if s0 > rg.x else 0.0
+							var seg_w := font.get_string_size(text.substr(s0, e0 - s0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+							var hh := maxf(lh + 8.0, XSkinCard.STATE_HIT_MIN_H)
+							_state_hits.append({"rect": Rect2(pre_w, y, seg_w, lh), "hit_rect": Rect2(pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
+							var scol: Color = sp.color
+							if _state_card_host != null and (_state_card_host.state_focus() == _state_hits.size() - 1 or _state_card_host.open_state_id() == int(sp.state_id)):
+								var sb := StyleBoxFlat.new()
+								sb.bg_color = Color(scol, 0.2)
+								sb.border_color = Color(scol, 0.7)
+								sb.set_border_width_all(1)
+								sb.set_corner_radius_all(4)
+								sb.draw(body.get_canvas_item(), Rect2(pre_w - 3.0, y + 1.0, seg_w + 6.0, lh - 2.0))
+							var dx := pre_w
+							while dx < pre_w + seg_w - 0.5:
+								body.draw_line(Vector2(dx, by + 3.0), Vector2(minf(dx + 3.0, pre_w + seg_w), by + 3.0), Color(scol.r, scol.g, scol.b, 0.68), 1.2, true)
+								dx += 5.5
+						var spans := XSkinCard._build_state_color_spans(text, base_col, st_spans)
+						var off := 0
+						var px := 0.0
+						for sp2 in spans:
+							var stxt := str(sp2[0])
+							var a0 := maxi(rg.x, off)
+							var b0 := mini(rg.y, off + stxt.length())
+							if b0 > a0:
+								var piece := stxt.substr(a0 - off, b0 - a0)
+								XUiSkin.ds(body, font, Vector2(px, by), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sp2[1])
+								px += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+							off += stxt.length()
 				y += lh
 		if _rows.is_empty():
 			XUiSkin.ds(body, font, Vector2(0, fs * 1.15), "空" if tab == 2 or item.is_empty() else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_3)
+	if _state_card_host != null:
+		_state_card_host.set_tip_hits(_state_hits)
 	if max_scroll() > 0.0:
 		var sw := 8.0 if XUiSkin.TOUCH_V2 else 4.0   # 收口批：滚动条手指找得到
 		var track := Rect2(body.size.x - sw, 0, sw, body.size.y)

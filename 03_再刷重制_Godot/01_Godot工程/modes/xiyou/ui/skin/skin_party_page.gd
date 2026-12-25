@@ -17,13 +17,13 @@ extends XSkinTemplatePage
 static var ENABLED := true
 ## 玩家可见文字（待小A 审）
 const T_TITLE := "整队"
-const T_REMOVE := "空出这一格"
+const T_REMOVE := "清空"
 const T_EMPTY_SLOT := "＋ 空位"
 const T_LEADER := "领队"
 const T_HELPER := "助力"
-const T_NO_SUPER := "没开挑战"
-const T_CANT := "放不进这格"
-const T_FINISH_BLOCK := "出战栏至少保留一位存活角色，才能离开。"
+const T_NO_SUPER := "未开挑战"
+const T_CANT := "不可入位"
+const T_FINISH_BLOCK := "须有 1 名存活角色出战"
 const SLOT_H := 156.0
 const ROW_H := 52
 const BAR_W := 150.0
@@ -261,18 +261,18 @@ func outcome() -> String:
 		return ""
 	var cur := int(sc.slots()[n])
 	if sc.mode != "list":
-		return "按确定给第 %d 格选人；Q / E 和旁边换位。" % (n + 1)
+		return ""
 	var id := int(sc.list_data()[sc.list_index])
 	if id <= 0:
-		return "%s离开第 %d 格，回到待命。" % [_name(cur), n + 1] if cur > 0 else "第 %d 格原本就是空的。" % (n + 1)
+		return "%s移至待命" % _name(cur) if cur > 0 else "当前为空位"
 	if not XItemMarks.can_deploy(s, id, n):
-		return "超强者没开挑战，不能出战。" if not XTianqi.active(s) else "%s放不进第 %d 格（超强者上限或助力位规则）。" % [_name(id), n + 1]
+		return "未开启超强者挑战，不可出战" if not XTianqi.active(s) else "%s不可入位（超强者上限或助力位限制）" % _name(id)
 	var at := sc.slots().find(id)
 	if at == n:
-		return "%s已经在第 %d 格。" % [_name(id), n + 1]
+		return "%s已在此位" % _name(id)
 	if at >= 0:
-		return "%s换到第 %d 格，%s换到第 %d 格。" % [_name(id), n + 1, _name(cur), at + 1] if cur > 0 else "%s从第 %d 格挪到第 %d 格。" % [_name(id), at + 1, n + 1]
-	return "%s放入第 %d 格，%s回到待命。" % [_name(id), n + 1, _name(cur)] if cur > 0 else "%s放入第 %d 格。" % [_name(id), n + 1]
+		return "%s与%s换位" % [_name(id), _name(cur)] if cur > 0 else "%s移至第 %d 位" % [_name(id), n + 1]
+	return "%s入位，%s待命" % [_name(id), _name(cur)] if cur > 0 else "%s入位" % _name(id)
 
 
 static func _name(id: int) -> String:
@@ -281,10 +281,9 @@ static func _name(id: int) -> String:
 
 func button_text() -> String:
 	var sc := scene
-	var n := sc.slot_index + 1
 	if sc.mode != "list":
-		return "给第 %d 格选人" % n
-	return "空出第 %d 格" % n if int(sc.list_data()[sc.list_index]) <= 0 else "放进第 %d 格" % n
+		return "选人"
+	return "清空" if int(sc.list_data()[sc.list_index]) <= 0 else "入位"
 
 
 func _sync_card() -> void:
@@ -345,7 +344,7 @@ func _draw_body() -> void:
 	if y + 40 > bottom:
 		return
 	XUiSkin.draw_divider(body, pad, w - pad, y, true, 0.85 if XUiSkin.polish_on() else 1.0)
-	XUiSkin.ds(body, f, Vector2(pad, y + 8 + XUiSkin.FS_AUX_MAX), "换上后", HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX, XUiSkin.GOLD)
+	XUiSkin.ds(body, f, Vector2(pad, y + 8 + XUiSkin.FS_AUX_MAX), "变化", HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX, XUiSkin.GOLD)
 	y += 16 + XUiSkin.FS_AUX_MAX + 6
 	var ofs := XUiSkin.FS_AUX_MAX
 	for rg in XSkinText.wrap_ranges(str(info.outcome), f, ofs, w - pad * 2):   # T338 D2：避头尾＋防孤字
@@ -455,8 +454,8 @@ static func draw_walker(ci: CanvasItem, cname: String, index: int, foot: Vector2
 
 func _hints() -> Array:
 	if scene.mode == "list":
-		return [["确定", "放进这格"], ["Q / E", "翻页"], ["取消", "回到出战位"]]
-	return [["确定", "选人"], ["← / →", "换格"], ["Q / E", "和旁边换位"], ["X", "还原"], ["取消", "完成"]]
+		return [["确定", "入位"], ["Q / E", "翻页"], ["取消", "返回"]]
+	return [["确定", "选人"], ["← / →", "换格"], ["Q / E", "换位"], ["X", "还原"], ["取消", "完成"]]
 
 
 # ---- 按键：出战位上 确定＝选人、X＝还原、取消＝完成；名单上照旧 ----
