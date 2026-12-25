@@ -109,7 +109,6 @@ func _act(tag: String) -> void:
 			b._picked.emit("guard")
 			await _frames(4)
 		await get_tree().create_timer(0.6).timeout
-		print("CMD ", _cmd_text(b))
 		await _shot("%s_act_%s_cmd" % [tag, row[0]])
 		if row[0] == "back":
 			await _close(b)
@@ -149,7 +148,7 @@ func _open_map(x: int, y: int, order: Array) -> XMapScene:
 
 ## 地图：浅地砖、红毯各拍四向（单人）；四人排队往左右上下各走几步拍一张，里德排第二
 func _map(tag: String) -> void:
-	for m in [["light", 9, 16], ["carpet", 16, 13]]:
+	for m in [["light", 9, 16], ["carpet", 14, 14]]:
 		var map := await _open_map(m[1], m[2], [REID])
 		for d in [2, 4, 6, 8]:
 			map.player.set_direction(d)
