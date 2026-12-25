@@ -4,7 +4,7 @@ extends RefCounted
 ## 只读数据、只管怎么显示，不改七印、号卷、装备的任何逻辑和随机数。共用的新界面页面（物品、装备、角色条）各调一行，
 ## 类名带 XTianqi 前缀：发行包里整份换成空壳（发行空壳.py），共用页面在发行包里拿到的是空结果（新皮肤在发行包本来就不开）。
 ##
-## - #82 七印装备：物品／装备页的详情牌（XSkinItemPage.card_data）小字前加「黑印 · 七印套装 · 真印」，第一节写成色（三条）。
+## - #82 七印装备：物品／装备页的详情牌（XSkinItemPage.card_data）小字前加「黑印 · 七印套装 · 真印」（T907：成色看词条前的小方块，不另写一行；正文走 XTianqiGearCard）。
 ## - #82 号卷：详情牌把号卷自己的几行（效果、代价、获得、限制、号声）排成分节；「给谁学」右侧写各人已学几卷（已学会的写「已学会」）。
 ## - #81 七印外观：新界面的角色条（XSkinPartyStrip）里戴着七印外观的人，头像外圈换本印颜色、右下角放一枚小印。
 ## 开关：沿用新界面总开关 XUiSkin.ENABLED（O-467），不另开；只在新界面里被调。
@@ -68,7 +68,7 @@ static func _robe_card(rec: Dictionary, d: Dictionary) -> void:
 
 ## T827（D460）：装备详情弹窗（XSkinGearDetail tab 0）补上天衣随机词条着色行
 static func dress_detail_rows(rec: Dictionary, rows: Array) -> void:
-	if not XUiSkin.on() or not XTianqiAffixText.robe_split_affixes(rec):
+	if not XUiSkin.on() or XTianqiGearCard.applies(rec) or not XTianqiAffixText.robe_split_affixes(rec):   # T907：新排法已经带了词条
 		return
 	var arows := XTianqiAffixText.skin_affix_rows(rec)
 	if arows.is_empty():
@@ -135,29 +135,10 @@ static func _affix_text_map(list: Array) -> Dictionary:
 
 
 static func _qiyin_card(rec: Dictionary, d: Dictionary) -> void:
-	var m := XTianqiQiyinEffects.mark_of(rec)
-	var names: Dictionary = XTianqiQiyinEquip.data().get("names", {})
-	var head := []
-	var seal := str(m.get("seal", ""))
-	if seal != "":
-		head.append(str(XTianqiQiyin.seal_info(seal).get("seal", seal)))
-	var kind := str(m.get("kind", ""))
-	var word := str(names.get("kind_" + kind, ""))
-	if word != "":
-		head.append(word)
-	if bool(m.get("true_seal", false)):
-		head.append("真印")
+	var head := XTianqiGearCard.qiyin_head(rec)
 	var sub := str(d.get("subtitle", ""))
 	d.subtitle = " · ".join(PackedStringArray(head)) + (" · " + sub if sub != "" else "")
 	_drop_quality_rows(d)   # 品质已写在小字里（小A核查 P2：不重复「品质：…」那行）
-	var grades: Array = m.get("grades", [])
-	if not grades.is_empty():
-		var g := "／".join(PackedStringArray(grades.map(func(x): return XTianqiQiyin.grade_name(str(x)))))
-		var gs := [["成色　", XUiSkin.TEXT_2]]
-		for x in grades:
-			gs.append_array([["／", XUiSkin.TEXT_3]] if gs.size() > 1 else [])
-			gs.append([XTianqiQiyin.grade_name(str(x)), XTianqiAffixText.grade_color(str(XTianqiQiyinEquip.GRADE_KEYS.get(str(x), "normal")))])
-		d.sections = [{"title": "", "rows": [{"text": "成色　" + g, "color": XUiSkin.GOLD_LIGHT, "spans": gs}]}] + (d.get("sections", []) as Array)
 
 
 ## 牌上分节里去掉说明卡的「品质：…」行（小字已写）

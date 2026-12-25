@@ -162,7 +162,19 @@ func _sync_categories() -> void:
 	ring.queue_redraw()
 
 
+## 武器、护甲列表排几列：两列时一格放不下八个字的名字加「1/9,999」就改一列（16:9 的电脑屏；手机宽屏照旧两列）
+func _gear_columns() -> int:
+	if not XTianqiGearCard.on() or not XShop.CATEGORIES[scene._cat][1] in ["weapon", "armor"]:
+		return 2
+	var num := XUiSkin.font("num").get_string_size("1/9,999", HORIZONTAL_ALIGNMENT_LEFT, -1, list.right_size).x
+	var need := 14.0 + list.icon_size + 10.0 + list.font_size * 8.0 + XSkinList.RIGHT_GAP + num + 14.0
+	return 2 if list.size.x / 2.0 >= need else 1
+
+
 func _sync_list(mode: String) -> void:
+	columns = _gear_columns() if not mode in ["upgrade", "augment"] else 2
+	if list.columns != columns:
+		list.columns = columns
 	var rows := []
 	var idx := 0
 	var sc := scene
@@ -253,7 +265,12 @@ func _sync_card(mode: String) -> void:
 		set_card({"title": XShop.CATEGORIES[sc._cat][0], "subtitle": "%d %s" % [n, ring_center[1]] if n > 0 else "", "desc": "" if n > 0 else list.empty_text, "notice": ""})
 		show_targets([])
 		return
-	var d := card_data(rec, false)
+	var wearer = null   # 列表里穿在身上的那件：套装件数按穿着它的人数（T907）
+	if mode == "list" and XTianqiGearCard.on():
+		for e in sc.entries():
+			if e.get("owner") != null and is_same(e.rec, rec):
+				wearer = e.owner
+	var d := card_data(rec, false, wearer)
 	if mode in ["upgrade", "augment"]:
 		XTianqiGemPower.dress_card(sc._item, rec, mode, sc._aug_slot, d)  # T164 镶嵌预览（期四开着才有）
 	# 用完的提示（notifyBag）：光标没离开那一行就一直写在牌上（含动作菜单返回）
@@ -299,7 +316,7 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 			XTianqiGearCard.dress(d, rec, viewer)
 			return d
 		d.sections = XSkinTemplatePage.help_sections(XSkinTemplatePage.help_rows(XHelpCard.detail_rows(rec, 300.0)), rec)
-		XTianqiSkinShow.dress_card(rec, d)   # 天启篇七印装备（3A，#82）：印、类别、真印、成色
+		XTianqiSkinShow.dress_card(rec, d)   # 天启篇七印装备（3A，#82）：印、类别、真印
 		var extra_rules := XTianqiAffixText.detail_rule_rows(rec) + XTianqiQiyinGear.detail_rule_rows(rec)
 		if not extra_rules.is_empty():
 			d["detail_sections"] = [{"title": "完整规则", "rows": extra_rules.map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2})}]

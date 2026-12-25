@@ -77,17 +77,7 @@ static func draw_line(t: Control, line: Array, x0: float, base: float, w: float,
 		var tag := str(q.get("tag", ""))
 		var dim: bool = q.get("dim", false)
 		if tag != "" and p.first:
-			var side := roundf(fs * 1.2)
-			var r := Rect2(x, roundf(base - fs * 0.36 - side / 2.0), side, side)
-			var tc: Color = XUiSkin.TEXT_3 if dim else q.get("tag_color", XUiSkin.TEXT_2)
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(tc, float(q.get("tag_fill", 0.13)) * a)
-			sb.border_color = Color(tc, 0.8 * a)
-			sb.set_border_width_all(1)
-			sb.set_corner_radius_all(3)
-			sb.draw(t.get_canvas_item(), r)
-			var ts := roundi(fs * 0.8)
-			XUiSkin.ds(t, f, Vector2(r.position.x + (side - _w(f, tag, ts)) / 2.0, r.position.y + side / 2.0 + ts * 0.36), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, Color(tc, a))
+			draw_tag(t, x, base, fs, f, tag, XUiSkin.TEXT_3 if dim else q.get("tag_color", XUiSkin.TEXT_2), float(q.get("tag_fill", 0.13)), a)
 		if p.num != "":
 			XUiSkin.ds(t, bold(f), Vector2(x + p.tx, base), p.num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(XUiSkin.TEXT_3 if dim else Color.WHITE, a))
 		var at := 0
@@ -104,3 +94,45 @@ static func draw_line(t: Control, line: Array, x0: float, base: float, w: float,
 		if q.has("tip"):
 			hits.append([q, x - x0, w])
 	return hits
+
+
+## 行首的小方块（天、玄、凡）
+static func draw_tag(t: Control, x: float, base: float, fs: int, f: Font, tag: String, color: Color, fill: float, a := 1.0) -> void:
+	var side := roundf(fs * 1.2)
+	var r := Rect2(x, roundf(base - fs * 0.36 - side / 2.0), side, side)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(color, fill * a)
+	sb.border_color = Color(color, 0.8 * a)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(3)
+	sb.draw(t.get_canvas_item(), r)
+	var ts := roundi(fs * 0.8)
+	XUiSkin.ds(t, f, Vector2(r.position.x + (side - _w(f, tag, ts)) / 2.0, r.position.y + side / 2.0 + ts * 0.36), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, Color(color, a))
+
+
+## 摆进容器里的一行（洗词条、吸取的词条列表）：宽度由容器给，折行时自己长高
+class Line extends Control:
+	var item := {}
+	var fs := 17
+	var _lines := []
+
+	func _init(q := {}, size_px := 17) -> void:
+		item = q
+		fs = size_px
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		custom_minimum_size = Vector2(fs * 8.0, fs * 1.6)
+		resized.connect(_fit)
+
+	func _fit() -> void:
+		_lines = XSkinNumRows.layout([item], 1, size.x, fs, XUiSkin.font("body"))
+		custom_minimum_size.y = maxi(1, _lines.size()) * roundf(fs * 1.6)
+		queue_redraw()
+
+	func _draw() -> void:
+		var f := XUiSkin.font("body")
+		var lh := roundf(fs * 1.6)
+		var y := (size.y - _lines.size() * lh) / 2.0
+		for ln in _lines:
+			XSkinNumRows.draw_line(self, ln, 0.0, y + lh / 2.0 + fs * 0.36, size.x, fs, f)
+			y += lh

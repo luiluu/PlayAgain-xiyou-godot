@@ -48,6 +48,10 @@ func _run() -> void:
 	_pages(s)
 	await _fold()
 	await _list(s)
+	_qiyin(s)
+	_robe(s)
+	await _slots(s)
+	await _bag(s)
 	_xiyou()
 	kit.teardown()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
@@ -126,6 +130,138 @@ func _card(s: XState) -> void:
 	C.ENABLED = false
 	_check("开关能退回", not XSkinItemPage.card_data(it).sections.any(func(q): return str(q.get("tag", "")).begins_with("gear_")))
 	C.ENABLED = true
+
+
+## 七印装备跟别的装备一个排法；头上那行「成色」不写；每一件毕业武器、神器的句子都要在卡上
+func _qiyin(s: XState) -> void:
+	var rng := XRandomStream.create("0123012301230123", "qiyin")
+	var g3 := ["putong", "ji", "shangpin"]
+	var mk := func(part: String) -> Dictionary: return XTianqiQiyinEquip.make({"kind": "set", "seal": "bai", "part": part, "true_seal": part == "head", "grades": g3}, "jianxian", rng)
+	var a := s.actor(1)
+	var keep := a.equips.duplicate()
+	for part in ["body", "hands"]:
+		var w: Dictionary = mk.call(part)
+		a.equips[a.equip_slots().find(int(w.etypeId))] = w
+	var head: Dictionary = mk.call("head")
+	var d := XSkinItemPage.card_data(head, true, a)
+	var tags: Array = d.sections.map(func(q): return str(q.get("tag", "")))
+	_check("七印套装件分段", tags == ["base", "gear_affix", "gear_suit"], tags)
+	_check("七印小字", str(d.subtitle).begins_with("白印 · 七印套装 · 真印 · 神话 · ") and str(d.subtitle).ends_with("级"), d.subtitle)
+	var all := JSON.stringify(d.sections.map(func(q): return [q.get("nums", []).map(func(r): return str(r.num) + str(r.name)), q.get("kv_rows", q.get("rows", [])).map(func(r): return r.text)]))
+	_check("七印不写成色行、不带成色前缀", not all.contains("成色") and not all.contains("天·") and not all.contains("玄·"), all)
+	var af: Array = _sec(d, "gear_affix").nums
+	_check("七印词条有方块、按天玄凡", af.map(func(q): return str(q.get("tag", ""))) == ["天", "玄", "凡"], af.map(func(q): return q.get("tag")))
+	var su: Array = _sec(d, "gear_suit").kv_rows
+	_check("七印套装写已穿几件", str(su[0].text).ends_with("3/6") and str(su[1].text) == "腰、裤、鞋" and su.slice(2).map(func(r): return bool(r.dim)) == [false, false, true], su)
+	a.equips[a.equip_slots().find(int(head.etypeId))] = mk.call("head")
+	_check("换同一部位不多算一件", str(C.qiyin_suit_rows(head, a)[0].text).ends_with("3/6"))
+	_check("没有穿的人只写共几件", str(C.qiyin_suit_rows(head, null)[0].text).ends_with("共 6 件"))
+	a.equips = keep
+	var bad := []
+	var n := 0
+	var put := func(it: Dictionary, want: Array) -> void:
+		var got := "".join(PackedStringArray(C.build(it).rows.map(func(r): return C._bare(str(r.text)))))
+		for fx in want:
+			n += 1
+			if not got.contains(C._bare(C.group_nums(C._clean(str(fx.text))))):
+				bad.append([it.name, fx.text, got])
+	for w in XTianqiQiyinGear.weapons():
+		for t in [w.get("type")] if w.get("type") != null else ["sword"]:
+			var tn := str(XTianqiQiyinEquip.weapon_type(str(t)).get("name", "剑"))
+			var it: Dictionary = XTianqiQiyinEquip.make({"kind": "weapon", "seal": w.seal, "wtype": tn, "true_seal": true, "grades": g3}, "jianxian", rng)
+			if it.is_empty():
+				bad.append([w.key, "造不出来"])
+				continue
+			var zg := str(it.qiyin.key) == XTianqiQiyinEffects.ZHIGE_KEY
+			var eff: Array = (XTianqiQiyinGear.school(w.seal).mark + XTianqiQiyinGear.weapon(str(it.qiyin.key)).effects).filter(func(x): return str(x.code) != "random_unique").map(func(x): return XTianqiQiyinEffects.zhige_fx(x) if zg else x)
+			put.call(it, eff.filter(func(x): return not x.is_empty()) + XTianqiQiyinGear.school(w.seal).true_extra)
+	for af2 in XTianqiQiyinGear.artifacts():
+		put.call(XTianqiQiyinEquip.make_artifact(str(af2.key)), af2.effects + af2.get("costs", []))
+	_check("毕业武器、神器一句不少", bad.is_empty() and n >= 40, [n, bad])
+
+
+## 天衣：常驻在前、唤醒在后，词条是方块行
+func _robe(s: XState) -> void:
+	var bad := []
+	for id in range(XYunshang.ROBE_FIRST, XYunshang.ROBE_END):
+		var it := _item(s, "armor", id, AFF)
+		var d := XSkinItemPage.card_data(it)
+		var rows: Array = _sec(d, "gear_kv").get("kv_rows", [])
+		var heads := rows.map(func(r): return str(r.head)).filter(func(x): return x in ["常驻", "唤醒"])
+		if heads != ["常驻", "唤醒"] or _sec(d, "gear_affix").get("nums", []).size() != 7 or rows.any(func(r): return str(r.text).contains("特效")):
+			bad.append([id, heads, rows.map(func(r): return r.text)])
+	_check("天衣常驻、唤醒、七条词条", bad.is_empty(), bad.slice(0, 2))
+	var g := XSkinGearDetail.new()
+	add_child(g)
+	g.set_data(_item(s, "armor", XYunshang.ROBE_FIRST, AFF), null, null, false)
+	_check("天衣展开页词条不写两遍", not g._rows.any(func(r): return str(r.get("text", "")).contains("随机词条")), g._rows.map(func(r): return r.get("text")))
+	g.queue_free()
+
+
+## 洗词条、吸取、熔炼：每条行首一个方块（凡也有），次序就是槽位次序
+func _slots(s: XState) -> void:
+	s.party = [1]
+	s.gold = 9999999
+	s.gear.clear()
+	var it := _item(s, "armor", 4012, AFF)
+	s.gear.append(it)
+	var ws := XAlienWorkshop.new()
+	ws.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(ws)
+	for k in 4:
+		await get_tree().process_frame
+	for i in ws.skin_tabs.size():
+		if str(ws.skin_tabs[i][0]).begins_with("装备重铸"):
+			ws.skin_tab = i
+			ws._skin_tab_name = str(ws.skin_tabs[i][0])
+	ws.render(true)
+	for k in 4:
+		await get_tree().process_frame
+	var lines: Array = ws.find_children("*", "", true, false).filter(func(c): return c is XSkinNumRows.Line and not c.is_queued_for_deletion())
+	_check("洗词条每条有方块、按槽位", lines.map(func(c): return str(c.item.tag)) == ["凡", "玄", "天", "凡", "玄", "玄", "凡"] and lines.map(func(c): return str(c.item.key)) == AFF.map(func(x): return x[0]), lines.map(func(c): return c.item.get("tag")))
+	_check("洗词条行有高度、不带文字前缀", not lines.is_empty() and lines.all(func(c): return c.size.y >= 20.0 and not str(c.item.name).contains("·")), lines.map(func(c): return c.size))
+	ws.queue_free()
+	await get_tree().process_frame
+	var lb := XTianqiQiyinEquip.melt_label({"key": "mhp", "grade": "normal"})
+	var t := XMVText.new(XMVText.convert_escapes(lb))
+	t.run()
+	_check("熔炼选条行首是方块", t.glyphs[0].get("grade", "") == "normal" and XMVText.plain(lb).ends_with("生命") and XMVText.plain(lb).begins_with("+"), [lb, XMVText.plain(lb)])
+
+
+## 背包：16:9 一列、名字写全；宽屏两列也写全
+func _bag(s: XState) -> void:
+	for w in [Vector2i(1280, 720), Vector2i(1560, 720)]:
+		get_window().content_scale_size = w
+		get_window().size = w
+		var p := XItemScene.new()
+		add_child(p)
+		for k in 4:
+			await get_tree().process_frame
+		p._cat = 3
+		p._refresh()
+		await get_tree().process_frame
+		var l: XSkinList = p.skin.list
+		var cell := l.cell_rect(0).size.x
+		var f := XUiSkin.font("body")
+		var room := cell - 28.0 - l.icon_size - 10.0 - XSkinList.RIGHT_GAP - XUiSkin.font("num").get_string_size("1/9,999", HORIZONTAL_ALIGNMENT_LEFT, -1, l.right_size).x
+		_check("背包 %d 宽放得下八个字" % w.x, room >= f.get_string_size("不死蚩尤盔甲甲甲", HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x, [room, l.columns, l.size])
+		_check("背包 %d 数量照旧" % w.x, l.items.size() > 0 and str(l.items[0].right) == "1/9,999" and l.columns == p.skin.columns, l.items.size())
+		if w.x == 1280:  # 穿在身上的那件：套装写穿着它的人穿了几件
+			var a := s.actor(1)
+			var keep := a.equips.duplicate()
+			var on := XTianqiQiyinEquip.make({"kind": "set", "seal": "bai", "part": "body", "grades": ["ji", "ji", "ji"]}, "jianxian", XRandomStream.create("0123012301230123", "qiyin"))
+			a.equips[a.equip_slots().find(int(on.etypeId))] = on
+			p._index = maxi(0, p.entries().find_custom(func(e): return e.get("owner") != null and XTianqiQiyinEquip.is_qiyin(e.rec)))
+			p._mode = "list"
+			p._refresh()
+			_check("背包里穿着的写已穿几件", _sec({"sections": p.skin.card.sections}, "gear_suit").get("kv_rows", [{"text": ""}])[0].text == "胜而又胜　1/6", _sec({"sections": p.skin.card.sections}, "gear_suit"))
+			a.equips = keep
+			p._mode = "category"
+		p._cat = 0
+		p._refresh()
+		_check("物品页签还是两列 %d" % w.x, l.columns == 2)
+		p.queue_free()
+		await get_tree().process_frame
 
 
 func _rename() -> void:

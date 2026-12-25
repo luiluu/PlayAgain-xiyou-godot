@@ -42,8 +42,8 @@
     {
       "name": "西游档也走新排法",
       "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
-      "find": "\tif not on() or obj.is_empty()",
-      "replace": "\tif obj.is_empty()"
+      "find": "\treturn on() and not obj.is_empty()",
+      "replace": "\treturn not obj.is_empty()"
     },
     {
       "name": "数字项不折行",
@@ -56,6 +56,42 @@
       "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
       "find": "\t\tif code_fx(obj) and _rx(CODE_FX_RX)",
       "replace": "\t\tif false and _rx(CODE_FX_RX)"
+    },
+    {
+      "name": "七印词条取错地方",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_text.gd",
+      "find": "\tfor a in XTianqiWeaponAbsorb.entries(obj):  # 七印装备的词条另存一处，这里一起取",
+      "replace": "\tfor a in obj.get(\"tianqi_affixes\", []):"
+    },
+    {
+      "name": "七印套装不数身上的",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\t\thave[str(w.get(\"part\", \"\"))] = true",
+      "replace": "\t\t\t\tpass"
+    },
+    {
+      "name": "七印武器句子没上卡",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\tkv.append_array(qiyin_rows(obj))",
+      "replace": "\t\t\tpass"
+    },
+    {
+      "name": "按槽位的列表凡没有方块",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_text.gd",
+      "find": "\tif not fixed:\n\t\tit[\"tag\"] = grade_name(g)",
+      "replace": "\tif not fixed and g != \"normal\":\n\t\tit[\"tag\"] = grade_name(g)"
+    },
+    {
+      "name": "洗词条行退回文字",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/alien_workshop.gd",
+      "find": "\t\t\tif skin and n.has(\"num_item\"):",
+      "replace": "\t\t\tif false and n.has(\"num_item\"):"
+    },
+    {
+      "name": "背包装备列还是两列",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "\treturn 2 if list.size.x / 2.0 >= need else 1",
+      "replace": "\treturn 2"
     }
   ]
 }

@@ -148,10 +148,15 @@ func _entries(s: XState) -> void:
 		s.party = [1]
 		a = s.actor(1)
 	if want.call("item"):
+		for k in ["A:2522", "A:1628", "A:4543", "A:7998", "A:3666", "A:4992"]:
+			var more := XGear.create("armor", int(k.substr(2)), s)
+			more["instanceId"] = "t907_" + k
+			s.gear.append(more)
 		await _page(XItemScene.new(), "背包", func(p):
 			p._cat = 3
 			p._refresh()
 			p._ok())
+		s.gear = [it, wp]
 	if want.call("detail"):
 		var g := XSkinGearDetail.new()
 		g.size = Vector2(860, 600)
@@ -217,12 +222,27 @@ func _entries(s: XState) -> void:
 					p._skin_tab_name = str(p.skin_tabs[i][0])
 					p.cfg_vals["reforge"] = "t907_e1"
 			p.render(true))
-	if want.call("qiyin"):
-		var q := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make({"kind": "set", "seal": "bai", "part": "head", "true_seal": true, "grades": ["ji", "shangpin", "putong"]}, "jianxian", XRandomStream.create("0123012301230123", "qiyin")))
-		await _page(XSkinCard.new(), "七印", func(c):
-			c.size = Vector2(420, 640)
-			c.position = Vector2(200, 40)
-			c.setup(XSkinItemPage.card_data(q)))
+	if want.call("qiyin"):  # 主角穿着白印甲、手，看白印头；毕业武器、神器、天衣各一张
+		var rng := XRandomStream.create("0123012301230123", "qiyin")
+		var g3 := ["ji", "shangpin", "putong"]
+		for part in ["body", "hands"]:
+			var w := XTianqiQiyinEquip.make({"kind": "set", "seal": "bai", "part": part, "grades": g3}, "jianxian", rng)
+			a.equips[a.equip_slots().find(int(w.etypeId))] = w
+		var robe := _sample(s, "A:7932")
+		for q in [["七印", XTianqiQiyinEquip.make({"kind": "set", "seal": "bai", "part": "head", "true_seal": true, "grades": g3}, "jianxian", rng)],
+				["七印武器", XTianqiQiyinEquip.make({"kind": "weapon", "seal": "mo", "wtype": "剑", "true_seal": true, "grades": g3}, "jianxian", rng)],
+				["七印神器", XTianqiQiyinEquip.make_artifact(str(XTianqiQiyinDrop.artifact_keys()[0]))], ["天衣", robe]]:
+			await _page(XSkinCard.new(), q[0], func(c):
+				c.size = Vector2(420, 690)
+				c.position = Vector2(200, 15)
+				c.setup(XSkinItemPage.card_data(q[1], true, a)))
+	if want.call("melt"):
+		var m7: Array = it.tianqi_affixes.map(func(x): return XTianqiQiyinEquip.melt_label(x)) + ["返回"]
+		await _page(XMessageBox.new(), "熔炼选条", func(p):
+			XMessageBox.auto = false
+			p.show_text_with_choices("", 0, [str(XTianqiQiyinEquip.data().names.melt_slot)], m7, 7)
+			for i in 40:
+				await get_tree().physics_frame)
 
 
 var tag := ""

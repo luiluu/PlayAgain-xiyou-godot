@@ -480,10 +480,10 @@ func _reforge_section(st: XState) -> Dictionary:
 		for n in list.size():
 			var a: Dictionary = list[n]
 			if not XTianqiReforge.slot_open(item, n):  # 七印原生词条不许洗
-				kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))), el("p", "七印原生，不可重铸", "alien-note")]))
+				kids.append(el("div", null, "alien-actions", [_affix_node(a), el("p", "七印原生，不可重铸", "alien-note")]))
 				continue
 			var price := XTianqiReforge.price_of(st, item, n)
-			var row := [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))),
+			var row := [_affix_node(a),
 				btn("重铸（%s %s）" % [XMenu._group(price), unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n, st).is_empty(), "", "reforge:%d" % n)]
 			if XTianqiReforge.can_lock(st, item):  # 天启篇金钱重构：锁这一条、洗其余
 				var lp := XTianqiMoney.lock_price(st, item, n)
@@ -544,7 +544,7 @@ func _absorb_section(st: XState) -> Dictionary:
 	if XTianqiWeaponAbsorb.slot_error(target, slot) != "":
 		slot = -1
 	for n in list.size():
-		kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(list[n], XTianqiWeaponAbsorb.entry_tier(list[n]))),
+		kids.append(el("div", null, "alien-actions", [_affix_node(list[n]),
 			btn("已选" if n == slot else "替换", set_value.bind("absorb_slot", n), n == slot or XTianqiWeaponAbsorb.slot_error(target, n) != "", "", "absorb_slot:%d" % n)]))
 	var mats := XTianqiWeaponAbsorb.materials(st, target)
 	if mats.is_empty():
@@ -562,7 +562,7 @@ func _absorb_section(st: XState) -> Dictionary:
 	for n in theirs.size():
 		var price := XTianqiWeaponAbsorb.price_of(st, theirs[n])
 		var err := XTianqiWeaponAbsorb.error_of(st, target, slot, mat, n)
-		var row := [el("p", XTianqiAffixText.entry_line(theirs[n], XTianqiWeaponAbsorb.entry_tier(theirs[n]))),
+		var row := [_affix_node(theirs[n]),
 			btn("吸取（%s %s）" % [XMenu._group(price), unit], _absorb.bind(slot, n), err != "" or st.gold < price, "", "absorb:%d" % n)]
 		if err != "":
 			row.append(el("p", err, "alien-note"))
@@ -570,6 +570,15 @@ func _absorb_section(st: XState) -> Dictionary:
 	if str(confirming_tq.get("where", "")) == "absorb":
 		kids.append(_tq_confirm())
 	return el("section", null, "alien-absorb", kids)
+
+
+## 一条词条（列表里一行的左边）：启封新界面画成色小方块＋数＋名目，跟装备卡一样；节点上的文字照旧整句
+static func _affix_node(a: Dictionary) -> Dictionary:
+	var n := el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a)))
+	var it := XTianqiGearCard.slot_item(a)
+	if not it.is_empty():
+		n["num_item"] = it
+	return n
 
 
 static func _by_instance(list: Array, id) -> Dictionary:
@@ -1135,6 +1144,8 @@ func _make(n: Dictionary) -> Control:
 					col = BAD
 				"alien-gold":
 					col = XWebPanel.GOLD
+			if skin and n.has("num_item"):
+				return XSkinNumRows.Line.new(n.num_item, XUiSkin.FS_AUX_MAX)
 			if skin and n.has("kv"):
 				var sc := XUiSkin.GOLD_LIGHT if cls == "alien-gold" else _skin_color(col)
 				return XSkinAlienWorkshop.kv_row(str(n.kv[0]), str(n.kv[1]), sc, float(n.get("kv_w", 0.0)))

@@ -36,11 +36,9 @@ static func on(s = null) -> bool:
 	return ENABLED and XTianqi.active(s if s != null else XState.current)
 
 
-## 这件用新排法吗：七印、天衣有自己的专门牌面，不动
+## 这件用新排法吗：启封的武器、防具都是（七印装备、天衣也一样）
 static func applies(obj: Dictionary) -> bool:
-	if not on() or obj.is_empty() or not XHelpCard.kind_of(obj) in ["weapon", "armor"]:
-		return false
-	return not XTianqiQiyinEquip.is_qiyin(obj) and not XTianqiAffixText.robe_split_affixes(obj)
+	return on() and not obj.is_empty() and XHelpCard.kind_of(obj) in ["weapon", "armor"]
 
 
 ## 能力值的叫法：启封两字名（T888），西游档照系统词条
@@ -669,6 +667,104 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 	return out + tiers
 
 
+## 词条项配色：有数的按名目染色，整句的只染属性词；〔稀有〕〔吸〕放在名目前面
+static func _dress_affix(a: Dictionary) -> Dictionary:
+	a["spans"] = name_spans(str(a.name)) if str(a.num) != "" else XStatText.spans(str(a.name), XUiSkin.TEXT)
+	if a.has("pre"):
+		a.name = str(a.pre) + str(a.name)
+		(a.spans as Array).push_front([str(a.pre), XUiSkin.GOLD])
+	return a
+
+
+## 按槽位列词条的界面（装备重铸、武器词条吸取）用的一行：跟装备卡同一个样子，次序由界面自己定。用不上返回空
+static func slot_item(a: Dictionary) -> Dictionary:
+	if not on():
+		return {}
+	var it := XTianqiAffixText.card_item(a, XTianqiWeaponAbsorb.entry_tier(a))
+	if it.is_empty():
+		return {}
+	if XTianqiSkillAffix.is_entry(a) and XTianqiSkillAffix.unlearned(a.get("extra", {})):
+		it.name = str(it.name) + str(XTianqiAffixText.entry(XTianqiSkillAffix.KEY).get("unlearned", ""))
+	it.erase("tip")
+	return _dress_affix(it)
+
+
+# ---- 七印装备 ----
+
+static func _fx(list: Array) -> String:
+	return "；".join(PackedStringArray(list.map(func(x): return _clean(str(x.get("text", ""))))))
+
+
+## 毕业武器：流派印记、真印追加、独有、不立文字刻下的那条；神器：效果和代价。跟 XTianqiQiyinEquip.describe 同一份数据
+static func qiyin_rows(obj: Dictionary) -> Array:
+	var m := XTianqiQiyinEffects.mark_of(obj)
+	var out := []
+	var add := func(label: String, fx: Dictionary, color := XUiSkin.TEXT) -> void:
+		if not fx.is_empty():
+			out.append({"label": label, "text": _fx([fx]), "color": color})
+	var key := str(m.get("key", ""))
+	match str(m.get("kind", "")):
+		"weapon":
+			var sc := XTianqiQiyinGear.school(str(m.get("seal", "")))
+			var zg := key == XTianqiQiyinEffects.ZHIGE_KEY
+			for fx in sc.get("mark", []):
+				add.call("印记", XTianqiQiyinEffects.zhige_fx(fx) if zg else fx)
+			if bool(m.get("true_seal", false)):
+				for fx in sc.get("true_extra", []):
+					add.call("真印", fx)
+			for fx in XTianqiQiyinGear.weapon(key).get("effects", []):
+				if str(fx.get("code", "")) != "random_unique":
+					add.call("独有", XTianqiQiyinEffects.zhige_fx(fx) if zg else fx)
+			var u := str(m.get("unique", ""))
+			for fx in XTianqiQiyinGear.weapon(u).get("effects", []) if u != "" else []:
+				add.call("刻下", XTianqiQiyinEffects.zhige_fx(fx) if u == XTianqiQiyinEffects.ZHIGE_KEY else fx)
+		"artifact":
+			var af := XTianqiQiyinGear.artifact(key)
+			for fx in af.get("effects", []):
+				add.call("效果", fx)
+			for fx in af.get("costs", []):
+				add.call("代价", fx, XUiSkin.DOWN)
+	return out
+
+
+## 七印套装：名字　已穿／共几件（看着的这件也算）、还差哪几件、各档效果，没到的压暗
+static func qiyin_suit_rows(obj: Dictionary, actor) -> Array:
+	var m := XTianqiQiyinEffects.mark_of(obj)
+	if str(m.get("kind", "")) != "set":
+		return []
+	var seal := str(m.get("seal", ""))
+	var st := XTianqiQiyinGear.set_of(seal)
+	var pieces: Array = st.get("pieces", [])
+	var have := {str(m.get("part", "")): true}
+	if actor is XActor:
+		for e in actor.equip_list():
+			var w := XTianqiQiyinEffects.mark_of(e)
+			if str(w.get("kind", "")) == "set" and str(w.get("seal", "")) == seal:
+				have[str(w.get("part", ""))] = true
+	var nm := str(st.get("name", ""))
+	var head := "%s　%d/%d" % [nm, have.size(), pieces.size()] if actor is XActor else "%s　共 %d 件" % [nm, pieces.size()]
+	var out := [{"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]}]
+	var left := pieces.filter(func(x): return not have.has(str(x.part)))
+	if actor is XActor and not left.is_empty():
+		out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return str(x.name).trim_prefix(nm + "·")))), "color": XUiSkin.TEXT_2})
+	for b in st.get("bonuses", []):
+		out.append({"label": "%d 件" % int(b.count), "text": _fx(b.get("effects", [])), "color": XUiSkin.TEXT, "need": int(b.count), "dim": actor is XActor and int(b.count) > have.size()})
+	return out
+
+
+## 七印装备牌上小字前面的「白印 · 七印套装 · 真印」
+static func qiyin_head(obj: Dictionary) -> Array:
+	var m := XTianqiQiyinEffects.mark_of(obj)
+	var out := []
+	var seal := str(m.get("seal", ""))
+	if seal != "":
+		out.append(str(XTianqiQiyin.seal_info(seal).get("seal", seal)))
+	out.append(str(XTianqiQiyinEquip.data().get("names", {}).get("kind_" + str(m.get("kind", "")), "")))
+	if bool(m.get("true_seal", false)):
+		out.append("真印")
+	return out.filter(func(x): return x != "")
+
+
 # ======================================================================
 # 说明文字
 # ======================================================================
@@ -850,6 +946,10 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		t = _rx("^◆唯一\\s*").sub(t, "")
 		if t.begins_with("套装"):
 			out.suits.append(t)
+			continue
+		var mr := _rx("^特效[（(](常驻|唤醒)[）)]\\s*[：:]\\s*(.+)$").search(t)
+		if mr != null:  # 天衣的神纹：整句照写
+			out.extra.append({"label": mr.get_string(1), "text": _clean(mr.get_string(2))})
 			continue
 		t = _rx("^(?:固有)?(?:特效|效果|符石)\\s*[：:]\\s*").sub(t, "")
 		var mo := _rx("^专属[：:]\\s*(.+)$").search(t)
@@ -1041,6 +1141,11 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		elif tags[i] in ["affix", "effect", "growth", "now", "formula"]:
 			for ln in t.split("\n", false):
 				lines.append(str(ln).strip_edges())
+	var qiyin := XTianqiQiyinEquip.is_qiyin(obj)
+	if qiyin:  # 七印的说明是拿数据拼出来的，这里直接从数据另排，不拆句子
+		var whole := _bare(str(XHelpCard.plain(str(obj.get("description", "")))))
+		lines = lines.filter(func(l): return not whole.contains(_bare(str(l))))
+		desc = desc.filter(func(l): return not whole.contains(_bare(str(l))))
 	var mount := XTianqiGear.plain_mount(obj)
 	var st: Dictionary = stats(obj).cap
 	var view := XHelpCard.gear_note_views(obj)
@@ -1071,10 +1176,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var affix := XTianqiAffixText.skin_affix_rows(obj)
 		for a in affix_items:
 			a["group"] = GROUPS[3]
-			a["spans"] = name_spans(str(a.name)) if str(a.num) != "" else XStatText.spans(str(a.name), XUiSkin.TEXT)
-			if a.has("pre"):
-				a.name = str(a.pre) + str(a.name)
-				(a.spans as Array).push_front([str(a.pre), XUiSkin.GOLD])
+			_dress_affix(a)
 		var known := affix.map(func(x): return _bare(str(x.text))) + affix_items.map(func(x): return _bare(str(x.text)))
 		var dup := func(l) -> bool: return known.any(func(k): return k != "" and _bare(_rx("^(?:特效|词条)[：:]").sub(str(l), "")).begins_with(k))
 		lines = lines.filter(func(l): return not dup.call(l))
@@ -1090,6 +1192,8 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
 		kv.append_array(push)
 		kv.append_array(sks.rows)
+		var robe := ["常驻", "唤醒"]
+		p.extra = p.extra.filter(func(e): return e.label == robe[0]) + p.extra.filter(func(e): return e.label == robe[1]) + p.extra.filter(func(e): return not e.label in robe)
 		for e in p.extra:
 			e["color"] = e.get("color", XUiSkin.TEXT)
 			kv.append(e)
@@ -1101,12 +1205,16 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 				kv.append({"label": "专属", "text": w, "color": XUiSkin.GOLD_LIGHT})
 		elif p.owner != "":
 			kv.append({"label": "专属", "text": p.owner, "color": XUiSkin.TEXT_2})
-		suits = _tidy(suit_rows(obj, actor, p.suits))
+		if qiyin:
+			kv.append_array(qiyin_rows(obj))
+		suits = _tidy(qiyin_suit_rows(obj, actor) if qiyin else suit_rows(obj, actor, p.suits))
 		for q in suits:
 			q["group"] = GROUPS[4]
 		for r in XTianqiAffixText.detail_rule_rows(obj):
 			if str(r).contains("（"):
 				detail.append(str(r).trim_prefix("· "))
+		for r in XTianqiQiyinGear.detail_rule_rows(obj):
+			detail.append(str(r).trim_prefix("· "))
 	kv = _tidy(kv)
 	for q in kv + suits:
 		if q.has("spans"):
@@ -1179,6 +1287,9 @@ static func dress(d: Dictionary, obj: Dictionary, actor = null) -> void:
 		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_affix", "nums": b.affix, "cols": 1})
 	if not b.suits.is_empty():
 		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_suit", "kv_rows": b.suits})
+	if XUiSkin.on() and XTianqiQiyinEquip.is_qiyin(obj):
+		var sub := _rx("（[^（）]*）").sub(str(d.get("subtitle", "")), "", true)   # 「神话（神话特效）」只留品质，不把部位和等级挤没
+		d["subtitle"] = " · ".join(PackedStringArray((qiyin_head(obj) + [sub]).filter(func(x): return x != "")))
 	d["sections"] = secs
 	d["fold"] = true   # 放不下时牌底「详情 ▾」展开看全（背包、商店、仓库、打造；装备页和商人另有翻看办法，各自去掉）
 	d["desc"] = ""
