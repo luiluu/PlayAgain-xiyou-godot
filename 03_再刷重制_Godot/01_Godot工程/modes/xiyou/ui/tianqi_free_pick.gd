@@ -260,7 +260,7 @@ func _refresh_slots() -> void:
 			var face := XTianqiStartPage._face(aid)
 			if face != null:
 				_put(b, XTianqiStartPage._tex(face, Vector2(46, 46)), Vector2(10, 30), Vector2(46, 46))
-			var rec := XDB.rec("Actors", aid)
+			var rec := XTianqiFukong.actor_rec_for(aid, true, XDB.rec("Actors", aid))
 			var nm := XTextFix.actor_name_in(aid, true, str(rec.get("name", "")))
 			var tier := XTianqiSkills.tier_of(aid, true)
 			var tc := _tier_color(tier)
@@ -317,7 +317,7 @@ func _filtered_ids() -> Array:
 		for raw_id in ids:
 			var aid := int(raw_id)
 			if q != "":
-				var rec := XDB.rec("Actors", aid)
+				var rec := XTianqiFukong.actor_rec_for(aid, true, XDB.rec("Actors", aid))
 				var nm := XTextFix.actor_name_in(aid, true, str(rec.get("name", ""))).to_lower()
 				var nick := XTextFix.actor_nickname_in(aid, true, str(rec.get("nickname", ""))).to_lower()
 				if not (nm.contains(q) or nick.contains(q) or str(aid).contains(q)):
@@ -463,7 +463,7 @@ func _actor_button(aid: int) -> Button:
 	var face := XTianqiStartPage._face(aid)
 	if face != null:
 		_put(b, XTianqiStartPage._tex(face, Vector2(48, 48)), Vector2(10, 10), Vector2(48, 48))
-	var rec := XDB.rec("Actors", aid)
+	var rec := XTianqiFukong.actor_rec_for(aid, true, XDB.rec("Actors", aid))
 	var nm := XTextFix.actor_name_in(aid, true, str(rec.get("name", "")))
 	var nl := _lbl(nm, "body", XUiSkin.fs(17), XUiSkin.TEXT)
 	nl.clip_text = true
