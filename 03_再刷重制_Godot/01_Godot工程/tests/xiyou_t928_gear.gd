@@ -64,8 +64,8 @@ const T936_CUT := ["armor:122", "armor:127", "armor:632", "armor:833", "armor:36
 	"armor:4043", "armor:4044", "armor:4045", "armor:4368", "armor:4381", "armor:7997"]
 ## 有能力、原来没写字的 → 补上的那行
 const T936_SAY := {"armor:261": "\\c[1]特效：寒冰伤害 +1%", "armor:489": "\\c[1]特效：神圣伤害 +1%", "armor:498": "\\c[1]特效：雷电伤害 +1%", "armor:1668": "\\c[1]特效：所有元素伤害 +1%",
-	"armor:1736": "\\c[1]特效：大地伤害 +2%", "armor:3650": "\\c[1]特效：大地伤害 +2%", "weapon:1563": "\\c[1]特效：物理伤害 +20%", "armor:4014": "\\c[1]特效:全伤+2%，终伤+15%，40-45技能伤+15%",
-	"armor:4325": "\\c[1]特效:物理、奥术伤+3%"}
+	"armor:1736": "\\c[1]特效：大地伤害 +2%", "armor:3650": "\\c[1]特效：大地伤害 +2%", "weapon:1563": "\\c[1]特效：物理伤害 +20%", "armor:4014": "\\c[1]特效:全伤+2%，伤害 +15%，40-45技能伤+15%",
+	"armor:4325": "\\c[1]特效：物理、奥术伤害 +3%"}
 const NAMES := {"所有元素": 2, "所有": 2, "全": 2, "治疗": 10, "物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
 
 
@@ -432,7 +432,7 @@ func _t936(s: XState) -> void:
 		check("t936.cut.%s" % k, amp_of(gear(k)).is_empty() and lines(k).size() >= 1 and not lines(k).any(func(l): return pat.search(l) != null) and not lines(k).any(func(l): return l.strip_edges() in ["", "\\c[1]", "\\c[1]特效:"]), lines(k))
 	for k in T936_SAY:
 		check("t936.say.%s" % k, lines(k).count(T936_SAY[k]) == 1, lines(k))
-	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 12 and amp_of(gear("weapon:1833")).get(2) == 28 and lines("weapon:1833").any(func(l): return l.contains("全属性伤+28%(物理+12%)")), [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
+	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 12 and amp_of(gear("weapon:1833")).get(2) == 28 and lines("weapon:1833").any(func(l): return l.contains("特效：所有元素伤害 +28%，物理伤害 +12%")), [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
 	# 流光和星煌各用各的号
 	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
 

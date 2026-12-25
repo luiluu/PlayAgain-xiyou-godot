@@ -471,12 +471,12 @@ func _status() -> void:
 		_set_switch(sw, true)
 	# 摆放：放宽的两格左沿都在数值列左沿、不压名字；关开关回到原来的框（掉率 80 宽、天启注视以原中线两边溢出）
 	var gaze_on := _cell(a, XTianqiBase.GAZE_NAME)
-	var drop_on := _cell(a, "全队掉率")
+	var drop_on := _cell(a, "全队掉宝率")
 	_check("status_cells_on", not gaze_on.is_empty() and gaze_on[1].x == drop_on[1].x and gaze_on[1].x >= gaze_on[0].x + gaze_on[0].w and gaze_on[1].x + gaze_on[1].w <= 1252.0, [gaze_on, drop_on])
 	for sw in ["STATUS", "MASTER"]:
 		_set_switch(sw, false)
 		var g0 := _cell(a, XTianqiBase.GAZE_NAME)
-		var d0 := _cell(a, "全队掉率")
+		var d0 := _cell(a, "全队掉宝率")
 		_check("status_cells_off_%s" % sw, d0[1].w == 80.0 and d0[1].x == drop_on[1].x and g0[1].x + g0[1].w / 2.0 == d0[1].x + 40.0 and g0[1].w == gaze_on[1].w, [g0, d0])
 		_set_switch(sw, true)
 	var x := XState.new_game_blank()

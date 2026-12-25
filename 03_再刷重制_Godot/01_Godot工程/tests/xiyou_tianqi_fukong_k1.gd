@@ -207,7 +207,9 @@ func _test_skeleton_and_learns() -> void:
 		if sk.is_empty():
 			bad_cards.append([sid, "missing"])
 			continue
-		var lines := str(sk.get("description", "")).split("\n")
+		if str(sk.get("description", "")) != "":  # 旧式说明和名目面板是两份同样的字（T935 收尾 2）
+			bad_cards.append([sid, "description"])
+		var lines: Array = XTianqiFukong._all_specs()[sid][9]
 		if lines.size() > 4:
 			bad_cards.append([sid, "lines", lines.size()])
 		for ln in lines:

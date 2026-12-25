@@ -473,8 +473,9 @@ static func attack_id(a, fallback: int) -> int:
 
 # ---- XDB.rec 数据库视图（仅天启篇存档可见；西游档一律不走） ----
 
+## 读档途中（XTextFix.begin_load）认目标档，不认当前档：冷启动读档时当前档是空的，照 _on() 会按占位模板（11 里德）建人、职业变成里德的（T937）
 static func touches_actor(id: int) -> bool:
-	return _on() and ACTORS.has(id)
+	return ENABLED and ACTORS.has(id) and XTextFix.tq_on()
 
 
 ## T914：两人的行走图（单人 $ 图 3×4、48×48 格）。发行空壳给 ""、图也不进包（content/tianqi/* 排除）
@@ -564,7 +565,7 @@ static func _build_actor_rec(id: int, base: Dictionary) -> Dictionary:
 
 
 static func has_class(id: int) -> bool:
-	return _on() and CLASSES.has(id)
+	return ENABLED and CLASSES.has(id) and XTextFix.tq_on()  # 同 touches_actor：读档途中认目标档
 
 
 static func class_rec(id: int, base_table: Array) -> Dictionary:
@@ -636,7 +637,7 @@ static func _skill_specs() -> Dictionary:
 		# 芙空 红光路（T648 K2 实装；T662 定值）
 		FK_RED_GLIDE: ["双翼滑翔斩", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, ["目标：敌方全体", "伤害：空间，攻击×2", "效果：龙气+1；进入滞空"]],
 		FK_RED_DIVE: ["高空俯冲爆破", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, ["条件：滞空｜目标：敌方单体，波及其余敌人", "伤害：主目标每段物攻 ×100%（2段），其余每个敌人物攻 ×100%", "效果：主目标为空间属性、无视30%防御，其余为火焰属性；放完滞空结束"]],
-		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自身｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内下次攻击伤害+60%", "效果：限双翼滑翔斩、高空俯冲爆破、龙闪、奥义·赤红彗星"]],
+		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自身｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内下次伤害+60%；仅对滑翔斩、俯冲爆破、龙闪、赤红彗星生效"]],
 		FK_RED_DRAGON_FLASH: ["龙闪", true, 2, 1, 1, ELEM_FIRE, 3, 426, 697, ["条件：龙气≥1｜目标：敌方全体｜冷却：3回合", "伤害：火焰，每层龙气打1段，每段攻击×1，无视护盾与25%防御", "效果：消耗全部龙气"]],
 		FK_RED_COMET_ULT: ["奥义·赤红彗星", true, 2, 1, 1, ELEM_FIRE, 5, 467, 784, ["条件：龙气·三｜目标：敌方全体｜冷却：5回合", "伤害：主目标每段物攻 ×160%（4段），其余每个敌人每段60%", "效果：选1主目标；消耗全部龙气，放完进入滞空；焦土2回合各50%"]],
 		FK_RED_ACTIVITY: ["红光活性", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：龙气 ≥3 层维持红光活性，不足则止；不再降低物防", "红光活性：速度+20%、攻击+15%、暴击率+15%、暴击伤害+30%", "效果：活性中免疫属性异常状态"]],
@@ -650,7 +651,7 @@ static func _skill_specs() -> Dictionary:
 		FK_ALIEN_BLOOD_JET: ["血色逆喷射", true, 1, 1, 1, ELEM_SPACE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合｜代价：当前生命10%（至少留1点）", "伤害：空间，攻击×2，打2段", "目标带侵蚀：追加翼刃回旋斩（物理，攻击×2），不连锁"]],
 		FK_ALIEN_PULSE_SWEEP: ["脉动爆发·横扫", true, 2, 1, 1, ELEM_NONE, 2, 64, 120, ["目标：敌方全体｜冷却：2回合", "伤害：物理，攻击×1，打3段；再引爆每个目标最多2层侵蚀", "效果：合计引爆2层以上且本回合没再动过，立刻再动1次"]],
 		FK_ALIEN_SYMBIOSIS: ["共生吸气", true, 11, 0, 0, ELEM_NONE, 5, 72, 45, ["条件：全场侵蚀合计≥3层｜目标：自己｜冷却：5回合", "效果：吸走全场侵蚀（最多算10层），每层给最大生命3%的护盾", "效果：每层暴击伤害+5%（随脉动结束）；进入脉动3回合，立刻再动1次"]],
-		FK_ALIEN_PHANTOM: ["残影乱舞·绝", true, 6, 1, 1, ELEM_NONE, 5, 467, 120, ["目标：敌方随机｜冷却：5回合", "伤害：每段物攻 ×140%（8段）", "效果：每段单独暴击；造成伤害的15%转为生命；击败敌人冷却−2回合，每次施放限1次"]],
+		FK_ALIEN_PHANTOM: ["残影乱舞·绝", true, 6, 1, 1, ELEM_NONE, 5, 467, 120, ["目标：敌方随机｜冷却：5回合", "伤害：每段物攻 ×140%（8段）", "效果：每段单独暴击；伤害15%转生命；每次施放首次击败冷却−2回合"]],
 		FK_ALIEN_FINALE: ["奥义·彗星终焉", true, 2, 1, 1, ELEM_SPACE, 5, 467, 784, ["条件：脉动中｜目标：敌方全体｜冷却：5回合", "伤害：主目标每段攻击×2（3段），其余每个敌人每段40%", "效果：选1主目标；每2层侵蚀追爆攻击×1（最多5次），清侵蚀停脉动"]],
 		FK_ALIEN_PULSE: ["脉动", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["脉动：由共生吸气进入，持续3回合（进入的那回合算第1回合）", "效果：速度+30%；进入时其余主动技能的剩余冷却各−1回合", "效果：脉动中多段招每段无视15%防御"]],
 		FK_ALIEN_SPREAD: ["侵蚀蔓延", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["侵蚀：最多5层，持续3回合；目标行动前每层受芙空物攻 ×30%物理伤害", "带侵蚀的目标：每层受芙空伤害+3%，芙空对它暴击率+6%", "效果：芙空每招命中的目标侵蚀+1；带侵蚀的敌人行动后侵蚀+1"]],
@@ -673,9 +674,9 @@ static func _skill_specs() -> Dictionary:
 		MM_KING_SPIKE: ["金刚飞刺砸", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体，飞刺溅到另外2个敌人", "伤害：物理，物攻 ×3；溅射每个物攻 ×60%", "尖刺领域：2回合内，敌方每次行动前裂伤+1"]],
 		MM_KING_CHARGE: ["裂地冲撞", true, 1, 1, 1, ELEM_NONE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合", "伤害：物理，攻击×2，打2段，此技能爆伤+30%", "效果：物抗 −20%（2回合）、眩晕1回合；再引爆目标2层裂伤"]],
 		MM_THORN_ROAR: ["棘王咆哮", true, 11, 0, 0, ELEM_NONE, ROAR_COOLDOWN, 72, 45, ["目标：自己与敌方全体｜冷却：5回合｜被控时轮到自己会自动放出", "效果：解除自身负面状态，金刚棘补满，立刻再动1次；2回合内免疫控制", "效果：2回合内伤害的20%回复生命；敌方全体畏缩（攻击−15%）2回合"]],
-		MM_KING_DIVE: ["破棘灭尽旋·极", true, 2, 1, 1, ELEM_NONE, 5, 467, 784, ["目标：敌方全体｜冷却：5回合｜选1主目标，不扣金刚棘", "伤害：主目标每段物攻 ×80%（4段），其余每个敌人每段40%", "效果：再射5根随机敌各80%；引爆全场裂伤，每层回复生命2%（上限30%）"]],
+		MM_KING_DIVE: ["破棘灭尽旋·极", true, 2, 1, 1, ELEM_NONE, 5, 467, 784, ["目标：敌方全体｜冷却：5回合｜选1主目标，不扣金刚棘", "伤害：主目标每段物攻 ×80%（4段），其余每个敌人每段40%", "效果：随机敌射5根各80%；引爆全场裂伤，每层回生命2%（限30%）"]],
 		MM_KING_SLASH: ["金刚崩裂·连斩", true, 1, 1, 1, ELEM_NONE, 3, 426, 120, ["条件：金刚棘≥1｜目标：敌方单体，飞刺打敌方全体｜冷却：3回合", "伤害：物理，攻击×1，打5段；主目标裂伤叠满，其余敌人+2", "剥落1层金刚棘：飞刺打全体，攻击×1，无视50%防御"]],
-		MM_KING_NEEDLES: ["棘钉连射", true, 1, 1, 1, ELEM_NONE, 3, 512, 120, ["条件：金刚棘≥2，剥落2层｜目标：敌方单体｜冷却：3回合", "伤害：每段物攻 ×80%（6段）", "效果：每层裂伤使此技能伤害+6%；目标生命≤50%且本回合未再动，再动1次"]],
+		MM_KING_NEEDLES: ["棘钉连射", true, 1, 1, 1, ELEM_NONE, 3, 512, 120, ["条件：金刚棘≥2，剥落2层｜目标：敌方单体｜冷却：3回合", "伤害：每段物攻 ×80%（6段），每层裂伤此技能伤害+6%", "效果：目标生命≤50%且本回合未再动，再动1次"]],
 		MM_KING_IMMORTAL: ["不灭金刚棘", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["金刚棘：开战满5层，不可被击碎，仅自身招式可剥落", "每层暴击率+10%、暴击伤害+20%；不论几层都无视25%防御", "效果：每次出手对每个命中的目标附加1层裂伤"]],
 		MM_KING_COUNTER: ["剥落反击", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["效果：被攻击时向攻击者反击一次飞刺，每回合最多2次；反击不扣金刚棘", "伤害：物理，物攻 ×60%，附1层裂伤", "再生：每回合开始时金刚棘+1"]],
 		MM_KING_FRENZY: ["噬龙狂热·强化", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：对生命低于50%的敌人伤害+15%", "效果：击败敌人（含裂伤致死）或破盾时，回10点TP，每回合1次", "同时追击一次金刚飞刺砸（攻击×1，溅射其余敌人），连斩冷却−1回合"]],
@@ -687,6 +688,30 @@ static func _skill_specs() -> Dictionary:
 			"伤害：空间，每层消耗龙气攻击×1",
 		]],
 	}.merged(XTianqiMiemiezi.skill_specs(), true)  # T650 咩咩子转发：内部隐藏技能 11560～11562
+
+
+## 卡面行拆成一项一条（「｜」隔开的条件、代价各归各条）。目标和冷却不进备注：说明牌会丢掉备注里的「目标：」行，冷却面板照实际值写
+static func card_parts(rows: Array) -> Array:
+	var out := []
+	for row in rows:
+		for seg in str(row).split("｜", false):
+			if not (seg.begins_with("目标：") or seg.begins_with("冷却：")):
+				out.append(seg)
+	return out
+
+
+## 抬头标签（单体／全体／单体＋溅射／自身＋全体）或别的行已经说全的目标
+const TARGET_PLAIN := ["敌方单体", "敌方全体", "敌方随机", "自身", "自己", "敌方单体，波及其余敌人", "自己与敌方全体", "敌方单体，飞刺打敌方全体"]
+
+
+## 目标里抬头标签说不全的那些（溅到几个、连自己带敌人），面板单列「目标」一行；光写范围的不重复
+static func target_notes(rows: Array) -> Array:
+	var out := []
+	for row in rows:
+		for seg in str(row).split("｜", false):
+			if seg.begins_with("目标：") and not seg.trim_prefix("目标：") in TARGET_PLAIN:
+				out.append(seg.trim_prefix("目标："))
+	return out
 
 
 static func skill_rec(id: int, base_table: Array) -> Dictionary:
@@ -743,10 +768,13 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 			lines.append("<Max Mastery Level: 0>")
 			lines.append("<No Damage Mastery Effect>")
 		lines.append("<HelpWidth: 520>")
-		for card_line in (sp[9] as Array):
+		r._tq_target = target_notes(sp[9])
+		var parts := card_parts(sp[9])
+		parts.reverse()  # 同一位置的 <pos=APs> 后插的排在前面：倒着写，面板才照表里的先后
+		for card_line in parts:
 			lines.append("<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % str(card_line))
 		r.note = "\n".join(lines)
-		r.description = "\n".join(sp[9])
+		r.description = ""  # 和别的天启篇招一样不带旧式说明：面板只从备注取，留着就是上下两份
 		r.meta = XTianqiSkills.parse_meta(r.note)
 		r.erase("yep")
 		XTianqiFukongRed.patch_skill(id, r)  # T662 红光路转发：俯冲 2 段、龙闪按层分段、奥义 4 段

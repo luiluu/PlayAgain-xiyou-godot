@@ -9,9 +9,12 @@ extends RefCounted
 ##   名字读 tianqi_data/actor_names.json 的 placeholders 段；备注清空（不带 <KyoTier> 等标签，XTier、超强者缓存都认不到）。
 ##   编号被正式源占用时不覆盖、报错。
 ## - 隐藏：hidden(id) 为真时 XImportedBalance 当停用（不能入队）、图鉴与仓库不列，全角色学技能的循环跳过（跟 XGojo.hidden 同一批地方）。
-##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 unlocked(id)：现在恒为否（测试用 unlock_override），
+##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 formally_unlocked(id)：现在恒为否（测试用 unlock_override），
 ##   以后的解锁卡（芙空、咩咩子 K4；轮回者·里德「用里德通关炼狱并进入轮回」；四骑士进「审判」）把各自的条件接到这里。
 ##   开放了也只在天启篇存档里不隐藏（XTianqi.active）。
+## - 本机自选（T937）：本机开发自选闸门 XTianqi.local_free_pick() 为真时，LOCAL_PICK（181／182／183）能在开局自选弹窗里选，
+##   只在选了他们的那份天启篇存档里不隐藏（看 flags.tianqi.lineup）。随机阵容、通关抽角色、超强者名单、图鉴全貌都只认正式开放。
+##   闸门关着读这种档：他们的角色行丢弃，队里编号挪进角色仓库（仓库不列），其余人照旧；关着再存盘，他们的等级装备就没了。
 ## - 不进候选池：skill_rework.json 档位名单里没有他们（芙空、咩咩子进超强者名单是 K1 之后的事，天启篇数据校验.py 写死 17 人）。
 ## 开关：ENABLED＝false 不补记录、不隐藏（回到没有这七个号）。
 
@@ -41,6 +44,9 @@ const ROSTER := {
 ## 测试用：{角色号: true／false} 强制开放与否；没写的按 unlocked() 的真条件（现在都没开放）
 static var unlock_override := {}
 
+## T937：本机自选能选的占位角色（四骑士没做完，不放）
+const LOCAL_PICK := [FUKONG, MIEMIEZI, REINCARNATED_REID]
+
 ## T706 玩家可见文字（待小A 审）：图鉴剪影态的占位说明
 const BOOK_SILHOUETTE_HINT := "尚未解锁"
 
@@ -53,17 +59,40 @@ static func ids() -> Array:
 	return ROSTER.keys() if ENABLED else []
 
 
-## 开放了没有（接口；解锁机制不在这一单，现在只认 unlock_override）
-static func unlocked(id: int) -> bool:
+## 正式开放了没有（接口；解锁机制不在这一单，现在只认 unlock_override）。随机阵容、抽角色、图鉴全貌认这个
+static func formally_unlocked(id: int) -> bool:
 	return bool(unlock_override.get(id, false))
 
 
-## 玩家看不到：没开放，或者不是天启篇存档（st 不给时看 XState.current）
-static func hidden(id: int, st: XState = null) -> bool:
+## 本机自选闸门放开的（T937）：发行构建、模拟发行、专项、截图里 local_free_pick 恒为假
+static func locally_unlocked(id: int) -> bool:
+	return ENABLED and LOCAL_PICK.has(id) and XTianqi.local_free_pick()
+
+
+## 能不能用：正式开放，或本机自选放开
+static func unlocked(id: int) -> bool:
+	return formally_unlocked(id) or locally_unlocked(id)
+
+
+## 玩家看不到：没开放，或者不是天启篇存档（st 不给时看 XState.current）。本机自选放开的，只在开局阵容选了他的那份档里看得到。
+## tq_override（bool）＝读档途中显式给目标档是不是天启篇：那时当前档还是上一份（冷启动为空），目标档的 flags 也没读，只看开放了没有
+static func hidden(id: int, st: XState = null, tq_override = null) -> bool:
 	if not is_placeholder(id):
 		return false
+	if not unlocked(id):
+		return true
+	if tq_override is bool:
+		return not tq_override
 	var s := st if st != null else XState.current
-	return not unlocked(id) or s == null or not XTianqi.active(s)
+	if s == null or not XTianqi.active(s):
+		return true
+	return not formally_unlocked(id) and not picked(s, id)
+
+
+## 这份天启篇存档的开局阵容里有没有他
+static func picked(s: XState, id: int) -> bool:
+	var l = s.flags.tianqi.get("lineup", [])
+	return l is Array and l.any(func(v): return int(v) == id)
 
 
 ## T706：占位角色进图鉴目录（只天启篇存档；西游档不进）。没开放的只露名字＋剪影（book_silhouette），开放了或本机测试模式开着显示全貌
@@ -76,7 +105,7 @@ static func in_book(id: int, st: XState = null) -> bool:
 
 ## T706：图鉴里只露名字＋剪影（不露立绘、技能、数值）：在目录里、没开放、本机测试模式没开
 static func book_silhouette(id: int, st: XState = null) -> bool:
-	return in_book(id, st) and not unlocked(id) and not XTestMode.book_all()
+	return in_book(id, st) and not formally_unlocked(id) and not XTestMode.book_all()
 
 
 ## 核查 P1-1：这个号是不是占位预留号（不看 ENABLED；关了占位再读旧档时用来放过存档里留下的占位行）

@@ -97,7 +97,7 @@ func _run() -> void:
 		var sk := XDB.rec("Skills", sid)
 		var seg_line := str(XCharacterHelp._dyn2(sk, yomi).get("段数：", ""))
 		var card_txt := _help_text(sk, "skill", yomi)
-		if not seg_line.contains("幸运达到物攻一半 +1段、等于物攻 +2段，多的每段算半段") or seg_line.contains("6666") or card_txt.contains("6666"):
+		if not seg_line.contains("幸运达物攻一半 +1 段、等于物攻 +2 段，额外段半伤") or seg_line.contains("6666") or card_txt.contains("6666"):
 			yomi_dyn_ok = false
 			yomi_dyn_bad.append([sid, seg_line])
 	_check("tq_yomi_dyn_segments_no_6666", yomi_dyn_ok, yomi_dyn_bad)

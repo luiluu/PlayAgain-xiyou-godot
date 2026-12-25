@@ -331,7 +331,7 @@ func _test_recipe() -> void:
 	check("part_saved", _reload(s).item_count(P.STAR_FIRE) == 1)
 	# T919 复核：启封的材料卡不写用法；只能做一份的配方底栏写「制作」，能定数量的、锻造的不变
 	var battle_item = XDB.table("Items").filter(func(r): return r is Dictionary and str(r.get("name", "")) != "" and int(r.get("occasion", 0)) == 1 and int(r.get("itypeId", 1)) == 1)[0]  # T892：随时可用的不写用法，要挑一件只能战斗用的
-	check("card_no_usage", P.ITEMS.keys().all(func(id): return not _card_text(XDB.rec("Items", id)).contains("用法")) and _card_text(battle_item).contains("用法　仅战斗"))
+	check("card_no_usage", P.ITEMS.keys().all(func(id): return not _card_text(XDB.rec("Items", id)).contains("用法")) and not _card_text(XDB.rec("Items", 1)).contains("用法") and _card_text(battle_item).contains("用法　仅战斗"))
 	check("verb_single", XSkinCraftingPage.list_verb(s, star) == "制作" and XSkinCraftingPage.list_verb(s, XCrafting.recipe(1)) == "定数量" and XSkinCraftingPage.list_verb(s, {}) == "定数量")
 
 

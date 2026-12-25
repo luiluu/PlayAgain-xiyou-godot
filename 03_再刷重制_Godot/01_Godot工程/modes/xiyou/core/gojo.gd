@@ -99,8 +99,9 @@ static func own(a) -> bool:
 
 
 ## 天启篇以外不出现（停用、图鉴仓库不列、全角色循环跳过）
-static func hidden(id: int) -> bool:
-	return ENABLED and id == ACTOR and not XTianqi.active(XState.current)
+## tq_override（bool）＝读档途中显式给目标档是不是天启篇：冷启动时当前档是空的，不给就会把五条悟当停用挪进仓库（T937）
+static func hidden(id: int, tq_override = null) -> bool:
+	return ENABLED and id == ACTOR and not (bool(tq_override) if tq_override is bool else XTianqi.active(XState.current))
 
 
 ## 最强之名解锁了没有（跨存档）

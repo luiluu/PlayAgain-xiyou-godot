@@ -182,7 +182,8 @@ static func skill_for(u, id: int) -> Dictionary:
 ## 取一条记录；不存在或为空时返回 {}。
 static func rec(name: String, id: int) -> Dictionary:
 	var t: Array = table(name)
-	if XIYOU_REC_FAST and id > 0 and id < t.size() and name != "Items" and name != "CommonEvents" and not XTianqi.active(XState.current):
+	if XIYOU_REC_FAST and id > 0 and id < t.size() and name != "Items" and name != "CommonEvents" and not XTianqi.active(XState.current) \
+			and not (XTextFix._loading_tq == true and (name == "Actors" or name == "Classes")):  # 冷读天启篇档：当前档还是空的，表外角色的记录、职业要按目标档给（T937）
 		return _rec_xiyou(name, id, t)
 	if name == "Skills" and id >= t.size() and XTianqiSkills.has_new(id):
 		return XTianqiSkills.new_rec(id, t)  # 天启篇技能重构补的招（表外号段，按底号复制）

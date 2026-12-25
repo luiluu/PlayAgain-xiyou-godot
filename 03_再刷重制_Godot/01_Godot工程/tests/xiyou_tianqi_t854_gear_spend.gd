@@ -383,7 +383,7 @@ func _qiyin(mode: String) -> void:
 	h.answers = [2]
 	XTianqiQiyin.progress(s).shards = 9
 	var off = await XTianqiQiyin._ask_offering(h, s, "bai")
-	_check("menu_offer_hint", off == null and h.asked[0].any(func(t): return str(t).contains("没有能献的")) and h.said.any(func(t): return str(t).contains("锁定的 1 件")), [off, h.asked, h.said])
+	_check("menu_offer_hint", off == null and h.asked[0].any(func(t): return str(t).contains("无可献祭")) and h.said.any(func(t): return str(t).contains("锁定的 1 件")), [off, h.asked, h.said])
 	var free := _blade(s)
 	_check("menu_offer_free", XTianqiQiyinEquip.offer_weapons(s, "bai") == [free])
 

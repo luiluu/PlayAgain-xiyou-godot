@@ -159,29 +159,24 @@ func _opened_roster() -> void:
 	_book_six(s, a)
 
 
-## 说明卡（两套界面同一份行）：六道按人→天正着排、「效果」在后、只有当前那一道带「▶」；写的倍率跟系数对得上
+## 说明卡（两套界面同一份行）：六道按人→天正着排、轮转说明在末行、只有当前那一道带「▶」；写的倍率跟系数对得上
 func _cards() -> void:
-	var names := ["人道", "畜生道", "饿鬼道", "修罗道", "地狱道", "天道"]
+	var names := ["人道", "畜生道", "饿鬼道", "修罗道", "地狱道", "天道", "天道（3 层轮回）"]
 	for i in 7:
 		var id: int = 11701 + i
 		var sk := XDB.rec("Skills", id)
 		var lines := []
 		for sec in XHelpCard.skin_card_data(XHelpCard.content(sk, "skill"), sk).sections:
-			for kv in sec.get("kv_rows", []):  # T893 新面板：六道在「附加」里各占一行（名目只写在第一行），长的一道会拆成两行
-				lines.append(str(kv.get("text", "")))
-		var at := mini(i, 5)
-		var pos := []  # 六道各在第几行；要都在、从人到天排、只有当前那道带「▶」
-		for k in 6:
-			pos.append(lines.find_custom(func(l): return str(l).begins_with(("▶ " if k == at else "") + names[k]) and str(l).contains("：")))
-		var turn := lines.find_custom(func(l): return str(l).contains("轮转"))
-		var ok: bool = pos[0] >= 0 and turn > pos[5] and lines.filter(func(l): return str(l).begins_with("▶")).size() == 1
-		for k in range(1, 6):
-			ok = ok and pos[k] > pos[k - 1]
+			if str(sec.tag) == "skill_kv":  # T893 名目面板：定稿整段行原样摆（verbatim）
+				lines = sec.kv_rows.filter(func(r): return bool(r.get("verbatim", false))).map(func(r): return str(r.text))
+		# T915 复核定稿：七道一道一行，末行是轮转说明（名目「轮转」，正文不带名目字样）
+		var ok := lines.size() == 8 and not str(lines[7]).begins_with("▶") and str(lines[7]).contains("走满 6 格")
+		for k in mini(lines.size(), 7):
+			ok = ok and str(lines[k]).begins_with(("▶ " if k == i else "") + names[k] + "：")
 		check("card_order_%d" % id, ok, lines)
 		if ok:
 			var dmg: Dictionary = XTianqiSkills.spec(id).damage
-			var mine := "，".join(lines.slice(pos[at], pos[at + 1] if at < 5 else turn))  # 当前这道占的那几行
-			check("card_coef_%d" % id, mine.contains("物攻 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or mine.contains("其余每段 ×%d" % int(dmg.sub_coef))), [mine, dmg])
+			check("card_coef_%d" % id, str(lines[i]).contains("物攻 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or str(lines[i]).contains("其余每段 ×%d" % int(dmg.sub_coef))), [lines[i], dmg])
 	check("coefs", range(11701, 11708).map(func(i): return [int(XTianqiSkills.spec(i).damage.coef), int(XTianqiSkills.spec(i).damage.get("sub_coef", 0))]) == [[2, 0], [1, 0], [2, 0], [2, 0], [2, 1], [4, 0], [4, 2]])
 
 

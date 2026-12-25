@@ -213,6 +213,8 @@ func _orb_run(name: String, skin: bool) -> Dictionary:
 	for step in OrbT.STEPS[name]:
 		if closed[0]:
 			break
+		if step == "尚无可分解的背包宝珠":
+			step = "无可分解宝珠"  # 这里走的是启封档，T892 改短；西游档原句由 xiyou_orb_shop_ui 看着
 		if step == "<":
 			ctl.cancel()
 		elif step == "!first":

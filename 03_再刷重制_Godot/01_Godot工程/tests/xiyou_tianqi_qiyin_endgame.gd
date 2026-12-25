@@ -418,7 +418,7 @@ func _scroll_cost() -> void:
 	sc.end_battle(0)
 	# 文案：代价写成真实的
 	var art := XTianqiQiyinGear.artifact("seven_seal_scroll")
-	_check("cost_text", art.costs.size() == 1 and str(art.costs[0].code) == "reveal_self" and str(art.costs[0].text).contains("佩戴者自己也受")
+	_check("cost_text", art.costs.size() == 1 and str(art.costs[0].code) == "reveal_self" and str(art.costs[0].text).contains("揭开的规则对佩戴者同样生效")
 		and XTianqiQiyinGear.effect_codes().has("reveal_self") and not XTianqiQiyinGear.effect_codes().has("reveal_luck"), art.costs)
 	# 代价开关关掉：回到只对敌方
 	XTianqiQiyinRule.SCROLL_COST = false
