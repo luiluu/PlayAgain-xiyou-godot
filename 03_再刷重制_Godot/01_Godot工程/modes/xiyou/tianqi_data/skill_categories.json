@@ -174,8 +174,11 @@
     "5672": "xuanji",
     "5674": "tianji",
     "5686": "xuanji",
+    "5689": "fanji",
     "5691": "tianji",
     "5692": "fanji",
+    "5694": "fanji",
+    "5698": "fanji",
     "5723": "fanji",
     "5726": "tianji",
     "5727": "tianji",
@@ -429,14 +432,6 @@
         "role": "support"
       },
       "5496": {
-        "tier": "fanji",
-        "role": "support"
-      },
-      "5689": {
-        "tier": "fanji",
-        "role": "support"
-      },
-      "5694": {
         "tier": "fanji",
         "role": "support"
       },
