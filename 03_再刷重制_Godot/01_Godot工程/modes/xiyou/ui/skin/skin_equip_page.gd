@@ -280,6 +280,7 @@ func sync() -> void:
 	sc.help_card.visible = false
 	visible = sc.search_panel == null
 	var a := sc.actor()
+	_read_env(a)
 	var strip_key := [a.get_instance_id(), sc._cand_rev, a.hp, a.mp, a.tp]
 	if strip_key != _strip_key:   # 角色条只在换人、换装后重取（每挪一格都取要 0.7 毫秒）
 		_strip_key = strip_key
@@ -375,14 +376,21 @@ func _sync_ring(a: XActor) -> void:
 func _sync_ring_branched(a: XActor) -> void:
 	var view := scene.slot_view()
 	var row := scene._slot_row()
-	var cheap := [a.get_instance_id(), LAYOUT, scene._cand_rev, view.size()]
-	if _ring_key.is_empty() or _ring_key[0] != cheap:
-		_plan = ring_plan(view, -1, XTianqiGear.base_types(a))
-		ring.custom = _plan.custom
-		ring.links = _plan.links
-		ring.link_items = _plan.link_items
-		ring.links_elbowed = _plan.elbows
-		ring.center_shift = _plan.shift
+	var cheap := [a.get_instance_id(), LAYOUT, scene._cand_rev, view.size(), _env.slice(1, 2), _env_card]
+	if not _ring_key.is_empty() and _ring_key[0] == cheap:   # 同一人、没换装：只挪选中（T907，原来每切一行都把各栏重判一遍）
+		_sync_ring_style(a)
+		var at := maxi((_plan.nav as Array).find(row), 0)
+		if ring.index != at:
+			ring.select(at)
+		ring.queue_redraw()
+		ring_top.queue_redraw()
+		return
+	_plan = ring_plan(view, -1, XTianqiGear.base_types(a))
+	ring.custom = _plan.custom
+	ring.links = _plan.links
+	ring.link_items = _plan.link_items
+	ring.links_elbowed = _plan.elbows
+	ring.center_shift = _plan.shift
 	var nav: Array = _plan.nav
 	var idx := maxi(nav.find(row), 0)
 	var items := []
@@ -621,7 +629,8 @@ func _sync_list(a: XActor) -> void:
 	var cands := sc.candidates()
 	var n := cands.size()
 	var key := [a.actor_id, sc._slot, sc._cand_rev, sc.gear_filter.hash(), sc._pending_seen.get("instanceId", -1), XConfig.flag(XXiyouNumber.KEY)]
-	if not is_same(cands, _rows_src) or key != _rows_key:
+	var fresh_rows := not is_same(cands, _rows_src) or key != _rows_key
+	if fresh_rows:
 		_rows_src = cands
 		_rows_key = key
 		var cur := sc._slot_item()
@@ -635,21 +644,24 @@ func _sync_list(a: XActor) -> void:
 	var want := to_display(sc._item_index, n) if sc._mode == "item" else (1 if n > 1 else 0)
 	if list.index != want and want < list.items.size():
 		list.select(want, sc._mode == "item")
-	_fill_deltas()
+	_fill_deltas(FILL_MS if not fresh_rows else 0.0)   # 刚列出来的一次算完
 	list_title = sc.slot_name(sc._slot) + ("（已筛选）" if not sc.gear_filter.is_empty() else "")
 	list_panel.queue_redraw()
 
 
 ## 启封：看得见的几行补上「换上后实际变多少」，和右边卡上的数同一个算法；滚到哪算到哪，算过的不再算
 var _fill_top := -1
+const FILL_MS := 5.0
 
 func _process(delta: float) -> void:
 	super(delta)
 	if list != null and list.top_row != _fill_top:
-		_fill_deltas()
+		_fill_deltas(FILL_MS)
 
 
-func _fill_deltas() -> void:
+## at_once_ms：这一次最多算多久，0＝一次算完
+func _fill_deltas(at_once_ms := 0.0) -> void:
+	var t0 := Time.get_ticks_usec()
 	if list != null:
 		_fill_top = list.top_row
 	if list == null or scene == null or not (_rows_src is Array) or not XTianqiGearCard.on():
@@ -663,12 +675,18 @@ func _fill_deltas() -> void:
 		var k := i - 1  # 第一行是「卸下」
 		if not row.has("delta_param") or k < 0 or k >= _rows_src.size():
 			continue
+		if hit and at_once_ms > 0.0 and Time.get_ticks_usec() - t0 > at_once_ms * 1000.0:
+			_fill_top = -1   # 一次翻进来很多行：剩下的下一帧接着算，不卡在这一帧
+			break
 		if not hit and XEquipScene.CACHE_CANDIDATES:
 			XActor.read_begin()
 		hit = true
 		var mp := int(row.delta_param)
 		row.erase("delta_param")
-		var d := XTianqiGearCard.real_delta(a, XEquipment.preview(a, scene._slot, _rows_src[k].rec), mp)
+		var d := 0
+		for l in _compare_of(a, _rows_src[k].rec).lines:   # 八项一起算好留着，光标停上去时直接用
+			if int(l.param) == mp:
+				d = int(l.delta)
 		row.right2 = "" if d == 0 else ("▲" if d > 0 else "▼") + XMenu._group(absi(d))
 		row.right2_color = XUiSkin.UP if d > 0 else XUiSkin.DOWN
 	if hit:
@@ -682,13 +700,13 @@ static func remove_text() -> String:
 
 
 ## 「换上后」：只列变了的能力值
-static func change_lines(a: XActor, temp: XActor) -> Dictionary:
+static func change_lines(a: XActor, temp: XActor, now := []) -> Dictionary:
 	var names: Array = XTianqiGearCard.param_names()
 	var lines := []
 	if temp == null:
 		return {"lines": lines, "same": 8}
 	for i in range(8):
-		var before := int(a.param(i))
+		var before := int(now[i]) if i < now.size() else int(a.param(i))
 		var after := int(temp.param(i))
 		if before == after:
 			continue
@@ -705,15 +723,51 @@ func preview_actor(a: XActor) -> XActor:
 	if sc._mode != "item":
 		return null
 	var e := sc._candidate()
-	var key := [a.get_instance_id(), sc._slot, sc._cand_rev, sc._item_index, e.get("instanceId", e.get("id", -1)), e.is_empty()]
+	if _env.is_empty():
+		_read_env(a)
+	var key := [_env, sc._item_index, e.get("instanceId", e.get("id", -1)), e.hash()]
 	if key != _preview_key:
 		_preview_key = key
 		if XEquipScene.CACHE_CANDIDATES:
 			XActor.read_begin()
-		_preview = sc._temp_actor()
+		_preview = _memo_of(a, e).temp
 		if XEquipScene.CACHE_CANDIDATES:
 			XActor.read_end()
 	return _preview
+
+
+## 切行缓存（T907）：每件候选换上后的角色和变化只算一次。每次刷新先看人、栏位、存档变没变（_read_env），变了全部作废；
+## 候选自己升级、镶嵌、洗词条由内容（hash）认出来
+const MEMO_CAP := 64
+var _env := []
+var _env_card := []
+var _memo := {}
+var _now := []   # 换上前的八项
+var _cards := XSkinItemPage.CardCache.new()
+
+
+func _read_env(a: XActor) -> void:
+	_env_card = XSkinItemPage.env_key()
+	var env := [a.get_instance_id(), XSkinItemPage.actor_key(a), scene._slot, scene._cand_rev, _env_card]
+	if env != _env:
+		_env = env
+		_memo.clear()
+		_now = []
+
+
+func _params_of(a: XActor) -> Array:
+	if _now.is_empty():
+		_now = range(8).map(func(i): return int(a.param(i)))
+	return _now
+
+
+func _memo_of(a: XActor, rec: Dictionary) -> Dictionary:
+	var key := [rec.get("instanceId", rec.get("id", -1)), rec.hash()]
+	if not _memo.has(key):
+		if _memo.size() >= MEMO_CAP:
+			_memo.clear()
+		_memo[key] = {"temp": XEquipment.preview(a, scene._slot, rec if not rec.is_empty() else null)}
+	return _memo[key]
 
 
 func _sync_card(a: XActor) -> void:
@@ -726,7 +780,7 @@ func _sync_card(a: XActor) -> void:
 			"subtitle": "" if item_mode else "空", "desc": "", "sections": []}
 	else:
 		XTianqiWeakCard.viewer = a   # T855：专属词条按正在看的角色判断变灰
-		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec), true, preview_actor(a) if item_mode and preview_actor(a) != null else a)
+		d = _cards.card(XSkinGearDetail.absorb_view(rec), true, preview_actor(a) if item_mode and preview_actor(a) != null else a, _env_card)
 		XTianqiWeakCard.viewer = null
 		XTianqiSkillText.dim_sections(a, rec, d.get("sections", []))  # T886：技能等级词条点的不是这个人（或没学会）时变灰
 		var crowd := "" if item_mode else XTianqiSuits.note(a, rec)  # 天启篇一人最多两套：身上这件所属套装被挤掉时提示（T513）
@@ -784,10 +838,17 @@ func _cache_compare(a: XActor, temp: XActor) -> void:
 	_compare_key = key
 	if XEquipScene.CACHE_CANDIDATES:
 		XActor.read_begin()  # 只读窗口（O-348）：两名角色各读 8 项能力值
-	_compare = change_lines(a, temp)
-	_compare["levels"] = XTianqiSkillText.change_rows(a, temp)
+	_compare = _compare_of(a, scene._candidate()) if temp != null else {"lines": [], "same": 8, "levels": []}
 	if XEquipScene.CACHE_CANDIDATES:
 		XActor.read_end()
+
+
+func _compare_of(a: XActor, rec: Dictionary) -> Dictionary:
+	var kept := _memo_of(a, rec)
+	if not kept.has("compare"):
+		kept["compare"] = change_lines(a, kept.temp, _params_of(a))
+		kept.compare["levels"] = XTianqiSkillText.change_rows(a, kept.temp)
+	return kept.compare
 
 
 func _sync_detail(a: XActor) -> void:

@@ -27,6 +27,7 @@ var _key := []
 var _rows: Array = []        # [{text, color}]（装备详情、插槽）
 var _cmp: Array = []         # [[名, 当前, 换上后（-1＝不写）]]
 var _cmp_extra: Array = []   # [{text, color}]（T827：属性对比下的天衣神纹与随机词条变化）
+var _head := {}
 var _cmp_title := "词条与神纹变化"
 const SEP_H := 13.0   # T907：段与段之间的细线占的高
 var body: Control
@@ -86,6 +87,11 @@ func _build() -> void:
 	_rows = []
 	_cmp = []
 	_cmp_extra = []
+	_laid.clear()
+	_head = {}
+	if not item.is_empty():   # 牌头（图标、名字、小字）：_draw 每帧都画，不能在那里现排整张牌
+		var d := XSkinItemPage.card_data(item)
+		_head = {"icon": d.get("icon"), "title": d.title, "title_color": d.title_color, "subtitle": d.subtitle}
 	match tab:
 		0:
 			if not item.is_empty():
@@ -265,7 +271,7 @@ func _draw() -> void:
 	if item.is_empty():
 		XUiSkin.ds(self, head, Vector2(x, pad + 34), XSkinEquipPage.remove_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_CARD, XUiSkin.TEXT)
 	else:
-		var d := XSkinItemPage.card_data(item)
+		var d := _head
 		var tex: Texture2D = d.get("icon")
 		if tex != null:
 			draw_texture_rect(tex, XUiSkin.inline_icon_rect(x, pad + 24.0, 48.0, XUiSkin.FS_CARD) if XUiSkin.detail_on() else Rect2(x, pad, 48, 48), false)
@@ -296,23 +302,36 @@ func _draw() -> void:
 
 
 ## T338 D2：走 XSkinText（避头尾＋防孤字），返回 [起, 止) 字符区间
+## 折行和排版算一次留着（T907）：拖动时每一帧都要用，内容在 _build 换掉时清空，宽度、字号写在钥匙里
+var _laid := {}
+
+
 func _para(text: String, w: float, fs: int) -> Array[Vector2i]:
-	return XSkinText.wrap_ranges(text, XUiSkin.font("body"), fs, w)
+	var key := [text, w, fs]
+	if not _laid.has(key):
+		_laid[key] = XSkinText.wrap_ranges(text, XUiSkin.font("body"), fs, w)
+	return _laid[key]
 
 
 func _num_lines(r: Dictionary, w: float) -> Array:
-	return XSkinNumRows.layout(r.nums, int(r.cols), w, XUiSkin.FS_AUX_MAX, XUiSkin.font("body"))
+	var key := [_rows.find(r), w, XUiSkin.FS_AUX_MAX]
+	if not _laid.has(key):
+		_laid[key] = XSkinNumRows.layout(r.nums, int(r.cols), w, XUiSkin.FS_AUX_MAX, XUiSkin.font("body"))
+	return _laid[key]
 
 
 ## 名目那一列的宽（没有名目的行 0）
 func _label_w(r: Dictionary) -> float:
 	if not r.has("label") or r.get("wide", false):
 		return 0.0
+	if _laid.has("label"):
+		return _laid.label
 	var wide := "消耗"
 	for q in _rows:
 		if str(q.get("label", "")).length() > wide.length():
 			wide = str(q.label)
-	return ceilf(XUiSkin.font("body").get_string_size(wide, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX).x + XUiSkin.FS_AUX_MAX * 0.8)
+	_laid["label"] = ceilf(XUiSkin.font("body").get_string_size(wide, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX).x + XUiSkin.FS_AUX_MAX * 0.8)
+	return _laid.label
 
 
 func _measure() -> float:

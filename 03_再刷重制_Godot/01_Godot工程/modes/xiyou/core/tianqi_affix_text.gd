@@ -404,6 +404,7 @@ static func card_items(obj: Dictionary) -> Array:
 
 
 ## 一条词条 → {grade, num, name, text, pre?, tag?, tag_color?, tag_fill?, tip}。不能出返回空
+static var _num_rx: RegEx
 static func card_item(a: Dictionary, tier: int) -> Dictionary:
 	var k := str(a.get("key", ""))
 	var g := str(a.get("grade", "normal"))
@@ -413,7 +414,9 @@ static func card_item(a: Dictionary, tier: int) -> Dictionary:
 		return {}
 	var fixed := _fixed(k) or k == XTianqiSkillAffix.KEY
 	var it := {"key": k, "grade": "" if fixed else g, "num": "", "name": b, "text": b, "tip": tip_data(k, tier, g, extra)}
-	var m := RegEx.create_from_string("^([^，；]+?) ([+−±]?\\d[\\d,.]*%?)$").search(b)
+	if _num_rx == null:
+		_num_rx = RegEx.create_from_string("^([^，；]+?) ([+−±]?\\d[\\d,.]*%?)$")
+	var m := _num_rx.search(b)
 	if m != null:
 		var n := m.get_string(2)
 		it.num = n if n[0] in ["+", "−", "±"] else "+" + n

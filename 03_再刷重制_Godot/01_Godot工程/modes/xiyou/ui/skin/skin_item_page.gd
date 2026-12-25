@@ -242,6 +242,9 @@ func _sync_menu() -> void:
 
 # ---- 详情牌 ----
 
+var _cards := CardCache.new()
+
+
 func _sync_card(mode: String) -> void:
 	var sc := scene
 	var rec := {}
@@ -270,7 +273,7 @@ func _sync_card(mode: String) -> void:
 		for e in sc.entries():
 			if e.get("owner") != null and is_same(e.rec, rec):
 				wearer = e.owner
-	var d := card_data(rec, false, wearer)
+	var d := _cards.card(rec, false, wearer)
 	if mode in ["upgrade", "augment"]:
 		XTianqiGemPower.dress_card(sc._item, rec, mode, sc._aug_slot, d)  # T164 镶嵌预览（期四开着才有）
 	# 用完的提示（notifyBag）：光标没离开那一行就一直写在牌上（含动作菜单返回）
@@ -285,6 +288,47 @@ func _sync_card(mode: String) -> void:
 		targets.title = "选角色" if _learns(rec) else "选目标"
 	else:
 		show_targets([])
+
+
+## 牌面缓存（T907，每页一份）：来回切行不重排。只存启封装备的牌；钥匙是装备内容、看的人和存档里会改牌面的那几块，
+## 换装、升级、镶嵌、洗词条都会让其中一样变，自然重排，不用谁来通知。取出来的是副本，页面随便改
+class CardCache extends RefCounted:
+	const CAP := 96
+	var _env := []
+	var _cards := {}
+	var made := 0   # 实际排了几次（专项、计时用）
+
+	func _init() -> void:
+		XTianqiGearCard.warm()
+
+	func card(rec: Dictionary, show_count := true, viewer = null, env := []) -> Dictionary:
+		if not XTianqiGearCard.applies(rec):
+			return XSkinItemPage.card_data(rec, show_count, viewer)
+		if env.is_empty():
+			env = XSkinItemPage.env_key()
+		if env != _env or _cards.size() >= CAP:
+			_env = env
+			_cards.clear()
+		var key := [rec.get("instanceId", rec.get("id", -1)), rec.hash(), show_count, XSkinItemPage.actor_key(viewer), XSkinItemPage.actor_key(XTianqiWeakCard.viewer)]
+		if not _cards.has(key):
+			made += 1
+			_cards[key] = XSkinItemPage.card_data(rec, show_count, viewer)
+		return (_cards[key] as Dictionary).duplicate(true)
+
+
+## 这个人身上会改牌面的东西（技能等级、属性、套装件数都从这些来）
+static func actor_key(a) -> Array:
+	return [] if not (a is XActor) else [a.actor_id, a.class_id, a._lv, a.equips.hash(), a.skill_ids.hash(), a.state_ids.hash(), a.buffs.hash(), a.zhenqi.hash(), a.mastery_levels.hash()]
+
+
+## 存档和设置里会改牌面的东西：变量（养成、层数）、开关、标记、队伍和每个人穿的
+static func env_key() -> Array:
+	XConfig.ensure_loaded()
+	var s := XState.current
+	if s == null:
+		return [0, XConfig._values.hash()]
+	return [s.get_instance_id(), s.variables.hash(), s.switches.hash(), s.flags.hash(), s.party.hash(), s.battle_slots.hash(), s.actor_advance.hash(), s.mv_param_plus.hash(),
+		s.members().map(func(a): return a.equips.hash()), XHelpCard.scene_actor.get_instance_id() if XHelpCard.scene_actor != null else 0, XConfig._values.hash()]
 
 
 ## 物品／装备 → 详情牌数据（静态：别的页、测试直接用；背包列表已有 ×数量，传 show_count=false 省略重复）

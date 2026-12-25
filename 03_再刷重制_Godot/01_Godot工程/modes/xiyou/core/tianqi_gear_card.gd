@@ -51,6 +51,16 @@ static func _rx(p: String) -> RegEx:
 	return _res[p]
 
 
+## 开页时先把要整份读的几张表备好（套装成员、状态说明）：不然头一次切到带套装、带状态的装备会顿一下。只做一次
+static var _warmed := false
+static func warm() -> void:
+	if _warmed or not on():
+		return
+	_warmed = true
+	members(0)
+	state_effect(XDB.rec("States", 1))
+
+
 static func _n(v: float) -> String:
 	return XTianqiSkillCategory._fmt_num2(v)
 

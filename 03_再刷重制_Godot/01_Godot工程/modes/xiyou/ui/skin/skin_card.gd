@@ -1137,8 +1137,14 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 ## 点得开的小弹窗内容（词条看成色和三档的数）：号 → {name, kind, color, effect, kv_rows}。号从 TIP_BASE 起，不和状态号撞
 const TIP_BASE := 9000000
 static var tips := {}
+const TIP_CAP := 256   # 记到这么多就清一遍；正画着的那几条每帧都会重新记进来，点开着的另存在卡上
 static func tip_id(d: Dictionary) -> int:
+	if d.has("_id") and tips.has(d._id):
+		return d._id
+	if tips.size() >= TIP_CAP:
+		tips.clear()
 	var id := TIP_BASE + absi(hash([d.get("name", ""), d.get("kind", ""), d.get("effect", ""), str(d.get("kv_rows", []))])) % 900000
+	d["_id"] = id
 	tips[id] = d
 	return id
 
