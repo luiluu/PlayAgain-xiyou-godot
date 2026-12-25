@@ -291,8 +291,12 @@ func _optimized() -> void:
 
 ## 进阶表：462 行＋渡鸦开机补的 5 行（finishRavenDatabaseCompatibility，表尾 473～477）＝467；经济合并后不再有 184～187；角色 1 各阶需求
 func _rows() -> void:
-	var rs := XAdvance.rows().filter(func(r): return int(r.actor) != XGojo.ACTOR)  # 重制新加的五条悟进阶 4 行不在原版参照里
+	var all_rows := XAdvance.rows()
+	var rs := all_rows.filter(func(r): return int(r.actor) != XGojo.ACTOR and int(r.actor) != XTianqiReid.ACTOR)  # 重制新加的五条悟（180）、轮回者·里德（183）进阶行不在原版参照里
 	check("rows_count", rs.size() == 490, rs.size())  # v0.62.12 新源进阶表 485 行＋渡鸦 5 行（v0.28 是 462＋5＝467）
+	var reid_ids := all_rows.filter(func(r): return int(r.actor) == XTianqiReid.ACTOR).map(func(r): return int(r.id))
+	var extra_others := all_rows.filter(func(r): return int(r.id) > 500 and int(r.actor) != XGojo.ACTOR and int(r.actor) != XTianqiReid.ACTOR)
+	check("rows_reid_only_new", reid_ids == [521, 522, 523, 524] and extra_others.is_empty(), {"reid_ids": reid_ids, "extra_others": extra_others})
 	check("rows_no_old_currency", not rs.any(func(r): return r.items.any(func(p): return p[0] >= 184 and p[0] <= 187)))
 	var a1 := rs.filter(func(r): return int(r.actor) == 1)
 	check("actor1_rows", a1.size() == 4 and a1.slice(0, 3).map(func(r): return [r.num, r.max, r.gold, r.items, r.learn]) == [
