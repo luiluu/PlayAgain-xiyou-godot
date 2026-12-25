@@ -1302,7 +1302,7 @@ static func _efabao_clean_yep(item: Dictionary, elem: int, pct: int) -> Dictiona
 static func element_fabao_view(item):
 	if not element_fabaos_on() or not (item is Dictionary) or item.is_empty():
 		return item
-	if str(item.get("kind", "armor")) != "armor":
+	if _kind(item) != "armor":  # 同号的技能、物品不是法宝，不能套法宝说明
 		return item
 	var base_id := int(item.get("base", item.get("id", 0)))
 	var sp: Dictionary = _efabao_map().get(base_id, {})

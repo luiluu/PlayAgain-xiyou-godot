@@ -69,6 +69,8 @@ static func decorate(logic: XBattleLogic, a: XActor, e: Dictionary, row: Diction
 	r.target = target_text(a, e)
 	r.left = left_text(logic, a, e, items)
 	r.desc = desc_text(e)
+	if not items and XTianqiSkillCategory.panel_v2_on():
+		r.desc = XTianqiSkillCategory.skill_desc(e, r.desc)
 	if not items and XTianqiSkillCategory.on():
 		var sid := int(e.get("id", 0))
 		var tier := XTianqiSkillCategory.tier_of(a, sid)
@@ -259,7 +261,7 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 	if items:
 		if not bool(e.get("consumable", true)):
 			return ""
-		return "用后剩 ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
+		return left_word() + " ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
 	var c := logic.skill_cost(a, e)
 	var burn := XTianqiWeakB5B.hp_instead(logic, a, e)  # T906
 	if burn > 0:
@@ -274,7 +276,12 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 		parts.append("生命 %s" % XMenu._group(floori(a.hp) - hp))
 	if parts.is_empty():
 		return ""
-	return "用后剩 " + "、".join(parts)
+	return left_word() + " " + "、".join(parts)
+
+
+## 启封用新说法，西游档照原来的字
+static func left_word() -> String:
+	return "用后剩" if XTianqi.active(XState.current) else "用完剩"
 
 
 ## 目标提示：开着新皮肤时在选中的目标头上挂提示（名字＋范围），null 收起；关着什么也不做

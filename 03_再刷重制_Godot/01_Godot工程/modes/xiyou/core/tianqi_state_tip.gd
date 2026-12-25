@@ -31,6 +31,8 @@ const _STATE_ALIASES := {
 	"留步画饼": 848,
 }
 
+const MARK_STATE := 1067  # 戮仙印记
+
 static var _idx_built := false
 static var _idx_stamp := -1
 static var _name_to_id := {}     # state_name -> int state_id
@@ -278,7 +280,7 @@ static func _is_immune(text: String, start: int) -> bool:
 ## 不是本招挂的状态，要有「附加、获得、施加、进入、免疫、解除」这类字领着，或整行就是「状态名　几率　N 回合」才认；
 ## 光写着同一个词的（伤害属性「火焰＋黑暗」、技能名、道具名）不认
 static func _is_applied(text: String, start: int, end: int) -> bool:
-	if _rx("(?:附加|附带|附|获得|施加|进入|免疫|解除|挂上|处于|陷入|受到)[^，,；;。]*$").search(text.left(start)) != null:
+	if _rx("(?:附加|附带|附|获得|施加|进入|免疫|解除|挂上?|处于|陷入|受到)[^，,；;。]*$").search(text.left(start)) != null:
 		return true
 	return text.left(start).strip_edges() in ["", "「"] and _rx("^」?(?:　| ?\\d|$)").search(text.substr(end)) != null
 
@@ -334,6 +336,9 @@ static func effect_text(st: Dictionary) -> String:
 	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
 	if re_note != "":
 		return _clean_state_text(re_note)
+	# 戮仙印记的加成写在伤害结算里（battle_logic 认 5576、5577 两招），状态数据里没有可读的字：倍率从同一处取
+	if id == MARK_STATE and XStateEffects.FIX_MARK_5576:
+		return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
 	# 3. 补充从备注标签实读（覆盖原版无 <StateNote> 也无 traits 的 19 个技能状态）
 	var note := str(st.get("note", ""))
 	if note == "":

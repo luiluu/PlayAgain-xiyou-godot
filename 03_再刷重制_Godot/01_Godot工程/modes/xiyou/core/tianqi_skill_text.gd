@@ -136,7 +136,7 @@ static func effect(a, skill_id: int) -> String:
 		"practice":
 			return "每次施放伤害 +%s，上限 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
 		"overheal":
-			return "溢出治疗转护盾，上限 %s 生命" % _pct(c.overheal_shield)
+			return "溢出治疗转护盾，上限生命 %s" % _pct(c.overheal_shield)
 		"extend":
 			return "增益多持续 %d 回合" % int(c.extend_turns)
 		"shield_turns":

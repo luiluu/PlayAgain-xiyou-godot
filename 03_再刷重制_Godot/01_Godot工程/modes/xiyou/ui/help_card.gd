@@ -164,17 +164,19 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	if obj.is_empty():
 		return []
 	obj = XTianqiCardVariance.view(obj)  # T590：天启篇改写过的招，伤害浮动幅度写成「浮动±N%」（只改显示）
-	obj = gear_note_views(obj)
-	# T717 R1：拆出单件套的固有特效（改名、D308 压线、双计去重）接到说明卡与装备页／物品页详情；
-	# R3：成员原件备注也走同一条视图链（gear_note_views）再定位成员行，元素／技能重构改写过的旧掉率行照样认得出
-	obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
-	obj = XTianqiSuits.signature_note_view(obj, gear_note_views)  # T778（2D 十二套招牌套）：替换原版旧套装备注为正式简练文案（西游档／关开关原样）
-	obj = XXmasRewards.suit_note_view(obj)  # T800 R1：圣诞老人套装 2／4／6 件效果（掉落效果不在套装表里；启封档、非套装件原样）
-	obj = XTianqiCardFix.gear_view(obj)  # T865：等级需求按实际、套装名用正式名（西游档／关开关原样）
-	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
-	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":
 		kind = kind_of(obj)
+	# 装备的说明视图只给装备：按编号认的几层会把同号的技能认成法宝。西游档 4047、4048 两招也有这毛病，那边这回不动，照旧
+	if kind != "skill" or not XTianqi.active(XState.current):
+		obj = gear_note_views(obj)
+		# T717 R1：拆出单件套的固有特效（改名、D308 压线、双计去重）接到说明卡与装备页／物品页详情；
+		# R3：成员原件备注也走同一条视图链（gear_note_views）再定位成员行，元素／技能重构改写过的旧掉率行照样认得出
+		obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
+		obj = XTianqiSuits.signature_note_view(obj, gear_note_views)  # T778（2D 十二套招牌套）：替换原版旧套装备注为正式简练文案（西游档／关开关原样）
+		obj = XXmasRewards.suit_note_view(obj)  # T800 R1：圣诞老人套装 2／4／6 件效果（掉落效果不在套装表里；启封档、非套装件原样）
+		obj = XTianqiCardFix.gear_view(obj)  # T865：等级需求按实际、套装名用正式名（西游档／关开关原样）
+		obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
+	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	var type: int = {"item": 0, "weapon": 1, "armor": 2, "skill": 3}.get(kind, 0)
 	if type == 3:
 		obj = XSkillHelpFix.view(obj, cost_actor, cost_logic)  # T590：随机倍率写成实际区间、消耗按实扣链（只改显示）

@@ -77,6 +77,8 @@ var _sheet_cat_tag_rect := Rect2()
 var _state_hits: Array = []
 var _sheet_state_hits: Array = []
 var _state_focus := -1
+## 只借状态名的焦点和弹窗：自己不画牌面，可点的状态名由外面给（XSkinGearDetail）
+var tip_only := false
 var _open_state_id := 0
 var _open_state_data: Dictionary = {}
 var _open_state_anchor := Rect2()
@@ -242,6 +244,16 @@ static func _is_state_focus_key(event: InputEvent) -> bool:
 ## 当前可见面（收起牌或展开浮层）里的可点状态热区列表
 func state_hits() -> Array:
 	return _sheet_state_hits if expanded else _state_hits
+
+
+func set_tip_hits(hits: Array) -> void:
+	_state_hits = hits
+	if _state_focus >= hits.size():
+		_state_focus = hits.size() - 1
+
+
+func state_focus() -> int:
+	return _state_focus
 
 
 func open_state_id() -> int:
@@ -585,7 +597,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if event is InputEventScreenTouch:
 			var st := event as InputEventScreenTouch
-			if st.pressed:
+			if st.pressed and Engine.get_process_frames() != _open_state_frame:  # 同帧那份模拟鼠标刚打开它，这份只吞掉
 				var gp2: Vector2 = st.position
 				var in_pop2 := _state_popup != null and _state_popup.visible and _state_popup.get_global_rect().has_point(gp2)
 				if in_pop2:
@@ -768,6 +780,8 @@ func _sheet_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	if tip_only:
+		return
 	if expanded:
 		return   # 展开时由 _sheet 画整张
 	var ci := get_canvas_item()

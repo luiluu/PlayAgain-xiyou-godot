@@ -2663,6 +2663,8 @@ func _gui_input(event: InputEvent) -> void:
 			var h = _nearest_target(event.position)
 			if h != null and h != _hover:
 				_select_target(h)
+		elif list_win is XSkinBattleSkillList and (event.device != InputEvent.DEVICE_ID_EMULATION or XTouchControls.battle_tap_allowed()) and _mouse_to_window(event):
+			accept_event()  # 改版皮肤的列表按住能拖着滚，移动也要交过去，不然松手会当成点了一下、把招放出去；老列表不拖，不转
 		return
 	if event is InputEventMouseButton and message != null and message.is_visible_in_tree() and message.is_busy():
 		# 战斗里的 101 消息：左键翻页／关闭、右键、滚轮交给消息窗（它在 _unhandled_input 里收；本场景 STOP 会先收下，
@@ -2727,12 +2729,12 @@ func _gui_input(event: InputEvent) -> void:
 		_picked.emit(best)
 
 
-## 鼠标键转给开着、可操作的列表（先技能／物品列表，再指令窗）；坐标换成窗口父节点里的坐标（XBattleList._hit 按 position 算）
-func _mouse_to_window(event: InputEventMouseButton) -> bool:
+## 鼠标键（和拖动列表时的移动）转给开着、可操作的列表（先技能／物品列表，再指令窗）；坐标换成窗口父节点里的坐标（XBattleList._hit 按 position 算）
+func _mouse_to_window(event: InputEventMouse) -> bool:
 	for w in [list_win, cmd_win]:
 		if w == null or not is_instance_valid(w) or not w.active or not w.is_visible_in_tree():
 			continue
-		var e := event.duplicate() as InputEventMouseButton
+		var e := event.duplicate() as InputEventMouse
 		e.position = (w.get_parent() as CanvasItem).get_global_transform().affine_inverse() * event.global_position
 		w._unhandled_input(e)
 		return true

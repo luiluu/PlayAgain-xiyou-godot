@@ -51,6 +51,7 @@ func _run() -> void:
 	await _check_ui_and_cards(s)
 	_check_step4_panel_and_full_scan(s)
 	await _check_review_fixes(s)
+	_check_round4(s)
 	await _check_state_popup_and_battle_safety(s)
 	_check_text_sync(s)
 	await _check_xiyou_isolation(s)
@@ -531,7 +532,7 @@ func _check_ui_and_cards(s: XState) -> void:
 		and not labels504.has("技能等级") and not labels504.has("基本信息") and not labels504.has("效果")
 		and cost504.contains("最大魔法 10%") and cost504.contains("冷却 3 回合"),
 		{"tag": ct504, "kvs": kvs504})
-	# 不能暴击的辅助天技（749 冷血）显示「天技 · 辅助 · 自身」与「不可暴击」
+	# 不能暴击的辅助天技（749 冷血）显示「天技 · 辅助 · 自身」；不出伤，不写「不可暴击」
 	var a4 := _actor(4)
 	a4.learn_skill(749)
 	XHelpCard.cost_actor = a4
@@ -543,7 +544,7 @@ func _check_ui_and_cards(s: XState) -> void:
 	_check("card_749_no_crit_and_support_tianji",
 		ct749.get("tier") == "tianji" and ct749.get("role") == "support"
 		and str(ct749.get("line", "")) == "天技 · 辅助 · 自身"
-		and kvs749.any(func(kv): return str(kv.get("text", "")).contains("不可暴击")),
+		and not kvs749.any(func(kv): return str(kv.get("text", "")).contains("暴击")),
 		{"tag": ct749, "kvs": kvs749})
 	# 2. 技能页：左环分页不动、类别筛选条可用、列表行带角标、右牌点标签出短解释
 	var page := XSkillScene.new()
@@ -916,6 +917,67 @@ func _check_review_fixes(s: XState) -> void:
 		and not pd675.is_empty() and (pd675.kv_rows as Array).any(func(k): return str(k.label) == "回合" and str(k.text) == "3 回合")
 		and alias_ok and not eff643.contains("系数") and eff1311.contains("+13%") and eff1311.contains("26%"),
 		{"sp103": sp103, "sp315": sp315, "sp731": sp731, "pd675": pd675, "alias_ok": alias_ok, "eff643": eff643, "eff1311": eff1311})
+
+
+func _card(sid: int) -> Dictionary:
+	var a := _actor(1)
+	XHelpCard.cost_actor = a
+	var d := XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", sid), "skill", false, 300.0), XDB.rec("Skills", sid), a)
+	XHelpCard.cost_actor = null
+	return d
+
+
+## 第四轮复核返修：编号和法宝撞上的技能、「挂」后面的状态名、重复的行、和招名一样的简介、属性写在数字前面
+func _check_round4(s: XState) -> void:
+	var fabao := []
+	for sid in range(4543, 4553) + [8101, 8102, 4047, 4048]:
+		var rec := XDB.rec("Skills", sid)
+		var txt := JSON.stringify(_card(sid))
+		for w in ["法宝", "止戈环", "璇玑星盘", "太虚灵甲", "装备效果"]:
+			if txt.contains(w) and not JSON.stringify([rec.get("name"), rec.get("description"), rec.get("note")]).contains(w):
+				fabao.append([sid, w])
+		if XHelpCard.content(rec, "skill", false, 300.0) != XHelpCard.content(rec, "", false, 300.0):
+			fabao.append([sid, "不给类别时不一样"])
+	_check("r4_skill_not_taken_as_fabao", fabao.is_empty(), fabao)
+	_check("r4_armor_still_fabao", JSON.stringify(XHelpCard.content(XDB.rec("Armors", 4549), "armor", false, 300.0)).contains("法宝") and XTianqiGear.element_fabao_view(XDB.rec("Skills", 4549)) == XDB.rec("Skills", 4549))
+	var gua := []
+	for sid in [5576, 5577]:
+		var hints := XTianqiStateTip.extract_hints(XDB.rec("Skills", sid))
+		for t in ["首段挂「戮仙印记」", "首段施加「戮仙印记」", "首段挂上「戮仙印记」"]:
+			if not XTianqiStateTip.find_spans(t, hints).any(func(x): return str(x.name) == "戮仙印记"):
+				gua.append([sid, t])
+	var mark := str(XTianqiStateTip.popup_data(1067).get("effect", ""))
+	_check("r4_mark_name_clickable", gua.is_empty() and mark == "受到「金蛟剪·断魂」「双蛟逐月」的伤害 ×4", [gua, mark])
+	var kv := func(sid: int) -> Array:
+		var out := []
+		for sec in _card(sid).sections:
+			for k in sec.get("kv_rows", []):
+				out.append(str(k.text))
+		return out
+	var k5737: Array = kv.call(5737)
+	_check("r4_once_written_once", "\n".join(k5737).count("每场一次") == 1, k5737)
+	var k222: Array = kv.call(222)
+	_check("r4_no_crit_written_once", k222.filter(func(t): return t.contains("暴击")) == ["不可暴击"] and not "".join(k222).contains("纯粹伤害"), k222)
+	var bad := []
+	for sid in [73, 108, 306, 4550, 7303]:
+		var ks: Array = kv.call(sid)
+		if ks.any(func(t): return t.contains("暴击")):
+			bad.append([sid, ks])
+	_check("r4_support_no_crit_line", bad.is_empty(), bad)
+	_check("r4_desc_same_as_name_hidden", XTianqiSkillCategory.skill_desc({"id": 99999, "name": "圣光术"}, "圣光术。") == "" and XTianqiSkillCategory.skill_desc({"id": 99999, "name": "圣光术"}, "圣光照耀。") == "圣光照耀。" and str(_card(7307).get("desc", "")) == "", _card(7307).get("desc"))
+	var order := []
+	for c in [["回复 20% 生命", "回复生命 20%"], ["回复 5% 生命、魔法", "回复生命、魔法各 5%"], ["失去 8% 最大生命", "失去最大生命 8%"],
+			["每少 10% 魔法，伤害 +2%", "每少 10% 魔法，伤害 +2%"], ["每 10% 最大生命 +10%", "每 10% 最大生命 +10%"], ["每损失 1% 生命 +1%", "每损失 1% 生命 +1%"],
+			["附带 10% 生命储备", "附带 10% 生命储备"], ["最大生命 20%", "最大生命 20%"]]:
+		var got := XTianqiSkillCategory._stat_first(c[0])
+		if got != c[1]:
+			order.append([c[0], got])
+	_check("r4_stat_before_number", order.is_empty(), order)
+	_check("r4_left_word", XSkinBattle.left_word() == "用后剩", XSkinBattle.left_word())
+	var xy := XState.new_game(3, 2, [])
+	XState._become_current(xy)
+	_check("r4_left_word_xiyou", XSkinBattle.left_word() == "用完剩", XSkinBattle.left_word())
+	XState._become_current(s)
 
 
 ## Kyo 12-24 状态点击弹窗专项：数据实读一致、≥44px 热区、安全区防遮挡、切换与关闭、键盘焦点、战斗中不误放技能、不套娃

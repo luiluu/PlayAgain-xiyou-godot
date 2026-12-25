@@ -219,7 +219,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 			r.autoRemovalTiming = 2
 			r.minTurns = OVERLOAD_TURNS
 			r.maxTurns = OVERLOAD_TURNS
-			desc = "2回合内主动施放的下次伤害技，伤害+60%。"
+			desc = "2回合内下次攻击伤害+60%（限双翼滑翔斩、高空俯冲爆破、龙闪、奥义·赤红彗星）。"
 		ST_FREE_ULT:
 			r.name = "彗星待发"
 			r.iconIndex = 881

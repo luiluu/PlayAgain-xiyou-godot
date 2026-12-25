@@ -47,6 +47,9 @@ RE_R1_SEG_TAIL = re.compile(r" · \d+ 段")
 RE_STAT = re.compile(r"最大生命|最大魔法|物攻|物抗|魔攻|魔抗|敏捷|幸运")
 RE_R3_EACH = re.compile(r"每段\s*[^，；]*×\s*\d")
 RE_R3_TALK = re.compile(r"有机会|[让使]敌人|晕过去|%\s*的?(?:概率|几率)使|的(?:概率|几率)")
+# 占比统一属性在前（启封用词表 v2.0）；每份刻度「每 10% 最大生命」「每少 10% 魔法」不算
+RE_R7_ORDER = re.compile(r"(?<![\d.])(?<!每)(?<!每 )(?<!每少)(?<!每少 )(?<!每损失 )(?<!生命 )(?<!魔法 )\d+(?:\.\d+)?% ?的? ?(?:最大|当前|已损)?(?:生命|魔法)(?!储备|上限|恢复|回复|消耗|伤害|攻|防|抗)")
+RE_R7_WORD = re.compile(r"下一次|回血|扣血|暴伤|半血|血量|蓝耗|此招|本招|每招|几率|纯粹伤害")
 LONG_LABELS = ("附加", "条件", "特质", "代价", "限制", "特性", "心法", "时点", "护盾")
 MIN_ROWS = 1300
 HASH_HEAD = "# 数据表"
@@ -196,7 +199,17 @@ def check_row(sid: str, name: str, tag: str, body: str, exemptions: dict) -> lis
         for b in prose[i + 1:]:
             if a != b and near_dup(a, b):
                 add("R3_NEAR_DUP", f"两行说的是同一件事：{a}／{b}")
+    if not is_damage_role and any(re.fullmatch(r"不(?:可|会|能)?暴击", x.replace(" ", "")) for x in att_lines):
+        add("R7_CRIT", "不出伤的招不用写能不能暴击")
+    if len([x for x in att_lines if re.fullmatch(r"不(?:可|会|能)?暴击", x.replace(" ", ""))]) > 1:
+        add("R7_CRIT", "不可暴击写了两遍")
+    if body.count("每场一次") > 1:
+        add("R7_ONCE", "「每场一次」写了两遍")
     for lbl, val in kv:
+        if RE_R7_ORDER.search(val):
+            add("R7_ORDER", f"{lbl} 数字写在属性前面：{val}")
+        if RE_R7_WORD.search(val):
+            add("R7_WORD", f"{lbl} 有停用词：{val}")
         if lbl in LONG_LABELS and len(val) > 30:
             add("R3_LEN30", f"{lbl}单行超 30 字（{len(val)} 字）：{val}")
         if RE_R3_TALK.search(val):
@@ -243,6 +256,7 @@ def check_override(sid: str, ov: dict) -> list[tuple[str, str, str, str]]:
     plain = [re.sub(r"\{state:(\d+)\}", lambda m: "效果" + chr(0x4E00 + int(m[1])), x) for x in parts]
     plain = [re.sub(r"\{[a-z]+(?::[\d.]+)?\}", "10", x) for x in plain]
     got = check_row(sid, "覆写", "辅助", " | ".join(plain), {})
+    got = [e for e in got if "不出伤的招" not in e[3]]  # 覆写里看不出出不出伤，这条只查导出的面板
     return errs + got
 
 
@@ -292,6 +306,9 @@ def check_tsv(tsv_path: pathlib.Path, ex_path: pathlib.Path, root: pathlib.Path 
             all_errs.append(("F_COLS", r[0], "导出表", f"缺列（{len(r)} 列）"))
             continue
         all_errs.extend(check_row(r[0], r[1], r[2], r[3], exemptions))
+        for x in (r[4].split(" | ") if len(r) > 4 else []):
+            if RE_R7_ORDER.search(x) or RE_R7_WORD.search(x):
+                all_errs.append(("R7_DETAIL", r[0], r[1], f"完整说明数字在前或有停用词：{x}"))
     if root is not None:
         if stamp != table_hash([r[0] for r in rows], root):
             all_errs.append(("F_STALE", "-", "导出表", "数据表改过、面板没重导：跑 导出技能面板.py --check"))
@@ -317,6 +334,13 @@ def run_self_test() -> int:
         {},
     )
     assert good_split == [], f"主目标/其余合规样本误报：{good_split}"
+
+    good_step = check_row(
+        "99997", "每份刻度示例", "玄技 · 单体 · 物理",
+        "消耗:最大魔法 20%　生命 20% | 伤害:物攻 ×1 | 附加:每少 10% 魔法 +3%（最多 +30%） | :耗全部护盾，每 10% 最大生命 +10%（上限 +30%） | :不可暴击",
+        {},
+    )
+    assert good_step == [], f"每份刻度误报：{good_step}"
 
     cases = [
         ("R1_TOTAL", "伤害:每段 物攻 ×1（两段合计 ×2） · 2 段"),
@@ -359,6 +383,13 @@ def run_self_test() -> int:
         ("R5_RES_SPACE", "伤害:物攻 ×1 | 附加:回复 10TP"),
         ("R5_MINUS", "伤害:物攻 ×1 | 附加:承伤 -20%"),
         ("R4_RES", "伤害:物攻 ×1 | 附加:回复 10 点 TP"),
+        ("R7_ORDER", "伤害:物攻 ×1 | 附加:全队回复 20% 生命、20 TP"),
+        ("R7_ORDER", "消耗:最大魔法 20%　20% 生命 | 伤害:物攻 ×1"),
+        ("R7_ORDER", "伤害:物攻 ×1 | 附加:回复 30% 的生命值及 50 TP"),
+        ("R7_WORD", "伤害:物攻 ×1 | 附加:造成伤害的 15% 回血"),
+        ("R7_WORD", "伤害:物攻 ×1 | 附加:纯粹伤害 是"),
+        ("R7_CRIT", "伤害:物攻 ×1 | 附加:不暴击 | :不可暴击"),
+        ("R7_ONCE", "消耗:每场一次　每场一次 | 伤害:物攻 ×1"),
         ("R3_BRACKET", "伤害:物攻 ×1 | 附加:追加「水龙"),
         ("R3_OLD_STAT", "伤害:物攻 ×1 | 附加:魔防 −10%"),
     ]
@@ -416,7 +447,7 @@ def run_self_test() -> int:
             (dst / "skill_rework.json").write_text(json.dumps(one, ensure_ascii=False), encoding="utf-8")
             assert table_hash(ids, fake) != base, f"改了 {sid} 指纹没变"
             print(f"  ✓ 改数据表不重导 [{sid}] 成功报红")
-    print(f"SELF-TEST OK：全部 {len(cases) + len(ov_cases) + len(files) + 3} 条坏样本均红，2 条合规样本 0 报。")
+    print(f"SELF-TEST OK：全部 {len(cases) + len(ov_cases) + len(files) + 3} 条坏样本均红，3 条合规样本 0 报。")
     return 0
 
 

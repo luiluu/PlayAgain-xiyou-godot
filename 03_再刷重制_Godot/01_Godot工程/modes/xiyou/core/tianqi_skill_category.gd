@@ -965,7 +965,27 @@ static func _norm_resources(s: String) -> String:
 	t = t.replace("蓝量", "魔法").replace("耗光", "耗尽")
 	t = t.replace("最高提至合计", "最高合计")
 	t = _prx("(\\d+(?:\\.\\d+)?)\\s*点\\s*(TP|MP|HP)").sub(t, "$1 $2", true)
-	return t
+	return _stat_first(t.replace("下一次", "下次").replace("几率", "概率"))
+
+
+## 占比一律属性在前、数在后：「20% 最大魔法」→「最大魔法 20%」。旧说明的原文（原版表、改写表）里两种都有，而等级、极限按「回复20%生命」这种原句认数，
+## 原版表又和西游档共用，都不能改原文，只能在拆句时统一。
+## 不动：每份刻度（每 10% 最大生命、每少 10% 魔法）、别的词的一部分（魔法伤害、生命储备）、属性后面本来就跟着的数。
+static func _stat_first(s: String) -> String:
+	const PCT := "(?<![\\d.])(?<!每)(?<!每 )(?<!每少)(?<!每少 )(?<!每损失)(?<!每损失 )(?<!生命)(?<!生命 )(?<!魔法)(?<!魔法 )(\\d+(?:\\.\\d+)?%) ?的? ?"
+	const STAT := "((?:最大|当前|已损)?(?:生命|魔法))值?(?!储备|上限|恢复|回复|消耗|伤害|攻|防|抗)"
+	var t := _prx("(?<=[\\x{4e00}-\\x{9fff}]) (?=" + PCT + STAT + ")").sub(s, "", true)
+	t = _prx(PCT + STAT + "([、与和])((?:最大|当前)?(?:生命|魔法))值?(?= (?!\\d)|，|。|；|、|（|$)").sub(t, "$2$3$4各 $1", true)
+	return _prx(PCT + STAT).sub(t, "$2 $1", true)
+
+
+## 简介和招名一样的不显示；覆写里写了简介的用覆写
+static func skill_desc(obj: Dictionary, raw: String) -> String:
+	var pov: Dictionary = _ensure().get("panel_overrides", {}).get(str(int(obj.get("id", 0))), {})
+	if pov.has("desc"):
+		return str(pov.desc)
+	var bare := func(x: String) -> String: return _prx("[\\s\\p{P}\\p{S}]+").sub(x, "", true)
+	return "" if bare.call(raw) == bare.call(str(obj.get("name", ""))) else raw
 
 
 ## 汉字与数字、±、% 之间补半角空格（规则五；不破坏全角对齐空格　，不拆 ×数字 与 +数字%，只在它们和前面的汉字之间补）
@@ -1731,7 +1751,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	raw_d = _prx("^(?:魔法|战技|功法|特技|技能|被动|奥义|主动)[：:]?\\s*\\n").sub(raw_d, "").strip_edges()
 	if raw_d in ["魔法", "战技", "功法", "特技", "技能", "被动", "奥义", "主动"]:
 		raw_d = ""
-	card["desc"] = raw_d
+	card["desc"] = skill_desc(obj, raw_d)
 	var kv_rows := []
 	var detail_rows := []
 	var hit_ctx := {"hits": 0, "real": real_hits(obj) if REAL_DAMAGE else 0}
@@ -1781,7 +1801,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 					cond_info.append({"label": "限制", "text": _tidy_prose(str(sub_l)), "color": XUiSkin.TEXT_2})
 			else:
 				cond_info.append({"label": k, "text": _tidy_prose(v), "color": XUiSkin.TEXT_2})
-		elif k != "" and not _prx("^(?:伤害属性|攻击属性|伤害类型|目标|对象|命中类型|命中|暴击|能否暴击)$").search(k):
+		elif k != "" and not _prx("^(?:伤害属性|攻击属性|伤害类型|目标|对象|命中类型|命中|暴击|能否暴击|纯粹伤害)$").search(k):
 			extra_info.append(k + (" " + _fmt_cost_part(v) if v != "" else ""))
 	var cd_real := real_cooldown(obj) if REAL_DAMAGE else 0
 	if cd_real > 0:  # 冷却照实际生效的写；旧说明多半没提，提了的也常是原版的数
@@ -1932,8 +1952,6 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 4.55 启封面板覆写（用于极少数原版散文／特例招的精准文案，仅影响面板显示、不动数值与西游档）
 	var pov: Dictionary = _ensure().get("panel_overrides", {}).get(str(sid), {})
 	if not pov.is_empty():
-		if pov.has("desc") and str(pov.desc) != "":
-			card["desc"] = str(pov.desc)
 		if pov.has("damage"):
 			var keep_kv := []
 			for kv in kv_rows:
@@ -1945,6 +1963,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			formula_indices = [kv_rows.size() - 1]
 		if pov.has("cost"):  # 旧说明没写进消耗的代价
 			var had := str(kv_rows[0].text) if not kv_rows.is_empty() and str(kv_rows[0].label) in ["消耗", "冷却"] else ""
+			if had.contains(str(pov.cost)):
+				had = had.replace(str(pov.cost), "").strip_edges()
 			if had != "":
 				had = "　" + ("冷却 " if str(kv_rows[0].label) == "冷却" else "") + had
 				kv_rows.pop_front()
@@ -1970,8 +1990,15 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		var fb := _fallback_damage_line(obj, actor, total_hits)
 		if fb != "":
 			kv_rows.append({"label": "伤害", "text": fb, "color": XUiSkin.TEXT})
+	const NO_CRIT := ["不可暴击", "不暴击", "不会暴击", "不能暴击"]
+	for ar in attach_rows:
+		if str(ar.text).replace(" ", "") in NO_CRIT:
+			ar["text"] = "不可暴击"
+	if role_key != "damage":  # 不出伤的招，能不能暴击不用写
+		attach_rows = attach_rows.filter(func(x): return str(x.text) != "不可暴击")
+		extra_info.erase("不可暴击")
 	for ex in extra_info:
-		if attach_rows.any(func(x): return str(x.text).replace(" ", "") in [str(ex), "不会暴击", "不能暴击"]):
+		if attach_rows.any(func(x): return str(x.text) == str(ex)):
 			continue
 		attach_rows.append({"label": "附加", "text": str(ex), "color": XUiSkin.TEXT_2, "_kind": 2})
 	# 状态行靠前（必挂 100% 在前、概率状态次之、其它附带规则在后），保持同组内原有顺序

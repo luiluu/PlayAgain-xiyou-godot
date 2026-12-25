@@ -165,6 +165,7 @@
   "XTianqiSkillPeak.pairs": "n",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiSkillCategory.skill_desc": "T893：skin_battle.gd decorate 只在 panel_v2_on() 为真时调，空壳恒 false，走不到；西游档照用自己的 desc_text",
     "XTianqiResist.type_name": "T889：liuying_help.gd tq_lines 先判 XTianqiResist.kinds_on()，空壳恒 false，走不到（T911 补登记）",
     "XTianqiResist.rates": "T889：damage.gd、smart_ai_profiles.gd 都先判 XTianqiResist.on()（或基准大于 0），空壳恒 false，走不到",
     "XTianqiSkillText.log_prefix": "T886：战斗日志里技能名前的「极限·」，空字就是不加前缀；名字由 battle_scene 自己接在后面，西游档本来就没有这一段",

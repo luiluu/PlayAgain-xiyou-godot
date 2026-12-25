@@ -453,7 +453,7 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 			r.erase("yepSeq")
 			if dive_mult() < 1.0:  # T838：卡面倍率跟着 ×0.7（80%→56%、40%→28%）
 				var subs := [["每段物攻 ×80%", "每段物攻 ×56%"], ["每段40%", "每段28%"], ["各80%", "各56%"],
-					["引爆全场裂伤，每层回 2% 生命（上限 30%）", "引爆裂伤每层56%，回血2%（限30%）"]]
+					["引爆全场裂伤，每层回复生命2%（上限30%）", "引爆裂伤每层56%，回复生命2%（上限30%）"]]
 				for k in ["note", "description"]:
 					var t := str(r.get(k, ""))
 					for p in subs:
