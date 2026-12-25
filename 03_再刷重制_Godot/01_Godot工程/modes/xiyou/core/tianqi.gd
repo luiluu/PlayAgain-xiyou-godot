@@ -482,7 +482,7 @@ static func promote_helper(s: XState) -> void:
 	if s.battle_slots.size() <= HELPER_SLOT or s.battle_slots.slice(0, HELPER_SLOT).any(func(id): return int(id) > 0):
 		return
 	var id := int(s.battle_slots[HELPER_SLOT])
-	s.battle_slots[HELPER_SLOT] = 0
+	s.set_battle_slot(HELPER_SLOT, 0)
 	if id > 0 and s.party.has(id):
 		s.set_battle_slot(0, id)
 

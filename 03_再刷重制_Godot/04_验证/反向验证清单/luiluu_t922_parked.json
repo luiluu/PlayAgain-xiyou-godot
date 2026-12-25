@@ -84,7 +84,7 @@
   {
    "name": "助力位不清空",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi.gd",
-   "find": "\ts.battle_slots[HELPER_SLOT] = 0\n\tif id",
+   "find": "\ts.set_battle_slot(HELPER_SLOT, 0)\n\tif id",
    "replace": "\tif id"
   },
   {
