@@ -1,7 +1,7 @@
 extends Node
 ## T928 第 8、7、12 条量数（不是测试）：
 ## 1) DUMP：每件武器、防具在启封里的卡面文字、元素标签、品质、战力，给「文字元素和标签元素不一致」扫描用；
-## 2) HIT：每件特效的戴和不戴，真打（XBattleLogic.act，带暴击、浮动、新防御公式、每段触发），同一场里打 300 次取平均；
+## 2) HIT：每件特效的戴和不戴，真打（XBattleLogic.act，带暴击、浮动、新防御公式、每段触发），同一场里打 SEEDS 次取平均（同位件 30 次）；
 ##    同一栏的同层件同一套装束各量一次，算中位数。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
@@ -58,7 +58,7 @@ static func peers(k: String, main: String) -> Array:
 		for d in XAbyssMerchant.route(int(m)).get("pool", []):
 			var o := "%s:%d" % ["weapon" if d.db == "Weapons" else "armor", int(d.id)]
 			var it := item_of(o)
-			if o != k and int(it.etypeId) == int(me.etypeId) and absi(shelf_level(o) - shelf_level(k)) <= 5 and XQuality.grade(it) >= 5 and (not o.begins_with("weapon") or float(it.params[hi]) >= float(it.params[6 - hi])):
+			if o != k and int(it.etypeId) == int(me.etypeId) and absi(shelf_level(o) - shelf_level(k)) <= 5 and XQuality.grade(it) >= 5 and (not o.begins_with("weapon") or (float(it.params[hi]) > 0.0 and float(it.params[hi]) >= float(it.params[6 - hi]))):
 				out[o] = true
 	return out.keys()
 
@@ -82,7 +82,7 @@ func plain(sid: int, on: bool) -> void:
 	XActor.skills_touch()
 
 
-func dps(s: XState, a: XActor, gear: Array, row: Array) -> Array:
+func dps(s: XState, a: XActor, gear: Array, row: Array, seeds := SEEDS) -> Array:
 	var slots := []
 	for k in gear:
 		slots.append(item_of(k, str(row[0])))
@@ -101,9 +101,12 @@ func dps(s: XState, a: XActor, gear: Array, row: Array) -> Array:
 			print("WARN 没穿上 ", it.name, " ", a.actor_name if "actor_name" in a else a.actor_id)
 	var total := 0.0
 	var n := 0
+	var own := 0.0  # 只算这一招自己的段；别的是角色自带的附加出手
+	var flat := 0.0  # 其中没暴击的段
+	var nf := 0
 	var lg := XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[int(row[3])]), s, XBattleRandom.create("0000000000000928"))
-	for i in SEEDS:
+	for i in seeds:
 		a.recover_all()
 		a.tp = 100
 		a.cooldowns.clear()
@@ -114,8 +117,12 @@ func dps(s: XState, a: XActor, gear: Array, row: Array) -> Array:
 				total += maxf(0.0, float(r.get("hp", 0.0)))
 				if int((r.get("skill", {}) as Dictionary).get("id", 0)) == int(row[1]):
 					n += 1
+					own += maxf(0.0, float(r.get("hp", 0.0)))
+					if not r.get("critical", r.get("crit", false)):
+						flat += maxf(0.0, float(r.get("hp", 0.0)))
+						nf += 1
 	lg.end_battle(1)
-	return [total / SEEDS, float(n) / SEEDS]
+	return [total / seeds, float(n) / seeds, own / seeds, flat / maxi(nf, 1)]
 
 
 ## 能穿这件（和要一起穿的）的人：159 个角色里第一个
@@ -144,7 +151,7 @@ func _run() -> void:
 	var s := Kit.new_game()
 	s.map_id = 4
 	var part := OS.get_environment("T928_PART")
-	for kind in (["weapon", "armor"] if part != "hit" else []):
+	for kind in (["weapon", "armor"] if part in ["", "dump"] else []):
 		var arr: Array = XDB.table("Weapons" if kind == "weapon" else "Armors")
 		for id in range(1, arr.size()):
 			if arr[id] == null or str(arr[id].get("name", "")) == "":
@@ -163,6 +170,14 @@ func _run() -> void:
 			if kind == "armor" and int(it.get("etypeId", 0)) == 10 and str(it.meta.get("req_level", "")) == "70":
 				pow = float(XPower.equipment(v).total)
 			print("DUMP=" + JSON.stringify({"k": "%s:%d" % [kind, id], "name": v.name, "lines": lines, "amp": v.get("yep", {}).get("elementAmplify", {}), "pen": pen, "q": it.meta.get("quality", ""), "lv": it.meta.get("req_level", ""), "power": pow, "etype": it.get("etypeId", 0), "deleted": kind == "armor" and XTianqiGear.deleted_armor(id)}))
+	if part == "ring":
+		for id in [4115, 4120, 4117]:
+			var it := XGear.template("armor", id)
+			var p := XPower.equipment(XHelpCard.gear_note_views(it))
+			print("RING=", it.name, " ", p.total, " ", XTianqiGear.effective_params(it), " ", p.rows.map(func(r): return "%s %d" % [r.label, r.value]))
+		kit.teardown()
+		get_tree().quit.call_deferred(0)
+		return
 	for m in XAbyssMerchant.config().get("routes", {}):
 		print("SHELF=" + JSON.stringify([m, XAbyssMerchant.route(int(m)).get("pool", [])]))
 	print("POOL=" + JSON.stringify(XTianqiGear.drop_pool()))
@@ -182,8 +197,8 @@ func _run() -> void:
 			var off := dps(s, a, row[6] + [row[0]], row)
 			plain(int(row[1]), false)
 			var list := {}
-			for p in peers(str(row[0]), str(row[2])):
-				list[p] = dps(s, a, row[6] + [p], row)[0]
+			for p in ([] if part == "own" else peers(str(row[0]), str(row[2]))):
+				list[p] = dps(s, a, row[6] + [p], row, 30)[0]
 			print("HIT=" + JSON.stringify({"gear": row[0], "skill": row[1], "with": with, "off": off, "bare": bare, "peers": list}))
 	kit.teardown()
 	get_tree().quit.call_deferred(0)

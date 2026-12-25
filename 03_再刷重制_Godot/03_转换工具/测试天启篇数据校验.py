@@ -51,6 +51,16 @@ class AbyssGearRules(unittest.TestCase):
     def test_real(self):
         self.assertEqual(self.bad(lambda t: None), '')
 
+    def test_gear_rows(self):
+        """T928 第 8、12 条：改的件和字段都得真有；特效条件写的件要登记过"""
+        self.assertNotEqual(self.bad(lambda t: t['armors'].__setitem__('999999', {'quality': 8})), '')
+        self.assertNotEqual(self.bad(lambda t: t['armors']['3774'].__setitem__('quality', 99)), '')
+        self.assertNotEqual(self.bad(lambda t: t['weapons']['1108'].__setitem__('note_sub', [['没有这句', 'x']])), '')
+        books = chk._read_table('general_books.json')
+        self.assertEqual(chk.need_gear_rules(books), [])
+        books['skills']['793']['damage']['conds'][0]['need'] = 'weapon:999999'
+        self.assertIn('weapon:999999', ' '.join(chk.need_gear_rules(books)))
+
     def test_empty_shelf(self):
         self.assertIn('深渊货架不为空：图 160', self.bad(lambda t: t['shelves'].__setitem__('160', [])))
 

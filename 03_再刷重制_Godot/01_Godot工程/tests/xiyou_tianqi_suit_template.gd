@@ -163,7 +163,8 @@ func _run() -> void:
 	# T670／T694：归类套必须有足够真实成员装备（部位数 ≥ 最高生效档）；143 是旧账 0 成员空套，列明豁免
 	var slots_of := {}
 	for tn in ["Weapons", "Armors"]:
-		for it in XDB.table(tn):
+		for raw in XDB.table(tn):
+			var it = XDB.rec(tn, int(raw.id)) if raw is Dictionary else null  # T928：八倍镜套（189）在启封覆盖层里才凑齐两件
 			if typeof(it) != TYPE_DICTIONARY:
 				continue
 			for sid in it.get("equipment", {}).get("suits", []):

@@ -1,0 +1,287 @@
+extends Node
+## T928 第二段（第 7、8、9、12 条＋元素写错的；分节标号同派单）：
+## 7 苍苍白骨改偏生存、评分和同货架戒指齐平；8 九件写了没生效的特效接上（真打一次数段数、按倍率算合计增量不超卡面）；
+## 9 八倍镜＋教爷两件凑成一套，战魂剩下六件照旧；12 十五件传说升不朽、需求等级不变、掉落池跟着变；
+## 元素：改过的件标签对得上文字，全部装备卡面写的元素百分比等于实际；西游档：同一套检查的件、招原样。
+
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+
+var results: Array = []
+
+## [件, 招, 戴着的段数, 不戴（特效拿掉）的段数, 另要穿着的, 卡面写的总增量]
+const HITS := [
+	["weapon:1108", 793, 4, 1, [], 0.12],
+	["weapon:1045", 463, 3, 3, [], 0.12],
+	["armor:2534", 1956, 4, 1, [], 0.12],
+	["armor:4141", 3890, 8, 5, ["weapon:1684"], 0.12],
+	["armor:3750", 282, 5, 1, [], 0.12],
+	["armor:3746", 282, 2, 1, [], 0.06],
+	["armor:3746", 282, 6, 5, ["armor:3750"], 0.06],
+	["armor:3750", 288, 7, 3, [], 0.12],
+	["armor:3750", 288, 8, 4, ["armor:3746"], 0.12],
+	["armor:1600", 949, 3, 1, [], 0.12],
+	["armor:1578", 939, 3, 1, [], 0.12],
+]
+const UP := ["armor:3774", "armor:3775", "armor:3776", "armor:3777", "armor:3784", "armor:3785", "armor:3786",
+	"weapon:1609", "weapon:1610", "weapon:1611", "weapon:1612", "weapon:1613", "weapon:1614", "weapon:1615", "weapon:1616"]
+## 元素标签改过的件 → 改完的元素（1 物 2 火 3 冰 4 地 5 雷 6 自然 7 奥术 8 圣 9 暗 10 治疗）
+const ELEM := {"weapon:679": [3], "weapon:724": [2, 6], "weapon:968": [6, 10], "weapon:1344": [1], "weapon:1378": [6], "weapon:1400": [2, 6],
+	"weapon:1538": [1], "weapon:1755": [7], "weapon:1659": [1, 9], "weapon:1686": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:919": [3], "armor:946": [7],
+	"armor:988": [3], "armor:1009": [4, 6], "armor:1054": [2, 6], "armor:1595": [1], "armor:1596": [1], "armor:1597": [6], "armor:1598": [6],
+	"armor:1638": [4], "armor:1651": [4], "armor:1745": [4, 6], "armor:1869": [3], "armor:2592": [5], "armor:2597": [1], "armor:2985": [1, 8],
+	"armor:3786": [7], "armor:3940": [3], "armor:4073": [7, 8], "armor:4286": [4, 6], "armor:4287": [3, 5], "armor:4315": [1, 2, 9],
+	"armor:2611": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2976": [1], "armor:2978": [1]}
+const NAMES := {"物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
+
+
+func _ready() -> void:
+	if has_meta("runner"):
+		_run.call_deferred()
+		return
+	var runner := Node.new()
+	runner.set_script(get_script())
+	runner.set_meta("runner", true)
+	get_tree().root.add_child.call_deferred(runner)
+
+
+func check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok})
+	if not ok:
+		print("FAIL ", name, " ", JSON.stringify(detail).left(900))
+
+
+func _run() -> void:
+	var kit := Kit.new("xiyou_t928_gear")
+	var s := Kit.new_game()
+	_bone()
+	_hits(s)
+	_others(s)
+	_suits(s)
+	_quality()
+	_elements()
+	_xiyou()
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+static func gear(k: String) -> Dictionary:
+	return XGear.template(k.get_slice(":", 0), int(k.get_slice(":", 1)))
+
+
+static func lines(k: String) -> Array:
+	var out := []
+	for m in RegEx.create_from_string("text=([^>]*?)\\s*size=").search_all(str(XHelpCard.gear_note_views(gear(k)).note)):
+		out.append(m.get_string(1))
+	return out
+
+
+func wear(a: XActor, keys: Array) -> void:
+	a.keep_unequippable = true
+	for i in a.equips.size():
+		a.equips[i] = null
+	var at := 0
+	for k in keys:
+		a.equips[at] = gear(k)
+		at += 1
+	a.param_mark_dirty()
+	a.refresh_passive()
+
+
+func _bone() -> void:
+	var it := gear("armor:4115")
+	var rest := []
+	for m in XDB.table("CodexMerchants").routes:
+		var pool: Array = XAbyssMerchant.route(int(m)).pool
+		if pool.any(func(d): return str(d.db) == "Armors" and int(d.id) == 4115):
+			rest = pool.filter(func(d): return str(d.db) == "Armors" and int(d.id) != 4115).map(func(d): return gear("armor:%d" % int(d.id))).filter(func(o): return int(o.etypeId) == int(it.etypeId))
+	var pw := rest.map(func(o): return float(XPower.equipment(XHelpCard.gear_note_views(o)).total))
+	pw.sort()
+	var me := float(XPower.equipment(XHelpCard.gear_note_views(it)).total)
+	check("7.score_is_median", pw.size() >= 5 and absf(me / float(pw[pw.size() / 2]) - 1.0) < 0.02, [me, pw])
+	var note := str(it.note)
+	check("7.tags", note.contains("<passiveCrHarmRi:10>") and not note.contains("passiveHarmRi") and not note.contains("Element Amplify") and (it.get("yep", {}).get("elementAmplify", {}) as Dictionary).is_empty())
+	check("7.brackets", note.count("<") == note.count(">"), [note.count("<"), note.count(">")])
+	var s := XState.current
+	var a: XActor = s.actor(int(s.party[0]))
+	a.change_level(70)
+	wear(a, [])
+	var was := [a.param(0), a.param(3), a.param(5), a.xparam(1)]
+	wear(a, ["armor:4115"])
+	var now := [a.param(0), a.param(3), a.param(5), a.xparam(1)]
+	check("7.survives", now[0] >= was[0] * 1.15 and now[1] >= was[1] * 1.2 and now[2] >= was[2] * 1.2 and is_equal_approx(now[3] - was[3], 0.25), [was, now])
+	check("7.card", lines("armor:4115").slice(1) == ["暴击、命中 +30%", "所有闪避 +25%", "\\c[1]特效：生命 +15%", "\\c[1]特效：物抗、魔抗 +20%", "\\c[1]特效：爆伤 +10%"], lines("armor:4115"))
+
+
+## 真打一次，数这招落了几段；倍率用表里 conds 的积
+func _count(s: XState, a: XActor, sid: int) -> int:
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[20]), s, XBattleRandom.create("0000000000000928"))
+	a.recover_all()
+	a.tp = 100
+	a.cooldowns.clear()
+	var t = lg.enemies.filter(func(e): return not e.hidden)[0]
+	t.hp = t.mhp
+	var n := 0
+	for r in lg.act(a, XDB.rec("Skills", sid), t):
+		if r is Dictionary and r.get("type") == "hit" and int((r.get("skill", {}) as Dictionary).get("id", 0)) == sid:
+			n += 1
+	lg.end_battle(1)
+	return n
+
+
+static func mult_of(a: XActor, sid: int) -> float:
+	var tab: Dictionary = XTianqiGeneralBooks.data().skills if XTianqiGeneralBooks.has(sid) else XTianqiSkills.data().skills
+	var row: Dictionary = tab[str(sid) if tab.has(str(sid)) else sid] if tab.has(str(sid)) or tab.has(sid) else XTianqiSkills._skills[sid]
+	var m := 1.0
+	for c in row.damage.get("conds", []):
+		if not (str(c.get("need", "")).contains(":")):
+			continue
+		if XTianqiSkills.owns(a, c.need) and (not c.has("need_skill") or XTianqiSkills.owns(a, c.need_skill)):
+			m *= float(c.mult)
+	return m
+
+
+func _hits(s: XState) -> void:
+	var a: XActor = s.actor(int(s.party[0]))
+	a.change_level(70)
+	for r in HITS:
+		var tag := "8.%s.%d%s" % [r[0], r[1], "+" if not r[4].is_empty() else ""]
+		wear(a, r[4])
+		var n0 := _count(s, a, r[1])
+		var m0 := mult_of(a, r[1])
+		wear(a, r[4] + [r[0]])
+		var n1 := _count(s, a, r[1])
+		var m1 := mult_of(a, r[1])
+		check(tag + ".hits", n1 == r[2] and n0 == r[3], [n0, n1])
+		# 463 只有戴龙拳才会：段数写死 3 段，增量全在倍率里（每段 2 倍的 1/3 起算）
+		var gain := (3.0 * m1 if r[1] == 463 else float(n1) * m1 / (float(n0) * m0)) - 1.0
+		check(tag + ".total", gain > 0.0 and gain <= r[5] + 0.005, [gain, n0, m0, n1, m1])
+		check(tag + ".card", lines(r[0]).any(func(l): return l.contains("总伤害 +%d%%" % roundi(r[5] * 100))), lines(r[0]))
+
+
+func _others(s: XState) -> void:
+	var a: XActor = s.actor(int(s.party[0]))
+	# 1045 习得升龙拳
+	wear(a, [])
+	var had := a.skills().any(func(k): return int(k.id if k is Dictionary else k) == 463)
+	wear(a, ["weapon:1045"])
+	check("8.1045.learns", not had and a.skills().any(func(k): return int(k.id if k is Dictionary else k) == 463))
+	# 1684 把普攻换成 3890，八倍镜那条有人用得到
+	wear(a, ["weapon:1684", "armor:4141"])
+	check("8.4141.attack", a.attack_skill_id() == 3890, a.attack_skill_id())
+	# 2580 开场上流光，状态到期就没
+	wear(a, ["armor:2580"])
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000928"))
+	check("8.2580.opening", a.state_ids.has(222), a.state_ids)
+	lg.end_battle(1)
+	# 4110 敏捷 +10%、再次释放 +5% 真认
+	check("8.4110.source", XTianqiSkills.again_sources().has("armor:4110"), XTianqiSkills.again_sources().keys().filter(func(k): return k is String))
+	wear(a, ["armor:4110"])
+	var agi := a.param(6)
+	var bare := gear("armor:4110")
+	bare.traits = bare.traits.filter(func(t): return int(t.code) != 21)
+	a.equips[0] = bare
+	a.param_mark_dirty()
+	check("8.4110.agi", absf(agi / a.param(6) - 1.1) < 0.01, [agi, a.param(6)])
+
+
+func _suits(s: XState) -> void:
+	var a: XActor = s.actor(int(s.party[0]))
+	wear(a, ["weapon:1684"])
+	check("9.one_piece", is_equal_approx(XTianqiSuits.attack_mult(a, null, 1), 1.0), XTianqiSuits.attack_mult(a, null, 1))
+	wear(a, ["weapon:1684", "armor:4141"])
+	check("9.two_pieces", is_equal_approx(XTianqiSuits.attack_mult(a, null, 1), 1.05), XTianqiSuits.attack_mult(a, null, 1))
+	check("9.cards", ["weapon:1684", "armor:4141"].all(func(k): return lines(k).has("\\c[3]套装(2)：伤害 +5%") and gear(k).equipment.suits == [189.0]), [gear("weapon:1684").equipment, lines("weapon:1684")])
+	# 战魂剩下六件：登记、部位、3 件和 5 件两档原样
+	var raw: Array = XDB.table("Armors")
+	var left := []
+	for id in range(4002, 4008):
+		if is_same(XDB.rec("Armors", id), raw[id]) and (raw[id].equipment.suits as Array).has(188.0):
+			left.append(int(raw[id].etypeId))
+	left.sort()
+	check("9.188_left", left == [3, 4, 5, 6, 7, 8], left)
+	for n in [3, 5]:
+		wear(a, range(4002, 4002 + n).map(func(i): return "armor:%d" % i))
+		var on := XEquipSuits.active(a).filter(func(b): return not (b as Dictionary).is_empty())
+		check("9.188_works.%d" % n, not on.is_empty(), on)
+
+
+func _quality() -> void:
+	var pool := {}
+	for r in XTianqiGear.drop_pool():
+		pool["%s:%d" % ["weapon" if int(r[0]) == 2 else "armor", int(r[1])]] = true
+	var ref := gear("armor:4115")
+	for k in UP:
+		var it := gear(k)
+		var raw: Dictionary = XDB.table("Weapons" if k.begins_with("weapon") else "Armors")[int(k.get_slice(":", 1))]
+		check("12.%s" % k, XQuality.grade(it) == XQuality.grade(ref) and str(it.meta.ici) == str(ref.meta.ici) and str(it.meta.dh) == str(ref.meta.dh) and int(it.meta.req_level) == int(raw.meta.req_level) and int(raw.meta.quality) != 8 and XTianqiAffixRoll.quality_key(it) == XTianqiAffixRoll.quality_key(ref), [it.meta, raw.meta])
+	check("12.crown_text", str(XDB.rec("Armors", 3774).description).contains("三眼神将") and lines("armor:3774").size() > 1, XDB.rec("Armors", 3774).description)
+	# 图鉴、掉落池、自动卖读的都是 XDB.rec：池里的件品质也跟着
+	check("12.pool", UP.filter(func(k): return pool.has(k)).size() > 0, UP.filter(func(k): return not pool.has(k)))
+	print("POOL_UP=", UP.filter(func(k): return pool.has(k)).size())
+
+
+func _elements() -> void:
+	for k in ELEM:
+		var amp: Dictionary = XHelpCard.gear_note_views(gear(k)).get("yep", {}).get("elementAmplify", {})
+		var got := amp.keys().filter(func(e): return float(amp[e]) != 0.0).map(func(e): return int(e))
+		got.sort()
+		check("elem.%s" % k, got == ELEM[k], got)
+	check("elem.pen", str(gear("armor:3786").note).contains("DepassiveHarmRe07") and str(gear("armor:3940").note).contains("DepassiveHarmRe03") and str(gear("armor:2938").note).contains("DepassiveHarmRe05"))
+	# 卡面写的元素百分比＝实际；条件生效的（目标标记、限时状态、符石、套装）不是常驻增幅，不算
+	var re := RegEx.create_from_string("(物理|火焰|寒冰|冰霜|大地|雷电|自然|奥术|神圣|黑暗)(?:伤害|伤)[+＋](\\d+)%")
+	var bad := []
+	var n := 0
+	for sec in ["Weapons", "Armors"]:
+		var t: Array = XDB.table(sec)
+		for id in range(1, t.size()):
+			if t[id] == null or str(t[id].get("name", "")) == "" or XTianqiAbyss.dead(sec, id) or (sec == "Armors" and XTianqiGear.deleted_armor(id)):
+				continue
+			var k := "%s:%d" % ["weapon" if sec == "Weapons" else "armor", id]
+			if gear(k).is_empty():
+				continue
+			var amp: Dictionary = XHelpCard.gear_note_views(gear(k)).get("yep", {}).get("elementAmplify", {})
+			for l in lines(k):
+				if l.contains("套装") or l.contains("回合") or l.contains("符石"):
+					continue
+				for m in re.search_all(l):
+					var e := str(NAMES[m.get_string(1)])
+					if amp.has(e):
+						n += 1
+						if roundi(float(amp[e]) * 100.0) != int(m.get_string(2)):
+							bad.append([k, l, amp[e]])
+	check("elem.card_percent", bad.is_empty() and n > 300, [n, bad])
+
+
+func _xiyou() -> void:
+	var s := XState.new_game_blank()
+	XState.current = s
+	XTextFix.sync_mode()
+	check("xiyou.mode", not XTianqi.active(s))
+	var diff := []
+	for sec in [["Armors", "armors"], ["Weapons", "weapons"]]:
+		var raw: Array = XDB.table(sec[0])
+		for id in XTianqiAbyss.data()[sec[1]]:
+			if not is_same(XDB.rec(sec[0], int(id)), raw[int(id)]):
+				diff.append([sec[0], id])
+	var sk: Array = XDB.table("Skills")
+	for r in HITS:
+		if not is_same(XDB.rec("Skills", r[1]), sk[r[1]]):
+			diff.append(["Skills", r[1]])
+	check("xiyou.same_records", diff.is_empty(), diff)
+	# 同种子两把：八倍镜＋教爷、奥法之链各打一次，开着启封表和拿掉表结果一样
+	var a: XActor = s.actor(int(s.party[0]) if not s.party.is_empty() else 1)
+	var runs := []
+	for drop in [false, true]:
+		var keep: Dictionary = XTianqiAbyss._data
+		if drop:
+			XTianqiAbyss._data = {"version": 1}
+			XTianqiAbyss._recs.clear()
+		wear(a, ["weapon:1684", "armor:4141", "armor:3786"])
+		var raw_view: Dictionary = XHelpCard.gear_note_views(gear("armor:3786"))
+		runs.append([a.param(0), a.param(2), a.param(6), a.xparam(2), str(raw_view.note), JSON.stringify(raw_view.get("yep", {}))])
+		XTianqiAbyss._data = keep
+	check("xiyou.same_worn", runs[0] == runs[1], runs)

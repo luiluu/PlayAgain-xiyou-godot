@@ -1978,6 +1978,8 @@ def need_gear_rules(table: dict) -> list:
     for k in gear:
         kind, _, base = k.partition(':')
         kinds.setdefault(base, set()).add(kind)
+    abyss = _load_opt('abyss_gear.json') or {}  # T928：深渊货架覆盖表里的件也算登记过
+    gear |= {'%s:%s' % (kind, k) for sec, kind in (('weapons', 'weapon'), ('armors', 'armor')) for k in abyss.get(sec, {}) if str(k).isdigit()}
     bad, seen = [], set()
 
     def walk(v, where):
@@ -1995,7 +1997,7 @@ def need_gear_rules(table: dict) -> list:
                 bad.append('%s 要有 "%s"：gear 表里底号 %s 有 %s 类，要只有一类，不然写明 "weapon:%s"／"armor:%s"' % (
                     where, v, m.group(1), len(kinds.get(m.group(1), ())), m.group(1), m.group(1)))
             elif _RE_NEED_GEAR.fullmatch(v) and v not in gear:
-                bad.append('%s 要有 "%s"：gear 表里没有这件' % (where, v))
+                bad.append('%s 要有 "%s"：gear 表和 abyss_gear.json 里都没有这件' % (where, v))
 
     for sec in ('actors', 'skills', 'states', 'shared', 'rules'):
         walk(table.get(sec, {}), sec)
@@ -6349,7 +6351,7 @@ def general_books_rules(t: dict, db_dir: Path = None) -> list:
 
 
 def check_general_books(_args) -> bool:
-    return _run_table('general_books.json', general_books_rules)
+    return _run_table('general_books.json', lambda t: general_books_rules(t) + need_gear_rules(t))
 
 
 def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = None, db_dir: Path = None) -> list:

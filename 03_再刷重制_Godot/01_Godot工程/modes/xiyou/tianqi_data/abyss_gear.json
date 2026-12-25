@@ -737,58 +737,7 @@
     }
    ]
   },
-  "4115": {
-   "note_remove": [
-    "Element Amplify 1",
-    "passiveHarmRi"
-   ],
-   "note_sub": [
-    [
-     "<passiveCrHarmRi:30\\s*(?=\n)",
-     "<passiveCrHarmRi:10>"
-    ],
-    [
-     "<hp: \\+2500>",
-     "<hp: +5000>"
-    ],
-    [
-     "<def: \\+90>",
-     "<def: +180>"
-    ],
-    [
-     "<mdf: \\+90>",
-     "<mdf: +180>"
-    ]
-   ],
-   "traits": [
-    {
-     "code": 22,
-     "dataId": 0,
-     "value": 0.3
-    },
-    {
-     "code": 21,
-     "dataId": 0,
-     "value": 1.15
-    },
-    {
-     "code": 21,
-     "dataId": 3,
-     "value": 1.2
-    },
-    {
-     "code": 21,
-     "dataId": 5,
-     "value": 1.2
-    }
-   ],
-   "desc": [
-    "命中 +30%",
-    "\\c[1]特效：生命 +15%",
-    "\\c[1]特效：物抗、魔抗 +20%",
-    "\\c[1]特效：爆伤 +10%"
-   ]
-  },
+  "4115": {"note_remove": ["Element Amplify 1", "passiveHarmRi"], "note_sub": [["<passiveCrHarmRi:30\\s*(?=\n)", "<passiveCrHarmRi:10>"]], "traits": [{"code": 22, "dataId": 2, "value": 0.3}, {"code": 22, "dataId": 0, "value": 0.3}, {"code": 21, "dataId": 0, "value": 1.15}, {"code": 21, "dataId": 3, "value": 1.2}, {"code": 21, "dataId": 5, "value": 1.2}, {"code": 22, "dataId": 1, "value": 0.25}, {"code": 22, "dataId": 4, "value": 0.25}], "desc": ["暴击、命中 +30%", "所有闪避 +25%", "\\c[1]特效：生命 +15%", "\\c[1]特效：物抗、魔抗 +20%", "\\c[1]特效：爆伤 +10%"]},
   "4141": {
    "note_sub": [
     [
