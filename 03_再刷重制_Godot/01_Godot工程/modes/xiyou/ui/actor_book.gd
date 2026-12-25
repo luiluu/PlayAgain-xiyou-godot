@@ -240,7 +240,12 @@ static func book_skills(id: int, base_only: bool) -> Array:
 		add_traits.call(class_data)
 		for l in class_data.get("learnings", []):
 			add.call(int(l.skillId))
+	var reid := XTianqiReid.book_learn(id)  # T915：里德的招不在职业表里；完整列表另带第四次进阶的「昂首」
+	for l in reid:
+		add.call(int(l[1]))
 	if not base_only:
+		if not reid.is_empty():
+			add.call(XTianqiReid.HEAD_HIGH)
 		if raven:
 			for sid in RAVEN_SKILLS:
 				add.call(sid)
@@ -288,6 +293,9 @@ static func known_skill_ids(id: int) -> Array:
 	for l in XDB.rec("Classes", int(d.get("classId", 0))).get("learnings", []):
 		if int(l.level) <= int(d.get("initialLevel", 1)):
 			out.append(int(l.skillId))
+	for l in XTianqiReid.book_learn(id):
+		if int(l[0]) <= int(d.get("initialLevel", 1)):
+			out.append(int(l[1]))
 	if id >= 141 and id <= 172:  # fixStrongClassification
 		out.erase(6235)
 		out.append(6216)

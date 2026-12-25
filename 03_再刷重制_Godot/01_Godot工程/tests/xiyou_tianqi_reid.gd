@@ -136,7 +136,50 @@ func _opened_roster() -> void:
 			a.change_level(row[0])
 		check("learn_%d" % row[0], row[1].all(func(i): return a.skill_ids.has(i)), a.skill_ids)
 	check("no_old_skills", not a.skill_ids.has(4410) and not a.skill_ids.has(33), a.skill_ids)
-	check("desc_six_rows", (XTianqiSkills.spec(11704).desc as Array).slice(0, 6).filter(func(x): return str(x).begins_with("▶")).size() == 1 and str(XTianqiSkills.spec(11704).desc[3]).begins_with("▶ 修罗道"))
+	_cards()
+	_book_six(s, a)
+
+
+## 说明卡（两套界面同一份行）：六道按人→天正着排、「效果」在后、只有当前那一道带「▶」；写的倍率跟系数对得上
+func _cards() -> void:
+	var names := ["人道", "畜生道", "饿鬼道", "修罗道", "地狱道", "天道"]
+	for i in 7:
+		var id: int = 11701 + i
+		var sk := XDB.rec("Skills", id)
+		var lines := []
+		for sec in XHelpCard.skin_card_data(XHelpCard.content(sk, "skill"), sk).sections:
+			if str(sec.tag) == "effect":
+				lines = sec.rows.map(func(r): return str(r.text))
+		var at := mini(i, 5)
+		var ok := lines.size() == 7 and not str(lines[6]).begins_with("▶") and str(lines[6]).contains("轮转")
+		for k in mini(lines.size(), 6):
+			ok = ok and str(lines[k]).begins_with(("▶ " if k == at else "") + names[k])
+		check("card_order_%d" % id, ok, lines)
+		if ok:
+			var dmg: Dictionary = XTianqiSkills.spec(id).damage
+			check("card_coef_%d" % id, str(lines[at]).contains("物理攻击 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or str(lines[at]).contains("其余 ×%d" % int(dmg.sub_coef))), [lines[at], dmg])
+	check("coefs", range(11701, 11708).map(func(i): return [int(XTianqiSkills.spec(i).damage.coef), int(XTianqiSkills.spec(i).damage.get("sub_coef", 0))]) == [[2, 0], [1, 0], [2, 0], [2, 0], [2, 1], [4, 0], [4, 2]])
+
+
+## 六维读占位段那一行（只给开放了的里德，181、182 不动）；图鉴技能栏有内容，学招没有重复
+func _book_six(s: XState, a: XActor) -> void:
+	check("six_dim", XTianqiSixDim.of_actor(183) == {"output": "S", "survive": "B", "speed": "C", "wit": "B", "resolve": "A", "support": "B"}, XTianqiSixDim.of_actor(183))
+	check("six_dim_others", XTianqiSixDim.of_actor(181) == XTianqiSixDim.neutral() and XTianqiSixDim.of_actor(182) == XTianqiSixDim.neutral())
+	var base := XActorBook.book_skills(183, true).map(func(k): return int(k.id))
+	var full := XActorBook.book_skills(183, false).map(func(k): return int(k.id))
+	base.sort()
+	full.sort()
+	check("book_base", base == [11701, 11708, 11709, 11710, 11711, 11712, 11713], base)
+	check("book_full", full == [11701, 11708, 11709, 11710, 11711, 11712, 11713, 11714], full)
+	check("book_known", XActorBook.known_skill_ids(183).has(11701))
+	var uniq := {}
+	for id in a.skill_ids:
+		uniq[int(id)] = true
+	check("learn_once", uniq.size() == a.skill_ids.size(), a.skill_ids)
+	XTianqiPlaceholders.unlock_override = {}
+	check("closed_book_six", XTianqiSixDim.of_actor(183) == XTianqiSixDim.neutral() and XTianqiReid.book_learn(183).is_empty())
+	XTianqiPlaceholders.unlock_override = {183: true}
+	check("book_other", XTianqiReid.book_learn(11).is_empty() and s != null)
 
 
 func _daos() -> void:

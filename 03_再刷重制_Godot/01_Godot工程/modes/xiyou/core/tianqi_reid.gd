@@ -118,6 +118,11 @@ static func class_rec(id: int, t: Array) -> Dictionary:
 	return _class_cache[id]
 
 
+## 图鉴用：[[等级, 技能号]…]。招写在 skill_rework.json 的 learn，职业表是空的，图鉴只看职业表就一条都没有；别人、没开放时给空
+static func book_learn(id: int) -> Array:
+	return XTianqiSkills.data().get("learn", {}).get(str(id), []) if touches_actor(id) and not locked(id) else []
+
+
 ## 初心：会了就能拿任何类型的武器（防具类型 11 号职业本来就全开）；专属装备另有角色要求，不放开。返回要补的特性
 static func novice_traits(a) -> Array:
 	if not knows(a, NOVICE):
