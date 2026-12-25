@@ -399,6 +399,14 @@ static func img_path(folder: String, name: String) -> String:
 		var fk_char := XTianqiFukong.walk_path(name)  # T914 芙空／咩咩子行走图（仅启封角色记录用这两个名字）
 		if fk_char != "":
 			return fk_char
+	if folder == "faces":
+		var fk_face := XTianqiFukong.face_path(name)  # T934 芙空／咩咩子专属头像（仅启封用这两个名字）
+		if fk_face != "":
+			return fk_face
+	if folder == "sv_actors":
+		var fk_sv := XTianqiFukong.battler_path(name)  # T934 芙空／咩咩子专属战斗图（进阶／修炼／开局／过场等按 battlerName 取图）
+		if fk_sv != "":
+			return fk_sv
 	var guyu_art := XGuyu.art_path(folder, name)
 	if guyu_art != "":
 		return guyu_art
