@@ -514,9 +514,9 @@ func _levels() -> void:
 	_wear(su, [[_entry(172, 10229)]])
 	_check("sukuna_source", su.skillMasteryLevel(10229) == 6 and su.skillMasteryLevel(10238) == 6, [su.skillMasteryLevel(10229), su.skillMasteryLevel(10238)])
 	var ma := s.actor(26)
+	XTianqiSkillLevel.START = false  # 起步等级在 xiyou_tianqi_skill_uses 里测；要在学招之前关，不然学会就先给起步等级
 	for id in [377, 378, 379, 5142]:
 		ma.learn_skill(id)
-	XTianqiSkillLevel.START = false  # 起步等级在 xiyou_tianqi_skill_uses 里测
 	XTianqiSkillLevel.ENABLED = true
 	ma.mastery_levels[377] = 4
 	ma.mastery_levels[378] = 5

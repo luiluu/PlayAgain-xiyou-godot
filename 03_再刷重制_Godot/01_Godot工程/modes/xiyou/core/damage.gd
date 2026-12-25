@@ -524,7 +524,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		return {"value": XPower.js_round(raw), "critical": false, "breakdown": {"base": raw}, "moduleTrace": report.trace}
 	# installDamageElementRuntime：initial＝raw＋flatSkill，技能再乘熟练度 masteryDamage（mastered）；masteryRate 也乘进元素固定增伤
 	var mastery_base := raw + float(frame.flatSkill)
-	var mastered := XSkillMastery.damage(item, a, mastery_base) * XTianqiSkillPeak.effect_mult(item, a, options)  # T884：13 级新效果乘在等级这一层（默认关）
+	var mastered := XSkillMastery.damage(item, a, mastery_base) * XTianqiSkillPeak.effect_mult(item, a, options)  # T884：13 级新效果乘在等级这一层
 	var mastery_rate := mastered / mastery_base if mastery_base != 0.0 else 1.0
 	var basis := maxf(0.0, mastered * float(frame.skillMultiplier))
 	var weights := [0.0, 1.0] if mode == "magical" else [1.0, 0.0]
@@ -828,7 +828,7 @@ static func apply_fixed_mitigation(amount: float, res: Dictionary) -> float:
 static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictionary, vars: Array, frame: Dictionary) -> Dictionary:
 	var base := float(options.rawValue) if options.has("rawValue") else eval_formula(item, a, b, vars)
 	if base < 0.0:
-		base -= b.mhp * XTianqiSkillPeak.revive_add(a, item)  # T884：复活招 11～13 级（默认关）
+		base -= b.mhp * XTianqiSkillPeak.revive_add(a, item)  # T884：复活招 11～13 级
 	var es := original_elements(item, a)  # v0.62：治疗只转换 HP 伤害，不看转换后的属性增伤
 	var mult := 1.0
 	if not es.is_empty():
@@ -851,7 +851,7 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 		for bonus in a.passive_values("passiveHEUP"):
 			value *= 1.0 + float(bonus) * 0.01
 	if value < 0.0 and a is XActor:
-		value *= XTianqiSkillPeak.heal_mult(a, item)  # T884：治疗招 11～13 级（默认关恒 1）
+		value *= XTianqiSkillPeak.heal_mult(a, item)  # T884：治疗招 11～13 级（没到级恒 1）
 		value *= XTianqiRunewords.heal_mult(a, item)  # T675（2K）：符文之语治疗量数段单独乘（西游档／开关关恒 1）
 		value *= XTianqiBrandRealm.heal_out_mult(a, item)  # T681（3C 道法回春＋境支回澜）：施法者给出治疗加成（西游档／关开关恒 1）
 	if options.get("variance", true) and not options.get("preview", false):

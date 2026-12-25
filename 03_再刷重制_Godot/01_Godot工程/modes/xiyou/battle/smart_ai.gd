@@ -40,10 +40,9 @@ static var o_tianqi_smart_ai := true
 ## （XBattleEval.hit_value）：元素牌组弱点／耐性／免疫／高阶、伤害加成总账五池与九线封顶、统一防御率、天启档位、烙印破防 ×1.3、
 ## 弱者词条、七印器印、防御减半一次对齐；暴击按真实暴击倍率求期望。公式本身的值仍由下面 _parts 的受控估算给（角色档案的 raw）。
 ## true＝走统一预览；false＝退回卡 1（T281）的手抄乘区。西游档永远不进。
-## 默认关（协调 11-20，T282 核查 r1）：4v5 一次选招预览约 180ms／最慢 350ms（卡 1 约 80ms），主线程同步卡顿；
-## 等 XDamage.calculate 提速到 4v5 预览均值 ≤80ms、最慢 ≤150ms（本机 M1 Pro，专项 xiyou_tianqi_smart_ai_eval 的 PERF 行）再翻开。
+## 默认开（T900；原来 11-20 因为一次选招 180ms 关着）。耗时看专项 xiyou_tianqi_smart_ai_eval 的 PERF 行；回退设 false。
 ## 底座 XBattleEval 不看这个开关，敌方 AI（T277）照样用统一预览
-static var o_tianqi_preview_damage := false
+static var o_tianqi_preview_damage := true
 ## 纯公共事件入口、本身没有伤害的技能：天启篇放行并按下面的最小估分（命运之手 6861 → 六选一的 6862～6867）
 const TQ_ENTRY_SKILLS := {6861: [6862, 6863, 6864, 6865, 6866, 6867], 7481: [7471], 7482: [7471]}
 ## 公共事件（含 117 调用的子事件）里出现这些指令自动战斗会卡住、扣钱或离开战斗，不放行：
@@ -1324,6 +1323,9 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		candidates = [] if cannon_only else candidates.filter(func(c): return not CANNON_POWER.has(int(c.rec.id)))
 		for cs in cannons:
 			candidates.append({"rec": cs, "item": false, "eval": valued(cs, false), "dir": directed(cs, false)})
+	var hold := XTianqiWeakB5A.ai_hold(logic, actor)  # T900：陈手里两份凝神、升龙霸放得出来时，醉拳先不放（会把两份一起用掉）
+	if hold > 0 and candidates.any(func(c): return not c.item and int(c.rec.id) == XTianqiWeakB5A.dragon()):
+		candidates = candidates.filter(func(c): return c.item or int(c.rec.id) != hold)
 	var urgent := friends.any(func(t): return t.is_dead() or (t.hp + shield_points(t)) / maxf(1.0, t.mhp) < 0.25)
 	context = {"friends": friends, "foes": foes, "urgent": urgent, "longFight": false, "damageScale": 0.0}
 	var scale := 0.0

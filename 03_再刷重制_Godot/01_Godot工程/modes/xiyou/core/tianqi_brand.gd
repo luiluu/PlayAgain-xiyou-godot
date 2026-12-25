@@ -839,8 +839,8 @@ static func blacked_out(logic, b) -> bool:
 ## 留底：这一场第一次强制换人之前的出战栏 5 格，挂在这场战斗的 fight 上（c.swap.snap），不进存档；BattleLogic.tianqi_restore
 ## 在胜利结算开头、收口开头还原出战栏＋在场名单。_holds 另记「这份存档有一场没收口的战斗带着留底」：出战栏超强者清理停手
 ## （XItemMarks.enforce_party）、开新一场先清扫（sweep）、回放导出写留底（patch_save）都只认它。
-## 开关默认关：关着第六种一律断片（同 T086 前）。打开之前画面演出 T086-c 必须先合（设计稿第十节）。
-static var REAL_SWAP := false
+## 开关默认开（T900，Kyo 11-16 定真换人 D144、12-22「直接一次性全改了」）；回退设 false，第六种一律断片（同 T086 前）。
+static var REAL_SWAP := true
 ## 测试／量数钩子（设计稿第八节「触发用测试钩子点名，不靠掷」）：{actor_id: [回合, 花样键]}，那一回合开头直接开这次发作（不掷几率、不取随机数、不看保护）。游戏里恒空
 static var TEST_FIT := {}
 ## 玩家可见文字（小A 定稿，T182 核查报告第二节）：%s 是角色名。轮到他时能换、收尾之后换不了了（这次行动里助力位倒下等）

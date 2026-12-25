@@ -2434,7 +2434,7 @@ func _list_entry(a: XActor, e: Dictionary, items: bool) -> Dictionary:
 	if items:
 		return item_list_row(logic.state, e, logic.can_use(a, e))
 	var row := {"text": str(e.name), "icon": int(e.get("iconIndex", 0)), "enabled": logic.can_use(a, e), "costs": []}
-	var pre := XTianqiSkillText.prefix(a, int(e.id), str(e.name))   # T886：13 级的技能名前加「极限·」（默认关）
+	var pre := XTianqiSkillText.prefix(a, int(e.id), str(e.name))   # T886：13 级的技能名前加「极限·」
 	if pre != "":
 		if XSkinBattle.on():
 			row.prefix = pre

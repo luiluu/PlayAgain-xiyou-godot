@@ -36,8 +36,8 @@ static var WHOLE_SET := true
 ## T874：从普攻变出来的招仍算普攻——最后的牌的黄牌、蓝牌，霸王丸一系打出的霸王连斩、红丸；吃得到连击 +1、热手，不再算技能。false＝变招后不算普攻
 static var FORMS := true
 ## T881（卡 P2）：普攻等级。普攻 0～10 级从 100% 匀速涨到本人系数，11～13 级再乘 108／115／123%；物攻、魔攻取高，魔攻高的 1 号普攻改成法术招、带本人主系别；
-## 换普攻的秘籍、装备和本人系数取低；13 级守势；MASTERY_CLAMP 的临时封顶不再管。默认关，还要 XTianqiSkillLevel 的总开关开着（等级上限、归并在那边）；关着逐点不变
-static var LEVEL := false
+## 换普攻的秘籍、装备和本人系数取低；13 级守势；MASTERY_CLAMP 的临时封顶不再管。默认开（T900），还要 XTianqiSkillLevel 的总开关开着（等级上限、归并在那边）；关着逐点不变
+static var LEVEL := true
 
 ## T874：打队友、打自己的替换普攻（attack_line.one_share）一次只给一份，自带、词条、红印、双针给的攻击次数都不加。false＝只有连击和指虎不加
 static var ONE_SHARE := true
