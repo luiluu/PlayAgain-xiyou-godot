@@ -205,7 +205,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _drag.active():
 				var tap := _drag.release()
 				XKeyMap.handled(self)
-				if tap and _press_event != null:
+				if tap and _press_event != null and _hit(mb.position) == _hit(_press_event.position):
 					super._unhandled_input(_press_event)
 				_press_event = null
 				return
