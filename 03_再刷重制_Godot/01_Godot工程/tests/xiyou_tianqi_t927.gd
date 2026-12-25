@@ -1,6 +1,7 @@
 extends "res://tests/xiyou_tianqi_t912.gd"
 ## T927：奈叶魔法高于 50% 领域 +10%（和星煌任一满足，只有一份）；魔力强化 5702（凤霞 ×1.2、穹极给其他在场队友各清 1 个减益）；
 ## 瑞普全自动战斗 5498（自动放招、双攻 −10%、机器故障六维 −5% 1 回合）；半步圣人 5777 和奈叶四条旧说明的卡面。西游档照原版。
+## 烙印「不合群」（T902）：超线队友在魔法过半时也只有开战那 +5%，穹极也不清他；奈叶自己超线照受照清。
 
 const LOW := 0.4
 const FULL := 1.0
@@ -8,7 +9,7 @@ const FULL := 1.0
 
 func _run() -> void:
 	XMessageBox.auto = true
-	for f in [_mp_domain, _mp_star, _mp_fallen, _mp_swap, _mp_end, _power_phoenix, _power_clear, _rip_auto, _rip_fault, _saint, _cards927, _xiyou927]:
+	for f in [_mp_domain, _mp_star, _mp_fallen, _mp_swap, _mp_end, _power_phoenix, _power_clear, _brand_domain, _brand_cross, _brand_clear, _rip_auto, _rip_fault, _saint, _cards927, _xiyou927]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -188,6 +189,96 @@ func _power_clear() -> void:
 		down.remove_state(24)
 		down.remove_state(1)
 		a.forget_skill(5702)
+
+
+## 烙印过 55% 就不合群
+func _brand(a: XActor, over: bool) -> void:
+	XZhenqi.data(a)
+	a.zhenqi["brand"] = 5501 if over else 0
+	a.zhenqi["brand_realm"] = 4 if over else 0
+	a.zhenqi["brand_carved"] = 1 if over else 0
+
+
+## 第一个队友超线（over_self＝奈叶也超线），其余不超线
+func _open_brand(over_self := false) -> Dictionary:
+	var p := _open([5699])
+	var lg: XBattleLogic = p[2]
+	var mates: Array = lg.actors.filter(func(m): return m != p[1])
+	_brand(p[1], over_self)
+	for m in mates:
+		_brand(m, m == mates[0])
+	_check("brand.setup", mates.size() >= 2 and XTianqiBrand.has_cost(mates[0], "no_group", p[0]) and not XTianqiBrand.has_cost(mates[1], "no_group", p[0]) and XTianqiBrand.has_cost(p[1], "no_group", p[0]) == over_self, mates.size())
+	return {"a": p[1], "lg": lg, "over": mates[0], "rest": mates.slice(1)}
+
+
+func _close_brand(o: Dictionary) -> void:
+	for m in o.lg.actors:
+		_brand(m, false)
+
+
+func _brand_domain() -> void:
+	for over_self in [false, true]:
+		var o := _open_brand(over_self)
+		var a: XActor = o.a
+		var lg: XBattleLogic = o.lg
+		var over: XActor = o.over
+		var tag := "brand_mp.self_over" if over_self else "brand_mp"
+		lg.start_turn()
+		_check(tag + ".low", _all(lg, 10818), _doms(lg))
+		var six := _six(over)
+		for i in 2:
+			_turn(lg, a, FULL)
+			_check(tag + ".high_%d" % i, _domain_of(over) == [10818] and _six(over) == six and _domain_of(a) == [10882] and o.rest.all(func(m): return _domain_of(m) == [10882]), [_doms(lg), six, _six(over)])
+			_turn(lg, a, LOW)
+			_check(tag + ".low_%d" % i, _all(lg, 10818) and _six(over) == six, _doms(lg))
+		# 满魔法放穹极、放星煌都会重判，也升不上去
+		a.mp = a.mmp
+		_cast(lg, a, 5691)
+		_check(tag + ".qiongji", _domain_of(over) == [10818] and _domain_of(a) == [10882], _doms(lg))
+		_turn(lg, a, FULL)
+		_cast(lg, a, 5694)
+		_check(tag + ".star", _domain_of(over) == [10818] and _domain_of(a) == [10882], _doms(lg))
+		# 身上没有领域的超线队友，满魔法也补不到
+		over.remove_state(10818)
+		_turn(lg, a, FULL)
+		_check(tag + ".missing", _domain_of(over).is_empty(), _doms(lg))
+		_close_brand(o)
+
+
+## 升到 +10% 之后才超线：魔法一直过半，下回合开始也退回 +5%；烙印退到线下，下回合开始再升
+func _brand_cross() -> void:
+	var o := _open_brand()
+	var a: XActor = o.a
+	var lg: XBattleLogic = o.lg
+	var m: XActor = o.rest[0]
+	_turn(lg, a, FULL)
+	_check("brand_cross.before", _domain_of(m) == [10882], _doms(lg))
+	_brand(m, true)
+	_turn(lg, a, FULL)
+	_check("brand_cross.over", _domain_of(m) == [10818] and _domain_of(a) == [10882], _doms(lg))
+	_brand(m, false)
+	_turn(lg, a, FULL)
+	_check("brand_cross.back", _domain_of(m) == [10882], _doms(lg))
+	_close_brand(o)
+
+
+func _brand_clear() -> void:
+	for over_self in [false, true]:
+		var o := _open_brand(over_self)
+		var a: XActor = o.a
+		var lg: XBattleLogic = o.lg
+		a.learn_skill(5702)
+		for m in lg.actors:
+			for id in [24, 959, 962]:
+				m.add_state(id)
+		var tag := "brand_clear.self_over" if over_self else "brand_clear"
+		_check(tag + ".setup", lg.actors.all(func(m): return _debuffs(m).size() == 3), lg.actors.map(_debuffs))
+		_cast(lg, a, 5691)
+		_check(tag + ".over_kept", _debuffs(o.over).size() == 3, _debuffs(o.over))
+		_check(tag + ".rest", o.rest.all(func(m): return _debuffs(m).size() == 2), o.rest.map(_debuffs))
+		_check(tag + ".self", _debuffs(a).is_empty(), a.state_ids)
+		a.forget_skill(5702)
+		_close_brand(o)
 
 
 func _rip(learn: Array, sid: int) -> Dictionary:

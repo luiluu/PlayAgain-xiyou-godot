@@ -370,7 +370,7 @@ static func stance(logic, u, skill: Dictionary) -> void:
 				if XTianqiSuits.cleanse_one_debuff(logic, u) <= 0:
 					break
 			if u.skill_ids.has(POWER):
-				for m in logic.actors:  # 每人只试一次：移不掉的、常驻的由 cleanse_one_debuff 跳过
+				for m in XTianqiBrand.filter_team(logic, u, logic.actors):  # 不合群（T902）：超线队友不清。每人只试一次：移不掉的、常驻的由 cleanse_one_debuff 跳过
 					if m != u and m.is_alive():
 						XTianqiSuits.cleanse_one_debuff(logic, m)
 		_:
@@ -380,20 +380,25 @@ static func stance(logic, u, skill: Dictionary) -> void:
 
 ## 按奈叶现在开没开星煌、当前魔法过没过一半，把在场的人的魔法领域换成对应的一条；没学魔法领域的不给。
 ## 领域带 <Permanent>，倒下也留着，所以倒下的人身上有领域的一样要换，不然复活后带着旧的一条；倒下又没有领域的不补。
-## give＝false：只换已有的，不给没有的人补（换人用）
+## 不合群（T902）：超线队友升不到 +10%（星煌、魔法过半都一样）、穹极也补不到，只留身上原有的那份 +5%（10818）；
+## 升到 10882 之后才超线的，下一次重判（每回合开始、放姿态、换人）撤掉 10882 并退回 10818。
+## give＝false：只换已有的，不给没有的人补（换人、回合开始用）
 static func domain_sync(logic, u: XActor, give := true) -> void:
 	var want := 0
 	if u.skill_ids.has(5682):
 		want = DOMAIN_STAR if domain_high(u) else DOMAIN_TQ
+	var allow := XTianqiBrand.filter_team(logic, u, logic.actors)
 	for m in logic.actors:
+		var ok := allow.has(m)
+		var mine := DOMAIN_TQ if want == DOMAIN_STAR and not ok else want
 		var had := false
 		for id in [DOMAIN_TQ, DOMAIN_STAR]:
 			if m.state_ids.has(id):
 				had = true
-				if id != want:
+				if id != mine:
 					m.remove_state(id)
-		if want > 0 and not m.state_ids.has(want) and (had or give and m.is_alive()):
-			m.add_state(want)
+		if mine > 0 and not m.state_ids.has(mine) and (had or give and ok and m.is_alive()):
+			m.add_state(mine)
 
 
 ## 战斗中换人之后：换上来的人可能带着离场前的旧领域；奈叶自己换上来时，开战标签会再给全队挂一次普通领域，和星煌那条叠在一起

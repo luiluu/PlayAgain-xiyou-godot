@@ -130,7 +130,8 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 
 func _set_ai(v: String) -> void:
 	XBattleEval.TQ_BIG_FIRST = v != "off"
-	if v in ["off", "base", "solo", "rest"]:
+	XBattleEval.TQ_DEBUFF_READY = 1.0 if v == "t878" else 0.5  # T902：t878＝改这条之前
+	if v in ["off", "base", "t878", "solo", "rest"]:
 		return
 	var p := Array(v.split("/")).map(func(x): return float(x))
 	XBattleEval.TQ_BUFF_TEAM = p[0]

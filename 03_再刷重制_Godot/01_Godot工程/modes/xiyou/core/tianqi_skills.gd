@@ -2484,12 +2484,12 @@ static func _charge(logic, u, f: Dictionary) -> void:
 
 
 ## 技能行 ally_state {need, state}：学了 need 时，放完再给生命比例最低的一个队友挂这个状态（诸葛逆天改命：七星续命给队友）
-static func _ally_state(u, skill: Dictionary) -> void:
+static func _ally_state(logic, u, skill: Dictionary) -> void:
 	var r: Dictionary = spec(int(skill.get("id", 0))).get("ally_state", {})
 	if r.is_empty() or not (u is XActor) or not owns(u, r.need) or XState.current == null:
 		return
 	var best = null
-	for x in XState.current.battle_members():
+	for x in XTianqiBrand.filter_team(logic, u, XState.current.battle_members()):  # T902 不合群：自动挑人，过线的跳过往下挑
 		if x != u and x is XActor and x.is_alive() and not x.is_state_affected(int(r.state)) and (best == null or float(x.hp) / maxf(1.0, float(x.mhp)) < float(best.hp) / maxf(1.0, float(best.mhp))):
 			best = x
 	if best != null:
@@ -2734,7 +2734,7 @@ static func end_action(logic, u, skill) -> Array:
 		_consume(logic, u, f)
 		_end_self(u, f)
 		_charge(logic, u, f)
-		_ally_state(u, f.skill)
+		_ally_state(logic, u, f.skill)
 		_foe_drain(logic, u, f.skill)
 		if bool(spec(int(f.skill.get("id", 0))).get("free_action", false)) and u.is_alive():
 			# 回合预算（伤害加成总账期三）：不造成伤害的不占预算（记 free），造成伤害的占（"card.free_action"）
@@ -2796,7 +2796,7 @@ static func end_action(logic, u, skill) -> Array:
 		2:
 			targets = logic.alive(logic.enemies)
 		8:
-			targets = logic.alive(logic.actors)
+			targets = XTianqiBrand.filter_team(logic, u, logic.alive(logic.actors))  # T902 不合群：追加的全体治疗同一道
 	if FOLLOW_FULL and int(cast.get("scope", 1)) in [3, 4, 5, 6]:
 		targets = logic.targets_for(u, cast, alive[0] if not alive.is_empty() else null)  # 随机几段（霸者连环斩、一石三鸟）照正常行动随机挑敌人
 	if FOLLOW_FOE and int(cast.get("scope", 1)) == 1 and int(f.skill.get("scope", 1)) in [7, 8, 9, 10, 11]:

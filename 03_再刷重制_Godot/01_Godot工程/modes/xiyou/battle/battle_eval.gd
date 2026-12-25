@@ -28,8 +28,10 @@ static var TQ_BUFF_CAP := 6500.0  # 一招的增益分合计上限
 static var TQ_BUFF_READY := 0.5  # 有大招／爆发能放时增益分再乘
 static var TQ_TP_RATE := [0.05, 0.08]  # TP 代价系数：占上限、占现有（原 0.25、0.35）
 static var TQ_DEBUFF_HIT := 2500.0  # 伤害招附带的减益（不含控制）每个状态（原 4200：低伤带减益的招压过五倍伤害的招，艾坤 31 层一直投球不灌篮）；单独的减益招、控制不动
+static var TQ_DEBUFF_READY := 0.5  # T902：手里有大招／爆发能放时，估伤又明显低的小招附带的减益（控制不算）再乘；和增益打折同一个道理。只剩一个敌人时小招顺带的减益常把大招压下去。1＝回退
 static var TQ_WEAK_HIT := 0.002  # 最强一击不到敌人总血这个比例的算纯辅助（伤害效用按自己最强一击归一，两千点的普攻也有五千多分）
 static var TQ_WEAK_BUFF := 1.7  # 纯辅助的增益分再乘；0 分的（身上已有同一增益）照旧 0，只补缺的
+static var TQ_DEBUFF_WEAK := 0.75  # T902：小招估伤低于本回合最强一击这个比例才打折；伤害差不多的小招留着减益分，省下的能量不亏
 const TQ_ATTACK_BASE := 5500.0  # 长战里对单个首领最好一招的攻击分大约这么多
 const TQ_BIG_TP := 50.0  # 耗 TP 到这个数的伤害招算大招／爆发
 const TQ_BUFF_URGENT := 0.4  # 血＋盾低于这个比例算残血
@@ -305,6 +307,21 @@ static func hit_share(best_hit: float, foes: Array) -> float:
 	return best_hit / maxf(1.0, hp)
 
 
+## 辅助（base_line.json 的职责）：减益是他的本职。坦克不算——椎名立希就是坦克，照样要会放大招
+func support_role() -> bool:
+	return user is XActor and str(XTianqiBase.line_data().get("actors", {}).get(str(int(user.actor_id)), {}).get("role", "")) == "辅助"
+
+
+## T902：控制不只看行动限制，封技能类型（42）、封单个技能（44）的状态也是
+static func control_state(st: Dictionary) -> bool:
+	return int(st.get("restriction", 0)) > 0 or st.get("traits", []).any(func(x): return int(x.code) in [42, 44])
+
+
+## T902：这一招附带减益的分乘几。damage、best 都是打到全体敌人身上的总伤。单独的减益招、控制、大招自己、估伤接近本回合最强一击的不打折，辅助不打折
+func debuff_ready_rate(rec: Dictionary, tp: float, damage: float, best: float) -> float:
+	return TQ_DEBUFF_READY if damage < best * TQ_DEBUFF_WEAK and tp < TQ_BIG_TP and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() and not support_role() else 1.0
+
+
 ## 增益分封顶、放大、有大招能放时打折以后，和原来合计差多少（加回总分用；buffs＝这招各目标增益分合计）
 func buff_adjust(buffs: float, big_ready: bool, scale := 1.0) -> float:
 	return minf(buffs, TQ_BUFF_CAP) * scale * (TQ_BUFF_READY if big_ready else 1.0) - buffs
@@ -361,11 +378,12 @@ var buff_points := 0.0  # 上一次 benefit 里属于「给友方加增益」的
 
 
 ## 增减益与状态收益（长战才计满）；opp／fri：这招对敌／对友（异化投影时由调用方按投影给）
-func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: bool) -> float:
+func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: bool, debuff_rate := 1.0) -> float:
 	var score := 0.0
 	buff_points = 0.0
 	var tune := fri and big_first() and t.hp + shield_points(t, true) >= t.mhp * TQ_BUFF_URGENT
 	var debuff_value := TQ_DEBUFF_HIT if opp and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() else 4200.0
+	debuff_value *= debuff_rate
 	var state_value := 5000.0 if not tune else TQ_BUFF_TEAM if for_all(rec) else TQ_BUFF_SOLO
 	for e in rec.get("effects", []):
 		var code := int(e.code)
@@ -380,6 +398,8 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 				probability *= XTianqiElementEffects.old_state_through(logic, user, t, rec, id)  # 启封（T891）：写明几率的旧状态看该系抗性，估值跟实战同一口径
 			var control := int(st.get("restriction", 0)) > 0
 			var value := (11000.0 if control else debuff_value) if opp else state_value
+			if opp and not control and debuff_rate != 1.0 and control_state(st):
+				value /= debuff_rate  # T902：封技、封魔不跟着打折
 			score += value * probability * (1.0 if long_fight else 0.18)
 			if tune:
 				buff_points += value * probability * (1.0 if long_fight else 0.18)
@@ -395,7 +415,7 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 			if tune:
 				buff_points += 2200.0 * weight * (2 - buff) * (1.0 if long_fight else 0.1)
 		if code == 32 and opp and buff > -2:
-			score += 3000.0 * weight * (2 + buff) * (1.0 if long_fight else 0.2)
+			score += 3000.0 * weight * (2 + buff) * (1.0 if long_fight else 0.2) * debuff_rate
 		if code == 33 and opp and buff > 0:
 			score += 6500.0
 		if code == 34 and fri and buff < 0:

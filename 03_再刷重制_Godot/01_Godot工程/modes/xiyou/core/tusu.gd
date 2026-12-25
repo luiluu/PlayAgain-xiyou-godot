@@ -834,7 +834,7 @@ static func round_support(logic, owner, key: String, free: bool) -> bool:
 			var e = danger_enemy(logic)
 			return e != null and support(logic, owner, "zhenhun", [e], null, free)
 		"jintang":
-			return support(logic, owner, "jintang", logic.actors.filter(func(x): return x.is_alive() and not (XBinding.untargetable(x) and x != h)), null, free)
+			return support(logic, owner, "jintang", XTianqiBrand.filter_team(logic, owner, logic.actors).filter(func(x): return x.is_alive() and not (XBinding.untargetable(x) and x != h)), null, free)
 		"heming":
 			return not h.state_ids.has(state_id("heming")) and support(logic, owner, "heming", [h], null, free)
 		"suoding":
