@@ -946,6 +946,8 @@ func _check_round4(s: XState) -> void:
 		for t in ["首段挂「戮仙印记」", "首段施加「戮仙印记」", "首段挂上「戮仙印记」"]:
 			if not XTianqiStateTip.find_spans(t, hints).any(func(x): return str(x.name) == "戮仙印记"):
 				gua.append([sid, t])
+	if XTianqiStateTip.find_spans("首段挂「戮仙印记」", []).is_empty():  # 不是本招数据里写明的状态，靠「挂」字领着认
+		gua.append("没有线索时")
 	var mark := str(XTianqiStateTip.popup_data(1067).get("effect", ""))
 	_check("r4_mark_name_clickable", gua.is_empty() and mark == "受到「金蛟剪·断魂」「双蛟逐月」的伤害 ×4", [gua, mark])
 	var kv := func(sid: int) -> Array:

@@ -90,6 +90,39 @@ func _skill(tag: String, s: XState, actor_id: int, skill_id: int, filter_cat := 
 	await _frames(3)
 
 
+## 装备页按 Y 展开详情，点开第一个状态名
+func _gear_state(tag: String) -> void:
+	var sp := T.state(30, [2])
+	sp.actor_max_level = 80
+	var a := sp.actor(2)
+	a.change_level_mv(80)
+	var page := XEquipScene.new()
+	add_child(page)
+	await _frames(4)
+	for id in [1377, 1515, 1127, 1124, 1141, 1129, 1400, 1406, 1540, 1559, 1204, 1183, 1182]:  # 详情里带状态名的武器，挑一把穿得上的
+		var rec := XGear.template("weapon", id)
+		var at := page.slot_view().find_custom(func(x): return XEquipment.fits(a, int(x), rec))
+		if at >= 0:
+			sp.gear.append(rec)
+			page._slot = int(page.slot_view()[at])
+			XEquipment.change(sp, a, page._slot, rec)
+			break
+	page._refresh()
+	await _frames(3)
+	page.skin.toggle_detail()
+	await _frames(6)
+	var d: XSkinGearDetail = page.skin.detail
+	var hits := d.state_hits()
+	if not hits.is_empty():
+		d._state_card_host.focus_state(0)
+		d._state_card_host.open_state_popup(int(hits[0].state_id), hits[0].rect, false, str(hits[0].turns_override))
+	else:
+		print("NO STATE ", tag)
+	await _shot(tag)
+	page.queue_free()
+	await _frames(3)
+
+
 func _set_lv(a: XActor, id: int, lv: int) -> void:
 	if not a.skill_ids.has(id):
 		a.skill_ids.append(id)
@@ -179,6 +212,7 @@ func _run() -> void:
 					[1, 4550, "5heal_4550"], [1, 7164, "5heal_7164"],
 					[2, 313, "6revive_313"], [85, 7303, "6revive_7303"],
 					[177, 10336, "7support_10336"], [85, 7306, "7support_7306"],
+					[2, 222, "3xuanji_222"], [2, 5737, "4tianji_5737"], [2, 7481, "4tianji_7481"],
 				]
 			for pr in pairs:
 				var aid := int(pr[0])
@@ -195,6 +229,8 @@ func _run() -> void:
 					ac.learn_skill(10276)
 				XSkillMastery._write(ac, sid, 0, 0.0)
 				await _skill(("%s_%s" if rework_shots else "%s_p_%s") % [v[0], tag_s], sp, aid, sid)
+			if rework_shots:
+				await _gear_state("%s_8gear_state" % v[0])
 		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 		get_tree().quit.call_deferred(0)
 		return

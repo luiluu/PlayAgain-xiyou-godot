@@ -616,7 +616,7 @@ static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
 		var cut := RegEx.create_from_string("每段(?:按)?\\s*([\\d.]+)%(?:算)?(?!\\s*概率)").search(str(row))
 		if cut != null:
 			out.v *= cut.get_string(1).to_float() / 100.0
-		var more := RegEx.create_from_string("每段伤害额外附带其([\\d.]+)%").search(str(row))  # 小明 取死之道
+		var more := RegEx.create_from_string("每段命中追加该段伤害的\\s*([\\d.]+)%").search(str(row))  # 小明 取死之道
 		if more != null:
 			out.v *= 1.0 + more.get_string(1).to_float() / 100.0
 	return out

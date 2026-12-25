@@ -180,7 +180,7 @@ func _pad(btn: JoyButton) -> void:
 ## 找一件 a 穿得上、展开详情里至少有两个状态名的装备：[栏位, 装备]
 func _state_gear(a: XActor, slots: Array) -> Array:
 	for kind in ["weapon", "armor"]:
-		for id in (range(1100, 1700) if kind == "weapon" else range(4300, 4400)):
+		for id in range(900, 4400):
 			var rec := XGear.template(kind, id)
 			if rec.is_empty() or str(rec.get("name", "")) == "":
 				continue
@@ -205,6 +205,7 @@ func _gear_case(s: XState) -> void:
 	await _frames(4)
 	var got := _state_gear(a, page.slot_view())
 	_check("gear_found", not got.is_empty(), page.slot_view())
+	print("GEAR ", got[1].get("id") if not got.is_empty() else null, " ", Time.get_ticks_msec())
 	if got.is_empty():
 		page.queue_free()
 		return
