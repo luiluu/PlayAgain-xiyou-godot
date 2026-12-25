@@ -36,7 +36,7 @@
 ## 检查结果
 
 - 新专项 `xiyou_tianqi_gear_card` 47/47；反向验证 10 处全部抓到（清单 `04_验证/反向验证清单/xiyou_tianqi_gear_card.json` 9 处、`xiyou_help_card_sections.json` 1 处）。
-- 直接相关的旧专项 19 场全过：tianqi_jinran_ui 205/205、xiyou_alien_workshop 45/45、xiyou_crafting 49/49、xiyou_gear_detail 56/56、xiyou_help_card 1075/1075、xiyou_help_card_sections 36/36、xiyou_star_warehouse 99/99、xiyou_t828_equip_list_width 33/33、xiyou_tianqi_affix_text 39/39、xiyou_tianqi_qiyin_altar 172/172、xiyou_tianqi_qiyin_equip 105/105、xiyou_tianqi_reforge 16/16、xiyou_tianqi_stat_text 620/620、xiyou_tianqi_weapon_absorb 81/81、xiyou_ui_skin_1c 84/84、xiyou_ui_skin_3a 90/90、xiyou_ui_skin_card_n 95/95、xiyou_ui_skin_shop 124/124、xiyou_warehouse 32/32。
+- 直接相关的旧专项 20 场全过：tianqi_jinran_ui 205/205、xiyou_alien_workshop 45/45、xiyou_crafting 49/49、xiyou_gear_detail 56/56、xiyou_help_card 1075/1075、xiyou_help_card_sections 36/36、xiyou_merchant29 141/141、xiyou_star_warehouse 99/99、xiyou_t828_equip_list_width 33/33、xiyou_tianqi_affix_text 39/39、xiyou_tianqi_qiyin_altar 172/172、xiyou_tianqi_qiyin_equip 105/105、xiyou_tianqi_reforge 16/16、xiyou_tianqi_stat_text 620/620、xiyou_tianqi_weapon_absorb 81/81、xiyou_ui_skin_1c 84/84、xiyou_ui_skin_3a 90/90、xiyou_ui_skin_card_n 95/95、xiyou_ui_skin_shop 124/124、xiyou_warehouse 32/32。
 - 西游档对照：同一脚本在改前（e1e04cb1b）和改后各导出一遍，武器和防具的卡面、说明、列表行、抽样技能说明，加 300 件同种子随机装备，共 5262 行逐字一致。对照之后只再改过启封专用的 `XTianqiGearCard.parse` 和启封词条说明两处字，西游档走不到，没有重导。
 - 逐件核数 `装备卡核数.py`：全库 3429 件、能力 6373 项、普攻 17 条、套装 459 件，全部对上。原版说明写了、启封不给的 547 句不上卡，脚本能逐句列出。
 - 语法检查、天启篇数据校验、发行空壳 check 通过。发行空壳补了 7 条登记：不补的话，发行包里西游档的属性名会变空。
