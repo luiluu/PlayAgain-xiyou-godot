@@ -1839,7 +1839,8 @@ static func tier_of(actor_or_id, force := false) -> String:
 	if id == XGojo.ACTOR and XGojo.locked(id):
 		return ""  # 五条悟没解锁最强之名
 	if XTianqiFukong.owns_actor(id):
-		return "" if XTianqiPlaceholders.hidden(id) else XTier.SUPER  # T647：芙空／咩咩子仅在天启篇且开放时算超强者
+		# T647：芙空／咩咩子仅在天启篇且开放时算超强者；force（开新局、自选弹窗、读档途中）只看开放了没有（T937）
+		return XTier.SUPER if (XTianqiPlaceholders.unlocked(id) if force else not XTianqiPlaceholders.hidden(id)) else ""
 	if id == XTianqiReid.ACTOR:
 		return "" if XTianqiReid.locked(id) else XTier.SUPER  # T915：轮回者·里德只看开放了没有（开新局时当前存档还不是天启篇）
 	if XTier.tier_of(id) == "" and id != XGojo.ACTOR:  # XTier 在原版档不算五条悟，天启篇名单照表
@@ -1863,7 +1864,7 @@ static func ids(tier: String, force := false) -> Array:
 				out.append(int(id))
 	if XGojo.ENABLED and not out.has(XGojo.ACTOR) and tier_of(XGojo.ACTOR, true) == tier:
 		out.append(XGojo.ACTOR)  # 五条悟：XTier 在当前不是天启篇存档时不列他（开新局抽阵容时）
-	if tier == XTier.SUPER and not XTianqiReid.locked(XTianqiReid.ACTOR):
+	if tier == XTier.SUPER and not XTianqiReid.pool_locked():
 		out.append(XTianqiReid.ACTOR)  # T915：开放了才进超强者名单
 	out.sort()
 	return out

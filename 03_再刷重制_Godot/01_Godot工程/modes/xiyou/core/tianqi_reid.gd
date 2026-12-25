@@ -83,8 +83,13 @@ static func locked(id: int) -> bool:
 	return id == ACTOR and not (ENABLED and XTianqiPlaceholders.unlocked(ACTOR))
 
 
+## 进不进随机阵容、通关抽角色、超强者名单：只认正式开放，本机自选（T937）放开的不进
+static func pool_locked() -> bool:
+	return not (ENABLED and XTianqiPlaceholders.formally_unlocked(ACTOR))
+
+
 static func touches_actor(id: int) -> bool:
-	return id == ACTOR and on()
+	return ENABLED and id == ACTOR and XTextFix.tq_on()  # 读档途中认目标档（同 XTianqiFukong.touches_actor，T937）
 
 
 static func actor_rec(base: Dictionary) -> Dictionary:
@@ -104,7 +109,7 @@ static func actor_rec(base: Dictionary) -> Dictionary:
 
 
 static func has_class(id: int) -> bool:
-	return id == CLASS and on()
+	return ENABLED and id == CLASS and XTextFix.tq_on()
 
 
 ## 职业：11 号的职业去掉自带习得，招走 skill_rework.json 的 learn
@@ -131,7 +136,8 @@ static func novice_traits(a) -> Array:
 
 
 static func has_armor(id: int) -> bool:
-	return id == ARMOR and on() and not locked(ACTOR)
+	# 本机自选闸门关着读选过他的档：人丢了，脱在背包、仓库里的木剑还在，记录照给（T937）
+	return id == ARMOR and on() and (not locked(ACTOR) or XTianqiPlaceholders.picked(XState.current, ACTOR))
 
 
 ## 六道木剑：按正常专属法宝走（等级、喂入、浸染，本命登记在 jinran.json 183 行），外加「开战自带 1 层轮回」

@@ -473,8 +473,9 @@ static func attack_id(a, fallback: int) -> int:
 
 # ---- XDB.rec 数据库视图（仅天启篇存档可见；西游档一律不走） ----
 
+## 读档途中（XTextFix.begin_load）认目标档，不认当前档：冷启动读档时当前档是空的，照 _on() 会按占位模板（11 里德）建人、职业变成里德的（T937）
 static func touches_actor(id: int) -> bool:
-	return _on() and ACTORS.has(id)
+	return ENABLED and ACTORS.has(id) and XTextFix.tq_on()
 
 
 ## T914：两人的行走图（单人 $ 图 3×4、48×48 格）。发行空壳给 ""、图也不进包（content/tianqi/* 排除）
@@ -564,7 +565,7 @@ static func _build_actor_rec(id: int, base: Dictionary) -> Dictionary:
 
 
 static func has_class(id: int) -> bool:
-	return _on() and CLASSES.has(id)
+	return ENABLED and CLASSES.has(id) and XTextFix.tq_on()  # 同 touches_actor：读档途中认目标档
 
 
 static func class_rec(id: int, base_table: Array) -> Dictionary:
