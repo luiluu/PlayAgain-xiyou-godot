@@ -181,6 +181,7 @@ static func start(logic) -> void:
 	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
 	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
 	XTianqiWeakB5A.install()  # 卡 5A 七人（T885）的处理对象
+	XTianqiWeakB5B.install()  # 卡 5B 三人（T906）的处理对象
 	XTianqiWeakC2B.install()  # 卡 2B 八人（T883）的处理对象
 	XTianqiWeakB2A.install()  # 卡 2A 七人（T882）的处理对象
 	if _active(logic):
@@ -291,6 +292,14 @@ static func shaped_cond(sh: Dictionary, c: Dictionary, a, b) -> float:
 		return 1.0
 	if (sh.get("force", []) as Array).has(name):
 		return float(c.get("mult", 1.0))
+	if name == "target_stack" and sh.has("stack_pct"):  # T906 白晶晶「感染骨毒」：每层加成换成这个整数百分比，封顶的层数不变
+		var c2 := c.duplicate(true)
+		var k := int(sh.stack_pct) / 100.0 / float(c.per)
+		c2.per = float(c.per) * k
+		c2.cap = float(c.get("cap", 0.0)) * k
+		for w in c2.get("cap_with", {}):
+			c2.cap_with[w] = float(c2.cap_with[w]) * k
+		return XTianqiSkills._cond(c2, a, b)
 	return XTianqiSkills._cond(c, a, b)
 
 

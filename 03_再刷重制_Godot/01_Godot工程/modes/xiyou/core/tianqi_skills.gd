@@ -2146,6 +2146,8 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 			continue
 		if r.has("tp"):
 			u.tp = float(u.tp) + float(r.tp)
+		if XTianqiWeakB5B.skips_mark(logic, u, sid, r, t):
+			continue  # 弱者专属词条 尤妮娅「猎杀名单」（T906）：箭雨只给一人上猎人印记
 		var tag := [i, t]
 		if done.any(func(x): return x[0] == i and is_same(x[1], t)):
 			continue
