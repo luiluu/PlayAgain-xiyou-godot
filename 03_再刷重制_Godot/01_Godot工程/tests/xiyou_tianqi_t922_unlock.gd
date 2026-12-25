@@ -236,6 +236,13 @@ func _persist() -> void:
 	XConfig._values = {}
 	XState.current = null
 	check("persist.disk", _is([181]))
+	# 单独记一次就要落盘：整场结算里别处也会写配置，会把漏写盖住
+	_lock()
+	XConfig._write()  # 盘上也清空，不然读回来的是上一场写的
+	XConfig.tianqi_unlock_mark("fukong")
+	XConfig._loaded_path = "<unloaded>"
+	XConfig._values = {}
+	check("persist.mark_writes", _is([181]))
 	check("persist.not_exported", XConfigTransfer.PROGRESS.has("codexTianqiUnlocks") and not XConfigTransfer.current_settings().has("codexTianqiUnlocks"))
 	var other := _state("jianxian", weak.slice(0, 5))
 	check("persist.other_save", not XTianqiPlaceholders.hidden(181, other) and XTianqiPlaceholders.hidden(182, other))

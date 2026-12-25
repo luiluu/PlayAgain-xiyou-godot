@@ -43,9 +43,12 @@
 
 ## 验证
 
-- @@TESTS@@
+- 本机专项 15 场全过：`xiyou_tianqi_t922_unlock` 37/37、`xiyou_tianqi_t922_unlock_pool` 46/46、`xiyou_gojo` 112/112、`xiyou_tianqi_placeholders` 55/55、`xiyou_book_placeholder_t706` 76/76、`xiyou_tianqi_t937_local_pick` 98/98、`xiyou_tianqi_rewards` 81/81、`xiyou_tianqi_skills` 257/257、`xiyou_config_transfer` 67/67、`xiyou_tianqi_weak_clear` 46/46、`xiyou_tianqi_summit` 78/78、`xiyou_tianqi_actor_quality` 39/39、`xiyou_tianqi_opening` 94/94、`xiyou_determinism` 372/372、`tianqi_jinran_material` 21/21
+- 反证：`反向验证清单/luiluu_t922.json` 18 条、`luiluu_t922_pool.json` 13 条，撤掉都会红。「不写盘」第一次没红，补了 `persist.mark_writes` 后单独重跑红了
+- 没解锁时与原提交 60f08b574 对照：随机阵容、抽取、候选池、更衣、超强者名单五项哈希全同
+- 天启篇数据校验、它的 301 个测试、语法检查、工具回归、回退开关覆盖、发行空壳 check：全部通过
 - 云端选测：没跑云端：改了战斗核心，选测判定远超 60 场，留给合批
-- 截图：解锁提示、图鉴条件（新旧界面）、随机阵容抽到两人（炼狱，种子 272），各电脑 1280×720 和手机 2340×1080 一张，都放大看过
+- 截图：解锁提示、图鉴条件（新旧界面）、随机阵容抽到两人（炼狱，种子 272），各电脑 1280×720 和手机 2340×1080 一张，都放大看过；旧界面图鉴的手机图存出来是 1920×1080（那一页不铺满横屏）
 
 ## 待交叉核查
 
@@ -58,3 +61,5 @@
 ## 本分支提交
 
 - 7f8014510 解锁规则、进池、图鉴条件、校验、专项（WIP）
+- 35ec006c4 专项拆两个场景、反证清单、截图（WIP）
+- 其后一条：补落盘断言、重截图、交付单
