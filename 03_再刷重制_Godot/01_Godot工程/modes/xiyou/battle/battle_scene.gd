@@ -2976,14 +2976,15 @@ func _play(logs: Array) -> void:
 		if l.type in ["action", "regen", "collapse"] and l.has("views"):
 			show_views(l.views)
 		# YEP 行动序列：行动记录后面跟着 seq_* 条目时交给 XSequencePlayer 逐帧演出（到 seq_end 为止）
-		# 行动记录与序列之间可能夹着专属模块 startAction 包装的日志行（宿傩终式），先加进日志再交给序列
-		var k := i
-		while l.type == "action" and k < logs.size() and str(logs[k].type) == "battle_text":
-			k += 1
-		if (l.type == "action" or l.type == "seq_resume") and k < logs.size() and str(logs[k].type) == "seq_phase":
+		# 行动记录与序列之间可能夹着各模块 startAction 包装的记录（宿傩终式的字、里德的神环、种族提示、甚尔武器库先打的一下）：
+		# 都不打断序列（T925 返修）。字先进日志，别的等这次行动开演时当场放
+		var k := _seq_start(logs, i) if l.type in ["action", "seq_resume"] else -1
+		if k >= 0:
 			var is_resume: bool = str(l.type) == "seq_resume"
-			for t in logs.slice(i, k):
-				_log_add(str(t.text))
+			var lead := logs.slice(i, k)
+			for t in lead:
+				if str(t.type) == "battle_text":
+					_log_add(str(t.text))
 			i = k
 			if acting:
 				await _finish_action(started)
@@ -3000,6 +3001,8 @@ func _play(logs: Array) -> void:
 				await _sukuna_fx("shrine")
 			if not is_resume and XTianqiFukongUltFx.ult_action(logic, l):
 				await _fukong_ult_fx(l)
+			for t in lead:
+				_lead_visual(t)
 			var player := XSequencePlayer.create(self, l, logs.slice(i, j + 1))
 			player.turbo = _seq_turbo()
 			if j >= logs.size() and _stream != null and is_same(logs, _stream.out):
@@ -3103,10 +3106,7 @@ func _play(logs: Array) -> void:
 			"regen":
 				if l.has("animation"):  # 状态 Regenerate 脚本（叠毒）的 target.startAnimation
 					_start_animation(int(l.animation), l.target)
-				if float(l.hp) != 0.0:
-					_popup(l.target, float(l.hp), false)  # regen 记录与 hpDamage 同号：正伤害、负回复
-				if float(l.get("mp", 0.0)) != 0.0:
-					_popup(l.target, float(l.mp), false, "", true)
+				_regen_popups(l)
 				if l.has("raven"):
 					# 渡鸦 directDamage：startDamagePopup＋performDamage（敌人闪烁、角色受伤动作），再放收割／回响特效
 					_perform_damage(l.target)
@@ -3134,6 +3134,44 @@ func _play(logs: Array) -> void:
 	XMiraSwordFx.vanish_all(sprites.values())
 	for s in sprites.values():
 		s.position = s.home
+
+
+## 从第 from 条往后找这次行动的序列开头（seq_phase）；先碰到下一次行动或序列里的别的记录、或者找到头，就是没有序列（-1）
+static func _seq_start(logs: Array, from: int) -> int:
+	for k in range(from, logs.size()):
+		var type := str(logs[k].type)
+		if type == "seq_phase":
+			return k
+		if type == "action" or type.begins_with("seq"):
+			return -1
+	return -1
+
+
+## 夹在行动与序列之间的一条：当场放、不等待，随后序列照常开演（原版 startAction 包装里也是同步做完就进序列）
+func _lead_visual(l: Dictionary) -> void:
+	if _offstage_target(l) or l.has("after_swap"):
+		return
+	match str(l.type):
+		"reid_dao", "reid_layer":
+			XTianqiReidHalo.note(sprites.get(l.user), l)
+		"toast":
+			XToast.show_text(str(l.text))
+		"hit":
+			if _hit_visual(l):
+				_collapse_visual(l.target)
+		"regen":
+			show_views(l.get("views", {}))
+			_regen_popups(l)
+		"collapse":
+			show_views(l.get("views", {}))
+			_collapse_visual(l.target)
+
+
+func _regen_popups(l: Dictionary) -> void:
+	if float(l.hp) != 0.0:
+		_popup(l.target, float(l.hp), false)  # regen 记录与 hpDamage 同号：正伤害、负回复
+	if float(l.get("mp", 0.0)) != 0.0:
+		_popup(l.target, float(l.mp), false, "", true)
 
 
 ## 画面守卫（T180，发作真换人 v0.2 第三节第 5 条）：记录的目标不在场上、没有角色图（死期跟着人走，人会死在助力位上）时

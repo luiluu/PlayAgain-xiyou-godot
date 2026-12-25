@@ -27,11 +27,15 @@ const GLOW_SWING := 0.15
 const DOTS := 6
 const DROP_MAX := 40.0  # 后排靠上的站位环最多往下挪多少
 const DROP_SIDE := 0.6  # 每往下挪 1，再往人后挪多少（只往下挪「地」珠会落到头后面）
-const MATE_GAP := 40.0  # 地图：队友离这么远，身体就不跟里德叠
+const MATE_GAP := 40.0  # 地图：别人离这么远，身体就不跟里德叠
+const NEAR := 240.0  # 地图：离得更远的不用细看（最大的行走图也够不着环）
+const SINK := 1
+const LOW := 2
 
 static var _views := {}
 static var _atlas: Texture2D = null
 static var _icons := {}
+static var _rings := {}
 static var _add: CanvasItemMaterial = null
 
 var host: Node2D  # XBattlerSprite 或 MVCharacter
@@ -128,7 +132,7 @@ static func update_sprite(sp) -> void:
 	if int(sp.battler.actor_id) != XTianqiReid.ACTOR:
 		return
 	var h := of(sp)
-	if _wants(sp.battler):
+	if _wants(sp.battler) and not sp._look_key.contains("|card"):  # 换装卡换了形象的不画（同地图更衣）
 		if h == null:
 			_mount(sp, sp.battler, false)
 	elif h != null:
@@ -138,7 +142,7 @@ static func update_sprite(sp) -> void:
 ## 地图：队首、跟随的行走图定下来时问一次（XMapScene.refresh_party_sprites）。更衣换了形象的不画
 static func update_map(ch) -> void:
 	var a = ch.walking_actor()
-	var want: bool = _wants(a) and str(ch.pose_original) == str(a.data().characterName)
+	var want: bool = _wants(a) and str(ch.pose_original) == str(a.data().characterName) and int(ch.character_index) == int(a.data().characterIndex)
 	var h := of(ch)
 	if h != null and (not want or h.actor != a):
 		_unmount(ch)
@@ -153,6 +157,8 @@ static func note(sp, l: Dictionary) -> void:
 	if h == null:
 		return
 	h._sync(0.0)
+	if str(l.type) == "reid_dao" and bool(l.get("skipped", false)) and (l.wheel.walked as Array).size() >= 6:
+		return  # 「转」走满第六格：后面紧跟 reid_layer，等它来了先闪完再转指针
 	h._snap = l.wheel
 	if str(l.type) == "reid_layer":
 		h.flash_left = FLASH_SEC
@@ -252,8 +258,9 @@ func _place() -> void:
 		_dirty = true
 	if on_map:
 		var front := bool(views()[key].front)
-		z_index = 0 if front else -1  # 正、左、右：在全队人物下面一层（队友也不被盖）；背面：在里德人前
-		_sink(front and _mate_ahead())
+		var under := _under(front)
+		z_index = -2 if under == LOW else (0 if front else -1)  # 正、左、右：在同层人物下面一层；背面：在里德人前
+		_sink(front and under == SINK)
 
 
 ## 战斗：后排靠上的站位（两排错开 4 人的「后上」）环顶伸进右上队伍栏，往下挪到「天」珠亮着时也露全，
@@ -268,24 +275,62 @@ static func drop_at(home: Vector2, k: float) -> Vector2:
 	return Vector2(roundf(y * DROP_SIDE), y)
 
 
-## 地图背面：环在里德人前，前面（画面上方）的队友本来先画，会被环盖住。这时里德连环一起沉一层，队友画在环上面；
-## 跟队友叠在一起时（进图、穿过队伍）不沉，照常按前后画
+## 地图背面：环在里德人前，前面（画面上方）的人本来先画，会被环盖住。这时里德连环一起沉一层，那个人画在环上面。
 func _sink(on: bool) -> void:
 	if host.priority_type == 1:  # 别的优先级由 MVCharacter 自己定
 		host.z_index = -1 if on else 0
 
 
-func _mate_ahead() -> bool:
+## 环不盖地图上的任何人（里德自己除外）。队友、别的角色都看，图案真挨着环才算：
+## - SINK：背面，同层的人在前面——里德连环沉一层；
+## - LOW：沉了也不对的（人离得太近，里德会被压在下面；或那个人本来就在「角色下方」一层）——环单独放到最下面，里德不动。
+## 跟队友正好叠在一格（刚进图）时看不见队友，照常画
+func _under(front: bool) -> int:
 	var map = host._map_scene()
 	if not map is XMapScene:
+		return 0
+	var ring := ring_rect(key)
+	var out := 0
+	for list in [map.events, map.followers, [map.player]]:
+		for c in list:
+			if c == null or c == host or c.priority_type == 2 or (not front and c.priority_type == 1):
+				continue
+			var gap: Vector2 = c.position - host.position
+			if absf(gap.x) > NEAR or absf(gap.y) > NEAR or not _is_person(c):
+				continue
+			if c.priority_type == 1 and (gap.y > 0.0 or (gap.length() < 1.0 and not c is MVEvent)):
+				continue
+			if not _body(c).intersects(Rect2(ring.position - gap, ring.size)):
+				continue
+			if c.priority_type == 0 or (gap.y > -MATE_GAP and absf(gap.x) < MATE_GAP):
+				return LOW
+			out = SINK
+	return out
+
+
+## 看得见的角色图。「角色下方」一层里带「!」的是地上的物件（地毯、法阵），不算人
+static func _is_person(c) -> bool:
+	if not c.visible or c.character_name == "" or c.tile_id > 0 or c.transparent or c.opacity <= 0 or c._anim_hidden:
 		return false
-	for c in map.followers + [map.player]:
-		if c == null or c == host or not c.visible or c.character_name == "":
-			continue
-		var gap: Vector2 = c.position - host.position
-		if gap.y <= 0.0 and gap.y > -2.0 * MVCharacter.TS and absf(gap.x) < 2.0 * MVCharacter.TS and (gap.y <= -MATE_GAP or absf(gap.x) >= MATE_GAP):
-			return true
-	return false
+	return c.priority_type != 0 or not c.is_object()
+
+
+## 行走图占的框（相对那个角色自己，同 MVCharacter._draw_body）
+static func _body(c) -> Rect2:
+	var cell: Vector2 = Vector2(c._walk.cell.x, c._walk.cell.y) if c._tex != null else Vector2.ZERO
+	return Rect2(c.frames_shift() - Vector2(cell.x / 2.0, cell.y + (0.0 if c.is_object() else 6.0)), cell)
+
+
+## 一个朝向的环（连珠子、指针）占的框，相对里德的站位点
+static func ring_rect(k: String) -> Rect2:
+	if not _rings.has(k):
+		var v: Dictionary = views()[k]
+		var r := Rect2()
+		for p in v.parts.values():
+			var one := Rect2((Vector2(p[4], p[5]) - _vec(v.foot)) * SCALE - Vector2(0, 6), Vector2(p[2], p[3]) * SCALE)
+			r = one if r.size == Vector2.ZERO else r.merge(one)
+		_rings[k] = r
+	return _rings[k]
 
 
 func _lights(delta: float) -> void:
