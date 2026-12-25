@@ -394,9 +394,45 @@ static func _seq_effect_count(seq: Dictionary) -> int:
 	return n
 
 
+static var _gear_if := {}  # 技能号 → [记录, [[种类, 底号, 段数]…]]，记录换了就重算
+
+## T928：「穿着某件才多打几段」的条件段里，这个人没穿、打不出来的段数。yepEffects 把条件段全算上，
+## 按段数估值或均摊的地方（战力、熟手均摊、XBattleEval）要减掉；西游档恒 0
+static func gear_if_off(a, rec: Dictionary) -> int:
+	if not (a is XActor) or not XTianqi.active(XState.current) or not rec.get("yepSeq") is Dictionary:
+		return 0
+	var id := int(rec.get("id", 0))
+	var hit = _gear_if.get(id)
+	if hit == null or not is_same(hit[0], rec.yepSeq):
+		var list := []
+		var re := RegEx.create_from_string("^if user\\.has(Weapon|Armor)\\(\\$data(?:Weapons|Armors)\\[(\\d+)\\]\\)$")
+		for ph in ["whole", "target"]:
+			var cur = null
+			for c in rec.yepSeq.get(ph, []):
+				if not c is Array or c.is_empty():
+					continue
+				var name := str(c[0]).strip_edges()
+				if name.begins_with("if "):
+					var m := re.search(name)
+					cur = [m.get_string(1).to_lower(), int(m.get_string(2)), 0] if m != null else null
+					if cur != null:
+						list.append(cur)
+				elif name.begins_with("else") or name == "end":
+					cur = null
+				elif cur != null and name.to_upper() == "ACTION EFFECT":
+					cur[2] += 1
+		hit = [rec.yepSeq, list]
+		_gear_if[id] = hit
+	var n := 0
+	for r in hit[1]:
+		if not a.has_base_equip(r[0], r[1]):
+			n += int(r[2])
+	return n
+
+
 ## 行动序列（yepSeq，转换器预编译）：段数在这里。drop_if 删掉条件段（match 是条件里的子串，空＝所有条件段）、if_keep 条件段只留前 n 段（cmd 换成别的命令前缀，如 "Add State"）、replace_cmd 整条换命令名、
 ## if_to_effects 把条件段换成固定 n 段、add_effects 在最后一段后面再加 n 段、clear_effect_args 把「action effect: enemies」改成只打目标、
-## split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）
+## keep_effects 加 "skip_if": true 只管条件段外面的；split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）
 static func _seq_edit(cmds: Array, ops: Array) -> Array:
 	var out: Array = cmds.duplicate(true)
 	for op in ops:
@@ -461,8 +497,11 @@ static func _seq_edit(cmds: Array, ops: Array) -> Array:
 			"keep_effects":  # 整条序列只留前 n 段（迪昂普攻版狂乱·灭：一段）
 				var kept2 := 0
 				var res3 := []
+				var in_if := 0  # skip_if（T928）：条件段里的不数也不删，留给穿着那件装备才多打的几段
 				for c in out:
-					if str(c[0]) == "action effect":
+					if bool(op.get("skip_if", false)):
+						in_if += 1 if str(c[0]).begins_with("if ") else -1 if str(c[0]) == "end" else 0
+					if str(c[0]) == "action effect" and in_if <= 0:
 						kept2 += 1
 						if kept2 > int(op.get("n", 1)):
 							continue
@@ -627,6 +666,8 @@ static func again_sources() -> Dictionary:
 		for key in _gear:
 			if _gear[key] is Dictionary and str(_gear[key].get("note_add", "")).contains("AgainUse"):
 				out[str(key)] = true
+		for key in XTianqiAbyss.again_keys():  # T928：深渊装备覆盖层写的（奔走之友）
+			out[key] = true
 		_again = out
 	return _again
 
@@ -791,6 +832,8 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 	var r: Dictionary = base.duplicate(true)
 	if sp.has("name"):  # T566：改写表的名字进运行时记录（原版名带旧数值、带 BOM 或为空，空名在状态窗整条被滤掉）
 		r.name = str(sp.name)
+	if sp.has("icon"):  # T925：状态图标号（六道神环图标）
+		r.iconIndex = int(sp.icon)
 	if sp.has("state_kind"):  # T566：状态窗页签按改写表显式指定（持续火伤、承伤上升、输出下降进「异常」），见 XSideStatus.state_kind
 		r.tianqiKind = str(sp.state_kind)
 	var note := _note_edit(str(r.get("note", "")), sp)
@@ -1836,7 +1879,8 @@ static func tier_of(actor_or_id, force := false) -> String:
 	if id == XGojo.ACTOR and XGojo.locked(id):
 		return ""  # 五条悟没解锁最强之名
 	if XTianqiFukong.owns_actor(id):
-		return "" if XTianqiPlaceholders.hidden(id) else XTier.SUPER  # T647：芙空／咩咩子仅在天启篇且开放时算超强者
+		# T647：芙空／咩咩子仅在天启篇且开放时算超强者；force（开新局、自选弹窗、读档途中）只看开放了没有（T937）
+		return XTier.SUPER if (XTianqiPlaceholders.unlocked(id) if force else not XTianqiPlaceholders.hidden(id)) else ""
 	if id == XTianqiReid.ACTOR:
 		return "" if XTianqiReid.locked(id) else XTier.SUPER  # T915：轮回者·里德只看开放了没有（开新局时当前存档还不是天启篇）
 	if XTier.tier_of(id) == "" and id != XGojo.ACTOR:  # XTier 在原版档不算五条悟，天启篇名单照表
@@ -1860,7 +1904,7 @@ static func ids(tier: String, force := false) -> Array:
 				out.append(int(id))
 	if XGojo.ENABLED and not out.has(XGojo.ACTOR) and tier_of(XGojo.ACTOR, true) == tier:
 		out.append(XGojo.ACTOR)  # 五条悟：XTier 在当前不是天启篇存档时不列他（开新局抽阵容时）
-	if tier == XTier.SUPER and not XTianqiReid.locked(XTianqiReid.ACTOR):
+	if tier == XTier.SUPER and not XTianqiReid.pool_locked():
 		out.append(XTianqiReid.ACTOR)  # T915：开放了才进超强者名单
 	out.sort()
 	return out

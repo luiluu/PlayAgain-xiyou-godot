@@ -182,7 +182,8 @@ static func skill_for(u, id: int) -> Dictionary:
 ## 取一条记录；不存在或为空时返回 {}。
 static func rec(name: String, id: int) -> Dictionary:
 	var t: Array = table(name)
-	if XIYOU_REC_FAST and id > 0 and id < t.size() and name != "Items" and name != "CommonEvents" and not XTianqi.active(XState.current):
+	if XIYOU_REC_FAST and id > 0 and id < t.size() and name != "Items" and name != "CommonEvents" and not XTianqi.active(XState.current) \
+			and not (XTextFix._loading_tq == true and (name == "Actors" or name == "Classes")):  # 冷读天启篇档：当前档还是空的，表外角色的记录、职业要按目标档给（T937）
 		return _rec_xiyou(name, id, t)
 	if name == "Skills" and id >= t.size() and XTianqiSkills.has_new(id):
 		return XTianqiSkills.new_rec(id, t)  # 天启篇技能重构补的招（表外号段，按底号复制）
@@ -258,6 +259,8 @@ static func rec(name: String, id: int) -> Dictionary:
 			for command in out.list:
 				if int(command.code) == 355 and str(command.parameters[0]).begins_with("$.toaster("):
 					command.parameters[0] = str(command.parameters[0]).replace(original_name, out.name)
+	if (name == "Enemies" or name == "Armors" or name == "Weapons" or name == "MapInfos") and XTianqiAbyss.touches(name, id):
+		out = XTianqiAbyss.rec(name, id, out)  # T928：启封深渊掉落行换掉没人能穿的和停产的；三张图名去掉多余的数字；武器防具按表改品质、标签、说明
 	if name == "Troops" and XTianqiSect.has_troop(XState.current, id):
 		out = XTianqiSect.troop_rec(id, out)  # 天启篇教派连带内容（包丙）：讨债战敌群 747／766
 	if name == "Enemies" and XGuardianRework.strip_touches(id):
@@ -382,6 +385,7 @@ static func map(map_id: int) -> Dictionary:
 		XHonghuangMonument.patch_map(map_id, _tables[key])  # T460：西游大厅洪荒碑（EV82，开关 XHonghuangMonument.ENABLED）
 		XTianqiGuardianGift.patch_map(map_id, _tables[key])  # 天启篇守层者去见面礼、首胜必给宝珠必开压箱底店（T236）
 		XAbyssMerchant.patch_map(map_id, _tables[key])  # T621：53/107/110/113/175 首领事件补深渊商人 complete（开关 XAbyssMerchant.EXTRA_ROUTES）
+		XTianqiAbyss.patch_map(map_id, _tables[key])  # T928：启封三张深渊图的显示名去掉多余的数字
 		XTianqiOrbs.patch_map(map_id, _tables[key])  # 天启篇原作旧宝珠不再给：事件里给的换成同值宝珠残片（T518）
 		XTianqiJinranPool.patch_map(map_id, _tables[key])  # 启封大厅黑池 EV83（T603，开关 XTianqiJinran.ENABLED）
 		XXmasRecords.patch_lobby_map(map_id, _tables[key])  # 圣诞活动大厅覆盖层路由（T796，仅西游档且在活动可见阶段）

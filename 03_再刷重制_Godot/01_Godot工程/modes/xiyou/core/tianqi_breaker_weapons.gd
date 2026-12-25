@@ -624,7 +624,7 @@ static func drop_floor(s: XState, troop_id: int) -> int:
 	var lay = XAbyssMerchant.LAYERS.get(int(s.map_id), "")
 	if str(lay).is_valid_int():
 		return int(lay)
-	var mf := XDungeon.map_floor(int(s.map_id))
+	var mf := XDungeon.fight_floor(int(s.map_id))
 	return mf
 
 

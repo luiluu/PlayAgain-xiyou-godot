@@ -620,7 +620,7 @@ static func _repeat_count(a: XActor, item: Dictionary) -> float:
 	for cmd in seq.get("whole", []) + seq.get("target", []):
 		if cmd is Array and not cmd.is_empty() and str(cmd[0]) == "ACTION EFFECT":
 			hits += 1
-	return (maxf(1.0, base) + clampf(chance / 100.0, 0.0, 1.0)) * maxf(1.0, float(hits))
+	return (maxf(1.0, base) + clampf(chance / 100.0, 0.0, 1.0)) * maxf(1.0, float(hits - XTianqiSkills.gear_if_off(a, item)))
 
 
 ## expected：先扣费用再预演普通与暴击伤害（含状态 Confirm/React），× 命中 ×(1−闪避) × 段数，群体按 60% 单体／40% 三体

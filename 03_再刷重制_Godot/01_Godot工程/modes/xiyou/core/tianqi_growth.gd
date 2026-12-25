@@ -307,7 +307,7 @@ static func facts(s: XState, logic = null) -> Dictionary:
 	var name := str(info.get("name", "")) if not info.is_empty() else ""
 	var f := {
 		"progress": XZhenqi.progress_floor(s),
-		"map_floor": XDungeon.map_floor(s.map_id),
+		"map_floor": XDungeon.fight_floor(s.map_id),
 		"abyss": name.begins_with(str(r.get("abyss_prefix", "深渊"))),
 		"king": XDungeon.inside(s) and int(s.variable(XDungeon.VAR_TIER)) == int(r.get("king_tier", 4)),
 		"qiyin": false,
