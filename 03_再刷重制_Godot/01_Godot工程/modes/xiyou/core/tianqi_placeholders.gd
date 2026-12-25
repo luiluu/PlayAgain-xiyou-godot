@@ -14,7 +14,9 @@ extends RefCounted
 ##   开放了也只在天启篇存档里不隐藏（XTianqi.active）。
 ## - 本机自选（T937）：本机开发自选闸门 XTianqi.local_free_pick() 为真时，LOCAL_PICK（181／182／183）能在开局自选弹窗里选，
 ##   只在选了他们的那份天启篇存档里不隐藏（看 flags.tianqi.lineup）。随机阵容、通关抽角色、超强者名单、图鉴全貌都只认正式开放。
-##   闸门关着读这种档：他们的角色行丢弃，队里编号挪进角色仓库（仓库不列），其余人照旧；关着再存盘，他们的等级装备就没了。
+## - 有人、没解锁（T922 二期，协调定：照五条悟）：天启篇存档里已经有的 KEPT（181／182／183），记录没解锁、闸门关着时读档不丢，
+##   队里编号挪进角色仓库（XImportedBalance.migrate_party；仓库里列着、灰的、取不出），等级、装备、进阶、技能都留着，再存也在；解锁回来就能取出。
+##   没解锁期间照旧 hidden；只是「当不存在」的地方改问 absent(id)，全员学技这类不漏掉他。四骑士照旧丢弃。
 ## - 候选池：芙空、咩咩子写在 skill_rework.json 超强者名单里，正式开放了才进（XTianqiSkills.ids、XTianqi._disabled）；其余的不在名单里。
 ## 开关：ENABLED＝false 不补记录、不隐藏（回到没有这七个号）。
 
@@ -46,6 +48,9 @@ static var unlock_override := {}
 
 ## T937：本机自选能选的占位角色（四骑士没做完，不放）
 const LOCAL_PICK := [FUKONG, MIEMIEZI, REINCARNATED_REID]
+
+## 存档里已经有就留着的（T922 二期）：没解锁也不丢；四骑士不在里面
+const KEPT := [FUKONG, MIEMIEZI, REINCARNATED_REID]
 
 ## T706 玩家可见文字（待小A 审）：图鉴剪影态的占位说明
 const BOOK_SILHOUETTE_HINT := "尚未解锁"
@@ -89,8 +94,25 @@ static func hidden(id: int, st: XState = null, tq_override = null) -> bool:
 	return not formally_unlocked(id) and not picked(s, id)
 
 
-## 这份天启篇存档的开局阵容里有没有他
+## 当他不存在：hidden，而且这份档里没有他。档里已经有、只是没解锁的，事件照常读写他（同五条悟没解锁时），不会新建
+static func absent(id: int, st: XState = null) -> bool:
+	if not is_placeholder(id):
+		return false
+	return hidden(id, st) and not owned(id, st)
+
+
+## 这份天启篇存档里已经有他（KEPT）：没解锁时 XState.actor 不会把他建进 actors，所以在里面就是真有
+static func owned(id: int, st: XState = null) -> bool:
+	if not is_placeholder(id):
+		return false
+	var s := st if st != null else XState.current
+	return s != null and KEPT.has(id) and s.actors.has(id) and XTianqi.active(s)
+
+
+## 这份天启篇存档的开局阵容里有没有他，或者已经有他
 static func picked(s: XState, id: int) -> bool:
+	if owned(id, s):
+		return true
 	var l = s.flags.tianqi.get("lineup", [])
 	return l is Array and l.any(func(v): return int(v) == id)
 
@@ -121,13 +143,15 @@ static func reserved(id: int) -> bool:
 
 ## 核查 P1-1（R2）：这个号在存档里该不该丢弃——
 ## ① 占位关着（预留号 181～187 在 Actors 表里没有记录）；
-## ② 占位开着且对本档隐藏（未开放，或不是天启篇档）。
+## ② 不是天启篇档；③ 没开放的四骑士。天启篇档里的 KEPT 一律留着（同五条悟，T922 二期）。
 static func drop_from_save(id: int, is_tianqi: bool) -> bool:
 	if not reserved(id):
 		return false
 	if XDB.rec("Actors", id).is_empty():
 		return true
-	return is_placeholder(id) and (not unlocked(id) or not is_tianqi)
+	if not is_placeholder(id):
+		return false
+	return not is_tianqi or not (KEPT.has(id) or unlocked(id))
 
 
 ## 档位（超强者／待定）；不是占位角色返回空

@@ -29,7 +29,8 @@ static func stored(s: XState) -> Array[int]:
 	s.saved_actors = keep
 	# v0.62 V029：隐藏角色不出现在列表里（原版新局／读档把它们从 _saveactors 挪进 _codexHiddenActors29；这里只滤显示，编号留在仓库里不丢）
 	var shown: Array[int] = []
-	shown.assign(keep.filter(func(id): return not XImportedBalance.is_hidden_actor(id)))
+	# T922 二期：天启篇档里已经有、只是没解锁的芙空、咩咩子、轮回者里德照五条悟：列出来、半透明、取不出（enabled 为假）
+	shown.assign(keep.filter(func(id): return not XImportedBalance.is_hidden_actor(id) or XTianqiPlaceholders.owned(id, s)))
 	return shown
 
 
