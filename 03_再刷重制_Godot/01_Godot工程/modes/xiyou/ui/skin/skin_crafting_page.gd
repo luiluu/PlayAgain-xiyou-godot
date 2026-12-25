@@ -229,6 +229,7 @@ func _sync_card() -> void:
 	card.visible = true
 	if sc.mode == "pick" and sc.source_shown and not sc.forge_shown().is_empty():
 		var d := XSkinItemPage.card_data(sc.forge_shown())   # Y／Shift：这一件的词条
+		d.erase("fold")   # 这里 Y 是切回预览
 		d.buttons = [{"text": "选用", "primary": true, "disabled": not XGrowthForge.can_forge(s, int(r.id), sc.forge_shown())}]
 		set_card(d)
 		_place_foot()
@@ -273,6 +274,11 @@ func recipe_card(r: Dictionary) -> Dictionary:
 			"right_color": XUiSkin.GOLD_LIGHT if XCrafting.has_gold(s, r) else XUiSkin.DOWN}]})
 	if forge:
 		secs.append({"title": "锻造后", "rows": XGrowthForge.detail_lines(int(r.id), sc.forge_shown()).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2})})
+	var made := XGear.template(str(r.result.type), int(r.result.id)) if str(r.result.type) in ["weapon", "armor"] else {}
+	var gear := not forge and not picking and XTianqiGearCard.applies(made)
+	if gear:   # T907：启封里做出来是什么，照装备卡的排法接在材料后面（背景文字也在里头）
+		secs.append_array(XSkinItemPage.card_data(made).sections)
+		desc = ""
 	var ok := XCrafting.craftable(s, r)
 	var btn := {"text": XCraftingScene.CRAFT_TEXT, "primary": true, "disabled": not ok}
 	if forge and sc.mode == "list":
@@ -285,7 +291,7 @@ func recipe_card(r: Dictionary) -> Dictionary:
 		stepper.set_range(1, maxi(1, XCrafting.amount_craftable(s, r)), sc.amount if sc.mode == "confirm" else 1)
 	var sub: String = XCrafting.CATEGORIES[cat] if cat >= 0 else ""
 	return {"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "title": str(it.get("name", "")), "title_color": XQuality.list_color(it),
-		"subtitle": sub, "desc": desc, "sections": secs, "buttons": [btn], "button_index": 0 if sc.mode == "confirm" and not stepper.visible else -1}
+		"subtitle": sub, "desc": desc, "sections": secs, "buttons": [btn], "button_index": 0 if sc.mode == "confirm" and not stepper.visible else -1, "fold": gear}
 
 
 ## 说明里的转义码（\c[n]、\i[n]…）去掉，只留字

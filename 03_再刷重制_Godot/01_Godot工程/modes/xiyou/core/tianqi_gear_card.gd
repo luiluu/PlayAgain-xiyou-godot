@@ -1159,6 +1159,7 @@ static func dress(d: Dictionary, obj: Dictionary, actor = null) -> void:
 	if not b.suits.is_empty():
 		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_suit", "kv_rows": b.suits})
 	d["sections"] = secs
+	d["fold"] = true   # 放不下时牌底「详情 ▾」展开看全（背包、商店、仓库、打造；装备页和商人另有翻看办法，各自去掉）
 	d["desc"] = ""
 	if b.desc != "":  # 背景文字放最后，不挤上面的数
 		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "flavor", "rows": Array(str(b.desc).split("\n")).map(func(l): return {"text": l, "color": XUiSkin.TEXT_3})})

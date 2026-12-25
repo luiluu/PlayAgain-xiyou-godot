@@ -39,9 +39,13 @@ func _run() -> void:
 	XState.current = s
 	_card(s)
 	_rename()
+	var rs := XStatText.runs("〔吸〕天·生命 +12%")
+	_check("洗词条里的成色字同色", rs.size() == 2 and rs[0] == [3, 4, XTianqiAffixText.grade_color("perfect")] and XStatText.runs("玄·魔抗 +10%")[0][2] == XTianqiAffixText.grade_color("fine"), rs)
+	_check("列表小标", XTianqiAffixText.item_summary_tags(_item(s, "armor", XYunshang.ROBE_FIRST, AFF)).has("天"), XTianqiAffixText.item_summary_tags(_item(s, "armor", 4012, AFF)))
 	_numbers()
 	_layout()
 	_pages(s)
+	await _fold()
 	await _list(s)
 	_xiyou()
 	kit.teardown()
@@ -69,7 +73,7 @@ func _card(s: XState) -> void:
 	_check("词条的暴击率和固有同名", str(af[6].name) == "暴击率", af[6].name)
 	var tip: Dictionary = af[0].tip
 	_check("点词条看三种成色的数", tip.kv_rows.map(func(q): return str(q.label)) == ["凡", "玄", "天"] and tip.kv_rows.map(func(q): return q.text).size() == 3 and tip.kv_rows[0].text != tip.kv_rows[2].text and str(tip.kind).contains("四阶") and str(tip.kind).contains("天"), tip)
-	_check("成色色同技能档次", af[0].tag_color == XTianqiSkillCategory.tier_meta("tianji").color or af[0].tag_color == Color(str(XTianqiSkillCategory.tier_meta("tianji").color)), af[0].tag_color)
+	_check("成色色同技能档次", af[0].tag_color == Color(str(XTianqiSkillCategory._ensure().tiers.tianji.color)) and af[1].tag_color == Color(str(XTianqiSkillCategory._ensure().tiers.xuanji.color)), af[0].tag_color)
 	_check("弹窗走牌上的小弹窗", XSkinCard.tips.get(XSkinCard.tip_id(tip)) == tip)
 	_check("名目按属性色", af[0].spans[0][1] == XStatText.COLORS.hp and _sec(d, "gear_own").nums[0].spans[0][1] == XStatText.COLORS.cri)
 	var groups := {}
@@ -86,7 +90,6 @@ func _rename() -> void:
 	_check("成色三个名字", ["normal", "fine", "perfect"].map(func(g): return XTianqiAffixText.grade_name(g)) == ["凡", "玄", "天"])
 	_check("七印成色", ["putong", "shangpin", "ji"].map(func(g): return XTianqiQiyin.grade_name(g)) == ["凡", "玄", "天"])
 	_check("长句前缀", XTianqiAffixText.line("mhp", 4, "perfect").begins_with("天·") and XTianqiAffixText.line("mhp", 4, "fine").begins_with("玄·") and not XTianqiAffixText.line("mhp", 4, "normal").contains("·"))
-	_check("列表小标", XTianqiAffixText.item_summary_tags({"kind": "armor", "tianqi_affixes": [{"key": "mhp", "tier": 4, "grade": "perfect"}]}).has("天"))
 	var bad := []
 	for e in XTianqiAffixText.data().affixes:
 		if RegEx.create_from_string("暴击(?![率时伤])|命中率").search(str(e.line).replace("暴击闪避", "").replace("被暴击时", "")) != null:
@@ -105,7 +108,7 @@ func _numbers() -> void:
 
 func _layout() -> void:
 	var f := XUiSkin.font("body")
-	var items := [{"num": "+35%", "name": "暴击率"}, {"num": "+20%", "name": "爆伤"}, {"num": "+12%", "name": "1～45 级、三阶技能"}, {"num": "+8%", "name": "火焰、寒冰、雷电、大地、自然伤害无视防御，再长也要折行写完"}]
+	var items := [{"num": "+35%", "name": "暴击率"}, {"num": "+20%", "name": "爆伤"}, {"num": "+12%", "name": "1～45 级、三阶技能"}, {"num": "+8%", "name": "火焰、寒冰、雷电、大地、自然伤害无视双抗，再长也要折行写完"}]
 	for w in [150.0, 220.0, 360.0, 900.0]:
 		var got := {}
 		var over := []
@@ -142,6 +145,27 @@ func _pages(s: XState) -> void:
 	_check("分页不丢不重", joined == all.call(d.sections) and pages.size() > 2, [pages.size(), joined.size()])
 	_check("每页不超高", pages.all(func(p): return float(measure.call(p)) <= 200.0 or all.call(p).size() <= 2))
 	probe.free()
+
+
+## 商店、仓库、打造这类页：装备卡放不下时能展开看全；换成别的牌就还原
+func _fold() -> void:
+	var page := XSkinTemplatePage.new()
+	add_child(page)
+	await get_tree().process_frame
+	page.set_card(XSkinItemPage.card_data(XGear.template("armor", 4012)))
+	page.card.size = Vector2(320, 300)
+	page.card.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("装备卡开折叠", page.card.fold)
+	page.set_card({"title": "别的"})
+	_check("换别的牌还原", not page.card.fold)
+	page.card.fold = true
+	page.set_card(XSkinItemPage.card_data(XGear.template("armor", 4012)))
+	page.set_card({"title": "别的"})
+	_check("页面自己开的折叠不动", page.card.fold)
+	page.queue_free()
+	await get_tree().process_frame
 
 
 func _list(s: XState) -> void:

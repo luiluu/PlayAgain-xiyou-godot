@@ -573,6 +573,8 @@ static func right2_width_for(rows: Array, r2_font_size: int = 18, max_w: float =
 func _update_right2_w() -> void:
 	if list == null:
 		return
+	if XTianqiGearCard.on():
+		list.right_size = 18   # T907：启封的数带千分位，多一两个逗号，字小一档才不挤短名
 	var cap := INF
 	if list.size.x > 0.0:
 		# 预留图标与左右内边距及正常 4 字名＋新标记＋5 位主属性（约 165px），避免单行大数挤缩短名或错开右对齐
@@ -767,6 +769,7 @@ func _sync_card(a: XActor) -> void:
 				]}
 				d.sections = [orb_sec] + d.get("sections", [])
 		d.buttons = []
+	d.erase("fold")   # 这页 Y 是翻「装备详情」
 	set_card(d)
 
 

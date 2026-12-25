@@ -147,6 +147,7 @@ func _equip_card(e: Dictionary) -> Dictionary:
 		_pages = pack_pages(XSkinTemplatePage.help_sections(rows), _page_budget(), _text_w())
 	detail_pages = maxi(_pages.size(), 1)
 	detail_page = clampi(detail_page, 0, detail_pages - 1)
+	d.erase("fold")   # 这页用翻页看全
 	d.sections = _pages[detail_page] if not _pages.is_empty() else []
 	d.buttons = []
 	return d

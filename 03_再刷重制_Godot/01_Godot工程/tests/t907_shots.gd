@@ -129,6 +129,13 @@ func _entries(s: XState) -> void:
 	var a := s.actor(1)
 	a.change_level(80)
 	if want.call("tip"):
+		for id in range(1, 180):  # 换个穿得上板甲的人
+			if not XDB.rec("Actors", id).is_empty() and not XImportedBalance.is_disabled_actor(id) and s.actor(id) != null:
+				s.actor(id).change_level(80)
+				if s.actor(id).can_equip(it):
+					a = s.actor(id)
+					s.party = [id]
+					break
 		await _page(XEquipScene.new(), "词条弹窗", func(p):
 			p._slot = a.equip_slots().find(int(it.etypeId))
 			p._mode = "item"
@@ -138,6 +145,8 @@ func _entries(s: XState) -> void:
 			var hits: Array = p.skin.card.state_hits().filter(func(h): return int(h.state_id) >= XSkinCard.TIP_BASE)
 			if not hits.is_empty():
 				p.skin.card.open_state_popup(int(hits[0].state_id), hits[0].rect))
+		s.party = [1]
+		a = s.actor(1)
 	if want.call("item"):
 		await _page(XItemScene.new(), "背包", func(p):
 			p._cat = 3
@@ -147,17 +156,33 @@ func _entries(s: XState) -> void:
 		var g := XSkinGearDetail.new()
 		g.size = Vector2(860, 600)
 		g.position = Vector2(200, 60)
-		g.set_data(it, a, null, false)
-		await _page(g, "展开页")
+		await _page(g, "展开页", func(p):
+			p.size = Vector2(860, 601)
+			await _frames(2)
+			p.set_data(it, a, null, false))
 	if want.call("shop"):
 		var sh := XShop.new()
 		sh.setup([[2, 4012, 0, 0], [1, 1107, 0, 0]], false, "")
 		await _page(sh, "商店", func(p): p._mode = "buy" if "_mode" in p else "")
+		var sh2 := XShop.new()
+		sh2.setup([[2, 4012, 0, 0], [1, 1107, 0, 0]], false, "")
+		await _page(sh2, "商店展开", func(p):
+			await _frames(4)
+			p.skin.card.set_expanded(true))
 	if want.call("merchant"):
+		s.map_id = 4
+		XAbyssMerchant.battle = {}
+		XAbyssMerchant.active = false
+		XAlienBattle.on_map_setup(s, s.map_id, 37)
+		XYunshangOrders.on_map_setup(s, s.map_id, 37)
+		XAbyssMerchant.on_map_setup(s, s.map_id, 37)
+		s.map_id = 37
 		var m := XMerchant29Page.new()
 		m.mode = "absorb"
 		await _page(m, "商人吸取")
-		await _page(XMerchant29Page.new(), "商人")
+		await _page(XMerchant29Page.new(), "商人", func(p):
+			p.tree.index = 0
+			p.tree.ok())
 	if want.call("ware"):
 		await _page(XWarehouseScene.new(), "仓库", func(p):
 			p.option = 1
@@ -173,7 +198,11 @@ func _entries(s: XState) -> void:
 			c.position = Vector2(200, 40)
 			c.setup(XSkinBookPage.help_card_data(XDB.rec("Armors", 4012), "armor", false, 420.0)))
 	if want.call("craft"):
-		s.gain_item(XGrowthForge.FRAGMENT, 200)
+		for id in [325, 455]:
+			XCrafting.learn(s, id)
+			for m in XCrafting.recipe(id).materials:
+				if str(m.type) == "item":
+					s.gain_item(int(m.id), int(m.amount))
 		await _page(XCraftingScene.new(), "打造", func(p):
 			p.select_category(XCrafting.CATEGORIES.find("打造"))
 			p.ok())

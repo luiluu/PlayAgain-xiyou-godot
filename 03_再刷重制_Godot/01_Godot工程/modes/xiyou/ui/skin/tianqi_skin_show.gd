@@ -18,10 +18,26 @@ static func dress_card(rec: Dictionary, d: Dictionary) -> void:
 		return
 	if XTianqiQiyinEquip.is_qiyin(rec):
 		_qiyin_card(rec, d)
+		_group(d)
 	elif XTianqiAffixText.robe_split_affixes(rec):
 		_robe_card(rec, d)
+		_group(d)
 	elif trumpet_no(rec) > 0:
 		_trumpet_card(rec, d)
+
+
+## T907：七印、天衣牌上的大数也带千分位（跟别的装备卡一致）
+static func _group(d: Dictionary) -> void:
+	if not XTianqiGearCard.on():
+		return
+	for sec in d.get("sections", []):
+		if sec is Dictionary and sec.has("rows"):
+			sec["rows"] = (sec.rows as Array).map(func(r):
+				if not (r is Dictionary) or r.has("spans") or not r.has("text"):
+					return r
+				var q: Dictionary = r.duplicate()
+				q["text"] = XTianqiGearCard.group_nums(str(r.text))
+				return q)
 
 
 ## T827（D460）：天启篇天衣详情牌——四节清晰排布：自带 → 神纹 → 随机词条（N 条 · X阶，多色 spans） → 说明

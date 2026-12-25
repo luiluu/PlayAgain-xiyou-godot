@@ -1006,6 +1006,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 	for sec in sections:
 		var has_title := str(sec.get("title", "")) != ""
 		var min_sec_h := (SECTION_H if has_title else 14.0) + (roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.5) if (not dry and has_title) else 0.0)
+		if not dry and not has_title and (sec.has("nums") or sec.has("cells") or sec.has("kv_rows") or str(sec.get("tag", "")) == "flavor"):
+			min_sec_h += roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.6)   # T907：一行都放不下就不画，免得牌底只剩几条空分隔线
 		if y + min_sec_h > bottom:
 			break
 		var big: bool = sec.has("size")

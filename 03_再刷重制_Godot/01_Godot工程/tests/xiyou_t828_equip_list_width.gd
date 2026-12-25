@@ -75,7 +75,7 @@ func _setup_scene(parent: Node, tianqi: bool, scientific: bool, view_sz: Vector2
 	var samples := [
 		["玄铁短刃", 14811],                # diff = -35189 -> ▼35189
 		["青冥破军长剑", 185189],            # diff = +135189
-		["天穹裂星圣剑", 12500000],          # 西游科学计数法 +1.25×10⁷ / 启封 +12500000
+		["天穹裂星圣剑", 1250000 if tianqi else 12500000],   # 西游科学计数法 +1.25×10⁷ / 启封 +1,250,000（启封单件主属性最高七万多，留十几倍余量）
 		["混沌终焉大剑", 3520000],           # 科学计数法 +3.52×10⁶
 		["归元短剑", 50000],                 # diff = 0 -> right2 空
 		["微光残剑", 49912],                 # diff = -88 -> 短数字
@@ -164,7 +164,7 @@ func _run_unit_and_layout_checks() -> void:
 	var sk_tq: XSkinEquipPage = eq_tq.skin
 	var row_35189 := _find_row_by_name(sk_tq.list.items, "玄铁短刃")
 	var row_1250w := _find_row_by_name(sk_tq.list.items, "天穹裂星圣剑")
-	check("tq.signed_stays_plain_digits", str(row_1250w.get("right", "")) == "+12500000" and str(row_35189.get("right2", "")) == "▼35189",
+	check("tq.signed_with_commas", str(row_1250w.get("right", "")) == "+1,250,000" and str(row_35189.get("right2", "")) == "▼35,189",
 		[row_35189, row_1250w])
 	check("tq.right2_w_expanded", sk_tq.list.right2_w > 58.0, sk_tq.list.right2_w)
 	_verify_list_geometry("tq_16x9", sk_tq.list)
