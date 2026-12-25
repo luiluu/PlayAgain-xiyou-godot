@@ -197,9 +197,10 @@ func _test_routes() -> void:
 			core.level = 37
 			core.exp = 123
 			core.jinran.tier = 3
-			XOrbs.ensure(core)
-			if not (core.get("augmentSlotItems", []) as Array).is_empty():
-				core.augmentSlotItems[0] = 1
+			core.augmentSlots = ["防具宝珠", "防具宝珠"]
+			core.augmentSlotEnable = [true, true]
+			core.augmentSlotItems = [XOrbs.NONE, XOrbs.NONE]
+			XOrbs.install_to_slot(core, XDB.rec("Items", 451), 0)
 			if not worn:
 				_unwear(s)
 			XItemMarks.toggle_lock(s, core)
@@ -221,7 +222,7 @@ func _test_routes() -> void:
 			pg._chosen(0)
 			var left := [0, 1] if route == "red" else [1, 0]
 			check("once_" + tag, _parts(s) == left and F.route_of(s) == route, _parts(s))
-			check("form_" + tag, is_same(G._core(s), core) and int(core.base) == L.FORM_OF_ROUTE[route] and _keep(core) == keep and XItemMarks.is_locked(s, core), [core.base, keep, _keep(core)])
+			check("form_" + tag, is_same(G._core(s), core) and int(core.base) == L.FORM_OF_ROUTE[route] and _keep(core) == keep and XItemMarks.is_locked(s, core) and str(core.augmentSlotItems[0]) == "item 451", [core.base, keep, _keep(core)])
 			check("worn_" + tag, s.actor(181).raw_equip_list().any(func(e): return is_same(e, core)) == worn and L.wears(s.actor(181), int(core.base)) == worn)
 			var want: Array = F.learn_table_for("fukong_" + route).filter(func(r): return int(r.level) <= 50).map(func(r): return int(r.skillId))
 			var now: Array = s.actor(181).skill_ids.filter(func(id): return F.ALL_FUKONG_SKILLS.has(id))
@@ -259,13 +260,20 @@ func _test_cancel() -> void:
 	h.queue_free()
 	h = await _open(s, "red")
 	pg = h.page()
-	for at in [Vector2(5, 5), pg.dlg.panel_rect().position + Vector2(20, 20)]:
-		pg.dlg._gui_input(_click(at, true))
-		pg.dlg._gui_input(_click(at, false))
+	var out_dlg := pg.dlg
+	var out_pts := [Vector2(5, 5), out_dlg.panel_rect().position + Vector2(20, 20)]
+	for at in out_pts:
+		if pg.dlg == null:
+			break
+		out_dlg._gui_input(_click(at, true))
+		if pg.dlg == null:
+			break
+		out_dlg._gui_input(_click(at, false))
 	check("click_outside", pg.dlg != null and not pg._done and _untouched(s))
-	var bt := pg.dlg.button_rect(1).get_center()
-	pg.dlg._gui_input(_click(bt, true))
-	pg.dlg._gui_input(_click(bt, false))
+	if pg.dlg != null:
+		var bt := pg.dlg.button_rect(1).get_center()
+		pg.dlg._gui_input(_click(bt, true))
+		pg.dlg._gui_input(_click(bt, false))
 	check("click_cancel", pg._done and _untouched(s))
 	h.queue_free()
 	# 「确认」要先选中再点一次；第三下、第四下已没有确认框
@@ -300,10 +308,10 @@ func _test_reasons() -> void:
 		"not_in_party": [func(s): s.party.erase(181), "芙空不在队伍中", ""],
 		"level_34": [func(s): s.actor(181).change_level(34), "芙空 35 级以后再来", ""],
 		"down": [func(s): s.actor(181).hp = 0, "芙空已倒下，恢复后再来", ""],
-		"core_stored": [func(s): _store_core(s), "先把「天赫龙核」从仓库取出来", ""],
+		"core_stored": [func(s): _store_core(s), "请先从仓库取出「天赫龙核」", ""],
 		"core_gone": [func(s): s.lose_gear(_unwear(s), false), "没有找到「天赫龙核」", ""],
 		"no_part": [func(s): s.gain_item(P.STAR_FIRE, -1), "未持有「坠星火」，可在工坊「打造」中制作", "坠星火（红光）（未持有）"],
-		"part_stored": [func(s): _store_part(s), "先把「坠星火」从仓库取出来", "坠星火（红光）"],
+		"part_stored": [func(s): _store_part(s), "请先从仓库取出「坠星火」", "坠星火（红光）"],
 	}
 	for k in cases:
 		var s := _state()

@@ -54,7 +54,7 @@ static func reason(s) -> String:
 	if not a.is_alive():
 		return "芙空已倒下，恢复后再来"
 	if XTianqiJinran.bound_item(s, XTianqiFukong.ACTOR_FUKONG) == null:
-		return "先把「%s」从仓库取出来" % _core_name() if _core(s) != null else "没有找到「%s」" % _core_name()
+		return "请先从仓库取出「%s」" % _core_name() if _core(s) != null else "没有找到「%s」" % _core_name()
 	if _core(s) == null:
 		return "没有找到「%s」" % _core_name()
 	return ""
@@ -70,7 +70,7 @@ static func reason_for(s, route: String) -> String:
 	if XTianqiFukongParts.held_part(s, route):
 		return ""
 	if XTianqiFukongParts.owned(s, int(XTianqiFukongParts.PART_OF_ROUTE[route])) > 0:
-		return "先把「%s」从仓库取出来" % part_name(route)
+		return "请先从仓库取出「%s」" % part_name(route)
 	return "未持有「%s」，可在工坊「打造」中制作" % part_name(route)
 
 
