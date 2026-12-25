@@ -68,6 +68,10 @@ func _run() -> void:
 	_test_hidden()
 	XTianqiPlaceholders.unlock_override = {}
 	XState.current = null
+	for sp in XSound._players:   # 音效还在播就退出会报资源没释放
+		if is_instance_valid(sp):
+			sp.stop()
+	await get_tree().create_timer(0.5, true, false, true).timeout
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit.call_deferred(0 if passed == total else 1)
 
@@ -274,6 +278,7 @@ func _test_cancel() -> void:
 		dlg._gui_input(_click(yes, true))
 		dlg._gui_input(_click(yes, false))
 	check("clicks_once", _parts(s) == [0, 1] and F.route_of(s) == "red")
+	pg.close()   # 不关就放掉宿主，铁匠那段协程会一直挂着
 	h.queue_free()
 	# 铁匠选单里返回、离开
 	s = _state()
