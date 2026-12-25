@@ -157,7 +157,7 @@ func _cards() -> void:
 		check("card_order_%d" % id, ok, lines)
 		if ok:
 			var dmg: Dictionary = XTianqiSkills.spec(id).damage
-			check("card_coef_%d" % id, str(lines[at]).contains("物理攻击 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or str(lines[at]).contains("其余 ×%d" % int(dmg.sub_coef))), [lines[at], dmg])
+			check("card_coef_%d" % id, str(lines[at]).contains("物理攻击 ×%d" % int(dmg.coef)) and (not dmg.has("sub_coef") or str(lines[at]).contains("其余每段 ×%d" % int(dmg.sub_coef))), [lines[at], dmg])
 	check("coefs", range(11701, 11708).map(func(i): return [int(XTianqiSkills.spec(i).damage.coef), int(XTianqiSkills.spec(i).damage.get("sub_coef", 0))]) == [[2, 0], [1, 0], [2, 0], [2, 0], [2, 1], [4, 0], [4, 2]])
 
 

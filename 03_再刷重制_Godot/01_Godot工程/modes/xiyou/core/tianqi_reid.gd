@@ -131,7 +131,7 @@ static func novice_traits(a) -> Array:
 
 
 static func has_armor(id: int) -> bool:
-	return id == ARMOR and on()
+	return id == ARMOR and on() and not locked(ACTOR)
 
 
 ## 六道木剑：按正常专属法宝走（等级、喂入、浸染，本命登记在 jinran.json 183 行），外加「开战自带 1 层轮回」
@@ -225,6 +225,11 @@ static func menu_skill(a, sk: Dictionary) -> Dictionary:
 	return XDB.rec("Skills", DAOS[start_of()]) if int(sk.get("id", 0)) == DAOS[0] and own(a) else sk
 
 
+## 技能页「英勇打击·某道」那一行不写「战斗专用」：两列窄格里会把道名挤掉
+static func hide_reason(a, sk: Dictionary) -> bool:
+	return own(a) and is_dao(int(sk.get("id", 0))) and int(sk.get("occasion", 0)) == 1
+
+
 # ---- 战斗内状态 ----
 
 static func data(a) -> Dictionary:
@@ -310,12 +315,28 @@ static func start_battle(logic) -> void:
 	if _logic == null:
 		return
 	for a in logic.actors:
-		if own(a):
-			_d.erase(a)
-			var d := data(a)
-			d.pos = start_of(logic.state)
-			d.start = d.pos
-			d.layers = 1 if wears_sword(a) else 0
+		_first_enter(logic, a)
+
+
+## 每人每场只建一次：起手道、六道木剑给的 1 层。开战在场的在 start_battle 建，助力位的第一次换上来时建
+static func _first_enter(logic, a) -> void:
+	if not own(a) or _d.has(a):
+		return
+	var d := data(a)
+	d.pos = start_of(logic.state)
+	d.start = d.pos
+	d.layers = 1 if wears_sword(a) else 0
+
+
+## 战斗中换人（XBattleLogic.tianqi_swap）：换下的收起状态栏图标，轮盘、层数、定、转世用没用过都留着；换上的没来过就建，来过就接着用
+static func on_swap(logic, out, h) -> void:
+	if own(out) and _d.has(out):
+		for id in range(ST_DAO, ST_HOLD + 1):
+			if out.state_ids.has(id):
+				logic._state_remove(out, id)
+	if own(h) and _logic != null and is_same(_logic.get_ref(), logic):
+		_first_enter(logic, h)
+		_sync(logic, h)
 
 
 static func setup_done(logic) -> void:
@@ -357,10 +378,10 @@ static func begin(u, skill: Dictionary, primary := true) -> Array:
 	var id := int(skill.get("id", 0))
 	if not own(u) or not _d.has(u) or not is_dao(id):
 		return []
-	var d: Dictionary = _d[u]
-	d.drain = 0.0
 	if not primary:
 		return []
+	var d: Dictionary = _d[u]
+	d.drain = 0.0
 	d.last = mini(id, HEAVEN) - DAOS[0]
 	return [{"type": "reid_dao", "user": u, "dao": d.last, "skipped": false, "wheel": wheel(u)}]
 
@@ -416,9 +437,7 @@ static func finish(logic, u, skill) -> Array:
 		d.skip_turn = int(logic.turn)
 		_step(u, true, logs)
 	elif is_dao(id):
-		if id == HUNGRY and float(d.drain) > 0.0:
-			_heal(logic, u, floorf(float(d.drain) * DRAIN_PCT / 100.0), logs)
-		d.drain = 0.0
+		_drain(logic, u, logs)
 		if id in [HEAVEN, HEAVEN_ALL]:
 			var pct := heaven_heal_pct(logic, u)
 			for t in logic.alive(logic.actors):
@@ -431,6 +450,14 @@ static func finish(logic, u, skill) -> Array:
 		return logs
 	_sync(logic, u)
 	return logs
+
+
+## 饿鬼道吸血：攒下的伤害回 30%。主招在 finish 收一次，再次释放打的在 flush 里收
+static func _drain(logic, u, logs: Array) -> void:
+	var d: Dictionary = _d[u]
+	if float(d.drain) > 0.0:
+		_heal(logic, u, floorf(float(d.drain) * DRAIN_PCT / 100.0), logs)
+	d.drain = 0.0
 
 
 static func _heal(logic, t, amount: float, logs: Array) -> void:
@@ -480,6 +507,15 @@ static func on_death(b) -> void:
 		_d[b].fell = true
 
 
+## 被人救起（XActor.remove_state）：倒下时已经清过轮盘的，把当前这一道挂回状态栏；还没结算的留给 flush
+static func revived(b, id: int, had: bool) -> void:
+	if id != 1 or not had or not own(b) or not _d.has(b) or bool(_d[b].fell) or not b.is_alive():
+		return
+	var logic = _logic.get_ref() if _logic != null else null
+	if logic != null and logic.actors.has(b):
+		_sync(logic, b)
+
+
 static func _can_rebirth(a) -> bool:
 	var d: Dictionary = _d[a]
 	return a.is_dead() and bool(d.fell) and not bool(d.reborn) and int(d.layers) > 0 and knows(a, REBIRTH)
@@ -492,13 +528,17 @@ static func pending(logic) -> bool:
 	return logic.actors.any(func(a): return own(a) and _d.has(a) and _can_rebirth(a))
 
 
-## 行动收尾、回合末各问一次：倒下过的结算转世，或清层回人道
+## 主招收尾、再次释放之后、整次行动最后（破印、反伤等都跑完）、回合末各问一次：
+## 先收再次释放攒下的吸血，再给倒下过的结算转世，或清层回人道
 static func flush(logic) -> Array:
 	var logs := []
 	if _d.is_empty() or not on(logic.state):
 		return logs
 	for a in logic.actors:
-		if not own(a) or not _d.has(a) or not bool(_d[a].fell):
+		if not own(a) or not _d.has(a):
+			continue
+		_drain(logic, a, logs)
+		if not bool(_d[a].fell):
 			continue
 		var d: Dictionary = _d[a]
 		var n := int(d.layers)

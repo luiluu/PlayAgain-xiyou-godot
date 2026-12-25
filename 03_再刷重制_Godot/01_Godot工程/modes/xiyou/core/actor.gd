@@ -446,6 +446,7 @@ func remove_state(id: int) -> void:
 	if had and not _release_repeat(id):
 		release_to_party()
 	XToji.revived(self, id, had)  # 甚尔 removeState 包装：战斗中复活且没有形态时回游云
+	XTianqiReid.revived(self, id, had)  # 天启篇轮回者·里德（T915）：被救起时补回当前这一道的图标
 
 func refresh_resources(random: XRandomStream = null) -> void:
 	super(random)

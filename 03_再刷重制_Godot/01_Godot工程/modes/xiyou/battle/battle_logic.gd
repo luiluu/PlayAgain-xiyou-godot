@@ -1495,6 +1495,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	if XTianqi.SWAP_INIT:
 		_tianqi_enter(h)
 	XTianqiQiling.on_swap(self, out, h)  # 法宝浸染器灵（T599）：换下停用、换上接着用
+	XTianqiReid.on_swap(self, out, h)  # 天启篇轮回者·里德（T915）：第一次上场建轮盘、木剑给层，再上场接着用
 	return h
 
 
@@ -1870,6 +1871,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiAffixBattle.end_action(self, u, skill))  # 天启篇词条「再释放」（弱者专属词条：原生再释放）
 	XTianqiWeakAffix.pop_kind(self)
 	logs.append_array(XTianqiSkills.end_action(self, u, skill))  # 天启篇技能重构：追加释放（每人每回合最多 1 次）
+	logs.append_array(XTianqiReid.flush(self))  # T915：再次释放打出的饿鬼道吸血、再次释放时倒下的转世
 	logs.append_array(XTianqiQiyinEffects.followup_settle(self, u, skill))  # 天启篇 T240：追加出手打倒的也算击倒（叠层、连斩、斩获、再动，最多 3 轮）
 	logs.append_array(XTianqiRunewordSigs.end_action(self, u, skill))  # T680（2M 卓越余威／2O 致密咬住／2O 入殓师序列击倒）
 	logs.append_array(XTianqiOrbSets.end_action(self, u, skill, started, skipped))  # T764（剑魄消耗／春生急救回复／夜行闪避刷新）
@@ -1911,6 +1913,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
 	logs.append_array(XXmasTreeBattle.after_action(self))  # T799 噬冬古树：断枝放人、古树倒下冻枝全断、被驱散的挂树补回
 	logs.append_array(XXmasMountBattle.take_logs(self))  # T802 圣诞G：本次行动里的挂灯、之影、护手、漩涡、鹿角回击、平安夜记录
+	logs.append_array(XTianqiReid.flush(self))  # T915：破印、反伤、骑士等收尾里倒下的，当场判转世（排在判败和发作换人之前）
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
