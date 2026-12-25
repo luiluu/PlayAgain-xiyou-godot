@@ -185,7 +185,7 @@
 | 协调定数，已改（单独提交） | 抽奖书 6507、6620。秘籍表里没有这两本的定数 |
 | 和设计稿或卡面相符 | 米拉 10146、朵莉亚 8152、8153，以及 5780、5737 |
 | 队友自己的状态到期造成，不是这招的 | 561、742、5567、5571、5572、5573、5574 |
-| 没核清 | 西西卡 5891、5898、5924：过一回合后自己最大生命 −9%，没查出来源 |
+| 小A 查清，返修已改 | 西西卡 5891、5898、5924：过一回合后自己最大生命 −9%，是境支「涤尘」洗掉了血轮眼状态 2014，不是这三招的问题 |
 
 状态 294 还有一处在用：符石 3859「作战模式」。它自己的说明就写「最大生命值和最大魔法值 +10000」，启封里会被放大到约 +93%、+229%。没查到掉落或商店来源，设计稿也没提，没改。
 
@@ -215,7 +215,7 @@
 - 相关专项过：`t908`、`phase4`、`growth`、`growth_count`、`nanoha`、`nanoha_batch`、`nanoha_start`、`actor_p0`、`smart_ai`、`smart_ai_eval`、`general_books_b1`、`general_books_b2`、`t528`、`twin_fox`、`weak_c2b`、`pool_text`、`card_variance`、`skill_peak`、`forced_b1`、`old_state_resist`、`random`、`t610_boss_mechanics`、`skills_xcall`、`yunxiao_heal`、`state_effects` 32816/32816、`skill_help_fix`、`t850_old_skills`、`text_fix`、`card_cast` 四片。
 - **一条红，不是本单的**：`xiyou_tianqi_t570` 的异常状态计数写死 74，合了 T896 后是 75；main 已改成 75。
 - 数据校验全过，校验回归 294 条过；漏项扫描 --strict 过，扫描回归 29 条过；语法 1645 个 0 问题是合 main 前的数，合 main 后重跑 1655 个、0 问题；数据校验和漏扫在撤行后也重跑过。
-- **发行空壳检查红 1 处，不是本单的**：`XTianqiResist.type_name`（T889 新加，`modes/xiyou/ui/liuying_help.gd:60` 调用）没登记发行返回值，单独检出 main ec5045ca8 也是同样报错。**出发行包前要补**，本单没动。合 T889 前本单空壳回归 34 条全过。
+- **发行空壳检查红 1 处，不是本单的**：`XTianqiResist.type_name`（T889 新加，`modes/xiyou/ui/liuying_help.gd:60` 调用）没登记发行返回值，单独检出 main ec5045ca8 也是同样报错。main dev.1101 已补，返修后检查过。合 T889 前本单空壳回归 34 条全过。
 - 西游档：12 场自动战斗加 18 次单放，改前改后逐字节一致。自动战斗每场只有 1～3 回合。脚本 `tests/virtual_player/t912_xiyou_ab.tscn`。
 - 云端和本机：奈叶那批前两条逐位一致，爱莉和超强者两批没再对；两批里奈叶的 10 个种子完全一样。
 - **合 main ec5045ca8（含 T889）之后，专项 30 场最后都过**：
