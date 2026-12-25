@@ -84,7 +84,7 @@ static func has_armor(id: int) -> bool:
 
 
 static func armor_rec(id: int, base_table: Array) -> Dictionary:
-	return _build(id, id == SKULL and XTianqiMiemiezi.is_king_saved(), base_table) if has_armor(id) else {}
+	return _build(id, id == SKULL and XTianqiMiemiezi.is_king_now(), base_table) if has_armor(id) else {}
 
 
 ## 效果行（T930 第三节）
@@ -163,14 +163,14 @@ static func set_form(item, route: String) -> bool:
 	return true
 
 
-## 万龙头骨的图标和卡面跟着棘王与否换（XTianqiMiemiezi.set_king 之后调）；底本号不变
+## 万龙头骨的图标和卡面跟着棘王与否换（set_king 之后、咩咩子等级变动时调）；判断同实战形态（is_king_now，含 50 级）；底本号不变
 static func sync_skull(s: XState) -> void:
 	if not on(s):
 		return
 	var item = XTianqiJinran._bound_source(s, XTianqiFukong.ACTOR_MIEMIEZI)
 	if not item is Dictionary or int(item.get("base", 0)) != SKULL:
 		return
-	var king := XTianqiMiemiezi.is_king_saved(s)
+	var king := XTianqiMiemiezi.is_king_now(s)
 	var t: Array = XDB.table("Armors")
 	var old := _build(SKULL, not king, t)
 	var neu := _build(SKULL, king, t)
@@ -199,17 +199,17 @@ static func start_qi(a) -> int:
 	return START_QI if LINK_CORE and XTianqiFukong.own_fukong(a) and wears(a, CORE) else 0
 
 
-## 高空俯冲爆破放完（XTianqiFukongRed.finish）
+## 高空俯冲爆破放完（XTianqiFukongRed.finish）。三条「放完之后」的联动：施放者被反伤打倒了就不给、不占次数、不出战报
 static func after_dive(logic, u) -> Array:
-	if not LINK_STAR or not wears(u, CORE_STAR) or not _take(XTianqiFukong.temp(u), int(logic.turn)):
+	if not LINK_STAR or not u.is_alive() or not wears(u, CORE_STAR) or not _take(XTianqiFukong.temp(u), int(logic.turn)):
 		return []
 	XTianqiFukong.add_qi(logic, u, 1)
-	return [{"type": "battle_text", "text": "天赫龙核·坠星回燃，%s龙气 +1！" % u.display_name()}]
+	return [{"type": "battle_text", "text": "「天赫龙核·坠星」回燃，%s 龙气 +1！" % u.display_name()}]
 
 
 ## 横扫引爆完（XTianqiFukongAlien.finish）：rows＝[[目标, 引爆层数]…]，按目标次序；只给引爆最多且还活着的那个
 static func after_detonate(logic, u, rows: Array) -> Array:
-	if not LINK_VEIN or not wears(u, CORE_VEIN):
+	if not LINK_VEIN or not u.is_alive() or not wears(u, CORE_VEIN):
 		return []
 	var best = null
 	var most := 0
@@ -220,7 +220,7 @@ static func after_detonate(logic, u, rows: Array) -> Array:
 	if best == null or not _take(XTianqiFukong.temp(u), int(logic.turn)):
 		return []
 	XTianqiFukongAlien.add_erosion(logic, best, 1, u)
-	return [{"type": "battle_text", "text": "天赫龙核·黑脉搏动，%s残留 1 层侵蚀！" % best.display_name()}]
+	return [{"type": "battle_text", "text": "「天赫龙核·黑脉」搏动，%s 残留 1 层「侵蚀」！" % best.display_name()}]
 
 
 ## 开战送的棘刺层数（棘王开战本来就满，不送）
@@ -231,8 +231,8 @@ static func start_spikes(a) -> int:
 ## 棘王自己的招剥落金刚棘之后（XTianqiMiemiezi._finish_cast）：每场第一次长回 1 层
 static func after_strip(logic, u) -> Array:
 	var d := XTianqiMiemiezi.temp(u)
-	if not LINK_SKULL_KING or bool(d.get("skull_used", false)) or not XTianqiMiemiezi.is_king(u) or not wears(u, SKULL):
+	if not LINK_SKULL_KING or not u.is_alive() or bool(d.get("skull_used", false)) or not XTianqiMiemiezi.is_king(u) or not wears(u, SKULL):
 		return []
 	d.skull_used = true
 	XTianqiMiemiezi.set_diamond(logic, u, XTianqiMiemiezi.diamond(u) + 1)
-	return [{"type": "battle_text", "text": "万龙头骨嘶鸣，%s长回 1 层金刚棘！" % u.display_name()}]
+	return [{"type": "battle_text", "text": "「万龙头骨」震鸣，%s 长回 1 层「金刚棘」！" % u.display_name()}]

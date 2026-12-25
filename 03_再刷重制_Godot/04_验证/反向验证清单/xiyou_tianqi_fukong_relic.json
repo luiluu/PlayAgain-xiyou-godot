@@ -74,6 +74,66 @@
       "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/jinran.json",
       "find": ", \"forms\": [8122, 8123]",
       "replace": ""
+    },
+    {
+      "name": "T918复核·倒下照给坠星",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "if not LINK_STAR or not u.is_alive() or",
+      "replace": "if not LINK_STAR or"
+    },
+    {
+      "name": "T918复核·倒下照给黑脉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "if not LINK_VEIN or not u.is_alive() or",
+      "replace": "if not LINK_VEIN or"
+    },
+    {
+      "name": "T918复核·倒下照给头骨",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "if not LINK_SKULL_KING or not u.is_alive() or",
+      "replace": "if not LINK_SKULL_KING or"
+    },
+    {
+      "name": "T918复核·换上场不补",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong.gd",
+      "find": "\tif logic == null or not _on(logic.state) or not own(a) or _opened.has(int(a.actor_id)):",
+      "replace": "\tif true:"
+    },
+    {
+      "name": "T918复核·每次换上都补",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong.gd",
+      "find": " or _opened.has(int(a.actor_id)):",
+      "replace": ":"
+    },
+    {
+      "name": "T918复核·头骨不看 50 级",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi.gd",
+      "find": "\treturn a != null and king_level_ok(a)",
+      "replace": "\treturn a != null"
+    },
+    {
+      "name": "T918复核·升降级不换头骨",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong.gd",
+      "find": "\tif own_miemiezi(a):\n\t\tXTianqiFukongRelic.sync_skull(XState.current)  #",
+      "replace": "\tif false:\n\t\tXTianqiFukongRelic.sync_skull(XState.current)  #"
+    },
+    {
+      "name": "T918复核·坠星战报",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "「天赫龙核·坠星」回燃",
+      "replace": "天赫龙核·坠星回燃"
+    },
+    {
+      "name": "T918复核·黑脉战报",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "「天赫龙核·黑脉」搏动",
+      "replace": "天赫龙核·黑脉搏动"
+    },
+    {
+      "name": "T918复核·头骨战报",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "「万龙头骨」震鸣",
+      "replace": "万龙头骨嘶鸣"
     }
   ]
 }

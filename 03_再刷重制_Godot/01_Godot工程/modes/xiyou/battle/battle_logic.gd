@@ -1555,6 +1555,7 @@ func _tianqi_enter(h: XActor) -> void:
 	h.start_warmups()
 	_battle_start_states([h])
 	XTianqiWeakB5A.entered(self, [h])  # 弱者专属词条卡 5A（T885）：换上场的花木兰定打法、小痔痔群归一人
+	XTianqiFukong.entered(self, h)  # T918 复核 P2-2：芙空、咩咩子第一次换上场补开战层数
 	XRaceBattle.state(self, h)
 	h.param_mark_dirty()
 	h.param_refresh()

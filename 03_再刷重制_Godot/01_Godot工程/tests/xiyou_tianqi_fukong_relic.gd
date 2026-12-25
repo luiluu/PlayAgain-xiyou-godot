@@ -40,6 +40,8 @@ func _run() -> void:
 	_test_star_link()
 	_test_vein_link()
 	_test_skull_link()
+	_test_caster_down()
+	_test_helper_swap()
 	_test_xiyou()
 	XTianqiPlaceholders.unlock_override = {}
 	XState.current = null
@@ -208,12 +210,21 @@ func _test_form_keep() -> void:
 	# 棘王：只换图标和卡面
 	var k := _state()
 	var sk: Dictionary = J.bound_item(k, 182)
+	k.actor(182).change_level(50)
 	sk.level = 21
 	var kept := _keep(sk)
 	XTianqiFukong.set_miemiezi_king(k.actor(182), true)
 	check("skull_king_look", int(sk.base) == L.SKULL and int(sk.iconIndex) == L.icon(L.ICON_SKULL_KING) and str(sk.note).contains(L.effect_text(L.SKULL, true)) and _keep(sk) == kept, [sk.iconIndex, sk.note])
 	var kt := _reload(k)
 	check("skull_king_reload", _worn(kt, 182) != null and _js(J.bound_item(kt, 182)) == _js(sk))
+	# 图标、卡面和实战形态同一个判断：已进阶但不到 50 级按平时算，升回来再换（T918 复核 P3-2）
+	for row in [[49, false], [50, true], [30, false], [65, true]]:
+		kt.actor(182).change_level(row[0])
+		var it182: Dictionary = J.bound_item(kt, 182)
+		var rec := XDB.rec("Armors", L.SKULL)
+		check("skull_level_%d" % row[0], MM.is_king(kt.actor(182)) == row[1] and MM.is_king_now(kt) == row[1]
+			and int(it182.iconIndex) == L.icon(L.ICON_SKULL_KING if row[1] else L.ICONS[L.SKULL]) and int(rec.iconIndex) == int(it182.iconIndex)
+			and str(it182.note).contains(L.effect_text(L.SKULL, row[1])) and _keep(it182) == kept, [it182.iconIndex, rec.iconIndex])
 	XTianqiFukong.set_miemiezi_king(kt.actor(182), false)
 	check("skull_back_look", int(J.bound_item(kt, 182).iconIndex) == L.icon(L.ICONS[L.SKULL]) and str(J.bound_item(kt, 182).note).contains(L.effect_text(L.SKULL)))
 
@@ -348,6 +359,110 @@ func _test_skull_link() -> void:
 	logic.act(m, _sk(MM.MM_KING_NEEDLES), logic.enemies[0])
 	check("skull_king_needles", MM.diamond(m) == 5 - MM.NEEDLES_STRIP + 1, MM.diamond(m))
 	logic.end_battle()
+
+
+# ---- 3b. T918 复核：施放者倒下、助力位换上场、战报 ----
+
+## 施放者已倒下：不给层、不占次数、不出战报；活着时出定稿战报
+func _test_caster_down() -> void:
+	var s := _state()
+	_set_route(s, "red")
+	var logic := _battle(s, 181)
+	var a: XActor = logic.actors[0]
+	a.hp = 0
+	check("star_down_nothing", L.after_dive(logic, a).is_empty() and XTianqiFukong.qi(a) == 0 and not XTianqiFukong.temp(a).has("relic_turn"), XTianqiFukong.qi(a))
+	a.hp = a.mhp
+	var said := L.after_dive(logic, a)
+	check("star_text", XTianqiFukong.qi(a) == 1 and said.map(func(x): return x.text) == ["「天赫龙核·坠星」回燃，%s 龙气 +1！" % a.display_name()], said)
+	logic.end_battle()
+	s = _state()
+	_set_route(s, "alien")
+	logic = _battle(s, 181)
+	a = logic.actors[0]
+	A.clear_all_erosion(logic)
+	var e = logic.enemies[0]
+	a.hp = 0
+	check("vein_down_nothing", L.after_detonate(logic, a, [[e, 2]]).is_empty() and A.erosion(e) == 0 and not XTianqiFukong.temp(a).has("relic_turn"), A.erosion(e))
+	a.hp = a.mhp
+	said = L.after_detonate(logic, a, [[e, 2]])
+	check("vein_text", A.erosion(e) == 1 and said.map(func(x): return x.text) == ["「天赫龙核·黑脉」搏动，%s 残留 1 层「侵蚀」！" % e.display_name()], said)
+	logic.end_battle()
+	s = _state()
+	s.actor(182).change_level(60)
+	XTianqiFukong.set_miemiezi_king(s.actor(182), true)
+	logic = _battle(s, 182)
+	var m: XActor = logic.actors[0]
+	MM.set_diamond(logic, m, 3)
+	m.hp = 0
+	check("skull_down_nothing", L.after_strip(logic, m).is_empty() and MM.diamond(m) == 3 and not bool(MM.temp(m).get("skull_used", false)), MM.diamond(m))
+	m.hp = m.mhp
+	said = L.after_strip(logic, m)
+	check("skull_text", MM.diamond(m) == 4 and said.map(func(x): return x.text) == ["「万龙头骨」震鸣，%s 长回 1 层「金刚棘」！" % m.display_name()], said)
+	logic.end_battle()
+
+
+## 证道：助力位的超强者换上场补一次开战层数；换下再换上、倒下复活不再给
+func _test_helper_swap() -> void:
+	var w := XTianqiSkills.ids(XTier.WEAK, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id))
+	for row in [["qi", 181, false, 20, 1], ["spikes", 182, false, 40, 4], ["diamond", 182, true, 60, 5]]:
+		var s := XTianqi.start_new_game(3, "zhengdao", [w[0], w[1], w[2]])
+		XTianqi.take_pending()
+		XState.current = s
+		s.party.clear()
+		s.battle_slots.clear()
+		for id in [w[0], w[1], w[2], row[1]]:
+			_join(s, id)
+		var h := s.actor(row[1])
+		h.change_level(row[3])
+		if row[2]:
+			XTianqiFukong.set_miemiezi_king(h, true)
+		for i in s.battle_slots.size():
+			s.set_battle_slot(i, w[i] if i < 3 else 0)
+		s.set_battle_slot(XTianqi.HELPER_SLOT, row[1])
+		var logic := XBattleLogic.new()
+		logic.elite_roll = 100.0
+		logic.setup(_troop(s, 3), s)
+		var n := func() -> int: return XTianqiFukong.qi(h) if row[0] == "qi" else (MM.diamond(h) if row[0] == "diamond" else MM.spikes(h))
+		check("swap_%s_not_on_field" % row[0], s.helper() == h and not logic.actors.has(h) and n.call() == 0, n.call())
+		var out: XActor = logic.actors[0]
+		var states := func() -> Array: return h.state_ids.filter(func(x): return int(x) > 11500 and int(x) < 11700)
+		check("swap_%s_first" % row[0], logic.tianqi_swap(out) == h and n.call() == row[4] and not states.call().is_empty(), [n.call(), h.state_ids])
+		# 用掉、换下、再换上：不重复给
+		if row[0] == "qi":
+			XTianqiFukong.set_qi(logic, h, 0)
+		elif row[0] == "diamond":
+			MM.set_diamond(logic, h, 1)
+		else:
+			MM.temp(h).spikes = 1
+		var left: int = n.call()
+		logic.tianqi_swap(h)
+		logic.tianqi_swap(out)
+		check("swap_%s_again" % row[0], logic.actors.has(h) and n.call() == left, n.call())
+		# 倒下再站起来、再换一轮：还是不给
+		h.hp = 0
+		XTianqiFukong.on_death(h)
+		left = n.call()
+		h.hp = h.mhp
+		logic.tianqi_swap(h)
+		logic.tianqi_swap(out)
+		check("swap_%s_after_revive" % row[0], logic.actors.has(h) and n.call() == left, [left, n.call()])
+		logic.end_battle()
+		# 下一场照样有一次；开战就在场上的换下换上也只那一份
+		logic = XBattleLogic.new()
+		logic.elite_roll = 100.0
+		logic.setup(_troop(s, 3), s)
+		var on_field := logic.actors.has(h)
+		if not on_field:
+			logic.tianqi_swap(logic.actors[0])
+		check("swap_%s_next_battle" % row[0], n.call() == row[4], [on_field, n.call()])
+		logic.end_battle()
+	var s2 := _state()
+	s2.actor(181).change_level(20)
+	var l2 := _battle(s2, 181)
+	XTianqiFukong.set_qi(l2, l2.actors[0], 0)
+	XTianqiFukong.entered(l2, l2.actors[0])
+	check("swap_starter_no_more", XTianqiFukong.qi(l2.actors[0]) == 0)
+	l2.end_battle()
 
 
 # ---- 4. 西游档 ----

@@ -415,6 +415,8 @@ static func sync_skills(a) -> void:
 		var sid := int(row.skillId)
 		if int(row.level) <= lv and not a.skill_ids.has(sid):
 			a.learn_skill(sid)
+	if own_miemiezi(a):
+		XTianqiFukongRelic.sync_skull(XState.current)  # 等级掉到 50 以下、再升回来，头骨图标和卡面跟着实战形态走
 
 
 ## 当前形态的主动技能 ID 列表（含替代普攻的主动 1）
@@ -935,6 +937,7 @@ static func _clear_unit(logic, a) -> void:
 
 static func start_battle(logic) -> void:
 	_temp.clear()
+	_opened.clear()
 	_queued_extra = null
 	_pending_counters.clear()
 	_in_counter = false
@@ -952,6 +955,24 @@ static func start_battle(logic) -> void:
 			_clear_unit(logic, a)
 			temp(a).qi = mini(QI_MAX, XTianqiFukongRelic.start_qi(a))  # T918 天赫龙核；状态栏在 start_states 补挂
 	XTianqiMiemiezi.start_battle(logic)  # T650 咩咩子转发
+	for a in logic.actors:
+		if own(a):
+			_opened[int(a.actor_id)] = true
+
+
+## 本场拿过开战层数的人（角色号）：换下再换上、倒下复活都不再给
+static var _opened := {}
+
+
+## 助力位换上场（battle_logic._tianqi_enter，T918 复核 P2-2）：开战时没在场上的，第一次上场补一份开战层数
+static func entered(logic, a) -> void:
+	if logic == null or not _on(logic.state) or not own(a) or _opened.has(int(a.actor_id)):
+		return
+	_opened[int(a.actor_id)] = true
+	if own_fukong(a):
+		set_qi(logic, a, mini(QI_MAX, XTianqiFukongRelic.start_qi(a)))
+	else:
+		XTianqiMiemiezi.give_start(logic, a)
 
 
 ## 开战移除 removeAtBattleEnd 状态之后（battle_logic.setup）：补挂开战龙气的状态栏（T918 天赫龙核）
