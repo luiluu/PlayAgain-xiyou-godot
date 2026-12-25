@@ -51,6 +51,17 @@ static func ids() -> Array:
 	return _by_id.keys()
 
 
+## 货架写在这张图的（XTianqiAbyss.route 接在原名单后面）；开关关着没有
+static func shelf_ids(map_id: int) -> Array:
+	data()
+	return _by_id.keys().filter(func(id): return int(_by_id[id].shelf) == map_id) if ENABLED else []
+
+
+## 掉落行里的这件（"weapon:编号"）是表外武器、开关又关着：这一行不加
+static func source_off(key: String) -> bool:
+	return not ENABLED and key.begins_with("weapon:") and not row(int(key.get_slice(":", 1))).is_empty()
+
+
 # ---- 表外武器记录 ----
 
 ## 记录不看 ENABLED：关掉只停特效和来源，手上的武器还认得

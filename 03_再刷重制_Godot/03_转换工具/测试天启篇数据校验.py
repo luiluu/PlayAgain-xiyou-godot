@@ -182,6 +182,38 @@ class CardElemRules(unittest.TestCase):
         self.assertEqual(one('套装(2)：物理伤害+5%'), {})
 
 
+class AbyssWeaponRules(unittest.TestCase):
+    """T931：启封深渊新武器表（反向：改坏一处要报）。"""
+
+    def bad(self, change):
+        t = chk._read_table('abyss_weapons.json')
+        change(t['weapons'])
+        return ' '.join(chk.abyss_weapons_rules(t))
+
+    def test_real(self):
+        self.assertEqual(self.bad(lambda w: None), '')
+
+    def test_fields(self):
+        self.assertIn('id 不重复', self.bad(lambda w: w[1].__setitem__('id', w[0]['id'])))
+        self.assertIn('不认识的键', self.bad(lambda w: w[0].__setitem__('skil_pct', 5)))
+        self.assertIn('特效代码认识', self.bad(lambda w: w[0]['effect'].__setitem__('code', 'x')))
+        self.assertIn('特效参数齐', self.bad(lambda w: w[1]['effect'].pop('max')))
+        self.assertIn('特效参数齐', self.bad(lambda w: w[0]['effect'].__setitem__('pct', 1.5)))
+        self.assertIn('卡面写了每个参数的数', self.bad(lambda w: w[0]['effect'].__setitem__('pct', 16)))
+        self.assertIn('element_pct', self.bad(lambda w: w[0].__setitem__('elements', [])))
+
+    def test_drop_each(self):
+        if not (chk.DB_DIR / 'CodexMerchants.json').is_file():
+            self.skipTest('没有生成数据')
+        g = chk._read_table('abyss_gear.json')
+        self.assertEqual(chk.abyss_gear_rules(g), [])
+        w = chk._read_table('abyss_weapons.json')
+        w['weapons'][0]['shelf'] = 223
+        self.assertIn('表外武器 8301', ' '.join(chk.abyss_gear_rules(g, None, w)))
+        g['drops']['724']['add'].append(['weapon:8301', 0.2])
+        self.assertIn('表外武器 8301', ' '.join(chk.abyss_gear_rules(g)))
+
+
 class OffTableRules(unittest.TestCase):
     """T936：新状态、新技能、表外物品同一个号登记两次要报（T912 和 T928 都用过 10882）。"""
 
@@ -205,6 +237,10 @@ class OffTableRules(unittest.TestCase):
         self.assertIn('"10882": {"from": 1759}', s)
         self.x['skill_rework.json'] = s.replace('"10882": {"from": 1759}', '"10882": {"from": 1759}, "10882": {"from": 222}')
         self.assertIn("skill_rework.json 同一个键写了两遍：['10882']", self.bad())
+
+    def test_new_weapon_twice(self):
+        self.edit('abyss_weapons.json', lambda t: t['weapons'][1].__setitem__('id', 8301))
+        self.assertIn('weapons 表外号 8301 重复登记', self.bad())
 
     def test_state_in_code_range(self):
         self.edit('skill_rework.json', lambda t: t['new_states'].__setitem__('10945', {'from': 26}))

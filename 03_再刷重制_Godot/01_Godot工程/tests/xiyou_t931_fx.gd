@@ -496,6 +496,10 @@ func _stagger() -> void:
 	_hit(a.attack_skill())
 	var l := _hit(fan)
 	check("stagger.attack_keeps", _is(l, a, {}), _why(l))  # 普攻不重置也不换档
+	_hit(a.attack_skill())
+	l = _hit(xuan)
+	check("stagger.attack_keeps_tier", _is(l, a, {t: 12}), _why(l))  # 普攻要是清了档，这里会当第一次、不触发
+	_hit(fan)
 	# 变招：按打出来的那一招算。凡技变成玄技 951，之后再放凡技算换档、放玄技不算
 	var turned := _skill(126)
 	turned.note = "<ChangeTo[0951]: Math.random() < 2>"
@@ -518,11 +522,14 @@ func _thunderfall() -> void:
 	check("thunder.third_all", foes.size() >= 3 and ex.size() == foes.size() and foes.all(func(e): return ex.any(func(x): return is_same(x[0], e) and x[1] == floorf(d * 0.25))), _why(l))
 	check("thunder.reset", _is(_hit(), a, {}))
 	_hit()
+	t2.add_param(3, 3000.0)  # 两人防御不同：各按自己受的伤害算
+	t2.param_mark_dirty()
+	t2.param_refresh()
 	l = _hit(_skill(98932, 1, 2))
 	var all := {}
 	for e in foes:
 		all[e] = 25
-	check("thunder.aoe_own_damage", _is(l, a, all), _why(l))
+	check("thunder.aoe_own_damage", _sum(_direct(l, a, t2)) < _sum(_direct(l, a, t)) and _is(l, a, all), _why(l))
 	_hit()
 	_hit()
 	var miss := _skill(98936)

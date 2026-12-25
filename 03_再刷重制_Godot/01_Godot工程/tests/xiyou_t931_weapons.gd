@@ -23,6 +23,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	kit = Kit.new("xiyou_t931_weapons")
 	_records()
+	_sources()
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -109,6 +110,49 @@ func _records() -> void:
 	check("save_roundtrip", back.gear.any(func(e): return int(e.get("base", 0)) == 8306 and str(e.name).contains("铁卫长戟")))
 
 
+func _rows(id: int) -> Dictionary:
+	var out := {}
+	for x in XBattleLogic._extra_drops(XDB.rec("Enemies", id)):
+		out["%d:%d" % [int(x.kind), int(x.id)]] = float(x.rate)
+	return out
+
+
+## 货架：两张图各多 7 把，原来的一件不少；掉落：每把只由同图一只怪掉，概率同这只怪的防具；开关关着两边都没有
+func _sources() -> void:
+	var s := Kit.new_game()
+	var routes: Dictionary = XDB.table("CodexMerchants").routes
+	var ids := func(m: int) -> Array: return XAbyssMerchant.route(m).pool.map(func(d): return "%s:%d" % [d.db, int(d.id)])
+	var on := {}
+	for m in routes:
+		on[int(m)] = ids.call(int(m))
+	var drops := {}
+	for m in [184, 223]:
+		for e in routes[str(m)].enemyIds:
+			drops[int(e)] = _rows(int(e))
+	W.ENABLED = false
+	for m in on:
+		var mine: Array = W.data().weapons.filter(func(w): return int(w.shelf) == m).map(func(w): return "Weapons:%d" % int(w.id))
+		if m in [184, 223]:
+			check("shelf.%d.seven" % m, mine.size() == 7 and on[m] == ids.call(m) + mine, on[m])
+		elif on[m] != ids.call(m):
+			check("shelf.%d.same" % m, false, on[m])
+	for w in W.data().weapons:
+		var k := "2:%d" % int(w.id)
+		var from: Array = drops.keys().filter(func(e): return drops[e].has(k))
+		var ok: bool = from.size() == 1 and routes[str(int(w.shelf))].enemyIds.map(func(x): return int(x)).has(from[0])
+		check("drop.%d" % int(w.id), ok and drops[from[0]].keys().filter(func(x): return x.begins_with("3:")).all(func(x): return is_equal_approx(drops[from[0]][x], drops[from[0]][k])), [from])
+	check("off.no_drop", drops.keys().all(func(e): return _rows(e).keys().all(func(x): return not x.begins_with("2:83"))))
+	var kept := drops.keys().all(func(e): return _rows(e).keys() == drops[e].keys().filter(func(x): return not x.begins_with("2:83")))
+	check("off.other_drops_same", kept)
+	W.ENABLED = true
+	check("on.drop_back", drops.keys().all(func(e): return _rows(e) == drops[e]))
+	# 商人真能换出来：武器那一组里有这 7 把，拿到手是 70 级不朽
+	for m in [184, 223]:
+		s.map_id = m
+		var got: Array = XTianqiMerchant.bodies(s, "武器", "treasure")
+		check("shelf.%d.bodies" % m, got.size() == 7 and got.all(func(d): return W.ids().has(int(d.id)) and int(XAbyssMerchant.item(d).meta.req_level) == 70), got)
+
+
 ## 同等级品质的旧武器，主攻全给一边时的底子
 func _peer_main(w: Dictionary) -> float:
 	var it := XGear.template("weapon", int(w.template))
@@ -127,3 +171,5 @@ func _xiyou() -> void:
 	XTextFix.sync_mode()
 	check("xiyou.no_rec", W.ids().all(func(i): return XDB.rec("Weapons", i).is_empty()))
 	check("xiyou.off", not W.on(s))
+	check("xiyou.shelf_same", [184, 223].all(func(m): return is_same(XAbyssMerchant.route(m), XDB.table("CodexMerchants").routes[str(m)])))
+	check("xiyou.drop_same", range(723, 744).all(func(e): return is_same(XDB.rec("Enemies", e), XDB.table("Enemies")[e])))

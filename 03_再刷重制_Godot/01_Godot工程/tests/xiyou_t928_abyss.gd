@@ -178,6 +178,7 @@ func _drops() -> void:
 		for r in now:
 			if not wearable(r[0]):
 				bad.append([id, r[0]])
+		now = now.filter(func(r): return not int(r[0].get_slice(":", 1)) in XTianqiAbyssWeapons.ids() or not r[0].begins_with("weapon:"))  # T931 加的行另有专项
 		# 换件的概率照原行：除 160 五只外，概率的多重集是原来的子集
 		if not (id >= 584 and id <= 588):
 			var left := was.map(func(r): return snappedf(r[1], 1e-7))
@@ -207,7 +208,10 @@ func _drops() -> void:
 
 func _floors() -> void:
 	var pd := _pool_delta()
-	check("pool_delta_plus", pd[0] == ["2:1396", "3:2604"], pd[0])
+	var add931: Array = XTianqiAbyssWeapons.ids().map(func(i): return "2:%d" % i)  # T931 启封新武器也进通用池
+	add931.append_array(["2:1396", "3:2604"])
+	add931.sort()
+	check("pool_delta_plus", pd[0] == add931, pd[0])
 	var gone: Dictionary = {}
 	for k in XTianqiAbyss.data().remove:
 		gone[str(k).replace("weapon", "2").replace("armor", "3")] = true

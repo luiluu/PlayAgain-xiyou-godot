@@ -464,6 +464,15 @@
    "note": "装备攻次确实增加时，仅新增一段乘 0.5；T863 起道法连击、词条连击、红印、赤铜指虎多打的那一下也走这一条，按各自比例乘"
   },
   {
+   "id": "abyss_weapon",
+   "name": "深渊新武器特效追加的伤害（XTianqiAbyssWeapons._strike）",
+   "ref": "T931",
+   "fields": ["finalMultiplier"],
+   "status": "allowed",
+   "pool": "底数",
+   "note": "从这次出手已打出的伤害按百分比折，单独一下，不改原来那一下；不再过各线加成、抗性、暴击，不连锁"
+  },
+  {
    "id": "qiyin_derived",
    "name": "七印派生一击的伤害系数（弓与冠再射 50%、连斩 dmg_pct 等，XTianqiQiyinEffects._derived 的 scale）",
    "ref": "D10、D13",
