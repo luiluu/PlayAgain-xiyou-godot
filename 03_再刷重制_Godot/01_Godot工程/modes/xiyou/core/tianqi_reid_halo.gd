@@ -176,7 +176,7 @@ func _init() -> void:
 
 func _layer(painter: Callable) -> Node2D:
 	var n := Node2D.new()
-	n.draw.connect(painter)
+	n.draw.connect(painter.bind(n))  # 画在触发的那个节点上：关特效时待删的旧光圈还可能再画一帧
 	add_child(n)
 	return n
 
@@ -437,15 +437,15 @@ func _part(n: Node2D, part: String, alpha := 1.0, flip := false, pivot := Vector
 	n.draw_texture_rect_region(_atlas, r, Rect2(p[0], p[1], p[2], p[3]), Color(1, 1, 1, alpha))
 
 
-func _draw_base() -> void:
-	_part(_base, "ring_empty")
+func _draw_base(n: Node2D) -> void:
+	_part(n, "ring_empty")
 
 
-func _draw_glow() -> void:
-	_part(_glow, "ring_glow_add")
+func _draw_glow(n: Node2D) -> void:
+	_part(n, "ring_glow_add")
 
 
-func _draw_top() -> void:
+func _draw_top(_n: Node2D) -> void:
 	var e := ease(_turn, -2.0)
 	for i in 6:
 		if i == target or i == _from or flash_left > 0.0:

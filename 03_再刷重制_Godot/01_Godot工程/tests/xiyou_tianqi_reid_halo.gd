@@ -6,6 +6,13 @@ const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const H := preload("res://modes/xiyou/core/tianqi_reid_halo.gd")
 
 
+class CountBattle extends XBattleScene:
+	var popped := 0  # 出过几个弹字
+	func _popup(b: XBattler, value: float, critical: bool, text := "", is_mp := false, is_tp := false) -> void:
+		popped += 1
+		super(b, value, critical, text, is_mp, is_tp)
+
+
 func _run() -> void:
 	TestEnv.isolate("xiyou_tianqi_reid_halo")
 	XSplashScreen.shown = true
@@ -13,6 +20,8 @@ func _run() -> void:
 	XTianqiPlaceholders.unlock_override = {183: true}
 	_icons_test()
 	await _battle()
+	await _act_test()
+	await _lead_test()
 	await _map()
 	await _west()
 	XTianqiPlaceholders.unlock_override = {}
@@ -139,6 +148,38 @@ func _battle() -> void:
 	check("flash_all_lit", _lv(h) == [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], _lv(h))
 	_settle(h)
 	check("flash_cleared", h.flash_left == 0.0 and h.target == 0 and _lv(h) == [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], _lv(h))
+	# 「转」走满第六格：先在天道闪完，再转去新一轮
+	d.pos = 5
+	d.walked = [0, 1, 2, 3, 4]
+	d.steps = 5
+	b.show_views({a: b.logic.view_of(a)})
+	_settle(h)
+	logs = []
+	XTianqiReid._step(a, true, logs)
+	check("turn_events", logs.map(func(l): return l.type) == ["reid_dao", "reid_layer"])
+	H.note(sp, logs[0])
+	check("turn_waits_flash", h.target == 5 and h.flash_left == 0.0, h.target)
+	H.note(sp, logs[1])
+	for i in 6:
+		h._sync(0.05)
+	check("turn_flash_first", h.target == 5 and h.flash_left > 0.0 and _lv(h) == [1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [h.target, _lv(h)])
+	_settle(h)
+	check("turn_then_next", h.target == 0 and _lv(h) == [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], [h.target, _lv(h)])
+	# 没走满的「转」当场转
+	logs = []
+	d.pos = 2
+	d.walked = [0, 1]
+	d.steps = 2
+	b.show_views({a: b.logic.view_of(a)})
+	_settle(h)
+	XTianqiReid._step(a, true, logs)
+	H.note(sp, logs[0])
+	check("turn_mid", logs.size() == 1 and h.target == 3, h.target)
+	d.pos = 0
+	d.walked = []
+	d.steps = 0
+	b.clear_views()
+	_settle(h)
 	# 跟着走位、浮起、藏人
 	sp.position += Vector2(-80, 12)
 	sp.sprite.position.y = -30.0
@@ -177,6 +218,15 @@ func _battle() -> void:
 	XConfig._values["codexScreenFx"] = true
 	h._sync(1.0)
 	check("fx_back", h._glow != null)
+	# 换装卡换了形象：不画；取下再画
+	var key0 := sp._look_key
+	b.show_views({a: b.logic.view_of(a).merged({"look": "Enemy_General_M|card"}, true)})
+	await _frames(2)
+	check("card_no_halo", sp._look_key.contains("|card") and H.of(sp) == null, sp._look_key)
+	b.clear_views()
+	await _frames(2)
+	check("card_off", sp._look_key == key0 and H.of(sp) != null, sp._look_key)
+	h = H.of(sp)
 	H.ENABLED = false
 	H.update_sprite(sp)
 	check("switch_off", H.of(sp) == null)
@@ -184,6 +234,121 @@ func _battle() -> void:
 	await _frames(2)
 	check("switch_on", H.of(sp) != null)
 	XConfig._values["codexScreenFx"] = fx0
+	b.queue_free()
+	await _frames(3)
+
+
+func _open_battle(ids: Array) -> CountBattle:
+	_party(ids)
+	var b := CountBattle.new()
+	b.setup(2, true, false, {})
+	add_child(b)
+	await _frames(5)
+	for e in b.logic.enemies:
+		e.add_param(0, 99999999.0)
+		e.param_refresh()
+		e.hp = e.mhp
+	for i in 1200:  # 等入场走完、轮到下指令，主流程不再动画面
+		if b.cmd_win != null and b.cmd_win.active:
+			break
+		await get_tree().process_frame
+	check("battle_ready", b.cmd_win != null and b.cmd_win.active)
+	return b
+
+
+## 真结算、真演一次，逐帧记下序列指令、人的动作、神环。
+## 原版插件锁死战斗坐标（见 XSequencePlayer 头注释）：「move user」只有走步动作和计时，人不离开站位，所以查动作不查位移
+func _play_watch(b: XBattleScene, a: XActor, logs: Array) -> Dictionary:
+	var sp: XBattlerSprite = b.sprites[a]
+	var h := H.of(sp)
+	var got := {"cmds": [], "motions": [], "effects": [], "targets": [], "gap": 0.0, "hits": 0, "seq": 0}
+	var state := {"done": false}
+	var run := func() -> void:
+		await b._play(logs)
+		state.done = true
+	run.call()
+	for i in 2400:
+		if state.done:
+			break
+		var p: XSequencePlayer = b.seq_player
+		if p != null:
+			got.seq += 1
+			got.cmds = p.cmds
+			if got.motions.is_empty() or got.motions[-1] != sp.motion:
+				got.motions.append(sp.motion)
+			if h != null:
+				got.gap = maxf(got.gap, h.global_position.distance_to(sp.sprite.global_position + h._drop))
+				if got.targets.is_empty() or got.targets[-1] != h.target:
+					got.targets.append(h.target)
+		await get_tree().physics_frame
+	got.done = state.done
+	got.effects = got.cmds.filter(func(c): return str(c[1]).to_upper() == "ACTION EFFECT").map(func(c): return int(c[0]))
+	return got
+
+
+## 六道真出招：7 招都交给行动序列；前冲、挥剑、多段一段一段打；出招时指针停在这一道，演完才转去下一道
+func _act_test() -> void:
+	var b := await _open_battle([183, 11, 13, 8])
+	var a := XState.current.actor(183)
+	var h := H.of(b.sprites[a])
+	var d := XTianqiReid.data(a)
+	var segs := {11701: 1, 11702: 2, 11703: 1, 11704: 2, 11705: 2, 11706: 3, 11707: 3}
+	for id in segs:
+		var dao: int = mini(id, 11706) - 11701
+		d.pos = dao
+		d.steps = dao
+		d.walked = range(dao)
+		b.clear_views()
+		_settle(h)
+		var logs := b.logic.act(a, XDB.rec("Skills", id), b.logic.enemies[0])
+		var types := logs.map(func(l): return str(l.type))
+		check("act_%d_between" % id, types.find("reid_dao") > types.find("action") and types.find("reid_dao") < types.find("seq_phase"), types.slice(0, 6))
+		var got := await _play_watch(b, a, logs)
+		check("act_%d_sequence" % id, got.done and got.seq > 0, [got.done, got.seq])
+		var walk: int = got.motions.find("walk")
+		check("act_%d_moves" % id, walk >= 0 and got.motions.find("swing") > walk, got.motions)
+		check("act_%d_follows" % id, got.gap < 1.0, got.gap)
+		var apart := true
+		for i in range(1, got.effects.size()):
+			apart = apart and got.effects[i] - got.effects[i - 1] >= 5
+		check("act_%d_apart" % id, got.effects.size() >= segs[id] and apart, got.effects)
+		check("act_%d_pointer" % id, got.targets == [dao], got.targets)
+		_settle(h)
+		check("act_%d_next" % id, h.target == (dao + 1) % 6, h.target)
+	b.queue_free()
+	await _frames(3)
+
+
+## 别的夹在中间的记录（种族提示、甚尔武器库先打的一下、回血、字）也不打断序列，自己也照样放出来
+func _lead_test() -> void:
+	var b := await _open_battle([11, 13, 8])
+	var a := XState.current.actor(11)
+	var e: XBattler = b.logic.enemies[0]
+	var skill := XDB.rec("Skills", 4410)
+	var base := b.logic.act(a, skill, e)
+	var at: int = base.map(func(l): return str(l.type)).find("action") + 1
+	check("lead_base", str(base[at].type) == "seq_phase", str(base[at].type))
+	b.popped = 0
+	var plain := await _play_watch(b, a, base)
+	var plain_popped := b.popped
+	check("lead_plain", plain.done and plain.seq > 0 and plain.motions.has("swing"), plain)
+	var hit: Dictionary = base.filter(func(l): return l.type == "hit")[0]
+	var rows := {
+		"text": {"type": "battle_text", "text": "字"},
+		"toast": {"type": "toast", "text": "猎物"},
+		"hit": hit.duplicate(),
+		"regen": {"type": "regen", "target": a, "hp": -5.0, "views": b.logic.views([a])},
+	}
+	for k in rows:
+		var logs := base.duplicate()
+		logs.insert(at, rows[k])
+		b.popped = 0
+		var got := await _play_watch(b, a, logs)
+		check("lead_%s_popup" % k, b.popped == plain_popped + (1 if k in ["hit", "regen"] else 0), [b.popped, plain_popped])
+		check("lead_%s" % k, got.done and got.cmds == plain.cmds and got.seq > 0 and got.motions == plain.motions, [got.seq, plain.seq, got.motions, plain.motions])
+	# 没有序列的行动不误认后一次行动的序列
+	check("lead_next_action", XBattleScene._seq_start([{"type": "hit"}, {"type": "action"}, {"type": "seq_phase"}], 0) == -1)
+	check("lead_none", XBattleScene._seq_start([{"type": "hit"}, {"type": "toast"}], 0) == -1)
 	b.queue_free()
 	await _frames(3)
 
@@ -267,6 +432,10 @@ func _map() -> void:
 	s.player_costume = {"characterName": "Actor2", "characterIndex": 0}
 	map.refresh_party_sprites()
 	check("map_costume", str(ch.pose_original) != str(s.actor(183).data().characterName) and H.of(ch) == null, ch.pose_original)
+	# 同一张图集、别的序号（Actor11 第 6 格是克莱德）：也不画
+	s.player_costume = {"characterName": str(s.actor(183).data().characterName), "characterIndex": 6}
+	map.refresh_party_sprites()
+	check("map_costume_same_sheet", ch.character_index == 6 and H.of(ch) == null, [ch.character_name, ch.character_index])
 	s.player_costume = {}
 	map.refresh_party_sprites()
 	check("map_costume_back", H.of(ch) != null)
@@ -277,6 +446,7 @@ func _map() -> void:
 	map.refresh_party_sprites()
 	check("map_follower", H.of(map.player) == null and H.of(map.followers[0]) != null and H.of(map.followers[1]) == null)
 	_queue_test(map)
+	_npc_test(map)
 	s.party.assign([11, 13])
 	s.set_battle_slot(1, 13)
 	s.set_battle_slot(2, 0)
@@ -324,6 +494,71 @@ func _queue_test(map: XMapScene) -> void:
 	H.ENABLED = true
 	H.update_map(reid)
 	mates[0].locate(14, 14)
+
+
+## 环不盖地图上的 NPC：同层的人在前面，里德沉一层；「角色下方」的人，环放到最下面；看不见的不算
+func _npc_test(map: XMapScene) -> void:
+	var reid: MVCharacter = map.followers[0]
+	var h := H.of(reid)
+	for c in map.followers + [map.player]:
+		if c != reid:
+			c.locate(30, 30)
+	for e in map.events:
+		if absi(e.grid.x - 14) < 6 and absi(e.grid.y - 14) < 6:
+			e.visible = false
+	reid.locate(14, 14)
+	var npc := MVEvent.new()
+	npc.tilemap = reid.tilemap
+	npc.set_image("Actor1", 0)
+	map.events.append(npc)
+	map.chars.add_child(npc)
+	npc.process_mode = Node.PROCESS_MODE_DISABLED
+	var put := func(x: int, y: int, layer := 1) -> void:
+		npc.priority_type = layer
+		npc.locate(x, y)
+		h._sync(0.0)
+	var over := func() -> int: return reid.z_index + h.z_index  # 环的实际层
+	for dir in [2, 4, 6, 8]:
+		reid.set_direction(dir)
+		for at in [Vector2i(14, 13), Vector2i(13, 14), Vector2i(15, 13)]:
+			put.call(at.x, at.y)
+			check("npc_%d_%s" % [dir, at], over.call() < npc.z_index, [over.call(), npc.z_index])
+			put.call(at.x, at.y, 0)
+			check("npc_low_%d_%s" % [dir, at], over.call() < npc.z_index or not H._body(npc).intersects(Rect2(H.ring_rect(h.key).position + reid.position - npc.position, H.ring_rect(h.key).size)), [over.call(), npc.z_index])
+			check("npc_low_reid_%d_%s" % [dir, at], reid.z_index == 0)
+	reid.set_direction(8)
+	put.call(14, 13)
+	check("npc_sinks", reid.z_index == -1 and h.z_index == 0)
+	put.call(14, 14)
+	check("npc_same_cell", reid.z_index == 0 and h.z_index == -2, [reid.z_index, h.z_index])
+	put.call(14, 15)
+	check("npc_behind", reid.z_index == 0 and h.z_index == 0)
+	put.call(14, 10)
+	check("npc_far", reid.z_index == 0 and h.z_index == 0)
+	put.call(14, 13)
+	for k in ["transparent", "opacity", "visible"]:
+		var keep = npc.get(k)
+		npc.set(k, true if k == "transparent" else (0 if k == "opacity" else false))
+		h._sync(0.0)
+		check("npc_unseen_" + k, reid.z_index == 0 and h.z_index == 0)
+		npc.set(k, keep)
+	npc.set_image("!Door1", 0)
+	put.call(14, 13, 0)
+	check("npc_floor_thing", h.z_index == 0)
+	map.events.erase(npc)
+	npc.queue_free()
+	# 隐身的队友不算
+	map.player.locate(14, 13)
+	h._sync(0.0)
+	check("mate_seen", reid.z_index == -1)
+	map.player.transparent = true
+	h._sync(0.0)
+	check("mate_transparent", reid.z_index == 0)
+	map.player.transparent = false
+	map.player.opacity = 0
+	h._sync(0.0)
+	check("mate_faded", reid.z_index == 0)
+	map.player.opacity = 255
 
 
 func _west() -> void:

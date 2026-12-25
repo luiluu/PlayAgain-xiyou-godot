@@ -54,7 +54,7 @@
   {
    "name": "走满闪一次",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
-   "find": "\t\t\t\tXTianqiReidHalo.note(sprites.get(l.user), l)",
+   "find": "\t\t\t\tXTianqiReidHalo.note(sprites.get(l.user), l)  #",
    "replace": "\t\t\t\tpass  #"
   },
   {
@@ -96,8 +96,8 @@
   {
    "name": "背面在人前",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": "z_index = 0 if front else -1",
-   "replace": "z_index = -1"
+   "find": "(0 if front else -1)",
+   "replace": "(-1)"
   },
   {
    "name": "四向换图",
@@ -156,19 +156,19 @@
   {
    "name": "环在全队人物下面",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": "z_index = 0 if front else -1",
-   "replace": "z_index = 0"
+   "find": "(0 if front else -1)",
+   "replace": "(0)"
   },
   {
    "name": "背面不盖前面的队友",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": "_sink(front and _mate_ahead())",
+   "find": "_sink(front and under == SINK)",
    "replace": "_sink(false)"
   },
   {
    "name": "叠在一起不沉",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": " and (gap.y <= -MATE_GAP or absf(gap.x) >= MATE_GAP)",
+   "find": " or (gap.y > -MATE_GAP and absf(gap.x) < MATE_GAP)",
    "replace": ""
   },
   {
@@ -182,6 +182,72 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
    "find": "roundf(y * DROP_SIDE)",
    "replace": "0.0"
+  },
+  {
+   "name": "神环提示打断序列（返修前）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\tif type == \"seq_phase\":",
+   "replace": "\t\tif type == \"reid_dao\":\n\t\t\treturn -1\n\t\tif type == \"seq_phase\":"
+  },
+  {
+   "name": "只放行字和神环（别的照旧打断）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\tif type == \"action\" or type.begins_with(\"seq\"):",
+   "replace": "\t\tif not type in [\"battle_text\", \"reid_dao\", \"reid_layer\"]:"
+  },
+  {
+   "name": "越过下一次行动找序列",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\tif type == \"action\" or type.begins_with(\"seq\"):",
+   "replace": "\t\tif type.begins_with(\"seq\"):"
+  },
+  {
+   "name": "夹着的那条不放出来",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\t\t\t\t_lead_visual(t)",
+   "replace": "\t\t\t\tpass"
+  },
+  {
+   "name": "更衣同图集不比序号",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " and int(ch.character_index) == int(a.data().characterIndex)",
+   "replace": ""
+  },
+  {
+   "name": "换装卡不隐",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " and not sp._look_key.contains(\"|card\")",
+   "replace": ""
+  },
+  {
+   "name": "转走满先转指针",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "(l.wheel.walked as Array).size() >= 6",
+   "replace": "false"
+  },
+  {
+   "name": "不看地图上的 NPC",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "[map.events, map.followers, [map.player]]",
+   "replace": "[map.followers, [map.player]]"
+  },
+  {
+   "name": "盖住角色下方的人",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "z_index = -2 if under == LOW else",
+   "replace": "z_index ="
+  },
+  {
+   "name": "隐身的人也算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " or c.transparent or c.opacity <= 0 or c._anim_hidden",
+   "replace": ""
+  },
+  {
+   "name": "地上的物件也算人",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\treturn c.priority_type != 0 or not c.is_object()",
+   "replace": "\treturn true"
   }
  ]
 }

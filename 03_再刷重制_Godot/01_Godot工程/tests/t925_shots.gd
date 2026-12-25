@@ -90,6 +90,7 @@ func _battle(tag: String) -> void:
 		sp.set_motion("dead")
 		a.hp = 0.0
 		a.add_state(1)
+		b._refresh_status()
 		await get_tree().create_timer(0.4).timeout
 		await _shot("%s_%s_dead" % [tag, row[0]])
 		await _close(b)
@@ -116,10 +117,48 @@ func _act(tag: String) -> void:
 		b._picked.emit("attack")
 		await _frames(6)
 		b._picked.emit(b.logic.enemies[0])
-		for i in 9:
-			await get_tree().create_timer(0.22).timeout
-			await _shot("%s_act_%s_%d" % [tag, row[0], i])
+		await _act_frames(b, "%s_act_%s" % [tag, row[0]])
 		await _close(b)
+
+
+## 出招途中：前冲（走步）、每段命中后几帧、收招闪圈、转到下一道，各一张
+func _act_frames(b: XBattleScene, name: String) -> void:
+	var a := XState.current.actor(REID)
+	var sp: XBattlerSprite = b.sprites[a]
+	var got := {}
+	for i in 900:
+		await get_tree().physics_frame
+		var p := b.seq_player
+		if p == null or not is_same(p.user, a):
+			if got.has("walk"):
+				break
+			continue
+		if sp.motion == "walk" and not got.has("walk"):
+			got.walk = 1
+			_snap(name + "_walk")
+		var fx := p.cmds.filter(func(c): return str(c[1]).to_upper() == "ACTION EFFECT")
+		if not fx.is_empty() and p.frame - int(fx[-1][0]) >= 5 and not got.has(fx.size()):
+			got[fx.size()] = 1
+			_snap("%s_hit%d" % [name, fx.size()])
+	var h := XTianqiReidHalo.of(sp)
+	for i in 300:
+		if h.flash_left > 0.0 and h.flash_left < 0.45:
+			_snap(name + "_flash")
+			break
+		await get_tree().physics_frame
+	for i in 300:
+		if h.flash_left <= 0.0 and h._turn >= 1.0 and h.target == 0:
+			break
+		await get_tree().physics_frame
+	_snap(name + "_next")
+
+
+## 不等帧，当场画一张
+func _snap(name: String) -> void:
+	XSkinNoticeLane.reset()
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_jpg(out_dir.path_join(name + ".jpg"), 0.9)
+	print("SHOT ", name)
 
 
 func _open_map(x: int, y: int, order: Array) -> XMapScene:
