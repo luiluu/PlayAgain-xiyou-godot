@@ -2736,6 +2736,11 @@ func _mouse_to_window(event: InputEventMouseButton) -> bool:
 
 
 func _nearest_target(pos: Vector2):
+	# T926 P2-1：点中启封敌人角标（含名牌右侧摆位）优先选中所属敌人，与别敌图重叠时以角标所属为准
+	if _target_mode == "enemy" and tianqi_weak_badges != null and is_instance_valid(tianqi_weak_badges):
+		var hit := tianqi_weak_badges.enemy_at_point(pos, _target_pool)
+		if hit != null:
+			return hit
 	var best = null
 	var best_d := 1e9
 	for b in _target_pool:

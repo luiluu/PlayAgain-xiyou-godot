@@ -175,8 +175,25 @@ func _run() -> void:
 		_apply_n(sc1.logic, sc1.logic.enemies[3], 3)
 		await _shoot_pair(sc1, "t144_1to4", tag)
 
-		# 3. 死亡与换位重排（仅在 PC 截，手机同样受同一算法控制）
+		# 3. 前踏途中不跳位对比 + 死亡与换位重排（仅在 PC 截，手机同样受同一算法控制）
 		if not bool(cfg.mobile):
+			var e_a: XEnemy = sc1.logic.enemies[0]
+			var sp_a: XBattlerSprite = sc1.sprites[e_a]
+			var img_still := await _snap()
+			var rb_mid := sc1.tianqi_weak_badges.enemy_layout_rebuilds
+			sp_a.position = sp_a.home + Vector2(36.0, 0.0)
+			for e in sc1.gauges:
+				sc1.gauges[e].name_timer = 3.0
+				sc1.gauges[e].name_alpha = 255.0
+			sc1.tianqi_weak_badges.refresh_layout()
+			var img_step := await _snap()
+			var rb_mid_after := sc1.tianqi_weak_badges.enemy_layout_rebuilds
+			var cmp_step := _stitch_side_by_side(img_still, img_step)
+			cmp_step.save_png(out_dir.path_join("t144_step_mid_%s.png" % tag))
+			print("SHOT step_mid_%s rebuilds=%d->%d" % [tag, rb_mid, rb_mid_after])
+			sp_a.position = sp_a.home
+			sc1.tianqi_weak_badges.refresh_layout()
+
 			var e_b: XEnemy = sc1.logic.enemies[1]
 			e_b.hp = 0
 			e_b.add_state(1)
@@ -188,10 +205,11 @@ func _run() -> void:
 			sc1.tianqi_weak_badges.refresh_layout()
 			var img_die := await _snap()
 			img_die.save_png(out_dir.path_join("t144_after_death_%s.png" % tag))
-			# 换位：把 C 挪到 A 正上方
-			var e_a: XEnemy = sc1.logic.enemies[0]
+			# 真换位：把 C 挪到 A 正上方（同步改 home 与 position）
 			var e_c: XEnemy = sc1.logic.enemies[2]
-			sc1.sprites[e_c].position = sc1.sprites[e_a].position + Vector2(30.0, -195.0)
+			var new_c := sp_a.home + Vector2(30.0, -195.0)
+			sc1.sprites[e_c].home = new_c
+			sc1.sprites[e_c].position = new_c
 			for e in sc1.gauges:
 				sc1.gauges[e].name_timer = 3.0
 				sc1.gauges[e].name_alpha = 255.0
