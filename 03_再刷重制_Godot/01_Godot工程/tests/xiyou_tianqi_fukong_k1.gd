@@ -92,7 +92,9 @@ func _find_state_by_restriction(min_r: int, max_r: int) -> int:
 
 
 func _run() -> void:
+	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	XMessageBox.auto = true
+	XTianqiFukongRelic.ENABLED = false  # T918：本场量技能本身，不戴专属法宝（法宝联动在 xiyou_tianqi_fukong_relic）
 	XTianqiFukong.ENABLED = true
 	XTianqiFukong.clear_cache()
 	XTianqiPlaceholders.unlock_override = {181: true, 182: true}
@@ -107,6 +109,7 @@ func _run() -> void:
 	_test_provisional_and_xiyou_guard()
 
 	XTianqiPlaceholders.unlock_override = {}
+	XTianqiFukongRelic.ENABLED = true
 	XTianqiFukong.ENABLED = true
 	XState.current = null
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
@@ -204,7 +207,9 @@ func _test_skeleton_and_learns() -> void:
 		if sk.is_empty():
 			bad_cards.append([sid, "missing"])
 			continue
-		var lines := str(sk.get("description", "")).split("\n")
+		if str(sk.get("description", "")) != "":  # 旧式说明和名目面板是两份同样的字（T935 收尾 2）
+			bad_cards.append([sid, "description"])
+		var lines: Array = XTianqiFukong._all_specs()[sid][9]
 		if lines.size() > 4:
 			bad_cards.append([sid, "lines", lines.size()])
 		for ln in lines:

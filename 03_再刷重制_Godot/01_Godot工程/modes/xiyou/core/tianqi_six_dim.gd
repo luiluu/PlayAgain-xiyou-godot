@@ -50,6 +50,8 @@ static func of_actor(actor_id: int) -> Dictionary:
 	if not active():
 		return neutral()
 	var row = data().get("actors", {}).get(str(actor_id))
+	if row == null and XTianqiReid.owns_actor(actor_id) and not XTianqiReid.locked(actor_id):  # T915：里德开放后读占位段那一行（没挪进 actors，免得进档位均值和对账名单）
+		row = data().get("placeholders", {}).get(str(actor_id))
 	return _six(row) if row is Dictionary else neutral()
 
 

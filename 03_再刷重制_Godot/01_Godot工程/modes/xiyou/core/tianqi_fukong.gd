@@ -332,7 +332,7 @@ static func form_of(a) -> String:
 
 ## 芙空 35 级觉醒路线（T648，T647 核 P3④）：存在天启篇存档 flags.tianqi.fukong.route（"base"｜"red"｜"alien"），
 ## 不再挂对象 meta（meta 不进存档，读档后路线会丢）。老档缺这个分区或缺键一律当 "base"；西游档读不到天启篇区，恒 "base"。
-## 觉醒入口未接（Kyo 12-01：进阶条件还没设计）：不做到 35 级自动觉醒、不做读档补觉醒，只留 set_fukong_route 接口。
+## 不到 35 级自动觉醒、不做读档补觉醒；入口是铁匠升阶（T920，XTianqiFukongForge），选定后不可更换。
 const SAVE_SECTION := "fukong"
 const ROUTES := ["base", "red", "alien"]
 
@@ -352,23 +352,37 @@ static func route_of(s = null) -> String:
 	return r if ROUTES.has(r) else "base"
 
 
-## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）
-static func set_fukong_route(a, route: String) -> void:
+## 只给测试用：允许反复切路线。发行构建里不看这个值（_route_free）
+static var test_free_route := false
+
+
+static func _route_free() -> bool:
+	return test_free_route and not ReleaseEntry.is_release()
+
+
+## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）。
+## 选定后不可更换（T920）：存档里已是红光或异化时，改成别的一律拒绝，什么都不动，返回 false
+static func set_fukong_route(a, route: String) -> bool:
 	if not own_fukong(a):
-		return
+		return false
 	var norm := route if ROUTES.has(route) else "base"
 	var st = XState.current
+	var now := route_of(st)
+	if now != "base" and norm != now and not _route_free():
+		return false
 	if st != null:
 		var d: Dictionary = XTianqiSave.section(st, SAVE_SECTION)
 		d["route"] = norm
 	sync_skills(a)
+	return true
 
 
 ## 设置咩咩子 50 级棘王进阶状态并同步技能表
 static func set_miemiezi_king(a, is_king: bool) -> void:
 	if not own_miemiezi(a):
 		return
-	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口（进阶条件）未接
+	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口在 XTianqiMiemieziSoul.advance（T921）
+	XTianqiFukongRelic.sync_skull(XState.current)  # T918 万龙头骨换图标和卡面
 	sync_skills(a)
 
 
@@ -401,6 +415,8 @@ static func sync_skills(a) -> void:
 		var sid := int(row.skillId)
 		if int(row.level) <= lv and not a.skill_ids.has(sid):
 			a.learn_skill(sid)
+	if own_miemiezi(a):
+		XTianqiFukongRelic.sync_skull(XState.current)  # 等级掉到 50 以下、再升回来，头骨图标和卡面跟着实战形态走
 
 
 ## 当前形态的主动技能 ID 列表（含替代普攻的主动 1）
@@ -457,13 +473,26 @@ static func attack_id(a, fallback: int) -> int:
 
 # ---- XDB.rec 数据库视图（仅天启篇存档可见；西游档一律不走） ----
 
+## 读档途中（XTextFix.begin_load）认目标档，不认当前档：冷启动读档时当前档是空的，照 _on() 会按占位模板（11 里德）建人、职业变成里德的（T937）
 static func touches_actor(id: int) -> bool:
-	return _on() and ACTORS.has(id)
+	return ENABLED and ACTORS.has(id) and XTextFix.tq_on()
 
 
 ## T914：两人的行走图（单人 $ 图 3×4、48×48 格）。发行空壳给 ""、图也不进包（content/tianqi/* 排除）
 const WALK_DIR := "res://content/tianqi/fukong_miemiezi_walk/"
 const WALK_NAMES := {ACTOR_FUKONG: "$TianqiFukong_Walk", ACTOR_MIEMIEZI: "$TianqiMiemiezi_Walk"}
+
+## T934（D531 定稿）：两人的专属头像（144×144 单格透明 RGBA PNG；芙空_A、咩咩子_B）
+## 回退／缺图兜底：FACE_ART = false 或文件缺失时 face_path 返回 ""，界面显示空圆／空框，不退回里德的脸
+static var FACE_ART := true
+const FACE_DIR := "res://content/tianqi/fukong_miemiezi_face/"
+const FACE_NAMES := {ACTOR_FUKONG: "TianqiFukong_Face", ACTOR_MIEMIEZI: "TianqiMiemiezi_Face"}
+
+## T684／T914／T934：两人的专属战斗侧视图（1152×768，9×6 格，每格 128×128）
+## 回退／缺图兜底：BATTLER_ART = false 或文件缺失时 battler_path 返回 ""，不退回里德占位图
+static var BATTLER_ART := true
+const BATTLER_DIR := "res://content/tianqi/fukong_miemiezi_sv/"
+const BATTLER_NAMES := {ACTOR_FUKONG: "TianqiFukong_SV", ACTOR_MIEMIEZI: "TianqiMiemiezi_SV"}
 
 
 ## XDB.img_path("characters", name) 问这里；不是这两张图返回 ""。不看当前档位：存档列表、更衣记录在别处也要认得名字
@@ -474,9 +503,36 @@ static func walk_path(name: String) -> String:
 	return p if ResourceLoader.exists(p) else ""
 
 
+## XDB.img_path("faces", name) 问这里；不是这两张图、关开关或缺失时返回 ""（不退回里德的脸）
+static func face_path(name: String) -> String:
+	if not FACE_ART or not FACE_NAMES.values().has(name):
+		return ""
+	var p := FACE_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## XDB.img_path("sv_actors", name) 问这里；不是这两张图、关开关或缺失时返回 ""（不退回里德占位图）
+static func battler_path(name: String) -> String:
+	if not BATTLER_ART or not BATTLER_NAMES.values().has(name):
+		return ""
+	var p := BATTLER_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## 按指定档位取角色记录（开局页、冷启动读档页看天启档时不依赖 XState.current；西游档原样返回）
+static func actor_rec_for(id: int, is_tianqi: bool, base: Dictionary) -> Dictionary:
+	if not ENABLED or not is_tianqi or not ACTORS.has(id):
+		return base
+	return _build_actor_rec(id, base)
+
+
 static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	if not touches_actor(id):
 		return base
+	return _build_actor_rec(id, base)
+
+
+static func _build_actor_rec(id: int, base: Dictionary) -> Dictionary:
 	var cached = _actor_cache.get(id)
 	if cached is Array and is_same(cached[0], base):
 		return cached[1]
@@ -487,6 +543,9 @@ static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	r.maxLevel = 99
 	r.characterName = WALK_NAMES[id]
 	r.characterIndex = 0
+	r.faceName = FACE_NAMES[id]
+	r.faceIndex = 0
+	r.battlerName = BATTLER_NAMES[id]
 	var nm := XTianqiPlaceholders.name_of(id)
 	if id == ACTOR_FUKONG:
 		r.name = nm if nm != "" else "芙空"
@@ -506,7 +565,7 @@ static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 
 
 static func has_class(id: int) -> bool:
-	return _on() and CLASSES.has(id)
+	return ENABLED and CLASSES.has(id) and XTextFix.tq_on()  # 同 touches_actor：读档途中认目标档
 
 
 static func class_rec(id: int, base_table: Array) -> Dictionary:
@@ -578,7 +637,7 @@ static func _skill_specs() -> Dictionary:
 		# 芙空 红光路（T648 K2 实装；T662 定值）
 		FK_RED_GLIDE: ["双翼滑翔斩", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, ["目标：敌方全体", "伤害：空间，攻击×2", "效果：龙气+1；进入滞空"]],
 		FK_RED_DIVE: ["高空俯冲爆破", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, ["条件：滞空｜目标：敌方单体，波及其余敌人", "伤害：主目标每段物攻 ×100%（2段），其余每个敌人物攻 ×100%", "效果：主目标为空间属性、无视30%防御，其余为火焰属性；放完滞空结束"]],
-		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自身｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内下次伤害+60%；限滑翔斩、俯冲爆破、龙闪、赤红彗星"]],
+		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自身｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内下次伤害+60%；仅对滑翔斩、俯冲爆破、龙闪、赤红彗星生效"]],
 		FK_RED_DRAGON_FLASH: ["龙闪", true, 2, 1, 1, ELEM_FIRE, 3, 426, 697, ["条件：龙气≥1｜目标：敌方全体｜冷却：3回合", "伤害：火焰，每层龙气打1段，每段攻击×1，无视护盾与25%防御", "效果：消耗全部龙气"]],
 		FK_RED_COMET_ULT: ["奥义·赤红彗星", true, 2, 1, 1, ELEM_FIRE, 5, 467, 784, ["条件：龙气·三｜目标：敌方全体｜冷却：5回合", "伤害：主目标每段物攻 ×160%（4段），其余每个敌人每段60%", "效果：选1主目标；消耗全部龙气，放完进入滞空；焦土2回合各50%"]],
 		FK_RED_ACTIVITY: ["红光活性", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：龙气 ≥3 层维持红光活性，不足则止；不再降低物防", "红光活性：速度+20%、攻击+15%、暴击率+15%、暴击伤害+30%", "效果：活性中免疫属性异常状态"]],
@@ -615,9 +674,9 @@ static func _skill_specs() -> Dictionary:
 		MM_KING_SPIKE: ["金刚飞刺砸", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体，飞刺溅到另外2个敌人", "伤害：物理，物攻 ×3；溅射每个物攻 ×60%", "尖刺领域：2回合内，敌方每次行动前裂伤+1"]],
 		MM_KING_CHARGE: ["裂地冲撞", true, 1, 1, 1, ELEM_NONE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合", "伤害：物理，攻击×2，打2段，此技能爆伤+30%", "效果：物抗 −20%（2回合）、眩晕1回合；再引爆目标2层裂伤"]],
 		MM_THORN_ROAR: ["棘王咆哮", true, 11, 0, 0, ELEM_NONE, ROAR_COOLDOWN, 72, 45, ["目标：自己与敌方全体｜冷却：5回合｜被控时轮到自己会自动放出", "效果：解除自身负面状态，金刚棘补满，立刻再动1次；2回合内免疫控制", "效果：2回合内伤害的20%回复生命；敌方全体畏缩（攻击−15%）2回合"]],
-		MM_KING_DIVE: ["破棘灭尽旋·极", true, 2, 1, 1, ELEM_NONE, 5, 467, 784, ["目标：敌方全体｜冷却：5回合｜选1主目标，不扣金刚棘", "伤害：主目标每段物攻 ×80%（4段），其余每个敌人每段40%", "效果：再随机射5根各80%；引爆全场裂伤，每层回生命2%（限30%）"]],
+		MM_KING_DIVE: ["破棘灭尽旋·极", true, 2, 1, 1, ELEM_NONE, 5, 467, 784, ["目标：敌方全体｜冷却：5回合｜选1主目标，不扣金刚棘", "伤害：主目标每段物攻 ×80%（4段），其余每个敌人每段40%", "效果：随机敌射5根各80%；引爆全场裂伤，每层回生命2%（限30%）"]],
 		MM_KING_SLASH: ["金刚崩裂·连斩", true, 1, 1, 1, ELEM_NONE, 3, 426, 120, ["条件：金刚棘≥1｜目标：敌方单体，飞刺打敌方全体｜冷却：3回合", "伤害：物理，攻击×1，打5段；主目标裂伤叠满，其余敌人+2", "剥落1层金刚棘：飞刺打全体，攻击×1，无视50%防御"]],
-		MM_KING_NEEDLES: ["棘钉连射", true, 1, 1, 1, ELEM_NONE, 3, 512, 120, ["条件：金刚棘≥2，剥落2层｜目标：敌方单体｜冷却：3回合", "伤害：每段物攻 ×80%（6段）", "效果：每层裂伤令伤害+6%；目标生命≤50%且本回合未再动，再动1次"]],
+		MM_KING_NEEDLES: ["棘钉连射", true, 1, 1, 1, ELEM_NONE, 3, 512, 120, ["条件：金刚棘≥2，剥落2层｜目标：敌方单体｜冷却：3回合", "伤害：每段物攻 ×80%（6段），每层裂伤此技能伤害+6%", "效果：目标生命≤50%且本回合未再动，再动1次"]],
 		MM_KING_IMMORTAL: ["不灭金刚棘", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["金刚棘：开战满5层，不可被击碎，仅自身招式可剥落", "每层暴击率+10%、暴击伤害+20%；不论几层都无视25%防御", "效果：每次出手对每个命中的目标附加1层裂伤"]],
 		MM_KING_COUNTER: ["剥落反击", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["效果：被攻击时向攻击者反击一次飞刺，每回合最多2次；反击不扣金刚棘", "伤害：物理，物攻 ×60%，附1层裂伤", "再生：每回合开始时金刚棘+1"]],
 		MM_KING_FRENZY: ["噬龙狂热·强化", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：对生命低于50%的敌人伤害+15%", "效果：击败敌人（含裂伤致死）或破盾时，回10点TP，每回合1次", "同时追击一次金刚飞刺砸（攻击×1，溅射其余敌人），连斩冷却−1回合"]],
@@ -629,6 +688,30 @@ static func _skill_specs() -> Dictionary:
 			"伤害：空间，每层消耗龙气攻击×1",
 		]],
 	}.merged(XTianqiMiemiezi.skill_specs(), true)  # T650 咩咩子转发：内部隐藏技能 11560～11562
+
+
+## 卡面行拆成一项一条（「｜」隔开的条件、代价各归各条）。目标和冷却不进备注：说明牌会丢掉备注里的「目标：」行，冷却面板照实际值写
+static func card_parts(rows: Array) -> Array:
+	var out := []
+	for row in rows:
+		for seg in str(row).split("｜", false):
+			if not (seg.begins_with("目标：") or seg.begins_with("冷却：")):
+				out.append(seg)
+	return out
+
+
+## 抬头标签（单体／全体／单体＋溅射／自身＋全体）或别的行已经说全的目标
+const TARGET_PLAIN := ["敌方单体", "敌方全体", "敌方随机", "自身", "自己", "敌方单体，波及其余敌人", "自己与敌方全体", "敌方单体，飞刺打敌方全体"]
+
+
+## 目标里抬头标签说不全的那些（溅到几个、连自己带敌人），面板单列「目标」一行；光写范围的不重复
+static func target_notes(rows: Array) -> Array:
+	var out := []
+	for row in rows:
+		for seg in str(row).split("｜", false):
+			if seg.begins_with("目标：") and not seg.trim_prefix("目标：") in TARGET_PLAIN:
+				out.append(seg.trim_prefix("目标："))
+	return out
 
 
 static func skill_rec(id: int, base_table: Array) -> Dictionary:
@@ -685,10 +768,13 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 			lines.append("<Max Mastery Level: 0>")
 			lines.append("<No Damage Mastery Effect>")
 		lines.append("<HelpWidth: 520>")
-		for card_line in (sp[9] as Array):
+		r._tq_target = target_notes(sp[9])
+		var parts := card_parts(sp[9])
+		parts.reverse()  # 同一位置的 <pos=APs> 后插的排在前面：倒着写，面板才照表里的先后
+		for card_line in parts:
 			lines.append("<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % str(card_line))
 		r.note = "\n".join(lines)
-		r.description = "\n".join(sp[9])
+		r.description = ""  # 和别的天启篇招一样不带旧式说明：面板只从备注取，留着就是上下两份
 		r.meta = XTianqiSkills.parse_meta(r.note)
 		r.erase("yep")
 		XTianqiFukongRed.patch_skill(id, r)  # T662 红光路转发：俯冲 2 段、龙闪按层分段、奥义 4 段
@@ -921,6 +1007,7 @@ static func _clear_unit(logic, a) -> void:
 
 static func start_battle(logic) -> void:
 	_temp.clear()
+	_opened.clear()
 	_queued_extra = null
 	_pending_counters.clear()
 	_in_counter = false
@@ -936,7 +1023,35 @@ static func start_battle(logic) -> void:
 	for a in logic.actors:
 		if own_fukong(a):
 			_clear_unit(logic, a)
+			temp(a).qi = mini(QI_MAX, XTianqiFukongRelic.start_qi(a))  # T918 天赫龙核；状态栏在 start_states 补挂
 	XTianqiMiemiezi.start_battle(logic)  # T650 咩咩子转发
+	for a in logic.actors:
+		if own(a):
+			_opened[int(a.actor_id)] = true
+
+
+## 本场拿过开战层数的人（角色号）：换下再换上、倒下复活都不再给
+static var _opened := {}
+
+
+## 助力位换上场（battle_logic._tianqi_enter，T918 复核 P2-2）：开战时没在场上的，第一次上场补一份开战层数
+static func entered(logic, a) -> void:
+	if logic == null or not _on(logic.state) or not own(a) or _opened.has(int(a.actor_id)):
+		return
+	_opened[int(a.actor_id)] = true
+	if own_fukong(a):
+		set_qi(logic, a, mini(QI_MAX, XTianqiFukongRelic.start_qi(a)))
+	else:
+		XTianqiMiemiezi.give_start(logic, a)
+
+
+## 开战移除 removeAtBattleEnd 状态之后（battle_logic.setup）：补挂开战龙气的状态栏（T918 天赫龙核）
+static func start_states(logic) -> void:
+	if logic == null or not _on(logic.state):
+		return
+	for a in logic.actors:
+		if own_fukong(a) and qi(a) > 0:
+			_sync_qi_states(logic, a)
 
 
 static func end_battle(logic) -> void:

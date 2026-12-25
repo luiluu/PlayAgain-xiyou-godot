@@ -111,6 +111,8 @@ func raw_entries() -> Array:
 	var st: int = list[clampi(type_index, 0, list.size() - 1)]
 	var a := actor()
 	var out: Array = a.skills().filter(func(s): return int(s.get("stypeId", 0)) == st and not XTianqiSkills.is_shell(int(s.get("id", 0))) and not XQilinxing.hide_in_skill_list(a, s))
+	if XTianqiReid.own(a):
+		out = out.map(func(s): return XTianqiReid.menu_skill(a, s))  # T915：那一行跟着起手道走
 	if XTianqiSecrets.is_secret_stype(st):
 		out.append_array(XTianqiSecrets.sealed_entries_for_stype(a, st))
 	return out
@@ -589,6 +591,11 @@ func use_skill() -> void:
 	var s := current()
 	if int(s.get("id", 0)) == XActor.AFFIX_ABSORB_SKILL:
 		open_absorb()  # installIntegratedV029Runtime 的 Scene_Skill.useItem 包装：不付消耗，打开专武·特效吸取
+		return
+	if int(s.get("id", 0)) == XTianqiReid.RESOLVE and XTianqiReid.own(actor()):  # T915：点「决心」换起手道，不付消耗
+		XToast.show_text("起手之道已切为「%s」" % XTianqiReid.cycle_start(XState.current), true)
+		XSound.system(23)
+		_refresh()
 		return
 	var a := actor()
 	var members := XState.current.members()

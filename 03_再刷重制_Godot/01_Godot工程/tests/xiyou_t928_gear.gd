@@ -57,15 +57,15 @@ const T936_ADD := {"armor:328": [[3], 1], "armor:634": [[4], 2], "armor:642": [[
 	"armor:1562": [[1], 1], "armor:1743": [[1], 2], "armor:1764": [[2, 3, 4, 5, 6, 7, 8, 9], 2], "armor:1845": [[1], 2], "armor:1846": [[1], 2], "armor:1854": [[3], 2],
 	"armor:2318": [[7], 2], "armor:2564": [[3], 2], "armor:2595": [[1], 1], "armor:2939": [[8, 10], 2], "armor:3601": [[5], 1],
 	"armor:3607": [[1, 2, 3, 4, 5, 6, 7, 8, 9], 1], "armor:4079": [[1], 3],
-	"weapon:1077": [[1], 15], "weapon:1146": [[1], 5], "weapon:1154": [[1], 10], "weapon:1155": [[1], 10], "weapon:1392": [[1], 15], "weapon:1510": [[4], 8],
+	"weapon:1077": [[1], 10], "weapon:1146": [[1], 2], "weapon:1154": [[1], 10], "weapon:1155": [[1], 10], "weapon:1392": [[1], 15], "weapon:1510": [[4], 8],
 	"weapon:1504": [[3], 5], "weapon:1507": [[1], 5], "weapon:1521": [[1], 15], "weapon:1523": [[9], 10]}
 ## 启封没投放、删掉那句的（7997 是坐骑：启封坐骑只给敏捷和先制，本体加成不算）→ 卡面剩下的特效行里不许再有的字
 const T936_CUT := ["armor:122", "armor:127", "armor:632", "armor:833", "armor:3610", "armor:4035", "armor:4036", "armor:4037", "armor:4039", "armor:4040", "armor:4041",
 	"armor:4043", "armor:4044", "armor:4045", "armor:4368", "armor:4381", "armor:7997"]
 ## 有能力、原来没写字的 → 补上的那行
 const T936_SAY := {"armor:261": "\\c[1]特效：寒冰伤害 +1%", "armor:489": "\\c[1]特效：神圣伤害 +1%", "armor:498": "\\c[1]特效：雷电伤害 +1%", "armor:1668": "\\c[1]特效：所有元素伤害 +1%",
-	"armor:1736": "\\c[1]特效：大地伤害 +2%", "armor:3650": "\\c[1]特效：大地伤害 +2%", "weapon:1563": "\\c[1]特效：物理伤害 +20%", "armor:4014": "\\c[1]特效:全伤+2%，终伤+15%，40-45技能伤+15%",
-	"armor:4325": "\\c[1]特效:物理、奥术伤+3%"}
+	"armor:1736": "\\c[1]特效：大地伤害 +2%", "armor:3650": "\\c[1]特效：大地伤害 +2%", "weapon:1563": "\\c[1]特效：物理伤害 +20%", "armor:4014": "\\c[1]特效:全伤+2%，伤害 +15%，40-45技能伤+15%",
+	"armor:4325": "\\c[1]特效：物理、奥术伤害 +3%"}
 const NAMES := {"所有元素": 2, "所有": 2, "全": 2, "治疗": 10, "物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
 
 
@@ -432,9 +432,9 @@ func _t936(s: XState) -> void:
 		check("t936.cut.%s" % k, amp_of(gear(k)).is_empty() and lines(k).size() >= 1 and not lines(k).any(func(l): return pat.search(l) != null) and not lines(k).any(func(l): return l.strip_edges() in ["", "\\c[1]", "\\c[1]特效:"]), lines(k))
 	for k in T936_SAY:
 		check("t936.say.%s" % k, lines(k).count(T936_SAY[k]) == 1, lines(k))
-	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 28, [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
+	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 12 and amp_of(gear("weapon:1833")).get(2) == 28 and lines("weapon:1833").any(func(l): return l.contains("特效：所有元素伤害 +28%，物理伤害 +12%")), [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
 	# 流光和星煌各用各的号
-	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域·星煌", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
+	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
 
 
 func _xiyou() -> void:

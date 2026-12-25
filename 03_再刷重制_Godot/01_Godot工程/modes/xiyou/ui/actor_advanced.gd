@@ -34,6 +34,7 @@ const STATUS_RECT := Rect2(426, 0, 854, 720)
 const GOLD_RECT := Rect2(0, 656, 426, 64)
 const BOTTOM_RECT := Rect2(1280.0 / 3.0, 656, 854, 64)
 const CONFIRM_RECT := Rect2(568, 292, 144, 136)
+const KING_CONFIRM_RECT := Rect2(370, 256, 540, 208)   # T921 P2-3：原版风格下启封棘王确认窗写清消耗与不可恢复
 const LH := 36.0
 const ATTR := ["生命", "魔法", "力量", "物防", "智力", "魔防", "敏捷", "幸运"]
 const GOLD_ICON := 3781
@@ -66,6 +67,7 @@ var confirm_background: Control
 var skin: XSkinRosterPage       # T307 新界面（关着为 null）
 var yun_rows: Array = []        # 新界面选天衣：旧选择窗的行（第 0 行是「选择进阶所需天衣 n/N」）
 var _yun_chosen: Array = []
+var show_layer: XTianqiAwakenShow   # T921 咩咩子进阶演出；开着时按键、点击都归它
 
 
 func _ready() -> void:
@@ -113,7 +115,22 @@ func current_actor() -> XActor:
 	return members[index] if index >= 0 and index < members.size() else null
 
 
+func _confirm_lines() -> Array:
+	var lines: Array = [confirm_text]
+	if skin == null and _king_row():
+		var body := XTianqiMiemieziSoul.confirm_body(XState.current)
+		if body != "":
+			for ln in body.split("\n"):
+				lines.append(ln)
+	return lines
+
+
+func _confirm_rect() -> Rect2:
+	return KING_CONFIRM_RECT if skin == null and _king_row() else CONFIRM_RECT
+
+
 func _refresh() -> void:
+	confirm_win.set_rect(_confirm_rect())
 	confirm_back.visible = confirm_win.visible
 	confirm_back.position = confirm_win.position
 	confirm_back.size = confirm_win.size
@@ -242,6 +259,12 @@ func _paint_status(c: XMVCanvas) -> void:
 	c.text("当前值", cols[2], y, cw)
 	y += LH * 4
 	var r = XAdvance.row(s, a.actor_id)
+	if XTianqiFukongForge.guides(s, a):  # T920 芙空不在这里进阶，指去铁匠
+		c.text(XTianqiFukongForge.guide_text(s), 0, y, cw * 2)
+		var lack := XTianqiFukongForge.guide_lack(s, a)
+		if not lack.is_empty():
+			c.text(T_LACK + "、".join(lack), 0, y + LH, cw * 2)
+		return
 	if r == null:
 		c.text("已达最大进阶次数", 0, y, cw)
 		return
@@ -301,11 +324,13 @@ func _paint_bottom(c: XMVCanvas) -> void:
 
 
 func _paint_confirm(c: XMVCanvas) -> void:
-	var t := XMVText.new(confirm_text, 6, 0, c.size.x)
-	t.run()
-	XMVText.paint(c, t.glyphs)
+	var lines := _confirm_lines()
+	for idx in lines.size():
+		var t := XMVText.new(str(lines[idx]), 6, LH * idx, c.size.x)
+		t.run()
+		XMVText.paint(c, t.glyphs)
 	for i in range(2):
-		var y := LH * (i + 1)
+		var y := LH * (lines.size() + i)
 		if i == confirm_index:
 			c.cursor(Rect2(0, y, c.size.x, LH), mode == "confirm")
 		c.text(["是", "否"][i], 6, y, c.size.x - 12, "center")
@@ -313,6 +338,8 @@ func _paint_confirm(c: XMVCanvas) -> void:
 
 # ---- 操作 ----
 func ok() -> void:
+	if show_layer != null:
+		return
 	match mode:
 		"list":
 			var a := current_actor()
@@ -344,7 +371,7 @@ func ok() -> void:
 				XSound.system(1)
 				confirm_text = CONFIRM_TEXT if trial_tier == 0 else "挑战试炼「%s」" % XTianqiGojoTrial.trial_name(trial_tier)
 				mode = "confirm"
-				confirm_index = 0
+				confirm_index = 1 if _king_row() else 0   # T921：吞荒魂不可恢复，默认停在取消
 				confirm_win.visible = true
 			elif XGarou.own(current_actor()):
 				# 饿狼 onBottomConfirmOk 包装：蜂鸣＋$gameMessage.add(原因)，不走原确认、不出「进阶条件未达成」；
@@ -370,6 +397,8 @@ func ok() -> void:
 			# onConfirmOk
 			if XYunshang.own(current_actor()):
 				_yun_confirm()
+			elif _king_row():
+				_king_confirm()
 			else:
 				XAdvance.advance(XState.current, current_actor())
 				XToast.show_text(XAdvance.DONE_TEXT, true)
@@ -377,8 +406,39 @@ func ok() -> void:
 			_draw_status()
 
 
+## 当前这人是还没进阶的咩咩子（T921）
+func _king_row() -> bool:
+	var a := current_actor()
+	return a != null and XTianqiMiemieziSoul.owns(XState.current, a.actor_id) and XAdvance.row(XState.current, a.actor_id) != null
+
+
+## 先结算、手机当场存一次，再放演出；跳过或关掉都不影响结果
+func _king_confirm() -> void:
+	var s := XState.current
+	var a := current_actor()
+	var learned := XTianqiMiemieziSoul.learns(s)
+	if not XAdvance.advance(s, a):
+		XSound.system(3)
+		XToast.show_text(XAdvance.fail_text(XAdvance.missing(s, a)), true)
+		return
+	var p := get_parent()
+	while p != null and not p is XMapScene:
+		p = p.get_parent()
+	if p != null:
+		XAutoSave.checkpoint(p, "awaken", true)
+	show_layer = XTianqiAwakenShow.new()
+	add_child(show_layer)
+	show_layer.done.connect(func():
+		show_layer.queue_free()
+		show_layer = null)
+	show_layer.setup(XTianqiMiemieziSoul.show_data(a, learned))
+
+
 func _close_confirm() -> void:
 	confirm_win.visible = false
+	if skin != null and skin.dialog != null:   # 立刻置 _spent，防 queue_free 到帧末前的同帧连点再触发 chosen
+		skin.dialog.close()
+		skin.dialog = null
 	trial_tier = 0
 	yun_selection = null
 	mode = "list"
@@ -467,6 +527,8 @@ func _yun_confirm() -> void:
 
 
 func cancel() -> void:
+	if show_layer != null:
+		return
 	XSound.system(2)
 	match mode:
 		"list":
@@ -516,6 +578,8 @@ func _move(d: int, wrap: bool) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if show_layer != null:
+		return
 	if skin != null:   # 新界面的点击由各组件自己接；右键＝取消
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 			accept_event()
@@ -533,7 +597,7 @@ func _gui_input(event: InputEvent) -> void:
 				top = clampi(top + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 0, maxi(0, members.size() - rows()))
 				_refresh()
 		MOUSE_BUTTON_LEFT:
-			var rect: Rect2 = {"list": LIST_RECT, "bottom": BOTTOM_RECT, "confirm": CONFIRM_RECT}[mode]
+			var rect: Rect2 = {"list": LIST_RECT, "bottom": BOTTOM_RECT, "confirm": _confirm_rect()}[mode]
 			if not rect.grow(-pad).has_point(p):
 				return
 			var row := floori((p.y - rect.position.y - pad) / LH)
@@ -550,7 +614,7 @@ func _gui_input(event: InputEvent) -> void:
 					if row == 0:
 						ok()
 				"confirm":
-					var i := row - 1
+					var i := row - _confirm_lines().size()
 					if i == 0 or i == 1:
 						if i == confirm_index:
 							ok()
@@ -561,6 +625,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if show_layer != null:
+		if show_layer.handle_input(event):
+			XKeyMap.handled(self)
+		return
 	if skin != null and _skin_input(event):
 		XKeyMap.handled(self)
 		return
@@ -687,7 +755,9 @@ func _skin_sync() -> void:
 	var rows := []
 	for m: XActor in members:
 		var r = XAdvance.row(s, m.actor_id)
-		if r == null:
+		if XTianqiFukongForge.guides(s, m):
+			rows.append(XSkinRosterPage.roster_row(m, XTianqiFukongForge.roster_tag(s), XUiSkin.GOLD_LIGHT))
+		elif r == null:
 			rows.append(XSkinRosterPage.roster_row(m, T_TOP, XUiSkin.TEXT_3))
 		else:
 			rows.append(XSkinRosterPage.roster_row(m, "进阶 %d / %d" % [XAdvance.rank(s, m.actor_id), XAdvance.max_text(s, m.actor_id)], XUiSkin.GOLD_LIGHT))
@@ -732,16 +802,21 @@ func _skin_sync() -> void:
 		var title := confirm_text
 		if yun_selection != null:   # 新页弹窗标题按小A文字审加空格；旧确认窗字照旧（参照用例比它）
 			title = "消耗 %d 件天衣，确认进阶" % (yun_selection.items as Array).size()
-		var dlg := skin.ask({"title": title, "body": skin_confirm_body(), "buttons": ["确定", "取消"], "index": confirm_index})
+		var dlg := skin.ask({"title": title, "body": skin_confirm_body(), "buttons": ["确定", "取消"], "index": confirm_index, "danger": _king_row()})
 		if fresh:
 			dlg.chosen.connect(func(i):
+				if mode != "confirm" or show_layer != null:
+					return
 				confirm_index = i
 				ok())
 			dlg.index_changed.connect(func(i):
 				if i != confirm_index:
 					confirm_index = i
 					XSound.system(0))
-			dlg.cancelled.connect(cancel)
+			dlg.cancelled.connect(func():
+				if mode != "confirm" or show_layer != null:
+					return
+				cancel())
 	else:
 		skin.close_dialog()
 	var h := [["确定", "进阶"], ["取消", "离开"]]
@@ -781,6 +856,8 @@ func skin_confirm_body() -> String:
 		return ""
 	if XYunshang.own(a):
 		return ""
+	if _king_row():
+		return XTianqiMiemieziSoul.confirm_body(XState.current)
 	if XGarou.own(a):   # 饿狼只有四臂进星空扣神之触媒 ×1
 		return T_COST + "%s ×1" % str(XDB.rec("Items", XGarou.CATALYST).get("name", "")) if XGarou.stage(a) == 5 else ""
 	var r = XAdvance.row(XState.current, a.actor_id)
@@ -812,6 +889,18 @@ func skin_card() -> Dictionary:
 	var cls := str(XDB.rec("Classes", a.class_id).get("name", ""))
 	var d := {"title": a.display_name(), "subtitle": "Lv %s%s" % [XMenu._group(a.level), " · " + cls if cls != "" else ""], "sections": [], "buttons": []}
 	var r = XAdvance.row(s, a.actor_id)
+	if XTianqiFukongForge.guides(s, a):
+		var gl := XTianqiFukongForge.guide_lines(s, a).map(func(g): return {"left": ("✓ " if g.ok else ("　 " if g.get("spare", false) else "✗ ")) + str(g.text), "right": str(g.right),
+			"color": XUiSkin.UP if g.ok else (XUiSkin.TEXT_3 if g.get("spare", false) else XUiSkin.DOWN), "right_color": XUiSkin.GOLD_LIGHT if g.ok else XUiSkin.TEXT_3})
+		if not gl.is_empty():
+			d.sections.append({"title": T_REQ, "lines": gl})
+		var gr := [{"text": XTianqiFukongForge.guide_text(s), "color": XUiSkin.TEXT}]
+		var gk := XTianqiFukongForge.guide_lack(s, a)
+		if not gk.is_empty():
+			gr.append({"text": T_LACK + "、".join(gk), "color": XUiSkin.DOWN})
+		d.sections.append({"title": "", "rows": gr})
+		d.buttons = [{"text": "进阶", "primary": true, "disabled": true}]
+		return d
 	if r == null:
 		d.sections = [{"title": "", "rows": [{"text": "已达最大进阶次数", "color": XUiSkin.TEXT_2}]}]
 		d.buttons = [{"text": "进阶", "primary": true, "disabled": true}]
@@ -885,8 +974,9 @@ func skin_center_data() -> Dictionary:
 	var params := []
 	for k in 8:
 		params.append(roundi(a.param(k)))
+	var routed := XTianqiFukongForge.guides(s, a)  # T920 芙空只有铁匠升阶这一阶
 	return {"name": a.display_name(), "level": a.level, "class": str(XDB.rec("Classes", a.class_id).get("name", "")), "battler": str(a.data().get("battlerName", "")),
-		"rank": XAdvance.rank(s, a.actor_id), "max": XAdvance.max_text(s, a.actor_id), "params": params, "learn": (r.learn as Array).map(func(x): return int(x)) if r != null else null}
+		"rank": (1 if XTianqiFukong.route_of(s) != "base" else 0) if routed else XAdvance.rank(s, a.actor_id), "max": 1 if routed else XAdvance.max_text(s, a.actor_id), "params": params, "learn": (r.learn as Array).map(func(x): return int(x)) if r != null else null}
 
 
 ## 中块：法阵上的侧视战斗图（旧状态窗同一张图、0,1,2,1 每 12 帧）、名字、Lv、职业、进阶次数、八项能力、进阶后学会

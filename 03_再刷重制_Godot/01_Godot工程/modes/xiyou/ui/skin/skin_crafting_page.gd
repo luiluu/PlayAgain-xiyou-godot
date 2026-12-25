@@ -269,6 +269,9 @@ func recipe_card(r: Dictionary) -> Dictionary:
 	var kept := XCrafting.kept_hint(s, r)
 	if kept != "":
 		secs.append({"title": "", "rows": [{"text": kept, "color": XUiSkin.DOWN}]})
+	var once := XTianqiFukongParts.craft_hint(s, r)  # T919：已有另一块零件
+	if once != "":
+		secs.append({"title": "", "rows": [{"text": once, "color": XUiSkin.DOWN}]})
 	if int(r.goldCost) > 0:
 		secs.append({"title": "费用", "lines": [{"left": currency_unit(), "right": XSkinTemplatePage._group(int(r.goldCost)),
 			"right_color": XUiSkin.GOLD_LIGHT if XCrafting.has_gold(s, r) else XUiSkin.DOWN}]})
@@ -367,6 +370,15 @@ static func notify(text: String, success: bool) -> void:
 
 # ---- 按键提示 ----
 
+## 列表里按确定做什么。启封里一次只能做一份的配方没有数量可定，写「制作」（T919 复核）
+static func list_verb(s, r: Dictionary) -> String:
+	if not r.is_empty() and XGrowthForge.is_forge_recipe(int(r.id)):
+		return T_PICK
+	if XTianqi.active(s) and not r.is_empty() and not bool(r.get("craftMultiple", true)):
+		return XCraftingScene.CRAFT_TEXT
+	return "定数量"
+
+
 func _hints() -> Array:
 	var sc := scene
 	match sc.mode:
@@ -374,8 +386,7 @@ func _hints() -> Array:
 			return [["← / →", "换类别"], ["确定", "选择"], ["取消", "离开"]]
 		"list":
 			var r := sc.current()
-			var verb := T_PICK if not r.is_empty() and XGrowthForge.is_forge_recipe(int(r.id)) else "定数量"
-			return [["确定", verb], ["Q / E", "翻页"], ["取消", "返回"]]
+			return [["确定", list_verb(XState.current, r)], ["Q / E", "翻页"], ["取消", "返回"]]
 		"pick":
 			return [["确定", "选用"], ["Y", "返回升级预览" if sc.source_shown else "词条"], ["取消", "返回"]]
 		"confirm":

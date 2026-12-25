@@ -60,7 +60,7 @@ GEAR_HITS = {
           'seq': [{'op': 'drop_if', 'match': '484'}, {'op': 'drop_if', 'match': '3723'}, {'op': 'drop_if', 'match': '3742'}, {'op': 'replace_cmd', 'match': 'if user.hasArmor($dataArmors[3664])', 'to': 'if user.hasArmor($dataArmors[3746])'}, {'op': 'if_keep', 'match': '3746', 'n': 1}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}]},
     463: {'coef': 0.67, 'conds': [{'if': 'always', 'need': 'weapon:1045', 'mult': 1.12}],
           'seq': [{'op': 'drop_if'}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1}, {'op': 'add_effects', 'n': 2}],
-          'desc': ['效果：三段物理单体伤害', '伤害：每段 物理攻击×67%'],
+          'desc': ['效果：3 段物理单体伤害', '伤害：每段 物理攻击 ×67%'],
           '_note': 'T928：启封没有这本书，只有装备龙拳才会，段数写死 3 段；T936：原来的 2 倍拆进每段系数，龙拳那条只写 +12%'},
     793: {'conds': [{'if': 'always', 'need': 'weapon:1108', 'mult': 0.28}],
           'seq': [{'op': 'if_keep', 'match': '1108', 'n': 3}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}, {'op': 'drop_cmd', 'match': 'Tp +30'}]},

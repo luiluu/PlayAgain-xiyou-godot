@@ -8,6 +8,7 @@ var out_dir := ""
 var sample_only := false
 var step4_shots := false
 var polish_shots := false
+var cast4_shots := false  # T935 收尾 2：芙空、咩咩子文字最长的两招
 var rework_shots := false  # 返修（cc）：普攻、凡技、玄技、天技、治疗、复活、辅助各抽两招
 
 
@@ -19,6 +20,8 @@ func _ready() -> void:
 			sample_only = true
 		elif arg == "--step4":
 			step4_shots = true
+		elif arg == "--cast4":
+			cast4_shots = true
 		elif arg == "--polish":
 			polish_shots = true
 		elif arg == "--rework":
@@ -188,6 +191,27 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	T.switches(true)
+	if cast4_shots:
+		XTianqiPlaceholders.unlock_override = {181: true, 182: true, 183: true}
+		XGojo.unlock_override = 1
+		for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
+			XUiSkin.touch_override = v[3]
+			await _win(v[1], v[2])
+			for pr in [[181, 11511, "fukong_ult"], [181, 11509, "fukong"], [182, 11543, "miemiezi_dive"], [182, 11544, "miemiezi_slash"]]:
+				var aid := int(pr[0])
+				var sid := int(pr[1])
+				var sp := T.state(108, [aid])
+				sp.orb_seed = 893001
+				sp.actor_max_level = 80
+				var ac := sp.actor(aid)
+				ac.change_level_mv(80)
+				ac.mastery_group.clear()
+				ac.learn_skill(sid)
+				XSkillMastery._write(ac, sid, 0, 0.0)
+				await _skill("%s_%s" % [v[0], str(pr[2])], sp, aid, sid)
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
 	if polish_shots:
 		XGojo.unlock_override = 1
 		for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:

@@ -73,11 +73,15 @@ static func _merge_costs(raw: Array) -> Array:
 
 
 static func rank(s: XState, actor_id: int) -> int:
+	if XTianqiMiemieziSoul.owns(s, actor_id):  # T921 咩咩子：只认存档里是不是棘王
+		return XTianqiMiemieziSoul.rank(s)
 	return int(s.actor_advance.get(actor_id, 0)) if s != null else 0
 
 
 ## 当前次数对应的那一行（filter(...)[0]）；没有＝已达最大
 static func row(s: XState, actor_id: int):
+	if XTianqiMiemieziSoul.owns(s, actor_id):  # T921 咩咩子棘王：表外的一阶
+		return XTianqiMiemieziSoul.row(s)
 	var n := rank(s, actor_id)
 	for r in rows():
 		if int(r.actor) == actor_id and int(r.num) == n:
@@ -124,9 +128,13 @@ static func missing(s: XState, a: XActor) -> Array:
 		out.append(str(XDB.system().get("currencyUnit", "")) + "不足")
 	for p in r.items:
 		var have := s.item_count(int(p[0]))
-		if have < int(p[1]):
+		var stored := XTianqiMiemieziSoul.stored_text(s, int(p[0]))
+		if stored != "":
+			out.append(stored)
+		elif have < int(p[1]):
 			out.append("%s %d/%d" % [str(XDB.rec("Items", int(p[0])).get("name", "")), have, int(p[1])])
 	out.append_array(XTianqiGojoTrial.lack(s, a))  # 天启篇五条悟：这一阶的专属试炼还没打赢
+	out.append_array(XTianqiMiemieziSoul.lack(s, a))  # T921 咩咩子：倒下时不能进阶
 	return out
 
 
@@ -139,6 +147,8 @@ static func fail_text(lack: Array) -> String:
 static func advance(s: XState, a: XActor) -> bool:
 	if XGarou.own(a):  # 饿狼 onConfirmOk 包装：走 G.advance（不扣表里的物品，星空另扣神之触媒）
 		return bool(XGarou.advance(s, a, rank(s, a.actor_id)).ok)
+	if XTianqiMiemieziSoul.owns(s, a.actor_id):  # T921 咩咩子棘王：自己再查一遍条件，一次做完
+		return XTianqiMiemieziSoul.advance(s, a)
 	var r = row(s, a.actor_id)
 	if r == null:
 		return false

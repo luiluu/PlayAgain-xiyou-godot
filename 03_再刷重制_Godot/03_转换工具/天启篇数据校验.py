@@ -1369,6 +1369,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
             bad.append('states/%s state_note_append（原记录没有 <StateNote> 时补一段，默认补，T566）要是 true／false' % sid)
+        if isinstance(row, dict) and 'icon' in row and (type(row['icon']) is not int or row['icon'] <= 0):
+            bad.append('states/%s icon（状态图标号，T925）要是正整数：%r' % (sid, row['icon']))
         if isinstance(row, dict) and 'state_kind' in row and row['state_kind'] not in ('异常', '增益', '常驻'):
             bad.append('states/%s state_kind（状态窗页签显式指定，T566）要是 异常／增益／常驻：%r' % (sid, row['state_kind']))
         if isinstance(row, dict) and 'effects_remove' in row:
@@ -3075,7 +3077,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3086,6 +3088,9 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 # detail_only＝清掉旧说明带出来的解释、只留覆写的；得是 true，且本条自己写了内容
                 if 'detail_only' in v and (v['detail_only'] is not True or not (v.get('detail') or v.get('attach'))):
                     bad_pov.append((k, 'detail_only', v['detail_only']))
+                if 'rows' in v and not (isinstance(v['rows'], list) and v['rows'] and all(
+                        isinstance(r, dict) and set(r) == {'label', 'text'} and len(r['label']) == 2 and r['text'] for r in v['rows'])):
+                    bad_pov.append((k, 'rows', '每行要有两字名目和正文'))
                 for lst_k in ('attach', 'cond'):
                     for line in v.get(lst_k, []):
                         if not isinstance(line, str) or len(line) > 30:
@@ -3275,7 +3280,12 @@ def jinran_forge_rules(fg, bm) -> list:
 # T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side}（稿 4.5、D300）
 JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
 # T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
-JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180)}
+JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180),
+                       8002: (PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_reid.gd', 'FABAO_NOTE', 183)}
+# T918：芙空天赫龙核三形态、咩咩子万龙头骨（同一组每级成长）
+_FUKONG_RELIC = PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_fukong_relic.gd'
+JINRAN_CODE_ARMORS.update({8121: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8122: (_FUKONG_RELIC, 'FABAO_NOTE', 181),
+                           8123: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8124: (_FUKONG_RELIC, 'FABAO_NOTE', 182)})
 PER_LEVEL_KEY = re.compile(r'^(mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+(\.\d+)? per Level$')
 
 
@@ -6670,7 +6680,8 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
     w_lv = {1: (1, 29), 2: (30, 49), 3: (50, 69), 4: (70, 80), 5: (81, 999)}
     a_lv = {1: (1, 29), 2: (30, 49), 3: (50, 69), 4: (70, 79), 5: (80, 999)}
     # 原版元素增幅低于 5% 的两件防具白名单（不私涨原值：armor:327 原 3%，armor:501 原 4% 避 4 降 3%）
-    low_orig_whitelist = {('armor', '327'), ('armor', '501')}
+    # weapon:1146 的物理是 T936 补的，量过只给 +2%（协调 12-25 定，补多了超同位中位 1.15 倍；T890 重量时再校）
+    low_orig_whitelist = {('armor', '327'), ('armor', '501'), ('weapon', '1146')}
     rw_gear = set((rework or {}).get('gear', {}).keys())
     efabao = {int(r['id']) for r in (gear_table or {}).get('element_fabaos', {}).get('items', []) if isinstance(r, dict) and 'id' in r}
 
@@ -6759,6 +6770,7 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
                     lo_lv, hi_lv = lv_rng[t]
                     if not (lo_lv <= lv <= hi_lv):
                         bad.append('%s tier＝%d 与 req_level＝%d 不对齐（应在 %d～%d）' % (gkey, t, lv, lo_lv, hi_lv))
+                # P3-1 备忘：此处先套 abyss_rec 再算 eff_lo，W1833（tier 4）物理 +12% 靠 abyss_gear.json 的 Element Amplify 1: +12% 满足有效下限；后续勿借 abyss_gear 绕过高档武器下限
                 orig_ea = (rec.get('yep') or {}).get('elementAmplify') or {}
                 for ek, val in amp.items():
                     if not (_is_int(val) and str(ek).isdigit()):

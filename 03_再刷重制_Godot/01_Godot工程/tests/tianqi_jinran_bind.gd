@@ -83,7 +83,7 @@ func _slot_of(a: XActor, item) -> int:
 	return -1
 
 
-## 现开放名册（同 J0 口径：三档候选去掉停用的，加五条悟）
+## 现开放名册（同 J0 口径：三档候选去掉停用的，加五条悟、轮回者·里德）
 func _roster() -> Array:
 	var ids := []
 	for t in [XTier.WEAK, XTier.STRONG, XTier.SUPER]:
@@ -92,6 +92,8 @@ func _roster() -> Array:
 				ids.append(int(id))
 	if not ids.has(XGojo.ACTOR):
 		ids.append(XGojo.ACTOR)
+	if not XTianqiReid.locked(XTianqiReid.ACTOR) and not ids.has(XTianqiReid.ACTOR):
+		ids.append(XTianqiReid.ACTOR)
 	ids.sort()
 	return ids
 
@@ -107,14 +109,17 @@ func _run() -> void:
 	XTestMode.unlock_override = "user://test_tianqi_jinran_bind_no_unlock"  # 本机开着测试模式：这里一律按关着测
 	print("XTestMode enabled=", XTestMode.enabled(), " unlocked=", XTestMode.unlocked())
 	XGojo.unlock_override = 1
+	XTianqiPlaceholders.unlock_override = {XTianqiReid.ACTOR: true}  # T915：轮回者·里德开放时也在名册里
 	J.ENABLED = true
 
-	# ---- 6 本命表＝现开放名册 ----
+	# ---- 6 本命表＝现开放名册＋还没开放、已配好专属法宝的 181 芙空、182 咩咩子（T918） ----
 	var roster := _roster()
 	var table: Dictionary = J.data().get("benming", {})
 	var tk := table.keys().map(func(k): return int(k))
 	tk.sort()
-	_check("6_table_is_roster", roster.size() == 154 and tk == roster, [roster.size(), tk.size(), roster.filter(func(x): return not tk.has(x)), tk.filter(func(x): return not roster.has(x))])
+	var want_tk := roster + [181, 182]
+	want_tk.sort()
+	_check("6_table_is_roster", roster.size() == 155 and tk == want_tk, [roster.size(), tk.size(), want_tk.filter(func(x): return not tk.has(x)), tk.filter(func(x): return not want_tk.has(x))])
 
 	# ---- 5 逐人对齐：每人一个新档单独入队，断言合同（自选的五人断言「等玩家选」且没生成） ----
 	var bad := []

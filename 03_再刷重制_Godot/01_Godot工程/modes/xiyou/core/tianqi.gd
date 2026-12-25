@@ -231,7 +231,13 @@ static func local_free_pick() -> bool:
 		return FileAccess.file_exists(local_free_pick_override)
 	if not _local_allowed(XSave.dir_override, XConfig.screenshot_mode(), _test_scene()):
 		return false
-	return FileAccess.file_exists(LOCAL_FREE_PICK_PATH)
+	var frame := Engine.get_process_frames()  # 选了占位角色的档，战斗里一帧会问很多次（T937）：同一帧只看一次盘
+	if _free_pick_seen[0] != frame:
+		_free_pick_seen = [frame, FileAccess.file_exists(LOCAL_FREE_PICK_PATH)]
+	return _free_pick_seen[1]
+
+
+static var _free_pick_seen := [-1, false]
 
 
 ## 读不读真实的本机文件：测试改了存档目录、截图模式、主场景是 res://tests/ 下的专项，一律不读（Kyo 本机所有工作树共用同一个 user 目录）
@@ -326,6 +332,8 @@ static func _disabled(id: int) -> bool:
 		return true  # T411：徐凤年天启篇技能卡未接线前不进候选池
 	if id == XImportedBalance.RIMURU and not XImportedBalance.RIMURU_TIANQI:
 		return true  # T708：利姆露天启篇双保险隔离（开新局抽阵容时 XState.current 尚未切入天启篇）
+	if id == XTianqiReid.ACTOR:
+		return XTianqiReid.pool_locked()  # T915：同五条悟，开新局时只看开放了没有
 	return XGojo.locked(id) if id == XGojo.ACTOR else XImportedBalance.is_disabled_actor(id)
 
 
@@ -430,6 +438,7 @@ static func lineup_ok(key: String, lineup: Array) -> bool:
 	if d.is_empty() or lineup.size() != LINEUP_SIZE:
 		return false
 	var p := pool(key)
+	_add_local_picks(p, d)
 	var all: Array = p[XTier.WEAK] + p[XTier.STRONG] + p[XTier.SUPER]
 	var seen := {}
 	var supers := 0
@@ -446,11 +455,23 @@ static func lineup_ok(key: String, lineup: Array) -> bool:
 	return supers <= lineup_super_max(key) and front <= int(d.super_cap) and not helper_bad
 
 
-## 本机开发自选候选池：闸门关闭时返回空表；开启时严格按当前难度候选池 pool(key)（不放宽难度池与超强者限制）。
+## 本机开发自选候选池：闸门关闭时返回空表；开启时严格按当前难度候选池 pool(key)（不放宽难度池与超强者限制），
+## 另加本机自选放开的占位角色（T937，跟随本档出不出超强者）。随机阵容、抽角色用的 pool(key) 里没有他们。
 static func free_pick_pool(key: String) -> Dictionary:
 	if not local_free_pick():
 		return {}
-	return pool(key)
+	var p := pool(key)
+	_add_local_picks(p, difficulty(key))
+	return p
+
+
+## 把本机自选放开的占位角色加进候选池 p（pool() 新建的表，可以直接改）；闸门关着不动
+static func _add_local_picks(p: Dictionary, d: Dictionary) -> void:
+	if not d.get("pool", []).has(XTier.SUPER) or not local_free_pick():
+		return
+	for id in XTianqiPlaceholders.LOCAL_PICK:
+		if XTianqiPlaceholders.unlocked(id) and not p[XTier.SUPER].has(id):
+			p[XTier.SUPER].append(id)
 
 
 # ---- 开新档 ----
