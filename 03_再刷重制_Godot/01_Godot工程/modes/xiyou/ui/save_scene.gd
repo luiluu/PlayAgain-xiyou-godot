@@ -237,7 +237,7 @@ func _paint_info(c: XMVCanvas) -> void:
 	var party: Array = d.party
 	for i in range(mini(cols, party.size())):
 		var id := int(party[i])
-		var rec := XDB.rec("Actors", id)
+		var rec := XTianqiFukong.actor_rec_for(id, XSave._is_tianqi_data(d), XDB.rec("Actors", id))
 		var row: Dictionary = d.actors.get(str(id), {})
 		c.face(str(rec.get("faceName", "")), int(rec.get("faceIndex", 0)), i * dw, FACE_TOP, dw, 144)
 		c.text(XTextFix.actor_name_in(id, XSave._is_tianqi_data(d), str(rec.get("name", ""))), i * dw, 180, dw, "center", XUI.TEXT, 20, LH)  # 按存档自己的档位取名（T562 P2-1）

@@ -115,6 +115,7 @@ func _plain(a: XActor, seq := true) -> Dictionary:
 
 
 func _run() -> void:
+	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))

@@ -31,6 +31,7 @@ func _texture_path(look: XAppearance) -> String:
 
 
 func _run() -> void:
+	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	var previous_options := XConfig.path_override
 	XConfig.path_override = TEST_OPTIONS
 	DirAccess.remove_absolute(TEST_OPTIONS)

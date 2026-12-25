@@ -40,6 +40,10 @@ static func strong_ids() -> Array:
 static func actor_class(a: XActor) -> String:
 	if XTianqiTrumpet.on():
 		return XTianqiTrumpet.tier_of(a)  # 天启篇号卷：按天启篇名单
+	return base_class(a)
+
+## 不问号卷的强弱：号卷名单查不到档位（没开放的角色）时也退到这里，不能退回 actor_class，那会互相调用没完
+static func base_class(a: XActor) -> String:
 	if XItemMarks._super_in(XState.current, a.actor_id):  # T147：天启篇读天启档位表
 		return "超强者"
 	return "强者" if strong_ids().has(a.actor_id) else "弱者"

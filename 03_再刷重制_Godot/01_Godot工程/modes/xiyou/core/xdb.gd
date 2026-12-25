@@ -132,6 +132,7 @@ static func table(name: String) -> Variant:
 			XStateEffects.patch_states(_tables[name])  # 半步真仙效果 1666 从持有者自删（FIX_HALFSTEP_1666，T205 R1）
 		if name == "Plugins" and _tables[name] is Dictionary:
 			XGojo.patch_plugins(_tables[name])  # 五条悟的进阶行
+			XTianqiReid.patch_plugins(_tables[name])  # 轮回者·里德的进阶行（T915）
 			XTextFix.patch_actor_advance(_tables[name])
 		if name == "Armors" and _tables[name] is Array:
 			# H／U.describe 在 isDatabaseLoaded 里就地改四件成长装备原件的说明与成长行（installNativeHeartsteel／HubrisRuntime；
@@ -187,6 +188,10 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiSkills.new_rec(id, t)  # 天启篇技能重构补的招（表外号段，按底号复制）
 	if name == "Classes" and id >= t.size() and XTianqiFukong.has_class(id):
 		return XTianqiFukong.class_rec(id, t)  # 天启篇芙空／咩咩子职业（T647，表外 179／180，仅天启篇）
+	if name == "Classes" and XTianqiReid.has_class(id):
+		return XTianqiReid.class_rec(id, t)  # 天启篇轮回者·里德职业（T915，表外 181，仅天启篇）
+	if name == "Armors" and XTianqiReid.has_armor(id):
+		return XTianqiReid.armor_rec(t)  # 天启篇六道木剑（T915，8002，仅天启篇）
 	if name == "Skills" and id >= t.size() and XTianqiFukong.has_skill(id):
 		return XTianqiFukong.skill_rec(id, t)  # 天启篇芙空／咩咩子技能（T647，表外 11501～11559，仅天启篇）
 	if name == "States" and id >= t.size() and XTianqiFukong.has_state(id):
@@ -217,6 +222,10 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiGear.xiandao_armor_rec(id, t)  # 天启篇仙道模式 5198 破虚（T790）
 	if name == "States" and XTianqiGear.touches_xiandao_state(id):
 		return XTianqiGear.xiandao_state_rec(id, t)  # 天启篇仙道模式 State 1223 破虚（T790）
+	if name == "Armors" and id >= t.size() and XTianqiFukongRelic.has_armor(id):
+		return XTianqiFukongRelic.armor_rec(id, t)  # 天启篇芙空／咩咩子专属法宝（T918，表外 8121～8124，仅启封档）
+	if id >= t.size() and XTianqiFukongParts.has_item(name, id):
+		return XTianqiFukongParts.item_rec(id, t)  # 天启篇芙空进阶用的料和零件（T919，表外 3421～3424，仅启封档）
 	if id >= t.size() and XTianqiOrbs.has_new(name, id):
 		return XTianqiOrbs.new_rec(id, t)  # 天启篇宝珠水、风两族（T518，表外号段 3301～3310）
 	if id >= t.size() and XTianqiJinran.has_new(name, id):
@@ -230,6 +239,8 @@ static func rec(name: String, id: int) -> Dictionary:
 	var out: Dictionary = t[id]
 	if name == "Actors" and XTianqiFukong.touches_actor(id):
 		out = XTianqiFukong.actor_rec(id, out)  # 天启篇芙空／咩咩子角色记录（T647，仅天启篇）
+	if name == "Actors" and XTianqiReid.touches_actor(id):
+		out = XTianqiReid.actor_rec(out)  # 天启篇轮回者·里德角色记录（T915，仅天启篇）
 	if name == "Items" and XTianqiOrbs.touches_item(id):
 		out = XTianqiOrbs.item_view(id, out)  # 天启篇宝珠新表：说明文字换新表数（T518）
 	if name == "Items" and XTianqiSlotSwap.touches_item(id):
@@ -391,6 +402,14 @@ static func img_path(folder: String, name: String) -> String:
 		var fk_char := XTianqiFukong.walk_path(name)  # T914 芙空／咩咩子行走图（仅启封角色记录用这两个名字）
 		if fk_char != "":
 			return fk_char
+	if folder == "faces":
+		var fk_face := XTianqiFukong.face_path(name)  # T934 芙空／咩咩子专属头像（仅启封用这两个名字）
+		if fk_face != "":
+			return fk_face
+	if folder == "sv_actors":
+		var fk_sv := XTianqiFukong.battler_path(name)  # T934 芙空／咩咩子专属战斗图（进阶／修炼／开局／过场等按 battlerName 取图）
+		if fk_sv != "":
+			return fk_sv
 	var guyu_art := XGuyu.art_path(folder, name)
 	if guyu_art != "":
 		return guyu_art

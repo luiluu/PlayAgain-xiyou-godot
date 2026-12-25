@@ -473,7 +473,7 @@ static func _actor_row(actor_id: int) -> Dictionary:
 	var row = d.get("actors", {}).get(k, {})
 	if row is Dictionary and not row.is_empty():
 		return row
-	if XTianqiFukong.owns_actor(actor_id) and on():
+	if (XTianqiFukong.owns_actor(actor_id) or XTianqiReid.owns_actor(actor_id)) and on():
 		var ph = d.get("placeholders", {}).get(k, {})
 		if ph is Dictionary and not ph.is_empty():
 			return ph
