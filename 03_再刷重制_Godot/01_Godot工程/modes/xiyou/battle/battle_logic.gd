@@ -1741,6 +1741,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
 	XTianqiBreaker.act_begin(self, u, skill)  # T773 破印兵器：主动出手的行动帧
+	XTianqiTierDvup.note_act(self, u, skill)  # T939：再次释放的另号招按这一招的档次吃技能增伤
 	logs.append_array(XTianqiQiling.act_begin(self, u, skill))  # 法宝浸染器灵（T599）：自然回合开始、行动帧
 	XTianqiSuitFixed.begin_action(self, u)  # T721：#24 饮魔整次行动击杀回魔帧（含主段、派生、追加，同行动最多触发 1 次）
 	XTianqiSuits.begin_action(self, u, skill if skill is Dictionary else {}, true)  # T778 R1（P1-1）：招牌套外层行动帧，与 act 末尾 end_action 严格成对

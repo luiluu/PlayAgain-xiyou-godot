@@ -1733,10 +1733,7 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 	if not (use_split or use_nine or use_secret) or not a is XActor or not cache.has("bySource"):
 		return {}
 	var by: Dictionary = _with_live_books(cache.bySource, hooks.get("live_books", {}))
-	var types := []
-	var parsed = JSON.parse_string(str(item.get("meta", {}).get("SkillTypes", "[]")))
-	if parsed is Array:
-		types = parsed
+	var types := XTianqiTierDvup.types_of(a, item)  # T939（D536）：和 XDamage 同一口径，封顶才扣得对
 	var wtypes := []
 	for wt in by.SkETypeHarmRi:
 		if (a as XActor).equip_list().any(func(e): return e.kind == "weapon" and int(e.wtypeId) == int(wt)):

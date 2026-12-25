@@ -448,11 +448,10 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	for wt in cache.get("SkETypeHarmRi", {}):
 		if a is XActor and (a as XActor).equip_list().any(func(e): return e.kind == "weapon" and int(e.wtypeId) == int(wt)):
 			normal_add += float(cache.SkETypeHarmRi[wt])
-	var item_types = item.get("meta", {}).get("SkillTypes")
-	if item_types != null:
-		var parsed = JSON.parse_string(str(item_types))
-		for t in (parsed if parsed is Array else []):
-			normal_add += float(cache.get("skillTypeDvup", {}).get(str(t), 0.0))
+	var dvup: Dictionary = cache.get("skillTypeDvup", {})
+	if true or not dvup.is_empty():  # TMP939
+		for t in XTianqiTierDvup.types_of(a, item, ctx_save):  # T939（D536）：启封按凡技／玄技／天技取，西游档照技能标签
+			normal_add += float(dvup.get(str(t), 0.0))
 
 	var ctx_tq := ctx_save != null and XTianqi.active(ctx_save)
 	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
