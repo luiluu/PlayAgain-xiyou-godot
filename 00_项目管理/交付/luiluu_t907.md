@@ -47,6 +47,7 @@
 
 ## 合并时留意
 
+- 交付自检剩 1 条：和 main（60f08b574）合并有 5 个文件冲突（`skill_rework.json`、`skin_item_page.gd`、`天启篇技能归并_例外.json`、T869 `分类表.md`、`发行空壳特例.json`）。基准 e1e04cb1b 单独对 main 就是这 5 个，本单没有新增；派单写了先不并别的分支，留给合批解。其中本单改过的只有 `skin_item_page.gd` 5 行和 `发行空壳特例.json` 7 条登记，解的时候要留住。
 - 共用文件：`skin_card.gd`、`skin_template_page.gd`、`skin_equip_page.gd`、`stat_text.gd`、`help_card.gd`、`tianqi_skill_text.gd`、`发行空壳特例.json`。
 - `skill_categories.json` 删了 5694、5698 各一行重复键，是之前并分支留下的，内容完全相同；不删数据校验过不了。
 - 玩家可见文字（成色改名、卡面名目）待小A 审。
