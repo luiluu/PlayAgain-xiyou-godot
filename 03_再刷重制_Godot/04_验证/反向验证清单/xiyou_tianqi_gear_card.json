@@ -50,6 +50,12 @@
       "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_num_rows.gd",
       "find": "for r in XSkinText.wrap_ranges(name, f, fs, maxf(w - nx, fs * 4.0)):",
       "replace": "for r in [Vector2i(0, mini(name.length(), 6))]:"
+    },
+    {
+      "name": "按装备判断的效果又被吞掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\tif code_fx(obj) and _rx(CODE_FX_RX)",
+      "replace": "\t\tif false and _rx(CODE_FX_RX)"
     }
   ]
 }

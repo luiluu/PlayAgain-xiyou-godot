@@ -42,6 +42,7 @@ func _run() -> void:
 	var rs := XStatText.runs("〔吸〕天·生命 +12%")
 	_check("洗词条里的成色字同色", rs.size() == 2 and rs[0] == [3, 4, XTianqiAffixText.grade_color("perfect")] and XStatText.runs("玄·魔抗 +10%")[0][2] == XTianqiAffixText.grade_color("fine"), rs)
 	_check("列表小标", XTianqiAffixText.item_summary_tags(_item(s, "armor", XYunshang.ROBE_FIRST, AFF)).has("天"), XTianqiAffixText.item_summary_tags(_item(s, "armor", 4012, AFF)))
+	_code_fx()
 	_numbers()
 	_layout()
 	_pages(s)
@@ -51,6 +52,45 @@ func _run() -> void:
 	kit.teardown()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)
+
+
+## 技能动作、公共事件里写着「装着这件就……」的，原句带多一段、再次释放这类话时，卡上必须有这句（从数据库反查，漏登记会红）
+func _code_fx() -> void:
+	var used := {}
+	var rx := RegEx.create_from_string("has(Armor|Weapon)\\(\\$data\\w+\\[(\\d+)\\]")
+	for table in ["Skills", "CommonEvents"]:
+		for r in XDB.table(table):
+			if r is Dictionary:
+				for m in rx.search_all(JSON.stringify(r)):
+					used["%s:%s" % [m.get_string(1).to_lower(), m.get_string(2)]] = true
+	for kind in C.CODE_FX:
+		for id in C.CODE_FX[kind]:
+			used["%s:%d" % [kind, id]] = true
+	var fx := RegEx.create_from_string(C.CODE_FX_RX)
+	var strip := RegEx.create_from_string("[^\\x{4e00}-\\x{9fff}0-9]")
+	var txt := RegEx.create_from_string("text=(.*?) size")
+	var col := RegEx.create_from_string("\\\\c\\[\\d+\\]")
+	var bad := []
+	var hit := 0
+	for k in used:
+		var kind := str(k).get_slice(":", 0)
+		var rec: Dictionary = XGear.template(kind, int(str(k).get_slice(":", 1)))
+		if rec.is_empty():
+			continue
+		var bag := ""
+		for sec in XHelpCard.skin_card_data(XHelpCard.content(rec, kind), rec).sections:
+			for r in sec.get("kv_rows", []):
+				bag += str(r.text)
+		bag = strip.sub(bag, "", true)
+		for t in txt.search_all(str(XTianqiGear.stat_list([rec])[0].get("note", ""))):
+			var ln := col.sub(t.get_string(1), "", true)
+			var m := fx.search(ln)
+			if m == null or ln.begins_with("套装"):
+				continue
+			hit += 1
+			if not bag.contains(strip.sub(m.get_string(0), "", true)):
+				bad.append([k, ln])
+	_check("按装备判断的效果一句不少", bad.is_empty() and hit >= 17, [hit, bad])
 
 
 const AFF := [["mmp", "normal"], ["mdf", "fine"], ["mhp", "perfect"], ["luk", "normal"], ["hrg", "fine"], ["reaction", "fine"], ["cri", "normal"]]

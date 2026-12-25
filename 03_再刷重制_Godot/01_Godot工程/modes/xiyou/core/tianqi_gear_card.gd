@@ -818,6 +818,19 @@ static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bo
 static var trace = null
 
 
+## 效果写在技能动作、公共事件或角色模块里、按「装着这件」判断的（特性里读不到）：带这类话的那句整句照写，不拿能力去核。
+## 武器、防具各一份底装备号；xiyou_tianqi_gear_card 从数据库反查，漏登记会红
+const CODE_FX := {
+	"armor": [241, 484, 491, 648, 3666, 3677, 3800, 3824, 4582, 4992, 4998, 4999],
+	"weapon": [402, 1025, 1100, 1926, 1927],
+}
+const CODE_FX_RX := "多一段|再次释放|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标"
+
+
+static func code_fx(obj: Dictionary) -> bool:
+	return CODE_FX["weapon" if XHelpCard.kind_of(obj) == "weapon" else "armor"].has(int(obj.get("base", obj.get("id", 0))))
+
+
 ## 说明行 → {extra: 附加行, suits: 套装原句, levels: 等级, owner: 专属, growth: 成长}
 static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, has_push: bool, has_attack: bool, by_skill := {}, params: Array = [], has_learn := false) -> Dictionary:
 	var st := own.merged(by_skill)
@@ -866,6 +879,10 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		if mn != null and _keys_of(mn.get_string(1), st, note).is_empty():
 			fx = mn.get_string(1).strip_edges()
 			inner = mn.get_string(2)
+		if code_fx(obj) and _rx(CODE_FX_RX).search(t) != null:
+			var whole := t if fx != "" and _rx(CODE_FX_RX).search(fx) != null else inner
+			out.extra.append({"label": "附加", "text": _clean(_rx("^你的").sub(whole, ""))})
+			continue
 		if has_attack and _rx("普通攻击|普攻").search(inner) != null:
 			var keep := []
 			for c in _split(inner):
