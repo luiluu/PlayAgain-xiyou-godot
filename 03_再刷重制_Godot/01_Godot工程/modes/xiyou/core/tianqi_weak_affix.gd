@@ -678,6 +678,8 @@ static var proj_ids_builds := 0
 ## 这个人放 skill_id 时的投影规格（没有＝{}）：本人装着、条目开着、天启篇档、角色卡开着
 ## T900：只读窗口里同一个人同一招只查一次（选招一次几十段伤害，每段问两遍）；窗口里有写入照样作废（同 O-348）。返回的字典只读，不许改
 static func proj_of(a, skill_id: int, s = null) -> Dictionary:
+	if XIYOU_SKIP and not on(s):
+		return {}
 	if s != null or not (a is XActor and XActor.READ_MEMO and XActor._read_depth > 0):
 		return _proj_of_now(a, skill_id, s)
 	var m: Dictionary = (a as XActor)._read_memo()

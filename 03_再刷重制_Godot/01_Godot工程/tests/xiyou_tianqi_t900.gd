@@ -2,7 +2,8 @@ extends "res://tests/xiyou_tianqi_smart_ai_eval.gd"
 ## T900（启封养成开关全部打开）专项，夹具用统一预览专项的：
 ## 一、选招分帧（XSmartAI.WARM_FRAMES）：先分几步算好估伤再选，和一次算完选出来的招、目标、分数、前六名一字不差，随机流不多取；
 ##     中途有写入、换人就作废；回退开关、统一预览关、西游档都不进。
-## 二、耗时（PERF 行，交付单抄）：一次算完、每帧最长、最后选招那一下。
+## 二、提速的两个缓存（RACE_SCAN_ONCE、STILL_MEMO）关着和开着选招逐项相同。
+## 三、耗时（PERF 行，交付单抄）：一次算完、每帧最长、最后选招那一下。
 
 
 func _run() -> void:
@@ -14,6 +15,7 @@ func _run() -> void:
 	XGojo.unlock_override = 1
 	_warm()
 	_warm_guards()
+	_speedups()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -90,3 +92,19 @@ func _warm_guards() -> void:
 	XState.current = s
 	_check("xiyou_off", not XTianqi.active(s) and not XSmartAI.warm_begin(logic, a))
 	XState.current = logic.state
+
+
+func _speedups() -> void:
+	var logic: XBattleLogic = _setup([1, 100, 131, 107], 394)[1]
+	for i in logic.enemies.size():
+		logic.enemies[i].hp = floorf(logic.enemies[i].mhp * (1.0 - 0.13 * i))
+	for a in logic.actors:
+		var on := _brief(XSmartAI.choose(logic, a))
+		XDamage.RACE_SCAN_ONCE = false
+		var race_off := _brief(XSmartAI.choose(logic, a))
+		XDamage.RACE_SCAN_ONCE = true
+		XEnemy.STILL_MEMO = false
+		var still_off := _brief(XSmartAI.choose(logic, a))
+		XEnemy.STILL_MEMO = true
+		_check("race_scan_same_%d" % a.actor_id, on == race_off, [on, race_off])
+		_check("still_memo_same_%d" % a.actor_id, on == still_off, [on, still_off])
