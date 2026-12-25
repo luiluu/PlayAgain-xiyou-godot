@@ -109,8 +109,8 @@ func _run() -> void:
 	await get_tree().process_frame
 	_say("card_data", _times(80, func(i): XSkinItemPage.card_data(s.gear[i % s.gear.size()])))
 	var g := XSkinGearDetail.new()
-	g.size = Vector2(500, 300)
 	add_child(g)
+	g.size = Vector2(500, 300)
 	g.set_data(s.gear[0], a, null, false)
 	var fr := []
 	for i in 40:

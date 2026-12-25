@@ -1137,12 +1137,13 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 ## 点得开的小弹窗内容（词条看成色和三档的数）：号 → {name, kind, color, effect, kv_rows}。号从 TIP_BASE 起，不和状态号撞
 const TIP_BASE := 9000000
 static var tips := {}
-const TIP_CAP := 256   # 记到这么多就清一遍；正画着的那几条每帧都会重新记进来，点开着的另存在卡上
+const TIP_CAP := 256   # 最多记这么多，满了先丢最早记的一批；屏上那几条都是刚记的，丢不到
 static func tip_id(d: Dictionary) -> int:
 	if d.has("_id") and tips.has(d._id):
 		return d._id
 	if tips.size() >= TIP_CAP:
-		tips.clear()
+		for old in tips.keys().slice(0, TIP_CAP / 4):
+			tips.erase(old)
 	var id := TIP_BASE + absi(hash([d.get("name", ""), d.get("kind", ""), d.get("effect", ""), str(d.get("kv_rows", []))])) % 900000
 	d["_id"] = id
 	tips[id] = d
@@ -1151,25 +1152,26 @@ static func tip_id(d: Dictionary) -> int:
 
 ## 数字在前的行（T907，XSkinNumRows）；带 tip 的整行可点
 func _nums(t: Control, f: Font, sec: Dictionary, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
-	for line in XSkinNumRows.layout(sec.nums, int(sec.get("cols", 1)), w, fs, f):
+	var lines := XSkinNumRows.layout(sec.nums, int(sec.get("cols", 1)), w, fs, f)
+	for i in lines.size():
+		var line: Array = lines[i]
 		if y + lh > bottom:
 			break
-		var a := _vis(y, lh)
-		if not dry and a > 0.0:
-			var bucket: Array = _state_hits if t == self else _sheet_state_hits
-			var q: Dictionary = line[0].item
-			if q.has("tip"):
+		var q: Dictionary = line[0].item
+		if not dry and q.has("tip") and line[0].first:  # 折行的整条都能点；开头一行滚出去了，剩下的照样能点
+			var n := mini(XSkinNumRows.span(lines, i), maxi(1, floori((bottom - y) / lh)))
+			var seen := 0.0
+			for j in n:
+				seen = maxf(seen, _vis(y + j * lh, lh))
+			if seen > 0.0:
+				var bucket: Array = _state_hits if t == self else _sheet_state_hits
 				var id := tip_id(q.tip)
 				var foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == bucket.size()
 				if foc or _open_state_id == id:
-					var sb := StyleBoxFlat.new()
-					sb.bg_color = Color(XUiSkin.GOLD, 0.14 * a)
-					sb.border_color = Color(XUiSkin.GOLD, 0.6 * a)
-					sb.set_border_width_all(1)
-					sb.set_corner_radius_all(4)
-					sb.draw(t.get_canvas_item(), Rect2(x0 - 4.0, y + 1.0, w + 8.0, lh - 2.0))
-				if line[0].first:
-					bucket.append({"rect": Rect2(x0, y, w, lh), "hit_rect": Rect2(x0 - 4.0, y, w + 8.0, lh), "state_id": id, "name": str(q.tip.name), "turns_override": ""})
+					XSkinNumRows.draw_focus(t, Rect2(x0 - 4.0, y + 1.0, w + 8.0, lh * n - 2.0), seen)
+				bucket.append({"rect": Rect2(x0, y, w, lh * n), "hit_rect": Rect2(x0 - 4.0, y, w + 8.0, lh * n), "state_id": id, "name": str(q.tip.name), "turns_override": ""})
+		var a := _vis(y, lh)
+		if not dry and a > 0.0:
 			XSkinNumRows.draw_line(t, line, x0, y + fs * 1.1 + (lh - roundf(fs * 1.5)) / 2.0, w, fs, f, a)
 		y += lh
 	return y

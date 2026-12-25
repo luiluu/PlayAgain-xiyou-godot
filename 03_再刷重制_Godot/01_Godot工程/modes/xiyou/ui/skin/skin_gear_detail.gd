@@ -220,23 +220,28 @@ func _gui_input(event: InputEvent) -> void:
 				choose(i)
 				accept_event()
 				return
-		if not _state_hits.is_empty() and XTianqiStateTip.on():
-			var bpt := mb.position - body.position
-			var best := {}
-			var best_d := INF
-			for h in _state_hits:
-				if (h.hit_rect as Rect2).has_point(bpt):
-					var d := bpt.distance_squared_to((h.rect as Rect2).get_center())
-					if d < best_d:
-						best_d = d
-						best = h
-			if not best.is_empty():
-				var host := _ensure_state_host()
-				host.open_state_popup(int(best.state_id), best.rect, false, str(best.get("turns_override", "")))
-				XSound.system(0)
-				accept_event()
-				return
+		if not XUiSkin.TOUCH_V2 and _tap(mb.position):   # 按下就弹；触屏开着时等松手、没拖过才弹（_drag_input），不然一碰着词条就拖不动
+			accept_event()
 
+
+## 点在词条或状态名上：开说明小弹窗。返回有没有点中
+func _tap(at: Vector2) -> bool:
+	if _state_hits.is_empty() or not XTianqiStateTip.on() or not Rect2(body.position, body.size).has_point(at):
+		return false
+	var bpt := at - body.position
+	var best := {}
+	var best_d := INF
+	for h in _state_hits:
+		if (h.hit_rect as Rect2).has_point(bpt):
+			var d := bpt.distance_squared_to((h.rect as Rect2).get_center())
+			if d < best_d:
+				best_d = d
+				best = h
+	if best.is_empty():
+		return false
+	_ensure_state_host().open_state_popup(int(best.state_id), best.rect, false, str(best.get("turns_override", "")))
+	XSound.system(0)
+	return true
 
 ## 收口批（TOUCH_V2）：正文区手指上下拖＝像素滚动；拖过了就不再当点（页签点击照旧在按下时）
 func _drag_input(event: InputEvent) -> bool:
@@ -245,10 +250,12 @@ func _drag_input(event: InputEvent) -> bool:
 			_drag.press(event.position, scroll)
 			return false
 		var was_drag := _drag.dragging
+		var held := _drag.active()
 		_drag.release()
-		if was_drag:
+		if was_drag or held and _tap(event.position):
 			accept_event()
-		return was_drag
+			return true
+		return false
 	if event is InputEventMouseMotion:
 		var to := _drag.motion(event.position, XSkinDrag.is_touch_event(event))
 		if not is_nan(to):
@@ -479,21 +486,29 @@ func _draw_body() -> void:
 				y += lh
 				continue
 			if r.has("nums"):
-				for line in _num_lines(r, w):
+				var lines := _num_lines(r, w)
+				for i in lines.size():
+					var line: Array = lines[i]
+					var q: Dictionary = line[0].item
+					if q.has("tip") and line[0].first:
+						var whole := Rect2(0, y, w, lh * XSkinNumRows.span(lines, i))
+						if whole.end.y > 0 and y < body.size.y:
+							var id := XSkinCard.tip_id(q.tip)
+							if _state_card_host != null and (_state_card_host.state_focus() == _state_hits.size() or _state_card_host.open_state_id() == id):
+								XSkinNumRows.draw_focus(body, Rect2(0, y + 1.0, w, whole.size.y - 2.0))
+							_state_hits.append({"rect": whole, "hit_rect": whole, "state_id": id, "name": str(q.tip.name), "turns_override": ""})
 					if y + lh >= 0 and y <= body.size.y:
-						var q: Dictionary = line[0].item
-						if q.has("tip") and line[0].first:
-							_state_hits.append({"rect": Rect2(0, y, w, lh), "hit_rect": Rect2(0, y, w, lh), "state_id": XSkinCard.tip_id(q.tip), "name": str(q.tip.name), "turns_override": ""})
 						XSkinNumRows.draw_line(body, line, 0.0, y + fs * 1.15, w, fs, font)
 					y += lh
 				continue
 			var text := XStatText.show(str(r.text))
-			var base_col: Color = r.get("color", XUiSkin.TEXT_2)
-			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st else []
+			var dim := bool(r.get("dim", false))   # 没凑够件数的套装档：名目和正文都压暗，不标状态（同右边详情牌）
+			var base_col: Color = XUiSkin.TEXT_3 if dim else r.get("color", XUiSkin.TEXT_2)
+			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st and not dim else []
 			var lx := _label_w(r)
 			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
 				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:
-					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_2)
+					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_3 if dim else XUiSkin.TEXT_2)
 				body.draw_set_transform(Vector2(lx, 0))
 			var p := _para(text, w - lx, fs)
 			for li in p.size():

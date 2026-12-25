@@ -68,6 +68,26 @@ static func layout(items: Array, cols: int, w: float, fs: int, f: Font) -> Array
 	return out
 
 
+## 从第 i 行起，同一条占了几行（长词条折行）：能点的地方和高亮框要盖住整条
+static func span(lines: Array, i: int) -> int:
+	var n := 1
+	while i + n < lines.size() and is_same(lines[i + n][0].item, lines[i][0].item) and not lines[i + n][0].first:
+		n += 1
+	return n
+
+
+## 能点的词条被选中（手柄焦点）或点开时的框：详情牌和装备详情页同一个样子
+static var last_focus := Rect2()   # 最近一次画在哪（专项用）
+static func draw_focus(t: Control, r: Rect2, a := 1.0) -> void:
+	last_focus = r
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(XUiSkin.GOLD, 0.14 * a)
+	sb.border_color = Color(XUiSkin.GOLD, 0.6 * a)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.draw(t.get_canvas_item(), r)
+
+
 ## 画一行；base＝这一行字的基线。返回这一行里能点的项 [[item, 相对 x, 宽]]
 static func draw_line(t: Control, line: Array, x0: float, base: float, w: float, fs: int, f: Font, a := 1.0) -> Array:
 	var hits := []

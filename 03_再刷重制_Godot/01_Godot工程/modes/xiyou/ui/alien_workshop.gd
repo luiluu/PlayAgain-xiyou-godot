@@ -1897,6 +1897,12 @@ func _skin_section_v3(page: Control, sec: Dictionary, r: Rect2) -> Control:
 	var tab_t := _section_title(sec)
 	var inner := _stack(kids.filter(func(k): return not is_same(k, lab) and str(k.get("class", "")) != "alien-confirm" and not (str(k.tag) == "h2" and str(k.get("text", "")) == tab_t)), 10)  # 确认框走弹窗；与页签同名的 h2 不重复画
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if XTianqi.active(XState.current):   # T907：滚到底时最后一条和底部按键之间留一截空
+		var foot := Control.new()
+		foot.name = "Foot"
+		foot.custom_minimum_size.y = 24
+		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(foot)
 	dsc.add_child(inner)
 	return items
 

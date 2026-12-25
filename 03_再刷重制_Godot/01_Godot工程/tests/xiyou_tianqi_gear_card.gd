@@ -43,11 +43,14 @@ func _run() -> void:
 	_check("洗词条里的成色字同色", rs.size() == 2 and rs[0] == [3, 4, XTianqiAffixText.grade_color("perfect")] and XStatText.runs("玄·魔抗 +10%")[0][2] == XTianqiAffixText.grade_color("fine"), rs)
 	_check("列表小标", XTianqiAffixText.item_summary_tags(_item(s, "armor", XYunshang.ROBE_FIRST, AFF)).has("天"), XTianqiAffixText.item_summary_tags(_item(s, "armor", 4012, AFF)))
 	_code_fx()
+	_found()
 	_numbers()
 	_layout()
 	_pages(s)
 	await _fold()
 	await _list(s)
+	await _tips(s)
+	await _cache(s)
 	_qiyin(s)
 	_robe(s)
 	await _slots(s)
@@ -95,6 +98,211 @@ func _code_fx() -> void:
 			if not bag.contains(strip.sub(m.get_string(0), "", true)):
 				bad.append([k, ln])
 	_check("按装备判断的效果一句不少", bad.is_empty() and hit >= 17, [hit, bad])
+
+
+## 小A 复核（T907 返修）点名的漏写、断头句、空书名号：整张卡拼成一串逐条核
+func _found() -> void:
+	var bad := []
+	for c in [
+		["armor", 1014, ["+10% 物品掉落率"], []], ["armor", 240, ["+7% 物品掉落率"], []], ["armor", 4514, ["+10% 物品掉落率"], []], ["armor", 4537, ["物品掉落率 +10%"], []],
+		["armor", 4100, ["受到的生命伤害有 30% 改由魔法值承受，魔法扣完后不再分担"], []], ["armor", 487, ["+5% 造成的生命伤害"], []], ["weapon", 1071, ["+30% 命中"], []], ["armor", 4094, ["每回合恢复魔法 25% 与 25 TP"], []],
+		["armor", 3819, ["−20% 战技消耗"], []], ["armor", 4130, ["爆伤 +30%，该状态承伤每段 −2,000"], []],
+		["armor", 13, ["剑诀多一段（+20%）"], []], ["armor", 49, ["加成翻倍（60 点就满）"], []], ["armor", 4523, ["对首领也有效（回合减半，至少 1 回合）"], []], ["armor", 3823, ["杰诺承受伤害 −10%（破血狂攻后的防御更稳）"], []],
+		["armor", 7904, ["当前等级：1/888", "每层再 +1%（满层共 +10%）"], []], ["armor", 8010, ["物攻、魔攻 +1（60 级封顶）"], []], ["armor", 5180, ["终极穿透（500 参悟值）"], []],
+		["weapon", 1418, ["习得 「湮灭黑洞」"], ["附加 魔法", "附加 战技"]], ["armor", 1609, [], ["附加 魔法|", "附加 战技|"]], ["armor", 3902, ["装备武器时，技能伤害 +25%"], []],
+		["weapon", 73, ["+1% 暴击率"], []], ["armor", 122, ["「往生秘传枪法」"], ["「」"]], ["weapon", 79, ["「往生秘传枪法」　单体"], ["「」"]],
+		["armor", 3686, ["绿矢*极"], ["×极"]], ["armor", 4141, ["死亡弹幕*灭"], ["×灭"]], ["armor", 1087, ["就令人胆寒"], ["就当人"]],
+	]:
+		var b := C.build(XGear.template(c[0], c[1]))
+		var all := "|".join(PackedStringArray(b.nums.map(func(r): return "%s %s" % [r.num, r.name]) + b.rows.map(func(r): return "%s %s" % [r.label, r.text]) + [b.desc])) + "|"
+		if not c[2].all(func(x): return all.contains(x)) or c[3].any(func(x): return all.contains(x)):
+			bad.append([c[0], c[1], all])
+	_check("复核点名的装备写全、没有断头句", bad.is_empty(), bad)
+	# 单件固定套装：全部开放的都要在卡上（掉率、精魂、伤害……）
+	var miss := []
+	var n := 0
+	for db in [["weapon", "Weapons"], ["armor", "Armors"]]:
+		for r in XDB.table(db[1]):
+			if not r is Dictionary or not r.get("equipment") is Dictionary:
+				continue
+			for sid in r.equipment.get("suits", []):
+				if not XTianqiSuitFixed.is_fixed_suit(int(sid)):
+					continue
+				var t := XGear.template(db[0], int(r.id))
+				if t.is_empty():
+					continue
+				n += 1
+				var b := C.build(t)
+				var got := C._bare("".join(PackedStringArray(b.nums.map(func(q): return str(q.name) + str(q.num)) + b.rows.map(func(q): return str(q.text)))))
+				for fx in XTianqiSuitFixed.fixed_bonuses(int(sid)):
+					for part in C._clean(XTianqiSuitFixed.effect_text(fx)).split("，", false):
+						var key := C._bare(C.group_nums(part))
+						if not got.contains(key) and not got.contains(key.replace("命中率", "命中")):
+							miss.append([r.name, part, got])
+	_check("单件固定套装一条不漏", n >= 40 and miss.is_empty(), [n, miss.slice(0, 5)])
+	var st := XTianqiAffixText.line("skill_damage", 4, "normal")
+	_check("词条术语统一", st.contains("技能伤害 +") and not XTianqiAffixText.detail("eva", 4, "normal").contains("闪避率") and not XTianqiAffixText.detail("suppress", 4, "normal").contains("闪避率"), st)
+
+
+func _click(c: Control, at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	c._gui_input(e)
+
+
+## 装备详情页：拖着滚不弹词条、松手才弹；手柄焦点有框；折行的词条第二行也能点；没凑够的套装档压暗
+func _tips(s: XState) -> void:
+	s.party = [1]
+	var a := s.actor(1)
+	var it := _item(s, "armor", 4012, AFF)
+	var g := XSkinGearDetail.new()
+	add_child(g)
+	g.size = Vector2(300, 420)
+	g.set_data(it, a, null, false)
+	var made := g._head.duplicate()
+	for k in 3:
+		await get_tree().process_frame
+	_check("牌头开页时排好，绘制时不再排整张牌", made.title == g._head.title and g._head.icon != null and not FileAccess.get_file_as_string("res://modes/xiyou/ui/skin/skin_gear_detail.gd").get_slice("func _draw() -> void:", 1).get_slice("\nfunc ", 0).contains("card_data("))
+	var dims: Array = g._rows.filter(func(r): return bool(r.get("dim", false)))
+	_check("没凑够的套装档带压暗", not dims.is_empty())
+	g.scroll_by(0)
+	var tall := -1
+	while tall < 0 and g.scroll < g.max_scroll() + 1.0:   # 找到折成两行的那条
+		await get_tree().process_frame
+		tall = g.state_hits().find_custom(func(h): return int(h.state_id) >= XSkinCard.TIP_BASE and h.rect.size.y > 40.0 and h.rect.position.y >= 0.0 and h.rect.end.y <= g.body.size.y)
+		if tall < 0:
+			if g.scroll >= g.max_scroll():
+				break
+			g.scroll_by(40)
+	_check("折行的词条整条都能点", tall >= 0, g.state_hits())
+	if tall < 0:
+		g.queue_free()
+		return
+	var hit: Dictionary = g.state_hits()[tall]
+	var host := g._state_card_host
+	var at := g.body.position + Vector2(hit.rect.position.x + 20.0, hit.rect.end.y - 6.0)   # 点第二行
+	if XUiSkin.TOUCH_V2:
+		_click(g, at, true)
+		_check("按下不弹", host.open_state_id() == 0)
+		var mv := InputEventMouseMotion.new()
+		mv.position = at + Vector2(0, 40)
+		g._gui_input(mv)
+		_click(g, mv.position, false)
+		_check("拖过再松手不弹", host.open_state_id() == 0)
+		_click(g, at, true)
+		_click(g, at, false)
+	else:
+		_check("触屏新做法开着", false)
+	_check("点第二行也弹这一条", host.open_state_id() != 0 and str(host.state_popup_data().get("name", "")) == str(hit.name), [host.open_state_id(), hit])
+	host.close_state_popup()
+	# 手柄焦点：框画在第几条上（XSkinNumRows.draw_focus 记下最近一次的位置）
+	await get_tree().process_frame
+	await get_tree().process_frame
+	XSkinNumRows.last_focus = Rect2()
+	host.focus_state(0)
+	g.body.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var f0: Dictionary = g.state_hits()[0]
+	_check("手柄焦点有高亮框", XSkinNumRows.last_focus.has_area() and absf(XSkinNumRows.last_focus.position.y - f0.rect.position.y) <= 2.0 and absf(XSkinNumRows.last_focus.size.y - f0.rect.size.y) <= 3.0, [XSkinNumRows.last_focus, f0.rect])
+	g.queue_free()
+	# 小弹窗内容最多记这么多，新记的都在
+	var last := 0
+	for i in XSkinCard.TIP_CAP * 2:
+		last = XSkinCard.tip_id({"name": "t%d" % i, "kind": "", "effect": "", "kv_rows": []})
+	_check("弹窗内容有上限", XSkinCard.tips.size() <= XSkinCard.TIP_CAP and XSkinCard.tips.has(last), XSkinCard.tips.size())
+
+
+func _card_text(c: XSkinCard) -> String:
+	return str([c.title, c.subtitle, c.sections.map(func(q): return [q.get("cells"), q.get("cmp"), q.get("nums", []).map(func(r): return [r.num, r.name]), q.get("kv_rows", []).map(func(r): return [r.text, r.get("dim", false)])])])
+
+
+## 切行缓存：来回切不重排；换装、升级、镶嵌、洗词条、存档变量变了都重排，和现算的一样
+func _cache(s: XState) -> void:
+	s.gear.clear()
+	s.party = [9]
+	var a := s.actor(9)
+	a.change_level(80)
+	for i in range(1, XDB.table("Armors").size()):
+		var t := XGear.template("armor", i)
+		if s.gear.size() < 6 and not t.is_empty() and int(t.get("etypeId", 0)) == 4 and a.can_equip(t) and not C.suit_ids(t).is_empty():
+			s.gear.append(_item(s, "armor", i, [["mhp", "perfect"], ["mdf", "fine"]]))
+	var bag := XItemScene.new()
+	add_child(bag)
+	for k in 4:
+		await get_tree().process_frame
+	bag._cat = 3
+	bag._ok()
+	var go := func(i): bag._index = i; bag._refresh()
+	for i in 6:
+		go.call(i)
+	var n := bag.skin._cards.made
+	for i in 12:
+		go.call(i % 6)
+	_check("背包来回切不重排", n >= 5 and bag.skin._cards.made == n, [n, bag.skin._cards.made])
+	_check("新界面不再白排旧说明卡", not bag.help_card.visible and bag.help_card.rows.is_empty(), bag.help_card.rows.size())
+	go.call(0)
+	var fresh := func() -> String:
+		var c := XSkinCard.new()
+		c.setup(XSkinItemPage.card_data(bag._current(), false, null))
+		var t := _card_text(c)
+		c.free()
+		return t
+	var stone := {}   # 能加属性的强化石
+	for r in XDB.table("Items"):
+		if stone.is_empty() and r is Dictionary and (r.get("upgrade", {}) as Dictionary).get("armor", []).any(func(e): return str(e.op) == "param" and not e.param is String and int(e.param) == 0 and float(e.value) > 0.0 and not bool(e.get("random", false))):
+			stone = r
+	_check("找得到强化石", not stone.is_empty())
+	for step in [
+		["洗词条", func(r): r.tianqi_affixes[0].grade = "normal"], ["强化升级", func(r): XGearUpgrade.apply_effects(r, stone, false)],
+		["改名", func(r): r["name"] = "改过的名字"], ["镶嵌", func(r): r["note"] = str(r.get("note", "")) + "<passiveCrHarmRi:15%>"],
+	]:
+		var was := _card_text(bag.skin.card)
+		step[1].call(bag._current())
+		go.call(0)
+		var now := _card_text(bag.skin.card)
+		_check("%s后重排" % step[0], now != was and now == fresh.call(), now)
+	var m := bag.skin._cards.made
+	s.variables[20] = int(s.variables.get(20, 0)) + 7
+	go.call(0)
+	_check("层数、养成变量变了重排", bag.skin._cards.made == m + 1)
+	bag.queue_free()
+	await get_tree().process_frame
+	# 装备页：换装后（件数、换上后的角色、变化）全部重算
+	var page := XEquipScene.new()
+	add_child(page)
+	for k in 6:
+		await get_tree().process_frame
+	page._slot = a.equip_slots().find(4)
+	page._mode = "item"
+	page._item_index = 1
+	page._refresh()
+	var sk: XSkinEquipPage = page.skin
+	var t0 := sk.preview_actor(a)
+	page._item_index = 2
+	page._refresh()
+	page._item_index = 1
+	page._refresh()
+	_check("装备页来回切用同一份", is_same(sk.preview_actor(a), t0))
+	var hp := t0.param(0)
+	var rec: Dictionary = page.candidates()[1].rec
+	XGearUpgrade.apply_effects(rec, stone, false)
+	page._refresh()
+	_check("候选自己变了重算", sk.preview_actor(a).param(0) > hp and sk._compare.lines.any(func(l): return int(l.param) == 0 and int(l.delta) == int(sk.preview_actor(a).param(0)) - int(a.param(0))), [hp, sk.preview_actor(a).param(0), sk._compare])
+	var was2: Array = sk._compare.lines.duplicate(true)
+	XEquipment.change(s, a, page._slot, page.candidates()[0].rec)
+	page._cand_rev += 1
+	page._item_index = 1
+	page._refresh()
+	var want := XSkinEquipPage.change_lines(a, XEquipment.preview(a, page._slot, page._candidate()))
+	_check("换装后变化重算", str(sk._compare.lines) == str(want.lines) and str(want.lines) != str(was2), [sk._compare.lines, want.lines])
+	a.change_level(90)
+	page._refresh()
+	_check("人升级后重算", str(sk._compare.lines) == str(XSkinEquipPage.change_lines(a, XEquipment.preview(a, page._slot, page._candidate())).lines))
+	page.queue_free()
+	await get_tree().process_frame
 
 
 const AFF := [["mmp", "normal"], ["mdf", "fine"], ["mhp", "perfect"], ["luk", "normal"], ["hrg", "fine"], ["reaction", "fine"], ["cri", "normal"]]
@@ -146,7 +354,7 @@ func _qiyin(s: XState) -> void:
 	var d := XSkinItemPage.card_data(head, true, a)
 	var tags: Array = d.sections.map(func(q): return str(q.get("tag", "")))
 	_check("七印套装件分段", tags == ["base", "gear_affix", "gear_suit"], tags)
-	_check("七印小字", str(d.subtitle).begins_with("白印 · 七印套装 · 真印 · 神话 · ") and str(d.subtitle).ends_with("级"), d.subtitle)
+	_check("七印小字", str(d.subtitle).begins_with("白印 · 七印套装 · 神话 · ") and not str(d.subtitle).contains("真印") and str(d.subtitle).ends_with("级"), d.subtitle)
 	var all := JSON.stringify(d.sections.map(func(q): return [q.get("nums", []).map(func(r): return str(r.num) + str(r.name)), q.get("kv_rows", q.get("rows", [])).map(func(r): return r.text)]))
 	_check("七印不写成色行、不带成色前缀", not all.contains("成色") and not all.contains("天·") and not all.contains("玄·"), all)
 	var af: Array = _sec(d, "gear_affix").nums
@@ -219,6 +427,8 @@ func _slots(s: XState) -> void:
 		await get_tree().process_frame
 	var lines: Array = ws.find_children("*", "", true, false).filter(func(c): return c is XSkinNumRows.Line and not c.is_queued_for_deletion())
 	_check("洗词条每条有方块、按槽位", lines.map(func(c): return str(c.item.tag)) == ["凡", "玄", "天", "凡", "玄", "玄", "凡"] and lines.map(func(c): return str(c.item.key)) == AFF.map(func(x): return x[0]), lines.map(func(c): return c.item.get("tag")))
+	var foot = ws.find_children("Foot", "", true, false).filter(func(c): return not c.is_queued_for_deletion())
+	_check("洗词条最后一条下面留空", foot.size() == 1 and foot[0].size.y >= 20.0 and foot[0].get_index() == foot[0].get_parent().get_child_count() - 1, foot)
 	_check("洗词条行有高度、不带文字前缀", not lines.is_empty() and lines.all(func(c): return c.size.y >= 20.0 and not str(c.item.name).contains("·")), lines.map(func(c): return c.size))
 	ws.queue_free()
 	await get_tree().process_frame
@@ -388,8 +598,10 @@ func _list(s: XState) -> void:
 	var list: XSkinList = page.skin.list
 	if list.items.size() > list.visible_rows() + 2:
 		list.scroll_to(list.items.size())
-		await get_tree().process_frame
-		await get_tree().process_frame
+		for k in 40:   # 一次翻进来很多行，分几帧补完
+			if not list.items[-1].has("delta_param"):
+				break
+			await get_tree().process_frame
 		_check("滚到底也补上变化", not list.items[-1].has("delta_param"), list.items[-1].keys())
 	else:
 		_check("滚到底也补上变化（候选不够一屏）", false, list.items.size())
