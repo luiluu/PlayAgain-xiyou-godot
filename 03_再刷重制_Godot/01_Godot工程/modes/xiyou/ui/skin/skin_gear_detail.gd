@@ -89,7 +89,8 @@ func _build() -> void:
 		0:
 			if not item.is_empty():
 				XTianqiWeakCard.viewer = actor   # T855：专属词条按正在看的角色判断变灰
-				_rows = XSkinTemplatePage.help_rows(XHelpCard.detail_rows(absorb_view(item), 300.0))
+				var by_card := XTianqiGearCard.applies(item)   # T907：启封装备照技能面板排
+				_rows = XTianqiGearCard.flat_rows(absorb_view(item), actor) if by_card else XSkinTemplatePage.help_rows(XHelpCard.detail_rows(absorb_view(item), 300.0))
 				XTianqiWeakCard.viewer = null
 				XTianqiSkinShow.dress_detail_rows(item, _rows)  # T827（D460）：天衣随机词条着色行
 				XTianqiSkillText.dim_rows(actor, item, _rows)  # T886：对这个人不起作用的技能等级词条变灰
@@ -97,12 +98,12 @@ func _build() -> void:
 				if crowd != "":
 					_rows.push_front({"text": crowd, "color": XUiSkin.GOLD})
 				var extra_rules := XTianqiAffixText.detail_rule_rows(item) + XTianqiQiyinGear.detail_rule_rows(item)
-				if not extra_rules.is_empty():
+				if not extra_rules.is_empty() and not by_card:
 					_rows.append({"text": "── 完整规则 ──", "color": XUiSkin.GOLD})
 					for er in extra_rules:
 						_rows.append({"text": str(er), "color": XUiSkin.TEXT_2})
 		1:
-			var names: Array = XDB.system().get("terms", {}).get("params", [])
+			var names: Array = XTianqiGearCard.param_names()
 			if actor != null:
 				if XEquipScene.CACHE_CANDIDATES:
 					XActor.read_begin()
@@ -298,6 +299,11 @@ func _para(text: String, w: float, fs: int) -> Array[Vector2i]:
 	return XSkinText.wrap_ranges(text, XUiSkin.font("body"), fs, w)
 
 
+## 名目那一列的宽（没有名目的行 0）
+func _label_w(r: Dictionary) -> float:
+	return ceilf(XUiSkin.font("body").get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX).x + XUiSkin.FS_AUX_MAX * 0.8) if r.has("label") else 0.0
+
+
 func _measure() -> float:
 	var w := maxf(body.size.x - 12.0, 10.0)
 	if tab == 1:
@@ -311,7 +317,7 @@ func _measure() -> float:
 		return h1
 	var h := 0.0
 	for r in _rows:
-		h += _para(XStatText.show(str(r.text)), w, XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
+		h += _para(XStatText.show(str(r.text)), w - _label_w(r), XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
 	return h
 
 
@@ -425,7 +431,12 @@ func _draw_body() -> void:
 			var text := XStatText.show(str(r.text))
 			var base_col: Color = r.get("color", XUiSkin.TEXT_2)
 			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st else []
-			var p := _para(text, w, fs)
+			var lx := _label_w(r)
+			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
+				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:
+					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_2)
+				body.draw_set_transform(Vector2(lx, 0))
+			var p := _para(text, w - lx, fs)
 			for li in p.size():
 				if y + lh >= 0 and y <= body.size.y:
 					var rg := p[li]
@@ -442,7 +453,7 @@ func _draw_body() -> void:
 							var pre_w := font.get_string_size(text.substr(rg.x, s0 - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if s0 > rg.x else 0.0
 							var seg_w := font.get_string_size(text.substr(s0, e0 - s0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 							var hh := maxf(lh + 8.0, XSkinCard.STATE_HIT_MIN_H)
-							_state_hits.append({"rect": Rect2(pre_w, y, seg_w, lh), "hit_rect": Rect2(pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
+							_state_hits.append({"rect": Rect2(lx + pre_w, y, seg_w, lh), "hit_rect": Rect2(lx + pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
 							var scol: Color = sp.color
 							if _state_card_host != null and (_state_card_host.state_focus() == _state_hits.size() - 1 or _state_card_host.open_state_id() == int(sp.state_id)):
 								var sb := StyleBoxFlat.new()
@@ -468,6 +479,8 @@ func _draw_body() -> void:
 								px += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 							off += stxt.length()
 				y += lh
+			if lx > 0.0:
+				body.draw_set_transform(Vector2.ZERO)
 		if _rows.is_empty():
 			XUiSkin.ds(body, font, Vector2(0, fs * 1.15), "空" if tab == 2 or item.is_empty() else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_3)
 	if _state_card_host != null:

@@ -639,7 +639,7 @@ static func remove_text() -> String:
 
 ## 「换上后」：只列变了的能力值
 static func change_lines(a: XActor, temp: XActor) -> Dictionary:
-	var names: Array = XDB.system().get("terms", {}).get("params", [])
+	var names: Array = XTianqiGearCard.param_names()
 	var lines := []
 	if temp == null:
 		return {"lines": lines, "same": 8}
@@ -682,7 +682,7 @@ func _sync_card(a: XActor) -> void:
 			"subtitle": "" if item_mode else "空", "desc": "", "sections": []}
 	else:
 		XTianqiWeakCard.viewer = a   # T855：专属词条按正在看的角色判断变灰
-		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec))
+		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec), true, a)
 		XTianqiWeakCard.viewer = null
 		XTianqiSkillText.dim_sections(a, rec, d.get("sections", []))  # T886：技能等级词条点的不是这个人（或没学会）时变灰
 		var crowd := "" if item_mode else XTianqiSuits.note(a, rec)  # 天启篇一人最多两套：身上这件所属套装被挤掉时提示（T513）

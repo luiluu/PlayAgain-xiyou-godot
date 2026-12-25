@@ -271,7 +271,7 @@ func _sync_card(mode: String) -> void:
 
 
 ## 物品／装备 → 详情牌数据（静态：别的页、测试直接用；背包列表已有 ×数量，传 show_count=false 省略重复）
-static func card_data(rec: Dictionary, show_count := true) -> Dictionary:
+static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dictionary:
 	var s := XState.current
 	var gear := XItemMarks.is_gear(rec)
 	var kind := XHelpCard.kind_of(rec)
@@ -295,6 +295,9 @@ static func card_data(rec: Dictionary, show_count := true) -> Dictionary:
 		var overlay := XTianqiJinranArt.overlay(rec, s)
 		if overlay != null:
 			d.icon_overlay = overlay
+		if XTianqiGearCard.applies(rec):  # T907：启封装备卡照技能面板排
+			XTianqiGearCard.dress(d, rec, viewer)
+			return d
 		d.sections = XSkinTemplatePage.help_sections(XSkinTemplatePage.help_rows(XHelpCard.detail_rows(rec, 300.0)), rec)
 		XTianqiSkinShow.dress_card(rec, d)   # 天启篇七印装备（3A，#82）：印、类别、真印、成色
 		var extra_rules := XTianqiAffixText.detail_rule_rows(rec) + XTianqiQiyinGear.detail_rule_rows(rec)

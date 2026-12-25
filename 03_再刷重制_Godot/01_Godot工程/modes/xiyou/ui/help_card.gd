@@ -2052,6 +2052,8 @@ static func skin_card_data(rows: Array, obj := {}, tag_actor = null) -> Dictiona
 			card["category_tag"] = cat_tag
 		if XTianqiSkillCategory.panel_v2_on():
 			XTianqiSkillCategory.build_skill_card(card, buckets, obj, ta)
+	if XTianqiGearCard.applies(obj):  # T907：启封装备卡照技能面板排
+		XTianqiGearCard.dress(card, obj, tag_actor if tag_actor != null else scene_actor)
 	return card
 
 
