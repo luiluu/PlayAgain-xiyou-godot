@@ -87,7 +87,12 @@
 
 ### 返修验证
 
-@@VERIFY@@
+- 17 场全过（提交 ed73dcbc8）：`xiyou_t928_gear` 192、`xiyou_t928_abyss` 424、`xiyou_t621_merchant` 81、`xiyou_t549_gear_skills` 2289、`xiyou_power` 139、`xiyou_t830_c4_breaker` 71、`xiyou_tianqi_affix_roll` 30、`xiyou_tianqi_general_books_b2` 46、`xiyou_tianqi_ledger_p3` 49、`xiyou_tianqi_phase4_modules` 86、`xiyou_tianqi_suit_template` 75、`xiyou_tianqi_t532_elem_final` 14、`xiyou_tianqi_t778_suit_signatures` 30、`xiyou_tianqi_t838_half_hit` 26、`xiyou_tianqi_weak_b5a` 342、`xiyou_tianqi_yunshang_affix` 149、`xiyou_yunshang` 1675。
+- `xiyou_merchant29` 141/141（在收窄 TP 范围之前跑的，之后没动商人代码）。
+- `天启篇数据校验.py` 全过，它的单测 307 项全过；语法检查、空壳 check、交付自检退出码 0。
+- 撤掉会红：百分比规则有 4 个反向用例（漏写卡面、改数、改错元素、登记过时）；回 TP 的开关关掉实测回到 40。流光、文案、套装名是逐字逐值比对的断言，没有逐条撤改动再跑。
+- 卡面重拍（1280×720）：`04_验证/T928_复核后卡面/`，八倍镜、烁能护腿、流光状态页。脚本 `tests/t928_shots`。
+- 没测：战斗画面里的流光角标没截图，只用专项查了角标数据；没跑云端和全量，没出发行包；第 8 条的伤害量数没重量。
 
 ## 层号改前改后（第 3 条，每张图一场）
 
@@ -279,4 +284,5 @@
 - d1cbb48ea 第二段专项、白骨评分、校验规则、卡面补齐
 - e5dabf712 段数估值、法靴外套压线、回归跟上
 - c4db765de 并入 main bf2811029
-- 其后一笔：本交付单
+- ffb8616ea 第二段交付单
+- 复核后返修两笔（末笔 ed73dcbc8），其后一笔：本交付单
