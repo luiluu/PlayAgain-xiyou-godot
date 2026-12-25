@@ -95,7 +95,7 @@
 
 - 专项：`xiyou_tianqi_t927` 96/96（新增 32 条）、`xiyou_tianqi_t912` 119/119、`xiyou_tianqi_t912_brand` 17/17、`xiyou_tianqi_t902_team_help` 115/115、`xiyou_tianqi_t902_team_help_2` 115/115、`xiyou_tianqi_skill_level` 57/57、`xiyou_tianqi_t566` 20/20、`xiyou_tianqi_t899_seq_states_3` 110/110。
 - 反证 14 条全红：原来 9 条，新增 5 条（超线队友也升 +10%、升上去后才超线的不退回、超线队友原有的 +5% 被摘掉、超线队友缺领域也补、穹极也清超线队友）。
-- 语法 1680 个 0 问题；数据校验过；漏项扫描 --strict 过。
+- 语法 1680 个 0 问题；数据校验过；漏项扫描 --strict 过；发行空壳 check 过；交付自检退出码 0。
 - 没重跑：量数、西游档同种子对照（并主线后没再比）、整套回归、云端选测。
 
 并主线之前：
@@ -120,7 +120,9 @@
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XNanoha.turn_begin`（新增） | 1 处（`rg 'XNanoha.turn_begin' modes`，`battle_logic.gd` 回合开始） | 只在启封、队里有 108 时动作；西游档直接返回，有断言 |
-| `XNanoha.domain_sync` 的判定 | 2 处（`rg 'domain_sync\(' modes`，不含定义） | 放姿态或穹极、换人与回合开始；判定由「开没开星煌」改为「开着星煌或魔法过半」 |
+| `XNanoha.domain_sync` 的判定 | 2 处（`rg 'domain_sync\(' modes`，不含定义） | 放姿态或穹极、`domain_resync`（换人与回合开始）；由「开没开星煌」改为「开着星煌或魔法过半」，超线队友只给 +5%。两条路专项都走到 |
+| `XNanoha.stance` 的穹极分支 | 1 处（`rg 'XNanoha.stance' modes`：`tianqi_skills.gd`） | 清队友走 `filter_team`，没学 5702 时不进这一段 |
+| `XNanoha.on_swap` 改为转调 `domain_resync` | 1 处（`rg 'XNanoha.on_swap' modes`：`battle_logic.gd` 换人后） | 函数体原样搬过去，守卫没变 |
 | `XNanoha.param_flat` 乘 `phoenix_rate` | 2 处（`rg 'XNanoha.param_flat' modes`：`actor.gd`、`tianqi_growth.gd`） | 两处读同一个函数，加上去和退种族放大用的数一致 |
 | `XNanoha.PHOENIX_RATE`、`DOMAIN_MP` 改成可调 | 量数台用 | 游戏里没有地方改它们 |
 
