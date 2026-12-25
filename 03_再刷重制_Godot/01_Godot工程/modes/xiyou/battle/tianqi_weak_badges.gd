@@ -44,6 +44,9 @@ var _actor_sig := ""
 var layout_rebuilds := 0
 var enemy_layout_rebuilds := 0
 var actor_layout_rebuilds := 0
+## 最近一次敌人重排的确定性工作量计数（P3-4：供专项按次数把关，不依赖墙钟）
+var last_enemy_evals := 0
+var last_enemy_variants := 0
 ## 上一次绘制时各带角标敌人的位移（s.position - anchor_home），用于前踏／抖动时只重绘不重排
 var _last_enemy_offsets := {}
 var _t := 0.0
@@ -55,7 +58,8 @@ static func make(battle_logic, sprites_fn: Callable) -> XTianqiWeakBadges:
 	var n := XTianqiWeakBadges.new()
 	n.logic = battle_logic
 	n.sprites_source = sprites_fn
-	n.z_index = 5
+	# P3-3：fx 树序在 field 精灵之后、ui 窗口之前；z_index＝0 确保角标画在精灵之上，且画在指令环／技能列表／弹窗之下
+	n.z_index = 0
 	return n
 
 
@@ -88,9 +92,11 @@ func badge_rect(b) -> Rect2:
 
 
 ## 场景坐标 pos（同 BattleScene._gui_input 的 event.position，支持鼠标与触屏及镜头缩放）
-## 若命中某只敌人的角标且该敌人在可选池 pool 内，返回该敌人，否则返回 null（T926 P2-1）
+## 若命中某只敌人的角标且该敌人在可选池 pool 内、且该点未被战斗窗口／弹窗盖住，返回该敌人，否则返回 null（T926 P2-1／P3-3）
 func enemy_at_point(pos: Vector2, pool: Array) -> XEnemy:
 	if _enemy_placed.is_empty() or pool.is_empty() or not sprites_source.is_valid():
+		return null
+	if _point_covered_by_window(pos):
 		return null
 	var local_p := _screen_to_local(pos)
 	var sprites: Dictionary = sprites_source.call()
@@ -101,6 +107,36 @@ func enemy_at_point(pos: Vector2, pool: Array) -> XEnemy:
 		if r.has_area() and r.has_point(local_p):
 			return e
 	return null
+
+
+## P3-3：检查场景坐标 pos 是否落在任意当前可见的战斗窗口／指令环／技能列表／弹窗内；
+## 仅点击／悬停时按需只读判定，不进签名、不触发重排。
+func _point_covered_by_window(pos: Vector2) -> bool:
+	var sc := _battle_scene()
+	var gpos := (sc.get_global_transform() * pos) if sc != null and is_instance_valid(sc) else pos
+	if sc != null and is_instance_valid(sc):
+		if sc.cmd_win != null and is_instance_valid(sc.cmd_win) and sc.cmd_win.is_visible_in_tree():
+			if sc.cmd_win is XSkinBattleRing:
+				var ring := sc.cmd_win as XSkinBattleRing
+				var rlocal := ring.get_global_transform().affine_inverse() * gpos
+				for ir: Rect2 in ring.item_rects():
+					if ir.has_point(rlocal):
+						return true
+			elif sc.cmd_win.get_global_rect().has_point(gpos):
+				return true
+		for w in [sc.list_win, sc.help_card, sc.mimic_win, sc.yun_win, sc.transfer_win, sc.cmd_reason_tag, sc.book_page, sc.status_panel, sc.alien_detail]:
+			if w != null and is_instance_valid(w) and w.is_visible_in_tree() and (w as Control).get_global_rect().has_point(gpos):
+				return true
+		if sc.message != null and is_instance_valid(sc.message) and sc.message.is_visible_in_tree() and sc.message.is_busy():
+			if sc.message.get_global_rect().has_point(gpos):
+				return true
+	if blockers.is_valid():
+		var org: Vector2 = sc._origin if sc != null and is_instance_valid(sc) else Vector2.ZERO
+		var box_p := pos - org
+		for r in blockers.call():
+			if r is Rect2 and r.has_area() and (r as Rect2).has_point(box_p):
+				return true
+	return false
 
 
 func _screen_to_local(pos: Vector2) -> Vector2:
@@ -385,6 +421,8 @@ func _rebuild_actor_layout(sprites: Dictionary, win_rects: Array) -> void:
 
 func _rebuild_enemy_layout(sprites: Dictionary, bounds: Rect2, ui_obs: Array) -> void:
 	_enemy_placed.clear()
+	last_enemy_evals = 0
+	last_enemy_variants = 0
 	var font := XUI.font()
 	if font == null or logic == null:
 		return
@@ -463,13 +501,16 @@ func _rebuild_enemy_layout(sprites: Dictionary, bounds: Rect2, ui_obs: Array) ->
 		if r is Rect2 and r.has_area():
 			hard_ui_grown.append((r as Rect2).grow(1.0))
 	var placed_grown: Array = []
+	var metrics := {"evals": 0, "variants": 0}
 	for e in badged_enemies:
 		var items: Array = _items.get(e, [str(shown[e])])
 		var info: Dictionary = enemies_info[e]
-		var res := _place_enemy_badge(info, enemies_info, items, font, bounds, hard_ui_grown, placed_grown)
+		var res := _place_enemy_badge(info, enemies_info, items, font, bounds, hard_ui_grown, placed_grown, metrics)
 		res["anchor_home"] = info.pos
 		_enemy_placed[e] = res
 		placed_grown.append((res.rect as Rect2).grow(HARD_PAD))
+	last_enemy_evals = int(metrics.evals)
+	last_enemy_variants = int(metrics.variants)
 
 
 func _draw() -> void:
@@ -933,7 +974,9 @@ static func _eval_candidates(
 	var best_any_hard: float = float(state.best_any_hard)
 	var best_any_soft: float = float(state.best_any_soft)
 
+	var evals := int(state.evals)
 	for c in cands:
+		evals += 1
 		var r := Rect2(c[0], sz)
 		var d_self := _rect_dist(r, own_union)
 		if d_self > MAX_OWNER_DIST + 16.0:
@@ -1037,9 +1080,10 @@ static func _eval_candidates(
 			state.best_any_hard = best_any_hard
 			state.best_any_soft = best_any_soft
 			state.best_any = _pack_result(r, v, anchor2)
+	state.evals = evals
 
 
-static func _place_enemy_badge(info: Dictionary, all_enemies: Dictionary, items: Array, font: Font, bounds: Rect2, hard_ui_grown: Array, placed_grown: Array) -> Dictionary:
+static func _place_enemy_badge(info: Dictionary, all_enemies: Dictionary, items: Array, font: Font, bounds: Rect2, hard_ui_grown: Array, placed_grown: Array, metrics := {}) -> Dictionary:
 	var me = info.enemy
 	var other_name_hp_raw: Array = []
 	var other_name_hp_g: Array = []
@@ -1083,13 +1127,16 @@ static func _place_enemy_badge(info: Dictionary, all_enemies: Dictionary, items:
 		"best_any": {},
 		"best_any_hard": INF,
 		"best_any_soft": INF,
+		"evals": 0,
 	}
+	var used_variants := 0
 
 	for spec in specs:
 		var scost: float = float(spec[4])
 		# 数学下界剪枝：后续变体样式代价已高于当前最优干净解（连变体本身都不用构建）
 		if bool(state.has_clean) and scost >= float(state.best_clean_score):
 			break
+		used_variants += 1
 		var v := _build_variant_from_spec(spec, items, font)
 		var seen := {}
 		var core := _core_candidates(info, v.size, bounds, seen)
@@ -1110,6 +1157,9 @@ static func _place_enemy_badge(info: Dictionary, all_enemies: Dictionary, items:
 		)
 		if bool(state.has_clean) and float(state.best_clean_score) <= 12.0:
 			break
+	if not metrics.is_empty():
+		metrics.evals = int(metrics.evals) + int(state.evals)
+		metrics.variants = int(metrics.variants) + used_variants
 	return state.best_clean if bool(state.has_clean) else state.best_any
 
 

@@ -266,6 +266,43 @@ func _run() -> void:
 	_check("p2_1_overlap_badge_owner_wins_mouse", mouse_overlap_ok, picked_list)
 	_check("p2_1_overlap_badge_owner_wins_touch", touch_overlap_ok, picked_list)
 	sp_c.position = keep_c_pos
+	# 3d P3-3：角标画在指令环／技能列表／弹窗之下，且被窗口盖住时不抢点选、也不触发敌人重排
+	var erb_win0 := sc144.tianqi_weak_badges.enemy_layout_rebuilds
+	var fake_entries := [
+		{"text": "重斩", "icon": 76, "enabled": true, "reason": "", "skin_costs": [{"text": "10", "color": XUiSkin.MP, "icon": 0}], "target": "敌单体", "left": "", "desc": "强力劈砍一名敌人"},
+		{"text": "横扫", "icon": 77, "enabled": true, "reason": "", "skin_costs": [{"text": "20", "color": XUiSkin.MP, "icon": 0}], "target": "敌全体", "left": "", "desc": "横扫场上的全部敌人"},
+		{"text": "破甲", "icon": 78, "enabled": true, "reason": "", "skin_costs": [{"text": "15", "color": XUiSkin.MP, "icon": 0}], "target": "敌单体", "left": "", "desc": "削弱敌人的防御"},
+	]
+	var slist := XSkinBattleSkillList.create_list(sc144.ui, fake_entries, "战技", "MP 50000")
+	slist.position = Vector2(click_pt.x - 40.0, click_pt.y - 60.0)
+	sc144.list_win = slist
+	await _frames(2)
+	sc144.tianqi_weak_badges.refresh_layout()
+	var erb_win1 := sc144.tianqi_weak_badges.enemy_layout_rebuilds
+	var fx_before_ui := sc144.fx.get_index() < sc144.ui.get_index()
+	var z_below_ui := sc144.tianqi_weak_badges.z_index <= 0 and sc144.tianqi_weak_badges.z_index < slist.z_index
+	_check("p3_3_badge_below_ui_windows", fx_before_ui and z_below_ui, [sc144.fx.get_index(), sc144.ui.get_index(), sc144.tianqi_weak_badges.z_index, slist.z_index])
+	_check("p3_3_window_open_zero_enemy_rebuild", erb_win1 == erb_win0, [erb_win0, erb_win1])
+	var hit_covered := sc144.tianqi_weak_badges.enemy_at_point(click_pt, sc144._target_pool)
+	_check("p3_3_covered_by_list_no_steal_click", hit_covered == null, [hit_covered, click_pt, slist.get_global_rect()])
+	# 也测弹窗（help_card）盖住时同样不抢点选，关掉后立刻恢复点选
+	slist.visible = false
+	sc144.list_win = null
+	slist.queue_free()
+	var pop := XHelpCard.new()
+	pop.visible = true
+	pop.size = Vector2(200.0, 120.0)
+	pop.position = Vector2(click_pt.x - 40.0, click_pt.y - 40.0)
+	sc144.ui.add_child(pop)
+	var old_help := sc144.help_card
+	sc144.help_card = pop
+	await _frames(1)
+	var hit_pop := sc144.tianqi_weak_badges.enemy_at_point(click_pt, sc144._target_pool)
+	_check("p3_3_covered_by_popup_no_steal_click", hit_pop == null, [hit_pop, click_pt, pop.get_global_rect()])
+	sc144.help_card = old_help
+	pop.queue_free()
+	await _frames(1)
+	_check("p3_3_uncovered_restores_click", sc144.tianqi_weak_badges.enemy_at_point(click_pt, sc144._target_pool) == e_a)
 	XPlatform.force_mobile = null
 	sc144._target_mode = ""
 
@@ -415,6 +452,13 @@ func _run() -> void:
 			_apply_n_badges(sc.logic, sc.logic.enemies[i], mini(4, int(fm[3]) if i % 2 == 0 else 1))
 		_verify_layout(str(fm[0]), sc)
 		if str(fm[0]) == "foes_6_mob":
+			# P3-4：墙钟耗时仅打印参考（避免云端慢机偶发红），改用确定性次数断言把关（重排次数、试排次数、变体次数）
+			var rb_2b_0 := sc.tianqi_weak_badges.enemy_layout_rebuilds
+			sc.tianqi_weak_badges._enemy_sig = ""
+			sc.tianqi_weak_badges.refresh_layout()
+			var rb_2b_delta := sc.tianqi_weak_badges.enemy_layout_rebuilds - rb_2b_0
+			var evals_2b := sc.tianqi_weak_badges.last_enemy_evals
+			var vars_2b := sc.tianqi_weak_badges.last_enemy_variants
 			var bt: Array = []
 			for k in 15:
 				sc.tianqi_weak_badges._enemy_sig = ""
@@ -422,11 +466,18 @@ func _run() -> void:
 				sc.tianqi_weak_badges.refresh_layout()
 				bt.append(float(Time.get_ticks_usec() - t0) / 1000.0)
 			bt.sort()
-			print("BENCH_6FOES_2B min=%.2fms med=%.2fms max=%.2fms" % [bt[0], bt[7], bt[-1]])
-			_check("p2_2_6foes_2b_under_4ms", bt[7] < 4.0, [bt[0], bt[7], bt[-1]])
+			print("BENCH_6FOES_2B min=%.2fms med=%.2fms max=%.2fms evals=%d variants=%d" % [bt[0], bt[7], bt[-1], evals_2b, vars_2b])
+			_check("p3_4_6foes_2b_rebuild_once", rb_2b_delta == 1, rb_2b_delta)
+			_check("p3_4_6foes_2b_eval_budget", evals_2b > 0 and evals_2b <= 200 and vars_2b <= 12, [evals_2b, vars_2b])
 			for i in range(sc.logic.enemies.size()):
 				_apply_n_badges(sc.logic, sc.logic.enemies[i], 4 if i % 2 == 0 else 2)
 			sc.tianqi_weak_badges.refresh_layout()
+			var rb_4b_0 := sc.tianqi_weak_badges.enemy_layout_rebuilds
+			sc.tianqi_weak_badges._enemy_sig = ""
+			sc.tianqi_weak_badges.refresh_layout()
+			var rb_4b_delta := sc.tianqi_weak_badges.enemy_layout_rebuilds - rb_4b_0
+			var evals_4b := sc.tianqi_weak_badges.last_enemy_evals
+			var vars_4b := sc.tianqi_weak_badges.last_enemy_variants
 			var bt4: Array = []
 			for k in 15:
 				sc.tianqi_weak_badges._enemy_sig = ""
@@ -434,8 +485,9 @@ func _run() -> void:
 				sc.tianqi_weak_badges.refresh_layout()
 				bt4.append(float(Time.get_ticks_usec() - t0) / 1000.0)
 			bt4.sort()
-			print("BENCH_6FOES_4B min=%.2fms med=%.2fms max=%.2fms" % [bt4[0], bt4[7], bt4[-1]])
-			_check("p2_2_6foes_4b_under_4ms", bt4[7] < 4.0, [bt4[0], bt4[7], bt4[-1]])
+			print("BENCH_6FOES_4B min=%.2fms med=%.2fms max=%.2fms evals=%d variants=%d" % [bt4[0], bt4[7], bt4[-1], evals_4b, vars_4b])
+			_check("p3_4_6foes_4b_rebuild_once", rb_4b_delta == 1, rb_4b_delta)
+			_check("p3_4_6foes_4b_eval_budget", evals_4b > 0 and evals_4b <= 360 and vars_4b <= 16, [evals_4b, vars_4b])
 		await _cleanup_scene(sc)
 
 	# 10. 手机模式（XPlatform.force_mobile = true）验证

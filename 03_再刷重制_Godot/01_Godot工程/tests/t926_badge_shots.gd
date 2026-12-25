@@ -194,6 +194,32 @@ func _run() -> void:
 			sp_a.position = sp_a.home
 			sc1.tianqi_weak_badges.refresh_layout()
 
+			# P3-3：技能列表开着并与角标重叠时，角标画在技能列表下面、不盖住窗口文字，且不触发重排
+			var br_a := sc1.tianqi_weak_badges.badge_rect(e_a)
+			var rb_list0 := sc1.tianqi_weak_badges.enemy_layout_rebuilds
+			var list_entries := [
+				{"text": "一夫当关", "icon": 76, "enabled": true, "reason": "", "skin_costs": [{"text": "15", "color": XUiSkin.MP, "icon": 0}], "target": "敌全体", "left": "", "desc": "怒吼震慑敌群，引导单体攻击"},
+				{"text": "踏雪寻梅", "icon": 77, "enabled": true, "reason": "", "skin_costs": [{"text": "20", "color": XUiSkin.MP, "icon": 0}], "target": "敌单体", "left": "", "desc": "留下雪痕标记并造成冰属性伤害"},
+				{"text": "疾风连斩", "icon": 78, "enabled": true, "reason": "", "skin_costs": [{"text": "18", "color": XUiSkin.MP, "icon": 0}], "target": "敌单体", "left": "", "desc": "连续斩击目标并附加致残"},
+				{"text": "裂伤突刺", "icon": 79, "enabled": true, "reason": "", "skin_costs": [{"text": "12", "color": XUiSkin.MP, "icon": 0}], "target": "敌单体", "left": "", "desc": "撕开伤口持续流血"},
+			]
+			var slist := XSkinBattleSkillList.create_list(sc1.ui, list_entries, "战技", "MP 50,000")
+			# 摆在与枯骨 A 右侧四角标、枯骨 C 附近明显重叠的位置，实证窗口压在角标之上
+			slist.position = Vector2(br_a.position.x + 28.0, br_a.position.y - 160.0)
+			sc1.list_win = slist
+			for e in sc1.gauges:
+				sc1.gauges[e].name_timer = 3.0
+				sc1.gauges[e].name_alpha = 255.0
+			sc1.tianqi_weak_badges.refresh_layout()
+			var rb_list1 := sc1.tianqi_weak_badges.enemy_layout_rebuilds
+			await _frames(10)
+			var img_list := await _snap()
+			img_list.save_png(out_dir.path_join("t144_skill_list_overlap_%s.png" % tag))
+			print("SHOT skill_list_overlap_%s rebuilds=%d->%d badge_z=%d list_z=%d" % [tag, rb_list0, rb_list1, sc1.tianqi_weak_badges.z_index, slist.z_index])
+			sc1.list_win = null
+			slist.queue_free()
+			await _frames(3)
+
 			var e_b: XEnemy = sc1.logic.enemies[1]
 			e_b.hp = 0
 			e_b.add_state(1)
