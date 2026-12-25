@@ -37,6 +37,7 @@ const DEF := 8200.0
 const MYTH_QUALITY := "14"
 
 static var hold_states: Array = []
+static var nanoha_new := false  # --nanoha=old|new（T927）：old＝魔法过半不算、凤霞不吃魔力强化；new＝开打先按当前魔法对齐一次魔法领域（这台子不走 start_turn）
 var tier_arg := "super"
 var k_arg := -1.0
 var hits := 20
@@ -133,6 +134,10 @@ func _ready() -> void:
 			noisy = true
 		elif a.begins_with("--hold="):  # T912：开打后一直带着的状态（奈叶凤霞姿态 1769：标定层数魔法时要算进魔攻）
 			hold_states = Array(a.substr(7).split(",", false)).map(func(x): return int(x))
+		elif a == "--nanoha=old":
+			XNanoha.PHOENIX_RATE /= XNanoha.POWER_PHOENIX
+		elif a == "--nanoha=new":
+			nanoha_new = true
 		elif a.begins_with("--layers="):
 			layer_list = Array(a.substr(9).split(",")).map(func(x): return int(x))
 		elif a.begins_with("--reconfig="):
@@ -1068,6 +1073,8 @@ func _measure_in(s: XState, a, tier: String, greedy: bool) -> Dictionary:
 	logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master)))
 	for st in hold_states:
 		a.add_state(int(st))
+	if nanoha_new:
+		XNanoha.turn_begin(logic)
 	var foes: Array = logic.alive(logic.enemies)
 	if foes.is_empty():
 		return {}
@@ -1344,6 +1351,8 @@ func _cast_ratio(s: XState, a, sk: Dictionary) -> Dictionary:
 		logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master) + str(n)))
 		for st in hold_states:
 			a.add_state(int(st))
+		if nanoha_new:
+			XNanoha.turn_begin(logic)
 		var foes: Array = logic.alive(logic.enemies)
 		if foes.is_empty():
 			break

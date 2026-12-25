@@ -1619,6 +1619,7 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XXmasMountBattle.turn_begin(self))  # T802 圣诞G：雪原冲撞（撞晕的这回合排不进）、冬王威压叠层
 	turn_start_logs.append_array(XXmasMountBattle.take_logs(self))  # 上面雪原冲撞触发的鹿角／平安夜记录
 	turn_start_logs.append_array(XXmasTreeBattle.after_action(self))  # T802 R1（P2-2）：雪原冲撞打断冻枝／打倒古树就当场放人，排顺序前解冻（非树顶战直接空）
+	XNanoha.turn_begin(self)  # T927 启封奈叶：每回合开始按当前魔法重判魔法领域 +5%／+10%
 	_make_action_orders()
 	_xmas_reinsert(xmas_down)  # T802 R2（P2-2）：姜饼人复活、断枝解冻的人补进本回合顺序（上回合已被剔出 next_order）
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面

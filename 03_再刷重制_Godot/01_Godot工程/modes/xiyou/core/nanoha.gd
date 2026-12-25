@@ -329,12 +329,27 @@ static func auto_tier(logic, a: XActor) -> Dictionary:
 ## 技能行 nanoha：star＝星煌（最大生命 −30%，全队魔法领域六维 +5%→+10%）、phoenix＝凤霞·解放（魔法上限的一成算进魔攻），两个姿态只能开一个；
 ## clear＝穹极（瞬发，不占姿态）：清自身减益，缺了魔法领域的队友补回来。
 ## 原版三招走计数器状态 1769／1772／1775／1776 和公共事件 2478／2482（备注「每层 +1」、层数按面板算），启封一律不挂不跑。
-const STAR := 1776  # 姿态标记，不带属性；全队（含奈叶）的六维 +10% 是 DOMAIN_STAR
+const STAR := 1776  # 姿态标记，不带属性；全队（含奈叶）的六维 +10% 是 DOMAIN_STAR（T927 起魔法过半也用这一条）
 const STAR_COST := 1789  # 最大生命 −30%；「全力全開」5699 免疫这一条
 const PHOENIX := 1769
 const DOMAIN_TQ := 10818
 const DOMAIN_STAR := 10882
-const PHOENIX_RATE := 0.1
+static var PHOENIX_RATE := 0.1  # 10% 还是 5% 待全员重量定（T890），量数台直接改这里
+## T927 设计稿补两条：
+## 当前魔法高于 50% 时领域也是 +10%。和星煌任一满足就用 DOMAIN_STAR，都满足也只有这一条；每回合开始判一次，放姿态、穹极和换人时重判。
+static var DOMAIN_MP := 0.5  # 量数台改成 2.0＝这条不生效
+## 魔力强化 5702：凤霞效果 ×1.2（乘在 PHOENIX_RATE 上，底数另定时跟着变）；穹极再给其他在场队友各清 1 个减益。
+const POWER := 5702
+const POWER_PHOENIX := 1.2
+
+
+static func phoenix_rate(a) -> float:
+	return PHOENIX_RATE * (POWER_PHOENIX if a.skill_ids.has(POWER) else 1.0)
+
+
+## 领域现在该不该是 +10%
+static func domain_high(u: XActor) -> bool:
+	return u.state_ids.has(STAR) or u.mp > u.mmp * DOMAIN_MP
 
 
 static func stance(logic, u, skill: Dictionary) -> void:
@@ -354,38 +369,49 @@ static func stance(logic, u, skill: Dictionary) -> void:
 			for i in u.state_ids.size():  # 最多清「现在身上有几个状态」次：移除时又挂回来的也不会转不出来
 				if XTianqiSuits.cleanse_one_debuff(logic, u) <= 0:
 					break
+			if u.skill_ids.has(POWER):
+				for m in XTianqiBrand.filter_team(logic, u, logic.actors):  # 不合群（T902）：超线队友不清。每人只试一次：移不掉的、常驻的由 cleanse_one_debuff 跳过
+					if m != u and m.is_alive():
+						XTianqiSuits.cleanse_one_debuff(logic, m)
 		_:
 			return
 	domain_sync(logic, u)
 
 
-## 按奈叶现在开没开星煌，把在场的人的魔法领域换成对应的一条；没学魔法领域的不给。
+## 按奈叶现在开没开星煌、当前魔法过没过一半，把在场的人的魔法领域换成对应的一条；没学魔法领域的不给。
 ## 领域带 <Permanent>，倒下也留着，所以倒下的人身上有领域的一样要换，不然复活后带着旧的一条；倒下又没有领域的不补。
-## 不合群（T902）：超线队友升不到 +10%、穹极也补不到，但他身上开战被动给的 +5%（10818）要留着，不能顺带移掉；
-## 若在超线前已升成 10882、之后超线再切回普通领域，仍撤掉 10882 并退回 10818。
-## give＝false：只换已有的，不给没有的人补（换人用）
+## 不合群（T902）：超线队友升不到 +10%（星煌、魔法过半都一样）、穹极也补不到，只留身上原有的那份 +5%（10818）；
+## 升到 10882 之后才超线的，下一次重判（每回合开始、放姿态、换人）撤掉 10882 并退回 10818。
+## give＝false：只换已有的，不给没有的人补（换人、回合开始用）
 static func domain_sync(logic, u: XActor, give := true) -> void:
 	var want := 0
 	if u.skill_ids.has(5682):
-		want = DOMAIN_STAR if u.state_ids.has(STAR) else DOMAIN_TQ
+		want = DOMAIN_STAR if domain_high(u) else DOMAIN_TQ
 	var allow := XTianqiBrand.filter_team(logic, u, logic.actors)
 	for m in logic.actors:
 		var ok := allow.has(m)
+		var mine := DOMAIN_TQ if want == DOMAIN_STAR and not ok else want
 		var had := false
-		var had_star := false
 		for id in [DOMAIN_TQ, DOMAIN_STAR]:
 			if m.state_ids.has(id):
 				had = true
-				if id == DOMAIN_STAR:
-					had_star = true
-				if id != want and (ok or id == DOMAIN_STAR):
+				if id != mine:
 					m.remove_state(id)
-		if want > 0 and not m.state_ids.has(want) and ((ok and (had or give and m.is_alive())) or (had_star and want == DOMAIN_TQ)):
-			m.add_state(want)
+		if mine > 0 and not m.state_ids.has(mine) and (had or give and ok and m.is_alive()):
+			m.add_state(mine)
 
 
 ## 战斗中换人之后：换上来的人可能带着离场前的旧领域；奈叶自己换上来时，开战标签会再给全队挂一次普通领域，和星煌那条叠在一起
 static func on_swap(logic) -> void:
+	domain_resync(logic)
+
+
+## 每回合开始、排行动顺序之前：魔法过没过一半重判一次，只换已有的领域
+static func turn_begin(logic) -> void:
+	domain_resync(logic)
+
+
+static func domain_resync(logic) -> void:
 	if not XTianqiSkills.cards_on() or not XTianqiSkills.spec(5694).has("nanoha"):
 		return
 	for m in logic.state.members():
@@ -393,11 +419,11 @@ static func on_swap(logic) -> void:
 			domain_sync(logic, m, false)
 
 
-## 魔攻平加：凤霞姿态下面板最大魔法的一成（XActor.param_before_alien 夹值之前加；种族祝福的放大由 XTianqiGrowth.unrace 退掉）
+## 魔攻平加：凤霞姿态下面板最大魔法的一成，学了魔力强化再 ×1.2（XActor.param_before_alien 夹值之前加；种族祝福的放大由 XTianqiGrowth.unrace 退掉）
 static func param_flat(a, i: int) -> float:
 	if i != 4 or int(a.actor_id) != ACTOR or not a.state_ids.has(PHOENIX) or not XTianqiSkills.cards_on() or not XTianqiSkills.spec(5689).has("nanoha"):
 		return 0.0
-	return floorf(a.param(1) * PHOENIX_RATE)
+	return floorf(a.param(1) * phoenix_rate(a))
 
 
 ## 身经百战 5685（设计稿：保留为被动，魔攻和魔防各取两者的平均）：原版每次行动把双防之和的一半加进双攻、双攻之和的一半加进双防。

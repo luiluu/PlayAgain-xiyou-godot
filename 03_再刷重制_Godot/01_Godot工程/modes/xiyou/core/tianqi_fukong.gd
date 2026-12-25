@@ -381,7 +381,7 @@ static func set_fukong_route(a, route: String) -> bool:
 static func set_miemiezi_king(a, is_king: bool) -> void:
 	if not own_miemiezi(a):
 		return
-	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口（进阶条件）未接
+	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口在 XTianqiMiemieziSoul.advance（T921）
 	XTianqiFukongRelic.sync_skull(XState.current)  # T918 万龙头骨换图标和卡面
 	sync_skills(a)
 
