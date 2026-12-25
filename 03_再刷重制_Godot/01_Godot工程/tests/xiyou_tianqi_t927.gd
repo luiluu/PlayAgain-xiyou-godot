@@ -171,6 +171,8 @@ func _power_clear() -> void:
 		var down: XActor = mates[0]
 		down.hp = 0.0
 		down.add_state(1)
+		if not down.state_ids.has(24):
+			down.state_ids.append(24)  # 倒下会清掉普通减益；直接放一条回去，看穹极动不动倒下的人
 		var down_ids := down.state_ids.duplicate()
 		var keep: Dictionary = {}
 		for m in mates:
@@ -181,8 +183,9 @@ func _power_clear() -> void:
 		_check(tag + ".self", _debuffs(a).is_empty(), a.state_ids)
 		_check(tag + ".mates", mates.slice(1).all(func(m): return _debuffs(m).size() == (2 if power else 3)), mates.map(_debuffs))
 		_check(tag + ".only_debuff", mates.slice(1).all(func(m): return keep[m].all(func(x): return m.state_ids.has(x))), mates.map(func(m): return m.state_ids))
-		_check(tag + ".down", _debuffs(down) == down_ids.filter(func(x): return int(x) in [24, 959, 962]), [down_ids, down.state_ids])
+		_check(tag + ".down", down_ids.has(24) and _debuffs(down) == down_ids.filter(func(x): return int(x) in [24, 959, 962]), [down_ids, down.state_ids])
 		_check(tag + ".cooldown", int(a.cooldowns.get(5691, 0)) >= 6, a.cooldowns)
+		down.remove_state(24)
 		down.remove_state(1)
 		a.forget_skill(5702)
 
