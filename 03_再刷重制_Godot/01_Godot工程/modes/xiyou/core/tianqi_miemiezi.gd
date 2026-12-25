@@ -388,7 +388,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.name = "黑刺"
 		r.iconIndex = 881
 		r.traits = [{"code": XBattler.TRAIT_XPARAM, "dataId": 2, "value": BLACK_CRI}]
-		desc = "棘刺5层：暴击率+50%、暴击伤害+100%，无视25%防御；单次受伤超最大生命30%碎1层。"
+		desc = "棘刺5层：暴击率+50%、暴击伤害+100%，无视25%物抗；单次受伤超最大生命30%碎1层。"
 	elif id == ST_SOFT:
 		r.name = "软化"
 		r.iconIndex = 622
@@ -412,7 +412,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.minTurns = ROAR_TURNS
 		r.maxTurns = ROAR_TURNS
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 2, "value": COWER_RATE}]
-		desc = "攻击−15%，持续2回合。"
+		desc = "物攻 −15%，持续 2 回合。"
 	elif id == ST_FIELD:
 		r.name = "尖刺领域"
 		r.iconIndex = 622
@@ -431,9 +431,9 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		if n > 0:
 			r.traits = [{"code": XBattler.TRAIT_XPARAM, "dataId": 2, "value": DIAMOND_CRI * n}]
 		if n > 0:
-			desc = "金刚棘%d层：暴击率+%d%%、暴击伤害+%d%%；不论几层都无视25%%防御，出手必附裂伤。" % [n, roundi(DIAMOND_CRI * n * 100), roundi(DIAMOND_CDMG * n * 100)]
+			desc = "金刚棘%d层：暴击率+%d%%、暴击伤害+%d%%；不论几层都无视25%%物抗，出手必附裂伤。" % [n, roundi(DIAMOND_CRI * n * 100), roundi(DIAMOND_CDMG * n * 100)]
 		else:
-			desc = "金刚棘0层：当前无暴击加成；仍无视25%防御，出手必附裂伤。"
+			desc = "金刚棘0层：当前无暴击加成；仍无视25%物抗，出手必附裂伤。"
 	elif id >= ST_LACER_1 and id < ST_LACER_1 + LACER_MAX:
 		var n := id - ST_LACER_1 + 1
 		r.name = "裂伤·" + CN_NUM[n]
@@ -468,9 +468,8 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 		MM_RUINER_DIVE, MM_KING_DIVE:
 			r.repeats = DIVE_HITS
 			r.erase("yepSeq")
-			if dive_mult() < 1.0:  # T838：卡面倍率跟着 ×0.7（80%→56%、40%→28%）
-				var subs := [["每段物攻 ×80%", "每段物攻 ×56%"], ["每段40%", "每段28%"], ["各80%", "各56%"],
-					["引爆全场裂伤，每层回生命2%（限30%）", "引爆裂伤每层56%，回生命2%（限30%）"]]
+			if dive_mult() < 1.0:  # T838：卡面倍率跟着 ×0.7（80%→56%、40%→28%、×0.8→×0.56）
+				var subs := [["每段物攻 ×80%", "每段物攻 ×56%"], ["每段40%", "每段28%"], ["物攻 ×0.8", "物攻 ×0.56"]]
 				for k in ["note", "description"]:
 					var t := str(r.get(k, ""))
 					for p in subs:
