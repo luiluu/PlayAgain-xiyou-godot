@@ -264,8 +264,12 @@ static func _element(e: int) -> String:
 	return XHelpCard.element_name(e)
 
 
+## 数据里没写名字、但真会打出来的招（名字照「普通攻击变成往生秘传枪法」那句）。别的没名字的招全库没有出口，不写
+const NAMELESS := {6289: "往生秘传枪法"}
+
+
 static func _skill(id: int) -> String:
-	var nm := str(XDB.rec("Skills", id).get("name", "")).strip_edges()
+	var nm := str(NAMELESS.get(id, XDB.rec("Skills", id).get("name", ""))).strip_edges()
 	return "「%s」" % nm if nm != "" else ""   # 没有名字的内部招：不写空书名号
 
 
@@ -618,7 +622,7 @@ static func skill_line(id: int, actor) -> String:
 	var f := XTianqiSkillCategory.real_formula(sk, actor)
 	if not f.is_empty():
 		parts.append(XTianqiSkillCategory._with_hits(str(f.main), XTianqiSkillCategory.real_hits(sk)))
-	var nm := "" if str(sk.get("name", "")).strip_edges() in ["", "攻击", "普通攻击"] else _skill(id)
+	var nm := "" if str(sk.get("name", "")).strip_edges() in ["攻击", "普通攻击"] else _skill(id)
 	return nm + ("　" if nm != "" and not parts.is_empty() else "") + " · ".join(PackedStringArray(parts))
 
 
@@ -903,7 +907,7 @@ static func _split(s: String) -> Array:
 	var out := []
 	var buf := ""
 	var deep := 0
-	s = _rx("(?<=率)(?=(?:暴击|命中|闪避|反击)率)|(?<=终伤)(?=爆伤)").sub(_rx("([+*xX×\\-]\\d+(?:\\.\\d+)?%?) +(?=[\\x{4e00}-\\x{9fff}])").sub(s, "$1，", true), "、", true)
+	s = _rx("(?<=率)(?=(?:暴击|命中|闪避|反击)率)|(?<=终伤)(?=爆伤)|(?<=\\d%)、|(?<=\\d)、(?=[物魔双敏最])").sub(_rx("([+*xX×\\-]\\d+(?:\\.\\d+)?%?) +(?=[\\x{4e00}-\\x{9fff}])").sub(s, "$1，", true), "、", true)
 	for i in s.length():
 		var ch := s[i]
 		if ch in "(（「":
@@ -1005,12 +1009,19 @@ static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bo
 		var keys := []
 		for pre in tp[1]:
 			keys.append_array(st.keys().filter(func(k): return str(k).begins_with(pre)))
+		if _rx("爆|暴").search(c) == null and tp[1].has("bonus"):  # 说的是伤害，不拿爆伤去顶
+			keys = keys.filter(func(k): return k != "crit")
 		var hit := not keys.is_empty()
 		if tp[1].has("p") and not c.contains("%") and params.any(func(x): return float(x) != 0.0):
 			hit = true
 		if not hit and own_code and not tp[1].is_empty():
 			return false
+		if hit and not keys.is_empty() and tp[1].has("p") and not c.contains("%") and params.any(func(x): return float(x) != 0.0):
+			keys = []   # 加的是固定数：已经在基础属性里
 		if hit and not keys.is_empty() and not nums_match(c, keys, st, raw):
+			if _rx(PURE_RX).search(c) != null:
+				_note("off", c, keys)   # 就是「名目＋数」，卡上照数据写了，旧说明的数不再写
+				return true
 			_note("differ", c, keys)   # 说的是同一类事，数却对不上（定制的那句）：原句留着
 			return false
 		_note("row" if hit else "dead" if tp[1].is_empty() else "none", c, keys)
@@ -1025,12 +1036,16 @@ static func nums_match(c: String, keys: Array, st: Dictionary, raw: Dictionary) 
 		for src in [st, raw]:
 			if src.has(k):
 				var v := float(src[k])
-				for q in [v, v * 100.0, v - 1.0, (v - 1.0) * 100.0]:
+				for q in [v, v * 100.0, v - 1.0, (v - 1.0) * 100.0, v + 1.0, (v + 1.0) * 100.0]:
 					have[_n(absf(q))] = true
-	for m in _rx("(?<![\\d.,])\\d+(?:\\.\\d+)?").search_all(_rx("\\d+\\s*[-～~、和]?\\s*\\d*\\s*级").sub(c.replace(",", ""), "", true)):
+	for m in _rx("(?<![\\d.,])\\d+(?:\\.\\d+)?").search_all(_rx("\\d+\\s*[-～~、和]?\\s*\\d*\\s*(?:级|及|技能)").sub(c.replace(",", ""), "", true)):
 		if not have.has(_n(float(m.get_string()))):
 			return false
 	return true
+
+
+## 只有名目和数的句子，没有别的意思
+const PURE_RX := "^(?!命中双|暴击敏捷|所有人)(?:造成|所有|全系|全|物理|魔法|最终|最|终|爆伤|暴击率?|命中率?|闪避率?|全闪避|伤害|伤|双攻|双抗|幸运|敏捷|生命|[、和的 ])+[+−×]\\s*\\d+(?:\\.\\d+)?%?(?:～\\d+%)?(?:[（(][^）)]*[）)])?$"
 
 
 static func _note(kind: String, c: String, keys := []) -> void:
@@ -1166,7 +1181,8 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		for i in parts.size():
 			var c: String = parts[i]
 			var pure := _rx("^[^，]{1,10}?\\s*[+＋\\-−xX×*]\\s*\\d+(?:\\.\\d+)?%?$").search(c) != null
-			cond = cond or _rx(COND_RX).search(c) != null and not pure and _rx("每回合.{0,6}(?:回复|恢复)").search(c) == null and _rx("^(?:.{0,4}有)?\\s*\\d+%.{0,2}(?:概率|几率|的几率)(?:再次|再动|再释)").search(c) == null
+			var known := _keys_of(c, st, note)
+			cond = cond or not (not known.is_empty() and known.all(func(k): return st.has(k))) and _rx(COND_RX).search(c) != null and not pure and _rx("每回合.{0,6}(?:回复|恢复)").search(c) == null and _rx("^(?:.{0,4}有)?\\s*\\d+%.{0,2}(?:概率|几率|的几率)(?:再次|再动|再释)").search(c) == null
 			if cond:
 				rest.append(c)
 				continue
@@ -1241,6 +1257,7 @@ const DROP_NAMES := ["特效", "效果", "成长", "提升", "专属"]
 
 
 static func _named(fx: String, base: String, txt: String) -> String:
+	fx = _rx("^被动\\s*[：:]\\s*").sub(fx, "")
 	if fx == "" or DROP_NAMES.has(fx) or base.contains(_bare(fx)) or _bare(fx).contains(base):
 		return txt
 	return "「%s」　%s" % [fx, txt]
@@ -1460,6 +1477,8 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		kv.append_array(atk)
 		kv.append_array(p.extra.filter(func(e): return e.label == "普攻"))
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
+		var said := "".join(PackedStringArray(p.extra.map(func(e): return str(e.text))))
+		kv = kv.filter(func(r): return str(r.get("key", "")) != "sr" or not said.contains(str(r.text).get_slice("%", 0) + "%"))   # 原句已经写了这个几率
 		kv.append_array(push)
 		kv.append_array(sks.rows)
 		kv.append_array(fixed.rows)
