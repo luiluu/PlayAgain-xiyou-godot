@@ -150,7 +150,10 @@ static func source(s: String) -> String:
 
 ## 搜索用：新称呼换回数据里的旧称呼（物理抗性、物抗 → 物防）；旧词原样，所以新旧两种都搜得到
 static func old_word(w: String) -> String:
-	if not w.contains("抗") or not on():
+	if not on():
+		return w
+	w = w.replace("命中率", "命中")   # T907：启封名目统一写「命中」，搜旧词照样找得到
+	if not w.contains("抗"):
 		return w
 	for p in [["物理抗性", "物防"], ["魔法抗性", "魔防"], ["物抗", "物防"], ["魔抗", "魔防"], ["双抗", "双防"]]:
 		w = w.replace(p[0], p[1])

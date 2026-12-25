@@ -491,7 +491,7 @@ func _sync_card(mode: String) -> void:
 		crec = rec.duplicate()   # 购买列表的装备是模板记录（没有 kind）：按装备排牌（自带、词条），不当物品
 		crec["kind"] = "weapon" if rec.has("wtypeId") else "armor"
 		crec["base"] = int(rec.get("id", 0))
-	var d := XSkinItemPage.card_data(crec)
+	var d := XSkinItemPage.card_data(crec, true, shop_viewer(crec))
 	d.title = str(d.title).replace(XItemMarks.LOCK, "").replace(XItemMarks.TOP, "").strip_edges()
 	var sub := Array(str(d.subtitle).split(" · ", false))
 	sub = sub.filter(func(x): return not str(x).begins_with("持有"))
@@ -591,6 +591,14 @@ static func owned(rec: Dictionary) -> int:
 
 
 ## 「换上后」一节：旧页状态窗的八项（actor 看法：一个队员 × 八项，只列变了的）；Tab 切到旧页「默认」看法：一项属性 × 全队
+## 套装件数按「变化」那一节正在看的人算
+func shop_viewer(rec: Dictionary) -> XActor:
+	var m := XState.current.members()
+	if not XTianqiGearCard.applies(rec) or m.is_empty() or (scene._stat_default and XShop.STAT_DEFAULT_MODE):
+		return null
+	return m[clampi(scene._actor_index, 0, m.size() - 1)]
+
+
 func equip_section(rec: Dictionary) -> Dictionary:
 	var sc := scene
 	var s := XState.current
@@ -607,7 +615,7 @@ func equip_section(rec: Dictionary) -> Dictionary:
 			if not a.can_equip(item):
 				lines.append({"left": a.display_name(), "right": "无法装备", "right_color": XUiSkin.TEXT_3})
 				continue
-			var ch := int(XTianqiGear.param_of(item, sc._param_id)) - XShop._worst_equipped_param(a, int(item.etypeId), sc._param_id)
+			var ch := XTianqiGearCard.real_delta(a, XTianqiGearCard.bought(a, item, sc._param_id), sc._param_id) if XTianqiGearCard.on() else int(XTianqiGear.param_of(item, sc._param_id)) - XShop._worst_equipped_param(a, int(item.etypeId), sc._param_id)
 			lines.append({"left": a.display_name(), "right": _delta(ch), "right_color": _delta_color(ch)})
 		return {"title": "变化　‹ %s ›" % XItemStatusPainter.param_name(sc._param_id), "lines": lines}
 	var idx := clampi(sc._actor_index, 0, members.size() - 1)
@@ -618,8 +626,9 @@ func equip_section(rec: Dictionary) -> Dictionary:
 	var slot: int = a2.equip_slots().find(int(item.etypeId))
 	var cur = a2.equips[slot] if slot >= 0 and slot < a2.equips.size() else null
 	var out := []
+	var temp: XActor = XTianqiGearCard.bought(a2, item, maxi(XSkinEquipPage.main_param(item), 0)) if XTianqiGearCard.on() else null  # T907：启封写换上后实际变多少，和装备页一个算法
 	for i in range(8):
-		var ch2 := int(XTianqiGear.param_of(item, i)) - (int(XTianqiGear.param_of(cur, i)) if cur != null else 0)
+		var ch2: int = XTianqiGearCard.real_delta(a2, temp, i) if temp != null else int(XTianqiGear.param_of(item, i)) - (int(XTianqiGear.param_of(cur, i)) if cur != null else 0)
 		if ch2 == 0:
 			continue
 		out.append({"left": XItemStatusPainter.param_name(i), "right": _delta(ch2), "right_color": _delta_color(ch2), "color": XUiSkin.TEXT})

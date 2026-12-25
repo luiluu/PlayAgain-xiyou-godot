@@ -289,7 +289,7 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 			for i in range(params.size()):
 				if params[i] != null and float(params[i]) != 0.0:
 					var value := XXiyouNumber.large(float(params[i]))
-					rows.append([str(terms.get("params", [])[i]) + ":" + (_num(params[i]) if value == "" else value), OTHER_SIZE, PARAM_COLORS[i], false, null])
+					rows.append([str(XTianqiGearCard.param_names()[i]) + ":" + (_num(params[i]) if value == "" else value), OTHER_SIZE, PARAM_COLORS[i], false, null])
 			rows[rows.size() - 1][3] = true
 			pos[3] = rows.size()
 			_prices(obj, rows)
@@ -433,7 +433,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 	var kind := kind_of(obj)
 	var gear := kind == "weapon" or kind == "armor"
 	width = maxf(200.0, width)
-	var names: Array = XDB.system().get("terms", {}).get("params", [])
+	var names: Array = XTianqiGearCard.param_names()
 	var title = null
 	var quality = null
 	var tags := []

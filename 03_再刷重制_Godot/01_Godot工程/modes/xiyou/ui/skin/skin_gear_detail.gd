@@ -301,7 +301,13 @@ func _para(text: String, w: float, fs: int) -> Array[Vector2i]:
 
 ## 名目那一列的宽（没有名目的行 0）
 func _label_w(r: Dictionary) -> float:
-	return ceilf(XUiSkin.font("body").get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX).x + XUiSkin.FS_AUX_MAX * 0.8) if r.has("label") else 0.0
+	if not r.has("label"):
+		return 0.0
+	var wide := "消耗"
+	for q in _rows:
+		if str(q.get("label", "")).length() > wide.length():
+			wide = str(q.label)
+	return ceilf(XUiSkin.font("body").get_string_size(wide, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX).x + XUiSkin.FS_AUX_MAX * 0.8)
 
 
 func _measure() -> float:

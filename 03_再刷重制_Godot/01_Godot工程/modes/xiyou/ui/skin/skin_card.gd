@@ -1094,6 +1094,9 @@ static func _has_cjk(t: String) -> bool:
 func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool, scan_states := false) -> float:
 	var row_lh := lh if lh >= 0.0 else roundf(float(fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
 	var label_w := ceilf(f.get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8)
+	for kv in rows:
+		if kv.has("head"):  # T907 装备卡：名目有三个字的（暴击率），整列跟着让
+			label_w = maxf(label_w, ceilf(f.get_string_size(str(kv.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8))
 	var val_w := maxf(40.0, w - label_w)
 	var off := (row_lh - roundf(float(fs) * 1.5)) / 2.0
 	var under := ""  # 左边留空的行归上面那个名目

@@ -530,7 +530,7 @@ func caption() -> String:
 
 ## 候选一行的主属性：武器看攻击；别的看八项里绝对值最大的那项（一样大取靠前的）
 static func main_param(rec: Dictionary) -> int:
-	var p: Array = XTianqiGear.effective_params(rec)  # 期四装备八项（T104）：关着同 rec.params
+	var p: Array = XTianqiGearCard.base_params(rec) if XTianqiGearCard.on() else XTianqiGear.effective_params(rec)  # 期四装备八项（T104）：关着同 rec.params
 	if p.size() < 8:
 		return -1
 	if str(rec.get("kind", "")) == "weapon" or rec.has("wtypeId"):
@@ -546,7 +546,7 @@ static func main_param(rec: Dictionary) -> int:
 static func param_of(rec, i: int) -> int:
 	if not (rec is Dictionary) or i < 0:
 		return 0
-	var p: Array = XTianqiGear.effective_params(rec)  # 期四装备八项（T104）：关着同 rec.params
+	var p: Array = XTianqiGearCard.base_params(rec) if XTianqiGearCard.on() else XTianqiGear.effective_params(rec)  # 期四装备八项（T104）：关着同 rec.params；启封同右边的卡（T907）
 	return int(p[i]) if i < p.size() else 0
 
 
@@ -602,8 +602,8 @@ static func candidate_row(a: XActor, slot: int, rec: Dictionary, cur, seen_new :
 			row.right2_color = XUiSkin.DOWN
 		if XTianqiGearCard.on():  # T907：启封里数字都带千分位
 			row.right = ("+" if v >= 0 else "−") + XMenu._group(absi(int(v)))
-			if diff != 0:
-				row.right2 = ("▲" if diff > 0 else "▼") + XMenu._group(absi(int(diff)))
+			row.right2 = ""  # 变化要算换上后的角色，页面只给看得见的行补（_fill_deltas）
+			row["delta_param"] = mp
 	if seen_new:
 		var tex := XItemRow.new_icon()
 		if tex != null:
@@ -633,8 +633,46 @@ func _sync_list(a: XActor) -> void:
 	var want := to_display(sc._item_index, n) if sc._mode == "item" else (1 if n > 1 else 0)
 	if list.index != want and want < list.items.size():
 		list.select(want, sc._mode == "item")
+	_fill_deltas()
 	list_title = sc.slot_name(sc._slot) + ("（已筛选）" if not sc.gear_filter.is_empty() else "")
 	list_panel.queue_redraw()
+
+
+## 启封：看得见的几行补上「换上后实际变多少」，和右边卡上的数同一个算法；滚到哪算到哪，算过的不再算
+var _fill_top := -1
+
+func _process(delta: float) -> void:
+	super(delta)
+	if list != null and list.top_row != _fill_top:
+		_fill_deltas()
+
+
+func _fill_deltas() -> void:
+	if list != null:
+		_fill_top = list.top_row
+	if list == null or scene == null or not (_rows_src is Array) or not XTianqiGearCard.on():
+		return
+	var a := scene.actor()
+	if a == null:
+		return
+	var hit := false
+	for i in range(list.top_row * list.columns, mini((list.top_row + list.visible_rows() + 1) * list.columns, list.items.size())):
+		var row: Dictionary = list.items[i]
+		var k := i - 1  # 第一行是「卸下」
+		if not row.has("delta_param") or k < 0 or k >= _rows_src.size():
+			continue
+		if not hit and XEquipScene.CACHE_CANDIDATES:
+			XActor.read_begin()
+		hit = true
+		var mp := int(row.delta_param)
+		row.erase("delta_param")
+		var d := XTianqiGearCard.real_delta(a, XEquipment.preview(a, scene._slot, _rows_src[k].rec), mp)
+		row.right2 = "" if d == 0 else ("▲" if d > 0 else "▼") + XMenu._group(absi(d))
+		row.right2_color = XUiSkin.UP if d > 0 else XUiSkin.DOWN
+	if hit:
+		if XEquipScene.CACHE_CANDIDATES:
+			XActor.read_end()
+		_update_right2_w()
 
 
 static func remove_text() -> String:

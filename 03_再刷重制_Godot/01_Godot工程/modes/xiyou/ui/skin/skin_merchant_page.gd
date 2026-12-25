@@ -135,7 +135,16 @@ func _equip_card(e: Dictionary) -> Dictionary:
 	d.title = str(d.title).replace(XItemMarks.LOCK, "").replace(XItemMarks.TOP, "").strip_edges()
 	d.subtitle = " · ".join(Array(str(d.subtitle).split(" · ", false)).filter(func(x): return not str(x).begins_with("持有")))
 	var rows := XSkinTemplatePage.help_rows(XHelpCard.desc_params(ev, 1 if XHelpCard.kind_of(ev) == "weapon" else 2))
-	_pages = pack_pages(XSkinTemplatePage.help_sections(rows), _page_budget(), _text_w())
+	if XTianqiGearCard.applies(crec):  # T907：启封照装备卡的排法分页
+		var probe := XSkinCard.new()
+		probe.pad = 0.0
+		var w := _text_w()
+		_pages = XTianqiGearCard.pack_pages(d.sections, _page_budget(), func(secs):
+			probe.sections = secs
+			return probe.natural_height(w))
+		probe.free()
+	else:
+		_pages = pack_pages(XSkinTemplatePage.help_sections(rows), _page_budget(), _text_w())
 	detail_pages = maxi(_pages.size(), 1)
 	detail_page = clampi(detail_page, 0, detail_pages - 1)
 	d.sections = _pages[detail_page] if not _pages.is_empty() else []

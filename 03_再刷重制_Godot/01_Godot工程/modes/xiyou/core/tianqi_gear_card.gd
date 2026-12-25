@@ -6,7 +6,7 @@ class_name XTianqiGearCard
 
 static var ENABLED := true
 
-const XP := {0: "命中", 1: "闪避", 2: "暴击", 3: "避暴", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "回气"}
+const XP := {0: "命中", 1: "闪避", 2: "暴击率", 3: "避暴", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "回气"}
 const PARAM := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 const EL := {1: "物理", 2: "火焰", 3: "寒冰", 4: "雷电", 5: "大地", 6: "自然", 7: "奥术", 8: "神圣", 9: "黑暗"}
 ## 说明里的叫法 → 能力键（stats 的键）；按长的先认
@@ -201,6 +201,10 @@ static func _skill(id: int) -> String:
 	return "「%s」" % str(XDB.rec("Skills", id).get("name", ""))
 
 
+## 卡上每一行按来源归四组（Kyo 12-25 定）：每行带 group。基础属性＝八项数值和法宝等级；固有加成＝装备自带的能力；随机词条；其余都是套装和特效
+const GROUPS := ["基础属性", "固有加成", "随机词条", "套装和特效"]
+
+
 const _ORDER := ["x2", "crit", "x0", "bonus", "el", "sk", "skp", "wt", "cri", "pen", "p", "x1", "x3", "x4", "x6", "x5", "flat", "x7", "x8", "x9", "s", "spd", "eln", "rate", "imm", "tpmax", "use", "hits", "act", "preempt"]
 
 
@@ -249,7 +253,7 @@ static func stat_row(k: String, v: float) -> Array:
 		"sk": return ["技能", "%s %s" % [_SK.get(sub, sub), _pct(v)]]
 		"skp": return ["招式", "%s伤害 %s" % [_skill(int(sub)), _pct(v)]]
 		"wt": return ["持械", "%s伤害 %s" % ["任意武器" if sub == "0" else str(XDB.system().weaponTypes[int(sub)]), _pct(v)]]
-		"cri": return ["暴击", "%s %s" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, _skill(int(sub)) if sub.is_valid_int() else sub), _pct(v)]]
+		"cri": return ["暴击率", "%s %s" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, _skill(int(sub)) if sub.is_valid_int() else sub), _pct(v)]]
 		"flat": return ["承伤", "每段%s %s" % ["" if sub == "" else _element(int(sub)) + "伤害", ("−" if v >= 0.0 else "+") + _n(absf(v))]]
 		"pen": return ["破防", "无视防御 %s%%" % _n(v * 100.0) if sub == "all" else "%s伤害无视防御 %s%%" % [_element(int(sub)), _n(v * 100.0)]]
 		"use": return ["消耗", "%s −%s%%" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, sub), _n(v * 100.0)]]
@@ -340,7 +344,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 				var nm := _rx("·再释放").sub(_skill(id), "")
 				if not nms.has(nm):
 					nms.append(nm)
-			merged[g] = ["招式", "%s%s %s%%" % ["".join(PackedStringArray(nms)), "伤害" if fam2 == "skp" else "暴击", ("+" if not g.get_slice("|", 1).begins_with("-") else "") + g.get_slice("|", 1)]]
+			merged[g] = ["招式", "%s%s %s%%" % ["".join(PackedStringArray(nms)), "伤害" if fam2 == "skp" else "暴击率", ("+" if not g.get_slice("|", 1).begins_with("-") else "") + g.get_slice("|", 1)]]
 		c[fam2 + ":" + g] = 1.0
 	var keys := c.keys()
 	var rank := func(k: String) -> int:
@@ -353,12 +357,12 @@ static func stat_rows(cap: Dictionary) -> Array:
 	for k in keys:
 		var r: Array = merged[str(k).substr(str(k).find(":") + 1)] if str(k).contains("|") else stat_row(k, float(c[k]))
 		if r[0] != "" and r[1] != "":
-			out.append({"label": r[0], "text": r[1], "color": XUiSkin.DOWN if float(c[k]) < 0.0 and not str(k).begins_with("use") else XUiSkin.TEXT, "key": k})
+			out.append({"label": r[0], "text": r[1], "color": XUiSkin.DOWN if float(c[k]) < 0.0 and not str(k).begins_with("use") else XUiSkin.TEXT, "key": k, "group": GROUPS[1]})
 	for pv in pbg:
 		var ids2: Array = pbg[pv]
-		out.append({"label": "基础", "text": ("全属性" if ids2.size() == 8 else "、".join(PackedStringArray(ids2.map(func(i): return PARAM[i])))) + (" " if pv.begins_with("-") else " +") + pv.replace("-", "−") + "%", "color": XUiSkin.TEXT, "key": "pb"})
+		out.append({"label": "基础", "text": ("全属性" if ids2.size() == 8 else "、".join(PackedStringArray(ids2.map(func(i): return PARAM[i])))) + (" " if pv.begins_with("-") else " +") + pv.replace("-", "−") + "%", "color": XUiSkin.TEXT, "key": "pb", "group": GROUPS[1]})
 	if not imm_names.is_empty():
-		out.append({"label": "免疫", "text": "、".join(PackedStringArray(imm_names)), "color": XUiSkin.TEXT, "key": "imm"})
+		out.append({"label": "免疫", "text": "、".join(PackedStringArray(imm_names)), "color": XUiSkin.TEXT, "key": "imm", "group": GROUPS[1]})
 	return out
 
 
@@ -565,7 +569,10 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 					_add_new(worn, str(XDB.rec("Weapons" if str(e.kind) == "weapon" else "Armors", int(e.get("base", e.get("id", 0)))).get("name", "")))
 		var count := worn.size() + (0 if worn.has(own) else 1)  # 看着的这一件也算
 		have = maxi(have, count)
-		out.append({"label": "套装", "text": "%s　%d/%d" % [nm, count, mem.size()], "color": XUiSkin.GOLD_LIGHT, "spans": [["%s　%d/%d" % [nm, count, mem.size()], XUiSkin.GOLD_LIGHT]]})
+		var head := "%s　%d/%d" % [nm, count, mem.size()] if actor is XActor else "%s　共 %d 件" % [nm, mem.size()]
+		out.append({"label": "套装", "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]})
+		if not (actor is XActor):  # 仓库、图鉴这类没有「谁在穿」的地方：不写还差哪几件
+			continue
 		var left := mem.filter(func(x): return not worn.has(x.name) and x.name != own)
 		if not left.is_empty():
 			out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return x.name))), "color": XUiSkin.TEXT_2})
@@ -580,7 +587,7 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 			body = body.substr(1, body.length() - 2)
 		tiers.append({"label": "%s 件" % m.get_string(2), "text": _clean(body), "color": XUiSkin.TEXT, "need": int(m.get_string(2)), "n": tiers.size()})
 	for t in tiers:  # 件数没到的压暗
-		t["dim"] = int(t.need) > have
+		t["dim"] = actor is XActor and int(t.need) > have
 	tiers.sort_custom(func(a, b): return a.need < b.need or (a.need == b.need and a.n < b.n))
 	return out + tiers
 
@@ -605,6 +612,7 @@ static func _clean(raw: String) -> String:
 	t = _rx("(?:减伤|(?:受到的)?所有伤害(?:降低|减少|\\s*[-−]))\\s*(\\d{2,})(?![\\d.]*%)").sub(t, "承伤每段 -$1", true)
 	t = XTianqiSkillCategory._tidy_prose(t)
 	t = t.replace("物防", "物抗").replace("魔防", "魔抗").replace("暴击伤害", "爆伤")
+	t = _rx("(?<!避)暴击(?=(?:[、和与](?:命中|闪避|反击|魔闪|爆伤|全闪避)率?)*\\s*[+−-]\\s*\\d)").sub(t, "暴击率", true)
 	t = _rx("(?<![\\d～~a-zA-Z])-(?=\\d)").sub(t, "−", true)
 	t = _rx("([\\x{4e00}-\\x{9fff}」])([+−×])(?=\\d)").sub(t, "$1 $2", true)
 	return _rx("^[，；、\\s]+|[，；、。\\s]+$").sub(_space(t), "", true)
@@ -844,6 +852,76 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 # 整张卡
 # ======================================================================
 
+## 这件给的八项属性（法宝把等级带来的一起算）：卡、装备页列表都用这一份
+static func base_params(obj: Dictionary) -> Array:
+	var ps: Array = XTianqiGear.effective_params(obj).duplicate()
+	if XMagicWeapon.is_magic(obj):
+		for i in mini(8, ps.size()):
+			ps[i] = roundf(XTianqiGear.fabao_param(obj, i)) if XTianqiGear.fabao_applies(obj) else float(ps[i]) + roundf(XActor.magic_param(obj, i))
+	return ps
+
+
+## 换上后这个人第 i 项实际变多少（百分比、套装都算进去）：装备页列表、卡、商店同一个算法
+static func real_delta(a: XActor, temp: XActor, i: int) -> int:
+	return int(temp.param(i)) - int(a.param(i)) if a != null and temp != null and i >= 0 else 0
+
+
+## 同类栏有几个时，换掉哪一个：空的先用，否则换这一项最低的那件（同旧商店的比法）
+static func swap_slot(a: XActor, item: Dictionary, i: int) -> int:
+	var best := -1
+	var low := INF
+	var slots := a.equip_slots()
+	for k in mini(slots.size(), a.equips.size()):
+		if int(slots[k]) == int(item.get("etypeId", 0)):
+			var e = a.equips[k]
+			var v := float(base_params(e)[i]) if e is Dictionary and not e.is_empty() and i < base_params(e).size() else -INF
+			if v < low or best < 0:
+				low = v
+				best = k
+	return best
+
+
+## 商店：买来换上后的角色；没有这一栏返回 null
+static func bought(a: XActor, item: Dictionary, i := 0) -> XActor:
+	var k := swap_slot(a, item, i)
+	return XEquipment.preview(a, k, item) if k >= 0 else null
+
+
+## 按高度分页（商人页）：一节放不下就从行间断开，每页至少一行。measure(sections) → 高
+static func pack_pages(secs: Array, budget: float, measure: Callable) -> Array:
+	var pages := []
+	var cur := []
+	for sec in secs:
+		var kind := ""
+		for k in ["kv_rows", "cells", "rows", "lines"]:
+			if sec.has(k):
+				kind = k
+		if kind == "":
+			continue
+		var step := 2 if kind == "cells" else 1
+		var part: Dictionary = sec.duplicate()
+		part[kind] = []
+		var list: Array = sec[kind]
+		for i in range(0, list.size(), step):
+			var more := part.duplicate()
+			more[kind] = part[kind] + list.slice(i, i + step)
+			if float(measure.call(cur + [more])) > budget and not (cur.is_empty() and part[kind].is_empty()):
+				if not part[kind].is_empty():
+					cur.append(part)
+				pages.append(cur)
+				cur = []
+				more = sec.duplicate()
+				more[kind] = list.slice(i, i + step)
+				if kind == "kv_rows" and str(more[kind][0].get("label", "")) == "" and more[kind][0].has("head"):  # 换页后第一行补上名目
+					more[kind][0] = (more[kind][0] as Dictionary).merged({"label": more[kind][0].head}, true)
+			part = more
+		if not part[kind].is_empty():
+			cur.append(part)
+	if not cur.is_empty():
+		pages.append(cur)
+	return pages
+
+
 ## 全部栏目：{cells 属性, rows 名目行, detail 完整规则, desc 风味, sub 小字}
 static func build(obj: Dictionary, actor = null) -> Dictionary:
 	var rows := XHelpCard.detail_rows(obj, 300.0)
@@ -871,23 +949,20 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 	var note := str(view.get("note", ""))
 	var cells := []
 	if not mount:
-		var ps: Array = XTianqiGear.effective_params(obj).duplicate()
-		if XMagicWeapon.is_magic(obj):  # 法宝：等级带来的属性一起算
-			for i in mini(8, ps.size()):
-				ps[i] = roundf(XTianqiGear.fabao_param(obj, i)) if XTianqiGear.fabao_applies(obj) else float(ps[i]) + roundf(XActor.magic_param(obj, i))
+		var ps := base_params(obj)
 		for i in mini(8, ps.size()):
 			if float(ps[i]) != 0.0:
 				cells.append([PARAM[i], ("−" if float(ps[i]) < 0.0 else "") + XMenu._group(absi(int(ps[i])))])
 	var kv := []
 	if XMagicWeapon.is_magic(obj) and not mount:
-		kv.append({"label": "等级", "text": "%d / %d" % [int(XMagicWeapon.effective_level(obj)), int(XMagicWeapon.max_level(obj))], "color": XUiSkin.TEXT})
+		kv.append({"label": "等级", "text": "%d / %d" % [int(XMagicWeapon.effective_level(obj)), int(XMagicWeapon.max_level(obj))], "color": XUiSkin.TEXT, "group": GROUPS[0]})
 	kv.append_array(stat_rows(st))
 	var detail := []
 	if not mount:
 		# 随机词条单列：说明里同样的句子不再写
 		var affix := []
 		for a in XTianqiAffixText.skin_affix_rows(obj):
-			affix.append({"label": "词条", "text": a.text, "color": a.color, "spans": a.spans.map(func(q): return [q[0], XUiSkin.TEXT if (q[1] as Color).s < 0.1 else q[1]])})  # 白字、灰字都用正文色
+			affix.append({"group": GROUPS[2], "label": "词条", "text": a.text, "color": a.color, "spans": a.spans.map(func(q): return [q[0], XUiSkin.TEXT if (q[1] as Color).s < 0.1 else q[1]])})  # 白字、灰字都用正文色
 		var known := affix.map(func(x): return _bare(str(x.text)))
 		var dup := func(l) -> bool: return known.any(func(k): return k != "" and _bare(_rx("^(?:特效|词条)[：:]").sub(str(l), "")).begins_with(k))
 		lines = lines.filter(func(l): return not dup.call(l))
@@ -969,6 +1044,7 @@ static func _tidy(rows: Array) -> Array:
 		seen[k] = true
 		var q: Dictionary = r.duplicate()
 		q["head"] = r.label
+		q["group"] = str(r.get("group", GROUPS[3]))
 		if r.label == prev:
 			q["label"] = ""
 		prev = r.label
