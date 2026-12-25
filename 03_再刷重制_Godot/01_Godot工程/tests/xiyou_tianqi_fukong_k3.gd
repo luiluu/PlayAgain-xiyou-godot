@@ -160,6 +160,7 @@ func _dummy_enemy_skill(state_id := 0, debuff_pid := -1) -> Dictionary:
 
 
 func _run() -> void:
+	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	XMessageBox.auto = true
 	XTianqiFukong.ENABLED = true
 	A.ENABLED = true

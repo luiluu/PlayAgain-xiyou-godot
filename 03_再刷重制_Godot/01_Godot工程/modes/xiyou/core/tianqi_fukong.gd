@@ -332,7 +332,7 @@ static func form_of(a) -> String:
 
 ## 芙空 35 级觉醒路线（T648，T647 核 P3④）：存在天启篇存档 flags.tianqi.fukong.route（"base"｜"red"｜"alien"），
 ## 不再挂对象 meta（meta 不进存档，读档后路线会丢）。老档缺这个分区或缺键一律当 "base"；西游档读不到天启篇区，恒 "base"。
-## 觉醒入口未接（Kyo 12-01：进阶条件还没设计）：不做到 35 级自动觉醒、不做读档补觉醒，只留 set_fukong_route 接口。
+## 不到 35 级自动觉醒、不做读档补觉醒；入口是铁匠升阶（T920，XTianqiFukongForge），选定后不可更换。
 const SAVE_SECTION := "fukong"
 const ROUTES := ["base", "red", "alien"]
 
@@ -352,16 +352,29 @@ static func route_of(s = null) -> String:
 	return r if ROUTES.has(r) else "base"
 
 
-## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）
-static func set_fukong_route(a, route: String) -> void:
+## 只给测试用：允许反复切路线。发行构建里不看这个值（_route_free）
+static var test_free_route := false
+
+
+static func _route_free() -> bool:
+	return test_free_route and not ReleaseEntry.is_release()
+
+
+## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）。
+## 选定后不可更换（T920）：存档里已是红光或异化时，改成别的一律拒绝，什么都不动，返回 false
+static func set_fukong_route(a, route: String) -> bool:
 	if not own_fukong(a):
-		return
+		return false
 	var norm := route if ROUTES.has(route) else "base"
 	var st = XState.current
+	var now := route_of(st)
+	if now != "base" and norm != now and not _route_free():
+		return false
 	if st != null:
 		var d: Dictionary = XTianqiSave.section(st, SAVE_SECTION)
 		d["route"] = norm
 	sync_skills(a)
+	return true
 
 
 ## 设置咩咩子 50 级棘王进阶状态并同步技能表

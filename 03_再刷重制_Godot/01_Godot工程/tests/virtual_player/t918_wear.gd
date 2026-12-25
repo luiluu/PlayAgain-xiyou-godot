@@ -13,6 +13,7 @@ static func apply(s: XState, id: int, form: String, arm: String) -> bool:
 	var a := s.actor(id)
 	var slot := a.equip_slots().find(13)
 	if id == 181:
+		XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 		XTianqiFukong.set_fukong_route(a, form.trim_prefix("fukong_"))
 	else:
 		XTianqiFukong.set_miemiezi_king(a, form == "miemiezi_king")

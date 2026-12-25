@@ -1,0 +1,109 @@
+{
+  "tests": [
+    "xiyou_tianqi_fukong_forge"
+  ],
+  "items": [
+    {
+      "name": "选路不锁",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong.gd",
+      "find": "if now != \"base\" and norm != now and not _route_free():",
+      "replace": "if false:"
+    },
+    {
+      "name": "发行版也认测试口子",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong.gd",
+      "find": "return test_free_route and not ReleaseEntry.is_release()",
+      "replace": "return test_free_route"
+    },
+    {
+      "name": "铁匠选过还列",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "return on(s) and XTianqiFukong.route_of(s) == \"base\" \\",
+      "replace": "return on(s) \\"
+    },
+    {
+      "name": "结算不看选没选过",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "if not on(s) or XTianqiFukong.route_of(s) != \"base\":",
+      "replace": "if not on(s):"
+    },
+    {
+      "name": "不看在不在队",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tif not s.party.has(XTianqiFukong.ACTOR_FUKONG):",
+      "replace": "\tif false:"
+    },
+    {
+      "name": "不看等级",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tif a.level < LEVEL:\n\t\treturn",
+      "replace": "\tif false:\n\t\treturn"
+    },
+    {
+      "name": "不看倒没倒下",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tif not a.is_alive():",
+      "replace": "\tif false:"
+    },
+    {
+      "name": "仓库里的龙核也能升",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tif XTianqiJinran.bound_item(s, XTianqiFukong.ACTOR_FUKONG) == null:",
+      "replace": "\tif false:"
+    },
+    {
+      "name": "不看零件",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tif XTianqiFukongParts.held_part(s, route):\n",
+      "replace": "\tif true:\n"
+    },
+    {
+      "name": "不扣零件",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\ts.gain_item(int(XTianqiFukongParts.PART_OF_ROUTE[route]), -1)\n",
+      "replace": ""
+    },
+    {
+      "name": "龙核不换形态",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tXTianqiFukongRelic.set_form(core, route)\n",
+      "replace": ""
+    },
+    {
+      "name": "确认框不停在取消",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\"danger\": true}",
+      "replace": "\"danger\": false}"
+    },
+    {
+      "name": "取消也结算",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/tianqi_awaken_page.gd",
+      "find": "\tif i != 0:\n",
+      "replace": "\tif false:\n"
+    },
+    {
+      "name": "没开放也列",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\t\tand not XTianqiPlaceholders.hidden(XTianqiFukong.ACTOR_FUKONG, s)",
+      "replace": "\t\tand true"
+    },
+    {
+      "name": "铁匠不接这一项",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_jinran_forge.gd",
+      "find": "(not offers(s).is_empty() or XTianqiFukongForge.offered(s))",
+      "replace": "not offers(s).is_empty()"
+    },
+    {
+      "name": "进阶页不指路",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\treturn on(s) and XTianqiFukong.own_fukong(a)",
+      "replace": "\treturn false"
+    },
+    {
+      "name": "进阶页零件要两块都有",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_forge.gd",
+      "find": "\tif not ROUTES.any(func(r): return XTianqiFukongParts.held_part(s, r)):",
+      "replace": "\tif not ROUTES.all(func(r): return not XTianqiFukongParts.held_part(s, r)):"
+    }
+  ]
+}

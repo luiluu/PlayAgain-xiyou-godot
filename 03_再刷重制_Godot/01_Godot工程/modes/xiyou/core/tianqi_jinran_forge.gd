@@ -40,7 +40,7 @@ static func offers(s: XState) -> Array:
 
 
 static func intercepts(s, map_id: int, event_id: int) -> bool:
-	return map_id == MAP and event_id == EVENT_ID and s is XState and not offers(s).is_empty()
+	return map_id == MAP and event_id == EVENT_ID and s is XState and (not offers(s).is_empty() or XTianqiFukongForge.offered(s))
 
 
 ## 启封铁匠的所有旧商店页也走此过滤，包括旧档已开启高难度商店页或升阶后没有选单时。
@@ -165,10 +165,16 @@ static func run(host, s: XState, e) -> void:
 	var labels: Array = [SHOP]
 	for id in ids:
 		labels.append(label(id))
+	var core := XTianqiFukongForge.offered(s)  # T920 芙空的天赫龙核：选路升阶，另走一套
+	if core:
+		labels.append(XTianqiFukongForge.LABEL)
 	labels.append(LEAVE)
 	var i: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), ["\\n<%s>要买法宝，还是给本命法宝升阶？" % WHO], labels, labels.size() - 1)
 	if i == 0:
 		await XTianqiHall._run_list(host, EVENT_ID, e.command_list())
+		return
+	if core and i == ids.size() + 1:
+		await XTianqiFukongForge.run(host, s)
 		return
 	if i < 1 or i > ids.size():
 		return
