@@ -74,6 +74,9 @@ const TEMPLATE_ACTOR := 172
 const ARMOR := 8001  # 专属法宝「眼罩」
 const ARMOR_SLOT_TYPE := 13
 const TEMPLATE_ARMOR := 4581  # 宿傩「神武解」
+## T913：眼罩按正常专属法宝走（法宝等级、经验、喂入、浸染品阶系数）。数取超强者输出型专属法宝 12 件的中位（对照表见交付单 luiluu_t913.md），
+## 主攻一列归到魔攻。启封里实际属性照 XTianqiGear.fabao_param 读表（生命、魔攻），每级成长只决定主攻是魔攻；品质决定读表系数。
+const FABAO_NOTE := "\n<Magic Weapon>\n<Init Exp: 0>\n<Init Level: 1>\n<Max Level: 888>\n<mhp Param +17 per Level>\n<mmp Param +19 per Level>\n<atk Param +15 per Level>\n<def Param +17 per Level>\n<mat Param +32 per Level>\n<mdf Param +17 per Level>\n<agi Param +18 per Level>\n<luk Param +15 per Level>\n<quality:9>\n<ici:9>"
 const UNLOCK_KEY := "codexTianqiGojo"
 const UNLOCK_DIFFICULTY := "zhengdao"
 ## 证道开放前临时降到炼狱（Kyo 11-14）：XTianqi.ZHENGDAO_OPEN 还关着时炼狱 36 层也解锁；证道一开放自动只认证道。
@@ -234,7 +237,8 @@ static func patch_armors(t: Array) -> void:
 	r.description = "法宝\n%s遮住六眼的黑色眼罩。" % name
 	r.iconIndex = icon(18)
 	r.traits = []
-	r.note = "<req_level:1>\n<req_actors: %d>\n<pos=APs text=\\c[2]专属：%s size=18 color=rgba(255,255,255,1) line=false align=0>\n<pos=APs text=\\c[1]特效：虚式「茈」结算后，返还苍印、赫印各1 size=18 color=rgba(255,255,255,1) line=false align=0>" % [ACTOR, name]
+	r.note = "<req_level:1>\n<req_actors: %d>\n<pos=APs text=\\c[2]专属：%s size=18 color=rgba(255,255,255,1) line=false align=0>\n<pos=APs text=\\c[1]特效：虚式「茈」结算后，返还苍印、赫印各 1 size=18 color=rgba(255,255,255,1) line=false align=0>" % [ACTOR, name]
+	r.note += FABAO_NOTE
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	if r.get("equipment") is Dictionary:
 		r.equipment.requirements = {"actors": [ACTOR]}

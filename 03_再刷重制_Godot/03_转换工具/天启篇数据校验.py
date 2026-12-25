@@ -21,7 +21,7 @@
 - guardian_params.json（守层者能力值重锚，T237／T245）：只有 B 组，ref_enemy 是正整数、stats 八项对 0～7、floors 只有 31～34 层、qiyin 行（可没有）和每层只写 stats 里的项（下划线开头的注释键除外）、取值是正整数百分比（附则 E）。
 - growth.json（渡鸦、奈叶、流萤无限成长，T256）：只有 B 组，全表整数（附则 E）、层价分段从 1 层起连续且份数不降、翻倍倍数 ≥2、拐点在分段里、Q6 判定四项范围、三人行齐全且角色号对、一份是正整数、平加只认能力编号 0～7 且渡鸦只加魔攻、奈叶只加生命魔法、流萤不走平加。
 - suit_template.json（原版套装模板，T515／T529）：只有 B 组，件数档、默认一排数（不出 4）、默认各档四阶取数是一排往前挪、values_by_kind（仅攻·本系稿定排放行 4，同 brand.json 先例；其余不出 4；逐阶逐档严格递增）、类型与 standalone／affix／drop 约束、掉率单件封顶 ≤10、样板套装号在 EquipSuits 且有多件档（转换产物不在就跳过这一项）。
-- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side／special，base 与 pick 二选一，一个底本只归一个人，有转换产物时底本要是这个人的专属法宝（五条悟眼罩除外）。
+- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side，base 与 pick 二选一，一个底本只归一个人，有转换产物时本命底本（base／pick／up／forms）要是这个人的专属法宝、有初始等级、等级上限和每级属性（T913；五条悟眼罩是代码补的，读 core/gojo.gd 的 FABAO_NOTE）。
 - six_dim.json（天启篇六维，T275）：只有 B 组，八档刻度、全整数（附则 E）、韧性抗控表 −10～+10 随档不降、R1～R3（SSS 唯一极化、SS 其余五维至少 2 项 ≤C、S 稀有度）逐份过，R4 分档总分只报告不拦（T280）、普通怪模板 8～10 个、样板角色号在 base_line.json、骑士键同 horsemen.json。\n有不一致就逐条打印「项、游戏数据、参数.json」，退出码 1；全过退出码 0。
 """
 import argparse
@@ -3048,8 +3048,32 @@ def jinran_forge_rules(fg, bm) -> list:
     return bad
 
 
-# T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side, special}（稿 4.5、D300）
-JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side', 'special'}
+# T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side}（稿 4.5、D300）
+JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
+# T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
+JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180)}
+PER_LEVEL_KEY = re.compile(r'^(mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+(\.\d+)? per Level$')
+
+
+def jinran_code_armor(base: int):
+    """代码补的专属法宝按备注常量拼出 meta；常量读不到时返回 None。"""
+    path, name, actor = JINRAN_CODE_ARMORS[base]
+    m = re.search(r'^const %s := "(.*)"$' % name, path.read_text(encoding='utf-8'), re.M) if path.is_file() else None
+    if not m:
+        return None
+    note = m.group(1).replace('\\n', '\n')
+    meta = {k: (v if c else True) for k, c, v in re.findall(r'<([^<>:]+)(:?)([^>]*)>', note)}
+    meta['req_actors'] = str(actor)
+    return {'id': base, 'meta': meta}
+
+
+def jinran_fabao_gaps(meta: dict) -> list:
+    """专属法宝缺哪几样（T913）。"""
+    gaps = [k for k in ('Magic Weapon',) if k not in meta]
+    per = [k for k in meta if PER_LEVEL_KEY.match(k) and not re.search(r' [+-]0(\.0+)? ', k)]
+    if not per:
+        gaps.append('每级属性')
+    return gaps
 
 
 def jinran_benming_rules(bm, db_dir: Path = None) -> list:
@@ -3088,15 +3112,15 @@ def jinran_benming_rules(bm, db_dir: Path = None) -> list:
                     bad.append('benming.%s.%s 要是非空正整数列表' % (k, f))
                 else:
                     ids += v
-        if 'special' in r and r['special'] != 'gojo':
-            bad.append('benming.%s.special 只认 gojo' % k)
         for b in ids:
             if b in owner and owner[b] != k:
                 bad.append('底本 %d 同时在 benming.%s 和 benming.%s（本命一人一件）' % (b, owner[b], k))
             owner[b] = k
-            # 转换产物在时：底本要是法宝、专属要含这个人（五条悟眼罩是运行时补的模板，不查）
-            if armors is not None and r.get('special') != 'gojo':
-                a = armors.get(b)
+            # 底本要是法宝、有每级属性、专属要含这个人（转换产物在时；代码补的读源码常量，T913）
+            if b in r.get('side', []):
+                continue  # 副件不是本命（西西卡带土的面具）
+            if b in JINRAN_CODE_ARMORS or armors is not None:
+                a = jinran_code_armor(b) if b in JINRAN_CODE_ARMORS else armors.get(b)
                 if a is None:
                     bad.append('benming.%s 的底本 %d 在 Armors 里不存在' % (k, b))
                     continue
@@ -3104,6 +3128,9 @@ def jinran_benming_rules(bm, db_dir: Path = None) -> list:
                 req = [x.strip() for x in str(meta.get('req_actors', '')).split(',') if x.strip()]
                 if 'Magic Weapon' not in meta or int(k) not in [int(x) for x in req if x.isdigit()]:
                     bad.append('benming.%s 的底本 %d 不是这个人的专属法宝' % (k, b))
+                gaps = jinran_fabao_gaps(meta)
+                if gaps:
+                    bad.append('benming.%s 的底本 %d 缺%s' % (k, b, '、'.join(gaps)))
     return bad
 
 
