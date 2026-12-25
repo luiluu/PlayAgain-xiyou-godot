@@ -318,6 +318,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiBreaker.start_battle(self)  # T773 C2（破印兵器）：压阵枪开战护盾与本场初始化
 	XSukuna.start_tp(self)  # 宿傩 startBattle 包装（之后）：TP 至少 60
 	XCat.trial_start_battle(self)  # 小猫试炼 startBattle 包装（之后）：178 回满、TP 满
+	XTianqiFukong.start_states(self)  # 天启篇芙空（T918）：天赫龙核开战龙气补挂状态栏
 	XTianqiMiemiezi.start_states(self)  # 天启篇咩咩子（T650）：开战移除状态之后补挂白刺／金刚棘状态栏
 	XLiuying.start_battle(self)  # 流萤 startBattle／onBattleStart 包装（原 startBattle 之后，开战移除状态之后）：萨姆形态、负面免疫、免死；萤火清零
 	# 本版改过的 BattleManager.startBattle：每场开战预约公共事件 1320「战斗开始时调整变量」，开战第一次事件检查先跑它

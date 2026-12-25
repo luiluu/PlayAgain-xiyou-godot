@@ -607,6 +607,7 @@ static func start_battle(logic) -> void:
 				d.diamond = SPIKE_MAX  # 不灭金刚棘：开战满 5 层
 			elif knows(a, MM_DRAGON_PRESSURE):
 				d.spikes = PRESSURE_START  # 噬龙威压：开战自带 2 层
+			d.spikes = mini(SPIKE_MAX, int(d.spikes) + XTianqiFukongRelic.start_spikes(a))  # T918 万龙头骨
 			_sync_spike_states(logic, a)
 
 
@@ -935,8 +936,10 @@ static func _finish_cast(logic, u, id: int) -> Array:
 					logic._state_add(e, ST_COWER)
 			MM_KING_SLASH:
 				set_diamond(logic, u, diamond(u) - SLASH_STRIP)  # 先算完伤害暴击再扣；放出去就扣
+				logs.append_array(XTianqiFukongRelic.after_strip(logic, u))  # T918 万龙头骨
 			MM_KING_NEEDLES:
 				set_diamond(logic, u, diamond(u) - NEEDLES_STRIP)
+				logs.append_array(XTianqiFukongRelic.after_strip(logic, u))  # T918 万龙头骨
 				if main_hit and main.is_alive() and float(main.hp) <= float(main.mhp) * 0.5:
 					XTianqiFukong.queue_extra(logic, u, "miemiezi.needles")
 	logs.append_array(flush(logic))

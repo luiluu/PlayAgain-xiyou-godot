@@ -369,6 +369,7 @@ static func set_miemiezi_king(a, is_king: bool) -> void:
 	if not own_miemiezi(a):
 		return
 	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口（进阶条件）未接
+	XTianqiFukongRelic.sync_skull(XState.current)  # T918 万龙头骨换图标和卡面
 	sync_skills(a)
 
 
@@ -936,7 +937,17 @@ static func start_battle(logic) -> void:
 	for a in logic.actors:
 		if own_fukong(a):
 			_clear_unit(logic, a)
+			temp(a).qi = mini(QI_MAX, XTianqiFukongRelic.start_qi(a))  # T918 天赫龙核；状态栏在 start_states 补挂
 	XTianqiMiemiezi.start_battle(logic)  # T650 咩咩子转发
+
+
+## 开战移除 removeAtBattleEnd 状态之后（battle_logic.setup）：补挂开战龙气的状态栏（T918 天赫龙核）
+static func start_states(logic) -> void:
+	if logic == null or not _on(logic.state):
+		return
+	for a in logic.actors:
+		if own_fukong(a) and qi(a) > 0:
+			_sync_qi_states(logic, a)
 
 
 static func end_battle(logic) -> void:

@@ -459,6 +459,7 @@ static func finish(logic, u, id: int) -> Array:
 					logs.append_array(_derived(logic, u, SK_DIVE_SPLASH, e, "module.fukong.dive_splash"))
 			logs.append_array(_aftershock(logic, u, ctx))
 			end_airborne(logic, u)
+			logs.append_array(XTianqiFukongRelic.after_dive(logic, u))  # T918 天赫龙核·坠星
 		OVERLOAD:
 			var cost := floorf(float(u.hp) * OVERLOAD_HP_COST)
 			u.hp = maxf(1.0, float(u.hp) - cost)
