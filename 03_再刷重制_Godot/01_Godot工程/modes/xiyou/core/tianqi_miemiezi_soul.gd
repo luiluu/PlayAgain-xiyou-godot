@@ -92,11 +92,18 @@ static func learns(s: XState) -> Array:
 		.map(func(r): return int(r.skillId))
 
 
-## 荒魂存在仓库里时说清楚要取出来；其余照 XAdvance 原来的写法
+## 荒魂存在仓库里时说清楚要取出；其余照 XAdvance 原来的写法
 static func stored_text(s: XState, item_id: int) -> String:
 	if item_id != SOUL or not on(s) or s.item_count(SOUL) > 0 or XTianqiFukongParts.owned(s, SOUL) == 0:
 		return ""
-	return "先把「%s」从仓库取出来" % str(XTianqiFukongParts.ITEMS[SOUL].name)
+	return "请先从仓库取出「%s」" % str(XTianqiFukongParts.ITEMS[SOUL].name)
+
+
+## 咩咩子倒下时不能进阶（和芙空铁匠升阶口径一致）
+static func lack(s: XState, a: XActor) -> Array:
+	if a != null and owns(s, a.actor_id) and not a.is_alive():
+		return ["咩咩子已倒下，恢复后再来"]
+	return []
 
 
 ## 一次做完；条件不够或已是棘王什么都不动，返回 false

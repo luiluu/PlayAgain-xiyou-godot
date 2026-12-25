@@ -134,6 +134,7 @@ static func missing(s: XState, a: XActor) -> Array:
 		elif have < int(p[1]):
 			out.append("%s %d/%d" % [str(XDB.rec("Items", int(p[0])).get("name", "")), have, int(p[1])])
 	out.append_array(XTianqiGojoTrial.lack(s, a))  # 天启篇五条悟：这一阶的专属试炼还没打赢
+	out.append_array(XTianqiMiemieziSoul.lack(s, a))  # T921 咩咩子：倒下时不能进阶
 	return out
 
 

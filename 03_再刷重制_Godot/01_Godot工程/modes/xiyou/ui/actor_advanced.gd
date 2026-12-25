@@ -34,6 +34,7 @@ const STATUS_RECT := Rect2(426, 0, 854, 720)
 const GOLD_RECT := Rect2(0, 656, 426, 64)
 const BOTTOM_RECT := Rect2(1280.0 / 3.0, 656, 854, 64)
 const CONFIRM_RECT := Rect2(568, 292, 144, 136)
+const KING_CONFIRM_RECT := Rect2(370, 256, 540, 208)   # T921 P2-3：原版风格下启封棘王确认窗写清消耗与不可恢复
 const LH := 36.0
 const ATTR := ["生命", "魔法", "力量", "物防", "智力", "魔防", "敏捷", "幸运"]
 const GOLD_ICON := 3781
@@ -114,7 +115,22 @@ func current_actor() -> XActor:
 	return members[index] if index >= 0 and index < members.size() else null
 
 
+func _confirm_lines() -> Array:
+	var lines: Array = [confirm_text]
+	if skin == null and _king_row():
+		var body := XTianqiMiemieziSoul.confirm_body(XState.current)
+		if body != "":
+			for ln in body.split("\n"):
+				lines.append(ln)
+	return lines
+
+
+func _confirm_rect() -> Rect2:
+	return KING_CONFIRM_RECT if skin == null and _king_row() else CONFIRM_RECT
+
+
 func _refresh() -> void:
+	confirm_win.set_rect(_confirm_rect())
 	confirm_back.visible = confirm_win.visible
 	confirm_back.position = confirm_win.position
 	confirm_back.size = confirm_win.size
@@ -308,11 +324,13 @@ func _paint_bottom(c: XMVCanvas) -> void:
 
 
 func _paint_confirm(c: XMVCanvas) -> void:
-	var t := XMVText.new(confirm_text, 6, 0, c.size.x)
-	t.run()
-	XMVText.paint(c, t.glyphs)
+	var lines := _confirm_lines()
+	for idx in lines.size():
+		var t := XMVText.new(str(lines[idx]), 6, LH * idx, c.size.x)
+		t.run()
+		XMVText.paint(c, t.glyphs)
 	for i in range(2):
-		var y := LH * (i + 1)
+		var y := LH * (lines.size() + i)
 		if i == confirm_index:
 			c.cursor(Rect2(0, y, c.size.x, LH), mode == "confirm")
 		c.text(["是", "否"][i], 6, y, c.size.x - 12, "center")
@@ -579,7 +597,7 @@ func _gui_input(event: InputEvent) -> void:
 				top = clampi(top + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 0, maxi(0, members.size() - rows()))
 				_refresh()
 		MOUSE_BUTTON_LEFT:
-			var rect: Rect2 = {"list": LIST_RECT, "bottom": BOTTOM_RECT, "confirm": CONFIRM_RECT}[mode]
+			var rect: Rect2 = {"list": LIST_RECT, "bottom": BOTTOM_RECT, "confirm": _confirm_rect()}[mode]
 			if not rect.grow(-pad).has_point(p):
 				return
 			var row := floori((p.y - rect.position.y - pad) / LH)
@@ -596,7 +614,7 @@ func _gui_input(event: InputEvent) -> void:
 					if row == 0:
 						ok()
 				"confirm":
-					var i := row - 1
+					var i := row - _confirm_lines().size()
 					if i == 0 or i == 1:
 						if i == confirm_index:
 							ok()

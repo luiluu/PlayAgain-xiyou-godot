@@ -122,6 +122,30 @@
       "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
       "find": "\tshow_layer = XTianqiAwakenShow.new()",
       "replace": "\treturn\n\tshow_layer = XTianqiAwakenShow.new()"
+    },
+    {
+      "name": "每点几率翻倍",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "const POINT_RATE := 0.0025",
+      "replace": "const POINT_RATE := 0.005"
+    },
+    {
+      "name": "演出开着时cancel不拦",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
+      "find": "func cancel() -> void:\n\tif show_layer != null:\n\t\treturn",
+      "replace": "func cancel() -> void:\n\tif false:\n\t\treturn"
+    },
+    {
+      "name": "倒下不拦",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\tif a != null and owns(s, a.actor_id) and not a.is_alive():",
+      "replace": "\tif false:"
+    },
+    {
+      "name": "原版确认窗不写消耗与不可恢复",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
+      "find": "\tif skin == null and _king_row():\n\t\tvar body := XTianqiMiemieziSoul.confirm_body(XState.current)",
+      "replace": "\tif false:\n\t\tvar body := XTianqiMiemieziSoul.confirm_body(XState.current)"
     }
   ]
 }

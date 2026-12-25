@@ -308,10 +308,10 @@ func _test_reasons() -> void:
 		"not_in_party": [func(s): s.party.erase(181), "芙空不在队伍中", ""],
 		"level_34": [func(s): s.actor(181).change_level(34), "芙空 35 级以后再来", ""],
 		"down": [func(s): s.actor(181).hp = 0, "芙空已倒下，恢复后再来", ""],
-		"core_stored": [func(s): _store_core(s), "先把「天赫龙核」从仓库取出来", ""],
+		"core_stored": [func(s): _store_core(s), "请先从仓库取出「天赫龙核」", ""],
 		"core_gone": [func(s): s.lose_gear(_unwear(s), false), "没有找到「天赫龙核」", ""],
 		"no_part": [func(s): s.gain_item(P.STAR_FIRE, -1), "未持有「坠星火」，可在工坊「打造」中制作", "坠星火（红光）（未持有）"],
-		"part_stored": [func(s): _store_part(s), "先把「坠星火」从仓库取出来", "坠星火（红光）"],
+		"part_stored": [func(s): _store_part(s), "请先从仓库取出「坠星火」", "坠星火（红光）"],
 	}
 	for k in cases:
 		var s := _state()

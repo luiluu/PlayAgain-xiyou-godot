@@ -300,6 +300,28 @@ func _test_rate() -> void:
 			a.gain_item(S.SOUL, -1)
 			b.gain_item(S.SOUL, -1)
 	check("no_difficulty_bonus", same)
+	# T921 P3-3：精确钉死每点 0.25%（王者 4 点 = 0.01）：roll 在 [0.01, 0.02) 必不出，roll < 0.01 必出
+	var sp := _state()
+	var seed_val := int(XTianqiDrop.store(sp).seed)
+	var miss_run := -1
+	var hit_run := -1
+	for r_idx in 5000:
+		var rv := XTianqiRandom.drop_hash(seed_val, "miemiezi_soul", r_idx)
+		if miss_run < 0 and rv >= 0.01 and rv < 0.02:
+			miss_run = r_idx
+		if hit_run < 0 and rv < 0.01:
+			hit_run = r_idx
+		if miss_run >= 0 and hit_run >= 0:
+			break
+	_book(sp)["prog"] = 0
+	_book(sp)["runs"] = miss_run
+	_win_quiet(sp, 4)
+	var exact_miss := sp.item_count(S.SOUL) == 0 and S.progress(sp) == 4
+	_book(sp)["prog"] = 0
+	_book(sp)["runs"] = hit_run
+	_win_quiet(sp, 4)
+	var exact_hit := sp.item_count(S.SOUL) == 1 and S.progress(sp) == 0
+	check("rate_exact_0025", miss_run >= 0 and hit_run >= 0 and exact_miss and exact_hit, [miss_run, hit_run, exact_miss, exact_hit])
 
 
 # ---- 3. 掉落守卫与七首之龙／七印祭坛隔离 ----
@@ -391,12 +413,18 @@ func _test_reload() -> void:
 		if t.item_count(S.SOUL) > 0:
 			t.gain_item(S.SOUL, -1)
 	check("reload_same_60", run1 == run2)
-	# 进度存读档保留
+	# 进度存读档保留；读档和开新局会清掉七印祭坛静态残留（P3-1）
 	var s2 := _state()
 	_dry(s2)
 	_win_quiet(s2, 3)
+	XTianqiQiyin.set_current("altar")
 	var s2r := _reload(s2)
-	check("prog_saved", S.progress(s2r) == 3 and int(_book(s2r).runs) == int(_book(s2).runs))
+	check("prog_saved", S.progress(s2r) == 3 and int(_book(s2r).runs) == int(_book(s2).runs) and XTianqiQiyin.current() == "")
+	_book(s2r)["prog"] = 399
+	check("reload_clears_qiyin_and_drops", _win(4) == ["获得「灭龙之荒魂」。"] and s2r.item_count(S.SOUL) == 1)
+	XTianqiQiyin.set_current("mo")
+	var s3 := _state()
+	check("new_game_clears_qiyin", XTianqiQiyin.current() == "" and s3 != null)
 
 
 # ---- 5. 真实 Map054 EV15 副本事件 ----
@@ -445,12 +473,14 @@ func _test_advance_core() -> void:
 	XTianqiMoney.ADVANCE = true
 	check("rank_and_max_before", XAdvance.rank(s, 182) == 0 and XAdvance.max_text(s, 182) == 1 and not s.actor_advance.has(182))
 	check("confirm_body_text", S.confirm_body(s) == "消耗「灭龙之荒魂」×1，不可恢复。\n花费精魂 100,000。", S.confirm_body(s))
-	# 49 级、缺钱、缺荒魂、荒魂在仓库、非当前档、非咩咩子，全拒绝且零改动
+	check("confirm_body_no_green", XStatText.runs(S.confirm_body(s)).is_empty() and XStatText.runs("咩咩子已倒下，恢复后再来。").is_empty(), XStatText.runs(S.confirm_body(s)))
+	# 49 级、缺钱、缺荒魂、荒魂在仓库、倒下、非当前档、非咩咩子，全拒绝且零改动
 	var cases := {
 		"level_49": [func(st): st.actor(182).change_level(49); st.gold = 100000; st.gain_item(S.SOUL, 1), "等级49/50"],
 		"gold_99999": [func(st): st.gold = 99999; st.gain_item(S.SOUL, 1), "精魂不足"],
 		"no_soul": [func(st): st.gold = 100000, "灭龙之荒魂 0/1"],
-		"soul_stored": [func(st): st.gold = 100000; st.gain_item(S.SOUL, 1); _store_soul(st), "先把「灭龙之荒魂」从仓库取出来"],
+		"soul_stored": [func(st): st.gold = 100000; st.gain_item(S.SOUL, 1); _store_soul(st), "请先从仓库取出「灭龙之荒魂」"],
+		"down": [func(st): st.actor(182).hp = 0; st.gold = 100000; st.gain_item(S.SOUL, 1), "咩咩子已倒下，恢复后再来"],
 	}
 	for k in cases:
 		var st := _state(50)
@@ -558,7 +588,7 @@ func _test_ui() -> void:
 	s.gain_item(S.SOUL, -1)  # 背包归 0，仓库 1
 	sc._refresh()
 	var card_w := sc.skin_card()
-	check("ui_card_warehouse", bool(card_w.buttons[0].disabled) and JSON.stringify(card_w.sections).contains("先把「灭龙之荒魂」从仓库取出来"))
+	check("ui_card_warehouse", bool(card_w.buttons[0].disabled) and JSON.stringify(card_w.sections).contains("请先从仓库取出「灭龙之荒魂」"))
 	XWarehouse.withdraw(s, "item", XWarehouse.stored(s, "item")[0].rec)
 	s.gain_item(S.SOUL, 1)  # 恢复背包 2 团
 	sc._refresh()
@@ -594,7 +624,9 @@ func _test_ui() -> void:
 		out_dlg._gui_input(_click(cbtn, true))
 		out_dlg._gui_input(_click(cbtn, false))
 	check("ui_click_cancel", sc.mode == "list" and sc.skin.dialog == null and s.gold == 200000 and s.item_count(S.SOUL) == 2 and not M.is_king_saved(s))
-	# 4) 连点「确定」：同帧多次 activate(0) ＋ 误调 ok() 只扣一次，且不误操作底层列表
+	# 4) 连点「确定」：同帧多次 activate(0) ＋ 误调 ok()／cancel() 只扣一次，且演出开着时不发 closed（P3-4）
+	var closed_fired := [false]
+	sc.closed.connect(func(): closed_fired[0] = true)
 	sc._skin_card_ok()
 	var dlg := sc.skin.dialog
 	if dlg != null:
@@ -606,7 +638,7 @@ func _test_ui() -> void:
 	sc.cancel()
 	check("ui_double_click_once", s.gold == 100000 and s.item_count(S.SOUL) == 1 and M.is_king_saved(s)
 		and sc.mode == "list" and sc.skin.dialog == null and sc.show_layer != null and sc.show_layer.kind == "king"
-		and sc.show_layer.skills.size() == 9, [s.gold, s.item_count(S.SOUL), sc.mode, sc.show_layer != null])
+		and sc.show_layer.skills.size() == 9 and not closed_fired[0], [s.gold, s.item_count(S.SOUL), sc.mode, sc.show_layer != null, closed_fired[0]])
 	# 5) 演出尚未播完时：已自动写盘，读回自动存档全项一致（不丢进阶、不重扣）
 	check("ui_autosave_before_show", XAutoSave.last_result == "checkpoint:awaken", XAutoSave.last_result)
 	var loaded := XSave.load_auto()
@@ -626,6 +658,31 @@ func _test_ui() -> void:
 	check("ui_show_closed_max", sc.show_layer == null and s.gold == 100000 and s.item_count(S.SOUL) == 1
 		and JSON.stringify(sc.skin_card().sections).contains("已达最大进阶次数"))
 	sc.queue_free()
+	# 6) 原版界面风格（skin == null）：启封棘王确认窗也写出消耗和「不可恢复」，默认停「否」（P2-3）
+	var was_force := XUiSkin.FORCE
+	var was_cfg := bool(XConfig._values.get("codexUiSkin", true))
+	XUiSkin.FORCE = false
+	XConfig._values["codexUiSkin"] = false
+	var sc_s := _state(50)
+	sc_s.gold = 200000
+	sc_s.gain_item(S.SOUL, 1)
+	var sc_old := await _open_adv(map, sc_s)
+	sc_old.ok()  # list -> bottom
+	sc_old.ok()  # bottom -> confirm
+	var clines := sc_old._confirm_lines()
+	check("classic_style_confirm", sc_old.skin == null and sc_old.mode == "confirm" and sc_old.confirm_index == 1
+		and sc_old._confirm_rect() == sc_old.KING_CONFIRM_RECT
+		and clines.has("消耗「灭龙之荒魂」×1，不可恢复。") and clines.has("花费精魂 100,000。"), [sc_old.skin == null, sc_old.mode, sc_old.confirm_index, clines])
+	sc_old.ok()  # 默认停「否」：取消不扣
+	check("classic_style_default_cancel", sc_old.mode == "list" and sc_s.gold == 200000 and sc_s.item_count(S.SOUL) == 1 and not M.is_king_saved(sc_s))
+	sc_old.ok()
+	sc_old.ok()
+	sc_old.confirm_index = 0
+	sc_old.ok()
+	check("classic_style_confirm_ok", sc_s.gold == 100000 and sc_s.item_count(S.SOUL) == 0 and M.is_king_saved(sc_s) and sc_old.show_layer != null)
+	sc_old.queue_free()
+	XUiSkin.FORCE = was_force
+	XConfig._values["codexUiSkin"] = was_cfg
 	map.queue_free()
 	await get_tree().process_frame
 	XPlatform.force_mobile = false
@@ -655,6 +712,6 @@ func _test_xiyou() -> void:
 	var sc := XActorAdvancedScene.new()
 	add_child(sc)
 	await get_tree().process_frame
-	check("xiyou_adv_scene_normal", not sc._king_row() and sc.current_actor() == a0)
+	check("xiyou_adv_scene_normal", not sc._king_row() and sc.current_actor() == a0 and sc._confirm_rect() == sc.CONFIRM_RECT and sc._confirm_lines() == [sc.CONFIRM_TEXT])
 	sc.queue_free()
 	await get_tree().process_frame

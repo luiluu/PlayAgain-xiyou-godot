@@ -70,7 +70,7 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 	if not it is Dictionary or int(it.get("base", 0)) != int(r.from):
 		return {"error": "没有可升阶的本命法宝"}
 	if XTianqiJinran.bound_item(s, actor_id) == null:
-		return {"error": "先把法宝从仓库取出来"}
+		return {"error": "请先从仓库取出法宝"}
 	if XTianqi.cleared_floors(s) < int(r.floor):
 		return {"error": "打过 %d 层再来" % int(r.floor)}
 	var a := s.actor(actor_id)

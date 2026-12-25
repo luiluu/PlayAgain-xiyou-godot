@@ -23,6 +23,7 @@ func _frames(n := 8) -> void:
 func _shot(name: String, keep_toast := false) -> void:
 	if not keep_toast:
 		XSkinNoticeLane.reset()
+		XDropFx.reset_runtime()
 		for n in get_tree().root.get_children():
 			if n is XToast:
 				n.queue_free()
@@ -151,6 +152,43 @@ func _shot_advance_flow(tag: String) -> void:
 	pg.queue_free()
 	await _frames(6)
 
+	# 3) 原版界面风格下的启封棘王确认框（P2-3）
+	XUiSkin.FORCE = false
+	XConfig._values["codexUiSkin"] = false
+	var sc := _tq_state(50)
+	sc.gain_item(S.SOUL, 1)
+	var pg_c := XActorAdvancedScene.new()
+	add_child(pg_c)
+	await _frames(8)
+	pg_c.ok()
+	pg_c.ok()
+	await _frames(8)
+	await _shot("%s_confirm_classic" % tag)
+	pg_c.queue_free()
+	await _frames(6)
+	XUiSkin.FORCE = true
+	XConfig._values["codexUiSkin"] = true
+
+	# 4) 芙空升阶演出中段（红光／异化，合并 T934 后复看）
+	var sf := _tq_state(50)
+	XTianqi._joining = true
+	sf.add_actor(181)
+	XTianqi._joining = false
+	XTianqi.wear_left(sf, 181)
+	XUiSkin.motion_override = XUiSkin.Motion.FULL
+	for pair in [["red", XTianqiFukongRelic.ICONS[XTianqiFukongRelic.CORE_STAR]], ["alien", XTianqiFukongRelic.ICONS[XTianqiFukongRelic.CORE_VEIN]]]:
+		var sh := XTianqiAwakenShow.new()
+		add_child(sh)
+		sh.setup({"kind": pair[0], "from": XTianqiFukongRelic.icon(XTianqiFukongRelic.ICONS[XTianqiFukongRelic.CORE]),
+			"to": XTianqiFukongRelic.icon(int(pair[1])), "title": "天赫龙核", "sub": "", "skills": []})
+		sh.set_process(false)
+		sh.t = 1.18
+		sh.queue_redraw()
+		await _shot("%s_fukong_%s_mid" % [tag, pair[0]])
+		sh.queue_free()
+		await _frames(4)
+	XUiSkin.motion_override = XUiSkin.Motion.OFF
+
 
 func _run() -> void:
 	if out_dir == "" or DisplayServer.get_name() == "headless":
@@ -161,6 +199,7 @@ func _run() -> void:
 	TestEnv.isolate("t921_shots")
 	XSplashScreen.shown = true
 	XUpdateClient.ENABLED = false
+	XDropFx.suppress_push()
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	XConfig.ensure_loaded()
@@ -172,6 +211,7 @@ func _run() -> void:
 		await _shot_item_soul(v[0])
 		await _shot_advance_flow(v[0])
 	XTianqiPlaceholders.unlock_override = {}
+	XDropFx.suppress_pop()
 	XState.current = null
 	for sp in XSound._players:
 		if is_instance_valid(sp):

@@ -269,6 +269,7 @@ static func _become_current(s: XState) -> void:
 		XRimuru.flush_unrun_horn(current)  # T708（R2 P2-4）：切档前结算旧档未执行的号角预约退款
 	current = s
 	XTianqiMaSpar.running = false  # T880：换档即结束切磋标记，免得存盘一直被挡
+	XTianqiQiyin.set_current("")  # T921 P3-1：换档／读档／开新局清掉七印祭坛运行态标记
 	XTianqiFukong.clear_cache()  # T838 R1：芙空／咩咩子的技能、状态记录缓存不跨档
 	XTextFix.end_load()
 	XTextFix.sync_mode()  # D126：西游档／天启篇的去西游化文字口径不同，换档重读表
