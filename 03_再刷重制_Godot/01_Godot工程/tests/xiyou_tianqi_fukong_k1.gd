@@ -93,6 +93,7 @@ func _find_state_by_restriction(min_r: int, max_r: int) -> int:
 
 func _run() -> void:
 	XMessageBox.auto = true
+	XTianqiFukongRelic.ENABLED = false  # T918：本场量技能本身，不戴专属法宝（法宝联动在 xiyou_tianqi_fukong_relic）
 	XTianqiFukong.ENABLED = true
 	XTianqiFukong.clear_cache()
 	XTianqiPlaceholders.unlock_override = {181: true, 182: true}
@@ -107,6 +108,7 @@ func _run() -> void:
 	_test_provisional_and_xiyou_guard()
 
 	XTianqiPlaceholders.unlock_override = {}
+	XTianqiFukongRelic.ENABLED = true
 	XTianqiFukong.ENABLED = true
 	XState.current = null
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))

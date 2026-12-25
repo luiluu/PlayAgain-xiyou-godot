@@ -1,0 +1,79 @@
+{
+  "tests": [
+    "xiyou_tianqi_fukong_relic"
+  ],
+  "items": [
+    {
+      "name": "关掉开战龙气",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "static var LINK_CORE := true",
+      "replace": "static var LINK_CORE := false"
+    },
+    {
+      "name": "关掉坠星",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "static var LINK_STAR := true",
+      "replace": "static var LINK_STAR := false"
+    },
+    {
+      "name": "关掉黑脉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "static var LINK_VEIN := true",
+      "replace": "static var LINK_VEIN := false"
+    },
+    {
+      "name": "关掉开战棘刺",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "static var LINK_SKULL := true",
+      "replace": "static var LINK_SKULL := false"
+    },
+    {
+      "name": "关掉棘王首次剥落",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "static var LINK_SKULL_KING := true",
+      "replace": "static var LINK_SKULL_KING := false"
+    },
+    {
+      "name": "每 2 回合限制失效",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "const LINK_GAP := 2 ",
+      "replace": "const LINK_GAP := 1 "
+    },
+    {
+      "name": "每场 1 次退法失效",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "(PER_BATTLE or turn - int(d.relic_turn) < LINK_GAP)",
+      "replace": "(turn - int(d.relic_turn) < LINK_GAP)"
+    },
+    {
+      "name": "引爆一样多时给最后一个",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "if int(r[1]) > most and",
+      "replace": "if int(r[1]) >= most and"
+    },
+    {
+      "name": "棘王每次剥落都长回",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "\td.skull_used = true\n",
+      "replace": ""
+    },
+    {
+      "name": "换形态丢等级",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "\titem.iconIndex = neu.iconIndex\n",
+      "replace": "\titem.iconIndex = neu.iconIndex\n\titem.level = 1\n"
+    },
+    {
+      "name": "换形态丢词条",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_relic.gd",
+      "find": "\titem.base = float(neu.id)\n",
+      "replace": "\titem.base = float(neu.id)\n\titem.erase(\"jinran\")\n"
+    },
+    {
+      "name": "本命表不认后两形态",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/jinran.json",
+      "find": ", \"forms\": [8122, 8123]",
+      "replace": ""
+    }
+  ]
+}
