@@ -158,11 +158,11 @@ func _qiyin(s: XState) -> void:
 	_check("没有穿的人只写共几件", str(C.qiyin_suit_rows(head, null)[0].text).ends_with("共 6 件"))
 	a.equips = keep
 	var bad := []
-	var n := 0
+	var n := [0]
 	var put := func(it: Dictionary, want: Array) -> void:
 		var got := "".join(PackedStringArray(C.build(it).rows.map(func(r): return C._bare(str(r.text)))))
 		for fx in want:
-			n += 1
+			n[0] += 1
 			if not got.contains(C._bare(C.group_nums(C._clean(str(fx.text))))):
 				bad.append([it.name, fx.text, got])
 	for w in XTianqiQiyinGear.weapons():
@@ -177,7 +177,7 @@ func _qiyin(s: XState) -> void:
 			put.call(it, eff.filter(func(x): return not x.is_empty()) + XTianqiQiyinGear.school(w.seal).true_extra)
 	for af2 in XTianqiQiyinGear.artifacts():
 		put.call(XTianqiQiyinEquip.make_artifact(str(af2.key)), af2.effects + af2.get("costs", []))
-	_check("毕业武器、神器一句不少", bad.is_empty() and n >= 40, [n, bad])
+	_check("毕业武器、神器一句不少", bad.is_empty() and n[0] >= 40, [n, bad])
 
 
 ## 天衣：常驻在前、唤醒在后，词条是方块行

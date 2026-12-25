@@ -450,7 +450,7 @@ func _gear_card() -> void:
 	check("plain_gear_untouched", not str(plain.subtitle).contains("七印"), plain.subtitle)
 	XUiSkin.ENABLED = false
 	var off := XSkinItemPage.card_data(it)
-	check("gear_off_untouched", not str(off.subtitle).contains("七印") and not str(off.sections[0].rows[0].text).begins_with("成色"), off.subtitle)
+	check("gear_off_untouched", not str(off.subtitle).contains("七印") and not JSON.stringify(off.sections).contains("成色　"), off.subtitle)
 	XUiSkin.ENABLED = true
 
 
