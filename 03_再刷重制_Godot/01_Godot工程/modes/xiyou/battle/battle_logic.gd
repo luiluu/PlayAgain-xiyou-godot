@@ -1109,7 +1109,7 @@ func targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null, confus
 	# 异化 makeTargets 包装：逆祷原 scope 3～6 改随机友方 n 个，恶愿去掉自己
 	var n := XAlienBattle.prayer_random_count(skill)
 	if n > 0:
-		var friends := actors if a.is_actor() else enemies
+		var friends := XTianqiBrand.filter_team(self, a, actors) if a.is_actor() else enemies  # T902：随机挑队友，烙印不合群的跳过
 		var out := []
 		for i in range(n):
 			if not alive(friends).is_empty():
@@ -1147,7 +1147,7 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 	var friends := actors if a.is_actor() else enemies
 	var custom := target_eval(skill)
 	if not custom.is_empty():
-		return _eval_targets(custom, foes, friends)
+		return _eval_targets(custom, foes, XTianqiBrand.filter_team(self, a, friends) if custom.has("wounded") else friends)  # T902：自动挑伤员，烙印不合群的跳过
 	var scope := int(skill.get("scope", 1))
 	match scope:
 		1:
@@ -1165,7 +1165,7 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 		7:
 			if chosen and chosen.is_alive() and friends.has(chosen):
 				return [chosen]
-			var low := alive(friends)
+			var low := alive(XTianqiBrand.filter_team(self, a, friends))  # T902：没点名（或点的人倒下了）由代码挑，烙印不合群的跳过
 			low.sort_custom(func(x, y): return x.hp_rate() < y.hp_rate())
 			return low.slice(0, 1)
 		8:
@@ -1490,6 +1490,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	XTianqiOrbSets.on_swap(self, out, h)  # T764：助力换入补建宝珠共鸣快照
 	if XTianqi.SWAP_INIT:
 		_tianqi_enter(h)
+	XNanoha.on_swap(self)  # 奈叶魔法领域（T912）：换上来的人和奈叶现在的姿态对齐
 	XTianqiQiling.on_swap(self, out, h)  # 法宝浸染器灵（T599）：换下停用、换上接着用
 	return h
 
@@ -2435,9 +2436,10 @@ static var CMD313_NO_EXTRA_REFRESH := true
 ## T774（奈叶进阶开场卡，仅西游档生效）：全队 313（如领域 CE2478／2479）进入 XActor.batch_begin／end，
 ## 且在开战阶段即打开 XActor._hold_on，复用技能表、特性表与卸装检查；false 回退。
 static var CMD313_BATCH := true
-func _change_actor_state(p: Array) -> void:
+## team：对象是全队时谁收得到（T902 烙印不合群由事件游标先过滤）
+func _change_actor_state(p: Array, team: Array = actors) -> void:
 	var id := int(p[1]) if int(p[0]) == 0 else int(state.variable(int(p[1])))
-	var targets: Array = actors.duplicate() if id == 0 else []
+	var targets: Array = team.duplicate() if id == 0 else []
 	if id > 0:
 		var a := state.actor(id)
 		if a != null:
@@ -5182,7 +5184,10 @@ func end_battle(result := -1) -> void:
 			XActor.batch_begin()  # 整批加减状态（XActor.STATE_BATCH）：一名角色的战斗状态一批拿完
 			for id in b.state_ids.duplicate():
 				if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+					var held: bool = b.state_ids.has(id)
 					_state_remove(b, id)
+					if held and XTianqiSkills.end_down(id):
+						_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 			XActor.batch_end()
 	if result >= 0 and result <= 2:
 		XStateEffects.run_unit(["victory", "escape", "defeat"][result], state.members(), {"random": _rule(), "variables": vars()})
@@ -5260,7 +5265,10 @@ func end_battle(result := -1) -> void:
 		XActor.batch_begin()
 		for id in b.state_ids.duplicate():
 			if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+				var held: bool = b.state_ids.has(id)
 				_state_remove(b, id)
+				if held and XTianqiSkills.end_down(id):
+					_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 		b.refresh_passive()
 		XActor.batch_end()
 		b.hp = minf(b.hp, b.mhp)

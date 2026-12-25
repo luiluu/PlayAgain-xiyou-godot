@@ -448,12 +448,13 @@ func _execute(c: Dictionary):
 			var value := float(_operand(int(p[3]), int(p[4])))
 			if int(p[2]) == 1:
 				value = -value
-			for a in _actors_ex(int(p[0]), int(p[1])):
+			for a in _team_give(_actors_ex(int(p[0]), int(p[1])), int(p[0]), int(p[1]), value > 0.0):
 				_change_resource(a, code, value, bool(p[5]) if code == 311 and p.size() > 5 else false)
 		313:
 			_change_actor_state(p)
 		314:
-			for a in _party_members():
+			var targets := _actors_ex(int(p[0]), int(p[1])) if XTianqi.active(state()) else _party_members()  # 完全恢复 [指定方式, 角色/变量]（Game_Interpreter.command314）；T902 启封档认参数，西游档保持原样全队恢复
+			for a in _team_give(targets, int(p[0]), int(p[1]), true, true):
 				a.recover_all()
 		316:
 			# 增减等级 [指定方式, 角色/变量, 0 增 1 减, 操作数类型, 操作数, 显示升级]；角色 0 为全队（iterateActorEx）
@@ -852,6 +853,11 @@ func _actors_ex(kind: int, param: int) -> Array:
 	if id == 0:
 		return _party_members()
 	return [s.actor(id)] if not XDB.rec("Actors", id).is_empty() and not XTianqiPlaceholders.hidden(id, s) else []
+
+
+## T902：全队指令（对象 0）给好处时谁收得到。地图上原样；战斗里去掉烙印不合群的队友（XBattleEventRunner）
+func _team_give(members: Array, _kind: int, _param: int, _good: bool, _fallen := false) -> Array:
+	return members
 
 
 ## Game_Actor.displayLevelUp：新的一页写「%1升到了 %2 %3！」，再逐个「学会了%1！」

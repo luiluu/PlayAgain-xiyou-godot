@@ -1359,6 +1359,10 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
         if isinstance(row, dict) and 'taken_pct' in row and (type(row['taken_pct']) is not int or not 1 <= row['taken_pct'] <= 300):
             bad.append('states/%s taken_pct（受到的伤害 +N%%，T881）要是 1～300 的整数：%r' % (sid, row['taken_pct']))
+        if isinstance(row, dict) and 'hp_cost_floor' in row and (type(row['hp_cost_floor']) is not int or row['hp_cost_floor'] < 1):
+            bad.append('states/%s hp_cost_floor（代价扣生命最低留几点，T908）要是 1 以上的整数：%r' % (sid, row['hp_cost_floor']))
+        if isinstance(row, dict) and 'end_down' in row and row['end_down'] is not True:
+            bad.append('states/%s end_down（战斗结束时还带着就倒下，T908）只能写 true：%r' % (sid, row['end_down']))
         if isinstance(row, dict) and 'taken_pct' in row and any(isinstance(t, dict) and t.get('code') == 23 and t.get('dataId') in (6, 7) for t in (row.get('traits') if isinstance(row.get('traits'), list) else [])):
             bad.append('states/%s 受伤加成写了两份：taken_pct 和 traits 里的物理／魔法受伤倍率会相乘（合批 1224d）' % sid)
         if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):

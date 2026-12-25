@@ -1023,7 +1023,7 @@ func _fill_charge() -> void:
 		zg.learn_skill(2547)
 	var low: XActor = s.actor(100)
 	low.hp = 1.0
-	XTianqiSkills._ally_state(zg, XDB.rec("Skills", 2516))
+	XTianqiSkills._ally_state(lg, zg, XDB.rec("Skills", 2516))
 	_check("fill_zhuge_ally_star", low.is_state_affected(252) and not zg.is_state_affected(252), [s.battle_members().map(func(x): return [x.actor_id, x.hp, x.is_state_affected(252), is_same(x, low)])])
 	lg.end_battle(0)
 

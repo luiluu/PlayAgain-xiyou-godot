@@ -267,7 +267,7 @@ static func param_flat(a, i: int) -> float:
 static func unrace(a, i: int, before: float, after: float) -> float:
 	if after == before or not RACE_FLAT or before <= 0.0:
 		return after
-	var f := param_flat(a, i)
+	var f := param_flat(a, i) + XNanoha.param_flat(a, i)  # T912：奈叶凤霞加的也是平加，同样不吃种族放大
 	if f <= 0.0:
 		return after
 	var inner: float = a.param_before_alien(i)

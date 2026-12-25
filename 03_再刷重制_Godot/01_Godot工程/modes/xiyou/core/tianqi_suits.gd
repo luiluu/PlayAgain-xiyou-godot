@@ -806,7 +806,8 @@ static func _is_non_direct_context(logic) -> bool:
 	return false
 
 
-static func _cleanse_one_debuff(logic, target: XActor) -> int:
+## 清掉一个可清减益，返回状态号；没有可清的返回 0。异化疫囊、囚厄锁着的移不掉，跳过它试下一个（T912：原来照样返回它的号，「一直清到没有」会卡死，套装的次数也白扣）
+static func cleanse_one_debuff(logic, target: XActor) -> int:
 	for sid in target.state_ids.duplicate():
 		var id := int(sid)
 		if id <= 1:
@@ -820,7 +821,8 @@ static func _cleanse_one_debuff(logic, target: XActor) -> int:
 		if nl.contains("<permanent>") or nl.contains("<cannot dispel>"):
 			continue
 		logic._state_remove(target, id)
-		return id
+		if not target.state_ids.has(id):
+			return id
 	return 0
 
 
@@ -1186,7 +1188,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				var f := _current_act(st, u)
 				var already := not f.is_empty() and bool((f.xuannv_cleansed as Dictionary).get(target_actor, false))
 				if not already:
-					var removed_id := _cleanse_one_debuff(logic, target_actor)
+					var removed_id := cleanse_one_debuff(logic, target_actor)
 					if removed_id > 0:
 						if not f.is_empty():
 							(f.xuannv_cleansed as Dictionary)[target_actor] = true
