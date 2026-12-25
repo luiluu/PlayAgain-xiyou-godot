@@ -180,11 +180,14 @@
 - 新专项 `xiyou_tianqi_t912` 90/90。反证：换回奈叶、爱莉旧行，38 条里红 25 条；换回瑞普等旧行，76 条里红 20 条；单独去掉身经百战，红 1 条。荒天弟、艾琳、伊莉雅 6271／6272 和两本书没有另做换回旧表的反证；两本书的断言在改表之前跑过，是红的。
 - 相关专项过：`t908`、`phase4`、`growth`、`growth_count`、`nanoha`、`nanoha_batch`、`nanoha_start`、`actor_p0`、`smart_ai`、`smart_ai_eval`、`general_books_b1`、`general_books_b2`、`t528`、`twin_fox`、`weak_c2b`、`pool_text`、`card_variance`、`skill_peak`、`forced_b1`、`old_state_resist`、`random`、`t610_boss_mechanics`、`skills_xcall`、`yunxiao_heal`、`state_effects` 32816/32816、`skill_help_fix`、`t850_old_skills`、`text_fix`、`card_cast` 四片。
 - **一条红，不是本单的**：`xiyou_tianqi_t570` 的异常状态计数写死 74，合了 T896 后是 75；main 已改成 75。
-- 数据校验全过，校验回归 270 条过；漏项扫描 --strict 过，扫描回归 28 条过；语法 1645 个 0 问题（语法在合 main 前）；这几项合 T889 后重跑过。
+- 数据校验全过，校验回归 294 条过；漏项扫描 --strict 过，扫描回归 29 条过；语法 1645 个 0 问题是合 main 前的数，合 main 后重跑 1655 个、0 问题；数据校验和漏扫在撤行后也重跑过。
 - **发行空壳检查红 1 处，不是本单的**：`XTianqiResist.type_name`（T889 新加，`modes/xiyou/ui/liuying_help.gd:60` 调用）没登记发行返回值，单独检出 main ec5045ca8 也是同样报错。**出发行包前要补**，本单没动。合 T889 前本单空壳回归 34 条全过。
 - 西游档：12 场自动战斗加 18 次单放，改前改后逐字节一致。自动战斗每场只有 1～3 回合。脚本 `tests/virtual_player/t912_xiyou_ab.tscn`。
 - 云端和本机：奈叶那批前两条逐位一致，爱莉和超强者两批没再对；两批里奈叶的 10 个种子完全一样。
-@@MERGED@@
+- **合 main ec5045ca8（含 T889）之后，专项 30 场最后都过**：
+  - 撤掉和 T899 重复的行以后又跑的 18 场：`t912` 90、`t899_seq_states` 69／69／110、`old_state_resist` 14、`card_cast` 四片、`weak_c2b` 211、`twin_fox` 34、`pool_text` 28、`text_fix` 103、`t850_old_skills` 55、`nanoha` 311、`phase4` 185、`skill_peak` 97、`skill_help_fix` 53。
+  - 其余 12 场是撤行之前跑的，撤行后没重跑：`t908`、`state_effects`、`growth`、`smart_ai`、`general_books_b1`、`general_books_b2`、`t528`、`t570`、`card_variance`、`burn_sword`、`t896_drift`、`t889_resist`。
+  - **`old_state_resist` 是偶发红**：7225 降众天华抗 60% 时挂上率应约 0.4 倍，几次跑出 0.000（红）、0.327、0.387、0.370、0.429。种子写死，数字却每次不同，说明专项里有不受种子控制的随机。0.000 那次的原因没查，也没在 main 上单独跑过，不能断定和本单无关。
 - 没跑：整套回归（归合批）；并后的量数。西游档对照是合 main 前跑的。
 
 ## 给总装：合并情况
@@ -221,4 +224,5 @@
 - b919897c4 两本抽奖书（单独一笔）
 - 4ed9bc51a 漏项扫描删掉重复函数
 - a376b42ce 期四专项断言
-- 之后：发行空壳发行值、通用书生成器、西游档对照台；过期豁免和本交付单；合 main 80f5f4152、ec5045ca8
+- 6aff2531d 撤掉和 T899 重复的行；漏项扫描补 T899 层
+- 其间：发行空壳发行值、通用书生成器、西游档对照台；过期豁免和本交付单；合 main 80f5f4152、ec5045ca8
