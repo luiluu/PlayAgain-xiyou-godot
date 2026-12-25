@@ -79,15 +79,65 @@ static func stats(item: Dictionary) -> Dictionary:
 	var views := XTianqiGear.stat_list([item])
 	var v: Dictionary = views[0] if not views.is_empty() else item
 	raw = _collect(v)
+	var ups := XMagicWeapon.level_up_trait_object(item) if XMagicWeapon.is_magic(item) else {}
+	if not ups.is_empty():  # 升级继承特性：法宝每级叠一份（XMagicWeapon.trait_objects）
+		for t in ups.get("traits", []):
+			if int(t.get("code", 0)) == 22:
+				var uk := "x%d" % int(t.dataId)
+				raw[uk] = float(raw.get(uk, 0.0)) + float(t.value) * int(XMagicWeapon.combat_level(item))
+	var parts := source_parts(v)
 	for k in raw:
 		if absf(float(raw[k]) - (1.0 if _is_rate(k) else 0.0)) > 1e-9:
-			out[k] = capped(v, k, float(raw[k]))
+			out[k] = capped(v, k, float(raw[k])) if not parts.has(k) else _capped_parts(v, k, float(raw[k]), parts[k])
 	return {"cap": out, "raw": raw}
+
+
+## 这件的数里有多少来自宝珠、强化、符文之语：{能力键: {桶: 数}}。总账里它们各有各的额度（XTianqiLedger.passive_buckets），
+## 不能跟装备本体合在一起封顶
+static func source_parts(v: Dictionary) -> Dictionary:
+	var out := {}
+	var put := func(k: String, b: String, x: float) -> void:
+		if absf(x) > 1e-9:
+			out[k] = out.get(k, {})
+			out[k][b] = float(out[k].get(b, 0.0)) + x
+	if not XTianqiLedger.split_caps_on() or not v.has("kind"):
+		return out
+	var orb := XTianqiLedger.orb_amplify(v)
+	for e in orb:
+		put.call("el:%d" % int(e), "orb", float(orb[e]))
+	var enh := XTianqiLedger.upgrade_amplify(v)
+	for e in enh:
+		put.call("el:%d" % int(e), "enhance", float(enh[e]))
+	var tpl := XTianqiLedger._runeword_template(v)
+	if not tpl.is_empty():
+		var amp: Dictionary = tpl.get("yep", {}).get("elementAmplify", {})
+		for e in amp:
+			put.call("el:%d" % int(e), "runeword", float(amp[e]))
+		var sc := XTianqiLedger._scan_passive_obj(tpl)
+		put.call("bonus", "runeword", float(sc.globalHarmRi))
+		put.call("crit", "runeword", float(sc.critHarmRi))
+		for t in sc.skillTypeDvup:
+			put.call("sk:" + str(t), "runeword", float(sc.skillTypeDvup[t]))
+		for w in sc.SkETypeHarmRi:
+			put.call("wt:%d" % int(w), "runeword", float(sc.SkETypeHarmRi[w]))
+		for i in sc.skillPass:
+			put.call("skp:%d" % int(i), "runeword", float(sc.skillPass[i]))
+	return out
+
+
+static func _capped_parts(v: Dictionary, k: String, total: float, parts: Dictionary) -> float:
+	var out := 0.0
+	var rest := total
+	for b in parts:
+		rest -= float(parts[b])
+		var cap := XTianqiLedger.split_cap_line(b, _cap_field(k))
+		out += minf(float(parts[b]), cap) if cap >= 0.0 else float(parts[b])
+	return out + (capped(v, k, rest) if absf(rest) > 1e-9 else 0.0)
 
 
 ## 连乘的项（1＝没有）
 static func _is_rate(k: String) -> bool:
-	return k.length() == 2 and k.begins_with("s") or k.begins_with("rate:")
+	return k.length() == 2 and k.begins_with("s") or k.get_slice(":", 0) in ["rate", "sr", "dr"]
 
 
 ## 一件装备或一个被动技能写了多少能力（没封顶）。passive* 里属性、TP 上限、免疫这几个只有写在技能上才生效
@@ -104,6 +154,8 @@ static func _collect(v: Dictionary) -> Dictionary:
 			23: raw["s%d" % id] = float(raw.get("s%d" % id, 1.0)) * x
 			33: add.call("spd", x)
 			11: raw["rate:%d" % id] = float(raw.get("rate:%d" % id, 1.0)) * x
+			13: raw["sr:%d" % id] = float(raw.get("sr:%d" % id, 1.0)) * x
+			12: raw["dr:%d" % id] = float(raw.get("dr:%d" % id, 1.0)) * x
 			14: raw["imm:%d" % id] = 1.0
 	for code in [34, 61]:
 		for t in XTianqiLedger.nine_kept_traits_of(v, code):
@@ -134,6 +186,8 @@ static func _collect(v: Dictionary) -> Dictionary:
 		add.call("crit", float(m[0]) / 100.0)
 	for m in XActor._scan(str(v.get("note", "")), XActor.CRIT_PUSH_FIXED):
 		add.call("cri:" + str(m[0]), float(m[1]) / 100.0)
+	for m in XActor._scan(str(v.get("note", "")), "(?i)<EnemyRaceBo(\\d+)\\s*:\\s*([+-]?[\\d.]+)%?\\s*>"):  # 同 XDamage._race_factors
+		add.call("race:%d" % int(m[0]), float(m[1]) / 100.0)
 	var meta: Dictionary = v.get("meta", {})
 	for k in meta:
 		var tag := str(k)
@@ -162,6 +216,10 @@ static func _collect(v: Dictionary) -> Dictionary:
 			add.call("tpmax", float(m.get_string(1)))
 		for m in _rx("<passiveSTREG(\\d+)").search_all(str(v.get("note", ""))):
 			raw["imm:%d" % int(m.get_string(1))] = 1.0
+		if v.get("meta", {}).has("passiveIRUP"):  # 掉率只从技能上读（XTianqiDrop.sources_of）；写在装备上的那份没人读
+			var n2 := XActor._num(v.meta.passiveIRUP)
+			var rw := XTianqiDrop.rework_value(int(v.get("id", 0)))
+			raw["drop"] = (n2 if not is_nan(rw) and is_equal_approx(rw, n2) else XTianqiDrop.tier(n2)) / 100.0
 	return raw
 
 
@@ -172,6 +230,18 @@ static func capped(item: Dictionary, key: String, v: float) -> float:
 		return minf(v / float(cfg.ratio), float(cfg.pen_cap))
 	if not XTianqiLedger.split_caps_on():
 		return v
+	if key.begins_with("rate:"):  # 元素承伤：免疫折成抗性，一件最多减到额度为止（XTianqiLedger.actor_element_rate）
+		var imm = XTianqiLedger.split_caps().get("immunity_fold", {})
+		var res := 1.0 - v if v > 0.0 else float(imm.get("resist_pct", 30) if imm is Dictionary else 30) / 100.0
+		return 1.0 - minf(res, XTianqiLedger.split_cap_line("equip", "element_resist_pct", 0.30)) if not item.has("stypeId") else v
+	var field := _cap_field(key)
+	if field == "":
+		return v
+	var cap := XTianqiLedger.split_cap_line(XTianqiLedger.bucket_of(item) if item.has("stypeId") else XTianqiLedger._base_gear_bucket(item), field)
+	return minf(v, cap) if cap >= 0.0 else v
+
+
+static func _cap_field(key: String) -> String:
 	var field := ""
 	if key == "bonus" or key.begins_with("wt:"):
 		field = "bonus_pct"
@@ -183,10 +253,7 @@ static func capped(item: Dictionary, key: String, v: float) -> float:
 		field = "element_pct"
 	elif key.length() == 2 and key.begins_with("p"):
 		field = "param_pct"
-	if field == "":
-		return v
-	var cap := XTianqiLedger.split_cap_line(XTianqiLedger.bucket_of(item) if item.has("stypeId") else XTianqiLedger._base_gear_bucket(item), field)
-	return minf(v, cap) if cap >= 0.0 else v
+	return field
 
 
 # ======================================================================
@@ -198,15 +265,20 @@ static func _element(e: int) -> String:
 
 
 static func _skill(id: int) -> String:
-	return "「%s」" % str(XDB.rec("Skills", id).get("name", ""))
+	var nm := str(XDB.rec("Skills", id).get("name", "")).strip_edges()
+	return "「%s」" % nm if nm != "" else ""   # 没有名字的内部招：不写空书名号
 
 
 ## 卡按来源分段（D535）：基础属性｜固有加成｜整句的特效｜随机词条｜套装，段间细线、不写段名。每一行、每一项都带 group
 const GROUPS := ["基础属性", "固有加成", "特效", "随机词条", "套装"]
 
 
+## 敌人备注 <EnemyRace: N> 的族（跟 CodexRaces 的七族不是一回事）。亡灵、恶魔、龙族照原版装备和技能说明的叫法，其余按这一号下的敌人归
+const RACES := {1: "野兽", 2: "亡灵", 3: "人形", 4: "龙族", 5: "元素", 6: "恶魔", 7: "巨人", 8: "灵魂", 9: "植物", 10: "妖精"}
+
+
 const _ORDER := ["x2", "crit", "x0", "x6", "x1", "x4", "x3", "eln:10", "el:10", "flat", "rate", "s6", "s7", "s8", "s0",
-	"pall", "pfall", "p", "x5", "x7", "x8", "x9", "s", "spd", "tpmax", "use", "hits", "act", "preempt", "bonus", "el", "eln", "wt", "pen", "cri", "sk", "skp", "imm"]
+	"pall", "pfall", "p", "x5", "x7", "x8", "x9", "s", "spd", "tpmax", "use", "hits", "act", "preempt", "bonus", "race", "el", "eln", "wt", "pen", "cri", "sk", "skp", "drop", "imm"]
 
 
 ## 技能增伤的三档：每招只挂一个标签（<SkillTypes>），互不重叠；没挂标签的招都不加，所以三档齐了也不写「所有技能」
@@ -252,7 +324,7 @@ static func stat_row(k: String, v: float) -> Array:
 		"el" when sub != "all" and _element(int(sub)) == "治疗": return ["治疗", _pct(v)]
 		"el": return ["增伤", ("全系" if sub == "all" else _element(int(sub))) + " " + _pct(v)]
 		"sk": return ["技能", "%s %s" % [_SK.get(sub, sub), _pct(v)]]
-		"skp": return ["招式", "%s伤害 %s" % [_skill(int(sub)), _pct(v)]]
+		"skp" when _skill(int(sub)) != "": return ["招式", "%s伤害 %s" % [_skill(int(sub)), _pct(v)]]
 		"wt": return ["持械", "%s伤害 %s" % ["任意武器" if sub == "0" else str(XDB.system().weaponTypes[int(sub)]), _pct(v)]]
 		"cri": return ["暴击率", "%s %s" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, _skill(int(sub)) if sub.is_valid_int() else sub), _pct(v)]]
 		"flat": return ["承伤", "每段%s %s" % ["" if sub == "" else _element(int(sub)) + "伤害", ("−" if v >= 0.0 else "+") + _n(absf(v))]]
@@ -261,6 +333,8 @@ static func stat_row(k: String, v: float) -> Array:
 		"hits": return ["连击", "+%s" % _n(v)]
 		"act": return ["再动", _pct(v)]
 		"preempt": return ["先制", _pct(v)]
+		"drop": return ["掉落", "物品掉落率 " + _pct(v)]
+
 	return ["", ""]
 
 
@@ -315,6 +389,21 @@ static func stat_rows(cap: Dictionary) -> Array:
 		var inm := str(XDB.rec("States", int(str(k).get_slice(":", 1))).get("name", ""))
 		if inm != "" and not imm_names.has(inm):
 			imm_names.append(inm)
+	var folds := {}  # 对某族增伤、减少中状态和能力下降的几率：同值写在一起
+	for k in cap:
+		var fam0 := str(k).get_slice(":", 0)
+		if not fam0 in ["race", "sr", "dr"]:
+			continue
+		c.erase(k)
+		var id0 := int(str(k).get_slice(":", 1))
+		var nm0 := ""
+		match fam0:
+			"race": nm0 = str(RACES.get(id0, ""))
+			"sr": nm0 = "「%s」" % str(XDB.rec("States", id0).get("name", "")).replace("*", "·")
+			"dr": nm0 = PARAM[id0]
+		var g0 := "%s|%s" % [fam0, _n((float(cap[k]) if fam0 == "race" else 1.0 - float(cap[k])) * 100.0)]
+		if nm0 != "" and not (folds.get(g0, []) as Array).has(nm0):
+			folds[g0] = folds.get(g0, []) + [nm0]
 	var sk := {}  # 数相同的几档技能合成一行
 	for t in ["A", "B", "C"]:
 		if cap.has("sk:" + t):
@@ -343,8 +432,10 @@ static func stat_rows(cap: Dictionary) -> Array:
 			var nms := []
 			for id in ids:
 				var nm := _rx("·再释放").sub(_skill(id), "")
-				if not nms.has(nm):
+				if nm != "" and not nms.has(nm):
 					nms.append(nm)
+			if nms.is_empty():
+				continue
 			merged[g] = ["招式", "%s%s %s%%" % ["".join(PackedStringArray(nms)), "伤害" if fam2 == "skp" else "暴击率", ("+" if not g.get_slice("|", 1).begins_with("-") else "") + g.get_slice("|", 1)]]
 		c[fam2 + ":" + g] = 1.0
 	var keys := c.keys()
@@ -364,6 +455,13 @@ static func stat_rows(cap: Dictionary) -> Array:
 	for pv in pbg:
 		var ids2: Array = pbg[pv]
 		out.append({"label": "基础", "text": ("全属性" if ids2.size() == 8 else "、".join(PackedStringArray(ids2.map(func(i): return PARAM[i])))) + (" " if pv.begins_with("-") else " +") + pv.replace("-", "−") + "%", "color": XUiSkin.TEXT, "key": "pb", "group": GROUPS[1]})
+	for g in folds:
+		var names := "、".join(PackedStringArray(folds[g]))
+		var num: String = str(g).get_slice("|", 1)
+		match str(g).get_slice("|", 0):
+			"race": out.append({"label": "增伤", "text": "对%s伤害 +%s%%" % ["所有种族" if folds[g].size() >= 10 else names, num], "color": XUiSkin.TEXT, "key": "race", "group": GROUPS[1]})
+			"sr": out.append({"label": "抵抗", "text": "%s%% 概率抵抗%s" % [num, names], "color": XUiSkin.TEXT, "key": "sr", "group": GROUPS[1]})
+			"dr": out.append({"label": "抵抗", "text": "%s%% 概率抵抗%s降低" % [num, "能力" if folds[g].size() == 8 else names], "color": XUiSkin.TEXT, "key": "dr", "group": GROUPS[1]})
 	if not imm_names.is_empty():
 		out.append({"label": "免疫", "text": "、".join(PackedStringArray(imm_names)), "color": XUiSkin.TEXT, "key": "imm", "group": GROUPS[1]})
 	return out
@@ -518,7 +616,7 @@ static func skill_line(id: int, actor) -> String:
 	var f := XTianqiSkillCategory.real_formula(sk, actor)
 	if not f.is_empty():
 		parts.append(XTianqiSkillCategory._with_hits(str(f.main), XTianqiSkillCategory.real_hits(sk)))
-	var nm := "" if str(sk.get("name", "")) in ["攻击", "普通攻击"] else _skill(id)
+	var nm := "" if str(sk.get("name", "")).strip_edges() in ["", "攻击", "普通攻击"] else _skill(id)
 	return nm + ("　" if nm != "" and not parts.is_empty() else "") + " · ".join(PackedStringArray(parts))
 
 
@@ -537,6 +635,9 @@ static func rule_rows(v: Dictionary) -> Array:
 		match int(t.get("code", 0)):
 			51: wt.append(str(sys.weaponTypes[id]))
 			52: at.append(str(sys.armorTypes[id]))
+			53:
+				if id > 0 and id < sys.equipTypes.size() and str(sys.equipTypes[id]) != "":
+					out.append({"label": "限制", "text": "穿着时不能更换" + str(sys.equipTypes[id]), "color": XUiSkin.TEXT})
 			54:
 				if id > 0 and id < sys.equipTypes.size() and str(sys.equipTypes[id]) != "":
 					seal.append(str(sys.equipTypes[id]))
@@ -553,6 +654,7 @@ static func rule_rows(v: Dictionary) -> Array:
 
 const _PUSH := [
 	["<StartPushState(\\d+):\\s*(\\d+)%?>", "开场", "自身"], ["<StartWTPushState(\\d+):\\s*(\\d+)%?>", "开场", "全队"], ["<StartAEPushState(\\d+):\\s*(\\d+)%?>", "开场", "敌方全体"],
+	["<StartRomActPushState(\\d+):\\s*(\\d+)%?>", "开场", "随机一名队友"], ["<StartRomEmePushState(\\d+):\\s*(\\d+)%?>", "开场", "随机一名敌人"],
 	["<PushState(\\d+):\\s*(\\d+)%?>", "命中", "目标"], ["<PushsubState(\\d+):\\s*(\\d+)%?>", "命中", "自身"], ["<RecPushState(\\d+):\\s*(\\d+)%?>", "治疗", "目标"],
 ]
 
