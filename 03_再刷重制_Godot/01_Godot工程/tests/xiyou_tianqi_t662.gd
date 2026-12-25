@@ -24,6 +24,7 @@ func _ready() -> void:
 	var prev_en := [F.ENABLED, A.ENABLED, M.ENABLED]
 	XTianqiPlaceholders.unlock_override = {181: true, 182: true}
 	F.ENABLED = true
+	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	A.ENABLED = true
 	M.ENABLED = true
 	F.clear_cache()

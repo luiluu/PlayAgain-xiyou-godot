@@ -55,7 +55,8 @@ func _run() -> void:
 ## 西游档：字、颜色、搜索词都原样
 func _west() -> void:
 	XState.current = XState.new_game(2, 1, [8, 9])
-	for t in ["物理防御", "魔防+5%", "双防 −10%", "防御 −20%", "无视物理抗性+1%", "生命 +20%"]:
+	for t in ["物理防御", "魔防+5%", "双防 −10%", "防御 −20%", "无视物理抗性+1%", "生命 +20%",
+			"消耗「灭龙之荒魂」×1，不可恢复。", "恢复 10% 最大生命。"]:
 		_check("west_same " + t, XStatText.show(t) == t and XStatText.label(t) == t and XStatText.source(t) == t and XStatText.old_word(t) == t)
 		_check("west_no_color " + t, XStatText.runs(t).is_empty())
 	_check("west_tint", XStatText.tint("生命", XUiSkin.TEXT) == XUiSkin.TEXT)
@@ -124,7 +125,12 @@ func _color() -> void:
 			["火焰伤害 +10%", {"火焰伤害 +10%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["生命链接", {}],
 			["无视敌人火焰防御+1%", {"火焰抗性+1%": Color(XHelpCard.ELEMENT_COLORS[2])}], ["无视奥数防御+1%", {"奥术抗性+1%": Color(XHelpCard.ELEMENT_COLORS[7])}],
 			["碎空霸体：物伤+350%", {"物伤+350%": c.atk}], ["法伤+20%，魔伤+5%", {"法伤+20%": c.mat, "魔伤+5%": c.mat}], ["火伤、物伤+50%", {"火伤": Color(XHelpCard.ELEMENT_COLORS[2]), "物伤+50%": c.atk}],
-			["怪物伤害+20%，对猎物伤害+5%", {}], ["破军枪法伤害+50%，受心魔伤害 +8%", {}], ["mod特效：最大物防+20%", {"最大物抗+20%": c.def}], ["特效：双防x115%", {"双抗x115%": c.def}], ["HP 380 / 482", {"HP 380 / 482": c.hp}]]:
+			["怪物伤害+20%，对猎物伤害+5%", {}], ["破军枪法伤害+50%，受心魔伤害 +8%", {}], ["mod特效：最大物防+20%", {"最大物抗+20%": c.def}], ["特效：双防x115%", {"双抗x115%": c.def}], ["HP 380 / 482", {"HP 380 / 482": c.hp}],
+			# T921 P2-1：非治疗语境的「恢复」不标绿，真正治疗／回复照旧标绿
+			["消耗「灭龙之荒魂」×1，不可恢复。", {}], ["死亡删档，无法恢复。", {}], ["MP 与 TP 均无法恢复。", {"MP": c.mp, "TP": c.tp}],
+			["魔法、TP 不恢复。", {"TP": c.tp}], ["TP 不能恢复。", {"TP": c.tp}], ["咩咩子已倒下，恢复后再来。", {}], ["点击恢复默认。", {}],
+			["请恢复成长记录后再导入。", {}], ["恢复 10% 最大生命。", {"恢复 10%": c.heal, "最大生命": c.hp}],
+			["药剂恢复率 +15%，恢复量 +20%", {"恢复": c.heal, "恢复量 +20%": c.heal}]]:
 		_check("spans " + p[0], _spans(p[0]) == p[1], _spans(p[0]))
 	for base in [XUiSkin.GOLD, XUiSkin.UP, XUiSkin.DOWN, XUiSkin.TEXT_3, XUiSkin.quality_color(6)]:   # 标题、涨跌、停用、品质名不碰
 		_check("keep_base", XStatText.spans("生命 +20%", base) == [["生命 +20%", base]] and XStatText.tint("生命", base) == base)

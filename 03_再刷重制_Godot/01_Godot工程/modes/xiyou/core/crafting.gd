@@ -27,9 +27,11 @@ static func recipes() -> Array:
 		_recipes = d.recipes if d is Dictionary else []
 	var has_ql := XQilinxing.xiyou_save_on()
 	var has_fb := XXiyouForgeBooks.xiyou_save_on()
-	if not has_ql and not has_fb:
+	var fk := XTianqiFukongParts.extra_recipes(XState.current)  # T919：芙空两块零件（只启封档、芙空在队且没选路）
+	if not has_ql and not has_fb and fk.is_empty():
 		return _recipes
 	var out := _recipes.duplicate()
+	out.append_array(fk)
 	if has_ql:
 		out.append_array(XQilinxing.extra_recipes())
 	if has_fb:
@@ -52,7 +54,7 @@ static func recipe(id: int) -> Dictionary:
 		var fr := XXiyouForgeBooks.extra_recipe(id)
 		if not fr.is_empty():
 			return fr
-	return {}
+	return XTianqiFukongParts.extra_recipe(XState.current, id)
 
 
 static func _data(s: XState) -> Dictionary:

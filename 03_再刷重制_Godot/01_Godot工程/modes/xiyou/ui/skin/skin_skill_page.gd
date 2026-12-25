@@ -223,7 +223,7 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 	var sealed := bool(sm.get("sealed", false))
 	var r := {"text": str(sk.get("name", "")), "icon": int(sk.get("iconIndex", 0)), "color": name_color(sk), "disabled": sealed or not scene.usable(sk)}
 	if r.disabled and XSkinList.T366_V1 and sm.is_empty():   # T366 R12：非秘籍用不了的行，行尾写原因；秘籍操作改放底栏提示，避免 16:9 挤坏技能名
-		r.reason = skill_reason(a, sk)
+		r.reason = "" if XTianqiReid.hide_reason(a, sk) else skill_reason(a, sk)
 	var costs := scene._costs(a, sk)
 	if not costs.is_empty():
 		var c: Dictionary = costs[costs.size() - 1] if costs.size() > 1 else costs[0]

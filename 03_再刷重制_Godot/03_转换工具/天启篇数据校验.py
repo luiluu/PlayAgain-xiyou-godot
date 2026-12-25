@@ -3276,7 +3276,12 @@ def jinran_forge_rules(fg, bm) -> list:
 # T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side}（稿 4.5、D300）
 JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
 # T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
-JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180)}
+JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180),
+                       8002: (PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_reid.gd', 'FABAO_NOTE', 183)}
+# T918：芙空天赫龙核三形态、咩咩子万龙头骨（同一组每级成长）
+_FUKONG_RELIC = PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_fukong_relic.gd'
+JINRAN_CODE_ARMORS.update({8121: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8122: (_FUKONG_RELIC, 'FABAO_NOTE', 181),
+                           8123: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8124: (_FUKONG_RELIC, 'FABAO_NOTE', 182)})
 PER_LEVEL_KEY = re.compile(r'^(mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+(\.\d+)? per Level$')
 
 
@@ -6745,7 +6750,8 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
     w_lv = {1: (1, 29), 2: (30, 49), 3: (50, 69), 4: (70, 80), 5: (81, 999)}
     a_lv = {1: (1, 29), 2: (30, 49), 3: (50, 69), 4: (70, 79), 5: (80, 999)}
     # 原版元素增幅低于 5% 的两件防具白名单（不私涨原值：armor:327 原 3%，armor:501 原 4% 避 4 降 3%）
-    low_orig_whitelist = {('armor', '327'), ('armor', '501')}
+    # weapon:1146 的物理是 T936 补的，量过只给 +2%（协调 12-25 定，补多了超同位中位 1.15 倍；T890 重量时再校）
+    low_orig_whitelist = {('armor', '327'), ('armor', '501'), ('weapon', '1146')}
     rw_gear = set((rework or {}).get('gear', {}).keys())
     efabao = {int(r['id']) for r in (gear_table or {}).get('element_fabaos', {}).get('items', []) if isinstance(r, dict) and 'id' in r}
 

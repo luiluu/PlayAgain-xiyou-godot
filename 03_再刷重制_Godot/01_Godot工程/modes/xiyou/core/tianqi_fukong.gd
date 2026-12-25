@@ -332,7 +332,7 @@ static func form_of(a) -> String:
 
 ## 芙空 35 级觉醒路线（T648，T647 核 P3④）：存在天启篇存档 flags.tianqi.fukong.route（"base"｜"red"｜"alien"），
 ## 不再挂对象 meta（meta 不进存档，读档后路线会丢）。老档缺这个分区或缺键一律当 "base"；西游档读不到天启篇区，恒 "base"。
-## 觉醒入口未接（Kyo 12-01：进阶条件还没设计）：不做到 35 级自动觉醒、不做读档补觉醒，只留 set_fukong_route 接口。
+## 不到 35 级自动觉醒、不做读档补觉醒；入口是铁匠升阶（T920，XTianqiFukongForge），选定后不可更换。
 const SAVE_SECTION := "fukong"
 const ROUTES := ["base", "red", "alien"]
 
@@ -352,23 +352,37 @@ static func route_of(s = null) -> String:
 	return r if ROUTES.has(r) else "base"
 
 
-## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）
-static func set_fukong_route(a, route: String) -> void:
+## 只给测试用：允许反复切路线。发行构建里不看这个值（_route_free）
+static var test_free_route := false
+
+
+static func _route_free() -> bool:
+	return test_free_route and not ReleaseEntry.is_release()
+
+
+## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）。
+## 选定后不可更换（T920）：存档里已是红光或异化时，改成别的一律拒绝，什么都不动，返回 false
+static func set_fukong_route(a, route: String) -> bool:
 	if not own_fukong(a):
-		return
+		return false
 	var norm := route if ROUTES.has(route) else "base"
 	var st = XState.current
+	var now := route_of(st)
+	if now != "base" and norm != now and not _route_free():
+		return false
 	if st != null:
 		var d: Dictionary = XTianqiSave.section(st, SAVE_SECTION)
 		d["route"] = norm
 	sync_skills(a)
+	return true
 
 
 ## 设置咩咩子 50 级棘王进阶状态并同步技能表
 static func set_miemiezi_king(a, is_king: bool) -> void:
 	if not own_miemiezi(a):
 		return
-	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口（进阶条件）未接
+	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口在 XTianqiMiemieziSoul.advance（T921）
+	XTianqiFukongRelic.sync_skull(XState.current)  # T918 万龙头骨换图标和卡面
 	sync_skills(a)
 
 
@@ -401,6 +415,8 @@ static func sync_skills(a) -> void:
 		var sid := int(row.skillId)
 		if int(row.level) <= lv and not a.skill_ids.has(sid):
 			a.learn_skill(sid)
+	if own_miemiezi(a):
+		XTianqiFukongRelic.sync_skull(XState.current)  # 等级掉到 50 以下、再升回来，头骨图标和卡面跟着实战形态走
 
 
 ## 当前形态的主动技能 ID 列表（含替代普攻的主动 1）
@@ -465,6 +481,18 @@ static func touches_actor(id: int) -> bool:
 const WALK_DIR := "res://content/tianqi/fukong_miemiezi_walk/"
 const WALK_NAMES := {ACTOR_FUKONG: "$TianqiFukong_Walk", ACTOR_MIEMIEZI: "$TianqiMiemiezi_Walk"}
 
+## T934（D531 定稿）：两人的专属头像（144×144 单格透明 RGBA PNG；芙空_A、咩咩子_B）
+## 回退／缺图兜底：FACE_ART = false 或文件缺失时 face_path 返回 ""，界面显示空圆／空框，不退回里德的脸
+static var FACE_ART := true
+const FACE_DIR := "res://content/tianqi/fukong_miemiezi_face/"
+const FACE_NAMES := {ACTOR_FUKONG: "TianqiFukong_Face", ACTOR_MIEMIEZI: "TianqiMiemiezi_Face"}
+
+## T684／T914／T934：两人的专属战斗侧视图（1152×768，9×6 格，每格 128×128）
+## 回退／缺图兜底：BATTLER_ART = false 或文件缺失时 battler_path 返回 ""，不退回里德占位图
+static var BATTLER_ART := true
+const BATTLER_DIR := "res://content/tianqi/fukong_miemiezi_sv/"
+const BATTLER_NAMES := {ACTOR_FUKONG: "TianqiFukong_SV", ACTOR_MIEMIEZI: "TianqiMiemiezi_SV"}
+
 
 ## XDB.img_path("characters", name) 问这里；不是这两张图返回 ""。不看当前档位：存档列表、更衣记录在别处也要认得名字
 static func walk_path(name: String) -> String:
@@ -474,9 +502,36 @@ static func walk_path(name: String) -> String:
 	return p if ResourceLoader.exists(p) else ""
 
 
+## XDB.img_path("faces", name) 问这里；不是这两张图、关开关或缺失时返回 ""（不退回里德的脸）
+static func face_path(name: String) -> String:
+	if not FACE_ART or not FACE_NAMES.values().has(name):
+		return ""
+	var p := FACE_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## XDB.img_path("sv_actors", name) 问这里；不是这两张图、关开关或缺失时返回 ""（不退回里德占位图）
+static func battler_path(name: String) -> String:
+	if not BATTLER_ART or not BATTLER_NAMES.values().has(name):
+		return ""
+	var p := BATTLER_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## 按指定档位取角色记录（开局页、冷启动读档页看天启档时不依赖 XState.current；西游档原样返回）
+static func actor_rec_for(id: int, is_tianqi: bool, base: Dictionary) -> Dictionary:
+	if not ENABLED or not is_tianqi or not ACTORS.has(id):
+		return base
+	return _build_actor_rec(id, base)
+
+
 static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	if not touches_actor(id):
 		return base
+	return _build_actor_rec(id, base)
+
+
+static func _build_actor_rec(id: int, base: Dictionary) -> Dictionary:
 	var cached = _actor_cache.get(id)
 	if cached is Array and is_same(cached[0], base):
 		return cached[1]
@@ -487,6 +542,9 @@ static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	r.maxLevel = 99
 	r.characterName = WALK_NAMES[id]
 	r.characterIndex = 0
+	r.faceName = FACE_NAMES[id]
+	r.faceIndex = 0
+	r.battlerName = BATTLER_NAMES[id]
 	var nm := XTianqiPlaceholders.name_of(id)
 	if id == ACTOR_FUKONG:
 		r.name = nm if nm != "" else "芙空"
@@ -921,6 +979,7 @@ static func _clear_unit(logic, a) -> void:
 
 static func start_battle(logic) -> void:
 	_temp.clear()
+	_opened.clear()
 	_queued_extra = null
 	_pending_counters.clear()
 	_in_counter = false
@@ -936,7 +995,35 @@ static func start_battle(logic) -> void:
 	for a in logic.actors:
 		if own_fukong(a):
 			_clear_unit(logic, a)
+			temp(a).qi = mini(QI_MAX, XTianqiFukongRelic.start_qi(a))  # T918 天赫龙核；状态栏在 start_states 补挂
 	XTianqiMiemiezi.start_battle(logic)  # T650 咩咩子转发
+	for a in logic.actors:
+		if own(a):
+			_opened[int(a.actor_id)] = true
+
+
+## 本场拿过开战层数的人（角色号）：换下再换上、倒下复活都不再给
+static var _opened := {}
+
+
+## 助力位换上场（battle_logic._tianqi_enter，T918 复核 P2-2）：开战时没在场上的，第一次上场补一份开战层数
+static func entered(logic, a) -> void:
+	if logic == null or not _on(logic.state) or not own(a) or _opened.has(int(a.actor_id)):
+		return
+	_opened[int(a.actor_id)] = true
+	if own_fukong(a):
+		set_qi(logic, a, mini(QI_MAX, XTianqiFukongRelic.start_qi(a)))
+	else:
+		XTianqiMiemiezi.give_start(logic, a)
+
+
+## 开战移除 removeAtBattleEnd 状态之后（battle_logic.setup）：补挂开战龙气的状态栏（T918 天赫龙核）
+static func start_states(logic) -> void:
+	if logic == null or not _on(logic.state):
+		return
+	for a in logic.actors:
+		if own_fukong(a) and qi(a) > 0:
+			_sync_qi_states(logic, a)
 
 
 static func end_battle(logic) -> void:

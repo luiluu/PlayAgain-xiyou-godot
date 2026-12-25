@@ -2653,7 +2653,7 @@ class PlaceholdersK116(unittest.TestCase):
             (lambda n, no, b, s: s['placeholders']['181'].__setitem__('survive', 'SS'), 'R2 SS 与 SSS 合计至多 1 个'),
             (lambda n, no, b, s: s['placeholders']['183'].__setitem__('class', 'knight'), 'six_dim.placeholders.183 class 要是'),
             (lambda n, no, b, s: s['placeholders']['184'].__setitem__('dims', '错'), '待定行只能写 dims="待定"'),
-            (lambda n, no, b, s: s['placeholders']['183'].__setitem__('output', 'S'), '待定行只能写 dims="待定"'),
+            (lambda n, no, b, s: s['placeholders']['185'].__setitem__('output', 'S'), '待定行只能写 dims="待定"'),
         ]
         for mut, word in cases:
             a = copy.deepcopy(self.args)

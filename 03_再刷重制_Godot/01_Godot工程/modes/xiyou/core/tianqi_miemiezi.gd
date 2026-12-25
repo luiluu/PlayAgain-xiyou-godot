@@ -7,7 +7,7 @@ extends RefCounted
 ## - 骨架（角色、职业、技能号 11531～11550、习得表、卡面、受控自动咆哮三步）在 XTianqiFukong（K1）；本文件只放咩咩子的战斗逻辑，
 ##   XTianqiFukong 的分发处各加一行转发到这里（和 K2 红光路、K3 异化路的约定，减少合并冲突）。
 ## - 号段：状态 11520～11529、11600～11629（协调 12-01 定）；内部隐藏技能 11560～11569。
-## - 棘王入口未接：形态由存档字段 flags.tianqi.miemiezi.king 决定（set_king），等以后的进阶条件／界面另单接（Kyo 12-01「进阶条件和需求我们还没做」）。
+## - 棘王形态由存档字段 flags.tianqi.miemiezi.king 决定（set_king），入口是奉神老妪「进阶」页（T921，XTianqiMiemieziSoul）。
 ## - T662 数值与 MP 消耗已按 T628 档上限与 D209 第 12 名收口定值（见 NUMBERS_T662）。
 ## - 开关：ENABLED＝false 时咩咩子只剩 K1 骨架（棘刺、裂伤等全部不结算）。
 
@@ -195,7 +195,7 @@ static func is_king_saved(s = null) -> bool:
 	return d is Dictionary and bool(d.get(SAVE_KEY, false))
 
 
-## 只写存档字段；入口（进阶条件、界面）未接，等另单
+## 只写存档字段；条件和扣东西在 XTianqiMiemieziSoul.advance
 static func set_king(is_king: bool, s = null) -> void:
 	var st = s if s != null else XState.current
 	if st == null or not XTianqiSave.live(st):
@@ -208,8 +208,25 @@ static func set_king(is_king: bool, s = null) -> void:
 			d.erase(SAVE_KEY)
 
 
+## 棘王的等级门槛：进阶条件、实战形态、万龙头骨的图标和卡面都用这一个判断
+const KING_LEVEL := 50
+
+
+static func king_level_ok(a) -> bool:
+	return int(a.level) >= KING_LEVEL
+
+
+## 现在是不是棘王（已进阶且够级）；只看已建好的角色，不会顺手新建
+static func is_king_now(s = null) -> bool:
+	var st = s if s != null else XState.current
+	if st == null or not is_king_saved(st):
+		return false
+	var a = st.actors.get(XTianqiFukong.ACTOR_MIEMIEZI)
+	return a != null and king_level_ok(a)
+
+
 static func form_of(a) -> String:
-	if int(a.level) >= 50 and is_king_saved():
+	if king_level_ok(a) and is_king_saved():
 		return "miemiezi_king"
 	return "miemiezi_base"
 
@@ -602,12 +619,18 @@ static func start_battle(logic) -> void:
 	_logic_ref = weakref(logic)
 	for a in logic.actors:
 		if own(a):
-			var d := temp(a)
-			if is_king(a):
-				d.diamond = SPIKE_MAX  # 不灭金刚棘：开战满 5 层
-			elif knows(a, MM_DRAGON_PRESSURE):
-				d.spikes = PRESSURE_START  # 噬龙威压：开战自带 2 层
-			_sync_spike_states(logic, a)
+			give_start(logic, a)
+
+
+## 开战层数：不灭金刚棘 5 层，或噬龙威压 2 层＋万龙头骨 2 层。每人每场一次由 XTianqiFukong._opened 管（开战上场的、助力位第一次换上场的）
+static func give_start(logic, a) -> void:
+	var d := temp(a)
+	if is_king(a):
+		d.diamond = SPIKE_MAX  # 不灭金刚棘：开战满 5 层
+	elif knows(a, MM_DRAGON_PRESSURE):
+		d.spikes = PRESSURE_START  # 噬龙威压：开战自带 2 层
+	d.spikes = mini(SPIKE_MAX, int(d.spikes) + XTianqiFukongRelic.start_spikes(a))  # T918 万龙头骨
+	_sync_spike_states(logic, a)
 
 
 ## 开战移除 removeAtBattleEnd 状态之后（battle_logic.setup）：补挂棘刺／金刚棘状态栏
@@ -935,8 +958,10 @@ static func _finish_cast(logic, u, id: int) -> Array:
 					logic._state_add(e, ST_COWER)
 			MM_KING_SLASH:
 				set_diamond(logic, u, diamond(u) - SLASH_STRIP)  # 先算完伤害暴击再扣；放出去就扣
+				logs.append_array(XTianqiFukongRelic.after_strip(logic, u))  # T918 万龙头骨
 			MM_KING_NEEDLES:
 				set_diamond(logic, u, diamond(u) - NEEDLES_STRIP)
+				logs.append_array(XTianqiFukongRelic.after_strip(logic, u))  # T918 万龙头骨
 				if main_hit and main.is_alive() and float(main.hp) <= float(main.mhp) * 0.5:
 					XTianqiFukong.queue_extra(logic, u, "miemiezi.needles")
 	logs.append_array(flush(logic))

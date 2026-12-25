@@ -692,6 +692,16 @@
    "n": 1,
    "why": "按生命的百分比扣，不过抗性"
   },
+  "core/tianqi_reid.gd::_heal": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "饿鬼道吸血、天道全队回复，只加不减"
+  },
+  "core/tianqi_reid.gd::flush": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "转世站起设成 30% 最大生命"
+  },
   "core/tianqi_rewards.gd::after_action": {
    "kind": "正式结算",
    "n": 2,
