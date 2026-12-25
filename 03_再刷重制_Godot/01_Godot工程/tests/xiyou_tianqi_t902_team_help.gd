@@ -23,6 +23,12 @@ func _run() -> void:
 	_events()
 	_items()
 	XTianqiBrand.FILTER_TEAM = true
+	_revives()
+	_auto_picks()
+	_yunshang()
+	_scripts()
+	_spirits()
+	XTianqiBrand.FILTER_TEAM = true
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -182,3 +188,176 @@ func _items() -> void:
 	o.lg.remove_meta(XTianqiBrand.META)  # 西游档的战斗没有这份记录
 	o.lg.act(o.a, XDB.rec("Skills", 1094), o.e)
 	_check("no_brand_fight", o.b.is_state_affected(110) and o.lg.targets_for(o.a, item).has(o.b))
+
+
+## 指定四人场：b 过线，c、d 没有
+func _four(id: int, learn: Array, mates: Array) -> Dictionary:
+	seed(20261224)
+	var lg := _logic([id] + mates, {id: learn})
+	var o := {"lg": lg, "a": lg.state.actor(id), "b": lg.state.actor(mates[0]), "c": lg.state.actor(mates[1]), "e": lg.enemies[0]}
+	if mates.size() > 2:
+		o.d = lg.state.actor(mates[2])
+		_brand(o.d, 0)
+	_brand(o.a, 0)
+	_brand(o.b, OVER)
+	_brand(o.c, 0)
+	return o
+
+
+func _kill(lg: XBattleLogic, b: XActor) -> void:
+	b.hp = 0.0
+	lg._die(b)
+
+
+## P1-1：复活不拦；全体复活带的回血，救起来的人照给，没倒下的过线者不给
+func _revives() -> void:
+	var sk := XDB.rec("Skills", 7303)
+	var o := _four(85, [7303], [28, 48, 31])
+	_kill(o.lg, o.b)
+	_kill(o.lg, o.c)
+	o.lg.act(o.a, sk, o.a)
+	_check("revive_7303_over", o.b.is_alive() and o.b.hp > o.b.mhp * 0.2 and o.c.is_alive(), [o.b.hp / o.b.mhp, o.c.hp / o.c.mhp])
+	o = _four(85, [7303], [28, 48, 31])
+	_kill(o.lg, o.c)
+	o.b.hp = floorf(o.b.mhp * 0.4)
+	o.d.hp = floorf(o.d.mhp * 0.4)
+	var was: float = o.b.hp
+	o.lg.act(o.a, sk, o.a)
+	_check("revive_7303_standing", o.b.hp == was and o.c.is_alive() and o.d.hp > floorf(o.d.mhp * 0.4), [was, o.b.hp, o.c.hp, o.d.hp])
+	_check("revive_state", not XTianqiBrand.helps_state(1, false) and XTianqiBrand.helps_state(4, false) and not XTianqiBrand.helps_state(4, true))
+	# 公共事件：全队解「无法战斗」、全队完全恢复
+	for c in [[313, [0, 0, 1, 1]], [314, [0, 0]]]:
+		o = _four(37, [], [28, 48, 31])
+		_kill(o.lg, o.b)
+		o.d.hp = 100.0
+		_ce_run(o, c[0], c[1])
+		_check("revive_ce_%d" % c[0], o.b.is_alive(), [o.b.hp, o.b.state_ids])
+	# P2-1：完全恢复点名单体
+	for who in [[28, "b", "c"], [48, "c", "b"]]:
+		o = _four(37, [], [28, 48, 31])
+		for k in ["b", "c", "d"]:
+			o[k].hp = 100.0
+		_ce_run(o, 314, [0, who[0]])
+		_check("recover_one_%d" % who[0], o[who[1]].hp == o[who[1]].mhp and o[who[2]].hp == 100.0 and o.d.hp == 100.0, [o.b.hp, o.c.hp, o.d.hp])
+
+
+func _ce_run(o: Dictionary, code: int, p: Array) -> void:
+	var r := XBattleEventRunner.new(o.lg, [{"code": code, "indent": 0, "parameters": p}, {"code": 0, "indent": 0, "parameters": []}])
+	r.giver = o.a
+	for i in 8:
+		if str(r.advance().get("kind", "done")) == "done":
+			break
+
+
+## 代码自动挑人：过线的跳过、往下挑
+func _auto_picks() -> void:
+	# P1-2 回春术：过线的人伤得最重也不挑，点名他也没用；治疗和 117 都不给
+	var o := _four(44, [1172], [28, 48, 31])
+	for k in ["a", "b", "c", "d"]:
+		o[k].hp = floorf(o[k].mhp * (0.2 if k == "b" else 0.6))
+	var was := {"b": o.b.hp, "c": o.c.hp, "d": o.d.hp}
+	var sk := XDB.rec("Skills", 1172)
+	_check("wounded_filter_ai", not XTianqiBrand.filter_group(o.lg, o.a, sk, o.lg.actors).has(o.b))
+	o.lg.act(o.a, sk, o.b)
+	_check("wounded_over", o.b.hp == was.b and not o.b.is_state_affected(117), [was, o.b.hp, o.b.state_ids])
+	_check("wounded_next", o.c.hp > was.c and o.d.hp > was.d and o.c.is_state_affected(117) and o.d.is_state_affected(117), [was, o.c.hp, o.d.hp])
+	_check("wounded_self", o.lg.targets_for(o.b, sk).has(o.b))
+	XTianqiBrand.FILTER_TEAM = false
+	_check("wounded_off", o.lg.targets_for(o.a, sk).has(o.b))
+	XTianqiBrand.FILTER_TEAM = true
+	# 点的人倒下了，改挑血最少的：跳过过线的；点名他照收
+	var one := {"id": 0, "scope": 7, "note": "", "damage": {"type": 3}, "effects": []}
+	_check("fallback_skip", not o.lg.targets_for(o.a, one).has(o.b) and o.lg.targets_for(o.a, one).size() == 1 and o.lg.targets_for(o.a, one, o.b) == [o.b])
+	# 异化逆祷：随机挑队友
+	var pray := {"id": 0, "scope": 8, "note": "", "_alienMode": "prayer", "_alienOriginalScope": 6, "damage": {"type": 3}, "effects": []}
+	var hit := []
+	for i in 20:
+		hit.append_array(o.lg.targets_for(o.a, pray))
+	_check("prayer_skip", hit.size() == 80 and not hit.has(o.b) and hit.has(o.c), hit.size())
+	# P2-4 七星续命：给血最少的队友，过线的跳过往下挑；都过线就不挂
+	o = _four(71, [2516, 2547], [28, 48, 31])
+	o.b.hp = 10.0
+	o.c.hp = floorf(o.c.mhp * 0.5)
+	o.lg.act(o.a, XDB.rec("Skills", 2516), o.a)
+	_check("star_next", o.a.is_state_affected(252) and not o.b.is_state_affected(252) and o.c.is_state_affected(252) and not o.d.is_state_affected(252), [o.b.state_ids, o.c.state_ids])
+	o = _four(71, [2516, 2547], [28, 48, 31])
+	_brand(o.c, OVER)
+	_brand(o.d, OVER)
+	o.lg.act(o.a, XDB.rec("Skills", 2516), o.a)
+	_check("star_none", o.a.is_state_affected(252) and [o.b, o.c, o.d].all(func(x): return not x.is_state_affected(252)))
+	# 追加释放的全体治疗（生命之水 1118 点名一个人，学了生命之泉再给全体放 1123）
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		o = _four(40, [1118, 1119], [28, 48, 31])
+		for k in ["b", "c", "d"]:
+			o[k].hp = floorf(o[k].mhp * 0.3)
+		var b0: float = o.b.hp
+		var d0: float = o.d.hp
+		o.lg.act(o.a, XDB.rec("Skills", 1118), o.c)
+		_check("follow_all_%s" % on, (o.b.hp == b0) == on and o.d.hp > d0, [b0, o.b.hp, d0, o.d.hp])
+
+
+## P1-3 云裳：御风不给过线的；逆命换锦不替他转走减益，夺来的增益也不给他
+func _yunshang() -> void:
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		var o := _four(XYunshang.ACTOR, [XYunshang.WIND], [28, 48, 31])
+		o.lg.start_turn()
+		o.lg.act(o.a, XDB.rec("Skills", XYunshang.WIND), o.a)
+		_check("wind_%s" % on, XYunshang.wind_until.has(o.b) != on and XYunshang.wind_until.has(o.a) and XYunshang.wind_until.has(o.c), XYunshang.wind_until.size())
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		var o := _four(XYunshang.ACTOR, [], [28, 48, 31])
+		var s: XState = o.lg.state
+		s.gain_gear("armor", XYunshang.ROBE_FIRST + 4, 1)
+		XEquipment.change(s, o.a, o.a.equip_slots().find(int(XDB.rec("Armors", XYunshang.ROBE_FIRST + 4).etypeId)), s.gear[s.gear.size() - 1])
+		XYunshang.wake(o.lg, o.a)
+		XYunshang.data(o.a).exchange_charge = true
+		for k in ["b", "c"]:
+			o.lg._state_add(o[k], 5)
+		o.lg._state_add(o.e, 55)
+		var ready: bool = XYunshang.awake(o.a) and o.b.is_state_affected(5) and o.c.is_state_affected(5) and o.e.is_state_affected(55)
+		XYunshang._exchange(o.lg, o.a, o.e)
+		_check("exchange_ready_%s" % on, ready, [XYunshang.awake(o.a), o.b.state_ids, o.e.state_ids])
+		_check("exchange_%s" % on, o.b.is_state_affected(5) == on and o.b.is_state_affected(55) != on and not o.c.is_state_affected(5) and o.c.is_state_affected(55), [o.b.state_ids, o.c.state_ids])
+
+
+## P2-4 刘备 PUA 带的公共事件 43；P3-1、P3-2
+func _scripts() -> void:
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		var o := _four(13, [73], [14, 15])
+		XBattleCommonEvent.reserve(o.lg, 43, o.a)
+		o.lg.run_events(o.a)
+		_check("pua_%s" % on, o.a.is_state_affected(708) and o.b.is_state_affected(708) != on and o.c.is_state_affected(708), [o.a.state_ids, o.b.state_ids, o.c.state_ids])
+	XTianqiBrand.FILTER_TEAM = true
+	var o := _four(13, [73], [14, 15])
+	_brand(o.c, OVER)
+	XBattleCommonEvent.reserve(o.lg, 43, o.a)
+	o.lg.run_events(o.a)
+	_check("pua_both", o.a.is_state_affected(708) and not o.b.is_state_affected(708) and not o.c.is_state_affected(708))
+	var r := XBattleEventRunner.new(o.lg, [])
+	r.giver = o.a
+	_check("script_one", r._actor_states_script("var a = $gameActors.actor(14); a.addState(110);") and o.b.is_state_affected(110), o.b.state_ids)
+	o.lg._runner = r
+	XBattleCommonEvent.run_or_reserve(o.lg, 328, o.a)
+	var mine = r._child.giver
+	XBattleCommonEvent.run_or_reserve(o.lg, 328)
+	_check("child_giver", is_same(mine, o.a) and r._child.giver == null, r._child.giver)
+	o.lg._runner = null
+	var seq := XActionSequence.create(o.lg, o.a, XDB.rec("Skills", 1094), [o.e])
+	_check("spec_strip", seq.make_team(" actors ", o.lg.actors).size() == 1 and seq.make_team(" target ", o.lg.actors).size() == 3)
+
+
+## 附身的璇、屠苏放给几个人的护盾、治疗：过线的不收；璇只给宿主的照收
+func _spirits() -> void:
+	var o := _four(37, [], [28, 48, 31])
+	var s: XState = o.lg.state
+	var x := s.actor(177)
+	x.change_level(99)
+	for on in [false, true]:
+		XTianqiBrand.FILTER_TEAM = on
+		XXuanBattle.data = {"liexingUntil": XBinding.current_round() + 3, "shadows": [28, 48]}
+		var list := XXuanBattle.extend_targets(x, XDB.rec("Skills", XTusuXuan.skill_id(177, "huiguang")), [o.d])
+		_check("xuan_shadow_%s" % on, list.has(o.b) != on and list.has(o.c) and list.has(o.d), list.size())
+	XXuanBattle.data = {}

@@ -1107,7 +1107,7 @@ func targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null, confus
 	# 异化 makeTargets 包装：逆祷原 scope 3～6 改随机友方 n 个，恶愿去掉自己
 	var n := XAlienBattle.prayer_random_count(skill)
 	if n > 0:
-		var friends := actors if a.is_actor() else enemies
+		var friends := XTianqiBrand.filter_team(self, a, actors) if a.is_actor() else enemies  # T902：随机挑队友，烙印不合群的跳过
 		var out := []
 		for i in range(n):
 			if not alive(friends).is_empty():
@@ -1145,7 +1145,7 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 	var friends := actors if a.is_actor() else enemies
 	var custom := target_eval(skill)
 	if not custom.is_empty():
-		return _eval_targets(custom, foes, friends)
+		return _eval_targets(custom, foes, XTianqiBrand.filter_team(self, a, friends) if custom.has("wounded") else friends)  # T902：自动挑伤员，烙印不合群的跳过
 	var scope := int(skill.get("scope", 1))
 	match scope:
 		1:
@@ -1163,7 +1163,7 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 		7:
 			if chosen and chosen.is_alive() and friends.has(chosen):
 				return [chosen]
-			var low := alive(friends)
+			var low := alive(XTianqiBrand.filter_team(self, a, friends))  # T902：没点名（或点的人倒下了）由代码挑，烙印不合群的跳过
 			low.sort_custom(func(x, y): return x.hp_rate() < y.hp_rate())
 			return low.slice(0, 1)
 		8:

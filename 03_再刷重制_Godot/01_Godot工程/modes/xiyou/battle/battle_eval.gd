@@ -307,9 +307,24 @@ static func hit_share(best_hit: float, foes: Array) -> float:
 	return best_hit / maxf(1.0, hp)
 
 
-## T902：这一招附带减益的分乘几。单独的减益招、控制、大招自己、估伤接近本回合最强一击（best）的不打折
+## 最强一击连敌人总血的零头都不到：伤害不归他管
+func weak_hitter(best_hit: float) -> bool:
+	return hit_share(best_hit, foes) < TQ_WEAK_HIT
+
+
+## 辅助（base_line.json 的职责）：减益是他的本职。坦克不算——椎名立希就是坦克，照样要会放大招
+func support_role() -> bool:
+	return user is XActor and str(XTianqiBase.line_data().get("actors", {}).get(str(int(user.actor_id)), {}).get("role", "")) == "辅助"
+
+
+## T902：控制不只看行动限制，封技能类型（42）、封单个技能（44）的状态也是
+static func control_state(st: Dictionary) -> bool:
+	return int(st.get("restriction", 0)) > 0 or st.get("traits", []).any(func(x): return int(x.code) in [42, 44])
+
+
+## T902：这一招附带减益的分乘几。damage、best 都是打到全体敌人身上的总伤。单独的减益招、控制、大招自己、估伤接近本回合最强一击的不打折，辅助不打折
 func debuff_ready_rate(rec: Dictionary, tp: float, damage: float, best: float) -> float:
-	return TQ_DEBUFF_READY if damage < best * TQ_DEBUFF_WEAK and tp < TQ_BIG_TP and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() else 1.0
+	return TQ_DEBUFF_READY if damage < best * TQ_DEBUFF_WEAK and tp < TQ_BIG_TP and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() and not support_role() else 1.0
 
 
 ## 增益分封顶、放大、有大招能放时打折以后，和原来合计差多少（加回总分用；buffs＝这招各目标增益分合计）
@@ -388,6 +403,8 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 				probability *= XTianqiElementEffects.old_state_through(logic, user, t, rec, id)  # 启封（T891）：写明几率的旧状态看该系抗性，估值跟实战同一口径
 			var control := int(st.get("restriction", 0)) > 0
 			var value := (11000.0 if control else debuff_value) if opp else state_value
+			if opp and not control and debuff_rate != 1.0 and control_state(st):
+				value /= debuff_rate  # T902：封技、封魔不跟着打折
 			score += value * probability * (1.0 if long_fight else 0.18)
 			if tune:
 				buff_points += value * probability * (1.0 if long_fight else 0.18)

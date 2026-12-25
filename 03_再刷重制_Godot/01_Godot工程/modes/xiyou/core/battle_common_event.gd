@@ -67,8 +67,7 @@ static func run_or_reserve(logic, id: int, giver = null) -> void:
 	var ce := XDB.rec("CommonEvents", id)
 	if not ce.is_empty():
 		logic._runner.setup_child(command_list(id, ce), id)
-		if giver != null:
-			logic._runner._child.giver = giver
+		logic._runner._child.giver = giver  # 没有放招的人就清掉，不沿用外层事件的
 
 
 ## 公共事件实际要跑的指令表（天启篇收口见 TIANQI_SKIP_SHELL_LEARN；只返回副本，不改数据库）

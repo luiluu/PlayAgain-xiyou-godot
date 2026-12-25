@@ -468,36 +468,43 @@ static func heal(b, amount: float) -> float:
 
 
 ## 不合群：我方别人放的全体友方（scope 8）技能、物品落不到过 55% 的人身上；自己放的照吃，点名给他的（scope 7）照吃。
+## 倒下的人不拦（全体复活把他救起来，回的血照给；能不能救归「一条命」）。1172 回春术写着 scope 7，其实是代码自动挑三个伤员，按全体算。
 ## 断片（T073-d1）：这两回合队友点名给他的（scope 7）落不到他身上
 static func filter_group(logic, a, skill: Dictionary, list: Array) -> Array:
 	if fight(logic).is_empty() or not a is XActor:
 		return list
 	match int(skill.get("scope", 0)):
 		8:
-			return _no_group(logic, a, list)
+			return _no_group(logic, a, list, true)
 		7:
+			if XBattleLogic.target_eval(skill).has("wounded"):
+				list = filter_team(logic, a, list)
 			return list.filter(func(b): return b == a or not blacked_out(logic, b))
 	return list
 
 
 ## T902 不合群的另一半：不走 scope 8、由动作脚本或公共事件「点名全队」给的好处，也落不到过 55% 的人身上。
-## 动作脚本（XActionSequence.make_team）、公共事件（XBattleEventRunner._team_give）都从这里过，别在单个招上打补丁。
+## 治疗、增益、护盾、净化一个口径：一次给两人以上，或代码自动挑人给，都算。动作脚本（XActionSequence.make_team）、公共事件（XBattleEventRunner._team_give）、
+## 追加释放的全体招、自动挑人（回春术、七星续命、点名的人倒下后改给别人）都从这里过。自动挑人的先过滤再挑，过线的跳过、往下挑。
 ## giver 是放招、用道具的人；没有放招的人（开场事件、敌群事件）、敌人放的都不管。好处才拦，减益、扣血照旧（调用方用 helps_state 等判）
 static var FILTER_TEAM := true
 
 
-static func filter_team(logic, giver, list: Array) -> Array:
+## fallen：倒下的人留着（这次给的是能把人救起来的好处）
+static func filter_team(logic, giver, list: Array, fallen := false) -> Array:
 	if not FILTER_TEAM or logic == null or not giver is XActor or fight(logic).is_empty():
 		return list
-	return _no_group(logic, giver, list)
+	return _no_group(logic, giver, list, fallen)
 
 
-static func _no_group(logic, giver, list: Array) -> Array:
-	return list.filter(func(b): return b == giver or not b is XActor or not has_cost(b, "no_group", logic.state))
+static func _no_group(logic, giver, list: Array, fallen := false) -> Array:
+	return list.filter(func(b): return b == giver or not b is XActor or (fallen and b.is_dead()) or not has_cost(b, "no_group", logic.state))
 
 
-## 加（add）或解这个状态对受的人是不是好处：加增益、解减益算
+## 加（add）或解这个状态对受的人是不是好处：加增益、解减益算。解「无法战斗」是复活，不算（归「一条命」管）
 static func helps_state(id: int, add: bool) -> bool:
+	if id == XBattleLogic.DEATH_STATE and not add:
+		return false
 	return (XBossStatus.panel_kind(XTianqiSkills.rec_state(id, XDB.rec("States", id))) != "Debuff") == add
 
 

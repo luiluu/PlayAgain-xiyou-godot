@@ -653,7 +653,7 @@ const TEAM_SPECS := ["ACTORS", "EXISTING ACTORS", "ALIVE ACTORS", "ACTORS ALL", 
 
 
 func make_team(spec: String, list: Array) -> Array:
-	return XTianqiBrand.filter_team(logic, user, list) if TEAM_SPECS.has(spec.to_upper()) else list
+	return XTianqiBrand.filter_team(logic, user, list) if TEAM_SPECS.has(spec.strip_edges().to_upper()) else list
 
 
 # ---- 画面 ----

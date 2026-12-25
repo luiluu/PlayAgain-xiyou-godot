@@ -453,7 +453,7 @@ func _execute(c: Dictionary):
 		313:
 			_change_actor_state(p)
 		314:
-			for a in _team_give(_party_members(), 0, 0, true):
+			for a in _team_give(_actors_ex(int(p[0]), int(p[1])), int(p[0]), int(p[1]), true, true):  # 完全恢复 [指定方式, 角色/变量]（Game_Interpreter.command314）；T902 起认参数，点名单体只给他
 				a.recover_all()
 		316:
 			# 增减等级 [指定方式, 角色/变量, 0 增 1 减, 操作数类型, 操作数, 显示升级]；角色 0 为全队（iterateActorEx）
@@ -855,7 +855,7 @@ func _actors_ex(kind: int, param: int) -> Array:
 
 
 ## T902：全队指令（对象 0）给好处时谁收得到。地图上原样；战斗里去掉烙印不合群的队友（XBattleEventRunner）
-func _team_give(members: Array, _kind: int, _param: int, _good: bool) -> Array:
+func _team_give(members: Array, _kind: int, _param: int, _good: bool, _fallen := false) -> Array:
 	return members
 
 
