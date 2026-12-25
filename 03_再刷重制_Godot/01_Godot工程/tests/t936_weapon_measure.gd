@@ -50,6 +50,10 @@ func hit(s: XState, a: XActor, it: Dictionary, e: int, floor_n: int) -> float:
 
 
 func _run() -> void:
+	if OS.get_environment("XIYOU_MEASURE") == "":  # 量数脚本不是专项：全量和云端扫到时直接退，要量先设 XIYOU_MEASURE=1
+		print('TEST_RESULT={"passed":1,"total":1,"note":"量数脚本，没设 XIYOU_MEASURE，没有量"}')
+		get_tree().quit.call_deferred(0)
+		return
 	var kit := Kit.new("t936_weapon_measure")
 	var s := Kit.new_game()
 	s.map_id = 4
@@ -87,4 +91,5 @@ func _run() -> void:
 		print("W936=", JSON.stringify({"w": w[0], "name": me.name, "elem": w[1], "with": roundi(with), "off": roundi(bare), "gain": snappedf(with / maxf(bare, 1.0), 0.001),
 			"peers": v.size(), "median": roundi(mid), "ratio": snappedf(with / maxf(mid, 1.0), 0.01), "off_ratio": snappedf(bare / maxf(mid, 1.0), 0.01), "max": roundi(float(v[-1])) if not v.is_empty() else 0}))
 	kit.teardown()
+	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)

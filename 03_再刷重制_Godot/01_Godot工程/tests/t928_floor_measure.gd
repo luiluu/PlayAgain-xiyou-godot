@@ -29,6 +29,10 @@ static func hp_of(s: XState, troop: int) -> Array:
 
 
 func _run() -> void:
+	if OS.get_environment("XIYOU_MEASURE") == "":  # 量数脚本不是专项：全量和云端扫到时直接退，要量先设 XIYOU_MEASURE=1
+		print('TEST_RESULT={"passed":1,"total":1,"note":"量数脚本，没设 XIYOU_MEASURE，没有量"}')
+		get_tree().quit.call_deferred(0)
+		return
 	var kit := Kit.new("t928_floor_measure")
 	XEnemy.force_roll = 100.0
 	var s := Kit.new_game()
@@ -75,4 +79,5 @@ func _run() -> void:
 		XTianqiEnemyLine.table().floor_by.maps = maps
 		print("MEASURE=" + JSON.stringify({"map": row[0], "name": maps[str(row[0])].name, "floor": 16, "from": "主席", "troop": row[1], "troop_name": "主席", "guard": guard[16], "was": was2, "now": hp_of(s, row[1]), "troops": 1}))
 	kit.teardown()
+	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)

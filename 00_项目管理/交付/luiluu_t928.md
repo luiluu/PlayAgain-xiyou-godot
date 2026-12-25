@@ -148,9 +148,12 @@ A7997 只列了删句以后剩下的。
 
 - T912 给奈叶登记的 5689、5694、5698 进了技能归并表，T893 的分类表没跟上，校验会红。这里登记成「凡技·辅助」，面板重导。T893 那边单独合时也要带上这一处。
 
-### 升龙拳面板
+### 升龙拳（463）
 
-T928 把 463 的说明写成「3 段，合计 2 倍」，进了 T893 的新面板会显示成每段 ×2、共 3 段。说明改回「造成物理攻击的 2 倍伤害」，面板段数表登记 3 段均分，现在显示「每段 物攻 ×0.67 · 3 段」。数值没变。
+T928 是「每段 2 倍、共 3 段」，再靠戴龙拳时 ×0.373 压回合计 2.24 倍。面板和说明没法同时写对，云端 `card_cast_3` 因此红了。现在每段系数直接写 0.67，龙拳那条只写 ×1.12：
+
+- 说明改成「三段物理单体伤害／每段 物理攻击×67%」，面板显示「每段 物攻 ×0.67 · 3 段」，和实放一致。
+- 戴龙拳时合计 2.24 → 2.25 倍（系数只许整数百分比，多了约 0.6%）。启封只有戴龙拳才会这招。
 
 ### 武器量数（只列，没改数值）
 
@@ -173,7 +176,20 @@ T928 把 463 的说明写成「3 段，合计 2 倍」，进了 T893 的新面�
 - W1504 总伤害量不出那 5%（被自带效果的波动盖住了），改看单下不暴击的中位数：569 → 598，正好 +5%，确实生效。
 - 除 W1392 外 10 把都超线，等协调定要不要压。防具没逐件量伤害，增幅只有 1%～3%。
 
-@@VERIFY@@
+### 验证
+
+- 云端选测（fc8c9ec13，还没并 main，1022 场）：988 场过，34 场红。
+  - 27 场在 T893 已知红名单里，没修：`tianqi_jinran_t839`、`xiyou_demon_crown_floor`、`xiyou_guide`、`xiyou_t549_gear_skills`、`xiyou_t830_c5_ui_char_pity`、`xiyou_t849_feitian`、`xiyou_tianqi_card_variance`、`xiyou_tianqi_guardian_growth`、`xiyou_tianqi_hall`、`xiyou_tianqi_qiyin_altar`、`xiyou_tianqi_qiyin_dragon_run`、`xiyou_tianqi_qiyin_endgame`、`xiyou_tianqi_rewards`、`xiyou_tianqi_ring_style`、`xiyou_tianqi_t566`、`xiyou_tianqi_t662`、`xiyou_tianqi_t663`、`xiyou_tianqi_t674_orb_sets`、`xiyou_tianqi_t764_orb_sets`、`xiyou_tianqi_t778_suit_signatures`、`xiyou_tianqi_t838_retune`、`xiyou_tianqi_t854_gear_spend`、`xiyou_tianqi_trim`、`xiyou_tianqi_xinmo_traits`、`xiyou_ui_art_phase01`、`xiyou_ui_skin_5c`、`xiyou_ui_skin_card_k`。
+  - 名单外 7 场，都修了，本机重跑全过：
+    - 我改出来的：`xiyou_tianqi_card_cast_3`（升龙拳，见上）、`xiyou_tianqi_suit_fixed`（还在等 A632 那句被删掉的旧字）。
+    - 量数脚本被当成专项：`t928_floor_measure`、`t928_gear_measure`、`t936_weapon_measure`。选测没有现成的排除名单，改成不设 `XIYOU_MEASURE=1` 就不量、直接退出。
+    - T892／T893 改了口径、专项没跟：`xiyou_ui_skin_card_l`（「现在」改成了「当前」）、`xiyou_tianqi_t681_3c`（假技能 999906 不在新分类表里，换成真技能十字斩）。只改专项，没动功能。
+- 修完以后的版本没有再跑云端，只在本机跑了受影响的几场。
+- 本机：`xiyou_t928_gear` 357/357（含西游档三场同种子逐条一致）、`xiyou_tianqi_suit_fixed` 40/40、五场 `card_cast`、`xiyou_tianqi_skill_category` 68/68。
+- `天启篇数据校验.py` 全过，单测 328 项全过；面板 `--check`、`--check-only` 0 违规，`--self-test` 60 条坏样本全红；语法检查、发行空壳 check 通过。
+- 撤掉会红：流光退回 10882、流光移出可驱散名单、A328 的能力、A127 的删句、W1563 的补字，5 项逐个改坏再跑专项，都报红。其余各件由同一份逐件名单断言，没有逐件改坏。
+- 玩家可见文字（卡面、升龙拳说明）待小A 审。
+- 没测：防具没逐件量伤害；没出发行包；没有新截图。
 
 ## 层号改前改后（第 3 条，每张图一场）
 

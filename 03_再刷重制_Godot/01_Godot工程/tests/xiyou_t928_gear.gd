@@ -197,8 +197,8 @@ func _hits(s: XState) -> void:
 		var est1 := int(XDB.rec("Skills", r[1]).yepEffects) - XTianqiSkills.gear_if_off(a, XDB.rec("Skills", r[1]))
 		check(tag + ".estimate", est0 == n0 and est1 == n1, [est0, n0, est1, n1])
 		check(tag + ".hits", n1 == r[2] and n0 == r[3], [n0, n1])
-		# 463 只有戴龙拳才会：段数写死 3 段，增量全在倍率里（每段 2 倍的 1/3 起算）
-		var gain := (3.0 * m1 if r[1] == 463 else float(n1) * m1 / (float(n0) * m0)) - 1.0
+		# 463 只有戴龙拳才会：段数写死 3 段，每段系数已是 2 倍的 1/3，增量全在倍率里
+		var gain := (m1 if r[1] == 463 else float(n1) * m1 / (float(n0) * m0)) - 1.0
 		check(tag + ".total", gain > 0.0 and gain <= r[5] + 0.005, [gain, n0, m0, n1, m1])
 		check(tag + ".card", lines(r[0]).any(func(l): return l.contains("总伤害 +%d%%" % roundi(r[5] * 100))), lines(r[0]))
 

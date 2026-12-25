@@ -147,6 +147,10 @@ func wearer(s: XState, row: Array) -> XActor:
 
 
 func _run() -> void:
+	if OS.get_environment("XIYOU_MEASURE") == "":  # 量数脚本不是专项：全量和云端扫到时直接退，要量先设 XIYOU_MEASURE=1
+		print('TEST_RESULT={"passed":1,"total":1,"note":"量数脚本，没设 XIYOU_MEASURE，没有量"}')
+		get_tree().quit.call_deferred(0)
+		return
 	var kit := Kit.new("t928_gear_measure")
 	var s := Kit.new_game()
 	s.map_id = 4
@@ -201,4 +205,5 @@ func _run() -> void:
 				list[p] = dps(s, a, row[6] + [p], row, 30)[0]
 			print("HIT=" + JSON.stringify({"gear": row[0], "skill": row[1], "with": with, "off": off, "bare": bare, "peers": list}))
 	kit.teardown()
+	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)

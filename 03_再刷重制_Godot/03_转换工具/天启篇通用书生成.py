@@ -58,10 +58,10 @@ BUFF_HEAD = {6620: '效果：全队获得「PUA*终极大师版」（六维 +10%
 GEAR_HITS = {
     282: {'conds': [{'if': 'always', 'need': 'armor:3750', 'mult': 0.218}, {'if': 'always', 'need': 'armor:3746', 'mult': 0.515}, {'if': 'always', 'need': 'armor:3750', 'mult': 1.667, 'need_skill': 'armor:3746'}],
           'seq': [{'op': 'drop_if', 'match': '484'}, {'op': 'drop_if', 'match': '3723'}, {'op': 'drop_if', 'match': '3742'}, {'op': 'replace_cmd', 'match': 'if user.hasArmor($dataArmors[3664])', 'to': 'if user.hasArmor($dataArmors[3746])'}, {'op': 'if_keep', 'match': '3746', 'n': 1}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}]},
-    463: {'conds': [{'if': 'always', 'need': 'weapon:1045', 'mult': 0.373}],
+    463: {'coef': 0.67, 'conds': [{'if': 'always', 'need': 'weapon:1045', 'mult': 1.12}],
           'seq': [{'op': 'drop_if'}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1}, {'op': 'add_effects', 'n': 2}],
-          'desc': ['效果：造成物理攻击的 2 倍伤害'],
-          '_note': 'T928：启封没有这本书，只有装备龙拳才会，段数写死 3 段'},
+          'desc': ['效果：三段物理单体伤害', '伤害：每段 物理攻击×67%'],
+          '_note': 'T928：启封没有这本书，只有装备龙拳才会，段数写死 3 段；T936：原来的 2 倍拆进每段系数，龙拳那条只写 +12%'},
     793: {'conds': [{'if': 'always', 'need': 'weapon:1108', 'mult': 0.28}],
           'seq': [{'op': 'if_keep', 'match': '1108', 'n': 3}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}, {'op': 'drop_cmd', 'match': 'Tp +30'}]},
     939: {'conds': [{'if': 'always', 'need': 'armor:1578', 'mult': 0.373}],
@@ -546,7 +546,9 @@ def plan(table, db_dir=DB, data_dir=DATA):
     for sid, over in GEAR_HITS.items():
         row = generated[str(sid)]
         row['damage']['conds'] = over['conds']
-        row.update({f: v for f, v in over.items() if f != 'conds'})
+        if 'coef' in over:
+            row['damage']['coef'] = over['coef']
+        row.update({f: v for f, v in over.items() if f not in ('conds', 'coef')})
     stats = {'direct_skills': len(direct), 'ce_items': ce_count, 'ce_skills': len(ce),
              'replacement_skills': len(replacement), 'change_to_skills': len(morphs),
              'skill_ce_taught': len(taught_by_skill),
