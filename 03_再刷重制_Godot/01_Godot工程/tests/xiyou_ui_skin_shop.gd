@@ -291,7 +291,7 @@ func _buy() -> void:
 	check("buy.card_owned", str(pg.card.subtitle).contains("持有 "), pg.card.subtitle)
 	var sec_titles: Array = pg.card.sections.map(func(x): return str(x.get("title", "")))
 	var actor_name: String = s.members()[0].display_name()
-	check("buy.card_equip_section", sec_titles.any(func(t): return t.begins_with("换上后") and t.contains(actor_name)), sec_titles)
+	check("buy.card_equip_section", sec_titles.any(func(t): return t.begins_with("变化") and t.contains(actor_name)), sec_titles)
 	check("buy.stepper_visible", pg.stepper.visible and pg.stepper.value == 1 and not pg.stepper.focused)
 	check("buy.foot_total", pg._foot_lines.size() == 1 and pg._foot_lines[0][0] == "合计")
 	check("buy.button", pg.card.buttons.size() == 1 and pg.card.buttons[0].text == "购买")
@@ -313,7 +313,7 @@ func _buy() -> void:
 	# 物品行：右牌没有「换上后」
 	shop._buy_index = w.size() + a.size()
 	shop._refresh()
-	check("buy.item_card_no_equip", not pg.card.sections.any(func(x): return str(x.get("title", "")).begins_with("换上后")))
+	check("buy.item_card_no_equip", not pg.card.sections.any(func(x): return str(x.get("title", "")).begins_with("变化")))
 	var price := int(shop._buy_data()[shop._buy_index].price)
 	# 确定落到数量条
 	act(shop, "ui_accept")
@@ -343,13 +343,13 @@ func _buy() -> void:
 	# 买不起：主按钮「精魂不够」、数量条禁用
 	shop._buy_index = d.size() - 1
 	shop._refresh()
-	check("buy.short_button", pg.card.buttons[0].text == "精魂不够" and pg.card.buttons[0].disabled and not pg.stepper.enabled, pg.card.buttons)
+	check("buy.short_button", pg.card.buttons[0].text == "精魂不足" and pg.card.buttons[0].disabled and not pg.stepper.enabled, pg.card.buttons)
 	await shots("shop_state_cannot_afford")
 	# 拿满了
 	shop._buy_index = w.size() + a.size()
 	s.gain_item(int(shop._buy_data()[shop._buy_index].gid), 9999)
 	shop._refresh()
-	check("buy.full_bag", pg.list.items[shop._buy_index].get("disabled", false) and pg.card.buttons[0].text == "拿满了", pg.card.buttons)
+	check("buy.full_bag", pg.list.items[shop._buy_index].get("disabled", false) and pg.card.buttons[0].text == "已满", pg.card.buttons)
 	await shots("shop_state_bag_full")
 	act(shop, "ui_cancel")
 	check("buy.cancel_to_ring", shop._mode == "command" and pg.focus == "ring")
@@ -395,7 +395,7 @@ func _sell() -> void:
 				return i
 		return -1
 	var lr: Dictionary = pg.list.items[row_of.call(gear[1])]
-	check("sell.locked_row", lr.get("tags", []).has("已锁定") and lr.right == "不能卖" and lr.disabled and not lr.has("check"), lr)
+	check("sell.locked_row", lr.get("tags", []).has("已锁定") and lr.right == "不可售" and lr.disabled and not lr.has("check"), lr)
 	check("sell.locked_name_clean", not str(lr.text).contains(XItemMarks.LOCK), lr.text)
 	var r0: Dictionary = pg.list.items[row_of.call(gear[0])]
 	check("sell.row_price_and_carry", r0.right == XSkinTemplatePage._group(XItemMarks.selling_price(gear[0])) and str(r0.sub) == XItemRow.right_text(d[row_of.call(gear[0])]), r0)
@@ -497,9 +497,9 @@ func _onekey() -> void:
 	var row: Dictionary = pg.list.items[shop._onekey]
 	check("onekey.row_count", (p.sell as Array).is_empty() or row.right == "%d 件" % (p.sell as Array).size(), [row, p.sell.size()])
 	var secs: Array = pg.card.sections
-	check("onekey.card_plan", secs.size() >= 1 and secs[0].title == "会卖掉" and secs[0].lines[0].right == str((p.sell as Array).size()), secs)
-	check("onekey.card_keep", (p.keep as Array).is_empty() or secs.any(func(x): return str(x.title) == "自动留住 %d 件" % (p.keep as Array).size()), secs)
-	check("onekey.button", pg.card.buttons[0].text == "卖掉这一档…")
+	check("onekey.card_plan", secs.size() >= 1 and secs[0].title == "将售出" and secs[0].lines[0].right == str((p.sell as Array).size()), secs)
+	check("onekey.card_keep", (p.keep as Array).is_empty() or secs.any(func(x): return str(x.title) == "保留 %d 件" % (p.keep as Array).size()), secs)
+	check("onekey.button", pg.card.buttons[0].text == "批量出售…")
 	await shots("shop_onekey")
 	if not (p.sell as Array).is_empty():
 		act(shop, "ui_accept")
@@ -555,7 +555,7 @@ func _special_shops() -> void:
 		var cname := str(XDB.rec("Items", int(bi.keys()[0])).get("name", ""))
 		check("alt.currency_follows", pg.currency_pairs().any(func(x): return x[0] == cname) and not pg.currency_pairs().any(func(x): return x[0] == "精魂"), pg.currency_pairs())
 		check("alt.price_unit", str(pg.list.items[0].right).contains(cname), pg.list.items[0])
-		check("alt.short_button", pg.card.buttons[0].text == cname + "不够", pg.card.buttons)
+		check("alt.short_button", pg.card.buttons[0].text == cname + "不足", pg.card.buttons)
 		await shots("shop_state_item_currency")
 		act(shop, "ui_down")
 		check("alt.currency_back_gold", pg.currency_pairs().any(func(x): return x[0] == "精魂"))

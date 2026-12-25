@@ -484,7 +484,7 @@ func _test_r1_fixes() -> void:
 	check("r1_p2_2_detonate_settle_then_remove", _hits(dl, mmb, M.SK_DETONATE).size() == 1 and M.lacer(e) == 0 and float(mmb.hp) > 1.0,
 			[M.lacer(e), mmb.hp])
 	# 文字：裂伤、金刚棘 0 层
-	check("r1_text_lacer", str(XDB.rec("States", M.ST_LACER_1 + 2).get("note", "")).contains("裂伤（咩咩子，3/5层）：持续3回合；行动前每层受咩咩子攻击力80%物理伤害，可暴击。</StateNote>"),
+	check("r1_text_lacer", str(XDB.rec("States", M.ST_LACER_1 + 2).get("note", "")).contains("裂伤（咩咩子，3/5层）：持续3回合；行动前每层受咩咩子物攻 ×80%物理伤害，可暴击。</StateNote>"),
 			XDB.rec("States", M.ST_LACER_1 + 2).get("note"))
 	check("r1_text_diamond0", str(XDB.rec("States", M.ST_DIAMOND_0).get("note", "")).contains("金刚棘0层：当前无暴击加成；仍无视25%防御，出手必附裂伤。</StateNote>"),
 			XDB.rec("States", M.ST_DIAMOND_0).get("note"))

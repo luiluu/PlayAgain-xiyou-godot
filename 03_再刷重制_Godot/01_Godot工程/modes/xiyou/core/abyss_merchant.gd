@@ -390,7 +390,7 @@ static func draw(s: XState, tier, g := "") -> Variant:
 	if not has_merchant(s) or not cur.has("identity"):
 		return "当前没有可交易的商人。"
 	if not (tier is int) or tier < 0 or tier > 2:
-		return "抽奖档位无效。"
+		return "层级无效。" if XTianqi.active(s) else "抽奖档位无效。"
 	var c := config()
 	var key := str(cur.identity.key)
 	var cost := int(c.costs[tier])

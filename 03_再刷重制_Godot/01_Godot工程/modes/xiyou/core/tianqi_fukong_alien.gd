@@ -306,8 +306,8 @@ static func hidden_specs() -> Dictionary:
 		return {}
 	return {
 		SK_SPIN_SLASH: ["翼刃回旋斩", true, 1, 1, 1, XTianqiFukong.ELEM_NONE, 0, 64, 120, ["目标：敌方单体", "伤害：物理，攻击×2"]],
-		SK_EROSION_TICK: ["侵蚀", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层侵蚀芙空攻击力30%"]],
-		SK_EROSION_DETONATE: ["侵蚀·引爆", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆每层芙空攻击力30%"]],
+		SK_EROSION_TICK: ["侵蚀", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层侵蚀芙空物攻 ×30%"]],
+		SK_EROSION_DETONATE: ["侵蚀·引爆", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆每层芙空物攻 ×30%"]],
 		SK_FINALE_EXPLODE: ["彗星终焉·爆炸", true, 2, 1, 1, XTianqiFukong.ELEM_NONE, 0, 467, 784, ["目标：敌方全体", "伤害：物理，攻击×1"]],
 	}
 
@@ -365,7 +365,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.name = "侵蚀·" + CN_NUM[n]
 		r.iconIndex = 706
 		buff_type = "减益"
-		desc = "侵蚀（芙空，%d/5层）：持续3回合；行动前每层受芙空攻击力30%%物理伤害，可暴击；每层受芙空伤害+3%%、芙空对其暴击率+6%%；行动后侵蚀+1。" % n
+		desc = "侵蚀（芙空，%d/5层）：持续3回合；行动前每层受芙空物攻 ×30%%物理伤害，可暴击；每层受芙空伤害+3%%、芙空对其暴击率+6%%；行动后侵蚀+1。" % n
 	elif id == ST_PULSE:
 		r.name = "脉动"
 		r.iconIndex = 615

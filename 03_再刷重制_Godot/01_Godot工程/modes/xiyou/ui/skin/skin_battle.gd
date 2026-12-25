@@ -7,8 +7,8 @@ extends RefCounted
 
 ## 目标范围（RPG Maker scope 0～11）
 const SCOPE_TEXT := {
-	0: "", 1: "敌方单体", 2: "敌方全体", 3: "敌方随机 1 个", 4: "敌方随机 2 个", 5: "敌方随机 3 个", 6: "敌方随机 4 个",
-	7: "我方单体", 8: "我方全体", 9: "我方单体（倒下的）", 10: "我方全体（倒下的）", 11: "自己",
+	0: "", 1: "敌方单体", 2: "敌方全体", 3: "敌方随机 1 名", 4: "敌方随机 2 名", 5: "敌方随机 3 名", 6: "敌方随机 4 名",
+	7: "我方单体", 8: "我方全体", 9: "倒下队友", 10: "全部倒下队友", 11: "自身",
 }
 
 static func on() -> bool:
@@ -69,6 +69,18 @@ static func decorate(logic: XBattleLogic, a: XActor, e: Dictionary, row: Diction
 	r.target = target_text(a, e)
 	r.left = left_text(logic, a, e, items)
 	r.desc = desc_text(e)
+	if not items and XTianqiSkillCategory.panel_v2_on():
+		r.desc = XTianqiSkillCategory.skill_desc(e, r.desc)
+	if not items and XTianqiSkillCategory.on():
+		var sid := int(e.get("id", 0))
+		var tier := XTianqiSkillCategory.tier_of(a, sid)
+		if tier != "":
+			r.cat_key = tier
+			var role := XTianqiSkillCategory.role_of(a, sid)
+			if role != "" and role != "damage":
+				r.role_key = role
+			if r.desc == "":
+				r.desc = str(XTianqiSkillCategory.tag_parts(a, e).get("line", ""))
 	return r
 
 
@@ -108,10 +120,10 @@ const T_REASON_SILENCED := "沉默中，无法使用技能"
 const T_REASON_SILENCE_USED := "本场次数已用完"
 const T_REASON_QIYIN_SILENT := "寂静回合，无法使用技能"
 const T_REASON_QIYIN_EXAM := "本回合技能次数已满"
-const T_REASON_WTYPE := "当前武器无法使用该技能"
+const T_REASON_WTYPE := "武器不符"
 const T_REASON_ITEM_OCCASION := "战斗中无法使用"
 const T_REASON_ITEM_EMPTY := "物品已用完"
-const T_REASON_FALLBACK := "当前条件不满足"
+const T_REASON_FALLBACK := "条件不足"
 
 
 static func reason(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool) -> String:
@@ -140,15 +152,15 @@ static func reason(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool) -
 	if a.traits_set(XBattler.TRAIT_SKILL_SEAL).has(id):
 		return "被封印"
 	if not logic.can_pay_items(a, e):
-		return "物品不够"
+		return "物品不足"
 	if not XBattleLogic.can_pay_hp(a, e):
-		return "生命不够"
+		return "生命不足"
 	var c := logic.skill_cost(a, e)
 	if a.tp < float(c.tp):
-		return "TP 不够"
+		return "TP 不足"
 	var mp = XAlienBattle.glutton_mp(a)
 	if (a.mp if mp == null else float(mp)) < float(c.mp):
-		return "MP 不够"
+		return "MP 不足"
 	var q := qiyin_reason(logic, a, e)
 	if q != "":
 		return q
@@ -178,9 +190,9 @@ static func qiyin_reason(logic, a, e: Dictionary) -> String:
 ## 改造前的原因（DETAIL_V1 关时用）
 static func _reason_legacy(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool) -> String:
 	if a == null or logic == null:
-		return "现在不能用"
+		return "不可用"
 	if items:
-		return "现在不能用"
+		return "不可用"
 	var id := int(e.get("id", 0))
 	var wu := ceili(float(a.warmups.get(id, 0)))
 	if wu > 0:
@@ -195,16 +207,16 @@ static func _reason_legacy(logic: XBattleLogic, a: XActor, e: Dictionary, items:
 	if a.traits_set(XBattler.TRAIT_SKILL_SEAL).has(id):
 		return "被封印"
 	if not logic.can_pay_items(a, e):
-		return "物品不够"
+		return "物品不足"
 	if not XBattleLogic.can_pay_hp(a, e):
-		return "生命不够"
+		return "生命不足"
 	var c := logic.skill_cost(a, e)
 	if a.tp < float(c.tp):
-		return "TP 不够"
+		return "TP 不足"
 	var mp = XAlienBattle.glutton_mp(a)
 	if (a.mp if mp == null else float(mp)) < float(c.mp):
-		return "MP 不够"
-	return "现在不能用"
+		return "MP 不足"
+	return "不可用"
 
 
 ## 右侧消耗：TP／MP／生命写成「TP 5」（窄体数字、按资源上色）；物品数量、物品费用、自定义费用、元素徽记照原行的字和图标
@@ -234,8 +246,10 @@ static func skin_costs(logic: XBattleLogic, a: XActor, e: Dictionary, row: Dicti
 	return out
 
 
-## 目标：读异化投影后的范围（选目标时也按投影走）
+## 目标：读异化投影后的范围（启封档同步实际战斗范围，选目标时与标签、底部提示三处一致）
 static func target_text(a: XActor, e: Dictionary) -> String:
+	if e.has("stypeId") and XTianqiSkillCategory.on():
+		return XTianqiSkillCategory.battle_target_text(e, a)
 	var sk := XAlienBattle.project(a, e) if a != null else e
 	return str(SCOPE_TEXT.get(int(sk.get("scope", 0)), ""))
 
@@ -247,7 +261,7 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 	if items:
 		if not bool(e.get("consumable", true)):
 			return ""
-		return "用完剩 ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
+		return left_word() + " ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
 	var c := logic.skill_cost(a, e)
 	var burn := XTianqiWeakB5B.hp_instead(logic, a, e)  # T906
 	if burn > 0:
@@ -262,7 +276,12 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 		parts.append("生命 %s" % XMenu._group(floori(a.hp) - hp))
 	if parts.is_empty():
 		return ""
-	return "用完剩 " + "、".join(parts)
+	return left_word() + " " + "、".join(parts)
+
+
+## 启封用新说法，西游档照原来的字
+static func left_word() -> String:
+	return "用后剩" if XTianqi.active(XState.current) else "用完剩"
 
 
 ## 目标提示：开着新皮肤时在选中的目标头上挂提示（名字＋范围），null 收起；关着什么也不做

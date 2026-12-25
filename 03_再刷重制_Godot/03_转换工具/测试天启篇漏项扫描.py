@@ -568,6 +568,67 @@ class TestLeakScanner(unittest.TestCase):
         finally:
             SCAN.load_effective_skill_rework = orig
 
+    def test_class_d_counter_states(self) -> None:
+        """T912：备注每层 +1、层数由脚本算的状态：使用效果直接挂的、动作序列挂的、状态脚本预约公共事件再挂的，都要拦；改写过的招没删干净也要拦。"""
+        note = "<G_ShuXing>\ndef = +1\n</G_shuxing>\nuser._stateCounter[9] = 5;"
+        states = {9: {"id": 9, "name": "层", "note": note}, 8: {"id": 8, "name": "转", "note": "$gameTemp.reserveCommonEvent(7);"}, 6: {"id": 6, "name": "固定", "note": "<G_ShuXing>\ndef = +1\n</G_shuxing>"}}
+        skills = {
+            101: {"id": 101, "name": "直接挂", "note": "", "effects": [{"code": 21, "dataId": 9}]},
+            102: {"id": 102, "name": "序列挂", "note": "", "yepSeq": {"target": [["Add State 8", ["user"]]]}},
+            103: {"id": 103, "name": "固定值", "note": "", "effects": [{"code": 21, "dataId": 6}]},
+        }
+        ces = {7: {"id": 7, "list": [{"code": 117, "parameters": [5]}]}, 5: {"id": 5, "list": [{"code": 313, "parameters": [0, 1, 0, 9]}]}}
+        learn = {1: {"learnings": [{"level": 1, "skillId": i} for i in skills]}}
+
+        def run(rows, st=None):
+            res = SCAN.scan_class_d({"tiers": {"强者": [1]}, "skills": rows, "states": st or {}}, {}, {}, {}, skills, states, {1: {"id": 1, "name": "甲", "classId": 1}}, learn, ces, {}, {})
+            return {x["id"] for x in res["items"] if x["high_risk"]}
+        self.assertEqual(run({}), {101, 102})
+        self.assertEqual(run({"102": {"actor": 1, "desc": ["只改了卡面"]}}), {101, 102})
+        self.assertEqual(run({"102": {"actor": 1, "seq": [{"op": "drop_cmd", "match": "Add State 8"}]}}), {101})
+        self.assertEqual(run({}, {"9": {"note_sub": [["(?is)<G_ShuXing>.*?</G_ShuXing>", ""]]}}), set())
+
+    def test_class_d_param_states(self) -> None:
+        """T912：状态写死的大加成、大倍率，改写过的招用动作序列或开战标签挂上也要拦；drop_if、drop_cmd 删掉的、状态改写过的、小幅的不报。"""
+        states = {9: {"id": 9, "name": "全属性", "note": "<G_ShuXing>\natk = +500\n</G_shuxing>"}, 8: {"id": 8, "name": "三倍半", "note": "", "traits": [{"code": 21, "dataId": 0, "value": 3.5}]},
+                  6: {"id": 6, "name": "小幅", "note": "<G_ShuXing>\ndef = +30\n</G_shuxing>", "traits": [{"code": 21, "dataId": 3, "value": 1.1}]}, 5: {"id": 5, "name": "开战", "note": "<G_ShuXing>\nmhp = +10000\n</G_shuxing>"}}
+        seq = [["if user._skills.includes(77)", []], ["Add State 9", ["actors"]], ["end", []], ["Add State 8", ["user"]], ["Add State 6", ["user"]]]
+        skills = {101: {"id": 101, "name": "序列", "note": "", "yepSeq": {"target": seq}}, 102: {"id": 102, "name": "开战", "note": "<StartPushState0005: 100%>"}}
+        learn = {1: {"learnings": [{"level": 1, "skillId": i} for i in skills]}}
+
+        def run(rows, st=None):
+            res = SCAN.scan_class_d({"tiers": {"强者": [1]}, "skills": rows, "states": st or {}}, {}, {}, {}, skills, states, {1: {"id": 1, "name": "甲", "classId": 1}}, learn, {}, {}, {})
+            return {x["id"]: x["param_states"] for x in res["items"] if x["high_risk"]}
+        card = {"actor": 1, "desc": ["只改了卡面"]}
+        self.assertEqual(run({"101": card, "102": card}), {101: [8, 9], 102: [5]})
+        self.assertEqual(run({"101": {**card, "seq": [{"op": "drop_if", "match": "includes(77)"}]}, "102": card}), {101: [8], 102: [5]})
+        self.assertEqual(run({"101": {**card, "seq": [{"op": "drop_if"}, {"op": "drop_cmd", "match": "Add State 8"}]}, "102": {**card, "note_remove": ["StartPushState0005"]}}), {})
+        self.assertEqual(run({"101": card, "102": card}, {"8": {}, "9": {}, "5": {}}), {})
+
+    def test_real_repo_class_d_catches_nanoha(self) -> None:
+        """T912：真库里拿掉奈叶这几行改写（穹极退回只有卡面的那一行），星煌、穹极、凤霞·解放、身经百战都要被拦。"""
+        orig = SCAN.load_effective_skill_rework
+
+        def patched():
+            sr = orig()
+            for i in (5694, 5698, 5689, 5685):
+                sr["skills"].pop(str(i), None)
+            sr["skills"]["5691"] = {"actor": 108, "desc": ["效果：姿态：清除减益"]}
+            for i in (1769, 1776):
+                sr["states"].pop(str(i), None)
+            return sr
+        SCAN.load_effective_skill_rework = patched
+        try:
+            import contextlib, io, json as _json
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = SCAN.main(["--strict", "--json"])
+            self.assertEqual(rc, 1)
+            got = {x["id"] for x in _json.loads(buf.getvalue())["class_d"]["items"] if x["counter_states"] and not x["exempt"]}
+            self.assertEqual(got, {5694, 5689, 5691, 5685})  # 5698 是同名副本，没有学会的入口
+        finally:
+            SCAN.load_effective_skill_rework = orig
+
     def test_class_d_verdicts_catch_new_source_and_lost_gate(self) -> None:
         """T862：裁定走不到的招，多一处学会、多一处给道具／开开关、拦门的代码行没了，都要报。"""
         import tempfile
@@ -649,6 +710,26 @@ class TestLeakScanner(unittest.TestCase):
             SCAN.main(["--json"])
         d = _json.loads(buf.getvalue())["class_d"]
         self.assertEqual((d["manual_unjudged"], d["verdict_broken"], d["stale_exempt"], d["unexempted_count"]), ([], [], [], 0))
+
+    def test_tune_order_matches_game(self) -> None:
+        """T912：T899 进了游戏的叠加顺序，扫描器这份没跟上，它改过的招全被当成没改写。两边一字不差才行。"""
+        import re
+        src = (HERE.parent / "01_Godot工程/modes/xiyou/core/tianqi_skills.gd").read_text(encoding="utf-8")
+        m = re.search(r'for key in \[("D189"[^\]]*)\]', src)
+        self.assertEqual(tuple(re.findall(r'"(\w+)"', m.group(1))), SCAN.TUNE_ORDER)
+
+    def test_dropped_states_match_game(self) -> None:
+        """T912 返修：公共事件里拦掉的「加状态」（313）两边一致；原来扫描器漏了 1622。"""
+        import re
+        src = (HERE.parent / "01_Godot工程/modes/xiyou/core/tianqi_old_skills.gd").read_text(encoding="utf-8")
+        body = re.search(r"^const DROP := \{(.*)\}", src, re.M).group(1)
+        want = {}
+        for ce, cmds in re.findall(r"(\d+): \[((?:\[[^\]]*\](?:, )?)+)\]", body):
+            ids = {int(b) for a, b in re.findall(r"\[(\d+), (-?\d+)\]", cmds) if a == "313"}
+            if ids:
+                want[int(ce)] = ids
+        self.assertTrue(want)
+        self.assertEqual(SCAN.CE_CODE_DROPPED, want)
 
     def test_real_repo_strict_passes(self) -> None:
         rc = SCAN.main(["--strict", "--json"])

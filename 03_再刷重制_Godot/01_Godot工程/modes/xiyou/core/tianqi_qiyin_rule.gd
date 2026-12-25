@@ -250,11 +250,11 @@ static func start_turn(logic) -> Array:
 			XTianqiQiyinArt.silence_turn(logic, not f.silent)
 			if f.silent:
 				if not enemy_only(logic):
-					_say(f, "寂静：这一回合谁都说不出话。")
+					_say(f, "寂静：本回合全场沉默。")
 				elif scroll_owner(logic) != null:
-					_say(f, "寂静：这一回合敌人和%s说不出话。" % scroll_owner(logic).display_name())
+					_say(f, "寂静：敌方与%s沉默。" % scroll_owner(logic).display_name())
 				else:
-					_say(f, "寂静：这一回合敌人说不出话。")
+					_say(f, "寂静：敌方全体沉默。")
 	return take_logs(logic)
 
 

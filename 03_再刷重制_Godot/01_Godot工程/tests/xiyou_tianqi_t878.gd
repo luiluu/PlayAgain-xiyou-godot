@@ -31,6 +31,7 @@ func _run() -> void:
 	_support()
 	_parts()
 	_no_group()
+	_debuff_rate()
 	_weak_hit()
 	_reported()
 	_setup_seq()
@@ -169,6 +170,17 @@ func _parts() -> void:
 	var pure := {"scope": 1, "damage": {"type": 0}, "effects": ball.effects}
 	_check("part.debuff_hit", is_equal_approx(ev.benefit(foe, ball, true, true, false), XBattleEval.TQ_DEBUFF_HIT * lg.state_rate(foe, 12)), ev.benefit(foe, ball, true, true, false))
 	_check("part.debuff_pure", is_equal_approx(ev.benefit(foe, pure, true, true, false), 4200.0 * lg.state_rate(foe, 12)), ev.benefit(foe, pure, true, true, false))
+	# T902 有大招能放时，估伤明显低的小招附带的减益再打折；估伤接近的、大招自己、单独的减益招、敌人、关开关都不打折；控制分不动
+	var rate := XBattleEval.TQ_DEBUFF_READY
+	_check("ready.rate", ev.debuff_ready_rate(ball, 0.0, 50.0, 100.0) == rate and ev.debuff_ready_rate(ball, 100.0, 50.0, 100.0) == 1.0 and ev.debuff_ready_rate(pure, 0.0, 50.0, 100.0) == 1.0)
+	_check("ready.close", ev.debuff_ready_rate(ball, 0.0, 80.0, 100.0) == 1.0)
+	_check("ready.enemy", XBattleEval.create_for(lg, foe).debuff_ready_rate(ball, 0.0, 50.0, 100.0) == 1.0)
+	XBattleEval.TQ_BIG_FIRST = false
+	_check("ready.off", ev.debuff_ready_rate(ball, 0.0, 50.0, 100.0) == 1.0)
+	XBattleEval.TQ_BIG_FIRST = true
+	_check("ready.debuff", is_equal_approx(ev.benefit(foe, ball, true, true, false, rate), rate * ev.benefit(foe, ball, true, true, false)))
+	var only_stun := {"scope": 1, "damage": {"type": 1}, "effects": [stun.effects[0]]}
+	_check("ready.control", ev.benefit(foe, only_stun, true, true, false, rate) > 0.0 and ev.benefit(foe, only_stun, true, true, false, rate) == ev.benefit(foe, only_stun, true, true, false))
 
 
 ## 不合群：烙印过 55% 的队友收不到治愈之歌。收得到的都挂上了就别再唱；原来每回合白唱
@@ -290,3 +302,37 @@ func _untouched() -> void:
 	for a in lg.actors:
 		XSmartAI.choose(lg, a)
 	_check("readonly", before == _print_of(lg))
+
+
+## T902 返修：有大招能放时小招减益打折，比的是打到全体敌人的总伤；辅助不打折；封技、封魔算控制
+func _debuff_rate() -> void:
+	var rate := func(id: int, foes: int, skill: int) -> float:
+		var lg := _logic([id, 1, 100, 31])
+		while lg.enemies.size() > foes:
+			lg.enemies.pop_back()
+		var a := _who(lg, id)
+		a.tp = 100.0
+		var ai := XSmartAI.new(lg, a)
+		ai._choose(false, false, true)
+		_check("rate.ready_%d_%d" % [id, foes], bool(ai.context.get("bigReady", false)) and lg.enemies.size() == foes, lg.enemies.size())
+		return ai.debuff_rate_of(ai.valued(XDB.rec("Skills", skill), false), ai.context, ai.directed(XDB.rec("Skills", skill), false))
+	for r in [[101, 5577], [123, 6031]]:
+		var many: float = rate.call(r[0], 3, r[1])
+		var one: float = rate.call(r[0], 1, r[1])
+		_check("rate.group_%d" % r[0], many == 1.0 and one == XBattleEval.TQ_DEBUFF_READY, [many, one])
+	var tang: float = rate.call(105, 1, 7023)
+	_check("rate.support", tang == 1.0, tang)
+	var lg := _logic([131, 1, 100, 31])
+	while lg.enemies.size() > 1:
+		lg.enemies.pop_back()
+	_who(lg, 131).tp = 100.0
+	_check("rate.tank_big", _pick(lg, 131) == 5649, _pick(lg, 131))
+	XBattleEval.TQ_DEBUFF_READY = 1.0
+	_check("rate.tank_repro", _pick(lg, 131) == 5646, _pick(lg, 131))
+	XBattleEval.TQ_DEBUFF_READY = 0.5
+	var ev := XBattleEval.create_for(lg, _who(lg, 131))
+	var foe: XBattler = lg.enemies[0]
+	var seal := 130  # 封技：只有特性 42，没有行动限制（吃我一痔、黄牌、球来等带它）
+	var act := {"scope": 1, "damage": {"type": 1}, "effects": [{"code": 21, "dataId": seal, "value1": 1, "value2": 0}]}
+	var full := ev.benefit(foe, act, true, true, false)
+	_check("rate.seal", int(XDB.rec("States", seal).restriction) == 0 and full > 0.0 and is_equal_approx(ev.benefit(foe, act, true, true, false, 0.5), full), [seal, full, ev.benefit(foe, act, true, true, false, 0.5)])

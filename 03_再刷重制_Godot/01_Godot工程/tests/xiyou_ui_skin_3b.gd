@@ -312,7 +312,7 @@ func _workshop() -> void:
 	check("ws_tabs", names.size() >= 3 and names[0] == "异化装备" and names.any(func(x): return x.begins_with("异化核")) and names.has("装备重铸"), names)
 	check("ws_list_and_actions", _find(page, func(c): return c.name == "SkinList") != null and _find(page, func(c): return c.name == "SkinActions") != null)
 	var acts: Node = _find(page, func(c): return c.name == "SkinActions")
-	var dis: Button = _find(acts, func(c): return c is Button and c.text.begins_with("分解为"))
+	var dis: Button = _find(acts, func(c): return c is Button and c.text.begins_with("分解（"))
 	check("ws_dismantle_in_bar", dis != null and not dis.disabled)
 	await shots("ui_skin_3b_alien_workshop")
 	# 换页
@@ -333,7 +333,7 @@ func _workshop() -> void:
 	check("ws_hints_clear_version", wh.position.x + wh.size.x <= XSkinKeyHints.right_edge(page.size) + 0.5, [wh.position, wh.size])
 	# 点屏上的按钮：分解→确认框→确认分解（走 XAlienation.dismantle）
 	acts = _find(page, func(c): return c.name == "SkinActions")
-	dis = _find(acts, func(c): return c is Button and c.text.begins_with("分解为"))
+	dis = _find(acts, func(c): return c is Button and c.text.begins_with("分解（"))
 	dis.pressed.emit()
 	await frames(4)
 	check("ws_confirm_shown", page.confirming and XAlienWorkshop.flatten(page.tree).any(func(r): return str(r.get("text", "")) == "确认分解"))

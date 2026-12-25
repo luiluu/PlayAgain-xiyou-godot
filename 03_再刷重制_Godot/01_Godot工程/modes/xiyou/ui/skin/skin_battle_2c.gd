@@ -297,7 +297,7 @@ static func drop_row(drops: Array, max_w: float) -> Dictionary:
 
 
 static func more_text(n: int) -> String:
-	return "还有 %d 样" % n
+	return "另 %d 件" % n
 
 
 static func more_w(n: int) -> float:
@@ -434,8 +434,8 @@ class VictoryView extends Control:
 	func _refresh_hints() -> void:
 		var arr := []
 		if not v._drops.is_empty():
-			arr.append(["↑", "收起" if detail else "看全部掉落"])
-		var verb := "跳过" if not v._ready_to_close else ("马上继续" if v.automatic else "继续")
+			arr.append(["↑", "收起" if detail else "展开掉落"])
+		var verb := "跳过" if not v._ready_to_close else "继续"
 		arr.append(["确定", verb])
 		var key := str(arr)
 		if key == _hint_key:
@@ -772,7 +772,7 @@ class VictoryView extends Control:
 		if a <= 0.0:
 			return
 		var title := "获得物品"
-		var cnt := "%d 样" % v._drops.size()
+		var cnt := "共 %d 件" % v._drops.size()
 		var tf := XUiSkin.fs(17)
 		var cf := XUiSkin.fs(15)
 		var tw := XSkin2C._tw(title, tf) + 10.0 + XSkin2C._tw(cnt, cf)
@@ -1000,7 +1000,7 @@ class VictoryView extends Control:
 		if XUiSkin.polish_on():
 			XUiSkin.draw_divider(c, x, x + w, y - 6.0, true, 0.75)
 		XSkin2C._text(c, x, y, "获得物品", XUiSkin.fs(17), XUiSkin.GOLD)
-		XSkin2C._text(c, x + XSkin2C._tw("获得物品", XUiSkin.fs(17)) + 10.0, y + 2.0, "%d 样" % v._drops.size(), XUiSkin.fs(15), XUiSkin.TEXT_2)
+		XSkin2C._text(c, x + XSkin2C._tw("获得物品", XUiSkin.fs(17)) + 10.0, y + 2.0, "共 %d 件" % v._drops.size(), XUiSkin.fs(15), XUiSkin.TEXT_2)
 		y += 32.0
 		var n := XSkin2C.detail_rows(v.rows.size())
 		var total := v._drops.size()
@@ -1012,7 +1012,7 @@ class VictoryView extends Control:
 				break
 			var r := Rect2(x, y + k * XSkin2C.DETAIL_DROP_ROW, w - 14.0, XSkin2C.DETAIL_DROP_ROW)
 			if k == n - 1 and more > 0:
-				XSkin2C._text(c, r.position.x, r.position.y + 8.0, "还有 %d 样 ▾" % (more + 1), XUiSkin.fs(15), XUiSkin.TEXT_2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+				XSkin2C._text(c, r.position.x, r.position.y + 8.0, "另 %d 件 ▾" % (more + 1), XUiSkin.fs(15), XUiSkin.TEXT_2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 				break
 			_detail_drop(c, v._drops[i], r)
 		if total > n:
@@ -1346,8 +1346,8 @@ class GameOverView extends Control:
 				XSkin2C._text(c, cx - 400.0, 502.0, str(summary[1]), XUiSkin.fs(15), Color(XUiSkin.TEXT_3, a), HORIZONTAL_ALIGNMENT_CENTER, 800.0)
 		var touch := XSkinKeyHints.touch_mode()
 		var fs := XUiSkin.fs(15)
-		var key := "点一下" if touch else "确定"
-		var desc := "回到标题"
+		var key := "轻触" if touch else "确定"
+		var desc := "返回标题"
 		var kw := XSkin2C._tw(key, fs) + (0.0 if touch else 16.0)
 		var w := kw + 8.0 + XSkin2C._tw(desc, fs) + 28.0
 		var h := 32.0

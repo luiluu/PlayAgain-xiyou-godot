@@ -210,7 +210,7 @@ func _workshop() -> void:
 	check("ws_tab_underline", cur != null and cur.border_width_bottom == 2 and cur.border_width_left == 0)
 	# 左下说明：末行不止一个字
 	var lst: Node = _all(ws, func(c): return c.name == "SkinList").front()
-	var notes := _all(lst, func(c): return c is Label and (c as Label).text.contains("异化石"))
+	var notes := _all(lst, func(c): return c is Label and (c as Label).text.contains("异化装备"))
 	var last := ""
 	if not notes.is_empty():
 		var ls: PackedStringArray = (notes[0] as Label).text.split("\n")

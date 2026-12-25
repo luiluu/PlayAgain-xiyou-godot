@@ -81,7 +81,7 @@ static func cost(shelf_key: String, affix := "") -> int:
 static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Variant:
 	var cur = XAbyssMerchant.run(s)
 	if not XAbyssMerchant.has_merchant(s) or cur == null or not cur.has("identity"):
-		return "当前没有可交易的商人。"
+		return "商人不在"
 	if shelf(shelf_key).is_empty() or (shelf_key == "collection" and affix == ""):
 		return "货架无效。"
 	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
@@ -94,7 +94,7 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 		return XAbyssMerchant.points_name(key) + "不足。"
 	var list := bodies(s, g, shelf_key, affix)
 	if list.is_empty():
-		return "本路线没有能出%s的装备。" % ("这条传说词条" if shelf_key == "collection" else "特效词条")
+		return "本路线无可出%s的装备" % ("这条传说词条" if shelf_key == "collection" else "特效词条")
 	var random := XTianqiRandom.merchant_roll(int(cur.seed), int(cur.used))
 	var d: Dictionary = list[mini(floori(float(random.call()) * list.size()), list.size() - 1)]
 	if XTianqiWeaponRework.blocks_gear(s, "weapon" if str(d.db) == "Weapons" else "armor", int(d.id)):

@@ -169,8 +169,8 @@ func _levels() -> void:
 	var s := state(11)
 	var a := s.actor(GREEN)
 	learn(a, BURST, 5, 1.0)
-	var need := int(XSkillMastery.usage_max(a, BURST) - 1.0)
-	_check("below_cap", _lines(a, BURST).slice(0, 2) == ["5 / 13 级", "再用 %d 次升级" % need], _lines(a, BURST))
+	var umax := int(XSkillMastery.usage_max(a, BURST))
+	_check("below_cap", _lines(a, BURST).slice(0, 2) == ["5 / 13 级", "熟练 1 / %d" % umax], _lines(a, BURST))
 	_check("below_row", _spans(a, BURST) == "5 级", _spans(a, BURST))
 	learn(a, BURST, 6)
 	_check("at_cap", _lines(a, BURST).slice(0, 2) == ["6 / 13 级", "第 16 层提升上限"], _lines(a, BURST))
@@ -184,15 +184,16 @@ func _levels() -> void:
 	_check("not_full_gear", _lines(a, BURST)[0] == "7 / 13 级　5 +2" and _spans(a, BURST) == "7 级|5 +2", _lines(a, BURST))
 	s.set_variable(20, 30)
 	learn(a, BURST, 10)
-	_check("twelve", _lines(a, BURST) == ["12 / 13 级　10 +2", "极限效果：下次凡技或普攻伤害 +40%"], _lines(a, BURST))
+	_check("twelve", _lines(a, BURST) == ["12 / 13 级　10 +2", "极限　下次凡技或普攻伤害 +40%"], _lines(a, BURST))
 	_check("twelve_row", _spans(a, BURST) == "12 级|10 +2", _spans(a, BURST))
 	wear(a, 4, BURST)
-	_check("over", _lines(a, BURST) == ["13 / 13 级　10 +4", "极限效果：下次凡技或普攻伤害 +40%"], _lines(a, BURST))
-	var card := XHelpCard.skin_card_data(_card(a, BURST), XDB.rec("Skills", BURST))
-	var first: Dictionary = card.sections.filter(func(x): return x.tag == "level")[0].rows[0]
-	_check("over_dim", "".join(PackedStringArray(first.spans.map(func(x): return x[0]))) == first.text and first.spans[1] == ["+4", Color(Text.ROW_DIM)]
+	_check("over", _lines(a, BURST) == ["13 / 13 级　10 +4", "极限　下次凡技或普攻伤害 +40%"], _lines(a, BURST))
+	var card := XHelpCard.skin_card_data(_card(a, BURST), XDB.rec("Skills", BURST), a)
+	var kv_lv: Array = card.sections[0].kv_rows.filter(func(x): return str(x.get("label", "")) == "等级")
+	var first: Dictionary = kv_lv[0]
+	_check("over_dim", "".join(PackedStringArray(first.spans.map(func(x): return x[0]))) == first.text and first.spans.has(["+4", Color(Text.ROW_DIM)])
 		and Text.row_spans(a, BURST)[1].tail_color == XUiSkin.TEXT_3 and Text.row_spans(a, BURST)[1].color == XUiSkin.TEXT_2, first)
-	_check("damage_title", _titles(a).has("伤害") and not _titles(a).has("伤害怎么算"), _titles(a))
+	_check("damage_title", XHelpCard.section_title("formula") == "伤害" and card.sections[0].kv_rows.any(func(x): return str(x.get("label", "")) == "伤害"), card.sections[0].kv_rows)
 	_check("follows", Text.next_text({"follows": ["甲", "乙"], "full": false, "next_floor": 0}) == "随甲、乙提升" and Text.next_text({"follows": ["甲"], "full": true, "next_floor": 0}) == ""
 		and Text._leads(s.actor(2), {"source": BURST}) == ["绿光普照"])
 	_check("over_actual", XSkillMastery.actual(a, BURST) == 13 and XTianqiSkillAffix.bonus(a, BURST, 10) == 3)
@@ -283,9 +284,9 @@ func _table() -> void:
 
 func _effects() -> void:
 	var s := state(30)
-	var want := {[2, 504]: "下次凡技或普攻伤害 +40%", [4, 3517]: "下次凡技或普攻伤害 +80%", [2, 161]: "敌方仅存 1 人时，此技能伤害 +10%",
-		[3, 312]: "每次施放，第一段伤害 +30%", [2, 102]: "本场每施放 1 次，此技能伤害 +2%，上限 +10%",
-		[56, 2089]: "溢出治疗转为护盾，上限为目标最大生命 8%", [56, 2095]: "增益多持续 1 回合", [2, 313]: ""}
+	var want := {[2, 504]: "下次凡技或普攻伤害 +40%", [4, 3517]: "下次凡技或普攻伤害 +80%", [2, 161]: "仅余一敌时伤害 +10%",
+		[3, 312]: "首段伤害 +30%", [2, 102]: "每次施放伤害 +2%，上限 +10%",
+		[56, 2089]: "溢出治疗转护盾，上限生命 8%", [56, 2095]: "增益多持续 1 回合", [2, 313]: ""}
 	for k in want:
 		var got := Text.effect(s.actor(k[0]), k[1])
 		_check("effect_%d" % k[1], got == want[k], got)

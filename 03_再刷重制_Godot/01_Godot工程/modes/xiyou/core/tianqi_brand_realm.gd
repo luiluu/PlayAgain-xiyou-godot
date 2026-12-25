@@ -836,14 +836,14 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		var ef_lj := daofa_effect("lianji")
 		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
 		var hits := int(ef_lj.get("extra_hits", 1))
-		line = XTianqiAttackLine.lianji_text(a) if XTianqiAttackLine.LIANJI else "普攻 %d%% 几率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 几率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
+		line = XTianqiAttackLine.lianji_text(a) if XTianqiAttackLine.LIANJI else "普攻 %d%% 概率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 概率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
 	elif tag == "daofa:fenshen":
 		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
 		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
 	elif tag == "daofa:lingtai":
 		var p := daofa_effective_pct(a, "lingtai", int(daofa_effect("lingtai").get("keep_tp_pct", 30)))
 		var cap := int(daofa_effect("lingtai").get("tp_cap", 50))
-		line = "战后保留 %d%% 能量带入下一场（上限 %d）" % [p, cap]
+		line = "战后保留 %d%% TP（上限 %d）" % [p, cap]
 	elif tag.begins_with("daofa:benming:"):
 		var p := daofa_effective_pct(a, "benming", int(daofa_effect("benming").get("skill_add_pct", 10)))
 		line = "装备指定武器时技能伤害 +%d%%" % p
@@ -1091,6 +1091,9 @@ static func end_turn_cleanse(logic) -> Array:
 			var st := XDB.rec("States", id)
 			if bool(st.get("tq_unclearable", false)):
 				continue
+			var nl := str(st.get("note", "")).to_lower()
+			if nl.contains("<permanent>") or nl.contains("<cannot dispel>"):
+				continue  # T912：和 XTianqiSuits.cleanse_one_debuff 同口径；西西卡血轮眼给自己挂的常驻状态带加成，不能当减益洗掉
 			removable.append(id)
 		if removable.is_empty():
 			continue
@@ -1285,7 +1288,7 @@ static func daofa_pick_page(s: XState, a: XActor, slot_r: int) -> Dictionary:
 		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), XTianqiAttackLine.LIANJI_DESC if ks == "lianji" and XTianqiAttackLine.LIANJI else str(def.get("desc", ""))], "next": nxt})
 	opts.append({"label": "稍后再选", "next": {"page": "actor", "id": a.actor_id}})
 	return {"lines": ["\\C[6]%s\\C[0]「%s」悟道法（%d 选 1，选定后不可重选）" % [a.display_name(), XTianqiBrand.stage_name(slot_r), (roll.get("choices", []) as Array).size()],
-		"本次候选已钉住，返回或读档不变。"], "options": opts}
+		"本次候选已锁定，返回或读档不变。"], "options": opts}
 
 
 static func daofa_spec_page(s: XState, a: XActor, slot_r: int, key: String, page_idx: int = 0) -> Dictionary:

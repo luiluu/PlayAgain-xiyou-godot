@@ -12,7 +12,7 @@ extends XPartyStatusPanel
 const LEFT_W := 300.0
 const RIGHT_W := 380.0
 const TAB_H := 38.0
-const SUBTITLE := "查看时暂停战斗，关闭后继续。"
+const SUBTITLE := ""
 const BACK_TEXT := "返回战斗"
 const SECTION_ATTR := "人物属性"
 
@@ -67,6 +67,7 @@ func render() -> void:
 	list.index_changed.connect(func(_i: int): _fill_card())
 	add_child(list)
 	state_card = XSkinCard.new()
+	state_card.fold = true
 	add_child(state_card)
 	hints = XSkinKeyHints.new()
 	hints.set_hints([["↑ / ↓", "选状态"], ["← / →", "换分类"], ["Q / E", "换人"], ["取消", BACK_TEXT]])
@@ -211,7 +212,7 @@ func _fill_list() -> void:
 	for row in shown:
 		items.append({"text": str(row.name), "icon": int(row.icon), "sub": meta_text(row),
 			"color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT})
-	list.empty_text = "当前没有%s状态" % ("" if tab == "全部" else tab)   # 同首领详情的「当前没有异常状态」（核查文字必改）
+	list.empty_text = "无%s状态" % ("" if tab == "全部" else tab)
 	list.set_items(items)
 	tab_row.queue_redraw()
 	_fill_card()
@@ -235,8 +236,10 @@ func _fill_card() -> void:
 		state_card.setup({"icon": null, "title": a.display_name(), "title_color": XUiSkin.TEXT, "subtitle": "", "desc": "", "sections": sections})
 		return
 	var row: Dictionary = shown[list.index]
+	var dt := XTianqiElementEffects.state_detail(int(row.get("id", 0)))
+	var dsecs := [{"title": "完整规则", "rows": [{"text": dt, "color": XUiSkin.TEXT}]}] if dt != "" else []
 	state_card.setup({"icon": XUiSkin.icon(int(row.icon)), "title": str(row.name), "title_color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT,
-		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections})
+		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections, "detail_sections": dsecs})
 
 
 ## 人物属性一节：元素属性＋各元素承伤（XPowerPanel 同一份取数，去掉开头「人物属性：」）。
@@ -281,6 +284,9 @@ func _draw() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if state_card != null and state_card.handle_input(event):
+		XKeyMap.handled(self)
+		return
 	if XKeyMap.popup_cancel(event, self):
 		XKeyMap.handled(self)
 		close()

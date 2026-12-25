@@ -11,6 +11,8 @@ var logic: XBattleLogic
 ## 回合开始时已取出的首位行动者（被强制行动时清掉它本回合的普通行动，见 XBattleLogic._force_action）
 var first_subject: XBattler = null
 var logs: Array = []
+## 放出这条公共事件的人（招式、道具带的才有），子游标跟着带上；烙印不合群认来路用（T902）
+var giver = null
 
 
 func _init(l: XBattleLogic = null, commands: Array = [], first: XBattler = null, shared_logs = null) -> void:
@@ -100,7 +102,9 @@ func take_logs() -> Array:
 
 
 func _make_child(commands: Array) -> MVEventCore:
-	return XBattleEventRunner.new(logic, commands, first_subject, logs)
+	var sub := XBattleEventRunner.new(logic, commands, first_subject, logs)
+	sub.giver = giver
+	return sub
 
 
 ## 公共事件 1393「天锁地缚」（Map055 引路人第 3 页）的脚本：
@@ -154,6 +158,12 @@ func _actor_states_script(code: String) -> bool:
 		js = js.substr(m.get_end())
 	if ops.is_empty():
 		return false
+	# T902 不合群：同一段脚本给两个人以上好处就算全队增益（刘备 CE43 给刘关张挂 708），过线的队友不收；只给一个人的算点名
+	var good := {}
+	for o in ops:
+		if XTianqiBrand.helps_state(o[2], o[1] == "addState"):
+			good[o[0]] = true
+	var open: Array = XTianqiBrand.filter_team(logic, giver, logic.actors) if good.size() > 1 else logic.actors
 	for o in ops:
 		if XDB.rec("Actors", o[0]).is_empty() or XTianqiPlaceholders.hidden(int(o[0]), state()):
 			return true   # 原版读到 null 抛错、YEP 吞掉：这句起都不做
@@ -161,6 +171,8 @@ func _actor_states_script(code: String) -> bool:
 		for a in logic.actors:
 			if a != null and int(a.actor_id) == o[0]:
 				b = a
+		if b != null and not open.has(b) and XTianqiBrand.helps_state(o[2], o[1] == "addState"):
+			continue
 		if o[1] == "addState":
 			if b != null:
 				logic.sequence_add_state(b, o[2])
@@ -440,7 +452,14 @@ func _party_members() -> Array:
 
 
 func _change_actor_state(p: Array) -> void:
-	logic._change_actor_state(p)
+	logic._change_actor_state(p, _team_give(logic.actors, int(p[0]), int(p[1]), giver != null and XTianqiBrand.helps_state(int(p[3]), int(p[2]) == 0)))
+
+
+func _team_give(members: Array, kind: int, param: int, good: bool, fallen := false) -> Array:
+	if not XTianqi.active(state()):
+		return members
+	var whole := (param if kind == 0 else int(state().variable(param))) == 0
+	return XTianqiBrand.filter_team(logic, giver, members, fallen) if good and whole else members
 
 
 ## 敌人 [5, 序号, 0 出现／1 状态, 状态]（command111：出现即 isAlive）

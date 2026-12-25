@@ -70,7 +70,7 @@ func _ready() -> void:
 	title.size = Vector2(1280, 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(title)
-	var sub := XUI.label("选定后这个存档不能再换。", 18, Color(0.75, 0.72, 0.8))
+	var sub := XUI.label("选定后本存档不可改", 18, Color(0.75, 0.72, 0.8))
 	sub.position = Vector2(0, 90)
 	sub.size = Vector2(1280, 30)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -89,7 +89,7 @@ func _ready() -> void:
 		card.position = Vector2(x0 + i * (CARD.x + GAP), TOP)
 		add_child(card)
 		_cards.append(card)
-	_back = XUI.button("再想想", 50)
+	_back = XUI.button("返回", 50)
 	_back.custom_minimum_size = Vector2(180, 50)
 	_back.position = Vector2(550, 652)
 	_back.size = Vector2(180, 50)
@@ -128,7 +128,7 @@ func _skin_dress() -> void:
 	_back.size = Vector2(180, 40)
 	_hints = XSkinKeyHints.new()
 	_hints.name = "SkinKeyHints"
-	_hints.set_hints([["← / →", "选择"], ["确定", "选定"], ["取消", "再想想"]])
+	_hints.set_hints([["← / →", "选择"], ["确定", "选定"], ["取消", "返回"]])
 	add_child(_hints)
 	XSkinLayout.request_wide(self)
 	resized.connect(_skin_layout)

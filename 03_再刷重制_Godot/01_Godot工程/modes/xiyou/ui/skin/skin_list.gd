@@ -497,16 +497,22 @@ const SPAN_UP := 0.19     # 名字上移、小字下移（占行高的比例）
 const SPAN_DOWN := 0.27
 
 
-func sub_spans_w(f: Font, spans: Array) -> float:
+func sub_spans_w(f: Font, spans: Array, fs := -1) -> float:
+	var sfs := sub_size if fs <= 0 else fs
 	var w := 0.0
-	for sp in spans:
-		w += SPAN_GAP + f.get_string_size(str(sp.text) + str(sp.get("tail", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+	for i in spans.size():
+		var sp: Dictionary = spans[i]
+		var bw := 14.0 if str(sp.get("badge_cat", "")) != "" else 0.0
+		var gap := 6.0 if (i > 0 and bool(sp.get("keep", false))) else SPAN_GAP
+		w += (gap if i > 0 else 0.0) + bw + f.get_string_size(str(sp.text) + str(sp.get("tail", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 	return w
 
 
 func sub_spans_fit(f: Font, it: Dictionary, w: float) -> Array:
 	var out: Array = (it.get("sub_spans", []) as Array).duplicate()
-	while out.size() > 1 and sub_spans_w(f, out) - SPAN_GAP > w:
+	while out.size() > 1 and sub_spans_w(f, out) > w:
+		if bool(out[out.size() - 1].get("keep", false)):
+			break   # P3-4：档次＋用途标始终保留，后续绘制按需微缩 1～2px
 		out.pop_back()
 	return out
 
@@ -664,15 +670,25 @@ func _draw() -> void:
 			tags_w = used
 		var spans := sub_spans_fit(body, it, max_w)
 		if not spans.is_empty():
-			var py := base + r.size.y * SPAN_DOWN + sub_size * 0.36
+			var sfs := sub_size
+			while sfs > 11 and sub_spans_w(body, spans, sfs) > max_w + 6.0:
+				sfs -= 1
+			var py := base + r.size.y * SPAN_DOWN + sfs * 0.36
 			var px := x
-			for sp in spans:
-				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("color", XUiSkin.TEXT_2))
-				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+			for si in spans.size():
+				var sp: Dictionary = spans[si]
+				if si > 0:
+					px += 6.0 if bool(sp.get("keep", false)) else SPAN_GAP
+				var bc := str(sp.get("badge_cat", ""))
+				var sc: Color = sp.get("color", XUiSkin.TEXT_2)
+				if bc != "":
+					XTianqiSkillCategory.draw_badge(self, bc, Vector2(px + 5.5, py - sfs * 0.34), 5.5, 1.0, sc)
+					px += 14.0
+				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, sc)
+				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 				if str(sp.get("tail", "")) != "":   # 紧跟着换一种颜色的一截（「10 +4」的 +4）
-					XUiSkin.ds(self, body, Vector2(px, py), str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("tail_color", XUiSkin.TEXT_2))
-					px += body.get_string_size(str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
-				px += SPAN_GAP
+					XUiSkin.ds(self, body, Vector2(px, py), str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, sp.get("tail_color", XUiSkin.TEXT_2))
+					px += body.get_string_size(str(sp.tail), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 			base -= r.size.y * SPAN_UP
 		var pre := str(it.get("prefix", ""))
 		var lead := str(it.get("lead", ""))   # 前缀再往前的一截（挂机顺序的序号），同名字一色，也不截

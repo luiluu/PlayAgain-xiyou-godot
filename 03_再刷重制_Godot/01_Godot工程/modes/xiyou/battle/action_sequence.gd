@@ -287,7 +287,7 @@ func _command(name: String, args: Array) -> void:
 		if XTianqiLedger.is_recast(logic):
 			return
 		var cid := int(str(args[0]).to_int()) if not args.is_empty() else 0
-		XBattleCommonEvent.run_or_reserve(logic, cid)  # ActSeqPack1 actionCommonEvent
+		XBattleCommonEvent.run_or_reserve(logic, cid, user)  # ActSeqPack1 actionCommonEvent
 		if cid > 0 and logic._runner == null:
 			_pending_ce = false
 		return
@@ -326,18 +326,28 @@ func _command(name: String, args: Array) -> void:
 		return
 	var m :=RegEx.create_from_string("^(?:ADD_STATE|ADD STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)
 	if m:
-		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
+		var add_to := str(args[0]) if not args.is_empty() else ""
+		var add_all := make_targets(add_to)
+		var add_open := make_team(add_to, add_all)
+		for t in add_all:
 			for id in _ids(m.get_string(1)):
+				if not add_open.has(t) and XTianqiBrand.helps_state(id, true):
+					continue  # T902 不合群
 				XTianqiQiling.source = user  # 法宝浸染器灵（T601）：吞咽认来路
 				logic.sequence_add_state(t, id)
 				XTianqiQiling.source = null
 		return
 	m = RegEx.create_from_string("^(?:REMOVE_STATE|REMOVE STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)
 	if m:
-		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
+		var del_to := str(args[0]) if not args.is_empty() else ""
+		var del_all := make_targets(del_to)
+		var del_open := make_team(del_to, del_all)
+		for t in del_all:
 			if XTianqiLedger.is_recast(logic) and is_same(t, user):
 				continue  # T826 R1：再释放不二次扣除施法者自身状态层数
 			for id in _ids(m.get_string(1)):
+				if not del_open.has(t) and XTianqiBrand.helps_state(id, false):
+					continue  # T902 不合群
 				if t.is_state_affected(id):
 					t.remove_state(id)
 		return
@@ -345,7 +355,8 @@ func _command(name: String, args: Array) -> void:
 	if m:
 		if args.any(func(x): return str(x).strip_edges().to_lower() == "hit") and not _last_hit:
 			return  # 天启篇改写加的 hit 参数（原版数据没有）：上一段没命中就不执行
-		_modify(m.get_string(1), name, make_targets(str(args[0]) if not args.is_empty() else ""))
+		var mod_to := str(args[0]) if not args.is_empty() else ""
+		_modify(m.get_string(1), name, make_targets(mod_to), mod_to)
 		return
 	m = RegEx.create_from_string("^(ADD|REMOVE)[ ](.*)[ ](BUFF|DEBUFF)").search(name)
 	if m:
@@ -353,7 +364,11 @@ func _command(name: String, args: Array) -> void:
 		if pid < 0:
 			return
 		var turns := int(args[1]) if args.size() > 1 and int(args[1]) > 0 else 5
-		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
+		var buff_to := str(args[0]) if not args.is_empty() else ""
+		var buff_list := make_targets(buff_to)
+		if (m.get_string(1) == "ADD") == (m.get_string(3) == "BUFF"):
+			buff_list = make_team(buff_to, buff_list)  # T902 不合群：加强化、解弱化是好处
+		for t in buff_list:
 			XTianqiQiling.source = user  # 法宝浸染器灵（T601）
 			logic.sequence_buff(t, pid, m.get_string(1) == "ADD", m.get_string(3) == "BUFF", turns)
 			XTianqiQiling.source = null
@@ -569,7 +584,7 @@ static func _ids(text: String) -> Array:
 
 
 ## actionHpModify / actionMpModify / actionTpModify：变量写法在前（带 % 的变量写法因此永远走不到，照原样）
-func _modify(kind: String, name: String, list: Array) -> void:
+func _modify(kind: String, name: String, list: Array, spec := "") -> void:
 	var change := 0.0
 	var percent := false
 	var m := RegEx.create_from_string("(?i)^" + kind + "[ ]([+-])(?:VARIABLE|VAR)[ ](\\d+)").search(name)
@@ -587,6 +602,8 @@ func _modify(kind: String, name: String, list: Array) -> void:
 			if not m:
 				return
 			change = m.get_string(1).to_float()  # parseInt(很长的数字串) 是大浮点数
+	if change > 0.0:
+		list = make_team(spec, list)  # T902 不合群
 	# actionHp/MpModify 的最内层覆盖 processActionSequence 的 _targets 域。
 	_resources.boss_output.enter_targets(user, list)
 	for t in list:
@@ -653,6 +670,14 @@ func make_targets(spec: String) -> Array:
 			if at < members.size() and (not members[at] is XEnemy or not members[at].hidden):
 				return [members[at]]
 	return []
+
+
+## T902：脚本点名全队（不是技能自己的目标）给好处时，去掉烙印不合群的队友；点名单体、目标、自己的原样返回
+const TEAM_SPECS := ["ACTORS", "EXISTING ACTORS", "ALIVE ACTORS", "ACTORS ALL", "ALL ACTORS", "PARTY", "FRIEND", "FRIENDS", "ALLIES", "ALL ALIVE"]
+
+
+func make_team(spec: String, list: Array) -> Array:
+	return XTianqiBrand.filter_team(logic, user, list) if TEAM_SPECS.has(spec.strip_edges().to_upper()) else list
 
 
 # ---- 画面 ----

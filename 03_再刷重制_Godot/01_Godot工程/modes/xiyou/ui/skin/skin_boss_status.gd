@@ -207,7 +207,7 @@ func _paint_detail(c: XMVCanvas) -> void:
 		_paint_selected(c, picked)
 		return
 	if list.is_empty():
-		var tip := "当前没有异常状态" if filter == "Debuff" else ("当前没有增益状态" if filter == "Buff" else "当前没有状态")
+		var tip := "无异常" if filter == "Debuff" else ("无增益" if filter == "Buff" else "无状态")
 		_txt(c, f, tip, 16, BODY_Y + 28.0, w - 32.0, "center", XUiSkin.TEXT_3, 16, 28)
 	var start := page * page_size()
 	var card_bg := XUiSkin.surface_overlay("s2") if XUiSkin.detail_on() else (Color(0.95, 0.90, 0.82, 0.048) if XUiSkin.polish_on() else Color(1, 1, 1, 0.04))   # T349 D1b：子卡底 S2

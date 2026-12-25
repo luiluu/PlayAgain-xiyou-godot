@@ -405,7 +405,7 @@ func _status_panel(b: XBattleScene, a: XActor) -> void:
 	var other: XActor = mem[(mem.find(a) + 1) % mem.size()]
 	_check("status_step_actor", p.actor() == other and p.party.index == p.index, [p.index])
 	_check("status_keep_tab", p.tab == "异常")
-	_check("status_empty_text", p.list.empty_text == "当前没有异常状态")
+	_check("status_empty_text", p.list.empty_text == "无异常状态")
 	p.close()
 	await _frames(3)
 	_check("status_closed", b.status_panel == null and b.cmd_win.active)

@@ -205,7 +205,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _drag.active():
 				var tap := _drag.release()
 				XKeyMap.handled(self)
-				if tap and _press_event != null:
+				if tap and _press_event != null and _hit(mb.position) == _hit(_press_event.position):
 					super._unhandled_input(_press_event)
 				_press_event = null
 				return
@@ -318,8 +318,12 @@ func _draw_row(i: int, body: Font, num: Font) -> void:
 		var rw := body.get_string_size(reason, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX).x
 		XUiSkin.ds(self, body, Vector2(x - rw, cy + 5), reason, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX, Color(XUiSkin.DOWN, 0.9))
 		x -= rw + 10
-	# 名字（放不下就截短）
+	# 名字（放不下就截短）；T893：启封主动技在名字前画类别角标（淡色、形状可辨）
 	var nx := r.position.x + 50 + 16.0 * (sk - 1.0)
+	var cat_key := str(e.get("cat_key", ""))
+	if cat_key != "" and XTianqiSkillCategory.on():
+		XTianqiSkillCategory.draw_badge(self, cat_key, Vector2(nx + 5.5, cy), 5.5, a)
+		nx += 16.0
 	var nfs := XSkinSelScale.fs(XUiSkin.FS_LIST, sk, floori(ROW_H * 0.6))
 	var name_col: Color = e.get("color", XUiSkin.TEXT) if e.get("color") is Color else XUiSkin.TEXT
 	if i == index:

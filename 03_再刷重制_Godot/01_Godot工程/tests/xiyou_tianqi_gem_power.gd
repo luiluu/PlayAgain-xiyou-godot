@@ -161,7 +161,7 @@ func _run() -> void:
 				head_sec = sec.title
 			elif str(r.text).contains("生命 +30"):
 				line_sec = sec.title
-	_check("skin_gem_lines_same_section", head_sec != "" and head_sec == line_sec and head_sec != "自带", [head_sec, line_sec])
+	_check("skin_gem_lines_same_section", head_sec != "" and head_sec == line_sec and head_sec != "基础", [head_sec, line_sec])
 	var card := {"sections": []}
 	XTianqiGemPower.dress_card(none, XDB.rec("Items", STONE), "upgrade", -1, card)
 	_check("dress_card_section", card.sections.size() == 1 and card.sections[0].title == "镶在这件装备上" and str(card.sections[0].rows[0].text).begins_with("光耀"), card)
@@ -307,7 +307,7 @@ func _run() -> void:
 	# P2：非天启档（总开关开着、但当前存档不是天启档）——图鉴不画说明行
 	var keep_state: XState = XState.current
 	XState.current = null
-	_check("nontianqi_book_no_note", XInlayBook.status_ops(rec, 0).size() == book_off.size() and not JSON.stringify(XInlayBook.status_ops(rec, 0)).contains("光耀"))
+	_check("nontianqi_book_no_note", XInlayBook.status_ops(rec, 0).size() == book_off.size() + 1 and not JSON.stringify(XInlayBook.status_ops(rec, 0)).contains("光耀"))
 	XState.current = keep_state
 	# 显示函数不改八项、不改伤害：开着先量一次，把所有显示函数都调一遍，再量一次，必须相同（真战斗，随机数固定）
 	var params_before: Array = (XTianqiGear.effective_params(g) as Array).duplicate()

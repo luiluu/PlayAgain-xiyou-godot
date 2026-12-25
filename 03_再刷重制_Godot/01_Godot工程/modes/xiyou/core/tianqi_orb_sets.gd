@@ -52,19 +52,19 @@ const SETS := [
 		"index": 4, "key": "chunsheng", "name": "春生", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [3, 5, 6, 8, 10],
 		"effect_tpl": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命的%s%%（每回合最多一次）",
-		"rule": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命对应比例（每回合最多一次，满血不溢出）",
+		"rule": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命对应比例（每回合限 1 次，不超上限）",
 	},
 	{
 		"index": 5, "key": "jianpo", "name": "剑魄", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "受到敌人攻击后，自己下一次物理攻击的暴击率和暴击伤害各提高%s%%",
-		"rule": "受到敌人攻击后，自己下一次物理攻击的暴击率和暴击伤害各提高对应比例（连续挨打不叠加，打出物理攻击后消耗；持续伤害不触发）",
+		"effect_tpl": "受击后，下次物理攻击暴击率与爆伤各提高 %s%%",
+		"rule": "受击后，下次物理攻击暴击率与爆伤各提高对应比例（不叠加，攻后消耗；持续伤害不触发）",
 	},
 	{
 		"index": 6, "key": "yinglie", "name": "影猎", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "攻击本回合还没出手的敌人时，额外附带这次伤害%s%%的黑暗伤害",
-		"rule": "攻击本回合还没出手的敌人时，额外附带这次伤害对应比例的黑暗伤害（不再暴击、不触发元素效果、不二次附伤）",
+		"effect_tpl": "攻击本回合未行动的敌人时，附带此次伤害 %s%% 的黑暗伤害",
+		"rule": "攻击本回合未行动的敌人时，附带此次伤害对应比例的黑暗伤害（不暴击、不触发元素效果、不二次附伤）",
 	},
 	{
 		"index": 7, "key": "leiming", "name": "雷鸣", "is_dmg": false,
@@ -75,14 +75,14 @@ const SETS := [
 	{
 		"index": 8, "key": "yaoyue", "name": "曜岳", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "造成物理、大地或神圣伤害时，自身物防、魔防和异常抗性提高%s%%，持续2回合",
-		"rule": "造成物理、大地或神圣伤害时，自身物防、魔防和异常抗性提高对应比例，持续2回合（刷新不叠加）",
+		"effect_tpl": "造成物理、大地或神圣伤害时，自身双抗与异常抗性 +%s%%，持续 2 回合",
+		"rule": "造成物理、大地或神圣伤害时，自身双抗与异常抗性提高对应比例，持续 2 回合（刷新不叠加）",
 	},
 	{
 		"index": 9, "key": "yexing", "name": "夜行", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
-		"effect_tpl": "每次行动后，自身物理闪避率和魔法闪避率各提高%s%%，持续至自己下次行动前",
-		"rule": "每次行动后，自身物理闪避率和魔法闪避率各提高对应比例，持续至自己下次行动前（被控制跳过行动时不刷新）",
+		"effect_tpl": "行动后双闪避 +%s%%，至下次行动前",
+		"rule": "行动后物理闪避率与魔法闪避率各提高对应比例，至下次行动前（被控制跳过行动时不刷新）",
 	},
 ]
 
@@ -808,7 +808,7 @@ static func _is_nature_or_heal(u: XActor, skill: Dictionary) -> bool:
 	var dmg_type := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if dmg_type == 3:
 		return true
-	if XTianqiRunewords.matches_skill("heal", skill):
+	if XTianqiRunewords.matches_skill("heal", skill, u):
 		return true
 	if XDamage.action_elements(skill, u).has(6) or XDamage.original_elements(skill, u).has(6):
 		return true

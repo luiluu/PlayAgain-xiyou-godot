@@ -281,12 +281,12 @@ static func _say_item(host, item: Dictionary) -> void:
 
 static func _say_core(host, core: Dictionary) -> void:
 	if not core.is_empty():
-		await _say(host, "得到了 \\c[2]%s\\c[0]。" % core_name(core))
+		await _say(host, "获得 \\c[2]%s\\c[0]。" % core_name(core))
 
 
 static func _say_jinran(host, n: int) -> void:
 	if n > 0:
-		await _say(host, "得到了 \\c[2]%s ×%d\\c[0]。" % [XTianqiJinran.MATERIAL_NAME, n])
+		await _say(host, "获得 \\c[2]%s ×%d\\c[0]。" % [XTianqiJinran.MATERIAL_NAME, n])
 
 
 ## 开场「天外裂」打完（输赢都走）：第一件净印；撑过的再给额外奖励
@@ -296,7 +296,7 @@ static func after_rift(host, s: XState, line: String, survived: bool) -> void:
 	if survived:
 		var got_list := grant_survival(s, line)
 		if not got_list.is_empty():
-			await _say(host, "撑过了天外裂：得到了 %s。" % "、".join(PackedStringArray(got_list)))
+			await _say(host, "渡过裂隙，获得 %s。" % "、".join(PackedStringArray(got_list)))
 	await _say_item(host, grant_seal(s, line, "opening"))
 
 

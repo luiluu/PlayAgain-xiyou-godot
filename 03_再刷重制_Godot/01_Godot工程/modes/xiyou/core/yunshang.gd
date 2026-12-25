@@ -77,7 +77,7 @@ const TRANSFER_DEBUFFS := [5, 6, 7, 8, 9, 10, 17, 18, 19, 20, 21, 29, 30, 33, 37
 	1650, 1654, 1755, 2503, 2504, 2505, 2506, 2507, 2508, 2509, 2510, 2511, 2512, 2513, 2580]
 const SHARE_BUFFS := [43, 55, 64, 65, 72, 78, 82, 92, 113, 117, 119, 123, 130, 158, 162, 166, 168, 174, 193, 194, 205, 207, 209, 211, 215, 222, 230,
 	232, 237, 248, 267, 271, 273, 276, 287, 327, 380, 472, 519, 525, 531, 557, 565, 576, 592, 593, 619, 624, 626, 628, 635, 645, 688, 689, 803, 805, 806,
-	807, 808, 828, 829, 834, 933, 953, 1013, 1017, 1027, 1046, 1303, 1304, 1321, 1598, 1606, 1619, 1620, 1655, 2517, 2628, 2629, 10882]  # 10882 流光（T928 启封专用，烁能护腿）
+	807, 808, 828, 829, 834, 933, 953, 1013, 1017, 1027, 1046, 1303, 1304, 1321, 1598, 1606, 1619, 1620, 1655, 2517, 2628, 2629, 10890]  # 10890 流光（T928 启封专用，烁能护腿）
 const RECRUIT_TEXT := "云裳已加入队伍"
 const RECRUITED_FLAG := "_codexYunshangRecruited"
 const GATES := {10270: [1, 0], 10271: [10, 0], 10272: [20, 0], 10273: [35, 1], 10274: [50, 2], 10275: [35, 1], 10276: [25, 0], 10277: [30, 0],
@@ -893,10 +893,11 @@ static func _robe_hit(logic, u, d: Dictionary) -> Array:
 
 static func _command(logic, u, id: int, t) -> void:
 	if id == WIND:
-		for m in logic.actors:
+		var blown: Array = XTianqiBrand.filter_team(logic, u, logic.actors)  # T902 不合群：过线的队友不加敏捷，也不提前
+		for m in blown:
 			wind_until[m] = round + 1
 			_refresh(m)
-		var allies: Array = logic.current_order.filter(func(x): return x is XActor and not _acted.has(x))
+		var allies: Array = logic.current_order.filter(func(x): return x is XActor and not _acted.has(x) and (blown.has(x) or not logic.actors.has(x)))
 		allies.sort_custom(func(x, y): return x.agi > y.agi)
 		var rest: Array = logic.current_order.filter(func(x): return not allies.has(x))
 		logic.current_order.assign(allies + rest)
@@ -919,7 +920,8 @@ static func _exchange(logic, u, t) -> void:
 	if awake(u) and bool(d.exchange_charge):
 		d.exchange_charge = false
 		var bad := {}
-		for x in logic.actors:
+		var team: Array = XTianqiBrand.filter_team(logic, u, logic.actors)  # T902 不合群：过线队友的减益不转走，夺来的增益也不给他
+		for x in team:
 			for i in x.state_ids:
 				if bad_ids.has(int(i)) and not bad.has(int(i)):
 					bad[int(i)] = x
@@ -935,13 +937,13 @@ static func _exchange(logic, u, t) -> void:
 			for x in logic.alive(logic.enemies):
 				ok = state_copy(logic, bad[i], x, i) or ok
 			if ok:
-				for x in logic.actors:
+				for x in team:
 					logic._state_remove(x, i)
 		var gk: Array = good.keys()
 		gk.sort()
 		for i in gk:
 			var ok := false
-			for x in logic.actors:
+			for x in team:
 				ok = state_copy(logic, good[i], x, i) or ok
 			if ok:
 				for x in logic.alive(logic.enemies):
@@ -1545,13 +1547,14 @@ static func ai_profile(a, rec: Dictionary) -> Dictionary:
 				var bad := {}
 				var good := {}
 				var ids := transfer_debuffs()
-				for f in (c.friends as Array).filter(func(x): return x.is_alive()):
+				var team: Array = XTianqiBrand.filter_team(ai.logic, a, c.friends).filter(func(x): return x.is_alive())  # T902：估分跟出手一样
+				for f in team:
 					for sid in f.state_ids:
 						if ids.has(int(sid)) and (c.foes as Array).any(func(e): return not e.state_ids.has(sid) and _ai_accept(ai.logic, e, int(sid))):
 							bad[int(sid)] = true
 				for e in c.foes:
 					for sid in e.state_ids:
-						if SHARE_BUFFS.has(int(sid)) and (c.friends as Array).any(func(f): return not f.state_ids.has(sid) and _ai_accept(ai.logic, f, int(sid))):
+						if SHARE_BUFFS.has(int(sid)) and team.any(func(f): return not f.state_ids.has(sid) and _ai_accept(ai.logic, f, int(sid))):
 							good[int(sid)] = true
 				count = bad.size() + mini(3, good.size())
 			return count * 8500.0 * (1.0 if bool(c.longFight) else 0.15)

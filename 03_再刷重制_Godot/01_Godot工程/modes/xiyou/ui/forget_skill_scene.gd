@@ -204,15 +204,15 @@ func _gui_input(event: InputEvent) -> void:
 # ---- T307 卡 O：天启篇新界面（版型一、不画环）----
 ## 玩家可见新字（待小A 审）
 const T_TITLE := "技能遗忘"
-const T_KEPT := "记着"
+const T_KEPT := "已习得"
 const T_GONE := "已遗忘"
 const T_FORGET := "遗忘"
-const T_RECALL := "记回来"
-const T_EMPTY := "没有可以遗忘的技能"
+const T_RECALL := "恢复"
+const T_EMPTY := "无可遗忘技能"
 const T_DESC := "说明"
-const T_AFTER := "遗忘了会怎样"
-const T_AFTER_KEPT := "遗忘后不能再使用这个技能，如果它带有被动效果也会暂时失效；随时可以再来记回来。"
-const T_AFTER_GONE := "已经遗忘，现在用不了，如果它带有被动效果也已失效；点「记回来」就能恢复。"
+const T_AFTER := "说明"
+const T_AFTER_KEPT := "遗忘后不可用，被动失效；可随时恢复。"
+const T_AFTER_GONE := "已遗忘，被动失效；点「恢复」重用。"
 
 var _skin_syncing := false
 
@@ -250,8 +250,19 @@ static func type_name(sk: Dictionary) -> String:
 ## 一行（测试按 T254 3.12 对应表核）
 static func skin_row(r: Dictionary) -> Dictionary:
 	var sk := XDB.rec("Skills", int(r.id))
-	return {"text": str(sk.get("name", "")), "icon": int(sk.get("iconIndex", 0)), "color": XSkinSkillPage.name_color(sk), "sub": type_name(sk),
+	var row := {"text": str(sk.get("name", "")), "icon": int(sk.get("iconIndex", 0)), "color": XSkinSkillPage.name_color(sk), "sub": type_name(sk),
 		"right": T_KEPT if r.kept else T_GONE, "right_color": XUiSkin.TEXT_2 if r.kept else XUiSkin.DOWN}
+	if XTianqiSkillCategory.on():
+		var sid := int(r.id)
+		var tier := XTianqiSkillCategory.tier_of(null, sid)
+		if tier != "":
+			row["sub"] = ""
+			var spans := [{"badge_cat": tier, "text": XTianqiSkillCategory.tier_name(tier), "color": XTianqiSkillCategory.color(tier)}]
+			var role := XTianqiSkillCategory.role_of(null, sid)
+			if role != "" and role != "damage":
+				spans.append({"text": XTianqiSkillCategory.role_name(role), "color": XTianqiSkillCategory.color(role)})
+			row["sub_spans"] = spans
+	return row
 
 
 func skin_card() -> Dictionary:
@@ -265,12 +276,26 @@ func skin_card() -> Dictionary:
 	var help := XHelpCard.content(view, "skill", bool(view.get("skill_copy", false)), 300.0)
 	XHelpCard.cost_actor = null
 	var secs := []
-	var desc := XSkinTemplatePage.help_rows(help)
-	if not desc.is_empty():
-		secs.append({"title": T_DESC, "rows": desc})
+	var dsecs := []
+	var shints := []
+	var card_desc := ""
+	var cat_tag := XTianqiSkillCategory.tag_parts(actor, view) if XTianqiSkillCategory.on() else {}
+	if XHelpCard.SECTIONS and XTianqiSkillCategory.panel_v2_on():
+		var sd := XHelpCard.skin_card_data(help, view, actor)
+		secs = (sd.get("sections", []) as Array).duplicate()
+		dsecs = (sd.get("detail_sections", []) as Array).duplicate()
+		shints = (sd.get("state_hints", []) as Array).duplicate()
+		card_desc = str(sd.get("desc", ""))
+		if cat_tag.is_empty():
+			cat_tag = sd.get("category_tag", {})
+	else:
+		var desc := XSkinTemplatePage.help_rows(help)
+		if not desc.is_empty():
+			secs.append({"title": T_DESC, "rows": desc})
 	secs.append({"title": T_AFTER, "rows": [{"text": T_AFTER_KEPT if r.kept else T_AFTER_GONE, "color": XUiSkin.TEXT if r.kept else XUiSkin.DOWN}]})
+	var sub_txt := (T_GONE if not r.kept else "") if not cat_tag.is_empty() else (type_name(sk) + ("　" + T_GONE if not r.kept else ""))
 	return {"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(actor, int(r.id)), "title_color": XSkinSkillPage.name_color(sk),
-		"subtitle": type_name(sk) + ("　" + T_GONE if not r.kept else ""), "sections": secs,
+		"category_tag": cat_tag, "subtitle": sub_txt, "desc": card_desc, "sections": secs, "detail_sections": dsecs, "state_hints": shints,
 		"buttons": [{"text": T_FORGET if r.kept else T_RECALL, "primary": true}]}
 
 

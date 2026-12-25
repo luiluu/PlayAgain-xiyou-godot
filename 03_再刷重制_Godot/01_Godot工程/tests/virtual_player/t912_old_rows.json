@@ -1,0 +1,78 @@
+{
+ "skills": {
+  "5685": null,
+  "5687": {
+   "actor": 108,
+   "name": "凤霞",
+   "kind": "被动",
+   "desc": [
+    "效果：姿态：魔法上限的一成算进魔攻"
+   ],
+   "note_remove": [
+    "passivePBST\\d",
+    "passiveXPBST\\d",
+    "passiveELUP\\d+",
+    "passiveHarmRi",
+    "passiveCrHarmRi",
+    "passiveHarmRe\\d+",
+    "SkillPass\\d+",
+    "passiveAPLUS",
+    "AgainUseAll",
+    "passiveIRUP",
+    "passiveGRUP",
+    "passiveSPBST\\d",
+    "ConsumeReduce\\w+",
+    "passiveEXTTP",
+    "DepassiveHarmRe\\d+",
+    "Element Amplify \\d+",
+    "StartPushState\\d+",
+    "StartWTPushState\\d+",
+    "StartAEPushState\\d+",
+    "RecPushState\\d+",
+    "PushState\\d+",
+    "passiveELEM\\d+",
+    "SkETypeHarmRi\\d+"
+   ],
+   "note_sub": [
+    [
+     "<pos=APs text=(?!\\\\c|冷却|对象|消耗|目标)[^>]*>\\n?",
+     ""
+    ]
+   ],
+   "_hidden_desc": [
+    "效果:姿态：魔法上限的一成算进魔攻（其余姿态暂未实装）"
+   ]
+  },
+  "5689": null,
+  "5691": {
+   "actor": 108,
+   "name": "穹极",
+   "kind": "功能",
+   "cooldown": 6,
+   "header": {
+    "冷却时间": "6回合"
+   },
+   "desc": [
+    "效果：姿态：清除减益",
+    "代价：最大生命 −80%，持续到战斗结束或被净化；习得「全力全開」后没有此代价"
+   ],
+   "note_sub": [
+    [
+     "<pos=APs text=(?!\\\\c|冷却|对象|消耗|目标)[^>]*>\\n?",
+     ""
+    ]
+   ]
+  },
+  "5694": null,
+  "5698": null
+ },
+ "states": {
+  "1769": null,
+  "1776": null,
+  "1789": null,
+  "1306": {
+   "hp_cost_floor": 1,
+   "_note": "T908：爱莉每回合末给全队扣自己当前生命的 13%（原版写明的代价），启封最低留 1 点，不把队友和自己扣到倒下"
+  }
+ }
+}

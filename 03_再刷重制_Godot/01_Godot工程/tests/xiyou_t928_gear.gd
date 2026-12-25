@@ -40,7 +40,7 @@ const TEXT := {
 	"armor:1196": ["\\c[1]特效:圣疗(治疗值+600，治疗效果+2%)"],
 	"armor:2610": ["\\c[1]特效:黑耀魔能(所有伤害+2%)"],
 }
-const FLOW := 10882  # 流光
+const FLOW := 10890  # 流光
 const UP := ["armor:3774", "armor:3775", "armor:3776", "armor:3777", "armor:3784", "armor:3785", "armor:3786",
 	"weapon:1609", "weapon:1610", "weapon:1611", "weapon:1612", "weapon:1613", "weapon:1614", "weapon:1615", "weapon:1616"]
 ## 元素标签改过的件 → 改完的元素（1 物 2 火 3 冰 4 地 5 雷 6 自然 7 奥术 8 圣 9 暗 10 治疗）

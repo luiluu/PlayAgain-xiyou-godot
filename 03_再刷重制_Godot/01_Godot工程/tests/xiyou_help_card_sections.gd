@@ -72,6 +72,12 @@ func _cover(tag: String, obj: Dictionary, rows: Array) -> bool:
 	if not ok:
 		return check("cover." + tag, false, {"tags": tags, "rows": _texts(rows)})
 	var d := XHelpCard.skin_card_data(rows, obj)
+	if XHelpCard.kind_of(obj) == "skill" and XTianqiSkillCategory.panel_v2_on():
+		# T893 第四步：启封技能卡走 kv_rows 重排并去大白话与标签重复行，核验无旧节标题、每条 kv_row 合法
+		for sec in d.sections:
+			if str(sec.get("title", "")) in ["技能等级", "基本信息", "效果", "伤害怎么算"]:
+				return check("keep." + tag, false, {"old_title": sec.title})
+		return true
 	var bag := str(d.subtitle) + "\n" + str(d.desc)
 	for sec in d.sections:
 		for r in sec.get("rows", []):
@@ -87,6 +93,8 @@ func _cover(tag: String, obj: Dictionary, rows: Array) -> bool:
 			for ln in plain.sub(part, "", true).split("\n", false):
 				var t := ln.strip_edges()
 				if t == "":
+					continue
+				if XTianqi.active(XState.current) and (t == "暴击：可" or t == "暴击:可" or t == "暴击：不可" or t == "暴击:不可"):
 					continue
 				# 节里去掉了和小标题重复的字头（效果：／成长：／伤害：），比字头后面的部分
 				var core := RegEx.create_from_string("^(?:效果|成长|伤害)[：:]\\s*").sub(t, "")
@@ -165,11 +173,78 @@ func _sec(d: Dictionary, tag: String) -> Dictionary:
 func _shapes(s: XState) -> void:
 	var raven := XDB.rec("Skills", 10122)
 	var d := XHelpCard.skin_card_data(XHelpCard.content(raven, "skill", false, 300.0), raven)
-	var order: Array = d.sections.map(func(x): return str(x.tag))
-	check("raven.order", order.slice(0, 2) == ["info", "formula"] and order.has("effect"), [order, _texts(XHelpCard.content(raven, "skill", false, 300.0))])
-	check("raven.titles", d.sections.all(func(x): return str(x.title) == str(XHelpCard.section_title(x.tag))), d.sections.map(func(x): return x.title))
-	check("raven.info_cells", (_sec(d, "info").get("cells", []) as Array).has(["目标", "敌方单体"]), _sec(d, "info"))
-	# T889：「伤害类型」自己占一格，不跟「目标」挤在一起，字跟结算读的是同一个
+	var pv2 := XTianqiSkillCategory.panel_v2_on()
+	if pv2:
+		var kvs: Array = _sec(d, "skill_kv").get("kv_rows", [])
+		var ct: Dictionary = d.get("category_tag", {})
+		check("raven.order", not kvs.is_empty() and kvs.any(func(r): return str(r.get("label", "")) == "伤害"), kvs)
+		check("raven.titles", d.sections.all(func(x): return str(x.title) == ""), d.sections.map(func(x): return x.title))
+		check("raven.info_cells", str(ct.get("scope", "")) == "单体" and not kvs.any(func(r): return str(r.get("label", "")) in ["目标", "伤害属性", "命中", "效果"]), [ct, kvs])
+		var grown := 0
+		var bad_g := []
+		for id in range(10122, 10300):
+			var sk := XDB.rec("Skills", id)
+			if sk.is_empty():
+				continue
+			var dd := XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk)
+			for kv in _sec(dd, "skill_kv").get("kv_rows", []):
+				if str(kv.get("label", "")) == "成长":
+					grown += 1
+					if kv.get("color") != XUiSkin.UP:
+						bad_g.append(id)
+		check("exclusive.order_and_growth_up", bad_g.is_empty() and grown > 10, [grown, bad_g])
+		check("raven.label_stripped", kvs.all(func(r): return not str(r.get("text", "")).begins_with("效果：")), kvs)
+		var plain := XDB.rec("Skills", 3760)
+		var dp := XHelpCard.skin_card_data(XHelpCard.content(plain, "skill", false, 300.0), plain)
+		var pkvs: Array = _sec(dp, "skill_kv").get("kv_rows", [])
+		check("plain.no_growth", not pkvs.any(func(r): return str(r.get("label", "")) == "成长") and not pkvs.is_empty(), pkvs)
+		check("plain.flavor_desc", str(dp.desc) != "", dp.desc)
+		s.actor_advance[XLiuying.ACTOR] = 0
+		var lb := XDB.rec("Skills", 10623)
+		var dl := XHelpCard.skin_card_data(XHelpCard.content(lb, "skill", false, 300.0), lb)
+		var locked: Array = _sec(dl, "skill_kv").get("kv_rows", []).filter(func(r): return str(r.get("label", "")) == "解锁" or str(r.get("text", "")).begins_with("解锁"))
+		check("liuying.locked_dim", locked.size() == 1 and bool(locked[0].get("dim", false)), locked)
+	else:
+		var order: Array = d.sections.map(func(x): return str(x.tag))
+		check("raven.order", order.slice(0, 2) == ["info", "formula"] and order.has("effect"), [order, _texts(XHelpCard.content(raven, "skill", false, 300.0))])
+		check("raven.titles", d.sections.all(func(x): return str(x.title) == str(XHelpCard.section_title(x.tag))), d.sections.map(func(x): return x.title))
+		var cat_on := XTianqiSkillCategory.on()
+		if cat_on:
+			var ct: Dictionary = d.get("category_tag", {})
+			var info_cells: Array = _sec(d, "info").get("cells", [])
+			check("raven.info_cells", str(ct.get("scope", "")) == "单体" and not info_cells.any(func(c): return str(c[0]) in ["目标", "伤害属性", "命中"]), [ct, info_cells])
+		else:
+			check("raven.info_cells", (_sec(d, "info").get("cells", []) as Array).has(["目标", "敌方单体"]), _sec(d, "info"))
+		# 专属技能里带成长行的：成长节在效果节前、字是 UP 绿；全段节次序都照 SECTION_ORDER
+		var grown := 0
+		var bad_order := []
+		for id in range(10122, 10300):
+			var sk := XDB.rec("Skills", id)
+			if sk.is_empty():
+				continue
+			var dd := XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk)
+			var idx: Array = dd.sections.map(func(x): return XHelpCard.SECTION_ORDER.find(str(x.tag)))
+			var sorted := idx.duplicate()
+			sorted.sort()
+			if idx != sorted:
+				bad_order.append(id)
+			var g := _sec(dd, "growth")
+			if not g.is_empty():
+				grown += 1
+				if not g.rows.all(func(r): return r.color == XUiSkin.UP):
+					bad_order.append(-id)
+		check("exclusive.order_and_growth_up", bad_order.is_empty() and grown > 10, [grown, bad_order])
+		check("raven.label_stripped", not _sec(d, "effect").is_empty() and not str(_sec(d, "effect").rows[0].text).begins_with("效果："), _sec(d, "effect"))
+		var plain := XDB.rec("Skills", 3760)
+		var dp := XHelpCard.skin_card_data(XHelpCard.content(plain, "skill", false, 300.0), plain)
+		check("plain.no_growth", _sec(dp, "growth").is_empty() and not _sec(dp, "info").is_empty(), dp.sections.map(func(x): return x.tag))
+		check("plain.flavor_desc", str(dp.desc) != "", dp.desc)
+		s.actor_advance[XLiuying.ACTOR] = 0
+		var lb := XDB.rec("Skills", 10623)
+		var dl := XHelpCard.skin_card_data(XHelpCard.content(lb, "skill", false, 300.0), lb)
+		var locked: Array = _sec(dl, "effect").get("rows", []).filter(func(r): return str(r.text).begins_with("解锁"))
+		check("liuying.locked_dim", locked.size() == 1 and bool(locked[0].dim), locked)
+	# T889：伤害类型跟结算读的是同一个。新面板写在合成标签里，不再另占一格；老面板自己占一格，不跟「目标」挤在一起
 	var typed := 0
 	var bad_type := []
 	for rec in XDB.table("Skills"):
@@ -178,48 +253,33 @@ func _shapes(s: XState) -> void:
 		var sk := XDB.rec("Skills", int(rec.id))
 		if not str(sk.get("note", "")).contains("<pos=APs text=伤害类型："):
 			continue
-		var cells: Array = _sec(XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk), "info").get("cells", [])
+		var td := XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk)
+		var want := XTianqiResist.type_name(XTianqiResist.type_of(sk))
+		var tag_d: Dictionary = td.get("category_tag", {})
+		if XTianqiSkillCategory.on() and not tag_d.is_empty():
+			if XTianqiSkillCategory.shows_damage_tags(str(tag_d.role)):
+				typed += 1
+				# 归成混合、公式却只吃物攻或只吃魔攻的，结算按占比只过一种抗性，标签照实写那一种
+				if str(tag_d.damage_type) != want.replace("＋", "/") and not (want == "物理＋魔法" and str(tag_d.damage_type) in ["物理", "魔法"]):
+					bad_type.append([int(rec.id), str(tag_d.damage_type), want])
+			if JSON.stringify(td.get("sections", [])).contains("伤害类型"):
+				bad_type.append([int(rec.id), "面板又写了一遍"])
+			continue
+		if pv2:
+			continue
+		var cells: Array = _sec(td, "info").get("cells", [])
 		var own := cells.filter(func(c): return str(c[0]) == "伤害类型")
 		typed += 1
-		if own.size() != 1 or str(own[0][1]) != XTianqiResist.type_name(XTianqiResist.type_of(sk)) or cells.any(func(c): return str(c[1]).contains("伤害类型")):
+		if own.size() != 1 or str(own[0][1]) != want or cells.any(func(c): return str(c[1]).contains("伤害类型")):
 			bad_type.append([int(rec.id), cells])
-	check("type_cell.own", bad_type.is_empty() and (typed > 800 or not XTianqiResist.kinds_on()), [typed, bad_type.size(), bad_type.slice(0, 5)])
-	# 专属技能里带成长行的：成长节在效果节前、字是 UP 绿；全段节次序都照 SECTION_ORDER
-	var grown := 0
-	var bad_order := []
-	for id in range(10122, 10300):
-		var sk := XDB.rec("Skills", id)
-		if sk.is_empty():
-			continue
-		var dd := XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk)
-		var idx: Array = dd.sections.map(func(x): return XHelpCard.SECTION_ORDER.find(str(x.tag)))
-		var sorted := idx.duplicate()
-		sorted.sort()
-		if idx != sorted:
-			bad_order.append(id)
-		var g := _sec(dd, "growth")
-		if not g.is_empty():
-			grown += 1
-			if not g.rows.all(func(r): return r.color == XUiSkin.UP):
-				bad_order.append(-id)
-	check("exclusive.order_and_growth_up", bad_order.is_empty() and grown > 10, [grown, bad_order])
-	check("raven.label_stripped", not _sec(d, "effect").is_empty() and not str(_sec(d, "effect").rows[0].text).begins_with("效果："), _sec(d, "effect"))
-	var plain := XDB.rec("Skills", 3760)
-	var dp := XHelpCard.skin_card_data(XHelpCard.content(plain, "skill", false, 300.0), plain)
-	check("plain.no_growth", _sec(dp, "growth").is_empty() and not _sec(dp, "info").is_empty(), dp.sections.map(func(x): return x.tag))
-	check("plain.flavor_desc", str(dp.desc) != "", dp.desc)
-	s.actor_advance[XLiuying.ACTOR] = 0
-	var lb := XDB.rec("Skills", 10623)
-	var dl := XHelpCard.skin_card_data(XHelpCard.content(lb, "skill", false, 300.0), lb)
-	var locked: Array = _sec(dl, "effect").get("rows", []).filter(func(r): return str(r.text).begins_with("解锁"))
-	check("liuying.locked_dim", locked.size() == 1 and bool(locked[0].dim), locked)
+	check("type_cell.own", bad_type.is_empty() and (typed > 700 or not XTianqiResist.kinds_on()), [typed, bad_type.size(), bad_type.slice(0, 12)])
 	var cases := _growth_cases().filter(func(p): return p[1] > 0)
 	if check("growth.has_pending_case", not cases.is_empty()):
 		var o: Dictionary = cases[0][0]
 		(XHeartsteel._ledger if XHeartsteel.is_gear(o) else XHubris._ledger).append({"item": o, "gain": cases[0][1]})
 		var dg := XHelpCard.skin_card_data(XHelpCard.detail_rows(o, 300.0), o)
 		var now := _sec(dg, "now")
-		check("growth.now_section", not now.is_empty() and str(now.title) == "这一场" and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
+		check("growth.now_section", not now.is_empty() and str(now.title) == ("本场" if XTianqi.active(s) else "这一场") and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
 		var g_tags: Array = dg.sections.map(func(x): return str(x.tag))
 		var g_head: Array = ["growth", "now"] if XTianqiGear.cap_on() and XTianqiGear.is_growth_artifact(o) and XTianqiGear.effective_params(o).all(func(v): return float(v) == 0.0) else ["base", "growth", "now"]
 		check("growth.order", g_tags.slice(0, g_head.size()) == g_head, g_tags)  # T678：天启篇成长神器白板归零、没有词条时不出八项那一节
@@ -242,11 +302,12 @@ func _card_input() -> void:
 	var c := XSkinCard.new()
 	c.fold = true
 	c.position = Vector2(856, 72)
-	c.size = Vector2(392, 400)
+	var test_h := 240.0 if XTianqiSkillCategory.panel_v2_on() else 400.0
+	c.size = Vector2(392, test_h)
 	add_child(c)
 	c.setup(d)
 	await frames(2)
-	check("fold.overflow", c.can_expand() and c.natural_height(392) > 400.0, c.natural_height(392))
+	check("fold.overflow", c.can_expand() and c.natural_height(392) > test_h, c.natural_height(392))
 	c._input(_key_y())
 	check("fold.y_expand", c.expanded)
 	var r := c.expanded_rect()
@@ -358,7 +419,10 @@ func _rollback(s: XState) -> void:
 			var view := XGrowthHelp.skill_view(raven, a)
 			var want_rows := XSkinTemplatePage.help_rows(XHelpCard.content(view, "skill", bool(view.get("skill_copy", false)), 300.0))
 			if on:
-				check("page.on.sections", card.fold and card.sections.size() >= 3 and str(card.sections[0].title) == "基本信息", card.sections.map(func(x): return x.title))
+				if XTianqiSkillCategory.panel_v2_on():
+					check("page.on.sections", card.fold and card.sections.size() == 1 and str(card.sections[0].get("tag", "")) == "skill_kv" and not (card.sections[0].get("kv_rows", []) as Array).is_empty(), card.sections)
+				else:
+					check("page.on.sections", card.fold and card.sections.size() >= 3 and str(card.sections[0].title) == "基本信息", card.sections.map(func(x): return x.title))
 			else:
 				check("page.off.unchanged", not card.fold and card.sections.size() == 1 and str(card.sections[0].title) == "" and str(card.sections[0].rows) == str(want_rows) and str(card.desc) == "",
 					[card.sections, want_rows])

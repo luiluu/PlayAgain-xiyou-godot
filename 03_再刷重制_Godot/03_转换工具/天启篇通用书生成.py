@@ -49,7 +49,10 @@ SPECIAL_ACTIVE = {124, 282, 642}
 ACTIVE_KEEP_EVENTS = {5544, 5545}
 RANKED_SERIES = (5091, 5095, 6128, 6150, 6163)
 UTILITY = {1821: '解除中毒', 2824: '为全队施加光明护盾', 5544: '解除敌方护盾',
-           5545: '转换敌方免疫', 6507: '激励全队并恢复资源', 6609: '为自身充能'}
+           5545: '转换敌方免疫', 6507: '全队获得「激励」（六维 +5%，2 回合）', 6609: '为自身充能'}
+# T912：给全队挂增益的两本。状态 994、993 的数写在 general_books.json 的 states；6507 排在说明后面，6620 排在治疗前面
+BUFF_TAIL = {6507: '效果：全队回复 50% 生命、50% 魔法、50 TP'}
+BUFF_HEAD = {6620: '效果：全队获得「PUA*终极大师版」（六维 +10%，2 回合）'}
 
 # T928：戴着某件装备才多打几段的招（段数在 seq 里留，总增量在 conds 的 mult 里压平），生成完整行后盖上去
 GEAR_HITS = {
@@ -186,9 +189,13 @@ def active_row(sk, states, replacement=False):
     elif kind == 3:
         heal = 8 if area else 12
         row['heal'] = {'mhp_pct': heal / 100}
-        row['desc'] = [f'效果：恢复目标 {heal}% 最大生命']
+        row['desc'] = [f'效果：回复目标 {heal}% 最大生命']
     else:
         row['desc'] = [f'效果：{UTILITY[sid]}']
+    if sid in BUFF_TAIL:
+        row['desc'].append(BUFF_TAIL[sid])
+    if sid in BUFF_HEAD:
+        row['desc'].insert(0, BUFF_HEAD[sid])
 
     # 移走伤害书旧强制施放公共事件。纯辅助两项保留其原生功能入口。
     removed = [[44, e['dataId']] for e in sk['effects'] if e['code'] == 44 and sid not in ACTIVE_KEEP_EVENTS]
@@ -280,7 +287,7 @@ def share_damage_budget(sid, output, stats):
 def passive_desc(output, stats, skills, states, system):
     labels, elements, types = [], {}, {}
     named_skills, weapons, procs = defaultdict(list), defaultdict(list), defaultdict(list)
-    misc = {'passiveHarmRi': '最终伤害', 'passiveCrHarmRi': '暴击伤害',
+    misc = {'passiveHarmRi': '伤害', 'passiveCrHarmRi': '暴击伤害',
             'passivePREE': '先攻概率', 'passiveASUP': '防偷袭概率',
             'ConsumeReduceAll': '资源消耗'}
 
@@ -307,9 +314,9 @@ def passive_desc(output, stats, skills, states, system):
             ix = int(key.removeprefix('passiveXPBST'))
             labels.append(rate(XPARAM_NAMES[ix], -pct if ix == 3 else pct))
         elif key == 'passiveIRUP':
-            labels.append('物品掉率提高')
+            labels.append('物品掉落率提高')
         elif key == 'passiveGRUP':
-            labels.append('金钱获取提高')
+            labels.append('精魂获取提高')
         elif key == 'passiveEXTTP':
             labels.append(f'TP 上限 +{pct}')
         elif key.startswith('passiveSPBST'):
@@ -447,7 +454,7 @@ def passive_row(sk, ce_skills, skills, states, system):
     if stats:
         output['CodexParamRate'] = ','.join(f'{ix}:{stats[ix]}' for ix in sorted(stats))
     if sid in (2822, 6139, 6159):
-        labels.append('最终伤害 +15%' if sid == 2822 else '最终伤害 +10%')
+        labels.append('伤害 +15%' if sid == 2822 else '伤害 +10%')
     if certain_hit:
         labels.append('所有攻击必定命中')
     if attack:

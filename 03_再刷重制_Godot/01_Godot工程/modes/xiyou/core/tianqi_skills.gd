@@ -288,13 +288,11 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	return out
 
 
-## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的再接一行「折算」（自己拼卡面的地方也走这里，如 XLiuyingHelp）
+## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的直接把折算倍数乘进伤害行（T892 DEL-00；自己拼卡面的地方也走这里，如 XLiuyingHelp）
 static func desc_lines(sp: Dictionary) -> Array:
 	var out: Array = (sp.get("desc", []) as Array).duplicate()
 	if sp.get("damage") is Dictionary:
-		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
-		if fold != "":
-			out.append(fold)
+		out = XTianqiBase.fold_desc_rows(out, sp.damage.get("stats", {}), sp.damage.get("max_of", []))
 	return out
 
 
@@ -322,7 +320,7 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note = RegEx.create_from_string("(?i)<COOLDOWN:[^>]*>").sub(note, "", true)
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
-	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
+	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870＋T892：副属性折算直接乘进伤害行倍数，不再单挂「折算：」行
 		sp = sp.duplicate()
 		sp.desc = desc_lines(sp)
 	note = _rewrite_desc(note, sp)
@@ -838,12 +836,11 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.tianqiKind = str(sp.state_kind)
 	var note := _note_edit(str(r.get("note", "")), sp)
 	note += str(sp.get("note_add", ""))
-	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870：持续伤害吃敏捷、幸运的，状态说明同样写清折算（白晶晶骨毒）
-		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
-		if fold != "":
+	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870＋T892：持续伤害副属性折算直接乘进状态说明系数
+		var folded_sn := XTianqiBase.fold_dot_note(str(sp.state_note), str(sp.dot.get("stat", "atk")))
+		if folded_sn != str(sp.state_note):
 			sp = sp.duplicate()
-			var sn0 := str(sp.state_note)
-			sp.state_note = sn0.replace("（最多", "（%s，最多" % fold) if sn0.contains("（最多") else sn0 + "；" + fold
+			sp.state_note = folded_sn
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）
@@ -881,6 +878,10 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 			r.effects = (r.effects as Array).filter(func(e): return not (e is Dictionary and str(e.get("phase", "")) in er))
 	elif er:  # 状态脚本（Custom Apply／Regenerate…）整段去掉，改用下面的 dot（曹操霸道真气）
 		r.erase("effects")
+	if bool(sp.get("end_down", false)) and r.get("effects") is Array:  # T908：移除脚本里的「加阵亡」去掉（还原外观照留），改到战斗结束时结算
+		for e in r.effects:
+			if e is Dictionary and str(e.get("phase", "")) == "remove" and int(e.get("addState", 0)) == 1:
+				e.erase("addState")
 	if sp.has("revive") and r.get("effects") is Array:  # 自动复活（rules3 的 revive 块）：rate 回血比例（不再回满魔法、TP）、chance 几率、once 复活后自己去掉（每场一次）
 		var rv: Dictionary = sp.revive
 		for e in r.effects:
@@ -2276,6 +2277,11 @@ static func start_turns(list: Array, foes: Array = []) -> void:
 		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_tp", []):  # 开场 TP（天蓬吞云）
 			if not r.has("need") or owns(a, r.need):
 				a.tp = maxf(float(a.tp), float(r.tp))
+		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_recover", []):  # 开场回复（T912 荒天弟第三至尊术、艾琳幽冥剑护：原版挂的 294 是加上限）
+			if owns(a, r.need) and a.hp > 0:
+				a.hp = minf(a.mhp, a.hp + floorf(a.mhp * float(r.hp)))
+				a.mp = minf(a.mmp, a.mp + floorf(a.mmp * float(r.mp)))
+				a.tp = minf(a.max_tp(), float(a.tp) + float(r.tp))
 		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_turns", []):
 			if not r.has("need") or owns(a, r.need):
 				for x in (list if r.get("party", false) else [a]):  # party：开局挂给全队的状态（花木兰念乡：振奋多 1 回合）
@@ -2411,6 +2417,21 @@ static func self_hp_loss(u, skill: Dictionary) -> float:
 	return maxf(0.0, float(u.hp) - float(to)) if to > 0 and not XBattleLogic.is_item(skill) and u.is_alive() else 0.0
 
 
+## 状态行 hp_cost_floor：这条状态的脚本扣我方生命时最低留几点（T908 爱莉律者核心 1306：代价照收，不把队友扣到倒下）。amount 是带负号的扣血量；没写原样返回
+static func state_cost(id: int, b, amount: float) -> float:
+	if amount >= 0.0 or not (b is XActor) or not has_state(id) or not cards_on():
+		return amount
+	var r = _states[id]
+	if not (r is Dictionary and r.has("hp_cost_floor")):
+		return amount
+	return minf(0.0, maxf(amount, float(r.hp_cost_floor) - float(b.hp)))
+
+
+## 状态行 end_down：战斗结束时身上还带着它就倒下，中途被解除不倒（T908 贝吉特超蓝 2774；原版写在移除脚本里，一移除就倒）
+static func end_down(id: int) -> bool:
+	return has_state(id) and cards_on() and _states[id] is Dictionary and bool(_states[id].get("end_down", false))
+
+
 ## 状态行 taken_pct：带着它受到的直接伤害 +N%（物理、魔法、必中都算；T881 诛仙舍身剑·燃血）。XDamage 的天启篇乘区里乘
 static func state_taken_mult(b) -> float:
 	var add := 0.0
@@ -2501,12 +2522,12 @@ static func _charge(logic, u, f: Dictionary) -> void:
 
 
 ## 技能行 ally_state {need, state}：学了 need 时，放完再给生命比例最低的一个队友挂这个状态（诸葛逆天改命：七星续命给队友）
-static func _ally_state(u, skill: Dictionary) -> void:
+static func _ally_state(logic, u, skill: Dictionary) -> void:
 	var r: Dictionary = spec(int(skill.get("id", 0))).get("ally_state", {})
 	if r.is_empty() or not (u is XActor) or not owns(u, r.need) or XState.current == null:
 		return
 	var best = null
-	for x in XState.current.battle_members():
+	for x in XTianqiBrand.filter_team(logic, u, XState.current.battle_members()):  # T902 不合群：自动挑人，过线的跳过往下挑
 		if x != u and x is XActor and x.is_alive() and not x.is_state_affected(int(r.state)) and (best == null or float(x.hp) / maxf(1.0, float(x.mhp)) < float(best.hp) / maxf(1.0, float(best.mhp))):
 			best = x
 	if best != null:
@@ -2751,7 +2772,7 @@ static func end_action(logic, u, skill) -> Array:
 		_consume(logic, u, f)
 		_end_self(u, f)
 		_charge(logic, u, f)
-		_ally_state(u, f.skill)
+		_ally_state(logic, u, f.skill)
 		_foe_drain(logic, u, f.skill)
 		if bool(spec(int(f.skill.get("id", 0))).get("free_action", false)) and u.is_alive():
 			# 回合预算（伤害加成总账期三）：不造成伤害的不占预算（记 free），造成伤害的占（"card.free_action"）
@@ -2772,6 +2793,8 @@ static func end_action(logic, u, skill) -> Array:
 		if u.is_alive() and not bool(spec(int(f.skill.get("id", 0))).get("self_states_on_hit", false)):  # T268：带 self_states_on_hit 的已在命中时挂过
 			for sid in spec(int(f.skill.get("id", 0))).get("self_states", []):  # 技能行 self_states：放完给自己挂状态（高松灯碧天独行：之后 2 回合暴击 +20%、承伤 +20%）
 				u.add_state(int(sid))
+		if spec(int(f.skill.get("id", 0))).has("nanoha"):  # 技能行 nanoha：奈叶的姿态和穹极（T912）
+			XNanoha.stance(logic, u, f.skill)
 		if spec(int(f.skill.get("id", 0))).has("mp_drain"):  # 技能行 mp_drain：放完扣掉当前魔法的这个比例（莉娜炎帝 0.5）
 			u.mp = float(u.mp) * (1.0 - float(spec(int(f.skill.id)).mp_drain))
 	if int(st.depth) > 0 or f.is_empty() or not is_same(f.u, u) or not (u is XActor) or not u.is_alive() or not cards_on():
@@ -2811,7 +2834,7 @@ static func end_action(logic, u, skill) -> Array:
 		2:
 			targets = logic.alive(logic.enemies)
 		8:
-			targets = logic.alive(logic.actors)
+			targets = XTianqiBrand.filter_team(logic, u, logic.alive(logic.actors))  # T902 不合群：追加的全体治疗同一道
 	if FOLLOW_FULL and int(cast.get("scope", 1)) in [3, 4, 5, 6]:
 		targets = logic.targets_for(u, cast, alive[0] if not alive.is_empty() else null)  # 随机几段（霸者连环斩、一石三鸟）照正常行动随机挑敌人
 	if FOLLOW_FOE and int(cast.get("scope", 1)) == 1 and int(f.skill.get("scope", 1)) in [7, 8, 9, 10, 11]:

@@ -19,9 +19,7 @@ const ROW_SIZE := 17
 
 const HALL_MAP := 4
 
-## 「余势」里那一类招（type_of 的三种「常规」）叫什么（D512）：只写在这里，类别整套由 T893 做，到时接过去
-const NORMAL_NAME := "凡技"
-## 13 级的叫法和效果行的行首（D513）：都只写在这里
+## 13 级的叫法和效果行的行首（D513）：都只写在这里；类别名统一从 XTianqiSkillCategory（skill_categories.json）读
 const LIMIT := "极限"
 const EFFECT_HEAD := "极限效果："
 
@@ -42,8 +40,10 @@ static func info(a, skill_id: int) -> Dictionary:
 	var g := XTianqiSkillLevel.row(a, XTianqiSkillLevel.root(a, skill_id))
 	var cap := mini(XSkillMastery.note_max(skill_id), XTianqiSkillLevel.cap()) if XTianqiSkillLevel.cap_on() else XSkillMastery.max_level(skill_id, a)
 	var used := XSkillMastery.uses(a, skill_id)
+	var umax := maxi(1, ceili(XSkillMastery.usage_max(a, skill_id)))
 	return {"level": level, "trained": trained, "gear": raw - trained, "over": maxi(0, raw - level) if raw > trained else 0, "cap": cap,
 		"full": trained >= cap, "top": XTianqiSkillAffix.top(),
+		"used": mini(floori(used), umax), "usage_max": umax,
 		"need": maxi(1, ceili(XSkillMastery.usage_max(a, skill_id) - used)), "stored": floori(used),
 		"follows": _leads(a, g),
 		"next_floor": XTianqiSkillLevel.next_floor(maxi(trained, cap), XSkillMastery.note_max(skill_id)) if XTianqiSkillLevel.cap_on() else 0}
@@ -104,7 +104,7 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	var e := effect(a, id)
 	if e != "":
 		var live: bool = f.level >= f.top
-		out.append(_row(EFFECT_HEAD + e, ROW_GOLD if live else ROW_DIM))
+		out.append(_row(("极限　" if XTianqiSkillCategory.panel_v2_on() else EFFECT_HEAD) + e, ROW_GOLD if live else ROW_DIM))
 	return out
 
 
@@ -113,7 +113,7 @@ static func next_text(f: Dictionary) -> String:
 	if not f.follows.is_empty():
 		return "随%s提升" % "、".join(PackedStringArray(f.follows)) if not f.full or f.next_floor > 0 else ""
 	if not f.full:
-		return "再用 %d 次升级" % f.need
+		return "熟练 %d / %d" % [int(f.get("used", 0)), int(f.get("usage_max", 1))]
 	if f.next_floor <= 0:
 		return ""
 	return "第 %d 层提升上限" % f.next_floor + ("　已存 %d 次" % f.stored if f.stored > 0 else "")
@@ -123,20 +123,20 @@ static func _pct(v) -> String:
 	return XTianqiAffixText.num_text(snappedf(float(v) * 100.0, 0.01)) + "%"
 
 
-## 13 级新效果的一句话；这个技能没有就返回空。数都从 skill_peak.json 来
+## 13 级新效果的一句话；这个技能没有就返回空。数都从 skill_peak.json 来（T893 第四步收短，每条一行放下）
 static func effect(a, skill_id: int) -> String:
 	var c := XTianqiSkillPeak.conf()
 	match XTianqiSkillPeak.effect_kind(a, skill_id):
 		"carry":
-			return "下次%s或普攻伤害 +%s" % [NORMAL_NAME, _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
+			return "下次%s伤害 +%s" % [XTianqiSkillCategory.carry_label(), _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
 		"lone_foe":
-			return "敌方仅存 1 人时，此技能伤害 +%s" % _pct(c.lone_foe)
+			return "仅余一敌时伤害 +%s" % _pct(c.lone_foe)
 		"opener":
-			return "每次施放，第一段伤害 +%s" % _pct(c.opener)
+			return "首段伤害 +%s" % _pct(c.opener)
 		"practice":
-			return "本场每施放 1 次，此技能伤害 +%s，上限 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
+			return "每次施放伤害 +%s，上限 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
 		"overheal":
-			return "溢出治疗转为护盾，上限为目标最大生命 %s" % _pct(c.overheal_shield)
+			return "溢出治疗转护盾，上限生命 %s" % _pct(c.overheal_shield)
 		"extend":
 			return "增益多持续 %d 回合" % int(c.extend_turns)
 		"shield_turns":

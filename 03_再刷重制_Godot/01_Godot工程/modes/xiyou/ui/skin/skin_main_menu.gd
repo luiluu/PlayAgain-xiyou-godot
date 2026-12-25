@@ -267,7 +267,7 @@ func hint_list() -> Array:
 		return [["确定", "进入"], ["取消", "返回"]]
 	if TWO_LEVEL and level == 1:
 		return [["确定", "打开"], ["取消", "返回"], ["Q / E", "换组"]]
-	return [["确定", "进入"], ["取消", "回地图"], ["Q / E", "换组"]]
+	return [["确定", "进入"], ["取消", "返回地图"], ["Q / E", "换组"]]
 
 
 func _restore_mem() -> void:
@@ -750,7 +750,7 @@ func _draw_pane() -> void:
 			"note":
 				var it0: Dictionary = group_items(g)[0]
 				var ok0 := item_enabled(it0)
-				XUiSkin.ds(text_layer, body, Vector2(x + 8.0, base + 17 * 0.36), "%s。确定直接打开" % str(it0.get("desc", it0.name)), HORIZONTAL_ALIGNMENT_LEFT,
+				XUiSkin.ds(text_layer, body, Vector2(x + 8.0, base + 17 * 0.36), "%s（确定打开）" % str(it0.get("desc", it0.name)), HORIZONTAL_ALIGNMENT_LEFT,
 					rect.size.x - 32.0, 17, XUiSkin.TEXT_2 if ok0 else XUiSkin.TEXT_3)
 			"item":
 				var it: Dictionary = group_items(g)[r.i]

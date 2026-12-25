@@ -34,7 +34,7 @@
       "war": {"name": "最后一枚雷火弹",
         "full": {"spark_full": 10, "bomb_coef": 1.5, "dmg_taken_pct": 15},
         "half": {"spark_full": 10, "bomb_coef": 0.75, "dmg_taken_pct": 8},
-        "text": "每次行动攒 1 点火花，满 %d 点对敌方全体火焰轰炸一次（佩戴者普攻伤害的 %s 倍）。代价：受到的伤害 +%d%%。",
+        "text": "每次行动积 1 点火花，满 %d 点对敌方全体火焰轰炸一次（佩戴者普攻伤害的 %s 倍）。代价：承伤 +%d%%。",
         "desc": "莉co没扔出去的那一枚。"},
       "famine": {"name": "没写完的卷子",
         "full": {"stack_step": 10, "stat_pct": 3, "max_stacks": 30, "heal_taken_pct": 33},
@@ -44,7 +44,7 @@
       "plague": {"name": "混子之盾（碎）",
         "full": {"taunt_turns": 1, "def_pct": 33, "dmg_dealt_pct": 22},
         "half": {"taunt_turns": 1, "def_pct": 16, "dmg_dealt_pct": 11},
-        "text": "开场嘲讽 %d 回合（敌人只打你），物防、魔防 +%d%%。代价：自己的伤害 −%d%%。",
+        "text": "开场嘲讽 %d 回合（敌人只打你），双抗 +%d%%。代价：自身伤害 −%d%%。",
         "desc": "盾碎了，混子还在。"}
     }
   },

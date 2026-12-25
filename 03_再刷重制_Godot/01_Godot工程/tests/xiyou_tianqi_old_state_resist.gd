@@ -13,7 +13,9 @@ func _run() -> void:
 	XTianqiSkills.reload_table()
 	XTianqiBase.clear_cache()
 	seed(20261223)
+	XEnemy.force_roll = 100.0  # 普通怪别随机变精英、神话
 	var s := _tq_state()
+	s.random_master = XRandomStream.hex64(20261223)  # T912：战斗主流从这里派生，不写死就每次跑都换一套随机（全局 seed 管不到）
 	_test_table_complete()
 	_test_texts()
 	_test_affix_resist(s)
@@ -22,6 +24,7 @@ func _run() -> void:
 	XTianqiElements.reload_table()
 	XTianqiNature.reload_table()
 	XTianqiSkills.CARDS = false
+	XEnemy.force_roll = -1.0
 	XState.current = null
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -69,6 +72,7 @@ func _drop(t, sids: Array) -> void:
 
 ## 真打一下拿到伤害明细，再对着同一份明细反复走「这一条技能效果」或「造成伤害时附加」那一步（整下重打一千遍太慢）
 func _count(lg, u, sk: Dictionary, t, sid: int, n: int) -> int:
+	_drop(t, t.state_ids.duplicate())  # 上一轮剩下的状态别带进来
 	t.hp = t.mhp
 	var row: Dictionary = {}
 	for i in 20:

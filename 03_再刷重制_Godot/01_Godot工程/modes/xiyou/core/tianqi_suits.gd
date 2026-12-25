@@ -768,7 +768,7 @@ static func _is_curse_state(id: int) -> bool:
 
 
 ## T778 R1（P1-3）：九天玄女（#181）5 件仅响应治疗技能，显式排除治疗道具（如威德舍利）
-static func _is_heal_skill(skill: Dictionary, r: Dictionary) -> bool:
+static func _is_heal_skill(skill: Dictionary, r: Dictionary, actor = null) -> bool:
 	if skill.is_empty() or XBattleLogic.is_item(skill):
 		return false
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
@@ -776,7 +776,7 @@ static func _is_heal_skill(skill: Dictionary, r: Dictionary) -> bool:
 		return true
 	if float(r.get("hp", 0.0)) < 0.0:
 		return true
-	return XTianqiRunewords.matches_skill("heal", skill)
+	return XTianqiRunewords.matches_skill("heal", skill, actor)
 
 
 ## T778 R1（P1-2）：统一拦截一切派生／再释放／原生反射与反击／七印派生／兵器器灵派生／模块子段伤害，
@@ -806,7 +806,8 @@ static func _is_non_direct_context(logic) -> bool:
 	return false
 
 
-static func _cleanse_one_debuff(logic, target: XActor) -> int:
+## 清掉一个可清减益，返回状态号；没有可清的返回 0。异化疫囊、囚厄锁着的移不掉，跳过它试下一个（T912：原来照样返回它的号，「一直清到没有」会卡死，套装的次数也白扣）
+static func cleanse_one_debuff(logic, target: XActor) -> int:
 	for sid in target.state_ids.duplicate():
 		var id := int(sid)
 		if id <= 1:
@@ -820,7 +821,8 @@ static func _cleanse_one_debuff(logic, target: XActor) -> int:
 		if nl.contains("<permanent>") or nl.contains("<cannot dispel>"):
 			continue
 		logic._state_remove(target, id)
-		return id
+		if not target.state_ids.has(id):
+			return id
 	return 0
 
 
@@ -1176,7 +1178,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				_sig_bump(st, "yunya_hits")
 
 	# 5. #181 九天玄女（5 件）：治疗技能驱散目标 1 个可清除减益并给 2 回合「神赐」（暴击率 +8%、刷新不叠）
-	if u is XActor and t is XActor and t.is_alive() and _is_heal_skill(skill, r):
+	if u is XActor and t is XActor and t.is_alive() and _is_heal_skill(skill, r, u):
 		var xn := _active_sig_cfg(u, "xuannv")
 		var bcri := int(xn.get("heal_bless_cri", 0))
 		var disp := int(xn.get("heal_dispel", 0))
@@ -1186,7 +1188,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				var f := _current_act(st, u)
 				var already := not f.is_empty() and bool((f.xuannv_cleansed as Dictionary).get(target_actor, false))
 				if not already:
-					var removed_id := _cleanse_one_debuff(logic, target_actor)
+					var removed_id := cleanse_one_debuff(logic, target_actor)
 					if removed_id > 0:
 						if not f.is_empty():
 							(f.xuannv_cleansed as Dictionary)[target_actor] = true

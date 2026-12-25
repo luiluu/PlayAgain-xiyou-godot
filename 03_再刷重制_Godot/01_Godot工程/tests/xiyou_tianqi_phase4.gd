@@ -444,15 +444,15 @@ func _shuxing() -> void:
 	a.state_data["_stateCounter"] = {"698": 3}
 	_check("shuxing.ceng_param_state", a.param_state(2, 155.0) == -251.0, a.param_state(2, 155.0))
 	a.state_data["_stateCounter"] = {}
-	# R1 P1-1：计数器状态照 原数×层数（星煌 1776 物防魔防 +1×5000；穷极 1800 生命 +1×5000），不走兜底、不按 1% 放大
-	a.add_state(1776)
+	# R1 P1-1：计数器状态照 原数×层数（角色双防御 1786 物防魔防 +1×5000（星煌 1776 T912 起不带计数器）；穷极 1800 生命 +1×5000），不走兜底、不按 1% 放大
+	a.add_state(1786)
 	a.add_state(1800)
-	a.state_data["_stateCounter"] = {"698": 1, "1776": 5000, "1800": 5000}
+	a.state_data["_stateCounter"] = {"698": 1, "1786": 5000, "1800": 5000}
 	a.param_mark_dirty()
-	_check("shuxing.counter_1776", a.param_state(3, 1200.0) == 5000.0 and a.param_state(5, 1200.0) == 5000.0, [a.param_state(3, 1200.0), a.param_state(5, 1200.0)])
+	_check("shuxing.counter_1786", a.param_state(3, 1200.0) == 5000.0 and a.param_state(5, 1200.0) == 5000.0, [a.param_state(3, 1200.0), a.param_state(5, 1200.0)])
 	_check("shuxing.counter_1800", a.param_state(0, 40000.0) == 5000.0, a.param_state(0, 40000.0))
-	_check("shuxing.counter_no_warn", not XTianqiBase._warned.has("shuxing:1776") and not XTianqiBase._warned.has("shuxing:1800"))
-	a.remove_state(1776)
+	_check("shuxing.counter_no_warn", not XTianqiBase._warned.has("shuxing:1786") and not XTianqiBase._warned.has("shuxing:1800"))
+	a.remove_state(1786)
 	a.remove_state(1800)
 	a.state_data["_stateCounter"] = {}
 	a.param_mark_dirty()
@@ -535,8 +535,8 @@ func _shuxing_note() -> void:
 	XTianqiBase.PHASE4 = false
 
 
-## T228 R1 P1-1：天启篇存档、期四开，奈叶真放 5694 星煌（挂 1776／1775）和 5691 穹极（预约公共事件挂 1792～1807），
-## 挂上的计数器状态层数是脚本按属性算好的真加值，加的必须是 原数×层数（跟 ABS_SHUXING 关着一样），不能按 1% 放大
+## T228 R1 P1-1 起、T912 改：天启篇存档、期四开，奈叶真放 5694 星煌和 5691 穹极，身上不能再有带属性的计数器状态
+## （原来挂 1776／1775、1792～1807，层数按面板算）；ABS_SHUXING 开关前后八项一样
 func _shuxing_nanoha() -> void:
 	XTianqiBase.PHASE4 = true
 	XTianqiBase.clear_cache()
@@ -572,20 +572,8 @@ func _shuxing_nanoha() -> void:
 		logic.act(n, XDB.rec("Skills", sk), logic.enemies[0])
 		logic.run_events()
 		n.param_mark_dirty()
-		var counters: Dictionary = n.state_data.get("_stateCounter", {})
-		var held: Array = n.state_ids.filter(func(id): return counter_ids.has(int(id)) and float(counters.get(str(id), 0)) > 1.0)
-		var ok := not held.is_empty()
-		var detail := []
-		for id in held:
-			var raw: Array = XPower.state_params(XDB.rec("States", int(id)))
-			var ceng := float(counters.get(str(id)))
-			for i in 8:
-				if float(raw[i]) != 0.0:
-					var got := XTianqiBase.shuxing_value(int(id), i, float(raw[i]), 1000.0, ceng)
-					if got != float(raw[i]) * ceng:
-						ok = false
-						detail.append([id, i, raw[i], ceng, got])
-		_check("shuxing.nanoha_%d" % sk, ok and XTianqiBase.shuxing_on(), [held, detail])
+		var held: Array = n.state_ids.filter(func(id): return counter_ids.has(int(id)) and XPower.state_params(XDB.rec("States", int(id))).any(func(v): return float(v) != 0.0))
+		_check("shuxing.nanoha_%d" % sk, held.is_empty() and XTianqiBase.shuxing_on(), held)  # T912 起按设计稿改写，不再挂计数器状态
 		var p_on := range(8).map(func(i): return n.param(i))
 		XTianqiBase.ABS_SHUXING = false
 		n.param_mark_dirty()
