@@ -2,12 +2,31 @@
 
 - 车道／工作者：T915 轮回者·里德本体（cc，claude-opus-5-6＋medium）
 - 状态：可合并
-- 提交：前两棒 `6b1c6afac`、`9d70e8536`（机制和专项）；第三棒 `be1c4a0e5`（并 dev.1101）、`814f743fd`（木剑、文字、决心）、`cff35cabf`（量数台）；第四棒见文末「本分支提交」
-- 核查：甲档，待小A 复核（含玩家可见文字）
+- 提交：前两棒 `6b1c6afac`、`9d70e8536`（机制和专项）；第三棒 `be1c4a0e5`（并 dev.1101）、`814f743fd`（木剑、文字、决心）、`cff35cabf`（量数台）；第四棒和返修见文末「本分支提交」
+- 核查：甲档，小A 复核退回一轮，已按报告改完，待同一位小A 复核（含玩家可见文字）
 
 **做完了。里德没开放，正常玩家看不到他。第二轮量数过线：每回合伤害中位 12.85 万，在宿傩 16.18 万和五条悟 7.73 万之间。**
 
 路径没写全的都在 `03_再刷重制_Godot/01_Godot工程/` 下。
+
+## 返修（小A 复核退回后）
+
+| 报告条目 | 改了什么 | 专项（撤掉会红，已逐条试过） |
+| --- | --- | --- |
+| P1-1 助力位换上场 | `tianqi_swap` 末尾调 `XTianqiReid.on_swap`：第一次上场建轮盘、给木剑的 1 层；每人每场只建一次，换下收图标、留进度，再上接着用 | `bench_*` 11 条：证道档真换人，打一下、放转、换下换上、被打倒转世 |
+| P2-1 被队友救起没有图标 | `XActor.remove_state` 里补挂当前道 | `revive_*` 5 条：0 层倒下、转世用过后再倒下，都由队友真放复活技救起 |
+| P2-2 收尾里倒下、再次释放不吸血 | 整次行动最后、判负之前再结算一次；没收的吸血在这里收 | `recast_*`、`late_*`：再次释放的饿鬼道回 30%；再次释放被反击打死、终焉烟火师收尾轰炸打死，全队只剩里德时有层就当场转世、没层才判负 |
+| P2-3 定、转没有简介 | 补报告定稿的两句 | `brief_hold`、`brief_turn` |
+| P2-4 副目标漏写「每段」 | 七张卡的地狱道、天道·全体都写「其余每段」 | `card_coef_*` 改严 |
+| P2-5 「×」和数字拆行 | 没改：`luiluu/t893` 的 `skin_text.gd` 已经处理（`+ - − ± × ＋` 后面跟数字都不拆） | 归 T893；本分支没有它，截图里仍可能看到拆行 |
+| P3-1 没开放时查得到 8002 | `has_armor` 加「已开放」判断 | `locked_no_sword` |
+| P3-2 技能页道名被截断 | 里德六道那一行不写「战斗专用」，字号没动；别的招照写 | `page_row_name` |
+
+- 做换人专项时另外发现：换下时收图标会留下「刚解除」的记录，换回来同一个图标加不上，已一起修（`bench_back`）。
+- P3-1 带红了 `xiyou_gojo` 里「整张本命表都要有等级和成长」那条：没开放时 8002 查不到。那条测试改成按里德已开放来查；真代码都是按角色查本命表，没有遍历整张的。
+- 倍率没动，量数没重跑。两处会影响伤害以外的结果：再次释放的饿鬼道现在会回血；收尾倒下会当场站起。
+- P3-3 图标、P3-4 合批冲突、卡面每道一行，按派单不做。
+- 提醒 T893：`skin_text.gd` 那处没加启封判断。我没逐处查西游档会不会用到它，请界面线证明西游档不变。
 
 ## 第四棒做了什么
 
@@ -20,7 +39,7 @@
 
 截图 14 张在 `00_项目管理/归档/交付截图/luiluu_t915/`（电脑 1280×720、手机 2340×1080 各 7 张）：技能页两张、决心、图鉴、人物页、战斗指令栏、战技列表。
 
-看图时留意：电脑版技能列表里「英勇打击·…」被截断，看不出是哪一道，右边的卡标题是全的；手机版不截断。这是列表共用的宽度，没在本单改。
+返修后整套重拍过。电脑版技能列表里道名能看全了。
 
 ## 量数
 
@@ -142,18 +161,20 @@ python3 $T run tests/virtual_player/t915_peak_probe.tscn --name t915-peak2 --see
 - **战斗结束**：全清。
 - **读档**：战斗中途不存档，读档后只还原起手道；不在战斗里时 `start`／`next` 就是存档里的起手道，地图上只亮这一个就读它。
 
-## 检查结果（第四棒，调数后）
+## 检查结果（返修后重跑）
 
 | 项 | 结果 |
 | --- | --- |
-| `xiyou_tianqi_reid` | 174/174（新加 22 条：卡面顺序和「▶」、说明与系数对得上、六维、图鉴、不重复学招） |
+| `xiyou_tianqi_reid` | 204/204（返修新加 30 条） |
 | `tianqi_jinran_bind` | 65/65（上一棒名册补 183 后没重跑，这次补上） |
 | `tianqi_jinran`／`_material`／`_t839`／`_ui` | 52、21、42、205，全过 |
 | `tianqi_qiling_guard`／`xiyou_magic_weapon_level`／`xiyou_fabao_99_scale` | 86、63、113，全过 |
+| 另加读本命表的 `tianqi_qiling`、`xiyou_tianqi_join_gifts`、`xiyou_tianqi_random`、`xiyou_tianqi_t854_gear_spend` | 92、209、79、73，全过 |
 | `xiyou_gojo`／`xiyou_tianqi_smart_ai`／`xiyou_tianqi_skill_level` | 112、95、57，全过 |
 | `xiyou_tianqi_six_dim`／`_resist`／`_radar`／`_book_boss` | 69、69、33、66，全过 |
 | `xiyou_actor_book`／`_review`／`xiyou_tianqi_actor_book_head`／`xiyou_tianqi_actor_notes` | 28、6、51、14，全过 |
 | `xiyou_tianqi_placeholders`／`xiyou_tianqi_save`／`xiyou_skill_page`／`xiyou_drop_fx` | 55、82、39、77，全过 |
+| 换人相关 `xiyou_tianqi_swap_init`／`_real_swap`／`_swap_view`；`xiyou_tianqi_affix_battle`、`xiyou_tianqi_alien_finale` | 15、69、62、91、35，全过 |
 | 西游档全员同种子对照 `xiyou_all_same_seed` | 175 个角色 705 行，和 main（`bf2811029`）逐字节相同 |
 | `语法检查.py` | 1671 个文件 0 问题 |
 | `天启篇数据校验.py`、它的单测 | 通过；296 条全过（切 4 片同时跑） |
@@ -197,8 +218,8 @@ python3 $T run tests/virtual_player/t915_peak_probe.tscn --name t915-peak2 --see
   - 在技能页点「决心」换起手道，存进启封存档的 `reid` 分区。
 - **数值**：第一轮每回合伤害中位 19.52 万，高过宿傩；五道倍率减半、天道不动后是 12.85 万，在宿傩 16.18 万和五条悟 7.73 万之间。逐种子的数在交付单。
 - **给六道神环留了接口**：`XTianqiReid.wheel` 和两种战斗日志事件，本单不画环。
-- **验证**：`xiyou_tianqi_reid` 174 条，相关专项全过；数据校验、语法检查、发行空壳、工具回归都过。云端选测、全量、`--oracle` 没跑，归合批。
-- **遗留**：电脑版技能列表里「英勇打击·…」被截断；进阶材料来源是读表得出的，没进游戏实买；技能类别等 T893。
+- **验证**：`xiyou_tianqi_reid` 204 条，相关专项全过；数据校验、语法检查、发行空壳、工具回归都过。云端选测、全量、`--oracle` 没跑，归合批。
+- **遗留**：进阶材料来源是读表得出的，没进游戏实买；技能类别等 T893。
 - 不出补丁。
 
 ## 交接板
@@ -214,7 +235,6 @@ python3 $T run tests/virtual_player/t915_peak_probe.tscn --name t915-peak2 --see
 ## 可优化（流程／工具／效率）
 
 - 建议：`测试天启篇数据校验.py` 整套慢（最慢的一片 309 秒），按用例切 4 片同时跑 5 分钟出齐，可以给它加个分片参数。归工具车道。
-- 建议：技能列表名字太长时截掉前半、留「·」后面的道名。归界面车道。
 
 ## 动了的共用函数和开关
 
@@ -235,6 +255,9 @@ python3 $T run tests/virtual_player/t915_peak_probe.tscn --name t915-peak2 --see
 | `battler.gd` `add_new_state`；`actor_damage_hooks.gd` `module_parts` | 36、3 处 | 记倒下、加伤都先认人；`module_parts` 给别人加的是空数组 |
 | `tianqi_six_dim.gd` `of_actor`（第四棒） | 21 处 | 只在 `actors` 段没有这一行、又是开放后的 183 时补读；181、182 和没开放时仍是中性值，专项有断言 |
 | `actor_book.gd` `book_skills`、`known_skill_ids`（第四棒） | 8、6 处 | 多列 `book_learn` 的招，别人和没开放时是空数组 |
+| `battle_logic.gd` `tianqi_swap`、`_act_body`（返修） | 47、4 处 | `on_swap` 和行动最后那次 `flush`，队里没有 183 就什么都不做；换人只在启封档走得到 |
+| `actor.gd` `remove_state`（返修） | 450 处 | 末尾多调一次 `revived`，不是解除倒下、不是 183 就返回 |
+| `skin_skill_page.gd` `_row`（返修） | 1 处 | 只有 183 的六道不写行尾原因，专项有断言（定、转仍写） |
 | `skill_scene.gd`（技能页的列表和确认键） | — | 只在看着 183 时换行、只对「决心」换起手道 |
 
 ## 本分支提交
@@ -244,4 +267,6 @@ python3 $T run tests/virtual_player/t915_peak_probe.tscn --name t915-peak2 --see
 - `979840b59` WIP: T915 截图脚本：先选中战技再开列表、拍前清提示条
 - `3bfd63c1a` WIP: T915 补脚本 uid
 - `ce804f6f2` WIP: T915 图鉴接口登记发行空壳；第二轮量数过线
-- 本次：截图和交付单
+- `d3f85f8c1` 截图和交付单
+
+返修：两个 WIP（实现、专项）加本次（重拍截图、交付单）
