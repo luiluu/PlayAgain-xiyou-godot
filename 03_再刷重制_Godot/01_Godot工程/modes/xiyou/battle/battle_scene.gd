@@ -2977,8 +2977,8 @@ func _play(logs: Array) -> void:
 			show_views(l.views)
 		# YEP 行动序列：行动记录后面跟着 seq_* 条目时交给 XSequencePlayer 逐帧演出（到 seq_end 为止）
 		# 行动记录与序列之间可能夹着各模块 startAction 包装的记录（宿傩终式的字、里德的神环、种族提示、甚尔武器库先打的一下）：
-		# 都不打断序列（T925 返修）。字先进日志，别的等这次行动开演时当场放
-		var k := _seq_start(logs, i) if l.type in ["action", "seq_resume"] else -1
+		# 启封都不打断序列（T925 返修）；西游档照旧只放过字（_sequence_at）。字先进日志，别的等这次行动开演时当场放
+		var k := _sequence_at(l, logs, i)
 		if k >= 0:
 			var is_resume: bool = str(l.type) == "seq_resume"
 			var lead := logs.slice(i, k)
@@ -3134,6 +3134,19 @@ func _play(logs: Array) -> void:
 	XMiraSwordFx.vanish_all(sprites.values())
 	for s in sprites.values():
 		s.position = s.home
+
+
+## 行动（或续段）l 后面从第 from 条起的序列开头，没有就是 -1。西游档逐条照改前的规则（Kyo：只修启封）：
+## 行动后面只放过 battle_text，夹了别的就不走序列；续段必须紧跟
+func _sequence_at(l: Dictionary, logs: Array, from: int) -> int:
+	if not l.type in ["action", "seq_resume"]:
+		return -1
+	if XTianqi.active(logic.state):
+		return _seq_start(logs, from)
+	var k := from
+	while l.type == "action" and k < logs.size() and str(logs[k].type) == "battle_text":
+		k += 1
+	return k if k < logs.size() and str(logs[k].type) == "seq_phase" else -1
 
 
 ## 从第 from 条往后找这次行动的序列开头（seq_phase）；先碰到下一次行动或序列里的别的记录、或者找到头，就是没有序列（-1）

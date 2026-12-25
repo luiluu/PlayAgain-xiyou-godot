@@ -248,6 +248,24 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
    "find": "\treturn c.priority_type != 0 or not c.is_object()",
    "replace": "\treturn true"
+  },
+  {
+   "name": "西游档也走新规则",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\tif XTianqi.active(logic.state):\n\t\treturn _seq_start(logs, from)",
+   "replace": "\tif true:\n\t\treturn _seq_start(logs, from)"
+  },
+  {
+   "name": "启封退回旧规则",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "\tif XTianqi.active(logic.state):\n\t\treturn _seq_start(logs, from)",
+   "replace": "\tif false:\n\t\treturn _seq_start(logs, from)"
+  },
+  {
+   "name": "西游档连字也不放过",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_scene.gd",
+   "find": "str(logs[k].type) == \"battle_text\":\n\t\tk += 1",
+   "replace": "false:\n\t\tk += 1"
   }
  ]
 }

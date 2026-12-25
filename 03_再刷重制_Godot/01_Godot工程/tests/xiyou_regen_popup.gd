@@ -116,7 +116,7 @@ func _run() -> void:
 	await expect("alien", live, logs, "hp", 10.0)
 
 	# T119 返修（小A P1）：烧命 regen 在「行动」之前时，带 yepSeq 的技能照样交给 XSequencePlayer（命中弹字照出）；
-	# T925 返修起，夹在「行动」与 seq_phase 之间也不打断序列（XBattleScene._seq_start），两种次序命中弹字一样多
+	# 夹在「行动」与 seq_phase 之间（返修前的次序）就掉进非序列分支，seq_* 全丢、只剩烧命一个弹字
 	e.hp = mhp
 	var a: XActor = live.logic.actors[0]
 	var act_logs := live.logic.act(a, a.attack_skill(), e)
@@ -128,11 +128,11 @@ func _run() -> void:
 	live.seq_popups = 0
 	await popups_after(live, fixed)
 	var seq_fixed := live.seq_popups
-	var between := act_logs.duplicate()
-	between.insert(ai + 1, burn)
+	var broken := act_logs.duplicate()
+	broken.insert(ai + 1, burn)
 	live.seq_popups = 0
-	await popups_after(live, between)
-	check("burn_seq.plays", seq_fixed >= 1 and live.seq_popups == seq_fixed, [seq_fixed, live.seq_popups])
+	await popups_after(live, broken)
+	check("burn_seq.plays", seq_fixed >= 1 and live.seq_popups == 0, [seq_fixed, live.seq_popups])
 
 	live.logic.end_battle()
 	live.queue_free()

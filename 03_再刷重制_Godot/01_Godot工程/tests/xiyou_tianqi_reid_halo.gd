@@ -22,6 +22,7 @@ func _run() -> void:
 	await _battle()
 	await _act_test()
 	await _lead_test()
+	await _lead_west_test()
 	await _map()
 	await _west()
 	XTianqiPlaceholders.unlock_override = {}
@@ -238,8 +239,11 @@ func _battle() -> void:
 	await _frames(3)
 
 
-func _open_battle(ids: Array) -> CountBattle:
-	_party(ids)
+func _open_battle(ids: Array, west := false) -> CountBattle:
+	if west:
+		_west_party(ids)
+	else:
+		_party(ids)
 	var b := CountBattle.new()
 	b.setup(2, true, false, {})
 	add_child(b)
@@ -349,6 +353,54 @@ func _lead_test() -> void:
 	# 没有序列的行动不误认后一次行动的序列
 	check("lead_next_action", XBattleScene._seq_start([{"type": "hit"}, {"type": "action"}, {"type": "seq_phase"}], 0) == -1)
 	check("lead_none", XBattleScene._seq_start([{"type": "hit"}, {"type": "toast"}], 0) == -1)
+	b.queue_free()
+	await _frames(3)
+
+
+func _west_party(ids: Array) -> void:
+	var s := XState.new_game(0, 1, [])
+	XState.current = s
+	for id in ids:
+		s.add_actor(id)
+	s.party.assign(ids)
+	for i in s.battle_slots.size():
+		s.set_battle_slot(i, int(ids[i]) if i < ids.size() else 0)
+	for id in ids:
+		s.actor(id).change_level(60)
+		s.actor(id).recover_all()
+
+
+## 西游档照改前（Kyo：只修启封）：行动后面夹字照样走序列；夹种族提示、命中、回血就不走序列，逐条直接放；续段必须紧跟
+func _lead_west_test() -> void:
+	var b := await _open_battle([11, 13, 8], true)
+	var a := XState.current.actor(11)
+	check("west_mode", not XTianqi.active(b.logic.state))
+	var base := b.logic.act(a, XDB.rec("Skills", 4410), b.logic.enemies[0])
+	var at: int = base.map(func(l): return str(l.type)).find("action") + 1
+	check("west_base", str(base[at].type) == "seq_phase", str(base[at].type))
+	var hits: int = base.filter(func(l): return l.type == "hit").size()
+	var plain := await _play_watch(b, a, base)
+	check("west_plain", plain.done and plain.seq > 0 and hits > 0, [plain.seq, hits])
+	var hit: Dictionary = base.filter(func(l): return l.type == "hit")[0]
+	var rows := {
+		"text": {"type": "battle_text", "text": "字"},
+		"toast": {"type": "toast", "text": "猎物"},
+		"hit": hit.duplicate(),
+		"regen": {"type": "regen", "target": a, "hp": -5.0, "views": b.logic.views([a])},
+	}
+	for k in rows:
+		var logs := base.duplicate()
+		logs.insert(at, rows[k])
+		b.popped = 0
+		var got := await _play_watch(b, a, logs)
+		if k == "text":
+			check("west_text", got.done and got.seq > 0 and got.cmds == plain.cmds, [got.seq, plain.seq])
+		else:
+			check("west_" + k, got.done and got.seq == 0 and b.popped >= hits, [got.done, got.seq, b.popped, hits])
+	var seq := {"type": "seq_phase"}
+	var text := {"type": "battle_text", "text": "字"}
+	check("west_resume", b._sequence_at({"type": "seq_resume"}, [seq], 0) == 0 and b._sequence_at({"type": "seq_resume"}, [text, seq], 0) == -1)
+	check("west_action", b._sequence_at({"type": "action"}, [text, text, seq], 0) == 2 and b._sequence_at({"type": "hit"}, [seq], 0) == -1)
 	b.queue_free()
 	await _frames(3)
 
