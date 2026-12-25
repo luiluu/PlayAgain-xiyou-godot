@@ -21,7 +21,7 @@
 - guardian_params.json（守层者能力值重锚，T237／T245）：只有 B 组，ref_enemy 是正整数、stats 八项对 0～7、floors 只有 31～34 层、qiyin 行（可没有）和每层只写 stats 里的项（下划线开头的注释键除外）、取值是正整数百分比（附则 E）。
 - growth.json（渡鸦、奈叶、流萤无限成长，T256）：只有 B 组，全表整数（附则 E）、层价分段从 1 层起连续且份数不降、翻倍倍数 ≥2、拐点在分段里、Q6 判定四项范围、三人行齐全且角色号对、一份是正整数、平加只认能力编号 0～7 且渡鸦只加魔攻、奈叶只加生命魔法、流萤不走平加。
 - suit_template.json（原版套装模板，T515／T529）：只有 B 组，件数档、默认一排数（不出 4）、默认各档四阶取数是一排往前挪、values_by_kind（仅攻·本系稿定排放行 4，同 brand.json 先例；其余不出 4；逐阶逐档严格递增）、类型与 standalone／affix／drop 约束、掉率单件封顶 ≤10、样板套装号在 EquipSuits 且有多件档（转换产物不在就跳过这一项）。
-- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side，base 与 pick 二选一，一个底本只归一个人，有转换产物时本命底本（base／pick／up／forms）要是这个人的专属法宝、有初始等级、等级上限和每级属性（T913；五条悟眼罩是代码补的，读 core/gojo.gd 的 FABAO_NOTE）。
+- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side，base 与 pick 二选一，一个底本只归一个人，有转换产物时本命底本（base／pick／up／forms）要是这个人的专属法宝、有法宝标记和每级属性（T913；五条悟眼罩是代码补的，读 core/gojo.gd 的 FABAO_NOTE）。
 - six_dim.json（天启篇六维，T275）：只有 B 组，八档刻度、全整数（附则 E）、韧性抗控表 −10～+10 随档不降、R1～R3（SSS 唯一极化、SS 其余五维至少 2 项 ≤C、S 稀有度）逐份过，R4 分档总分只报告不拦（T280）、普通怪模板 8～10 个、样板角色号在 base_line.json、骑士键同 horsemen.json。\n有不一致就逐条打印「项、游戏数据、参数.json」，退出码 1；全过退出码 0。
 """
 import argparse
@@ -5631,6 +5631,9 @@ WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 
 WEAK_NAMES |= {10: '先制猫步', 12: '变色龙', 20: '超·武神强踢', 32: '强袭之力', 52: '小元气弹', 58: '外门剑法精通', 97: '赤狐真体', 156: '阴晴圆缺'}  # T883
 WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破伤风射线', 66: '连环电', 90: '三法·莫名剑术', 91: '双龙'}  # T882
 WEAK_NAMES |= {5: '痣之威', 25: '萨满图腾', 33: '五芒星封印', 65: '制衡分气', 69: '木兰兵法', 74: '醉步', 105: '魂环·联动'}  # T885
+WEAK_NAMES |= {48: '燃血', 68: '猎杀名单', 76: '感染骨毒'}  # T906
+WEAK_NAMES |= {9: '无异凡人', 27: '逆鳞', 35: '神盾易主', 39: '流沙河神', 54: '免疫纯体', 89: '返场'}  # T911
+WEAK_NAMES |= {15: '一夫当关', 26: '匿影术', 60: '接化发', 64: '领袖精神', 72: '替身仪式', 83: '至尊骨'}  # T905
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
@@ -5747,6 +5750,34 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
             for f, ids in WEAK_B5A_REFS(skills, states) if ok else ():
                 for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
                     _need_ref(bad, '%s.b5a.%s' % (w, f), ids, x)
+        if 'b5b' in e:  # 卡 5B（T906）：XTianqiWeakB5B._p 读，正整数或技能号列表；技能号、状态号要在库里或新号表里
+            fd = e['b5b']
+            ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
+            check(w + '.b5b', ok, '要是 {名字: 正整数或技能号列表}：%r' % (fd,))
+            for f, ids in (('skill', skills), ('need', skills), ('rain', skills), ('arrows', skills), ('bursts', skills), ('state', states)) if ok else ():
+                for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
+                    _need_ref(bad, '%s.b5b.%s' % (w, f), ids, x)
+            if ok and 'stack_pct' in fd:
+                check(w + '.b5b.stack_pct', fd['stack_pct'] <= 100, '百分比不超过 100：%r' % fd['stack_pct'])
+        if 'b3b' in e:  # 卡 3B（T911）：XTianqiWeakB3B._p 读，正整数或编号列表；技能号、状态号要在库里或新号表里
+            fd = e['b3b']
+            ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
+            check(w + '.b3b', ok, '要是 {名字: 正整数或编号列表}：%r' % (fd,))
+            for f, ids in (('skill', skills), ('skills', skills), ('forms', skills), ('guard', skills), ('need', skills), ('states', states), ('crush', states)) if ok else ():
+                for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
+                    _need_ref(bad, '%s.b3b.%s' % (w, f), ids, x)
+            for f in ('pct', 'heal', 'guard_heal', 'tp'):
+                if ok and f in fd:
+                    check('%s.b3b.%s' % (w, f), _is_int(fd[f]) and fd[f] <= 100, '不超过 100：%r' % fd[f])
+            if ok and ('skills' in fd or 'forms' in fd):
+                check(w + '.b3b.forms', isinstance(fd.get('skills'), list) and isinstance(fd.get('forms'), list) and len(fd['skills']) == len(fd['forms']), 'skills 和 forms 要一一对应')
+        if 'b3a' in e:  # 卡 3A（T905）：XTianqiWeakB3A._n 读，全是正整数；技能号、状态号要在库里或新号表里
+            ad = e['b3a']
+            ok = isinstance(ad, dict) and ad and all(_is_int(x) and x > 0 for x in ad.values())
+            check(w + '.b3a', ok, '要是 {名字: 正整数}：%r' % (ad,))
+            for f, ids in [(f, skills) for f in ('roar', 'stab', 'cast', 'rage', 'rite', 'undying', 'ripple', 'sword')] + [(f, states) for f in ('stun', 'turned', 'dread', 'shield')] if ok else ():
+                if f in ad:
+                    _need_ref(bad, '%s.b3a.%s' % (w, f), ids, ad[f])
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))

@@ -167,7 +167,7 @@
   "已确认空值安全": {
     "XTianqiFukongRelic.armor_rec": "T918：只在 xdb.gd 的 rec 里调，先判 XTianqiFukongRelic.has_armor()，空壳恒 false，走不到",
     "XTianqiFukongRelic.icon_texture": "T918：只在 xui.gd 的 icon_texture 里调，先判 XTianqiFukongRelic.is_icon()，空壳恒 false，走不到",
-    "XTianqiResist.type_name": "T889 引入、T928 补登记：只在 liuying_help.gd 的 tq_lines 里调，先判 XTianqiResist.kinds_on()，空壳恒 false，走不到",
+    "XTianqiResist.type_name": "T889：liuying_help.gd tq_lines 先判 XTianqiResist.kinds_on()，空壳恒 false，走不到（T911 补登记）",
     "XTianqiResist.rates": "T889：damage.gd、smart_ai_profiles.gd 都先判 XTianqiResist.on()（或基准大于 0），空壳恒 false，走不到",
     "XTianqiSkillText.log_prefix": "T886：战斗日志里技能名前的「极限·」，空字就是不加前缀；名字由 battle_scene 自己接在后面，西游档本来就没有这一段",
     "XTianqiSkillText.change_rows": "T886：skin_equip_page.gd、skin_gear_detail.gd 只把它接在换装对比后面，空数组＝不多写一节，就是西游档原样（真脚本在开关关着和西游档也返回 []）",

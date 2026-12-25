@@ -234,7 +234,7 @@ static func patch_armors(t: Array) -> void:
 	r._gojo = true
 	r.name = "眼罩"
 	var name := XTextFix.actor_name(ACTOR, "五条悟")
-	r.description = "法宝\n%s遮住六眼的黑色眼罩。" % name
+	r.description = "法宝\n遮住六眼的黑色眼罩。"
 	r.iconIndex = icon(18)
 	r.traits = []
 	r.note = "<req_level:1>\n<req_actors: %d>\n<pos=APs text=\\c[2]专属：%s size=18 color=rgba(255,255,255,1) line=false align=0>\n<pos=APs text=\\c[1]特效：虚式「茈」结算后，返还苍印、赫印各 1 size=18 color=rgba(255,255,255,1) line=false align=0>" % [ACTOR, name]

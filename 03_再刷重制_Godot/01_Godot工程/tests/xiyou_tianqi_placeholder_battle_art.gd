@@ -67,6 +67,8 @@ func _run() -> void:
 	var shot_dir := OS.get_environment("T684_SHOT_DIR")
 	if shot_dir != "" and DisplayServer.get_name() != "headless":
 		await _capture_battle_poses(shot_dir)
+	else:
+		print("NOTE 没跑实机截图段：要带窗口并设 T684_SHOT_DIR，跑全是 210 条，这里只有前面 67 条")
 	DirAccess.remove_absolute(TEST_OPTIONS)
 	XConfig.path_override = previous_options
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
