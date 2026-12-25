@@ -565,6 +565,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 	var rows := []
 	var keys := {}
 	var raws := {}
+	var out_when := false
 	for id in ids:
 		var sk := XDB.rec("Skills", id)
 		var nm := str(sk.get("name", "")).strip_edges()
@@ -578,15 +579,24 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 			keys[k.replace("pf", "p") if str(k).begins_with("pf") else k] = cap[k]
 		var team := str(sk.get("note", "")).contains("<Share:ShareSkill>")
 		var parts := []
+		var whens := {}
 		for r in stat_rows(cap):
 			parts.append(str(r.label) + " " + str(r.text) if r.label not in ["增伤", "掉落"] else str(r.text) if r.label == "掉落" else str(r.text) if str(r.text).begins_with("所有伤害") else str(r.text).insert(str(r.text).rfind(" "), "伤害"))
 		for m in _rx("<passive(X?)PBSTEX(\\d):\\s*([+-]?[\\d.]+)(%?)\\s*,\\s*(HP|MP|TP)(UP|LW)\\s*,\\s*(\\d+)").search_all(str(sk.get("note", ""))):
 			var x := m.get_string(1) != ""
 			var i := int(m.get_string(2))
 			var num := float(m.get_string(3))
-			parts.append("%s%s %s%% 时%s %s" % [{"HP": "生命", "MP": "魔法", "TP": "TP "}[m.get_string(5)], "不低于" if m.get_string(6) == "UP" else "不高于", m.get_string(7),
-				XP[i] if x else PARAM[i], _pct(num / 100.0) if x or m.get_string(4) != "" else _signed(num)])
+			var res := {"HP": "生命", "MP": "魔法", "TP": "TP "}
+			var full := m.get_string(6) == "UP" and int(m.get_string(7)) >= 100
+			var when := "%s满时" % res[m.get_string(5)] if full else "%s%s %s%% 时" % [res[m.get_string(5)], "不低于" if m.get_string(6) == "UP" else "不高于", m.get_string(7)]
+			var gain := _pct(num / 100.0) if x or m.get_string(4) != "" else _signed(num)
+			if not whens.has(when):
+				whens[when] = {}
+			whens[when][gain] = whens[when].get(gain, []) + [XP[i] if x else PARAM[i]]
 			keys[("x%d" if x else "p%d") % i] = num
+		for when in whens:   # 同一个条件、同样的数并成一句
+			parts.append(when + "，".join(PackedStringArray(whens[when].keys().map(func(g): return "%s %s" % ["全属性" if whens[when][g].size() == 8 else "、".join(PackedStringArray(whens[when][g])), g]))))
+		out_when = out_when or not whens.is_empty()
 		var push := push_rows(str(sk.get("note", "")))
 		for r in push:
 			parts.append(("开场" if r.label == "开场" else r.label + "时") + str(r.text))
@@ -602,7 +612,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 				rows.append({"label": "习得", "text": txt, "color": XUiSkin.TEXT})
 			continue
 		rows.append({"label": "光环" if team else "被动", "text": ("全队 " if team else "") + "，".join(PackedStringArray(parts)), "color": XUiSkin.TEXT})
-	return {"rows": rows, "keys": keys, "raw": raws}
+	return {"rows": rows, "keys": keys, "raw": raws, "when": out_when}
 
 
 static func _add_id(a: Array, v: int) -> void:
@@ -620,6 +630,8 @@ static func attack_rows(note: String, actor) -> Array:
 	for m in _rx("<Replace Attack:\\s*(\\d+)>").search_all(note):
 		out.append({"label": "普攻", "text": skill_line(int(m.get_string(1)), actor), "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
+		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
+			continue   # 必定换成的就是上面那一招，不写第二遍
 		out.append({"label": "普攻", "text": "%s%% 概率 %s" % [m.get_string(1), skill_line(int(m.get_string(2)), actor)], "color": XUiSkin.TEXT})
 	return out
 
@@ -1224,7 +1236,10 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			continue
 		if has_attack and _rx("普通攻击|普攻").search(inner) != null:
 			var keep := []
-			for c in _split(inner):
+			for c in _split(_rx("变为吞噬吧，黑炎！\\s*").sub(inner, "变为吞噬吧黑炎，")):   # 招名里自带逗号
+				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
+					_note("row", c)   # 已经写成「+n%「某招」伤害」
+					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
 				else:
@@ -1575,6 +1590,12 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		p.extra = p.extra.filter(func(e): return not learnt.contains("「%s」" % e.text))   # 只写了招名，上面「习得」已经有
 		var said := "".join(PackedStringArray(p.extra.map(func(e): return str(e.text))))
 		kv = kv.filter(func(r): return str(r.get("key", "")) != "sr" or not said.contains(str(r.text).get_slice("%", 0) + "%"))   # 原句已经写了这个几率
+		if sks.when:   # 「生命低于 60% 时……」：技能里的实际数已经写成一行，说明里那句是旧数
+			var rest: Array = p.extra.filter(func(e): return _rx("^(?:生命|魔法)值?(?:低于|高于|大于|小于|为?满)").search(str(e.text)) == null)
+			for e in p.extra:
+				if not rest.has(e):
+					_note("when", str(e.text))
+			p.extra = rest
 		var over: Array = p.get("said_push", [])
 		kv.append_array(push.filter(func(r): return not over.has(r)))
 		kv.append_array(sks.rows)

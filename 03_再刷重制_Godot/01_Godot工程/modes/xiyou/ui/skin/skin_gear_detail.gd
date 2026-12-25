@@ -327,6 +327,13 @@ func _num_lines(r: Dictionary, w: float) -> Array:
 	return _laid[key]
 
 
+## 一行的 [名目色, 正文色]：没凑够件数的套装档都压暗
+static func row_colors(r: Dictionary) -> Array:
+	if r.get("dim", false):
+		return [XUiSkin.TEXT_3, XUiSkin.TEXT_3]
+	return [XUiSkin.TEXT_2, r.get("color", XUiSkin.TEXT_2)]
+
+
 ## 名目那一列的宽（没有名目的行 0）
 func _label_w(r: Dictionary) -> float:
 	if not r.has("label") or r.get("wide", false):
@@ -503,12 +510,12 @@ func _draw_body() -> void:
 				continue
 			var text := XStatText.show(str(r.text))
 			var dim := bool(r.get("dim", false))   # 没凑够件数的套装档：名目和正文都压暗，不标状态（同右边详情牌）
-			var base_col: Color = XUiSkin.TEXT_3 if dim else r.get("color", XUiSkin.TEXT_2)
+			var base_col: Color = row_colors(r)[1]
 			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st and not dim else []
 			var lx := _label_w(r)
 			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
 				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:
-					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_3 if dim else XUiSkin.TEXT_2)
+					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, row_colors(r)[0])
 				body.draw_set_transform(Vector2(lx, 0))
 			var p := _para(text, w - lx, fs)
 			for li in p.size():

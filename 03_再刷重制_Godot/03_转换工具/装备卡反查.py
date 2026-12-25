@@ -155,7 +155,7 @@ TRAITS = {
     64: (has("队伍"), "队伍能力"),
 }
 # 句子判成这一类时，卡上得有哪种行
-MADE = {"push": ("开场", "命中", "治疗", "普攻命中", "暴击"), "aura": ("光环", "被动", "习得"), "learn": ("光环", "被动", "习得", "附加"), "growth": ("成长",), "attack": ("普攻",),
+MADE = {"push": ("开场", "命中", "治疗", "普攻命中", "暴击"), "aura": ("光环", "被动", "习得"), "learn": ("光环", "被动", "习得", "附加"), "growth": ("成长",), "attack": ("普攻",), "when": ("被动",),
         "party": ("可用", "双持", "限制", "队伍", "属性", "附加")}
 WHERE = {
     "sk": "技能线标签 SkillTypesDvup／SkillPass", "bonus": "伤害加成标签 passiveHarmRi", "crit": "爆伤标签 passiveCrHarmRi", "el": "元素增幅（Element Amplify、passiveELUP 名单）", "eln": "元素固定值（Element Amplify +数）",
@@ -352,7 +352,8 @@ def check(d):
                         continue
                     hit = [q for q in tr if bare(c) and (bare(c) in q[1] or q[1] and q[1] in bare(c) or loose(c, q[1]))]
                     ks = [q[0] for q in hit]
-                    if said(c, text, tn, tb):
+                    same = [q[0] for q in tr if q[1] == bare(c)]
+                    if not (same and all(x in ("none", "dead") for x in same)) and said(c, text, tn, tb):   # 卡面自己记了「没写」的，别被同名同数的行蒙过去
                         put("on", c, "")
                     elif any(x in ("row", "off") for x in ks):
                         put("on", c, "照实际数据写成能力行（说明的数是旧的或没算封顶）")

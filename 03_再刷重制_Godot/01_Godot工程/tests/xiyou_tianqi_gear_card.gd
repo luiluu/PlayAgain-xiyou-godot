@@ -112,6 +112,7 @@ func _found() -> void:
 		["weapon", 1418, ["习得 「湮灭黑洞」"], ["附加 魔法", "附加 战技"]], ["armor", 1609, [], ["附加 魔法|", "附加 战技|"]], ["armor", 3902, ["装备武器时，技能伤害 +25%"], []],
 		["weapon", 73, ["+1% 暴击率"], []], ["armor", 122, ["「往生秘传枪法」"], ["「」"]], ["weapon", 79, ["「往生秘传枪法」　单体"], ["「」"]],
 		["armor", 3686, ["绿矢*极"], ["×极"]], ["armor", 4141, ["死亡弹幕*灭"], ["×灭"]], ["armor", 1087, ["就令人胆寒"], ["就当人"]],
+		["armor", 242, ["被动 魔法满时魔攻 +6%"], ["+50"]], ["armor", 471, ["生命不低于 60% 时物抗、魔抗 +8%"], ["双抗 +50"]], ["armor", 4327, ["生命不高于 50% 时"], ["+1,000"]], ["weapon", 93, ["「野调终章」"], ["黑炎", "100% 概率"]],
 	]:
 		var b := C.build(XGear.template(c[0], c[1]))
 		var all := "|".join(PackedStringArray(b.nums.map(func(r): return "%s %s" % [r.num, r.name]) + b.rows.map(func(r): return "%s %s" % [r.label, r.text]) + [b.desc])) + "|"
@@ -166,7 +167,7 @@ func _tips(s: XState) -> void:
 		await get_tree().process_frame
 	_check("牌头开页时排好，绘制时不再排整张牌", made.title == g._head.title and g._head.icon != null and not FileAccess.get_file_as_string("res://modes/xiyou/ui/skin/skin_gear_detail.gd").get_slice("func _draw() -> void:", 1).get_slice("\nfunc ", 0).contains("card_data("))
 	var dims: Array = g._rows.filter(func(r): return bool(r.get("dim", false)))
-	_check("没凑够的套装档带压暗", not dims.is_empty())
+	_check("没凑够的套装档压暗，凑够的不压", not dims.is_empty() and dims.all(func(r): return XSkinGearDetail.row_colors(r) == [XUiSkin.TEXT_3, XUiSkin.TEXT_3]) and XSkinGearDetail.row_colors({"color": XUiSkin.TEXT}) == [XUiSkin.TEXT_2, XUiSkin.TEXT])
 	g.scroll_by(0)
 	var tall := -1
 	while tall < 0 and g.scroll < g.max_scroll() + 1.0:   # 找到折成两行的那条
