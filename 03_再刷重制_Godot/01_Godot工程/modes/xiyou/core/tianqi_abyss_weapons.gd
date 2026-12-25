@@ -297,7 +297,7 @@ static func _struck(st: Dictionary, f: Dictionary, t) -> void:
 		return
 	f.struck.append(t)
 	var un := _unit(st, t)
-	un.mirror = mini(int(un.mirror) + 1, int(m.max) / int(m.pct))
+	un.mirror = int(un.mirror) + 1  # 封顶在 _plan
 
 
 ## XBattleLogic.execute_hp_damage 收尾：敌人真打掉了血（自己付的不经过这里，或出手者是自己）

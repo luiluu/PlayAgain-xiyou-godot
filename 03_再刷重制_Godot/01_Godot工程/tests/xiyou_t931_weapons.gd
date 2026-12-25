@@ -1,6 +1,6 @@
 extends Node
-## T931 启封深渊新武器：记录、生成、能不能穿、卡面、底子（第一节）；14 条特效各自的触发、差一步不触发、上限、不连锁（第二节起）；
-## 货架、掉落（末节）；西游档一律没有。每条行为都有对应的反向验证（反向验证清单见交付单）。
+## T931 启封深渊新武器：记录、生成、能不能穿、卡面、底子、存读档、货架、掉落；西游档一律没有。
+## 14 条特效在 xiyou_t931_fx。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const W := preload("res://modes/xiyou/core/tianqi_abyss_weapons.gd")
