@@ -90,6 +90,10 @@ func _records() -> void:
 		check("mhp.%s" % n, is_equal_approx(after.mhp_rate / before.mhp_rate, 1.0 + float(w.get("mhp_pct", 0)) / 100.0), [before, after])
 		var card := JSON.stringify(XHelpCard.content(it))
 		check("card.%s" % n, W.card_lines(w).all(func(l): return card.contains(str(l).trim_prefix("\\c[1]特效：").replace("（", "|").replace("）", "|").get_slice("|", 0))), card)
+	# 封副手的都写「(双手)」，不封的都不写
+	for w in W.data().weapons:
+		var rec := XDB.rec("Weapons", int(w.id))
+		check("two_hand.%d" % int(w.id), rec.traits.any(func(t): return int(t.code) == 54) == str(rec.description).contains("(双手)"), rec.description)
 	W.ENABLED = false
 	check("off.rec_stays", not XDB.rec("Weapons", 8301).is_empty())
 	var b := XActor.new().setup(int(s.party[0]))
