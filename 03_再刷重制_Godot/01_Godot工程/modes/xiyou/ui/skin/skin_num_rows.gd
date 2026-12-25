@@ -5,6 +5,7 @@ extends RefCounted
 ## 装备页的牌（XSkinCard）和展开页（XSkinGearDetail）共用；layout 只排，draw 只画。
 
 const GAP := 12.0
+const PAIR_MAX := 34.0   # 两个一排时整排最宽几个字：展开的宽牌上两列不拉太远
 static var _bold := {}
 
 
@@ -32,7 +33,7 @@ static func layout(items: Array, cols: int, w: float, fs: int, f: Font) -> Array
 		if str(q.get("num", "")).length() <= 7:
 			nw = maxf(nw, _w(b, str(q.get("num", "")), fs))
 	nw = ceilf(nw + fs * 0.45)
-	var half := (w - GAP) / 2.0
+	var half := (minf(w, fs * PAIR_MAX) - GAP) / 2.0
 	var out := []
 	var open := false
 	for q in items:
@@ -75,7 +76,7 @@ static func draw_line(t: Control, line: Array, x0: float, base: float, w: float,
 			var r := Rect2(x, roundf(base - fs * 0.36 - side / 2.0), side, side)
 			var tc: Color = XUiSkin.TEXT_3 if dim else q.get("tag_color", XUiSkin.TEXT_2)
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(tc, 0.13 * a)
+			sb.bg_color = Color(tc, float(q.get("tag_fill", 0.13)) * a)
 			sb.border_color = Color(tc, 0.8 * a)
 			sb.set_border_width_all(1)
 			sb.set_corner_radius_all(3)

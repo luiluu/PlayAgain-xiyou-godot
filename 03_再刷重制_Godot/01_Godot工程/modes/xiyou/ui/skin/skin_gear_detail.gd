@@ -300,7 +300,7 @@ func _para(text: String, w: float, fs: int) -> Array[Vector2i]:
 
 
 func _num_lines(r: Dictionary, w: float) -> Array:
-	return XSkinNumRows.layout(r.nums, int(r.cols), minf(w, 560.0) if int(r.cols) == 2 else w, XUiSkin.FS_AUX_MAX, XUiSkin.font("body"))
+	return XSkinNumRows.layout(r.nums, int(r.cols), w, XUiSkin.FS_AUX_MAX, XUiSkin.font("body"))
 
 
 ## 名目那一列的宽（没有名目的行 0）

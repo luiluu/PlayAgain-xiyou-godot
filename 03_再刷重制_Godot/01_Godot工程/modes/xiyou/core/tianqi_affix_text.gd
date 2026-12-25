@@ -424,6 +424,7 @@ static func card_items(obj: Dictionary) -> Array:
 		if not fixed:
 			it["tag"] = grade_name(g)
 			it["tag_color"] = grade_color(g)
+			it["tag_fill"] = {"normal": 0.0, "fine": 0.13, "perfect": 0.26}.get(g, 0.0)
 		by["" if fixed else g].append(it)
 	return by.perfect + by.fine + by.normal + by[""]
 

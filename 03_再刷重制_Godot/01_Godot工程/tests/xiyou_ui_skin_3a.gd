@@ -435,7 +435,7 @@ func _gear_card() -> void:
 	var d := XSkinItemPage.card_data(it)
 	check("gear_subtitle", str(d.subtitle).begins_with("白印 · 七印套装 · 真印"), d.subtitle)
 	check("gear_subtitle_quality", str(d.subtitle).contains(" · 神话"), d.subtitle)
-	check("gear_grades", str(d.sections[0].rows[0].text) == "成色　极／上品／普通", d.sections[0])
+	check("gear_grades", str(d.sections[0].rows[0].text) == "成色　天／玄／凡", d.sections[0])
 	check("gear_no_quality_row", not d.sections.any(func(sec): return (sec.get("rows", []) as Array).any(func(r): return str(r.text).begins_with("品质："))), d.sections)
 	check("gear_rows_kept", d.sections.size() >= 2 and not (d.sections[1].rows as Array).is_empty())
 	var w := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make({"kind": XTianqiQiyinDrop.KIND_WEAPON, "seal": "hong", "wtype": "剑", "true_seal": false, "grades": ["putong", "putong", "putong"]},
