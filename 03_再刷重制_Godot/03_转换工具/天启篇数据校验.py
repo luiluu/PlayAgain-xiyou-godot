@@ -1369,6 +1369,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
             bad.append('states/%s state_note_append（原记录没有 <StateNote> 时补一段，默认补，T566）要是 true／false' % sid)
+        if isinstance(row, dict) and 'icon' in row and (type(row['icon']) is not int or row['icon'] <= 0):
+            bad.append('states/%s icon（状态图标号，T925）要是正整数：%r' % (sid, row['icon']))
         if isinstance(row, dict) and 'state_kind' in row and row['state_kind'] not in ('异常', '增益', '常驻'):
             bad.append('states/%s state_kind（状态窗页签显式指定，T566）要是 异常／增益／常驻：%r' % (sid, row['state_kind']))
         if isinstance(row, dict) and 'effects_remove' in row:

@@ -402,6 +402,12 @@ static func wheel(a) -> Dictionary:
 	return {"start": s, "walked": [], "last": -1, "next": s, "layers": 0, "hold": false}
 
 
+## 战斗读数（XBattleLogic.view_of）带上轮盘：演出时实时状态已是结算后的，神环要画那一刻的（T925）
+static func view_into(v: Dictionary, b) -> void:
+	if own(b) and _d.has(b):
+		v["reid"] = wheel(b)
+
+
 ## 走一格并给事件：转跳过的给 reid_dao（skipped）；走完六格给 reid_layer（gained＝这次真多了一层，满 3 层后为 false）。
 ## reid_layer 里的 wheel 是新一轮的（walked 已清空）
 static func _step(u, skipped: bool, logs: Array) -> void:

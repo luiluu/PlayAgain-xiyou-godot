@@ -416,6 +416,7 @@ func _process(delta: float) -> void:
 		XTianqiHorsemenArt.update_sprite(self)  # 天启四骑士新画：饥荒三阶法宝拆件、瘟疫盾之真身特效
 	if battler is XActor:
 		XTianqiQiyinLook.update_sprite(self)  # 天启篇七印外观：脚下法阵
+		XTianqiReidHalo.update_sprite(self)  # 天启篇轮回者·里德：背后的六道神环（T925）
 		var k := str(view.get("look", _look_key)) if not view.is_empty() else XAppearance.battler_key(battler)
 		if k != _look_key:
 			swap_look(k)

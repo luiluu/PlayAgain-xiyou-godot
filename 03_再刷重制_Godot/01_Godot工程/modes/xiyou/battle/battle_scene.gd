@@ -3058,6 +3058,8 @@ func _play(logs: Array) -> void:
 				if l.has("garou_trigger"):
 					_log_add_action(l.skill, l.get("user"))  # 饿狼 G.trigger 追击／反击：displayAction 加一行技能名，再放动画、弹伤害
 				await _show_hit(l)
+			"reid_dao", "reid_layer":
+				XTianqiReidHalo.note(sprites.get(l.user), l)  # 天启篇轮回者·里德（T925）：神环换到这一刻的轮盘，走满一圈闪一次
 			"toast":
 				XToast.show_text(str(l.text))
 			"mastery_up":
