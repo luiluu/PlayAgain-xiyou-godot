@@ -304,8 +304,10 @@ static func _sync(logic, a) -> void:
 	for id in range(ST_DAO, ST_HOLD + 1):
 		if a.state_ids.has(id) and not want.has(id):
 			logic._state_remove(a, id)
+	var removed: Array = a.runtime_result.get("removedStates", [])
 	for id in want:
 		if not a.state_ids.has(id):
+			removed.erase(id)  # P2-6：同次行动先切道移除、收尾反伤致死又当场转世重挂同道时，清掉本行动 removedStates 拦截
 			logic._state_add(a, id)
 
 

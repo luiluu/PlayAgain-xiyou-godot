@@ -47,6 +47,7 @@ func _run() -> void:
 	_ally_revive()
 	_recast_end()
 	_late_end()
+	_mirror_rebirth_icon()
 	_brief()
 	_four()
 	_novice_sure()
@@ -540,6 +541,21 @@ func _late_end() -> void:
 			check("late_rebirth", a.is_alive() and bool(XTianqiReid.data(a).reborn) and near(a.hp, floorf(a.mhp * 0.3)) and not l.is_lost(), [a.hp, XTianqiReid.wheel(a)])
 		else:
 			check("late_lost", a.is_dead() and l.is_lost(), a.hp)
+
+
+## P2-6：人道出手被收尾镜骸反伤打死、当场转世回人道，图标 11701 当回合就在（不被同次行动的 removedStates 拦掉）
+func _mirror_rebirth_icon() -> void:
+	var l := _logic([183])
+	var a := _reid(l)
+	var e: XEnemy = l.enemies[0]
+	e.alien = {"variant": "mirror", "boss": false, "shieldGranted": false, "mirrorRound": 0, "mirrorCharged": true, "plagueRound": -1, "drainRound": -1}
+	XAlienBattle.start(l)
+	_put(a, 0, 1)
+	a.hp = 1.0
+	l.act(a, XDB.rec("Skills", 11701), e)
+	check("p2_6_mirror_rebirth_human_icon", a.is_alive() and bool(XTianqiReid.data(a).reborn) and XTianqiReid.current_id(a) == 11701 \
+		and XTianqiReid.layers(a) == 0 and _icons(a) == [11701] and not l.is_lost(),
+		[a.hp, XTianqiReid.wheel(a), _icons(a)])
 
 
 ## P2-3：战技列表底下那行简介

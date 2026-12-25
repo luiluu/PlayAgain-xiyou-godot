@@ -11,6 +11,13 @@ extends Node
 
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 
+
+class FaceRecCanvas extends XMVCanvas:
+	var faces: Array = []
+	func face(face_name: String, index: int, x: float, y: float, w := 144.0, h := 144.0, alpha := 1.0) -> void:
+		faces.append([face_name, index])
+		super.face(face_name, index, x, y, w, h, alpha)
+
 const FACE_PATHS := {
 	181: "res://content/tianqi/fukong_miemiezi_face/TianqiFukong_Face.png",
 	182: "res://content/tianqi/fukong_miemiezi_face/TianqiMiemiezi_Face.png",
@@ -300,6 +307,26 @@ func _run() -> void:
 	save_sc.queue_free()
 	await _frames(2)
 
+	# 3.10b P2-1：旧版存档页（save_scene.gd:_paint_info）在冷启动下走 actor_rec_for
+	XState.current = null
+	var old_save := XSaveScene.new()
+	old_save.mode = "load"
+	old_save.use_skin = false
+	old_save.index = 0
+	var rec_c := FaceRecCanvas.new()
+	rec_c.size = Vector2(760, 560)
+	rec_c.painter = old_save._paint_info
+	add_child(rec_c)
+	rec_c.queue_redraw()
+	await _frames(3)
+	check("save.old_ui_cold.faces", rec_c.faces.size() >= 3
+		and rec_c.faces[0] == [XTianqiFukong.FACE_NAMES[181], 0]
+		and rec_c.faces[1] == [XTianqiFukong.FACE_NAMES[182], 0]
+		and rec_c.faces[2] == ["ld", 0], rec_c.faces.slice(0, 3))
+	rec_c.queue_free()
+	old_save.free()
+	await _frames(2)
+
 	# 3.11 开局／抽取页（XTianqiStartPage、XTianqiHallIntro）在冷启动 XState.current = null 下取新头像与 T914 战斗图
 	XState.current = null
 	for id in [181, 182]:
@@ -320,6 +347,36 @@ func _run() -> void:
 		and _tex_path(start_pg._sprites[2].frames[0]).ends_with("/Actor11_1.png"))
 	start_pg.queue_free()
 	await _frames(2)
+
+	# 3.11b P2-1：entry.gd 阵容行 _tq_actor_row 在冷启动下走 actor_rec_for
+	XState.current = null
+	var entry_node = load("res://modes/xiyou/entry.gd").new()
+	for id in [181, 182]:
+		var erow: Control = entry_node._tq_actor_row(id, id == 181)
+		var ef_list := erow.find_children("*", "TextureRect", true, false)
+		var etex: Texture2D = (ef_list[0] as TextureRect).texture if not ef_list.is_empty() else null
+		check("entry.tq_row_cold.%d" % id, _tex_path(etex) == FACE_PATHS[id], _tex_path(etex))
+		erow.free()
+	var erow11: Control = entry_node._tq_actor_row(11, false)
+	var ef11 := erow11.find_children("*", "TextureRect", true, false)
+	var etex11: Texture2D = (ef11[0] as TextureRect).texture if not ef11.is_empty() else null
+	check("entry.tq_row_cold.11_reid", _tex_path(etex11).ends_with("/ld.png"), _tex_path(etex11))
+	erow11.free()
+	entry_node.free()
+
+	# 3.11c P2-1：大厅过场 XTianqiHallIntro._build_stage 在冷启动下走 actor_rec_for
+	XState.current = null
+	var old_lineup = s.flags.tianqi.get("lineup", [])
+	s.flags.tianqi["lineup"] = [181, 182, 11]
+	var intro := XTianqiHallIntro.new()
+	intro._build_stage(s)
+	check("hall_intro.cold_walkers", intro._walkers.size() == 3
+		and _tex_path(intro._walkers[0].frames[0]) == SV_PATHS[181]
+		and _tex_path(intro._walkers[1].frames[0]) == SV_PATHS[182]
+		and _tex_path(intro._walkers[2].frames[0]).ends_with("/Actor11_1.png"),
+		intro._walkers.map(func(w): return _tex_path(w.frames[0])))
+	intro.free()
+	s.flags.tianqi["lineup"] = old_lineup
 
 	# ---- 4. 缺图／撤掉登记兜底：不退回里德的脸或占位图 ----
 	XState.current = s
