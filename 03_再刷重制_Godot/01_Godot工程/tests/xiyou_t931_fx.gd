@@ -38,6 +38,15 @@ func _run() -> void:
 	_prayer()
 	_iron_guard()
 	_record()
+	_stagger()
+	_thunderfall()
+	_skewer()
+	_chain_blast()
+	_last_rite()
+	_no_return()
+	_butterfly()
+	_common()
+	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
@@ -471,3 +480,307 @@ func _with_state(id: int):
 	t.state_ids.clear()
 	t.state_ids.append(id)
 	return t
+
+
+# ---- 第二节：223 图 ----
+
+func _stagger() -> void:
+	_arena(8308)
+	var fan := _skill(126)
+	var xuan := _skill(282)
+	var tian := _skill(6160)
+	check("stagger.fixture", XTianqiSkillCategory.tier_of(a, 126) == "fanji" and XTianqiSkillCategory.tier_of(a, 282) == "xuanji" and XTianqiSkillCategory.tier_of(a, 6160) == "tianji")
+	for step in [["first_none", fan, 0], ["same_none", fan, 0], ["fan_to_xuan", xuan, 12], ["same_none2", xuan, 0], ["xuan_to_tian", tian, 12], ["tian_to_fan", fan, 12]]:
+		var l := _hit(step[1])
+		check("stagger." + step[0], _is(l, a, {t: 12} if int(step[2]) > 0 else {}), _why(l))
+	_hit(a.attack_skill())
+	var l := _hit(fan)
+	check("stagger.attack_keeps", _is(l, a, {}), _why(l))  # 普攻不重置也不换档
+	# 变招：按打出来的那一招算。凡技变成玄技 951，之后再放凡技算换档、放玄技不算
+	var turned := _skill(126)
+	turned.note = "<ChangeTo[0951]: Math.random() < 2>"
+	l = _hit(turned)
+	check("stagger.form_after_change", XTianqiSkillCategory.tier_of(a, 951) == "xuanji" and _is(l, a, {t: 12}), _why(l))
+	l = _hit(xuan)
+	check("stagger.form_same", _is(l, a, {}), _why(l))
+
+
+func _thunderfall() -> void:
+	_arena(8309)
+	var foes := lg.alive(lg.enemies)
+	for i in 2:
+		check("thunder.not_yet_%d" % i, _is(_hit(), a, {}))
+		_hit(a.attack_skill())  # 普攻不计
+		_hit(_skill(98937, 3, 7), b)  # 治疗不计
+	var l := _hit()
+	var d := _sum(_direct(l, a, t))
+	var ex := _extra(l)
+	check("thunder.third_all", foes.size() >= 3 and ex.size() == foes.size() and foes.all(func(e): return ex.any(func(x): return is_same(x[0], e) and x[1] == floorf(d * 0.25))), _why(l))
+	check("thunder.reset", _is(_hit(), a, {}))
+	_hit()
+	l = _hit(_skill(98932, 1, 2))
+	var all := {}
+	for e in foes:
+		all[e] = 25
+	check("thunder.aoe_own_damage", _is(l, a, all), _why(l))
+	_hit()
+	_hit()
+	var miss := _skill(98936)
+	miss.successRate = 0
+	l = _hit(miss)
+	check("thunder.all_missed_none", _is(l, a, {}), _why(l))
+	check("thunder.all_missed_reset", _is(_hit(), a, {}) and _is(_hit(), a, {}) and _extra(_hit()).size() == foes.size())
+
+
+func _skewer() -> void:
+	_arena(8310)
+	var foes := lg.alive(lg.enemies)
+	var l := _hit()
+	var ex := _extra(l)
+	var d := _sum(_direct(l, a, t))
+	check("skewer.next", ex.size() == 1 and is_same(ex[0][0], foes[1]) and ex[0][1] == floorf(d * 0.3), _why(l))
+	l = _hit(_skill(), foes[-1])
+	ex = _extra(l)
+	check("skewer.wraps", ex.size() == 1 and is_same(ex[0][0], foes[0]), _why(l))
+	check("skewer.aoe_none", _is(_hit(_skill(98932, 1, 2)), a, {}))
+	l = _hit(a.attack_skill())
+	check("skewer.attack_none", _is(l, a, {}), _why(l))
+	lg.gain_hp(foes[1], -foes[1].hp)
+	lg._die(foes[1])
+	l = _hit()
+	ex = _extra(l)
+	check("skewer.skips_dead", ex.size() == 1 and is_same(ex[0][0], foes[2]), _why(l))
+	for e in foes.slice(1):
+		if e.is_alive():
+			lg.gain_hp(e, -e.hp)
+			lg._die(e)
+	l = _hit()
+	check("skewer.solo", _is(l, a, {t: 9}), _why(l))
+
+
+func _chain_blast() -> void:
+	_arena(8311)
+	check("chain.two_none", _is(_hit(_skill(98933, 1, 1, 2)), a, {}))
+	var l := _hit(_skill(98933, 1, 1, 3))
+	check("chain.three", _is(l, a, {t: 10}), _why(l))
+	l = _hit(_skill(98933, 1, 1, 5))
+	check("chain.five_once", _is(l, a, {t: 10}), _why(l))
+	l = _hit(_skill(98942, 1, 2, 2))
+	check("chain.aoe_two_each_none", _direct(l, a, t).size() == 2 and _is(l, a, {}), _why(l))  # 段数按人算，不按合计
+
+
+func _last_rite() -> void:
+	_arena(8312)
+	var l := _hit()
+	check("rite.mates_waiting", _is(l, a, {}), _why(l))
+	for m in lg.actors.slice(1):
+		lg._acted[m] = 1
+	lg._acted.erase(lg.actors[-1])
+	check("rite.one_waiting", _is(_hit(), a, {}))
+	var guard: Dictionary = XDB.rec("Skills", 2)
+	lg.act(lg.actors[-1], guard, lg.actors[-1])
+	l = _hit()
+	check("rite.all_acted", _is(l, a, {t: 15}), _why(l))
+	check("rite.once_a_turn", _is(_hit(), a, {}))
+	_turn()
+	for m in lg.actors.slice(1):
+		lg._acted[m] = 1
+	lg._acted.erase(b)
+	lg.gain_hp(b, -b.hp)
+	lg._die(b)
+	l = _hit(a.attack_skill())
+	for k in 10:
+		if not _direct(l, a, t).all(func(x): return x == 0.0):
+			break
+		l = _hit(a.attack_skill())
+	check("rite.dead_ignored_and_attack", _is(l, a, {t: 15}), _why(l))
+	_turn()
+	for m in lg.actors.slice(1):
+		if m.is_alive():
+			lg.gain_hp(m, -m.hp)
+			lg._die(m)
+	check("rite.alone_none", _is(_hit(), a, {}))
+
+
+func _no_return() -> void:
+	_arena(8313)
+	var one := _skill(126)
+	var two := _skill(282)
+	for step in [["first", one, 0], ["second", one, 6], ["third", one, 12], ["fourth_capped", one, 12], ["switch", two, 0], ["switch_second", two, 6]]:
+		var l := _hit(step[1])
+		check("noreturn." + step[0], _is(l, a, {t: int(step[2])} if int(step[2]) > 0 else {}), _why(l))
+	_hit(XDB.rec("Skills", 2), a)
+	check("noreturn.guard_keeps", _is(_hit(two), a, {t: 12}))
+	_hit(a.attack_skill())
+	check("noreturn.attack_resets", _is(_hit(two), a, {}))
+	_hit(_skill(98937, 3, 7), b)
+	check("noreturn.heal_resets", _is(_hit(two), a, {}))
+	# 变招：按选的那一招连续
+	var turned := _skill(126)
+	turned.note = "<ChangeTo[0951]: Math.random() < 2>"
+	_hit(turned)
+	var l := _hit(one)
+	check("noreturn.form_counts_chosen", _is(l, a, {t: 6}), _why(l))
+
+
+func _butterfly() -> void:
+	_arena(8314)
+	var fx: Dictionary = W.row(8314).effect
+	var un: Dictionary = W._unit(W._st(lg), a)
+	var hits := 0
+	var worst := 0
+	var run := 0
+	var bad := []
+	for k in 80:
+		var l := _hit()
+		if _extra(l).is_empty():
+			run += 1
+			worst = maxi(worst, run)
+		else:
+			run = 0
+			hits += 1
+			if not _is(l, a, {t: 20}):
+				bad.append(_why(l))
+		if int(un.misses) != run:
+			bad.append([k, un.misses, run])
+	check("butterfly.pity", bad.is_empty() and worst in [2, 3] and hits > 20 and hits < 80, [hits, worst, bad.slice(0, 2)])
+	un.misses = 3
+	check("butterfly.fourth_sure", _is(_hit(), a, {t: 20}) and int(un.misses) == 0)
+	var miss := _skill(98936)
+	miss.successRate = 0
+	_hit(miss)
+	check("butterfly.missed_not_counted", int(un.misses) == 0)
+	fx.chance = 100
+	var l := _hit(_skill(98943, 1, 2, 3))
+	var all := {}
+	for e in lg.alive(lg.enemies):
+		all[e] = 20
+	check("butterfly.one_roll_all_targets", _is(l, a, all), _why(l))
+	fx.chance = 0
+	fx.step = 0
+	check("butterfly.zero_never", _is(_hit(), a, {}))
+	fx.chance = 25
+	fx.step = 25
+
+
+# ---- 第三节：共用规则 ----
+
+func _common() -> void:
+	# 同种子开关对照：直接伤害、行动者的 TP、随机数都不变，敌人多掉的正好是追加
+	var seen := []
+	for on in [true, false]:
+		W.ENABLED = on
+		_no = 500
+		_arena(8301)
+		a.tp = 0.0
+		var hp := t.hp
+		var l := _hit(a.attack_skill())
+		_hit(_skill())
+		seen.append([_direct(l, a, t), a.tp, hp - t.hp, _sum(_extra(l).map(func(x): return x[1])), lg._float("t931_probe")])
+	W.ENABLED = true
+	check("common.no_tp_no_rng", seen[0][0] == seen[1][0] and seen[0][1] == seen[1][1] and seen[0][4] == seen[1][4], seen)
+	check("common.extra_is_all", seen[0][3] > 0.0 and seen[1][3] == 0.0 and seen[0][2] - seen[1][2] == seen[0][3], seen)
+	# 护盾：整段被挡没有追加，先手的次数留着；追加的那一下自己也先扣目标的护盾
+	_arena(8301)
+	t.shield = 1e9
+	check("common.shielded_none", _is(_hit(), a, {}) and t.shield < 1e9)
+	t.shield = 0.0
+	check("common.shielded_keeps_count", _is(_hit(), a, {t: 15}))
+	_arena(8310)
+	t2.shield = 1e9
+	var hp1 := t2.hp
+	var d := _sum(_direct(_hit(), a, t))
+	check("common.extra_hits_shield", d > 0.0 and t2.hp == hp1 and 1e9 - t2.shield == floorf(d * 0.3), [d, 1e9 - t2.shield])
+	# 三段里头一段被护盾挡掉，照样算命中 3 段，按真掉的血追加
+	_arena(8311)
+	t.shield = _sum(_direct(_hit(), a, t))
+	var l1 := _hit(_skill(98933, 1, 1, 3))
+	var ds1 := _direct(l1, a, t)
+	check("common.shielded_seg_counts", ds1.size() == 3 and ds1[0] == 0.0 and _is(l1, a, {t: 10}), _why(l1))
+	t.shield = 0.0
+	_arena(8301)
+	# 副手那把不生效，主手那把照常
+	_put(a, 0, null)
+	_put(a, 1, _make(8301))
+	_turn()
+	check("common.offhand_none", _is(_hit(), a, {}))
+	_put(a, 0, _make(8313))
+	_turn()
+	_hit()
+	check("common.only_mainhand", _is(_hit(), a, {t: 6}))
+	_put(a, 1, null)
+	# 自己倒下就不追加
+	_put(a, 0, _make(8301))
+	_turn()
+	var sk := _skill()
+	W.act_begin(lg, a, sk)
+	var f: Dictionary = W._st(lg).frames[-1]
+	f.ran = true
+	f.hits[t] = {"n": 1, "dmg": 1000.0, "fresh": true}
+	a.hp = 0.0
+	a.refresh_resources()
+	check("common.dead_no_extra", a.is_dead() and W.act_end(lg, true, false).is_empty(), a.hp)
+	a.recover_all()
+	# 再次释放：重放那一次不算出手，也不吃特效
+	var it := _make(8301)
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	_put(a, 0, it)
+	_battle()
+	var replayed := 0
+	var bad := []
+	for k in 60:
+		_turn()
+		var l := _hit()
+		var ds := _direct(l, a, t)
+		if ds.size() >= 2:
+			replayed += 1
+		var ex := _extra(l)
+		if ex.size() != 1 or ex[0][1] != floorf(ds[0] * 0.15):
+			bad.append(_why(l))
+	check("common.recast_not_counted", replayed > 0 and bad.is_empty(), [replayed, bad.slice(0, 2)])
+	it = _make(8309)
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	_put(a, 0, it)
+	_battle()
+	bad = []
+	replayed = 0
+	for k in 60:
+		var l := _hit()
+		if _direct(l, a, t).size() >= 2:
+			replayed += 1
+		if (not _extra(l).is_empty()) != (k % 3 == 2):
+			bad.append([k, _why(l)])
+	check("common.recast_no_stack", replayed > 0 and bad.is_empty(), [replayed, bad.slice(0, 2)])
+	# 追加打倒：记倒下，目标不再吃第二下
+	_arena(8301)
+	var need := _sum(_direct(_hit(), a, t))
+	_turn()
+	t.hp = need + 10.0
+	var l2 := _hit()
+	check("common.extra_kills", t.is_dead() and _extra(l2).size() == 1 and not lg.alive(lg.enemies).has(t), _why(l2))
+	lg.end_battle(0)
+	check("common.finish_clears", not lg.has_meta(W.META))
+
+
+## 西游档：表外号认不出；就算把启封的武器塞到手上，也没有本场数据、没有追加，开关两边同种子逐项相同
+func _xiyou() -> void:
+	_arena(8301)
+	var it: Dictionary = a.equips[0].duplicate(true)
+	var seen := []
+	for on in [true, false]:
+		W.ENABLED = on
+		_no = 900
+		_arena(0, false)
+		_put(a, 0, it.duplicate(true))
+		check("xiyou.no_store_%s" % on, not lg.has_meta(W.META) and W.held(a).is_empty() and W.damage_taken_rate(a) == 1.0)
+		t.shield = 50000.0
+		var out := []
+		for k in 12:
+			var l := _hit(_skill() if k % 2 == 0 else a.attack_skill())
+			l.append_array(_hit(_skill(98934), a, t))
+			out.append([_why(l), t.hp, t.shield, a.hp, a.tp])
+			_turn()
+		out.append(lg._float("t931_probe"))
+		seen.append(JSON.stringify(out))
+	W.ENABLED = true
+	check("xiyou.same_seed", seen[0] == seen[1] and not str(seen[0]).contains("先手"))

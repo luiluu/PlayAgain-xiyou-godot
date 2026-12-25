@@ -274,11 +274,11 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if (f.effect as Dictionary).is_empty():
 		return
 	var hp := float(r.get("hp", 0.0))
-	if t is XEnemy and hp > 0.0:
+	if t is XEnemy and is_damage(u, skill):  # 被护盾整段挡下的也算命中 1 段，伤害只记真掉的血（追加从实扣折，同破印）
 		if not f.hits.has(t):
 			f.hits[t] = {"n": 0, "dmg": 0.0, "fresh": int(logic._acted.get(t, 0)) == 0}
 		f.hits[t].n += 1
-		f.hits[t].dmg += hp
+		f.hits[t].dmg += maxf(0.0, hp)
 	elif t is XActor and hp < 0.0:
 		f.healed[t] = float(f.healed.get(t, 0.0)) - hp
 
@@ -406,15 +406,16 @@ static func _pct(dmg: float, pct: int) -> float:
 	return floorf(dmg * float(pct) / 100.0)
 
 
+## 真掉了血的每名目标各追加 pct%
 static func _each(f: Dictionary, pct: int) -> Array:
-	return f.hits.keys().map(func(t): return [t, _pct(f.hits[t].dmg, pct)])
+	return f.hits.keys().filter(func(t): return f.hits[t].dmg > 0.0).map(func(t): return [t, _pct(f.hits[t].dmg, pct)])
 
 
 static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 	var e: Dictionary = f.effect
 	var u = f.u
 	var turn := int(logic.turn)
-	var hit := not (f.hits as Dictionary).is_empty()
+	var hit := (f.hits as Dictionary).values().any(func(h): return h.dmg > 0.0)
 	var skill := is_damage(u, f.skill) and not is_attack(u, f)
 	match str(e.code):
 		"first_strike":
