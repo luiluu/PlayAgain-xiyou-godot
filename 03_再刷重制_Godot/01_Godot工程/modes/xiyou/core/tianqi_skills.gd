@@ -396,6 +396,42 @@ static func _seq_effect_count(seq: Dictionary) -> int:
 	return n
 
 
+static var _gear_if := {}  # 技能号 → [记录, [[种类, 底号, 段数]…]]，记录换了就重算
+
+## T928：「穿着某件才多打几段」的条件段里，这个人没穿、打不出来的段数。yepEffects 把条件段全算上，
+## 按段数估值或均摊的地方（战力、熟手均摊、XBattleEval）要减掉；西游档恒 0
+static func gear_if_off(a, rec: Dictionary) -> int:
+	if not (a is XActor) or not XTianqi.active(XState.current) or not rec.get("yepSeq") is Dictionary:
+		return 0
+	var id := int(rec.get("id", 0))
+	var hit = _gear_if.get(id)
+	if hit == null or not is_same(hit[0], rec.yepSeq):
+		var list := []
+		var re := RegEx.create_from_string("^if user\\.has(Weapon|Armor)\\(\\$data(?:Weapons|Armors)\\[(\\d+)\\]\\)$")
+		for ph in ["whole", "target"]:
+			var cur = null
+			for c in rec.yepSeq.get(ph, []):
+				if not c is Array or c.is_empty():
+					continue
+				var name := str(c[0]).strip_edges()
+				if name.begins_with("if "):
+					var m := re.search(name)
+					cur = [m.get_string(1).to_lower(), int(m.get_string(2)), 0] if m != null else null
+					if cur != null:
+						list.append(cur)
+				elif name.begins_with("else") or name == "end":
+					cur = null
+				elif cur != null and name.to_upper() == "ACTION EFFECT":
+					cur[2] += 1
+		hit = [rec.yepSeq, list]
+		_gear_if[id] = hit
+	var n := 0
+	for r in hit[1]:
+		if not a.has_base_equip(r[0], r[1]):
+			n += int(r[2])
+	return n
+
+
 ## 行动序列（yepSeq，转换器预编译）：段数在这里。drop_if 删掉条件段（match 是条件里的子串，空＝所有条件段）、if_keep 条件段只留前 n 段（cmd 换成别的命令前缀，如 "Add State"）、replace_cmd 整条换命令名、
 ## if_to_effects 把条件段换成固定 n 段、add_effects 在最后一段后面再加 n 段、clear_effect_args 把「action effect: enemies」改成只打目标、
 ## keep_effects 加 "skip_if": true 只管条件段外面的；split_effects 每一段原地拆成 n 段（单段上限拆段用，卡上系数同时除以 n）

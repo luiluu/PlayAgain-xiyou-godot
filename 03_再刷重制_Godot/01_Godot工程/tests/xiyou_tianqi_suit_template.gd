@@ -161,6 +161,7 @@ func _run() -> void:
 	_check("sample15_four_types", sample_ok and ["atk_final", "atk_element", "def_reduce", "def_hp", "func_cost", "func_regen", "func_cri", "drop"].all(func(k): return kinds_seen.has(k)) and tbl.get("kinds", {}).has("func_state"), kinds_seen.keys())
 	_check("t694_no_2d_signatures", hit_2d.is_empty() and tbl.get("suits", {}).size() == 98, [hit_2d, tbl.get("suits", {}).size()])
 	# T670／T694：归类套必须有足够真实成员装备（部位数 ≥ 最高生效档）；143 是旧账 0 成员空套，列明豁免
+	_logic(true)  # 进启封存档，XDB.rec 才带覆盖层
 	var slots_of := {}
 	for tn in ["Weapons", "Armors"]:
 		for raw in XDB.table(tn):

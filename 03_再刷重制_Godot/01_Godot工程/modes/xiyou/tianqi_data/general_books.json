@@ -4441,17 +4441,17 @@
      {
       "if": "always",
       "need": "armor:3750",
-      "mult": 0.224
+      "mult": 0.218
      },
      {
       "if": "always",
       "need": "armor:3746",
-      "mult": 0.53
+      "mult": 0.515
      },
      {
       "if": "always",
       "need": "armor:3750",
-      "mult": 1.657,
+      "mult": 1.667,
       "need_skill": "armor:3746"
      }
     ]

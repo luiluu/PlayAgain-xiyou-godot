@@ -14,11 +14,11 @@ const HITS := [
 	["weapon:1045", 463, 3, 3, [], 0.12],
 	["armor:2534", 1956, 4, 1, [], 0.12],
 	["armor:4141", 3890, 8, 5, ["weapon:1684"], 0.12],
-	["armor:3750", 282, 5, 1, [], 0.12],
-	["armor:3746", 282, 2, 1, [], 0.06],
-	["armor:3746", 282, 6, 5, ["armor:3750"], 0.06],
-	["armor:3750", 288, 7, 3, [], 0.12],
-	["armor:3750", 288, 8, 4, ["armor:3746"], 0.12],
+	["armor:3750", 282, 5, 1, [], 0.09],
+	["armor:3746", 282, 2, 1, [], 0.03],
+	["armor:3746", 282, 6, 5, ["armor:3750"], 0.03],
+	["armor:3750", 288, 7, 3, [], 0.09],
+	["armor:3750", 288, 8, 4, ["armor:3746"], 0.09],
 	["armor:1600", 949, 3, 1, [], 0.12],
 	["armor:1578", 939, 3, 1, [], 0.12],
 ]
@@ -30,6 +30,7 @@ const ELEM := {"weapon:679": [3], "weapon:724": [2, 6], "weapon:968": [6, 10], "
 	"armor:988": [3], "armor:1009": [4, 6], "armor:1054": [2, 6], "armor:1595": [1], "armor:1596": [1], "armor:1597": [6], "armor:1598": [6],
 	"armor:1638": [4], "armor:1651": [4], "armor:1745": [4, 6], "armor:1869": [3], "armor:2592": [5], "armor:2597": [1], "armor:2985": [1, 8],
 	"armor:3786": [7], "armor:3940": [3], "armor:4073": [7, 8], "armor:4286": [4, 6], "armor:4287": [3, 5], "armor:4315": [1, 2, 9],
+	"armor:1620": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1621": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1622": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1851": [2, 3, 4, 5, 6, 7, 8, 9],
 	"armor:2611": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2976": [1], "armor:2978": [1]}
 const NAMES := {"物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
 
@@ -151,9 +152,12 @@ func _hits(s: XState) -> void:
 		wear(a, r[4])
 		var n0 := _count(s, a, r[1])
 		var m0 := mult_of(a, r[1])
+		var est0 := int(XDB.rec("Skills", r[1]).yepEffects) - XTianqiSkills.gear_if_off(a, XDB.rec("Skills", r[1]))
 		wear(a, r[4] + [r[0]])
 		var n1 := _count(s, a, r[1])
 		var m1 := mult_of(a, r[1])
+		var est1 := int(XDB.rec("Skills", r[1]).yepEffects) - XTianqiSkills.gear_if_off(a, XDB.rec("Skills", r[1]))
+		check(tag + ".estimate", est0 == n0 and est1 == n1, [est0, n0, est1, n1])
 		check(tag + ".hits", n1 == r[2] and n0 == r[3], [n0, n1])
 		# 463 只有戴龙拳才会：段数写死 3 段，增量全在倍率里（每段 2 倍的 1/3 起算）
 		var gain := (3.0 * m1 if r[1] == 463 else float(n1) * m1 / (float(n0) * m0)) - 1.0

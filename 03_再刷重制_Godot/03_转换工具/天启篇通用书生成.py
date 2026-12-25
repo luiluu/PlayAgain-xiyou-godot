@@ -53,7 +53,7 @@ UTILITY = {1821: '解除中毒', 2824: '为全队施加光明护盾', 5544: '解
 
 # T928：戴着某件装备才多打几段的招（段数在 seq 里留，总增量在 conds 的 mult 里压平），生成完整行后盖上去
 GEAR_HITS = {
-    282: {'conds': [{'if': 'always', 'need': 'armor:3750', 'mult': 0.224}, {'if': 'always', 'need': 'armor:3746', 'mult': 0.53}, {'if': 'always', 'need': 'armor:3750', 'mult': 1.657, 'need_skill': 'armor:3746'}],
+    282: {'conds': [{'if': 'always', 'need': 'armor:3750', 'mult': 0.218}, {'if': 'always', 'need': 'armor:3746', 'mult': 0.515}, {'if': 'always', 'need': 'armor:3750', 'mult': 1.667, 'need_skill': 'armor:3746'}],
           'seq': [{'op': 'drop_if', 'match': '484'}, {'op': 'drop_if', 'match': '3723'}, {'op': 'drop_if', 'match': '3742'}, {'op': 'replace_cmd', 'match': 'if user.hasArmor($dataArmors[3664])', 'to': 'if user.hasArmor($dataArmors[3746])'}, {'op': 'if_keep', 'match': '3746', 'n': 1}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1, 'skip_if': True}]},
     463: {'conds': [{'if': 'always', 'need': 'weapon:1045', 'mult': 0.373}],
           'seq': [{'op': 'drop_if'}, {'op': 'clear_effect_args'}, {'op': 'keep_effects', 'n': 1}, {'op': 'add_effects', 'n': 2}],
