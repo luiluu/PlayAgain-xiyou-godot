@@ -81,6 +81,21 @@ func _page(map: XMapScene) -> XTianqiAwakenPage:
 	return null
 
 
+## 按到选单里出现这一项，并把光标移过去
+func _menu(map: XMapScene, label: String) -> bool:
+	var m := map.message
+	for i in 40:
+		if m._input_mode == "choice" and m._choices.has(label):
+			while m._choice_index != m._choices.find(label):
+				await _key(KEY_DOWN)
+			await _frames(30)
+			return true
+		if m._busy and m._input_mode == "":
+			await _key(KEY_ENTER)
+		await _frames(10)
+	return false
+
+
 func _forge(tag: String, route: String) -> void:
 	var s := _tq_state(50)
 	s.gain_item(P.STAR_FIRE if route == "red" else P.VEIN_BONE, 1)
@@ -95,20 +110,21 @@ func _forge(tag: String, route: String) -> void:
 		await get_tree().process_frame
 		if map.player != null and map.map_id == 132 and not map.busy:
 			break
-	await _frames(30)
+	await _frames(60)
+	for i in 20:   # 先按掉进图时的一次性提示
+		if not map.message._busy:
+			break
+		await _key(KEY_ENTER)
 	for e in map.events:
 		if e.event_id == 12:
 			map.run_event(e)
-	await _frames(60)
-	await _key(KEY_ENTER)
+	if not await _menu(map, G.LABEL):
+		print("FAIL 没到铁匠选单")
 	await _shot("%s_%s_1_menu" % [tag, route])
-	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
-	await _frames(60)
-	await _key(KEY_ENTER)
+	if not await _menu(map, G.route_label(s, route)):
+		print("FAIL 没到选路")
 	await _shot("%s_%s_2_route" % [tag, route])
-	if route == "alien":
-		await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	var pg: XTianqiAwakenPage = await _page(map)
 	if pg == null:

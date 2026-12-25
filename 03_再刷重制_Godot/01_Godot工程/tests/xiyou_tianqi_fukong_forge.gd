@@ -166,6 +166,7 @@ func _test_lock() -> void:
 		var s := _state()
 		var a := s.actor(181)
 		check("no_auto_" + route, F.form_of(a) == "fukong_base" and F.route_of(s) == "base")
+		check("smith_takes_fukong_only_" + route, JF.offers(s).is_empty() and G.offered(s) and JF.intercepts(s, JF.MAP, JF.EVENT_ID))
 		check("lock_first_" + route, F.set_fukong_route(a, route) and F.route_of(s) == route)
 		var other := "alien" if route == "red" else "red"
 		var skills: Array = a.skill_ids.duplicate()
@@ -176,6 +177,7 @@ func _test_lock() -> void:
 		check("lock_reload_" + route, F.route_of(t) == route and not F.set_fukong_route(t.actor(181), other) and F.route_of(t) == route)
 		check("lock_not_offered_" + route, not G.offered(t) and not JF.intercepts(t, JF.MAP, JF.EVENT_ID))
 		check("lock_upgrade_refused_" + route, G.upgrade(t, other).has("error") and _parts(t) == [1, 1])
+		check("lock_same_upgrade_refused_" + route, G.upgrade(t, route).has("error") and _parts(t) == [1, 1])  # 同一条路再升一次也不许扣零件
 		F.test_free_route = true
 		ReleaseEntry.simulate_release = true
 		check("release_ignores_test_hatch_" + route, not F.set_fukong_route(t.actor(181), other) and F.route_of(t) == route)
