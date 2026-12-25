@@ -178,6 +178,9 @@ def refs():
                     out[("A:" if a == "Armors" else "W:") + i].append("%s %d %s" % (cn, r["id"], r.get("name", "")))
     for (kind, i), names in rework_refs().items():
         out[("A:" if kind == "armor" else "W:") + str(i)] += names
+    for f in sorted(MODE.rglob("*.gd")):   # 角色模块里写死的底装备号：const ARMOR := 4577 这类
+        for name, i in re.findall(r"^const (\w*(?:ARMOR|WEAPON)\w*) := (\d{3,})\b", f.read_text(encoding="utf8"), re.M):
+            out[("W:" if "WEAPON" in name else "A:") + i].append("代码 %s %s" % (f.name, name))
     return out
 
 
@@ -371,7 +374,7 @@ def check(d):
                 for c in clauses(ln):
                     if re.search(r"装备、套装、种族、宝珠", c):
                         continue   # 封顶说明，Kyo 定过不上卡（排版定稿）
-                    if re.search(r"无级别|此物品无等级限制|^使用等级\d+$|等级上限随楼层", c):
+                    if re.search(r"无级别|此物品无等级限制|^使用等级[：:]?\d+$|等级上限随楼层", c):
                         continue
                     own = re.match(r"专属(?:武器)?\s*[：: ]\s*(.+)$|只有(.+?)能够?装备$", c)
                     if own:

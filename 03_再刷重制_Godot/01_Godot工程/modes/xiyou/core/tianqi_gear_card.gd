@@ -1205,7 +1205,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			continue
 		if t.begins_with("技能：") or t.begins_with("技能:"):
 			t = "习得「%s」" % t.substr(3)
-		if t == "" or t.contains("无级别") or t.contains("此物品无等级限制") or _rx("^使用等级\\d+$").search(t) != null:
+		if t == "" or t.contains("无级别") or t.contains("此物品无等级限制") or _rx("^使用等级[：:]?\\d+$").search(t) != null:
 			continue
 		if _rx("随(?:使用者|人物|玩家)?等级提[升高]").search(t) != null or has_growth and _rx("^成长[：:].*每级").search(t) != null:
 			if has_growth:
