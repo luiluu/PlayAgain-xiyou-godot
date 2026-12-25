@@ -3055,7 +3055,8 @@ def jinran_forge_rules(fg, bm) -> list:
 # T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side}（稿 4.5、D300）
 JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
 # T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
-JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180)}
+JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180),
+                       8002: (PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_reid.gd', 'FABAO_NOTE', 183)}
 PER_LEVEL_KEY = re.compile(r'^(mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+(\.\d+)? per Level$')
 
 

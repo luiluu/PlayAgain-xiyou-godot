@@ -200,7 +200,7 @@ func can_use(rec: Dictionary) -> bool:
 
 ## actor.skills()：宿傩的 skills 包装在战斗中另滤一遍（空间斩／次元斩、领域有准备层时的神灶、没有准备层时的神灶：开不列，XSukuna.listed）
 func skill_list() -> Array:
-	return actor.skills().filter(func(s): return XSukuna.listed(actor, s) and XTianqiOldSkills.listed(actor, s))
+	return actor.skills().filter(func(s): return XSukuna.listed(actor, s) and XTianqiReid.listed(actor, s) and XTianqiOldSkills.listed(actor, s))
 
 
 ## legalCandidate
@@ -1308,7 +1308,11 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	_allow_items = allow_items
 	var friends: Array = logic.actors
 	var foes: Array = logic.alive(logic.enemies)
-	var attack := actor.attack_skill()  # $dataSkills[actor.attackSkillId()]
+	var attack := XTianqiReid.command_attack(logic, actor)  # T915：183 是当前这一道。$dataSkills[actor.attackSkillId()]
+	if not cannon_only and not dry and XTianqiReid.own(actor) and not foes.is_empty():
+		var first := XTianqiReid.ai_first(logic, actor, expected_damage(actor, foes[0], attack))  # T915：要不要先放定、转（不占行动，放完再选一次）
+		if not first.is_empty():
+			return {"skill": first, "target": actor}
 	var candidates := []
 	for s in skill_list():
 		if legal(s, false) and int(s.id) != 5692:
