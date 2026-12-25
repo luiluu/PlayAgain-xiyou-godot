@@ -171,7 +171,7 @@ def active_row(sk, states, replacement=False):
     elif kind == 3:
         heal = 8 if area else 12
         row['heal'] = {'mhp_pct': heal / 100}
-        row['desc'] = [f'效果：恢复目标 {heal}% 最大生命']
+        row['desc'] = [f'效果：回复目标 {heal}% 最大生命']
     else:
         row['desc'] = [f'效果：{UTILITY[sid]}']
     if sid in BUFF_TAIL:

@@ -979,7 +979,7 @@ def is_counter_state(note: str) -> bool:
 PARAM_TRAIT_MIN, PARAM_TRAIT_MAX = 0.6, 1.5
 PARAM_FLAT_MIN = 200  # 备注 G_ShuXing 每层加减；启封按面板放大，+200 到 95 级就是几千
 PARAM_HP_MIN = 3000
-CE_CODE_DROPPED = {1619: {2027, 2032}}  # 公共事件里由代码拦掉的状态（XTianqiOldSkills.edit）
+CE_CODE_DROPPED = {1619: {2027, 2032}, 1622: {2032}}  # 公共事件里由代码拦掉的状态（XTianqiOldSkills.edit）
 
 
 def big_param(traits: list, note: str) -> bool:

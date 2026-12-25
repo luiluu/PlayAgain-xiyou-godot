@@ -1490,6 +1490,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	XTianqiOrbSets.on_swap(self, out, h)  # T764：助力换入补建宝珠共鸣快照
 	if XTianqi.SWAP_INIT:
 		_tianqi_enter(h)
+	XNanoha.on_swap(self)  # 奈叶魔法领域（T912）：换上来的人和奈叶现在的姿态对齐
 	XTianqiQiling.on_swap(self, out, h)  # 法宝浸染器灵（T599）：换下停用、换上接着用
 	return h
 

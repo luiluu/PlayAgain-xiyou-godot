@@ -718,6 +718,19 @@ class TestLeakScanner(unittest.TestCase):
         m = re.search(r'for key in \[("D189"[^\]]*)\]', src)
         self.assertEqual(tuple(re.findall(r'"(\w+)"', m.group(1))), SCAN.TUNE_ORDER)
 
+    def test_dropped_states_match_game(self) -> None:
+        """T912 返修：公共事件里拦掉的「加状态」（313）两边一致；原来扫描器漏了 1622。"""
+        import re
+        src = (HERE.parent / "01_Godot工程/modes/xiyou/core/tianqi_old_skills.gd").read_text(encoding="utf-8")
+        body = re.search(r"^const DROP := \{(.*)\}", src, re.M).group(1)
+        want = {}
+        for ce, cmds in re.findall(r"(\d+): \[((?:\[[^\]]*\](?:, )?)+)\]", body):
+            ids = {int(b) for a, b in re.findall(r"\[(\d+), (-?\d+)\]", cmds) if a == "313"}
+            if ids:
+                want[int(ce)] = ids
+        self.assertTrue(want)
+        self.assertEqual(SCAN.CE_CODE_DROPPED, want)
+
     def test_real_repo_strict_passes(self) -> None:
         rc = SCAN.main(["--strict", "--json"])
         self.assertEqual(rc, 0)

@@ -6,7 +6,7 @@ const OLD := [1763, 1771, 1772, 1775, 1781, 1782, 1783, 1784, 1785, 1786, 1792, 
 
 func _run() -> void:
 	XMessageBox.auto = true
-	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _recover, _books, _cards, _xiyou]:
+	for f in [_star, _phoenix, _clear, _free, _mean, _ai, _elysia, _leftovers, _hujie, _recover, _books, _locked, _no_domain, _fallen, _swap_sync, _bless, _dichen, _cards, _xiyou]:
 		f.call()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -72,7 +72,7 @@ func _star() -> void:
 		_check("star.nothing_else_%d" % id, _clean(lg) and mp == lg.actors.map(func(m): return [m.mhp if m != a else 0.0, m.mmp]), [mp, a.state_ids])
 		_cast(lg, a, id)
 		_check("star.no_stack_%d" % id, absf(a.mhp / hp - 0.7) < 0.001 and range(lg.actors.size()).all(func(i): return _ratio(before[i], _six(lg.actors[i]), 1.1 / 1.05)), a.state_ids)
-		_check("star.cost_kept_%d" % id, not XSmartAI.harmful_state(1789) and not XTianqiRunewords.is_debuff_state(1789) and XTianqiSuits._cleanse_one_debuff(lg, a) == 0 and a.state_ids.has(1789))
+		_check("star.cost_kept_%d" % id, not XSmartAI.harmful_state(1789) and not XTianqiRunewords.is_debuff_state(1789) and XTianqiSuits.cleanse_one_debuff(lg, a) == 0 and a.state_ids.has(1789))
 
 
 func _phoenix() -> void:
@@ -278,6 +278,160 @@ func _books() -> void:
 		_check("book.card_%d" % row[0], _card(row[0]).contains("六维 +%d%%，2 回合" % roundi((row[2] - 1.0) * 100.0)), _card(row[0]))
 
 
+## 异化锁着的减益移不掉：穹极跳过它，别的照清，不卡死
+func _locked() -> void:
+	var p := _open([5699])
+	var a: XActor = p[1]
+	var lg: XBattleLogic = p[2]
+	var keep = XAlienBattle._logic_ref
+	XAlienBattle._store(lg).status = true
+	XAlienBattle._logic_ref = weakref(lg)
+	for order in [[24, 22], [22, 24]]:  # 锁着的排在前、排在后都要行
+		a.set_meta("xalien_jail", {order[0]: true})
+		for id in order:
+			a.add_state(id)
+		_check("lock.setup_%d" % order[0], a.state_ids.has(24) and a.state_ids.has(22), a.state_ids)
+		_check("lock.skips_%d" % order[0], XTianqiSuits.cleanse_one_debuff(lg, a) == order[1] and a.state_ids.has(order[0]) and XTianqiSuits.cleanse_one_debuff(lg, a) == 0, a.state_ids)
+		a.add_state(order[1])
+		XNanoha.stance(lg, a, XDB.rec("Skills", 5691))
+		_check("lock.stance_%d" % order[0], a.state_ids.has(order[0]) and not a.state_ids.has(order[1]), a.state_ids)
+		a.remove_meta("xalien_jail")
+		a.remove_state(order[0])
+	XAlienBattle._store(lg).status = false
+	XAlienBattle._logic_ref = keep
+
+
+## 没学魔法领域 5682：开星煌不白得六维 +10%
+func _no_domain() -> void:
+	var p := _open([5699, 5682])
+	var a: XActor = p[1]
+	var lg: XBattleLogic = p[2]
+	var six := lg.actors.map(_six)
+	_cast(lg, a, 5694)
+	_check("nodomain.star", a.state_ids.has(1776) and six == lg.actors.map(_six) and not lg.actors.any(func(m): return m.state_ids.has(10818) or m.state_ids.has(10882)), [six, lg.actors.map(_six)])
+	a.learn_skill(5682)
+	a.refresh_passive()
+
+
+func _domain_of(m) -> Array:
+	return m.state_ids.filter(func(x): return int(x) in [10818, 10882])
+
+
+## 倒下的队友：姿态切换时身上的领域一样要换，复活后和全队一致；战斗结束都清掉
+func _fallen() -> void:
+	for row in [[5694, 5689, 10818], [5689, 5694, 10882]]:
+		var p := _open([5699])
+		var a: XActor = p[1]
+		var lg: XBattleLogic = p[2]
+		var mate: XActor = lg.actors.filter(func(m): return m != a)[0]
+		_cast(lg, a, row[0])
+		mate.hp = 0.0
+		mate.add_state(1)
+		_check("fallen.down_%d" % row[1], mate.is_dead() and _domain_of(mate).size() == 1, mate.state_ids)
+		_cast(lg, a, row[1])
+		mate.remove_state(1)
+		_check("fallen.revived_%d" % row[1], mate.is_alive() and lg.actors.all(func(m): return _domain_of(m) == [row[2]]), lg.actors.map(func(m): return m.state_ids))
+		# 倒下又没有领域的不补
+		mate.remove_state(row[2])
+		mate.hp = 0.0
+		mate.add_state(1)
+		_cast(lg, a, row[0])
+		_check("fallen.no_gift_%d" % row[1], _domain_of(mate).is_empty(), mate.state_ids)
+		mate.add_state(10882)
+		# 奈叶自己倒下再起：姿态和领域还是同一套
+		a.hp = 0.0
+		a.add_state(1)
+		a.remove_state(1)
+		_check("fallen.self_%d" % row[1], (a.state_ids.has(1776) and not a.state_ids.has(1769) and _domain_of(a) == [10882]) if row[0] == 5694 else (a.state_ids.has(1769) and not a.state_ids.has(1776) and _domain_of(a) == [10818]), a.state_ids)
+		a.hp = 0.0
+		a.add_state(1)
+		lg.end_battle(2)
+		_check("fallen.end_%d" % row[1], p[0].members().all(func(m): return not m.state_ids.any(func(x): return int(x) in [1769, 1776, 1789, 10818, 10882])), p[0].members().map(func(m): return m.state_ids))
+		for m in p[0].members():
+			m.remove_state(1)
+
+
+## 战斗中换人：换回来的队友不带旧领域；开着星煌的奈叶换下再换上，开战标签补挂的普通领域不和星煌叠
+func _swap_sync() -> void:
+	var s := _state(108)
+	if s.helper() == null:
+		var w: Array = XTier.ids(XTier.WEAK).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not s.party.has(id))
+		XTianqi._joining = true
+		s.add_actor(int(w[0]))
+		XTianqi._joining = false
+		s.set_battle_slot(XTianqi.HELPER_SLOT, int(w[0]))
+	var old_cap = XTianqi.HELPER_RULES
+	XTianqi.HELPER_RULES = false  # 难度档的助力位名额另有专项，这里只看领域
+	var p := _open([5699])
+	var a: XActor = p[1]
+	var lg: XBattleLogic = p[2]
+	var h := s.helper()
+	var mate: XActor = lg.actors.filter(func(m): return m != a)[0]
+	_check("swap.setup", h != null and not lg.actors.has(h), s.battle_slots)
+	_cast(lg, a, 5694)
+	_check("swap.out", lg.tianqi_swap(mate) == h and _domain_of(mate) == [10882] and _domain_of(h).is_empty(), [mate.state_ids, h.state_ids])
+	_cast(lg, a, 5689)
+	lg.tianqi_swap(h)
+	_check("swap.mate_back", lg.actors.has(mate) and _domain_of(mate) == [10818], mate.state_ids)
+	_cast(lg, a, 5694)
+	var six := _six(a)
+	var got := lg.tianqi_swap(a)
+	_check("swap.nanoha_out", got == h and a.state_ids.has(1776), a.state_ids)
+	if got != null:
+		lg.tianqi_swap(h)
+	_check("swap.nanoha_back", lg.actors.has(a) and lg.actors.all(func(m): return _domain_of(m) == [10882]) and _six(a) == six, lg.actors.map(func(m): return m.state_ids))
+	lg.tianqi_swap(mate)
+	lg.end_battle(0)
+	_check("swap.end", s.members().all(func(m): return _domain_of(m).is_empty() and not m.state_ids.has(1776)), s.members().map(func(m): return m.state_ids))
+	XTianqi.HELPER_RULES = old_cap
+
+
+## 凤霞加的就是面板最大魔法的一成：人族（八项 +3%）不再放大它，鬼族（只加最大魔法）跟着面板涨
+func _bless() -> void:
+	var p := _open([5699])
+	var s: XState = p[0]
+	var a: XActor = p[1]
+	var lg: XBattleLogic = p[2]
+	var races: Dictionary = XRace.state(s).actors
+	for race in [2, 4]:
+		races[str(XNanoha.ACTOR)] = {"race": race, "rank": 7}
+		a.remove_state(1769)
+		a.param_mark_dirty()
+		a.param_refresh()
+		var bare := float(a.param(4))
+		_cast(lg, a, 5689)
+		a.param_mark_dirty()
+		a.param_refresh()
+		_check("bless.%d" % race, absf(float(a.param(4)) - bare - floorf(a.mmp * 0.1)) <= 1.0 and a.mmp > 1000.0, [bare, a.param(4), a.mmp])
+	races.erase(str(XNanoha.ACTOR))
+	a.param_mark_dirty()
+	a.param_refresh()
+
+
+## 西西卡血轮眼 2014 是给自己的常驻加成，境支「涤尘」回合末不洗；普通减益照洗。反噬数和 5877 卡面一致
+func _dichen() -> void:
+	var s := _state(88)
+	var a := s.actor(88)
+	_dress(s, a, "")
+	XZhenqi.data(a)[XTianqiBrandRealm.KEY] = {"1": "dichen"}
+	if not a.skill_ids.has(5877):
+		a.learn_skill(5877)
+	a.refresh_passive()
+	var lg := _fight(s, 91, 2)
+	_check("dichen.setup", XTianqiBrandRealm.turn_end_cleanse_pct(a) > 0 and a.state_ids.has(2014), [XTianqiBrandRealm.turn_end_cleanse_pct(a), a.state_ids])
+	var hp := a.mhp
+	for i in 80:
+		XTianqiBrandRealm.end_turn_cleanse(lg)
+	_check("dichen.keeps_own", a.state_ids.has(2014) and a.mhp == hp, [hp, a.mhp, a.state_ids])
+	a.add_state(24)
+	for i in 80:
+		XTianqiBrandRealm.end_turn_cleanse(lg)
+	_check("dichen.still_works", not a.state_ids.has(24) and a.state_ids.has(2014), a.state_ids)
+	var sp: Dictionary = XTianqiSkills.data().states.get("2014", {})
+	var regen: Array = (XDB.rec("States", 2014).traits as Array).filter(func(t): return int(t.code) == 22).map(func(t): return float(t.value))
+	_check("dichen.2014_row", str(sp.get("name", "")) == "血轮眼" and regen == [-0.4, -0.2] and _card(5877).contains("40%") and _card(5877).contains("20%"), [sp, regen])
+
+
 func _card(id: int) -> String:
 	return XHelpCard.plain("\n".join(XHelpCard.content(XDB.rec("Skills", id), "skill").map(func(r): return str(r[0]))))
 
@@ -286,9 +440,9 @@ func _cards() -> void:
 	XState.current = _state(108)
 	for id in [5694, 5698]:
 		var c := _card(id)
-		_check("card.%d" % id, c.contains("由六维 +5% 提高到 +10%") and c.contains("最大生命 −30%") and not c.contains("双防") and not c.contains("80"), c)
+		_check("card.%d" % id, c.contains("升至六维 +10%") and c.contains("互斥") and c.contains("最大生命 −30%") and not c.contains("双防") and not c.contains("80"), c)
 	_check("card.5691", _card(5691).contains("清除自身减益") and _card(5691).contains("重新展开「魔法领域」") and not _card(5691).contains("属性加成"), _card(5691))
-	_check("card.5689", _card(5689).contains("魔法攻击 +最大魔法×10%") and not _card(5689).contains("70%"), _card(5689))
+	_check("card.5689", _card(5689).contains("魔法攻击提高最大魔法的 10%") and not _card(5689).contains("70%"), _card(5689))
 	_check("card.5685", _card(5685).contains("取两者的平均值") and not _card(5685).contains("50%"), _card(5685))
 	_check("card.5687", _card(5687).contains("凤霞姿态") and not _card(5687).contains("一成"), _card(5687))
 	XState.current = _state(89)
@@ -296,7 +450,7 @@ func _cards() -> void:
 	_check("card.5938", _card(5938).contains("−5%") and not _card(5938).contains("233"), _card(5938))
 	XState.current = _state(85)
 	for id in [7305, 7326]:
-		_check("card.%d" % id, _card(id).contains("当前生命 5% 的生命"), _card(id))
+		_check("card.%d" % id, _card(id).contains("当前生命的 5%（最低留 1 点）"), _card(id))
 
 
 func _xiyou() -> void:
