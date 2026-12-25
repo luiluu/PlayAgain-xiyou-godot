@@ -18,6 +18,7 @@ func _run() -> void:
 	_sunquan()
 	_mulan()
 	_chen()
+	_chen_ai()
 	_tangsan()
 	_skips()
 	_astray()
@@ -73,7 +74,7 @@ func _boss(e: XEnemy) -> void:
 func _table5() -> void:
 	for k in NAMES:
 		var e: Dictionary = XTianqiWeakAffix.data().entries[k]
-		_check(k + "_row", e.name == NAMES[k] and not bool(e.enabled) and str(e.card) != "" and XTianqiSkills.is_weak(int(e.actor), true), e.name)
+		_check(k + "_row", e.name == NAMES[k] and bool(e.enabled) == (k != "w48") and str(e.card) != "" and XTianqiSkills.is_weak(int(e.actor), true), e.name)
 		_on(k)
 	for r in ROWS:
 		var lg := _logic([r[0], 1, 2])
@@ -786,6 +787,33 @@ func _no_dragon() -> void:
 	_next_turn(lg)
 	logs = _act(lg, a, 228, lg.enemies[0])
 	_check("no5139_then_learn", _acts(logs) == [228, 5135, 5140] and _texts(logs).contains("齐聚"), _acts(logs))
+	lg.end_battle(0)
+
+
+## T900：智能选招手里两份凝神时先升龙霸，不拿醉拳把两份一起用掉；一份、升龙霸放不出、没戴、条目关着都不管
+func _chen_ai() -> void:
+	var lg := _logic([74, 1, 2])
+	var a := _ready_actor(lg, 74, [2609, 2611, 2612, 2613, 2619], "w74")
+	var e: XEnemy = lg.enemies[0]
+	var ids := func() -> Array:
+		a.mp = a.mmp
+		a.tp = a.max_tp()
+		a.cooldowns.clear()
+		return XSmartAI.choose(lg, a, false, false).candidates.map(func(c): return int(c.id))
+	_check("w74_ai_none", XTianqiWeakB5A.calm(lg, a) == 0 and XTianqiWeakB5A.ai_hold(lg, a) == 0)
+	_foe_hit(lg, e, a)
+	_check("w74_ai_one", XTianqiWeakB5A.ai_hold(lg, a) == 0)
+	_next_turn(lg)
+	_foe_hit(lg, e, a)
+	var held: Array = ids.call()
+	_check("w74_ai_two", XTianqiWeakB5A.calm(lg, a) == 2 and XTianqiWeakB5A.ai_hold(lg, a) == 2612 and held.has(2613) and not held.has(2612), held)
+	a.forget_skill(2613)
+	var no_dragon: Array = ids.call()
+	_check("w74_ai_no_dragon", no_dragon.has(2612), no_dragon)
+	a.learn_skill(2613)
+	_off("w74")
+	_check("w74_ai_entry_off", XTianqiWeakB5A.ai_hold(lg, a) == 0)
+	_on("w74")
 	lg.end_battle(0)
 
 

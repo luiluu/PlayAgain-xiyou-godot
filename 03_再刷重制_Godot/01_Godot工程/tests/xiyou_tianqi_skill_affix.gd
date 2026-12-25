@@ -79,7 +79,10 @@ func _wear(a: XActor, lists: Array) -> void:
 func _run() -> void:
 	kit = Kit.new("xiyou_tianqi_skill_affix")
 	rng.seed = 873
-	_check("default_off", not XTianqiSkillAffix.ENABLED)
+	_check("default_on", XTianqiSkillAffix.ENABLED)
+	XTianqiSkillAffix.ENABLED = false  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
+	XTianqiSkillLevel.ENABLED = false  # 这里只测词条自己；和等级一起开的在 _levels
+	XTianqiSkillPeak.ENABLED = false
 	_off()
 	XTianqiSkillAffix.ENABLED = true
 	_pools()
