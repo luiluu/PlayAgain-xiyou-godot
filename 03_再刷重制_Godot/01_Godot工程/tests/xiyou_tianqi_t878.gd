@@ -31,6 +31,7 @@ func _run() -> void:
 	_support()
 	_parts()
 	_no_group()
+	_debuff_rate()
 	_weak_hit()
 	_reported()
 	_setup_seq()
@@ -301,3 +302,37 @@ func _untouched() -> void:
 	for a in lg.actors:
 		XSmartAI.choose(lg, a)
 	_check("readonly", before == _print_of(lg))
+
+
+## T902 返修：有大招能放时小招减益打折，比的是打到全体敌人的总伤；辅助不打折；封技、封魔算控制
+func _debuff_rate() -> void:
+	var rate := func(id: int, foes: int, skill: int) -> float:
+		var lg := _logic([id, 1, 100, 31])
+		while lg.enemies.size() > foes:
+			lg.enemies.pop_back()
+		var a := _who(lg, id)
+		a.tp = 100.0
+		var ai := XSmartAI.new(lg, a)
+		ai._choose(false, false, true)
+		_check("rate.ready_%d_%d" % [id, foes], bool(ai.context.get("bigReady", false)) and lg.enemies.size() == foes, lg.enemies.size())
+		return ai.debuff_rate_of(ai.valued(XDB.rec("Skills", skill), false), ai.context, ai.directed(XDB.rec("Skills", skill), false))
+	for r in [[101, 5577], [123, 6031]]:
+		var many: float = rate.call(r[0], 3, r[1])
+		var one: float = rate.call(r[0], 1, r[1])
+		_check("rate.group_%d" % r[0], many == 1.0 and one == XBattleEval.TQ_DEBUFF_READY, [many, one])
+	var tang: float = rate.call(105, 1, 7023)
+	_check("rate.support", tang == 1.0, tang)
+	var lg := _logic([131, 1, 100, 31])
+	while lg.enemies.size() > 1:
+		lg.enemies.pop_back()
+	_who(lg, 131).tp = 100.0
+	_check("rate.tank_big", _pick(lg, 131) == 5649, _pick(lg, 131))
+	XBattleEval.TQ_DEBUFF_READY = 1.0
+	_check("rate.tank_repro", _pick(lg, 131) == 5646, _pick(lg, 131))
+	XBattleEval.TQ_DEBUFF_READY = 0.5
+	var ev := XBattleEval.create_for(lg, _who(lg, 131))
+	var foe: XBattler = lg.enemies[0]
+	var seal := 130  # 封技：只有特性 42，没有行动限制（吃我一痔、黄牌、球来等带它）
+	var act := {"scope": 1, "damage": {"type": 1}, "effects": [{"code": 21, "dataId": seal, "value1": 1, "value2": 0}]}
+	var full := ev.benefit(foe, act, true, true, false)
+	_check("rate.seal", int(XDB.rec("States", seal).restriction) == 0 and full > 0.0 and is_equal_approx(ev.benefit(foe, act, true, true, false, 0.5), full), [seal, full, ev.benefit(foe, act, true, true, false, 0.5)])

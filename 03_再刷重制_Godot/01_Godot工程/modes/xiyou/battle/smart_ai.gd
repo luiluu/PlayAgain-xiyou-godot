@@ -1010,8 +1010,6 @@ func benefit(t: XBattler, rec: Dictionary, ctx: Dictionary, dir := {}, debuff_ra
 func debuff_rate_of(rec: Dictionary, ctx: Dictionary, dir := {}) -> float:
 	if not bool(ctx.get("bigReady", false)) or XBattleEval.is_item(rec) or not int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
 		return 1.0
-	if eval_core().weak_hitter(float(ctx.damageScale)):
-		return 1.0
 	return eval_core().debuff_ready_rate(rec, float(logic.skill_cost(actor, rec).tp), total_damage(rec, ctx.foes, dir), maxf(float(ctx.damageScale), float(ctx.get("totalScale", 0.0))))
 
 
@@ -1353,7 +1351,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	for t in foes:
 		whole += damage_utility(t, t.hp + shield_points(t), foes)
 	context.longFight = not foes.is_empty() and best_attack < whole * 0.92
-	context.buffScale = XBattleEval.buff_scale(best_attack) * (XBattleEval.TQ_WEAK_BUFF if eval_core().weak_hitter(scale) else 1.0)
+	context.buffScale = XBattleEval.buff_scale(best_attack) * (XBattleEval.TQ_WEAK_BUFF if XBattleEval.hit_share(scale, foes) < XBattleEval.TQ_WEAK_HIT else 1.0)
 	var ids := logic.state.items.keys().map(func(k): return int(k))
 	ids.sort()
 	for id in ([] if cannon_only or not allow_items else ids):

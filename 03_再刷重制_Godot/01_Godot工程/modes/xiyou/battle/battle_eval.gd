@@ -307,11 +307,6 @@ static func hit_share(best_hit: float, foes: Array) -> float:
 	return best_hit / maxf(1.0, hp)
 
 
-## 最强一击连敌人总血的零头都不到：伤害不归他管
-func weak_hitter(best_hit: float) -> bool:
-	return hit_share(best_hit, foes) < TQ_WEAK_HIT
-
-
 ## 辅助（base_line.json 的职责）：减益是他的本职。坦克不算——椎名立希就是坦克，照样要会放大招
 func support_role() -> bool:
 	return user is XActor and str(XTianqiBase.line_data().get("actors", {}).get(str(int(user.actor_id)), {}).get("role", "")) == "辅助"
