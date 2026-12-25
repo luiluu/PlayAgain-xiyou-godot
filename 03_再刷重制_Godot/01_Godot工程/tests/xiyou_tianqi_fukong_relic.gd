@@ -197,7 +197,7 @@ func _test_form_keep() -> void:
 		var to: int = L.FORM_OF_ROUTE[route]
 		check("form_change_" + route, L.set_form(it, route) and int(it.base) == to and str(it.name).contains(L.NAMES[to]) and int(it.iconIndex) == L.icon(L.ICONS[to]), [it.base, it.name])
 		check("form_keep_" + route, _keep(it) == keep and XItemMarks.is_locked(s, it), [keep, _keep(it)])
-		check("form_still_bound_" + route, _worn(s, 181) != null and is_same(_worn(s, 181), it) and J.is_benming(s, it) and not XItemMarks.can_sell(it))
+		check("form_still_bound_" + route, _worn(s, 181) != null and is_same(_worn(s, 181), it) and J.is_benming(s, it) and not XItemMarks.can_sell(it) and J._is_legal(181, it))
 		check("form_note_" + route, str(it.note).contains(L.effect_text(to)) and not str(it.note).contains(L.effect_text(L.CORE)), it.note)
 		check("form_again_" + route, not L.set_form(it, route) and not L.set_form(it, "nope") and not L.set_form(J.bound_item(s, 182), route))
 		a.param_refresh()
