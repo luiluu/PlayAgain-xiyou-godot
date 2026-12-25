@@ -105,8 +105,8 @@ func measure(s: XState, f: int, difficulty: String, seed_val: int) -> Dictionary
 	var ref := party_ref(members, s)
 	var row := {"floor": f, "diff": difficulty, "seed": seed_val, "E": ref.E, "A": ref.A, "S": ref.S, "L": ref.L, "team": ref.team, "a_fill": ref.a_fill,
 		"helper": int(s.battle_slots[XTianqi.HELPER_SLOT]) if XTianqiCombat.has_helper(s) else 0, "r": XTianqiEnemyLine.r_floor(f), "split_ok": true, "per_foes": {}, "G": {}}
-	var df := XTianqiEnemyLine.defense(float(ref.A.atk), row.r)
-	var mdf := XTianqiEnemyLine.defense(float(ref.A.mat), row.r)
+	var df := XTianqiEnemyLine.defense(f, row.r)  # T889：靶子抗性按本层基准定，不看队伍的攻击
+	var mdf := XTianqiEnemyLine.defense(f, row.r)
 	row["target"] = {"def": df, "mdf": mdf}
 	var n_turns: int = turns if turns > 0 else int(bd.TARGET_TURNS[difficulty])
 	row["turns"] = n_turns

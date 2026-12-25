@@ -175,6 +175,10 @@ static func _rate(a: XActor, d: Dictionary, w: Dictionary) -> Array:
 
 
 ## 4 人按顺序、每栏从堆里挑本人主属性权重最高的一件（一件只给一个人）。返回 {actor_id: [{slot, kind, id}], "score": 总分}
+## T889：这些防具号照样算分（中位那套不变），但不穿，这一栏换成同一堆里次好的
+static var BAN: Array = []
+
+
 static func assign(members: Array, pile: Array) -> Dictionary:
 	var left: Array = pile.duplicate()
 	var out := {}
@@ -189,17 +193,19 @@ static func assign(members: Array, pile: Array) -> Dictionary:
 				continue
 			var best := -1
 			var best_score := -1.0
+			var top_score := -1.0
 			for j in left.size():
 				var r := _rate(a, left[j], w)
 				if int(r[0]) != et or not bool(r[1]):
 					continue
 				var sc := float(r[2])
-				if sc > best_score:
+				top_score = maxf(top_score, sc)
+				if sc > best_score and not (int(left[j].kind) != 2 and int(left[j].id) in BAN):
 					best_score = sc
 					best = j
 			if best >= 0:
 				rows.append({"slot": i, "kind": int(left[best].kind), "id": int(left[best].id)})
-				total += best_score
+				total += top_score
 				left.remove_at(best)
 		out[int(a.actor_id)] = rows
 	out["score"] = total

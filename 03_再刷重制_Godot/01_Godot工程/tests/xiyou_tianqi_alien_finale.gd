@@ -135,7 +135,8 @@ func _war() -> void:
 			want = floorf(float(a0.mhp) * float(pct) / 100.0 * XTianqiWarAlien.clash_mult(lb))
 		else:
 			var atk: float = maxf(1.0, float(be.atk))
-			want = floorf(atk * (16.0 if mode[1] else 1.5) * atk / (atk + maxf(0.0, float(a0.def))) * XTianqiWarAlien.clash_mult(lb) * (mode[2] if mode[1] else 1.0))
+			var rate := XTianqiResist.strike_rate(lb, be, a0, false)  # T889：新公式只看抗性，关掉时回 攻÷(攻＋防)
+			want = floorf(atk * (16.0 if mode[1] else 1.5) * (rate if rate > 0.0 else atk / (atk + maxf(0.0, float(a0.def)))) * XTianqiWarAlien.clash_mult(lb) * (mode[2] if mode[1] else 1.0))
 		XTianqiWarAlien.after_action(lb, be)
 		_check("pyro_bomb_" + str(mode[3]), want > 0.0 and is_equal_approx(hp0 - a0.hp, minf(hp0, want)), [hp0 - a0.hp, want])
 		if mode[0]:

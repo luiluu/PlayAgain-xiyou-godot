@@ -1958,7 +1958,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			var cap_atk := floorf(maxf(float(u.atk), float(u.mat)) * float(sb.atk_cap_pct) / 100.0)
 			var raw_add := minf(floorf(float(u.shield) * float(sb.shield_pct) / 100.0), cap_atk)
 			var k_mult := XTianqiCombat.damage_mult(u, t)
-			var final_add := floorf(raw_add * k_mult)
+			var final_add := floorf(raw_add * k_mult * XTianqiResist.mech_rate(logic, u, t, "breaker:shield_bonus"))  # T889（D511）：按护盾和攻击算的过抗性
 			if raw_add > 0.0:
 				final_add = maxf(1.0, final_add)
 				deriving += 1

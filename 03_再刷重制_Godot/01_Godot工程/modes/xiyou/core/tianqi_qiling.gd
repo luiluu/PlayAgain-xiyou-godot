@@ -341,7 +341,7 @@ static func weapon_elements(a) -> Array:
 
 ## 倒下那一刻的快照（残光用，当 strike 的 snap）
 static func snapshot(a) -> Dictionary:
-	return {"atk": main_attack(a), "elements": weapon_elements(a)}
+	return {"atk": main_attack(a), "elements": weapon_elements(a), "type": XTianqiResist.mech_type("qiling:attack", a)}
 
 
 ## {rate, element}：目标对这些元素的有效率里最高的；吸收按 0（器灵不给敌人回血）
@@ -373,24 +373,26 @@ static func item(element := 0) -> Dictionary:
 
 
 ## 打 React 之前的量（纯算，不改任何东西）
-static func base_value(a, t, raw: float, rate: float, overflow: bool) -> float:
+## logic 不给时用正在打的那场；type＝倒下快照里记的物理／魔法（残光出手时持有者的状态已经清了）
+static func base_value(a, t, raw: float, rate: float, overflow: bool, logic = null, type := "") -> float:
 	var v := floorf(maxf(0.0, raw) * rate)
 	if v <= 0.0:
 		return 0.0
 	if not overflow:
 		v = XTianqiNoX6.scale_direct(a, t, v)
+		v *= XTianqiResist.mech_rate(logic if logic != null else XAlienBattle.active_logic(), a, t, "qiling:attack", type)  # T889（D511）：按攻击算的过抗性；溢出型来源侧已经过了
 	v *= XTianqiHorsemen.taken_mult(t)
 	return v
 
 
 ## XBattleLogic.qiling_strike 在资源上下文里调：算出这一下要交给 execute_hp_damage 的量
 static func settle(logic, a, t, raw: float, opts: Dictionary, el: Dictionary, skill: Dictionary) -> float:
-	var v := base_value(a, t, raw, float(el.rate), bool(opts.get("overflow", false)))
+	var snap: Dictionary = opts.get("snap", {})
+	var v := base_value(a, t, raw, float(el.rate), bool(opts.get("overflow", false)), logic, str(snap.get("type", "")))
 	if v <= 0.0:
 		return 0.0
 	v = maxf(0.0, v - XTianqiLedger.boss_mech_state_flat(t, int(el.element)) * XTianqiNoX6.flat_unit(a, t))
 	v = XDamage.apply_state_effects(v, skill, a, t, [], "react", true, false, logic._state_context(a, skill, t))
-	var snap: Dictionary = opts.get("snap", {})
 	_cap = hit_cap(a, t, float(snap.get("atk", main_attack(a))), str(opts.get("key", "")))
 	return floorf(clampf(v, 0.0, _cap))
 
