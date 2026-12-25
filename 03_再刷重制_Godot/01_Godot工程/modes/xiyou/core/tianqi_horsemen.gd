@@ -1447,9 +1447,10 @@ static func strike_element_rate(t, elem: int, s = null) -> float:
 	return rate
 
 
-## 骑士打我方一段：攻×系数×攻÷(攻＋防)×我方档位承伤，过护盾
-static func hit_value(power: float, def: float, base: float, taken: float) -> float:
-	var pass_rate := power / maxf(1.0, power + maxf(0.0, def))
+## 骑士打我方一段：攻×系数×通过率×我方档位承伤，过护盾。rate＞0＝T889 启封新公式的通过率（XTianqiResist.strike_rate），
+## 不传＝旧公式 攻÷(攻＋防)
+static func hit_value(power: float, def: float, base: float, taken: float, rate := 0.0) -> float:
+	var pass_rate := rate if rate > 0.0 else power / maxf(1.0, power + maxf(0.0, def))
 	return floorf(maxf(0.0, base * pass_rate * taken))
 
 
@@ -1466,7 +1467,7 @@ static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool)
 		var calib := elem_calib_pct(f)
 		if calib != 100:
 			base *= float(calib) / 100.0
-	var raw := hit_value(power, def, base, taken)
+	var raw := hit_value(power, def, base, taken, XTianqiResist.strike_rate(logic, u, t, magical))
 	var val := raw
 	if elem > 0 and t is XActor and XTianqi.active(logic.state):
 		var er := strike_element_rate(t, elem, logic.state)

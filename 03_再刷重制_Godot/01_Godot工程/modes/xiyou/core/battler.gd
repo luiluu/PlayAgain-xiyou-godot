@@ -639,6 +639,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return  # isStateAddable 的 isStateRestrict：受限时防御、凌波舞、鸣贝这类加不上
 	if XTianqiRunewordSigs.blocks_state(self, id) or XTianqiSuits.blocks_state(self, id):
 		return  # T680（2N 镇定）／T778（#181 九天玄女免诅咒类异常）；西游档／关开关恒 false
+	if self is XActor and XTianqiWeakB3B.bears(self, id):
+		return  # 弱者专属词条 罗琳「无异凡人」（T911）：敌人挂给队友的魅惑、混乱、愤怒由她接走（西游档、条目关着恒假）
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:
@@ -978,12 +980,23 @@ func cached_param(i: int, compute: Callable) -> float:
 		param_cells[i] = compute.call(i)
 	return param_cells[i]
 
+## T899：状态表的改写换了（XTianqiSkills.reload_table，测试切开关用），按状态号记的几份都作废；不清的话先读过旧表的状态一直用旧数
+static func forget_states() -> void:
+	_state_param_cache = {}
+	_state_class_table = null
+	XActor._state_passive_table = null
+
 ## G_StateParam（未装 YEP_BaseParamControl 的分支）：(基础＋加值)×比率×强化率 之后再加状态备注 <G_ShuXing> 的固定值
 func param(i: int) -> float:
 	var v := param_base(i) + param_plus(i)
 	v *= param_rate(i) * param_buff_rate(i)
 	v += param_state(i, v)
 	return roundf(clampf(v, param_min(i), param_max(i)))
+
+## T889：能力值没夹到 0 之前是多少（抗性被减过头时要知道负了多少，XTianqiResist.resist_of）
+func param_unclamped(i: int) -> float:
+	var v := (param_base(i) + param_plus(i)) * param_rate(i) * param_buff_rate(i)
+	return roundf(v + param_state(i, v))
 
 ## G_StateParam paramState：各状态 <G_ShuXing> 的固定值 × 层数之和。层数取 YEP 状态计数（state_data._stateCounter，
 ## 状态脚本写入）；v0.62.05 起每个状态只乘自己的层数（state_js_probe counter.carry；v0.28 的层数变量在循环外，会连带后面的状态）。

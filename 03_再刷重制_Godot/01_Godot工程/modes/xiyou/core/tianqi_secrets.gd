@@ -1757,17 +1757,17 @@ static func _run_ev54_breaker_refine(host, s: XState, face: String, face_idx: in
 		if cands.is_empty():
 			await host.show_text(face, face_idx, ["\\n<%s>能回炉的旧兵只有%s。带一件来，我替你重开炉火。" % [speaker, names]])
 			return
-		var labels := cands.map(func(c): return "%s［%s］" % [str(c.item.name), "装备中·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"])
+		var labels := cands.map(func(c): return "%s［%s］" % [str(c.item.name), "已装备·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"])
 		labels.append("返回")
-		var pick: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>旧兵有灵，不必换新。精铸后升至 %d 级不朽，词条补满，招式、宝珠与旧词条都留着。\n精铸所需：%s" % [speaker, int(r.level), _breaker_cost_text(s, r)]], labels, labels.size() - 1)
+		var pick: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>旧兵有灵，不必换新。精铸后升至 %d 级，品质不低于不朽，词条补满，原有招式、宝珠与词条均保留。" % [speaker, int(r.level)]], labels, labels.size() - 1)
 		if pick < 0 or pick >= cands.size():
 			return
 		var it: Dictionary = cands[pick].item
 		var old := str(it.name)
-		if await host.show_text_with_choices(face, face_idx, ["\\n<%s>把【%s】投进炉里？\n消耗：%s" % [speaker, old, _breaker_cost_text(s, r)]], ["确认精铸", "返回"], 1) != 0:
+		if await host.show_text_with_choices(face, face_idx, ["\\n<%s>把「%s」投进炉里？\n消耗：%s" % [speaker, old, _breaker_cost_text(s, XTianqiBreaker.refine_cost(it))]], ["确认精铸", "返回"], 1) != 0:
 			continue
 		var res := XTianqiBreaker.refine(s, it)
-		await host.show_text(face, face_idx, ["\\n<%s>%s" % [speaker, "炉火一开，旧音犹在。【%s】已成【%s】。" % [old, str(it.name)] if res.has("ok") else str(res.get("error", "精铸未成"))]])
+		await host.show_text(face, face_idx, ["\\n<%s>%s" % [speaker, "炉火一开，旧音犹在。「%s」已成「%s」。" % [old, str(it.name)] if res.has("ok") else str(res.get("error", "精铸未成"))]])
 
 
 static func _run_ev54_breaker_craft(host, s: XState, face: String, face_idx: int, speaker: String) -> void:

@@ -180,9 +180,15 @@ class PhaseValueProgram:
 	func _gain(receiver: String, resource: String, amount: float):
 		if effects.get("execute", false):
 			if resource == "hp":
+				var pctx: Dictionary = effects.get("context", {})
+				if amount < 0.0:  # T889（D511）：脚本里按面板、固定数扣的血过一次抗性（附骨之疽 260、符文手套 50 等，名单在 damage_kinds.json）
+					var src = pctx.get("origin") if pctx.get("origin") != null else pctx.get("user")
+					var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), src, _battlers[receiver], "state:%d" % int(pctx.get("state_id", 0)))
+					if pass_mult != 1.0:
+						amount = -floorf(-amount * pass_mult)
 				if amount < 0.0 and effects.get("dot", false):
 					amount *= XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), _battlers[receiver], int(effects.context.get("state_id", 0)))  # T884：毒奶这类每回合掉血的脚本，施放时 10 级以上的那几级（默认关恒 1）
-				amount = XTianqiNoX6.program_hp(effects.get("context", {}), _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
+				amount = XTianqiNoX6.program_hp(pctx, _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
 		return UNDEFINED
 
@@ -487,6 +493,9 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 				var amount := float(c.user.get(str(p)))
 				if amount > 0.0 and c.user is XEnemy and c.user.output_scale != 1.0:
 					amount = maxf(1.0, roundf(amount * c.user.output_scale))  # 守层者重算（O-402）：轮回困难附加的「攻击＋魔攻」真伤也乘出伤倍率
+				var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), c.user, c.target, "param:%s" % str(p))  # T889（D511⑥）：每段附加的攻击、魔攻各过各的抗性
+				if pass_mult != 1.0:
+					amount = floorf(amount * pass_mult)
 				amount = XTianqiNoX6.scale_direct(c.user, c.target, amount)  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 				if amount > 0.0:
 					ctx.resources.gain(c.target, "hp", -amount)
@@ -839,6 +848,7 @@ static func _variable_writable(id: int) -> bool:
 ## [[动画, 持有者]]，由 battle_scene 在本次弹字前播；移除走行动的资源上下文（removedStates 进结果槽，Remove 块随之触发）。
 static func _break_shield(e: Dictionary, holder: XBattler, state_id: int, c: Dictionary) -> void:
 	_note_anim(int(e.animation), holder, c)
+	XTianqiWeakB3B.shield_broken(holder, state_id, c.get("user"))  # 弱者专属词条 摇光、沙和尚（T911）：她、他给的盾被打掉
 	var resources: XResourceContext = c.get("resources")
 	if resources != null:
 		resources.remove_state(holder, state_id)
@@ -907,7 +917,9 @@ static func _poison_tick(e: Dictionary, holder: XBattler, c: Dictionary, ctx: Di
 	var rc: XResourceContext = ctx.resources
 	# regenerateStateEffects clears this holder's result, while retaining the source domain.
 	rc.seed_result(holder, XResourceContext.empty_result())
-	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, float(out.value) * XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), holder, int(c.state_id))))  # T884：施放时 10 级以上的那几级；去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
+	var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), c.get("origin"), holder, "state:%d" % int(c.state_id))  # T889（D511）：按施加者面板算的叠毒过一次抗性
+	var raw := float(out.value) * XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), holder, int(c.state_id))  # T884：施放时 10 级以上的那几级
+	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, raw if pass_mult == 1.0 else floorf(raw * pass_mult)))  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 	var r := rc.result(holder)
 	if ctx.get("emit") is Callable and ctx.emit.is_valid():
 		ctx.emit.call({"type": "regen", "target": holder, "hp": r.hpDamage, "animation": int(e.animation), "state": int(c.state_id)})

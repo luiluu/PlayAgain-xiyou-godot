@@ -2,7 +2,7 @@ extends "res://tests/xiyou_tianqi_weak_b1b.gd"
 ## 天启篇弱者专属词条卡 5A（T885：5 小痔、25 雷加尔、33 晴明、65 孙权、69 花木兰、74 陈、105 唐三）专项。
 ## 设计稿 v0.6 第四、五、十节；夹具（搭场、固定命中、再次释放、通用八条）用卡 1B 专项的。
 
-const ROWS := [[5, "w5", 315], [25, "w25", 227], [33, "w33", 676], [65, "w65", 2596], [69, "w69", 2415], [74, "w74", 2612], [105, "w105", 7020]]
+const ROWS := [[5, "w5", 315], [25, "w25", 227], [33, "w33", 676], [65, "w65", 2596], [69, "w69", 2415], [74, "w74", 2613], [105, "w105", 7020]]
 const NAMES := {"w5": "痣之威", "w25": "萨满图腾", "w33": "五芒星封印", "w65": "制衡分气", "w69": "木兰兵法", "w74": "醉步", "w105": "魂环·联动"}
 
 
@@ -467,7 +467,10 @@ func _chen() -> void:
 	_foe_hit(lg, e, a)
 	_check("w74_cap2", XTianqiWeakB5A.calm(lg, a) == 2 and XTianqiWeakAffix.badges(lg, a) == ["凝神 2"])
 	_act(lg, a, 2612, e)
-	_check("w74_fist_keeps", XTianqiWeakB5A.calm(lg, a) == 2)
+	_check("w74_fist_spends", XTianqiWeakB5A.calm(lg, a) == 0, XTianqiWeakB5A.calm(lg, a))  # T899：醉拳照卡面把凝神全用掉，戴醉步也一样
+	_act(lg, a, 2611, e)
+	_act(lg, a, 2609, e)
+	_check("w74_refill", XTianqiWeakB5A.calm(lg, a) == 2, XTianqiWeakB5A.calm(lg, a))
 	var logs := _act(lg, a, 2613, e)
 	_check("w74_dragon_extra", _hits(logs, a, e) == 4 and XTianqiWeakB5A.calm(lg, a) == 0 and _texts(logs).contains("一并砸出"), [_hits(logs, a, e), XTianqiWeakB5A.calm(lg, a)])
 	_act(lg, a, 2609, e)
@@ -502,8 +505,9 @@ func _chen() -> void:
 	_check("w74_recast_one_extra", _texts(logs).count("一并砸出") == 1 and XTianqiWeakB5A.calm(lg, a) == 0, _texts(logs))
 	lg.recast = false
 	_exclusive(a, "")
+	a.add_state(266)
 	_act(lg, a, 2612, e)
-	_check("w74_bare_fist", a.state_ids.has(266))
+	_check("w74_bare_fist", not a.state_ids.has(266), a.state_ids)  # 不戴也是用掉、不再给
 	lg.end_battle(0)
 
 
@@ -734,8 +738,9 @@ func _astray() -> void:
 	_tough(lg)
 	a.remove_state(266)
 	_act_with(lg, a, RAGE, 2612, lg.enemies[0])
-	_check("astray_w74_native", a.state_ids.has(266), a.state_ids)  # 原招照给凝神
+	_check("astray_w74_native", not a.state_ids.has(266), a.state_ids)  # 原招也不给凝神（T899）
 	_act_with(lg, a, RAGE, 2611, lg.enemies[0])
+	_act_with(lg, a, RAGE, 2609, lg.enemies[0])
 	_check("astray_w74_no_second", XTianqiWeakB5A.calm(lg, a) == 1, XTianqiWeakB5A.calm(lg, a))
 	_st(lg, a, "w74").extra = 1
 	var dl := _act_with(lg, a, RAGE, 2613, lg.enemies[0])

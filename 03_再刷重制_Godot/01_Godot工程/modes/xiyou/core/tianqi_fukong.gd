@@ -461,6 +461,19 @@ static func touches_actor(id: int) -> bool:
 	return _on() and ACTORS.has(id)
 
 
+## T914：两人的行走图（单人 $ 图 3×4、48×48 格）。发行空壳给 ""、图也不进包（content/tianqi/* 排除）
+const WALK_DIR := "res://content/tianqi/fukong_miemiezi_walk/"
+const WALK_NAMES := {ACTOR_FUKONG: "$TianqiFukong_Walk", ACTOR_MIEMIEZI: "$TianqiMiemiezi_Walk"}
+
+
+## XDB.img_path("characters", name) 问这里；不是这两张图返回 ""。不看当前档位：存档列表、更衣记录在别处也要认得名字
+static func walk_path(name: String) -> String:
+	if not WALK_NAMES.values().has(name):
+		return ""
+	var p := WALK_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
 static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	if not touches_actor(id):
 		return base
@@ -472,6 +485,8 @@ static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	r._tq_fukong_k1 = true
 	r.initialLevel = 1
 	r.maxLevel = 99
+	r.characterName = WALK_NAMES[id]
+	r.characterIndex = 0
 	var nm := XTianqiPlaceholders.name_of(id)
 	if id == ACTOR_FUKONG:
 		r.name = nm if nm != "" else "芙空"

@@ -1493,6 +1493,9 @@ func attack_skill_id() -> int:
 		return XTusu.attack_id(self, super.attack_skill_id())  # 屠苏 attackSkillId 包装：武具态恒为归形
 	return XTianqiFukong.attack_id(self, super.attack_skill_id())  # T647：芙空／咩咩子按形态替换普攻（仅天启篇）
 
+func attack_skill() -> Dictionary:
+	return XTianqiAttackLine.typed(self, super.attack_skill())  # T881：魔攻高的人 1 号普攻改法术招（默认关）
+
 ## 指令窗「攻击」那一项的名字：YEP_WeaponUnleash addAttackCommand 取技能的 commandAttackText（备注 <Command Text: x>／<Attack Text: x>，
 ## 同义 Name，后写的盖前面；没有就技能名）；甚尔（installNativeTojiRuntime）直接用技能名
 func attack_command_text() -> String:
@@ -1886,6 +1889,7 @@ func _sparam_now(i: int) -> float:
 		return XWeakChallenge.sparam(self, i, XCat.sparam(self, i, additive_rate(TRAIT_SPARAM, i, v, [])))  # 弱者挑战 sparam 包装：10357 承伤 ×0.5
 	if i == 0:
 		v *= XTianqiAffixBattle.target_rate(self)  # 天启篇词条「引敌／避敌」
+		v = XTianqiWeakB3A.aggro(self, v)  # 弱者专属词条 马宝国「接化发」（T905）：去掉自带的受击率加成
 	if i == 2:
 		v *= XTianqiBreaker.heal_taken_mult(self)  # T773 C2（穿云弩受疗 +10%，西游档恒 1）
 	return v

@@ -715,7 +715,7 @@ static func _is_sword_phys_skill(_a, skill: Dictionary, dmg_mode: String = "") -
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if not (dt in [1, 5]):
 		return false
-	var m := dmg_mode if dmg_mode != "" else XDamage.item_mode(skill, true)
+	var m := dmg_mode if dmg_mode != "" else XTianqiResist.mode_of(skill)
 	if m != "physical":
 		return false
 	var id := int(skill.get("id", 0))
@@ -811,7 +811,7 @@ static func _cleanse_one_debuff(logic, target: XActor) -> int:
 		var id := int(sid)
 		if id <= 1:
 			continue
-		if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)):
+		if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)) or XTianqiWeakB3A.keeps(target, id):  # T905：替身的转化不洗
 			continue
 		var st := XDB.rec("States", id)
 		if bool(st.get("tq_unclearable", false)):

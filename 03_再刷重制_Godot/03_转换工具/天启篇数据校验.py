@@ -21,10 +21,11 @@
 - guardian_params.json（守层者能力值重锚，T237／T245）：只有 B 组，ref_enemy 是正整数、stats 八项对 0～7、floors 只有 31～34 层、qiyin 行（可没有）和每层只写 stats 里的项（下划线开头的注释键除外）、取值是正整数百分比（附则 E）。
 - growth.json（渡鸦、奈叶、流萤无限成长，T256）：只有 B 组，全表整数（附则 E）、层价分段从 1 层起连续且份数不降、翻倍倍数 ≥2、拐点在分段里、Q6 判定四项范围、三人行齐全且角色号对、一份是正整数、平加只认能力编号 0～7 且渡鸦只加魔攻、奈叶只加生命魔法、流萤不走平加。
 - suit_template.json（原版套装模板，T515／T529）：只有 B 组，件数档、默认一排数（不出 4）、默认各档四阶取数是一排往前挪、values_by_kind（仅攻·本系稿定排放行 4，同 brand.json 先例；其余不出 4；逐阶逐档严格递增）、类型与 standalone／affix／drop 约束、掉率单件封顶 ≤10、样板套装号在 EquipSuits 且有多件档（转换产物不在就跳过这一项）。
-- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side／special，base 与 pick 二选一，一个底本只归一个人，有转换产物时底本要是这个人的专属法宝（五条悟眼罩除外）。
+- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side，base 与 pick 二选一，一个底本只归一个人，有转换产物时本命底本（base／pick／up／forms）要是这个人的专属法宝、有法宝标记和每级属性（T913；五条悟眼罩是代码补的，读 core/gojo.gd 的 FABAO_NOTE）。
 - six_dim.json（天启篇六维，T275）：只有 B 组，八档刻度、全整数（附则 E）、韧性抗控表 −10～+10 随档不降、R1～R3（SSS 唯一极化、SS 其余五维至少 2 项 ≤C、S 稀有度）逐份过，R4 分档总分只报告不拦（T280）、普通怪模板 8～10 个、样板角色号在 base_line.json、骑士键同 horsemen.json。\n有不一致就逐条打印「项、游戏数据、参数.json」，退出码 1；全过退出码 0。
 """
 import argparse
+import ast
 import json
 import re
 import sys
@@ -1335,6 +1336,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('skills/%s desc 要是列表' % sid)
         if row.get('self_states_on_hit') is not None and (row['self_states_on_hit'] is not True or not row.get('self_states')):
             bad.append('skills/%s self_states_on_hit（强制放的技能命中时自挂状态，T264）要是 true 且带 self_states' % sid)
+        if 'self_hp_to' in row and (type(row['self_hp_to']) is not int or row['self_hp_to'] < 1):
+            bad.append('skills/%s self_hp_to（放完生命降到多少，T881）要是 1 以上的整数：%r' % (sid, row['self_hp_to']))
         cp = row.get('cast_pick')
         if cp is not None:
             pk = cp.get('pick') if isinstance(cp, dict) else None
@@ -1354,6 +1357,10 @@ def skill_rework_rules(table: dict) -> list:
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
+        if isinstance(row, dict) and 'taken_pct' in row and (type(row['taken_pct']) is not int or not 1 <= row['taken_pct'] <= 300):
+            bad.append('states/%s taken_pct（受到的伤害 +N%%，T881）要是 1～300 的整数：%r' % (sid, row['taken_pct']))
+        if isinstance(row, dict) and 'taken_pct' in row and any(isinstance(t, dict) and t.get('code') == 23 and t.get('dataId') in (6, 7) for t in (row.get('traits') if isinstance(row.get('traits'), list) else [])):
+            bad.append('states/%s 受伤加成写了两份：taken_pct 和 traits 里的物理／魔法受伤倍率会相乘（合批 1224d）' % sid)
         if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
             bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
@@ -1403,9 +1410,9 @@ def skill_rework_rules(table: dict) -> list:
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
         for key, row in rp.get('skills', {}).items():
-            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'base_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) or not pos(row.get('base_pct', 100), 1000) \
                     or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
-                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, base_pct: 1～1000, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
         seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
         for why, group in rp.get('exempt', {}).items():
             if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
@@ -1417,8 +1424,15 @@ def skill_rework_rules(table: dict) -> list:
         if not all(pos(x, 99999) for x in al.get('one_share', [])) or not set(al.get('one_share', [])) <= set(seen):
             bad.append('attack_line/one_share（T874 一次只给一份的替换普攻）要技能号列表，且都登记在 replace 里：%r' % al.get('one_share'))
         for aid, row in al.get('actors', {}).items():
-            if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
-                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
+            top = {'extra_pct': 100, 'warm_pct': 100, 'mastery_cap': 200, 'level_pct': 1000, 'element': 15}
+            if not aid.isdigit() or set(row) - set(top) - {'counter_level'} or not all(pos(v, top[k]) for k, v in row.items() if k in top) or not isinstance(row.get('counter_level', True), bool):
+                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）、level_pct（1～1000）、element（1～15）整数和 counter_level：%r' % (aid, row))
+            if 'mastery_cap' in row and 'level_pct' not in row:
+                bad.append('attack_line/actors/%s 写了 mastery_cap 就要写 level_pct：等级开了 mastery_cap 退场，漏写会按 default_pct 涨（T881）：%r' % (aid, row))
+        lv = al.get('level')  # T881 普攻等级
+        if not isinstance(lv, dict) or set(lv) != {'default_pct', 'over_pct', 'aoe_pct', 'guard_level', 'guard_pct'} or not pos(lv['default_pct'], 1000) or not pos(lv['aoe_pct'], 100) \
+                or not pos(lv['guard_level'], 13) or not pos(lv['guard_pct'], 100) or not isinstance(lv['over_pct'], list) or len(lv['over_pct']) != 3 or not all(pos(x, 300) for x in lv['over_pct']):
+            bad.append('attack_line/level（T881）要 default_pct、over_pct（11～13 级三个数）、aoe_pct、guard_level、guard_pct 整数：%r' % (lv,))
     for sid, row in table.get('skills', {}).items():
         if isinstance(row, dict) and 'prep' in row:
             pr = row['prep']
@@ -1465,7 +1479,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1488,7 +1502,7 @@ def apply_skill_tune(table: dict) -> dict:
     out = copy.deepcopy(table)
     for key in TUNE_KEYS:
         tune = table.get('tune', {}).get(key, {})
-        for sec in ('skills', 'actors', 'gear', 'attack_line'):  # attack_line：T874；gear：T209＋D213 改百谷生卡面
+        for sec in ('skills', 'states', 'actors', 'gear', 'attack_line'):  # attack_line：T874；gear：T209＋D213 改百谷生卡面
             for k, v in tune.get(sec, {}).items():
                 if str(k).startswith('_'):
                     continue
@@ -1668,6 +1682,7 @@ INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
+    frozenset(('sk:3792', 'sk:3793')),  # 2 绿司机脱帽／戴帽（T896）：CE689／690 学新忘旧，同时只会一个
     frozenset(('sk:2768', 'sk:4772', 'sk:4773')),
     frozenset(('sk:6910', 'sk:6911')),
     frozenset(('sk:4944', 'sk:4945', 'sk:4946', 'sk:4947')),
@@ -2053,6 +2068,21 @@ def permanent_timed_rules(rework: dict, books: dict, db_states) -> list:
     return bad
 
 
+def turns_tick_rules(rework: dict, books: dict, db_states: list) -> list:
+    """T899：改写行写了 turns（99 回合以上当整场），解除时机却是 0：引擎不倒数，几回合都等于整场。没有原版库时只查行里写了 auto 0 的。"""
+    base = {int(x['id']): x for x in (db_states or []) if isinstance(x, dict) and x.get('id')}
+    bad = []
+    for name, table in (('skill_rework', rework), ('general_books', books)):
+        for sid, sp in table.get('states', {}).items():
+            if not str(sid).isdigit() or not isinstance(sp, dict) or int(sp.get('turns', 99)) >= 99:
+                continue
+            frm = (table.get('new_states', {}).get(str(sid)) or {}).get('from', sid)
+            rec = base.get(int(frm))
+            if int(sp.get('auto', (rec.get('autoRemovalTiming') or 0) if rec else (2 if not base else 0)) or 0) == 0:
+                bad.append('%s states/%s「%s」写了 %s 回合，解除时机却是 0，整场不掉：加 "auto": 2（回合末）或 1（行动后）；有意整场的删掉 turns，卡面写「本场」' % (name, sid, sp.get('name', ''), sp['turns']))
+    return bad
+
+
 def check_permanent_timed(_args) -> bool:
     try:
         path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json'
@@ -2061,6 +2091,188 @@ def check_permanent_timed(_args) -> bool:
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json＋general_books.json', '限时状态不带永久标记（T876）', bad)
+
+
+# T878：行动脚本各段用哪个键改（同 XTianqiSkills.build）。seq 改 whole、target；开头、收尾几段各用自己的键
+SEQ_PHASES = {'seq': ('whole', 'target'), 'setup_seq': ('setup',), 'follow_seq': ('follow',), 'finish_seq': ('finish',)}
+
+
+def seq_phase_rules(table: dict, db_skills=None) -> list:
+    """setup_seq／follow_seq／finish_seq 只能 drop_cmd、drop_if、replace_cmd；四个键里按命令名找的改写，在对应段里要真有这条命令（写错段会一声不响地没删掉）。
+    db_skills＝原版 Skills.json（没有转换产物时给 None：只查格式）。"""
+    bad = []
+    base = {int(x['id']): x for x in (db_skills or []) if isinstance(x, dict) and x.get('id')}
+    for sid, row in table.get('skills', {}).items():
+        if not str(sid).isdigit() or not isinstance(row, dict):
+            continue
+        seqs = base.get(int(sid), {}).get('yepSeq')
+        for key, phases in SEQ_PHASES.items():
+            if key not in row:
+                continue
+            ops = row[key]
+            if key != 'seq' and not (isinstance(ops, list) and ops and all(
+                    isinstance(o, dict) and str(o.get('match') or '') and (o.get('op') in ('drop_cmd', 'drop_if') or (o.get('op') == 'replace_cmd' and str(o.get('to') or ''))) for o in ops)):
+                bad.append('skills/%s %s 要是非空数组，每条 {op: drop_cmd／drop_if, match} 或 {op: replace_cmd, match, to}' % (sid, key))
+                continue
+            if not isinstance(seqs, dict):
+                if key != 'seq' and db_skills is not None and int(sid) in base:
+                    bad.append('skills/%s 原版没有行动脚本，%s 改不到东西' % (sid, key))
+                continue
+            has = {str(c[0]) for ph in phases for c in (seqs.get(ph) or []) if isinstance(c, list) and c}
+            for o in ops:
+                if key != 'seq' and o.get('op') == 'drop_if' and not any(h.startswith('if ') and str(o.get('match')) in h for h in has):
+                    bad.append('skills/%s %s 要删的条件「%s」不在 %s 段里' % (sid, key, o.get('match'), '／'.join(phases)))
+                if o.get('op') not in ('drop_cmd', 'replace_cmd'):
+                    continue
+                name = str(o.get('match') or '')
+                if name not in has:
+                    real = [ph for ph, cs in seqs.items() if isinstance(cs, list) and any(isinstance(c, list) and c and str(c[0]) == name for c in cs)]
+                    bad.append('skills/%s %s 要改的「%s」不在 %s 段里%s' % (sid, key, name, '／'.join(phases), '（在 %s 段，换对应的键）' % '／'.join(real) if real else ''))
+                elif o.get('op') == 'replace_cmd':
+                    has.add(str(o.get('to') or ''))
+    return bad
+
+
+def check_turns_tick(_args) -> bool:
+    try:
+        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json'
+        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+        bad = turns_tick_rules(apply_skill_tune(_read_table('skill_rework.json')), _read_table('general_books.json'), db)
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json＋general_books.json', '写了回合数的状态会倒数（T899）', bad)
+
+
+def check_seq_phase(_args) -> bool:
+    try:
+        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'Skills.json'
+        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+        bad = _with_tune(lambda t: seq_phase_rules(t, db))(_read_table('skill_rework.json'))
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json', '行动脚本改写落在对的段（T878）', bad)
+
+
+# T899：动作脚本、效果带的公共事件挂的状态，效果表和卡面都没写就报。内部标记、另有实现的进白名单，写理由
+SEQ_KEY_OF = {ph: k for k, phs in SEQ_PHASES.items() for ph in phs}
+SEQ_ADD = re.compile(r'(?i)^add[ _]state (\d+(?:\s*,\s*\d+)*)')
+SEQ_WHITE = Path(__file__).with_name('动作脚本挂状态白名单.json')
+
+
+def seq_after(cmds: list, ops: list) -> list:
+    """四个改写键生效后剩下的命令 [(命令, 所在条件)]；只算删命令、换命令、删条件块（别的操作只动段数）。同 XTianqiSkills._seq_edit。"""
+    cmds = [list(c) for c in cmds if isinstance(c, list) and c]
+    for o in ops or []:
+        op, mt = o.get('op'), str(o.get('match') or '')
+        if op == 'drop_cmd':
+            cmds = [c for c in cmds if str(c[0]) != mt]
+        elif op == 'replace_cmd':
+            cmds = [[str(o.get('to') or '')] + c[1:] if str(c[0]) == mt else c for c in cmds]
+        elif op in ('drop_if', 'if_to_effects'):
+            out, i = [], 0
+            while i < len(cmds):
+                if str(cmds[i][0]).startswith('if ') and mt in str(cmds[i][0]):
+                    depth, i = 1, i + 1
+                    while i < len(cmds) and depth:
+                        depth += str(cmds[i][0]).startswith('if ') - (str(cmds[i][0]) == 'end')
+                        i += 1
+                    continue
+                out.append(cmds[i])
+                i += 1
+            cmds = out
+    res, conds = [], []
+    for c in cmds:
+        low = str(c[0]).strip().lower()
+        if low.startswith('if '):
+            conds.append(str(c[0])[3:])
+        elif low == 'end':
+            conds = conds[:-1]
+        else:
+            res.append((str(c[0]), ' '.join(conds)))
+    return res
+
+
+def event_drops() -> dict:
+    """XTianqiOldSkills.DROP：启封从公共事件里删掉的命令 {事件: [[代码, 状态号]…]}"""
+    src = (PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_old_skills.gd').read_text(encoding='utf-8')
+    m = re.search(r'^const DROP := (\{.*\})$', src, re.M)
+    return ast.literal_eval(m.group(1)) if m else {}
+
+
+def seq_state_hits(table: dict, db_skills: list, states: dict, ces: dict, drops: dict) -> list:
+    """[(技能号, 状态号, 从哪来)]：改写表里的招实际会挂、但效果表和卡面都没写的状态。卡面＝本招，或条件里点名的那个被动写了状态名"""
+    base = {int(x['id']): x for x in db_skills if isinstance(x, dict) and x.get('id')}
+    out = []
+    rows = table.get('skills', {})
+    for sid, row in rows.items():
+        if not str(sid).isdigit() or not isinstance(row, dict):
+            continue
+        frm = table.get('new_skills', {}).get(str(sid), {})
+        db = base.get(int(sid)) or base.get(int(frm.get('from', 0) if isinstance(frm, dict) else 0))
+        if not db:
+            continue
+        cut = {(int(e[0]), int(e[1])) for e in row.get('effects_remove', [])}
+        eff = [(int(e.get('code', 0)), int(e.get('dataId', 0))) for e in db.get('effects', []) + row.get('effects_add', [])]
+        eff = [e for e in eff if e not in cut]
+        written = {d for c, d in eff if c == 21}
+        got = []
+        for ph, cmds in (db.get('yepSeq') or {}).items():
+            for cmd, cond in seq_after(cmds if isinstance(cmds, list) else [], row.get(SEQ_KEY_OF.get(ph, ''), [])):
+                m = SEQ_ADD.match(cmd)
+                got += [(int(n), '动作脚本 %s 段' % ph, re.findall(r'\d+', cond)) for n in (re.findall(r'\d+', m.group(1)) if m else [])]
+        for c, cid in eff:
+            if c != 44:
+                continue
+            need = []
+            for cmd in ces.get(cid, {}).get('list', []):
+                p, code = cmd.get('parameters', []), int(cmd.get('code', 0))
+                if code == 111 and len(p) > 3 and p[0] == 4 and p[2] == 3:
+                    need.append(str(p[3]))
+                st = p[3] if code == 313 and p[2] == 0 else (p[2] if code == 333 and p[1] == 0 else None)
+                if st is not None and not any(d[0] == code and d[1] in (-1, st) for d in drops.get(cid, [])):
+                    got.append((int(st), '公共事件 %d' % cid, list(need)))
+        for st, src, need in got:
+            if st in written:
+                continue
+            cards = ' '.join(' '.join(map(str, (rows.get(k) or {}).get('desc', []))) for k in [str(sid)] + need)
+            name = re.sub(r'^破阵[—\-]+', '', str((table.get('states', {}).get(str(st)) or {}).get('name') or states.get(st, {}).get('name') or '')).strip()
+            if (name and name in cards) or (int(sid), st, src) in out:
+                continue
+            out.append((int(sid), st, src))
+    return out
+
+
+def seq_state_rules(table: dict, db_skills: list, states: dict, ces: dict, drops: dict, white: dict) -> list:
+    bad = []
+    ws, wk = white.get('states', {}), white.get('skills', {})
+    for k, v in list(ws.items()) + [('%s/%s' % (a, b), r) for a, d in wk.items() for b, r in d.items()]:
+        if not str(v or '').strip():
+            bad.append('白名单 %s 没写理由' % k)
+    hits = seq_state_hits(table, db_skills, states, ces, drops)
+    for sid, st, src in hits:
+        if str(st) in ws or str(st) in wk.get(str(sid), {}):
+            continue
+        bad.append('skills/%s「%s」%s挂了状态 %s「%s」，效果表和卡面都没写：删掉、补卡面，或进 %s 写理由' % (
+            sid, (table['skills'].get(str(sid)) or {}).get('name', ''), src, st, states.get(st, {}).get('name', ''), SEQ_WHITE.name))
+    live = {(str(a), str(b)) for a, b, _ in hits}
+    for a, d in wk.items():
+        bad += ['白名单 skills/%s 的状态 %s 已经不挂了，删掉这行' % (a, b) for b in d if (str(a), str(b)) not in live]
+    bad += ['白名单 states/%s 已经没有招挂它，删掉这行' % b for b in ws if b not in {y for _, y in live}]
+    return bad
+
+
+def check_seq_states(_args) -> bool:
+    try:
+        db = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db'
+        if not (db / 'Skills.json').is_file():
+            return _report('skill_rework.json', '动作脚本挂的状态都有出处（T899；没有转换产物，跳过）', [])
+        load = lambda n: json.loads((db / (n + '.json')).read_text(encoding='utf-8'))
+        by = lambda rows: {int(x['id']): x for x in rows if isinstance(x, dict) and x.get('id')}
+        bad = seq_state_rules(apply_skill_tune(_read_table('skill_rework.json')), load('Skills'), by(load('States')), by(load('CommonEvents')),
+                              event_drops(), json.loads(SEQ_WHITE.read_text(encoding='utf-8')))
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json', '动作脚本挂的状态都有出处（T899）', bad)
 
 
 # T895：被动类别的技能不能在战斗里主动放（启封徐凤年剑一～剑八改了类别没封场合，自动战斗放出 1 万亿）。
@@ -2089,54 +2301,6 @@ def passive_castable_rules(table: dict, skills_db=None) -> list:
         if occ in (0, 1) and (row.get('kind') == '被动' or stype == PASSIVE_STYPE) and sid not in PASSIVE_ACTIVE_OK:
             bad.append('skills/%d %s 是被动却能在战斗里主动放：改写行加 "fields": {"occasion": 3}' % (sid, row.get('name') or base.get('name', '')))
     return bad
-
-
-# T878：行动脚本各段用哪个键改（同 XTianqiSkills.build）。seq 改 whole、target；开头、收尾几段各用自己的键
-SEQ_PHASES = {'seq': ('whole', 'target'), 'setup_seq': ('setup',), 'follow_seq': ('follow',), 'finish_seq': ('finish',)}
-
-
-def seq_phase_rules(table: dict, db_skills=None) -> list:
-    """setup_seq／follow_seq／finish_seq 只能 drop_cmd、replace_cmd；四个键里按命令名找的改写，在对应段里要真有这条命令（写错段会一声不响地没删掉）。
-    db_skills＝原版 Skills.json（没有转换产物时给 None：只查格式）。"""
-    bad = []
-    base = {int(x['id']): x for x in (db_skills or []) if isinstance(x, dict) and x.get('id')}
-    for sid, row in table.get('skills', {}).items():
-        if not str(sid).isdigit() or not isinstance(row, dict):
-            continue
-        seqs = base.get(int(sid), {}).get('yepSeq')
-        for key, phases in SEQ_PHASES.items():
-            if key not in row:
-                continue
-            ops = row[key]
-            if key != 'seq' and not (isinstance(ops, list) and ops and all(
-                    isinstance(o, dict) and str(o.get('match') or '') and (o.get('op') == 'drop_cmd' or (o.get('op') == 'replace_cmd' and str(o.get('to') or ''))) for o in ops)):
-                bad.append('skills/%s %s 要是非空数组，每条 {op: drop_cmd, match} 或 {op: replace_cmd, match, to}' % (sid, key))
-                continue
-            if not isinstance(seqs, dict):
-                if key != 'seq' and db_skills is not None and int(sid) in base:
-                    bad.append('skills/%s 原版没有行动脚本，%s 改不到东西' % (sid, key))
-                continue
-            has = {str(c[0]) for ph in phases for c in (seqs.get(ph) or []) if isinstance(c, list) and c}
-            for o in ops:
-                if o.get('op') not in ('drop_cmd', 'replace_cmd'):
-                    continue
-                name = str(o.get('match') or '')
-                if name not in has:
-                    real = [ph for ph, cs in seqs.items() if isinstance(cs, list) and any(isinstance(c, list) and c and str(c[0]) == name for c in cs)]
-                    bad.append('skills/%s %s 要改的「%s」不在 %s 段里%s' % (sid, key, name, '／'.join(phases), '（在 %s 段，换对应的键）' % '／'.join(real) if real else ''))
-                elif o.get('op') == 'replace_cmd':
-                    has.add(str(o.get('to') or ''))
-    return bad
-
-
-def check_seq_phase(_args) -> bool:
-    try:
-        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'Skills.json'
-        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
-        bad = _with_tune(lambda t: seq_phase_rules(t, db))(_read_table('skill_rework.json'))
-    except Exception as e:
-        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
-    return _report('skill_rework.json', '行动脚本改写落在对的段（T878）', bad)
 
 
 def check_skill_rework(_args) -> bool:
@@ -2884,8 +3048,32 @@ def jinran_forge_rules(fg, bm) -> list:
     return bad
 
 
-# T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side, special}（稿 4.5、D300）
-JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side', 'special'}
+# T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side}（稿 4.5、D300）
+JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
+# T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
+JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180)}
+PER_LEVEL_KEY = re.compile(r'^(mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+(\.\d+)? per Level$')
+
+
+def jinran_code_armor(base: int):
+    """代码补的专属法宝按备注常量拼出 meta；常量读不到时返回 None。"""
+    path, name, actor = JINRAN_CODE_ARMORS[base]
+    m = re.search(r'^const %s := "(.*)"$' % name, path.read_text(encoding='utf-8'), re.M) if path.is_file() else None
+    if not m:
+        return None
+    note = m.group(1).replace('\\n', '\n')
+    meta = {k: (v if c else True) for k, c, v in re.findall(r'<([^<>:]+)(:?)([^>]*)>', note)}
+    meta['req_actors'] = str(actor)
+    return {'id': base, 'meta': meta}
+
+
+def jinran_fabao_gaps(meta: dict) -> list:
+    """专属法宝缺哪几样（T913）。"""
+    gaps = [k for k in ('Magic Weapon',) if k not in meta]
+    per = [k for k in meta if PER_LEVEL_KEY.match(k) and not re.search(r' [+-]0(\.0+)? ', k)]
+    if not per:
+        gaps.append('每级属性')
+    return gaps
 
 
 def jinran_benming_rules(bm, db_dir: Path = None) -> list:
@@ -2924,15 +3112,15 @@ def jinran_benming_rules(bm, db_dir: Path = None) -> list:
                     bad.append('benming.%s.%s 要是非空正整数列表' % (k, f))
                 else:
                     ids += v
-        if 'special' in r and r['special'] != 'gojo':
-            bad.append('benming.%s.special 只认 gojo' % k)
         for b in ids:
             if b in owner and owner[b] != k:
                 bad.append('底本 %d 同时在 benming.%s 和 benming.%s（本命一人一件）' % (b, owner[b], k))
             owner[b] = k
-            # 转换产物在时：底本要是法宝、专属要含这个人（五条悟眼罩是运行时补的模板，不查）
-            if armors is not None and r.get('special') != 'gojo':
-                a = armors.get(b)
+            # 底本要是法宝、有每级属性、专属要含这个人（转换产物在时；代码补的读源码常量，T913）
+            if b in r.get('side', []):
+                continue  # 副件不是本命（西西卡带土的面具）
+            if b in JINRAN_CODE_ARMORS or armors is not None:
+                a = jinran_code_armor(b) if b in JINRAN_CODE_ARMORS else armors.get(b)
                 if a is None:
                     bad.append('benming.%s 的底本 %d 在 Armors 里不存在' % (k, b))
                     continue
@@ -2940,6 +3128,9 @@ def jinran_benming_rules(bm, db_dir: Path = None) -> list:
                 req = [x.strip() for x in str(meta.get('req_actors', '')).split(',') if x.strip()]
                 if 'Magic Weapon' not in meta or int(k) not in [int(x) for x in req if x.isdigit()]:
                     bad.append('benming.%s 的底本 %d 不是这个人的专属法宝' % (k, b))
+                gaps = jinran_fabao_gaps(meta)
+                if gaps:
+                    bad.append('benming.%s 的底本 %d 缺%s' % (k, b, '、'.join(gaps)))
     return bad
 
 
@@ -5264,6 +5455,8 @@ def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
         check('refine 的 min_floor、level、quality 是正整数，gold 非负', all(_is_int(rf.get(k)) and rf[k] > 0 for k in ('min_floor', 'level', 'quality')) and _is_int(rf.get('gold')) and rf['gold'] >= 0, str(rf))
         check('refine.prefix 非空', isinstance(rf.get('prefix'), str) and bool(rf['prefix']))
         check('refine.weapons 是武器号', bool(rf.get('weapons')) and all(_is_int(x) and x in _db_ids('Weapons.json', db_dir) for x in rf.get('weapons', [])), str(rf.get('weapons')))
+        check('refine.prices 只写名单里的武器，物品号与数量有效', all(str(k).isdigit() and int(k) in rf.get('weapons', []) and _is_int(v.get('gold')) and v['gold'] >= 0 and v.get('items') and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in v['items']) for k, v in rf.get('prices', {}).items()), str(rf.get('prices')))
+        check('refine.main 只写名单里的武器，值是 atk／mat', all(str(k).isdigit() and int(k) in rf.get('weapons', []) and v in ('atk', 'mat') for k, v in rf.get('main', {}).items()), str(rf.get('main')))
         check('refine.items 物品号与数量有效', bool(rf.get('items')) and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in rf.get('items', [])), str(rf.get('items')))
     weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
     db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}
@@ -5434,13 +5627,16 @@ WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 
 WEAK_NAMES |= {10: '先制猫步', 12: '变色龙', 20: '超·武神强踢', 32: '强袭之力', 52: '小元气弹', 58: '外门剑法精通', 97: '赤狐真体', 156: '阴晴圆缺'}  # T883
 WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破伤风射线', 66: '连环电', 90: '三法·莫名剑术', 91: '双龙'}  # T882
 WEAK_NAMES |= {5: '痣之威', 25: '萨满图腾', 33: '五芒星封印', 65: '制衡分气', 69: '木兰兵法', 74: '醉步', 105: '魂环·联动'}  # T885
+WEAK_NAMES |= {48: '燃血', 68: '猎杀名单', 76: '感染骨毒'}  # T906
+WEAK_NAMES |= {9: '无异凡人', 27: '逆鳞', 35: '神盾易主', 39: '流沙河神', 54: '免疫纯体', 89: '返场'}  # T911
+WEAK_NAMES |= {15: '一夫当关', 26: '匿影术', 60: '接化发', 64: '领袖精神', 72: '替身仪式', 83: '至尊骨'}  # T905
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
 
 def WEAK_B5A_REFS(skills, states):
     """b5a 里哪些字段是技能号、哪些是状态号（T885）"""
-    return [(f, skills) for f in ('skills', 'ice', 'field', 'field_up', 'stone', 'wind', 'wild', 'dragon_need', 'soul', 'soul_one', 'stasis', 'fire', 'skill', 'finisher', 'fists', 'givers', 'dragon', 'steps')] \
+    return [(f, skills) for f in ('skills', 'ice', 'field', 'field_up', 'stone', 'wind', 'wild', 'dragon_need', 'soul', 'soul_one', 'stasis', 'fire', 'skill', 'finisher', 'givers', 'dragon', 'steps')] \
         + [(f, states) for f in ('chills', 'as_state', 'field_states', 'drop', 'states', 'states_one')]
 
 
@@ -5550,6 +5746,34 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
             for f, ids in WEAK_B5A_REFS(skills, states) if ok else ():
                 for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
                     _need_ref(bad, '%s.b5a.%s' % (w, f), ids, x)
+        if 'b5b' in e:  # 卡 5B（T906）：XTianqiWeakB5B._p 读，正整数或技能号列表；技能号、状态号要在库里或新号表里
+            fd = e['b5b']
+            ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
+            check(w + '.b5b', ok, '要是 {名字: 正整数或技能号列表}：%r' % (fd,))
+            for f, ids in (('skill', skills), ('need', skills), ('rain', skills), ('arrows', skills), ('bursts', skills), ('state', states)) if ok else ():
+                for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
+                    _need_ref(bad, '%s.b5b.%s' % (w, f), ids, x)
+            if ok and 'stack_pct' in fd:
+                check(w + '.b5b.stack_pct', fd['stack_pct'] <= 100, '百分比不超过 100：%r' % fd['stack_pct'])
+        if 'b3b' in e:  # 卡 3B（T911）：XTianqiWeakB3B._p 读，正整数或编号列表；技能号、状态号要在库里或新号表里
+            fd = e['b3b']
+            ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
+            check(w + '.b3b', ok, '要是 {名字: 正整数或编号列表}：%r' % (fd,))
+            for f, ids in (('skill', skills), ('skills', skills), ('forms', skills), ('guard', skills), ('need', skills), ('states', states), ('crush', states)) if ok else ():
+                for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
+                    _need_ref(bad, '%s.b3b.%s' % (w, f), ids, x)
+            for f in ('pct', 'heal', 'guard_heal', 'tp'):
+                if ok and f in fd:
+                    check('%s.b3b.%s' % (w, f), _is_int(fd[f]) and fd[f] <= 100, '不超过 100：%r' % fd[f])
+            if ok and ('skills' in fd or 'forms' in fd):
+                check(w + '.b3b.forms', isinstance(fd.get('skills'), list) and isinstance(fd.get('forms'), list) and len(fd['skills']) == len(fd['forms']), 'skills 和 forms 要一一对应')
+        if 'b3a' in e:  # 卡 3A（T905）：XTianqiWeakB3A._n 读，全是正整数；技能号、状态号要在库里或新号表里
+            ad = e['b3a']
+            ok = isinstance(ad, dict) and ad and all(_is_int(x) and x > 0 for x in ad.values())
+            check(w + '.b3a', ok, '要是 {名字: 正整数}：%r' % (ad,))
+            for f, ids in [(f, skills) for f in ('roar', 'stab', 'cast', 'rage', 'rite', 'undying', 'ripple', 'sword')] + [(f, states) for f in ('stun', 'turned', 'dread', 'shield')] if ok else ():
+                if f in ad:
+                    _need_ref(bad, '%s.b3a.%s' % (w, f), ids, ad[f])
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
@@ -7528,7 +7752,120 @@ def check_placeholders(_args) -> bool:
     return _run_table('actor_names.json', lambda t: placeholder_rules(
         t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
+def resist_base_rules(table: dict) -> list:
+    """resist_base.json（T889 启封防御公式只看抗性，XTianqiResist 读）：36 层都有、整数、随层不降；骑士场次的层号在 1～36（别的场次、地图读 enemy_line.json 的 floor_by，不在这张表里另写）。"""
+    bad, check = _checker()
+    base, std = table.get('base', {}), table.get('std_resist', {})
+    want = [str(f) for f in range(1, 37)]
+    for name, row in (('base', base), ('std_resist', std)):
+        check('%s 是 1～36 层各一个正整数' % name, sorted(row) == sorted(want) and all(_is_int(v) and v > 0 for v in row.values()), sorted(set(want) ^ set(row)))
+    if sorted(base) == sorted(want):
+        drop = [f for f in range(2, 37) if base[str(f)] < base[str(f - 1)]]
+        check('base 随层不降', not drop, drop)
+    ok = lambda v: _is_int(v) and 1 <= v <= 36
+    for k in ('horsemen',):
+        wrong = {a: b for a, b in table.get(k, {}).items() if not ok(b)}
+        check('%s 有值且层号在 1～36' % k, table.get(k) and not wrong, wrong)
+    check('horsemen 三种场次齐', sorted(table.get('horsemen', {})) == ['body', 'shadow', 'survival'], sorted(table.get('horsemen', {})))
+    fs = table.get('foe_set', {})
+    ids = _db_ids('Enemies.json', None)
+    wrong = {k: v for k, v in fs.items() if not k.isdigit() or (ids and int(k) not in ids) or not isinstance(v, list) or not all(ok(f) for f in v) or len(set(v)) != len(v)}
+    check('foe_set 是 敌人号 → 不重复的层号数组（空＝哪层都算），敌人号在 Enemies.json 里', not wrong, wrong)
+    extra = sorted(set(table) & {'maps', 'seals', 'troops', 'level_cap'})
+    check('按哪层算不在这里另写一份', not extra, extra)
+    return bad
+
+
+def damage_kinds_rules(table: dict) -> list:
+    """damage_kinds.json（T889、D511，XTianqiResist.type_of／mech_rate 读）：类型只有物理、魔法、真实；真实的每条要写理由，招不超过 3 个。"""
+    bad, check = _checker()
+    skills, mechs = table.get('skills', {}), table.get('mechs', {})
+    for sid, r in skills.items():
+        check('skills/%s 类型是 physical／magical／mixed／true，写了 name、why' % sid, sid.isdigit() and r.get('type') in ('physical', 'magical', 'mixed', 'true') and r.get('name') and r.get('why'), r)
+    true_skills = [k for k, r in skills.items() if r.get('type') == 'true']
+    check('真实伤害的招不超过 3 个', len(true_skills) <= 3, true_skills)
+    check('keep 只写技能号、不和 skills 重复', all(k.isdigit() and v and k not in skills for k, v in table.get('keep', {}).items()), table.get('keep'))
+    for k, r in mechs.items():
+        check('mechs/%s 的 type、from、name' % k, r.get('type') in ('physical', 'magical', 'main', 'true') and r.get('from') in ('hit', 'stat', 'pct', 'true', 'def') and r.get('name'), r)
+        check('mechs/%s 真实的 type 和 from 要一起写并写 why' % k, (r.get('type') == 'true') == (r.get('from') == 'true') and (r.get('type') != 'true' or r.get('why')), r)
+    return bad
+
+
+# ---- 直接扣血登记（T889 返工）：代码里每一处动生命的地方都要归过类 ----
+
+MODES_DIR = DATA_DIR.parent
+HP_LOSS_REG = Path(__file__).resolve().parent / '启封扣血登记.json'
+HP_LOSS_KINDS = ('正式结算', '公共出口', '按面板', '从实扣折', '按生命比例', '真实', '自付代价', '不是伤害', '只在西游档')
+_HP_WRITE = re.compile(r'''(?<![\w.])(?!r\.|r2\.|cost\.|out\.)[\w.\[\]]+\.hp\s*(?:-=|=(?!=))|(?<!func )\b(?:gain|_gain|set_resource|_set_resource)\((?!\w+,\s*"(?:mp|tp)")[^,()]*,\s*("hp"|resource|kind\b|str\((?:step|e)\.resource)|(?<!func )\b(?:gain_hp|execute_hp_damage|_execute_hp_damage|horseman_strike|qiling_strike|sequence_gain|_lose_hp|_derived_fixed)\(|\.set\((?:resource|"hp")''')
+# 只会往上加、夹到上限的写法不用登记
+_HP_UP = re.compile(r'\.hp\s*=\s*(?:(\w+)\.mhp\s*$|minf\((?:float\()?[\w.]+mhp\)?,\s*(?:float\()?[\w.]+\.hp\)?\s*\+|minf\([\w.]+\.hp,\s*[\w.]+mhp\))')
+
+
+def hp_loss_sites(root: Path) -> dict:
+    """{'core/x.gd::func': [代码行…]}：modes/xiyou 下（界面、转换产物除外）会让生命变少的写法"""
+    out = {}
+    for f in sorted(root.rglob('*.gd')):
+        rel = f.relative_to(root).as_posix()
+        if rel.split('/')[0] in ('ui', 'generated'):
+            continue
+        fn = ''
+        for line in f.read_text(encoding='utf-8').splitlines():
+            m = re.match(r'\t?(?:static )?func (\w+)', line)
+            if m:
+                fn = m.group(1)
+                if not re.search(r':\s*return ', line):
+                    continue
+            code = re.sub(r'\s#.*', '', line).strip()
+            if code.startswith('#') or _HP_UP.search(code) or not _HP_WRITE.search(code):
+                continue
+            out.setdefault('%s::%s' % (rel, fn), []).append(code)
+    return out
+
+
+def hp_loss_bodies(root: Path, keys) -> dict:
+    out = {}
+    for key in keys:
+        rel, fn = key.split('::')
+        f = root / rel
+        m = re.search(r'^\t?(?:static )?func %s\(.*?(?=^\t?(?:static )?func |\Z)' % re.escape(fn), f.read_text(encoding='utf-8'), re.S | re.M) if f.is_file() else None
+        out[key] = m.group(0) if m else ''
+    return out
+
+
+def hp_loss_rules(reg: dict, sites: dict, bodies: dict, mechs: dict) -> list:
+    """每处都登记过、数目对得上；归「按面板」的函数里真的乘了抗性，写的 mechs 键在表里"""
+    bad, check = _checker()
+    rows = reg.get('sites', {})
+    for key, lines in sites.items():
+        row = rows.get(key)
+        if row is None:
+            bad.append('%s 直接改了生命，没登记：先想清楚过不过抗性，再写进 启封扣血登记.json。%s' % (key, ' ／ '.join(lines)[:200]))
+            continue
+        check('%s 登记 %s 处，代码里 %d 处' % (key, row.get('n'), len(lines)), row.get('n') == len(lines), ' ／ '.join(lines)[:200])
+    for key, row in rows.items():
+        check('%s 已经不在代码里，删掉登记' % key, key in sites)
+        check('%s 的 kind、why' % key, row.get('kind') in HP_LOSS_KINDS and row.get('why'), row)
+        for m in row.get('mechs', []):
+            check('%s 写的 %s 不在 damage_kinds.json 的 mechs' % (key, m), m in mechs or (m.endswith(':') and any(k.startswith(m) for k in mechs)))
+        if row.get('kind') == '按面板' and key in sites:
+            check('%s 归按面板，函数里却没过抗性（mech_rate／strike_rate）' % key, re.search(r'mech_rate\(|strike_rate\(|XTianqiQiling\.settle\(', bodies.get(key, '')))
+    return bad
+
+
+def check_hp_loss(_args) -> bool:
+    if not HP_LOSS_REG.is_file():
+        print('不通过：没有 启封扣血登记.json')
+        return False
+    sites = hp_loss_sites(MODES_DIR)
+    bad = hp_loss_rules(json.loads(HP_LOSS_REG.read_text(encoding='utf-8')), sites, hp_loss_bodies(MODES_DIR, sites), _load_opt('damage_kinds.json').get('mechs', {}))
+    print('直接扣血登记：%d 个函数，%s' % (len(sites), '通过' if not bad else '%d 条不通过' % len(bad)))
+    for b in bad:
+        print('  ' + b)
+    return not bad
+
+
 CHECKS = [
+    ('hp_loss', check_hp_loss),
     ('jinran', check_jinran),
     ('balance_table', lambda args: check_balance_table(args.params)),
     ('horsemen', lambda args: check_horsemen(args.params)),
@@ -7552,8 +7889,12 @@ CHECKS = [
     ('skill_rework', check_skill_rework),
     ('permanent_timed', check_permanent_timed),
     ('seq_phase', check_seq_phase),
+    ('seq_states', check_seq_states),
+    ('turns_tick', check_turns_tick),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
+    ('resist_base', lambda _args: _run_table('resist_base.json', resist_base_rules)),
+    ('damage_kinds', lambda _args: _run_table('damage_kinds.json', damage_kinds_rules)),
     ('elements_table', check_elements_table),
     ('enemy_nature', check_enemy_nature),
     ('actor_nature', check_actor_nature),

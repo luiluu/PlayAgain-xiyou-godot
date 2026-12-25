@@ -115,6 +115,68 @@ class SeqPhaseRules(unittest.TestCase):
         self.assertEqual(self.bad({'setup_seq': [self.DROP]}, db=None), [])
 
 
+class TurnsTickRules(unittest.TestCase):
+    """T899：写了几回合、解除时机却是 0（引擎不倒数，等于整场）要报。"""
+    DB = [None, {'id': 1, 'name': '甲', 'autoRemovalTiming': 0}, {'id': 2, 'name': '乙', 'autoRemovalTiming': 2}]
+
+    def bad(self, sp, sid='1', books=False):
+        t, b = ({}, {'states': {sid: sp}}) if books else ({'states': {sid: sp}}, {})
+        return chk.turns_tick_rules(t, b, self.DB)
+
+    def test_never_ticks(self):
+        self.assertEqual(len(self.bad({'turns': 3})), 1)
+        self.assertEqual(len(self.bad({'turns': 3, 'auto': 0}, '2')), 1)
+        self.assertEqual(len(self.bad({'turns': 3}, books=True)), 1)
+
+    def test_ok(self):
+        self.assertEqual(self.bad({'turns': 3, 'auto': 2}), [])
+        self.assertEqual(self.bad({'turns': 3}, '2'), [])
+        self.assertEqual(self.bad({'turns': 99}), [])  # 有意整场
+        self.assertEqual(self.bad({}), [])
+
+
+class SeqStateRules(unittest.TestCase):
+    """T899：动作脚本、公共事件挂的状态，效果表和卡面都没写要报；进白名单的放行，白名单没理由、过时也报。"""
+    ST = {7: {'id': 7, 'name': '破阵——炽魂'}}
+    CE = {5: {'id': 5, 'list': [{'code': 313, 'parameters': [0, 1, 0, 7]}]}}
+
+    def bad(self, row=None, seq=(['Add State 7', ['user']],), eff=(), white=None, drops=None, extra=None):
+        db = [None, {'id': 1, 'yepSeq': {'whole': list(seq)}, 'effects': list(eff)}]
+        t = {'skills': {'1': dict({'desc': ['造成伤害。']}, **(row or {})), **(extra or {})}}
+        return chk.seq_state_rules(t, db, self.ST, self.CE, drops or {}, white or {})
+
+    def test_hidden_state(self):
+        out = self.bad()
+        self.assertEqual(len(out), 1)
+        self.assertIn('动作脚本 whole 段挂了状态 7', out[0])
+
+    def test_written_or_dropped(self):
+        self.assertEqual(self.bad({'desc': ['自身获得炽魂。']}), [])
+        self.assertEqual(self.bad(eff=[{'code': 21, 'dataId': 7}]), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_cmd', 'match': 'Add State 7'}]}), [])
+        self.assertEqual(self.bad({'seq': [{'op': 'drop_if', 'match': 'isLearned'}]}, seq=(['if isLearned(9)', []], ['Add State 7', ['user']], ['end', []])), [])
+
+    def test_condition_card(self):  # 条件里点名的被动写了就算写了
+        seq = (['if user.isLearnedSkill(9)', []], ['Add State 7', ['user']], ['end', []])
+        self.assertEqual(self.bad(seq=seq, extra={'9': {'desc': ['攻击后获得炽魂。']}}), [])
+        self.assertEqual(len(self.bad(seq=seq, extra={'9': {'desc': ['攻击 +5%。']}})), 1)
+
+    def test_common_event(self):
+        eff = [{'code': 44, 'dataId': 5}]
+        self.assertIn('公共事件 5', self.bad(seq=(), eff=eff)[0])
+        self.assertEqual(self.bad(seq=(), eff=eff, drops={5: [[313, 7]]}), [])
+        self.assertEqual(self.bad(seq=(), eff=eff, drops={5: [[313, -1]]}), [])
+
+    def test_white(self):
+        self.assertEqual(self.bad(white={'skills': {'1': {'7': '内部标记'}}}), [])
+        self.assertEqual(self.bad(white={'states': {'7': '内部标记'}}), [])
+        self.assertEqual(len(self.bad(white={'states': {'7': ''}})), 1)
+        self.assertEqual(len(self.bad(seq=(), white={'skills': {'1': {'7': '内部标记'}}})), 1)
+
+    def test_event_drops_parse(self):
+        self.assertIn([333, 851], chk.event_drops()[1084])
+
+
 class AffixSlotRules(unittest.TestCase):
     """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
     def setUp(self):
@@ -152,6 +214,108 @@ class AffixSlotRules(unittest.TestCase):
         self.bad('qiyin_gear.weapon_rule')
         self.d['grades']['true_rest'] = {'grade': 'x', 'upgrade_chance': 2}
         self.bad('true_rest')
+
+
+class ResistRules(unittest.TestCase):
+    """T889 启封防御公式基准表、结算归类表"""
+
+    def setUp(self):
+        self.b, self.k = (json.loads((chk.DATA_DIR / n).read_text(encoding='utf-8')) for n in ('resist_base.json', 'damage_kinds.json'))
+
+    def bad(self, text):
+        out = chk.resist_base_rules(self.b) + chk.damage_kinds_rules(self.k)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.resist_base_rules(self.b) + chk.damage_kinds_rules(self.k), [])
+
+    def test_missing_floor(self):
+        del self.b['base']['17']
+        self.bad('1～36 层各一个正整数')
+
+    def test_not_int(self):
+        self.b['std_resist']['3'] = 450.5
+        self.bad('std_resist 是')
+
+    def test_drop(self):
+        self.b['base']['20'] = 1
+        self.bad('base 随层不降')
+
+    def test_map_floor(self):
+        self.b['horsemen']['body'] = 40
+        self.bad('horsemen')
+
+    def test_foe_set(self):
+        self.b['foe_set'] = {'2020': [22], '2015': []}
+        self.assertEqual(chk.resist_base_rules(self.b), [])
+        bads = [{'虎面剑客': [22]}, {'2020': 22}, {'2020': [40]}, {'2020': [22, 22]}]
+        if chk._db_ids('Enemies.json'):  # 云端没有转换产物时不查敌人号
+            bads.append({'99999999': [22]})
+        for bad in bads:
+            self.b['foe_set'] = bad
+            self.bad('foe_set')
+
+    def test_second_floor_table(self):
+        self.b['maps'] = {'69': 21}
+        self.bad('不在这里另写一份')
+
+    def test_kind_type(self):
+        self.k['skills']['7327']['type'] = 'fixed'
+        self.bad('skills/7327')
+
+    def test_too_many_true(self):
+        for s in ('5135', '5136', '5137'):
+            self.k['skills'][s]['type'] = 'true'
+        self.bad('不超过 3 个')
+
+    def test_true_needs_why(self):
+        del self.k['mechs']['state:106']['why']
+        self.bad('mechs/state:106')
+
+
+class HpLossRules(unittest.TestCase):
+    """T889 返工：直接扣血没登记就报"""
+
+    def setUp(self):
+        self.reg = json.loads(chk.HP_LOSS_REG.read_text(encoding='utf-8'))
+        self.mechs = json.loads((chk.DATA_DIR / 'damage_kinds.json').read_text(encoding='utf-8'))['mechs']
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / 'core').mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_on(self, code, sites):
+        (self.root / 'core' / 'x.gd').write_text(code, encoding='utf-8')
+        found = chk.hp_loss_sites(self.root)
+        return chk.hp_loss_rules({'sites': sites}, found, chk.hp_loss_bodies(self.root, found), self.mechs)
+
+    def test_current_ok(self):
+        sites = chk.hp_loss_sites(chk.MODES_DIR)
+        self.assertEqual(chk.hp_loss_rules(self.reg, sites, chk.hp_loss_bodies(chk.MODES_DIR, sites), self.mechs), [])
+
+    def test_every_write_form_is_seen(self):
+        for line in ('t.hp -= v', 't.hp = maxf(0.0, t.hp - v)', 'logic.gain_hp(t, -v)', 'rc.gain(t, "hp", -v)', 'logic.actors[i].hp -= v',
+                     'execute_hp_damage(u, t, v, false)', 'logic.horseman_strike(u, t, sk, v, false)', '_lose_hp(logic, t, v, logs)',
+                     'res.set_resource(t, "hp", 0.0)', 'logic.sequence_gain(t, "HP", -v)', 'b.set("hp", v)'):
+            bad = self.run_on('static func new_hit(logic, u, t, v):\n\t%s  # 注释\n' % line, {})
+            self.assertTrue(any('没登记' in b for b in bad), line)
+
+    def test_heal_and_comment_ignored(self):
+        self.assertEqual(self.run_on('func a(t):\n\t# t.hp -= 1\n\tt.hp = minf(t.mhp, t.hp + 5)\n\tt.hp = t.mhp\n\tif t.hp == 1.0:\n\t\tpass\n', {}), [])
+
+    def test_second_write_in_registered_func(self):
+        row = {'core/x.gd::a': {'kind': '公共出口', 'n': 1, 'why': '测试'}}
+        self.assertEqual(self.run_on('func a(t, v):\n\tt.hp -= v\n', row), [])
+        self.assertTrue(self.run_on('func a(t, v):\n\tt.hp -= v\n\tt.hp -= v\n', row))
+
+    def test_stat_needs_resist(self):
+        row = {'core/x.gd::a': {'kind': '按面板', 'n': 1, 'why': '测试', 'mechs': ['state:894']}}
+        self.assertTrue(any('没过抗性' in b for b in self.run_on('func a(t, v):\n\tt.hp -= v\n', row)))
+        self.assertEqual(self.run_on('func a(t, v):\n\tt.hp -= v * XTianqiResist.mech_rate(null, t, t, "state:894")\n', row), [])
+        row['core/x.gd::a']['mechs'] = ['没有这个']
+        self.assertTrue(any('不在 damage_kinds' in b for b in self.run_on('func a(t, v):\n\tt.hp -= v * mech_rate(t)\n', row)))
 
 
 class SkillLevelRules(unittest.TestCase):
@@ -2704,6 +2868,55 @@ class StatFoldAndForceCut(unittest.TestCase):
         self.assertEqual(chk.coef_integer_rules(t({'ce': 1683, 'pct': 28})), [])
         for fc in ({'ce': 1683, 'pct': 0.28}, {'ce': 1683, 'pct': 0}, {'ce': 1683}, {'ce': 0, 'pct': 28}, 28):
             self.assertTrue(chk.coef_integer_rules(t(fc)), fc)
+
+
+class T881Rows(unittest.TestCase):
+    """T881：mastery_cap 必带 level_pct、放完降生命 self_hp_to、状态受伤加成 taken_pct 的格式。"""
+    def setUp(self):
+        self.t = copy.deepcopy(chk._read_table('skill_rework.json'))
+
+    def bad(self, word):
+        return [x for x in chk.skill_rework_rules(self.t) if word in x]
+
+    def test_ok(self):
+        self.assertEqual(self.bad('T881'), [])
+
+    def test_mastery_cap_needs_level(self):
+        del self.t['attack_line']['actors']['152']['level_pct']
+        self.assertTrue(self.bad('就要写 level_pct'))
+
+    def test_self_hp_to(self):
+        for v in (0, 0.5, '1', True):
+            self.t['skills']['10458']['self_hp_to'] = v
+            self.assertTrue(self.bad('self_hp_to'), v)
+
+    def test_taken_pct(self):
+        for v in (0, 0.5, 301, True):
+            self.t['states']['2720']['taken_pct'] = v
+            self.assertTrue(self.bad('taken_pct'), v)
+
+    def test_taken_pct_not_twice(self):
+        self.t['tune']['T899']['states']['2720'] = {'traits': [{'code': 23, 'dataId': 6, 'value': 1.5}]}
+        self.t = chk.apply_skill_tune(self.t)
+        self.assertTrue(self.bad('写了两份'))
+
+
+class T913BlindfoldRules(unittest.TestCase):
+    """T913：代码补的本命法宝（五条悟眼罩）要有法宝标记和每级属性。"""
+    def test_ok(self):
+        self.assertEqual(chk.jinran_fabao_gaps(chk.jinran_code_armor(8001)['meta']), [])
+
+    def test_gaps(self):
+        meta = chk.jinran_code_armor(8001)['meta']
+        self.assertEqual(chk.jinran_fabao_gaps({k: v for k, v in meta.items() if k != 'Magic Weapon'}), ['Magic Weapon'])
+        self.assertEqual(chk.jinran_fabao_gaps({k: v for k, v in meta.items() if 'per Level' not in k}), ['每级属性'])
+
+    def test_note_unreadable(self):
+        keep = chk.JINRAN_CODE_ARMORS[8001]
+        self.addCleanup(chk.JINRAN_CODE_ARMORS.__setitem__, 8001, keep)
+        for bad in ((keep[0], 'NO_SUCH_NOTE', 180), (keep[0].with_name('没有这个文件.gd'), keep[1], 180)):
+            chk.JINRAN_CODE_ARMORS[8001] = bad
+            self.assertIsNone(chk.jinran_code_armor(8001))
 
 
 if __name__ == '__main__':

@@ -285,7 +285,8 @@ static func _bomb(logic, f: Dictionary, e) -> void:
 		if pct > 0:
 			v = floorf(float(a.mhp) * float(pct) / 100.0 * clash_mult(logic))
 		else:
-			v = floorf(atk * coef * atk / (atk + maxf(0.0, float(a.def))) * clash_mult(logic) * scale)
+			var rate := XTianqiResist.strike_rate(logic, e, a, false)  # T889：启封新公式只看抗性；0＝旧公式
+			v = floorf(atk * coef * (rate if rate > 0.0 else atk / (atk + maxf(0.0, float(a.def)))) * clash_mult(logic) * scale)
 		if v <= 0.0:
 			continue
 		var before: float = a.hp

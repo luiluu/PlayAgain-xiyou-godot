@@ -235,6 +235,7 @@ func _test_contract() -> void:
 	_check("contract_shield_all_absorbed_no_roll", _st(lg2, 4, "eligible") == 0 and not e2.state_ids.has(XTianqiElementEffects.ST_SHATTER))
 	e2.shield = 0.0
 	# 灼烧跳伤：回合末按 tick 扣血、不再掷
+	e.hp = e.mhp  # 前面几下在新防御公式（T889）下打得更疼，先补满，免得剩余血量截住跳伤
 	var hp0 := e.hp
 	var logs := []
 	XTianqiElementEffects.tick_dot(lg, e, logs)
@@ -806,7 +807,7 @@ func _test_b2_enemy_to_actor_and_nature() -> void:
 	var lg := _normal_logic(s)
 	var e: XEnemy = lg.enemies[0]
 	a.recover_all()
-	var r_cap := _hit(lg, e, _stub(98610, 2, "750"), a)  # 过防后扣血 ~290：活着且 11% > 5% mhp 封顶
+	var r_cap := _hit(lg, e, _stub(98610, 2, "4500"), a)  # 新防御公式（T889）下扣血约 300：活着且 11% > 5% mhp 封顶
 	var burn_un: Dictionary = lg.get_meta(XTianqiElementEffects.META).units.get(a, {})
 	var burn_tick := float(burn_un.get("dot", {}).get("burn", {}).get("tick", -1.0))
 	var burn_cap := floorf(a.mhp * 0.05)
@@ -863,12 +864,12 @@ func _test_b2_enemy_to_actor_and_nature() -> void:
 	_hit(lnat, enat, _stub(98636, 3, "200"), a)
 	var fire_imm := not a.state_ids.has(XTianqiElementEffects.ST_BURN) and not a.state_ids.has(XTianqiElementEffects.ST_SLOW) and _st(lnat, 2, "immune") == 1 and _st(lnat, 3, "immune") == 1
 	_actor_natures({a.actor_id: [6]})
-	var r_nat := _hit(lnat, enat, _stub(98637, 2, "80"), a)
+	var r_nat := _hit(lnat, enat, _stub(98637, 2, "480"), a)
 	var nat_tick := float(lnat.get_meta(XTianqiElementEffects.META).units.get(a, {}).get("dot", {}).get("burn", {}).get("tick", 0.0))
 	a.recover_all()
 	var lnat2 := _normal_logic(s)
 	_actor_natures({a.actor_id: []})
-	var r_plain := _hit(lnat2, lnat2.enemies[0], _stub(98638, 2, "80"), a)
+	var r_plain := _hit(lnat2, lnat2.enemies[0], _stub(98638, 2, "480"), a)
 	var plain_tick := float(lnat2.get_meta(XTianqiElementEffects.META).units.get(a, {}).get("dot", {}).get("burn", {}).get("tick", 0.0))
 	var nat_boost_ok := nat_tick > plain_tick and is_equal_approx(nat_tick, minf(floorf(floorf(float(r_nat.hp_loss) * 0.11) * 1.5), floorf(a.mhp * 0.05)))
 	# 地体质：免麻痹也免首领感电；圣体质：免遮蔽锋芒；不读种族

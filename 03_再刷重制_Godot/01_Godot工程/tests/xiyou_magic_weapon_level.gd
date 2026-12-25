@@ -121,7 +121,7 @@ func _catalog(o: Dictionary) -> void:
 	var godot_count := 0
 	for table in ["Weapons", "Armors"]:
 		for rec in XDB.table(table):
-			if rec is Dictionary and rec.get("meta", {}).has("Magic Weapon"):
+			if rec is Dictionary and rec.get("meta", {}).has("Magic Weapon") and not bool(rec.get("_gojo", false)):  # 原版目录不含代码补的眼罩（T913）
 				godot_count += 1
 	check("catalog_count", seen == godot_count and seen > 100, [seen, godot_count])
 	check("catalog_covers_traits_learn", o.rows.any(func(r): return r.traitObjectTraits != null) and o.rows.any(func(r): return not r.learn.is_empty()), null)

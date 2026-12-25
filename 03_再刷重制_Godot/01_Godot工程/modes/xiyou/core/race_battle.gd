@@ -356,7 +356,7 @@ static func current(logic):
 
 ## 直接伤害（executeHpDamage 记有效伤害、蛮骨上限用）：钩子认得的技能，伤害类型 1／5，不是 percent／settled
 static func _direct(logic, r, item: Dictionary) -> bool:
-	return eligible(logic, r, item) and not str(_damage_spec(item).get("kind", "")) in ["percent", "settled"] \
+	return eligible(logic, r, item) and not XTianqiResist.kind_of(item, str(_damage_spec(item).get("kind", ""))) in ["percent", "settled"] \
 		and int(item.get("damage", {}).get("type", 0)) in [1, 5]
 
 
@@ -807,7 +807,7 @@ static func power_commit(a, item: Dictionary, value: float, p: Dictionary) -> vo
 		p.godUsed = true
 	if power_blood(a, item, p):
 		p.bloodUsed = true
-	if int(d.race) == 4 and int(item.get("id", 0)) != a.attack_skill_id():
+	if int(d.race) == 4 and not a.is_attack(item):
 		if p.previous != null and int(p.previous.group) == key:
 			p.echoUsed = true
 		p.last = {"group": key, "turn": int(p.turn)}
