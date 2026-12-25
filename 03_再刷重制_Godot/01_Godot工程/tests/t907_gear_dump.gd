@@ -48,8 +48,24 @@ func _run() -> void:
 			all["%s:%d" % ["W" if kind == "weapon" else "A", i]] = {"name": it.name, "etype": int(it.get("etypeId", 0)), "lv": int(it.get("meta", {}).get("req_level", 0)),
 				"grade": XQuality.grade(it), "params": XTianqiGear.effective_params(it), "bucket": XTianqiLedger.bucket_of(it),
 				"note": str(v.get("note", "")), "traits": v.get("traits", []), "yep": ys, "rows": r, "stats": st, "miss": miss, "suits": XTianqiGearCard.suit_ids(it), "all_suits": raw.equipment.get("suits", []).map(func(x): return int(x)) if raw.get("equipment") is Dictionary else [],
-				"card": {} if card.is_empty() else {"cells": card.cells, "nums": card.nums.map(func(q): return [q.num, q.name]), "affix": card.affix.map(func(q): return [q.num, q.name]), "suits": card.suits.map(func(q): return [q.head, q.text]), "rows": card.rows.map(func(q): return [q.head, q.text]), "desc": card.desc, "detail": card.detail}}
+				"fixed": [] if card.is_empty() else XTianqiGearCard.fixed_fx(it).texts, "mount": XTianqiGear.plain_mount(it), "state_names": _names(str(v.get("note", "")), v.get("traits", [])), "state_loose": XTianqiGearCard.loose_states(str(v.get("note", "")), v.get("traits", [])), "custom": not card.is_empty() and not XTianqiGearCard.growth_rows(it).is_empty(),
+				"card": {} if card.is_empty() else {"cells": card.cells, "nums": card.nums.map(func(q): return [q.num, q.name]), "affix": card.affix.map(func(q): return [q.num, q.name]), "suits": card.suits.map(func(q): return [q.head, q.text]), "rows": card.rows.map(func(q): return [q.head, q.text]), "desc": card.desc, "sub": card.sub, "detail": card.detail}}
 	FileAccess.open(out, FileAccess.WRITE).store_string(JSON.stringify(all))
 	print("DUMP ", all.size())
 	kit.teardown()
 	get_tree().quit()
+
+
+## 这件挂的状态眼下叫什么（启封给一部分状态改了名）
+func _names(note: String, traits: Array) -> Dictionary:
+	var out := {}
+	var ids := traits.filter(func(t): return int(t.code) == 32).map(func(t): return int(t.dataId))
+	for m in RegEx.create_from_string("PushState(\\d+)|PushsubState(\\d+)").search_all(note):
+		ids.append(int(m.get_string(1) + m.get_string(2)))
+	for i in ids:
+		var st := XDB.rec("States", i)
+		out[str(i)] = str(st.get("name", ""))
+		for e in st.get("effects", []):
+			if e.has("id"):
+				out[str(int(e.id))] = str(XDB.rec("States", int(e.id)).get("name", ""))
+	return out

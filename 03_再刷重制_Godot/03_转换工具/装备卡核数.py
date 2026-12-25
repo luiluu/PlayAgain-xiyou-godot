@@ -2,7 +2,8 @@
 """T907：启封装备卡卡面数字逐件核对（只读）。
 
 先导出：godot --headless --audio-driver Dummy --path 01_Godot工程 res://tests/t907_gear_dump.tscn -- --out=<json>
-再核对：python3 03_转换工具/装备卡核数.py <json> [--list]
+再核对：python3 03_转换工具/装备卡核数.py <json> [--list] [--out=<反查三类清单的目录>]
+每次都带着跑 装备卡反查.py：说明的每一句、每个标签和特性逐条对卡面，代码里有而卡上没写的必须是 0。
 覆盖：命中等十项、爆伤、所有伤害、三档技能、元素、承伤、破防、招式、套装件数、换普攻。这里从装备实际读的备注、特性和总账封顶表另算一遍，不用卡面模块的结果；对不上就列出来，退出码 1。
 普攻倍率和技能面板导出表（04_验证/T893_技能类别/全技能面板导出.tsv）比。
 """
@@ -12,6 +13,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import 装备卡反查 as reverse  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "01_Godot工程/modes/xiyou/tianqi_data"
 ELEMENTS = {}
@@ -19,7 +23,11 @@ SKILLS = {}
 CAPS = json.loads((DATA / "damage_ledger.json").read_text(encoding="utf8"))["split_caps"]
 PARAM = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 XP = {0: "命中", 1: "闪避", 2: "暴击率", 3: "避暴", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "回气"}
+NAMELESS = {6289: "往生秘传枪法"}   # 护摩之杖把普攻换成的那一招，数据里没写名字
 DB = ROOT / "01_Godot工程/modes/xiyou/generated/db"
+
+
+RACES = {1: "野兽", 2: "亡灵", 3: "人形", 4: "龙族", 5: "元素", 6: "恶魔", 7: "巨人", 8: "灵魂", 9: "植物", 10: "妖精"}
 
 
 def fmt(v):
@@ -113,6 +121,18 @@ def expect(v):
             out[(sign(n), nm)] = "元素增幅"
         if heal:
             out[(sign(heal), "治疗")] = "元素增幅（治疗）"
+    # 元素承伤（特性 11）：一件最多减到总账的元素抗性额度，免疫也按它折
+    res = {}
+    for t in v["traits"]:
+        if int(t["code"]) == 11:
+            res[int(t["dataId"])] = res.get(int(t["dataId"]), 1.0) * t["value"]
+    res = {e: 1 - min(CAPS.get("immunity_fold", {}).get("resist_pct", 30) / 100 if n <= 0 else 1 - n, CAPS["lines"]["equip"]["element_resist_pct"] / 100) for e, n in res.items() if abs(n - 1) > 1e-9}
+    for e, n in res.items():
+        if e != 10:   # 治疗不是承伤
+            out[(sign(n - 1), "承伤#" + ELEMENTS[e])] = "元素承伤"
+    # 对某一族的增伤
+    for r, n in tags(note, r"<EnemyRaceBo(\d+)\s*:\s*([+-]?[\d.]+)%?\s*>"):
+        out[("+" + fmt(float(n)) + "%", "伤害#" + RACES[int(r)])] = "种族增伤"
     # 承伤：每段各扣多少
     flat = collections.Counter()
     for e, n in tags(note, r"<passiveHarmRe(\d+):\s*([\d.]+)>"):
@@ -140,7 +160,9 @@ def expect(v):
         sp[int(i)] = float(re.search(r"[-+]?\d*\.?\d+", n).group()) / 100
     by = collections.defaultdict(list)
     for i, n in sorted(sp.items()):
-        nm = SKILLS.get(i, "").replace("·再释放", "").replace("再释放", "")
+        nm = (NAMELESS.get(i) or SKILLS.get(i, "")).replace("·再释放", "").replace("再释放", "").strip()
+        if not nm:
+            continue   # 没名字的招全库没有出口（7216、7217），不写空书名号
         n = cap(b, "skill_pct", n)
         if n and nm not in by[fmt(n * 100)]:
             by[fmt(n * 100)].append(nm)
@@ -193,6 +215,10 @@ def main():
         for want, why in expect(v).items():
             n += 1
             kinds[why] += 1
+            if "#" in want[1]:   # 同值的几系、几族合成一行：名目里点到就算
+                tail, one = want[1].split("#")
+                if any(a == want[0] and b.endswith(tail) and (one in b or "所有元素" in b) for a, b in rows):
+                    continue
             if want not in rows:
                 near = [a for a, b in v["card"]["nums"] if b == want[1]]
                 bad.append("%s %s：%s 应为 %s，卡面 %s（%s）" % (k, v["name"], want[1], want[0], near, why))
@@ -216,6 +242,11 @@ def main():
             print("  %s\t%s\t%s\t%s" % (k, nm, {"none": "数据里没有", "dead": "启封停用"}[m[0]], m[1]))
     for b in bad:
         print("✗", b)
+    dirs = [a[6:] for a in sys.argv[2:] if a.startswith("--out=")]
+    miss = reverse.report(d, dirs[0] if dirs else None)
+    for b in miss:
+        print("✗ 漏写", b)
+    bad += miss
     print("GEAR CARD CHECK", "FAILED %d" % len(bad) if bad else "PASSED")
     return 1 if bad else 0
 
