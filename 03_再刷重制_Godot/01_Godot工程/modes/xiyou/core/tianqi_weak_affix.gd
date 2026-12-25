@@ -185,6 +185,7 @@ static func start(logic) -> void:
 	XTianqiWeakB3B.install()  # 卡 3B 六人（T911）的处理对象
 	XTianqiWeakC2B.install()  # 卡 2B 八人（T883）的处理对象
 	XTianqiWeakB2A.install()  # 卡 2A 七人（T882）的处理对象
+	XTianqiWeakB3A.install()  # 卡 3A 六人（T905）的处理对象
 	if _active(logic):
 		_store(logic)
 	XTianqiWeakB1C.battle_start(logic)  # 至尊宝开战定持印人；要写库存，排在 _store 之后
@@ -248,7 +249,7 @@ static func root_begin(logic, u, skill) -> void:
 	for a in st.units.keys():
 		unit(logic, a)  # 根与根之间换过装、离过场、倒下过的：在这里对签名，变了从零起
 	st.roots = int(st.roots) + 1
-	st.frames.append({"id": int(st.roots), "user": u, "skill": _skill_key(skill), "forced": false,
+	st.frames.append({"id": int(st.roots), "user": u, "skill": _skill_key(skill), "cmd": _skill_key(skill), "forced": false,  # cmd：选的那一招，变招后也不变（T905）
 		"scope": int(skill.get("scope", 0)) if skill is Dictionary else 0,  # 这一根是单体还是全体（T855 龙马：只认单体招打中）
 		"kinds": [ROOT], "used": {}, "hits": [], "guide": {}, "finish": []})
 
@@ -559,13 +560,16 @@ static func _guide_targets(logic, u, skill, list: Array, layers_changed := false
 	if orig == null or orig.is_actor() == u.is_actor():
 		return list
 	var side: Array = logic.actors if orig.is_actor() else logic.enemies
+	XTianqiWeakB3A.before_guide(logic, u)  # 卡 3A（T905）：杰诺、替身、荒天弟此刻在不在引导
 	var best = null
 	for g in guiders_of(logic, u):
 		if g == null or g.is_actor() != orig.is_actor() or not legal(logic, g):
 			continue
 		if best == null or side.find(g) < side.find(best):
 			best = g  # 同时有多个引导者：取出战栏靠前的
-	if best == null or is_same(best, orig):
+	if best == null:
+		return [XTianqiWeakB3A.divert(logic, u, skill, orig)]  # 卡 3A（T905）：没人引导——别选曼德斯、马宝国接第一记
+	if is_same(best, orig):
 		return list
 	f.guide = {"guider": best, "orig": orig, "active": true, "reverted": false}
 	return [best]
@@ -1049,7 +1053,7 @@ static func _transfer(logic, from, to, id: int, opts: Dictionary, keep: bool) ->
 		for x in snapshot_states(from):
 			if x.id == id:
 				e = x
-		if not keep and (XAlienBattle.blocks_removal(from, id, false) or XLiuying.mark_locked(from, id)):
+		if not keep and (XAlienBattle.blocks_removal(from, id, false) or XLiuying.mark_locked(from, id) or XTianqiWeakB3A.keeps(from, id)):
 			return _no("locked")  # 原件去不掉就不搬，免得变两份
 	elif int(e.id) != id:
 		return _no("missing")

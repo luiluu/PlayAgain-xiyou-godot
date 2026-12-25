@@ -5602,6 +5602,7 @@ WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破�
 WEAK_NAMES |= {5: '痣之威', 25: '萨满图腾', 33: '五芒星封印', 65: '制衡分气', 69: '木兰兵法', 74: '醉步', 105: '魂环·联动'}  # T885
 WEAK_NAMES |= {48: '燃血', 68: '猎杀名单', 76: '感染骨毒'}  # T906
 WEAK_NAMES |= {9: '无异凡人', 27: '逆鳞', 35: '神盾易主', 39: '流沙河神', 54: '免疫纯体', 89: '返场'}  # T911
+WEAK_NAMES |= {15: '一夫当关', 26: '匿影术', 60: '接化发', 64: '领袖精神', 72: '替身仪式', 83: '至尊骨'}  # T905
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
@@ -5739,6 +5740,13 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
                     check('%s.b3b.%s' % (w, f), _is_int(fd[f]) and fd[f] <= 100, '不超过 100：%r' % fd[f])
             if ok and ('skills' in fd or 'forms' in fd):
                 check(w + '.b3b.forms', isinstance(fd.get('skills'), list) and isinstance(fd.get('forms'), list) and len(fd['skills']) == len(fd['forms']), 'skills 和 forms 要一一对应')
+        if 'b3a' in e:  # 卡 3A（T905）：XTianqiWeakB3A._n 读，全是正整数；技能号、状态号要在库里或新号表里
+            ad = e['b3a']
+            ok = isinstance(ad, dict) and ad and all(_is_int(x) and x > 0 for x in ad.values())
+            check(w + '.b3a', ok, '要是 {名字: 正整数}：%r' % (ad,))
+            for f, ids in [(f, skills) for f in ('roar', 'stab', 'cast', 'rage', 'rite', 'undying', 'ripple', 'sword')] + [(f, states) for f in ('stun', 'turned', 'dread', 'shield')] if ok else ():
+                if f in ad:
+                    _need_ref(bad, '%s.b3a.%s' % (w, f), ids, ad[f])
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
