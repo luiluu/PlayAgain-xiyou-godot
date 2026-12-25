@@ -128,6 +128,36 @@
       "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_trumpet.gd",
       "find": "else XPowerBooks.base_class(a)",
       "replace": "else XPowerBooks.actor_class(a)"
+    },
+    {
+      "name": "T919复核·提醒句退回镶嵌",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "仅可择一装入",
+      "replace": "仅可择一镶嵌"
+    },
+    {
+      "name": "T919复核·材料卡又写不能使用",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "not (occ == 3 and XTianqi.active(s))",
+      "replace": "true"
+    },
+    {
+      "name": "T919复核·西游档的用法也没了",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "occ == 3 and XTianqi.active(s)",
+      "replace": "occ == 3"
+    },
+    {
+      "name": "T919复核·单份配方又写定数量",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_crafting_page.gd",
+      "find": "if XTianqi.active(s) and not r.is_empty()",
+      "replace": "if false and not r.is_empty()"
+    },
+    {
+      "name": "T919复核·西游档底栏也改了",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_crafting_page.gd",
+      "find": "if XTianqi.active(s) and not r.is_empty()",
+      "replace": "if not r.is_empty()"
     }
   ]
 }

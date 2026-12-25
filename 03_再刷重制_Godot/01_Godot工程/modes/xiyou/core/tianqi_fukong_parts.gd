@@ -48,7 +48,7 @@ const ITEMS := {
 }
 const TEXT_GOT := "获得%s。"
 const TEXT_MISS := "实验炉余烬中隐有回响（进度 %d/%d）。"
-const TEXT_ONE_ONLY := "「天赫龙核」仅可择一镶嵌，另一块将无法使用。"
+const TEXT_ONE_ONLY := "「天赫龙核」仅可择一装入，另一块将无法使用。"
 
 static var _items := {}
 static var _recipes: Array = []

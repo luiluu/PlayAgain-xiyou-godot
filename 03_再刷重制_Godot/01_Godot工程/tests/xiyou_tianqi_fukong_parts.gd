@@ -327,8 +327,11 @@ func _test_recipe() -> void:
 	var dark := s.item_count(P.PRISM_DARK)
 	XCrafting.craft(s, star)
 	check("made", s.item_count(P.STAR_FIRE) == 1 and star.materials.all(func(m): return s.item_count(int(m.id)) == 0) and s.item_count(P.PRISM_DARK) == dark and s.gold == gold)
-	check("hint_second", P.craft_hint(s, vein) == "「天赫龙核」仅可择一镶嵌，另一块将无法使用。" and P.craft_hint(s, star) == "" and P.craft_hint(s, XCrafting.recipe(1)) == "")
+	check("hint_second", P.craft_hint(s, vein) == "「天赫龙核」仅可择一装入，另一块将无法使用。" and P.craft_hint(s, star) == "" and P.craft_hint(s, XCrafting.recipe(1)) == "")
 	check("part_saved", _reload(s).item_count(P.STAR_FIRE) == 1)
+	# T919 复核：启封的材料卡不写用法；只能做一份的配方底栏写「制作」，能定数量的、锻造的不变
+	check("card_no_usage", P.ITEMS.keys().all(func(id): return not _card_text(XDB.rec("Items", id)).contains("用法")) and _card_text(XDB.rec("Items", 1)).contains("用法"))
+	check("verb_single", XSkinCraftingPage.list_verb(s, star) == "制作" and XSkinCraftingPage.list_verb(s, XCrafting.recipe(1)) == "定数量" and XSkinCraftingPage.list_verb(s, {}) == "定数量")
 
 
 # ---- 真事件 ----
@@ -395,6 +398,14 @@ func _test_xiyou() -> void:
 
 
 # ---- 号卷档位 ----
+	var mat = XDB.table("Items").filter(func(r): return r is Dictionary and str(r.get("name", "")) != "" and int(r.get("occasion", 0)) == 3 and int(r.get("itypeId", 1)) == 1)[0]
+	check("xiyou_card_usage", _card_text(mat).contains("用法　不能使用"))
+	check("xiyou_verb", XSkinCraftingPage.list_verb(XState.current, {"id": 1, "craftMultiple": false}) == "定数量")
+
+
+func _card_text(rec: Dictionary) -> String:
+	return JSON.stringify(XSkinItemPage.card_data(rec).sections)
+
 
 func _test_trumpet() -> void:
 	var s := _state()
