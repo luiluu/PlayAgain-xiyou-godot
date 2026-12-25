@@ -11,6 +11,15 @@ const WS := [[1077, 1, 17, 45], [1146, 1, 7, 20], [1154, 1, 13, 35], [1155, 1, 1
 	[1504, 3, 5, 15], [1507, 1, 5, 15], [1521, 1, 13, 35], [1523, 9, 13, 35], [1833, 1, 29, 75]]
 
 
+func _median(a: Array) -> float:
+	if a.is_empty():
+		return 0.0
+	var m := a.size() / 2
+	if a.size() % 2 == 1:
+		return float(a[m])
+	return (float(a[m - 1]) + float(a[m])) * 0.5
+
+
 func level_of(it: Dictionary) -> int:
 	var lv := str(it.get("meta", {}).get("req_level", ""))
 	if lv.is_valid_int():
@@ -106,16 +115,17 @@ func _run() -> void:
 				peer_parts[str(int(r[1]))] = parts
 			var v := list.values()
 			v.sort()
-			var mid := float(v[v.size() / 2]) if not v.is_empty() else 0.0
+			var mid := _median(v)
 			ratios.append(snappedf(with / maxf(mid, 1.0), 0.001))
+			var peer_ref := float(v[v.size() / 2]) if not v.is_empty() else 0.0
 			for k in list:
-				if is_equal_approx(list[k], mid):
+				if is_equal_approx(list[k], peer_ref):
 					print("PARTS=", JSON.stringify({"w": w[0], "seed": sd, "mine": mine, "peer": k, "theirs": peer_parts[k]}))
 					break
 			print("W936=", JSON.stringify({"w": w[0], "seed": sd, "name": me.name, "elem": w[1], "with": roundi(with), "off": roundi(bare), "gain": snappedf(with / maxf(bare, 1.0), 0.001),
 				"peers": v.size(), "median": roundi(mid), "ratio": snappedf(with / maxf(mid, 1.0), 0.01), "off_ratio": snappedf(bare / maxf(mid, 1.0), 0.01), "max": roundi(float(v[-1])) if not v.is_empty() else 0}))
 		ratios.sort()
-		print("RATIO=", w[0], " ", ratios, " 中位 ", ratios[ratios.size() / 2])
+		print("RATIO=", w[0], " ", ratios, " 中位 ", snappedf(_median(ratios), 0.001))
 	kit.teardown()
 	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)
