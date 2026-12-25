@@ -85,6 +85,8 @@ const GATES := {10270: [1, 0], 10271: [10, 0], 10272: [20, 0], 10273: [35, 1], 1
 const COEFFICIENTS := {PIN: 66.66, CUT: 111.88, GATHER: 246.21, NEEDLE: 33.33, MOUNTAIN: 888.88}
 ## robeDamageCoefficients：山河作骨 bank、赊月偿星 debt 转附加伤害的倍率（Y.storedDamage）
 const STORED := {"bank": 188.88, "debt": 188.88}
+## 山河作骨蓄势上限：最大生命的几倍
+const BANK_CAP := 3.0
 
 
 static func own(a) -> bool:
@@ -886,7 +888,10 @@ static func _robe_hit(logic, u, d: Dictionary) -> Array:
 		logs.append_array(derived(logic, u, target, NEEDLE, {"raw": n * STORED.debt, "kind": "debt", "mastery": int(frame.get("debt_mastery", 0))}))
 		frame.debt = 0.0
 	if int(d.key) == 0 and float(frame.bank) > 0.0:
-		logs.append_array(derived(logic, u, target, MOUNTAIN, {"raw": float(frame.bank) * STORED.bank, "kind": "bank"}))
+		if _tq() and XTianqiBase.TUNE_T935:  # T935：攒了上限的几成，就按山河击一段伤害的几成放，攒满也只等于本体一段
+			logs.append_array(derived(logic, u, target, MOUNTAIN, {"rate": clampf(float(frame.bank) / maxf(1.0, u.mhp * BANK_CAP), 0.0, 1.0)}))
+		else:
+			logs.append_array(derived(logic, u, target, MOUNTAIN, {"raw": float(frame.bank) * STORED.bank, "kind": "bank"}))
 		frame.bank = 0.0
 	return logs
 
@@ -1249,7 +1254,7 @@ static func hp_damage(logic, _u, t, value: float) -> float:
 				var take := each + (remainder if i == 0 else 0.0)
 				var before: float = g.hp
 				logic.gain_hp(g, -take)
-				data(g).bank = minf(g.mhp * 3.0, float(data(g).bank) + minf(before, take))
+				data(g).bank = minf(g.mhp * BANK_CAP, float(data(g).bank) + minf(before, take))
 	var d := data(t)
 	if int(d.get("key", -1)) == 2:
 		var delay := minf(floorf(value * 0.5), maxf(0.0, t.mhp * 2.0 - debt_total(d)))

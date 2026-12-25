@@ -74,6 +74,9 @@ static var TUNE_T863 := true
 static var TUNE_T874 := true
 ## T899：动作脚本、公共事件里漏删的旧增益按设计稿删掉或改数的覆盖层（skill_rework.json 的 tune.T899，叠在最后；公共事件那半在 XTianqiOldSkills.DROP）。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T899 := true
+## T935：代码和设计稿对不上的招照设计稿改：解、捌、释魂刀无视物抗只减一次（XSukuna／XToji／XTianqiSkills.damage_ops），碎月穿霜扩散 50%（XYomiJingliu），
+## 山河击蓄势按启封缩放（XYunshang），其余在 skill_rework.json 的 tune.T935（叠在最后）。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T935 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
 ## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的
