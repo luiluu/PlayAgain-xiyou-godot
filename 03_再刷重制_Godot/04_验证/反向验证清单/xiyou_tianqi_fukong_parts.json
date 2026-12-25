@@ -1,0 +1,133 @@
+{
+  "tests": [
+    "xiyou_tianqi_fukong_parts"
+  ],
+  "items": [
+    {
+      "name": "总开关关掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "static var ENABLED := true",
+      "replace": "static var ENABLED := false"
+    },
+    {
+      "name": "零件不算进够 3 份",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "static var COUNT_PARTS := true",
+      "replace": "static var COUNT_PARTS := false"
+    },
+    {
+      "name": "仓库里的不算",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "static var COUNT_WAREHOUSE := true",
+      "replace": "static var COUNT_WAREHOUSE := false"
+    },
+    {
+      "name": "保底拿掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "if prog < POINT_CAP and roll >=",
+      "replace": "if roll >="
+    },
+    {
+      "name": "点数不跟档位走",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "var points := clampi(int(s.variable(XDungeon.VAR_TIER)), 1, 4)",
+      "replace": "var points := 1"
+    },
+    {
+      "name": "出了不清零",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "\td[\"prog\"] = 0\n",
+      "replace": "\td[\"prog\"] = prog\n"
+    },
+    {
+      "name": "趟数不推进",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "\td[\"runs\"] = runs + 1\n",
+      "replace": "\td[\"runs\"] = runs\n"
+    },
+    {
+      "name": "改用全局随机",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "var roll := XTianqiRandom.drop_hash(int(XTianqiDrop.store(s).get(\"seed\", 0)), \"fukong_source\", runs)",
+      "replace": "var roll := randf()"
+    },
+    {
+      "name": "不看在不在队",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": " \\\n\t\tand s.party.has(XTianqiFukong.ACTOR_FUKONG) and",
+      "replace": " \\\n\t\tand"
+    },
+    {
+      "name": "不看开没开放",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "on(s) and not XTianqiPlaceholders.hidden(XTianqiFukong.ACTOR_FUKONG, s)",
+      "replace": "on(s)"
+    },
+    {
+      "name": "不看选没选路",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": " and XTianqiFukong.route_of(s) == \"base\"",
+      "replace": ""
+    },
+    {
+      "name": "不看在不在副本",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": " or not XDungeon.inside(s)",
+      "replace": ""
+    },
+    {
+      "name": "不看地图",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": " or map_id != MAP",
+      "replace": ""
+    },
+    {
+      "name": "不看敌群",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "if troop != LAST_TROOP or",
+      "replace": "if"
+    },
+    {
+      "name": "两样总是一起给",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "for id in want:",
+      "replace": "for id in PART_OF:"
+    },
+    {
+      "name": "没有第二块提醒",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "return TEXT_ONE_ONLY if",
+      "replace": "return \"\" if"
+    },
+    {
+      "name": "零件能卖",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "\tr.price = 0\n",
+      "replace": "\tr.price = 100\n"
+    },
+    {
+      "name": "西游档也读得到",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_parts.gd",
+      "find": "return ENABLED and XTianqiFukong.ENABLED and XTianqi.active(s if s != null else XState.current)",
+      "replace": "return ENABLED"
+    },
+    {
+      "name": "输了也算",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/dungeon.gd",
+      "find": "\tif battle.won:\n\t\tfor t in XTianqiFukongParts",
+      "replace": "\tif true:\n\t\tfor t in XTianqiFukongParts"
+    },
+    {
+      "name": "配方不附上",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/crafting.gd",
+      "find": "\tout.append_array(fk)\n",
+      "replace": ""
+    },
+    {
+      "name": "号卷查不到档位又退回去",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_trumpet.gd",
+      "find": "else XPowerBooks.base_class(a)",
+      "replace": "else XPowerBooks.actor_class(a)"
+    }
+  ]
+}

@@ -166,6 +166,8 @@
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
     "XTianqiFukongRelic.armor_rec": "T918：只在 xdb.gd 的 rec 里调，先判 XTianqiFukongRelic.has_armor()，空壳恒 false，走不到",
+    "XTianqiFukongParts.extra_recipes": "T919：XCrafting.recipes 附加配方，空＝不附加；真脚本在西游档恒 []",
+    "XTianqiFukongParts.extra_recipe": "T919：XCrafting.recipe 最后一层查找，空＝没有这号配方；真脚本在西游档恒 {}",
     "XTianqiFukongRelic.icon_texture": "T918：只在 xui.gd 的 icon_texture 里调，先判 XTianqiFukongRelic.is_icon()，空壳恒 false，走不到",
     "XTianqiResist.type_name": "T889：liuying_help.gd tq_lines 先判 XTianqiResist.kinds_on()，空壳恒 false，走不到（T911 补登记）",
     "XTianqiResist.rates": "T889：damage.gd、smart_ai_profiles.gd 都先判 XTianqiResist.on()（或基准大于 0），空壳恒 false，走不到",

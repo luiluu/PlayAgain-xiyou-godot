@@ -219,6 +219,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiGear.xiandao_state_rec(id, t)  # 天启篇仙道模式 State 1223 破虚（T790）
 	if name == "Armors" and id >= t.size() and XTianqiFukongRelic.has_armor(id):
 		return XTianqiFukongRelic.armor_rec(id, t)  # 天启篇芙空／咩咩子专属法宝（T918，表外 8121～8124，仅启封档）
+	if id >= t.size() and XTianqiFukongParts.has_item(name, id):
+		return XTianqiFukongParts.item_rec(id, t)  # 天启篇芙空进阶用的料和零件（T919，表外 3421～3424，仅启封档）
 	if id >= t.size() and XTianqiOrbs.has_new(name, id):
 		return XTianqiOrbs.new_rec(id, t)  # 天启篇宝珠水、风两族（T518，表外号段 3301～3310）
 	if id >= t.size() and XTianqiJinran.has_new(name, id):

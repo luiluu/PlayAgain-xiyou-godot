@@ -46,7 +46,7 @@ const SECTIONS := {
 	"brand": {"v": 1, "owner": "XTianqiBrand"},  # 烙印首胜表 firsts（稿里叫 brand_firsts）：战斗键 → 打赢时的最高档位（T117）
 	"secrets": {"v": 1, "owner": "XTianqiSecrets"},  # 秘籍格已封列表与老存档免费自选（T446 / T013-1b，D274②）
 	"jinran": {"v": 1, "owner": "XTianqiJinran"},  # 法宝浸染（T597 J1）：bound 角色号→本命实例号、got 异源首胜键；T598 J2 进 WIRED，读档后 XTianqiJinran.after_load 补绑
-	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"
+	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"；prog／runs＝进阶稀有料攒的点、算过的趟数（T919，XTianqiFukongParts），缺当 0
 	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
 	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
 	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇序号、drop_seq 掉落序号（不走外部账本；启封没有保底）

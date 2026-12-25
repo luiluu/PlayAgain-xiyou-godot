@@ -191,7 +191,7 @@ static func tier_of(a: XActor) -> String:
 	if not on():
 		return ""
 	var t := XTianqiSkills.tier_of(a)
-	return t if t != "" else XPowerBooks.actor_class(a)
+	return t if t != "" else XPowerBooks.base_class(a)
 
 
 static func limit(a: XActor) -> int:
