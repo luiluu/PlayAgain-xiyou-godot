@@ -1,0 +1,127 @@
+{
+  "tests": [
+    "xiyou_tianqi_miemiezi_soul"
+  ],
+  "items": [
+    {
+      "name": "不认敌群221",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != \"\":",
+      "replace": "if map_id != MAP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != \"\":"
+    },
+    {
+      "name": "不认地图54",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != \"\":",
+      "replace": "if troop != TROOP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != \"\":"
+    },
+    {
+      "name": "不在副本也掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != \"\":",
+      "replace": "if troop != TROOP or map_id != MAP or not open(s) or XTianqiQiyin.current() != \"\":"
+    },
+    {
+      "name": "七印祭坛也掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != \"\":",
+      "replace": "if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s):"
+    },
+    {
+      "name": "不看咩咩子在队",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "return on(s) and s.party.has(XTianqiFukong.ACTOR_MIEMIEZI) and not XTianqiMiemiezi.is_king_saved(s) \\",
+      "replace": "return on(s) and not XTianqiMiemiezi.is_king_saved(s) \\"
+    },
+    {
+      "name": "已是棘王还掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "return on(s) and s.party.has(XTianqiFukong.ACTOR_MIEMIEZI) and not XTianqiMiemiezi.is_king_saved(s) \\",
+      "replace": "return on(s) and s.party.has(XTianqiFukong.ACTOR_MIEMIEZI) \\"
+    },
+    {
+      "name": "已有荒魂还掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\t\tand XTianqiFukongParts.owned(s, SOUL) == 0",
+      "replace": "\t\tand true"
+    },
+    {
+      "name": "没满400不保底",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "if prog < POINT_CAP and roll >= POINT_RATE * points:",
+      "replace": "if roll >= POINT_RATE * points:"
+    },
+    {
+      "name": "四档点数全当1",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "var points := clampi(int(s.variable(XDungeon.VAR_TIER)), 1, 4)",
+      "replace": "var points := 1"
+    },
+    {
+      "name": "掉落不接进battle_finished",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/dungeon.gd",
+      "find": "\t\tfor t in XTianqiMiemieziSoul.after_run(XState.current, troop, map_id):  # T921：咩咩子进阶用的荒魂（只启封档）\n\t\t\tXToast.show_text(t)",
+      "replace": "\t\tpass"
+    },
+    {
+      "name": "不扣荒魂",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\ts.gain_item(SOUL, -1)\n",
+      "replace": ""
+    },
+    {
+      "name": "不扣精魂",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\ts.gain_gold(-int(r.gold))\n",
+      "replace": ""
+    },
+    {
+      "name": "仓库荒魂不拦",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\tif item_id != SOUL or not on(s) or s.item_count(SOUL) > 0 or XTianqiFukongParts.owned(s, SOUL) == 0:",
+      "replace": "\tif true:"
+    },
+    {
+      "name": "非当前档也进阶",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\tif a == null or not owns(s, a.actor_id) or not is_same(s, XState.current):",
+      "replace": "\tif a == null or not owns(s, a.actor_id):"
+    },
+    {
+      "name": "49级也能进阶",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "\"level\": XTianqiMiemiezi.KING_LEVEL,",
+      "replace": "\"level\": 49,"
+    },
+    {
+      "name": "未开放也认棘王进阶",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi_soul.gd",
+      "find": "return ENABLED and s is XState and XTianqiFukongParts.on(s) and not XTianqiPlaceholders.hidden(XTianqiFukong.ACTOR_MIEMIEZI, s)",
+      "replace": "return ENABLED and s is XState and XTianqiFukongParts.on(s)"
+    },
+    {
+      "name": "确认框默认不停取消",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
+      "find": "confirm_index = 1 if _king_row() else 0   # T921：吞荒魂不可恢复，默认停在取消",
+      "replace": "confirm_index = 0"
+    },
+    {
+      "name": "确认框不设danger",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
+      "find": "\"index\": confirm_index, \"danger\": _king_row()",
+      "replace": "\"index\": confirm_index, \"danger\": false"
+    },
+    {
+      "name": "演出前不写自动存档",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
+      "find": "\t\tXAutoSave.checkpoint(p, \"awaken\", true)",
+      "replace": "\t\tpass"
+    },
+    {
+      "name": "演出不打开",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/actor_advanced.gd",
+      "find": "\tshow_layer = XTianqiAwakenShow.new()",
+      "replace": "\treturn\n\tshow_layer = XTianqiAwakenShow.new()"
+    }
+  ]
+}

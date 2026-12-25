@@ -320,6 +320,8 @@ func _paint_confirm(c: XMVCanvas) -> void:
 
 # ---- 操作 ----
 func ok() -> void:
+	if show_layer != null:
+		return
 	match mode:
 		"list":
 			var a := current_actor()
@@ -416,6 +418,9 @@ func _king_confirm() -> void:
 
 func _close_confirm() -> void:
 	confirm_win.visible = false
+	if skin != null and skin.dialog != null:   # 立刻置 _spent，防 queue_free 到帧末前的同帧连点再触发 chosen
+		skin.dialog.close()
+		skin.dialog = null
 	trial_tier = 0
 	yun_selection = null
 	mode = "list"
@@ -504,6 +509,8 @@ func _yun_confirm() -> void:
 
 
 func cancel() -> void:
+	if show_layer != null:
+		return
 	XSound.system(2)
 	match mode:
 		"list":
@@ -780,13 +787,18 @@ func _skin_sync() -> void:
 		var dlg := skin.ask({"title": title, "body": skin_confirm_body(), "buttons": ["确定", "取消"], "index": confirm_index, "danger": _king_row()})
 		if fresh:
 			dlg.chosen.connect(func(i):
+				if mode != "confirm" or show_layer != null:
+					return
 				confirm_index = i
 				ok())
 			dlg.index_changed.connect(func(i):
 				if i != confirm_index:
 					confirm_index = i
 					XSound.system(0))
-			dlg.cancelled.connect(cancel)
+			dlg.cancelled.connect(func():
+				if mode != "confirm" or show_layer != null:
+					return
+				cancel())
 	else:
 		skin.close_dialog()
 	var h := [["确定", "进阶"], ["取消", "离开"]]

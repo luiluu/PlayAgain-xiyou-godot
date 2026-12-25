@@ -40,7 +40,7 @@ static func progress(s: XState) -> int:
 
 ## 事件战斗打赢（XDungeon.battle_finished）：返回要弹的提示。掷中时东西已进背包，特效只是画面
 static func after_run(s, troop: int, map_id: int) -> Array:
-	if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s):
+	if troop != TROOP or map_id != MAP or not open(s) or not XDungeon.inside(s) or XTianqiQiyin.current() != "":
 		return []
 	var points := clampi(int(s.variable(XDungeon.VAR_TIER)), 1, 4)
 	var d: Dictionary = XTianqiSave.section(s, XTianqiMiemiezi.SAVE_SECTION)
@@ -59,7 +59,9 @@ static func after_run(s, troop: int, map_id: int) -> Array:
 	s.gain_item(SOUL, 1)
 	if wisp:
 		XDropFx.suppress_pop()
-		XTianqiSoulWisp.play(func(): XDropFx.emit_drop(s, rec, {"source": "gain_item"}))
+		XTianqiSoulWisp.play(func():
+			if is_same(s, XState.current):
+				XDropFx.emit_drop(s, rec, {"source": "gain_item"}))
 	return [XTianqiFukongParts.TEXT_GOT % ("「%s」" % str(rec.get("name", "")))]
 
 
@@ -99,9 +101,11 @@ static func stored_text(s: XState, item_id: int) -> String:
 
 ## 一次做完；条件不够或已是棘王什么都不动，返回 false
 static func advance(s: XState, a: XActor) -> bool:
-	if not is_same(s, XState.current) or not XAdvance.missing(s, a).is_empty():
+	if a == null or not owns(s, a.actor_id) or not is_same(s, XState.current):
 		return false
 	var r = row(s)
+	if r == null or not XAdvance.missing(s, a).is_empty():
+		return false
 	XTianqiFukong.set_miemiezi_king(a, true)
 	if not XTianqiMiemiezi.is_king_saved(s):
 		return false
