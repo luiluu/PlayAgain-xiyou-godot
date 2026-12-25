@@ -122,7 +122,7 @@ func _gear_face(tag: String, d: Dictionary, rows: Array) -> bool:
 	bag = _squash(bag)
 	for r in rows:
 		for ln in str(XHelpCard.plain(str(r[0]))).split("\n", false):
-			var t := ln.strip_edges()
+			var t := ln.replace("\\lock[1]", "").strip_edges()
 			if not (t.begins_with("成长：") or t.begins_with("本场成长")) or not (t.contains("心钢") or t.contains("盛名")):
 				continue
 			for part in t.split("；", false):
