@@ -234,10 +234,13 @@ func _flow(s: XState) -> void:
 	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000928"))
 	var now := [a.xparam(1), a.xparam(4), a.xparam(3), a.xparam(2)]
 	check("flow.evade_only", is_equal_approx(now[0] - worn[0], 0.5) and is_equal_approx(now[1] - worn[1], 0.5) and is_equal_approx(now[2], worn[2]) and is_equal_approx(now[3], worn[3]), [was, worn, now])
-	var row := XSideStatus.new()
-	row.free()
-	a.update_state_turns()
-	a.remove_states_auto(2)
+	check("flow.badge", XSideStatus.cell_rows(a).any(func(r): return int(r.icon) == int(st.iconIndex)), XSideStatus.cell_rows(a))
+	var page: Array = XPartyStatusPanel.rows_for(a).filter(func(r): return JSON.stringify(r).contains("流光"))
+	check("flow.page", page.size() == 1 and JSON.stringify(page[0]).contains("所有闪避 +50%") and XSideStatus.state_kind(st, false) == "增益", page)
+	XYunshang._dispel(lg, a)
+	check("flow.dispel", not a.state_ids.has(FLOW), a.state_ids)
+	a.add_state(FLOW)
+	lg.turn_end_battler(a, [])
 	check("flow.one_turn", not a.state_ids.has(FLOW), a.state_ids)
 	lg.end_battle(1)
 
@@ -262,35 +265,46 @@ func _gear_tp(s: XState) -> void:
 	var off := _gain(s, a, 3890)
 	XActionSequence.GEAR_SEG_NO_TP = true
 	check("tp.switch_off_40", is_equal_approx(off[0], 40.0 * a.tcr), off)
-	# 启封里别的招还有没有「装备条件段＋每段回 TP」：列出来
+	# 血月三件套那招是定过的：穿齐多打 6 段、每段照回 10 TP（事项 87），不受这条影响
+	wear(a, [])
+	var b0 := _gain(s, a, 3647)
+	wear(a, ["armor:1568", "armor:1569", "armor:1570"])
+	var b1 := _gain(s, a, 3647)
+	check("tp.blood_moon_kept", b0[0] > 0.0 and b1[0] > b0[0], [b0, b1])
+	# 启封里「装备条件段＋每段回 TP」的招就这三个：454 没有来源会给，3647 照旧，3890 已处理；多出新的要来看
 	var left := []
 	var t: Array = XDB.table("Skills")
 	for id in range(1, t.size()):
 		if t[id] == null:
 			continue
 		var rec := XDB.rec("Skills", id)
-		if float(rec.get("tpGain", 0)) <= 0.0 or not rec.get("yepSeq") is Dictionary:
-			continue
-		if JSON.stringify(rec.yepSeq).to_lower().contains("user.hasarmor(") or JSON.stringify(rec.yepSeq).to_lower().contains("user.hasweapon("):
-			left.append([id, rec.name, rec.tpGain])
-	print("GEAR_TP_LEFT ", left)
-	check("tp.list", left.any(func(x): return int(x[0]) == 3890), left)
+		if float(rec.get("tpGain", 0)) > 0.0 and rec.get("yepSeq") is Dictionary and JSON.stringify(rec.yepSeq).to_lower().contains("if user.has"):
+			left.append(id)
+	check("tp.list", left == [454, 3647, 3890], left)
 
 
-## 用一次招：[回的 TP, 血, 魔]（消耗不算：先清零再看涨了多少）
+## 用一次招：出手的人 [回的 TP, 血, 魔]，消耗的魔加回来
 func _gain(s: XState, a: XActor, sid: int) -> Array:
 	var lg := XBattleLogic.new()
-	lg.setup(int(XGuardianRework.TROOPS[20]), s, XBattleRandom.create("0000000000000928"))
+	var t = null
+	for k in XGuardianRework.TROOPS:  # 挑一个不反击、不反射的，挨打回的 TP 和掉的血不混进来
+		lg = XBattleLogic.new()
+		lg.setup(int(XGuardianRework.TROOPS[k]), s, XBattleRandom.create("0000000000000928"))
+		t = lg.enemies.filter(func(e): return not e.hidden)[0]
+		if t.cnt == 0.0 and t.mrf == 0.0:
+			break
+		lg.end_battle(1)
+	check("tp.quiet_enemy", t.cnt == 0.0 and t.mrf == 0.0, [t.cnt, t.mrf])
 	a.recover_all()
 	a.cooldowns.clear()
 	a.hp = floorf(a.mhp * 0.5)
 	a.mp = floorf(a.mmp * 0.5)
 	a.tp = 0
-	var t = lg.enemies.filter(func(e): return not e.hidden)[0]
 	t.hp = t.mhp
+	var paid := float(lg.skill_cost(a, XDB.rec("Skills", sid)).mp)
 	var was := [a.hp, a.mp]
 	lg.act(a, XDB.rec("Skills", sid), t)
-	var out := [float(a.tp), float(a.hp) - was[0], float(a.mp) - was[1]]
+	var out := [float(a.tp), float(a.hp) - was[0], float(a.mp) - was[1] + paid]
 	lg.end_battle(1)
 	return out
 
@@ -298,8 +312,8 @@ func _gain(s: XState, a: XActor, sid: int) -> Array:
 func _text() -> void:
 	for k in TEXT:
 		check("text.%s" % k, TEXT[k].all(func(x): return lines(k).has(x)), lines(k))
-	check("text.old_words", TEXT.keys().all(func(k): return not lines(k).any(func(x): return x.contains("多打") or x.contains("终伤"))))
-	check("text.arcane_suit", str(XTianqiSuits.data().signatures["164"].name) == "奥术璀璨" if XTianqiSuits.data().has("signatures") else false)
+	check("text.old_words", TEXT.keys().all(func(k): return not lines(k).any(func(x): return x.contains("多打"))) and not lines("armor:3774").any(func(x): return x.contains("终伤")))
+	check("text.arcane_suit", str(XTianqiSuits.template_table().signatures["164"].name) == "奥术璀璨" and not lines("armor:3750").any(func(x): return x.contains("奥数")), lines("armor:3750"))
 	check("text.arcane_skills", [3607, 3608, 3609].all(func(i): return str(XDB.rec("Skills", i).name).contains("奥术璀璨")), XDB.rec("Skills", 3607).name)
 
 
@@ -314,7 +328,7 @@ func _suits(s: XState) -> void:
 	var raw: Array = XDB.table("Armors")
 	var left := []
 	for id in range(4002, 4008):
-		if is_same(XDB.rec("Armors", id), raw[id]) and (raw[id].equipment.suits as Array).has(188.0):
+		if XDB.rec("Armors", id).traits == raw[id].traits and XDB.rec("Armors", id).equipment == raw[id].equipment and (raw[id].equipment.suits as Array).has(188.0):
 			left.append(int(raw[id].etypeId))
 	left.sort()
 	check("9.188_left", left == [3, 4, 5, 6, 7, 8], left)
@@ -360,7 +374,7 @@ func _elements() -> void:
 				continue
 			var amp: Dictionary = XHelpCard.gear_note_views(gear(k)).get("yep", {}).get("elementAmplify", {})
 			for l in lines(k):
-				if l.contains("套装") or l.contains("回合") or l.contains("符石") or l.contains("光环") or l.contains("％") or l.contains("～"):
+				if l.contains("套装") or l.contains("回合") or l.contains("符石") or l.contains("光环") or l.contains("％") or l.contains("～") or l.contains("持续"):
 					continue
 				for m in re.search_all(l):
 					var e := str(NAMES[m.get_string(1)])

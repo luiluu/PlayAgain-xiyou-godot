@@ -36,6 +36,8 @@ static var SEQ_CE_CHECKPOINT := true
 static var FEITIAN_COMPACT := true
 ## T928：装备条件段多打的几段不额外回 TP（只启封，见 _in_gear_if）
 static var GEAR_SEG_NO_TP := true
+## 只管 T928 接上的这几招。3647 汲血连环斩、995 汲血斩的血月段照旧（Kyo 11-27 事项 87 定穿齐后多打多回，卡面写明）
+const GEAR_SEG_SKILLS := [282, 288, 463, 793, 939, 949, 1956, 3890]
 const FEITIAN_COMPACT_WAIT := 2
 const FEITIAN_ACTOR := 147
 const FEITIAN_COMPACT_SKILLS := [10075, 10485]
@@ -438,7 +440,7 @@ func _action_effect(args: Array) -> void:
 		logic._extra_seg = int(sk.get("id", 0)) if rate > 0.0 else 0
 		logic._extra_rate = rate
 		var prev_gear = logic._gear_seg_user
-		logic._gear_seg_user = user if GEAR_SEG_NO_TP and _in_gear_if() else null
+		logic._gear_seg_user = user if GEAR_SEG_NO_TP and GEAR_SEG_SKILLS.has(int(skill.get("id", 0))) and _in_gear_if() else null
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
 		logic._gear_seg_user = prev_gear
 		logic._extra_seg = prev_seg

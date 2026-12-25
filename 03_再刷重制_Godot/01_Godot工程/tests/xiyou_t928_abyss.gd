@@ -335,11 +335,17 @@ func _all_abyss() -> void:
 		check("abyss.%d.won" % m, map.fights.size() == 1 and float(map.fights[0].hp) > 0 and (XAbyssMerchant.route(m).troops as Array).any(func(t): return int(t) == int(map.fights[0].troop)), map.fights)
 		check("abyss.%d.points" % m, pts >= 8 and map.says.filter(func(x): return x.contains("战利品点 +")).size() == 1, [key, pts, map.says])
 		check("abyss.%d.full_reward" % m, got == mastery + 1, [mastery, got])
+		var tail := "商人已现身。" if m == 175 else "商人已现身，前往对话即可交易。"  # 启封定稿；西游档原文由 xiyou_t621_merchant、xiyou_merchant29 看
+		check("abyss.%d.text" % m, map.says.any(func(x): return x.begins_with("获得") and x.contains("战利品点 +%d（本层共 %d 点）。" % [pts, pts]) and x.ends_with(tail)), map.says)
 		check("abyss.%d.merchant" % m, map.says.any(func(x): return x.contains("商人已现身")) and (m != 175 or map.shops == 1) and (m == 175 or map.shops == 0), [map.says, map.shops])
 		var here: int = int(s.map_id)
 		check("abyss.%d.where" % m, here == (147 if m == 175 else m), here)
 		if here == m:
 			check("abyss.%d.shelf_open" % m, XAbyssMerchant.has_merchant(s) and not XAbyssMerchant.pool(s).is_empty())
+			var no := str(XTianqiMerchant.draw(s, "collection", "", "recast"))
+			XAbyssMerchant.run(s).used = int(XAbyssMerchant.config().visitLimit)
+			var out := str(XTianqiMerchant.draw(s, "treasure", ""))
+			check("abyss.%d.refuse_text" % m, no == "深渊商人不出「再动」「再释放」词条。" and out == "本次交易次数已用尽。", [no, out])
 		map.queue_free()
 		await get_tree().process_frame
 	# 33 张里 151、159、216 是故意留着没用的（不在切片，进不去）；能进的 30 张都打了
