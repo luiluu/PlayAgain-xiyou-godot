@@ -537,7 +537,7 @@ static func _next_enemy(logic, t):
 	return null
 
 
-## 追加的一下：从已打出的伤害折算，过护盾、首领免伤，不再过抗性、不暴击
+## 追加的一下：从已打出的伤害折算（被护盾挡下的按扣盾前），过护盾、首领免伤，不再过抗性、不暴击
 static func _strike(logic, u, t, amount: float, label: String) -> Array:
 	XTianqiBreaker.deriving += 1
 	XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
