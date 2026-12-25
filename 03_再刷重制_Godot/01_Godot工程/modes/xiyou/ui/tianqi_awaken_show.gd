@@ -3,7 +3,7 @@ extends Control
 ## 【cc·天启篇·T920·未经审查】进阶演出（设计 v0.2 第五节）：画面压暗，约 1.5 秒动画，接一张卡列出新技能。
 ## 到这里时结果早已结算、存过（调用方先结算再开这一层），跳过、关窗口、切后台都不影响。
 ## 按任意键／点一下：没演完＝直接出卡；出卡后再按＝收起（done）。界面动效不是「全部」时直接出卡。
-## kind：red 外壳烧穿、火尾往下坠；alien 黑脉从缝里爬满全壳。
+## kind：red 外壳烧穿、火尾往下坠；alien 黑脉从缝里爬满全壳；king 荒魂扑向咩咩子被一口吞掉，黑刺竖起亮成金属色（T921）。
 
 signal done
 
@@ -18,8 +18,10 @@ var to_icon: Texture2D
 var title := ""
 var sub := ""
 var skills: Array = []     # 技能号
+var battler := ""          # king：咩咩子的战斗图
 var t := 0.0
 var _closed := false
+static var _vis_cache := {}  # battler -> {ch, vis_h, pad_b}（第 1 格可见像素边界缓存）
 
 
 func _init() -> void:
@@ -37,6 +39,7 @@ func setup(d: Dictionary) -> void:
 	title = str(d.get("title", ""))
 	sub = str(d.get("sub", ""))
 	skills = d.get("skills", [])
+	battler = str(d.get("battler", ""))
 	if XUiSkin.motion() != XUiSkin.Motion.FULL:
 		t = END
 	queue_redraw()
@@ -83,6 +86,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.02, 0.84))
 	if finished():
 		_draw_card()
+	elif kind == "king":
+		_draw_king()
 	else:
 		_draw_core()
 
@@ -136,6 +141,71 @@ func _draw_vein(c: Vector2, k: float) -> void:
 		if pts.size() >= 2:
 			draw_polyline(pts, Color(0.5, 0.05, 0.14, 0.7), 7.0)
 			draw_polyline(pts, Color(0.05, 0.03, 0.05), 4.0)
+
+
+## 取侧视战斗图第 1 格在屏幕上的实际可见身高与脚底留白（按 XSkinRosterPage.draw_battler 同缩放，不写死高度）
+static func _battler_metrics(name: String, max_h: float) -> Dictionary:
+	var tex := XSkinRosterPage.keep_tex(XDB.img_path("sv_actors", name) if name != "" else "")
+	if tex == null:
+		return {"h": 110.0, "pad_b": 0.0}
+	var cw := tex.get_width() / 9.0
+	var ch := tex.get_height() / 6.0
+	var k := maxf(floorf(max_h / ch) if ch <= max_h else max_h / ch, 0.01)
+	var cached: Dictionary = _vis_cache.get(name, {})
+	if cached.is_empty():
+		var vis_h := ch * 0.8
+		var pad_b := 0.0
+		var img := tex.get_image()
+		if img != null:
+			var x0 := int(roundf(cw))
+			var x1 := mini(img.get_width(), int(roundf(cw * 2.0)))
+			var y1_lim := mini(img.get_height(), int(roundf(ch)))
+			var top := y1_lim
+			var bot := -1
+			for y in range(y1_lim):
+				for x in range(x0, x1):
+					if img.get_pixel(x, y).a > 0.05:
+						if y < top:
+							top = y
+						if y > bot:
+							bot = y
+			if bot >= top:
+				vis_h = float(bot - top + 1)
+				pad_b = maxf(0.0, ch - 1.0 - float(bot))
+		cached = {"vis_h": vis_h, "pad_b": pad_b}
+		_vis_cache[name] = cached
+	return {"h": float(cached.vis_h) * k, "pad_b": float(cached.pad_b) * k}
+
+
+## 前一半荒魂从左上扑过来、越来越小（吞掉），后一半刺从她身后一根根竖起，由黑变亮
+func _draw_king() -> void:
+	var m := _battler_metrics(battler, 220.0)
+	var h := float(m.h)
+	var foot := Vector2(size.x * 0.5, size.y * 0.5 + h * 0.5 + float(m.pad_b)).round()
+	var base_y := foot.y - float(m.pad_b)
+	var mouth := Vector2(foot.x, base_y - h * 0.60)
+	if t >= JUMPS:
+		var k := (t - JUMPS) / (END - JUMPS)
+		var origin := Vector2(foot.x, base_y - h * 0.48)
+		var rad := h * 0.21
+		var half_w := h * 0.068
+		for i in 13:
+			var g := clampf(k * 2.2 - absf(i - 6.0) * 0.12, 0.0, 1.0)
+			if g <= 0.0:
+				continue
+			var dir := Vector2.from_angle(lerpf(-PI * 0.96, -PI * 0.04, i / 12.0))
+			var base := origin + dir * rad
+			var tip := base + dir * h * (1.16 + 0.17 * (i % 2)) * g
+			var side := dir.orthogonal() * half_w
+			var shine := clampf(k * 2.0 - 0.9, 0.0, 1.0)
+			draw_colored_polygon(PackedVector2Array([base - side, tip, base + side]), Color(0.09, 0.07, 0.11).lerp(Color(0.66, 0.7, 0.8), shine))
+			draw_line(base, tip, Color(0.3, 0.2, 0.36).lerp(Color(0.97, 0.98, 1.0), shine), 3.0)
+	XSkinRosterPage.draw_battler(self, battler, 1, foot, 220.0)
+	if t < JUMPS:
+		var f := t / JUMPS
+		var from := size * Vector2(0.18, 0.2)
+		var path := func(back: float) -> Vector2: return from.lerp(mouth, pow(maxf(f - back, 0.0), 1.6))
+		XTianqiSoulWisp.paint_soul(self, path, t, clampf((1.0 - f) * 6.0, 0.0, 1.0))
 
 
 func card_rect() -> Rect2:

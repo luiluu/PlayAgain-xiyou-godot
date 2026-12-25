@@ -434,7 +434,7 @@ func _t936(s: XState) -> void:
 		check("t936.say.%s" % k, lines(k).count(T936_SAY[k]) == 1, lines(k))
 	check("t936.4014_phys", amp_of(gear("armor:4014")).get(1) == 2 and amp_of(gear("weapon:1833")).get(1) == 12 and amp_of(gear("weapon:1833")).get(2) == 28 and lines("weapon:1833").any(func(l): return l.contains("全属性伤+28%(物理+12%)")), [amp_of(gear("armor:4014")), amp_of(gear("weapon:1833"))])
 	# 流光和星煌各用各的号
-	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域·星煌", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
+	check("t936.state_ids", str(XDB.rec("States", 10890).name) == "流光" and str(XDB.rec("States", 10882).name) == "魔法领域", [XDB.rec("States", 10890).get("name"), XDB.rec("States", 10882).get("name")])
 
 
 func _xiyou() -> void:

@@ -7,7 +7,7 @@ extends RefCounted
 ## - 骨架（角色、职业、技能号 11531～11550、习得表、卡面、受控自动咆哮三步）在 XTianqiFukong（K1）；本文件只放咩咩子的战斗逻辑，
 ##   XTianqiFukong 的分发处各加一行转发到这里（和 K2 红光路、K3 异化路的约定，减少合并冲突）。
 ## - 号段：状态 11520～11529、11600～11629（协调 12-01 定）；内部隐藏技能 11560～11569。
-## - 棘王入口未接：形态由存档字段 flags.tianqi.miemiezi.king 决定（set_king），等以后的进阶条件／界面另单接（Kyo 12-01「进阶条件和需求我们还没做」）。
+## - 棘王形态由存档字段 flags.tianqi.miemiezi.king 决定（set_king），入口是奉神老妪「进阶」页（T921，XTianqiMiemieziSoul）。
 ## - T662 数值与 MP 消耗已按 T628 档上限与 D209 第 12 名收口定值（见 NUMBERS_T662）。
 ## - 开关：ENABLED＝false 时咩咩子只剩 K1 骨架（棘刺、裂伤等全部不结算）。
 
@@ -195,7 +195,7 @@ static func is_king_saved(s = null) -> bool:
 	return d is Dictionary and bool(d.get(SAVE_KEY, false))
 
 
-## 只写存档字段；入口（进阶条件、界面）未接，等另单
+## 只写存档字段；条件和扣东西在 XTianqiMiemieziSoul.advance
 static func set_king(is_king: bool, s = null) -> void:
 	var st = s if s != null else XState.current
 	if st == null or not XTianqiSave.live(st):
