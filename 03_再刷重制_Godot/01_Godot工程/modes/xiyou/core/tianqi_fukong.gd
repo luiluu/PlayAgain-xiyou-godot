@@ -636,7 +636,7 @@ static func _skill_specs() -> Dictionary:
 		# 芙空 红光路（T648 K2 实装；T662 定值）
 		FK_RED_GLIDE: ["双翼滑翔斩", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, ["目标：敌方全体", "伤害：空间，攻击×2", "效果：龙气+1；进入滞空"]],
 		FK_RED_DIVE: ["高空俯冲爆破", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, ["条件：滞空｜目标：敌方单体，波及其余敌人", "伤害：主目标每段物攻 ×100%（2段），其余每个敌人物攻 ×100%", "效果：主目标为空间属性、无视30%防御，其余为火焰属性；放完滞空结束"]],
-		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自身｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内下次伤害+60%；限滑翔斩、俯冲爆破、龙闪、赤红彗星"]],
+		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自身｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内下次伤害+60%；仅对滑翔斩、俯冲爆破、龙闪、赤红彗星生效"]],
 		FK_RED_DRAGON_FLASH: ["龙闪", true, 2, 1, 1, ELEM_FIRE, 3, 426, 697, ["条件：龙气≥1｜目标：敌方全体｜冷却：3回合", "伤害：火焰，每层龙气打1段，每段攻击×1，无视护盾与25%防御", "效果：消耗全部龙气"]],
 		FK_RED_COMET_ULT: ["奥义·赤红彗星", true, 2, 1, 1, ELEM_FIRE, 5, 467, 784, ["条件：龙气·三｜目标：敌方全体｜冷却：5回合", "伤害：主目标每段物攻 ×160%（4段），其余每个敌人每段60%", "效果：选1主目标；消耗全部龙气，放完进入滞空；焦土2回合各50%"]],
 		FK_RED_ACTIVITY: ["红光活性", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：龙气 ≥3 层维持红光活性，不足则止；不再降低物防", "红光活性：速度+20%、攻击+15%、暴击率+15%、暴击伤害+30%", "效果：活性中免疫属性异常状态"]],
@@ -687,6 +687,30 @@ static func _skill_specs() -> Dictionary:
 			"伤害：空间，每层消耗龙气攻击×1",
 		]],
 	}.merged(XTianqiMiemiezi.skill_specs(), true)  # T650 咩咩子转发：内部隐藏技能 11560～11562
+
+
+## 卡面行拆成一项一条（「｜」隔开的条件、代价各归各条）。目标和冷却不进备注：说明牌会丢掉备注里的「目标：」行，冷却面板照实际值写
+static func card_parts(rows: Array) -> Array:
+	var out := []
+	for row in rows:
+		for seg in str(row).split("｜", false):
+			if not (seg.begins_with("目标：") or seg.begins_with("冷却：")):
+				out.append(seg)
+	return out
+
+
+## 抬头标签（单体／全体／单体＋溅射／自身＋全体）或别的行已经说全的目标
+const TARGET_PLAIN := ["敌方单体", "敌方全体", "敌方随机", "自身", "自己", "敌方单体，波及其余敌人", "自己与敌方全体", "敌方单体，飞刺打敌方全体"]
+
+
+## 目标里抬头标签说不全的那些（溅到几个、连自己带敌人），面板单列「目标」一行；光写范围的不重复
+static func target_notes(rows: Array) -> Array:
+	var out := []
+	for row in rows:
+		for seg in str(row).split("｜", false):
+			if seg.begins_with("目标：") and not seg.trim_prefix("目标：") in TARGET_PLAIN:
+				out.append(seg.trim_prefix("目标："))
+	return out
 
 
 static func skill_rec(id: int, base_table: Array) -> Dictionary:
@@ -743,10 +767,13 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 			lines.append("<Max Mastery Level: 0>")
 			lines.append("<No Damage Mastery Effect>")
 		lines.append("<HelpWidth: 520>")
-		for card_line in (sp[9] as Array):
+		r._tq_target = target_notes(sp[9])
+		var parts := card_parts(sp[9])
+		parts.reverse()  # 同一位置的 <pos=APs> 后插的排在前面：倒着写，面板才照表里的先后
+		for card_line in parts:
 			lines.append("<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % str(card_line))
 		r.note = "\n".join(lines)
-		r.description = "\n".join(sp[9])
+		r.description = ""  # 和别的天启篇招一样不带旧式说明：面板只从备注取，留着就是上下两份
 		r.meta = XTianqiSkills.parse_meta(r.note)
 		r.erase("yep")
 		XTianqiFukongRed.patch_skill(id, r)  # T662 红光路转发：俯冲 2 段、龙闪按层分段、奥义 4 段
