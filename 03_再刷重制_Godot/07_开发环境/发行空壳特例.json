@@ -338,6 +338,7 @@
     "XTianqiReid.class_rec": "T915：xdb.gd 先过 has_class，空壳恒 false，走不到",
     "XTianqiReid.finish": "T915：返回战斗日志数组，调用处 append_array，空＝无日志；西游档真脚本恒 []",
     "XTianqiReid.flush": "T915：返回战斗日志数组，调用处 append_array，空＝无日志；西游档真脚本恒 []",
+    "XTianqiReidHalo.icon_texture": "T925：xui.gd 先过 is_icon，空壳恒 false，走不到",
     "XTianqiMiemiezi.flush": "T650 R1：battle_logic.act 收尾 append_array 保底结算咩咩子派生出手日志，空＝无日志；西游档真脚本恒 []",
     "XTianqiSuitFixed.combat_desc": "T717 R2：只在 XGearInfo.details 的 XTianqiSuitFixed.is_fixed_suit 为真分支调，发行里 is_fixed_suit 恒 false 走不到；返回空串也只会退回 bonus_text",
     "XTianqiAffixRoll.backfill_yunshang_robes": "T827：读档后给天启老天衣重出词条，调用处不取返回值，西游档空操作、空表安全",
