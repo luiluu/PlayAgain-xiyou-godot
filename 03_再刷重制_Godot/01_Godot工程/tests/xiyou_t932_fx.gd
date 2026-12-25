@@ -134,7 +134,7 @@ func _scorch_eye() -> void:
 		t.shield = 1e12 if up else 0.0
 		_hit()
 		check("eye.shielded_marks_%s" % up, is_same(_un().mark, t) and W.burning(t))
-		dots.append(float(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.burn.tick))
+		dots.append(float(XTianqiElementEffects._unit(XTianqiElementEffects._fx(lg), t).dot.get("burn", {}).get("tick", 0.0)))
 	check("eye.shielded_same_burn", dots[0] == dots[1] and dots[0] > 1.0, dots)
 
 
