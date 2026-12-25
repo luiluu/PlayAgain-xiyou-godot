@@ -25,6 +25,8 @@ const FADE_SEC := 0.2
 const GLOW := 0.3  # 呼吸光平均浓度
 const GLOW_SWING := 0.15
 const DOTS := 6
+const DROP_MAX := 40.0  # 后排靠上的站位环最多往下挪多少
+const MATE_GAP := 40.0  # 地图：队友离这么远，身体就不跟里德叠
 
 static var _views := {}
 static var _atlas: Texture2D = null
@@ -56,6 +58,8 @@ var _poll := 0.0
 var _live := {}
 var _dirty := true
 var _flip := false
+var _home := Vector2.INF
+var _drop := 0.0
 
 
 # ---- 素材 ----
@@ -112,6 +116,8 @@ static func _mount(n: Node2D, a: XActor, map: bool) -> XTianqiReidHalo:
 static func _unmount(n: Node) -> void:
 	var h := of(n)
 	if h != null:
+		if h.on_map:
+			h._sink(false)
 		n.remove_child(h)
 		h.queue_free()
 
@@ -225,8 +231,11 @@ func _place() -> void:
 		k = SCALE
 		next_key = DIR_KEYS.get(host.direction, "front")
 	else:
-		at = host.sprite.position
 		k = SCALE * host.body_scale
+		if _home != host.home:
+			_home = host.home
+			_drop = drop_at(_home, k)
+		at = host.sprite.position + Vector2(0, _drop)
 		if _flip != host.mirrored:
 			_flip = host.mirrored
 			_dirty = true
@@ -240,7 +249,40 @@ func _place() -> void:
 		if _glow != null:
 			_glow.queue_redraw()
 		_dirty = true
-	show_behind_parent = on_map and not bool(views()[key].front)
+	if on_map:
+		var front := bool(views()[key].front)
+		z_index = 0 if front else -1  # 正、左、右：在全队人物下面一层（队友也不被盖）；背面：在里德人前
+		_sink(front and _mate_ahead())
+
+
+## 战斗：后排靠上的站位（两排错开 4 人的「后上」）环顶伸进右上队伍栏，往下挪到「天」珠亮着时也露全；别的站位是 0。
+## 队伍栏按展开的高度算，收起、展开时环不动
+static func drop_at(home: Vector2, k: float) -> float:
+	if not XUiSkin.on() or home.x < XSkinSideStatus.panel_x() or XState.current == null:
+		return 0.0
+	var v: Dictionary = views().battle
+	var bottom := XSkinSideStatus.row_pos(XState.current.battle_members().size()).y + XSkinSideStatus.PAD_Y
+	return clampf(ceilf(bottom - home.y - (v.parts.orb_tian_lit[5] - v.foot[1]) * k), 0.0, DROP_MAX)
+
+
+## 地图背面：环在里德人前，前面（画面上方）的队友本来先画，会被环盖住。这时里德连环一起沉一层，队友画在环上面；
+## 跟队友叠在一起时（进图、穿过队伍）不沉，照常按前后画
+func _sink(on: bool) -> void:
+	if host.priority_type == 1:  # 别的优先级由 MVCharacter 自己定
+		host.z_index = -1 if on else 0
+
+
+func _mate_ahead() -> bool:
+	var map = host._map_scene()
+	if not map is XMapScene:
+		return false
+	for c in map.followers + [map.player]:
+		if c == null or c == host or not c.visible or c.character_name == "":
+			continue
+		var gap: Vector2 = c.position - host.position
+		if gap.y <= 0.0 and gap.y > -2.0 * MVCharacter.TS and absf(gap.x) < 2.0 * MVCharacter.TS and (gap.y <= -MATE_GAP or absf(gap.x) >= MATE_GAP):
+			return true
+	return false
 
 
 func _lights(delta: float) -> void:

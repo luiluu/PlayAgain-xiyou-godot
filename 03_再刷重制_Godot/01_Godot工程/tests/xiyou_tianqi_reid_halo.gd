@@ -82,7 +82,7 @@ func _battle() -> void:
 	if h == null:
 		return
 	check("only_183", b.sprites.keys().all(func(x): return is_same(x, a) or H.of(b.sprites[x]) == null))
-	check("behind_body", h.get_index() < sp.sprite.get_index() and (sp.shadow == null or h.get_index() < sp.shadow.get_index()) and h.z_index == 0 and not h.show_behind_parent)
+	check("behind_body", h.get_index() < sp.sprite.get_index() and (sp.shadow == null or h.get_index() < sp.shadow.get_index()) and h.z_index == 0)
 	# 定稿的比例：环高是人身的 1.3 倍，2 倍图按 0.5 画，跟身体同一个放大倍数
 	check("scale", is_equal_approx(h.scale.x, 0.5 * sp.body_scale) and is_equal_approx(h.scale.y, h.scale.x), [h.scale, sp.body_scale])
 	var lay: Dictionary = H.views().battle
@@ -94,6 +94,7 @@ func _battle() -> void:
 	for x in b.logic.actors:
 		var home: Vector2 = b.sprites[x].home
 		check("in_screen_%d" % x.actor_id, home.y + top > 0 and home.x + right < XBattleScene.BOX.x, [home, top, right])
+	_station_test(b, sp, h, lay)
 	# 每道：指针、珠子、走过的
 	var d := XTianqiReid.data(a)
 	for i in 6:
@@ -187,6 +188,28 @@ func _battle() -> void:
 	await _frames(3)
 
 
+## 四个站位：只有「后上」往下挪，挪完「天」珠（亮着的整颗）在队伍栏下面，别的站位一点不动
+func _station_test(b: XBattleScene, sp: XBattlerSprite, h: XTianqiReidHalo, lay: Dictionary) -> void:
+	var skin0 = XUiSkin.FORCE
+	var home0: Vector2 = sp.home
+	XUiSkin.FORCE = true
+	var points := XBattleLayout.actor_points(XPartyFormation.points(XPartyFormation.ROWS, 4), false)
+	var panel := Rect2(XSkinSideStatus.panel_x(), 0, XSkinSideStatus.ROW_W, XSkinSideStatus.row_pos(b.logic.actors.size()).y + XSkinSideStatus.PAD_Y)
+	var orb: Array = lay.parts.orb_tian_lit
+	var drops := []
+	for p in points:
+		sp.home = p
+		h._sync(0.0)
+		drops.append(h.position.y - sp.sprite.position.y)
+		var r := Rect2(p + h.position + (Vector2(orb[4], orb[5]) - Vector2(lay.foot[0], lay.foot[1])) * h.scale.x, Vector2(orb[2], orb[3]) * h.scale.x)
+		check("orb_clear_%d" % drops.size(), not r.intersects(panel), [p, r, panel])
+	check("only_back_top_drops", drops[0] == 0.0 and drops[1] == 0.0 and drops[2] > 0.0 and drops[2] < XTianqiReidHalo.DROP_MAX and drops[3] == 0.0, drops)
+	XUiSkin.FORCE = skin0
+	sp.home = home0
+	h._sync(0.0)
+	check("drop_back", h.position == sp.sprite.position, h.position)
+
+
 func _open_map(s: XState) -> XMapScene:
 	for k in ["rift1", "rift2", "rift3", "rift4"]:
 		(XConfig._values.codexWhisperSeen as Array).append(k)
@@ -216,10 +239,11 @@ func _map() -> void:
 	_settle(h)
 	check("map_start_dao", h.target == 1 and _lv(h) == [0.0, 1.0, 0.0, 0.0, 0.0, 0.0], h.target)
 	var at := h.position
-	for r in [[2, "front", true], [4, "left", true], [6, "right", true], [8, "back", false]]:
+	for r in [[2, "front", -1], [4, "left", -1], [6, "right", -1], [8, "back", 0]]:
 		ch.set_direction(r[0])
 		h._sync(0.016)
-		check("map_dir_%d" % r[0], h.key == r[1] and h.show_behind_parent == r[2] and h.position == at and h.scale == Vector2(0.5, 0.5), [h.key, h.show_behind_parent, h.position])
+		check("map_dir_%d" % r[0], h.key == r[1] and h.z_index == r[2] and h.position == at and h.scale == Vector2(0.5, 0.5), [h.key, h.z_index, h.position])
+	check("map_stacked_top", ch.z_index == 0)  # 刚进图全队叠在一格：队首不沉到队友下面
 	check("map_foot", at == Vector2(0, -6))
 	# 走一格、换跑步姿势：环相对人一点不动
 	var moved := false
@@ -251,6 +275,7 @@ func _map() -> void:
 	s.set_battle_slot(1, 183)
 	map.refresh_party_sprites()
 	check("map_follower", H.of(map.player) == null and H.of(map.followers[0]) != null and H.of(map.followers[1]) == null)
+	_queue_test(map)
 	s.party.assign([11, 13])
 	s.set_battle_slot(1, 13)
 	s.set_battle_slot(2, 0)
@@ -258,6 +283,46 @@ func _map() -> void:
 	check("map_gone", ([map.player] + map.followers).all(func(c): return H.of(c) == null))
 	map.queue_free()
 	await _frames(3)
+
+
+## 排队：前后左右都有队友时，环画在全队人物下面；背面在里德身上、仍在队友下面
+func _queue_test(map: XMapScene) -> void:
+	var reid: MVCharacter = map.followers[0]
+	var h := H.of(reid)
+	var mates := [map.player, map.followers[1]]
+	var under := func() -> bool: return h.z_as_relative and mates.all(func(m): return m.visible and m.z_index > reid.z_index + h.z_index)
+	for r in [[2, Vector2i(0, 1)], [4, Vector2i(-1, 0)], [6, Vector2i(1, 0)], [8, Vector2i(0, -1)]]:
+		reid.locate(14, 14)
+		mates[0].locate(14 + r[1].x, 14 + r[1].y)
+		mates[1].locate(14 - r[1].x, 14 - r[1].y)
+		reid.set_direction(r[0])
+		h._sync(0.0)
+		check("queue_under_%d" % r[0], under.call(), [reid.z_index, h.z_index])
+		check("queue_reid_%d" % r[0], (h.z_index < 0 and reid.z_index == 0) if r[0] != 8 else h.z_index == 0)
+	# 面朝上、队友在左右同一行（原地转身）也不盖
+	mates[0].locate(13, 14)
+	mates[1].locate(15, 14)
+	h._sync(0.0)
+	check("queue_back_side", under.call(), reid.z_index)
+	# 队友都在下面、或叠在一格：不沉
+	mates[0].locate(14, 15)
+	mates[1].locate(14, 14)
+	h._sync(0.0)
+	check("queue_back_alone", reid.z_index == 0)
+	mates[0].locate(14, 13)
+	h._sync(0.0)
+	check("queue_sunk", reid.z_index == -1)
+	reid.set_direction(2)
+	h._sync(0.0)
+	check("queue_turn_back", reid.z_index == 0)
+	reid.set_direction(8)
+	h._sync(0.0)
+	H.ENABLED = false
+	H.update_map(reid)
+	check("queue_unmount", H.of(reid) == null and reid.z_index == 0)
+	H.ENABLED = true
+	H.update_map(reid)
+	mates[0].locate(14, 14)
 
 
 func _west() -> void:

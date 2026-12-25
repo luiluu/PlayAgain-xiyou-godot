@@ -24,8 +24,8 @@
   {
    "name": "跟着浮起",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": "at = host.sprite.position",
-   "replace": "at = Vector2.ZERO"
+   "find": "at = host.sprite.position + Vector2(0, _drop)",
+   "replace": "at = Vector2(0, _drop)"
   },
   {
    "name": "走过的微亮",
@@ -96,8 +96,8 @@
   {
    "name": "背面在人前",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
-   "find": "show_behind_parent = on_map and not bool(views()[key].front)",
-   "replace": "show_behind_parent = on_map"
+   "find": "z_index = 0 if front else -1",
+   "replace": "z_index = -1"
   },
   {
    "name": "四向换图",
@@ -140,6 +140,42 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd",
    "find": "\t\tr.iconIndex = int(sp.icon)",
    "replace": "\t\tpass"
+  },
+  {
+   "name": "后上站位往下挪",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_drop = drop_at(_home, k)",
+   "replace": "_drop = 0.0"
+  },
+  {
+   "name": "只挪后上站位",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "home.x < XSkinSideStatus.panel_x()",
+   "replace": "false"
+  },
+  {
+   "name": "环在全队人物下面",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "z_index = 0 if front else -1",
+   "replace": "z_index = 0"
+  },
+  {
+   "name": "背面不盖前面的队友",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "_sink(front and _mate_ahead())",
+   "replace": "_sink(false)"
+  },
+  {
+   "name": "叠在一起不沉",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": " and (gap.y <= -MATE_GAP or absf(gap.x) >= MATE_GAP)",
+   "replace": ""
+  },
+  {
+   "name": "摘下时层次还原",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_reid_halo.gd",
+   "find": "\t\t\th._sink(false)",
+   "replace": "\t\t\tpass"
   }
  ]
 }
