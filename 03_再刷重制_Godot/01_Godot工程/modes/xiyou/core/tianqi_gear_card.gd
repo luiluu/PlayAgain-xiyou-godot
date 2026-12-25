@@ -121,8 +121,10 @@ static func _collect(v: Dictionary) -> Dictionary:
 		else:
 			for e in flat:
 				raw["flat:%d" % e] = flat[e]
+	var pen_seen := {}  # 同一件上完全相同的标签只算一次（同 XActor 的被动合计）
 	for m in sc[1]:
-		if str(m[1]).contains("%"):
+		if str(m[1]).contains("%") and not pen_seen.has(str(m)):
+			pen_seen[str(m)] = true
 			add.call("pen:%d" % int(m[0]), XActor._num(m[1]) / 100.0)
 	for m in sc[2]:
 		add.call("sk:" + str(m[0]), XActor._num(m[1]) / 100.0)
@@ -201,11 +203,12 @@ static func _skill(id: int) -> String:
 	return "「%s」" % str(XDB.rec("Skills", id).get("name", ""))
 
 
-## 卡上每一行按来源归四组（Kyo 12-25 定）：每行带 group。基础属性＝八项数值和法宝等级；固有加成＝装备自带的能力；随机词条；其余都是套装和特效
-const GROUPS := ["基础属性", "固有加成", "随机词条", "套装和特效"]
+## 卡按来源分段（D535）：基础属性｜固有加成｜整句的特效｜随机词条｜套装，段间细线、不写段名。每一行、每一项都带 group
+const GROUPS := ["基础属性", "固有加成", "特效", "随机词条", "套装"]
 
 
-const _ORDER := ["x2", "crit", "x0", "bonus", "el", "sk", "skp", "wt", "cri", "pen", "p", "x1", "x3", "x4", "x6", "x5", "flat", "x7", "x8", "x9", "s", "spd", "eln", "rate", "imm", "tpmax", "use", "hits", "act", "preempt"]
+const _ORDER := ["x2", "crit", "x0", "x6", "x1", "x4", "x3", "eln:10", "el:10", "flat", "rate", "s6", "s7", "s8", "s0",
+	"pall", "pfall", "p", "x5", "x7", "x8", "x9", "s", "spd", "tpmax", "use", "hits", "act", "preempt", "bonus", "el", "eln", "wt", "pen", "cri", "sk", "skp", "imm"]
 
 
 ## 技能增伤的三档：每招只挂一个标签（<SkillTypes>），互不重叠；没挂标签的招都不加，所以三档齐了也不写「所有技能」
@@ -270,7 +273,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 	if el.size() == 9 and el.all(func(e): return is_equal_approx(float(cap["el:%d" % e]), float(cap["el:1"]))):
 		c["el:all"] = cap["el:1"]
 		for k in cap:
-			if str(k).begins_with("el:") and float(cap[k]) <= float(cap["el:1"]) + 1e-6:
+			if str(k).begins_with("el:") and _element(int(str(k).get_slice(":", 1))) != "治疗" and is_equal_approx(float(cap[k]), float(cap["el:1"])):
 				c.erase(k)
 	var ps := range(8).filter(func(i): return cap.has("p%d" % i))
 	if ps.size() == 8 and ps.all(func(i): return is_equal_approx(float(cap["p%d" % i]), float(cap.p0))):
@@ -348,6 +351,8 @@ static func stat_rows(cap: Dictionary) -> Array:
 		c[fam2 + ":" + g] = 1.0
 	var keys := c.keys()
 	var rank := func(k: String) -> int:
+		if _element(int(k.get_slice(":", 1))) == "治疗" and k.get_slice(":", 0) in ["el", "eln"]:
+			return _ORDER.find("el:10")
 		for q in [k.get_slice(":", 0), k.left(1)]:
 			if _ORDER.has(q):
 				return _ORDER.find(q)
@@ -364,6 +369,78 @@ static func stat_rows(cap: Dictionary) -> Array:
 	if not imm_names.is_empty():
 		out.append({"label": "免疫", "text": "、".join(PackedStringArray(imm_names)), "color": XUiSkin.TEXT, "key": "imm", "group": GROUPS[1]})
 	return out
+
+
+## 名目的颜色：T888 的属性色（XStatText），表里没有的几样借同类的，不另起颜色
+const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "承伤": "res", "减伤": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
+	"魔耗": "mp", "充能": "tp", "攻速": "agi", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen"}
+
+
+## 名目 → [[字, 颜色]…]：整个名目是一项就一种颜色；「火焰、寒冰伤害」各系各色；句子里只染属性词
+static func name_spans(name: String) -> Array:
+	var one = XStatText.color_of(name)
+	if one == null and _HUE.has(name):
+		one = XStatText.COLORS[_HUE[name]]
+	if one is Color:
+		return [[name, one]]
+	var m := _rx("^([^「」]+?)(伤害无视防御|伤害|承伤)$").search(name)
+	if m != null:
+		var out := []
+		var last := Color.WHITE
+		for part in m.get_string(1).split("、"):
+			var e := range(1, 16).filter(func(x): return _element(x) == part)
+			if e.is_empty():
+				out = []
+				break
+			last = XStatText._key_color(int(e[0]))
+			if not out.is_empty():
+				out.append(["、", XUiSkin.TEXT_2])
+			out.append([part, last])
+		if not out.is_empty():
+			out.append([m.get_string(2), last])
+			return out
+	if _rx("技能$").search(name) != null:
+		return [[name, XStatText.COLORS.mat]]
+	if name.ends_with("暴击率"):
+		return [[name, XStatText.COLORS.cri]]
+	var probe := name + " +1%"
+	var out2 := []
+	var at := 0
+	for r in XStatText.runs(probe):
+		var to := mini(int(r[1]), name.length())
+		if to <= int(r[0]):
+			continue
+		if int(r[0]) > at:
+			out2.append([name.substr(at, int(r[0]) - at), XUiSkin.TEXT])
+		out2.append([name.substr(int(r[0]), to - int(r[0])), r[2]])
+		at = to
+	if at < name.length():
+		out2.append([name.substr(at), XUiSkin.TEXT])
+	return out2
+
+
+## 固有加成的一行 [名目, 文字] → {num, name, spans}；写不成「数＋名目」的返回空（免疫）
+static func num_item(r: Dictionary) -> Dictionary:
+	var m := _rx("^(?:(.*?)\\s*)?([+−×]?\\d[\\d,.]*%?)$").search(str(r.text))
+	if m == null:
+		return {}
+	var lbl := str(r.label)
+	var sub := m.get_string(1).strip_edges()
+	var nm := lbl
+	if sub != "":
+		match lbl:
+			"增伤": nm = sub if sub.contains("伤害") else sub + "伤害"
+			"承伤": nm = "承伤" if sub == "所有伤害" else sub.trim_suffix("伤害") + "承伤"
+			"属性": nm = "全属性"
+			"基础": nm = "基础" + sub
+			"治疗": nm = sub + "治疗"
+			"怒气": nm = sub
+			"防御": nm = "防御时" + sub
+			"持械": nm = "持%s时伤害" % sub.trim_suffix("伤害") if sub != "任意武器伤害" else "武器伤害"
+			"消耗": nm = sub + "消耗"
+			"暴击率": nm = sub + "暴击率"
+			_: nm = sub
+	return {"num": group_nums(m.get_string(2)), "name": nm, "spans": name_spans(nm), "key": str(r.get("key", "")), "group": GROUPS[1]}
 
 
 ## 装备带来的技能：光环（分给全队）、只给自己的被动、习得的招。返回 {rows, keys}，keys 是这些被动给了哪些能力
@@ -570,7 +647,7 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 		var count := worn.size() + (0 if worn.has(own) else 1)  # 看着的这一件也算
 		have = maxi(have, count)
 		var head := "%s　%d/%d" % [nm, count, mem.size()] if actor is XActor else "%s　共 %d 件" % [nm, mem.size()]
-		out.append({"label": "套装", "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]})
+		out.append({"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]})
 		if not (actor is XActor):  # 仓库、图鉴这类没有「谁在穿」的地方：不写还差哪几件
 			continue
 		var left := mem.filter(func(x): return not worn.has(x.name) and x.name != own)
@@ -893,12 +970,12 @@ static func pack_pages(secs: Array, budget: float, measure: Callable) -> Array:
 	var cur := []
 	for sec in secs:
 		var kind := ""
-		for k in ["kv_rows", "cells", "rows", "lines"]:
+		for k in ["kv_rows", "cells", "nums", "rows", "lines"]:
 			if sec.has(k):
 				kind = k
 		if kind == "":
 			continue
-		var step := 2 if kind == "cells" else 1
+		var step := 2 if kind == "cells" else 1  # 数字项两个一排时也逐项加：排版自己决定占几行
 		var part: Dictionary = sec.duplicate()
 		part[kind] = []
 		var list: Array = sec[kind]
@@ -953,17 +1030,31 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		for i in mini(8, ps.size()):
 			if float(ps[i]) != 0.0:
 				cells.append([PARAM[i], ("−" if float(ps[i]) < 0.0 else "") + XMenu._group(absi(int(ps[i])))])
-	var kv := []
 	if XMagicWeapon.is_magic(obj) and not mount:
-		kv.append({"label": "等级", "text": "%d / %d" % [int(XMagicWeapon.effective_level(obj)), int(XMagicWeapon.max_level(obj))], "color": XUiSkin.TEXT, "group": GROUPS[0]})
-	kv.append_array(stat_rows(st))
+		cells.push_front(["等级", "%d / %d" % [int(XMagicWeapon.effective_level(obj)), int(XMagicWeapon.max_level(obj))]])
+	var kv := []
+	var own := []
+	for r in stat_rows(st):
+		var it := num_item(r)
+		if it.is_empty():
+			r["group"] = GROUPS[2]
+			kv.append(r)
+		else:
+			own.append(it)
+	var affix_items := []
+	var suits := []
 	var detail := []
 	if not mount:
 		# 随机词条单列：说明里同样的句子不再写
-		var affix := []
-		for a in XTianqiAffixText.skin_affix_rows(obj):
-			affix.append({"group": GROUPS[2], "label": "词条", "text": a.text, "color": a.color, "spans": a.spans.map(func(q): return [q[0], XUiSkin.TEXT if (q[1] as Color).s < 0.1 else q[1]])})  # 白字、灰字都用正文色
-		var known := affix.map(func(x): return _bare(str(x.text)))
+		affix_items = XTianqiAffixText.card_items(obj)
+		var affix := XTianqiAffixText.skin_affix_rows(obj)
+		for a in affix_items:
+			a["group"] = GROUPS[3]
+			a["spans"] = name_spans(str(a.name)) if str(a.num) != "" else XStatText.spans(str(a.name), XUiSkin.TEXT)
+			if a.has("pre"):
+				a.name = str(a.pre) + str(a.name)
+				(a.spans as Array).push_front([str(a.pre), XUiSkin.GOLD])
+		var known := affix.map(func(x): return _bare(str(x.text))) + affix_items.map(func(x): return _bare(str(x.text)))
 		var dup := func(l) -> bool: return known.any(func(k): return k != "" and _bare(_rx("^(?:特效|词条)[：:]").sub(str(l), "")).begins_with(k))
 		lines = lines.filter(func(l): return not dup.call(l))
 		desc = desc.filter(func(l): return not dup.call(l))
@@ -984,18 +1075,19 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		kv.append_array(rule_rows(src))
 		for g in p.growth:
 			kv.append({"label": "成长", "text": g, "color": XUiSkin.UP})
-		kv.append_array(affix)
 		if not weak.is_empty():
 			for w in weak:
 				kv.append({"label": "专属", "text": w, "color": XUiSkin.GOLD_LIGHT})
 		elif p.owner != "":
 			kv.append({"label": "专属", "text": p.owner, "color": XUiSkin.TEXT_2})
-		kv.append_array(suit_rows(obj, actor, p.suits))
+		suits = _tidy(suit_rows(obj, actor, p.suits))
+		for q in suits:
+			q["group"] = GROUPS[4]
 		for r in XTianqiAffixText.detail_rule_rows(obj):
 			if str(r).contains("（"):
 				detail.append(str(r).trim_prefix("· "))
 	kv = _tidy(kv)
-	for q in kv:
+	for q in kv + suits:
 		if q.has("spans"):
 			continue
 		q["text"] = group_nums(str(q.text))
@@ -1004,7 +1096,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		if _bare(x) != "" and not _bare(str(obj.get("name", ""))).contains(_bare(x)) and _rx("^(?:武器|防具)?(?:种类|类型)[：:]").search(str(x).strip_edges()) == null:
 			d2.append(fix_typo(str(x).strip_edges()))
 	var lv := int(obj.get("meta", {}).get("req_level", 0))
-	return {"cells": cells, "rows": kv, "detail": detail, "desc": "\n".join(PackedStringArray(d2)), "sub": "%d 级" % lv if lv > 1 else ""}
+	return {"cells": cells, "nums": own, "rows": kv, "affix": affix_items, "suits": suits, "detail": detail, "desc": "\n".join(PackedStringArray(d2)), "sub": "%d 级" % lv if lv > 1 else ""}
 
 
 ## 四位以上的整数加千分位（技能名、「」里的不动）
@@ -1044,7 +1136,7 @@ static func _tidy(rows: Array) -> Array:
 		seen[k] = true
 		var q: Dictionary = r.duplicate()
 		q["head"] = r.label
-		q["group"] = str(r.get("group", GROUPS[3]))
+		q["group"] = str(r.get("group", GROUPS[2]))
 		if r.label == prev:
 			q["label"] = ""
 		prev = r.label
@@ -1058,8 +1150,14 @@ static func dress(d: Dictionary, obj: Dictionary, actor = null) -> void:
 	var secs := []
 	if not b.cells.is_empty():
 		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "base", "cells": b.cells})
+	if not b.nums.is_empty():
+		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_own", "nums": b.nums, "cols": 2})
 	if not b.rows.is_empty():
 		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_kv", "kv_rows": b.rows})
+	if not b.affix.is_empty():
+		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_affix", "nums": b.affix, "cols": 1})
+	if not b.suits.is_empty():
+		secs.append({"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "gear_suit", "kv_rows": b.suits})
 	d["sections"] = secs
 	d["desc"] = ""
 	if b.desc != "":  # 背景文字放最后，不挤上面的数
@@ -1093,7 +1191,7 @@ static func merge_compare(d: Dictionary, lines: Array, old_sec: Dictionary) -> D
 	if at >= 0:
 		secs.remove_at(at)
 	var rows := []
-	for nm in PARAM:
+	for nm in ["等级"] + PARAM:
 		if own.has(nm) or delta.has(nm):
 			rows.append([nm, own.get(nm, ""), delta.get(nm, 0)])
 	return {"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "compare", "cmp": rows}
@@ -1106,7 +1204,12 @@ static func flat_rows(obj: Dictionary, actor = null) -> Array:
 	for i in range(0, b.cells.size(), 2):
 		var pair: Array = b.cells.slice(i, i + 2)
 		out.append({"label": pair[0][0], "text": pair[0][1] + ("" if pair.size() < 2 else "　　%s　%s" % [pair[1][0], pair[1][1]]), "color": XUiSkin.TEXT})
+	if not b.nums.is_empty():
+		out.append({"nums": b.nums, "cols": 2, "text": ""})
 	out.append_array(b.rows)
+	if not b.affix.is_empty():
+		out.append({"nums": b.affix, "cols": 1, "text": ""})
+	out.append_array(b.suits)
 	if b.desc != "":
 		for l in str(b.desc).split("\n", false):
 			out.append({"text": l, "color": XUiSkin.TEXT_3})

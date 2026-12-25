@@ -552,13 +552,13 @@ static func _run_melt(host, s: XState) -> void:
 	await _say(host, str(n.melt_done) % [str(main.name), affix_line(mine[slot])])
 
 
-## 副件选项里的一句：「7 条：极 2、上品 3」
+## 副件选项里的一句：「7 条：天 2、玄 3」
 static func _grade_sum(list: Array) -> String:
 	var parts := PackedStringArray()
 	for g in ["perfect", "fine"]:
 		var n := list.filter(func(x): return str(x.get("grade", "")) == g).size()
 		if n > 0:
-			parts.append("%s %d" % ["极" if g == "perfect" else "上品", n])
+			parts.append("%s %d" % [XTianqiAffixText.grade_name(g), n])
 	return "%d 条%s" % [list.size(), ("：" + "、".join(parts)) if not parts.is_empty() else ""]
 
 

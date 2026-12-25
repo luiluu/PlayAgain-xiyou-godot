@@ -3,7 +3,7 @@
 
 先导出：godot --headless --audio-driver Dummy --path 01_Godot工程 res://tests/t907_gear_dump.tscn -- --out=<json>
 再核对：python3 03_转换工具/装备卡核数.py <json> [--list]
-这里从装备实际读的备注、特性和总账封顶表另算一遍，不用卡面模块的结果；对不上就列出来，退出码 1。
+覆盖：命中等十项、爆伤、所有伤害、三档技能、元素、承伤、破防、招式、套装件数、换普攻。这里从装备实际读的备注、特性和总账封顶表另算一遍，不用卡面模块的结果；对不上就列出来，退出码 1。
 普攻倍率和技能面板导出表（04_验证/T893_技能类别/全技能面板导出.tsv）比。
 """
 import collections
@@ -14,9 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "01_Godot工程/modes/xiyou/tianqi_data"
+ELEMENTS = {}
+SKILLS = {}
 CAPS = json.loads((DATA / "damage_ledger.json").read_text(encoding="utf8"))["split_caps"]
 PARAM = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
-XP = {0: "命中", 1: "闪避", 2: "暴击"}
+XP = {0: "命中", 1: "闪避", 2: "暴击率", 3: "避暴", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "回气"}
+DB = ROOT / "01_Godot工程/modes/xiyou/generated/db"
 
 
 def fmt(v):
@@ -40,25 +43,57 @@ def bucket(v):
     return v["bucket"]
 
 
+def sign(n):
+    return ("+" if n > 0 else "−") + fmt(abs(n) * 100) + "%"
+
+
+def grouped(vals, whole, name):
+    """{系: 数} → [(数, 名目)]：九系同值写一项，同值的几系写在一起。"""
+    out = []
+    base = {e: n for e, n in vals.items() if 1 <= e <= 9 and abs(n) > 1e-9}
+    if len(base) == 9 and len({round(n, 6) for n in base.values()}) == 1:
+        first = base[1]
+        out.append((first, whole))
+        vals = {e: n for e, n in vals.items() if abs(n - first) > 1e-6}
+    by = collections.defaultdict(list)
+    for e, n in sorted(vals.items()):
+        if abs(n) > 1e-9:
+            by[fmt(n * 100)].append((e, n))
+    for es in by.values():
+        out.append((es[0][1], "、".join(ELEMENTS[e] for e, _ in es) + name))
+    return out
+
+
 def expect(v):
-    """这件装备该有的行：{(名目, 文字): 说明}。只算数据里有唯一写法的几项。"""
+    """这件装备该有的项：{(数, 名目): 说明}，从备注、特性、封顶表另算。"""
     out, note, b = {}, v["note"], bucket(v)
-    if v["etype"] == 16 and "Magic Weapon" not in note and len(v["card"]["rows"]) <= 2:
-        return out
+    if v["etype"] == 16 and "Magic Weapon" not in note and len(v["card"]["nums"]) <= 2:
+        return out   # 坐骑只留敏捷和先制
     x = collections.Counter()
+    rate = {}
     for t in v["traits"]:
-        if int(t["code"]) == 22 and int(t["dataId"]) in XP:
-            x[int(t["dataId"])] += t["value"]
+        code, i = int(t["code"]), int(t["dataId"])
+        if code == 22 and i in XP:
+            x[i] += t["value"]
+        elif code == 23 and i in (6, 7):
+            rate[i] = rate.get(i, 1.0) * t["value"]
     for i, n in x.items():
         if abs(n) > 1e-9:
-            out[(XP[i], ("+" if n > 0 else "−") + fmt(abs(n) * 100) + "%")] = "特性 22"
+            out[(sign(n), XP[i])] = "特性 22"
+    if 6 in rate and 7 in rate and abs(rate[6] - rate[7]) < 1e-9:
+        if abs(rate[6] - 1) > 1e-9:
+            out[(sign(rate[6] - 1), "承伤")] = "特性 23"
+    else:
+        for i, n in rate.items():
+            if abs(n - 1) > 1e-9:
+                out[(sign(n - 1), {6: "物理承伤", 7: "魔法承伤"}[i])] = "特性 23"
     # 实战的读法冒号后面不许有空格：写成「: 8」的 8 件（备注录入问题）实战不给，卡面也不写
-    crit = sum(float(m) for m in tags(note, r"<passiveCrHarmRi:([\d.]+)"))
+    crit = sum(float(m) for m in tags(note, r"(?i)<passiveCrHarmRi:(-?[\d.]+)%?>"))
     if crit:
-        out[("爆伤", "+" + fmt(cap(b, "crit_pct", crit / 100) * 100) + "%")] = "爆伤线"
-    bonus = sum(float(m) for m in tags(note, r"<passiveHarmRi:([\d.]+)"))
+        out[(sign(cap(b, "crit_pct", crit / 100)), "爆伤")] = "爆伤线"
+    bonus = sum(float(m) for m in tags(note, r"(?i)<passiveHarmRi:(-?[\d.]+)%?>"))
     if bonus:
-        out[("增伤", "所有伤害 +" + fmt(cap(b, "bonus_pct", bonus / 100) * 100) + "%")] = "伤害加成线"
+        out[(sign(cap(b, "bonus_pct", bonus / 100)), "所有伤害")] = "伤害加成线"
     sk = collections.Counter()
     for t, n in tags(note, r"<SkillTypesDvup([ABC]):\s*([\d.]+)"):
         sk[t] += float(n) / 100
@@ -69,8 +104,64 @@ def expect(v):
         if sk[t]:
             by[fmt(cap(b, "skill_pct", sk[t]) * 100)] += t
     for n, ts in by.items():
-        out[("技能", "%s +%s%%" % (names[ts], n))] = "技能线"
+        out[("+%s%%" % n, names[ts])] = "技能线"
+    # 元素：YEP 元素增幅；<passiveELUP> 要不要算由启封名单定，带这个标签的这里不核
+    if "<passiveELUP" not in note:
+        el = {int(e): cap(b, "element_pct", n) for e, n in v["yep"].get("elementAmplify", {}).items() if n and int(e) in ELEMENTS}
+        heal = el.pop(10, 0)
+        for n, nm in grouped(el, "全系伤害", "伤害"):
+            out[(sign(n), nm)] = "元素增幅"
+        if heal:
+            out[(sign(heal), "治疗")] = "元素增幅（治疗）"
+    # 承伤：每段各扣多少
+    flat = collections.Counter()
+    for e, n in tags(note, r"<passiveHarmRe(\d+):\s*([\d.]+)>"):
+        flat[int(e)] += float(n)
+    flat = {e: n for e, n in flat.items() if n}
+    if len(flat) >= 8 and len(set(flat.values())) == 1:
+        out[("−" + fmt(next(iter(flat.values()))), "每段承伤")] = "减伤线"
+    else:
+        for e, n in flat.items():
+            out[("−" + fmt(n), "每段%s承伤" % ELEMENTS[e])] = "减伤线"
+    # 破防：旧的无视抗性按比例折成无视防御，同一件相同标签只算一次
+    pen = collections.Counter()
+    for e, n in set(tags(note, r"<DepassiveHarmRe(\d+):\s*([+-]?[\d.]+%)>")):
+        pen[int(e)] += float(n[:-1]) / 100
+    di = CAPS.get("def_ignore", {})
+    by = collections.defaultdict(list)
+    for e, n in sorted(pen.items()):
+        if n:
+            by[fmt(min(n / max(1.0, di.get("percent_pen_ratio", 4)), di.get("percent_pen_cap_pct", 15) / 100) * 100)].append(e)
+    for n, es in by.items():
+        out[(n + "%", "无视防御" if len(es) >= 8 else "、".join(ELEMENTS[e] for e in es) + "伤害无视防御")] = "破防"
+    # 招式：同一招写几次相同标签时后一个盖前一个（meta 的读法）
+    sp = {}
+    for i, n in tags(note, r"<SkillPass(\d+):\s*([^>]*%[^>]*)>"):
+        sp[int(i)] = float(re.search(r"[-+]?\d*\.?\d+", n).group()) / 100
+    by = collections.defaultdict(list)
+    for i, n in sorted(sp.items()):
+        nm = SKILLS.get(i, "").replace("·再释放", "").replace("再释放", "")
+        n = cap(b, "skill_pct", n)
+        if n and nm not in by[fmt(n * 100)]:
+            by[fmt(n * 100)].append(nm)
+    for n, nms in by.items():
+        out[(("" if n.startswith("-") else "+") + n + "%", "".join("「%s」" % x for x in nms) + "伤害")] = "招式线"
     return out
+
+
+def suits(v, member):
+    """套装：说明里写的件数档都在卡上，总件数＝全库挂这套的不同名装备数。"""
+    bad = []
+    names = [b for a, b in v["card"]["suits"] if a == ""]
+    for t in names:
+        m = re.search(r"共 (\d+) 件$", t)
+        if m and int(m.group(1)) not in {len(member[s]) for s in v["suits"]}:
+            bad.append("%s 应为 %s 件" % (t, [len(member[s]) for s in v["suits"]]))
+    want = sorted(int(m) for r in v["rows"] for m in re.findall(r"^套装[：:]?[^（(\n]*[（(](\d+)件?[）)]", r[1], re.M))
+    got = sorted(int(a[:-2]) for a, b in v["card"]["suits"] if a.endswith(" 件"))
+    if set(want) - set(got):
+        bad.append("件数档 说明 %s，卡面 %s" % (want, got))
+    return bad
 
 
 def panel():
@@ -87,16 +178,27 @@ def panel():
 
 def main():
     d = json.loads(Path(sys.argv[1]).read_text(encoding="utf8"))
-    pan, bad, n, atk = panel(), [], 0, 0
+    ELEMENTS.update(enumerate(json.loads((DB / "System.json").read_text(encoding="utf8"))["elements"]))
+    SKILLS.update({r["id"]: r["name"] for r in json.loads((DB / "Skills.json").read_text(encoding="utf8")) if r})
+    pan, bad, n, atk, ns = panel(), [], 0, 0, 0
+    kinds = collections.Counter()
+    member = collections.defaultdict(set)
+    for v in d.values():
+        for x in v["all_suits"]:
+            member[x].add(v["name"])
     for k, v in d.items():
         if not v["card"]:
             continue
-        rows = {(a, b) for a, b in v["card"]["rows"]}
+        rows = {(a, b) for a, b in v["card"]["nums"]}
         for want, why in expect(v).items():
             n += 1
+            kinds[why] += 1
             if want not in rows:
-                near = [b for a, b in v["card"]["rows"] if a == want[0]]
-                bad.append("%s %s：%s 应为 %s，卡面 %s（%s）" % (k, v["name"], want[0], want[1], near, why))
+                near = [a for a, b in v["card"]["nums"] if b == want[1]]
+                bad.append("%s %s：%s 应为 %s，卡面 %s（%s）" % (k, v["name"], want[1], want[0], near, why))
+        if v["card"]["suits"]:
+            ns += 1
+            bad += ["%s %s：%s（套装）" % (k, v["name"], x) for x in suits(v, member)]
         for i in tags(v["note"], r"<Replace Attack:\s*(\d+)>"):
             i = int(i)
             if i in pan:
@@ -105,9 +207,10 @@ def main():
                 got = [b for a, b in v["card"]["rows"] if a == "普攻"]
                 if not any(coef(pan[i][1]) == coef(g) for g in got):
                     bad.append("%s %s：普攻 %d 面板「%s」，卡面 %s" % (k, v["name"], i, pan[i][1], got))
-    lost = [(k, v["name"], m) for k, v in d.items() for m in v["miss"] if m[0] in ("none", "dead")]
-    print("核对 %d 件，能力行 %d 条，普攻 %d 条；原版说明写了、启封不生效因而不上卡的 %d 句" % (
-        sum(1 for v in d.values() if v["card"]), n, atk, len(lost)))
+    lost = [(k, v["name"], m) for k, v in d.items() for m in v.get("miss", []) if m[0] in ("none", "dead")]
+    print("核对 %d 件，能力 %d 项，普攻 %d 条，套装 %d 件；原版说明写了、启封不生效因而不上卡的 %d 句" % (
+        sum(1 for v in d.values() if v["card"]), n, atk, ns, len(lost)))
+    print("  " + "，".join("%s %d" % q for q in kinds.most_common()))
     if "--list" in sys.argv:
         for k, nm, m in lost:
             print("  %s\t%s\t%s\t%s" % (k, nm, {"none": "数据里没有", "dead": "启封停用"}[m[0]], m[1]))

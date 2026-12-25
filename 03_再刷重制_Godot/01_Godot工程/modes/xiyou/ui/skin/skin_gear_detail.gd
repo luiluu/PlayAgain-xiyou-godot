@@ -299,9 +299,13 @@ func _para(text: String, w: float, fs: int) -> Array[Vector2i]:
 	return XSkinText.wrap_ranges(text, XUiSkin.font("body"), fs, w)
 
 
+func _num_lines(r: Dictionary, w: float) -> Array:
+	return XSkinNumRows.layout(r.nums, int(r.cols), minf(w, 560.0) if int(r.cols) == 2 else w, XUiSkin.FS_AUX_MAX, XUiSkin.font("body"))
+
+
 ## 名目那一列的宽（没有名目的行 0）
 func _label_w(r: Dictionary) -> float:
-	if not r.has("label"):
+	if not r.has("label") or r.get("wide", false):
 		return 0.0
 	var wide := "消耗"
 	for q in _rows:
@@ -323,6 +327,9 @@ func _measure() -> float:
 		return h1
 	var h := 0.0
 	for r in _rows:
+		if r.has("nums"):
+			h += _num_lines(r, w).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
+			continue
 		h += _para(XStatText.show(str(r.text)), w - _label_w(r), XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
 	return h
 
@@ -434,6 +441,15 @@ func _draw_body() -> void:
 		var lh := roundf(fs * 1.6)
 		var scan_st := XTianqiStateTip.on()
 		for r in _rows:
+			if r.has("nums"):
+				for line in _num_lines(r, w):
+					if y + lh >= 0 and y <= body.size.y:
+						var q: Dictionary = line[0].item
+						if q.has("tip") and line[0].first:
+							_state_hits.append({"rect": Rect2(0, y, w, lh), "hit_rect": Rect2(0, y, w, lh), "state_id": XSkinCard.tip_id(q.tip), "name": str(q.tip.name), "turns_override": ""})
+						XSkinNumRows.draw_line(body, line, 0.0, y + fs * 1.15, w, fs, font)
+					y += lh
+				continue
 			var text := XStatText.show(str(r.text))
 			var base_col: Color = r.get("color", XUiSkin.TEXT_2)
 			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st else []

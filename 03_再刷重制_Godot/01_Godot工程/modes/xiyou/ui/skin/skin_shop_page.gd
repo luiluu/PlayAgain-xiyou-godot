@@ -615,7 +615,7 @@ func equip_section(rec: Dictionary) -> Dictionary:
 			if not a.can_equip(item):
 				lines.append({"left": a.display_name(), "right": "无法装备", "right_color": XUiSkin.TEXT_3})
 				continue
-			var ch := XTianqiGearCard.real_delta(a, XTianqiGearCard.bought(a, item, sc._param_id), sc._param_id) if XTianqiGearCard.on() else int(XTianqiGear.param_of(item, sc._param_id)) - XShop._worst_equipped_param(a, int(item.etypeId), sc._param_id)
+			var ch: int = XTianqiGearCard.real_delta(a, XTianqiGearCard.bought(a, item, sc._param_id), sc._param_id) if XTianqiGearCard.on() else int(XTianqiGear.param_of(item, sc._param_id)) - XShop._worst_equipped_param(a, int(item.etypeId), sc._param_id)
 			lines.append({"left": a.display_name(), "right": _delta(ch), "right_color": _delta_color(ch)})
 		return {"title": "变化　‹ %s ›" % XItemStatusPainter.param_name(sc._param_id), "lines": lines}
 	var idx := clampi(sc._actor_index, 0, members.size() - 1)

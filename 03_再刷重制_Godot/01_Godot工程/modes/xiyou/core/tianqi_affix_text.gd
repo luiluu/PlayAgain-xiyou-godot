@@ -2,8 +2,8 @@ class_name XTianqiAffixText
 extends RefCounted
 ## 天启篇词条的玩家文字（来源：天启篇词条重构设计稿 v0.3），模板在 tianqi_data/affix_text.json。
 ## 只做文字：数值一律从 XTianqiAffixTable 取来填进模板，文字表里不存数；不接装备界面、不掷词条、不碰存档。
-## 行的样子：〔成色标记〕〔稀有标记〕〔光环前缀〕正文，如「物攻 +8%」「极·〔稀有〕每回合有 20% 几率多行动一次」
-## 「上品·全队·八项属性 +5%」。普通不标；连击固定 +1，不标成色。
+## 行的样子：〔成色标记〕〔稀有标记〕〔光环前缀〕正文，如「物攻 +8%」「天·〔稀有〕每回合有 20% 几率多行动一次」
+## 「玄·全队·八项属性 +5%」。成色叫凡、玄、天（D535），凡不标；连击固定 +1，不标成色。
 ## extra 传掷出来的变体：{"element": "fire"}（元素增伤、元素抗性）、{"variant": "draw"/"avoid"}（引敌／避敌）；
 ## 不传时行里写「某一系」「引敌／避敌 ±」，详细说明照样写全。
 ## Python 那边 03_转换工具/天启篇数据校验.py 的 affix_text 检查用同一套填法，改一边要改另一边。
@@ -124,7 +124,7 @@ static func marks(key: String, tier: int, grade: String) -> Array:
 	var out := []
 	var g: Dictionary = data().get("grades", {}).get(grade, {})
 	if not _fixed(key) and str(g.get("mark", "")) != "":
-		out.append({"text": _fill(str(g.mark), f), "color": g.get("color")})
+		out.append({"text": _fill(str(g.mark), f), "color": g.get("color"), "grade": grade})
 	if bool(T.affix(key).get("rare", false)):
 		var r: Dictionary = data().get("rare", {})
 		out.append({"text": str(r.get("mark", "")), "color": r.get("color")})
@@ -296,7 +296,7 @@ static func item_summary_tags(item: Dictionary) -> Array:
 	if rare_n > 0:
 		out.append("稀有")
 	if perfect_n > 0:
-		out.append("极×%d" % perfect_n if perfect_n > 1 else "极")
+		out.append("%s×%d" % [grade_name("perfect"), perfect_n] if perfect_n > 1 else grade_name("perfect"))
 	return out
 
 
@@ -383,6 +383,66 @@ static func help_card_affix_rows(obj: Dictionary) -> Array:
 	return out
 
 
+## 成色叫法：凡、玄、天（D535；内部键 normal／fine／perfect 不改）
+static func grade_name(grade: String) -> String:
+	return str(data().get("grades", {}).get(grade, {}).get("name", ""))
+
+
+## 成色色：和技能档次的凡技、玄技、天技同一组
+static func grade_color(grade: String) -> Color:
+	var k: String = {"normal": "fanji", "fine": "xuanji", "perfect": "tianji"}.get(grade, "fanji")
+	return Color(str(XTianqiSkillCategory._ensure().get("tiers", {}).get(k, {}).get("color", "#c8c4bc")))
+
+
+## 装备卡的随机词条：成色写成小方块、数字提到最前，按天、玄、凡排，同成色照原次序。没有数字打头的照原句写
+static func card_items(obj: Dictionary) -> Array:
+	var list = obj.get("tianqi_affixes", null)
+	if not (list is Array):
+		return []
+	var by := {"perfect": [], "fine": [], "normal": [], "": []}
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		var k := str(a.get("key", ""))
+		var tier := int(a.get("tier", 1))
+		var g := str(a.get("grade", "normal"))
+		var extra: Dictionary = a.get("extra", {}) if a.get("extra") is Dictionary else {}
+		var b := body(k, tier, g, extra)
+		if b == "":
+			continue
+		var fixed := _fixed(k) or k == XTianqiSkillAffix.KEY
+		var it := {"key": k, "num": "", "name": b, "text": b, "tip": tip_data(k, tier, g, extra)}
+		var m := RegEx.create_from_string("^([^，；]+?) ([+−±]?\\d[\\d,.]*%?)$").search(b)
+		if m != null:
+			var n := m.get_string(2)
+			it.num = n if n[0] in ["+", "−", "±"] else "+" + n
+			it.name = m.get_string(1)
+		if bool(T.affix(k).get("rare", false)):
+			it["pre"] = str(data().get("rare", {}).get("mark", ""))
+		if bool(a.get("absorbed", false)):
+			it["pre"] = "〔吸〕" + str(it.get("pre", ""))
+		if not fixed:
+			it["tag"] = grade_name(g)
+			it["tag_color"] = grade_color(g)
+		by["" if fixed else g].append(it)
+	return by.perfect + by.fine + by.normal + by[""]
+
+
+## 点词条看到的：阶、成色、说明，和这一阶三种成色各是多少
+static func tip_data(key: String, tier: int, grade: String, extra := {}) -> Dictionary:
+	var fixed := _fixed(key) or key == XTianqiSkillAffix.KEY
+	var kv := []
+	if not fixed:
+		for g in ["normal", "fine", "perfect"]:
+			var b := body(key, tier, g, extra)
+			if b != "":
+				kv.append({"label": grade_name(g), "text": b, "label_color": grade_color(g), "color": XUiSkin.TEXT if g == grade else XUiSkin.TEXT_2})
+	var lines := Array(detail(key, tier, grade, extra).split("\n", false))
+	var nm := str(T.affix(key).get("name", ""))
+	return {"name": nm if nm != "" else "技能等级", "kind": str(lines[0]).replace("词条", "") if not lines.is_empty() else "", "color": grade_color(grade) if not fixed else XUiSkin.GOLD_LIGHT,
+		"effect": "".join(PackedStringArray(lines.slice(1))), "kv_rows": kv}
+
+
 ## 新皮肤详情牌（XSkinCard）天衣随机词条彩色行 [{text, color, spans}]
 static func skin_affix_rows(obj: Dictionary) -> Array:
 	if not (obj is Dictionary):
@@ -408,7 +468,7 @@ static func skin_affix_rows(obj: Dictionary) -> Array:
 			full += "〔吸〕"
 		for sg in segs:
 			var tx := str(sg.get("text", ""))
-			var col := _ici_color_skin(int(sg.get("color", 1)))
+			var col := grade_color(str(sg.grade)) if sg.has("grade") else _ici_color_skin(int(sg.get("color", 1)))
 			spans.append([tx, col])
 			full += tx
 		out.append({"text": full, "color": _ici_color_skin(line_color(k, g)), "spans": spans})

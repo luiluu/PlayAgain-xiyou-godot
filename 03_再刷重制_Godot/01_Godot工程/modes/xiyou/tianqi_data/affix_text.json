@@ -30,18 +30,18 @@
  },
  "grades": {
   "normal": {
-   "name": "普通",
+   "name": "凡",
    "mark": "",
    "color": null
   },
   "fine": {
-   "name": "上品",
-   "mark": "上品·",
+   "name": "玄",
+   "mark": "玄·",
    "color": 2
   },
   "perfect": {
-   "name": "极",
-   "mark": "极·",
+   "name": "天",
+   "mark": "天·",
    "color": 9,
    "line_color": 9
   }

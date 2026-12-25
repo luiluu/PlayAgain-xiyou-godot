@@ -137,7 +137,11 @@ static func _qiyin_card(rec: Dictionary, d: Dictionary) -> void:
 	var grades: Array = m.get("grades", [])
 	if not grades.is_empty():
 		var g := "／".join(PackedStringArray(grades.map(func(x): return XTianqiQiyin.grade_name(str(x)))))
-		d.sections = [{"title": "", "rows": [{"text": "成色　" + g, "color": XUiSkin.GOLD_LIGHT}]}] + (d.get("sections", []) as Array)
+		var gs := [["成色　", XUiSkin.TEXT_2]]
+		for x in grades:
+			gs.append_array([["／", XUiSkin.TEXT_3]] if gs.size() > 1 else [])
+			gs.append([XTianqiQiyin.grade_name(str(x)), XTianqiAffixText.grade_color(str(XTianqiQiyinEquip.GRADE_KEYS.get(str(x), "normal")))])
+		d.sections = [{"title": "", "rows": [{"text": "成色　" + g, "color": XUiSkin.GOLD_LIGHT, "spans": gs}]}] + (d.get("sections", []) as Array)
 
 
 ## 牌上分节里去掉说明卡的「品质：…」行（小字已写）

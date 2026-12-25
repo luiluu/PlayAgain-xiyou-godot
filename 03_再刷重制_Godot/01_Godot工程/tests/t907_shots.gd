@@ -2,7 +2,7 @@ extends Node
 ## 工具（不是专项）：T907 启封装备卡实机图（装备页候选牌＋展开）。
 ## 用法：godot --audio-driver Dummy --path 01_Godot工程 res://tests/t907_shots.tscn -- --out=<目录> [--only=W:1107,A:2522]
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
-const SAMPLE := ["W:1107", "A:2522", "A:4012", "A:1628", "A:4543", "A:7998"]
+const SAMPLE := ["W:1107", "A:2522", "A:4012", "A:1628", "A:4543", "A:7998", "W:1104"]
 var out_dir := ""
 var keys: Array = SAMPLE
 

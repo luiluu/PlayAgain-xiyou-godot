@@ -131,7 +131,7 @@
   },
   "names": {
     "parts": {"head": "头部", "body": "盔甲", "hands": "护手", "waist": "腰带", "legs": "裤子", "feet": "鞋子"},
-    "grades": {"putong": "普通", "shangpin": "上品", "ji": "极"},
+    "grades": {"putong": "凡", "shangpin": "玄", "ji": "天"},
     "set_glow": "金光",
     "true_glow": "红光"
   }

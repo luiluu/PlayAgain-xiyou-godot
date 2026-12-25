@@ -47,8 +47,8 @@ func _run() -> void:
 			XTianqiGearCard.trace = null
 			all["%s:%d" % ["W" if kind == "weapon" else "A", i]] = {"name": it.name, "etype": int(it.get("etypeId", 0)), "lv": int(it.get("meta", {}).get("req_level", 0)),
 				"grade": XQuality.grade(it), "params": XTianqiGear.effective_params(it), "bucket": XTianqiLedger.bucket_of(it),
-				"note": str(v.get("note", "")), "traits": v.get("traits", []), "yep": ys, "rows": r, "stats": st, "miss": miss,
-				"card": {} if card.is_empty() else {"cells": card.cells, "rows": card.rows.map(func(q): return [q.head, q.text]), "desc": card.desc, "detail": card.detail}}
+				"note": str(v.get("note", "")), "traits": v.get("traits", []), "yep": ys, "rows": r, "stats": st, "miss": miss, "suits": XTianqiGearCard.suit_ids(it), "all_suits": raw.equipment.get("suits", []).map(func(x): return int(x)) if raw.get("equipment") is Dictionary else [],
+				"card": {} if card.is_empty() else {"cells": card.cells, "nums": card.nums.map(func(q): return [q.num, q.name]), "affix": card.affix.map(func(q): return [q.num, q.name]), "suits": card.suits.map(func(q): return [q.head, q.text]), "rows": card.rows.map(func(q): return [q.head, q.text]), "desc": card.desc, "detail": card.detail}}
 	FileAccess.open(out, FileAccess.WRITE).store_string(JSON.stringify(all))
 	print("DUMP ", all.size())
 	kit.teardown()

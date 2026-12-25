@@ -301,7 +301,7 @@ func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false,
 			return true
 		close_state_popup()
 		return false
-	var data := XTianqiStateTip.popup_data(state_id, turns_override)
+	var data: Dictionary = tips.get(state_id, {}) if state_id >= TIP_BASE else XTianqiStateTip.popup_data(state_id, turns_override)
 	if data.is_empty():
 		return false
 	_open_state_id = state_id
@@ -1026,6 +1026,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			y += SECTION_H - 10
 		if sec.has("kv_rows"):
 			y = _kv_rows(t, body, sec.kv_rows, y, x0, w, fs, lh, bottom, dry, true)
+		if sec.has("nums"):
+			y = _nums(t, body, sec, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		var sec_rows: Array = sec.get("rows", [])
 		var ov_fmt := str(sec.get("overflow_hint", ""))
 		var sec_scan_states := str(sec.get("tag", "")) != "detail" and XTianqiStateTip.on()
@@ -1114,17 +1116,54 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			if a > 0.0:
 				XUiSkin.ds(t, f, Vector2(x0, y + off + float(fs) * 1.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(lcol, a))
 		var spans: Array = kv.get("spans", [])
-		var row_scan := scan_states and not is_dim and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器", "套装", "还差"]
+		var row_scan := scan_states and not is_dim and str(kv.get("group", "")) != "套装" and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器"]
 		var val_fs := fs
 		if lbl in ["消耗", "冷却", "等级", "极限"] and txt != "":
 			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x
 			if tw > val_w and tw <= val_w * 1.42:
 				while val_fs > 13 and f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x > val_w:
 					val_fs -= 1
-		if txt == "" and spans.is_empty():
+		if kv.get("wide", false):  # 没有名目、顶格写的一行（套装名）
+			y = _paragraph(t, f, txt, y, x0, w, val_fs, vcol, bottom, spans, dry, row_lh, false)
+		elif txt == "" and spans.is_empty():
 			y += row_lh
 		else:
 			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, val_fs, vcol, bottom, spans, dry, row_lh, row_scan)
+	return y
+
+
+## 点得开的小弹窗内容（词条看成色和三档的数）：号 → {name, kind, color, effect, kv_rows}。号从 TIP_BASE 起，不和状态号撞
+const TIP_BASE := 9000000
+static var tips := {}
+static func tip_id(d: Dictionary) -> int:
+	var id := TIP_BASE + absi(hash([d.get("name", ""), d.get("kind", ""), d.get("effect", ""), str(d.get("kv_rows", []))])) % 900000
+	tips[id] = d
+	return id
+
+
+## 数字在前的行（T907，XSkinNumRows）；带 tip 的整行可点
+func _nums(t: Control, f: Font, sec: Dictionary, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
+	for line in XSkinNumRows.layout(sec.nums, int(sec.get("cols", 1)), w, fs, f):
+		if y + lh > bottom:
+			break
+		var a := _vis(y, lh)
+		if not dry and a > 0.0:
+			var bucket: Array = _state_hits if t == self else _sheet_state_hits
+			var q: Dictionary = line[0].item
+			if q.has("tip"):
+				var id := tip_id(q.tip)
+				var foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == bucket.size()
+				if foc or _open_state_id == id:
+					var sb := StyleBoxFlat.new()
+					sb.bg_color = Color(XUiSkin.GOLD, 0.14 * a)
+					sb.border_color = Color(XUiSkin.GOLD, 0.6 * a)
+					sb.set_border_width_all(1)
+					sb.set_corner_radius_all(4)
+					sb.draw(t.get_canvas_item(), Rect2(x0 - 4.0, y + 1.0, w + 8.0, lh - 2.0))
+				if line[0].first:
+					bucket.append({"rect": Rect2(x0, y, w, lh), "hit_rect": Rect2(x0 - 4.0, y, w + 8.0, lh), "state_id": id, "name": str(q.tip.name), "turns_override": ""})
+			XSkinNumRows.draw_line(t, line, x0, y + fs * 1.1 + (lh - roundf(fs * 1.5)) / 2.0, w, fs, f, a)
+		y += lh
 	return y
 
 
