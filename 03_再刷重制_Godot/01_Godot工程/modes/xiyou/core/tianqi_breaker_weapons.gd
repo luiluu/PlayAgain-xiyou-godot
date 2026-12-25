@@ -2013,7 +2013,7 @@ static func _cleanseable_states(a) -> Array:
 			continue
 		var rec := XDB.rec("States", id)
 		var bt := str(rec.get("meta", {}).get("BuffType", ""))
-		if bt == "不可驱散" or rec.get("meta", {}).has("NoDispel"):
+		if bt == "不可驱散" or rec.get("meta", {}).has("NoDispel") or XTianqiWeakB3A.keeps(a, id):  # T905：替身的转化不洗
 			continue
 		if XTianqiQiyinRule.debuff_state(id) or id == XTianqiElementEffects.ST_BURN or id == XTianqiElementEffects.ST_PARASITE or id == ST_FROSTBITE:
 			out.append(id)

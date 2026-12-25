@@ -849,6 +849,7 @@ static func _variable_writable(id: int) -> bool:
 ## [[动画, 持有者]]，由 battle_scene 在本次弹字前播；移除走行动的资源上下文（removedStates 进结果槽，Remove 块随之触发）。
 static func _break_shield(e: Dictionary, holder: XBattler, state_id: int, c: Dictionary) -> void:
 	_note_anim(int(e.animation), holder, c)
+	XTianqiWeakB3B.shield_broken(holder, state_id, c.get("user"))  # 弱者专属词条 摇光、沙和尚（T911）：她、他给的盾被打掉
 	var resources: XResourceContext = c.get("resources")
 	if resources != null:
 		resources.remove_state(holder, state_id)

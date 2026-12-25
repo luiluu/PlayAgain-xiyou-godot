@@ -368,7 +368,7 @@ static func clear_debuffs(a) -> void:
 	if not knows(a, TYRANT):
 		return
 	for id in a.state_ids.duplicate():
-		if negative_state(int(id)):
+		if negative_state(int(id)) and not XTianqiWeakB3A.keeps(a, int(id)):  # T905：替身的转化不洗
 			a.remove_state(int(id))
 	if CLEAR_DEBUFFS:
 		for p in a.buffs.size():

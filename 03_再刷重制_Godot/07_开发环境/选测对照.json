@@ -158,6 +158,7 @@
     {"match": "03_再刷重制_Godot/01_Godot工程/content/guyu_v2/*", "group": "guyu_art"},
     {"match": "03_再刷重制_Godot/01_Godot工程/content/tianqi/fukong_ult/*", "group": "fukong_ult_art"},
     {"match": "03_再刷重制_Godot/01_Godot工程/content/tianqi/fukong_miemiezi_sv/*", "group": "fukong_miemiezi_sv"},
+    {"match": "03_再刷重制_Godot/01_Godot工程/content/tianqi/fukong_miemiezi_walk/*", "group": "fukong_miemiezi_sv"},
     {"match": "03_再刷重制_Godot/01_Godot工程/content/title/*", "group": "tianqi_title"},
     {"match": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/tianqi_title.gd", "group": "tianqi_title"},
     {"match": "03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_title.*", "group": "tianqi_title"},
