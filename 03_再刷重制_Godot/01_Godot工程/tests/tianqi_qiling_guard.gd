@@ -398,10 +398,13 @@ func _manying() -> void:
 		_check("my_加浓封顶_%d" % row[1], Q.amp(lg, a, "buzhu") == 16 * (100 + mini(50, row[1] + 25)) / 100, Q.amp(lg, a, "buzhu"))
 		_check("my_不放大自己_%d" % row[1], Q.amp(lg, a, "manying") == 30)
 		lg.end_battle(0)
-	# 没有等级的本命（眼罩）不生效
+	# 眼罩（T913 起是正常法宝）：没到上限不生效，到了生效
 	var lg := _begin([[_e("suiji"), _e("manying")]])
-	Q._unit(lg, lg.actors[0]).item = XDB.rec("Armors", 8001)
-	_check("my_眼罩不生效", not G.at_cap(lg, lg.actors[0]))
+	var mask: Dictionary = XDB.rec("Armors", 8001).duplicate(true)
+	Q._unit(lg, lg.actors[0]).item = mask
+	_check("my_眼罩一级不生效", not G.at_cap(lg, lg.actors[0]))
+	mask["level"] = XMagicWeapon.max_level_in(mask, lg.state)
+	_check("my_眼罩满级生效", G.at_cap(lg, lg.actors[0]), mask.level)
 	lg.end_battle(0)
 
 

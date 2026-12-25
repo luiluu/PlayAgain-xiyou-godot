@@ -279,7 +279,7 @@ static func is_cleanse_state(st: Dictionary, hard: bool) -> bool:
 ## cleansable(t)[0]：第一个可净化的硬控制（hard false 连软状态一起算），没有返回 0
 static func first_cleansable(t: XBattler, hard := true) -> int:
 	for st in t.states():
-		if is_cleanse_state(st, hard):
+		if is_cleanse_state(st, hard) and not XTianqiWeakB3A.keeps(t, int(st.id)):  # T905：替身的转化不洗
 			return int(st.id)
 	return 0
 

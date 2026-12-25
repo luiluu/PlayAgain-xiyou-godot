@@ -638,6 +638,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return  # isStateAddable 的 isStateRestrict：受限时防御、凌波舞、鸣贝这类加不上
 	if XTianqiRunewordSigs.blocks_state(self, id) or XTianqiSuits.blocks_state(self, id):
 		return  # T680（2N 镇定）／T778（#181 九天玄女免诅咒类异常）；西游档／关开关恒 false
+	if self is XActor and XTianqiWeakB3B.bears(self, id):
+		return  # 弱者专属词条 罗琳「无异凡人」（T911）：敌人挂给队友的魅惑、混乱、愤怒由她接走（西游档、条目关着恒假）
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:

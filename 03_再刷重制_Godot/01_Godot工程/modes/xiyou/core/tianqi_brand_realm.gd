@@ -1086,7 +1086,7 @@ static func end_turn_cleanse(logic) -> Array:
 			var id := int(sid)
 			if id <= 1:
 				continue
-			if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)):
+			if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)) or XTianqiWeakB3A.keeps(a, id):  # T905：替身的转化不洗
 				continue
 			var st := XDB.rec("States", id)
 			if bool(st.get("tq_unclearable", false)):

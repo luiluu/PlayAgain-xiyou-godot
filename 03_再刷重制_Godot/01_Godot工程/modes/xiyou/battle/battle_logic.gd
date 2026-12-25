@@ -982,6 +982,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 		return false
 	if XTianqiWeakB1C.blocks(self, a, skill):  # 弱者专属词条 白起「长平先赊刀」（T857）：债没还清不能放断天休
 		return false
+	if XTianqiWeakB3B.blocks(self, a, skill):  # 弱者专属词条 齐格鲁德「逆鳞」（T911）：上回合挨过打，不能主动放愤怒连击
+		return false
 	if XTianqiWeakC2B.blocks(self, a, skill):  # 弱者专属词条 孙悟空（T883）：元气不够一颗小的
 		return false
 	if not XTianqiQiyinRule.can_use(self, a, skill):  # 七印祭坛：寂静双数回合、限时用满时只能普攻、防御、用物品
@@ -2012,6 +2014,8 @@ func _end_turn_body() -> Array:
 		ahp = _audit_step("post_qiyin", ahp)
 	XTianqiAffixBattle.end_turn(self)  # 天启篇词条：破绽、压制计时；新异化词条：临终必死、带毒续毒
 	XTianqiWeakAffix.turn_end(self)  # 天启篇弱者专属词条：每自然回合次数清零、受邀标签摘掉
+	logs.append_array(XTianqiWeakB3B.take_logs(self))  # 卡 3B（T911）：沙和尚补放的乱舞、摇光破盾回的 TP
+	logs.append_array(XTianqiWeakB3A.take_logs(self))  # 卡 3A（T905）：杰诺撑过昏迷的回血
 	XTianqiElements.end_turn(self)  # 天启篇元素重做：回合末清虚空吞没、弱点暴露
 	XTianqiRunewordSigs.end_turn(self)  # T680（2L～2O 符文之语招牌回合计时递减与到期清除）
 	logs.append_array(XTianqiBrandRealm.end_turn_cleanse(self))  # T681（3C 境支涤尘）：回合末 15% 几率自身清除 1 个可清除减益（西游档／关开关为空）
@@ -2507,6 +2511,8 @@ func _force_action(p: Array, first_subject: XBattler, from_event := false) -> Ar
 		tq_copy_uses[int(p[2])] = used + 1
 	for u in users:
 		if u.is_dead() or skill.is_empty() or not XTianqiOldSkills.force_ok(self, u, int(p[2])):
+			continue
+		if from_event and XTianqiWeakB3B.mutes(self, u, int(p[2])):  # 弱者专属词条 虎姐「返场」（T911）：说唱改在挨打后
 			continue
 		if from_event:
 			XTianqiSkills.force_cut_begin(self, u, int(p[2]))  # T870：祈求者连放牌带出来的招打折；连放中途暴击追加的不打折；西游档不进
@@ -3061,6 +3067,8 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	var from := skill
 	if not XTianqiWeakC2B.holds_form(self, u, skill):  # 弱者专属词条 美娜「先制猫步」（T883）：寒锋不掷变招，选完目标按敏捷定
 		var act := XTianqiWeakB2A.trick(self, u, skill, forcing)  # 天启篇弱者专属词条 安东尼「魔术戏法」（T882）：三魔术按幕次出，不掷变招
+		if act.is_empty():
+			act = XTianqiWeakB3B.crush_form(self, u, skill, forcing)  # 弱者专属词条 罗琳「无异凡人」（T911）：存着碎甲就不掷变招
 		skill = act if not act.is_empty() else XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
@@ -3547,6 +3555,10 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	var yomi_no_cnt := XYomiJingliu.no_counter(u, skill)
 	var elem_ref := 0.0 if yomi_no_cnt else XDamage.element_reflect_rate(skill, u, t)
 	var mrf := 0.0 if sure else (t.mrf if XDamage.is_magical(skill) else 0.0) + elem_ref  # 属性反弹不看命中类型；T775 西游档黄泉 4 专属技免属性反弹（普通魔反按实际命中类型照旧）
+	if mrf > elem_ref:
+		var still := XTianqiWeakB3A.still_cut(self, t)  # 弱者专属词条 荒天弟「至尊骨」（T905）：傲立时扣掉金璇波纹功的魔法反射，属性反弹不动
+		if still > 0.0:
+			mrf = clampf(t.xparam(5) - still, 0.0, 1.0) + elem_ref
 	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
 		mrf = 0.0
 	if _float("reflection") < mrf:
@@ -3568,10 +3580,12 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not yomi_no_cnt else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
 	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
 		cnt = 0.0
+	if cnt > 0.0 and XTianqiWeakB3B.stops_counter(self, u, skill, t):  # 弱者专属词条卡 3B（T911）：专属还手不被反击；齐格鲁德逆鳞能出时原生反击让位
+		cnt = 0.0
 	if cnt > 0.0 and XTianqiCombat.enemy_counter_blocked(self, u, t):  # T783（D344）：启封一次我方行动最多被敌人反击 1 次
 		cnt = 0.0
 	if cnt > 0.0:
-		var cut := XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「半人马竞技场」：戴着时扣掉反击 1162 那 30%（别的来源不动）
+		var cut := XTianqiWeakB3A.still_cut(self, t) + XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「半人马竞技场」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
 			cnt = clampf(t.xparam(6) - cut, 0.0, 1.0)  # 在未夹的 xparam(6) 上先扣再夹：别的来源叠到 100% 以上时扣完仍可能满（先夹再扣会少算）
 	if cnt > 0.0 and XTianqiSkills.counter_rule(t) != null:
@@ -3605,6 +3619,7 @@ func _counter_guarded(t: XBattler) -> bool:
 
 ## invokeCounterAttack：反击者对行动者普通攻击。cast 非空时换成这一招（天启篇技能重构的反击招，伤害 × scale）
 func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Array:
+	XTianqiWeakB3B.countered(self, t)  # 弱者专属词条 齐格鲁德（T911）：同一根里原生反击和逆鳞只出一个
 	var race_prev = XRaceBattle.derived_begin(self)  # 种族：反击是独立数值来源，不是原行动
 	XBlackFlash.nested += 1  # 黑闪 invokeCounterAttack 包装
 	var prev_scale := XTianqiSkills.follow_scale
@@ -3771,6 +3786,8 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%
 	cri = XTianqiRunewordSigs.cri_force(self, u, skill, cri)  # T680（2L 曜日第 1 回合普攻必暴／2O 怒击反击必暴，在敌暴免之后）
 	var wv := XTianqiWeakC2B.crit_verdict(self, u)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：整招必暴／整招不暴（本来就必暴的照旧）
+	if wv == 0:
+		wv = XTianqiWeakB3A.crit_verdict(self, u)  # 曼德斯「匿影术」（T905）：没露馅的下一招整招必暴
 	if wv != 0 and cri < 1.0:
 		cri = 1.0 if wv > 0 else 0.0
 	return maxf(0.0, cri)

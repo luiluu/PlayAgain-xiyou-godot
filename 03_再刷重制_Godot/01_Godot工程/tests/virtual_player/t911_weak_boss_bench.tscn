@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/virtual_player/t911_weak_boss_bench.gd" id="1"]
+
+[node name="T911Boss" type="Node"]
+script = ExtResource("1")

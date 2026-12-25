@@ -6,6 +6,7 @@ extends Node
 ## 四、六眼：交替时苍、赫不耗魔法；同类照扣。无下限：每回合一次、花 1 苍印拦下敌人单体攻击。
 ## 五、领域信息过载（敌人才判）、术式必中；黑闪回魔法 10%、觉醒中咒力打击补较少的印；自动反转每场一次；进阶二茈·放的防御钩子。
 ## 六、开关：ENABLED 关掉不补数据。
+## 七、眼罩是正常法宝（T913）：1 级、胜利经验与喂入升级、读表属性、浸染系数、满盈、方桌仓库与读档保级、不掷词条；本命表全部底本运行时都有等级和每级属性。
 
 const GOJO := 180
 var results: Array = []
@@ -32,6 +33,8 @@ func _run() -> void:
 	_real_turns()
 	_purple_segments()
 	_unlock()
+	_fabao()
+	_fabao_all_benming()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -415,3 +418,103 @@ func _unlock_persist() -> void:
 	XConfig.path_override = ""
 	XSave.dir_override = ""
 	XConfig._loaded_path = "<unloaded>"
+
+
+func _fabao() -> void:
+	var s := _state()
+	var a: XActor = s.actor(GOJO)
+	a.change_level(99)
+	s.set_variable(20, 36)
+	a.refresh_passive()
+	var J := XTianqiJinran
+	var mask = J.bound_item(s, GOJO)
+	_check("fabao_bound_magic", mask != null and XMagicWeapon.is_magic(mask) and int(XMagicWeapon.level_of(mask)) == 1 and XMagicWeapon.max_level(mask) == 99.0, [XMagicWeapon.level_of(mask), XMagicWeapon.max_level(mask)])
+	_check("fabao_grade", XQuality.grade(mask) == 5 and not mask.has("tianqi_affixes"), [XQuality.grade(mask), mask.get("tianqi_affixes")])
+	_check("fabao_per_level", XActor.magic_per_level(mask) == [17.0, 19.0, 15.0, 17.0, 32.0, 17.0, 18.0, 15.0], XActor.magic_per_level(mask))
+	var hp1 := XActor.magic_param(mask, 0)
+	var mat1 := XActor.magic_param(mask, 4)
+	_check("fabao_table_hp_mat", hp1 > 0.0 and mat1 > 0.0 and XActor.magic_param(mask, 2) == 0.0, [hp1, XActor.magic_param(mask, 2), mat1])
+	# 浸染系数：本命按品阶在原品质百分数上乘倍率（照同档法宝）
+	var tier := int(mask[J.FIELD].tier)
+	_check("fabao_coef", J.item_coef_pct(mask, 180, s) == J.coef_pct(180, tier), [tier, J.item_coef_pct(mask, 180, s)])
+	mask[J.FIELD].tier = J.MAX_TIER
+	var mat_top := XActor.magic_param(mask, 4)
+	_check("fabao_coef_tier_up", mat_top > mat1, [mat1, mat_top])
+	mask[J.FIELD].tier = tier
+	# 战斗胜利经验、满级读表
+	XMagicWeapon.gain_exp(mask, 50.0, a)
+	_check("fabao_exp", int(XMagicWeapon.level_of(mask)) == 1 and XMagicWeapon.exp_of(mask) == 50.0, [XMagicWeapon.level_of(mask), XMagicWeapon.exp_of(mask)])
+	var mat_before := a.mat
+	XMagicWeapon.gain_exp(mask, 100.0, a)
+	_check("fabao_level_up", XMagicWeapon.level_of(mask) > 1.0 and a.mat > mat_before, [XMagicWeapon.level_of(mask), mat_before, a.mat])
+	# 喂入：眼罩当目标能吃；当材料仍是本命不能喂
+	var junk_id := 0
+	for r in XDB.table("Armors"):
+		if r is Dictionary and str(r.get("name", "")) != "" and int(r.get("etypeId", 0)) == 3 and XQuality.grade(r) == 0 and not str(r.get("note", "")).contains("req_actors"):
+			junk_id = int(r.id)
+			break
+	s.gain_gear("armor", junk_id, 1)
+	var junk: Dictionary = s.gear.back()
+	var lv0 := XMagicWeapon.level_of(mask)
+	var xp0 := XMagicWeapon.exp_of(mask)
+	var fed := XFabaoFeed.feed(s, mask, [junk], a)
+	_check("fabao_feed", int(fed.used) == 1 and (XMagicWeapon.level_of(mask) > lv0 or XMagicWeapon.exp_of(mask) > xp0), [junk_id, fed])
+	_check("fabao_feed_menu", not XFabaoFeed.actions(s, mask).is_empty())
+	# 满盈：没到上限不生效，到了生效
+	var lg := _logic(s)
+	_check("fabao_manying_low", not XTianqiQilingGuard.at_cap(lg, _unit_of(lg)), XMagicWeapon.level_of(mask))
+	mask.level = XMagicWeapon.max_level(mask)
+	mask.exp = 7.0
+	a.refresh_passive()
+	_check("fabao_manying_cap", XTianqiQilingGuard.at_cap(lg, _unit_of(lg)), XMagicWeapon.level_of(mask))
+	lg.end_battle(0)
+	# 脱下、进出方桌仓库、穿回
+	var slot := a.equip_slots().find(XGojo.ARMOR_SLOT_TYPE)
+	XEquipment.change(s, a, slot, null)
+	XWarehouse.create(s, "<T913:20>")
+	XWarehouse.open(s, "<T913>")
+	var in_ok := XWarehouse.deposit(s, "armor", mask)
+	var stored: Array = XWarehouse.stored(s, "armor")
+	var out_ok := not stored.is_empty() and XWarehouse.withdraw(s, "armor", stored[0].rec)
+	var back: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "armor" and int(e.base) == XGojo.ARMOR)
+	_check("fabao_warehouse", in_ok and out_ok and back.size() == 1 and XMagicWeapon.level_of(back[0]) == 99.0 and XMagicWeapon.exp_of(back[0]) == 7.0, [in_ok, out_ok, back.size()])
+	XEquipment.change(s, a, slot, back[0])
+	# 读档两次：等级、经验、浸染词条都在，只有一件
+	var jin := _norm(back[0][J.FIELD])
+	var seen := []
+	for i in range(2):
+		XState.current = XState.from_dict(JSON.parse_string(JSON.stringify(XState.current.to_dict())))
+		var s2 := XState.current
+		var w = J.bound_item(s2, GOJO)
+		var all: Array = s2.gear.filter(func(e): return str(e.get("kind", "")) == "armor" and int(e.base) == XGojo.ARMOR)
+		for e in s2.actor(GOJO).raw_equip_list():
+			if e is Dictionary and str(e.get("kind", "")) == "armor" and int(e.base) == XGojo.ARMOR:
+				all.append(e)
+		seen.append([all.size(), -1.0 if w == null else XMagicWeapon.level_of(w), -1.0 if w == null else XMagicWeapon.exp_of(w), w != null and _norm(w[J.FIELD]) == jin])
+	_check("fabao_reload", seen == [[1, 99.0, 7.0, true], [1, 99.0, 7.0, true]], seen)
+
+
+static func _norm(v) -> String:
+	return JSON.stringify(JSON.parse_string(JSON.stringify(v)), "", true)
+
+
+func _unit_of(lg: XBattleLogic) -> XActor:
+	for x in lg.actors:
+		if x is XActor and int(x.actor_id) == GOJO:
+			return x
+	return null
+
+
+## 启封可用角色的专属法宝（本命表底本）按运行时数据库（含代码补的、改过备注的）都要有等级和每级属性
+func _fabao_all_benming() -> void:
+	var bad := []
+	var n := 0
+	for key in XTianqiJinran.data().get("benming", {}):
+		if str(key).begins_with("_"):
+			continue
+		for base in XTianqiJinran.legal_bases(int(key)):
+			n += 1
+			var r := XDB.rec("Armors", int(base))
+			if not XMagicWeapon.is_magic(r) or XMagicWeapon.raw_max_level(r) <= 1.0 or XPower.magic_growth(r).all(func(v): return float(v) == 0.0):
+				bad.append([key, base])
+	_check("all_benming_have_level_and_growth", n >= 154 and bad.is_empty(), [n, bad])
