@@ -702,7 +702,7 @@ static func extend_targets(a, skill: Dictionary, list: Array) -> Array:
 	var key := key_of(skill)
 	var cover: Array = beneficiaries(a).list
 	if key in ["huiguang", "libi"]:
-		for t in cover:
+		for t in XTianqiBrand.filter_team(XBinding._logic(), a, cover):  # T902 不合群：星影是代码挑的，过线的不加
 			if not list.has(t):
 				list.append(t)
 	elif key == "lengguang":
@@ -787,6 +787,8 @@ static func _cast(logic, a, key: String, targets: Array, setup: Dictionary, prot
 	var skill := _key_skill(key)
 	var dead_scope := int(skill.get("scope", 0)) in [9, 10]
 	var list := targets.filter(func(x): return x != null and (x.is_dead() if dead_scope else x.is_alive()))
+	if key in ["huiguang", "libi"] and list != [XBinding.host(a)]:
+		list = XTianqiBrand.filter_team(logic, a, list)  # T902 不合群：给几个人、给代码挑的人，过线的不收；只给宿主的算点名
 	if list.is_empty():
 		return false
 	if gate_trigger != null and not XTianqiLedger.take_module_derived(logic, a, "module.xuan.follow_up", gate_trigger):  # 期四（T130）棱光每回合次数；关着恒真
