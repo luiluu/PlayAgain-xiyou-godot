@@ -34,6 +34,9 @@ g（普攻写总倍率）：技能面板现在的写法就是「每段 物攻 ×
 6. 错字：已登记 15 处（`XTianqiGearCard.TYPO`），背景文字只读了约三成，剩下的要扫完并列清单。
 7. 专项（撤掉会红）、西游档同种子对照、选测、数据校验、发行空壳 check、交付自检都没做；并 t935／t928 返修。
 
+已跑：语法检查 1699 个 0 问题；`xiyou_ui_skin_1c`（断言已改成新表）、`xiyou_gear_detail`、`xiyou_tianqi_stat_text`、`xiyou_tianqi_affix_text`、`xiyou_ui_skin_shop` 通过；核数脚本通过。没跑云端：还是 WIP。
+另一处要查：W1503 破杀说明写附加「残毒」，数据另挂「碎甲V」，要确认残毒是不是真的有。
+
 ## 可优化
 
 - 无
