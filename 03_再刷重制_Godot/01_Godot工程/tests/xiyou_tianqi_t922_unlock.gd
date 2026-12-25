@@ -32,6 +32,7 @@ class Host extends RefCounted:
 var passed := 0
 var total := 0
 var out_dir := ""
+var pool_part := false  # 场景 xiyou_tianqi_t922_unlock_pool 跑二、三、四；本场景跑一、五
 var weak := []
 
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 	var runner := Node.new()
 	runner.set_script(get_script())
 	runner.set_meta("runner", true)
+	runner.set("pool_part", name == "TianqiT922UnlockPool")
 	get_tree().root.add_child.call_deferred(runner)
 
 
@@ -116,7 +118,7 @@ func _fight(s: XState, rounds: int, result := 0, mid := Callable(), re := false)
 
 
 func _run() -> void:
-	var dir := TestEnv.isolate("xiyou_tianqi_t922_unlock")
+	var dir := TestEnv.isolate("xiyou_tianqi_t922_unlock" + ("_pool" if pool_part else ""))
 	XSplashScreen.shown = true
 	XUpdateClient.ENABLED = false
 	XMessageBox.auto = true
@@ -126,14 +128,17 @@ func _run() -> void:
 	XTianqiHorsemen.reload_table()
 	_lock()
 	weak = XTianqi.pool("lianyu")[XTier.WEAK].filter(func(id): return not XActorModules.IDS.has(id))
-	if out_dir == "":
-		await _fukong()
-		await _miemiezi()
-		await _persist()
+	if out_dir != "":
+		await _real()
+	elif pool_part:
 		_locked()
 		await _unlocked()
 		await _others()
-	await _real()
+	else:
+		await _fukong()
+		await _miemiezi()
+		await _persist()
+		await _real()
 	if out_dir != "":
 		await _screens()
 	XTianqi.local_free_pick_override = ""
@@ -433,6 +438,7 @@ func _real() -> void:
 	s.map_id = 4
 	s.x = XTianqi.HALL_POS.x
 	s.y = XTianqi.HALL_POS.y
+	s.flags.tianqi["draws"] = XTianqi.DRAW_MAX  # 大厅里不再弹抽角色
 	for id in s.party:
 		s.actor(id).change_level(99)
 		s.actor(id).recover_all()
@@ -443,9 +449,7 @@ func _real() -> void:
 		return
 	var m := get_tree().current_scene as XMapScene
 	var got := []
-	var go := func():
-		got.append(await XTianqiWarLine.run_final(m, s))
-	go.call()
+	_final(m, s, got)
 	Engine.time_scale = 6.0
 	var turns := [0]
 	for _i in 20000:
@@ -465,13 +469,19 @@ func _real() -> void:
 		XMessageBox.auto = false
 		var shown := await _wait_toast(m)
 		check("real.toast_shown", shown)
-		await _shots("解锁提示", func(): await _frames(2))
+		await _shots("解锁提示", func(): await get_tree().create_timer(6.0).timeout)  # 等字出全、成就弹窗散掉
 		XMessageBox.auto = true
 		return
 	await _wait(func(): return not got.is_empty(), 6000)
 	check("real.unlock", got == [0] and _is([181] if turns[0] <= int(XTianqiUnlock.rule(181).max_rounds) else []), [got, turns[0]])
+	await _wait(func(): return not m.busy, 600)
+	await _frames(30)
 	m.queue_free()
-	await _frames(3)
+	await _frames(10)
+
+
+func _final(m: XMapScene, s: XState, got: Array) -> void:
+	got.append(await XTianqiWarLine.run_final(m, s))
 
 
 ## 一句一句按过去，停在解锁那句
@@ -517,6 +527,7 @@ func _screens() -> void:
 		m.queue_free()
 	await _frames(3)
 	XState.current = _state("lianyu", weak.slice(0, 5))
+	await get_tree().create_timer(6.0).timeout  # 等成就弹窗散掉
 	for skin in [true, false]:
 		XConfig._values["codexUiSkin"] = skin
 		for id in BOTH:
