@@ -228,14 +228,14 @@ func _rip_auto() -> void:
 func _rip_fault() -> void:
 	var off := _rip([2094], 2094)
 	var base := _six(off.a)
+	_check("rip.fault_never_off", off.lg.actors.all(func(m): return not m.state_ids.has(962)))
 	var on := _rip([2094, 5498], 2094)
 	var a: XActor = on.a
 	var six := _six(a)
 	if a.state_ids.has(962):
 		a.remove_state(962)
 		six = _six(a)
-	_check("rip.atk_mat", absf(six[0] - base[0] * 0.9) <= 2.0 and absf(six[2] - base[2] * 0.9) <= 2.0 and six[1] == base[1], [base, six])
-	_check("rip.fault_never_off", off.lg.actors.all(func(m): return not m.state_ids.has(962)))
+	_check("rip.atk_mat", absf(six[0] / base[0] - 0.9) < 0.005 and absf(six[2] / base[2] - 0.9) < 0.005 and six[1] == base[1], [base, six])
 	# 20%：治疗 60 次，每次全队各掷一次；数在 10%～30% 之间
 	var lg: XBattleLogic = on.lg
 	var got := 0
@@ -281,7 +281,9 @@ func _saint() -> void:
 func _cards927() -> void:
 	XState.current = _state(108)
 	var dom := _card(5682)
-	_check("card.5682", dom.contains("奈叶") and dom.contains("六维 +5%") and dom.contains("当前魔法高于 50% 时") and dom.contains("+10%") and dom.contains("不叠加"), dom)
+	_check("card.5682", not dom.contains("{") and dom.contains("六维 +5%") and dom.contains("当前魔法高于 50% 时为 +10%") and dom.contains("不叠加") and not dom.contains("等级*1%"), dom)
+	for id in [5694, 5698]:
+		_check("card.%d" % id, _card(id).contains("当前魔法高于 50% 时「魔法领域」已是 +10%"), _card(id))
 	for r in [[5688, "魔法领域"], [5693, "穹极"], [5695, "魔法领域"], [5701, "魔法领域"]]:
 		var c := _card(r[0])
 		_check("card.%d" % r[0], c.contains("已并入「%s」" % r[1]) and not c.contains("1阶") and not c.contains("刷新领域"), c)

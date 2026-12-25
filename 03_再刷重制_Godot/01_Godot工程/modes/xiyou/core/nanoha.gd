@@ -334,10 +334,10 @@ const STAR_COST := 1789  # 最大生命 −30%；「全力全開」5699 免疫�
 const PHOENIX := 1769
 const DOMAIN_TQ := 10818
 const DOMAIN_STAR := 10882
-const PHOENIX_RATE := 0.1
+static var PHOENIX_RATE := 0.1  # 10% 还是 5% 待全员重量定（T890），量数台直接改这里
 ## T927 设计稿补两条：
 ## 当前魔法高于 50% 时领域也是 +10%。和星煌任一满足就用 DOMAIN_STAR，都满足也只有这一条；每回合开始判一次，放姿态、穹极和换人时重判。
-const DOMAIN_MP := 0.5
+static var DOMAIN_MP := 0.5  # 量数台改成 2.0＝这条不生效
 ## 魔力强化 5702：凤霞效果 ×1.2（乘在 PHOENIX_RATE 上，底数另定时跟着变）；穹极再给其他在场队友各清 1 个减益。
 const POWER := 5702
 const POWER_PHOENIX := 1.2
