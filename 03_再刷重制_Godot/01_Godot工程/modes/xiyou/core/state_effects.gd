@@ -333,6 +333,27 @@ class PhaseValueProgram:
 		return super._math(node)
 
 
+## 确认阶段的状态行（难度被动等价 → 套装归池）。T900：预演在只读窗口里时同一个人只拼一次，窗口里有写入照样作废（同 O-348）。返回的数组只读
+static func _confirm_rows(holder: XBattler, rows: Array, execute: bool) -> Array:
+	if execute or not (holder is XActor and XActor.READ_MEMO and XActor._read_depth > 0):
+		return _confirm_rows_now(holder, rows)
+	var m: Dictionary = (holder as XActor)._read_memo()
+	if m.has("cfr"):
+		if XActor.READ_VERIFY:
+			(holder as XActor)._read_verify("confirm_rows", m.cfr, _confirm_rows_now(holder, rows))
+		return m.cfr
+	var gen := XActor._read_gen
+	var fresh := _confirm_rows_now(holder, rows)
+	if gen == XActor._read_gen:
+		m.cfr = fresh
+	return fresh
+
+
+static func _confirm_rows_now(holder: XBattler, rows: Array) -> Array:
+	rows = XTianqiNoDiffPassive.confirm_rows(holder, rows)  # 天启篇：三个难度被动的结算伤害改读数值表，按原状态位置插入（O-421）
+	return XTianqiLedger.suit_confirm_rows(holder, rows)  # 天启篇伤害加成总账期二：套装状态「结果 ×k」对敌人改进③，这一步不再乘
+
+
 ## 对持有者当前的状态（快照、按状态顺序）分发一个 phase。ctx：Action 版给 {"attacker", "defender", "item"}；Battler 版可空。
 static func run(phase: String, holder: XBattler, ctx := {}) -> float:
 	var value := float(ctx.get("value", 0.0))
@@ -342,8 +363,7 @@ static func run(phase: String, holder: XBattler, ctx := {}) -> float:
 	# processStateEval uses states directly; typestates owns all action/turn lists.
 	var rows: Array = holder.states().duplicate() if phase in ["battle", "victory", "escape", "defeat"] else holder.effect_states(phase, execute).duplicate()
 	if phase == "confirm":
-		rows = XTianqiNoDiffPassive.confirm_rows(holder, rows)  # 天启篇：三个难度被动的结算伤害改读数值表，按原状态位置插入（O-421）
-		rows = XTianqiLedger.suit_confirm_rows(holder, rows)  # 天启篇伤害加成总账期二：套装状态「结果 ×k」对敌人改进③，这一步不再乘
+		rows = _confirm_rows(holder, rows, execute)
 		rows = XTianqiAttackLine.confirm_rows(rows)  # T863：千刃乱雨不随普攻多打的那几下触发
 		rows = XTianqiLedger.live_confirm_rows(holder, rows)  # 期四 live 增伤（T185 样板、T187 铺开，POOL_LIVE）：归池或停用的那一步对敌人不再乘
 		if XTianqiLedger.auditing(holder):

@@ -94,7 +94,7 @@ static func entry(key: String) -> Dictionary:
 	return e if e is Dictionary else {}
 
 
-## 这一条开着没有（按条开关，默认关）
+## 这一条开着没有（按条开关；T900 起除 w48 都开着）
 static func enabled(key: String) -> bool:
 	var e := entry(key)
 	return not e.is_empty() and bool(e.get("enabled", false)) and (WEAK_EXTRA_COST or not e.has("extra_cost"))
@@ -676,7 +676,24 @@ static var proj_ids_builds := 0
 
 
 ## 这个人放 skill_id 时的投影规格（没有＝{}）：本人装着、条目开着、天启篇档、角色卡开着
+## T900：只读窗口里同一个人同一招只查一次（选招一次几十段伤害，每段问两遍）；窗口里有写入照样作废（同 O-348）。返回的字典只读，不许改
 static func proj_of(a, skill_id: int, s = null) -> Dictionary:
+	if s != null or not (a is XActor and XActor.READ_MEMO and XActor._read_depth > 0):
+		return _proj_of_now(a, skill_id, s)
+	var m: Dictionary = (a as XActor)._read_memo()
+	var key := "pj%d" % skill_id
+	if m.has(key):
+		if XActor.READ_VERIFY:
+			(a as XActor)._read_verify(key, m[key], _proj_of_now(a, skill_id))
+		return m[key]
+	var gen := XActor._read_gen
+	var fresh := _proj_of_now(a, skill_id)
+	if gen == XActor._read_gen:
+		m[key] = fresh
+	return fresh
+
+
+static func _proj_of_now(a, skill_id: int, s = null) -> Dictionary:
 	if XIYOU_SKIP and not on(s):
 		return {}
 	if not (a is XActor) or not _proj_ids().has(skill_id) or not on(s) or not XTianqiSkills.cards_on(s):

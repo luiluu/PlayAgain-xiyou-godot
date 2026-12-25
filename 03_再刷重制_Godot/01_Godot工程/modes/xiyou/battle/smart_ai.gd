@@ -100,11 +100,81 @@ static func choose(l: XBattleLogic, a: XActor, cannon_only := false, allow_items
 	var still := preview_on()  # T900：只在启封的统一预览里记敌人的能力项，西游档照旧
 	if still:
 		XEnemy.still_begin()
-	var r := XSmartAI.new(l, a)._choose(cannon_only, allow_items)
+	var ai := XSmartAI.new(l, a)
+	if still:
+		ai._take_warm()
+	var r := ai._choose(cannon_only, allow_items)
 	if still:
 		XEnemy.still_end()
 	XActor.read_end()
 	return r
+
+
+## T900（O-待定）：启封统一预览选一次招要给每个能放的招对每个敌人各走一遍正式伤害链，招多敌多时手机上会顿一下。
+## 战斗界面轮到自动行动的人时先分几帧把这些估伤算好（warm_begin → 每帧 warm_step），choose 直接取用；选招过程和结果一字不变。
+## 帧与帧之间有任何已知写入（XActor._write_gen 变了）或换了人、换了回合，就整份作废，choose 照旧一次算完。
+## 只在 preview_on 时用，西游档不进。回退：WARM_FRAMES = false
+static var WARM_FRAMES := true
+## 每帧最多算多久（微秒）；单个估伤不拆，会略微超出
+const WARM_BUDGET_USEC := 16000
+static var _warm := {}
+## 专项量数：choose 用上了几次预先算好的估伤
+static var warm_hits := 0
+
+
+static func warm_begin(l: XBattleLogic, a: XActor) -> bool:
+	_warm = {}
+	if not WARM_FRAMES or not CHOOSE_WINDOW or not preview_on() or not XConfig.smart_ai():
+		return false
+	_warm = {"ai": XSmartAI.new(l, a), "turn": l.turn, "gen": XActor._write_gen, "jobs": null, "at": 0}
+	return true
+
+
+## 算一帧的量；还没算完返回 true
+static func warm_step() -> bool:
+	if _warm.is_empty():
+		return false
+	var ai: XSmartAI = _warm.ai
+	if _warm.gen != XActor._write_gen or _warm.turn != ai.logic.turn:
+		_warm = {}
+		return false
+	var end := Time.get_ticks_usec() + WARM_BUDGET_USEC
+	XActor.read_begin()
+	XEnemy.still_begin()
+	if _warm.jobs == null:
+		_warm.jobs = ai._warm_jobs()
+	while _warm.at < _warm.jobs.size() and Time.get_ticks_usec() < end:
+		var job: Array = _warm.jobs[_warm.at]
+		ai.expected_damage(ai.actor, job[0], job[1])
+		_warm.at += 1
+	XEnemy.still_end()
+	XActor.read_end()
+	_warm.gen = XActor._write_gen  # 估算自己借改 MP 也会换代；这一帧里没有别人写
+	return _warm.at < _warm.jobs.size()
+
+
+## 要预先算的 [目标, 招]：和 _choose 量伤害尺度那一遍同一批（少列、多列都只影响快慢，不影响结果）
+func _warm_jobs() -> Array:
+	var out := []
+	var foes: Array = logic.alive(logic.enemies)
+	for s in skill_list() + [XTianqiReid.command_attack(logic, actor)]:
+		if not legal(s, false):
+			continue
+		var rec := valued(s, false)
+		if _tq_entry(rec) or not int(rec.get("damage", {}).get("type", 0)) in [1, 5] or not for_opponent(directed(s, false)):
+			continue
+		for t in foes:
+			out.append([t, rec])
+	return out
+
+
+func _take_warm() -> void:
+	var w := _warm
+	_warm = {}
+	if w.is_empty() or w.ai.logic != logic or w.ai.actor != actor or w.turn != logic.turn or w.gen != XActor._write_gen:
+		return
+	_damage_cache = w.ai._damage_cache
+	warm_hits += 1
 
 
 ## O-392：智能选招整段共用一个只读窗口（自动战斗每次轮到角色时算一遍，原来每读一项能力值各开各的窗口、

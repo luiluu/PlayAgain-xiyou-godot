@@ -1599,6 +1599,9 @@ func _command(u: XBattler):
 		return auto_roar
 	if u is XActor and XTianqiElementEffects.pending_skip(logic, u):
 		return logic.decide(u)  # 天启篇元素停手（T480）：这一位会被跳过，不开指令窗
+	if u is XActor and logic.can_move(u) and (logic.auto or XHangUp.is_active(XState.current)) and XSmartAI.warm_begin(logic, u):
+		while XSmartAI.warm_step():  # T900：启封智能选招的估伤分几帧算，免得一帧里算完顿一下
+			await get_tree().process_frame
 	# 挂机中队员按自动战斗行动（Game_BattlerBase.isAutoBattle）
 	if u is XActor and logic.can_move(u) and XHangUp.is_active(XState.current):
 		# 技能顺序表／智能战斗AI（XBattleLogic.auto_battle_action）
