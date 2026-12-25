@@ -183,7 +183,7 @@ static func start_battle(logic) -> void:
 	if logic.has_meta(META):
 		logic.remove_meta(META)
 	if on(logic.state):
-		logic.set_meta(META, {"units": {}, "frames": [], "direct": null, "pre": 0.0})
+		logic.set_meta(META, {"units": {}, "frames": [], "direct": null, "seg": false, "pre": 0.0})
 
 
 static func finish(logic) -> void:
@@ -275,7 +275,7 @@ static func direct_begin(logic, u, skill: Dictionary, t):
 
 
 static func _is_main(logic, f: Dictionary, u, skill: Dictionary, t) -> bool:
-	return bool(f.main) and is_same(f.u, u) and int(f.skill.get("id", -1)) == int(skill.get("id", 0)) and XBattleLogic.is_item(f.skill) == XBattleLogic.is_item(skill) \
+	return bool(f.main) and int(logic._exec_depth) == 1 and is_same(f.u, u) and int(f.skill.get("id", -1)) == int(skill.get("id", 0)) and XBattleLogic.is_item(f.skill) == XBattleLogic.is_item(skill) \
 		and is_same(t, logic._direct_target) and XTianqiBreaker.deriving == 0 and not XLiuying.sub and XTianqiSkills.counter_depth == 0 \
 		and not XTianqiWeakAffix.in_derived(logic) and not XTianqiQiyinEffects.in_derived(logic) and not XTianqiWeaponRework.deriving and not XTianqiLedger.is_recast(logic)
 
@@ -358,10 +358,27 @@ static func def_ignore_rate(a, b, item: Dictionary, options: Dictionary) -> floa
 	return float(_rampart(options.get("tianqi_logic", XAlienBattle.active_logic()), a, item).get("def_ignore", 0)) / 100.0
 
 
-## 扣敌人护盾那一处：对护盾伤害 +50%。打穿后剩下的按原伤害折回，照旧减半
+## XBattleLogic.execute_hp_damage 开头：这次扣血是不是主段自己那一下。只有 apply 的伤害段会带招（item），
+## 命中后引出的附伤、溅射、器灵都是空的，所以直接命中还没收尾时夹进来的也分得开。返回外层的值，结尾还给 seg_end
+static func seg_begin(logic, item: Dictionary) -> bool:
+	var st := _st(logic)
+	if st.is_empty():
+		return false
+	var prev: bool = st.seg
+	st.seg = st.direct == true and not item.is_empty()
+	return prev
+
+
+static func seg_end(logic, prev: bool) -> void:
+	var st := _st(logic)
+	if not st.is_empty():
+		st.seg = prev
+
+
+## 扣敌人护盾那一处：只认主段自己那一下，记扣盾前的数；裂垒对护盾伤害 +50%。打穿后剩下的按原伤害折回，照旧减半
 static func absorb_shield(logic, u, t, value: float) -> float:
 	var st := _st(logic)
-	if st.is_empty() or st.direct != true or not (t is XEnemy) or value <= 0.0 or float(t.shield) <= 0.0:
+	if st.is_empty() or not bool(st.seg) or not (t is XEnemy) or value <= 0.0 or float(t.shield) <= 0.0:
 		return t.absorb_shield(value)
 	st.pre += value  # after_apply 用：扣盾前本应受的伤害
 	var f := _rampart(logic, u, st.frames[-1].skill)
