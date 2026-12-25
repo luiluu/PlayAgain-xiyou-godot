@@ -132,6 +132,27 @@ func _shelves() -> void:
 	check("boxue_39_no", not low.can_equip(a))
 
 
+## 覆盖层前后，全部敌人掉落行里的装备多了哪些、少了哪些（通用池从这里挑）
+func _pool_delta() -> Array:
+	var sets := [{}, {}]
+	for e in XDB.table("Enemies"):
+		if not e is Dictionary:
+			continue
+		for i in 2:
+			var x: Dictionary = XTianqiAbyss.enemy(e) if i == 1 else e
+			for d in x.get("dropItems", []):
+				if int(d.get("kind", 0)) in [2, 3] and float(d.get("denominator", 0)) > 0:
+					sets[i]["%d:%d" % [int(d.kind), int(d.dataId)]] = true
+			for d in XBattleLogic._extra_drops(x):
+				if int(d.kind) in [2, 3]:
+					sets[i]["%d:%d" % [int(d.kind), int(d.id)]] = true
+	var plus: Array = sets[1].keys().filter(func(k): return not sets[0].has(k))
+	var minus: Array = sets[0].keys().filter(func(k): return not sets[1].has(k))
+	plus.sort()
+	minus.sort()
+	return [plus, minus]
+
+
 func _bodies160(g: String) -> int:
 	var s := XState.current
 	s.map_id = 160
@@ -185,6 +206,12 @@ func _drops() -> void:
 # ---- 3 ----
 
 func _floors() -> void:
+	var pd := _pool_delta()
+	check("pool_delta_plus", pd[0] == ["2:1396", "3:2604"], pd[0])
+	var gone: Dictionary = {}
+	for k in XTianqiAbyss.data().remove:
+		gone[str(k).replace("weapon", "2").replace("armor", "3")] = true
+	check("pool_delta_minus_only_dead", pd[1].size() == 41 and pd[1].all(func(k): return gone.has(k)), pd[1])
 	var s := Kit.new_game()
 	s.set_variable(20, 30)
 	var maps: Dictionary = XTianqiEnemyLine.table().floor_by.maps
