@@ -290,3 +290,46 @@ func _xiyou() -> void:
 	var y: String = snap.call()
 	_turn(true)
 	_check("xiyou_same", x == y and x.length() > 1000, [x.length(), y.length()])
+	# 真打：同种子、不强制暴击，开关开、关逐下比伤害、消耗、状态和能力减益
+	var log_on := _xiyou_fights(true)
+	var log_off := _xiyou_fights(false)
+	_turn(true)
+	var hurt := log_on.filter(func(r): return r.dealt > 0.0).size()
+	var bad := range(log_on.size()).filter(func(i): return JSON.stringify(log_on[i]) != JSON.stringify(log_off[i])).map(func(i): return [log_on[i], log_off[i]])
+	_check("xiyou_fight_same", not XTianqi.active(XState.current) and log_on.size() == 30 and hurt >= 21 and bad.is_empty(), [log_on.size(), hurt, log_on.map(func(r): return [r.id, r.dealt]), bad.slice(0, 2)])
+
+
+## 西游档：每招 3 个种子各开一场、连放两次
+func _xiyou_fights(on: bool) -> Array:
+	_turn(on)
+	var out := []
+	for c in [[172, 10229], [172, 10230], [171, 10218], [168, 10150], [170, 10190], [174, 10282], [174, 10276], [124, 6277], [1, 4918], [1, 8152]]:
+		for sd in [11, 12, 13]:
+			var st := XState.new_game(2, 1, [])
+			st.random_master = "%016x" % sd
+			XState.current = st
+			if st.actor(c[0]) == null:
+				st.add_actor(c[0])
+			st.battle_slots = [c[0]]
+			var a := st.actor(c[0])
+			a.change_level(99)
+			a.learn_skill(c[1])
+			a.refresh_passive()
+			a.recover_all()
+			var lg := XBattleLogic.new()
+			lg.setup(1, st, XBattleRandom.create(st.random_master))
+			for e in lg.enemies:
+				e.add_param(0, 1.0e12)
+				e.hp = e.mhp
+			lg.start_turn()
+			a.mp = a.mmp
+			a.tp = a.max_tp()
+			var hp0: float = lg.enemies.reduce(func(n, e): return n + float(e.hp), 0.0)
+			var hits := []
+			for k in 2:
+				for x in _flat(lg.act(a, XDB.rec("Skills", c[1]), lg.enemies[0])):
+					hits.append([str(x.get("type", "")), str(x.get("hp", ""))])
+			var dealt: float = hp0 - float(lg.enemies.reduce(func(n, e): return n + float(e.hp), 0.0))
+			out.append({"id": c[1], "seed": sd, "dealt": dealt, "hits": hits, "mp": a.mp, "tp": a.tp, "hp": a.hp, "states": a.state_ids.duplicate(),
+				"foes": lg.enemies.map(func(e): return [e.hp, e.state_ids.duplicate(), e.buffs.duplicate(), e.param(6)])})
+	return out

@@ -618,10 +618,8 @@ func _page() -> void:
 	check("page_positions_same", same and ring.orb_radius == r0)
 	# 挪光标不重算
 	var calls := XTianqiRingStyle.resolve_calls
-	var t0 := Time.get_ticks_usec()
 	for k in 13:
 		page._unhandled_input(_key("ui_down"))
-	var styled_us := (Time.get_ticks_usec() - t0) / 13.0
 	check("page_cursor_no_resolve", XTianqiRingStyle.resolve_calls == calls, XTianqiRingStyle.resolve_calls - calls)
 	# 换出战顺序：重算
 	var s := XState.current
@@ -666,12 +664,23 @@ func _page() -> void:
 	await _bump(page)
 	check("page_enabled_off_plain", ring.style_art.is_empty() and ring.orb_frames.is_empty() and ring.orb_dots.is_empty() and ring.labels_on == "parent" \
 		and ring.style == XSkinEquipPage.base_style() and sk.center_frame() == null and sk.caption() == "已装备 7 件", sk.caption())
-	var t1 := Time.get_ticks_usec()
-	for k in 13:
-		page._unhandled_input(_key("ui_down"))
-	var plain_us := (Time.get_ticks_usec() - t1) / 13.0
-	# 挪光标耗时增量（同一页、同一人、开关开／关各挪 13 格取平均）；无头下抖动大，门放宽到 0.5 毫秒，实测数写进交付单
-	print("RING_SYNC_US styled=%.1f plain=%.1f" % [styled_us, plain_us])
+	# 挪光标耗时增量：开关开／关交替各挪 13 格，量 9 轮各取最快一趟（负载只会让耗时变大；单趟抖动约 1 毫秒，比门还大）；门仍是 0.5 毫秒
+	var cost := {true: [], false: []}
+	for r in 9:
+		for on in ([true, false] if r % 2 == 0 else [false, true]):
+			XTianqiRingStyle.ENABLED = on
+			await _bump(page)
+			var t1 := Time.get_ticks_usec()
+			for k in 13:
+				page._unhandled_input(_key("ui_down"))
+			cost[on].append((Time.get_ticks_usec() - t1) / 13.0)
+	XTianqiRingStyle.ENABLED = false
+	await _bump(page)
+	cost[true].sort()
+	cost[false].sort()
+	var styled_us: float = cost[true][0]
+	var plain_us: float = cost[false][0]
+	print("RING_SYNC_US styled=%.1f plain=%.1f" % [styled_us, plain_us], cost)
 	check("page_cursor_cost", styled_us - plain_us <= 500.0, [styled_us, plain_us])
 	XTianqiRingStyle.ENABLED = true
 	page.queue_free()
