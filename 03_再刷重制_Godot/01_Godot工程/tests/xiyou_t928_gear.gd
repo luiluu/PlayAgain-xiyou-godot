@@ -478,7 +478,7 @@ func _xiyou() -> void:
 	for f in [[213, "0000000000009361", ["weapon:1077", "armor:328", "armor:3607", "armor:4079"]], [100, "0000000000009362", ["weapon:1521", "armor:1845", "armor:1846", "armor:7997"]],
 			[584, "0000000000009363", ["weapon:1833", "armor:2939", "armor:2318", "armor:4014"]]]:
 		var got := []
-		for drop in [false, true]:
+		for drop in [false, true, false]:
 			var keep: Dictionary = XTianqiAbyss._data
 			var amp: Dictionary = XTianqiGear.elem_amp_table()
 			if drop:
@@ -486,20 +486,30 @@ func _xiyou() -> void:
 				XTianqiGear._elem_amp_table = {"version": 2}
 			XTianqiAbyss._recs.clear()
 			XTianqiGear._elem_amp_views.clear()
-			got.append(_xiyou_fight(s, a, f))
+			got.append(_xiyou_fight(f))
 			XTianqiAbyss._data = keep
 			XTianqiGear._elem_amp_table = amp
-		check("xiyou.t936_fight.%d" % f[0], got[0].size() > 10 and got[0] == got[1], [got[0].size(), got[1].size(), got[0].slice(0, 4), got[1].slice(0, 4)])
+		for j in [1, 2]:
+			for i in got[0].size():
+				if i >= got[j].size() or got[0][i] != got[j][i]:
+					print("DIFF ", f[0], " 第 ", j, " 遍 ", i, " ", got[0].slice(maxi(0, i - 2), i + 2), " / ", got[j].slice(maxi(0, i - 2), i + 2))
+					break
+		check("xiyou.t936_fight.%d" % f[0], got[0].size() > 10 and got[0] == got[1] and got[0] == got[2], [got[0].size(), got[1].size(), got[0].slice(0, 4), got[1].slice(0, 4)])
 
 
-func _xiyou_fight(s: XState, a: XActor, f: Array) -> Array:
+## 每遍开一个新存档：普攻的熟练会一遍遍累积，用同一个存档比不出来
+func _xiyou_fight(f: Array) -> Array:
+	var s := XState.new_game_blank()
+	XState.current = s
+	XTextFix.sync_mode()
+	s.add_actor(1)
+	var a: XActor = s.actor(1)
+	a.change_level(75)
 	wear(a, f[2])
 	a.recover_all()
 	var out := []
 	var lg := XBattleLogic.new()
 	lg.setup(f[0], s, XBattleRandom.create(f[1]))
-	if out.is_empty():
-		print("XIYOU_FIGHT ", f[0], " 敌 ", lg.enemies.size(), " 我 ", lg.actors.size(), " ", lg.actors.has(a), " ", s.party, " ", a.actor_id)
 	for i in 12:
 		for e in lg.enemies.filter(func(x): return not x.hidden):
 			a.hp = a.mhp
