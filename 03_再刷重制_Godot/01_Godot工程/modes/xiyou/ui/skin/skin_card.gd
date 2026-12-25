@@ -1046,6 +1046,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 						y = _paragraph(t, body, ov_fmt % rem, y, x0, w, row_fs, XUiSkin.TEXT_3, bottom, [], false, lh, false)
 					break
 			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh, sec_scan_states)
+		if sec.has("cmp"):
+			y = _cmp(t, body, sec.cmp, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("cells"):
 			y = _cells(t, body, sec.cells, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("text"):
@@ -1109,7 +1111,7 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			if a > 0.0:
 				XUiSkin.ds(t, f, Vector2(x0, y + off + float(fs) * 1.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(lcol, a))
 		var spans: Array = kv.get("spans", [])
-		var row_scan := scan_states and not is_dim and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器"]
+		var row_scan := scan_states and not is_dim and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器", "套装", "还差"]
 		var val_fs := fs
 		if lbl in ["消耗", "冷却", "等级", "极限"] and txt != "":
 			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x
@@ -1120,6 +1122,31 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			y += row_lh
 		else:
 			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, val_fs, vcol, bottom, spans, dry, row_lh, row_scan)
+	return y
+
+
+## 比较表（T907）：名目｜这件给的数｜▲▼变化，三列都靠左排。rows＝[[名目, 数或空, 差值]…]，差值 0 不写
+func _cmp(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
+	var c1 := 0.0
+	var c2 := 0.0
+	for r in rows:
+		c1 = maxf(c1, f.get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		c2 = maxf(c2, f.get_string_size(str(r[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	c1 += float(fs) * 0.8
+	c2 += float(fs) * 1.6 if c2 > 0.0 else 0.0
+	for r in rows:
+		if y + lh > bottom:
+			break
+		var a := _vis(y, lh)
+		if not dry and a > 0.0:
+			var by := y + fs * 1.1 + (lh - roundf(fs * 1.5)) / 2.0
+			XUiSkin.ds(t, f, Vector2(x0, by), str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XStatText.tint(str(r[0]), XUiSkin.TEXT_2), a))
+			if str(r[1]) != "":
+				XUiSkin.ds(t, f, Vector2(x0 + c1, by), str(r[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XStatText.tint(str(r[0]), XUiSkin.TEXT), a))
+			var d := int(r[2])
+			if d != 0:
+				XUiSkin.ds(t, f, Vector2(x0 + c1 + c2, by), ("▲" if d > 0 else "▼") + XMenu._group(absi(d)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.UP if d > 0 else XUiSkin.DOWN, a))
+		y += lh
 	return y
 
 

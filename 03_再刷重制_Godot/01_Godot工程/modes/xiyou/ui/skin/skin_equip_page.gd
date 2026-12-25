@@ -600,6 +600,10 @@ static func candidate_row(a: XActor, slot: int, rec: Dictionary, cur, seen_new :
 		elif diff < 0:
 			row.right2 = "▼" + XXiyouNumber.integer(-diff)
 			row.right2_color = XUiSkin.DOWN
+		if XTianqiGearCard.on():  # T907：启封里数字都带千分位
+			row.right = ("+" if v >= 0 else "−") + XMenu._group(absi(int(v)))
+			if diff != 0:
+				row.right2 = ("▲" if diff > 0 else "▼") + XMenu._group(absi(int(diff)))
 	if seen_new:
 		var tex := XItemRow.new_icon()
 		if tex != null:
@@ -651,7 +655,7 @@ static func change_lines(a: XActor, temp: XActor) -> Dictionary:
 		var d := after - before
 		lines.append({"left": str(names[i]) if i < names.size() else XMenu.PARAM_NAMES[i],
 			"right": "%s → %s %s%s" % [XMenu._group(before), XMenu._group(after), "▲" if d > 0 else "▼", XMenu._group(absi(d))],
-			"color": XUiSkin.TEXT, "right_color": XUiSkin.UP if d > 0 else XUiSkin.DOWN})
+			"color": XUiSkin.TEXT, "right_color": XUiSkin.UP if d > 0 else XUiSkin.DOWN, "param": i, "delta": d})
 	return {"lines": lines, "same": 8 - lines.size()}
 
 
@@ -682,7 +686,7 @@ func _sync_card(a: XActor) -> void:
 			"subtitle": "" if item_mode else "空", "desc": "", "sections": []}
 	else:
 		XTianqiWeakCard.viewer = a   # T855：专属词条按正在看的角色判断变灰
-		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec), true, a)
+		d = XSkinItemPage.card_data(XSkinGearDetail.absorb_view(rec), true, preview_actor(a) if item_mode and preview_actor(a) != null else a)
 		XTianqiWeakCard.viewer = null
 		XTianqiSkillText.dim_sections(a, rec, d.get("sections", []))  # T886：技能等级词条点的不是这个人（或没学会）时变灰
 		var crowd := "" if item_mode else XTianqiSuits.note(a, rec)  # 天启篇一人最多两套：身上这件所属套装被挤掉时提示（T513）
@@ -696,6 +700,8 @@ func _sync_card(a: XActor) -> void:
 		if lines.is_empty():
 			lines.append({"left": "无变化", "color": XUiSkin.TEXT_3})
 		var sec := {"title": "变化", "lines": lines}
+		if XTianqiGearCard.on():  # T907：和卡上的属性合成一张表
+			sec = XTianqiGearCard.merge_compare(d, ch.lines, sec)
 		var cmp_sec := XTianqiSkinShow.compare_affix_section(sc._slot_item(), rec)
 		var lv_rows: Array = ch.get("levels", [])  # T886：换上后技能等级的变化
 		var lv_sec := [{"title": "技能等级", "rows": lv_rows, "size": XUiSkin.FS_AUX_MAX}] if not lv_rows.is_empty() else []
