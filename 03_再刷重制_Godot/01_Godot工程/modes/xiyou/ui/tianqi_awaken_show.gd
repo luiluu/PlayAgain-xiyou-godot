@@ -18,6 +18,7 @@ var to_icon: Texture2D
 var title := ""
 var sub := ""
 var skills: Array = []     # 技能号
+var spike_h := 0.0         # 上一帧棘刺按多高画的（专项核对用）
 var battler := ""          # king：咩咩子的战斗图
 var t := 0.0
 var _closed := false
@@ -181,6 +182,7 @@ static func _battler_metrics(name: String, max_h: float) -> Dictionary:
 func _draw_king() -> void:
 	var m := _battler_metrics(battler, 220.0)
 	var h := float(m.h)
+	spike_h = h
 	var foot := Vector2(size.x * 0.5, size.y * 0.5 + h * 0.5 + float(m.pad_b)).round()
 	var base_y := foot.y - float(m.pad_b)
 	var mouth := Vector2(foot.x, base_y - h * 0.60)
