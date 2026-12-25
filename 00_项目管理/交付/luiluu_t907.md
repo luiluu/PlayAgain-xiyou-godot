@@ -2,7 +2,7 @@
 
 - 车道／工作者：T907 启封装备卡（cc，claude-opus-5-6＋medium）
 - 状态：可合并
-- 云端：留给合批（协调 12-25 改口，车道不再推 ci 分支）
+- 云端：没跑云端，选测和整套都留给合批（协调 12-25 改口，车道不再推 ci 分支）
 
 ## 变更记录草稿
 
@@ -79,6 +79,7 @@
 - 已并 main 1ce935f6d（dev.1106）。冲突三个文件：`skill_rework.json` 和面板导出表取 main（本单这边的改动 main 上全有），`发行空壳特例.json` 两边都留。`发行空壳特例.json` 里 `XTianqiResist.type_name`、`XTianqiSkillPeak.state_level` 各有一对重复键，main 上原来就有，没动。
 - 共用文件：`item_scene.gd`、`skin_item_page.gd`、`skin_num_rows.gd`、`skin_gear_detail.gd`、`skin_card.gd`、`skin_template_page.gd`、`skin_equip_page.gd`、`stat_text.gd`、`help_card.gd`、`tianqi_skill_text.gd`、`发行空壳特例.json`。
 - `skill_categories.json` 删了 5694、5698 各一行重复键，是之前并分支留下的，内容完全相同；不删数据校验过不了。
+- 调用方：对 main 改了签名的已有函数只有 `XSkinEquipPage.change_lines`、`XSkinItemPage.card_data`，都是末尾加带默认值的参数，旧调用照旧；其余只改函数体。没有按自检列的几百处同名调用逐处看，靠上面 40 场专项和西游档对照兜底。
 - 玩家可见文字（成色改名、卡面名目）待小A 审。
 - T939 换技能三档的叫法只动 `tianqi_gear_card.gd` 里的 `_SK`；现在照 D536 写「1～45 级、三阶技能」。
 
