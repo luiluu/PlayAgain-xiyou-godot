@@ -2,7 +2,7 @@ class_name XTianqiFukongParts
 extends RefCounted
 ## 【cc·天启篇·T919·未经审查】芙空进阶用的两样稀有料（红光龙源、异化龙源）和两块零件（坠星火、黑脉翼骨）：表外物品、掉落、配方。
 ## 依据：私密仓《天启篇_芙空与咩咩子_进阶与解锁_v0.2》2.2～2.4、第六节卡二；名字和文字照《T930_新稿文字统一》第三节。
-## - 只在启封档读得到：物品 3421～3424 是表外记录（XDB.rec → has_item／item_rec），配方 471、472 由 XCrafting 附上；原表不加行，西游档零改动。
+## - 只在启封档读得到：物品 3421～3425 是表外记录（XDB.rec → has_item／item_rec），配方 471、472 由 XCrafting 附上；原表不加行，西游档零改动。
 ## - 掉落（XDungeon.battle_finished → after_run）：打赢地下河实验洞窟（地图 21）最后一只首领（敌群 90）算一趟，按副本档位攒点。
 ##   每点有固定几率直接出，攒满必出，出了清零；换档不清零，离开、败退、中途退出都留着。不吃掉率和难度加成。
 ##   掷中两样各给一份；某一样已经够了就只给缺的那样（平时两样总是一起够，只有丢过一样才会不齐）。
@@ -21,6 +21,7 @@ const RED_SOURCE := 3421
 const ALIEN_SOURCE := 3422
 const STAR_FIRE := 3423
 const VEIN_BONE := 3424
+const SOUL := 3425                 # 灭龙之荒魂（T921，咩咩子进阶；掉落和进阶在 XTianqiMiemieziSoul）
 const RECIPE_STAR := 471
 const RECIPE_VEIN := 472
 
@@ -45,6 +46,7 @@ const ITEMS := {
 	ALIEN_SOURCE: {"name": "异化龙源", "lore": "卡瑟尔吞噬麦克莱恩之影后尚未消化的残骸中，混杂着被异化的龙源。", "use": "用于打造「黑脉翼骨」。", "icon": 10},
 	STAR_FIRE: {"name": "坠星火", "lore": "三份龙源熔铸为一的天坠余火，入水不熄。", "use": "可装入「天赫龙核」。", "icon": 7},
 	VEIN_BONE: {"name": "黑脉翼骨", "lore": "以异化龙源浸铸的翼骨，冷却后骨面自行生出搏动的黑脉。", "use": "可装入「天赫龙核」。", "icon": 8},
+	SOUL: {"name": "灭龙之荒魂", "lore": "无数陨于古龙之手的残魂聚而不散，终成这团无名、唯余怨恨的荒魂。", "use": "用于咩咩子进阶。", "icon": 6},
 }
 const TEXT_GOT := "获得%s。"
 const TEXT_MISS := "实验炉余烬中隐有回响（进度 %d/%d）。"

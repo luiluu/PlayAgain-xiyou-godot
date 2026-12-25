@@ -66,6 +66,7 @@ var confirm_background: Control
 var skin: XSkinRosterPage       # T307 新界面（关着为 null）
 var yun_rows: Array = []        # 新界面选天衣：旧选择窗的行（第 0 行是「选择进阶所需天衣 n/N」）
 var _yun_chosen: Array = []
+var show_layer: XTianqiAwakenShow   # T921 咩咩子进阶演出；开着时按键、点击都归它
 
 
 func _ready() -> void:
@@ -350,7 +351,7 @@ func ok() -> void:
 				XSound.system(1)
 				confirm_text = CONFIRM_TEXT if trial_tier == 0 else "挑战试炼「%s」" % XTianqiGojoTrial.trial_name(trial_tier)
 				mode = "confirm"
-				confirm_index = 0
+				confirm_index = 1 if _king_row() else 0   # T921：吞荒魂不可恢复，默认停在取消
 				confirm_win.visible = true
 			elif XGarou.own(current_actor()):
 				# 饿狼 onBottomConfirmOk 包装：蜂鸣＋$gameMessage.add(原因)，不走原确认、不出「进阶条件未达成」；
@@ -376,11 +377,41 @@ func ok() -> void:
 			# onConfirmOk
 			if XYunshang.own(current_actor()):
 				_yun_confirm()
+			elif _king_row():
+				_king_confirm()
 			else:
 				XAdvance.advance(XState.current, current_actor())
 				XToast.show_text(XAdvance.DONE_TEXT, true)
 			_close_confirm()
 			_draw_status()
+
+
+## 当前这人是还没进阶的咩咩子（T921）
+func _king_row() -> bool:
+	var a := current_actor()
+	return a != null and XTianqiMiemieziSoul.owns(XState.current, a.actor_id) and XAdvance.row(XState.current, a.actor_id) != null
+
+
+## 先结算、手机当场存一次，再放演出；跳过或关掉都不影响结果
+func _king_confirm() -> void:
+	var s := XState.current
+	var a := current_actor()
+	var learned := XTianqiMiemieziSoul.learns(s)
+	if not XAdvance.advance(s, a):
+		XSound.system(3)
+		XToast.show_text(XAdvance.fail_text(XAdvance.missing(s, a)), true)
+		return
+	var p := get_parent()
+	while p != null and not p is XMapScene:
+		p = p.get_parent()
+	if p != null:
+		XAutoSave.checkpoint(p, "awaken", true)
+	show_layer = XTianqiAwakenShow.new()
+	add_child(show_layer)
+	show_layer.done.connect(func():
+		show_layer.queue_free()
+		show_layer = null)
+	show_layer.setup(XTianqiMiemieziSoul.show_data(a, learned))
 
 
 func _close_confirm() -> void:
@@ -522,6 +553,8 @@ func _move(d: int, wrap: bool) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if show_layer != null:
+		return
 	if skin != null:   # 新界面的点击由各组件自己接；右键＝取消
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 			accept_event()
@@ -567,6 +600,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if show_layer != null:
+		if show_layer.handle_input(event):
+			XKeyMap.handled(self)
+		return
 	if skin != null and _skin_input(event):
 		XKeyMap.handled(self)
 		return
@@ -740,7 +777,7 @@ func _skin_sync() -> void:
 		var title := confirm_text
 		if yun_selection != null:   # 新页弹窗标题按小A文字审加空格；旧确认窗字照旧（参照用例比它）
 			title = "消耗 %d 件天衣，确认进阶" % (yun_selection.items as Array).size()
-		var dlg := skin.ask({"title": title, "body": skin_confirm_body(), "buttons": ["确定", "取消"], "index": confirm_index})
+		var dlg := skin.ask({"title": title, "body": skin_confirm_body(), "buttons": ["确定", "取消"], "index": confirm_index, "danger": _king_row()})
 		if fresh:
 			dlg.chosen.connect(func(i):
 				confirm_index = i
@@ -789,6 +826,8 @@ func skin_confirm_body() -> String:
 		return ""
 	if XYunshang.own(a):
 		return ""
+	if _king_row():
+		return XTianqiMiemieziSoul.confirm_body(XState.current)
 	if XGarou.own(a):   # 饿狼只有四臂进星空扣神之触媒 ×1
 		return T_COST + "%s ×1" % str(XDB.rec("Items", XGarou.CATALYST).get("name", "")) if XGarou.stage(a) == 5 else ""
 	var r = XAdvance.row(XState.current, a.actor_id)
