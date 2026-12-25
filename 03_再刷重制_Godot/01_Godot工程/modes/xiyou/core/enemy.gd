@@ -313,7 +313,44 @@ func warehouse_rate() -> float:
 			return float(str(XDB.plugin("Star_Warehouse").get("DCL%d" % k, "1")))
 	return 1.0
 
+## T900：智能选招整段只读（XSmartAI.choose），敌人的命中闪避类、特殊能力类几十段预览里反复算同一个数，这段里每只每项只算一次。
+## 只在 still_begin～still_end 之间记；期间角色侧有写入（XActor._read_gen 换代，铺垫视图）整份作废。XIYOU_READ_VERIFY=1 时命中也重算比对。
+## 能力值 param 不记：公式帧里物防会按穿透打折（XHubris.formula_param）。回退：STILL_MEMO = false
+static var STILL_MEMO := true
+static var _still_depth := 0
+static var _still_gen := -1
+static var _still := {}
+
+static func still_begin() -> void:
+	_still_depth += 1
+
+static func still_end() -> void:
+	_still_depth -= 1
+	if _still_depth <= 0:
+		_still_depth = 0
+		_still = {}
+		_still_gen = -1
+
+func _still_read(kind: int, i: int) -> float:
+	if _still_gen != XActor._read_gen:
+		_still_gen = XActor._read_gen
+		_still = {}
+	var key := Vector3i(kind, i, 0)
+	var mine: Dictionary = _still.get_or_add(get_instance_id(), {})
+	if mine.has(key):
+		if XActor.READ_VERIFY:
+			XActor.verify_memo("enemy still %d:%d" % [kind, i], self, mine[key], _xparam_now(i) if kind == 0 else _sparam_now(i))
+		return mine[key]
+	var v := _xparam_now(i) if kind == 0 else _sparam_now(i)
+	if _still_gen == XActor._read_gen:
+		mine[key] = v
+	return v
+
+
 func xparam(i: int) -> float:
+	return _still_read(0, i) if STILL_MEMO and _still_depth > 0 else _xparam_now(i)
+
+func _xparam_now(i: int) -> float:
 	if XTianqiCombat.xparam_capped(self, i):  # T285（1～4）＋T783（5 mrf／6 cnt）：天启篇这一项有上限时去仓库 ×2、底子封顶、不低于 0；上限 -1 或开关关照原路
 		return XTianqiCombat.enemy_xparam(self, i)
 	return XTianqiAffixBattle.enemy_xparam(self, i, super.xparam(i) * warehouse_rate())  # 天启篇词条「压制」
@@ -340,6 +377,9 @@ func cev_for_toji(pct: int) -> float:
 	return XTianqiCombat.enemy_xparam(self, 3, pct)
 
 func sparam(i: int) -> float:
+	return _still_read(1, i) if STILL_MEMO and _still_depth > 0 else _sparam_now(i)
+
+func _sparam_now(i: int) -> float:
 	return super.sparam(i) * warehouse_rate()
 
 ## T332（D249 乙，r1 返修）＋T405（D273）：回合末 HP 再生用的 [hrg, rec, 天启篇拆算]。drop＝不算的负再生（异化逆祷挡掉的那部分，原值 ≤0）。

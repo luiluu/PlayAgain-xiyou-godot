@@ -97,7 +97,12 @@ static func choose(l: XBattleLogic, a: XActor, cannon_only := false, allow_items
 	# 整段选招是只读的估算（几百次读能力值）：包进一个只读窗口（O-348 的机制），同一名角色的技能表、特性表、能力值只算一次。
 	# 估算里临时改写角色的几处（付费用后的 MP、铺垫后的视图）改写前后都作废（XActor.read_touch），读到的值和逐次重算一样。
 	XActor.read_begin()
+	var still := preview_on()  # T900：只在启封的统一预览里记敌人的能力项，西游档照旧
+	if still:
+		XEnemy.still_begin()
 	var r := XSmartAI.new(l, a)._choose(cannon_only, allow_items)
+	if still:
+		XEnemy.still_end()
 	XActor.read_end()
 	return r
 
@@ -204,7 +209,7 @@ func skill_list() -> Array:
 
 ## legalCandidate
 func legal(rec: Dictionary, item: bool) -> bool:
-	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).to_lower().contains("<hide in battle>") or not can_use(rec) or XNanoha.ai_skip(actor, rec):
+	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).containsn("<hide in battle>") or not can_use(rec) or XNanoha.ai_skip(actor, rec):
 		return false
 	for e in rec.get("effects", []):
 		if int(e.code) == 44:
