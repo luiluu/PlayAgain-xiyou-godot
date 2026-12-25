@@ -1198,24 +1198,24 @@ static func merge_compare(d: Dictionary, lines: Array, old_sec: Dictionary) -> D
 	return {"title": "", "size": XUiSkin.FS_AUX_MAX, "tag": "compare", "cmp": rows}
 
 
-## 展开页（XSkinGearDetail）用的平铺行：[{label, text, color}]，没名目的行（等级、背景、完整规则）不带 label
+## 展开页（XSkinGearDetail）用的平铺行：[{label, text, color}]；基础属性是 {cells: 一两格}，数字项是 {nums}，段与段之间夹一条 {sep}
 static func flat_rows(obj: Dictionary, actor = null) -> Array:
 	var b := build(obj, actor)
-	var out := []
+	var cells := []
 	for i in range(0, b.cells.size(), 2):
-		var pair: Array = b.cells.slice(i, i + 2)
-		out.append({"label": pair[0][0], "text": pair[0][1] + ("" if pair.size() < 2 else "　　%s　%s" % [pair[1][0], pair[1][1]]), "color": XUiSkin.TEXT})
-	if not b.nums.is_empty():
-		out.append({"nums": b.nums, "cols": 2, "text": ""})
-	out.append_array(b.rows)
-	if not b.affix.is_empty():
-		out.append({"nums": b.affix, "cols": 1, "text": ""})
-	out.append_array(b.suits)
-	if b.desc != "":
-		for l in str(b.desc).split("\n", false):
-			out.append({"text": l, "color": XUiSkin.TEXT_3})
+		cells.append({"cells": b.cells.slice(i, i + 2), "text": ""})
+	var detail := []
 	if not b.detail.is_empty():
-		out.append({"text": "完整规则", "color": XUiSkin.GOLD})
+		detail.append({"text": "完整规则", "color": XUiSkin.GOLD})
 		for d in b.detail:
-			out.append({"text": str(d), "color": XUiSkin.TEXT_2})
+			detail.append({"text": str(d), "color": XUiSkin.TEXT_2})
+	var out := []
+	for part in [cells, [{"nums": b.nums, "cols": 2, "text": ""}] if not b.nums.is_empty() else [], b.rows,
+			[{"nums": b.affix, "cols": 1, "text": ""}] if not b.affix.is_empty() else [], b.suits,
+			Array(str(b.desc).split("\n", false)).map(func(l): return {"text": l, "color": XUiSkin.TEXT_3}), detail]:
+		if part.is_empty():
+			continue
+		if not out.is_empty():
+			out.append({"sep": true, "text": ""})
+		out.append_array(part)
 	return out

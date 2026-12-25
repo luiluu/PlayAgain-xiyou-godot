@@ -81,6 +81,8 @@ func _card(s: XState) -> void:
 		for r in q.get("nums", []) + q.get("kv_rows", []):
 			groups[str(r.group)] = true
 	_check("每项带来源", groups.keys().all(func(g): return C.GROUPS.has(g)) and groups.has("固有加成") and groups.has("随机词条") and groups.has("套装"), groups.keys())
+	var flat := C.flat_rows(it)
+	_check("展开页也分段（属性、固有、词条、套装、背景、完整规则）", flat[0].has("cells") and flat.filter(func(r): return r.has("sep")).size() == 5 and not flat[-1].has("sep"), flat.map(func(r): return r.keys()))
 	C.ENABLED = false
 	_check("开关能退回", not XSkinItemPage.card_data(it).sections.any(func(q): return str(q.get("tag", "")).begins_with("gear_")))
 	C.ENABLED = true

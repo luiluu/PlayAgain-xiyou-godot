@@ -23,6 +23,11 @@ static func _w(f: Font, s: String, fs: int) -> float:
 	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
+## 两个一排时第二列从哪开始
+static func col2(w: float, fs: int) -> float:
+	return (minf(w, fs * PAIR_MAX) + GAP) / 2.0
+
+
 ## → [[片…], …]，一层是一行。片＝{item, x, num, nx, spans, from, to, first}
 static func layout(items: Array, cols: int, w: float, fs: int, f: Font) -> Array:
 	var b := bold(f)

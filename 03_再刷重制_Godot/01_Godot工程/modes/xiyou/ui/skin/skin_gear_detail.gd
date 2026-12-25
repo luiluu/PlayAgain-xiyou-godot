@@ -28,6 +28,7 @@ var _rows: Array = []        # [{text, color}]（装备详情、插槽）
 var _cmp: Array = []         # [[名, 当前, 换上后（-1＝不写）]]
 var _cmp_extra: Array = []   # [{text, color}]（T827：属性对比下的天衣神纹与随机词条变化）
 var _cmp_title := "词条与神纹变化"
+const SEP_H := 13.0   # T907：段与段之间的细线占的高
 var body: Control
 ## D1c 测试用：最近一次 _draw_body 每行 [行号, 当前值右缘, 箭头中, 新值右缘, 差值右缘]（四列锚点每行都记（没箭头的行只画当前值））
 var last_cols: Array = []
@@ -330,6 +331,9 @@ func _measure() -> float:
 		if r.has("nums"):
 			h += _num_lines(r, w).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
 			continue
+		if r.has("sep"):
+			h += SEP_H
+			continue
 		h += _para(XStatText.show(str(r.text)), w - _label_w(r), XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
 	return h
 
@@ -441,6 +445,20 @@ func _draw_body() -> void:
 		var lh := roundf(fs * 1.6)
 		var scan_st := XTianqiStateTip.on()
 		for r in _rows:
+			if r.has("sep"):
+				if y >= 0 and y + SEP_H <= body.size.y:
+					XUiSkin.draw_divider(body, 0, w, y + SEP_H / 2.0)
+				y += SEP_H
+				continue
+			if r.has("cells"):   # 基础属性：两格一行，和下面的数字项对齐第二列
+				if y + lh >= 0 and y <= body.size.y:
+					for ci in r.cells.size():
+						var cx: float = XSkinNumRows.col2(w, fs) * ci
+						var nm := XStatText.label(str(r.cells[ci][0]))
+						XUiSkin.ds(body, font, Vector2(cx, y + fs * 1.15), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XStatText.tint(nm, XUiSkin.TEXT_2))
+						XUiSkin.ds(body, font, Vector2(cx + font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0, y + fs * 1.15), str(r.cells[ci][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XStatText.tint(nm, XUiSkin.TEXT))
+				y += lh
+				continue
 			if r.has("nums"):
 				for line in _num_lines(r, w):
 					if y + lh >= 0 and y <= body.size.y:
