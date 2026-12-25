@@ -965,6 +965,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	# 云裳九曲回针 meetsSkillConditions：醒着的针眼每回合一次不看冷却（原版临时把冷却设 0 再判，预热照判）
 	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
 		return false
+	if XTianqiAbyssWeapons.blocks(self, a, skill):  # T932 默风再动那次不能放天技
+		return false
 	if not XCat.legal(self, a, skill):  # 小猫剑圣的剑技／试炼条件、178 没持剑不能用物理技能
 		return false
 	if not XTusuXuan.meets(a, skill):  # 屠苏／璇 bindGrowth meetsSkillConditions：没解锁的专属技能、归形
@@ -2041,6 +2043,7 @@ func _end_turn_body() -> Array:
 	logs.append_array(XTianqiBrandRealm.end_turn_cleanse(self))  # T681（3C 境支涤尘）：回合末 15% 几率自身清除 1 个可清除减益（西游档／关开关为空）
 	XTianqiOrbSets.end_turn(self)  # T764（宝珠共鸣寒渊／雷鸣／曜岳回合计时递减与到期清除）
 	XTianqiSuits.end_turn(self)  # T778（2D 招牌套：冰冷减速／云压／龙人双攻／玄女神赐回合递减）
+	logs.append_array(XTianqiAbyssWeapons.end_turn(self))  # T932 怒龙之咬
 	XTianqiBreaker.end_turn(self)  # T773 C2（破印兵器）：上回合滚存、急影过期、星标与元素减抗递减
 	logs.append_array(XTianqiAlienAffix.take_logs(self))  # 天启篇新异化词条：临终
 	if aud:
@@ -4276,12 +4279,14 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiXinmoTraits.hp_damage(self, u, t, value, item)  # 天启篇心魔特点（T318）：心魔打我方的整数倍率（在下面各保命之前）
 	value = XTianqiBrandRealm.big_hit(self, t, value)  # 天启篇迎劫境底（T514）：一下超过最大生命一半的部分少受三成（削减在保命之前）
 	value = XTianqiRunewordSigs.hp_damage(self, u, t, value, item)  # T680（2L 铜墙铁壁首次减半／2M 天使庇护下次 -30%，在保命之前）
+	value = XTianqiAbyssWeapons.hp_value(self, u, t, value)  # T932 蝎螯、戾波、默风、拔枪过热（在各保命之前）
 	value = XTianqiQiyinEffects.guard_share(self, t, value)  # 天启篇七印装备：殉印 3 件替挡一半
 	value = XTianqiQiling.incoming(self, u, t, value)  # 法宝浸染器灵（T599）：殉印替伤 → 挡灾 → 护盾、免死
 	value = XTianqiQiyinEffects.cheat_death(self, t, value)  # 天启篇七印装备：灰印 5 件免死
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
 	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
+	value = XTianqiAbyssWeapons.aegis_guard(self, u, t, value)  # T932 护佑：别的免死都没挡下才用
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
 	var fk_shield = null if ql else XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
@@ -4299,6 +4304,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 		XXuanBattle.hp_after(u, t, value, item)  # 璇 60 级列星：归宿、星幕的消费
 	XTianqiBrand.sear_hit(self, u, t, hubris_before)  # 天启篇烙印灼痕：敌人打中我方、生命确实掉了才涨（开关关着不取数）
 	XTianqiAbyssWeapons.hurt(self, u, t, hubris_before)  # T931 潜猎：本回合被敌人打掉过血
+	XTianqiAbyssWeapons.aegis_heal(self, t)  # T932 护佑：挡下后回血
 	XTianqiXinmoTraits.after_hp(self, u, t, value, hubris_before, item)  # 天启篇心魔特点（T318）：沾尘挂弱化、透骨叠／消骨裂
 	XTianqiBrandRealm.note_hit(self, t, value, hubris_before)  # 天启篇逆命境底（T514）：只记「真掉了血」，回复等这一击结算完（apply／horseman_strike 末尾）
 	return out

@@ -1162,6 +1162,8 @@ static func extra_used(logic, u, in_action := false) -> int:
 static func take_extra(logic, u, source: String, recast := false, in_action := false) -> bool:
 	if not budget_on(logic, u):
 		return true
+	if XTianqiAbyssWeapons.silent(logic, u):
+		return false  # T932 默风再动的那一次，不再引出再动、再次释放
 	var b := _budget(logic)
 	if not UNCAP_ACTIONS:
 		var ok_old := extra_used(logic, u, in_action) < max_extra()
@@ -1428,7 +1430,7 @@ static func equip_attack_times(a) -> int:
 
 
 static func _cap_equip_hits(a, gear: float) -> int:
-	return clampi(floori(gear + XTianqiAffixBattle.attack_times(a) + float(XTianqiBreaker.fx(a, "attack_times").get("value", 0))), 0, EQUIP_EXTRA_HITS_CAP)
+	return clampi(floori(gear + XTianqiAffixBattle.attack_times(a) + float(XTianqiBreaker.fx(a, "attack_times").get("value", 0)) + float(XTianqiAbyssWeapons.attack_times(a))), 0, EQUIP_EXTRA_HITS_CAP)
 
 
 ## XActor.attack_times_add：自带的＋封顶后的装备攻次

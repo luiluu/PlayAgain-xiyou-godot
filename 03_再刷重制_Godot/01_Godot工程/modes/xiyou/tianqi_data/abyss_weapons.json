@@ -1,6 +1,6 @@
 {
  "version": 1,
- "_note": "T931 启封深渊新武器（XTianqiAbyssWeapons，只认启封存档；表外武器号 8301 起，原表不改）。template＝同类 70 级不朽旧武器，只借装备栏位、动画、能不能带副手；main＝主攻给哪一项；elements 第一个是攻击元素，element_pct 每系同一个数；shelf＝上哪张深渊图的货架；effect.code 见 core/tianqi_abyss_weapons.gd。",
+ "_note": "T931 26 层、T932 28 层启封深渊武器（XTianqiAbyssWeapons，只认启封存档）。没写 replace 的是表外新号（8301 起，原表不改），template＝同等级同类不朽旧武器，只借装备栏位、动画、能不能带副手；replace＝原表就有的武器，只换启封里的普通数、特效和卡面，名字、图标、副属性照原表，原来的标签全清。main＝主攻给哪一项；elements 第一个是攻击元素（replace 的照原表，写了 attack_element 才改），element_pct 每系同一个数；level 不写就是上面那个；extra_lines＝特效前多写的卡面行；replace_attack＝普攻换成哪一招；attack_times＝装备攻次；shelf＝上哪张深渊图的货架（原来就在货架上的不写）；effect.code 见 core/tianqi_abyss_weapons.gd。",
  "level": 70,
  "quality": 8,
  "attack": 800,
@@ -321,6 +321,354 @@
     "chance": 25,
     "step": 25,
     "pct": 20
+   }
+  },
+  {
+   "id": 1858,
+   "name": "火目剑",
+   "wtype": 2,
+   "template": 1858,
+   "icon": 2848,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    2
+   ],
+   "element_pct": 28,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 14,
+   "attack_element": 2,
+   "effect_name": "灼瞳",
+   "effect_text": "锁定首个命中的敌人，令其灼烧；目标每有 1 种异常或减益，无视其 6% 物抗与魔抗，至多 18%",
+   "effect": {
+    "code": "scorch_eye",
+    "pct": 6,
+    "max": 18
+   }
+  },
+  {
+   "id": 1859,
+   "name": "三沐三熏",
+   "wtype": 8,
+   "template": 1859,
+   "icon": 5603,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    1
+   ],
+   "element_pct": 14,
+   "hit_crit_pct": 40,
+   "skill_pct": 12,
+   "crit_dmg_pct": 16,
+   "effect_name": "拔枪",
+   "effect_text": "玄技、天技追加 30% 伤害，随后枪管过热 2 回合，期间玄技、天技伤害 −10%；放凡技或普攻立即冷却",
+   "effect": {
+    "code": "quick_draw",
+    "pct": 30,
+    "turns": 2,
+    "cut": 10
+   }
+  },
+  {
+   "id": 1860,
+   "name": "升龙之怒",
+   "wtype": 7,
+   "template": 1860,
+   "icon": 4946,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    1,
+    5
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 18,
+   "effect_name": "怒龙之咬",
+   "effect_text": "咬住命中的敌人，回合结束时追加其本回合所受队友伤害的 5%，至多为你对其伤害的 20%",
+   "effect": {
+    "code": "dragon_bite",
+    "pct": 5,
+    "max": 20
+   }
+  },
+  {
+   "id": 1861,
+   "name": "杀戮之骨",
+   "wtype": 12,
+   "template": 1861,
+   "icon": 2949,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    9
+   ],
+   "element_pct": 28,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 14,
+   "replace_attack": 4722,
+   "attack_times": 1,
+   "extra_lines": [
+    "普攻改为 3 段黑暗伤害，必定命中",
+    "攻击次数 +1（额外一击伤害 50%）"
+   ],
+   "effect_name": "数骨",
+   "effect_text": "连续 3 回合普攻时，第 3 回合额外一击改为 100% 伤害；施放技能后重新计数",
+   "effect": {
+    "code": "count_bone",
+    "turns": 3,
+    "full": 100
+   }
+  },
+  {
+   "id": 1862,
+   "name": "巨蝎之颚",
+   "wtype": 4,
+   "template": 1862,
+   "icon": 5080,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    1,
+    6
+   ],
+   "element_pct": 24,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 16,
+   "effect_name": "蝎螯",
+   "effect_text": "钳住直接命中你的敌人 2 回合（至多 2 名），其对队友伤害 −8%；攻击被钳目标追加 22% 伤害，每回合 1 次",
+   "effect": {
+    "code": "scorpion",
+    "turns": 2,
+    "max": 2,
+    "cut": 8,
+    "pct": 22
+   }
+  },
+  {
+   "id": 1863,
+   "name": "蛮荒粉碎者",
+   "wtype": 5,
+   "template": 1863,
+   "icon": 5302,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    1,
+    4
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 40,
+   "skill_pct": 8,
+   "effect_name": "粉碎",
+   "effect_text": "每回合首次出手命中叠 1 层（至多 3 层），每层无视敌人 10% 物抗与魔抗，自身物抗、魔抗 −10%；防御时清空",
+   "effect": {
+    "code": "shatter",
+    "max": 3,
+    "pct": 10
+   }
+  },
+  {
+   "id": 1865,
+   "name": "圣之光芒",
+   "wtype": 5,
+   "template": 1865,
+   "icon": 5304,
+   "main": "mat",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    7,
+    8
+   ],
+   "element_pct": 28,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 14,
+   "effect_name": "圣芒",
+   "effect_text": "施放或受到治疗技时获 1 缕圣芒（每回合至多 2，上限 3）；下次伤害技耗尽圣芒，每缕追加 10% 伤害",
+   "effect": {
+    "code": "halo",
+    "per_turn": 2,
+    "max": 3,
+    "pct": 10
+   }
+  },
+  {
+   "id": 1866,
+   "name": "戾波尖啸",
+   "wtype": 10,
+   "template": 1866,
+   "icon": 5640,
+   "main": "mat",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    9,
+    5
+   ],
+   "element_pct": 22,
+   "hit_crit_pct": 40,
+   "skill_pct": 12,
+   "effect_name": "戾波",
+   "effect_text": "伤害技第 3 次命中同一敌人时，追加 45% 伤害并眩晕 1 回合；对首领改为使其下次出手伤害 −15%",
+   "effect": {
+    "code": "dread_wave",
+    "every": 3,
+    "pct": 45,
+    "turns": 1,
+    "cut": 15
+   }
+  },
+  {
+   "id": 1867,
+   "name": "苍穹不灭",
+   "wtype": 6,
+   "template": 1867,
+   "icon": 2894,
+   "main": "mat",
+   "level": 75,
+   "replace": true,
+   "elements": [],
+   "element_pct": 0,
+   "hit_crit_pct": 30,
+   "heal_pct": 20,
+   "damage_reduction_pct": 8,
+   "effect_name": "护佑",
+   "effect_text": "治疗技护佑 1 名队友 2 回合，受致命伤时不倒并回复 25% 最大生命；每人每场 1 次，全队每场 2 次",
+   "effect": {
+    "code": "aegis",
+    "turns": 2,
+    "heal_pct": 25,
+    "each": 1,
+    "team": 2
+   }
+  },
+  {
+   "id": 1868,
+   "name": "落炎之语",
+   "wtype": 8,
+   "template": 1868,
+   "icon": 5589,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    1,
+    2
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 40,
+   "skill_pct": 8,
+   "effect_name": "余火",
+   "effect_text": "伤害技命中令敌人灼烧；若目标已处于灼烧，则燃尽余火追加 35% 伤害，同一敌人每 2 回合 1 次",
+   "effect": {
+    "code": "ember",
+    "pct": 35,
+    "every": 2
+   }
+  },
+  {
+   "id": 1869,
+   "name": "魔炎碎魂",
+   "wtype": 11,
+   "template": 1869,
+   "icon": 4850,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    2,
+    9
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 18,
+   "effect_name": "焚魂",
+   "effect_text": "攻击使敌人生命降至 75%、50%、25% 以下时，追加 45% 伤害；每道血线 1 次，每回合 1 次",
+   "effect": {
+    "code": "soul_burn",
+    "step": 25,
+    "pct": 45
+   }
+  },
+  {
+   "id": 1870,
+   "name": "默风之戾",
+   "wtype": 1,
+   "template": 1870,
+   "icon": 4882,
+   "main": "atk",
+   "level": 75,
+   "replace": true,
+   "elements": [
+    1,
+    15
+   ],
+   "element_pct": 22,
+   "hit_crit_pct": 40,
+   "skill_pct": 12,
+   "effect_name": "默风",
+   "effect_text": "每回合首次出手与上次不同招式时积 1 缕风；满 3 缕再次行动 1 次，期间伤害与治疗 −50%，不可施放天技",
+   "effect": {
+    "code": "silent_wind",
+    "need": 3,
+    "cut": 50
+   }
+  },
+  {
+   "id": 8315,
+   "name": "沉锚",
+   "wtype": 3,
+   "template": 1847,
+   "icon": 5216,
+   "main": "atk",
+   "level": 75,
+   "elements": [
+    1,
+    3
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 40,
+   "crit_dmg_pct": 18,
+   "shelf": 211,
+   "effect_name": "压浪",
+   "effect_text": "出手前每持有 10 TP，伤害技追加 2% 伤害，至多 20%",
+   "effect": {
+    "code": "tide",
+    "tp": 10,
+    "pct": 2,
+    "max": 20
+   }
+  },
+  {
+   "id": 8316,
+   "name": "蛰雷长矛",
+   "wtype": 9,
+   "template": 1852,
+   "icon": 5161,
+   "main": "atk",
+   "level": 75,
+   "elements": [
+    1,
+    5
+   ],
+   "element_pct": 26,
+   "hit_crit_pct": 40,
+   "skill_pct": 8,
+   "shelf": 210,
+   "effect_name": "候雷",
+   "effect_text": "每有 1 个技能处于冷却，伤害技追加 7% 伤害，至多 21%",
+   "effect": {
+    "code": "await_thunder",
+    "pct": 7,
+    "max": 21
    }
   }
  ]
