@@ -40,13 +40,13 @@ func _counters() -> void:
 	lg.turn = 1
 	huang.add_state(193)
 	_cnt_gear(huang, 0.0)
-	_cnt_gear(huang, B3A.still_cut(lg, huang) - huang.xparam(6))  # 反击率正好等于傲立要扣的那一份
+	_cnt_gear(huang, 1.0 - huang.xparam(6))  # 夹具的反击掷点恒 0.999：配满才会反击，傲立扣掉一份就不反击
 	_cnt_gear(sigurd, 1.5)
-	_check("mix_cut_ready", B3A.standing(lg, huang) and huang.cnt > 0.0 and is_equal_approx(huang.cnt, B3A.still_cut(lg, huang)) and sigurd.cnt >= 1.0 and B3A.still_cut(lg, sigurd) == 0.0, [huang.cnt, sigurd.cnt])
+	_check("mix_cut_ready", B3A.standing(lg, huang) and huang.cnt >= 0.9999 and B3A.still_cut(lg, huang) > 0.0 and sigurd.cnt >= 1.0 and B3A.still_cut(lg, sigurd) == 0.0, [huang.cnt, sigurd.cnt])
 	sigurd.tp = 100
 	var logs := _foe_act(lg, e, null, [], true)
 	_check("mix_one_counter", _user_acts(logs, sigurd, 386) == 1 and _hits(logs, sigurd) == 2, [_acts(logs), _hits(logs, sigurd)])
-	_check("mix_still_no_counter", _hits(logs, huang) == 0 and int(_st(lg, huang, "w83").bone) == 1, [_hits(logs, huang), _st(lg, huang, "w83")])
+	_check("mix_still_no_counter", _hits(logs, huang) == 0 and int(_st(lg, huang, "w83").get("bone", 0)) == 1, [_hits(logs, huang), _st(lg, huang, "w83")])
 	logs = _foe_act(lg, e, null, [], true)
 	_check("mix_native_after", _user_acts(logs, sigurd, 386) == 0 and _hits(logs, sigurd, e) == 1 and _hits(logs, huang) == 0, [_acts(logs), _hits(logs, sigurd), _hits(logs, huang)])
 	# 单体招被荒天弟引走（前面两次群攻各给一份宝骨，这里是第三份）：齐格鲁德没挨打，逆鳞不出、不占次数
@@ -54,7 +54,7 @@ func _counters() -> void:
 	huang.add_state(193)
 	sigurd.tp = 100
 	logs = _foe_act(lg, e, sigurd)
-	_check("mix_guided_away", _user_acts(logs, sigurd, 386) == 0 and XTianqiWeakAffix.turn_count(lg, sigurd, "w27") == 0 and int(_st(lg, huang, "w83").bone) == 3, [_acts(logs), _st(lg, huang, "w83")])
+	_check("mix_guided_away", _user_acts(logs, sigurd, 386) == 0 and XTianqiWeakAffix.turn_count(lg, sigurd, "w27") == 0 and int(_st(lg, huang, "w83").get("bone", 0)) == 3, [_acts(logs), _st(lg, huang, "w83")])
 	lg.end_battle(0)
 
 
