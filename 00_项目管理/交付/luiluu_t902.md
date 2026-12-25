@@ -143,7 +143,7 @@
 - 返修前语法检查、`天启篇数据校验.py`、`发行空壳.py check` 通过。
 - **没跑云端选测**：派单写明不推整套。云端只跑了量数：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51649703143 、https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51651380710
 - 没测：实机界面。
-- `发行空壳.py check` 现在不过，报 `XTianqiResist.type_name`：是 main 上 e7fb97645（流萤说明卡「伤害类型」那行）带来的，本分支没碰，没有顺手改。
+- `发行空壳.py check`：并入的 main 自带一处缺口（`XTianqiResist.type_name`），原样取了 main 后来补的那一行（T911，0defee799），现在通过。
 
 ## 可优化（流程／工具／效率）
 
