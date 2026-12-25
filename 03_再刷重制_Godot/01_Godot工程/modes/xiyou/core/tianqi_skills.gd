@@ -1286,6 +1286,8 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var kind := int(item.get("damage", {}).get("type", 1))
 	if sp.has("heal"):
 		var h: Dictionary = sp.heal
+		if item.get(XTianqiWeakAffix.SHAPE, {}).has("heal_pct"):  # 弱者专属词条 虎姐「返场」（T911）：这一次说唱回最大生命的整数百分比
+			h = {"mhp_pct": int(item[XTianqiWeakAffix.SHAPE].heal_pct) / 100.0}
 		var v := float(b.mhp) * float(h.get("mhp_pct", 0.0)) + float(b.mmp) * float(h.get("mmp_pct", 0.0))
 		return -v if kind in [3, 4] else v
 	var d: Dictionary = sp.get("damage", {})
@@ -2187,6 +2189,8 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 			continue
 		if r.has("tp"):
 			u.tp = float(u.tp) + float(r.tp)
+		if XTianqiWeakB5B.skips_mark(logic, u, sid, r, t):
+			continue  # 弱者专属词条 尤妮娅「猎杀名单」（T906）：箭雨只给一人上猎人印记
 		var tag := [i, t]
 		if done.any(func(x): return x[0] == i and is_same(x[1], t)):
 			continue
@@ -2779,6 +2783,7 @@ static func end_action(logic, u, skill) -> Array:
 	logs.append_array(wb.logs)
 	# 弱者专属词条：批 1A（T855）改成攒着放的那一份原生追加不掷；卡 1B（T856）雪清寒「踏雪」冰锥雨不再追加落雪剑
 	cands = XTianqiWeakB1B.drop_follow(logic, u, f.skill, XTianqiWeakStock.mask(logic, u, wb.cands))
+	cands = XTianqiWeakB3B.follow(logic, u, f.skill, cands)  # 卡 3B（T911）：沙和尚护体后不接乱舞
 	cands = XTianqiWeakB5A.follow(logic, u, f.skill, cands)  # 卡 5A（T885）：雷加尔兽魂按出招定、花木兰不追天崩击、小痔追加不带冰冷
 	cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, u, c[0]))  # 卡 2B（T883）孙悟空：小元气弹没有余波
 	if not (wb.fall as Array).is_empty():

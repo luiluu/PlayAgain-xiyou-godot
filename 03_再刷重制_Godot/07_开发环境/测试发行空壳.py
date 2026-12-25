@@ -311,6 +311,9 @@ class T(unittest.TestCase):
         'modes/xiyou/core/tianqi_weak_c2b.gd',  # T883
         'modes/xiyou/core/tianqi_weak_b2a.gd',  # T882
         'modes/xiyou/core/tianqi_weak_b5a.gd',  # T885
+        'modes/xiyou/core/tianqi_weak_b5b.gd',  # T906
+        'modes/xiyou/core/tianqi_weak_b3b.gd',  # T911
+        'modes/xiyou/core/tianqi_weak_b3a.gd',  # T905
         'modes/xiyou/core/xinmo_traits.gd',  # 文件名不带 tianqi，靠类名 XTianqiXinmoTraits 进名单
         'modes/xiyou/ui/tianqi_hall_intro.gd', 'modes/xiyou/ui/tianqi_start_page.gd',
     )

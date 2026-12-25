@@ -2939,5 +2939,23 @@ class T881Rows(unittest.TestCase):
         self.assertTrue(self.bad('写了两份'))
 
 
+class T913BlindfoldRules(unittest.TestCase):
+    """T913：代码补的本命法宝（五条悟眼罩）要有法宝标记和每级属性。"""
+    def test_ok(self):
+        self.assertEqual(chk.jinran_fabao_gaps(chk.jinran_code_armor(8001)['meta']), [])
+
+    def test_gaps(self):
+        meta = chk.jinran_code_armor(8001)['meta']
+        self.assertEqual(chk.jinran_fabao_gaps({k: v for k, v in meta.items() if k != 'Magic Weapon'}), ['Magic Weapon'])
+        self.assertEqual(chk.jinran_fabao_gaps({k: v for k, v in meta.items() if 'per Level' not in k}), ['每级属性'])
+
+    def test_note_unreadable(self):
+        keep = chk.JINRAN_CODE_ARMORS[8001]
+        self.addCleanup(chk.JINRAN_CODE_ARMORS.__setitem__, 8001, keep)
+        for bad in ((keep[0], 'NO_SUCH_NOTE', 180), (keep[0].with_name('没有这个文件.gd'), keep[1], 180)):
+            chk.JINRAN_CODE_ARMORS[8001] = bad
+            self.assertIsNone(chk.jinran_code_armor(8001))
+
+
 if __name__ == '__main__':
     unittest.main()

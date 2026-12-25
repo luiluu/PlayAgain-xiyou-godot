@@ -215,11 +215,14 @@ static func skin_costs(logic: XBattleLogic, a: XActor, e: Dictionary, row: Dicti
 			out.append({"text": str(c.get("text", "")), "color": XUiSkin.GOLD_LIGHT, "icon": int(c.get("icon", 0))})
 		return out
 	var c := logic.skill_cost(a, e) if a != null and logic != null else {"tp": 0, "mp": 0}
+	var burn := XTianqiWeakB5B.hp_instead(logic, a, e)  # 弱者专属词条 莉娜「燃血」（T906）：余烬里魔法换成生命
+	if burn > 0:
+		c = {"mp": 0, "tp": c.tp}
 	if int(c.tp) > 0:
 		out.append({"text": "TP %s" % XMenu._group(int(c.tp)), "color": XUiSkin.TP})
 	if int(c.mp) > 0:
 		out.append({"text": "MP %s" % XMenu._group(int(c.mp)), "color": XUiSkin.MP})
-	var hp := XBattleLogic.skill_hp_cost(a, e) if a != null else 0
+	var hp := XBattleLogic.skill_hp_cost(a, e) + burn if a != null else 0
 	if hp > 0:
 		out.append({"text": "生命 %s" % XMenu._group(hp), "color": XUiSkin.HP})
 	# 原行里别的段（物品费用、自定义费用、元素徽记）：TP／MP／HP 图标与冷却、预热之外的照搬
@@ -246,12 +249,15 @@ static func left_text(logic: XBattleLogic, a: XActor, e: Dictionary, items: bool
 			return ""
 		return "用完剩 ×%s" % XMenu._group(maxi(0, logic.state.item_count(int(e.get("id", 0))) - 1))
 	var c := logic.skill_cost(a, e)
+	var burn := XTianqiWeakB5B.hp_instead(logic, a, e)  # T906
+	if burn > 0:
+		c = {"mp": 0, "tp": c.tp}
 	var parts := []
 	if int(c.tp) > 0:
 		parts.append("TP %s" % XMenu._group(floori(a.tp) - int(c.tp)))
 	if int(c.mp) > 0:
 		parts.append("MP %s" % XMenu._group(floori(a.mp) - int(c.mp)))
-	var hp := XBattleLogic.skill_hp_cost(a, e)
+	var hp := XBattleLogic.skill_hp_cost(a, e) + burn
 	if hp > 0:
 		parts.append("生命 %s" % XMenu._group(floori(a.hp) - hp))
 	if parts.is_empty():

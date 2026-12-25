@@ -388,6 +388,9 @@ static func img_path(folder: String, name: String) -> String:
 		var xm_char := XXmasLobby.character_path(name)
 		if xm_char != "":
 			return xm_char
+		var fk_char := XTianqiFukong.walk_path(name)  # T914 芙空／咩咩子行走图（仅启封角色记录用这两个名字）
+		if fk_char != "":
+			return fk_char
 	var guyu_art := XGuyu.art_path(folder, name)
 	if guyu_art != "":
 		return guyu_art

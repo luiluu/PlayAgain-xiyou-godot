@@ -409,6 +409,10 @@ func cost_multiplier(rec: Dictionary) -> float:
 		return 0.65
 	var c := logic.skill_cost(user, rec)
 	var hp := float(XBattleLogic.skill_hp_cost(user, rec)) + XTianqiSkills.self_hp_loss(user, rec)  # T881：放完生命降到 1 点的招照生命代价算
+	var burn := XTianqiWeakB5B.hp_instead(logic, user, rec)  # 弱者专属词条 莉娜「燃血」（T906）：余烬里付生命不付魔法，没蓝时自动战斗也肯放
+	if burn > 0:
+		c = {"mp": 0, "tp": c.tp}
+		hp += burn
 	var after := (user.hp - hp) / maxf(1.0, user.mhp)
 	var danger := (4.0 if after < 0.25 else 1.6 if after < 0.5 else 0.0) if hp > 0.0 else 0.0
 	var tp_rate: Array = TQ_TP_RATE if big_first() else [0.25, 0.35]

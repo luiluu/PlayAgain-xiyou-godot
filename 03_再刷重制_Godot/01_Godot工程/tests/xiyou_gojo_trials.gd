@@ -659,7 +659,8 @@ func _pick(lg: XBattleLogic, a, e, tier: int, policy: String) -> Dictionary:
 	var last := str(XGojo.temp(a).last)
 	if tier == 2 and policy == "smart" and int(f.domain) > 0 and not XGojo.active_domain(a) and _ok(lg, a, XGojo.DOMAIN):
 		return XDB.rec("Skills", XGojo.DOMAIN)
-	if a.hp < a.mhp * 0.5 and _ok(lg, a, XGojo.REVERSE):
+	# T913：眼罩成了正常法宝（生命 +5%），0.5 这条线正好让两个种子晚一回合放反转、被连招打倒（同 T514）；0.55～0.65 改前改后都 5 种子全胜
+	if a.hp < a.mhp * 0.55 and _ok(lg, a, XGojo.REVERSE):
 		return XDB.rec("Skills", XGojo.REVERSE)
 	var purple := XGojo.shape(a)
 	var finish_ready: bool = tier == 1 and e.hp <= 1.0

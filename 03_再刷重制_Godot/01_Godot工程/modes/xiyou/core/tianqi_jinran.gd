@@ -832,7 +832,7 @@ static func round_left(s: XState, actor_id: int, slot: int) -> int:
 # ---- J2 接线（T598；稿 3.2、4.1、4.5、4.6、第十节）----
 # 调用点：XState.add_actor 末尾 after_join（新入队的人；XTianqi._gifting 时只记稍后绑）、XTianqi.on_join 末尾 bind_later、
 # XTianqi.wear_left 末尾 retry_wear、XTianqiSave.after_load 里 after_load（队里每人 at_join＝false，只激活不换装）。
-# 本命表在 jinran.json 的 benming：角色号 → {base 底本, up [强化件], forms [原地形态], pick [自选候选], side [副件], special}。
+# 本命表在 jinran.json 的 benming：角色号 → {base 底本, up [强化件], forms [原地形态], pick [自选候选], side [副件]}。
 
 ## 稍后绑（模块 recruit() 里内层 add_actor 时记下，on_join 末尾绑）；只在内存，不存档（稿第十节）
 static var _later: Array = []
