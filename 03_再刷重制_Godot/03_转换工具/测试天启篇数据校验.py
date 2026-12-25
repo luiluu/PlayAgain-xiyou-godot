@@ -437,6 +437,12 @@ class SkillCategoryRules(unittest.TestCase):
         self.t['roles']['damage']['tip'] = '冗余说明'
         self.bad('不写冗余提示')
 
+    def test_panel_detail_only(self):
+        self.t['panel_overrides']['3493']['detail_only'] = 1
+        self.bad('panel_overrides 字段合法')
+        self.t['panel_overrides']['3493'] = {'desc': '甩出骨链。', 'detail_only': True}  # 清空了解释，自己又没写
+        self.bad('panel_overrides 字段合法')
+
     def test_followup_sub_and_dual_attack(self):
         self.t['followup_sub_ids'].append(999999)
         self.bad('followup_sub_ids 均已在分类表中登记')

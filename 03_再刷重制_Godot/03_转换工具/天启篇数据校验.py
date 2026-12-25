@@ -3069,7 +3069,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'no_damage'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3077,6 +3077,9 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 extra_k = set(v) - allow_k
                 if extra_k:
                     bad_pov.append((k, '非法键', sorted(extra_k)))
+                # detail_only＝清掉旧说明带出来的解释、只留覆写的；得是 true，且本条自己写了内容
+                if 'detail_only' in v and (v['detail_only'] is not True or not (v.get('detail') or v.get('attach'))):
+                    bad_pov.append((k, 'detail_only', v['detail_only']))
                 for lst_k in ('attach', 'cond'):
                     for line in v.get(lst_k, []):
                         if not isinstance(line, str) or len(line) > 30:
