@@ -101,6 +101,7 @@
 - 第一段的专项 `xiyou_t928_abyss` 365/365，包含所有货架和掉落里的装备都有人能穿。
 - 关联回归全过：`xiyou_t549_gear_skills` 2289、`xiyou_smart_ai` 5355、`xiyou_power` 139、`xiyou_tianqi_skill_peak` 97、`xiyou_tianqi_smart_ai` 95、`xiyou_tianqi_smart_ai_eval` 70、`xiyou_tianqi_enemy_ai` 104、`xiyou_t830_c2_pool` 47、`xiyou_t830_c3_signature` 82、`xiyou_tianqi_suit_template` 75、`xiyou_tianqi_general_books_b2` 46、`xiyou_tianqi_again_use` 15。
 - 下面这些在最后一次改动（法靴、外套的数值，`gear_if_off`）之前过的，之后没重跑：`xiyou_t830_c1_base`、`xiyou_t830_c4_breaker`、`xiyou_tianqi_suit_cap`、`xiyou_tianqi_suit_fixed`、T671 和 T778 招牌套、`xiyou_tianqi_general_books_b1`、`xiyou_tianqi_look`、`xiyou_tianqi_reforge`、`xiyou_t621_merchant`、`xiyou_t784_quality_top`、`xiyou_t870_stat_fold`、`xiyou_tianqi_ledger_p3`、`xiyou_skills_xcall`、`xiyou_t541_equip_skills`、`xiyou_again_use`、`xiyou_t715_pick_cache_isolation`。
+- 最后并入 main bf2811029（dev.1101），只冲突一行空壳登记，留 main 的写法。并后重跑 17 场全过：两个专项、`suit_template`、T778、`general_books_b1`／`b2`、`t549`、T830 的 `c2_pool`／`c3_signature`／`c4_breaker`、`skill_peak`、`enemy_ai`、`tianqi_smart_ai`、`power`、`suit_cap`、`suit_fixed`、`look`；数据校验、语法、空壳检查也过。其余各场并后没重跑。上面的量数是并前量的。
 - 改了 5 场旧测试：
   - `suit_template`、`t778`：套装数 97→98；真实成员改从启封记录里数。
   - `again_use`：名单 14→15，多了奔走之友。
@@ -225,4 +226,6 @@
 - 64122da7e、3562fb3c4 第一段收尾
 - c2c34f230 第 7、8、9、12 条和元素修正
 - d1cbb48ea 第二段专项、白骨评分、校验规则、卡面补齐
-- 其后一笔：回归跟上、本交付单
+- e5dabf712 段数估值、法靴外套压线、回归跟上
+- c4db765de 并入 main bf2811029
+- 其后一笔：本交付单
