@@ -188,7 +188,8 @@ func _build_stage(s: XState) -> void:
 	_stage.add_child(_ring)
 	var lineup: Array = s.flags.get("tianqi", {}).get("lineup", []) if s != null else []
 	for i in lineup.size():
-		var frames := XTianqiStartPage._sv_frames(XDB.rec("Actors", int(lineup[i])))
+		var lid := int(lineup[i])
+		var frames := XTianqiStartPage._sv_frames(XTianqiFukong.actor_rec_for(lid, true, XDB.rec("Actors", lid)))
 		if frames.is_empty():
 			continue
 		var r := _tex_rect(frames[0], Vector2(SPRITE, SPRITE), _walk_spot(i, lineup.size()))

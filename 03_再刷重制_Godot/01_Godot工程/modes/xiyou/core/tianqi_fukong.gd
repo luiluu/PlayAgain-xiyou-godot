@@ -465,6 +465,18 @@ static func touches_actor(id: int) -> bool:
 const WALK_DIR := "res://content/tianqi/fukong_miemiezi_walk/"
 const WALK_NAMES := {ACTOR_FUKONG: "$TianqiFukong_Walk", ACTOR_MIEMIEZI: "$TianqiMiemiezi_Walk"}
 
+## T934（D531 定稿）：两人的专属头像（144×144 单格透明 RGBA PNG；芙空_A、咩咩子_B）
+## 回退／缺图兜底：FACE_ART = false 或文件缺失时 face_path 返回 ""，界面显示空圆／空框，不退回里德的脸
+static var FACE_ART := true
+const FACE_DIR := "res://content/tianqi/fukong_miemiezi_face/"
+const FACE_NAMES := {ACTOR_FUKONG: "TianqiFukong_Face", ACTOR_MIEMIEZI: "TianqiMiemiezi_Face"}
+
+## T684／T914／T934：两人的专属战斗侧视图（1152×768，9×6 格，每格 128×128）
+## 回退／缺图兜底：BATTLER_ART = false 或文件缺失时 battler_path 返回 ""，不退回里德占位图
+static var BATTLER_ART := true
+const BATTLER_DIR := "res://content/tianqi/fukong_miemiezi_sv/"
+const BATTLER_NAMES := {ACTOR_FUKONG: "TianqiFukong_SV", ACTOR_MIEMIEZI: "TianqiMiemiezi_SV"}
+
 
 ## XDB.img_path("characters", name) 问这里；不是这两张图返回 ""。不看当前档位：存档列表、更衣记录在别处也要认得名字
 static func walk_path(name: String) -> String:
@@ -474,9 +486,36 @@ static func walk_path(name: String) -> String:
 	return p if ResourceLoader.exists(p) else ""
 
 
+## XDB.img_path("faces", name) 问这里；不是这两张图、关开关或缺失时返回 ""（不退回里德的脸）
+static func face_path(name: String) -> String:
+	if not FACE_ART or not FACE_NAMES.values().has(name):
+		return ""
+	var p := FACE_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## XDB.img_path("sv_actors", name) 问这里；不是这两张图、关开关或缺失时返回 ""（不退回里德占位图）
+static func battler_path(name: String) -> String:
+	if not BATTLER_ART or not BATTLER_NAMES.values().has(name):
+		return ""
+	var p := BATTLER_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## 按指定档位取角色记录（开局页、冷启动读档页看天启档时不依赖 XState.current；西游档原样返回）
+static func actor_rec_for(id: int, is_tianqi: bool, base: Dictionary) -> Dictionary:
+	if not ENABLED or not is_tianqi or not ACTORS.has(id):
+		return base
+	return _build_actor_rec(id, base)
+
+
 static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	if not touches_actor(id):
 		return base
+	return _build_actor_rec(id, base)
+
+
+static func _build_actor_rec(id: int, base: Dictionary) -> Dictionary:
 	var cached = _actor_cache.get(id)
 	if cached is Array and is_same(cached[0], base):
 		return cached[1]
@@ -487,6 +526,9 @@ static func actor_rec(id: int, base: Dictionary) -> Dictionary:
 	r.maxLevel = 99
 	r.characterName = WALK_NAMES[id]
 	r.characterIndex = 0
+	r.faceName = FACE_NAMES[id]
+	r.faceIndex = 0
+	r.battlerName = BATTLER_NAMES[id]
 	var nm := XTianqiPlaceholders.name_of(id)
 	if id == ACTOR_FUKONG:
 		r.name = nm if nm != "" else "芙空"
