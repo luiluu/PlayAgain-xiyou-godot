@@ -361,19 +361,26 @@ static func stance(logic, u, skill: Dictionary) -> void:
 
 ## 按奈叶现在开没开星煌，把在场的人的魔法领域换成对应的一条；没学魔法领域的不给。
 ## 领域带 <Permanent>，倒下也留着，所以倒下的人身上有领域的一样要换，不然复活后带着旧的一条；倒下又没有领域的不补。
+## 不合群（T902）：超线队友升不到 +10%、穹极也补不到，但他身上开战被动给的 +5%（10818）要留着，不能顺带移掉；
+## 若在超线前已升成 10882、之后超线再切回普通领域，仍撤掉 10882 并退回 10818。
 ## give＝false：只换已有的，不给没有的人补（换人用）
 static func domain_sync(logic, u: XActor, give := true) -> void:
 	var want := 0
 	if u.skill_ids.has(5682):
 		want = DOMAIN_STAR if u.state_ids.has(STAR) else DOMAIN_TQ
+	var allow := XTianqiBrand.filter_team(logic, u, logic.actors)
 	for m in logic.actors:
+		var ok := allow.has(m)
 		var had := false
+		var had_star := false
 		for id in [DOMAIN_TQ, DOMAIN_STAR]:
 			if m.state_ids.has(id):
 				had = true
-				if id != want:
+				if id == DOMAIN_STAR:
+					had_star = true
+				if id != want and (ok or id == DOMAIN_STAR):
 					m.remove_state(id)
-		if want > 0 and not m.state_ids.has(want) and (had or give and m.is_alive()):
+		if want > 0 and not m.state_ids.has(want) and ((ok and (had or give and m.is_alive())) or (had_star and want == DOMAIN_TQ)):
 			m.add_state(want)
 
 

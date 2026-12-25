@@ -585,7 +585,7 @@ func _run() -> void:
 	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
 		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
 		and XTianqiSuitFixed.combat_desc(135) == "" and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
-		and XTianqiSuitFixed.combat_desc(192) == "开战时恢复200能量" and XTianqiSuitFixed.combat_desc(193) == "开战时恢复200能量"
+		and XTianqiSuitFixed.combat_desc(192) == "开战 TP +200" and XTianqiSuitFixed.combat_desc(193) == "开战 TP +200"
 	_equip_records(a, [_db_gear("armor", 2543)])
 	var belt_states := a.states().map(func(x): return int(x.get("id", 0)))
 	var belt_suits := XTianqiSuitFixed.active_suits(a)
@@ -598,9 +598,9 @@ func _run() -> void:
 	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
 		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
 	var fx_ok: bool = fx_rows[487].has("特效：缝合(造成的生命伤害+5%)") and not fx_rows[487].any(func(t): return str(t).contains("暴击伤害+5%")) \
-		and fx_rows[1662].has("特效：战斗开始能量+200") and not fx_rows[1662].any(func(t): return str(t).contains("+75")) \
+		and fx_rows[1662].has("特效：开战 TP +200") and not fx_rows[1662].any(func(t): return str(t).contains("+75")) \
 		and fx_rows[1662].any(func(t): return str(t).contains("暴击降低目标50W的物抗")) \
-		and fx_rows[4094].any(func(t): return str(t).strip_edges() == "特效：回合结束时恢复25%魔法和25点能量") \
+		and fx_rows[4094].any(func(t): return str(t).strip_edges() == "特效：回合结束时恢复 25% 魔法与 25 TP") \
 		and fx_rows[4094].any(func(t): return str(t).contains("技能消耗-50%")) \
 		and fx_rows[637].has("特效：雷鸣符文附魔(物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化)") \
 		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文附魔(物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化)")) \

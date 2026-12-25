@@ -140,6 +140,17 @@ func _drag_case(tag: String, a: XActor, list: Array, old := false) -> void:
 		f.call(p, false)
 		await _frames(4)
 		_check(who + "_long_press_picks_once", picked.size() == 1, picked.size())
+		# T893 第五轮 P3-1：按下当前行后纯水平拖出列表外松手，不选中也不出招
+		await _open(a, list)
+		p = _row(0)
+		f.call(p, true)
+		await _frames(2)
+		for i in range(1, 6):
+			_move(p + Vector2(-50.0 * i, 0.0), Vector2(-50.0, 0.0), touch)
+			await _frames(1)
+		f.call(p + Vector2(-250.0, 0.0), false)
+		await _frames(4)
+		_check(who + "_horiz_drag_out_no_cast", picked.is_empty() and b.list_win != null, picked.size())
 
 
 func _move(p: Vector2, rel: Vector2, touch: bool) -> void:
