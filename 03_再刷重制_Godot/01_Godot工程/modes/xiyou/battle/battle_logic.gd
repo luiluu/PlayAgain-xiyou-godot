@@ -3531,6 +3531,8 @@ var _direct_target: XBattler = null
 var _hit_direct = null
 ## T838 R1 斩风半伤：出手处正在打的这一段是武器多打的时＝技能号，否则 0；_extra_hit＝这一次 apply 就是那一段（XTianqiBreaker.extra_hit）
 var _extra_seg := 0
+## T928：正在打装备条件段追加的那几段时的出手者（XActionSequence._in_gear_if），这几段不回 TP
+var _gear_seg_user = null
 var _extra_rate := XTianqiBreaker.T838_HALF  # T863：那一段的伤害比例
 var _exec_forcing := false  # T863：正在跑的 execute 是不是强制行动（怒击之类的普攻不吃连击、指虎）
 var _extra_hit := {}
@@ -4224,7 +4226,8 @@ func _push_row_state(b: XBattler, id: int) -> void:
 ## Game_Action.applyItemUserEffect：行动者得 floor(tpGain × tcr)（gainSilentTp）
 func _user_tp_gain(u: XBattler, skill: Dictionary) -> void:
 	var resources := _operation_resources(u)  # 防御支不经 _apply，没有本次行动的资源上下文
-	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, floorf(float(skill.get("tpGain", 0)) * u.tcr)))  # 天启篇饥荒线：熬夜者
+	var gain := 0.0 if _gear_seg_user != null and is_same(u, _gear_seg_user) else floorf(float(skill.get("tpGain", 0)) * u.tcr)  # T928：装备追加的段数不额外回 TP
+	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, gain))  # 天启篇饥荒线：熬夜者
 	_finish_lifecycle_operation(resources, u)
 
 

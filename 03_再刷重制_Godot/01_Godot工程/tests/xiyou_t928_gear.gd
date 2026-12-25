@@ -22,6 +22,25 @@ const HITS := [
 	["armor:1600", 949, 3, 1, [], 0.12],
 	["armor:1578", 939, 3, 1, [], 0.12],
 ]
+## 卡面定稿（T928 复核第六节），整行照抄
+const TEXT := {
+	"armor:3774": ["\\c[1]特效：伤害、爆伤 +25%", "\\c[1]特效：神圣伤害 +2%"],
+	"weapon:1684": ["\\c[3]套装（2）：伤害 +5%"],
+	"armor:4141": ["\\c[3]套装（2）：伤害 +5%", "\\c[1]特效：「死亡弹幕*灭」追加 3 段，总伤害 +12%"],
+	"armor:1578": ["\\c[1]特效：「坍缩黑洞」追加 2 段，总伤害 +12%"],
+	"armor:1600": ["\\c[1]特效：「星辰碎冰」追加 2 段，总伤害 +12%"],
+	"armor:2534": ["\\c[1]特效：「死亡弹幕」追加 3 段，总伤害 +12%"],
+	"armor:3746": ["\\c[1]特效：「奥术波动」追加 1 段，总伤害 +3%"],
+	"armor:3750": ["\\c[1]特效：「奥术波动」追加 4 段，总伤害 +9%"],
+	"weapon:1108": ["\\c[1]特效：「十字斩」追加 3 段，总伤害 +12%"],
+	"weapon:1045": ["\\c[1]特效：习得「升龙拳」（3 段），总伤害 +12%"],
+	"armor:2580": ["\\c[1]特效：开场身化流光，所有闪避 +50%，持续 1 回合"],
+	"armor:157": ["\\c[1]特效:仙灵饰品(所有元素伤害+1%，魔法消耗率-5%)"],
+	"armor:1837": ["\\c[1]特效:勇者导师(1-30级技能伤害+30%，所有伤害+2%)"],
+	"armor:1196": ["\\c[1]特效:圣疗(治疗值+600，治疗效果+2%)"],
+	"armor:2610": ["\\c[1]特效:黑耀魔能(所有伤害+2%)"],
+}
+const FLOW := 10882  # 流光
 const UP := ["armor:3774", "armor:3775", "armor:3776", "armor:3777", "armor:3784", "armor:3785", "armor:3786",
 	"weapon:1609", "weapon:1610", "weapon:1611", "weapon:1612", "weapon:1613", "weapon:1614", "weapon:1615", "weapon:1616"]
 ## 元素标签改过的件 → 改完的元素（1 物 2 火 3 冰 4 地 5 雷 6 自然 7 奥术 8 圣 9 暗 10 治疗）
@@ -31,8 +50,9 @@ const ELEM := {"weapon:679": [3], "weapon:724": [2, 6], "weapon:968": [6, 10], "
 	"armor:1638": [4], "armor:1651": [4], "armor:1745": [4, 6], "armor:1869": [3], "armor:2592": [5], "armor:2597": [1], "armor:2985": [1, 8],
 	"armor:3786": [7], "armor:3940": [3], "armor:4073": [7, 8], "armor:4286": [4, 6], "armor:4287": [3, 5], "armor:4315": [1, 2, 9],
 	"armor:1620": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1621": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1622": [2, 3, 4, 5, 6, 7, 8, 9], "armor:1851": [2, 3, 4, 5, 6, 7, 8, 9],
-	"armor:2611": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2976": [1], "armor:2978": [1]}
-const NAMES := {"物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
+	"armor:496": [6], "armor:843": [6], "armor:996": [8], "armor:1538": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:3936": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+	"armor:4025": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2611": [1, 2, 3, 4, 5, 6, 7, 8, 9], "armor:2976": [1], "armor:2978": [1]}
+const NAMES := {"所有元素": 2, "所有": 2, "全": 2, "治疗": 10, "物理": 1, "火焰": 2, "寒冰": 3, "冰霜": 3, "大地": 4, "雷电": 5, "自然": 6, "奥术": 7, "神圣": 8, "黑暗": 9}
 
 
 func _ready() -> void:
@@ -57,6 +77,9 @@ func _run() -> void:
 	_bone()
 	_hits(s)
 	_others(s)
+	_flow(s)
+	_gear_tp(s)
+	_text()
 	_suits(s)
 	_quality()
 	_elements()
@@ -179,7 +202,7 @@ func _others(s: XState) -> void:
 	wear(a, ["armor:2580"])
 	var lg := XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000928"))
-	check("8.2580.opening", a.state_ids.has(222), a.state_ids)
+	check("8.2580.opening", a.state_ids.has(FLOW) and not a.state_ids.has(222), a.state_ids)
 	lg.end_battle(1)
 	# 4110 敏捷 +10%、再次释放 +5% 真认
 	check("8.4110.source", XTianqiSkills.again_sources().has("armor:4110"), XTianqiSkills.again_sources().keys().filter(func(k): return k is String))
@@ -192,13 +215,101 @@ func _others(s: XState) -> void:
 	check("8.4110.agi", absf(agi / a.param(6) - 1.1) < 0.01, [agi, a.param(6)])
 
 
+## P2-2：流光只有闪避，不带无光黑雾的暴击回避和物理伤；1 回合、能驱散、能点开看说明
+func _flow(s: XState) -> void:
+	var st := XDB.rec("States", FLOW)
+	var tr: Array = st.traits
+	check("flow.traits", tr.map(func(t): return [int(t.code), int(t.dataId), float(t.value)]) == [[22, 1, 0.5], [22, 4, 0.5]], tr)
+	check("flow.record", str(st.name) == "流光" and int(st.maxTurns) == 1 and int(st.minTurns) == 1 and int(st.autoRemovalTiming) == 2 and (st.get("yep", {}).get("elementAmplify", {}) as Dictionary).is_empty(), st)
+	check("flow.card", str(st.note).contains("<StateNote>\n所有闪避 +50%\n</StateNote>") and not str(st.note).contains("黑雾") and int(st.iconIndex) > 0, st.note)
+	var fog := XDB.rec("States", 222)
+	check("flow.like_fog", str(st.meta.get("BuffType", "")) == str(fog.meta.get("BuffType", "")) and str(st.meta.get("BuffType", "")) != "", [st.meta, fog.meta])
+	var a: XActor = s.actor(int(s.party[0]))
+	wear(a, [])
+	a.clear_states()
+	var was := [a.xparam(1), a.xparam(4), a.xparam(3), a.xparam(2)]
+	wear(a, ["armor:2580"])
+	var worn := [a.xparam(1), a.xparam(4), a.xparam(3), a.xparam(2)]
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000928"))
+	var now := [a.xparam(1), a.xparam(4), a.xparam(3), a.xparam(2)]
+	check("flow.evade_only", is_equal_approx(now[0] - worn[0], 0.5) and is_equal_approx(now[1] - worn[1], 0.5) and is_equal_approx(now[2], worn[2]) and is_equal_approx(now[3], worn[3]), [was, worn, now])
+	var row := XSideStatus.new()
+	row.free()
+	a.update_state_turns()
+	a.remove_states_auto(2)
+	check("flow.one_turn", not a.state_ids.has(FLOW), a.state_ids)
+	lg.end_battle(1)
+
+
+## P3-1：装备追加的段数只加伤害，出手的人每次回的 TP、血、魔和不戴时一样
+func _gear_tp(s: XState) -> void:
+	var a: XActor = s.actor(int(s.party[0]))
+	a.change_level(70)
+	for r in HITS:
+		if r[1] == 463:
+			continue
+		wear(a, r[4])
+		var g0 := _gain(s, a, r[1])
+		wear(a, r[4] + [r[0]])
+		var g1 := _gain(s, a, r[1])
+		print("GEAR_GAIN ", r[0], " ", r[1], " ", g0, " -> ", g1)
+		check("tp.%s.%d%s" % [r[0], r[1], "+" if not r[4].is_empty() else ""], g0 == g1, [g0, g1])
+	wear(a, ["weapon:1684", "armor:4141"])
+	var on := _gain(s, a, 3890)
+	check("tp.scope_25", is_equal_approx(on[0], 25.0 * a.tcr), on)
+	XActionSequence.GEAR_SEG_NO_TP = false
+	var off := _gain(s, a, 3890)
+	XActionSequence.GEAR_SEG_NO_TP = true
+	check("tp.switch_off_40", is_equal_approx(off[0], 40.0 * a.tcr), off)
+	# 启封里别的招还有没有「装备条件段＋每段回 TP」：列出来
+	var left := []
+	var t: Array = XDB.table("Skills")
+	for id in range(1, t.size()):
+		if t[id] == null:
+			continue
+		var rec := XDB.rec("Skills", id)
+		if float(rec.get("tpGain", 0)) <= 0.0 or not rec.get("yepSeq") is Dictionary:
+			continue
+		if JSON.stringify(rec.yepSeq).to_lower().contains("user.hasarmor(") or JSON.stringify(rec.yepSeq).to_lower().contains("user.hasweapon("):
+			left.append([id, rec.name, rec.tpGain])
+	print("GEAR_TP_LEFT ", left)
+	check("tp.list", left.any(func(x): return int(x[0]) == 3890), left)
+
+
+## 用一次招：[回的 TP, 血, 魔]（消耗不算：先清零再看涨了多少）
+func _gain(s: XState, a: XActor, sid: int) -> Array:
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[20]), s, XBattleRandom.create("0000000000000928"))
+	a.recover_all()
+	a.cooldowns.clear()
+	a.hp = floorf(a.mhp * 0.5)
+	a.mp = floorf(a.mmp * 0.5)
+	a.tp = 0
+	var t = lg.enemies.filter(func(e): return not e.hidden)[0]
+	t.hp = t.mhp
+	var was := [a.hp, a.mp]
+	lg.act(a, XDB.rec("Skills", sid), t)
+	var out := [float(a.tp), float(a.hp) - was[0], float(a.mp) - was[1]]
+	lg.end_battle(1)
+	return out
+
+
+func _text() -> void:
+	for k in TEXT:
+		check("text.%s" % k, TEXT[k].all(func(x): return lines(k).has(x)), lines(k))
+	check("text.old_words", TEXT.keys().all(func(k): return not lines(k).any(func(x): return x.contains("多打") or x.contains("终伤"))))
+	check("text.arcane_suit", str(XTianqiSuits.data().signatures["164"].name) == "奥术璀璨" if XTianqiSuits.data().has("signatures") else false)
+	check("text.arcane_skills", [3607, 3608, 3609].all(func(i): return str(XDB.rec("Skills", i).name).contains("奥术璀璨")), XDB.rec("Skills", 3607).name)
+
+
 func _suits(s: XState) -> void:
 	var a: XActor = s.actor(int(s.party[0]))
 	wear(a, ["weapon:1684"])
 	check("9.one_piece", is_equal_approx(XTianqiSuits.attack_mult(a, null, 1), 1.0), XTianqiSuits.attack_mult(a, null, 1))
 	wear(a, ["weapon:1684", "armor:4141"])
 	check("9.two_pieces", is_equal_approx(XTianqiSuits.attack_mult(a, null, 1), 1.05), XTianqiSuits.attack_mult(a, null, 1))
-	check("9.cards", ["weapon:1684", "armor:4141"].all(func(k): return lines(k).has("\\c[3]套装(2)：伤害 +5%") and gear(k).equipment.suits == [189.0]), [gear("weapon:1684").equipment, lines("weapon:1684")])
+	check("9.cards", ["weapon:1684", "armor:4141"].all(func(k): return lines(k).has("\\c[3]套装（2）：伤害 +5%") and gear(k).equipment.suits == [189.0]), [gear("weapon:1684").equipment, lines("weapon:1684")])
 	# 战魂剩下六件：登记、部位、3 件和 5 件两档原样
 	var raw: Array = XDB.table("Armors")
 	var left := []
@@ -236,7 +347,7 @@ func _elements() -> void:
 		check("elem.%s" % k, got == ELEM[k], got)
 	check("elem.pen", str(gear("armor:3786").note).contains("DepassiveHarmRe07") and str(gear("armor:3940").note).contains("DepassiveHarmRe03") and str(gear("armor:2938").note).contains("DepassiveHarmRe05"))
 	# 卡面写的元素百分比＝实际；条件生效的（目标标记、限时状态、符石、套装）不是常驻增幅，不算
-	var re := RegEx.create_from_string("(物理|火焰|寒冰|冰霜|大地|雷电|自然|奥术|神圣|黑暗)(?:伤害|伤)[+＋](\\d+)%")
+	var re := RegEx.create_from_string("(物理|火焰|寒冰|冰霜|大地|雷电|自然|奥术|神圣|黑暗|所有元素|所有|全|治疗)(?:伤害|伤|效果) ?[+＋](\\d+)%")
 	var bad := []
 	var n := 0
 	for sec in ["Weapons", "Armors"]:
@@ -249,7 +360,7 @@ func _elements() -> void:
 				continue
 			var amp: Dictionary = XHelpCard.gear_note_views(gear(k)).get("yep", {}).get("elementAmplify", {})
 			for l in lines(k):
-				if l.contains("套装") or l.contains("回合") or l.contains("符石"):
+				if l.contains("套装") or l.contains("回合") or l.contains("符石") or l.contains("光环") or l.contains("％") or l.contains("～"):
 					continue
 				for m in re.search_all(l):
 					var e := str(NAMES[m.get_string(1)])
@@ -257,7 +368,7 @@ func _elements() -> void:
 						n += 1
 						if roundi(float(amp[e]) * 100.0) != int(m.get_string(2)):
 							bad.append([k, l, amp[e]])
-	check("elem.card_percent", bad.is_empty() and n > 300, [n, bad])
+	check("elem.card_percent", bad.is_empty() and n > 500, [n, bad])
 
 
 func _xiyou() -> void:

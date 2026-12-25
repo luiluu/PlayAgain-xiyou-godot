@@ -6559,8 +6559,118 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
     return bad
 
 
+
+# ---- T928 复核 P2-1：卡面写的元素百分比要等于实际（全库武器、防具）----
+CARD_ELEMS = {'物理': (1,), '火焰': (2,), '寒冰': (3,), '冰霜': (3,), '大地': (4,), '雷电': (5,), '自然': (6,), '奥术': (7,), '神圣': (8,), '黑暗': (9,),
+              '治疗': (10,), '虚空': (11,), '混沌': (12,), '空间': (13,), '所有元素': tuple(range(2, 10)), '全元素': tuple(range(2, 10)),
+              '所有': tuple(range(1, 10)), '全': tuple(range(1, 10))}
+_CARD_W = '|'.join(sorted(CARD_ELEMS, key=len, reverse=True))
+# 「物理及大地伤害+8%」「自然、大地伤+3%」「所有伤害+15%(物理+22%)」；词后面要跟「伤」「效果」，括号里的特例（物理+22%）另认
+_RE_CARD_PCT = re.compile(r'((?:%s)(?:(?:伤害|伤)?(?:及|和|与|级|、)(?:%s))*)(?:伤害|伤|效果)+\s*[+＋]\s*(\d+)[%%％]' % (_CARD_W, _CARD_W))
+_RE_CARD_OTHER = re.compile(r'(?:[(（]|，)(%s)[+＋](\d+)[%%％]' % _CARD_W)
+# 不是常驻增幅的行：套装、限时、符石、挂在目标或队友身上的（光环加的是全队，不在自己的增幅表里）
+_RE_CARD_BUT = re.compile(r'除((?:%s|及|和|与|、)+)(?:之)?外' % _CARD_W)
+_RE_CARD_RANGE = re.compile(r'[+＋](\d+)[%％]?[～~](\d+)[%％]')
+_RE_CARD_SKIP = re.compile(r'套装|回合|符石|持续|目标|光环|每(?:唱|次|层)|直到|战斗开始')
+
+
+# 卡面写着、启封里没有这个常驻增幅的，只登记不改（交付单 T928 列过）：原版标签漏写或写法不认；专属角色的治疗；测试武器。
+# 新出现的要么补上能力，要么改掉卡面；修好了要从这里删掉
+CARD_ELEM_MISSING = frozenset((
+    # 原版标签漏写、写法不认或早被去掉，卡面还留着
+    'weapon:1077', 'weapon:1146', 'weapon:1154', 'weapon:1155', 'weapon:1392', 'weapon:1510', 'armor:127', 'armor:328', 'armor:632', 'armor:634',
+    'armor:642', 'armor:833', 'armor:985', 'armor:1086', 'armor:1096', 'armor:1562', 'armor:1743', 'armor:1764', 'armor:1845', 'armor:1846',
+    'armor:1854', 'armor:2318', 'armor:2564', 'armor:2595', 'armor:2939', 'armor:3601', 'armor:3607', 'armor:3610', 'armor:4035', 'armor:4036',
+    'armor:4037', 'armor:4039', 'armor:4040', 'armor:4041', 'armor:4043', 'armor:4044', 'armor:4045', 'armor:4079', 'armor:4368', 'armor:4381',
+    'armor:7997',
+    # 只对专属角色的治疗（不是自己的元素增幅）；测试武器
+    'armor:3588', 'armor:3614', 'armor:4306', 'armor:4513', 'weapon:1518',
+))
+
+
+def card_elem_lines(note: str) -> list:
+    """[(整行, {元素号: (最小, 最大百分比)})]，只认常驻的"""
+    out = []
+    for line in re.findall(r'<pos=APs text=([^>]*?)\s*size=', note):
+        if _RE_CARD_SKIP.search(line):
+            continue
+        rng = _RE_CARD_RANGE.search(line)
+        but = {e for m in _RE_CARD_BUT.findall(line) for w in re.findall(_CARD_W, m) for e in CARD_ELEMS[w]}
+        want = {}
+        for words, pct in _RE_CARD_PCT.findall(line) + _RE_CARD_OTHER.findall(line):
+            hi = int(rng[2]) if rng and rng[1] == pct else int(pct)
+            for w in re.findall(_CARD_W, words):
+                want.update({e: (int(pct), hi) for e in CARD_ELEMS[w] if e not in but})
+        if want:
+            out.append((line, want))
+    return out
+
+
+def card_elem_view(sec: str, k: str, raw: dict, table: dict, rework: dict, abyss: dict) -> tuple:
+    """启封里这件的（备注, {元素号: 百分比}）：同游戏的次序，奥数改奥术 → 深渊覆盖 → 专属改写 → 元素增幅表（防具取 final）"""
+    note = abyss_rec(sec, k, raw, abyss).get('note', '')
+    row = ((abyss or {}).get(sec) or {}).get(k) or {}
+    if 'desc' in row:
+        note = re.sub(r'<pos=APs text=(?!等级需求)[^>]*>', '', note) + ''.join('<pos=APs text=%s size=18>' % x for x in row['desc'])
+    amp = {}
+    sp = ((rework or {}).get('gear') or {}).get('%s:%s' % (sec[:-1], k))
+    if isinstance(sp, dict):
+        note = _apply_note_edit(note, sp)
+        if 'desc' in sp:
+            note = re.sub(r'<pos=APs text=\\c\[1\][^>]*>', '', note) + ''.join('<pos=APs text=\\c[1]%s size=18>' % x for x in sp['desc'])
+        for e, v in re.findall(r'<passiveELUP(\d+):\s*([+-]?\d+)[%％]?>', sp.get('note_add', '')):  # 只有改写表自己写的 passiveELUP 在启封算数
+            amp[int(e)] = amp.get(int(e), 0) + int(v)
+    for e, v in re.findall(r'(?i)<Element Amplify (\d+): ([+-]\d+)[%％]>', note):
+        amp[int(e)] = amp.get(int(e), 0) + int(v)
+    row = (table.get(sec) or {}).get(k)
+    if isinstance(row, dict):
+        use = row.get('final', row) if sec == 'armors' else row
+        for pair in use.get('subs') or []:
+            if len(pair) == 3:
+                note = re.sub('(?s)' + pair[0], lambda m, t=pair[1]: m.expand(re.sub(r'\$\{?(\d+)\}?', r'\\g<\1>', t)), note)
+            else:
+                note = note.replace(pair[0], pair[1])
+        amp.update({int(e): int(v) for e, v in use.get('amp', {}).items()})
+    return note.replace('奥数', '奥术'), amp
+
+
+def card_elem_rules(table: dict, rework: dict = None, abyss: dict = None, db_dir: Path = None) -> list:
+    """T928：卡面上每个常驻的元素百分比都要等于实际增幅，全库武器防具都查；实际没有的登记在 CARD_ELEM_MISSING。"""
+    abyss = abyss or {}
+    gone = {str(x) for x in abyss.get('remove', [])}
+    core = TIANQI_GEAR_GD.parent
+    slots = _gd_ints(core / 'tianqi_gear.gd', 'ORDER')
+    retired = _gd_ints(core / 'tianqi_weapon_rework.gd', 'WEAPONS')
+    bad, seen = [], set()
+    for sec, fn in (('weapons', 'Weapons.json'), ('armors', 'Armors.json')):
+        p = (db_dir or DB_DIR) / fn
+        if not p.is_file():
+            return bad
+        for raw in json.loads(p.read_text(encoding='utf-8')):
+            if not isinstance(raw, dict) or not raw.get('name'):
+                continue
+            k = str(raw['id'])
+            key = '%s:%s' % (sec[:-1], k)
+            if key in gone or (raw['id'] in retired if sec == 'weapons' else int(raw.get('etypeId', 0)) not in slots):
+                continue
+            note, amp = card_elem_view(sec, k, raw, table, rework, abyss)
+            for line, want in card_elem_lines(note):
+                none = [e for e in want if not amp.get(e)]
+                if none:
+                    seen.add(key)
+                    if key not in CARD_ELEM_MISSING:
+                        bad.append('%s「%s」卡面写了元素增幅、实际没有：%s，元素 %s' % (key, raw['name'], line, none))
+                diff = {e: amp[e] for e in want if amp.get(e) and not want[e][0] <= amp[e] <= want[e][1]}
+                if diff:
+                    bad.append('%s「%s」卡面和实际对不上：%s，实际 %s' % (key, raw['name'], line, diff))
+    for key in sorted(CARD_ELEM_MISSING - seen):
+        bad.append('%s 已经不是「卡面写了、实际没有」，从 CARD_ELEM_MISSING 里删掉' % key)
+    return bad
+
+
 def check_gear_elem_amp(_args) -> bool:
-    return _run_table('gear_elem_amp.json', lambda t: gear_elem_amp_rules(t, _load_opt('skill_rework.json'), _load_opt('gear_table.json')))
+    return _run_table('gear_elem_amp.json', lambda t: gear_elem_amp_rules(t, _load_opt('skill_rework.json'), _load_opt('gear_table.json'))
+                      + card_elem_rules(t, _load_opt('skill_rework.json'), _load_opt('abyss_gear.json')))
 
 
 # ---- 原版套装模板 suit_template.json（养成线二期 2B，T515／T529；XTianqiSuits 读）----

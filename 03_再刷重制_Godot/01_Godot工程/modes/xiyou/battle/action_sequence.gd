@@ -34,6 +34,8 @@ static var SEQ_CE_CHECKPOINT := true
 ## （wait_after，同小猫剑圣段间 WAIT 的接法），每组最后一段与动画、移动照旧。只动画面：结算、随机数、日志条目与弹字数量不变。
 ## 回退：FEITIAN_COMPACT = false（每段照旧走完整的结果日志方法）。
 static var FEITIAN_COMPACT := true
+## T928：装备条件段多打的几段不额外回 TP（只启封，见 _in_gear_if）
+static var GEAR_SEG_NO_TP := true
 const FEITIAN_COMPACT_WAIT := 2
 const FEITIAN_ACTOR := 147
 const FEITIAN_COMPACT_SKILLS := [10075, 10485]
@@ -435,7 +437,10 @@ func _action_effect(args: Array) -> void:
 		var rate := _extra_at(li if whole else _ti if _phase == "target" else -1)
 		logic._extra_seg = int(sk.get("id", 0)) if rate > 0.0 else 0
 		logic._extra_rate = rate
+		var prev_gear = logic._gear_seg_user
+		logic._gear_seg_user = user if GEAR_SEG_NO_TP and _in_gear_if() else null
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
+		logic._gear_seg_user = prev_gear
 		logic._extra_seg = prev_seg
 		logic._extra_rate = prev_rate
 		for x in got:
@@ -450,6 +455,23 @@ func _extra_at(at: int) -> float:
 		return force_rate
 	var i := at % per_target - (per_target - extra_tail.size()) if at >= 0 else -1
 	return float(extra_tail[i]) if i >= 0 else 0.0
+
+
+## T928（协调定）：启封里，本条 ACTION EFFECT 在「穿着某件装备才多打」的条件段里。这几段只加伤害，不再各回一次 TP
+## （八倍镜让「死亡弹幕*灭」从回 25 变 40）。西游档恒 false
+func _in_gear_if() -> bool:
+	if not (user is XActor) or logic == null or logic.state == null or not XTianqi.active(logic.state):
+		return false
+	var st := []
+	for i in mini(_line, _list.size()):
+		var name := str(_list[i][0]).strip_edges().to_lower()
+		if name.begins_with("if "):
+			st.append(name.contains("user.hasweapon(") or name.contains("user.hasarmor("))
+		elif name.begins_with("else") and not st.is_empty():
+			st[-1] = false
+		elif name == "end":
+			st.pop_back()
+	return st.has(true)
 
 
 ## 本条 ACTION EFFECT 在这一段指令表里是第几条（0 起，条件块里的也算）

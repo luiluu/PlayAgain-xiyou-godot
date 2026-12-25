@@ -325,6 +325,9 @@ static func complete(s: XState, interp = null, force_open := false, points_only 
 	var walk := NO_FORCE_OPEN and not force_open
 	var met := (str(who.kind) + ("出现了，走过去和他对话就能交易。" if walk else "出现了。")) if cur.appeared else ""
 	var text := "获得%s＋%d%s。" % [points_name(str(who.key)), gain, total] + met
+	if XTianqi.active(s):  # T928：启封照文字审定稿，西游档留原文
+		met = (str(who.kind) + ("已现身，前往对话即可交易。" if walk else "已现身。")) if cur.appeared else ""
+		text = "获得%s +%d%s。" % [points_name(str(who.key)), gain, total] + met
 	if interp != null:
 		if interp.host.has_method("refresh_events"):
 			interp.host.refresh_events()

@@ -333,9 +333,9 @@ func _all_abyss() -> void:
 		var key := XAbyssMerchant.layer_key(m)
 		var pts := XAbyssMerchant.balance(s, key)
 		check("abyss.%d.won" % m, map.fights.size() == 1 and float(map.fights[0].hp) > 0 and (XAbyssMerchant.route(m).troops as Array).any(func(t): return int(t) == int(map.fights[0].troop)), map.fights)
-		check("abyss.%d.points" % m, pts >= 8 and map.says.filter(func(x): return x.contains("战利品点＋")).size() == 1, [key, pts, map.says])
+		check("abyss.%d.points" % m, pts >= 8 and map.says.filter(func(x): return x.contains("战利品点 +")).size() == 1, [key, pts, map.says])
 		check("abyss.%d.full_reward" % m, got == mastery + 1, [mastery, got])
-		check("abyss.%d.merchant" % m, map.says.any(func(x): return x.contains("商人出现了")) and (m != 175 or map.shops == 1) and (m == 175 or map.shops == 0), [map.says, map.shops])
+		check("abyss.%d.merchant" % m, map.says.any(func(x): return x.contains("商人已现身")) and (m != 175 or map.shops == 1) and (m == 175 or map.shops == 0), [map.says, map.shops])
 		var here: int = int(s.map_id)
 		check("abyss.%d.where" % m, here == (147 if m == 175 else m), here)
 		if here == m:
@@ -379,7 +379,7 @@ func _to_unknown() -> void:
 		var to := int(s.map_id)
 		var first := XAbyssMerchant.balance(s, key)
 		check("unknown.%d.moved" % m, XAbyssMerchant.is_unknown(to), to)
-		check("unknown.%d.points" % m, first >= 8 and map.says.filter(func(x): return x.contains("战利品点＋")).size() == 1, [first, map.says])
+		check("unknown.%d.points" % m, first >= 8 and map.says.filter(func(x): return x.contains("战利品点 +")).size() == 1, [first, map.says])
 		# 领了点就走：不提商人；保底计数不动（175 是当场开商人那条，照掷）
 		if not list.any(func(c): return int(c.code) == 117 and int(c.parameters[0]) == 1439 and list.find(c) < _unknown_at(list)) and m != 175:
 			check("unknown.%d.no_roll" % m, not map.says.any(func(x): return x.contains("商人")) and int(XAbyssMerchant.ledger(s).misses[key]) == 1, [map.says, XAbyssMerchant.ledger(s)])

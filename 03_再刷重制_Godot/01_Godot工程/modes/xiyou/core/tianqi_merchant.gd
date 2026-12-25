@@ -85,11 +85,11 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 	if shelf(shelf_key).is_empty() or (shelf_key == "collection" and affix == ""):
 		return "货架无效。"
 	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
-		return "深渊商人不出再动、再释放词条。"
+		return "深渊商人不出「再动」「再释放」词条。"
 	var key := str(cur.identity.key)
 	var price := cost(shelf_key, affix)
 	if int(cur.used) >= int(XAbyssMerchant.config().visitLimit):
-		return "本次商人的抽取次数已用完。"
+		return "本次交易次数已用尽。"
 	if XAbyssMerchant.balance(s, key) < price:
 		return XAbyssMerchant.points_name(key) + "不足。"
 	var list := bodies(s, g, shelf_key, affix)

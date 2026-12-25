@@ -115,7 +115,7 @@ func _run() -> void:
 	var s := fresh(37)
 	await win_and_appear(s)
 	check("no_force.not_opened", opened == 0 and XAbyssMerchant.has_merchant(s) and MVEvent.merchant29_present(), [opened, toasts])
-	check("no_force.toast", toasts.size() == 1 and str(toasts[0]).ends_with("深渊商人出现了，走过去和他对话就能交易。"), toasts)
+	check("no_force.toast", toasts.size() == 1 and str(toasts[0]).ends_with("深渊商人已现身，前往对话即可交易。"), toasts)
 	var ok: bool = await XAbyssMerchant.open_current(interp())   # 玩家走过去对话：商人第 2 页的 openCurrent
 	check("no_force.talk_opens", ok and opened == 1, opened)
 	s = fresh(152)
@@ -131,7 +131,7 @@ func _run() -> void:
 	XAbyssMerchant.NO_FORCE_OPEN = false
 	s = fresh(37)
 	await win_and_appear(s)
-	check("switch_off.force_opens", opened == 1 and str(toasts[0]).ends_with("深渊商人出现了。"), [opened, toasts])
+	check("switch_off.force_opens", opened == 1 and str(toasts[0]).ends_with("深渊商人已现身。"), [opened, toasts])
 	XAbyssMerchant.NO_FORCE_OPEN = true
 
 	# ---- 2. 站位 ----
@@ -205,7 +205,7 @@ func _run() -> void:
 	var r = XAbyssMerchant.run(s)
 	check("extra.107.claim", r != null and bool(r.claimed) and bool(r.appeared) and opened == 0 and XAbyssMerchant.balance(s, str(r.identity.key)) > 0
 		and str(r.identity.key) == "layer:天之上:abyss", [r, toasts])
-	check("extra.107.walk_text", toasts.size() == 1 and str(toasts[0]).ends_with("走过去和他对话就能交易。"), toasts)
+	check("extra.107.walk_text", toasts.size() == 1 and str(toasts[0]).ends_with("前往对话即可交易。"), toasts)
 	# 53 输了不领
 	s = fresh(53)
 	XAbyssMerchant.battle_started(s, 213)
@@ -219,7 +219,7 @@ func _run() -> void:
 	MVEventCore.fixed_random = 0.1
 	await MVScript.run(XAbyssMerchant.EXTRA_JS_OPEN, interp())
 	MVEventCore.fixed_random = 0.5
-	check("extra.175.opens_now", opened == 1 and str(toasts[0]).ends_with("商人出现了。"), [opened, toasts])
+	check("extra.175.opens_now", opened == 1 and str(toasts[0]).ends_with("商人已现身。"), [opened, toasts])
 	# 回退：EXTRA_ROUTES 关掉，补的那句不执行、新载入的地图数据也不插
 	XAbyssMerchant.EXTRA_ROUTES = false
 	s = fresh(110)

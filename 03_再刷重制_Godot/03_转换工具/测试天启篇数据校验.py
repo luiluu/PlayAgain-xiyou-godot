@@ -74,6 +74,52 @@ class AbyssGearRules(unittest.TestCase):
         self.assertIn('深渊怪原来掉装备的现在也掉：665', self.bad(lambda t: t['drops']['665']['swap'].__setitem__('armor:3783', '')))
 
 
+class CardElemRules(unittest.TestCase):
+    """T928 复核 P2-1：卡面写的元素百分比要等于实际（反向：漏写、写错、只写一半、登记过时都要报）。"""
+
+    def setUp(self):
+        if not (chk.DB_DIR / 'Armors.json').is_file():
+            self.skipTest('没有生成数据')
+        self.t, self.r, self.a = (chk._read_table(n) for n in ('gear_elem_amp.json', 'skill_rework.json', 'abyss_gear.json'))
+
+    def bad(self):
+        return ' '.join(chk.card_elem_rules(self.t, self.r, self.a))
+
+    def test_real(self):
+        self.assertEqual(self.bad(), '')
+
+    def test_missing_final_text(self):
+        """原来漏的那种：最终数值有、卡面没换"""
+        self.t['armors']['157']['final'].pop('subs')
+        self.assertIn('armor:157「仙灵饰品」卡面和实际对不上', self.bad())
+
+    def test_heal_and_all(self):
+        self.t['armors']['1196']['final']['amp']['10'] = 3
+        self.t['armors']['3936']['final']['amp'].pop('1')
+        self.a['armors'].pop('3936')
+        out = self.bad()
+        self.assertIn('armor:1196「圣疗挂坠」卡面和实际对不上', out)
+        self.assertIn('armor:3936「古代遗迹护手」卡面写了元素增幅、实际没有', out)
+
+    def test_wrong_element(self):
+        self.a['armors'].pop('996')
+        self.t['armors']['996']['final']['amp'] = {'3': 2}
+        self.assertIn('armor:996「敲鱼短棍」卡面写了元素增幅、实际没有', self.bad())
+
+    def test_stale_register(self):
+        self.a['armors']['328'] = {'note_add': '\n<Element Amplify 3: +18%>'}
+        self.assertIn('armor:328 已经不是', self.bad())
+
+    def test_words(self):
+        def one(text):
+            got = chk.card_elem_lines('<pos=APs text=%s size=18>' % text)
+            return got[0][1] if got else {}
+        self.assertEqual(one('特效：火焰、寒冰伤害 +10%'), {2: (10, 10), 3: (10, 10)})
+        self.assertEqual(one('特效:甲(除神圣及黑暗外，所有元素伤害+2%)'), {e: (2, 2) for e in range(2, 8)})
+        self.assertEqual(one('特效:乙(所有伤害+15%～18%，暴击伤害+45%)'), {e: (15, 18) for e in range(1, 10)})
+        self.assertEqual(one('套装(2)：物理伤害+5%'), {})
+
+
 class PermanentTimedRules(unittest.TestCase):
     """T876：限时状态带 <Permanent> 要报；登记过的放行，登记过时也报。"""
     DB = [None, {'id': 1, 'name': '甲', 'note': '<Permanent>', 'autoRemovalTiming': 2}, {'id': 2, 'name': '乙', 'note': '<permanent>', 'autoRemovalTiming': 0}]
