@@ -15,7 +15,7 @@ const NAMES := {
 	"魔法反射率": ["x5"], "魔法反射": ["x5"], "魔法反击": ["x5"], "所有闪避率": ["x1", "x3", "x4"], "所有闪避": ["x1", "x3", "x4"], "全闪避": ["x1", "x3", "x4"],
 	"反击率": ["x6"], "反击": ["x6"], "暴击率": ["x2"], "暴击": ["x2"], "命中率": ["x0"], "命中": ["x0"], "闪避率": ["x1"], "闪避": ["x1"],
 	"攻击速度": ["spd"], "攻速": ["spd"], "爆伤": ["crit"], "暴击伤害": ["crit"], "暴伤": ["crit"], "爆击伤害": ["crit"],
-	"伤害": ["bonus"], "所有伤害": ["bonus"], "终伤": ["bonus"], "最终伤害": ["bonus"], "造成伤害": ["bonus"], "造成的伤害": ["bonus"],
+	"伤害": ["bonus"], "伤害加成": ["bonus"], "所有伤害": ["bonus"], "终伤": ["bonus"], "最终伤害": ["bonus"], "造成伤害": ["bonus"], "造成的伤害": ["bonus"],
 	"全伤": ["el"], "全属性伤害": ["el"], "全属性伤": ["el"], "全元素伤": ["el"], "全元素伤害": ["el"], "所有元素伤害": ["el"], "所有元素伤": ["el"], "所有属性伤害": ["el"],
 	"最大生命值": ["p0"], "最大生命": ["p0"], "生命上限": ["p0"], "生命值": ["p0"], "生命": ["p0"], "最大魔法值": ["p1"], "最大魔法": ["p1"], "魔法上限": ["p1"], "魔法": ["p1"],
 	"物理攻击力": ["p2"], "物理攻击": ["p2"], "攻击力": ["p2"], "物攻": ["p2"], "防御力": ["p3"], "物理防御": ["p3"], "防御": ["p3"], "物防": ["p3"],
@@ -549,6 +549,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 			_add_id(ids, int(t.dataId))
 	var rows := []
 	var keys := {}
+	var raws := {}
 	for id in ids:
 		var sk := XDB.rec("Skills", id)
 		var nm := str(sk.get("name", "")).strip_edges()
@@ -558,6 +559,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 		var cap := {}
 		for k in raw:
 			cap[k] = capped(sk, k, float(raw[k]))
+			raws[k.replace("pf", "p") if str(k).begins_with("pf") else k] = float(raw[k])
 			keys[k.replace("pf", "p") if str(k).begins_with("pf") else k] = cap[k]
 		var team := str(sk.get("note", "")).contains("<Share:ShareSkill>")
 		var parts := []
@@ -585,7 +587,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 				rows.append({"label": "习得", "text": txt, "color": XUiSkin.TEXT})
 			continue
 		rows.append({"label": "光环" if team else "被动", "text": ("全队 " if team else "") + "，".join(PackedStringArray(parts)), "color": XUiSkin.TEXT})
-	return {"rows": rows, "keys": keys}
+	return {"rows": rows, "keys": keys, "raw": raws}
 
 
 static func _add_id(a: Array, v: int) -> void:
@@ -854,7 +856,7 @@ static func qiyin_suit_rows(obj: Dictionary, actor) -> Array:
 	return out
 
 
-## 七印装备牌上小字前面的「白印 · 七印套装 · 真印」
+## 七印装备牌上小字前面的「白印 · 七印套装」（真印写在名字里，小字不重复，省得把等级挤没）
 static func qiyin_head(obj: Dictionary) -> Array:
 	var m := XTianqiQiyinEffects.mark_of(obj)
 	var out := []
@@ -862,8 +864,6 @@ static func qiyin_head(obj: Dictionary) -> Array:
 	if seal != "":
 		out.append(str(XTianqiQiyin.seal_info(seal).get("seal", seal)))
 	out.append(str(XTianqiQiyinEquip.data().get("names", {}).get("kind_" + str(m.get("kind", "")), "")))
-	if bool(m.get("true_seal", false)):
-		out.append("真印")
 	return out.filter(func(x): return x != "")
 
 
@@ -877,7 +877,8 @@ static func _space(s: String) -> String:
 
 ## 原版说明里剩下的句子：口语换掉、属性名统一、加减号和空格统一
 static func _clean(raw: String) -> String:
-	var t := raw.strip_edges().replace("%%", "%").replace("＋", "+").replace("－", "-").replace("％", "%").replace("\"", "").replace("*", "×")
+	var t := raw.strip_edges().replace("%%", "%").replace("＋", "+").replace("－", "-").replace("％", "%").replace("\"", "")
+	t = _rx("\\*(?=\\s*\\d)").sub(t, "×", true)   # 只有后面跟着数的才是乘号；招名里的「灭*极」照写
 	for p in [["你的任何伤害都?会?", "伤害"], ["造成任何伤害(?:都)?会?", "造成伤害时"], ["为(?:敌人|对方|目标)(?:附加|施加|添加)", "附加"], ["对(?:敌人|对方|目标)(?:附加|施加)", "附加"],
 			["(?:都)?有?(\\d+(?:\\.\\d+)?%)的?(?:几率|概率)", "$1 概率"], ["使(?:敌人|目标|其)的?", ""], ["提高自身", "自身"], ["当你", ""], ["你的", ""], ["你", ""],
 			["提高(\\d)", "+$1"], ["增加(\\d)", "+$1"], ["降低(\\d)", "-$1"], ["[xX](?=\\d)", "×"],
@@ -903,12 +904,14 @@ static func _split(s: String) -> Array:
 	var buf := ""
 	var deep := 0
 	s = _rx("(?<=率)(?=(?:暴击|命中|闪避|反击)率)|(?<=终伤)(?=爆伤)").sub(_rx("([+*xX×\\-]\\d+(?:\\.\\d+)?%?) +(?=[\\x{4e00}-\\x{9fff}])").sub(s, "$1，", true), "、", true)
-	for ch in s:
+	for i in s.length():
+		var ch := s[i]
 		if ch in "(（「":
 			deep += 1
 		elif ch in ")）」":
 			deep -= 1
-		if deep <= 0 and ch in "，,；;。/":
+		var ratio := ch == "/" and buf != "" and buf[-1].is_valid_int() and i + 1 < s.length() and s[i + 1].is_valid_int()   # 「1/888」是一个数
+		if deep <= 0 and ch in "，,；;。/" and not ratio:
 			out.append(buf)
 			buf = ""
 		else:
@@ -992,24 +995,47 @@ const _OWN_CODE := "<(?:KyoUnique|Codex|Garou|Yunshang|Guyu|Claude|AlienTransiti
 
 
 ## 这句说的是能力行已经管的事吗：是就返回 true，并把读不到的记进清单
-static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bool) -> bool:
+static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bool, raw := {}) -> bool:
 	c = _rx("[受收]到?的?攻击(?:概|几)率").sub(c, "受到攻击率")
 	if _rx("提到|封顶|上限(?:从|提)|每层|每级|持续|开局|开场|开战|进入战斗|概率(?!再次|再动|再释)|几率|每次|每段(?!承伤)|时|后|追加").search(c) != null and _rx("再次行动|再次释放|承伤每段 ?−?-?\\d+$").search(c) == null:
 		return false
 	for tp in _TOPIC:
 		if _rx(tp[0]).search(c) == null:
 			continue
-		var hit := false
+		var keys := []
 		for pre in tp[1]:
-			hit = hit or st.keys().any(func(k): return str(k).begins_with(pre))
+			keys.append_array(st.keys().filter(func(k): return str(k).begins_with(pre)))
+		var hit := not keys.is_empty()
 		if tp[1].has("p") and not c.contains("%") and params.any(func(x): return float(x) != 0.0):
 			hit = true
 		if not hit and own_code and not tp[1].is_empty():
 			return false
-		if not hit and trace != null:
-			trace.append(["dead" if tp[1].is_empty() else "none", c])
+		if hit and not keys.is_empty() and not nums_match(c, keys, st, raw):
+			_note("differ", c, keys)   # 说的是同一类事，数却对不上（定制的那句）：原句留着
+			return false
+		_note("row" if hit else "dead" if tp[1].is_empty() else "none", c, keys)
 		return true
 	return false
+
+
+## 句子里的数都能在这几项能力里找到吗（封顶前后都认）。等级段「1～45 级」不算数
+static func nums_match(c: String, keys: Array, st: Dictionary, raw: Dictionary) -> bool:
+	var have := {}
+	for k in keys:
+		for src in [st, raw]:
+			if src.has(k):
+				var v := float(src[k])
+				for q in [v, v * 100.0, v - 1.0, (v - 1.0) * 100.0]:
+					have[_n(absf(q))] = true
+	for m in _rx("(?<![\\d.,])\\d+(?:\\.\\d+)?").search_all(_rx("\\d+\\s*[-～~、和]?\\s*\\d*\\s*级").sub(c.replace(",", ""), "", true)):
+		if not have.has(_n(float(m.get_string()))):
+			return false
+	return true
+
+
+static func _note(kind: String, c: String, keys := []) -> void:
+	if trace != null:
+		trace.append([kind, c, keys])
 
 
 ## 正在核数时记下：没有能力撑着的句子（XTianqiGearCard.trace 非空时才记）
@@ -1029,12 +1055,27 @@ static func code_fx(obj: Dictionary) -> bool:
 	return CODE_FX["weapon" if XHelpCard.kind_of(obj) == "weapon" else "armor"].has(int(obj.get("base", obj.get("id", 0))))
 
 
-## 说明行 → {extra: 附加行, suits: 套装原句, levels: 等级, owner: 专属, growth: 成长}
-static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, has_push: bool, has_attack: bool, by_skill := {}, params: Array = [], has_learn := false) -> Dictionary:
+## 说明行里的注释括号，只有这几种可以去掉；别的括号一律跟主干一起留着（「剑诀多一段（+20%）」不能只剩「+20%」）
+const NOTE_BRACKETS := [
+	"[（(](?:魔法|战技)[）)]$",
+	"[（(]装备、套装、种族、宝珠.*?最多.*?[）)]$",
+	"（?属性同普通攻击）",
+	"[（(]\\s*[）)]$",
+]
+## 括号前面是一句话（不是特效名）：带数、带动词
+const STATEMENT_RX := "\\d|多一段|翻倍|有效|每[层级次]|承受|可以|不会|随.*提[升高]|伤害.*[+−-]"
+## 打头的条件：后面几句都挂在它下面，要留一起留，不能拆开单删
+const COND_RX := "^(?:每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
+
+
+## 说明行 → {extra: 附加行, suits: 套装原句, owner: 专属, growth: 成长}。raw 是没封顶的能力数，fixed 是单件固定特效的句子
+static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, push: Array, has_attack: bool, by_skill := {}, params: Array = [], has_learn := false, raw := {}, fixed: Array = [], has_growth := false) -> Dictionary:
 	var st := own.merged(by_skill)
 	var out := {"extra": [], "suits": [], "owner": "", "growth": [], "learn": []}
 	var base := _bare(str(obj.get("name", "")))
 	var own_code := _rx(_OWN_CODE).search(note) != null
+	var push_txt := "".join(PackedStringArray(push.map(func(r): return str(r.text))))
+	var fixed_txt := "，".join(PackedStringArray(fixed))
 	var party := []  # 特性里已经另写成行的
 	for t in obj.get("traits", []):
 		match int(t.get("code", 0)):
@@ -1042,12 +1083,15 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			51, 52: party.append(_rx("(?:可以|能够|可)(?:装备|使用|穿戴).*(?:武器|盔甲|护甲|甲)"))
 			54: party.append(_rx("(?:无法|不能|不可)(?:再)?(?:装备|穿戴|佩戴)|招式的限制"))
 			64: party.append(_rx("偷袭|先发制人|先制|遇敌|金[钱币].*倍|掉落.*倍"))
-	for raw in lines:
-		var t := str(raw).replace("\\lock[1]", "").strip_edges()
+	for src in lines:
+		var t := str(src).replace("\\lock[1]", "").strip_edges()
 		var uniq := t.begins_with("◆唯一")
 		t = _rx("^◆唯一\\s*").sub(t, "")
 		if t.begins_with("套装"):
 			out.suits.append(t)
+			continue
+		if t.begins_with("固有特效") and not fixed.is_empty():  # 单件固定套装：照 XTianqiSuitFixed 的实际效果另写
+			_note("fixed", t)
 			continue
 		var mr := _rx("^特效[（(](常驻|唤醒)[）)]\\s*[：:]\\s*(.+)$").search(t)
 		if mr != null:  # 天衣的神纹：整句照写
@@ -1064,87 +1108,207 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			continue
 		t = _rx("法宝等级上限随楼层提升[，,；;]?").sub(t, "")
 		if not by_skill.is_empty() and t.begins_with("光环"):  # 光环行照技能数据另写
+			_note("aura", t)
 			continue
-		if _rx("^(?:添加|获得|习得|学会).*技能|^(?:获得|习得)技能").search(t) != null and has_learn:
+		for p in NOTE_BRACKETS:
+			t = _rx(p).sub(t, "").strip_edges()
+		if has_learn and _rx("^(?:.{0,6}[（(])?(?:技能[：:]|(?:添加|获得|习得|学会).{0,3}(?:技能|战技|魔法))").search(t) != null:
+			_note("learn", t)
 			continue
-		if t == "" or t.begins_with("无级别") or _rx("^使用等级\\d+$").search(t) != null:
+		if t.begins_with("技能：") or t.begins_with("技能:"):
+			t = "习得「%s」" % t.substr(3)
+		if t == "" or t.contains("无级别") or t.contains("此物品无等级限制") or _rx("^使用等级\\d+$").search(t) != null:
 			continue
-		if _rx("随(?:使用者|人物|玩家)?等级提[升高]").search(t) != null:
+		if _rx("随(?:使用者|人物|玩家)?等级提[升高]").search(t) != null or has_growth and _rx("^成长[：:].*每级").search(t) != null:
+			if has_growth:
+				_note("growth", t)
+				continue
 			var g := _rx("[（(](.*)[）)]").search(t)
 			var gt := g.get_string(1) if g != null else t
 			out.growth.append(_clean(_rx("随(?:使用者|人物|玩家)?等级提[升高]").sub(gt, "随等级提升")))
 			continue
-		# 「名字(…)」：名字和装备名一样、或里面全是数，就只留里面的
+		# 「名字(…)」：前面是一句话的，括号是它的补充，整句照写；前面只是特效名的，名字和里面的话都留
 		var fx := ""
 		var inner := t
-		var mn := _rx("^([^，；（(]{1,12})[（(](.*)[）)]$").search(t)
+		var mn := _rx("^([^，；（(]{1,16})[（(](.*)[）)]$").search(t)
 		if mn != null and _keys_of(mn.get_string(1), st, note).is_empty():
-			fx = mn.get_string(1).strip_edges()
-			inner = mn.get_string(2)
+			fx = mn.get_string(1).strip_edges().trim_suffix("：").trim_suffix(":")
+			inner = mn.get_string(2).strip_edges()
+			var mw := _rx("^只有(.+?)能够?装备$").search(inner)
+			if mw != null:
+				if out.owner == "":
+					out.owner = mw.get_string(1)
+				continue
+			if _rx(STATEMENT_RX).search(fx) != null and not DROP_NAMES.has(fx):
+				_note("text", _clean(t))
+				out.extra.append({"label": "附加", "text": _clean(t) + (" · 唯一" if uniq else "")})
+				continue
 		if code_fx(obj) and _rx(CODE_FX_RX).search(t) != null:
-			var whole := t if fx != "" and _rx(CODE_FX_RX).search(fx) != null else inner
-			out.extra.append({"label": "附加", "text": _clean(_rx("^你的").sub(whole, ""))})
+			out.extra.append({"label": "附加", "text": _clean(_rx("^你的").sub(_named(fx, base, inner), ""))})
 			continue
 		if has_attack and _rx("普通攻击|普攻").search(inner) != null:
 			var keep := []
 			for c in _split(inner):
 				if _rx("普通攻击|普攻|合计|每段.*×|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
+				else:
+					_note("attack", c)
 			if not keep.is_empty():
 				out.extra.append({"label": "普攻", "text": "，".join(PackedStringArray(keep))})
 			continue
-		if has_push and _rx("战斗开始|开战|任何伤害|附带|附加|施加|添加|造成伤害|命中敌人|命中时|进入战斗|开局|提高自身|治疗时|治疗效果时|治愈效果").search(inner) != null:
-			var keep2 := _split(inner).filter(func(c): return not _keys_of(c, st, note).is_empty())
-			if trace != null and keep2.is_empty():
-				trace.append(["push", t])
+		if not push.is_empty() and _rx("战斗开始|开战|任何伤害|附带|附加|施加|添加|造成伤害|命中敌人|命中时|进入战斗|开局|提高自身|治疗时|治疗效果时|治愈效果").search(inner) != null:
+			_note("push", t, [push_txt])
 			continue
+		var parts := _split(inner)
 		var rest := []
 		var trig := _rx(TRIGGER).search(inner) != null
-		for c in _split(inner):
+		var cond := false
+		for i in parts.size():
+			var c: String = parts[i]
+			var pure := _rx("^[^，]{1,10}?\\s*[+＋\\-−xX×*]\\s*\\d+(?:\\.\\d+)?%?$").search(c) != null
+			cond = cond or _rx(COND_RX).search(c) != null and not pure and _rx("每回合.{0,6}(?:回复|恢复)").search(c) == null and _rx("^(?:.{0,4}有)?\\s*\\d+%.{0,2}(?:概率|几率|的几率)(?:再次|再动|再释)").search(c) == null
+			if cond:
+				rest.append(c)
+				continue
 			var keys := _keys_of(c, st, note)
 			if not keys.is_empty() and not trig:
 				if keys == ["x1"] and not st.has("x1") and st.has("x4") and _bare(c).ends_with(_n(float(st.x4) * 100.0)):
+					_note("row", c, ["x4"])
 					continue  # 原版把魔法闪避写成了闪避率，照能力写「魔闪」
 				if keys == ["bonus"] and not st.has("bonus") and st.has("el:1"):
+					_note("row", c, ["el:1"])
 					continue  # 「所有伤害」给的是各系伤害
 				var live := keys.filter(func(k): return st.has(k) or str(k).length() == 2 and str(k).begins_with("p") and not c.contains("%") and params.size() > int(str(k)[1]) and float(params[int(str(k)[1])]) != 0.0)
 				# 数据里没有这项能力：实战不给，不上卡，只记进清单
-				if live.is_empty() and trace != null:
-					trace.append(["dead" if keys.all(func(k): return DEAD.has(k) or k == "dead") else "none", c])
+				if live.is_empty() and _fixed_says(c, fixed_txt):
+					_note("fixed", c)
+				elif live.is_empty():
+					_note("dead" if keys.all(func(k): return DEAD.has(k) or k == "dead") else "none", c, keys)
+				else:
+					_note("row" if nums_match(c, live, st, raw) or live.any(func(k): return str(k).begins_with("p")) else "off", c, live)
+					for k in keys:
+						if not live.has(k):
+							_note("none", c, [k])
 				continue
 			elif not keys.is_empty() and keys.all(func(k): return st.has(k)) and _rx(TRIGGER).search(c) == null and not _rx("持续|直到|战斗开始|每").search(inner):
+				_note("row", c, keys)
 				continue
 			if _rx("变?为?必[定中]").search(c) != null and note.contains("<SkillCertainHit"):
+				_note("certain", c)
 				continue
-			if topic_covered(_clean(c), st, params, own_code):
+			if _fixed_says(c, fixed_txt):
+				_note("fixed", c)
 				continue
 			if party.any(func(x): return x.search(c) != null):
+				_note("party", c)
+				continue
+			if topic_covered(_clean(c), st, params, own_code, raw):
 				continue
 			rest.append(c)
-		# 同一行别的句子已写成能力行，剩下的只是名字、「持续几回合」这种断头话，就不写
-		if rest.size() < _split(inner).size() and rest.all(func(q): return _rx("^持续.{0,3}\\d+.{0,3}(?:回合|次行动)$").search(str(q)) != null or _rx("\\d").search(str(q)) == null and _rx("[装学获获赋召触转免攻放]|不|可").search(str(q)) == null):
+		if cond and rest.any(func(q): return _rx("再次行动|再动|再次释放|再释放|攻击次数").search(q) != null) and not own_code and not code_fx(obj) and not rest.any(func(q): return _rx("伤害|附加|回复|恢复|抗|攻\\s*[+*x]").search(q) != null):
+			_note("dead", "，".join(PackedStringArray(rest)))  # 整句说的是停用的再动、再释放
 			continue
-		var mw := _rx("^只有(.+?)能够?装备$").search("，".join(PackedStringArray(rest)))
-		if mw != null:
+		# 同一行别的句子已写成能力行，剩下的只是名字、「持续几回合」这种断头话，就不写
+		if rest.size() < parts.size() and rest.all(func(q): return _rx("^持续.{0,3}\\d+.{0,3}(?:回合|次行动)$").search(str(q)) != null or _rx("\\d").search(str(q)) == null and _rx("[装学获获赋召触转免攻放]|不|可").search(str(q)) == null):
+			for q in rest:
+				_note("name", q)
+			continue
+		var mw2 := _rx("^只有(.+?)能够?装备$").search("，".join(PackedStringArray(rest)))
+		if mw2 != null:
 			if out.owner == "":
-				out.owner = mw.get_string(1)
+				out.owner = mw2.get_string(1)
 			continue
 		if rest.is_empty():
 			continue
 		var txt := _clean("，".join(PackedStringArray(rest)))
 		if txt == "":
 			continue
-		if fx != "" and not base.contains(_bare(fx)) and not _bare(fx).contains(base) and trig:
-			txt = "「%s」　%s" % [fx, txt]
-		if trace != null:
-			trace.append(["text", txt])
+		txt = _named(fx, base, txt)
+		_note("text", txt)
 		if txt.begins_with("法宝每级") or txt.begins_with("每级"):
 			out.extra.append({"label": "每级", "text": _rx("^(?:法宝)?每级\\s*[：:]?\\s*").sub(txt, "")})
 			continue
 		out.extra.append({"label": "限制" if _rx("^(?:不可|不能|无法|只有|仅限|但是不能)").search(txt) != null else "附加", "text": txt + (" · 唯一" if uniq and trig else "")})
 	for m in _rx("<SkillCertainHit:\\s*([\\d,\\s]+)>").search_all(note):
 		for id in m.get_string(1).split(",", false):
-			out.extra.push_front({"label": "招式", "text": _skill(int(id)) + "必中"})
+			if _skill(int(id)) != "":
+				out.extra.push_front({"label": "招式", "text": _skill(int(id)) + "必中"})
+	return out
+
+
+## 括号前面的特效名：跟装备同名的、只是「特效」「成长」这种通名的不写
+const DROP_NAMES := ["特效", "效果", "成长", "提升", "专属"]
+
+
+static func _named(fx: String, base: String, txt: String) -> String:
+	if fx == "" or DROP_NAMES.has(fx) or base.contains(_bare(fx)) or _bare(fx).contains(base):
+		return txt
+	return "「%s」　%s" % [fx, txt]
+
+
+## 说明里这句就是单件固定特效的那句吗：数都在里面，说的又是同一件事
+static func _fixed_says(c: String, fixed: String) -> bool:
+	if fixed == "":
+		return false
+	var f := fixed.replace(" ", "")
+	var nums := _rx("\\d+").search_all(c)
+	if nums.is_empty() or not nums.all(func(m): return _rx("(?<!\\d)%s(?!\\d)" % m.get_string()).search(f) != null):
+		return false
+	for w in ["掉落", "获取", "生命", "魔法", "命中", "能量", "TP", "伤害"]:
+		if c.contains(w) and (f.contains(w) or w == "获取" and f.contains("掉落") or w == "能量" and f.contains("TP")):
+			return true
+	return false
+
+
+# ---- 单件固定套装、人物等级成长 ----
+
+## 单件固定套装给的实际效果（XTianqiSuitFixed.effect_text 同一份）：{nums: 能写成「数＋名目」的, rows: 整句的, texts: 原句}
+static func fixed_fx(obj: Dictionary) -> Dictionary:
+	var out := {"nums": [], "rows": [], "texts": []}
+	var eq = obj.get("equipment", {})
+	var seen := []
+	for v in (eq.get("suits", []) if eq is Dictionary else []):
+		if seen.has(int(v)) or not XTianqiSuitFixed.is_fixed_suit(int(v)):
+			continue
+		seen.append(int(v))
+		for b in XTianqiSuitFixed.fixed_bonuses(int(v)):
+			var txt := XTianqiSuitFixed.effect_text(b)
+			out.texts.append(txt)
+			var parts := txt.split("，", false)
+			var ms := Array(parts).map(func(q): return _rx("^([^\\d+−-]+?)\\s*([+−-]\\d+(?:\\.\\d+)?%)$").search(q))
+			if ms.all(func(m): return m != null):
+				for m in ms:
+					var nm: String = "命中" if m.get_string(1) == "命中率" else m.get_string(1)
+					out.nums.append({"num": m.get_string(2).replace("-", "−"), "name": nm, "spans": name_spans(nm), "key": "fixed:%d" % int(v), "group": GROUPS[1]})
+			else:
+				out.rows.append({"label": "附加", "text": _clean(txt), "color": XUiSkin.TEXT})
+	return out
+
+
+## 人物等级带来的属性（<Custom Parameters>，XActor.custom_param 同一份数）：「每级 物攻、魔攻 +10」；养成变量加的写眼下的数
+static func growth_rows(obj: Dictionary) -> Array:
+	var kind := XHelpCard.kind_of(obj)
+	var id := int(obj.get("base", obj.get("id", 0)))
+	if XActor.EV054_NO_CUSTOM_PARAM and kind == "weapon" and XActor.EV054_CUSTOM_PARAM_WEAPONS.has(id):
+		return []
+	var cp: Dictionary = XDB.rec("Weapons" if kind == "weapon" else "Armors", id).get("customParams", {})
+	var by := {}
+	var now := {}
+	var ps: Array = cp.get("params", [])
+	for i in mini(8, ps.size()):
+		if float(ps[i].level) != 0.0:
+			var lv := _signed(float(ps[i].level))
+			by[lv] = by.get(lv, []) + [PARAM[i]]
+		var v := float(ps[i].k)
+		for x in ps[i].vars:
+			v += float(ps[i].vars[x]) * (XState.current.variable(int(x)) if XState.current else 0.0)
+		if v != 0.0:
+			now[_signed(v)] = now.get(_signed(v), []) + [PARAM[i]]
+	var out := []
+	var cap := int(cp.get("levelCap", 0))
+	for part in [[by, "人物每升 1 级，", "（%d 级封顶）" % cap if cap > 0 else ""], [now, "养成已加 ", ""]]:
+		if not part[0].is_empty():
+			out.append({"label": "成长", "text": part[1] + "，".join(PackedStringArray(part[0].keys().map(func(n): return "%s %s" % ["全属性" if part[0][n].size() == 8 else "、".join(PackedStringArray(part[0][n])), n]))) + part[2], "color": XUiSkin.UP})
 	return out
 
 
@@ -1249,7 +1413,8 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		lines = lines.filter(func(l): return not whole.contains(_bare(str(l))))
 		desc = desc.filter(func(l): return not whole.contains(_bare(str(l))))
 	var mount := XTianqiGear.plain_mount(obj)
-	var st: Dictionary = stats(obj).cap
+	var both := stats(obj)
+	var st: Dictionary = both.cap
 	var view := XHelpCard.gear_note_views(obj)
 	var note := str(view.get("note", ""))
 	var cells := []
@@ -1288,18 +1453,26 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var sv := XTianqiGear.stat_list([obj])
 		var src: Dictionary = sv[0] if not sv.is_empty() else obj
 		var sks := skill_rows(src, note, actor)
-		var p := parse(src, lines, st, note, not push.is_empty(), not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty())
+		var fixed := fixed_fx(obj)
+		own.append_array(fixed.nums)
+		var grow := growth_rows(obj)
+		var p := parse(src, lines, st, note, push, not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty(), (sks.raw as Dictionary).merged(both.raw, true), fixed.texts, not grow.is_empty())
 		kv.append_array(atk)
 		kv.append_array(p.extra.filter(func(e): return e.label == "普攻"))
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
 		kv.append_array(push)
 		kv.append_array(sks.rows)
+		kv.append_array(fixed.rows)
 		var robe := ["常驻", "唤醒"]
 		p.extra = p.extra.filter(func(e): return e.label == robe[0]) + p.extra.filter(func(e): return e.label == robe[1]) + p.extra.filter(func(e): return not e.label in robe)
 		for e in p.extra:
 			e["color"] = e.get("color", XUiSkin.TEXT)
 			kv.append(e)
+		var big := XActor._num(src.get("meta", {}).get("SvPngFd", 0))
+		if big > 1.0 and not p.extra.any(func(e): return str(e.text).contains("体型")):
+			kv.append({"label": "附加", "text": "战斗中体型变为 %s 倍" % _n(big), "color": XUiSkin.TEXT})
 		kv.append_array(rule_rows(src))
+		kv.append_array(grow)
 		for g in p.growth:
 			kv.append({"label": "成长", "text": g, "color": XUiSkin.UP})
 		if not weak.is_empty():
