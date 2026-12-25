@@ -40,19 +40,21 @@
 
 ## 检查结果
 
-- 新专项 `xiyou_tianqi_gear_card` 47/47；反向验证 10 处全部抓到（清单 `04_验证/反向验证清单/xiyou_tianqi_gear_card.json` 9 处、`xiyou_help_card_sections.json` 1 处）。
-- 直接相关的旧专项 20 场全过：tianqi_jinran_ui 205/205、xiyou_alien_workshop 45/45、xiyou_crafting 49/49、xiyou_gear_detail 56/56、xiyou_help_card 1075/1075、xiyou_help_card_sections 36/36、xiyou_merchant29 141/141、xiyou_star_warehouse 99/99、xiyou_t828_equip_list_width 33/33、xiyou_tianqi_affix_text 39/39、xiyou_tianqi_qiyin_altar 172/172、xiyou_tianqi_qiyin_equip 105/105、xiyou_tianqi_reforge 16/16、xiyou_tianqi_stat_text 620/620、xiyou_tianqi_weapon_absorb 81/81、xiyou_ui_skin_1c 84/84、xiyou_ui_skin_3a 90/90、xiyou_ui_skin_card_n 95/95、xiyou_ui_skin_shop 124/124、xiyou_warehouse 32/32。
-- 西游档对照：同一脚本在改前（e1e04cb1b）和改后各导出一遍，武器和防具的卡面、说明、列表行、抽样技能说明，加 300 件同种子随机装备，共 5262 行逐字一致。对照之后只再改过启封专用的 `XTianqiGearCard.parse` 和启封词条说明两处字，西游档走不到，没有重导。
+- 新专项 `xiyou_tianqi_gear_card` 67/67；反向验证 16 处全部抓到（清单 `04_验证/反向验证清单/xiyou_tianqi_gear_card.json` 15 处，返修后重跑；`xiyou_help_card_sections.json` 1 处，上一轮跑的）。
+- 返修后直接相关的旧专项 30 场全过：tianqi_jinran_ui 205、xiyou_alien_workshop 45、xiyou_crafting 49、xiyou_dialogue_fade 17、xiyou_gear_detail 56、xiyou_gear_search 68、xiyou_help_card 1075、xiyou_help_card_sections 36、xiyou_list_pager 151、xiyou_merchant29 141、xiyou_star_warehouse 99、xiyou_t828_equip_list_width 33、xiyou_tianqi_affix_text 39、xiyou_tianqi_qiyin_altar 172、xiyou_tianqi_qiyin_drop 149、xiyou_tianqi_qiyin_equip 105、xiyou_tianqi_qiyin_gear 232、xiyou_tianqi_reforge 16、xiyou_tianqi_skill_affix 98、xiyou_tianqi_stat_text 620、xiyou_tianqi_t826_uncap 66、xiyou_tianqi_weapon_absorb 81、xiyou_tianqi_yunshang_affix 149、xiyou_ui_skin_1b 85、1c 84、3a 90、4b 123、card_n 95、shop 124、xiyou_warehouse 32。
+- 西游档对照：同一脚本在改前（e1e04cb1b）和改后各导出一遍，武器和防具的卡面、说明、列表行、抽样技能说明，加 300 件同种子随机装备，共 5262 行逐字一致。对照之后只再改过启封专用的 `XTianqiGearCard.parse` 和启封词条说明两处字，西游档走不到，没有重导。返修这一轮也没有重导：动到的共用文件 `skin_item_page.gd`、`alien_workshop.gd`、`mv_text.gd`、`mv_canvas.gd` 都只在启封开关下生效，文字代码 `\TQG` 是新增的，西游文字里没有。
 - 逐件核数 `装备卡核数.py`：全库 3429 件、能力 6373 项、普攻 17 条、套装 459 件，全部对上。原版说明写了、启封不给的 547 句不上卡，脚本能逐句列出。
-- 语法检查、天启篇数据校验、发行空壳 check 通过。发行空壳补了 7 条登记：不补的话，发行包里西游档的属性名会变空。
+- 语法检查、天启篇数据校验、发行空壳 check 通过。发行空壳补了 9 条登记，`测试发行空壳.py` 34 项通过：不补的话，发行包里西游档的属性名会变空。
 - 工具回归 26 项：「发行空壳」一项红，补登记后单跑通过；「量数公共脚手架」2 条红，是本树稀疏检出没有 `归档/交付截图/luiluu_t692/量数/run.sh`，文件在提交里，跟本单无关。
 - 截图：`03_再刷重制_Godot/04_验证/T907_装备卡样子/`，每个入口电脑、手机各一张。
 
-改了断言的旧专项（都是口径变了，不是放宽）：`xiyou_t828_equip_list_width`（启封要带千分位；启封样例由 1250 万改成 125 万，单件主属性实际最高 75,300）、`xiyou_ui_skin_card_n`（商人翻页改对新卡面的每一项）、`xiyou_ui_skin_1c`、`xiyou_ui_skin_3a`、`xiyou_tianqi_affix_text`、`xiyou_tianqi_qiyin_altar`（成色新名）、`tianqi_jinran_ui`（装备卡没有小标题了，改查品阶、器灵两句在不在）、`xiyou_help_card_sections`（新卡面改查每节有内容、成长神器层数和倍率不少；开关关掉时仍逐行核旧说明，全库武器防具各跑一遍）。
+改了断言的旧专项（都是口径变了，不是放宽）：`xiyou_t828_equip_list_width`（启封要带千分位；启封样例由 1250 万改成 125 万，单件主属性实际最高 75,300）、`xiyou_ui_skin_card_n`（商人翻页改对新卡面的每一项）、`xiyou_ui_skin_1c`、`xiyou_ui_skin_3a`、`xiyou_tianqi_affix_text`、`xiyou_tianqi_qiyin_altar`（成色新名）、`tianqi_jinran_ui`（装备卡没有小标题了，改查品阶、器灵两句在不在）、`xiyou_tianqi_yunshang_affix`（天衣牌没有小标题了，改查段的次序和七条方块行）、`xiyou_help_card_sections`（新卡面改查每节有内容、成长神器层数和倍率不少；开关关掉时仍逐行核旧说明，全库武器防具各跑一遍）。
 
 ## 合并时留意
 
-- 交付自检剩 1 条：和 main（60f08b574）合并有 5 个文件冲突（`skill_rework.json`、`skin_item_page.gd`、`天启篇技能归并_例外.json`、T869 `分类表.md`、`发行空壳特例.json`）。基准 e1e04cb1b 单独对 main 就是这 5 个，本单没有新增；派单写了先不并别的分支，留给合批解。其中本单改过的只有 `skin_item_page.gd` 5 行和 `发行空壳特例.json` 7 条登记，解的时候要留住。
+- 七印装备小字「白印 · 七印套装 · 真印 · 神话 · 布甲 · 80 级」在窄牌上放不下，末尾的等级会截成「…」；去掉「真印」能省一截（名字里已经有【真印】），没有擅自去。
+- `tianqi_qiyin_gear.gd` 的「一发入魂」完整规则原来认错了键，一直不显示，顺手修好。
+- 交付自检剩 1 条：和 main（60f08b574）合并有 5 个文件冲突（`skill_rework.json`、`skin_item_page.gd`、`天启篇技能归并_例外.json`、T869 `分类表.md`、`发行空壳特例.json`）。基准 e1e04cb1b 单独对 main 就是这 5 个，本单没有新增；派单写了先不并别的分支，留给合批解。其中本单改过的只有 `skin_item_page.gd` 二十来行和 `发行空壳特例.json` 9 条登记，解的时候要留住。
 - 共用文件：`skin_card.gd`、`skin_template_page.gd`、`skin_equip_page.gd`、`stat_text.gd`、`help_card.gd`、`tianqi_skill_text.gd`、`发行空壳特例.json`。
 - `skill_categories.json` 删了 5694、5698 各一行重复键，是之前并分支留下的，内容完全相同；不删数据校验过不了。
 - 玩家可见文字（成色改名、卡面名目）待小A 审。
