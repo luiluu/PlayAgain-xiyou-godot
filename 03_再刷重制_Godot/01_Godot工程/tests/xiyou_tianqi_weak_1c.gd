@@ -203,7 +203,9 @@ func _trace(key: String, setup: Callable) -> String:
 
 func _common(key: String) -> void:
 	var bare := _trace(key, func(_s, a): _exclusive(a, ""))
-	_check(key + "_off_same", bare.length() > 200 and bare == _trace(key, func(_s, a): _exclusive(a, key)), bare.length())
+	_check(key + "_off_same", bare.length() > 200 and bare == _trace(key, func(_s, a):
+		_exclusive(a, key)
+		_off(key)), bare.length())
 	_check(key + "_module_off_same", bare == _trace(key, func(_s, a):
 		_exclusive(a, key)
 		_on(key)

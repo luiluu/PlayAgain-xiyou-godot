@@ -69,6 +69,7 @@ func _run() -> void:
 	_switch(false)  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
 	XTianqiSkillAffix.ENABLED = false  # 词条、巅峰各有专项，这里只测等级归并和上限
 	XTianqiSkillPeak.ENABLED = false
+	XTianqiAttackLine.LEVEL = false  # 普攻等级（T881）有自己的专项；开着时五条悟的替换普攻不走每级 +3%
 	var s0 := _state([2])
 	_check("off_everywhere", not XTianqiSkillLevel.on() and not XTianqiSkillLevel.cap_on() and not XTianqiSkillLevel.groups_on())
 	_table()

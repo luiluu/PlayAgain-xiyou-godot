@@ -237,7 +237,7 @@ func _run() -> void:
 	var deal201 := float(_calc(a, e, sk_none, lg).settled) / b201_deal
 	var take201 := float(_calc(e, a, sk_none, lg).settled) / b201_take
 	# T900（T881 复核 P3-3）：四骑士自己算的那一下也多吃这 15%
-	var sk_knight := XTianqiHorsemen._skill("t900", "测试", 1, 1, 1.0, true)
+	var sk_knight := XTianqiHorsemen._skill("bankrupt", "测试", 1, 1, 1.0, true)
 	a.hp = a.mhp
 	var knight_red: float = XTianqiHorsemen._strike(lg, e, a, sk_knight, 1000.0, false).hp
 	_wear(a, [])

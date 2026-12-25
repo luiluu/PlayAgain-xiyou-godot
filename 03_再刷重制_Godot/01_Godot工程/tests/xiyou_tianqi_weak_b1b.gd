@@ -224,7 +224,7 @@ func _table() -> void:
 	var names := {"w14": "偃月拖刀", "w18": "踏雪", "w28": "战象分三砸", "w49": "致残太刀", "w53": "吞咒天罚"}
 	for k in names:
 		var e := XTianqiWeakAffix.entry(k)
-		_check("table_%s" % k, str(e.get("name", "")) == names[k] and bool(e.get("enabled", false)) and str(e.get("card", "")).length() > 10 and XTier.is_weak(int(e.actor)), e.get("name"))
+		_check("table_%s" % k, str(e.get("name", "")) == names[k] and bool(XTianqiWeakAffix.data().entries[k].get("enabled", false)) and str(e.get("card", "")).length() > 10 and XTier.is_weak(int(e.actor)), e.get("name"))
 	var st := XDB.rec("States", 10838)
 	_check("state_cripple", str(st.get("name", "")) == "致残" and (st.traits as Array).size() == 1 and int(st.traits[0].dataId) == 6 and is_equal_approx(float(st.traits[0].value), 0.9), st.get("traits"))
 

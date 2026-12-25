@@ -376,7 +376,8 @@ func _sunquan() -> void:
 	_exclusive(a, "")
 	_hp(lg, [0.4, 1.0, 0.9, 0.5])
 	_cast65(lg, a)
-	_check("w65_bare", _near(float(a.hp) / a.mhp, 0.75) and lg.actors.all(func(x): return int(x.tp) == 10), float(a.hp) / a.mhp)
+	var free_tp := floori(XSkillMastery.actual(a, 2584, true) / float(XTianqiSkillPeak.conf().free_tp_every))  # T884：不花蓝和 TP 的招按等级回一点 TP（T900 起默认开）
+	_check("w65_bare", _near(float(a.hp) / a.mhp, 0.75) and lg.actors.map(func(x): return int(x.tp)) == [10 + free_tp, 10, 10, 10], [float(a.hp) / a.mhp, free_tp, lg.actors.map(func(x): return x.tp)])
 	lg.end_battle(0)
 
 

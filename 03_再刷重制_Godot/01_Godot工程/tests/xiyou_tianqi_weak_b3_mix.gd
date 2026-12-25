@@ -11,7 +11,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261225)
 	for k in BATCH:
-		_check(k + "_default_on", XTianqiWeakAffix.data().entries.has(k) and bool(XTianqiWeakAffix.data().entries[k].enabled))
+		_check(k + "_default_on", XTianqiWeakAffix.data().entries.has(k) and bool(XTianqiWeakAffix.data().entries[k].enabled) == (k != "w48"))
 		_on(k)
 	_counters()
 	_turn_end()
