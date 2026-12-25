@@ -1091,6 +1091,9 @@ static func end_turn_cleanse(logic) -> Array:
 			var st := XDB.rec("States", id)
 			if bool(st.get("tq_unclearable", false)):
 				continue
+			var nl := str(st.get("note", "")).to_lower()
+			if nl.contains("<permanent>") or nl.contains("<cannot dispel>"):
+				continue  # T912：和 XTianqiSuits.cleanse_one_debuff 同口径；西西卡血轮眼给自己挂的常驻状态带加成，不能当减益洗掉
 			removable.append(id)
 		if removable.is_empty():
 			continue

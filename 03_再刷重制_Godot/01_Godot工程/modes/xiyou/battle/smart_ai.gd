@@ -205,7 +205,7 @@ func skill_list() -> Array:
 
 ## legalCandidate
 func legal(rec: Dictionary, item: bool) -> bool:
-	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).to_lower().contains("<hide in battle>") or not can_use(rec):
+	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).to_lower().contains("<hide in battle>") or not can_use(rec) or XNanoha.ai_skip(actor, rec):
 		return false
 	for e in rec.get("effects", []):
 		if int(e.code) == 44:

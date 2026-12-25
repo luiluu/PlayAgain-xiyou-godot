@@ -108,6 +108,8 @@ static func pool(actor_id: int) -> Array:
 
 ## 掷一个人一招 {actor, skill}；old 给了就是重铸：一定出，而且和原来那条不同。没人可掷返回空字典
 static func pick(s: XState, rng: Callable, old := {}) -> Dictionary:
+	if s == null:  # T908：没给存档就按当前档（on 也是这样判的），别拿空档去读名单
+		s = XState.current
 	if not on(s):
 		return {}
 	var was: Dictionary = old.get("extra", {}) if is_entry(old) else {}
@@ -138,6 +140,8 @@ static func _rest(actor_id: int, was: Dictionary) -> Array:
 ## 补位池：这个难度能招到、又不在名单里的角色，按编号排好（不看当前队伍，读档换队不变）
 static func outsiders(s: XState, r: Dictionary) -> Array:
 	var out := []
+	if s == null:
+		return out
 	for ids in XTianqi.pool(str(s.flags.get("tianqi", {}).get("difficulty", ""))).values():
 		for id in ids:
 			if not out.has(int(id)) and not r.roster.has(int(id)) and not r.bench.has(int(id)) and not pool(int(id)).is_empty():

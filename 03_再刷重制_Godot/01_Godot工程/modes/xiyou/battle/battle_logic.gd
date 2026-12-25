@@ -1490,6 +1490,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	XTianqiOrbSets.on_swap(self, out, h)  # T764：助力换入补建宝珠共鸣快照
 	if XTianqi.SWAP_INIT:
 		_tianqi_enter(h)
+	XNanoha.on_swap(self)  # 奈叶魔法领域（T912）：换上来的人和奈叶现在的姿态对齐
 	XTianqiQiling.on_swap(self, out, h)  # 法宝浸染器灵（T599）：换下停用、换上接着用
 	return h
 
@@ -5182,7 +5183,10 @@ func end_battle(result := -1) -> void:
 			XActor.batch_begin()  # 整批加减状态（XActor.STATE_BATCH）：一名角色的战斗状态一批拿完
 			for id in b.state_ids.duplicate():
 				if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+					var held: bool = b.state_ids.has(id)
 					_state_remove(b, id)
+					if held and XTianqiSkills.end_down(id):
+						_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 			XActor.batch_end()
 	if result >= 0 and result <= 2:
 		XStateEffects.run_unit(["victory", "escape", "defeat"][result], state.members(), {"random": _rule(), "variables": vars()})
@@ -5260,7 +5264,10 @@ func end_battle(result := -1) -> void:
 		XActor.batch_begin()
 		for id in b.state_ids.duplicate():
 			if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+				var held: bool = b.state_ids.has(id)
 				_state_remove(b, id)
+				if held and XTianqiSkills.end_down(id):
+					_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 		b.refresh_passive()
 		XActor.batch_end()
 		b.hp = minf(b.hp, b.mhp)

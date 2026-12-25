@@ -2895,6 +2895,15 @@ class T881Rows(unittest.TestCase):
             self.t['states']['2720']['taken_pct'] = v
             self.assertTrue(self.bad('taken_pct'), v)
 
+    def test_cost_floor_and_end_down(self):  # T908
+        self.assertEqual(self.bad('T908'), [])
+        for v in (0, 0.5, True):
+            self.t['states']['1306']['hp_cost_floor'] = v
+            self.assertTrue(self.bad('hp_cost_floor'), v)
+        for v in (False, 1):
+            self.t['states']['2774']['end_down'] = v
+            self.assertTrue(self.bad('end_down'), v)
+
     def test_taken_pct_not_twice(self):
         self.t['tune']['T899']['states']['2720'] = {'traits': [{'code': 23, 'dataId': 6, 'value': 1.5}]}
         self.t = chk.apply_skill_tune(self.t)
