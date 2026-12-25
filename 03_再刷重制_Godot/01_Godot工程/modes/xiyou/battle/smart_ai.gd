@@ -200,12 +200,12 @@ func can_use(rec: Dictionary) -> bool:
 
 ## actor.skills()：宿傩的 skills 包装在战斗中另滤一遍（空间斩／次元斩、领域有准备层时的神灶、没有准备层时的神灶：开不列，XSukuna.listed）
 func skill_list() -> Array:
-	return actor.skills().filter(func(s): return XSukuna.listed(actor, s) and XTianqiOldSkills.listed(actor, s))
+	return actor.skills().filter(func(s): return XSukuna.listed(actor, s) and XTianqiReid.listed(actor, s) and XTianqiOldSkills.listed(actor, s))
 
 
 ## legalCandidate
 func legal(rec: Dictionary, item: bool) -> bool:
-	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).to_lower().contains("<hide in battle>") or not can_use(rec):
+	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).to_lower().contains("<hide in battle>") or not can_use(rec) or XNanoha.ai_skip(actor, rec):
 		return false
 	for e in rec.get("effects", []):
 		if int(e.code) == 44:
@@ -1002,8 +1002,34 @@ func recovery_utility(t: XBattler, rec: Dictionary, item: bool, dir := {}) -> fl
 	return eval_core().recovery_score(t, healing_amount(t, rec, item, false), healing_amount(t, rec, item, true), tp, tq_on())
 
 
-func benefit(t: XBattler, rec: Dictionary, ctx: Dictionary, dir := {}) -> float:
-	return eval_core().benefit(t, rec, bool(ctx.longFight), for_opponent(rec if dir.is_empty() else dir), for_friend(rec if dir.is_empty() else dir))
+func benefit(t: XBattler, rec: Dictionary, ctx: Dictionary, dir := {}, debuff_rate := 1.0) -> float:
+	return eval_core().benefit(t, rec, bool(ctx.longFight), for_opponent(rec if dir.is_empty() else dir), for_friend(rec if dir.is_empty() else dir), debuff_rate)
+
+
+## T902：手里有大招能放时，这一招附带减益的分乘几（XBattleEval.debuff_ready_rate）。比的是打到全体敌人身上的总伤：群攻不会因为每个人吃得少就被当成小招
+func debuff_rate_of(rec: Dictionary, ctx: Dictionary, dir := {}) -> float:
+	if not bool(ctx.get("bigReady", false)) or XBattleEval.is_item(rec) or not int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
+		return 1.0
+	return eval_core().debuff_ready_rate(rec, float(logic.skill_cost(actor, rec).tp), total_damage(rec, ctx.foes, dir), maxf(float(ctx.damageScale), float(ctx.get("totalScale", 0.0))))
+
+
+## 这一招打到全体敌人身上的期望总伤：单体取最高的目标；随机几段按段数；全体合计，分主副的挑一位吃主伤
+func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
+	var d: Dictionary = rec if dir.is_empty() else dir
+	if foes.is_empty() or not for_opponent(d):
+		return 0.0
+	var vals := foes.map(func(t): return expected_damage(actor, t, rec))
+	if for_random(d):
+		return float(vals.reduce(func(x, y): return x + y, 0.0)) / foes.size() * num_targets(d)
+	if not for_all(d):
+		return vals.max()
+	var total := 0.0
+	var gain := 0.0
+	for i in foes.size():
+		var part := float(vals[i]) * (XTianqiSkills.sub_ratio(actor, foes[i], rec) if XTianqiSkills.splits(rec) else 1.0)
+		total += part
+		gain = maxf(gain, float(vals[i]) - part)
+	return total + gain
 
 
 func cost_multiplier(rec: Dictionary, item: bool) -> float:
@@ -1060,6 +1086,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	var dmg_type := int(rec.get("damage", {}).get("type", 0))
 	var splash := float(p.get("splash", 0.0))
 	var rows := []
+	var debuff_rate := debuff_rate_of(rec, ctx, d) if for_opponent(d) else 1.0
 	for t in targets:
 		var score := recovery_utility(t, rec, item, d) if for_friend(d) else 0.0
 		var hit_damage := 0.0
@@ -1067,7 +1094,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		if for_friend(d):
 			var gap := maxf(0.0, t.mhp * 0.8 - shield_points(t))
 			score += 16000.0 * minf(gap, shield_estimate(actor, t, rec)) / maxf(1.0, t.mhp) * (1.0 if ctx.longFight else 0.12)
-		score += benefit(t, rec, ctx, d)
+		score += benefit(t, rec, ctx, d, debuff_rate)
 		var buffs := eval_core().buff_points
 		if p.has("targetUtility"):
 			score += float(p.targetUtility.call(t, ctx, self))  # 档案的目标收益（云裳御风、换锦、赠行、储行、敕衣点神）
@@ -1281,7 +1308,11 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	_allow_items = allow_items
 	var friends: Array = logic.actors
 	var foes: Array = logic.alive(logic.enemies)
-	var attack := actor.attack_skill()  # $dataSkills[actor.attackSkillId()]
+	var attack := XTianqiReid.command_attack(logic, actor)  # T915：183 是当前这一道。$dataSkills[actor.attackSkillId()]
+	if not cannon_only and not dry and XTianqiReid.own(actor) and not foes.is_empty():
+		var first := XTianqiReid.ai_first(logic, actor, expected_damage(actor, foes[0], attack))  # T915：要不要先放定、转（不占行动，放完再选一次）
+		if not first.is_empty():
+			return {"skill": first, "target": actor}
 	var candidates := []
 	for s in skill_list():
 		if legal(s, false) and int(s.id) != 5692:
@@ -1310,6 +1341,10 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		for t in foes:
 			scale = maxf(scale, (tq_entry_damage(t, rec) if entry else expected_damage(actor, t, rec)) * reps)
 	context.damageScale = scale
+	if bool(context.get("bigReady", false)):
+		var totals := candidates.filter(func(c): return int(c.eval.get("damage", {}).get("type", 0)) in [1, 5] and for_opponent(c.dir) and not XTianqiSkills.prep_phase(logic, actor, c.eval) in ["prep", "same"]) \
+			.map(func(c): return total_damage(c.eval, foes, c.dir))
+		context.totalScale = maxf(scale, totals.max()) if not totals.is_empty() else scale
 	var best_attack := 0.0
 	var no_setup := context.duplicate()
 	no_setup.noSetup = true

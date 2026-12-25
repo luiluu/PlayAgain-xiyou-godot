@@ -2730,11 +2730,7 @@
    "resolve": "A",
    "support": "E"
   },
-  "183": {
-   "name": "轮回者·里德",
-   "class": "super",
-   "dims": "待定"
-  },
+  "183": {"name": "轮回者·里德", "class": "super", "output": "S", "survive": "B", "speed": "C", "wit": "B", "resolve": "A", "support": "B"},
   "184": {
    "name": "勇者",
    "class": "待定",

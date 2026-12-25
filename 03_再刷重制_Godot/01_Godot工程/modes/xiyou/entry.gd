@@ -768,7 +768,7 @@ func _tq_lineup(slot: int, key: String, lineup: Array) -> void:
 
 
 func _tq_actor_row(id: int, first: bool) -> Control:
-	var rec := XDB.rec("Actors", id)
+	var rec := XTianqiFukong.actor_rec_for(id, true, XDB.rec("Actors", id))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var face := TextureRect.new()

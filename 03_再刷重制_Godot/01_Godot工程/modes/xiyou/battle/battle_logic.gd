@@ -280,6 +280,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XSukuna.start_battle(self)  # 宿傩 startBattle 包装（之前）：清战斗数据、同步技能
 	XGojo.start_battle(self)  # 天启篇五条悟：清苍印赫印、领域
 	XRimuru.start_battle(self)  # 西游档利姆露：清捕食出手快照（T708）
+	XTianqiReid.start_battle(self)  # 天启篇轮回者·里德（T915）：轮盘、轮回层数
 	XTianqiFukong.start_battle(self)  # 天启篇芙空／咩咩子（T647）：清龙气、彗尾喷射与下回合最先出手标记
 	XBlackFlash.start_battle(self)  # 黑闪 startBattle 包装（宿傩之内）：round 归 0、清数据
 	if XStateEffects.FIX_QUEUE_CLEAR:
@@ -338,6 +339,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XXmasMountBattle.battle_setup(self)  # T802 圣诞G：清本场坐骑账（西游档才建）
 	XXmasStockingBattle.battle_setup(self)  # T802 圣诞G：清本场平安夜账
 	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.battle_setup(self)))  # T802 接 F 挂点 1：冻铃开场降敏、偷塞糖果护盾
+	XTianqiReid.setup_done(self)  # 天启篇轮回者·里德（T915）：开战清状态之后再挂当前这一道
 	random.phase = ""  # 布阵结束：之后（先手偷袭、回合内）取 rule
 
 func _new_lifecycle_resources() -> XResourceContext:
@@ -749,7 +751,7 @@ func is_won() -> bool:
 var game_over := false
 
 func is_lost() -> bool:
-	return game_over or alive(actors).is_empty() or XXmasTreeBattle.all_hung(self)  # T799 噬冬古树：活着的全被挂上冻枝＝机制败北
+	return game_over or (alive(actors).is_empty() and not XTianqiReid.pending(self)) or XXmasTreeBattle.all_hung(self)  # T799 噬冬古树：活着的全被挂上冻枝＝机制败北
 
 ## 敌群事件 340 中止战斗（command340 → BattleManager.abort；审查第 75 期 P3-1）：本页这一帧照常往下跑到停下等待为止，
 ## 战斗按「中止」收场（结果 1、算逃跑：预约 1308）。原版 checkAbort 在全灭／全歼之前判，所以先于输赢
@@ -1011,6 +1013,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 		return false
 	if not XGojo.meets(a, skill):  # 天启篇五条悟：茈要两种印、形状对；领域开着不能再展开
 		return false
+	if not XTianqiReid.meets(a, skill):  # 天启篇轮回者·里德（T915）：定、转同一回合各一次
+		return false
 	if not XTianqiFukong.meets(a, skill):  # 天启篇芙空／咩咩子（T647）：逆喷射突袭需龙气≥1
 		return false
 	if not XMira.meets(a, skill):  # 米拉 meetsSkillConditions：人形／黑龙技按形态、解放的进阶与等级、劫焰不能单放
@@ -1084,7 +1088,7 @@ func usable_skills(a: XActor) -> Array:
 func battle_skills(a: XActor) -> Array:
 	var out := []
 	for s in a.skills():
-		if int(s.id) > GUARD_SKILL and int(s.stypeId) != 4 and not s.get("meta", {}).has("Hide in Battle") and XSukuna.listed(a, s) and XToji.listed(a, s) and XGojo.listed(a, s) and XTianqiOldSkills.listed(a, s):
+		if int(s.id) > GUARD_SKILL and int(s.stypeId) != 4 and not s.get("meta", {}).has("Hide in Battle") and XSukuna.listed(a, s) and XToji.listed(a, s) and XGojo.listed(a, s) and XTianqiReid.listed(a, s) and XTianqiOldSkills.listed(a, s):
 			out.append(s)
 	out.append_array(XTianqiSkills.battle_extra(a))  # 天启篇技能重构：专属物给的战斗招（诸葛命星：五行移位）
 	out.append_array(XTianqiQiyinEffects.battle_skills(a))  # 天启篇默印 5 件：附带技能「万籁俱寂」
@@ -1110,7 +1114,7 @@ func targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null, confus
 	# 异化 makeTargets 包装：逆祷原 scope 3～6 改随机友方 n 个，恶愿去掉自己
 	var n := XAlienBattle.prayer_random_count(skill)
 	if n > 0:
-		var friends := actors if a.is_actor() else enemies
+		var friends := XTianqiBrand.filter_team(self, a, actors) if a.is_actor() else enemies  # T902：随机挑队友，烙印不合群的跳过
 		var out := []
 		for i in range(n):
 			if not alive(friends).is_empty():
@@ -1148,7 +1152,7 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 	var friends := actors if a.is_actor() else enemies
 	var custom := target_eval(skill)
 	if not custom.is_empty():
-		return _eval_targets(custom, foes, friends)
+		return _eval_targets(custom, foes, XTianqiBrand.filter_team(self, a, friends) if custom.has("wounded") else friends)  # T902：自动挑伤员，烙印不合群的跳过
 	var scope := int(skill.get("scope", 1))
 	match scope:
 		1:
@@ -1166,7 +1170,7 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 		7:
 			if chosen and chosen.is_alive() and friends.has(chosen):
 				return [chosen]
-			var low := alive(friends)
+			var low := alive(XTianqiBrand.filter_team(self, a, friends))  # T902：没点名（或点的人倒下了）由代码挑，烙印不合群的跳过
 			low.sort_custom(func(x, y): return x.hp_rate() < y.hp_rate())
 			return low.slice(0, 1)
 		8:
@@ -1401,14 +1405,14 @@ func _auto_battle_action(a: XActor) -> Array:
 	if XNanoha.AUTO_CANNON and int(planned.get("id", 0)) == XSmartAI.CANNON_SKILL:
 		planned = XNanoha.auto_tier(self, a)  # 挂机不弹魔炮六选一（O-545）：直接放凰霞风暴 30%，放不了退厄临星爆 30%，再不行普攻
 		if planned.is_empty():
-			planned = a.attack_skill()
+			planned = XTianqiReid.command_attack(self, a)
 	if not planned.is_empty():
 		return [planned, null]
 	if XConfig.smart_ai():
 		var r := XSmartAI.choose(self, a)
 		if r.has("skill"):
 			return [r.skill, r.target]
-	return [a.attack_skill(), null]  # makeAction：setSkill(attackSkillId)
+	return [XTianqiReid.command_attack(self, a), null]  # makeAction：setSkill(attackSkillId)
 
 
 
@@ -1491,7 +1495,9 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	XTianqiOrbSets.on_swap(self, out, h)  # T764：助力换入补建宝珠共鸣快照
 	if XTianqi.SWAP_INIT:
 		_tianqi_enter(h)
+	XNanoha.on_swap(self)  # 奈叶魔法领域（T912）：换上来的人和奈叶现在的姿态对齐
 	XTianqiQiling.on_swap(self, out, h)  # 法宝浸染器灵（T599）：换下停用、换上接着用
+	XTianqiReid.on_swap(self, out, h)  # 天启篇轮回者·里德（T915）：第一次上场建轮盘、木剑给层，再上场接着用
 	return h
 
 
@@ -1690,7 +1696,7 @@ func decide(b: XBattler) -> Array:
 	var auto_roar := XTianqiFukong.auto_roar_command(self, b)  # T647（5.3 挂点 3）：受控且咆哮可用时自动放出
 	if not auto_roar.is_empty():
 		return auto_roar
-	return auto_battle_action(b) if auto else [b.attack_skill(), null]
+	return auto_battle_action(b) if auto else [XTianqiReid.command_attack(self, b), null]
 
 
 ## 天启篇烙印发作（稿第四节第 3 条）：行动入口最顶上问一次，排在挂机、场内自动、手动指令窗之前，三条路同一个结果；
@@ -1841,6 +1847,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		logs.append_array(XSukuna.finish(self, u, skill))  # 宿傩 endAction 包装（原 endAction 之前）：神灶：开、追斩、看破、适应
 		logs.append_array(XGojo.finish(self, u, skill))  # 天启篇五条悟：加印、茈清印、六眼再动
 		logs.append_array(XRimuru.finish_action(self, u, skill))  # 西游档利姆露：捕食增／扣／留层、回 TP、黑炎灼蚀、别西卜回血（T708）
+		logs.append_array(XTianqiReid.finish(self, u, skill))  # 天启篇轮回者·里德（T915）：吸血、全队回复、轮盘进格
 		logs.append_array(XTianqiFukong.finish(self, u, skill))  # 天启篇芙空／咩咩子（T647）：龙气、彗尾喷射、赫耀之翼反击、再动预约
 		XBlackFlash.finish(self, u, skill)  # 黑闪 endAction 包装（宿傩之内）：集中、连闪、觉醒
 		logs.append_array(XYomiJingliu.j_finish(self, u, skill))  # 镜流 endAction 包装（黑闪之内、渡鸦之外）：追加段、霜痕／裂隙、月魄、追加行动
@@ -1858,6 +1865,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XLiuying.end_action(self, u, skill)  # 流萤 endAction 包装（原 endAction 之后）：燃烧后刷新负面免疫与免死
 	XYomiJingliu.queue_extra(self, u)  # 镜流 queueJingliu（原 endAction 之后）：追加行动插队
 	XGojo.queue_again(self, u)  # 天启篇五条悟六眼：再动插队
+	logs.append_array(XTianqiReid.flush(self))  # T915 转世：这次行动里倒下的先结算，再判全灭
 	logs.append_array(XTianqiFukong.flush_counters(self))  # T647：保底结算非标准行动（如骑士合成技）触发的赫耀之翼反击
 	logs.append_array(XTianqiMiemiezi.flush(self))  # T650 R1（P2-5）：非标准行动（started＝false）里攒下的剥落反击、生态霸主解控反击也保底结算
 	XTianqiFukong.queue_again(self, u)  # 天启篇芙空／咩咩子（T647）：再动插队（走 XTianqiLedger.take_extra ≤1）
@@ -1878,7 +1886,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XBinding.end_action()  # 绑定 endAction 包装（原 endAction 之后）：清行动者、validate（被控角色也走，参照 xuan_auto skip_validate）
 	if started:
 		XMira.pay_hp(u, skill)  # 米拉 endAction 包装（原 endAction 之前）：禁忌生命代价
-		_tick_states(u, 1)
+		if not XTianqiReid.is_free(skill):  # T915：定、转不占行动，不减行动结束的状态
+			_tick_states(u, 1)
 		if not skipped:
 			XTianqiSkills.act_spent(self, u)  # 状态行 end_on_act：正常行动一次后解除（潮压）
 		_mastery_end(u, logs)
@@ -1906,6 +1915,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
 	logs.append_array(XXmasTreeBattle.after_action(self))  # T799 噬冬古树：断枝放人、古树倒下冻枝全断、被驱散的挂树补回
 	logs.append_array(XXmasMountBattle.take_logs(self))  # T802 圣诞G：本次行动里的挂灯、之影、护手、漩涡、鹿角回击、平安夜记录
+	logs.append_array(XTianqiReid.flush(self))  # T915：再次释放打出的饿鬼道吸血；再次释放、反伤、破印、骑士等收尾里倒下的当场判转世（排在判败和发作换人之前）
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
@@ -1944,6 +1954,7 @@ func _audit_log_states(prefix: String, logs: Array, from_idx: int) -> void:
 ## 回合结束（MV onTurnEnd）：解除防御、再生、状态回合 -1；恢复行动的人只补进下个回合。
 func end_turn() -> Array:
 	var out := _end_turn_body()
+	out.append_array(XTianqiReid.flush(self))  # T915 转世：回合末掉血倒下的
 	XTianqiMaSpar.refill(self)  # T880 切磋：回合末的掉血记「其他」、回满
 	return out
 
@@ -2437,9 +2448,10 @@ static var CMD313_NO_EXTRA_REFRESH := true
 ## T774（奈叶进阶开场卡，仅西游档生效）：全队 313（如领域 CE2478／2479）进入 XActor.batch_begin／end，
 ## 且在开战阶段即打开 XActor._hold_on，复用技能表、特性表与卸装检查；false 回退。
 static var CMD313_BATCH := true
-func _change_actor_state(p: Array) -> void:
+## team：对象是全队时谁收得到（T902 烙印不合群由事件游标先过滤）
+func _change_actor_state(p: Array, team: Array = actors) -> void:
 	var id := int(p[1]) if int(p[0]) == 0 else int(state.variable(int(p[1])))
-	var targets: Array = actors.duplicate() if id == 0 else []
+	var targets: Array = team.duplicate() if id == 0 else []
 	if id > 0:
 		var a := state.actor(id)
 		if a != null:
@@ -3156,6 +3168,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XSukuna.begin(self, u, skill, list))  # 宿傩 startAction 包装：领域展开、施放帧
 		logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
+		logs.append_array(XTianqiReid.begin(u, skill, primary))  # 天启篇轮回者·里德（T915）：哪一道触发
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 		if list.size() != guided.size() * maxi(1, times):
@@ -3186,6 +3199,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	logs.append_array(XSukuna.begin(self, u, skill, targets))  # 宿傩 startAction 包装：领域展开、施放帧
 	logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
+	logs.append_array(XTianqiReid.begin(u, skill, primary))  # 天启篇轮回者·里德（T915）：哪一道触发
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary, extra)
@@ -3746,7 +3760,7 @@ func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 		return 1.0
 	if XGuyu.sure_hit(skill):  # 谷雨 itemHit 包装：绽放、终结、治疗必中（T783 启封收紧仅留治疗，终结走白名单）
 		return 1.0
-	if certain_hit(u, skill) or XYomiJingliu.sure(u, skill) or XYunshang.sure(u, skill) or XGojo.sure(u, skill):  # 黄泉技能、云裳伤害技能 itemHit 包装：必中（五条悟领域中的术式也是）
+	if certain_hit(u, skill) or XYomiJingliu.sure(u, skill) or XYunshang.sure(u, skill) or XGojo.sure(u, skill) or XTianqiReid.sure(u, skill):  # 黄泉技能、云裳伤害技能 itemHit 包装：必中（五条悟领域中的术式也是）
 		return 1.0
 	if XNumberBoost.sure_hit(skill, u, t):  # 米拉／渡鸦数值池 itemHit 包装（在甚尔里面，影速加成只给甚尔自己）：归属技能打敌人必中（T783 启封收紧走白名单）
 		return 1.0
@@ -3807,7 +3821,7 @@ func item_eva(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 		return 0.0
 	if XGuyu.sure_hit(skill) or XCat.sure_segment(u):  # 谷雨 itemEva 包装：绽放、终结、治疗不闪避（T783 启封仅留治疗）；哈基米必中剑段
 		return 0.0
-	if XYunshang.sure(u, skill) or XSukuna.no_evade(u, skill, t) or XToji.sure(u, skill) or XGojo.sure(u, skill) or XTianqiRunewordSigs.no_evade(self, u, skill):  # T680（2L 曜日／2N 鹰眼不闪避）；云裳伤害技能、宿傩斩击打有看破的目标、甚尔五感主技能／武器库 itemEva 包装：不闪避
+	if XYunshang.sure(u, skill) or XSukuna.no_evade(u, skill, t) or XToji.sure(u, skill) or XGojo.sure(u, skill) or XTianqiReid.sure(u, skill) or XTianqiRunewordSigs.no_evade(self, u, skill):  # T680（2L 曜日／2N 鹰眼不闪避）；云裳伤害技能、宿傩斩击打有看破的目标、甚尔五感主技能／武器库 itemEva 包装：不闪避
 		return 0.0
 	# 镜流黄泉的包装在甚尔里面：必中只把内层闪避压成 0，甚尔照样加目标的影速（审查第 18 期 P3②，参照 toji_eva_probe）
 	# 米拉／渡鸦数值池的 itemEva 包装也在甚尔里面（归属技能只打敌人，敌人不会天与咒缚，影速恒 0）
@@ -4082,6 +4096,7 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XZhenqi.pojia_actor = before
 	XMira.after_apply(u, skill, t, r)  # 米拉 Game_Action.apply 包装：记劫火累计
 	XGojo.after_apply(self, u, skill, t, r)  # 天启篇五条悟进阶一：茈·收减速
+	XTianqiReid.after_apply(u, skill, r)  # 天启篇轮回者·里德（T915）：饿鬼道记打出的伤害
 	XTianqiFukong.after_apply(self, u, skill, t, r)  # 天启篇芙空（T647）：逆喷射突袭附加空间易伤
 	XGojo.after_hit(self, t)  # 天启篇五条悟进阶三：自动反转
 	XTianqiBrandRealm.after_hit(self)  # 天启篇逆命境底（T514 核 P1-1）：独立回复，不改写这一击的伤害结果和弹字
@@ -5184,7 +5199,10 @@ func end_battle(result := -1) -> void:
 			XActor.batch_begin()  # 整批加减状态（XActor.STATE_BATCH）：一名角色的战斗状态一批拿完
 			for id in b.state_ids.duplicate():
 				if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+					var held: bool = b.state_ids.has(id)
 					_state_remove(b, id)
+					if held and XTianqiSkills.end_down(id):
+						_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 			XActor.batch_end()
 	if result >= 0 and result <= 2:
 		XStateEffects.run_unit(["victory", "escape", "defeat"][result], state.members(), {"random": _rule(), "variables": vars()})
@@ -5223,6 +5241,7 @@ func end_battle(result := -1) -> void:
 	XSukuna.end_battle(self)  # 宿傩 endBattle 包装：清战斗数据与领域、适应、觉醒状态
 	XGojo.end_battle(self)  # 天启篇五条悟：清苍印赫印、领域
 	XRimuru.end_battle()  # 西游档利姆露：清出手快照（T708）
+	XTianqiReid.end_battle(self)  # 天启篇轮回者·里德（T915）
 	XTianqiFukong.end_battle(self)  # 天启篇芙空／咩咩子（T647）：清战斗内临时数据与下回合最先出手标记
 	var hs := heartsteel_hangup
 	XHubris.end_battle(self, 1 if hs else result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名（叠钢战不写盛名）
@@ -5262,7 +5281,10 @@ func end_battle(result := -1) -> void:
 		XActor.batch_begin()
 		for id in b.state_ids.duplicate():
 			if bool(XDB.rec("States", id).get("removeAtBattleEnd", false)):
+				var held: bool = b.state_ids.has(id)
 				_state_remove(b, id)
+				if held and XTianqiSkills.end_down(id):
+					_state_add(b, DEATH_STATE)  # T908：超蓝战斗结束时才结算倒下（中途被解除不倒）
 		b.refresh_passive()
 		XActor.batch_end()
 		b.hp = minf(b.hp, b.mhp)

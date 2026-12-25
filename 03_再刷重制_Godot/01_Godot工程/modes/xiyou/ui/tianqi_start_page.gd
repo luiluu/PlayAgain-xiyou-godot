@@ -192,7 +192,7 @@ static func _tex(t: Texture2D, sz: Vector2) -> TextureRect:
 
 
 static func _face(id: int) -> Texture2D:
-	var rec := XDB.rec("Actors", id)
+	var rec := XTianqiFukong.actor_rec_for(id, true, XDB.rec("Actors", id))
 	if str(rec.get("faceName", "")) == "":
 		return null
 	return XUI.face_texture(str(rec.faceName), int(rec.get("faceIndex", 0)))
@@ -859,7 +859,7 @@ func _group_head(title: String, sub: String, pos: Vector2) -> void:
 
 
 func _actor_card(id: int, i: int) -> Panel:
-	var rec := XDB.rec("Actors", id)
+	var rec := XTianqiFukong.actor_rec_for(id, true, XDB.rec("Actors", id))
 	var tier := XTianqiSkills.tier_of(id, true)
 	var old_tc := XUiSkin.TEXT_2 if tier == XTier.WEAK else XUiSkin.MP if tier == XTier.STRONG else XUiSkin.GOLD
 	var tc := XTianqiActorQuality.skin_color_for_tier(tier, old_tc, true)

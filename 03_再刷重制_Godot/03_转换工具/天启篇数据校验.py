@@ -1359,6 +1359,10 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
         if isinstance(row, dict) and 'taken_pct' in row and (type(row['taken_pct']) is not int or not 1 <= row['taken_pct'] <= 300):
             bad.append('states/%s taken_pct（受到的伤害 +N%%，T881）要是 1～300 的整数：%r' % (sid, row['taken_pct']))
+        if isinstance(row, dict) and 'hp_cost_floor' in row and (type(row['hp_cost_floor']) is not int or row['hp_cost_floor'] < 1):
+            bad.append('states/%s hp_cost_floor（代价扣生命最低留几点，T908）要是 1 以上的整数：%r' % (sid, row['hp_cost_floor']))
+        if isinstance(row, dict) and 'end_down' in row and row['end_down'] is not True:
+            bad.append('states/%s end_down（战斗结束时还带着就倒下，T908）只能写 true：%r' % (sid, row['end_down']))
         if isinstance(row, dict) and 'taken_pct' in row and any(isinstance(t, dict) and t.get('code') == 23 and t.get('dataId') in (6, 7) for t in (row.get('traits') if isinstance(row.get('traits'), list) else [])):
             bad.append('states/%s 受伤加成写了两份：taken_pct 和 traits 里的物理／魔法受伤倍率会相乘（合批 1224d）' % sid)
         if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
@@ -3051,7 +3055,8 @@ def jinran_forge_rules(fg, bm) -> list:
 # T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side}（稿 4.5、D300）
 JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side'}
 # T913：代码补的专属法宝（转换产物里没有）：护甲号 → (源文件, 备注常量名, 专属角色号)
-JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180)}
+JINRAN_CODE_ARMORS = {8001: (PROJECT / 'modes' / 'xiyou' / 'core' / 'gojo.gd', 'FABAO_NOTE', 180),
+                       8002: (PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_reid.gd', 'FABAO_NOTE', 183)}
 # T918：芙空天赫龙核三形态、咩咩子万龙头骨（同一组每级成长）
 _FUKONG_RELIC = PROJECT / 'modes' / 'xiyou' / 'core' / 'tianqi_fukong_relic.gd'
 JINRAN_CODE_ARMORS.update({8121: (_FUKONG_RELIC, 'FABAO_NOTE', 181), 8122: (_FUKONG_RELIC, 'FABAO_NOTE', 181),
