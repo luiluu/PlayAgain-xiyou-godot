@@ -191,6 +191,8 @@ func _run() -> void:
 				ac.change_level_mv(80)
 				ac.mastery_group.clear()
 				ac.learn_skill(sid)
+				if sid == 10270:  # 云丝展幅：学了才有「其余」一行
+					ac.learn_skill(10276)
 				XSkillMastery._write(ac, sid, 0, 0.0)
 				await _skill(("%s_%s" if rework_shots else "%s_p_%s") % [v[0], tag_s], sp, aid, sid)
 		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))

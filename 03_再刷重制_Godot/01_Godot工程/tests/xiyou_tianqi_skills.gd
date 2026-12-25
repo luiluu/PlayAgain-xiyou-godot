@@ -1411,7 +1411,7 @@ func _t645_tusu_chiling(logic: XBattleLogic, tusu: XActor, host: XActor, enemy: 
 		return "\n".join(XHelpCard.content(XDB.rec("Skills", sid), "skill").map(func(r): return str(r[0]))))
 	_check("p7_t645_tusu_cards", not cards[0].contains("每段60%") and cards[0].contains("分两段，合计伤害不变")
 		and cards[1].contains("合计造成物理攻击×4") and cards[2].contains("合计造成魔法攻击×4")
-		and cards[2].contains("分四段，合计伤害不变") and cards[2].contains("冷却：3回合")
+		and cards[2].contains("分四段，合计伤害不变") and cards[2].replace(" ", "").contains("冷却3回合")
 		and not cards[2].contains("攻击次数") and not cards[2].contains("每段60%") and not cards[2].contains("和鸣倍率"), cards)
 
 

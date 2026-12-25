@@ -255,6 +255,7 @@ func _fire(logic, a: XActor, sk: Dictionary):
 			XTianqiFukong.set_fukong_route(a, "red")
 			a.skill_ids = had
 			a.refresh_passive()
+			return [logic.execute(a, sk, logic.enemies[0], true), XTianqiFukong.finish(logic, a, sk)]  # 收尾归主行动管，execute 不带
 		10640, 10641:  # 茈：苍印、赫印各 1，凑成 1 对
 			XGojo.temp(a).merge({"blue": 1, "red": 1, "last": "blue" if id == 10640 else "red"}, true)
 	return logic.execute(a, sk, logic.enemies[0], true)
@@ -828,13 +829,24 @@ func _judge_panel(sid: int, row: Dictionary) -> Array:
 	return PCast.judge(r)
 
 
+## 例外的原话和报出来的是同一句：倍率末位差 0.01 算同一个（0.555 会在 0.55 和 0.56 之间跳）
+static func _same(a: String, b: String) -> bool:
+	var i := a.rfind("×")
+	return a == b or (i > 0 and a.left(i) == b.left(b.rfind("×")) and absf(a.substr(i + 1).to_float() - b.substr(b.rfind("×") + 1).to_float()) < 0.015)
+
+
 func _check_panel(rows: Dictionary) -> void:
 	var red := []
 	var used := {}
 	for k in rows:
 		for b in rows[k].panel_bad:
-			if PANEL_EXEMPT.values().any(func(t): return (t.get(int(k), []) as Array).has(b)):
-				used["%s|%s" % [k, b]] = true
+			var hit := ""
+			for t in PANEL_EXEMPT.values():
+				for e in t.get(int(k), []):
+					if _same(str(e), b):
+						hit = e
+			if hit != "":
+				used["%s|%s" % [k, hit]] = true
 			else:
 				red.append("%s %s：%s（面板 %s）" % [k, rows[k].name, b, rows[k].panel])
 	var stale := []
