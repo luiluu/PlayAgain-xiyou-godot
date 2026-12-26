@@ -28,7 +28,7 @@ const QUALITY_SHARED := ["crisp", "motion"]
 const DEVICE := ["codexScreenSmooth", "cq"]
 ## 进度类：存在设置文件里但不是设置，导入别人的等于白拿成就／解锁
 const PROGRESS := ["SAchievementS", "ChangeClothesLite", "DesignationN", "codexWeakFiveClearV2", "codexWhisperSeen",
-	"codexTianqiBadges", "codexTianqiAliens", "codexTianqiQiyinParts", "codexTianqiArtifacts", "codexTianqiGojo"]
+	"codexTianqiBadges", "codexTianqiAliens", "codexTianqiQiyinParts", "codexTianqiArtifacts", "codexTianqiGojo", "codexTianqiUnlocks"]
 
 ## 换掉剪贴板（测试用）：读 Callable() -> String，写 Callable(text)
 static var clipboard_get: Callable

@@ -15,6 +15,7 @@
 - seg_alien.json（按段异化，四线共用）：只有 B 组，1～36 层段表连续不重叠、级名和难度键齐全、几率在 0～100。
 - qiyin_gear.json、qiyin_drop.json、qiyin_dragon.json、qiyin_altar.json（七印祭坛）：只有 B 组，印键只有七个、部位键只有六个、几率在 0～1、权重非负且不全为 0；qiyin_gear 另查类型号在 core/tianqi_gear.gd 的 ORDER 里、七套各 6 件、毕业武器 13 把、神器 5 件；跨表查另三张引用的套装、武器、神器、印、部位都在 qiyin_gear 里。只查表里现有的字段，不认识的键不报错。
 - skill_rework.json（全角色技能重构）：forced_copy_pending（T255 登记：技能号→原因）、forced_copy_unreachable（T261：副本分支天启篇走不到，技能号→原因）；卡里技能的效果 44 调公共事件强制放副本、副本没进卡的，要 effects_remove 或副本进卡或登记；只有 B 组，超强者 17（含五条悟）／强者 54 不重叠、技能行系数大于 0、覆盖层全开后系数和属性权重不得有小数（整数或整数百分比，T191）、治疗比例与追加几率在 0～1；技能行 tags（T519）只能填持续伤害／减益、不重复、只给主动招打；状态行 battle_end 是布尔（T263）；状态行 effects_remove 是布尔或阶段名列表（T528）；状态行 state_note_append 是布尔（T566）、state_kind 只能是 异常／增益／常驻（T566）、effect_nums 是数字对列表、effect_floor_hp_gain 是布尔（T570）、cast_grant 是布尔（T570 R1）；技能行 self_states_on_hit 只能是 true 且要带 self_states（T264）；技能行 cast_pick、seg_elements_of、伤害条件 stat_floor 的格式（T268）；角色自带入池上限（T528）：单条技能／状态与全库角色可同时生效合计的技能伤／元素伤每系／终伤 ≤+30%、爆伤 ≤+50%（共用进阶超越极限 1240/1241/1242/1244 单算）。
+- abyss_weapons.json（启封深渊新武器，T931）：只有 B 组，键和特效参数齐全且是正整数、卡面写的数和参数对得上、号在原表之外、模板同类型、不和原表重名（三把沿用旧名的除外）；货架那张图里正好一只怪掉它（在 abyss_gear 的检查里）。
 - reforge.json、alien_gear.json、abyss_shelves.json、qiyin_equip.json、qiyin_show.json、qiyin_dragon_run.json（重铸、异化装备、深渊商人货架、七印装备底子、七印演出、七首之龙流程）：只有 B 组，只查代码读的字段，类型和范围（几率 0～1、百分比 0～100、花费非负、随阶／随级不降、颜色 #RRGGBB、能力值 8 项）；跨表查货架的层和阶在 affix_table、品质在 tianqi_affix_roll.gd 的 QUALITY_KEYS、异化词条在 rewards.json 的 finale.lines、七印装备的部位和武器类型与 qiyin_gear 对得上、演出的印齐七个；参照表不在就跳过那一项。
 - brand.json（烙印，T073-a）：只有 B 组，节点递增且末项 100、配满加成不超过 0.5、不刻印封顶是节点之一且正好是 uncarved_max_realm 那境、换伤支四条且伤害＝承伤、常驻六条发作六种齐且 over 照节点、熟的花样名单是六种的子集且不含抽自己／六亲不认／换人、灼痕各级递增、首通加起来不超过 100 且每 5 层末等于节点、折法＝满了才算、带 _range 的数落在范围里。稿定的数带 4。realm 段（T514 境底＋境支）：七行境底、19 支、换伤支对 trade、别的支两项属性不带攻。
 - balance_table.json 的 guardian_phase4（守层者三表，T239）：hp_base／atk_scale／resist 层号 1～34、值为正；focus 层号 5～33、{skill: 正整数, scale: 正数[, single: 1]}（T363）。lifesteal_cap {skills: 正整数列表, pct: {五档难度键齐全: 正整数}}（T392）。dot_pct {层号 1～34: {状态号: 1～100 整数}}（T402）。hp_pct {层号 1～34: 1～100 整数}（T406）。
@@ -989,6 +990,21 @@ def rewards_rules(table: dict) -> list:
         keys.extend(f)
     check('终焉词条不重复', len(keys) == len(set(keys)), keys)
     check('终焉词条都有名字', all(k in fin.get('names', {}) for k in keys), [k for k in keys if k not in fin.get('names', {})])
+    un = table.get('unlocks', {})
+    rows = {k: v for k, v in un.items() if k != '_note'} if isinstance(un, dict) else {}
+    check('角色解锁（T922）正好是芙空、咩咩子', set(rows) == {'fukong', 'miemiezi'}, sorted(rows))
+    for k, r in rows.items():
+        if not isinstance(r, dict):
+            check('角色解锁 %s 要是对象' % k, False, r)
+            continue
+        check('角色解锁 %s 只有认得的键' % k, set(r) <= {'difficulties', 'max_rounds', 'needs', 'with'}, sorted(r))
+        check('角色解锁 %s 只认炼狱、证道' % k, r.get('difficulties') == ['lianyu', 'zhengdao'], r.get('difficulties'))
+        if 'max_rounds' in r:
+            check('角色解锁 %s 回合数是正整数' % k, type(r['max_rounds']) is int and r['max_rounds'] > 0, r['max_rounds'])
+        for f in ('needs', 'with'):
+            check('角色解锁 %s 的 %s 是表里的别人' % (k, f), f not in r or (r[f] in rows and r[f] != k), r.get(f))
+    check('芙空要限回合', 'max_rounds' in (rows.get('fukong') or {}))
+    check('咩咩子要先解锁芙空并带芙空', all((rows.get('miemiezi') or {}).get(f) == 'fukong' for f in ('needs', 'with')))
     return bad
 
 
@@ -1291,13 +1307,31 @@ STATE_EFFECT_PHASES = frozenset(('remove', 'initiate', 'select', 'action_end', '
                                   'conclude', 'turn_end', 'confirm', 'deselect', 'crit', 'victory', 'action_start', 'regenerate', 'establish'))
 
 
+ROSTER_SEPARATE = {183}  # 轮回者·里德：走兑换码，开放由 XTianqiReid 管，不写进超强者名单
+
+
+def super_roster_rules(table: dict, six: dict) -> list:
+    """超强者名单按六维表核（T922，原来写死 17 人）：名单要正好是六维表里 class＝super 的人（含 placeholders 段的芙空、咩咩子，不含里德），不重复。"""
+    names = table.get('tiers', {}).get(SUPER, [])
+    want = {int(k) for sec in ('actors', 'placeholders') for k, v in six.get(sec, {}).items()
+            if isinstance(v, dict) and v.get('class') == 'super'} - ROSTER_SEPARATE
+    bad = []
+    if len(names) != len(set(names)):
+        bad.append('超强者名单有重复：%s' % sorted(i for i in set(names) if names.count(i) > 1))
+    if not want:
+        bad.append('six_dim.json 里一个 class＝super 的角色都没有，超强者名单没法核')
+    if want - set(names):
+        bad.append('超强者名单缺 %s（六维表里是 super）' % sorted(want - set(names)))
+    if set(names) - want:
+        bad.append('超强者名单多出 %s（六维表里不是 super，或该另做）' % sorted(set(names) - want))
+    return bad
+
+
 def skill_rework_rules(table: dict) -> list:
     """档位名单人数和不重叠、技能行的系数／比例／几率范围（D205 起不再查数字避开 4）。"""
     bad = []
     tiers = table.get('tiers', {})
     sup, strong, hidden = (set(tiers.get(k, [])) for k in (SUPER, STRONG, '不开放'))
-    if len(sup) != 17:
-        bad.append('超强者名单 %d 人（应 17：18 人里轮回者·里德另做；五条悟 180 在名单里，没解锁最强之名时游戏里当他不开放）' % len(sup))
     if len(strong) != 54:
         bad.append('强者名单 %d 人（应 54：T280 D239 绿司机 2、维利 22 由弱者升强者）' % len(strong))
     growth = tiers.get('growth')
@@ -2318,7 +2352,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
+        bad = _with_tune(skill_rework_rules)(table) + super_roster_rules(table, _read_table('six_dim.json')) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)
@@ -3494,8 +3528,10 @@ def _gd_ints(path: Path, name: str) -> set:
     return {int(x) for x in re.findall(r'\d+', m.group(1))}
 
 
-def abyss_gear_rules(table: dict, db_dir: Path = None) -> list:
+def abyss_gear_rules(table: dict, db_dir: Path = None, new_weapons: dict = None) -> list:
+    """new_weapons：abyss_weapons.json 的内容，不给就读工程里那份（表外武器掉落要登记过，货架上的每把也要有怪掉）"""
     bad, check = _checker()
+    new_rows = {w['id']: w for w in ((_load_opt('abyss_weapons.json') if new_weapons is None else new_weapons) or {}).get('weapons', [])}
     db_dir = Path(db_dir) if db_dir else DB_DIR
     need = [db_dir / (n + '.json') for n in ('CodexMerchants', 'Weapons', 'Armors', 'Enemies', 'Classes')]
     if not all(f.is_file() for f in need):
@@ -3516,6 +3552,8 @@ def abyss_gear_rules(table: dict, db_dir: Path = None) -> list:
         """这件为什么不能用；能用返回空"""
         kind, _, num = key.partition(':')
         rows = {'weapon': weapons, 'armor': armors}.get(kind)
+        if kind == 'weapon' and num.isdigit() and int(num) in new_rows:
+            return '' if new_rows[int(num)].get('wtype') in can[51] else '没有职业能拿'
         if rows is None or not num.isdigit() or int(num) >= len(rows) or not rows[int(num)]:
             return '数据库里没有'
         r = rows[int(num)]
@@ -3561,6 +3599,12 @@ def abyss_gear_rules(table: dict, db_dir: Path = None) -> list:
         check('深渊怪掉落没有没人能穿的：%d' % e['id'], not no, no)
         check('drops.add 是 [件, 0～100 的百分数]：%d' % e['id'],
               all(isinstance(a, list) and len(a) == 2 and _is_num(a[1]) and 0 < a[1] <= 100 for a in row.get('add', [])), row.get('add'))
+    for w in new_rows.values():  # T931：表外武器上哪张图的货架，就由哪张图的怪掉，各一行
+        if 'replace' in w:
+            continue  # 原表就有的，来源没动
+        at = [int(e) for e, row in drops.items() for a in row.get('add', []) if a[0] == 'weapon:%d' % w['id']]
+        ids = routes.get(str(w.get('shelf')), {}).get('enemyIds', [])
+        check('表外武器 %d 只由它货架那张图（%s）的一只怪掉' % (w['id'], w.get('shelf')), len(at) == 1 and at[0] in ids, at)
     fields = {'req_level', 'quality', 'note_remove', 'note_sub', 'note_add', 'desc', 'traits', 'suits', 'description'}
     for sec, rows in (('armors', armors), ('weapons', weapons)):
         for k, row in table.get(sec, {}).items():
@@ -3580,6 +3624,95 @@ def abyss_gear_rules(table: dict, db_dir: Path = None) -> list:
                 check('%s.note_sub 命中原版备注' % tag, any(re.search('(?s)' + pat, n) for n in (note, note.replace('奥数', '奥术'))), pat)
             for pat in row.get('note_remove', []):
                 check('%s.note_remove 命中原版备注' % tag, re.search(r'<\s*(?:%s)\s*(?::[^>]*)?>' % pat, note, re.I) is not None, pat)
+    return bad
+
+
+# abyss_weapons.json：XTianqiAbyssWeapons（T931 启封深渊新武器）。code → 要的参数（都是正整数）
+ABYSS_WEAPON_FX = {
+    'first_strike': ('pct',),
+    'mirror': ('pct', 'max'),
+    'stalk': ('pct',),
+    'rampart': ('def_ignore', 'shield_pct'),
+    'third_prayer': ('every', 'pct'),
+    'iron_guard': ('hp_pct', 'turns', 'every'),
+    'record': ('pct', 'max'),
+    'stagger': ('pct',),
+    'thunderfall': ('every', 'pct'),
+    'skewer': ('pct', 'solo_pct'),
+    'chain_blast': ('hits', 'pct'),
+    'last_rite': ('pct',),
+    'no_return': ('pct', 'max'),
+    'butterfly': ('chance', 'step', 'pct'),
+    # T932 28 层
+    'scorch_eye': ('pct', 'max'),
+    'quick_draw': ('pct', 'turns', 'cut'),
+    'dragon_bite': ('pct', 'max'),
+    'count_bone': ('turns', 'full'),
+    'scorpion': ('turns', 'max', 'cut', 'pct'),
+    'shatter': ('max', 'pct'),
+    'halo': ('per_turn', 'max', 'pct'),
+    'dread_wave': ('every', 'pct', 'turns', 'cut'),
+    'aegis': ('turns', 'heal_pct', 'team'),
+    'ember': ('pct', 'every'),
+    'soul_burn': ('step', 'pct'),
+    'silent_wind': ('need', 'cut'),
+    'tide': ('tp', 'pct', 'max'),
+    'await_thunder': ('pct', 'max'),
+}
+ABYSS_WEAPON_PCTS = ('hit_crit_pct', 'skill_pct', 'crit_dmg_pct', 'heal_pct', 'mhp_pct', 'damage_reduction_pct')
+ABYSS_WEAPON_KEYS = {'id', 'name', 'wtype', 'template', 'icon', 'main', 'elements', 'element_pct', 'shelf', 'effect_name', 'effect_text', 'effect',
+                     'level', 'replace', 'attack_element', 'attack_times', 'replace_attack', 'extra_lines'} | set(ABYSS_WEAPON_PCTS)
+ABYSS_WEAPON_ELEMENTS = set(range(1, 10)) | {15}  # 15 风
+# 沿用原表里拿不到的旧武器的名字（设计稿定的），别的不许和原表重名
+ABYSS_WEAPON_OLD_NAMES = {'袭击者', '狩猎大弓', '流星蝴蝶剑'}
+
+
+def abyss_weapons_rules(t: dict, db_dir: Path = None) -> list:
+    bad, check = _checker()
+    for k in ('level', 'quality', 'attack', 'agi', 'luk'):
+        check('%s 是正整数' % k, _is_int(t.get(k)) and t[k] > 0, t.get(k))
+    f = (db_dir or DB_DIR) / 'Weapons.json'
+    db = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else None
+    ws = t.get('weapons', [])
+    for key in ('id', 'name', 'effect_name'):
+        v = [w.get(key) for w in ws]
+        check('%s 不重复' % key, bool(v) and len(set(v)) == len(v), v)
+    for w in ws:
+        n = '武器 %s' % w.get('id')
+        check(n + ' 没有不认识的键', set(w) <= ABYSS_WEAPON_KEYS, sorted(set(w) - ABYSS_WEAPON_KEYS))
+        check(n + ' name、effect_name、effect_text 是非空文字', all(isinstance(w.get(k), str) and w[k] for k in ('name', 'effect_name', 'effect_text')))
+        old = 'replace' in w  # 原表就有的武器整条换：来源不动，没有 shelf
+        ints = ['id', 'icon', 'template'] + ([] if old else ['shelf']) + [k for k in ('level', 'attack_element', 'attack_times', 'replace_attack') if k in w]
+        check(n + ' id、icon、template、shelf 等是正整数', all(_is_int(w.get(k)) and w[k] > 0 for k in ints), {k: w.get(k) for k in ints})
+        check(n + ' replace 只写 true、不写 shelf', not old or (w['replace'] is True and 'shelf' not in w))
+        check(n + ' attack_element 只给 replace 的', 'attack_element' not in w or (old and w['attack_element'] in ABYSS_WEAPON_ELEMENTS))
+        check(n + ' extra_lines 是非空文字', 'extra_lines' not in w or (bool(w['extra_lines']) and all(isinstance(x, str) and x for x in w['extra_lines'])))
+        check(n + ' wtype 1～12', _is_int(w.get('wtype')) and 1 <= w['wtype'] <= 12, w.get('wtype'))
+        check(n + ' main 是 atk／mat', w.get('main') in ('atk', 'mat'), w.get('main'))
+        el = w.get('elements')
+        check(n + ' elements 是 1～9 或 15、最多两系、不重复', isinstance(el, list) and len(el) <= 2 and len(set(el)) == len(el) and all(_is_int(x) and x in ABYSS_WEAPON_ELEMENTS for x in el), el)
+        check(n + ' element_pct 有系才有数', _is_int(w.get('element_pct')) and (w['element_pct'] > 0) == bool(el), w.get('element_pct'))
+        for k in ABYSS_WEAPON_PCTS:
+            check('%s %s 是 1～100 的整数' % (n, k), k not in w or (_is_int(w[k]) and 0 < w[k] <= 100), w.get(k))
+        check(n + ' 有 hit_crit_pct', 'hit_crit_pct' in w)
+        fx = w.get('effect') or {}
+        code = fx.get('code')
+        check(n + ' 特效代码认识', code in ABYSS_WEAPON_FX, code)
+        need = ABYSS_WEAPON_FX.get(code, ())
+        check(n + ' 特效参数齐、没多余、都是正整数', set(fx) == {'code'} | set(need) and all(_is_int(fx.get(k)) and fx[k] > 0 for k in need), fx)
+        # 卡面写的数要和参数对得上（次数写成「第 2 次、第 3 次起」的除外）
+        text = {int(x) for x in re.findall(r'\d+', str(w.get('effect_text', '')))}
+        check(n + ' 卡面写了每个参数的数', {fx[k] for k in need if _is_int(fx.get(k))} <= text, [fx, w.get('effect_text')])
+        if db:
+            if old:
+                src = db[w['id']] if _is_int(w.get('id')) and 0 < w['id'] < len(db) else None
+                check(n + ' replace 的号在原表里，名字、类型、图标同原表', bool(src) and [src['name'], src['wtypeId'], src['iconIndex'], src['id']] == [w.get('name'), w.get('wtype'), w.get('icon'), w.get('template')],
+                      [w.get('name'), src and src['name']])
+                continue
+            check(n + ' 号在原表之外', _is_int(w.get('id')) and w['id'] >= len(db), w.get('id'))
+            tpl = db[w['template']] if _is_int(w.get('template')) and 0 < w['template'] < len(db) else None
+            check(n + ' template 同类型、不是专武', bool(tpl) and tpl.get('wtypeId') == w.get('wtype') and '<req_actors' not in str(tpl.get('note', '')), w.get('template'))
+            check(n + ' 不和原表重名', w.get('name') in ABYSS_WEAPON_OLD_NAMES or w.get('name') not in {x['name'] for x in db if x}, w.get('name'))
     return bad
 
 
@@ -3607,6 +3740,10 @@ def abyss_rec(sec: str, k, rec: dict, table=None) -> dict:
 
 def check_abyss_gear(_args) -> bool:
     return _run_table('abyss_gear.json', abyss_gear_rules)
+
+
+def check_abyss_weapons(_args) -> bool:
+    return _run_table('abyss_weapons.json', abyss_weapons_rules)
 
 
 # qiyin_equip.json：XTianqiQiyinEquip（armor.parts[部位].base_id／params、armor.atype、weapons[武器类型键]、artifact.base_id、quality_legacy、names）
@@ -4089,7 +4226,8 @@ def base_line_rules(table: dict, rework: dict = None) -> list:
         t = rework.get('tiers', {})
         for tier in (SUPER, STRONG):
             for i in t.get(tier, []):
-                if str(i) not in actors:
+                row = actors.get(str(i)) or table.get('placeholders', {}).get(str(i), {})  # T922：芙空、咩咩子的三格在 placeholders 段
+                if not row or '待定' in (row.get('role'), row.get('speed')):
                     bad.append('%s名单里的 %s 没有在 base_line.actors 里填三格' % (tier, i))
         for i in t.get('不开放', []):
             if str(i) in actors:
@@ -6946,9 +7084,10 @@ OFF_TABLE_CODE = {
     'skills': ((10634, 10658, '五条悟 gojo.gd'), (11501, 11573, '芙空、咩咩子 tianqi_fukong*.gd')),
     'items': ((3301, 3310, '宝珠水、风 tianqi_orbs.gd'),),
     'armors': ((8001, 8001, '五条悟眼罩 gojo.gd'), (8010, 8012, '冠军戒指 fest_ring.gd')),
+    'weapons': (),
 }
 # 原表长（表外号从这里起）
-OFF_TABLE_FROM = {'states': 2792, 'skills': 10634, 'items': 3064, 'armors': 8001}
+OFF_TABLE_FROM = {'states': 2792, 'skills': 10634, 'items': 3064, 'armors': 8001, 'weapons': 4005}
 
 
 def json_dup_keys(text: str) -> list:
@@ -6986,6 +7125,8 @@ def off_table_ids(tabs: dict) -> list:
             out.append(('items', tabs[fname][key], '%s.%s' % (fname[:-5], key)))
     for r in ((tabs.get('gear_table.json') or {}).get('element_fabaos') or {}).get('items', []):
         out.append(('armors', r['id'], 'gear_table.element_fabaos'))
+    for r in (tabs.get('abyss_weapons.json') or {}).get('weapons', []):
+        out.append(('weapons', r['id'], 'abyss_weapons'))
     return [x for x in out if x[1] >= OFF_TABLE_FROM[x[0]]]
 
 
@@ -8482,6 +8623,7 @@ CHECKS = [
     ('alien_gear', check_alien_gear),
     ('abyss_shelves', check_abyss_shelves),
     ('abyss_gear', check_abyss_gear),
+    ('abyss_weapons', check_abyss_weapons),
     ('qiyin_equip', check_qiyin_equip),
     ('qiyin_show', check_qiyin_show),
     ('qiyin_dragon_run', check_qiyin_dragon_run),

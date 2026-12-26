@@ -182,6 +182,48 @@ class CardElemRules(unittest.TestCase):
         self.assertEqual(one('套装(2)：物理伤害+5%'), {})
 
 
+class AbyssWeaponRules(unittest.TestCase):
+    """T931：启封深渊新武器表（反向：改坏一处要报）。"""
+
+    def bad(self, change):
+        t = chk._read_table('abyss_weapons.json')
+        change(t['weapons'])
+        return ' '.join(chk.abyss_weapons_rules(t))
+
+    def test_real(self):
+        self.assertEqual(self.bad(lambda w: None), '')
+
+    def test_fields(self):
+        self.assertIn('id 不重复', self.bad(lambda w: w[1].__setitem__('id', w[0]['id'])))
+        self.assertIn('不认识的键', self.bad(lambda w: w[0].__setitem__('skil_pct', 5)))
+        self.assertIn('特效代码认识', self.bad(lambda w: w[0]['effect'].__setitem__('code', 'x')))
+        self.assertIn('特效参数齐', self.bad(lambda w: w[1]['effect'].pop('max')))
+        self.assertIn('特效参数齐', self.bad(lambda w: w[0]['effect'].__setitem__('pct', 1.5)))
+        self.assertIn('卡面写了每个参数的数', self.bad(lambda w: w[0]['effect'].__setitem__('pct', 16)))
+        self.assertIn('element_pct', self.bad(lambda w: w[0].__setitem__('elements', [])))
+
+    def test_replace_rows(self):
+        """T932：原表就有的 28 层武器（replace）"""
+        at = next(i for i, w in enumerate(chk._read_table('abyss_weapons.json')['weapons']) if w['id'] == 1858)
+        self.assertIn('不写 shelf', self.bad(lambda w: w[at].__setitem__('shelf', 210)))
+        self.assertIn('attack_element 只给', self.bad(lambda w: w[0].__setitem__('attack_element', 2)))
+        self.assertIn('elements 是', self.bad(lambda w: w[at].__setitem__('elements', [14])))
+        if (chk.DB_DIR / 'Weapons.json').is_file():
+            self.assertIn('名字、类型、图标同原表', self.bad(lambda w: w[at].__setitem__('name', '火目')))
+            self.assertIn('号在原表之外', self.bad(lambda w: w[at].pop('replace')))
+
+    def test_drop_each(self):
+        if not (chk.DB_DIR / 'CodexMerchants.json').is_file():
+            self.skipTest('没有生成数据')
+        g = chk._read_table('abyss_gear.json')
+        self.assertEqual(chk.abyss_gear_rules(g), [])
+        w = chk._read_table('abyss_weapons.json')
+        w['weapons'][0]['shelf'] = 223
+        self.assertIn('表外武器 8301', ' '.join(chk.abyss_gear_rules(g, None, w)))
+        g['drops']['724']['add'].append(['weapon:8301', 0.2])
+        self.assertIn('表外武器 8301', ' '.join(chk.abyss_gear_rules(g)))
+
+
 class OffTableRules(unittest.TestCase):
     """T936：新状态、新技能、表外物品同一个号登记两次要报（T912 和 T928 都用过 10882）。"""
 
@@ -205,6 +247,10 @@ class OffTableRules(unittest.TestCase):
         self.assertIn('"10882": {"from": 1759}', s)
         self.x['skill_rework.json'] = s.replace('"10882": {"from": 1759}', '"10882": {"from": 1759}, "10882": {"from": 222}')
         self.assertIn("skill_rework.json 同一个键写了两遍：['10882']", self.bad())
+
+    def test_new_weapon_twice(self):
+        self.edit('abyss_weapons.json', lambda t: t['weapons'][1].__setitem__('id', 8301))
+        self.assertIn('weapons 表外号 8301 重复登记', self.bad())
 
     def test_state_in_code_range(self):
         self.edit('skill_rework.json', lambda t: t['new_states'].__setitem__('10945', {'from': 26}))
@@ -3181,6 +3227,45 @@ class T913BlindfoldRules(unittest.TestCase):
         for bad in ((keep[0], 'NO_SUCH_NOTE', 180), (keep[0].with_name('没有这个文件.gd'), keep[1], 180)):
             chk.JINRAN_CODE_ARMORS[8001] = bad
             self.assertIsNone(chk.jinran_code_armor(8001))
+
+
+class T922Unlock(unittest.TestCase):
+    """T922：超强者名单按六维表核；rewards.unlocks 两人的解锁规则。"""
+
+    def setUp(self):
+        self.rw, self.six, self.rew = (chk._load_opt(n) for n in ('skill_rework.json', 'six_dim.json', 'rewards.json'))
+
+    def test_real_ok(self):
+        self.assertEqual(chk.super_roster_rules(self.rw, self.six), [])
+        self.assertEqual(chk.rewards_rules(self.rew), [])
+        self.assertTrue({181, 182} <= set(self.rw['tiers']['超强者']))
+        self.assertNotIn(183, self.rw['tiers']['超强者'])
+
+    def test_roster_bad(self):
+        names = self.rw['tiers']['超强者']
+        for change, word in ((lambda: names.remove(181), '缺 [181]'), (lambda: names.append(183), '多出 [183]'),
+                             (lambda: names.append(1), '多出 [1]'), (lambda: names.append(180), '重复')):
+            keep = list(names)
+            change()
+            self.assertTrue(any(word in b for b in chk.super_roster_rules(self.rw, self.six)), word)
+            names[:] = keep
+        self.assertTrue(chk.super_roster_rules(self.rw, {}))
+
+    def test_base_line_placeholder_rows(self):
+        base = chk._load_opt('base_line.json')
+        self.assertFalse([b for b in chk.base_line_rules(base, self.rw) if '填三格' in b])
+        base['placeholders']['181']['role'] = '待定'
+        del base['placeholders']['182']
+        self.assertEqual(len([b for b in chk.base_line_rules(base, self.rw) if '填三格' in b]), 2)
+
+    def test_unlock_bad(self):
+        for change in (lambda u: u.pop('miemiezi'), lambda u: u.update(knight_war={'difficulties': ['lianyu', 'zhengdao']}),
+                       lambda u: u['fukong'].update(max_rounds=0), lambda u: u['fukong'].update(max_rounds=2.5), lambda u: u['fukong'].pop('max_rounds'),
+                       lambda u: u['fukong'].update(difficulties=['jiusi']), lambda u: u['fukong'].update(rounds=3),
+                       lambda u: u['miemiezi'].pop('needs'), lambda u: u['miemiezi'].pop('with'), lambda u: u['miemiezi'].update(needs='miemiezi')):
+            t = chk._load_opt('rewards.json')
+            change(t['unlocks'])
+            self.assertTrue(chk.rewards_rules(t))
 
 
 if __name__ == '__main__':

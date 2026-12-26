@@ -149,6 +149,9 @@ static func personal_parts(a) -> Dictionary:
 	var er_cap := XTianqiLedger.split_cap_affix("element_resist_pct", 40.0)
 	var hrg_cap := XTianqiLedger.split_cap_affix("hrg_pct", 15.0)
 	var rc_cap := XTianqiLedger.split_cap_affix("recast_pct", 20.0)
+	var gear_dr := XTianqiAbyssWeapons.damage_taken_rate(a)  # T931：铁卫长戟「所受伤害 −5%」，和词条减伤一起封顶
+	if gear_dr != 1.0:
+		p["damage_reduction"] = float(p.get("damage_reduction", 1.0)) * gear_dr
 	if p.has("damage_reduction"):
 		p["damage_reduction"] = maxf(1.0 - dr_cap / 100.0, float(p["damage_reduction"]))
 	for k in p.keys():
