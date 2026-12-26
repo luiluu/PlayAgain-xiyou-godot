@@ -366,7 +366,7 @@ func _t938_review_fixes(_s: XState) -> void:
 		[1826, "自身「大鹏风起」　物攻 +16%，敏捷 +36%，3 回合"],
 		[1838, "敌方全体「吞灵」　双攻 −13%，全闪避 −50%，2 回合"],
 		[1842, "目标附加「斩魄」　物抗 −91%，魔抗 −94%，3 回合"],
-		[1847, "全队「魔拥」　物抗 −91%，魔抗 −94%，敏捷 −121%，5 回合"],
+		[1847, "敌我全体「魔拥」　物抗 −91%，魔抗 −94%，敏捷 −121%，5 回合"],
 	]:
 		var got_on: String = flat_txt.call("weapon", p_on[0])
 		if not got_on.contains(p_on[1]):
@@ -385,6 +385,15 @@ func _t938_review_fixes(_s: XState) -> void:
 	XTianqiSkills.reload_table()
 	XBattler._state_param_cache.clear()
 	_check("T938 P2-1 等号多空格修后自动上卡、关开关不上假六维", bad_21c.is_empty(), bad_21c)
+	# T898：W:1847 魔魂之拥等开场双侧同状态合并为「敌我全体」、A:4536 来历移入背景 desc、表外深渊武器 8301 正常出卡
+	var b1847 := C.build(XGear.template("weapon", 1847))
+	var r1847: Array = (b1847.rows as Array).filter(func(r): return str(r.head) == "开场")
+	_check("T898 W1847 敌我全体合并为单行", r1847.size() == 1 and str(r1847[0].text).begins_with("敌我全体「魔拥」"), r1847)
+	var b4536 := C.build(XGear.template("armor", 4536))
+	var a4536_bad_row: bool = (b4536.rows as Array).any(func(r): return str(r.text).contains("爬塔挑战赛") or str(r.text).contains("牧苏苏"))
+	_check("T898 A4536 来历归背景不在附加行", not a4536_bad_row and str(b4536.desc).contains("爬塔挑战赛的第二名奖励【牧苏苏】"), [b4536.desc, b4536.rows])
+	var b8301 := C.build(XGear.template("weapon", 8301))
+	_check("T898 表外深渊武器 8301 正常构卡", not b8301.is_empty() and (b8301.rows as Array).any(func(r): return str(r.text).contains("先手")), b8301.rows)
 	# P2-2：同一效果只写一遍、不自相矛盾；A:1023 两条真效果均保留不合并
 	var a4076: String = flat_txt.call("armor", 4076)
 	var a1023: String = flat_txt.call("armor", 1023)

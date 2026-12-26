@@ -917,6 +917,43 @@ func _check_review_fixes(s: XState) -> void:
 		and not pd675.is_empty() and (pd675.kv_rows as Array).any(func(k): return str(k.label) == "回合" and str(k.text) == "3 回合")
 		and alias_ok and not eff643.contains("系数") and eff1311.contains("+13%") and eff1311.contains("26%"),
 		{"sp103": sp103, "sp315": sp315, "sp731": sp731, "pd675": pd675, "alias_ok": alias_ok, "eff643": eff643, "eff1311": eff1311})
+	# T898 补扫断言（撤掉会红）：天虎令 7495/7496/7498/7501 实效值、4808/4811 弑神末段波及全体与单体＋溅射、16 招碎公式定稿、甚尔 10206 双抗、T871 7303/10069 定稿、双新角称号
+	var flat_sk := func(sid: int) -> String:
+		var rec := XDB.rec("Skills", sid)
+		var card := XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 300.0), rec, null)
+		var parts := [str(card.get("category_tag", {}).get("line", ""))]
+		for sec in card.get("sections", []):
+			for kv in sec.get("kv_rows", []):
+				parts.append("%s:%s" % [str(kv.get("label", "")), str(kv.get("text", ""))])
+		return " | ".join(PackedStringArray(parts))
+	var s7495: String = flat_sk.call(7495)
+	var s7496: String = flat_sk.call(7496)
+	var s7498: String = flat_sk.call(7498)
+	var s7501: String = flat_sk.call(7501)
+	var s4808: String = flat_sk.call(4808)
+	var s4811: String = flat_sk.call(4811)
+	var s7839: String = flat_sk.call(7839)
+	var s10073: String = flat_sk.call(10073)
+	var s10509: String = flat_sk.call(10509)
+	var s10206: String = flat_sk.call(10206)
+	var s10069: String = flat_sk.call(10069)
+	var s7303: String = flat_sk.call(7303)
+	var fk_nick := str(XDB.rec("Actors", 181).get("nickname", ""))
+	var mm_nick := str(XDB.rec("Actors", 182).get("nickname", ""))
+	_check("t898_sweep_fixes_and_titles",
+		s7495.contains("敏捷 +10%") and not s7495.contains("120%")
+		and s7496.contains("物攻 +10%") and not s7496.contains("120%")
+		and s7498.contains("双抗 +10%") and not s7498.contains("120%")
+		and s7501.contains("暴击伤害 +30%") and not s7501.contains("200%")
+		and s4808.contains("单体＋溅射") and s4808.contains("末段波及全体")
+		and s4811.contains("单体＋溅射") and s4811.contains("末段波及全体")
+		and s7839.contains("（2000 ＋ 双攻 ×20）×（双攻 ÷ 800）")
+		and s10073.contains("每段（物攻 ×25 ＋ 魔攻 ×25）×（1 ＋ 技能等级 ＋ 暴击率 ×1.5）· 2 段")
+		and s10509.contains("三教极元") and s10509.contains("双抗 +20%")
+		and s10206.contains("双抗最多按七成计算") and not s10206.contains("67%")
+		and s10069.contains("累计命中 5 段爆发一次") and s7303.contains("倒下自动施放，不耗魔法")
+		and fk_nick == "银翼天空霸主" and mm_nick == "无尽噬龙暴君",
+		{"7495": s7495, "7496": s7496, "7498": s7498, "7501": s7501, "4808": s4808, "4811": s4811, "7839": s7839, "10073": s10073, "10509": s10509, "10206": s10206, "10069": s10069, "7303": s7303, "fk": fk_nick, "mm": mm_nick})
 
 
 func _card(sid: int) -> Dictionary:
