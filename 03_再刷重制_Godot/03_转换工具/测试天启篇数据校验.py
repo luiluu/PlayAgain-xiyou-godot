@@ -2357,6 +2357,22 @@ class ElementEffectsRules(unittest.TestCase):
 
     def test_real_passes(self):
         self.assertEqual(chk.element_effects_rules(self.t), [])
+        self.assertEqual(chk.elements_table_rules(self.t), [])
+
+    def test_higher_drop_rules(self):
+        cases = [
+            (lambda t: t['conversion_books'].pop('higher_drop'), 'higher_drop 应为对象'),
+            (lambda t: t['conversion_books']['higher_drop'].__setitem__('min_floor', 0), 'min_floor'),
+            (lambda t: t['conversion_books']['higher_drop'].__setitem__('min_floor', True), 'min_floor'),
+            (lambda t: t['conversion_books']['higher_drop']['chances'].pop('zhengdao'), 'higher_drop_difficulties 一致'),
+            (lambda t: t['conversion_books']['higher_drop']['chances'].__setitem__('lianyu', 0), '应在 (0, 1]'),
+            (lambda t: t['conversion_books']['higher_drop']['chances'].__setitem__('lianyu', 1.2), '应在 (0, 1]'),
+        ]
+        for mut, word in cases:
+            t = copy.deepcopy(self.t)
+            mut(t)
+            bad = chk.elements_table_rules(t)
+            self.assertTrue(any(word in b for b in bad), (word, bad))
 
     def test_absent_skips(self):
         t = copy.deepcopy(self.t)

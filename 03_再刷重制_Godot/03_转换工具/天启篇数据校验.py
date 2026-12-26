@@ -2395,6 +2395,26 @@ def elements_table_rules(table: dict) -> list:
         bad.append('抗性总量与双单层分布不匹配')
     if int(rules.get('immune_min_floor', 0)) != 6:
         bad.append('immune_min_floor 应为 6（1~5 层无免疫）')
+    cb = table.get('conversion_books', {})
+    hd = cb.get('higher_drop')
+    if not isinstance(hd, dict):
+        bad.append('conversion_books.higher_drop 应为对象')
+    else:
+        mf = hd.get('min_floor')
+        if isinstance(mf, bool) or not isinstance(mf, int) or not (1 <= mf <= 33):
+            bad.append('conversion_books.higher_drop.min_floor 应为 1～33 的整数：%r' % (mf,))
+        ch = hd.get('chances')
+        allowed = cb.get('higher_drop_difficulties', [])
+        if not isinstance(ch, dict) or not ch:
+            bad.append('conversion_books.higher_drop.chances 应为非空字典')
+        else:
+            if not isinstance(allowed, list) or set(ch.keys()) != set(allowed):
+                bad.append('conversion_books.higher_drop.chances 键应与 higher_drop_difficulties 一致：%r vs %r' % (sorted(ch), allowed))
+            for dk, dv in ch.items():
+                if dk not in DIFF_NAMES:
+                    bad.append('conversion_books.higher_drop.chances 含未知难度：%r' % (dk,))
+                if isinstance(dv, bool) or not isinstance(dv, (int, float)) or not (0 < dv <= 1):
+                    bad.append('conversion_books.higher_drop.chances[%s] 应在 (0, 1]：%r' % (dk, dv))
     bad.extend(element_effects_rules(table))
     return bad
 

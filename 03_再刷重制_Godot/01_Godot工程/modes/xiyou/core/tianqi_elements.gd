@@ -9,7 +9,7 @@ extends RefCounted
 ## - DECK（O-433）：60/60/20 楼层牌组、固定入口发牌、异化怪仅承免、物理转无属性、移除旧克制网与原版吸/免/抗
 ## - WEAK_EXPOSURE（O-434）：弱点暴露 +11%（同破绽取 max，不叠加）
 ## - HIGHER_EFFECTS（O-435）：高阶属性（11 虚空吞没 / 12 混沌随机 / 13 空间空蚀 15% 真伤）
-## - SKILL_SHIFTS（O-436）：技能/被动转属（水/风/虚空/混沌）、转换书（1039 改名、3101~3105、互斥与仅炼狱/证道掉落）
+## - SKILL_SHIFTS（O-436）：技能/被动转属（水/风/虚空/混沌）、转换书（1039 改名、3101~3105、互斥与炼狱/证道 10 层起守层者首通掉落）
 ## - EFFECTS（O-664，T480）：元素独特效果（XTianqiElementEffects，设计稿《天启篇_元素独特效果_v0.3》）：十系效果、圣护、行动位停手；false＝回到改前（不记账、不取子流、不挂效果状态）
 ## - EFFECT_RESIST（O-775，T891／D510）：元素抗性也抵抗该系特效，挂上几率 ×（1－抗性）（XTianqiElementEffects.resist_through；燃霜的灼烧／冻伤同吃）；false＝几率不看抗性
 ## - PHYSICAL_DUAL_KEEP_NEUTRAL：待确认项 B（true＝8 个自然物攻保留 [0, 水/风] 双属性；false＝默认单水/单风）
@@ -129,7 +129,7 @@ static func store(s: XState) -> Dictionary:
 static func fill(s: XState, d: Dictionary, made: bool) -> void:
 	if made or not d.has("seed"):
 		d["seed"] = derived_seed(s)
-	for k in ["floors", "fixed", "dropped_books", "book_fails"]:
+	for k in ["floors", "fixed", "dropped_books", "book_floors"]:
 		if not d.get(k) is Dictionary:
 			d[k] = {}
 
@@ -970,7 +970,8 @@ static func new_rec(table: String, id: int, base_table: Array) -> Dictionary:
 			lines.append("<pos=APs text=\\c[1]效果：所有攻击和技能伤害转换为%s size=18 color=rgba(255,255,255,1) line=false align=0>" % ename)
 			lines.append("<pos=APs text=\\c[2]限制：每名角色仅可持有 1 种元素转换 size=18 color=rgba(255,255,255,1) line=false align=0>")
 			if not spec.has("buy_item"):
-				lines.append("<pos=APs text=\\c[1]来源：炼狱／证道难度掉落（单档限 1 本） size=18 color=rgba(255,255,255,1) line=false align=0>")
+				var min_fl := higher_drop_min_floor()
+				lines.append("<pos=APs text=\\c[1]来源：炼狱／证道 %d 层起首次击败守层者掉落（单档限 1 本） size=18 color=rgba(255,255,255,1) line=false align=0>" % min_fl)
 			var note := "\n".join(lines)
 			out["note"] = note
 			out["meta"] = XTianqiSkills.parse_meta(note)
@@ -1120,51 +1121,102 @@ static func shop_goods(s: XState, map_id: int, goods: Array) -> Array:
 	return out
 
 
-## 炼狱/证道难度首领/守层者战胜利后掉落高阶转换书（3103~3105，单档每本限一次）
+static func _higher_drop_cfg() -> Dictionary:
+	var cfg = data().get("conversion_books", {}).get("higher_drop", {})
+	return cfg if cfg is Dictionary else {}
+
+
+static func higher_drop_min_floor() -> int:
+	return int(_higher_drop_cfg().get("min_floor", 0))
+
+
+static func higher_drop_chance(diff: String) -> float:
+	var allowed: Array = data().get("conversion_books", {}).get("higher_drop_difficulties", [])
+	if not allowed.has(diff):
+		return 0.0
+	var chances = _higher_drop_cfg().get("chances", {})
+	if not chances is Dictionary or not (chances as Dictionary).has(diff):
+		return 0.0
+	return clampf(float((chances as Dictionary)[diff]), 0.0, 1.0)
+
+
+## 高阶转换书认定的守层者层号（不是守层者、大厅牢妲再挑战、34～36 层巅顶战、试炼／马老师／心魔、普通／深渊首领一律返回 0）
+static func higher_book_guardian_floor(logic) -> int:
+	if logic == null or logic.state == null:
+		return 0
+	var s: XState = logic.state
+	if int(s.map_id) == XTianqiTrim.HALL_MAP:
+		return 0
+	if XTianqiGojoTrial.no_rewards(logic) or XTianqiSummit.last_was_hongjun():
+		return 0
+	if not logic.enemies.any(func(e): return not e.hidden):
+		return 0
+	if logic.enemies.any(func(e): return e.zq_trial_loot or not e.horseman.is_empty() or int(e.spar_floor) > 0):
+		return 0
+	var tid := int(logic.troop_id)
+	if tid <= 0:
+		return 0
+	var f := int(XZhenqi.GUARDIANS.get(tid, 0))
+	if f == 0:
+		f = int(XZhenqi.STAND_IN_GUARDIANS.get(tid, 0))
+	return f
+
+
+## 炼狱/证道难度 10 层起首次击败守层者战胜利后掉落高阶转换书（3103~3105，每层一次、一次最多一本、单档每本限一次、不乘全队掉率）
 static func grant_higher_books(logic) -> Array:
 	if logic == null or not shifts_on(logic.state):
 		return []
 	var s: XState = logic.state
 	var diff := str(s.flags.get("tianqi", {}).get("difficulty", ""))
-	var allowed: Array = data().get("conversion_books", {}).get("higher_drop_difficulties", ["lianyu", "zhengdao"])
-	if not allowed.has(diff):
+	if higher_drop_chance(diff) <= 0.0:
 		return []
-	var boss_win: bool = logic.enemies.any(func(e): return not e.hidden and is_boss_enemy(e))
-	if not boss_win:
+	var floor_no := higher_book_guardian_floor(logic)
+	var min_floor := higher_drop_min_floor()
+	if floor_no <= 0 or min_floor <= 0 or floor_no < min_floor:
 		return []
-	return roll_higher_books(s, logic, func(): return logic.random.reward_for("elem_book").next_float("tianqi_elem_book", "battle"))
+	var st: XRandomStream = logic.random.reward_for("elem_book") if logic.random != null else XTianqiRandom.save_stream(s, "elem_book|%d" % floor_no)
+	return roll_higher_books(s, logic, func(): return st.next_float("tianqi_elem_book", "battle"), floor_no)
 
 
-static func roll_higher_books(s: XState, _logic = null, rand: Callable = Callable()) -> Array:
+static func roll_higher_books(s: XState, logic = null, rand: Callable = Callable(), floor_no := 0) -> Array:
 	if not shifts_on(s):
 		return []
 	var diff := str(s.flags.get("tianqi", {}).get("difficulty", ""))
-	var allowed: Array = data().get("conversion_books", {}).get("higher_drop_difficulties", ["lianyu", "zhengdao"])
-	if not allowed.has(diff):
+	var chance := higher_drop_chance(diff)
+	if chance <= 0.0:
+		return []
+	var fl := floor_no if floor_no > 0 else higher_book_guardian_floor(logic)
+	var min_floor := higher_drop_min_floor()
+	if fl <= 0 or min_floor <= 0 or fl < min_floor:
 		return []
 	var st := store(s)
 	var dropped: Dictionary = st.get("dropped_books", {})
-	var fails: Dictionary = st.get("book_fails", {})
-	var books: Array = data().get("conversion_books", {}).get("higher", [])
-	var rate_mult := XTianqiDrop.party_mult(s)
-	var texts := []
-	for entry in books:
+	var floors: Dictionary = st.get("book_floors", {})
+	var fkey := str(fl)
+	if bool(floors.get(fkey, false)):
+		return []
+	floors[fkey] = true
+	var remaining := []
+	for entry in data().get("conversion_books", {}).get("higher", []):
 		var iid := int(entry.get("item", 0))
-		var key := str(iid)
-		if iid <= 0 or bool(dropped.get(key, false)):
-			continue
-		var nfail := int(fails.get(key, 0))
-		var chance := clampf((0.05 + 0.05 * nfail) * rate_mult, 0.0, 1.0)
-		var r := float(rand.call()) if rand.is_valid() else randf()  # 随机守卫：R2 排查走不到（唯一生产调用 grant_higher_books 与测试均传有效 Callable），注明并保留
-		if r < chance:
-			dropped[key] = true
-			fails.erase(key)
-			s.gain_item(iid, 1)
-			var rec_item := XDB.rec("Items", iid)
-			texts.append("获得高阶元素转换书：%s！" % str(rec_item.get("name", entry.get("name", ""))))
-		else:
-			fails[key] = nfail + 1
-	return texts
+		if iid > 0 and not bool(dropped.get(str(iid), false)):
+			remaining.append(entry)
+	if remaining.is_empty():
+		return []
+	var next_f: Callable = rand if rand.is_valid() else (func(): return randf())  # 随机守卫：R2 排查走不到（唯一生产调用 grant_higher_books 与测试均传有效 Callable），注明并保留
+	var r := float(next_f.call())
+	if r >= chance:
+		return []
+	var pick_idx := 0
+	if remaining.size() > 1:
+		var rp := float(next_f.call())
+		pick_idx = clampi(int(floorf(rp * float(remaining.size()))), 0, remaining.size() - 1)
+	var chosen: Dictionary = remaining[pick_idx]
+	var cid := int(chosen.get("item", 0))
+	dropped[str(cid)] = true
+	s.gain_item(cid, 1)
+	var rec_item := XDB.rec("Items", cid)
+	return ["获得高阶元素转换书：%s！" % str(rec_item.get("name", chosen.get("name", "")))]
 
 
 # ---- UI 格式化工具 ----
