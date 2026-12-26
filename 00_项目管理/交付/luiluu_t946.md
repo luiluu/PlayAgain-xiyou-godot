@@ -2,7 +2,7 @@
 
 - 车道／工作者：T946 启封状态六维换算统一一把尺子／cc（Opus 5.6＋medium）
 - 状态：可合并
-- 基线：dev.1109（main f3b3edd37 已并进来）
+- 基线：dev.1110（main 992df85c9 已并进来）
 
 ## 先看这几条
 
@@ -10,6 +10,26 @@
 - **129 号即兴碎拨**照设计稿只留敌人伤害 −10%，原表的敌双攻加减去掉了。
 - **叠加下限原来没有**，新加的是 40%，数在 `abs_rescale.json` 的 `base.shuxing_rule.keep`。
 - **魔魂之拥**：原表是开场敌我全体都挂，没有漏掉的好处，卡面两行都在（全队一行、敌方全体一行），不用 T898 改。换来的就是敌人同样减抗、减速。建议：机制照旧，想让它更像招牌就把自己这边减半，别再加别的好处。
+
+## 返修（第三次派单，小A 退回的全修）
+
+- **五处读同一个数**：首领面板、我方状态页、侧栏、状态弹窗、装备卡都走 `XTianqiGearCard.state_effect`，按当前档实际改了什么现算，不抄说明文字。实际没数值的才写原说明，或写「没有数值效果」。西游档一字不变。
+- **我方状态页原来不显示的 77 个**现在有字。没图标、名字是内部号的不新露出来。
+- **封顶跟实战走**：自己挂的增伤、元素、技能封 30%，爆伤封 50%；别人挂的不封。持续伤害写明按谁的数算。
+- **67 号停滞**说明改成 −5%（P1-1）。
+- **装备卡走 `shuxing_pct`**，关 `TUNE_T946` 卡面一起退回；`装备卡反查.py` 的兜底同改（P2-1）。
+- **phase4_modules 固定了宝珠种子**（P2-2）。固定后仍红，见「验证」。
+- P3-1 全表误标的四个「甲」去掉；P3-3 专项补全。P3-2 留档：道具 948 桃桃错指状态 661，662 没有来路，抬到 5% 没有实际影响；650、651 是 50 回合的道具状态，换算都在 11% 以上，不受食物例外影响。
+- 跟 T898：只动取数，没改叫法。跟 T943：启封里敌人身上的元素承伤特性现在不生效，面板就不写；T943 修好后会自动写回来，不用改代码。
+- 图：[首领面板·电脑](../归档/交付截图/luiluu_t946/返修_首领面板_电脑.jpg)、[手机](../归档/交付截图/luiluu_t946/返修_首领面板_手机.jpg)；[我方状态页·电脑](../归档/交付截图/luiluu_t946/返修_我方状态页_电脑.jpg)、[手机](../归档/交付截图/luiluu_t946/返修_我方状态页_手机.jpg)；[状态弹窗·电脑](../归档/交付截图/luiluu_t946/返修_状态弹窗_电脑.jpg)、[手机](../归档/交付截图/luiluu_t946/返修_状态弹窗_手机.jpg)。
+
+### 全库对照查出的实战缺陷（没修，请转数值线）
+
+1. **一行写了多个元素增幅，实战只认第一个**（`XTianqiSkills.parse_yep`）。18 个状态：113、119、230、232、238、251、267、710、848、855、1184、1356、1365、1369、1388、1391、1404、1686。显示按实际写。
+2. **状态上的减伤（`passiveSPBST6/7`）没接进结算**。115 大海庇护 −5%、285 寒霜屏障 −10%、854 秋蝉识名 −5%、963 真言护盾 −5%、1021 打不倒我 −30%，都没减。现在写「没有数值效果」。接上后把 `STATE_SPBST_LIVE` 改 true，专项会红着提醒。
+3. **说明写了数、实战没效果**：25、103、178、227、241、834、1320。写「没有数值效果」。764、805 的再动已停用，不再显示。
+4. **说明漏写或写反**：1664 元素领域漏了六维 −30%；1228 实际是受伤 ×2，说明写 50%。显示已按实际，原文没改。
+5. **减益归在「增益」页签**：魔拥 776、陨星 768、斩魄 769 都是减抗，我方状态页写「增益」，首领面板写「异常」。这是分类叫法，留给 T898。
 
 ## 变更记录草稿
 
@@ -19,7 +39,8 @@
 - 129 号即兴碎拨（状态 1157）去掉原表的敌双攻加减，只留敌伤害 −10%。
 - 这类状态加起来，双抗、敏捷最多压到原值的 40%；别的来源已经压到这以下的，不再往下加。
 - 不动：D226 定过的五个百分比状态、生命和魔法上限、奈叶的计数器状态；轮回困难「怪物属性」（1471）登记例外。
-- 回退：`XTianqiBase.TUNE_T946 = false`（即兴碎拨是改 `skill_rework.json` 状态 1157，要退就去掉那条 `note_sub`）。西游档不进这段。
+- 首领面板、我方状态页、侧栏、状态弹窗、装备卡的状态效果改读同一个函数，写当前档实际生效的数。
+- 回退：显示 `XTianqiGearCard.STATE_FX_ONE = false`；数值 `XTianqiBase.TUNE_T946 = false`（即兴碎拨是改 `skill_rework.json` 状态 1157，要退就去掉那条 `note_sub`）。西游档不进这段。
 - 玩家可见：启封里增减双抗、敏捷、幸运的状态明显变轻，说明卡上的百分比跟着变；即兴碎拨不再减敌人双攻。
 
 ## 优化登记草稿
@@ -27,6 +48,7 @@
 | 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | O-待定-1 | `modes/xiyou/core/tianqi_base.gd` `XTianqiBase.TUNE_T946`（`abs_rescale.json` `base.shuxing_rule`） | 启封状态的攻、抗、敏捷、幸运加减各除各的中位，抗和敏捷重三倍，能减到负数 | 六项同一把尺子，单项最多 ±40%，叠加后双抗、敏捷不低于原值 40% | 同一档加减在各项上轻重相当（协调 12-26） | `XTianqiBase.TUNE_T946 = false` | cc（T946） | 保留 |
+| O-待定-2 | `modes/xiyou/core/tianqi_gear_card.gd` `XTianqiGearCard.STATE_FX_ONE` | 状态效果五处各写各的，不少写原版固定数，77 个在我方状态页不显示 | 启封里五处读同一个函数，写实际生效的数 | 看到的和打出来的一致（小A 复核 P1-2） | `XTianqiGearCard.STATE_FX_ONE = false` | cc（T946） | 保留 |
 
 ## 交接板
 
@@ -122,6 +144,9 @@
 | `XTianqiBase.shuxing_value` 百分比改从 `shuxing_pct` 取 | 产品代码 1 处 | 调用方 1 处逐处结论：param_state；关着和以前同数 |
 | `XTianqiBase.shuxing_pct`（新） | 2 处 | 调用方 2 处逐处结论：结算、状态说明读同一个数 |
 | `XTianqiBase.TUNE_T946`（新） | `shuxing_rule`、`shuxing_pct` 2 处 | 调用方 2 处逐处结论：关掉回各项中位、没有下限 |
+| `XTianqiGearCard.state_text`（新） | 产品代码 4 处（`git grep -n 'state_text(' -- '*.gd'`） | 调用方 4 处逐处结论：首领面板、我方状态页传持有者；侧栏只判断有没有字；弹窗没有持有者，按自己挂给自己算（增伤这类封 30%），别人挂的超过封顶时状态页会比弹窗大 |
+| `XTianqiGearCard.state_effect` 多一个可不传的参数 `holder` | 4 处 | 调用方 4 处逐处结论：装备卡两处和预热一处不传，照旧；state_text 传持有者，按本人算 |
+| `XTianqiGearCard.STATE_FX_ONE`（新） | `state_fx_on` 1 处、侧栏缓存键 1 处 | 调用方 2 处逐处结论：关掉五处退回旧写法；西游档恒不走 |
 
 ## 验证
 
@@ -129,8 +154,15 @@
 - 数字跟着改的旧专项：xiyou_tianqi_phase4 185/185、xiyou_tianqi_gear_wire 100/100、xiyou_tianqi_suit_fixed 40/40、xiyou_tianqi_gear_card 127/127。
 - 相关：xiyou_t889_resist 72/72、xiyou_tianqi_skill_category 68/68、xiyou_tianqi_alien_finale 35/35、xiyou_tianqi_horsemen_battle 154/154、xiyou_t607_enemy_line 189/189、xiyou_t533_main_stat_pass 19/19、xiyou_t534_certain_incoming 27/27、xiyou_tianqi_abs_skill 43/43、xiyou_param_states 792/792、xiyou_determinism 310/310、xiyou_combat 36/36。第一笔留下没重跑的 5 个这次补跑：xiyou_t870_stat_fold 57/57、xiyou_tianqi_no_x6 39/39、xiyou_tianqi_t778_suit_signatures 30/30、xiyou_help_card_sections 36/36、xiyou_tianqi_guardian_dot 23/23。
 - 这一笔改完后重跑：xiyou_tianqi_phase4、gear_wire、suit_fixed、gear_card、abs_skill、skill_category、xiyou_param_states、xiyou_determinism 数字同上；另有 xiyou_text_fix 103/103、xiyou_tianqi_t644 44/44、xiyou_tianqi_t568 19/19、xiyou_tianqi_t850_old_skills 55/55、xiyou_tianqi_ledger 86/86、xiyou_tianqi_qishi_states 24/24。上面其余几个是第一笔时跑的，这一笔没重跑。
-- xiyou_tianqi_phase4_modules 85/86，红的 `fixture_enforced_within`（饿狼 `module.garou.follow` 合计系数超 1.0，1.96）不是本单的：把 `modes/` 换成主线 f3b3edd37 再跑同样红（1.67）。没修。
+- **xiyou_tianqi_phase4_modules 仍红，不是本单的，请另派。** 上次说「红在主线」只说对一半：种子随机是一个原因，这次钉死了；但 dev.1110 上固定种子照样红。整个换成 dev.1110 的代码、按并行测试的入口跑是 84/86，红 `xuan_bound_turn_guard_only` 和 `fixture_enforced_within`（饿狼合计系数 2.006，线是 1.0）。复核时的 86/86 是在 5b874bb89 上。尺子开关对这个数没影响。
 - 天启篇数据校验（新加超上限要登记理由）、它的单测、语法检查、发行空壳 check、装备卡核数，退出码都是 0。
+
+### 返修的验证（并进 dev.1110 后跑的）
+
+- 新专项 xiyou_tianqi_state_text 59/59：全库启封状态，五处显示的数对实战数，尺子开、关各量一遍；撤掉统一函数会红；西游档逐字不变。
+- 另跑 36 个相关专项，最后都过。主要的：gear_card 127/127、gear_wire 100/100、suit_fixed 40/40、phase4 185/185、shuxing_rule 61/61、skill_category 68/68、t566 20/20、t663 15/15、xiyou_boss_status 46/46、xiyou_party_status_panel 19/19、xiyou_status_page 47/47、xiyou_battle_ui 182/182、xiyou_side_status_order 15/15。
+- 中途红过三个：xiyou_t928_gear 是期望文字（「所有闪避」改成「闪避 +50%，魔闪 +50%」），改后 357/357；xiyou_tianqi_six_dim_book_boss、xiyou_ui_skin_hud 直接单开场景红，走并行测试的正式入口是 66/66、112/112。
+- 装备卡核数 3429 件通过；数据校验的单测 338 条过。
 
 ## 发现（没修，转 T948）
 
@@ -165,3 +197,4 @@ kit.teardown()
 - 3c7911911 并入 dev.1109
 - 第一次交付另有四笔：固定种子与换算全表、装备卡专项、交付单、交付单改准
 - 第二次派单：食物类不抬、即兴碎拨去掉敌双攻、补跑 5 个专项（交付单同一笔）
+- 第三次派单（返修）：28f5c17f9 五处收成一个函数、89d1e38c0 旧专项跟着改、9a2a9803a 并入 dev.1110，最后一笔是截图工具、交付单
