@@ -105,6 +105,7 @@ func _share(lg: XBattleLogic, e: XBattler, a: XBattler, sid: int) -> float:
 
 
 func _run() -> void:
+	_check("switch.default_on", XTianqiCombat.BOSS_NEG_HRG_CAP == true, XTianqiCombat.BOSS_NEG_HRG_CAP)  # 要在任何赋值之前
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
 	XEnemy.force_roll = 100.0
@@ -156,18 +157,22 @@ func _recognize() -> void:
 
 func _single() -> void:
 	var a: XActor
-	for row in [["f28", F28, 0], ["f30", F30, 0], ["f30_transform", F30, 538], ["dungeon", DUNGEON, 0]]:
+	for row in [["f28", F28, 0], ["f30", F30, 0], ["f30_transform", F30, 538], ["dungeon", DUNGEON, 0],
+			["abyss2", 720, 0, 840], ["goert1", 345, 0, 385], ["goert2", 349, 0, 390], ["guild", 669, 0, 753], ["low", 20, 0, 19], ["standin", 761, 0, 886]]:  # 第四格＝打哪只
 		var lg := _battle(int(row[1]))
 		a = lg.actors[0]
 		if int(row[2]) > 0:
 			lg.enemy_transform(0, int(row[2]))
 		var e: XEnemy = lg.enemies[0]
+		if row.size() > 3:
+			e = lg.enemies.filter(func(x): return x.enemy_id == int(row[3]))[0]
 		var b := _budget(e)
 		_check("%s.is_boss" % row[0], XTianqiCombat.is_neg_hrg_boss(e), e.enemy_id)
 		for sid in [54, 164]:  # 长矛 29%、撕裂 43%：到顶
 			_hang(e, [sid], a)
 			var v := _tick(lg, e)
 			var off = _capped_off(func(): return _tick(lg, e))
+			print("DOT %s %s(%d) 状态 %d 改前 %.2f%% 改后 %.2f%%" % [row[0], e.display_name(), e.enemy_id, sid, off / float(e.mhp) * 100.0, v / float(e.mhp) * 100.0])
 			_check("%s.state_%d_capped" % [row[0], sid], is_equal_approx(v, b) and off > b * 3.0, [v, off, b])
 			_clear(e, [sid])
 		_hang(e, [35], a)  # 小刀 4%±20%：没到顶不放大，到顶不超
@@ -219,23 +224,34 @@ func _single() -> void:
 
 
 func _mixed() -> void:
-	# 猛击之伤：受者 15% 生命＋物攻×7−双倍物防。施加者面板拉高，只有生命那一份被夹
-	var lg := _battle(F28)
-	var e: XEnemy = lg.enemies[0]
-	var a: XActor = lg.actors[0]
-	var big := 400000.0
-	XExtDot.test_hooks = {"context": func(ctx: Dictionary, _a, _b, sid: int) -> void:
-		if sid == 43:
-			ctx.a.properties["atk"] = big}
-	_hang(e, [43], a)
-	var on := _tick(lg, e)
-	var off = _capped_off(func(): return _tick(lg, e))
-	var life := floorf(float(e.mhp) * 0.15)
-	var full := maxf(0.0, life + big * 7.0 - float(e.def) * 2.0)
-	var share := life / full
-	var want: float = off - ceilf(off * share - 1e-6) + _budget(e)
-	_check("mixed.only_life_part_capped", absf(on - want) <= 1.0 and on > _budget(e) * 2.0 and on < off, [on, want, off, share, _budget(e)])
-	_clear(e, [43])
+	# 猛击之伤：受者 15% 生命＋物攻×7−双倍物防；奇怪的治疗 643、奇怪的复活 644：受者 15% 生命＋魔攻×2／×5。
+	# 施加者面板拉高，只有生命那一份被夹。这三条都先过一次抗性，抗性高的首领（哮天犬）生命那一份本来就不到 5%，照跳；每条至少有一只真的被夹到
+	for sid in MIXED:
+		var hit := 0
+		for target in [[F28, 0], [720, 1], [20, 0], [669, 0]]:
+			var lg := _battle(int(target[0]))
+			var e: XEnemy = lg.enemies[int(target[1])]
+			var a: XActor = lg.actors[0]
+			var big := [0.0]
+			XExtDot.test_hooks = {"context": func(ctx: Dictionary, _a, _b, s: int) -> void:
+				if s == sid:
+					ctx.a.properties["atk" if sid == 43 else "mat"] = big[0]}
+			var name := "mixed.%d.%d" % [sid, e.enemy_id]
+			_hang(e, [sid], a)
+			if sid != 43:  # 面板是 0：只剩生命那一份，到顶
+				var lone: float = _capped_off(func(): return _tick(lg, e))
+				_check(name + ".life_only", lone > 0.0 and is_equal_approx(_tick(lg, e), minf(lone, _budget(e))), [_tick(lg, e), lone, _budget(e)])
+			big[0] = float(e.mhp) * 0.1
+			var on := _tick(lg, e)
+			var off = _capped_off(func(): return _tick(lg, e))
+			var life := floorf(float(e.mhp) * 0.15)
+			var full: float = maxf(0.0, life + big[0] * 7.0 - float(e.def) * 2.0) if sid == 43 else life + big[0] * (2.0 if sid == 643 else 5.0)
+			var share := life / full
+			var want: float = off - maxf(0.0, ceilf(off * share - 1e-6) - _budget(e))
+			hit += int(on < off and on > _budget(e))
+			_check(name + ".only_life_part_capped", on > 0.0 and absf(on - want) <= maxf(1.0, want * 1e-6), [on, want, off, share, _budget(e)])
+			_clear(e, [sid])
+		_check("mixed.%d.really_capped" % sid, hit > 0, hit)
 	XExtDot.test_hooks = {}
 
 

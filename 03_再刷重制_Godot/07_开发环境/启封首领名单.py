@@ -44,10 +44,17 @@ def transforms(o):
             yield from transforms(v)
 
 
+def unlisted(d=None) -> dict:
+    """打得到、名单里没有（或名字对不上）的敌人；检查.sh 的 天启篇数据校验.py 也调它"""
+    d = d or json.loads(OUT.read_text(encoding='utf-8'))
+    known = d['boss'] | d['mob']
+    return {i: n for i, n in reachable().items() if known.get(i) != n}
+
+
 def main() -> int:
     d = json.loads(OUT.read_text(encoding='utf-8'))
     known = d['boss'] | d['mob']
-    todo = {i: n for i, n in reachable().items() if known.get(i) != n}
+    todo = unlisted(d)
     for i, n in todo.items():
         print(f'没归类：{i} {n}' + (f'（名单里叫 {known[i]}）' if i in known else ''))
     print(f'启封首领名单：首领 {len(d["boss"])}、不是 {len(d["mob"])}、没归类 {len(todo)}')

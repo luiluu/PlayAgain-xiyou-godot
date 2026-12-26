@@ -1,6 +1,6 @@
 extends Node
 ## 【cc·T944】按血量扣、首领无效的招（枭雄霸气 1067、过饱和心意注射 5625、唐三寄生 7021、灰镰处决）认首领跟每回合 5% 封顶同一口径（XTianqiSkills.pct_boss）。
-## 逐招真出手：四骑士、26 层银角（530，boss_difficulty_boss 为假）、30 层变身后（538）、28 层守层者不按血量扣；小怪照扣；不按血量算的那份伤害一点不差；西游档走原判定。
+## 逐招真出手：四骑士、26 层银角（530，boss_difficulty_boss 为假）、双首领深渊的第二只、副本工会、低层副本、26 层替身、30 层变身后（538）、28 层守层者不按血量扣；小怪照扣；不按血量算的那份伤害一点不差；西游档走原判定。
 ## 每格开关开／关各开一场新战斗、同一种子，两次差的就是按血量扣的那一份。
 
 const LINEUP := [38, 120, 105, 1, 2]
@@ -10,7 +10,11 @@ const F30 := 466
 const MOB := 2
 ## [技能, 角色, 占最大生命的比例]（目标满血，唐三的当前生命＝最大生命）
 const SKILLS := {"caocao": [1067, 38, 0.01], "sigewinne": [5625, 120, 0.03], "tangsan": [7021, 105, 0.03]}
-const TARGETS := ["war", "famine", "death", "plague", "f26", "f30_transform", "f28", "mob"]
+const TARGETS := ["war", "famine", "death", "plague", "f26", "f30_transform", "f28", "abyss1", "abyss2", "goert1", "goert2", "guild", "low", "standin", "mob"]
+## 靠敌人号认的目标 → [敌群, 敌人号]：双首领深渊两只都打、副本工会、低层副本、26 层替身
+const BY_ID := {"f26": [F26, 530], "abyss1": [720, 839], "abyss2": [720, 840], "goert1": [345, 385], "goert2": [349, 390], "guild": [669, 753], "low": [20, 19], "standin": [761, 886]}
+const KNIGHTS := ["war", "famine", "death", "plague"]
+const LEAKED := ["war", "famine", "death", "plague", "f26", "abyss2", "goert1", "goert2", "guild", "low", "standin"]  # 原判定（boss_difficulty_boss）漏掉的
 
 var results: Array = []
 
@@ -45,12 +49,15 @@ func _state(tianqi: bool) -> XState:
 
 ## 开一场，返回 [战斗, 目标]
 func _open(kind: String, s: XState) -> Array:
+	# 血抬高：面板伤害打不死、不触发残血机制，两次的差只剩按血量那份。这几只本来血就到 1e14，再抬会超出浮点精度，面板伤害记不上
+	if XEnemy.measure_hp_mult > 1000.0 and kind in ["abyss1", "abyss2", "standin"]:
+		XEnemy.measure_hp_mult = 1.0
 	var troop := MOB
 	match kind:
-		"f26": troop = F26
 		"f28": troop = F28
 		"f30_transform": troop = F30
 		"mob": troop = MOB
+		_ when BY_ID.has(kind): troop = int(BY_ID[kind][0])
 		_:
 			XTianqiHorsemen.prepare(kind, s, "body")
 			troop = int(XTianqiLine.data(kind).shell_troop)
@@ -60,7 +67,9 @@ func _open(kind: String, s: XState) -> Array:
 		lg.enemy_transform(0, 538)
 	var t: XEnemy = null
 	for e in lg.enemies:
-		if t == null and e.is_alive() and not e.hidden and ((troop in [F26, F28, F30, MOB] and (troop != F26 or e.enemy_id == 530)) or bool(e.horseman.get("knight", false))):
+		if t != null or not e.is_alive() or e.hidden:
+			continue
+		if e.enemy_id == int(BY_ID[kind][1]) if BY_ID.has(kind) else (kind not in KNIGHTS or bool(e.horseman.get("knight", false))):
 			t = e
 	return [lg, t]
 
@@ -76,6 +85,7 @@ func _actor(lg: XBattleLogic, id: int) -> XActor:
 func _cast(kind: String, key: String, wide: bool, tianqi := true) -> Dictionary:
 	XTianqiSkills.PCT_BOSS_WIDE = wide
 	var s := _state(tianqi)
+	var mult := XEnemy.measure_hp_mult
 	var o := _open(kind, s)
 	var lg: XBattleLogic = o[0]
 	var t: XEnemy = o[1]
@@ -84,6 +94,7 @@ func _cast(kind: String, key: String, wide: bool, tianqi := true) -> Dictionary:
 		a = lg.actors[0]  # 西游档希格雯不能直接入队，换人放同一招
 	if t == null or a == null:
 		print("FAIL fixture ", kind, " ", key, " ", lg.enemies.map(func(e): return [e.enemy_id, e.hidden]), " ", lg.actors.map(func(x): return x.actor_id))
+		XEnemy.measure_hp_mult = mult
 		return {}
 	a.mp = maxf(a.mmp, 1e6)  # 西游档原式要 3000 魔
 	a.tp = 100.0
@@ -93,15 +104,17 @@ func _cast(kind: String, key: String, wide: bool, tianqi := true) -> Dictionary:
 	lg.act(a, XDB.skill_for(a, int(SKILLS[key][0])), t)
 	var out := {"loss": float(t.mhp) - float(t.hp), "mhp": float(t.mhp), "flag": t.boss_difficulty_boss, "id": t.enemy_id, "name": t.display_name(), "water_immune": XTianqiElements.floor_deck(s, int({"f26": 26, "f28": 28, "f30_transform": 30}.get(kind, 0))).immune.has(14)}
 	lg.end_battle(1)
+	XEnemy.measure_hp_mult = mult
 	XTianqiSkills.PCT_BOSS_WIDE = true
 	return out
 
 
 func _run() -> void:
+	_check("switch.default_on", XTianqiSkills.PCT_BOSS_WIDE == true, XTianqiSkills.PCT_BOSS_WIDE)  # 要在任何赋值之前
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
 	XEnemy.force_roll = 100.0
-	XEnemy.measure_hp_mult = 100000.0  # 血抬高：面板伤害打不死、不触发残血机制，两次的差只剩按血量那份
+	XEnemy.measure_hp_mult = 100000.0  # 见 _open
 	_skills()
 	XEnemy.measure_hp_mult = 1000.0  # 西游档守层者血本来就有 2e15
 	_xiyou()
@@ -126,7 +139,7 @@ func _skills() -> void:
 			if on.is_empty() or off.is_empty():
 				_check("%s.%s.fixture" % [key, kind], false, [on, off])
 				continue
-			var leaked: bool = not bool(on.flag) and kind != "mob"  # 原判定漏掉的：四骑士、银角
+			var leaked: bool = not bool(on.flag) and kind != "mob"  # 原判定漏掉的，见 LEAKED
 			print("PCT %s %s %s(%d) 改前 %.3f%% 改后 %.3f%%" % [key, kind, on.name, on.id, off.loss / off.mhp * 100.0, on.loss / on.mhp * 100.0])
 			var part := floorf(float(on.mhp) * pct)
 			if kind == "mob":
@@ -136,7 +149,7 @@ func _skills() -> void:
 				_check("%s.%s_diff_is_pct_part" % [key, kind], absf(off.loss - on.loss - (part if leaked else 0.0)) <= maxf(4.0, part * 1e-6), [on, off, part])
 				if key != "tangsan":
 					_check("%s.%s_panel_damage_kept" % [key, kind], on.loss > 0.0 or (key == "sigewinne" and bool(on.water_immune)), on)  # 希格雯这招是水属性，抽到免疫水的层本来就打 0
-			if kind in ["war", "famine", "death", "plague", "f26"]:
+			if kind in LEAKED:
 				_check("%s.%s_was_leaking" % [key, kind], leaked, on)
 
 
@@ -163,7 +176,7 @@ func _scythe() -> void:
 			lg.end_battle(1)
 		XTianqiSkills.PCT_BOSS_WIDE = true
 		print("SCYTHE %s 改前处决 %s 改后处决 %s" % [kind, died[1], died[0]])
-		_check("scythe.%s" % kind, died[0] == (kind == "mob") and died[1] == (kind in ["war", "famine", "death", "plague", "f26", "mob"]), died)
+		_check("scythe.%s" % kind, died[0] == (kind == "mob") and died[1] == (kind == "mob" or kind in LEAKED), died)
 
 
 func _xiyou() -> void:
