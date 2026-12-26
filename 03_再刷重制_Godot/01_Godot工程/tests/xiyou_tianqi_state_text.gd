@@ -391,6 +391,28 @@ func _merged(s: XState, a: XActor) -> void:
 		var before := float(e.hp)
 		XExtDot.tick(lg, e, [])
 		print("蛊毒 %s 扣了生命上限的 %.3f" % [pair[0], (before - float(e.hp)) / float(e.mhp)])
+	# P3-15：扣满血的首领照样只扣 5%，说明带上；P3-10：封顶那句紧跟在扣血后面
+	_wear(foe, [1705])
+	foe.hp = foe.mhp
+	XTianqiCombat.reset_dot_budget(foe)  # 前面蛊毒把这回合的 5% 用掉了
+	_check("1705 首领实战夹在 5%，写了封顶", absf(foe.regen_rates()[0] + 0.05) < 1e-6 and XTianqiCombat.state_boss_dot_capped(XDB.rec("States", 1705)) and tip.call(1705).contains("每回合损失生命 1000%" + BOSS_CAP), [foe.regen_rates(), tip.call(1705)])
+	_wear(foe, [])
+	var off_place := []
+	var old_word := []
+	for id in _names():
+		var t: String = tip.call(id)
+		if t.contains(BOSS_CAP) and _rx("(?:损失生命 [\\d.]+%|持续伤害)" + BOSS_CAP).search(t) == null:
+			off_place.append([id, t])
+		_wear(a, [id])
+		for r in XPartyStatusPanel.rows_for(a):
+			if str(r.description).contains("倍率"):
+				old_word.append([id, r.description])
+	_check("首领封顶紧跟扣血那一段", off_place.is_empty() and tip.call(2749).contains("每回合损失生命 20%" + BOSS_CAP + "，受疗 ×0.8") and tip.call(1011).ends_with("受疗 ×0.8"), [off_place.slice(0, 5), tip.call(2749), tip.call(1011)])
+	_check("我方状态页没有「倍率」旧句", old_word.is_empty(), old_word.slice(0, 5))
+	# P3-12：有特性文案的状态也写伤害、爆伤（数照结算：自己挂的伤害封 30%、爆伤封 50%）
+	for w in [[637, "伤害 +25%"], [637, "爆伤 +25%"], [740, "伤害 +25%"], [740, "爆伤 +50%"], [810, "伤害 +30%"], [810, "爆伤 +50%"], [846, "爆伤 +30%"], [846, "暴击率 −10%"], [1838, "伤害 +30%"]]:
+		_check("%d 写了 %s" % w, tip.call(w[0]).contains(w[1]), tip.call(w[0]))
+	_wear(a, [])
 	# 紫罗兰能量：备注写了奥术、物理各 +20%，结算只认第一个
 	_wear(a, [])
 	var hit := func(e: int) -> float:

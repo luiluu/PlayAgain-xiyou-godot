@@ -831,7 +831,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                         pat_x = r"(?:%s)\s*%s%s" % (xp_pats[xi], sgn, re.escape(want_s))
                     if not re.search(pat_x, body_part):
                         put("miss", "状态 %d「%s」特性22·%d" % (sid, nm, xi), "实战应为 %s%s，卡面为「%s」" % ("+" if eff_xv > 0 else "−", want_s, body_part[:80]))
-                    if xi == 7 and xv < 0 and xv > -1.0 + 1e-9 and to_enemy and boss_neg_hrg_cap > 0:
+                    if xi == 7 and xv < 0 and to_enemy and boss_neg_hrg_cap > 0:
                         want_boss = "对首领每回合至多 %d%%" % boss_neg_hrg_cap
                         if want_boss not in body_part:
                             put("miss", "状态 %d「%s」首领掉血封顶" % (sid, nm), "应注明「%s」，卡面为「%s」" % (want_boss, body_part[:80]))
@@ -889,7 +889,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
         # T944：真受首领每回合 5% 封顶的敌方持续扣血状态（负 hrg 或 life-based DoT，无论是否走 _tq_state_note），都必须注明「对首领每回合至多 5%」
         if to_enemy and boss_neg_hrg_cap > 0:
             neg_hrg_sum = sum(float(tr["value"]) for tr in st.get("traits", []) if int(tr["code"]) == 22 and int(tr["dataId"]) == 7)
-            is_neg_hrg = neg_hrg_sum < -1e-9 and neg_hrg_sum > -1.0 + 1e-9
+            is_neg_hrg = neg_hrg_sum < -1e-9
             dot_rec = st.get("dot")
             is_life_dot = False
             if isinstance(dot_rec, dict) and not dot_rec.get("healing") and dot_rec.get("kind") not in ("unresolved", "tianqi", "damagedot"):

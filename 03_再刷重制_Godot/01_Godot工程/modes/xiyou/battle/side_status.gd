@@ -174,8 +174,6 @@ static var _re_bad_type: RegEx
 static var _re_good_type: RegEx
 static var _re_bad_name: RegEx
 static var _re_permanent: RegEx
-static var _re_tq_dot: RegEx
-static var _re_tq_reg: RegEx
 static var _re_tq_harm: RegEx
 static var _re_tq_crharm: RegEx
 static var _re_tq_steal: RegEx
@@ -245,6 +243,7 @@ const _TIANQI_KIND_OVERRIDE := {
 	2019: "增益",  # 三勾玉：Sk:5879 自身开眼（六维 +10%，代价每回合掉血/蓝）
 	2020: "增益",  # 万花筒：Sk:5880/5882 自身开眼（六维 +10%，代价每回合掉血/蓝）
 	2441: "增益",  # 我祖我宗：Sk:7135 自身强化（伤害 +15%/连击 +1/8 系减伤，代价物魔承伤 +20%）
+	846: "增益",   # 美人痔：心法 4819 挂给全队（爆伤加成，代价暴击率降低），同一心法的 847 也是增益
 	2567: "增益",  # 界王拳：Sk:9943 自身变身（伤害 +15%，代价每回合损失 5% 生命）
 	2770: "增益",  # 五十界王拳：Sk:10562 自身变身（伤害 +15%，代价每回合损失 5% 生命）
 	1309: "增益",  # 始源之律者：己方形态切换（code 44 仅封普通招防重复，主体为己方免疫形态）
@@ -304,9 +303,7 @@ static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:
 		_re_good_type = RegEx.create_from_string("(?i)增益|强化|加成|buff")
 		_re_bad_name = RegEx.create_from_string("诅咒|中毒|剧毒|疾病|睡眠|失明|封印|沉默|眩晕|麻痹|破甲|灼伤|流血|虚弱|异界制约|压制|威压")
 		_re_permanent = RegEx.create_from_string("(?i)<Permanent>")
-	if _re_tq_dot == null:
-		_re_tq_dot = RegEx.create_from_string("(?i)<DoT Formula:\\s*([^>]+)>")
-		_re_tq_reg = RegEx.create_from_string("(?i)<Regen Formula:\\s*([^>]+)>")
+	if _re_tq_harm == null:
 		_re_tq_harm = RegEx.create_from_string("(?i)<passiveHarmRi:\\s*([+-]?[\\d.]+)")
 		_re_tq_crharm = RegEx.create_from_string("(?i)<passiveCrHarmRi:\\s*([+-]?[\\d.]+)")
 		_re_tq_steal = RegEx.create_from_string("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%?>")
@@ -319,18 +316,12 @@ static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:
 	var has_pos := false
 	var has_neg := false
 	var has_dot := false
-	if _re_tq_dot.search(note) != null:
-		has_neg = true
-		has_dot = true
-	if _re_tq_reg.search(note) != null:
-		has_pos = true
-	for e in st.get("dot", []):
-		if e is Dictionary:
-			if bool(e.get("healing", false)):
-				has_pos = true
-			else:
-				has_neg = true
-				has_dot = true
+	if st.get("dot") is Dictionary and not (st.dot as Dictionary).is_empty():  # 结算（XExtDot）读的就是这一份，不看备注里的公式
+		if bool(st.dot.get("healing", false)):
+			has_pos = true
+		else:
+			has_neg = true
+			has_dot = true
 	for e in st.get("effects", []):
 		if not (e is Dictionary):
 			continue

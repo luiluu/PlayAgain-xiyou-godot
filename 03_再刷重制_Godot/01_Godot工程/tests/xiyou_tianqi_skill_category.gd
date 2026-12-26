@@ -1353,8 +1353,6 @@ func _check_t898_tail2(s: XState) -> void:
 	XState._become_current(s)
 	XTianqiStateTip.clear_cache()
 	var tbl = XDB.table("States")
-	var re_dot := RegEx.create_from_string("(?i)<DoT Formula:\\s*([^>]+)>")
-	var re_reg := RegEx.create_from_string("(?i)<Regen Formula:\\s*([^>]+)>")
 	var re_harm := RegEx.create_from_string("(?i)<passiveHarmRi:\\s*([+-]?[\\d.]+)")
 	var re_crharm := RegEx.create_from_string("(?i)<passiveCrHarmRi:\\s*([+-]?[\\d.]+)")
 	var re_steal := RegEx.create_from_string("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%?>")
@@ -1379,16 +1377,11 @@ func _check_t898_tail2(s: XState) -> void:
 		var neg := false
 		if int(st.get("restriction", 0)) > 0:
 			neg = true
-		if re_dot.search(note) != null:
-			neg = true
-		if re_reg.search(note) != null:
-			pos = true
-		for e in st.get("dot", []):
-			if e is Dictionary:
-				if bool(e.get("healing", false)):
-					pos = true
-				else:
-					neg = true
+		if st.get("dot") is Dictionary and not (st.dot as Dictionary).is_empty():
+			if bool(st.dot.get("healing", false)):
+				pos = true
+			else:
+				neg = true
 		for e in st.get("effects", []):
 			if e is Dictionary:
 				var op := str(e.get("op", ""))
@@ -1476,6 +1469,10 @@ func _check_t898_tail2(s: XState) -> void:
 		var pd := XTianqiStateTip.popup_data(sid)
 		if str(pd.get("kind", "")) != "增益":
 			flipped.append(["want_buf", sid, pd.get("name", ""), pd.get("kind", "")])
+	# P3-16：钉死的状态号，不跟着上面的规则走。毒、灼、撕裂扣血的是异常；每回合回血的是增益；846 心法给全队的是增益
+	for pin in [[35, "异常"], [54, "异常"], [95, "异常"], [164, "异常"], [181, "异常"], [243, "异常"], [487, "异常"], [1819, "异常"], [1705, "异常"], [834, "异常"], [55, "增益"], [117, "增益"], [185, "增益"], [902, "增益"], [846, "增益"], [847, "增益"]]:
+		if str(XTianqiStateTip.popup_data(pin[0]).get("kind", "")) != pin[1]:
+			flipped.append(["pin", pin, XTianqiStateTip.popup_data(pin[0]).get("kind", "")])
 	if str(XTianqiStateTip.popup_data(1524).get("kind", "")) != "常驻":
 		flipped.append(["want_perm", 1524, XTianqiStateTip.popup_data(1524).get("kind", "")])
 	# 己方带代价增益弹窗正文照常保留代价

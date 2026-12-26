@@ -1349,7 +1349,9 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 static func _boss_cap_note(st: Dictionary, text: String, on_it: bool) -> String:
 	if text == "" or not on_it or text.contains("对首领每回合至多") or not XTianqiCombat.state_boss_dot_capped(st):
 		return text
-	return text + "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
+	var tail := "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
+	var m := _rx("(?:损失|扣除)生命 [\\d.]+%|持续伤害").search(text)  # 接在扣血那一段后面，不接句尾
+	return text + tail if m == null else text.insert(m.get_end(), tail)
 
 
 ## 数据实算的那一半
@@ -1489,7 +1491,7 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 		if x7 > 0.0 and XTianqiLedger.split_caps_on():
 			x7 = minf(x7, XTianqiLedger.split_cap_regen("actor_pct", 10.0))  # 角色自带每回合回血封顶 10%（cap_actor_hrg）
 		var seg_x7 := "每回合%s生命 %s%%" % ["回复" if x7 > 0.0 else "损失", _n(absf(x7) * 100.0)]
-		if x7 < 0.0 and x7 > -1.0 + 1e-9 and boss_cap and XTianqiCombat.boss_dot_cap_pct() > 0:
+		if x7 < 0.0 and boss_cap and XTianqiCombat.state_boss_dot_capped(st):
 			var already_capped := segs.any(func(sg): return str(sg).contains("对首领每回合至多"))
 			if not already_capped:
 				seg_x7 += "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()

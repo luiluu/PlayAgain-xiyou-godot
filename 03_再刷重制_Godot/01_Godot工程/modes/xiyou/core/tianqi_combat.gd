@@ -325,7 +325,7 @@ static func boss_dot_cap_pct() -> int:
 
 
 ## 该状态是否真受首领每回合 5% 持续扣血封顶（与 XEnemy.cap_neg_hrg 和 XExtDot.life_share 同源，不点名状态号）：
-## 1) 负 HP 再生（Trait 22, dataId 7 合计 < 0 且非即死 -100% 以上）；
+## 1) 负 HP 再生（Trait 22, dataId 7 合计 < 0，扣满血的也算）；
 ## 2) XExtDot 含持有者生命的持续伤害（abs_rescale state_dot 换算为 mhp 百分比，或公式读 b.hp／b.mhp／b.hp_rate）。
 ## 面板型／叠层毒／元素灼烧／骨毒（a.mhp）均返回 false。
 static func state_boss_dot_capped(st: Dictionary) -> bool:
@@ -335,7 +335,7 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 	for tr in st.get("traits", []):
 		if tr is Dictionary and int(tr.get("code", 0)) == 22 and int(tr.get("dataId", 0)) == 7:
 			hrg += float(tr.get("value", 0.0))
-	if hrg < -1e-9 and hrg > -1.0 + 1e-9:
+	if hrg < -1e-9:  # 战斗（XEnemy.cap_neg_hrg）不管多大都夹，扣满血的（1705 伪死亡）也算
 		return true
 	var d = st.get("dot")
 	if d is Dictionary and not bool(d.get("healing", false)):
