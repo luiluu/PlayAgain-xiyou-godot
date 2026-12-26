@@ -136,7 +136,7 @@ static func extract_hints(obj: Dictionary) -> Array:
 							add_id.call(int(m.get_string(1)))
 	var note := str(obj.get("note", ""))
 	if note != "":
-		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|RecPushState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
+		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|StartRomActPushState|StartRomEmePushState|HitTraitState|RecPushState|PushsubState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
 			add_id.call(int(m.get_string(1)))
 		for m2 in _rx("(?i)addState\\(\\s*(\\d+)\\s*\\)").search_all(note):
 			add_id.call(int(m2.get_string(1)))

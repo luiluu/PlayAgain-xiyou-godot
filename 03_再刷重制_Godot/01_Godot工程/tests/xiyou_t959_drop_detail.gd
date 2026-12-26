@@ -44,7 +44,7 @@ func _capture() -> Image:
 	return get_viewport().get_texture().get_image()
 
 
-func _save_png(img: Image, fname: String) -> void:
+func _save_img(img: Image, fname: String) -> void:
 	if img == null or shots_dir == "":
 		return
 	DirAccess.make_dir_recursive_absolute(shots_dir)
@@ -52,7 +52,10 @@ func _save_png(img: Image, fname: String) -> void:
 	if out.get_width() > 1600:
 		out = img.duplicate()
 		out.resize(1600, roundi(out.get_height() * 1600.0 / out.get_width()), Image.INTERPOLATE_LANCZOS)
-	out.save_png(shots_dir.path_join(fname))
+	if fname.ends_with(".jpg"):
+		out.save_jpg(shots_dir.path_join(fname), 0.90)
+	else:
+		out.save_png(shots_dir.path_join(fname))
 	print("SHOT ", fname)
 
 
@@ -70,7 +73,10 @@ func _save_side_by_side(left: Image, right: Image, fname: String) -> void:
 	out.blit_rect(right, Rect2i(Vector2i.ZERO, right.get_size()), Vector2i(left.get_width() + gap, 0))
 	if out.get_width() > 2200:
 		out.resize(2200, roundi(out.get_height() * 2200.0 / out.get_width()), Image.INTERPOLATE_LANCZOS)
-	out.save_png(shots_dir.path_join(fname))
+	if fname.ends_with(".jpg"):
+		out.save_jpg(shots_dir.path_join(fname), 0.90)
+	else:
+		out.save_png(shots_dir.path_join(fname))
 	print("SHOT ", fname)
 
 
@@ -297,11 +303,29 @@ func _run() -> void:
 	check("consistent_stat_names", bad_stat_name.is_empty(), bad_stat_name.slice(0, 8))
 	check("no_duplicate_type_in_desc", bad_dup.is_empty(), bad_dup.slice(0, 8))
 	check("gear_numbers_match_bag_card", bad_sync.is_empty(), bad_sync.slice(0, 5))
-	# 特别检查游侠将军护手 480（Kyo 附图用例）
+	# 特别检查游侠将军护手 480（Kyo 附图用例）与全库掉落列表名字不压掉率（电脑 1280 与手机 1560）
 	var ranger_drop := {"kind": 3, "id": 480, "type": "Armor", "rate": 5.551, "item": XDB.rec("Armors", 480)}
 	var rm := XSkinDropDetail.build_model(ranger_drop)
 	check("ranger_480_header", rm.type_text == "护手·轻甲" and rm.quality_text == "传说" and rm.req_level_text == "需 15 级" and rm.rate_text == "5.55%",
 		[rm.type_text, rm.quality_text, rm.req_level_text, rm.rate_text])
+	var list_overlap := []
+	for vw in [1280.0, 1560.0]:
+		var m_pad := XSkinLayout.margin_for(vw)
+		var info_w := maxf(400.0, vw - m_pad * 2.0 - 240.0 - float(XUiSkin.PANEL_GAP))
+		var inner_w := maxf(320.0, info_w - XMVWindow.PADDING * 2.0)
+		var right_w := inner_w - XMapTransferScene.ENEMY_COL - XMapTransferScene.PAD * 3.0
+		var dw := (right_w - XMapTransferScene.PAD * (XMapTransferScene.DROP_COLS - 1)) / XMapTransferScene.DROP_COLS
+		for d in drops:
+			var it: Dictionary = d.item
+			if it.is_empty() or str(it.get("name", "")).strip_edges() == "":
+				continue
+			var lay := XMapTransferScene.fit_drop_cell(it, float(d.rate), dw)
+			if float(lay.name_x) + float(lay.name_w) > float(lay.rate_x) - 6.0 or float(lay.rate_x) + float(lay.rate_w) > dw - 3.5:
+				list_overlap.append([vw, it.name, lay, dw])
+	check("drop_list_no_overlap_pc_mobile", list_overlap.is_empty(), list_overlap.slice(0, 6))
+	# 极光剑一状态 hints 包含 770 陨星与 774 无轩（PushsubState）
+	var w4002_hints := XTianqiStateTip.extract_hints(XGear.template("weapon", 4002))
+	check("aurora_hints_include_770_774", w4002_hints.has(770) and w4002_hints.has(774), w4002_hints)
 	# ----------------------------------------------------------
 	# 2. 排版不重叠/不溢出（电脑 1280×720 & 手机横屏 1560×720）+ 多端交互
 	# ----------------------------------------------------------
@@ -339,6 +363,27 @@ func _run() -> void:
 	var s3 := dp.card.scroll
 	check("kb_scroll_works", s1 > s0 and s2 > s1 and s3 < s2, [s0, s1, s2, s3])
 	check("kb_scroll_locks_drops", page.drop_index == saved_idx and page.page == saved_page, [page.drop_index, saved_idx])
+	# 2a-2. 滚到底后验证「陨星」「无轩」均进入 state_hits 且真实点击可弹出说明小弹窗，按取消先只关小弹窗不关掉落详情
+	dp.scroll_by(99999.0)
+	await frames(4)
+	var hits := dp.card.state_hits()
+	var hit_770 := {}
+	var hit_774 := {}
+	for h in hits:
+		if int(h.state_id) == 770:
+			hit_770 = h
+		elif int(h.state_id) == 774:
+			hit_774 = h
+	check("aurora_state_hits_770_774", not hit_770.is_empty() and not hit_774.is_empty(), hits.map(func(x): return [x.state_id, x.name]))
+	if not hit_770.is_empty():
+		var tap_pt: Vector2 = dp.card.position + (hit_770.rect as Rect2).get_center()
+		await _send_click(tap_pt)
+		await frames(3)
+		var pop_r := dp.card.state_popup_rect()
+		check("state_popup_opens_in_drop_detail", dp.card.open_state_id() == 770 and pop_r.size.x > 100.0 and pop_r.position.x >= 0.0 and pop_r.end.x <= vs.x and pop_r.position.y >= 0.0 and pop_r.end.y <= vs.y, [dp.card.open_state_id(), pop_r, vs])
+		_send_action("ui_cancel")
+		await frames(3)
+		check("state_popup_cancel_keeps_detail_open", dp.card.open_state_id() == 0 and page.mode == "detail" and dp.visible, [dp.card.open_state_id(), page.mode, dp.visible])
 	_send_action("ui_cancel")
 	await frames(3)
 	check("kb_close_restores_cursor", page.mode == "drops" and not dp.visible and page.drop_index == saved_idx and page.page == saved_page, [page.mode, page.drop_index, saved_idx])
@@ -434,7 +479,7 @@ func _run() -> void:
 	if windowed() and x_img_v1 != null and x_img_v2 != null:
 		var diff := _pixel_diff(x_img_v1, x_img_v2)
 		check("xiyou_pixel_identical", diff == 0, diff)
-		_save_png(x_img_v2, "xiyou_unchanged_1280x720.png")
+		_save_img(x_img_v2, "xiyou_unchanged_1280x720.jpg")
 	xpage.queue_free()
 	await frames(3)
 	XUiSkin.motion_override = -1
@@ -491,6 +536,13 @@ func _shoot_all(s: XState) -> void:
 		var pg := XMapTransferScene.new()
 		add_child(pg)
 		await frames(6)
+		# 先截掉落列表页（验证设计图:狼神爪、游侠将军护手、宠物口粮、初级副本挑战符文等不再压掉率）
+		if _select_drop_any_map(pg, 3, 480, 10):
+			var img_list5 := await _capture()
+			_save_img(img_list5, "%s_00_列表_五层防重叠.jpg" % env[0])
+		if str(env[0]) == "pc" and _select_drop_any_map(pg, 1, 25, 8):
+			var img_list4 := await _capture()
+			_save_img(img_list4, "pc_00b_列表_四层防重叠.jpg")
 		for c in cases:
 			var ok := _select_drop_any_map(pg, int(c[2]), int(c[3]), int(c[1]))
 			if not ok:
@@ -499,17 +551,26 @@ func _shoot_all(s: XState) -> void:
 			pg.open_detail()
 			await frames(4)
 			var img := await _capture()
-			_save_png(img, "%s_%s.png" % [env[0], c[0]])
+			_save_img(img, "%s_%s.jpg" % [env[0], c[0]])
 			if bool(c[4]) and pg.detail_panel != null and pg.detail_panel.has_scroll():
 				pg.detail_panel.scroll_by(99999.0)
 				await frames(4)
 				var img_bot := await _capture()
-				_save_png(img_bot, "%s_%s_滚到底.png" % [env[0], c[0]])
+				_save_img(img_bot, "%s_%s_滚到底.jpg" % [env[0], c[0]])
+				# 点开「陨星」状态说明小弹窗实拍
+				for h in pg.detail_panel.card.state_hits():
+					if int(h.state_id) == 770:
+						pg.detail_panel.card.open_state_popup(770, h.rect, false)
+						await frames(4)
+						var img_pop := await _capture()
+						_save_img(img_pop, "%s_02b_状态弹窗_陨星.jpg" % env[0])
+						pg.detail_panel.card.close_state_popup()
+						break
 			pg.close_detail()
 			await frames(2)
 		# 电脑端再截两张改前改后并排对比：游侠将军护手（Kyo 原图用例）+ 极光剑一（最长内容）
 		if str(env[0]) == "pc":
-			for cmp in [["对比_改前改后_游侠将军护手.png", 10, 3, 480], ["对比_改前改后_极光剑一.png", 148, 2, 4002]]:
+			for cmp in [["对比_改前改后_游侠将军护手.jpg", 10, 3, 480], ["对比_改前改后_极光剑一.jpg", 148, 2, 4002]]:
 				if _select_drop_any_map(pg, int(cmp[2]), int(cmp[3]), int(cmp[1])):
 					XMapTransferScene.DETAIL_V2 = false
 					pg.open_detail()

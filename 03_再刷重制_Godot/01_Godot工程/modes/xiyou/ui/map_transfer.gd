@@ -415,6 +415,29 @@ func _paint_info(c: XMVCanvas) -> void:
 		c.text(t, w - tw, c.size.y - (LH if on else LH * 2), tw, "right", XUiSkin.TEXT_2 if on else XUI.TEXT)
 
 
+## T959：启封掉落列表单格排版（给掉率留够宽，名字放不下先微缩再末尾省略，绝不压掉率、绝不切数字）
+static func fit_drop_cell(item: Dictionary, rate: float, cell_w: float) -> Dictionary:
+	var body := XUiSkin.font("body")
+	var num := XUiSkin.font("num")
+	var rate_str := "%.2f%%" % rate
+	var rate_fs := 18
+	var right_pad := 6.0
+	var gap := 8.0
+	var name_off_x := 38.0
+	var rate_w := ceilf(num.get_string_size(rate_str, HORIZONTAL_ALIGNMENT_LEFT, -1, rate_fs).x) + 2.0
+	var rate_off_x := maxf(name_off_x + 24.0 + gap, cell_w - right_pad - rate_w)
+	var max_name_w := maxf(24.0, rate_off_x - gap - name_off_x)
+	var full_name := XQuality.stars(item) + str(item.get("name", ""))
+	var fit := XSkinList.fit_text(body, full_name, max_name_w, 19, 15)
+	var show_name := str(fit[0])
+	var name_fs := int(fit[1])
+	var name_w := body.get_string_size(show_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x
+	return {
+		"name": show_name, "name_fs": name_fs, "name_w": name_w, "name_x": name_off_x,
+		"rate": rate_str, "rate_fs": rate_fs, "rate_w": rate_w, "rate_x": rate_off_x,
+	}
+
+
 func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void:
 	var on := XUiSkin.on()
 	if on:
@@ -426,6 +449,16 @@ func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void
 		c.draw_style_box(slot, r)
 	var item: Dictionary = d.item
 	c.icon(int(item.get("iconIndex", 0)), r.position.x + (4.0 if on else 0.0), r.position.y + (2.0 if on else 0.0))
+	var color := XQuality.list_color(item)
+	if on and _detail_v2_on():
+		var lay := fit_drop_cell(item, float(d.rate), r.size.x)
+		var show_name := str(lay.name)
+		var name_fs := int(lay.name_fs)
+		var rate_fs := int(lay.rate_fs)
+		var mid_y := r.position.y + r.size.y / 2.0
+		XUiSkin.ds(c, XUiSkin.font("body"), Vector2(r.position.x + float(lay.name_x), mid_y + name_fs * 0.36), show_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs, XEnemy.name_color(show_name, difficulty, color))
+		XUiSkin.ds(c, XUiSkin.font("num"), Vector2(r.position.x + float(lay.rate_x), mid_y + rate_fs * 0.36), str(lay.rate), HORIZONTAL_ALIGNMENT_LEFT, -1, rate_fs, XUiSkin.GOLD_LIGHT)
+		return
 	var name := str(item.get("name", ""))
 	if name.length() > 12:
 		name = name.substr(0, 11) + ("…" if on else "...")
@@ -433,7 +466,6 @@ func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void
 		# 星级（v0.18 在名字前）：starScope 只在画出的文字正好是 item.name 时加星，截断的名字不加
 		name = XQuality.stars(item) + name
 	# 西游 v0.18：掉落名字与列表一样，有品质按七档色，否则按 <ici>
-	var color := XQuality.list_color(item)
 	var name_x := r.position.x + (38.0 if on else 32.0)
 	var rate_w := 64.0 if on else 60.0
 	c.text(name, name_x, r.position.y, r.size.x - (name_x - r.position.x) - rate_w, "left", XEnemy.name_color(name, difficulty, color))
