@@ -321,6 +321,8 @@ static func after_final(host, s: XState, line: String, result: int, from := "36"
 				await _say(host, "点亮了「%s」。" % badge_name(line))
 		if XGojo.strongest_check(s):
 			await _say(host, XTextFix.tianqi_actor_text(XGojo.UNLOCK_TEXT))  # 「最强之名」解锁
+		for id in XTianqiUnlock.settle(s):
+			await _say(host, XTianqiUnlock.toast(id))  # 芙空、咩咩子解锁（T922）
 		await _say_core(host, grant_core(s, line, from))
 	await _say_jinran(host, XTianqiJinran.grant_summit(s, 36, from != "36"))
 

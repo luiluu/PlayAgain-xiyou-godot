@@ -1504,7 +1504,7 @@ static func elem_amp_view(item):
 		return item  # T790：仙道模式 5198 方案 1 破虚已重写，不再走 T451 原版 +7% 元素增幅视图
 	var sec := "weapons" if kind == "weapon" else "armors"
 	var sp = elem_amp_table().get(sec, {}).get(str(base_id))
-	if not (sp is Dictionary) or sp.is_empty() or borrowed_base(item):
+	if not (sp is Dictionary) or sp.is_empty() or borrowed_base(item) or (kind == "weapon" and XTianqiAbyssWeapons.touches("Weapons", base_id)):
 		return item
 	var src_note := str(item.get("note", ""))
 	var fin := armor_final_on() and kind == "armor" and sp.get("final") is Dictionary and plain_armor(item)

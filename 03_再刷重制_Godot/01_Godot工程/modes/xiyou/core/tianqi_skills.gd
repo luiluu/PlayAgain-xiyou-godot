@@ -1908,6 +1908,9 @@ static func ids(tier: String, force := false) -> Array:
 				out.append(int(id))
 	if XGojo.ENABLED and not out.has(XGojo.ACTOR) and tier_of(XGojo.ACTOR, true) == tier:
 		out.append(XGojo.ACTOR)  # 五条悟：XTier 在当前不是天启篇存档时不列他（开新局抽阵容时）
+	for id in XTianqiPlaceholders.ids():  # T922：芙空、咩咩子在名单里（_tier），正式开放了才列；本机自选放开的不算
+		if str(_tier.get(id, "")) == tier and XTianqiPlaceholders.formally_unlocked(id) and tier_of(id, true) == tier:
+			out.append(id)
 	if tier == XTier.SUPER and not XTianqiReid.pool_locked():
 		out.append(XTianqiReid.ACTOR)  # T915：开放了才进超强者名单
 	out.sort()
@@ -2438,7 +2441,8 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 		avg += float(m.hp) / maxf(1.0, float(m.mhp))
 	avg = minf(1.0, avg / mates.size() + (0.0 if plain else float(sp.hp_equalize)))
 	for m in mates:
-		m.hp = clampi(floori(avg * float(m.mhp)), 1, int(m.mhp))
+		var to := float(clampi(floori(avg * float(m.mhp)), 1, int(m.mhp)))
+		m.hp = float(m.hp) + XTianqiAbyssWeapons.heal_value(logic, u, to - float(m.hp))  # T932 默风再动那次：回上来的减半，拉下去的照旧
 	if plain:
 		XTianqiWeakB5A.equalize_end(logic)
 
@@ -2478,7 +2482,7 @@ static func state_taken_mult(b) -> float:
 
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）
 ## self_mp {pct, need_skill}：同上，回最大魔法的这个比例（T935 白昼·㐅，学了通灵·奥术回 30%）
-static func _self_heal(u, skill: Dictionary) -> void:
+static func _self_heal(u, skill: Dictionary, logic = null) -> void:
 	var g: Dictionary = spec(int(skill.get("id", 0))).get("self_mp", {})
 	if not g.is_empty() and u.is_alive() and (not g.has("need_skill") or owns(u, g.need_skill)):
 		u.mp = minf(float(u.mmp), float(u.mp) + floorf(float(u.mmp) * float(g.get("pct", 0.0))))
@@ -2489,7 +2493,7 @@ static func _self_heal(u, skill: Dictionary) -> void:
 	for k in h.get("pct_with", {}):
 		if owns(u, k):
 			pct = maxf(pct, float(h.pct_with[k]))
-	u.hp = minf(float(u.mhp), float(u.hp) + floorf(float(u.mhp) * pct))
+	u.hp = minf(float(u.mhp), float(u.hp) + XTianqiAbyssWeapons.heal_value(logic, u, floorf(float(u.mhp) * pct)))  # T932 默风再动那次减半
 
 
 ## 技能行 consume [状态…]：放完把打到的目标身上这些状态去掉（劲夫乱打引爆怒拳）；consume_keep_with {要有: 几率} 有几率不去
@@ -2821,7 +2825,7 @@ static func end_action(logic, u, skill) -> Array:
 				logic.current_order.push_front(u)  # 技能行 free_action：不占行动，放完马上再动一次（诸葛命星：战斗中切五行）
 		_hp_equalize(logic, u, f.skill)
 		u.hp = float(u.hp) - self_hp_loss(u, f.skill)
-		_self_heal(u, f.skill)
+		_self_heal(u, f.skill, logic)
 		var tp_act := float(spec(int(f.skill.get("id", 0))).get("tp_act", 0))
 		for k in spec(int(f.skill.get("id", 0))).get("tp_act_with", {}):  # {要有: 多回的 TP}
 			if owns(u, k):
