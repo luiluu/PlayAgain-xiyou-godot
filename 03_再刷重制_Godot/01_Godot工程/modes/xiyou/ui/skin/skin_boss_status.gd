@@ -18,10 +18,17 @@ const PROFILE_COLOR := Color("9be4ff")
 ## 战斗里的首领血弧（XSkinBattle.boss_panel 设）；它在画同一只首领时胶囊排在弧下、不再放名字胶囊
 var arc: XBossHpBar
 var _caps: Array = []
+## T821 复核补项：折叠胶囊行与弱抗行沉到战技／物品列表（z 6）下面，展开后的详情弹窗维持绝对 z 11；
+## 列表与折叠行相交时放行列表覆盖区内的点击给战斗列表（不隔着列表点开「详情」）。false＝退回原 z 11 行为
+static var UNDER_BATTLE_LIST := true
+var _saved_tooltip := ""
 
 
 func _ready() -> void:
 	super._ready()
+	if UNDER_BATTLE_LIST:
+		z_index = 5
+		detail.z_index = 6
 	bar.clip_contents = false
 
 
@@ -90,6 +97,45 @@ func caps_width() -> float:
 func refresh(force := false) -> void:
 	_caps = capsules()
 	super.refresh(force)
+	if bar != null:
+		_saved_tooltip = bar.tooltip_text
+		if _list_overlaps_bar():
+			bar.tooltip_text = ""
+
+
+func _active_list_rect() -> Rect2:
+	if not UNDER_BATTLE_LIST:
+		return Rect2()
+	var p := get_parent()
+	var sc := p.get_parent() if p != null else null
+	if sc == null or not ("list_win" in sc):
+		return Rect2()
+	var lw = sc.get("list_win")
+	if lw == null or not is_instance_valid(lw) or not (lw is Control):
+		return Rect2()
+	var ctrl := lw as Control
+	if not ctrl.visible or not ctrl.is_visible_in_tree():
+		return Rect2()
+	if lw is XBattleList and not (lw as XBattleList).active:
+		return Rect2()
+	return Rect2(ctrl.position, ctrl.size)
+
+
+func _list_overlaps_bar() -> bool:
+	if bar == null:
+		return false
+	var lr := _active_list_rect()
+	return lr.has_area() and lr.intersects(Rect2(position + bar.position, bar.size))
+
+
+func _on_bar_input(event: InputEvent) -> void:
+	if _left_press(event):
+		var lr := _active_list_rect()
+		if lr.has_area():
+			var ev_ui := position + bar.position + (event as InputEventMouseButton).position
+			if lr.has_point(ev_ui):
+				return
+	super._on_bar_input(event)
 
 
 func _bar_height() -> float:
@@ -114,6 +160,16 @@ func _layout() -> void:
 	var dy := maxf(12.0, minf(y + bh + 8.0, BOX.y - DETAIL_H - 12.0))
 	detail.position = Vector2(dx, dy)
 	detail.visible = open and not (help.has_area() and Rect2(dx, dy, DETAIL_W, DETAIL_H).intersects(help))
+	var lr := _active_list_rect()
+	var bar_ui := Rect2(position + bar.position, bar.size)
+	if lr.has_area() and lr.intersects(bar_ui):
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE if lr.encloses(bar_ui) else Control.MOUSE_FILTER_PASS
+		if bar.tooltip_text != "":
+			bar.tooltip_text = ""
+	else:
+		bar.mouse_filter = Control.MOUSE_FILTER_STOP
+		if bar.tooltip_text != _saved_tooltip:
+			bar.tooltip_text = _saved_tooltip
 
 
 func _profile_line(prof: Dictionary) -> String:

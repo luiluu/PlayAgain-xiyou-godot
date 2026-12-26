@@ -11,6 +11,7 @@ const BOSSES := [
 	{"tag": "boss218", "troop": 203, "warn_turn": 9},
 	{"tag": "boss960", "troop": 830, "warn_turn": 19},
 	{"tag": "boss935", "troop": 825, "warn_turn": 29},
+	{"tag": "boss6", "troop": 4, "warn_turn": 0},
 ]
 var out_dir := ""
 var only_tag := ""
@@ -101,21 +102,24 @@ func _run() -> void:
 	XSkinNoticeLane.auto_tick = false
 
 	for cfg in SIZES:
-		if skill_list_mode and bool(cfg.mobile):
-			continue
 		await _setup_window(int(cfg.w), int(cfg.h), bool(cfg.mobile))
 		var stag := str(cfg.tag)
 		for b in BOSSES:
 			if only_tag != "" and str(b.tag) != only_tag:
 				continue
-			if skill_list_mode and str(b.tag) == "boss935":
+			if skill_list_mode:
+				if str(b.tag) == "boss935":
+					continue
+				if bool(cfg.mobile) and str(b.tag) != "boss218":
+					continue
+			elif str(b.tag) == "boss6":
 				continue
 			XSkinNoticeLane.reset()
 			var sc := await _make_tianqi_battle(int(b.troop))
 			# 等首领血弧淡入完成且指令环就绪
 			await _frames(20)
 			if skill_list_mode:
-				# P2-1 实机复核：让最上面那位角色（actors[0]）打开 8 行技能列表（指令环已收起），验证红条不压招名且倒计时胶囊清晰可见
+				# 让最上面那位角色（actors[0]）打开 8 行技能列表（指令环已收起）
 				if sc.cmd_win != null and is_instance_valid(sc.cmd_win):
 					sc.cmd_win.visible = false
 					sc.cmd_win.active = false
@@ -125,13 +129,20 @@ func _run() -> void:
 				var slist := XSkinBattleSkillList.create_list(sc.ui, entries, "技能", "MP 50,000　TP 0")
 				sc.list_win = slist
 				sc._place_near_actor(slist, sc.logic.actors[0], Vector2(16, 16))
-				await _frames(4)
-			sc.logic.turn = int(b.warn_turn) - 1
-			sc.logic.start_turn()
-			var logs := sc.logic.take_turn_start_logs()
-			for l in logs:
-				if str(l.get("type", "")) == "enrage_warning":
-					sc._show_enrage_warning(l)
+				await _frames(18)  # 等展开动画完全就位
+			if str(b.tag) == "boss6" and not sc.logic.enemies.is_empty():
+				var be: XEnemy = sc.logic.enemies[0]
+				be.add_state(4)
+				be.state_turns[4] = 4
+				be.add_state(5)
+				be.state_turns[5] = 3
+			if int(b.warn_turn) > 0:
+				sc.logic.turn = int(b.warn_turn) - 1
+				sc.logic.start_turn()
+				var logs := sc.logic.take_turn_start_logs()
+				for l in logs:
+					if str(l.get("type", "")) == "enrage_warning":
+						sc._show_enrage_warning(l)
 			var lane := XSkinNoticeLane.existing()
 			if lane != null:
 				lane.step(0.35)  # 淡入完成、满不透明度定格

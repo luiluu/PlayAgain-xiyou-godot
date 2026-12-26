@@ -364,12 +364,20 @@ func _test_ui_scene() -> void:
 	_check("ui.boss_status_capsule_shown", has_enrage_cap, bp.capsules() if bp != null else [])
 
 	# P2-1：最上面那位角色在 1280×720 打开 8 行技能列表时，红条绝不压招名；挪不开就暂隐＋冻结倒计时，关列表后接着显示剩余时间，胶囊一直在
+	if sc.cmd_win != null and is_instance_valid(sc.cmd_win):
+		sc.cmd_win.visible = false
+		sc.cmd_win.active = false
 	var list_entries := []
 	for si in range(8):
 		list_entries.append({"text": "测试战技 %d" % (si + 1), "icon": 76, "enabled": true, "reason": "", "skin_costs": [{"text": "MP 10", "color": XUiSkin.MP, "icon": 0}], "target": "敌方单体", "left": "", "desc": "测试说明"})
 	var slist := XSkinBattleSkillList.create_list(sc.ui, list_entries, "技能", "MP 50,000　TP 0")
 	sc.list_win = slist
 	sc._place_near_actor(slist, sc.logic.actors[0], Vector2(16, 16))
+	for _f in range(18):
+		await get_tree().process_frame
+	if bp != null:
+		bp.refresh(true)
+		bp._layout()
 	lane._place()
 	var list_rect := Rect2(slist.position, slist.size)
 	var chip_with_list := Rect2(lane.chip.position, lane.chip.size)
@@ -378,14 +386,85 @@ func _test_ui_scene() -> void:
 	lane.step(2.0)  # 若暂隐，倒计时必须冻结不流逝
 	var paused_ok := (not lane._menu_paused) or absf(lane.t - t_before_pause) < 1e-6
 	var capsule_still_on := bp != null and bp.capsules().any(func(c): return str(c.get("kind", "")) == "enrage")
-	# 关闭技能列表后红条立现并恢复倒计时
+
+	# 补项验收：首领信息区（含胶囊与弱抗行）整块在列表下面、列表垫实底、点第 2／3 行（与胶囊／详情／弱抗重叠处）选中招式而不点开「详情」
+	var z_ok := bp != null and bp.z_index < slist.z_index and (bp.z_index + bp.detail.z_index) == 11 and XSkinBattleSkillList.OPAQUE_BACK
+	_check("ui.boss_panel_under_skill_list", z_ok, [bp.z_index if bp else -1, bp.detail.z_index if bp else -1, slist.z_index, XSkinBattleSkillList.OPAQUE_BACK])
+	var bar_global := bp.bar.get_global_rect() if bp != null else Rect2()
+	var row1_r := slist.row_rect(1)  # 第 2 行（索引 1）
+	var row2_r := slist.row_rect(2)  # 第 3 行（索引 2）
+	var hit1_r := row1_r.intersection(bar_global)
+	var hit2_r := row2_r.intersection(bar_global)
+	# 优先点在第 2 行与 bar 重叠区域的最右侧（「详情 ▾」胶囊区域），确保不会隔着列表点开详情
+	var pt1 := Vector2(hit1_r.end.x - 16.0, hit1_r.get_center().y) if hit1_r.has_area() else row1_r.get_center()
+	var pt2 := hit2_r.get_center() if hit2_r.has_area() else row2_r.get_center()
+	await _real_click(pt1)
+	var pick_row2_ok := slist.index == 1 and (bp == null or (not bp.open and not bp.detail.visible))
+	await _real_click(pt2)
+	var pick_row3_ok := slist.index == 2 and (bp == null or (not bp.open and not bp.detail.visible))
+	# 部分相交分支（MOUSE_FILTER_PASS）：把列表右移使其仅盖住 bar 右半（含「详情」），点重叠的第 2 行选招不点开详情；点左外露出的胶囊照常可点
+	slist.position.x = bar_global.position.x + bar_global.size.x * 0.45
+	if bp != null:
+		bp._layout()
+	var partial_pass := bp != null and bp.bar.mouse_filter == Control.MOUSE_FILTER_PASS
+	var p_hit := slist.row_rect(1).intersection(bar_global)
+	await _real_click(p_hit.get_center())
+	var partial_pick_ok := slist.index == 1 and (bp == null or not bp.open)
+	await _real_click(Vector2(bar_global.position.x + 12.0, bar_global.get_center().y))
+	var partial_outside_ok := bp != null and bp.open
+	if bp != null and bp.open:
+		bp.click_bar()
+	_check("ui.click_row2_row3_picks_skill_not_detail",
+		hit1_r.has_area() and pick_row2_ok and pick_row3_ok and partial_pass and partial_pick_ok and partial_outside_ok,
+		[hit1_r, hit2_r, slist.index, bp.open if bp else false, partial_pass, partial_pick_ok, partial_outside_ok])
+
+	# 列表挪到不与首领信息区相交的位置：首领信息区照常可点
+	slist.position.y = 320.0
+	if bp != null:
+		bp._layout()
+	var non_overlap_stop := bp != null and bp.bar.mouse_filter == Control.MOUSE_FILTER_STOP
+	await _real_click(bp.bar.get_global_rect().get_center())
+	var non_overlap_open := bp != null and bp.open
+	if bp != null and bp.open:
+		bp.click_bar()
+	_check("ui.non_overlap_list_keeps_boss_panel", non_overlap_stop and non_overlap_open, [non_overlap_stop, non_overlap_open])
+
+	# 物品列表同样压过首领信息区、不穿透点到详情
 	sc.list_win = null
 	slist.queue_free()
 	await get_tree().process_frame
+	var item_entries := []
+	for ii in range(8):
+		item_entries.append({"text": "测试物品 %d" % (ii + 1), "icon": 176, "enabled": true, "reason": "", "skin_costs": [{"text": "×5", "color": XUiSkin.TEXT_2, "icon": 0}], "target": "我方单体", "left": "剩 5", "desc": "物品说明"})
+	var ilist := XSkinBattle.list(sc.ui, item_entries, 330.0, true, sc.logic.actors[0], "物品")
+	sc.list_win = ilist
+	sc._place_near_actor(ilist, sc.logic.actors[0], Vector2(16, 16))
+	for _f in range(18):
+		await get_tree().process_frame
+	if bp != null:
+		bp._layout()
+	var item_hit1 := (ilist as XSkinBattleSkillList).row_rect(1).intersection(bp.bar.get_global_rect())
+	var ipt1 := Vector2(item_hit1.end.x - 16.0, item_hit1.get_center().y) if item_hit1.has_area() else (ilist as XSkinBattleSkillList).row_rect(1).get_center()
+	await _real_click(ipt1)
+	var item_ok := ilist.index == 1 and (bp == null or not bp.open)
+	_check("ui.item_list_also_blocks_detail", item_hit1.has_area() and item_ok, [item_hit1, ilist.index, bp.open if bp else false])
+
+	# 关闭列表后红条立现并恢复倒计时，首领状态栏立刻恢复可点且倒计时胶囊仍在
+	sc.list_win = null
+	ilist.queue_free()
+	await get_tree().process_frame
+	if bp != null:
+		bp._layout()
 	lane.step(0.1)
 	var resumed_ok := lane.chip.visible and not lane._menu_paused and str(XSkinNoticeLane.showing().get("kind", "")) == "enrage_warning" and lane.t > t_before_pause
+	var bp_restored_stop := bp != null and bp.bar.mouse_filter == Control.MOUSE_FILTER_STOP and bp.capsules().any(func(c): return str(c.get("kind", "")) == "enrage")
+	await _real_click(bp.bar.get_global_rect().get_center())
+	var bp_restored_click := bp != null and bp.open
+	if bp != null and bp.open:
+		bp.click_bar()
 	_check("ui.p21_skill_list_no_cover_pause_resume", no_cover_list and paused_ok and capsule_still_on and resumed_ok,
 		[no_cover_list, paused_ok, capsule_still_on, resumed_ok, list_rect, chip_with_list, lane.t, t_before_pause])
+	_check("ui.close_list_restores_boss_panel_click", bp_restored_stop and bp_restored_click, [bp_restored_stop, bp_restored_click])
 
 	# 离战自动清理 enrage_warning，读档重进零残留
 	sc.queue_free()
@@ -396,6 +475,17 @@ func _test_ui_scene() -> void:
 	XSkinNoticeLane.auto_tick = true
 	XSkinNoticeLane.reset()
 	XUiSkin.FORCE = false
+
+
+func _real_click(global_pos: Vector2) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = global_pos
+		ev.global_position = global_pos
+		get_viewport().push_input(ev, true)
+		await get_tree().process_frame
 
 
 # ---------------- 5. 西游档零差异 ＆ 回退开关关闭零变化 ----------------
@@ -409,6 +499,19 @@ func _test_xiyou_and_switch() -> void:
 			w_on += _enrage_logs(lg_on.take_turn_start_logs()).size()
 		var st_on := XTianqiBossEnrage.status_for(lg_on, lg_on.enemies[0])
 		_check("xiyou.T%d_zero_warning_and_badge" % tid, w_on == 0 and st_on.is_empty(), [w_on, st_on])
+
+	# 西游档首领状态面板与列表零变动（不走 XSkinBossStatus / XSkinBattleSkillList）
+	var xy_st := _make_state(false)
+	XUiSkin.FORCE = false
+	var xy_bp := XSkinBattle.boss_panel(XSkinBattle.boss_hp())
+	add_child(xy_bp)
+	var xy_holder := Control.new()
+	add_child(xy_holder)
+	var xy_lw := XSkinBattle.list(xy_holder, [{"text": "攻击", "icon": 0, "enabled": true}], 450.0, false, xy_st.actor(xy_st.party[0]), "技能")
+	var xy_ui_ok := not XSkinBattle.on() and not (xy_bp is XSkinBossStatus) and xy_bp.z_index == 11 and xy_bp.bar.mouse_filter == Control.MOUSE_FILTER_STOP and not (xy_lw is XSkinBattleSkillList)
+	_check("xiyou.boss_panel_and_list_untouched", xy_ui_ok, [XSkinBattle.on(), xy_bp is XSkinBossStatus, xy_bp.z_index, xy_bp.bar.mouse_filter, xy_lw is XSkinBattleSkillList])
+	xy_bp.queue_free()
+	xy_holder.queue_free()
 
 	# 启封关回退开关 ENABLED = false：零警告零标记
 	XTianqiBossEnrage.ENABLED = false
