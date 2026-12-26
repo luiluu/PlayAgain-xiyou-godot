@@ -2,8 +2,8 @@ extends "res://tests/virtual_player/t876_boss_bench.gd"
 ## T939：装备技能增伤按凡技／玄技／天技算，改前改后同种子单人各打 10 回合守层者。
 ## 台子照 T876（九死档 B 模板、75 级、四人配装），只留一个人上场；每次行动后敌我都补满，量纯输出，不受谁先倒下影响。
 ## 每招伤害分开记，附开战时身上的 A／B／C 增伤，用来算「只加凡技／只加天技的装备他能用上多少」。
-## 用法：… res://tests/virtual_player/t939_solo_bench.tscn -- --actors=21,46 --seeds=1,2,3 --floor=28 [--part=k/n] [--allon] --out=<json>
-## --allon：T900 要打开的六个开关全开（main 默认关着的）。--wear=A:40 之类：另加一份只加某档的增伤，验证「能用上多少」
+## 用法：… res://tests/virtual_player/t939_solo_bench.tscn -- --actors=21,46 --seeds=1,2,3 --floor=28 [--part=k-n] [--mode=main|allon] --out=<json>
+## --mode=allon（或 --allon）：T900 要打开的六个开关全开（main 默认关着的）。--wear=A:40 之类：另加一份只加某档的增伤，验证「能用上多少」
 
 var wear := {}
 
@@ -11,8 +11,14 @@ var wear := {}
 class SoloLogic extends BenchLogic:
 	var by_skill := {}
 	var _now := 0
+	var _weak := false
 
 	func execute(u: XBattler, skill: Dictionary, target: XBattler = null, forcing := false, streaming := false) -> Array:
+		if not _weak:  # 守层者照常出手（反击、受击触发都在），攻击压到 1，单人站得满 10 回合
+			_weak = true
+			for e in enemies:
+				e.add_param(2, 1.0 - float(e.param(2)))
+				e.add_param(4, 1.0 - float(e.param(4)))
 		var was := _now
 		if u is XActor and not XBattleLogic.is_item(skill):
 			_now = int(skill.get("id", 0))
@@ -56,8 +62,11 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--allon":
 			all_on()
+		elif a.begins_with("--mode="):
+			if a == "--mode=allon":
+				all_on()
 		elif a.begins_with("--part="):
-			part = Array(a.substr(7).split("/")).map(func(x): return int(x))
+			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
 		elif a.begins_with("--wear="):
 			for x in a.substr(7).split(","):
 				wear[x.get_slice(":", 0)] = x.get_slice(":", 1).to_float() / 100.0

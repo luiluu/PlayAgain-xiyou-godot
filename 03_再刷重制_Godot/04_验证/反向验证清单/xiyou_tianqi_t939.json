@@ -1,0 +1,97 @@
+{
+ "tests": [
+  "xiyou_tianqi_t939"
+ ],
+ "items": [
+  {
+   "name": "伤害主流程退回看标签",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/damage.gd",
+   "find": "XTianqiTierDvup.types_of(a, item, ctx_save)",
+   "replace": "[\"A\", \"B\", \"C\"].filter(func(x): return str(item.get(\"meta\", {}).get(\"SkillTypes\", \"\")).contains(x))"
+  },
+  {
+   "name": "总账封顶退回看标签",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_ledger.gd",
+   "find": "XTianqiTierDvup.types_of(a, item)",
+   "replace": "[\"A\", \"B\", \"C\"].filter(func(x): return str(item.get(\"meta\", {}).get(\"SkillTypes\", \"\")).contains(x))"
+  },
+  {
+   "name": "普攻也按凡技吃",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "str(LETTER.get(tier_of(a, int(item.get(\"id\", 0))), \"\"))",
+   "replace": "str(LETTER.get(tier_of(a, int(item.get(\"id\", 0))), \"A\"))"
+  },
+  {
+   "name": "再放号不查放它的招",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "\tif from.is_empty():",
+   "replace": "\tif true:"
+  },
+  {
+   "name": "不认刚出手的那招",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "\t\tif int(p) == last:",
+   "replace": "\t\tif false:"
+  },
+  {
+   "name": "出手不记招",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiTierDvup.note_act(self, u, skill)",
+   "replace": "\tpass"
+  },
+  {
+   "name": "说明卡不换叫法",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/help_card.gd",
+   "find": "\trows = XTianqiTierDvup.rows(rows, str(obj.get(\"note\", \"\")))",
+   "replace": "\tpass"
+  },
+  {
+   "name": "卡面不以标签为准",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "\tif tags.is_empty():",
+   "replace": "\tif true:"
+  },
+  {
+   "name": "搜装备不换叫法",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/gear_query.gd",
+   "find": "text(XTianqiTierDvup.line(m.get_string(1), note))",
+   "replace": "text(m.get_string(1))"
+  },
+  {
+   "name": "西游档也换",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "\treturn ENABLED and XTianqiSkillCategory.on(s)",
+   "replace": "\treturn ENABLED"
+  },
+  {
+   "name": "道具按同号技能的档次",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "if not a is XActor or XBattleLogic.is_item(item) or not on(s):",
+   "replace": "if not a is XActor or not on(s):"
+  },
+  {
+   "name": "符文书",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/inlay_book.gd",
+   "find": "XTianqiTierDvup.line(m.get_string(2), note)",
+   "replace": "m.get_string(2)"
+  },
+  {
+   "name": "宝珠店",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/orb_shop.gd",
+   "find": "XTianqiTierDvup.line(m.get_string(1))",
+   "replace": "m.get_string(1)"
+  },
+  {
+   "name": "传送",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/map_transfer.gd",
+   "find": "XTianqiTierDvup.line(m.get_string(1), str(item.get(\"note\", \"\")))",
+   "replace": "m.get_string(1)"
+  },
+  {
+   "name": "吸取",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/affix_absorb.gd",
+   "find": "XTianqiTierDvup.line(m.get_string(1), str(t.get(\"note\", \"\")))",
+   "replace": "m.get_string(1)"
+  }
+ ]
+}
