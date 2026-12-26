@@ -774,7 +774,7 @@ func _skill_ids_now() -> Array[int]:
 		ids.erase(AFFIX_ABSORB_SKILL)  # installBalanceShopV041Runtime skills 包装：背包和全体角色身上都没有本人开放专武时不列
 	if not ids.has(AFFIX_ABSORB_SKILL) and XAffixAbsorb.wears_stocking(self):
 		ids.append(AFFIX_ABSORB_SKILL)  # 圣诞 H（T803）：穿着红袜子（西游档）就列「专武·特效吸取」当袜中藏珍入口，没学 10455 也行
-	return ids
+	return XTianqiSkills.halo_top(ids)  # T952 补 1：同类光环只留最高一档（西游档原样）
 
 
 # ---- 技能表跨调用缓存（O-677，T546；接 O-348 只读窗口）----

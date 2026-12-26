@@ -39,11 +39,17 @@ func _run() -> void:
 		_table(s, a)
 	elif Array(OS.get_cmdline_user_args()).any(func(x): return str(x).begins_with("--wound")):
 		_wound_rate(s)
+	elif "--halo" in OS.get_cmdline_user_args():
+		_halo()
+		_misc()
 	else:
 		_elem()
 		_spbst(a)
 		_shuxing(a)
 		_wound(s, a)
+		_lock(s, a)
+		_halo()
+		_misc()
 		_dot(s, a)
 		_text()
 		_gear()
@@ -207,9 +213,159 @@ func _wound(s: XState, a: XActor) -> void:
 		if on:
 			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and a.hp < a.mhp, [a.hrg, a.hp, a.mhp])
 	_switch(true)
-	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
+	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0，期间不重复附加，解除后 2 回合内免疫", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
 	print("重伤 净化=", TIP.cleanse_text(XDB.rec("States", 53)), " 回合=", TIP.turns_text(XDB.rec("States", 53)))
 	_wear(a, [])
+
+
+## 补 1：身上有时再中不刷新，掉了以后 2 回合内挂不上；敌我一样。关掉照旧
+func _lock(s: XState, a: XActor) -> void:
+	for on in [true, false]:
+		_switch(on)
+		var lg := _logic(s)
+		for b in [a, lg.enemies[0]]:
+			var who := "%s %s" % ["敌方" if b is XEnemy else "我方", on]
+			XTianqiSkills.clear_marks([b])
+			XStateEffects.battle_turn = 5
+			_wear(b, [])
+			b.add_state(53)
+			var full: int = b.state_turns[53]
+			b.state_turns[53] = full + 7
+			b.add_state(53)
+			_check("%s：再中%s" % [who, "不刷新" if on else "刷新"], (b.state_turns[53] == full + 7) == on, [full, b.state_turns[53]])
+			b.remove_state(53)
+			var got := []
+			for t in [5, 6, 7, 8]:
+				XStateEffects.battle_turn = t
+				b.add_state(53)
+				got.append(b.state_ids.has(53))
+				if b.state_ids.has(53) and t < 8:
+					b.state_ids.erase(53)
+					b.state_turns.erase(53)
+			_check("%s：解除后挡两回合" % who, got == ([false, false, false, true] if on else [true, true, true, true]), got)
+			# 倒下也算解除；别的状态不受影响
+			b.add_new_state(1)
+			b.remove_state(1)
+			b.hp = b.mhp
+			b.add_state(53)
+			_check("%s：倒下清掉也算" % who, b.state_ids.has(53) != on, b.state_ids)
+			b.add_state(115)
+			_check("%s：别的状态照挂" % who, b.state_ids.has(115), b.state_ids)
+			_wear(b, [])
+			XTianqiSkills.clear_marks([b])
+	_switch(true)
+	XStateEffects.battle_turn = 0
+
+
+## 补 1：麒麟啸风甲的光环。133、7989 给 10616，134 给 4892；几件同时在只算最高
+func _halo() -> void:
+	var s := Kit.new_game("jianxian", "war", 952)
+	XTianqi._joining = true
+	s.add_actor(142)
+	XTianqi._joining = false
+	var q: XActor = s.actor(142)
+	var team: Array = [q] + s.party.filter(func(i): return int(i) != 142).slice(0, 4).map(func(i): return s.actor(int(i)))
+	s.battle_slots.assign(team.map(func(x): return x.actor_id))
+	for x in team:
+		x.change_level(81)
+	var lg0 := _logic(s)
+	var foe: XEnemy = lg0.enemies[0]
+	var wear := func(x: XActor, id: int) -> void:
+		x.equips[3] = XGear.template("armor", id) if id > 0 else {}
+		if id > 0:
+			s.register_gear(x.equips[3])
+	var sync := func() -> void:
+		XSkillShare.refresh(s, XPartySkills.records(s))
+		for x in team:
+			x.param_mark_dirty()
+			x.refresh_passive()
+	var has := func(x: XActor) -> Array: return XTianqiSkills.HALO_RANK.filter(func(i): return x.skills().any(func(k): return int(k.id) == i))
+	var read := func() -> Array: return team.map(func(x): return [_hit(x, foe, lg0), x.mhp])
+	for id in [133, 7989, 134]:
+		var want: int = 4892 if id == 134 else 10616
+		wear.call(q, id)
+		_switch(false)
+		sync.call()
+		_check("反证：关掉时 %d 不给光环" % id, team.all(func(x): return has.call(x).is_empty()), team.map(has))
+		var was: Array = read.call()
+		_switch(true)
+		sync.call()
+		_check("%d 全队拿到 %d" % [id, want], team.all(func(x): return has.call(x) == [want]), team.map(has))
+		var now: Array = read.call()
+		var up := []
+		for i in team.size():
+			up.append([team[i].actor_id, snappedf(100.0 * (now[i][0] / was[i][0] - 1.0), 0.1), snappedf(100.0 * (now[i][1] / was[i][1] - 1.0), 0.1)])
+		var add := func(rows: Array, k: int) -> float: return rows.reduce(func(m, x): return m + x[k], 0.0)
+		print("光环|", id, "|[角色, 伤害 +%, 最大生命 +%] ", up, "|五人合计 伤害 +", snappedf(100.0 * (add.call(now, 0) / add.call(was, 0) - 1.0), 0.1), "% 生命 +", snappedf(100.0 * (add.call(now, 1) / add.call(was, 1) - 1.0), 0.1), "%")
+		_check("%d 伤害和生命都涨" % id, up.all(func(u): return u[1] > 0.0 and u[2] > 0.0), up)
+		_check("%d 只有这两项：不开场挂 2291、不学空技能" % id, not _logic(s).actors.any(func(x): return x.state_ids.has(2291) or x.state_ids.has(2782) or x.skill_ids.has(7429)))
+		var view: Dictionary = XTianqiGear.stat_list([XGear.template("armor", id)])[0] as Dictionary
+		var card := str(XTianqiGearCard.skill_rows(view, str(view.note), q).rows.map(func(r): return r.text))
+		_check("%d 装备卡写名字和两项数" % id, card.contains("御天光环" if id == 134 else "麒麟光环") and card.contains("+5%") and card.contains("+8%" if id == 134 else "+3%"), card)
+	# 队里 133 和 134 同时在，麒麟星自己还学了三档：只留 4892
+	wear.call(team[1], 133)
+	for i in [10616, 10617, 10618, 10619]:
+		q.learn_skill(i)
+	sync.call()
+	_check("几件同时在只算最高", team.all(func(x): return has.call(x) == [4892]), team.map(has))
+	wear.call(q, 0)
+	sync.call()
+	_check("脱了 134：自己退回学过的最高档，队友只剩 133 给的", team.map(has) == [[10619], [10616], [10616], [10616], [10616]], team.map(has))
+	_switch(false)
+	sync.call()
+	_check("自己学的四档没被刷新忘掉", [10616, 10617, 10618, 10619].all(func(i): return q.skill_ids.has(i)), q.skill_ids)
+	_check("反证：关掉时叠着算", has.call(q).size() == 4, team.map(has))
+	_switch(true)
+
+
+func _hit(u: XBattler, t: XBattler, lg: XBattleLogic) -> float:
+	var item: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	item.merge({"note": "", "meta": {}, "effects": [], "hitType": 1}, true)
+	item.damage.merge({"type": 1, "elementId": 1, "critical": false, "variance": 0}, true)
+	return float(XDamage.calculate(item, u, t, {"preview": true, "variance": false, "critical": false, "rawValue": 100000.0, "vars": lg.vars(), "battleRound": 1, "tianqi_logic": lg}).value)
+
+
+## 补 1 第 3 条：圣光福音（230）真有人挂；织神天梭「下一招伤害 +20%」真加
+func _misc() -> void:
+	var s := Kit.new_game("jianxian", "war", 952)
+	XTianqi._joining = true
+	s.add_actor(63)
+	s.add_actor(174)
+	XTianqi._joining = false
+	s.battle_slots.assign([63, 174, int(s.party[0]), int(s.party[1]), int(s.party[2])])
+	var p: XActor = s.actor(63)
+	var y: XActor = s.actor(174)
+	for x in [p, y]:
+		x.change_level(99)
+	for i in [2317, 2318, 2319]:
+		p.learn_skill(i)
+	var lg := _logic(s)
+	for i in [2317, 2318]:
+		for x in lg.actors:
+			x.remove_state(230)
+		p.cooldowns.clear()
+		p.mp = p.mmp
+		p.tp = 100
+		lg.act(p, XDB.rec("Skills", i), p)
+		lg.troop_events()
+		_check("%d 放完全队有圣光福音" % i, lg.actors.all(func(x): return x.state_ids.has(230)), lg.actors.map(func(x): return x.state_ids))
+	y.equips[4] = XGear.template("armor", 7935)
+	s.register_gear(y.equips[4])
+	_check("戴着织神天梭", XYunshang.relic(y))
+	var atk := XDB.rec("Skills", 1)
+	var got := []
+	for glow in [false, true, false]:   # 第三次不再给：上一招已经用掉
+		if glow:
+			XYunshang.afterglow[y] = true
+		XYunshang.prepare(lg, y, atk)
+		got.append(XYunshang.tq_ops(atk, y, lg.enemies[0]).reduce(func(m, o): return m * float(o.value), 1.0))
+	XYunshang.frame = {}
+	_check("织神天梭：下一招 ×1.2，只一招", got == [1.0, 1.2, 1.0], got)
+	y.equips[3] = XGear.template("armor", XYunshang.ROBE_FIRST)
+	s.register_gear(y.equips[3])
+	var lg2 := _logic(s)
+	XYunshang.afterglow.clear()
+	_check("唤醒天衣就给下一招加成", XYunshang.wake(lg2, y) and bool(XYunshang.afterglow.get(y, false)), [XYunshang.key(y), XYunshang.data(y)])
 
 
 func _dot(s: XState, a: XActor) -> void:
@@ -429,18 +585,23 @@ func _wound_rate(s: XState) -> void:
 					var u = lg.next_subject()
 					if u == null:
 						break
-					var had: Array = who.filter(func(x): return x.state_ids.has(53))
+					var had := {}
+					for x in who:
+						if x.state_ids.has(53):
+							had[x] = x.state_turns.get(53, 1)
 					if u is XActor:
 						lg.act(u, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), u)
 					else:
 						var d: Array = lg.decide(u)
 						lg.act(u, d[0], d[1])
 					for b in who:
-						if b.state_ids.has(1):  # 打死的当场救起来，原来有的重伤补回去；要死的那一下挂的不算，所以量出来偏低
+						if b.state_ids.has(1):  # 打死的当场救起来，原来有的重伤连剩余回合直接写回去（不走 add_state，免得被补 1 的锁挡掉）；要死的那一下挂的不算，所以量出来偏低
 							b.remove_state(1)
 							b.hp = b.mhp
 							if had.has(b):
-								b.add_state(53)
+								b.state_ids.append(53)
+								b.state_turns[53] = had[b]
+								b.param_mark_dirty()
 						b.hp = b.mhp
 				for b in who:
 					seen += 1

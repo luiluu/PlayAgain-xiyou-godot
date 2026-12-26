@@ -1411,6 +1411,8 @@ def skill_rework_rules(table: dict) -> list:
         for sid, row in rows.items():
             if isinstance(row, dict) and 'next_strike' in row and row['next_strike'] not in ('crit', 'use'):
                 bad.append('%s/%s next_strike（下一击，T952）只能是 crit（整招必暴）或 use（只管用掉）' % (where, sid))
+            if isinstance(row, dict) and 'regrant_lock' in row and (type(row['regrant_lock']) is not int or not 1 <= row['regrant_lock'] <= 9):
+                bad.append('%s/%s regrant_lock（掉了以后几回合内挂不上，T952）要是 1～9 的整数' % (where, sid))
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)

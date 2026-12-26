@@ -2197,6 +2197,58 @@ static func fresh_self_state(logic, b, id: int) -> bool:
 	return not f.is_empty() and is_same(f.u, b) and not f.had.has(id) and int(XDB.rec("States", id).get("maxTurns", 0)) == 1 and not XTianqiLedger.state_by_other(b, id)
 
 
+## ---- T952 补 1 重伤：状态行 regrant_lock ＝N ----
+## 身上有时再中不刷新；掉了（到期、净化、倒下）以后 N 回合内挂不上。敌我一样，只管启封。开战、战斗结束随 MARKS 清
+const LOCK_META := "xtq_lock"
+
+
+static func regrant_lock_of(id: int) -> int:
+	return int(_states.get(id, {}).get("regrant_lock", 0)) if cards_flag() and cards_on() else 0
+
+
+static func regrant_blocked(b, id: int) -> bool:
+	if regrant_lock_of(id) <= 0:
+		return false
+	return b.state_ids.has(id) or XStateEffects.battle_turn <= int((b.get_meta(LOCK_META, {}) as Dictionary).get(id, -1))
+
+
+## XBattler.remove_state、倒下清状态：从这一回合往后再挡 N 回合
+static func regrant_note(b, id: int) -> void:
+	var n := regrant_lock_of(id)
+	if n > 0:
+		var d: Dictionary = b.get_meta(LOCK_META, {})
+		d[id] = XStateEffects.battle_turn + n
+		b.set_meta(LOCK_META, d)
+
+
+## ---- T952 补 1 麒麟啸风甲的光环 ----
+## 133、7989 给 10616 麒麟光环，134 给 4892 御天光环；原表写的 7435、7434 是空技能（西游档由 XQilinxing 换号，启封存的装备实例仍是旧号，读的时候换）
+const HALO_FROM := {7435: 10616, 7434: 4892}
+## 同类光环从低到高，身上有几个只算最高的
+const HALO_RANK := [10616, 10617, 10618, 10619, 4892]
+
+
+static func halo_note(note: String) -> String:
+	if not XTianqiBase.TUNE_T952 or not cards_on() or not note.contains("Skill:743"):
+		return note
+	for k in HALO_FROM:
+		note = note.replace("Skill:%d>" % k, "Skill:%d>" % HALO_FROM[k])
+	return note
+
+
+static func halo_top(ids: Array[int]) -> Array[int]:
+	if not XTianqiBase.TUNE_T952 or not XTianqi.active(XState.current):
+		return ids
+	var top := -1
+	for i in HALO_RANK.size():
+		if ids.has(HALO_RANK[i]):
+			top = i
+	if top > 0:
+		for i in top:
+			ids.erase(HALO_RANK[i])
+	return ids
+
+
 ## 状态行 end_on_act：带着它的人正常行动一次就解除（反击、强制放招不算），回合数照旧当上限（炭治郎潮压：首领先出手的回合挂上，也能管到它下一次行动）
 static func act_spent(logic, u) -> void:
 	if not cards_flag() or not cards_on():
@@ -3091,7 +3143,7 @@ static func _deals_damage(logic, skill) -> bool:
 
 
 ## 本场标记（牛马之魂反击后加成）：开战（start_turns）和战斗结束（XBattleLogic.end_battle）清
-const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn"]
+const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn", LOCK_META]
 
 
 static func clear_marks(list: Array) -> void:

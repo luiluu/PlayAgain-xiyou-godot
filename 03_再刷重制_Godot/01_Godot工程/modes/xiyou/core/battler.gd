@@ -598,6 +598,7 @@ func add_new_state(id: int) -> void:
 				state_ids.erase(sid)
 				state_turns.erase(sid)
 				foe_states_ours.erase(sid)  # T943
+				XTianqiSkills.regrant_note(self, sid)  # T952 补 1
 		for pid in buffs.size():
 			if not XAlienBattle.keeps_buff(self, pid):
 				buffs[pid] = 0
@@ -644,6 +645,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return  # T680（2N 镇定）／T778（#181 九天玄女免诅咒类异常）；西游档／关开关恒 false
 	if self is XActor and XTianqiWeakB3B.bears(self, id):
 		return  # 弱者专属词条 罗琳「无异凡人」（T911）：敌人挂给队友的魅惑、混乱、愤怒由她接走（西游档、条目关着恒假）
+	if XTianqiSkills.regrant_blocked(self, id):
+		return  # T952 补 1：重伤期间不刷新，掉了以后 2 回合内挂不上（西游档恒假）
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:
@@ -732,6 +735,7 @@ func remove_state(id: int) -> void:
 	state_turns.erase(id)
 	foe_states_ours.erase(id)  # T943
 	if had:
+		XTianqiSkills.regrant_note(self, id)  # T952 补 1
 		XRaceBattle.on_state_removed(self, id)  # 种族：去掉毒鸡汤时清待结算记录
 		XLiuying.mark_removed(self, id)  # 流萤：印记被移除时清层
 	if id == XZhenqi.POJIA_STATE:
