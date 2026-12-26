@@ -35,6 +35,8 @@
 - 「条件：黑刺」「条件：滞空」「条件：龙气·三」「条件：脉动中」没写主语，是通用的使用条件写法，保留。
 - 隐藏内部招（11551～11573）只有「伤害：物理」这类行，玩家看不到，没动。
 
+- 没跑云端：没跑整套，按派单留给合批；本机跑的是相关专项 33 场，并 dev.1106 后又全过一遍。
+
 ## 变更记录草稿
 
 ## 2026-12-26 【cc·未经审查】T935 返修三：芙空、咩咩子技能面板按定稿收口（dev.待定）
@@ -62,6 +64,8 @@
 | --- | --- | --- |
 | `XTianqiSkillCategory.build_skill_card`（排序、代价行） | 启封技能说明卡一处入口（`git grep -n 'build_skill_card' -- '*.gd'`） | 只动被动的条件先后和带「至少留」的消耗行；全库卡面前后对比过 |
 | `XTianqiSkillCategory._fill` | 只在面板覆写里用（`git grep -n '_fill(' -- '*tianqi_skill_category.gd'`） | 只多认占位 `{dive}`，旧文本不含它 |
+| `XTianqiFukongRed`／`XTianqiMiemiezi` 的 `state_rec`、`XTianqiFukongAlien` 状态说明 | 各状态记录入口（`git grep -n "state_rec(" -- "*.gd"`） | 只改说明文字，属性和时长没动 |
+| `XTianqiMiemiezi.patch_skill`、`XTianqiFukong._all_specs` 源表 | 技能记录生成处 | 只改卡面行文字和倍率替换串，段数、冷却、消耗没动 |
 
 ## 数值报告：逐种子分布（跑了多种子测量才写）
 
