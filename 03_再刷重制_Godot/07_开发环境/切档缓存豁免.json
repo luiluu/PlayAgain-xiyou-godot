@@ -266,6 +266,8 @@
     "XTianqiAbyss._dead": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiAbyss._recs": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiAbyss._routes": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
+    "XTianqiAbyssSix._by_item": "静态 JSON／插件配置一次加载的只读索引表，与存档实例无关",
+    "XTianqiAbyssSix._data": "静态 JSON／插件配置一次加载的只读索引表，与存档实例无关",
     "XTianqiAbyssWeapons._by_id": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiAbyssWeapons._data": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiAbyssWeapons._icons": "界面／演出纹理、字体、样式或尺寸缓存，与存档数值无关",

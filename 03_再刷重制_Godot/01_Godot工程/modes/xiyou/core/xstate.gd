@@ -351,6 +351,7 @@ static func reset_save_caches() -> void:
 	XEnemyBook._battle_enemies = []
 	XStateEffects._stack = []
 	XStateEffects._reserves = []
+	XStateEffects._reserve_hands.clear()
 	XStateEffects._forces = []
 	XStateEffects.battle_units = {}
 	XStateEffects.battle_turn = 0
