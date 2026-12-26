@@ -1732,6 +1732,14 @@ class AbsRescaleT246(unittest.TestCase):
         self.row('note_dbhplsteal', 72)['new'] = '待定'
         self.assertTrue(chk.abs_rescale_rules(self.t))
 
+    def test_shuxing_over_cap(self):
+        """T946：六维单项超过尺子上限要报，登记了 exempt 的放行"""
+        n = self.row('state_shuxing', 139)['new']
+        n['pct'][3] = 45
+        self.assertTrue(chk.abs_rescale_rules(self.t))
+        n['exempt'] = '理由'
+        self.assertEqual(chk.abs_rescale_rules(self.t), [])
+
     def test_unscanned_not_empty(self):
         self.t['unscanned'] = []
         self.assertTrue(chk.abs_rescale_rules(self.t))

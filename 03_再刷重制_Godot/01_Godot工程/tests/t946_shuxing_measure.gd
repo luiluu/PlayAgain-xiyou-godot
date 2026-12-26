@@ -108,7 +108,7 @@ func _run() -> void:
 	var sd := "%04d" % (945 + int(arg.get("--seed", "1")))
 	var part := int(arg.get("--part", "0"))
 	var kit := Kit.new("t946_measure_%d_%s" % [part, sd])
-	var s := Kit.new_game()
+	var s := Kit.new_game("jianxian", "war", int(arg.get("--orb", str(int(sd)))))  # 宝珠种子也定死：敌人的元素弱点由它掷，不定的话每次进程都不一样
 	s.map_id = 4
 	var a: XActor = s.actor(int(s.party[0]))
 	a.keep_unequippable = true
@@ -117,7 +117,7 @@ func _run() -> void:
 	else:
 		_gear(s, a, sd, part)
 	var f := FileAccess.open(str(arg["--out"]), FileAccess.WRITE)
-	f.store_string(JSON.stringify({"rows": rows}))
+	f.store_string(JSON.stringify({"rows": rows, "deck": XTianqiElements.ensure_deck(s).values().map(func(x): return [x.get("weak"), x.get("resist"), x.get("immune")]), "orb": s.orb_seed, "seed": XTianqiElements.store(s).get("seed")}))
 	f.close()
 	kit.teardown()
 	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
@@ -181,7 +181,7 @@ func _stack(s: XState, sd: String) -> void:
 				if int(st.get("maxTurns", 0)) >= 100 and range(2, 8).any(func(i): return float(XPower.state_params(st)[i]) > 0.0):
 					small[int(e.dataId)] = str(it.name)
 	print("SMALL=", JSON.stringify(small))
-	for id in s.party:
+	for id in s.party if OS.get_environment("T946_QUICK") == "" else []:
 		var a: XActor = s.actor(int(id))
 		a.keep_unequippable = true
 		a.change_level(75)
