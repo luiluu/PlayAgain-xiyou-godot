@@ -7,13 +7,21 @@ extends "res://tests/virtual_player/t876_boss_bench.gd"
 
 var wear := {}
 ## --gear=zhihu／qingjingzhang／buliwenzi：武器换成这把（普攻视为凡技的三件），看改前改后
-var gear := ""
+var hold := ""
+## --attack：每回合只放普攻（这三件本来就是给普攻打法的，智能选招多半放技能，看不出差别）
+var attack_only := false
 
 
 class SoloLogic extends BenchLogic:
 	var by_skill := {}
 	var _now := 0
 	var _weak := false
+	var attack_only := false
+
+	func auto_battle_action(a: XActor) -> Array:
+		if attack_only:
+			return [a.attack_skill(), alive(enemies).filter(func(e): return not e.hidden)[0]]
+		return super(a)
 
 	func execute(u: XBattler, skill: Dictionary, target: XBattler = null, forcing := false, streaming := false) -> Array:
 		if not _weak:  # 守层者照常出手（反击、受击触发都在），攻击压到 1，单人站得满 10 回合
@@ -60,6 +68,8 @@ func _run() -> void:
 	preload("res://tests/xiyou_test_env.gd").isolate("t939_bench_%d" % OS.get_process_id(), false)
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
+	if OS.get_cmdline_user_args().has("--open-new"):  # 芙空、咩咩子要解锁才上得了场
+		XTianqiPlaceholders.unlock_override = {181: true, 182: true}
 	var part := [0, 1]
 	for a in OS.get_cmdline_user_args():
 		if a == "--allon":
@@ -69,8 +79,10 @@ func _run() -> void:
 				all_on()
 		elif a.begins_with("--part="):
 			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
+		elif a == "--attack":
+			attack_only = true
 		elif a.begins_with("--gear="):
-			gear = a.substr(7)
+			hold = a.substr(7)
 		elif a.begins_with("--wear="):
 			for x in a.substr(7).split(","):
 				wear[x.get_slice(":", 0)] = x.get_slice(":", 1).to_float() / 100.0
@@ -95,12 +107,12 @@ func _run() -> void:
 				for i in [1, 2, 3, 4]:
 					built.state.set_battle_slot(i, 0)
 				var a: XActor = built.state.actor(aid)
-				if gear != "":
+				if hold != "":
 					a.keep_unequippable = true
-					if gear == "buliwenzi":
-						a.equips[0] = XTianqiQiyinEquip.make({"kind": "weapon", "seal": "mo", "wtype": "katana", "true_seal": false, "grades": []}, "jiusi", func(): return 0.0)
+					if hold == "buliwenzi":
+						a.equips[0] = XTianqiQiyinEquip.make({"kind": "weapon", "seal": "mo", "wtype": "katana", "true_seal": false, "grades": []}, "jiusi", XRandomStream.create("0000000000000939", "t939"))
 					else:
-						a.equips[0] = XTianqiBreaker.make(gear, "seal", built.state, func(): return 0.5)
+						a.equips[0] = XTianqiBreaker.make(hold, "seal", built.state, func(): return 0.5)
 						XTianqiAffixRoll.set_affixes(a.equips[0], [])
 					built.state.register_gear(a.equips[0])
 					a.param_mark_dirty()
@@ -118,6 +130,7 @@ func _run() -> void:
 					a.refresh_passive()
 				var logic := SoloLogic.new()
 				logic.focus_aid = aid
+				logic.attack_only = attack_only
 				var r := _fight_d271_floor(built.state, bench_floor, "war", s0, logic)
 				var by := {}
 				for sid in logic.by_skill:

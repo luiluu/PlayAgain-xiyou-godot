@@ -1306,7 +1306,7 @@ static func _main_frame(logic, u, skill: Dictionary) -> Dictionary:
 
 
 ## XBattleLogic.apply 开头：这一次结算是不是主动那一招直接打在目标上的。溅射、扩散、再释放、反击、派生都不是；
-## 指虎的「普攻算技能」和斩风的攒段、增伤等都认它。null＝不归这里管（西游档、开关关着）
+## 指虎的「普攻视为凡技」和斩风的攒段、增伤等都认它。null＝不归这里管（西游档、开关关着）
 static func hit_direct(logic, u, skill: Dictionary, t):
 	if not on(logic.state):
 		return null
@@ -1326,7 +1326,7 @@ static func own_strike(a, item: Dictionary) -> bool:
 	return not logic.has_meta(META) or _store(logic).frames.is_empty() or not _main_frame(logic, a, item).is_empty()
 
 
-## 这一下普攻算技能（赤铜指虎、清净杖；只认主动出手）
+## 这一下普攻视为凡技（赤铜指虎、清净杖；只认主动出手）
 static func attack_as_skill(a, item: Dictionary) -> bool:
 	return has(a, "attack_as_skill") and own_strike(a, item)
 

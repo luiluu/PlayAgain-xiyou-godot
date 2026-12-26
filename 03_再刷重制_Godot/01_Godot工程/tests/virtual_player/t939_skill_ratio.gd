@@ -17,16 +17,16 @@ const GEAR_WHO := 1
 ## --gear-basics：1 号角色照九死档 B 模板配装，武器换成对应那把，估它换上的普攻改前改后
 func _gear_basics() -> void:
 	var rows := []
+	var s: XState = _build_state("B", "jiusi", {"field": [GEAR_WHO] + MATES.map(func(m): return m if m != GEAR_WHO else 12), "roles": ROLES, "helper": 71}, bench_floor, 75, "war", 20261226).state
+	XState._become_current(s)
+	var a: XActor = s.actor(GEAR_WHO)
+	var own = a.equips[0]
 	for g in GEAR_BASICS:
-		var s: XState = _build_state("B", "jiusi", {"field": [GEAR_WHO] + MATES.map(func(m): return m if m != GEAR_WHO else 12), "roles": ROLES, "helper": 71}, bench_floor, 75, "war", 20261226).state
-		XState._become_current(s)
-		var a: XActor = s.actor(GEAR_WHO)
 		a.keep_unequippable = true
-		if g[1] > 0:
-			a.equips[0] = XGear.create("weapon", g[1], s)
-			a.param_mark_dirty()
-			a.refresh_passive()
-			a.read_touch()
+		a.equips[0] = XGear.create("weapon", g[1], s) if g[1] > 0 else own
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.read_touch()
 		if g[0] == 6181:
 			a.learn_skill(6183)
 		var lg := XBattleLogic.new()

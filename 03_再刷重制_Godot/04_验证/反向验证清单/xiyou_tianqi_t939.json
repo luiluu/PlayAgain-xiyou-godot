@@ -12,14 +12,14 @@
   {
    "name": "总账封顶退回看标签",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_ledger.gd",
-   "find": "XTianqiTierDvup.types_of(a, item)",
+   "find": "XTianqiTierDvup.types_of(a, item, hooks.get(\"save\"))",
    "replace": "[\"A\", \"B\", \"C\"].filter(func(x): return str(item.get(\"meta\", {}).get(\"SkillTypes\", \"\")).contains(x))"
   },
   {
    "name": "普攻也按凡技吃",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
-   "find": "str(LETTER.get(tier_of(a, int(item.get(\"id\", 0))), \"\"))",
-   "replace": "str(LETTER.get(tier_of(a, int(item.get(\"id\", 0))), \"A\"))"
+   "find": "if t in [\"\", \"basic\"] and XTianqiBreaker.attack_as_fanji(a, item):",
+   "replace": "if t in [\"\", \"basic\"]:"
   },
   {
    "name": "再放号不查放它的招",
@@ -78,7 +78,7 @@
   {
    "name": "宝珠店",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/orb_shop.gd",
-   "find": "XTianqiTierDvup.line(m.get_string(1))",
+   "find": "XTianqiTierDvup.line(m.get_string(1), note)",
    "replace": "m.get_string(1)"
   },
   {
@@ -98,6 +98,78 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
    "find": "XTianqiTierDvup.label(sub) if XTianqiTierDvup.on() else str(_SK.get(sub, sub))",
    "replace": "str(_SK.get(sub, sub))"
+  },
+  {
+   "name": "放弃行动、换成的普攻不记",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiTierDvup.note_act(self, u, skill)",
+   "replace": "\tif not XTianqiBrand.is_fit_command(skill) and skill != null: XTianqiTierDvup.note_act(self, u, {\"id\": 282} if u is XActor and skill is Dictionary and u.is_attack(skill) else skill)"
+  },
+  {
+   "name": "反击不隔离上一招",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "XTianqiTierDvup.swap_last(self, t, int(back.get(\"id\", 0)))",
+   "replace": "int(t.get_meta(XTianqiTierDvup.LAST_META, 0))"
+  },
+  {
+   "name": "反击完不还回去",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd",
+   "find": "\tXTianqiTierDvup.swap_last(self, t, last)",
+   "replace": "\tpass"
+  },
+  {
+   "name": "剥落反击跟着上一招",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_miemiezi.gd",
+   "find": "var last := XTianqiTierDvup.swap_last(logic, mm, 0)",
+   "replace": "var last := int(mm.get_meta(XTianqiTierDvup.LAST_META, 0))"
+  },
+  {
+   "name": "普攻视为凡技的不吃",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "if t in [\"\", \"basic\"] and XTianqiBreaker.attack_as_fanji(a, item):",
+   "replace": "if false:"
+  },
+  {
+   "name": "无字印不算",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_breaker_weapons.gd",
+   "find": "(attack_as_skill(a, item) or XTianqiQiyinEffects.on() and",
+   "replace": "(attack_as_skill(a, item) or false and"
+  },
+  {
+   "name": "指虎的反击也吃",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_breaker_weapons.gd",
+   "find": "return has(a, \"attack_as_skill\") and own_strike(a, item)",
+   "replace": "return has(a, \"attack_as_skill\")"
+  },
+  {
+   "name": "只加天技的换了没用（取值）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "\tvar to := _widen(have)",
+   "replace": "\tvar to := have"
+  },
+  {
+   "name": "只加天技的换了没用（卡面）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "return _widen(letters) if tags.size() == letters.length() else letters",
+   "replace": "return letters"
+  },
+  {
+   "name": "「视为45级」没清",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": "|(?<=视为)(?:30|40|45)\\\\s*级(?![技的\\\\d])",
+   "replace": ""
+  },
+  {
+   "name": "单说三阶技能的不换",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
+   "find": " if out.contains(\"阶\") else out",
+   "replace": " if false else out"
+  },
+  {
+   "name": "翼刃回旋斩没归主招",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_categories.json",
+   "find": "    \"11570\": [11519],\n",
+   "replace": ""
   }
  ]
 }
