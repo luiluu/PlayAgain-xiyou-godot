@@ -202,6 +202,10 @@ func _escape() -> Dictionary:
 			glyphs.append({"icon": n, "x": x + 2, "y": y + 2})
 			x += 36
 			return {"glyph": true}
+		"TQG":   # T907：词条成色小方块（0 凡、1 玄、2 天），占一个半字宽
+			glyphs.append({"grade": ["normal", "fine", "perfect"][clampi(_param(), 0, 2)], "x": x, "y": y, "h": height, "size": size})
+			x += ceilf(XFontScale.size(size) * 1.5)
+			return {"glyph": true}
 		"{":
 			size = _bigger(size)
 		"}":
@@ -243,5 +247,7 @@ static func paint(c: XMVCanvas, list: Array, dx := 0.0, dy := 0.0, alpha := 1.0)
 	for g in list:
 		if g.has("icon"):
 			c.icon(int(g.icon), g.x + dx, g.y + dy, alpha)
+		elif g.has("grade"):
+			c.grade_tag(str(g.grade), g.x + dx, g.y + dy, int(g.size), float(g.h), alpha)
 		else:
 			c.text(g.t, g.x + dx, g.y + dy, g.w * 2.0, "left", g.color, g.size, g.h, alpha)

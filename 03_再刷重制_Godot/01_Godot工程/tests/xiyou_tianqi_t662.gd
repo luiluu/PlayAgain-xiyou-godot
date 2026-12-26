@@ -170,6 +170,8 @@ func _test_t628_caps_and_integer_cards() -> void:
 	for stid in F.STATE_IDS + R.STATE_IDS + A.STATE_IDS + M.STATE_IDS:
 		var st := XDB.rec("States", int(stid))
 		var note := str(st.get("note", ""))
+		if int(stid) == R.ST_SCORCH:  # T935 文字审定稿：焦土写「物攻 ×0.5」（用词表：倍率写 ×小数），只放这一处
+			note = note.replace("物攻 ×0.5", "物攻")
 		if dec_re.search(note) != null:
 			bad_dec.append(["state:" + str(stid), note])
 	check("no_decimal_coefs_in_cards_or_states", bad_dec.is_empty(), bad_dec)
@@ -412,8 +414,8 @@ func _test_crisis_free_mp_and_pdef_only() -> void:
 			and d_flash.contains("伤害：火焰，每层龙气打1段，每段攻击×1，无视护盾与25%防御")
 			and d_ult.contains("条件：龙气·三｜目标：敌方全体｜冷却：5回合")
 			and d_ult.contains("消耗全部龙气，放完进入滞空")
-			and d_kfrenzy.contains("同时追击一次金刚飞刺砸（攻击×1，溅射其余敌人），连斩冷却−1回合")
-			and d_qiact.contains("物防−20%"),
+			and d_kfrenzy.contains("同时追击「金刚飞刺砸」（物攻 ×1，溅射另 2 敌各 ×0.1）；连斩冷却 −1 回合")
+			and d_qiact.contains("物抗−20%"),
 			[d_dive, d_flash, d_ult, d_kfrenzy, d_qiact])
 
 

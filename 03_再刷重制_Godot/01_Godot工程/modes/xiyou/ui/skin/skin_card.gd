@@ -301,7 +301,7 @@ func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false,
 			return true
 		close_state_popup()
 		return false
-	var data := XTianqiStateTip.popup_data(state_id, turns_override)
+	var data: Dictionary = tips.get(state_id, {}) if state_id >= TIP_BASE else XTianqiStateTip.popup_data(state_id, turns_override)
 	if data.is_empty():
 		return false
 	_open_state_id = state_id
@@ -1006,6 +1006,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 	for sec in sections:
 		var has_title := str(sec.get("title", "")) != ""
 		var min_sec_h := (SECTION_H if has_title else 14.0) + (roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.5) if (not dry and has_title) else 0.0)
+		if not dry and not has_title and (sec.has("nums") or sec.has("cells") or sec.has("kv_rows") or str(sec.get("tag", "")) == "flavor"):
+			min_sec_h += roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.6)   # T907：一行都放不下就不画，免得牌底只剩几条空分隔线
 		if y + min_sec_h > bottom:
 			break
 		var big: bool = sec.has("size")
@@ -1026,6 +1028,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			y += SECTION_H - 10
 		if sec.has("kv_rows"):
 			y = _kv_rows(t, body, sec.kv_rows, y, x0, w, fs, lh, bottom, dry, true)
+		if sec.has("nums"):
+			y = _nums(t, body, sec, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		var sec_rows: Array = sec.get("rows", [])
 		var ov_fmt := str(sec.get("overflow_hint", ""))
 		var sec_scan_states := str(sec.get("tag", "")) != "detail" and XTianqiStateTip.on()
@@ -1046,6 +1050,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 						y = _paragraph(t, body, ov_fmt % rem, y, x0, w, row_fs, XUiSkin.TEXT_3, bottom, [], false, lh, false)
 					break
 			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh, sec_scan_states)
+		if sec.has("cmp"):
+			y = _cmp(t, body, sec.cmp, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("cells"):
 			y = _cells(t, body, sec.cells, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("text"):
@@ -1092,6 +1098,9 @@ static func _has_cjk(t: String) -> bool:
 func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool, scan_states := false) -> float:
 	var row_lh := lh if lh >= 0.0 else roundf(float(fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
 	var label_w := ceilf(f.get_string_size("消耗", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8)
+	for kv in rows:
+		if kv.has("head"):  # T907 装备卡：名目有三个字的（暴击率），整列跟着让
+			label_w = maxf(label_w, ceilf(f.get_string_size(str(kv.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(fs) * 0.8))
 	var val_w := maxf(40.0, w - label_w)
 	var off := (row_lh - roundf(float(fs) * 1.5)) / 2.0
 	var under := ""  # 左边留空的行归上面那个名目
@@ -1109,17 +1118,87 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			if a > 0.0:
 				XUiSkin.ds(t, f, Vector2(x0, y + off + float(fs) * 1.1), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(lcol, a))
 		var spans: Array = kv.get("spans", [])
-		var row_scan := scan_states and not is_dim and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器"]
+		var row_scan := scan_states and not is_dim and str(kv.get("group", "")) != "套装" and under not in ["消耗", "冷却", "等级", "熟练", "上限", "极限", "伤害", "武器"]
 		var val_fs := fs
 		if lbl in ["消耗", "冷却", "等级", "极限"] and txt != "":
 			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x
 			if tw > val_w and tw <= val_w * 1.42:
 				while val_fs > 13 and f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x > val_w:
 					val_fs -= 1
-		if txt == "" and spans.is_empty():
+		if kv.get("wide", false):  # 没有名目、顶格写的一行（套装名）
+			y = _paragraph(t, f, txt, y, x0, w, val_fs, vcol, bottom, spans, dry, row_lh, false)
+		elif txt == "" and spans.is_empty():
 			y += row_lh
 		else:
 			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, val_fs, vcol, bottom, spans, dry, row_lh, row_scan)
+	return y
+
+
+## 点得开的小弹窗内容（词条看成色和三档的数）：号 → {name, kind, color, effect, kv_rows}。号从 TIP_BASE 起，不和状态号撞
+const TIP_BASE := 9000000
+static var tips := {}
+const TIP_CAP := 256   # 最多记这么多，满了先丢最早记的一批；屏上那几条都是刚记的，丢不到
+static func tip_id(d: Dictionary) -> int:
+	if d.has("_id") and tips.has(d._id):
+		return d._id
+	if tips.size() >= TIP_CAP:
+		for old in tips.keys().slice(0, TIP_CAP / 4):
+			tips.erase(old)
+	var id := TIP_BASE + absi(hash([d.get("name", ""), d.get("kind", ""), d.get("effect", ""), str(d.get("kv_rows", []))])) % 900000
+	d["_id"] = id
+	tips[id] = d
+	return id
+
+
+## 数字在前的行（T907，XSkinNumRows）；带 tip 的整行可点
+func _nums(t: Control, f: Font, sec: Dictionary, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
+	var lines := XSkinNumRows.layout(sec.nums, int(sec.get("cols", 1)), w, fs, f)
+	for i in lines.size():
+		var line: Array = lines[i]
+		if y + lh > bottom:
+			break
+		var q: Dictionary = line[0].item
+		if not dry and q.has("tip") and line[0].first:  # 折行的整条都能点；开头一行滚出去了，剩下的照样能点
+			var n := mini(XSkinNumRows.span(lines, i), maxi(1, floori((bottom - y) / lh)))
+			var seen := 0.0
+			for j in n:
+				seen = maxf(seen, _vis(y + j * lh, lh))
+			if seen > 0.0:
+				var bucket: Array = _state_hits if t == self else _sheet_state_hits
+				var id := tip_id(q.tip)
+				var foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == bucket.size()
+				if foc or _open_state_id == id:
+					XSkinNumRows.draw_focus(t, Rect2(x0 - 4.0, y + 1.0, w + 8.0, lh * n - 2.0), seen)
+				bucket.append({"rect": Rect2(x0, y, w, lh * n), "hit_rect": Rect2(x0 - 4.0, y, w + 8.0, lh * n), "state_id": id, "name": str(q.tip.name), "turns_override": ""})
+		var a := _vis(y, lh)
+		if not dry and a > 0.0:
+			XSkinNumRows.draw_line(t, line, x0, y + fs * 1.1 + (lh - roundf(fs * 1.5)) / 2.0, w, fs, f, a)
+		y += lh
+	return y
+
+
+## 比较表（T907）：名目｜这件给的数｜▲▼变化，三列都靠左排。rows＝[[名目, 数或空, 差值]…]，差值 0 不写
+func _cmp(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, fs: int, lh: float, bottom: float, dry: bool) -> float:
+	var c1 := 0.0
+	var c2 := 0.0
+	for r in rows:
+		c1 = maxf(c1, f.get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		c2 = maxf(c2, f.get_string_size(str(r[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	c1 += float(fs) * 0.8
+	c2 += float(fs) * 1.6 if c2 > 0.0 else 0.0
+	for r in rows:
+		if y + lh > bottom:
+			break
+		var a := _vis(y, lh)
+		if not dry and a > 0.0:
+			var by := y + fs * 1.1 + (lh - roundf(fs * 1.5)) / 2.0
+			XUiSkin.ds(t, f, Vector2(x0, by), str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XStatText.tint(str(r[0]), XUiSkin.TEXT_2), a))
+			if str(r[1]) != "":
+				XUiSkin.ds(t, f, Vector2(x0 + c1, by), str(r[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XStatText.tint(str(r[0]), XUiSkin.TEXT), a))
+			var d := int(r[2])
+			if d != 0:
+				XUiSkin.ds(t, f, Vector2(x0 + c1 + c2, by), ("▲" if d > 0 else "▼") + XMenu._group(absi(d)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.UP if d > 0 else XUiSkin.DOWN, a))
+		y += lh
 	return y
 
 

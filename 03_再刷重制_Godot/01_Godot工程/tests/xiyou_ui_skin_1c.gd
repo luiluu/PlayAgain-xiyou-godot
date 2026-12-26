@@ -201,15 +201,22 @@ func _equip_page() -> void:
 	check("equip_row_delta_up", str(row1.right2).begins_with("▲") or XSkinEquipPage.param_of(c0, mp) <= 0, row1.right2)
 	check("equip_card_title", sk.card.title == XQuality.list_name(c0), sk.card.title)
 	check("equip_card_button", sk.card.buttons.size() == 1 and sk.card.buttons[0].text == "装备")
-	check("equip_card_change_section", sk.card.sections.size() >= 1 and sk.card.sections[0].title == "变化")
 	var temp := XEquipment.preview(a, page._slot, c0)
 	var changed := 0
 	for i in 8:
 		if int(a.param(i)) != int(temp.param(i)):
 			changed += 1
-	var lines: Array = sk.card.sections[0].lines
-	check("equip_change_only_changed", lines.size() == (1 if changed == 0 else changed), [lines.size(), changed])
-	check("equip_change_rest", changed > 0 or str(lines[-1].left) == "无变化", lines[-1])
+	# T907：属性和变化合成一张表 [名目, 这件给的数, 差值]，每一项的差值都等于换上前后的实际差
+	var sec0: Dictionary = sk.card.sections[0]
+	if changed == 0:
+		check("equip_change_none", str(sec0.get("lines", [{}])[-1].get("left", "")) == "无变化", sec0)
+	else:
+		var rows: Array = sec0.get("cmp", [])
+		check("equip_change_table", sec0.get("tag", "") == "compare" and rows.filter(func(r): return int(r[2]) != 0).size() == changed, [sec0, changed])
+		check("equip_change_values", not rows.is_empty() and rows.all(func(r):
+			var at: int = XTianqiGearCard.PARAM.find(r[0])
+			return at >= 0 and int(r[2]) == int(temp.param(at)) - int(a.param(at))), rows)
+		check("equip_change_no_dup_cells", not sk.card.sections.any(func(x): return x.has("cells")), sk.card.sections.size())
 	await shots("ui_skin_1c_equip_list")
 	# 挪光标不重建列表行（O-374 卡顿那次：列表一次刷新重算六七遍）
 	var src = sk._rows_src

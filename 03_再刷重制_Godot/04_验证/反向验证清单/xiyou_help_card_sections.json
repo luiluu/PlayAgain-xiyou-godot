@@ -1,0 +1,13 @@
+{
+  "tests": [
+    "xiyou_help_card_sections"
+  ],
+  "items": [
+    {
+      "name": "成长神器倍率又被删",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "search(t) != null and _rx(\"心钢|盛名\")",
+      "replace": "search(t) != null and false and _rx(\"心钢|盛名\")"
+    }
+  ]
+}

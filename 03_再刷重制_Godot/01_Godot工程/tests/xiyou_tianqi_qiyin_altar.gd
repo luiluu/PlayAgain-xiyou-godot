@@ -316,7 +316,7 @@ func _reveal() -> void:
 	_check("reveal_out_of_range", XTianqiQiyin.reveal(s, 99).is_empty())
 	var w := {"kind": "weapon", "seal": "hong", "wtype": "剑", "true_seal": true, "grades": ["ji", "ji", "ji"], "revealed": true}
 	var wl := XTianqiQiyin.revealed_label(w)
-	_check("weapon_label", wl.contains("止戈") and wl.contains("【真印】") and wl.contains("极"), wl)
+	_check("weapon_label", wl.contains("止戈") and wl.contains("【真印】") and wl.contains("天"), wl)
 	var mo := {"kind": "weapon", "seal": "mo", "wtype": "书", "true_seal": false, "grades": ["putong", "ji", "shangpin"], "revealed": true}
 	_check("mo_weapon_label", XTianqiQiyin.revealed_label(mo).contains("不立文字"), XTianqiQiyin.revealed_label(mo))
 	# 祭坛里的揭开：全部揭开

@@ -439,7 +439,10 @@ func _update_help() -> void:
 		_commit_seen()
 		if _mode in ["list", "upgrade", "augment"] and XItemRow.shows_new(XState.current, rec):
 			_pending_seen = rec
-	help_card.show_for(rec if row >= 0 and not gear_shown() else {})
+	if skin != null and skin.layout != null:   # 新界面右边另有详情牌，旧说明卡一直藏着：不排版（T907，一次十来毫秒）
+		help_card.visible = false
+	else:
+		help_card.show_for(rec if row >= 0 and not gear_shown() else {})
 	if help_card.visible and _mode in ["upgrade", "augment"]:
 		help_card.append_rows(XTianqiGemPower.preview_rows(_item, rec, _mode, _aug_slot))  # T164 镶嵌预览：镶在这件装备上的实际值（期四开着才有）
 	if help_card.visible:

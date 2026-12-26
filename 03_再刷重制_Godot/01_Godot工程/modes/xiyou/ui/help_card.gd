@@ -289,7 +289,7 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 			for i in range(params.size()):
 				if params[i] != null and float(params[i]) != 0.0:
 					var value := XXiyouNumber.large(float(params[i]))
-					rows.append([str(terms.get("params", [])[i]) + ":" + (_num(params[i]) if value == "" else value), OTHER_SIZE, PARAM_COLORS[i], false, null])
+					rows.append([str(XTianqiGearCard.param_names()[i]) + ":" + (_num(params[i]) if value == "" else value), OTHER_SIZE, PARAM_COLORS[i], false, null])
 			rows[rows.size() - 1][3] = true
 			pos[3] = rows.size()
 			_prices(obj, rows)
@@ -348,16 +348,16 @@ const P43_ESC := "(?i)(?:\\\\|\u001b)c\\[\\d+\\]"
 
 
 static func _p43_plain(t) -> String:
-	return _js_trim(RegEx.create_from_string(P43_ESC).sub(str(t) if t != null else "", "", true))
+	return _js_trim(_rx(P43_ESC).sub(str(t) if t != null else "", "", true))
 
 
 ## String.prototype.trim：连全角空格 U+3000、不换行空格等一起去掉
 static func _js_trim(t: String) -> String:
-	return RegEx.create_from_string("^[\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$").sub(t, "", true)
+	return _rx("^[\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$").sub(t, "", true)
 
 
 static func _p43_lead(t: String) -> String:
-	var m := RegEx.create_from_string("(?i)^(?:(?:\\\\|\u001b)c\\[\\d+\\])+").search(t)
+	var m := _rx("(?i)^(?:(?:\\\\|\u001b)c\\[\\d+\\])+").search(t)
 	return m.get_string() if m != null else ""
 
 
@@ -377,13 +377,13 @@ static func _p43_rgb(c) -> int:
 
 ## tidy：去掉通用的「防御按攻防比例结算」，行首标签的半角冒号换全角
 static func _p43_tidy(t) -> String:
-	var s := RegEx.create_from_string("[；;，,]?\\s*防御按攻防比例结算").sub(str(t) if t != null else "", "", true)
-	return RegEx.create_from_string("^((?:(?:\\\\|\u001b)c\\[\\d+\\])*[^：:\\s\\\\\u001b]{1,8}):").sub(s, "$1：")
+	var s := _rx("[；;，,]?\\s*防御按攻防比例结算").sub(str(t) if t != null else "", "", true)
+	return _rx("^((?:(?:\\\\|\u001b)c\\[\\d+\\])*[^：:\\s\\\\\u001b]{1,8}):").sub(s, "$1：")
 
 
 ## units：全角（码位 > 0x2e80）算 1，其余 0.56
 static func _p43_units(t: String) -> float:
-	var s := RegEx.create_from_string("(?i)(?:\\\\|\u001b)(?:col|rgb|lock)\\[\\d+\\]").sub(_p43_plain(t), "", true)
+	var s := _rx("(?i)(?:\\\\|\u001b)(?:col|rgb|lock)\\[\\d+\\]").sub(_p43_plain(t), "", true)
 	var n := 0.0
 	for i in s.length():
 		n += 1.0 if s.unicode_at(i) > 0x2e80 else 0.56
@@ -413,7 +413,7 @@ static func _p43_meta_rank(t: String) -> int:
 	if XTianqiResist.kinds_on() and _re("^伤害类型[：:]", t):  # T889 给启封卡表头加的一行，跟在「目标」后面自己占一格；西游档有两招原文带这行，照旧不认
 		return 1
 	for i in P43_META.size():
-		if RegEx.create_from_string(P43_META[i]).search(t) != null:
+		if _rx(P43_META[i]).search(t) != null:
 			return i
 	return -1
 
@@ -433,7 +433,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 	var kind := kind_of(obj)
 	var gear := kind == "weapon" or kind == "armor"
 	width = maxf(200.0, width)
-	var names: Array = XDB.system().get("terms", {}).get("params", [])
+	var names: Array = XTianqiGearCard.param_names()
 	var title = null
 	var quality = null
 	var tags := []
@@ -444,7 +444,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 	var flavor := []
 	var price := []
 	var desc := XTianqiAffixText.desc_base_of(obj) if gear else str(obj.get("description", ""))
-	var esc_re := RegEx.create_from_string(P43_ESC)
+	var esc_re := _rx(P43_ESC)
 	for index in rows.size():
 		var src = rows[index]
 		if not src is Array:
@@ -458,7 +458,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 			continue
 		if str(src[0]) == desc or (index == 1 and src[1] != null and int(src[1]) == DESC_SIZE):
 			var lines := Array(str(src[0]).replace("\r\n", "\n").split("\n")).map(func(x): return _js_trim(str(x))).filter(func(x): return x != "")
-			if lines.size() > 1 and str(lines[0]).length() <= 8 and RegEx.create_from_string("[。，！？,.!?：:]").search(lines[0]) == null:
+			if lines.size() > 1 and str(lines[0]).length() <= 8 and _rx("[。，！？,.!?：:]").search(lines[0]) == null:
 				tags.append(lines.pop_front())
 			if not lines.is_empty():
 				flavor.append(_p43_row("\n".join(lines), P43_SIZE.small, P43_FLAVOR_COLOR))
@@ -475,7 +475,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 		if _re(P43_DROP, t):
 			continue
 		if gear:
-			var p := RegEx.create_from_string("^(.+?)[：:]\\s*(-?\\d+(?:\\.\\d+)?)$").search(t)
+			var p := _rx("^(.+?)[：:]\\s*(-?\\d+(?:\\.\\d+)?)$").search(t)
 			if p != null and _p43_lead(str(src[0])) == "" and names.has(p.get_string(1)) and src[1] != null and int(src[1]) <= OTHER_SIZE:
 				params.append({"name": p.get_string(1), "value": p.get_string(2), "color": src[2]})
 				continue
@@ -567,7 +567,7 @@ static func unique_global_keys() -> Array:
 
 
 static func _unique_canon(t: String) -> String:
-	return RegEx.create_from_string("全伤(?:害)?").sub(t, "全属性伤害", true)
+	return _rx("全伤(?:害)?").sub(t, "全属性伤害", true)
 
 
 ## U.keysOf：本件备注＋原型备注的标签；独立实例另认备注里出现的全局键；数据库已撤的不算
@@ -592,8 +592,8 @@ static func unique_mark(obj: Dictionary, rows: Array) -> void:
 	var keys := unique_keys(obj)
 	if keys.is_empty():
 		return
-	var color := RegEx.create_from_string("^(?:(?:\\\\|\u001b)c\\[\\d+\\])+")
-	var effect := RegEx.create_from_string("^(?:混沌神话特效|神话特效|太古特效|mod特效|Mod特效|特效|效果|光环|连击|符石|被动|技能|套装(?:\\(\\d+\\))?)(?:[:：]|[（(])")
+	var color := _rx("^(?:(?:\\\\|\u001b)c\\[\\d+\\])+")
+	var effect := _rx("^(?:混沌神话特效|神话特效|太古特效|mod特效|Mod特效|特效|效果|光环|连击|符石|被动|技能|套装(?:\\(\\d+\\))?)(?:[:：]|[（(])")
 	for r in rows:
 		var text := str(r[0]) if r[0] != null else ""
 		if text == "" or text.contains(UNIQUE_MARK) or text == str(obj.get("name", "")) or text == str(obj.get("description", "")):
@@ -606,7 +606,7 @@ static func unique_mark(obj: Dictionary, rows: Array) -> void:
 		for k in keys:
 			if _unique_canon(text).contains(_unique_canon(k)):
 				var lead := text.substr(0, text.length() - stripped.length())
-				var body := RegEx.create_from_string("^([^：:\\s\\\\\u001b]{1,8}):").sub(stripped.substr(head.length()), "$1：")
+				var body := _rx("^([^：:\\s\\\\\u001b]{1,8}):").sub(stripped.substr(head.length()), "$1：")
 				r[0] = lead + head + UNIQUE_MARK + body
 				break
 
@@ -622,7 +622,7 @@ static func equipment_rows(rows: Array) -> Array:
 		_white_stat_re = RegEx.create_from_string("^(?:最大生命值|最大魔法值|生命值|魔法值|物理攻击力?|魔法攻击力?|攻击力|防御力|魔法防御|敏捷|幸运|命中率?|暴击(?:率|伤害)?|反击率?|闪避率?|魔法闪避率?|攻击速度|全属性(?:伤害)?|全闪避|暴击闪避率?|魔法反射率?|魔法反击率?|物理魔法闪避|爆闪|爆伤|攻击次数|(?:物|魔|火|冰|雷|暗|光|水|土|风|毒)伤|每级全属性|进化后每级全属性)[：:＋+－\\-\\d、， ,/]")
 		_blue_head_re = RegEx.create_from_string("(?i)^\\\\c\\[1\\](?:特效|效果|成长)[：:]")
 		_color_code_re = RegEx.create_from_string("(?i)\\\\c\\[\\d+\\]")
-	var any_color := RegEx.create_from_string("(?i)\\\\c\\[[1-9]\\d*\\]")
+	var any_color := _rx("(?i)\\\\c\\[[1-9]\\d*\\]")
 	var stats := []
 	var kept := []
 	var first := -1
@@ -654,8 +654,8 @@ static var EFFECT_SORT_V041 := true
 
 
 static func _plain41(t) -> String:
-	var t2 := RegEx.create_from_string("(?i)(?:\\\\|\u001b)c\\[\\d+\\]").sub(_terms(str(t)), "", true)
-	return RegEx.create_from_string("[\\s:：]").sub(t2, "", true)
+	var t2 := _rx("(?i)(?:\\\\|\u001b)c\\[\\d+\\]").sub(_terms(str(t)), "", true)
+	return _rx("[\\s:：]").sub(t2, "", true)
 
 
 ## 云裳天衣（7920～7935）：setItem 前原版 refreshYunshangText 把备注里的 <pos=APs …> 行挪到末尾（其余行在前，<quality:N> 也就在说明行之前），
@@ -678,7 +678,7 @@ static func sort_effects(obj: Dictionary, rows: Array) -> void:
 			rows.remove_at(i)
 	var source := {}
 	var q := 0
-	var re := RegEx.create_from_string("(?i)<quality:\\s*(\\d+)>|<pos=\\S+\\s+text=([\\s\\S]*?)\\s+size=")
+	var re := _rx("(?i)<quality:\\s*(\\d+)>|<pos=\\S+\\s+text=([\\s\\S]*?)\\s+size=")
 	for m in re.search_all(_sort_note(obj)):
 		if m.get_string(1) != "":
 			q = int(m.get_string(1))
@@ -688,8 +688,8 @@ static func sort_effects(obj: Dictionary, rows: Array) -> void:
 	var base_id := int(obj.get("originalBaseItemId", obj.get("baseItemId", obj.get("base", obj.get("id", 0)))))
 	var b := XDB.rec(table, base_id)
 	var base_rank := XSafeSell.rank(XQuality.legacy(b)) if not b.is_empty() else 0
-	var kind_re := RegEx.create_from_string("(?i)^(?:混沌神话|混沌|神话|太古|mod)特效|^(?:特效|效果|成长)")
-	var blue_re := RegEx.create_from_string("(?i)(?:\\\\|\u001b)c\\[[1-9]\\d*\\]")
+	var kind_re := _rx("(?i)^(?:混沌神话|混沌|神话|太古|mod)特效|^(?:特效|效果|成长)")
+	var blue_re := _rx("(?i)(?:\\\\|\u001b)c\\[[1-9]\\d*\\]")
 	var at := []
 	var effects := []
 	for n in rows.size():
@@ -1054,8 +1054,8 @@ static func _extra_row(rows: Array, pos: Array, line: String, normal: String) ->
 
 ## CodexDisplay.text；跟到 v0.62.12 另套 installEquipmentDetailV041Runtime（v0.43）：「（全）武器伤（害）＋N%」写成「装备武器时，技能伤害＋N%」
 static func _terms(text: String) -> String:
-	text = RegEx.create_from_string("全伤(?:害)?").sub(text, "全属性伤害", true)
-	return RegEx.create_from_string("(?:全)?武器伤(?:害)?(?=[＋+]\\s*[\\d.]+%)").sub(text, "装备武器时，技能伤害", true)
+	text = _rx("全伤(?:害)?").sub(text, "全属性伤害", true)
+	return _rx("(?:全)?武器伤(?:害)?(?=[＋+]\\s*[\\d.]+%)").sub(text, "装备武器时，技能伤害", true)
 
 
 # ---- installDamageElementRuntime ----
@@ -1263,12 +1263,20 @@ static func _compact(text: String) -> String:
 		["^等级成长[：:]", "成长："], ["；实际消耗以技能列表为准", ""], ["；无(?:MP、TP|魔法、TP)消耗", ""],
 		["^生效条件：(.+?)(?:且|、)已(?:学会|习得)本被动$", "生效条件：$1"]]
 	for r in reps:
-		t = RegEx.create_from_string(r[0]).sub(t, r[1], true)
+		t = _rx(r[0]).sub(t, r[1], true)
 	return t
 
 
+## 正则只编一次（T907）：排一张卡要用上百次，原来每次现编，占了排牌大半时间
+static var _res := {}
+static func _rx(p: String) -> RegEx:
+	if not _res.has(p):
+		_res[p] = RegEx.create_from_string(p)
+	return _res[p]
+
+
 static func _re(p: String, t: String) -> bool:
-	return RegEx.create_from_string(p).search(t) != null
+	return _rx(p).search(t) != null
 
 
 static func _is_info(t: String) -> bool:
@@ -1915,7 +1923,7 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 	var kind := kind_of(obj) if not obj.is_empty() else ""
 	var gear := kind == "weapon" or kind == "armor"
 	var growth_gear := gear and XGrowthHelp.target(obj)
-	var esc := RegEx.create_from_string(_SEC_ESC)
+	var esc := _rx(_SEC_ESC)
 	var code_re := RegEx.create_from_string("(?i)^(?:\\\\|\u001b)c\\[(\\d+)\\]")
 	var gaps := rows.any(func(r): return r is Array and _gap_row(r))
 	var block := 0
@@ -2052,6 +2060,8 @@ static func skin_card_data(rows: Array, obj := {}, tag_actor = null) -> Dictiona
 			card["category_tag"] = cat_tag
 		if XTianqiSkillCategory.panel_v2_on():
 			XTianqiSkillCategory.build_skill_card(card, buckets, obj, ta)
+	if XTianqiGearCard.applies(obj):  # T907：启封装备卡照技能面板排
+		XTianqiGearCard.dress(card, obj, tag_actor if tag_actor != null else scene_actor)
 	return card
 
 
