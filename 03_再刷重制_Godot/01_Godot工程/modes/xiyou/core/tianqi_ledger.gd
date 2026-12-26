@@ -1384,6 +1384,14 @@ static func _nine_kept_of(a, o: Dictionary, code: int) -> Array:
 	return out
 
 
+## 一件装备本身留下的特性（code 34／61），不看是谁穿：T907 装备卡写「连击」「再动」时用
+static func nine_kept_traits_of(o: Dictionary, code: int) -> Array:
+	var stopped := NINE_OFF and active() and bucket_of(o) in NINE_OFF_BUCKETS
+	var set_ones := XTianqiSkills.gear_set_traits(o) if stopped else []
+	return o.get("traits", []).filter(func(t): return int(t.code) == code and (not NINE_OFF or not t.has("_codexOrb")) \
+		and (not stopped or set_ones.any(func(e): return int(e.get("code", -1)) == code and int(e.get("dataId", -1)) == int(t.get("dataId", -1)))))
+
+
 ## 天启篇的特性 34 合计（Game_BattlerBase.attackTimesAdd 同口径，不小于 0）
 static func nine_attack_times(a) -> float:
 	var v := 0.0

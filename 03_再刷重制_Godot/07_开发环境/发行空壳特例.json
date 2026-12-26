@@ -359,7 +359,12 @@
     "XTianqiMiemieziSoul.learns": "T921：actor_advanced.gd 的 _king_confirm 只在 _king_row（XTianqiMiemieziSoul.owns）为真时才走，空壳 owns 恒 false，走不到",
     "XTianqiMiemieziSoul.show_data": "T921：actor_advanced.gd 的 _king_confirm 只在 _king_row（XTianqiMiemieziSoul.owns）为真时才走，空壳 owns 恒 false，走不到",
     "XTianqiMiemieziSoul.lack": "T921：advance.gd 的 missing 调 out.append_array，空壳返回 [] 不追加，西游档真脚本恒 []",
-    "XTianqiSave.section": "T901：demon_crown.gd 只在 _tq_local(s)（即 XTianqi.active(s) 为真）时才调 _tq_sec(s)，西游发行包里 XTianqi.active 恒 false，走不到；真脚本在非天启档也返回不落盘空字典"
+    "XTianqiSave.section": "T901：demon_crown.gd 只在 _tq_local(s)（即 XTianqi.active(s) 为真）时才调 _tq_sec(s)，西游发行包里 XTianqi.active 恒 false，走不到；真脚本在非天启档也返回不落盘空字典",
+    "XTianqiGearCard.base_params": "T907：装备页取主属性，只在 XTianqiGearCard.on() 为真时调；空壳 on() 恒 false，西游档走 XTianqiGear.effective_params",
+    "XTianqiGearCard.bought": "T907：商店「变化」，只在 XTianqiGearCard.on() 为真时调，西游档走旧比法",
+    "XTianqiGearCard.flat_rows": "T907：装备详情页，只在 XTianqiGearCard.applies 为真时调，西游档走 XHelpCard.detail_rows",
+    "XTianqiGearCard.pack_pages": "T907：商人页分页，只在 XTianqiGearCard.applies 为真时调，西游档走本页自己的 pack_pages",
+    "XTianqiAffixText.grade_name": "T907：熔炼选条行首小方块（\\TQG）才画，西游文字里没有这个代码"
   },
   "_已确认空值安全说明": "T149：被西游代码调用、空壳按类型返回 []／{}／\"\"／null 的成员，逐个核对调用处后登记在此（值是理由）。新加的天启篇函数被西游档调用时，check 会要求来这里登记或写特例。",
   "XTianqiSkillCategory.compress_skill_meta": "meta",
@@ -383,5 +388,9 @@
   "XTianqiFukong.retarget_segment": "seg",
   "XTianqiFukong.cri_bonus": "0.0",
   "XTianqiMiemieziSoul.rank": "0",
-  "XTianqiAffixText.desc_base_of": "str(obj.get(\"description\", \"\"))"
+  "XTianqiAffixText.desc_base_of": "str(obj.get(\"description\", \"\"))",
+  "XTianqiGearCard.param_names": "XDB.system().get(\"terms\", {}).get(\"params\", [])",
+  "XTianqiGearCard.merge_compare": "old_sec",
+  "XTianqiGearCard.real_delta": "0",
+  "XTianqiAffixText.grade_fill": "0.0"
 }

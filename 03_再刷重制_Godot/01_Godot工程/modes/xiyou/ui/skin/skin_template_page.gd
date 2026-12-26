@@ -222,11 +222,17 @@ func set_items(arr: Array, index := -1) -> void:
 	list_panel.queue_redraw()
 
 
+var _fold_by_data := false   # 折叠是牌数据要的（启封装备卡），不是页面自己开的：换成别的牌就还原
+
 func set_card(d: Dictionary) -> void:
 	var base := {"icon": null, "title": "", "title_color": XUiSkin.TEXT, "subtitle": "", "notice": "", "desc": "", "sections": [], "buttons": [], "button_index": -1}
 	base.merge(d, true)
 	if focus == "card" and not d.has("button_index") and not (base.buttons as Array).is_empty():
 		base.button_index = 0   # 焦点在牌上时换了牌内容，仍落在第一个按钮
+	var want_fold := bool(d.get("fold", false))
+	if _fold_by_data and not want_fold:
+		base["fold"] = false
+	_fold_by_data = want_fold and (_fold_by_data or not card.fold)
 	card.setup(base)
 	_place_targets()
 

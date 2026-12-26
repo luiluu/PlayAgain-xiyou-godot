@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""T907：启封装备卡反查（只读）。拿装备原说明的每一句、每个能给效果的标签和特性，逐条对卡面。
+
+单独跑：python3 03_转换工具/装备卡反查.py <装备卡导出.json> [--out=<目录>]；装备卡核数.py 每次也会带着跑。
+三类：①卡上有 ②代码里没有所以不写（每句带在哪查过、为什么）③代码里有但卡上没写（必须是 0，有就退出码 1）。
+标签和特性按下面两张登记表认，没登记的种类直接算第③类，新标签漏不掉。
+说明里写了、卡上也写了、但数据里没找到读取方的另列「待查实」，不算漏写。
+装备号被技能、公共事件、状态或代码点名的，判「没有」时必须在 装备卡反查_人工判定.json 里写明理由。
+"""
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+MODE = ROOT / "01_Godot工程/modes/xiyou"
+JUDGE = HERE / "装备卡反查_人工判定.json"
+PUNCT = re.compile(r"[\W_]+")
+NUM = re.compile(r"(?<![\d.])\d+(?:\.\d+)?")
+
+
+def bare(s):
+    return PUNCT.sub("", s)
+
+
+def nums(s):
+    return {"%g" % float(x) for x in NUM.findall(s.replace(",", ""))}
+
+
+def has(*labels):
+    """卡上有没有这几种名目的行"""
+    return lambda v, m: any(a in labels for a, b in v["card"]["rows"])
+
+
+XP = ["命中", "闪避", "暴击率", "避暴", "魔闪", "反射", "反击", "回生", "回魔", "回气"]
+SP = ["仇恨", "防御", "受疗", "", "魔法?消耗|魔耗", "充能", "物理承伤|^承伤", "魔法承伤|^承伤", "地形", "经验"]
+P8 = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
+EL = dict(enumerate(json.loads((MODE / "generated/db/System.json").read_text(encoding="utf8"))["elements"]))
+
+
+def label(k):
+    """能力键在卡上该叫什么（正则）。认的是名目，不看卡面模块给的键"""
+    head, _, sub = k.partition(":")
+    if re.match(r"x\d$", head):
+        i = int(head[1])
+        return {0: "^命中", 1: "^闪避|全闪避", 2: "^暴击率", 3: "避暴|全闪避", 4: "魔闪|全闪避", 5: "反射", 6: "反击"}.get(i, XP[i])
+    if re.match(r"s\d$", head):
+        return SP[int(head[1])]
+    if re.match(r"p\d$", head):
+        return P8[int(head[1])] + "|全属性"
+    if head in ("el", "eln"):
+        e = int(sub)
+        return "治疗" if e == 10 else "(?:%s).*伤害" % EL.get(e, "没有这一系") + "|全系伤害"
+    if head == "rate":
+        return "(?:%s|所有元素).*承伤" % EL[int(sub)]
+    if head == "pen":
+        return "(?:%s).*无视防御|^无视防御" % EL.get(int(sub), "无")
+    if head == "flat":
+        return "每段.*承伤"
+    if head == "sk":
+        return {"A": "1～", "B": "40 级|1～45|40～45", "C": "三阶"}[sub] + ".*技能"
+    return {"crit": "爆伤", "bonus": "所有伤害", "spd": "攻速", "wt": "持.*伤害|武器伤害", "race": "对.*伤害", "cri": "暴击率", "use": "消耗", "skp": "「.*伤害", "imm": "免疫", "sr": "抵抗", "dr": "抵抗", "tpmax": "上限"}.get(head, ".")
+
+
+def shown(v, k):
+    pat = label(k)
+    return any(re.search(pat, b) for a, b in v["card"]["nums"]) or any(re.search(pat, a + " " + b) for a, b in v["card"]["rows"] if a not in ("命中", "专属", "开场", "治疗") and k.partition(":")[0] in ("imm", "sr", "dr", "wt", "tpmax", "s0", "s1", "s2", "s4", "s5", "s9"))
+
+
+def stat(prefix):
+    """能力数据里有这一项，而且卡上真有对应名目的行（数由 装备卡核数.py 对）"""
+    def f(v, m):
+        ks = [k for k in v["stats"].get("cap", {}) if k == prefix or k.partition(":")[0] == prefix.rstrip(":")]
+        if isinstance(m, dict) and prefix in ("rate", "sr", "dr", "imm"):
+            ks = [k for k in ks if k.endswith(":%d" % m["dataId"])]
+        elif isinstance(m, str):
+            i = re.match(r"[^:：]*?(\d+|[ABC])\s*[:：]", m)
+            if i and i[1] in "ABC" or i and prefix != "skp":
+                ks = [k for k in ks if k.partition(":")[2] in ("", i[1].lstrip("0"))]
+        return bool(ks) and all(shown(v, k) for k in ks)
+    return f
+
+
+def name(words):
+    """卡上名目或行里出现这个词"""
+    return lambda v, m: any(re.search(words, a + " " + b) for a, b in v["card"]["nums"] + v["card"]["rows"] + v["card"]["cells"])
+
+
+def ok(v, m):
+    return True
+
+
+# 标签 → (卡上怎么找, 说明)。第一项是 None 表示没有效果或没人读，第二项写理由
+NOREAD = "core、battle、ui 全库搜过，只从技能备注读，写在装备上的没人读"
+TAGS = [
+    (r"pos=|/?Prefixes$|/?Prefix|dh$|quality$|ici$|Random Variance$|Weapon Image$|Upgrade Slots$", None, "显示、改名、随机浮动、贴图用，不给效果"),
+    (r"req_level$|req_actors$", None, "使用条件，卡头和专属行另有"),
+    (r"(?:item|Item|Variable) .*Price$|Not (?:Sellable|Discardable)$|kms_shop_stock$|/?Disassemble Pool$", None, "商店、分解用，不给效果"),
+    (r"(?:hp|mp|atk|def|mat|mdf|agi|luk|mhp|mmp)$", ok, "基础属性，算进基础属性格（XTianqiGear.effective_params）"),
+    (r"(?:mhp|mmp|atk|def|mat|mdf|agi|luk) Param [+-]\d+ per Level$", ok, "法宝每级成长，算进基础属性格"),
+    (r"Magic Weapon$|Init (?:Level|Exp)$|Max Level$", None, "法宝等级，卡上「等级」格"),
+    (r"Magic Weapon Learn Skill", None, "法宝学技能在启封停用"),
+    (r"/?Custom Parameters$", lambda v, m: v["card_custom"] or name("每升 1 级|养成已加")(v, m), "人物等级成长"),
+    (r"Equip LevelUp Trait Armor$", ok, "升级继承特性，并进能力行（法宝等级 0 时不加）"),
+    (r"Equip Suit$", lambda v, m: bool(v["card"]["suits"] or v["fixed"]), "套装或单件固定特效"),
+    (r"Element Amplify\s+\d+$", lambda v, m: any(shown(v, k) for k in v["stats"].get("cap", {}) if re.match(r"eln?:%d$" % int(re.search(r"\d+", m)[0]), k)) or v["amp0"](int(re.search(r"\d+", m)[0])), "元素增幅，逐数在核数里对"),
+    (r"passiveHarmRe\d+$", stat("flat"), "减伤线"),
+    (r"DepassiveHarmRe\d+$", stat("pen"), "破防线"),
+    (r"passiveCrHarmRi$", stat("crit"), "爆伤线"),
+    (r"passiveHarmRi$", stat("bonus"), "伤害加成线"),
+    (r"SkillTypesDvup[ABC]$", stat("sk"), "技能线"),
+    (r"SkillPass\d+$", stat("skp"), "招式线"),
+    (r"SkETypeHarmRi\d+$", stat("wt"), "持械增伤"),
+    (r"SkillCriPush(?:Mf|Zj|All|\d+)$", stat("cri"), "技能暴击率"),
+    (r"ConsumeReduce(?:Mf|Zj|All|\d+)$", stat("use"), "消耗"),
+    (r"Element Reflect \d+$", name("反弹|反射"), "元素反弹"),
+    (r"EnemyRaceBo\d+$", stat("race"), "种族增伤"),
+    (r"passiveELUP\d+$", lambda v, m: stat("el")(v, m) or None, "被动元素增幅，只认启封名单（XTianqiSkills.is_passive_elup_obj）"),
+    (r"(?:Start(?:WT|AE|RomAct|RomEme)?PushState|PushState|PushsubState|RecPushState)\d+$", "push", "开场、命中、治疗挂的状态"),
+    (r"Replace Attack$|Weapon Unleash \d+%$", has("普攻"), "换普攻"),
+    (r"Share(?:Learn)?Skill$", "skill", "装备带来的技能"),
+    (r"SkillCertainHit$", name("必中"), "必中"),
+    (r"AgainUse(?:All|Mf|Zj)$", None, "再释放，启封九线停用（XTianqiLedger 九线表）"),
+    (r"SvPngFd$", name("体型"), "体型放大"),
+    (r"passive(?:SPBST|PBST|XPBST|WPNM)\d+$|passive(?:APLUS|EXTTP|IRUP|STREG\d+)$", None, NOREAD),
+    (r"/?ImmunityBuff(?:Obbs)?$|/?BuffTimeReduce$|/?BuffTimeAdd$|learningSkill\d*$|lx$|Passive State$|itemRateUp$", None, "core、battle、ui 全库搜过，没有读取方"),
+    (r"PushDct$|KyoUnique$", None, "唯一去重、外框标记，本身不给数；写的那句在说明里另核"),
+    (r"YunshangRobe$|GarouRelicStage$|CodexRavenArtifact$|AlienTransition$|Codex(?:Tusu|Xuan|Heartsteel|Leviathan|Hubris|Ataraxia|DemonCrown|Cat|QiyuWeapon29)$|GuyuRelic$|YunshangRelic$|ClaudeShuangSource$|Port1227Source$", "own", "专属模块的装备，说明逐句写在卡上"),
+]
+TRAITS = {
+    11: (lambda v, t: abs(t["value"] - 1) < 1e-9 or stat("rate")(v, t), "元素承伤"),
+    12: (stat("dr"), "能力下降抗性"),
+    13: (lambda v, t: stat("sr")(v, t) or name("%g%%" % ((1 - t["value"]) * 100))(v, t), "状态抗性"),
+    14: (stat("imm"), "状态免疫"),
+    21: (lambda v, t: abs(t["value"] - 1) < 1e-9 or stat("p%d" % t["dataId"])(v, t), "属性倍率"),
+    22: (lambda v, t: abs(t["value"]) < 1e-9 or stat("x%d" % t["dataId"])(v, t) or v["zero"](22, t["dataId"], 0), "命中等十项"),
+    23: (lambda v, t: abs(t["value"] - 1) < 1e-9 or stat("s%d" % t["dataId"])(v, t) or v["zero"](23, t["dataId"], 1), "仇恨、承伤等十项"),
+    31: (lambda v, t: t["dataId"] <= 1 or name("攻击属性")(v, t), "攻击属性（物理是默认，不写）"),
+    32: ("state", "普攻附带状态"),
+    33: (lambda v, t: abs(t["value"]) < 1e-9 or stat("spd")(v, t) or v["zero"](33, t["dataId"], 0), "攻速"),
+    34: (None, "攻击次数，启封九线停用"),
+    61: (None, "再动，启封九线停用"),
+    35: (None, "攻击技能（特性 35）：core、battle 全库搜过，没有读取方"),
+    41: (None, "准用战技：全部职业本来就有，不给新东西"),
+    42: (name("战技|魔法"), "封技能类"),
+    43: ("skill", "装备带来的技能"),
+    51: (has("可用"), "可用武器"),
+    52: (has("可用"), "可用防具"),
+    53: (name("不能更换"), "锁定栏"),
+    54: (name("占用副手|不能装备"), "封栏"),
+    55: (has("双持"), "双持"),
+    62: (name("掩护"), "掩护"),
+    64: (has("队伍"), "队伍能力"),
+}
+# 句子判成这一类时，卡上得有哪种行
+MADE = {"push": ("开场", "命中", "治疗", "普攻命中", "暴击"), "aura": ("光环", "被动", "习得"), "learn": ("光环", "被动", "习得", "附加"), "growth": ("成长",), "attack": ("普攻",), "when": ("被动",),
+        "party": ("可用", "双持", "限制", "队伍", "属性", "附加")}
+WHERE = {
+    "sk": "技能线标签 SkillTypesDvup／SkillPass", "bonus": "伤害加成标签 passiveHarmRi", "crit": "爆伤标签 passiveCrHarmRi", "el": "元素增幅（Element Amplify、passiveELUP 名单）", "eln": "元素固定值（Element Amplify +数）",
+    "pen": "无视抗性标签 DepassiveHarmRe", "flat": "减伤标签 passiveHarmRe、特性 11、特性 23", "use": "消耗标签 ConsumeReduce、特性 23", "x": "特性 22", "s": "特性 23", "p": "特性 21、基础属性", "cri": "技能暴击标签 SkillCriPush",
+    "wt": "持械标签 SkETypeHarmRi", "imm": "特性 14", "spd": "特性 33", "act": "特性 61", "hits": "特性 34", "again": "AgainUse 标签", "tpmax": "passiveEXTTP（只认技能上的）",
+}
+
+
+def load(f):
+    return json.loads((MODE / "generated/db" / (f + ".json")).read_text(encoding="utf8"))
+
+
+def refs():
+    """技能、公共事件、状态里点名的装备号：{"A:1903": ["技能 562 …"]}"""
+    out = collections.defaultdict(list)
+    for f, cn in (("Skills", "技能"), ("CommonEvents", "公共事件"), ("States", "状态")):
+        for r in load(f):
+            if r and not (f == "CommonEvents" and str(r.get("name", "")).startswith("招募")):
+                for a, i in set(re.findall(r"data(Armors|Weapons)\[(\d+)\]", json.dumps(r, ensure_ascii=False))):
+                    out[("A:" if a == "Armors" else "W:") + i].append("%s %d %s" % (cn, r["id"], r.get("name", "")))
+    for (kind, i), names in rework_refs().items():
+        out[("A:" if kind == "armor" else "W:") + str(i)] += names
+    for f in sorted(MODE.rglob("*.gd")):   # 角色模块里写死的底装备号：const ARMOR := 4577 这类
+        for name, i in re.findall(r"^const (\w*(?:ARMOR|WEAPON)\w*) := (\d{3,})\b", f.read_text(encoding="utf8"), re.M):
+            out[("W:" if "WEAPON" in name else "A:") + i].append("代码 %s %s" % (f.name, name))
+    return out
+
+
+def rework_refs():
+    """启封技能改写表里用 "e装备号" 点名的（条件、上限、几率、治疗量、回合数……）：{("armor", 3588): ["启封技能表 actors/13/heal_mult"]}。
+    底号两边都有时按 gear 表登记的类别认（同 XTianqiSkills.owns）"""
+    s = json.loads((MODE / "tianqi_data/skill_rework.json").read_text(encoding="utf8"))
+    kinds = collections.defaultdict(list)
+    for k in s.get("gear", {}):
+        if ":" in k:
+            kinds[int(k.split(":")[1])].append(k.split(":")[0])
+    out = collections.defaultdict(list)
+
+    def add(i, path):
+        ks = kinds.get(i) or ["weapon", "armor"]
+        for kd in ks if len(ks) == 1 else ["weapon", "armor"]:
+            if path not in out[(kd, i)]:
+                out[(kd, i)].append(path)
+
+    def walk(o, path):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                m = re.fullmatch(r"e(\d+)", k)
+                if m:
+                    add(int(m[1]), "启封技能表 " + path)
+                walk(v, path + "/" + k if path else k)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, path)
+        elif isinstance(o, str):
+            m = re.fullmatch(r"e(\d+)", o) or re.fullmatch(r"(weapon|armor):(\d+)", o)
+            if m and m.lastindex == 1:
+                add(int(m[1]), "启封技能表 " + path)
+            elif m and "启封技能表 " + path not in out[(m[1], int(m[2]))]:
+                out[(m[1], int(m[2]))].append("启封技能表 " + path)
+
+    walk({k: v for k, v in s.items() if k != "gear"}, "")
+    return out
+
+
+SAME = [("几率", "概率"), ("机率", "概率"), ("你的", ""), ("你", ""), ("敌人", "目标"), ("对方", "目标"), ("暴击伤害", "爆伤"), ("最终伤害", "伤害"), ("暴伤", "爆伤"), ("法力", "魔法"), ("能量", "TP"), ("攻击力", "物攻"),
+        ("物理攻击", "物攻"), ("魔法攻击", "魔攻"), ("物防", "物抗"), ("魔防", "魔抗"), ("双防", "双抗"), ("收到", "受到"), ("恢复", "回复"), ("时时", "时"), ("雷电意外", "雷电以外"), ("任何", ""), ("所有", ""), ("都会", ""), ("必定命中", "必中"), ("下一次", "下次")]
+
+
+def norm(t):
+    """把原版的几种写法换成卡上的写法再比：*150%→×1.5、减伤 600→承伤每段 600、几率→概率……"""
+    t = t.replace("％", "%").replace("＋", "+")
+    t = re.sub(r"最大MP[,，]HP", "最大魔法、最大生命", t)
+    for a, b in SAME:
+        t = t.replace(a, b)
+    t = re.sub(r"受到攻击的?(?:概率|率)", "仇恨", t)
+    t = re.sub(r"[*xX×]\s*(-?\d+(?:\.\d+)?)%", lambda m: "×%g" % (float(m[1]) / 100), t)
+    t = re.sub(r"(?:减伤|(?:受到的?)?伤害(?:降低|减少|-))\s*(\d{2,})(?![\d.]*%)", r"承伤每段\1", t)
+    return re.sub(r"(\d)[wW](?![a-zA-Z])", r"\1万", t)
+
+
+def clauses(line):
+    t = norm(re.sub(r"\\lock\[1\]", "", line).strip())
+    t = re.sub(r"^◆唯一\s*", "", t)
+    t = re.sub(r"^(?:固有)?(?:特效|效果|符石)(?:（(?:常驻|唤醒)）)?\s*[：:]\s*", "", t)
+    if "每级" not in t:
+        t = t.replace("　", "，")
+    return [c.strip() for c in re.split(r"[，,；;。（）()]|(?<=%)、", t) if bare(c)]
+
+
+def close(c, tbare):
+    """措辞改过的句子：汉字两两相连，有一半以上还在卡上"""
+    zh = "".join(re.findall(r"[\u4e00-\u9fff]", c))
+    two = [zh[i:i + 2] for i in range(len(zh) - 1)]
+    return not two or sum(x in tbare for x in two) * 2 >= len(two)
+
+
+def said(c, text, tnums, tbare):
+    """这一小句在卡上写着吗：数全在、话里有两个字以上对得上；没数的整句都在"""
+    b = bare(c)
+    if b in tbare:
+        return True
+    q = re.search(r"[“'](.+?)[”']", c)
+    if q and not nums(c) and bare(q[1]) in tbare:   # 「获得'X'效果」：卡上有 X 那行
+        return True
+    n = nums(re.sub(r"\d+\s*[-～~、]\s*\d+(?=\s*(?:级|技))", "", c))
+    if not n or not n <= tnums:
+        return False
+    zh = re.findall(r"[\u4e00-\u9fff]", c)
+    return sum(1 for a, d in zip(zh, zh[1:]) if a + d in tbare) >= 1
+
+
+def check(d):
+    judge = json.loads(JUDGE.read_text(encoding="utf8")) if JUDGE.exists() else {}
+    ref = refs()
+    skills = {r["id"]: r for r in load("Skills") if r}
+    states = {r["id"]: r for r in load("States") if r}
+    raw_w, raw_a = load("Weapons"), load("Armors")
+    res = {"on": [], "none": [], "miss": [], "open": []}
+    for k, v in d.items():
+        if not v["card"]:
+            continue
+        nm = v["name"]
+        put = lambda kind, what, why: res[kind].append((k, nm, what, why))
+        card = v["card"]
+        text = "\n".join([a + " " + b for q in ("cells", "nums", "rows", "suits", "affix") for a, b in card[q]] + [card["desc"], card.get("sub", "")] + card["detail"])
+        text = norm(text)
+        tn, tb = nums(text), bare(text)
+        v["fixed"] = v.get("fixed", [])
+        v["card_custom"] = not v.get("custom", True)
+
+        def zero(code, i, base, v=v):   # 几条特性加起来正好抵消
+            xs = [t["value"] for t in v["traits"] if t["code"] == code and t["dataId"] == i]
+            tot = sum(xs) if base == 0 else __import__("math").prod(xs)
+            return abs(tot - base) < 1e-9
+        v["zero"] = zero
+        v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
+        # 一、标签
+        for m in re.findall(r"<([^<>\n]+)>", v["note"]):
+            tag = re.split(r"[:：]", m)[0].strip()
+            row = next((r for r in TAGS if re.match(r[0], tag)), None)
+            if row is None:
+                put("miss", "标签 <%s>" % m[:60], "登记表里没有这种标签")
+                continue
+            want, why = row[1], row[2]
+            if want is None:
+                if why.startswith(("core", "再释放", "法宝学")):
+                    put("none", "标签 <%s>" % m[:60], why)
+                continue
+            if re.match(r"Element Amplify\s+\d{3,}$", tag):
+                put("none", "标签 <%s>" % m[:60], "没有这个编号的元素（元素只有 15 种）")
+                continue
+            if want in ("push", "skill"):
+                i = int(re.search(r"(\d+)$", tag).group(1)) if want == "push" else int(re.search(r"\d+", m[len(tag):]).group())
+                rec = (states if want == "push" else skills).get(i, {})
+                got, note = linked(want, rec, card, tb, states, v["state_names"] if want in ("push", "state") else {}, v["state_loose"])
+                put("on" if got else "none" if note else "miss", "标签 <%s>" % m[:60], note or why)
+            elif want == "own":
+                put("on", "标签 <%s>" % m[:60], why)
+            else:
+                got = want(v, m)
+                bad_space = re.search(r"[:：]\s{1,}[+-]?\d", m) and re.match(r"passive(?:Cr)?HarmRi|SkETypeHarmRi|passiveHarmRe", tag)
+                if got:
+                    put("on", "标签 <%s>" % m[:60], why)
+                elif got is None:
+                    put("none", "标签 <%s>" % m[:60], "不在启封被动元素增幅名单里，实战不读")
+                elif bad_space:
+                    put("none", "标签 <%s>" % m[:60], "冒号后多了空格，实战的读法（XActor._note_scans）认不出")
+                elif re.search(r"[:：]\s*[+-]?0+%?$", m):
+                    put("none", "标签 <%s>" % m[:60], "数是 0")
+                else:
+                    put("miss", "标签 <%s>" % m[:60], why)
+        # 二、特性
+        for t in v["traits"]:
+            t["code"], t["dataId"] = int(t["code"]), int(t["dataId"])
+            what = "特性 %d·%d＝%g" % (t["code"], t["dataId"], t["value"])
+            if t["code"] not in TRAITS:
+                put("miss", what, "登记表里没有这种特性")
+                continue
+            want, why = TRAITS[t["code"]]
+            if want is None:
+                put("none", what, why)
+            elif want in ("state", "skill"):
+                got, note = linked("push" if want == "state" else "skill", (states if want == "state" else skills).get(t["dataId"], {}), card, tb, states, v["state_names"] if want in ("push", "state") else {}, v["state_loose"])
+                put("on" if got else "none" if note else "miss", what, note or why)
+            else:
+                put("on" if want(v, t) else "miss", what, why)
+        given = {t["dataId"] for t in v["traits"] if t["code"] == 43} | {int(x) for x in re.findall(r"<Share(?:Learn)?Skill:(\d+)>", v["note"])}
+        given = {i for i in given if linked("skill", skills.get(i, {}), {"rows": [("被动", "")]}, "", states, {})[0]}
+        got = sum(1 for a, b in card["rows"] if a in ("光环", "被动", "习得") or a == "附加" and any(bare(norm(re.sub(r"^\S{2}[:：]", "", str(skills[i]["name"])))) in bare(b) for i in given))
+        if len(given) > got:
+            put("miss", "带来的技能 %s" % sorted(given), "给了 %d 个，卡上只有 %d 行" % (len(given), got))
+        for y in v["yep"]:
+            if y == "elementReflect":
+                put("on" if re.search("反射|反弹", text) else "miss", "反射 %s" % v["yep"][y], "元素反射")
+            elif y not in ("elementAmplify", "elementAmplifyN"):
+                put("miss", "插件数据 %s" % y, "登记表里没有")
+        # 三、单件固定特效
+        for f in v["fixed"]:
+            put("on" if all(said(c, text, tn, tb) for c in clauses(f)) else "miss", "单件固定特效：" + f, "XTianqiSuitFixed")
+        # 四、说明里的每一句
+        tr = [(a, bare(norm(b)), keys) for a, b, keys in v["miss"]]
+        jd = judge.get(k, {})
+        tab = raw_w if k[0] == "W" else raw_a
+        rawrec = tab[int(k[2:])] if int(k[2:]) < len(tab) else {"traits": []}   # 表外装备（天启篇自己加的）
+        gone = {(int(t["code"]), int(t["dataId"])) for t in rawrec["traits"]} - {(t["code"], t["dataId"]) for t in v["traits"]}
+        for kind, line in v["rows"]:
+            if v["mount"] and kind in ("affix", "effect", "growth", "now", "formula"):
+                put("none", re.sub(r"\\lock\[1\]", "", line)[:80], "普通坐骑在启封只给敏捷和先制（XTianqiGear.plain_mount 先滤掉原特性）")
+                continue
+            if kind not in ("affix", "effect", "growth", "now", "formula"):
+                continue
+            for ln in line.split("\n"):
+                if re.search(r"套装[：:（(]", ln):
+                    continue   # 套装件数和内容由 装备卡核数.py 对
+                for c in clauses(ln):
+                    if re.search(r"装备、套装、种族、宝珠", c):
+                        continue   # 封顶说明，Kyo 定过不上卡（排版定稿）
+                    if re.search(r"无级别|此物品无等级限制|^使用等级[：:]?\d+$|等级上限随楼层", c):
+                        continue
+                    own = re.match(r"专属(?:武器)?\s*[：: ]\s*(.+)$|只有(.+?)能够?装备$", c)
+                    if own:
+                        who = own[1] or own[2]
+                        who = re.sub(r"^武器[：:]", "", who)
+                        put("on" if bare(who) in tb else "miss", c, "专属")
+                        continue
+                    j = next((x for x in jd if x in c), None)
+                    if j:
+                        put("on" if jd[j].startswith("卡上") else "none", c, "人工判定：" + jd[j])
+                        continue
+                    if re.search(r"×1$", c):
+                        put("none", c, "倍率正好 1，等于没有")
+                        continue
+                    if re.search(r"^光环", c) and not any(a in ("光环", "被动") for a, b in card["rows"]):
+                        put("none", c, "光环技能的加成写在技能的元素增幅标签上：增幅只从装备、状态、职业读，passiveELUP 只认启封名单，都不认技能")
+                        continue
+                    hit = [q for q in tr if bare(c) and (bare(c) in q[1] or q[1] and q[1] in bare(c) or loose(c, q[1]))]
+                    ks = [q[0] for q in hit]
+                    same = [q[0] for q in tr if q[1] == bare(c)]
+                    if not (same and all(x in ("none", "dead") for x in same)) and said(c, text, tn, tb) and (k not in ref or close(c, tb)):   # 卡面自己记了「没写」的，别被同名同数的行蒙过去
+                        put("on", c, "")
+                    elif any(x in ("row", "off") for x in ks):
+                        put("on", c, "照实际数据写成能力行（说明的数是旧的或没算封顶）")
+                    elif "多持续" not in c and any(x in MADE and any(a in MADE[x] for a, b in card["rows"]) for x in ks) or "fixed" in ks and v["fixed"] or "certain" in ks:
+                        put("on", c, "照实际数据另写成行")
+                    elif any(x in ("none", "dead") for x in ks):
+                        q = next(q for q in hit if q[0] in ("none", "dead"))
+                        if q[2] and all((21, int(x[1:])) in gone or (22, int(x[1:])) in gone for x in q[2] if re.match(r"[px]\d$", x)) and all(re.match(r"[px]\d$", x) for x in q[2]):
+                            put("none", c, "启封专属装备改写时去掉了这项特性（XTianqiGear.stat_list 的改写视图里没有）")
+                            continue
+                        if k in ref:
+                            put("miss", c, "装备号被点名（%s），要人工判定" % "、".join(ref[k][:4]))
+                        elif q[0] == "dead":
+                            put("none", c, "再动、攻击次数、再释放在启封九线停用（XTianqiLedger 九线表），特性和 AgainUse 标签都不结算")
+                        else:
+                            fam = sorted({WHERE.get(x.split(":")[0].rstrip("0123456789"), x) for x in q[2]}) or ["全部能力特性和标签"]
+                            put("none", c, "查过%s，这件没有；给的技能、状态、单件固定特效里也没有；技能、公共事件、状态和代码没有点名这个装备号" % "、".join(fam))
+                    elif "name" in ks or not nums(c) and (not hit or "text" in ks and close(c, tb) or any(x in ("push", "attack", "fixed") for x in ks)) and len(bare(c)) <= 10 and not re.search("必定?中|必定命中", c):
+                        put("on", c, "只是名字或连接的话")
+                    elif "text" in ks and nums(c) <= tn and close(c, tb):
+                        put("on", c, "原句改过措辞")
+                    else:
+                        put("miss", c, "卡上没有，也没说明去向（%s）" % ",".join(ks))
+                    if res["on"] and res["on"][-1][:3] == (k, nm, c) and "text" in ks and k not in ref and not re.search(OWN, v["note"]) and nums(c):
+                        put("open", c, "卡上照写了原句，数据里没找到对应的标签或特性")
+    return res
+
+
+OWN = r"<(?:Codex|Garou|Yunshang|Guyu|Claude|AlienTransition)"
+
+
+def loose(c, t):
+    n = nums(c)
+    m = set(re.findall(r"\d+(?:\.\d+)?", t))
+    zh = re.findall(r"[\u4e00-\u9fff]", c)
+    return bool(n) and n <= {"%g" % float(x) for x in m} and sum(1 for a, b in zip(zh, zh[1:]) if a + b in t) >= max(1, len(zh) // 3)
+
+
+def linked(kind, rec, card, tb, states, names, loose_ids=()):
+    """挂的状态、带来的技能在卡上有没有提到。返回 (有没有, 不用写的理由)"""
+    nm = str(names.get(str(rec.get("id")), rec.get("name", ""))).strip()
+    if not rec or nm in ("", "0"):
+        return False, "指向的%s是空记录" % ("状态" if kind == "push" else "技能")
+    for e in rec.get("effects") or []:
+        if kind == "push" and isinstance(e, dict) and e.get("criticalOnly"):
+            nm = names.get(str(e["id"]), states[int(e["id"])]["name"])
+    nm = norm(nm)
+    if bare(nm) in tb or bare(re.sub(r"^(?:装备|光环)[:：]", "", nm)) in tb:
+        return True, ""
+    if kind == "push":   # 状态说明不全时照写原句：要有带触发词的那句
+        return str(rec.get("id")) in loose_ids and any(a in ("附加", "开场", "命中", "治疗") and re.search("开局|开场|开战|战斗开始|造成|命中|攻击|暴击|治疗|附带|存活|死亡|全队|状态|免疫|持续|施加", b) for a, b in card["rows"]), ""
+    note = str(rec.get("note", ""))
+    eff = re.search(r"<(?:passive|SkillTypesDvup|SkillPass|Element Amplify|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note) or [t for t in rec.get("traits", []) if t]
+    if re.search(r"<(?:Element Amplify|passiveELUP)", note) and not re.search(r"<(?:passive(?!ELUP)|SkillTypesDvup|SkillPass|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note):
+        return False, "技能「%s」只有元素增幅标签：增幅只从装备、状态、职业读，passiveELUP 只认启封名单，都不认技能" % nm
+    if not eff:
+        return False, "技能「%s」没有能力标签，也没有可写的说明" % nm
+    return any(a in ("光环", "被动", "习得") for a, b in card["rows"]), ""
+
+
+def report(d, out=None):
+    res = check(d)
+    n = {k: len(v) for k, v in res.items()}
+    print("反查：①卡上有 %d 条，②代码里没有不写 %d 条，③代码里有卡上没写 %d 条；另有 %d 条照写原句、待查实" % (n["on"], n["none"], n["miss"], n["open"]))
+    if out:
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        for k, f in (("on", "反查1_卡上有.tsv"), ("none", "反查2_代码里没有.tsv"), ("miss", "反查3_漏写.tsv"), ("open", "反查_待查实.tsv")):
+            (out / f).write_text("\n".join(["装备\t名字\t内容\t依据"] + ["\t".join(x.replace("\t", " ") for x in r) for r in res[k]]) + "\n", encoding="utf8")
+    return ["%s %s：%s（%s）" % r for r in res["miss"]]
+
+
+if __name__ == "__main__":
+    dirs = [a[6:] for a in sys.argv[2:] if a.startswith("--out=")]
+    bad = report(json.loads(Path(sys.argv[1]).read_text(encoding="utf8")), dirs[0] if dirs else None)
+    for b in bad:
+        print("✗", b)
+    print("GEAR REVERSE CHECK", "FAILED %d" % len(bad) if bad else "PASSED")
+    sys.exit(1 if bad else 0)

@@ -602,12 +602,23 @@ func _merchant() -> void:
 	check("mc.pool.rows", tr.list.items.size() == pool.size() and tr.list.items[0].text == pool[0].text and tr.crumb[1] == "完整装备池", tr.list.items.size())
 	var it0: Dictionary = pool[0].item
 	check("mc.pool.card_title", tr.card.title == str(XSkinItemPage.card_data(it0).title).replace(XItemMarks.LOCK, "").strip_edges() or tr.card.title != "", tr.card.title)
-	var want := XSkinTemplatePage.help_rows(XHelpCard.desc_params(XAffixAbsorb.view(it0), 1 if XHelpCard.kind_of(it0) == "weapon" else 2))
+	var gear0: Dictionary = XAffixAbsorb.view(it0).duplicate()
+	gear0["kind"] = XHelpCard.kind_of(it0)   # 池里是数据库原件，同页面一样补上类别
+	gear0["base"] = int(it0.get("id", 0))
+	# T907：启封里翻页内容改成装备卡的排法，要对的是「卡上每一项都在某一页里」；开关关掉时照旧对说明行
+	var card_texts := func(secs: Array) -> Array:
+		var out := []
+		for sec in secs:
+			out.append_array(sec.get("cells", []).map(func(c): return str(c)))
+			out.append_array(sec.get("nums", []).map(func(c): return str(c.num) + str(c.name)))
+			out.append_array(sec.get("kv_rows", sec.get("rows", [])).map(func(r): return str(r.text)))
+		return out
+	var want: Array = card_texts.call(XSkinItemPage.card_data(gear0).sections).map(func(t): return {"text": t}) if XTianqiGearCard.applies(it0) \
+		else XSkinTemplatePage.help_rows(XHelpCard.desc_params(XAffixAbsorb.view(it0), 1 if XHelpCard.kind_of(it0) == "weapon" else 2))
 	var seen := {}
 	for pg in tr._pages:
-		for sec in pg:
-			for r in sec.rows:
-				seen[str(r.text).replace(":", "：")] = true   # T360 D250：属性行冒号统一成全角
+		for t in card_texts.call(pg):
+			seen[str(t).replace(":", "：")] = true   # T360 D250：属性行冒号统一成全角
 	var all_in := true
 	for r in want:
 		all_in = all_in and seen.has(str(r.text).replace(":", "："))
