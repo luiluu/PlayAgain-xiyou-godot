@@ -76,6 +76,53 @@ static func book_lines(id: int) -> Array:
 	return [] if d.is_empty() else [str(d.title), str(d.card)] + (d.tips as Array)
 
 
+## 单条专属的简练说明（深渊商人「珍藏」帮助区用）：标题＋正文＋补充句；不可见返回 ""
+static func help_text(key: String, s = null) -> String:
+	if not shown(key, s):
+		return ""
+	var e := XTianqiWeakAffix.entry(key)
+	var lines := PackedStringArray([HEAD + "%s（仅%s生效）" % [str(e.get("name", "")), owner_name(key)], str(e.get("card", ""))])
+	for t in e.get("tips", []):
+		lines.append(str(t))
+	return "\n".join(lines)
+
+
+## 掉落提示／列表用的简练标签：「专属·词条名（角色名）」；没有或不可见返回 ""
+static func short_tag(item, s = null) -> String:
+	var d := of_item(item, null, s)
+	return "" if d.is_empty() else HEAD + "%s（%s）" % [str(d.name), str(d.owner)]
+
+
+## 按词条键取简练标签（胜利结算页无实例只有 weak_key 时用）：「专属·词条名（角色名）」
+static func short_tag_of_key(key: String, s = null) -> String:
+	if not shown(key, s):
+		return ""
+	var e := XTianqiWeakAffix.entry(key)
+	return HEAD + "%s（%s）" % [str(e.get("name", "")), owner_name(key)]
+
+
+## 换装对比用的专属变化行 [{text, color}]（装备页右牌与装备详情对比页共用）：本人亮、别人灰，写明归谁
+static func compare_rows(cur_item, cand_item, actor = null, s = null) -> Array:
+	if not XTianqiWeakAffix.on(s):
+		return []
+	if cur_item is Dictionary and cand_item is Dictionary and is_same(cur_item, cand_item):
+		return []
+	var cur_d := of_item(cur_item, actor, s) if cur_item is Dictionary else {}
+	var cand_d := of_item(cand_item, actor, s) if cand_item is Dictionary else {}
+	if cur_d.is_empty() and cand_d.is_empty():
+		return []
+	if str(cur_d.get("key", "")) == str(cand_d.get("key", "")):
+		return []
+	var out := []
+	if not cand_d.is_empty():
+		var col := GREY if bool(cand_d.gray) else XUiSkin.GOLD_LIGHT
+		out.append({"text": "+ %s%s（仅%s生效）" % [HEAD, str(cand_d.name), str(cand_d.owner)], "color": col})
+	if not cur_d.is_empty():
+		var col := GREY if bool(cur_d.gray) else XUiSkin.DOWN
+		out.append({"text": "- %s%s（仅%s生效）" % [HEAD, str(cur_d.name), str(cur_d.owner)], "color": col})
+	return out
+
+
 ## 这件装备是谁的事：装备页给定的人优先，其次此刻装着它的队员；都没有＝null
 static func wearer(item):
 	if viewer is XActor:

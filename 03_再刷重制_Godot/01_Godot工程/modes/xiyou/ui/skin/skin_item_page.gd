@@ -229,7 +229,9 @@ func _sync_list(mode: String) -> void:
 
 
 func _row(rec: Dictionary, right: String, disabled: bool) -> Dictionary:
-	var r := {"text": XQuality.list_name(rec), "icon": int(rec.get("iconIndex", 0)), "color": XGear.color(rec), "right": right, "disabled": disabled}
+	var wtag := XTianqiWeakCard.short_tag(rec, XState.current)
+	var shown_right := ("专属·" + right if right != "" else "专属") if wtag != "" else right
+	var r := {"text": XQuality.list_name(rec), "icon": int(rec.get("iconIndex", 0)), "color": XGear.color(rec), "right": shown_right, "disabled": disabled}
 	var overlay := XTianqiJinranArt.overlay(rec, XState.current)
 	if overlay != null:
 		r.icon_overlay = overlay

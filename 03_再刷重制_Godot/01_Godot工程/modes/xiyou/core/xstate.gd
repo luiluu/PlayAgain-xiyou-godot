@@ -971,6 +971,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 				else XGear.create_prestige_drop(kind, base_id, self))  # 圣诞活动件（T798）：绑定、全职业、灵影三条混沌在 XXmasGear.create
 			if not inst.is_empty():
 				register_gear(inst, source)
+				if tianqi:
+					XTianqiWeakAffix.try_drop(inst, self)  # T958：弱者专属词条掉落（需在 register_gear 分好 tq_seed_id 后、XDropFx 前）
 				gear.append(inst)
 				# 至臻装备入包闪光（installTreasureBatchRuntime 包 gainIndependentItem，XTreasureBatch／XPrestigeNotice）
 				XTreasureBatch.note_gain(self, kind, base_id, str(inst.get("name", "")), int(inst.get("iconIndex", 0)), 1, inst)

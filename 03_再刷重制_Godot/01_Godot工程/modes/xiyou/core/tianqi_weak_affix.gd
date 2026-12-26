@@ -33,6 +33,8 @@ extends RefCounted
 
 ## 开关（O-524）：false＝专属词条在战斗里完全不生效（不引导、不记事件、不派生），装备上的专属只显示灰字
 static var ENABLED := true
+## T958 掉落开关：false＝新掉落武器不改出弱者专属（已有专属照旧生效和显示）
+static var DROP_ENABLED := true
 
 const PATH := "res://modes/xiyou/tianqi_data/weak_affix_table.json"
 const ITEM_KEY := "tianqi_exclusive"
@@ -835,12 +837,43 @@ static func _mult_line(line: String, mult: float) -> String:
 	return out + line.substr(pos)
 
 
-# ---- 掉落（接口；还没接进掉落，见文件头第六条） ----
+# ---- 掉落（T958 接进掉落与深渊商人珍藏） ----
 
-## 这件兵器能出哪些专属：开着的条目里，本人在队（含助力位）、是弱者、能装这件
+## 队里（上场 4 格＋助力位第 5 格；不含后备栏和角色仓库）的角色号
+static func party_ids(s: XState) -> Array:
+	var out := []
+	if s == null:
+		return out
+	s._ensure_slots()
+	for i in range(mini(XTianqi.HELPER_SLOT + 1, s.battle_slots.size())):
+		var id := int(s.battle_slots[i])
+		if id > 0 and s.party.has(id) and not out.has(id):
+			out.append(id)
+	return out
+
+
+## 掉落／珍藏候选：这名角色按武器类型和角色限定能不能装这件武器（不卡当前等级 req_level，也不受双手临时封副手影响）
+static func actor_can_wear_weapon(a: XActor, item: Dictionary) -> bool:
+	if a == null or item.is_empty() or str(item.get("kind", "")) != "weapon":
+		return false
+	if XAlienHide.blocks_gear(item) or not XXmasGear.wear_allowed(item) or not XTianqiGear.allows(item):
+		return false
+	var required: Array = item.get("equipment", {}).get("requirements", {}).get("actors", []).map(func(v): return int(v))
+	if not required.is_empty() and not required.has(int(a.actor_id)):
+		return false
+	if XXmasGear.any_class(item):
+		return true
+	var wt := int(item.get("wtypeId", 0))
+	return a.traits_set(51).has(wt) or not a.passive_values("passiveEWPN%02d" % wt).is_empty()
+
+
+## 这件武器能出哪些专属：开着的条目里，本人在队（含助力位）、是弱者、按武器类型和角色限定能装这件
 static func drop_candidates(item: Dictionary, s: XState) -> Array:
 	var out := []
 	if not on(s) or item.is_empty() or str(item.get("kind", "")) != "weapon":
+		return out
+	var in_party := party_ids(s)
+	if in_party.is_empty():
 		return out
 	var keys: Array = data().get("entries", {}).keys() + test_entries.keys()
 	keys.sort()
@@ -848,10 +881,10 @@ static func drop_candidates(item: Dictionary, s: XState) -> Array:
 		if out.has(k) or not enabled(k):
 			continue
 		var id := int(entry(k).get("actor", 0))
-		if id <= 0 or not s.party.has(id) or not can_drop_for(id, s):
+		if id <= 0 or not in_party.has(id) or not can_drop_for(id, s):
 			continue
 		var a: XActor = s.actor(id)
-		if a != null and a.can_equip(item):
+		if a != null and actor_can_wear_weapon(a, item):
 			out.append(k)
 	return out
 
@@ -859,6 +892,32 @@ static func drop_candidates(item: Dictionary, s: XState) -> Array:
 ## 专属只给启封档位里的弱者（T853：原来认西游名单，2 绿司机、22 维利在启封已是强者），停用、隐藏的不给
 static func can_drop_for(id: int, s: XState = null) -> bool:
 	return XTianqiSkills.is_weak(id, true) and not XImportedBalance.is_disabled_actor(id, s) and not XImportedBalance.is_hidden_actor(id, s)
+
+
+## 这件武器上已掷出的传说词条的最后一个索引；没有返回 -1
+static func legendary_slot_index(item: Dictionary) -> int:
+	var list = item.get("tianqi_affixes", null)
+	if not (list is Array):
+		return -1
+	for i in range(list.size() - 1, -1, -1):
+		var a = list[i]
+		if a is Dictionary and str(XTianqiAffixTable.affix(str(a.get("key", ""))).get("layer", "")) == "legendary":
+			return i
+	return -1
+
+
+## 门槛检查：启封档、武器、三阶以上、不朽及以上、非七印／非固定奖励、尚未带专属、且本件已掷出传说词条
+static func drop_eligible(item: Dictionary, s: XState) -> bool:
+	if not DROP_ENABLED or not on(s) or item.is_empty() or str(item.get("kind", "")) != "weapon":
+		return false
+	if item.has("qiyin") or item.has("tq_reward") or item_key(item) != "":
+		return false
+	if XTianqiAffixRoll.tier_of(item) < 3:
+		return false
+	var q := XTianqiAffixRoll.quality_key(item)
+	if q != "buxiu" and q != "shenhua":
+		return false
+	return legendary_slot_index(item) >= 0
 
 
 ## 掷专属：池空不掷（不动任何随机）、返回 ""；否则走这件装备自己的流（XTianqiRandom.item_roll，读档不变、不挪别的抽样）
@@ -872,6 +931,44 @@ static func roll_drop(item: Dictionary, s: XState) -> String:
 	var k: String = pool[mini(pool.size() - 1, int(float(r.call()) * pool.size()))]
 	item[ITEM_KEY] = {"key": k}
 	return k
+
+
+## 掉落总入口（装备 register_gear 分好 tq_seed_id 后调）：满足门槛且掷出传说词条时，掷 30% 改出专属并替换其中 1 条传说词条（神话掷出 2 条传说也只掷一次、只换 1 条）
+static func try_drop(item: Dictionary, s: XState) -> String:
+	if not drop_eligible(item, s):
+		return ""
+	var leg_idx := legendary_slot_index(item)
+	if leg_idx < 0:
+		return ""
+	var k := roll_drop(item, s)
+	if k == "":
+		return ""
+	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
+	if leg_idx < list.size():
+		list.remove_at(leg_idx)
+	XTianqiAffixRoll.set_affixes(item, list)
+	return k
+
+
+## 保证这件武器带指定弱者专属 key（深渊商人「珍藏」用）：占传说词条那一格；若已有普通传说则替掉 1 条传说，否则槽满时替掉最后一条基础词条
+static func ensure_exclusive(item: Dictionary, key: String) -> bool:
+	if item.is_empty() or str(item.get("kind", "")) != "weapon" or not enabled(key):
+		return false
+	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
+	var leg_idx := legendary_slot_index(item)
+	if leg_idx >= 0 and leg_idx < list.size():
+		list.remove_at(leg_idx)
+	else:
+		var max_slots := XTianqiAffixTable.slot_count(XTianqiAffixRoll.quality_key(item))
+		if max_slots > 0 and list.size() >= max_slots:
+			var base_idx := -1
+			for i in list.size():
+				if str(XTianqiAffixTable.affix(str(list[i].get("key", ""))).get("layer", "")) == "base":
+					base_idx = i
+			list.remove_at(base_idx if base_idx >= 0 else list.size() - 1)
+	item[ITEM_KEY] = {"key": key}
+	XTianqiAffixRoll.set_affixes(item, list)
+	return true
 
 
 

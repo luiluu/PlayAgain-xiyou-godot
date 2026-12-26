@@ -804,11 +804,13 @@ static func grant_battle(logic) -> Array:
 				var item := make(str(w.key), str(sp.stage), s, rng)
 				if not item.is_empty():
 					s.register_gear(item)
+					var wk := XTianqiWeakAffix.try_drop(item, s)  # T958：破印阶不朽武器掉落同样按规则掷弱者专属
 					s.gear.append(item)
 					if entry == "guardian_first":
 						_mark_guardian(s, int(sp.floor))
 					got.append({"type": "weapon", "item": item})
-					logic.victory_texts.append("获得 " + str(item.name))
+					var wd := XTianqiWeakCard.of_item(item, null, s) if wk != "" else {}
+					logic.victory_texts.append("获得 " + str(item.name) + ("（%s）" % str(wd.title) if not wd.is_empty() else ""))
 	# 2) 30/31 层精英与强敌掉落破印铁
 	var iron_cfg: Dictionary = _drop_cfg().get("iron", {})
 	var ifl: Array = iron_cfg.get("floors", [30, 31])

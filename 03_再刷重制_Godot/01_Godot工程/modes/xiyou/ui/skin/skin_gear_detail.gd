@@ -120,8 +120,14 @@ func _build() -> void:
 					XActor.read_end()
 			if compare:
 				_cmp_extra = XTianqiSkinShow.compare_affix_lines(cur_item, item)
-				_cmp_title = "词条与神纹变化" if not _cmp_extra.is_empty() else "技能等级"
-				_cmp_extra = _cmp_extra + XTianqiSkillText.change_rows(actor, temp)  # T886
+				var weak_cmp := XTianqiWeakCard.compare_rows(cur_item, item, actor)
+				var lv_cmp := XTianqiSkillText.change_rows(actor, temp)  # T886
+				_cmp_title = "词条与神纹变化" if not _cmp_extra.is_empty() else ("专属词条" if not weak_cmp.is_empty() and lv_cmp.is_empty() else "技能等级")
+				if not _cmp_extra.is_empty() and not weak_cmp.is_empty():
+					_cmp_title = "词条变化"
+				elif not weak_cmp.is_empty() and not lv_cmp.is_empty():
+					_cmp_title = "专属与技能等级"
+				_cmp_extra = _cmp_extra + weak_cmp + lv_cmp
 		2:
 			if not item.is_empty():
 				_rows = XSkinTemplatePage.help_rows(XGearDetail.socket_rows(item, temp if compare and temp != null else actor), false)

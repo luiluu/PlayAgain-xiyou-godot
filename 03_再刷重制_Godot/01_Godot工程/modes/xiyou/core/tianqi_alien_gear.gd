@@ -249,6 +249,7 @@ static func create(s: XState, kind: String, id: int, line: String, level: String
 	if inst.is_empty():
 		return {"error": "本体缺失"}
 	s.register_gear(inst, source)
+	XTianqiWeakAffix.try_drop(inst, s)  # T958：异化武器本体若掷出传说词条，同样按规则掷弱者专属
 	return attach(s, inst, line, level, affix, rng)
 
 

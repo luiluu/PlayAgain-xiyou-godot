@@ -72,6 +72,7 @@ const OUTSIDE_KEYS := ["_gojoTrial"]
 ## 装备字典上的天启篇键：键 → {owner 归谁, copy 复制装备时带不带走}
 const GEAR_KEYS := {
 	"tianqi_affixes": {"owner": "XTianqiAffixRoll", "copy": true},
+	"tianqi_exclusive": {"owner": "XTianqiWeakAffix", "copy": true},  # T958：弱者专属词条 {key}，随装备复制／存读档保留
 	"tianqi_prefix": {"owner": "XTianqiAffixRoll", "copy": true},
 	"tianqi_desc_base": {"owner": "XTianqiAffixRoll", "copy": true},
 	"qiyin": {"owner": "XTianqiQiyinEquip", "copy": true},
