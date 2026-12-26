@@ -133,7 +133,7 @@ static func settle(logic, u, t, id: int, r: Dictionary) -> bool:
 ## 和 gain 里的各条（禁疗、荒年者、烙印、宿傩伤口……）；不写 r.hp／record_hp（回春不把溢出转盾、不算溢出治疗），
 ## 也不盖掉这一招 10% 即时治疗写在结果槽里的弹字。返回实际回了多少（满血溢出的部分浪费）。
 static func heal_once(logic, u, t, v: float) -> int:
-	v = floorf(-float(XTianqiHorsemen.hp_damage(logic, u, t, -v)))
+	v = XTianqiAbyssWeapons.heal_value(logic, u, floorf(-float(XTianqiHorsemen.hp_damage(logic, u, t, -v))))  # T932 默风再动那次减半
 	if v <= 0.0:
 		return 0
 	var ctx = logic._operation_resources(t)  # 行动里就是这一根的结果槽（同 gain_hp）
