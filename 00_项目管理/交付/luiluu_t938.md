@@ -5,64 +5,70 @@
 
 ## 变更记录草稿
 
-## 2026-12-26 【小A·未经审查】T938 启封装备卡逐句对代码、98 套模板套实读、状态与错字清理及 64 招短定稿（dev.待定）
-- 玩家可见：启封装备卡补齐全队元素光环与武具被动真实数值，98 套原版模板套改按启封真实档位与数值展示并清掉 15 件漏配套装的假档位，状态护盾/叠层毒/被动/持续整场战斗全部从数据实读，剔除符石武器 6 件失效「+200%」与不生效旧词条，破限之心隐藏原版高倍率行，修正 37 组装备背景错字，并落地 64 个主动技能的 ≤2 行精简简介。
+## 2026-12-26 【小A·未经审查】T938 启封装备卡逐句对代码、98 套模板套实读、状态与错字清理、64 招短定稿及复核 P2×6/P3×3 全修（dev.待定）
+- 玩家可见：启封装备卡补齐全队元素光环、武具被动及全部状态六维/增伤/承伤/闪避/持续回合真实数值，自身状态按 self 线封顶，按项去重消除重复与矛盾，剔除无触发路径词条与空壳/损坏状态旧数，恢复智识的演算定稿并落千骨/引星定稿，98 套原版模板套按启封真实档位展示，破限之心隐藏原版高倍率行，修正 37 组装备背景错字，落地 64 个主动技能 ≤2 行精简简介。
 - 第一段完成（提交 `ce713eda6`）：
   1. **P2-9**：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd` 的 `_collect()` 放行装备带来技能上的 `passiveELUP`，`A:4098`、`W:1111`、`A:1832`、`A:2675` 实读上卡。
   2. **P2-10**：`_collect()` 技能支补读 `passiveWPNM`/`passiveARMM`，`stat_rows()` 合并输出 `武具` 行，`A:136`、`A:341`、`A:4371` 实读正确数值并清旧数；`03_再刷重制_Godot/03_转换工具/装备卡反查.py` 补齐 `skill_rework.json["skills"]`、`CommonEvents.json` code 111、`weak_affix_table.json`、`general_books.json` 与 `.gd` 数组/字典/内联常量通道，第三类清零。
   3. **P2-11**：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd` 的 `set_data()` 缓存键补 `actor_key` 与 `env_key`。
   4. **P3-5～P3-8**：清重复旧数附加行（含 `A:4108`、`A:4130` 状态实读）、修 `A:4541`/`A:1907` 文案、`RACES` 补 `11 机械 / 12 外界`、`skin_card.gd` 启封副标题最小字号放宽到 `maxi(12, XUiSkin.FS_AUX - 3)`（西游档不变）。
-- 第二段完成（本批落地）：
-  1. **98 套模板套与假套装（第 5 项）**：`tianqi_gear_card.gd` 的 `suit_rows()` 与 `_template_suit_tiers()` 直接按 `XTianqiSuits.template_value()` 实读 98 套模板套（86 套单类 + 12 套 `tiers` 混合套，含 `abyss_gear` 改号的 `Suit 189 教爷`），`members()` 改走 `XDB.rec()` 读取启封视图；`suit_ids(obj)` 为空时返回空（清掉 `A:4027..4045` 共 15 件漏配 `<Equip Suit>` 的假套装档）。
-  2. **状态实读与文案规范（第 4/5 项）**：`state_effect()` 与 `push_rows()` 新增护盾 `value_query`（`ST 612/614/641`）、叠层毒 `poison_tick` AST（`ST 460/488/498/505/506/703/831`）、`<DoT Formula>` 优先实读（`ST 834/933/54`）、`<SkillCertainHitss>`（`ST 605`）与 `base_desc != ""` 时合并状态备注被动（`ST 637/226/517`）；`removeAtBattleEnd` 永久状态标「整场战斗」（含 `W:1694` `ST 125 佛陀真身`）；`ST 481` 替换禁用词「掉血」→「损失生命」；跳过空状态（如 `ST 830`）与纯数字状态名 `"111"`。
-  3. **已查实生效补齐与封顶修正**：修复 `_cap_field()` 中 `SkETypeHarmRi`（`wt:`）归入 `skill_pct` 12% 封顶（与 `XTianqiLedger._hit_share` 一致）；`stat_row()` 补 `s3` 药效（`A:271/497/921`）；`COND_RX` 补 `本场每` 保住 `A:8011/8012`「一穿四」；修 `_fixed_says()` 去重（`A:1584/1558/637/1611`）；`A:132` 专属行空格、`A:1179/4974/W:1640` 真实抵抗行露出。
-  4. **不生效项与待修数据项清理（第 4/6 项，不动数据）**：符石武器 6 件（`W:1159..1163, W:1171`）去掉「+200%」；法宝隐藏原版旧成长行、星神护符隐藏原版随机浮动说明、无读取器标签（`BuffTime*`/`ImmunityBuff*`/`learningSkill*`）与已 `drop_if`/`effects_remove` 剥离及零代码项全部从卡面剔除进第二类清单，卡面全部由数据动态计算（待 T941 修数据后自动跟着变）。
-  5. **破限之心启封分支（第 7 项）**：`garou.gd` 的 `relic_help_lines()` 加 `XTianqi.active(XState.current)` 分支，启封仅保留专属/形态/等级/进阶继承，不拼原版高倍率与旧成长（西游档保持原版 10 行零差异）。
-  6. **37 组背景错字与 64 招超两行短定稿（第 8 项）**：`tianqi_gear_card.gd` `TYPO` 补齐 37 组背景错字；`skill_categories.json` 写入 64 招短定稿并重导 `全技能面板导出.tsv`（0 违规、64/64 电脑版卡宽 ≤2 行）。
-  7. **反查与专项收口**：`装备卡反查.py`、`装备卡核数.py`、`装备卡反查_人工判定.json` 同步升级，重导 `04_验证/T907_反查/`，**第三类（漏写）0 条、待查实 0 条**；`tests/xiyou_tianqi_gear_card.gd` 补齐每条新规则撤掉会红的专项断言与西游档零差异核验。
+- 第二段完成（提交 `91bf9ed42`）：
+  1. **98 套模板套与假套装**：`suit_rows()` 与 `_template_suit_tiers()` 按 `XTianqiSuits.template_value()` 实读 98 套模板套，`members()` 改走启封视图，`suit_ids()` 为空返回空清掉 15 件假套装档。
+  2. **状态实读与文案规范**：护盾 `value_query`、叠层毒 `poison_tick` AST、`<DoT Formula>`、`<SkillCertainHitss>`、`removeAtBattleEnd` 标「整场战斗」、禁用词替换、空状态与纯数字名过滤。
+  3. **封顶与清理**：`SkETypeHarmRi` 归入 `skill_pct` 12% 封顶、药效 `s3`、一穿四、符石武器 6 件去「+200%」、破限之心启封分支、37 组背景错字、64 招短定稿。
+- 返修完成（并入 `github/main 9fbbe5f6b` dev.1107，对应 cc 复核 P2×6、P3×3 全修）：
+  1. **P2-1 状态六维实算**：`tianqi_gear_card.gd` 重做 `state_effect()`，彻底不再盲抄原版 `<StateNote>`，新增 `_state_shuxing_vals()` 直接调用实战同一函数 `XPower.state_params(st)` 并按 `XTianqiBase.shuxing_value` 同口径折算六维百分比（漏写 25 件全补齐、照抄旧数 46 件全换为实战百分比、等号后多空格导致不生效的 9 件自动不写，待 T941 修数据后自动变；`W:1838` 保留有效全闪避 −50%）。
+  2. **P2-2 按项去重、防矛盾**：状态行能力全部经 `_collect()` + `stat_rows()` 单一来源结构化生成，`A:4076` 神圣庇护所仅留实战「每段承伤 −1,500，3 回合」（消去旧数 −500 与假复活），`A:1023` 狗铃双项（所有伤害 +10% 与全系伤害 +25%）并存不重，26 件重复状态全部归零。
+  3. **P2-3 自身状态按 self 线封顶**：新增 `_capped_state(st, k, v, self_cap)`，施加给自身（`who == "自身"`）按 `split_caps.lines.self` 封顶（伤害/元素/技能 +30%，爆伤 +50%，负值不封），`W:1859`/`W:1849`/`A:4330`/`A:4976`/`A:1714`/`W:1226`/`A:3753` 全部落顶；全队/别人桶（`W:1201`/`W:1827`/`W:1713` 等）维持不封。
+  4. **P2-4 剔除无触发路径与代码泄露**：从 `CODE_FX` 移除并清卡面无触发路径共 12 件（复核点名 `A:483`/`A:491`/`W:402`/`W:1100`/`A:574`/`A:1086`/`A:1566`；另查实 `A:241`/`A:648`/`W:472`/`A:498` 对应技能 `207/440/2260/438` 全库无学习途径、`W:1025` 的 `Skill 790` 已 `drop_if` 移除，均无触发路径并补进人工判定与第二类清单）以及空壳状态 `W:1355`/`W:1356`（ST 178 虚弱剧毒 `atk = -100`）和 `A:4076` 假复活。
+  5. **P2-5 持续回合与公式变量**：修正 `push_rows()` `has_dur` 判定不再把「每回合」「持续伤害」「前 3 回合」误当总持续时间，补齐 `W:1860`/`A:4331`/`W:1681`/`W:732`/`A:3604`/`A:4372`/`A:4279`/`A:5198`；新增 `_humanize_state_formula()` 落地千骨、引星两句定稿并清除 `b.def`/`b.mdf`/`a.atkt` 变量泄露。
+  6. **P2-6 与 P3×3**：恢复 `A:4975` 智识的演算（ST 1450 `effect_program`）定稿；`skill_rows()` 过滤纯背景文案清掉 `W:2222` 伪被动；`装备卡反查_人工判定.json` 补全 `A:484`/`3664`/`3723`/`3742` 关于 CE 74→289 无状态 345 路径的理由（P3-1）并复审全表确认无 P2-1 同类误压；`W:1760` 剥除 `a.atkt` 笔误不露「物攻t」（P3-2，源数据归 T941）；`W:1678` 两条暴击闪避特性自然合计为 `−50%`（P3-3）。
+  7. **反查 6 通道与全库扫描**：`装备卡反查.py` 合并 `skill_rework`+`general_books`+`仙道·破虚` 运行时状态视图，补齐「状态六维、增伤/封顶、承伤、命中闪避、持续回合、状态效果程序」逐项比对通道及「全库玩家可见文字英文标识符/公式变量/未替换占位扫描」通道（10 项反向变异全变红），全库重跑漏写 **0** 条、待查实 **0** 条。
 
 ## 实跑验证
 
-- `t907_gear_dump.tscn` ＋ `03_再刷重制_Godot/03_转换工具/装备卡核数.py`（含 `装备卡反查.py`）：**`GEAR CARD CHECK PASSED`**（核对 3,429 件，能力 6,414 项，普攻 17 条，套装 444 件；反查 ①卡上有 32,690 条，②代码里没有 1,051 条，③漏写 **0** 条，待查实 **0** 条）。
-- `xiyou_tianqi_gear_card.tscn`：**104/104 通过**（含第二段全部新增规则与西游档卡面零差异核验，0 SCRIPT ERROR）。
+- `t907_gear_dump.tscn` ＋ `03_再刷重制_Godot/03_转换工具/装备卡核数.py`（含升级后 6 通道 `装备卡反查.py`）：**`GEAR CARD CHECK PASSED`**（核对 3,429 件，能力 6,414 项，普攻 17 条，套装 444 件；反查 ①卡上有 32,623 条，②代码里没有 1,118 条，③漏写 **0** 条，待查实 **0** 条；10 项反向变异证明全红）。
+- `xiyou_tianqi_gear_card.tscn`：**115/115 通过**（含本轮 P2-1～P2-6、P3-2、P3-3 撤掉会红专项与西游档零差异扩展核验，0 SCRIPT ERROR）。
 - `xiyou_tianqi_skill_category.tscn`：**68/68 通过**（0 SCRIPT ERROR）。
 - `xiyou_character_gear_help.tscn`：**89/89 通过**（0 SCRIPT ERROR，西游档破限之心原版 10 行零差异）。
 - `python3 03_再刷重制_Godot/03_转换工具/导出技能面板.py --check`：**`PANEL CHECK PASSED`**（1,346 招，0 处违规）。
 - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：**全部通过**（`全技能面板导出.tsv` 0 违规）。
-- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：**通过**（0 错）。
+- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：**通过**（157 个脚本，1,706 个函数都有，0 错）。
 - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：**通过**（1,731 个 `.gd`，0 问题）。
-- `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25/26 项通过（唯一失败项 `量数公共脚手架` 因 sparse checkout 不含 `00_项目管理/归档/交付截图/luiluu_t692/量数/run.sh`，与本分支改动无关）。
 - 推前安全扫描（密钥、兑换码明文、金融/经济源码、内部路径）：`SAFE_SCAN_OK`。
-- 云端选测：没跑云端，**留给合批**（按公共规矩 v1.13，本分支建于 `luiluu/t907` 之上，相对 `main` 改动超百个文件，选测超 60 场，整套留给合批统一跑）。
+- 云端选测：没跑云端，**留给合批**（按公共规矩 v1.13，整套只由合批统一跑）。
 
 ## 交接板
 
-- 下一步：由 cc 换家核查；`1226a`（含 `luiluu/t907`）入 `main` 后由协调通知合 `main` 或随合批并入；第 6 项数据问题移交 T941 处理。
-- 用户试玩说明：启封装备卡 98 套原版套装、各类护盾/叠层毒/常驻状态、药效、冠军戒指、符石武器与破限之心均已按实际生效数据精确展示，修正 37 组背景错字，64 个技能简介精简至两行以内。
-- 需要用户决定：第 6 项数据错清单已移交 T941，本单不动数据；另核实 `A:4537 禁锢之皇冕`（`etype=17` 神武栏）在 `rewards.json` 仍有引用、`W:2001 晨昏五蕴劫` 由 `Enemy 920`（`Troop 793`）掉落，均附下文备查。
+- 下一步：由 cc 换家核增量（本轮已并入 `github/main 9fbbe5f6b` dev.1107）；数据错项均已汇入移交 T941 清单，卡面全部由数据实算，数据修好后自动跟着变。
+- 用户试玩说明：启封装备卡状态六维、增伤封顶、承伤减伤、闪避命中与持续回合均已按实战实际生效数据逐项精确显示，清除无触发路径旧词条与原始代码/变量名泄露，落地千骨/引星/智识定稿。
+- 需要用户决定：无（数据错项沿用既有口径移交 T941，本单不动数据）。
 
 ## 进度账
 
-- T938 启封装备卡逐句对代码：0% → 100%（第一段 1～3 项与第二段 4～8 项全部落地，反查漏写 0、待查实 0，64 招短定稿与专项全绿）。
+- T938 启封装备卡逐句对代码与复核返修：0% → 100%（P2×6、P3×3 全修，反查 6 通道含状态逐项与全库代码泄露扫描漏写 0、待查实 0，专项 115/115 全绿）。
 
 ## 可优化（流程／工具／效率）
 
-- 已做：`装备卡反查.py` 补齐 `skill_rework`、`CommonEvents` code 111、`weak_affix_table`、`general_books`、`.gd` 常量、空状态识别与技能 `passiveELUP`/`passiveWPNM` 校验；`tianqi_gear_card.gd` 修 `SkETypeHarmRi` 封顶桶与 `members()` 启封视图同步（均可按本分支提交回退）。
+- 已做：`装备卡反查.py` 新增运行时状态视图合并（`skill_rework`+`general_books`+`仙道·破虚`）、状态六维/增伤封顶/承伤/闪避/持续回合/效果程序逐项比对通道及全库代码泄露扫描通道，杜绝状态说明与实战数据脱节（均可按本分支提交回退）。
 
 ## 动了的共用函数和开关
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XGarou.relic_help_lines` | 6 处（`git grep -nE '[^[:alnum:]_]relic_help_lines[[:space:]]*\(' -- '*.gd'`） | 调用方 6 处逐处结论：`help_card.gd` 1 处（装备说明卡入口）、`garou.gd` 定义 1 处、`xiyou_character_gear_help.gd` 与 `xiyou_tianqi_gear_card.gd` 测试 4 处。新增分支严格以 `XTianqi.active(XState.current)` 守卫，西游档 89/89 全通过、原版 10 行零变化，启封档隐藏失效高倍率。 |
-| `XTianqiGearCard.suit_rows` / `members` / `state_effect` / `push_rows` / `stat_rows` / `stat_row` / `capped` / `fix_typo` | `suit_rows` 3 处、`state_effect` 3 处、`push_rows` 7 处、`stat_rows` 6 处、`stat_row` 2 处、`capped` 5 处、`fix_typo` 2 处、`members` 658 处含他类同名方法（`XTianqiGearCard.members` 仅本模块与专项共 4 处，命令 `git grep -nE '[^[:alnum:]_](suit_rows\|state_effect\|push_rows\|stat_rows\|stat_row\|capped\|fix_typo)[[:space:]]*\(' -- '*.gd'`） | 调用方全部位于 `tianqi_gear_card.gd` 内部、`t907_gear_dump.gd` 及 `xiyou_tianqi_gear_card.gd` 专项，且均受 `XTianqiGearCard.on()`（即 `ENABLED and XTianqi.active`）守卫；西游档不进入该链路，零影响。 |
-| `XSkinGearDetail.set_data` | 见第一段改动（`modes/xiyou/ui/skin/skin_gear_detail.gd`） | 仅增补缓存键维度（`actor_key`/`env_key`），防止换装/换人/切换西游-启封命中旧卡缓存，不影响参数签名与西游档逻辑。 |
-| `XSkinCard` 副标题最小字号 | 见第一段改动（`modes/xiyou/ui/skin/skin_card.gd`） | 以 `XTianqiGearCard.on()` 守卫，西游档行为零变化。 |
+| `XGarou.relic_help_lines` | 6 处（`git grep -nE '[^[:alnum:]_]relic_help_lines[[:space:]]*\(' -- '*.gd'`） | 调用方 6 处逐处结论：`help_card.gd` 1 处、`garou.gd` 定义 1 处、测试 4 处。新增分支严格以 `XTianqi.active(XState.current)` 守卫，西游档 89/89 全通过、原版 10 行零变化。 |
+| `XTianqiGearCard.state_effect` / `push_rows` / `dead_push_states` / `suit_rows` / `members` / `stat_rows` / `stat_row` / `capped` / `fix_typo` | 全部调用方位于 `tianqi_gear_card.gd` 内部、`t907_gear_dump.gd` 与 `xiyou_tianqi_gear_card.gd`（`git grep -nE '[^[:alnum:]_](state_effect\|push_rows\|dead_push_states\|suit_rows\|stat_rows\|stat_row\|capped\|fix_typo)[[:space:]]*\(' -- '*.gd'`） | `state_effect(st, self_cap := false)` 新增默认参数不破坏既有单参调用，整条链路均受 `XTianqiGearCard.on()`（即 `ENABLED and XTianqi.active`）守卫，西游档零影响。 |
+| `XSkinGearDetail.set_data` | 第一段改动（`modes/xiyou/ui/skin/skin_gear_detail.gd`） | 仅增补缓存键维度（`actor_key`/`env_key`），不影响西游档逻辑。 |
+| `XSkinCard` 副标题最小字号 | 第一段改动（`modes/xiyou/ui/skin/skin_card.gd`） | 以 `XTianqiGearCard.on()` 守卫，西游档零变化。 |
 
 ## 本分支提交
 
 - `ce713eda6` T938 第一段：修 T907 遗留 P2×3 与 P3×4，反查补齐通道第三类清零
 - `e1d20fbc8` WIP: T938 第二段全库查实与 WIP 交接单
-- （见当前 HEAD）T938 第二段：98 套模板套/状态/无效项实读清理、破限之心启封分支、37 组错字与 64 招短定稿
+- `91bf9ed42` T938 第二段：98 套模板套/状态/无效项实读清理、破限之心启封分支、37 组错字与 64 招短定稿
+- `e0841b328` T938：并入 github/main 9fbbe5f6b（dev.1107），保留双方 skill_categories.json 改动并重导全技能面板
+- `fe2912cba` T938 返修第一段：状态六维实读、去重、自身封顶、持续回合、三句定稿与反查 6 通道清零
+- （见当前 HEAD）T938 返修收尾：补齐 P2×6/P3×3 撤掉会红专项、清未追踪大表并更新交付单
 
 ---
 
@@ -83,6 +89,8 @@
 | `A:4336 邪光猪`（`ST 830 邪光领域`） | 概率附加愤怒/领域状态 | `ST 830` 为空状态（`restriction=0`，无 traits/effects） | 补状态效果或保持剔除 | 新增控制扰动，当前零影响 |
 | 15 件漏配 `<Equip Suit>` 套装件：`A:4027..4029` 青龙啸月、`A:4031..4033` 白虎月胧、`A:4035..4037` 朱雀炽焰、`A:4039..4041` 玄武黑耀、`A:4043..4045` 厌世麒麟 | 3 件套效果 | 备注写了套装文字但漏配 `<Equip Suit>`，`suits=[]` | 如保留套装补 `<Equip Suit>` 并定模板 | 补回 3 件套完整增益 |
 | `A:4088 阎罗兜帽` | 免疫状态 10 | 原库把 `<passiveSTREG00010>` 写在防具上，引擎只读技能 | 改为 Trait 14 | 补回状态 10 免疫 |
+| 9 件状态 `<G_ShuXing>` 等号后多空格（`W:1504/1731/1889/1581/1751/1826/1842/1847/1858`，另 `W:1838`、`W:1828`、`W:1840`、`A:4316` 814） | 状态附加六维加减 | `XPower.state_params` 正则不认等号后多空格或无正负号，整段不生效（卡面动态实读，已自动隐藏） | 修状态 `<G_ShuXing>` 格式（已并入 T941） | 修好后卡面自动恢复实战百分比 |
+| 无触发路径旧装备 12 件（`A:483/491/574/1086/1566/241/648/498`、`W:402/1100/472/1025`）与空壳状态 2 件（`W:1355/1356` ST 178）、假复活 `A:4076` ST 622 | 额外段数/再释放/虚弱剧毒/复活 | 技能分支已被 `drop_if`/`effects_remove` 移除、公共事件无人调用、对应招不可学或状态无标签/无脚本 | 按 T941 拍板保留剔除或补接线 | 视具体装备而定 |
 
 ## 二、第 7 项：高数值装备与 `W:1503` 残毒核查结论
 

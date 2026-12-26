@@ -45,6 +45,7 @@ func _run() -> void:
 	_code_fx()
 	_found()
 	_t938_rules(s)
+	_t938_review_fixes(s)
 	_numbers()
 	_layout()
 	_pages(s)
@@ -75,16 +76,16 @@ func _code_fx() -> void:
 		if r.is_empty():
 			continue
 		for ef in r.get("effects", []):
-			if ef is Dictionary and int(ef.get("code", 0)) == 44:
+			if ef is Dictionary and int(ef.get("code", 0)) == 44 and not (i in [207, 440, 2260]):
 				live_ces[int(ef.get("dataId", 0))] = true
-		# 只扫运行时真正执行的 yepSeq（drop_if 已剥离的分支不会残留），并跳过已无学习出口的废弃副本招（289/455/10472）
-		if i in [289, 455, 10472]:
+		# 只扫运行时真正执行的 yepSeq（drop_if 已剥离的分支不会残留），并跳过全库无学习/调用出口的废弃招（289/438/454/455/1271/1272/10472）
+		if i in [289, 438, 454, 455, 1271, 1272, 10472]:
 			continue
 		for m in rx.search_all(JSON.stringify(r.get("yepSeq", {}))):
 			used["%s:%s" % [m.get_string(1).to_lower(), m.get_string(2)]] = true
 	var ce_tbl: Array = XDB.table("CommonEvents")
 	for i in range(1, ce_tbl.size()):
-		if not (ce_tbl[i] is Dictionary) or not live_ces.has(i):
+		if not (ce_tbl[i] is Dictionary) or not live_ces.has(i) or i == 74:  # CE 74 需状态 345，启封无触发路径
 			continue
 		for m in rx.search_all(JSON.stringify(XDB.rec("CommonEvents", i))):
 			used["%s:%s" % [m.get_string(1).to_lower(), m.get_string(2)]] = true
@@ -121,7 +122,7 @@ func _code_fx() -> void:
 			hit += 1
 			if not bag.contains(strip.sub(m.get_string(0), "", true)):
 				bad.append([k, ln])
-	_check("按装备判断的效果一句不少", bad.is_empty() and hit >= 17, [hit, bad])
+	_check("按装备判断的效果一句不少", bad.is_empty() and hit >= 12, [hit, bad])
 
 
 ## 小A 复核（T907 返修）点名的漏写、断头句、空书名号：整张卡拼成一串逐条核
@@ -132,7 +133,7 @@ func _found() -> void:
 		["armor", 4100, ["受到的生命伤害有 30% 改由魔法值承受，魔法扣完后不再分担"], []], ["armor", 487, ["+5% 造成的生命伤害"], []], ["weapon", 1071, ["+30% 命中"], []], ["armor", 4094, ["每回合恢复魔法 25% 与 25 TP"], []],
 		["armor", 3588, ["刘备治疗效果 +10%"], []], ["armor", 3614, ["茉蕾治疗效果 +10%"], []], ["armor", 4306, ["修治疗效果 +10%"], []], ["armor", 4564, ["缚龙索捆住的目标受到碧霄的伤害 +10%"], []],
 		["armor", 3822, ["安抚之光多持续 1 回合"], []], ["armor", 3550, ["专属 虎面剑客"], ["使用等级"]],
-		["armor", 3819, ["−20% 战技消耗"], []], ["armor", 4130, ["50% 概率自身附加「怒涛」", "每段承伤 −2,000，伤害 +30%"], []],
+		["armor", 3819, ["−20% 战技消耗"], []], ["armor", 4130, ["50% 概率自身附加「怒涛」", "每段承伤 −2,000，所有伤害 +30%"], []],
 		["armor", 13, ["剑诀多一段（+20%）"], []], ["armor", 49, ["加成翻倍（60 点就满）"], []], ["armor", 4523, ["对首领也有效（回合减半，至少 1 回合）"], []], ["armor", 3823, ["杰诺承受伤害 −10%（破血狂攻后的防御更稳）"], []],
 		["armor", 7904, ["当前等级：1/888", "每层再 +1%（满层共 +10%）"], []], ["armor", 8010, ["物攻、魔攻 +1（60 级封顶）"], []], ["armor", 5180, [], ["500 参悟值"]],
 		["weapon", 1418, ["习得 「湮灭黑洞」"], ["附加 魔法", "附加 战技"]], ["armor", 1609, [], ["附加 魔法|", "附加 战技|"]], ["armor", 3902, ["+12% 武器伤害"], ["+25%"]],
@@ -217,13 +218,13 @@ func _t938_rules(_s: XState) -> void:
 	var st_cases := [
 		["weapon", 1694, ["自身「佛陀真身」", "整场战斗"], []],
 		["armor", 4131, ["自身「不祥之力」", "爆伤 +25%", "伤害 +25%", "整场战斗"], ["获得'不详之力'"]],
-		["armor", 4137, ["抵抗 1 次除大地以外的伤害，3 回合"], ["除神圣", "100 全属性"]],
+		["armor", 4137, ["抵抗 1 次除大地以外的伤害", "双攻 +5%", "3 回合"], ["除神圣", "100 全属性"]],
 		["weapon", 1673, ["抵抗 1 次除雷电以外的伤害", "雷电伤害 +30%", "3 回合"], ["除神圣"]],
 		["weapon", 1675, ["抵抗 1 次伤害，3 回合"], ["除神圣", "持续 2 回合"]],
 		["armor", 3652, ["每层每回合受到敏捷 ×5 伤害"], []],
 		["armor", 4242, ["每层每回合受到敏捷 ×20 伤害"], ["×80"]],
-		["weapon", 1742, ["每层每回合受到（魔攻 ×3 + 物攻 ×3） ×等级伤害"], []],
-		["weapon", 1851, ["自身附加「死亡之眼」", "每层每回合受到物攻 + 魔攻伤害"], ["死亡诅咒"]],
+		["weapon", 1742, ["每层每回合受到（魔攻 ×3 ＋ 物攻 ×3） ×等级伤害"], []],
+		["weapon", 1851, ["自身附加「死亡之眼」", "每层每回合受到物攻 ＋ 魔攻伤害"], ["死亡诅咒"]],
 		["armor", 3604, ["每回合损失生命 25%"], ["掉血", "30%"]],
 		["weapon", 1860, ["目标附加「怒龙之击」", "物攻 ×50 + 最大生命 ×25"], ["怒龙之咬", "1025"]],
 		["armor", 1906, ["自身「必中」", "全部技能必中"], []],
@@ -312,6 +313,145 @@ func _t938_rules(_s: XState) -> void:
 		if dtxt == "" or dtxt.contains("…") or lines.size() > 2:
 			over64.append([sid, lines.size(), dtxt])
 	_check("T938 64 招短定稿全部 ≤2 行且无省略号", short64.size() == 64 and over64.is_empty(), over64)
+
+
+## T938 返修（cc 复核 P2×6、P3×3）每条撤掉会红的专项断言
+func _t938_review_fixes(_s: XState) -> void:
+	var flat_txt := func(kind: String, id: int) -> String:
+		var b := C.build(XGear.template(kind, id))
+		return "|".join(PackedStringArray(b.nums.map(func(r): return "%s %s" % [r.num, r.name]) + b.rows.map(func(r): return "%s %s" % [r.label, r.text]) + b.suits.map(func(r): return "%s %s" % [r.head, r.text]) + [b.desc])) + "|"
+	# P2-1a：状态六维漏写 25 件代表实读（从 XPower.state_params + XTianqiBase 同源计算）
+	var p21_add := [
+		["armor", 3875, ["敏捷 +121%", "暴击率 +50%", "1 回合"], []],
+		["armor", 3900, ["物抗 −45%", "魔抗 −47%", "全闪避 −25%", "3 回合"], []],
+		["armor", 3918, ["物抗 −136%", "魔抗 −141%", "整场战斗"], []],
+		["armor", 3919, ["物抗 −218%", "魔抗 −225%", "幸运 −426%"], []],
+		["armor", 4256, ["双攻 −81%", "物抗 −273%", "魔抗 −281%", "幸运 −532%"], []],
+		["armor", 4090, ["双攻 −8%", "物抗 −27%", "魔抗 −28%", "敏捷 −18%", "幸运 −53%"], []],
+		["armor", 4135, ["双攻 +5%", "物抗 +18%", "魔抗 +19%", "敏捷 +12%", "幸运 +35%"], []],
+		["armor", 4137, ["抵抗 1 次除大地以外的伤害", "双攻 +5%", "物抗 +18%", "魔抗 +19%", "敏捷 +12%", "幸运 +35%"], []],
+		["armor", 4535, ["双攻 −27%", "物抗 −91%", "魔抗 −94%", "敏捷 −61%", "幸运 −177%", "最大生命 +232%", "最大魔法 +573%", "全属性 +5%"], []],
+		["weapon", 1667, ["封印战技、魔法", "物抗 −36%", "魔抗 −38%", "敏捷 −243%"], []],
+		["weapon", 1347, ["双攻 −3%", "双抗 −9%", "敏捷 −6%", "幸运 −18%"], []],
+	]
+	var bad_21a := []
+	for c in p21_add:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_21a.append([c[0], c[1], got])
+	_check("T938 P2-1 状态六维漏写实读补齐", bad_21a.is_empty(), bad_21a)
+	# P2-1b：照抄旧数 46 件代表替换为实战百分比
+	var p21_old := [
+		["weapon", 1644, ["双攻 +81%", "物抗 +273%", "魔抗 +281%", "敏捷 +182%", "幸运 +532%"], ["+500"]],
+		["weapon", 1183, ["敏捷 −61%", "3 回合"], ["−50"]],
+		["weapon", 1177, ["敏捷 −61%", "整场战斗"], ["−100"]],
+		["armor", 3785, ["物抗 −91%", "魔抗 −94%", "全闪避 −50%"], ["−300"]],
+		["weapon", 1588, ["双攻 +5%", "物抗 +18%", "魔抗 +19%", "敏捷 +12%", "幸运 +35%", "5 回合"], ["所有属性 +30", "全属性 +30"]],
+		["armor", 1713, ["最大生命 +278%", "整场战斗"], ["30,000"]],
+	]
+	var bad_21b := []
+	for c in p21_old:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_21b.append([c[0], c[1], got])
+	_check("T938 P2-1 状态六维旧数替换为实战百分比", bad_21b.is_empty(), bad_21b)
+	# P2-1c：等号后多空格导致 XPower.state_params 读不到的 9 件不写假六维（W:1838 保留真全闪避）
+	var bad_21c := []
+	for wid in [1504, 1731, 1889, 1581, 1751, 1826, 1842, 1847, 1858]:
+		var got: String = flat_txt.call("weapon", wid)
+		if ["冰冷", "音晨", "冲锋之姿", "大鹏", "陨星", "斩魄", "魔拥", "火目", "护甲 −250"].any(func(w): return got.contains(w)):
+			bad_21c.append([wid, got])
+	var w1838: String = flat_txt.call("weapon", 1838)
+	if not w1838.contains("全闪避 −50%") or w1838.contains("双攻 −"):
+		bad_21c.append([1838, w1838])
+	_check("T938 P2-1 等号多空格不生效状态不上卡", bad_21c.is_empty(), bad_21c)
+	# P2-2：同一效果只写一遍、不自相矛盾；A:1023 两条真效果均保留不合并
+	var a4076: String = flat_txt.call("armor", 4076)
+	var a1023: String = flat_txt.call("armor", 1023)
+	var bad_22 := []
+	if not a4076.contains("全队「神圣庇护」　每段承伤 −1,500，3 回合") or a4076.contains("−500") or a4076.contains("复活"):
+		bad_22.append(["A:4076", a4076])
+	if not a1023.contains("所有伤害 +10%") or not a1023.contains("全系伤害 +25%") or a1023.count("全系伤害 +25%") != 1:
+		bad_22.append(["A:1023", a1023])
+	for pair in [["armor", 1714], ["armor", 3753], ["armor", 4330], ["weapon", 1201], ["weapon", 1827]]:
+		var b22 := C.build(XGear.template(pair[0], pair[1]))
+		for r in b22.rows:
+			if str(r.head) in ["开场", "命中", "治疗", "普攻命中", "暴击"]:
+				var body := str(r.text).get_slice("　", 1)
+				var seen := {}
+				for seg in body.split("，", false):
+					if seen.has(seg):
+						bad_22.append([pair, str(r.text)])
+					seen[seg] = true
+	_check("T938 P2-2 状态行按项去重无矛盾且保住狗铃双项", bad_22.is_empty(), bad_22)
+	# P2-3：自身施加状态按 self 线封顶（伤害/元素 +30%，爆伤 +50%，负值不封），全队/别人桶不封
+	var p23_cases := [
+		["weapon", 1859, ["爆伤 +50%，1 回合", "爆伤 −500%，2 回合"], ["+1,000%"]],
+		["weapon", 1849, ["爆伤 +50%，1 回合", "所有伤害 −200%，1 回合"], ["+400%"]],
+		["armor", 4330, ["自身附加「万仞」　全系伤害 +30%，整场战斗"], ["全系伤害 +200%"]],
+		["armor", 4976, ["自身「毁灭 2」　所有伤害 +30%，整场战斗"], ["+300%"]],
+		["armor", 1714, ["自身附加「卓越」　全系伤害 +30%，3 回合"], ["+50%"]],
+		["weapon", 1226, ["自身附加「卓越」　全系伤害 +30%，3 回合"], ["+50%"]],
+		["armor", 3753, ["爆伤 +50%，所有伤害 +15%，整场战斗"], ["+55%"]],
+		["weapon", 1201, ["全队「灼热武器」　火焰伤害 +75%，整场战斗"], []],
+		["weapon", 1827, ["全队「扶摇千里」　全系伤害 +75%，3 回合"], []],
+		["weapon", 1713, ["全队「桃太郎」　爆伤 +150%"], []],
+	]
+	var bad_23 := []
+	for c in p23_cases:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_23.append([c[0], c[1], got])
+	_check("T938 P2-3 自身状态按 self 线封顶、别人桶不封", bad_23.is_empty(), bad_23)
+	# P2-4：无触发路径 12 件 + 空状态 2 件清理，且绝不漏出原始代码与公式变量
+	var p24_cases := [
+		["armor", 483, ["额外释放", "奥术波动"]],
+		["armor", 491, ["影杀", "再次释放"]],
+		["weapon", 402, ["跳跃射击", "再次释放"]],
+		["weapon", 1100, ["坍缩黑洞", "再次释放"]],
+		["armor", 574, ["碎骨腿", "额外增加"]],
+		["armor", 1086, ["重力投杀", "额外增加"]],
+		["armor", 1566, ["星辰碎冰", "额外增加"]],
+		["armor", 241, ["炎柱术", "再次释放"]],
+		["armor", 648, ["灵光连刃", "再次释放"]],
+		["weapon", 472, ["狂风斧法", "额外释放"]],
+		["armor", 498, ["神光斩", "额外造成"]],
+		["weapon", 1025, ["袭杀暴击率"]],
+		["weapon", 1355, ["虚弱剧毒", "atk ="]],
+		["weapon", 1356, ["虚弱剧毒", "atk ="]],
+	]
+	var bad_24 := []
+	for c in p24_cases:
+		var got: String = flat_txt.call(c[0], c[1])
+		if c[2].any(func(x): return got.contains(x)):
+			bad_24.append([c[0], c[1], got])
+	_check("T938 P2-4 无触发路径与空壳剧毒清干净无代码泄露", bad_24.is_empty(), bad_24)
+	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露
+	var a4331: String = flat_txt.call("armor", 4331)
+	var p25_cases := [
+		["weapon", 1860, ["目标附加「怒龙之击」　每回合受到 物攻 ×50 + 最大生命 ×25 持续伤害，1～3 回合"], []],
+		["armor", 4331, ["每回合受到「攻击者最大生命 ×15 − 自身物抗 − 自身魔抗」持续伤害，1～3 回合", "每回合受到「(物攻＋魔攻) ×15 − 物抗 − 魔抗」持续伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp"]],
+		["weapon", 1681, ["每回合回复 魔攻 ×6 生命，5 回合"], []],
+		["weapon", 732, ["每回合受到最大生命 29% 持续伤害，受疗 ×0.8，整场战斗"], []],
+		["armor", 3604, ["每回合损失生命 25%，整场战斗"], []],
+		["armor", 4372, ["每回合损失生命 25%，整场战斗"], []],
+		["armor", 5198, ["自身「仙道·破虚」　前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%，整场战斗"], []],
+	]
+	var bad_25 := []
+	for c in p25_cases:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_25.append([c[0], c[1], got])
+	_check("T938 P2-5 持续回合补齐与千骨引星定稿", bad_25.is_empty(), bad_25)
+	# P2-6 & P3-2 & P3-3：智识定稿、W:2222 去背景伪被动、W:1760 无物攻t、W:1678 暴击闪避合并 −50%
+	var a4975: String = flat_txt.call("armor", 4975)
+	var w2222: String = flat_txt.call("weapon", 2222)
+	var w1760: String = flat_txt.call("weapon", 1760)
+	var w1678: String = flat_txt.call("weapon", 1678)
+	_check("T938 P2-6 智识的演算恢复定稿", a4975.contains("开场 自身「智识」，整场战斗：非必中技能命中后，每有 150,000 最大魔法追加 1 段（上限 10 段），每段为该次伤害的 80%～120%"), a4975)
+	_check("T938 P2-6 真我之钥去背景伪被动", not w2222.contains("执拗的花朵") and not w2222.contains("被动 "), w2222)
+	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("10,000 + 幸运 ×125 持续伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
+	_check("T938 P3-3 遁龙柱暴击闪避合写 −50%", w1678.contains("暴击闪避 −50%") and not w1678.contains("暴击闪避 −25%"), w1678)
 
 
 func _click(c: Control, at: Vector2, down: bool) -> void:
@@ -816,7 +956,7 @@ func _xiyou() -> void:
 		C.ENABLED = false
 		if x != str(XSkinItemPage.card_data(t).sections) or x.contains("nums"):
 			diff.append(i)
-	for aid in [132, 271, 484, 1179, 1584, 3560, 3600, 3604, 3670, 3902, 4012, 4027, 4131, 4137, 4141, 4242, 4336, 4544, 7904, 7911]:
+	for aid in [132, 241, 271, 483, 484, 491, 498, 574, 648, 1023, 1086, 1179, 1566, 1584, 1713, 1714, 3560, 3600, 3604, 3670, 3753, 3785, 3875, 3900, 3902, 4012, 4027, 4076, 4131, 4137, 4141, 4242, 4256, 4330, 4331, 4336, 4535, 4544, 4975, 4976, 5198, 7904, 7911]:
 		var t := XGear.template("armor", aid)
 		if t.is_empty():
 			continue
@@ -825,7 +965,7 @@ func _xiyou() -> void:
 		C.ENABLED = false
 		if x != str(XSkinItemPage.card_data(t).sections) or x.contains("nums"):
 			diff.append(["A", aid])
-	for wid in [36, 46, 67, 1159, 1503, 1673, 1675, 1684, 1692, 1694, 1742, 1851, 1860, 2001]:
+	for wid in [36, 46, 67, 402, 472, 732, 1025, 1100, 1159, 1177, 1183, 1201, 1226, 1355, 1356, 1503, 1504, 1588, 1644, 1667, 1673, 1675, 1678, 1681, 1684, 1692, 1694, 1742, 1760, 1827, 1842, 1849, 1851, 1859, 1860, 2001, 2222]:
 		var t := XGear.template("weapon", wid)
 		if t.is_empty():
 			continue
