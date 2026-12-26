@@ -22,6 +22,10 @@ static var SKILL_SHIFTS := true
 static var EFFECTS := true
 static var EFFECT_RESIST := true
 static var PHYSICAL_DUAL_KEEP_NEUTRAL := false
+## T943：我方挂到敌人身上的状态写的「元素承伤 ±n%」（特性 11）打敌人时要读；敌人自带的抗性照旧不读（元素重做方案 v0.7 第 4.4 节）。
+## 加法同我方那一侧（XTianqiLedger.actor_element_rate 的 state_delta）和原来的加算池（XBattler.additive_rate）：有效度＝牌组给的＋Σ(值−1)，不另起乘区；
+## 免疫照旧 0，最低 0.01（additive_rate 敌人那一支的下限）。「自然物理」（元素 1）跟着原物理招走，同 T449。false＝改前，一律不读
+static var FOE_STATE_ELEM := true
 ## T317：破阵 1047「物理免疫」／1048「元素免疫」原版查「行动元素里有没有物理（元素 1）」；DECK 把物理转成无属性后再没有招带元素 1，
 ## 1048 挡掉一切、1047 什么都不挡（31～34 层守层者过 30% 血后全免疫）。只在 DECK 生效时改（DECK 关着元素 1 还在，照原版查元素）；西游档不变。
 ## - POZHEN_OFF（默认开，协调 11-20 定 B）：天启篇里 1047／1048 都不挡（守层者少这个阶段机制）。回退：`XTianqiElements.POZHEN_OFF = false`（＝改前，1048 挡一切）
@@ -629,8 +633,51 @@ static func map_elements(es: Array, s = null) -> Array:
 	return out if not out.is_empty() else [0]
 
 
-## 计算天启篇攻击对敌人目标的单候选倍率（不改动旧 Actor 受击逻辑）
+## 开战状态（XBattleLogic._battle_start_states_now）没有行动者，这里记一下正在替谁挂
+static var opening = null
+
+
+## XBattler._add_state 调：记下敌人身上这个状态是不是我方挂的。反击时行动者还是敌人，以帧主为准（XTianqiElementEffects.giver）
+static func note_foe_state(e: XEnemy, id: int, acting, fresh: bool) -> void:
+	var src = XTianqiElementEffects.giver(acting)
+	if src == null:
+		src = opening
+	if src is XActor:
+		e.foe_states_ours[id] = true
+	elif src != null or fresh:
+		e.foe_states_ours.erase(id)
+
+
+## 我方挂在敌人身上的状态给元素 e 加多少承伤（Σ(值−1)，可正可负）。e 传原始元素号，1＝物理
+static func foe_state_add(b, e: int) -> float:
+	if not FOE_STATE_ELEM or e <= 0 or not (b is XEnemy) or (b as XEnemy).foe_states_ours.is_empty():
+		return 0.0
+	var add := 0.0
+	for st in b.states() + b.floor_states():
+		if not b.foe_states_ours.has(int(st.get("id", 0))):
+			continue
+		for t in st.get("traits", []):
+			if int(t.get("code", 0)) == XBattler.TRAIT_ELEMENT_RATE and int(t.get("dataId", 0)) == e:
+				add += float(t.get("value", 1.0)) - 1.0
+	return add
+
+
+static func with_foe_states(b, e: int, base: float) -> float:
+	var add := foe_state_add(b, e) if base > 0.0 else 0.0
+	return base if add == 0.0 else maxf(0.01, base + add)
+
+
+## 计算天启篇攻击对敌人目标的单候选倍率（不改动旧 Actor 受击逻辑）：牌组给的（base）＋我方挂的状态（T943）。
+## damage.gd 要先在 base 上算祭礼的抗性穿透，再加状态那份，所以两个都给
 static func element_rate_for(b, e: int, converted := false, logic = null, options := {}, s = null) -> Dictionary:
+	var out := _deck_rate_for(b, e, converted, logic, options, s)
+	out["base"] = out.rate
+	if b is XEnemy and deck_on(s if s != null else _state_of(logic)):
+		out.rate = with_foe_states(b, e, float(out.rate))
+	return out
+
+
+static func _deck_rate_for(b, e: int, converted := false, logic = null, options := {}, s = null) -> Dictionary:
 	if s == null:
 		s = _state_of(logic)
 	if not deck_on(s) or not (b is XEnemy):

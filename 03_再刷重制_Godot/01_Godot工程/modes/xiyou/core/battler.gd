@@ -103,6 +103,8 @@ var state_floors := {}
 ## YEP stateOrigin：状态 ID → 附加时行动者的 WeakRef（XImportedBalance.acting_battler）；导入角色平衡的持续伤害按来源判断。
 ## 用弱引用：自己给自己加状态、双方互相记来源都会成环，RefCounted 环在退出时泄漏
 var state_origins := {}
+## T943：敌人身上哪些状态是我方挂的（状态 ID → true），元素承伤只读这些；敌人自己、敌群事件挂的不记（XTianqiElements.note_foe_state）
+var foe_states_ours := {}
 ## 状态脚本写在战斗者身上的私有字段，按原名存（如叠毒 `_stackingPoison`），所有状态共用；角色的随存档（stateData）
 var state_data := {}
 var buffs: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -668,6 +670,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		state_origins[id] = weakref(source)
 	elif fresh and XTianqi.active(XState.current):
 		state_origins.erase(id)  # T530 R3（小o P2-7）：天启篇无施加者新挂上的状态不沿用清除前的旧来源；R4（P2-8）西游档不动
+	if self is XEnemy:
+		XTianqiElements.note_foe_state(self as XEnemy, id, source, fresh)  # T943
 	XTianqiSkillPeak.state_landed(self, id, source)  # T884：几级挂的，和施加者记在同一处（默认关）
 	XTianqiTrumpet.state_added(self, id, source)  # 天启篇号卷三号：自己上的减益回合数 ×1.33
 	XTianqiRunewordSigs.on_state_added(self, id, source)  # T680（2N 镇定）：其他控制持续时间 -1 回合（最低 1，西游档／关开关无动作）
@@ -1052,7 +1056,7 @@ static func element_rate_in(b: XBattler, e: int, save_ctx) -> float:
 func element_rate(e: int) -> float:
 	var ctx_save = _element_rate_save_stack[-1] if not _element_rate_save_stack.is_empty() else XState.current
 	if self is XEnemy and ctx_save != null and XTianqiElements.deck_on(ctx_save):
-		return XTianqiElements.static_enemy_rate(self as XEnemy, e, ctx_save)
+		return XTianqiElements.with_foe_states(self as XEnemy, e, XTianqiElements.static_enemy_rate(self as XEnemy, e, ctx_save))
 	if self is XActor and ctx_save != null and XTianqi.active(ctx_save) and XTianqiLedger.ELEM_RESIST_CAP:
 		return XTianqiLedger.actor_element_rate(self as XActor, e)
 	# 原生链（MV 连乘＋dsPassiveSkill 再乘被动）得到 current，再交给加算池

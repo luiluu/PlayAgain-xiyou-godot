@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """T941：启封里「写了没生效」的备注标签全库检查。装备、状态、技能的生效备注（原表＋abyss_gear.json＋skill_rework.json，tune 全开）逐条过：
-  位置：只从技能备注读的标签（passiveSPBST 之类）写在装备或状态上，没人读；
+  位置：只从技能备注读的标签（passiveSPBST 之类）写在装备或状态上，没人读；元素增幅（Element Amplify）写在技能上也没人读；
   写法：标签的样子对、解析器却不认（冒号后多空格或少空格、等号两侧空格、少正负号、拼错属性名）；
   重名：按标签名存的（必中、招式增伤、开场状态、消耗），同一件写几条只留最后一条；
   套装：卡面写了「套装(n)」，却没有套装登记。
@@ -19,6 +19,8 @@ KNOWN = HERE / "备注标签检查_已知.json"
 
 # XActor.passive_values／passive_state_resists 只扫 skills()
 SKILL_ONLY = re.compile(r"<((?:passive(?:PBST|PBSTEX|XPBST|XPBSTEX|SPBST|STREG|WPNM|ARMM|ELEM|ATKST|EWPN|EARM)\d+|passive(?:EXTTP|APLUS|ASUP|GRUP|GUARD|HEUP|IRUP|PREE|PRETP|SUBS)\d*))\s*(?::[^>\n]*)?>")
+# YEP_ElementCore 的元素增幅只扫状态、装备、角色、职业（XDamage._yep_objects），写在技能上没人读，要写 passiveELUP
+NOT_SKILL = re.compile(r"(?i)<Element (?:Amplify|Magnify)\s[^>\n]*>")
 # 样子 → 解析器认的写法（XActor.PASSIVE_SCAN_PATTERNS、xiyou_export 的 _EDOT_*、XBattler 换普攻、parse_yep）
 N = r"[+-]?\d+(?:\.\d+)?"
 FORMS = [
@@ -27,7 +29,7 @@ FORMS = [
     (r"passiveHarmRe\s*\d", r"<passiveHarmRe\d+:\s*[\d.]+>"),
     (r"DepassiveHarmRe", r"<DepassiveHarmRe\d+:\s*[+-]?[\d.]+%?>"),
     (r"SkillTypesDvup", r"<SkillTypesDvup[A-Za-z]+:\s*[\d.]+%?>"),
-    (r"SkETypeHarmRi", r"<SkETypeHarmRi\d+:\s*[\d.]+%?>"),
+    (r"SkETypeHarmRi", r"<SkETypeHarmRi\d+:\s*[+-]?[\d.]+%?>"),
     (r"(?:Rec|sub)?PushState|PushsubState", r"<(?:RecPushState|PushState|PushsubState)\d+:\s*\d+%?>"),
     (r"Start\w*PushState", r"<Start(?:RomAct|RomEme|Rom|AE|WT)?PushState\d+:\s*\d+%?>"),
     (r"SkillCriPush", r"<SkillCriPush\w+:\s*[+-]?\d+\s*%?\s*>"),
@@ -157,6 +159,8 @@ def faults(key, note):
     out, kind = [], key.split(":")[0]
     if kind != "skill":
         out += [("位置", m[0]) for m in SKILL_ONLY.finditer(note)]
+    else:
+        out += [("位置", m[0]) for m in NOT_SKILL.finditer(note)]
     for m in re.finditer(r"<[^<>\n]*>", note):
         for like, good in FORMS:
             if like.match(m[0]):

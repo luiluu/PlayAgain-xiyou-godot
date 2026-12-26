@@ -661,6 +661,7 @@ func _battle_start_states(list = null) -> void:
 
 func _battle_start_states_now(list = null) -> void:
 	for a in (actors if list == null else list):
+		XTianqiElements.opening = a  # T943：开战状态没有行动者，记下是谁带来的
 		for tag in a.battle_start_state_tags():
 			if _float("start_state") * 100.0 >= float(tag[2]):
 				continue
@@ -685,6 +686,7 @@ func _battle_start_states_now(list = null) -> void:
 				"StartWTPushState":
 					for x in actors:
 						_state_add(x, sid)
+	XTianqiElements.opening = null
 	XTianqiSkills.start_turns(actors if list == null else list, alive(enemies))  # 天启篇技能重构：专属武器开局状态的回合数（金蝉子九锡拳套）
 	for a in actors:
 		a.refresh_passive()
