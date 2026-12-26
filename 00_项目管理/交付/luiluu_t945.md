@@ -83,13 +83,14 @@
 1. 4892：启封里防具 A134 共享的是空技能 7434，只有西游档才换成 4892，所以这条增幅现在接通了但没人拿得到。让 A134 在启封也给 4892，会连带 +500 属性、爆伤 +125% 等，要单独定。
 2. 判定放宽后，破印／试锋胚、高阶元素转换书、璇星砂的来源变多（副本、工会、低层副本、替身都算首领了）。
 3. 量数里 36 层四骑士平均 2～3 回合就被打完，控制和减益几乎用不上；九死 20、28 层三支队一场没赢。都是改前就这样，请并进 T537／T890。
-4. 没列在单上、仍各判各的：`core/garou.gd` 饿狼首领战、`core/xmas_rewards.gd` 多掷、迎锋（`is_boss_attacker`）、`core/alien_battle.gd`；要不要一起换。
+4. 没列在单上、仍各判各的：饿狼首领战、迎锋已在返修里换掉；圣诞多掷是活动、异化战斗启封不走，协调定不动。
 5. 装备卡没写饮血的 20% 上限，待小A 写。
 
 ## 量数：改前 → 改后
 
 - 台子 `tests/virtual_player/t945_boss_bench.gd`，云端 32 条，前两条和本机逐位相同。改前＝三个开关全关，改后＝全开，同一版代码（含 dev.1110 的养成开关全开）。
 - 三支队（本单自己配的）：输出＝拳一、狂刀、立希、云霄（助力甘雨）；控制减益＝鼬、雷加尔、小痔、云霄（助力立希）；反弹护盾＝马宝国、张楚岚、南宫恨·武道、云霄（助力钟离）。九死用模板 B，炼狱用模板 C，上限 25 回合。
+- 小A 核时查出：反弹护盾队的助力钟离是超强者，九死、炼狱的助力位不许放，开战就被清掉，所以这一队的数等于没有助力。前后两边一样，比较还成立；台子已换成立希，这批数没重跑。
 - 26、36 层各 8 个种子，其余 4 个；36 层的线按种子轮（战争、饥荒、死亡、瘟疫）。只跑了一轮。
 - 没调数。单人涨跌 10% 以上的在最后一列，转 T890。每格 4～8 场，单人几个点到二十几个点里有打法分岔带来的抖动，不能全算成规则的影响。
 
@@ -214,12 +215,104 @@
 - 专项：`xiyou_t945_boss_rules` 281/281、`xiyou_boss_status` 57/57、`xiyou_ui_skin_hud` 112/112、`xiyou_ui_detail_d4` 40/40、`xiyou_determinism` 372/372。`xiyou_t821_enrage_warning` 第一次断言 43/43，但退出时报一个资源没释放、判红：它自己的夹具造了血条没放，补上释放后过，断言没动。
 - 截图：`t945_shots.tscn -- --part=cd`，1280×720、1600×720 共四张，逐张看过。
 
+## 返修（小A 核 8cb6ae7cc、e25032c16 之后）
+
+### 换成统一判定的
+
+| 位置 | 管什么 | 改前 | 改后 | 强弱 |
+| --- | --- | --- | --- | --- |
+| `core/toji.gd` `_boss` | 甚尔天逆鉾：首领不封 | 只认带 `<boss>` 备注的 1 只，守层者会被封主动技能 | 首领都不封，小怪照旧 | 弱 |
+| `core/yunshang.gd` `_boss` | 云裳钉影：目标下次出手 −20%，首领 −10% | 首领也吃 −20% | 首领 −10% | 弱 |
+| `core/raven.gd` `soul_gain` | 黑鸦收魂，首领 ×10、封顶 50 | 经验低的首领只给十几点 | 首领 50 | 强 |
+| `core/tianqi_breaker_weapons.gd` 两处 | 破印、试锋掉落 | 结算时敌人已倒下，替身求道者这类不算首领 | 不看死活 | 强 |
+| `core/garou.gd` `boss_battle` | 饿狼首领战突破 +5、神之触媒 | 副本工会、低层副本等只 +1 | +5 | 强 |
+| `core/tianqi_brand_realm.gd` `is_boss_attacker` | 迎锋对首领承伤 −6% | 按 12 个名字前缀认 | 多认 218 只，原来认的一只没少；使徒照旧另认，745／752／893 照旧不算 | 强 |
+
+扫描另外找出来、顺手换掉的：`battle/battle_scene.gd` 结算页首领样式、`battle/tianqi_enemy_ai.gd` 低韧性慌乱、`core/zhenqi.gd` 打倒首领解锁灵根（两个版本），以及原来经 `XBossStatus.is_boss` 间接问的 `core/gojo.gd` 信息过载、`core/tianqi_qiyin_effects.gd` 灰镰、`core/tianqi_hp_audit.gd`。后三处结果不变。
+
+卡面文字对过：甚尔「首领不受封」、云裳「首领 −10%」、迎锋「对首领、使徒、骑士承伤 −6%」跟改后一致；饿狼、黑鸦的说明里没写首领。没改文字。
+
+### 静态检查
+
+- `07_开发环境/首领判定扫描.py`，接进 `检查.sh`；回归 `测试首领判定扫描.py` 接进 `检查.sh`、`工具回归.py`。
+- 不许直接用的写法：`<boss>` 备注、`is_boss_enemy`、`XBossStatus.is_boss`、`boss_difficulty_boss`、`XEnemy.boss_id`、首领血条表、按名字前缀认。写在 `boss_or( … )` 括号里的（西游档原判定）放过。`XTianqiElements.is_boss_enemy`、`XBattleEval.is_boss` 两个包装可以直接调，扫描会核它们里面确实问了统一函数。
+- 白名单 `首领判定白名单.json`：每条写理由和处数，处数变了、已经没有了都报错。
+- 全仓扫（按写法计）：返修前 63 处，换掉 21 处；随后扫描规则调准，去掉 7 处误报、补进 3 处；现在 38 处，全在白名单：
+
+| 位置 | 写法 | 处数 | 理由 |
+| --- | --- | --- | --- |
+| `battle/battle_eval.gd` `is_boss` | 血条表 | 1 | 包装里给西游档备的原判定（自动战斗的首领表），启封档走 boss_or |
+| `battle/battle_logic.gd` `enemy_transform` | boss_id | 1 | 变身时重记原版首领标记（管霸体周期和首领强化，已定只认原标记） |
+| `battle/battle_logic.gd` `enemy_transform` | boss_difficulty_boss | 1 | 变身时重记原版首领标记（管霸体周期和首领强化，已定只认原标记） |
+| `battle/battle_logic.gd` `rewards` | boss_id | 1 | 测试模式的爆率开关，正式不走 |
+| `battle/battle_scene.gd` `_paint_enemy` | 血条表 | 1 | 问的是顶上有没有画这只的血弧，决定脚下小血条画不画，不是首领规则 |
+| `battle/boss_hp_bar.gd` `params` | 血条表 | 1 | 首领血条自己读插件参数 |
+| `battle/tianqi_weak_badges.gd` `enemy_hp_rect` | 血条表 | 2 | 角标避让小血条，跟着血条画没画走 |
+| `core/alien_battle.gd` `setup_encounter` | is_boss_enemy | 1 | 西游档旧异化，启封档在 XTianqi.legacy_alien_off 处整段跳过 |
+| `core/elemental_king.gd` `is_unknown_enemy` | 名字前缀 | 1 | 只认「未知存在」这一类怪（元素王），不是首领规则 |
+| `core/enemy.gd` `boss_id` | 血条表 | 1 | 原版首领判定的定义，西游档用 |
+| `core/enemy.gd` `boss_attribute_rate` | boss_difficulty_boss | 1 | 首领强化：已定只认原标记，不放宽 |
+| `core/enemy.gd` `setup` | boss_id | 1 | 建敌人时记原版首领标记 |
+| `core/garou.gd` `boss_meter` | 血条表 | 2 | 西游档饿狼首领战的原判定，外面包了 boss_or |
+| `core/guardian_rework.gd` `xinmo_setup` | boss_id | 1 | 心魔对齐时抄守层者的原版首领标记 |
+| `core/heartsteel.gd` `name_weight_text` | 名字前缀 | 2 | 钢之心、狂妄按名字给的层数权重（1／5／10），不是首领规则 |
+| `core/tianqi_brand.gd` `classify` | 名字前缀 | 1 | 烙印按场认首领战，有自己的设计表（brand.json 的 boss 一节），要不要并进统一名单归协调定 |
+| `core/tianqi_brand_realm.gd` `_boss_re` | 名字前缀 | 2 | 迎锋开关关掉时的原判定，外面包了 boss_or |
+| `core/tianqi_combat.gd` `(顶层)` | 名字前缀 | 1 | 统一判定本身 |
+| `core/tianqi_combat.gd` `is_boss` | boss_difficulty_boss | 1 | 统一判定本身 |
+| `core/tianqi_combat.gd` `_boss_by_data` | is_boss_enemy | 1 | 统一判定本身 |
+| `core/tianqi_combat.gd` `_boss_by_data` | boss_id | 1 | 统一判定本身 |
+| `core/tianqi_combat.gd` `_boss_name` | 名字前缀 | 2 | 统一判定本身 |
+| `core/tianqi_elements.gd` `enemy_profile` | boss_difficulty_boss | 1 | 七印里本体和精英共用一条数据，这里分本体用；其他敌人走 boss_or |
+| `core/tianqi_elements.gd` `is_boss_enemy` | boss_difficulty_boss | 1 | 包装：先看开场标记，再走 boss_or |
+| `core/tianqi_skills.gd` `pct_boss` | boss_difficulty_boss | 1 | 按最大生命扣血的首领顶（T944），里面就是统一判定，另带自己的开关 |
+| `core/xmas_rewards.gd` `extra_drops` | boss_id | 1 | 圣诞活动，只在西游档走 |
+| `core/xmas_trial.gd` `enemy_rec` | boss_id | 1 | 圣诞活动，只在西游档走 |
+| `core/zhenqi.gd` `(顶层)` | 名字前缀 | 1 | 原版判定的名字表 |
+| `core/zhenqi.gd` `is_boss_enemy` | 血条表 | 1 | 原版判定的定义，西游档用 |
+| `core/zhenqi.gd` `is_boss_enemy` | 名字前缀 | 2 | 原版判定的定义，西游档用 |
+| `core/zhenqi.gd` `on_victory` | is_boss_enemy | 1 | 西游档真气；启封档烙印开着时在前面就返回了 |
+| `ui/skin/skin_battle_2c.gd` `gameover_summary` | 血条表 | 1 | 战败页「倒在××面前」，只按敌群号查名字，没有敌人对象可问 |
+
+- 扫不出的：判定结果先存进变量或表、再到别处用；用新名字另抄一份首领编号表；按名字前缀查数据表分异化档位的（`XTianqiSegAlien.class_of`、`XRiftAlien`，不是首领规则）。
+- 请协调看一眼：烙印按场认首领战（`tianqi_brand.gd` `classify`）有自己的前缀表，跟统一名单不完全一样。它管烙印涨多少，这次没动。
+
+### 量数
+
+台子 `tests/virtual_player/t945_fix_bench.gd`，炼狱、固定队友（同 T867 单人那组）；改前是 e25032c16 的工程副本，改后是本分支，同种子。每项只有 1～2 场，只看方向，数值没调，归 T890。
+
+| 项 | 对手 | 种子 | 改前 | 改后 |
+| --- | --- | --- | --- | --- |
+| 甚尔，自动选招 | 28 层镇元子 | 1 | 23 回合赢 | 逐项一样（自动不会切到天逆鉾） |
+| 甚尔，手动专打天逆鉾 | 26 层金角银角 | 1 | 25 回合没打完，剩 17.1% 血；没封到出手 | 25 回合没打完，剩 20.5% 血；没封到出手 |
+| 同上 | 同上 | 2 | 22 回合赢，封掉 3 次出手 | 25 回合没打完，剩 14.6% 血；封 0 次 |
+| 云裳钉影 | 28 层镇元子 | 1 | 首领打出伤害 58.5 万，没打完 | 61.8 万（+5.7%），没打完 |
+| 同上 | 同上 | 2 | 56.0 万，没打完 | 58.8 万（+4.9%），没打完 |
+| 迎锋（全队都选） | 26 层替身（敌群 761） | 1 | 首领打出伤害 206.7 万，2 回合全灭 | 189.0 万（−8.6%），2 回合全灭 |
+| 同上 | 同上 | 2 | 163.6 万，2 回合全灭 | 153.8 万（−6.0%），2 回合全灭 |
+| 饿狼首领战 | 低层副本首领（敌群 20） | 1 | 1 回合赢，突破 +1 | 1 回合赢，突破 +5 |
+
+- 「打出伤害」是扣护盾之前的数。种子 1 的专打天逆鉾两边都没封到出手，剩血的差别是走法分岔。
+- 有霸体的守层者每到偶数回合会自己清掉封印，天逆鉾本来就封不久；真正受影响的是没有霸体的首领（银角、副本工会等）。镇元子那边试打过，封上了也在它出手前就清掉。
+- 饿狼先打过副本工会（敌群 669），25 回合几乎没掉血，没有胜场，所以换了敌群 20。
+
+### 验证
+
+- 相关专项 36 个（本机单并发）：34 个一次过。红的两个都不是返修弄坏的：
+  - `xiyou_gojo` 的 `act_reverse_heals`：重跑 2 次都过。根子是旧夹具——战斗种子每次新取，茈偶尔把两只敌人都打死，战斗已经结束，反转术式就不结算。改前代码（e25032c16）把这一段连跑 60 次，也红 2 次，数字一样。没改，见「可优化」。
+  - `xiyou_ui_skin_2c` 的 `u_same_total_t_screen`、`u_same_total_t_close`：按实际时间量，容差只有 0.05 秒。改前、改后各重跑 2 次都是 181/181，按机器忙时的抖动算，没单独证。
+- `xiyou_t945_boss_rules` 304/304。返修的 9 处判断逐个改回去，专项都会红：甚尔、云裳、黑鸦、破印、试锋、饿狼、迎锋、迎锋排除表、迎锋使徒。
+- 西游档同种子对照（`xiyou_all_same_seed`，705 行）：改前、改后逐字节一样。
+- `首领判定扫描.py` 命中 38、没登记 0；它的回归 6 项过。`天启篇数据校验.py`、`备注标签检查.py`、`启封首领名单.py`、`发行空壳.py check`、`语法检查.py`（1769 个脚本）都过。
+- 没测：云端选测和全量（留给合批）、`--oracle`、手机。
+
 ## 进度账
 
 - 无
 
 ## 可优化（流程／工具／效率）
 
+- 没做：`tests/xiyou_gojo.gd` 的 `_real_turns` 约三十次红一次（茈打死全部敌人后战斗结束）。放反转术式前把敌人血补满、或固定战斗种子就稳了。
 - 已做：量数台子带新旧两臂和三支队，下次改首领规则直接重跑。
 - 已做：T943 在 `备注标签检查_已知.json` 登记的 4892 那 14 条「没生效」，并入 dev.1111 后删掉了。
 
@@ -236,6 +329,7 @@
 | `XTianqiAffixBattle._cast_steal`（从 `after_apply` 抽出）、`weapon_steal`（新增） | `after_apply`、`battle_logic.gd` `_life_steal` | 词条吸血算法没变；只有 344（饮血）多一道顶 |
 | `XTianqiPlagueAlien.refresh` | 瘟疫线各处 | 多一步夹血，只对活着的我方 |
 | `XSmartAI.warm_drop`（新增） | `battle_scene.gd` 3 处 | 只清预先算的估伤 |
+| 返修：`XToji`／`XYunshang._boss`、`XRaven.soul_gain`、`XGarou.boss_battle`、`XTianqiBrandRealm.is_boss_attacker`、破印试锋两处等 | 见「返修」一节的表 | 都套 `boss_or(e, 原判定)`；西游档返回原判定 |
 | `XSkinBossStatus._layout` | 状态胶囊自己 | 只改双首领第二只的纵向位置，西游档不变 |
 
 ## 本分支提交
@@ -250,4 +344,6 @@
 - 07eecdac7 T945 双首领打到第二只时状态胶囊不压血弧；五个旧专项按新口径改；截图台子
 - cc063f287 T945 专项补齐：猎物、主目标、破甲、屠苏、归档各处撤掉都会红
 - 之后：补 uid、并入 main（dev.1111）、清过期登记
-- 交付单更新（本单所在提交）
+- e25032c16 T945 并入 T821（49c47034d）
+- f2f872b1b WIP: T945 返修：甚尔、云裳、黑鸦、破印试锋、饿狼、迎锋走统一首领判定；首领判定扫描
+- 返修收口：量数、检查结果（本单所在提交）
