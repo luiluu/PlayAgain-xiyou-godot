@@ -505,7 +505,8 @@ static func sequence_value(logic, u, t, kind: String, value: float) -> float:
 static func aegis_guard(logic, u, t, value: float) -> float:
 	var st := _st(logic)
 	if st.is_empty() or value <= 0.0 or not (t is XActor) or is_same(u, t) or not t.is_alive() or value < t.hp \
-			or XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic) or _saved(st, t):
+			or XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic) or _saved(st, t) \
+			or t.traits_set(XBattler.TRAIT_STATE_RESIST).has(1):  # 身上有免疫死亡的本来就不会倒，不触发、不耗名额
 		return value
 	for a in st.units:
 		var g := fx(a, "aegis") if a.is_alive() else {}
