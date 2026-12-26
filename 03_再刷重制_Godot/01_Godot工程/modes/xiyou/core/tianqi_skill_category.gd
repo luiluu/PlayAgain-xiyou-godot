@@ -1885,8 +1885,8 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			if clbl == "代价" and cbody.contains("屠苏") and cbody.contains("变回人形"):
 				for sub_c in _parse_attach_clause(cbody, detail_rows, cat_tag, hit_ctx):
 					cond_rows.append({"label": "代价", "text": str(sub_c.get("text", "")), "color": XUiSkin.TEXT_2, "dim": is_dim})
-			else:
-				cond_rows.append({"label": clbl, "text": _tidy_prose(cbody), "color": XUiSkin.TEXT_2, "dim": is_dim})
+			else:  # 被动的条件／限制照原文先后和特质排在一起，不提到最前（先说是什么、后说上限）
+				(cond_rows if is_active else trait_rows).append({"label": clbl, "text": _tidy_prose(cbody), "color": XUiSkin.TEXT_2, "dim": is_dim})
 			continue
 		var m_heal := _prx("^(治疗|回复|复活)[：:]\\s*(.+)$").search(raw_t)
 		if m_heal != null:
@@ -1968,6 +1968,13 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				kv_rows[at] = {"label": "消耗", "text": pay + "　冷却 " + str(kv_rows[at].text), "color": XUiSkin.TEXT}
 			else:
 				kv_rows[at]["text"] = str(kv_rows[at].text) + "　" + pay
+		for i in kv_rows.size():  # 「至少留 1 点」自己占一行：接在后面手机上会折出孤字
+			var keep := str(kv_rows[i].text).find("，至少留")
+			if keep > 0:
+				var tail := str(kv_rows[i].text).substr(keep + 1)
+				kv_rows[i]["text"] = str(kv_rows[i].text).left(keep)
+				kv_rows.insert(i + 1, {"label": kv_rows[i].label, "text": tail, "color": XUiSkin.TEXT})
+				break
 	# 4.55 启封面板覆写（用于极少数原版散文／特例招的精准文案，仅影响面板显示、不动数值与西游档）
 	var pov: Dictionary = _ensure().get("panel_overrides", {}).get(str(sid), {})
 	if not pov.is_empty():
@@ -2133,7 +2140,7 @@ static func _tidy_rows(rows: Array, dmg_txt: String, has_once: bool) -> Array:
 static func _fill(text: String, obj: Dictionary, actor) -> String:
 	if not text.contains("{"):
 		return text
-	var out := text
+	var out := text.replace("{dive}", str(snappedf(XTianqiMiemiezi.COEF_BLACK_THORN * XTianqiMiemiezi.dive_mult(), 0.01)))  # 破棘灭尽旋飞刺／引爆的实际倍率（T838 开关）
 	for m in _prx("\\{(turns|state):(\\d+)\\}").search_all(text):
 		var st := XDB.rec("States", int(m.get_string(2)))
 		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))))

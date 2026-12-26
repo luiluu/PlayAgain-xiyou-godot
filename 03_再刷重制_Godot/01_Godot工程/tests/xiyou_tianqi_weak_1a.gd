@@ -243,10 +243,18 @@ func _common(key: String) -> void:
 	loose.instanceId = "t855-loose"
 	_check(key + "_card_loose_plain", XTianqiWeakCard.card_rows(loose).all(func(r): return r[2] != XTianqiWeakCard.GREY_CSS) and not XTianqiWeakCard.card_rows(loose).is_empty())
 	_check(key + "_help_card", XHelpCard.detail_rows(item, 300.0).any(func(r): return str(r[0]) == ent.card) and XHelpCard.content(item).any(func(r): return str(r[0]) == ent.card))
-	var secs: Array = XSkinItemPage.card_data(item).sections.filter(func(x): return x.title == "专属")
-	var order: Array = XSkinItemPage.card_data(item).sections.map(func(x): return x.title)
-	_check(key + "_skin_order", order.find("专属") <= 1, order)
-	_check(key + "_skin_section", secs.size() == 1 and secs[0].rows.size() == 2 + (ent.tips as Array).size(), secs)
+	# T907：装备卡各节不写小标题，专属行进 gear_kv（head == "专属"）
+	var cd := XSkinItemPage.card_data(item)
+	var tags: Array = cd.sections.map(func(x): return str(x.get("tag", "")))
+	var kv_idx := tags.find("gear_kv")
+	var kv_secs: Array = cd.sections.filter(func(x): return str(x.get("tag", "")) == "gear_kv")
+	var weak_rows: Array = (kv_secs[0].get("kv_rows", []) as Array).filter(func(r): return str(r.get("head", "")) == "专属") if kv_secs.size() == 1 else []
+	var head_text := "专属·%s（仅%s生效）" % [ent.name, XTianqiWeakCard.owner_name(key)]
+	_check(key + "_skin_order", kv_idx >= 0 and kv_idx <= 2, tags)
+	_check(key + "_skin_section", weak_rows.size() == 2 + (ent.tips as Array).size() \
+		and str(weak_rows[0].get("label", "")) == "专属" \
+		and str(weak_rows[0].get("text", "")) == XTianqiGearCard.group_nums(head_text) \
+		and str(weak_rows[1].get("text", "")) == XTianqiGearCard.group_nums(ent.card), weak_rows)
 	_check(key + "_book", (XSkinBookPage.actor_info(a.actor_id).note as Array).has(ent.card))
 	for sid in ent.proj:
 		_check("%s_skill_text_%s" % [key, sid], str(XTianqiWeakAffix.skill_view(XDB.rec("Skills", int(sid)), a).get("note", "")).contains(ent.proj[sid].line))
