@@ -1,7 +1,7 @@
 # 交付：luiluu/t900
 
 - 车道／工作者：T900 启封新做的养成开关全部打开（cc，claude-opus-5-6＋medium）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -186,8 +186,32 @@
 
 ## 测试与云端
 
-@@TEST@@
+- 本机一场一场跑旧专项和本卡专项，前后共 298 个场景，每个场景最后一次跑都通过。除了一开始就改掉的，扫剩余旧专项时又扫出 11 个红，都是因为默认打开了；改的都是专项，没有放松断言，关的情形留了回退段。
+- 本卡改过的专项（过数/总数）：xiyou_help_card_sections 36/36； xiyou_skills_xcall 116/116； xiyou_tianqi_actor_notes 15/15； xiyou_tianqi_affix_roll 32/32； xiyou_tianqi_attack_line 131/131； xiyou_tianqi_brand 253/253； xiyou_tianqi_card_cast 15/15； xiyou_tianqi_horsemen_battle 155/155； xiyou_tianqi_main_sub 53/53； xiyou_tianqi_random 80/80； xiyou_tianqi_real_swap 69/69； xiyou_tianqi_skill_affix 98/98； xiyou_tianqi_skill_level 57/57； xiyou_tianqi_skill_peak 98/98； xiyou_tianqi_skill_text 86/86； xiyou_tianqi_skill_uses 73/73； xiyou_tianqi_skills 258/258； xiyou_tianqi_smart_ai_eval 70/70； xiyou_tianqi_t662 37/37； xiyou_tianqi_t703 21/21； xiyou_tianqi_t778_suit_signatures 31/31； xiyou_tianqi_t850_old_skills 56/56； xiyou_tianqi_t900 46/46； xiyou_tianqi_t935 64/64； xiyou_tianqi_weak_1a 227/227； xiyou_tianqi_weak_1c 119/119； xiyou_tianqi_weak_2a 240/240； xiyou_tianqi_weak_affix 101/101； xiyou_tianqi_weak_b1 32/32； xiyou_tianqi_weak_b1b 130/130； xiyou_tianqi_weak_b2 61/61； xiyou_tianqi_weak_b2b 70/70； xiyou_tianqi_weak_b3_mix 26/26； xiyou_tianqi_weak_b3a 236/236； xiyou_tianqi_weak_b3b 269/269； xiyou_tianqi_weak_b5a 347/347； xiyou_tianqi_weak_b5b 200/200； xiyou_tianqi_weak_c2b 211/211；
+- 并入 dev.1108 后补跑 32 场，全过：两边都动到的，加上 main 新改的。其余场景是在 dev.1106 或 dev.1107 上跑的，没在 dev.1108 上重跑，留给合批的整套。
+- 语法检查、发行空壳 check、天启篇数据校验在 dev.1108 上通过。工具回归在 dev.1106 上通过。
+- 云端选测：没跑云端。选测把本分支判为整轮，按规矩留给合批。
+- 云端量数走 ci-bench：联动 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51862682891 和 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51864049196 ；陈醉步 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51867558117 和 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51868562711 。
+- 没测：手机耗时；带画面的实机手感；dev.1108 新开放的芙空、咩咩子和 28 把深渊武器没进联动实战；西游档对照和联动量数都在并 dev.1107 之前跑的，之后没再改本卡的游戏代码。
+- 并过的别的分支：`89cfd01ed`（T893 旧红修法，连带 T935），已随 main 进来。
 
 ## 本分支提交
 
-@@COMMITS@@
+- 4e52308ef WIP: T900 t850_old_skills 专项按层数上限写带级断言
+- 53d2d68d1 WIP: T900 skills／skills_xcall／help_card_sections 专项夹具按默认开调整
+- 04e35df07 WIP: T900 skills／t662／t703 专项按技能等级默认开写，旧口径在关着时照核
+- 861c2f972 WIP: T900 random 专项深渊商人货单分开钉：开一份、关一份
+- 2dabb8c10 WIP: T900 main_sub 专项按统一预览给敌人够厚的血，断言不变
+- 67e42d6cd WIP: T900 交付单写入陈醉步量数
+- 88963f044 WIP: T900 交付单写入联动结果
+- a21e9bee0 WIP: T900 三个旧专项改成按默认开写，关的情形留回退段
+- f450b960c WIP: T900 交付单草稿
+- f2cae091f WIP: T900 发行空壳登记两条，提速缓存回退断言
+- 6cb0ebcd8 WIP: T900 补脚本 uid
+- c47d6e6a9 WIP: T900 联动台加血倍数档，t935 专项关起步等级
+- 8f3e5e8cb WIP: T900 旧专项按默认开收口第二批
+- 8ad6a494b WIP: T900 旧专项改成按默认开写、保留回退段；新增联动实战台；四骑士承伤补乘与陈先升龙霸断言
+- 0e21abaf5 WIP: T900 智能选招分帧预算（结果不变），专项 xiyou_tianqi_t900 38/38
+- 21cc03deb WIP: T900 选招只读段内敌人 xparam／sparam 只算一次
+- c4db70ab7 WIP: T900 智能选招预览提速：种族扫描、对象表、威胁度一次选招只算一次，钩子派发少拷两份
+- e983e39b1 WIP: T900 启封养成开关默认打开：技能等级三总开关、普攻等级、智能选招预览、真换人、弱者词条 59 条；四骑士承伤补乘；陈先放升龙霸
