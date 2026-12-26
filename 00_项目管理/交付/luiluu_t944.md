@@ -149,7 +149,7 @@
 - 反向验证（故意改坏看会不会红）：11 处全部变红（常数换算不认、公式不认、混合整条夹、混合不认、自己给自己挂不认、不记账、回合初不清账、面板型也进预算、审计不拆、小怪也封、西游档也封）。
 - 原有专项：`xiyou_tianqi_extdot_cap` 23/23、`xiyou_tianqi_boss_neg_hrg_cap` 11/11、`xiyou_t538_hp_audit` 115/115、`xiyou_tianqi_guardian_dot` 23/23、`xiyou_dot` 2259/2259。
 - 云端选测 34 场全过（提交 c2efd1b2d）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51889989540 。之后只改了专项的西游对照和发行空壳特例一行，没再跑云端；整套留给合批。
-- `天启篇数据校验.py` 通过、`发行空壳.py check` 通过。
+- `天启篇数据校验.py` 通过、它的单测 337 条全过、`发行空壳.py check` 通过、`语法检查.py` 0 个问题、`工具回归.py` 26 项全过。
 - 没测：没有打整场胜率；`--oracle` 没跑（西游档走同种子对照）。
 
 ## 进度账
@@ -167,6 +167,9 @@
 | `XTianqiCombat.cap_extdot`（参数改成 value、life） | 1 处（`git grep -n 'cap_extdot(' -- '*.gd'`） | 只有 `ext_dot.gd` 的 `_one`，已同步改；发行空壳特例照旧返回 value |
 | `XTianqiCombat.extdot_capped_states`（删除） | 0 处（同上换名字） | 原来审计和 t538 专项在用，都改了 |
 | `XTianqiCombat.boss_dot_budget`（没改，多了一处调用） | 3 处 | `cap_extdot`、`cap_regen_after_dots`、`XExtDot._one`；空壳特例加 -1，发行版里等于不封 |
+| `XExtDot._one`（按生命的一份算出来再过预算） | 1 处（`ext_dot.gd:33`，回合末主循环） | 只多了首领分支；小怪、我方、西游档不进 |
+| `XTianqiHpAudit.step`（分列改认花掉的预算） | 6 处（审计内部 5 处，加 `step_of` 转发；`step_of` 在 `battle_logic.gd` 5 处） | 参数没变；只记账，不改战斗数值 |
+| `boss_neg_hrg_cap`、`dot_budget_used`、`_check_d273`（函数体没改，自检按差异邻近列出） | — | 不用逐处看 |
 
 ## 本分支提交
 
