@@ -251,7 +251,7 @@ func _flow(s: XState) -> void:
 	check("flow.evade_only", is_equal_approx(now[0] - worn[0], 0.5) and is_equal_approx(now[1] - worn[1], 0.5) and is_equal_approx(now[2], worn[2]) and is_equal_approx(now[3], worn[3]), [was, worn, now])
 	check("flow.badge", XSideStatus.cell_rows(a).any(func(r): return int(r.icon) == int(st.iconIndex)), XSideStatus.cell_rows(a))
 	var page: Array = XPartyStatusPanel.rows_for(a).filter(func(r): return JSON.stringify(r).contains("流光"))
-	check("flow.page", page.size() == 1 and JSON.stringify(page[0]).contains("所有闪避 +50%") and XSideStatus.state_kind(st, false) == "增益", page)
+	check("flow.page", page.size() == 1 and JSON.stringify(page[0]).contains("闪避 +50%，魔闪 +50%") and XSideStatus.state_kind(st, false) == "增益", page)
 	XYunshang._dispel(lg, a)
 	check("flow.dispel", not a.state_ids.has(FLOW), a.state_ids)
 	a.add_state(FLOW)

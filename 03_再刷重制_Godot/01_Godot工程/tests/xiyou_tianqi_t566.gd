@@ -1,6 +1,7 @@
 extends Node
 ## T566：天启篇改写表里写了 state_note 的状态，说明都要进运行时记录。原版记录没有 <StateNote> 块的（含 10801 起的新状态）
-## 以前整句被丢掉，状态窗看不到。查三处：记录备注、队员状态窗（XPartyStatusPanel.description）、首领状态窗用的备注块；西游档逐条原样。
+## 以前整句被丢掉，状态窗看不到。T946 返修起，状态窗写实算的数（XTianqiGearCard.state_text），说明只在实算没有时用；跟实战对不对在 xiyou_tianqi_state_text 查。
+## 查三处：记录备注、队员状态窗（XPartyStatusPanel.description）、首领状态窗用的备注块；西游档逐条原样。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 
 var results: Array = []
@@ -20,19 +21,19 @@ func _check(name: String, ok: bool, detail = null) -> void:
 const ABNORMAL_IDS := [1819,
 	189, 233, 946, 856, 907, 916, 869, 706, 1409, 2023, 1086, 1752, 1093, 1139, 1145, 1824, 1826, 1827, 1158, 1172, 1596, 2776, 10819,
 	190, 191, 969, 972, 966, 10812, 10816, 1821, 1664, 10827, 10828, 1832, 1134, 1157, 1539]
-## 说明照当前实战写的（逐字）
+## 状态窗照当前实战写的（逐字）
 const EXACT_NOTES := {
-	2561: "受到的伤害 −10%",  # T570：Kyo 11-27 天启篇改成设计稿 −10%（西游档仍是贝吉特调整的 −50%）
+	2561: "所有伤害承伤 −10%",  # T570：Kyo 11-27 天启篇改成设计稿 −10%（西游档仍是贝吉特调整的 −50%）
 	2562: "受到伤害时，用魔法值抵消 30% 的伤害（向下取整）",  # T570 改成设计值
-	2560: "下次倒下时回复 1 点生命，触发一次",  # T570 R1：每次施放给一次
-	2554: "倒下时复活并回复 30% 生命，随后解除此状态",
-	902: "双防 +10%，每回合回复5%生命，另回复施加者魔法攻击×10的生命（浮动±20%）",
-	2564: "普通攻击额外命中一次",
-	1317: "物攻、物防、魔攻、魔防、敏捷、幸运 +5%",
-	10818: "物攻、物抗、魔攻、魔抗、敏捷、幸运 +5%",
-	1099: "被选为目标的概率减半；死后30%概率复活，回复30%生命（每场一次）",
-	1539: "被选为目标的概率 ×3，造成的伤害 −10%",
-	1178: "被选为目标的概率 ×10；死后30%概率复活，回复30%生命（每场一次）",
+	2560: "受到致命伤害时立即复活，回复 1 点生命，触发一次",  # T570 R1：每次施放给一次
+	2554: "倒下时复活并回复生命 30%，随后解除此状态",
+	902: "双抗 +10%，每回合回复生命 5%，另回复施加者魔攻 ×10 的生命（浮动 ±20%）",
+	2564: "连击 +1",
+	1317: "六维 +5%",
+	10818: "六维 +5%",
+	1099: "受到致命伤害时 30% 概率复活，回复生命 30%，仇恨 ×0.5，每场一次",
+	1539: "仇恨 ×3，伤害 −10%",
+	1178: "受到致命伤害时 30% 概率复活，回复生命 30%，仇恨 ×10，每场一次",
 	2785: "免疫愤怒、混乱、魅惑、睡眠",
 }
 const EXACT_NAMES := {2499: "人问", 1519: "封弊", 1583: "神话领域", 1584: "神话领域", 2561: "吃瘪之力", 2564: "普通攻击追加"}
@@ -71,7 +72,7 @@ func _panel_list(s: XState, ids: Array, states: Dictionary) -> void:
 		rows_of[id] = hit[0]
 		var spec: Dictionary = states[str(id)]
 		var want_name := str(spec.get("name", XDB.rec("States", id).get("name", "")))
-		if str(hit[0].name) == "" or str(hit[0].name) != want_name or str(hit[0].description) != XGearQuery.text(_shown(id, spec)):
+		if str(hit[0].name) == "" or str(hit[0].name) != want_name or str(hit[0].description) != XTianqiGearCard.state_text(XDB.rec("States", id), a) or str(hit[0].description) == "":
 			wrong.append([id, hit[0].name, hit[0].description])
 	_check("panel_list_has_%d" % ids.size(), missing.is_empty(), [missing.size(), missing.slice(0, 20)])
 	_check("panel_list_name_and_text", wrong.is_empty(), [wrong.size(), wrong.slice(0, 10)])
@@ -138,7 +139,7 @@ func _run() -> void:
 		var note := str(st.get("note", ""))
 		if note.count("<StateNote>") != 1 or not note.contains("<StateNote>\n%s\n</StateNote>" % want):
 			no_block.append(id)
-		if XPartyStatusPanel.description(st) != XGearQuery.text(want):
+		if XPartyStatusPanel.description(st) != XTianqiGearCard.state_text(st) or XPartyStatusPanel.description(st) == "":
 			wrong_panel.append([id, XPartyStatusPanel.description(st), want])
 		if XBossStatus.note_block(note, "StateNote") == "":
 			wrong_boss.append(id)

@@ -429,6 +429,10 @@ static func card_item(a: Dictionary, tier: int) -> Dictionary:
 		it["tag"] = grade_name(g)
 		it["tag_color"] = grade_color(g)
 		it["tag_fill"] = grade_fill(g)
+	elif k == XTianqiSkillAffix.KEY:
+		it["tag"] = "技"
+		it["tag_color"] = XUiSkin.GOLD_LIGHT
+		it["tag_fill"] = 0.13
 	return it
 
 

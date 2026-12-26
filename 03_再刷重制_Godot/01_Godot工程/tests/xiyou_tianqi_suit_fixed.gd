@@ -535,7 +535,7 @@ func _run() -> void:
 			sx[i] += int(pe.new.pct[i])
 	var num_ok: bool = eff_amt.call(607) == 200.0 and eff_amt.call(609) == 200.0 and eff_amt.call(857) == 50.0 \
 		and str(XDB.rec("States", 50).note).contains("baseDamage = 1250") and str(XDB.rec("States", 97).note).contains("baseDamage = 5250") \
-		and sx == [0, 0, -17, -58, -17, -59, -38, -111] and XTianqiBase.shuxing_on()
+		and sx == [0, 0, -21, -21, -21, -21, -21, -21] and XTianqiBase.shuxing_on()
 	_check("r2_combat_desc_real_effects", combat_ids.size() == 14 and desc_ids == combat_ids and cd_bad.is_empty() and num_ok, [combat_ids, desc_ids, cd_bad.slice(0, 5), sx])
 
 	# 4i. T717 返修 R3（P2-3）：34 套 drop_money 全部 39 个成员逐件做成装备实例（XGear.template）走正式详情 detail_rows：

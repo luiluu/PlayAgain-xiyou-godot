@@ -118,6 +118,11 @@ static func extract_hints(obj: Dictionary) -> Array:
 		for e in effs:
 			if e is Dictionary and int(e.get("code", 0)) == 21:
 				add_id.call(int(e.get("dataId", 0)))
+	var trs = obj.get("traits", [])
+	if trs is Array:
+		for tr in trs:
+			if tr is Dictionary and int(tr.get("code", 0)) == 32:
+				add_id.call(int(tr.get("dataId", 0)))
 	var seq = obj.get("yepSeq")
 	if seq is Dictionary:
 		var re_add := _rx("(?i)^add[_ ]state\\s+(\\d+)")
@@ -320,10 +325,21 @@ static func state_color(state_id: int) -> Color:
 			return COL_PERM
 
 
+## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
+const SELF_ONLY_DOT_STATES := {
+	476: true, 480: true, 481: true, 637: true, 667: true, 737: true,
+	810: true, 823: true, 1838: true, 2014: true, 2019: true, 2020: true,
+	2567: true, 2770: true,
+}
+
+
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
 static func effect_text(st: Dictionary) -> String:
 	if st.is_empty():
 		return ""
+	if XTianqiGearCard.state_fx_on():  # T946 返修：启封五处共用一个出处，下面是西游档和回退用的旧写法
+		var now := XTianqiGearCard.state_text(st)
+		return "" if now == str(st.get("name", "")).strip_edges() else now  # 说明只把名字又写一遍的（看破、苍印）不弹
 	var id := int(st.get("id", 0))
 	# 1. 启封元素效果状态优先走 XTianqiElementEffects.state_detail（唯一权威来源）
 	var elem_dt := XTianqiElementEffects.state_detail(id)
@@ -338,7 +354,7 @@ static func effect_text(st: Dictionary) -> String:
 		return _clean_state_text(re_note)
 	# 戮仙印记的加成写在伤害结算里（battle_logic 认 5576、5577 两招），状态数据里没有可读的字：倍率从同一处取
 	if id == MARK_STATE and XStateEffects.FIX_MARK_5576:
-		return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
+		return mark_text()
 	# 3. 补充从备注标签实读（覆盖原版无 <StateNote> 也无 traits 的 19 个技能状态）
 	var note := str(st.get("note", ""))
 	if note == "":
@@ -377,7 +393,7 @@ static func effect_text(st: Dictionary) -> String:
 			var idx: int = int(stat_map[sk])
 			var pname: String = XSideStatus.PARAM_NAMES[idx]
 			if mode != "raw" and pa is Array and pa.size() == 8 and float(pa[idx]) != 0.0:
-				var pv := int(roundf(float(pa[idx])))
+				var pv := int(XTianqiBase.shuxing_pct(id, idx, float(abs_e.orig[idx])))  # 和结算同一个数
 				parts.append("%s %s%d%%" % [pname, "+" if pv > 0 else "", pv])
 			else:
 				var rv := m.get_string(2)
@@ -417,6 +433,11 @@ static func effect_text(st: Dictionary) -> String:
 				if rp > 0:
 					parts.append("受到生命伤害 −%d%%" % rp)
 	return _clean_state_text("；".join(PackedStringArray(parts)))
+
+
+## 戮仙印记的加成：倍率从结算同一处取
+static func mark_text() -> String:
+	return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
 
 
 static func _humanize_formula(expr: String) -> String:

@@ -101,6 +101,10 @@ static var ABS_SHUXING := true
 ## T242（D226 甲，Kyo 11-19）：备注数字本来就是作者写的百分比的五个状态（1079 敏捷−25%、1080 敏捷−35%、1086 生命−30%、1664 六项−30%、2719 攻击+200% 其余+30%），
 ## 表里标 new.note_pct＝true、pct 直接取原数，按持有者自身该项的百分比生效。false＝这五个照原数当固定数加减（回退，只影响这五个）；总开关、ABS_SHUXING 关着时本开关不起作用
 static var SHUXING_NOTE_PCT := true
+## T946：六维（攻、抗、魔攻、魔抗、敏捷、幸运）换算统一一把尺子（abs_rescale.json 的 base.shuxing_rule）：都除以同一个参考值，过了 knee 往上压、封在 cap，
+## 不到 min 的抬到 min；这类状态加起来最多把双抗、敏捷压到原值的 keep%。false＝回到 T228 各项除各项中位（shuxing_ref），没有下限。
+## 生命、魔法两项和 note_pct、exempt 的行不受影响
+static var TUNE_T946 := true
 ## T243：技能公式里写死的固定回复底数（skill_fixed_heal，如「200 + a.mat」的 200、屏障术 1301 的 3000000）和固定吸取量（skill_fixed_drain）
 ## 换成「对象该项上限的整数百分比」（abs_rescale.json）。只在总开关开着、天启篇存档时生效；false＝照原公式（回退）
 static var ABS_SKILL := true
@@ -846,7 +850,7 @@ static func shuxing_on() -> bool:
 ## T228：一个状态在第 i 项上的 <G_ShuXing> 加减（连层数）。raw＝备注原数（一层）；pre＝持有者这一项在加状态固定值之前的数（(基础＋加值)×比率×强化率）；
 ## ceng＝层数（_stateCounter，没有按 1）。返回 pre × pct% × 层数，最后向零取整一次（R1 P2-1：不先取单层再乘层数）。
 ## pct 读 abs_rescale.json 的 state_shuxing 行；new.mode＝raw 的计数器状态（R1 P1-1：<G_ShuXing> 写 ±1 当单位，真加值在层数里）照 raw × 层数。
-## 备注被天启篇改写、原数跟表里 orig 对不上（或表里没这行）的，按参考值现算（同生成脚本口径）并警告一次；参考值缺（发行包没有 tianqi_data）就照原数
+## 百分比见 shuxing_pct；参考值缺（发行包没有 tianqi_data）就照原数
 ## 关着（发行包、西游档、开关关）原样返回 raw（一层）：param_state 关着不调这里，自己乘层数
 static func shuxing_value(state_id: int, i: int, raw: float, pre: float, ceng := 1.0) -> float:
 	if raw == 0.0 or not shuxing_on():
@@ -859,21 +863,58 @@ static func shuxing_value(state_id: int, i: int, raw: float, pre: float, ceng :=
 		return raw * ceng
 	if not e.is_empty() and e.new.get("note_pct", false) and not SHUXING_NOTE_PCT:
 		return raw * ceng  # T242 回退：备注百分比的五个状态当固定数
-	var orig = e.get("orig") if not e.is_empty() else null
-	var pa = e.new.get("pct") if not e.is_empty() else null
-	if orig is Array and orig.size() == 8 and pa is Array and pa.size() == 8 and float(orig[i]) == raw:
-		pct = float(pa[i])
-	else:
-		var ref := shuxing_ref()
-		if ref.size() != 8 or float(ref[i]) <= 0.0:
-			return raw * ceng
-		var q := floorf(absf(raw) / float(ref[i]) * 100.0 + 0.5)
-		pct = maxf(1.0, q) * signf(raw)
-		warn_once("shuxing:%d" % state_id, "状态 %d 的 <G_ShuXing> 原数跟 abs_rescale.json 对不上（天启篇改写过？），按参考值现算 %d%%" % [state_id, int(pct)])
+	pct = shuxing_pct(state_id, i, raw)
+	if pct == 0.0:  # 没有参考值
+		return raw * ceng
 	if pre <= 0.0:
 		return 0.0
 	var x := pre * pct * ceng / 100.0  # T228 复核 P3-3：先乘后除（29×1%×100 不再因 0.29×100 差一点取成 28）
 	return signf(x) * floorf(absf(x))
+
+
+## 一层换算成百分之几（带正负号；结算和状态说明都读这一个）。表里有、原数对得上读表；对不上的按尺子现算并警告一次；没有参考值返回 0。
+## T946 关着时六维按 T228 的各项参考值现算（和当时表里的数一样）
+static func shuxing_pct(state_id: int, i: int, raw: float) -> float:
+	var e := abs_entry("state_shuxing", state_id)
+	var n: Dictionary = e.new if not e.is_empty() else {}
+	var orig = e.get("orig")
+	var pa = n.get("pct")
+	var hit: bool = orig is Array and orig.size() == 8 and pa is Array and pa.size() == 8 and float(orig[i]) == raw
+	if hit and (TUNE_T946 or i < 2 or n.get("note_pct", false) or n.has("exempt")):
+		return float(pa[i])
+	var pct := shuxing_calc(i, raw, not n.get("food", false))
+	if not hit and pct != 0.0:
+		warn_once("shuxing:%d" % state_id, "状态 %d 的 <G_ShuXing> 原数跟 abs_rescale.json 对不上（天启篇改写过？），按参考值现算 %d%%" % [state_id, int(pct)])
+	return pct
+
+
+static func shuxing_rule() -> Dictionary:
+	return abs_data().get("base", {}).get("shuxing_rule", {}) if TUNE_T946 else {}
+
+
+## 尺子（同 天启篇期四填表生成.py shuxing_rule_pct）。lift＝不到 min% 抬到 min%；食物、果汁、合剂（new.food）能一直叠，不抬，最少 1%
+static func shuxing_calc(i: int, raw: float, lift := true) -> float:
+	var ref := shuxing_ref()
+	if raw == 0.0 or ref.size() != 8 or float(ref[i]) <= 0.0:
+		return 0.0
+	var r := shuxing_rule()
+	if i < 2 or r.is_empty():
+		return maxf(1.0, floorf(absf(raw) / float(ref[i]) * 100.0 + 0.5)) * signf(raw)
+	var q := absf(raw) / float(r.ref) * 100.0
+	if q > float(r.knee):
+		q = minf(float(r.cap), float(r.knee) + (q - float(r.knee)) * (float(r.cap) - float(r.knee)) / (float(r.full) / float(r.ref) * 100.0 - float(r.knee)))
+	return maxf(float(r.min) if lift else 1.0, floorf(q + 0.5)) * signf(raw)
+
+
+## 叠加下限（T946）：v＝这类状态在第 i 项上加起来的数，pre＝加之前，orig＝基础＋加值（没乘任何比率）。只管物抗、魔抗、敏捷的净减少：
+## 加完不低于 pre、orig 里较大那个的 keep%；别的来源已经压到这以下的，这类状态不再往下加
+static func shuxing_floor(i: int, v: float, pre: float, orig: float) -> float:
+	if v >= 0.0 or not i in [3, 5, 6]:
+		return v
+	var keep := float(shuxing_rule().get("keep", 0.0))
+	if keep <= 0.0:
+		return v
+	return maxf(v, minf(0.0, ceilf(maxf(pre, orig) * keep / 100.0 - pre)))
 
 
 ## 参考值八格（base.shuxing_ref，按 STATS 顺序）

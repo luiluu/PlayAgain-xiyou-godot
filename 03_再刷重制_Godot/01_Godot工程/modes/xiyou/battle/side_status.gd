@@ -174,10 +174,93 @@ static var _re_bad_type: RegEx
 static var _re_good_type: RegEx
 static var _re_bad_name: RegEx
 static var _re_permanent: RegEx
+static var _re_tq_harm: RegEx
+static var _re_tq_crharm: RegEx
+static var _re_tq_steal: RegEx
+static var _re_tq_amp: RegEx
+static var _re_tq_bad_type: RegEx
+
+## 天启篇显示分类例外表（纯 UI 展示：弹窗／队伍状态页／侧栏；绝不参与净化／驱散／伤害结算）。
+## 原则（T898 收尾 2 定稿）：
+## 1. 挂给自己或队友的强化即使附带代价仍归「增益」（弹窗正文照常写清代价）；
+## 2. 挂给敌人的混合状态或纯文字／脚本负面印记归「异常」；
+## 3. 2776 自我极意功保留 skill_rework 显式 tianqiKind="异常"（因 tianqiKind 被符文之语/深渊武器/烙印战斗判定读取）。
+const _TIANQI_KIND_OVERRIDE := {
+	# --- 好坏混合但实际挂给敌人（逐条核实来源）→ 异常 ---
+	789: "异常",   # 枪兵之志：W:1852 红莲魔枪 PushState 挂给敌人（双攻 -27%、双抗 +91%）
+	816: "异常",   # 转魂：A:4317 转魂镜 StartAEPushState 挂给敌方全体（暴击 -50%、命中 +50%）
+	818: "异常",   # 雾影：A:4320 雾影环月 PushState 挂给敌人（双攻 -27%、双抗 +91%）
+	825: "异常",   # 蘸止锋鸣：A:4329 蘸止锋鸣甲 PushState 挂给敌人（全闪避 -100%、暴击 +50%）
+	1643: "异常",  # 神魔之怒：Sk:2884 地狱Lv7 StartAEPushState 挂给敌方全体（敌方狂暴减双抗）
+	# --- 好坏混合但主体为减益／疾病／八系易伤／削弱 → 异常 ---
+	138: "异常",   # 痔疮犯了：<BuffType:疾病>，敏捷 -10%、暴击 +10%，主体为疾病减益
+	618: "异常",   # 太虚：W:1680 太虚灵仗 PushState 挂给敌人（物承 -25%，其余 8 系承伤 +35%）
+	625: "异常",   # 八门金锁：A:4090 PushState 挂给敌人（<BuffType:诅咒>，六维大幅降低）
+	1052: "异常",  # 破阵——强者压制·削弱：造成伤害结果 ×70%，仅双攻 +5%
+	# --- 纯文字／自定义脚本负面印记与减益（无标准 traits/dot 数值字段）→ 异常 ---
+	25: "异常",    # 冰冷IV：<BuffType:冰冷>，敏捷 -15
+	28: "异常",    # 过冷：攻击速度 -5
+	106: "异常",   # 霸道真气：每层回合末受物攻×0.1 真实伤害
+	108: "异常",   # 三昧真火：敌方标记，受火焰伤害时触发横扫千军
+	227: "异常",   # 束缚荆棘：敏捷 -50
+	241: "异常",   # 极致冰冷：<BuffType:冰冷>，敏捷 -200
+	1067: "异常",  # 戮仙印记：受到「金蛟剪·断魂」「双蛟逐月」伤害 ×4
+	1320: "异常",  # 万花筒增暴（天照灼烧）：<BuffType:毒>，最大生命值 ×90%
+	1703: "异常",  # 免疫必中：造成伤害 -90%
+	1707: "异常",  # 高频运算：造成伤害 -99%
+	2627: "异常",  # 集真赤：路痴刀客施加的敌方负面印记
+	2628: "异常",  # 霜痕：眼罩师祖敌方易伤印记
+	2629: "异常",  # 月隙：眼罩师祖敌方易伤破防印记
+	2787: "异常",  # 击破印记：每层易伤 +10%、受疗 -10%
+	# --- 好坏混合但实际挂给自己／队友的强化（带代价药水、心法、双刃转换、变身）→ 增益 ---
+	637: "增益",   # 不祥之力：A:4131 自身开场（终伤/爆伤 +25%，代价每回合 -10% 生命）
+	651: "增益",   # 大麻烟：It:913 友方药水（双抗 +250，代价双攻 -5%、敏捷 -200）
+	652: "增益",   # 精神酒：It:914 友方药水（再动 +15%，代价命中 -20%）
+	653: "增益",   # 假酒：It:915 友方啤酒（经验 ×1.5，代价受疗 ×0.5、全闪避 -20%）
+	667: "增益",   # 辣椒酱：It:958 友方果汁（双攻/元素强化，代价每回合 -5% 生命）
+	674: "增益",   # 葡萄汁：It:965 友方果汁（双攻/元素强化，代价命中 -30%）
+	697: "增益",   # 捷剑门开：己方祝福（敏捷 +36%，代价双抗下降）
+	740: "增益",   # 天马典：Sk:4671 心法自身（终伤 +25%/爆伤 +50%，代价闪避/反击下降）
+	748: "增益",   # 寂灭长生：Sk:4696 心法自身（生命 +50%，代价敏捷 -50%）
+	790: "增益",   # 枪兵之志：W:1852 自身 PushsubState（双攻 +27%，代价双抗 -91%）
+	810: "增益",   # 深V：A:4310 全队开场（终伤/爆伤 +100%/双攻 +200，代价每回合 -15% 生命）
+	815: "增益",   # 转魂：A:4317 全队开场（暴击 +50%，代价命中 -50%）
+	819: "增益",   # 环月：A:4320 自身 PushsubState（双攻 +27%，代价敏捷 -61%）
+	843: "增益",   # 鲲鹏太和：Sk:4731 心法自身（生命 +20%，代价魔耗 ×1.5）
+	847: "增益",   # 贵圈：Sk:4819 自身（敏捷 +10%，代价生命 -10%）
+	1020: "增益",  # 破阵——不灭天剑：A:4512 自身（免疫死亡/双抗 +20%，代价敏捷 -20%）
+	1224: "增益",  # 假酒·大：It:2897 友方啤酒（经验 ×3，代价受疗/闪避下降）
+	1225: "增益",  # 假酒·超大：It:2898 友方啤酒（经验 ×5，代价受疗/闪避下降）
+	1303: "增益",  # 魔法的时间到了：Sk:7306 友方转换（魔攻 +13%、物攻 -30%）
+	1304: "增益",  # 物理的时间到了：Sk:7307 友方转换（物攻 +13%、魔攻 -30%）
+	1526: "增益",  # 辅助：Sk:5732 自身干员形态（魔攻/魔法 +200%/敏捷 +150%，代价生命/物攻/双抗降）
+	1787: "增益",  # 往世乐土：己方领域强化（命中/闪避/暴击 +33%，代价全元素承伤 +40%）
+	1788: "增益",  # *往世乐土：己方领域强化（连击 +1/再动 +50%/濒死回血，代价全元素承伤 +40%）
+	1790: "增益",  # 魔法的时间到了：己方攻防形态转换（魔攻 +50%/物承 -50%，代价物攻 -50%/魔承 +50%）
+	1791: "增益",  # 物理的时间到了：己方攻防形态转换（物攻 +50%/魔承 -50%，代价魔攻 -50%/物承 +50%）
+	1838: "增益",  # 恨魂不屈：Sk:6043 自身（伤害 +30%，代价每回合损失 20% 生命）
+	2014: "增益",  # 血轮眼：Sk:5877 自身开眼（六维 +10%，代价每回合掉血/蓝）
+	2019: "增益",  # 三勾玉：Sk:5879 自身开眼（六维 +10%，代价每回合掉血/蓝）
+	2020: "增益",  # 万花筒：Sk:5880/5882 自身开眼（六维 +10%，代价每回合掉血/蓝）
+	2441: "增益",  # 我祖我宗：Sk:7135 自身强化（伤害 +15%/连击 +1/8 系减伤，代价物魔承伤 +20%）
+	846: "增益",   # 美人痔：心法 4819 挂给全队（爆伤加成，代价暴击率降低），同一心法的 847 也是增益
+	2567: "增益",  # 界王拳：Sk:9943 自身变身（伤害 +15%，代价每回合损失 5% 生命）
+	2770: "增益",  # 五十界王拳：Sk:10562 自身变身（伤害 +15%，代价每回合损失 5% 生命）
+	1309: "增益",  # 始源之律者：己方形态切换（code 44 仅封普通招防重复，主体为己方免疫形态）
+	2697: "增益",  # 附身：璇附身我方无敌换技能组（<BuffType:增益>，封旧技能类非减益）
+	2765: "增益",  # 封印重劈：己方武器架势（code 44 仅封自身切换招防重复，主体为爆伤 +10%）
+	2766: "增益",  # 封印多重：己方武器架势（code 44 仅封自身切换招防重复，主体为伤害 +10%）
+	2767: "增益",  # 封印炮：己方武器架势（code 44 仅封自身切换招防重复，主体为火焰伤害 +10%）
+	2768: "增益",  # 封印斧：己方武器架势（code 44 仅封自身切换招防重复，主体为物理伤害 +10%）
+	2769: "增益",  # 封印蓄力：己方武器架势（code 44 仅封自身切换招防重复，主体为伤害 +10%）
+	2786: "增益",  # 封印连斩：己方武器架势（code 44 仅封自身切换招防重复，主体为爆伤 +10%）
+}
 
 ## installEquipmentStatusRuntime stateKind(s, passive)：passive＝不在 _states 里（重制：不在 state_ids，如套装状态）
 ## tianqiKind：天启篇改写表显式指定的页签（XTianqiSkills.rec_state 写进记录，T566），先于原版规则；西游档记录没有这一项
 static func state_kind(st: Dictionary, passive: bool) -> String:
+	if XTianqi.active(XState.current):
+		return _tianqi_state_kind(st, passive)
 	if st.has("tianqiKind"):
 		return str(st.tianqiKind)
 	if passive:
@@ -204,6 +287,133 @@ static func state_kind(st: Dictionary, passive: bool) -> String:
 	return "常驻" if _re_permanent.search(note) != null else "增益"
 
 
+## 天启篇状态显示分类（纯 UI，西游档不走这里，战斗净化／驱散判定不读这里）：
+## 先认显式 tianqiKind → 被动常驻 → 例外名单 → 实算数据正负效果（含 DoT/poison_tick/s2/s4/s6~9/元素承伤/G_ShuXing/伤害倍率）→ 文本标签兜底。
+static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:
+	if st.has("tianqiKind"):
+		return str(st.tianqiKind)
+	if passive:
+		return "常驻"
+	var id := int(st.get("id", 0))
+	if _TIANQI_KIND_OVERRIDE.has(id):
+		return str(_TIANQI_KIND_OVERRIDE[id])
+	if _re_bufftype == null:
+		_re_bufftype = RegEx.create_from_string("(?i)<BuffType:\\s*([^>]+)>")
+		_re_bad_type = RegEx.create_from_string("(?i)减益|异常|削弱|持续伤害|debuff|诅咒|暗黑|沉默|混乱|魅惑|破甲|睡眠|麻痹|中毒|封印")
+		_re_good_type = RegEx.create_from_string("(?i)增益|强化|加成|buff")
+		_re_bad_name = RegEx.create_from_string("诅咒|中毒|剧毒|疾病|睡眠|失明|封印|沉默|眩晕|麻痹|破甲|灼伤|流血|虚弱|异界制约|压制|威压")
+		_re_permanent = RegEx.create_from_string("(?i)<Permanent>")
+	if _re_tq_harm == null:
+		_re_tq_harm = RegEx.create_from_string("(?i)<passiveHarmRi:\\s*([+-]?[\\d.]+)")
+		_re_tq_crharm = RegEx.create_from_string("(?i)<passiveCrHarmRi:\\s*([+-]?[\\d.]+)")
+		_re_tq_steal = RegEx.create_from_string("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%?>")
+		_re_tq_amp = RegEx.create_from_string("(?i)<Element Amplify\\s*\\d+\\s*:\\s*([+-]?[\\d.]+)%?>")
+		_re_tq_bad_type = RegEx.create_from_string("(?i)减益|异常|削弱|持续伤害|debuff|诅咒|暗黑|沉默|混乱|魅惑|破甲|睡眠|麻痹|中毒|封印|毒|损伤|疾病|眩晕|冰冷|禁咒")
+	var note := str(st.get("note", ""))
+	var is_perm := _re_permanent.search(note) != null
+	if id == 1 or int(st.get("restriction", 0)) > 0:
+		return "异常"
+	var has_pos := false
+	var has_neg := false
+	var has_dot := false
+	if st.get("dot") is Dictionary and not (st.dot as Dictionary).is_empty():  # 结算（XExtDot）读的就是这一份，不看备注里的公式
+		if bool(st.dot.get("healing", false)):
+			has_pos = true
+		else:
+			has_neg = true
+			has_dot = true
+	for e in st.get("effects", []):
+		if not (e is Dictionary):
+			continue
+		var op := str(e.get("op", ""))
+		if op == "poison_tick":
+			has_neg = true
+			has_dot = true
+		elif op == "revive" or (op == "value_query" and str(e.get("query", "")) == "element_contains"):
+			has_pos = true
+		elif op == "mul" and str(e.get("phase", "")) == "confirm":
+			var k := float(e.get("k", 1.0))
+			if k < 1.0 - 1e-6:
+				has_neg = true
+			elif k > 1.0 + 1e-6:
+				has_pos = true
+		elif op == "mul" and str(e.get("phase", "")) == "react":
+			var k2 := float(e.get("k", 1.0))
+			if k2 > 1.0 + 1e-6:
+				has_neg = true
+			elif k2 < 1.0 - 1e-6:
+				has_pos = true
+	for t in st.get("traits", []):
+		var code := int(t.get("code", 0))
+		var d := int(t.get("dataId", 0))
+		var v := float(t.get("value", 0.0))
+		match code:
+			21:
+				if v < 1.0 - 1e-6: has_neg = true
+				elif v > 1.0 + 1e-6: has_pos = true
+			22:
+				if v < -1e-6: has_neg = true
+				elif v > 1e-6: has_pos = true
+			23:
+				if d in [1, 2, 3, 5, 9]:
+					if v < 1.0 - 1e-6: has_neg = true
+					elif v > 1.0 + 1e-6: has_pos = true
+				elif d in [4, 6, 7, 8]:
+					if v > 1.0 + 1e-6: has_neg = true
+					elif v < 1.0 - 1e-6: has_pos = true
+			11:
+				if d == 10:
+					if v < 1.0 - 1e-6: has_neg = true
+					elif v > 1.0 + 1e-6: has_pos = true
+				else:
+					if v > 1.0 + 1e-6: has_neg = true
+					elif v < 1.0 - 1e-6: has_pos = true
+			12, 13:
+				if v > 1.0 + 1e-6: has_neg = true
+				elif v < 1.0 - 1e-6: has_pos = true
+			14, 34, 43, 61:
+				has_pos = true
+			42, 44:
+				has_neg = true
+			62:
+				if d in [1, 2]: has_pos = true
+	for gv in XPower.state_params(st):
+		if float(gv) < -1e-6: has_neg = true
+		elif float(gv) > 1e-6: has_pos = true
+	for mh in _re_tq_harm.search_all(note):
+		var hv := float(mh.get_string(1))
+		if hv < -1e-6: has_neg = true
+		elif hv > 1e-6: has_pos = true
+	for mc in _re_tq_crharm.search_all(note):
+		var cv := float(mc.get_string(1))
+		if cv < -1e-6: has_neg = true
+		elif cv > 1e-6: has_pos = true
+	for ms in _re_tq_steal.search_all(note):
+		var sv := float(ms.get_string(1))
+		if sv < 100.0 - 1e-6: has_neg = true
+		elif sv > 100.0 + 1e-6: has_pos = true
+	for ma in _re_tq_amp.search_all(note):
+		var av := float(ma.get_string(1))
+		if av < -1e-6: has_neg = true
+		elif av > 1e-6: has_pos = true
+	if has_neg and not has_pos:
+		return "异常"
+	if has_pos and not has_neg:
+		return "常驻" if is_perm else "增益"
+	if has_dot:
+		return "异常"
+	var m := _re_bufftype.search(note)
+	if m != null and _re_tq_bad_type.search(m.get_string(1)) != null:
+		return "异常"
+	if m != null and _re_good_type.search(m.get_string(1)) != null:
+		return "常驻" if is_perm else "增益"
+	if has_neg:
+		return "异常"
+	if _re_bad_name.search(str(st.get("name", ""))) != null:
+		return "异常"
+	return "常驻" if is_perm else "增益"
+
+
 const _HIDDEN_NAME := "^角色(?:血量|蓝量|生命|魔法|物攻|魔攻|物防|魔防|敏捷|幸运)$"
 static var _re_hidden: RegEx
 static var _re_note: RegEx
@@ -221,7 +431,7 @@ static func _kind_cached(id: int, st: Dictionary, passive: bool) -> String:
 		return "常驻"
 	if not is_same(st, XDB.rec("States", id)):
 		return state_kind(st, false)
-	var key := XTianqiSkills.state_key(id)
+	var key := ("tq:" if XTianqi.active(XState.current) else "xy:") + str(XTianqiSkills.state_key(id))
 	if not _kind_cache.has(key):
 		_kind_cache[key] = state_kind(st, false)
 	return _kind_cache[key]
@@ -230,7 +440,7 @@ static func _kind_cached(id: int, st: Dictionary, passive: bool) -> String:
 ## 状态数据不变（同号同一条），按号缓存；画面快照每条日志都要算。天启篇改写过的状态另存（state_key，T566）：
 ## 两种存档的说明不同，同一次开游戏里换档不能串
 static func _visible_cached(id: int, st: Dictionary) -> bool:
-	var key := XTianqiSkills.state_key(id)
+	var key = [XTianqiSkills.state_key(id), XTianqiGearCard.STATE_FX_ONE]
 	if not _visible_cache.has(key):
 		_visible_cache[key] = visible_state(st)
 	return _visible_cache[key]
@@ -249,7 +459,14 @@ static func visible_state(st: Dictionary) -> bool:
 
 
 ## stateDescription 不为空：<StateNote> 或描述（去掉转义码与标签后），否则能写出说明的特性，否则 1 号或有行动限制
+## 启封问同一个函数写不写得出东西（T946 返修）：只有 <G_ShuXing> 的状态以前整条不显示
 static func has_description(st: Dictionary) -> bool:
+	if XTianqiGearCard.state_fx_on():
+		if XTianqiGearCard.state_text(st) == "":
+			return false
+		if int(st.get("iconIndex", 0)) > 0 or XPower.state_params(st).any(func(x): return float(x) != 0.0):
+			return true
+		# 没图标、原来也不列的内部号（命运-火1、终30……）不新露出来
 	var m := _re_note.search(str(st.get("note", "")))
 	var raw := m.get_string(1) if m != null else str(st.get("description", ""))
 	if _re_strip.sub(raw, "", true).strip_edges() != "":

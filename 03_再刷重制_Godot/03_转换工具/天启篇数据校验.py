@@ -4549,6 +4549,8 @@ def abs_rescale_rules(table: dict) -> list:
             elif not (isinstance(n.get('pct'), list) and len(n['pct']) == 8
                       and all(isinstance(x, int) and not isinstance(x, bool) for x in n['pct'])):
                 bad.append('entries/%d（state_shuxing %s）new.pct 要是 8 个整数：%s' % (i, e['id'], n.get('pct')))
+            elif not n.get('note_pct') and not n.get('exempt') and any(abs(x) > table['base']['shuxing_rule']['cap'] for x in n['pct'][2:]):
+                bad.append('entries/%d（state_shuxing %s）六维单项超过上限 ±%d%%，要么改，要么登记 new.exempt 写理由：%s' % (i, e['id'], table['base']['shuxing_rule']['cap'], n['pct']))
             elif n.get('note_pct') is not None and not (n['note_pct'] is True and n['pct'] == e.get('orig')):
                 bad.append('entries/%d（state_shuxing %s）new.note_pct（T242，备注本来就是百分比）只能是 true，且 pct 要等于 orig：%s' % (i, e['id'], n))
             continue
