@@ -131,7 +131,8 @@ static func rate_of(a, skill: Dictionary) -> float:
 	if BOOK_DISCOUNT:
 		var e := _replace_row(int(skill.get("id", 0)))
 		if _replace_applies(a, e):
-			r = minf(r, float(e.get("extra_pct", 100)) / 100.0)
+			var bone := XTianqiAbyssWeapons.bone_rate(a)  # T932 数骨：连着普攻的第 3 回合不打折
+			r = minf(r, bone if bone > 0.0 else float(e.get("extra_pct", 100)) / 100.0)
 	return r
 
 

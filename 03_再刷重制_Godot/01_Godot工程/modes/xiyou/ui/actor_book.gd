@@ -335,7 +335,11 @@ static func status_ops(id: int, measure: Callable) -> Array:
 	if XTianqiPlaceholders.book_silhouette(id):   # T706：只露名字＋剪影，不露数值、技能
 		var cs := CONTENT_W / 2.0 + XMVWindow.PADDING / 2.0
 		ops.append(_t(actor_name(id), cs / 3.0, 0.0, cs, XUI.TEXT))
-		ops.append(_t(XTianqiPlaceholders.BOOK_SILHOUETTE_HINT, cs / 3.0, LH, cs, XUI.SYSTEM))
+		var sy := LH
+		for line in XTianqiPlaceholders.silhouette_lines(id):  # T922：尚未解锁＋解锁条件，放不下折行
+			for part in XSkinText.wrap_lines(line, XUI.font(), XUI.FONT_SIZE, CONTENT_W - cs / 3.0):
+				ops.append(_t(part, cs / 3.0, sy, CONTENT_W - cs / 3.0, XUI.SYSTEM))
+				sy += LH
 		return ops
 	var d := XDB.rec("Actors", id)
 	var params: Array = XDB.rec("Classes", class_id(id)).get("params", [])

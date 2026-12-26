@@ -583,7 +583,7 @@ static func actor_info(id: int) -> Dictionary:
 	if id <= 0 or not XActorBook.named(id):
 		return {"id": id, "known": false}
 	if XTianqiPlaceholders.book_silhouette(id):   # T706：只露名字＋剪影
-		return {"id": id, "known": true, "silhouette": true, "name": XActorBook.actor_name(id), "name_color": XUiSkin.TEXT}
+		return {"id": id, "known": true, "silhouette": true, "name": XActorBook.actor_name(id), "name_color": XUiSkin.TEXT, "hint": XTianqiPlaceholders.silhouette_lines(id)}
 	var d := XDB.rec("Actors", id)
 	var cid := XActorBook.class_id(id)
 	var cls := XDB.rec("Classes", cid)
@@ -1318,7 +1318,8 @@ func _draw_actor_silhouette(a: Rect2) -> void:
 	XUiSkin.ds(ci, XUiSkin.font("title"), Vector2(tx, ny + fsn * 0.4), str(info.name), HORIZONTAL_ALIGNMENT_LEFT, tw, fsn, info.name_color)
 	var fa := XUiSkin.FS_AUX
 	ny += fsn * 0.5 + 18.0
-	XUiSkin.ds(ci, XUiSkin.font("body"), Vector2(tx, ny + fa * 0.36), XTianqiPlaceholders.BOOK_SILHOUETTE_HINT, HORIZONTAL_ALIGNMENT_LEFT, tw, fa, XUiSkin.TEXT_2)
+	for line in info.hint:   # T922：尚未解锁＋解锁条件，放不下折行
+		ny = draw_spans(ci, [[str(line), XUiSkin.TEXT_2]], tx, ny - fa * 0.775, tw, fa, fa * 1.55) + fa * 0.775
 
 
 ## 牌头以下：1 级时的能力、技能、备注（T554 从 _draw_actor 拆出来，两种牌头共用）

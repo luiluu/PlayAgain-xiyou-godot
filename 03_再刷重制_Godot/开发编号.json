@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1107",
-  "sequence": 1107,
-  "next": "dev.1108",
-  "nextSequence": 1108,
+  "current": "dev.1108",
+  "sequence": 1108,
+  "next": "dev.1109",
+  "nextSequence": 1109,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "启封合批 1226a：T935 面板文字收口＋T907 启封装备卡新排法",
+  "currentChange": "启封合批 1226b：深渊武器 28 把（T931＋T932）＋芙空咩咩子解锁（T922）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }

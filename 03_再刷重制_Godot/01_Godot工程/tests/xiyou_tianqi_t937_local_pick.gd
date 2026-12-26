@@ -4,7 +4,7 @@ extends Node
 ## 二、闸门开：只进自选池（九死起才有），四骑士不放；pool、同种子随机阵容、抽角色、超强者名单、图鉴剪影跟闸门关时一样；没选他们的天启篇档和西游档照旧隐藏；
 ## 三、标题自选弹窗真点选三人（证道 2＋1）→ 真开局进大厅 → 职业、技能、本命法宝、头像、行走图、战斗图；
 ## 四、真打两场（助力位不上场，里德换上来再打一场）；五、存盘后冷读（当前档为空，同重开游戏）三人原样还在；
-## 六、闸门关着冷读同一份：不崩，只少这三人，其余人和背包原样；再存、再开闸门的行为；七、模拟发行恒为关。
+## 六、闸门关着冷读同一份：不崩，三人原样挪进角色仓库（T922 二期改的规则，照五条悟；原来是丢掉），其余人和背包原样；再存、再开闸门能原样取出；七、模拟发行恒为关。
 ## 带窗口且传 -- --out=<目录> 时另截自选弹窗、三人同队地图、队伍菜单、战斗，1280×720 与 2340×1080 各一张。
 
 const TestEnv := preload("res://tests/xiyou_test_env.gd")
@@ -375,16 +375,17 @@ func _persist() -> void:
 	check("load_off.loaded", t != null)
 	if t == null:
 		return
-	check("load_off.only_three_gone", t.party == others and _none(t.actors.keys()) and others.all(func(id): return t.battle_slots.has(id)) and _none(t.battle_slots), [t.party, t.battle_slots])
+	check("load_off.three_parked", t.party == others and THREE.all(func(id): return t.saved_actors.count(id) == 1) and _digest(t, THREE) == _digest_of(want, THREE) and others.all(func(id): return t.battle_slots.has(id)) and _none(t.battle_slots), [t.party, t.battle_slots])
 	check("load_off.others_same", _digest(t, others) == _digest_of(want, others), [_digest(t, others), _digest_of(want, others)])
 	check("load_off.bag_same", t.gear.size() == bag, [bag, t.gear.size()])
-	check("load_off.warehouse_not_listed", XActorWarehouse.list(t, false).is_empty())
+	var parked := XActorWarehouse.list(t, false)
+	check("load_off.warehouse_grey", THREE.all(func(id): return parked.has(id) and not XActorWarehouse.enabled(id) and XActorWarehouse.withdraw(t, parked.find(id)) == "disabled"), parked)
 	check("load_off.members_ok", t.members().size() == others.size() and t.battle_members().size() == others.size())
 	# 关着没存：原档不动，开回来三人还在
 	_gate(true)
 	t = _cold(SLOT)
 	check("reopen_unsaved.back", t.party == lineup and _digest(t, lineup) == want)
-	# 关着又存了：三人的等级装备没了，编号留在角色仓库，开回来能取出，是 1 级新人；不崩
+	# 关着又存了：三人连等级装备留在角色仓库，开回来原样取出
 	_gate(false)
 	t = _cold(SLOT)
 	check("load_off.resave", XSave.save(SLOT))
@@ -393,7 +394,8 @@ func _persist() -> void:
 	check("reopen_saved.party", t != null and t.party == others)
 	var stored := XActorWarehouse.list(t, false)
 	check("reopen_saved.in_warehouse", THREE.all(func(id): return stored.has(id)), stored)
-	check("reopen_saved.withdraw", XActorWarehouse.withdraw(t, stored.find(181)) == "ok" and t.party.has(181) and t.actor(181).level == 1 and t.actor(181).class_id == XTianqiFukong.CLASS_FUKONG)
+	check("reopen_saved.withdraw", THREE.all(func(id): return XActorWarehouse.withdraw(t, XActorWarehouse.list(t, false).find(id)) == "ok" and t.party.has(id)))
+	check("reopen_saved.same", _digest(t, THREE) == _digest_of(want, THREE), [_digest(t, THREE), _digest_of(want, THREE)])
 	# 法宝脱在背包里时关着读、存、再开
 	var f := FileAccess.open(XSave.path(SLOT), FileAccess.WRITE)
 	f.store_buffer(origin)
