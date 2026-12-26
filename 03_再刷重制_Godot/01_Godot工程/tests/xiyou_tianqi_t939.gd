@@ -47,6 +47,7 @@ func _run() -> void:
 	_derived(s)
 	_as_fanji(s)
 	_only_gear(s)
+	_abyss(s)
 	_text()
 	_xiyou()
 	XTianqiTierDvup.ENABLED = true
@@ -319,6 +320,38 @@ func _only_gear(s: XState) -> void:
 		var row := XTianqiGearCard.stat_rows(XTianqiGearCard.stats(rec_of("weapon:1573")).cap).filter(func(x): return JSON.stringify(x).contains("技"))
 		check("9.%s.gear_card" % to, row.size() == 1 and JSON.stringify(row).contains("\"" + says + " +"), row)
 	map["C"] = "C"
+
+
+## 深渊武器 28 把（26、28 层，dev.1108）：技能伤害那项凡、玄、天各给一样多，普攻不吃；没写的一档都不给；卡面没有旧说法
+func _abyss(s: XState) -> void:
+	var a := _actor(s, 1, 311)
+	for sid in [502, 4750]:
+		a.learn_skill(sid)
+	var bad := []
+	var with := 0
+	for id in XTianqiAbyssWeapons.ids():
+		var w := XTianqiAbyssWeapons.row(int(id))
+		var pct := int(w.get("skill_pct", 0))
+		with += int(pct > 0)
+		_wear(a, {})
+		var it := XGear.create("weapon", int(id), s)
+		var v: Dictionary = a.passive_cache().get("skillTypeDvup", {}).duplicate()
+		a.equips[0] = it
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.read_touch()
+		var now: Dictionary = a.passive_cache().get("skillTypeDvup", {})
+		var up := []
+		for sid in [311, 502, 4750, a.attack_skill_id()]:
+			var sum := 0.0
+			for l in XTianqiTierDvup.types_of(a, XDB.rec("Skills", sid)):
+				sum += float(now.get(l, 0.0)) - float(v.get(l, 0.0))
+			up.append(roundi(sum * 100.0))
+		var t := card("weapon:%d" % int(id))
+		if up != [pct, pct, pct, 0] or t.contains("级技能") or t.contains("三阶") or (pct > 0) != t.contains("技能伤害 +%d%%" % pct):
+			bad.append([id, w.get("name"), pct, up, t.left(200)])
+	check("10.abyss", XTianqiAbyssWeapons.ids().size() == 28 and with >= 10 and bad.is_empty(), [XTianqiAbyssWeapons.ids().size(), with, bad])
+	_wear(a, {})
 
 
 ## 同种子打两次，戴和不戴的实打比值＝估伤比值
