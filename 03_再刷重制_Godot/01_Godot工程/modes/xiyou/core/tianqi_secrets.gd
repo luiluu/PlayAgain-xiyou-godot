@@ -1813,7 +1813,7 @@ static func _run_ev54_breaker_upgrade(host, s: XState, face: String, face_idx: i
 		var labels := []
 		for c in cands:
 			var it: Dictionary = c.item
-			var loc := "装备中·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"
+			var loc := "已装备·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"
 			var abs_n := XTianqiWeaponAbsorb.used(it)
 			labels.append("%s［%s｜已吸 %d/1］" % [str(it.name), loc, abs_n])
 		labels.append("返回")
