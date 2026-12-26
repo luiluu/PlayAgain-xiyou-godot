@@ -82,12 +82,14 @@ func _prep_actor(s: XState, actor_id: int, lv: int) -> XActor:
 
 
 func _setup_battle(s: XState, troop_id: int, seed_s: String) -> XBattleLogic:
+	XEnemy.measure_hp_mult = 1000.0
 	var lg := XBattleLogic.new()
 	lg.setup(troop_id, s, XBattleRandom.create("000000000000" + seed_s))
 	for e in lg.enemies:
-		e.mhp = 99999999.0
+		e.param_mark_dirty()
 		e.hp = e.mhp
 		e.eva = 0.0
+		e.cnt = 0.0
 	return lg
 
 
@@ -143,8 +145,7 @@ func _measure_dpt(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String,
 			var cand := XDB.rec("Skills", sid)
 			sk = cand if lg.can_use(a, cand) else a.attack_skill()
 		else:
-			var ai := XSmartAI.new(lg, a)
-			var pick: Dictionary = ai.choose()
+			var pick: Dictionary = XSmartAI.choose(lg, a, false, false)
 			sk = pick.get("skill", a.attack_skill())
 			if pick.get("target") != null and pick.target.is_alive():
 				t = pick.target
@@ -168,10 +169,12 @@ func _run() -> void:
 		get_tree().quit.call_deferred(0)
 		return
 	var kit := Kit.new("t960_gear_measure")
-	var s := Kit.new_game()
+	var s := Kit.new_game("jianxian", "war", 960)
 	s.map_id = 4
 	XState.current = s
-	for row in CASES:
+	var from_idx := int(OS.get_environment("T960_FROM")) if OS.get_environment("T960_FROM").is_valid_int() else 0
+	for idx in range(from_idx, CASES.size()):
+		var row: Array = CASES[idx]
 		var lbl: String = row[0]
 		var on_eq: Array = row[1]
 		var off_eq: Array = row[2]
@@ -203,7 +206,8 @@ func _run() -> void:
 					"vs_best": snappedf(d_book.dpt / maxf(1.0, d_best.dpt), 0.01),
 					"best_skills": d_best.used,
 				})
-			print("M960=" + JSON.stringify({"case": lbl, "actor": a.actor_name, "lv": lv, "mode": tname, "seeds": per_seed}))
+			print("M960=" + JSON.stringify({"case": lbl, "actor": str(a.data().get("name", a.actor_id)), "lv": lv, "mode": tname, "seeds": per_seed}))
+	XEnemy.measure_hp_mult = 1.0
 	kit.teardown()
 	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)

@@ -49,8 +49,10 @@ func _equip_only(a: XActor, keys: Array) -> void:
 
 
 func _cast_once(s: XState, a: XActor, sid: int, seed_s := "0000000000000960", troop_id := 0, extra_setup: Callable = Callable()) -> Dictionary:
+	var prev_hp_m := XEnemy.measure_hp_mult
+	XEnemy.measure_hp_mult = 1000.0
 	var lg := XBattleLogic.new()
-	var tid := troop_id if troop_id > 0 else int(XGuardianRework.TROOPS[10])
+	var tid := troop_id if troop_id > 0 else 22
 	lg.setup(tid, s, XBattleRandom.create(seed_s))
 	a.recover_all()
 	a.hp = a.mhp
@@ -60,9 +62,10 @@ func _cast_once(s: XState, a: XActor, sid: int, seed_s := "0000000000000960", tr
 	for st in a.state_ids.duplicate():
 		a.remove_state(st)
 	for e in lg.enemies:
-		e.mhp = maxf(e.mhp, 9999999.0)
+		e.param_mark_dirty()
 		e.hp = e.mhp
 		e.eva = 0.0
+		e.cnt = 0.0
 	if extra_setup.is_valid():
 		extra_setup.call(lg, a)
 	var t = lg.enemies.filter(func(x): return not x.hidden and x.is_alive())[0]
@@ -87,15 +90,18 @@ func _cast_once(s: XState, a: XActor, sid: int, seed_s := "0000000000000960", tr
 		"hit_rows": hits,
 		"actions": actions,
 		"recasts": recasts,
+		"alive": a.is_alive(),
 		"mp_spent": mp0 - float(a.mp),
 		"mp_once": float(lg.skill_cost(a, sk).mp),
 		"tp_once": float(lg.skill_cost(a, sk).tp),
 		"tp_delta": float(a.tp) - tp0,
 		"cd": float(a.cooldowns.get(sid, 0.0)),
 		"cb_log": XTianqiLedger.cb_log(lg),
+		"b_log": XTianqiLedger._budget(lg).get("log", []).duplicate(),
 		"state39": a.is_state_affected(39),
 	}
 	lg.end_battle(1)
+	XEnemy.measure_hp_mult = prev_hp_m
 	return out
 
 
@@ -111,7 +117,7 @@ func _run() -> void:
 	var kit := Kit.new("t960_gear_book_fx")
 	XConfig.ensure_loaded()
 	XUiSkin.FORCE = true
-	var s := Kit.new_game()
+	var s := Kit.new_game("jianxian", "war", 960)
 	s.map_id = 4
 	XState.current = s
 	var a: XActor = s.actor(int(s.party[0]))
@@ -168,36 +174,76 @@ func _run() -> void:
 		_check("实战段数 " + lbl, r_on.hits == want_on and r_on.actions == want_acts and r_off.hits == want_off and r_off.actions == 1,
 			{"on": [r_on.hits, r_on.actions], "off": [r_off.hits, r_off.actions], "want": [want_on, want_acts, want_off]})
 
-	# 2. 491 影杀追加段暴击率 +50% 且 State 39 用后必清
+	# 2. 491 影杀追加段暴击率 +50% 且 State 39 用后必清（复用单场 lg 加速）
 	_equip_only(a, ["armor:491"])
 	var c1 := 0
 	var c2 := 0
 	var leak39 := false
-	for idx in range(120):
-		var r491 := _cast_once(s, a, 448, "000000000000%04d" % (4910 + idx))
-		if r491.hit_rows.size() == 2:
-			if bool(r491.hit_rows[0].get("critical", false)):
+	var lg491 := XBattleLogic.new()
+	lg491.setup(22, s, XBattleRandom.create("0000000000004910"))
+	var t491 = lg491.enemies.filter(func(x): return not x.hidden and x.is_alive())[0]
+	t491.added_params[0] = 99999999.0
+	t491.param_mark_dirty()
+	t491.eva = 0.0
+	t491.cnt = 0.0
+	var sk448 := XDB.rec("Skills", 448)
+	for _idx in range(120):
+		a.hp = a.mhp
+		a.mp = a.mmp
+		a.tp = 100
+		a.cooldowns.clear()
+		t491.hp = t491.mhp
+		var hrows := []
+		for r in lg491.act(a, sk448, t491):
+			if r is Dictionary and r.get("type") == "hit" and not is_same(r.get("target"), a) and int((r.get("skill", {}) as Dictionary).get("id", 0)) == 448:
+				hrows.append(r)
+		if hrows.size() == 2:
+			if bool(hrows[0].get("critical", false)):
 				c1 += 1
-			if bool(r491.hit_rows[1].get("critical", false)):
+			if bool(hrows[1].get("critical", false)):
 				c2 += 1
-		if bool(r491.state39):
+		if a.is_state_affected(39):
 			leak39 = true
+	lg491.end_battle(1)
 	_check("491 影杀追加段暴击率显著高于首段且 State 39 不残留", c2 - c1 >= 30 and not leak39, {"c1": c1, "c2": c2, "leak39": leak39})
 
-	# 3. 1100 灾厄再次释放伤害精确 +30%（与首放比 1.30）且付费／冷却只算一次
+	# 3. 1100 灾厄再次释放伤害精确 +30%（与首放比 1.30，临时关元素体系排除弱点易伤 11% 与暗蚀干扰）且付费／冷却只算一次
 	_equip_only(a, ["weapon:1100"])
+	var prev_elem_on := XTianqiElements.ENABLED
+	var prev_elem_fx := XTianqiElements.EFFECTS
+	XTianqiElements.ENABLED = false
+	XTianqiElements.EFFECTS = false
 	var r1100 := _cast_once(s, a, 939, "0000000000001100")
 	var sum0 := 0.0
 	var sum1 := 0.0
 	var n_same := 0
-	for idx in range(40):
-		var rr := _cast_once(s, a, 939, "000000000000%04d" % (1100 + idx))
-		if rr.hit_rows.size() == 2 and bool(rr.hit_rows[0].get("critical", false)) == bool(rr.hit_rows[1].get("critical", false)):
-			sum0 += float(rr.hit_rows[0].get("hp", 0.0))
-			sum1 += float(rr.hit_rows[1].get("hp", 0.0))
+	var lg1100 := XBattleLogic.new()
+	lg1100.setup(22, s, XBattleRandom.create("0000000000001101"))
+	var t1100 = lg1100.enemies.filter(func(x): return not x.hidden and x.is_alive())[0]
+	t1100.added_params[0] = 99999999.0
+	t1100.param_mark_dirty()
+	t1100.eva = 0.0
+	t1100.cnt = 0.0
+	var sk939 := XDB.rec("Skills", 939)
+	for _idx2 in range(40):
+		a.hp = a.mhp
+		a.mp = a.mmp
+		a.tp = 100
+		a.cooldowns.clear()
+		t1100.hp = t1100.mhp
+		var hr2 := []
+		for r in lg1100.act(a, sk939, t1100):
+			if r is Dictionary and r.get("type") == "hit" and not is_same(r.get("target"), a) and int((r.get("skill", {}) as Dictionary).get("id", 0)) == 939:
+				hr2.append(r)
+		if hr2.size() == 2 and bool(hr2[0].get("critical", false)) == bool(hr2[1].get("critical", false)):
+			sum0 += float(hr2[0].get("hp", 0.0))
+			sum1 += float(hr2[1].get("hp", 0.0))
 			n_same += 1
+	lg1100.end_battle(1)
+	XTianqiElements.ENABLED = prev_elem_on
+	XTianqiElements.EFFECTS = prev_elem_fx
 	var avg_ratio := sum1 / sum0 if sum0 > 0.0 else 0.0
-	_check("1100 灾厄再次释放伤害 +30%", n_same >= 10 and absf(avg_ratio - 1.3) < 0.03, {"n_same": n_same, "avg_ratio": avg_ratio})
+	_check("1100 灾厄再次释放伤害 +30%", n_same >= 10 and absf(avg_ratio - 1.3) < 0.02, {"n_same": n_same, "avg_ratio": avg_ratio})
 	# 验证 MP 与冷却只算一次（实扣 MP 精确等于 1 次 skill_cost，冷却与脱下一致）
 	var mp_1100: float = r1100.mp_spent
 	var mp_1100_once: float = r1100.mp_once
@@ -227,25 +273,25 @@ func _run() -> void:
 	_check("673+1024 双持流沙冲锋 5 段／狂怒冲锋 10 段", r_ch1.hits == 5 and r_ch2.hits == 10, [r_ch1.hits, r_ch2.hits])
 
 	# 5. 再次释放＋连击＋再释放词条同戴：防无限循环与一回合段数上限
-	var full_recast := []
-	for _ri in range(7):  # 7×15%=105%，确保词条再释放必触发以实测上限
-		full_recast.append({"key": "recast", "tier": 4, "grade": "perfect", "extra": {}})
-	# 5a) 483 + 484 + 3664 + 必触发再释放词条放 282：主放 7 + 483 再放 7 + 词条再放 7 = 21 段（3 轮，recasts == 2）
+	var full_recast := [{"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {}}]
+	# 5a) 483 + 484 + 3664 + 必触发再释放词条放 282：282 原版描述含「召唤」不吃词条概率再释放，上限 2 轮 14 段（主放 7 + 483 再放 7）
 	_equip_only(a, ["weapon:673", "armor:483", "armor:484", "armor:3664"])
 	for eq in a.equips:
-		if eq is Dictionary and int(eq.get("base", eq.get("id", 0))) == 673:
+		if eq is Dictionary:
 			eq["tianqi_affixes"] = full_recast.duplicate(true)
+			break
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap1 := _cast_once(s, a, 282, "0000000000009601")
-	_check("483+484+3664+必触发再释放词条 282 上限 3 轮 21 段（无熔断循环）",
-		r_cap1.actions == 3 and r_cap1.recasts == 2 and r_cap1.hits == 21 and (r_cap1.cb_log as Array).is_empty(),
+	_check("483+484+3664+必触发再释放词条 282 上限 2 轮 14 段（无熔断循环）",
+		r_cap1.actions == 2 and r_cap1.recasts == 1 and r_cap1.hits == 14 and (r_cap1.cb_log as Array).is_empty(),
 		{"acts": r_cap1.actions, "rc": r_cap1.recasts, "hits": r_cap1.hits, "cb": r_cap1.cb_log})
 	# 5b) 1100 + 1578 + 必触发再释放词条放 939：主放 3 + 1100 再放 3 (+30%) + 词条再放 3 (原伤) = 9 段（3 轮）
 	_equip_only(a, ["weapon:1100", "armor:1578"])
 	for eq in a.equips:
-		if eq is Dictionary and int(eq.get("base", eq.get("id", 0))) == 1100:
+		if eq is Dictionary:
 			eq["tianqi_affixes"] = full_recast.duplicate(true)
+			break
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap2 := _cast_once(s, a, 939, "0000000000009602")
@@ -255,8 +301,9 @@ func _run() -> void:
 	# 5c) 483 + 288 替换普攻 + 必触发再释放词条：普攻不吃词条再释放，上限 2 轮 6 段
 	_equip_only(a, ["weapon:1397", "armor:483"])
 	for eq in a.equips:
-		if eq is Dictionary and int(eq.get("base", eq.get("id", 0))) == 1397:
+		if eq is Dictionary:
 			eq["tianqi_affixes"] = full_recast.duplicate(true)
+			break
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap3 := _cast_once(s, a, 288, "0000000000009603")
@@ -266,14 +313,37 @@ func _run() -> void:
 	# 5d) 491 影杀 + 必触发再释放词条：2 轮 4 段且 State 39 不残留
 	_equip_only(a, ["weapon:673", "armor:491"])
 	for eq in a.equips:
-		if eq is Dictionary and int(eq.get("base", eq.get("id", 0))) == 673:
+		if eq is Dictionary:
 			eq["tianqi_affixes"] = full_recast.duplicate(true)
+			break
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap4 := _cast_once(s, a, 448, "0000000000009604")
 	_check("491+必触发再释放词条 448 打 2 轮 4 段且 State 39 清干净",
 		r_cap4.actions == 2 and r_cap4.hits == 4 and not bool(r_cap4.state39),
 		{"acts": r_cap4.actions, "hits": r_cap4.hits, "s39": r_cap4.state39})
+	# 5e) 483 + 484 + 3664 + 七印红印连击（seal=hong, extra_hits +1）+ 再释放词条放 282：每轮 2×7=14 段，2 轮共 28 段
+	_equip_only(a, ["weapon:673", "armor:483", "armor:484", "armor:3664"])
+	var w_qiyin: Dictionary = a.equips[0]
+	w_qiyin["tianqi_affixes"] = full_recast.duplicate(true)
+	w_qiyin["qiyin"] = {"kind": "weapon", "seal": "hong", "key": "duanjian", "true_seal": false}
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var r_cap5 := _cast_once(s, a, 282, "0000000000009605")
+	_check("483+484+3664+红印连击+再释放词条 282 上限 2 轮 28 段（无熔断循环）",
+		r_cap5.actions == 2 and r_cap5.recasts == 1 and r_cap5.hits == 28 and (r_cap5.cb_log as Array).is_empty(),
+		{"acts": r_cap5.actions, "rc": r_cap5.recasts, "hits": r_cap5.hits, "alive": r_cap5.alive, "blog": r_cap5.b_log})
+	# 5f) 1100 + 1578 + 七印红印连击（extra_hits +1）+ 再释放词条放 939：每轮 2×3=6 段，3 轮共 18 段
+	_equip_only(a, ["weapon:1100", "armor:1578"])
+	var w_qiyin2: Dictionary = a.equips[0]
+	w_qiyin2["tianqi_affixes"] = full_recast.duplicate(true)
+	w_qiyin2["qiyin"] = {"kind": "weapon", "seal": "hong", "key": "duanjian", "true_seal": false}
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var r_cap6 := _cast_once(s, a, 939, "0000000000009606")
+	_check("1100+1578+红印连击+再释放词条 939 上限 3 轮 18 段（无熔断循环）",
+		r_cap6.actions == 3 and r_cap6.recasts == 2 and r_cap6.hits == 18 and (r_cap6.cb_log as Array).is_empty(),
+		{"acts": r_cap6.actions, "rc": r_cap6.recasts, "hits": r_cap6.hits, "alive": r_cap6.alive, "blog": r_cap6.b_log})
 
 	# 6. 五处同数（装备卡、掉落详情、技能面板、自动战斗估伤、实战）
 	# 6a) 装备卡 & 掉落详情：15 件规范文本一致且不含旧长句；472 无空话

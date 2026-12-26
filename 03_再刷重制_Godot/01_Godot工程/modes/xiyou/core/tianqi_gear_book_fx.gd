@@ -12,89 +12,87 @@ const ENTRIES: Array = [
 	{
 		"kind": "armor", "id": 480, "mode": "hits", "skills": [117, 453], "n": 1,
 		"fx": "游侠箭术", "card": "「游侠箭术」　钉刺射击、后跳射击 +1 段",
-		"legacy_rx": "钉刺射击|后跳射击",
+		"legacy_keys": ["钉刺射击", "后跳射击"],
 	},
 	{
 		"kind": "armor", "id": 241, "mode": "hits", "skills": [275], "n": 2,
 		"fx": "火焰炼成阵", "card": "「火焰炼成阵」　炎柱术 +2 段",
-		"legacy_rx": "炎柱术",
+		"legacy_keys": ["炎柱术"],
 	},
 	{
 		"kind": "armor", "id": 483, "mode": "recast", "skills": [282, 288, 8087], "n": 1, "dmg_mult": 1.0,
 		"fx": "波动", "card": "「波动」　奥术波动再次释放 1 次",
 		"panel": "「波动长袍」　施放后再次释放 1 次",
-		"legacy_rx": "奥[术数]波动",
+		"legacy_keys": ["奥术波动", "奥数波动"],
 	},
 	{
 		"kind": "armor", "id": 491, "mode": "hits", "skills": [448], "n": 1, "crit_state": 39,
 		"fx": "影杀", "card": "「影杀」　影杀 +1 段（追加段暴击率 +50%）",
 		"panel": "「影子兜帽」　追加 1 段暴击率 +50%",
-		"legacy_rx": "影杀",
+		"legacy_keys": ["影杀"],
 	},
 	{
 		"kind": "armor", "id": 484, "mode": "hits", "skills": [282, 288, 8087], "n": 4,
 		"fx": "波纹", "card": "「波纹」　奥术波动 +4 段",
-		"legacy_rx": "奥[术数]波动",
+		"legacy_keys": ["奥术波动", "奥数波动"],
 	},
 	{
 		"kind": "armor", "id": 574, "mode": "hits", "skills": [452], "n": 1,
 		"fx": "连踢", "card": "「连踢」　碎骨腿 +1 段",
-		"legacy_rx": "碎骨腿",
+		"legacy_keys": ["碎骨腿"],
 	},
 	{
 		"kind": "armor", "id": 1008, "mode": "hits", "skills": [787, 788], "n": 1,
 		"fx": "疾风", "card": "「疾风」　肆虐之风 +1 段",
-		"legacy_rx": "肆虐之风",
+		"legacy_keys": ["肆虐之风"],
 	},
 	{
 		"kind": "armor", "id": 1033, "mode": "hits", "skills": [784, 1004], "n": 2,
 		"fx": "炽烈之魂", "card": "「炽烈之魂」　炽烈火柱 +2 段",
-		"legacy_rx": "炽烈火柱",
+		"legacy_keys": ["炽烈火柱"],
 	},
 	{
 		"kind": "armor", "id": 1086, "mode": "hits", "skills": [871], "n": 1,
 		"fx": "重力操控", "card": "「重力操控」　重力投杀 +1 段（需配引力法杖）",
-		"legacy_rx": "重力投杀",
+		"legacy_keys": ["重力投杀"],
 	},
 	{
 		"kind": "armor", "id": 1566, "mode": "hits", "skills": [949], "n": 1,
 		"fx": "霜魂", "card": "「霜魂」　星辰碎冰 +1 段",
-		"legacy_rx": "星辰碎冰",
+		"legacy_keys": ["星辰碎冰"],
 	},
 	{
 		"kind": "armor", "id": 1574, "mode": "hits", "skills": [957], "n": 4,
 		"fx": "破军", "card": "「破军」　破军枪法 +4 段",
-		"legacy_rx": "破军枪法",
+		"legacy_keys": ["破军枪法"],
 	},
 	{
 		"kind": "armor", "id": 3664, "mode": "hits", "skills": [282, 288, 8087], "n": 2,
 		"fx": "波动解析", "card": "「波动解析」　奥术波动 +2 段",
-		"legacy_rx": "波动解析|额外攻击\\s*2\\s*次",
+		"legacy_keys": ["波动解析", "额外攻击2次", "额外攻击 2 次"],
 	},
 	{
 		"kind": "weapon", "id": 673, "mode": "hits", "skills": [449, 1108, 321], "n": 2,
 		"fx": "冲阵", "card": "「冲阵」　冲锋、流沙冲锋、狂怒冲锋 +2 段",
-		"legacy_rx": "冲锋",
+		"legacy_keys": ["冲锋"],
 	},
 	{
 		"kind": "weapon", "id": 1024, "mode": "hits", "skills": [1108, 321, 794, 944], "n": 2,
 		"fx": "骑士冲阵", "card": "「骑士冲阵」　流沙冲锋、狂怒冲锋、无畏冲锋、天界冲锋 +2 段",
-		"legacy_rx": "冲锋",
+		"legacy_keys": ["冲锋"],
 	},
 	{
 		"kind": "weapon", "id": 1100, "mode": "recast", "skills": [939], "n": 1, "dmg_mult": 1.3,
 		"fx": "祸患", "card": "「祸患」　坍缩黑洞再次释放 1 次（该次伤害 +30%）",
 		"panel": "「灾厄」　施放后再次释放 1 次（该次伤害 +30%）",
-		"legacy_rx": "坍缩黑洞",
+		"legacy_keys": ["坍缩黑洞"],
 	},
 ]
 
 ## 玩家全库学不到对应招的件：不生效，只在卡面／掉落详情屏蔽旧空话
 const UNLEARNABLE: Array = [
-	{"kind": "weapon", "id": 472, "legacy_rx": "狂风斧法|乱披风斧法"},
+	{"kind": "weapon", "id": 472, "legacy_keys": ["狂风斧法", "乱披风斧法"]},
 ]
-
-static var _rx_cache := {}
 
 
 static func on(s = null) -> bool:
@@ -105,10 +103,11 @@ static func on(s = null) -> bool:
 	return XTianqi.active(s) and (XTianqi.RELEASE_OPEN or not ReleaseEntry.is_release())
 
 
-static func _rx(pat: String) -> RegEx:
-	if not _rx_cache.has(pat):
-		_rx_cache[pat] = RegEx.create_from_string(pat)
-	return _rx_cache[pat]
+static func _matches_legacy(keys: Array, text: String) -> bool:
+	for kw in keys:
+		if text.find(str(kw)) != -1:
+			return true
+	return false
 
 
 static func _obj_key(obj: Dictionary) -> Array:
@@ -140,10 +139,10 @@ static func is_legacy_line(obj: Dictionary, text: String) -> bool:
 	var k := _obj_key(obj)
 	for e in ENTRIES:
 		if str(e.kind) == k[0] and int(e.id) == int(k[1]):
-			return _rx(str(e.legacy_rx)).search(text) != null
+			return _matches_legacy(e.legacy_keys, text)
 	for u in UNLEARNABLE:
 		if str(u.kind) == k[0] and int(u.id) == int(k[1]):
-			return _rx(str(u.legacy_rx)).search(text) != null
+			return _matches_legacy(u.legacy_keys, text)
 	return false
 
 
