@@ -27,8 +27,6 @@ static func types_of(a, item: Dictionary, s = null) -> Array:
 		var parsed = JSON.parse_string(str(raw)) if raw != null else null
 		return parsed if parsed is Array else []
 	var l := str(LETTER.get(tier_of(a, int(item.get("id", 0))), ""))
-	if tier_of(a, int(item.get("id", 0))) == "" and int(item.get("id", 0)) > 0:
-		print("T939_NOTIER ", item.id, " ", item.get("name", ""), " ", a.actor_id)  # TMP939
 	return [l] if l != "" else []
 
 

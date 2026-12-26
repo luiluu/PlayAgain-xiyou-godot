@@ -449,7 +449,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		if a is XActor and (a as XActor).equip_list().any(func(e): return e.kind == "weapon" and int(e.wtypeId) == int(wt)):
 			normal_add += float(cache.SkETypeHarmRi[wt])
 	var dvup: Dictionary = cache.get("skillTypeDvup", {})
-	if true or not dvup.is_empty():  # TMP939
+	if not dvup.is_empty():
 		for t in XTianqiTierDvup.types_of(a, item, ctx_save):  # T939（D536）：启封按凡技／玄技／天技取，西游档照技能标签
 			normal_add += float(dvup.get(str(t), 0.0))
 

@@ -3,7 +3,7 @@ extends "res://tests/virtual_player/t876_boss_bench.gd"
 ## 台子照 T876（九死档 B 模板、75 级、四人配装），只留一个人上场；每次行动后敌我都补满，量纯输出，不受谁先倒下影响。
 ## 每招伤害分开记，附开战时身上的 A／B／C 增伤，用来算「只加凡技／只加天技的装备他能用上多少」。
 ## 用法：… res://tests/virtual_player/t939_solo_bench.tscn -- --actors=21,46 --seeds=1,2,3 --floor=28 [--part=k/n] [--allon] --out=<json>
-## --allon：T900 要打开的七个开关全开（main 默认关着的）。--wear=A:40 之类：另加一份只加某档的增伤，验证「能用上多少」
+## --allon：T900 要打开的六个开关全开（main 默认关着的）。--wear=A:40 之类：另加一份只加某档的增伤，验证「能用上多少」
 
 var wear := {}
 
