@@ -248,14 +248,71 @@ static func regen_unscaled() -> bool:
 static var BOSS_NEG_HRG_CAP := true
 
 
-## 这只敌人吃不吃回合末负 HP 再生封顶：守层者（含变身后）、鸿钧、四骑士、七印首领、七首之龙、副本首领返回 true，普通小怪返回 false。
-static func is_neg_hrg_boss(e) -> bool:
+## 【T944】启封唯一的「这只敌人算不算首领」。以后要判首领都调它，别再各自查 boss_difficulty_boss、XEnemy.boss_id（原版血条表只录双首领的第一只）。
+## 名单不写死敌人号，从现成数据汇总，任一条成立就算：
+## 1. 开战标记：boss_difficulty_boss、四骑士本体／五条悟影子（knight）、鸿钧、七首之龙、七印首领；
+## 2. 守层者：楼层表、残血变身后、心魔对齐、马老师切磋（XGuardianRework.guardian_floor）；替身守层者那场的全部成员（XZhenqi.STAND_IN_GUARDIANS）；
+## 3. 原版血条表、<boss> 备注、名字前缀（XZhenqi.is_boss_enemy，副本、深渊、工会首领都在这里）；
+## 4. enemy_line.json：前缀归在首领以上档的（求道者、剑道争锋、死神觉醒……），floor_by 里写明首领档的敌群（突破战、神兵试炼、副本协会主席）。
+## 新加首领没被认到：tests/xiyou_t944_boss_list 会红。只给启封用，调用方自己先判档（on()）
+const BOSS_TIERS := ["boss", "unseen", "abyss", "guardian", "outer"]
+const BOSS_TAGS := ["远古首领", "DOTABOSS"]  # 肉山：前缀表没收，名字里写明首领（启封改名前后两种写法）
+static var _boss_troop_ids := {}
+static var _boss_memo := {}
+
+
+static func is_boss(e) -> bool:
 	if not (e is XEnemy):
 		return false
 	var en := e as XEnemy
-	if XTianqiElements.is_boss_enemy(en):
+	if en.boss_difficulty_boss or bool(en.horseman.get("knight", false)):
 		return true
-	return str(en.horseman.get("rec", {}).get("_ref", "")) == "dragon"
+	var rec: Dictionary = en.horseman.get("rec", {})
+	if str(rec.get("_ref", "")) in ["hongjun", "dragon"] or bool(rec.get("_qiyin_boss", false)):
+		return true
+	if XGuardianRework.guardian_floor(en) > 0:
+		return true
+	var key := "%d|%s" % [en.enemy_id, str(en.data().get("name", ""))]
+	if not _boss_memo.has(key):
+		_boss_memo[key] = _boss_by_data(en)
+	return _boss_memo[key]
+
+
+## 只看敌人号和名字的那几条（记住结果，回合里会反复问）
+static func _boss_by_data(en: XEnemy) -> bool:
+	if XEnemy.boss_id(en.enemy_id) or (int(en.data().get("id", 0)) > 0 and XZhenqi.is_boss_enemy(en)):
+		return true
+	var prefixes: Dictionary = XTianqiEnemyLine.table().get("prefixes", {})
+	for tag in XTianqiEnemyLine._tags(str(en.data().get("name", ""))):
+		if BOSS_TAGS.has(tag) or str(prefixes.get(tag, "")) in BOSS_TIERS:
+			return true
+	return boss_troop_ids().has(en.enemy_id)
+
+
+## 整场都算首领的敌群 → 成员敌人号
+static func boss_troop_ids() -> Dictionary:
+	if _boss_troop_ids.is_empty():
+		var troops := XZhenqi.STAND_IN_GUARDIANS.keys()
+		var fb: Dictionary = XTianqiEnemyLine.table().get("floor_by", {})
+		for k in ["troops", "breaks"]:
+			var rows: Dictionary = fb.get(k, {})
+			for t in rows:
+				if str(rows[t].get("tier", "")) in BOSS_TIERS:
+					troops.append(int(t))
+		var trial: Dictionary = fb.get("trial_troops", {})
+		if str(trial.get("tier", "")) in BOSS_TIERS:
+			troops.append_array(trial.get("troops", []))
+		var all: Array = XDB.table("Troops")
+		for t in troops:
+			if int(t) < all.size() and all[int(t)] is Dictionary:
+				for m in all[int(t)].get("members", []):
+					_boss_troop_ids[int(m.enemyId)] = true
+	return _boss_troop_ids
+
+
+## 这只敌人吃不吃回合末负 HP 再生封顶：首领吃，普通小怪不吃
+static func is_neg_hrg_boss(e) -> bool:
+	return is_boss(e)
 
 
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。
@@ -265,15 +322,6 @@ static func boss_neg_hrg_cap(e) -> float:
 	var cr = XTianqiBalance.data().get("combat_rules", {})
 	var pct := int(cr.get("boss_neg_hrg_cap_pct", 0)) if cr is Dictionary else 0
 	return -float(pct) / 100.0 if pct > 0 else 0.0
-
-
-## T453（D273，Kyo 11-24 事项 45）＋T456：守层者／首领身上的 XExtDot 持续伤害也算进同一个每回合封顶预算。
-## 只认 balance_table.combat_rules.boss_neg_hrg_cap_extdot_states 列的状态（243 火海＝传承 2617 火海披风开战挂，261 怨毒＝法术反射回首领同为 100% 血）；
-## 其余 XExtDot 状态（守层者自带的 T402 毒／出血等）不动。开关就是 BOSS_NEG_HRG_CAP（不依赖 T332 的 DOT_NO_WAREHOUSE）。
-static func extdot_capped_states() -> Array:
-	var cr = XTianqiBalance.data().get("combat_rules", {})
-	var a = cr.get("boss_neg_hrg_cap_extdot_states", []) if cr is Dictionary else []
-	return a if a is Array else []
 
 
 ## 这只敌人本回合持续伤害预算（正整数，⌊最大生命×cap%⌋）；不封顶（西游档、开关关、小怪）返回 -1。
@@ -294,18 +342,22 @@ static func dot_budget_used(e) -> float:
 	return float(e.get_meta(META_DOT_USED, 0.0))
 
 
-## XExtDot 一条状态的负值（扣血为负）过预算：返回夹后的值（≤0）并记账；不在列表、不是封顶对象原样返回。
-static func cap_extdot(e, state_id: int, value: float) -> float:
-	if value >= 0.0 or not (e is XEnemy) or not extdot_capped_states().any(func(x): return int(x) == state_id):
+## T453（D273，Kyo 11-24 事项 45）＋T456＋T944：守层者／首领身上的 XExtDot 持续伤害，按持有者生命算的那一份也算进同一个每回合封顶预算。
+## 不靠点名：life（0～1）由 XExtDot.life_share 从换算表和公式认出来，只夹 |value|×life 这一份并记账，其余（按施加者面板算的）照常。
+## 分配顺序：同一回合先按 states() 顺序逐条花 XExtDot（谁先跳谁先花，花完为止，后面的这一份扣 0），剩下的才给负再生（XEnemy.cap_neg_hrg）。
+## 元素灼烧、寄生、燃霜、灼瞳、裂伤、疫、层数持续伤害（kind＝tianqi）不走这里，不花预算。开关就是 BOSS_NEG_HRG_CAP（不依赖 T332 的 DOT_NO_WAREHOUSE）。
+## value：扣血为负；返回夹后的值（≤0）。life 为 0、不是封顶对象原样返回。
+static func cap_extdot(e, value: float, life: float) -> float:
+	if value >= 0.0 or life <= 0.0 or not (e is XEnemy):
 		return value
 	var budget := boss_dot_budget(e)
 	if budget < 0.0:
 		return value
 	var used := float(e.get_meta(META_DOT_USED, 0.0))
-	var left := maxf(0.0, budget - used)
-	var take := minf(-value, left)
+	var part := minf(-value, ceilf(-value * life - 1e-6))  # 按生命算的那一份（取整数，零头算进来）
+	var take := minf(part, maxf(0.0, budget - used))
 	e.set_meta(META_DOT_USED, used + take)
-	return -take
+	return value + part - take
 
 
 ## 回合末 HP 再生算出 dh 后调：清掉本回合 XExtDot 已用预算账（每回合只用一次）。

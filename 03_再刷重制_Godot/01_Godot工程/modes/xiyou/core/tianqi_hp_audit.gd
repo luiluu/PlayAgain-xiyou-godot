@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## 四栏都记**实际掉的血**（这一笔前后这只敌人自己的血差，不用弹字、不用预算花掉的数）：
 ##   action      行动里打的（act／强制行动前后的血差；招 × 目标一行）
-##   in_budget   5% 预算内的回合末掉血（负再生的净写回、balance_table.combat_rules.boss_neg_hrg_cap_extdot_states 里的状态）
-##   out_budget  预算外的回合末掉血（疫、叠毒、元素效果灼烧和寄生的跳伤、不在表里的持续伤害状态、各回合末包装扣的血）
+##   in_budget   5% 预算内的回合末掉血（负再生的净写回、XExtDot 按持有者生命算、花了预算的那一份，T944）
+##   out_budget  预算外的回合末掉血（疫、叠毒、元素效果灼烧和寄生的跳伤、按施加者面板算的持续伤害状态、各回合末包装扣的血）
 ##   boss_heal   首领回的血（正的净写回、持续回血状态、回血招、寄生回血；记回上去的量，正数；行里 loss 带负号）
 ## 另有诊断栏 other：哪一步都认不出的血差（刷新时夹血、状态到期这类），正负都进 other、不转 boss_heal，不是 0 就要查。
 ## 每回合（close_turn）逐只对总账：四栏 ＋ other 相加 ＝ 这只敌人回合前后的血差。
@@ -296,7 +296,7 @@ func _target_dep_reasons(logic, user, e, loss: float = 1.0) -> Array:
 				out.append(r)
 	if loss <= 0.0:
 		return out
-	if not XTianqiQiyinEffects._p(logic, user, "execute_normal").is_empty() and not XBossStatus.is_boss(e):
+	if not XTianqiQiyinEffects._p(logic, user, "execute_normal").is_empty() and not XTianqiSkills.pct_boss(e):
 		out.append("qiyin:execute_normal")
 	if not XTianqiQiyinEffects._p(logic, user, "low_hp_target_dmg_pct").is_empty():
 		out.append("qiyin:low_hp_target_dmg_pct")
@@ -421,7 +421,6 @@ func _elem_cap_info(elem_key: String, rec: Dictionary) -> Dictionary:
 ## elem_from：这一步里元素效果跳伤（灼烧、寄生）日志开始的下标（-1＝没有）。default_col：认不出来源时进哪一栏。
 func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, default_col := "out_budget") -> void:
 	var cursor := {}
-	var capped := XTianqiCombat.extdot_capped_states()
 	var elem_seen := {}
 	if from >= 0:
 		for i in range(from, logs.size()):
@@ -447,16 +446,18 @@ func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, def
 			var extra := {"popup": float(l.get("hp", 0.0)), "step": key}
 			if l.has("state"):
 				var st := int(l.state)
-				var in_b_state: bool = capped.any(func(x): return int(x) == st)
-				var b_used := _take_extdot_budget(e, st) if in_b_state else 0.0
+				var b_used := _take_extdot_budget(e, st)  # T944：花了预算的才进 in_budget（不再点名状态）
 				if loss == 0.0 and b_used <= 0.0:
 					continue
-				var in_b: bool = in_b_state and (loss > 0.0 or b_used > 0.0)
+				var in_b := b_used > 0.0
 				if in_b:
 					extra["budget_used"] = b_used
 				var tag := FOLLOW if in_b else (CONST if CONST_STATE_SCRIPTS.has(st) else PENDING)
 				if loss == 0.0 and in_b:
 					_row(logic, e, "in_budget", "state:%d" % st, 0.0, tag, extra)
+				elif in_b and loss > b_used:  # 混合公式（猛击之伤等）：花预算的那一份进预算内，按施加者面板算的那一份进预算外
+					_signed(logic, e, "in_budget", "state:%d" % st, b_used, tag, extra)
+					_signed(logic, e, "out_budget", "state:%d" % st, loss - b_used, PENDING, {"popup": extra.popup, "step": key})
 				else:
 					_signed(logic, e, "in_budget" if in_b else "out_budget", "state:%d" % st, loss, tag, extra)
 			elif loss == 0.0:
@@ -652,7 +653,7 @@ func _check_d273(logic, b, pre: Dictionary, net: float, diag: Dictionary) -> voi
 	d273.append(rec)
 
 
-## 表内状态（火海 243 等）在 extdot 打死敌人、跳过 regen 时补验 D273（P2-3）
+## 花预算的持续伤害（火海 243 等）在 extdot 打死敌人、跳过 regen 时补验 D273（P2-3）
 func check_d273_dead(logic, b) -> void:
 	var cap := XTianqiCombat.boss_neg_hrg_cap(b)
 	if cap >= 0.0:

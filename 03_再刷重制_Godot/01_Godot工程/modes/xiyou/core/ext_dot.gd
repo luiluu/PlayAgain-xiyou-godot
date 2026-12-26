@@ -82,6 +82,9 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		_diag(st, b, "origin_missing")  # 原版：a 是 undefined，读属性报错，本状态跳过；公式不碰 a（常数）就照算
 		return
 	var value := 0.0
+	# T944（D273）：这一跳里按持有者生命算出来的那一份占几成（0～1）；只对吃每回合 5% 预算的守层者／首领算，别人（小怪、我方、西游档）恒 0，不多算一次公式
+	var life := 0.0
+	var budgeted := not bool(d.get("healing", false)) and XTianqiCombat.boss_dot_budget(b) >= 0.0
 	if kind == "tianqi":  # 天启篇技能重构的层数持续伤害（曹操霸道真气）
 		value = XTianqiSkills.dot_value(a, b, d) * XTianqiSkillPeak.dot_mult(logic, b, id, bool(d.get("healing", false)))  # T884：施放时 10 级以上的那几级
 		if not bool(d.get("healing", false)):
@@ -104,6 +107,8 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 			_diag(st, b, "formula_unavailable" if not out.available else "formula_" + str(out.sourceValueKind))
 			return
 		value = float(out.value)
+		if budgeted:
+			life = life_share(id, program, context, value, is_same(a, b))
 		value = XTianqiBase.dot_value(id, value, b, program)  # 天启篇期四（总开关关着原样）：常数持续伤害整条换成持有者生命上限的百分比（abs_rescale.json，T081）
 		if _reads_origin(program):
 			value *= XTianqiSkillPeak.dot_mult(logic, b, id, bool(d.get("healing", false)))  # T884：只跟按施加者能力算的
@@ -121,7 +126,7 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		value *= float(test_hooks.element_rate.call(b, element)) if test_hooks.has("element_rate") else b.element_rate(element)
 	value = floorf(value + 0.5)  # Math.round
 	var _dot_used_before := XTianqiCombat.dot_budget_used(b) if logic.end_turn_audit else 0.0
-	value = XTianqiCombat.cap_extdot(b, id, value)  # T453（D273）：守层者／首领的火海类持续伤害并进每回合 5% 预算
+	value = XTianqiCombat.cap_extdot(b, value, life)  # T453（D273）＋T944：守层者／首领身上按持有者生命算的那一份并进每回合 5% 预算，按施加者面板算的照常
 	if logic.end_turn_audit and b is XEnemy:
 		var _dot_spent := XTianqiCombat.dot_budget_used(b) - _dot_used_before
 		if _dot_spent > 0.0:
@@ -137,6 +142,56 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		entry["animation"] = animation
 	logs.append(entry)
 	rc.seed_result(b, XResourceContext.empty_result())
+
+
+## T944（D273）：一条持续伤害里「底数含持有者生命」的那一份占多少（0～1）。不点名状态号，从换算表和公式认：
+## - abs_rescale.json 把常数整条换成持有者生命上限 × pct% 的（毒、出血、火海、怨毒等）：整条都是，返回 1；
+## - 公式型：把程序里持有者的生命（b.hp／b.mhp／hp_rate；没有施加者记录或施加者就是自己时 a 的也算）和 dot_program 换上的生命底数
+##   当成 0 再算一遍，少掉的那一份就是（猛击之伤 15% 生命＋物攻×7：只夹前一份；污染者 b.mhp×3%：整条）；
+## - 施加者自己的生命（骨毒 487 的 a.mhp）、能力值、层数、常数都不算，返回 0。
+## program：已经过 XTianqiBase.dot_program；context：算出 value 用的同一份上下文（不改它）；value：换算前的公式结果（正数）
+static func life_share(id: int, program: Dictionary, context: Dictionary, value: float, self_origin: bool) -> float:
+	var based := false
+	var e := XTianqiBase.abs_entry("state_dot", id) if XTianqiBase.on() else {}
+	if not e.is_empty() and str(e.new.get("mode", "")) != "raw" and str(e.new.get("pct_of", "mhp")) == "mhp":
+		if not e.new.has("base"):
+			return 1.0
+		based = XTianqiBase.ABS_DOT_FORMULA and str(program.get("source", {}).get("sha256", "")) == str(e.new.get("sha256", ""))
+	if value <= 0.0 or not (based or _reads_life(program, self_origin)):
+		return 0.0
+	var ctx := context.duplicate(true)
+	for who in (["a", "b"] if self_origin else ["b"]):
+		for name in ["hp", "mhp"]:
+			if ctx[who].properties.has(name):
+				ctx[who].properties[name] = 0.0
+	var p := program
+	if based:
+		p = program.duplicate(true)
+		var steps: Array = p.get("steps", [])
+		var node = steps[0].get("value") if steps.size() == 1 and steps[0] is Dictionary else null
+		while node is Dictionary and str(node.get("op", "")) == "binary":
+			node = node.get("left")
+		if node is Dictionary and str(node.get("op", "")) == "literal":  # 同 XTianqiBase.dot_program：最左边不是底数时那边也没换成生命，这里不动
+			node["value"] = 0.0
+	var out := XFormulaProgram.evaluate(p, ctx, 1)
+	if not out.available or str(out.get("sourceValueKind", "finite")) != "finite":
+		return 1.0  # 生命当 0 就算不出来（除以生命等）：整条按生命算，宁可夹住
+	return clampf((value - float(out.value)) / value, 0.0, 1.0)
+
+
+## 程序有没有读持有者的生命（self_origin：a 就是持有者）
+static func _reads_life(node, self_origin: bool) -> bool:
+	if node is Dictionary:
+		if (str(node.get("receiver", "")) == "b" or (self_origin and str(node.get("receiver", "")) == "a")) and str(node.get("name", "")) in ["hp", "mhp", "hp_rate"]:
+			return true
+		for k in node:
+			if _reads_life(node[k], self_origin):
+				return true
+	elif node is Array:
+		for child in node:
+			if _reads_life(child, self_origin):
+				return true
+	return false
 
 
 ## applyDamageOverTimeVariance：两次 Math.randomInt(amp+1) 相加再减 amp，符号随伤害方向

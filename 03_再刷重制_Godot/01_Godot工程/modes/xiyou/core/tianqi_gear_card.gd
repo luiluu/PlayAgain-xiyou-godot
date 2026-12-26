@@ -771,14 +771,14 @@ static func _has_complex_program(st: Dictionary) -> bool:
 
 ## 实战对敌人结算元素承伤时，是否读取状态上的特性 11（元素有效度）：
 ## 用真实 XEnemy 探针实测挂/不挂状态 797（赤珠指环，火承伤 1.3）前后 XTianqiElements.element_rate_for 的倍率差——
-## 启封牌组开着时当前不读状态故返回 false；T943 修复战斗接入状态后自动返回 true、卡面自动恢复。
+## T943 起我方挂的读，返回 true、卡面写出来；XTianqiElements.FOE_STATE_ELEM 关掉就返回 false、不写。
 static var _enemy_elem_probe_key := ""
 static var _enemy_elem_probe_val := false
 static func _enemy_state_elem_rate_active() -> bool:
 	var s := XState.current
 	if not XTianqiElements.deck_on(s):
 		return true
-	var key := "%s|%s|%s" % [XTianqiElements.ENABLED, XTianqiElements.DECK, XTianqi.active(s)]
+	var key := "%s|%s|%s|%s" % [XTianqiElements.ENABLED, XTianqiElements.DECK, XTianqiElements.FOE_STATE_ELEM, XTianqi.active(s)]
 	if _enemy_elem_probe_key == key:
 		return _enemy_elem_probe_val
 	var probe := XEnemy.new()
@@ -786,6 +786,7 @@ static func _enemy_state_elem_rate_active() -> bool:
 	probe.state_ids.clear()
 	var r0 := float(XTianqiElements.element_rate_for(probe, 2, false, null, {"preview": true}, s).get("rate", 1.0))
 	probe.state_ids.append(797)
+	probe.foe_states_ours[797] = true  # 只有我方挂的才读（T943），探针当成我方挂的
 	var r1 := float(XTianqiElements.element_rate_for(probe, 2, false, null, {"preview": true}, s).get("rate", 1.0))
 	_enemy_elem_probe_key = key
 	_enemy_elem_probe_val = not is_equal_approx(r0, r1)
@@ -1235,7 +1236,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 		return _clean(elem_dt)
 	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
 	if re_note != "" and to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
-		return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：启封牌组不读，待 T943 修复后自动恢复
+		return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：实战不读（FOE_STATE_ELEM 关）时不写
 	if not state_fx_on():
 		return _clean(re_note) if re_note != "" else _state_calc(st, self_cap, to_enemy, null)
 	var out := _state_calc(st, self_cap, to_enemy, holder)
@@ -1366,7 +1367,7 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 	var skip_enemy_elem := to_enemy and not _enemy_state_elem_rate_active()
 	for k in raw:
 		if skip_enemy_elem and str(k).begins_with("rate:"):
-			continue  # P2-11：启封对敌人不读状态特性 11 元素承伤（T943 修复后 _enemy_state_elem_rate_active() 自动为 true）
+			continue  # P2-11：实战不读（FOE_STATE_ELEM 关）时，敌人状态的元素承伤不写
 		var cv := _capped_state(st, k, float(raw[k]), self_cap)
 		if absf(cv - (1.0 if _is_rate(k) else 0.0)) > 1e-9:
 			cap[k] = cv

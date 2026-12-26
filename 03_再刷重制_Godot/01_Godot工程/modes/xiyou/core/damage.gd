@@ -643,7 +643,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				if tq_elem:
 					var is_conv := conv_e != 0 and conv_e == e and not orig_list.has(e)
 					var er := XTianqiElements.element_rate_for(b, e, is_conv, options.get("tianqi_logic"), options, ctx_save)
-					resistance = XTianqiRunewordSigs.apply_ritual(a, float(er.rate), str(er.kind), options)  # T680（2N 祭礼）：无视目标 10% 元素抗性，不穿免疫（西游档／关开关原样）
+					resistance = XTianqiRunewordSigs.apply_ritual(a, float(er.base), str(er.kind), options)  # T680（2N 祭礼）：无视目标 10% 元素抗性，不穿免疫（西游档／关开关原样）
+					resistance = XTianqiElements.with_foe_states(b, e, resistance)  # T943：我方挂的元素承伤，跟抗性加在一起
 					resistance = XTianqiBreaker.apply_elem_res_down(b, e, resistance, options)  # T773 C2（余烬枝）：对应系元素抗性 −10%，不穿免疫
 					if resistance > 0.0:
 						resistance *= XTianqiSuits.dark_vuln_mult(b, e, options)  # T778（2D 云压套装）：目标受黑暗伤 +10%（首领减半，不穿免疫）
@@ -662,6 +663,10 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 							resistance *= XTianqiSuits.dark_vuln_mult(b, e, options)  # T778（2D 云压套装）：目标受黑暗伤 +10%（首领减半，不穿免疫）
 					if ctx_tq and not absorb and b is XActor and XTianqiAffixBattle.RESIST_PER_ELEMENT:
 						resistance *= XTianqiAffixBattle.element_resist_mult(b, e)  # T530（九.19 甲）：随机词条元素抗性并入各自一系，双系招取伤害大的候选
+			elif kind != "true" and tq_elem and oe == 1:  # T943：牌组下物理转成无属性，原物理招照吃我方挂的物理承伤
+				resistance = XTianqiElements.with_foe_states(b, 1, 1.0)
+				if resistance != 1.0:
+					tq_kind = "neutral"  # 不是弱点，别让「有效度 > 1」的判断当成弱点
 			var def_info := {}
 			var cand_defense := defense
 			if no_enemy_flat and a is XActor and not ["true", "fixed", "percent"].has(kind):
