@@ -169,18 +169,79 @@ def load(f):
 
 
 def refs():
-    """技能、公共事件、状态里点名的装备号：{"A:1903": ["技能 562 …"]}"""
+    """技能、公共事件、状态、改写表、词条表、通用书和代码里点名的装备号：{"A:1903": ["技能 562 …"]}"""
     out = collections.defaultdict(list)
+    def add_ref(k, label):
+        if label not in out[k]:
+            out[k].append(label)
+
     for f, cn in (("Skills", "技能"), ("CommonEvents", "公共事件"), ("States", "状态")):
         for r in load(f):
             if r and not (f == "CommonEvents" and str(r.get("name", "")).startswith("招募")):
                 for a, i in set(re.findall(r"data(Armors|Weapons)\[(\d+)\]", json.dumps(r, ensure_ascii=False))):
-                    out[("A:" if a == "Armors" else "W:") + i].append("%s %d %s" % (cn, r["id"], r.get("name", "")))
+                    add_ref(("A:" if a == "Armors" else "W:") + i, "%s %d %s" % (cn, r["id"], r.get("name", "")))
+                if f == "CommonEvents":
+                    for cmd in r.get("list") or []:
+                        if cmd.get("code") == 111:
+                            p = cmd.get("parameters") or []
+                            if len(p) >= 4 and p[0] == 4 and p[2] in (4, 5):
+                                add_ref(("W:" if p[2] == 4 else "A:") + str(p[3]), "公共事件 %d %s" % (r["id"], r.get("name", "")))
+                            elif len(p) >= 2 and p[0] in (9, 10):
+                                add_ref(("W:" if p[0] == 9 else "A:") + str(p[1]), "公共事件 %d %s" % (r["id"], r.get("name", "")))
+    rw = json.loads((MODE / "tianqi_data/skill_rework.json").read_text(encoding="utf8"))
+    gear_kinds = collections.defaultdict(list)
+    for gk in rw.get("gear", {}):
+        if ":" in gk:
+            gear_kinds[int(gk.split(":")[1])].append(gk.split(":")[0])
+
+    def add_e(i, label):
+        ks = gear_kinds.get(i) or ["weapon", "armor"]
+        for kd in ks if len(ks) == 1 else ["weapon", "armor"]:
+            add_ref(("A:" if kd == "armor" else "W:") + str(i), label)
+
     for (kind, i), names in rework_refs().items():
-        out[("A:" if kind == "armor" else "W:") + str(i)] += names
-    for f in sorted(MODE.rglob("*.gd")):   # 角色模块里写死的底装备号：const ARMOR := 4577 这类
-        for name, i in re.findall(r"^const (\w*(?:ARMOR|WEAPON)\w*) := (\d{3,})\b", f.read_text(encoding="utf8"), re.M):
-            out[("W:" if "WEAPON" in name else "A:") + i].append("代码 %s %s" % (f.name, name))
+        for nm in names:
+            add_ref(("A:" if kind == "armor" else "W:") + str(i), nm)
+    # 词条表与通用技能书里点名的装备号
+    for fn, cn in (("weak_affix_table.json", "词条表"), ("general_books.json", "通用书")):
+        p = MODE / "tianqi_data" / fn
+        if not p.exists():
+            continue
+        txt = p.read_text(encoding="utf8")
+        for i in set(re.findall(r'"e(\d+)"', txt)):
+            add_e(int(i), "%s e%s" % (cn, i))
+        for kd, i in set(re.findall(r'"(weapon|armor):(\d+)"', txt)):
+            add_ref(("A:" if kd == "armor" else "W:") + i, "%s %s:%s" % (cn, kd, i))
+        for i in set(re.findall(r'"cap_item"\s*:\s*(\d+)', txt)):
+            add_e(int(i), "%s cap_item:%s" % (cn, i))
+    # 角色模块里写死的底装备号：单值常量（含 2 位号与 RELIC）、数组/字典常量、core 内联 "eNNNN"
+    skip_const = ("TYPE", "SLOT", "MAX_LEVEL", "SCALE", "BLOCK", "WAIT", "STATE", "RANGE", "CAP_ETYPES", "BOSS", "RATE", "HELP", "STATS", "EVOLUTION", "TRIAL")
+    w_max, a_max = len(load("Weapons")), len(load("Armors"))
+    for f in sorted(MODE.rglob("*.gd")):
+        txt = f.read_text(encoding="utf8")
+        for name, val in re.findall(r"^const (\w*(?:ARMOR|WEAPON|RELIC|FATE_DICE|ZHUANWU|SHARE_MAP)\w*)\s*:?=\s*(.+)$", txt, re.M):
+            if name.startswith(("CE_", "ITEM_", "ST_", "KIND_", "OFFER_", "T_")) or any(s in name for s in skip_const):
+                continue
+            val = re.sub(r"#.*$", "", val).strip()
+            m1 = re.fullmatch(r"(\d{2,})", val)
+            if m1:
+                add_ref(("W:" if "WEAPON" in name else "A:") + m1[1], "代码 %s %s" % (f.name, name))
+            elif val.startswith("[") and val.endswith("]"):
+                for ei in re.findall(r'"e(\d+)"', val):
+                    add_e(int(ei), "代码 %s %s" % (f.name, name))
+                for ni in re.findall(r"(?<![\"'\w])(\d{2,})(?![\"'\w])", val):
+                    add_ref(("W:" if "WEAPON" in name else "A:") + ni, "代码 %s %s" % (f.name, name))
+            elif val.startswith("{") and val.endswith("}"):
+                for ki in re.findall(r"(?<=[{,\s])(\d{2,})\s*:", val):
+                    add_ref(("W:" if "WEAPON" in name else "A:") + ki, "代码 %s %s" % (f.name, name))
+                if "RELIC" in name:
+                    for vi in re.findall(r":\s*(\d{2,})", val):
+                        add_ref("A:" + vi, "代码 %s %s" % (f.name, name))
+        if f.parent.name == "core":
+            for ei in set(re.findall(r'"e(\d{2,4})"', txt)):
+                n = int(ei)
+                if n < w_max or n < a_max:
+                    add_e(n, "代码 %s e%s" % (f.name, ei))
     return out
 
 
@@ -268,10 +329,35 @@ def said(c, text, tnums, tbare):
     return sum(1 for a, d in zip(zh, zh[1:]) if a + d in tbare) >= 1
 
 
+def load_skills():
+    """合并 skill_rework.json["skills"] 后的技能表（与运行时 XDB.rec("Skills", id) 一致）"""
+    skills = {r["id"]: dict(r) for r in load("Skills") if r}
+    rw = json.loads((MODE / "tianqi_data/skill_rework.json").read_text(encoding="utf8")).get("skills", {})
+    for sid_s, sp in rw.items():
+        if not sid_s.isdigit():
+            continue
+        sid = int(sid_s)
+        if sid not in skills:
+            continue
+        r = dict(skills[sid])
+        note = str(r.get("note", ""))
+        for pat in sp.get("note_remove", []):
+            note = re.sub(r"<" + pat + r"[^>]*>", "", note, flags=re.I)
+        for sub in sp.get("note_sub", []):
+            if len(sub) == 2:
+                note = re.sub(sub[0], sub[1], note, flags=re.I)
+        note += str(sp.get("note_add", ""))
+        r["note"] = note
+        if "name" in sp:
+            r["name"] = sp["name"]
+        skills[sid] = r
+    return skills
+
+
 def check(d):
     judge = json.loads(JUDGE.read_text(encoding="utf8")) if JUDGE.exists() else {}
     ref = refs()
-    skills = {r["id"]: r for r in load("Skills") if r}
+    skills = load_skills()
     states = {r["id"]: r for r in load("States") if r}
     raw_w, raw_a = load("Weapons"), load("Armors")
     res = {"on": [], "none": [], "miss": [], "open": []}
@@ -344,7 +430,7 @@ def check(d):
             else:
                 put("on" if want(v, t) else "miss", what, why)
         given = {t["dataId"] for t in v["traits"] if t["code"] == 43} | {int(x) for x in re.findall(r"<Share(?:Learn)?Skill:(\d+)>", v["note"])}
-        given = {i for i in given if linked("skill", skills.get(i, {}), {"rows": [("被动", "")]}, "", states, {})[0]}
+        given = {i for i in given if linked("skill", skills.get(i, {}), {"rows": [("被动", "")]}, "", states, {}, (), True)[0]}
         got = sum(1 for a, b in card["rows"] if a in ("光环", "被动", "习得") or a == "附加" and any(bare(norm(re.sub(r"^\S{2}[:：]", "", str(skills[i]["name"])))) in bare(b) for i in given))
         if len(given) > got:
             put("miss", "带来的技能 %s" % sorted(given), "给了 %d 个，卡上只有 %d 行" % (len(given), got))
@@ -390,7 +476,7 @@ def check(d):
                         put("none", c, "倍率正好 1，等于没有")
                         continue
                     if re.search(r"^光环", c) and not any(a in ("光环", "被动") for a, b in card["rows"]):
-                        put("none", c, "光环技能的加成写在技能的元素增幅标签上：增幅只从装备、状态、职业读，passiveELUP 只认启封名单，都不认技能")
+                        put("none", c, "光环技能的加成只写在 Element Amplify 上（仅装备/状态/职业读，技能不读）且无 passiveELUP 等被动标签")
                         continue
                     hit = [q for q in tr if bare(c) and (bare(c) in q[1] or q[1] and q[1] in bare(c) or loose(c, q[1]))]
                     ks = [q[0] for q in hit]
@@ -434,7 +520,7 @@ def loose(c, t):
     return bool(n) and n <= {"%g" % float(x) for x in m} and sum(1 for a, b in zip(zh, zh[1:]) if a + b in t) >= max(1, len(zh) // 3)
 
 
-def linked(kind, rec, card, tb, states, names, loose_ids=()):
+def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
     """挂的状态、带来的技能在卡上有没有提到。返回 (有没有, 不用写的理由)"""
     nm = str(names.get(str(rec.get("id")), rec.get("name", ""))).strip()
     if not rec or nm in ("", "0"):
@@ -443,16 +529,25 @@ def linked(kind, rec, card, tb, states, names, loose_ids=()):
         if kind == "push" and isinstance(e, dict) and e.get("criticalOnly"):
             nm = names.get(str(e["id"]), states[int(e["id"])]["name"])
     nm = norm(nm)
-    if bare(nm) in tb or bare(re.sub(r"^(?:装备|光环)[:：]", "", nm)) in tb:
-        return True, ""
     if kind == "push":   # 状态说明不全时照写原句：要有带触发词的那句
+        if bare(nm) in tb or bare(re.sub(r"^(?:装备|光环)[:：]", "", nm)) in tb:
+            return True, ""
         return str(rec.get("id")) in loose_ids and any(a in ("附加", "开场", "命中", "治疗") and re.search("开局|开场|开战|战斗开始|造成|命中|攻击|暴击|治疗|附带|存活|死亡|全队|状态|免疫|持续|施加", b) for a, b in card["rows"]), ""
     note = str(rec.get("note", ""))
+    if not probe:
+        has_elup = bool(re.search(r"<passiveELUP\d+:\s*[+-]?(?!0+%?>)[\d.]+", note))
+        has_wpnm = bool(re.search(r"<passive(?:WPNM|ARMM)\d+:\s*[+-]?(?!0+%?>)[\d.]+", note))
+        if has_elup and not any(a in ("光环", "被动") and re.search(r"伤害\s*[+−]\d", b) for a, b in card["rows"]):
+            return False, ""
+        if has_wpnm and not any(a in ("光环", "被动") and "基础属性" in b for a, b in card["rows"]):
+            return False, ""
     eff = re.search(r"<(?:passive|SkillTypesDvup|SkillPass|Element Amplify|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note) or [t for t in rec.get("traits", []) if t]
-    if re.search(r"<(?:Element Amplify|passiveELUP)", note) and not re.search(r"<(?:passive(?!ELUP)|SkillTypesDvup|SkillPass|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note):
-        return False, "技能「%s」只有元素增幅标签：增幅只从装备、状态、职业读，passiveELUP 只认启封名单，都不认技能" % nm
+    if re.search(r"<Element Amplify", note) and not re.search(r"<(?:passive|SkillTypesDvup|SkillPass|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note):
+        return False, "技能「%s」只有 Element Amplify 标签：元素增幅只从装备、状态、职业读，不认技能" % nm
     if not eff:
         return False, "技能「%s」没有能力标签，也没有可写的说明" % nm
+    if bare(nm) in tb or bare(re.sub(r"^(?:装备|光环)[:：]", "", nm)) in tb:
+        return True, ""
     return any(a in ("光环", "被动", "习得") for a, b in card["rows"]), ""
 
 

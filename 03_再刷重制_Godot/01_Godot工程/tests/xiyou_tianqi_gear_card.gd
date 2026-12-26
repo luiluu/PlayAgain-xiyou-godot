@@ -114,13 +114,23 @@ func _found() -> void:
 		["armor", 4100, ["受到的生命伤害有 30% 改由魔法值承受，魔法扣完后不再分担"], []], ["armor", 487, ["+5% 造成的生命伤害"], []], ["weapon", 1071, ["+30% 命中"], []], ["armor", 4094, ["每回合恢复魔法 25% 与 25 TP"], []],
 		["armor", 3588, ["刘备治疗效果 +10%"], []], ["armor", 3614, ["茉蕾治疗效果 +10%"], []], ["armor", 4306, ["修治疗效果 +10%"], []], ["armor", 4564, ["缚龙索捆住的目标受到碧霄的伤害 +10%"], []],
 		["armor", 3822, ["安抚之光多持续 1 回合"], []], ["armor", 3550, ["专属 虎面剑客"], ["使用等级"]],
-		["armor", 3819, ["−20% 战技消耗"], []], ["armor", 4130, ["爆伤 +30%，该状态承伤每段 −2,000"], []],
+		["armor", 3819, ["−20% 战技消耗"], []], ["armor", 4130, ["50% 概率自身附加「怒涛」", "每段承伤 −2,000，伤害 +30%"], []],
 		["armor", 13, ["剑诀多一段（+20%）"], []], ["armor", 49, ["加成翻倍（60 点就满）"], []], ["armor", 4523, ["对首领也有效（回合减半，至少 1 回合）"], []], ["armor", 3823, ["杰诺承受伤害 −10%（破血狂攻后的防御更稳）"], []],
 		["armor", 7904, ["当前等级：1/888", "每层再 +1%（满层共 +10%）"], []], ["armor", 8010, ["物攻、魔攻 +1（60 级封顶）"], []], ["armor", 5180, ["终极穿透（500 参悟值）"], []],
 		["weapon", 1418, ["习得 「湮灭黑洞」"], ["附加 魔法", "附加 战技"]], ["armor", 1609, [], ["附加 魔法|", "附加 战技|"]], ["armor", 3902, ["装备武器时，技能伤害 +25%"], []],
 		["weapon", 73, ["+1% 暴击率"], []], ["armor", 122, ["「往生秘传枪法」"], ["「」"]], ["weapon", 79, ["「往生秘传枪法」　单体"], ["「」"]],
 		["armor", 3686, ["绿矢*极"], ["×极"]], ["armor", 4141, ["死亡弹幕*灭"], ["×灭"]], ["armor", 1087, ["就令人胆寒"], ["就当人"]],
 		["armor", 242, ["被动 魔法满时魔攻 +6%"], ["+50"]], ["armor", 471, ["生命不低于 60% 时物抗、魔抗 +8%"], ["双抗 +50"]], ["armor", 4327, ["生命不高于 50% 时"], ["+1,000"]], ["weapon", 93, ["「野调终章」"], ["黑炎", "100% 概率"]],
+		["armor", 4098, ["光环 全队 全系伤害 +5%"], []], ["weapon", 1111, ["光环 全队 火焰、寒冰、大地、雷电、自然、奥术、神圣、黑暗、虚空、混沌、空间、水、风伤害 +5%"], []],
+		["armor", 1832, ["光环 全队 承伤 所有伤害 −3%，神圣伤害 +5%"], []], ["armor", 2675, ["光环 全队 承伤 所有伤害 −5%，黑暗伤害 +5%"], []],
+		["armor", 136, ["被动 持械 任意武器伤害 +8%，装备任意武器时武器基础属性 +6%"], []],
+		["armor", 341, ["被动 装备剑、太刀时武器基础属性 +5%"], ["+20"]], ["armor", 4371, ["装备剑、太刀时武器基础属性 +3%"], ["+40"]],
+		["weapon", 79, ["+10% 生命"], ["最大生命 240%"]], ["armor", 3552, ["+10% 魔法"], ["魔法值 120%"]],
+		["armor", 3663, ["+5% 「黑魔法:坍缩黑洞」「湮灭黑洞」伤害"], ["技能坍缩黑洞", "技能湮灭黑洞"]],
+		["armor", 3741, ["+12% 「黑魔法:坍缩黑洞」「湮灭黑洞」伤害"], ["技能坍缩黑洞", "技能湮灭黑洞"]],
+		["armor", 4140, ["+10% 持剑时伤害"], ["用剑时"]], ["armor", 2943, ["+10% 持暗器时伤害"], ["使用暗器时"]],
+		["armor", 2580, ["开场 自身「流光」"], ["开场身化流光"]], ["armor", 4108, ["开场 全队「神纹加持」\u300045 级、三阶技能 +20%，1 回合"], ["开始全友军"]],
+		["armor", 4541, ["你与我之始"], ["附加 与我之始"]], ["armor", 1907, ["免疫死亡，2 回合"], ["免疫死亡 1"]],
 	]:
 		var b := C.build(XGear.template(c[0], c[1]))
 		var all := "|".join(PackedStringArray(b.nums.map(func(r): return "%s %s" % [r.num, r.name]) + b.rows.map(func(r): return "%s %s" % [r.label, r.text]) + [b.desc])) + "|"
@@ -316,6 +326,26 @@ func _cache(s: XState) -> void:
 	_check("人升级后重算", str(sk._compare.lines) == str(XSkinEquipPage.change_lines(a, XEquipment.preview(a, page._slot, page._candidate())).lines))
 	page.queue_free()
 	await get_tree().process_frame
+	# P2-11：装备详情页槽位模式（t == null）下换装改变套装件数或环境变量变化时必须失效重排
+	var g1 := _item(s, "armor", 3746)
+	var g2 := _item(s, "armor", 3748)
+	var keep_eq := a.equips.duplicate()
+	var s_body := a.equip_slots().find(int(g1.etypeId))
+	var s_hand := a.equip_slots().find(int(g2.etypeId))
+	a.equips[s_body] = g1
+	a.equips[s_hand] = null
+	var gd := XSkinGearDetail.new()
+	add_child(gd)
+	gd.set_data(g1, a, null, false, g1)
+	var before_txt := str(gd._rows.map(func(r): return str(r.get("text", ""))))
+	a.equips[s_hand] = g2
+	gd.set_data(g1, a, null, false, g1)
+	var after_txt := str(gd._rows.map(func(r): return str(r.get("text", ""))))
+	_check("详情页槽位模式换装后套装件数重排", before_txt.contains("1/6") and after_txt.contains("2/6"), [before_txt, after_txt])
+	a.equips = keep_eq
+	gd.queue_free()
+	await get_tree().process_frame
+	_check("敌人种族含 11 机械与 12 外界", C.RACES.get(11, "") == "机械" and C.RACES.get(12, "") == "外界", C.RACES)
 
 
 const AFF := [["mmp", "normal"], ["mdf", "fine"], ["mhp", "perfect"], ["luk", "normal"], ["hrg", "fine"], ["reaction", "fine"], ["cri", "normal"]]

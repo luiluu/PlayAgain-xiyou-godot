@@ -19,5 +19,43 @@
  },
  "A:4582": {
   "前2回合受到的伤害 −20%": "卡上「前 2 回合受伤害 −20%」"
+ },
+ "A:7904": {
+  "伤害+33%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+33%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7905": {
+  "伤害+66%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+66%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7906": {
+  "伤害+99%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+99%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7908": {
+  "伤害+166%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+166%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7909": {
+  "伤害+333%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+333%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7910": {
+  "伤害+666%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+666%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7911": {
+  "伤害+999%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+999%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "W:2021": {
+  "伤害 +15%": "改写表 note_add 的 <passiveHarmRi: 15> 冒号后多了空格，实战 XActor._note_scans 读不到；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
+ },
+ "W:78": {
+  "暴击率/命中率+3000%": "启封 skill_rework.json 去掉了特性 22；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
+ },
+ "W:92": {
+  "再动+1": "特性 61 在启封九线停用且 skill_rework.json 已移除；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters",
+  "伤害+100%": "启封 skill_rework.json 去掉了 passiveHarmRi；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
  }
 }
