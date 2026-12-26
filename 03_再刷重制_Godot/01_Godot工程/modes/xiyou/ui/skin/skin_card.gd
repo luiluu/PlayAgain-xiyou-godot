@@ -79,6 +79,9 @@ var _sheet_state_hits: Array = []
 var _state_focus := -1
 ## 只借状态名的焦点和弹窗：自己不画牌面，可点的状态名由外面给（XSkinGearDetail）
 var tip_only := false
+## T959：嵌入外部滚动弹窗时，不画外框／阴影／印章，在独立裁剪层内按 scroll 像素滚动，弹窗本体仍挂在自身不被裁切
+var embed := false
+var _embed_body: Control
 var _open_state_id := 0
 var _open_state_data: Dictionary = {}
 var _open_state_anchor := Rect2()
@@ -94,7 +97,15 @@ var _open_state_frame := -1  # 弹窗是哪一帧打开的：触屏点一下同�
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	sel_scale = XSkinSelScale.attach(self)
-	resized.connect(queue_redraw)
+	resized.connect(_on_resized)
+
+
+func _on_resized() -> void:
+	if _embed_body != null:
+		_embed_body.position = Vector2.ZERO
+		_embed_body.size = size
+		_embed_body.queue_redraw()
+	queue_redraw()
 
 
 func _notification(what: int) -> void:
@@ -129,9 +140,78 @@ func setup(d: Dictionary) -> XSkinCard:
 			if expanded:
 				set_expanded(false)
 	queue_redraw()
+	if _embed_body != null:
+		_embed_body.queue_redraw()
 	if _sheet != null and _sheet.visible:
 		_sheet.queue_redraw()
 	return self
+
+
+## T959：嵌入滚动模式下的最大滚动距离与正文重绘
+func max_scroll() -> float:
+	return _max_scroll
+
+
+func refresh_embed() -> void:
+	if not embed:
+		return
+	_ensure_embed_body()
+	_embed_body.position = Vector2.ZERO
+	_embed_body.size = size
+	_embed_body.visible = true
+	var end := _body(_embed_body, 0.0, 0.0, size.x, INF, true)
+	_max_scroll = maxf(0.0, end - size.y)
+	scroll = clampf(scroll, 0.0, _max_scroll)
+	_embed_body.queue_redraw()
+
+
+func _ensure_embed_body() -> void:
+	if _embed_body == null:
+		_embed_body = Control.new()
+		_embed_body.name = "EmbedBody"
+		_embed_body.clip_contents = true
+		_embed_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_embed_body.draw.connect(_draw_embed)
+		add_child(_embed_body)
+		move_child(_embed_body, 0)
+
+
+func _draw_embed() -> void:
+	if not embed or _embed_body == null:
+		return
+	var lh_pad := 160.0
+	_top_cut = -lh_pad
+	_cut_y = size.y + lh_pad
+	_fade_y = INF
+	var end := _body(_embed_body, 0.0, -scroll, size.x, INF, false)
+	_top_cut = -INF
+	_cut_y = INF
+	_fade_y = INF
+	_max_scroll = maxf(0.0, end + scroll - size.y)
+	scroll = clampf(scroll, 0.0, _max_scroll)
+
+
+## T959：嵌入模式下处理一次非拖动点击（点技能类别标签或状态名弹窗）
+func try_tap_at(pt: Vector2) -> bool:
+	if not category_tag.is_empty() and _cat_tag_rect.has_point(pt):
+		close_state_popup()
+		toggle_category_tip()
+		XSound.system(0)
+		return true
+	var st_hit := _pick_state_hit(_state_hits, pt)
+	if not st_hit.is_empty():
+		open_state_popup(int(st_hit.state_id), st_hit.rect, false, str(st_hit.get("turns_override", "")))
+		XSound.system(0)
+		return true
+	if _open_state_id > 0:
+		close_state_popup()
+		XSound.system(0)
+		return true
+	return false
+
+
+func _is_main_canvas(t: Control) -> bool:
+	return t == self or (t != null and t == _embed_body)
 
 
 ## T893：点击类别合成标签，切换显示／收起一句短解释（从唯一数据源 XTianqiSkillCategory.tip 读）
@@ -140,6 +220,8 @@ func toggle_category_tip() -> void:
 		return
 	_cat_tip_open = not _cat_tip_open
 	queue_redraw()
+	if _embed_body != null and _embed_body.visible:
+		refresh_embed()
 	if _sheet != null and _sheet.visible:
 		_sheet.queue_redraw()
 
@@ -219,6 +301,8 @@ func scroll_by(dy: float) -> void:
 	scroll = clampf(scroll + dy, 0.0, _max_scroll)
 	if _sheet != null:
 		_sheet.queue_redraw()
+	if _embed_body != null and _embed_body.visible:
+		_embed_body.queue_redraw()
 
 
 static func _is_y(event: InputEvent) -> bool:
@@ -277,6 +361,8 @@ func focus_state(idx: int) -> void:
 	else:
 		_state_focus = posmod(idx, hits.size())
 	queue_redraw()
+	if _embed_body != null and _embed_body.visible:
+		_embed_body.queue_redraw()
 	if _sheet != null and _sheet.visible:
 		_sheet.queue_redraw()
 
@@ -288,6 +374,8 @@ func step_state_focus(dir: int) -> void:
 		return
 	_state_focus = 0 if _state_focus < 0 else posmod(_state_focus + dir, hits.size())
 	queue_redraw()
+	if _embed_body != null and _embed_body.visible:
+		_embed_body.queue_redraw()
 	if _sheet != null and _sheet.visible:
 		_sheet.queue_redraw()
 
@@ -327,6 +415,8 @@ func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false,
 	_state_popup.visible = true
 	_state_popup.queue_redraw()
 	queue_redraw()
+	if _embed_body != null and _embed_body.visible:
+		_embed_body.queue_redraw()
 	if _sheet != null and _sheet.visible:
 		_sheet.queue_redraw()
 	return true
@@ -343,6 +433,8 @@ func close_state_popup() -> void:
 	if _state_popup != null:
 		_state_popup.visible = false
 	queue_redraw()
+	if _embed_body != null and _embed_body.visible:
+		_embed_body.queue_redraw()
 	if _sheet != null and _sheet.visible:
 		_sheet.queue_redraw()
 
@@ -782,6 +874,15 @@ func _sheet_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if tip_only:
 		return
+	if embed:
+		_ensure_embed_body()
+		_embed_body.position = Vector2.ZERO
+		_embed_body.size = size
+		_embed_body.visible = true
+		_embed_body.queue_redraw()
+		return
+	if _embed_body != null:
+		_embed_body.visible = false
 	if expanded:
 		return   # 展开时由 _sheet 画整张
 	var ci := get_canvas_item()
@@ -939,6 +1040,7 @@ func _fa(c: Color, a: float) -> Color:
 ## 牌头＋各节，从 (x0, y) 往下排，宽 w；画在 t 上（dry：只量不画）。bottom 以下的不画（行、节放不下就停）；
 ## 展开滚动、渐隐时按 _vis 定每行画不画、多亮。返回排完的 y。
 func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) -> float:
+	var start_y := y
 	var body := XUiSkin.font("body")
 	var head := XUiSkin.font("title")
 	var num := XUiSkin.font("num")
@@ -961,7 +1063,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			XUiSkin.ds(t, head, Vector2(x, ty), fit[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fit[1], title_color)
 		y += maxf(48.0 if icon != null else 0.0, title_size * 1.25)
 	if not dry:
-		if t == self:
+		if _is_main_canvas(t):
 			_cat_tag_rect = Rect2()
 			_state_hits = []
 		else:
@@ -1014,11 +1116,16 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 		var big: bool = sec.has("size")
 		var fs := int(sec.get("size", XUiSkin.FS_AUX))
 		var lh := roundf(fs * 1.6) if big else -1.0
-		y += 6
+		var skip_top_div := embed and y <= start_y + 1.0
+		if not skip_top_div:
+			y += 6
+			var dva := _vis(y, SECTION_H if has_title else 12.0)
+			if not dry and dva > 0.0:
+				XUiSkin.draw_divider(t, x0, x0 + w, y, false, dva)
+			y += 6 if not has_title else 4
+		else:
+			y += 2
 		var va := _vis(y, SECTION_H if has_title else 12.0)
-		if not dry and va > 0.0:
-			XUiSkin.draw_divider(t, x0, x0 + w, y, false, va)
-		y += 6 if not has_title else 4
 		if has_title:
 			if not dry and va > 0.0:
 				var sx := x0
@@ -1165,9 +1272,9 @@ func _nums(t: Control, f: Font, sec: Dictionary, y: float, x0: float, w: float, 
 			for j in n:
 				seen = maxf(seen, _vis(y + j * lh, lh))
 			if seen > 0.0:
-				var bucket: Array = _state_hits if t == self else _sheet_state_hits
+				var bucket: Array = _state_hits if _is_main_canvas(t) else _sheet_state_hits
 				var id := tip_id(q.tip)
-				var foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == bucket.size()
+				var foc := ((_is_main_canvas(t) and not expanded) or (t == _sheet and expanded)) and _state_focus == bucket.size()
 				if foc or _open_state_id == id:
 					XSkinNumRows.draw_focus(t, Rect2(x0 - 4.0, y + 1.0, w + 8.0, lh * n - 2.0), seen)
 				bucket.append({"rect": Rect2(x0, y, w, lh * n), "hit_rect": Rect2(x0 - 4.0, y, w + 8.0, lh * n), "state_id": id, "name": str(q.tip.name), "turns_override": ""})
@@ -1257,7 +1364,7 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 	var eff_spans := spans
 	if eff_spans.is_empty() and not st_spans.is_empty():
 		eff_spans = _build_state_color_spans(text, col, st_spans)
-	var hit_bucket: Array = _state_hits if t == self else _sheet_state_hits
+	var hit_bucket: Array = _state_hits if _is_main_canvas(t) else _sheet_state_hits
 	for li in ranges.size():
 		if y + lh > bottom:
 			break
@@ -1318,7 +1425,7 @@ func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0
 		bucket.append({"rect": rect, "hit_rect": hit_rect, "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
 		var col: Color = sp.color
 		var is_open := _open_state_id == int(sp.state_id)
-		var is_foc := ((t == self and not expanded) or (t == _sheet and expanded)) and _state_focus == hit_idx
+		var is_foc := ((_is_main_canvas(t) and not expanded) or (t == _sheet and expanded)) and _state_focus == hit_idx
 		if is_open or is_foc:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = Color(col.r, col.g, col.b, (0.22 if is_open else 0.16) * alpha)
@@ -1376,7 +1483,7 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 	var pill_rect := Rect2(x0, y, pill_w, pill_h)
 	var hit_rect := Rect2(x0, y - 3.0, w, pill_h + 6.0)
 	if not dry:
-		if t == self:
+		if _is_main_canvas(t):
 			_cat_tag_rect = hit_rect
 		else:
 			_sheet_cat_tag_rect = hit_rect

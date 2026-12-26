@@ -37,6 +37,8 @@ static var DETAIL_LOCKS_DROPS := true
 ## 现在掉落页里再点一次选中的地图名、或点底部提示行＝按 F；点别的地图名回到列表并选中它；提示写「再点地图名传送」。
 ## 设 false 恢复原版（只有 F 键能传送）。
 static var TAP_TRANSFER := true
+## T959：启封掉落物详情改走 XSkinDropDetail（不透明实底＋复用背包卡片＋可滚动）；false 回退原 _paint_detail。西游档恒走旧窗。
+static var DETAIL_V2 := true
 const PARAM_NAMES := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
 var background: Texture2D
 var mode := "list"                   # list / drops / detail / confirm
@@ -59,6 +61,7 @@ var list_win: XMVWindow
 var list_pager: XListPager   # T050 翻页件（新界面关着时为 null）
 var info_win: XMVWindow
 var detail_win: XMVWindow
+var detail_panel: XSkinDropDetail
 var confirm_win: XMVWindow
 var _header: Control
 var _hints: XSkinKeyHints
@@ -139,6 +142,8 @@ func _relayout_skin() -> void:
 		_header.position = Vector2.ZERO
 		_header.size = Vector2(vs.x, top_y)
 		_header.queue_redraw()
+	if detail_panel != null:
+		detail_panel._relayout()
 	_sync_hints()
 	_layout_pages()
 	_refresh_list()
@@ -163,6 +168,10 @@ func _draw_header() -> void:
 func _sync_hints() -> void:
 	if _hints == null or not XUiSkin.on():
 		return
+	if _detail_v2_on() and mode == "detail":
+		_hints.visible = false
+		return
+	_hints.visible = true
 	var arr := []
 	match mode:
 		"list":
@@ -637,6 +646,19 @@ func _drop_move(dir: String) -> void:
 	_refresh_info()
 
 
+func _detail_v2_on() -> bool:
+	return DETAIL_V2 and XTianqi.active(XState.current)
+
+
+func _ensure_detail_panel() -> XSkinDropDetail:
+	if detail_panel == null:
+		detail_panel = XSkinDropDetail.new()
+		detail_panel.visible = false
+		detail_panel.closed.connect(close_detail)
+		add_child(detail_panel)
+	return detail_panel
+
+
 func open_detail() -> void:
 	var d := selected_drop()
 	if d.is_empty() or (d.item as Dictionary).is_empty():
@@ -644,6 +666,13 @@ func open_detail() -> void:
 		return
 	_detail = d
 	mode = "detail"
+	if _detail_v2_on():
+		detail_win.openness = 0
+		detail_win.visible = false
+		_ensure_detail_panel().open_for(d)
+		_sync_hints()
+		XSound.system(1)
+		return
 	detail_win.visible = true
 	detail_win.openness = 0
 	detail_win.open()
@@ -653,6 +682,8 @@ func open_detail() -> void:
 
 
 func close_detail() -> void:
+	if detail_panel != null and detail_panel.visible:
+		detail_panel.close()
 	detail_win.openness = 0
 	detail_win.visible = false
 	mode = "drops"
@@ -743,6 +774,10 @@ func ok() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode == "detail" and detail_panel != null and detail_panel.visible:
+		if detail_panel.handle_input(event):
+			XKeyMap.handled(self)
+		return
 	var key := event as InputEventKey
 	var pressed_key := key != null and key.pressed and not key.echo
 	var handled := true
@@ -839,6 +874,14 @@ func _gui_input(event: InputEvent) -> void:
 					_select(i)
 			elif TAP_TRANSFER and mode == "drops" and info_r.has_point(p) and p.y >= info_r.end.y - pad.y - LH:
 				_tap_transfer()
+			elif _detail_v2_on() and mode == "drops" and info_r.has_point(p):
+				var local_p := p - info_r.position - pad
+				for di in drop_rects.size():
+					if (drop_rects[di] as Rect2).has_point(local_p):
+						drop_index = di
+						_refresh_info()
+						open_detail()
+						break
 			elif mode == "confirm" and confirm_r.has_point(p):
 				var row := floori(((p - confirm_r.position - pad).y - LH - 12) / LH)
 				if row == confirm_index:
