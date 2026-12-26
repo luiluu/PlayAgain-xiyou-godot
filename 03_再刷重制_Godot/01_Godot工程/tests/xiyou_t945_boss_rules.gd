@@ -142,6 +142,8 @@ func _run() -> void:
 	_had()
 	_no_double()
 	_ai()
+	_main_pick()
+	_tusu()
 	_overload()
 	_scythe()
 	_after_win()
@@ -191,6 +193,7 @@ func _each_boss() -> void:
 		for k in on:
 			if on[k] != off[k]:
 				changed.append(k)
+		print("RULES legacy ", kind, " 名字或血条认得＝", XZhenqi.is_boss_enemy(t), " 血条表＝", XEnemy.boss_id(t.enemy_id))
 		print("RULES ", kind, " ", t.enemy_id, t.display_name(), " 变了：", changed)
 		for k in want:
 			if k == "reflect":
@@ -253,8 +256,12 @@ func _ai() -> void:
 	XTianqiCombat.BOSS_UNIFIED = false
 	_check("ai.danger_enemy_before", is_same(XTusu.danger_enemy(lg), add), null)
 	XTianqiCombat.BOSS_UNIFIED = true
-	# 屠苏挫势的 10% 击晕：首领不晕
+	# 屠苏挫势的 10% 击晕：首领不晕（先关掉「1 回合控制对首领无效」，只看这一条自己）
 	var stunned := {}
+	XTianqiSkills.BOSS_RULE = false
+	for tr in t.data().traits.duplicate():
+		if int(tr.code) == XBattler.TRAIT_STATE_RESIST and int(tr.dataId) == XTusu.STUN_STATE:
+			print("T945 目标本来就免疫击晕")
 	for wide in [true, false]:
 		XTianqiCombat.BOSS_UNIFIED = wide
 		stunned[wide] = 0
@@ -263,12 +270,98 @@ func _ai() -> void:
 			XTusu.apply_cuoshi(lg, t)
 			stunned[wide] += int(t.state_ids.has(XTusu.STUN_STATE))
 	XTianqiCombat.BOSS_UNIFIED = true
-	_check("tusu.no_stun_on_boss", stunned[true] == 0, stunned)
+	XTianqiSkills.BOSS_RULE = true
+	_check("tusu.no_stun_on_boss", stunned[true] == 0 and stunned[false] > 0, stunned)
 	# 璇的胜利星砂
 	var s := XState.current
 	var xuan := XActor.new()
 	xuan.actor_id = XTusuXuan.XUAN
 	_check("xuan.boss_sand", XXuanChart.credit_victory(s, [xuan], [t]) == XXuanChart.BOSS_SAND and XXuanChart.credit_victory(s, [xuan], [add]) == XXuanChart.SAND, null)
+	lg.end_battle(1)
+
+
+## 全体招的默认主目标、妖族猎物、道法破甲：小怪打得更疼也先挑首领；关掉开关，名字没有首领前缀的（替身求道者 886）就挑小怪
+func _main_pick() -> void:
+	var o := _open("standin")
+	var lg: XBattleLogic = o[0]
+	var q: XEnemy = o[1]
+	var add := XEnemy.new()
+	add.setup(2, 1)
+	add.add_param(2, 1.0e15)
+	lg.enemies.assign([add, q])
+	var by_foe := XDB.rec("Skills", 1).duplicate(true)  # 伤害只看目标物攻：小怪的物攻上面加得极高
+	by_foe.id = 98945
+	by_foe.damage.formula = "b.atk"
+	var picks := []
+	for wide in [true, false]:
+		XTianqiCombat.BOSS_UNIFIED = wide
+		for fn in [func(l): return XTianqiSkills.main_default(lg, lg.actors[0], by_foe, l), func(l): return XRaceBattle.prey(lg, lg.actors[0], by_foe, l)]:
+			picks.append(is_same(fn.call([add, q]), q))
+	_check("ai.boss_over_damage", picks == [true, true, false, false], picks)
+	# 道法破甲对首领减半，也是漏这一类
+	var man: XActor = lg.actors[0]
+	man.zhenqi["daofa"] = {"pojia": 1}
+	var rate := {}
+	for wide in [true, false]:
+		XTianqiCombat.BOSS_UNIFIED = wide
+		rate[wide] = XTianqiBrandRealm.daofa_pojia_rate(man, q)
+	XTianqiCombat.BOSS_UNIFIED = true
+	var mob_rate := XTianqiBrandRealm.daofa_pojia_rate(man, add)
+	_check("daofa.pojia_half", mob_rate < 1.0 and is_equal_approx(rate[false], mob_rate) and rate[true] > mob_rate and rate[true] < 1.0, [rate, mob_rate])
+	XTianqiCombat.BOSS_UNIFIED = true
+	lg.end_battle(1)
+
+
+## 屠苏：只剩一只首领且持剑就换锤；持武者选招预演时先看首领
+func _tusu() -> void:
+	var s := _state()
+	s.flags.tianqi["difficulty"] = "lianyu"  # 艰险不让上超强者
+	XTianqi._joining = true
+	s.add_actor(XTusu.ACTOR)
+	XTianqi._joining = false
+	s.party.assign([1, XTusu.ACTOR])
+	s.battle_slots = [1, XTusu.ACTOR, 0, 0, 0]
+	var lg := XBattleLogic.new()
+	lg.setup(720, s, XBattleRandom.create("t945tusu"))
+	var tu: XActor = s.actor(XTusu.ACTOR)
+	var host: XActor = s.actor(1)
+	tu.change_level(99)
+	tu.refresh_passive()
+	tu.mp = tu.mmp
+	lg.act(tu, XDB.rec("Skills", XTusu.skill_id("huawu.sword")), host)
+	var t: XEnemy = null
+	for e in lg.enemies:
+		if e.enemy_id == 840:
+			t = e
+	_check("tusu.fixture", XBinding.is_bound(tu) and XTusu.data(tu) != null and t != null, [XBinding.is_bound(tu), lg.actors.map(func(a): return a.actor_id)])
+	if not XBinding.is_bound(tu) or t == null:
+		return
+	lg.enemies.assign([t])
+	for a in lg.actors:
+		a.hp = a.mhp
+	var act := {}
+	for wide in [true, false]:
+		XTianqiCombat.BOSS_UNIFIED = wide
+		var r := XTusu.auto_action(lg, tu)
+		act[wide] = int(r[0].id) if not r.is_empty() and r[0] is Dictionary else 0
+	_check("tusu.lone_boss_hammer", act[true] == XTusu.skill_id("yiwu.hammer") and act[false] != act[true], act)
+	# 持武者的武装技能打谁：首领血少也先打它
+	var add := XEnemy.new()
+	add.setup(2, 1)
+	add.add_param(0, 1.0e15)
+	add.param_refresh()
+	add.hp = add.mhp
+	lg.enemies.assign([add, t])
+	var weak := XDB.rec("Skills", 1).duplicate(true)
+	weak.damage = weak.damage.duplicate()
+	weak.damage.formula = "1"
+	var hit := {}
+	for wide in [true, false]:
+		XTianqiCombat.BOSS_UNIFIED = wide
+		var r := XTusu.host_auto(lg, host, [weak, add])
+		hit[wide] = [XTusu.key_of(r[0]), r[1] == t]
+	XTianqiCombat.BOSS_UNIFIED = true
+	_check("tusu.host_focus_boss", str(hit[true][0]).begins_with("arm.") and hit[true][1] and str(hit[false][0]).begins_with("arm.") and not hit[false][1], hit)
 	lg.end_battle(1)
 
 
@@ -399,6 +492,8 @@ func _line_tier() -> void:
 			tiers.append([rep.get("skipped", ""), rep.get("enemies", []).map(func(r): return r.tier), roundi(lg.enemies[0].mhp), roundi(lg.enemies[0].atk)])
 			lg.end_battle(1)
 		XTianqiCombat.BOSS_UNIFIED = true
+		if troop == 2029:
+			_check("line.shana_tier", tiers[0][1] == ["boss"] and tiers[1][1] == ["minion"] and tiers[0][2] == tiers[1][2] and tiers[0][3] == tiers[1][3], tiers)
 		print("T945 LINE ", troop, " 改后 ", tiers[0], " 改前 ", tiers[1])
 	_state()
 	for id in [2026, 2027]:
