@@ -713,6 +713,23 @@ def gear_rules(table: dict) -> list:
     return bad
 
 
+def check_note_tags(_args) -> bool:
+    """T941：启封装备、状态、技能的生效备注里，解析器没认的标签（位置不对、多空格少空格、重名、漏套装登记）。已知的登记在 备注标签检查_已知.json。"""
+    if not (PROJECT / 'modes/xiyou/generated/db/Armors.json').exists():
+        print('备注标签：没有转换产物，跳过')
+        return True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import 备注标签检查 as tags
+    rows, stale = tags.run()
+    for r in rows:
+        print('备注标签没人读：%s %s %s %s' % r[:4])
+    for k in stale:
+        print('备注标签已知单可以删：' + k)
+    if not rows:
+        print('备注标签全库检查：通过')
+    return not rows
+
+
 def check_gear_table(_args) -> bool:
     path = DATA_DIR / 'gear_table.json'
     if not path.is_file():
@@ -8455,6 +8472,7 @@ CHECKS = [
     ('summit', check_summit),
     ('seg_alien', check_seg_alien),
     ('gear_table', check_gear_table),
+    ('note_tags', check_note_tags),
     ('affix_text', lambda args: check_affix_text(args.affix_text)),
     ('rewards', check_rewards),
     ('affix_slots', check_affix_slots),

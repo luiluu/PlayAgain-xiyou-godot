@@ -465,7 +465,8 @@ def report(d, out=None):
         out.mkdir(parents=True, exist_ok=True)
         for k, f in (("on", "反查1_卡上有.tsv"), ("none", "反查2_代码里没有.tsv"), ("miss", "反查3_漏写.tsv"), ("open", "反查_待查实.tsv")):
             (out / f).write_text("\n".join(["装备\t名字\t内容\t依据"] + ["\t".join(x.replace("\t", " ") for x in r) for r in res[k]]) + "\n", encoding="utf8")
-    return ["%s %s：%s（%s）" % r for r in res["miss"]]
+    import 备注标签检查 as tags  # T941：标签写在引擎不读的地方、写法不认、重名、漏套装登记
+    return ["%s %s：%s（%s）" % r for r in res["miss"]] + ["%s %s：标签没人读（%s）%s" % r[:4] for r in tags.run()[0]]
 
 
 if __name__ == "__main__":
