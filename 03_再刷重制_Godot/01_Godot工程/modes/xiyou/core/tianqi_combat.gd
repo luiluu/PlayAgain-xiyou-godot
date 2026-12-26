@@ -267,15 +267,6 @@ static func boss_neg_hrg_cap(e) -> float:
 	return -float(pct) / 100.0 if pct > 0 else 0.0
 
 
-## T453（D273，Kyo 11-24 事项 45）＋T456：守层者／首领身上的 XExtDot 持续伤害也算进同一个每回合封顶预算。
-## 只认 balance_table.combat_rules.boss_neg_hrg_cap_extdot_states 列的状态（243 火海＝传承 2617 火海披风开战挂，261 怨毒＝法术反射回首领同为 100% 血）；
-## 其余 XExtDot 状态（守层者自带的 T402 毒／出血等）不动。开关就是 BOSS_NEG_HRG_CAP（不依赖 T332 的 DOT_NO_WAREHOUSE）。
-static func extdot_capped_states() -> Array:
-	var cr = XTianqiBalance.data().get("combat_rules", {})
-	var a = cr.get("boss_neg_hrg_cap_extdot_states", []) if cr is Dictionary else []
-	return a if a is Array else []
-
-
 ## 这只敌人本回合持续伤害预算（正整数，⌊最大生命×cap%⌋）；不封顶（西游档、开关关、小怪）返回 -1。
 static func boss_dot_budget(e) -> float:
 	var cap := boss_neg_hrg_cap(e)
@@ -294,18 +285,22 @@ static func dot_budget_used(e) -> float:
 	return float(e.get_meta(META_DOT_USED, 0.0))
 
 
-## XExtDot 一条状态的负值（扣血为负）过预算：返回夹后的值（≤0）并记账；不在列表、不是封顶对象原样返回。
-static func cap_extdot(e, state_id: int, value: float) -> float:
-	if value >= 0.0 or not (e is XEnemy) or not extdot_capped_states().any(func(x): return int(x) == state_id):
+## T453（D273，Kyo 11-24 事项 45）＋T456＋T944：守层者／首领身上的 XExtDot 持续伤害，按持有者生命算的那一份也算进同一个每回合封顶预算。
+## 不靠点名：life（0～1）由 XExtDot.life_share 从换算表和公式认出来，只夹 |value|×life 这一份并记账，其余（按施加者面板算的）照常。
+## 分配顺序：同一回合先按 states() 顺序逐条花 XExtDot（谁先跳谁先花，花完为止，后面的这一份扣 0），剩下的才给负再生（XEnemy.cap_neg_hrg）。
+## 元素灼烧、寄生、燃霜、灼瞳、裂伤、疫、层数持续伤害（kind＝tianqi）不走这里，不花预算。开关就是 BOSS_NEG_HRG_CAP（不依赖 T332 的 DOT_NO_WAREHOUSE）。
+## value：扣血为负；返回夹后的值（≤0）。life 为 0、不是封顶对象原样返回。
+static func cap_extdot(e, value: float, life: float) -> float:
+	if value >= 0.0 or life <= 0.0 or not (e is XEnemy):
 		return value
 	var budget := boss_dot_budget(e)
 	if budget < 0.0:
 		return value
 	var used := float(e.get_meta(META_DOT_USED, 0.0))
-	var left := maxf(0.0, budget - used)
-	var take := minf(-value, left)
+	var part := minf(-value, ceilf(-value * life - 1e-6))  # 按生命算的那一份（取整数，零头算进来）
+	var take := minf(part, maxf(0.0, budget - used))
 	e.set_meta(META_DOT_USED, used + take)
-	return -take
+	return value + part - take
 
 
 ## 回合末 HP 再生算出 dh 后调：清掉本回合 XExtDot 已用预算账（每回合只用一次）。
