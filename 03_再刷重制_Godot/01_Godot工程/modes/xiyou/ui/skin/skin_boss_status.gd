@@ -53,14 +53,16 @@ func capsules() -> Array:
 		var nm := XBossStatus.clean(battler.display_name())
 		var tf := XUiSkin.font("title")
 		out.append({"kind": "name", "text": nm, "icon": 0, "w": tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28.0})
-	for er in _tq_enrage():
+	var enrage_list := _tq_enrage()
+	for er in enrage_list:
 		var et := str(er.get("badge", ""))
 		et = XSkinOTBBar.fit(f, et, 220.0, CAP_FS)
 		var e_icon := int(er.get("icon", 0))
 		out.append({"kind": "enrage", "text": et, "icon": e_icon,
 			"w": f.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + (44.0 if e_icon > 0 else 40.0)})
 	var all := XBossStatus.entries(battler)
-	for i in range(mini(all.size(), 2)):
+	var max_states := 1 if (not enrage_list.is_empty() and not arc_shows_boss()) else 2
+	for i in range(mini(all.size(), max_states)):
 		var row: Dictionary = all[i]
 		var t := str(row.name)
 		var tt := turns_text(row)
@@ -70,8 +72,8 @@ func capsules() -> Array:
 		var has_icon := int(row.icon) > 0
 		out.append({"kind": "state", "bad": row.kind == "Debuff", "text": t, "icon": int(row.icon),
 			"w": f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + (40.0 if has_icon else 28.0)})
-	if all.size() > 2:
-		var more := "+%d" % (all.size() - 2)
+	if all.size() > max_states:
+		var more := "+%d" % (all.size() - max_states)
 		out.append({"kind": "more", "text": more, "icon": 0, "w": f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + 24.0})
 	var d := "收起 ▴" if open else "详情 ▾"
 	out.append({"kind": "detail", "text": d, "icon": 0, "w": f.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + 28.0})

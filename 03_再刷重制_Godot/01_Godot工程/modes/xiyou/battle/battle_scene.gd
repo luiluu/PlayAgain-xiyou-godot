@@ -3204,7 +3204,7 @@ func _show_enrage_warning(l: Dictionary) -> void:
 	if XSkinNoticeLane.on():
 		XSkinNoticeLane.push({
 			"kind": "enrage_warning",
-			"key": "enrage|%d|%d" % [int(l.get("skill_id", 0)), int(l.get("trigger_turn", 0))],
+			"key": "enrage|%s|%d" % [str(l.get("enrage_key", l.get("skill_id", 0))), int(l.get("trigger_turn", 0))],
 			"title": text,
 			"icon": int(l.get("icon", 0)),
 			"color": XUiSkin.TEXT_HI,
@@ -3214,6 +3214,8 @@ func _show_enrage_warning(l: Dictionary) -> void:
 	else:
 		XToast.show_text(text, true)
 	if boss_panel != null and is_instance_valid(boss_panel):
+		boss_panel.battler = boss_panel.locate() if XBossStatusPanel.panel_enabled() else null
+		boss_panel.visible = boss_panel.battler != null
 		boss_panel.refresh(true)
 		boss_panel._layout()
 

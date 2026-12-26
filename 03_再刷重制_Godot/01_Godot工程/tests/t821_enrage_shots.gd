@@ -10,14 +10,18 @@ const SIZES := [
 const BOSSES := [
 	{"tag": "boss218", "troop": 203, "warn_turn": 9},
 	{"tag": "boss960", "troop": 830, "warn_turn": 19},
+	{"tag": "boss935", "troop": 825, "warn_turn": 29},
 ]
 var out_dir := ""
+var only_tag := ""
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg.begins_with("--only="):
+			only_tag = arg.substr(7)
 	_run.call_deferred()
 
 
@@ -59,11 +63,18 @@ func _make_tianqi_battle(troop_id: int) -> XBattleScene:
 	for e in sc.logic.enemies if sc.logic != null else []:
 		e.add_param(2, 1.0 - float(e.param(2)))
 		e.add_param(4, 1.0 - float(e.param(4)))
+	var was_spd := XConfig.battle_speed()
+	if troop_id == 825:
+		XConfig.set_battle_speed(4)
 	add_child(sc)
-	for _i in 600:
+	for _i in 1800:
 		if sc.inputting or sc.logic.is_over():
 			break
 		await get_tree().physics_frame
+	if troop_id == 825:
+		XConfig.set_battle_speed(was_spd)
+		sc.speed_btn.text = "变速 " + XConfig.battle_speed_text()
+		XSkinBattle.style_toggles(sc.speed_btn.get_parent() as Control, [sc.auto_btn, sc.speed_btn], sc._origin)
 	return sc
 
 
@@ -90,6 +101,8 @@ func _run() -> void:
 		await _setup_window(int(cfg.w), int(cfg.h), bool(cfg.mobile))
 		var stag := str(cfg.tag)
 		for b in BOSSES:
+			if only_tag != "" and str(b.tag) != only_tag:
+				continue
 			XSkinNoticeLane.reset()
 			var sc := await _make_tianqi_battle(int(b.troop))
 			# 等首领血弧淡入完成且指令环就绪
@@ -104,6 +117,8 @@ func _run() -> void:
 			if lane != null:
 				lane.step(0.35)  # 淡入完成、满不透明度定格
 			if sc.boss_panel != null and is_instance_valid(sc.boss_panel):
+				sc.boss_panel.battler = sc.boss_panel.locate() if XBossStatusPanel.panel_enabled() else null
+				sc.boss_panel.visible = sc.boss_panel.battler != null
 				sc.boss_panel.refresh(true)
 				sc.boss_panel._layout()
 			if lane != null:

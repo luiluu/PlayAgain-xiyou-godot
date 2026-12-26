@@ -85,7 +85,10 @@ func _canvas(s: Vector2, painter: Callable, input: Callable) -> XMVCanvas:
 
 
 func bosses() -> Array:
-	return enemies_source.call().filter(XBossStatus.is_panel_boss) if enemies_source.is_valid() else []
+	if not enemies_source.is_valid():
+		return []
+	var lg = logic_source.call() if logic_source.is_valid() else null
+	return enemies_source.call().filter(func(e): return XBossStatus.is_panel_boss(e) or (e is XEnemy and not e.hidden and not e.is_dead() and not XTianqiBossEnrage.status_for(lg, e).is_empty()))
 
 
 ## locateBoss

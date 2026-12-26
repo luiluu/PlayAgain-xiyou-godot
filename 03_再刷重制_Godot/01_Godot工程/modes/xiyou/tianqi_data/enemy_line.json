@@ -470,6 +470,36 @@
         "ref": "D436",
         "mode": "original_opening_hint",
         "note": "照原版保留开场 troop P2 三段削蓝提示，不改原机制"
+      },
+      "troop_825": {
+        "enemy_ids": [
+          935
+        ],
+        "troop_ids": [
+          825
+        ],
+        "trigger_kind": "troop_wipe",
+        "name": "灭世雷劫",
+        "trigger_turn": 30,
+        "warn_turn": 29,
+        "lead_turns": 1,
+        "once_per_battle": true,
+        "ref": "D436",
+        "mode": "live_warning",
+        "warning_text": "圣劫使引动圣雷蓄至极境，下回合将降下「灭世雷劫」！",
+        "ui_status": "已接战前一回合醒目警告与首领状态栏倒计时（T821）"
+      },
+      "troop_2014": {
+        "enemy_ids": [
+          2014
+        ],
+        "troop_ids": [
+          2014
+        ],
+        "name": "朽木白哉初战",
+        "ref": "D436",
+        "mode": "story_defeat_excluded",
+        "note": "Map043 剧情必败战（可败，第 10 回合 P5 全队挂死亡推进死神觉醒剧情），不加秒杀警告"
       }
     },
     "dr_states": {

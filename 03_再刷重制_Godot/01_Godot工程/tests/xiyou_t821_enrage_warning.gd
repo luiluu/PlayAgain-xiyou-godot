@@ -67,10 +67,11 @@ func _advance_to(lg: XBattleLogic, target_turn: int) -> Array:
 # ---------------- 1. 配置读取与不写死回合 ----------------
 func _test_config_driven() -> void:
 	var cfg := XTianqiBossEnrage.config()
-	_check("cfg.has_983_and_8203_not_8208", cfg.has(983) and cfg.has(8203) and not cfg.has(8208), cfg.keys())
+	_check("cfg.has_983_8203_825_not_8208_2014", cfg.has("983") and cfg.has("8203") and cfg.has("troop_825") and not cfg.has("8208") and not cfg.has("troop_2014"), cfg.keys())
 	_check("cfg.once_no_repeat",
-		bool(cfg[983].get("once_per_battle", false)) and not cfg[983].has("repeat_every")
-		and bool(cfg[8203].get("once_per_battle", false)) and not cfg[8203].has("repeat_every"), cfg)
+		bool(cfg["983"].get("once_per_battle", false)) and not cfg["983"].has("repeat_every")
+		and bool(cfg["8203"].get("once_per_battle", false)) and not cfg["8203"].has("repeat_every")
+		and bool(cfg["troop_825"].get("once_per_battle", false)) and not cfg["troop_825"].has("repeat_every"), cfg)
 	# 动态改配置回合：证明完全从配置读，不写死 9/10
 	var s := _make_state(true)
 	XTianqiBossEnrage.CONFIG_OVERRIDE = {
@@ -156,18 +157,38 @@ func _test_main_bosses() -> void:
 	_check("boss960.turn20_this_turn_then_clear", w20.is_empty() and st20_before.size() == 1 and str(st20_before[0].badge) == "神·金之陨 · 本回合" and st20_after.is_empty(), [w20, st20_before, st20_after])
 	_check("boss960.once_no_turn39_refire", late2 == 0, late2)
 
-	# 秃头男（303/T270）＆ 怨之脑（961/T831）：均不弹此警告
-	var lg_bald := _make_logic(_make_state(true), 270)
-	var bald_w := 0
-	for _i in range(20):
-		lg_bald.start_turn()
-		bald_w += _enrage_logs(lg_bald.take_turn_start_logs()).size()
-	var lg_eye := _make_logic(_make_state(true), 831)
-	var eye_w := 0
-	for _i in range(20):
-		lg_eye.start_turn()
-		eye_w += _enrage_logs(lg_eye.take_turn_start_logs()).size()
-	_check("excluded.bald_and_eye_silent", bald_w == 0 and eye_w == 0, [bald_w, eye_w])
+	# 圣劫使（935/T825，事件页 P3 第 30 回合全队死亡＋结束）：1~28 不弹；第 29 弹；第 30「本回合」；P3 放完即撤；绝不再弹
+	var s3 := _make_state(true)
+	var lg3 := _make_logic(s3, 825)
+	var boss3: XEnemy = lg3.enemies[0]
+	var early3 := 0
+	for _i in range(28):
+		lg3.start_turn()
+		early3 += _enrage_logs(lg3.take_turn_start_logs()).size()
+	var st28 := XTianqiBossEnrage.status_for(lg3, boss3)
+	lg3.start_turn()  # turn 29
+	var w29 := _enrage_logs(lg3.take_turn_start_logs())
+	var st29 := XTianqiBossEnrage.status_for(lg3, boss3)
+	lg3.start_turn()  # turn 30
+	var w30 := _enrage_logs(lg3.take_turn_start_logs())
+	var st30_before := XTianqiBossEnrage.status_for(lg3, boss3)
+	lg3.run_events()  # 执行 T825 P3（span=0 落旗）
+	var st30_after := XTianqiBossEnrage.status_for(lg3, boss3)
+	_check("boss935.early_quiet", early3 == 0 and st28.is_empty(), [early3, st28])
+	_check("boss935.turn29_warn_and_badge", w29.size() == 1 and str(w29[0].enrage_key) == "troop_825" and int(w29[0].trigger_turn) == 30 and int(w29[0].warn_turn) == 29 and str(w29[0].text).find("灭世雷劫") >= 0 and st29.size() == 1 and str(st29[0].badge) == "灭世雷劫 · 下回合", [w29, st29])
+	_check("boss935.turn30_this_turn_then_clear", w30.is_empty() and st30_before.size() == 1 and str(st30_before[0].badge) == "灭世雷劫 · 本回合" and st30_after.is_empty(), [w30, st30_before, st30_after])
+
+	# 雷劫使（933/T823，15 回合自灭）＆ 神劫使（934/T824，30 回合自灭）＆ 朽木白哉初战（2014/T2014，剧情必败）＆ 秃头男（303/T270）＆ 怨之脑（961/T831）：均绝不误报
+	var non_enrage_w := {}
+	for pair in [[823, 20], [824, 32], [2014, 15], [270, 20], [831, 20]]:
+		var lg_x := _make_logic(_make_state(true), int(pair[0]))
+		var cnt := 0
+		for _i in range(int(pair[1])):
+			lg_x.start_turn()
+			cnt += _enrage_logs(lg_x.take_turn_start_logs()).size()
+		non_enrage_w[int(pair[0])] = cnt
+	_check("excluded.survive_story_bald_eye_silent",
+		non_enrage_w[823] == 0 and non_enrage_w[824] == 0 and non_enrage_w[2014] == 0 and non_enrage_w[270] == 0 and non_enrage_w[831] == 0, non_enrage_w)
 
 
 # ---------------- 3. 边界：首领已死、秒杀推迟／取消、读档重进、多首领同场 ----------------
@@ -355,11 +376,11 @@ func _test_ui_scene() -> void:
 
 # ---------------- 5. 西游档零差异 ＆ 回退开关关闭零变化 ----------------
 func _test_xiyou_and_switch() -> void:
-	for tid in [203, 830]:
+	for tid in [203, 830, 825]:
 		var xs := _make_state(false)
 		var lg_on := _make_logic(xs, tid)
 		var w_on := 0
-		for _i in range(20):
+		for _i in range(30):
 			lg_on.start_turn()
 			w_on += _enrage_logs(lg_on.take_turn_start_logs()).size()
 		var st_on := XTianqiBossEnrage.status_for(lg_on, lg_on.enemies[0])

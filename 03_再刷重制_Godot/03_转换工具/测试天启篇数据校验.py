@@ -2918,6 +2918,15 @@ class BossMechanicsT610Tests(unittest.TestCase):
             self.assertIs(ew_ov.get('once_per_battle'), True)
             self.assertNotIn('repeat_every', ew_ov)
         self.assertEqual(self.el['mechanics']['enrage_warnings']['8208']['mode'], 'original_opening_hint')
+        ew_825 = self.el['mechanics']['enrage_warnings']['troop_825']
+        self.assertEqual(ew_825['mode'], 'live_warning')
+        self.assertEqual(ew_825['trigger_kind'], 'troop_wipe')
+        self.assertEqual((ew_825['trigger_turn'], ew_825['warn_turn']), (30, 29))
+        self.assertIs(ew_825.get('once_per_battle'), True)
+        self.assertNotIn('repeat_every', ew_825)
+        ew_2014 = self.el['mechanics']['enrage_warnings']['troop_2014']
+        self.assertEqual(ew_2014['mode'], 'story_defeat_excluded')
+        self.assertTrue(ew_2014.get('note'))
         for sid in ('983', '1692', '8203', '8208'):
             self.assertEqual(self.ovr['default'][sid]['kind'], 'keep')
             self.assertEqual(self.ovr['default'][sid]['decision_ref'], 'D436')
@@ -2973,6 +2982,18 @@ class BossMechanicsT610Tests(unittest.TestCase):
             t1d['mechanics']['enrage_warnings']['983']['trigger_turn'] = 11
             t1d['mechanics']['enrage_warnings']['983']['warn_turn'] = 10
             self.assertTrue(any('enrage_warnings.983.troop_sync' in x for x in chk.enemy_line_rules(t1d)))
+            t1e = copy.deepcopy(self.el)
+            t1e['mechanics']['enrage_warnings']['troop_825']['trigger_turn'] = 29
+            t1e['mechanics']['enrage_warnings']['troop_825']['warn_turn'] = 28
+            self.assertTrue(any('enrage_warnings.troop_825.troop_sync' in x for x in chk.enemy_line_rules(t1e)))
+            # 雷劫使（T823）是敌人自灭（撑过回合即胜），若误配成 troop_wipe 必须拦
+            t1f = copy.deepcopy(self.el)
+            t1f['mechanics']['enrage_warnings']['troop_823'] = {
+                'enemy_ids': [933], 'troop_ids': [823], 'trigger_kind': 'troop_wipe', 'name': '雷劫',
+                'trigger_turn': 15, 'warn_turn': 14, 'lead_turns': 1, 'once_per_battle': True,
+                'mode': 'live_warning', 'warning_text': '测试误配', 'ui_status': '测试',
+            }
+            self.assertTrue(any('enrage_warnings.troop_823.troop_sync' in x for x in chk.enemy_line_rules(t1f)))
 
         t2 = copy.deepcopy(self.el)
         t2['mechanics']['growth_skills']['6104']['heal_pct'] = 150

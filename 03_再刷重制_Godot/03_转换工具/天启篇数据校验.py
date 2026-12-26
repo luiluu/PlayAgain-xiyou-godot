@@ -8456,14 +8456,27 @@ def enemy_line_rules(table: dict) -> list:
             except Exception:
                 troops_db = None
         for sid, ew in mech['enrage_warnings'].items():
-            if str(sid).startswith('_'):
+            ks = str(sid)
+            if ks.startswith('_'):
                 continue
-            loc = 'mechanics.enrage_warnings.' + str(sid)
+            loc = 'mechanics.enrage_warnings.' + ks
+            is_skill_key = re.fullmatch(r'[1-9][0-9]*', ks) is not None
+            is_troop_key = re.fullmatch(r'troop_[1-9][0-9]*', ks) is not None
             ew_mode = ew.get('mode') if isinstance(ew, dict) else None
-            ok_ew = re.fullmatch(r'[1-9][0-9]*', str(sid)) is not None and isinstance(ew, dict) and ew_mode in ('live_warning', 'original_opening_hint')
+            ok_ew = (is_skill_key or is_troop_key) and isinstance(ew, dict) and ew_mode in ('live_warning', 'original_opening_hint', 'story_defeat_excluded')
+            if ok_ew and ew_mode == 'story_defeat_excluded':
+                eids = ew.get('enemy_ids')
+                tids = ew.get('troop_ids')
+                ok_ew = (isinstance(eids, list) and len(eids) >= 1 and all(_el_pos(x) for x in eids)
+                         and isinstance(tids, list) and len(tids) >= 1 and all(_el_pos(x) for x in tids)
+                         and isinstance(ew.get('note'), str) and bool(ew['note'].strip()))
             if ok_ew and ew_mode == 'live_warning':
                 eids = ew.get('enemy_ids')
+                tkind = ew.get('trigger_kind', 'force_skill')
+                tids = ew.get('troop_ids')
                 ok_ew = (isinstance(eids, list) and len(eids) >= 1 and all(_el_pos(x) for x in eids)
+                         and tkind in ('force_skill', 'troop_wipe')
+                         and ((tkind == 'force_skill' and is_skill_key) or (tkind == 'troop_wipe' and is_troop_key and isinstance(tids, list) and len(tids) >= 1 and all(_el_pos(x) for x in tids)))
                          and _el_pos(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
                          and _el_pos(ew.get('warn_turn'))
                          and _el_pos(ew.get('lead_turns')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
@@ -8473,11 +8486,14 @@ def enemy_line_rules(table: dict) -> list:
                          and 'ui_todo' not in ew)
                 if ok_ew and isinstance(troops_db, list):
                     # T821：跨表核 Troops.json，配置 trigger_turn 须等于对应敌群页首次触发回合且 span==0（一场一次）
-                    sid_int = int(sid)
                     eid_set = {int(x) for x in eids}
+                    tid_set = {int(x) for x in tids} if isinstance(tids, list) else None
                     matched_pages = []
                     for tr in troops_db:
                         if not isinstance(tr, dict):
+                            continue
+                        tr_id = int(tr.get('id', 0))
+                        if tid_set is not None and tr_id not in tid_set:
                             continue
                         members = tr.get('members') or []
                         m_eids = [int(m.get('enemyId', 0)) for m in members if isinstance(m, dict)]
@@ -8489,24 +8505,33 @@ def enemy_line_rules(table: dict) -> list:
                             cond = pg.get('conditions') or {}
                             if not cond.get('turnValid'):
                                 continue
-                            has_force = False
-                            for cmd in pg.get('list') or []:
-                                if isinstance(cmd, dict) and cmd.get('code') == 339:
+                            hit_page = False
+                            if tkind == 'force_skill':
+                                sid_int = int(ks)
+                                for cmd in pg.get('list') or []:
+                                    if isinstance(cmd, dict) and cmd.get('code') == 339:
+                                        p = cmd.get('parameters') or []
+                                        if len(p) >= 3 and int(p[0]) == 0 and int(p[2]) == sid_int:
+                                            idx = int(p[1])
+                                            if idx < 0 or (idx < len(m_eids) and m_eids[idx] in eid_set):
+                                                hit_page = True
+                                                break
+                            else:
+                                # troop_wipe：只认全队挂死亡（code 313 [0,0,0,1]）或直接结束（code 353），绝不把敌人自灭（code 333）误算成秒杀我方
+                                for cmd in pg.get('list') or []:
+                                    if not isinstance(cmd, dict):
+                                        continue
+                                    code = cmd.get('code')
                                     p = cmd.get('parameters') or []
-                                    if len(p) >= 3 and int(p[0]) == 0 and int(p[2]) == sid_int:
-                                        idx = int(p[1])
-                                        if idx < 0 or (idx < len(m_eids) and m_eids[idx] in eid_set):
-                                            has_force = True
-                                            break
-                            if not has_force:
+                                    if code == 353 or (code == 313 and len(p) >= 4 and int(p[0]) == 0 and int(p[1]) == 0 and int(p[2]) == 0 and int(p[3]) == 1):
+                                        hit_page = True
+                                        break
+                            if not hit_page:
                                 continue
                             ta = int(cond.get('turnA', 0))
                             tb = int(cond.get('turnB', 0))
-                            if tb == 0:
-                                first_t = ta
-                            else:
-                                first_t = ta if ta >= 1 else tb
-                            matched_pages.append((int(tr.get('id', 0)), int(pg.get('span', 0)), first_t))
+                            first_t = ta if tb == 0 else (ta if ta >= 1 else tb)
+                            matched_pages.append((tr_id, int(pg.get('span', 0)), first_t))
                     ok_troop = (len(matched_pages) >= 1
                                 and all(sp == 0 and ft == ew['trigger_turn'] for _, sp, ft in matched_pages))
                     check(loc + '.troop_sync', ok_troop,
