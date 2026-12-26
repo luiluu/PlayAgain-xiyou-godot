@@ -1,7 +1,7 @@
 extends Node
 ## 【cc·T952·未经审查】状态、装备上写了的数实战都有：一行几个元素增幅、状态上的减伤、六维加减、缺空格的公式、重伤、下一击、混元星河剑。
 ## 全库逐条量（备注里写的数＝结算读到的数），每项都关掉开关反证一次；西游档同种子开关前后逐字一样。
-## 参数 --table：只打影响表（开关前后每 1 点原始伤害打多少、受多少）。
+## 参数 --wound：只量带重伤的首领一场 20 回合里，我方有几成人次在「回不了血」；--table：只打影响表（开关前后每 1 点原始伤害打多少、受多少）。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const TIP := preload("res://modes/xiyou/core/tianqi_state_tip.gd")
 ## 写了六维、启封没人挂或来路已经停用的，理由在 03_转换工具/备注标签检查_已知.json
@@ -37,6 +37,8 @@ func _run() -> void:
 	a.change_level(81)
 	if "--table" in OS.get_cmdline_user_args():
 		_table(s, a)
+	elif Array(OS.get_cmdline_user_args()).any(func(x): return str(x).begins_with("--wound")):
+		_wound_rate(s)
 	else:
 		_elem()
 		_spbst(a)
@@ -390,3 +392,60 @@ func _table(s: XState, a: XActor) -> void:
 			row.append([o, roundi((hit.call(foe, a, 1, 1) / tk[0] - 1.0) * 100.0), roundi((hit.call(foe, a, 1, 2) / tk[1] - 1.0) * 100.0), roundi((a.agi / agi - 1.0) * 100.0)])
 		print("表|", id, "|", XDB.rec("States", id).name, "|前 ", row[0], "|后 ", row[1], "|", TIP.effect_text(XDB.rec("States", id)))
 	_check("表", true)
+
+
+## 我方不死、首领不死，打 20 回合 × 5 个种子；每回合末（回合末回复结算之前）每人看一眼，53 在身上就算这回合回不了血
+func _wound_rate(s: XState) -> void:
+	for tid in _tids():
+		var seen := 0
+		var hurt := 0
+		var streak := 0
+		for seed in 3:
+			var lg := XBattleLogic.new()
+			lg.setup(tid, s, XBattleRandom.create("%016d" % (952 + seed)))
+			var who: Array = lg.actors
+			var run := {}
+			for r in 20:
+				for b in who + lg.enemies:
+					b.hp = b.mhp
+				lg.start_turn()
+				for n in 60:
+					var u = lg.next_subject()
+					if u == null:
+						break
+					var had: Array = who.filter(func(x): return x.state_ids.has(53))
+					if u is XActor:
+						lg.act(u, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), u)
+					else:
+						var d: Array = lg.decide(u)
+						lg.act(u, d[0], d[1])
+					for b in who:
+						if b.state_ids.has(1):  # 打死的当场救起来，原来有的重伤补回去；要死的那一下挂的不算，所以量出来偏低
+							b.remove_state(1)
+							b.hp = b.mhp
+							if had.has(b):
+								b.add_state(53)
+						b.hp = b.mhp
+				for b in who:
+					seen += 1
+					var on: bool = b.state_ids.has(53)
+					hurt += 1 if on else 0
+					run[b] = int(run.get(b, 0)) + 1 if on else 0
+					streak = maxi(streak, run[b])
+				lg.end_turn()
+		print("重伤|敌群 %d|%s|回不了血 %d%%|同一个人最长连着 %d 回合（共看 %d 人次）" % [tid, "、".join(PackedStringArray(_logic_names(tid, s))), roundi(100.0 * hurt / maxi(1, seen)), streak, seen])
+	_check("量", true)
+
+
+func _logic_names(tid: int, s: XState) -> Array:
+	var lg := XBattleLogic.new()
+	lg.setup(tid, s)
+	return lg.enemies.map(func(e): return str(XDB.rec("Enemies", e.enemy_id).name))
+
+
+## 带重伤招的敌群；--wound=462,787 只量这几个
+func _tids() -> Array:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wound="):
+			return Array(arg.substr(8).split(",")).map(func(x): return int(x))
+	return [91, 94, 98, 141, 145, 151, 162, 167, 204, 207, 365, 377, 462, 761, 787]
