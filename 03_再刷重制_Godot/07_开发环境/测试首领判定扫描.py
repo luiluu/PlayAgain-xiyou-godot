@@ -37,6 +37,12 @@ class ScanTests(unittest.TestCase):
                      'return spec.has("boss")', 'pass  # XBossStatus.is_boss 不行', 'print("对【首领】无效")']:
             self.assertEqual(rules(f'func f(e):\n\t{code}\n'), [], code)
 
+    def test_var_right_side(self):
+        """字段声明和赋值左边放过，等号右边照查（T945 复核 P2-2）"""
+        for code in ['var is_leader := e.boss_difficulty_boss', 'var x: bool = e.boss_difficulty_boss', 'e.boss_difficulty_boss = o.boss_difficulty_boss']:
+            self.assertEqual(rules(f'func f(e):\n\t{code}\n\treturn is_leader\n'), [(2, 'boss_difficulty_boss')], code)
+        self.assertEqual(rules('var boss_difficulty_boss := false\nvar a := 1\n'), [])
+
     def test_after_boss_or_still_seen(self):
         self.assertEqual(rules('func f(e):\n\treturn XTianqiCombat.boss_or(\n\t\te, false) or XBossStatus.is_boss(e)\n'), [(3, 'XBossStatus.is_boss')])
 

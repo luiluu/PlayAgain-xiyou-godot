@@ -8,7 +8,7 @@
 
 怎么判：扫 01_Godot工程 里 tests/ 以外的 .gd，去掉注释，再挖掉 boss_or( … ) 整个括号（里面是西游档的原判定，正当），
 剩下的代码出现下面 RULES 任一写法就算一处。扫描分不出西游档还是启封档，只在西游档走的也要进白名单写明。
-自动放过：给 boss_difficulty_boss 赋值；boss_difficulty_boss 和 boss_hyper_armor 同一行（霸体只认原标记，已定不放宽）。
+自动放过：声明 boss_difficulty_boss 字段、给它赋值（只放过等号左边，右边照查）；boss_difficulty_boss 和 boss_hyper_armor 同一行（霸体只认原标记，已定不放宽）。
 白名单 首领判定白名单.json：{"文件::函数::写法": {"count": 处数, "why": 理由}}。处数对不上、理由空、已经没有的条目都报错。
 WRAPPERS 是可以直接调的包装，扫描会核它们里面确实问了统一函数。
 漏得掉的：把判定结果先存进变量或表、再到别处用；用新名字另抄一份首领编号表；
@@ -29,7 +29,7 @@ RULES = [
     ('meta.boss', re.compile(r'''\bmeta\b["'\w.,()\[\]{} ]*\.has\(\s*["'][bB]oss["']\s*\)|["'][bB]oss["']\s+in\s+[\w.]*meta\b|\bmeta(?:\.get\(\s*["'][bB]oss["']|\[["'][bB]oss["']\](?!\s*=[^=])|\.[bB]oss\b)''')),
     ('is_boss_enemy', re.compile(r'(?<!XTianqiElements\.)\bis_boss_enemy\b')),
     ('XBossStatus.is_boss', re.compile(r'\bXBossStatus\.is_boss\b')),
-    ('boss_difficulty_boss', re.compile(r'\bboss_difficulty_boss\b(?!\s*=[^=])')),
+    ('boss_difficulty_boss', re.compile(r'(?<!\bvar )\bboss_difficulty_boss\b(?!\s*=[^=])')),
     ('boss_id', re.compile(r'(?<![\w.])(?:XEnemy\.)?boss_id\s*\(')),
     ('血条表', re.compile(r'''plugin\(\s*["']MOG_BossHP["']|\bXBossHpBar\.is_listed\b|\.is_meter\s*\(|\.is_extended_enemy\s*\(|\bboss_meter\b''')),
     ('名字前缀', re.compile(r'''(?:contains|begins_with|find|create_from_string|search)\(\s*["'][^"']*【\(?(?:%s)|["']【\(["']\s*\+|\bBOSS_TAGS\b|_boss_re\(\)''' % TAGS)),
@@ -113,7 +113,7 @@ def scan(root=PROJECT):
                     continue  # 同文件里不带类名调的就是那个包装
                 if m and name == 'is_boss_enemy' and func == 'is_boss_enemy' or m and name == 'boss_id' and func == 'boss_id':
                     continue  # 定义行本身
-                if name == 'boss_difficulty_boss' and ('boss_hyper_armor' in l or re.match(r'\s*var\s', l)):
+                if name == 'boss_difficulty_boss' and 'boss_hyper_armor' in l:
                     continue
                 for _ in rx.finditer(l):
                     hits.append({'key': f'{rel}::{func}::{name}', 'file': rel, 'line': i + 1, 'func': func, 'rule': name, 'code': raw[i].strip()[:200]})

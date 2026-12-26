@@ -147,6 +147,7 @@ func _run() -> void:
 	_tusu()
 	_overload()
 	_scythe()
+	_scythe_audit()
 	_after_win()
 	_second_bar()
 	await _second_bar_countdown()
@@ -417,6 +418,32 @@ func _scythe() -> void:
 		_check("status.%s_hidden_not_listed" % kind, not XBossStatus.is_boss(t), null)
 		t.hidden = false
 		lg.end_battle(1)
+
+
+## 灰镰的量数审计标签：按出手前的血归类。满血一击打死首领没吃到增伤，是 CONST；低于 33% 时打死的是 PENDING；没打死的照旧 PENDING（复核 P3-3）
+func _scythe_audit() -> void:
+	XTianqiQiyinEffects.ENABLED = true
+	for kind in ["f26", "hongjun", "mob"]:
+		for row in [["kill_full", 1.0, 0.0], ["kill_low", 0.2, 0.0], ["alive", 1.0, 0.5]]:
+			var o := _open(kind)
+			var lg: XBattleLogic = o[0]
+			var t: XEnemy = o[1]
+			var u: XActor = lg.actors[0]
+			XTianqiQiyinEffects.start(lg)
+			XTianqiQiyinEffects._store(lg).fx[u] = {"boss_low_hp_dmg_pct": {"below_pct": 33, "value": 33}}
+			lg.end_turn_audit = true
+			t.hp = floorf(t.mhp * float(row[1]))
+			XTianqiHpAudit.begin_act_of(lg, u, XDB.skill_for(u, 1))
+			t.hp = floorf(t.mhp * float(row[2]))
+			if t.hp <= 0.0 and not t.state_ids.has(1):
+				t.state_ids.append(1)
+			XTianqiHpAudit.end_act_of(lg, [])
+			var rows: Array = lg.hp_audit.rows.filter(func(r): return str(r.col) == "action")
+			var dep: bool = kind != "mob" and str(row[0]) != "kill_full"
+			_check("scythe_audit.%s_%s" % [kind, row[0]], rows.size() == 1 and t.is_dead() == (float(row[2]) == 0.0)
+				and str(rows[0].tag) == (XTianqiHpAudit.PENDING if dep else XTianqiHpAudit.CONST)
+				and rows[0].get("dep_reasons", []) == (["qiyin:boss_low_hp_dmg_pct"] if dep else []), rows)
+			lg.end_battle(1)
 
 
 ## 打赢以后的几处：重铸名单（首领自己掉三阶以上）、副本里首领战不走小怪浸染掉落

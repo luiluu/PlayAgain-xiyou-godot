@@ -126,5 +126,9 @@
  "modes/xiyou/ui/skin/skin_battle_2c.gd::gameover_summary::血条表": {
   "count": 1,
   "why": "战败页「倒在××面前」，只按敌群号查名字，没有敌人对象可问"
+ },
+ "modes/xiyou/core/tusu.gd::auto_action::boss_difficulty_boss": {
+  "count": 1,
+  "why": "屠苏自动易武：算首领下回合有没有霸体，霸体周期已定只认原标记"
  }
 }
