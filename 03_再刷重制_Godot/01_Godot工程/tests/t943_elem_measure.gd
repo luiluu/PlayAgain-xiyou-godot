@@ -110,6 +110,7 @@ func _run() -> void:
 		for r in SKILLS.filter(func(x): return SKILLS.find(x) % int(sl[1]) == int(sl[0])):
 			for x in [r[0]] + r.slice(3):
 				a.learn_skill(x)
+				s.actor(89).learn_skill(x)  # 1622 写死看 89 号
 			a.mastery_levels[r[0]] = XTianqiSkills.mastery_cap()
 			a.refresh_passive()
 			_print("skill:%d" % r[0], XDB.rec("Skills", r[0]).name, _pair(s, a, XDB.rec("Skills", r[0]) if r[1] == 1 else null, r[2]), r[2])

@@ -198,8 +198,10 @@ static func take(logic) -> XBattleEventRunner:
 	if logic.has_meta("battle_ce_giver"):
 		giver = logic.get_meta("battle_ce_giver")
 		logic.remove_meta("battle_ce_giver")
-	var hand = logic.get_meta("battle_ce_hand", null)
-	logic.remove_meta("battle_ce_hand")
+	var hand = null  # T943
+	if logic.has_meta("battle_ce_hand"):
+		hand = logic.get_meta("battle_ce_hand")
+		logic.remove_meta("battle_ce_hand")
 	logic.remove_meta("battle_ce")
 	var ce := XDB.rec("CommonEvents", id)
 	if ce.is_empty():

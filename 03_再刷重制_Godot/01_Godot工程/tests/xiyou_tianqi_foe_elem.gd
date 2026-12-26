@@ -72,6 +72,7 @@ func _run() -> void:
 	_events(s, a)
 	_moves(s, a)
 	_seq(s, a)
+	_raven(s)
 	_gear(s, a)
 	_foe_side(s, a)
 	_books(a)
@@ -257,8 +258,8 @@ func _events(s: XState, a: XActor) -> void:
 	XImportedBalance.set_acting(null)
 	lg.end_battle(1)
 	_clean(s)
-	for i in [5931, 5939]:
-		a.learn_skill(i)
+	a.learn_skill(5939)
+	s.actor(89).learn_skill(5931)  # 事件里写死看 89 号学没学
 	a.refresh_passive()
 	lg = _logic(s)
 	lg._battle_start_states()
@@ -266,8 +267,8 @@ func _events(s: XState, a: XActor) -> void:
 	t = lg.alive(lg.enemies)[0]
 	_check("陷入疯狂 1622 挂的盛夏", t.state_ids.has(2023) and t.foe_states_ours.has(2023) and _near(XTianqiElements.foe_state_add(t, 7), 0.1), [t.state_ids, t.foe_states_ours])
 	lg.end_battle(1)
-	for i in [5931, 5939]:
-		a.forget_skill(i)
+	a.forget_skill(5939)
+	s.actor(89).forget_skill(5931)
 	a.refresh_passive()
 	_clean(s)
 
@@ -324,9 +325,43 @@ func _seq(s: XState, a: XActor) -> void:
 		_check("毁灭水弹 学溺亡之水=%s" % on, t.foe_states_ours.has(1014) == on and _near(XTianqiElements.foe_state_add(t, 14), 0.15 if on else 0.0), [t.state_ids, t.foe_states_ours])
 		lg.end_battle(1)
 		_clean(s)
+	var lg2 := _logic(s)  # 嵌在敌人出手里的我方 execute：序列里直接挂的（不经 apply）也算我方
+	var foe = lg2.alive(lg2.enemies)[0]
+	a.recover_all()
+	var out = XTianqiElements.hold(foe)
+	lg2.execute(a, XDB.rec("Skills", 6191), foe)
+	_check("嵌着的 execute 算我方", foe.foe_states_ours.has(1014) and is_same(XTianqiElements.hand, foe), [foe.state_ids, foe.foe_states_ours])
+	XTianqiElements.hold(out)
+	lg2.end_battle(1)
+	_clean(s)
 	for i in [6191, 6211]:
 		a.forget_skill(i)
 	a.refresh_passive()
+
+
+## .gd 里写死的：渡鸦打中后模块直接挂「黑暗侵蚀」1663，在 apply 外面、_invoke 里面；追击走 _invoke 时没有行动者
+func _raven(back: XState) -> void:
+	var s := XTianqi.start_new_game(3, "lianyu", XTier.ids(XTier.WEAK).slice(0, 3))  # 能上超强者的难度
+	XTianqi.take_pending()
+	XState.current = s
+	XTianqi._joining = true
+	s.add_actor(XRaven.ACTOR)
+	XTianqi._joining = false
+	s.battle_slots[0] = XRaven.ACTOR
+	s.map_id = 4
+	var a: XActor = s.actor(XRaven.ACTOR)
+	a.change_level(70)
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	XImportedBalance.set_acting(null)
+	for i in 20:
+		if t.state_ids.has(XRaven.EROSION):
+			break
+		t.hp = t.mhp
+		lg._invoke(a, XDB.rec("Skills", XRaven.FEAST), t)
+	_check("渡鸦黑暗侵蚀", XRaven.has(a, XRaven.EMBER) and t.foe_states_ours.has(XRaven.EROSION) and _near(XTianqiElements.foe_state_add(t, 9), 0.5), [t.state_ids, t.foe_states_ours])
+	lg.end_battle(1)
+	XState.current = back
 
 
 ## 17 件装备真打：普攻到挂上为止，有效度要变

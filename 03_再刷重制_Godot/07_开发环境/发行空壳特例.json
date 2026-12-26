@@ -265,6 +265,8 @@
     "XTianqiElements.element_rate_for": "调用处在天启篇开关守卫内（西游档不进；已逐个看过调用处）",
     "XTianqiElements.enemy_profile": "调用处在天启篇开关守卫内（西游档不进；已逐个看过调用处）",
     "XTianqiElements.floor_deck": "调用处在天启篇开关守卫内（西游档不进；已逐个看过调用处）",
+    "XTianqiElements.hold": "T943：只记「挂到敌人身上的状态算谁的」，返回空＝没有人；西游档没人读这个标记，成对调用，还回去的也是空",
+    "XTianqiElements.holder": "T943：只记「挂到敌人身上的状态算谁的」，返回空＝没有人；西游档没人读这个标记，预约处遇空就不记",
     "XTianqiElements.format_profile_line": "调用处在天启篇开关守卫内（西游档不进；已逐个看过调用处）",
     "XTianqiElements.party_coverage": "调用处在天启篇开关守卫内（西游档不进；已逐个看过调用处）",
     "XTianqiGear.base_types": "调用处在天启篇开关守卫内（西游档不进；已逐个看过调用处）",
