@@ -490,5 +490,11 @@ func _aura() -> void:
 		if absf(d - (0.0 if e == 10 else 0.35)) > 1e-6:
 			bad.append([e, d])
 	_check("aura4892.plus35_each", bad.is_empty(), bad)
+	# 过封顶：记进角色自带那一格，每系最多 +30%（split_caps.lines.self）
+	a.refresh_passive()
+	var by: Dictionary = XTianqiLedger.passive_buckets(a, [XDB.rec("Skills", 4892)])
+	var cut := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
+	XTianqiLedger._self_cap(by, {"wtypes": [], "types": [], "pass_pooled": false}, cut)
+	_check("aura4892.capped", XTianqiLedger.SELF_CAP and XTianqiLedger.split_caps_on() and _near(float(by.passiveELUP.get(1, {}).get("actor", 0.0)), 0.35) and _near(float(cut.element.get(1, 0.0)), 0.05) and cut.element.size() == 14, [by.passiveELUP, cut])
 	_state(false)
 	_check("aura4892.xiyou_note_untouched", str(XDB.rec("Skills", 4892).note).contains("<Element Amplify 8: +35%>") and not str(XDB.rec("Skills", 4892).note).contains("passiveELUP08"), null)
