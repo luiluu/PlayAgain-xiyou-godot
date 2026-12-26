@@ -572,7 +572,7 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	_place_party(x, y, d)
 	_setup_lobby_fx()
 	_show_current_map_name(true)
-	var level_note := XTianqiSkillText.hall_toast(id)  # 天启篇：技能等级上限提升，回大厅提示一次（T886，默认关）
+	var level_note := XTianqiSkillText.hall_toast(id)  # 天启篇：技能等级上限提升，回大厅提示一次（T886）
 	if level_note != "":
 		XToast.show_text(level_note)
 	_setup_fest_fx()

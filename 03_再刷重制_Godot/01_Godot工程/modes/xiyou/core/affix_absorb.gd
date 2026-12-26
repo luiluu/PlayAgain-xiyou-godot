@@ -238,7 +238,7 @@ static func label(d) -> String:
 	var m := RegEx.create_from_string("text=(.*?) size=").search(str(t.get("note", "")))
 	if m == null:
 		return "额外特效"
-	return RegEx.create_from_string("\\\\c\\[\\d+\\]").sub(m.get_string(1), "", true)
+	return RegEx.create_from_string("\\\\c\\[\\d+\\]").sub(XTianqiTierDvup.line(m.get_string(1), str(t.get("note", ""))), "", true)  # T939
 
 
 static func _lines() -> Array:

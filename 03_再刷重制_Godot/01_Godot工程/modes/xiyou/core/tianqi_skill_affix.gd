@@ -1,7 +1,7 @@
 class_name XTianqiSkillAffix
 extends RefCounted
 ## 【cc·天启篇·未经审查】技能等级词条「某人·某招 等级 +1」（T873，方案 v0.3 的 S3；D497、D498、D500）。
-## 只管天启篇存档；总开关 ENABLED 默认关，关着掷装备、重铸、价钱、等级、存档都走原来那一行。要和 S4（11～13 级）同一天打开。
+## 只管天启篇存档；总开关 ENABLED 默认开（T900）；回退设 false，掷装备、重铸、价钱、等级、存档都走原来那一行。和 S4（11～13 级）要开一起开、要关一起关。
 ## - 数值都在 affix_table.json 的 skill_level 一节（词条本身、两组层几率、主力权重、位置数、上限、重铸计价）。
 ##   它不进 XTianqiAffixTable.candidates：只有 roll、fill、重铸 choices 三处用 extend 加进候选，
 ##   七印原生词条、深渊商人货架、再动／再释放迁移都掷不到，也就没有任何指定它的入口。
@@ -15,7 +15,7 @@ extends RefCounted
 ## - 等级：实际等级＝练的＋身上点到这招的条数，最多 13；穿在别人身上、借来的招不算，内部结算的追加招留给 S4。
 
 ## 总开关
-static var ENABLED := false
+static var ENABLED := true
 ## 分开关（方案 6.4）：都要总开关开着才算数。ROLL＝掉落和重铸能出；EFFECT＝穿上加等级
 static var ROLL := true
 static var EFFECT := true

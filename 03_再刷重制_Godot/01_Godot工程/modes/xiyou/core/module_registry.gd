@@ -215,7 +215,8 @@ static func _context_copy(context: Dictionary):
 static func freeze(value) -> void:
 	if value is Dictionary or value is Array:
 		for item in (value.values() if value is Dictionary else value):
-			freeze(item)
+			if item is Dictionary or item is Array:
+				freeze(item)
 		value.make_read_only()
 
 func dispatch(point: String, context: Dictionary, initial: Dictionary) -> Dictionary:
@@ -245,10 +246,9 @@ func dispatch(point: String, context: Dictionary, initial: Dictionary) -> Dictio
 			if CONTEXTS.has(root) and not _has_path(snapshot, str(path)):
 				errors.append("missing_read_context:" + row.id + ":" + str(path))
 		if not errors.is_empty(): break
-		var before: Dictionary = frame.duplicate(true)
-		var readonly: Dictionary = frame.duplicate(true)
-		freeze(readonly)
-		var result = hook.handler.call(snapshot, readonly)
+		freeze(frame)  # T900：给钩子看的、记进 trace 的都是这一份；下面改的是新拷的 next，不用各拷一份
+		var before: Dictionary = frame
+		var result = hook.handler.call(snapshot, frame)
 		var next: Dictionary = frame.duplicate(true)
 		var diagnostic := ""
 		if not result is Dictionary or not result.get("ops", []) is Array or value_copy(result) == null:

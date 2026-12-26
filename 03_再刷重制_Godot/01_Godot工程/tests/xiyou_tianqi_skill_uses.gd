@@ -78,7 +78,9 @@ func _put(a, id: int, lv: int, used := 0.0) -> void:
 func _run() -> void:
 	kit = Kit.new("xiyou_tianqi_skill_uses")
 	XTianqiPlaceholders.unlock_override[181] = true  # 芙空还没开放，测试里放开
-	_check("default_off", not XTianqiSkillLevel.ENABLED and XTianqiSkillLevel.USES and XTianqiSkillLevel.START)
+	_check("default_on", XTianqiSkillLevel.ENABLED and XTianqiSkillLevel.USES and XTianqiSkillLevel.START)
+	_switch(false)  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
+	XTianqiSkillAffix.ENABLED = false
 	_table()
 	_bank()
 	_old_save()

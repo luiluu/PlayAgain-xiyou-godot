@@ -76,7 +76,9 @@ func _on(key: String) -> void:
 
 
 func _off(key: String) -> void:
-	XTianqiWeakAffix.test_entries.erase(key)
+	var e: Dictionary = XTianqiWeakAffix.data().get("entries", {}).get(key, {}).duplicate(true)  # T900 起表里默认开，关要显式写关
+	e.enabled = false
+	XTianqiWeakAffix.test_entries[key] = e
 
 
 func _exclusive(a: XActor, key: String, slot := 0) -> void:
@@ -181,7 +183,7 @@ func _counter_stats(lg: XBattleLogic, b, e, n: int) -> Dictionary:
 func _table() -> void:
 	var d := XTianqiWeakAffix.data()
 	var ents: Dictionary = d.get("entries", {})
-	_check("table_two_entries_off", ents.has("w42") and ents.has("w86") and not bool(ents.w42.enabled) and not bool(ents.w86.enabled))
+	_check("table_two_entries_on", ents.has("w42") and ents.has("w86") and bool(ents.w42.enabled) and bool(ents.w86.enabled))
 	_check("table_guidable_has_attack", (d.get("guidable_skills", []) as Array).has(1.0), d.get("guidable_skills"))
 	_guidable_audit()
 	_check("table_int_pct", typeof(ents.w42.invite.pct) == TYPE_FLOAT and float(ents.w42.invite.pct) == 50.0 and float(ents.w86.ward.pct) == 50.0 and float(ents.w42.invite.cnt_pct) == 30.0)

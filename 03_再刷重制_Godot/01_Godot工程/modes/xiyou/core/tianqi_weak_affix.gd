@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## 一、装备与作用域（第 5 条）
 ##   装备实例上 tianqi_exclusive: {key}；只认武器、副手两格（rules.slots），两格同一条只算一条。
-##   生效＝模块开（ENABLED，O-524）＋天启篇档＋（发行另要 XTianqi.RELEASE_OPEN）＋这条开着（entries[key].enabled，默认全关）＋
+##   生效＝模块开（ENABLED，O-524）＋天启篇档＋（发行另要 XTianqi.RELEASE_OPEN）＋这条开着（entries[key].enabled；T900 起除莉娜 w48「燃血」都开，她等 T910）＋
 ##   装的人是本人（entries[key].actor）＋他在场上（logic.actors；助力位没上场不生效）＋活着。
 ##   每人的库存、格数、标签放在本场 unit 里，换装、离场、倒下、战斗结束都清（unit 每次取都对一遍签名，变了就从零起）。
 ## 二、根与五类事件（第 2 条）
@@ -94,7 +94,7 @@ static func entry(key: String) -> Dictionary:
 	return e if e is Dictionary else {}
 
 
-## 这一条开着没有（按条开关，默认关）
+## 这一条开着没有（按条开关；T900 起除 w48 都开着）
 static func enabled(key: String) -> bool:
 	var e := entry(key)
 	return not e.is_empty() and bool(e.get("enabled", false)) and (WEAK_EXTRA_COST or not e.has("extra_cost"))
@@ -676,7 +676,26 @@ static var proj_ids_builds := 0
 
 
 ## 这个人放 skill_id 时的投影规格（没有＝{}）：本人装着、条目开着、天启篇档、角色卡开着
+## T900：只读窗口里同一个人同一招只查一次（选招一次几十段伤害，每段问两遍）；窗口里有写入照样作废（同 O-348）。返回的字典只读，不许改
 static func proj_of(a, skill_id: int, s = null) -> Dictionary:
+	if XIYOU_SKIP and not on(s):
+		return {}
+	if s != null or not (a is XActor and XActor.READ_MEMO and XActor._read_depth > 0):
+		return _proj_of_now(a, skill_id, s)
+	var m: Dictionary = (a as XActor)._read_memo()
+	var key := "pj%d" % skill_id
+	if m.has(key):
+		if XActor.READ_VERIFY:
+			(a as XActor)._read_verify(key, m[key], _proj_of_now(a, skill_id))
+		return m[key]
+	var gen := XActor._read_gen
+	var fresh := _proj_of_now(a, skill_id)
+	if gen == XActor._read_gen:
+		m[key] = fresh
+	return fresh
+
+
+static func _proj_of_now(a, skill_id: int, s = null) -> Dictionary:
 	if XIYOU_SKIP and not on(s):
 		return {}
 	if not (a is XActor) or not _proj_ids().has(skill_id) or not on(s) or not XTianqiSkills.cards_on(s):

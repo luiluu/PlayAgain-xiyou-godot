@@ -21,6 +21,7 @@ const CRACK := [10873, 10874, 10875]
 const SEAL_AGI := [10877, 10880]  # 敏捷封印（全体、单体）
 const STASIS := [61, 1032]  # 停滞（全体、单体）
 const CALM := 266
+const DRUNK_FIST := 2612  # 陈「醉拳」：放完把凝神全用掉
 const AGI := 6
 const SOULS := {"豹": 5135, "熊": 5136, "鹿": 5137, "龟": 5138}
 const DRAGON := 5140
@@ -529,6 +530,15 @@ static func calm(logic, a) -> int:
 		_stock(logic, a, "w74").erase("extra")  # 被驱散、用掉：第二份跟着没
 		return 0
 	return 1 + int(_stock(logic, a, "w74").get("extra", 0))
+
+
+## 智能选招用：戴着醉步、手里两份凝神时返回醉拳的号（这一次先别放），否则 0
+static func ai_hold(logic, a) -> int:
+	return DRUNK_FIST if wears(logic, a, "w74") and calm(logic, a) >= 2 else 0
+
+
+static func dragon() -> int:
+	return _n("w74", "dragon")
 
 
 static func _gain_calm(logic, a) -> bool:

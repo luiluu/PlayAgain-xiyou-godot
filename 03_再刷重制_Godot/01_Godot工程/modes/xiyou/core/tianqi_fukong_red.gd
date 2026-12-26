@@ -607,7 +607,9 @@ static func _crisis(logic, a) -> Array:
 	else:
 		a.cooldowns.erase(FLASH)
 	if _crisis_hit and is_red_active(a):
+		var last := XTianqiTierDvup.swap_last(logic, a, FLASH)  # T939：危机暴走带出的余震按龙闪算
 		logs.append_array(_try_aftershock(logic, a))
+		XTianqiTierDvup.swap_last(logic, a, last)
 	_crisis_hit = false
 	return logs
 

@@ -38,7 +38,7 @@
    "judgment_mult_high_hp": "自己生命高于 above_pct% 时，判决伤害 ×mult",
    "star_fall": "技能命中后 chance_pct% 几率落一颗星：对敌方全体造成这次伤害 dmg_pct% 的随机元素伤害",
    "star_fall_weakness": "落星必定打中目标的弱点系",
-   "normal_attack_as_skill": "普攻算技能，吃技能伤害加成",
+   "normal_attack_as_skill": "普攻视为凡技，吃技能与凡技伤害加成",
    "normal_attack_heal_lowest": "普攻后给生命最低的队友回复这次伤害 heal_pct% 的生命",
    "silenced_normal_attack_dmg_pct": "被沉默时普攻伤害 +value%",
    "plague_pierce": "目标身上的「疫」满 at_stacks 层时，这一击穿到下一个敌人，带过去 carry_pct% 层数",
@@ -876,7 +876,7 @@
    "mark": [
     {
      "code": "normal_attack_as_skill",
-     "text": "普攻算技能，吃技能伤害加成"
+     "text": "普攻视为凡技，吃技能与凡技伤害加成"
     },
     {
      "code": "normal_attack_heal_lowest",

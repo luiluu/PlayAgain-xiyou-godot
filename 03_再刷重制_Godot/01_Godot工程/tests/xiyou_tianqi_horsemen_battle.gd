@@ -562,6 +562,12 @@ func _review_fixes() -> void:
 		# 不挂破产的同一击（法术、打法防）
 		var plain: float = XTianqiHorsemen._strike(lg, kn, t, sk, base, false).hp
 		t.hp = t.mhp
+		if on:  # T900（T881 复核 P3-3）：舍身剑·燃血（状态行 taken_pct 50）四骑士打也多吃 50%
+			t.state_ids.append(2720)
+			var burned: float = XTianqiHorsemen._strike(lg, kn, t, sk, base, false).hp
+			t.state_ids.erase(2720)
+			t.hp = t.mhp
+			_check("t900_strike_state_taken", is_equal_approx(XTianqiSkills.state_taken_mult(t), 1.0) and absf(burned - plain * 1.5) <= 2.0, [burned, plain])
 		var logs := XTianqiHorsemen._famine_perform(lg, f, kn, sk, t)
 		var hits := logs.filter(func(l): return l.type == "hit" and is_same(l.target, t))
 		var hp: float = hits[0].hp if not hits.is_empty() else -1.0

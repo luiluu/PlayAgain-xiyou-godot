@@ -40,10 +40,9 @@ static var o_tianqi_smart_ai := true
 ## （XBattleEval.hit_value）：元素牌组弱点／耐性／免疫／高阶、伤害加成总账五池与九线封顶、统一防御率、天启档位、烙印破防 ×1.3、
 ## 弱者词条、七印器印、防御减半一次对齐；暴击按真实暴击倍率求期望。公式本身的值仍由下面 _parts 的受控估算给（角色档案的 raw）。
 ## true＝走统一预览；false＝退回卡 1（T281）的手抄乘区。西游档永远不进。
-## 默认关（协调 11-20，T282 核查 r1）：4v5 一次选招预览约 180ms／最慢 350ms（卡 1 约 80ms），主线程同步卡顿；
-## 等 XDamage.calculate 提速到 4v5 预览均值 ≤80ms、最慢 ≤150ms（本机 M1 Pro，专项 xiyou_tianqi_smart_ai_eval 的 PERF 行）再翻开。
+## 默认开（T900；原来 11-20 因为一次选招 180ms 关着）。耗时看专项 xiyou_tianqi_smart_ai_eval 的 PERF 行；回退设 false。
 ## 底座 XBattleEval 不看这个开关，敌方 AI（T277）照样用统一预览
-static var o_tianqi_preview_damage := false
+static var o_tianqi_preview_damage := true
 ## 纯公共事件入口、本身没有伤害的技能：天启篇放行并按下面的最小估分（命运之手 6861 → 六选一的 6862～6867）
 const TQ_ENTRY_SKILLS := {6861: [6862, 6863, 6864, 6865, 6866, 6867], 7481: [7471], 7482: [7471]}
 ## 公共事件（含 117 调用的子事件）里出现这些指令自动战斗会卡住、扣钱或离开战斗，不放行：
@@ -98,9 +97,84 @@ static func choose(l: XBattleLogic, a: XActor, cannon_only := false, allow_items
 	# 整段选招是只读的估算（几百次读能力值）：包进一个只读窗口（O-348 的机制），同一名角色的技能表、特性表、能力值只算一次。
 	# 估算里临时改写角色的几处（付费用后的 MP、铺垫后的视图）改写前后都作废（XActor.read_touch），读到的值和逐次重算一样。
 	XActor.read_begin()
-	var r := XSmartAI.new(l, a)._choose(cannon_only, allow_items)
+	var still := preview_on()  # T900：只在启封的统一预览里记敌人的能力项，西游档照旧
+	if still:
+		XEnemy.still_begin()
+	var ai := XSmartAI.new(l, a)
+	if still:
+		ai._take_warm()
+	var r := ai._choose(cannon_only, allow_items)
+	if still:
+		XEnemy.still_end()
 	XActor.read_end()
 	return r
+
+
+## T900（O-待定）：启封统一预览选一次招要给每个能放的招对每个敌人各走一遍正式伤害链，招多敌多时手机上会顿一下。
+## 战斗界面轮到自动行动的人时先分几帧把这些估伤算好（warm_begin → 每帧 warm_step），choose 直接取用；选招过程和结果一字不变。
+## 帧与帧之间有任何已知写入（XActor._write_gen 变了）或换了人、换了回合，就整份作废，choose 照旧一次算完。
+## 只在 preview_on 时用，西游档不进。回退：WARM_FRAMES = false
+static var WARM_FRAMES := true
+## 每帧最多算多久（微秒）；单个估伤不拆，会略微超出
+const WARM_BUDGET_USEC := 16000
+static var _warm := {}
+## 专项量数：choose 用上了几次预先算好的估伤
+static var warm_hits := 0
+
+
+static func warm_begin(l: XBattleLogic, a: XActor) -> bool:
+	_warm = {}
+	if not WARM_FRAMES or not CHOOSE_WINDOW or not preview_on() or not XConfig.smart_ai():
+		return false
+	_warm = {"ai": XSmartAI.new(l, a), "turn": l.turn, "gen": XActor._write_gen, "jobs": null, "at": 0}
+	return true
+
+
+## 算一帧的量；还没算完返回 true
+static func warm_step() -> bool:
+	if _warm.is_empty():
+		return false
+	var ai: XSmartAI = _warm.ai
+	if _warm.gen != XActor._write_gen or _warm.turn != ai.logic.turn:
+		_warm = {}
+		return false
+	var end := Time.get_ticks_usec() + WARM_BUDGET_USEC
+	XActor.read_begin()
+	XEnemy.still_begin()
+	if _warm.jobs == null:
+		_warm.jobs = ai._warm_jobs()
+	while _warm.at < _warm.jobs.size() and Time.get_ticks_usec() < end:
+		var job: Array = _warm.jobs[_warm.at]
+		ai.expected_damage(ai.actor, job[0], job[1])
+		_warm.at += 1
+	XEnemy.still_end()
+	XActor.read_end()
+	_warm.gen = XActor._write_gen  # 估算自己借改 MP 也会换代；这一帧里没有别人写
+	return _warm.at < _warm.jobs.size()
+
+
+## 要预先算的 [目标, 招]：和 _choose 量伤害尺度那一遍同一批（少列、多列都只影响快慢，不影响结果）
+func _warm_jobs() -> Array:
+	var out := []
+	var foes: Array = logic.alive(logic.enemies)
+	for s in skill_list() + [XTianqiReid.command_attack(logic, actor)]:
+		if not legal(s, false):
+			continue
+		var rec := valued(s, false)
+		if _tq_entry(rec) or not int(rec.get("damage", {}).get("type", 0)) in [1, 5] or not for_opponent(directed(s, false)):
+			continue
+		for t in foes:
+			out.append([t, rec])
+	return out
+
+
+func _take_warm() -> void:
+	var w := _warm
+	_warm = {}
+	if w.is_empty() or w.ai.logic != logic or w.ai.actor != actor or w.turn != logic.turn or w.gen != XActor._write_gen:
+		return
+	_damage_cache = w.ai._damage_cache
+	warm_hits += 1
 
 
 ## O-392：智能选招整段共用一个只读窗口（自动战斗每次轮到角色时算一遍，原来每读一项能力值各开各的窗口、
@@ -205,7 +279,7 @@ func skill_list() -> Array:
 
 ## legalCandidate
 func legal(rec: Dictionary, item: bool) -> bool:
-	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).to_lower().contains("<hide in battle>") or not can_use(rec) or XNanoha.ai_skip(actor, rec):
+	if rec.is_empty() or scope_of(rec) == 0 or str(rec.get("note", "")).containsn("<hide in battle>") or not can_use(rec) or XNanoha.ai_skip(actor, rec):
 		return false
 	for e in rec.get("effects", []):
 		if int(e.code) == 44:
@@ -895,8 +969,16 @@ func react_zero(a: XBattler, t: XBattler, rec: Dictionary) -> bool:
 
 
 # ---- 打分 ----
+## T900：一次选招里同一批敌人的威胁度只算一次（每个候选、每个目标都要用；读双方三项能力值）。换视图各记各的
+var _threat_cache := {}
+
 func threat(t: XBattler, foes: Array) -> float:
-	return XBattleEval.threat_in(t, foes)
+	if not preview_on():
+		return XBattleEval.threat_in(t, foes)
+	var key := [t.get_instance_id(), _view, foes.size(), foes.map(func(f): return f.get_instance_id())]
+	if not _threat_cache.has(key):
+		_threat_cache[key] = XBattleEval.threat_in(t, foes)
+	return _threat_cache[key]
 
 
 ## shieldPoints：原生护盾（没有吸收屏障与来源护盾账本）
@@ -1324,6 +1406,9 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		candidates = [] if cannon_only else candidates.filter(func(c): return not CANNON_POWER.has(int(c.rec.id)))
 		for cs in cannons:
 			candidates.append({"rec": cs, "item": false, "eval": valued(cs, false), "dir": directed(cs, false)})
+	var hold := XTianqiWeakB5A.ai_hold(logic, actor)  # T900：陈手里两份凝神、升龙霸放得出来时，醉拳先不放（会把两份一起用掉）
+	if hold > 0 and candidates.any(func(c): return not c.item and int(c.rec.id) == XTianqiWeakB5A.dragon()):
+		candidates = candidates.filter(func(c): return c.item or int(c.rec.id) != hold)
 	var urgent := friends.any(func(t): return t.is_dead() or (t.hp + shield_points(t)) / maxf(1.0, t.mhp) < 0.25)
 	context = {"friends": friends, "foes": foes, "urgent": urgent, "longFight": false, "damageScale": 0.0}
 	var scale := 0.0

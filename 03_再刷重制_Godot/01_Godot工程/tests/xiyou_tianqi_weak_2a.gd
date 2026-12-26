@@ -116,7 +116,7 @@ func _table2() -> void:
 	var ents: Dictionary = XTianqiWeakAffix.data().entries
 	for k in NAMES:
 		var e: Dictionary = ents[k]
-		_check(k + "_row", str(e.name) == NAMES[k] and int(e.actor) == WHO[k] and not bool(e.enabled) and str(e.card) != "" and not str(e.card).contains("\\"), e.name)
+		_check(k + "_row", str(e.name) == NAMES[k] and int(e.actor) == WHO[k] and bool(e.enabled) == (k != "w48") and str(e.card) != "" and not str(e.card).contains("\\"), e.name)
 	_check("line_w6", str(ents.w6.proj["164"].line).contains("×%d%%" % int(ents.w6.b2a.two_pct)) and str(ents.w6.proj["164"].line).contains("×%d%%" % int(ents.w6.b2a.many_pct)))
 	_check("line_w19", str(ents.w19.proj["4846"].line).contains("×%d%%" % int(ents.w19.b2a.aoe_mpct)))
 	_check("line_w30", str(ents.w30.proj["597"].line).contains("×%d%%" % int(ents.w30.b2a.pip_pct)) and str(ents.w30.proj["597"].line).contains("×%d%%" % int(ents.w30.b2a.echo_pct)))
