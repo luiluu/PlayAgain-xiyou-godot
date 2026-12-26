@@ -365,11 +365,410 @@ def load_skills():
     return skills
 
 
+def load_states():
+    """合并 skill_rework.json["states"]、general_books.json["states"] 与仙道·破虚（1223）后的状态表（与运行时 XDB.rec("States", id) 一致）"""
+    states = {r["id"]: dict(r) for r in load("States") if r}
+    for fn in ("skill_rework.json", "general_books.json"):
+        p = MODE / "tianqi_data" / fn
+        if not p.exists():
+            continue
+        rw = json.loads(p.read_text(encoding="utf8")).get("states", {})
+        for sid_s, sp in rw.items():
+            if not sid_s.isdigit():
+                continue
+            sid = int(sid_s)
+            if sid not in states:
+                continue
+            r = dict(states[sid])
+            note = str(r.get("note", ""))
+            for pat in sp.get("note_remove", []):
+                note = re.sub(r"<" + pat + r"[^>]*>", "", note, flags=re.I)
+            for sub in sp.get("note_sub", []):
+                if len(sub) == 2:
+                    note = re.sub(sub[0], sub[1], note, flags=re.I | re.S)
+            note += str(sp.get("note_add", ""))
+            r["note"] = note
+            if "name" in sp:
+                r["name"] = sp["name"]
+            if "traits" in sp:
+                r["traits"] = sp["traits"]
+            if "turns" in sp:
+                r["minTurns"] = int(sp["turns"])
+                r["maxTurns"] = int(sp["turns"])
+                if int(r.get("autoRemovalTiming", 0)) == 0 and "auto" not in sp:
+                    r["autoRemovalTiming"] = 2
+            if "auto" in sp:
+                r["autoRemovalTiming"] = int(sp["auto"])
+            if "battle_end" in sp:
+                r["removeAtBattleEnd"] = bool(sp["battle_end"])
+            if "effects_remove" in sp:
+                r["effects"] = []
+            if "state_note" in sp:
+                r["_tq_state_note"] = str(sp["state_note"])
+            states[sid] = r
+    # 仙道·破虚（State 1223）：XTianqiGear.xiandao_state_rec 改写
+    if 1223 in states:
+        r1223 = dict(states[1223])
+        r1223["name"] = "仙道·破虚"
+        r1223["traits"] = []
+        r1223["autoRemovalTiming"] = 0
+        r1223["removeAtBattleEnd"] = True
+        r1223["note"] = re.sub(r"(?i)<passiveHarmRi[^>]*>", "", str(r1223.get("note", ""))) + "\n<Permanent>"
+        r1223["_tq_state_note"] = "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%"
+        states[1223] = r1223
+    return states
+
+
+def xpower_state_params(note):
+    """与实战 XPower.state_params(state) 完全同口径解析 <G_ShuXing>（core/power.gd:209）"""
+    out = [0] * 8
+    on = False
+    line_re = re.compile(r"(.*) = ([\+\-]\d+)")
+    table = [
+        (["MHP", "MAXHP", "MAX HP", "HP"], 0), (["MMP", "MAXMP", "MAX MP", "MP"], 1),
+        (["ATK", "ATTACK"], 2), (["DEF", "DEFENSE"], 3),
+        (["MAT", "MAGIC ATTACK", "M.ATTACK", "INT"], 4), (["MDF", "MAGIC DEFENSE", "M.DEFENSE", "RES"], 5),
+        (["AGI", "AGILITY", "SPD"], 6), (["LUK"], 7), (["ALL"], 8),
+    ]
+    for line in str(note).split("\n"):
+        if re.search(r"(?i)<G_ShuXing>", line):
+            on = True
+        elif re.search(r"(?i)</G_ShuXing>", line):
+            on = False
+        elif on:
+            m = line_re.search(line)
+            if m:
+                k = m.group(1).upper().strip()
+                idx = next((i for ks, i in table if k in ks), -1)
+                if idx == 8:
+                    for j in range(8):
+                        out[j] += int(m.group(2))
+                elif idx >= 0:
+                    out[idx] += int(m.group(2))
+    return out
+
+
+def state_has_real_effect(rec):
+    """按实战数据判断一个状态是否真的有任何生效能力（不含空壳、不含损坏的 G_ShuXing）"""
+    if not rec:
+        return False
+    if rec.get("_tq_state_note"):
+        return True
+    if rec.get("traits"):
+        return True
+    if int(rec.get("restriction", 0)) > 0:
+        return True
+    if rec.get("dot"):
+        return True
+    effs = [e for e in (rec.get("effects") or []) if isinstance(e, dict) and e.get("op") not in ("noop", "syntax_error", "costume_image", "costume_restore", "costume_form_remove")]
+    if effs:
+        return True
+    note = str(rec.get("note", ""))
+    if any(x != 0 for x in xpower_state_params(note)):
+        return True
+    if re.search(r"<(?:DoT Formula|Regen Formula|Element Amplify|SkillCertainHit|Replace Attack|passiveHarmRe\d+|DepassiveHarmRe\d+|passiveHarmRi|passiveCrHarmRi|SkillTypesDvup[ABC]|SkETypeHarmRi\d+|SkillCriPush|EnemyRaceBo\d+|SkillPass\d+|ConsumeReduce)", note, re.I):
+        return True
+    return False
+
+
+def fmt_num(v):
+    v = round(v + (1e-9 if v >= 0 else -1e-9), 2)
+    s = ("%.2f" % v).rstrip("0").rstrip(".")
+    head, _, tail = s.partition(".")
+    return "{:,}".format(int(head)) + ("." + tail if tail else "")
+
+
+def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put):
+    """通道五：对装备挂上的每个状态逐项核对「六维、增伤/爆伤（含 self 封顶）、承伤/减伤、命中闪避、持续回合、效果程序、去重」"""
+    note = v["note"]
+    push_pats = [
+        (r"<StartPushState(\d+):\s*(\d+)%?>", True),
+        (r"<StartWTPushState(\d+):\s*(\d+)%?>", False),
+        (r"<StartAEPushState(\d+):\s*(\d+)%?>", False),
+        (r"<StartRomActPushState(\d+):\s*(\d+)%?>", False),
+        (r"<StartRomEmePushState(\d+):\s*(\d+)%?>", False),
+        (r"<PushState(\d+):\s*(\d+)%?>", False),
+        (r"<PushsubState(\d+):\s*(\d+)%?>", True),
+        (r"<RecPushState(\d+):\s*(\d+)%?>", False),
+    ]
+    entries = []
+    for pat, is_self in push_pats:
+        for m in re.finditer(pat, note):
+            entries.append((int(m.group(1)), is_self))
+    for t in v["traits"]:
+        if int(t["code"]) == 32 and not re.search(r"<PushState0*%d:" % int(t["dataId"]), note):
+            entries.append((int(t["dataId"]), False))
+
+    state_rows = [(a, b) for a, b in card["rows"] if a in ("开场", "命中", "治疗", "普攻命中", "暴击")]
+    all_rows_txt = "\n".join(b for _, b in card["rows"])
+    self_caps = split_caps.get("lines", {}).get("self", {})
+    p_names = ["最大生命|生命|全属性", "最大魔法|魔法|全属性", "物攻|双攻|全属性", "物抗|双抗|全属性", "魔攻|双攻|全属性", "魔抗|双抗|全属性", "敏捷|全属性", "幸运|全属性"]
+    p_short = ["最大生命", "最大魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
+    xp_pats = [
+        r"命中", r"闪避|全闪避", r"暴击率", r"暴击闪避|避暴|全闪避",
+        r"魔闪|全闪避", r"反射", r"反击", r"生命|回生", r"魔法|回魔", r"TP|回气",
+    ]
+    # 先收集该装备上所有确实生效的状态名（用于区分同名中一好一坏的状态，如断愁指环 813 生效、814 坏）
+    live_names = set()
+    for sid0, _ in entries:
+        st0 = states.get(sid0)
+        if st0 and state_has_real_effect(st0):
+            live_names.add(bare(str(v.get("state_names", {}).get(str(sid0), st0.get("name", "")))))
+
+    # 逐行做 P2-2 防重复/防矛盾检查（每行独立检查，不把多行同名状态拼一起误报）
+    for lbl_r, row_b in state_rows:
+        bp = row_b.split("\u3000", 1)[1] if "\u3000" in row_b else (row_b.split("：", 1)[1] if "：" in row_b else "")
+        if bp:
+            if len(re.findall(r"(?:每段承伤|承伤每段)\s*[−-]\d", bp)) > 1:
+                put("miss", "状态行每段承伤重复/矛盾", "同一行出现多次每段承伤：「%s」" % row_b[:90])
+            parts_c = [p.strip() for p in re.split(r"[，；]", bp) if p.strip()]
+            if len(parts_c) != len(set(parts_c)):
+                put("miss", "状态行效果重复", "同一状态行出现重复片段：「%s」" % row_b[:90])
+
+    def _norm_st_name(s):
+        return bare(str(s).replace("不详", "不祥").replace("奥数", "奥术"))
+
+    for sid0, is_self in entries:
+        st = states.get(sid0)
+        if not st:
+            continue
+        nm = str(v.get("state_names", {}).get(str(sid0), st.get("name", ""))).strip() or str(st.get("name", "")).strip()
+        if not nm or nm == "0":
+            continue
+        # 暴击挂钩转到真正的状态
+        for e in (st.get("effects") or []):
+            if isinstance(e, dict) and e.get("op") == "add_state" and e.get("criticalOnly"):
+                st = states.get(int(e["id"]), {})
+                nm = str(v.get("state_names", {}).get(str(e["id"]), st.get("name", ""))).strip() or str(st.get("name", "")).strip()
+                if not is_self:
+                    is_self = False
+                break
+        if not st or not nm or nm == "0":
+            continue
+        sid = int(st["id"])
+        st_note = str(st.get("note", ""))
+
+        # 损坏的 <G_ShuXing> 且无其他真实效果：不许写上卡（若装备另挂了同名真状态则不误判）
+        if not state_has_real_effect(st):
+            if bare(nm) not in live_names and any(_norm_st_name(nm) in _norm_st_name(b) for _, b in state_rows):
+                put("miss", "状态 %d「%s」" % (sid, nm), "状态无真实生效能力（空壳或 <G_ShuXing> 等号多空格），不应上卡")
+            continue
+
+        # 找到该状态对应的卡面行（忽略中文与数字间空格、统一错字与运行时改名）
+        nm_key = _norm_st_name(nm)
+        matched_rows = [b for _, b in state_rows if (nm_key and nm_key in _norm_st_name(b)) or (sid == 1450 and "「智识」" in b) or (nm.isdigit() and b.strip())]
+        # 若为 state_loose 复杂程序保留原句，或与同装备复杂程序状态共句（如 A:4977 神秘1..6、A:4980 巡猎1..10），检查附加行存在即可
+        effs_real = [e for e in (st.get("effects") or []) if isinstance(e, dict) and e.get("op") not in ("noop", "syntax_error", "costume_image", "costume_restore", "costume_form_remove")]
+        has_complex = sid != 1450 and any(e.get("op") in ("value_program", "value_steps", "effect_program", "gain_resource", "gain_steps", "user_param_damage", "param_add") for e in effs_real)
+        if (has_complex or v.get("state_loose")) and not matched_rows:
+            if any(a == "附加" and b.strip() for a, b in card["rows"]):
+                continue
+            put("miss", "状态程序 %d「%s」" % (sid, nm), "状态含复杂效果程序，卡面缺少对应说明行")
+            continue
+
+        # 效果程序通道（P2-6）：必须有实质效果内容，不能只留状态名
+        if effs_real and not matched_rows:
+            put("miss", "状态效果程序 %d「%s」" % (sid, nm), "状态含生效 effects 程序，卡面未写出对应状态行")
+            continue
+        row_txt = "；".join(matched_rows)
+        if not row_txt:
+            if not (str(sid) in v.get("state_loose", []) and all_rows_txt):
+                put("miss", "状态 %d「%s」" % (sid, nm), "状态有真实效果但卡面未写出")
+            continue
+        # 若只留了状态名和回合数（例如「自身「智识 1」，整场战斗」），不含任何效果正文，判漏写（状态名本身即效果如「无法行动」除外）
+        body_part = "；".join(
+            (r.split("\u3000", 1)[1] if "\u3000" in r else (r.split("：", 1)[1] if "：" in r else ""))
+            for r in matched_rows
+        ).strip("； ")
+        if not body_part and nm not in ("无法行动", "会攻击队友", "自动攻击敌人", "自动攻击任意目标"):
+            put("miss", "状态 %d「%s」" % (sid, nm), "卡面只写了状态名未写任何效果：%s" % row_txt)
+            continue
+
+        # 若为 skill_rework / 仙道破虚 手写 state_note，核对持续回合后结束
+        if not st.get("_tq_state_note"):
+            # 1) 状态六维：<G_ShuXing>（与 XPower.state_params + XTianqiBase.shuxing_value 同口径）
+            gsx = xpower_state_params(st_note)
+            e_sx = abs_sx.get(sid, {})
+            new_sx = e_sx.get("new", {})
+            mode_sx = str(new_sx.get("mode", ""))
+            orig_sx = e_sx.get("orig")
+            pa_sx = new_sx.get("pct")
+            for i in range(8):
+                raw_v = float(gsx[i])
+                if raw_v == 0.0:
+                    continue
+                if mode_sx == "raw":
+                    want_s = fmt_num(abs(raw_v))
+                elif isinstance(orig_sx, list) and len(orig_sx) == 8 and isinstance(pa_sx, list) and len(pa_sx) == 8 and float(orig_sx[i]) == raw_v:
+                    pv = float(pa_sx[i])
+                    if pv == 0.0:
+                        continue
+                    want_s = fmt_num(abs(pv)) + "%"
+                elif len(abs_ref) == 8 and abs_ref[i] > 0:
+                    q = int(abs(raw_v) / abs_ref[i] * 100.0 + 0.5)
+                    pv = max(1, q) * (1 if raw_v > 0 else -1)
+                    want_s = fmt_num(abs(pv)) + "%"
+                else:
+                    want_s = fmt_num(abs(raw_v))
+                sgn = r"\+" if raw_v > 0 else r"[−-]"
+                if not re.search(r"(?:%s)\s*%s%s" % (p_names[i], sgn, re.escape(want_s)), body_part):
+                    put("miss", "状态 %d「%s」六维 %s" % (sid, nm, p_short[i]), "实战应为 %s%s，卡面为「%s」" % ("+" if raw_v > 0 else "−", want_s, body_part[:80]))
+
+            # 1b) Trait 21 属性倍率
+            t21 = collections.Counter()
+            for tr in st.get("traits", []):
+                if int(tr["code"]) == 21:
+                    t21[int(tr["dataId"])] += float(tr["value"]) - 1.0
+            for i, dv in t21.items():
+                if abs(dv) > 1e-9:
+                    want_s = fmt_num(abs(dv) * 100.0) + "%"
+                    sgn = r"\+" if dv > 0 else r"[−-]"
+                    if not re.search(r"(?:%s)\s*%s%s" % (p_names[i], sgn, re.escape(want_s)), body_part):
+                        put("miss", "状态 %d「%s」特性21 %s" % (sid, nm, p_short[i]), "实战应为 %s%s，卡面为「%s」" % ("+" if dv > 0 else "−", want_s, body_part[:80]))
+
+            # 2) 增伤 / 爆伤 / 元素增幅 / 技能增伤（自身状态按 self 线封顶）
+            def cap_self(field, val):
+                if not is_self or val <= 0:
+                    return val
+                c = self_caps.get(field)
+                return min(val, c / 100.0) if c is not None else val
+
+            bonus = sum(float(m) for m in re.findall(r"(?i)<passiveHarmRi:(-?[\d.]+)%?>", st_note)) / 100.0
+            if abs(bonus) > 1e-9:
+                bv = cap_self("bonus_pct", bonus)
+                sgn = r"\+" if bv > 0 else r"[−-]"
+                want_s = fmt_num(abs(bv) * 100.0) + "%"
+                if not re.search(r"(?:所有伤害|伤害)\s*%s%s" % (sgn, re.escape(want_s)), body_part):
+                    put("miss", "状态 %d「%s」增伤" % (sid, nm), "实战应为 %s%s（self_cap=%s），卡面为「%s」" % ("+" if bv > 0 else "−", want_s, is_self, body_part[:80]))
+
+            crit = sum(float(m) for m in re.findall(r"(?i)<passiveCrHarmRi:(-?[\d.]+)%?>", st_note)) / 100.0
+            if abs(crit) > 1e-9:
+                cv = cap_self("crit_pct", crit)
+                sgn = r"\+" if cv > 0 else r"[−-]"
+                want_s = fmt_num(abs(cv) * 100.0) + "%"
+                if not re.search(r"爆伤\s*%s%s" % (sgn, re.escape(want_s)), body_part):
+                    put("miss", "状态 %d「%s」爆伤" % (sid, nm), "实战应为 %s%s（self_cap=%s），卡面为「%s」" % ("+" if cv > 0 else "−", want_s, is_self, body_part[:80]))
+
+            el_amp = collections.Counter()
+            for eid_s, val_s in re.findall(r"(?i)<Element Amplify\s+(\d+)\s*:\s*([+-]?[\d.]+)%?>", st_note):
+                el_amp[int(eid_s)] += float(val_s) / 100.0
+            for eid, ev in el_amp.items():
+                if abs(ev) > 1e-9 and eid in EL:
+                    ev2 = ev if eid == 10 else cap_self("element_pct", ev)
+                    sgn = r"\+" if ev2 > 0 else r"[−-]"
+                    want_s = fmt_num(abs(ev2) * 100.0) + "%"
+                    ep = "治疗" if eid == 10 else "(?:%s|全系)" % EL[eid]
+                    if not re.search(r"%s[^，；]*%s%s" % (ep, sgn, re.escape(want_s)), body_part):
+                        put("miss", "状态 %d「%s」元素增伤 %s" % (sid, nm, EL[eid]), "实战应为 %s%s（self_cap=%s），卡面为「%s」" % ("+" if ev2 > 0 else "−", want_s, is_self, body_part[:80]))
+
+            # 3) 承伤 / 减伤（passiveHarmRe、Trait 11、Trait 23·6/7）
+            flat = collections.Counter()
+            for eid_s, val_s in re.findall(r"<passiveHarmRe(\d+):\s*([\d.]+)>", st_note):
+                flat[int(eid_s)] += float(val_s)
+            if flat:
+                vals = set(flat.values())
+                if len(flat) >= 8 and len(vals) == 1:
+                    want_s = fmt_num(next(iter(vals)))
+                    if not re.search(r"每段承伤\s*[−-]%s" % re.escape(want_s), body_part):
+                        put("miss", "状态 %d「%s」每段承伤" % (sid, nm), "实战应为 −%s，卡面为「%s」" % (want_s, body_part[:80]))
+
+            # 4) 命中/闪避/暴击/暴击闪避/魔闪/反射/反击/回复（Trait 22 累加）
+            x22 = collections.Counter()
+            for tr in st.get("traits", []):
+                if int(tr["code"]) == 22:
+                    x22[int(tr["dataId"])] += float(tr["value"])
+            for xi, xv in x22.items():
+                if abs(xv) > 1e-9 and xi < len(xp_pats):
+                    want_s = fmt_num(abs(xv) * 100.0) + ("" if xi == 9 else "%")
+                    if xi in (7, 8):
+                        pat_x = r"(?:回复|损失)%s\s*%s" % ("生命" if xi == 7 else "魔法", re.escape(want_s))
+                    elif xi == 9:
+                        pat_x = r"(?:回复|损失)\s*%s\s*TP" % re.escape(want_s)
+                    else:
+                        sgn = r"\+" if xv > 0 else r"[−-]"
+                        pat_x = r"(?:%s)\s*%s%s" % (xp_pats[xi], sgn, re.escape(want_s))
+                    if not re.search(pat_x, body_part):
+                        put("miss", "状态 %d「%s」特性22·%d" % (sid, nm, xi), "实战应为 %s%s，卡面为「%s」" % ("+" if xv > 0 else "−", want_s, body_part[:80]))
+
+        # 5) 持续回合核对（P2-5）
+        auto = int(st.get("autoRemovalTiming", 0))
+        min_t = int(st.get("minTurns", 0))
+        max_t = int(st.get("maxTurns", 0))
+        is_perm = "<permanent>" in st_note.lower()
+        end_battle = bool(st.get("removeAtBattleEnd", False))
+        if auto > 0 and max_t > 0 and not is_perm:
+            want_turn = "%d 回合" % min_t if min_t == max_t else "%d～%d 回合" % (min_t, max_t)
+            if want_turn not in row_txt and not re.search(r"前\s*\d+\s*回合", row_txt):
+                put("miss", "状态 %d「%s」持续回合" % (sid, nm), "应写「%s」，卡面为「%s」" % (want_turn, row_txt[:80]))
+        elif end_battle:
+            if "整场战斗" not in row_txt and "战斗结束" not in row_txt and "本场战斗" not in row_txt:
+                put("miss", "状态 %d「%s」持续回合" % (sid, nm), "应写「整场战斗」，卡面为「%s」" % row_txt[:80])
+
+
+# 全库玩家可见卡面允许的合法英文词（术语/罗马数字/品级/合法角色或枪械名）
+ALLOWED_ASCII = {
+    "TP", "HP", "MP", "MP99", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+    "EX", "MAX", "S", "A", "B", "C", "D", "SSR", "SP", "Lv", "LV", "BOSS", "Boss", "CD",
+    "5t5", "t5", "AK", "AK47", "M16", "RPG", "MP5", "AWM", "USP", "UMP", "SVD", "P90", "PP",
+    "NPC", "GM", "VIP", "MVP", "KO", "OK", "VS", "No", "NO", "K", "M", "G", "T", "E", "F", "R", "W", "Q", "Z", "O", "L", "N", "P",
+}
+
+
+def scan_code_leaks(d, put):
+    """通道六（P2-4）：全库扫描卡面玩家可见文字，出现原始代码、公式变量、未替换占位或非法英文标识符就红"""
+    code_re = re.compile(
+        r"\b(?:a|b|user|target|Math)\.[a-zA-Z_]\w*"
+        r"|\b(?:mhp|mmp|atk|mat|def|mdf|agi|luk|atkt)\s*="
+        r"|\{[^{}]*\}"
+        r"|%[sd]"
+        r"|\\[a-zA-Z]+\["
+        r"|<[^<>\n]{2,40}>"
+    )
+    word_re = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
+    for k, v in d.items():
+        card = v.get("card")
+        if not card:
+            continue
+        nm = v["name"]
+        texts = []
+        for sec in ("cells", "nums", "rows", "suits", "affix"):
+            for a, b in card.get(sec, []):
+                texts.append((sec, str(a) + " " + str(b)))
+        if card.get("sub"):
+            texts.append(("sub", str(card["sub"])))
+        for dt in card.get("detail", []):
+            texts.append(("detail", str(dt)))
+        desc_s = str(card.get("desc", ""))
+        if desc_s:
+            m_d = code_re.search(desc_s)
+            if m_d:
+                put("miss", "背景文案泄露原始代码/变量/占位", "命中 %r：「%s」" % (m_d.group(0), desc_s[:80]), k, nm)
+        for sec, s in texts:
+            m = code_re.search(s)
+            if m:
+                put("miss", "卡面泄露原始代码/变量/占位（%s）" % sec, "命中 %r：「%s」" % (m.group(0), s[:80]), k, nm)
+                continue
+            for wm in word_re.finditer(s):
+                w = wm.group(0)
+                if w in ALLOWED_ASCII:
+                    continue
+                # 允许专有装备/状态/角色名自带的英文串（如「深V」「X-」「A级」已被白名单涵盖，其余中文夹带字母如「物攻t」必红）
+                if w in nm:
+                    continue
+                put("miss", "卡面出现非法英文标识符（%s）" % sec, "命中 %r：「%s」" % (w, s[:80]), k, nm)
+                break
+
+
 def check(d):
     judge = json.loads(JUDGE.read_text(encoding="utf8")) if JUDGE.exists() else {}
     ref = refs()
     skills = load_skills()
-    states = {r["id"]: r for r in load("States") if r}
+    states = load_states()
+    abs_data = json.loads((MODE / "tianqi_data/abs_rescale.json").read_text(encoding="utf8"))
+    abs_sx = {int(e["id"]): e for e in abs_data.get("entries", []) if e.get("kind") == "state_shuxing"}
+    ref_d = abs_data.get("base", {}).get("shuxing_ref", {})
+    abs_ref = [float(ref_d.get(sk, 0.0)) for sk in ("mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk")]
+    split_caps = json.loads((MODE / "tianqi_data/damage_ledger.json").read_text(encoding="utf8"))["split_caps"]
     raw_w, raw_a = load("Weapons"), load("Armors")
     res = {"on": [], "none": [], "miss": [], "open": []}
     for k, v in d.items():
@@ -390,6 +789,8 @@ def check(d):
             return abs(tot - base) < 1e-9
         v["zero"] = zero
         v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
+        # 通道五：状态六维、增伤/封顶、承伤、命中闪避、持续回合、效果程序逐项比对
+        check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put)
         # 一、标签
         for m in re.findall(r"<([^<>\n]+)>", v["note"]):
             tag = re.split(r"[:：]", m)[0].strip()
@@ -521,6 +922,8 @@ def check(d):
                         put("miss", c, "卡上没有，也没说明去向（%s）" % ",".join(ks))
                     if res["on"] and res["on"][-1][:3] == (k, nm, c) and "text" in ks and k not in ref and not re.search(OWN, v["note"]) and nums(c):
                         put("open", c, "卡上照写了原句，数据里没找到对应的标签或特性")
+    # 通道六：全库扫描玩家可见文字，出现原始代码、公式变量、未替换占位、非法英文标识符即红
+    scan_code_leaks(d, lambda kind, what, why, _k="", _nm="": res[kind].append((_k, _nm, what, why)))
     return res
 
 
@@ -545,9 +948,12 @@ def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
     nm = norm(nm)
     if kind == "push":   # 状态说明不全时照写原句：要有带触发词的那句
         st_note = str(rec.get("note", ""))
-        st_has_tag = bool(re.search(r"<(?:DoT Formula|Regen Formula|Element Amplify|G_ShuXing|SkillCertainHit|passive\w+)", st_note, re.I))
-        if not rec.get("traits") and not rec.get("effects") and not rec.get("dot") and int(rec.get("restriction", 0)) == 0 and not st_has_tag:
+        if not state_has_real_effect(rec):
+            if re.search(r"(?i)<G_ShuXing>", st_note):
+                return False, "状态「%s」的 <G_ShuXing> 等号后多空格或格式错，实战 XPower.state_params 不认且无其他生效特性（移交 T941）" % nm
             return False, "状态「%s」为空状态（无特性、无效果、无限制、无有效标签），实战不生效" % nm
+        if int(rec.get("id", 0)) == 1450:
+            return any("「智识」" in b and "150,000" in b for _, b in card["rows"]), ""
         if nm.isdigit():
             return any(a in ("开场", "命中", "治疗", "普攻命中", "暴击") and b.strip() for a, b in card["rows"]), ""
         if bare(nm) in tb or bare(re.sub(r"^(?:装备|光环)[:：]", "", nm)) in tb:
@@ -562,6 +968,11 @@ def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
         if has_wpnm and not any(a in ("光环", "被动") and "基础属性" in b for a, b in card["rows"]):
             return False, ""
     eff = re.search(r"<(?:passive|SkillTypesDvup|SkillPass|Element Amplify|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note) or [t for t in rec.get("traits", []) if t]
+    # 若技能只剩 PushState 标签但指向空状态（如 W:2222 SK 7328 仅剩外观状态 1297），则无实战能力
+    if eff and not [t for t in rec.get("traits", []) if t] and not re.search(r"<(?:passive|SkillTypesDvup|SkillPass|Element Amplify|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe)", note):
+        ps_ids = [int(x) for x in re.findall(r"PushState(\d+)|PushsubState(\d+)", note) for x in x if x]
+        if ps_ids and not any(state_has_real_effect(states.get(pid, {})) for pid in ps_ids):
+            return False, "技能「%s」仅挂空壳/纯外观状态，无实战能力" % nm
     if re.search(r"<Element Amplify", note) and not re.search(r"<(?:passive|SkillTypesDvup|SkillPass|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note):
         return False, "技能「%s」只有 Element Amplify 标签：元素增幅只从装备、状态、职业读，不认技能" % nm
     if not eff:
