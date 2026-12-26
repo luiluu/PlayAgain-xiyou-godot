@@ -15,7 +15,7 @@ const _STOP_NAMES := {
 	"异常": true, "减益": true, "常驻": true, "强化": true, "弱化": true, "封印": true,
 	"冷却": true, "消耗": true, "效果": true, "附加": true, "等级": true, "极限": true,
 	"追击": true, "普通": true, "全体": true, "单体": true, "随机": true, "自身": true,
-	"燃烧": true, "破甲": true, "再次释放": true, "无法战斗": true, "阵亡": true,
+	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "无法战斗": true, "阵亡": true,
 }
 
 ## 状态名按状态类别着淡色（下划细虚线与弹窗标题共用）
@@ -148,7 +148,7 @@ static func extract_hints(obj: Dictionary) -> Array:
 							add_id.call(int(m.get_string(1)))
 	var note := str(obj.get("note", ""))
 	if note != "":
-		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|RecPushState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
+		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|StartRomActPushState|StartRomEmePushState|HitTraitState|RecPushState|PushsubState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
 			add_id.call(int(m.get_string(1)))
 		for m2 in _rx("(?i)addState\\(\\s*(\\d+)\\s*\\)").search_all(note):
 			add_id.call(int(m2.get_string(1)))
@@ -277,6 +277,9 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 					break
 			if conflict:
 				continue
+			# T959：属于通用停用词（如「防御」「必中」「暴击」）的提示状态，先按上下文确认确为状态引用（带任意引号、后接「状态／效果」或受施加词引导且词边界清晰），避免把「暴击率」「每次 3 段物理伤害，必中」「防御按攻防比例结算」等误标
+			if is_hint and _STOP_NAMES.has(nm) and not _is_stop_hint_state_ref(text, idx, nlen):
+				continue
 			# 避免把更长词的一部分误标（如「暴怒肘击」里误标「暴怒」；若在 hints 中或前后是边界则放行）
 			if not is_hint and not (_is_name_boundary(text, idx, idx + nlen) and _is_applied(text, idx, idx + nlen)):
 				continue
@@ -357,8 +360,24 @@ static func _is_name_boundary(text: String, start: int, end: int) -> bool:
 	return false
 
 
+static func _is_stop_hint_state_ref(text: String, idx: int, nlen: int) -> bool:
+	var end := idx + nlen
+	# 1. 任意成对引号包住的状态词：「」、』『、“”、""、‘’、''
+	if idx > 0 and end < text.length():
+		var lch := text[idx - 1]
+		var rch := text[end]
+		if (lch == "「" and rch == "」") or (lch == "『" and rch == "』") or (lch == "“" and rch == "”") or (lch == "\"" and rch == "\"") or (lch == "‘" and rch == "’") or (lch == "'" and rch == "'"):
+			return true
+	# 2. 紧接「状态／效果」且左侧为分隔符或常见领词（如「2 回合的防御效果」「处于防御状态」）
+	var left_clean := idx == 0 or _is_sep_char(text[idx - 1]) or text[idx - 1] in ["的", "附", "加", "挂", "获", "得", "于", "受", "带", "含", "为"]
+	if left_clean and end + 2 <= text.length() and text.substr(end, 2) in ["状态", "效果"]:
+		return true
+	# 3. 完整词边界且有「施加／附加／获得／进入／免疫／解除」等动词引导（如「附加必中」）
+	return _is_name_boundary(text, idx, end) and _is_applied(text, idx, end)
+
+
 static func _is_sep_char(ch: String) -> bool:
-	return ch in [" ", "　", "·", "、", "，", ",", "。", "；", ";", "：", ":", "（", "(", "）", ")", "「", "」", "『", "』", "+", "＋", "-", "−", "/", "／", "\n", "\t"]
+	return ch in [" ", "　", "·", "、", "，", ",", "。", "；", ";", "：", ":", "（", "(", "）", ")", "「", "」", "『", "』", "“", "”", "\"", "‘", "’", "'", "+", "＋", "-", "−", "/", "／", "\n", "\t"]
 
 
 static func state_color(state_id: int) -> Color:

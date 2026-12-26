@@ -497,6 +497,10 @@ static func off_slot_low(kind: int, id: int) -> bool:
 
 ## 怪物表这一行掷不掷。all_rows：连交给通用掉落的行也算（异化装备挑本体用），但搬走的绝世行一样不算
 static func row_open(s: XState, kind: int, id: int, raw: float, all_rows := false, enemy_id := -1) -> bool:
+	if XTianqi.active(s):
+		var tbl := "Items" if kind == 1 else ("Weapons" if kind == 2 else ("Armors" if kind == 3 else ""))
+		if tbl == "" or str(XDB.rec(tbl, id).get("name", "")).strip_edges() == "":
+			return false  # T959：启封过滤无名空白记录（如 Item 2878），面板不列、实战不掉；西游档不动
 	if enemy_id == F33_ENEMY and kind == 2 and id == F33_WEAPON and f33_on(s):
 		return false  # T868：这一行改由 _f33_drops 给
 	if moved_row(s, kind, id, raw):

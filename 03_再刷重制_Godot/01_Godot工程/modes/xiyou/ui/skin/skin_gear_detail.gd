@@ -511,7 +511,7 @@ func _draw_body() -> void:
 			var text := XStatText.show(str(r.text))
 			var dim := bool(r.get("dim", false))   # 没凑够件数的套装档：名目和正文都压暗，不标状态（同右边详情牌）
 			var base_col: Color = row_colors(r)[1]
-			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st and not dim else []
+			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st and not dim and not bool(r.get("flavor", false)) else []
 			var lx := _label_w(r)
 			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
 				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:

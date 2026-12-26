@@ -2817,7 +2817,7 @@ static func flat_rows(obj: Dictionary, actor = null) -> Array:
 	var out := []
 	for part in [cells, [{"nums": b.nums, "cols": 2, "text": ""}] if not b.nums.is_empty() else [], b.rows,
 			[{"nums": b.affix, "cols": 1, "text": ""}] if not b.affix.is_empty() else [], b.suits,
-			Array(str(b.desc).split("\n", false)).map(func(l): return {"text": l, "color": XUiSkin.TEXT_3}), detail]:
+			Array(str(b.desc).split("\n", false)).map(func(l): return {"text": l, "color": XUiSkin.TEXT_3, "flavor": true}), detail]:
 		if part.is_empty():
 			continue
 		if not out.is_empty():
