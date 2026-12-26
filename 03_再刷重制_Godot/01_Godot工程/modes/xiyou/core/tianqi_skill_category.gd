@@ -2056,7 +2056,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			kv_rows = kv_rows.filter(func(x): return str(x.get("label", "")) != "伤害")
 		for row in (pov.rows as Array):
 			var rlbl := str(row.label)
-			var rtxt := str(row.text)
+			var rtxt := _fill(str(row.text), obj, actor)
 			var hi := rtxt.begins_with("▶") or rlbl in ["伤害", "特质"]
 			kv_rows.append({"label": rlbl, "text": rtxt, "color": XUiSkin.TEXT if hi else XUiSkin.TEXT_2, "verbatim": true})
 	else:
@@ -2149,6 +2149,8 @@ static func _fill(text: String, obj: Dictionary, actor) -> String:
 	for m in _prx("\\{(turns|state):(\\d+)\\}").search_all(text):
 		var st := XDB.rec("States", int(m.get_string(2)))
 		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))))
+	for m in _prx("\\{approx:(\\d+)\\}").search_all(text):  # T898：非线性招式按当前角色实时算等价约数（换装自动变），无角色（图鉴／秘籍）写简短人话
+		out = out.replace(m.get_string(), _approx_damage(int(m.get_string(1)), actor))
 	for m in _prx("\\{dmg:(\\d+)\\}").search_all(text):  # 说到别的招时，写那一招的实际倍率和段数
 		var other := XDB.rec("Skills", int(m.get_string(1)))
 		out = out.replace(m.get_string(), _with_hits(str(real_formula(other, actor).get("main", "")), real_hits(other)))
@@ -2162,6 +2164,92 @@ static func _fill(text: String, obj: Dictionary, actor) -> String:
 		if k == "hp" and out.contains("{revive}"):
 			out = out.replace("{revive}", _fmt_num2(v + (XTianqiSkillPeak.revive_add(actor, obj) * 100.0 if actor is XActor else 0.0)) + "%")
 	return out
+
+
+## T898：全库 24 招「属性乘属性」与 8 招「属性乘暴击／命中／熟练」的实时等价约数（保留 1 位小数，换装自动更新；无 actor 时返回简短人话，不写算式）
+static func _approx_damage(sid: int, actor) -> String:
+	var has_a := actor is XActor
+	# 1. 雷遁 4 招：(2000 + 双攻 * k) * (双攻 / div)
+	const THUNDER := {7838: [20.0, 1000.0], 7839: [20.0, 800.0], 7840: [40.0, 1000.0], 7841: [40.0, 1000.0]}
+	if THUNDER.has(sid):
+		if not has_a:
+			return "伤害随双攻成倍提升"
+		var s := maxf(float(actor.atk) + float(actor.mat), 1.0)
+		var cfg: Array = THUNDER[sid]
+		var n := (2000.0 + s * float(cfg[0])) * (s / float(cfg[1])) / s
+		return "约 双攻 ×%.1f" % n
+	# 2. 风遁 4 招：每段 3000 + (敏捷 − 幸运) * k * (1000 + 敏捷 + 幸运) / 1000
+	const WIND := {7842: [15.0, 5], 7843: [25.0, 3], 7844: [35.0, 5], 7845: [60.0, 2]}
+	if WIND.has(sid):
+		var cfg: Array = WIND[sid]
+		var hits := int(cfg[1])
+		if not has_a:
+			return "每段伤害随敏捷高于幸运的差值成倍提升 · %d 段" % hits
+		var agi := float(actor.agi)
+		var luk := float(actor.luk)
+		if agi <= luk:
+			return "每段约 3000 · %d 段" % hits
+		var v := 3000.0 + (agi - luk) * float(cfg[0]) * (1000.0 + agi + luk) / 1000.0
+		return "每段约 敏捷 ×%.1f · %d 段" % [v / maxf(agi, 1.0), hits]
+	# 3. 火遁 4 招（魔攻 × 当前魔法）与水遁 4 招（魔攻 × 最大魔法）
+	const FIRE := {7826: [15.0, 1000.0], 7827: [25.0, 1500.0], 7828: [35.0, 1000.0], 7829: [35.0, 1000.0]}
+	if FIRE.has(sid):
+		if not has_a:
+			return "伤害随魔攻与当前魔法成倍提升"
+		var cfg: Array = FIRE[sid]
+		var mat := maxf(float(actor.mat), 1.0)
+		var v := 3000.0 + mat * float(cfg[0]) * (1.0 + float(actor.mp) / float(cfg[1]))
+		return "约 魔攻 ×%.1f" % (v / mat)
+	const WATER := {7834: [15.0, 1200.0], 7835: [15.0, 1500.0], 7836: [35.0, 1500.0], 7837: [100.0, 1000.0]}
+	if WATER.has(sid):
+		if not has_a:
+			return "伤害随魔攻与最大魔法成倍提升"
+		var cfg: Array = WATER[sid]
+		var mat := maxf(float(actor.mat), 1.0)
+		var v := 3000.0 + mat * float(cfg[0]) * (1.0 + float(actor.mmp) / float(cfg[1]))
+		return "约 魔攻 ×%.1f" % (v / mat)
+	# 4. 老版剑*非天 5 招（双攻 × 熟练度与暴击率）
+	const FEITIAN := {
+		10073: [25.0, 1.5, 2, true],
+		10074: [35.0, 2.0, 2, false],
+		10075: [55.0, 3.0, 4, false],
+		10076: [45.0, 2.5, 3, false],
+		10483: [15.0, 1.0, 1, false],
+	}
+	if FEITIAN.has(sid):
+		var cfg: Array = FEITIAN[sid]
+		var hits := int(cfg[2])
+		if not has_a:
+			return "伤害随双攻、暴击率与剑诀进度提升" if sid == 10483 else "每段伤害随双攻、暴击率与熟练提升 · %d 段" % hits
+		var atk := float(actor.atk)
+		var mat := float(actor.mat)
+		var s := maxf(atk + mat, 1.0)
+		var ml := float(XSkillMastery.level(actor, sid))
+		var mult := 1.0 + ml + float(actor.cri) * float(cfg[1])
+		var v := (atk + mat) * float(cfg[0]) * mult if bool(cfg[3]) else (atk * float(cfg[0]) + mat * float(cfg[0]) * mult)
+		return "约 双攻 ×%.1f" % (v / s) if hits == 1 else "每段约 双攻 ×%.1f · %d 段" % [v / s, hits]
+	# 5. 老版三尊封神剑 3 招（双攻 × 命中率与暴击率）
+	const SANZUN := {10086: 20.0, 10087: 30.0, 10088: 40.0}
+	if SANZUN.has(sid):
+		if not has_a:
+			return "每段伤害随双攻、命中率与暴击率提升 · 4 段"
+		var s := maxf(float(actor.atk) + float(actor.mat), 1.0)
+		var v := (3000.0 + s * float(SANZUN[sid])) * (1.0 + float(actor.hit) * 2.0 + float(actor.cri) * 2.0)
+		return "每段约 双攻 ×%.1f · 4 段" % (v / s)
+	# 6. 万剑归一／二 7 招（物攻 × 双方敏捷，含目标敏捷故按 b.agi=0 算下限）
+	const WANJIAN := {
+		9917: [15.0, 12.0, false], 9918: [15.0, 36.0, false], 9919: [15.0, 12.0, false], 9920: [45.0, 12.0, false],
+		9921: [15.0, 12.0, true], 9922: [15.0, 12.0, true], 9923: [15.0, 24.0, true],
+	}
+	if WANJIAN.has(sid):
+		if not has_a:
+			return "伤害随物攻与双方敏捷成倍提升"
+		var cfg: Array = WANJIAN[sid]
+		var atk := maxf(float(actor.atk), 1.0)
+		var ml_mul := 1.0 + float(XSkillMastery.level(actor, sid)) if bool(cfg[2]) else 1.0
+		var v := (3000.0 + atk * float(cfg[0])) * float(cfg[1]) * (1.0 + float(actor.agi) * 0.008) * ml_mul
+		return "约 物攻 ×%.1f 起" % (v / atk)
+	return ""
 
 
 ## 常见一眼即明的基础状态名（无需在完整说明里重复解释）

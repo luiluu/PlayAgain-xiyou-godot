@@ -932,8 +932,20 @@ func _check_review_fixes(s: XState) -> void:
 	var s7501: String = flat_sk.call(7501)
 	var s4808: String = flat_sk.call(4808)
 	var s4811: String = flat_sk.call(4811)
-	var s7839: String = flat_sk.call(7839)
-	var s10073: String = flat_sk.call(10073)
+	var s4814: String = flat_sk.call(4814)
+	var flat_no_actor := func(sid: int) -> String:
+		var old_c = XHelpCard.cost_actor
+		var old_s = XHelpCard.scene_actor
+		XHelpCard.cost_actor = null
+		XHelpCard.scene_actor = null
+		var rec := XDB.rec("Skills", sid)
+		var d := XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 300.0), rec, null)
+		XHelpCard.cost_actor = old_c
+		XHelpCard.scene_actor = old_s
+		return JSON.stringify(d.get("sections", []))
+	var s7839_no_actor: String = flat_no_actor.call(7839)
+	var s7854_no_actor: String = flat_no_actor.call(7854)
+	var s10073_no_actor: String = flat_no_actor.call(10073)
 	var s10509: String = flat_sk.call(10509)
 	var s10206: String = flat_sk.call(10206)
 	var s10069: String = flat_sk.call(10069)
@@ -945,15 +957,55 @@ func _check_review_fixes(s: XState) -> void:
 		and s7496.contains("物攻 +10%") and not s7496.contains("120%")
 		and s7498.contains("双抗 +10%") and not s7498.contains("120%")
 		and s7501.contains("暴击伤害 +30%") and not s7501.contains("200%")
-		and s4808.contains("单体＋溅射") and s4808.contains("末段波及全体")
-		and s4811.contains("单体＋溅射") and s4811.contains("末段波及全体")
-		and s7839.contains("（2000 ＋ 双攻 ×20）×（双攻 ÷ 800）")
-		and s10073.contains("每段（物攻 ×25 ＋ 魔攻 ×25）×（1 ＋ 技能等级 ＋ 暴击率 ×1.5）· 2 段")
+		and s4808.contains("单体＋溅射") and s4808.contains("末段波及全体") and s4808.contains("罗天星耀") and not s4808.contains("心法邪练") and not s4808.contains("已含心法")
+		and s4811.contains("单体＋溅射") and s4811.contains("末段波及全体") and s4811.contains("望舒御月") and not s4811.contains("心法邪练") and not s4811.contains("已含心法")
+		and s4814.contains("单体＋溅射") and s4814.contains("末段波及全体") and s4814.contains("魂武搅天") and not s4814.contains("已含心法")
+		and s7839_no_actor.contains("伤害随双攻成倍提升") and not s7839_no_actor.contains("÷")
+		and s7854_no_actor.contains("按自身生命魔法与双方双抗差造成伤害") and not s7854_no_actor.contains("÷")
+		and s10073_no_actor.contains("每段伤害随双攻、暴击率与熟练提升 · 2 段") and not s10073_no_actor.contains("×25")
 		and s10509.contains("三教极元") and s10509.contains("双抗 +20%")
 		and s10206.contains("双抗最多按七成计算") and not s10206.contains("67%")
 		and s10069.contains("累计命中 5 段爆发一次") and s7303.contains("倒下自动施放，不耗魔法")
 		and fk_nick == "银翼天空霸主" and mm_nick == "无尽噬龙暴君",
-		{"7495": s7495, "7496": s7496, "7498": s7498, "7501": s7501, "4808": s4808, "4811": s4811, "7839": s7839, "10073": s10073, "10509": s10509, "10206": s10206, "10069": s10069, "7303": s7303, "fk": fk_nick, "mm": mm_nick})
+		{"7495": s7495, "7496": s7496, "7498": s7498, "7501": s7501, "4808": s4808, "4811": s4811, "4814": s4814, "7839": s7839_no_actor, "7854": s7854_no_actor, "10073": s10073_no_actor, "10509": s10509, "10206": s10206, "10069": s10069, "7303": s7303, "fk": fk_nick, "mm": mm_nick})
+	# T898续：风味句进淡色背景行不在附加、超赛1-4完整说明合为一节、动态约数随角色属性更新、启封状态页收口（西游档一字不动）
+	var c8015 := _card(8015)
+	var c8015_secs := JSON.stringify(c8015.get("sections", []))
+	var c10008_secs := JSON.stringify(_card(10008).get("sections", []))
+	var c10563_d: Array = _card(10563).get("detail_sections", [])
+	var c10563_rows: Array = c10563_d[0].get("rows", []) if not c10563_d.is_empty() else []
+	_check("t898_flavor_desc_and_saiyan_merge",
+		str(c8015.get("desc", "")).contains("抡起斧头就砍") and not c8015_secs.contains("抡起斧头就砍")
+		and c10008_secs.contains("自身眩晕 1 回合") and not c10008_secs.contains("趴下")
+		and c10563_rows.size() == 1 and str(c10563_rows[0].get("text", "")).begins_with("超赛1："),
+		{"8015_desc": c8015.get("desc", ""), "10563_rows": c10563_rows})
+	var a_dyn := s.actor(1)
+	var base_7839 := JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", 7839), "skill", false, 300.0), XDB.rec("Skills", 7839), a_dyn))
+	var old_wpn = a_dyn.equips[0] if not a_dyn.equips.is_empty() else null
+	if a_dyn.equips.is_empty():
+		a_dyn.equips.append(null)
+	a_dyn.equips[0] = XGear.template("weapon", 1854)
+	var high_7839 := JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", 7839), "skill", false, 300.0), XDB.rec("Skills", 7839), a_dyn))
+	a_dyn.equips[0] = old_wpn
+	var rx_mul := RegEx.create_from_string("约 双攻 ×(\\d+\\.\\d)")
+	var m1 := rx_mul.search(base_7839)
+	var m2 := rx_mul.search(high_7839)
+	_check("t898_dynamic_approx_updates_with_stats",
+		m1 != null and m2 != null and float(m2.get_string(1)) > float(m1.get_string(1))
+		and not base_7839.contains("÷") and not high_7839.contains("÷"),
+		{"m1": m1.get_string(0) if m1 != null else base_7839, "m2": m2.get_string(0) if m2 != null else high_7839})
+	var st_a := _actor(1)
+	var tq_ops := XSkinStatusPage.body_ops(st_a, 0)
+	var tq_txts: Array = tq_ops.filter(func(op): return str(op[0]) == "text").map(func(op): return str(op[1]))
+	var dim_hex := "#" + XUiSkin.TEXT_3.to_html(false)
+	var has_dim_zero: bool = tq_ops.any(func(op): return str(op[0]) == "text" and str(op[1]) == "0%" and str(op[8]) == dim_hex)
+	var has_dim_100: bool = tq_ops.any(func(op): return str(op[0]) == "text" and str(op[1]) == "100%" and str(op[8]) == dim_hex)
+	_check("t898_status_page_tq_cleanup",
+		tq_txts.has("物攻") and tq_txts.has("魔攻") and tq_txts.has("物抗") and tq_txts.has("魔抗")
+		and tq_txts.has("生命回复") and tq_txts.has("魔法回复") and tq_txts.has("TP 回复") and tq_txts.has("TP 充能") and tq_txts.has("受疗") and tq_txts.has("药剂效果")
+		and not tq_txts.has("物理攻击") and not tq_txts.has("生命恢复速率") and not tq_txts.has("能量自动回复率") and not tq_txts.has("特技补充率")
+		and has_dim_zero and has_dim_100,
+		{"txts": tq_txts.slice(0, 30), "dim0": has_dim_zero, "dim100": has_dim_100})
 
 
 func _card(sid: int) -> Dictionary:
