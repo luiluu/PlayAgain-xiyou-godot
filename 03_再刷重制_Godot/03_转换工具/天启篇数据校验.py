@@ -6308,15 +6308,16 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
             for f, ids in WEAK_B5A_REFS(skills, states) if ok else ():
                 for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
                     _need_ref(bad, '%s.b5a.%s' % (w, f), ids, x)
-        if 'b5b' in e:  # 卡 5B（T906）：XTianqiWeakB5B._p 读，正整数或技能号列表；技能号、状态号要在库里或新号表里
+        if 'b5b' in e:  # 卡 5B（T906／T910）：XTianqiWeakB5B._p 读，正整数或技能号列表；技能号、状态号要在库里或新号表里
             fd = e['b5b']
             ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
             check(w + '.b5b', ok, '要是 {名字: 正整数或技能号列表}：%r' % (fd,))
-            for f, ids in (('skill', skills), ('need', skills), ('rain', skills), ('arrows', skills), ('bursts', skills), ('state', states)) if ok else ():
+            for f, ids in (('skill', skills), ('fillers', skills), ('burst', skills), ('need', skills), ('rain', skills), ('arrows', skills), ('bursts', skills), ('state', states)) if ok else ():
                 for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
                     _need_ref(bad, '%s.b5b.%s' % (w, f), ids, x)
-            if ok and 'stack_pct' in fd:
-                check(w + '.b5b.stack_pct', fd['stack_pct'] <= 100, '百分比不超过 100：%r' % fd['stack_pct'])
+            for f in ('stack_pct', 'cut_pct'):
+                if ok and f in fd:
+                    check('%s.b5b.%s' % (w, f), fd[f] <= 100, '百分比不超过 100：%r' % fd[f])
         if 'b3b' in e:  # 卡 3B（T911）：XTianqiWeakB3B._p 读，正整数或编号列表；技能号、状态号要在库里或新号表里
             fd = e['b3b']
             ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())

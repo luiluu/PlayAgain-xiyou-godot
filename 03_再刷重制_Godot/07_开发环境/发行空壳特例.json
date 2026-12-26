@@ -5,6 +5,7 @@
   "XTianqiAffixBattle.weapon_steal": "heal",
   "XTianqiWeakB5A.ai_hold": "0",
   "XTianqiWeakB5A.dragon": "0",
+  "XTianqiWeakB5B.hp_cost_info": "{\"hp\": 0, \"replace_mp\": false}",
   "XTianqiAbyssWeapons.absorb_shield": "t.absorb_shield(value)",
   "XTianqiAbyssWeapons.aegis_guard": "value",
   "XTianqiAbyssWeapons.heal_value": "value",
