@@ -168,6 +168,8 @@ static func _collect(v: Dictionary) -> Dictionary:
 			12: raw["dr:%d" % id] = float(raw.get("dr:%d" % id, 1.0)) * x
 			14: raw["imm:%d" % id] = 1.0
 	for code in [34, 61]:
+		if code == 61 and XTianqiLedger.uncap_actions_on() and v.has("restriction") and int(v.get("id", 0)) in XTianqiLedger.LEGACY_APLUS_STATES:
+			continue  # T826：启封已清掉 4 件旧装开局再动状态（244/690/764/805）与精神酒（652）的 trait 61
 		for t in XTianqiLedger.nine_kept_traits_of(v, code):
 			if code == 34 or int(t.get("dataId", 0)) == 0:
 				add.call("hits" if code == 34 else "act", float(t.value))
@@ -1043,14 +1045,30 @@ static func state_effect(st: Dictionary, self_cap := false) -> String:
 	var po := _state_poison_text(st)
 	if po != "":
 		segs.append(po)
-	# 效果程序：复活与结算伤害倍率
+	# 效果程序：复活（实读 cond.below 概率）与结算伤害倍率（走 XTianqiLedger.POOL_LIVE 归池／停用）
+	var live_row := XTianqiLedger._live_row(st) if XTianqiLedger.pool_on("POOL_LIVE") else {}
+	var live_done := false
 	for e in st.get("effects", []):
 		if not (e is Dictionary):
 			continue
 		var op := str(e.get("op", ""))
 		if op == "revive":
-			_add_new(segs, "受到致命伤害时立即复活")
+			var below := float((e.get("cond", {}) as Dictionary).get("below", 0.0)) if e.get("cond") is Dictionary else 0.0
+			_add_new(segs, "受到致命伤害时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受到致命伤害时立即复活")
 		elif op == "mul" and str(e.get("phase", "")) == "confirm" and e.has("k"):
+			if not live_row.is_empty() and float(e.k) > 1.0:
+				if not live_done:
+					live_done = true
+					if str(live_row.get("action", "")) == "pool":
+						var add_v := float(int(live_row.get("add", 0))) / 100.0
+						var cap_kind := str(live_row.get("cap", ""))
+						if cap_kind == "nine" and XTianqiLedger.split_caps_on():
+							add_v = minf(add_v, XTianqiLedger.split_cap_line("equip", "bonus_pct", 0.10))
+						elif cap_kind == "secret":
+							add_v = minf(add_v, XTianqiBase.secret_slot(XTianqiLedger.nine_cap("secret_slot")))
+						if add_v > 0.0:
+							_add_new(segs, "所有伤害 " + _pct(add_v))
+				continue  # stop（如 W:2025 ST 2300 天顶剑）不乘也不进池，直接跳过
 			_add_new(segs, "造成伤害结果 ×%s" % _n(float(e.k)))
 	# 行动限制
 	match int(st.get("restriction", 0)):
@@ -1111,6 +1129,8 @@ static func state_effect(st: Dictionary, self_cap := false) -> String:
 		segs.append(p_seg)
 	if cap.has("x7"):
 		var x7 := float(cap.x7)
+		if x7 > 0.0 and XTianqiLedger.split_caps_on():
+			x7 = minf(x7, XTianqiLedger.split_cap_regen("actor_pct", 10.0))  # 角色自带每回合回血封顶 10%（cap_actor_hrg）
 		segs.append("每回合%s生命 %s%%" % ["回复" if x7 > 0.0 else "损失", _n(absf(x7) * 100.0)])
 		cap.erase("x7")
 	if cap.has("x8"):
@@ -1786,11 +1806,15 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			out.extra.append({"label": "附加", "text": sent + (" · 唯一" if uniq else "")})
 			continue
 		if not dead_push.is_empty() and not code_fx(obj) and not own_code and (_rx("战斗开始|开战|开场|附带|附加|施加|添加|造成.*伤害.*(?:概率|几率|使)|进入战斗|开局|命中时|暴击时|使目标|使敌|全队|友军").search(inner) != null or dead_push.any(func(dp): return str(dp.name) != "" and (inner.contains(str(dp.name)) or fx != "" and str(dp.name).begins_with(fx)))):
+			var dp_aplus := dead_push.any(func(dp): return int(dp.sid) in XTianqiLedger.LEGACY_APLUS_STATES)
 			var keep_dp := []
 			for c in _split(inner):
 				var ks_dp := _keys_of(c, st, note)
 				if not ks_dp.is_empty() and ks_dp.all(func(k): return st.has(k)):
 					_note("row", c, ks_dp)
+					continue
+				if dp_aplus and _rx("再动|吻月|子午乾坤|持续\\s*\\d+").search(c) != null:
+					_note("dead", c, ["act"])
 					continue
 				if _rx("附带|附加|施加|添加|造成.*伤害|虚弱剧毒|冰冷|减速|敏捷|全属性|所有属性|物攻|魔攻|物抗|魔抗|双攻|双抗|护甲|持续\\s*\\d+(?:[~～-]\\d+)?\\s*回合|使目标|使敌|进入战斗|开局|开场|冲锋|大鹏|火目|陨星|斩魄|魔拥|音晨|畏手畏脚|戒尘|飞龙|断愁").search(c) != null:
 					_note("none", c, ["empty_or_missing_state"])
@@ -1799,8 +1823,8 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			if keep_dp.is_empty():
 				continue
 			inner = "，".join(PackedStringArray(keep_dp))
-		if not code_fx(obj) and not own_code and _rx("额外(?:造成|增加|攻击|释放)\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|再次释放|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
-			_note("none", inner, ["no_code_hits"])  # 无代码钩子/已被 drop_if 剥离的额外段数或再释放
+		if not code_fx(obj) and not own_code and not note.contains("<AgainUse") and _rx("额外(?:造成|增加|攻击|释放)\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|(?:影杀|跳跃射击|坍缩黑洞|炎柱术|灵光连刃|狂风斧法).*再次释放|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
+			_note("none", inner, ["no_code_hits"])  # 无代码钩子/已被 drop_if 剥离的额外段数或招式再释放
 			continue
 		if not code_fx(obj) and not own_code and not st.keys().any(func(k): return str(k).begins_with("cri:")) and _rx("袭杀暴击率").search(inner) != null:
 			_note("none", inner, ["no_code_hits"])  # W:1025 袭击者：Skill 790 已 drop_if 移除分支
@@ -1811,7 +1835,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		if push.is_empty() and fixed.is_empty() and not code_fx(obj) and not own_code and _rx("攻击有\\d+%的?(?:概率|几率)附加\\d+点真实伤害").search(inner) != null:
 			_note("none", inner, ["no_code_hook"])
 			continue
-		if not push_txt.contains("结果 ×") and not push_txt.contains("伤害 ×") and not code_fx(obj) and not own_code and _rx("(?:造成(?:所有)?伤害结果|战技终伤结果)\\s*[×xX*+＋]\\s*\\d").search(inner) != null:
+		if not push_txt.contains("结果 ×") and not push_txt.contains("伤害 ×") and not code_fx(obj) and not own_code and _rx("(?:造成(?:所有)?伤害结果|战技终伤结果|结算伤害)\\s*[×xX*+＋]\\s*\\d").search(inner) != null:
 			_note("none", inner, ["no_code_confirm"])
 			continue
 		if not st.keys().any(func(k): return str(k).begins_with("skp:")) and not code_fx(obj) and not own_code and _rx("(?:影杀|碎骨腿)伤害").search(inner) != null:

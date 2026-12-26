@@ -395,7 +395,7 @@ func _t938_review_fixes(_s: XState) -> void:
 		["armor", 3753, ["爆伤 +50%，所有伤害 +15%，整场战斗"], ["+55%"]],
 		["weapon", 1201, ["全队「灼热武器」　火焰伤害 +75%，整场战斗"], []],
 		["weapon", 1827, ["全队「扶摇千里」　全系伤害 +75%，3 回合"], []],
-		["weapon", 1713, ["全队「桃太郎」　爆伤 +150%"], []],
+		["weapon", 1713, ["全队「桃太郎」　爆伤 +150%，3 回合"], ["再动"]],
 	]
 	var bad_23 := []
 	for c in p23_cases:
@@ -452,6 +452,50 @@ func _t938_review_fixes(_s: XState) -> void:
 	_check("T938 P2-6 真我之钥去背景伪被动", not w2222.contains("执拗的花朵") and not w2222.contains("被动 "), w2222)
 	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("10,000 + 幸运 ×125 持续伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
 	_check("T938 P3-3 遁龙柱暴击闪避合写 −50%", w1678.contains("暴击闪避 −50%") and not w1678.contains("暴击闪避 −25%"), w1678)
+	# P2-7：五件「造成伤害结果 ×k」按实战归池／停用实读（第七节定稿照抄）
+	var p27_cases := [
+		["weapon", 2010, ["开场 自身「紫炎」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×2.49"]],
+		["weapon", 2011, ["开场 自身「紫炎混沌」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×10"]],
+		["weapon", 1868, ["开场 自身「落炎之语」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×1.3"]],
+		["weapon", 4002, ["自身「极光剑一」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×1.2"]],
+		["weapon", 2025, ["开场 自身「天顶剑」　免疫死亡，整场战斗"], ["造成伤害结果", "结算伤害 ×2", "×2"]],
+	]
+	var bad_27 := []
+	for c in p27_cases:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_27.append([c[0], c[1], got])
+	_check("T938 P2-7 归池状态按实战 +10% 写、天顶剑停用倍率去掉", bad_27.is_empty(), bad_27)
+	# P2-8：四件旧装再动（T826 清理）去掉，其余效果保留；对照组神魔战纹保留再动
+	var p28_cases := [
+		["armor", 4304, ["开场 全队「星痕」　敏捷 +36%，3 回合"], ["吻月", "再动"]],
+		["weapon", 1410, ["怨魂之力:幽魂", "免疫怨魂之力:暴戾、破阵——狂攻"], ["再动"]],
+		["weapon", 1713, ["开场 全队「桃太郎」　爆伤 +150%，3 回合"], ["再动"]],
+		["weapon", 1834, ["限制 占用副手"], ["子午乾坤", "再动"]],
+		["armor", 4536, ["再动 +20%"], []],
+	]
+	var bad_28 := []
+	for c in p28_cases:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_28.append([c[0], c[1], got])
+	_check("T938 P2-8 四件已清理再动去掉、对照组保留", bad_28.is_empty(), bad_28)
+	# P2-9：三件状态每回合回血按 cap_actor_hrg 封顶 10% 写，回魔 100% 不动
+	var p29_cases := [
+		["armor", 4116, ["每回合回复生命 10%，每回合回复魔法 100%"], ["回复生命 100%"]],
+		["armor", 4135, ["每回合回复生命 10%，每回合回复魔法 100%"], ["回复生命 100%"]],
+		["armor", 4136, ["每回合回复生命 10%，每回合回复魔法 100%"], ["回复生命 100%"]],
+	]
+	var bad_29 := []
+	for c in p29_cases:
+		var got: String = flat_txt.call(c[0], c[1])
+		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+			bad_29.append([c[0], c[1], got])
+	_check("T938 P2-9 状态回血封顶 10%、回魔 100% 不动", bad_29.is_empty(), bad_29)
+	# P3-4：不朽的龙鳞复活概率 60% 实读（丹书铁券无 below 保持立即复活）
+	var a4968: String = flat_txt.call("armor", 4968)
+	var w1232: String = flat_txt.call("weapon", 1232)
+	_check("T938 P3-4 复活状态按 cond.below 实读概率", a4968.contains("受到致命伤害时 60% 概率复活") and not a4968.contains("立即复活") and w1232.contains("受到致命伤害时立即复活"), [a4968, w1232])
 
 
 func _click(c: Control, at: Vector2, down: bool) -> void:
@@ -956,7 +1000,7 @@ func _xiyou() -> void:
 		C.ENABLED = false
 		if x != str(XSkinItemPage.card_data(t).sections) or x.contains("nums"):
 			diff.append(i)
-	for aid in [132, 241, 271, 483, 484, 491, 498, 574, 648, 1023, 1086, 1179, 1566, 1584, 1713, 1714, 3560, 3600, 3604, 3670, 3753, 3785, 3875, 3900, 3902, 4012, 4027, 4076, 4131, 4137, 4141, 4242, 4256, 4330, 4331, 4336, 4535, 4544, 4975, 4976, 5198, 7904, 7911]:
+	for aid in [132, 241, 271, 483, 484, 491, 498, 574, 648, 1023, 1086, 1179, 1566, 1584, 1713, 1714, 3560, 3600, 3604, 3670, 3753, 3785, 3875, 3900, 3902, 4012, 4027, 4076, 4116, 4131, 4135, 4136, 4137, 4141, 4242, 4256, 4304, 4330, 4331, 4336, 4535, 4544, 4968, 4975, 4976, 5198, 7904, 7911]:
 		var t := XGear.template("armor", aid)
 		if t.is_empty():
 			continue
@@ -965,7 +1009,7 @@ func _xiyou() -> void:
 		C.ENABLED = false
 		if x != str(XSkinItemPage.card_data(t).sections) or x.contains("nums"):
 			diff.append(["A", aid])
-	for wid in [36, 46, 67, 402, 472, 732, 1025, 1100, 1159, 1177, 1183, 1201, 1226, 1355, 1356, 1503, 1504, 1588, 1644, 1667, 1673, 1675, 1678, 1681, 1684, 1692, 1694, 1742, 1760, 1827, 1842, 1849, 1851, 1859, 1860, 2001, 2222]:
+	for wid in [36, 46, 67, 402, 472, 732, 1025, 1100, 1159, 1177, 1183, 1201, 1226, 1355, 1356, 1410, 1503, 1504, 1588, 1644, 1667, 1673, 1675, 1678, 1681, 1684, 1692, 1694, 1713, 1742, 1760, 1827, 1834, 1842, 1849, 1851, 1859, 1860, 1868, 2001, 2010, 2011, 2025, 2222, 4002]:
 		var t := XGear.template("weapon", wid)
 		if t.is_empty():
 			continue

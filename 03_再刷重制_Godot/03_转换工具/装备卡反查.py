@@ -448,19 +448,38 @@ def xpower_state_params(note):
     return out
 
 
-def state_has_real_effect(rec):
-    """按实战数据判断一个状态是否真的有任何生效能力（不含空壳、不含损坏的 G_ShuXing）"""
+LEGACY_APLUS_STATES = {244, 690, 764, 805, 652}
+
+
+def state_has_real_effect(rec, live_pool=None):
+    """按实战数据判断一个状态是否真的有任何生效能力（不含空壳、不含损坏的 G_ShuXing、不含 T826 已清掉的再动和 stop 停用倍率）"""
     if not rec:
         return False
+    sid = int(rec.get("id", 0))
     if rec.get("_tq_state_note"):
         return True
-    if rec.get("traits"):
+    # 过滤掉 T826 已清理的 trait 61（再动）
+    traits = [
+        t for t in (rec.get("traits") or [])
+        if not (sid in LEGACY_APLUS_STATES and int(t.get("code", 0)) == 61)
+    ]
+    if traits:
         return True
     if int(rec.get("restriction", 0)) > 0:
         return True
     if rec.get("dot"):
         return True
-    effs = [e for e in (rec.get("effects") or []) if isinstance(e, dict) and e.get("op") not in ("noop", "syntax_error", "costume_image", "costume_restore", "costume_form_remove")]
+    live_row = (live_pool or {}).get(sid, {})
+    effs = []
+    for e in (rec.get("effects") or []):
+        if not isinstance(e, dict):
+            continue
+        op = e.get("op")
+        if op in ("noop", "syntax_error", "costume_image", "costume_restore", "costume_form_remove"):
+            continue
+        if op == "mul" and e.get("phase") == "confirm" and float(e.get("k", 1.0)) > 1.0 and live_row.get("action") == "stop":
+            continue
+        effs.append(e)
     if effs:
         return True
     note = str(rec.get("note", ""))
@@ -478,8 +497,8 @@ def fmt_num(v):
     return "{:,}".format(int(head)) + ("." + tail if tail else "")
 
 
-def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put):
-    """通道五：对装备挂上的每个状态逐项核对「六维、增伤/爆伤（含 self 封顶）、承伤/减伤、命中闪避、持续回合、效果程序、去重」"""
+def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_pool, put):
+    """通道五：对装备挂上的每个状态逐项核对「六维、增伤/爆伤（含 self 封顶）、承伤/减伤、命中闪避、回血封顶、归池/停用、再动清理、复活概率、持续回合、效果程序、去重」"""
     note = v["note"]
     push_pats = [
         (r"<StartPushState(\d+):\s*(\d+)%?>", True),
@@ -502,6 +521,8 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put):
     state_rows = [(a, b) for a, b in card["rows"] if a in ("开场", "命中", "治疗", "普攻命中", "暴击")]
     all_rows_txt = "\n".join(b for _, b in card["rows"])
     self_caps = split_caps.get("lines", {}).get("self", {})
+    equip_bonus_cap = float(split_caps.get("lines", {}).get("equip", {}).get("bonus_pct", 10)) / 100.0
+    actor_hrg_cap = float(split_caps.get("regen", {}).get("actor_pct", 10.0)) / 100.0
     p_names = ["最大生命|生命|全属性", "最大魔法|魔法|全属性", "物攻|双攻|全属性", "物抗|双抗|全属性", "魔攻|双攻|全属性", "魔抗|双抗|全属性", "敏捷|全属性", "幸运|全属性"]
     p_short = ["最大生命", "最大魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
     xp_pats = [
@@ -512,7 +533,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put):
     live_names = set()
     for sid0, _ in entries:
         st0 = states.get(sid0)
-        if st0 and state_has_real_effect(st0):
+        if st0 and state_has_real_effect(st0, live_pool):
             live_names.add(bare(str(v.get("state_names", {}).get(str(sid0), st0.get("name", "")))))
 
     # 逐行做 P2-2 防重复/防矛盾检查（每行独立检查，不把多行同名状态拼一起误报）
@@ -548,10 +569,10 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put):
         sid = int(st["id"])
         st_note = str(st.get("note", ""))
 
-        # 损坏的 <G_ShuXing> 且无其他真实效果：不许写上卡（若装备另挂了同名真状态则不误判）
-        if not state_has_real_effect(st):
+        # 损坏的 <G_ShuXing> 或 T826 已清再动后为空壳：不许写上卡（若装备另挂了同名真状态则不误判）
+        if not state_has_real_effect(st, live_pool):
             if bare(nm) not in live_names and any(_norm_st_name(nm) in _norm_st_name(b) for _, b in state_rows):
-                put("miss", "状态 %d「%s」" % (sid, nm), "状态无真实生效能力（空壳或 <G_ShuXing> 等号多空格），不应上卡")
+                put("miss", "状态 %d「%s」" % (sid, nm), "状态无真实生效能力（空壳、损坏 <G_ShuXing> 或 T826 已清再动），不应上卡")
             continue
 
         # 找到该状态对应的卡面行（忽略中文与数字间空格、统一错字与运行时改名）
@@ -672,23 +693,60 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put):
                     if not re.search(r"每段承伤\s*[−-]%s" % re.escape(want_s), body_part):
                         put("miss", "状态 %d「%s」每段承伤" % (sid, nm), "实战应为 −%s，卡面为「%s」" % (want_s, body_part[:80]))
 
-            # 4) 命中/闪避/暴击/暴击闪避/魔闪/反射/反击/回复（Trait 22 累加）
+            # 4) 命中/闪避/暴击/暴击闪避/魔闪/反射/反击/回复（Trait 22 累加；通道 5c：正回血 x7 按 cap_actor_hrg 封顶）
             x22 = collections.Counter()
             for tr in st.get("traits", []):
                 if int(tr["code"]) == 22:
                     x22[int(tr["dataId"])] += float(tr["value"])
             for xi, xv in x22.items():
                 if abs(xv) > 1e-9 and xi < len(xp_pats):
-                    want_s = fmt_num(abs(xv) * 100.0) + ("" if xi == 9 else "%")
+                    eff_xv = min(xv, actor_hrg_cap) if (xi == 7 and xv > 0) else xv
+                    want_s = fmt_num(abs(eff_xv) * 100.0) + ("" if xi == 9 else "%")
                     if xi in (7, 8):
                         pat_x = r"(?:回复|损失)%s\s*%s" % ("生命" if xi == 7 else "魔法", re.escape(want_s))
                     elif xi == 9:
                         pat_x = r"(?:回复|损失)\s*%s\s*TP" % re.escape(want_s)
                     else:
-                        sgn = r"\+" if xv > 0 else r"[−-]"
+                        sgn = r"\+" if eff_xv > 0 else r"[−-]"
                         pat_x = r"(?:%s)\s*%s%s" % (xp_pats[xi], sgn, re.escape(want_s))
                     if not re.search(pat_x, body_part):
-                        put("miss", "状态 %d「%s」特性22·%d" % (sid, nm, xi), "实战应为 %s%s，卡面为「%s」" % ("+" if xv > 0 else "−", want_s, body_part[:80]))
+                        put("miss", "状态 %d「%s」特性22·%d" % (sid, nm, xi), "实战应为 %s%s，卡面为「%s」" % ("+" if eff_xv > 0 else "−", want_s, body_part[:80]))
+
+            # 通道 5a（P2-7）：状态确认阶段 mul 归池／停用逐项核对
+            live_row = live_pool.get(sid, {})
+            for e in effs_real:
+                if e.get("op") == "mul" and e.get("phase") == "confirm" and float(e.get("k", 1.0)) > 1.0:
+                    if live_row:
+                        if re.search(r"造成伤害结果\s*×", body_part):
+                            put("miss", "状态 %d「%s」归池/停用" % (sid, nm), "启封已归池或停用，不应写「造成伤害结果 ×k」：「%s」" % body_part[:80])
+                        if live_row.get("action") == "pool":
+                            add_v = float(int(live_row.get("add", 0))) / 100.0
+                            if live_row.get("cap") == "nine":
+                                add_v = min(add_v, equip_bonus_cap)
+                            want_s = fmt_num(add_v * 100.0) + "%"
+                            if not re.search(r"所有伤害\s*\+%s" % re.escape(want_s), body_part):
+                                put("miss", "状态 %d「%s」归池增伤" % (sid, nm), "归池后实战应为「所有伤害 +%s」，卡面为「%s」" % (want_s, body_part[:80]))
+                    else:
+                        want_k = fmt_num(float(e["k"]))
+                        if not re.search(r"造成伤害结果\s*×%s" % re.escape(want_k), body_part):
+                            put("miss", "状态 %d「%s」确认倍率" % (sid, nm), "实战应为「造成伤害结果 ×%s」，卡面为「%s」" % (want_k, body_part[:80]))
+                elif e.get("op") == "revive":
+                    below = float((e.get("cond") or {}).get("below", 0.0)) if isinstance(e.get("cond"), dict) else 0.0
+                    if 0.0 < below < 1.0:
+                        want_p = fmt_num(below * 100.0) + "%"
+                        if not re.search(r"%s\s*概率复活" % re.escape(want_p), body_part):
+                            put("miss", "状态 %d「%s」复活概率" % (sid, nm), "实战复活概率为 %s，卡面为「%s」" % (want_p, body_part[:80]))
+
+            # 通道 5b（P2-8）：再动清理 T826 核对（LEGACY_APLUS_STATES 不许写再动；其余合法再动必须写对数）
+            if sid in LEGACY_APLUS_STATES:
+                if "再动" in body_part:
+                    put("miss", "状态 %d「%s」再动已清理" % (sid, nm), "T826 已清掉该状态再动，卡面不应写「再动」：「%s」" % body_part[:80])
+            else:
+                act_v = sum(float(tr["value"]) for tr in st.get("traits", []) if int(tr["code"]) == 61 and int(tr.get("dataId", 0)) == 0)
+                if abs(act_v) > 1e-9:
+                    want_a = fmt_num(abs(act_v) * 100.0) + "%"
+                    if not re.search(r"再动\s*\+%s" % re.escape(want_a), body_part):
+                        put("miss", "状态 %d「%s」再动" % (sid, nm), "实战应为「再动 +%s」，卡面为「%s」" % (want_a, body_part[:80]))
 
         # 5) 持续回合核对（P2-5）
         auto = int(st.get("autoRemovalTiming", 0))
@@ -768,7 +826,9 @@ def check(d):
     abs_sx = {int(e["id"]): e for e in abs_data.get("entries", []) if e.get("kind") == "state_shuxing"}
     ref_d = abs_data.get("base", {}).get("shuxing_ref", {})
     abs_ref = [float(ref_d.get(sk, 0.0)) for sk in ("mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk")]
-    split_caps = json.loads((MODE / "tianqi_data/damage_ledger.json").read_text(encoding="utf8"))["split_caps"]
+    dl_data = json.loads((MODE / "tianqi_data/damage_ledger.json").read_text(encoding="utf8"))
+    split_caps = dl_data["split_caps"]
+    live_pool = {int(e["id"]): e for e in dl_data.get("state_confirm_class", {}).get("pool", [])}
     raw_w, raw_a = load("Weapons"), load("Armors")
     res = {"on": [], "none": [], "miss": [], "open": []}
     for k, v in d.items():
@@ -789,8 +849,8 @@ def check(d):
             return abs(tot - base) < 1e-9
         v["zero"] = zero
         v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
-        # 通道五：状态六维、增伤/封顶、承伤、命中闪避、持续回合、效果程序逐项比对
-        check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, put)
+        # 通道五：状态六维、增伤/封顶、承伤、命中闪避、回血封顶、归池/停用、再动清理、复活概率、持续回合、效果程序逐项比对
+        check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_pool, put)
         # 一、标签
         for m in re.findall(r"<([^<>\n]+)>", v["note"]):
             tag = re.split(r"[:：]", m)[0].strip()
@@ -809,7 +869,7 @@ def check(d):
             if want in ("push", "skill"):
                 i = int(re.search(r"(\d+)$", tag).group(1)) if want == "push" else int(re.search(r"\d+", m[len(tag):]).group())
                 rec = (states if want == "push" else skills).get(i, {})
-                got, note = linked(want, rec, card, tb, states, v["state_names"] if want in ("push", "state") else {}, v["state_loose"])
+                got, note = linked(want, rec, card, tb, states, v["state_names"] if want in ("push", "state") else {}, v["state_loose"], live_pool=live_pool)
                 put("on" if got else "none" if note else "miss", "标签 <%s>" % m[:60], note or why)
             elif want == "own":
                 put("on", "标签 <%s>" % m[:60], why)
@@ -837,7 +897,7 @@ def check(d):
             if want is None:
                 put("none", what, why)
             elif want in ("state", "skill"):
-                got, note = linked("push" if want == "state" else "skill", (states if want == "state" else skills).get(t["dataId"], {}), card, tb, states, v["state_names"] if want in ("push", "state") else {}, v["state_loose"])
+                got, note = linked("push" if want == "state" else "skill", (states if want == "state" else skills).get(t["dataId"], {}), card, tb, states, v["state_names"] if want in ("push", "state") else {}, v["state_loose"], live_pool=live_pool)
                 put("on" if got else "none" if note else "miss", what, note or why)
             else:
                 put("on" if want(v, t) else "miss", what, why)
@@ -937,7 +997,7 @@ def loose(c, t):
     return bool(n) and n <= {"%g" % float(x) for x in m} and sum(1 for a, b in zip(zh, zh[1:]) if a + b in t) >= max(1, len(zh) // 3)
 
 
-def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
+def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False, live_pool=None):
     """挂的状态、带来的技能在卡上有没有提到。返回 (有没有, 不用写的理由)"""
     nm = str(names.get(str(rec.get("id")), rec.get("name", ""))).strip()
     if not rec or nm in ("", "0"):
@@ -948,7 +1008,9 @@ def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
     nm = norm(nm)
     if kind == "push":   # 状态说明不全时照写原句：要有带触发词的那句
         st_note = str(rec.get("note", ""))
-        if not state_has_real_effect(rec):
+        if not state_has_real_effect(rec, live_pool):
+            if int(rec.get("id", 0)) in LEGACY_APLUS_STATES:
+                return False, "再动、攻击次数、再释放在启封九线停用（T826 清理旧装再动状态）"
             if re.search(r"(?i)<G_ShuXing>", st_note):
                 return False, "状态「%s」的 <G_ShuXing> 等号后多空格或格式错，实战 XPower.state_params 不认且无其他生效特性（移交 T941）" % nm
             return False, "状态「%s」为空状态（无特性、无效果、无限制、无有效标签），实战不生效" % nm
@@ -971,7 +1033,7 @@ def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
     # 若技能只剩 PushState 标签但指向空状态（如 W:2222 SK 7328 仅剩外观状态 1297），则无实战能力
     if eff and not [t for t in rec.get("traits", []) if t] and not re.search(r"<(?:passive|SkillTypesDvup|SkillPass|Element Amplify|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe)", note):
         ps_ids = [int(x) for x in re.findall(r"PushState(\d+)|PushsubState(\d+)", note) for x in x if x]
-        if ps_ids and not any(state_has_real_effect(states.get(pid, {})) for pid in ps_ids):
+        if ps_ids and not any(state_has_real_effect(states.get(pid, {}), live_pool) for pid in ps_ids):
             return False, "技能「%s」仅挂空壳/纯外观状态，无实战能力" % nm
     if re.search(r"<Element Amplify", note) and not re.search(r"<(?:passive|SkillTypesDvup|SkillPass|SkETypeHarmRi|ConsumeReduce|SkillCriPush|DepassiveHarmRe|\w*PushState)", note):
         return False, "技能「%s」只有 Element Amplify 标签：元素增幅只从装备、状态、职业读，不认技能" % nm
