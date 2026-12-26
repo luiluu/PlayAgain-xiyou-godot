@@ -57,5 +57,64 @@
  "W:92": {
   "再动+1": "特性 61 在启封九线停用且 skill_rework.json 已移除；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters",
   "伤害+100%": "启封 skill_rework.json 去掉了 passiveHarmRi；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
+ },
+ "A:1033": {
+  "炽烈火柱会额外造成2段伤害": "技能 784（general_books.json）与 1004（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:3664": {
+  "奥术波动额外攻击2次": "技能 282（general_books.json）与 288/8087（skill_rework.json）已 drop_if 移除或改指向 3746，104/160/163 也已 drop_if，实战不生效"
+ },
+ "A:3723": {
+  "奥术波动额外攻击3次": "技能 282（general_books.json）与 288/8087（skill_rework.json）已 drop_if 移除 3723 分支，实战不生效"
+ },
+ "A:3742": {
+  "奥术波动额外攻击6次": "技能 282（general_books.json）与 288/8087（skill_rework.json）已 drop_if 移除 3742 分支，实战不生效"
+ },
+ "A:935": {
+  "冻结术额外造成2段伤害": "唯一可学技能 785 已在 general_books.json 通过 drop_if 移除装备判断分支（799/802/808 无学习来源），实战不生效"
+ },
+ "A:4977": {
+  "全属性+200+": "原版 Random Variance 随机浮动说明，基础属性格已按实算显示；state_effects.gd MYSTERY_ARMOR 仅管 6 个神秘状态",
+  "-1000~+1000": "原版 Random Variance 随机浮动说明，基础属性格已按实算显示；state_effects.gd MYSTERY_ARMOR 仅管 6 个神秘状态"
+ },
+ "W:1527": {
+  "最大TP值 +10": "启封 skill_rework.json 用 traits_remove 移除了原带 passiveEXTTP 的技能 3577，当前实战无最大 TP 效果（停产专武，待 T941 拍板）"
+ },
+ "W:1544": {
+  "最大TP值 +20": "启封 skill_rework.json 用 traits_remove 移除了原带 passiveEXTTP 的技能 3578，当前实战无最大 TP 效果（停产专武，待 T941 拍板）"
+ },
+ "A:1002": {
+  "精准射杀额外造成一段伤害": "技能 789（general_books.json）与 1871（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:1003": {
+  "精准射杀额外造成一段伤害": "技能 789（general_books.json）与 1871（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:1008": {
+  "肆虐之风会额外释放一次": "技能 787（general_books.json）与 788（skill_rework.json）均已 drop_if 移除装备判断分支（10472 无学习来源），实战不生效"
+ },
+ "A:1052": {
+  "肆虐之风会额外造成一段伤害": "技能 787（general_books.json）与 788（skill_rework.json）均已 drop_if 移除装备判断分支（10472 无学习来源），实战不生效",
+  "这次释放时会获得75点": "技能 787（general_books.json）与 788（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:480": {
+  "钉刺射击及后跳射击会额外造成一次伤害": "技能 117 与 453 均已在 general_books.json 通过 drop_if 移除装备判断分支（455 无学习来源），实战不生效"
+ },
+ "A:481": {
+  "碎骨腿会额外释放一次": "唯一调用公共事件 73 的技能 452 已在 general_books.json 通过 effects_remove 移除 CE 73，实战不生效",
+  "这次会回复15TP值": "唯一调用公共事件 73 的技能 452 已在 general_books.json 通过 effects_remove 移除 CE 73，实战不生效"
+ },
+ "A:484": {
+  "奥术波动伤害次数+4": "技能 282（general_books.json）与 288/8087（skill_rework.json）均已 drop_if 移除 484 分支，实战不生效"
+ },
+ "A:942": {
+  "斩杀额外造成一段伤害": "技能 791（general_books.json）与 869（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "W:1024": {
+  "流沙冲锋": "技能 321/944/1108/2415（skill_rework.json）与 794（general_books.json）均已 drop_if 移除武器判断分支（2409 无学习来源），实战不生效",
+  "狂怒冲锋及无畏冲锋额外造成2次伤害": "技能 321/944/1108/2415（skill_rework.json）与 794（general_books.json）均已 drop_if 移除武器判断分支，实战不生效"
+ },
+ "W:673": {
+  "冲锋": "技能 321/1108/2415（skill_rework.json）与 449（general_books.json）均已 drop_if 移除武器判断分支（2409 无学习来源），实战不生效",
+  "流沙冲锋及狂怒冲锋额外造成2次伤害": "技能 321/1108/2415（skill_rework.json）与 449（general_books.json）均已 drop_if 移除武器判断分支，实战不生效"
  }
 }

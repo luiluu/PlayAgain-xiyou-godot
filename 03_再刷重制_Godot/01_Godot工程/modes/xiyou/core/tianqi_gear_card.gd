@@ -12,11 +12,12 @@ const PARAM := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏
 const NAMES := {
 	"暴击闪避率": ["x3"], "暴击闪避": ["x3"], "爆闪": ["x3"], "暴闪": ["x3"], "魔法闪避率": ["x4"], "魔法闪避": ["x4"], "魔闪": ["x4"],
 	"魔法反射率": ["x5"], "魔法反射": ["x5"], "魔法反击": ["x5"], "所有闪避率": ["x1", "x3", "x4"], "所有闪避": ["x1", "x3", "x4"], "全闪避": ["x1", "x3", "x4"],
-	"反击率": ["x6"], "反击": ["x6"], "暴击率": ["x2"], "暴击": ["x2"], "命中率": ["x0"], "命中": ["x0"], "闪避率": ["x1"], "闪避": ["x1"],
+	"反击率": ["x6"], "反击": ["x6"], "暴击概率": ["x2"], "暴击几率": ["x2"], "暴击率": ["x2"], "暴击": ["x2"], "命中率": ["x0"], "命中": ["x0"], "闪避率": ["x1"], "闪避": ["x1"],
 	"攻击速度": ["spd"], "攻速": ["spd"], "爆伤": ["crit"], "暴击伤害": ["crit"], "暴伤": ["crit"], "爆击伤害": ["crit"],
 	"伤害": ["bonus"], "伤害加成": ["bonus"], "所有伤害": ["bonus"], "终伤": ["bonus"], "最终伤害": ["bonus"], "造成伤害": ["bonus"], "造成的伤害": ["bonus"],
 	"全伤": ["el"], "全属性伤害": ["el"], "全属性伤": ["el"], "全元素伤": ["el"], "全元素伤害": ["el"], "所有元素伤害": ["el"], "所有元素伤": ["el"], "所有属性伤害": ["el"],
 	"最大生命值": ["p0"], "最大生命": ["p0"], "生命上限": ["p0"], "生命值": ["p0"], "生命": ["p0"], "最大魔法值": ["p1"], "最大魔法": ["p1"], "魔法上限": ["p1"], "魔法值": ["p1"], "魔法": ["p1"],
+	"生命值自动回复": ["x7"], "魔法值自动回复": ["x8"],
 	"物理攻击力": ["p2"], "物理攻击": ["p2"], "攻击力": ["p2"], "物攻": ["p2"], "防御力": ["p3"], "物理防御": ["p3"], "防御": ["p3"], "物防": ["p3"],
 	"魔法攻击力": ["p4"], "魔法攻击": ["p4"], "魔攻": ["p4"], "魔法防御": ["p5"], "魔防": ["p5"], "敏捷": ["p6"], "幸运": ["p7"],
 	"双攻": ["p2", "p4"], "双防": ["p3", "p5"], "双抗": ["p3", "p5"], "所有属性": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"], "全属性": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"],
@@ -256,11 +257,11 @@ static func capped(item: Dictionary, key: String, v: float) -> float:
 
 static func _cap_field(key: String) -> String:
 	var field := ""
-	if key == "bonus" or key.begins_with("wt:"):
+	if key == "bonus":
 		field = "bonus_pct"
 	elif key == "crit":
 		field = "crit_pct"
-	elif key.begins_with("sk"):
+	elif key.begins_with("sk") or key.begins_with("wt:"):
 		field = "skill_pct"
 	elif key.begins_with("el:"):
 		field = "element_pct"
@@ -322,6 +323,7 @@ static func stat_row(k: String, v: float) -> Array:
 			0: return ["仇恨", "×" + _n(v)]
 			1: return ["防御", "减伤效果 ×" + _n(v)]
 			2: return ["受疗", "×" + _n(v)]
+			3: return ["药效", "药剂回复 ×" + _n(v)]
 			4: return ["魔耗", "×" + _n(v)]
 			5: return ["充能", "×" + _n(v)]
 			6: return ["承伤", "物理 " + _pct(v - 1.0)]
@@ -736,16 +738,20 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 					else:  # 挂钩在目标身上：要目标自己暴击才触发，状态也落在目标自己身上（XStateEffects 的 establish 只跑攻击者自己的状态）
 						who = "目标下次暴击时，给它自己"
 			var eff := state_effect(st)
+			if eff == "" and st.get("traits", []).is_empty() and st.get("effects", []).is_empty() and not st.has("dot") and int(st.get("restriction", 0)) == 0 and not str(st.get("note", "")).contains("<SkillCertainHit"):
+				continue  # 空状态（如邪光领域）：实战无任何效果，不上卡
 			for tr in st.get("traits", []):  # 状态说明漏写的免死（天顶剑四回合）
 				if int(tr.get("code", 0)) == 14 and int(tr.dataId) == 1 and not eff.contains("免疫"):
 					eff += ("；" if eff != "" else "") + "免疫死亡"
 			var turns := XTianqiStateTip.turns_text(st).replace("~", "～")
-			var t: String = ("%d%% 概率" % pct if pct < 100 else "") + who + ("附加" if lbl != "开场" else "") + "「%s」" % nm
+			var show_turns := "整场战斗" if turns == "本场战斗" or (turns == "常驻" and bool(st.get("removeAtBattleEnd", false))) else turns
+			var nm_show := "" if nm.is_valid_int() else "「%s」" % nm
+			var t: String = ("%d%% 概率" % pct if pct < 100 else "") + who + ("附加" if lbl != "开场" and nm_show != "" else "") + nm_show
 			if eff != "" and eff != nm:
-				t += "　" + eff
-			if turns != "" and turns != "本场战斗" and turns != "常驻" and not eff.contains("回合"):
-				t += "，" + turns
-			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "state": nm, "pct": pct, "sid": m.get_string(1)})
+				t += ("　" if nm_show != "" else "：") + eff
+			if show_turns != "" and show_turns != "常驻" and not eff.contains("回合") and not eff.contains("战斗结束") and not eff.contains("整场战斗"):
+				t += "，" + show_turns
+			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": _state_shield_text(st) != "" or _state_poison_text(st) != "", "state": nm, "pct": pct, "sid": m.get_string(1)})
 	return out
 
 
@@ -758,34 +764,147 @@ static func loose_states(note: String, traits: Array) -> Array:
 static func state_whole(st: Dictionary, eff: String) -> bool:
 	if eff == "":
 		return false
+	if _state_shield_text(st) != "" or _state_poison_text(st) != "":
+		return true
 	if st.has("dot") and _rx("回合结束|每回合").search(eff) == null:
 		return false
 	for e in st.get("effects", []):
-		if str(e.get("phase", "")) in ["confirm", "react", "respond"] and _rx("结果 ×|造成伤害|受到|承伤|伤害加成|复活|免").search(eff) == null:
+		if str(e.get("phase", "")) in ["confirm", "react", "respond"] and _rx("结果 ×|造成伤害|受到|承伤|伤害加成|复活|免|抵抗").search(eff) == null:
 			return false
 	return true
 
 
+## 护盾状态（value_query element_contains，如闪电护盾 612、真诚祷告 614、杏黄大阵 641）：从实际数据实读，覆盖抄错的 StateNote
+static func _state_shield_text(st: Dictionary) -> String:
+	for e in st.get("effects", []):
+		if str(e.get("op", "")) == "value_query" and str(e.get("query", "")) == "element_contains" and bool(e.get("remove_self", false)):
+			var eid := int(e.get("element", 0))
+			var ename := _element(eid)
+			if not bool(e.get("present", false)):
+				if eid <= 0 or ename == "" or ename == "治疗":
+					return "抵抗 1 次伤害"
+				return "抵抗 1 次除%s以外的伤害" % ename
+			if ename != "":
+				return "抵抗 1 次%s伤害" % ename
+	return ""
+
+
+## 叠层毒状态（poison_tick program AST，如紫毒 488/505/506/831、鬼气 498、指甲油 703、死亡之眼 460）：从 AST 实读公式，不写死系数
+static func _state_poison_text(st: Dictionary) -> String:
+	for e in st.get("effects", []):
+		if str(e.get("op", "")) == "poison_tick" and e.get("program") is Dictionary:
+			var prog: Dictionary = e.program
+			var env := {}
+			for step in prog.get("steps", []):
+				if step is Dictionary and str(step.get("op", "")) == "set":
+					env[str(step.get("name", ""))] = _ast_expr(step.get("value", {}), env)
+			var expr := str(env.get(str(prog.get("result", "value")), "")).strip_edges()
+			if expr != "":
+				return "每层每回合受到%s伤害" % expr
+	return ""
+
+
+static func _ast_expr(node, env: Dictionary) -> String:
+	if not (node is Dictionary):
+		return ""
+	match str(node.get("op", "")):
+		"literal":
+			return _n(float(node.get("value", 0.0)))
+		"local":
+			var nm := str(node.get("name", ""))
+			if nm == "stacks":
+				return "__STACKS__"
+			return str(env.get(nm, nm))
+		"property":
+			var pmap := {"atk": "物攻", "mat": "魔攻", "def": "物抗", "mdf": "魔抗", "agi": "敏捷", "luk": "幸运", "mhp": "生命上限", "mmp": "魔法上限", "level": "等级"}
+			return str(pmap.get(str(node.get("name", "")), str(node.get("name", ""))))
+		"binary":
+			var op := str(node.get("operator", ""))
+			var l := _ast_expr(node.get("left", {}), env)
+			var r := _ast_expr(node.get("right", {}), env)
+			if op == "*":
+				if l == "__STACKS__":
+					return r
+				if r == "__STACKS__":
+					return l
+				if r == "1":
+					return l
+				if l == "1":
+					return r
+				if l.contains(" ＋ ") or l.contains(" − "):
+					l = "（%s）" % l
+				if r.contains(" ＋ ") or r.contains(" − "):
+					r = "（%s）" % r
+				return "%s ×%s" % [l, r]
+			if op == "+":
+				return "%s ＋ %s" % [l, r]
+			if op == "-":
+				return "%s − %s" % [l, r]
+	return ""
+
+
+## 从状态备注的 <DoT Formula: ...> 实读持续伤害（与 XTianqiStateTip 同源）
+static func _state_dot_text(st: Dictionary) -> String:
+	var m := _rx("(?i)<DoT Formula:\\s*([^>]+)>").search(str(st.get("note", "")))
+	if m == null:
+		return ""
+	var id := int(st.get("id", 0))
+	var dot_e := XTianqiBase.abs_entry("state_dot", id)
+	var expr := m.get_string(1).strip_edges()
+	if not dot_e.is_empty() and str(dot_e.get("new", {}).get("mode", "")) != "raw":
+		var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
+		var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
+		if dot_e.get("new", {}).has("base") and m_mat != null:
+			return "每回合受到生命上限 %d%% ＋ 魔攻 ×%s 持续伤害" % [pct, m_mat.get_string(1)]
+		if pct > 0:
+			return "每回合受到生命上限 %d%% 持续伤害" % pct
+	return "每回合受到 %s 持续伤害" % XTianqiStateTip._humanize_formula(expr)
+
+
 ## 状态的效果。没写说明、照特性拼出来的「最大生命 90%」改成「最大生命 −10%」
 static func state_effect(st: Dictionary) -> String:
-	var t := XTianqiStateTip.effect_text(st)
-	if t == "":
-		var raw := _collect(st)
-		var cap := {}
-		for k in raw:
-			cap[k] = capped(st, k, float(raw[k]))
-		var ps := []
-		for r in stat_rows(cap):
-			var txt := str(r.text)
-			if r.label == "承伤" and txt.begins_with("每段"):
-				ps.append(txt.insert(2, "承伤"))
-			elif r.label in ["增伤", "技能", "招式", "武具", "掉落"]:
-				ps.append(txt)
-			else:
-				ps.append(str(r.label) + " " + txt)
-		t = "，".join(PackedStringArray(ps))
+	var sh := _state_shield_text(st)
+	var po := _state_poison_text(st)
+	var t := sh if sh != "" else po if po != "" else XTianqiStateTip.effect_text(st)
+	if t == "" and str(st.get("note", "")).contains("<SkillCertainHitss>"):
+		t = "全部技能必中"
+	var dot_txt := _state_dot_text(st)
+	if dot_txt != "" and sh == "" and po == "":
+		if t == "" or _rx("回合结束时造成|持续伤害").search(t) != null and not t.contains(dot_txt):
+			t = dot_txt  # 优先实读真实 <DoT Formula>，替换抄错的旧 StateNote（如 ST 834 怒龙之击）
+		elif not t.contains("每回合") and not t.contains("回合结束"):
+			t = (t + "，" if t != "" else "") + dot_txt
+	var raw := _collect(st)
+	var cap := {}
+	for k in raw:
+		cap[k] = capped(st, k, float(raw[k]))
+	var extra_ps := []
+	var has_num := _rx("\\d").search(t) != null
+	for r in stat_rows(cap):
+		var rk := str(r.get("key", ""))
+		# t 为空，或 t 不含数字（如 ST 517 魔法使 StateNote 只写「每回合自动恢复魔法值」），或状态另挂备注被动（如 ST 637 不详之力、ST 226 牛头人附体）时补齐
+		var is_note_passive := rk in ["bonus", "crit"] or rk.get_slice(":", 0) in ["el", "eln", "sk", "skp", "wt", "pen", "flat", "use", "cri", "race"]
+		if t != "" and has_num and not is_note_passive:
+			continue
+		var txt := str(r.text)
+		var piece := ""
+		if r.label == "承伤" and txt.begins_with("每段"):
+			piece = txt.insert(2, "承伤")
+		elif r.label == "增伤":
+			piece = txt if txt.contains("伤害") else txt.insert(txt.rfind(" "), "伤害")
+		elif r.label in ["技能", "招式", "武具", "掉落"]:
+			piece = txt
+		else:
+			piece = str(r.label) + " " + txt
+		if not t.contains(piece):
+			extra_ps.append(piece)
+	if t == "" or (not has_num and not extra_ps.is_empty() and _rx("每回合自动恢复|每回合回复").search(t) != null):
+		t = "，".join(PackedStringArray(extra_ps))
+	elif not extra_ps.is_empty():
+		t += "，" + "，".join(PackedStringArray(extra_ps))
 	if t.contains("所有伤害") and _rx("(?<!所有)伤害\\s*[+]").search(t) != null:
 		t = t.replace("所有伤害", "全系伤害")
+	t = t.replace("掉血", "损失生命")
 	t = _clean(t)
 	t = _rx("免疫死亡\\s*1(?![\\d%])").sub(t, "免疫死亡", true)
 	var rates := {}
@@ -820,12 +939,21 @@ static func _add_new(a: Array, v: String) -> void:
 		a.append(v)
 
 
-## 套装的成员（同名的只算一件）：[{name, key}]；全库扫一遍，记下来
+## 套装的成员（同名的只算一件）：[{name, key}]；全库扫一遍，记下来（按启封视图，含 abyss_gear 改写的套装号）
 static var _members := {}
+static var _members_stamp := -1
 static func members(sid: int) -> Array:
-	if _members.is_empty():
+	var stamp := 1 if on() else 0
+	if _members.is_empty() or _members_stamp != stamp:
+		_members = {}
+		_members_stamp = stamp
 		for db in ["Weapons", "Armors"]:
-			for r in XDB.table(db):
+			var tbl: Array = XDB.table(db)
+			for i in range(1, tbl.size()):
+				var raw = tbl[i]
+				if not (raw is Dictionary) or str(raw.get("name", "")) == "":
+					continue
+				var r: Dictionary = XDB.rec(db, i)
 				if r is Dictionary and str(r.get("name", "")) != "" and r.get("equipment") is Dictionary:
 					for v in r.equipment.get("suits", []):
 						if not _members.has(int(v)):
@@ -835,11 +963,87 @@ static func members(sid: int) -> Array:
 	return _members.get(sid, [])
 
 
+## 模板套单条效果实读（与 XTianqiSuits.template_value 同源，不写死数值）
+static func _template_suit_effect(spec: Dictionary, step: int, tier: int) -> String:
+	var kind := str(spec.get("kind", ""))
+	var v := XTianqiSuits.template_value(kind, step, tier)
+	if v <= 0.0:
+		return ""
+	var n := _n(v)
+	match kind:
+		"atk_final": return "伤害 +%s%%" % n
+		"atk_element":
+			var eid := XTianqiAffixBattle.element_id(str(spec.get("element", "")))
+			var en := XTianqiElements.element_name(eid)
+			return "%s伤害 +%s%%" % [en, n] if en != "" else "元素伤害 +%s%%" % n
+		"def_reduce": return "受到伤害 −%s%%" % n
+		"def_hp": return "最大生命 +%s%%" % n
+		"func_cost": return "技能消耗 −%s%%" % n
+		"func_regen": return "每回合回复生命 +%s%%" % n
+		"func_state": return "异常抵抗 +%s%%" % n
+		"func_cri": return "暴击率 +%s%%" % n
+		"drop": return "物品掉落率 +%s%%" % n
+	return ""
+
+
+## 98 套模板套（suit_template.json["suits"]）实读件数档：与 XTianqiSuits.bonuses_of 完全同源
+static func _template_suit_tiers(obj: Dictionary, actor, sid: int, have: int) -> Array:
+	var tpl := XTianqiSuits.template_of(sid)
+	if tpl.is_empty():
+		return []
+	var tier := XTianqiAffixRoll.tier_of(obj)
+	if actor is XActor:
+		var stier := XTianqiSuits.suit_tier(actor, sid)
+		if stier > 0:
+			tier = mini(tier, stier)
+	tier = maxi(1, maxi(tier, XTianqiSuitEnd.min_tier(sid)))
+	var out := []
+	var tiers_map = tpl.get("tiers", null)
+	if tiers_map is Dictionary and not (tiers_map as Dictionary).is_empty():
+		var reqs: Array[int] = []
+		for rk in tiers_map:
+			var ks := str(rk)
+			if ks.is_valid_int() and str(int(ks)) == ks and int(ks) >= 2:
+				reqs.append(int(ks))
+		reqs.sort()
+		for r in reqs:
+			var step := XTianqiSuits._step_for(r)
+			if step <= 0:
+				continue
+			var ps := []
+			for spec in XTianqiSuits._tier_specs(tiers_map[str(r)]):
+				var tx := _template_suit_effect(spec, step, tier)
+				if tx != "":
+					ps.append(tx)
+			if not ps.is_empty():
+				out.append({"label": "%d 件" % r, "text": "，".join(PackedStringArray(ps)), "color": XUiSkin.TEXT, "need": r, "dim": actor is XActor and r > have, "n": out.size()})
+		return out
+	var low := XTianqiSuits._multi_low(sid)
+	var orig := XTianqiSuits._tiers(sid)
+	if low <= 0 or orig.is_empty():
+		return []
+	var hi := mini(int(orig[-1]), maxi(low, members(sid).size()))
+	var prev_step := 0
+	for n in range(low, hi + 1):
+		var step := XTianqiSuits.template_step(sid, n)
+		if step > prev_step:
+			prev_step = step
+			var tx := _template_suit_effect(tpl, step, tier)
+			if tx != "":
+				out.append({"label": "%d 件" % n, "text": tx, "color": XUiSkin.TEXT, "need": n, "dim": actor is XActor and n > have, "n": out.size()})
+	return out
+
+
 static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
+	var sids := suit_ids(obj)
+	if sids.is_empty():
+		return []  # 漏配 <Equip Suit> 的装备（如青龙啸月/白虎月胧等）实战不计套数，不出假套装档
 	var out := []
 	var own := str(XDB.rec("Weapons" if XHelpCard.kind_of(obj) == "weapon" else "Armors", int(obj.get("base", obj.get("id", 0)))).get("name", ""))
 	var have := 1
-	for sid in suit_ids(obj):
+	var tpl_tiers := []
+	var all_tpl := true
+	for sid in sids:
 		var nm := XTianqiSuitFixed.display_name(sid, str(XDB.rec("EquipSuits", sid).get("name", "")))
 		for l in lines:  # 说明里写的套装名更全（「不死蚩尤」）就用说明的
 			var mn := _rx("^套装\\s*[：:]\\s*([^（(：:]+)[（(]").search(l)
@@ -857,11 +1061,19 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 		have = maxi(have, count)
 		var head := "%s　%d/%d" % [nm, count, mem.size()] if actor is XActor else "%s　共 %d 件" % [nm, mem.size()]
 		out.append({"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]})
-		if not (actor is XActor):  # 仓库、图鉴这类没有「谁在穿」的地方：不写还差哪几件
-			continue
-		var left := mem.filter(func(x): return not worn.has(x.name) and x.name != own)
-		if not left.is_empty():
-			out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return x.name))), "color": XUiSkin.TEXT_2})
+		if actor is XActor:  # 仓库、图鉴这类没有「谁在穿」的地方：不写还差哪几件
+			var left := mem.filter(func(x): return not worn.has(x.name) and x.name != own)
+			if not left.is_empty():
+				out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return x.name))), "color": XUiSkin.TEXT_2})
+		var tt := _template_suit_tiers(obj, actor, sid, count) if XTianqiSuits.TEMPLATE else []
+		if not tt.is_empty():
+			tpl_tiers.append_array(tt)
+		else:
+			all_tpl = false
+	if out.is_empty():
+		return []
+	if all_tpl and not tpl_tiers.is_empty():
+		return out + tpl_tiers
 	var tiers := []
 	for l in lines:
 		var m := _rx("^套装\\s*[：:]?\\s*(?:(.*?))?[（(](\\d+)(?:件)?[）)]\\s*[：:]?\\s*(.*)$").search(l)
@@ -1088,30 +1300,33 @@ const _TOPIC := [
 	["再次行动|再动|再次释放|再释放|攻击次数|连击[：:]|多一次行动", []],
 	["承伤每段|受到的?.{0,8}伤害|受伤害|免伤|减伤", ["flat", "rate", "s6", "s7"]],
 	["免疫", ["imm"]],
+	["装备武器时|武器伤", ["wt", "bonus"]],
+	["药剂|药物", ["s3"]],
+	["最大\\s*(?:TP|能量)\\s*值?\\s*[+＋]\\s*\\d+", ["tpmax"]],
+	["对(?:野兽|亡灵|人形|龙族|元素|恶魔|巨人|灵魂|植物|妖精|机械|外界|所有种族)(?:[和及与、](?:野兽|亡灵|人形|龙族|元素|恶魔|巨人|灵魂|植物|妖精|机械|外界))*造成的?伤害", ["race"]],
 	["\\d ?技能?伤|\\d ?技能 ?[+＋]|级.{0,2}能伤|三阶.*伤|技能伤(?:害)?\\s*[+＋]|传承技能伤|魔法类型技能伤", ["sk", "skp"]],
 	["(?:物品|精魂)掉落|经验获取", ["s9", "drop"]],
-	["^治疗值", ["eln:10"]],
+	["^治疗值\\s*\\d+", ["eln:10"]],
 	["每回合.{0,4}(?:回复|恢复)|回合结束时.{0,2}(?:回复|恢复)", ["x7", "x8", "x9"]],
 	["无视.{0,45}(?:抗|防|性|伤害)|穿透", ["pen"]],
 	["反击|魔反|反射", ["x6", "x5"]],
 	["暴击概率|暴击、命中|暴击率|[^避]暴击 ?[+＋]|^暴击|^命中率?[，、+＋ ]|战爆|魔爆|魔暴", ["x2", "x0", "cri", "crit"]],
-	["爆伤|暴击伤害|终伤|最终|最伤害|伤害合计|等效伤害|^(?:造成的(?:生命)?)?伤害 ?[+＋]", ["crit", "bonus"]],
+	["爆伤|暴击伤害|终伤|最终|最伤害|伤害合计|等效伤害|^(?:造成的(?:生命)?)?伤害(?:加成)?\\s*[+＋]|^女帝伤害\\s*[+＋]\\s*\\d+%", ["crit", "bonus"]],
 	["闪避|魔闪", ["x1", "x3", "x4"]],
 	["(?:火焰|寒冰|冰霜?|大地|雷电?|自然|奥术|神圣|黑暗|虚空|混沌|空间|元素|光属性|水属性|风|物理?|全属性).{0,3}伤", ["el", "eln"]],
 	["受到攻击率|仇恨", ["s0"]],
 	["(?:魔法|战技|技能|能量|TP).{0,3}消耗", ["use", "s4"]],
 	["治疗(?:效果|值|量)", ["el:10", "eln:10", "s2", "s3"]],
-	["(?:双攻|双抗|双防|物攻|魔攻|物抗|魔抗|敏捷|幸运|全属性|最大生命|最大魔法|主属性|魔法值|速度).{0,6}[+＋\\-−×xX*]\\s*\\d", ["p", "pf", "pb"]],
-	["装备武器时|武器伤", ["wt", "bonus"]],
+	["(?:双攻|双抗|双防|物攻|魔攻|物抗|魔抗|敏捷|幸运|全属性|所有属性|最大生命|最大魔法|主属性|魔法值|速度).{0,6}[+＋\\-−×xX*]\\s*\\d", ["p", "pf", "pb"]],
 ]
-## 有专属代码的装备（独有特效、本作自己做的神器）：原文照留，只丢上表里和能力行同一件事的
-const _OWN_CODE := "<(?:KyoUnique|Codex|Garou|Yunshang|Guyu|Claude|AlienTransition)"
+## 有专属代码的装备（独有特效、本作自己做的神器）：原文照留，只丢上表里和能力行同一件事的；KyoUnique 只是外框标记，不算专属代码
+const _OWN_CODE := "<(?:Codex|Garou|Yunshang|Guyu|Claude|AlienTransition)"
 
 
 ## 这句说的是能力行已经管的事吗：是就返回 true，并把读不到的记进清单
 static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bool, raw := {}) -> bool:
 	c = _rx("[受收]到?的?攻击(?:概|几)率").sub(c, "受到攻击率")
-	if _rx("提到|封顶|上限(?:从|提)|每层|每级|持续|开局|开场|开战|进入战斗|概率(?!再次|再动|再释)|几率|每次|每段(?!承伤)|时|后|追加").search(c) != null and _rx("再次行动|再次释放|承伤每段 ?−?-?\\d+$").search(c) == null:
+	if _rx("提到|封顶|上限(?:从|提)|每层|每级|持续|开局|开场|开战|进入战斗|(?<!暴击)概率(?!再次|再动|再释)|几率|每次|每段(?!承伤)|时|后|追加").search(c) != null and _rx("再次行动|再次释放|承伤每段 ?−?-?\\d+$|装备武器时|使用药剂时").search(c) == null:
 		return false
 	for tp in _TOPIC:
 		if _rx(tp[0]).search(c) == null:
@@ -1129,12 +1344,16 @@ static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bo
 		if hit and not keys.is_empty() and tp[1].has("p") and not c.contains("%") and params.any(func(x): return float(x) != 0.0):
 			keys = []   # 加的是固定数：已经在基础属性里
 		if hit and not keys.is_empty() and not nums_match(c, keys, st, raw):
-			if _rx(PURE_RX).search(c) != null:
+			if _rx(PURE_RX).search(c) != null or _rx("^(?:装备武器时|使用药剂时|对.{1,8}伤害|.+?(?:所有|全)属性)").search(c) != null:
 				_note("off", c, keys)   # 就是「名目＋数」，卡上照数据写了，旧说明的数不再写
 				return true
 			_note("differ", c, keys)   # 说的是同一类事，数却对不上（定制的那句）：原句留着
 			return false
 		_note("row" if hit else "dead" if tp[1].is_empty() else "none", c, keys)
+		return true
+	if _rx("伤害\\s*[+＋]\\s*\\d+%$").search(c) != null and st.keys().any(func(k): return str(k).begins_with("skp:")):
+		var skps := st.keys().filter(func(k): return str(k).begins_with("skp:"))
+		_note("row" if nums_match(c, skps, st, raw) else "off", c, skps)
 		return true
 	return false
 
@@ -1170,10 +1389,10 @@ static var trace = null
 ## 效果写在技能动作、公共事件或角色模块里、按「装着这件」判断的（特性里读不到）：带这类话的那句整句照写，不拿能力去核。
 ## 武器、防具各一份底装备号；xiyou_tianqi_gear_card 从数据库反查，漏登记会红
 const CODE_FX := {
-	"armor": [241, 484, 491, 648, 3588, 3614, 3666, 3677, 3800, 3824, 4306, 4564, 4582, 4992, 4998, 4999],
-	"weapon": [402, 1025, 1100, 1926, 1927],
+	"armor": [241, 483, 491, 498, 648, 3588, 3614, 3666, 3677, 3800, 3824, 4306, 4513, 4564, 4582, 4992, 4998, 4999],
+	"weapon": [402, 472, 1025, 1100, 1926, 1927],
 }
-const CODE_FX_RX := "多一段|再次释放|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标"
+const CODE_FX_RX := "多一段|再次释放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标"
 
 
 static func code_fx(obj: Dictionary) -> bool:
@@ -1190,11 +1409,11 @@ const NOTE_BRACKETS := [
 ## 括号前面是一句话（不是特效名）：带数、带动词
 const STATEMENT_RX := "\\d|多.段|翻倍|有效|每[层级次]|承受|可以|不会|随.*提[升高]|伤害.*[+−-]"
 ## 打头的条件：后面几句都挂在它下面，要留一起留，不能拆开单删
-const COND_RX := "^(?:每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
+const COND_RX := "^(?:本场每|每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
 
 
 ## 说明行 → {extra: 附加行, suits: 套装原句, owner: 专属, growth: 成长}。raw 是没封顶的能力数，fixed 是单件固定特效的句子
-static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, push: Array, has_attack: bool, by_skill := {}, params: Array = [], has_learn := false, raw := {}, fixed: Array = [], has_growth := false) -> Dictionary:
+static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, push: Array, has_attack: bool, by_skill := {}, params: Array = [], has_learn := false, raw := {}, fixed: Array = [], has_growth := false, has_when := false) -> Dictionary:
 	var st := own.merged(by_skill)
 	var out := {"extra": [], "suits": [], "owner": "", "growth": [], "learn": []}
 	var base := _bare(str(obj.get("name", "")))
@@ -1224,7 +1443,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			out.extra.append({"label": mr.get_string(1), "text": _clean(mr.get_string(2))})
 			continue
 		t = _rx("^(?:固有)?(?:特效|效果|符石)\\s*[：:]\\s*").sub(t, "")
-		var mo := _rx("^专属[：:]\\s*(.+)$").search(t)
+		var mo := _rx("^专属[：:\\s]\\s*(.+)$").search(t)
 		if mo != null:
 			out.owner = mo.get_string(1)
 			continue
@@ -1234,6 +1453,12 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			continue
 		t = _rx("最大MP[,，]HP").sub(t, "最大魔法、最大生命")
 		t = _rx("法宝等级上限随楼层提升[，,；;]?").sub(t, "")
+		if XTianqiGear.fabao_applies(obj) and _rx("^(?:法宝)?每一?级(?:增加|提高)").search(t) != null:
+			_note("none", t, ["fabao_old_growth"])  # 启封法宝成长已由 XTianqiGear.fabao_param 接管，原版旧每级说明不生效
+			continue
+		if _rx("^全属性\\s*[+＋]\\s*200\\s*[+＋]\\s*[（(]?[-−]?1000").search(t) != null:
+			_note("none", t, ["variance_text"])  # 星神护符原版随机浮动说明
+			continue
 		if not by_skill.is_empty() and t.begins_with("光环"):  # 光环行照技能数据另写
 			_note("aura", t)
 			continue
@@ -1257,7 +1482,10 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		# 「名字(…)」：前面是一句话的，括号是它的补充，整句照写；前面只是特效名的，名字和里面的话都留
 		var fx := ""
 		var inner := t
-		var mn := _rx("^([^，；（(]{1,16})[（(](.*)[）)]$").search(t)
+		var mn := _rx("^([^，；（(]{1,28})[（(](.*)[）)]$").search(t)
+		if mn != null and not _keys_of(mn.get_string(1), st, note).is_empty() and not code_fx(obj) and not own_code and _rx("伤害\\s*[+＋]\\s*\\d+%$").search(mn.get_string(1).strip_edges()) != null and st.keys().any(func(k): return str(k).begins_with("skp:")):
+			_note("row", t, st.keys().filter(func(k): return str(k).begins_with("skp:")))  # 主干 SkillPass 已在能力行实读，括号未接线副效不展示（如启动）
+			continue
 		if mn != null and _keys_of(mn.get_string(1), st, note).is_empty():
 			fx = mn.get_string(1).strip_edges().trim_suffix("：").trim_suffix(":")
 			inner = mn.get_string(2).strip_edges()
@@ -1267,9 +1495,48 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 					out.owner = mw.get_string(1)
 				continue
 			if _rx(STATEMENT_RX).search(fx) != null and not DROP_NAMES.has(fx):
+				if not code_fx(obj) and not own_code and _rx("伤害\\s*[+＋]\\s*\\d+%$").search(fx) != null and st.keys().any(func(k): return str(k).begins_with("skp:")):
+					_note("row", t, st.keys().filter(func(k): return str(k).begins_with("skp:")))  # 主干 SkillPass 已在能力行实读，括号未接线副效不展示（如紫啮、启动）
+					continue
+				if not code_fx(obj) and not own_code and _rx("^机械再生翻倍$").search(fx) != null and not st.has("x7"):
+					_note("none", t, ["passiveXPBST_gear"])  # 机钺：passiveXPBST 写在防具上不生效，待 T941 改特性后自动上卡
+					continue
 				_note("text", _clean(t))
 				out.extra.append({"label": "附加", "text": _clean(t) + (" · 唯一" if uniq else "")})
 				continue
+		if not by_skill.is_empty() and _rx("^(?:光环|使所有人|获得庇护阵法)").search(inner) != null:
+			_note("aura", inner)
+			continue
+		if has_when and _rx("(?:生命|魔法)值?(?:低于|高于|大于|小于|为?满)").search(inner) != null:
+			_note("when", inner)
+			continue
+		if (note.contains("<BuffTimeReduce") or note.contains("<BuffTimeAdd")) and _rx("(?:状态|毒状态).*(?:增加|延长).*回合").search(inner) != null:
+			_note("none", inner, ["BuffTime_noread"])
+			continue
+		if note.contains("<ImmunityBuff") and inner.contains("抵抗诅咒"):
+			_note("none", inner, ["ImmunityBuff_noread"])
+			continue
+		if note.contains("<learningSkill") and inner.contains("参悟值"):
+			_note("none", inner, ["learningSkill_noread"])
+			continue
+		if not code_fx(obj) and not own_code and _rx("^(?:炎帝放完回复|生命之水全体那一次|沙和尚被打时)").search(inner) != null:
+			_note("none", inner, ["no_code_hook"])  # 离火、鸣贝、含责：全仓无钩子代码，待 T941 补接线
+			continue
+		if not code_fx(obj) and not own_code and _rx("额外造成\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|额外攻击\\s*[\\d一二两三四五六七八九十]+\\s*次|额外释放\\s*[\\d一二两三四五六七八九十]+\\s*次|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
+			_note("none", inner, ["no_code_hits"])  # 无代码钩子/已被 drop_if 剥离的额外段数
+			continue
+		if push.is_empty() and not code_fx(obj) and not own_code and _rx("进入愤怒状态|邪光领域|进入战斗后每回合损失\\d+%生命|暴击降低目标.*(?:物防|物抗)|向后退|枪口会变热").search(inner) != null:
+			_note("none", inner, ["empty_or_missing_state"])
+			continue
+		if push.is_empty() and fixed.is_empty() and not code_fx(obj) and not own_code and _rx("攻击有\\d+%的?(?:概率|几率)附加\\d+点真实伤害").search(inner) != null:
+			_note("none", inner, ["no_code_hook"])
+			continue
+		if not push_txt.contains("结果 ×") and not push_txt.contains("伤害 ×") and not code_fx(obj) and not own_code and _rx("(?:造成(?:所有)?伤害结果|战技终伤结果)\\s*[×xX*+＋]\\s*\\d").search(inner) != null:
+			_note("none", inner, ["no_code_confirm"])
+			continue
+		if not st.keys().any(func(k): return str(k).begins_with("skp:")) and not code_fx(obj) and not own_code and _rx("(?:影杀|碎骨腿)伤害").search(inner) != null:
+			_note("none", inner, ["skp"])
+			continue
 		if code_fx(obj) and _rx(CODE_FX_RX).search(t) != null:
 			out.extra.append({"label": "附加", "text": _clean(_rx("^你的").sub(_named(fx, base, inner), ""))})
 			continue
@@ -1286,9 +1553,9 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			if not keep.is_empty():
 				out.extra.append({"label": "普攻", "text": "，".join(PackedStringArray(keep))})
 			continue
-		if not push.is_empty() and (_rx("战斗开始|开战|开场|开始全友军|任何伤害|附带|附加|施加|添加|造成伤害|命中敌人|命中时|进入战斗|开局|自身无法行动|提高自身|治疗时|治疗效果时|治愈效果|暴击时|暴击使").search(inner) != null or _rx("伤害结果|结算伤害").search(inner) != null and _rx("结果 ×|造成伤害|伤害加成").search(push_txt) != null or push.any(func(r): return str(r.get("state", "")) != "" and (fx != "" and str(r.get("state", "")).begins_with(fx) or inner.contains(str(r.get("state", "")))))):
+		if not push.is_empty() and (_rx("战斗开始|开战|开场|开始全友军|任何伤害|附带|附加|施加|添加|造成伤害|命中对?敌人|命中时|进入战斗|开局|自身无法行动|提高自身|治疗时|治疗效果时|治愈效果|暴击时|暴击使|回合结束(?:后|恢复|回复)|每回合损失|每段命中追加|全队结算伤害|全属性全面提升|可以低于\\d+次|抵抗\\d+次|获得['‘「]").search(inner) != null or _rx("伤害结果|结算伤害").search(inner) != null and _rx("结果 ×|造成伤害|伤害加成").search(push_txt) != null or push.any(func(r): return str(r.get("state", "")) != "" and (fx != "" and str(r.get("state", "")).begins_with(fx) or inner.contains(str(r.get("state", "")))))):
 			var has_num := _rx("\\d").search(inner) != null
-			var part := push.filter(func(r): return not bool(r.get("whole", true)) or has_num and _rx("\\d").search(str(r.text).get_slice("　", 1)) == null)
+			var part := push.filter(func(r): return not bool(r.get("exact", false)) and (not bool(r.get("whole", true)) or has_num and _rx("\\d").search(str(r.text).get_slice("　", 1)) == null))
 			if part.is_empty():
 				_note("push", t, [push_txt])
 				for c in _split(inner):   # 「安抚之光多持续 1 回合」说的是技能挂的状态，不是上面这几行
@@ -1307,7 +1574,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			var sent := _clean(_named(fx, base, "，".join(PackedStringArray(said))))
 			if part.size() == 1 and int(part[0].get("pct", 100)) < 100:  # 几率以数据为准
 				sent = _rx("^([^%]*?)\\d+(?=% 概率)").sub(sent, "${1}%d" % int(part[0].pct))
-			_note("text", sent)
+			_note("push_text", sent)
 			out.extra.append({"label": "附加", "text": sent + (" · 唯一" if uniq else "")})
 			continue
 		var parts := _split(inner)
@@ -1324,9 +1591,18 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		var cond := false
 		for i in parts.size():
 			var c: String = parts[i]
+			if note.contains("<passiveWPNM") and _rx("(?:弓弩|匕首|太刀或剑|斧|矛|枪械)(?:额外)?属性(?:额外)?\\s*[+＋]\\s*\\d+").search(c) != null:
+				_note("none", c, ["passiveWPNM_gear"])  # 符石武器 6 件：passiveWPNM 写在武器上不生效，去掉 +200%
+				continue
+			if st.has("sr:1") and _rx("受到致命伤害.*活下来|免疫死亡").search(c) != null:
+				_note("row", c, ["sr:1"])  # 真实 Trait 13·1 抵抗「无法战斗」已上卡
+				continue
+			if st.has("sr:264") and _rx("免疫.*放逐").search(c) != null:
+				_note("row", c, ["sr:264"])  # 真实 Trait 13·264 抵抗「天道*放逐」已上卡
+				continue
 			var pure := _rx("^[^，]{1,10}?\\s*[+＋\\-−xX×*]\\s*\\d+(?:\\.\\d+)?%?$").search(c) != null
 			var known := _keys_of(c, st, note)
-			cond = cond or not (not known.is_empty() and known.all(func(k): return st.has(k))) and _rx(COND_RX).search(c) != null and not pure and _rx("每回合.{0,6}(?:回复|恢复)").search(c) == null and _rx("^(?:.{0,4}有)?\\s*\\d+%.{0,2}(?:概率|几率|的几率)(?:再次|再动|再释)").search(c) == null
+			cond = cond or not (not known.is_empty() and known.all(func(k): return st.has(k))) and _rx(COND_RX).search(c) != null and not pure and _rx("每回合.{0,6}(?:回复|恢复)").search(c) == null and _rx("^(?:.{0,4}有)?\\s*\\d+%.{0,2}(?:概率|几率|的几率)(?:再次|再动|再释)").search(c) == null and _rx("^装备武器时$").search(c) == null
 			if cond and _fixed_says(c, fixed_txt):
 				_note("fixed", c)
 				continue
@@ -1415,15 +1691,23 @@ static func _named(fx: String, base: String, txt: String) -> String:
 	return "「%s」　%s" % [fx, txt]
 
 
-## 说明里这句就是单件固定特效的那句吗：数都在里面，说的又是同一件事
+## 说明里这句就是单件固定特效的那句吗：数都在里面，说的又是同一件事（也覆盖拆句后的无数字主干与「放大 N 倍」等附句）
 static func _fixed_says(c: String, fixed: String) -> bool:
 	if fixed == "":
 		return false
 	var f := fixed.replace(" ", "")
 	var nums := _rx("\\d+").search_all(c)
-	if nums.is_empty() or not nums.all(func(m): return _rx("(?<!\\d)%s(?!\\d)" % m.get_string()).search(f) != null):
+	if nums.is_empty():
+		if f.contains("消耗的魔法") and c.contains("消耗的魔法") and c.contains("生命"):
+			return true  # A:1584 饮魔者前半句
+		if f.contains("黑暗") and c.contains("黑暗") and _rx("赋予|附加|进入|致盲").search(c) != null:
+			return true  # A:1611 黑色眼罩
+		if f.contains("附带") and c.contains("不会被增幅"):
+			return true  # A:637 / A:1558 符文皮甲护手后半句
 		return false
-	for w in ["掉落", "获取", "生命", "魔法", "命中", "能量", "TP", "伤害"]:
+	if not nums.all(func(m): return _rx("(?<!\\d)%s(?!\\d)" % m.get_string()).search(f) != null):
+		return false
+	for w in ["掉落", "获取", "生命", "魔法", "命中", "能量", "TP", "伤害", "倍"]:
 		if c.contains(w) and (f.contains(w) or w == "获取" and f.contains("掉落") or w == "能量" and f.contains("TP")):
 			return true
 	return false
@@ -1632,7 +1916,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var fixed := fixed_fx(obj)
 		own.append_array(fixed.nums)
 		var grow := growth_rows(obj)
-		var p := parse(src, lines, st, note, push, not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty(), (sks.raw as Dictionary).merged(both.raw, true), fixed.texts, not grow.is_empty())
+		var p := parse(src, lines, st, note, push, not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty(), (sks.raw as Dictionary).merged(both.raw, true), fixed.texts, not grow.is_empty(), bool(sks.when))
 		kv.append_array(atk)
 		kv.append_array(p.extra.filter(func(e): return e.label == "普攻"))
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
@@ -1707,12 +1991,24 @@ const TYPO := {
 	"潜藏自身得": "潜藏自身的", "所穿得": "所穿的", "就当人胆寒": "就令人胆寒", "之皮做制造": "之皮所制造", "隐蔽与空间": "隐蔽于空间", "以前年寒铁": "以千年寒铁",
 	"吸取的巨龟的力量": "吸取了巨龟的力量", "法帽种栖居这": "法帽中栖居着", "刻写这神圣": "刻写着神圣", "若影若现": "若隐若现", "一愰": "一晃",
 	"大地祭祀们": "大地祭司们", "白色祭祀们": "白色祭司们", "大祭祀们": "大祭司们",
+	"军统手枪": "军用手枪", "自此成立自己的": "自此成为自己的", "大小可正常的太刀一般大小": "大小与正常的太刀一般", "一户的实力": "一护的实力",
+	"枪神轻便": "枪身轻便", "对血液有这莫名": "对血液有着莫名", "似乎渴望这鲜血": "似乎渴望着鲜血",
+	"带来不详": "带来不祥", "不详之力": "不祥之力", "不详的戒指": "不祥的戒指", "神奇符魔文": "神奇符文",
+	"足矣摧毁": "足以摧毁", "足矣让人堕落": "足以让人堕落", "破碎一切打的拳套": "破碎一切的拳套", "有恶魔的颅骨制成": "由恶魔的颅骨制成",
+	"及其浓郁": "极其浓郁", "是有毒蛇的身躯铸造而成": "是由毒蛇的身躯铸造而成", "每一刀斩除": "每一刀斩出", "装在着能够": "装载着能够",
+	"可实际确是": "可实际却是", "镶嵌着会动龙眼": "镶嵌着会动的龙眼", "奥数之力": "奥术之力", "奥数波动": "奥术波动",
+	"不别魔物侵害": "不被魔物侵害", "会收到财源滚滚": "会受到财源滚滚", "所求追之物": "所追求之物", "你对的你的信仰": "你对你的信仰",
+	"腰带上有印有": "腰带上印有", "能感受到到福泽": "能感受到福泽", "能够在段时间": "能够在短时间", "闪动着无色光辉": "闪动着五色光辉",
+	"稀世翡翠碎打造": "稀世翡翠打造", "身体变得轻易": "身体变得轻盈", "防身趋祟": "防身驱祟", "津津乐道的服手套": "津津乐道的手套",
+	"中的一直毒蝎": "中的一只毒蝎", "带到手指上": "戴到手指上", "带上这个面具": "戴上这个面具", "戴在手上上么": "戴在手上么",
+	"来自深渊而来的": "来自深渊的", "来自天外而来的": "来自天外的", "随身已然接受": "自身已然接受", "以双防蓄势": "以双抗蓄势",
 }
 static func fix_typo(t: String) -> String:
 	for k in TYPO:
 		if t.contains(k):
 			t = t.replace(k, TYPO[k])
-	return _rx("^位圣贤").sub(t, "一位圣贤")
+	t = _rx("^位圣贤").sub(t, "一位圣贤")
+	return _rx("^种纯步兵武器").sub(t, "一种纯步兵武器")
 
 
 ## 同一句只写一遍；连着几行同名目只第一行写

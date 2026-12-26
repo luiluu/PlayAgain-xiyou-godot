@@ -35,7 +35,7 @@ def has(*labels):
 
 
 XP = ["命中", "闪避", "暴击率", "避暴", "魔闪", "反射", "反击", "回生", "回魔", "回气"]
-SP = ["仇恨", "防御", "受疗", "", "魔法?消耗|魔耗", "充能", "物理承伤|^承伤", "魔法承伤|^承伤", "地形", "经验"]
+SP = ["仇恨", "防御", "受疗", "药效|药剂", "魔法?消耗|魔耗", "充能", "物理承伤|^承伤", "魔法承伤|^承伤", "地形", "经验"]
 P8 = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 EL = dict(enumerate(json.loads((MODE / "generated/db/System.json").read_text(encoding="utf8"))["elements"]))
 
@@ -155,12 +155,23 @@ TRAITS = {
     64: (has("队伍"), "队伍能力"),
 }
 # 句子判成这一类时，卡上得有哪种行
-MADE = {"push": ("开场", "命中", "治疗", "普攻命中", "暴击"), "aura": ("光环", "被动", "习得"), "learn": ("光环", "被动", "习得", "附加"), "growth": ("成长",), "attack": ("普攻",), "when": ("被动",),
+MADE = {"push": ("开场", "命中", "治疗", "普攻命中", "暴击"), "push_text": ("附加", "开场", "命中", "治疗", "普攻命中", "暴击"), "aura": ("光环", "被动", "习得"), "learn": ("光环", "被动", "习得", "附加"), "growth": ("成长",), "attack": ("普攻",), "when": ("被动",),
         "party": ("可用", "双持", "限制", "队伍", "属性", "附加")}
 WHERE = {
     "sk": "技能线标签 SkillTypesDvup／SkillPass", "bonus": "伤害加成标签 passiveHarmRi", "crit": "爆伤标签 passiveCrHarmRi", "el": "元素增幅（Element Amplify、passiveELUP 名单）", "eln": "元素固定值（Element Amplify +数）",
     "pen": "无视抗性标签 DepassiveHarmRe", "flat": "减伤标签 passiveHarmRe、特性 11、特性 23", "use": "消耗标签 ConsumeReduce、特性 23", "x": "特性 22", "s": "特性 23", "p": "特性 21、基础属性", "cri": "技能暴击标签 SkillCriPush",
     "wt": "持械标签 SkETypeHarmRi", "imm": "特性 14", "spd": "特性 33", "act": "特性 61", "hits": "特性 34", "again": "AgainUse 标签", "tpmax": "passiveEXTTP（只认技能上的）",
+    "fabao_old_growth": "XTianqiGear.fabao_applies（启封法宝统一成长公式，原版旧每级说明停用）",
+    "variance_text": "原版 Random Variance 随机浮动说明（基础属性格已按实算显示）",
+    "BuffTime_noread": "core、battle、ui 全库（BuffTimeReduce/BuffTimeAdd 无读取方）",
+    "ImmunityBuff_noread": "core、battle、ui 全库（ImmunityBuffObbs 无读取方）",
+    "learningSkill_noread": "core、battle、ui 全库（learningSkill00 无读取方）",
+    "passiveWPNM_gear": "core、battle、ui 全库（passiveWPNM 仅从技能备注读，写在武器上不生效）",
+    "passiveXPBST_gear": "core、battle、ui 全库（passiveXPBST 仅从技能备注读，写在防具上不生效）",
+    "no_code_hook": "core、battle、skill_rework、general_books、Skills、CommonEvents 全库（无代码钩子）",
+    "no_code_hits": "core、battle、skill_rework、general_books、Skills 全库（无多段钩子或已被 drop_if 移除）",
+    "empty_or_missing_state": "States 表与 core、battle 全库（指向空状态或无对应状态标签）",
+    "no_code_confirm": "States 表与 state_effects.gd（无 confirm 结算状态或代码钩子）",
 }
 
 
@@ -462,6 +473,9 @@ def check(d):
                         continue   # 封顶说明，Kyo 定过不上卡（排版定稿）
                     if re.search(r"无级别|此物品无等级限制|^使用等级[：:]?\d+$|等级上限随楼层", c):
                         continue
+                    if re.fullmatch(r"可带\s*1\s*条法宝光环", c):
+                        put("on", c, "XTianqiGear.element_fabao_view（启封系别法宝光环位规则）")
+                        continue
                     own = re.match(r"专属(?:武器)?\s*[：: ]\s*(.+)$|只有(.+?)能够?装备$", c)
                     if own:
                         who = own[1] or own[2]
@@ -530,6 +544,12 @@ def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False):
             nm = names.get(str(e["id"]), states[int(e["id"])]["name"])
     nm = norm(nm)
     if kind == "push":   # 状态说明不全时照写原句：要有带触发词的那句
+        st_note = str(rec.get("note", ""))
+        st_has_tag = bool(re.search(r"<(?:DoT Formula|Regen Formula|Element Amplify|G_ShuXing|SkillCertainHit|passive\w+)", st_note, re.I))
+        if not rec.get("traits") and not rec.get("effects") and not rec.get("dot") and int(rec.get("restriction", 0)) == 0 and not st_has_tag:
+            return False, "状态「%s」为空状态（无特性、无效果、无限制、无有效标签），实战不生效" % nm
+        if nm.isdigit():
+            return any(a in ("开场", "命中", "治疗", "普攻命中", "暴击") and b.strip() for a, b in card["rows"]), ""
         if bare(nm) in tb or bare(re.sub(r"^(?:装备|光环)[:：]", "", nm)) in tb:
             return True, ""
         return str(rec.get("id")) in loose_ids and any(a in ("附加", "开场", "命中", "治疗") and re.search("开局|开场|开战|战斗开始|造成|命中|攻击|暴击|治疗|附带|存活|死亡|全队|状态|免疫|持续|施加", b) for a, b in card["rows"]), ""
