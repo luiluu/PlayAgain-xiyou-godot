@@ -145,6 +145,7 @@ func _run() -> void:
 	_overload()
 	_scythe()
 	_after_win()
+	_second_bar()
 	_line_tier()
 	_armor_untouched()
 	_xiyou()
@@ -358,6 +359,29 @@ func _after_win() -> void:
 			XTianqiJinran.drop_roll_tape = []
 			_check("jinran.dungeon_boss_no_mob_roll", n == [0, 1], n)
 		XTianqiCombat.BOSS_UNIFIED = true
+		lg.end_battle(1)
+
+
+## 双首领打到第二只：状态胶囊排在血弧下面、先放名字；西游档照旧在顶上
+func _second_bar() -> void:
+	for tianqi in [true, false]:
+		var o := _open("f26", tianqi)
+		var lg: XBattleLogic = o[0]
+		var arc := XSkinBossArc.new()
+		add_child(arc)
+		arc.set_process(false)
+		arc.battler = lg.enemies[0]
+		arc.visible = true
+		arc.layout_alpha = 1.0
+		var p := XSkinBossStatus.new()
+		p.arc = arc
+		add_child(p)
+		p.set_process(false)
+		p.battler = o[1]
+		p._layout()
+		_check("bar.second_boss_%s" % tianqi, o[1] != lg.enemies[0] and p.bar.position.y == (XSkinBossArc.arc_bottom() + 40.0 if tianqi else XSkinBossStatus.TOP_NO_ARC) and p._caps[0].kind == "name", [p.bar.position, p._caps.map(func(c): return c.kind)])
+		p.free()
+		arc.free()
 		lg.end_battle(1)
 
 

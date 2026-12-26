@@ -5,7 +5,7 @@ extends XBossStatusPanel
 ## 全是 XBossStatusPanel 原来的逻辑；详情框的几何（480×400、页签行、每条 68 高、页脚）也照旧，所以点哪里做什么不变。
 ## - 折叠行：一排胶囊居中——（首领血弧没在画这只时先放一枚名字胶囊）最多 2 个状态（图标＋「名字 回合」，异常橙边橙字）、
 ##   多出来的「+N」、最后「详情 ▾」（旧金边、像按钮；小A文字审 #189 建议做成明显的按钮）。天启篇元素牌组（弱／抗／免疫）在下面一行小字。
-## - 有血弧时贴在弧下（XSkinBossArc.arc_bottom()＋40），没有时在画面顶上 16。
+## - 有血弧时贴在弧下（XSkinBossArc.arc_bottom()＋40），没有时在画面顶上 16；启封里弧画着另一只首领时也贴在弧下、先放名字（T945）。
 ## - 详情：黑面板、旧金标题、页签用红乙选中条，异常橙、增益绿（提升色）。
 
 const ROW_H := 40.0
@@ -27,6 +27,11 @@ func _ready() -> void:
 
 func arc_shows_boss() -> bool:
 	return arc != null and is_instance_valid(arc) and arc.visible and arc.battler == battler and arc.layout_alpha > 0
+
+
+## 血弧在画另一只首领（T945：启封双首领刚打到第二只，如银角）：胶囊照样排在弧下、前面带名字，不压住弧和头像。西游档照旧
+func arc_shows_other() -> bool:
+	return XTianqiCombat.on() and arc != null and is_instance_valid(arc) and arc.visible and arc.battler != battler and arc.layout_alpha > 0
 
 
 static func turns_text(row: Dictionary) -> String:
@@ -98,7 +103,7 @@ func _layout() -> void:
 	if not prof.is_empty():
 		var line := _profile_line(prof)
 		w = maxf(w, XUiSkin.font("body").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 8.0)
-	var y := (XSkinBossArc.arc_bottom() + 40.0) if arc_shows_boss() else TOP_NO_ARC
+	var y := (XSkinBossArc.arc_bottom() + 40.0) if arc_shows_boss() or arc_shows_other() else TOP_NO_ARC
 	bar.size = Vector2(w, bh)
 	bar.position = Vector2(roundf(BOX.x / 2.0 - w / 2.0), y)
 	var help: Rect2 = help_source.call() if help_source.is_valid() else Rect2()

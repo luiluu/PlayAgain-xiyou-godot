@@ -299,7 +299,7 @@ func _identity() -> void:
 		_check(tag + ".resist", r.res_after == r.res_before and r.res_before > 0.5, [r.res_before, r.res_after])
 
 
-## 开关关＝T317：成长按原版 +25%/层，能力值跳 ×1.75/1.36；929／930 走 dungeon_boss 牌组，538 空牌组且不算首领，抗性不折
+## 开关关＝T317：成长按原版 +25%/层，能力值跳 ×1.75/1.36；929／930 走 dungeon_boss 牌组，538 没有开战标记、关掉首领统一判定（T945）就不算首领，抗性不折
 func _identity_off() -> void:
 	XGuardianRework.TRANSFORM_IDENTITY = false
 	for row in TF_PAIRS:
@@ -313,6 +313,10 @@ func _identity_off() -> void:
 		_check(tag + ".deck_lost", r.source != "guardian", r.source)
 		_check(tag + ".resist_lost", r.res_after == 0.5, r.res_after)
 		if int(row[1]) == 538:
+			_check(tag + ".flag_lost_538", r.boss and not r.flag, [r.boss, r.flag])  # T945：开战标记丢了，按名字前缀照样认得出是首领
+			XTianqiCombat.BOSS_UNIFIED = false
+			r = _tf_grown(int(row[0]), int(row[1]))
+			XTianqiCombat.BOSS_UNIFIED = true
 			_check(tag + ".boss_lost_538", not r.boss and not r.flag, [r.boss, r.flag])
 	XGuardianRework.TRANSFORM_IDENTITY = true
 
