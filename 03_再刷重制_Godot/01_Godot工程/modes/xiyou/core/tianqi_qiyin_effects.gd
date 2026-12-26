@@ -975,7 +975,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		# LAZY_ATTACK：是不是普攻只影响三条（范围技、技能伤、封技普攻），三条都没有时它们的值都是 0，不去问 is_attack（只读，结果不变）
 		var need_kind := not LAZY_ATTACK or _has(logic, a, "aoe_skill_dmg_pct") or _has(logic, a, "skill_dmg_pct") or _has(logic, a, "silenced_normal_attack_dmg_pct")
 		var attack: bool = a.is_attack(item) if need_kind else false
-		var skillish := XTianqiBreaker.eats_skill_dmg(a, item) if need_kind else true
+		var skillish := not attack or _has(logic, a, "normal_attack_as_skill") or XTianqiBreaker.attack_as_skill(a, item)
 		var es := _elements(item, a)
 		var elemental := es.any(func(e): return int(e) > 1)
 		var un := _unit(logic, a)

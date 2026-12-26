@@ -97,5 +97,5 @@ func _pos(note: String) -> Array:
 	return out
 
 
-static var _old := RegEx.create_from_string("(?:[1１]\\s*[-～~–—至到]\\s*(?:30|45)|(?:^|[^\\d])(?:30|40|45))\\s*级?[^，,;；。]{0,8}技|三阶技|3阶技|SkillTypes")
+static var _old := RegEx.create_from_string("(?:[1１]\\s*[-～~–—至到]\\s*(?:30|45)|(?:^|[^\\d])(?:30|40|45))\\s*级?[^，,;；。]{0,8}技|视为\\s*(?:1\\s*[-～~]\\s*)?(?:30|40|45)|三阶技|3阶技|SkillTypes")
 static var _new := RegEx.create_from_string("[凡玄天]技|技能伤害")

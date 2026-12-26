@@ -6,6 +6,8 @@ extends "res://tests/virtual_player/t876_boss_bench.gd"
 ## --mode=allon（或 --allon）：T900 要打开的六个开关全开（main 默认关着的）。--wear=A:40 之类：另加一份只加某档的增伤，验证「能用上多少」
 
 var wear := {}
+## --gear=zhihu／qingjingzhang／buliwenzi：武器换成这把（普攻视为凡技的三件），看改前改后
+var gear := ""
 
 
 class SoloLogic extends BenchLogic:
@@ -67,6 +69,8 @@ func _run() -> void:
 				all_on()
 		elif a.begins_with("--part="):
 			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
+		elif a.begins_with("--gear="):
+			gear = a.substr(7)
 		elif a.begins_with("--wear="):
 			for x in a.substr(7).split(","):
 				wear[x.get_slice(":", 0)] = x.get_slice(":", 1).to_float() / 100.0
@@ -91,6 +95,17 @@ func _run() -> void:
 				for i in [1, 2, 3, 4]:
 					built.state.set_battle_slot(i, 0)
 				var a: XActor = built.state.actor(aid)
+				if gear != "":
+					a.keep_unequippable = true
+					if gear == "buliwenzi":
+						a.equips[0] = XTianqiQiyinEquip.make({"kind": "weapon", "seal": "mo", "wtype": "katana", "true_seal": false, "grades": []}, "jiusi", func(): return 0.0)
+					else:
+						a.equips[0] = XTianqiBreaker.make(gear, "seal", built.state, func(): return 0.5)
+						XTianqiAffixRoll.set_affixes(a.equips[0], [])
+					built.state.register_gear(a.equips[0])
+					a.param_mark_dirty()
+					a.refresh_passive()
+					a.read_touch()
 				if not wear.is_empty():
 					var note := ""
 					for l in wear:

@@ -1341,9 +1341,9 @@ static func attack_as_fanji(a, item: Dictionary) -> bool:
 	return a is XActor and a.is_attack(item) and (attack_as_skill(a, item) or XTianqiQiyinEffects.on() and XTianqiQiyinEffects._has(XAlienBattle.active_logic(), a, "normal_attack_as_skill"))
 
 
-## 吃不吃「技能伤害」
+## 吃不吃词条、号角、七印的「技能伤害」（T939 的开关关着时无字印不算进词条和号角，同改前）
 static func eats_skill_dmg(a, item: Dictionary) -> bool:
-	return not a.is_attack(item) or attack_as_fanji(a, item)
+	return not a.is_attack(item) or (attack_as_fanji(a, item) if XTianqiTierDvup.ENABLED else attack_as_skill(a, item))
 
 
 # ---- 辅助判定 ----
