@@ -325,6 +325,12 @@ static func state_color(state_id: int) -> Color:
 			return COL_PERM
 
 
+## 状态弹窗对象口径（T957）：空串表示分不清对象，写状态本身的数、不猜
+const TARGET_SELF := "self"
+const TARGET_ALLY := "ally"
+const TARGET_ENEMY := "enemy"
+
+
 ## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
 const SELF_ONLY_DOT_STATES := {
 	476: true, 480: true, 481: true, 637: true, 667: true, 737: true,
@@ -333,12 +339,63 @@ const SELF_ONLY_DOT_STATES := {
 }
 
 
+## 从一行文字里识别明确无歧义的状态施加对象（分不清返回 ""，不猜）
+static func infer_text_target(text: String, label := "") -> String:
+	if text == "":
+		return ""
+	if label == "治疗" and _rx("(?:目标|队友|友方|全队)").search(text) != null:
+		return TARGET_ALLY
+	if _rx("(?:对|为|使|令)(?:所有|全体|一名|随机一名|敌方)?敌(?:人|方)|敌方全体|随机一名敌人|目标下次暴击时|命中时?附加|造成伤害时[^，,；;。]*(?:使目标|目标附加|为敌方|对敌)").search(text) != null:
+		return TARGET_ENEMY
+	if _rx("(?:为|使|令)(?:全体|所有|一名|随机一名)?队友|(?:所有|全体)队友").search(text) != null:
+		return TARGET_ALLY
+	# 排除「自身最大生命／物攻…」这类伤害基数词，仅认「自身／自己」作为承受状态的主语
+	if _rx("(?:为|使|令)(?:自身|自己)|(?:自身|自己)(?:附加|获得|施加|进入|「)|进入战斗后?获得|开启.{0,12}获得").search(text) != null:
+		return TARGET_SELF
+	return ""
+
+
+## 从技能数据与该行文字推断状态的施加对象（明确对象返回 self/ally/enemy；分不清返回 ""，不猜）
+static func skill_state_target(sk: Dictionary, state_id := 0, text := "", label := "") -> String:
+	var sid := int(sk.get("id", 0)) if not sk.is_empty() else 0
+	if sid > 0 and state_id > 0:
+		if (XTianqiSkills.spec(sid).get("self_states", []) as Array).has(state_id):
+			return TARGET_SELF
+		var seq = sk.get("yepSeq")
+		if seq is Dictionary:
+			var re_seq := _rx("(?i)^add[_ ]state\\s+%d\\b(.*)" % state_id)
+			for ph in ["setup", "whole", "target", "follow", "finish"]:
+				var cmds = seq.get(ph)
+				if cmds is Array:
+					for c in cmds:
+						if c is Array and not c.is_empty():
+							var m := re_seq.search(str(c[0]).strip_edges())
+							if m != null:
+								var tail := m.get_string(1).to_upper()
+								if tail.contains("USER") or tail.contains("ACTOR"):
+									return TARGET_SELF
+	var txt_t := infer_text_target(text, label)
+	if txt_t != "":
+		return txt_t
+	if sk.is_empty():
+		return ""
+	var scope := int(sk.get("scope", 0))
+	if scope == 11:
+		return TARGET_SELF
+	if scope in [1, 2, 3, 4, 5, 6]:
+		return TARGET_ENEMY
+	if scope in [7, 8, 9, 10, 12]:
+		return TARGET_ALLY
+	return ""
+
+
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
-static func effect_text(st: Dictionary) -> String:
+## target（T957，仅启封生效）："self"／"ally"／"enemy" 按对象封顶，"" 分不清对象写状态本身的数
+static func effect_text(st: Dictionary, target := "") -> String:
 	if st.is_empty():
 		return ""
-	if XTianqiGearCard.state_fx_on():  # T946 返修：启封五处共用一个出处，下面是西游档和回退用的旧写法
-		var now := XTianqiGearCard.state_text(st)
+	if XTianqiGearCard.state_fx_on():  # T946／T957：启封共用 state_text，按对象写封顶后的数；下面是西游档和回退用的旧写法
+		var now := XTianqiGearCard.state_text(st, null, target)
 		return "" if now == str(st.get("name", "")).strip_edges() else now  # 说明只把名字又写一遍的（看破、苍印）不弹
 	var id := int(st.get("id", 0))
 	# 1. 启封元素效果状态优先走 XTianqiElementEffects.state_detail（唯一权威来源）
@@ -511,8 +568,8 @@ static func cleanse_text(st: Dictionary) -> String:
 	return ""
 
 
-## 构造弹出状态说明卡的完整只读数据（没有的项不写，复用队伍状态页数据源；P2-2 优先展示本招写明的回合数）
-static func popup_data(state_id: int, turns_override := "") -> Dictionary:
+## 构造弹出状态说明卡的完整只读数据（没有的项不写，复用队伍状态页数据源；P2-2 优先展示本招写明的回合数；T957 按行对象写封顶后的数）
+static func popup_data(state_id: int, turns_override := "", target := "") -> Dictionary:
 	var st := XDB.rec("States", state_id)
 	if st.is_empty():
 		return {}
@@ -523,7 +580,7 @@ static func popup_data(state_id: int, turns_override := "") -> Dictionary:
 	var col := state_color(state_id)
 	var icon_idx := int(st.get("iconIndex", 0))
 	var kv := []
-	var eff := effect_text(st)
+	var eff := effect_text(st, target)
 	var only_what := turns_override == NO_TURNS
 	var trn := "" if only_what else turns_override.strip_edges() if turns_override.strip_edges() != "" else turns_text(st)
 	if trn != "":
@@ -542,4 +599,5 @@ static func popup_data(state_id: int, turns_override := "") -> Dictionary:
 		"icon": XUiSkin.icon(icon_idx) if icon_idx > 0 else null,
 		"effect": eff,
 		"kv_rows": kv,
+		"target": target,
 	}
