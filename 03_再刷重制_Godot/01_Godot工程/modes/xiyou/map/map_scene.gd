@@ -2519,6 +2519,7 @@ func return_to_title() -> void:
 	if return_to_title_hook.is_valid():
 		return_to_title_hook.call()
 		return
+	XState._become_current(null)
 	get_tree().change_scene_to_file.call_deferred("res://modes/xiyou/entry.tscn")
 
 

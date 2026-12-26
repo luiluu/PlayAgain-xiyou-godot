@@ -378,13 +378,13 @@ func _other_difficulty() -> void:
 
 
 func _legacy_and_switches() -> void:
-	# 战斗中断（run_final 没走到 finish）：跟踪绑着旧存档，换了存档不记、不能收；下一次 begin 重置
+	# 战斗中断（run_final 没走到 finish）：换档时统一清掉上一档的跟踪，新档不记、不能收；下一次 begin 重置
 	var old := _state("jianxian", weak.slice(0, 5))
 	XTianqiWeakClear.begin(old)
 	var fresh := _state("jiusi", weak.slice(0, 5))
 	XTianqiWeakClear.note_slots(fresh)
 	var sh := FakeHost.new()
-	_check("stale_other_save", XTianqiWeakClear._live(old) and not XTianqiWeakClear._live(fresh)
+	_check("stale_other_save", not XTianqiWeakClear._tracking and not XTianqiWeakClear._live(old) and not XTianqiWeakClear._live(fresh)
 		and not await XTianqiWeakClear.finish(sh, fresh, 0) and not XTianqiWeakClear.has(fresh) and sh.said.is_empty())
 	XTianqiWeakClear.begin(old)
 	var slots := weak.slice(0, 5)

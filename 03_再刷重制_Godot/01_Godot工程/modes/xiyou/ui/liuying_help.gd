@@ -61,13 +61,13 @@ static func tq_lines(id: int, r: int) -> Array:
 	var s := XState.current
 	if id == XLiuying.TIANHUO:
 		out.append("攻击次数：%d" % (5 + (1 if s != null and s.actors.has(XLiuying.ACTOR) and XLiuying.learned(s.actor(XLiuying.ACTOR), XLiuying.XING_HE) else 0)))
-		out.append_array(["消耗：5%当前生命", "装备限制：剑", "效果：消耗5%当前生命（至少保留1点），按实际扣除量转化为护盾"])
+		out.append_array(["消耗：5% 当前生命", "装备限制：剑", "效果：消耗 5% 当前生命（至少保留 1 点），按实际扣除量转化为护盾"])
 	else:
-		out.append_array(["攻击次数：9", "冷却时间：%d回合" % (5 if r >= 3 else 6), "消耗：当前全部护盾", "装备限制：剑",
-			"效果：施放后回复全部生命" + ("，并获得最大生命20%的护盾" if r >= 3 else "")])
+		out.append_array(["攻击次数：9", "冷却时间：%d 回合" % (5 if r >= 3 else 6), "消耗：当前全部护盾", "装备限制：剑",
+			"效果：施放后回复全部生命" + ("，并获得最大生命 20% 的护盾" if r >= 3 else "")])
 	out.append_array(XTianqiSkills.desc_lines(XTianqiSkills.spec(id)))
 	if id == XLiuying.RANSHAO and r < 2:
-		out.append("解锁：进阶2阶")
+		out.append("解锁：进阶 2 阶")
 	return out
 
 

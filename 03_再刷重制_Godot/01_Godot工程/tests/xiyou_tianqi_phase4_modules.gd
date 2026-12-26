@@ -14,6 +14,7 @@ extends Node
 ##     镜流 10190 没别的活敌不扣派生；璇棱光口子在 _cast 查完之后、按 own_action 口径（附身中她自己只防御）。
 ## 读的表：tianqi_data/damage_ledger.json（phase4）、skill_rework.json（gear、actors.80 charge）、affix_table.json、qiyin_gear.json。
 
+const TestEnv := preload("res://tests/xiyou_test_env.gd")
 const MODULE_ACTORS := {"module.raven": 167, "module.number_boost": 168, "module.mira": 168, "module.sukuna": 172, "module.yomi_jingliu": 169,
 	"module.toji": 171, "module.toji_incoming": 171, "module.garou": 173, "module.yunshang": 174, "module.black_flash": 172,
 	"module.xuan_cast": 177, "module.xuan_incoming": 177, "module.xuan_damage": 177, "module.tusu": 176, "module.liuying": 179}
@@ -43,6 +44,9 @@ func _check(name: String, ok: bool, detail = null) -> void:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261117)
+	TestEnv.isolate("xiyou_tianqi_phase4_modules")  # 单跑时本机可能开着测试模式：招用一次就升满（原版 1 万级），伤害乘一万倍、每下都打死人，跟攻比例全是假的
+	_check("test_mode_off", not XTestMode.enabled())
+	XState.SEED_PIN.pin(1222)  # T946 返修：单跑时存档种子是随机的（元素弱点、词条跟着变，时红时绿），固定成跟并行测试同一个
 	XTianqiSkills.reload_table()
 	XTianqiBase.clear_cache()
 	XTianqiLedger.reload_table()

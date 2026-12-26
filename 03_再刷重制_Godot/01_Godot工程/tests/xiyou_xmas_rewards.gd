@@ -54,6 +54,8 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 func _state(diff := 6) -> XState:
 	var s := XState.new_game_blank()
+	s.orb_seed = 20261221
+	s.random_master = XRandomStream.hex64(20261221)
 	XState.current = s
 	for id in [1, 2, 3, 4, 5, 6]:
 		if not s.party.has(id):
@@ -413,7 +415,7 @@ func _root_wine() -> void:
 	for tier in 3:
 		var w0 := XXmas.wine(s)
 		var lg := XBattleLogic.new()
-		lg.setup(XXmasTrial.troop_id(XXmasTrial.KIND_ROOT, tier), s)
+		lg.setup(XXmasTrial.troop_id(XXmasTrial.KIND_ROOT, tier), s, XBattleRandom.create("00000000000000f%d" % tier))
 		for e in lg.enemies:
 			e.hp = 0.0
 			e.add_state(1)
@@ -424,7 +426,7 @@ func _root_wine() -> void:
 	# 输了不给
 	var w1 := XXmas.wine(s)
 	var lgl := XBattleLogic.new()
-	lgl.setup(XXmasTrial.troop_id(XXmasTrial.KIND_ROOT, 2), s)
+	lgl.setup(XXmasTrial.troop_id(XXmasTrial.KIND_ROOT, 2), s, XBattleRandom.create("00000000000000f9"))
 	lgl.end_battle(2)
 	_check("root_loss_no_wine", XXmas.wine(s) == w1)
 

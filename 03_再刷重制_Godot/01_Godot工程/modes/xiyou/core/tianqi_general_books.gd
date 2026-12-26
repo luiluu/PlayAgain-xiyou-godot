@@ -141,6 +141,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
 	note = XTianqiSkills._rewrite_desc(note, sp)
+	if sp.has("description"):
+		r.description = str(sp.description)
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
 		note = XTianqiSkills.sync_hit_type_header(note, int(r.hitType), false)

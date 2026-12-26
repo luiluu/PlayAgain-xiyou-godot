@@ -394,7 +394,7 @@ func _gear() -> void:
 	_check("gear_sparam", is_equal_approx(a.sparam(6), pdr0 * 0.9), [pdr0, a.sparam(6)])
 	_check("gear_passive_cache", a.passive_cache().harmRe.is_empty(), a.passive_cache().harmRe)
 	var rows := XHelpCard.content(eq)
-	_check("gear_help", JSON.stringify(rows).contains("受到的伤害 −10%") and not JSON.stringify(rows).contains("-3000"))
+	_check("gear_help", JSON.stringify(rows).contains("所受伤害 −10%") and not JSON.stringify(rows).contains("-3000"))
 	a.learn_skill(674)  # T771：启封不再给 10455，这个夹具角色原来只有那一招
 	_check("gear_owns", XTianqiSkills.owns(a, "e3672") and not XTianqiSkills.owns(a, "e4512") and XTianqiSkills.owns(a, float(a.skill_ids[0])))
 	var w := _wear(a, "weapon", 1687)  # T771 停产，改写视图还在（回退用）

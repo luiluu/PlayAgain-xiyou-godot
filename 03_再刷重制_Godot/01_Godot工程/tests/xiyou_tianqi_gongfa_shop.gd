@@ -580,7 +580,7 @@ func _test_ev54_stock_and_r1_fixes() -> void:
 	var m_main := XTianqiSecrets.ev54_menu(s).map(func(x): return str(x[0]))
 	var m_gf := XTianqiSecrets.ev54_gongfa_menu(s).map(func(x): return str(x[0]))
 	_check("ev54_menu_floor_format",
-		m_main.has("传承法宝（第 13 层解锁）") and m_main.has("神武装备（第 21 层解锁）")
+		m_main.has("传承法宝（第 13 层解锁）") and m_main.has("神武装备（第 21 层解锁）") and m_main.has("深渊秘传（第 13 层解锁）")
 		and m_gf.has("入门功法（第 1 层）") and m_gf.has("小成功法（第 13 层解锁）") and m_gf.has("大成功法（第 21 层解锁）"),
 		[m_main, m_gf])
 

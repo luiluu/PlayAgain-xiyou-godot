@@ -495,7 +495,7 @@ static func _read_clause(c: String, out: Dictionary) -> void:
 
 
 const STAT_IDX := {"物理攻击": 2, "物攻": 2, "魔法攻击": 4, "魔攻": 4, "物理防御": 3, "物防": 3, "物理抗性": 3, "物抗": 3, "魔法防御": 5, "魔防": 5, "魔法抗性": 5, "魔抗": 5, "敏捷": 6, "幸运": 7, "生命上限": 0, "最大生命": 0, "魔法上限": 1, "最大MP": 1}
-const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|物理抗性|物抗|魔法防御|魔防|魔法抗性|魔抗|敏捷|幸运|生命上限|最大生命|魔法上限|最大MP|双防|双攻)"
+const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|物理抗性|物抗|魔法防御|魔防|魔法抗性|魔抗|敏捷|幸运|生命上限|最大生命|魔法上限|最大MP|双防|双抗|双攻)"
 static var _term := RegEx.create_from_string("(（?)(" + NAMES + "(?:[、＋]" + NAMES + ")*)(）?)(?:÷(\\d+))?\\s*(取高|各)?\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
 
 
@@ -511,7 +511,7 @@ static func _formula(c: String, params: Array) -> Dictionary:
 		for sm in sub_re.search_all(mm.get_string(1)):
 			var nm := sm.get_string(1)
 			var sk := sm.get_string(2).to_float() if sm.get_string(2) != "" else 1.0
-			var idxs := [3, 5] if nm == "双防" else [2, 4] if nm == "双攻" else [STAT_IDX[nm]]
+			var idxs := [3, 5] if nm in ["双防", "双抗"] else [2, 4] if nm == "双攻" else [STAT_IDX[nm]]
 			for ix in idxs:
 				best = maxf(best, float(params[ix]) * sk)
 		var ok := mm.get_string(2).to_float() if mm.get_string(2) != "" else 1.0
@@ -528,7 +528,7 @@ static func _formula(c: String, params: Array) -> Dictionary:
 		var names := RegEx.create_from_string(NAMES).search_all(m.get_string(2)).map(func(x): return x.get_string(0))
 		var idx := []
 		for n in names:
-			idx.append_array([3, 5] if n == "双防" else [2, 4] if n == "双攻" else [STAT_IDX[n]])
+			idx.append_array([3, 5] if n in ["双防", "双抗"] else [2, 4] if n == "双攻" else [STAT_IDX[n]])
 		var k := m.get_string(6).to_float() if m.get_string(6) != "" else 1.0
 		if m.get_string(7) == "%":
 			k /= 100.0

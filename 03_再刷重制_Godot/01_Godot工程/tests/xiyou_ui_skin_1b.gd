@@ -112,6 +112,8 @@ func _state(tianqi := true) -> XState:
 	XState.current = s
 	if tianqi:
 		s.flags["tianqi"] = {"rules": 1}
+		for m in s.members():
+			m.recover_all()
 	return s
 
 

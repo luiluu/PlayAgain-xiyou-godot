@@ -427,7 +427,7 @@ func _shuxing() -> void:
 	_check("shuxing.sign", nz)
 	var ref := XTianqiBase.shuxing_ref()
 	_check("shuxing.ref", ref == [10778.0, 4366.0, 1854.0, 550.0, 1854.0, 533.0, 824.0, 282.0], ref)
-	# 终焉 698：攻击 −1000 → −54%
+	# 终焉 698：攻击 −1000 → −35%（T946 尺子：过 30% 往上压）
 	XTianqiBase.PHASE4 = true
 	var s := _state()
 	var a: XActor = s.actor(XIAOYAO)
@@ -435,14 +435,14 @@ func _shuxing() -> void:
 	a.add_state(698)
 	a.param_mark_dirty()
 	_check("shuxing.on", XTianqiBase.shuxing_on())
-	_check("shuxing.pct", a.param_state(2, 1000.0) == -540.0, a.param_state(2, 1000.0))
+	_check("shuxing.pct", a.param_state(2, 1000.0) == -350.0, a.param_state(2, 1000.0))
 	_check("shuxing.zero_cell", a.param_state(3, 1000.0) == 0.0)
 	_check("shuxing.pre_zero", XTianqiBase.shuxing_value(698, 2, -1000.0, 0.0) == 0.0)
 	_check("shuxing.mismatch", XTianqiBase.shuxing_value(698, 2, -500.0, 1000.0) == -270.0)  # 原数对不上按参考值现算：500÷1854＝27%
-	# R1 P2-1：层数先乘再取整：155×54%×3＝251.1→251（先取单层 83 再乘 3 是 249）
-	_check("shuxing.ceng_then_round", XTianqiBase.shuxing_value(698, 2, -1000.0, 155.0, 3.0) == -251.0, XTianqiBase.shuxing_value(698, 2, -1000.0, 155.0, 3.0))
-	a.state_data["_stateCounter"] = {"698": 3}
-	_check("shuxing.ceng_param_state", a.param_state(2, 155.0) == -251.0, a.param_state(2, 155.0))
+	# R1 P2-1：层数先乘再取整：155×35%×5＝271.25→271（先取单层 54 再乘 5 是 270）
+	_check("shuxing.ceng_then_round", XTianqiBase.shuxing_value(698, 2, -1000.0, 155.0, 5.0) == -271.0, XTianqiBase.shuxing_value(698, 2, -1000.0, 155.0, 5.0))
+	a.state_data["_stateCounter"] = {"698": 5}
+	_check("shuxing.ceng_param_state", a.param_state(2, 155.0) == -271.0, a.param_state(2, 155.0))
 	a.state_data["_stateCounter"] = {}
 	# R1 P1-1：计数器状态照 原数×层数（角色双防御 1786 物防魔防 +1×5000（星煌 1776 T912 起不带计数器）；穷极 1800 生命 +1×5000），不走兜底、不按 1% 放大
 	a.add_state(1786)
@@ -519,19 +519,19 @@ func _shuxing_note() -> void:
 			if raw != 0.0 and XTianqiBase.shuxing_value(int(id), i, raw, 1000.0, 2.0) != raw * 2.0:
 				off_ok = false
 	_check("note.off_raw", off_ok)
-	_check("note.off_others_unchanged", XTianqiBase.shuxing_value(698, 2, -1000.0, 1000.0) == -540.0, XTianqiBase.shuxing_value(698, 2, -1000.0, 1000.0))
+	_check("note.off_others_unchanged", XTianqiBase.shuxing_value(698, 2, -1000.0, 1000.0) == -350.0, XTianqiBase.shuxing_value(698, 2, -1000.0, 1000.0))
 	XTianqiBase.SHUXING_NOTE_PCT = true
-	# T228 复核 P3-3：先乘后除。表里找一个 pct＝1 的格，29 × 1% × 100 层 ＝ 29（旧写法 0.29×100 差一点取成 28）
+	# T228 复核 P3-3：先乘后除。表里找一个 pct＝5 的格（T946 起六维最小 5），23 × 5% × 100 层 ＝ 115（旧写法 1.15×100 差一点取成 114）
 	var one: Array = []
 	for e in XTianqiBase.abs_data().get("entries", []):
 		if e is Dictionary and e.get("kind") == "state_shuxing" and str(e.new.get("mode", "")) != "raw" and not e.new.get("note_pct", false):
 			for i in 8:
-				if int(e.new.pct[i]) == 1 and float(e.orig[i]) > 0.0:
+				if int(e.new.pct[i]) == 5 and float(e.orig[i]) > 0.0:
 					one = [int(e.id), i, float(e.orig[i])]
 					break
 		if not one.is_empty():
 			break
-	_check("note.p3_3_mul_then_div", not one.is_empty() and XTianqiBase.shuxing_value(one[0], one[1], one[2], 29.0, 100.0) == 29.0, [one, XTianqiBase.shuxing_value(one[0], one[1], one[2], 29.0, 100.0) if not one.is_empty() else null])
+	_check("note.p3_3_mul_then_div", not one.is_empty() and XTianqiBase.shuxing_value(one[0], one[1], one[2], 23.0, 100.0) == 115.0, [one, XTianqiBase.shuxing_value(one[0], one[1], one[2], 23.0, 100.0) if not one.is_empty() else null])
 	XTianqiBase.PHASE4 = false
 
 

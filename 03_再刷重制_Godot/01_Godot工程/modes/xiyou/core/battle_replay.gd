@@ -50,13 +50,88 @@ static func _journal(random: XBattleRandom) -> Dictionary:
 		out["subs"] = random.sub_journals()
 	return out
 
+static func _snapshot_outer_battle() -> Dictionary:
+	return {
+		"smart_ai_revive": XSmartAI._revive_plan.duplicate(true),
+		"dungeon": XDungeon.battle,
+		"honghuang": XHonghuang.power_battle,
+		"xuan": XXuanBattle.data,
+		"zhenqi_battle": XZhenqi.battle.duplicate(true),
+		"zhenqi_pending_trial": XZhenqi.pending_trial,
+		"zhenqi_trial_done": XZhenqi.trial_done,
+		"zhenqi_pending_scale": XZhenqi.pending_scale,
+		"abyss_battle": XAbyssMerchant.battle,
+		"abyss_active": XAbyssMerchant.active,
+		"fest_in_road": XFestRoad.in_road_battle,
+		"fest_streak": XFestRoad.battle_streak,
+		"weak_final": XWeakChallenge.final_battle,
+		"party_session": XPartySkills._session,
+		"shield_rows": XShieldLedger._rows.duplicate(true),
+		"shield_absorbed": XShieldLedger.absorbed_total.duplicate(true),
+		"shield_active": XShieldLedger.active,
+		"shield_logic_ref": XShieldLedger._logic_ref,
+		"shield_last_round": XShieldLedger._last_round,
+		"ebook_deaths": XEnemyBook._death_counted.duplicate(),
+		"ebook_state": XEnemyBook._battle_state,
+		"ebook_enemies": XEnemyBook._battle_enemies.duplicate(),
+		"se_stack": XStateEffects._stack.duplicate(),
+		"se_reserves": XStateEffects._reserves.duplicate(),
+		"se_reserve_hands": XStateEffects._reserve_hands.duplicate(),
+		"se_forces": XStateEffects._forces.duplicate(),
+		"se_units": XStateEffects.battle_units.duplicate(),
+		"se_turn": XStateEffects.battle_turn,
+		"se_counter_turn": XStateEffects._counter_turn.duplicate(),
+		"demon_crown": XDemonCrown.battle,
+		"yunshang_id": XYunshangOrders.battle_id,
+		"tianqi": XTianqiSave.snapshot_battle_context(),
+	}
+
+
+static func _restore_outer_battle(ctx: Dictionary) -> void:
+	XSmartAI._revive_plan = ctx.smart_ai_revive
+	XDungeon.battle = ctx.dungeon
+	XHonghuang.power_battle = ctx.honghuang
+	XXuanBattle.data = ctx.xuan
+	XZhenqi.battle = ctx.zhenqi_battle
+	XZhenqi.pending_trial = ctx.zhenqi_pending_trial
+	XZhenqi.trial_done = ctx.zhenqi_trial_done
+	XZhenqi.pending_scale = ctx.zhenqi_pending_scale
+	XAbyssMerchant.battle = ctx.abyss_battle
+	XAbyssMerchant.active = ctx.abyss_active
+	XFestRoad.in_road_battle = ctx.fest_in_road
+	XFestRoad.battle_streak = ctx.fest_streak
+	XWeakChallenge.final_battle = ctx.weak_final
+	XPartySkills._session = ctx.party_session
+	XShieldLedger._rows = ctx.shield_rows
+	XShieldLedger.absorbed_total = ctx.shield_absorbed
+	XShieldLedger.active = ctx.shield_active
+	XShieldLedger._logic_ref = ctx.shield_logic_ref
+	XShieldLedger._last_round = ctx.shield_last_round
+	XEnemyBook._death_counted = ctx.ebook_deaths
+	XEnemyBook._battle_state = ctx.ebook_state
+	XEnemyBook._battle_enemies = ctx.ebook_enemies
+	XStateEffects._stack = ctx.se_stack
+	XStateEffects._reserves = ctx.se_reserves
+	XStateEffects._reserve_hands = ctx.se_reserve_hands
+	XStateEffects._forces = ctx.se_forces
+	XStateEffects.battle_units = ctx.se_units
+	XStateEffects.battle_turn = ctx.se_turn
+	XStateEffects._counter_turn = ctx.se_counter_turn
+	XDemonCrown.battle = ctx.demon_crown
+	XYunshangOrders.battle_id = ctx.yunshang_id
+	XTianqiSave.restore_battle_context(ctx.tianqi)
+
+
 static func replay(data: Dictionary) -> Dictionary:
 	if not valid(data):
 		return {"available": false, "diagnostic": "replay_version_or_structure_mismatch"}
 	var prior := XState.current
-	var prior_zhenqi := XZhenqi.battle.duplicate(true)
-	var prior_contexts := [XDungeon.battle, XZhenqi.pending_trial, XZhenqi.trial_done, XZhenqi.pending_scale, XHonghuang.power_battle]
+	var outer := _snapshot_outer_battle()
 	var state := XState.from_dict(data.initial.duplicate(true))
+	if state == null:
+		XState._become_current(prior)
+		_restore_outer_battle(outer)
+		return {"available": false, "diagnostic": "replay_invalid_initial_state"}
 	state.restore_runtime_random(data.initialRuntime)
 	var logic := XBattleLogic.new()
 	logic.setup(int(data.troop), state, XBattleRandom.restore(data.battleStart))
@@ -106,11 +181,6 @@ static func replay(data: Dictionary) -> Dictionary:
 				diagnostic = "replay_result_mismatch:" + key
 				break
 	XTianqiBrand.release(logic)  # T086-a：回放的战斗对象到此为止，留底登记跟着放开（不残留到下一场）
-	XState.current = prior
-	XZhenqi.battle = prior_zhenqi
-	XDungeon.battle = prior_contexts[0]
-	XZhenqi.pending_trial = prior_contexts[1]
-	XZhenqi.trial_done = prior_contexts[2]
-	XZhenqi.pending_scale = prior_contexts[3]
-	XHonghuang.power_battle = prior_contexts[4]
+	XState._become_current(prior)
+	_restore_outer_battle(outer)
 	return {"available": diagnostic.is_empty(), "diagnostic": diagnostic}

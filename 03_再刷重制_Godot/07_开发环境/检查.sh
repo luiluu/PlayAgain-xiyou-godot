@@ -244,6 +244,7 @@ want tools && { if python3 "$ENV_DIR/测试参照批次.py" >/dev/null 2>&1; the
 want guards && { if python3 "$ENV_DIR/测试导出过滤.py"; then ok "导出包排除测试与参照数据"; else bad "导出过滤没挡住测试或参照数据"; fi; }
 want guards && { if python3 "$ENV_DIR/发行空壳.py" check >/dev/null; then ok "发行空壳覆盖西游代码用到的天启篇成员"; else bad "发行空壳缺成员：跑 07_开发环境/发行空壳.py check，照真脚本发行时的行为补 发行空壳特例.json"; fi; }
 want guards && { if python3 "$ENV_DIR/切场景后调用扫描.py" --check; then ok "切场景后不再取视口／场景树（发行版空指针闪退同类）"; else bad "有切场景后还取视口／场景树的写法（发行版会闪退），见上方清单；确认安全的行尾写「# 离树后安全：理由」"; fi; }
+want guards && { if python3 "$ENV_DIR/切档缓存登记.py"; then ok "modes/xiyou 静态缓存已纳入切档清理或豁免表（T948）"; else bad "有未登记的静态缓存，见上方 ✗（在 XState.reset_save_caches 清掉或写进 切档缓存豁免.json）"; fi; }
 want tools && { if python3 "$ENV_DIR/测试共性验收.py"; then ok "共性参照对照工具保护"; else bad "共性验收工具回归失败"; fi; }
 want content && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/共性参照验收.py"; then ok "共性参照完整性（尚非Godot实现验收）"; else bad "共性参照缺失或异常"; fi; }
 want tools && { if python3 "$ENV_DIR/测试反向验证.py" >/dev/null 2>&1 && python3 "$ENV_DIR/测试合并工具.py"; then ok "新增用例、进度账与合并保护"; else bad "合并工具回归失败"; fi; }
@@ -262,6 +263,7 @@ want tools && { if python3 "$ENV_DIR/测试发布补丁.py"; then ok "发布补�
 want tools && { if python3 "$ENV_DIR/测试生成更新清单.py"; then ok "生成更新清单工具（比对、基线、签名）"; else bad "生成更新清单工具回归失败，单跑 07_开发环境/测试生成更新清单.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试导出冒烟.py" >/dev/null 2>&1; then ok "导出冒烟工具（结果解析与报告）"; else bad "导出冒烟工具回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试切场景后调用扫描.py" >/dev/null 2>&1; then ok "切场景后调用扫描工具"; else bad "切场景后调用扫描工具回归失败，单跑 07_开发环境/测试切场景后调用扫描.py 看详情"; fi; }
+want tools && { if python3 "$ENV_DIR/测试切档缓存登记.py" >/dev/null 2>&1; then ok "切档缓存登记检查工具"; else bad "切档缓存登记检查回归失败，单跑 07_开发环境/测试切档缓存登记.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试临时探针.py" >/dev/null 2>&1; then ok "临时探针车道标签、clone 里 --补齐 转用主工作区脚本"; else bad "临时探针工具回归失败，单跑 07_开发环境/测试临时探针.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试快速补齐.py" >/dev/null 2>&1; then ok "新建工作树 --快速（引擎软链、generated 克隆）"; else bad "快速补齐回归失败，单跑 07_开发环境/测试快速补齐.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试导入超时.py" >/dev/null 2>&1; then ok "补齐整轮重导入走长任务"; else bad "导入超时工具回归失败，单跑 07_开发环境/测试导入超时.py 看详情"; fi; }

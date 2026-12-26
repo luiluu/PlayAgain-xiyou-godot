@@ -110,7 +110,7 @@ func _ready() -> void:
 
 
 func _members() -> Array:
-	return XState.current.members()
+	return XState.current.members() if XState.current != null else []
 
 
 func _refresh() -> void:
@@ -623,4 +623,5 @@ func _show_game_end() -> void:
 
 
 func _to_title() -> void:
+	XState._become_current(null)
 	get_tree().change_scene_to_file("res://modes/xiyou/entry.tscn")

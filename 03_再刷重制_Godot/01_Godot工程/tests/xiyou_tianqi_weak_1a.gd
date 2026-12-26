@@ -249,7 +249,7 @@ func _common(key: String) -> void:
 	var kv_idx := tags.find("gear_kv")
 	var kv_secs: Array = cd.sections.filter(func(x): return str(x.get("tag", "")) == "gear_kv")
 	var weak_rows: Array = (kv_secs[0].get("kv_rows", []) as Array).filter(func(r): return str(r.get("head", "")) == "专属") if kv_secs.size() == 1 else []
-	var head_text := "专属·%s（仅%s生效）" % [ent.name, XTianqiWeakCard.owner_name(key)]
+	var head_text := "%s（仅%s生效）" % [ent.name, XTianqiWeakCard.owner_name(key)]
 	_check(key + "_skin_order", kv_idx >= 0 and kv_idx <= 2, tags)
 	_check(key + "_skin_section", weak_rows.size() == 2 + (ent.tips as Array).size() \
 		and str(weak_rows[0].get("label", "")) == "专属" \

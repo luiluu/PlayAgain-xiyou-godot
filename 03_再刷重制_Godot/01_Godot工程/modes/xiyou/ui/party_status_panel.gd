@@ -209,7 +209,7 @@ static func rows_for(b: XBattler) -> Array:
 			duration = "本场战斗" if bool(st.get("removeAtBattleEnd", false)) else "持续生效"
 		out.append({"id": id, "name": str(st.get("name", "")), "icon": int(st.get("iconIndex", 0)),
 			"kind": XSideStatus.state_kind(st, passive), "stack": maxi(1, b.state_floor(id)), "duration": duration,
-			"description": description(st)})
+			"description": description(st, b)})
 	for i in range(b.buffs.size()):
 		var lv := int(b.buffs[i])
 		if lv == 0:
@@ -226,7 +226,10 @@ static var _re_note: RegEx
 
 
 ## stateDescription：<StateNote> 或描述（text 清理），否则特性说明，否则 1 号／行动限制
-static func description(st: Dictionary) -> String:
+## 启封走 XTianqiGearCard.state_text（T946 返修），holder＝挂着它的人；西游档照原版
+static func description(st: Dictionary, holder: XBattler = null) -> String:
+	if XTianqiGearCard.state_fx_on():
+		return XTianqiGearCard.state_text(st, holder)
 	if _re_note == null:
 		_re_note = RegEx.create_from_string("(?i)<(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>([\\s\\S]*?)</(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>")
 	var m := _re_note.search(str(st.get("note", "")))

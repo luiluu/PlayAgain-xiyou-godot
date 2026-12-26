@@ -205,6 +205,15 @@ static func start_level(skill_id: int, s = null) -> int:
 	return mini(XSkillMastery.note_max(skill_id), maxi(1, cap(s) - _start_below))
 
 
+## 不涨级的被动、功法：归并表外（通用书、装备招、自带被动）只认主动招。起步等级（_start）和界面（XTianqiSkillText.info）都问这里
+static func fixed(a, skill_id: int) -> bool:
+	var r := root(a, skill_id)
+	if r == ATTACK or not row(a, r).is_empty():
+		return false
+	var rec := XDB.rec("Skills", skill_id)
+	return int(rec.get("occasion", 3)) == 3 or int(rec.get("stypeId", 0)) == PASSIVE_TYPE
+
+
 ## 给一招起步等级：用过的、已经有记录的不动
 static func _start(s, a, skill_id: int) -> void:
 	var e := entry(a, skill_id)
@@ -213,10 +222,8 @@ static func _start(s, a, skill_id: int) -> void:
 	if XSkillMastery.note_max(skill_id) <= 0 or a.mastery_group.has(r) or _internal(a, skill_id, e) \
 			or not (g.get("parents", []) as Array).is_empty() or g.has("source"):
 		return
-	if r != ATTACK and g.is_empty():  # 表外的（通用书、装备招）只认主动招，被动不涨级，记了会在技能页冒出等级
-		var rec := XDB.rec("Skills", skill_id)
-		if int(rec.get("occasion", 3)) == 3 or int(rec.get("stypeId", 0)) == PASSIVE_TYPE:
-			return
+	if fixed(a, skill_id):
+		return
 	var was := trained(a, skill_id)
 	if was[0] <= 0 and was[1] <= 0.0:
 		a.mastery_group[r] = [start_level(skill_id, s), 0.0]

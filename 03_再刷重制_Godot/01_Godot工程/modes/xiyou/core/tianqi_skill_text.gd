@@ -30,9 +30,9 @@ static func on() -> bool:
 	return SHOW and XTianqiSkillLevel.on()
 
 
-## 这一招现在的等级账。不涨级的招、没学在身上的追加招返回空字典
+## 这一招现在的等级账。不涨级的招（含被动、功法）、没学在身上的追加招返回空字典
 static func info(a, skill_id: int) -> Dictionary:
-	if not on() or not a is XActor or skill_id <= 0 or XSkillMastery.note_max(skill_id) <= 0 or XTianqiSkillLevel.is_internal(a, skill_id):
+	if not on() or not a is XActor or skill_id <= 0 or XSkillMastery.note_max(skill_id) <= 0 or XTianqiSkillLevel.is_internal(a, skill_id) or XTianqiSkillLevel.fixed(a, skill_id):
 		return {}
 	var trained := XSkillMastery.effective(a, skill_id, true)
 	var level := XSkillMastery.actual(a, skill_id, true)

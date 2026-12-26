@@ -319,17 +319,20 @@ func _test_t779_xufeng_and_isolation(d1: Dictionary, d2: Dictionary) -> void:
 	var fixed_off := XState.from_dict(synth_dict.duplicate(true))
 	var fixed_off_d := fixed_off.to_dict()
 	check("t779.r1.p2_2_fixed_off", not fixed_off.actor(152).skill_ids.has(10455) and not fixed_off.actor(166).skill_ids.has(10455) and fixed_off_d.actors["152"].skills.map(func(v): return int(v)) == [6216, 8, 1])
-	#    8b) 同进程切开关关总回退：先关解放并预热 W76 缓存，再开解放，新建西游档入队 152 → 与父提交 a3b10d632 一致（W76 所属为空、152 未学 10455）
-	XActor._absorb_src = null
-	XImportedBalance.RELEASE_XUFENG = false
-	check("t779.r1.p2_2_warm_off", XActor.absorb_owners(76).is_empty())
-	XImportedBalance.RELEASE_XUFENG = true
+	#    8b) 同进程切开关关总回退：同档内先关解放并预热 W76 缓存，再开解放入队 152 → 与父提交 a3b10d632 一致（W76 所属为空、152 未学 10455）；
+	#        换新档则由 T948 统一切档清缓存（XActor._absorb_src 归 null）
 	var sw_off_s := XState.new_game_blank()
 	sw_off_s.set_switch(2494, true)
 	XState.current = sw_off_s
 	sw_off_s.party.assign([1])
+	XActor._absorb_src = null
+	XImportedBalance.RELEASE_XUFENG = false
+	check("t779.r1.p2_2_warm_off", XActor.absorb_owners(76).is_empty())
+	XImportedBalance.RELEASE_XUFENG = true
 	sw_off_s.add_actor(152)
 	check("t779.r1.p2_2_toggle_off_parent", XActor.absorb_owners(76).is_empty() and not sw_off_s.actor(152).skill_ids.has(10455))
+	var sw_off_next := XState.new_game_blank()
+	check("t779.r1.p2_2_cleared_on_switch", XActor._absorb_src == null and sw_off_next != null)
 	#    8c) 开总开关后，同进程先关再开解放并新建西游档入队 152 → 缓存立即刷新，W76 所属 [152] 且 152 学会 10455
 	XAffixAbsorb.SYNC_ON_LOAD = true
 	XImportedBalance.RELEASE_XUFENG = false

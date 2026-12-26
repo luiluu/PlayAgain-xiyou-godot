@@ -261,7 +261,7 @@ func _run() -> void:
 		_check("tq.%s_rate_30pct" % id, absf(float(r[0]) - 0.3) < 0.015, r)
 		_check("tq.%s_heal_30pct" % id, float(r[1]) == floorf(MHP * 0.3), r)
 	_check("tq.2561_minus10pct", tq["2561"] == 900.0, tq["2561"])
-	_check("tq.2561_skill_desc", XTianqiSkills.data().skills["9942"].desc == ["效果：受到的伤害 −10%"], XTianqiSkills.data().skills["9942"].desc)
+	_check("tq.2561_skill_desc", XTianqiSkills.data().skills["9942"].desc == ["效果：所受伤害 −10%"], XTianqiSkills.data().skills["9942"].desc)
 	# 备注里不再留没生效的脚本改写（note_sub），免得读备注的人以为改到了
 	for id in [2562, 2560, 2554, 2561]:
 		_check("tq.%d_no_dead_note_sub" % id, not XTianqiSkills.data().states[str(id)].has("note_sub"), id)

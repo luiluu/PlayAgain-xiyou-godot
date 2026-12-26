@@ -289,3 +289,129 @@ static func strip_on_copy(item) -> void:
 	for k in GEAR_KEYS:
 		if not bool(GEAR_KEYS[k].copy):
 			item.erase(k)
+
+
+## 切档／回标题统一清理天启篇一侧的派生缓存与运行态（由 XState.reset_save_caches 调用，T948）。
+## 只清内存派生表与暂存状态，不重解析静态 JSON，耗时 < 0.2ms；发行包经 发行空壳.py 自动变为 pass。
+static func reset_runtime_caches() -> void:
+	# 技能／状态／装备／功法／掉落派生视图缓存
+	XTianqiSkills._recs.clear()
+	XTianqiSkills._state_recs.clear()
+	XTianqiSkills._gear_cache.clear()
+	XTianqiSkills._actor_trait_cache.clear()
+	XTianqiSkills._new_recs.clear()
+	XTianqiSkills._new_state_recs.clear()
+	XTianqiSkills._novice_cache.clear()
+	XTianqiSkills._gear_if.clear()
+	XTianqiSkills._force_cut.clear()
+	XTianqiSkills._mains.clear()
+	XTianqiSkills._cur_skill = 0
+	XTianqiSkills.foe_view = false
+	XTianqiSkills.counter_depth = 0
+	XTianqiSecrets._view_cache.clear()
+	XTianqiDrop._pool.clear()
+	XTianqiDrop._pool_common.clear()
+	XTianqiDrop._pool_v10.clear()
+	XTianqiDrop._slot_cache.clear()
+	XTianqiDrop._best_rate.clear()
+	XTianqiDrop._best_non_sure_rate.clear()
+	XTianqiGear._drop_pool.clear()
+	XTianqiGear._eff_cache.clear()
+	XTianqiGear._views.clear()
+	XTianqiGear._efabao_recs.clear()
+	XTianqiGear._efabao_views.clear()
+	XTianqiGear._elem_amp_views.clear()
+	XTianqiGear._xiandao_armor_rec.clear()
+	XTianqiGear._xiandao_state_rec.clear()
+	XTianqiGear._xiandao_views.clear()
+	XTianqiAttackLine._mag.clear()
+	XTianqiAttackLine._elem.clear()
+	XTianqiStateTip.clear_cache()
+	XTianqiFukong.clear_cache()
+	XTianqiFukong._temp.clear()
+	XTianqiFukong._pending_counters.clear()
+	XTianqiFukong._opened.clear()
+	XTianqiReid._d.clear()
+	XTianqiReid._class_cache.clear()
+	XTianqiReid._actor_cache.clear()
+	XTianqiReid._armor_cache.clear()
+	XTianqiSuitFixed._state_648_cache.clear()
+	XTianqiElements._recs.clear()
+	XTianqiElements._synthetic.clear()
+	XTianqiGeneralBooks._recs.clear()
+	XTianqiGeneralBooks._state_recs.clear()
+	XTianqiAbyssSix._recs.clear()
+	XTianqiCombat._boss_troop_ids.clear()
+	XTianqiCombat._boss_memo.clear()
+	XTianqiGearCard._state_text_memo.clear()
+	# 选招缓存与跨档运行态／待结标记
+	XTianqiEnemyAI.note_decision(null, null, [])
+	XTianqiMaSpar.running = false
+	XTianqiQiyin.set_current("")
+	XTianqiBrand.pending_event = {}
+	XTianqi._pending = []
+	XTianqiEnemyLine.fight_end()
+	XTianqiGojoTrial._pending = 0
+	XTianqiHorsemen._pending = ""
+	XTianqiHorsemen._pending_mode = "body"
+	XTianqiWarAlien._pending = ""
+	XTianqiFamineAlien._pending = ""
+	XTianqiPlagueAlien._pending = ""
+	XTianqiDeathAlien._pending = ""
+	XTianqiQiyinRule._pending = {}
+	XTianqiQiyinDragonRun._pending = {}
+	XTianqiSummit._pending = ""
+	XTianqiUnlock.fight = {}
+	XTianqiZhengdaoWipe._pending = {}
+	XTianqiWeakClear._tracking = false
+	XTianqiWeakClear._seen = {}
+	XTianqiWeakClear._state = null
+	XTianqiSkillText._risen = []
+	XTianqiTitles.clear_pending()
+
+
+## 战斗中插播回放（XBattleReplay.replay）前后快照／还原天启篇侧活跃战斗上下文（T948 P3-2；发行空壳返回 {}／pass）。
+static func snapshot_battle_context() -> Dictionary:
+	return {
+		"cur_skill": XTianqiSkills._cur_skill,
+		"foe_view": XTianqiSkills.foe_view,
+		"counter_depth": XTianqiSkills.counter_depth,
+		"ai_user": XTianqiEnemyAI._decided_user,
+		"ai_skill": XTianqiEnemyAI._decided_skill_id,
+		"enemy_line": XTianqiEnemyLine._fight.duplicate(true),
+		"unlock_fight": XTianqiUnlock.fight.duplicate(true),
+		"weak_tracking": XTianqiWeakClear._tracking,
+		"weak_seen": XTianqiWeakClear._seen.duplicate(),
+		"weak_state": XTianqiWeakClear._state,
+		"brand_pending": XTianqiBrand.pending_event.duplicate(true),
+		"fukong_temp": XTianqiFukong._temp.duplicate(),
+		"fukong_counters": XTianqiFukong._pending_counters.duplicate(),
+		"fukong_opened": XTianqiFukong._opened.duplicate(),
+		"qiyin": XTianqiQiyin.current(),
+		"ma_spar": XTianqiMaSpar.running,
+		"titles_pending": XTianqiTitles._pending.duplicate(),
+		"skill_risen": XTianqiSkillText._risen.duplicate(true),
+	}
+
+
+static func restore_battle_context(ctx: Dictionary) -> void:
+	if ctx.is_empty():
+		return
+	XTianqiSkills._cur_skill = int(ctx.get("cur_skill", 0))
+	XTianqiSkills.foe_view = bool(ctx.get("foe_view", false))
+	XTianqiSkills.counter_depth = int(ctx.get("counter_depth", 0))
+	XTianqiEnemyAI._decided_user = ctx.get("ai_user")
+	XTianqiEnemyAI._decided_skill_id = int(ctx.get("ai_skill", -1))
+	XTianqiEnemyLine._fight = ctx.get("enemy_line", {})
+	XTianqiUnlock.fight = ctx.get("unlock_fight", {})
+	XTianqiWeakClear._tracking = bool(ctx.get("weak_tracking", false))
+	XTianqiWeakClear._seen = ctx.get("weak_seen", {})
+	XTianqiWeakClear._state = ctx.get("weak_state")
+	XTianqiBrand.pending_event = ctx.get("brand_pending", {})
+	XTianqiFukong._temp = ctx.get("fukong_temp", {})
+	XTianqiFukong._pending_counters = ctx.get("fukong_counters", [])
+	XTianqiFukong._opened = ctx.get("fukong_opened", {})
+	XTianqiQiyin.set_current(str(ctx.get("qiyin", "")))
+	XTianqiMaSpar.running = bool(ctx.get("ma_spar", false))
+	XTianqiTitles._pending = (ctx.get("titles_pending", []) as Array).duplicate()
+	XTianqiSkillText._risen = (ctx.get("skill_risen", []) as Array).duplicate(true)

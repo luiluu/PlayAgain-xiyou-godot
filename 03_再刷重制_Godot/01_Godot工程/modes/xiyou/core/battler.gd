@@ -986,29 +986,36 @@ func cached_param(i: int, compute: Callable) -> float:
 		param_cells[i] = compute.call(i)
 	return param_cells[i]
 
-## T899：状态表的改写换了（XTianqiSkills.reload_table，测试切开关用），按状态号记的几份都作废；不清的话先读过旧表的状态一直用旧数
+## T899／T948：状态表的改写换了或切档时，按状态号记的几份都作废；不清的话先读过旧表的状态一直用旧数
 static func forget_states() -> void:
 	_state_param_cache = {}
 	_state_class_table = null
+	_state_classes = {}
+	_state_masks = {}
+	_state_counter_init_only = {}
+	_yinyue_2521 = {}
 	XActor._state_passive_table = null
+	XActor._state_passive_cache = {}
 
 ## G_StateParam（未装 YEP_BaseParamControl 的分支）：(基础＋加值)×比率×强化率 之后再加状态备注 <G_ShuXing> 的固定值
 func param(i: int) -> float:
-	var v := param_base(i) + param_plus(i)
-	v *= param_rate(i) * param_buff_rate(i)
-	v += param_state(i, v)
+	var v0 := param_base(i) + param_plus(i)
+	var v := v0 * (param_rate(i) * param_buff_rate(i))
+	v += param_state(i, v, v0)
 	return roundf(clampf(v, param_min(i), param_max(i)))
 
 ## T889：能力值没夹到 0 之前是多少（抗性被减过头时要知道负了多少，XTianqiResist.resist_of）
 func param_unclamped(i: int) -> float:
-	var v := (param_base(i) + param_plus(i)) * param_rate(i) * param_buff_rate(i)
-	return roundf(v + param_state(i, v))
+	var v0 := param_base(i) + param_plus(i)
+	var v := v0 * param_rate(i) * param_buff_rate(i)
+	return roundf(v + param_state(i, v, v0))
 
 ## G_StateParam paramState：各状态 <G_ShuXing> 的固定值 × 层数之和。层数取 YEP 状态计数（state_data._stateCounter，
 ## 状态脚本写入）；v0.62.05 起每个状态只乘自己的层数（state_js_probe counter.carry；v0.28 的层数变量在循环外，会连带后面的状态）。
 ## pre：这一项在加状态固定值之前的数（T228：天启篇期四把固定值换成 pre 的百分比，XTianqiBase.shuxing_value；关着不读它）
 static var _state_param_cache := {}
-func param_state(i: int, pre := 0.0) -> float:
+## orig：基础＋加值（T946 叠加下限用；不传按 pre 算）
+func param_state(i: int, pre := 0.0, orig := 0.0) -> float:
 	# G_StateParam（v0.62.05）：每个状态只乘自己的层数（_stateCounter），没有层数按 1 层（旧版 ceng 放在循环外会连带后面的状态）
 	var v := 0.0
 	var counters: Dictionary = state_data.get("_stateCounter", {})
@@ -1027,7 +1034,7 @@ func param_state(i: int, pre := 0.0) -> float:
 			v += XTianqiBase.shuxing_value(int(id), i, raw, pre, ceng)  # 层数一起传进去，乘完再取整（T228 R1）
 		else:
 			v += raw * ceng
-	return v
+	return XTianqiBase.shuxing_floor(i, v, pre, orig) if shux else v
 
 func xparam(i: int) -> float:
 	return traits_sum(TRAIT_XPARAM, i)

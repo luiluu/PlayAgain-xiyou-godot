@@ -226,7 +226,7 @@ def check_row(sid: str, name: str, tag: str, body: str, exemptions: dict) -> lis
         if RE_R4_RES.search(val):
             add("R4_RES", f"{lbl} 含旧资源名：{val}")
         # ---- 五、空格 ----
-        if RE_R5_CJK_NUM.search(val):
+        if RE_R5_CJK_NUM.search(re.sub(r"「([^」\n]*[\u4e00-\u9fff])\d+」", r"「\1」", val)):
             add("R5_SPACE", f"{lbl} 中文与数字/% 缺空格：{val}")
         if RE_R5_PM.search(val):
             add("R5_PM_SPACE", f"{lbl} ± 空格不规范：{val}")

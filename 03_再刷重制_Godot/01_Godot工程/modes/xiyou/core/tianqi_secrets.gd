@@ -1605,7 +1605,7 @@ static func ev54_tab_goods(s: XState, tab: String) -> Array:
 	return goods
 
 
-## 人族首领主菜单：[[显示文字, 动作]]（无「购买丹药」空选项；若 K8 丁一在 "abyss" 页返回货品则自动露出「深渊秘传」）
+## 人族首领主菜单：[[显示文字, 动作]]（无「购买丹药」空选项；「深渊秘传」只在这里有，没到层显示解锁层）
 static func ev54_menu(s: XState) -> Array:
 	if not ev54_on(s) or s == null:
 		return []
@@ -1620,6 +1620,8 @@ static func ev54_menu(s: XState) -> Array:
 		out.append(["铸兵" if top_floor >= 21 else "铸兵（第 21 层解锁）", ["breaker"]])
 	if not ev54_tab_goods(s, "abyss").is_empty():
 		out.append(["深渊秘传", ["tab", "abyss"]])
+	elif XTianqiAbyssSix.on(s):  # T949：没到层先预告，同法宝、神武
+		out.append(["深渊秘传（第 %d 层解锁）" % XTianqiAbyssSix.first_floor(), ["tab", "abyss"]])
 	out.append(["离开", []])
 	return out
 
@@ -1647,8 +1649,6 @@ static func ev54_gongfa_menu(s: XState) -> Array:
 		["小成功法（第 13 层）" if top_floor >= 13 else "小成功法（第 13 层解锁）", ["tab", "gongfa_t2"]],
 		["大成功法（第 21 层）" if top_floor >= 21 else "大成功法（第 21 层解锁）", ["tab", "gongfa_t3"]],
 	]
-	if not ev54_tab_goods(s, "abyss").is_empty():
-		out.append(["深渊秘传", ["tab", "abyss"]])
 	out.append(["返回", []])
 	return out
 
@@ -1813,7 +1813,7 @@ static func _run_ev54_breaker_upgrade(host, s: XState, face: String, face_idx: i
 		var labels := []
 		for c in cands:
 			var it: Dictionary = c.item
-			var loc := "装备中·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"
+			var loc := "已装备·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"
 			var abs_n := XTianqiWeaponAbsorb.used(it)
 			labels.append("%s［%s｜已吸 %d/1］" % [str(it.name), loc, abs_n])
 		labels.append("返回")

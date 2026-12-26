@@ -499,7 +499,7 @@ static func global_bonuses(a: XActor) -> Array:
 		tq_rows.append(["战技消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Zj))])
 		if again_use.All + again_use.Zj != 0:
 			tq_rows.append(["战技连击", "%d%%" % (again_use.All + again_use.Zj)])
-		tq_rows.append(["魔法消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Mf))])
+		tq_rows.append(["魔法类消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Mf))])
 		if again_use.All + again_use.Mf != 0:
 			tq_rows.append(["魔法连击", "%d%%" % (again_use.All + again_use.Mf)])
 		if element > 0 and element < XDB.system().elements.size():

@@ -117,8 +117,8 @@ func _notes(a: XActor) -> void:
 func _states(a: XActor) -> void:
 	_wear(a, "")
 	# 状态号, 能力值, 换算百分比
-	for r in [[24, 6, -1], [529, 6, -24], [705, 2, 1], [758, 2, 16], [758, 6, 36], [761, 3, -45], [766, 2, -13], [768, 5, -47], [769, 3, -91], [776, 5, -94], [789, 3, 91], [814, 2, 19],
-		[67, 6, -4], [760, 4, 27], [767, 2, 11], [767, 4, 11], [767, 6, 55], [790, 2, 27], [790, 4, 27]]:
+	for r in [[24, 6, -5], [529, 6, -11], [705, 2, 5], [758, 2, 16], [758, 6, 16], [761, 3, -13], [766, 2, -13], [768, 5, -13], [769, 3, -27], [776, 5, -27], [776, 6, -35], [789, 3, 27], [814, 2, 19],  # T946 统一尺子
+		[67, 6, -5], [760, 4, 27], [767, 2, 11], [767, 4, 11], [767, 6, 24], [790, 2, 27], [790, 4, 27]]:
 		var got := []
 		for on in [false, true]:
 			_tune(on)
@@ -194,7 +194,7 @@ func _counter(s: XState, a: XActor) -> void:
 ## 真打：一件装备给敌人和给自己的两个状态都要挂上、都要起作用（小A 复核 P2-1：红莲魔枪、千骨引星原来只修了一半）
 func _both_sides(s: XState, a: XActor) -> void:
 	# 装备, 给自己的状态, [能力值, 涨的整数百分比], 给敌人的状态（0＝没有）
-	for r in [["weapon:1852", 790, [[2, 27], [4, 27]], 789], ["weapon:1828", 760, [[4, 27]], 0], ["weapon:1840", 767, [[2, 11], [4, 11], [6, 55]], 0]]:
+	for r in [["weapon:1852", 790, [[2, 27], [4, 27]], 789], ["weapon:1828", 760, [[4, 27]], 0], ["weapon:1840", 767, [[2, 11], [4, 11], [6, 24]], 0]]:
 		var got := []
 		for on in [false, true]:
 			_tune(on)
@@ -241,7 +241,7 @@ func _both_sides(s: XState, a: XActor) -> void:
 			a.remove_state(x)
 		ticks.append(n)
 	_check("千骨、引星两边都跳", ticks[0] == [0, 0] and ticks[1][0] > 0 and ticks[1][1] > 0, ticks)
-	# 缚法之书自带的束缚之术：敏捷 −4%
+	# 缚法之书自带的束缚之术：敏捷 −5%（T946 不到 5% 的抬到 5%）
 	var agi := []
 	for on in [false, true]:
 		_tune(on)
@@ -253,7 +253,7 @@ func _both_sides(s: XState, a: XActor) -> void:
 		t.add_state(67)
 		agi.append([a.skill_ids.has(670) or a.skills().any(func(k): return int(k.id if k is Dictionary else k) == 670), t.state_ids.has(67), roundi((float(t.param_unclamped(6)) / was - 1.0) * 100.0)])
 		lg.end_battle(1)
-	_check("停滞 敏捷", agi == [[true, true, 0], [true, true, -4]], agi)
+	_check("停滞 敏捷", agi == [[true, true, 0], [true, true, -5]], agi)
 
 
 ## 装备卡：丧尸的毒伤只出一行、跟实战同一个数；邪光猪不再有空的开场行；引星、千骨照新说明
