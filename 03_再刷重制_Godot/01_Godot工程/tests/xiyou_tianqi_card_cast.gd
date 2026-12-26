@@ -729,6 +729,11 @@ static func judge_mult(row: Dictionary) -> Array:
 
 func _run() -> void:
 	XTianqiSegAlien.ENABLED = false
+	# T900 起养成开关默认开：高层新人起步就有技能等级，这里核的是 0 级卡面，先关掉（带等级的面板和实打对账在 xiyou_tianqi_skill_text）
+	XTianqiSkillLevel.ENABLED = false
+	XTianqiSkillAffix.ENABLED = false
+	XTianqiSkillPeak.ENABLED = false
+	XTianqiAttackLine.LEVEL = false
 	Kit.new_game("zhengdao")
 	var rows: Dictionary
 	if OS.has_environment("T865_ROWS"):

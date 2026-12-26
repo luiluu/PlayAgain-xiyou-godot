@@ -12,7 +12,7 @@
    "name": "袭击者",
    "wtype": 1,
    "template": 1669,
-   "icon": 1985,
+   "icon": 380001,
    "main": "atk",
    "elements": [
     1,
@@ -101,7 +101,7 @@
    "name": "圣咏木槌",
    "wtype": 3,
    "template": 1671,
-   "icon": 5444,
+   "icon": 380002,
    "main": "mat",
    "elements": [
     8
@@ -123,7 +123,7 @@
    "name": "铁卫长戟",
    "wtype": 9,
    "template": 1664,
-   "icon": 5208,
+   "icon": 380003,
    "main": "atk",
    "elements": [],
    "element_pct": 0,
@@ -281,7 +281,7 @@
    "name": "不归",
    "wtype": 11,
    "template": 1657,
-   "icon": 4884,
+   "icon": 380004,
    "main": "atk",
    "elements": [
     1,
@@ -626,7 +626,7 @@
    "name": "沉锚",
    "wtype": 3,
    "template": 1847,
-   "icon": 5216,
+   "icon": 380005,
    "main": "atk",
    "level": 75,
    "elements": [
@@ -651,7 +651,7 @@
    "name": "蛰雷长矛",
    "wtype": 9,
    "template": 1852,
-   "icon": 5161,
+   "icon": 380006,
    "main": "atk",
    "level": 75,
    "elements": [

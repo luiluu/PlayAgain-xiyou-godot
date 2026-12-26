@@ -112,7 +112,11 @@ func _same(x: Array, y: Array) -> bool:
 
 func _run() -> void:
 	kit = Kit.new("xiyou_tianqi_skill_peak")
-	_check("default_off", not XTianqiSkillPeak.ENABLED and not XTianqiSkillPeak.on() and XTianqiSkillPeak.LEVELS and XTianqiSkillPeak.EFFECTS and XTianqiSkillPeak.SUPPORT)
+	_check("default_on", XTianqiSkillPeak.ENABLED and XTianqiSkillPeak.LEVELS and XTianqiSkillPeak.EFFECTS and XTianqiSkillPeak.SUPPORT)
+	_switch(false)  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
+	XTianqiSkillAffix.ENABLED = false  # 只测巅峰自己；和词条、等级一起开的在 _with_affix、_carry
+	XTianqiSkillLevel.ENABLED = false
+	_check("off_everywhere", not XTianqiSkillPeak.on())
 	_tables()
 	_levels()
 	_with_affix()

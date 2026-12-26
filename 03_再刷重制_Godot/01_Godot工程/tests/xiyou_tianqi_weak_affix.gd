@@ -115,6 +115,8 @@ func _run() -> void:
 	_table()
 	var bare: Dictionary = XTianqiWeakAffix.data().duplicate(true)
 	bare.guidable_skills = []  # T231 起表里签了 1 号普攻；本专项的「没签过」样例用的就是 1 号，名单清空跑地基断言（要引导的用 test_guidable 注入）
+	for k in bare.entries:  # T900 起正式词条默认开；地基断言用注入的测试条目，正式的先都关掉
+		bare.entries[k].enabled = false
 	XTianqiWeakAffix.reload_table(bare)
 	_guide_cover_reflect()      # 断言 1
 	_multi_segment_fallback()   # 断言 2、3；v0.3.1 一
@@ -145,7 +147,7 @@ func _table() -> void:
 	var d := XTianqiWeakAffix.data()
 	_check("table_loads", not d.is_empty() and d.get("entries", null) is Dictionary, d.keys())
 	# 批 1（T018）起表里有了具体词条：一律默认关（v0.3 第二节第 5 条：验收一条开一条），所以开着时战斗结果仍和没有本模块一样
-	_check("table_entries_default_off", (d.entries as Dictionary).values().all(func(e): return not bool(e.get("enabled", false))), (d.entries as Dictionary).keys())
+	_check("table_entries_on_except_w48", (d.entries as Dictionary).keys().all(func(k): return bool(d.entries[k].get("enabled", false)) == (k != "w48")), (d.entries as Dictionary).keys())
 	_check("table_guidable_has_attack", (d.get("guidable_skills", []) as Array).has(1.0))  # T231 签 1 号普攻，T233 补签敌方单体伤害技（名单细节在 b2b 专项；D68）
 	_check("table_drop_rate_placeholder", is_equal_approx(float(XTianqiWeakAffix.rules().get("drop_rate", 0)), 0.3))
 

@@ -215,7 +215,9 @@ func _marsha() -> void:
 	_check("marsha_shared_untouched", str(XDB.rec("Skills", 4507).note) == shared_note and XTianqiSkills.spec(4507).damage.stats == shared_stats
 		and int(XDB.rec("Skills", 188).scope) == 2)
 	# 开关关：不生效
-	XTianqiWeakAffix.test_entries.erase("w21")
+	var shut: Dictionary = XTianqiWeakAffix.entry("w21").duplicate(true)  # T900 起表里默认开，关要显式写关
+	shut.enabled = false
+	XTianqiWeakAffix.test_entries["w21"] = shut
 	_check("marsha_switch_off", _view(a, 4507).get(XTianqiWeakAffix.VIEW_MARK, "") == "")
 	_on("w21")
 	# T018 P3-3：西游档（不是天启篇档）条目开着、本人装着也不投影

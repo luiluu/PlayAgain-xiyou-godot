@@ -92,7 +92,7 @@ static func raw_lines(note: String) -> Array:
 	note = XHelpCard.gear_text(note)
 	var out := []
 	for m in _rx("(?i)<pos=APs\\s+text=([\\s\\S]*?)\\s+size=").search_all(note):
-		var line := text(m.get_string(1))
+		var line := text(XTianqiTierDvup.line(m.get_string(1), note))  # T939
 		if line != "" and _rx("(?i)等级需求|需求等级|DreamX_bonus").search(line) == null:
 			out.append(line)
 	return out
@@ -137,7 +137,7 @@ static func record(item: Dictionary) -> Dictionary:
 	var description := "" if PRESORT_KEYS else text(XHelpCard.gear_text(str(item.get("description", ""))))
 	# 正式版 WeakMap 按装备对象隔离；这里按内容缓存，必须包含名字与底材身份。
 	var sig := JSON.stringify([item.get("kind", ""), item.get("base"), item.get("name", ""),
-		item.get("note", ""), item.get("description", ""), quality(item), item.get("params", [])])
+		item.get("note", ""), item.get("description", ""), quality(item), item.get("params", []), XTianqiTierDvup.on()])
 	var c = _cache.get(sig)
 	if c != null:
 		return c

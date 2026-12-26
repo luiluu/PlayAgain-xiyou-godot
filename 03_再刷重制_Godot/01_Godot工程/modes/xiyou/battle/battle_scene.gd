@@ -1599,6 +1599,9 @@ func _command(u: XBattler):
 		return auto_roar
 	if u is XActor and XTianqiElementEffects.pending_skip(logic, u):
 		return logic.decide(u)  # 天启篇元素停手（T480）：这一位会被跳过，不开指令窗
+	if u is XActor and logic.can_move(u) and (logic.auto or XHangUp.is_active(XState.current)) and XSmartAI.warm_begin(logic, u):
+		while XSmartAI.warm_step():  # T900：启封智能选招的估伤分几帧算，免得一帧里算完顿一下
+			await get_tree().process_frame
 	# 挂机中队员按自动战斗行动（Game_BattlerBase.isAutoBattle）
 	if u is XActor and logic.can_move(u) and XHangUp.is_active(XState.current):
 		# 技能顺序表／智能战斗AI（XBattleLogic.auto_battle_action）
@@ -2434,7 +2437,7 @@ func _list_entry(a: XActor, e: Dictionary, items: bool) -> Dictionary:
 	if items:
 		return item_list_row(logic.state, e, logic.can_use(a, e))
 	var row := {"text": str(e.name), "icon": int(e.get("iconIndex", 0)), "enabled": logic.can_use(a, e), "costs": []}
-	var pre := XTianqiSkillText.prefix(a, int(e.id), str(e.name))   # T886：13 级的技能名前加「极限·」（默认关）
+	var pre := XTianqiSkillText.prefix(a, int(e.id), str(e.name))   # T886：13 级的技能名前加「极限·」
 	if pre != "":
 		if XSkinBattle.on():
 			row.prefix = pre
