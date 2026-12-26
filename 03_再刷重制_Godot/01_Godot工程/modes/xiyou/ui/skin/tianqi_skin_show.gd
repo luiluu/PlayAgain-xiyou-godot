@@ -228,6 +228,555 @@ static func dress_target(rec: Dictionary, a: XActor, row: Dictionary) -> void:
 	row.right_color = XUiSkin.TEXT_2
 
 
+## ---- T956：走公共事件的非 code 43 秘籍（心法、元素转换书、小药丸、精通、前置技能书等 87 件）----
+
+## T961 负责虚空／混沌／空间三本的来路说明，本处不动其原文，仅按 rec.note 透传
+const HIGHER_CONV_ITEMS := [3103, 3104, 3105]
+const PARAM_NAMES := ["最大生命", "最大魔法", "物理攻击", "物理防御", "魔法攻击", "魔法防御", "敏捷", "幸运"]
+
+
+## 这件物品是否属于走公共事件的秘籍书（87 件：非 code 43、由 XTianqiSecrets 管控）
+static func is_ce_book(rec: Dictionary) -> bool:
+	if rec.is_empty() or XItemMarks.is_gear(rec) or not XTianqiSecrets.on():
+		return false
+	if XSkinItemPage._learns(rec):
+		return false
+	return XTianqiSecrets.item_effective(null, rec) >= 0
+
+
+## 按物品触发的公共事件解析实际效果（零编造；查不到返回 {}）
+## 返回：{kind, ce_id, fixed_actor, skills, routes, tiers, outcomes, prereqs, forgets, non_dungeon, gains}
+static func ce_book_plan(rec: Dictionary) -> Dictionary:
+	if rec.is_empty():
+		return {}
+	var ce_id := 0
+	for e in rec.get("effects", []):
+		if int(e.get("code", 0)) == 44 and int(e.get("dataId", 0)) > 0:
+			ce_id = int(e.get("dataId", 0))
+			break
+	if ce_id <= 0:
+		return {}
+	var ce := XDB.rec("CommonEvents", ce_id)
+	var lst: Array = ce.get("list", [])
+	if lst.is_empty():
+		return {}
+	var iid := int(rec.get("id", 0))
+	var re_learn := RegEx.create_from_string("learnSkill\\((\\d+)\\)")
+	var re_forget := RegEx.create_from_string("forgetSkill\\((\\d+)\\)")
+	var re_var_num := RegEx.create_from_string("var\\s+(\\w+)\\s*=\\s*(\\d+)")
+	var re_has_var := RegEx.create_from_string("hasSkill\\((\\w+)\\)")
+	var fixed_actor := _detect_fixed_actor(lst)
+	var gains := _extract_gains(lst, iid)
+	# 1. 选项分支（心法正／逆／邪三选一）
+	if lst.any(func(c): return int(c.get("code", 0)) == 102):
+		var routes := _parse_choice_routes(lst, re_learn, re_forget)
+		if not routes.is_empty() or not gains.is_empty():
+			return {"kind": "choice", "ce_id": ce_id, "fixed_actor": fixed_actor, "routes": routes, "gains": gains}
+		return {}
+	# 2. 精通升星（var ka..ke + 逐星 learnSkill）
+	var mastery := _parse_mastery_tiers(lst, re_learn, re_var_num)
+	if not mastery.is_empty():
+		return {"kind": "mastery", "ce_id": ce_id, "fixed_actor": fixed_actor, "tiers": mastery, "gains": gains}
+	# 3. 概率随机药丸（122 随机 + 111 阈值比较 + 两路 learnSkill）
+	var random_plan := _parse_random_pill(lst, re_learn, re_var_num, re_has_var)
+	if not random_plan.is_empty():
+		random_plan["ce_id"] = ce_id
+		random_plan["fixed_actor"] = fixed_actor
+		random_plan["gains"] = gains
+		return random_plan
+	# 4. 直接学习／转换书／前置双招书
+	var direct := _parse_direct_ce(lst, re_learn, re_forget, re_var_num, re_has_var)
+	var sids: Array = direct.get("skills", [])
+	if sids.is_empty() and gains.is_empty():
+		return {}
+	var kind := "conversion" if (sids.size() == 1 and XTianqiSecrets.is_conversion_skill(int(sids[0]))) else "direct"
+	return {"kind": kind, "ce_id": ce_id, "fixed_actor": fixed_actor, "skills": sids,
+		"prereqs": direct.get("prereqs", []), "forgets": direct.get("forgets", []), "gains": gains}
+
+
+static func _detect_fixed_actor(lst: Array) -> int:
+	var fixed := {}
+	var dynamic := false
+	for c in lst:
+		var code := int(c.get("code", 0))
+		var p: Array = c.get("parameters", [])
+		if code == 318 and p.size() > 3 and int(p[2]) == 0:
+			if int(p[0]) == 0 and int(p[1]) > 0:
+				fixed[int(p[1])] = true
+			else:
+				dynamic = true
+		elif code in [355, 655] and not p.is_empty():
+			var line := str(p[0])
+			if line.contains("_targetActorId") or line.contains("learnSkill("):
+				dynamic = true
+	return int(fixed.keys()[0]) if (not dynamic and fixed.size() == 1) else 0
+
+
+static func _extract_gains(lst: Array, self_iid: int) -> Array:
+	var out := []
+	var in_cancel := false
+	var cancel_indent := -1
+	for c in lst:
+		var code := int(c.get("code", 0))
+		var ind := int(c.get("indent", 0))
+		var p: Array = c.get("parameters", [])
+		if code == 402 and p.size() > 1:
+			if str(p[1]).contains("再想想"):
+				in_cancel = true
+				cancel_indent = ind
+			else:
+				in_cancel = false
+		elif code == 404 and ind <= cancel_indent:
+			in_cancel = false
+		if in_cancel:
+			continue
+		if code == 317 and p.size() >= 6 and int(p[4]) == 0:
+			var pid := int(p[2])
+			var val := int(p[5])
+			if pid >= 0 and pid < PARAM_NAMES.size() and val != 0:
+				var sign_s := "+" if int(p[3]) == 0 else "−"
+				out.append({"label": PARAM_NAMES[pid], "text": "%s%d" % [sign_s, abs(val)]})
+		elif code == 125 and p.size() >= 3 and int(p[0]) == 0 and int(p[1]) == 0 and int(p[2]) > 0:
+			out.append({"label": "精魂", "text": "+%d" % int(p[2])})
+		elif code == 126 and p.size() >= 4 and int(p[1]) == 0 and int(p[2]) == 0:
+			var gi := int(p[0])
+			var cnt := int(p[3])
+			if gi > 0 and gi != self_iid and cnt > 0:
+				var nm := str(XDB.rec("Items", gi).get("name", "道具 #%d" % gi))
+				out.append({"label": "道具", "text": "「%s」×%d" % [nm, cnt]})
+		elif code == 127 and p.size() >= 4 and int(p[1]) == 0 and int(p[2]) == 0 and int(p[3]) > 0:
+			var wn := str(XDB.rec("Weapons", int(p[0])).get("name", "武器 #%d" % int(p[0])))
+			out.append({"label": "武器", "text": "「%s」×%d" % [wn, int(p[3])]})
+		elif code == 128 and p.size() >= 4 and int(p[1]) == 0 and int(p[2]) == 0 and int(p[3]) > 0:
+			var an := str(XDB.rec("Armors", int(p[0])).get("name", "护甲 #%d" % int(p[0])))
+			out.append({"label": "护甲", "text": "「%s」×%d" % [an, int(p[3])]})
+	return out
+
+
+static func _clean_route_label(raw: String) -> String:
+	if raw.contains("正练"):
+		return "正练"
+	if raw.contains("逆练"):
+		return "逆练"
+	if raw.contains("邪练"):
+		return "邪练"
+	return RegEx.create_from_string("^[✿❀❁\\s]+").sub(raw, "").strip_edges()
+
+
+static func _parse_choice_routes(lst: Array, re_learn: RegEx, re_forget: RegEx) -> Array:
+	var routes := []
+	var i := 0
+	while i < lst.size():
+		var c: Dictionary = lst[i]
+		if int(c.get("code", 0)) == 402 and (c.get("parameters", []) as Array).size() > 1:
+			var ch_indent := int(c.get("indent", 0))
+			var ch_text := str(c.parameters[1])
+			var j := i + 1
+			var block := []
+			while j < lst.size():
+				var cj: Dictionary = lst[j]
+				var ci := int(cj.get("indent", 0))
+				var cc := int(cj.get("code", 0))
+				if ci == ch_indent and cc in [402, 403, 404]:
+					break
+				block.append(cj)
+				j += 1
+			if not ch_text.contains("再想想"):
+				var route := _parse_route_block(_clean_route_label(ch_text), block, re_learn, re_forget)
+				if not (route.get("learns", []) as Array).is_empty():
+					routes.append(route)
+			i = j
+			continue
+		i += 1
+	return routes
+
+
+static func _parse_route_block(label: String, block: Array, re_learn: RegEx, re_forget: RegEx) -> Dictionary:
+	var prereqs: Array[int] = []
+	var forgets: Array[int] = []
+	var learns := []
+	var seen_sids := {}
+	var pxx_indent := -1
+	var pxx_state := ""   # "then" (var[14]==1 破限) / "else" (常规)
+	for c in block:
+		var code := int(c.get("code", 0))
+		var ind := int(c.get("indent", 0))
+		var p: Array = c.get("parameters", [])
+		if pxx_indent >= 0 and ind == pxx_indent:
+			if code == 411:
+				pxx_state = "else"
+			elif code == 412:
+				pxx_indent = -1
+				pxx_state = ""
+		if code == 111 and p.size() >= 5 and int(p[0]) == 1 and int(p[1]) == 14 and int(p[2]) == 0 and int(p[3]) == 1 and int(p[4]) == 0:
+			pxx_indent = ind
+			pxx_state = "then"
+		elif code == 111 and p.size() >= 4 and int(p[0]) == 4 and int(p[2]) == 3:
+			var req_sid := int(p[3])
+			if req_sid > 0 and not prereqs.has(req_sid):
+				prereqs.append(req_sid)
+		elif code == 318 and p.size() > 3:
+			var sid := int(p[3])
+			if sid <= 0:
+				continue
+			if int(p[2]) == 1:
+				if not forgets.has(sid):
+					forgets.append(sid)
+			elif int(p[2]) == 0:
+				var cond := ("破限时" if pxx_state == "then" else ("常规" if pxx_state == "else" else ""))
+				if not seen_sids.has(sid):
+					seen_sids[sid] = learns.size()
+					learns.append({"sid": sid, "cond": cond})
+				elif str(learns[seen_sids[sid]].cond) != cond:
+					learns[seen_sids[sid]].cond = ""   # 两条分支都学的技能无条件限制
+		elif code in [355, 655] and not p.is_empty():
+			var line := str(p[0])
+			for m in re_forget.search_all(line):
+				var fsid := int(m.get_string(1))
+				if fsid > 0 and not forgets.has(fsid):
+					forgets.append(fsid)
+			for m in re_learn.search_all(line):
+				var lsid := int(m.get_string(1))
+				if lsid > 0 and not seen_sids.has(lsid):
+					seen_sids[lsid] = learns.size()
+					learns.append({"sid": lsid, "cond": ""})
+	# 心法本体被动排在前、替换／新增的主动或附招排在后，阅读更顺
+	learns.sort_custom(func(a, b):
+		var sa := XDB.rec("Skills", int(a.sid))
+		var sb := XDB.rec("Skills", int(b.sid))
+		var pa := 0 if str(sa.get("name", "")).begins_with("心法:") else 1
+		var pb := 0 if str(sb.get("name", "")).begins_with("心法:") else 1
+		return pa < pb)
+	return {"label": label, "prereqs": prereqs, "forgets": forgets, "learns": learns}
+
+
+static func _parse_mastery_tiers(lst: Array, re_learn: RegEx, re_var_num: RegEx) -> Array:
+	var has_ka := false
+	var has_ke := false
+	var learns: Array[int] = []
+	for c in lst:
+		if int(c.get("code", 0)) in [355, 655]:
+			var line := str((c.get("parameters", []) as Array)[0]) if not (c.get("parameters", []) as Array).is_empty() else ""
+			for m in re_var_num.search_all(line):
+				var vn := m.get_string(1)
+				if vn == "ka":
+					has_ka = true
+				elif vn == "ke":
+					has_ke = true
+			for m in re_learn.search_all(line):
+				var sid := int(m.get_string(1))
+				if sid > 0:
+					learns.append(sid)
+	if not (has_ka and has_ke) or learns.size() != 5:
+		return []
+	learns.reverse()   # CE 按 5★→4★→3★→2★→1★ 嵌套，翻成 1★→5★ 升序
+	return learns
+
+
+static func _parse_random_pill(lst: Array, re_learn: RegEx, re_var_num: RegEx, re_has_var: RegEx) -> Dictionary:
+	var rand_var := 0
+	var rand_lo := 0
+	var rand_hi := 0
+	var non_dungeon := false
+	var vars := {}
+	var prereqs: Array[int] = []
+	var threshold := -1
+	var cmp_op := -1
+	var th_indent := -1
+	var branch := ""
+	var then_sids: Array[int] = []
+	var else_sids: Array[int] = []
+	for c in lst:
+		var code := int(c.get("code", 0))
+		var ind := int(c.get("indent", 0))
+		var p: Array = c.get("parameters", [])
+		if code == 122 and p.size() >= 6 and int(p[2]) == 0 and int(p[3]) == 2:
+			rand_var = int(p[0])
+			rand_lo = int(p[4])
+			rand_hi = int(p[5])
+		elif code == 111 and p.size() >= 5 and int(p[0]) == 1 and int(p[1]) == 5 and int(p[2]) == 0 and int(p[3]) == 0 and int(p[4]) == 0:
+			non_dungeon = true
+		elif code == 111 and p.size() >= 5 and rand_var > 0 and int(p[0]) == 1 and int(p[1]) == rand_var and int(p[2]) == 0:
+			if th_indent < 0:
+				threshold = int(p[3])
+				cmp_op = int(p[4])
+				th_indent = ind
+				branch = "then"
+		elif th_indent >= 0 and ind == th_indent:
+			if code == 411:
+				branch = "else"
+			elif code == 412:
+				th_indent = -1
+				branch = ""
+		elif code in [355, 655] and not p.is_empty():
+			var line := str(p[0])
+			for m in re_var_num.search_all(line):
+				vars[m.get_string(1)] = int(m.get_string(2))
+			for m in re_has_var.search_all(line):
+				var vn := m.get_string(1)
+				var sid := int(vars.get(vn, int(vn) if vn.is_valid_int() else 0))
+				if sid > 0 and not prereqs.has(sid):
+					prereqs.append(sid)
+			for m in re_learn.search_all(line):
+				var lsid := int(m.get_string(1))
+				if lsid > 0:
+					if branch == "then" and not then_sids.has(lsid):
+						then_sids.append(lsid)
+					elif branch == "else" and not else_sids.has(lsid):
+						else_sids.append(lsid)
+	if rand_var <= 0 or threshold < 0 or then_sids.is_empty() or else_sids.is_empty():
+		return {}
+	var span := maxi(rand_hi - rand_lo + 1, 1)
+	var then_cnt := (threshold - rand_lo + 1) if cmp_op == 2 else (threshold - rand_lo if cmp_op == 4 else (rand_hi - threshold + 1 if cmp_op == 1 else (rand_hi - threshold if cmp_op == 3 else 0)))
+	var p_then := clampi(roundi(float(then_cnt) * 100.0 / float(span)), 1, 99)
+	return {"kind": "random", "non_dungeon": non_dungeon, "prereqs": prereqs,
+		"outcomes": [{"sid": then_sids[0], "rate": p_then}, {"sid": else_sids[0], "rate": 100 - p_then}]}
+
+
+static func _parse_direct_ce(lst: Array, re_learn: RegEx, re_forget: RegEx, re_var_num: RegEx, re_has_var: RegEx) -> Dictionary:
+	var vars := {}
+	var prereqs: Array[int] = []
+	var forgets: Array[int] = []
+	var skills: Array[int] = []
+	for c in lst:
+		var code := int(c.get("code", 0))
+		var p: Array = c.get("parameters", [])
+		if code == 111 and p.size() >= 4 and int(p[0]) == 4 and int(p[2]) == 3:
+			var rs := int(p[3])
+			if rs > 0 and not prereqs.has(rs):
+				prereqs.append(rs)
+		elif code == 318 and p.size() > 3:
+			var sid := int(p[3])
+			if sid > 0:
+				if int(p[2]) == 0 and not skills.has(sid):
+					skills.append(sid)
+				elif int(p[2]) == 1 and not forgets.has(sid):
+					forgets.append(sid)
+		elif code in [355, 655] and not p.is_empty():
+			var line := str(p[0])
+			for m in re_var_num.search_all(line):
+				vars[m.get_string(1)] = int(m.get_string(2))
+			for m in re_has_var.search_all(line):
+				var vn := m.get_string(1)
+				var sid := int(vars.get(vn, int(vn) if vn.is_valid_int() else 0))
+				if sid > 0 and not prereqs.has(sid):
+					prereqs.append(sid)
+			for m in re_forget.search_all(line):
+				var fs := int(m.get_string(1))
+				if fs > 0 and not forgets.has(fs):
+					forgets.append(fs)
+			for m in re_learn.search_all(line):
+				var ls := int(m.get_string(1))
+				if ls > 0 and not skills.has(ls):
+					skills.append(ls)
+	return {"prereqs": prereqs, "forgets": forgets, "skills": skills}
+
+
+static func _note_source_line(rec: Dictionary) -> String:
+	var note := str(rec.get("note", ""))
+	if note == "":
+		return ""
+	var m := RegEx.create_from_string("<pos=APs\\s+text=([^>]+?)(?:\\s+size=|>)").search_all(note)
+	for hit in m:
+		var txt := XSkinItemPage._strip(hit.get_string(1))
+		if txt.begins_with("来源：") or txt.begins_with("来源:"):
+			return txt.substr(3).strip_edges()
+	return ""
+
+
+static func _skill_name(sid: int) -> String:
+	return str(XDB.rec("Skills", sid).get("name", ""))
+
+
+static func _quote(nm: String) -> String:
+	return nm if nm.begins_with("《") else ("「%s」" % nm)
+
+
+static func _append_built_skill(d: Dictionary, built: Dictionary, details: Array, hints: Array, allow_cat_tag := false) -> void:
+	if built.is_empty():
+		return
+	if allow_cat_tag and not (built.get("cat_tag", {}) as Dictionary).is_empty():
+		d["category_tag"] = built.cat_tag
+	var sec: Dictionary = built.get("sec", {})
+	if sec.has("kv_rows") or sec.has("rows"):
+		d.sections.append(sec)
+	for ds in built.get("detail_sections", []):
+		details.append(ds)
+	for sh in built.get("state_hints", []):
+		if not hints.has(sh):
+			hints.append(sh)
+
+
+static func _kv_summary_text(built: Dictionary) -> String:
+	var sec: Dictionary = built.get("sec", {})
+	var parts := []
+	for kv in sec.get("kv_rows", []):
+		var t := str(kv.get("text", "")).strip_edges()
+		if t != "":
+			parts.append(t)
+	if parts.is_empty():
+		for r in sec.get("rows", []):
+			var t2 := str(r.get("text", "")).strip_edges()
+			if t2 != "":
+				parts.append(t2)
+	return "；".join(PackedStringArray(parts))
+
+
+## T956：把 87 件走公共事件的秘籍（心法、转换书、小药丸、精通、前置技能书等）排成与 T954 技能书同一版式的详情牌
+static func dress_ce_book_card(rec: Dictionary, d: Dictionary) -> void:
+	if not is_ce_book(rec):
+		return
+	var plan := ce_book_plan(rec)
+	if plan.is_empty():
+		return
+	var iid := int(rec.get("id", 0))
+	var kind := str(plan.get("kind", ""))
+	var fixed_actor := int(plan.get("fixed_actor", 0))
+	var who := str(XDB.rec("Actors", fixed_actor).get("name", "")) if fixed_actor > 0 else ""
+	var use_panel := XHelpCard.SECTIONS and XTianqiSkillCategory.on() and XTianqiSkillCategory.panel_v2_on()
+	d["fold"] = true
+	var info_rows := []
+	var details := []
+	var hints := []
+	var occ := int(rec.get("occasion", 0))
+	var occ_text: String = XSkinItemPage.OCCASION_TEXT[occ] if (occ > 0 and occ < XSkinItemPage.OCCASION_TEXT.size() and int(rec.get("itypeId", 1)) != 2) else ""
+	# 顶部保留／改写说明（虚空／混沌／空间三本保留 T961 原来路说明不动）
+	if who != "" and kind != "choice":
+		info_rows.append({"text": "限定　仅「%s」使用" % who, "color": XUiSkin.GOLD_LIGHT})
+	match kind:
+		"conversion":
+			var sid := int(plan.skills[0])
+			var snm := _skill_name(sid)
+			var is_higher := HIGHER_CONV_ITEMS.has(iid)
+			if not is_higher:
+				d.desc = "占 1 个秘籍格；每名角色限持 1 种，后学替换原转换"
+			info_rows.append({"text": "效果　学会技能%s" % _quote(snm), "color": XUiSkin.TEXT})
+			if is_higher:
+				info_rows.append({"text": "限制　占 1 个秘籍格，每名角色限持 1 种", "color": XUiSkin.TEXT_2})
+				var src_line := _note_source_line(rec)
+				if src_line != "":
+					info_rows.append({"text": "来源　%s" % src_line, "color": XUiSkin.TEXT_2})
+			if occ_text != "":
+				info_rows.append({"text": "用法　%s" % occ_text, "color": XUiSkin.TEXT})
+			d.sections = [{"title": "", "rows": info_rows}]
+			var built := XSkinItemPage.build_skill_section(sid, "", str(d.get("desc", "")), use_panel, true, false)
+			_append_built_skill(d, built, details, hints, true)
+		"direct":
+			var sids: Array = plan.get("skills", [])
+			var prereqs: Array = plan.get("prereqs", [])
+			var forgets: Array = plan.get("forgets", [])
+			var req_names := prereqs.map(func(x): return _quote(_skill_name(int(x))))
+			var head_parts := ["占 1 个秘籍格"]
+			if not req_names.is_empty():
+				head_parts.append("需先学会%s，使用后替换原招" % "、".join(PackedStringArray(req_names)))
+			d.desc = "；".join(PackedStringArray(head_parts))
+			var learn_names := sids.map(func(x): return _quote(_skill_name(int(x))))
+			var eff_s := "学会技能%s" % "、".join(PackedStringArray(learn_names))
+			if sids.size() == 1 and not req_names.is_empty():
+				eff_s += "（替换%s）" % req_names[0]
+			info_rows.append({"text": "效果　%s" % eff_s, "color": XUiSkin.TEXT})
+			if occ_text != "":
+				info_rows.append({"text": "用法　%s" % occ_text, "color": XUiSkin.TEXT})
+			d.sections = [{"title": "", "rows": info_rows}]
+			for sid in sids:
+				var snm := _skill_name(int(sid))
+				var replaces := (not forgets.is_empty() or not prereqs.is_empty()) and (sids.size() == 1 or int(XDB.rec("Skills", int(sid)).get("stypeId", 0)) != 4)
+				var title_s := _quote(snm) + ("（替换原招）" if replaces and sids.size() > 1 else "")
+				var built := XSkinItemPage.build_skill_section(int(sid), title_s, str(d.get("desc", "")), use_panel, sids.size() == 1, false)
+				_append_built_skill(d, built, details, hints, sids.size() == 1)
+		"random":
+			var prereqs: Array = plan.get("prereqs", [])
+			var outcomes: Array = plan.get("outcomes", [])
+			var req_s := "或".join(PackedStringArray(prereqs.map(func(x): return _quote(_skill_name(int(x))))))
+			var head_parts := ["占 1 个秘籍格"]
+			if bool(plan.get("non_dungeon", false)):
+				head_parts.append("非副本可用")
+			if req_s != "":
+				head_parts.append("需先学会%s" % req_s)
+			d.desc = "；".join(PackedStringArray(head_parts))
+			var out_parts := outcomes.map(func(o): return "%d%%%s" % [int(o.rate), _quote(_skill_name(int(o.sid)))])
+			info_rows.append({"text": "效果　随机 %s" % "／".join(PackedStringArray(out_parts)), "color": XUiSkin.TEXT})
+			if occ_text != "":
+				info_rows.append({"text": "用法　%s" % occ_text, "color": XUiSkin.TEXT})
+			d.sections = [{"title": "", "rows": info_rows}]
+			for o in outcomes:
+				var sid := int(o.sid)
+				var title_s := "%s（%d%%）" % [_quote(_skill_name(sid)), int(o.rate)]
+				var built := XSkinItemPage.build_skill_section(sid, title_s, str(d.get("desc", "")), use_panel, false, false)
+				_append_built_skill(d, built, details, hints, false)
+		"mastery":
+			var tiers: Array = plan.get("tiers", [])
+			d.desc = "占 1 个秘籍格；重复使用逐星进阶（1★～%d★），后阶替换前阶" % tiers.size()
+			var base_nm := str(rec.get("name", "")).trim_prefix("技能书:")
+			info_rows.append({"text": "效果　逐星学会 %s（1★～%d★）" % [_quote(base_nm), tiers.size()], "color": XUiSkin.TEXT})
+			if occ_text != "":
+				info_rows.append({"text": "用法　%s" % occ_text, "color": XUiSkin.TEXT})
+			d.sections = [{"title": "", "rows": info_rows}]
+			var tier_kv := []
+			for idx in tiers.size():
+				var sid := int(tiers[idx])
+				var built := XSkinItemPage.build_skill_section(sid, "", str(d.get("desc", "")), use_panel, false, false)
+				var t_txt := _kv_summary_text(built)
+				var snm := _skill_name(sid)
+				if base_nm != "" and not snm.begins_with(base_nm):
+					t_txt += "（实得「%s」）" % snm
+				tier_kv.append({"label": "%d★" % (idx + 1), "text": t_txt, "color": XUiSkin.TEXT})
+				for ds in built.get("detail_sections", []):
+					details.append(ds)
+				for sh in built.get("state_hints", []):
+					if not hints.has(sh):
+						hints.append(sh)
+			d.sections.append({"title": "%s（1★～%d★）" % [_quote(base_nm), tiers.size()], "kv_rows": tier_kv})
+		"choice":
+			var routes: Array = plan.get("routes", [])
+			var labels := routes.map(func(r): return str(r.label))
+			if who != "":
+				d.desc = "仅限「%s」使用；占 1 个秘籍格" % who
+			else:
+				d.desc = "占 1 个秘籍格；重用可切换"
+			info_rows.append({"text": "效果　任选 %s 其一" % "／".join(PackedStringArray(labels)), "color": XUiSkin.TEXT})
+			if occ_text != "":
+				info_rows.append({"text": "用法　%s" % occ_text, "color": XUiSkin.TEXT})
+			d.sections = [{"title": "", "rows": info_rows}]
+			for r in routes:
+				var rlabel := str(r.label)
+				var prereqs: Array = r.get("prereqs", [])
+				var forgets: Array = r.get("forgets", [])
+				var learns: Array = r.get("learns", [])
+				var req_text := "、".join(PackedStringArray(prereqs.map(func(x): return _quote(_skill_name(int(x))))))
+				var forget_names := forgets.map(func(x): return _skill_name(int(x)))
+				for li in learns.size():
+					var item_l: Dictionary = learns[li]
+					var sid := int(item_l.sid)
+					var cond := str(item_l.get("cond", ""))
+					var snm := _skill_name(sid)
+					var tag := ""
+					if cond != "":
+						tag = "（%s）" % cond
+					elif not snm.begins_with("心法:") and not forgets.is_empty():
+						if forget_names.has(snm):
+							tag = "（替换原招）"
+						elif forgets.size() == 1 and not str(forget_names[0]).begins_with("心法:"):
+							tag = "（替换%s）" % _quote(str(forget_names[0]))
+					var title_s := "%s · %s%s" % [rlabel, _quote(snm), tag]
+					var built := XSkinItemPage.build_skill_section(sid, title_s, str(d.get("desc", "")), use_panel, false, false)
+					if li == 0 and req_text != "" and not built.is_empty():
+						var sec: Dictionary = built.sec
+						var kvs: Array = sec.get("kv_rows", [])
+						kvs.push_front({"label": "前置", "text": "需先学会%s" % req_text, "color": XUiSkin.GOLD_LIGHT})
+						sec["kv_rows"] = kvs
+					_append_built_skill(d, built, details, hints, false)
+	# 属性／道具收益（如有）：一项一行写数
+	var gains: Array = plan.get("gains", [])
+	if not gains.is_empty():
+		var g_kv := gains.map(func(g): return {"label": str(g.label), "text": str(g.text), "color": XUiSkin.UP})
+		d.sections.append({"title": "获得", "kv_rows": g_kv})
+	if not details.is_empty():
+		d["detail_sections"] = details
+	if not hints.is_empty():
+		d["state_hints"] = hints
+
+
 ## ---- #81 七印外观（角色条） ----
 
 ## 这人戴着哪一印的外观（没戴、外观关着返回 ""）
