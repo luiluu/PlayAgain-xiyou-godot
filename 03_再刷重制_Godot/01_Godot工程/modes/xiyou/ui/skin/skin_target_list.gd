@@ -138,6 +138,19 @@ func _draw() -> void:
 		draw_circle(hc, hr, Color(XUiSkin.line_c(), 0.65 * a), false, 1.2, true)
 		var x := r.position.x + 10 + HEAD + 10
 		var base := r.position.y + r.size.y / 2.0
+		if bool(m.get("no_bar", false)):
+			var rt0 := str(m.get("right", ""))
+			var rw0 := 0.0
+			if rt0 != "":
+				var rmax := maxf(r.size.x * 0.56, 110.0)
+				var rfit := XSkinList.fit_text(body, rt0, rmax, XUiSkin.FS_AUX, 13)
+				var rfs := int(rfit[1])
+				rw0 = body.get_string_size(str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
+				XUiSkin.ds(self, body, Vector2(r.end.x - 10 - rw0, base + rfs * 0.36), str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, m.get("right_color", XUiSkin.TEXT_3))
+			var name_w0 := maxf(r.end.x - 10.0 - rw0 - (10.0 if rw0 > 0.0 else 0.0) - x, 48.0)
+			var nf0 := XSkinList.fit_text(body, str(m.get("name", "")), name_w0, XSkinSelScale.fs(17, sk), 14)
+			XUiSkin.ds(self, body, Vector2(x, base + int(nf0[1]) * 0.36), nf0[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nf0[1], Color(XUiSkin.TEXT, a))
+			continue
 		var right_w := 56.0
 		var kind := str(m.get("kind", "hp"))
 		var col: Color = XUiSkin.HP if kind == "hp" else (XUiSkin.MP if kind == "mp" else XUiSkin.TP)

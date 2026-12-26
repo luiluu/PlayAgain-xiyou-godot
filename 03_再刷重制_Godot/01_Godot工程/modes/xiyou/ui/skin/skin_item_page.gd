@@ -20,6 +20,9 @@ var _counts: Array = []
 ## 分类环的占位图标（物品、消耗品、武器、护甲、重要物品；美术出了再换）
 const CAT_ICONS := {"item": 116, "consumable": 1725, "weapon": 160, "armor": 9, "keyItem": 384}
 const OCCASION_TEXT := ["通用", "仅战斗", "仅菜单", "不可用"]
+## T954：学习类物品（code 43）在背包选中时先完整展示所学技能说明（按技能面板口径，超长走 Y 详情折叠展开），
+## 点「使用」后才展开选角色栏，选人时标明「已学会」或「不能学」及原因，学完退回列表。false＝回到旧布局（可回退）
+static var BOOK_DEFER_TARGETS := true
 
 
 func _init(s: XItemScene) -> void:
@@ -282,10 +285,12 @@ func _sync_card(mode: String) -> void:
 	if mode == "list" and usable:
 		d.buttons = [{"text": "使用", "primary": true}]
 	set_card(d)
-	var friend := mode in ["list", "actor"] and usable   # 操作菜单开着时牌底让给菜单 and int(rec.get("scope", 0)) in [7, 8, 9, 10, 11]
+	var learn := _learns(rec)
+	var defer := BOOK_DEFER_TARGETS and learn
+	var friend := usable and (mode == "actor" if defer else mode in ["list", "actor"])   # 操作菜单开着时牌底让给菜单；学习类物品点「使用」后才展开选角色栏
 	if friend:
 		show_targets(target_rows(rec), mode == "actor", mode == "actor" and int(rec.get("scope", 0)) in [8, 10], sc._actor if mode == "actor" else -1)
-		targets.title = "选角色" if _learns(rec) else "选目标"
+		targets.title = "选角色" if learn else "选目标"
 	else:
 		show_targets([])
 
@@ -374,14 +379,62 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 		lines.append({"left": "用法", "right_text": OCCASION_TEXT[occ]})
 	if not lines.is_empty():
 		d.sections.append({"title": "", "rows": lines.map(func(l): return {"text": "%s　%s" % [l.left, l.right_text], "color": XUiSkin.TEXT})})
-	# 技能书：所学技能的说明（说明卡的附卡内容）
+	# 技能书：所学技能的说明（启封新皮肤按技能面板口径排 kv_rows＋Y 详情折叠展开，不另造一套）
+	var learn_ids: Array[int] = []
 	for ef in rec.get("effects", []):
 		if int(ef.get("code", 0)) == 43:
-			var sk := XDB.rec("Skills", int(ef.get("dataId", 0)))
-			if not sk.is_empty():
-				var snm := str(sk.get("name", ""))
-				var title_s := snm if snm.begins_with("《") else ("「%s」" % snm)
-				d.sections.append({"title": title_s, "rows": XSkinTemplatePage.help_rows(XHelpCard.content(sk, "skill", false, 300.0))})
+			var sid := int(ef.get("dataId", 0))
+			if sid > 0 and not learn_ids.has(sid):
+				learn_ids.append(sid)
+	var tq_book := BOOK_DEFER_TARGETS and not learn_ids.is_empty() and XTianqi.active(s)
+	var use_skill_panel := tq_book and XHelpCard.SECTIONS and XTianqiSkillCategory.on() and XTianqiSkillCategory.panel_v2_on()
+	if tq_book:
+		d["fold"] = true
+	var book_details := []
+	var book_hints := []
+	for sid in learn_ids:
+		var sk := XDB.rec("Skills", sid)
+		if sk.is_empty():
+			continue
+		var snm := str(sk.get("name", ""))
+		var title_s := snm if snm.begins_with("《") else ("「%s」" % snm)
+		var help := XHelpCard.content(sk, "skill", false, 300.0)
+		if use_skill_panel:
+			var sd := XHelpCard.skin_card_data(help, sk, null)
+			var cat_tag: Dictionary = sd.get("category_tag", {})
+			var sec_kv := []
+			var sec_rows := []
+			if not cat_tag.is_empty():
+				if learn_ids.size() == 1:
+					d["category_tag"] = cat_tag
+				else:
+					sec_kv.append({"label": "类型", "text": str(cat_tag.get("line", "")), "color": XUiSkin.TEXT_2})
+			for ss in sd.get("sections", []):
+				if ss is Dictionary and ss.has("kv_rows"):
+					sec_kv.append_array(ss.kv_rows)
+				elif ss is Dictionary and ss.has("rows"):
+					sec_rows.append_array(ss.rows)
+			var sdesc := str(sd.get("desc", "")).strip_edges()
+			if sdesc != "" and sdesc != str(d.get("desc", "")):
+				sec_rows.append({"text": sdesc, "color": XUiSkin.TEXT_2})
+			var sec := {"title": title_s}
+			if not sec_kv.is_empty():
+				sec["kv_rows"] = sec_kv
+			if not sec_rows.is_empty():
+				sec["rows"] = sec_rows
+			if sec.has("kv_rows") or sec.has("rows"):
+				d.sections.append(sec)
+			for ds in sd.get("detail_sections", []):
+				book_details.append(ds)
+			for sh in sd.get("state_hints", []):
+				if not book_hints.has(sh):
+					book_hints.append(sh)
+		else:
+			d.sections.append({"title": title_s, "rows": XSkinTemplatePage.help_rows(help)})
+	if not book_details.is_empty():
+		d["detail_sections"] = book_details
+	if not book_hints.is_empty():
+		d["state_hints"] = book_hints
 	XTianqiSkinShow.dress_card(rec, d)   # 天启篇号卷（3A，#82）：效果、代价、获得、限制
 	return d
 
@@ -454,6 +507,7 @@ func target_rows(rec: Dictionary) -> Array:
 	elif codes.has(13) and not codes.has(11) and not codes.has(12):
 		kind = "tp"
 	var user := _user(s)
+	var learn := BOOK_DEFER_TARGETS and _learns(rec)
 	var out := []
 	for a: XActor in members:
 		var cur := a.hp if kind == "hp" else (a.mp if kind == "mp" else a.tp)
@@ -468,11 +522,58 @@ func target_rows(rec: Dictionary) -> Array:
 			elif gain > 0:
 				right = "+%d" % gain
 				rc = XUiSkin.UP
+		var eff := scene._effective_for(rec, a)
 		var row := {"name": a.display_name(), "face": XUiSkin.face(str(a.data().get("faceName", "")), int(a.data().get("faceIndex", 0))),
-			"kind": kind, "cur": cur, "max": mx, "right": right, "right_color": rc, "dim": not scene._effective_for(rec, a)}
-		XTianqiSkinShow.dress_target(rec, a, row)   # 天启篇号卷（3A，#82）：已学几卷
+			"kind": kind, "cur": cur, "max": mx, "right": right, "right_color": rc, "dim": not eff}
+		if learn:
+			_dress_learn_target(rec, a, row, eff)
+		else:
+			XTianqiSkinShow.dress_target(rec, a, row)   # 天启篇号卷（3A，#82）：已学几卷
 		out.append(row)
 	return out
+
+
+## T954：学习类物品「选角色」每行标明「已学会」或「不能学」（原因沿用游戏已有词，天启篇秘籍格／号卷由 XTianqiSkinShow 填），隐藏无关血条让全名与状态都看清
+static func _dress_learn_target(rec: Dictionary, a: XActor, row: Dictionary, eff: bool) -> void:
+	row["no_bar"] = true
+	var scope := int(rec.get("scope", 0))
+	if a.is_dead() != (scope in [9, 10]):
+		row.dim = true
+		row.right = "不能学 · 倒下"
+		row.right_color = XUiSkin.TEXT_3
+		return
+	XTianqiSkinShow.dress_target(rec, a, row)
+	if str(row.get("right", "")) != "":
+		return
+	var sids: Array[int] = []
+	for e in rec.get("effects", []):
+		if int(e.get("code", 0)) == 43 and int(e.get("dataId", 0)) > 0:
+			var sid := int(e.get("dataId", 0))
+			if not sids.has(sid):
+				sids.append(sid)
+	if not sids.is_empty() and sids.all(func(id): return a.skill_ids.has(id)):
+		row.dim = true
+		row.right = "已学会"
+		row.right_color = XUiSkin.TEXT_3
+		return
+	var pskill := XPowerBooks.book_skill(rec)
+	if pskill > 0:
+		if XPowerBooks.learned(a).has(pskill):
+			row.dim = true
+			row.right = "已学会"
+			row.right_color = XUiSkin.TEXT_3
+		elif not XPowerBooks.can_learn(a, pskill):
+			row.dim = true
+			row.right = "不能学"
+			row.right_color = XUiSkin.DOWN
+		return
+	if not eff:
+		row.dim = true
+		row.right = "不能学"
+		row.right_color = XUiSkin.DOWN
+		return
+	row.dim = false
+	row.right = ""
 
 
 ## Scene_Item.user：可行动角色里药物知识 pha 最大的（同 XItemScene._use）
@@ -581,6 +682,8 @@ func _on_gui(event: InputEvent) -> void:
 
 ## 用掉了返回 true
 func input(event: InputEvent) -> bool:
+	if card != null and card.expanded:
+		return true
 	var sc := scene
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X and sc._mode in ["category", "list"]:
 		sc.open_search()

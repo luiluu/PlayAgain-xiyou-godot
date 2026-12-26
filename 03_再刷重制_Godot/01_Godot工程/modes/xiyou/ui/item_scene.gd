@@ -1278,6 +1278,10 @@ func _after_use(ctx: Dictionary) -> void:
 		to_map = true
 		closed.emit()
 		return
+	if skin != null and XSkinItemPage.BOOK_DEFER_TARGETS and XSkinItemPage._learns(_item):
+		_mode = "list"
+		_index = clampi(_index, 0, maxi(0, entries().size() - 1))
+		_top = XMenu._scroll_to(_index, _top, _rows())
 	show_notice(XFleeSpirit.USE_NOTICE if int(_item.get("id", 0)) == XFleeSpirit.ITEM_ID and XFleeSpirit.is_feedback_item(_item) else XItemBagReturn.result_text(s, ctx))
 
 

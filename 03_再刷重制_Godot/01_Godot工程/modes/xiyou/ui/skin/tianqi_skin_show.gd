@@ -174,21 +174,52 @@ static func _trumpet_card(rec: Dictionary, d: Dictionary) -> void:
 	_drop_quality_rows(d)   # 「品质：神话　天启号卷·消耗品」：小字已有「号卷 · 第 n 卷」（小A核查 P2）
 
 
-## 「给谁学」一行（XSkinItemPage.target_rows 做好的 row，会被改）：号卷写这人已学几卷
+## 「给谁学」一行（XSkinItemPage.target_rows 做好的 row，会被改）：号卷写已学几卷，秘籍格书标明已学会／不能学原因／秘籍格占位
 static func dress_target(rec: Dictionary, a: XActor, row: Dictionary) -> void:
 	if not XUiSkin.on() or a == null:
 		return
 	var n := trumpet_no(rec)
-	if n <= 0:
+	if n > 0:
+		if XTianqiTrumpet.has(a, n):
+			row.right = "已学会"
+			row.right_color = XUiSkin.TEXT_3
+			return
+		var got := XTianqiTrumpet.learned(a).size()
+		var cap := XTianqiTrumpet.limit(a)
+		row.right = "已学 %d / %d" % [got, cap]
+		row.right_color = XUiSkin.DOWN if got >= cap else XUiSkin.TEXT_2
 		return
-	if XTianqiTrumpet.has(a, n):
-		row.right = "已学会"
-		row.right_color = XUiSkin.TEXT_3
+	if not XTianqiSecrets.on() or str(row.get("right", "")) != "":
 		return
-	var got := XTianqiTrumpet.learned(a).size()
-	var cap := XTianqiTrumpet.limit(a)
-	row.right = "已学 %d / %d" % [got, cap]
-	row.right_color = XUiSkin.DOWN if got >= cap else XUiSkin.TEXT_2
+	var sec_eff := XTianqiSecrets.item_effective(a, rec)
+	if sec_eff < 0:
+		return
+	if sec_eff == 0:
+		row.dim = true
+		var reason := XTianqiSecrets.item_learn_reason(a, rec)
+		if reason.contains("已习得"):
+			row.right = "已学会 · 已封印" if reason.contains("封印") else "已学会"
+			row.right_color = XUiSkin.TEXT_3
+		elif reason.contains("秘籍上限") or reason.contains("秘籍格已满"):
+			row.right = "不能学 · 秘籍格已满"
+			row.right_color = XUiSkin.DOWN
+		elif reason.contains("已停用"):
+			row.right = "不能学 · 已停用"
+			row.right_color = XUiSkin.DOWN
+		elif reason.contains("同系"):
+			row.right = "不能学 · 已有同系"
+			row.right_color = XUiSkin.DOWN
+		elif reason.contains("此秘籍仅"):
+			var who := reason.trim_prefix("此秘籍仅").trim_suffix("可修习")
+			row.right = ("不能学 · 仅%s" % who) if who != "" else "不能学"
+			row.right_color = XUiSkin.DOWN
+		else:
+			row.right = "不能学"
+			row.right_color = XUiSkin.DOWN
+		return
+	row.dim = false
+	row.right = "秘籍格 %d/%d" % [XTianqiSecrets.used_slots(a), XTianqiSecrets.limit(a)]
+	row.right_color = XUiSkin.TEXT_2
 
 
 ## ---- #81 七印外观（角色条） ----
