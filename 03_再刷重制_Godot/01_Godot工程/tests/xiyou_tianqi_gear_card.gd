@@ -226,7 +226,7 @@ func _t938_rules(_s: XState) -> void:
 		["weapon", 1742, ["每层每回合受到（魔攻 ×3 ＋ 物攻 ×3） ×等级伤害"], []],
 		["weapon", 1851, ["自身附加「死亡之眼」", "每层每回合受到物攻 ＋ 魔攻伤害"], ["死亡诅咒"]],
 		["armor", 3604, ["每回合损失生命 25%"], ["掉血", "30%"]],
-		["weapon", 1860, ["目标附加「怒龙之击」", "物攻 ×50 + 最大生命 ×25"], ["怒龙之咬", "1025"]],
+		["armor", 1191, ["目标附加「污染者」", "每回合受到 最大生命 ×0.03 持续伤害，整场战斗"], []],
 		["armor", 1906, ["自身「必中」", "全部技能必中"], []],
 		["armor", 4336, ["+10% 所有伤害"], ["邪光领域", "愤怒状态"]],
 	]
@@ -355,11 +355,11 @@ func _t938_review_fixes(_s: XState) -> void:
 		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
 			bad_21b.append([c[0], c[1], got])
 	_check("T938 P2-1 状态六维旧数替换为实战百分比", bad_21b.is_empty(), bad_21b)
-	# P2-1c：等号后多空格导致 XPower.state_params 读不到的 9 件不写假六维（W:1838 保留真全闪避）
+	# P2-1c：等号后多空格导致 XPower.state_params 读不到的 8 件不写假六维（W:1858 已在 dev.1108 改做深渊武器；W:1838 保留真全闪避）
 	var bad_21c := []
-	for wid in [1504, 1731, 1889, 1581, 1751, 1826, 1842, 1847, 1858]:
+	for wid in [1504, 1731, 1889, 1581, 1751, 1826, 1842, 1847]:
 		var got: String = flat_txt.call("weapon", wid)
-		if ["冰冷", "音晨", "冲锋之姿", "大鹏", "陨星", "斩魄", "魔拥", "火目", "护甲 −250"].any(func(w): return got.contains(w)):
+		if ["冰冷", "音晨", "冲锋之姿", "大鹏", "陨星", "斩魄", "魔拥", "护甲 −250"].any(func(w): return got.contains(w)):
 			bad_21c.append([wid, got])
 	var w1838: String = flat_txt.call("weapon", 1838)
 	if not w1838.contains("全闪避 −50%") or w1838.contains("双攻 −"):
@@ -384,9 +384,8 @@ func _t938_review_fixes(_s: XState) -> void:
 						bad_22.append([pair, str(r.text)])
 					seen[seg] = true
 	_check("T938 P2-2 状态行按项去重无矛盾且保住狗铃双项", bad_22.is_empty(), bad_22)
-	# P2-3：自身施加状态按 self 线封顶（伤害/元素 +30%，爆伤 +50%，负值不封），全队/别人桶不封
+	# P2-3：自身施加状态按 self 线封顶（伤害/元素 +30%，爆伤 +50%，负值不封），全队/别人桶不封（W:1859 已在 dev.1108 改做深渊武器）
 	var p23_cases := [
-		["weapon", 1859, ["爆伤 +50%，1 回合", "爆伤 −500%，2 回合"], ["+1,000%"]],
 		["weapon", 1849, ["爆伤 +50%，1 回合", "所有伤害 −200%，1 回合"], ["+400%"]],
 		["armor", 4330, ["自身附加「万仞」　全系伤害 +30%，整场战斗"], ["全系伤害 +200%"]],
 		["armor", 4976, ["自身「毁灭 2」　所有伤害 +30%，整场战斗"], ["+300%"]],
@@ -426,10 +425,10 @@ func _t938_review_fixes(_s: XState) -> void:
 		if c[2].any(func(x): return got.contains(x)):
 			bad_24.append([c[0], c[1], got])
 	_check("T938 P2-4 无触发路径与空壳剧毒清干净无代码泄露", bad_24.is_empty(), bad_24)
-	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露
+	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露（W:1860 已在 dev.1108 改做深渊武器）
 	var a4331: String = flat_txt.call("armor", 4331)
 	var p25_cases := [
-		["weapon", 1860, ["目标附加「怒龙之击」　每回合受到 物攻 ×50 + 最大生命 ×25 持续伤害，1～3 回合"], []],
+		["armor", 1191, ["目标附加「污染者」　每回合受到 最大生命 ×0.03 持续伤害，整场战斗"], []],
 		["armor", 4331, ["每回合受到「攻击者最大生命 ×15 − 自身物抗 − 自身魔抗」持续伤害，1～3 回合", "每回合受到「(物攻＋魔攻) ×15 − 物抗 − 魔抗」持续伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp"]],
 		["weapon", 1681, ["每回合回复 魔攻 ×6 生命，5 回合"], []],
 		["weapon", 732, ["每回合受到最大生命 29% 持续伤害，受疗 ×0.8，整场战斗"], []],
@@ -452,11 +451,10 @@ func _t938_review_fixes(_s: XState) -> void:
 	_check("T938 P2-6 真我之钥去背景伪被动", not w2222.contains("执拗的花朵") and not w2222.contains("被动 "), w2222)
 	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("10,000 + 幸运 ×125 持续伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
 	_check("T938 P3-3 遁龙柱暴击闪避合写 −50%", w1678.contains("暴击闪避 −50%") and not w1678.contains("暴击闪避 −25%"), w1678)
-	# P2-7：五件「造成伤害结果 ×k」按实战归池／停用实读（第七节定稿照抄）
+	# P2-7：归池／停用状态按实战实读（W:1868 已在 dev.1108 改做深渊武器）
 	var p27_cases := [
 		["weapon", 2010, ["开场 自身「紫炎」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×2.49"]],
 		["weapon", 2011, ["开场 自身「紫炎混沌」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×10"]],
-		["weapon", 1868, ["开场 自身「落炎之语」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×1.3"]],
 		["weapon", 4002, ["自身「极光剑一」　所有伤害 +10%，整场战斗"], ["造成伤害结果", "×1.2"]],
 		["weapon", 2025, ["开场 自身「天顶剑」　免疫死亡，整场战斗"], ["造成伤害结果", "结算伤害 ×2", "×2"]],
 	]
@@ -545,9 +543,9 @@ func _t938_review_fixes(_s: XState) -> void:
 	# P2-12：W:466 名刀 饮血按启封实际吸血倍率写 450%
 	var w466: String = flat_txt.call("weapon", 466)
 	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命") and not w466.contains("30%"), w466)
-	# P3-7：灼伤VI 6 件注明首领最多 5%，自身扣血不加首领注记
+	# P3-7：灼伤VI 注明首领最多 5%，自身扣血不加首领注记（W:1858 已在 dev.1108 改做深渊武器）
 	var bad_37 := []
-	for pair in [["armor", 3754], ["armor", 3757], ["weapon", 1593], ["weapon", 1612], ["weapon", 1858], ["weapon", 1886]]:
+	for pair in [["armor", 3754], ["armor", 3757], ["weapon", 1593], ["weapon", 1612], ["weapon", 1886]]:
 		var got: String = flat_txt.call(pair[0], pair[1])
 		if not got.contains("每回合损失生命 8%（首领最多 5%）"):
 			bad_37.append([pair, got])
@@ -555,6 +553,13 @@ func _t938_review_fixes(_s: XState) -> void:
 	if a3604_37.contains("首领最多"):
 		bad_37.append(["A:3604", a3604_37])
 	_check("T938 P3-7 灼伤VI 首领掉血封顶 5% 注明、自身扣血不误加", bad_37.is_empty(), bad_37)
+	# dev.1108 并入校验：深渊武器数据直出完整保留
+	var bad_abyss := []
+	for pair in [["weapon", 1858, "「灼瞳」"], ["weapon", 1859, "「拔枪」"], ["weapon", 1860, "「怒龙之咬」"], ["weapon", 1868, "「余火」"]]:
+		var got: String = flat_txt.call(pair[0], pair[1])
+		if not got.contains(pair[2]):
+			bad_abyss.append([pair, got])
+	_check("T938 并 dev.1108 深渊武器直出完整保留", bad_abyss.is_empty(), bad_abyss)
 	# P3-8：我方状态元素承伤相加（W:1843、W:4002 陨星自然承伤 +30%，非 +32.25%）
 	var w1843_38: String = flat_txt.call("weapon", 1843)
 	var w4002_38: String = flat_txt.call("weapon", 4002)
