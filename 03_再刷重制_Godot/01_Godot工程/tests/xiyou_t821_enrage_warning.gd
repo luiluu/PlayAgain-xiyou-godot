@@ -282,7 +282,7 @@ func _test_edge_cases() -> void:
 	#   (ii) 同回合两只不同首领（218 与 960 均配第 5 回合）→ 第 4 回合同时出 2 条警告，各挂倒计时
 	XTianqiBossEnrage.CONFIG_OVERRIDE = {
 		"983": {"enemy_ids": [218], "name": "魔星降世", "trigger_turn": 5, "warn_turn": 4, "lead_turns": 1, "once_per_battle": true, "mode": "live_warning", "warning_text": "恶魔城主暗召「魔星降世」，下回合将降下绝命一击！"},
-		"8203": {"enemy_ids": [960], "name": "神·金之陨", "trigger_turn": 5, "warn_turn": 4, "lead_turns": 1, "once_per_battle": true, "mode": "live_warning", "warning_text": "神·金之巨人金光骤聚，下回合将坠落「神·金之陨」！"},
+		"8203": {"enemy_ids": [960], "name": "神·金之陨", "trigger_turn": 5, "warn_turn": 4, "lead_turns": 1, "once_per_battle": true, "mode": "live_warning", "warning_text": "神·金之巨人金光骤聚，下回合将降下「神·金之陨」！"},
 	}
 	var s_m2 := _make_state(true)
 	var lg_m2 := _make_logic(s_m2, 203)
@@ -363,6 +363,30 @@ func _test_ui_scene() -> void:
 		[chip_rect, boss_rect, cmd_rect])
 	_check("ui.boss_status_capsule_shown", has_enrage_cap, bp.capsules() if bp != null else [])
 
+	# P2-1：最上面那位角色在 1280×720 打开 8 行技能列表时，红条绝不压招名；挪不开就暂隐＋冻结倒计时，关列表后接着显示剩余时间，胶囊一直在
+	var list_entries := []
+	for si in range(8):
+		list_entries.append({"text": "测试战技 %d" % (si + 1), "icon": 76, "enabled": true, "reason": "", "skin_costs": [{"text": "MP 10", "color": XUiSkin.MP, "icon": 0}], "target": "敌方单体", "left": "", "desc": "测试说明"})
+	var slist := XSkinBattleSkillList.create_list(sc.ui, list_entries, "技能", "MP 50,000　TP 0")
+	sc.list_win = slist
+	sc._place_near_actor(slist, sc.logic.actors[0], Vector2(16, 16))
+	lane._place()
+	var list_rect := Rect2(slist.position, slist.size)
+	var chip_with_list := Rect2(lane.chip.position, lane.chip.size)
+	var no_cover_list := (not lane.chip.visible) or (not chip_with_list.intersects(list_rect))
+	var t_before_pause := lane.t
+	lane.step(2.0)  # 若暂隐，倒计时必须冻结不流逝
+	var paused_ok := (not lane._menu_paused) or absf(lane.t - t_before_pause) < 1e-6
+	var capsule_still_on := bp != null and bp.capsules().any(func(c): return str(c.get("kind", "")) == "enrage")
+	# 关闭技能列表后红条立现并恢复倒计时
+	sc.list_win = null
+	slist.queue_free()
+	await get_tree().process_frame
+	lane.step(0.1)
+	var resumed_ok := lane.chip.visible and not lane._menu_paused and str(XSkinNoticeLane.showing().get("kind", "")) == "enrage_warning" and lane.t > t_before_pause
+	_check("ui.p21_skill_list_no_cover_pause_resume", no_cover_list and paused_ok and capsule_still_on and resumed_ok,
+		[no_cover_list, paused_ok, capsule_still_on, resumed_ok, list_rect, chip_with_list, lane.t, t_before_pause])
+
 	# 离战自动清理 enrage_warning，读档重进零残留
 	sc.queue_free()
 	await get_tree().process_frame
@@ -394,6 +418,56 @@ func _test_xiyou_and_switch() -> void:
 	var st_off := XTianqiBossEnrage.status_for(lg_off, lg_off.enemies[0])
 	XTianqiBossEnrage.ENABLED = true
 	_check("switch.disabled_zero_warning_and_badge", w_off.is_empty() and st_off.is_empty(), [w_off, st_off])
+
+	# P3-2：同种子开关前后战斗逐字一致（从同一存档快照开战，固定 random_master 与 battle_serial：
+	# 西游档全日志＋快照完全一致；启封档除 enrage_warning 外全部结算日志＋快照＋随机游标逐字一致）
+	var xy_base := _make_state(false)
+	xy_base.random_master = "8210100000000001"
+	xy_base.battle_serial = 0
+	XSave.save(2)
+	var xy_off := _run_seeded_battle(2, false)
+	var xy_on := _run_seeded_battle(2, true)
+	_check("p32.same_seed_xiyou_exact_match", xy_off == xy_on, [xy_off.length(), xy_on.length()])
+	var tq_base := _make_state(true)
+	tq_base.random_master = "8210100000000001"
+	tq_base.battle_serial = 0
+	XSave.save(3)
+	var tq_off := _run_seeded_battle(3, false)
+	var tq_on := _run_seeded_battle(3, true)
+	_check("p32.same_seed_tianqi_exact_match", tq_off == tq_on, [tq_off.length(), tq_on.length()])
+
+
+func _run_seeded_battle(slot: int, enrage_on: bool) -> String:
+	XTianqiBossEnrage.ENABLED = enrage_on
+	XSave.load_slot(slot)
+	var s := XState.current
+	s.random_master = "8210100000000001"
+	s.battle_serial = 0
+	seed(82101)
+	var lg := _make_logic(s, 203)
+	var lines: Array = []
+	var atk := XDB.rec("Skills", 1)
+	for _t in range(10):
+		lg.start_turn()
+		for l in lg.take_turn_start_logs():
+			if str(l.get("type", "")) == "enrage_warning":
+				continue
+			lines.append(JSON.stringify(l))
+		if not lg.is_over() and lg.actors[0].is_alive() and lg.enemies[0].is_alive():
+			var act_logs := lg.act(lg.actors[0], atk, lg.enemies[0])
+			for al in act_logs:
+				lines.append(str(al.get("type", "")) + ":" + str(al.get("hp", "")) + ":" + str(al.get("mp", "")))
+		for el in lg.run_events():
+			lines.append("ev:" + str(el.get("type", "")) + ":" + str(el.get("hp", "")))
+	var snap := []
+	for a in lg.actors:
+		snap.append([a.actor_id, a.hp, a.mp, a.tp, a.state_ids.duplicate()])
+	for e in lg.enemies:
+		snap.append([e.enemy_id, e.hp, e.mp, e.tp, e.state_ids.duplicate()])
+	lines.append("SNAP:" + JSON.stringify(snap))
+	lines.append("RNG:" + str(lg._rule().draws))
+	XTianqiBossEnrage.ENABLED = true
+	return "\n".join(lines)
 
 
 func _run() -> void:

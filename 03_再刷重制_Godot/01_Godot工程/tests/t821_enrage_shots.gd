@@ -14,6 +14,7 @@ const BOSSES := [
 ]
 var out_dir := ""
 var only_tag := ""
+var skill_list_mode := false
 
 
 func _ready() -> void:
@@ -22,6 +23,8 @@ func _ready() -> void:
 			out_dir = arg.substr(6)
 		elif arg.begins_with("--only="):
 			only_tag = arg.substr(7)
+		elif arg == "--skill-list":
+			skill_list_mode = true
 	_run.call_deferred()
 
 
@@ -98,15 +101,31 @@ func _run() -> void:
 	XSkinNoticeLane.auto_tick = false
 
 	for cfg in SIZES:
+		if skill_list_mode and bool(cfg.mobile):
+			continue
 		await _setup_window(int(cfg.w), int(cfg.h), bool(cfg.mobile))
 		var stag := str(cfg.tag)
 		for b in BOSSES:
 			if only_tag != "" and str(b.tag) != only_tag:
 				continue
+			if skill_list_mode and str(b.tag) == "boss935":
+				continue
 			XSkinNoticeLane.reset()
 			var sc := await _make_tianqi_battle(int(b.troop))
 			# 等首领血弧淡入完成且指令环就绪
 			await _frames(20)
+			if skill_list_mode:
+				# P2-1 实机复核：让最上面那位角色（actors[0]）打开 8 行技能列表（指令环已收起），验证红条不压招名且倒计时胶囊清晰可见
+				if sc.cmd_win != null and is_instance_valid(sc.cmd_win):
+					sc.cmd_win.visible = false
+					sc.cmd_win.active = false
+				var entries := []
+				for si in range(8):
+					entries.append({"text": ["破空剑诀", "流云连斩", "凝霜护体", "焚天一击", "灵风步", "星陨落", "回春诀", "绝影闪"][si], "icon": 76 + si, "enabled": true, "reason": "", "skin_costs": [{"text": "MP %d" % (10 + si * 5), "color": XUiSkin.MP, "icon": 0}], "target": "敌方单体", "left": "", "desc": "释放一道凝练剑气打击目标。"})
+				var slist := XSkinBattleSkillList.create_list(sc.ui, entries, "技能", "MP 50,000　TP 0")
+				sc.list_win = slist
+				sc._place_near_actor(slist, sc.logic.actors[0], Vector2(16, 16))
+				await _frames(4)
 			sc.logic.turn = int(b.warn_turn) - 1
 			sc.logic.start_turn()
 			var logs := sc.logic.take_turn_start_logs()
@@ -124,12 +143,17 @@ func _run() -> void:
 			if lane != null:
 				lane._place()
 			var img := await _snap()
-			var fname := "%s_%s.png" % [str(b.tag), stag]
+			var fname := "%s_%s%s.png" % [str(b.tag), "skill_list_" if skill_list_mode else "", stag]
 			img.save_png(out_dir.path_join(fname))
 			var chip_r := Rect2(lane.chip.position, lane.chip.size) if lane != null else Rect2()
 			var boss_r := sc.boss_info_rect()
 			var cmd_r := Rect2(sc.cmd_win.global_position, sc.cmd_win.size) if sc.cmd_win != null and is_instance_valid(sc.cmd_win) and sc.cmd_win.visible else Rect2()
-			print("SHOT %s chip=%s boss=%s cmd=%s overlap_cmd=%s" % [fname, chip_r, boss_r, cmd_r, str(cmd_r.has_area() and chip_r.intersects(cmd_r))])
+			var list_r := sc.list_win.get_global_rect() if sc.list_win != null and is_instance_valid(sc.list_win) and sc.list_win.visible else Rect2()
+			print("SHOT %s chip_vis=%s paused=%s chip=%s boss=%s list=%s overlap_cmd=%s overlap_list=%s" % [
+				fname, str(lane.chip.visible if lane != null else false), str(lane._menu_paused if lane != null else false),
+				chip_r, boss_r, list_r,
+				str(cmd_r.has_area() and lane != null and lane.chip.visible and chip_r.intersects(cmd_r)),
+				str(list_r.has_area() and lane != null and lane.chip.visible and chip_r.intersects(list_r))])
 			sc.queue_free()
 			await _frames(6)
 

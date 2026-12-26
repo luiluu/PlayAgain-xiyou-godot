@@ -457,7 +457,7 @@
         "once_per_battle": true,
         "ref": "D436",
         "mode": "live_warning",
-        "warning_text": "神·金之巨人金光骤聚，下回合将坠落「神·金之陨」！",
+        "warning_text": "神·金之巨人金光骤聚，下回合将降下「神·金之陨」！",
         "ui_status": "已接战前一回合醒目警告与首领状态栏倒计时（T821）"
       },
       "8208": {
