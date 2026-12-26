@@ -31,6 +31,8 @@ func _fight(s: XState, a: XActor, first, sd: String, e: int) -> int:
 		var t = lg.enemies.filter(func(x): return not x.hidden)[0]
 		t.added_params[7] = -1e9
 		lg._battle_start_states()
+		if a.state_ids.has(2002):
+			a.remove_state(2002)  # 三丰（5870）自己不出手，光环给全队：量的是「队友来打」
 		for i in ROUNDS:
 			a.hp = a.mhp
 			a.mp = a.mmp

@@ -62,7 +62,9 @@ func _run() -> void:
 	a.keep_unequippable = true
 	a.change_level(50)
 	_wear(a, "")
+	_check("默认开", XTianqiElements.FOE_STATE_ELEM)
 	_rates(s, a)
+	_immune(s, a)
 	_source(s, a)
 	_opening(s, a)
 	_counter(s, a)
@@ -115,6 +117,23 @@ func _rates(s: XState, a: XActor) -> void:
 	lg.end_battle(1)
 
 
+## 免疫不被状态打穿：牌组里临时塞一系免疫（17 层的牌不一定有）
+func _immune(s: XState, a: XActor) -> void:
+	var deck := XTianqiElements.floor_deck(s, 17)
+	var was: Dictionary = deck.duplicate(true)
+	for k in ["weak", "resist", "immune"]:
+		deck[k].clear()
+	deck.immune.append(2)
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	_put(a, t, 820)
+	_check("免疫照旧 0", _row(a, t, lg, 2).resistance == 0.0 and t.element_rate(2) == 0.0 and _near(t.element_rate(3), 1.3), [_row(a, t, lg, 2).resistance, t.element_rate(2), t.element_rate(3)])
+	t.remove_state(820)
+	lg.end_battle(1)
+	for k in was:
+		deck[k] = was[k]
+
+
 ## 来源：敌人自带、敌人自己挂、没有出手者的都不读；敌人自己再挂一次就不算我方的了
 func _source(s: XState, a: XActor) -> void:
 	var lg := _logic(s)
@@ -129,6 +148,9 @@ func _source(s: XState, a: XActor) -> void:
 	_check("敌人自己挂的不读", t.state_ids.has(820) and _near(_row(a, t, lg, 1).resistance, 1.0))
 	_put(a, t, 820)
 	_check("我方再挂就读", _near(_row(a, t, lg, 1).resistance, 1.3))
+	_put(t, t, 242)  # 两条并存：我方的 820 读，敌人自己的 242 不读
+	_check("两种来源分得开", t.state_ids.has(242) and _near(_row(a, t, lg, 1).resistance, 1.3), [t.state_ids, _row(a, t, lg, 1).resistance])
+	t.remove_state(242)
 	_put(t, t, 820)
 	_check("敌人再挂又不读", _near(_row(a, t, lg, 1).resistance, 1.0))
 	t.remove_state(820)
