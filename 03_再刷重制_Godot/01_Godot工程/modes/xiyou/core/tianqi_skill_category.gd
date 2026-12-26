@@ -2050,10 +2050,15 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				sa["label"] = "护盾"
 				sa["text"] = str(sa.text).substr(m_sh.get_end())
 	var dmg_txt := " ".join(PackedStringArray(kv_rows.filter(func(x): return str(x.label) == "伤害").map(func(x): return str(x.text))))
-	if pov.has("rows"):  # 定稿的整段行（里德六道一道一行）：原样摆，不拆行、不改语序
+	if pov.has("rows"):  # 定稿的整段行（里德六道一道一行、碎公式定稿）：原样摆，不拆行、不改语序
 		detail_rows.clear()
+		if (pov.rows as Array).any(func(r): return str(r.get("label", "")) == "伤害"):
+			kv_rows = kv_rows.filter(func(x): return str(x.get("label", "")) != "伤害")
 		for row in (pov.rows as Array):
-			kv_rows.append({"label": str(row.label), "text": str(row.text), "color": XUiSkin.TEXT if str(row.text).begins_with("▶") else XUiSkin.TEXT_2, "verbatim": true})
+			var rlbl := str(row.label)
+			var rtxt := str(row.text)
+			var hi := rtxt.begins_with("▶") or rlbl in ["伤害", "特质"]
+			kv_rows.append({"label": rlbl, "text": rtxt, "color": XUiSkin.TEXT if hi else XUiSkin.TEXT_2, "verbatim": true})
 	else:
 		kv_rows.append_array(_tidy_rows(cond_rows + sorted_attach + trait_rows, dmg_txt, has_once))
 	if fukong:  # 卡面里的「攻击」指物攻

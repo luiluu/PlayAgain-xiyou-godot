@@ -69,12 +69,18 @@ static func _is_digit(c: String) -> bool:
 	return u >= 48 and u <= 57
 
 
-## 位置 i（第 i 个字之前）是不是落在一个英文／数字整体里：Lv12、TP、+120%、4,567、3.5
+## 不可在折行时拆成两行的双字属性词（T898：防止窄列把「物攻」拆成行尾「物」＋下首「攻」）
+const _KEEP_PAIRS := ["物攻", "魔攻", "双攻", "物抗", "魔抗", "双抗", "生命", "魔法", "敏捷", "幸运", "爆伤", "承伤", "受疗", "命中", "闪避", "反击", "反射", "回生", "回魔", "回气"]
+
+
+## 位置 i（第 i 个字之前）是不是落在一个英文／数字整体或不可拆属性词里：Lv12、TP、+120%、4,567、3.5、物攻
 static func _in_token(seg: String, i: int) -> bool:
 	if i <= 0 or i >= seg.length():
 		return false
 	var a := seg[i - 1]
 	var b := seg[i]
+	if _KEEP_PAIRS.has(a + b):
+		return true
 	if _is_alnum(a) and (_is_alnum(b) or b == "%"):
 		return true
 	if a in "+-−±×＋" and _is_digit(b):

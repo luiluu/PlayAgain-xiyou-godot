@@ -882,8 +882,37 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 				var has_dur := _rx("持续\\s*(?:\\d|整场|战斗)|\\d+\\s*[～~-]\\s*\\d+\\s*回合|(?<!每)(?<!前 )(?<!前)(?<!第 )(?<!第)\\d+\\s*回合|战斗结束|整场战斗").search(eff) != null
 				if show_turns != "" and show_turns != "常驻" and not has_dur:
 					t += "，" + show_turns
-			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self})
-	return out
+			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "_who": who})
+	# T898：开场同时对「全队」与「敌方全体」挂同一状态、同概率且效果完全一致时（如 W:1847 魔魂之拥、乌鸦套等），合并为「敌我全体」
+	var merged := []
+	var skip := {}
+	for i in out.size():
+		if skip.has(i):
+			continue
+		var a: Dictionary = out[i]
+		var who_a := str(a._who)
+		if str(a.label) == "开场" and who_a in ["全队", "敌方全体"]:
+			var want_other := "敌方全体" if who_a == "全队" else "全队"
+			var pos_a := str(a.text).find(who_a)
+			var tail_a := (str(a.text).left(pos_a) + str(a.text).substr(pos_a + who_a.length())) if pos_a >= 0 else str(a.text)
+			var paired := -1
+			for j in range(i + 1, out.size()):
+				if skip.has(j):
+					continue
+				var b: Dictionary = out[j]
+				if str(b.label) == "开场" and str(b._who) == want_other and str(b.sid) == str(a.sid) and int(b.pct) == int(a.pct):
+					var pos_b := str(b.text).find(want_other)
+					var tail_b := (str(b.text).left(pos_b) + str(b.text).substr(pos_b + want_other.length())) if pos_b >= 0 else str(b.text)
+					if tail_b == tail_a:
+						paired = j
+						break
+			if paired >= 0 and pos_a >= 0:
+				skip[paired] = true
+				a = a.duplicate()
+				a["text"] = str(a.text).left(pos_a) + "敌我全体" + str(a.text).substr(pos_a + who_a.length())
+		a.erase("_who")
+		merged.append(a)
+	return merged
 
 
 ## 说明不全、改照原句写的那几个状态号（装备卡反查.py 用）：说明里没有数的也算
@@ -2253,7 +2282,11 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 			desc.append_array(Array(t.split("\n", false)))
 		elif tags[i] in ["affix", "effect", "growth", "now", "formula"]:
 			for ln in t.split("\n", false):
-				lines.append(str(ln).strip_edges())
+				var ln_s := str(ln).strip_edges()
+				if _rx("^(?:(?:特效[：:])?这是为纪念【|爬塔挑战赛的第.{1,3}名奖励)").search(ln_s) != null:
+					desc.append(_rx("^特效[：:]").sub(ln_s, ""))  # T938 二十节：装备奖励／纪念来历归背景文字，不放进「附加」行
+				else:
+					lines.append(ln_s)
 	var qiyin := XTianqiQiyinEquip.is_qiyin(obj)
 	if qiyin:  # 七印的说明是拿数据拼出来的，这里直接从数据另排，不拆句子
 		var whole := _bare(str(XHelpCard.plain(str(obj.get("description", "")))))

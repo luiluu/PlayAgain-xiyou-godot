@@ -18,11 +18,16 @@ func _run() -> void:
 	var all := {}
 	for db in ["Weapons", "Armors"]:
 		var kind := "weapon" if db == "Weapons" else "armor"
-		for i in range(1, XDB.table(db).size()):
-			var raw = XDB.table(db)[i]
-			if raw == null or str(raw.get("name", "")).strip_edges() == "":
+		var ids: Array = range(1, XDB.table(db).size())
+		if db == "Weapons":  # T938 二十节：加上 8301 起的表外深渊武器
+			var extra := XTianqiAbyssWeapons.ids().filter(func(wid): return XTianqiAbyssWeapons.has_new("Weapons", int(wid)))
+			extra.sort()
+			ids.append_array(extra)
+		for i in ids:
+			var raw = XDB.rec(db, int(i)) if int(i) >= XDB.table(db).size() else XDB.table(db)[int(i)]
+			if raw == null or raw.is_empty() or str(raw.get("name", "")).strip_edges() == "":
 				continue
-			var it := XGear.template(kind, i)
+			var it := XGear.template(kind, int(i))
 			if it.is_empty():
 				continue
 			var rows := XHelpCard.detail_rows(it, 300.0)
@@ -45,7 +50,7 @@ func _run() -> void:
 			var st: Dictionary = XTianqiGearCard.stats(it) if not card.is_empty() else {}
 			var miss: Array = XTianqiGearCard.trace
 			XTianqiGearCard.trace = null
-			all["%s:%d" % ["W" if kind == "weapon" else "A", i]] = {"name": it.name, "etype": int(it.get("etypeId", 0)), "lv": int(it.get("meta", {}).get("req_level", 0)),
+			all["%s:%d" % ["W" if kind == "weapon" else "A", int(i)]] = {"name": it.name, "etype": int(it.get("etypeId", 0)), "lv": int(it.get("meta", {}).get("req_level", 0)),
 				"grade": XQuality.grade(it), "params": XTianqiGear.effective_params(it), "bucket": XTianqiLedger.bucket_of(it),
 				"note": str(v.get("note", "")), "traits": v.get("traits", []), "yep": ys, "rows": r, "stats": st, "miss": miss, "suits": XTianqiGearCard.suit_ids(it), "all_suits": raw.equipment.get("suits", []).map(func(x): return int(x)) if raw.get("equipment") is Dictionary else [],
 				"fixed": [] if card.is_empty() else XTianqiGearCard.fixed_fx(it).texts, "mount": XTianqiGear.plain_mount(it), "state_names": _names(str(v.get("note", "")), v.get("traits", [])), "state_loose": XTianqiGearCard.loose_states(str(v.get("note", "")), v.get("traits", [])), "custom": not card.is_empty() and not XTianqiGearCard.growth_rows(it).is_empty(),

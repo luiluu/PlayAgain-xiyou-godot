@@ -589,8 +589,16 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
     def _norm_st_name(s):
         return bare(str(s).replace("不详", "不祥").replace("奥数", "奥术"))
 
+    def _row_is_both(b):
+        return b.startswith("敌我全体") or bool(re.match(r"^\d+%\s*概率敌我全体", b))
+
     def _row_is_enemy(b):
         return b.startswith(("敌方全体", "随机一名敌人", "目标附加", "目标下次暴击")) or bool(re.match(r"^\d+%\s*概率(?:敌方全体|随机一名敌人|目标附加|目标下次暴击)", b))
+
+    def _dir_match(b, to_e):
+        if _row_is_both(b):
+            return True
+        return _row_is_enemy(b) == to_e
 
     live_pairs = set()
     for sid0, _s0, _e0 in entries:
@@ -633,14 +641,14 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
         # 损坏的 <G_ShuXing>、T826 已清再动、或启封不生效的敌方纯元素承伤：不许写上卡（按目标方向区分，防同名自身/目标互扰）
         if not state_has_real_effect(st, live_pool, to_enemy=to_enemy):
             if (nm_key, to_enemy) not in live_pairs:
-                bad_rows = [b for _, b in state_rows if nm_key and nm_key in _norm_st_name(b) and (_row_is_enemy(b) == to_enemy)]
+                bad_rows = [b for _, b in state_rows if nm_key and nm_key in _norm_st_name(b) and _dir_match(b, to_enemy)]
                 if bad_rows:
                     why_dead = "启封敌人元素弱抗按本层牌组结算，状态元素承伤不生效，不应上卡" if (to_enemy and state_is_elem_rate_only(st)) else "状态无真实生效能力（空壳、损坏 <G_ShuXing> 或 T826 已清再动），不应上卡"
                     put("miss", "状态 %d「%s」" % (sid, nm), "%s：「%s」" % (why_dead, bad_rows[0][:80]))
             continue
 
         # 找到该状态对应的卡面行（优先按目标方向匹配，避免 A:4321/W:1843 同名或双行混淆）
-        matched_rows = [b for _, b in state_rows if ((nm_key and nm_key in _norm_st_name(b)) or (sid == 1450 and "「智识」" in b) or (nm.isdigit() and b.strip())) and (_row_is_enemy(b) == to_enemy or not to_enemy and not _row_is_enemy(b))]
+        matched_rows = [b for _, b in state_rows if ((nm_key and nm_key in _norm_st_name(b)) or (sid == 1450 and "「智识」" in b) or (nm.isdigit() and b.strip())) and _dir_match(b, to_enemy)]
         if not matched_rows:
             matched_rows = [b for _, b in state_rows if (nm_key and nm_key in _norm_st_name(b)) or (sid == 1450 and "「智识」" in b) or (nm.isdigit() and b.strip())]
         # 若为 state_loose 复杂程序保留原句，或与同装备复杂程序状态共句（如 A:4977 神秘1..6、A:4980 巡猎1..10），检查附加行存在即可
