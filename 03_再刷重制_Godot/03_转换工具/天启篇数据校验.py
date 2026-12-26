@@ -1737,6 +1737,7 @@ def forced_copy_rules(table: dict, db_dir: Path = None) -> list:
 INNATE_CAPS = {'skill': 30.0, 'elem': 30.0, 'harm': 30.0, 'crit': 50.0}
 INNATE_SHARED_ADV = frozenset(('1240', '1241', '1242', '1244'))  # 全员共用进阶线「超越极限 I～IV」，不算单角色自带
 INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9982', '10018'))  # XTianqiBase.REALM_IDS 已停用
+INNATE_GEAR_SKILLS = frozenset(('4892',))  # 装备带来的共享技能（麒麟啸风甲*御天麒麟），不算角色自带；T945 派单定它过总封顶。角色真学到时下面的角色合计照样拦
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
@@ -1856,7 +1857,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
     db_states = {str(x['id']): x for x in json.loads((db_dir / 'States.json').read_text(encoding='utf-8')) if x} if has_db else {}
 
     for sid, sp in skills_sr.items():
-        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV:
+        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS:
             continue
         r = _scan_innate_note(_apply_note_edit(str(db_skills.get(str(sid), {}).get('note', '')), sp))
         if r['harm'] > INNATE_CAPS['harm'] + 1e-6:
