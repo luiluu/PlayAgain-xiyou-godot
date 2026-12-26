@@ -334,6 +334,8 @@ static func _disabled(id: int) -> bool:
 		return true  # T708：利姆露天启篇双保险隔离（开新局抽阵容时 XState.current 尚未切入天启篇）
 	if id == XTianqiReid.ACTOR:
 		return XTianqiReid.pool_locked()  # T915：同五条悟，开新局时只看开放了没有
+	if XTianqiFukong.owns_actor(id):
+		return not XTianqiPlaceholders.formally_unlocked(id)  # T922：芙空、咩咩子同上
 	return XGojo.locked(id) if id == XGojo.ACTOR else XImportedBalance.is_disabled_actor(id)
 
 
@@ -472,6 +474,17 @@ static func _add_local_picks(p: Dictionary, d: Dictionary) -> void:
 	for id in XTianqiPlaceholders.LOCAL_PICK:
 		if XTianqiPlaceholders.unlocked(id) and not p[XTier.SUPER].has(id):
 			p[XTier.SUPER].append(id)
+
+
+## 读档挪走停用角色后（XImportedBalance.migrate_party）：前排 4 格全空、助力位还有人，就让他顶到前排第一格。
+## 助力位也空的不管，走那边原有的兜底。只看出战栏，不看 flags（读档途中 flags 还没读）
+static func promote_helper(s: XState) -> void:
+	if s.battle_slots.size() <= HELPER_SLOT or s.battle_slots.slice(0, HELPER_SLOT).any(func(id): return int(id) > 0):
+		return
+	var id := int(s.battle_slots[HELPER_SLOT])
+	s.set_battle_slot(HELPER_SLOT, 0)
+	if id > 0 and s.party.has(id):
+		s.set_battle_slot(0, id)
 
 
 # ---- 开新档 ----

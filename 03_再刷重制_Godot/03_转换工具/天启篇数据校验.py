@@ -990,6 +990,21 @@ def rewards_rules(table: dict) -> list:
         keys.extend(f)
     check('终焉词条不重复', len(keys) == len(set(keys)), keys)
     check('终焉词条都有名字', all(k in fin.get('names', {}) for k in keys), [k for k in keys if k not in fin.get('names', {})])
+    un = table.get('unlocks', {})
+    rows = {k: v for k, v in un.items() if k != '_note'} if isinstance(un, dict) else {}
+    check('角色解锁（T922）正好是芙空、咩咩子', set(rows) == {'fukong', 'miemiezi'}, sorted(rows))
+    for k, r in rows.items():
+        if not isinstance(r, dict):
+            check('角色解锁 %s 要是对象' % k, False, r)
+            continue
+        check('角色解锁 %s 只有认得的键' % k, set(r) <= {'difficulties', 'max_rounds', 'needs', 'with'}, sorted(r))
+        check('角色解锁 %s 只认炼狱、证道' % k, r.get('difficulties') == ['lianyu', 'zhengdao'], r.get('difficulties'))
+        if 'max_rounds' in r:
+            check('角色解锁 %s 回合数是正整数' % k, type(r['max_rounds']) is int and r['max_rounds'] > 0, r['max_rounds'])
+        for f in ('needs', 'with'):
+            check('角色解锁 %s 的 %s 是表里的别人' % (k, f), f not in r or (r[f] in rows and r[f] != k), r.get(f))
+    check('芙空要限回合', 'max_rounds' in (rows.get('fukong') or {}))
+    check('咩咩子要先解锁芙空并带芙空', all((rows.get('miemiezi') or {}).get(f) == 'fukong' for f in ('needs', 'with')))
     return bad
 
 
@@ -1292,13 +1307,31 @@ STATE_EFFECT_PHASES = frozenset(('remove', 'initiate', 'select', 'action_end', '
                                   'conclude', 'turn_end', 'confirm', 'deselect', 'crit', 'victory', 'action_start', 'regenerate', 'establish'))
 
 
+ROSTER_SEPARATE = {183}  # 轮回者·里德：走兑换码，开放由 XTianqiReid 管，不写进超强者名单
+
+
+def super_roster_rules(table: dict, six: dict) -> list:
+    """超强者名单按六维表核（T922，原来写死 17 人）：名单要正好是六维表里 class＝super 的人（含 placeholders 段的芙空、咩咩子，不含里德），不重复。"""
+    names = table.get('tiers', {}).get(SUPER, [])
+    want = {int(k) for sec in ('actors', 'placeholders') for k, v in six.get(sec, {}).items()
+            if isinstance(v, dict) and v.get('class') == 'super'} - ROSTER_SEPARATE
+    bad = []
+    if len(names) != len(set(names)):
+        bad.append('超强者名单有重复：%s' % sorted(i for i in set(names) if names.count(i) > 1))
+    if not want:
+        bad.append('six_dim.json 里一个 class＝super 的角色都没有，超强者名单没法核')
+    if want - set(names):
+        bad.append('超强者名单缺 %s（六维表里是 super）' % sorted(want - set(names)))
+    if set(names) - want:
+        bad.append('超强者名单多出 %s（六维表里不是 super，或该另做）' % sorted(set(names) - want))
+    return bad
+
+
 def skill_rework_rules(table: dict) -> list:
     """档位名单人数和不重叠、技能行的系数／比例／几率范围（D205 起不再查数字避开 4）。"""
     bad = []
     tiers = table.get('tiers', {})
     sup, strong, hidden = (set(tiers.get(k, [])) for k in (SUPER, STRONG, '不开放'))
-    if len(sup) != 17:
-        bad.append('超强者名单 %d 人（应 17：18 人里轮回者·里德另做；五条悟 180 在名单里，没解锁最强之名时游戏里当他不开放）' % len(sup))
     if len(strong) != 54:
         bad.append('强者名单 %d 人（应 54：T280 D239 绿司机 2、维利 22 由弱者升强者）' % len(strong))
     growth = tiers.get('growth')
@@ -2319,7 +2352,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
+        bad = _with_tune(skill_rework_rules)(table) + super_roster_rules(table, _read_table('six_dim.json')) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)
@@ -4193,7 +4226,8 @@ def base_line_rules(table: dict, rework: dict = None) -> list:
         t = rework.get('tiers', {})
         for tier in (SUPER, STRONG):
             for i in t.get(tier, []):
-                if str(i) not in actors:
+                row = actors.get(str(i)) or table.get('placeholders', {}).get(str(i), {})  # T922：芙空、咩咩子的三格在 placeholders 段
+                if not row or '待定' in (row.get('role'), row.get('speed')):
                     bad.append('%s名单里的 %s 没有在 base_line.actors 里填三格' % (tier, i))
         for i in t.get('不开放', []):
             if str(i) in actors:

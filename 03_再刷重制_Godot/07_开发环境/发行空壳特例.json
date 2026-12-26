@@ -180,6 +180,7 @@
   "XTianqiSkillPeak.pairs": "n",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiPlaceholders.silhouette_lines": "T922：actor_book.gd、skin_book_page.gd 都先判 XTianqiPlaceholders.book_silhouette()，空壳恒 false，走不到",
     "XTianqiSkillCategory.skill_desc": "T893：skin_battle.gd decorate 只在 panel_v2_on() 为真时调，空壳恒 false，走不到；西游档照用自己的 desc_text",
     "XTianqiFukongRelic.armor_rec": "T918：只在 xdb.gd 的 rec 里调，先判 XTianqiFukongRelic.has_armor()，空壳恒 false，走不到",
     "XTianqiFukongParts.extra_recipes": "T919：XCrafting.recipes 附加配方，空＝不附加；真脚本在西游档恒 []",

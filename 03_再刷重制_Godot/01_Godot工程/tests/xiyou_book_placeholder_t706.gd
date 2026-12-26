@@ -74,7 +74,7 @@ func _run() -> void:
 		var texts := ops.map(func(o): return JSON.stringify(o))
 		var joined := "|".join(texts)
 		check("locked.ops_name.%d" % id, joined.contains(XTianqiPlaceholders.name_of(id)), joined)
-		check("locked.ops_small.%d" % id, ops.size() == 2, ops.size())   # 只有名字＋说明，没有数值、技能
+		check("locked.ops_small.%d" % id, ops.size() == 2 + (0 if id > 182 else (1 if id == 181 else 2)), ops.size())   # 只有名字＋说明（芙空、咩咩子另有解锁条件，T922：旧界面一行、两行），没有数值、技能
 		var inf := XSkinBookPage.actor_info(id)
 		check("locked.skin_info.%d" % id, bool(inf.get("silhouette", false)) and not inf.has("params") and not inf.has("cols"), inf.keys())
 		var row := XSkinBookPage.actor_row(id, 0)

@@ -354,9 +354,9 @@ func _unlock() -> void:
 	XTianqi.ZHENGDAO_OPEN = true  # 证道开放：照原条件
 	var s := XTianqi.start_new_game(3, "zhengdao", [1])
 	XState.current = s
-	XGojo._fighters = [1, 2, 3]
+	XTianqiUnlock.starters = [1, 2, 3]
 	_check("unlock_needs_partner", not XGojo.strongest_check(s) and not XGojo.unlocked())
-	XGojo._fighters = [1, 172]
+	XTianqiUnlock.starters = [1, 172]
 	s.flags.tianqi.difficulty = "lianyu"
 	_check("unlock_open_lianyu_no", not XGojo.strongest_check(s) and not XGojo.unlocked())
 	s.flags.tianqi.difficulty = "zhengdao"
@@ -371,12 +371,12 @@ func _unlock() -> void:
 	s.flags.tianqi.difficulty = "lianyu"
 	_check("unlock_switch_off_lianyu_no", not XGojo.strongest_check(s) and not XGojo.unlocked())
 	XGojo.BEFORE_ZHENGDAO_LIANYU = true
-	XGojo._fighters = [1, 2]
+	XTianqiUnlock.starters = [1, 2]
 	_check("unlock_closed_needs_partner", not XGojo.strongest_check(s) and not XGojo.unlocked())
-	XGojo._fighters = [1, 171]
+	XTianqiUnlock.starters = [1, 171]
 	_check("unlock_closed_lianyu_ok", XGojo.strongest_check(s) and XGojo.unlocked())
 	XGojo.unlock_override = 0
-	XGojo._fighters = [171]
+	XTianqiUnlock.starters = [171]
 	var plain := XState.new()
 	XState.current = plain
 	_check("unlock_not_outside", not XGojo.strongest_check(plain) and not XGojo.unlocked())
@@ -396,7 +396,7 @@ func _unlock_persist() -> void:
 	XTianqi.ZHENGDAO_OPEN = false
 	var s := XTianqi.start_new_game(3, "lianyu", [1])
 	XState.current = s
-	XGojo._fighters = [1, 172]
+	XTianqiUnlock.starters = [1, 172]
 	_check("persist.fresh_locked", not XGojo.unlocked() and XGojo.locked(XGojo.ACTOR))
 	_check("persist.unlock", XGojo.strongest_check(s) and XGojo.unlocked())
 	_check("persist.saved", XSave.save(1))

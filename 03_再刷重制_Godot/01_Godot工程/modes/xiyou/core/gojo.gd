@@ -25,7 +25,7 @@ extends RefCounted
 ## - 专属法宝「眼罩」（护甲 8001，装备类型 13，只能五条悟装）：茈结算后返还苍印、赫印各 1。五条悟在天启篇入队时（XState.add_actor）
 ##   背包有就拿、没有就生成，装进装备类型 13 的槽（照宿傩神武解）。
 ## - 开放方式「最强之名」：证道难度（证道开放前临时炼狱，Kyo 11-14）、36 层骑士战（XTianqiRewards.after_final）赢了、那场上场的人里有宿傩 172 或甚尔 171
-##  （开战时记下出战的人，中途阵亡也算）→ 全局配置 codexTianqiGojo 记一次（跨存档），右上角提示。没解锁时天启篇也当他停用
+##  （开战时记下出战的人 XTianqiUnlock.starters，中途阵亡也算）→ 全局配置 codexTianqiGojo 记一次（跨存档），右上角提示。没解锁时天启篇也当他停用
 ##  （XImportedBalance.is_disabled_actor、XTianqiSkills.tier_of 返回空），解锁后按技能表名单进超强者候选池（寻常、艰险照超强者上限抽不到）。
 ## - 头像：还是战斗图截的临时图，等 GPT 出的正式图。
 ## 开关：ENABLED＝false 不补数据、不挂机制（O-365）。
@@ -284,7 +284,7 @@ static func strongest_check(s) -> bool:
 		return false
 	if not unlock_difficulties().has(str(s.flags.tianqi.get("difficulty", ""))):
 		return false
-	if not _fighters.any(func(id): return UNLOCK_WITH.has(int(id))):
+	if not XTianqiUnlock.starters.any(func(id): return UNLOCK_WITH.has(int(id))):
 		return false
 	if unlock_override >= 0:
 		unlock_override = 1
@@ -428,7 +428,6 @@ static var cast := {}  # 本次行动：skill、pairs（茈开始时的对数）
 static var last_cast := {}  # T826：本次行动 finish 清 cast 前保留一份，仅给同次行动再释放只读 pairs（不二次扣印）
 static var _temp := {}
 static var _queued = null
-static var _fighters: Array = []  # 最近一场开战时出战的角色号（最强之名看「上场」，中途阵亡也算）
 
 
 static func temp(a) -> Dictionary:
@@ -496,7 +495,6 @@ static func start_battle(logic) -> void:
 	last_cast = {}
 	_queued = null
 	_temp.clear()
-	_fighters = logic.actors.filter(func(x): return x is XActor).map(func(x): return int(x.actor_id))
 	for a in _members(logic):
 		_clear(logic, a)
 

@@ -9,13 +9,15 @@ extends RefCounted
 ##   名字读 tianqi_data/actor_names.json 的 placeholders 段；备注清空（不带 <KyoTier> 等标签，XTier、超强者缓存都认不到）。
 ##   编号被正式源占用时不覆盖、报错。
 ## - 隐藏：hidden(id) 为真时 XImportedBalance 当停用（不能入队）、图鉴与仓库不列，全角色学技能的循环跳过（跟 XGojo.hidden 同一批地方）。
-##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 formally_unlocked(id)：现在恒为否（测试用 unlock_override），
-##   以后的解锁卡（芙空、咩咩子 K4；轮回者·里德「用里德通关炼狱并进入轮回」；四骑士进「审判」）把各自的条件接到这里。
+##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 formally_unlocked(id)（测试用 unlock_override）：
+##   芙空、咩咩子的条件在 XTianqiUnlock（T922）；以后的解锁卡（轮回者·里德「用里德通关炼狱并进入轮回」；四骑士进「审判」）把各自的条件接到这里。
 ##   开放了也只在天启篇存档里不隐藏（XTianqi.active）。
 ## - 本机自选（T937）：本机开发自选闸门 XTianqi.local_free_pick() 为真时，LOCAL_PICK（181／182／183）能在开局自选弹窗里选，
 ##   只在选了他们的那份天启篇存档里不隐藏（看 flags.tianqi.lineup）。随机阵容、通关抽角色、超强者名单、图鉴全貌都只认正式开放。
-##   闸门关着读这种档：他们的角色行丢弃，队里编号挪进角色仓库（仓库不列），其余人照旧；关着再存盘，他们的等级装备就没了。
-## - 不进候选池：skill_rework.json 档位名单里没有他们（芙空、咩咩子进超强者名单是 K1 之后的事，天启篇数据校验.py 写死 17 人）。
+## - 有人、没解锁（T922 二期，协调定：照五条悟）：天启篇存档里已经有的 KEPT（181／182／183），记录没解锁、闸门关着时读档不丢，
+##   队里编号挪进角色仓库（XImportedBalance.migrate_party；仓库里列着、灰的、取不出），等级、装备、进阶、技能都留着，再存也在；解锁回来就能取出。
+##   没解锁期间照旧 hidden；只是「当不存在」的地方改问 absent(id)，全员学技这类不漏掉他。四骑士照旧丢弃。
+## - 候选池：芙空、咩咩子写在 skill_rework.json 超强者名单里，正式开放了才进（XTianqiSkills.ids、XTianqi._disabled）；其余的不在名单里。
 ## 开关：ENABLED＝false 不补记录、不隐藏（回到没有这七个号）。
 
 static var ENABLED := true
@@ -41,11 +43,14 @@ const ROSTER := {
 	KNIGHT_PLAGUE: {"key": "knight_plague", "tier": "待定", "knight": "plague", "source": "主线大纲 v0.2 Q4"},
 }
 
-## 测试用：{角色号: true／false} 强制开放与否；没写的按 unlocked() 的真条件（现在都没开放）
+## 测试用：{角色号: true／false} 强制开放与否；没写的按真条件
 static var unlock_override := {}
 
 ## T937：本机自选能选的占位角色（四骑士没做完，不放）
 const LOCAL_PICK := [FUKONG, MIEMIEZI, REINCARNATED_REID]
+
+## 存档里已经有就留着的（T922 二期）：没解锁也不丢；四骑士不在里面
+const KEPT := [FUKONG, MIEMIEZI, REINCARNATED_REID]
 
 ## T706 玩家可见文字（待小A 审）：图鉴剪影态的占位说明
 const BOOK_SILHOUETTE_HINT := "尚未解锁"
@@ -59,9 +64,9 @@ static func ids() -> Array:
 	return ROSTER.keys() if ENABLED else []
 
 
-## 正式开放了没有（接口；解锁机制不在这一单，现在只认 unlock_override）。随机阵容、抽角色、图鉴全貌认这个
+## 正式开放了没有：芙空、咩咩子看 XTianqiUnlock（T922），其余的还没有开放条件。随机阵容、抽角色、图鉴全貌认这个
 static func formally_unlocked(id: int) -> bool:
-	return bool(unlock_override.get(id, false))
+	return bool(unlock_override[id]) if unlock_override.has(id) else XTianqiUnlock.unlocked(id)
 
 
 ## 本机自选闸门放开的（T937）：发行构建、模拟发行、专项、截图里 local_free_pick 恒为假
@@ -89,8 +94,25 @@ static func hidden(id: int, st: XState = null, tq_override = null) -> bool:
 	return not formally_unlocked(id) and not picked(s, id)
 
 
-## 这份天启篇存档的开局阵容里有没有他
+## 当他不存在：hidden，而且这份档里没有他。档里已经有、只是没解锁的，事件照常读写他（同五条悟没解锁时），不会新建
+static func absent(id: int, st: XState = null) -> bool:
+	if not is_placeholder(id):
+		return false
+	return hidden(id, st) and not owned(id, st)
+
+
+## 这份天启篇存档里已经有他（KEPT）：没解锁时 XState.actor 不会把他建进 actors，所以在里面就是真有
+static func owned(id: int, st: XState = null) -> bool:
+	if not is_placeholder(id):
+		return false
+	var s := st if st != null else XState.current
+	return s != null and KEPT.has(id) and s.actors.has(id) and XTianqi.active(s)
+
+
+## 这份天启篇存档的开局阵容里有没有他，或者已经有他
 static func picked(s: XState, id: int) -> bool:
+	if owned(id, s):
+		return true
 	var l = s.flags.tianqi.get("lineup", [])
 	return l is Array and l.any(func(v): return int(v) == id)
 
@@ -101,6 +123,12 @@ static func in_book(id: int, st: XState = null) -> bool:
 		return false
 	var s := st if st != null else XState.current
 	return s != null and XTianqi.active(s)
+
+
+## 剪影态名字下面的说明，一项一行：尚未解锁、解锁条件（T922，有条件的角色才有）
+static func silhouette_lines(id: int) -> Array:
+	var cond := XTianqiUnlock.condition_text(id)
+	return [BOOK_SILHOUETTE_HINT] if cond == "" else [BOOK_SILHOUETTE_HINT, cond]
 
 
 ## T706：图鉴里只露名字＋剪影（不露立绘、技能、数值）：在目录里、没开放、本机测试模式没开
@@ -115,13 +143,15 @@ static func reserved(id: int) -> bool:
 
 ## 核查 P1-1（R2）：这个号在存档里该不该丢弃——
 ## ① 占位关着（预留号 181～187 在 Actors 表里没有记录）；
-## ② 占位开着且对本档隐藏（未开放，或不是天启篇档）。
+## ② 不是天启篇档；③ 没开放的四骑士。天启篇档里的 KEPT 一律留着（同五条悟，T922 二期）。
 static func drop_from_save(id: int, is_tianqi: bool) -> bool:
 	if not reserved(id):
 		return false
 	if XDB.rec("Actors", id).is_empty():
 		return true
-	return is_placeholder(id) and (not unlocked(id) or not is_tianqi)
+	if not is_placeholder(id):
+		return false
+	return not is_tianqi or not (KEPT.has(id) or unlocked(id))
 
 
 ## 档位（超强者／待定）；不是占位角色返回空
