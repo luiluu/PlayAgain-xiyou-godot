@@ -1453,10 +1453,14 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	var return_skill := 0
 	if TOJI_SWITCH_HYSTERESIS and logic.toji_previous_shape >= 0 and XToji.own(actor) and not XTianqi.active(logic.state):
 		return_skill = XToji.SWITCH[logic.toji_previous_shape]
+	var w48_hold := XTianqiWeakB5B.ai_hold(logic, actor, candidates, bool(context.longFight))  # T910：莉娜「燃血」按先裂焱→炎帝→凡技蓄焰→裂焱引爆选招
+	var w48_has_alt := not w48_hold.is_empty() and candidates.any(func(c): return not c.item and not w48_hold.has(int(c.rec.id)) and int(c.rec.id) != int(attack.id))
 	var scored := []
 	var best_revive := 0.0
 	for c in candidates:
 		var r := score_candidate(c.eval, c.item, context, c.dir)
+		if w48_has_alt and not c.item and w48_hold.has(int(c.rec.id)):
+			r.score = 0.0
 		if not c.item and int(c.rec.id) == return_skill and r.score <= best_attack * TOJI_RETURN_MARGIN:
 			r.score = 0.0
 		if revives(c.dir) and float(r.score) > best_revive:

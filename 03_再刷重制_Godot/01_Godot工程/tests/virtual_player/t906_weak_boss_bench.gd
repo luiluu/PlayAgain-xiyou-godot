@@ -9,6 +9,7 @@ var bench_seeds: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 var bench_floors: Array = [28]
 var _on := false
 var pol_arg := ""  # --pol=：两边都用这种打法
+var on_vals := [false, true]
 
 
 class BenchLogic extends VPLogic:
@@ -94,6 +95,8 @@ func _ready() -> void:
 			bench_floors = Array(a.substr(9).split(",")).map(func(x): return int(x))
 		elif a.begins_with("--pol="):
 			pol_arg = a.substr(6)
+		elif a == "--on-only":
+			on_vals = [true]
 		elif a.begins_with("--set="):
 			P.apply_set(a.substr(6))
 	_run.call_deferred()
@@ -110,8 +113,8 @@ func _run() -> void:
 	var rows := []
 	for fl in bench_floors:
 		for aid in only:
-			for on in [false, true]:
-				for pol in ([pol_arg] if pol_arg != "" else P.KITS_B[aid].on):
+			for on in on_vals:
+				for pol in (Array(pol_arg.split(",", false)) if pol_arg != "" else P.KITS_B[aid].on):
 					for sd in bench_seeds:
 						_reset_crown_file(tmp_crown)
 						var built := _build_state("B", "jiusi", {"field": [aid] + MATES, "roles": ROLES, "helper": 71}, fl, 75, "war", 20261222 + fl * 100 + sd)

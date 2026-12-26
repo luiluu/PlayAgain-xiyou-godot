@@ -9,6 +9,8 @@ var _on := false
 var _scene := ""
 var first := 0
 var tp_add := 10  # 木桩不还手，每回合补这么多 TP（同 T883）
+var mp_refill := false  # T910：--mp-refill 模拟有队友回蓝时的单人木桩
+var pol_filter := ""
 
 
 func _ready() -> void:
@@ -19,6 +21,10 @@ func _ready() -> void:
 			first = int(a.substr(8))
 		elif a.begins_with("--tp="):
 			tp_add = int(a.substr(5))
+		elif a == "--mp-refill":
+			mp_refill = true
+		elif a.begins_with("--pol="):
+			pol_filter = a.substr(6)
 		elif a.begins_with("--set="):
 			P.apply_set(a.substr(6))
 	super()
@@ -66,6 +72,8 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 			d.hp = floorf(d.mhp)
 		if id != 48:
 			a.hp = floorf(a.mhp)
+		elif mp_refill:
+			a.mp = floorf(a.mmp)
 		a.tp = minf(a.max_tp(), a.tp + tp_add)
 		st.tps.append(int(a.tp))
 		lg.start_turn()
@@ -131,7 +139,8 @@ func _run() -> void:
 				var best := {}
 				for on in [false, true]:
 					_on = on
-					for pol in P.KITS_B[id]["on" if on else "off"]:
+					var pols: Array = Array(pol_filter.split(",", false)) if pol_filter != "" else P.KITS_B[id]["on" if on else "off"]
+					for pol in pols:
 						_pol = pol
 						var v := []
 						var last := {}

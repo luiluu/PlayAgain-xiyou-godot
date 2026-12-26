@@ -16,6 +16,7 @@ func _run() -> void:
 	_table6()
 	_lina()
 	_lina_pay()
+	_lina_boundaries()
 	_lina_ui()
 	_youniya()
 	_jump()
@@ -37,7 +38,7 @@ func _run() -> void:
 func _table6() -> void:
 	for k in NAMES2:
 		var e: Dictionary = XTianqiWeakAffix.data().entries[k]
-		_check(k + "_row", e.name == NAMES2[k] and bool(e.enabled) == (k != "w48") and str(e.card) != "" and XTianqiSkills.is_weak(int(e.actor), true), e.name)
+		_check(k + "_row", e.name == NAMES2[k] and bool(e.enabled) and str(e.card) != "" and XTianqiSkills.is_weak(int(e.actor), true), e.name)
 		_on(k)
 	for r in ROWS2:
 		var lg := _logic([r[0], 1, 2])
@@ -75,43 +76,80 @@ func _lina_setup(key := "w48") -> Array:
 	return [lg, a]
 
 
+func _tough_foes(lg) -> void:
+	for x in lg.enemies:
+		x.add_param(0, 1e12)
+		x.param_refresh()
+		x.hp = x.mhp
+
+
 func _lina() -> void:
 	var r := _lina_setup()
 	var lg = r[0]
 	var a: XActor = r[1]
 	var e: XEnemy = lg.enemies[0]
+	_tough_foes(lg)
 	var five := maxi(1, floori(a.mhp * 0.05))
+	var plain_1211 := _f(a, e, XDB.rec("Skills", 1211))
+	var plain_1215 := _f(a, e, XDB.rec("Skills", 1215))
+	# 进余烬前：照常耗魔法、不扣血、无角标
 	_raw_act(lg, a, 1211, e)
 	_check("w48_before_mp", _near(a.hp, a.mhp) and a.mp < a.mmp and XTianqiWeakAffix.badges(lg, a).is_empty(), [a.hp, a.mhp, a.mp, a.mmp])
 	a.mp = a.mmp
+	# 放炎帝：进余烬 3 回合、失一半魔法、不扣血、不加新状态栏条
+	var states_before := a.state_ids.duplicate()
 	var logs := _raw_act(lg, a, 1212, e)
-	_check("w48_ember_on", XTianqiWeakB5B.ember(lg, a) == 3 and XTianqiWeakAffix.badges(lg, a) == ["余烬 3"] and _texts(logs).contains("余烬 3 回合"), [XTianqiWeakAffix.badges(lg, a), _texts(logs)])
+	_check("w48_ember_on", XTianqiWeakB5B.ember(lg, a) == 3 and XTianqiWeakB5B.blood(lg, a) == 0 and XTianqiWeakAffix.badges(lg, a) == ["余烬 3"] and _texts(logs).contains("余烬 3 回合"), [XTianqiWeakAffix.badges(lg, a), _texts(logs)])
+	_check("w48_no_new_state", a.state_ids == states_before, [a.state_ids, states_before])
 	_check("w48_yandi_own_cost", _near(a.mp, a.mmp * 0.5) and _near(a.hp, a.mhp), [a.mp, a.mmp])
-	for turn in 4:
-		for id in ([1211, 1215, 1216] if turn < 3 else []):
-			a.hp = a.mhp
-			a.mp = 7.0
-			_raw_act(lg, a, id, e)
-			_check("w48_pay_%d_%d" % [turn, id], _near(a.mhp - a.hp, five) and a.mp >= 7.0, [a.mhp - a.hp, five, a.mp])
-		_next_turn(lg)
-		_check("w48_left_%d" % turn, XTianqiWeakB5B.ember(lg, a) == maxi(0, 3 - turn), XTianqiWeakB5B.ember(lg, a))
+	# 余烬内放光击阵：照常耗魔法并另付 5% 最大生命，伤害 80%，蓄 1 份血焰
 	a.hp = a.mhp
 	a.mp = a.mmp
-	_raw_act(lg, a, 1215, e)
-	_check("w48_expired_mp", _near(a.hp, a.mhp) and a.mp < a.mmp, [a.hp, a.mp])
-	# 再放一次炎帝只重置，不叠加
+	var mp0 := a.mp
+	logs = _raw_act(lg, a, 1211, e)
+	_check("w48_charge1_cost", _near(a.mhp - a.hp, five) and a.mp < mp0 and XTianqiWeakB5B.blood(lg, a) == 1, [a.mhp - a.hp, five, a.mp, mp0, XTianqiWeakB5B.blood(lg, a)])
+	_check("w48_charge1_badge", XTianqiWeakAffix.badges(lg, a) == ["余烬 3 · 血焰 1/2"] and _texts(logs).contains("血焰（1/2）"), [XTianqiWeakAffix.badges(lg, a), _texts(logs)])
+	var hit_1211: Array = logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a))
+	_check("w48_charge1_cut", hit_1211.size() == 1 and int(hit_1211[0].skill.get(XTianqiWeakAffix.SHAPE, {}).get("pct", 100)) == 80 and _near(_f(a, e, hit_1211[0].skill), plain_1211 * 0.8), [hit_1211[0].skill.get(XTianqiWeakAffix.SHAPE, {}), _f(a, e, hit_1211[0].skill) / maxf(1.0, plain_1211)])
+	# 第二份血焰（野火）：同样耗魔法＋付血，蓄到 2/2
+	a.hp = a.mhp
+	a.mp = a.mmp
+	logs = _raw_act(lg, a, 1215, e)
+	_check("w48_charge2", _near(a.mhp - a.hp, five) and a.mp < a.mmp and XTianqiWeakB5B.blood(lg, a) == 2 and XTianqiWeakAffix.badges(lg, a) == ["余烬 3 · 血焰 2/2"], [a.mhp - a.hp, XTianqiWeakB5B.blood(lg, a), XTianqiWeakAffix.badges(lg, a)])
+	# 边界 1：血焰满 2 份后再放光击阵／野火：不扣血、不减伤、照原样放
+	a.hp = a.mhp
+	a.mp = a.mmp
+	var full_logs := _raw_act(lg, a, 1215, e)
+	var full_hit: Array = full_logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a) and is_same(l.get("target"), e))
+	_check("w48_full_no_pay_no_cut", _near(a.hp, a.mhp) and a.mp < a.mmp and XTianqiWeakB5B.blood(lg, a) == 2 and full_hit.size() == 1 and not full_hit[0].skill.has(XTianqiWeakAffix.SHAPE) and _near(_f(a, e, full_hit[0].skill), plain_1215), [a.hp, a.mhp, full_hit[0].skill.get(XTianqiWeakAffix.SHAPE, {})])
+	# 余烬内再放炎帝：只刷新回合数，血焰保留（仍至多 2 份）
+	_next_turn(lg)  # 进入余烬第 1 回合（仍剩 3）
+	_next_turn(lg)  # 进入余烬第 2 回合（剩 2）
+	_check("w48_ember_tick", XTianqiWeakB5B.ember(lg, a) == 2 and XTianqiWeakB5B.blood(lg, a) == 2, [XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
 	_raw_act(lg, a, 1212, e)
-	_next_turn(lg)
+	_check("w48_refresh_keep_blood", XTianqiWeakB5B.ember(lg, a) == 3 and XTianqiWeakB5B.blood(lg, a) == 2 and int(_st(lg, a, "w48").until) == int(lg.turn) + 3, [XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
+	# 余烬内放裂焱命中：引爆 2 份血焰，散去余烬，追击 2 段火魔法（不触发玩火／再次释放）
+	a.hp = a.mhp
+	a.mp = a.mmp
+	logs = _raw_act(lg, a, 1216, e)
+	var b_hits: Array = logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a))
+	_check("w48_detonate_2", b_hits.size() == 3 and _near(a.hp, a.mhp) and XTianqiWeakB5B.ember(lg, a) == 0 and XTianqiWeakB5B.blood(lg, a) == 0 and _texts(logs).contains("引爆 2 份血焰"), [b_hits.size(), XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a), _texts(logs)])
+	# 普攻不付血
 	_raw_act(lg, a, 1212, e)
-	_check("w48_refresh", XTianqiWeakB5B.ember(lg, a) == 3 and int(_st(lg, a, "w48").until) == int(lg.turn) + 3)
-	# 普攻、别的招不付
 	a.hp = a.mhp
 	lg.act(a, a.attack_skill() if int(a.attack_skill().id) == 1 else XDB.rec("Skills", 1), e)
-	_check("w48_attack_free", _near(a.hp, a.mhp))
-	# 伤害和付魔法时一样
-	var plain := _f(a, e, XDB.rec("Skills", 1216))
-	_st(lg, a, "w48").erase("until")
-	_check("w48_same_damage", _near(plain, _f(a, e, XDB.rec("Skills", 1216))))
+	_check("w48_attack_free", _near(a.hp, a.mhp) and XTianqiWeakB5B.blood(lg, a) == 0)
+	# 余烬自然过期：血焰一起清零
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, e)
+	_check("w48_expire_pre", XTianqiWeakB5B.blood(lg, a) == 1)
+	for _t in 4:
+		_next_turn(lg)
+	_check("w48_expire_clears_blood", XTianqiWeakB5B.ember(lg, a) == 0 and XTianqiWeakB5B.blood(lg, a) == 0 and XTianqiWeakAffix.badges(lg, a).is_empty(), [XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
+	# 余烬过期后再放炎帝：血焰从 0 重新起算
+	a.mp = a.mmp
+	_raw_act(lg, a, 1212, e)
+	_check("w48_reenter_zero_blood", XTianqiWeakB5B.ember(lg, a) == 3 and XTianqiWeakB5B.blood(lg, a) == 0)
 	lg.end_battle(0)
 
 
@@ -121,55 +159,56 @@ func _lina_pay() -> void:
 	var a: XActor = r[1]
 	var e: XEnemy = lg.enemies[0]
 	var sk := XDB.rec("Skills", 1215)
-	for x in lg.enemies:  # 打不死才看得到追加和再次释放
-		x.add_param(0, 1e12)
-		x.param_refresh()
-		x.hp = x.mhp
+	_tough_foes(lg)
 	var five := maxi(1, floori(a.mhp * 0.05))
+	var plain_1215 := _f(a, e, sk)
 	_raw_act(lg, a, 1212, e)
-	# 没蓝也能选、能放
+	# 不免蓝：没蓝不能选、不能放
 	a.mp = 0.0
 	a.hp = a.mhp
 	a.cooldowns.clear()
-	_check("w48_no_mp_usable", lg.can_use(a, sk))
-	_raw_act(lg, a, 1215, e)
-	_check("w48_no_mp_cast", _near(a.mhp - a.hp, five))
-	# 刚好够、差 1：付完至少剩 1
+	_check("w48_no_mp_blocked", not lg.can_use(a, sk))
+	# 刚好够付血（留 1 点）且有蓝：付血并蓄焰
+	a.mp = a.mmp
 	a.hp = five + 1
 	_check("w48_edge_ok", bool(XTianqiWeakAffix.extra_cost_of(lg, a, sk).affordable))
 	_raw_act(lg, a, 1215, e)
-	_check("w48_edge_left_1", int(a.hp) == 1, a.hp)
+	_check("w48_edge_left_1", int(a.hp) == 1 and XTianqiWeakB5B.blood(lg, a) == 1, [a.hp, XTianqiWeakB5B.blood(lg, a)])
+	# 边界 2：付不起血（hp <= 5% 或 1）时照常放、耗蓝不扣血、不减伤、不蓄焰
 	for hp in [five, 1]:
 		a.hp = hp
 		a.mp = a.mmp
-		_check("w48_low_usable_%d" % hp, lg.can_use(a, sk) and XTianqiWeakB5B.hp_instead(lg, a, sk) == 0)
-		_raw_act(lg, a, 1215, e)
-		_check("w48_low_pays_mp_%d" % hp, int(a.hp) == hp and a.mp < a.mmp, [a.hp, a.mp])
-	# 两样都付不起：灰掉；真出手就跳过，不扣、不进冷却、不收尾
-	a.hp = 1
-	a.mp = 0.0
-	_check("w48_none_grey", not lg.can_use(a, sk))
-	var logs := _raw_act(lg, a, 1216, e)
-	_check("w48_none_skip", _hits(logs, a) == 0 and _texts(logs).contains("未能施展") and int(a.hp) == 1 and not a.cooldowns.has(1216), [_texts(logs), a.cooldowns])
-	# 裂焱的再次释放、词条的再次释放都不再付
+		_check("w48_low_usable_%d" % hp, lg.can_use(a, sk) and int(XTianqiWeakB5B.hp_cost_info(lg, a, sk).hp) == 0)
+		var l_low := _raw_act(lg, a, 1215, e)
+		var h_low: Array = l_low.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a) and is_same(l.get("target"), e))
+		_check("w48_low_normal_%d" % hp, int(a.hp) == hp and a.mp < a.mmp and XTianqiWeakB5B.blood(lg, a) == 1 and h_low.size() == 1 and not h_low[0].skill.has(XTianqiWeakAffix.SHAPE) and _near(_f(a, e, h_low[0].skill), plain_1215), [a.hp, a.mp, XTianqiWeakB5B.blood(lg, a), h_low[0].skill.get(XTianqiWeakAffix.SHAPE, {})])
+	# 裂焱学了玩火：正常触发 1220，引爆只按血焰份数追击且追击不再触发 1220
 	a.learn_skill(1217)
-	_next_turn(lg)  # 追加、再次释放每回合各一次，炎帝已经用掉这回合的
+	_next_turn(lg)
 	a.hp = a.mhp
-	logs = _raw_act(lg, a, 1216, e)
-	_check("w48_follow_free", _acts(logs).has(1220) and _near(a.mhp - a.hp, five), [_acts(logs), a.mhp - a.hp])
+	a.mp = a.mmp
+	var logs := _raw_act(lg, a, 1216, e)
+	_check("w48_playfire_no_chain", _acts(logs).count(1220) == 1 and _hits(logs, a) == 3 and XTianqiWeakB5B.blood(lg, a) == 0, [_acts(logs), _hits(logs, a)])
 	a.forget_skill(1217)
+	# 再次释放：光击阵不重复付血、不重复蓄焰；炎帝只刷新一次；裂焱不重复引爆
 	_recast_gear(a)
 	_next_turn(lg)
 	five = maxi(1, floori(a.mhp * 0.05))
-	_st(lg, a, "w48").until = int(lg.turn) + 3  # 换过装备，库存照规矩清了
 	lg.recast = true
 	a.hp = a.mhp
-	logs = _raw_act(lg, a, 1216, e)  # 野火照现有规则不能再次释放
-	_check("w48_recast_free", _recast_hits(logs, a) > 0 and _near(a.mhp - a.hp, five), [_recast_hits(logs, a), a.mhp - a.hp])
-	_st(lg, a, "w48").erase("until")
-	_next_turn(lg)
+	a.mp = a.mmp
 	logs = _raw_act(lg, a, 1212, e)
-	_check("w48_recast_one_ember", _recast_hits(logs, a) > 0 and _texts(logs).count("燃血") == 1 and XTianqiWeakB5B.ember(lg, a) == 3, _texts(logs))
+	_check("w48_recast_one_ember", _recast_hits(logs, a) > 0 and _texts(logs).count("余烬") == 1 and XTianqiWeakB5B.ember(lg, a) == 3, _texts(logs))
+	_next_turn(lg)
+	a.hp = a.mhp
+	a.mp = a.mmp
+	logs = _raw_act(lg, a, 1211, e)
+	_check("w48_recast_one_blood", _recast_hits(logs, a) > 0 and _near(a.mhp - a.hp, five) and XTianqiWeakB5B.blood(lg, a) == 1, [_recast_hits(logs, a), a.mhp - a.hp, XTianqiWeakB5B.blood(lg, a)])
+	_next_turn(lg)
+	a.hp = a.mhp
+	a.mp = a.mmp
+	logs = _raw_act(lg, a, 1216, e)
+	_check("w48_recast_one_detonate", _recast_hits(logs, a) > 0 and _texts(logs).count("引爆") == 1 and XTianqiWeakB5B.blood(lg, a) == 0, [_recast_hits(logs, a), _texts(logs)])
 	lg.recast = false
 	# 反击里放出来的不付
 	XTianqiWeakAffix.root_begin(lg, a, sk)
@@ -177,38 +216,250 @@ func _lina_pay() -> void:
 	_check("w48_counter_free", XTianqiWeakAffix.pay_extra(lg, a, sk) == "normal")
 	XTianqiWeakAffix.pop_kind(lg)
 	XTianqiWeakAffix.root_end(lg)
-	# 总开关关掉：整条不生效，不会变成免费
+	# 总开关关掉：整条不生效
 	XTianqiWeakAffix.WEAK_EXTRA_COST = false
 	a.hp = a.mhp
 	a.mp = a.mmp
 	_raw_act(lg, a, 1215, e)
 	_check("w48_switch_off", _near(a.hp, a.mhp) and a.mp < a.mmp)
 	XTianqiWeakAffix.WEAK_EXTRA_COST = true
-	# 倒下、换装、战斗结束
+	# 倒下、换装、战斗结束：余烬和血焰均清零
 	_raw_act(lg, a, 1212, e)
+	a.hp = a.mhp
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, e)
+	_check("w48_pre_down_blood", XTianqiWeakB5B.blood(lg, a) == 1)
 	a.hp = 0.0
 	lg._die(a)
 	XTianqiWeakAffix.root_begin(lg, lg.actors[1], {"id": 1})
 	XTianqiWeakAffix.root_end(lg)
 	a.remove_state(1)
 	a.hp = a.mhp
-	_check("w48_down_clears", XTianqiWeakB5B.ember(lg, a) == 0)
+	_check("w48_down_clears", XTianqiWeakB5B.ember(lg, a) == 0 and XTianqiWeakB5B.blood(lg, a) == 0)
 	_raw_act(lg, a, 1212, e)
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, e)
 	_exclusive(a, "")
-	_check("w48_unequip", XTianqiWeakB5B.ember(lg, a) == 0 and XTianqiWeakAffix.extra_cost_of(lg, a, sk).is_empty())
+	_check("w48_unequip", XTianqiWeakB5B.ember(lg, a) == 0 and XTianqiWeakB5B.blood(lg, a) == 0 and XTianqiWeakAffix.extra_cost_of(lg, a, sk).is_empty())
 	_exclusive(a, "w48")
 	XTianqiWeakAffix.root_begin(lg, a, {"id": 1})
 	XTianqiWeakAffix.root_end(lg)
 	lg.end_battle(0)
-	# 没戴：炎帝之后照样付魔法
+	# 没戴：炎帝之后照样不进余烬、不扣血
 	r = _lina_setup("")
 	r[0].start_turn()
 	_raw_act(r[0], r[1], 1212, r[0].enemies[0])
 	r[1].hp = r[1].mhp
 	var mp: float = r[1].mp
 	_raw_act(r[0], r[1], 1215, r[0].enemies[0])
-	_check("w48_bare", _near(r[1].hp, r[1].mhp) and r[1].mp < mp, [r[1].hp, r[1].mp, mp])
+	_check("w48_bare", _near(r[1].hp, r[1].mhp) and r[1].mp < mp and XTianqiWeakB5B.ember(r[0], r[1]) == 0, [r[1].hp, r[1].mp, mp])
 	r[0].end_battle(0)
+
+
+## T910 专项边界：5 手真实冷却对表、再动不缩减余烬、未命中保留、打死转目标、火抗魔抗生效、自动战斗选招、卡面弹窗与状态页一致
+func _lina_boundaries() -> void:
+	# 边界 4：真实 5 手冷却与回合数（裂焱→炎帝→凡技→凡技→裂焱），不动冷却
+	var r := _lina_setup()
+	var lg = r[0]
+	var a: XActor = r[1]
+	_tough_foes(lg)
+	var e0: XEnemy = lg.enemies[0]
+	a.cooldowns.clear()
+	lg.start_turn()  # T1
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1216), e0)
+	_check("w48_5step_t1_cd", a.cooldown_left(1216) == 3, a.cooldown_left(1216))
+	lg.end_turn()
+	lg.start_turn()  # T2
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1212), e0)
+	_check("w48_5step_t2_ember", XTianqiWeakB5B.ember(lg, a) == 3 and a.cooldown_left(1216) == 2, [XTianqiWeakB5B.ember(lg, a), a.cooldown_left(1216)])
+	lg.end_turn()
+	lg.start_turn()  # T3
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1211), e0)
+	_check("w48_5step_t3_b1", XTianqiWeakB5B.ember(lg, a) == 3 and XTianqiWeakB5B.blood(lg, a) == 1, [XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
+	lg.end_turn()
+	lg.start_turn()  # T4
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1215), e0)
+	_check("w48_5step_t4_b2", XTianqiWeakB5B.ember(lg, a) == 2 and XTianqiWeakB5B.blood(lg, a) == 2, [XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
+	lg.end_turn()
+	lg.start_turn()  # T5：裂焱已冷却好且余烬还在，第 5 手直接引爆 2 份
+	a.mp = a.mmp
+	_check("w48_5step_t5_ready", a.cooldown_left(1216) == 0 and XTianqiWeakB5B.ember(lg, a) == 1 and XTianqiWeakB5B.blood(lg, a) == 2, [a.cooldown_left(1216), XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
+	var l5: Array = lg.act(a, XDB.rec("Skills", 1216), e0)
+	_check("w48_5step_t5_boom", _texts(l5).contains("引爆 2 份血焰") and XTianqiWeakB5B.ember(lg, a) == 0 and XTianqiWeakB5B.blood(lg, a) == 0, _texts(l5))
+	lg.end_turn()
+	# 再动／同回合多次行动不得让余烬提前失效
+	lg.start_turn()
+	a.cooldowns.clear()
+	a.hp = a.mhp
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1212), e0)
+	var em_after_yandi := XTianqiWeakB5B.ember(lg, a)
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1211), e0)
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1215), e0)
+	_check("w48_extra_act_no_shorten", em_after_yandi == 3 and XTianqiWeakB5B.ember(lg, a) == em_after_yandi and XTianqiWeakB5B.blood(lg, a) == 2, [XTianqiWeakB5B.ember(lg, a), em_after_yandi, XTianqiWeakB5B.blood(lg, a)])
+	lg.end_battle(0)
+
+	# 边界 3a：裂焱未命中时不引爆，血焰与余烬均保留到自然结束
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	_tough_foes(lg)
+	e0 = lg.enemies[0]
+	_raw_act(lg, a, 1212, e0)
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, e0)
+	var burst_sk := XDB.rec("Skills", 1216)
+	XTianqiWeakAffix.root_begin(lg, a, burst_sk)
+	XTianqiWeakAffix.root_skill(lg, burst_sk)
+	XTianqiWeakAffix.note_hit(lg, a, burst_sk, e0, {"type": "hit", "hp": 0.0, "evaded": true})
+	var miss_logs := XTianqiWeakAffix.root_end(lg)
+	_check("w48_miss_keeps", not _texts(miss_logs).contains("引爆") and XTianqiWeakB5B.ember(lg, a) == 3 and XTianqiWeakB5B.blood(lg, a) == 1, [_texts(miss_logs), XTianqiWeakB5B.ember(lg, a), XTianqiWeakB5B.blood(lg, a)])
+	lg.end_battle(0)
+
+	# 边界 3b：主目标被裂焱本体打死时，追击转给另一名存活敌人；没有敌人则作罢
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	var f: Array = lg.enemies
+	_check("w48_multi_foes", f.size() >= 2, f.size())
+	_tough_foes(lg)
+	_raw_act(lg, a, 1212, f[0])
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, f[0])
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, f[0])
+	f[0].hp = 1.0  # 裂焱本体必击杀 f[0]
+	var f1_before: float = f[1].hp
+	a.cooldowns.clear()
+	a.mp = a.mmp
+	var xfer_logs: Array = lg.act(a, XDB.rec("Skills", 1216), f[0])
+	var xfer_hits: Array = xfer_logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a) and is_same(l.get("target"), f[1]))
+	_check("w48_kill_transfer", f[0].is_dead() and xfer_hits.size() == 2 and f[1].hp < f1_before and XTianqiWeakB5B.blood(lg, a) == 0, [f[0].is_dead(), xfer_hits.size(), f1_before - f[1].hp])
+	# 无存活敌人时作罢
+	a.cooldowns.clear()
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1212), f[1])
+	a.mp = a.mmp
+	lg.act(a, XDB.rec("Skills", 1211), f[1])
+	for e in f.slice(2):
+		e.hp = 0.0
+		lg._die(e)
+	f[1].hp = 1.0
+	a.cooldowns.clear()
+	a.mp = a.mmp
+	var last_logs: Array = lg.act(a, XDB.rec("Skills", 1216), f[1])
+	_check("w48_no_foe_stop", f[1].is_dead() and _hits(last_logs, a) == 1 and XTianqiWeakB5B.blood(lg, a) == 0, [_hits(last_logs, a), XTianqiWeakB5B.blood(lg, a)])
+	lg.end_battle(0)
+
+	# 边界 3c：追击段吃魔抗与火抗（高魔抗或火抗减半则追击伤害明显更低）
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	_tough_foes(lg)
+	var ea: XEnemy = lg.enemies[0]
+	var eb: XEnemy = lg.enemies[1]
+	var ec: XEnemy = lg.enemies[2]
+	eb.add_param(5, 5000.0)
+	eb.param_refresh()
+	for eid in range(1, 400):
+		var rec := XDB.rec("Enemies", eid)
+		if rec.is_empty():
+			continue
+		var tmp := XEnemy.new()
+		tmp.setup(eid, 0)
+		if tmp.element_rate(2) <= 0.75 and tmp.element_rate(2) > 0.0:
+			ec.enemy_id = eid
+			ec.param_mark_dirty()
+			ec.param_refresh()
+			ec.add_param(0, 1e12)
+			ec.add_param(5, ea.mdf - ec.mdf)
+			ec.param_refresh()
+			ec.hp = ec.mhp
+			break
+	_raw_act(lg, a, 1212, ea)
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, ea)
+	var la := _raw_act(lg, a, 1216, ea)
+	var da := float(la.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a))[-1].hp)
+	_raw_act(lg, a, 1212, eb)
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, eb)
+	var lb := _raw_act(lg, a, 1216, eb)
+	var db := float(lb.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a))[-1].hp)
+	_raw_act(lg, a, 1212, ec)
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, ec)
+	var lc := _raw_act(lg, a, 1216, ec)
+	var dc := float(lc.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), a))[-1].hp)
+	_check("w48_detonate_mdf_fire", da > 0.0 and db > 0.0 and db < da * 0.85 and ec.element_rate(2) <= 0.75 and dc > 0.0 and dc < da * 0.85, [da, db, dc, ec.element_rate(2)])
+	lg.end_battle(0)
+
+	# 边界 6：自动战斗选招顺序（开局先裂焱→再炎帝→余烬内先凡技蓄焰→满 2 份引爆裂焱）
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	a.learn_skill(1217)
+	_tough_foes(lg)
+	a.cooldowns.clear()
+	a.mp = a.mmp
+	a.hp = a.mhp
+	lg.start_turn()
+	var c1 := XSmartAI.choose(lg, a)
+	_check("w48_ai_open_burst", int(c1.skill.id) == 1216, int(c1.skill.id))
+	lg.act(a, c1.skill, c1.target)
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = a.mmp
+	var c2 := XSmartAI.choose(lg, a)
+	_check("w48_ai_then_yandi", int(c2.skill.id) == 1212, int(c2.skill.id))
+	lg.act(a, c2.skill, c2.target)
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = a.mmp
+	var c3 := XSmartAI.choose(lg, a)
+	_check("w48_ai_charge1", int(c3.skill.id) in [1211, 1215], int(c3.skill.id))
+	lg.act(a, c3.skill, c3.target)
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = a.mmp
+	var c4 := XSmartAI.choose(lg, a)
+	_check("w48_ai_charge2", int(c4.skill.id) in [1211, 1215], int(c4.skill.id))
+	lg.act(a, c4.skill, c4.target)
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = a.mmp
+	var c5 := XSmartAI.choose(lg, a)
+	_check("w48_ai_detonate", int(c5.skill.id) == 1216 and XTianqiWeakB5B.blood(lg, a) == 2 and XTianqiWeakB5B.ember(lg, a) == 1, [int(c5.skill.id), XTianqiWeakB5B.blood(lg, a), XTianqiWeakB5B.ember(lg, a)])
+	lg.end_battle(0)
+
+	# 边界 8：卡面点击说明（余烬、血焰）＋战斗状态页一致＋不误标无关词＋西游档零改动
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	_tough_foes(lg)
+	var card_txt := str(XTianqiWeakAffix.entry("w48").card)
+	var sp_card := XTianqiStateTip.find_spans(card_txt)
+	var hit_names := sp_card.map(func(x): return str(x.name))
+	_check("w48_tip_spans", hit_names.has("余烬") and hit_names.has("血焰"), hit_names)
+	var pop_em := XTianqiStateTip.popup_data(int(XTianqiStateTip._TERMS["余烬"]))
+	var pop_bl := XTianqiStateTip.popup_data(int(XTianqiStateTip._TERMS["血焰"]))
+	_check("w48_tip_popups", str(pop_em.get("name", "")) == "余烬" and str(pop_em.get("effect", "")).contains("80%") and str(pop_bl.get("name", "")) == "血焰" and str(pop_bl.get("effect", "")).contains("215%"), [pop_em, pop_bl])
+	var sp_false := XTianqiStateTip.find_spans("余烬枝在实验炉余烬和丹炉余烬中发出微光")
+	_check("w48_tip_no_false_hit", sp_false.filter(func(x): return str(x.name) == "余烬").is_empty(), sp_false)
+	_raw_act(lg, a, 1212, lg.enemies[0])
+	a.mp = a.mmp
+	_raw_act(lg, a, 1211, lg.enemies[0])
+	var srows := XPartyStatusPanel.rows_for(a)
+	var r_em := srows.filter(func(x): return str(x.name) == "余烬")
+	var r_bl := srows.filter(func(x): return str(x.name) == "血焰")
+	_check("w48_status_panel_sync", r_em.size() == 1 and str(r_em[0].duration) == "3回合" and r_bl.size() == 1 and int(r_bl[0].stack) == 1 and str(r_bl[0].description) == str(pop_bl.effect), [r_em, r_bl])
+	lg.end_battle(0)
 
 
 ## 技能列表显示、自动战斗估价
@@ -218,17 +469,22 @@ func _lina_ui() -> void:
 	var a: XActor = r[1]
 	var sk := XDB.rec("Skills", 1215)
 	var ev := XBattleEval.new(lg, a, lg.actors, lg.alive(lg.enemies))
-	a.mp = 1.0
-	var dry: float = ev.cost_multiplier(sk)
-	_check("w48_ui_plain", str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("MP") and XTianqiWeakB5B.hp_instead(lg, a, sk) == 0)
+	a.mp = a.mmp
+	a.hp = a.mhp
+	var plain_mul: float = ev.cost_multiplier(sk)
+	_check("w48_ui_plain", str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("MP") and not str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("生命") and int(XTianqiWeakB5B.hp_cost_info(lg, a, sk).hp) == 0)
 	_st(lg, a, "w48").until = int(lg.turn) + 3
 	var costs := str(XSkinBattle.skin_costs(lg, a, sk, {}, false))
-	_check("w48_ui_ember", costs.contains("生命") and not costs.contains("MP"), costs)
+	_check("w48_ui_ember", costs.contains("生命") and costs.contains("MP"), costs)
 	var left := XSkinBattle.left_text(lg, a, sk, false)
-	_check("w48_ui_left", left.contains("生命") and not left.contains("MP"), left)
-	_check("w48_ai_cost", ev.cost_multiplier(sk) > dry * 5.0, [dry, ev.cost_multiplier(sk)])
+	_check("w48_ui_left", left.contains("生命") and left.contains("MP"), left)
+	_check("w48_ai_cost", ev.cost_multiplier(sk) < plain_mul, [plain_mul, ev.cost_multiplier(sk)])
+	# 血焰满 2 份或生命不足：恢复只显示 MP
+	_st(lg, a, "w48").blood = 2
+	_check("w48_ui_full_mp_only", str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("MP") and not str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("生命"))
+	_st(lg, a, "w48").blood = 0
 	a.hp = 1.0
-	_check("w48_ui_fallback", str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("MP"))
+	_check("w48_ui_fallback", str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("MP") and not str(XSkinBattle.skin_costs(lg, a, sk, {}, false)).contains("生命"))
 	lg.end_battle(0)
 
 

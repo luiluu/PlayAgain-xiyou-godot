@@ -146,8 +146,8 @@ func _run() -> void:
 func _table() -> void:
 	var d := XTianqiWeakAffix.data()
 	_check("table_loads", not d.is_empty() and d.get("entries", null) is Dictionary, d.keys())
-	# 批 1（T018）起表里有了具体词条：一律默认关（v0.3 第二节第 5 条：验收一条开一条），所以开着时战斗结果仍和没有本模块一样
-	_check("table_entries_on_except_w48", (d.entries as Dictionary).keys().all(func(k): return bool(d.entries[k].get("enabled", false)) == (k != "w48")), (d.entries as Dictionary).keys())
+	# T900 起其余词条已打开，T910 重做后 w48「燃血」一并打开：全表条目均默认开
+	_check("table_entries_on_all", (d.entries as Dictionary).keys().all(func(k): return bool(d.entries[k].get("enabled", false))), (d.entries as Dictionary).keys())
 	_check("table_guidable_has_attack", (d.get("guidable_skills", []) as Array).has(1.0))  # T231 签 1 号普攻，T233 补签敌方单体伤害技（名单细节在 b2b 专项；D68）
 	_check("table_drop_rate_placeholder", is_equal_approx(float(XTianqiWeakAffix.rules().get("drop_rate", 0)), 0.3))
 

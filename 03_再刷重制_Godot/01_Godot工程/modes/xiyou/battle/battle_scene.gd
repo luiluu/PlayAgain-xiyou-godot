@@ -2452,14 +2452,14 @@ func _list_entry(a: XActor, e: Dictionary, items: bool) -> Dictionary:
 	else:
 		row.costs = XBattleLogic.item_cost_rows(e)
 		var c := logic.skill_cost(a, e)
-		var burn := XTianqiWeakB5B.hp_instead(logic, a, e)  # 弱者专属词条 莉娜「燃血」（T906）：余烬里魔法换成生命
-		if burn > 0:
+		var burn := XTianqiWeakB5B.hp_cost_info(logic, a, e)  # 弱者专属词条 莉娜「燃血」（T906／T910）：余烬里额外（或替代）付生命
+		if bool(burn.replace_mp):
 			c = {"mp": 0, "tp": c.tp}
 		if c.tp > 0:
 			row.costs.append({"text": "%sTP" % XMenu._group(c.tp), "color": XUI.text_color(29), "icon": 1268})
 		if c.mp > 0:
 			row.costs.append({"text": "%sMP" % XXiyouNumber.grouped(c.mp), "color": XUI.text_color(23), "icon": 1269})
-		var hp := XBattleLogic.skill_hp_cost(a, e) + burn
+		var hp := XBattleLogic.skill_hp_cost(a, e) + int(burn.hp)
 		if hp > 0:
 			row.costs.append({"text": "%sHP" % XXiyouNumber.grouped(hp), "color": XUI.text_color(18), "icon": 1266})  # YEP drawHpCost
 		var custom := XSkillScene.custom_cost_row(e, XBattleList.FS)  # YEP drawCustomDisplayCost（Olivia 缩放后的标准字号）

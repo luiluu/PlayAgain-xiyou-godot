@@ -218,6 +218,7 @@ static func rows_for(b: XBattler) -> Array:
 		out.append({"id": "buff%d" % i, "name": pname + ("强化" if lv > 0 else "弱化"), "icon": XEnemyStateIcon.buff_icon(lv, i),
 			"kind": "增益" if lv > 0 else "异常", "stack": absi(lv), "duration": "%d回合" % maxi(0, int(b.buff_turns[i])),
 			"description": pname + pct(b.param_buff_rate(i) - 1.0)})
+	out.append_array(XTianqiWeakB5B.status_rows(b))  # T910：启封莉娜「燃血」余烬／血焰（不占主界面状态栏条，西游档恒空）
 	return XZhCollate.stable_sort(out, func(x, y):
 		return (XSideStatus.KIND_ORDER.find(x.kind) - XSideStatus.KIND_ORDER.find(y.kind)) if x.kind != y.kind else XZhCollate.compare(x.name, y.name))
 
