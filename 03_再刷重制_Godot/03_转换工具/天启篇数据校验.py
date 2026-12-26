@@ -1407,6 +1407,10 @@ def skill_rework_rules(table: dict) -> list:
                 if not (c.get('stat') in ('mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk') and all(isinstance(v, int) for v in ints)
                         and c['full'] > c['from'] >= 0 and c['to'] > 0 and c['hits'] >= 1):
                     bad.append('skills/%s stat_floor（副属性抬下限，T268）要 stat 是八项之一、from／full／to／hits 整数且 full>from、to>0、hits≥1' % sid)
+    for where, rows in [('states', table.get('states', {}))] + [('tune/%s/states' % k, v.get('states', {})) for k, v in table.get('tune', {}).items() if isinstance(v, dict)]:
+        for sid, row in rows.items():
+            if isinstance(row, dict) and 'next_strike' in row and row['next_strike'] not in ('crit', 'use'):
+                bad.append('%s/%s next_strike（下一击，T952）只能是 crit（整招必暴）或 use（只管用掉）' % (where, sid))
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
