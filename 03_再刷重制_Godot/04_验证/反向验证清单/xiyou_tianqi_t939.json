@@ -92,6 +92,12 @@
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/affix_absorb.gd",
    "find": "XTianqiTierDvup.line(m.get_string(1), str(t.get(\"note\", \"\")))",
    "replace": "m.get_string(1)"
+  },
+  {
+   "name": "装备卡退回旧叫法",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+   "find": "XTianqiTierDvup.label(sub) if XTianqiTierDvup.on() else str(_SK.get(sub, sub))",
+   "replace": "str(_SK.get(sub, sub))"
   }
  ]
 }
