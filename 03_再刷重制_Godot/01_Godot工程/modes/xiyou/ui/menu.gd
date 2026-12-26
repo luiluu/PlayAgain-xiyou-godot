@@ -110,7 +110,7 @@ func _ready() -> void:
 
 
 func _members() -> Array:
-	return XState.current.members()
+	return XState.current.members() if XState.current != null else []
 
 
 func _refresh() -> void:

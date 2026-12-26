@@ -320,6 +320,8 @@ static func reset_save_caches() -> void:
 	_difficulty_managed.clear()
 	_native_ids_cache.clear()
 	XAdvance._rows.clear()
+	XCostumes._registry.clear()
+	XCostumes._ready_flag = false
 	# 3. 西游档专属改写缓存
 	XXufeng.clear_cache()
 	XRimuru.clear_cache()
@@ -1107,11 +1109,24 @@ func to_dict() -> Dictionary:
 		"dungeon": dungeon, "bossMastery": boss_mastery, "raceSupply": race_supply, "race": race_out, "alienLedger": alien_ledger, "unknownOrigin": unknown_origin, "ecoFrac": eco_frac,
 		"shopStock": shop_stock, "zhenqiSpec": zhenqi_spec, "guideSeen": guide_seen, "achievements": achievements, "enemyBook": enemy_book, "crafting": crafting, "pets": pets, "training": training, "mvParamPlus": mv_param_plus, "phwarehouse": warehouses, "saveactors": saved_actors, "playerCostume": player_costume, "costumeOff": costume_off, "actorAdvance": XAdvance.to_save(actor_advance), "partySkills": XPartySkills.to_save(party_skills), "codexRaven": XRaven.to_save(raven), "codexGarou": XGarou.to_save(garou)}
 
+static func _is_num(v) -> bool:
+	return v is int or v is float
+
+
+static func _abort_load(prior: XState) -> XState:
+	_become_current(prior)
+	return null
+
+
 static func from_dict(d: Dictionary) -> XState:
 	# dev.099 once persisted strict engine-specific RNG state. Ignore that obsolete
 	# field even across engine upgrades; fresh runtime streams start lazily.
+	var prior := current
+	if not _is_num(d.get("difficulty")) or not (d.get("actors") is Dictionary):
+		return null
 	var s := XState.new()
-	# T562 P1-1／T948：按目标存档的档位读表并先清旧档状态与缓存，让读档过程与冷启动一致，_become_current 里收回
+	# T562 P1-1／T948：按目标存档的档位读表并先清旧档状态与缓存，让读档过程与冷启动一致，_become_current 里收回；
+	# 若中途遇到损坏结构，由 _abort_load(prior) 还原原来的 current 与模式口径（P3-3），不把当前档留空。
 	var tq_flags = d.get("flags", {}).get("tianqi") if d.get("flags") is Dictionary else null
 	var is_tq := tq_flags is Dictionary and int(tq_flags.get("rules", 0)) >= 1
 	XTextFix.begin_load(is_tq)
@@ -1120,7 +1135,13 @@ static func from_dict(d: Dictionary) -> XState:
 	for id_s in d.actors:
 		if XTianqiPlaceholders.drop_from_save(int(id_s), is_tq):
 			continue  # 核查 P1-1（R2）：角色恢复、装备登记前就排除应丢弃的占位行（开着且隐藏／关了占位）
-		var row: Dictionary = d.actors[id_s]
+		var raw_row = d.actors[id_s]
+		if not (raw_row is Dictionary):
+			return _abort_load(prior)
+		var row: Dictionary = raw_row
+		if not (_is_num(row.get("level")) and _is_num(row.get("exp")) and _is_num(row.get("hp")) and _is_num(row.get("mp"))
+				and row.get("skills") is Array and row.get("equips") is Array and row.get("states") is Array):
+			return _abort_load(prior)
 		var x2 := XActor.new().setup(int(id_s))
 		if row.has("classId") and not XDB.rec("Classes", int(row.classId)).is_empty():
 			x2.class_id = int(row.classId)
@@ -1157,6 +1178,8 @@ static func from_dict(d: Dictionary) -> XState:
 		if row.has("masteryGroups"):
 			XTianqiSkillLevel.from_save(x2, row.masteryGroups)
 		s.actors[int(id_s)] = x2
+	if not (d.get("party") is Array and _is_num(d.get("gold")) and d.get("items") is Dictionary and d.get("gear") is Array):
+		return _abort_load(prior)
 	s.party.assign(d.party.map(func(v): return int(v)))
 	# 旧档没有出战栏位：按队伍前 5 人（toInitializeBattleMembers）
 	s.battle_slots = Array(d.get("battleSlots", [])).map(func(v): return int(v))
@@ -1176,8 +1199,14 @@ static func from_dict(d: Dictionary) -> XState:
 			s.orb_state[key][str(k)] = int(os[key][k])
 	s.orb_seed = int(d.orbSeed) if d.has("orbSeed") else XOrbs.hash32(JSON.stringify([float(d.get("playSeconds", 0)), s.gold, d.party]))
 	for a in s.actors.values():
-		for e in a.raw_equip_list():s.register_gear(e)
-	for e in s.gear:s.register_gear(e)
+		for e in a.raw_equip_list():
+			if not (e is Dictionary and e.has("kind") and e.has("base")):
+				return _abort_load(prior)
+			s.register_gear(e)
+	for e in s.gear:
+		if not (e is Dictionary and e.has("kind") and e.has("base")):
+			return _abort_load(prior)
+		s.register_gear(e)
 	s.warehouses = XWarehouse.from_save(s, d.get("phwarehouse", {}))
 	s.saved_actors = XActorWarehouse.from_save(d.get("saveactors", []))
 	s.player_costume = XChangeClothes.from_save(d.get("playerCostume"))
@@ -1195,6 +1224,10 @@ static func from_dict(d: Dictionary) -> XState:
 	XBinding.clear_all(s)  # 绑定 extractSaveContents 包装：清数据与形态状态
 	XTusu.clear(s)  # 屠苏 extractSaveContents 包装：清全队持武状态与本场数据
 	for a in s.actors.values():a.refresh_passive()
+	if not (d.get("switches") is Dictionary and d.get("variables") is Dictionary and d.get("selfSwitches") is Dictionary):
+		return _abort_load(prior)
+	if not (_is_num(d.get("mapId")) and _is_num(d.get("x")) and _is_num(d.get("y")) and _is_num(d.get("direction")) and _is_num(d.get("steps")) and _is_num(d.get("playSeconds"))):
+		return _abort_load(prior)
 	for k in d.switches:
 		s.switches[int(k)] = bool(d.switches[k])
 	for k in d.variables:
@@ -1210,17 +1243,22 @@ static func from_dict(d: Dictionary) -> XState:
 	s.direction = int(d.direction)
 	s.steps = int(d.steps)
 	s.play_seconds = float(d.playSeconds)
-	var rom: Dictionary = d.get("rom", {})
+	var rom: Dictionary = d.get("rom", {}) if d.get("rom", {}) is Dictionary else {}
 	s.rom = {"x": rom.get("x", []).map(func(v): return float(v)), "xn": int(rom.get("xn", 0)),
 		"xs": rom.get("xs", []).map(func(v): return int(v)), "xsn": int(rom.get("xsn", 0)),
 		"g": rom.get("g", []).map(func(v): return int(v)), "gn": int(rom.get("gn", 0)),
 		"m": rom.get("m", []).map(func(v): return int(v))}  # 藏宝图本轮挖过的宝点（$gameParty.GameMapxy，见 XTreasureMap）
-	s.flags = d.get("flags", {})
+	s.flags = d.get("flags", {}) if d.get("flags", {}) is Dictionary else {}
 	XTusu.sync_kairen_skills(s)  # 屠苏 extractSaveContents 包装：按进阶阶数同步开刃被动（开刃记在 flags，读完才同步）
 	s.actor_name = str(d.get("actorName", ""))
 	var dg = d.get("designation", {})
 	s.designation = {"name": str(dg.name), "icon": int(dg.icon), "color": str(dg.color)} if dg is Dictionary and dg.has("name") else {}
-	for op in d.get("actorOps", []):
+	var raw_ops = d.get("actorOps", [])
+	if not (raw_ops is Array):
+		return _abort_load(prior)
+	for op in raw_ops:
+		if not (op is Dictionary and op.has("op") and op.has("skill")):
+			return _abort_load(prior)
 		var one := {"op": str(op.op), "skill": int(op.skill), "ids": op.get("ids", []).map(func(v): return int(v)),
 			"exclude": op.get("exclude", []).map(func(v): return int(v)), "named": bool(op.get("named", false))}
 		if op.has("from"):   # 只有 replace 带 from；别的操作不加键，存读档往返保持逐字相同

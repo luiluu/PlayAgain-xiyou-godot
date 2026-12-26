@@ -110,15 +110,25 @@ func _run() -> void:
 	# 6. 实证每一处跨模式真撞键的缓存（跨档后读到的真实业务值必须等于目标档口径）
 	_test_cross_mode_cache_values()
 
-	# 7. 全量静态量归净校验（每条撤掉重置均必红）
+	# 7. P2-2 接线硬守卫：from_dict 先清、new_game_blank 先清、跨模式回放还原与 P3-2 外层战斗上下文保护、P3-3 坏档读失败还原
+	_test_from_dict_prepare_load()
+	_test_new_game_blank_prepare_load()
+	_test_battle_replay_restore_and_context()
+	_test_corrupt_load_restores_current()
+
+	# 8. 全量静态量归净校验（每条撤掉重置均必红）
 	_test_all_listed_statics_reset()
 
-	# 8. 耗时检查（统一切档清理 < 100ms）
+	# 9. 耗时检查（统一切档清理 < 100ms）
 	var t0 := Time.get_ticks_usec()
 	XState.reset_save_caches()
 	var elapsed_ms := float(Time.get_ticks_usec() - t0) / 1000.0
 	_check("reset_save_caches_under_100ms", elapsed_ms < 100.0, "elapsed_ms=%.3f" % elapsed_ms)
 	print("RESET_SAVE_CACHES_MS=%.3f" % elapsed_ms)
+
+	# 10. P2-2 三处真实回标题／回主菜单入口（同步置空，放收尾避免切场景影响后续步骤）
+	var tree := get_tree()
+	_test_real_return_to_title_entries(tree)
 
 	# 清理开关和夹具
 	XTextFix.set_all(true)
@@ -127,7 +137,7 @@ func _run() -> void:
 	XState._become_current(null)
 	kit.teardown()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
-	get_tree().quit(0 if fails.is_empty() else 1)
+	tree.quit(0 if fails.is_empty() else 1)
 
 
 func _first_diff(a: Dictionary, b: Dictionary) -> String:
@@ -368,11 +378,27 @@ func _test_cross_mode_cache_values() -> void:
 	var sv_tq_2291 := XSideStatus.visible_state(XDB.rec("States", 2291))
 	# 9) XEnemy._names (【超级Boss】瑞丁 在启封被去西游化改名)
 	var en_tq_boss := XEnemy.name_color("【超级Boss】瑞丁", 3)
+	# 10) P2-1 XCostumes._registry (启封下 15 张换装卡名被去西游化，如亚丝娜／徐凤年／贝吉特／黑崎一护／李逍遥)
+	var cos_tq_names := {}
+	for st_id in XCostumes.registry():
+		cos_tq_names[st_id] = str(XCostumes.registry()[st_id].get("name", ""))
 
 	# 切到西游档
 	var sxy := XState.new_game(3, 8, [9])
 	var axy: XActor = sxy.actor(int(sxy.party[0]))
 	axy.zhenqi = {"realm": 5, "daofa": {}}
+
+	var cos_xy_names := {}
+	for st_id in XCostumes.registry():
+		cos_xy_names[st_id] = str(XCostumes.registry()[st_id].get("name", ""))
+	var cos_diff := 0
+	for st_id in cos_xy_names:
+		if cos_tq_names.get(st_id, "") != cos_xy_names[st_id]:
+			cos_diff += 1
+	var xy_name_vals := cos_xy_names.values()
+	_check("cache_costumes_registry_names", cos_diff >= 10 and xy_name_vals.any(func(n): return str(n).contains("亚丝娜"))
+		and xy_name_vals.any(func(n): return str(n).contains("徐凤年")) and xy_name_vals.any(func(n): return str(n).contains("李逍遥")),
+		[cos_diff])
 
 	var sm_xy_7191 := str(XSkillMastery.data(7191).get("damage", ""))
 	var sm_xy_10437 := str(XSkillMastery.data(10437).get("damage", ""))
@@ -479,6 +505,8 @@ func _test_all_listed_statics_reset() -> void:
 	XState._difficulty_managed = [999999]
 	XState._native_ids_cache["sentinel"] = [1]
 	XAdvance._rows = [{"id": 999999}]
+	XCostumes._registry[999999] = {"name": "sentinel"}
+	XCostumes._ready_flag = true
 
 	# 3. 西游专属改写缓存
 	XXufeng._rec_cache["sentinel"] = []
@@ -628,6 +656,7 @@ func _test_all_listed_statics_reset() -> void:
 	_check("reset_affix_absorb_views", XAffixAbsorb._views.is_empty())
 	_check("reset_xstate_difficulty_caches", XState._difficulty_managed.is_empty() and XState._native_ids_cache.is_empty())
 	_check("reset_advance_rows", XAdvance._rows.is_empty())
+	_check("reset_costumes_registry", XCostumes._registry.is_empty() and not XCostumes._ready_flag)
 
 	_check("reset_xiyou_rework_caches", XXufeng._rec_cache.is_empty() and XRimuru._rec_cache.is_empty() and XQilinxing._rec_cache.is_empty() and XXiyouNerf._rec_cache.is_empty() and XXiyouForgeBooks._rec_cache.is_empty() and XRaven._rec_cache.is_empty())
 
@@ -673,3 +702,180 @@ func _test_all_listed_statics_reset() -> void:
 	_check("reset_tq_zhengdao_wipe_pending", XTianqiZhengdaoWipe._pending.is_empty())
 	_check("reset_tq_weak_clear", not XTianqiWeakClear._tracking and XTianqiWeakClear._seen.is_empty() and XTianqiWeakClear._state == null)
 	_check("reset_tq_skill_text_risen", XTianqiSkillText._risen.is_empty())
+
+
+## P2-2 ①：验 XState.from_dict 开头的 _prepare_load() 真起作用（在 _become_current 之前的 sync_difficulty_after_load 不会读到旧档脏 _difficulty_managed）
+func _test_from_dict_prepare_load() -> void:
+	var s_base := XState.new_game(3, 1, [167])
+	s_base.actor(1).learn_skill(5547)
+	s_base.actor(167).learn_skill(8)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(s_base.to_dict()))
+	_make_tq_slot_state()
+	# 注入旧档脏缓存：包含主角已学的 5547 与要被误删的 8；若 from_dict 开头没跑 _prepare_load()，末尾 _become_current 前的 sync_difficulty_after_load 会按脏表把 167 号的技能 8 永久忘掉
+	XState._difficulty_managed = [5547, 8]
+	var loaded := XState.from_dict(d)
+	_check("wire_from_dict_prepare_load", loaded != null and not XTianqi.active(loaded) and loaded.actor(167).skill_ids.has(8),
+		[loaded != null, loaded.actor(167).skill_ids.has(8) if loaded != null else false])
+
+
+## P2-2 ②：验 XState.new_game_blank 开头的 _prepare_load() 与 flags["tianqi"] 真起作用
+func _test_new_game_blank_prepare_load() -> void:
+	_make_tq_slot_state()
+	# 让 System 表保留测试注入的初始队员 [8]（否则 begin_load(false) 换表会重读空数组），专测 _prepare_load() 是否在 add_actor 前先置空旧启封档
+	XTextFix._applied_tq = false
+	var sys := XDB.system()
+	var orig_members: Array = sys.get("partyMembers", []).duplicate()
+	sys["partyMembers"] = [8]
+	var s_xy := XState.new_game_blank(false)
+	sys["partyMembers"] = orig_members
+	XTextFix.sync_mode()
+	_check("wire_new_game_blank_xy_prepare_load", not XTianqi.active(s_xy) and not XTextFix.tq_on()
+		and s_xy.actor(8).hp == 450.0 and s_xy.actor(8).mhp == 450.0,
+		[XTianqi.active(s_xy), XTextFix.tq_on(), s_xy.actor(8).hp, s_xy.actor(8).mhp])
+	var s_tq := XState.new_game_blank(true)
+	_check("wire_new_game_blank_tq_mode", XTianqi.active(s_tq) and XTextFix.tq_on(), [XTianqi.active(s_tq), XTextFix.tq_on()])
+
+
+## P2-2 ④ ＋ P3-2：验跨模式 XBattleReplay.replay() 结束后恢复 prior 的模式与缓存，同时保留外层活跃战斗上下文
+func _test_battle_replay_restore_and_context() -> void:
+	# 录一份合法西游单回合战斗回放
+	var s_xy := _make_xy_slot_state()
+	var initial_xy: Dictionary = JSON.parse_string(JSON.stringify(s_xy.to_dict()))
+	var lg := XBattleLogic.new()
+	lg.setup(2, s_xy, XBattleRandom.create(XRandomStream.hex64(94888)))
+	lg.auto = true
+	var cmds := []
+	var logs := []
+	lg.start_turn()
+	logs.append_array(lg.take_turn_start_logs())
+	var u := lg.next_subject()
+	if u != null:
+		var dec := lg.decide(u)
+		var sk = dec[0]
+		var tgt = dec[1]
+		logs.append_array(lg.act(u, sk, tgt))
+		cmds.append({
+			"turn": lg.turn,
+			"user": lg.stable_id(u),
+			"skill": 0 if sk == null else int(sk.id),
+			"target": "" if tgt == null else lg.stable_id(tgt),
+			"automatic": true,
+		})
+	var replay_data := XBattleReplay.record(lg, initial_xy, cmds, logs)
+	lg.end_battle(1)
+	_check("wire_replay_data_valid", XBattleReplay.valid(replay_data))
+
+	# 切到启封档并布置外层战斗上下文哨兵，然后回放西游录像
+	var prior_tq := _make_tq_slot_state()
+	XFestRoad.battle_streak = 3
+	XFestRoad.in_road_battle = true
+	XStateEffects.battle_units = {"outer": [1]}
+	XStateEffects.battle_turn = 4
+	XStateEffects._counter_turn = {"outer": 2}
+	XEnemyBook._death_counted = [7]
+	XYunshangOrders.battle_id = "outer_b1"
+	XDemonCrown.battle = {"outer": true}
+	XAbyssMerchant.active = true
+	XAbyssMerchant.battle = {"outer": true}
+	XShieldLedger._rows[777] = [{"v": 1}]
+	XTianqiEnemyLine._fight = {"map": 4, "floor": 9}
+
+	var rep := XBattleReplay.replay(replay_data)
+	_check("wire_replay_available", bool(rep.get("available", false)), rep)
+	_check("wire_replay_restores_prior_mode", XState.current == prior_tq and XTextFix.tq_on() and XTextFix._applied_tq,
+		[XState.current == prior_tq, XTextFix.tq_on(), XTextFix._applied_tq])
+	# 若回放结束改回裸赋值 XState.current = prior，sync_mode() 与 reset_save_caches() 均未执行，XDB 表与换装卡名仍残留西游口径
+	var cos_after := XCostumes.registry().values().map(func(c): return str(c.get("name", "")))
+	var sm_after := str(XSkillMastery.data(7191).get("damage", ""))
+	_check("wire_replay_restores_prior_cache", sm_after.contains("0.1") and not sm_after.contains("0.15")
+		and not cos_after.any(func(n): return n.contains("李逍遥")),
+		[sm_after, cos_after.filter(func(n): return n.contains("李逍遥") or n.contains("客栈小二"))])
+	_check("p3_2_replay_preserves_outer_battle_context",
+		XFestRoad.battle_streak == 3 and XFestRoad.in_road_battle
+		and XStateEffects.battle_units.has("outer") and XStateEffects.battle_turn == 4 and int(XStateEffects._counter_turn.get("outer", 0)) == 2
+		and XEnemyBook._death_counted == [7] and XYunshangOrders.battle_id == "outer_b1"
+		and XDemonCrown.battle is Dictionary and bool(XDemonCrown.battle.get("outer", false))
+		and XAbyssMerchant.active and XAbyssMerchant.battle is Dictionary and bool(XAbyssMerchant.battle.get("outer", false))
+		and XShieldLedger._rows.has(777) and int(XTianqiEnemyLine._fight.get("floor", 0)) == 9,
+		[XFestRoad.battle_streak, XStateEffects.battle_units, XEnemyBook._death_counted, XYunshangOrders.battle_id, XTianqiEnemyLine._fight])
+
+
+## P3-3：验坏档（含读到一半才损坏）调用 from_dict 失败时还原原 current 与模式口径，不留空
+func _test_corrupt_load_restores_current() -> void:
+	var s_xy_src := _make_xy_slot_state()
+	var valid_xy: Dictionary = JSON.parse_string(JSON.stringify(s_xy_src.to_dict()))
+	var prior_tq := _make_tq_slot_state()
+	prior_tq.gold = 98765
+
+	# 1) 顶层缺 actors
+	var bad_top := {"difficulty": 3}
+	_check("p3_3_bad_top_restores_current", XState.from_dict(bad_top) == null and XState.current == prior_tq and XTextFix.tq_on() and XTextFix._loading_tq == null)
+
+	# 2) 已过 _prepare_load()、建完第 1 个角色后第 2 个角色行损坏（中途失败）
+	var bad_mid_actor: Dictionary = valid_xy.duplicate(true)
+	var actor_keys: Array = (bad_mid_actor.actors as Dictionary).keys()
+	bad_mid_actor.actors[actor_keys[1]] = "corrupt_row"
+	_check("p3_3_bad_mid_actor_restores_current",
+		XState.from_dict(bad_mid_actor) == null and XState.current == prior_tq and XTianqi.active(XState.current)
+		and XTextFix.tq_on() and XTextFix._loading_tq == null and XState.current.gold == 98765,
+		[XState.current == prior_tq, XTextFix.tq_on(), XTextFix._loading_tq])
+
+	# 3) 全部角色建完后，后段 selfSwitches 损坏
+	var bad_tail: Dictionary = valid_xy.duplicate(true)
+	bad_tail["selfSwitches"] = "not_a_dict"
+	_check("p3_3_bad_tail_restores_current",
+		XState.from_dict(bad_tail) == null and XState.current == prior_tq and XTianqi.active(XState.current)
+		and XTextFix.tq_on() and XTextFix._loading_tq == null,
+		[XState.current == prior_tq, XTextFix.tq_on(), XTextFix._loading_tq])
+
+	# 4) 反方向：西游档下读半截损坏的启封档，还原回西游档
+	var s_tq_src := _make_tq_slot_state()
+	var bad_tq: Dictionary = JSON.parse_string(JSON.stringify(s_tq_src.to_dict()))
+	bad_tq["mapId"] = "bad_map"
+	var prior_xy := _make_xy_slot_state()
+	prior_xy.gold = 54321
+	_check("p3_3_bad_tq_restores_xy_current",
+		XState.from_dict(bad_tq) == null and XState.current == prior_xy and not XTianqi.active(XState.current)
+		and not XTextFix.tq_on() and XTextFix._loading_tq == null and XState.current.gold == 54321,
+		[XState.current == prior_xy, XTextFix.tq_on(), XTextFix._loading_tq])
+
+
+## P2-2 ③：真实调用三处回标题／回主菜单入口（不走测试钩子），每处撤掉置空均必红
+func _test_real_return_to_title_entries(tree: SceneTree) -> void:
+	var saved_idle := XPlatform.idle_probe
+	var saved_pause := XPlatform.pause_hook
+	var saved_stopper := XPlatform.idle_stopper
+	var saved_hook := XMapScene.return_to_title_hook
+
+	# 1) XMapScene.return_to_title()
+	_make_tq_slot_state()
+	XSkillMastery._cache[999999] = {"max": 1}
+	XMapScene.return_to_title_hook = Callable()
+	var ms := XMapScene.new()
+	tree.root.add_child(ms)
+	ms.return_to_title()
+	_check("wire_map_scene_return_to_title", XState.current == null and not XTextFix.tq_on() and XSkillMastery._cache.is_empty(),
+		[XState.current == null, XTextFix.tq_on(), XSkillMastery._cache.is_empty()])
+	ms.queue_free()
+
+	# 2) XMenu._to_title()
+	_make_tq_slot_state()
+	XSkillMastery._cache[999999] = {"max": 1}
+	var mn := XMenu.new()
+	tree.root.add_child(mn)
+	mn._to_title()
+	_check("wire_menu_to_title", XState.current == null and not XTextFix.tq_on() and XSkillMastery._cache.is_empty(),
+		[XState.current == null, XTextFix.tq_on(), XSkillMastery._cache.is_empty()])
+	mn.queue_free()
+
+	# 3) GameApp.return_to_menu()
+	_make_tq_slot_state()
+	XSkillMastery._cache[999999] = {"max": 1}
+	GameApp.return_to_menu()
+	_check("wire_game_app_return_to_menu", XState.current == null and not XTextFix.tq_on() and XSkillMastery._cache.is_empty(),
+		[XState.current == null, XTextFix.tq_on(), XSkillMastery._cache.is_empty()])
+
+	XMapScene.return_to_title_hook = saved_hook
+	XPlatform.idle_probe = saved_idle
+	XPlatform.pause_hook = saved_pause
+	XPlatform.idle_stopper = saved_stopper

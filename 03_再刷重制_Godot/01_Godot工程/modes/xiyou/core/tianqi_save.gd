@@ -363,3 +363,46 @@ static func reset_runtime_caches() -> void:
 	XTianqiWeakClear._seen = {}
 	XTianqiWeakClear._state = null
 	XTianqiSkillText._risen = []
+
+
+## 战斗中插播回放（XBattleReplay.replay）前后快照／还原天启篇侧活跃战斗上下文（T948 P3-2；发行空壳返回 {}／pass）。
+static func snapshot_battle_context() -> Dictionary:
+	return {
+		"cur_skill": XTianqiSkills._cur_skill,
+		"foe_view": XTianqiSkills.foe_view,
+		"counter_depth": XTianqiSkills.counter_depth,
+		"ai_user": XTianqiEnemyAI._decided_user,
+		"ai_skill": XTianqiEnemyAI._decided_skill_id,
+		"enemy_line": XTianqiEnemyLine._fight.duplicate(true),
+		"unlock_fight": XTianqiUnlock.fight.duplicate(true),
+		"weak_tracking": XTianqiWeakClear._tracking,
+		"weak_seen": XTianqiWeakClear._seen.duplicate(),
+		"weak_state": XTianqiWeakClear._state,
+		"brand_pending": XTianqiBrand.pending_event.duplicate(true),
+		"fukong_temp": XTianqiFukong._temp.duplicate(),
+		"fukong_counters": XTianqiFukong._pending_counters.duplicate(),
+		"fukong_opened": XTianqiFukong._opened.duplicate(),
+		"qiyin": XTianqiQiyin.current(),
+		"ma_spar": XTianqiMaSpar.running,
+	}
+
+
+static func restore_battle_context(ctx: Dictionary) -> void:
+	if ctx.is_empty():
+		return
+	XTianqiSkills._cur_skill = int(ctx.get("cur_skill", 0))
+	XTianqiSkills.foe_view = bool(ctx.get("foe_view", false))
+	XTianqiSkills.counter_depth = int(ctx.get("counter_depth", 0))
+	XTianqiEnemyAI._decided_user = ctx.get("ai_user")
+	XTianqiEnemyAI._decided_skill_id = int(ctx.get("ai_skill", -1))
+	XTianqiEnemyLine._fight = ctx.get("enemy_line", {})
+	XTianqiUnlock.fight = ctx.get("unlock_fight", {})
+	XTianqiWeakClear._tracking = bool(ctx.get("weak_tracking", false))
+	XTianqiWeakClear._seen = ctx.get("weak_seen", {})
+	XTianqiWeakClear._state = ctx.get("weak_state")
+	XTianqiBrand.pending_event = ctx.get("brand_pending", {})
+	XTianqiFukong._temp = ctx.get("fukong_temp", {})
+	XTianqiFukong._pending_counters = ctx.get("fukong_counters", [])
+	XTianqiFukong._opened = ctx.get("fukong_opened", {})
+	XTianqiQiyin.set_current(str(ctx.get("qiyin", "")))
+	XTianqiMaSpar.running = bool(ctx.get("ma_spar", false))
