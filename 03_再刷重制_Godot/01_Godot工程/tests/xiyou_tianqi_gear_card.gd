@@ -403,7 +403,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	var sl_it := XTianqiAffixText.card_item({"key": "skill_level", "tier": 4, "grade": "normal", "extra": {"actor": 2, "skill": 504}}, 4)
 	_check("T898 技能等级词条补同宽技字方块", str(sl_it.get("tag", "")) == "技" and sl_it.get("tag_color") == XUiSkin.GOLD_LIGHT, sl_it)
 	var w6_eq: Dictionary = XGear.template("weapon", 1854).duplicate(true)
-	w6_eq["tianqi_weak"] = {"key": "w6"}
+	w6_eq[XTianqiWeakAffix.ITEM_KEY] = {"key": "w6"}
 	var b_w6 := C.build(w6_eq)
 	var w6_rows: Array = (b_w6.rows as Array).filter(func(r): return str(r.head) == "专属")
 	_check("T898 专属行去重不重复写专属·", not w6_rows.is_empty() and str(w6_rows[0].text).begins_with("辕门斩（仅吕布生效）") and not str(w6_rows[0].text).contains("专属·"), w6_rows)
