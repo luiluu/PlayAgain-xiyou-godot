@@ -2035,6 +2035,9 @@ func _refresh_passive_now() -> void:
 		for k in meta:
 			if str(k).begins_with("SkillCertainHit") and str(meta[k]).strip_edges().is_valid_int():
 				c.certainHit.bySkill[int(str(meta[k]).strip_edges())] = true
+			elif str(k) == "SkillCertainHit" and str(meta[k]).contains(","):  # T941：几个招写在一条里（重名标签 meta 只留最后一条）；原表没有逗号写法
+				for one in str(meta[k]).split(","):
+					c.certainHit.bySkill[int(one.strip_edges())] = true
 		# dsPassiveSkill <DamageElements: N>：覆盖所有伤害技能的属性（摇光的圣光体：任何伤害都转神圣）；后读到的覆盖先读到的
 		if meta.has("DamageElements") and str(meta.DamageElements).strip_edges().is_valid_int():
 			c.damageElement = int(str(meta.DamageElements).strip_edges())

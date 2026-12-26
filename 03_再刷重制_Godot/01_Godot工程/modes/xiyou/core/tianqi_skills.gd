@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -1305,7 +1305,11 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		var h: Dictionary = sp.heal
 		if item.get(XTianqiWeakAffix.SHAPE, {}).has("heal_pct"):  # 弱者专属词条 虎姐「返场」（T911）：这一次说唱回最大生命的整数百分比
 			h = {"mhp_pct": int(item[XTianqiWeakAffix.SHAPE].heal_pct) / 100.0}
-		var v := float(b.mhp) * float(h.get("mhp_pct", 0.0)) + float(b.mmp) * float(h.get("mmp_pct", 0.0))
+		var pct := float(h.get("mhp_pct", 0.0))
+		for k in h.get("mhp_pct_with", {}):  # T941：带着这件治疗比例提到这个数（小白龙鸣贝：生命之水全体那一次 5% → 10%）
+			if owns(a, k):
+				pct = maxf(pct, float(h.mhp_pct_with[k]))
+		var v := float(b.mhp) * pct + float(b.mmp) * float(h.get("mmp_pct", 0.0))
 		return -v if kind in [3, 4] else v
 	var d: Dictionary = sp.get("damage", {})
 	_cur_skill = int(item.get("id", 0))
@@ -2249,6 +2253,11 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 ## 层数持续伤害（XExtDot kind＝tianqi）：施加者 stat×per×层数×等级缩放，层数是 on_hit stack 记的
 static func dot_value(a, b, d: Dictionary) -> float:
 	var n := int(b.state_data.get("_tq_stack_%d" % int(d.get("state", 0)), 1))
+	if d.has("stats"):  # T941：两项能力值各乘各的系数再相加（丧尸毒牙：物攻＋幸运）
+		var sum := 0.0
+		for k in d.stats:
+			sum += float(a.param(STATS.find(str(k)))) * (XTianqiBase.fold_rate(str(k)) if XTianqiBase.fold_on(a) else 1.0) * float(d.stats[k])
+		return sum * float(maxi(1, n)) * level_scale(a)
 	var stat := STATS.find(str(d.get("stat", "atk")))
 	var fold := XTianqiBase.fold_rate(str(d.get("stat", "atk"))) if XTianqiBase.fold_on(a) else 1.0  # T870：白晶晶骨毒吃幸运，同一口径
 	return float(a.param(stat)) * fold * float(d.get("per", 0.0)) * float(maxi(1, n)) * level_scale(a)
@@ -2826,6 +2835,9 @@ static func end_action(logic, u, skill) -> Array:
 			XNanoha.stance(logic, u, f.skill)
 		if spec(int(f.skill.get("id", 0))).has("mp_drain"):  # 技能行 mp_drain：放完扣掉当前魔法的这个比例（莉娜炎帝 0.5）
 			u.mp = float(u.mp) * (1.0 - float(spec(int(f.skill.id)).mp_drain))
+		var back: Dictionary = spec(int(f.skill.get("id", 0))).get("mp_back", {})  # T941 技能行 mp_back {need, rate}：放完（扣完 mp_drain 后）回最大魔法的这个比例（莉娜离火：炎帝 20%）
+		if not back.is_empty() and u.is_alive() and owns(u, back.need):
+			u.mp = minf(float(u.mmp), float(u.mp) + float(u.mmp) * float(back.rate))
 	if int(st.depth) > 0 or f.is_empty() or not is_same(f.u, u) or not (u is XActor) or not u.is_alive() or not cards_on():
 		return logs
 	var cands := _follow_of(u, f.skill)
@@ -2944,6 +2956,34 @@ static func invoke_counter(logic, u, skill: Dictionary, t, cnt: float) -> Array:
 		hit.append_array(c)
 		_arm_next(logic, t)
 	return hit
+
+
+## T941：装备行 counter {cast 反击招, rate 几率, scale 伤害倍率}（沙和尚含责：被打时 20% 反击一次怒击）。敌人的招打中掉血、
+## 自己还活着能行动才掷；敌人一次行动只掷一次（同 COUNTER_ONCE），反击、反射里再挨打不掷。原生反击走另一条路，两边不会同一段都出。
+static func gear_counter(logic, u, t, logs: Array) -> Array:
+	if not (t is XActor) or u is XActor or counter_depth > 0 or not cards_flag() or not cards_on():
+		return []
+	var rule := {}
+	for e in t.equip_list():
+		var sp = _gear.get(gear_key(e), {})
+		if sp is Dictionary and sp.has("counter"):
+			rule = sp.counter
+			break
+	if rule.is_empty() or not is_same(logic._last_receiver, t) or not t.is_alive() or not logic.can_move(t) or not u.is_alive():
+		return []
+	if not logs.any(func(r): return r is Dictionary and str(r.get("type", "")) == "hit" and is_same(r.get("target"), t) and float(r.get("hp", 0.0)) > 0.0):
+		return []
+	var st := _fstore(logic)
+	var once: Dictionary = st.get("gear_countered", {})
+	if once.get(t, -1) == int(st.get("seq", 0)):
+		return []
+	once[t] = int(st.get("seq", 0))
+	st.gear_countered = once
+	if logic._float("counter") >= float(rule.rate):
+		return []
+	var c: Array = logic._counter_attack(u, t, XDB.rec("Skills", int(rule.cast)), float(rule.get("scale", 1.0)))
+	c[0].after_hit = true
+	return c
 
 
 static func _arm_next(logic, t: XActor) -> void:

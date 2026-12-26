@@ -3628,6 +3628,7 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		return _counter_attack(u, t)
 	var rw_hit := _invoke_normal(u, skill, t)
 	rw_hit.append_array(XTianqiRunewordSigs.after_single_hit_counter(self, u, skill, t))  # T680（2O 怒击）：挨单体攻击后 15% 单段必暴普攻反击（每行动 1 次、每回合 2 次）
+	rw_hit.append_array(XTianqiSkills.gear_counter(self, u, t, rw_hit))  # T941（含责）：挨打后按装备的几率反击
 	return rw_hit
 
 

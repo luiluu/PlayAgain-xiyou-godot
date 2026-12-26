@@ -6338,6 +6338,49 @@
    "120": {"grow": {"key": "sigewen", "param": 0, "per": 0.01, "every": 100, "cap": 0.2}}
   }
  },
+ "T941": {
+   "_note": "T941：装备上写了没生效的一次接上（写在引擎不读的地方、冒号后多空格、写错号、重名标签只认最后一条、只写了说明没接线）；叠在最后。false＝XTianqiBase.TUNE_T941＋XTianqiSkills.reload_table()",
+   "gear": {
+     "armor:133": {"note_add": "", "traits_set": [{"code": 22, "dataId": 1, "value": 0.1}, {"code": 23, "dataId": 6, "value": 0.9}, {"code": 23, "dataId": 7, "value": 0.9}]},
+     "armor:134": {"note_add": "", "traits_set": [{"code": 22, "dataId": 1, "value": 0.1}, {"code": 23, "dataId": 6, "value": 0.9}, {"code": 23, "dataId": 7, "value": 0.9}]},
+     "armor:135": {"note_add": "", "traits_set": [{"code": 22, "dataId": 1, "value": 0.1}, {"code": 23, "dataId": 6, "value": 0.9}, {"code": 23, "dataId": 7, "value": 0.9}]},
+     "armor:7989": {"note_add": "", "traits_set": [{"code": 22, "dataId": 1, "value": 0.1}, {"code": 23, "dataId": 6, "value": 0.9}, {"code": 23, "dataId": 7, "value": 0.9}]},
+     "armor:3823": {"note_add": "", "traits_set": [{"code": 23, "dataId": 6, "value": 0.9}, {"code": 23, "dataId": 7, "value": 0.9}]},
+     "armor:4514": {"note_add": "", "traits_set": [{"code": 23, "dataId": 6, "value": 0.9}, {"code": 23, "dataId": 7, "value": 0.9}]},
+     "armor:3816": {"note_add": "", "traits_set": [{"code": 22, "dataId": 7, "value": 0.05}, {"code": 22, "dataId": 8, "value": 0.05}]},
+     "armor:3670": {"note_add": "<passiveHarmRi:8>"},
+     "armor:3681": {"note_sub": [["<(passive(?:Cr)?HarmRi):\\s+", "<$1:"]]},
+     "armor:3778": {"note_sub": [["<(passive(?:Cr)?HarmRi):\\s+", "<$1:"]]},
+     "armor:3785": {"note_sub": [["<(passive(?:Cr)?HarmRi):\\s+", "<$1:"]]},
+     "armor:4369": {"note_sub": [["<(passive(?:Cr)?HarmRi):\\s+", "<$1:"]]},
+     "armor:4389": {"note_sub": [["<(passive(?:Cr)?HarmRi):\\s+", "<$1:"]]},
+     "weapon:1539": {"note_sub": [["<(passive(?:Cr)?HarmRi):\\s+", "<$1:"]]},
+     "armor:3722": {"note_sub": [["<SkillPass0*2639:\\s*260%>", "<SkillPass2639: 10%>"], ["湮灭黑洞伤害\\+260%", "湮灭黑洞伤害+10%"], ["<SkillPass0939:\\s*200%>", "<SkillPass0939: 10%>"], ["<SkillPass0971:\\s*200%>", "<SkillPass0971: 10%>"], ["坍缩黑洞伤害\\+200%", "坍缩黑洞伤害+10%"], ["<SkillCertainHit:\\s*2639>", "<SkillCertainHit: 2639,0939,0971>"], ["<SkillCertainHit:\\s*(?:0936|0971)>\\n?", ""]]},
+     "armor:3741": {"note_sub": [["<SkillPass0*2639:\\s*360%>", "<SkillPass2639: 15%>"], ["湮灭黑洞伤害\\+360%", "湮灭黑洞伤害+15%"], ["<SkillPass0939:\\s*300%>", "<SkillPass0939: 15%>"], ["<SkillPass0971:\\s*300%>", "<SkillPass0971: 15%>"], ["坍缩黑洞伤害\\+300%", "坍缩黑洞伤害+15%"], ["<SkillCertainHit:\\s*2639>", "<SkillCertainHit: 2639,0939,0971>"], ["<SkillCertainHit:\\s*(?:0936|0971)>\\n?", ""]]},
+     "armor:4253": {"note_sub": [["<SkillPass0*2639:\\s*720%>", "<SkillPass2639: 20%>"], ["湮灭黑洞伤害\\+720%", "湮灭黑洞伤害+20%"], ["<SkillPass0939:\\s*720%>", "<SkillPass0939: 20%>"], ["<SkillPass0971:\\s*720%>", "<SkillPass0971: 20%>"], ["坍缩黑洞伤害\\+720%", "坍缩黑洞伤害+20%"], ["<SkillCertainHit:\\s*2639>", "<SkillCertainHit: 2639,0939,0971>"], ["<SkillCertainHit:\\s*(?:0936|0971)>\\n?", ""]]},
+     "armor:4088": {"note_remove": ["passiveSTREG\\d+"], "traits_set": [{"code": 14, "dataId": 10, "value": 1}]},
+     "armor:3673": {"counter": {"cast": 81, "rate": 0.2, "scale": 1.0}},
+     "weapon:1527": {"desc": ["特效：净世（神霄净世诀多一段）"]},
+     "weapon:1544": {"desc": ["特效：净世（神霄净世诀多一段）"]},
+     "weapon:1692": {"desc": []},
+     "weapon:2021": {"note_add": "", "desc": ["特效：魔道之弓（所有伤害替换为寒冰）"]}
+   },
+   "states": {
+     "24": {"_note": "冰冷III：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "529": {"_note": "音晨：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "705": {"_note": "冲锋之姿：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "758": {"_note": "大鹏风起：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "761": {"_note": "火目：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "766": {"_note": "吞灵：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "768": {"_note": "陨星：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "769": {"_note": "斩魄：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]},
+     "776": {"_note": "魔拥：<G_ShuXing> 等号后多一个空格，整段读不到", "note_sub": [["(?<= =) +(?= [+-])", ""]]}
+   },
+   "skills": {
+     "1212": {"mp_back": {"need": "armor:3572", "rate": 0.2}},
+     "1123": {"heal": {"mhp_pct_with": {"armor:3668": 0.1}}}
+   }
+ },
  "T935": {
   "_note": "T935：代码和设计稿对不上的招照设计稿改（交付单 luiluu_t893.md「请总装定」表）。开关 XTianqiBase.TUNE_T935，叠在最后；抗性只减一次、碎月扩散、山河击蓄势在各角色脚本里",
   "skills": {
