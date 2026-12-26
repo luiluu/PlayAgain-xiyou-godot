@@ -173,6 +173,8 @@ func _ready() -> void:
 	tree_exiting.connect(XSkinBattle.reset_help)
 	XDropFx.battle_begin()
 	tree_exiting.connect(XDropFx.battle_end_cleanup)
+	if logic != null and logic.state != null and XTianqi.active(logic.state):
+		XSkinNoticeLane.clear_kind("enrage_warning")  # T821：开战清上场残留秒杀警示（西游档不碰）
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = XUI.theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -2977,6 +2979,8 @@ func _stream_finish() -> void:
 
 func _exit_tree() -> void:
 	XSmartAI.warm_drop()  # T945：预先算的估伤攥着这一场，离开就放掉
+	if logic != null and logic.state != null and XTianqi.active(logic.state):
+		XSkinNoticeLane.clear_kind("enrage_warning")  # T821：离战清理秒杀警示，读档重进零残留（西游档不碰）
 	_stop_fukong_ult()
 	if _stream != null:
 		_stream.finish()  # 战斗中途被关掉：剩下的段算完、收线程（不留挂着的线程）
@@ -3086,6 +3090,8 @@ func _play(logs: Array) -> void:
 				XTianqiReidHalo.note(sprites.get(l.user), l)  # 天启篇轮回者·里德（T925）：神环换到这一刻的轮盘，走满一圈闪一次
 			"toast":
 				XToast.show_text(str(l.text))
+			"enrage_warning":
+				_show_enrage_warning(l)
 			"mastery_up":
 				_start_animation(int(l.animation), l.target)  # YEP_SkillMasteryLevels onAllActionsEnd：升级动画（不镜像，不等）
 			"se":
@@ -3190,6 +3196,8 @@ func _lead_visual(l: Dictionary) -> void:
 			XTianqiReidHalo.note(sprites.get(l.user), l)
 		"toast":
 			XToast.show_text(str(l.text))
+		"enrage_warning":
+			_show_enrage_warning(l)
 		"hit":
 			if _hit_visual(l):
 				_collapse_visual(l.target)
@@ -3199,6 +3207,29 @@ func _lead_visual(l: Dictionary) -> void:
 		"collapse":
 			show_views(l.get("views", {}))
 			_collapse_visual(l.target)
+
+
+func _show_enrage_warning(l: Dictionary) -> void:
+	var text := str(l.get("text", "")).strip_edges()
+	if text == "":
+		return
+	if XSkinNoticeLane.on():
+		XSkinNoticeLane.push({
+			"kind": "enrage_warning",
+			"key": "enrage|%s|%d" % [str(l.get("enrage_key", l.get("skill_id", 0))), int(l.get("trigger_turn", 0))],
+			"title": text,
+			"icon": int(l.get("icon", 0)),
+			"color": XUiSkin.TEXT_HI,
+			"warn": true,
+			"urgent": true,
+		})
+	else:
+		XToast.show_text(text, true)
+	if boss_panel != null and is_instance_valid(boss_panel):
+		boss_panel.battler = boss_panel.locate() if XBossStatusPanel.panel_enabled() else null
+		boss_panel.visible = boss_panel.battler != null
+		boss_panel.refresh(true)
+		boss_panel._layout()
 
 
 func _regen_popups(l: Dictionary) -> void:

@@ -22,6 +22,8 @@ const OTB_GAP := 4.0
 ## true（默认）＝列表 z 6；false＝照旧 z 0（可回退）。
 static var ABOVE_GAUGES := true
 const GAUGE_Z := 6
+## T821 复核补项：烟底之下垫一层柔边深炭实底，压在首领信息区（名字／血量／胶囊／弱抗行）上方时不透出底字，同时保留无框烟底柔和边缘；false＝退回原半透明烟底
+static var OPAQUE_BACK := true
 
 var title := ""
 var header := ""
@@ -48,7 +50,7 @@ static func create_list(parent: Control, list: Array, list_title: String, header
 	w.back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.back.show_behind_parent = true
 	w.back.size = w.size
-	w.back.draw.connect(func(): XUiSkin.draw_panel(w.back.get_canvas_item(), Rect2(Vector2.ZERO, w.back.size)))
+	w.back.draw.connect(w._draw_back)
 	w.add_child(w.back, false, Node.INTERNAL_MODE_FRONT)
 	w.bar = XSkinSelectBar.new()
 	w.bar.show_behind_parent = true
@@ -58,6 +60,19 @@ static func create_list(parent: Control, list: Array, list_title: String, header
 	w.select(0)
 	XSkinBattleMotion.list_in(w)   # T096：从环那边（右边中点）由小展开
 	return w
+
+
+func _draw_back() -> void:
+	var r := Rect2(Vector2.ZERO, back.size)
+	if OPAQUE_BACK and r.size.x > 12.0 and r.size.y > 12.0:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.055, 0.052, 0.056, 0.99)
+		sb.set_corner_radius_all(12)
+		sb.shadow_color = Color(0.04, 0.038, 0.042, 0.78)
+		sb.shadow_size = 5
+		sb.anti_aliasing = true
+		back.draw_style_box(sb, r.grow(-4.0))
+	XUiSkin.draw_panel(back.get_canvas_item(), r)
 
 
 ## 第 i 行在本节点里的矩形

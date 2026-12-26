@@ -5,6 +5,7 @@ extends Node
 ## 二、霸体周期、首领强化不跟着放宽。三、西游档每条规则走原判定。
 ## 四、小尾巴：瘟疫线压低上限后夹血、名刀饮血吸血封顶、4892 元素增幅。
 
+const SecondBar := preload("res://tests/t945_second_bar.gd")
 const LINEUP := [38, 120, 105, 1, 2]
 ## 按敌人号认的目标 → [敌群, 敌人号]
 const BY_ID := {"f26": [462, 530], "abyss2": [720, 840], "guild": [669, 753], "low": [20, 19], "standin": [761, 886], "f28": [464, 0], "mob": [2, 0]}
@@ -148,6 +149,7 @@ func _run() -> void:
 	_scythe()
 	_after_win()
 	_second_bar()
+	await _second_bar_countdown()
 	_line_tier()
 	_armor_untouched()
 	_xiyou()
@@ -476,6 +478,48 @@ func _second_bar() -> void:
 		p.free()
 		arc.free()
 		lg.end_battle(1)
+
+
+## 双首领打到第二只、又带秒杀倒计时胶囊（T821）：仍排在血弧下；八行技能列表盖在上面，每行都点得到、不点开「详情」
+func _second_bar_countdown() -> void:
+	XUiSkin.FORCE = true
+	var auto_tick := XSkinNoticeLane.auto_tick
+	XSkinNoticeLane.auto_tick = false
+	var o := await SecondBar.open(self)
+	var sc: XBattleScene = o[0]
+	var bp: XSkinBossStatus = o[1]
+	var kinds := bp._caps.map(func(c): return c.kind)
+	_check("cd.second_boss", bp.battler == sc.logic.enemies[1] and bp.arc_shows_other() and kinds.slice(0, 2) == ["name", "enrage"], kinds)
+	_check("cd.below_arc", bp.bar.position.y == XSkinBossArc.arc_bottom() + 40.0, bp.bar.position)
+	var w := await SecondBar.open_list(self, sc)
+	bp.refresh(true)
+	bp._layout()
+	_check("cd.list_on_top", bp.z_index < w.z_index and XSkinBattleSkillList.OPAQUE_BACK, [bp.z_index, w.z_index])
+	var bar := bp.bar.get_global_rect()
+	var hit := []
+	var crossed := 0
+	for i in 8:
+		var r := w.row_rect(i)
+		var both := r.intersection(bar)
+		crossed += int(both.has_area())
+		var pt := both.get_center() if both.has_area() else r.get_center()
+		w.index = (i + 1) % 8  # 先挪开，点到才会回到 i
+		for pressed in [true, false]:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = pressed
+			ev.position = pt
+			ev.global_position = pt
+			get_viewport().push_input(ev, true)
+			await get_tree().process_frame
+		hit.append(w.index == i and not bp.open)
+	_check("cd.eight_rows_clickable", crossed > 0 and not hit.has(false), [crossed, hit, bar, w.get_global_rect()])
+	SecondBar.close(sc)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	XSkinNoticeLane.auto_tick = auto_tick
+	XSkinNoticeLane.reset()
+	XUiSkin.FORCE = false
 
 
 ## 名字没有首领前缀的两只归档：肉山、夏娜心魔（敌人数值统一线）

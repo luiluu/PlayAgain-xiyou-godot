@@ -206,6 +206,14 @@
 - 云端选测：没跑云端，留给合批（按影响面会选出六百多场，超过 60 场按规矩不推）。云端只跑了量数。
 - 没测：`--oracle` 没跑；手机上没试；没打整条爬塔。
 
+## 并入 T821（49c47034d）
+
+- 手解 1 处：`battle_scene.gd` 的 `_exit_tree`，清预先算的估伤和清秒杀警示两边都留。`skin_boss_status.gd` 自动合并，逐段看过不打架。
+- T821 没有自己判首领：按配置里的敌人号认，再看存活、在场；状态栏选首领走 `XBossStatus.is_panel_boss`，里面已是统一判定。没有要改的。
+- 新增断言 `cd.*`（`xiyou_t945_boss_rules`）和夹具 `tests/t945_second_bar.gd`：银角＋倒计时胶囊排在血弧下；八行技能列表盖在状态栏上面，每行真点都选中、不点开「详情」。
+- 专项：`xiyou_t945_boss_rules` 281/281、`xiyou_boss_status` 57/57、`xiyou_ui_skin_hud` 112/112、`xiyou_ui_detail_d4` 40/40、`xiyou_determinism` 372/372。`xiyou_t821_enrage_warning` 第一次断言 43/43，但退出时报一个资源没释放、判红：它自己的夹具造了血条没放，补上释放后过，断言没动。
+- 截图：`t945_shots.tscn -- --part=cd`，1280×720、1600×720 共四张，逐张看过。
+
 ## 进度账
 
 - 无

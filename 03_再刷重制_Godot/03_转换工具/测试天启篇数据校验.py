@@ -2900,13 +2900,33 @@ class BossMechanicsT610Tests(unittest.TestCase):
             self.assertEqual(row_g['power_pct'], 250)
             self.assertEqual(row_g.get('decision_ref'), 'D437')
             self.assertEqual(row_g.get('tuning_status'), '待复量定')
-        # D436：303 秃头男彩蛋排除、983/8203 警告配置（含 repeat_every）、8208 照原版开场提示
+        # D436：303 秃头男彩蛋排除、983/8203 实战警告配置（一场一次，与敌群页首次触发回合对齐，无 repeat_every）、8208 照原版开场提示
         self.assertIn('303', self.el['mechanics']['easter_egg_excluded'])
-        self.assertEqual(self.el['mechanics']['enrage_warnings']['983']['warn_turn'], 9)
-        self.assertEqual(self.el['mechanics']['enrage_warnings']['983']['repeat_every'], 10)
-        self.assertEqual(self.el['mechanics']['enrage_warnings']['8203']['warn_turn'], 19)
-        self.assertEqual(self.el['mechanics']['enrage_warnings']['8203']['repeat_every'], 20)
+        for sid, exp_t, exp_w in (('983', 10, 9), ('8203', 20, 19)):
+            ew_el = self.el['mechanics']['enrage_warnings'][sid]
+            self.assertEqual(ew_el['mode'], 'live_warning')
+            self.assertEqual(ew_el['trigger_turn'], exp_t)
+            self.assertEqual(ew_el['warn_turn'], exp_w)
+            self.assertIs(ew_el.get('once_per_battle'), True)
+            self.assertNotIn('repeat_every', ew_el)
+            self.assertNotIn('ui_todo', ew_el)
+            self.assertTrue(ew_el.get('ui_status'))
+            ew_ov = self.ovr['default'][sid]['enrage_warning']
+            self.assertEqual(ew_ov['mode'], 'live_warning')
+            self.assertEqual(ew_ov['trigger_turn'], exp_t)
+            self.assertEqual(ew_ov['warn_turn'], exp_w)
+            self.assertIs(ew_ov.get('once_per_battle'), True)
+            self.assertNotIn('repeat_every', ew_ov)
         self.assertEqual(self.el['mechanics']['enrage_warnings']['8208']['mode'], 'original_opening_hint')
+        ew_825 = self.el['mechanics']['enrage_warnings']['troop_825']
+        self.assertEqual(ew_825['mode'], 'live_warning')
+        self.assertEqual(ew_825['trigger_kind'], 'troop_wipe')
+        self.assertEqual((ew_825['trigger_turn'], ew_825['warn_turn']), (30, 29))
+        self.assertIs(ew_825.get('once_per_battle'), True)
+        self.assertNotIn('repeat_every', ew_825)
+        ew_2014 = self.el['mechanics']['enrage_warnings']['troop_2014']
+        self.assertEqual(ew_2014['mode'], 'story_defeat_excluded')
+        self.assertTrue(ew_2014.get('note'))
         for sid in ('983', '1692', '8203', '8208'):
             self.assertEqual(self.ovr['default'][sid]['kind'], 'keep')
             self.assertEqual(self.ovr['default'][sid]['decision_ref'], 'D436')
@@ -2950,10 +2970,30 @@ class BossMechanicsT610Tests(unittest.TestCase):
         t1['mechanics']['addon_states']['1460']['per'] = 'cast_target'
         self.assertTrue(any('addon_states.1460' in x for x in chk.enemy_line_rules(t1)))
 
-        # D436：警告回合算错必须拦
+        # D436：警告回合算错、写回 repeat_every 或 trigger_turn 与敌群页不符必须拦
         t1b = copy.deepcopy(self.el)
         t1b['mechanics']['enrage_warnings']['983']['warn_turn'] = 8
         self.assertTrue(any('enrage_warnings.983' in x for x in chk.enemy_line_rules(t1b)))
+        t1c = copy.deepcopy(self.el)
+        t1c['mechanics']['enrage_warnings']['983']['repeat_every'] = 10
+        self.assertTrue(any('enrage_warnings.983' in x for x in chk.enemy_line_rules(t1c)))
+        if (chk.DB_DIR / 'Troops.json').is_file():
+            t1d = copy.deepcopy(self.el)
+            t1d['mechanics']['enrage_warnings']['983']['trigger_turn'] = 11
+            t1d['mechanics']['enrage_warnings']['983']['warn_turn'] = 10
+            self.assertTrue(any('enrage_warnings.983.troop_sync' in x for x in chk.enemy_line_rules(t1d)))
+            t1e = copy.deepcopy(self.el)
+            t1e['mechanics']['enrage_warnings']['troop_825']['trigger_turn'] = 29
+            t1e['mechanics']['enrage_warnings']['troop_825']['warn_turn'] = 28
+            self.assertTrue(any('enrage_warnings.troop_825.troop_sync' in x for x in chk.enemy_line_rules(t1e)))
+            # 雷劫使（T823）是敌人自灭（撑过回合即胜），若误配成 troop_wipe 必须拦
+            t1f = copy.deepcopy(self.el)
+            t1f['mechanics']['enrage_warnings']['troop_823'] = {
+                'enemy_ids': [933], 'troop_ids': [823], 'trigger_kind': 'troop_wipe', 'name': '雷劫',
+                'trigger_turn': 15, 'warn_turn': 14, 'lead_turns': 1, 'once_per_battle': True,
+                'mode': 'live_warning', 'warning_text': '测试误配', 'ui_status': '测试',
+            }
+            self.assertTrue(any('enrage_warnings.troop_823.troop_sync' in x for x in chk.enemy_line_rules(t1f)))
 
         t2 = copy.deepcopy(self.el)
         t2['mechanics']['growth_skills']['6104']['heal_pct'] = 150

@@ -2,6 +2,7 @@ extends "res://tests/t855_shots.gd"
 ## 工具（不是专项）：T945 首领状态栏截图：四骑士、银角双首领、哮天犬双首领、替身守层者；收起、展开各一张，1280×720 和 1600×720。
 ## 用法：godot --audio-driver Dummy --path 01_Godot工程 res://tests/t945_shots.tscn -- --out=<目录>
 const CASES := [["war", 0], ["famine", 0], ["death", 0], ["plague", 0], ["silver", 462], ["hound", 720], ["standin", 761]]
+const SecondBar := preload("res://tests/t945_second_bar.gd")
 const MARKS := [26, 48, 70, 89, 91, 243]
 
 
@@ -45,7 +46,7 @@ func _run() -> void:
 	XConfig._values["codexUiSkin"] = true
 	XUiSkin.ENABLED = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
-	var part := "all"  # --part=a：1280 宽逐只；b：1600 宽和「刚打到第二只」
+	var part := "all"  # --part=a：1280 宽逐只；b：1600 宽和「刚打到第二只」；cd：第二只带倒计时胶囊、开技能列表
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--part="):
 			part = a.substr(7)
@@ -56,6 +57,15 @@ func _run() -> void:
 		win.content_scale_size = sz
 		win.size = sz
 		await _frames(12)
+		if part == "cd":  # 双首领第二只＋倒计时胶囊，收起和开着技能列表
+			var o := await SecondBar.open(self)
+			await _secs(1.0)
+			await _shot("cd_%dx%d" % [sz.x, sz.y])
+			await SecondBar.open_list(self, o[0])
+			await _shot("cd_list_%dx%d" % [sz.x, sz.y])
+			SecondBar.close(o[0])
+			await _frames(6)
+			continue
 		for c in CASES:
 			if sz.x == 1280 or c[0] in ["war", "silver"]:
 				await _boss_shot(c[0], c[1], "%dx%d" % [sz.x, sz.y])
