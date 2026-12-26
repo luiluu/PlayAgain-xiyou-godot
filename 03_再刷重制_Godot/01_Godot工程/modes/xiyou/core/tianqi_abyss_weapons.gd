@@ -63,6 +63,30 @@ static func source_off(key: String) -> bool:
 	return not ENABLED and key.begins_with("weapon:") and has_new("Weapons", int(key.get_slice(":", 1)))
 
 
+# ---- 图标（T947：content/tianqi/abyss_icons/NN.png，32×32；abyss_weapons.json 的 icon 写 ICON_BASE＋序号，XUI.icon_texture 分流；发行包不带） ----
+const ICON_BASE := 380000  # 380001～380006：袭击者、圣咏木槌、铁卫长戟、不归、沉锚、蛰雷长矛
+const ICON_COUNT := 6
+const ICON_DIR := "res://content/tianqi/abyss_icons/"
+static var _icons := {}
+
+
+static func is_icon(index: int) -> bool:
+	return index > ICON_BASE and index <= ICON_BASE + ICON_COUNT
+
+
+static func icon_texture(index: int) -> AtlasTexture:
+	if _icons.has(index):
+		return _icons[index]
+	var p := ICON_DIR + "%02d.png" % (index - ICON_BASE)
+	if not ResourceLoader.exists(p):
+		return null
+	var a := AtlasTexture.new()
+	a.atlas = load(p)
+	a.region = Rect2(Vector2.ZERO, a.atlas.get_size())
+	_icons[index] = a
+	return a
+
+
 # ---- 表外武器记录 ----
 
 ## 记录不看 ENABLED：关掉只停特效和来源，手上的武器还认得
