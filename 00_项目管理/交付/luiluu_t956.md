@@ -1,13 +1,13 @@
 # 交付：luiluu/t956
 
-- 车道／工作者：T956 心法、转换书、小药丸选中就看得到效果（含返修 1）／小A（gemini-4-neon＋high）
+- 车道／工作者：T956 心法、转换书、小药丸选中就看得到效果（含返修 1、返修 2）／小A（gemini-4-neon＋high）
 - 状态：可合并
 
 ## 变更记录草稿
 
 ## 2026-12-26 【小A·T956·未经审查】启封：心法、元素转换书、小药丸等 87 件走公共事件物品选中展示完整效果，并修复 4 处原版事件错、折行拆词与小药丸档位（dev.待定）
 
-- **玩家可见**：无（正式发行版不含启封，西游档零变动；启封档背包选中 87 件走公共事件的秘籍——心法、元素转换书、小药丸、精通书、前置双招书与暴爽秘籍+——不再只显示兑换方法或旧话，直接沿用 T954 技能书版式完整展示所学各招与路数；要选人的点「使用」再展开选角色栏，固定角色专属心法写明适用角色并直用；同步修复 4 处原版公共事件学错/误删招、启封段落折行不再拆开属性项与短引号名、补全嘤元经正练 6 招名、拉开小药丸「弯道超车」与「遥遥领先」四阶数值）。
+- **玩家可见**：无（正式发行版不含启封，西游档零变动；启封档背包选中 87 件走公共事件的秘籍——心法、元素转换书、小药丸、精通书、前置双招书与暴爽秘籍+——不再只显示兑换方法或旧话，直接沿用 T954 技能书版式完整展示所学各招与路数；要选人的点「使用」再展开选角色栏，固定角色专属心法写明适用角色并直用；同步修复 4 处原版公共事件学错/误删招、41 件心法通用切路清旧与被替原招还原、1386 正练 2199 门槛恢复、24 本精通书满 5★ 提示已满不消耗、启封段落折行不再拆开属性项与短引号名且按段 O(n) 预计算、补全嘤元经正练 6 招名、拉开小药丸「弯道超车」与「遥遥领先」四阶数值）。
 - **核心改动**：
   - `modes/xiyou/ui/skin/skin_item_page.gd`：抽出静态共用函数 `build_skill_section`，供 `code 43` 技能书与走公共事件的 87 件秘籍直接复用同一套 `XHelpCard.skin_card_data`、`kv_rows`、比例消耗补齐、`detail_sections` 与 `state_hints`，不另写一套；新增 `_is_book(rec)` 将 T954 的延后选角色、让出按钮原位、0.35s 防连点与 Y 展开按键拦截统一覆盖到启封 87 件公共事件秘籍；仍受 `BOOK_DEFER_TARGETS` 开关控制，西游档零变动。
   - `modes/xiyou/ui/skin/tianqi_skin_show.gd`：新增 `is_ce_book`、`ce_book_plan`、`dress_ce_book_card`，顺着物品触发的公共事件（`CommonEvents`）逐件实时解析真实指令（选项 `102/402`、学会/遗忘 `318` 与 `learnSkill/forgetSkill`、精通 `ka..ke` 升星、小药丸随机 `122/111` 概率与非副本判定、属性/道具收益 `317/125/126/127/128` 一项一行写数），查不到效果不编造；天启篇专用文字留在 `XTianqiSkinShow` 内，发行空壳自动替换零外泄；`3103／3104／3105`（虚空、混沌、空间）不动 `tianqi_elements.gd` 与 `elements_table.json`，保留原文与 `rec.note` 中 `来源` 句供 T961 独立修改。
@@ -19,12 +19,13 @@
   - `modes/xiyou/ui/skin/skin_text.gd`（返修 1）：启封态下 `_in_token` 补齐四字复合属性衔接对（`最大生命`、`最大魔法`、`物理攻击` 等）、属性名与数值绑定（「魔攻 +2%」「最大魔法 +2%」「90%「弯道超车I」」整项不拆）与短引号名不拆（`「…」「『…』」「《…》` ≤14 字且无长句标点）；技能书与所有启封界面共用，西游档零变动。
   - `03_转换工具/天启篇通用书生成.py` 与 `modes/xiyou/tianqi_data/general_books.json`（返修 1）：按 D274 单本跨池 115% 红线零豁免，在生成器第 256 行分开定档「弯道超车 I～IV（5091～5094）」与「遥遥领先 I～IV（5095～5098）」并写全 `4654 心法:嘤元经` 全部 6 招（火球术、冰刺术、土锥术、风旋术、电球术、风旋术*秘）；确定性重生成后经比对仅 `4654` 与 `5091～5098` 范围内变更，其余 0 改动。
   - **87 件逐件盘点结论（0 件查不到）**：通用心法 15 件、固定角色专属心法 26 件（全部写明适用角色）、元素转换书 13 件（含 3101～3105）、小药丸 4 件、前置双招书 4 件、《暴爽秘籍+》1 件、技能精通书 24 件。其余排查项：`1899 汲血斩精通` 仅原版 4★/5★ 技能名星数笔误（5302 五星、5303 六星），升星逻辑无跳级/回退；`77 心法:叠岚云烟` 为旧槽位共用 CE 1088（取消退 1381）；`1392 心法:烈虎焚天` 三路共享 `7518 战虎雷动` 为设计预期。
-- **验证**：专项 `xiyou_t956_ce_book_bag` 50/50（87 件逐件断言＋20 件走真实使用入口＋4 处 CE 修复真实使用/不误删/西游/开关反证＋折行不拆词/引号＋4654 六招全列＋小药丸四阶差档）；直接相关回归全过（返修后实跑 `xiyou_skin_text` 21/21、`xiyou_t954_skill_book_bag` 84/84、`xiyou_tianqi_secrets` 102/102、`xiyou_tianqi_general_books_b2` 46/46、`xiyou_tianqi_gear_card` 138/138；初交另跑过 `xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_3a` 90/90、`xiyou_tianqi_elements` 60/60、`xiyou_item_use` 13/13、`xiyou_text_batch23` 28/28）；`天启篇数据校验.py` 全过、`天启篇通用书生成.py` 校验 0、`语法检查.py` 1775 个 `.gd` 0 问题、`发行空壳.py check` 161 脚本 1765 函数 0、`工具回归.py` 27/27 全过；没跑云端（按派单只跑专项与直接相关几场，小A 车道不推云端，留给合批）。
+  - `modes/xiyou/core/tianqi_secrets.gd`、`modes/xiyou/core/mv_event_core.gd`、`modes/xiyou/map/map_scene.gd`（返修 2）：由 `_scan_items` 自动从 41 件心法（40 个 CE，77 与 1381 共用 CE 1088）推导各路学招、替换原招与前置，不逐件手写；通过 `xinfa_begin`/`xinfa_commit` 在 `MVEventCore` 402 路线进出时做事务式切换——先仅撤回本书先前赋予的 `granted` 并还回本书吃掉的 `removed` 原招，执行新路后若前置未满足或满格拦截则完整回滚，成功时恢复任何被原版盲删循环误删的别处同号招并将 `{route, granted, removed}` 持久化在已有注册分区 `flags.tianqi.secrets.actors[aid].xinfa[ce_id]`；恢复 1386（CE 1336）正练首次 2199 门槛（无则原版提示并退书，已练过任意一路即算满足，正练仅给 6901）；自动识别 24 本 5★ 精通书满星 `ke`，在 `item_learn_reason` 拦截提示「已满 5★，无需再用」不消耗并在 CE `var[350]==5` 分支补 126 退书双保险；`XSkinText._short_quote_mask` 改为按段 O(n) 预计算短引号掩码，折行结果逐字不变。均守在 `CE_BOOK_FIXES` 与 `XTianqiSecrets.on(s)` 下，西游档零变动、关开关完整退回。
+- **验证**：专项 `xiyou_t956_ce_book_bag` 69/69（87 件逐件断言＋20 件走真实使用入口＋4 处 CE 修复＋41 件心法全量 6 步正→逆→邪→正→邪→逆精准切换＋别处同号招不丢＋满格切固定心法＋存读档后切路＋1386 正练门槛与不消耗＋24 本精通满 5★ 拦截不消耗＋P3-1 折行掩码逐位一致与线性耗时＋西游/开关反证）；直接相关回归全过（返修 2 实跑 `xiyou_skin_text` 21/21、`xiyou_t954_skill_book_bag` 84/84、`xiyou_tianqi_secrets` 102/102、`xiyou_item_use` 13/13、`xiyou_t948_save_switch` 130/130；返修 1 另跑过 `xiyou_tianqi_general_books_b2` 46/46、`xiyou_tianqi_gear_card` 138/138）；`语法检查.py` 1775 个 `.gd` 0 问题、`发行空壳.py check` 161 脚本 1767 函数 0、`工具回归.py` 27/27 全过（含天启篇存档登记、切档缓存登记）；没跑云端（按派单只跑专项与直接相关几场，不推云端，留给合批）。
 - 不出补丁。
 
 ## 交接板
 
-- 下一步：T956 返修 1 已交，待复核与合批；分支未动 `tianqi_elements.gd` 与 `elements_table.json`，与 T961 零冲突。
+- 下一步：T956 返修 2 已交，待复核与合批；分支未动 `tianqi_elements.gd` 与 `elements_table.json`，与 T961 零冲突。
 - 用户试玩说明：启封档打开背包选中任意心法、元素转换书、小药丸、精通书、前置技能书或《暴爽秘籍+》，右侧即按技能书同一版式完整显示所学招式与条件，折行不再拆开属性项与引号招名；嘤元经正练列全 6 招；小药丸弯道超车与遥遥领先四阶数值拉开差距；穿心枪术精通／望舒御月／天魔法／九日余晖 4 处原版学错或误删招已在启封修复。
 - 需要用户决定：无。
 
@@ -69,6 +70,15 @@
 
 - 补全四字复合属性衔接对、名与数值绑定（「魔攻 +2%」「最大魔法 +2%」整项换）、短引号名不拆（「弯道超车I」「遥遥领先I」「火球术」等 ≤14 字引号块不腰斩）；仅启封态生效，西游档零变动。
 
+## 返修 2（心法切换清干净＋原招还原＋1386 正练门槛＋精通 5★ 拦截＋折行 P3-1）
+
+1. **41 件心法通用切路规则（零逐件手写）**：`_scan_xinfa_ce` 自动扫描 41 件带正/逆/邪练心法（40 个 CE，77 与 1381 共用 CE 1088），自动推出各路学招 `learns`、替换原招 `replace_forgets`（排除三路自身技能）、前置 `prereqs` 及条件二选一分支 `alt_learns`（如 1373 吕布 `var[14]==1` 破限 4767 vs 常规 4770）。`MVEventCore` 进出 402 分支时调 `XTianqiSecrets.xinfa_begin` / `xinfa_commit`：切路前仅撤回本书上次赋予的 `granted` 并还回本书吃掉的 `removed` 原招；若新路前置未满足（如 1390 晴明缺 5434）或满格拦截，则完整回滚保住旧路；切路成功后恢复任何被原版盲删循环误删的别处同号招（保证别处学来的同号招绝不丢），并将 `{route, granted, removed}` 存入已注册存档分区 `flags.tianqi.secrets.actors[aid].xinfa[ce_id]`，读档 `fill()` 清洗保留，存读档后再切同样精准；固定角色心法满格时按净增格数放行切换。
+2. **被替换原招切走还回**：凡某路替换掉的原招（如 1386 逆/邪吃 2199、1378 邪吃 3644、1364 邪吃 3673、1366 邪吃 3688、1373 邪吃 3519/2766/2767、1392 三路各吃 7493/7499/7500 等）自动记入 `removed`，切到另两路时全数还回并自然满足目标路前置。
+3. **1386 九日余晖正练门槛恢复**：`CE 1336` 正练恢复 `111 [4, 59, 3, 2199]` 门槛，首次无 2199 时弹原版提示「大羿还未学会金乌矢*羿，无法领悟此心法！」并 `126` 退书不消耗；已经练过这本任意一路的算满足（切回正练还回 2199 或外因失去 2199 仍放行）；正练只给 6901，不带 6902/6904。
+4. **24 本 5★ 精通书满星提示不消耗**：`_scan_mastery_ce` 自动识别全部 24 本 5★ 精通书（1876..1888、1890..1900）的满星技能 `ke`；`item_learn_reason` 拦截返回「「XX」已满 5★，无需再用」（选人行标「已满 5★」，真实使用入口 0 消耗），并在 CE `var[350]==5` 分支补 `126` 退书双保险。
+5. **折行 P3-1**：`XSkinText._short_quote_mask` 按段单遍 O(n) 预计算短引号掩码并传入 `_fit_end` / `_cut_ok` / `_in_token` / `_fix_widow`，消除逐字回扫的平方级退化；20 种边界样例逐位比对与旧 `_in_short_quote` 100% 等价，6000 字长文毫秒级完成。
+6. **西游档与开关回退**：全部新增逻辑均守在 `CE_BOOK_FIXES` 与 `XTianqiSecrets.on(s)` 下；西游档零变动零存档字段，关 `CE_BOOK_FIXES = false` 完整退回原版。
+
 ## 动了的共用函数和开关
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
@@ -76,8 +86,10 @@
 | `XSkinItemPage.card_data` | 11 处调用（`git grep -nE 'XSkinItemPage\.card_data[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 11 处逐处结论：仅启封且 `BOOK_DEFER_TARGETS == true` 且非 `code 43` 的 87 件公共事件秘籍走 `XTianqiSkinShow.dress_ce_book_card` 补齐技能卡分节并开 `fold = true`；装备、药水、材料、`code 43` 技能书、西游档均不变；`actor_advanced`、`skin_crafting_page`(2 处)、`skin_gear_detail`、`skin_item_page`(2 处)、`skin_merchant_page`、`skin_shop_page`、`skin_star_warehouse_page`、`skin_warehouse_page`、`tianqi_jinran_page` 全部兼容 |
 | `XSkinItemPage.build_skill_section` | 新增共用辅助（`skin_item_page.gd`、`tianqi_skin_show.gd`） | 从原 `card_data` `code 43` 分支无损抽出，供两类书共用，行为与 T954 完全一致（`xiyou_t954_skill_book_bag` 84/84 全过） |
 | `XSkinItemPage.BOOK_DEFER_TARGETS` | 复用既有开关（`skin_item_page.gd`、`item_scene.gd`、`tianqi_skin_show.gd`） | `false` 时 87 件公共事件秘籍完整退回旧版面，专项反证通过 |
-| `XTianqiSecrets.touches_rec` / `rec_view` / `CE_BOOK_FIXES` | 2 处调用（`xdb.gd:307-308`，`git grep -nE 'XTianqiSecrets\.(touches_rec|rec_view)' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 2 处逐处结论：仅在启封态且 `CE_BOOK_FIXES == true` 对 4 个公共事件（1011/1080/1167/1336）返回修正副本；西游档 `on()` 恒 false 零变动；关开关精确退回原版 |
-| `XSkinText._in_token`（通过 `wrap_ranges` / `wrap_lines` / `line_count`） | 20 处调用（`git grep -nE 'XSkinText\.' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 20 处逐处结论：全部新增保护均守在 `XTianqi.active(XState.current)` 下，西游档零变动；超宽时 `_fit_end` 保留硬切兜底不死循环，`xiyou_skin_text` 21/21、`xiyou_tianqi_gear_card` 138/138、`xiyou_t954_skill_book_bag` 84/84 全过 |
+| `XTianqiSecrets.touches_rec` / `rec_view` / `CE_BOOK_FIXES` | 2 处调用（`xdb.gd:307-308`，`git grep -nE 'XTianqiSecrets\.(touches_rec|rec_view)' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 2 处逐处结论：仅在启封态且 `CE_BOOK_FIXES == true` 对 4 个逻辑修复 CE（1011/1080/1167/1336）及 24 个 5★ 精通书 CE 满星退书返回修正副本；西游档 `on()` 恒 false 零变动；关开关精确退回原版 |
+| `XTianqiSecrets.xinfa_begin` / `xinfa_commit` | 2 处调用（`mv_event_core.gd:157,313`，`git grep -nE 'XTianqiSecrets\.(xinfa_begin|xinfa_commit)' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 2 处逐处结论：仅在启封态且 `CE_BOOK_FIXES == true` 进出 41 件心法 CE 的 402 分支时做事务式切路与原招还原；西游档或关开关恒直接返回 `{}`／无操作，发行空壳自动落为空实现 |
+| `XTianqiSecrets.item_learn_reason` | 3 处调用（`item_scene.gd:1014,1067`、`tianqi_skin_show.gd:206`，`git grep -nE 'XTianqiSecrets\.item_learn_reason' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 3 处逐处结论：仅在启封态且 `CE_BOOK_FIXES == true` 新增 24 本精通书满 5★ 提示拦截与固定角色心法切路净增格数放行；西游档与关开关零变动 |
+| `XSkinText._in_token`（通过 `wrap_ranges` / `wrap_lines` / `line_count`） | 20 处调用（`git grep -nE 'XSkinText\.' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd' '03_再刷重制_Godot/01_Godot工程/modes/**/*.gd'`） | 调用方 20 处逐处结论：全部新增保护均守在 `XTianqi.active(XState.current)` 下，西游档零变动；P3-1 改为按段 `_short_quote_mask` O(n) 预计算传入，兼容直接单点调用 `_in_token`，超宽时 `_fit_end` 保留硬切兜底不死循环，`xiyou_skin_text` 21/21、`xiyou_t954_skill_book_bag` 84/84 全过 |
 
 ## 玩家可见文字自审（小A 已按现有技能书口径定稿）
 
@@ -90,24 +102,23 @@
 | 前置双招／暴爽秘籍+ | `占 1 个秘籍格；需先学会「XX」，使用后替换原招`／`效果　学会技能「A」、「B」` | 忠实 CE 623/627/633/634/840 |
 | 技能精通书 | `占 1 个秘籍格；重复使用逐星进阶（1★～5★），后阶替换前阶`／`1★～5★` 逐星行 | 忠实 CE 1162..1185（1881 启封修复后 1★ 为 `5214 穿心枪术精通★`） |
 | 嘤元经正练（`4654`） | `效果：「火球术」、「冰刺术」、「土锥术」、「风旋术」、「电球术」、「风旋术*秘」伤害 +12%` | 查实 6 条 `SkillPass` 全部写全 |
+| 精通书满 5★ 拦截／选人标签 | `「XX」已满 5★，无需再用`／`已满 5★`（封印中加注） | 与现有「已习得／已学会」口径一致 |
 
 ## 验证
 
-- 专项 `xiyou_t956_ce_book_bag`：50/50，0 SCRIPT ERROR。
-- 返修 1 复跑直接相关回归 5 场全过（0 SCRIPT ERROR）：
+- 专项 `xiyou_t956_ce_book_bag`：69/69，0 SCRIPT ERROR（含返修 2 全量 41 件心法 6 步切换、别处同号招不丢、满格切路、存读档后切路、1386 正练门槛恢复与不消耗、24 本精通满 5★ 拦截不消耗、P3-1 折行掩码逐位一致与线性耗时、西游档与开关回退反证）。
+- 返修 2 复跑直接相关回归 5 场全过（0 SCRIPT ERROR）：
   - `xiyou_skin_text`：21/21
   - `xiyou_t954_skill_book_bag`：84/84
   - `xiyou_tianqi_secrets`：102/102
-  - `xiyou_tianqi_general_books_b2`：46/46
-  - `xiyou_tianqi_gear_card`：138/138
-  - （初交另跑过 `xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_3a` 90/90、`xiyou_tianqi_elements` 60/60、`xiyou_item_use` 13/13、`xiyou_text_batch23` 28/28）
+  - `xiyou_item_use`：13/13
+  - `xiyou_t948_save_switch`：130/130
+  - （返修 1／初交另跑过 `xiyou_tianqi_general_books_b2` 46/46、`xiyou_tianqi_gear_card` 138/138、`xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_3a` 90/90、`xiyou_tianqi_elements` 60/60、`xiyou_text_batch23` 28/28）
 - 数据校验与静态／工具检查：
-  - `天启篇数据校验.py`：全部通过（退出码 0）
-  - `天启篇通用书生成.py`（无参校验模式）：确定性一致（退出码 0），diff 精确仅在 `4654` 与 `5091～5098` 内
   - `语法检查.py`：1775 个 `.gd`，0 问题
-  - `发行空壳.py check`：161 个脚本，1765 个函数都有（退出码 0）
-  - `工具回归.py`：27/27 全部通过
-- 没跑云端：按派单只跑专项与直接相关几场，小A 车道不推云端，留给合批。
+  - `发行空壳.py check`：161 个脚本，1767 个函数都有（退出码 0）
+  - `工具回归.py`：27/27 全部通过（含天启篇存档登记、切档缓存登记）
+- 没跑云端：按派单只跑专项与直接相关几场，不推云端，留给合批。
 - 没测：安卓真机实测（手机横屏版面以 2340×1080＋`touch_override = 1` 实拍核验，已确认横屏口径）。
 
 ## 截图
@@ -121,3 +132,5 @@
 - 9ff084dc8 T956 启封背包心法、转换书、小药丸等 87 件走公共事件物品选中展示完整效果（含专项与双端实机截图 10 张）
 - 3d87a7493 T956 交付单
 - b861a05fa T956 返修 1：启封修 4 处原版公共事件错、折行不拆词引号、嘤元经写全 6 招并拉开小药丸四阶档位
+- 819ef12cf T956 返修 1 交付单
+- 6cb24760b T956 返修 2：41 件心法通用切路清旧还原招、1386 正练门槛、24 本精通满 5★ 拦截、折行引号 O(n) 预计算
