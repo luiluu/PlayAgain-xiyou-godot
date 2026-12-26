@@ -567,6 +567,9 @@ func _t938_review_fixes(_s: XState) -> void:
 	var a4999_on: String = flat_txt.call("armor", 4999)
 	XTianqiElements.DECK = old_deck
 	_check("T938 P2-11 敌方状态元素承伤按实战动态隐藏且恢复后自动写回", bad_211.is_empty() and a4288_on.contains("火焰承伤 +30%") and a4999_on.contains("雷电承伤 +10%"), [bad_211, a4288_on, a4999_on])
+	# T943：W:1063 普攻换成 884，必挂暗影印记，数值要上卡
+	var w1063: String = flat_txt.call("weapon", 1063)
+	_check("T943 暗影之击卡面写出暗影印记的承伤", w1063.contains("「暗影印记」：黑暗承伤 +20%，整场战斗"), w1063)
 	# P2-12：W:466 名刀 饮血按启封实际吸血倍率写 450%
 	var w466: String = flat_txt.call("weapon", 466)
 	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命") and not w466.contains("30%"), w466)
