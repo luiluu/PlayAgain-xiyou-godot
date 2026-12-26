@@ -159,11 +159,11 @@
 
 ## 优化登记草稿
 
-- O-待定（选招分帧）：`XSmartAI.WARM_FRAMES`。回退设 false，一帧算完。
-- O-待定（种族加成只扫一次）：`XDamage.RACE_SCAN_ONCE`。回退设 false。
-- O-待定（选招里敌人能力项只算一次）：`XEnemy.STILL_MEMO`。回退设 false。
-
-三条状态「保留」。
+| 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O-待定 | `modes/xiyou/battle/smart_ai.gd` `XSmartAI.WARM_FRAMES` | 启封智能选招一帧里算完全部估伤 | 自动行动和挂机时分几帧先算好，每帧约 16 毫秒 | 正式公式估伤最慢一次约 150 毫秒，一帧算完会卡；选出的招不变 | `XSmartAI.WARM_FRAMES = false` 一帧算完 | cc（T900） | 保留 |
+| O-待定 | `modes/xiyou/core/damage.gd` `XDamage.RACE_SCAN_ONCE` | 每段伤害都重扫种族加成 | 选招只读段里只扫一次 | 少算重复的，结果不变 | `XDamage.RACE_SCAN_ONCE = false` | cc（T900） | 保留 |
+| O-待定 | `modes/xiyou/core/enemy.gd` `XEnemy.STILL_MEMO` | 敌人的命中闪避类、特殊能力类每段重算 | 选招只读段里每只每项只算一次，有写入就作废 | 少算重复的，结果不变 | `XEnemy.STILL_MEMO = false` | cc（T900） | 保留 |
 
 ## 动了的共用函数和开关
 
@@ -188,7 +188,7 @@
 
 - 本机一场一场跑旧专项和本卡专项，前后共 298 个场景，每个场景最后一次跑都通过。除了一开始就改掉的，扫剩余旧专项时又扫出 11 个红，都是因为默认打开了；改的都是专项，没有放松断言，关的情形留了回退段。
 - 本卡改过的专项（过数/总数）：xiyou_help_card_sections 36/36； xiyou_skills_xcall 116/116； xiyou_tianqi_actor_notes 15/15； xiyou_tianqi_affix_roll 32/32； xiyou_tianqi_attack_line 131/131； xiyou_tianqi_brand 253/253； xiyou_tianqi_card_cast 15/15； xiyou_tianqi_horsemen_battle 155/155； xiyou_tianqi_main_sub 53/53； xiyou_tianqi_random 80/80； xiyou_tianqi_real_swap 69/69； xiyou_tianqi_skill_affix 98/98； xiyou_tianqi_skill_level 57/57； xiyou_tianqi_skill_peak 98/98； xiyou_tianqi_skill_text 86/86； xiyou_tianqi_skill_uses 73/73； xiyou_tianqi_skills 258/258； xiyou_tianqi_smart_ai_eval 70/70； xiyou_tianqi_t662 37/37； xiyou_tianqi_t703 21/21； xiyou_tianqi_t778_suit_signatures 31/31； xiyou_tianqi_t850_old_skills 56/56； xiyou_tianqi_t900 46/46； xiyou_tianqi_t935 64/64； xiyou_tianqi_weak_1a 227/227； xiyou_tianqi_weak_1c 119/119； xiyou_tianqi_weak_2a 240/240； xiyou_tianqi_weak_affix 101/101； xiyou_tianqi_weak_b1 32/32； xiyou_tianqi_weak_b1b 130/130； xiyou_tianqi_weak_b2 61/61； xiyou_tianqi_weak_b2b 70/70； xiyou_tianqi_weak_b3_mix 26/26； xiyou_tianqi_weak_b3a 236/236； xiyou_tianqi_weak_b3b 269/269； xiyou_tianqi_weak_b5a 347/347； xiyou_tianqi_weak_b5b 200/200； xiyou_tianqi_weak_c2b 211/211；
-- 并入 dev.1108 后补跑 32 场，全过：两边都动到的，加上 main 新改的。其余场景是在 dev.1106 或 dev.1107 上跑的，没在 dev.1108 上重跑，留给合批的整套。
+- 并入 dev.1108 后补跑 39 场，全过：两边都动到的、main 新改的，还有 7 场原先只在并 main 之前跑过的。其余场景是在 dev.1106 或 dev.1107 上跑的，没在 dev.1108 上重跑，留给合批的整套。
 - 语法检查、发行空壳 check、天启篇数据校验在 dev.1108 上通过。工具回归在 dev.1106 上通过。
 - 云端选测：没跑云端。选测把本分支判为整轮，按规矩留给合批。
 - 云端量数走 ci-bench：联动 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51862682891 和 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51864049196 ；陈醉步 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51867558117 和 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51868562711 。
