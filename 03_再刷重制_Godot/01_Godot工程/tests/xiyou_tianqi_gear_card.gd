@@ -226,7 +226,7 @@ func _t938_rules(_s: XState) -> void:
 		["weapon", 1742, ["每层每回合受到（魔攻 ×3 ＋ 物攻 ×3） ×等级伤害"], []],
 		["weapon", 1851, ["自身附加「死亡之眼」", "每层每回合受到物攻 ＋ 魔攻伤害"], ["死亡诅咒"]],
 		["armor", 3604, ["每回合损失生命 25%"], ["掉血", "30%"]],
-		["armor", 1191, ["目标附加「污染者」", "每回合受到 最大生命 ×0.03 持续伤害，整场战斗"], []],
+		["armor", 1191, ["目标附加「污染者」", "每回合受到最大生命 3% 持续伤害（对首领每回合至多 5%），整场战斗"], []],
 		["armor", 1906, ["自身「必中」", "全部技能必中"], []],
 		["armor", 4336, ["+10% 伤害"], ["邪光领域", "愤怒状态"]],
 	]
@@ -385,10 +385,15 @@ func _t938_review_fixes(_s: XState) -> void:
 	XTianqiSkills.reload_table()
 	XBattler._state_param_cache.clear()
 	_check("T938 P2-1 等号多空格修后自动上卡、关开关不上假六维", bad_21c.is_empty(), bad_21c)
-	# T898：W:1847 魔魂之拥等开场双侧同状态合并为「敌我全体」、A:4536 来历移入背景 desc、表外深渊武器 8301 正常出卡
+	# T898：W:1847 魔魂之拥等开场双侧同状态合并为「敌我全体」、W:1848 概率不足 100% 写「敌我双方各 30% 概率全体」（P3-6）、W:1652 魔法满时 TP 回复补空格（P3-7①）、A:4536 来历移入背景 desc、表外深渊武器 8301 正常出卡
 	var b1847 := C.build(XGear.template("weapon", 1847))
 	var r1847: Array = (b1847.rows as Array).filter(func(r): return str(r.head) == "开场")
 	_check("T898 W1847 敌我全体合并为单行", r1847.size() == 1 and str(r1847[0].text).begins_with("敌我全体「魔拥」"), r1847)
+	var b1848 := C.build(XGear.template("weapon", 1848))
+	var r1848: Array = (b1848.rows as Array).filter(func(r): return str(r.head) == "开场")
+	_check("T898 P3-6 W1848 敌我双方各 30% 概率全体", r1848.size() == 3 and r1848.all(func(r): return str(r.text).begins_with("敌我双方各 30% 概率全体「妖影")), r1848)
+	var w1652_txt: String = flat_txt.call("weapon", 1652)
+	_check("T898 P3-7① W1652 魔法满时 TP 回复留空", w1652_txt.contains("魔法满时 TP 回复 +10%") and not w1652_txt.contains("魔法满时TP"), w1652_txt)
 	var b4536 := C.build(XGear.template("armor", 4536))
 	var a4536_bad_row: bool = (b4536.rows as Array).any(func(r): return str(r.text).contains("爬塔挑战赛") or str(r.text).contains("牧苏苏"))
 	_check("T898 A4536 来历归背景不在附加行", not a4536_bad_row and str(b4536.desc).contains("爬塔挑战赛的第二名奖励【牧苏苏】"), [b4536.desc, b4536.rows])
@@ -434,7 +439,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	var p23_cases := [
 		["weapon", 1849, ["爆伤 +50%，1 回合", "伤害 −200%，1 回合"], ["+400%"]],
 		["armor", 4330, ["自身附加「万仞」　全系伤害 +30%，整场战斗"], ["全系伤害 +200%"]],
-		["armor", 4976, ["自身「毁灭 2」　伤害 +30%，整场战斗"], ["+300%"]],
+		["armor", 4976, ["自身「毁灭2」　伤害 +30%，整场战斗"], ["+300%"]],
 		["armor", 1714, ["自身附加「卓越」　全系伤害 +30%，3 回合"], ["+50%"]],
 		["weapon", 1226, ["自身附加「卓越」　全系伤害 +30%，3 回合"], ["+50%"]],
 		["armor", 3753, ["爆伤 +50%，伤害 +15%，整场战斗"], ["+55%"]],
@@ -474,10 +479,10 @@ func _t938_review_fixes(_s: XState) -> void:
 	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露（W:1860 已在 dev.1108 改做深渊武器）
 	var a4331: String = flat_txt.call("armor", 4331)
 	var p25_cases := [
-		["armor", 1191, ["目标附加「污染者」　每回合受到 最大生命 ×0.03 持续伤害，整场战斗"], []],
+		["armor", 1191, ["目标附加「污染者」　每回合受到最大生命 3% 持续伤害（对首领每回合至多 5%），整场战斗"], []],
 		["armor", 4331, ["每回合结束受到施加者最大生命 1% 的伤害，1～3 回合", "每回合结束受到自己物攻 ×0.1 + 魔攻 ×0.1 的伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp", "×15"]],
 		["weapon", 1681, ["每回合回复 魔攻 ×6 生命，5 回合"], []],
-		["weapon", 732, ["每回合受到最大生命 29% 持续伤害，受疗 ×0.8，整场战斗"], []],
+		["weapon", 732, ["每回合受到最大生命 29% 持续伤害（对首领每回合至多 5%），受疗 ×0.8，整场战斗"], []],
 		["armor", 3604, ["每回合损失生命 25%，整场战斗"], []],
 		["armor", 4372, ["每回合损失生命 25%，整场战斗"], []],
 		["armor", 5198, ["自身「仙道·破虚」　前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%，整场战斗"], []],
@@ -589,16 +594,37 @@ func _t938_review_fixes(_s: XState) -> void:
 	# P2-12：W:466 名刀 饮血按启封实际吸血倍率写 450%
 	var w466: String = flat_txt.call("weapon", 466)
 	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命") and not w466.contains("30%"), w466)
-	# P3-7：灼伤VI 注明首领最多 5%，自身扣血不加首领注记（W:1858 已在 dev.1108 改做深渊武器）
+	# P3-7＋T944：凡真受首领每回合 5% 封顶的敌方持续扣血均统一写「（对首领每回合至多 5%）」，不叠两遍、不留旧句「首领最多」；自身扣血不误加（A:4328 敌我全体合为单行并保留封顶注记）
 	var bad_37 := []
-	for pair in [["armor", 3754], ["armor", 3757], ["weapon", 1593], ["weapon", 1612], ["weapon", 1886]]:
+	for pair in [
+		["armor", 3754, "每回合损失生命 8%（对首领每回合至多 5%）"],
+		["armor", 3757, "每回合损失生命 8%（对首领每回合至多 5%）"],
+		["weapon", 1593, "每回合损失生命 8%（对首领每回合至多 5%）"],
+		["weapon", 1612, "每回合损失生命 8%（对首领每回合至多 5%）"],
+		["weapon", 1886, "每回合损失生命 8%（对首领每回合至多 5%）"],
+		["weapon", 1127, "每回合损失生命 5%（对首领每回合至多 5%）"],
+		["weapon", 1141, "每回合受到最大生命 43% 持续伤害（对首领每回合至多 5%）"],
+		["weapon", 732, "每回合受到最大生命 29% 持续伤害（对首领每回合至多 5%）"],
+		["armor", 2617, "每回合受到最大生命 100% 持续伤害（对首领每回合至多 5%）"],
+		["weapon", 404, "每回合受到最大生命 4% 持续伤害（对首领每回合至多 5%）"],
+		["armor", 1191, "每回合受到最大生命 3% 持续伤害（对首领每回合至多 5%）"],
+		["weapon", 1731, "（对首领每回合至多 5%）"],
+		["weapon", 1415, "（对首领每回合至多 5%）"],
+		["weapon", 1666, "每回合损失生命 3%（对首领每回合至多 5%）"],
+		["weapon", 1674, "每回合损失生命 2%（对首领每回合至多 5%）"],
+		["armor", 4328, "敌我全体「邪目领域」"],
+	]:
 		var got: String = flat_txt.call(pair[0], pair[1])
-		if not got.contains("每回合损失生命 8%（首领最多 5%）"):
+		if not got.contains(pair[2]) or got.contains("首领最多") or got.count("对首领每回合至多 5%") != 1:
 			bad_37.append([pair, got])
-	var a3604_37: String = flat_txt.call("armor", 3604)
-	if a3604_37.contains("首领最多"):
-		bad_37.append(["A:3604", a3604_37])
-	_check("T938 P3-7 灼伤VI 首领掉血封顶 5% 注明、自身扣血不误加", bad_37.is_empty(), bad_37)
+	var r4328: Array = (C.build(XGear.template("armor", 4328)).rows as Array).filter(func(r): return str(r.head) == "开场")
+	if r4328.size() != 1 or not str(r4328[0].text).contains("（对首领每回合至多 5%）"):
+		bad_37.append(["A:4328_merge", r4328])
+	for self_pair in [["armor", 3604], ["armor", 4327], ["armor", 4310]]:
+		var sg: String = flat_txt.call(self_pair[0], self_pair[1])
+		if sg.contains("首领最多") or sg.contains("对首领每回合至多"):
+			bad_37.append([self_pair, sg])
+	_check("T938 P3-7＋T944 首领掉血封顶 5% 统一注明、不叠写、自身扣血不误加", bad_37.is_empty(), bad_37)
 	# dev.1108 并入校验：深渊武器数据直出完整保留
 	var bad_abyss := []
 	for pair in [["weapon", 1858, "「灼瞳」"], ["weapon", 1859, "「拔枪」"], ["weapon", 1860, "「怒龙之咬」"], ["weapon", 1868, "「余火」"]]:

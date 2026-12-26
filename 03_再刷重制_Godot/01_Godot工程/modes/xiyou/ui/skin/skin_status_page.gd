@@ -373,7 +373,7 @@ static func body_ops(a: XActor, p: int) -> Array:
 			if str(aop[0]) == "text" and str(bop[0]) == "text" and is_equal_approx(float(aop[3]), float(bop[3])) and float(aop[2]) > 800.0:
 				var lb := str(aop[1])
 				var vl := str(bop[1])
-				if (vl == "0%" and lb in ["爆伤加成", "伤害加成", "再次行动", "战技连击", "魔法连击"]) or (vl == "100%" and lb in ["战技消耗", "魔法消耗"]):
+				if (vl == "0%" and lb in ["爆伤加成", "伤害加成", "再次行动", "战技连击", "魔法连击"]) or (vl == "100%" and lb in ["战技消耗", "魔法消耗", "魔法类消耗"]):
 					aop[8] = dim_hex
 					bop[8] = dim_hex
 	if p == 0 and XSkinList.T366_V1:   # T372：没穿装备的栏位画淡色空槽（栏位名用最暗字色）；T366_V1 关＝照旧不画

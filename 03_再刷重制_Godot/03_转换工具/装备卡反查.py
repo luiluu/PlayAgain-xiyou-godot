@@ -550,7 +550,7 @@ def fmt_num(v):
     return "{:,}".format(int(head)) + ("." + tail if tail else "")
 
 
-def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_pool, combat_rules, put):
+def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, split_caps, live_pool, combat_rules, put):
     """通道五：对装备挂上的每个状态逐项核对「六维、增伤/爆伤（含 self 封顶）、承伤/减伤（含我方相加与敌方屏蔽）、命中闪避/敌方暴击上限、回血封顶/首领掉血封顶、归池/停用（含停用禁写增伤）、再动清理、复活概率、吸血倍率、持续回合、效果程序、去重」"""
     note = v["note"]
     push_pats = [
@@ -590,7 +590,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
         return bare(str(s).replace("不详", "不祥").replace("奥数", "奥术"))
 
     def _row_is_both(b):
-        return b.startswith("敌我全体") or bool(re.match(r"^\d+%\s*概率敌我全体", b))
+        return b.startswith(("敌我全体", "敌我双方各")) or bool(re.match(r"^\d+%\s*概率敌我全体", b))
 
     def _row_is_enemy(b):
         return b.startswith(("敌方全体", "随机一名敌人", "目标附加", "目标下次暴击")) or bool(re.match(r"^\d+%\s*概率(?:敌方全体|随机一名敌人|目标附加|目标下次暴击)", b))
@@ -608,6 +608,10 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
 
     # 逐行做 P2-2 防重复/防矛盾检查（每行独立检查，不把多行同名状态拼一起误报）
     for lbl_r, row_b in state_rows:
+        if "首领最多" in row_b:
+            put("miss", "状态行残留旧措辞", "应统一为「对首领每回合至多 5%」：「%s」" % row_b[:90])
+        if row_b.count("对首领每回合至多") > 1:
+            put("miss", "状态行封顶说明叠写两遍", "同一行出现多次「对首领每回合至多」：「%s」" % row_b[:90])
         bp = row_b.split("\u3000", 1)[1] if "\u3000" in row_b else (row_b.split("：", 1)[1] if "：" in row_b else "")
         if bp:
             if len(re.findall(r"(?:每段承伤|承伤每段)\s*[−-]\d", bp)) > 1:
@@ -814,8 +818,8 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                         pat_x = r"(?:%s)\s*%s%s" % (xp_pats[xi], sgn, re.escape(want_s))
                     if not re.search(pat_x, body_part):
                         put("miss", "状态 %d「%s」特性22·%d" % (sid, nm, xi), "实战应为 %s%s，卡面为「%s」" % ("+" if eff_xv > 0 else "−", want_s, body_part[:80]))
-                    if xi == 7 and xv < 0 and to_enemy and boss_neg_hrg_cap > 0 and abs(xv) * 100.0 > boss_neg_hrg_cap + 1e-6:
-                        want_boss = "首领最多 %d%%" % boss_neg_hrg_cap
+                    if xi == 7 and xv < 0 and xv > -1.0 + 1e-9 and to_enemy and boss_neg_hrg_cap > 0:
+                        want_boss = "对首领每回合至多 %d%%" % boss_neg_hrg_cap
                         if want_boss not in body_part:
                             put("miss", "状态 %d「%s」首领掉血封顶" % (sid, nm), "应注明「%s」，卡面为「%s」" % (want_boss, body_part[:80]))
 
@@ -868,6 +872,23 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                     want_a = fmt_num(abs(act_v) * 100.0) + "%"
                     if not re.search(r"再动\s*\+%s" % re.escape(want_a), body_part):
                         put("miss", "状态 %d「%s」再动" % (sid, nm), "实战应为「再动 +%s」，卡面为「%s」" % (want_a, body_part[:80]))
+
+        # T944：真受首领每回合 5% 封顶的敌方持续扣血状态（负 hrg 或 life-based DoT，无论是否走 _tq_state_note），都必须注明「对首领每回合至多 5%」
+        if to_enemy and boss_neg_hrg_cap > 0:
+            neg_hrg_sum = sum(float(tr["value"]) for tr in st.get("traits", []) if int(tr["code"]) == 22 and int(tr["dataId"]) == 7)
+            is_neg_hrg = neg_hrg_sum < -1e-9 and neg_hrg_sum > -1.0 + 1e-9
+            dot_rec = st.get("dot")
+            is_life_dot = False
+            if isinstance(dot_rec, dict) and not dot_rec.get("healing") and dot_rec.get("kind") not in ("unresolved", "tianqi", "damagedot"):
+                e_dt = abs_dot.get(sid, {})
+                if e_dt and str(e_dt.get("new", {}).get("mode", "")) != "raw" and str(e_dt.get("new", {}).get("pct_of", "mhp")) == "mhp":
+                    is_life_dot = True
+                elif re.search(r"\bb\.(?:hp|mhp|hp_rate)\b", st_note):
+                    is_life_dot = True
+            if is_neg_hrg or is_life_dot:
+                want_boss = "对首领每回合至多 %d%%" % boss_neg_hrg_cap
+                if want_boss not in body_part:
+                    put("miss", "状态 %d「%s」首领掉血封顶" % (sid, nm), "应注明「%s」，卡面为「%s」" % (want_boss, body_part[:80]))
 
         # 5) 持续回合核对（P2-5）
         auto = int(st.get("autoRemovalTiming", 0))
@@ -945,6 +966,7 @@ def check(d):
     states = load_states()
     abs_data = json.loads((MODE / "tianqi_data/abs_rescale.json").read_text(encoding="utf8"))
     abs_sx = {int(e["id"]): e for e in abs_data.get("entries", []) if e.get("kind") == "state_shuxing"}
+    abs_dot = {int(e["id"]): e for e in abs_data.get("entries", []) if e.get("kind") == "state_dot"}
     ref_d = abs_data.get("base", {}).get("shuxing_ref", {})
     abs_ref = [float(ref_d.get(sk, 0.0)) for sk in ("mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk")]
     dl_data = json.loads((MODE / "tianqi_data/damage_ledger.json").read_text(encoding="utf8"))
@@ -974,7 +996,7 @@ def check(d):
         v["zero"] = zero
         v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
         # 通道五：状态六维、增伤/封顶、承伤(含敌方屏蔽/我方相加)、命中闪避(含敌方暴击上限)、回血/首领掉血封顶、归池/停用、再动清理、复活概率、吸血倍率、持续回合、效果程序逐项比对
-        check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_pool, combat_rules, put)
+        check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, split_caps, live_pool, combat_rules, put)
         # 通道 5f（P2-12）：换普攻招式自带 <HP Life Steal> 按启封实算倍率核对（如 W:466 30% -> 450%）
         for m_ra in re.finditer(r"<Replace Attack:\s*(\d+)>", v["note"]):
             sk_ra = skills.get(int(m_ra.group(1)), {})

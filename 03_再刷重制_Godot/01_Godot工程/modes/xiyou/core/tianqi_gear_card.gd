@@ -652,7 +652,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 			whens[when][gain] = whens[when].get(gain, []) + [XP[i] if x else PARAM[i]]
 			keys[("x%d" if x else "p%d") % i] = num
 		for when in whens:   # 同一个条件、同样的数并成一句
-			parts.append(when + "，".join(PackedStringArray(whens[when].keys().map(func(g): return "%s %s" % ["全属性" if whens[when][g].size() == 8 else "、".join(PackedStringArray(whens[when][g])), g]))))
+			parts.append(_space(when + "，".join(PackedStringArray(whens[when].keys().map(func(g): return "%s %s" % ["全属性" if whens[when][g].size() == 8 else "、".join(PackedStringArray(whens[when][g])), g])))))
 		out_when = out_when or not whens.is_empty()
 		var push := push_rows(str(sk.get("note", "")))
 		for r in push:
@@ -890,7 +890,9 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 				if show_turns != "" and show_turns != "常驻" and not has_dur:
 					t += "，" + show_turns
 			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "_who": who})
-	# T898：开场同时对「全队」与「敌方全体」挂同一状态、同概率且效果完全一致时（如 W:1847 魔魂之拥、乌鸦套等），合并为「敌我全体」
+	# T898：开场同时对「全队」与「敌方全体」挂同一状态、同概率且效果一致时（如 W:1847 魔魂之拥、W:1848、A:4328 等），合并为单行：
+	# 100% 写「敌我全体」，不足 100% 写「敌我双方各 N% 概率全体」（P3-6）；若仅差「（对首领每回合至多 N%）」则保留带封顶注记那份
+	var cap_rx := _rx("（对首领每回合至多 \\d+%）")
 	var merged := []
 	var skip := {}
 	for i in out.size():
@@ -901,7 +903,7 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 		if str(a.label) == "开场" and who_a in ["全队", "敌方全体"]:
 			var want_other := "敌方全体" if who_a == "全队" else "全队"
 			var pos_a := str(a.text).find(who_a)
-			var tail_a := (str(a.text).left(pos_a) + str(a.text).substr(pos_a + who_a.length())) if pos_a >= 0 else str(a.text)
+			var tail_a := cap_rx.sub((str(a.text).left(pos_a) + str(a.text).substr(pos_a + who_a.length())) if pos_a >= 0 else str(a.text), "", true)
 			var paired := -1
 			for j in range(i + 1, out.size()):
 				if skip.has(j):
@@ -909,14 +911,27 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 				var b: Dictionary = out[j]
 				if str(b.label) == "开场" and str(b._who) == want_other and str(b.sid) == str(a.sid) and int(b.pct) == int(a.pct):
 					var pos_b := str(b.text).find(want_other)
-					var tail_b := (str(b.text).left(pos_b) + str(b.text).substr(pos_b + want_other.length())) if pos_b >= 0 else str(b.text)
+					var tail_b := cap_rx.sub((str(b.text).left(pos_b) + str(b.text).substr(pos_b + want_other.length())) if pos_b >= 0 else str(b.text), "", true)
 					if tail_b == tail_a:
 						paired = j
 						break
 			if paired >= 0 and pos_a >= 0:
 				skip[paired] = true
-				a = a.duplicate()
-				a["text"] = str(a.text).left(pos_a) + "敌我全体" + str(a.text).substr(pos_a + who_a.length())
+				var b_pick: Dictionary = out[paired]
+				var base_row: Dictionary = b_pick if (str(b_pick.text).contains("对首领每回合至多") and not str(a.text).contains("对首领每回合至多")) else a
+				var base_who := str(base_row._who)
+				var base_txt := str(base_row.text)
+				var base_pos := base_txt.find(base_who)
+				a = base_row.duplicate()
+				var p_int := int(a.pct)
+				if p_int < 100:
+					var pfx := "%d%% 概率%s" % [p_int, base_who]
+					if base_txt.begins_with(pfx):
+						a["text"] = "敌我双方各 %d%% 概率全体" % p_int + base_txt.substr(pfx.length())
+					else:
+						a["text"] = base_txt.left(base_pos) + "敌我双方各 %d%% 概率全体" % p_int + base_txt.substr(base_pos + base_who.length())
+				else:
+					a["text"] = base_txt.left(base_pos) + "敌我全体" + base_txt.substr(base_pos + base_who.length())
 		a.erase("_who")
 		merged.append(a)
 	return merged
@@ -1036,27 +1051,31 @@ static func _humanize_state_formula(expr: String) -> String:
 	return _rx("\\s{2,}").sub(s, " ", true).strip_edges()
 
 
-## 从状态备注的 <DoT Formula: ...> 实读持续伤害（与 XTianqiBase 同源）
-static func _state_dot_text(st: Dictionary) -> String:
+## 从状态备注的 <DoT Formula: ...> 实读持续伤害（与 XTianqiBase、XTianqiCombat 同源）
+static func _state_dot_text(st: Dictionary, to_enemy := false) -> String:
 	var m := _rx("(?i)<DoT Formula:\\s*([^>]+)>").search(str(st.get("note", "")))
 	if m == null:
 		return ""
 	var id := int(st.get("id", 0))
 	var dot_e := XTianqiBase.abs_entry("state_dot", id)
 	var expr := m.get_string(1).strip_edges()
+	var cap_suffix := ("（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()) if (to_enemy and XTianqiCombat.state_boss_dot_capped(st)) else ""
 	if not dot_e.is_empty() and str(dot_e.get("new", {}).get("mode", "")) != "raw":
 		var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
 		var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
 		if dot_e.get("new", {}).has("base") and m_mat != null:
-			return "每回合受到生命上限 %d%% + 魔攻 ×%s 持续伤害" % [pct, m_mat.get_string(1)]
+			return "每回合受到生命上限 %d%% + 魔攻 ×%s 持续伤害%s" % [pct, m_mat.get_string(1), cap_suffix]
 		if pct > 0:
-			return "每回合受到生命上限 %d%% 持续伤害" % pct
+			return "每回合受到生命上限 %d%% 持续伤害%s" % [pct, cap_suffix]
+	var m_bmhp := _rx("(?i)^b\\.mhp\\s*\\*\\s*(\\d+(?:\\.\\d+)?)$").search(expr)
+	if m_bmhp != null:
+		return "每回合受到最大生命 %s%% 持续伤害%s" % [_n(float(m_bmhp.get_string(1)) * 100.0), cap_suffix]
 	var body := _humanize_state_formula(expr)
 	if body == "":
 		return ""
 	if body.contains("−") or body.contains("("):
-		return "每回合受到「%s」持续伤害" % body
-	return "每回合受到 %s 持续伤害" % body
+		return "每回合受到「%s」持续伤害%s" % [body, cap_suffix]
+	return "每回合受到 %s 持续伤害%s" % [body, cap_suffix]
 
 
 ## 从状态备注的 <Regen Formula: ...> 实读每回合回复
@@ -1141,7 +1160,10 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 	if re_note != "":
 		if to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
 			return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：启封牌组不读，待 T943 修复后自动恢复
-		return _clean(re_note)
+		var cleaned_re := _clean(re_note)
+		if to_enemy and XTianqiCombat.state_boss_dot_capped(st) and not cleaned_re.contains("对首领每回合至多"):
+			cleaned_re += "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
+		return cleaned_re
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
 	if _is_erudition_1450(st):
@@ -1207,7 +1229,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 		segs.append("封印" + "、".join(PackedStringArray(sealed_stypes)))
 	# 持续伤害 / 每回合回复
 	if sh == "" and po == "":
-		var dot_txt := _state_dot_text(st)
+		var dot_txt := _state_dot_text(st, to_enemy)
 		if dot_txt != "":
 			segs.append(dot_txt)
 		var reg_txt := _state_regen_text(st)
@@ -1243,10 +1265,10 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 		if x7 > 0.0 and XTianqiLedger.split_caps_on():
 			x7 = minf(x7, XTianqiLedger.split_cap_regen("actor_pct", 10.0))  # 角色自带每回合回血封顶 10%（cap_actor_hrg）
 		var seg_x7 := "每回合%s生命 %s%%" % ["回复" if x7 > 0.0 else "损失", _n(absf(x7) * 100.0)]
-		if x7 < 0.0 and to_enemy and XTianqiCombat.BOSS_NEG_HRG_CAP and XTianqiCombat.on():
-			var boss_cap := int(XTianqiBalance.data().get("combat_rules", {}).get("boss_neg_hrg_cap_pct", 0))
-			if boss_cap > 0 and absf(x7) * 100.0 > float(boss_cap) + 1e-6:
-				seg_x7 += "（首领最多 %d%%）" % boss_cap
+		if x7 < 0.0 and x7 > -1.0 + 1e-9 and to_enemy and XTianqiCombat.boss_dot_cap_pct() > 0:
+			var already_capped := segs.any(func(sg): return str(sg).contains("对首领每回合至多"))
+			if not already_capped:
+				seg_x7 += "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
 		segs.append(seg_x7)
 		cap.erase("x7")
 	if cap.has("x8"):

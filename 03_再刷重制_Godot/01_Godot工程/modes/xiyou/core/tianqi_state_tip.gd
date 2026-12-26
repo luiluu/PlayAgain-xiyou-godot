@@ -118,6 +118,11 @@ static func extract_hints(obj: Dictionary) -> Array:
 		for e in effs:
 			if e is Dictionary and int(e.get("code", 0)) == 21:
 				add_id.call(int(e.get("dataId", 0)))
+	var trs = obj.get("traits", [])
+	if trs is Array:
+		for tr in trs:
+			if tr is Dictionary and int(tr.get("code", 0)) == 32:
+				add_id.call(int(tr.get("dataId", 0)))
 	var seq = obj.get("yepSeq")
 	if seq is Dictionary:
 		var re_add := _rx("(?i)^add[_ ]state\\s+(\\d+)")
@@ -320,6 +325,33 @@ static func state_color(state_id: int) -> Color:
 			return COL_PERM
 
 
+## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
+const _SELF_ONLY_DOT_STATES := {
+	476: true, 480: true, 481: true, 637: true, 667: true, 737: true,
+	810: true, 823: true, 1838: true, 2014: true, 2019: true, 2020: true,
+	2567: true, 2770: true,
+}
+
+
+## T944：真受首领每回合 5% 持续扣血封顶且非自损代价的状态，在状态弹窗补「（对首领每回合至多 5%）」（统一口径、不叠两遍）
+static func _append_boss_dot_cap(st: Dictionary, text: String) -> String:
+	if text == "":
+		return ""
+	var cap := XTianqiCombat.boss_dot_cap_pct()
+	if cap <= 0:
+		return text
+	var t := _rx("（首领最多\\s*%d%%）" % cap).sub(text, "（对首领每回合至多 %d%%）" % cap, true)
+	if t.contains("对首领每回合至多"):
+		return t
+	var id := int(st.get("id", 0))
+	if _SELF_ONLY_DOT_STATES.has(id) or not XTianqiCombat.state_boss_dot_capped(st):
+		return t
+	var tail := "（对首领每回合至多 %d%%）" % cap
+	if t.ends_with("。"):
+		return t.left(t.length() - 1) + tail + "。"
+	return t + tail
+
+
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
 static func effect_text(st: Dictionary) -> String:
 	if st.is_empty():
@@ -329,18 +361,41 @@ static func effect_text(st: Dictionary) -> String:
 	var elem_dt := XTianqiElementEffects.state_detail(id)
 	if elem_dt != "":
 		return _clean_state_text(elem_dt)
+	# 1.5 启封下按 abs_rescale state_dot 换算或 b.mhp*小数 的持续伤害状态（如撕裂 164、中毒 35、火海 243、怨毒 261、污染者 95），
+	# 不被原版 <StateNote> 里的死常数（如「扣除3000点伤害」）截胡，直接按启封实算输出并统一补首领封顶说明
+	var note := str(st.get("note", ""))
+	if XTianqi.active(XState.current):
+		var m_dot0 := _rx("(?i)<DoT Formula:\\s*([^>]+)>").search(note)
+		if m_dot0 != null:
+			var dot_e0 := XTianqiBase.abs_entry("state_dot", id)
+			var expr0 := m_dot0.get_string(1).strip_edges()
+			var dot_line := ""
+			if not dot_e0.is_empty() and str(dot_e0.get("new", {}).get("mode", "")) != "raw":
+				var pct0 := int(roundf(float(dot_e0.get("new", {}).get("pct", 0))))
+				var m_mat0 := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr0)
+				if dot_e0.get("new", {}).has("base") and m_mat0 != null:
+					dot_line = "每回合受到最大生命 %d%% ＋ 魔攻 ×%s 持续伤害" % [pct0, m_mat0.get_string(1)]
+				elif pct0 > 0:
+					dot_line = "每回合受到最大生命 %d%% 持续伤害" % pct0
+			else:
+				var m_bmhp0 := _rx("(?i)^b\\.mhp\\s*\\*\\s*(\\d+(?:\\.\\d+)?)$").search(expr0)
+				if m_bmhp0 != null:
+					dot_line = "每回合受到最大生命 %s%% 持续伤害" % XTianqiSkillCategory._fmt_num2(float(m_bmhp0.get_string(1)) * 100.0)
+			if dot_line != "":
+				var dot_capped := _append_boss_dot_cap(st, _clean_state_text(dot_line))
+				var tr_txt := XPartyStatusPanel.trait_description(st)
+				return dot_capped if tr_txt == "" else (dot_capped + "；" + _clean_state_text(tr_txt))
 	# 2. 复用队伍状态页 XPartyStatusPanel.description（<StateNote> → trait_description → 1号/行动限制）
 	var base_desc := XPartyStatusPanel.description(st)
 	if base_desc != "" and base_desc.strip_edges() != str(st.get("name", "")).strip_edges():  # 原版有几个状态的说明只把名字又写一遍
-		return _clean_state_text(base_desc)
+		return _append_boss_dot_cap(st, _clean_state_text(base_desc))
 	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
 	if re_note != "":
-		return _clean_state_text(re_note)
+		return _append_boss_dot_cap(st, _clean_state_text(re_note))
 	# 戮仙印记的加成写在伤害结算里（battle_logic 认 5576、5577 两招），状态数据里没有可读的字：倍率从同一处取
 	if id == MARK_STATE and XStateEffects.FIX_MARK_5576:
 		return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
 	# 3. 补充从备注标签实读（覆盖原版无 <StateNote> 也无 traits 的 19 个技能状态）
-	var note := str(st.get("note", ""))
 	if note == "":
 		return ""
 	var parts := []
@@ -416,7 +471,7 @@ static func effect_text(st: Dictionary) -> String:
 				var rp := int(roundf(float(mr.get_string(1)) * 100.0))
 				if rp > 0:
 					parts.append("受到生命伤害 −%d%%" % rp)
-	return _clean_state_text("；".join(PackedStringArray(parts)))
+	return _append_boss_dot_cap(st, _clean_state_text("；".join(PackedStringArray(parts))))
 
 
 static func _humanize_formula(expr: String) -> String:

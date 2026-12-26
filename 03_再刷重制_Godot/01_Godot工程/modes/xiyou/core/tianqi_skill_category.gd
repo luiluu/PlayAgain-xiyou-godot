@@ -1000,6 +1000,7 @@ static func _space_cjk_num(s: String) -> String:
 	t = _prx("([\\x{4e00}-\\x{9fff}])±\\s*").sub(t, "$1 ±", true)
 	t = _prx("([^\\s（(])±\\s*").sub(t, "$1 ±", true)
 	t = _prx("±\\s+(\\d)").sub(t, "±$1", true)
+	t = _prx("「([^」\\n]*[\\x{4e00}-\\x{9fff}]) (\\d+)」").sub(t, "「$1$2」", true)  # P3-7④：书名号内状态名尾号不插空格（如「超赛1」整段可点）
 	t = _prx(" {2,}").sub(t, " ", true)
 	return t
 
@@ -2188,7 +2189,7 @@ static func _approx_damage(sid: int, actor) -> String:
 		var agi := float(actor.agi)
 		var luk := float(actor.luk)
 		if agi <= luk:
-			return "每段约 3000 · %d 段" % hits
+			return "敏捷不高于幸运时伤害很低 · %d 段" % hits
 		var v := 3000.0 + (agi - luk) * float(cfg[0]) * (1000.0 + agi + luk) / 1000.0
 		return "每段约 敏捷 ×%.1f · %d 段" % [v / maxf(agi, 1.0), hits]
 	# 3. 火遁 4 招（魔攻 × 当前魔法）与水遁 4 招（魔攻 × 最大魔法）
@@ -2208,19 +2209,20 @@ static func _approx_damage(sid: int, actor) -> String:
 		var mat := maxf(float(actor.mat), 1.0)
 		var v := 3000.0 + mat * float(cfg[0]) * (1.0 + float(actor.mmp) / float(cfg[1]))
 		return "约 魔攻 ×%.1f" % (v / mat)
-	# 4. 老版剑*非天 5 招（双攻 × 熟练度与暴击率）
+	# 4. 老版剑*非天 5 招（双攻 × 熟练度与暴击率；10483 含剑诀进度与等级倍率，无论有无角色都不给约数）
+	if sid == 10483:
+		return "伤害随双攻、暴击率与剑诀进度提升"
 	const FEITIAN := {
 		10073: [25.0, 1.5, 2, true],
 		10074: [35.0, 2.0, 2, false],
 		10075: [55.0, 3.0, 4, false],
 		10076: [45.0, 2.5, 3, false],
-		10483: [15.0, 1.0, 1, false],
 	}
 	if FEITIAN.has(sid):
 		var cfg: Array = FEITIAN[sid]
 		var hits := int(cfg[2])
 		if not has_a:
-			return "伤害随双攻、暴击率与剑诀进度提升" if sid == 10483 else "每段伤害随双攻、暴击率与熟练提升 · %d 段" % hits
+			return "每段伤害随双攻、暴击率与熟练提升 · %d 段" % hits
 		var atk := float(actor.atk)
 		var mat := float(actor.mat)
 		var s := maxf(atk + mat, 1.0)

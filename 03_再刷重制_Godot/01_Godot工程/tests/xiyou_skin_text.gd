@@ -161,8 +161,12 @@ func _narrow_terminates(f: Font) -> void:
 		check("narrow_covers_%d" % int(w), joined == text and not rs.is_empty(), [w, rs.size(), joined])
 
 
-# ---- T898：两字属性词（物攻、魔攻、双抗等）折行时不拆成两行 ----
+# ---- T898：两字属性词（物攻、魔攻、双抗等）折行时不拆成两行（P3-9：仅限启封档生效，西游档零改动） ----
 func _stat_pairs_unsplit(f: Font) -> void:
+	var prev_state := XState.current
+	var tq_s := XTianqi.start_new_game(3, "jianxian", [1, 2, 8, 9, 10])
+	XTianqi.take_pending()
+	XState.current = tq_s
 	var samples := [
 		["每段物攻 ×2 ＋ 魔攻 ×2，附带双抗 −10%", ["物攻", "魔攻", "双抗"]],
 		["自身最大生命与最大魔法各提升 10%，物抗与魔抗同步提高", ["生命", "魔法", "物抗", "魔抗"]],
@@ -184,6 +188,10 @@ func _stat_pairs_unsplit(f: Font) -> void:
 							split_hit.append("%s@%d" % [wd, w_px])
 					from = idx + wd.length()
 		check("stat_pairs_unsplit_" + words[0], split_hit.is_empty(), split_hit.slice(0, 6))
+	# P3-9 反证：西游档下二字词保护不触发（_in_token 返回 false）
+	XState.current = XState.new_game(3, 1, [8, 9, 10])
+	check("stat_pairs_xiyou_unaffected", not XSkinText._in_token("物攻", 1) and not XSkinText._in_token("最大生命", 1))
+	XState.current = prev_state
 
 
 # ---- 多色 spans：按区间切，拼回去等于每行原文 ----
