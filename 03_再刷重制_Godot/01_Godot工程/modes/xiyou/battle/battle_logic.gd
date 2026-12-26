@@ -210,6 +210,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	troop_id = troop
 	XWeakChallenge.battle_setup(s, troop)  # 弱者挑战 BattleManager.setup 包装：同步 10357，记最终战判定
 	XImportedBalance.set_acting(null)
+	XTianqiElements.hand = null  # T943
 	XTianqiBrand.sweep(s)  # T086-a：这份存档上还有上一场没还原的发作换人留底，先还原出战栏再开打
 	XTianqiSecrets.on_battle_start(s)  # T446 P2-1：进入下一场战斗时自动结束旧存档免费封印期
 	actors = s.battle_members()
@@ -368,7 +369,7 @@ func _turn_start_emit(entry: Dictionary) -> void:
 
 func _take_state_reserves() -> void:
 	for id in XStateEffects.take_reserves():
-		XBattleCommonEvent.reserve(self, id)
+		XBattleCommonEvent.reserve(self, id, null, null, XStateEffects.reserve_hand(id))
 
 
 ## T707：行动序列内把状态脚本刚预约的公共事件即时写入单槽（同原版 $gameTemp.reserveCommonEvent），返回是否实际写入
@@ -378,7 +379,7 @@ func flush_seq_state_reserves() -> bool:
 	var wrote := false
 	for id in XStateEffects.take_reserves():
 		if id > 0:
-			XBattleCommonEvent.reserve(self, id)
+			XBattleCommonEvent.reserve(self, id, null, null, XStateEffects.reserve_hand(id))
 			wrote = true
 	return wrote
 
@@ -660,7 +661,9 @@ func _battle_start_states(list = null) -> void:
 	XActor.batch_end()
 
 func _battle_start_states_now(list = null) -> void:
+	var prev_hand = XTianqiElements.hand
 	for a in (actors if list == null else list):
+		XTianqiElements.hold(a)  # T943：开战状态没有行动者，记下是谁带来的
 		for tag in a.battle_start_state_tags():
 			if _float("start_state") * 100.0 >= float(tag[2]):
 				continue
@@ -685,6 +688,7 @@ func _battle_start_states_now(list = null) -> void:
 				"StartWTPushState":
 					for x in actors:
 						_state_add(x, sid)
+	XTianqiElements.hold(prev_hand)
 	XTianqiSkills.start_turns(actors if list == null else list, alive(enemies))  # 天启篇技能重构：专属武器开局状态的回合数（金蝉子九锡拳套）
 	for a in actors:
 		a.refresh_passive()
@@ -3058,7 +3062,9 @@ func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false,
 	XTianqiOrbSets.begin_exec(self, u)  # T764 R1（P3-1）：剑魄按行动者独立出手帧，嵌套 execute 不互相踩序号
 	var prev_forcing := _exec_forcing
 	_exec_forcing = forcing
+	var prev_hand = XTianqiElements.hold(u)  # T943：这一招里挂的状态算 u 的
 	var logs := _execute_body(u, skill, chosen, forcing, stream_root)
+	XTianqiElements.hold(prev_hand)
 	_exec_forcing = prev_forcing
 	XTianqiOrbSets.end_exec(self, u)
 	if framed:
@@ -3578,10 +3584,15 @@ func is_substituting(b: XBattler) -> bool:
 ## 反射：行动作用到行动者自己。反击：目标对行动者普通攻击，原行动对该目标无效。
 ## dsPassiveSkill 必中（角色的 SkillCertainHit 被动）时不会被反射/反击。MV 不区分敌我。
 func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
+	var prev_hand = XTianqiElements.hold(u)  # T943：行动收尾的追击、派生直接走这里，不经 execute
+	var logs: Array
 	if not XTianqiQiling.on(self):
-		return _invoke_core(u, skill, t)
-	XTianqiQiling.invoke_begin(self)
-	return XTianqiQiling.invoke_end(self, _invoke_core(u, skill, t))  # 法宝浸染器灵（T599 R1）：监听要播的记录插到触发它的那条命中后面
+		logs = _invoke_core(u, skill, t)
+	else:
+		XTianqiQiling.invoke_begin(self)
+		logs = XTianqiQiling.invoke_end(self, _invoke_core(u, skill, t))  # 法宝浸染器灵（T599 R1）：监听要播的记录插到触发它的那条命中后面
+	XTianqiElements.hold(prev_hand)
+	return logs
 
 
 func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
@@ -3929,7 +3940,9 @@ func _state_context(u: XBattler, skill: Dictionary, t: XBattler, record := {}) -
 
 ## Game_Action.apply：行动者有道法「破甲」时，期间附加的破甲·真气（2705）用它的倍率（XZhenqi.pojia_actor）
 func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+	var prev_hand = XTianqiElements.hold(u)  # T943：反击、追击、派生各自的出手者
 	var out := _apply_wrapped(u, skill, t)
+	XTianqiElements.hold(prev_hand)
 	XTianqiMaSpar.refill(self, u)  # T880 切磋：这一下里不经扣血结算掉的血也记上、回满
 	return out
 
@@ -4486,7 +4499,9 @@ func _effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> void:
 	var resources := _action_resources
 	var previous_in_battle := resources.in_battle
 	resources.in_battle = random != null
+	var prev_hand = XTianqiElements.hold(u)  # T943
 	_apply_effect(u, t, eff, r)
+	XTianqiElements.hold(prev_hand)
 	resources.in_battle = previous_in_battle
 	_action_resources = previous
 	if owns_context:
