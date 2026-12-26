@@ -327,6 +327,56 @@ func _run() -> void:
 			bad_all_rate.append([row.map_id, row.enemy_id, dr.kind, dr.id, fmt, m2.rate_text, cell_lay.rate])
 	check("p2_2_all_rows_rate_unified_and_no_zero_str", bad_all_rate.is_empty() and true_zero_rows.is_empty() and tiny_lt001_rows.size() > 0,
 		[bad_all_rate.slice(0, 5), true_zero_rows.slice(0, 5), tiny_lt001_rows.size()])
+	# 返修 2-1：启封全库面板没有空名行，打敌人 960 不进包空名物品（西游档不动见第 4 节）
+	var empty_panel_rows := []
+	for row in all_drop_rows:
+		var dr0: Dictionary = row.drop
+		if str(dr0.item.get("name", "")).strip_edges() == "":
+			empty_panel_rows.append([row.map_id, row.enemy_id, dr0.kind, dr0.id])
+	var e960_rec := XDB.rec("Enemies", 960)
+	var tq_960_drops := XMapTransfer.drops(s, e960_rec)
+	var tq_960_has_empty := tq_960_drops.any(func(d): return str(d.item.get("name", "")).strip_edges() == "" or (int(d.kind) == 1 and int(d.id) == 2878))
+	check("r2_1_panel_no_empty_name_drops", empty_panel_rows.is_empty() and not tq_960_has_empty,
+		[empty_panel_rows.slice(0, 5), tq_960_has_empty])
+	var logic960 := XBattleLogic.new()
+	logic960.state = s
+	var e960 := XEnemy.new().setup(960, s.difficulty)
+	var ch960 := logic960.drop_chances(e960)
+	var ch960_all := logic960.drop_chances(e960, true)
+	var bad_ch960 := (ch960 + ch960_all).filter(func(c):
+		var tbl := "Items" if int(c.kind) == 1 else ("Weapons" if int(c.kind) == 2 else "Armors")
+		return str(XDB.rec(tbl, int(c.id)).get("name", "")).strip_edges() == "" or (int(c.kind) == 1 and int(c.id) == 2878))
+	var rolled960 := logic960._roll_drops(e960)
+	logic960.gain_drops(rolled960)
+	var bag_empty_items := s.items.keys().filter(func(k): return int(s.items[k]) > 0 and str(XDB.rec("Items", int(k)).get("name", "")).strip_edges() == "")
+	check("r2_1_battle_960_no_empty_drop_in_bag",
+		bad_ch960.is_empty() and not XTianqiDrop.row_open(s, 1, 2878, 0.00001, true, 960)
+		and s.item_count(2878) == 0 and bag_empty_items.is_empty(),
+		[bad_ch960, s.item_count(2878), bag_empty_items])
+	# 返修 2-2：技能 1014（弯引号“防御”）、2767（直引号"必中"）、2358/2430（无引号防御效果）可点词恢复；5343/5344「暴击率」与 2358「防御按攻防比例结算」不误标
+	var r2_skill_missing := []
+	var sp1014 := XTianqiStateTip.find_spans("复活队友，并为该队友施加一回合的“防御”状态", XTianqiStateTip.extract_hints(XDB.rec("Skills", 1014)))
+	if not sp1014.any(func(sp): return int(sp.state_id) == 2 and str(sp.name) == "防御"):
+		r2_skill_missing.append([1014, 2, "防御"])
+	for pair in [[2767, 527, "必中"], [2358, 235, "防御"], [2430, 235, "防御"]]:
+		var sk := XDB.rec("Skills", int(pair[0]))
+		var sk_cd := XHelpCard.skin_card_data(XHelpCard.content(sk, "skill"), sk, null)
+		var sk_hints := XTianqiStateTip.extract_hints(sk)
+		var matched := false
+		for ln in _collect_texts(sk_cd):
+			for sp in XTianqiStateTip.find_spans(XStatText.show(ln), sk_hints):
+				if int(sp.state_id) == int(pair[1]) and str(sp.name) == str(pair[2]):
+					matched = true
+					break
+			if matched:
+				break
+		if not matched:
+			r2_skill_missing.append(pair)
+	var no_5343 := XTianqiStateTip.find_spans("使用：进入战斗后所有敌人暴击率-50%，持续 3 回合", XTianqiStateTip.extract_hints(XDB.rec("Skills", 5343))).is_empty()
+	var no_5344 := XTianqiStateTip.find_spans("使用：进入战斗后所有队友暴击率 +100%，持续 3 回合", XTianqiStateTip.extract_hints(XDB.rec("Skills", 5344))).is_empty()
+	var no_def_formula := XTianqiStateTip.find_spans("基础伤害：700+己·物理攻击x7；防御按攻防比例结算", XTianqiStateTip.extract_hints(XDB.rec("Skills", 2358))).is_empty()
+	check("r2_2_skills_restored_and_no_false_hits", r2_skill_missing.is_empty() and no_5343 and no_5344 and no_def_formula,
+		[r2_skill_missing, no_5343, no_5344, no_def_formula])
 	# P2-2 反证：旧格式 "%.2f%%" 会把极小正掉率显示成 "0.00%"，共用函数返回 "<0.01%"；真 0 才返回 "0.00%"
 	var cp2_tiny0 := {"rate": 0.0, "raw_rate": 0.00011}
 	var cp2_tiny2 := {"rate": 0.002, "raw_rate": 0.002}
@@ -608,6 +658,9 @@ func _run() -> void:
 	xs.unlocked_maps[5] = true
 	xs.unlocked_maps[10] = true
 	XState.current = xs
+	# 返修 2-1 西游档不动确认：敌人 960 原表行在西游档不被启封空名过滤拦截
+	var xy_960_keeps_2878 := XMapTransfer.drops(xs, XDB.rec("Enemies", 960)).any(func(d): return int(d.kind) == 1 and int(d.id) == 2878)
+	check("r2_1_xiyou_unchanged_960", xy_960_keeps_2878 and XTianqiDrop.row_open(xs, 1, 2878, 0.00001, true, 960))
 	var xpage := XMapTransferScene.new()
 	add_child(xpage)
 	await frames(5)

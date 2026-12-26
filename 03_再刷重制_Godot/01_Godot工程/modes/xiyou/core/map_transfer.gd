@@ -168,6 +168,8 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 		if kind == 1 and s != null and (XTianqiSlotSwap.dead_book(s, show_id) or XTianqiWeaponRework.blocks_item(s, show_id)):
 			continue  # T868：天启篇不掉的灵兽、专武图纸，预览和图鉴也不列（同实战 drop_chances）
 		var item := XDB.rec(TABLES[kind], show_id)
+		if XTianqi.active(s) and str(item.get("name", "")).strip_edges() == "":
+			continue  # T959：启封过滤无名空白记录，传送掉落面板不显示；西游档不动
 		var raw_pct := (1.0 / float(d.denominator)) * base * (xm if XXmasRewards.row_rolls(float(d.denominator)) else 1.0) * 100.0
 		var rate := minf(XPower.js_round(raw_pct * 1000.0) / 1000.0, 100.0)
 		var fails := 0
