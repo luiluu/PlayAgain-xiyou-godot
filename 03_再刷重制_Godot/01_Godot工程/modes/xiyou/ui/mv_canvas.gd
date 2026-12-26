@@ -156,6 +156,12 @@ func text(s: String, x: float, y: float, max_w: float, align := "left", color :=
 	draw_set_transform(Vector2.ZERO)
 
 
+## 词条成色小方块（\TQG，T907）：跟同一行字的基线对齐
+func grade_tag(grade: String, x: float, y: float, size: int, lh: float, alpha := 1.0) -> void:
+	size = XFontScale.size(size)
+	XSkinNumRows.draw_tag(self, x, y + lh - (lh - size * 0.7) / 2.0, roundi(size * 0.9), font, XTianqiAffixText.grade_name(grade), XTianqiAffixText.grade_color(grade), XTianqiAffixText.grade_fill(grade), alpha)
+
+
 ## size：图标边长（Olivia 缩放窗口用 round(32×0.8)=26，按 MV blt 缩放）
 func icon(index: int, x: float, y: float, alpha := 1.0, size := 32.0) -> void:
 	var t := XUI.icon_texture(index)

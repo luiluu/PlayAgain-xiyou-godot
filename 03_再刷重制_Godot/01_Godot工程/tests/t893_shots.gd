@@ -8,7 +8,7 @@ var out_dir := ""
 var sample_only := false
 var step4_shots := false
 var polish_shots := false
-var cast4_shots := false  # T935 收尾 2：芙空、咩咩子文字最长的两招
+var cast4_shots := false  # T935：芙空、咩咩子、里德、奈叶卡面和两张被动
 var rework_shots := false  # 返修（cc）：普攻、凡技、玄技、天技、治疗、复活、辅助各抽两招
 
 
@@ -197,7 +197,7 @@ func _run() -> void:
 		for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
 			XUiSkin.touch_override = v[3]
 			await _win(v[1], v[2])
-			for pr in [[181, 11511, "fukong_ult"], [181, 11509, "fukong"], [182, 11543, "miemiezi_dive"], [182, 11544, "miemiezi_slash"]]:
+			for pr in [[181, 11511, "fukong_ult"], [181, 11509, "fukong"], [182, 11543, "miemiezi_dive"], [182, 11544, "miemiezi_slash"], [108, 5689, "nanoha"], [181, 11506, "fukong_passive"], [182, 11550, "miemiezi_passive"], [183, 11701, "reid"]]:
 				var aid := int(pr[0])
 				var sid := int(pr[1])
 				var sp := T.state(108, [aid])

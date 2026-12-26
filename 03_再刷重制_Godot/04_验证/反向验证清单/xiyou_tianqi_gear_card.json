@@ -1,0 +1,253 @@
+{
+  "tests": [
+    "xiyou_tianqi_gear_card"
+  ],
+  "items": [
+    {
+      "name": "词条不按天玄凡排",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_text.gd",
+      "find": "return by.perfect + by.fine + by.normal + by[\"\"]",
+      "replace": "return by.normal + by.fine + by.perfect + by[\"\"]"
+    },
+    {
+      "name": "数字项不带千分位",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "return {\"num\": group_nums(m.get_string(2)), \"name\": nm,",
+      "replace": "return {\"num\": m.get_string(2), \"name\": nm,"
+    },
+    {
+      "name": "分页丢掉换页那一行",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\t\tmore[kind] = list.slice(i, i + step)\n",
+      "replace": "\t\t\t\tmore[kind] = list.slice(i + step, i + step)\n"
+    },
+    {
+      "name": "洗词条成色字不上色",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/stat_text.gd",
+      "find": "\t\tif s.substr(at, 2) == g[0]:",
+      "replace": "\t\tif false and s.substr(at, 2) == g[0]:"
+    },
+    {
+      "name": "列表变化不走同一算法",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_equip_page.gd",
+      "find": "\t\t\t\td = int(l.delta)\n",
+      "replace": "\t\t\t\td = int(param_of(_rows_src[k].rec, mp) - param_of(scene._slot_item(), mp))\n"
+    },
+    {
+      "name": "折叠不还原",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_template_page.gd",
+      "find": "\tif _fold_by_data and not want_fold:",
+      "replace": "\tif false and not want_fold:"
+    },
+    {
+      "name": "西游档也走新排法",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\treturn on() and not obj.is_empty()",
+      "replace": "\treturn not obj.is_empty()"
+    },
+    {
+      "name": "数字项不折行",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_num_rows.gd",
+      "find": "for r in XSkinText.wrap_ranges(name, f, fs, maxf(w - nx, fs * 4.0)):",
+      "replace": "for r in [Vector2i(0, mini(name.length(), 6))]:"
+    },
+    {
+      "name": "按装备判断的效果又被吞掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\tif code_fx(obj) and _rx(CODE_FX_RX)",
+      "replace": "\t\tif false and _rx(CODE_FX_RX)"
+    },
+    {
+      "name": "七印词条取错地方",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_text.gd",
+      "find": "\tfor a in XTianqiWeaponAbsorb.entries(obj):  # 七印装备的词条另存一处，这里一起取",
+      "replace": "\tfor a in obj.get(\"tianqi_affixes\", []):"
+    },
+    {
+      "name": "七印套装不数身上的",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\t\thave[str(w.get(\"part\", \"\"))] = true",
+      "replace": "\t\t\t\tpass"
+    },
+    {
+      "name": "七印武器句子没上卡",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\tkv.append_array(qiyin_rows(obj))",
+      "replace": "\t\t\tpass"
+    },
+    {
+      "name": "按槽位的列表凡没有方块",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_text.gd",
+      "find": "\tif not fixed:\n\t\tit[\"tag\"] = grade_name(g)",
+      "replace": "\tif not fixed and g != \"normal\":\n\t\tit[\"tag\"] = grade_name(g)"
+    },
+    {
+      "name": "洗词条行退回文字",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/alien_workshop.gd",
+      "find": "\t\t\tif skin and n.has(\"num_item\"):",
+      "replace": "\t\t\tif false and n.has(\"num_item\"):"
+    },
+    {
+      "name": "背包装备列还是两列",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "\treturn 2 if list.size.x / 2.0 >= need else 1",
+      "replace": "\treturn 2"
+    },
+    {
+      "name": "单件固定套装不写",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\tvar fixed := fixed_fx(obj)\n",
+      "replace": "\t\tvar fixed := {\"nums\": [], \"rows\": [], \"texts\": []}\n"
+    },
+    {
+      "name": "技能带的掉率不读",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\tif v.get(\"meta\", {}).has(\"passiveIRUP\"):",
+      "replace": "\t\tif false and v.get(\"meta\", {}).has(\"passiveIRUP\"):"
+    },
+    {
+      "name": "括号前的主干又被削掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\t\tif _rx(STATEMENT_RX).search(fx) != null and",
+      "replace": "\t\t\tif false and _rx(STATEMENT_RX).search(fx) != null and"
+    },
+    {
+      "name": "1/888 又被拆成两句",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": " and not ratio:",
+      "replace": ":"
+    },
+    {
+      "name": "没名字的招写空书名号",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "return \"「%s」\" % nm if nm != \"\" else \"\"",
+      "replace": "return \"「%s」\" % nm"
+    },
+    {
+      "name": "招名里的星号改成乘号",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "t = _rx(\"\\\\*(?=\\\\s*[+−-]?\\\\d)\").sub(t, \"×\", true)",
+      "replace": "t = t.replace(\"*\", \"×\")"
+    },
+    {
+      "name": "七印小字又写真印",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\tout.append(str(XTianqiQiyinEquip.data().get(\"names\", {}).get(\"kind_\" + str(m.get(\"kind\", \"\")), \"\")))\n",
+      "replace": "\tout.append(str(XTianqiQiyinEquip.data().get(\"names\", {}).get(\"kind_\" + str(m.get(\"kind\", \"\")), \"\")))\n\tout.append(\"真印\")\n"
+    },
+    {
+      "name": "展开页按下就弹",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd",
+      "find": "if not XUiSkin.TOUCH_V2 and _tap(",
+      "replace": "if _tap("
+    },
+    {
+      "name": "展开页拖过也弹",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd",
+      "find": "if was_drag or held and _tap(event.position):",
+      "replace": "if held and _tap(event.position) or was_drag:"
+    },
+    {
+      "name": "展开页手柄焦点没有框",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd",
+      "find": "(_state_card_host.state_focus() == _state_hits.size() or _state_card_host.open_state_id() == id)",
+      "replace": "_state_card_host.open_state_id() == id"
+    },
+    {
+      "name": "折行词条只有第一行能点",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd",
+      "find": "lh * XSkinNumRows.span(lines, i)",
+      "replace": "lh"
+    },
+    {
+      "name": "绘制时又现排整张牌",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd",
+      "find": "\t\tvar d := _head\n",
+      "replace": "\t\tvar d := XSkinItemPage.card_data(item)\n"
+    },
+    {
+      "name": "小弹窗内容没有上限",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_card.gd",
+      "find": "\tif tips.size() >= TIP_CAP:",
+      "replace": "\tif false:"
+    },
+    {
+      "name": "背包切行不用缓存",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "\t\tif not _cards.has(key):",
+      "replace": "\t\tif true:"
+    },
+    {
+      "name": "缓存不认装备内容",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "rec.get(\"id\", -1)), rec.hash(), show_count",
+      "replace": "rec.get(\"id\", -1)), show_count"
+    },
+    {
+      "name": "缓存不认存档变量",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_item_page.gd",
+      "find": "s.variables.hash(), ",
+      "replace": ""
+    },
+    {
+      "name": "新界面又白排旧说明卡",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/item_scene.gd",
+      "find": "\tif skin != null and skin.layout != null:   # 新界面右边",
+      "replace": "\tif false:   # 新界面右边"
+    },
+    {
+      "name": "装备页缓存不认候选内容",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_equip_page.gd",
+      "find": "\tvar key := [rec.get(\"instanceId\", rec.get(\"id\", -1)), rec.hash()]\n",
+      "replace": "\tvar key := [rec.get(\"instanceId\", rec.get(\"id\", -1))]\n"
+    },
+    {
+      "name": "装备页缓存不认人",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_equip_page.gd",
+      "find": "\tvar env := [a.get_instance_id(), XSkinItemPage.actor_key(a), scene._slot, scene._cand_rev, _env_card]\n",
+      "replace": "\tvar env := [a.get_instance_id()]\n"
+    },
+    {
+      "name": "洗词条底下不留空",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/alien_workshop.gd",
+      "find": "\t\tfoot.custom_minimum_size.y = 24\n",
+      "replace": "\t\tfoot.custom_minimum_size.y = 0\n"
+    },
+    {
+      "name": "展开页没凑够的套装档不压暗",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/skin/skin_gear_detail.gd",
+      "find": "\tif r.get(\"dim\", false):\n",
+      "replace": "\tif false:\n"
+    },
+    {
+      "name": "生命低于几成的旧数又照写",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\t\tif sks.when:",
+      "replace": "\t\tif false and sks.when:"
+    },
+    {
+      "name": "招名里的逗号又拆成半句",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "\"变为吞噬吧黑炎，\")",
+      "replace": "\"变为吞噬吧，黑炎！\")"
+    },
+    {
+      "name": "改写表点名的治疗加成又不写",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "491, 648, 3588, 3614, 3666",
+      "replace": "491, 648, 3588, 3666"
+    },
+    {
+      "name": "多持续几回合又被吞掉",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "if c.contains(\"多持续\"):",
+      "replace": "if c.contains(\"多持续\") and false:"
+    },
+    {
+      "name": "带冒号的使用等级又上卡",
+      "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear_card.gd",
+      "find": "^使用等级[：:]?\\\\d+$",
+      "replace": "^使用等级\\\\d+$"
+    }
+  ]
+}

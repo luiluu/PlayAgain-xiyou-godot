@@ -195,7 +195,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		ST_RED_ACTIVE:
 			r.name = "红光活性"
 			r.iconIndex = 615
-			desc = "速度+20%、攻击+15%、暴击率+15%、暴击伤害+30%，免疫属性异常状态；龙气不满3层即结束。"
+			desc = "速度 +20%、物攻 +15%、暴击率 +15%、暴击伤害 +30%，免疫属性异常状态；龙气不满 3 层即结束。"
 			r.traits = [
 				{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": ACTIVE_AGI_RATE},
 				{"code": XBattler.TRAIT_PARAM, "dataId": 2, "value": ACTIVE_ATK_RATE},
@@ -212,7 +212,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 			r.autoRemovalTiming = 2
 			r.minTurns = SCORCH_TURNS
 			r.maxTurns = SCORCH_TURNS
-			desc = "2回合内，每次行动前受到芙空的火焰伤害（攻击力50%）。"
+			desc = "2 回合内，每次行动前受芙空物攻 ×0.5 火焰伤害。"
 		ST_OVERLOAD:
 			r.name = "龙气过载"
 			r.iconIndex = 72
