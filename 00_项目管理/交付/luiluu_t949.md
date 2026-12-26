@@ -56,7 +56,7 @@
 | `XTianqiDrop.troop_rows` | 2 处（`git grep -nE 'XTianqiDrop\.troop_rows' -- '*/modes/*.gd'`） | `map_transfer.gd` 图鉴和传送预览多一行书；`tianqi_skill_affix.gd` 只问这只怪有没有某类掉落，多一行物品 |
 | `XTianqiSect.ev54_extra_goods` | 1 处（`git grep -nE 'XTianqiSect\.ev54_extra_goods' -- '*/modes/*.gd'`） | `tianqi_secrets.gd` 拼货单；原来是空插槽，现在只在「深渊秘传」页返回被动书 |
 | `XTianqiSect.has_item`／`item_rec` | 各 1 处（`git grep -nE 'XTianqiSect\.(has_item|item_rec)' -- '*/modes/*.gd'`） | `xdb.gd` 读物品；只多认六式这 18 本书，别的号走原路 |
-| `XTianqiGeneralBooks.build` | 签名没变（`git grep -nE 'XTianqiGeneralBooks\.build' -- '*.gd'`） | 只多认一个可选字段 `description`，目前只有天极影杀写了 |
+| `XTianqiGeneralBooks.build` | 1 处（本文件 `rec` 里，签名没变；`git grep -nE 'build\(' -- '*/tianqi_general_books.gd'`，去掉定义） | 只多认一个可选字段 `description`，目前只有天极影杀写了 |
 
 ## 数值报告：逐种子分布
 
@@ -87,7 +87,7 @@
 
 量数的局限：
 
-- 自带招按平时放一次算，没给他们叠条件（印记、形态、敌人低血），持续掉血也没算，所以比值偏高，不会偏低。
+- 自带招按平时放一次算，没给他们叠条件（印记、形态、敌人低血），持续掉血也没算，对靠这些打伤害的人，比值会偏高。
 - 没量群攻打多只、没量附带状态的收益。
 - 第一遍脚本漏设出战位，很多人打出 0，整遍作废；上表是修好后的一遍。20 层和 22 层之间因单次 600 秒上限断开，22 层起分两次接着跑，脚本口径相同。
 
