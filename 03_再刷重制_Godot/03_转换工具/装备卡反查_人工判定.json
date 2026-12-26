@@ -14,6 +14,9 @@
  "A:3588": {
   "刘备的治疗给队友双抗 +10%": "卡上「治疗·目标附加「仁德」　双抗 +10%」"
  },
+ "A:3673": {
+  "暴击": "原说明写「暴击。命中+1%」，启封改写为反击/反射 +1%（特性 22·5/6）并移除暴击特性；tianqi_skills.gd 仅负责受击 20% 反击怒击"
+ },
  "A:4582": {
   "前2回合受到的伤害 −20%": "卡上「前 2 回合受伤害 −20%」"
  },
@@ -45,9 +48,6 @@
   "伤害+999%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
   "爆伤+999%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
  },
- "W:2021": {
-  "伤害 +15%": "改写表 note_add 的 <passiveHarmRi: 15> 冒号后多了空格，实战 XActor._note_scans 读不到；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
- },
  "W:78": {
   "暴击率/命中率+3000%": "启封 skill_rework.json 去掉了特性 22；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
  },
@@ -73,12 +73,6 @@
  "A:4977": {
   "全属性+200+": "原版 Random Variance 随机浮动说明，基础属性格已按实算显示；state_effects.gd MYSTERY_ARMOR 仅管 6 个神秘状态",
   "-1000~+1000": "原版 Random Variance 随机浮动说明，基础属性格已按实算显示；state_effects.gd MYSTERY_ARMOR 仅管 6 个神秘状态"
- },
- "W:1527": {
-  "最大TP值 +10": "启封 skill_rework.json 用 traits_remove 移除了原带 passiveEXTTP 的技能 3577，当前实战无最大 TP 效果（停产专武，待 T941 拍板）"
- },
- "W:1544": {
-  "最大TP值 +20": "启封 skill_rework.json 用 traits_remove 移除了原带 passiveEXTTP 的技能 3578，当前实战无最大 TP 效果（停产专武，待 T941 拍板）"
  },
  "A:1002": {
   "精准射杀额外造成一段伤害": "技能 789（general_books.json）与 1871（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"

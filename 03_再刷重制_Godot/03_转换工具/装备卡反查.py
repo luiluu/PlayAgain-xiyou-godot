@@ -343,72 +343,94 @@ def said(c, text, tnums, tbare):
     return sum(1 for a, d in zip(zh, zh[1:]) if a + d in tbare) >= 1
 
 
+TUNE_ORDER = (
+    "D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783",
+    "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941",
+)
+
+
+def _iter_rework(data, sec):
+    """按 XTianqiSkills.data() 同顺序叠加顶层与 tune 补丁（保证与运行时 XDB.rec 一致）"""
+    if isinstance(data.get(sec), dict):
+        yield data[sec]
+    tune = data.get("tune")
+    if isinstance(tune, dict):
+        for tk in TUNE_ORDER:
+            sub = tune.get(tk, {}).get(sec)
+            if isinstance(sub, dict):
+                yield sub
+
+
 def load_skills():
-    """合并 skill_rework.json["skills"] 后的技能表（与运行时 XDB.rec("Skills", id) 一致）"""
+    """合并 skill_rework.json["skills"]（含 tune）后的技能表（与运行时 XDB.rec("Skills", id) 一致）"""
     skills = {r["id"]: dict(r) for r in load("Skills") if r}
-    rw = json.loads((MODE / "tianqi_data/skill_rework.json").read_text(encoding="utf8")).get("skills", {})
-    for sid_s, sp in rw.items():
-        if not sid_s.isdigit():
-            continue
-        sid = int(sid_s)
-        if sid not in skills:
-            continue
-        r = dict(skills[sid])
-        note = str(r.get("note", ""))
-        for pat in sp.get("note_remove", []):
-            note = re.sub(r"<" + pat + r"[^>]*>", "", note, flags=re.I)
-        for sub in sp.get("note_sub", []):
-            if len(sub) == 2:
-                note = re.sub(sub[0], sub[1], note, flags=re.I)
-        note += str(sp.get("note_add", ""))
-        r["note"] = note
-        if "name" in sp:
-            r["name"] = sp["name"]
-        skills[sid] = r
-    return skills
-
-
-def load_states():
-    """合并 skill_rework.json["states"]、general_books.json["states"] 与仙道·破虚（1223）后的状态表（与运行时 XDB.rec("States", id) 一致）"""
-    states = {r["id"]: dict(r) for r in load("States") if r}
-    for fn in ("skill_rework.json", "general_books.json"):
-        p = MODE / "tianqi_data" / fn
-        if not p.exists():
-            continue
-        rw = json.loads(p.read_text(encoding="utf8")).get("states", {})
+    raw = json.loads((MODE / "tianqi_data/skill_rework.json").read_text(encoding="utf8"))
+    for rw in _iter_rework(raw, "skills"):
         for sid_s, sp in rw.items():
             if not sid_s.isdigit():
                 continue
             sid = int(sid_s)
-            if sid not in states:
+            if sid not in skills:
                 continue
-            r = dict(states[sid])
+            r = dict(skills[sid])
             note = str(r.get("note", ""))
             for pat in sp.get("note_remove", []):
                 note = re.sub(r"<" + pat + r"[^>]*>", "", note, flags=re.I)
             for sub in sp.get("note_sub", []):
                 if len(sub) == 2:
-                    note = re.sub(sub[0], sub[1], note, flags=re.I | re.S)
+                    note = re.sub(sub[0], sub[1], note, flags=re.I)
             note += str(sp.get("note_add", ""))
             r["note"] = note
             if "name" in sp:
                 r["name"] = sp["name"]
-            if "traits" in sp:
-                r["traits"] = sp["traits"]
-            if "turns" in sp:
-                r["minTurns"] = int(sp["turns"])
-                r["maxTurns"] = int(sp["turns"])
-                if int(r.get("autoRemovalTiming", 0)) == 0 and "auto" not in sp:
-                    r["autoRemovalTiming"] = 2
-            if "auto" in sp:
-                r["autoRemovalTiming"] = int(sp["auto"])
-            if "battle_end" in sp:
-                r["removeAtBattleEnd"] = bool(sp["battle_end"])
-            if "effects_remove" in sp:
-                r["effects"] = []
-            if "state_note" in sp:
-                r["_tq_state_note"] = str(sp["state_note"])
-            states[sid] = r
+            skills[sid] = r
+    return skills
+
+
+def load_states():
+    """合并 skill_rework.json["states"]（含 tune）、general_books.json["states"] 与仙道·破虚（1223）后的状态表（与运行时 XDB.rec("States", id) 一致）"""
+    states = {r["id"]: dict(r) for r in load("States") if r}
+    for fn in ("skill_rework.json", "general_books.json"):
+        p = MODE / "tianqi_data" / fn
+        if not p.exists():
+            continue
+        raw = json.loads(p.read_text(encoding="utf8"))
+        for rw in _iter_rework(raw, "states"):
+            for sid_s, sp in rw.items():
+                if not sid_s.isdigit():
+                    continue
+                sid = int(sid_s)
+                if sid not in states:
+                    continue
+                r = dict(states[sid])
+                note = str(r.get("note", ""))
+                for pat in sp.get("note_remove", []):
+                    note = re.sub(r"<" + pat + r"[^>]*>", "", note, flags=re.I)
+                for sub in sp.get("note_sub", []):
+                    if len(sub) == 2:
+                        note = re.sub(sub[0], sub[1], note, flags=re.I | re.S)
+                note += str(sp.get("note_add", ""))
+                r["note"] = note
+                if "name" in sp:
+                    r["name"] = sp["name"]
+                if "traits" in sp:
+                    r["traits"] = sp["traits"]
+                if "turns" in sp:
+                    r["minTurns"] = int(sp["turns"])
+                    r["maxTurns"] = int(sp["turns"])
+                    if int(r.get("autoRemovalTiming", 0)) == 0 and "auto" not in sp:
+                        r["autoRemovalTiming"] = 2
+                if "auto" in sp:
+                    r["autoRemovalTiming"] = int(sp["auto"])
+                if "battle_end" in sp:
+                    r["removeAtBattleEnd"] = bool(sp["battle_end"])
+                if "effects_remove" in sp:
+                    r["effects"] = []
+                if "dot" in sp:
+                    r["dot"] = sp["dot"]
+                if "state_note" in sp:
+                    r["_tq_state_note"] = str(sp["state_note"])
+                states[sid] = r
     # 仙道·破虚（State 1223）：XTianqiGear.xiandao_state_rec 改写
     if 1223 in states:
         r1223 = dict(states[1223])

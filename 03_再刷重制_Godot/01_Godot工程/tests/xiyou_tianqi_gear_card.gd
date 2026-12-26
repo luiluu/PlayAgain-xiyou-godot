@@ -255,11 +255,11 @@ func _t938_rules(_s: XState) -> void:
 		["armor", 4974, ["75% 概率抵抗「无法战斗」"], ["免疫死亡"]],
 		["weapon", 1640, ["50% 概率抵抗「启示·放逐」"], ["免疫守层的放逐"]],
 		["armor", 1584, ["行动消耗的魔法值按 3 倍转为生命恢复"], ["放大 3 倍"]],
-		["armor", 3670, ["专属 女帝"], ["女帝伤害 +8%"]],
-		["armor", 3816, ["专属 橙"], ["每回合 10%"]],
-		["armor", 3572, ["专属 火女"], ["回复 20% 魔法"]],
-		["armor", 3668, ["专属 小白龙"], ["提到 10%"]],
-		["armor", 3673, ["专属 沙师弟"], ["反击一次怒击"]],
+		["armor", 3670, ["专属 女帝", "+8% 所有伤害"], []],
+		["armor", 3816, ["专属 橙", "+5% 回生", "+5% 回魔"], ["每回合 10%"]],
+		["armor", 3572, ["专属 火女", "炎帝施放后回复魔法 20%"], []],
+		["armor", 3668, ["专属 小白龙", "生命之水全体那一次从 5% 提到 10%"], []],
+		["armor", 3673, ["专属 沙师弟", "沙和尚受击时 20% 反击一次怒击"], []],
 		["armor", 3560, ["+10% 「奥术爆破」「群体奥术爆破」「紫气东来拳」「奥能轰炸」伤害"], ["拳法、奥术交替"]],
 		["armor", 3600, ["+12% 「真火连击」「横扫千军」「擎天棍法」伤害"], ["随机倍率下限提高"]],
 		["weapon", 1692, ["专属 二师兄"], ["最大 TP 值 +30"]],
@@ -355,16 +355,36 @@ func _t938_review_fixes(_s: XState) -> void:
 		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
 			bad_21b.append([c[0], c[1], got])
 	_check("T938 P2-1 状态六维旧数替换为实战百分比", bad_21b.is_empty(), bad_21b)
-	# P2-1c：等号后多空格导致 XPower.state_params 读不到的 8 件不写假六维（W:1858 已在 dev.1108 改做深渊武器；W:1838 保留真全闪避）
+	# P2-1c：T941 修好等号多空格后，这 9 件（含 W:1838 吞灵）自动从数据写出实战百分比；关 TUNE_T941 时仍不写假六维
 	var bad_21c := []
+	for p_on in [
+		[1504, "目标附加「冰冷III」　敏捷 −1%，3 回合"],
+		[1731, "目标附加「冰冷III」　敏捷 −1%，3 回合"],
+		[1889, "目标附加「冰冷III」　敏捷 −1%，3 回合"],
+		[1581, "随机一名敌人「音晨」　敏捷 −24%，整场战斗"],
+		[1751, "全队「冲锋之姿」　双攻 +1%，敏捷 +3%，3 回合"],
+		[1826, "自身「大鹏风起」　物攻 +16%，敏捷 +36%，3 回合"],
+		[1838, "敌方全体「吞灵」　双攻 −13%，全闪避 −50%，2 回合"],
+		[1842, "目标附加「斩魄」　物抗 −91%，魔抗 −94%，3 回合"],
+		[1847, "全队「魔拥」　物抗 −91%，魔抗 −94%，敏捷 −121%，5 回合"],
+	]:
+		var got_on: String = flat_txt.call("weapon", p_on[0])
+		if not got_on.contains(p_on[1]):
+			bad_21c.append(["on", p_on[0], got_on])
+	XTianqiBase.TUNE_T941 = false
+	XTianqiSkills.reload_table()
+	XBattler._state_param_cache.clear()
 	for wid in [1504, 1731, 1889, 1581, 1751, 1826, 1842, 1847]:
 		var got: String = flat_txt.call("weapon", wid)
 		if ["冰冷", "音晨", "冲锋之姿", "大鹏", "陨星", "斩魄", "魔拥", "护甲 −250"].any(func(w): return got.contains(w)):
-			bad_21c.append([wid, got])
-	var w1838: String = flat_txt.call("weapon", 1838)
-	if not w1838.contains("全闪避 −50%") or w1838.contains("双攻 −"):
-		bad_21c.append([1838, w1838])
-	_check("T938 P2-1 等号多空格不生效状态不上卡", bad_21c.is_empty(), bad_21c)
+			bad_21c.append(["off", wid, got])
+	var w1838_off: String = flat_txt.call("weapon", 1838)
+	if not w1838_off.contains("全闪避 −50%") or w1838_off.contains("双攻 −"):
+		bad_21c.append(["off", 1838, w1838_off])
+	XTianqiBase.TUNE_T941 = true
+	XTianqiSkills.reload_table()
+	XBattler._state_param_cache.clear()
+	_check("T938 P2-1 等号多空格修后自动上卡、关开关不上假六维", bad_21c.is_empty(), bad_21c)
 	# P2-2：同一效果只写一遍、不自相矛盾；A:1023 两条真效果均保留不合并
 	var a4076: String = flat_txt.call("armor", 4076)
 	var a1023: String = flat_txt.call("armor", 1023)
@@ -429,7 +449,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	var a4331: String = flat_txt.call("armor", 4331)
 	var p25_cases := [
 		["armor", 1191, ["目标附加「污染者」　每回合受到 最大生命 ×0.03 持续伤害，整场战斗"], []],
-		["armor", 4331, ["每回合受到「攻击者最大生命 ×15 − 自身物抗 − 自身魔抗」持续伤害，1～3 回合", "每回合受到「(物攻＋魔攻) ×15 − 物抗 − 魔抗」持续伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp"]],
+		["armor", 4331, ["每回合结束受到施加者最大生命 1% 的伤害，1～3 回合", "每回合结束受到自己物攻 ×0.1 + 魔攻 ×0.1 的伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp", "×15"]],
 		["weapon", 1681, ["每回合回复 魔攻 ×6 生命，5 回合"], []],
 		["weapon", 732, ["每回合受到最大生命 29% 持续伤害，受疗 ×0.8，整场战斗"], []],
 		["armor", 3604, ["每回合损失生命 25%，整场战斗"], []],
@@ -449,7 +469,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	var w1678: String = flat_txt.call("weapon", 1678)
 	_check("T938 P2-6 智识的演算恢复定稿", a4975.contains("开场 自身「智识」，整场战斗：非必中技能命中后，每有 150,000 最大魔法追加 1 段（上限 10 段），每段为该次伤害的 80%～120%"), a4975)
 	_check("T938 P2-6 真我之钥去背景伪被动", not w2222.contains("执拗的花朵") and not w2222.contains("被动 "), w2222)
-	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("10,000 + 幸运 ×125 持续伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
+	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("每回合结束受到施加者物攻 ×0.1 + 幸运 ×0.1 的伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
 	_check("T938 P3-3 遁龙柱暴击闪避合写 −50%", w1678.contains("暴击闪避 −50%") and not w1678.contains("暴击闪避 −25%"), w1678)
 	# P2-7：归池／停用状态按实战实读（W:1868 已在 dev.1108 改做深渊武器）
 	var p27_cases := [

@@ -1725,11 +1725,16 @@ const CODE_FX := {
 	"armor": [3588, 3614, 3666, 3677, 3800, 3824, 4306, 4513, 4564, 4582, 4992, 4998],
 	"weapon": [1926, 1927],
 }
-const CODE_FX_RX := "多一段|再次释放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标"
+const CODE_FX_T941_ARMOR := [3572, 3668, 3673]
+const CODE_FX_RX := "多一段|再次释放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标|炎帝放完回复|生命之水全体那一次|沙和尚被打时"
 
 
 static func code_fx(obj: Dictionary) -> bool:
-	return CODE_FX["weapon" if XHelpCard.kind_of(obj) == "weapon" else "armor"].has(int(obj.get("base", obj.get("id", 0))))
+	var kind := "weapon" if XHelpCard.kind_of(obj) == "weapon" else "armor"
+	var base := int(obj.get("base", obj.get("id", 0)))
+	if CODE_FX[kind].has(base):
+		return true
+	return kind == "armor" and XTianqiBase.TUNE_T941 and CODE_FX_T941_ARMOR.has(base)
 
 
 ## 说明行里的注释括号，只有这几种可以去掉；别的括号一律跟主干一起留着（「剑诀多一段（+20%）」不能只剩「+20%」）
@@ -1831,8 +1836,11 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if not code_fx(obj) and not own_code and _rx("伤害\\s*[+＋]\\s*\\d+%$").search(fx) != null and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", t, st.keys().filter(func(k): return str(k).begins_with("skp:")))  # 主干 SkillPass 已在能力行实读，括号未接线副效不展示（如紫啮、启动）
 					continue
-				if not code_fx(obj) and not own_code and _rx("^机械再生翻倍$").search(fx) != null and not st.has("x7"):
-					_note("none", t, ["passiveXPBST_gear"])  # 机钺：passiveXPBST 写在防具上不生效，待 T941 改特性后自动上卡
+				if not code_fx(obj) and not own_code and _rx("^机械再生翻倍$").search(fx) != null:
+					if not st.has("x7"):
+						_note("none", t, ["passiveXPBST_gear"])  # 机钺：passiveXPBST 写在防具上不生效，待 T941 改特性后自动上卡
+					else:
+						_note("row", t, ["x7", "x8"])  # T941 已改特性 22（回生/回魔 +5%），已在能力行实读，不再重复写旧句
 					continue
 				_note("text", _clean(t))
 				out.extra.append({"label": "附加", "text": _clean(t) + (" · 唯一" if uniq else "")})
