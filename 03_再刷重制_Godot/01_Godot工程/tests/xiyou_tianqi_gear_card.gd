@@ -148,7 +148,7 @@ func _found() -> void:
 		["armor", 3663, ["+5% 「黑魔法:坍缩黑洞」「湮灭黑洞」伤害"], ["技能坍缩黑洞", "技能湮灭黑洞"]],
 		["armor", 3741, ["+12% 「黑魔法:坍缩黑洞」「湮灭黑洞」伤害"], ["技能坍缩黑洞", "技能湮灭黑洞"]],
 		["armor", 4140, ["+12% 持剑时伤害"], ["用剑时"]], ["armor", 2943, ["+12% 持暗器时伤害"], ["使用暗器时"]],
-		["armor", 2580, ["开场 自身「流光」"], ["开场身化流光"]], ["armor", 4108, ["开场 全队「神纹加持」\u300045 级、三阶技能 +20%，1 回合"], ["开始全友军"]],
+		["armor", 2580, ["开场 自身「流光」"], ["开场身化流光"]], ["armor", 4108, ["开场 全队「神纹加持」\u3000天技伤害 +20%，1 回合"], ["开始全友军"]],
 		["armor", 4541, ["你与我之始"], ["附加 与我之始"]], ["armor", 1907, ["免疫死亡，2 回合"], ["免疫死亡 1"]],
 	]:
 		var b := C.build(XGear.template(c[0], c[1]))
@@ -400,6 +400,17 @@ func _t938_review_fixes(_s: XState) -> void:
 	var b_xp := C.build(XGear.template("armor", 3600))
 	var xp_all := str(b_xp.nums) + str(C.build(XGear.template("armor", 4242)).nums)
 	_check("T898 装备卡避暴改暴击闪避且回气改TP回复", C.XP[3] == "暴击闪避" and C.XP[9] == "TP 回复" and not xp_all.contains("避暴") and not xp_all.contains("回气"), [C.XP[3], C.XP[9]])
+	var sl_it := XTianqiAffixText.card_item({"key": "skill_level", "tier": 4, "grade": "normal", "extra": {"actor": 2, "skill": 504}}, 4)
+	_check("T898 技能等级词条补同宽技字方块", str(sl_it.get("tag", "")) == "技" and sl_it.get("tag_color") == XUiSkin.GOLD_LIGHT, sl_it)
+	var w6_eq: Dictionary = XGear.template("weapon", 1854).duplicate(true)
+	w6_eq["tianqi_weak"] = {"key": "w6"}
+	var b_w6 := C.build(w6_eq)
+	var w6_rows: Array = (b_w6.rows as Array).filter(func(r): return str(r.head) == "专属")
+	_check("T898 专属行去重不重复写专属·", not w6_rows.is_empty() and str(w6_rows[0].text).begins_with("辕门斩（仅吕布生效）") and not str(w6_rows[0].text).contains("专属·"), w6_rows)
+	var sp_sk := C.name_spans("技能伤害")
+	var sp_xt := C.name_spans("玄技、天技伤害")
+	var st_runs := XStatText.runs("技能伤害 +10%，玄技、天技伤害 +15%")
+	_check("T898 技能伤害与玄技天技伤害上色", sp_sk.size() == 1 and sp_sk[0][1] == XStatText.COLORS.mat and sp_xt.size() == 1 and sp_xt[0][1] == XStatText.COLORS.mat and st_runs.size() == 2 and st_runs[0][2] == XStatText.COLORS.mat and st_runs[1][2] == XStatText.COLORS.mat, [sp_sk, sp_xt, st_runs])
 	# P2-2：同一效果只写一遍、不自相矛盾；A:1023 两条真效果均保留不合并
 	var a4076: String = flat_txt.call("armor", 4076)
 	var a1023: String = flat_txt.call("armor", 1023)
@@ -803,7 +814,7 @@ func _card(s: XState) -> void:
 	_check("四段次序", tags.slice(0, 4) == ["base", "gear_own", "gear_affix", "gear_suit"], tags)
 	_check("不写段名", d.sections.all(func(q): return str(q.get("title", "")) == ""))
 	var own: Array = _sec(d, "gear_own").nums.map(func(q): return str(q.num) + " " + str(q.name))
-	_check("固有加成次序和写法", own == ["+35% 暴击率", "+20% 爆伤", "+35% 命中", "+35% 反击", "+2% 全系伤害", "+12% 1～45 级、三阶技能"], own)
+	_check("固有加成次序和写法", own == ["+35% 暴击率", "+20% 爆伤", "+35% 命中", "+35% 反击", "+2% 全系伤害", "+12% 技能伤害"], own)
 	var af: Array = _sec(d, "gear_affix").nums
 	_check("词条按天玄凡排，同成色照原次序", af.map(func(q): return str(q.key)) == ["mhp", "mdf", "hrg", "reaction", "mmp", "luk", "cri"], af.map(func(q): return q.key))
 	_check("小方块写成色字", af.map(func(q): return str(q.tag)) == ["天", "玄", "玄", "玄", "凡", "凡", "凡"])
@@ -984,7 +995,7 @@ func _numbers() -> void:
 
 func _layout() -> void:
 	var f := XUiSkin.font("body")
-	var items := [{"num": "+35%", "name": "暴击率"}, {"num": "+20%", "name": "爆伤"}, {"num": "+12%", "name": "1～45 级、三阶技能"}, {"num": "+8%", "name": "火焰、寒冰、雷电、大地、自然伤害无视双抗，再长也要折行写完"}]
+	var items := [{"num": "+35%", "name": "暴击率"}, {"num": "+20%", "name": "爆伤"}, {"num": "+12%", "name": "技能伤害"}, {"num": "+8%", "name": "火焰、寒冰、雷电、大地、自然伤害无视双抗，再长也要折行写完"}]
 	for w in [150.0, 220.0, 360.0, 900.0]:
 		var got := {}
 		var over := []

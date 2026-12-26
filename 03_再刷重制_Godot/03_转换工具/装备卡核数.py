@@ -21,6 +21,9 @@ DATA = ROOT / "01_Godot工程/modes/xiyou/tianqi_data"
 ELEMENTS = {}
 SKILLS = {}
 CAPS = json.loads((DATA / "damage_ledger.json").read_text(encoding="utf8"))["split_caps"]
+_CATEGORIES = json.loads((DATA / "skill_categories.json").read_text(encoding="utf8"))
+DVUP = _CATEGORIES["dvup"]
+TIER_NAMES = {k: v["name"] for k, v in _CATEGORIES["tiers"].items()}
 PARAM = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 XP = {0: "命中", 1: "闪避", 2: "暴击率", 3: "暴击闪避", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "TP 回复"}
 NAMELESS = {6289: "往生秘传枪法"}   # 护摩之杖把普攻换成的那一招，数据里没写名字
@@ -114,14 +117,15 @@ def expect(v):
     sk = collections.Counter()
     for t, n in tags(note, r"<SkillTypesDvup([ABC]):\s*([\d.]+)"):
         sk[t] += float(n) / 100
-    names = {"A": "1～30 级技能", "B": "40 级技能", "C": "45 级、三阶技能", "AB": "1～40 级技能",
-             "AC": "1～30 级、45 级、三阶技能", "BC": "40～45 级、三阶技能", "ABC": "1～45 级、三阶技能"}
+    if len(sk) == 1:  # 只挂一档的装备实际给哪几档（T939，skill_categories.json 的 dvup.only_gear）
+        t, n = next(iter(sk.items()))
+        sk = collections.Counter({x: n for x in DVUP["only_gear"].get(t, t)})
     by = collections.defaultdict(str)
     for t in "ABC":
         if sk[t]:
             by[fmt(cap(b, "skill_pct", sk[t]) * 100)] += t
     for n, ts in by.items():
-        out[("+%s%%" % n, names[ts])] = "技能线"
+        out[("+%s%%" % n, "技能伤害" if ts == "ABC" else "、".join(TIER_NAMES[DVUP["tier"][t]] for t in ts) + "伤害")] = "技能线"
     # 元素：YEP 元素增幅；<passiveELUP> 要不要算由启封名单定，带这个标签的这里不核
     if "<passiveELUP" not in note:
         el = {int(e): cap(b, "element_pct", n) for e, n in v["yep"].get("elementAmplify", {}).items() if n and int(e) in ELEMENTS}

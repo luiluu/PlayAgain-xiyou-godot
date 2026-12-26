@@ -222,7 +222,22 @@ static func element_reflect_rate(item: Dictionary, a: XBattler, t: XBattler, opt
 	return rate
 
 ## YEP_ElementCore：增幅来自状态；角色另加装备、角色、职业。
+## T900：只读窗口里同一名角色只拼一次（一段伤害要用三四遍，选招一次几十段）；窗口里有写入照样作废（同 O-348）。返回的数组只读，不许改
 static func _yep_objects(b: XBattler) -> Array:
+	if not (b is XActor and XActor.READ_MEMO and XActor._read_depth > 0):
+		return _yep_objects_now(b)
+	var m: Dictionary = (b as XActor)._read_memo()
+	if m.has("yo"):
+		if XActor.READ_VERIFY:
+			(b as XActor)._read_verify("yep_objects", m.yo, _yep_objects_now(b))
+		return m.yo
+	var gen := XActor._read_gen
+	var fresh := _yep_objects_now(b)
+	if gen == XActor._read_gen:
+		m.yo = fresh
+	return fresh
+
+static func _yep_objects_now(b: XBattler) -> Array:
 	var objs := b.states()
 	if b is XActor:
 		var x := b as XActor
@@ -448,11 +463,10 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	for wt in cache.get("SkETypeHarmRi", {}):
 		if a is XActor and (a as XActor).equip_list().any(func(e): return e.kind == "weapon" and int(e.wtypeId) == int(wt)):
 			normal_add += float(cache.SkETypeHarmRi[wt])
-	var item_types = item.get("meta", {}).get("SkillTypes")
-	if item_types != null:
-		var parsed = JSON.parse_string(str(item_types))
-		for t in (parsed if parsed is Array else []):
-			normal_add += float(cache.get("skillTypeDvup", {}).get(str(t), 0.0))
+	var dvup: Dictionary = cache.get("skillTypeDvup", {})
+	if not dvup.is_empty():
+		for t in XTianqiTierDvup.types_of(a, item, ctx_save):  # T939（D536）：启封按凡技／玄技／天技取，西游档照技能标签
+			normal_add += float(dvup.get(str(t), 0.0))
 
 	var ctx_tq := ctx_save != null and XTianqi.active(ctx_save)
 	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
@@ -524,7 +538,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		return {"value": XPower.js_round(raw), "critical": false, "breakdown": {"base": raw}, "moduleTrace": report.trace}
 	# installDamageElementRuntime：initial＝raw＋flatSkill，技能再乘熟练度 masteryDamage（mastered）；masteryRate 也乘进元素固定增伤
 	var mastery_base := raw + float(frame.flatSkill)
-	var mastered := XSkillMastery.damage(item, a, mastery_base) * XTianqiSkillPeak.effect_mult(item, a, options)  # T884：13 级新效果乘在等级这一层（默认关）
+	var mastered := XSkillMastery.damage(item, a, mastery_base) * XTianqiSkillPeak.effect_mult(item, a, options)  # T884：13 级新效果乘在等级这一层
 	var mastery_rate := mastered / mastery_base if mastery_base != 0.0 else 1.0
 	var basis := maxf(0.0, mastered * float(frame.skillMultiplier))
 	var weights := [0.0, 1.0] if mode == "magical" else [1.0, 0.0]
@@ -548,7 +562,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		frame.finalAdd = float(frame.finalAdd) + float(live.add)
 	frame.criticalAdd = float(frame.criticalAdd) + float(live.get("crit", 0.0))  # T205：live 暴击专属段进④（爆伤池）
 	if ctx_tq and (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS or XTianqiLedger.SECRET_CAP) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋秘籍格每本封顶（SECRET_CAP）＋旧九线合用封顶（CAP_NINE，T687 起默认关）
-		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
+		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {}), "save": ctx_save})
 	if ctx_tq:
 		frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
 		frame.normalAdd = float(frame.normalAdd) + XTianqiBrandRealm.daofa_skill_add(a, b, dmg_type)  # T681（3C 道法本命兵）：指定武器技能伤 +10%（锋骨×1.5、问天+30%）进技能伤池（西游档／关开关恒 0）
@@ -591,9 +605,11 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			originals = [0]
 	var physical := mode == "physical" if options.has("mode") else is_physical(item)
 	var magical := mode == "magical" if options.has("mode") else is_magical(item)
-	var incoming := _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
-	if kinds_on and kind != "true" and not options.has("mode") and (mode != "mixed" or int(item.get("hitType", 0)) == 0):  # T889（D511）：承伤率跟抗性一样按归的类型取，命中只管躲不躲得掉（接替 T534 的「两项取低」，T534 开关只在归类关着时起作用）；混合招有命中类型的照旧，必中的按两份占比
-		incoming = weights[0] * _calc_incoming(b, true, false, kind, frame) + weights[1] * _calc_incoming(b, false, true, kind, frame)
+	var incoming := 1.0
+	if not (kinds_on and kind != "true" and not options.has("mode") and (mode != "mixed" or int(item.get("hitType", 0)) == 0)):
+		incoming = _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
+	else:  # T889（D511）：承伤率跟抗性一样按归的类型取，命中只管躲不躲得掉（接替 T534 的「两项取低」，T534 开关只在归类关着时起作用）；混合招有命中类型的照旧，必中的按两份占比
+		incoming = (weights[0] * _calc_incoming(b, true, false, kind, frame) if weights[0] != 0.0 else 0.0) + (weights[1] * _calc_incoming(b, false, true, kind, frame) if weights[1] != 0.0 else 0.0)  # T900：占比 0 的那一半不算
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
 	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
@@ -828,7 +844,7 @@ static func apply_fixed_mitigation(amount: float, res: Dictionary) -> float:
 static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictionary, vars: Array, frame: Dictionary) -> Dictionary:
 	var base := float(options.rawValue) if options.has("rawValue") else eval_formula(item, a, b, vars)
 	if base < 0.0:
-		base -= b.mhp * XTianqiSkillPeak.revive_add(a, item)  # T884：复活招 11～13 级（默认关）
+		base -= b.mhp * XTianqiSkillPeak.revive_add(a, item)  # T884：复活招 11～13 级
 	var es := original_elements(item, a)  # v0.62：治疗只转换 HP 伤害，不看转换后的属性增伤
 	var mult := 1.0
 	if not es.is_empty():
@@ -851,7 +867,7 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 		for bonus in a.passive_values("passiveHEUP"):
 			value *= 1.0 + float(bonus) * 0.01
 	if value < 0.0 and a is XActor:
-		value *= XTianqiSkillPeak.heal_mult(a, item)  # T884：治疗招 11～13 级（默认关恒 1）
+		value *= XTianqiSkillPeak.heal_mult(a, item)  # T884：治疗招 11～13 级（没到级恒 1）
 		value *= XTianqiRunewords.heal_mult(a, item)  # T675（2K）：符文之语治疗量数段单独乘（西游档／开关关恒 1）
 		value *= XTianqiBrandRealm.heal_out_mult(a, item)  # T681（3C 道法回春＋境支回澜）：施法者给出治疗加成（西游档／关开关恒 1）
 	if options.get("variance", true) and not options.get("preview", false):
@@ -882,13 +898,39 @@ static func _mixed_weights(item: Dictionary, a: XBattler, b: XBattler, vars: Arr
 	return [vals[0] / s, vals[1] / s] if s > 0.0 else [0.5, 0.5]
 
 
+## T900（O-待定）：智能选招一次要算几十段预览，启封这里原来每段都把双方全部对象两两深比较去重、再逐条正则。
+## 对方没有种族号时怎么扫都加不出数，直接跳过；攻击方的 <EnemyRaceBo> 在只读窗口里每人只扫一次。结果不变。回退：RACE_SCAN_ONCE = false
+static var RACE_SCAN_ONCE := true
+static var _race_bo_re := RegEx.create_from_string("(?i)<EnemyRaceBo(\\d+)\\s*:\\s*([+-]?[\\d.]+)%?\\s*>")
+
+## 攻击方身上的种族增伤 [[种族号, 比例]…]，次序同逐条扫
+static func _race_boosts(a: XBattler) -> Array:
+	var m = (a as XActor)._read_memo() if a is XActor and XActor.READ_MEMO and XActor._read_depth > 0 else null
+	if m != null and m.has("rbo") and not XActor.READ_VERIFY:
+		return m.rbo
+	var gen := XActor._read_gen
+	var out := []
+	for o in objects(a):
+		for x in _race_bo_re.search_all(str(o.get("note", ""))):
+			out.append([int(x.get_string(1)), float(x.get_string(2)) / 100.0])
+	if m != null and gen == XActor._read_gen:
+		if m.has("rbo"):
+			(a as XActor)._read_verify("race_boosts", m.rbo, out)
+		m.rbo = out
+	return out
+
+
 static func _race_factors(a: XBattler, b: XBattler) -> Dictionary:
 	var boost := 0.0
 	var flat: float = 0.0
 	var target_ids: Array = b.race_ids() if not b.is_actor() else []
 	var source_ids: Array = a.race_ids() if not a.is_actor() else []
 	var fast := SELF_RATE_FAST and not XTianqi.active(XState.current)
-	if not fast or not target_ids.is_empty():
+	if not fast and RACE_SCAN_ONCE:
+		for x in (_race_boosts(a) if not target_ids.is_empty() else []):
+			if target_ids.has(x[0]):
+				boost += x[1]
+	elif not fast or not target_ids.is_empty():
 		for o in objects(a):
 			var note := str(o.get("note", ""))
 			if fast and note.findn("EnemyRaceBo") < 0:
@@ -896,7 +938,7 @@ static func _race_factors(a: XBattler, b: XBattler) -> Dictionary:
 			for m in XActor._scan(note, "(?i)<EnemyRaceBo(\\d+)\\s*:\\s*([+-]?[\\d.]+)%?\\s*>"):
 				if target_ids.has(int(m[0])):
 					boost += float(m[1]) / 100.0
-	if not fast or not source_ids.is_empty():
+	if (not fast and not RACE_SCAN_ONCE) or not source_ids.is_empty():
 		for o in objects(b):
 			var note := str(o.get("note", ""))
 			if fast and note.findn("EnemyRaceRe") < 0:

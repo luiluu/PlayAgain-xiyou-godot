@@ -125,7 +125,7 @@ func _test_1_split_rebuild_fabao() -> void:
 	var a := s.actor(int(s.battle_slots[0]))
 	a.change_level(80)
 	var e := XEnemy.new().setup(1, 3, 100.0)
-	var sk := _skill(99531, 2, 2, "10000")
+	var sk := _skill(311, 2, 2, "10000")  # T939：启封里 A 只加凡技，借 311 天剑（凡技）的号
 	# 1a. 系别法宝 4544 炎阳圣剑拆出 equip 桶单记 fabao；配 +30% 火武器不被旧 30% 九线合用顶吞掉
 	var fabao := XActor.make_equip("armor", 4544)
 	var w_fire := {"kind": "weapon", "id": 1, "base": 1, "wtypeId": 1, "etypeId": 1,

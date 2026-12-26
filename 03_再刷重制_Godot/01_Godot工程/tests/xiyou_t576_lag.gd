@@ -385,7 +385,7 @@ func _tianqi() -> void:
 			a.refresh_passive()
 			a.recover_all()
 		return tq
-	_pair("tianqi", mk, 2, 3)
+	_pair("tianqi", mk, 70, 3)  # T900 开智能预览后 60 级队 1 动秒敌群 2（血 100），改打木桩 70 保住 3 回合多动覆盖
 
 
 # ---- 带场景：同种子四倍速、一倍速，开关两态 ----

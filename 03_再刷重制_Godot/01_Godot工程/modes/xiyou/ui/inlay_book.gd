@@ -92,7 +92,9 @@ static func pos_texts(note: String) -> Array:
 	for line in XEnemyBookPage.notetags(note):
 		var m := re.search(line)
 		if m != null:
-			out.append(m.get_string(2))
+			var t := XTianqiTierDvup.line(m.get_string(2), note)  # T939：启封的技能增伤写成凡技／玄技／天技
+			if t != "" or m.get_string(2) == "":
+				out.append(t)
 	return out
 
 

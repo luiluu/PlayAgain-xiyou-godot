@@ -88,6 +88,7 @@ func _total(rows: Array, e) -> float:
 
 func _run() -> void:
 	XTianqiSegAlien.ENABLED = false
+	XTianqiSkillLevel.START = false  # T900 起技能等级默认开，高层新人起步带等级会减消耗；这里核 0 级的消耗和倍率
 	Kit.new_game("zhengdao")
 	_troop = _stump()
 	for on in [true, false]:

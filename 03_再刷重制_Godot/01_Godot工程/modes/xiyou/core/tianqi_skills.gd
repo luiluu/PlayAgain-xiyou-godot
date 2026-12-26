@@ -2472,12 +2472,15 @@ static func end_down(id: int) -> bool:
 
 ## 状态行 taken_pct：带着它受到的直接伤害 +N%（物理、魔法、必中都算；T881 诛仙舍身剑·燃血）。XDamage 的天启篇乘区里乘
 static func state_taken_mult(b) -> float:
+	if not cards_on():
+		return 1.0
+	data()  # 表还没读过时先读（T881 复核 P3-3）
 	var add := 0.0
 	for id in b.state_ids:
 		var r = _states.get(int(id))
 		if r is Dictionary and r.has("taken_pct"):
 			add += float(r.taken_pct) / 100.0
-	return 1.0 + add if add == 0.0 or cards_on() else 1.0
+	return 1.0 + add
 
 
 ## 技能行 self_heal {pct, need_skill, pct_with {要有: 比例}}：放完自己回生命上限的这个比例（陈醉拳打完回 10%，酒仙 20%）

@@ -140,8 +140,9 @@ func _kill(a: XBattler) -> void:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261118)
-	_check("default_off", not XTianqiBrand.REAL_SWAP and XGojo.LEAVE_DOMAIN and XYunshang.HELPER_GHOST)
+	_check("default_on", XTianqiBrand.REAL_SWAP and XGojo.LEAVE_DOMAIN and XYunshang.HELPER_GHOST)
 	XTianqiBrand.ENABLED = true
+	_real(false)  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
 	_off()
 	_real(true)
 	_basic()

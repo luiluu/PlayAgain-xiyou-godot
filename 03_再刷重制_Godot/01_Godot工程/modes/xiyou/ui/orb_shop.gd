@@ -129,10 +129,13 @@ func desc(id: int) -> Array:
 		out.append("同一件装备同类新宝珠最多1颗")
 		return out
 	var out := []
-	for t in str(XDB.rec("Items", id).get("note", "")).split("\n"):
+	var note := str(XDB.rec("Items", id).get("note", ""))
+	for t in note.split("\n"):
 		var m := RegEx.create_from_string("<pos=APs text=(.*?) size=").search(t)
 		if m:
-			out.append(RegEx.create_from_string("\\\\c\\[\\d+\\]").sub(m.get_string(1), "", true))
+			var said := XTianqiTierDvup.line(m.get_string(1), note)  # T939
+			if said != "" or m.get_string(1) == "":
+				out.append(RegEx.create_from_string("\\\\c\\[\\d+\\]").sub(said, "", true))
 	return out.slice(0, 5)
 
 

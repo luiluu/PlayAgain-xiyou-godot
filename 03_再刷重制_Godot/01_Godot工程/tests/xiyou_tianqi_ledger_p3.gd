@@ -563,7 +563,7 @@ func _t473_fixes() -> void:
 	bl.setup(2, s)
 	var probe_skill := XDB.rec("Skills", 1).duplicate(true)
 	probe_skill["meta"] = probe_skill.get("meta", {}).duplicate(true)
-	probe_skill["meta"]["SkillTypes"] = "[\"A\"]"
+	probe_skill["id"] = 311  # T939：启封里 A 只加凡技，1 号是普攻、吃不到；借 311 天剑（凡技）的号，公式照旧是普攻的
 	probe_skill["damage"] = probe_skill.get("damage", {}).duplicate(true)
 	probe_skill["damage"]["elementId"] = 7
 	var res_plain := XDamage.calculate(probe_skill, a, e, {"critical": true, "variance": false})

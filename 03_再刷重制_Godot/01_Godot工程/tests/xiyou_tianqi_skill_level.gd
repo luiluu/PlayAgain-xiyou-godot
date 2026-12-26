@@ -65,7 +65,11 @@ func _run() -> void:
 	XTianqiSkillLevel.USES = false  # 次数表、存次数、起步是 T887 加的，在 xiyou_tianqi_skill_uses 里测；这里照老次数测归并和上限
 	XTianqiSkillLevel.START = false
 	kit = Kit.new("xiyou_tianqi_skill_level")
-	_check("default_off", not XTianqiSkillLevel.ENABLED)
+	_check("default_on", XTianqiSkillLevel.ENABLED)
+	_switch(false)  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
+	XTianqiSkillAffix.ENABLED = false  # 词条、巅峰各有专项，这里只测等级归并和上限
+	XTianqiSkillPeak.ENABLED = false
+	XTianqiAttackLine.LEVEL = false  # 普攻等级（T881）有自己的专项；开着时五条悟的替换普攻不走每级 +3%
 	var s0 := _state([2])
 	_check("off_everywhere", not XTianqiSkillLevel.on() and not XTianqiSkillLevel.cap_on() and not XTianqiSkillLevel.groups_on())
 	_table()

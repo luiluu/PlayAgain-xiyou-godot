@@ -47,6 +47,7 @@ func _run() -> void:
 	var missing := []
 	var bad_fmt := []
 	var skin_miss := []
+	var weak_n := 0
 	for raw_id in ids:
 		var id := int(raw_id)
 		var lines := XTianqiActorNotes.lines_of(id)
@@ -58,12 +59,15 @@ func _run() -> void:
 			if t.strip_edges() == "" or not t.ends_with("。") or forbidden.search(t) != null or (idx == 1 and t.contains("倍")):
 				bad_fmt.append([id, t])
 		var info := XSkinBookPage.actor_info(id)
-		if info.get("note", []) != lines:
+		var weak := XTianqiWeakCard.book_lines(id)   # T900：弱者专属词条默认开，排在备注最前；后面必须原样是统一备注
+		weak_n += int(not weak.is_empty())
+		if info.get("note", []) != weak + lines:
 			skin_miss.append(id)
 
 	_check("all_163_have_two_lines", missing.is_empty(), missing.slice(0, 10))
 	_check("all_163_no_numbers_or_forbidden", bad_fmt.is_empty(), bad_fmt.slice(0, 5))
 	_check("skin_book_reads_all_163", skin_miss.is_empty(), skin_miss.slice(0, 10))
+	_check("weak_line_on_top", weak_n > 0, weak_n)
 
 	# 原本单行标签无显示的 9 位（167～174 与 180 五条悟）现在在新旧图鉴都有 2 行备注
 	var fixed_nine := [167, 168, 169, 170, 171, 172, 173, 174, 180]

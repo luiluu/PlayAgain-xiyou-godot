@@ -157,10 +157,12 @@ func _learn_paths() -> void:
 	var sk := s12.actor(12)
 	sk.learn_skill(318)
 	XSkillMastery.set_level(sk, 318, 5)
+	var lv318 := XSkillMastery.level(sk, 318)   # T900：技能等级默认开，练到 5 会按当前层上限存
+	_check("sigai_old_level", lv318 == mini(5, XTianqiSkillLevel.cap(s12)) and lv318 > 1, lv318)
 	var before: Array = sk.skill_ids.duplicate()
 	await _page(178, 7, 1)
 	_check("sigai_event", _has(sk, [2839, 2840]) and not sk.skill_ids.has(318) and before.all(func(i): return i == 318 or sk.skill_ids.has(i)) and s12.switch(2304), sk.skill_ids)
-	_check("sigai_mastery_carried", XSkillMastery.level(sk, 2839) == 5, XSkillMastery.level(sk, 2839))
+	_check("sigai_mastery_carried", XSkillMastery.level(sk, 2839) == lv318, [lv318, XSkillMastery.level(sk, 2839)])
 	# 忘掉的 318 与换来的 2839：同一套系数、段数、费用
 	var c318: Dictionary = XTianqiSkills.spec(318)
 	var c2839: Dictionary = XTianqiSkills.spec(2839)
