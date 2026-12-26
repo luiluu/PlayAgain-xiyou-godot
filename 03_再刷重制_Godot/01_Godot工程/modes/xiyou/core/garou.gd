@@ -534,6 +534,12 @@ static func relic_help_lines(item: Dictionary) -> Array:
 		return []
 	var r: Array = RELIC_STATS[st]
 	var lv := _num(item.get("level", 0))
+	if XTianqi.active(XState.current):  # T938：启封已剥离原版高倍率与旧成长（由 fabao_applies 与 skill_rework 接管），只保留真实信息
+		var tq_lines := ["专属：%s；法宝形态：%s；等级上限：%d" % [XTextFix.actor_name(ACTOR, "饿狼"), FORM_NAMES[st], RELIC_MAX_LEVEL],
+			"当前等级：%s / %d；经验：%s" % [_js_num(lv if lv != 0.0 else 1.0), RELIC_MAX_LEVEL, _js_num(_num(item.get("exp", 0)))],
+			"进阶继承：等级、经验及额外词条全部保留"]
+		tq_lines.reverse()
+		return tq_lines.map(func(t): return "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % t)
 	var lines := ["专属：%s；法宝形态：%s；等级上限：%d" % [XTextFix.actor_name(ACTOR, "饿狼"), FORM_NAMES[st], RELIC_MAX_LEVEL],
 		"当前等级：%s / %d；经验：%s" % [_js_num(lv if lv != 0.0 else 1.0), RELIC_MAX_LEVEL, _js_num(_num(item.get("exp", 0)))],
 		"进阶继承：等级、经验及额外词条全部保留",
