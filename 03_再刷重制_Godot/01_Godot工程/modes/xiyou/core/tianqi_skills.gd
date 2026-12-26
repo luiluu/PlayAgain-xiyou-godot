@@ -1481,7 +1481,7 @@ static func main_of(logic, u, skill: Dictionary, chosen, targets: Array):
 
 ## 我方没指定主目标时：有首领只在首领里挑；再按主目标系数预演伤害取最高、并列取靠前（不取随机数）
 static func main_default(logic, u, skill: Dictionary, list: Array):
-	var pool := list.filter(func(t): return t is XEnemy and XZhenqi.is_boss_enemy(t))
+	var pool := list.filter(func(t): return t is XEnemy and XTianqiCombat.boss_or(t, XZhenqi.is_boss_enemy(t)))
 	if pool.is_empty():
 		pool = list
 	var best = pool[0]
@@ -2051,14 +2051,14 @@ static func _reflect(u, t, r: Dictionary) -> void:
 			pct = maxf(pct, v)
 	if pct <= 0.0:
 		return
-	if u is XEnemy and u.boss_difficulty_boss:  # 首领（开战时按 boss_id 记）
+	if u is XEnemy and XTianqiCombat.boss_or(u, u.boss_difficulty_boss):  # 首领
 		pct *= 0.5
 	u.hp = maxf(0.0, float(u.hp) - floorf(XTianqiNoX6.scale_direct(t, u, floorf(dmg * pct), false)))  # 去全队 ×6：敌人伤害没缩、敌人血量缩了，反弹跟着缩（O-470）；反弹的是敌人的攻击，不乘期四 K
 	if u.hp <= 0.0:
 		u.add_state(1)
 
 
-## 首领减半（稿子第一节「控制 1～2 回合，对首领减半或无效」；各期待办里的通用项）：卡开着时，角色给首领（boss_difficulty_boss）挂的
+## 首领减半（稿子第一节「控制 1～2 回合，对首领减半或无效」；各期待办里的通用项）：卡开着时，角色给首领（XTianqiCombat.boss_or）挂的
 ## 控制状态（XEnemy.boss_control_state）回合数减半、向下取整，1 回合的控制无效；其余减益（XBossStatus.kind_of＝Debuff：属性降低、持续伤害等）
 ## 回合数减半、向上取整、至少 1 回合。整场的状态（autoRemovalTiming 0）、敌人自己挂的不动。
 ## 技能行 boss {"状态号": "immune"／"half"／"ceil"／"full"／换成的状态号} 按招覆盖默认（申公豹神来之笔、碧霄伏龙击的眩晕在首领身上换成伤害 −30%）。
@@ -2068,7 +2068,7 @@ static var _act_skill := 0  # 角色正在放的技能号（begin_action 记、e
 
 
 static func boss_rule(e, id: int):
-	if not BOSS_RULE or not cards_flag() or not (e is XEnemy) or not e.boss_difficulty_boss or not cards_on():
+	if not BOSS_RULE or not cards_flag() or not (e is XEnemy) or not cards_on() or not XTianqiCombat.boss_or(e, e.boss_difficulty_boss):
 		return ""
 	if XImportedBalance.acting_battler() is XEnemy:
 		return ""
@@ -2100,7 +2100,7 @@ static func offhand_half() -> bool:
 
 ## 开关（T944）：true＝启封里「按生命扣血、首领无效」的招（枭雄霸气、过饱和心意注射、唐三寄生、灰镰处决）认首领与每回合 5% 封顶同一口径
 ## （XTianqiCombat.is_boss）。原来只认 boss_difficulty_boss，漏四骑士、双首领的第二只、工会首领等。
-## false＝只认 boss_difficulty_boss。西游档一律走原判定。控制减半、反弹减半等别的首领规则不看这里
+## false＝只认 boss_difficulty_boss。西游档一律走原判定。控制减半、反弹减半等别的首领规则看 XTianqiCombat.BOSS_UNIFIED
 static var PCT_BOSS_WIDE := true
 
 

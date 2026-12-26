@@ -55,6 +55,8 @@ var t := 0.0
 ## T340 D4：鼠标停在胶囊上（只有菜单态胶囊才收鼠标）；轻点跳过时的淡出长度
 var hover := false
 var _skip_fade := 0.0
+## T821 P2-1：秒杀警告（enrage_warning）遇战斗技能列表占满中区挪不开时暂隐并冻结倒计时，列表关闭后接着走剩余时间
+var _menu_paused := false
 var chip: Chip
 var _last_usec := 0
 
@@ -120,7 +122,15 @@ static func push(item: Dictionary) -> void:
 	for q in queue:
 		if lane._merge_into(q, it, false):
 			return
-	queue.append(it)
+	if bool(it.get("urgent", false)):
+		var at := queue.size()
+		for i in range(queue.size()):
+			if not bool(queue[i].get("urgent", false)):
+				at = i
+				break
+		queue.insert(at, it)
+	else:
+		queue.append(it)
 	history.append(it)
 	if lane.cur.is_empty():
 		lane.step(0.0)
@@ -152,6 +162,7 @@ static func clear_kind(kind: String) -> void:
 	var l := existing()
 	if l != null and str(l.cur.get("kind", "")) == kind:
 		l.cur = {}
+		l._menu_paused = false
 		l.chip.visible = false
 
 
@@ -163,6 +174,7 @@ static func reset() -> void:
 	if l != null:
 		l.cur = {}
 		l.t = 0.0
+		l._menu_paused = false
 		l.chip.visible = false
 
 
@@ -211,7 +223,7 @@ func _process(_delta: float) -> void:
 	_last_usec = now
 	if auto_tick:
 		step(minf(dt, 0.25))
-	elif chip.visible:
+	elif not cur.is_empty():
 		_place()
 
 
@@ -260,21 +272,25 @@ func skip() -> void:
 func step(dt: float) -> void:
 	if cur.is_empty():
 		if queue.is_empty():
+			_menu_paused = false
 			chip.visible = false
 			return
 		cur = queue.pop_front()
 		t = 0.0
 		hover = false
 		_skip_fade = 0.0
+		_menu_paused = false
 		_relayout()
-		chip.visible = true
+		chip.visible = not _menu_paused
 	else:
-		if not (hover and XUiSkin.detail_on()):   # T340 D4：菜单态鼠标停在胶囊上＝暂停倒计时
+		_place()
+		if not (hover and XUiSkin.detail_on()) and not _menu_paused:   # T340 D4 悬停暂停；T821 P2-1 遇技能列表暂隐冻结倒计时
 			t += dt
 	var total := _total(cur)
 	if t >= total:
 		cur = {}
 		t = 0.0
+		_menu_paused = false
 		step(0.0)
 		return
 	var fade := FADE if XUiSkin.motion() != XUiSkin.Motion.OFF else 0.0
@@ -319,7 +335,88 @@ func _place() -> void:
 		var boss := _boss_info_bottom(tree, span)
 		if boss > 0.0:
 			y = maxf(y, boss)
+		var placed := _avoid_battle_menu(tree, vs, x, y)
+		x = placed.pos.x
+		y = placed.pos.y
+		var pause_now := bool(placed.paused) and str(cur.get("kind", "")) == "enrage_warning"
+		_menu_paused = pause_now
+		if not cur.is_empty():
+			chip.visible = not _menu_paused
+	else:
+		_menu_paused = false
 	chip.position = Vector2(x, y)
+
+
+## 战斗里出手菜单（指令环 cmd_win、技能／物品列表 list_win）开着且与提示道相交时：
+## 先试横向左／右挪开（不越安全边距、不压其他菜单与右上队伍栏），再试上移（不压首领信息区）；
+## 若仍挪不开且当前为秒杀警告（enrage_warning），返回 paused=true 暂隐并冻结倒计时，等菜单关闭再续播（T821 P2-1）。
+func _avoid_battle_menu(tree: SceneTree, vs: Vector2, x: float, y: float) -> Dictionary:
+	var b := _battle_scene(tree)
+	if b == null or not b.is_visible_in_tree():
+		return {"pos": Vector2(x, y), "paused": false}
+	var menus: Array = []
+	for w in [b.cmd_win, b.list_win]:
+		if not (w is Control) or not is_instance_valid(w):
+			continue
+		var ctrl := w as Control
+		var is_active: bool = (w is XBattleList) and bool((w as XBattleList).active)
+		if not ctrl.is_visible_in_tree():
+			continue
+		if not is_active and ctrl.modulate.a <= 0.05:
+			continue
+		# 用未受进场缩放动效影响的布局矩形，避免技能列表 pop-in 首帧被算小或漏判
+		var parent_ctrl := ctrl.get_parent() as Control
+		var origin_p := parent_ctrl.get_global_transform().origin if parent_ctrl != null else Vector2.ZERO
+		var mr := Rect2(origin_p + ctrl.position, ctrl.size)
+		if mr.has_area():
+			menus.append(mr)
+	if menus.is_empty():
+		return {"pos": Vector2(x, y), "paused": false}
+	var margin := XSkinLayout.margin_for(vs.x)
+	var cw := chip.size.x
+	var ch := chip.size.y
+	var r := Rect2(x, y, cw, ch)
+	if not menus.any(func(m: Rect2): return r.intersects(m)):
+		return {"pos": Vector2(x, y), "paused": false}
+	var party: Rect2 = b.party_rect() if b.has_method("party_rect") else Rect2()
+	var boss_r: Rect2 = b.boss_info_rect()
+	var fits := func(cand: Rect2, check_boss := false) -> bool:
+		if cand.position.x < margin or cand.end.x > vs.x - margin or cand.position.y < Y or cand.end.y > vs.y - margin:
+			return false
+		for m: Rect2 in menus:
+			if cand.intersects(m):
+				return false
+		if party.has_area() and cand.intersects(party):
+			return false
+		if check_boss and boss_r.has_area() and cand.intersects(boss_r):
+			return false
+		return true
+	# 1. 横向避让：对相交的菜单尝试贴左或贴右让出 12px，优先离原位更近的合法位
+	var cands: Array[Vector2] = []
+	for mr: Rect2 in menus:
+		if r.intersects(mr):
+			cands.append(Vector2(roundf(mr.position.x - cw - 12.0), y))
+			cands.append(Vector2(roundf(mr.end.x + 12.0), y))
+	cands.sort_custom(func(a: Vector2, c: Vector2): return absf(a.x - x) < absf(c.x - x))
+	for p in cands:
+		if fits.call(Rect2(p.x, p.y, cw, ch), false):
+			return {"pos": p, "paused": false}
+	# 2. 上移避让：贴相交菜单上方 12px（不压首领信息区）
+	var top_min_y := INF
+	for mr: Rect2 in menus:
+		if r.intersects(mr):
+			top_min_y = minf(top_min_y, mr.position.y)
+	if is_finite(top_min_y):
+		var up_y := roundf(top_min_y - ch - 12.0)
+		var up_cands: Array[Vector2] = [Vector2(x, up_y)]
+		for mr: Rect2 in menus:
+			up_cands.append(Vector2(roundf(mr.position.x - cw - 12.0), up_y))
+			up_cands.append(Vector2(roundf(mr.end.x + 12.0), up_y))
+		for p in up_cands:
+			if fits.call(Rect2(p.x, p.y, cw, ch), true):
+				return {"pos": p, "paused": false}
+	# 3. 挪不开：仅 enrage_warning 暂隐并冻结倒计时，等待菜单关闭；其余提示行为不变
+	return {"pos": Vector2(x, y), "paused": true}
 
 
 ## 全屏菜单页开着（地图名横幅被盖住，不用让）
@@ -528,8 +625,9 @@ class Chip extends Control:
 		var cw := nf.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x + 6.0 if cnt != "" else 0.0
 		var tcol: Color = it.get("color", XUiSkin.GOLD)
 		var h := H
-		if str(it.get("kind", "")) == "toast":
-			# 提示句：可能长、可能多行，按宽度折行，最多两行
+		var kind_s := str(it.get("kind", ""))
+		if kind_s == "toast" or kind_s == "enrage_warning":
+			# 提示句／首领秒杀警示：可能长、可能多行，按宽度折行，最多两行
 			var wl := XSkinNoticeLane.wrap(title, bf, tfs, inner - cw, MAX_LINES)
 			lines = wl
 			var w := 0.0
@@ -568,19 +666,32 @@ class Chip extends Control:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
+		var warn := XSkinNoticeLane.is_warn(item)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(XUiSkin.PANEL_LOW, 0.92)
 		if XUiSkin.detail_on():   # T340 D4：S3 浮层底（渐变取中）
 			var g := XUiSkin.surface_grad(XUiSkin.Surface.S3)
 			sb.bg_color = (g[0] as Color).lerp(g[1], 0.5)
-		sb.border_color = Color(XUiSkin.LINE, 0.45)
-		sb.set_border_width_all(1)
+		if warn:
+			var wc := XUiSkin.down_c().lerp(XUiSkin.SEL_LINE, 0.45)
+			sb.bg_color = sb.bg_color.lerp(XUiSkin.SEL_FILL, 0.24)
+			sb.bg_color.a = 0.96
+			sb.border_color = Color(wc, 0.95)
+			sb.set_border_width_all(2)
+			sb.shadow_color = Color(XUiSkin.SEL_FILL, 0.45)
+			sb.shadow_size = 12
+		else:
+			sb.border_color = Color(XUiSkin.LINE, 0.45)
+			sb.set_border_width_all(1)
+			sb.shadow_color = Color(0, 0, 0, 0.4)
+			sb.shadow_size = 8
 		sb.set_corner_radius_all(int(minf(size.y / 2.0, 22.0)))
-		sb.shadow_color = Color(0, 0, 0, 0.4)
-		sb.shadow_size = 8
 		sb.shadow_offset = Vector2(0, 3)
 		sb.anti_aliasing = true
 		draw_style_box(sb, r)
+		if warn:
+			var bar_h := size.y * 0.52
+			draw_rect(Rect2(8.0, (size.y - bar_h) / 2.0, 3.0, bar_h), XUiSkin.down_c().lerp(XUiSkin.SEL_LINE, 0.35))
 		var iy := roundf((size.y - ICON) / 2.0)
 		if XUiSkin.detail_on():   # T338 D2：统一图标出口（ICON_DY_K 联动）
 			iy = XUiSkin.inline_icon_rect(PAD_X, size.y / 2.0, ICON, title_fs()).position.y

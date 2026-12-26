@@ -302,7 +302,11 @@ func _target_dep_reasons(logic, user, e, loss: float = 1.0) -> Array:
 		out.append("qiyin:low_hp_target_dmg_pct")
 	if not XTianqiQiyinEffects._p(logic, user, "execute_ramp").is_empty():
 		out.append("qiyin:execute_ramp")
-	if not XTianqiQiyinEffects._p(logic, user, "boss_low_hp_dmg_pct").is_empty() and XBossStatus.is_boss(e):
+	# 灰镰低血增伤：血差已经扣完才走到这里。活着的首领照旧算；这一下打死的，看出手前（现在的血＋这次掉的）有没有低于线，
+	# 满血一击打死没吃到增伤，仍是 CONST（T945 复核 P3-3）
+	var bl := XTianqiQiyinEffects._p(logic, user, "boss_low_hp_dmg_pct")
+	if not bl.is_empty() and not e.hidden and XTianqiCombat.boss_or(e, XBossStatus.is_boss(e)) \
+			and (not e.is_dead() or e.hp + loss < e.mhp * float(bl.below_pct) / 100.0):
 		out.append("qiyin:boss_low_hp_dmg_pct")
 	for h in logic.actors:
 		if h != user and h.is_alive() and not XTianqiQiyinEffects._p(logic, h, "ally_followup_execute").is_empty():

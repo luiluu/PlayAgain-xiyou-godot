@@ -222,7 +222,7 @@ static func counts(logic) -> bool:
 	var f := XDungeon.boss_floor(int(logic.state.map_id))
 	if f > 0 and T.tier_of_level(XTianqiDrop.level_of(f)) >= _min_tier():
 		return true
-	return logic.enemies.any(func(e): return not e.hidden and XEnemy.boss_id(int(e.enemy_id)) and _boss_gear(logic, e))
+	return logic.enemies.any(func(e): return not e.hidden and XTianqiCombat.boss_or(e, XEnemy.boss_id(int(e.enemy_id))) and _boss_gear(logic, e))
 
 
 static func _min_tier() -> int:

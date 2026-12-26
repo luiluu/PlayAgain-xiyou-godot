@@ -1738,6 +1738,7 @@ def forced_copy_rules(table: dict, db_dir: Path = None) -> list:
 INNATE_CAPS = {'skill': 30.0, 'elem': 30.0, 'harm': 30.0, 'crit': 50.0}
 INNATE_SHARED_ADV = frozenset(('1240', '1241', '1242', '1244'))  # 全员共用进阶线「超越极限 I～IV」，不算单角色自带
 INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9982', '10018'))  # XTianqiBase.REALM_IDS 已停用
+INNATE_GEAR_SKILLS = frozenset(('4892',))  # 装备共享来的技能（麒麟啸风甲*御天麒麟），不是角色自带的配表；数照原版 +35%，战斗里由 XTianqiLedger._self_cap 夹到 +30%（T945）。有角色学到它时下面的角色合计照样拦
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
@@ -1857,7 +1858,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
     db_states = {str(x['id']): x for x in json.loads((db_dir / 'States.json').read_text(encoding='utf-8')) if x} if has_db else {}
 
     for sid, sp in skills_sr.items():
-        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV:
+        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS:
             continue
         r = _scan_innate_note(_apply_note_edit(str(db_skills.get(str(sid), {}).get('note', '')), sp))
         if r['harm'] > INNATE_CAPS['harm'] + 1e-6:
@@ -8084,13 +8085,13 @@ def skill_overrides_rules(table: dict) -> list:
                 if 'enrage_warning' in row:
                     ew = row['enrage_warning']
                     ew_mode = ew.get('mode') if isinstance(ew, dict) else None
-                    ok_ew = isinstance(ew, dict) and ew_mode in ('shadow_config', 'original_opening_hint')
-                    if ok_ew and ew_mode == 'shadow_config':
+                    ok_ew = isinstance(ew, dict) and ew_mode in ('live_warning', 'original_opening_hint')
+                    if ok_ew and ew_mode == 'live_warning':
                         ok_ew = (_is_int(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
                                  and _is_int(ew.get('lead_turns')) and ew['lead_turns'] >= 1
                                  and _is_int(ew.get('warn_turn')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
-                                 and ('repeat_every' not in ew or (_is_int(ew['repeat_every']) and ew['repeat_every'] >= 1)))
-                    check(loc + '.enrage_warning', ok_ew, 'D436 到点秒杀警告配置无效')
+                                 and ew.get('once_per_battle') is True and 'repeat_every' not in ew)
+                    check(loc + '.enrage_warning', ok_ew, 'D436 到点秒杀警告配置无效（须为 live_warning、once_per_battle=true 且无 repeat_every）')
                 if 'tuning_status' in row:
                     check(loc + '.tuning_status', isinstance(row['tuning_status'], str) and bool(row['tuning_status'].strip()),
                           'tuning_status 须为非空字符串')
@@ -8479,18 +8480,94 @@ def enemy_line_rules(table: dict) -> list:
                   and isinstance(ee.get('reason'), str) and bool(ee['reason'].strip()),
                   'D436 彩蛋排除须为正整数敌人号并写明 ref 与 reason')
     if 'enrage_warnings' in mech:
+        troops_db = None
+        if (DB_DIR / 'Troops.json').is_file():
+            try:
+                troops_db = json.loads((DB_DIR / 'Troops.json').read_text(encoding='utf-8'))
+            except Exception:
+                troops_db = None
         for sid, ew in mech['enrage_warnings'].items():
-            if str(sid).startswith('_'):
+            ks = str(sid)
+            if ks.startswith('_'):
                 continue
-            loc = 'mechanics.enrage_warnings.' + str(sid)
+            loc = 'mechanics.enrage_warnings.' + ks
+            is_skill_key = re.fullmatch(r'[1-9][0-9]*', ks) is not None
+            is_troop_key = re.fullmatch(r'troop_[1-9][0-9]*', ks) is not None
             ew_mode = ew.get('mode') if isinstance(ew, dict) else None
-            ok_ew = re.fullmatch(r'[1-9][0-9]*', str(sid)) is not None and isinstance(ew, dict) and ew_mode in ('shadow_config', 'original_opening_hint')
-            if ok_ew and ew_mode == 'shadow_config':
-                ok_ew = (_el_pos(ew.get('trigger_turn')) and _el_pos(ew.get('warn_turn'))
+            ok_ew = (is_skill_key or is_troop_key) and isinstance(ew, dict) and ew_mode in ('live_warning', 'original_opening_hint', 'story_defeat_excluded')
+            if ok_ew and ew_mode == 'story_defeat_excluded':
+                eids = ew.get('enemy_ids')
+                tids = ew.get('troop_ids')
+                ok_ew = (isinstance(eids, list) and len(eids) >= 1 and all(_el_pos(x) for x in eids)
+                         and isinstance(tids, list) and len(tids) >= 1 and all(_el_pos(x) for x in tids)
+                         and isinstance(ew.get('note'), str) and bool(ew['note'].strip()))
+            if ok_ew and ew_mode == 'live_warning':
+                eids = ew.get('enemy_ids')
+                tkind = ew.get('trigger_kind', 'force_skill')
+                tids = ew.get('troop_ids')
+                ok_ew = (isinstance(eids, list) and len(eids) >= 1 and all(_el_pos(x) for x in eids)
+                         and tkind in ('force_skill', 'troop_wipe')
+                         and ((tkind == 'force_skill' and is_skill_key) or (tkind == 'troop_wipe' and is_troop_key and isinstance(tids, list) and len(tids) >= 1 and all(_el_pos(x) for x in tids)))
+                         and _el_pos(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
+                         and _el_pos(ew.get('warn_turn'))
                          and _el_pos(ew.get('lead_turns')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
-                         and ('repeat_every' not in ew or _el_pos(ew['repeat_every']))
-                         and isinstance(ew.get('warning_text'), str) and bool(ew['warning_text'].strip()))
-            check(loc, ok_ew, 'D436 到点秒杀影子警告配置须合法')
+                         and ew.get('once_per_battle') is True and 'repeat_every' not in ew
+                         and isinstance(ew.get('warning_text'), str) and bool(ew['warning_text'].strip())
+                         and isinstance(ew.get('ui_status'), str) and bool(ew['ui_status'].strip())
+                         and 'ui_todo' not in ew)
+                if ok_ew and isinstance(troops_db, list):
+                    # T821：跨表核 Troops.json，配置 trigger_turn 须等于对应敌群页首次触发回合且 span==0（一场一次）
+                    eid_set = {int(x) for x in eids}
+                    tid_set = {int(x) for x in tids} if isinstance(tids, list) else None
+                    matched_pages = []
+                    for tr in troops_db:
+                        if not isinstance(tr, dict):
+                            continue
+                        tr_id = int(tr.get('id', 0))
+                        if tid_set is not None and tr_id not in tid_set:
+                            continue
+                        members = tr.get('members') or []
+                        m_eids = [int(m.get('enemyId', 0)) for m in members if isinstance(m, dict)]
+                        if not any(x in eid_set for x in m_eids):
+                            continue
+                        for pg in tr.get('pages') or []:
+                            if not isinstance(pg, dict):
+                                continue
+                            cond = pg.get('conditions') or {}
+                            if not cond.get('turnValid'):
+                                continue
+                            hit_page = False
+                            if tkind == 'force_skill':
+                                sid_int = int(ks)
+                                for cmd in pg.get('list') or []:
+                                    if isinstance(cmd, dict) and cmd.get('code') == 339:
+                                        p = cmd.get('parameters') or []
+                                        if len(p) >= 3 and int(p[0]) == 0 and int(p[2]) == sid_int:
+                                            idx = int(p[1])
+                                            if idx < 0 or (idx < len(m_eids) and m_eids[idx] in eid_set):
+                                                hit_page = True
+                                                break
+                            else:
+                                # troop_wipe：只认全队挂死亡（code 313 [0,0,0,1]）或直接结束（code 353），绝不把敌人自灭（code 333）误算成秒杀我方
+                                for cmd in pg.get('list') or []:
+                                    if not isinstance(cmd, dict):
+                                        continue
+                                    code = cmd.get('code')
+                                    p = cmd.get('parameters') or []
+                                    if code == 353 or (code == 313 and len(p) >= 4 and int(p[0]) == 0 and int(p[1]) == 0 and int(p[2]) == 0 and int(p[3]) == 1):
+                                        hit_page = True
+                                        break
+                            if not hit_page:
+                                continue
+                            ta = int(cond.get('turnA', 0))
+                            tb = int(cond.get('turnB', 0))
+                            first_t = ta if tb == 0 else (ta if ta >= 1 else tb)
+                            matched_pages.append((tr_id, int(pg.get('span', 0)), first_t))
+                    ok_troop = (len(matched_pages) >= 1
+                                and all(sp == 0 and ft == ew['trigger_turn'] for _, sp, ft in matched_pages))
+                    check(loc + '.troop_sync', ok_troop,
+                          'D436 秒杀配置须与敌群页首次触发回合一致且 span=0（一场一次），实测匹配=%s' % (matched_pages,))
+            check(loc, ok_ew, 'D436 到点秒杀警告配置须合法（live_warning 须 once_per_battle=true、无 repeat_every、带 ui_status）')
     valid_affects = {'mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'}
     if 'growth_skills' in mech:
         for sid, g in mech['growth_skills'].items():

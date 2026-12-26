@@ -2,9 +2,9 @@ extends Node
 ## 天启篇六维⑤（T279）专项：怪物图鉴＋战斗内首领详情「六维」页签。
 ## 一、XBossStatus.six_summary：四骑士免控（「免疫停手控制」）、普通怪给控制抗性、关开关／西游档回 {}、无战力字。
 ## 二、怪物图鉴 status_ops：天启篇已登记画 radar＋简注；未登记整窗空；战斗内未登记「？？？」不画；西游档与关开关无 radar。
-## 三、首领详情：骑士在六维开着时算首领、有第四个页签、点它切到「六维」、点拦截仍在；关开关时骑士不是首领、仍 3 个页签、点 (450,58) 仍是「全部」。
+## 三、首领详情：骑士在六维开着时算首领、有第四个页签、点它切到「六维」、点拦截仍在；关开关时骑士照样是首领（T945）、只剩 3 个页签、点 (450,58) 仍是「全部」。
 ## 四、真战斗画面里画「六维」页（新界面）、直接建旧面板 XBossStatusPanel 画「六维」页都不报错。
-## 五、r1：四骑士的 XBossStatus.is_boss（战斗结算用）不随六维开关变；is_panel_boss（面板用）才随开关。
+## 五、r1：四骑士的 XBossStatus.is_boss（战斗结算用）不随六维开关变，一直算首领（T945）；XTianqiCombat.BOSS_UNIFIED 关掉才回到「只有面板在六维开着时认」。
 
 var results: Array = []
 
@@ -123,7 +123,10 @@ func _run() -> void:
 		_check("knight_is_panel_boss_%s" % line, XBossStatus.is_panel_boss(kn) and panel.visible and panel.battler == kn)
 		var was := XBossStatus.is_boss(kn)
 		XTianqiSixDim.ENABLED = false
-		_check("knight_is_boss_unchanged_by_switch_%s" % line, XBossStatus.is_boss(kn) == was and not was and not XBossStatus.is_panel_boss(kn))
+		_check("knight_is_boss_unchanged_by_switch_%s" % line, XBossStatus.is_boss(kn) and was and XBossStatus.is_panel_boss(kn))  # T945：骑士就是首领，不看六维开关
+		XTianqiCombat.BOSS_UNIFIED = false
+		_check("knight_not_boss_when_rolled_back_%s" % line, not XBossStatus.is_boss(kn) and not XBossStatus.is_panel_boss(kn))
+		XTianqiCombat.BOSS_UNIFIED = true
 		XTianqiSixDim.ENABLED = true
 		_check("knight_immune_%s" % line, sum.immune and sum.control_line == "免疫控制状态", sum)
 		_check("knight_six_%s" % line, sum.six == XTianqiSixDim.of_knight(line))
@@ -162,13 +165,13 @@ func _run() -> void:
 	XTianqiSixDim.ENABLED = true
 	sc_old.queue_free()
 	await _frames(4)
-	# 关开关：骑士不算首领、3 个页签不变
+	# 关六维：骑士照样是首领（T945）、只剩 3 个页签
 	XTianqiSixDim.ENABLED = false
 	var sc2 := _knight_battle("death")
 	await _frames(40)
 	var p2: XBossStatusPanel = sc2.boss_panel
 	var kn2 = XTianqiHorsemen.fight(sc2.logic).knight
-	_check("off_knight_not_boss", not XBossStatus.is_boss(kn2) and not XBossStatus.is_panel_boss(kn2) and not p2.visible)
+	_check("off_knight_still_boss", XBossStatus.is_boss(kn2) and XBossStatus.is_panel_boss(kn2) and p2.visible and p2.battler == kn2)
 	_check("off_three_tabs", p2.tab_keys().size() == 3 and not p2.six_tab_on())
 	sc2.queue_free()
 	await _frames(4)

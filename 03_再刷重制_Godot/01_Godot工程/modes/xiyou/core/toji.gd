@@ -116,7 +116,7 @@ static func _tq() -> bool:
 
 static func _boss(t) -> bool:
 	var meta: Dictionary = t.data().get("meta", {}) if t is XEnemy else {}
-	return meta.has("boss") or meta.has("Boss")
+	return XTianqiCombat.boss_or(t, meta.has("boss") or meta.has("Boss"))
 
 
 ## 天逆鉾：目标最近一次被封的回合（同一目标 3 回合内只封一次）

@@ -257,7 +257,7 @@ static func prey(logic, u, item: Dictionary, targets: Array, manual = null):
 		return null
 	if manual != null and list.has(manual):  # 群攻时玩家在选敌窗指定的（_codexRacePreyIndex），还活着且在目标里才算
 		return manual
-	var boss := list.filter(func(t): return XZhenqi.is_boss_enemy(t))
+	var boss := list.filter(func(t): return XTianqiCombat.boss_or(t, XZhenqi.is_boss_enemy(t)))
 	if not boss.is_empty():
 		list = boss
 	if list.size() == 1:

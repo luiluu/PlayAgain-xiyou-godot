@@ -159,7 +159,7 @@ static func is_boss(e: XBattler) -> bool:
 				_boss_ids[int(p[k])] = true
 		_boss_ids[-1] = true
 	var meta: Dictionary = e.data().get("meta", {})
-	return _boss_ids.has(int(e.data().get("id", 0))) or meta.has("boss") or meta.has("Boss")
+	return XTianqiCombat.boss_or(e, _boss_ids.has(int(e.data().get("id", 0))) or meta.has("boss") or meta.has("Boss"))
 
 
 ## 护盾量：原生护盾；ledger 开时再加来源护盾账本（谷雨、屠苏、璇等）

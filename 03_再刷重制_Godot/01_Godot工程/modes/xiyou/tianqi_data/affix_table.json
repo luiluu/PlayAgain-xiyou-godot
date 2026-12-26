@@ -1611,7 +1611,7 @@
   }
  ],
  "skill_level": {
-  "_note": "T873 技能等级词条（方案 v0.3 S3；默认关，XTianqiSkillAffix.ENABLED）。不在 affixes 里，只有掷装备、升阶补条、重铸三处加进候选。special_odds＝三阶起兵器、饰品的特效层几率（从基础层挪，传说层不动），和 affix.weight 要一起改。main_types 的招权重 main_weight，其余 1。price_tier＝带这条的装备重铸一律按几阶收钱；price_mult_cap＝洗这一条时难度价格倍数封顶。",
+  "_note": "T873 技能等级词条（方案 v0.3 S3；T900 起默认开，关掉用 XTianqiSkillAffix.ENABLED）。不在 affixes 里，只有掷装备、升阶补条、重铸三处加进候选。special_odds＝三阶起兵器、饰品的特效层几率（从基础层挪，传说层不动），和 affix.weight 要一起改。main_types 的招权重 main_weight，其余 1。price_tier＝带这条的装备重铸一律按几阶收钱；price_mult_cap＝洗这一条时难度价格倍数封顶。",
   "affix": {
    "key": "skill_level",
    "name": "技能等级",

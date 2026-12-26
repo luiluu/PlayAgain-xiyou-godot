@@ -431,7 +431,7 @@ static func apply_cuoshi(logic, e) -> bool:
 	for k in ["cuoshi", "cuoshi2"]:
 		_set_state(logic, e, state_id(k), false)
 	logic._state_add(e, sid)
-	if not hyper and logic._float("tusu_stun") < ((0.0 if e.boss_difficulty_boss or _hyper(e) else 0.1) if _tq() else logic.state_rate(e, STUN_STATE)) and not _resist(e, STUN_STATE):  # 天启篇：10% 击晕，首领无效
+	if not hyper and logic._float("tusu_stun") < ((0.0 if XTianqiCombat.boss_or(e, e.boss_difficulty_boss) or _hyper(e) else 0.1) if _tq() else logic.state_rate(e, STUN_STATE)) and not _resist(e, STUN_STATE):  # 天启篇：10% 击晕，首领无效
 		logic._state_add(e, STUN_STATE)
 	return true
 
@@ -717,8 +717,8 @@ static func danger_enemy(logic):
 		if best == null:
 			best = e
 			continue
-		var bb := 1 if best.boss_difficulty_boss else 0
-		var be := 1 if e.boss_difficulty_boss else 0
+		var bb := 1 if XTianqiCombat.boss_or(best, best.boss_difficulty_boss) else 0
+		var be := 1 if XTianqiCombat.boss_or(e, e.boss_difficulty_boss) else 0
 		if be > bb or (be == bb and e.atk + e.mat > best.atk + best.mat):
 			best = e
 	return best
@@ -935,7 +935,7 @@ static func auto_action(logic, a) -> Array:
 			want = "shield"
 		elif foes.size() >= 3 and cur != "sword":
 			want = "sword"
-		elif foes.size() == 1 and foes[0].boss_difficulty_boss and cur == "sword":
+		elif foes.size() == 1 and cur == "sword" and XTianqiCombat.boss_or(foes[0], foes[0].boss_difficulty_boss):
 			want = "hammer"
 		if want != null:
 			return [XDB.rec("Skills", skill_id("yiwu." + str(want))), null]
@@ -984,8 +984,8 @@ static func host_auto(logic, h, r: Array) -> Array:
 		return r
 	var focus = foes[0]
 	for e in foes:
-		var be := 1 if e.boss_difficulty_boss else 0
-		var bf := 1 if focus.boss_difficulty_boss else 0
+		var be := 1 if XTianqiCombat.boss_or(e, e.boss_difficulty_boss) else 0
+		var bf := 1 if XTianqiCombat.boss_or(focus, focus.boss_difficulty_boss) else 0
 		if be > bf or (be == bf and e.hp > focus.hp):
 			focus = e
 	var best = null

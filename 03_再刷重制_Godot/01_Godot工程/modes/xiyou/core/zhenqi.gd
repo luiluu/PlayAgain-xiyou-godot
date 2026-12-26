@@ -349,6 +349,7 @@ static func boss_reward(f: int, c: int) -> int:
 
 # ---- Boss 判定（CodexBossDifficulty.isBoss 的 bossId，再加名字标记）----
 static var _mog_boss := {}
+const BOSS_TAGS: PackedStringArray = ["首领", "守层者", "守护者", "被封印者", "未知存在", "超级Boos", "超级Boss", "霸主", "前所未见", "终焉恐惧", "神兵"]
 
 
 static func is_boss_enemy(e: XEnemy) -> bool:
@@ -363,7 +364,7 @@ static func is_boss_enemy(e: XEnemy) -> bool:
 		return true
 	if RegEx.create_from_string("(?i)<boss(?:\\s*:[^>]*)?\\s*>|BOSS级怪物").search(str(d.get("note", ""))):
 		return true
-	return RegEx.create_from_string("【(首领|守层者|守护者|被封印者|未知存在|超级Boos|超级Boss|霸主|前所未见|终焉恐惧|神兵)】").search(str(d.get("name", ""))) != null
+	return RegEx.create_from_string("【(" + "|".join(BOSS_TAGS) + ")】").search(str(d.get("name", ""))) != null
 
 
 # ---- 战斗钩子（BattleLogic 调用）----
@@ -984,7 +985,7 @@ static func unlock_specs(s: XState, enemies: Array, b := {}) -> void:
 				if first:
 					_toast("神兵试炼完成：本命兵可指定「%s」" % str(XDB.system().weaponTypes[w]))
 			continue
-		if not is_boss_enemy(e):
+		if not XTianqiCombat.boss_or(e, is_boss_enemy(e)):
 			continue
 		var els := []
 		for re in res:
@@ -1388,7 +1389,7 @@ static func _unlock_specs_v028(s: XState, enemies: Array, b := {}) -> void:
 			if not sp.weaponTrials.has(str(w)):
 				sp.weaponTrials[str(w)] = 1
 				_toast("神兵试炼完成：本命兵可指定「%s」" % str(XDB.system().weaponTypes[w]))
-		if not is_boss_enemy(e):
+		if not XTianqiCombat.boss_or(e, is_boss_enemy(e)):
 			continue
 		for m in re.search_all(str(e.data().get("note", ""))):
 			for x in m.get_string(1).split(","):
