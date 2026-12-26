@@ -147,13 +147,14 @@ static func _capped_parts(v: Dictionary, k: String, total: float, parts: Diction
 
 ## 连乘的项（1＝没有）
 static func _is_rate(k: String) -> bool:
-	return k.length() == 2 and k.begins_with("s") or k.get_slice(":", 0) in ["rate", "sr", "dr"]
+	return k.length() == 2 and k.begins_with("s") or k == "steal" or k.get_slice(":", 0) in ["rate", "sr", "dr"]
 
 
 ## 一件装备或一个被动技能写了多少能力（没封顶）。passive* 里属性、TP 上限、免疫这几个只有写在技能上才生效
 static func _collect(v: Dictionary) -> Dictionary:
 	var raw := {}
 	var add := func(k: String, x: float) -> void: raw[k] = float(raw.get(k, 0.0)) + x
+	var st_elem_add := v.has("restriction") and XTianqiLedger.ELEM_RESIST_CAP and XTianqi.active(XState.current)
 	for t in v.get("traits", []):
 		var code := int(t.get("code", 0))
 		var id := int(t.get("dataId", 0))
@@ -163,7 +164,11 @@ static func _collect(v: Dictionary) -> Dictionary:
 			22: add.call("x%d" % id, x)
 			23: raw["s%d" % id] = float(raw.get("s%d" % id, 1.0)) * x
 			33: add.call("spd", x)
-			11: raw["rate:%d" % id] = float(raw.get("rate:%d" % id, 1.0)) * x
+			11:
+				if st_elem_add:  # 启封我方状态元素承伤相加，不是相乘（XTianqiLedger.actor_element_rate）
+					raw["rate:%d" % id] = float(raw.get("rate:%d" % id, 1.0)) + (x - 1.0)
+				else:
+					raw["rate:%d" % id] = float(raw.get("rate:%d" % id, 1.0)) * x
 			13: raw["sr:%d" % id] = float(raw.get("sr:%d" % id, 1.0)) * x
 			12: raw["dr:%d" % id] = float(raw.get("dr:%d" % id, 1.0)) * x
 			14: raw["imm:%d" % id] = 1.0
@@ -236,6 +241,9 @@ static func _collect(v: Dictionary) -> Dictionary:
 			var n2 := XActor._num(v.meta.passiveIRUP)
 			var rw := XTianqiDrop.rework_value(int(v.get("id", 0)))
 			raw["drop"] = (n2 if not is_nan(rw) and is_equal_approx(rw, n2) else XTianqiDrop.tier(n2)) / 100.0
+	if v.has("restriction"):  # 状态上的吸血倍率标签（<DBHPLSteal: N%>，如极度冰寒 60%）
+		for m in _rx("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%>").search_all(str(v.get("note", ""))):
+			raw["steal"] = float(raw.get("steal", 1.0)) * (float(m.get_string(1)) / 100.0)
 	return raw
 
 
@@ -246,6 +254,8 @@ static func capped(item: Dictionary, key: String, v: float) -> float:
 		return minf(v / float(cfg.ratio), float(cfg.pen_cap))
 	if not XTianqiLedger.split_caps_on():
 		return v
+	if key == "x7" and v > 0.0:  # 装备自带回生与状态同走 10% 上限（XTianqiLedger.cap_actor_hrg）
+		return minf(v, XTianqiLedger.split_cap_regen("actor_pct", 10.0))
 	if key.begins_with("rate:"):  # 元素承伤：免疫折成抗性，一件最多减到额度为止（XTianqiLedger.actor_element_rate）
 		var imm = XTianqiLedger.split_caps().get("immunity_fold", {})
 		var res := 1.0 - v if v > 0.0 else float(imm.get("resist_pct", 30) if imm is Dictionary else 30) / 100.0
@@ -313,7 +323,7 @@ const RACES := {1: "野兽", 2: "亡灵", 3: "人形", 4: "龙族", 5: "元素",
 
 
 const _ORDER := ["x2", "crit", "x0", "x6", "x1", "x4", "x3", "eln:10", "el:10", "flat", "rate", "s6", "s7", "s8", "s0",
-	"pall", "pfall", "p", "x5", "x7", "x8", "x9", "s", "spd", "tpmax", "use", "hits", "act", "preempt", "bonus", "race", "el", "eln", "wt", "pen", "cri", "sk", "skp", "drop", "imm"]
+	"pall", "pfall", "p", "x5", "x7", "x8", "x9", "s", "steal", "spd", "tpmax", "use", "hits", "act", "preempt", "bonus", "race", "el", "eln", "wt", "pen", "cri", "sk", "skp", "drop", "imm"]
 
 
 ## 技能增伤的三档：每招只挂一个标签（<SkillTypes>），互不重叠；没挂标签的招都不加，所以三档齐了也不写「所有技能」
@@ -370,6 +380,7 @@ static func stat_row(k: String, v: float) -> Array:
 		"act": return ["再动", _pct(v)]
 		"preempt": return ["先制", _pct(v)]
 		"drop": return ["掉落", "物品掉落率 " + _pct(v)]
+		"steal": return ["吸血", "×" + _n(v)]
 
 	return ["", ""]
 
@@ -663,11 +674,19 @@ static func _add_id(a: Array, v: int) -> void:
 # 换普攻、挂状态、套装
 # ======================================================================
 
-## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数
+## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的按启封实际吸血倍率算）
 static func attack_rows(note: String, actor) -> Array:
 	var out := []
 	for m in _rx("<Replace Attack:\\s*(\\d+)>").search_all(note):
-		out.append({"label": "普攻", "text": skill_line(int(m.get_string(1)), actor), "color": XUiSkin.TEXT})
+		var sid := int(m.get_string(1))
+		out.append({"label": "普攻", "text": skill_line(sid, actor), "color": XUiSkin.TEXT})
+		var sk := XDB.rec("Skills", sid)
+		var ms := _rx("(?i)<HP Life Steal:\\s*([\\d.]+)%>").search(str(sk.get("note", "")))
+		if ms != null:
+			var pct := float(ms.get_string(1))
+			if XTianqiNoX6.scaled() and XTianqiNoX6.enemy_unit() > 0.0:  # 同 battle_logic._life_steal / XTianqiNoX6.steal_mult
+				pct /= XTianqiNoX6.enemy_unit()
+			out.append({"label": "普攻", "text": "吸取造成伤害的 %s%% 生命" % _n(pct), "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
 			continue   # 必定换成的就是上面那一招，不写第二遍
@@ -747,7 +766,53 @@ static func _has_complex_program(st: Dictionary) -> bool:
 	return false
 
 
-## 装备备注/特性挂上的空壳状态（如虚弱剧毒 178、等号多空格的 G_ShuXing 状态）：用于 parse 剔除对应的无效装备说明
+## 实战对敌人结算元素承伤时，是否读取状态上的特性 11（元素有效度）：
+## 用真实 XEnemy 探针实测挂/不挂状态 797（赤珠指环，火承伤 1.3）前后 XTianqiElements.element_rate_for 的倍率差——
+## 启封牌组开着时当前不读状态故返回 false；T943 修复战斗接入状态后自动返回 true、卡面自动恢复。
+static var _enemy_elem_probe_key := ""
+static var _enemy_elem_probe_val := false
+static func _enemy_state_elem_rate_active() -> bool:
+	var s := XState.current
+	if not XTianqiElements.deck_on(s):
+		return true
+	var key := "%s|%s|%s" % [XTianqiElements.ENABLED, XTianqiElements.DECK, XTianqi.active(s)]
+	if _enemy_elem_probe_key == key:
+		return _enemy_elem_probe_val
+	var probe := XEnemy.new()
+	probe.enemy_id = 1
+	probe.state_ids.clear()
+	var r0 := float(XTianqiElements.element_rate_for(probe, 2, false, null, {"preview": true}, s).get("rate", 1.0))
+	probe.state_ids.append(797)
+	var r1 := float(XTianqiElements.element_rate_for(probe, 2, false, null, {"preview": true}, s).get("rate", 1.0))
+	_enemy_elem_probe_key = key
+	_enemy_elem_probe_val = not is_equal_approx(r0, r1)
+	return _enemy_elem_probe_val
+
+
+## 该状态在数据上是否仅有特性 11（元素承伤）产生效果（用于判定敌方元素承伤不生效时的整行隐藏，如 ST 1409 龙虎）
+static func _is_elem_rate_only_state(st: Dictionary) -> bool:
+	var has_11 := false
+	for tr in st.get("traits", []):
+		if int(tr.get("code", 0)) == 11:
+			if absf(float(tr.get("value", 1.0)) - 1.0) > 1e-9:
+				has_11 = true
+		else:
+			return false
+	if not has_11 or int(st.get("restriction", 0)) > 0 or not st.get("dot", []).is_empty():
+		return false
+	for e in st.get("effects", []):
+		if e is Dictionary and not (str(e.get("op", "")) in ["noop", "syntax_error", "costume_image", "costume_restore", "costume_form_remove"]):
+			return false
+	var gsx: Array = XPower.state_params(st)
+	if gsx.any(func(x): return float(x) != 0.0):
+		return false
+	var note := str(st.get("note", ""))
+	if _rx("(?i)<(?:DoT Formula|Regen Formula|Element Amplify|SkillCertainHit|Replace Attack|DBHPLSteal|passiveHarmRe\\d+|DepassiveHarmRe\\d+|passiveHarmRi|passiveCrHarmRi|SkillTypesDvup[ABC]|SkETypeHarmRi\\d+|SkillCriPush|EnemyRaceBo\\d+|SkillPass\\d+|ConsumeReduce)").search(note) != null:
+		return false
+	return true
+
+
+## 装备备注/特性挂上的空壳状态（如虚弱剧毒 178、等号多空格的 G_ShuXing、启封不生效的敌方元素承伤）：用于 parse 剔除对应的无效装备说明
 static func dead_push_states(note: String, traits: Array = []) -> Array:
 	var out := []
 	var n2 := note
@@ -760,12 +825,15 @@ static func dead_push_states(note: String, traits: Array = []) -> Array:
 			var nm := str(st.get("name", "")).strip_edges()
 			if st.is_empty() or nm == "" or nm == "0":
 				continue
+			var who := str(p[2])
+			var lbl := str(p[1])
+			var to_enemy := who in ["敌方全体", "随机一名敌人"] or (who == "目标" and lbl != "治疗")
 			for e in st.get("effects", []):
 				if str(e.get("op", "")) == "add_state" and bool(e.get("criticalOnly", false)):
 					st = XDB.rec("States", int(e.id))
 					nm = str(st.get("name", "")).strip_edges()
-			if state_effect(st, str(p[2]) == "自身") == "" and not _has_complex_program(st):
-				out.append({"sid": int(st.get("id", 0)), "name": nm})
+			if state_effect(st, who == "自身", to_enemy) == "" and not _has_complex_program(st):
+				out.append({"sid": int(st.get("id", 0)), "name": nm, "enemy_elem": to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st)})
 	return out
 
 
@@ -785,6 +853,7 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 			var who := str(p[2])
 			var lbl := str(p[1])
 			var is_self := (who == "自身")
+			var to_enemy := who in ["敌方全体", "随机一名敌人"] or (who == "目标" and lbl != "治疗")
 			for e in st.get("effects", []):  # 名叫「暴击时」的状态只是个挂钩：暴击了才给施加者挂上真正的那个
 				if str(e.get("op", "")) == "add_state" and bool(e.get("criticalOnly", false)):
 					st = XDB.rec("States", int(e.id))
@@ -794,10 +863,11 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 					else:  # 挂钩在目标身上：要目标自己暴击才触发，状态也落在目标自己身上（XStateEffects 的 establish 只跑攻击者自己的状态）
 						who = "目标下次暴击时，给它自己"
 						is_self = false
-			var eff := state_effect(st, is_self)
+						to_enemy = true
+			var eff := state_effect(st, is_self, to_enemy)
 			var complex := _has_complex_program(st)
 			if eff == "" and not complex:
-				continue  # 空状态或无效标签状态（如邪光领域 830、虚弱剧毒 178、等号后多空格的 G_ShuXing）：实战无效果，不上卡
+				continue  # 空状态或无效标签状态（如邪光领域 830、虚弱剧毒 178、等号后多空格的 G_ShuXing、启封不生效的敌方元素承伤）：实战无效果，不上卡
 			var turns := XTianqiStateTip.turns_text(st).replace("~", "～")
 			var show_turns := "整场战斗" if turns == "本场战斗" or (turns == "常驻" and bool(st.get("removeAtBattleEnd", false))) else turns
 			var sid_int := int(st.get("id", 0))
@@ -1023,8 +1093,8 @@ static func _fmt_param_group(vals: Dictionary, is_pct: bool) -> Array:
 	return out
 
 
-## 状态的效果：一律从真实数据结构实算（不盲抄原版 <StateNote>），自身施加的状态按 self 线封顶
-static func state_effect(st: Dictionary, self_cap := false) -> String:
+## 状态的效果：一律从真实数据结构实算（不盲抄原版 <StateNote>），自身施加的状态按 self 线封顶，对敌人施加的状态按实战敌方规则过滤
+static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -> String:
 	if st.is_empty():
 		return ""
 	var id := int(st.get("id", 0))
@@ -1033,6 +1103,8 @@ static func state_effect(st: Dictionary, self_cap := false) -> String:
 		return _clean(elem_dt)
 	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
 	if re_note != "":
+		if to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
+			return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：启封牌组不读，待 T943 修复后自动恢复
 		return _clean(re_note)
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
@@ -1112,7 +1184,10 @@ static func state_effect(st: Dictionary, self_cap := false) -> String:
 	# 状态自身特性与备注被动（按 self_cap 封顶，按项去重）
 	var raw := _collect(st)
 	var cap := {}
+	var skip_enemy_elem := to_enemy and not _enemy_state_elem_rate_active()
 	for k in raw:
+		if skip_enemy_elem and str(k).begins_with("rate:"):
+			continue  # P2-11：启封对敌人不读状态特性 11 元素承伤（T943 修复后 _enemy_state_elem_rate_active() 自动为 true）
 		var cv := _capped_state(st, k, float(raw[k]), self_cap)
 		if absf(cv - (1.0 if _is_rate(k) else 0.0)) > 1e-9:
 			cap[k] = cv
@@ -1131,7 +1206,12 @@ static func state_effect(st: Dictionary, self_cap := false) -> String:
 		var x7 := float(cap.x7)
 		if x7 > 0.0 and XTianqiLedger.split_caps_on():
 			x7 = minf(x7, XTianqiLedger.split_cap_regen("actor_pct", 10.0))  # 角色自带每回合回血封顶 10%（cap_actor_hrg）
-		segs.append("每回合%s生命 %s%%" % ["回复" if x7 > 0.0 else "损失", _n(absf(x7) * 100.0)])
+		var seg_x7 := "每回合%s生命 %s%%" % ["回复" if x7 > 0.0 else "损失", _n(absf(x7) * 100.0)]
+		if x7 < 0.0 and to_enemy and XTianqiCombat.BOSS_NEG_HRG_CAP and XTianqiCombat.on():
+			var boss_cap := int(XTianqiBalance.data().get("combat_rules", {}).get("boss_neg_hrg_cap_pct", 0))
+			if boss_cap > 0 and absf(x7) * 100.0 > float(boss_cap) + 1e-6:
+				seg_x7 += "（首领最多 %d%%）" % boss_cap
+		segs.append(seg_x7)
 		cap.erase("x7")
 	if cap.has("x8"):
 		var x8 := float(cap.x8)
@@ -1141,6 +1221,16 @@ static func state_effect(st: Dictionary, self_cap := false) -> String:
 		var x9 := float(cap.x9)
 		segs.append("每回合%s %s TP" % ["回复" if x9 > 0.0 else "损失", _n(absf(x9) * 100.0)])
 		cap.erase("x9")
+	if to_enemy and cap.has("x2") and XTianqiCombat.ENEMY_XPARAM_CAP and XTianqiCombat.on():
+		var cri_cfg = XTianqiCombat.xparam_cap_table().get("cri", -1)
+		var max_cri := -1.0
+		if cri_cfg is Dictionary and not (cri_cfg as Dictionary).is_empty():
+			max_cri = float((cri_cfg as Dictionary).values().max()) / 100.0
+		elif not (cri_cfg is Dictionary) and int(cri_cfg) >= 0:
+			max_cri = float(int(cri_cfg)) / 100.0
+		if max_cri >= 0.0 and float(cap.x2) > max_cri + 1e-6:
+			segs.append("暴击率提高到上限")
+			cap.erase("x2")
 	for r in stat_rows(cap):
 		var txt := str(r.text)
 		var piece := ""
@@ -1632,7 +1722,7 @@ static var trace = null
 ## 效果写在技能动作、公共事件或角色模块里、按「装着这件」判断的（特性里读不到）：带这类话的那句整句照写，不拿能力去核。
 ## 武器、防具各一份底装备号；xiyou_tianqi_gear_card 从数据库反查，漏登记会红
 const CODE_FX := {
-	"armor": [3588, 3614, 3666, 3677, 3800, 3824, 4306, 4513, 4564, 4582, 4992, 4998, 4999],
+	"armor": [3588, 3614, 3666, 3677, 3800, 3824, 4306, 4513, 4564, 4582, 4992, 4998],
 	"weapon": [1926, 1927],
 }
 const CODE_FX_RX := "多一段|再次释放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标"
@@ -1770,9 +1860,16 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			continue
 		if has_attack and _rx("普通攻击|普攻").search(inner) != null:
 			var keep := []
+			var has_steal := false
+			for ma in _rx("<Replace Attack:\\s*(\\d+)>").search_all(note):
+				if _rx("(?i)<HP Life Steal:\\s*[\\d.]+%>").search(str(XDB.rec("Skills", int(ma.get_string(1))).get("note", ""))) != null:
+					has_steal = true
 			for c in _split(_rx("变为吞噬吧，黑炎！\\s*").sub(inner, "变为吞噬吧黑炎，")):   # 招名里自带逗号
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
+					continue
+				if has_steal and _rx("吸取.*生命").search(c) != null:
+					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
@@ -1805,8 +1902,9 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			_note("push_text", sent)
 			out.extra.append({"label": "附加", "text": sent + (" · 唯一" if uniq else "")})
 			continue
-		if not dead_push.is_empty() and not code_fx(obj) and not own_code and (_rx("战斗开始|开战|开场|附带|附加|施加|添加|造成.*伤害.*(?:概率|几率|使)|进入战斗|开局|命中时|暴击时|使目标|使敌|全队|友军").search(inner) != null or dead_push.any(func(dp): return str(dp.name) != "" and (inner.contains(str(dp.name)) or fx != "" and str(dp.name).begins_with(fx)))):
+		if not dead_push.is_empty() and not code_fx(obj) and not own_code and (_rx("战斗开始|开战|开场|附带|附加|施加|添加|造成(?:任何)?伤害|进入战斗|开局|命中(?:敌人|使|时)|暴击时|使目标|使敌|全队|友军|被攻击的目标").search(inner) != null or dead_push.any(func(dp): return str(dp.name) != "" and (inner.contains(str(dp.name)) or fx != "" and str(dp.name).begins_with(fx)))):
 			var dp_aplus := dead_push.any(func(dp): return int(dp.sid) in XTianqiLedger.LEGACY_APLUS_STATES)
+			var dp_enemy_elem := dead_push.any(func(dp): return bool(dp.get("enemy_elem", false)))
 			var keep_dp := []
 			for c in _split(inner):
 				var ks_dp := _keys_of(c, st, note)
@@ -1815,6 +1913,9 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 					continue
 				if dp_aplus and _rx("再动|吻月|子午乾坤|持续\\s*\\d+").search(c) != null:
 					_note("dead", c, ["act"])
+					continue
+				if dp_enemy_elem and _rx("受到的.*伤害|伤害(?:提高|增加|降低|减少|\\*|[×xX+−-])|直到回合结束|持续|\\d+\\s*回合|附带|附加|施加|造成.*(?:效果|伤害)|命中|被攻击的目标|不可被清除|逆伤|神圣击破|赤珠|八千梦|天破|龙虎|痛苦加深|太虚|佛光|蔑视|斩魄|云势").search(c) != null:
+					_note("none", c, ["enemy_elem_rate"])
 					continue
 				if _rx("附带|附加|施加|添加|造成.*伤害|虚弱剧毒|冰冷|减速|敏捷|全属性|所有属性|物攻|魔攻|物抗|魔抗|双攻|双抗|护甲|持续\\s*\\d+(?:[~～-]\\d+)?\\s*回合|使目标|使敌|进入战斗|开局|开场|冲锋|大鹏|火目|陨星|斩魄|魔拥|音晨|畏手畏脚|戒尘|飞龙|断愁").search(c) != null:
 					_note("none", c, ["empty_or_missing_state"])
@@ -1836,7 +1937,21 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			_note("none", inner, ["no_code_hook"])
 			continue
 		if not push_txt.contains("结果 ×") and not push_txt.contains("伤害 ×") and not code_fx(obj) and not own_code and _rx("(?:造成(?:所有)?伤害结果|战技终伤结果|结算伤害)\\s*[×xX*+＋]\\s*\\d").search(inner) != null:
-			_note("none", inner, ["no_code_confirm"])
+			var confirm_tag := "no_code_confirm"
+			for pr in push:
+				var lr := XTianqiLedger._live_row(XDB.rec("States", int(pr.get("sid", 0))))
+				if not lr.is_empty():
+					confirm_tag = "pooled_confirm" if str(lr.get("action", "")) == "pool" else "stopped_confirm"
+					break
+			var confirm_parts := _split(inner)
+			if confirm_parts.size() > 1 and not push.is_empty():
+				for cp in confirm_parts:
+					if _rx("(?:造成(?:所有)?伤害结果|战技终伤结果|结算伤害)\\s*[×xX*+＋]\\s*\\d").search(cp) != null:
+						_note("none", cp, [confirm_tag])
+					else:
+						_note("push", cp, [push_txt])
+			else:
+				_note("none", inner, [confirm_tag])
 			continue
 		if not st.keys().any(func(k): return str(k).begins_with("skp:")) and not code_fx(obj) and not own_code and _rx("(?:影杀|碎骨腿)伤害").search(inner) != null:
 			_note("none", inner, ["skp"])

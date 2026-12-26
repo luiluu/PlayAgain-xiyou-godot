@@ -85,7 +85,10 @@ def expect(v):
             x[i] += t["value"]
         elif code == 23 and i in (6, 7):
             rate[i] = rate.get(i, 1.0) * t["value"]
+    hrg_cap = CAPS.get("regen", {}).get("actor_pct", 10.0) / 100.0
     for i, n in x.items():
+        if i == 7 and n > 0:
+            n = min(n, hrg_cap)   # P2-10：装备自带正回生与状态同走 10% 上限（回魔不封）
         if abs(n) > 1e-9:
             out[(sign(n), XP[i])] = "特性 22"
     if 6 in rate and 7 in rate and abs(rate[6] - rate[7]) < 1e-9:
