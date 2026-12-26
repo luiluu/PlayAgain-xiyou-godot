@@ -248,14 +248,71 @@ static func regen_unscaled() -> bool:
 static var BOSS_NEG_HRG_CAP := true
 
 
-## 这只敌人吃不吃回合末负 HP 再生封顶：守层者（含变身后）、鸿钧、四骑士、七印首领、七首之龙、副本首领返回 true，普通小怪返回 false。
-static func is_neg_hrg_boss(e) -> bool:
+## 【T944】启封唯一的「这只敌人算不算首领」。以后要判首领都调它，别再各自查 boss_difficulty_boss、XEnemy.boss_id（原版血条表只录双首领的第一只）。
+## 名单不写死敌人号，从现成数据汇总，任一条成立就算：
+## 1. 开战标记：boss_difficulty_boss、四骑士本体／五条悟影子（knight）、鸿钧、七首之龙、七印首领；
+## 2. 守层者：楼层表、残血变身后、心魔对齐、马老师切磋（XGuardianRework.guardian_floor）；替身守层者那场的全部成员（XZhenqi.STAND_IN_GUARDIANS）；
+## 3. 原版血条表、<boss> 备注、名字前缀（XZhenqi.is_boss_enemy，副本、深渊、工会首领都在这里）；
+## 4. enemy_line.json：前缀归在首领以上档的（求道者、剑道争锋、死神觉醒……），floor_by 里写明首领档的敌群（突破战、神兵试炼、副本协会主席）。
+## 新加首领没被认到：tests/xiyou_t944_boss_list 会红。只给启封用，调用方自己先判档（on()）
+const BOSS_TIERS := ["boss", "unseen", "abyss", "guardian", "outer"]
+const BOSS_TAGS := ["远古首领", "DOTABOSS"]  # 肉山：前缀表没收，名字里写明首领（启封改名前后两种写法）
+static var _boss_troop_ids := {}
+static var _boss_memo := {}
+
+
+static func is_boss(e) -> bool:
 	if not (e is XEnemy):
 		return false
 	var en := e as XEnemy
-	if XTianqiElements.is_boss_enemy(en):
+	if en.boss_difficulty_boss or bool(en.horseman.get("knight", false)):
 		return true
-	return str(en.horseman.get("rec", {}).get("_ref", "")) == "dragon"
+	var rec: Dictionary = en.horseman.get("rec", {})
+	if str(rec.get("_ref", "")) in ["hongjun", "dragon"] or bool(rec.get("_qiyin_boss", false)):
+		return true
+	if XGuardianRework.guardian_floor(en) > 0:
+		return true
+	var key := "%d|%s" % [en.enemy_id, str(en.data().get("name", ""))]
+	if not _boss_memo.has(key):
+		_boss_memo[key] = _boss_by_data(en)
+	return _boss_memo[key]
+
+
+## 只看敌人号和名字的那几条（记住结果，回合里会反复问）
+static func _boss_by_data(en: XEnemy) -> bool:
+	if XEnemy.boss_id(en.enemy_id) or (int(en.data().get("id", 0)) > 0 and XZhenqi.is_boss_enemy(en)):
+		return true
+	var prefixes: Dictionary = XTianqiEnemyLine.table().get("prefixes", {})
+	for tag in XTianqiEnemyLine._tags(str(en.data().get("name", ""))):
+		if BOSS_TAGS.has(tag) or str(prefixes.get(tag, "")) in BOSS_TIERS:
+			return true
+	return boss_troop_ids().has(en.enemy_id)
+
+
+## 整场都算首领的敌群 → 成员敌人号
+static func boss_troop_ids() -> Dictionary:
+	if _boss_troop_ids.is_empty():
+		var troops := XZhenqi.STAND_IN_GUARDIANS.keys()
+		var fb: Dictionary = XTianqiEnemyLine.table().get("floor_by", {})
+		for k in ["troops", "breaks"]:
+			var rows: Dictionary = fb.get(k, {})
+			for t in rows:
+				if str(rows[t].get("tier", "")) in BOSS_TIERS:
+					troops.append(int(t))
+		var trial: Dictionary = fb.get("trial_troops", {})
+		if str(trial.get("tier", "")) in BOSS_TIERS:
+			troops.append_array(trial.get("troops", []))
+		var all: Array = XDB.table("Troops")
+		for t in troops:
+			if int(t) < all.size() and all[int(t)] is Dictionary:
+				for m in all[int(t)].get("members", []):
+					_boss_troop_ids[int(m.enemyId)] = true
+	return _boss_troop_ids
+
+
+## 这只敌人吃不吃回合末负 HP 再生封顶：首领吃，普通小怪不吃
+static func is_neg_hrg_boss(e) -> bool:
+	return is_boss(e)
 
 
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。

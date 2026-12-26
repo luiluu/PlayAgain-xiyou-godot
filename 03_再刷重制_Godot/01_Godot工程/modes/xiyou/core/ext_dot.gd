@@ -167,10 +167,12 @@ static func life_share(id: int, program: Dictionary, context: Dictionary, value:
 	var p := program
 	if based:
 		p = program.duplicate(true)
-		var node = p.steps[0].get("value")
+		var steps: Array = p.get("steps", [])
+		var node = steps[0].get("value") if steps.size() == 1 and steps[0] is Dictionary else null
 		while node is Dictionary and str(node.get("op", "")) == "binary":
 			node = node.get("left")
-		node["value"] = 0.0
+		if node is Dictionary and str(node.get("op", "")) == "literal":  # 同 XTianqiBase.dot_program：最左边不是底数时那边也没换成生命，这里不动
+			node["value"] = 0.0
 	var out := XFormulaProgram.evaluate(p, ctx, 1)
 	if not out.available or str(out.get("sourceValueKind", "finite")) != "finite":
 		return 1.0  # 生命当 0 就算不出来（除以生命等）：整条按生命算，宁可夹住
