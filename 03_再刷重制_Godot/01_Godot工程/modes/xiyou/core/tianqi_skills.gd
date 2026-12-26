@@ -171,6 +171,7 @@ static func reload_table() -> void:
 	_counter_ids = []
 	_counter_next_ids = []
 	_guard_ids = []
+	_gear_if = {}
 
 
 static func rules() -> Dictionary:
@@ -361,6 +362,7 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		# 原来只有 split_effects 乘 n，2058 删条件块后没减，核查 R2 P3）。口径同转换器 yep_action_effects：大小写不分、条件里的都算
 		if r.has("yepEffects"):
 			r.yepEffects = maxi(1, int(r.yepEffects) + _seq_effect_count(r.yepSeq) - before)
+	XTianqiGearBookFx.patch_skill_seq(id, r)  # T960：启封装备配角色招／替换普攻加段（西游档／关开关不动）
 	# T878：开头、收尾几段各用自己的键改（seq 只动 whole、target，原版在 setup 段挂的状态要写 setup_seq 才删得掉；名字同 general_books.json）。
 	# 这几段不算段数，不重算 yepEffects
 	for ph in ["setup", "follow", "finish"]:

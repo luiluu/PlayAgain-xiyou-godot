@@ -106,7 +106,8 @@ func _code_fx() -> void:
 	var hit := 0
 	for k in used:
 		var kind := str(k).get_slice(":", 0)
-		var rec: Dictionary = XGear.template(kind, int(str(k).get_slice(":", 1)))
+		var base_id := int(str(k).get_slice(":", 1))
+		var rec: Dictionary = XGear.template(kind, base_id)
 		if rec.is_empty():
 			continue
 		var bag := ""
@@ -114,6 +115,12 @@ func _code_fx() -> void:
 			for r in sec.get("kv_rows", []):
 				bag += str(r.text)
 		bag = strip.sub(bag, "", true)
+		if XTianqiGearBookFx.has_gear(kind, base_id):
+			hit += 1
+			var want := strip.sub(str(XTianqiGearBookFx.entry_for(kind, base_id).get("card", "")), "", true)
+			if want == "" or not bag.contains(want):
+				bad.append([k, want])
+			continue
 		for t in txt.search_all(str(XTianqiGear.stat_list([rec])[0].get("note", ""))):
 			var ln := col.sub(t.get_string(1), "", true)
 			var m := fx.search(ln)
@@ -454,16 +461,9 @@ func _t938_review_fixes(_s: XState) -> void:
 		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
 			bad_23.append([c[0], c[1], got])
 	_check("T938 P2-3 自身、开场全队状态按 self 线封顶，治疗队友的不封", bad_23.is_empty(), bad_23)
-	# P2-4：无触发路径 12 件 + 空状态 2 件清理，且绝不漏出原始代码与公式变量
+	# P2-4：无触发路径 5 件 + 空状态 2 件清理，且绝不漏出原始代码与公式变量（T960 按 D546 补回 483/491/1100/574/1086/1566/241，已从无触发名单移出）
 	var p24_cases := [
-		["armor", 483, ["额外释放", "奥术波动"]],
-		["armor", 491, ["影杀", "再次释放"]],
 		["weapon", 402, ["跳跃射击", "再次释放"]],
-		["weapon", 1100, ["坍缩黑洞", "再次释放"]],
-		["armor", 574, ["碎骨腿", "额外增加"]],
-		["armor", 1086, ["重力投杀", "额外增加"]],
-		["armor", 1566, ["星辰碎冰", "额外增加"]],
-		["armor", 241, ["炎柱术", "再次释放"]],
 		["armor", 648, ["灵光连刃", "再次释放"]],
 		["weapon", 472, ["狂风斧法", "额外释放"]],
 		["armor", 498, ["神光斩", "额外造成"]],

@@ -886,15 +886,45 @@ static func end_action(logic, u, skill) -> Array:
 	if int(st.depth) > 0 or cast.is_empty() or not is_same(cast.u, u) or not (u is XActor) or not (skill is Dictionary) or skill.is_empty():
 		return logs
 	var cast_skill: Dictionary = cast.skill if uncap else skill
-	if u.is_attack(cast_skill) or not u.is_alive():
+	if not u.is_alive():
+		return logs
+	var has_tgts := not (cast.exec_targets as Array).is_empty() and not (cast.has("kamado") and (cast.kamado as Dictionary).is_empty()) if uncap else not (cast.targets as Array).is_empty()
+	if not has_tgts:
+		return logs
+	# T960：装备定向再次释放（483 波动长袍对奥术波动 282/288/8087、1100 灾厄对坍缩黑洞 939 伤害 +30%）。
+	# 仅在主行动收尾（depth == 0 且非再释放区间）触发，走同一 replay_skill＋take_extra 熔断，绝不触发自己或二次付费／冷却／TP。
+	if not XTianqiLedger.is_recast(logic):
+		for rf in XTianqiGearBookFx.recasts_for(u, cast_skill):
+			if not u.is_alive():
+				break
+			var rf_skill: Dictionary = cast_skill
+			var rf_mult := float(rf.get("dmg_mult", 1.0))
+			if not is_equal_approx(rf_mult, 1.0):
+				rf_skill = cast_skill.duplicate()
+				rf_skill["_tq_recast_mult"] = rf_mult
+			if not XTianqiLedger.take_extra(logic, u, "gear.recast", true):
+				break
+			st.depth = int(st.depth) + 1
+			st["recast_ls"] = 0.0
+			if uncap:
+				logs.append_array(replay_skill(logic, u, rf_skill, cast))
+			else:
+				for t in f.targets:
+					if t.is_alive():
+						logs.append({"type": "action", "user": u, "skill": rf_skill, "views": logic.views(), "recast": true})
+						var before_rf := XTianqiQiyinEffects.fu_snap(logic, u)
+						logs.append_array(logic.mark_views([logic.apply(u, rf_skill, t)]))
+						XTianqiQiyinEffects.fu_note(logic, u, before_rf)
+			st.depth = int(st.depth) - 1
+			st.erase("recast_ls")
+	if not u.is_alive() or u.is_attack(cast_skill):
 		return logs
 	if uncap and not can_recast_skill(logic, u, cast_skill):
 		return logs
 	var rc := _pv(u, "recast")
 	if uncap:
 		rc += float(XTianqiSkills.again_use(u, cast_skill))
-	var has_tgts := not (cast.exec_targets as Array).is_empty() and not (cast.has("kamado") and (cast.kamado as Dictionary).is_empty()) if uncap else not (cast.targets as Array).is_empty()
-	if rc <= 0.0 or not has_tgts:
+	if rc <= 0.0:
 		return logs
 	if logic._float("tianqi_affix_recast") >= rc / 100.0:
 		return logs

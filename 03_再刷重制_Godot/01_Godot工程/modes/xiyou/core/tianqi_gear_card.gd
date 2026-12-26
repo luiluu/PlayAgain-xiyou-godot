@@ -2238,6 +2238,9 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			if keep_dp.is_empty():
 				continue
 			inner = "，".join(PackedStringArray(keep_dp))
+		if XTianqiGearBookFx.is_legacy_line(obj, t):
+			_note("none", inner, ["gear_book_fx"])  # T960：由 XTianqiGearBookFx.card_rows 统一写出规范短句（472 学不到不写）
+			continue
 		if not code_fx(obj) and not own_code and not note.contains("<AgainUse") and _rx("额外(?:造成|增加|攻击|释放)\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|(?:影杀|跳跃射击|坍缩黑洞|炎柱术|灵光连刃|狂风斧法).*再次释放|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
 			_note("none", inner, ["no_code_hits"])  # 无代码钩子/已被 drop_if 剥离的额外段数或招式再释放
 			continue
@@ -2647,6 +2650,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		kv.append_array(push.filter(func(r): return not over.has(r)))
 		kv.append_array(sks.rows)
 		kv.append_array(fixed.rows)
+		kv.append_array(XTianqiGearBookFx.card_rows(src))  # T960：启封装备配技能书特效规范行（西游档／关开关为空）
 		var robe := ["常驻", "唤醒"]
 		p.extra = p.extra.filter(func(e): return e.label == robe[0]) + p.extra.filter(func(e): return e.label == robe[1]) + p.extra.filter(func(e): return not e.label in robe)
 		for e in p.extra:
