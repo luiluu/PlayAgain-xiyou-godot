@@ -3,10 +3,7 @@
   "暴击率+8%": "特性只有攻速 −1、闪避 −1%，原版数据就没有暴击率；公共事件 130 点名这件只为断头台再放一次（套装「英勇」2 件）"
  },
  "A:584": {
-  "概率变成牛头人": "卡上「造成伤害时，20% 概率转为牛头人」：备注 PushsubState 给的是 20%，几率以数据为准"
- },
- "W:1708": {
-  "逆伤效果": "卡上「造成伤害附加逆伤效果，使其受到的伤害 ×1.5」，只换了措辞"
+  "概率变成牛头人": "卡上「命中 20% 概率自身附加「牛头人附体」　所有伤害 +10%，整场战斗」：几率、效果与持续时间均以数据为准"
  },
  "A:2579": {
   "物品掉落率+25%": "卡上写的是启封落档后的数（混合套 1 件档，XTianqiDrop.tier）"
@@ -17,7 +14,138 @@
  "A:3588": {
   "刘备的治疗给队友双抗 +10%": "卡上「治疗·目标附加「仁德」　双抗 +10%」"
  },
+ "A:3673": {
+  "暴击": "原说明写「暴击。命中+1%」，启封改写为反击/反射 +1%（特性 22·5/6）并移除暴击特性；tianqi_skills.gd 仅负责受击 20% 反击怒击"
+ },
  "A:4582": {
   "前2回合受到的伤害 −20%": "卡上「前 2 回合受伤害 −20%」"
+ },
+ "A:7904": {
+  "伤害+33%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+33%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7905": {
+  "伤害+66%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+66%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7906": {
+  "伤害+99%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+99%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7908": {
+  "伤害+166%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+166%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7909": {
+  "伤害+333%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+333%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7910": {
+  "伤害+666%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+666%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "A:7911": {
+  "伤害+999%": "启封 skill_rework.json 去掉了 passiveHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效",
+  "爆伤+999%": "启封 skill_rework.json 去掉了 passiveCrHarmRi，garou.gd 仅负责战斗进化每层 +1%，此旧标签不生效"
+ },
+ "W:78": {
+  "暴击率/命中率+3000%": "启封 skill_rework.json 去掉了特性 22；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
+ },
+ "W:92": {
+  "再动+1": "特性 61 在启封九线停用且 skill_rework.json 已移除；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters",
+  "伤害+100%": "启封 skill_rework.json 去掉了 passiveHarmRi；actor.gd EV054_CUSTOM_PARAM_WEAPONS 仅停用 Custom Parameters"
+ },
+ "A:1033": {
+  "炽烈火柱会额外造成2段伤害": "技能 784（general_books.json）与 1004（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:3664": {
+  "奥术波动额外攻击2次": "技能 282（general_books.json）已 drop_if 移除分支并移除 Add State 345，288/8087（skill_rework.json）已改写，104/160/163 也已 drop_if；公共事件 74 虽会放出未改写的技能 289 但要求状态 345，启封无可触发状态 345 的路径，实战不生效"
+ },
+ "A:3723": {
+  "奥术波动额外攻击3次": "技能 282（general_books.json）已 drop_if 移除 3723 分支并移除 Add State 345，288/8087（skill_rework.json）也已移除；公共事件 74 虽会放出未改写的技能 289 但要求状态 345，启封无触发路径，实战不生效"
+ },
+ "A:3742": {
+  "奥术波动额外攻击6次": "技能 282（general_books.json）已 drop_if 移除 3742 分支并移除 Add State 345，288/8087（skill_rework.json）也已移除；公共事件 74 虽会放出未改写的技能 289 但要求状态 345，启封无触发路径，实战不生效"
+ },
+ "A:935": {
+  "冻结术额外造成2段伤害": "唯一可学技能 785 已在 general_books.json 通过 drop_if 移除装备判断分支（799/802/808 无学习来源），实战不生效"
+ },
+ "A:4977": {
+  "全属性+200+": "原版 Random Variance 随机浮动说明，基础属性格已按实算显示；state_effects.gd MYSTERY_ARMOR 仅管 6 个神秘状态",
+  "-1000~+1000": "原版 Random Variance 随机浮动说明，基础属性格已按实算显示；state_effects.gd MYSTERY_ARMOR 仅管 6 个神秘状态"
+ },
+ "A:1002": {
+  "精准射杀额外造成一段伤害": "技能 789（general_books.json）与 1871（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:1003": {
+  "精准射杀额外造成一段伤害": "技能 789（general_books.json）与 1871（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:1008": {
+  "肆虐之风会额外释放一次": "技能 787（general_books.json）与 788（skill_rework.json）均已 drop_if 移除装备判断分支（10472 无学习来源），实战不生效"
+ },
+ "A:1052": {
+  "肆虐之风会额外造成一段伤害": "技能 787（general_books.json）与 788（skill_rework.json）均已 drop_if 移除装备判断分支（10472 无学习来源），实战不生效",
+  "这次释放时会获得75点": "技能 787（general_books.json）与 788（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "A:480": {
+  "钉刺射击及后跳射击会额外造成一次伤害": "技能 117 与 453 均已在 general_books.json 通过 drop_if 移除装备判断分支（455 无学习来源），实战不生效"
+ },
+ "A:481": {
+  "碎骨腿会额外释放一次": "唯一调用公共事件 73 的技能 452 已在 general_books.json 通过 effects_remove 移除 CE 73，实战不生效",
+  "这次会回复15TP值": "唯一调用公共事件 73 的技能 452 已在 general_books.json 通过 effects_remove 移除 CE 73，实战不生效"
+ },
+ "A:484": {
+  "奥术波动伤害次数+4": "技能 282（general_books.json）已 drop_if 移除 484 分支并移除 Add State 345，288/8087（skill_rework.json）也已移除；公共事件 74 虽会放出未改写的技能 289 但要求状态 345，启封无触发路径，实战不生效"
+ },
+ "A:483": {
+  "奥术波动额外释放一次": "公共事件 74 分支要求状态 345 才放出技能 289，启封走到的技能 282 已在 general_books.json 移除 Add State 345，实战无触发路径"
+ },
+ "A:491": {
+  "影杀": "技能 448 已在 general_books.json 通过 drop_if 移除 491 分支，公共事件 76 全库无人调用，实战无触发路径",
+  "影杀会再次释放": "技能 448 已在 general_books.json 通过 drop_if 移除 491 分支，公共事件 76 全库无人调用，实战无触发路径",
+  "这次暴击率提高50%": "技能 448 已在 general_books.json 通过 drop_if 移除 491 分支，公共事件 76 全库无人调用，实战无触发路径"
+ },
+ "W:402": {
+  "跳跃射击会再次释放": "唯一调用公共事件 72 的技能 453 已在 general_books.json 通过 effects_remove 移除 CE 72，实战无触发路径",
+  "这次会额外造成1000点真实伤害": "唯一调用公共事件 72 的技能 453 已在 general_books.json 通过 effects_remove 移除 CE 72，实战无触发路径"
+ },
+ "W:1100": {
+  "坍缩黑洞会再次释放": "唯一调用公共事件 116 的技能 939 已在 general_books.json 通过 effects_remove 移除 CE 116，实战无触发路径",
+  "这次伤害提高30%": "唯一调用公共事件 116 的技能 939 已在 general_books.json 通过 effects_remove 移除 CE 116，实战无触发路径"
+ },
+ "A:574": {
+  "碎骨腿额外增加1段伤害": "技能 452 已在 general_books.json 通过 drop_if 移除分支并移除 CE 73，仅技能 454 有分支但 CE 73 全库无人调用，实战无触发路径"
+ },
+ "A:1566": {
+  "星辰碎冰额外增加一段伤害": "技能 949 已在 general_books.json 将分支装备号 1566 替换为 1600 并移除 CE 161，技能 1271/1272 无人调用，实战无触发路径"
+ },
+ "A:241": {
+  "释放炎柱术后会再次释放两次炎柱术": "技能 275 已在 general_books.json 通过 drop_if 移除 241 分支；公共事件 126 仅由技能 207 调用，但技能 207 全库无学习途径，实战无触发路径"
+ },
+ "A:648": {
+  "灵光连刃会再次释放": "公共事件 88 仅由技能 440 调用，但技能 440 全库无学习途径，实战无触发路径",
+  "且这次可以暴击": "公共事件 88 仅由技能 440 调用，但技能 440 全库无学习途径，实战无触发路径"
+ },
+ "W:472": {
+  "狂风斧法额外释放一次": "公共事件 325 仅由技能 2260 调用，但技能 2260 全库无学习途径，实战无触发路径",
+  "且有30%的概率释放第二次": "公共事件 325 仅由技能 2260 调用，但技能 2260 全库无学习途径，实战无触发路径"
+ },
+ "A:498": {
+  "神光斩会额外造成一次伤害": "仅技能 438 有装备 498 分支，但技能 438 全库无学习途径，实战无触发路径",
+  "释放时获得100点魔攻加成": "仅技能 438 有装备 498 分支，但技能 438 全库无学习途径，实战无触发路径"
+ },
+ "W:1025": {
+  "袭杀暴击率提高50%": "技能 790 已在 general_books.json 通过 drop_if 移除武器 1025 分支，实战无触发路径"
+ },
+ "A:942": {
+  "斩杀额外造成一段伤害": "技能 791（general_books.json）与 869（skill_rework.json）均已 drop_if 移除装备判断分支，实战不生效"
+ },
+ "W:1024": {
+  "流沙冲锋": "技能 321/944/1108/2415（skill_rework.json）与 794（general_books.json）均已 drop_if 移除武器判断分支（2409 无学习来源），实战不生效",
+  "狂怒冲锋及无畏冲锋额外造成2次伤害": "技能 321/944/1108/2415（skill_rework.json）与 794（general_books.json）均已 drop_if 移除武器判断分支，实战不生效"
+ },
+ "W:673": {
+  "冲锋": "技能 321/1108/2415（skill_rework.json）与 449（general_books.json）均已 drop_if 移除武器判断分支（2409 无学习来源），实战不生效",
+  "流沙冲锋及狂怒冲锋额外造成2次伤害": "技能 321/1108/2415（skill_rework.json）与 449（general_books.json）均已 drop_if 移除武器判断分支，实战不生效"
  }
 }
