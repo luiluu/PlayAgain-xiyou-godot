@@ -260,6 +260,9 @@ func _smart_ai() -> void:
 	var ai := XSmartAI.new(lg, a)
 	var sub_dmg := ai.expected_damage(a, es[0], sk) * XTianqiSkills.sub_ratio(a, es[0], sk)
 	es[0].hp = maxf(1.0, floorf(sub_dmg * 0.5))  # 副伤已经打得死：不该挑它当主目标
+	for i in range(1, es.size()):   # T900：统一预览默认开，估伤是正式值，满血也扛不住副伤会让挑谁都一样；其余的给到主伤也打不死
+		es[i].hp = maxf(es[i].mhp, ceilf(ai.expected_damage(a, es[i], sk) * 2.0))
+	_check("ai_foes_not_saturated", es.size() > 1 and sub_dmg >= es[0].hp and es.slice(1).all(func(t): return ai.expected_damage(a, t, sk) < t.hp), [sub_dmg, es.map(func(t): return t.hp)])
 	ai = XSmartAI.new(lg, a)
 	var ctx := {"friends": lg.actors, "foes": es, "urgent": false, "longFight": false, "damageScale": ai.expected_damage(a, es[1], sk)}
 	ai.context = ctx

@@ -162,7 +162,8 @@ func _test_smart_ai() -> void:
 	lg.current_order.clear()
 	lg.current_order.append(g)
 	XGarou.saitama = false
-	g.tp = 98.0
+	g.tp = float(lg.skill_cost(g, XDB.rec("Skills", XGarou.MODE)).tp) + float(lg.skill_cost(g, XDB.rec("Skills", XGarou.SERIOUS)).tp) - 1.0   # T900：功能招按等级省消耗，差 1 点不够两招（原写死 98）
+	_check("tp_short_by_one", g.tp > 90.0 and g.tp <= 99.0, g.tp)
 	var p_tp := _mode_profile(lg, g)
 	g.tp = 100.0
 	g.cooldowns[XGarou.SERIOUS] = 99.0

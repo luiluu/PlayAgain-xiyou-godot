@@ -169,13 +169,14 @@ func _run() -> void:
 	var w := s.actor(17)
 	w.learn_skill(188)
 	var e: Dictionary = XTianqiWeakAffix.data().get("entries", {}).get("w17", {}).duplicate(true)
-	e.enabled = true
+	e.enabled = false   # T900：正式条目默认开，先注入关着的，下面再打开
+	XTianqiWeakAffix.test_entries["w17"] = e
 	w.keep_unequippable = true
 	var inst: Dictionary = (w.equips[0] if w.equips[0] is Dictionary else XActor.make_equip("weapon", 1)).duplicate(true)
 	inst[XTianqiWeakAffix.ITEM_KEY] = {"key": "w17"}
 	w.equips[0] = inst
 	cached(w)
-	entry("weak_affix_on", w, func(): XTianqiWeakAffix.test_entries["w17"] = e)
+	entry("weak_affix_on", w, func(): XTianqiWeakAffix.test_entries["w17"].enabled = true)
 	entry("weak_affix_off", w, func(): XTianqiWeakAffix.test_entries["w17"].enabled = false)
 	XTianqiWeakAffix.test_entries.erase("w17")
 	s.flags.erase("tianqi")

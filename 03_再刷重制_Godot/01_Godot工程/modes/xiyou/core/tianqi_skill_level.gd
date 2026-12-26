@@ -1,8 +1,7 @@
 class_name XTianqiSkillLevel
 extends RefCounted
 ## 【cc·天启篇·未经审查】技能等级重做第一张（T869，方案 v0.2 的 S1＋6.2 的 8 处；D495～D498）：招式归并、层数上限、旧档不压低。
-## 只管天启篇存档里的我方角色；西游档、敌人照旧。总开关 ENABLED 默认关：关着每一处都走原来那一行。上限降低会让 1～29 层伤害低 2%～12%，
-## 要和低层调怪同一天打开（改这一个开关）。
+## 只管天启篇存档里的我方角色；西游档、敌人照旧。总开关 ENABLED 默认开（T900，Kyo 12-22）；回退设 false，每一处都走原来那一行。上限降低会让 1～29 层伤害低 2%～12%，低层调怪归 T890。
 ## - 归并（GROUPS）：一招的各个阶段共用一个等级，表是 tianqi_data/skill_groups.json（03_转换工具/天启篇技能归并生成.py 生成）。
 ##   等级、次数记在 XBattler.mastery_group（招的根号 → [等级, 次数]），原来的 mastery_levels／mastery_uses 一个字不改，就是备份：关掉开关即还原。
 ##   读的时候取「归并记录」和「各技能号旧记录」里最高的，所以旧档不用迁移。
@@ -27,7 +26,7 @@ const PASSIVE_TYPE := 4  # 技能类型「被动」
 const OLD_TOAST := "技能等级上限＝"
 
 ## 总开关
-static var ENABLED := false
+static var ENABLED := true
 ## 分开关（方案 6.4）：都要总开关开着才算数
 static var CAP := true
 static var GROUPS := true

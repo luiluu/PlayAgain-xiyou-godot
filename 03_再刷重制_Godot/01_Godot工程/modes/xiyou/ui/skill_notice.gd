@@ -145,7 +145,7 @@ func pump() -> void:
 	_layout()
 
 
-## 技能名；这个人这个技能算上装备到了 13 级就带「极限·」（T886，默认关）
+## 技能名；这个人这个技能算上装备到了 13 级就带「极限·」（T886）
 static func skill_text(r: Dictionary) -> String:
 	var a = XState.current.actors.get(int(r.actorId)) if XState.current != null else null
 	return XTianqiSkillText.prefix(a, int(r.skillId), str(r.skillName)) + str(r.skillName)

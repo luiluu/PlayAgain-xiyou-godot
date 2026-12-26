@@ -31,7 +31,7 @@ extends RefCounted
 ##   fire_ice_dual {weak_dmg_pct, status_chance, status_turns}  攻击自带火／冰双系取优判定，命中弱点系伤害 +weak_dmg_pct%（①池）；命中 status_chance% 附加 status_turns 回合灼烧或冻伤
 ##   debuff_count_dmg {per_debuff, max}           目标每有 1 种减益或持续伤害，伤害 +per_debuff%（③池），封顶 max%
 ##   extend_debuff {turns, per_target_turn}       技能命中时随机延长目标 1 个非永久减益 turns 回合（每目标每回合限 per_target_turn 次）
-##   attack_as_skill                              主动普攻算技能：吃技能伤加成
+##   attack_as_skill                              主动普攻视为凡技：吃技能、凡技伤加成
 ##   attack_restore {tp, mp_pct}                  主动普攻命中回 TP、最大魔法百分比，每次出手一次
 ##   attack_line_hit {value}                      只给主动普攻的攻击次数，和装备攻次共用一格（XTianqiAttackLine.zhihu_adds，T863）
 ##   warm {pct, max}                              热手：主动普攻命中后本场普攻伤害 +pct%（③池），每次出手一层，封顶 max%（T863）
@@ -1306,7 +1306,7 @@ static func _main_frame(logic, u, skill: Dictionary) -> Dictionary:
 
 
 ## XBattleLogic.apply 开头：这一次结算是不是主动那一招直接打在目标上的。溅射、扩散、再释放、反击、派生都不是；
-## 指虎的「普攻算技能」和斩风的攒段、增伤等都认它。null＝不归这里管（西游档、开关关着）
+## 指虎的「普攻视为凡技」和斩风的攒段、增伤等都认它。null＝不归这里管（西游档、开关关着）
 static func hit_direct(logic, u, skill: Dictionary, t):
 	if not on(logic.state):
 		return null
@@ -1326,7 +1326,7 @@ static func own_strike(a, item: Dictionary) -> bool:
 	return not logic.has_meta(META) or _store(logic).frames.is_empty() or not _main_frame(logic, a, item).is_empty()
 
 
-## 这一下普攻算技能（赤铜指虎、清净杖；只认主动出手）
+## 这一下普攻视为凡技（赤铜指虎、清净杖；只认主动出手）
 static func attack_as_skill(a, item: Dictionary) -> bool:
 	return has(a, "attack_as_skill") and own_strike(a, item)
 
@@ -1334,6 +1334,16 @@ static func attack_as_skill(a, item: Dictionary) -> bool:
 ## 这招算不算「技能」：普攻不算，attack_as_skill 的算
 static func is_skill(a, item: Dictionary) -> bool:
 	return not a.is_attack(item) or attack_as_skill(a, item)
+
+
+## 「普攻视为凡技」的三件（T939）：指虎、清净杖只认主动出手，无字印是所有普攻。装备的技能增伤、词条技能伤害、号角、七印技能伤都问这一处
+static func attack_as_fanji(a, item: Dictionary) -> bool:
+	return a is XActor and a.is_attack(item) and (attack_as_skill(a, item) or XTianqiQiyinEffects.on() and XTianqiQiyinEffects._has(XAlienBattle.active_logic(), a, "normal_attack_as_skill"))
+
+
+## 吃不吃词条、号角、七印的「技能伤害」（T939 的开关关着时无字印不算进词条和号角，同改前）
+static func eats_skill_dmg(a, item: Dictionary) -> bool:
+	return not a.is_attack(item) or (attack_as_fanji(a, item) if XTianqiTierDvup.ENABLED else attack_as_skill(a, item))
 
 
 # ---- 辅助判定 ----

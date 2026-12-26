@@ -37,7 +37,7 @@ func _run() -> void:
 func _table6() -> void:
 	for k in NAMES2:
 		var e: Dictionary = XTianqiWeakAffix.data().entries[k]
-		_check(k + "_row", e.name == NAMES2[k] and not bool(e.enabled) and str(e.card) != "" and XTianqiSkills.is_weak(int(e.actor), true), e.name)
+		_check(k + "_row", e.name == NAMES2[k] and bool(e.enabled) == (k != "w48") and str(e.card) != "" and XTianqiSkills.is_weak(int(e.actor), true), e.name)
 		_on(k)
 	for r in ROWS2:
 		var lg := _logic([r[0], 1, 2])

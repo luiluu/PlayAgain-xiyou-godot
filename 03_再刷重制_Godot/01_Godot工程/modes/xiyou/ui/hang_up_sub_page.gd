@@ -94,7 +94,7 @@ func _ready() -> void:
 		closed.emit.call_deferred()
 
 
-## 这个人这个技能到了 13 级，名字前的「极限·」（T886，默认关，没有返回空）
+## 这个人这个技能到了 13 级，名字前的「极限·」（T886，没有返回空）
 func _limit(sk: Dictionary) -> String:
 	return XTianqiSkillText.prefix(actor, int(sk.id), str(sk.name))
 
