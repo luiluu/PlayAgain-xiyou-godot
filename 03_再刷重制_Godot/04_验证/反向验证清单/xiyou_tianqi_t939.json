@@ -142,6 +142,12 @@
    "replace": "return has(a, \"attack_as_skill\")"
   },
   {
+   "name": "只加天技的没改成玄技、天技（D538）",
+   "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_categories.json",
+   "find": "\"only_gear\": {\"C\": \"BC\"}",
+   "replace": "\"only_gear\": {\"C\": \"C\"}"
+  },
+  {
    "name": "只加天技的换了没用（取值）",
    "file": "03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_tier_dvup.gd",
    "find": "\tvar to := _widen(have)",

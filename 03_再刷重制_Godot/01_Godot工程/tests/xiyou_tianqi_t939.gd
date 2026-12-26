@@ -12,8 +12,8 @@ const ORB_SEED := 939
 const LETTER := {"fanji": "A", "xuanji": "B", "tianji": "C", "basic": ""}
 ## [件, 启封卡面里要有的字, 不许有的字]
 const CARDS := [
-	["weapon:145", "技能伤害 +40%", "1-45"], ["weapon:467", "凡技伤害 +10%", "1-30"], ["weapon:1431", "天技伤害 +30%", "三阶"],
-	["weapon:1432", "玄技、天技伤害 +30%", "40-45"], ["weapon:1573", "天技伤害 +25%", "45级"], ["weapon:1223", "大师(技能伤害 +50%，无视", "40-45"],
+	["weapon:145", "技能伤害 +40%", "1-45"], ["weapon:467", "凡技伤害 +10%", "1-30"], ["weapon:1431", "玄技、天技伤害 +30%", "三阶"],
+	["weapon:1432", "玄技、天技伤害 +30%", "40-45"], ["weapon:1573", "玄技、天技伤害 +25%", "45级"], ["weapon:1223", "大师(技能伤害 +50%，无视", "40-45"],
 	["armor:1875", "凡技伤害 +20%，玄技、天技伤害 +15%", "三阶"], ["armor:1874", "玄技、天技伤害 +25%", "40-45"],
 	["skill:1795", "凡技、玄技伤害 +10%", "1～30"], ["skill:2669", "玄技、天技伤害 +12%", "40～45"], ["skill:4655", "玄技伤害 +8%", "40～45"],
 	["skill:2404", "技能伤害 +20%", "1-45"], ["item:431", "凡技伤害 +10%", "1-30"], ["item:435", "玄技伤害 +10%", "40级"],
@@ -302,10 +302,10 @@ func _as_fanji(s: XState) -> void:
 	_wear(a, {})
 
 
-## 只加天技的 40 件现在照给天技；skill_categories.json 的 dvup.only_gear 换成 BC，取值和文字一起变，别的件不动
+## 只加天技的 39 件玄技、天技都给（D538，skill_categories.json 的 dvup.only_gear＝BC）；换回 C 就只给天技，取值和文字一起变，别的件不动
 func _only_gear(s: XState) -> void:
 	var map: Dictionary = XTianqiSkillCategory._ensure().dvup.only_gear
-	check("9.now", map == {"C": "C"}, map)
+	check("9.now", map == {"C": "BC"}, map)
 	var a := _actor(s, 1, 502)
 	_actor(s, 1, 4750)
 	for to in ["C", "BC"]:
@@ -319,7 +319,8 @@ func _only_gear(s: XState) -> void:
 		check("9.%s.others" % to, card("weapon:145").contains("技能伤害 +40%") and card("weapon:467").contains("凡技伤害 +10%"))
 		var row := XTianqiGearCard.stat_rows(XTianqiGearCard.stats(rec_of("weapon:1573")).cap).filter(func(x): return JSON.stringify(x).contains("技"))
 		check("9.%s.gear_card" % to, row.size() == 1 and JSON.stringify(row).contains("\"" + says + " +"), row)
-	map["C"] = "C"
+	map["C"] = "BC"
+	XActor._note_scan_memo.clear()
 
 
 ## 深渊武器 28 把（26、28 层，dev.1108）：技能伤害那项凡、玄、天各给一样多，普攻不吃；没写的一档都不给；卡面没有旧说法
@@ -430,7 +431,7 @@ func _text() -> void:
 	var ab := XAffixAbsorb.label({"db": "Items", "id": 431})
 	check("5.exit.affix_absorb", ab.contains("凡技伤害 +10%"), ab)
 	# 装备卡新排版（T907）：固有加成那一格写封顶后的数，叫法同一套
-	for c in [["weapon:467", "凡技伤害"], ["weapon:1573", "天技伤害"], ["weapon:1432", "玄技、天技伤害"], ["armor:2523", "技能伤害"]]:
+	for c in [["weapon:467", "凡技伤害"], ["weapon:1573", "玄技、天技伤害"], ["weapon:1432", "玄技、天技伤害"], ["armor:2523", "技能伤害"]]:
 		var row := XTianqiGearCard.stat_rows(XTianqiGearCard.stats(rec_of(c[0])).cap).filter(func(x): return JSON.stringify(x).contains("技"))
 		check("5.gear_card.%s" % c[0], row.size() == 1 and JSON.stringify(row).contains("\"" + c[1] + " +"), row)
 	# 全表扫一遍：启封卡面不剩旧说法

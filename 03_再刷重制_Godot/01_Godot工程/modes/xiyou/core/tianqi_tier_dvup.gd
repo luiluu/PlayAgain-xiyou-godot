@@ -21,7 +21,7 @@ static func tiers() -> Dictionary:
 	return XTianqiSkillCategory._ensure().get("dvup", {}).get("tier", {})
 
 
-## 只挂了某几档标签的装备实际给哪几档（dvup.only_gear）：{"C": "C"}＝只加天技的照给天技；改成 {"C": "BC"} 就是给玄技、天技。
+## 只挂了某几档标签的装备实际给哪几档（dvup.only_gear）：{"C": "BC"}＝只加天技的 39 件玄技、天技都给（D538）；写回 {"C": "C"} 就只给天技。
 ## 只管装备自己的标签；三档都有的、挂两档的不受影响。取值、卡面、装备卡、核数脚本都从这一条走
 static func only_gear() -> Dictionary:
 	return XTianqiSkillCategory._ensure().get("dvup", {}).get("only_gear", {})
