@@ -150,7 +150,7 @@ static func raven_cap() -> int:
 ## masteryFormula(level)：从 level−1 级升到 level 级要用几次
 static func usage_max(b, skill_id: int) -> float:
 	if XTianqiSkillLevel.counts(b, skill_id):
-		return float(XTianqiSkillLevel.need(level(b, skill_id) + 1))  # 天启篇：统一的次数表（T887，默认关）
+		return float(XTianqiSkillLevel.need(level(b, skill_id) + 1))  # 天启篇：统一的次数表（T887）
 	return eval(str(data(skill_id).exp), 0.0, float(level(b, skill_id) + 1), 0.0, 0.0)
 
 
@@ -310,7 +310,7 @@ static func damage(item: Dictionary, a, initial: float) -> float:
 		var rate := XTianqiAttackLine.level_rate(item, a)  # T881 普攻等级
 		if rate >= 0.0:
 			return initial * rate
-		return XTianqiAttackLine.mastery(item, a, initial, XTianqiSkillPeak.mastered(item, a, initial, lv))  # 天启篇：每级 +3%、上限 10 级；11～13 级每级 +10%（T884，默认关）
+		return XTianqiAttackLine.mastery(item, a, initial, XTianqiSkillPeak.mastered(item, a, initial, lv))  # 天启篇：每级 +3%、上限 10 级；11～13 级每级 +10%（T884）
 	var v := eval(f, initial, float(lv), cat)
 	return initial if is_nan(v) or is_inf(v) else v
 

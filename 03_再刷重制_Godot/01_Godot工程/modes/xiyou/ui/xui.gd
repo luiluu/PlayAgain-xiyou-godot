@@ -289,6 +289,8 @@ static func icon_texture(index: int) -> AtlasTexture:
 		return XTianqiFukongRelic.icon_texture(index)
 	if XTianqiReidHalo.is_icon(index):  # 天启篇轮回者·里德的六道图标（T925，370000 段，content/tianqi/reid_halo/icons）
 		return XTianqiReidHalo.icon_texture(index)
+	if XTianqiAbyssWeapons.is_icon(index):  # 启封深渊新武器图标（T947，380000 段，content/tianqi/abyss_icons）
+		return XTianqiAbyssWeapons.icon_texture(index)
 	if index == XDemonCrown.ICON:  # 魔冠自带的大图（CodexQualityIcons demonCrownArt）
 		return XDemonCrown.icon_texture()
 	if XElementalKing.is_icon(index):  # 西游档阿夜专属装备「元素之王的赐福」图标（content/xiyou/icons）

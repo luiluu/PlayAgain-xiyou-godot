@@ -498,7 +498,7 @@ func _paint_detail(c: XMVCanvas) -> void:
 		c.text("基础属性：", 8, y, 100, "left", lbl_col)
 		y = _wrapped(c, "　".join(stats), 108, y, w - 116) + 4
 	c.text("说明：", 8, y, 70, "left", lbl_col)
-	var desc := str(item.get("description", ""))
+	var desc := XTianqiTierDvup.line(str(item.get("description", "")), str(item.get("note", "")))  # T939
 	y = _wrapped(c, desc if desc != "" else "暂无说明", 8, y + LH, w - 16) + 8
 	var traits := fixed_traits(item)
 	if not traits.is_empty() and y < c.size.y - LH * 2:
@@ -536,7 +536,7 @@ static func fixed_traits(item: Dictionary) -> Array:
 	var keep := RegEx.create_from_string("(专属|特效|固定|套装|每级|成长|被动|伤害|暴击|穿透|掉宝)")
 	var codes := RegEx.create_from_string("(?i)\\\\[ci]\\[\\d+\\]")
 	for m in RegEx.create_from_string("(?is)<pos=APs\\s+text=([\\s\\S]*?)\\s+size=").search_all(str(item.get("note", ""))):
-		var t := codes.sub(m.get_string(1), "", true).strip_edges()
+		var t := codes.sub(XTianqiTierDvup.line(m.get_string(1), str(item.get("note", ""))), "", true).strip_edges()  # T939
 		if t != "" and keep.search(t) and not out.has(t):
 			out.append(t)
 	return out

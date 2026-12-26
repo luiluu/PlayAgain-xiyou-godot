@@ -451,7 +451,7 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 	var odds := T.layer_odds(difficulty)
 	if odds.is_empty():
 		odds = T.layer_odds("jianxian")
-	odds = XTianqiSkillAffix.odds(s, difficulty, group, tier, odds)  # 技能等级词条（T873，默认关）
+	odds = XTianqiSkillAffix.odds(s, difficulty, group, tier, odds)  # 技能等级词条（T873）
 	var picked := []
 	var count := {}
 	var out := []

@@ -1046,7 +1046,14 @@ func _t119_fits() -> void:
 	_check("t119.break_guard_mult", is_equal_approx(XTianqiBrand.taken_mult(a), 1.3))
 	lg.end_battle()
 
-	# 10. 断片（换人 T086 落地前的兜底）：两回合不行动、人在场上；这两回合队友点名给他的落不到他身上，全体的照吃
+	# 10. 断片（真换人关着时的回退，T900 起默认开）：两回合不行动、人在场上；这两回合队友点名给他的落不到他身上，全体的照吃。
+	# 真换人开着抽到这一种＝换人（细节在 xiyou_tianqi_real_swap）
+	lg = _fit_logic(s)
+	a = _fit_at(lg, 0, 5)
+	var sw := lg.brand_forced(a)
+	_check("t119.swap_when_on", XTianqiBrand.REAL_SWAP and str(sw[0].get(XTianqiBrand.FIT_KEY, "")) == "swap", sw)
+	lg.end_battle()
+	XTianqiBrand.REAL_SWAP = false
 	lg = _fit_logic(s)
 	a = _fit_at(lg, 0, 5)
 	b = lg.actors[1]
@@ -1062,6 +1069,7 @@ func _t119_fits() -> void:
 	# 断片是两回合，间隔从最后一回合算：第 2、3 回合断片，最早第 6 回合再发作
 	_check("t119.blackout_gap", int(XTianqiBrand.fight(lg).fit_last.get(a, 0)) == 3)
 	lg.end_battle()
+	XTianqiBrand.REAL_SWAP = true
 
 	# 11. 被打疯（d2 的口子）：同回合满 2 人时顺延到下一回合
 	lg = _fit_logic(s)

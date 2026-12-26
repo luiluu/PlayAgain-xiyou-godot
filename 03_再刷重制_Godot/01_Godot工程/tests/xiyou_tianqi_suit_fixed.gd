@@ -469,7 +469,7 @@ func _run() -> void:
 	XTianqiSuitFixed.ENABLED = true
 	var hc_card_1842: Array = hc_of.call("armor", 1842, true)
 	var hc_val_ok := hc_1842.has("固有特效：寻珍（物品掉落率+10%）") \
-		and hc_1842.any(func(t): return str(t).contains("谐角之冠(1-30级技能伤害+35%)")) \
+		and hc_1842.any(func(t): return str(t).contains("谐角之冠(凡技伤害 +35%)")) \
 		and hc_4374.has("固有特效：海贼王（物品掉落率+5%，精魂掉落率+5%）") \
 		and not hc_4374.any(func(t): return str(t).contains("被动") or str(t).contains("幸运-1000") or str(t).contains("海盗财宝")) \
 		and hc_4382.has("固有特效：欧鳇（物品掉落率+10%）") and not hc_4382.any(func(t): return str(t).contains("被动")) \

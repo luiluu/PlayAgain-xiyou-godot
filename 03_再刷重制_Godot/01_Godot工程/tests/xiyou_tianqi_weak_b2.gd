@@ -73,7 +73,9 @@ func _on(key: String) -> void:
 
 
 func _off(key: String) -> void:
-	XTianqiWeakAffix.test_entries.erase(key)
+	var e: Dictionary = XTianqiWeakAffix.data().get("entries", {}).get(key, {}).duplicate(true)  # T900 起表里默认开，关要显式写关
+	e.enabled = false
+	XTianqiWeakAffix.test_entries[key] = e
 
 
 func _exclusive(a: XActor, key: String, slot := 0) -> void:

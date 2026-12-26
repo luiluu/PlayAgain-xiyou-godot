@@ -115,6 +115,11 @@ func _plain(a: XActor, seq := true) -> Dictionary:
 
 
 func _run() -> void:
+	# T900 起养成开关默认开：高层新人起步就有技能等级，这里核的是 0 级下数和没开普攻等级时的临时封顶，先关掉（开着的在 xiyou_tianqi_attack_level）
+	XTianqiSkillLevel.ENABLED = false
+	XTianqiSkillAffix.ENABLED = false
+	XTianqiSkillPeak.ENABLED = false
+	XTianqiAttackLine.LEVEL = false
 	XTianqiFukong.test_free_route = true  # T920 选路锁死后，测试反复切路线的口子
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100

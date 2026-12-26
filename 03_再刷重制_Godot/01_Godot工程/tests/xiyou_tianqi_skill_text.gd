@@ -104,7 +104,9 @@ func _spans(a, id: int) -> String:
 func _run() -> void:
 	kit = Kit.new("xiyou_tianqi_skill_text")
 	XUiSkin.FORCE = true
-	_check("default_off", not XTianqiSkillLevel.ENABLED and not Text.on())
+	_check("default_on", XTianqiSkillLevel.ENABLED and XTianqiSkillAffix.ENABLED and XTianqiSkillPeak.ENABLED)
+	switches(false)  # T900 起默认开；下面先关掉走回退那一段，再打开走正文
+	_check("off_everywhere", not Text.on())
 	_off()
 	switches(true)
 	_levels()

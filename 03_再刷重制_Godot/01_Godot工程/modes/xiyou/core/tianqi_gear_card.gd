@@ -193,7 +193,7 @@ static func _collect(v: Dictionary) -> Dictionary:
 		if str(m[1]).contains("%") and not pen_seen.has(str(m)):
 			pen_seen[str(m)] = true
 			add.call("pen:%d" % int(m[0]), XActor._num(m[1]) / 100.0)
-	for m in sc[2]:
+	for m in XTianqiTierDvup.split(sc[2], v):  # T939
 		add.call("sk:" + str(m[0]), XActor._num(m[1]) / 100.0)
 	for m in sc[3]:
 		add.call("wt:%d" % int(m[0]), XActor._num(m[1]) / 100.0)
@@ -329,7 +329,7 @@ const _ORDER := ["x2", "crit", "x0", "x6", "x1", "x4", "x3", "eln:10", "el:10", 
 	"pall", "pfall", "p", "x5", "x7", "x8", "x9", "s", "steal", "spd", "tpmax", "use", "hits", "act", "preempt", "bonus", "race", "el", "eln", "wt", "pen", "cri", "sk", "skp", "drop", "imm"]
 
 
-## 技能增伤的三档：每招只挂一个标签（<SkillTypes>），互不重叠；没挂标签的招都不加，所以三档齐了也不写「所有技能」
+## 技能增伤的三档。T939（D536）起按凡技、玄技、天技算，叫法走 XTianqiTierDvup.label；这张表只在它的开关关着时用（那时看 <SkillTypes> 标签）
 const _SK := {"A": "1～30 级技能", "B": "40 级技能", "C": "45 级、三阶技能",
 	"AB": "1～40 级技能", "AC": "1～30 级、45 级、三阶技能", "BC": "40～45 级、三阶技能", "ABC": "1～45 级、三阶技能"}
 
@@ -372,7 +372,7 @@ static func stat_row(k: String, v: float) -> Array:
 		"crit": return ["爆伤", _pct(v)]
 		"el" when sub != "all" and _element(int(sub)) == "治疗": return ["治疗", _pct(v)]
 		"el": return ["增伤", ("全系" if sub == "all" else _element(int(sub))) + " " + _pct(v)]
-		"sk": return ["技能", "%s %s" % [_SK.get(sub, sub), _pct(v)]]
+		"sk": return ["技能", "%s %s" % [XTianqiTierDvup.label(sub) if XTianqiTierDvup.on() else str(_SK.get(sub, sub)), _pct(v)]]
 		"skp" when _skill(int(sub)) != "": return ["招式", "%s伤害 %s" % [_skill(int(sub)), _pct(v)]]
 		"wt": return ["持械", "%s伤害 %s" % ["任意武器" if sub == "0" else str(XDB.system().weaponTypes[int(sub)]), _pct(v)]]
 		"cri": return ["暴击率", "%s %s" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, _skill(int(sub)) if sub.is_valid_int() else sub), _pct(v)]]
@@ -1737,6 +1737,7 @@ static func _split(s: String) -> Array:
 	s = _rx("(?<=\\d%)、").sub(_rx("(?<=\\d) */ *(?=\\d)").sub(s, "/", true), "，", true)
 	if not s.contains("每级"):  # 「物攻×120%　魔攻×120%」是两项
 		s = s.replace("　", "，")
+	s = _rx("(?<=%)(?=最伤害)").sub(s, "，", true)
 	s = _rx("(?<=率)(?=(?:暴击|命中|闪避|反击)率)|(?<=终伤)(?=爆伤)|(?<=\\d)、(?=[物魔双敏最])").sub(_rx("([+*xX×\\-]\\d+(?:\\.\\d+)?%?) +(?=[\\x{4e00}-\\x{9fff}])").sub(s, "$1，", true), "、", true)
 	for i in s.length():
 		var ch := s[i]
@@ -1770,7 +1771,7 @@ static func _keys_of(clause: String, st: Dictionary, note: String) -> Array:
 		return st.keys().filter(func(k): return str(k).begins_with("use"))
 	if _rx("技能.*暴击|(?:战技|魔法)暴击").search(nm) != null:
 		return st.keys().filter(func(k): return str(k).begins_with("cri"))
-	if _rx("\\d.*技能?伤|\\d ?技能$|三阶").search(nm) != null:
+	if _rx("\\d.*技能?伤|\\d ?技能$|三阶|[凡玄天]技.*伤|^技能伤害?\\s*$").search(nm) != null:
 		return st.keys().filter(func(k): return str(k).begins_with("sk:"))
 	if _rx("^(?:所有|全)?武器伤害?$").search(nm) != null:
 		return st.keys().filter(func(k): return str(k).begins_with("wt:"))
@@ -1816,7 +1817,7 @@ const _TOPIC := [
 	["药剂|药物", ["s3"]],
 	["最大\\s*(?:TP|能量)\\s*值?\\s*[+＋]\\s*\\d+", ["tpmax"]],
 	["对(?:野兽|亡灵|人形|龙族|元素|恶魔|巨人|灵魂|植物|妖精|机械|外界|所有种族)(?:[和及与、](?:野兽|亡灵|人形|龙族|元素|恶魔|巨人|灵魂|植物|妖精|机械|外界))*造成的?伤害", ["race"]],
-	["\\d ?技能?伤|\\d ?技能 ?[+＋]|级.{0,2}能伤|三阶.*伤|技能伤(?:害)?\\s*[+＋]|传承技能伤|魔法类型技能伤", ["sk", "skp"]],
+	["[凡玄天]技伤|\\d ?技能?伤|\\d ?技能 ?[+＋]|级.{0,2}能伤|三阶.*伤|技能伤(?:害)?\\s*[+＋]|传承技能伤|魔法类型技能伤", ["sk", "skp"]],
 	["(?:物品|精魂)掉落|经验获取", ["s9", "drop"]],
 	["^治疗值\\s*\\d+", ["eln:10"]],
 	["每回合.{0,4}(?:回复|恢复)|回合结束时.{0,2}(?:回复|恢复)", ["x7", "x8", "x9"]],

@@ -83,6 +83,7 @@ func _roll() -> void:
 	var hits := 0
 	var layers_ok := true
 	var group_ok := true
+	var skill_n := 0
 	for i in 30:
 		var it := XGear.create("weapon", wid, s)
 		var list: Array = it.get("tianqi_affixes", [])
@@ -91,10 +92,23 @@ func _roll() -> void:
 		var keys := list.map(func(a): return str(a.key))
 		layers_ok = layers_ok and _layer_count(list, "special") <= 3 and _layer_count(list, "legendary") <= 2 and keys.size() == _unique(keys)
 		for a in list:
-			group_ok = group_ok and int(a.tier) == 4 and XTianqiAffixRoll.layer_candidates(it, str(T.affix(str(a.key)).layer)).has(str(a.key))
+			var layer := str(T.affix(str(a.key)).layer)
+			var cands := XTianqiAffixRoll.layer_candidates(it, layer)
+			if XTianqiSkillAffix.is_entry(a):   # T900：技能等级词条默认开，不在表的候选池里，由 extend 按同样的阶、栏位、品质补进来
+				skill_n += 1
+				cands = XTianqiSkillAffix.extend(cands, s, layer, 4, XTianqiAffixRoll.slot_key(it), XTianqiAffixRoll.quality_key(it))
+			group_ok = group_ok and int(a.tier) == 4 and cands.has(str(a.key))
 	_check("mythic_seven_slots", hits == 30, hits)
 	_check("layer_caps_unique", layers_ok)
 	_check("slot_group", group_ok)
+	_check("skill_entry_seen", skill_n > 0, skill_n)
+	XTianqiSkillAffix.ENABLED = false   # 回退：关掉就一条不掷，候选池也不补
+	var off_ok := true
+	for i in 30:
+		for a in XGear.create("weapon", wid, s).get("tianqi_affixes", []):
+			off_ok = off_ok and not XTianqiSkillAffix.is_entry(a)
+	XTianqiSkillAffix.ENABLED = true
+	_check("skill_entry_off", off_ok)
 	var one := XGear.create("weapon", wid, s)
 	_check("battle_reads", XTianqiAffixBattle.item_affixes(one).size() == 7)
 	_check("desc_lines", str(one.description).split("\n").size() >= 7, one.description)

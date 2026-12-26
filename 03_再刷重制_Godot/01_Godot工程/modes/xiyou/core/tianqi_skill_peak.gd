@@ -1,7 +1,7 @@
 class_name XTianqiSkillPeak
 extends RefCounted
 ## 【cc·天启篇·未经审查】技能 11～13 级和 13 级新效果（T884，方案 v0.3 的 S4；D498、D500、D503）。
-## 只管天启篇存档里的我方角色；总开关 ENABLED 默认关，关着每一处都走原来那一行。要和 S3（XTianqiSkillAffix）同一天打开。
+## 只管天启篇存档里的我方角色；总开关 ENABLED 默认开（T900）；回退设 false，每一处都走原来那一行。和 S3（XTianqiSkillAffix）要开一起开、要关一起关。
 ## 数都在 tianqi_data/skill_peak.json；一招归哪类读 XTianqiSkillLevel.type_of。普攻的等级和守势归 XTianqiAttackLine（T881），这里只让普攻吃余势。
 ## - 等级（LEVELS）：出伤的招 11～13 级每级 +10%（按 0 级底数）。没学在身上、内部结算的追加招 10 级以内照旧不加，只吃本招 10 级以上那几级；
 ##   按施加者能力算的持续伤害同样只吃 10 级以上那几级（用施放时的等级），按生命上限掉的不跟。
@@ -21,7 +21,7 @@ const FUNCTION := "功能"
 const ATTACK_TYPE := "普攻"
 
 ## 总开关
-static var ENABLED := false
+static var ENABLED := true
 ## 分开关（方案 6.4）：都要总开关开着才算数
 static var LEVELS := true
 static var EFFECTS := true
