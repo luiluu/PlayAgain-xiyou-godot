@@ -18,7 +18,7 @@
 - **封顶跟实战走**：自己挂的增伤、元素、技能封 30%，爆伤封 50%；别人挂的不封。持续伤害写明按谁的数算。
 - **67 号停滞**说明改成 −5%（P1-1）。
 - **装备卡走 `shuxing_pct`**，关 `TUNE_T946` 卡面一起退回；`装备卡反查.py` 的兜底同改（P2-1）。
-- **phase4_modules 固定了宝珠种子**（P2-2）。固定后仍红，见「验证」。
+- **phase4_modules 固定了宝珠种子**（P2-2）。另外隔开了本机测试模式，见「验证」。
 - P3-1 全表误标的四个「甲」去掉；P3-3 专项补全。P3-2 留档：道具 948 桃桃错指状态 661，662 没有来路，抬到 5% 没有实际影响；650、651 是 50 回合的道具状态，换算都在 11% 以上，不受食物例外影响。
 - 跟 T898：只动取数，没改叫法。跟 T943：启封里敌人身上的元素承伤特性现在不生效，面板就不写；T943 修好后会自动写回来，不用改代码。
 - 图：[首领面板·电脑](00_项目管理/归档/交付截图/luiluu_t946/返修_首领面板_电脑.jpg)、[手机](00_项目管理/归档/交付截图/luiluu_t946/返修_首领面板_手机.jpg)；[我方状态页·电脑](00_项目管理/归档/交付截图/luiluu_t946/返修_我方状态页_电脑.jpg)、[手机](00_项目管理/归档/交付截图/luiluu_t946/返修_我方状态页_手机.jpg)；[状态弹窗·电脑](00_项目管理/归档/交付截图/luiluu_t946/返修_状态弹窗_电脑.jpg)、[手机](00_项目管理/归档/交付截图/luiluu_t946/返修_状态弹窗_手机.jpg)。
@@ -154,7 +154,9 @@
 - 数字跟着改的旧专项：xiyou_tianqi_phase4 185/185、xiyou_tianqi_gear_wire 100/100、xiyou_tianqi_suit_fixed 40/40、xiyou_tianqi_gear_card 127/127。
 - 相关：xiyou_t889_resist 72/72、xiyou_tianqi_skill_category 68/68、xiyou_tianqi_alien_finale 35/35、xiyou_tianqi_horsemen_battle 154/154、xiyou_t607_enemy_line 189/189、xiyou_t533_main_stat_pass 19/19、xiyou_t534_certain_incoming 27/27、xiyou_tianqi_abs_skill 43/43、xiyou_param_states 792/792、xiyou_determinism 310/310、xiyou_combat 36/36。第一笔留下没重跑的 5 个这次补跑：xiyou_t870_stat_fold 57/57、xiyou_tianqi_no_x6 39/39、xiyou_tianqi_t778_suit_signatures 30/30、xiyou_help_card_sections 36/36、xiyou_tianqi_guardian_dot 23/23。
 - 这一笔改完后重跑：xiyou_tianqi_phase4、gear_wire、suit_fixed、gear_card、abs_skill、skill_category、xiyou_param_states、xiyou_determinism 数字同上；另有 xiyou_text_fix 103/103、xiyou_tianqi_t644 44/44、xiyou_tianqi_t568 19/19、xiyou_tianqi_t850_old_skills 55/55、xiyou_tianqi_ledger 86/86、xiyou_tianqi_qishi_states 24/24。上面其余几个是第一笔时跑的，这一笔没重跑。
-- **xiyou_tianqi_phase4_modules 仍红，不是本单的，请另派。** 上次说「红在主线」只说对一半：种子随机是一个原因，这次钉死了；但 dev.1110 上固定种子照样红。整个换成 dev.1110 的代码、按并行测试的入口跑是 84/86，红 `xuan_bound_turn_guard_only` 和 `fixture_enforced_within`（饿狼合计系数 2.006，线是 1.0）。复核时的 86/86 是在 5b874bb89 上。尺子开关对这个数没影响。
+- **xiyou_tianqi_phase4_modules 没有坏，前两次报的红是误报，撤回。** 本机开着测试模式，我又直接单开场景跑，没走正式入口：测试模式里招用过一次就升满，这个专项量的是原版 1 万级的熟练度，伤害就乘了一万倍，每下都打死人，跟攻比例和「璇附身只防御」都量成假的。基线 5b874bb89 这样跑也红（1.962），所以跟 T900、T939 无关。走 `并行测试.py`，5b874bb89 和并了 dev.1110 的本分支都是 86/86，饿狼 0.365。
+  - 改法：专项开头用 `TestEnv.isolate` 隔开测试模式，加一条「测试模式是关的」断言。线和原断言没动，机制没动。
+  - 结果：单跑 87/87；另用同一段夹具跑 6 个种子，饿狼 0.365～0.618，都不到 1.0。去掉隔离，两条照旧红（2.006）。
 - 天启篇数据校验（新加超上限要登记理由）、它的单测、语法检查、发行空壳 check、装备卡核数，退出码都是 0。
 
 ### 返修的验证（并进 dev.1110 后跑的）
@@ -198,3 +200,4 @@ kit.teardown()
 - 第一次交付另有四笔：固定种子与换算全表、装备卡专项、交付单、交付单改准
 - 第二次派单：食物类不抬、即兴碎拨去掉敌双攻、补跑 5 个专项（交付单同一笔）
 - 第三次派单（返修）：28f5c17f9 五处收成一个函数、89d1e38c0 旧专项跟着改、9a2a9803a 并入 dev.1110，最后一笔是截图工具、交付单
+- phase4_modules 隔开测试模式、撤回误报：本节之后最后一笔
