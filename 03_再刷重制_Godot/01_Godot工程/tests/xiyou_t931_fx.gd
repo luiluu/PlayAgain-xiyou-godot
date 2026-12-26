@@ -45,6 +45,7 @@ func _run() -> void:
 	_last_rite()
 	_no_return()
 	_butterfly()
+	_spent_only_if_landed()
 	_common()
 	_shielded()
 	_ledger_entries()
@@ -753,6 +754,40 @@ func _butterfly() -> void:
 	check("butterfly.zero_never", _is(_hit(), a, {}))
 	fx.chance = 25
 	fx.step = 25
+
+
+## 主段把目标打死、追加没处可打：次数、层数、几率都留着，下一招照样触发；群体技里还有活着的就照常打、照常用掉
+func _spent_only_if_landed() -> void:
+	for row in [[8301, 15, "first", "used_turn"], [8302, 6, "mirror", "mirror"], [8312, 15, "rite", "used_turn"], [8314, 20, "butterfly", "misses"]]:
+		for aoe in [false, true]:
+			_arena(row[0])
+			var un: Dictionary = W._unit(W._st(lg), a)
+			match row[2]:
+				"mirror":
+					_hit(_skill(98934), a, t)
+				"rite":
+					for m in lg.actors.slice(1):
+						lg._acted[m] = 1
+				"butterfly":
+					un.misses = 3  # 这一下必中；基础几率临时改 0，重置了下一招就一定不中，不靠运气
+					W.row(8314).effect.chance = 0
+					W.row(8314).effect.step = 40
+			var was := int(un[row[3]])
+			t.hp = 1.0
+			if aoe:
+				var l := _hit(_skill(98932, 1, 2))
+				var want := {}
+				for e in lg.alive(lg.enemies):
+					want[e] = row[1]
+				check(row[2] + ".aoe_lands_on_living", t.is_dead() and not want.is_empty() and _is(l, a, want) and int(un[row[3]]) == (lg.turn if row[3] == "used_turn" else 0), [un[row[3]], _why(l)])
+				check(row[2] + ".aoe_spent", _is(_hit(_skill(), t2), a, {}) if row[2] != "butterfly" else int(un.misses) == 0)
+			else:
+				var l := _hit()
+				check(row[2] + ".kill_not_spent", t.is_dead() and _extra(l).is_empty() and int(un[row[3]]) == was, [was, un[row[3]], _why(l)])
+				l = _hit(_skill(), t2)
+				check(row[2] + ".kill_next_fires", _is(l, a, {t2: row[1]}), _why(l))
+	W.row(8314).effect.chance = 25
+	W.row(8314).effect.step = 25
 
 
 # ---- 第三节：共用规则 ----

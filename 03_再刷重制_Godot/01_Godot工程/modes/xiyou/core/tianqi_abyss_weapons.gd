@@ -892,15 +892,17 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			if int(un.used_turn) == turn:
 				return []
 			var out := _each(f, int(e.pct)).filter(func(r): return f.hits[r[0]].fresh)
-			if not out.is_empty():
+			if _lands(out):
 				un.used_turn = turn
 			return out
 		"mirror":
 			var n := int(un.mirror)
 			if n == 0 or not hit:
 				return []
-			un.mirror = 0
-			return _each(f, mini(n * int(e.pct), int(e.max)))
+			var out := _each(f, mini(n * int(e.pct), int(e.max)))
+			if _lands(out):
+				un.mirror = 0
+			return out
 		"stalk":
 			return _each(f, int(e.pct)) if first and bool(f.unhurt) else []
 		"record":
@@ -941,8 +943,10 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 		"last_rite":
 			if not bool(f.last) or not hit or int(un.used_turn) == turn:
 				return []
-			un.used_turn = turn
-			return _each(f, int(e.pct))
+			var out := _each(f, int(e.pct))
+			if _lands(out):
+				un.used_turn = turn
+			return out
 		"no_return":
 			var id := int((f.skill if u.is_attack(f.chosen) else f.chosen).get("id", 0))  # 选普攻变出来的，按变出来的那一招数
 			if not skill:
@@ -956,8 +960,10 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 			if not hit:
 				return []
 			if logic._float("abyss_butterfly") * 100.0 < float(int(e.chance) + int(un.misses) * int(e.step)):
-				un.misses = 0
-				return _each(f, int(e.pct))
+				var out := _each(f, int(e.pct))
+				if _lands(out):  # 掷中了但没处可打：几率留着，不重置
+					un.misses = 0
+				return out
 			un.misses = int(un.misses) + 1
 		"quick_draw":
 			if int(un.heat) >= turn or not hit or not _heavy(u, f):
