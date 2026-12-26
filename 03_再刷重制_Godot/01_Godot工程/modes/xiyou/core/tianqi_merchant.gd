@@ -100,9 +100,13 @@ static func collection_choices(s: XState, g: String) -> Array:
 			if wk == "" or bodies(s, g, "collection", WEAK_PREFIX + wk).is_empty():
 				continue
 			var e := XTianqiWeakAffix.entry(wk)
+			var ename := str(e.get("name", ""))
+			var oname := XTianqiWeakCard.owner_name(wk)
 			out.append({
 				"key": WEAK_PREFIX + wk,
-				"name": "专属·%s（%s）" % [str(e.get("name", "")), XTianqiWeakCard.owner_name(wk)],
+				"name": "专属·%s（%s）" % [ename, oname],
+				"card_title": "专属·%s" % ename,
+				"owner": oname,
 				"rare": false,
 				"weak": true,
 				"weak_key": wk,

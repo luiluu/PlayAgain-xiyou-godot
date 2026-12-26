@@ -690,7 +690,8 @@ func _find(nodes: Array, label: String, list_index := [-1]) -> Dictionary:
 static func _gear_label(i: Dictionary) -> String:
 	var n := XTianqiWeaponAbsorb.entries(i).size()
 	var a := XTianqiWeaponAbsorb.used(i)
-	return "%s（%d条%s）" % [str(i.name), n, "，吸%d" % a if a > 0 else ""]
+	var exc := "，专属" if XTianqiWeakCard.short_tag(i) != "" else ""
+	return "%s（%d条%s%s）" % [str(i.name), n, "，吸%d" % a if a > 0 else "", exc]
 
 
 static func _opt(value, label: String) -> Dictionary:

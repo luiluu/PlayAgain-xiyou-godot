@@ -361,9 +361,14 @@ func _tianqi_pick(r: Dictionary, g: String) -> void:
 func _collection(g: String) -> void:
 	var s := XState.current
 	var rows := XTianqiMerchant.collection_choices(s, g).map(func(c):
-		var help_s := XTianqiWeakCard.help_text(str(c.get("weak_key", ""))) if bool(c.get("weak", false)) else XTianqiAffixText.detail(str(c.key), 4, "normal")
-		return {"text": "%d点　%s%s" % [int(c.cost), str(c.name), "（稀有）" if c.rare else ""], "affix": str(c.key), "cost": int(c.cost),
-			"help": help_s, "enabled": _can_pay(s, int(c.cost))})
+		var is_weak := bool(c.get("weak", false))
+		var help_s := XTianqiWeakCard.body_text(str(c.get("weak_key", ""))) if is_weak else XTianqiAffixText.detail(str(c.key), 4, "normal")
+		var row := {"text": "%d点　%s%s" % [int(c.cost), str(c.name), "（稀有）" if c.rare else ""], "affix": str(c.key), "cost": int(c.cost),
+			"help": help_s, "enabled": _can_pay(s, int(c.cost))}
+		if is_weak:
+			row["card_title"] = str(c.get("card_title", c.name))
+			row["card_subtitle"] = "仅%s生效 · %d 点" % [str(c.get("owner", "")), int(c.cost)]
+		return row)
 	var tip := "成色随机；可指定队内弱者专属或传说词条。" if g == "武器" else "成色随机，不保底「天」；其余词条照常随机抽取。"
 	choose(rows, func(r): _tianqi_draw("collection", g, str(r.affix)), tiers.bind(g), ["%s珍藏　指定传说词条" % g, tip], ["抽取" + g, "珍藏"])
 

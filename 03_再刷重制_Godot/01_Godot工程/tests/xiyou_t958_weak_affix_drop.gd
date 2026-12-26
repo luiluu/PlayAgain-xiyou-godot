@@ -304,11 +304,13 @@ func _test_abyss_merchant() -> void:
 	XAbyssMerchant.ledger(s).balances[XAbyssMerchant.ledger_key(str(who.key))] = 300
 	var choices_w := XTianqiMerchant.collection_choices(s, "武器")
 	var choices_a := XTianqiMerchant.collection_choices(s, "防具")
-	var has_w21 := choices_w.any(func(c): return str(c.key) == "weak:w21" and int(c.cost) == 60)
-	var has_w55 := choices_w.any(func(c): return str(c.key) == "weak:w55" and int(c.cost) == 60)
+	var has_w21 := choices_w.any(func(c): return str(c.key) == "weak:w21" and int(c.cost) == 60 and str(c.name) == "专属·御风术（玛莎）" and str(c.get("card_title", "")) == "专属·御风术" and str(c.get("owner", "")) == "玛莎")
+	var has_w55 := choices_w.any(func(c): return str(c.key) == "weak:w55" and int(c.cost) == 60 and str(c.name) == "专属·破伤风射线（橙）" and str(c.get("card_title", "")) == "专属·破伤风射线" and str(c.get("owner", "")) == "橙")
 	var armor_no_weak := not choices_a.any(func(c): return bool(c.get("weak", false)))
-	_check("merchant_collection_lists_party_weak_at_60", has_w21 and has_w55 and armor_no_weak,
-		{"has_w21": has_w21, "has_w55": has_w55, "armor_no_weak": armor_no_weak})
+	var w21_body := XTianqiWeakCard.body_text("w21", s)
+	var body_no_dup := w21_body != "" and not w21_body.contains("专属·御风术") and not w21_body.contains("仅玛莎生效")
+	_check("merchant_collection_lists_party_weak_at_60", has_w21 and has_w55 and armor_no_weak and body_no_dup,
+		{"has_w21": has_w21, "has_w55": has_w55, "armor_no_weak": armor_no_weak, "body": w21_body})
 	# 指定橙的专属（60点）：拿到枪械（橙能装）、带 w55、扣 60 点、总槽 6 且无普通传说词条
 	var bal0 := XAbyssMerchant.balance(s, str(who.key))
 	var got = XTianqiMerchant.draw(s, "collection", "武器", "weak:w55")
@@ -492,6 +494,31 @@ func _test_ui_visibility() -> void:
 		and str(cmp_own[0].text).contains("仅玛莎生效") \
 		and cmp_oth.size() == 1 and cmp_oth[0].color == XTianqiWeakCard.GREY \
 		and cmp_rm.size() == 1 and cmp_rm[0].color == XUiSkin.DOWN, {"own": cmp_own, "oth": cmp_oth, "rm": cmp_rm})
+
+	# 4) 背包/商店/仓库/装备候选/工坊列表：名称后独立「专属」小标，右列纯数量与无专属行对齐
+	var tags_sw := XTianqiAffixText.item_summary_tags(sw)
+	var tags_pl := XTianqiAffixText.item_summary_tags(plain)
+	var bag_scene := XItemScene.new()
+	var bag_page := XSkinItemPage.new(bag_scene)
+	var row_sw := bag_page._row(sw, "1/9,999", false)
+	var row_pl := bag_page._row(plain, "1/9,999", false)
+	bag_page.free()
+	bag_scene.free()
+	var shop_scene := XShop.new()
+	var shop_page := XSkinShopPage.new(shop_scene)
+	var shop_sw := shop_page.sell_row({"rec": sw, "count": 1, "kind": 2, "id": 1415}, true)
+	var shop_pl := shop_page.sell_row({"rec": plain, "count": 1, "kind": 2, "id": 1415}, true)
+	shop_page.free()
+	shop_scene.free()
+	var ws_sw := XAlienWorkshop._gear_label(sw)
+	var ws_pl := XAlienWorkshop._gear_label(plain)
+	_check("list_badge_exclusive_separated_from_count", tags_sw.has("专属") and not tags_pl.has("专属") \
+		and XSkinTag.color_for("专属") == XUiSkin.GOLD \
+		and (row_sw.get("tags", []) as Array).has("专属") and str(row_sw.right) == "1/9,999" \
+		and not (row_pl.get("tags", []) as Array).has("专属") and str(row_pl.right) == "1/9,999" \
+		and (shop_sw.get("tags", []) as Array).has("专属") and not (shop_pl.get("tags", []) as Array).has("专属") \
+		and ws_sw.contains("专属") and not ws_pl.contains("专属"),
+		{"row_sw": row_sw, "shop_sw": shop_sw, "ws_sw": ws_sw, "ws_pl": ws_pl})
 
 
 func _test_full_playthrough_and_save() -> void:

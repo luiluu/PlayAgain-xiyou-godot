@@ -76,12 +76,23 @@ static func book_lines(id: int) -> Array:
 	return [] if d.is_empty() else [str(d.title), str(d.card)] + (d.tips as Array)
 
 
-## 单条专属的简练说明（深渊商人「珍藏」帮助区用）：标题＋正文＋补充句；不可见返回 ""
+## 单条专属的完整说明（含标题＋正文＋补充句）；不可见返回 ""
 static func help_text(key: String, s = null) -> String:
 	if not shown(key, s):
 		return ""
 	var e := XTianqiWeakAffix.entry(key)
 	var lines := PackedStringArray([HEAD + "%s（仅%s生效）" % [str(e.get("name", "")), owner_name(key)], str(e.get("card", ""))])
+	for t in e.get("tips", []):
+		lines.append(str(t))
+	return "\n".join(lines)
+
+
+## 单条专属的正文与补充句（不含标题行，供深渊商人珍藏等标题已写归属的界面用）；不可见返回 ""
+static func body_text(key: String, s = null) -> String:
+	if not shown(key, s):
+		return ""
+	var e := XTianqiWeakAffix.entry(key)
+	var lines := PackedStringArray([str(e.get("card", ""))])
 	for t in e.get("tips", []):
 		lines.append(str(t))
 	return "\n".join(lines)

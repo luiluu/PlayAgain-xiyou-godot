@@ -97,6 +97,8 @@ func _run() -> void:
 	var a21: XActor = s.actor(21)  # 玛莎
 	var a14: XActor = s.actor(14)  # 关羽
 	var sw_exc := _make_exc_sword(s, "w21", "shot|exc")
+	var sw_plain_bag := _make_plain_sword(s, "shot|pbag")
+	s.gear.append(sw_plain_bag)
 	var sw_plain_21 := _make_plain_sword(s, "shot|p21")
 	var sw_plain_14 := _make_plain_sword(s, "shot|p14")
 	a21.equips[0] = sw_plain_21

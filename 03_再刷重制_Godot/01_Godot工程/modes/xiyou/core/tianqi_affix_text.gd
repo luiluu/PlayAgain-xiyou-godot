@@ -272,12 +272,14 @@ static func desc_base_of(obj: Dictionary) -> String:
 
 ## 列表短标签数组（给仓库、装备候选、进阶选材用）：如 ["四阶", "极"]／["四阶", "稀有"]；非天启或无词条返回 []
 static func item_summary_tags(item: Dictionary) -> Array:
+	var out := []
+	if XTianqiWeakCard.short_tag(item) != "":
+		out.append("专属")  # T958：弱者专属武器列表小标，名字后展示、不与右列数量拼接
 	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on() or not XYunshang.is_robe(item):
-		return []
+		return out
 	var list = item.get("tianqi_affixes", null)
 	if not (list is Array) or (list as Array).is_empty():
-		return []
-	var out := []
+		return out
 	var tn := tier_name(item_tier(item))
 	if tn != "":
 		out.append(tn)

@@ -13,13 +13,13 @@
   - **存档登记**：`modes/xiyou/core/tianqi_save.gd` 的 `GEAR_KEYS` 补登记 `"tianqi_exclusive": {"owner": "XTianqiWeakAffix", "copy": true}`，存读档、换档、战败重来均保留且不串档。
   - **深渊商人「珍藏」**：`modes/xiyou/core/tianqi_merchant.gd`、`modes/xiyou/ui/merchant29_page.gd` 在现有「珍藏」（60 点、武器组、三阶以上不朽及以上）货架列出当前队伍（含助力位）弱者专属，60 点与普通传说同价（稀有传说仍为 100 点）；本体只抽该弱者能装的本路线武器；指定普通传说时不触发自动改出专属。
   - **工坊与保护全入口**：`modes/xiyou/core/tianqi_weapon_absorb.gd` 计入弱者专属占用的 1 格传说词条名额（不朽带专属不可再吸第二条传说，且专属不在 `tianqi_affixes` 里无法被转移）；`modes/xiyou/core/tianqi_affix_roll.gd` 的 `fill`（破印升阶、旧兵精铸）计入弱者专属占用的总槽位与传说名额，避免超槽且洗不出、洗不掉专属；`modes/xiyou/core/safe_sell.gd` 一键出售与挂机卖出对启封带专属武器默认保留（`"专属词条"`），未锁定时仍可手动单卖。
-  - **掉落提示与界面展示**：`modes/xiyou/core/tianqi_weak_card.gd` 新增 `help_text`、`short_tag`、`short_tag_of_key`、`compare_rows`；`modes/xiyou/core/tianqi_gear_card.gd` 修复装备卡专属行原先写死金色未区分亮灰的问题（本人／未穿戴亮金亮白、别人整段变灰并写明归谁）；`modes/xiyou/ui/skin/skin_item_page.gd` 背包列表加简练「专属·」标注；`modes/xiyou/ui/skin/skin_equip_page.gd`、`modes/xiyou/ui/skin/skin_gear_detail.gd` 换装对比与详情对比页新增「专属词条」变化段；`modes/xiyou/ui/drop_fx.gd`、`modes/xiyou/battle/battle_logic.gd`、`modes/xiyou/ui/victory_screen.gd`、`modes/xiyou/ui/skin/skin_battle_2c.gd` 在稀有掉落横幅与战斗胜利结算大章／详单中显示刚掉出的弱者专属词条。
+  - **掉落提示与界面展示**：`modes/xiyou/core/tianqi_weak_card.gd` 新增 `help_text`、`body_text`、`short_tag`、`short_tag_of_key`、`compare_rows`；`modes/xiyou/core/tianqi_gear_card.gd` 修复装备卡专属行原先写死金色未区分亮灰的问题（本人／未穿戴亮金亮白、别人整段变灰并写明归谁）；`modes/xiyou/ui/skin/skin_tag.gd` 将 `"专属"` 纳入 `GOLD_TAGS` 旧金胶囊小标，`modes/xiyou/core/tianqi_affix_text.gd` 在 `item_summary_tags` 返回 `"专属"` 统一覆盖背包（`skin_item_page.gd`）、商店出售（`skin_shop_page.gd`）、仓库（`skin_warehouse_page.gd`）、星级仓库（`skin_star_warehouse_page.gd`）、装备候选（`skin_equip_page.gd`）、角色进阶（`actor_advanced.gd`），使「专属」独立显示在装备名后、右侧数量单独靠右对齐；`modes/xiyou/ui/alien_workshop.gd` 的 `_gear_label` 在重铸／吸取下拉项括号内追加 `"，专属"`；`modes/xiyou/ui/merchant29_page.gd` 与 `modes/xiyou/ui/skin/skin_merchant_page.gd` 将深渊商人珍藏右牌改为大标题 `专属·<名>`＋副标题 `仅<角色>生效 · 60 点`＋纯正文 `body_text`，去掉重复标题行且避免标题截断；`modes/xiyou/ui/skin/skin_equip_page.gd`、`modes/xiyou/ui/skin/skin_gear_detail.gd` 换装对比与详情对比页新增「专属词条」变化段；`modes/xiyou/ui/drop_fx.gd`、`modes/xiyou/battle/battle_logic.gd`、`modes/xiyou/ui/victory_screen.gd`、`modes/xiyou/ui/skin/skin_battle_2c.gd` 在稀有掉落横幅与战斗胜利结算大章／详单中显示刚掉出的弱者专属词条。
   - **历史遗漏修复**：`modes/xiyou/tianqi_data/weak_affix_table.json` 补齐批 1/2 最早 6 条样板（`w21`/`w17`/`w31`/`w23`/`w103`/`w3`）缺失的 `card` 卡面文案，避免这 6 人专属武器在装备卡与掉落提示中空白；不动 `tianqi_weak_b5b.gd`（莉娜 `w48` 仍保持 `enabled: false` 待 T910）。
-  - **发行空壳特例**：`03_再刷重制_Godot/07_开发环境/发行空壳特例.json` 登记 5 条新增西游侧空值安全调用。
+  - **发行空壳特例**：`03_再刷重制_Godot/07_开发环境/发行空壳特例.json` 登记 7 条新增西游侧空值安全调用。
 - **验证**：
-  - 新专项 `tests/xiyou_t958_weak_affix_drop.tscn`：41/41（59 名已开启弱者全部实掉；1000 样本命中 309 条 = 30.90%，`w21=167 / w17=142`；无弱者同种子反证、西游档同种子零差异、橙装不朽枪械完整生效、真走一遍打赢→掉出→背包→装上→战斗生效→存读档/换档/战败重来全过）。
-  - 直接相关旧专项：`xiyou_tianqi_weak_affix` 101/101、`xiyou_merchant29` 141/141、`xiyou_tianqi_reforge` 16/16、`xiyou_tianqi_weapon_absorb` 81/81、`xiyou_drop_fx` 77/77。（另跑 `xiyou_tianqi_weak_1a` 221/227，6 条 `wXX_skin_section` 失败为基线 `8619a94ac` 专属行去重后未同步改旧断言导致，本卡未改该旧测试。）
-  - 静态与数据校验：`语法检查.py` 1773 个 .gd 0 问题、`发行空壳.py check` 161 脚本 1771 函数通过、`天启篇数据校验.py` 全过、`测试随机守卫.py` 9/9、`随机守卫.py` 164 脚本通过、`天启篇存档登记.py` 通过、`切档缓存登记.py` 通过。
+  - 新专项 `tests/xiyou_t958_weak_affix_drop.tscn`：42/42（59 名已开启弱者全部实掉；1000 样本命中 309 条 = 30.90%，`w21=167 / w17=142`；无弱者同种子反证、西游档同种子零差异、橙装不朽枪械完整生效、真走一遍打赢→掉出→背包→装上→战斗生效→存读档/换档/战败重来、背包/商店/仓库/装备候选/工坊「专属」小标与右列数量分离、深渊商人珍藏右牌去重断言全过）。
+  - 直接相关旧专项：`xiyou_tianqi_weak_affix` 101/101、`xiyou_merchant29` 141/141、`xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_shop` 124/124、`xiyou_ui_skin_card_n` 95/95、`xiyou_tianqi_gear_card` 138/138、`xiyou_warehouse` 32/32、`xiyou_tianqi_reforge` 16/16、`xiyou_tianqi_weapon_absorb` 81/81、`xiyou_drop_fx` 77/77。（另跑 `xiyou_tianqi_weak_1a` 221/227，6 条旧断言由总装在 1226f 里改，本卡未动。）
+  - 静态与数据校验：`语法检查.py` 0 问题、`发行空壳.py check` 161 脚本 1771 函数通过、`天启篇数据校验.py` 全过、`测试随机守卫.py` 9/9、`随机守卫.py` 164 脚本通过、`天启篇存档登记.py` 通过、`切档缓存登记.py` 通过。
   - 没跑云端（派单明确要求「只跑专项和直接相关几场，不推云端」，留给合批）。
 - 不出补丁。
 
@@ -51,6 +51,9 @@
 | `XDropFx.classify`／`item_subtitle` | `classify` 67 处、`item_subtitle` 10 处（`git grep -nE '[^[:alnum:]_](classify\|item_subtitle)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 仅对启封带可见弱者专属武器保底 2 档并在副标题附 `专属·名（角色）`；无专属与西游档逐字不变（`xiyou_drop_fx` 77/77） |
 | `XVictoryScreen.grouped_drops` | 12 处（`git grep -nE '[^[:alnum:]_]grouped_drops[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 仅当掉落项含启封写入的 `weak_key` 时按 `kind:id:weak_key` 分组并保留该键；无 `weak_key`（含全部西游档）与原实现完全等价 |
 | `XTianqiGearCard.build` | 装备卡共用构建（`tianqi_gear_card.gd`） | 修复专属行硬编码亮金色的缺陷，按 `XTianqiWeakCard.of_item` 的 `gray` 正确区分本人亮／别人灰 |
+| `XTianqiAffixText.item_summary_tags`／`XSkinTag.GOLD_TAGS` | `item_summary_tags` 6 处（背包、商店、仓库、星级仓库、装备候选、角色进阶） | 对带可见弱者专属武器追加 `"专属"` 金色胶囊小标（放在名称后，不挤占右列数量）；无专属与西游档返回原值不变（`xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_shop` 124/124、`xiyou_warehouse` 32/32） |
+| `XSkinMerchantPage._card_for` | 1 处（`skin_merchant_page.gd`） | 支持行字典可选 `card_title`、`card_subtitle`，未传时沿用旧标题无副标题（`xiyou_ui_skin_card_n` 95/95） |
+| `XAlienWorkshop._gear_label` | 3 处（重铸目标、吸取目标、吸取材料） | 带可见弱者专属武器在括号内追加 `"，专属"`，无专属武器不变 |
 
 ## 启封武器 × 弱者交集表与期望测算
 
@@ -180,18 +183,21 @@
 截图已随本分支提交至 `00_项目管理/交付/t958_shots/`（由 `tests/t958_shots.tscn` 静默真窗口 1280×720 生成）：
 
 - 掉落提示（胜利结算详单与大章）：`00_项目管理/交付/t958_shots/01_drop_victory.png`
-- 背包列表「专属·」标注与装备卡亮色展示：`00_项目管理/交付/t958_shots/02_bag_card.png`
-- 装备页换装对比（本人·玛莎亮金／亮白）：`00_项目管理/交付/t958_shots/03_equip_owner_bright.png`
-- 装备页换装对比（非本人·关羽整段变灰并写明归谁）：`00_项目管理/交付/t958_shots/04_equip_other_gray.png`
-- 深渊商人「珍藏」武器页（60 点指定弱者专属，与普通传说同价）：`00_项目管理/交付/t958_shots/05_merchant_collection.png`
+- 背包列表名称后独立「专属」金色小标（右列数量对齐）与装备卡亮色展示：`00_项目管理/交付/t958_shots/02_bag_card.png`
+- 装备页换装对比（候选列表「专属」小标＋本人·玛莎亮金／亮白）：`00_项目管理/交付/t958_shots/03_equip_owner_bright.png`
+- 装备页换装对比（候选列表「专属」小标＋非本人·关羽整段变灰并写明仅玛莎生效）：`00_项目管理/交付/t958_shots/04_equip_other_gray.png`
+- 深渊商人「珍藏」武器页（60 点指定弱者专属，右牌大标题＋「仅玛莎生效 · 60 点」副标题＋无重复说明正文）：`00_项目管理/交付/t958_shots/05_merchant_collection.png`
 
 ## 玩家可见文字（待小A 审）
 
-- 掉落／背包／结算／换装短标：`专属·<词条名>（<角色名>）`、`专属·<右列文字>`、`+ 专属·<词条名>（仅<角色名>生效）`、`- 专属·<词条名>（仅<角色名>生效）`
-- 深渊商人珍藏武器页副标题：`成色随机；可指定队内弱者专属或传说词条。`
+- 掉落／背包／商店／仓库／装备候选／工坊／换装短标：名称后胶囊小标 `专属`、工坊括号 `，专属`、结算与掉落 `专属·<词条名>（<角色名>）`、换装对比 `+ 专属·<词条名>（仅<角色名>生效）`／`- 专属·<词条名>（仅<角色名>生效）`
+- 深渊商人珍藏武器页：副标题 `成色随机；可指定队内弱者专属或传说词条。`、列表项 `60点　专属·<词条名>（<角色名>）`、右牌大标题 `专属·<词条名>`、右牌副标题 `仅<角色名>生效 · 60 点`
 - 一键出售保留原因：`专属词条`
 - 补齐早期 6 条样板在 `weak_affix_table.json` 缺失的 `card` 卡面文字（`w21` 御风术、`w17` 精准击中、`w31` 催花、`w23` 蓄雷、`w103` 黄色闪光、`w3` 一坤年之威），均按条目实际数值简练拟稿，待文字复核。
 
 ## 本分支提交
 
 - `6981984ab` T958 弱者专属词条接入掉落、深渊商人珍藏、工坊保护与全链路显示（含专项测试与 5 张实机截图）
+- `7ec289425` 补交付单 `luiluu_t958.md`
+- `9b20b9ad7` 补新测试脚本 `.uid`
+- 本轮小补提交：修复背包／同类列表「专属」小标与数量对齐、深渊商人珍藏右牌去重并更新截图与专项断言
