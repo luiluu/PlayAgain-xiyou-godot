@@ -5,7 +5,8 @@
   重名：按标签名存的（必中、招式增伤、开场状态、消耗），同一件写几条只留最后一条；
   套装：卡面写了「套装(n)」，却没有套装登记。
 已知不修的登记在 备注标签检查_已知.json（键 → 理由），新冒出来的就报错；登记了却已经不在的只提示。
-用法：备注标签检查.py [--all]（--all 连已知的一起列）。数据校验和装备卡反查都会跑。"""
+状态类的登记还要对来路：装备能挂上的（自己的挂状态标签和特性，或自带技能、换普攻、触发技能再挂），理由必须以「装备给：」开头，不然照样报错。
+用法：备注标签检查.py [--all]（--all 连已知的一起列）、--ways（列已知单里每个状态从哪几条路挂上）。数据校验和装备卡反查都会跑。"""
 import collections
 import json
 import re
@@ -68,24 +69,87 @@ def load(p):
     return json.loads((MODE / p).read_text(encoding="utf8"))
 
 
+def tune_order():
+    """tune 各段的叠加顺序照 tianqi_skills.gd 的 data()，不看文件里谁先谁后"""
+    m = re.search(r'for key in \[((?:"\w+"(?:, )?)+)\]', (MODE / "core/tianqi_skills.gd").read_text(encoding="utf8"))
+    return re.findall(r'"(\w+)"', m[1])
+
+
+_NOTES = []
+
+
 def notes():
-    """(键, 名字, 生效备注)；改写过又换了 dot 的状态，备注里的公式只供卡面读，一样要写对"""
-    sr, ab = load("tianqi_data/skill_rework.json"), load("tianqi_data/abyss_gear.json")
+    """[(键, 名字, 生效备注)]；改写过又换了 dot 的状态，备注里的公式只供卡面读，一样要写对"""
+    if _NOTES:
+        return _NOTES
+    sr, ab, gb = load("tianqi_data/skill_rework.json"), load("tianqi_data/abyss_gear.json"), load("tianqi_data/general_books.json")
     sec = {k: dict(sr[k]) for k in ("gear", "states", "skills")}
-    for t in sr["tune"].values():
+    order = tune_order()
+    if set(order) != set(sr["tune"]):
+        raise SystemExit("tune 的键跟 tianqi_skills.gd 的顺序表对不上：%s" % sorted(set(order) ^ set(sr["tune"])))
+    for t in order:
         for k in sec:
-            for i, v in t.get(k, {}).items():
+            for i, v in sr["tune"][t].get(k, {}).items():
                 if not i.startswith("_"):
                     sec[k][i] = merge(sec[k].get(i, {}), v)
     for f, kind in (("Armors", "armor"), ("Weapons", "weapon")):
         for r in load("generated/db/%s.json" % f):
             if r and str(r.get("name", "")).strip():
                 n = edit(r.get("note", ""), ab.get(kind + "s", {}).get(str(r["id"]), {}))
-                yield "%s:%d" % (kind, r["id"]), r["name"], edit(n, sec["gear"].get("%s:%d" % (kind, r["id"]), {}))
-    for f, kind in (("States", "states"), ("Skills", "skills")):
+                _NOTES.append(("%s:%d" % (kind, r["id"]), r["name"], edit(n, sec["gear"].get("%s:%d" % (kind, r["id"]), {}))))
+    for f, kind in (("States", "states"), ("Skills", "skills")):  # 通用书表套在技能表后面（XDB.rec）
         for r in load("generated/db/%s.json" % f):
             if r and str(r.get("name", "")).strip():
-                yield "%s:%d" % (kind[:-1], r["id"]), r["name"], edit(r.get("note", ""), sec[kind].get(str(r["id"]), {}))
+                n = edit(r.get("note", ""), sec[kind].get(str(r["id"]), {}))
+                _NOTES.append(("%s:%d" % (kind[:-1], r["id"]), r["name"], edit(n, gb.get(kind, {}).get(str(r["id"]), {}))))
+    return _NOTES
+
+
+GIVE = re.compile(r"<\w*Push(?:sub)?State(\d+)\s*:")
+CAST = re.compile(r"(?i)<(?:Replace Attack|Attack Replace|Weapon Unleash[^:>]*):\s*([\d, ]+)>")
+
+
+def ways():
+    """状态号 → 能挂上它的来路。装备：挂状态标签（给敌人的 PushState、给自己的 PushsubState、开场的 Start…）、附带状态特性、
+    特性 43 自带技能、换普攻、触发技能；技能：效果 21 和挂状态标签，后面注明这招谁有；另有道具、敌人招、公共事件 313。"""
+    note = {k: (n, s) for k, n, s in notes()}
+    db = {f: [r for r in load("generated/db/%s.json" % f) if r] for f in ("Weapons", "Armors", "Skills", "Items", "Enemies", "Classes", "Actors")}
+    has, out = collections.defaultdict(set), collections.defaultdict(set)
+    for f, kind in (("Weapons", "weapon"), ("Armors", "armor"), ("Classes", "class"), ("Actors", "actor"), ("Enemies", "enemy")):
+        for r in db[f]:
+            key = "%s:%d" % (kind, r["id"])
+            text = note.get(key, ("", r.get("note", "")))[1]
+            for tr in r.get("traits", []):
+                if tr["code"] == 43:
+                    has[tr["dataId"]].add(key)
+                if tr["code"] == 32:
+                    out[tr["dataId"]].add(key)
+            for m in CAST.finditer(text):
+                for x in re.findall(r"\d+", m[1]):
+                    has[int(x)].add(key)
+            for m in GIVE.finditer(text):
+                out[int(m[1])].add(key)
+            for x in r.get("learnings", []):
+                has[x["skillId"]].add(key)
+            for x in r.get("actions", []):
+                has[x["skillId"]].add(key)
+    for r in db["Items"]:
+        for e in r.get("effects", []):
+            if e["code"] == 43:
+                has[e["dataId"]].add("item:%d" % r["id"])
+            if e["code"] == 21:
+                out[e["dataId"]].add("item:%d" % r["id"])
+    for r in db["Skills"]:
+        key = "skill:%d" % r["id"]
+        got = {int(m[1]) for m in GIVE.finditer(note.get(key, ("", ""))[1])} | {e["dataId"] for e in r.get("effects", []) if e["code"] == 21}
+        for s in got:
+            out[s].add(key)
+            out[s] |= {"%s→%s" % (h, key) for h in has[r["id"]]}
+    for r in load("generated/db/CommonEvents.json"):
+        for c in (r or {}).get("list", []):
+            if c["code"] == 313 and c["parameters"][2] == 0:
+                out[c["parameters"][3]].add("event:%d" % r["id"])
+    return out
 
 
 def faults(key, note):
@@ -121,11 +185,15 @@ def faults(key, note):
 
 def run(show_all=False):
     known = json.loads(KNOWN.read_text(encoding="utf8")) if KNOWN.exists() else {}
-    rows, seen = [], set()
+    rows, seen, way = [], set(), ways()
     for key, name, note in notes():
         for what, text in faults(key, note):
+            gear = sorted(w for w in way[int(key[6:])] if w.startswith(("weapon:", "armor:"))) if key.startswith("state:") else []
             k = "%s %s" % (key, text)
             seen.add(k)
+            if k in known and gear and not known[k].startswith("装备给："):
+                rows.append((key, name, "理由不对", "%s；装备能挂上：%s" % (text, "、".join(gear)), ""))
+                continue
             if k in known and not show_all:
                 continue
             rows.append((key, name, what, text, known.get(k, "")))
@@ -133,6 +201,11 @@ def run(show_all=False):
 
 
 def main():
+    if "--ways" in sys.argv:
+        way = ways()
+        for s in sorted({int(k.split()[0][6:]) for k in json.loads(KNOWN.read_text(encoding="utf8")) if k.startswith("state:")}):
+            print(s, "、".join(sorted(way[s])) or "没有来路")
+        return 0
     rows, stale = run("--all" in sys.argv)
     for r in rows:
         print("%s %s %s\t%s\t%s\t%s" % ((" " if r[4] else "✗",) + r))

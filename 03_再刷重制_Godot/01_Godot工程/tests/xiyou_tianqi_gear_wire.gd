@@ -66,6 +66,8 @@ func _run() -> void:
 	_dots(a)
 	_casts(s, a)
 	_counter(s, a)
+	_both_sides(s, a)
+	_cards()
 	_west(kit)
 	_tune(true)
 	kit.teardown()
@@ -115,7 +117,8 @@ func _notes(a: XActor) -> void:
 func _states(a: XActor) -> void:
 	_wear(a, "")
 	# 状态号, 能力值, 换算百分比
-	for r in [[24, 6, -1], [529, 6, -24], [705, 2, 1], [758, 2, 16], [758, 6, 36], [761, 3, -45], [766, 2, -13], [768, 5, -47], [769, 3, -91], [776, 5, -94], [789, 3, 91], [814, 2, 19]]:
+	for r in [[24, 6, -1], [529, 6, -24], [705, 2, 1], [758, 2, 16], [758, 6, 36], [761, 3, -45], [766, 2, -13], [768, 5, -47], [769, 3, -91], [776, 5, -94], [789, 3, 91], [814, 2, 19],
+		[67, 6, -4], [760, 4, 27], [767, 2, 11], [767, 4, 11], [767, 6, 55], [790, 2, 27], [790, 4, 27]]:
 		var got := []
 		for on in [false, true]:
 			_tune(on)
@@ -126,9 +129,9 @@ func _states(a: XActor) -> void:
 		_check("等号空格 状态%d" % r[0], got[0] == 0 and raw != 0 and XTianqiBase.shuxing_value(r[0], r[1], raw, 1000.0) == r[2] * 10.0, [got, XTianqiBase.shuxing_value(r[0], r[1], raw, 1000.0)])
 
 
-## 毒伤：丧尸（物攻＋幸运各 10%）、千骨（最大生命 1%）；关着整条没有
+## 毒伤：丧尸（物攻＋幸运各 10%，幸运不再乘 T870 的折算倍数）、千骨（最大生命 1%）、引星（自己物攻＋魔攻各 10%）；关着整条没有
 func _dots(a: XActor) -> void:
-	for r in [[933, func(): return (float(a.param(2)) + float(a.param(7)) * XTianqiBase.fold_rate("luk")) * 0.1], [828, func(): return a.mhp * 0.01]]:
+	for r in [[933, func(): return (float(a.param(2)) + float(a.param(7))) * 0.1], [828, func(): return a.mhp * 0.01], [829, func(): return (float(a.param(2)) + float(a.param(4))) * 0.1]]:
 		_tune(false)
 		_check("毒伤关着没有 状态%d" % r[0], not XDB.rec("States", r[0]).has("dot"))
 		_tune(true)
@@ -186,6 +189,84 @@ func _counter(s: XState, a: XActor) -> void:
 	var on_: Array = count.call("armor:3673", true, 1)
 	_check("含责 关着不反击", off[0] == none[0], [off, none])
 	_check("含责 约 20%、用怒击、一次行动最多一次", on_[0] - none[0] in range(35, 86) and on_[1] == 1 and on_[2].has(81), [on_, none])
+
+
+## 真打：一件装备给敌人和给自己的两个状态都要挂上、都要起作用（小A 复核 P2-1：红莲魔枪、千骨引星原来只修了一半）
+func _both_sides(s: XState, a: XActor) -> void:
+	# 装备, 给自己的状态, [能力值, 涨的整数百分比], 给敌人的状态（0＝没有）
+	for r in [["weapon:1852", 790, [[2, 27], [4, 27]], 789], ["weapon:1828", 760, [[4, 27]], 0], ["weapon:1840", 767, [[2, 11], [4, 11], [6, 55]], 0]]:
+		var got := []
+		for on in [false, true]:
+			_tune(on)
+			XBattler._state_param_cache.clear()
+			_wear(a, r[0])
+			for x in a.state_ids.duplicate():
+				a.remove_state(x)
+			a.recover_all()
+			var lg := _logic(s)
+			var t = lg.alive(lg.enemies)[0]
+			var foe := [t.param(2), t.param(3)]
+			for i in 30:
+				if a.state_ids.has(r[1]):
+					break
+				t.hp = t.mhp
+				a.recover_all()
+				lg.act(a, a.attack_skill(), t)
+			var had: bool = a.state_ids.has(r[1])
+			var with: Array = r[2].map(func(p): return a.param(p[0]))
+			a.remove_state(r[1])  # 同一刻带着和摘掉比：场上别的状态也会动能力值
+			got.append([had, range(r[2].size()).map(func(i): return roundi((with[i] / a.param(r[2][i][0]) - 1.0) * 100.0)), r[3] == 0 or (t.state_ids.has(r[3]) and t.param(2) < foe[0] and (t.param(3) > foe[1]) == on)])
+			lg.end_battle(1)
+			for x in a.state_ids.duplicate():
+				a.remove_state(x)
+		_check("两边都挂 " + r[0], got[0][0] and got[0][1].all(func(v): return v == 0) and got[1][0] and got[1][1] == r[2].map(func(p): return p[1]) and got[1][2], got)
+	# 千骨引星：敌人每回合掉血，自己中了引星也掉血
+	var ticks := []
+	for on in [false, true]:
+		_tune(on)
+		_wear(a, "armor:4331")
+		var lg := _logic(s)
+		var t = lg.alive(lg.enemies)[0]
+		var n := [0, 0]
+		for i in 30:
+			t.hp = t.mhp
+			a.recover_all()
+			lg.act(a, a.attack_skill(), t)
+			for x in lg.end_turn():
+				if x is Dictionary and x.get("type") == "regen" and float(x.get("hp", 0.0)) > 0.0:
+					n[0] += 1 if is_same(x.get("target"), t) else 0
+					n[1] += 1 if is_same(x.get("target"), a) else 0
+		lg.end_battle(1)
+		for x in a.state_ids.duplicate():
+			a.remove_state(x)
+		ticks.append(n)
+	_check("千骨、引星两边都跳", ticks[0] == [0, 0] and ticks[1][0] > 0 and ticks[1][1] > 0, ticks)
+	# 缚法之书自带的束缚之术：敏捷 −4%
+	var agi := []
+	for on in [false, true]:
+		_tune(on)
+		XBattler._state_param_cache.clear()
+		_wear(a, "weapon:958")
+		var lg := _logic(s)
+		var t = lg.alive(lg.enemies)[0]
+		var was := float(t.param_unclamped(6))  # 守层者敏捷超过上限 1000，读封顶前的数
+		t.add_state(67)
+		agi.append([a.skill_ids.has(670) or a.skills().any(func(k): return int(k.id if k is Dictionary else k) == 670), t.state_ids.has(67), roundi((float(t.param_unclamped(6)) / was - 1.0) * 100.0)])
+		lg.end_battle(1)
+	_check("停滞 敏捷", agi == [[true, true, 0], [true, true, -4]], agi)
+
+
+## 装备卡：丧尸的毒伤只出一行、跟实战同一个数；邪光猪不再有空的开场行；引星、千骨照新说明
+func _cards() -> void:
+	_tune(true)
+	var card := func(k: String) -> Array:
+		return XTianqiGearCard.build(XGear.template(k.get_slice(":", 0), int(k.get_slice(":", 1)))).rows.map(func(q): return "%s %s" % [q.head, q.text])
+	var c: Array = card.call("weapon:1760")
+	_check("丧尸毒牙 毒伤一行", c.filter(func(x): return x.contains("丧尸")).size() == 1 and not c.any(func(x): return x.contains("丧尸毒液")), c)
+	c = card.call("armor:4336")
+	_check("邪光猪 没有邪光领域", not c.any(func(x): return x.contains("邪光")), c)
+	c = card.call("armor:4331")
+	_check("千骨引星 旧公式不上卡", not c.any(func(x): return x.contains("1,025") or x.contains("1025") or x.contains("66")), c)
 
 
 func _west(kit) -> void:

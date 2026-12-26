@@ -5,7 +5,10 @@ extends "res://tests/t928_gear_measure.gd"
 
 const TURNS := 60
 const GEAR := ["armor:3670", "armor:3681", "armor:3785", "armor:4369", "armor:4242", "weapon:1539", "weapon:1760", "weapon:1504", "weapon:1731", "weapon:1889",
-	"weapon:1581", "weapon:1751", "weapon:1826", "weapon:1838", "weapon:1842", "weapon:1847", "weapon:1858", "armor:3778", "armor:4389", "armor:4331", "weapon:1852", "armor:4316"]
+	"weapon:1581", "weapon:1751", "weapon:1826", "weapon:1838", "weapon:1842", "weapon:1847", "weapon:1858", "armor:3778", "armor:4389", "armor:4331", "weapon:1852", "armor:4316", "weapon:1828", "weapon:1840"]
+## 只加魔攻的武器用普攻（吃物攻）量不出来，本件和同类都改放这一招（单体魔攻招）
+const CAST := {"weapon:1828": 282}
+var _cast := 0
 ## 拆项（T941_SPLIT="weapon:1826"）：每次只拿掉一项再量，看高在哪；另列同件各自的数
 const SPLIT := {"原样": "", "去终伤": "<passiveHarmRi:[^>]*>", "去爆伤": "<passiveCrHarmRi:[^>]*>", "去开场状态": "<StartPushState\\d+:[^>]*>", "去暴击": "traits"}
 var _strip := ""
@@ -44,7 +47,8 @@ func turns(s: XState, a: XActor, k: String, seed_s: String, rounds := TURNS) -> 
 			break
 	a.param_mark_dirty()
 	a.refresh_passive()
-	a.mastery_levels = {a.attack_skill_id(): XTianqiSkills.mastery_cap()}  # 熟练度固定满级：不固定的话越打越高（每级 +3%），先量的件吃亏
+	var skill: Dictionary = XDB.rec("Skills", _cast) if _cast > 0 else a.attack_skill()
+	a.mastery_levels = {int(skill.id): XTianqiSkills.mastery_cap()}  # 熟练度固定满级：不固定的话越打越高（每级 +3%），先量的件吃亏
 	a.mastery_uses = {}
 	var hit := 0.0
 	var dot := 0.0
@@ -59,7 +63,8 @@ func turns(s: XState, a: XActor, k: String, seed_s: String, rounds := TURNS) -> 
 			a.hp = a.mhp
 			a.mp = a.mmp
 			t.hp = t.mhp
-			for r in lg.act(a, a.attack_skill(), t):
+			a.cooldowns.clear()
+			for r in lg.act(a, XDB.rec("Skills", _cast) if _cast > 0 else a.attack_skill(), t):
 				if r is Dictionary and r.get("type") == "hit" and r.get("target") == t:
 					hit += maxf(0.0, float(r.get("hp", 0.0)))
 			t.hp = t.mhp
@@ -86,6 +91,7 @@ func _run() -> void:
 		if only != "" and not only.split(",").has(k):
 			continue
 		var me := item_of(k)
+		_cast = CAST.get(k, 0)
 		var lv := maxi(1, shelf_level(k))
 		a.change_level(lv)
 		var kinds := ["off", "on"] + (["x80", "r1", "r0.5"] if k == "armor:4242" else []) + (["s2.5", "s0.3", "s0.1"] if k == "weapon:1760" else [])

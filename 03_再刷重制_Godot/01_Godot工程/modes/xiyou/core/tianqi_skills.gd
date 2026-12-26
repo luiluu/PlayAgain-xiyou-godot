@@ -2256,10 +2256,10 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 ## 层数持续伤害（XExtDot kind＝tianqi）：施加者 stat×per×层数×等级缩放，层数是 on_hit stack 记的
 static func dot_value(a, b, d: Dictionary) -> float:
 	var n := int(b.state_data.get("_tq_stack_%d" % int(d.get("state", 0)), 1))
-	if d.has("stats"):  # T941：两项能力值各乘各的系数再相加（丧尸毒牙：物攻＋幸运）
+	if d.has("stats"):  # T941：两项能力值各乘各的系数再相加（丧尸毒牙：物攻＋幸运）。这里的系数就是最后的比例，敏捷、幸运不再乘 T870 的折算倍数，状态说明也照写
 		var sum := 0.0
 		for k in d.stats:
-			sum += float(a.param(STATS.find(str(k)))) * (XTianqiBase.fold_rate(str(k)) if XTianqiBase.fold_on(a) else 1.0) * float(d.stats[k])
+			sum += float(a.param(STATS.find(str(k)))) * float(d.stats[k])
 		return sum * float(maxi(1, n)) * level_scale(a)
 	var stat := STATS.find(str(d.get("stat", "atk")))
 	var fold := XTianqiBase.fold_rate(str(d.get("stat", "atk"))) if XTianqiBase.fold_on(a) else 1.0  # T870：白晶晶骨毒吃幸运，同一口径
@@ -2965,8 +2965,9 @@ static func invoke_counter(logic, u, skill: Dictionary, t, cnt: float) -> Array:
 ## T941：装备行 counter {cast 反击招, rate 几率, scale 伤害倍率}（沙和尚含责：被打时 20% 反击一次怒击）。敌人的招打中掉血、
 ## 自己还活着能行动才掷；敌人一次行动只掷一次（同 COUNTER_ONCE），反击、反射里再挨打不掷。原生反击走另一条路，两边不会同一段都出。
 static func gear_counter(logic, u, t, logs: Array) -> Array:
-	if not (t is XActor) or u is XActor or counter_depth > 0 or not cards_flag() or not cards_on():
+	if not (t is XActor) or u is XActor or counter_depth > 0 or not cards_flag() or not cards_on() or XHangUpHeartsteel.suppress_party_offense(logic):  # 挂机心钢时我方不反击、不反射，同 _invoke_core
 		return []
+	data()
 	var rule := {}
 	for e in t.equip_list():
 		var sp = _gear.get(gear_key(e), {})
@@ -2986,7 +2987,8 @@ static func gear_counter(logic, u, t, logs: Array) -> Array:
 	if logic._float("counter") >= float(rule.rate):
 		return []
 	var c: Array = logic._counter_attack(u, t, XDB.rec("Skills", int(rule.cast)), float(rule.get("scale", 1.0)))
-	c[0].after_hit = true
+	if not c.is_empty():
+		c[0].after_hit = true
 	return c
 
 
