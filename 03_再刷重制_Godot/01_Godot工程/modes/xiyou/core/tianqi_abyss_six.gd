@@ -3,7 +3,7 @@ extends RefCounted
 ## 【cc·天启篇·未经审查】深渊六式的获取途径（T949，D542）。只管启封，西游档每个入口第一行就返回。
 ## 数据 tianqi_data/abyss_six.json：六招各挂 13、15、20、22、24、26 层的深渊未知存在。招式和被动的数值在 general_books.json（XTianqiGeneralBooks）。
 ## - 主动书：打赢那一层的未知存在每场掷一次，照招牌掉落递增、记在 flags.tianqi.drop.pity 的「abyss6:层号」（XTianqiDrop.roll_signature）。
-##   队里有人学会、或背包里有这本，就不掷也不计数。
+##   队里有人学会、或背包和仓库里有这本，就不掷也不计数。
 ## - 强化、附带两本被动：人族首领「深渊秘传」页，和主动书同一层开页，只收人道意志碎片（XTianqiSect.ev54_extra_goods 接到 shelf）。
 ## - 18 本书的说明换成启封的（XDB.rec("Items") 接到 item_rec），原来写的是原版数值和积分价。
 
@@ -48,9 +48,9 @@ static func pity_key(art: Dictionary) -> String:
 	return "abyss6:%d" % int(art.floor)
 
 
-## 有人学会，或背包里还有一本
+## 有人学会，或手里还有一本（背包和本档各个仓库都算，XTianqiFukongParts.owned；星级仓库只收装备和宠物，存不进书）
 static func owned(s: XState, art: Dictionary) -> bool:
-	if s.item_count(int(art.book[0])) > 0:
+	if XTianqiFukongParts.owned(s, int(art.book[0])) > 0:
 		return true
 	return s.actors.values().any(func(a): return a.skill_ids.has(int(art.book[1])))
 
@@ -90,6 +90,11 @@ static func _has_enemy(art: Dictionary, enemy_id: int) -> bool:
 
 # ---- 人族首领「深渊秘传」 ----
 
+## 最早开页的层
+static func first_floor() -> int:
+	return int(data().arts[0].floor) if not data().is_empty() else 0
+
+
 ## 货单 [[0, 物品号, 0, 0], …]：到了哪层就有哪几招的两本
 static func shelf(s, tab: String, top_floor: int) -> Array:
 	if tab != SHELF_TAB or not on(s):
@@ -120,19 +125,23 @@ static func item_rec(id: int, src: Dictionary) -> Dictionary:
 	var part: String = _by_item[id][1]
 	var out := src.duplicate(true)
 	out.price = 0
-	out.description = ""
 	var move := str(XDB.rec("Skills", int(art.book[1])).get("name", ""))
 	var lines := ["<quality:5>", "<ici:5>"]
+	var help := []  # 说明卡从上到下的次序
 	if part == "book":
-		lines.append(_line("用法:使用后学会玄技「%s」" % move))
-		lines.append(_line("获得:第 %d 层深渊【未知存在】掉落，学会或持有后不再掉落" % int(art.floor)))
+		out.description = "第 %d 层深渊【未知存在】掉落；学会或持有后不再掉落。" % int(art.floor)
+		help = ["用法：使用后学会玄技「%s」" % move, "获得：第 %d 层深渊【未知存在】掉落，学会或持有后不再掉落" % int(art.floor)]
 	else:
 		var price := int(data().price[part])
 		lines.append("<item %d Buy Price: %d>" % [int(data().price.item), price])
 		out["_tq_price_ver"] = "abyss6_%d" % price
-		lines.append(_line("用法:使用后学会被动「%s」，占 1 个秘籍格" % str(XDB.rec("Skills", int(art[part][1])).get("name", ""))))
-		lines.append(_line(("适用:追加段与招式增伤只对「%s」有效，未学此招也可先修" if part == "boost" else "适用:只对「%s」有效，未学此招也可先修") % move))
-		lines.append(_line("获得:人族首领「深渊秘传」，第 %d 层起" % int(art.floor)))
+		var scope := ("追加段与招式增伤仅对「%s」生效，未学此招也可先修" if part == "boost" else "仅对「%s」生效，未学此招也可先修") % move
+		out.description = "占 1 个秘籍格；%s。" % scope
+		help = ["用法：使用后学会被动「%s」，占 1 个秘籍格" % str(XDB.rec("Skills", int(art[part][1])).get("name", "")), "适用：" + scope,
+			"获得：人族首领「深渊秘传」（第 %d 层起）" % int(art.floor)]
+	out["_tq_note_says_all"] = true
+	help.reverse()  # 说明卡把同一位置的 <pos> 行倒着排，后写的在上面
+	lines.append_array(help.map(_line))
 	out.note = "\n".join(lines)
 	out.meta = XTianqiSkills.parse_meta(out.note)
 	_recs[id] = [src, out]

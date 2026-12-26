@@ -782,9 +782,9 @@ func eval_condition(raw: String):
 	return any
 
 
-## 学过没有。启封里封印着的秘籍不生效，招式按没学算（追加段不放、附带状态不挂，T949）；西游档 is_sealed 恒为 false
+## 学过没有。启封里封印着的秘籍不生效，招式按没学算（追加段不放、附带状态不挂，T949）；认这场战斗自己的存档，不看当前存档；西游档 is_sealed 恒为 false
 func _knows(a: XActor, id: int) -> bool:
-	return a.skill_ids.has(id) and not XTianqiSecrets.is_sealed(a, id)
+	return a.skill_ids.has(id) and not XTianqiSecrets.is_sealed(a, id, logic.state if logic != null else null)
 
 
 func _atom(a: String):

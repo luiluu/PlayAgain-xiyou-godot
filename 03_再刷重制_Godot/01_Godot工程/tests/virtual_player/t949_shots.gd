@@ -106,9 +106,19 @@ func _run() -> void:
 		await _frames(4)
 	# 背包里的主动书
 	s.gain_item(2461, 1)
+	s.gain_item(2463, 1)
 	var it := XItemScene.new()
 	add_child(it)
 	await _frames(6)
+	for i in XShop.CATEGORIES.size():
+		if str(XShop.CATEGORIES[i][1]) == "item":
+			it._cat = i
+	it._ok()
+	await _frames(4)
+	for id in [2461, 2463]:
+		it._index = maxi(0, it.entries().find_custom(func(e): return int(e.rec.get("id", 0)) == id))
+		it._refresh()
+		await _shot("背包_%s" % str(XDB.rec("Items", id).name).get_slice(":", 1))
 	var card := XHelpCard.new()
 	card.position = Vector2(80, 80)
 	add_child(card)

@@ -81,7 +81,7 @@ func _drops() -> void:
 				if got.size() != 1 or int(got[0].id) != int(WANT[f][1]) or int(got[0].kind) != 1 or int(art.map) != int(WANT[f][0]):
 					bad.append([t, got])
 			_check("%s_%d层掉对应一本" % [diff, f], bad.is_empty(), bad)
-	_check("难度不改概率", panel.all(func(p): return is_equal_approx(p, panel[0]) and p >= 0.03 and p <= 0.06), panel)
+	_check("难度不改概率", panel.all(func(p): return is_equal_approx(p, panel[0]) and p >= 0.1 and p <= 0.15), panel)
 	var s2 := _state()
 	var before: int = XTianqiDrop.store(s2).pity.size()
 	var leak := []
@@ -103,12 +103,22 @@ func _drops() -> void:
 		if n == 3:
 			_check("13层两只共用一份计数", XTianqiDrop.signature_fails(s2, S.pity_key(a13)) == 3)
 	_check("出了归零", n < 200 and XTianqiDrop.signature_fails(s2, S.pity_key(a13)) == 0, n)
-	_check("连空越来越容易", XTianqiDrop.signature_chance(0.03, 20, true) > XTianqiDrop.signature_chance(0.03, 0, true) * 20)
+	_check("连空越来越容易", XTianqiDrop.signature_chance(0.1, 9, true) > XTianqiDrop.signature_chance(0.1, 0, true) * 9)
 	# 长期平均约等于面板
 	var hits := 0
 	for i in 20000:
 		hits += S.drops(s2, 454, 1.0).size()
-	_check("长期平均约 3%", absf(hits / 20000.0 - 0.03) < 0.004, hits / 20000.0)
+	_check("长期平均约 10%", absf(hits / 20000.0 - 0.1) < 0.005, hits / 20000.0)
+	print("LONG 没有加成 ", hits, " / 20000，平均 ", 20000.0 / hits, " 场")
+	var gaps := []
+	var last := 0
+	for i in range(1, 20001):
+		if not S.drops(s2, 454, 9.0).is_empty():
+			gaps.append(i - last)
+			last = i
+	gaps.sort()
+	print("LONG 封顶 ", gaps.size(), " / 20000，平均 ", 20000.0 / gaps.size(), " 场，九成在 ", gaps[int(gaps.size() * 0.9)], " 场内，最久 ", gaps[-1])
+	_check("封顶 15%，加成再高也不超", is_equal_approx(S.chance(9.0), 0.15) and absf(gaps.size() / 20000.0 - 0.15) < 0.006, [S.chance(9.0), gaps.size()])
 	# 有书／学会后不掷
 	var total: int = int(XTianqiDrop.store(s2).pity[S.pity_key(a13)][1])
 	s2.gain_item(2457, 1)
@@ -118,6 +128,18 @@ func _drops() -> void:
 	_check("背包有书不占掉落", int(XTianqiDrop.store(s2).pity[S.pity_key(a13)][1]) == total)
 	s2.gain_item(2457, -1)
 	_check("预览列在未知存在身上", S.preview_rows(s2, 539).size() == 1 and XTianqiDrop.troop_rows(s2, 539).any(func(r): return int(r.id) == 2457 and int(r.kind) == 1) and S.preview_rows(s2, 584).size() == 1 and int(S.preview_rows(s2, 584)[0].id) == 2458)
+	# 存进方桌仓库照样算持有；取出、用掉才重新掷。换仓库也认
+	for title in ["装备道具仓库", "另一个仓库"]:
+		s2.gain_item(2457, 1)
+		XWarehouse.create(s2, "<%s:99>" % title)
+		XWarehouse.open(s2, "<%s>" % title)
+		var put := XWarehouse.deposit(s2, "item", XDB.rec("Items", 2457))
+		for i in 100:
+			S.drops(s2, 454, 1.0)
+		_check("存进%s不再掉、不计数、不预览" % title, put and s2.item_count(2457) == 0 and S.owned(s2, a13) and int(XTianqiDrop.store(s2).pity[S.pity_key(a13)][1]) == total and S.preview_rows(s2, 539).is_empty(), [put, s2.item_count(2457)])
+		XWarehouse.withdraw(s2, "item", XDB.rec("Items", 2457))
+		s2.gain_item(2457, -1)
+		_check("反证：%s取出用掉后又能掷" % title, not S.owned(s2, a13) and S.preview_rows(s2, 539).size() == 1)
 	s2.members()[1].learn_skill(6186)
 	for i in 100:
 		S.drops(s2, 454, 1.0)
@@ -193,9 +215,10 @@ func _shop() -> void:
 		for f in WANT:
 			if v >= f:
 				want.append_array([WANT[f][3], WANT[f][5]])
-		var menu := XTianqiSecrets.ev54_menu(s).any(func(o): return str(o[0]) == "深渊秘传")
-		if ids != want or menu != (v >= 13) or not XTianqiSecrets.ev54_tab_goods(s, "gongfa_t1").all(func(g): return not want.has(int(g[1]))):
+		var menu: Array = XTianqiSecrets.ev54_menu(s).map(func(o): return str(o[0])).filter(func(l): return l.contains("深渊秘传"))
+		if ids != want or menu != ["深渊秘传" if v >= 13 else "深渊秘传（第 13 层解锁）"] or XTianqiSecrets.ev54_gongfa_menu(s).any(func(o): return str(o[0]).contains("深渊")) or not XTianqiSecrets.ev54_tab_goods(s, "gongfa_t1").all(func(g): return not want.has(int(g[1]))):
 			bad.append([v, ids])
+	_check("没到层的提示", str(XTianqiSecrets.data().ev54_shop.tabs.abyss.lock_text).begins_with("抵达神魔之塔第 13 层后解锁深渊秘传"))
 	_check("货架按 13、15、20、22、24、26 层开页，旧双号不上架", bad.is_empty(), bad)
 	var price_bad := []
 	for f in WANT:
@@ -290,9 +313,83 @@ func _passives() -> void:
 	_check("黯灭幻影不给再动再释放", c.action_plus_set() == plain.action_plus_set() and c.passive_values("AgainUseAll").is_empty() and not (XDB.rec("States", 1013).traits as Array).any(func(t): return int(t.code) == 61), [c.action_plus_set(), plain.action_plus_set()])
 
 
+## 封印认这场战斗自己的存档：当前存档换成别的，段数不变
+func _cross_state() -> void:
+	var s := _state("zhengdao")
+	var a: XActor = s.members()[0]
+	a.learn_skill(6186)
+	a.learn_skill(6192)
+	s.gold = 1e12
+	var sealed := XTianqiSecrets.ui_exec_action(s, a, "seal", 6192)
+	var other := _state("zhengdao")  # 同一个人，学了没封
+	var b: XActor = other.actor(a.actor_id)
+	b.learn_skill(6186)
+	b.learn_skill(6192)
+	var lg_s := XBattleLogic.new()
+	lg_s.state = s
+	var lg_o := XBattleLogic.new()
+	lg_o.state = other
+	var x := XState.new()
+	var c := x.actor(a.actor_id)
+	c.skill_ids.append_array([6186, 6192])
+	var lg_x := XBattleLogic.new()
+	lg_x.state = x
+	var sk := XDB.rec("Skills", 6186)
+	var bad := []
+	for cur in [s, other, x]:
+		XState.current = cur
+		var got := [XActionSequence.create(lg_s, a, sk, [])._knows(a, 6192), XActionSequence.create(lg_o, b, sk, [])._knows(b, 6192), XActionSequence.create(lg_x, c, sk, [])._knows(c, 6192)]
+		if got != [false, true, true]:
+			bad.append(got)
+	XState.current = s
+	var old_way := [XTianqiSecrets.is_sealed(a, 6192), XTianqiSecrets.is_sealed(c, 6192)]  # 反证：不传存档就串
+	_check("封印认本场存档，当前存档是谁都一样", sealed and bad.is_empty(), bad)
+	_check("反证：不传存档，西游档的人会被当成封印", old_way == [true, true], old_way)
+	# 战斗公共事件「学过某招才追击」同一口径
+	var recast := func(lg: XBattleLogic, who: XActor): return XBattleEventRunner.new(lg)._recast_meets(who, [["learned", 6192]])
+	XState.current = x
+	_check("战斗事件的学过判断：封印算没学，别的档不受影响", recast.call(lg_s, a) == false and recast.call(lg_o, b) == true and recast.call(lg_x, c) == true)
+	XState.current = s
+
+
+## 不涨级的被动、功法不写等级；真能涨的照旧
+func _levels() -> void:
+	var s := _state()
+	XState.current = s
+	var a: XActor = s.members()[0]
+	var bad := []
+	for id in [6192, 6206, 6200, 7141, 2618, 7143]:
+		a.learn_skill(id)
+		var labels := str(XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", id), "skill", false, 300.0), XDB.rec("Skills", id), a))
+		if XSkillMastery.note_max(id) <= 0 or not XTianqiSkillText.info(a, id).is_empty() or not XTianqiSkillText.card_rows(a, XDB.rec("Skills", id)).is_empty() or labels.contains("熟练") or a.mastery_group.has(id):
+			bad.append([id, XTianqiSkillText.info(a, id)])
+	_check("被动、功法不写等级和熟练，也不起步", bad.is_empty(), bad)
+	a.learn_skill(6186)
+	_check("主动招照旧写等级", int(XTianqiSkillText.info(a, 6186).get("level", 0)) > 0)
+	var p: XActor = s.actor(164)
+	p.learn_skill(9946)
+	_check("归并表里能涨的被动照旧写", int(XDB.rec("Skills", 9946).stypeId) == 4 and not XTianqiSkillText.info(p, 9946).is_empty() and not XTianqiSkillLevel.fixed(p, 9946))
+	_check("普攻照旧写", not XTianqiSkillText.info(a, 1).is_empty())
+
+
 func _texts() -> void:
 	var s := _state()
 	XState.current = s
+	var shown_bad := []
+	for f in WANT:
+		var move := str(XDB.rec("Skills", int(WANT[f][2])).name)
+		for k in [1, 3, 5]:
+			var rec := XDB.rec("Items", int(WANT[f][k]))
+			var want: String = "第 %d 层深渊【未知存在】掉落；学会或持有后不再掉落。" % f if k == 1 else ("占 1 个秘籍格；追加段与招式增伤仅对「%s」生效，未学此招也可先修。" if k == 3 else "占 1 个秘籍格；仅对「%s」生效，未学此招也可先修。") % move
+			var card := XSkinItemPage.card_data(rec)
+			var rows := XHelpCard.content(rec, "item", false, 300.0).map(func(r): return str(r[0]))
+			var whole := "|".join(rows)
+			var heads := ["用法：", "适用：", "获得："].filter(func(h): return whole.count(h) == 1)
+			heads.sort_custom(func(x, y): return whole.find(x) < whole.find(y))
+			if str(card.desc) != want or heads != (["用法：", "获得："] if k == 1 else ["用法：", "适用：", "获得："]) or whole.contains(want):
+				shown_bad.append([rec.name, heads, rows, card.desc])
+	_check("新皮肤货架和背包写出说明，说明卡用法、适用、获得依次排", shown_bad.is_empty(), shown_bad)
+	_check("错字和重岩壁垒", str(XDB.rec("Skills", 6194).description).contains("不祥的化身") and str(XDB.rec("Skills", 6209).description).contains("为友方"))
 	var bad := []
 	var re := RegEx.create_from_string("天道使者|求道者|教派|天道之力|研究日志|肝帝积分|×?40|必中")
 	for f in WANT:
@@ -340,6 +437,8 @@ func _run() -> void:
 	_battle_and_save()
 	await _shop()
 	_passives()
+	_cross_state()
+	_levels()
 	_texts()
 	_off()
 	kit.teardown()

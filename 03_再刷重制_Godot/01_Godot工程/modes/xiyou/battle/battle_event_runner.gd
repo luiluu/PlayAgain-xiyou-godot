@@ -368,7 +368,7 @@ func _recast_meets(a, conds: Array):
 		elif kind == "state":
 			ok = a.is_state_affected(int(c[1]))
 		elif kind == "learned":
-			ok = a.skill_ids.has(int(c[1]))
+			ok = a.skill_ids.has(int(c[1])) and not XTianqiSecrets.is_sealed(a, int(c[1]), state())  # 封印的秘籍按没学算，同 XActionSequence._knows（T949）
 		elif kind == "has_skill":
 			ok = a.skills().any(func(k): return int(k.id) == int(c[1]))
 		else:
