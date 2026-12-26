@@ -26,6 +26,9 @@ var bar: XSkinSelectBar
 var last_bars: Array = []
 ## T024 选中放大（单人可选时；全体对象整队都选中，不放大）：选中那人的圆头像和名字放大
 var sel_scale: XSkinSelScale
+## T954 P3-1：选人栏刚展开时，同一位置的点击在 0.35 秒内忽略，防止连点「使用」误学
+var _guard_until_msec := 0
+var _guard_rect := Rect2()
 const ROW_H := 44.0
 const TITLE_H := 32.0
 const HEAD := 30.0
@@ -98,10 +101,20 @@ func row_at(p: Vector2) -> int:
 	return -1
 
 
+func arm_click_guard(duration_sec := 0.35, global_rect := Rect2()) -> void:
+	_guard_until_msec = Time.get_ticks_msec() + int(roundf(duration_sec * 1000.0))
+	_guard_rect = global_rect
+
+
 func _gui_input(event: InputEvent) -> void:
 	if not selectable:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Time.get_ticks_msec() < _guard_until_msec:
+			var gp: Vector2 = (get_global_transform() * event.position) if is_inside_tree() else event.position
+			if _guard_rect.size.x <= 0.0 or _guard_rect.has_point(gp):
+				accept_event()
+				return
 		var i := row_at(event.position)
 		if i < 0:
 			return
@@ -138,6 +151,19 @@ func _draw() -> void:
 		draw_circle(hc, hr, Color(XUiSkin.line_c(), 0.65 * a), false, 1.2, true)
 		var x := r.position.x + 10 + HEAD + 10
 		var base := r.position.y + r.size.y / 2.0
+		if bool(m.get("no_bar", false)):
+			var rt0 := str(m.get("right", ""))
+			var rw0 := 0.0
+			if rt0 != "":
+				var rmax := maxf(r.size.x * 0.56, 110.0)
+				var rfit := XSkinList.fit_text(body, rt0, rmax, XUiSkin.FS_AUX, 13)
+				var rfs := int(rfit[1])
+				rw0 = body.get_string_size(str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
+				XUiSkin.ds(self, body, Vector2(r.end.x - 10 - rw0, base + rfs * 0.36), str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, m.get("right_color", XUiSkin.TEXT_3))
+			var name_w0 := maxf(r.end.x - 10.0 - rw0 - (10.0 if rw0 > 0.0 else 0.0) - x, 48.0)
+			var nf0 := XSkinList.fit_text(body, str(m.get("name", "")), name_w0, XSkinSelScale.fs(17, sk), 14)
+			XUiSkin.ds(self, body, Vector2(x, base + int(nf0[1]) * 0.36), nf0[0], HORIZONTAL_ALIGNMENT_LEFT, -1, nf0[1], Color(XUiSkin.TEXT, a))
+			continue
 		var right_w := 56.0
 		var kind := str(m.get("kind", "hp"))
 		var col: Color = XUiSkin.HP if kind == "hp" else (XUiSkin.MP if kind == "mp" else XUiSkin.TP)

@@ -965,11 +965,18 @@ func _effective(t: XActor) -> bool:
 				if t.state_ids.has(int(e.dataId)):
 					return true
 			43:
-				if XPowerBooks.is_power(int(e.dataId)):
-					if XPowerBooks.can_learn(t,int(e.dataId)):
+				var sid43 := int(e.dataId)
+				if XPowerBooks.is_power(sid43):
+					if XPowerBooks.can_learn(t, sid43):
 						return true
-				elif not t.skill_ids.has(int(e.dataId)):
+				elif not t.skill_ids.has(sid43):
+					if XTianqi.active(XState.current) and int(XDB.rec("Skills", sid43).get("stypeId", 0)) == 5 and XPassiveBooks.learned(t).size() >= float(XState.current.variable(9)):
+						continue   # T954 P3-3：启封下抽奖被动已达上限不标可用、不误扣再退书回地图
 					return true
+			44:
+				if int(e.dataId) == 1510 and XTianqi.active(XState.current):
+					continue   # T954 P3-2：血脉书 CE1510 仅清固定 90 号角色，对已学会本血脉的目标无用，启封下不白扣书
+				return true
 			31, 32:
 				if t.buffs[int(e.dataId)] != t.buff_limit(int(e.dataId), int(e.code) == 31):
 					return true
@@ -979,6 +986,20 @@ func _effective(t: XActor) -> bool:
 			_:
 				return true
 	return false
+
+
+## T954 P3-3：启封下目标未学会该抽奖被动但已达上限（不扣书、不弹回地图）
+static func _lottery_limit_hit(t: XActor, item: Dictionary, s: XState) -> bool:
+	var has_st5 := false
+	for e in item.get("effects", []):
+		if int(e.get("code", 0)) != 43:
+			continue
+		var sid := int(e.get("dataId", 0))
+		if int(XDB.rec("Skills", sid).get("stypeId", 0)) == 5:
+			has_st5 = true
+			if not t.skill_ids.has(sid) and XPassiveBooks.learned(t).size() >= float(s.variable(9)):
+				return true
+	return false and has_st5
 
 
 func _use() -> void:
@@ -996,6 +1017,11 @@ func _use() -> void:
 		if not sec_reason.is_empty():
 			XSound.system(3)
 			XToast.show_text(sec_reason, true)
+			return
+		if XTianqi.active(s) and _lottery_limit_hit(targets[0], _item, s):
+			XSound.system(3)
+			s.item_target_actor_id = targets[0].actor_id
+			XToast.show_text(XPassiveBooks.limit_message(s), true)
 			return
 		if XRimuru.is_stone_item(_item) and XRimuru.xiyou_save_on(s):
 			var st_res := XRimuru.use_stone(s, targets[0], int(_item.get("id", 0)))
@@ -1278,6 +1304,10 @@ func _after_use(ctx: Dictionary) -> void:
 		to_map = true
 		closed.emit()
 		return
+	if skin != null and XSkinItemPage.BOOK_DEFER_TARGETS and XSkinItemPage._learns(_item):
+		_mode = "list"
+		_index = clampi(_index, 0, maxi(0, entries().size() - 1))
+		_top = XMenu._scroll_to(_index, _top, _rows())
 	show_notice(XFleeSpirit.USE_NOTICE if int(_item.get("id", 0)) == XFleeSpirit.ITEM_ID and XFleeSpirit.is_feedback_item(_item) else XItemBagReturn.result_text(s, ctx))
 
 
