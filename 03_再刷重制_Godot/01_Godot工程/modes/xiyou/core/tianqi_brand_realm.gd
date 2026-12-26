@@ -928,7 +928,7 @@ static func daofa_pojia_rate(attacker, target = null) -> float:
 		return 1.0
 	var ef := daofa_effect("pojia")
 	var pct := daofa_effective_pct(attacker, "pojia", int(ef.get("def_drop_pct", 10)))
-	if bool(ef.get("boss_half", true)) and target is XEnemy and (is_boss_attacker(target) or XZhenqi.is_boss_enemy(target)):
+	if bool(ef.get("boss_half", true)) and target is XEnemy and XTianqiCombat.boss_or(target, is_boss_attacker(target) or XZhenqi.is_boss_enemy(target)):
 		pct = int(pct / 2)
 	return maxf(0.0, 1.0 - float(pct) / 100.0)
 

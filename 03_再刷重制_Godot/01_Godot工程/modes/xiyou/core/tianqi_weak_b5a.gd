@@ -252,7 +252,7 @@ static func casted(logic, u, cast: Dictionary, targets: Array) -> void:
 	if int(cast.get("id", 0)) != SOULS["豹"] or not acting(logic, u, "w25"):
 		return
 	for t in targets:
-		if t is XEnemy and t.boss_difficulty_boss and t.state_ids.has(PANTHER):
+		if t is XEnemy and t.state_ids.has(PANTHER) and XTianqiCombat.boss_or(t, t.boss_difficulty_boss):
 			t.state_turns[PANTHER] = maxi(int(t.state_turns.get(PANTHER, 0)), _n("w25", "panther_turns"))
 
 
@@ -288,7 +288,7 @@ static func slow_fix(b, i: int) -> float:
 
 static func _freeze(logic, a, t, n: int, skill_id := 0) -> int:
 	var turns := _n("w5", "turns")
-	if XTianqiSkills.owns(a, "e3674") and _has("w5", "ice", skill_id) and not (t is XEnemy and t.boss_difficulty_boss):
+	if XTianqiSkills.owns(a, "e3674") and _has("w5", "ice", skill_id) and not (t is XEnemy and XTianqiCombat.boss_or(t, t.boss_difficulty_boss)):
 		turns += 1  # 冰音：吃我一痔的冰冷多 1 回合（原来对首领就不多）
 	return _raise(logic, t, FROST, n, turns, _n("w5", "as_state"))
 

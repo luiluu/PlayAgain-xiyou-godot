@@ -858,7 +858,7 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 		for p in 8:
 			old[PARAM_KEYS[p]] = roundi(e.param(p))
 		var nm := str(e.data().get("name", ""))
-		var td := tier_of_name(nm, XEnemy.boss_id(e.enemy_id))
+		var td := tier_of_name(nm, XTianqiCombat.boss_or(e, XEnemy.boss_id(e.enemy_id)))
 		var ee_tab: Dictionary = table().get("mechanics", {}).get("easter_egg_excluded", {})
 		if str(fi.tier) != "":
 			td = {"tier": str(fi.tier), "mods": td.mods, "flags": td.flags}

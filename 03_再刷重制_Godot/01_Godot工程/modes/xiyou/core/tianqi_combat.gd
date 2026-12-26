@@ -278,6 +278,16 @@ static func is_boss(e) -> bool:
 	return _boss_memo[key]
 
 
+## 开关（T945）：true＝启封里各条首领规则（控制和减益减半、反弹减半、猎首、灰镰加伤、弱抗牌组、自动选靶……）都问 is_boss；
+## false＝各处回到自己原来的判定。霸体周期、首领强化仍只认 boss_difficulty_boss，不看这里。西游档一律走原判定
+static var BOSS_UNIFIED := true
+
+
+## 各条首领规则的统一入口：启封档问 is_boss，西游档（或开关关）用调用方原来的判定 legacy
+static func boss_or(e, legacy: bool) -> bool:
+	return legacy or (BOSS_UNIFIED and e is XEnemy and on() and is_boss(e))
+
+
 ## 只看敌人号和名字的那几条（记住结果，回合里会反复问）
 static func _boss_by_data(en: XEnemy) -> bool:
 	if XEnemy.boss_id(en.enemy_id) or (int(en.data().get("id", 0)) > 0 and XZhenqi.is_boss_enemy(en)):

@@ -242,6 +242,10 @@ static func debuffs_of(logic, a) -> Array:
 	return out
 
 
+## 开关（T945）：true＝病弱压低上限后，当前生命、魔法立刻不高于上限。false＝等下一次刷新才夹（旧行为，面板会出现 1200／1000）
+static var CLAMP_RESOURCES := true
+
+
 ## 重数我方的减益（病弱按个数、病灶按层数），属性标脏；病灶满了爆发
 static func refresh(logic) -> void:
 	if not active(logic):
@@ -261,6 +265,8 @@ static func refresh(logic) -> void:
 	for a in logic.actors:
 		if a is XBattler:
 			a.param_mark_dirty()
+			if CLAMP_RESOURCES and a.is_alive():
+				a.refresh_resources()  # T945：病弱压低了生命、魔法上限，当前值跟着夹回来；上限回升时当前值不动
 	var full := _focus_full(logic)
 	if not sick(logic):
 		f.burst = false

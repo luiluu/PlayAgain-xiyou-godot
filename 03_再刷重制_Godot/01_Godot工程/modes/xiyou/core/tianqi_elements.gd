@@ -570,7 +570,7 @@ static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 			db["phase"] = 0
 			return db
 		return {"weak": [], "resist": [], "immune": [], "source": "", "phase": 0}
-	if XEnemy.boss_id(enemy.enemy_id):
+	if XTianqiCombat.boss_or(enemy, XEnemy.boss_id(enemy.enemy_id)):
 		var db2 := fixed_deal(s, "dungeon_boss:%d" % enemy.enemy_id)
 		db2["source"] = "dungeon_boss"
 		db2["phase"] = 0
@@ -587,7 +587,7 @@ static func is_boss_enemy(e) -> bool:
 		return true
 	if str(rec_dict.get("_ref", "")) == "hongjun" or bool(rec_dict.get("_qiyin_boss", false)):
 		return true
-	return XEnemy.boss_id(en.enemy_id) or XGuardianRework.floor_of(en.enemy_id) > 0 or XGuardianRework.transform_floor(en) > 0  # T322：守层者变身后（入魔 538 不在 boss 表）仍算首领
+	return XTianqiCombat.boss_or(en, XEnemy.boss_id(en.enemy_id) or XGuardianRework.floor_of(en.enemy_id) > 0 or XGuardianRework.transform_floor(en) > 0)  # T322：守层者变身后（入魔 538 不在 boss 表）仍算首领
 
 
 static func _active_floor(logic, s: XState) -> int:

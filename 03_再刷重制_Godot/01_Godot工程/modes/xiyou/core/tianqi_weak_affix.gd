@@ -615,7 +615,7 @@ static func finish_targets(logic) -> Array:
 
 ## 专属上的减益挂到首领身上的回合数：控制向下取半（0＝不挂），普通减益向上取半、至少 1 回合；不是首领原样
 static func boss_turns(e, state_id: int, n: int) -> int:
-	if not (e is XEnemy) or not e.boss_difficulty_boss or n <= 0:
+	if not (e is XEnemy) or n <= 0 or not XTianqiCombat.boss_or(e, e.boss_difficulty_boss):
 		return n
 	if XEnemy.boss_control_state(state_id):
 		return n / 2
@@ -985,7 +985,7 @@ static func snapshot_states(b) -> Array:
 
 
 static func _boss(b) -> bool:
-	return b is XEnemy and b.boss_difficulty_boss
+	return b is XEnemy and XTianqiCombat.boss_or(b, b.boss_difficulty_boss)
 
 
 ## XBattler.add_new_state(1) 清状态之前

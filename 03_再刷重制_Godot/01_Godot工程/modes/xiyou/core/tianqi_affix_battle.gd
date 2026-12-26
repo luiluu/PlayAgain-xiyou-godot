@@ -569,7 +569,7 @@ static func element_key(id: int) -> String:
 
 ## 猎首的目标：神话（精英）敌人、首领
 static func _ranked(b) -> bool:
-	return b is XEnemy and (bool(b.elite) or bool(b.boss_difficulty_boss) or bool(XEnemy.boss_id(int(b.enemy_id))))
+	return b is XEnemy and (bool(b.elite) or XTianqiCombat.boss_or(b, bool(b.boss_difficulty_boss) or bool(XEnemy.boss_id(int(b.enemy_id)))))
 
 
 ## 系键 → 属性号（表里 elements 的顺序就是数据库属性 1～9）
@@ -656,6 +656,44 @@ static func before_apply(logic, u, _skill: Dictionary, t) -> void:
 		f.before[t] = t.hp
 
 
+## 吸血每次施放最多回最大生命的 20%（split_caps.affix_def.lifesteal_per_cast_pct）：返回这一下还能回多少，并记进这次施放的额度
+static func _cast_steal(logic, u, skill: Dictionary, heal: float) -> float:
+	var st := _store(logic)
+	var f: Dictionary = st.act
+	var cast_cap := floorf(u.mhp * XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0) / 100.0)
+	if not f.is_empty() and is_same(f.u, u):
+		var used := float(f.get("lifesteal_used", 0.0))
+		heal = minf(heal, maxf(0.0, cast_cap - used))
+		f["lifesteal_used"] = used + heal
+	elif int(st.depth) > 0:
+		var rused := float(st.get("recast_ls", 0.0))
+		heal = minf(heal, maxf(0.0, cast_cap - rused))
+		st["recast_ls"] = rused + heal
+	else:
+		# T530 R2（核查 P1-2）：主行动、词条再释放以外的施放（技能追加释放 XTianqiSkills._cast_run、七印再放等直接走 logic.apply 的）
+		# 按施放实例另记一份：同一人、同一回合、同一行动序号、同一招、同一层追加窗口算一次施放
+		var key := _extra_cast_key(logic, u, skill)
+		var ex: Dictionary = st.get("extra_ls", {})
+		if str(ex.get("key", "")) != key:
+			ex = {"key": key, "used": 0.0}
+		heal = minf(heal, maxf(0.0, cast_cap - float(ex.used)))
+		ex.used = float(ex.used) + heal
+		st["extra_ls"] = ex
+	return heal
+
+
+## 开关（T945）：true＝名刀饮血（W466，普攻换成 344）自带的吸血跟词条吸血共用每次施放 20% 的顶。false＝没有上限（旧行为）
+static var WEAPON_STEAL_CAP := true
+const CAPPED_STEAL_SKILLS := [344]
+
+
+## XBattleLogic._life_steal 回血之前
+static func weapon_steal(logic, u, skill: Dictionary, heal: float) -> float:
+	if not WEAPON_STEAL_CAP or not CAPS_V16 or not _active(logic) or not (u is XActor) or not int(skill.get("id", 0)) in CAPPED_STEAL_SKILLS:
+		return heal
+	return _cast_steal(logic, u, skill, floorf(heal))
+
+
 ## 每次 apply 之后：吸血、斩获、破绽、压制、回春
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	XTianqiAlienAffix.after_apply(logic, u, skill, t, r)  # 新异化词条「带毒」
@@ -677,25 +715,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			var cap := float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10))
 			var heal := floorf(minf(dmg * XTianqiNoX6.steal_mult(u) * ls / 100.0, u.mhp * cap / 100.0))  # 去全队 ×6：按 ×6 前的伤害算（O-470）
 			if CAPS_V16:
-				var cast_cap := floorf(u.mhp * XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0) / 100.0)
-				if mine:
-					var used := float(f.get("lifesteal_used", 0.0))
-					heal = minf(heal, maxf(0.0, cast_cap - used))
-					f["lifesteal_used"] = used + heal
-				elif int(st.depth) > 0:
-					var rused := float(st.get("recast_ls", 0.0))
-					heal = minf(heal, maxf(0.0, cast_cap - rused))
-					st["recast_ls"] = rused + heal
-				else:
-					# T530 R2（核查 P1-2）：主行动、词条再释放以外的施放（技能追加释放 XTianqiSkills._cast_run、七印再放等直接走 logic.apply 的）
-					# 按施放实例另记一份：同一人、同一回合、同一行动序号、同一招、同一层追加窗口算一次施放
-					var key := _extra_cast_key(logic, u, skill)
-					var ex: Dictionary = st.get("extra_ls", {})
-					if str(ex.get("key", "")) != key:
-						ex = {"key": key, "used": 0.0}
-					heal = minf(heal, maxf(0.0, cast_cap - float(ex.used)))
-					ex.used = float(ex.used) + heal
-					st["extra_ls"] = ex
+				heal = _cast_steal(logic, u, skill, heal)
 			if heal > 0.0:
 				u.hp = minf(u.mhp, u.hp + heal)
 		if p.has("expose"):

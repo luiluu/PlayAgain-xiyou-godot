@@ -104,7 +104,7 @@ static func set_control(s: XState, a, mode: String) -> bool:
 static func credit_victory(s: XState, actors: Array, enemies: Array) -> int:
 	if not actors.any(func(x): return int(x.actor_id) == XTusuXuan.XUAN):
 		return 0
-	var boss := enemies.any(func(e): return e.boss_difficulty_boss)
+	var boss := enemies.any(func(e): return XTianqiCombat.boss_or(e, e.boss_difficulty_boss))
 	var n := BOSS_SAND if boss else SAND
 	var c := chart(s)
 	c.sand = int(c.sand) + n
