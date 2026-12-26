@@ -24,6 +24,8 @@ static var diagnostics: Array = []
 static var _seen := {}
 ## $gameTemp.reserveCommonEvent 的编号（只存整数），由战斗逻辑在分发后 take_reserves 交给 XBattleCommonEvent.reserve
 static var _reserves: Array[int] = []
+## T943：预约时是谁的手（编号 → 弱引用），公共事件挂到敌人身上的状态算他的
+static var _reserve_hands := {}
 ## fix1：原版笔误的修正，默认开，设 false 回原版
 ## 优化 O-155：不灭之躯 2554 RemoveState 笔误，复活不消耗状态
 static var FIX_UNDYING_2554 := true
@@ -259,7 +261,7 @@ class PhaseValueProgram:
 			"animation":
 				XStateEffects._note_anim(int(_number(args[0])), b, effects.context)
 			"reserve":
-				XStateEffects._reserves.append(int(_number(args[0])))
+				XStateEffects._reserve(int(_number(args[0])))
 			"gain_gold":
 				if XState.current != null:
 					XState.current.gain_gold(int(_number(args[0])))
@@ -482,7 +484,7 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 		elif op == "gain_steps" and execute:
 			_gain_steps(e, holder, c, c)
 		elif op == "reserve_common_event" and execute:
-			_reserves.append(int(e.id))
+			_reserve(int(e.id))
 		elif op == "set_variable" and execute:
 			var vid := int(e.id)
 			if XState.current != null and _variable_writable(vid):
@@ -745,6 +747,7 @@ static func queue_force(b: XBattler, skill: int, target_index: int, resources: X
 static func clear_queues() -> void:
 	_forces.clear()
 	_reserves.clear()
+	_reserve_hands.clear()
 
 
 static func has_pending_forces() -> bool:
@@ -1295,6 +1298,17 @@ static func _diagnose(phase: String, state_id: int, holder: XBattler, op: String
 static func clear_diagnostics() -> void:
 	diagnostics.clear()
 	_seen.clear()
+
+
+static func _reserve(id: int) -> void:
+	_reserves.append(id)
+	var who = XTianqiElements.holder()
+	_reserve_hands[id] = weakref(who) if who is XBattler else null
+
+
+static func reserve_hand(id: int):
+	var w = _reserve_hands.get(id)
+	return w.get_ref() if w is WeakRef else null
 
 
 ## 是否存在尚未转交单槽的状态预约公共事件

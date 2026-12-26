@@ -40,11 +40,17 @@ const START_EVENT := 1320
 
 
 ## giver：放招的人，只给烙印不合群认（T902）；user 才有的再释放等照旧只看 battle_ce_user
-static func reserve(logic, id: int, user = null, giver = null) -> void:
+## hand：挂到敌人身上的状态算谁的（T943）；不给就按 user／giver。不并进 giver，免得改了烙印不合群的判法
+static func reserve(logic, id: int, user = null, giver = null, hand = null) -> void:
 	if XTianqiLedger.is_recast(logic):
 		return
 	if id > 0:
 		logic.set_meta("battle_ce", id)
+		var h = user if user != null else giver if giver != null else hand
+		if h != null:
+			logic.set_meta("battle_ce_hand", h)
+		elif logic.has_meta("battle_ce_hand"):
+			logic.remove_meta("battle_ce_hand")
 		if user != null or giver != null:
 			logic.set_meta("battle_ce_giver", user if user != null else giver)
 		elif logic.has_meta("battle_ce_giver"):
@@ -67,6 +73,7 @@ static func run_or_reserve(logic, id: int, giver = null) -> void:
 	var ce := XDB.rec("CommonEvents", id)
 	if not ce.is_empty():
 		logic._runner.setup_child(command_list(id, ce), id)
+		logic._runner._child.hand = giver  # T943
 		logic._runner._child.giver = giver  # 没有放招的人就清掉，不沿用外层事件的
 
 
@@ -191,6 +198,10 @@ static func take(logic) -> XBattleEventRunner:
 	if logic.has_meta("battle_ce_giver"):
 		giver = logic.get_meta("battle_ce_giver")
 		logic.remove_meta("battle_ce_giver")
+	var hand = null  # T943
+	if logic.has_meta("battle_ce_hand"):
+		hand = logic.get_meta("battle_ce_hand")
+		logic.remove_meta("battle_ce_hand")
 	logic.remove_meta("battle_ce")
 	var ce := XDB.rec("CommonEvents", id)
 	if ce.is_empty():
@@ -204,6 +215,7 @@ static func take(logic) -> XBattleEventRunner:
 	r.set_meta("page", -1)
 	r.set_meta("common_event", id)
 	r.giver = giver
+	r.hand = hand
 	if user != null:
 		r.set_meta("ce_user", user)
 	return r

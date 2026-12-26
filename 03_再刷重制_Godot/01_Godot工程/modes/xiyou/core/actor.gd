@@ -2024,6 +2024,8 @@ func _refresh_passive_now() -> void:
 		for m in XTianqiTierDvup.split(sc[2], o):  # T939
 			c.skillTypeDvup[m[0]] = c.skillTypeDvup.get(m[0], 0.0) + _num(m[1]) / 100.0
 		for m in sc[3]:
+			if m[1][0] in "+-" and not XTianqiSkills.cards_on():
+				continue  # 原版只认没有正负号的（西游档 4691／4692 照旧不读），启封的减伤书要读（T943）
 			c.SkETypeHarmRi[int(m[0])] = c.SkETypeHarmRi.get(int(m[0]), 0.0) + _num(m[1]) / 100.0
 		for m in sc[4]:
 			c.globalHarmRi += float(m[0]) / 100.0
@@ -2141,7 +2143,7 @@ const PASSIVE_SCAN_PATTERNS := [
 	"<passiveHarmRe(\\d+):\\s*([\\d.]+)>",
 	"<DepassiveHarmRe(\\d+):\\s*([+-]?[\\d.]+%?)>",
 	"<SkillTypesDvup([A-Za-z]+):\\s*([\\d.]+%?)>",
-	"<SkETypeHarmRi(\\d+):\\s*([\\d.]+%?)>",
+	"<SkETypeHarmRi(\\d+):\\s*([+-]?[\\d.]+%?)>",
 	"(?i)<passiveHarmRi:([-]?\\d+(?:\\.\\d+)?)(%?)>",
 	"(?i)<passiveCrHarmRi:([-]?\\d+(?:\\.\\d+)?)(%?)>",
 	"<RecPushState(\\d+):\\s*(\\d+)%?>",
