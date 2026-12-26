@@ -1785,7 +1785,7 @@ def vegeta_mutex_missing(skills_sr: dict, db_skills: dict) -> list:
 _RE_HARM = re.compile(r'(?i)<passiveHarmRi:([-]?\d+(?:\.\d+)?)(%?)>')
 _RE_CRIT = re.compile(r'(?i)<passiveCrHarmRi:([-]?\d+(?:\.\d+)?)(%?)>')
 _RE_STYPE = re.compile(r'<SkillTypesDvup([A-Za-z]+):\s*([\d.]+%?)>')
-_RE_SKET = re.compile(r'<SkETypeHarmRi(\d+):\s*([\d.]+%?)>')
+_RE_SKET = re.compile(r'<SkETypeHarmRi(\d+):\s*([+-]?[\d.]+%?)>')
 _RE_SPASS = re.compile(r'(?i)<SkillPass(\d+):([^>]+)>')
 _RE_ELUP = re.compile(r'(?i)<passiveELUP(\d+):([-]?\d+(?:\.\d+)?)(%?)>')
 _RE_ELAMP = re.compile(r'(?i)<Element Amplify (\d+):\s*([+-]?\d+(?:\.\d+)?)(%?)>')

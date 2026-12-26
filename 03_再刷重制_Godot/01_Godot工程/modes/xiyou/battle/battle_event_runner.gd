@@ -13,6 +13,8 @@ var first_subject: XBattler = null
 var logs: Array = []
 ## 放出这条公共事件的人（招式、道具带的才有），子游标跟着带上；烙印不合群认来路用（T902）
 var giver = null
+## T943：这段事件挂到敌人身上的状态算谁的（放招的人、触发它的状态的主人）；敌群事件没有，谁都不算
+var hand = null
 
 
 func _init(l: XBattleLogic = null, commands: Array = [], first: XBattler = null, shared_logs = null) -> void:
@@ -104,6 +106,7 @@ func take_logs() -> Array:
 func _make_child(commands: Array) -> MVEventCore:
 	var sub := XBattleEventRunner.new(logic, commands, first_subject, logs)
 	sub.giver = giver
+	sub.hand = hand
 	return sub
 
 
@@ -217,8 +220,10 @@ func _set_armor_troop_state_script(code: String) -> bool:
 			a = state().actor(i)
 		var worn: bool = a.equip_list().any(func(e): return e.get("kind", "") == "armor" and int(e.get("base", 0)) == armor)
 		if a.is_state_affected(marker) and worn:
+			var prev_hand = XTianqiElements.hold(hand if hand != null else false)  # T943
 			for e in logic.enemies:
 				logic.sequence_add_state(e, int(m.get_string(4)))
+			XTianqiElements.hold(prev_hand)
 	return true
 
 
@@ -511,7 +516,9 @@ func _execute_env(c: Dictionary):
 			p[0] = 0
 	match int(c.code):
 		333:
+			var prev_hand = XTianqiElements.hold(hand if hand != null else false)  # T943
 			logic._change_enemy_state(p)
+			XTianqiElements.hold(prev_hand)
 		331:
 			_change_enemy_hp(p)
 		241:

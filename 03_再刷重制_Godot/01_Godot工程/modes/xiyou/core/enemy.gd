@@ -95,6 +95,7 @@ func sync_boss_armor(active: bool, random: XRandomStream = null) -> void:
 func _boss_drop_state(id: int) -> void:
 	state_ids.erase(id)
 	state_turns.erase(id)
+	foe_states_ours.erase(id)  # T943
 
 func add_state(id: int, random: XRandomStream = null) -> void:
 	# 原生 isStateAddable 要求 isAlive；HP0本身不等于原版阵亡状态。
