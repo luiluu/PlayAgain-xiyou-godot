@@ -87,6 +87,36 @@ func _all() -> void:
 				gone.append([int(id), rows[id]])
 		_check("list.%s_all" % ("boss_true" if want else "mob_false"), wrong.is_empty(), wrong)
 		_check("list.%s_exist" % ("boss" if want else "mob"), gone.is_empty(), gone)
+	# 打不到的敌人也算上：原版两处判首领的说是，这里就得说是（只能更宽，不能更窄）
+	var narrower := []
+	for r in XDB.table("Enemies"):
+		if r is Dictionary and int(r.get("id", 0)) > 0 and str(r.get("name", "")) != "":
+			var e := XEnemy.new()
+			e.setup(int(r.id), 1)
+			var was := e.boss_difficulty_boss or XEnemy.boss_id(e.enemy_id) or XZhenqi.is_boss_enemy(e)
+			e.boss_difficulty_boss = false  # 不靠开战标记
+			if was and not XTianqiCombat.is_boss(e):
+				narrower.append([int(r.id), r.name])
+	_check("wider_than_old_rules", narrower.is_empty(), narrower)
+	# 每个来源单独也要管用：现在的特殊战都借首领的敌人号当壳，换成小怪壳，只剩标记说它是首领
+	var mob_rec: Dictionary = XDB.rec("Enemies", 1)
+	for mark in ["", "knight", "hongjun", "dragon", "_qiyin_boss", "xinmo", "spar"]:
+		var e := XEnemy.new()
+		e.setup(1, 1)
+		var rec := mob_rec.duplicate(true)
+		if mark in ["hongjun", "dragon"]:
+			rec["_ref"] = mark
+		elif mark == "_qiyin_boss":
+			rec[mark] = true
+		elif mark == "xinmo":
+			rec.merge({"_ref": "xinmo", "_xinmo_floor": 28})
+		elif mark == "spar":
+			e.spar_floor = 28
+		e.horseman = {"rec": rec, "knight": mark == "knight"}
+		_check("mark_alone.%s" % (mark if mark != "" else "none"), XTianqiCombat.is_boss(e) == (mark != ""), null)
+	var ids := XTianqiCombat.boss_troop_ids()
+	for t in XZhenqi.STAND_IN_GUARDIANS:
+		_check("stand_in_troop.%d" % t, XDB.rec("Troops", int(t)).members.all(func(m): return ids.has(int(m.enemyId))), null)
 	_check("null_and_actor_false", not XTianqiCombat.is_boss(null) and not XTianqiCombat.is_boss(XState.current.battle_members()[0]), null)
 
 

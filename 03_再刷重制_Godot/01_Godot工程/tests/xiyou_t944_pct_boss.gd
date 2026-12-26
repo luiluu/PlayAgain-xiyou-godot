@@ -102,7 +102,7 @@ func _cast(kind: String, key: String, wide: bool, tianqi := true) -> Dictionary:
 	t.hp = t.mhp
 	lg.random = XBattleRandom.create("t944cast")
 	lg.act(a, XDB.skill_for(a, int(SKILLS[key][0])), t)
-	var out := {"loss": float(t.mhp) - float(t.hp), "mhp": float(t.mhp), "flag": t.boss_difficulty_boss, "id": t.enemy_id, "name": t.display_name(), "water_immune": XTianqiElements.floor_deck(s, int({"f26": 26, "f28": 28, "f30_transform": 30}.get(kind, 0))).immune.has(14)}
+	var out := {"loss": float(t.mhp) - float(t.hp), "mhp": float(t.mhp), "flag": t.boss_difficulty_boss, "id": t.enemy_id, "name": t.display_name(), "water_immune": t.element_rate(14) <= 0.0}
 	lg.end_battle(1)
 	XEnemy.measure_hp_mult = mult
 	XTianqiSkills.PCT_BOSS_WIDE = true
