@@ -456,7 +456,7 @@ static func finish(logic, u, skill) -> Array:
 		if id in [HEAVEN, HEAVEN_ALL]:
 			var pct := heaven_heal_pct(logic, u)
 			for t in logic.alive(logic.actors):
-				_heal(logic, t, floorf(float(t.mhp) * pct / 100.0), logs)
+				_heal(logic, t, XTianqiAbyssWeapons.heal_value(logic, u, floorf(float(t.mhp) * pct / 100.0)), logs)  # T932 默风再动那次减半
 		if bool(d.hold):
 			d.hold = false
 		else:

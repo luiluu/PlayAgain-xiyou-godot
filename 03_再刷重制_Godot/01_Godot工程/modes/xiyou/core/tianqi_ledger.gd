@@ -1160,6 +1160,8 @@ static func extra_used(logic, u, in_action := false) -> int:
 ## 统一入口：UNCAP_ACTIONS 开着时再动与再释放分账，仅受三道防死循环熔断与「再释放中不触发再动」约束；
 ## 关着时回退到旧 max_extra_actions = 1 玩法上限。不归预算管的（敌人、西游档、开关关）恒真。
 static func take_extra(logic, u, source: String, recast := false, in_action := false) -> bool:
+	if XTianqiAbyssWeapons.silent(logic, u):
+		return false  # T932 默风再动的那一次，不再引出再动、再次释放
 	if not budget_on(logic, u):
 		return true
 	var b := _budget(logic)
@@ -1436,7 +1438,7 @@ static func equip_attack_times(a) -> int:
 
 
 static func _cap_equip_hits(a, gear: float) -> int:
-	return clampi(floori(gear + XTianqiAffixBattle.attack_times(a) + float(XTianqiBreaker.fx(a, "attack_times").get("value", 0))), 0, EQUIP_EXTRA_HITS_CAP)
+	return clampi(floori(gear + XTianqiAffixBattle.attack_times(a) + float(XTianqiBreaker.fx(a, "attack_times").get("value", 0)) + float(XTianqiAbyssWeapons.attack_times(a))), 0, EQUIP_EXTRA_HITS_CAP)
 
 
 ## XActor.attack_times_add：自带的＋封顶后的装备攻次
@@ -2194,7 +2196,7 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 	var race_m_ign := clampf(1.0 - race_m_rate, 0.0, 1.0)
 	var hubris_p_ign := clampf(1.0 - hubris_p_rate, 0.0, 1.0)
 	var orb_ign := XTianqiOrbSets.def_ignore_rate(a, element, item, options)
-	var breaker_ign := XTianqiBreaker.def_ignore_rate(a, b, item, options)  # T773 C2：破印兵器无视防御（计入总上限）
+	var breaker_ign := XTianqiBreaker.def_ignore_rate(a, b, item, options) + XTianqiAbyssWeapons.def_ignore_rate(a, b, item, options)  # T773 C2：破印兵器无视防御；T931 裂垒（计入总上限）
 	var denom_p := race_p_rate * hubris_p_rate
 	var non_q_p := 0.0 if p_raw <= 0.0 else (p_raw / denom_p if denom_p > 1e-9 else 1.0)
 	var non_q_m := 0.0 if m_raw <= 0.0 else (m_raw / race_m_rate if race_m_rate > 1e-9 else 1.0)

@@ -171,7 +171,7 @@ func _rare_keys() -> Dictionary:
 # ---- 一 ----
 func _lists() -> void:
 	var got := _rare_keys()
-	var want := {"3:4521": "2A", "3:4473": "2D"}
+	var want := {"3:4521": "2A", "3:4473": "2D", "2:8315": "2C", "2:8316": "2C"}  # 8315、8316 是 T932 新增号，不在原表，跟同图 28 层旧武器同档
 	var heads := {}
 	for r in rows:
 		if HEADS.has(r[0]) and r[1] >= 2 and r[4] == 5 and not _deleted(r) and r[5] != "3:4331":
@@ -190,7 +190,7 @@ func _lists() -> void:
 	for k in got:
 		n[got[k]] = int(n.get(got[k], 0)) + 1
 	_check("rare_list_same_as_rule", got == want, [got.keys().filter(func(k): return want.get(k) != got[k]), want.keys().filter(func(k): return got.get(k) != want[k])])
-	_check("rare_list_counts", n == {"2A": 11, "2B": 21, "2C": 41, "2D": 1}, n)
+	_check("rare_list_counts", n == {"2A": 11, "2B": 21, "2C": 43, "2D": 1}, n)
 	_check("heads_47_not_rare", heads.size() == 47 and heads.keys().all(func(k): return not got.has(k)), heads.size())
 	var lonely := rows.filter(func(r): return heads.has(r[5]) and not HEADS.has(r[0]))
 	_check("heads_47_only_on_heads", lonely.is_empty(), lonely)

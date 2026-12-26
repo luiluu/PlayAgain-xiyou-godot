@@ -40,12 +40,12 @@ static func dead(db: String, id: int) -> bool:
 	return not data().is_empty() and _dead.has(_key(db, id))
 
 
-## 深渊商人路线：换货架、去死件
+## 深渊商人路线：换货架、去死件，再加上货架写在这张图的表外武器（T931，开关关着没有）
 static func route(map_id: int, r: Dictionary) -> Dictionary:
 	if r.is_empty() or not on() or data().is_empty():
 		return r
 	var hit = _routes.get(map_id)
-	if hit != null and is_same(hit[0], r):
+	if hit != null and is_same(hit[0], r) and hit[2] == XTianqiAbyssWeapons.ENABLED:
 		return hit[1]
 	var out := r.duplicate()
 	var shelf = data().get("shelves", {}).get(str(map_id))
@@ -53,10 +53,12 @@ static func route(map_id: int, r: Dictionary) -> Dictionary:
 		out.pool = (shelf as Array).map(func(k): return {"db": "Weapons" if str(k).begins_with("weapon:") else "Armors", "id": int(str(k).get_slice(":", 1))})
 	else:
 		out.pool = (r.get("pool", []) as Array).filter(func(d): return not dead(str(d.db), int(d.id)))
+	for id in XTianqiAbyssWeapons.shelf_ids(map_id):
+		out.pool.append({"db": "Weapons", "id": id})
 	var title := _map_name(map_id)
 	if title != "":
 		out.name = title
-	_routes[map_id] = [r, out]
+	_routes[map_id] = [r, out, XTianqiAbyssWeapons.ENABLED]
 	return out
 
 
@@ -78,6 +80,8 @@ static func patch_map(map_id: int, map) -> void:
 
 static func rec(name: String, id: int, src: Dictionary) -> Dictionary:
 	var key := "%s:%d" % [name, id]
+	if name == "Enemies" and not XTianqiAbyssWeapons.ENABLED:
+		key += ":off"
 	var hit = _recs.get(key)
 	if hit != null and is_same(hit[0], src):
 		return hit[1]
@@ -110,6 +114,8 @@ static func _enemy_rec(src: Dictionary, row: Dictionary) -> Dictionary:
 			inside = true
 		elif t == "</enemy drops>":
 			for a in row.get("add", []):
+				if XTianqiAbyssWeapons.source_off(str(a[0])):
+					continue
 				lines.append(_drop_line(str(a[0]), str(a[1])))
 			inside = false
 		elif inside and t.contains(":"):

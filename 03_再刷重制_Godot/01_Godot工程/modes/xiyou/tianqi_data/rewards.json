@@ -74,5 +74,10 @@
   "badge": {
     "_note": "骑士徽记：只做外观（跨存档乙：不带任何数值）。36 层首次击败本线骑士点亮，记在全局配置，选线画面点亮骑士剪影由画面那一步读 XTianqiRewards.badges()。",
     "name": "%s骑士徽记"
+  },
+  "unlocks": {
+    "_note": "启封角色解锁（T922，XTianqiUnlock；设计稿《芙空与咩咩子：进阶与解锁 v0.2》第四节，Kyo 已定规则）。打赢 36 层骑士战时判，记在全局配置，跨存档。difficulties＝哪些难度算；max_rounds＝几回合内打赢（缺省不限）；needs＝这一场开打前要先解锁谁；with＝谁要上过场（中途倒下、换下都算）。fukong.max_rounds 的 3 是暂定数：等 T890 全员重新量完，由协调定最后的数，只改这里。",
+    "fukong": {"difficulties": ["lianyu", "zhengdao"], "max_rounds": 3},
+    "miemiezi": {"difficulties": ["lianyu", "zhengdao"], "needs": "fukong", "with": "fukong"}
   }
 }

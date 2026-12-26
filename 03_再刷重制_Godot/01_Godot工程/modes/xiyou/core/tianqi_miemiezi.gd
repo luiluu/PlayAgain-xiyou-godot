@@ -933,7 +933,7 @@ static func _finish_cast(logic, u, id: int) -> Array:
 			total += n
 			logs.append_array(_detonate(logic, u, e, n, dive_mult()))
 		if total > 0 and u.is_alive():
-			logic.gain_hp(u, float(u.mhp) * minf(DIVE_HEAL_CAP, DIVE_HEAL_PER * float(total)))
+			logic.gain_hp(u, XTianqiAbyssWeapons.heal_value(logic, u, float(u.mhp) * minf(DIVE_HEAL_CAP, DIVE_HEAL_PER * float(total))))  # T932 默风再动那次减半
 	# 资源
 	if not king:
 		match id:

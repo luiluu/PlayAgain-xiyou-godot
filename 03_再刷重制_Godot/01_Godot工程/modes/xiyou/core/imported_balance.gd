@@ -152,7 +152,7 @@ static func horn_id_disabled(id: int, s: XState = null, tq_override = null) -> b
 
 ## B.migrateParty（读档 extractSaveContents 包装；新局、initializeBattleMembers 等时也跑，重制 add_actor 本来就拦，只剩读档要做）：
 ## 停用角色从队伍挪进仓库末尾（只挪编号，角色数据不动），出战栏里的清成 0；队伍挪空了按 仓库里第一名可用的 → 角色 1 补一名
-## （从仓库拿走）；出战栏全空就放队伍第一名。返回有没有改动。（V029 隐藏的 7 名之后在仓库列表里滤掉，见 XActorWarehouse.stored）
+## （从仓库拿走）；出战栏全空就放队伍第一名（启封档前排空了先由助力位顶上，XTianqi.promote_helper）。返回有没有改动。（V029 隐藏的 7 名之后在仓库列表里滤掉，见 XActorWarehouse.stored）
 static func migrate_party(s: XState, is_tq = null) -> bool:
 	var retired: Array[int] = []
 	for id in s.party + s.battle_slots:
@@ -172,6 +172,8 @@ static func migrate_party(s: XState, is_tq = null) -> bool:
 	for i in s.battle_slots.size():
 		if is_disabled_actor(int(s.battle_slots[i]), s, is_tq):
 			s.battle_slots[i] = 0
+	if is_tq if is_tq is bool else XTianqi.active(s):
+		XTianqi.promote_helper(s)  # 启封：前排全挪走、只剩助力位（T922 复核 P1-1）；西游档没有助力位，不动
 	if not s.battle_slots.is_empty() and not s.battle_slots.any(func(id): return int(id) > 0):
 		s.set_battle_slot(0, s.party[0])
 	return true
