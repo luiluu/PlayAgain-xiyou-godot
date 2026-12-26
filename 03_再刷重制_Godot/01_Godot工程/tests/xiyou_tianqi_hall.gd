@@ -385,7 +385,7 @@ func _hall_text() -> void:
 	_check("ev71_t139_wording_locked", ev71_all.contains("助力位与后备均不计入") and ev71_all.contains("36层四骑士不吃霸体、改用各自阶段规则") and ev71_all.contains("阶段成长与突破奖励机制正随版本重制接入中") and ev71_all.contains("取消了旧版的超额行动增伤机制") and ev71_all.contains("成长与试炼") and ev71_all.contains("成长查看说明") and ev71_all.contains("超额行动与体系") and ev71_all.contains("神器装备与打造") and ev71_all.contains("抽奖与法宝喂养") and ev71_all.contains("成长机制怎么看") and ev71_all.contains("品质、检索与排序") and ev71_all.contains("开放与停用角色") and ev71_all.contains("丹药下架与法宝喂养"), "missing t139 wording")
 	_check("ev73_fixed_face_index", ev73_faces == [6, 6, 6, 6], ev73_faces)
 	var ev26_m := XTianqiHallText.rewrite_message(s, 4, 26, {"face": "", "index": 0, "lines": ["\\n<奇怪的老太>又来\\c[4]白票\\c[0]啊。"]})
-	_check("p2_p3_wording_locked", ev71_all.contains("封卷") and ev71_all.contains("号卷不返还") and ev71_all.contains("每卷每个存档只掉一次") and ev71_all.contains("寻常、艰险、九死、炼狱、证道\\c[0]五种难度，具体数值以") and ev71_all.contains("（暂未开放）将一命通关") and ev71_all.contains("下一页|返回") and str(ev26_m.lines[0]).contains("这些滑稽币拿去吧"), [ev26_m, ev71_all.contains("封卷"), ev71_all.contains("（暂未开放）将一命通关")])
+	_check("p2_p3_wording_locked", ev71_all.contains("封卷") and ev71_all.contains("号卷不返还") and ev71_all.contains("每卷每个存档只掉一次") and ev71_all.contains("虚空、混沌、空间转换书只在\\c[4]炼狱、证道\\c[0]难度10层起首次击败守层者时掉落（每本每个存档只掉一次）") and ev71_all.contains("寻常、艰险、九死、炼狱、证道\\c[0]五种难度，具体数值以") and ev71_all.contains("（暂未开放）将一命通关") and ev71_all.contains("下一页|返回") and str(ev26_m.lines[0]).contains("这些滑稽币拿去吧"), [ev26_m, ev71_all.contains("封卷"), ev71_all.contains("（暂未开放）将一命通关")])
 	# 3. 牢妲 face = naxida#0 + 新台词
 	var fake := _FakeLaodaHost.new()
 	await XTianqiTrim.run_laoda(fake, s)
