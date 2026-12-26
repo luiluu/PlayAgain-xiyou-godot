@@ -704,7 +704,7 @@ func learn_skill(id: int) -> void:
 	XTianqiSecrets.learned_skill(self, id)  # 天启篇功法重标（T443）：同门后重顶替前重，只占 1 格
 	XTianqiOldSkills.learned(self, id)  # 天启篇老招改写（T850）：斯盖天龙帝爪接过龙魂强击的熟练度
 	if fresh:
-		XTianqiSkillLevel.learned(self, id)  # 天启篇：新学会的招从当前上限 −3 起步（T887，默认关）
+		XTianqiSkillLevel.learned(self, id)  # 天启篇：新学会的招从当前上限 −3 起步（T887）
 
 func forget_skill(id: int) -> void:
 	read_touch()
@@ -1495,7 +1495,7 @@ func attack_skill_id() -> int:
 	return XTianqiFukong.attack_id(self, super.attack_skill_id())  # T647：芙空／咩咩子按形态替换普攻（仅天启篇）
 
 func attack_skill() -> Dictionary:
-	return XTianqiAttackLine.typed(self, super.attack_skill())  # T881：魔攻高的人 1 号普攻改法术招（默认关）
+	return XTianqiAttackLine.typed(self, super.attack_skill())  # T881：魔攻高的人 1 号普攻改法术招
 
 ## 指令窗「攻击」那一项的名字：YEP_WeaponUnleash addAttackCommand 取技能的 commandAttackText（备注 <Command Text: x>／<Attack Text: x>，
 ## 同义 Name，后写的盖前面；没有就技能名）；甚尔（installNativeTojiRuntime）直接用技能名

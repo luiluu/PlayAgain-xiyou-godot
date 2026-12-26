@@ -236,6 +236,15 @@ func _run() -> void:
 	_wear(a, [[201, 3]])
 	var deal201 := float(_calc(a, e, sk_none, lg).settled) / b201_deal
 	var take201 := float(_calc(e, a, sk_none, lg).settled) / b201_take
+	# T900（T881 复核 P3-3）：四骑士自己算的那一下也多吃这 15%
+	var sk_knight := XTianqiHorsemen._skill("bankrupt", "测试", 1, 1, 1.0, true)
+	a.hp = a.mhp
+	var knight_red: float = XTianqiHorsemen._strike(lg, e, a, sk_knight, 1000.0, false).hp
+	_wear(a, [])
+	a.hp = a.mhp
+	var knight_plain: float = XTianqiHorsemen._strike(lg, e, a, sk_knight, 1000.0, false).hp
+	_check("s201_knight_strike_taken", knight_plain > 0.0 and absf(knight_red - knight_plain * 1.15) <= maxf(2.0, knight_plain * 0.01), [knight_red, knight_plain])
+	a.hp = a.mhp
 	_wear(a, [[201, 3], [210, 2]])
 	var mix201_210 := XTianqiSuits.attack_mult(a, e, 9, sk_dark, {"tianqi_logic": lg})
 	_check("s201_hongmo_full",

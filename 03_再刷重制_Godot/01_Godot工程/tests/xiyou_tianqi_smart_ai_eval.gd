@@ -40,8 +40,8 @@ func _run() -> void:
 	seed(20261120)
 	XTianqiSkills.reload_table()
 	XGojo.unlock_override = 1
-	_check("default_preview_off", not XSmartAI.o_tianqi_preview_damage)  # 协调 11-20：性能未达标，默认关合入
-	XSmartAI.o_tianqi_preview_damage = true  # 本专项测的是开着的统一预览；关的回退路径另测
+	_check("default_preview_on", XSmartAI.o_tianqi_preview_damage)  # T900 起默认开
+
 	_multi_hit()
 	_preview_values()
 	_elements()

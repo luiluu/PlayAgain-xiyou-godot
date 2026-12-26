@@ -1,6 +1,8 @@
 {
   "_说明": "发行空壳.py 的特例：「类.成员」→ 发行时的返回表达式（不写 return），或 BODY: 开头的多行函数体（行用 \\n 分）。只写天启篇关着时真脚本在西游存档上的结果；不要写天启篇的数值和文字。",
   "XTianqiWeakC2B.element_of": "0",
+  "XTianqiWeakB5A.ai_hold": "0",
+  "XTianqiWeakB5A.dragon": "0",
   "XTianqiAbyssWeapons.absorb_shield": "t.absorb_shield(value)",
   "XTianqiAbyssWeapons.aegis_guard": "value",
   "XTianqiAbyssWeapons.heal_value": "value",

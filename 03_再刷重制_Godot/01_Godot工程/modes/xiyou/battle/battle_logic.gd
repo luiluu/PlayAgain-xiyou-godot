@@ -941,7 +941,7 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 		cost.mp = guyu  # 谷雨 skillMpCost 包装（米拉、异化之外，种族之内）：五个主动技按最大 MP 比例
 	cost.mp = XXuanBattle.mp_cost(a, skill, int(cost.mp))  # 璇 skillMpCost 包装：专属技能按 MP 上限百分比
 	cost.mp = XTusu.mp_cost(a, skill, int(cost.mp))  # 屠苏 skillMpCost 包装（谷雨之外、种族之内）：专属技能按比例、噬主费用、书相省蓝
-	cost = XTianqiSkillPeak.cost(a, skill, cost)  # 天启篇技能等级：治疗、复活、功能招省消耗（T884，默认关）
+	cost = XTianqiSkillPeak.cost(a, skill, cost)  # 天启篇技能等级：治疗、复活、功能招省消耗（T884）
 	cost = XTianqiQiyinEffects.cost(a, skill, cost)  # 天启篇七印装备：黑印 2 件少耗、天平翻倍、默印 5 件免耗
 	cost = XTianqiAffixBattle.cost(a, skill, cost)  # 天启篇词条「技能消耗」（全身最多 −50%）
 	cost = XTianqiTrumpet.cost(a, skill, cost)  # 天启篇号卷六号：第 1 回合技能不花消耗
@@ -3102,7 +3102,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	_take_state_reserves()
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
 	XTianqiBreaker.note_form(self, u, from, skill)  # T874：普攻变出来的招仍算普攻，主动帧跟着换
-	skill = XTianqiAttackLine.typed(u, skill)  # T881：魔攻高的人 1 号普攻改法术招（默认关）
+	skill = XTianqiAttackLine.typed(u, skill)  # T881：魔攻高的人 1 号普攻改法术招
 	skill = XAlienBattle.project(u, skill)  # 异化行动道具投影（A.project 换掉 Game_Action.item）：祸祝等，之后各处都读投影
 	skill = XTianqiRunewordSigs.project_skill(self, u, skill)  # T680（2O 破晓拔剑）：主动普攻改为敌方全体神圣 60%（反击不改）
 	# 导入角色平衡：禁用角色／禁用号角的 useItem 直接返回（不扣物品、不付费、不进冷却、不前移），行动（含行动序列）对目标无效
@@ -4508,7 +4508,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 	match int(eff.code):
 		11:
 			if v1 > 0.0:
-				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级（默认关）
+				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级
 			var v := (t.mhp * v1 + v2) * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
 			v = XTianqiAbyssWeapons.heal_value(self, u, floorf(v))  # T932 默风再动那次治疗减半
 			_action_resources.gain(t, "hp", v)
@@ -4571,7 +4571,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 						if rw_debuff_add > 0.0:
 							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
-						XTianqiSkillPeak.extend_state(self, u, t, id, r.skill)  # T884 绵长（默认关）；几级挂的在 XBattler._add_state 记
+						XTianqiSkillPeak.extend_state(self, u, t, id, r.skill)  # T884 绵长；几级挂的在 XBattler._add_state 记
 						XTianqiWeakAffix.note_state_added(self, t, id)
 						XTianqiWeakB2.note_state(self, u, t, id)  # 天启篇弱者专属词条批 2 露茜：记下持续回复是谁上的
 						XTianqiPlagueAlien.on_state_added(self, u, t, id)  # 天启篇瘟疫线异化：疫源让我方减益多几回合
@@ -4828,7 +4828,7 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	var prayer_block := XAlienBattle.prayer_regen_block(b)
 	var rr: Array = b.regen_rates(prayer_block) if b is XEnemy else [b.hrg - prayer_block if prayer_block != 0.0 else b.hrg, b.rec, false]
 	var b_rec: float = rr[1]
-	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（默认关加 0）
+	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（没到级加 0）
 	# 导入角色平衡：导入角色附加的状态里负的 HP 再生率（持续伤害）那部分 ×0.01（向下取整），其余照常；
 	# 两个值都按原顺序先乘 rec 再 floor，之后才拆出导入部分缩放（installImportedBalanceRuntime.js:496／506）
 	var imported := []  # 导入角色附加的状态（来源倍率不为 1）

@@ -267,23 +267,35 @@ func _r2_baselines() -> void:
 		[0.608380826423,0.331169624813,0.355809666915,0.321889439132,0.254739272641],
 		[0.196358967107,0.645791401388,0.168463539332,0.008874822175,0.599449031521],
 	]), mr_seq)
-	var s_m := Kit.new_game("jianxian", "war", ORB_SEED)
-	s_m.map_id = 141
-	s_m.flags[XAbyssMerchant.RUN_FLAG] = {"sequence": 1, "claimed": true, "appeared": true, "used": 0, "seed": 12345,
-		"identity": {"key": "abyss:141", "kind": "深渊商人"}}
-	XAbyssMerchant.ledger(s_m).balances["abyss:141"] = 500
-	var s_m_rt := kit.roundtrip()
-	var m_items := []
-	for spec in [["treasure", ""], ["collection", "first_strike"], ["treasure", ""]]:
-		var got = XTianqiMerchant.draw(s_m_rt, spec[0], "武器", spec[1])
-		m_items.append({"id": int(got.id), "kind": str(got.kind), "name": str(got.name),
-			"tq_seed_id": str(got.get("tq_seed_id", "")), "affixes": got.get("tianqi_affixes", [])})
+	var draw3 := func() -> Array:
+		var s_m := Kit.new_game("jianxian", "war", ORB_SEED)
+		s_m.map_id = 141
+		s_m.flags[XAbyssMerchant.RUN_FLAG] = {"sequence": 1, "claimed": true, "appeared": true, "used": 0, "seed": 12345,
+			"identity": {"key": "abyss:141", "kind": "深渊商人"}}
+		XAbyssMerchant.ledger(s_m).balances["abyss:141"] = 500
+		var s_m_rt := kit.roundtrip()
+		var m_items := []
+		for spec in [["treasure", ""], ["collection", "first_strike"], ["treasure", ""]]:
+			var got = XTianqiMerchant.draw(s_m_rt, spec[0], "武器", spec[1])
+			m_items.append({"id": int(got.id), "kind": str(got.kind), "name": str(got.name),
+				"tq_seed_id": str(got.get("tq_seed_id", "")), "affixes": got.get("tianqi_affixes", [])})
+		return m_items
+	XTianqiSkillAffix.ENABLED = false   # T900：技能等级词条默认开；关掉时逐字段照旧（回退）
+	var m_off: Array = draw3.call()
+	XTianqiSkillAffix.ENABLED = true
+	var m_items: Array = draw3.call()
 	var exp_m := [  # T826（D463）：深渊商人不出再动／再释放词条（recast 升传奇稀有仅神话 4 阶），重录
 		{"affixes":[{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"mat","tier":3},{"extra":{},"grade":"perfect","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"crit_damage","tier":3}],"id":1431,"kind":"weapon","name":"旧神的契约书","tq_seed_id":"eb9d7179d0ea7fac"},
 		{"affixes":[{"extra":{},"grade":"fine","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"agi","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"skill_cost","tier":3},{"extra":{},"grade":"fine","key":"first_strike","tier":3}],"id":1579,"kind":"weapon","name":"劈~！","tq_seed_id":"4fb6c9d95f40fa61"},
 		{"affixes":[{"extra":{},"grade":"fine","key":"atk","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"fine","key":"lifesteal","tier":3}],"id":1432,"kind":"weapon","name":"圣甲虫巨弩","tq_seed_id":"448f521e98956631"},
 	]
-	_check("r2_merchant_items", _norm(m_items) == _norm(exp_m), m_items)
+	_check("r2_merchant_items_skill_affix_off", _norm(m_off) == _norm(exp_m), m_off)
+	var exp_on := [  # T900：技能等级词条改了层几率、进了特效候选池，前两件的词条跟着变，第三件不变
+		{"affixes":[{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"mat","tier":3},{"extra":{},"grade":"perfect","key":"mrg","tier":3},{"extra":{"element":"nature"},"grade":"normal","key":"element_damage","tier":3},{"extra":{},"grade":"fine","key":"agi","tier":3}],"id":1431,"kind":"weapon","name":"旧神的契约书","tq_seed_id":"eb9d7179d0ea7fac"},
+		{"affixes":[{"extra":{},"grade":"fine","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"agi","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"exp_gold","tier":3},{"extra":{},"grade":"fine","key":"first_strike","tier":3}],"id":1579,"kind":"weapon","name":"劈~！","tq_seed_id":"4fb6c9d95f40fa61"},
+		{"affixes":[{"extra":{},"grade":"fine","key":"atk","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"fine","key":"lifesteal","tier":3}],"id":1432,"kind":"weapon","name":"圣甲虫巨弩","tq_seed_id":"448f521e98956631"},
+	]
+	_check("r2_merchant_items", _norm(m_items) == _norm(exp_on), m_items)
 	Kit.new_game("jianxian", "war", ORB_SEED)
 	XState.current.map_id = 141
 	XState.current.flags[XAbyssMerchant.RUN_FLAG] = {"sequence": 1, "claimed": true, "appeared": true, "used": 0, "seed": 12345,

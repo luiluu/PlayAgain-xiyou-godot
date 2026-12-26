@@ -219,7 +219,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 		rows.append_array(XBlackFlash.help_rows(obj, scene_actor))  # 黑闪 Sprite_ItemHelp.setItem 包装（在 characterHelpView 之内）：卡尾两行现况
 		if not skill_copy:
 			rows.append_array(XTianqiGrowth.help_rows(obj, scene_actor))
-		XTianqiSkillText.scale_rows(cost_actor, obj, rows)  # T886：倍率写成当前等级算好的（默认关）
+		XTianqiSkillText.scale_rows(cost_actor, obj, rows)  # T886：倍率写成当前等级算好的
 	for r in rows:
 		r[0] = _terms(str(r[0]))
 	# v0.18 starredHead：名字行（第一行、名字字号）前加星级，只给武器/防具

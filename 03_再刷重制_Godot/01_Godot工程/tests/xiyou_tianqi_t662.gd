@@ -435,6 +435,8 @@ func _test_mp_costs_and_low_mp_guard() -> void:
 	# 检查全部 24 个主动技：5 个普攻替代为 0%，19 个技能向库里同档靠拢（常规 5%、爆发 10%、大招 20%、功能 10% 或 20%，无 15%）
 	var free_basics := [F.FK_WING_SWEEP, F.FK_RED_GLIDE, F.FK_ALIEN_THRUSTS, F.MM_FLYING_SPIKE, F.MM_KING_SPIKE]
 	var bad_mp := []
+	var cheaper := 0
+	XTianqiSkillPeak.ENABLED = false   # T900：高等级效果默认开，功能招按等级省消耗；这里核落表的百分比
 	for sid in F.MP_COST_PCT.keys():
 		var pct := int(F.MP_COST_PCT[sid])
 		var sk := XDB.rec("Skills", int(sid))
@@ -448,6 +450,18 @@ func _test_mp_costs_and_low_mp_guard() -> void:
 			if not (pct in [5, 10, 20]) or not is_equal_approx(float(cost.mp), expect) or float(cost.mp) <= 0.0:
 				bad_mp.append([sid, "mismatch", pct, cost.mp, expect])
 	check("all_24_active_mp_costs_match", bad_mp.is_empty() and F.MP_COST_PCT.size() == 24, bad_mp)
+	XTianqiSkillPeak.ENABLED = true
+	var bad_on := []
+	for sid in F.MP_COST_PCT.keys():   # 开着：每招＝落表消耗 × 这一招的消耗倍率，只会更省
+		var sk := XDB.rec("Skills", int(sid))
+		var who = u_fk if F.ALL_FUKONG_SKILLS.has(int(sid)) else u_mm
+		var rate := XTianqiSkillPeak.cost_rate(who, sk)
+		var full := floorf(float(who.mmp) * float(F.MP_COST_PCT[sid]) / 100.0)
+		var got := float(logic.skill_cost(who, sk).mp)
+		cheaper += int(rate < 1.0 and got < full)
+		if rate > 1.0 or absf(got - full * rate) > 1.0:
+			bad_on.append([sid, got, full, rate])
+	check("mp_costs_with_skill_level", bad_on.is_empty() and cheaper == 4, [cheaper, bad_on])
 	# 隐藏派生技 MP 消耗全为 0
 	var bad_hidden_mp := []
 	for hid in [F.FK_RADIANT_COUNTER] + R.HIDDEN_SKILLS + A.HIDDEN_SKILLS + M.HIDDEN_SKILLS:

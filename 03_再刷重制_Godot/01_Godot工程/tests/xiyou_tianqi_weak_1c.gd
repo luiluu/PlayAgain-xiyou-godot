@@ -141,7 +141,7 @@ func _stun(b, on: bool) -> void:
 # ---- 表 ----
 func _table() -> void:
 	var ents: Dictionary = XTianqiWeakAffix.data().entries
-	_check("table_default_off", WHO.keys().all(func(k): return not bool(ents[k].enabled)))
+	_check("table_default_on", WHO.keys().all(func(k): return bool(ents[k].enabled) == (k != "w48")))
 	_check("table_names", WHO.keys().map(func(k): return ents[k].name) == ["一根猴毛·火", "天蓬神力", "万丝缠身", "长平先赊刀"])
 	_check("table_cards", WHO.keys().all(func(k): return str(ents[k].card) != "" and not str(ents[k].card).contains("\\")))
 	_check("table_line_78", W.NETS.all(func(i): return str(ents.w78.proj[str(i)].line).contains("×%d%%" % int(ents.w78.b1c.mpct))))
@@ -203,7 +203,9 @@ func _trace(key: String, setup: Callable) -> String:
 
 func _common(key: String) -> void:
 	var bare := _trace(key, func(_s, a): _exclusive(a, ""))
-	_check(key + "_off_same", bare.length() > 200 and bare == _trace(key, func(_s, a): _exclusive(a, key)), bare.length())
+	_check(key + "_off_same", bare.length() > 200 and bare == _trace(key, func(_s, a):
+		_exclusive(a, key)
+		_off(key)), bare.length())
 	_check(key + "_module_off_same", bare == _trace(key, func(_s, a):
 		_exclusive(a, key)
 		_on(key)

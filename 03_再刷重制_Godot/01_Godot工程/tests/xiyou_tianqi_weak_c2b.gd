@@ -46,7 +46,7 @@ func _hit_rows(logs: Array, u, t = null) -> Array:
 func _table2() -> void:
 	for k in NAMES:
 		var e: Dictionary = XTianqiWeakAffix.data().entries[k]
-		_check(k + "_row", e.name == NAMES[k] and not bool(e.enabled) and str(e.card) != "" and not str(e.card).contains("\\*"), e.name)
+		_check(k + "_row", e.name == NAMES[k] and bool(e.enabled) == (k != "w48") and str(e.card) != "" and not str(e.card).contains("\\*"), e.name)
 		_on(k)
 	var lg := _logic([10, 12, 58])
 	for row in [[10, "w10"], [12, "w12"], [58, "w58"]]:
