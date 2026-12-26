@@ -369,6 +369,7 @@
     "XTianqiSave.section": "T901：demon_crown.gd 只在 _tq_local(s)（即 XTianqi.active(s) 为真）时才调 _tq_sec(s)，西游发行包里 XTianqi.active 恒 false，走不到；真脚本在非天启档也返回不落盘空字典",
     "XTianqiGearCard.base_params": "T907：装备页取主属性，只在 XTianqiGearCard.on() 为真时调；空壳 on() 恒 false，西游档走 XTianqiGear.effective_params",
     "XTianqiGearCard.bought": "T907：商店「变化」，只在 XTianqiGearCard.on() 为真时调，西游档走旧比法",
+    "XTianqiSkills.gear_counter": "T941：battle_logic._invoke_core 末尾 append_array 它的返回，西游档真脚本也恒返回 []（卡开关关着第一句就回）",
     "XTianqiGearCard.flat_rows": "T907：装备详情页，只在 XTianqiGearCard.applies 为真时调，西游档走 XHelpCard.detail_rows",
     "XTianqiGearCard.pack_pages": "T907：商人页分页，只在 XTianqiGearCard.applies 为真时调，西游档走本页自己的 pack_pages",
     "XTianqiAffixText.grade_name": "T907：熔炼选条行首小方块（\\TQG）才画，西游文字里没有这个代码"
