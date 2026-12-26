@@ -17,7 +17,7 @@
 
 ## 交接板
 
-- 下一步：合批 T957（如与 T959 同批合并，在 T959 的 `XSkinCard.try_tap_at` 补传第 5 参数 `str(st_hit.get("target", ""))`，并在 `skin_gear_detail.gd` 合并 `row_hints` 与 `flavor` 过滤）
+- 下一步：合批 T957（已并入本机 `batch/qifeng-1226g` `da062f077`，完成 `XSkinCard.try_tap_at` 第 5 参数透传与 `skin_gear_detail.gd` 风味文字过滤语义合并）
 - 用户试玩说明：在启封档背包或装备页查看腾云斡旋势（2003）、名刀黑日（1658）、极光剑一（4002）、"治疗大师"（3843）、"治疗之神"（3864）等装备并点开状态名弹窗，弹窗数值已与卡面及实战实得数一致。
 - 需要用户决定：无
 
@@ -28,14 +28,15 @@
 ## 验证与云端说明
 
 - **本机专项与直接相关回归（单机每次 1 个 Godot，均带 `--audio-driver Dummy`）**：
-  - `xiyou_t957_state_tip_target.tscn`：23/23 通过（5 件逐件断言卡面＝弹窗＝实战；全装备卡 404 条 exact 行 / 453 处可点对不上为 0；全技能卡 300+ 条完整说明 / 500+ 处可点对不上为 0；状态页照旧；分不清对象写状态本身不猜；西游档零变动）
+  - `xiyou_t957_state_tip_target.tscn`：24/24 通过（5 件逐件断言卡面＝弹窗＝实战；掉落物详情面板 `XSkinDropDetail` 点击状态按行对象写数；全装备卡 404 条 exact 行 / 453 处可点对不上为 0；全技能卡 300+ 条完整说明 / 500+ 处可点对不上为 0；状态页照旧；分不清对象写状态本身不猜；西游档零变动）
+  - `xiyou_t959_drop_detail.tscn`：55/55 通过
   - `xiyou_tianqi_state_text.tscn`：99/99 通过（`TIP_OTHER` 豁免名单已清零）
-  - `xiyou_tianqi_skill_category.tscn`：77/77 通过
   - `xiyou_tianqi_gear_card.tscn`：138/138 通过
-  - `xiyou_skill_list_tap.tscn`：66/66 通过
-  - `xiyou_tianqi_t566.tscn`：20/20 通过
-  - `xiyou_tianqi_shuxing_rule.tscn`：61/61 通过
-- **发行空壳检查**：`python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check` 退出码 0（161 个脚本，1763 个函数都有）。
+  - `xiyou_tianqi_skill_category.tscn`：77/77 通过
+  - `xiyou_transfer.tscn`：53/53 通过
+  - `xiyou_t960_gear_book_fx.tscn`：46/46 通过
+  - （合入前另已跑过 `xiyou_skill_list_tap.tscn` 66/66、`xiyou_tianqi_t566.tscn` 20/20、`xiyou_tianqi_shuxing_rule.tscn` 61/61）
+- **语法与发行空壳检查**：`语法检查.py` 1788 个 `.gd` 0 问题；`python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check` 退出码 0（163 个脚本，1773 个函数都有）。
 - **云端**：没跑云端。原因：派单与公共规矩 v1.13 要求本单只跑专项和直接相关几场，整套回归留给合批。
 
 ## 实机截图（已入仓，均已逐张核对）

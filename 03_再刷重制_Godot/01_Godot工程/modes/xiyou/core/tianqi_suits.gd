@@ -673,7 +673,7 @@ static func _active_sig_cfg(a, key: String) -> Dictionary:
 
 
 static func _boss_scale(b) -> float:
-	if b is XEnemy and (bool(b.boss_difficulty_boss) or bool(XEnemy.boss_id(int(b.enemy_id)))):
+	if b is XEnemy and XTianqiCombat.boss_or(b, bool(b.boss_difficulty_boss) or bool(XEnemy.boss_id(int(b.enemy_id)))):
 		return 0.5
 	return 1.0
 

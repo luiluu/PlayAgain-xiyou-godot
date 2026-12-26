@@ -513,7 +513,7 @@ func _draw_body() -> void:
 			var base_col: Color = row_colors(r)[1]
 			var row_target := str(r.get("state_target", ""))
 			var row_hints: Array = ([int(r.sid)] + _state_hints) if int(r.get("sid", 0)) > 0 else _state_hints
-			var st_spans := XTianqiStateTip.find_spans(text, row_hints) if scan_st and not dim else []
+			var st_spans := XTianqiStateTip.find_spans(text, row_hints) if scan_st and not dim and not bool(r.get("flavor", false)) else []
 			var lx := _label_w(r)
 			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
 				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:

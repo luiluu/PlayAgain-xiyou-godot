@@ -5,7 +5,7 @@ extends XBossStatusPanel
 ## 全是 XBossStatusPanel 原来的逻辑；详情框的几何（480×400、页签行、每条 68 高、页脚）也照旧，所以点哪里做什么不变。
 ## - 折叠行：一排胶囊居中——（首领血弧没在画这只时先放一枚名字胶囊）最多 2 个状态（图标＋「名字 回合」，异常橙边橙字）、
 ##   多出来的「+N」、最后「详情 ▾」（旧金边、像按钮；小A文字审 #189 建议做成明显的按钮）。天启篇元素牌组（弱／抗／免疫）在下面一行小字。
-## - 有血弧时贴在弧下（XSkinBossArc.arc_bottom()＋40），没有时在画面顶上 16。
+## - 有血弧时贴在弧下（XSkinBossArc.arc_bottom()＋40），没有时在画面顶上 16；启封里弧画着另一只首领时也贴在弧下、先放名字（T945）。
 ## - 详情：黑面板、旧金标题、页签用红乙选中条，异常橙、增益绿（提升色）。
 
 const ROW_H := 40.0
@@ -18,15 +18,27 @@ const PROFILE_COLOR := Color("9be4ff")
 ## 战斗里的首领血弧（XSkinBattle.boss_panel 设）；它在画同一只首领时胶囊排在弧下、不再放名字胶囊
 var arc: XBossHpBar
 var _caps: Array = []
+## T821 复核补项：折叠胶囊行与弱抗行沉到战技／物品列表（z 6）下面，展开后的详情弹窗维持绝对 z 11；
+## 列表与折叠行相交时放行列表覆盖区内的点击给战斗列表（不隔着列表点开「详情」）。false＝退回原 z 11 行为
+static var UNDER_BATTLE_LIST := true
+var _saved_tooltip := ""
 
 
 func _ready() -> void:
 	super._ready()
+	if UNDER_BATTLE_LIST:
+		z_index = 5
+		detail.z_index = 6
 	bar.clip_contents = false
 
 
 func arc_shows_boss() -> bool:
 	return arc != null and is_instance_valid(arc) and arc.visible and arc.battler == battler and arc.layout_alpha > 0
+
+
+## 血弧在画另一只首领（T945：启封双首领刚打到第二只，如银角）：胶囊照样排在弧下、前面带名字，不压住弧和头像。西游档照旧
+func arc_shows_other() -> bool:
+	return XTianqiCombat.on() and arc != null and is_instance_valid(arc) and arc.visible and arc.battler != battler and arc.layout_alpha > 0
 
 
 static func turns_text(row: Dictionary) -> String:
@@ -53,8 +65,16 @@ func capsules() -> Array:
 		var nm := XBossStatus.clean(battler.display_name())
 		var tf := XUiSkin.font("title")
 		out.append({"kind": "name", "text": nm, "icon": 0, "w": tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28.0})
+	var enrage_list := _tq_enrage()
+	for er in enrage_list:
+		var et := str(er.get("badge", ""))
+		et = XSkinOTBBar.fit(f, et, 220.0, CAP_FS)
+		var e_icon := int(er.get("icon", 0))
+		out.append({"kind": "enrage", "text": et, "icon": e_icon,
+			"w": f.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + (44.0 if e_icon > 0 else 40.0)})
 	var all := XBossStatus.entries(battler)
-	for i in range(mini(all.size(), 2)):
+	var max_states := 1 if (not enrage_list.is_empty() and not arc_shows_boss()) else 2
+	for i in range(mini(all.size(), max_states)):
 		var row: Dictionary = all[i]
 		var t := str(row.name)
 		var tt := turns_text(row)
@@ -64,8 +84,8 @@ func capsules() -> Array:
 		var has_icon := int(row.icon) > 0
 		out.append({"kind": "state", "bad": row.kind == "Debuff", "text": t, "icon": int(row.icon),
 			"w": f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + (40.0 if has_icon else 28.0)})
-	if all.size() > 2:
-		var more := "+%d" % (all.size() - 2)
+	if all.size() > max_states:
+		var more := "+%d" % (all.size() - max_states)
 		out.append({"kind": "more", "text": more, "icon": 0, "w": f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + 24.0})
 	var d := "收起 ▴" if open else "详情 ▾"
 	out.append({"kind": "detail", "text": d, "icon": 0, "w": f.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + 28.0})
@@ -82,6 +102,45 @@ func caps_width() -> float:
 func refresh(force := false) -> void:
 	_caps = capsules()
 	super.refresh(force)
+	if bar != null:
+		_saved_tooltip = bar.tooltip_text
+		if _list_overlaps_bar():
+			bar.tooltip_text = ""
+
+
+func _active_list_rect() -> Rect2:
+	if not UNDER_BATTLE_LIST:
+		return Rect2()
+	var p := get_parent()
+	var sc := p.get_parent() if p != null else null
+	if sc == null or not ("list_win" in sc):
+		return Rect2()
+	var lw = sc.get("list_win")
+	if lw == null or not is_instance_valid(lw) or not (lw is Control):
+		return Rect2()
+	var ctrl := lw as Control
+	if not ctrl.visible or not ctrl.is_visible_in_tree():
+		return Rect2()
+	if lw is XBattleList and not (lw as XBattleList).active:
+		return Rect2()
+	return Rect2(ctrl.position, ctrl.size)
+
+
+func _list_overlaps_bar() -> bool:
+	if bar == null:
+		return false
+	var lr := _active_list_rect()
+	return lr.has_area() and lr.intersects(Rect2(position + bar.position, bar.size))
+
+
+func _on_bar_input(event: InputEvent) -> void:
+	if _left_press(event):
+		var lr := _active_list_rect()
+		if lr.has_area():
+			var ev_ui := position + bar.position + (event as InputEventMouseButton).position
+			if lr.has_point(ev_ui):
+				return
+	super._on_bar_input(event)
 
 
 func _bar_height() -> float:
@@ -98,7 +157,7 @@ func _layout() -> void:
 	if not prof.is_empty():
 		var line := _profile_line(prof)
 		w = maxf(w, XUiSkin.font("body").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 8.0)
-	var y := (XSkinBossArc.arc_bottom() + 40.0) if arc_shows_boss() else TOP_NO_ARC
+	var y := (XSkinBossArc.arc_bottom() + 40.0) if arc_shows_boss() or arc_shows_other() else TOP_NO_ARC
 	bar.size = Vector2(w, bh)
 	bar.position = Vector2(roundf(BOX.x / 2.0 - w / 2.0), y)
 	var help: Rect2 = help_source.call() if help_source.is_valid() else Rect2()
@@ -106,6 +165,16 @@ func _layout() -> void:
 	var dy := maxf(12.0, minf(y + bh + 8.0, BOX.y - DETAIL_H - 12.0))
 	detail.position = Vector2(dx, dy)
 	detail.visible = open and not (help.has_area() and Rect2(dx, dy, DETAIL_W, DETAIL_H).intersects(help))
+	var lr := _active_list_rect()
+	var bar_ui := Rect2(position + bar.position, bar.size)
+	if lr.has_area() and lr.intersects(bar_ui):
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE if lr.encloses(bar_ui) else Control.MOUSE_FILTER_PASS
+		if bar.tooltip_text != "":
+			bar.tooltip_text = ""
+	else:
+		bar.mouse_filter = Control.MOUSE_FILTER_STOP
+		if bar.tooltip_text != _saved_tooltip:
+			bar.tooltip_text = _saved_tooltip
 
 
 func _profile_line(prof: Dictionary) -> String:
@@ -145,6 +214,28 @@ func _paint_bar(c: XMVCanvas) -> void:
 			"name":
 				_capsule(ci, r, Color(XUiSkin.GOLD, 0.6))
 				_txt(c, XUiSkin.font("title"), str(cap.text), r.position.x, 0, r.size.x, "center", name_ink(str(cap.text)), 18, ROW_H)
+			"enrage":
+				var wc := XUiSkin.down_c().lerp(XUiSkin.SEL_LINE, 0.4)
+				var efill := Color(XUiSkin.bg_c().lerp(XUiSkin.SEL_FILL, 0.34), 0.95)
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = efill
+				sb.border_color = Color(wc, 0.96)
+				sb.set_border_width_all(2)
+				sb.set_corner_radius_all(int(r.size.y / 2.0))
+				sb.anti_aliasing = true
+				sb.draw(ci, r)
+				var etx := x + 15.0
+				if int(cap.icon) > 0:
+					var etex := XUiSkin.icon(int(cap.icon))
+					if etex != null:
+						c.draw_texture_rect(etex, XUiSkin.inline_icon_rect(x + 8.0, 20.0, 24.0, CAP_FS) if XUiSkin.detail_on() else Rect2(x + 8.0, 8.0, 24.0, 24.0), false)
+					etx = x + 37.0
+				else:
+					var dcy := ROW_H / 2.0
+					var dcx := x + 16.0
+					c.draw_colored_polygon(PackedVector2Array([Vector2(dcx, dcy - 5.0), Vector2(dcx + 5.0, dcy), Vector2(dcx, dcy + 5.0), Vector2(dcx - 5.0, dcy)]), wc)
+					etx = x + 28.0
+				_txt(c, f, str(cap.text), etx, 0, r.end.x - etx, "left", XUiSkin.TEXT_HI, CAP_FS, ROW_H)
 			"state":
 				var bad := bool(cap.bad)
 				_capsule(ci, r, XUiSkin.down_c() if bad else Color(XUiSkin.line_c(), 0.5))

@@ -108,6 +108,7 @@ func _run() -> void:
 
 	await _test_five_gears(a, mate, foe, lg, card, det)
 	await _test_same_name_w4002(a, card)
+	await _test_drop_detail_panel(host)
 	_test_full_gear_scan(a)
 	_test_full_skill_scan(a)
 	_test_status_page_unchanged(a, mate, foe)
@@ -211,6 +212,55 @@ func _test_same_name_w4002(a: XActor, card: XSkinCard) -> void:
 		and str(r840.popup.get("effect", "")) == "双攻 −35%",
 		{"839": r839.popup.get("effect", ""), "840": r840.popup.get("effect", "")})
 	card.close_state_popup()
+
+
+## 额外确认：从掉落物详情面板（XSkinDropDetail，T959）点状态，弹窗也按那一行的对象写数（覆盖 self / ally / enemy）
+func _test_drop_detail_panel(parent: Control) -> void:
+	var panel := XSkinDropDetail.new()
+	parent.add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.position = Vector2.ZERO
+	panel.size = Vector2(1280, 720)
+	await get_tree().process_frame
+	var cases := [
+		{"kind": "weapon", "kind_int": 2, "gid": 1201, "sid": 145, "target": XTianqiStateTip.TARGET_SELF, "want": "火焰伤害 +30%"},
+		{"kind": "weapon", "kind_int": 2, "gid": 2003, "sid": 336, "target": XTianqiStateTip.TARGET_ALLY, "want": "爆伤 +200%"},
+		{"kind": "weapon", "kind_int": 2, "gid": 1658, "sid": 298, "target": XTianqiStateTip.TARGET_ENEMY, "want": "伤害 +50%"},
+		{"kind": "weapon", "kind_int": 2, "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_ENEMY, "want": "暴击率提高到上限"},
+		{"kind": "armor", "kind_int": 3, "gid": 3864, "sid": 413, "target": XTianqiStateTip.TARGET_ALLY, "want": "爆伤 +75%"},
+	]
+	var bad := []
+	for c in cases:
+		var it := XGear.template(str(c.kind), int(c.gid))
+		panel.open_for({"kind": int(c.kind_int), "id": int(c.gid), "item": it, "rate": 0.05})
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var found := {}
+		for h in panel.card.state_hits():
+			if int(h.state_id) == int(c.sid):
+				found = h
+				break
+		if found.is_empty():
+			bad.append([c.gid, c.sid, "no_hit", panel.card.state_hits()])
+			continue
+		var r: Rect2 = found.rect
+		if r.position.y < 0.0 or r.end.y > panel.card.size.y:
+			panel.scroll_by(r.position.y - 24.0)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			for h2 in panel.card.state_hits():
+				if int(h2.state_id) == int(c.sid):
+					found = h2
+					break
+		var tapped := panel.card.try_tap_at((found.rect as Rect2).get_center())
+		var pop := panel.card.state_popup_data()
+		var eff := str(pop.get("effect", ""))
+		if not tapped or panel.card.open_state_id() != int(c.sid) or panel.card.open_state_target() != str(c.target) or not eff.contains(str(c.want)):
+			bad.append([c.gid, c.sid, tapped, panel.card.open_state_id(), panel.card.open_state_target(), c.target, eff, c.want])
+		panel.card.close_state_popup()
+	panel.close()
+	panel.queue_free()
+	_check("掉落物详情面板点状态按行对象写数（self/ally/enemy 五件）", bad.is_empty(), bad)
 
 
 ## 2a. 全装备卡扫描（含表外深渊武器）：每条状态行点开弹窗，与卡面文本对不上的为 0

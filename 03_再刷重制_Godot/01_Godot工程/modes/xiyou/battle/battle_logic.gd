@@ -1651,6 +1651,7 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiXinmoTraits.start_turn(self))  # 天启篇心魔特点（T319）：盗形双数回合剥增益、影劫蓄势、同堕重算队伍烙印
 	turn_start_logs.append_array(XTianqiQiling.start_turn(self))  # 法宝浸染器灵（T599）：回合开始
 	turn_start_logs.append_array(XFleeSpirit.on_turn_start(self))  # T787：逃跑之灵第 3 回合开始逃跑（及回合初 DoT 致死检查）
+	turn_start_logs.append_array(XTianqiBossEnrage.start_turn(self))  # T821（D436）：启封定回合秒杀首领战前一回合醒目警告（西游档空）
 
 
 ## 取出下一位行动者；本回合结束时返回 null。
@@ -4384,6 +4385,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	# 天启篇去全队 ×6（O-470）：先还原成原来的伤害（÷dealt_scale），吸血量再按攻击方自己的血量缩（heal_scale）；西游档两个都是 1
 	var steal := XLifeSteal.amount(u, item, damage / XTianqiNoX6.dealt_scale(u, t)) * XTianqiNoX6.heal_scale(u)
 	if XGuardianRework.LIFESTEAL_CAP and XTianqi.active(XState.current): steal = XGuardianRework.steal_cap(u, item, damage, steal)  # T392 守层者高倍吸血按天启篇难度封顶
+	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal)  # T945 名刀饮血：跟词条吸血共用每次施放 20% 的顶
 	if steal <= 0.0:
 		return
 	for row in XLifeSteal.push_rows(u):

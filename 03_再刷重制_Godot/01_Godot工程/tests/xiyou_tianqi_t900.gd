@@ -15,6 +15,7 @@ func _run() -> void:
 	XGojo.unlock_override = 1
 	_warm()
 	_warm_guards()
+	await _warm_leave()
 	_speedups()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -92,6 +93,56 @@ func _warm_guards() -> void:
 	XState.current = s
 	_check("xiyou_off", not XTianqi.active(s) and not XSmartAI.warm_begin(logic, a))
 	XState.current = logic.state
+
+
+## 只借指令那一段：不搭界面，手动窗打开就记一笔
+class Cmd extends XBattleScene:
+	var manual := 0
+	func _ready() -> void:
+		set_process(false)
+	func _process(_d: float) -> void:
+		pass
+	func _set_active(_b: XActor) -> void:
+		pass
+	func _command_for(_u: XActor):
+		manual += 1
+		return [null, null]
+
+
+## T945：分帧等待时玩家关了自动、或战斗界面被撤走：不再替他选招，预先算的也放掉
+func _warm_leave() -> void:
+	for how in ["keep", "auto_off", "leave"]:
+		var logic: XBattleLogic = _setup([1, 100, 131, 107], 394)[1]
+		logic.auto = true
+		var sc := Cmd.new()
+		sc.logic = logic
+		add_child(sc)
+		var a := _actor(logic, 100)
+		XSmartAI.warm_begin(logic, a)
+		_check("warm_many_frames_" + how, XSmartAI.warm_step())  # 一帧算不完，下面才真的等到帧
+		var hits := XSmartAI.warm_hits
+		var box := []
+		var go := func(): box.append(await sc._command(a))
+		go.call()
+		_check("warm_waits_" + how, box.is_empty() and not XSmartAI._warm.is_empty())
+		if how == "auto_off":
+			logic.auto = false
+		elif how == "leave":
+			remove_child(sc)
+			_check("warm_leave_drops", XSmartAI._warm.is_empty())
+		for i in 200:
+			if not box.is_empty():
+				break
+			await get_tree().process_frame
+		var r = box[0] if not box.is_empty() else null
+		match how:
+			"keep":
+				_check("warm_keep_auto", r is Array and r[0] is Dictionary and sc.manual == 0 and XSmartAI.warm_hits == hits + 1, r)
+			"auto_off":
+				_check("warm_auto_off_manual", sc.manual == 1 and r is Array and r[0] == null and XSmartAI._warm.is_empty(), [sc.manual, r])
+			"leave":
+				_check("warm_leave_stops", r is String and r == "escaped" and sc.manual == 0, [sc.manual, r])
+		sc.free()
 
 
 func _speedups() -> void:

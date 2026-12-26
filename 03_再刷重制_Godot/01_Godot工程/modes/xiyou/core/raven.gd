@@ -178,7 +178,7 @@ static func soul_gain(e) -> int:
 	if e.elite:
 		gain *= 3
 	var meta: Dictionary = e.data().get("meta", {})
-	if meta.has("boss") or meta.has("Boss"):
+	if XTianqiCombat.boss_or(e, meta.has("boss") or meta.has("Boss")):
 		gain *= 10
 	gain = mini(50, gain)
 	if _tq():  # 天启篇（第七期）：冥河断罪镰每次收魂多收 20%

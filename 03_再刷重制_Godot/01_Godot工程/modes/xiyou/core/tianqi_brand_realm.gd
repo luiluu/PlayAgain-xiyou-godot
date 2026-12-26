@@ -250,7 +250,7 @@ static func _boss_re() -> RegEx:
 	return _boss_re_c
 
 
-## 攻击方是否属于首领、使徒或骑士（迎锋 −6% 条件；援军／小怪／排除表 745/752/893 不算）
+## 攻击方是否属于首领、使徒或骑士（迎锋 −6% 条件；援军／小怪／排除表 745/752/893 不算）。首领问 XTianqiCombat.is_boss（T945），使徒另认
 static func is_boss_attacker(attacker, logic = null) -> bool:
 	if not attacker is XEnemy:
 		return false
@@ -268,7 +268,7 @@ static func is_boss_attacker(attacker, logic = null) -> bool:
 		if int(id) == int(e.enemy_id):
 			return false
 	var nm := str(e.data().get("name", ""))
-	if _boss_re().search(nm) != null:
+	if XTianqiCombat.boss_or(e, _boss_re().search(nm) != null):
 		return true
 	if logic != null:
 		for m in XTianqiBrand._ALIEN_METAS:
@@ -928,7 +928,7 @@ static func daofa_pojia_rate(attacker, target = null) -> float:
 		return 1.0
 	var ef := daofa_effect("pojia")
 	var pct := daofa_effective_pct(attacker, "pojia", int(ef.get("def_drop_pct", 10)))
-	if bool(ef.get("boss_half", true)) and target is XEnemy and (is_boss_attacker(target) or XZhenqi.is_boss_enemy(target)):
+	if bool(ef.get("boss_half", true)) and target is XEnemy and (is_boss_attacker(target) or XTianqiCombat.boss_or(target, XZhenqi.is_boss_enemy(target))):
 		pct = int(pct / 2)
 	return maxf(0.0, 1.0 - float(pct) / 100.0)
 
