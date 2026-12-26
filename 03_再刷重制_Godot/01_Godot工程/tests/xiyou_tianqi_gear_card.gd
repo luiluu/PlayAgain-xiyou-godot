@@ -528,7 +528,7 @@ func _t938_review_fixes(_s: XState) -> void:
 		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
 			bad_210.append([c[0], c[1], got])
 	_check("T938 P2-10 装备自带回生封顶 10%、回魔不动", bad_210.is_empty(), bad_210)
-	# P2-11：给敌人挂的元素承伤在启封牌组不生效时自动隐藏（动态按实战读取结果算），自身/队友保留；关掉牌组开关则自动写回
+	# P2-11：给敌人挂的元素承伤，卡面跟着实战走：T943 开着（默认）写出来，关掉就隐藏；自身／队友那份一直在。表里第 3、4 列是关着时该有、不该有的
 	var p211_cases := [
 		["armor", 2939, [], ["神圣击破", "神圣承伤"]],
 		["armor", 4288, [], ["赤珠指环", "火焰承伤"]],
@@ -549,11 +549,18 @@ func _t938_review_fixes(_s: XState) -> void:
 		["weapon", 4002, ["自身附加「陨星」"], ["斩魄"]],
 		["armor", 4330, ["自身附加「地渊」", "大地承伤 +200%", "黑暗承伤 +200%"], []],
 	]
+	var on_211 := {2939: ["神圣承伤 +15%"], 4288: ["火焰承伤 +30%"], 4292: ["奥术承伤 +88%"], 4536: ["所有元素承伤 −15%"], 4999: ["受到的雷电伤害 +10%"], 1406: ["所有元素承伤 +15%"], 1677: ["物理承伤 +30%"], 1680: ["火焰承伤 +35%", "物理承伤 −25%"], 1682: ["物理承伤 +30%"], 1708: ["所有元素承伤 +50%"], 1736: ["神圣承伤 +25%"], 1833: ["物理承伤 +15%"], 1843: ["目标附加「斩魄」\u3000物理承伤 +30%"], 1891: ["神圣承伤 +25%"], 2003: ["敌方全体「云势滔天」\u3000所有元素承伤 +30%"], 4002: ["目标附加「斩魄」\u3000物理承伤 +30%"], 4321: ["目标附加「天破」\u3000所有元素承伤 +30%"]}
 	var bad_211 := []
-	for c in p211_cases:
-		var got: String = flat_txt.call(c[0], c[1])
-		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
-			bad_211.append([c[0], c[1], got])
+	for on in [true, false]:
+		XTianqiElements.FOE_STATE_ELEM = on
+		for c in p211_cases:
+			var got: String = flat_txt.call(c[0], c[1])
+			if on and on_211.has(c[1]):
+				if not on_211[c[1]].all(func(x): return got.contains(x)):
+					bad_211.append(["开", c[1], got])
+			elif not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
+				bad_211.append(["关", c[0], c[1], got])
+	XTianqiElements.FOE_STATE_ELEM = true
 	var old_deck := XTianqiElements.DECK
 	XTianqiElements.DECK = false
 	var a4288_on: String = flat_txt.call("armor", 4288)

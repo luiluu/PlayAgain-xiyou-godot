@@ -476,6 +476,10 @@ def xpower_state_params(note):
 LEGACY_APLUS_STATES = {244, 690, 764, 805, 652}
 
 
+# 我方挂给敌人的元素承伤实战读不读：跟着代码里的开关走（T943；XTianqiElements.FOE_STATE_ELEM）
+ENEMY_ELEM_OFF = re.search(r"static var FOE_STATE_ELEM := true", (MODE / "core/tianqi_elements.gd").read_text(encoding="utf8")) is None
+
+
 def state_is_elem_rate_only(rec):
     """状态是否仅靠特性 11（元素承伤）生效（用于敌方元素承伤不生效时的判断，含 ST 1409 龙虎）"""
     if not rec:
@@ -501,7 +505,7 @@ def state_is_elem_rate_only(rec):
     return True
 
 
-def state_has_real_effect(rec, live_pool=None, to_enemy=False, enemy_elem_off=True):
+def state_has_real_effect(rec, live_pool=None, to_enemy=False, enemy_elem_off=ENEMY_ELEM_OFF):
     """按实战数据判断一个状态是否真的有任何生效能力（不含空壳、不含损坏的 G_ShuXing、不含 T826 已清掉的再动、stop 停用倍率与启封不生效的敌方元素承伤）"""
     if not rec:
         return False
@@ -635,7 +639,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
             if (nm_key, to_enemy) not in live_pairs:
                 bad_rows = [b for _, b in state_rows if nm_key and nm_key in _norm_st_name(b) and (_row_is_enemy(b) == to_enemy)]
                 if bad_rows:
-                    why_dead = "启封敌人元素弱抗按本层牌组结算，状态元素承伤不生效，不应上卡" if (to_enemy and state_is_elem_rate_only(st)) else "状态无真实生效能力（空壳、损坏 <G_ShuXing> 或 T826 已清再动），不应上卡"
+                    why_dead = "启封敌人元素弱抗按本层牌组结算，状态元素承伤不生效，不应上卡" if (ENEMY_ELEM_OFF and to_enemy and state_is_elem_rate_only(st)) else "状态无真实生效能力（空壳、损坏 <G_ShuXing> 或 T826 已清再动），不应上卡"
                     put("miss", "状态 %d「%s」" % (sid, nm), "%s：「%s」" % (why_dead, bad_rows[0][:80]))
             continue
 
@@ -758,7 +762,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                     if not re.search(r"每段承伤\s*[−-]%s" % re.escape(want_s), body_part):
                         put("miss", "状态 %d「%s」每段承伤" % (sid, nm), "实战应为 −%s，卡面为「%s」" % (want_s, body_part[:80]))
 
-            # 通道 5d（P2-11 & P3-8）：Trait 11 元素承伤（敌方状态禁写元素承伤；我方状态按相加核对）
+            # 通道 5d（P2-11 & P3-8）：Trait 11 元素承伤（敌我两边都按相加核对；FOE_STATE_ELEM 关着时敌方禁写）
             t11_add = collections.Counter()
             for tr in st.get("traits", []):
                 if int(tr["code"]) == 11:
@@ -767,7 +771,8 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                         t11_add[eid] += float(tr["value"]) - 1.0
             t11_add = {e: dv for e, dv in t11_add.items() if abs(dv) > 1e-9}
             if t11_add:
-                if to_enemy:
+                side = "敌方" if to_enemy else "我方"
+                if to_enemy and ENEMY_ELEM_OFF:
                     if re.search(r"(?:所有元素|物理|火焰|寒冰|大地|雷电|自然|奥术|神圣|黑暗)承伤|受到的.{0,4}伤害\s*[+−-]", body_part):
                         put("miss", "状态 %d「%s」敌方元素承伤" % (sid, nm), "启封敌方状态元素承伤不生效，不应写上卡：「%s」" % body_part[:80])
                 else:
@@ -776,13 +781,13 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                         sgn = r"\+" if dv0 > 0 else r"[−-]"
                         want_s = fmt_num(abs(dv0) * 100.0) + "%"
                         if not re.search(r"所有元素承伤\s*%s%s" % (sgn, re.escape(want_s)), body_part):
-                            put("miss", "状态 %d「%s」我方元素承伤" % (sid, nm), "我方状态元素承伤相加应为「所有元素承伤 %s%s」，卡面为「%s」" % ("+" if dv0 > 0 else "−", want_s, body_part[:80]))
+                            put("miss", "状态 %d「%s」%s元素承伤" % (sid, nm, side), "状态元素承伤相加应为「所有元素承伤 %s%s」，卡面为「%s」" % ("+" if dv0 > 0 else "−", want_s, body_part[:80]))
                     else:
                         for eid, dv in t11_add.items():
                             sgn = r"\+" if dv > 0 else r"[−-]"
                             want_s = fmt_num(abs(dv) * 100.0) + "%"
-                            if not re.search(r"(?:%s|所有元素)承伤\s*%s%s" % (EL[eid], sgn, re.escape(want_s)), body_part):
-                                put("miss", "状态 %d「%s」我方元素承伤 %s" % (sid, nm, EL[eid]), "我方状态元素承伤相加应为 %s%s，卡面为「%s」" % ("+" if dv > 0 else "−", want_s, body_part[:80]))
+                            if not re.search(r"(?:(?:%s|所有元素)承伤|受到的%s伤害)\s*%s%s" % (EL[eid], EL[eid], sgn, re.escape(want_s)), body_part):
+                                put("miss", "状态 %d「%s」%s元素承伤 %s" % (sid, nm, side, EL[eid]), "状态元素承伤相加应为 %s%s，卡面为「%s」" % ("+" if dv > 0 else "−", want_s, body_part[:80]))
 
             # 4) 命中/闪避/暴击(含敌方上限 P3-9)/暴击闪避/魔闪/反射/反击/回复(含回血封顶 P2-9 & 首领掉血封顶 P3-7)
             x22 = collections.Counter()
@@ -1137,7 +1142,7 @@ def linked(kind, rec, card, tb, states, names, loose_ids=(), probe=False, live_p
     if kind == "push":   # 状态说明不全时照写原句：要有带触发词的那句
         st_note = str(rec.get("note", ""))
         if not state_has_real_effect(rec, live_pool, to_enemy=to_enemy):
-            if to_enemy and state_is_elem_rate_only(rec):
+            if ENEMY_ELEM_OFF and to_enemy and state_is_elem_rate_only(rec):
                 return False, "启封敌人元素弱抗按本层牌组结算，状态元素承伤不生效（XTianqiElements.element_rate_for）"
             if int(rec.get("id", 0)) in LEGACY_APLUS_STATES:
                 return False, "再动、攻击次数、再释放在启封九线停用（T826 清理旧装再动状态）"
