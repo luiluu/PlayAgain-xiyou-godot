@@ -373,8 +373,8 @@ func actor(id: int) -> XActor:
 func add_actor_op(op: Dictionary) -> void:
 	actor_ops.append(op)
 	for a in actors.values():
-		if XTianqiPlaceholders.hidden(a.actor_id, self):
-			continue  # 核查 P1-1：延期全员操作不对隐藏占位角色生效
+		if XTianqiPlaceholders.absent(a.actor_id, self):
+			continue  # 核查 P1-1：延期全员操作不对隐藏占位角色生效；档里真有、没解锁的照学（T922 二期）
 		_apply_actor_op(a, op)
 		a.refresh_passive()
 

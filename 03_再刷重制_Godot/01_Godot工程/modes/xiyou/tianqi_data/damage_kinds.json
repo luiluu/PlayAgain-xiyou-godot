@@ -726,6 +726,11 @@
    "type": "physical",
    "from": "hit"
   },
+  "abyss:extra": {
+   "name": "深渊新武器 特效追加",
+   "type": "main",
+   "from": "hit"
+  },
   "weapon:splash": {
    "name": "武器溅射",
    "type": "main",

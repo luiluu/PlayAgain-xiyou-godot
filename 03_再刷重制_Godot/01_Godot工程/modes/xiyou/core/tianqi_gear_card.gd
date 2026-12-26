@@ -531,7 +531,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 
 
 ## 名目的颜色：T888 的属性色（XStatText），表里没有的几样借同类的，不另起颜色
-const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
+const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
 	"魔耗": "mp", "充能": "tp", "攻速": "agi", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen"}
 
 
@@ -2251,6 +2251,17 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var whole := _bare(str(XHelpCard.plain(str(obj.get("description", "")))))
 		lines = lines.filter(func(l): return not whole.contains(_bare(str(l))))
 		desc = desc.filter(func(l): return not whole.contains(_bare(str(l))))
+	var abyss := XTianqiAbyssWeapons.row(int(obj.get("base", obj.get("id", 0)))) if XTianqiAbyssWeapons.on() and XHelpCard.kind_of(obj) == "weapon" and not XTianqiGear.borrowed_base(obj) else {}
+	if not abyss.is_empty():  # T931/T932 深渊武器：减伤、装备攻次、独有特效从数据直出，不让 parse 拆句误删
+		lines = lines.filter(func(l):
+			var s := str(l)
+			if s.begins_with("特效："):
+				return false
+			if abyss.has("damage_reduction_pct") and s.begins_with("所受伤害"):
+				return false
+			if int(abyss.get("attack_times", 0)) > 0 and s.begins_with("攻击次数"):
+				return false
+			return true)
 	var mount := XTianqiGear.plain_mount(obj)
 	var both := stats(obj)
 	var st: Dictionary = both.cap
@@ -2295,9 +2306,13 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var sks := skill_rows(src, note, actor)
 		var fixed := fixed_fx(obj)
 		own.append_array(fixed.nums)
+		if not abyss.is_empty() and abyss.has("damage_reduction_pct"):
+			own.append({"num": "−%d%%" % int(abyss.damage_reduction_pct), "name": "所受伤害", "spans": name_spans("所受伤害"), "key": "abyss_dr", "group": GROUPS[1]})
 		var grow := growth_rows(obj)
 		var p := parse(src, lines, st, note, push, not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty(), (sks.raw as Dictionary).merged(both.raw, true), fixed.texts, not grow.is_empty(), bool(sks.when), dead_push)
 		kv.append_array(atk)
+		if not abyss.is_empty() and int(abyss.get("attack_times", 0)) > 0:
+			kv.append({"label": "普攻", "text": "攻击次数 +%d（额外一击伤害 50%%）" % int(abyss.attack_times), "color": XUiSkin.TEXT})
 		kv.append_array(p.extra.filter(func(e): return e.label == "普攻"))
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
 		var learnt := "".join(PackedStringArray(sks.rows.map(func(r): return str(r.text))))
@@ -2319,6 +2334,8 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		for e in p.extra:
 			e["color"] = e.get("color", XUiSkin.TEXT)
 			kv.append(e)
+		if not abyss.is_empty():
+			kv.append({"label": "附加", "text": "「%s」　%s" % [str(abyss.effect_name), str(abyss.effect_text)], "color": XUiSkin.TEXT})
 		var big := XActor._num(src.get("meta", {}).get("SvPngFd", 0))
 		if big > 1.0 and not p.extra.any(func(e): return str(e.text).contains("体型")):
 			kv.append({"label": "附加", "text": "战斗中体型变为 %s 倍" % _n(big), "color": XUiSkin.TEXT})

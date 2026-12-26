@@ -426,6 +426,19 @@
    "n": 1,
    "why": "XDamage 算完（抗性在里面）再扣"
   },
+  "core/tianqi_abyss_weapons.gd::_prayer": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "三祷给全队回血"
+  },
+  "core/tianqi_abyss_weapons.gd::_strike": {
+   "kind": "从实扣折",
+   "n": 1,
+   "why": "从已经打出（减过抗性）的伤害折",
+   "mechs": [
+    "abyss:extra"
+   ]
+  },
   "core/tianqi_brand_realm.gd::after_hit": {
    "kind": "不是伤害",
    "n": 1,
