@@ -153,4 +153,5 @@ func _run() -> void:
 		_say("  stat_list", _times(40, func(i): XTianqiGear.stat_list([L[i % L.size()]])))
 		_say("  base_params", _times(40, func(i): C.base_params(L[i % L.size()])))
 	kit.teardown()
-	get_tree().quit()
+	print('TEST_RESULT={"passed":1,"total":1,"note":"计时完"}')
+	get_tree().quit.call_deferred(0)

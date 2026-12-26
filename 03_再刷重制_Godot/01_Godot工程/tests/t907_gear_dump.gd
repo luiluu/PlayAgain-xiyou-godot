@@ -52,8 +52,10 @@ func _run() -> void:
 				"card": {} if card.is_empty() else {"cells": card.cells, "nums": card.nums.map(func(q): return [q.num, q.name]), "affix": card.affix.map(func(q): return [q.num, q.name]), "suits": card.suits.map(func(q): return [q.head, q.text]), "rows": card.rows.map(func(q): return [q.head, q.text]), "desc": card.desc, "sub": card.sub, "detail": card.detail}}
 	FileAccess.open(out, FileAccess.WRITE).store_string(JSON.stringify(all))
 	print("DUMP ", all.size())
+	var ok := all.size() > 0
 	kit.teardown()
-	get_tree().quit()
+	print("TEST_RESULT=" + JSON.stringify({"passed": 1 if ok else 0, "total": 1, "count": all.size()}))
+	get_tree().quit.call_deferred(0 if ok else 1)
 
 
 ## 这件挂的状态眼下叫什么（启封给一部分状态改了名）
