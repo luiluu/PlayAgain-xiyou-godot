@@ -5,8 +5,9 @@ extends Node
 ## 实战数从真人身上量：把状态挂上去读 param_state、traits_pi、xparam、sparam、受击脚本，再跟文字里的数对；T946 开、关各量一遍；西游档逐字照旧。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const C := preload("res://modes/xiyou/core/tianqi_gear_card.gd")
-const STAT := {"最大生命": [0], "最大魔法": [1], "物攻": [2], "物抗": [3], "魔攻": [4], "魔抗": [5], "敏捷": [6], "幸运": [7], "双攻": [2, 4], "双抗": [3, 5], "全属性": [0, 1, 2, 3, 4, 5, 6, 7]}
-const XP := {"闪避": [1], "暴击率": [2], "暴击闪避": [3], "魔闪": [4], "反射": [5], "反击": [6], "全闪避": [1, 3, 4]}
+const STAT := {"最大生命": [0], "最大魔法": [1], "物攻": [2], "物抗": [3], "魔攻": [4], "魔抗": [5], "敏捷": [6], "幸运": [7], "双攻": [2, 4], "双抗": [3, 5], "六维": [2, 3, 4, 5, 6, 7], "全属性": [0, 1, 2, 3, 4, 5, 6, 7]}
+const XP := {"闪避": [1], "暴击率": [2], "暴击闪避": [3], "魔法闪避": [4], "魔法反射": [5], "反击率": [6], "全闪避": [1, 3, 4]}
+const BOSS_CAP := "（对首领每回合至多 5%）"
 const EL := ["火焰", "寒冰", "大地", "雷电", "自然", "奥术", "神圣", "黑暗"]
 const SP := {"仇恨": 0, "受疗": 2, "魔耗": 4, "充能": 5}
 ## 受击脚本不是固定倍数（看防御、看剩余生命、封到 1 点、反伤），文字不写成百分比
@@ -111,6 +112,7 @@ func _run() -> void:
 	_layers(a)
 	_foe_elem(foe, ids)
 	_skill_details(a)
+	_merged(s, a)
 	# 撤掉这次的统一写法，上面的断言要红
 	C.STATE_FX_ONE = false
 	var old := _sweep(a, foe, gs, true)
@@ -157,6 +159,10 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			if r.id is int and r.id == id:
 				boss = str(r.description)
 		var card := C.state_effect(st, true)
+		if tip.contains(BOSS_CAP):  # 首领封顶那句只写在弹窗、首领面板、挂给敌人的卡；挂在自己人身上的页和卡不写
+			if page.contains(BOSS_CAP) or card.contains(BOSS_CAP):
+				bad["五处同一句"].append([id, "自己身上写了首领封顶", page, card])
+			tip = tip.replace(BOSS_CAP, "")
 		if not eng:
 			var real := _stat_real(a, b21)
 			for t in [tip, page, card] if page != "" else [tip, card]:
@@ -230,7 +236,7 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 	for id in [115, 285, 854, 963]:
 		_check("%d 减伤没生效就不写" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)) == "没有数值效果" and C.state_effect(XDB.rec("States", id)) == "")
 	# 脚本里才有的条件照留
-	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下一招：所有伤害 +30%"]]:
+	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下一招：伤害 +30%"]]:
 		_check("%d 条件没丢" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
 	# 装备卡：开关一关整张退回旧数
 	var row := func() -> String: return "".join(C.push_rows("<PushState0769:100%>").map(func(r): return str(r.text)))
@@ -344,6 +350,96 @@ func _skill_scan(a: XActor) -> Dictionary:
 			if norm.call(body) != norm.call(XTianqiStateTip.effect_text(XDB.rec("States", id))):
 				out.tip.append([int(r.id), id, body, XTianqiStateTip.effect_text(XDB.rec("States", id))])
 	return out
+
+
+## 并进 T898、协调补的五处：合写六维、混乱剑气的倍率、换刃只管一击、蛊毒的封顶、紫罗兰能量的奥术；再抽 10 个状态看四处同数同词
+func _merged(s: XState, a: XActor) -> void:
+	var tip := func(id: int) -> String: return XTianqiStateTip.effect_text(XDB.rec("States", id))
+	_check("双攻双抗敏捷幸运同数合写六维", tip.call(2031) == "六维 −5%" and tip.call(1105).contains("敏捷 −32%"), [tip.call(2031), tip.call(1105)])
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000946"))
+	_wear(a, [])
+	# 混乱剑气：每层扣（施加者敏捷＋物攻）×22.5
+	_check("混乱剑气写乘好的倍率", tip.call(550) == "每层每回合受到（敏捷 ＋ 物攻）×22.5 伤害", tip.call(550))
+	for e in XDB.rec("States", 550).effects:
+		if str(e.op) == "poison_tick":
+			var out := XStateEffects.PhaseValueProgram.new().run_phase(e.program, {"user": a, "target": lg.enemies[0], "origin": a, "phase": "regenerate", "state_id": 550, "item": {}, "variables": {}, "switches": {}}, 0.0, true, {"stacks": 2.0})
+			_check("混乱剑气两层＝结算", out.available and absf(float(out.value) - (a.agi + a.atk) * 45.0) < 1.0, [out, a.agi, a.atk])
+	# 换刃：身上有的时候，行动一次就没
+	var foe: XEnemy = lg.enemies[0]
+	a.add_state(10813)
+	var had: bool = a.state_ids.has(10813) and a.cri >= 1.0
+	lg.act(a, XDB.rec("Skills", 1), foe)
+	_check("换刃行动一次就没，写「下一击」", had and not a.state_ids.has(10813) and tip.call(10813) == "下一击：暴击率 +100%", [had, a.state_ids.has(10813), tip.call(10813)])
+	for id in [2721, 10813, 973]:  # 2721 是回合末才算的，作对照：证明这样放确实挂得上
+		_wear(a, [])
+		var tmp: Dictionary = XDB.rec("Skills", 10728).duplicate(true)
+		tmp.effects = [{"code": 21, "dataId": id, "value1": 1.0, "value2": 0.0}]
+		lg.act(a, tmp, a)
+		print("自己放招挂 %d：放完还在=%s" % [id, a.state_ids.has(id)])
+	_wear(a, [])
+	# 蛊毒：小怪每回合 72% 生命上限，首领封 5%
+	_check("蛊毒写 72% 带首领封顶", tip.call(181) == "每回合受到最大生命 72% 持续伤害（对首领每回合至多 5%）", tip.call(181))
+	for pair in [["小怪", 1], ["首领", foe.enemy_id]]:
+		var e := foe
+		if pair[0] == "小怪":
+			e = XEnemy.new()
+			e.enemy_id = 1
+			lg.enemies.append(e)
+		_wear(e, [181])
+		e.hp = e.mhp
+		var before := float(e.hp)
+		XExtDot.tick(lg, e, [])
+		print("蛊毒 %s 扣了生命上限的 %.3f" % [pair[0], (before - float(e.hp)) / float(e.mhp)])
+	# 紫罗兰能量：备注写了奥术、物理各 +20%，结算只认第一个
+	_wear(a, [])
+	var hit := func(e: int) -> float:
+		var item: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+		item.merge({"note": "", "meta": {}, "effects": [], "hitType": 1}, true)
+		item.damage.merge({"type": 1, "elementId": e, "critical": false, "variance": 0}, true)
+		return float(XDamage.calculate(item, a, foe, {"preview": true, "variance": false, "critical": false, "rawValue": 100000.0, "vars": lg.vars(), "battleRound": 1, "tianqi_logic": lg}).value)
+	_four(a)
+	_wear(foe, [])
+	var base := [hit.call(1), hit.call(6)]
+	_wear(a, [119])
+	var now := [hit.call(1), hit.call(6)]
+	_check("紫罗兰能量：结算只加物理，奥术没加，卡面照实", now[0] > base[0] * 1.05 and is_equal_approx(now[1], base[1]) and tip.call(119).contains("物理伤害 +20%") and not tip.call(119).contains("奥术"), [base, now, tip.call(119)])
+	_wear(a, [])
+
+
+## 技能卡、装备卡、弹窗、我方状态页：同一个状态，数和用词一样（首领封顶那句只在弹窗、技能卡、挂给敌人的装备卡上）
+func _four(a: XActor) -> void:
+	var gear := {}
+	for db in ["Weapons", "Armors"]:
+		var tbl: Array = XDB.table(db)
+		for i in range(1, tbl.size()):
+			if not tbl[i] is Dictionary or not str(tbl[i].get("note", "")).contains("Push"):
+				continue
+			for r in C.push_rows(str(XDB.rec(db, i).get("note", "")), XDB.rec(db, i).get("traits", [])):
+				if bool(r.get("exact", false)):
+					gear[int(r.sid)] = gear.get(int(r.sid), []) + [[str(r.text), bool(r.is_self)]]
+	var skill := {}
+	for r in XDB.table("Skills"):
+		if r is Dictionary:
+			var rows := []
+			for e in XDB.rec("Skills", int(r.id)).get("effects", []):
+				if int(e.get("code", 0)) == 21 and gear.has(int(e.dataId)) and not skill.has(int(e.dataId)):
+					rows.clear()
+					XTianqiSkillCategory._append_state_details(XDB.rec("Skills", int(r.id)), rows)
+					for row in rows:
+						if str(row.text).begins_with(str(XDB.rec("States", int(e.dataId)).name) + "："):
+							skill[int(e.dataId)] = str(row.text)
+	var bad := []
+	for id in skill:
+		var st := XDB.rec("States", id)
+		var tip := XTianqiStateTip.effect_text(st)
+		_wear(a, [id])
+		var page: Array = XPartyStatusPanel.rows_for(a).map(func(r): return str(r.description))
+		var got := [skill[id].contains(tip), page.is_empty() or page[0] == tip.replace(BOSS_CAP, ""), gear[id].all(func(g): return g[0].contains(tip.replace(BOSS_CAP, "") if g[1] else tip))]
+		if got.has(false):
+			bad.append([id, got, tip, skill[id], page, gear[id][0]])
+	_check("四处同数同词（%d 个状态）" % skill.size(), skill.size() >= 10 and bad.is_empty(), [bad.size(), bad.slice(0, 6)])
+	print("四处 ", skill.keys())
 
 
 ## 层数、谁施加的

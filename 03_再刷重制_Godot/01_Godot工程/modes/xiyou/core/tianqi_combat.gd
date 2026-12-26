@@ -315,12 +315,47 @@ static func is_neg_hrg_boss(e) -> bool:
 	return is_boss(e)
 
 
+## 守层者／首领回合末负 HP 再生率上限百分比整数（如 5；不封顶返回 0）。供卡面与状态弹窗同源读取。
+static func boss_dot_cap_pct() -> int:
+	if not BOSS_NEG_HRG_CAP or not on():
+		return 0
+	var cr = XTianqiBalance.data().get("combat_rules", {})
+	var pct := int(cr.get("boss_neg_hrg_cap_pct", 0)) if cr is Dictionary else 0
+	return pct if pct > 0 else 0
+
+
+## 该状态是否真受首领每回合 5% 持续扣血封顶（与 XEnemy.cap_neg_hrg 和 XExtDot.life_share 同源，不点名状态号）：
+## 1) 负 HP 再生（Trait 22, dataId 7 合计 < 0 且非即死 -100% 以上）；
+## 2) XExtDot 含持有者生命的持续伤害（abs_rescale state_dot 换算为 mhp 百分比，或公式读 b.hp／b.mhp／b.hp_rate）。
+## 面板型／叠层毒／元素灼烧／骨毒（a.mhp）均返回 false。
+static func state_boss_dot_capped(st: Dictionary) -> bool:
+	if st.is_empty() or boss_dot_cap_pct() <= 0:
+		return false
+	var hrg := 0.0
+	for tr in st.get("traits", []):
+		if tr is Dictionary and int(tr.get("code", 0)) == 22 and int(tr.get("dataId", 0)) == 7:
+			hrg += float(tr.get("value", 0.0))
+	if hrg < -1e-9 and hrg > -1.0 + 1e-9:
+		return true
+	var d = st.get("dot")
+	if d is Dictionary and not bool(d.get("healing", false)):
+		var kind := str(d.get("kind", ""))
+		if kind not in ["unresolved", "tianqi", "damagedot"]:
+			var id := int(st.get("id", 0))
+			if XTianqiBase.on():
+				var e := XTianqiBase.abs_entry("state_dot", id)
+				if not e.is_empty() and str(e.new.get("mode", "")) != "raw" and str(e.new.get("pct_of", "mhp")) == "mhp":
+					return true
+			if XExtDot._reads_life(d.get("program", {}), false):
+				return true
+	return false
+
+
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。
 static func boss_neg_hrg_cap(e) -> float:
 	if not BOSS_NEG_HRG_CAP or not on() or not is_neg_hrg_boss(e):
 		return 0.0
-	var cr = XTianqiBalance.data().get("combat_rules", {})
-	var pct := int(cr.get("boss_neg_hrg_cap_pct", 0)) if cr is Dictionary else 0
+	var pct := boss_dot_cap_pct()
 	return -float(pct) / 100.0 if pct > 0 else 0.0
 
 

@@ -518,6 +518,7 @@ func _draw_body() -> void:
 					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, row_colors(r)[0])
 				body.draw_set_transform(Vector2(lx, 0))
 			var p := _para(text, w - lx, fs)
+			var st_color_spans := XSkinCard._build_state_color_spans(text, base_col, st_spans) if not st_spans.is_empty() else []
 			for li in p.size():
 				if y + lh >= 0 and y <= body.size.y:
 					var rg := p[li]
@@ -547,10 +548,11 @@ func _draw_body() -> void:
 							while dx < pre_w + seg_w - 0.5:
 								body.draw_line(Vector2(dx, by + 3.0), Vector2(minf(dx + 3.0, pre_w + seg_w), by + 3.0), Color(scol.r, scol.g, scol.b, 0.68), 1.2, true)
 								dx += 5.5
-						var spans := XSkinCard._build_state_color_spans(text, base_col, st_spans)
 						var off := 0
 						var px := 0.0
-						for sp2 in spans:
+						var prev_plain := XStatText.plain
+						XStatText.plain = true
+						for sp2 in st_color_spans:
 							var stxt := str(sp2[0])
 							var a0 := maxi(rg.x, off)
 							var b0 := mini(rg.y, off + stxt.length())
@@ -559,6 +561,7 @@ func _draw_body() -> void:
 								XUiSkin.ds(body, font, Vector2(px, by), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sp2[1])
 								px += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 							off += stxt.length()
+						XStatText.plain = prev_plain
 				y += lh
 			if lx > 0.0:
 				body.draw_set_transform(Vector2.ZERO)

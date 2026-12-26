@@ -1611,7 +1611,16 @@
     "11531": "single_splash",
     "11540": "single_splash",
     "11544": "single_splash",
-    "11542": "self_and_all"
+    "11542": "self_and_all",
+    "4808": "single_splash",
+    "4809": "single_splash",
+    "4810": "single_splash",
+    "4811": "single_splash",
+    "4812": "single_splash",
+    "4813": "single_splash",
+    "4814": "single_splash",
+    "4815": "single_splash",
+    "4816": "single_splash"
   },
   "followup_sub_ids": [
     2827,
@@ -2477,7 +2486,7 @@
       "desc": "显化青莲虚影，唤回倒下队友并以青莲之力反噬敌方全体。",
       "revive": "全体队友，每人最大生命 {revive}",
       "attach": [
-        "倒下时自动放出，不消耗魔法",
+        "倒下自动施放，不耗魔法",
         "全敌受本次总回复量 50% 的自然伤害",
         "每场一次"
       ]
@@ -3147,7 +3156,7 @@
       "desc": "狂千年破限融汇之绝技：吾只一剑，挟山超海，破空越限！"
     },
     "10494": {
-      "desc": "谁人可与我并立一战？顶峰会顶峰，望莫令我失望！"
+      "desc": "剑道有尽头，吾无尽也！"
     },
     "10539": {
       "desc": "足以扭曲时空的最强虚闪，自斩月与巨角交锋处轰然绽放。"
@@ -3184,6 +3193,333 @@
     },
     "11545": {
       "desc": "剥落双层金刚棘化作疾钉连射，趁敌重创乘胜追击。"
+    },
+    "7839": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7839}"
+        },
+        {
+          "label": "附加",
+          "text": "目标带「感电」时伤害 ×1.5"
+        }
+      ]
+    },
+    "7842": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7842}"
+        }
+      ]
+    },
+    "7843": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7843}"
+        }
+      ]
+    },
+    "7844": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7844}"
+        }
+      ]
+    },
+    "7845": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7845}"
+        }
+      ]
+    },
+    "7854": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "按自身生命、魔法与双方双抗之比造成伤害"
+        }
+      ]
+    },
+    "10073": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10073}"
+        }
+      ]
+    },
+    "10074": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10074}"
+        }
+      ]
+    },
+    "10075": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10075}"
+        }
+      ]
+    },
+    "10076": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10076}"
+        }
+      ]
+    },
+    "10086": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10086}"
+        }
+      ]
+    },
+    "10087": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10087}"
+        }
+      ]
+    },
+    "10088": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10088}"
+        }
+      ]
+    },
+    "10483": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:10483}"
+        }
+      ]
+    },
+    "10509": {
+      "rows": [
+        {
+          "label": "特质",
+          "text": "施放「天问三誓之人剑」后进入「三教极元」：元素伤害 +10%，本场战斗内有效"
+        }
+      ]
+    },
+    "7501": {
+      "rows": [
+        {
+          "label": "特质",
+          "text": "造成伤害时 25% 概率获得「烈风爆影」（持续 3 回合）：普攻变为「红尘一步·烽火无尽」，暴击伤害 +30%"
+        },
+        {
+          "label": "特质",
+          "text": "以此状态普攻时不触发「冉冉纤尘」"
+        }
+      ]
+    },
+    "8015": {
+      "desc": "抡起斧头就砍！"
+    },
+    "7826": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7826}"
+        }
+      ]
+    },
+    "7827": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7827}"
+        }
+      ]
+    },
+    "7828": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7828}"
+        }
+      ]
+    },
+    "7829": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7829}"
+        }
+      ]
+    },
+    "7834": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7834}"
+        }
+      ]
+    },
+    "7835": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7835}"
+        }
+      ]
+    },
+    "7836": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7836}"
+        }
+      ]
+    },
+    "7837": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7837}"
+        }
+      ]
+    },
+    "7838": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7838}"
+        },
+        {
+          "label": "附加",
+          "text": "目标带「感电」时伤害 ×1.5"
+        }
+      ]
+    },
+    "7840": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7840}"
+        },
+        {
+          "label": "附加",
+          "text": "目标带「感电」时伤害 ×1.5"
+        }
+      ]
+    },
+    "7841": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:7841}"
+        },
+        {
+          "label": "附加",
+          "text": "目标带「感电」时伤害 ×3"
+        }
+      ]
+    },
+    "9917": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9917}"
+        }
+      ]
+    },
+    "9918": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9918}"
+        }
+      ]
+    },
+    "9919": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9919}"
+        }
+      ]
+    },
+    "9920": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9920}"
+        }
+      ]
+    },
+    "9921": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9921}"
+        }
+      ]
+    },
+    "9922": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9922}"
+        }
+      ]
+    },
+    "9923": {
+      "no_damage": true,
+      "rows": [
+        {
+          "label": "伤害",
+          "text": "{approx:9923}"
+        }
+      ]
     }
   },
   "panel_hits": {

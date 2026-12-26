@@ -54,6 +54,7 @@ func _run() -> void:
 	_check_round4(s)
 	await _check_state_popup_and_battle_safety(s)
 	_check_text_sync(s)
+	_check_t898_tail2(s)
 	await _check_xiyou_isolation(s)
 
 	kit.teardown()
@@ -917,6 +918,137 @@ func _check_review_fixes(s: XState) -> void:
 		and not pd675.is_empty() and (pd675.kv_rows as Array).any(func(k): return str(k.label) == "回合" and str(k.text) == "3 回合")
 		and alias_ok and not eff643.contains("系数") and eff1311.contains("+13%") and eff1311.contains("26%"),
 		{"sp103": sp103, "sp315": sp315, "sp731": sp731, "pd675": pd675, "alias_ok": alias_ok, "eff643": eff643, "eff1311": eff1311})
+	# T898 补扫断言（撤掉会红）：天虎令 7495/7496/7498/7501 实效值、4808/4811 弑神末段波及全体与单体＋溅射、16 招碎公式定稿、甚尔 10206 双抗、T871 7303/10069 定稿、双新角称号
+	var flat_sk := func(sid: int) -> String:
+		var rec := XDB.rec("Skills", sid)
+		var card := XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 300.0), rec, null)
+		var parts := [str(card.get("category_tag", {}).get("line", ""))]
+		for sec in card.get("sections", []):
+			for kv in sec.get("kv_rows", []):
+				parts.append("%s:%s" % [str(kv.get("label", "")), str(kv.get("text", ""))])
+		return " | ".join(PackedStringArray(parts))
+	var s7495: String = flat_sk.call(7495)
+	var s7496: String = flat_sk.call(7496)
+	var s7498: String = flat_sk.call(7498)
+	var s7501: String = flat_sk.call(7501)
+	var s4808: String = flat_sk.call(4808)
+	var s4811: String = flat_sk.call(4811)
+	var s4813: String = flat_sk.call(4813)
+	var s4814: String = flat_sk.call(4814)
+	var s4816: String = flat_sk.call(4816)
+	var flat_no_actor := func(sid: int) -> String:
+		var old_c = XHelpCard.cost_actor
+		var old_s = XHelpCard.scene_actor
+		XHelpCard.cost_actor = null
+		XHelpCard.scene_actor = null
+		var rec := XDB.rec("Skills", sid)
+		var d := XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 300.0), rec, null)
+		XHelpCard.cost_actor = old_c
+		XHelpCard.scene_actor = old_s
+		return JSON.stringify(d.get("sections", []))
+	var s7839_no_actor: String = flat_no_actor.call(7839)
+	var s7854_no_actor: String = flat_no_actor.call(7854)
+	var s10073_no_actor: String = flat_no_actor.call(10073)
+	var s10483_no_actor: String = flat_no_actor.call(10483)
+	var s10483_with_actor: String = JSON.stringify(_card(10483).get("sections", []))
+	var s10509: String = flat_sk.call(10509)
+	var s10206: String = flat_sk.call(10206)
+	var s10069: String = flat_sk.call(10069)
+	var s7303: String = flat_sk.call(7303)
+	var s6027: String = flat_sk.call(6027)
+	var s3631: String = flat_sk.call(3631)
+	var s4748: String = flat_sk.call(4748)
+	var fk_nick := str(XDB.rec("Actors", 181).get("nickname", ""))
+	var mm_nick := str(XDB.rec("Actors", 182).get("nickname", ""))
+	_check("t898_sweep_fixes_and_titles",
+		s7495.contains("敏捷 +10%") and not s7495.contains("120%")
+		and s7496.contains("物攻 +10%") and not s7496.contains("120%")
+		and s7498.contains("双抗 +10%") and not s7498.contains("120%")
+		and s7501.contains("暴击伤害 +30%") and not s7501.contains("200%")
+		and s4808.contains("单体＋溅射") and s4808.contains("末段波及全体") and s4808.contains("罗天星耀") and not s4808.contains("心法邪练") and not s4808.contains("已含心法")
+		and s4811.contains("单体＋溅射") and s4811.contains("末段波及全体") and s4811.contains("望舒御月") and not s4811.contains("心法邪练") and not s4811.contains("已含心法")
+		and s4813.contains("单体＋溅射") and s4813.contains("末段波及全体") and s4813.contains("望舒御月") and not s4813.contains("已含心法")
+		and s4814.contains("单体＋溅射") and s4814.contains("末段波及全体") and s4814.contains("魂武搅天") and not s4814.contains("已含心法")
+		and s4816.contains("单体＋溅射") and s4816.contains("末段波及全体") and s4816.contains("魂武搅天") and not s4816.contains("心法邪练") and not s4816.contains("已含心法")
+		and s7839_no_actor.contains("伤害随双攻成倍提升") and not s7839_no_actor.contains("÷")
+		and s7854_no_actor.contains("按自身生命、魔法与双方双抗之比造成伤害") and not s7854_no_actor.contains("双抗差") and not s7854_no_actor.contains("÷")
+		and s10073_no_actor.contains("每段伤害随双攻、暴击率与熟练提升 · 2 段") and not s10073_no_actor.contains("随暴击率与技能熟练提升") and not s10073_no_actor.contains("×25")
+		and s10483_no_actor.contains("伤害随双攻、暴击率与剑诀进度提升") and s10483_with_actor.contains("伤害随双攻、暴击率与剑诀进度提升") and not s10483_with_actor.contains("约 双攻") and not s10483_with_actor.contains("另受剑诀进度")
+		and s10509.contains("施放「天问三誓之人剑」后进入「三教极元」：元素伤害 +10%，本场战斗内有效") and not s10509.contains("双抗 +20%") and not s10509.contains("元素伤害 +50%")
+		and s10206.contains("双抗最多按七成计算") and not s10206.contains("67%")
+		and s10069.contains("累计命中 5 段爆发一次") and s7303.contains("倒下自动施放，不耗魔法")
+		and s6027.contains("自身敏捷") and not s6027.contains("自己敏捷")
+		and s3631.contains("自身敏捷") and not s3631.contains("自己敏捷")
+		and s4748.contains("自身敏捷") and not s4748.contains("自己敏捷")
+		and fk_nick == "银翼天空霸主" and mm_nick == "无尽噬龙暴君",
+		{"7495": s7495, "7496": s7496, "7498": s7498, "7501": s7501, "4813": s4813, "4816": s4816, "7854": s7854_no_actor, "10483": s10483_with_actor, "10509": s10509, "6027": s6027, "3631": s3631, "4748": s4748})
+	# T898续＋复核 P3-4／P3-7：风味句进淡色背景行不在附加、超赛1-4完整说明合为一节且「超赛1」不插空格整段可点、风遁 agi<=luk 改低伤短句、动态约数随角色属性更新、启封状态页收口（西游档一字不动）
+	var c8015 := _card(8015)
+	var c8015_secs := JSON.stringify(c8015.get("sections", []))
+	var c10008_secs := JSON.stringify(_card(10008).get("sections", []))
+	var c10563 := _card(10563)
+	var c10563_secs := JSON.stringify(c10563.get("sections", []))
+	var c10563_d: Array = c10563.get("detail_sections", [])
+	var c10563_rows: Array = c10563_d[0].get("rows", []) if not c10563_d.is_empty() else []
+	var sp10563 := XTianqiStateTip.find_spans("变身「超赛1」", XTianqiStateTip.extract_hints(XDB.rec("Skills", 10563)))
+	_check("t898_flavor_desc_and_saiyan_merge",
+		str(c8015.get("desc", "")).contains("抡起斧头就砍") and not c8015_secs.contains("抡起斧头就砍")
+		and c10008_secs.contains("自身眩晕 1 回合") and not c10008_secs.contains("趴下")
+		and c10563_secs.contains("「超赛1」") and not c10563_secs.contains("「超赛 1」")
+		and sp10563.size() == 1 and str(sp10563[0].name) == "超赛1" and int(sp10563[0].state_id) == 2771
+		and c10563_rows.size() == 1 and str(c10563_rows[0].get("text", "")).begins_with("超赛1："),
+		{"8015_desc": c8015.get("desc", ""), "10563_secs": c10563_secs, "sp10563": sp10563, "10563_rows": c10563_rows})
+	var a_dyn := s.actor(1)
+	var base_7839 := JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", 7839), "skill", false, 300.0), XDB.rec("Skills", 7839), a_dyn))
+	var old_wpn = a_dyn.equips[0] if not a_dyn.equips.is_empty() else null
+	if a_dyn.equips.is_empty():
+		a_dyn.equips.append(null)
+	a_dyn.equips[0] = XGear.template("weapon", 1854)
+	var high_7839 := JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(XDB.rec("Skills", 7839), "skill", false, 300.0), XDB.rec("Skills", 7839), a_dyn))
+	a_dyn.equips[0] = old_wpn
+	var rx_mul := RegEx.create_from_string("约 双攻 ×(\\d+\\.\\d)")
+	var m1 := rx_mul.search(base_7839)
+	var m2 := rx_mul.search(high_7839)
+	# P3-4：风遁 7842 幸运不低于敏捷时写「敏捷不高于幸运时伤害很低 · 5 段」
+	var low_wind_a := _actor(1)
+	low_wind_a.add_param(7, 5000.0)
+	var wind_low := XTianqiSkillCategory._approx_damage(7842, low_wind_a)
+	low_wind_a.add_param(7, -5000.0)
+	_check("t898_dynamic_approx_updates_with_stats",
+		m1 != null and m2 != null and float(m2.get_string(1)) > float(m1.get_string(1))
+		and not base_7839.contains("÷") and not high_7839.contains("÷")
+		and wind_low == "敏捷不高于幸运时伤害很低 · 5 段",
+		{"m1": m1.get_string(0) if m1 != null else base_7839, "m2": m2.get_string(0) if m2 != null else high_7839, "wind_low": wind_low})
+	var st_a := s.actor(1)
+	var tq_ops := XSkinStatusPage.body_ops(st_a, 0)
+	var tq_txts: Array = tq_ops.filter(func(op): return str(op[0]) == "text").map(func(op): return str(op[1]))
+	var tq_p1_ops := XSkinStatusPage.body_ops(st_a, 1)
+	var tq_p1_txts: Array = tq_p1_ops.filter(func(op): return str(op[0]) == "text").map(func(op): return str(op[1]))
+	var dim_hex := "#" + XUiSkin.TEXT_3.to_html(false)
+	var has_dim_zero: bool = tq_ops.any(func(op): return str(op[0]) == "text" and str(op[1]) == "0%" and str(op[8]) == dim_hex)
+	var has_dim_100: bool = tq_ops.any(func(op): return str(op[0]) == "text" and str(op[1]) == "100%" and str(op[8]) == dim_hex)
+	var p1_mp_dim: bool = tq_p1_ops.any(func(op): return str(op[0]) == "text" and str(op[1]) == "魔法类消耗" and str(op[8]) == dim_hex)
+	_check("t898_status_page_tq_cleanup",
+		tq_txts.has("物攻") and tq_txts.has("魔攻") and tq_txts.has("物抗") and tq_txts.has("魔抗")
+		and tq_txts.has("生命回复") and tq_txts.has("魔法回复") and tq_txts.has("TP 回复") and tq_txts.has("TP 充能") and tq_txts.has("受疗") and tq_txts.has("药剂效果")
+		and not tq_txts.has("物理攻击") and not tq_txts.has("生命恢复速率") and not tq_txts.has("能量自动回复率") and not tq_txts.has("特技补充率")
+		and tq_p1_txts.has("魔法类消耗") and not tq_p1_txts.has("魔法消耗") and p1_mp_dim
+		and has_dim_zero and has_dim_100,
+		{"txts": tq_txts.slice(0, 30), "p1": tq_p1_txts, "dim0": has_dim_zero, "dim100": has_dim_100, "p1_mp_dim": p1_mp_dim})
+	# T944 状态弹窗：真受首领每回合 5% 封顶的持续扣血写「对首领每回合至多 5%」且不叠两遍；自损／面板型／元素灼烧不误加
+	var tip_cap_ok := []
+	for sid in [164, 54, 243, 35, 95, 522, 21, 19, 248, 253, 613, 824]:
+		var pd := XTianqiStateTip.popup_data(sid)
+		var eff := str(pd.get("effect", ""))
+		if eff.count("对首领每回合至多 5%") != 1 or eff.contains("首领最多"):
+			tip_cap_ok.append([sid, eff])
+	for sid in [481, 2567, 487, 10801]:  # 内裤自损、界王拳自损、骨毒按施加者生命、元素灼烧不封顶
+		var pd2 := XTianqiStateTip.popup_data(sid)
+		var eff2 := str(pd2.get("effect", ""))
+		if eff2.contains("对首领每回合至多") or eff2.contains("首领最多"):
+			tip_cap_ok.append(["should_not_cap", sid, eff2])
+	var h732 := XTianqiStateTip.extract_hints(XDB.rec("Weapons", 732))
+	_check("t944_state_tip_boss_dot_cap", tip_cap_ok.is_empty() and h732.has(54), {"bad": tip_cap_ok, "h732": h732})
 
 
 func _card(sid: int) -> Dictionary:
@@ -1215,6 +1347,182 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	XTianqiSkillPeak.ENABLED = was_pk
 	XUiSkin.FORCE = false
 	XUiSkin.motion_override = -1
+
+
+func _check_t898_tail2(s: XState) -> void:
+	XState._become_current(s)
+	XTianqiStateTip.clear_cache()
+	var tbl = XDB.table("States")
+	var re_dot := RegEx.create_from_string("(?i)<DoT Formula:\\s*([^>]+)>")
+	var re_reg := RegEx.create_from_string("(?i)<Regen Formula:\\s*([^>]+)>")
+	var re_harm := RegEx.create_from_string("(?i)<passiveHarmRi:\\s*([+-]?[\\d.]+)")
+	var re_crharm := RegEx.create_from_string("(?i)<passiveCrHarmRi:\\s*([+-]?[\\d.]+)")
+	var re_steal := RegEx.create_from_string("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%?>")
+	var re_amp := RegEx.create_from_string("(?i)<Element Amplify\\s*\\d+\\s*:\\s*([+-]?[\\d.]+)%?>")
+	var mult_leak := []
+	var flipped := []
+	for i in range(2, tbl.size()):
+		var st := XDB.rec("States", i)
+		if st.is_empty():
+			continue
+		var nm := str(st.get("name", "")).strip_edges()
+		if nm == "" or nm.is_valid_int() or nm.contains("战斗形象") or nm.contains("战斗换图") or nm.contains("视觉辅助"):
+			continue
+		var eff := XTianqiStateTip.effect_text(st)
+		if eff.contains("倍率"):
+			mult_leak.append([i, nm, eff])
+		if eff == "" and not XSideStatus.visible_state(st):
+			continue
+		var kind := XSideStatus.state_kind(st, false)
+		var note := str(st.get("note", ""))
+		var pos := false
+		var neg := false
+		if int(st.get("restriction", 0)) > 0:
+			neg = true
+		if re_dot.search(note) != null:
+			neg = true
+		if re_reg.search(note) != null:
+			pos = true
+		for e in st.get("dot", []):
+			if e is Dictionary:
+				if bool(e.get("healing", false)):
+					pos = true
+				else:
+					neg = true
+		for e in st.get("effects", []):
+			if e is Dictionary:
+				var op := str(e.get("op", ""))
+				if op == "poison_tick":
+					neg = true
+				elif op == "revive" or (op == "value_query" and str(e.get("query", "")) == "element_contains"):
+					pos = true
+				elif op == "mul" and str(e.get("phase", "")) == "confirm":
+					if float(e.get("k", 1.0)) < 1.0 - 1e-6:
+						neg = true
+					elif float(e.get("k", 1.0)) > 1.0 + 1e-6:
+						pos = true
+				elif op == "mul" and str(e.get("phase", "")) == "react":
+					if float(e.get("k", 1.0)) > 1.0 + 1e-6:
+						neg = true
+					elif float(e.get("k", 1.0)) < 1.0 - 1e-6:
+						pos = true
+		for tr in st.get("traits", []):
+			var c := int(tr.get("code", 0))
+			var d := int(tr.get("dataId", 0))
+			var v := float(tr.get("value", 0.0))
+			match c:
+				21:
+					if v < 1.0 - 1e-6: neg = true
+					elif v > 1.0 + 1e-6: pos = true
+				22:
+					if v < -1e-6: neg = true
+					elif v > 1e-6: pos = true
+				23:
+					if d in [1, 2, 3, 5, 9]:
+						if v < 1.0 - 1e-6: neg = true
+						elif v > 1.0 + 1e-6: pos = true
+					elif d in [4, 6, 7, 8]:
+						if v > 1.0 + 1e-6: neg = true
+						elif v < 1.0 - 1e-6: pos = true
+				11:
+					if d == 10:
+						if v < 1.0 - 1e-6: neg = true
+						elif v > 1.0 + 1e-6: pos = true
+					else:
+						if v > 1.0 + 1e-6: neg = true
+						elif v < 1.0 - 1e-6: pos = true
+				12, 13:
+					if v > 1.0 + 1e-6: neg = true
+					elif v < 1.0 - 1e-6: pos = true
+				14, 34, 43, 61: pos = true
+				42, 44: neg = true
+				62:
+					if d in [1, 2]: pos = true
+		for gv in XPower.state_params(st):
+			if float(gv) < -1e-6: neg = true
+			elif float(gv) > 1e-6: pos = true
+		for mh in re_harm.search_all(note):
+			if float(mh.get_string(1)) < -1e-6: neg = true
+			elif float(mh.get_string(1)) > 1e-6: pos = true
+		for mc in re_crharm.search_all(note):
+			if float(mc.get_string(1)) < -1e-6: neg = true
+			elif float(mc.get_string(1)) > 1e-6: pos = true
+		for ms in re_steal.search_all(note):
+			if float(ms.get_string(1)) < 100.0 - 1e-6: neg = true
+			elif float(ms.get_string(1)) > 100.0 + 1e-6: pos = true
+		for ma in re_amp.search_all(note):
+			if float(ma.get_string(1)) < -1e-6: neg = true
+			elif float(ma.get_string(1)) > 1e-6: pos = true
+		if neg and not pos and kind != "异常" and not XSideStatus._TIANQI_KIND_OVERRIDE.has(i):
+			flipped.append(["bad_as_good", i, nm, kind])
+		if pos and not neg and kind == "异常":
+			flipped.append(["good_as_bad", i, nm, kind])
+	# 守住 20 个混合异常（15 个主体异常 + 5 个实查挂给敌人的混合状态）与 32 个己方混合增益、典型纯减益与架势增益
+	var want_abn := [
+		5, 138, 261, 618, 625, 851, 968, 969, 992, 1052, 1268, 1385, 1609, 1833, 2776,
+		789, 816, 818, 825, 1643,
+		48, 53, 54, 95, 164, 243, 615, 763, 770, 771, 820, 821, 822, 827, 1067, 2787,
+	]
+	var want_buf := [
+		637, 651, 652, 653, 667, 674, 697, 740, 748, 790, 810, 815, 819, 843, 847, 1020,
+		1224, 1225, 1303, 1304, 1526, 1787, 1788, 1790, 1791, 1838, 2014, 2019, 2020, 2441, 2567, 2770,
+		803, 1309, 2697, 2765, 2766, 2767, 2768, 2769, 2786,
+	]
+	for sid in want_abn:
+		var pd := XTianqiStateTip.popup_data(sid)
+		if str(pd.get("kind", "")) != "异常":
+			flipped.append(["want_abn", sid, pd.get("name", ""), pd.get("kind", "")])
+	for sid in want_buf:
+		var pd := XTianqiStateTip.popup_data(sid)
+		if str(pd.get("kind", "")) != "增益":
+			flipped.append(["want_buf", sid, pd.get("name", ""), pd.get("kind", "")])
+	if str(XTianqiStateTip.popup_data(1524).get("kind", "")) != "常驻":
+		flipped.append(["want_perm", 1524, XTianqiStateTip.popup_data(1524).get("kind", "")])
+	# 己方带代价增益弹窗正文照常保留代价
+	var eff2567 := str(XTianqiStateTip.popup_data(2567).get("effect", ""))
+	var eff653 := str(XTianqiStateTip.popup_data(653).get("effect", ""))
+	var cost_kept := eff2567.contains("每回合损失生命 5%") and eff653.contains("受疗 ×0.5") and eff653.contains("全闪避 −20%")
+	_check("t898_tail2_state_kind_full_scan", flipped.is_empty() and cost_kept, {"flipped": flipped, "cost_kept": cost_kept})
+	# 2. 弹窗与装备卡用词统一：全表 0 处残余「倍率」，典型状态与装备卡写法一致
+	var e54 := str(XTianqiStateTip.popup_data(54).get("effect", ""))
+	var e53 := str(XTianqiStateTip.popup_data(53).get("effect", ""))
+	var e543 := str(XTianqiStateTip.popup_data(543).get("effect", ""))
+	var e405 := str(XTianqiStateTip.popup_data(405).get("effect", ""))
+	var e1083 := str(XTianqiStateTip.popup_data(1083).get("effect", ""))
+	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
+	var word_ok := mult_leak.is_empty() \
+		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
+		and e53 == "受疗 ×0" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
+		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
+		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
+	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})
+	# 3. 折行前上色：W:732 含「邪毒入体」和「最大生命 29%」时，按字符在「最大生命」与「29%」间断开，两段均保留生命红而非白色
+	var sample := "目标附加「邪毒入体」　每回合受到最大生命 29% 持续伤害（对首领每回合至多 5%），受疗 ×0.8，整场战斗"
+	var st_sp := XTianqiStateTip.find_spans(sample, [54])
+	var col_sp := XSkinCard._build_state_color_spans(sample, XUiSkin.TEXT, st_sp)
+	var hp_col: Color = XStatText.COLORS["hp"]
+	var split_at := sample.find("29%")
+	var color_at := func(pos: int) -> Color:
+		var acc := 0
+		for sp in col_sp:
+			var sl := str(sp[0]).length()
+			if pos >= acc and pos < acc + sl:
+				return sp[1] as Color
+			acc += sl
+		return Color.BLACK
+	var c_state: Color = color_at.call(sample.find("邪毒入体"))
+	var c_before: Color = color_at.call(sample.find("最大生命"))
+	var c_after: Color = color_at.call(split_at)
+	var wrap_ok := c_state.is_equal_approx(XTianqiStateTip.COL_DEBUFF) \
+		and c_before.is_equal_approx(hp_col) and c_after.is_equal_approx(hp_col)
+	_check("t898_tail2_wrap_keeps_stat_color", wrap_ok, {"c_state": c_state.to_html(false), "c_before": c_before.to_html(false), "c_after": c_after.to_html(false)})
+	# 4. 西游档隔离与缓存不串：切西游档 ST 54 仍按原规则返增益，切回启封返异常
+	var xy := XState.new_game(3, 2, [])
+	XState._become_current(xy)
+	var xy_54 := XSideStatus._kind_cached(54, XDB.rec("States", 54), false)
+	XState._become_current(s)
+	var tq_54 := XSideStatus._kind_cached(54, XDB.rec("States", 54), false)
+	_check("t898_tail2_xiyou_cache_isolated", xy_54 == "增益" and tq_54 == "异常", {"xy_54": xy_54, "tq_54": tq_54})
 
 
 func _check_xiyou_isolation(tq_s: XState) -> void:

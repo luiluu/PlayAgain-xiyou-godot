@@ -182,11 +182,15 @@ func _draw_actor() -> void:
 	var v1 := float(a.exp_total - a.exp_for_level(a.level))
 	var need := float(a.exp_for_level(a.level + 1) - a.exp_total)
 	var exp_rate := 1.0 if max_lv else (v1 / (need + v1) if need + v1 > 0 else 0.0)
-	var next := str(terms.get("messages", {}).get("expNext", "")).replace("%1", t.call(1, "Lv"))
+	var tq_on := XTianqi.active(XState.current)
+	var hp_lbl: String = "生命" if tq_on else str(t.call(3, "HP"))
+	var mp_lbl: String = "魔法" if tq_on else str(t.call(5, "MP"))
+	var tp_lbl: String = "TP" if tq_on else str(t.call(7, "TP"))
+	var next: String = "升级还需" if tq_on else str(terms.get("messages", {}).get("expNext", "")).replace("%1", str(t.call(1, "Lv")))
 	var bars := [
-		[t.call(3, "HP"), a.hp, a.mhp, XUiSkin.HP, XUiSkin.HP_TEXT, "%s / %s" % [XMenu._group(int(a.hp)), XMenu._group(int(a.mhp))]],
-		[t.call(5, "MP"), a.mp, a.mmp, XUiSkin.MP, XUiSkin.MP_TEXT, "%s / %s" % [XMenu._group(int(a.mp)), XMenu._group(int(a.mmp))]],
-		[t.call(7, "TP"), a.tp, a.max_tp(), XUiSkin.TP, XUiSkin.TP_TEXT, "%s / %s" % [XMenu._group(int(a.tp)), XMenu._group(int(a.max_tp()))]],
+		[hp_lbl, a.hp, a.mhp, XUiSkin.HP, XUiSkin.HP_TEXT, "%s / %s" % [XMenu._group(int(a.hp)), XMenu._group(int(a.mhp))]],
+		[mp_lbl, a.mp, a.mmp, XUiSkin.MP, XUiSkin.MP_TEXT, "%s / %s" % [XMenu._group(int(a.mp)), XMenu._group(int(a.mmp))]],
+		[tp_lbl, a.tp, a.max_tp(), XUiSkin.TP, XUiSkin.TP_TEXT, "%s / %s" % [XMenu._group(int(a.tp)), XMenu._group(int(a.max_tp()))]],
 		[next if next != "" else t.call(9, "EXP"), exp_rate, 1.0, XUiSkin.GOLD, XUiSkin.GOLD_LIGHT, "-------" if max_lv else XMenu._group(int(need))],
 	]
 	var bp := 40.0 if six_on else 46.0
@@ -265,8 +269,90 @@ static func short_name(s: String) -> String:
 	return str(SHORT_NAMES.get(s, s)) if XSkinList.T366_V1 else s
 
 
+## 启封状态页第 0 页两列能力定义（T898 收口：合并 JAH_StatusMenuCore 重复的 hrg/mrg/trg，统一用词；[symbol, 名目, 是否百分比, 默认基准值]）
+## 西游档不走此表，一字不动。
+const _TQ_PARAM_COLS := [
+	[
+		["atk", "物攻", false, -1],
+		["def", "物抗", false, -1],
+		["mat", "魔攻", false, -1],
+		["mdf", "魔抗", false, -1],
+		["agi", "敏捷", false, -1],
+		["luk", "幸运", false, -1],
+		[],
+		["hit", "命中", true, 0],
+		["eva", "闪避", true, 0],
+		["cri", "暴击率", true, 0],
+		["cev", "暴击闪避", true, 0],
+		["cnt", "反击", true, 0],
+	],
+	[
+		["mev", "魔法闪避", true, 0],
+		["mrf", "魔法反射", true, 0],
+		["hrg", "生命回复", true, 0],
+		["mrg", "魔法回复", true, 0],
+		["trg", "TP 回复", true, 0],
+		["tcr", "TP 充能", true, 100],
+		[],
+		["rec", "受疗", true, 100],
+		["pha", "药剂效果", true, 100],
+		["mcr", "魔法消耗", true, 100],
+		["exr", "经验获取", true, 100],
+	],
+]
+
+
+## 启封状态页第 0 页内容 ops（去重、统一简称、0%／100% 未变化行压暗为 TEXT_3）
+static func _tq_params_ops(a: XActor) -> Array:
+	var ops := []
+	var y0 := XStatusPage.LH * XStatusPage.HEADER_LINES
+	for col in range(_TQ_PARAM_COLS.size()):
+		var rows: Array = _TQ_PARAM_COLS[col]
+		var value_w := XStatusPage.VALUE_W
+		var value_ops := []
+		for row in range(rows.size()):
+			var spec: Array = rows[row]
+			if spec.is_empty():
+				continue
+			var sym := str(spec[0])
+			var nm := str(spec[1])
+			var percent := bool(spec[2])
+			var base_pct := int(spec[3])
+			var y := y0 + row * XStatusPage.LH
+			var v := float(a.get(sym))
+			var iv := int(XPower.js_round(v * 100.0)) if percent else 0
+			var large := "" if percent else XXiyouNumber.large(v)
+			var s := "%d%%" % iv if percent else XStatusPage._num(v) if large == "" else large
+			var muted := percent and base_pct >= 0 and iv == base_pct
+			var name_c := XUiSkin.TEXT_3 if muted else XUI.SYSTEM
+			var val_c := XUiSkin.TEXT_3 if muted else XUI.TEXT
+			ops.append(XStatusPage._t(nm, XStatusPage.PARAM_X[col], y, XStatusPage.NAME_W, "left", name_c))
+			if large != "":
+				value_w = maxf(value_w, XStatusPage._tw(large))
+			var op := XStatusPage._t(s, XStatusPage.PARAM_X[col] + XStatusPage.NAME_W, y, XStatusPage.VALUE_W, "right", val_c)
+			value_ops.append(op)
+			ops.append(op)
+		var column_end: float = XStatusPage.EQUIP_X if col == _TQ_PARAM_COLS.size() - 1 else XStatusPage.PARAM_X[col + 1]
+		for op in value_ops:
+			op[4] = minf(value_w, column_end - XStatusPage.PARAM_X[col] - XStatusPage.NAME_W - XStatusPage.PAD)
+	var view := XTianqiGear.view(a)
+	for row in range(view.size()):
+		var slot: int = view[row]
+		var e = a.equips[slot] if slot < a.equips.size() else null
+		if not e is Dictionary or e.is_empty():
+			continue
+		var y := y0 + row * XStatusPage.LH
+		ops.append(["icon", int(e.get("iconIndex", 0)), XStatusPage.EQUIP_X + 2, y + 2])
+		ops.append(XStatusPage._t(XQuality.list_name(e), XStatusPage.EQUIP_X + 36, y, 276, "left", XGear.color(e)))
+	if XSkinList.T366_V1:
+		ops.append_array(empty_slot_ops(a))
+	return ops
+
+
 ## 这一页要画的（旧页 page_ops 去掉表头；y 换成内容行号）
 static func body_ops(a: XActor, p: int) -> Array:
+	if p == 0 and XTianqi.active(XState.current):
+		return _tq_params_ops(a)
 	var y0 := XStatusPage.LH * XStatusPage.HEADER_LINES
 	var out := []
 	for op in XStatusPage.page_ops(a, p, 612.0):
@@ -279,6 +365,17 @@ static func body_ops(a: XActor, p: int) -> Array:
 					out.append(op)
 			"face":
 				pass
+	if p == 1 and XTianqi.active(XState.current):  # 启封「其他加成」里 0%／100% 未变化的行整行压暗
+		var dim_hex := "#" + XUiSkin.TEXT_3.to_html(false)
+		for i in range(out.size() - 1):
+			var aop: Array = out[i]
+			var bop: Array = out[i + 1]
+			if str(aop[0]) == "text" and str(bop[0]) == "text" and is_equal_approx(float(aop[3]), float(bop[3])) and float(aop[2]) > 800.0:
+				var lb := str(aop[1])
+				var vl := str(bop[1])
+				if (vl == "0%" and lb in ["爆伤加成", "伤害加成", "再次行动", "战技连击", "魔法连击"]) or (vl == "100%" and lb in ["战技消耗", "魔法消耗", "魔法类消耗"]):
+					aop[8] = dim_hex
+					bop[8] = dim_hex
 	if p == 0 and XSkinList.T366_V1:   # T372：没穿装备的栏位画淡色空槽（栏位名用最暗字色）；T366_V1 关＝照旧不画
 		out.append_array(empty_slot_ops(a))
 	return out
@@ -318,10 +415,11 @@ func _draw_page_body() -> void:
 					continue
 				var s := short_name(str(op[1]))
 				var col := skin_color(str(op[8]))
+				var muted_row := col.is_equal_approx(XUiSkin.TEXT_3)
 				if s.begins_with("【"):
 					col = XUiSkin.GOLD
 				var mit := ""
-				if XStatText.on():
+				if XStatText.on() and not muted_row:
 					if XStatText.color_of(s) != null and not (p == 1 and s in ["治疗", "穿透"]):   # 加成与抗性页的这两个是元素行、表头
 						last_name = s
 						last_y = float(op[3])
@@ -331,7 +429,9 @@ func _draw_page_body() -> void:
 					if last_name != "":
 						col = XStatText.tint(last_name, col)
 						if s != XStatText.label(last_name) and p == 0:
-							mit = XStatText.mitigation(a, {"物理防御": 3, "魔法防御": 5}.get(last_name, -1))
+							mit = XStatText.mitigation(a, {"物理防御": 3, "物抗": 3, "魔法防御": 5, "魔抗": 5}.get(last_name, -1))
+				elif muted_row:
+					last_name = ""
 				var x := float(op[2]) * sx
 				var w := maxf(float(op[4]) * sx, 1.0)
 				var align := HORIZONTAL_ALIGNMENT_LEFT

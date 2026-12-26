@@ -550,13 +550,13 @@ static func _build_actor_rec(id: int, base: Dictionary) -> Dictionary:
 	if id == ACTOR_FUKONG:
 		r.name = nm if nm != "" else "芙空"
 		r.classId = CLASS_FUKONG
-		r.nickname = ""
+		r.nickname = "银翼天空霸主"
 		r.profile = "全队最快，主空间。积满龙气进入龙气活性。"
 		r.note = "<Actorquality: 10>\n<ActorNote>空间系高速输出，蓄积龙气进入龙气活性。</ActorNote>\n<KyoTier:超强者>\n<Replace Attack: %d>" % FK_WING_SWEEP
 	else:
 		r.name = nm if nm != "" else "咩咩子"
 		r.classId = CLASS_MIEMIEZI
-		r.nickname = ""
+		r.nickname = "无尽噬龙暴君"
 		r.profile = "纯物理无属性暴击输出，蓄积棘刺化为黑刺与金刚棘。"
 		r.note = "<Actorquality: 10>\n<ActorNote>纯物理无属性暴击输出，蓄积棘刺硬化为黑刺与金刚棘。</ActorNote>\n<KyoTier:超强者>\n<Replace Attack: %d>" % MM_FLYING_SPIKE
 	r.meta = XTianqiSkills.parse_meta(r.note)

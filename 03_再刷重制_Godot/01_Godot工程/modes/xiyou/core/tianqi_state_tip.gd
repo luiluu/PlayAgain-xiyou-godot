@@ -118,6 +118,11 @@ static func extract_hints(obj: Dictionary) -> Array:
 		for e in effs:
 			if e is Dictionary and int(e.get("code", 0)) == 21:
 				add_id.call(int(e.get("dataId", 0)))
+	var trs = obj.get("traits", [])
+	if trs is Array:
+		for tr in trs:
+			if tr is Dictionary and int(tr.get("code", 0)) == 32:
+				add_id.call(int(tr.get("dataId", 0)))
 	var seq = obj.get("yepSeq")
 	if seq is Dictionary:
 		var re_add := _rx("(?i)^add[_ ]state\\s+(\\d+)")
@@ -318,6 +323,14 @@ static func state_color(state_id: int) -> Color:
 			return COL_BUFF
 		_:
 			return COL_PERM
+
+
+## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
+const SELF_ONLY_DOT_STATES := {
+	476: true, 480: true, 481: true, 637: true, 667: true, 737: true,
+	810: true, 823: true, 1838: true, 2014: true, 2019: true, 2020: true,
+	2567: true, 2770: true,
+}
 
 
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
