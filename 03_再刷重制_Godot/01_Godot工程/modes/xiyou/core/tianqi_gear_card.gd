@@ -1004,7 +1004,8 @@ static func _humanize_state_formula(expr: String) -> String:
 
 
 ## 从状态备注的 <DoT Formula: ...> 实读持续伤害（与 XTianqiBase 同源）
-static func _state_dot_text(st: Dictionary) -> String:
+## who＝写明是谁的数（T946 返修）：公式里 a 是施加者、b 是中状态的人，挂在对面身上时不写分不清
+static func _state_dot_text(st: Dictionary, who := false) -> String:
 	var m := _rx("(?i)<DoT Formula:\\s*([^>]+)>").search(str(st.get("note", "")))
 	if m == null:
 		return ""
@@ -1014,16 +1015,27 @@ static func _state_dot_text(st: Dictionary) -> String:
 	if not dot_e.is_empty() and str(dot_e.get("new", {}).get("mode", "")) != "raw":
 		var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
 		var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
+		if who and dot_e.get("new", {}).has("base"):  # 只有打头的底数换成百分比，后面照公式
+			var rest := _dot_who(_rx("^\\s*[\\d.]+").sub(expr, "", false))
+			return "每回合受到生命上限 %d%%%s 持续伤害" % [pct, " " + rest if rest != "" else ""]
 		if dot_e.get("new", {}).has("base") and m_mat != null:
 			return "每回合受到生命上限 %d%% + 魔攻 ×%s 持续伤害" % [pct, m_mat.get_string(1)]
 		if pct > 0:
 			return "每回合受到生命上限 %d%% 持续伤害" % pct
-	var body := _humanize_state_formula(expr)
+	var body := _dot_who(expr) if who else _humanize_state_formula(expr)
 	if body == "":
 		return ""
 	if body.contains("−") or body.contains("("):
 		return "每回合受到「%s」持续伤害" % body
 	return "每回合受到 %s 持续伤害" % body
+
+
+static func _dot_who(expr: String) -> String:
+	var s := expr
+	for p in [["mhp", "最大生命"], ["mmp", "最大魔法"], ["atk", "物攻"], ["mat", "魔攻"], ["def", "物抗"], ["mdf", "魔抗"], ["agi", "敏捷"], ["luk", "幸运"]]:
+		s = _rx("\\ba\\.%s\\b" % p[0]).sub(s, "施加者" + str(p[1]), true)
+		s = _rx("\\bb\\.%s\\b" % p[0]).sub(s, "自身" + str(p[1]), true)
+	return _humanize_state_formula(s)
 
 
 ## 从状态备注的 <Regen Formula: ...> 实读每回合回复
@@ -1331,7 +1343,7 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 		segs.append("封印" + "、".join(PackedStringArray(sealed_stypes)))
 	# 持续伤害 / 每回合回复
 	if sh == "" and po == "" and (not one or st.get("dot") is Dictionary and not (st.dot as Dictionary).is_empty()):  # 改写去掉了持续伤害、回复的（回春、宁静之风）备注里还留着公式，不写
-		var dot_txt := _state_dot_text(st)
+		var dot_txt := _state_dot_text(st, one)
 		if dot_txt != "":
 			segs.append(dot_txt)
 		var reg_txt := _state_regen_text(st)

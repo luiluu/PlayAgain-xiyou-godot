@@ -1027,7 +1027,7 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	_check("state_popup_data_and_placement",
 		card.open_state_id() == 1374
 		and str(pdata.get("name", "")) == "阴五雷蚀"
-		and str(pdata.get("effect", "")).contains("黑暗伤害 +10%")
+		and str(pdata.get("effect", "")).contains("黑暗承伤 +10%")
 		and (pdata.get("kv_rows", []) as Array).any(func(k): return str(k.label) == "回合" and str(k.text) == "3 回合")
 		and (pdata.get("kv_rows", []) as Array).any(func(k): return str(k.label) == "净化" and str(k.text) == want_cleanse_1374)
 		and p7_cleanse_ok

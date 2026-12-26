@@ -448,8 +448,8 @@ func _t938_review_fixes(_s: XState) -> void:
 	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露（W:1860 已在 dev.1108 改做深渊武器）
 	var a4331: String = flat_txt.call("armor", 4331)
 	var p25_cases := [
-		["armor", 1191, ["目标附加「污染者」　每回合受到 最大生命 ×0.03 持续伤害，整场战斗"], []],
-		["armor", 4331, ["每回合结束受到施加者最大生命 1% 的伤害，1～3 回合", "每回合结束受到自己物攻 ×0.1 + 魔攻 ×0.1 的伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp", "×15"]],
+		["armor", 1191, ["目标附加「污染者」　每回合受到 自身最大生命 ×0.03 持续伤害，整场战斗"], []],
+		["armor", 4331, ["每回合受到 施加者最大生命 ×0.01 持续伤害，1～3 回合", "每回合受到 施加者物攻 ×0.1 + 施加者魔攻 ×0.1 持续伤害，1～3 回合"], ["b.def", "b.mdf", "a.mhp", "×15"]],
 		["weapon", 1681, ["每回合回复 魔攻 ×6 生命，5 回合"], []],
 		["weapon", 732, ["每回合受到最大生命 29% 持续伤害，受疗 ×0.8，整场战斗"], []],
 		["armor", 3604, ["每回合损失生命 25%，整场战斗"], []],
@@ -469,7 +469,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	var w1678: String = flat_txt.call("weapon", 1678)
 	_check("T938 P2-6 智识的演算恢复定稿", a4975.contains("开场 自身「智识」，整场战斗：非必中技能命中后，每有 150,000 最大魔法追加 1 段（上限 10 段），每段为该次伤害的 80%～120%"), a4975)
 	_check("T938 P2-6 真我之钥去背景伪被动", not w2222.contains("执拗的花朵") and not w2222.contains("被动 "), w2222)
-	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("每回合结束受到施加者物攻 ×0.1 + 幸运 ×0.1 的伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
+	_check("T938 P3-2 丧尸毒牙无物攻t且有回合", w1760.contains("每回合受到 施加者物攻 ×0.1 + 施加者幸运 ×0.1 持续伤害，1～3 回合") and not w1760.contains("物攻t") and not w1760.contains("atkt"), w1760)
 	_check("T938 P3-3 遁龙柱暴击闪避合写 −50%", w1678.contains("暴击闪避 −50%") and not w1678.contains("暴击闪避 −25%"), w1678)
 	# P2-7：归池／停用状态按实战实读（W:1868 已在 dev.1108 改做深渊武器）
 	var p27_cases := [
@@ -559,7 +559,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	var a4288_on: String = flat_txt.call("armor", 4288)
 	var a4999_on: String = flat_txt.call("armor", 4999)
 	XTianqiElements.DECK = old_deck
-	_check("T938 P2-11 敌方状态元素承伤按实战动态隐藏且恢复后自动写回", bad_211.is_empty() and a4288_on.contains("火焰承伤 +30%") and a4999_on.contains("受到的雷电伤害 +10%"), [bad_211, a4288_on, a4999_on])
+	_check("T938 P2-11 敌方状态元素承伤按实战动态隐藏且恢复后自动写回", bad_211.is_empty() and a4288_on.contains("火焰承伤 +30%") and a4999_on.contains("雷电承伤 +10%"), [bad_211, a4288_on, a4999_on])
 	# P2-12：W:466 名刀 饮血按启封实际吸血倍率写 450%
 	var w466: String = flat_txt.call("weapon", 466)
 	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命") and not w466.contains("30%"), w466)

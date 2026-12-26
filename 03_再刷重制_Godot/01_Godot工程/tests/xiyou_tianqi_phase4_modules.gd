@@ -43,6 +43,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261117)
+	XState.SEED_PIN.pin(1222)  # T946 返修：单跑时存档种子是随机的（元素弱点、词条跟着变，时红时绿），固定成跟并行测试同一个
 	XTianqiSkills.reload_table()
 	XTianqiBase.clear_cache()
 	XTianqiLedger.reload_table()
