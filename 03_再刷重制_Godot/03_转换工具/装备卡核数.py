@@ -22,7 +22,7 @@ ELEMENTS = {}
 SKILLS = {}
 CAPS = json.loads((DATA / "damage_ledger.json").read_text(encoding="utf8"))["split_caps"]
 PARAM = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
-XP = {0: "命中", 1: "闪避", 2: "暴击率", 3: "避暴", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "回气"}
+XP = {0: "命中", 1: "闪避", 2: "暴击率", 3: "暴击闪避", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "TP 回复"}
 NAMELESS = {6289: "往生秘传枪法"}   # 护摩之杖把普攻换成的那一招，数据里没写名字
 DB = ROOT / "01_Godot工程/modes/xiyou/generated/db"
 
@@ -56,13 +56,19 @@ def sign(n):
 
 
 def grouped(vals, whole, name):
-    """{系: 数} → [(数, 名目)]：九系同值写一项，同值的几系写在一起。"""
+    """{系: 数} → [(数, 名目)]：九系同值写全系，不含物理且 2~9 同值写除物理外全系，其余同值写在一起。"""
     out = []
     base = {e: n for e, n in vals.items() if 1 <= e <= 9 and abs(n) > 1e-9}
     if len(base) == 9 and len({round(n, 6) for n in base.values()}) == 1:
         first = base[1]
         out.append((first, whole))
         vals = {e: n for e, n in vals.items() if abs(n - first) > 1e-6}
+    elif 1 not in base:
+        nonphys = {e: n for e, n in vals.items() if 2 <= e <= 9 and abs(n) > 1e-9}
+        if len(nonphys) == 8 and len({round(n, 6) for n in nonphys.values()}) == 1:
+            first = nonphys[2]
+            out.append((first, "除物理外" + whole))
+            vals = {e: n for e, n in vals.items() if abs(n - first) > 1e-6}
     by = collections.defaultdict(list)
     for e, n in sorted(vals.items()):
         if abs(n) > 1e-9:
@@ -104,7 +110,7 @@ def expect(v):
         out[(sign(cap(b, "crit_pct", crit / 100)), "爆伤")] = "爆伤线"
     bonus = sum(float(m) for m in tags(note, r"(?i)<passiveHarmRi:(-?[\d.]+)%?>"))
     if bonus:
-        out[(sign(cap(b, "bonus_pct", bonus / 100)), "所有伤害")] = "伤害加成线"
+        out[(sign(cap(b, "bonus_pct", bonus / 100)), "伤害")] = "伤害加成线"
     sk = collections.Counter()
     for t, n in tags(note, r"<SkillTypesDvup([ABC]):\s*([\d.]+)"):
         sk[t] += float(n) / 100

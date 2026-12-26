@@ -34,7 +34,7 @@ def has(*labels):
     return lambda v, m: any(a in labels for a, b in v["card"]["rows"])
 
 
-XP = ["命中", "闪避", "暴击率", "避暴", "魔闪", "反射", "反击", "回生", "回魔", "回气"]
+XP = ["命中", "闪避", "暴击率", "暴击闪避", "魔闪", "反射", "反击", "回生", "回魔", "TP 回复"]
 SP = ["仇恨", "防御", "受疗", "药效|药剂", "魔法?消耗|魔耗", "充能", "物理承伤|^承伤", "魔法承伤|^承伤", "地形", "经验"]
 P8 = ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 EL = dict(enumerate(json.loads((MODE / "generated/db/System.json").read_text(encoding="utf8"))["elements"]))
@@ -45,7 +45,7 @@ def label(k):
     head, _, sub = k.partition(":")
     if re.match(r"x\d$", head):
         i = int(head[1])
-        return {0: "^命中", 1: "^闪避|全闪避", 2: "^暴击率", 3: "避暴|全闪避", 4: "魔闪|全闪避", 5: "反射", 6: "反击"}.get(i, XP[i])
+        return {0: "^命中", 1: "^闪避|全闪避", 2: "^暴击率", 3: "暴击闪避|避暴|全闪避", 4: "魔闪|全闪避", 5: "反射", 6: "反击"}.get(i, XP[i])
     if re.match(r"s\d$", head):
         return SP[int(head[1])]
     if re.match(r"p\d$", head):
@@ -61,7 +61,7 @@ def label(k):
         return "每段.*承伤"
     if head == "sk":
         return {"A": "1～", "B": "40 级|1～45|40～45", "C": "三阶"}[sub] + ".*技能"
-    return {"crit": "爆伤", "bonus": "所有伤害", "spd": "攻速", "wt": "持.*伤害|武器伤害", "race": "对.*伤害", "cri": "暴击率", "use": "消耗", "skp": "「.*伤害", "imm": "免疫", "sr": "抵抗", "dr": "抵抗", "tpmax": "上限"}.get(head, ".")
+    return {"crit": "爆伤", "bonus": "^(?:所有)?伤害$", "spd": "攻速", "wt": "持.*伤害|武器伤害", "race": "对.*伤害", "cri": "暴击率", "use": "消耗", "skp": "「.*伤害", "imm": "免疫", "sr": "抵抗", "dr": "抵抗", "tpmax": "上限"}.get(head, ".")
 
 
 def shown(v, k):
@@ -842,8 +842,8 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                             if live_row.get("cap") == "nine":
                                 add_v = min(add_v, equip_bonus_cap)
                             want_s = fmt_num(add_v * 100.0) + "%"
-                            if not re.search(r"所有伤害\s*\+%s" % re.escape(want_s), body_part):
-                                put("miss", "状态 %d「%s」归池增伤" % (sid, nm), "归池后实战应为「所有伤害 +%s」，卡面为「%s」" % (want_s, body_part[:80]))
+                            if not re.search(r"(?:所有伤害|伤害)\s*\+%s" % re.escape(want_s), body_part):
+                                put("miss", "状态 %d「%s」归池增伤" % (sid, nm), "归池后实战应为「伤害 +%s」，卡面为「%s」" % (want_s, body_part[:80]))
                         elif live_row.get("action") == "stop" and abs(bonus) < 1e-9:
                             if re.search(r"(?:所有)?伤害\s*\+\d", body_part):
                                 put("miss", "状态 %d「%s」停用禁写增伤" % (sid, nm), "启封已停用该结算倍率，不应写增伤：「%s」" % body_part[:80])

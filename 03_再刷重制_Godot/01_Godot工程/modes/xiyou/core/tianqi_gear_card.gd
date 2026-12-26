@@ -6,7 +6,7 @@ class_name XTianqiGearCard
 
 static var ENABLED := true
 
-const XP := {0: "命中", 1: "闪避", 2: "暴击率", 3: "避暴", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "回气"}
+const XP := {0: "命中", 1: "闪避", 2: "暴击率", 3: "暴击闪避", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "TP 回复"}
 const PARAM := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
 ## 说明里的叫法 → 能力键（stats 的键）；按长的先认
 const NAMES := {
@@ -365,10 +365,10 @@ static func stat_row(k: String, v: float) -> Array:
 		"eln": return ["治疗", "每次 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
 		"rate": return ["承伤", "%s %s" % ["所有元素" if sub == "all" else "所有伤害" if sub == "dmg" else _element(int(sub)), _pct(v - 1.0)]]
 		"imm": return ["免疫", str(XDB.rec("States", int(sub)).get("name", ""))]
-		"bonus": return ["增伤", "所有伤害 " + _pct(v)]
+		"bonus": return ["增伤", "伤害 " + _pct(v)]
 		"crit": return ["爆伤", _pct(v)]
-		"el" when sub != "all" and _element(int(sub)) == "治疗": return ["治疗", _pct(v)]
-		"el": return ["增伤", ("全系" if sub == "all" else _element(int(sub))) + " " + _pct(v)]
+		"el" when sub != "all" and sub != "nonphys" and _element(int(sub)) == "治疗": return ["治疗", _pct(v)]
+		"el": return ["增伤", ("全系" if sub == "all" else "除物理外全系" if sub == "nonphys" else _element(int(sub))) + " " + _pct(v)]
 		"sk": return ["技能", "%s %s" % [_SK.get(sub, sub), _pct(v)]]
 		"skp" when _skill(int(sub)) != "": return ["招式", "%s伤害 %s" % [_skill(int(sub)), _pct(v)]]
 		"wt": return ["持械", "%s伤害 %s" % ["任意武器" if sub == "0" else str(XDB.system().weaponTypes[int(sub)]), _pct(v)]]
@@ -394,6 +394,13 @@ static func stat_rows(cap: Dictionary) -> Array:
 		for k in cap:
 			if str(k).begins_with("el:") and _element(int(str(k).get_slice(":", 1))) != "治疗" and is_equal_approx(float(cap[k]), float(cap["el:1"])):
 				c.erase(k)
+	elif not cap.has("el:1"):
+		var el_np := range(2, 10).filter(func(e): return cap.has("el:%d" % e))
+		if el_np.size() == 8 and el_np.all(func(e): return is_equal_approx(float(cap["el:%d" % e]), float(cap["el:2"]))):
+			c["el:nonphys"] = cap["el:2"]
+			for k in cap:
+				if str(k).begins_with("el:") and _element(int(str(k).get_slice(":", 1))) != "治疗" and is_equal_approx(float(cap[k]), float(cap["el:2"])):
+					c.erase(k)
 	var ps := range(8).filter(func(i): return cap.has("p%d" % i))
 	if ps.size() == 8 and ps.all(func(i): return is_equal_approx(float(cap["p%d" % i]), float(cap.p0))):
 		for i in 8:
@@ -531,8 +538,8 @@ static func stat_rows(cap: Dictionary) -> Array:
 
 
 ## 名目的颜色：T888 的属性色（XStatText），表里没有的几样借同类的，不另起颜色
-const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
-	"魔耗": "mp", "充能": "tp", "攻速": "agi", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen"}
+const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "暴击闪避": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "TP 回复": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
+	"魔耗": "mp", "充能": "tp", "攻速": "agi", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "除物理外全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen"}
 
 
 ## 名目 → [[字, 颜色]…]：整个名目是一项就一种颜色；「火焰、寒冰伤害」各系各色；句子里只染属性词
@@ -631,7 +638,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 		var parts := []
 		var whens := {}
 		for r in stat_rows(cap):
-			parts.append(str(r.label) + " " + str(r.text) if r.label not in ["增伤", "掉落", "武具"] else str(r.text) if r.label in ["掉落", "武具"] else str(r.text) if str(r.text).begins_with("所有伤害") else str(r.text).insert(str(r.text).rfind(" "), "伤害"))
+			parts.append(str(r.label) + " " + str(r.text) if r.label not in ["增伤", "掉落", "武具"] else str(r.text) if r.label in ["掉落", "武具"] else str(r.text) if str(r.text).begins_with("伤害 ") or str(r.text).begins_with("所有伤害") else str(r.text).insert(str(r.text).rfind(" "), "伤害"))
 		for m in _rx("<passive(X?)PBSTEX(\\d):\\s*([+-]?[\\d.]+)(%?)\\s*,\\s*(HP|MP|TP)(UP|LW)\\s*,\\s*(\\d+)").search_all(str(sk.get("note", ""))):
 			var x := m.get_string(1) != ""
 			var i := int(m.get_string(2))
@@ -1168,7 +1175,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 						elif cap_kind == "secret":
 							add_v = minf(add_v, XTianqiBase.secret_slot(XTianqiLedger.nine_cap("secret_slot")))
 						if add_v > 0.0:
-							_add_new(segs, "所有伤害 " + _pct(add_v))
+							_add_new(segs, "伤害 " + _pct(add_v))
 				continue  # stop（如 W:2025 ST 2300 天顶剑）不乘也不进池，直接跳过
 			_add_new(segs, "造成伤害结果 ×%s" % _n(float(e.k)))
 	# 行动限制
