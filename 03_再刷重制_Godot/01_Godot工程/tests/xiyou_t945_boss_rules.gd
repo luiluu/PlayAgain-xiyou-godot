@@ -1,0 +1,436 @@
+extends Node
+## 【cc·T945】启封各条首领规则统一认 XTianqiCombat.is_boss（入口 XTianqiCombat.boss_or）。
+## 一、原来漏判的首领（四骑士、26 层银角、双首领深渊第二只、五条悟影子、副本工会、低层副本、26 层替身）逐条过规则：
+##    结果跟 28 层守层者一样；小怪不变；关掉 BOSS_UNIFIED 退回原判定；四骑士控制全免，不再叠减半。
+## 二、霸体周期、首领强化不跟着放宽。三、西游档每条规则走原判定。
+## 四、小尾巴：瘟疫线压低上限后夹血、名刀饮血吸血封顶、4892 元素增幅。
+
+const LINEUP := [38, 120, 105, 1, 2]
+## 按敌人号认的目标 → [敌群, 敌人号]
+const BY_ID := {"f26": [462, 530], "abyss2": [720, 840], "guild": [669, 753], "low": [20, 19], "standin": [761, 886], "f28": [464, 0], "mob": [2, 0]}
+const KNIGHTS := ["war", "famine", "death", "plague"]
+const NEW := ["war", "famine", "death", "plague", "gojo", "f26", "abyss2", "guild", "low", "standin"]
+const HAD := ["hongjun", "qiyin", "dragon"]  # 真开场时原标记本来就是真（借的壳在血条表里），这次前后不变
+const REFLECT := 1538  # 反弹 20%
+
+var results: Array = []
+var _ctl := -1
+var _deb := -1
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+func _near(a: float, b: float, eps := 1e-4) -> bool:
+	return absf(a - b) <= eps * maxf(1.0, absf(b))
+
+
+func _state(tianqi := true) -> XState:
+	var s: XState
+	if tianqi:
+		s = XTianqi.start_new_game(3, "jianxian", LINEUP)
+		XTianqi.take_pending()
+		for id in LINEUP:
+			XTianqi._joining = true
+			s.add_actor(int(id))
+			XTianqi._joining = false
+	else:
+		s = XState.new_game(3, 1, [1, 2])
+	for i in range(1, 9):
+		s.flags["DCultyL%d" % i] = i == (XTianqi.legacy_of("jianxian") if tianqi else 3)
+	s.map_id = 4
+	XState.current = s
+	return s
+
+
+## 开一场，返回 [战斗, 目标]
+func _open(kind: String, tianqi := true) -> Array:
+	var s := _state(tianqi)
+	var troop := 0
+	if BY_ID.has(kind):
+		troop = int(BY_ID[kind][0])
+	elif kind in KNIGHTS:
+		XTianqiHorsemen.prepare(kind, s, "body")
+		troop = int(XTianqiLine.data(kind).shell_troop)
+	else:
+		if kind != "gojo":
+			s.flags.tianqi["line"] = "death"
+		match kind:
+			"hongjun":
+				XTianqiSummit.prepare_hongjun(s)
+				troop = 469
+			"qiyin":
+				XTianqiQiyinRule.prepare("bai", true, {})
+				troop = 52
+			"dragon":
+				XTianqiQiyinDragonRun.prepare("jianxian")
+				troop = int(XTianqiQiyinDragonRun.fight_info().troop)
+			"gojo":
+				s.flags.tianqi["difficulty"] = "lianyu"  # 艰险不让上超强者
+				XTianqi._joining = true
+				s.add_actor(180)
+				XTianqi._joining = false
+				s.party.assign([180])
+				s.battle_slots = [180, 0, 0, 0, 0]
+				XTianqiGojoTrial.prepare(1)
+				troop = 30
+	var lg := XBattleLogic.new()
+	lg.setup(troop, s, XBattleRandom.create("t945"))
+	var t: XEnemy = null
+	for e in lg.enemies:
+		if t == null and e.is_alive() and not e.hidden and (kind not in KNIGHTS or bool(e.horseman.get("knight", false))) \
+				and (not BY_ID.has(kind) or int(BY_ID[kind][1]) == 0 or e.enemy_id == int(BY_ID[kind][1])):
+			t = e
+	return [lg, t]
+
+
+## 各条规则在这只身上的结果（只读或做完还原）
+func _rules(lg: XBattleLogic, t: XEnemy) -> Dictionary:
+	var a: XActor = lg.actors[0]
+	var out := {}
+	out.reflect = _reflect(a, t)
+	XImportedBalance.set_acting(a)
+	out.control = XTianqiSkills.boss_turns(t, _ctl, 4)
+	out.control1 = XTianqiSkills.boss_turns(t, _ctl, 5)
+	out.debuff = XTianqiSkills.boss_turns(t, _deb, 3)
+	XImportedBalance.set_acting(null)
+	out.weak_control = XTianqiWeakAffix.boss_turns(t, _ctl, 3)
+	out.weak_debuff = XTianqiWeakAffix.boss_turns(t, _deb, 3)
+	out.weak_boss = XTianqiWeakAffix._boss(t)
+	out.suit = XTianqiSuits._boss_scale(t)
+	out.orb = XTianqiOrbSets._boss_scale(t)
+	out.rune = XTianqiRunewordSigs._boss_scale(t)
+	out.headhunter = XTianqiAffixBattle._ranked(t)
+	out.status = XBossStatus.is_boss(t)
+	out.eval = XBattleEval.is_boss(t)
+	out.elem = XTianqiElements.is_boss_enemy(t)
+	out.deck = str(XTianqiElements.enemy_profile(t, lg).get("source", "")) != ""
+	return out
+
+
+func _reflect(a: XActor, t: XEnemy) -> float:
+	var hp := t.hp
+	t.hp = 1.0e9
+	a.state_ids.append(REFLECT)
+	XTianqiSkills._reflect(t, a, {"hp": 1.0e6})
+	a.state_ids.erase(REFLECT)
+	var lost := 1.0e9 - t.hp
+	t.hp = hp
+	return lost
+
+
+func _run() -> void:
+	_check("switch.default_on", XTianqiCombat.BOSS_UNIFIED and XTianqiPlagueAlien.CLAMP_RESOURCES and XTianqiAffixBattle.WEAPON_STEAL_CAP, null)
+	XMessageBox.auto = true
+	MVInterpreter.fixed_random = 0.5
+	XEnemy.force_roll = 100.0
+	XGojo.unlock_override = 1
+	for id in range(2, 400):
+		var st := XDB.rec("States", id)
+		if st.is_empty() or int(st.get("autoRemovalTiming", 0)) == 0:
+			continue
+		if _ctl < 0 and XEnemy.boss_control_state(id):
+			_ctl = id
+		elif _deb < 0 and not XEnemy.boss_control_state(id) and XBossStatus.kind_of(st) == "Debuff":
+			_deb = id
+	_each_boss()
+	_had()
+	_no_double()
+	_ai()
+	_overload()
+	_scythe()
+	_line_tier()
+	_armor_untouched()
+	_xiyou()
+	_plague()
+	_steal()
+	_aura()
+	XEnemy.force_roll = -1.0
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		if not r.passed:
+			print("FAIL ", r.name, " ", r.detail)
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+func _each_boss() -> void:
+	var o := _open("f28")
+	var want := _rules(o[0], o[1])
+	o[0].end_battle(1)
+	o = _open("mob")
+	var mob := _rules(o[0], o[1])
+	XTianqiCombat.BOSS_UNIFIED = false
+	_check("mob.same_when_off", _rules(o[0], o[1]) == mob, mob)
+	XTianqiCombat.BOSS_UNIFIED = true
+	o[0].end_battle(1)
+	_check("guardian.halved", want.control == 2 and want.control1 == 2 and want.debuff == 2 and want.weak_control == 1 and want.weak_debuff == 2 and want.weak_boss
+		and want.suit == 0.5 and want.orb == 0.5 and want.rune == 0.5 and want.headhunter and want.status and want.eval and want.elem and want.deck, want)
+	_check("mob.full", mob.control == 4 and mob.control1 == 5 and mob.debuff == 3 and mob.weak_control == 3 and mob.weak_debuff == 3 and not mob.weak_boss
+		and mob.suit == 1.0 and mob.orb == 1.0 and mob.rune == 1.0 and not mob.headhunter and not mob.status and not mob.eval and not mob.elem and not mob.deck, mob)
+	for kind in NEW:
+		o = _open(kind)
+		var lg: XBattleLogic = o[0]
+		var t: XEnemy = o[1]
+		if t == null:
+			_check(kind + ".fixture", false, lg.enemies.map(func(e): return e.enemy_id))
+			continue
+		_check(kind + ".flag_still_false", not t.boss_difficulty_boss, t.enemy_id)
+		var on := _rules(lg, t)
+		XTianqiCombat.BOSS_UNIFIED = false
+		var off := _rules(lg, t)
+		XTianqiCombat.BOSS_UNIFIED = true
+		var changed := []
+		for k in on:
+			if on[k] != off[k]:
+				changed.append(k)
+		print("RULES ", kind, " ", t.enemy_id, t.display_name(), " 变了：", changed)
+		for k in want:
+			if k == "reflect":
+				_check("%s.reflect_half" % kind, off.reflect > 0.0 and absf(on.reflect * 2.0 - off.reflect) <= 2.0, [on.reflect, off.reflect])
+			elif k != "deck" or kind != "gojo":
+				_check("%s.%s_as_guardian" % [kind, k], on[k] == want[k], [on[k], want[k]])
+		for k in ["control", "debuff", "weak_debuff", "weak_boss", "status"]:
+			_check("%s.%s_leaked_before" % [kind, k], off[k] == mob[k], [off[k], mob[k]])
+		lg.end_battle(1)
+
+
+## 鸿钧、七印首领、七首之龙：原来就按首领算，前后一样，不会减半两次
+func _had() -> void:
+	for kind in HAD:
+		var o := _open(kind)
+		var on := _rules(o[0], o[1])
+		XTianqiCombat.BOSS_UNIFIED = false
+		var off := _rules(o[0], o[1])
+		XTianqiCombat.BOSS_UNIFIED = true
+		_check(kind + ".already_boss_same", on == off and on.control == 2 and on.weak_boss and on.status, [on, off])
+		o[0].end_battle(1)
+
+
+## 真挂一次：减益只减半一次；四骑士的控制由骑士自己的免疫挡住（add_state 先问 blocks_state），不走减半
+func _no_double() -> void:
+	for kind in ["war", "hongjun", "qiyin", "dragon", "f28"]:
+		var o := _open(kind)
+		var lg: XBattleLogic = o[0]
+		var t: XEnemy = o[1]
+		var rec: Dictionary = XDB.rec("States", _deb)
+		var keep := [rec.minTurns, rec.maxTurns]
+		rec.minTurns = 4
+		rec.maxTurns = 4
+		XImportedBalance.set_acting(lg.actors[0])
+		t.add_state(_deb)
+		XImportedBalance.set_acting(null)
+		_check(kind + ".real_debuff_halved_once", int(t.state_turns.get(_deb, 0)) == 2, t.state_turns)
+		rec.minTurns = keep[0]
+		rec.maxTurns = keep[1]
+		if kind == "war":
+			XImportedBalance.set_acting(lg.actors[0])
+			t.add_state(_ctl)
+			XImportedBalance.set_acting(null)
+			_check("war.control_immune", not t.state_ids.has(_ctl), t.state_ids)
+		lg.end_battle(1)
+
+
+## 自动选靶、选招的「首领优先」
+func _ai() -> void:
+	var o := _open("abyss2")
+	var lg: XBattleLogic = o[0]
+	var t: XEnemy = o[1]
+	var add := XEnemy.new()
+	add.setup(2, 1)
+	add.add_param(2, 1.0e15)
+	lg.enemies.assign([add, t])
+	_check("ai.danger_enemy_boss_first", is_same(XTusu.danger_enemy(lg), t), null)
+	_check("ai.main_default_boss_first", is_same(XTianqiSkills.main_default(lg, lg.actors[0], XDB.rec("Skills", 1), [add, t]), t), null)
+	_check("ai.race_prey_boss_first", is_same(XRaceBattle.prey(lg, lg.actors[0], XDB.rec("Skills", 1), [add, t]), t), null)
+	XTianqiCombat.BOSS_UNIFIED = false
+	_check("ai.danger_enemy_before", is_same(XTusu.danger_enemy(lg), add), null)
+	XTianqiCombat.BOSS_UNIFIED = true
+	# 屠苏挫势的 10% 击晕：首领不晕
+	var stunned := {}
+	for wide in [true, false]:
+		XTianqiCombat.BOSS_UNIFIED = wide
+		stunned[wide] = 0
+		for i in 60:
+			lg._state_remove(t, XTusu.STUN_STATE)
+			XTusu.apply_cuoshi(lg, t)
+			stunned[wide] += int(t.state_ids.has(XTusu.STUN_STATE))
+	XTianqiCombat.BOSS_UNIFIED = true
+	_check("tusu.no_stun_on_boss", stunned[true] == 0, stunned)
+	# 璇的胜利星砂
+	var s := XState.current
+	var xuan := XActor.new()
+	xuan.actor_id = XTusuXuan.XUAN
+	_check("xuan.boss_sand", XXuanChart.credit_victory(s, [xuan], [t]) == XXuanChart.BOSS_SAND and XXuanChart.credit_victory(s, [xuan], [add]) == XXuanChart.SAND, null)
+	lg.end_battle(1)
+
+
+## 五条悟领域里的信息过载几率：首领 15%、小怪 30%
+func _overload() -> void:
+	for kind in ["f26", "mob"]:
+		var o := _open("gojo")  # 只借阵容里的五条悟
+		var a: XActor = o[0].actors[0]
+		o[0].end_battle(1)
+		var lg := XBattleLogic.new()
+		lg.setup(int(BY_ID[kind][0]), XState.current, XBattleRandom.create("t945gojo"))
+		var t: XEnemy = null
+		for e in lg.enemies:
+			if t == null and (int(BY_ID[kind][1]) == 0 or e.enemy_id == int(BY_ID[kind][1])):
+				t = e
+		a = lg.actors[0]
+		XGojo.temp(a).domain = 3
+		var n := 0
+		for i in 2000:
+			n += int(XGojo.overload(lg, t))
+		_check("gojo.overload_" + kind, absf(n / 2000.0 - (0.15 if kind == "f26" else 0.30)) < 0.03, n)
+		lg.end_battle(1)
+
+
+## 灰镰：首领低于 33% 时伤害 +33%（伤害乘区里多一项 0.33）；状态栏不列没现身的
+func _scythe() -> void:
+	XTianqiQiyinEffects.ENABLED = true
+	for kind in ["war", "f26", "hongjun", "mob"]:
+		var o := _open(kind)
+		var lg: XBattleLogic = o[0]
+		var t: XEnemy = o[1]
+		var u: XActor = lg.actors[0]
+		var sk := u.attack_skill()
+		XTianqiQiyinEffects.start(lg)
+		XTianqiQiyinEffects._store(lg).fx[u] = {"boss_low_hp_dmg_pct": {"below_pct": 33, "value": 33}}
+		XTianqiQiyinEffects.begin_action(lg, u, sk)
+		var got := []
+		for row in [[true, 0.2], [false, 0.2], [true, 0.9]]:
+			XTianqiCombat.BOSS_UNIFIED = row[0]
+			t.hp = floorf(t.mhp * float(row[1]))
+			got.append(str(XTianqiQiyinEffects.damage_ops(sk, u, t)).contains("0.33"))
+		XTianqiCombat.BOSS_UNIFIED = true
+		_check("scythe.%s" % kind, got == [kind != "mob", kind == "hongjun", false], got)
+		t.hidden = true
+		_check("status.%s_hidden_not_listed" % kind, not XBossStatus.is_boss(t), null)
+		t.hidden = false
+		lg.end_battle(1)
+
+
+## 名字没有首领前缀的两只归档：肉山、夏娜心魔（敌人数值统一线）
+func _line_tier() -> void:
+	_state()
+	for id in [2026, 2027]:
+		var e := XEnemy.new()
+		e.setup(id, 1)
+		var nm := str(e.data().get("name", ""))
+		var legacy: String = XTianqiEnemyLine.tier_of_name(nm, XEnemy.boss_id(id)).tier
+		var now: String = XTianqiEnemyLine.tier_of_name(nm, XTianqiCombat.boss_or(e, XEnemy.boss_id(id))).tier
+		_check("line_tier.%d" % id, legacy == "minion" and now == "boss", [nm, legacy, now])
+
+
+## 霸体周期、首领强化只认原标记（要不要放宽由协调定）
+func _armor_untouched() -> void:
+	for kind in ["f26", "abyss2", "guild", "war"]:
+		var o := _open(kind)
+		var t: XEnemy = o[1]
+		t.boss_strong_count = 3
+		t.sync_boss_armor(true)
+		_check(kind + ".no_new_hyper_armor", not t.boss_hyper_armor and t.boss_output_rate() == 1.0 and t.boss_attribute_rate() == 1.0, null)
+		o[0].end_battle(1)
+
+
+## 西游档：开关开、关逐条一样，而且就是原标记
+func _xiyou() -> void:
+	for kind in ["f26", "abyss2", "guild", "low", "standin", "f28", "mob"]:
+		var got := []
+		for wide in [true, false]:
+			XTianqiCombat.BOSS_UNIFIED = wide
+			var o := _open(kind, false)
+			var t: XEnemy = o[1]
+			got.append([_rules(o[0], t), XTianqiCombat.boss_or(t, false), XBossStatus.is_boss(t) == t.boss_difficulty_boss])
+			o[0].end_battle(1)
+		XTianqiCombat.BOSS_UNIFIED = true
+		_check("xiyou.%s_same" % kind, got[0] == got[1] and not got[0][1] and got[0][2], got)
+
+
+func _plague() -> void:
+	for clamp in [true, false]:
+		XTianqiPlagueAlien.CLAMP_RESOURCES = clamp
+		var s := _state()
+		s.flags.tianqi["line"] = "plague"
+		var lg := XBattleLogic.new()
+		lg.setup(246, s, XBattleRandom.create("t945p"))
+		XTianqiPlagueAlien.apply(lg, s, "test", [{"enemy": lg.enemies[0], "tier": "qinran", "kind": "gland"}])
+		XTianqiPlagueAlien.refresh(lg)
+		var a: XActor = lg.actors[0]
+		a.hp = a.mhp
+		a.mp = a.mmp
+		var full := [a.mhp, a.mmp]
+		XTianqiPlagueAlien._mark(XTianqiPlagueAlien.fight(lg), a).poison = [3]
+		XTianqiPlagueAlien._mark(XTianqiPlagueAlien.fight(lg), a).defy = 2
+		XTianqiPlagueAlien.refresh(lg)
+		var low := [a.mhp, a.mmp]
+		_check("plague.caps_drop_%s" % clamp, low[0] < full[0] and low[1] < full[1], [full, low])
+		_check("plague.clamped_%s" % clamp, (a.hp == low[0] and a.mp == low[1]) if clamp else (a.hp == full[0] and a.mp == full[1]), [a.hp, a.mp, low])
+		if clamp:
+			a.hp = low[0] - 5.0
+			XTianqiPlagueAlien._mark(XTianqiPlagueAlien.fight(lg), a).poison = []
+			XTianqiPlagueAlien._mark(XTianqiPlagueAlien.fight(lg), a).defy = 0
+			XTianqiPlagueAlien.refresh(lg)
+			_check("plague.back_up_keeps_current", a.mhp == full[0] and a.hp == low[0] - 5.0 and a.mp == low[1], [a.mhp, a.hp, a.mp])
+			var b: XActor = lg.actors[1]
+			b.hp = 0.0
+			b.refresh_resources()
+			XTianqiPlagueAlien.refresh(lg)
+			_check("plague.dead_stays_dead", b.is_dead() and b.hp == 0.0, null)
+		lg.end_battle(1)
+	XTianqiPlagueAlien.CLAMP_RESOURCES = true
+
+
+## 名刀饮血：普攻真放
+func _steal() -> void:
+	for affix in [false, true]:
+		for cap in [true, false]:
+			XTianqiAffixBattle.WEAPON_STEAL_CAP = cap
+			var o := _open("mob")
+			var lg: XBattleLogic = o[0]
+			var a: XActor = lg.actors[3]
+			var t: XEnemy = o[1]
+			a.keep_unequippable = true
+			a.equips[0] = XGear.create("weapon", 466, lg.state)
+			if affix:
+				a.equips[1] = {"kind": "armor", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3, "tianqi_affixes": [{"key": "lifesteal", "tier": 4, "grade": "normal", "extra": {}}]}
+			a.add_param(0, 1.0e4)
+			a.param_mark_dirty()
+			a.param_refresh()
+			XTianqiAffixBattle._store(lg)["views"] = {}
+			t.add_param(0, 1.0e9)
+			t.param_refresh()
+			t.hp = t.mhp
+			var was := t.hp
+			a.hp = 1.0
+			lg.act(a, XDB.skill_for(a, 344), t)
+			var pct := (a.hp - 1.0) / a.mhp * 100.0
+			print("STEAL affix=%s cap=%s 打 %d 回 %d＝最大生命 %.1f%%" % [affix, cap, was - t.hp, a.hp - 1.0, pct])
+			_check("steal.affix_%s_cap_%s" % [affix, cap], t.hp < was and (_near(pct, 20.0, 1e-2) if cap else pct > 25.0), pct)
+			lg.end_battle(1)
+	XTianqiAffixBattle.WEAPON_STEAL_CAP = true
+
+
+## 4892 的全系元素增幅 +35%：学会就有，每系只算一遍；西游档备注一个字没动
+func _aura() -> void:
+	var s := _state()
+	var a: XActor = s.actor(1)
+	var before := {}
+	for e in range(1, 16):
+		before[e] = XDamage.own_bonus(a, e)
+	a.learn_skill(4892)
+	a.param_mark_dirty()
+	var bad := []
+	for e in range(1, 16):
+		var d := XDamage.own_bonus(a, e) - float(before[e])
+		if absf(d - (0.0 if e == 10 else 0.35)) > 1e-6:
+			bad.append([e, d])
+	_check("aura4892.plus35_each", bad.is_empty(), bad)
+	_state(false)
+	_check("aura4892.xiyou_note_untouched", str(XDB.rec("Skills", 4892).note).contains("<Element Amplify 8: +35%>") and not str(XDB.rec("Skills", 4892).note).contains("passiveELUP08"), null)

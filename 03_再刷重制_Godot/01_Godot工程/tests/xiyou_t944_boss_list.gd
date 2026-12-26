@@ -8,7 +8,7 @@ extends Node
 
 const LINEUP := [38, 120, 105, 1, 2]
 ## [敌群, 变身后的敌人号（0＝不变身）]
-const TROOPS := [[720, 0], [422, 0], [462, 0], [761, 0], [464, 0], [466, 538], [467, 929], [468, 929], [469, 930], [1, 0], [2, 0]]
+const TROOPS := [[28, 0], [720, 0], [422, 0], [462, 0], [761, 0], [464, 0], [466, 538], [467, 929], [468, 929], [469, 930], [1, 0], [2, 0]]
 const SEALS := {"bai": 52, "hong": 39, "hei": 8, "hui": 296, "xun": 138, "zhen": 333, "mo": 217}
 
 var results: Array = []
@@ -114,6 +114,15 @@ func _all() -> void:
 			e.spar_floor = 28
 		e.horseman = {"rec": rec, "knight": mark == "knight"}
 		_check("mark_alone.%s" % (mark if mark != "" else "none"), XTianqiCombat.is_boss(e) == (mark != ""), null)
+	# T945：合成的小怪借首领、守层者、替身的外观壳，不算首领；自己名字带首领前缀的算
+	for shell in [54, 71, 886, 840]:
+		var e := XEnemy.new()
+		var rec2: Dictionary = XDB.rec("Enemies", shell).duplicate(true)
+		rec2.name = "援军"
+		e.setup_horseman(shell, rec2)
+		_check("borrowed_shell.%d" % shell, not XTianqiCombat.is_boss(e) and not XTianqiCombat.boss_or(e, true), null)
+		rec2.name = "【首领】援军"
+		_check("borrowed_shell.%d_named_boss" % shell, XTianqiCombat.is_boss(e), null)
 	var ids := XTianqiCombat.boss_troop_ids()
 	for t in XZhenqi.STAND_IN_GUARDIANS:
 		_check("stand_in_troop.%d" % t, XDB.rec("Troops", int(t)).members.all(func(m): return ids.has(int(m.enemyId))), null)

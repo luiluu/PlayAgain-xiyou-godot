@@ -251,7 +251,7 @@ static var BOSS_NEG_HRG_CAP := true
 ## 【T944】启封唯一的「这只敌人算不算首领」。以后要判首领都调它，别再各自查 boss_difficulty_boss、XEnemy.boss_id（原版血条表只录双首领的第一只）。
 ## 名单不写死敌人号，从现成数据汇总，任一条成立就算：
 ## 1. 开战标记：boss_difficulty_boss、四骑士本体／五条悟影子（knight）、鸿钧、七首之龙、七印首领；
-## 2. 守层者：楼层表、残血变身后、心魔对齐、马老师切磋（XGuardianRework.guardian_floor）；替身守层者那场的全部成员（XZhenqi.STAND_IN_GUARDIANS）；
+## 2. 守层者：楼层表、残血变身后、心魔对齐、马老师切磋（XGuardianRework.guardian_floor）；守层战、替身守层战那场的全部成员（XGuardianRework.TROOPS、XZhenqi.STAND_IN_GUARDIANS，五层狼母）；
 ## 3. 原版血条表、<boss> 备注、名字前缀（XZhenqi.is_boss_enemy，副本、深渊、工会首领都在这里）；
 ## 4. enemy_line.json：前缀归在首领以上档的（求道者、剑道争锋、死神觉醒……），floor_by 里写明首领档的敌群（突破战、神兵试炼、副本协会主席）。
 ## 新加首领没被认到：tests/xiyou_t944_boss_list 会红。只给启封用，调用方自己先判档（on()）
@@ -270,6 +270,9 @@ static func is_boss(e) -> bool:
 	var rec: Dictionary = en.horseman.get("rec", {})
 	if str(rec.get("_ref", "")) in ["hongjun", "dragon"] or bool(rec.get("_qiyin_boss", false)):
 		return true
+	if not en.horseman.is_empty():
+		# 合成怪（骑士援军、心魔、七印……）的敌人号只是借来的外观壳，不拿它查守层表、血条表、敌群表；只看层标记和自己的名字（T945）
+		return en.spar_floor > 0 or XGuardianRework.xinmo_floor(en) > 0 or XGuardianRework.transform_floor(en) > 0 or _boss_name(str(rec.get("name", "")))
 	if XGuardianRework.guardian_floor(en) > 0:
 		return true
 	var key := "%d|%s" % [en.enemy_id, str(en.data().get("name", ""))]
@@ -285,24 +288,28 @@ static var BOSS_UNIFIED := true
 
 ## 各条首领规则的统一入口：启封档问 is_boss，西游档（或开关关）用调用方原来的判定 legacy
 static func boss_or(e, legacy: bool) -> bool:
-	return legacy or (BOSS_UNIFIED and e is XEnemy and on() and is_boss(e))
+	return is_boss(e) if BOSS_UNIFIED and e is XEnemy and on() else legacy
 
 
 ## 只看敌人号和名字的那几条（记住结果，回合里会反复问）
 static func _boss_by_data(en: XEnemy) -> bool:
 	if XEnemy.boss_id(en.enemy_id) or (int(en.data().get("id", 0)) > 0 and XZhenqi.is_boss_enemy(en)):
 		return true
+	return _boss_name(str(en.data().get("name", ""))) or boss_troop_ids().has(en.enemy_id)
+
+
+static func _boss_name(name: String) -> bool:
 	var prefixes: Dictionary = XTianqiEnemyLine.table().get("prefixes", {})
-	for tag in XTianqiEnemyLine._tags(str(en.data().get("name", ""))):
-		if BOSS_TAGS.has(tag) or str(prefixes.get(tag, "")) in BOSS_TIERS:
+	for tag in XTianqiEnemyLine._tags(name):
+		if BOSS_TAGS.has(tag) or XZhenqi.BOSS_TAGS.has(tag) or str(prefixes.get(tag, "")) in BOSS_TIERS:
 			return true
-	return boss_troop_ids().has(en.enemy_id)
+	return false
 
 
 ## 整场都算首领的敌群 → 成员敌人号
 static func boss_troop_ids() -> Dictionary:
 	if _boss_troop_ids.is_empty():
-		var troops := XZhenqi.STAND_IN_GUARDIANS.keys()
+		var troops: Array = XZhenqi.STAND_IN_GUARDIANS.keys() + XGuardianRework.TROOPS.values()  # 守层战同场的都算：必须一起打死才过关（五层狼母）
 		var fb: Dictionary = XTianqiEnemyLine.table().get("floor_by", {})
 		for k in ["troops", "breaks"]:
 			var rows: Dictionary = fb.get(k, {})
