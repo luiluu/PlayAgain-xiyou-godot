@@ -959,6 +959,69 @@ func _test_p2_auto_spend_and_legendary_guard() -> void:
 		and sp.gold == 1000 and not sp.switch(958),
 		{"saw": rsub.saw, "halted": parent_ev.halted, "i1": sp.item_count(1), "w": sp.gear_count("weapon", 1415), "gold": sp.gold, "sw": sp.switch(958)})
 
+	# 9) 返修 4：112/413 循环扣同一把专属武器两轮，第一轮确认、第二轮必须再问，取消后第二把还在
+	var _run_multi_confirm := func(ev: MVEventCore, answers: Array) -> Dictionary:
+		var confirms := 0
+		var step := 0
+		while step < 200:
+			step += 1
+			var req := ev.advance()
+			var kind := str(req.get("kind", ""))
+			if kind == "done":
+				break
+			var wf := ev.waiting_frame()
+			if wf._wait == "gear_confirm":
+				confirms += 1
+				var ans := int(answers.pop_front()) if not answers.is_empty() else 1
+				wf.resume(ans)
+			elif kind == "command":
+				wf.resume(true)
+			else:
+				wf.resume(0)
+		return {"confirms": confirms, "halted": ev.halted}
+
+	var slp := _tq_state([21], "jiusi", 958766)
+	for tag in ["lp1", "lp2"]:
+		var wl := _make_leg_weapon(slp, 1415, 0, "p24|%s" % tag)
+		XTianqiWeakAffix.ensure_exclusive(wl, "w21", slp)
+		slp.gear.append(wl)
+	var ev_loop := MVEventCore.new()
+	ev_loop.list = [
+		{"code": 112, "indent": 0, "parameters": []},
+		{"code": 127, "indent": 1, "parameters": [1415, 1, 0, 1, false]},
+		{"code": 122, "indent": 1, "parameters": [958, 958, 1, 0, 1]},
+		{"code": 111, "indent": 1, "parameters": [1, 958, 0, 2, 1]},  # var[958] >= 2
+		{"code": 113, "indent": 2, "parameters": []},
+		{"code": 412, "indent": 1, "parameters": []},
+		{"code": 413, "indent": 0, "parameters": []},
+		{"code": 0, "indent": 0, "parameters": []},
+	]
+	var r_loop: Dictionary = _run_multi_confirm.call(ev_loop, [0, 1])
+	_check("p2_4_loop_413_reconfirms_second_round", int(r_loop.confirms) == 2 and bool(r_loop.halted) \
+		and slp.gear_count("weapon", 1415) == 1,
+		{"confirms": r_loop.confirms, "halted": r_loop.halted, "left": slp.gear_count("weapon", 1415)})
+
+	# 10) 返修 4：119 跳标签回到同一段扣料，第一轮确认、第二轮必须再问，取消后第二把还在
+	var sjmp := _tq_state([21], "jiusi", 958767)
+	for tag in ["jp1", "jp2"]:
+		var wj := _make_leg_weapon(sjmp, 1415, 0, "p24|%s" % tag)
+		XTianqiWeakAffix.ensure_exclusive(wj, "w21", sjmp)
+		sjmp.gear.append(wj)
+	var ev_jmp := MVEventCore.new()
+	ev_jmp.list = [
+		{"code": 118, "indent": 0, "parameters": ["again"]},
+		{"code": 127, "indent": 0, "parameters": [1415, 1, 0, 1, false]},
+		{"code": 122, "indent": 0, "parameters": [959, 959, 1, 0, 1]},
+		{"code": 111, "indent": 0, "parameters": [1, 959, 0, 2, 4]},  # var[959] < 2
+		{"code": 119, "indent": 1, "parameters": ["again"]},
+		{"code": 412, "indent": 0, "parameters": []},
+		{"code": 0, "indent": 0, "parameters": []},
+	]
+	var r_jmp: Dictionary = _run_multi_confirm.call(ev_jmp, [0, 1])
+	_check("p2_4_jump_119_reconfirms_second_round", int(r_jmp.confirms) == 2 and bool(r_jmp.halted) \
+		and sjmp.gear_count("weapon", 1415) == 1,
+		{"confirms": r_jmp.confirms, "halted": r_jmp.halted, "left": sjmp.gear_count("weapon", 1415)})
+
 
 func _test_ui_visibility() -> void:
 	var s := _tq_state([21, 14], "zhengdao", 958800)  # 玛莎(21)、关羽(14，都能装剑 W1415)

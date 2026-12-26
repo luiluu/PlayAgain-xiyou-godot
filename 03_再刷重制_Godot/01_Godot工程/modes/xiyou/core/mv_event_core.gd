@@ -316,6 +316,8 @@ func _execute(c: Dictionary):
 	var p: Array = c.get("parameters", [])
 	var indent := int(c.get("indent", 0))
 	var code := int(c.code)
+	if _gear_spend_ok_until >= 0 and index > _gear_spend_ok_until:
+		_gear_spend_ok_until = -1
 	if casino_draw == null and XGearSpend.on(state()) and _is_spend_cmd(c) and index > _gear_spend_ok_until:
 		var scan := _peek_spend_exclusives(index)
 		var exc: Array = scan.items
