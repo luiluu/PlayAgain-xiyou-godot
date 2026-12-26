@@ -660,9 +660,12 @@ func _soul_burn() -> void:
 func _killed_keeps() -> void:
 	_arena(1869)
 	var d := _loss(_skill(), t2)
-	t.hp = floorf(minf(t.mhp * 0.3, d * 0.5))
-	var l := _hit()
-	check("soul.kill_none", t.is_dead() and _extra(l).is_empty() and int(_un().used_turn) != lg.turn, _why(l))
+	var heavy := _skill(98991)  # 靶子血厚，要够重才能一下跨过 25% 又打死
+	heavy.damage.formulaProgram.steps[0].value.value = 1e13
+	t.hp = floorf(t.mhp * 0.3)
+	var l := _hit(heavy)
+	check("soul.kill_crossed", t.is_dead() and _un().lines.get(t, []) == [25], [_un().lines.get(t, []), _why(l)])
+	check("soul.kill_none", _extra(l).is_empty() and int(_un().used_turn) != lg.turn, _why(l))
 	t2.hp = floorf(t2.mhp * 0.75) + floorf(d / 2.0)
 	check("soul.kill_keeps_turn", _is(_hit(_skill(), t2), a, {t2: 45}))
 	_arena(1862)
