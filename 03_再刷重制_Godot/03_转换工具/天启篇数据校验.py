@@ -27,6 +27,7 @@
 """
 import argparse
 import ast
+import importlib.util
 import json
 import re
 import sys
@@ -4453,9 +4454,8 @@ def combat_rules_phase4_rules(table: dict) -> list:
     cap = cr.get('boss_neg_hrg_cap_pct')
     if cap is not None and (not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= 100):
         bad.append('combat_rules.boss_neg_hrg_cap_pct 要是 1～100 的整数百分比：%r' % (cap,))
-    ex = cr.get('boss_neg_hrg_cap_extdot_states')
-    if ex is not None and (not isinstance(ex, list) or any(not isinstance(i, int) or isinstance(i, bool) or i <= 0 for i in ex)):
-        bad.append('combat_rules.boss_neg_hrg_cap_extdot_states 要是状态号（正整数）列表：%r' % (ex,))
+    if 'boss_neg_hrg_cap_extdot_states' in cr:  # T944：不再点名，由 XExtDot.life_share 从换算表和公式认
+        bad.append('combat_rules.boss_neg_hrg_cap_extdot_states 已停用（T944），删掉这一行')
     return bad
 
 
@@ -8496,6 +8496,21 @@ def enemy_line_rules(table: dict) -> list:
     return bad
 
 
+def check_boss_list(_args) -> bool:
+    """启封首领名单（T944）：启封打得到的敌人每只都归过「首领」或「不是」。新加敌人没归类就红，归类见 07_开发环境/启封首领名单.py。"""
+    if not (DB_DIR / 'Enemies.json').is_file() or not (DB_DIR / 'Troops.json').is_file():
+        print('跳过：没有转换产物，启封首领名单不核')
+        return True
+    try:
+        spec = importlib.util.spec_from_file_location('boss_list', PROJECT.parent / '07_开发环境' / '启封首领名单.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        bad = ['没归类：%s %s' % (i, n) for i, n in mod.unlisted().items()]
+    except Exception as e:
+        bad = ['能读入口清单并跑完：%s: %s' % (type(e).__name__, e)]
+    return _report('t944_boss_list.json', '启封首领名单（多的跑 启封首领名单.py 看）', bad)
+
+
 def check_placeholders(_args) -> bool:
     if not (DATA_DIR / 'actor_names.json').is_file():
         print('跳过：没有 actor_names.json')
@@ -8691,6 +8706,7 @@ CHECKS = [
     ('actor_names', lambda _args: _run_table('actor_names.json', lambda t: actor_names_rules(t)
                                              + actor_names_leftover_rules(t, _load_opt('skill_rework.json')))),
     ('placeholders', check_placeholders),
+    ('boss_list', check_boss_list),
 ]
 
 
