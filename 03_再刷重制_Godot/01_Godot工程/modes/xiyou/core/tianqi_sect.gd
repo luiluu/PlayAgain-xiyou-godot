@@ -319,10 +319,12 @@ static func _hall_trim_message(event_id: int, msg: Dictionary) -> Dictionary:
 
 ## 包丙：数据库记录按天启篇存档动态改写（XDB.rec 调）
 static func has_item(s, id: int) -> bool:
-	return (_bing_on(s) and (id == BING_LAO_LEDGER or id == BING_XIAO_LEDGER)) or _xin_has_item(s, id)
+	return (_bing_on(s) and (id == BING_LAO_LEDGER or id == BING_XIAO_LEDGER)) or _xin_has_item(s, id) or XTianqiAbyssSix.touches_item(id)
 
 
 static func item_rec(id: int, base: Dictionary) -> Dictionary:
+	if XTianqiAbyssSix.touches_item(id):
+		return XTianqiAbyssSix.item_rec(id, base)  # 包丁一：深渊六式 18 本书的说明（T949）
 	var d := base.duplicate()
 	if id == BING_LAO_LEDGER:
 		d["name"] = "老钱的账本"
@@ -532,8 +534,7 @@ static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
 	# ---- 槽位：丙 ----
 
 	# ---- 槽位：丁一 ----
-	# K8 丁一（深渊六式被动上架 EV054）可通过下方 ev54_extra_goods 按楼层与页签直接追加，
-	# 也可在本处对 map_id == 4 and event_id == 54 的 goods 做后置改写。
+	# 深渊六式的被动书由下方 ev54_extra_goods 追加
 
 	# ---- 槽位：己 ----
 
@@ -546,8 +547,8 @@ static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
 
 
 ## 槽位：丁一（T441 第四节与 K8 丁一避撞契约）
-## 人族首领 EV054 货架扩展插槽：默认返回空数组；K8 丁一开启后按 top_floor >= 10/15/20/22/25/27
-## 返回深渊六式被动列表 [[0, item_id, 0, 0], ...]，不依赖原版商品号猜页。
+## 人族首领 EV054 货架扩展插槽：深渊六式的 12 本被动按层上「深渊秘传」页（XTianqiAbyssSix，T949），
+## 返回 [[0, item_id, 0, 0], ...]，不依赖原版商品号猜页。
 ## tab: "gongfa_t1" / "gongfa_t2" / "gongfa_t3" / "fabao" / "divine" / "abyss"
 static var _ev54_extra_test_hook: Callable = Callable()
 
@@ -558,7 +559,7 @@ static func ev54_extra_goods(s, tab: String, top_floor: int) -> Array:
 	if _ev54_extra_test_hook.is_valid():
 		var r = _ev54_extra_test_hook.call(s, tab, top_floor)
 		return r if r is Array else []
-	return []
+	return XTianqiAbyssSix.shelf(s, tab, top_floor)
 
 
 # ---- 掉落改写 ----

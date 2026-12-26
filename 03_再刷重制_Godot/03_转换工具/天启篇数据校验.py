@@ -16,6 +16,7 @@
 - qiyin_gear.json、qiyin_drop.json、qiyin_dragon.json、qiyin_altar.json（七印祭坛）：只有 B 组，印键只有七个、部位键只有六个、几率在 0～1、权重非负且不全为 0；qiyin_gear 另查类型号在 core/tianqi_gear.gd 的 ORDER 里、七套各 6 件、毕业武器 13 把、神器 5 件；跨表查另三张引用的套装、武器、神器、印、部位都在 qiyin_gear 里。只查表里现有的字段，不认识的键不报错。
 - skill_rework.json（全角色技能重构）：forced_copy_pending（T255 登记：技能号→原因）、forced_copy_unreachable（T261：副本分支天启篇走不到，技能号→原因）；卡里技能的效果 44 调公共事件强制放副本、副本没进卡的，要 effects_remove 或副本进卡或登记；只有 B 组，超强者 17（含五条悟）／强者 54 不重叠、技能行系数大于 0、覆盖层全开后系数和属性权重不得有小数（整数或整数百分比，T191）、治疗比例与追加几率在 0～1；技能行 tags（T519）只能填持续伤害／减益、不重复、只给主动招打；状态行 battle_end 是布尔（T263）；状态行 effects_remove 是布尔或阶段名列表（T528）；状态行 state_note_append 是布尔（T566）、state_kind 只能是 异常／增益／常驻（T566）、effect_nums 是数字对列表、effect_floor_hp_gain 是布尔（T570）、cast_grant 是布尔（T570 R1）；技能行 self_states_on_hit 只能是 true 且要带 self_states（T264）；技能行 cast_pick、seg_elements_of、伤害条件 stat_floor 的格式（T268）；角色自带入池上限（T528）：单条技能／状态与全库角色可同时生效合计的技能伤／元素伤每系／终伤 ≤+30%、爆伤 ≤+50%（共用进阶超越极限 1240/1241/1242/1244 单算）。
 - abyss_weapons.json（启封深渊新武器，T931）：只有 B 组，键和特效参数齐全且是正整数、卡面写的数和参数对得上、号在原表之外、模板同类型、不和原表重名（三把沿用旧名的除外）；货架那张图里正好一只怪掉它（在 abyss_gear 的检查里）。
+- abyss_six.json（深渊六式获取途径，T949）：只有 B 组，六招层号递增、书教的就是那一招、敌群和那张图里的未知存在一致、概率和价钱在范围内。
 - reforge.json、alien_gear.json、abyss_shelves.json、qiyin_equip.json、qiyin_show.json、qiyin_dragon_run.json（重铸、异化装备、深渊商人货架、七印装备底子、七印演出、七首之龙流程）：只有 B 组，只查代码读的字段，类型和范围（几率 0～1、百分比 0～100、花费非负、随阶／随级不降、颜色 #RRGGBB、能力值 8 项）；跨表查货架的层和阶在 affix_table、品质在 tianqi_affix_roll.gd 的 QUALITY_KEYS、异化词条在 rewards.json 的 finale.lines、七印装备的部位和武器类型与 qiyin_gear 对得上、演出的印齐七个；参照表不在就跳过那一项。
 - brand.json（烙印，T073-a）：只有 B 组，节点递增且末项 100、配满加成不超过 0.5、不刻印封顶是节点之一且正好是 uncarved_max_realm 那境、换伤支四条且伤害＝承伤、常驻六条发作六种齐且 over 照节点、熟的花样名单是六种的子集且不含抽自己／六亲不认／换人、灼痕各级递增、首通加起来不超过 100 且每 5 层末等于节点、折法＝满了才算、带 _range 的数落在范围里。稿定的数带 4。realm 段（T514 境底＋境支）：七行境底、19 支、换伤支对 trade、别的支两项属性不带攻。
 - balance_table.json 的 guardian_phase4（守层者三表，T239）：hp_base／atk_scale／resist 层号 1～34、值为正；focus 层号 5～33、{skill: 正整数, scale: 正数[, single: 1]}（T363）。lifesteal_cap {skills: 正整数列表, pct: {五档难度键齐全: 正整数}}（T392）。dot_pct {层号 1～34: {状态号: 1～100 整数}}（T402）。hp_pct {层号 1～34: 1～100 整数}（T406）。
@@ -3772,6 +3773,33 @@ def abyss_rec(sec: str, k, rec: dict, table=None) -> dict:
 
 def check_abyss_gear(_args) -> bool:
     return _run_table('abyss_gear.json', abyss_gear_rules)
+
+
+def abyss_six_rules(t: dict, db_dir: Path = None) -> list:
+    """abyss_six.json：XTianqiAbyssSix（T949 深渊六式的获取途径）"""
+    bad, check = _checker()
+    d, pr, arts = t.get('drop', {}), t.get('price', {}), t.get('arts', [])
+    check('drop.base、cap 在 0～1 且 base 不大于 cap', all(isinstance(d.get(k), (int, float)) for k in ('base', 'cap')) and 0 < d['base'] <= d['cap'] <= 1, d)
+    check('price 是正整数，币种是人道意志碎片 2530', pr.get('item') == 2530 and all(_is_int(pr.get(k)) and pr[k] > 0 for k in ('boost', 'attach')), pr)
+    check('六招', len(arts) == 6, len(arts))
+    floors = [a.get('floor') for a in arts]
+    check('层号递增不重复', floors == sorted(set(floors)), floors)
+    ids = [a[p][0] for a in arts for p in ('book', 'boost', 'attach')]
+    check('18 本书不重复', len(set(ids)) == len(ids) == 18, ids)
+    root = db_dir or DB_DIR
+    if (root / 'Items.json').is_file():
+        items, troops = (json.loads((root / f).read_text(encoding='utf-8')) for f in ('Items.json', 'Troops.json'))
+        for a in arts:
+            n = '%s 层' % a.get('floor')
+            for p in ('book', 'boost', 'attach'):
+                check('%s %s 的书教的就是这一招' % (n, p), [e['dataId'] for e in items[a[p][0]]['effects'] if e['code'] == 43] == [a[p][1]], a[p])
+            check(n + ' 敌群都是未知存在', bool(a['troops']) and all('【未知存在】' in troops[x]['name'] for x in a['troops']), a['troops'])
+            f = root.parent / 'maps' / ('Map%03d.json' % a['map'])
+            if f.is_file():
+                used = {c['parameters'][1] for e in json.loads(f.read_text(encoding='utf-8'))['events'] if e for pg in e['pages'] for c in pg['list'] if c['code'] == 301 and c['parameters'][0] == 0}
+                unknown = {x for x in used if '【未知存在】' in troops[x]['name']}
+                check(n + ' 敌群和那张图里的未知存在一致', unknown == set(a['troops']), sorted(unknown))
+    return bad
 
 
 def check_abyss_weapons(_args) -> bool:
@@ -8673,6 +8701,7 @@ CHECKS = [
     ('abyss_shelves', check_abyss_shelves),
     ('abyss_gear', check_abyss_gear),
     ('abyss_weapons', check_abyss_weapons),
+    ('abyss_six', lambda _args: _run_table('abyss_six.json', abyss_six_rules)),
     ('qiyin_equip', check_qiyin_equip),
     ('qiyin_show', check_qiyin_show),
     ('qiyin_dragon_run', check_qiyin_dragon_run),

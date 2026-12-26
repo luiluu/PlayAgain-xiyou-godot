@@ -577,6 +577,8 @@ static func battle_troop_drops(logic) -> Array:
 			drops = troop_drops(logic.state, int(logic.troop_id), int(logic.get_meta("tianqi_rechallenge", 0)),
 				half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic), roll)
 			drops.append_array(_f33_drops(logic, roll))
+			if int(logic.get_meta("tianqi_rechallenge", 0)) == 0:  # 34～36 层再挑战借用别的敌群号，不算
+				drops.append_array(XTianqiAbyssSix.drops(logic.state, int(logic.troop_id), half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic)))  # T949 深渊六式主动书，自己记账，不取这里的随机数
 		logic.set_meta("tianqi_troop_drops", drops)
 	return (logic.get_meta("tianqi_troop_drops") as Array).duplicate(true)
 
@@ -608,6 +610,7 @@ static func troop_rows(s: XState, enemy_id: int) -> Array:
 				out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "chance": float(row.p), "fails": 0})
 		else:
 			out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "chance": troop_rare_chance(row, half_mult(s)), "fails": signature_fails(s, troop_key(row))})
+	out.append_array(XTianqiAbyssSix.preview_rows(s, enemy_id))
 	return out
 
 

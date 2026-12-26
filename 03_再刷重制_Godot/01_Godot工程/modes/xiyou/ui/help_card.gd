@@ -272,6 +272,8 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 	var normal := quality_color_text(obj)
 	var name := str(obj.get("name", ""))
 	var desc := XTianqiAffixText.desc_base_of(obj) if (type == 1 or type == 2) else str(obj.get("description", ""))
+	if obj.has("_tq_note_says_all"):  # T949 深渊六式的书：逐行说明已经写全，description 那句是给货架和背包的，这里不重复
+		desc = ""
 	var rows := []
 	var pos := [1, 2, 2, 2, 2]
 	rows.append([name, NAME_SIZE, normal, name != "", 1])
