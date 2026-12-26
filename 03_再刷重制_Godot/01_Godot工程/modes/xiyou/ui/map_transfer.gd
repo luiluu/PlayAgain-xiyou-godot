@@ -415,11 +415,11 @@ func _paint_info(c: XMVCanvas) -> void:
 		c.text(t, w - tw, c.size.y - (LH if on else LH * 2), tw, "right", XUiSkin.TEXT_2 if on else XUI.TEXT)
 
 
-## T959：启封掉落列表单格排版（给掉率留够宽，名字放不下先微缩再末尾省略，绝不压掉率、绝不切数字）
-static func fit_drop_cell(item: Dictionary, rate: float, cell_w: float) -> Dictionary:
+## T959：启封掉落列表单格排版（给掉率留够宽，名字放不下先微缩再末尾省略，绝不压掉率、绝不切数字；掉率走 XMapTransfer.format_drop_rate）
+static func fit_drop_cell(item: Dictionary, rate_or_drop, cell_w: float) -> Dictionary:
 	var body := XUiSkin.font("body")
 	var num := XUiSkin.font("num")
-	var rate_str := "%.2f%%" % rate
+	var rate_str := XMapTransfer.format_drop_rate(rate_or_drop) if rate_or_drop is Dictionary else XMapTransfer.format_drop_rate({"rate": float(rate_or_drop)})
 	var rate_fs := 18
 	var right_pad := 6.0
 	var gap := 8.0
@@ -451,7 +451,7 @@ func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void
 	c.icon(int(item.get("iconIndex", 0)), r.position.x + (4.0 if on else 0.0), r.position.y + (2.0 if on else 0.0))
 	var color := XQuality.list_color(item)
 	if on and _detail_v2_on():
-		var lay := fit_drop_cell(item, float(d.rate), r.size.x)
+		var lay := fit_drop_cell(item, d, r.size.x)
 		var show_name := str(lay.name)
 		var name_fs := int(lay.name_fs)
 		var rate_fs := int(lay.rate_fs)

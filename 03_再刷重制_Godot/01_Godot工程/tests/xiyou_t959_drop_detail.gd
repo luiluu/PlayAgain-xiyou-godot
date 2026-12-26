@@ -207,18 +207,28 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	# ----------------------------------------------------------
-	# 1. 全库启封可掉落物逐件巡检 & 与背包装备卡数字逐项一致
+	# 1. 全库启封可掉落物逐件巡检 & 与背包装备卡数字逐项一致 & P2-2 极小掉率
 	# ----------------------------------------------------------
 	var s := XTianqi.start_new_game(3, "jianxian", [9])
 	XTianqi.take_pending()
 	XState.current = s
 	var seen := {}
 	var drops := []
+	var all_drop_rows := []
+	var true_zero_rows := []
+	var tiny_lt001_rows := []
 	for m in XMapTransfer.maps():
 		var mid := int(m.id)
 		s.unlocked_maps[mid] = true
 		for e in XMapTransfer.preview_enemies(mid):
 			for d in XMapTransfer.drops(s, e):
+				all_drop_rows.append({"map_id": mid, "enemy_id": int(e.id), "drop": d})
+				var raw_r := float(d.get("raw_rate", float(d.rate)))
+				var fmt_r := XMapTransfer.format_drop_rate(d)
+				if raw_r <= 0.0:
+					true_zero_rows.append([mid, int(e.id), int(d.kind), int(d.id), str(d.item.get("name", "")), d.rate, raw_r])
+				elif float(d.rate) < 0.005:
+					tiny_lt001_rows.append([mid, int(e.id), int(d.kind), int(d.id), str(d.item.get("name", "")), d.rate, raw_r, fmt_r])
 				var k := "%d:%d" % [int(d.kind), int(d.id)]
 				if not seen.has(k):
 					seen[k] = true
@@ -251,10 +261,10 @@ func _run() -> void:
 		if qt != "":
 			if num_only_rx.search(qt) != null or not valid_q.any(func(q): return qt.begins_with(q)) or qt.contains("神器·神器"):
 				bad_quality.append([d.kind, d.id, it.name, qt])
-		# 掉率两位小数一致
-		var expect_rate := "%.2f%%" % float(d.rate)
-		if str(m.get("rate_text", "")) != expect_rate:
-			bad_rate.append([d.kind, d.id, m.rate_text, expect_rate])
+		# 掉率走共用格式化函数（大于 0 但两位小数舍成 0.00% 时显示 <0.01%）
+		var expect_rate := XMapTransfer.format_drop_rate(d)
+		if str(m.get("rate_text", "")) != expect_rate or (float(d.get("raw_rate", float(d.rate))) > 0.0 and str(m.get("rate_text", "")) == "0.00%"):
+			bad_rate.append([d.kind, d.id, m.rate_text, expect_rate, d.rate, d.get("raw_rate", -1.0)])
 		# 无原始标记、无裸「特效:xxx(yyy)」
 		var all_txt := _collect_texts(m.card_data)
 		for txt in all_txt:
@@ -303,8 +313,31 @@ func _run() -> void:
 	check("consistent_stat_names", bad_stat_name.is_empty(), bad_stat_name.slice(0, 8))
 	check("no_duplicate_type_in_desc", bad_dup.is_empty(), bad_dup.slice(0, 8))
 	check("gear_numbers_match_bag_card", bad_sync.is_empty(), bad_sync.slice(0, 5))
+	# P2-2：全库（未去重）每条掉落的列表与详情掉率文字完全一致，且 raw_rate > 0 永不显示 0.00%
+	var bad_all_rate := []
+	for row in all_drop_rows:
+		var dr: Dictionary = row.drop
+		var it2: Dictionary = dr.item
+		if it2.is_empty() or str(it2.get("name", "")).strip_edges() == "":
+			continue
+		var fmt := XMapTransfer.format_drop_rate(dr)
+		var m2 := XSkinDropDetail.build_model(dr)
+		var cell_lay := XMapTransferScene.fit_drop_cell(it2, dr, 280.0)
+		if fmt != str(m2.rate_text) or fmt != str(cell_lay.rate) or (float(dr.get("raw_rate", float(dr.rate))) > 0.0 and fmt == "0.00%"):
+			bad_all_rate.append([row.map_id, row.enemy_id, dr.kind, dr.id, fmt, m2.rate_text, cell_lay.rate])
+	check("p2_2_all_rows_rate_unified_and_no_zero_str", bad_all_rate.is_empty() and true_zero_rows.is_empty() and tiny_lt001_rows.size() > 0,
+		[bad_all_rate.slice(0, 5), true_zero_rows.slice(0, 5), tiny_lt001_rows.size()])
+	# P2-2 反证：旧格式 "%.2f%%" 会把极小正掉率显示成 "0.00%"，共用函数返回 "<0.01%"；真 0 才返回 "0.00%"
+	var cp2_tiny0 := {"rate": 0.0, "raw_rate": 0.00011}
+	var cp2_tiny2 := {"rate": 0.002, "raw_rate": 0.002}
+	var cp2_zero := {"rate": 0.0, "raw_rate": 0.0}
+	check("p2_2_counterproof_tiny_vs_old_fmt",
+		("%.2f%%" % float(cp2_tiny0.rate)) == "0.00%" and ("%.2f%%" % float(cp2_tiny2.rate)) == "0.00%"
+		and XMapTransfer.format_drop_rate(cp2_tiny0) == "<0.01%" and XMapTransfer.format_drop_rate(cp2_tiny2) == "<0.01%"
+		and XMapTransfer.format_drop_rate(cp2_zero) == "0.00%",
+		[XMapTransfer.format_drop_rate(cp2_tiny0), XMapTransfer.format_drop_rate(cp2_tiny2), XMapTransfer.format_drop_rate(cp2_zero)])
 	# 特别检查游侠将军护手 480（Kyo 附图用例）与全库掉落列表名字不压掉率（电脑 1280 与手机 1560）
-	var ranger_drop := {"kind": 3, "id": 480, "type": "Armor", "rate": 5.551, "item": XDB.rec("Armors", 480)}
+	var ranger_drop := {"kind": 3, "id": 480, "type": "Armor", "rate": 5.551, "raw_rate": 5.551, "item": XDB.rec("Armors", 480)}
 	var rm := XSkinDropDetail.build_model(ranger_drop)
 	check("ranger_480_header", rm.type_text == "护手·轻甲" and rm.quality_text == "传说" and rm.req_level_text == "需 15 级" and rm.rate_text == "5.55%",
 		[rm.type_text, rm.quality_text, rm.req_level_text, rm.rate_text])
@@ -319,13 +352,63 @@ func _run() -> void:
 			var it: Dictionary = d.item
 			if it.is_empty() or str(it.get("name", "")).strip_edges() == "":
 				continue
-			var lay := XMapTransferScene.fit_drop_cell(it, float(d.rate), dw)
+			var lay := XMapTransferScene.fit_drop_cell(it, d, dw)
 			if float(lay.name_x) + float(lay.name_w) > float(lay.rate_x) - 6.0 or float(lay.rate_x) + float(lay.rate_w) > dw - 3.5:
 				list_overlap.append([vw, it.name, lay, dw])
 	check("drop_list_no_overlap_pc_mobile", list_overlap.is_empty(), list_overlap.slice(0, 6))
 	# 极光剑一状态 hints 包含 770 陨星与 774 无轩（PushsubState）
 	var w4002_hints := XTianqiStateTip.extract_hints(XGear.template("weapon", 4002))
 	check("aurora_hints_include_770_774", w4002_hints.has(770) and w4002_hints.has(774), w4002_hints)
+	# P3-1：魔刀-地域烙印(1659) 普攻「必中」不误标（加引号的「必中」仍可标）；格拉墨,神怒宝剑(1415/1498) 背景故事「神怒」不误标
+	var w1659_tpl := XGear.template("weapon", 1659)
+	var w1659_hints := XTianqiStateTip.extract_hints(w1659_tpl)
+	var w1659_atk_spans := XTianqiStateTip.find_spans("每次 3 段物理伤害，必中", w1659_hints)
+	var w1659_quoted_spans := XTianqiStateTip.find_spans("随机一名敌人附加「必中」", w1659_hints)
+	check("p3_1_w1659_no_bare_bizhong",
+		w1659_hints.has(527) and w1659_atk_spans.is_empty() and w1659_quoted_spans.size() == 1 and int(w1659_quoted_spans[0].state_id) == 527,
+		[w1659_hints, w1659_atk_spans, w1659_quoted_spans])
+	# P3-1 反证：若背景故事不跳过扫描，find_spans("这把宝剑所指之处便会降下神怒！", [248]) 确实会命中 248；跳过后卡片和展开页均零误标
+	var cp4_flavor_raw := XTianqiStateTip.find_spans("这把宝剑所指之处便会降下神怒！", [248])
+	check("p3_1_counterproof_flavor_would_hit", cp4_flavor_raw.size() == 1 and int(cp4_flavor_raw[0].state_id) == 248, cp4_flavor_raw)
+	for wid in [1415, 1498]:
+		var wtpl := XGear.template("weapon", wid)
+		var gdet := XSkinGearDetail.new()
+		gdet.position = Vector2(200, 60)
+		gdet.size = Vector2(860, 600)
+		add_child(gdet)
+		await frames(1)
+		gdet.size = Vector2(860, 601)
+		await frames(1)
+		gdet.set_data(wtpl, null, null, false)
+		await frames(3)
+		var g_hits := gdet.state_hits().filter(func(h): return int(h.state_id) == 248)
+		var frows := XTianqiGearCard.flat_rows(wtpl, null).filter(func(r): return bool(r.get("flavor", false)))
+		check("p3_1_w%d_gear_detail_no_flavor_hit" % wid, g_hits.size() == 1 and frows.size() >= 1, [g_hits, frows])
+		gdet.queue_free()
+		await frames(1)
+		var c1415 := XSkinCard.new()
+		c1415.embed = true
+		c1415.size = Vector2(560, 800)
+		add_child(c1415)
+		c1415.setup(XSkinDropDetail.build_model({"kind": 2, "id": wid, "type": "Weapon", "rate": 1.0, "raw_rate": 1.0, "item": XDB.rec("Weapons", wid)}).card_data)
+		c1415.refresh_embed()
+		await frames(3)
+		var c_hits := c1415.state_hits().filter(func(h): return int(h.state_id) == 248)
+		check("p3_1_w%d_drop_card_no_flavor_hit" % wid, c_hits.size() == 1, c_hits)
+		c1415.queue_free()
+		await frames(1)
+	var c1659 := XSkinCard.new()
+	c1659.embed = true
+	c1659.size = Vector2(560, 800)
+	add_child(c1659)
+	c1659.setup(XSkinDropDetail.build_model({"kind": 2, "id": 1659, "type": "Weapon", "rate": 1.0, "raw_rate": 1.0, "item": XDB.rec("Weapons", 1659)}).card_data)
+	c1659.refresh_embed()
+	await frames(3)
+	var c1659_hits := c1659.state_hits().filter(func(h): return int(h.state_id) == 527)
+	# 魔刀-地域烙印：仅「开场」带引号的「必中」命中 1 次，普攻行裸词「必中」不再误标（修前为 2 次）
+	check("p3_1_w1659_card_only_quoted_hit", c1659_hits.size() == 1, c1659_hits)
+	c1659.queue_free()
+	await frames(1)
 	# ----------------------------------------------------------
 	# 2. 排版不重叠/不溢出（电脑 1280×720 & 手机横屏 1560×720）+ 多端交互
 	# ----------------------------------------------------------
@@ -363,7 +446,69 @@ func _run() -> void:
 	var s3 := dp.card.scroll
 	check("kb_scroll_works", s1 > s0 and s2 > s1 and s3 < s2, [s0, s1, s2, s3])
 	check("kb_scroll_locks_drops", page.drop_index == saved_idx and page.page == saved_page, [page.drop_index, saved_idx])
-	# 2a-2. 滚到底后验证「陨星」「无轩」均进入 state_hits 且真实点击可弹出说明小弹窗，按取消先只关小弹窗不关掉落详情
+	# 2a-2. P2-3：在顶部 scroll==0 时按 I 进入状态焦点并步进到最底部的「无轩」(774)，自动滚进可视区且确定可弹出说明，再回到首项滚回可视区
+	dp.scroll_by(-99999.0)
+	await frames(3)
+	var all_hits := dp.card.state_hits()
+	var idx_774 := all_hits.find_custom(func(x): return int(x.state_id) == 774)
+	check("p2_3_all_state_hits_collected", all_hits.size() >= 2 and idx_774 >= 0 and dp.card.scroll <= 0.5, [all_hits.size(), idx_774, dp.card.scroll])
+	_send_key(KEY_I)
+	await frames(2)
+	check("p2_3_enter_state_focus", dp.card.state_focus() == 0, dp.card.state_focus())
+	for _step in idx_774:
+		_send_action("ui_down")
+		await frames(2)
+	await frames(2)
+	var cur_hits := dp.card.state_hits()
+	var f_idx := dp.card.state_focus()
+	var f_rect: Rect2 = cur_hits[f_idx].rect if (f_idx >= 0 and f_idx < cur_hits.size()) else Rect2()
+	check("p2_3_kb_focus_scrolls_bottom_into_view",
+		f_idx == idx_774 and dp.card.scroll > 50.0 and f_rect.position.y >= 0.0 and f_rect.end.y <= dp.card.size.y,
+		[f_idx, idx_774, dp.card.scroll, f_rect, dp.card.size])
+	_send_action("ui_accept")
+	await frames(3)
+	var pop_r774 := dp.card.state_popup_rect()
+	check("p2_3_kb_accept_opens_focused_state",
+		dp.card.open_state_id() == 774 and pop_r774.size.x > 100.0 and pop_r774.position.y >= 0.0 and pop_r774.end.y <= vs.y,
+		[dp.card.open_state_id(), pop_r774, vs])
+	_send_action("ui_cancel")
+	await frames(2)
+	check("p2_3_cancel_closes_popup_keeps_detail", dp.card.open_state_id() == 0 and page.mode == "detail" and dp.visible, [dp.card.open_state_id(), page.mode])
+	# 继续按 ui_down 绕回第 0 项，确认自动滚回上方可视区
+	for _step2 in (cur_hits.size() - idx_774):
+		_send_action("ui_down")
+		await frames(2)
+	await frames(2)
+	var f0_hits := dp.card.state_hits()
+	var f0_rect: Rect2 = f0_hits[0].rect if not f0_hits.is_empty() else Rect2()
+	check("p2_3_kb_focus_wraps_and_scrolls_back",
+		dp.card.state_focus() == 0 and f0_rect.position.y >= 0.0 and f0_rect.end.y <= dp.card.size.y,
+		[dp.card.state_focus(), dp.card.scroll, f0_rect, dp.card.size])
+	_send_action("ui_cancel")
+	await frames(2)
+	check("p2_3_cancel_exits_focus_keeps_detail", dp.card.state_focus() == -1 and page.mode == "detail" and dp.visible, [dp.card.state_focus(), page.mode])
+	# 手柄 R3 进入状态焦点并步进
+	var r3 := InputEventJoypadButton.new()
+	r3.button_index = JOY_BUTTON_RIGHT_STICK
+	r3.pressed = true
+	Input.parse_input_event(r3)
+	var r3u := InputEventJoypadButton.new()
+	r3u.button_index = JOY_BUTTON_RIGHT_STICK
+	r3u.pressed = false
+	Input.parse_input_event(r3u)
+	await frames(2)
+	var pad_entered := dp.card.state_focus() == 0
+	dp.card.step_state_focus(-1)  # 反向一步跳到末尾状态（同样滚进可视区）
+	await frames(2)
+	var p_hits := dp.card.state_hits()
+	var p_idx := dp.card.state_focus()
+	var p_rect: Rect2 = p_hits[p_idx].rect if (p_idx >= 0 and p_idx < p_hits.size()) else Rect2()
+	check("p2_3_gamepad_focus_scrolls_into_view",
+		pad_entered and p_idx == p_hits.size() - 1 and dp.card.scroll > 50.0 and p_rect.position.y >= 0.0 and p_rect.end.y <= dp.card.size.y,
+		[pad_entered, p_idx, dp.card.scroll, p_rect, dp.card.size])
+	dp.card.focus_state(-1)
+	await frames(2)
+	# 2a-3. 滚到底后验证「陨星」「无轩」均进入 state_hits 且真实点击可弹出说明小弹窗，按取消先只关小弹窗不关掉落详情
 	dp.scroll_by(99999.0)
 	await frames(4)
 	var hits := dp.card.state_hits()
@@ -446,10 +591,14 @@ func _run() -> void:
 	page.queue_free()
 	await frames(4)
 	# ----------------------------------------------------------
-	# 3. 实机截图（电脑 1280×720 & 手机横屏 2340×1080 + 改前改后并排）
+	# 3. 实机截图（电脑 1280×720 & 手机横屏 2340×1080 + 改前改后并排 + 背包/战斗状态弹窗 + 极小掉率）
+	#    & 启封状态弹窗不透明断言 / 西游档保持半透 & P2-1 非嵌入卡边缘断言
 	# ----------------------------------------------------------
 	if windowed():
+		await _check_state_popup_opacity(s)
+		await _check_p2_1_xiyou_card_boundary()
 		await _shoot_all(s)
+		await _shoot_bag_and_battle_popups(s)
 	# ----------------------------------------------------------
 	# 4. 西游档零变动验证（headless 查状态，windowed 逐像素比对 diff==0）
 	# ----------------------------------------------------------
@@ -568,8 +717,17 @@ func _shoot_all(s: XState) -> void:
 						break
 			pg.close_detail()
 			await frames(2)
-		# 电脑端再截两张改前改后并排对比：游侠将军护手（Kyo 原图用例）+ 极光剑一（最长内容）
+		# 电脑端再截：极小掉率 <0.01% 实拍 + 两张改前改后并排对比
 		if str(env[0]) == "pc":
+			if _select_drop_on_map(pg, 185, 1, 2530):
+				var img_tiny_list := await _capture()
+				_save_img(img_tiny_list, "pc_10a_极小掉率列表_肝帝之地.jpg")
+				pg.open_detail()
+				await frames(4)
+				var img_tiny := await _capture()
+				_save_img(img_tiny, "pc_10_极小掉率_人道意志碎片.jpg")
+				pg.close_detail()
+				await frames(2)
 			for cmp in [["对比_改前改后_游侠将军护手.jpg", 10, 3, 480], ["对比_改前改后_极光剑一.jpg", 148, 2, 4002]]:
 				if _select_drop_any_map(pg, int(cmp[2]), int(cmp[3]), int(cmp[1])):
 					XMapTransferScene.DETAIL_V2 = false
@@ -590,3 +748,218 @@ func _shoot_all(s: XState) -> void:
 	# 还原 1280×720 给后续西游像素对照
 	XUiSkin.touch_override = 0
 	await _set_win(1280, 720)
+
+
+func _rect_pixel_diff(a: Image, b: Image, r: Rect2i) -> int:
+	var n := 0
+	var x0 := clampi(r.position.x, 0, mini(a.get_width(), b.get_width()))
+	var y0 := clampi(r.position.y, 0, mini(a.get_height(), b.get_height()))
+	var x1 := clampi(r.end.x, 0, mini(a.get_width(), b.get_width()))
+	var y1 := clampi(r.end.y, 0, mini(a.get_height(), b.get_height()))
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			if a.get_pixel(x, y) != b.get_pixel(x, y):
+				n += 1
+	return n
+
+
+## 验收 5：启封状态说明弹窗底完全不透明（背后黑/白切换，弹窗内 0 像素变化）；西游档保持原样半透（>0 像素变化）
+func _check_state_popup_opacity(s: XState) -> void:
+	XUiSkin.touch_override = 0
+	await _set_win(1280, 720)
+	XState.current = s
+	XUiSkin.FORCE = true
+	var root := Control.new()
+	root.size = Vector2(1280, 720)
+	add_child(root)
+	var card := XSkinCard.new()
+	card.position = Vector2(420, 120)
+	card.size = Vector2(420, 360)
+	root.add_child(card)
+	card.setup({"title": "测试", "sections": []})
+	await frames(2)
+	var opened := card.open_state_popup(770, Rect2(20, 40, 80, 24), false)
+	await frames(3)
+	var pr := card.state_popup_rect()
+	var back := ColorRect.new()
+	back.position = pr.position - Vector2(20, 20)
+	back.size = pr.size + Vector2(40, 40)
+	back.z_index = 35
+	back.color = Color.BLACK
+	root.add_child(back)
+	await frames(3)
+	var img_tq_dark := await _capture()
+	back.color = Color.WHITE
+	await frames(3)
+	var img_tq_light := await _capture()
+	var inner := Rect2i(int(pr.position.x + 12), int(pr.position.y + 12), int(pr.size.x - 24), int(pr.size.y - 24))
+	var diff_tq := _rect_pixel_diff(img_tq_dark, img_tq_light, inner)
+	check("p5_tianqi_state_popup_opaque", opened and inner.size.x > 80 and diff_tq == 0, [opened, inner, diff_tq])
+	# 西游档（XTianqi.active == false）重绘同一弹窗：保持原 94% draw_float_s3 半透，不做实底覆盖
+	var xs := XState.new_game(3, 1, [8, 10, 9])
+	XState.current = xs
+	back.color = Color.BLACK
+	card._state_popup.queue_redraw()
+	await frames(3)
+	var img_xy_dark := await _capture()
+	back.color = Color.WHITE
+	card._state_popup.queue_redraw()
+	await frames(3)
+	var img_xy_light := await _capture()
+	var diff_xy := _rect_pixel_diff(img_xy_dark, img_xy_light, inner)
+	check("p5_xiyou_state_popup_unchanged", diff_xy > 500, [inner, diff_xy])
+	XState.current = s
+	root.queue_free()
+	await frames(3)
+
+
+## 验收 1（P2-1）：非嵌入西游卡的带标题小节，va 仍在 +4 之前的分隔线高度取值
+func _check_p2_1_xiyou_card_boundary() -> void:
+	var xs := XState.new_game(3, 1, [8, 10, 9])
+	XState.current = xs
+	XUiSkin.FORCE = true
+	var root := Control.new()
+	root.size = Vector2(1280, 720)
+	add_child(root)
+	var card := XSkinCard.new()
+	card.position = Vector2(120, 80)
+	card.size = Vector2(360, 260)
+	card.fold = true
+	root.add_child(card)
+	var rows := []
+	for i in 48:
+		rows.append({"text": "第 %d 行说明内容用于触发展开滚动测试" % (i + 1)})
+	card.setup({
+		"title": "西游边界测试卡",
+		"subtitle": "防具 · 护手",
+		"sections": [
+			{"title": "第一小节", "rows": rows.slice(0, 4)},
+			{"title": "第二小节标题", "rows": rows},
+		],
+	})
+	await frames(3)
+	card.set_expanded(true)
+	await frames(3)
+	# 量出「第二小节标题」在未滚动时的分隔线起始 y_div（dry 模式不画）
+	var y_before_sec2 := card._body(card._sheet, card.pad, card.pad, card._sheet.size.x - card.pad * 2.0, INF, true)
+	# 用只含第一小节的 dry 测量算出第二小节分隔线精确位置
+	var saved_secs := card.sections
+	card.sections = [saved_secs[0]]
+	var y_end_sec1 := card._body(card._sheet, card.pad, card.pad, card._sheet.size.x - card.pad * 2.0, INF, true)
+	card.sections = saved_secs
+	var y_div2 := y_end_sec1 + 6.0  # 第二小节的分隔线 y（在 y += 6 之后、y += 4 之前）
+	# 把 scroll 设到让 y_div2 - scroll == pad - 3.5（即 _top_cut - 3.5）：
+	# 原版/修后：va = _vis(_top_cut - 3.5) == 0.0（不画金色竖条和标题）
+	# 坏版（挪到 +4 后）：va = _vis(_top_cut + 0.5) == 1.0（会画金色竖条和标题）
+	var target_scroll := y_div2 - (card.pad - 3.5)
+	card.scroll = clampf(target_scroll, 0.0, card._max_scroll)
+	card._sheet.queue_redraw()
+	await frames(3)
+	var img_hidden := await _capture()
+	# 往回滚 5px 让 y_div2 - scroll == pad + 1.5：va == 1.0，此时应当画出金色竖条和标题
+	card.scroll = clampf(target_scroll - 5.0, 0.0, card._max_scroll)
+	card._sheet.queue_redraw()
+	await frames(3)
+	var img_shown := await _capture()
+	var sr := card._sheet.get_global_rect()
+	var band := Rect2i(int(sr.position.x + card.pad - 2), int(sr.position.y + card.pad - 2), 140, 28)
+	var gold_hidden := 0
+	var gold_shown := 0
+	for py in range(band.position.y, band.end.y):
+		for px in range(band.position.x, band.end.x):
+			var c0 := img_hidden.get_pixel(px, py)
+			if c0.r > 0.55 and c0.g > 0.42 and c0.b < 0.40:
+				gold_hidden += 1
+			var c1 := img_shown.get_pixel(px, py)
+			if c1.r > 0.55 and c1.g > 0.42 and c1.b < 0.40:
+				gold_shown += 1
+	check("p2_1_xiyou_card_va_at_divider_y", y_before_sec2 > y_end_sec1 and card._max_scroll > target_scroll and gold_hidden == 0 and gold_shown > 25,
+		[y_div2, target_scroll, card._max_scroll, gold_hidden, gold_shown])
+	root.queue_free()
+	await frames(3)
+
+
+## 验收 5 截图：启封背包状态弹窗 + 启封战斗状态弹窗（1280×720）
+func _shoot_bag_and_battle_popups(s: XState) -> void:
+	XUiSkin.touch_override = 0
+	await _set_win(1280, 720)
+	XState.current = s
+	XUiSkin.FORCE = true
+	# 1) 背包状态弹窗（XItemScene -> 武器 -> 格拉墨,神怒宝剑 1415，同时展示不透弹窗＋背景故事不误标）
+	var saved_gear := s.gear.duplicate(true)
+	var saved_party := s.party.duplicate()
+	if s.party.is_empty():
+		s.party = [9]
+	s.gear.clear()
+	for wid in [1415, 4002, 1659]:
+		var g := XGear.create("weapon", wid, s)
+		g["instanceId"] = "t959_bag_%d" % wid
+		s.gear.append(g)
+	var bag := XItemScene.new()
+	add_child(bag)
+	await frames(5)
+	bag._cat = 2  # 武器页
+	bag._refresh()
+	bag._ok()
+	await frames(4)
+	var bag_card: XSkinCard = bag.skin.card if (bag.skin != null and bag.skin.card != null) else null
+	if bag_card != null:
+		for _step in 6:
+			if bag_card.title.contains("格拉墨"):
+				break
+			_send_action("ui_down")
+			await frames(3)
+	var bag_opened := false
+	if bag_card != null:
+		var bhits := bag_card.state_hits()
+		if not bhits.is_empty():
+			var bh: Dictionary = bhits[0]
+			bag_opened = bag_card.open_state_popup(int(bh.state_id), bh.rect, false, str(bh.get("turns_override", "")))
+			await frames(4)
+	check("p5_bag_state_popup_shot", bag_opened and bag_card != null and bag_card.open_state_id() > 0, [bag_opened, bag_card.title if bag_card != null else "", bag_card.state_hits() if bag_card != null else []])
+	var img_bag := await _capture()
+	_save_img(img_bag, "pc_08_背包状态弹窗.jpg")
+	bag.queue_free()
+	s.gear = saved_gear
+	s.party = saved_party
+	await frames(4)
+	# 2) 战斗状态弹窗（XBattleScene -> 技能说明卡 -> 打开状态说明弹窗）
+	var bs := XTianqi.start_new_game(3, "jianxian", [9])
+	XTianqi.take_pending()
+	bs.party = [2]
+	var a2 := bs.actor(2)
+	a2.change_level(60)
+	if not a2.skill_ids.has(504):
+		a2.skill_ids.append(504)
+	a2.mp = a2.mmp
+	XState.current = bs
+	XMessageBox.auto = true
+	var b := XBattleScene.new()
+	b.setup(2, true, false, XDB.map(5))
+	add_child(b)
+	for _i in 600:
+		if b.cmd_win != null:
+			break
+		await get_tree().process_frame
+	XMessageBox.auto = false
+	await frames(6)
+	if b.cmd_win != null:
+		b.cmd_win.active = false
+		b.cmd_win.visible = false
+	XSkinBattle.help_open = true
+	var blist: Array = b.logic.battle_skills(a2).filter(func(x): return int(x.stypeId) == int(XDB.rec("Skills", 504).stypeId))
+	b._active = a2
+	b._pick_from_list(a2, blist, false, maxi(0, blist.find_custom(func(x): return int(x.id) == 504)))
+	await frames(6)
+	var bcard: XSkinCard = b.help_card.skin_card if b.help_card != null else null
+	var bat_opened := false
+	if bcard != null and not bcard.state_hits().is_empty():
+		var h0: Dictionary = bcard.state_hits()[0]
+		bat_opened = bcard.open_state_popup(int(h0.state_id), h0.rect, false, str(h0.get("turns_override", "")))
+		await frames(4)
+	check("p5_battle_state_popup_shot", bat_opened and bcard != null and bcard.open_state_id() > 0, [bat_opened, bcard.state_hits() if bcard != null else []])
+	var img_bat := await _capture()
+	_save_img(img_bat, "pc_09_战斗状态弹窗.jpg")
+	b.queue_free()
+	XState.current = s
+	await frames(4)

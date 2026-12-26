@@ -179,9 +179,9 @@ func _ensure_embed_body() -> void:
 func _draw_embed() -> void:
 	if not embed or _embed_body == null:
 		return
-	var lh_pad := 160.0
-	_top_cut = -lh_pad
-	_cut_y = size.y + lh_pad
+	# 硬件 clip_contents 负责裁剪，整张牌全部状态热区都收集以便键盘/手柄移焦点时滚进可视区（T959 P2-3）
+	_top_cut = -INF
+	_cut_y = INF
 	_fade_y = INF
 	var end := _body(_embed_body, 0.0, -scroll, size.x, INF, false)
 	_top_cut = -INF
@@ -189,6 +189,35 @@ func _draw_embed() -> void:
 	_fade_y = INF
 	_max_scroll = maxf(0.0, end + scroll - size.y)
 	scroll = clampf(scroll, 0.0, _max_scroll)
+
+
+## T959 P2-3：嵌入模式下键盘／手柄选状态词时，把选中的词滚进可视区并同步偏移命中框
+func _scroll_state_focus_into_view() -> void:
+	if not embed or _state_focus < 0 or _state_focus >= _state_hits.size():
+		return
+	var r: Rect2 = _state_hits[_state_focus].rect
+	var pad_y := 16.0
+	var dy := 0.0
+	if r.position.y < pad_y:
+		dy = r.position.y - pad_y
+	elif r.end.y > size.y - pad_y:
+		dy = r.end.y - (size.y - pad_y)
+	if absf(dy) <= 0.5:
+		return
+	var before := scroll
+	scroll_by(dy)
+	var moved := scroll - before
+	if absf(moved) > 0.01:
+		for h in _state_hits:
+			var hr: Rect2 = h.rect
+			hr.position.y -= moved
+			h.rect = hr
+			var hhr: Rect2 = h.hit_rect
+			hhr.position.y -= moved
+			h.hit_rect = hhr
+		var p := get_parent()
+		if p is Control:
+			(p as Control).queue_redraw()
 
 
 ## T959：嵌入模式下处理一次非拖动点击（点技能类别标签或状态名弹窗）
@@ -360,6 +389,7 @@ func focus_state(idx: int) -> void:
 		_state_focus = -1
 	else:
 		_state_focus = posmod(idx, hits.size())
+		_scroll_state_focus_into_view()
 	queue_redraw()
 	if _embed_body != null and _embed_body.visible:
 		_embed_body.queue_redraw()
@@ -373,6 +403,7 @@ func step_state_focus(dir: int) -> void:
 		_state_focus = -1
 		return
 	_state_focus = 0 if _state_focus < 0 else posmod(_state_focus + dir, hits.size())
+	_scroll_state_focus_into_view()
 	queue_redraw()
 	if _embed_body != null and _embed_body.visible:
 		_embed_body.queue_redraw()
@@ -495,9 +526,14 @@ func _state_popup_input(event: InputEvent) -> void:
 
 
 func _pick_state_hit(hits: Array, pt: Vector2) -> Dictionary:
+	var clip := Rect2(Vector2.ZERO, size)
+	if embed and not clip.has_point(pt):
+		return {}
 	var best := {}
 	var best_d := INF
 	for h in hits:
+		if embed and not clip.intersects(h.rect as Rect2):
+			continue
 		var hr: Rect2 = h.hit_rect
 		if hr.has_point(pt):
 			var c: Vector2 = (h.rect as Rect2).get_center()
@@ -570,6 +606,11 @@ func _draw_state_popup() -> void:
 	var ci := s.get_canvas_item()
 	var col: Color = _open_state_data.get("color", XUiSkin.GOLD_LIGHT)
 	draw_float_s3(ci, r)
+	if XTianqi.active(XState.current):  # T959：启封状态弹窗底改成完全不透实底，底下的字不再透上来；西游档原样
+		var solid := StyleBoxFlat.new()
+		solid.bg_color = Color(0.098, 0.090, 0.088, 1.0)
+		solid.set_corner_radius_all(XUiSkin.RADIUS)
+		solid.draw(ci, r)
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
 	sb.border_color = Color(col.r, col.g, col.b, 0.72)
@@ -726,13 +767,10 @@ func _input(event: InputEvent) -> void:
 	var hits := state_hits()
 	if not hits.is_empty() and _is_state_focus_key(event):
 		if _state_focus >= 0:
-			_state_focus = -1
+			focus_state(-1)
 		else:
-			_state_focus = 0
+			focus_state(0)
 		XSound.system(0)
-		queue_redraw()
-		if _sheet != null and _sheet.visible:
-			_sheet.queue_redraw()
 		XKeyMap.handled(self)
 		return
 	# 3. 焦点停在状态名上：方向键移动、确定键打开弹窗（不穿透、连发不落到列表）、取消键退出焦点
@@ -757,12 +795,9 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.is_action_pressed("ui_cancel", true):
 			if not event.is_echo():
-				_state_focus = -1
 				_popup_hold_actions["ui_cancel"] = true
+				focus_state(-1)
 				XSound.system(0)
-				queue_redraw()
-				if _sheet != null and _sheet.visible:
-					_sheet.queue_redraw()
 			XKeyMap.handled(self)
 			return
 	if not fold or not (expanded or _overflow):
@@ -1117,15 +1152,16 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 		var fs := int(sec.get("size", XUiSkin.FS_AUX))
 		var lh := roundf(fs * 1.6) if big else -1.0
 		var skip_top_div := embed and y <= start_y + 1.0
+		var va := 1.0
 		if not skip_top_div:
 			y += 6
-			var dva := _vis(y, SECTION_H if has_title else 12.0)
-			if not dry and dva > 0.0:
-				XUiSkin.draw_divider(t, x0, x0 + w, y, false, dva)
+			va = _vis(y, SECTION_H if has_title else 12.0)
+			if not dry and va > 0.0:
+				XUiSkin.draw_divider(t, x0, x0 + w, y, false, va)
 			y += 6 if not has_title else 4
 		else:
 			y += 2
-		var va := _vis(y, SECTION_H if has_title else 12.0)
+			va = _vis(y, SECTION_H if has_title else 12.0)
 		if has_title:
 			if not dry and va > 0.0:
 				var sx := x0
@@ -1140,7 +1176,7 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			y = _nums(t, body, sec, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		var sec_rows: Array = sec.get("rows", [])
 		var ov_fmt := str(sec.get("overflow_hint", ""))
-		var sec_scan_states := str(sec.get("tag", "")) != "detail" and XTianqiStateTip.on()
+		var sec_scan_states := not (str(sec.get("tag", "")) in ["detail", "flavor", "desc_only"]) and XTianqiStateTip.on()
 		for ri in sec_rows.size():
 			var row: Dictionary = sec_rows[ri]
 			var col: Color = XUiSkin.TEXT_3 if bool(row.get("dim", false)) else row.get("color", XUiSkin.TEXT_2)

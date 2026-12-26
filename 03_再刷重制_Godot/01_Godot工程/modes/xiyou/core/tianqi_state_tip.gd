@@ -15,7 +15,7 @@ const _STOP_NAMES := {
 	"异常": true, "减益": true, "常驻": true, "强化": true, "弱化": true, "封印": true,
 	"冷却": true, "消耗": true, "效果": true, "附加": true, "等级": true, "极限": true,
 	"追击": true, "普通": true, "全体": true, "单体": true, "随机": true, "自身": true,
-	"燃烧": true, "破甲": true, "再次释放": true, "无法战斗": true, "阵亡": true,
+	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "无法战斗": true, "阵亡": true,
 }
 
 ## 状态名按状态类别着淡色（下划细虚线与弹窗标题共用）
@@ -257,6 +257,11 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 					break
 			if conflict:
 				continue
+			# T959 P3-1：属于通用机制停用词（如「必中」）的提示状态，只在带书名号「必中」时标点词，避免把普攻「每次 3 段物理伤害，必中」里的裸词误标成状态
+			if is_hint and _STOP_NAMES.has(nm):
+				var quoted := idx > 0 and idx + nlen < text.length() and text[idx - 1] in ["「", "『"] and text[idx + nlen] in ["」", "』"]
+				if not quoted:
+					continue
 			# 避免把更长词的一部分误标（如「暴怒肘击」里误标「暴怒」；若在 hints 中或前后是边界则放行）
 			if not is_hint and not (_is_name_boundary(text, idx, idx + nlen) and _is_applied(text, idx, idx + nlen)):
 				continue

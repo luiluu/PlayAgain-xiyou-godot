@@ -464,7 +464,7 @@ static func build_model(drop: Dictionary) -> Dictionary:
 	var stripped_tag: String = type_info[1]
 	var req_lv := int(rec.get("meta", {}).get("req_level", 0)) if is_gear else 0
 	var req_txt := "需 %d 级" % req_lv if req_lv > 1 else ""
-	var rate_txt := "%.2f%%" % float(drop.get("rate", 0.0))
+	var rate_txt := XMapTransfer.format_drop_rate(drop)
 	var icon_idx := int(rec.get("iconIndex", 0))
 	var icon_tex: Texture2D = XUiSkin.icon(icon_idx) if icon_idx > 0 else null
 	var overlay: Texture2D = XTianqiJinranArt.overlay(rec, XState.current) if is_gear else null
