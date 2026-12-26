@@ -61,6 +61,8 @@ static func spar(host, original: XState) -> int:
 	guard = guardian_profile(original)
 	var data := original.to_dict().duplicate(true)  # 深拷贝：from_dict 直接引用字典，浅拷贝会把原状态一起改了
 	var dungeon_battle: Dictionary = XDungeon.battle.duplicate(true)
+	var saved_titles: Array = XTianqiTitles._pending.duplicate()
+	var saved_risen: Array = XTianqiSkillText._risen.duplicate(true)
 	var copy := XState.from_dict(data)
 	running = true  # 放在读档之后：任何换档（XState._become_current）都会清掉这个标记
 	damage = {}
@@ -72,6 +74,8 @@ static func spar(host, original: XState) -> int:
 	original.play_seconds = copy.play_seconds  # 游戏时间照走
 	XState._become_current(original)
 	XDungeon.battle = dungeon_battle
+	XTianqiTitles._pending = saved_titles
+	XTianqiSkillText._risen = saved_risen
 	return result
 
 
@@ -89,6 +93,8 @@ static func hp_floor(s: XState) -> int:
 static func guardian_profile(original: XState) -> Dictionary:
 	var f := hp_floor(original)
 	var dungeon_battle: Dictionary = XDungeon.battle.duplicate(true)
+	var saved_titles: Array = XTianqiTitles._pending.duplicate()
+	var saved_risen: Array = XTianqiSkillText._risen.duplicate(true)
 	var probe := XState.from_dict(original.to_dict().duplicate(true))
 	XState._become_current(probe)
 	var logic := XBattleLogic.new()
@@ -105,6 +111,8 @@ static func guardian_profile(original: XState) -> Dictionary:
 	logic.end_battle(-1)
 	XState._become_current(original)
 	XDungeon.battle = dungeon_battle
+	XTianqiTitles._pending = saved_titles
+	XTianqiSkillText._risen = saved_risen
 	return out
 
 

@@ -120,7 +120,7 @@ func _run() -> void:
 	var st2628 := XPartyStatusPanel.description(XDB.rec("States", 2628))
 	var st2629 := XPartyStatusPanel.description(XDB.rec("States", 2629))
 	_check("tq_state_2628_frost",
-		st2628.contains("眼罩师祖技能对其伤害 +10%") and st2628.contains("下次霜痕尽裂伤害 +20% 并移除")
+		st2628.contains("眼罩师祖技能对其伤害 +10%") and st2628.contains("下次「霜痕尽裂」伤害 +20% 并移除")
 		and not st2628.contains("{170}") and not st2628.contains("镜流") and not st2628.contains("引爆"),
 		st2628)
 	_check("tq_state_2629_gap",

@@ -58,7 +58,7 @@ func _records() -> void:
 		_check("cleanse.%d" % id, XTianqiElementEffects.removable_debuff(id) == (XBossStatus.kind_of(XDB.rec("States", id)) == "Debuff"))
 	_check("cleanse.stun", XTianqiElementEffects.removable_debuff(1187))
 	_check("note.1045", str(XDB.rec("States", 1045).note).contains("持续5次行动") and int(XDB.rec("States", 1045).minTurns) == 5)
-	_check("note.2033", str(XDB.rec("States", 2033).note).contains("持续3回合") and int(XDB.rec("States", 2033).minTurns) == 3)
+	_check("note.2033", str(XDB.rec("States", 2033).note).contains("持续 3 回合") and int(XDB.rec("States", 2033).minTurns) == 3)
 	_check("cleanse.cost", not XTianqiElementEffects.removable_debuff(1833))
 
 

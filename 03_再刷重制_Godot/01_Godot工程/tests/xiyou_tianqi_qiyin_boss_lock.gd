@@ -41,9 +41,10 @@ func _state() -> XState:
 
 
 func _dragon_fight() -> XBattleLogic:
+	var s := _state()
 	XTianqiQiyinDragonRun.prepare("jianxian")
 	var lg := XBattleLogic.new()
-	lg.setup(int(XTianqiQiyinDragonRun.fight_info().troop), _state())
+	lg.setup(int(XTianqiQiyinDragonRun.fight_info().troop), s)
 	return lg
 
 
