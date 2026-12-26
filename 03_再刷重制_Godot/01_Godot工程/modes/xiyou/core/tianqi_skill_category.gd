@@ -1481,7 +1481,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 	if _prx("^幸运达到物攻一半\\s*\\+1\\s*段、等于物攻\\s*\\+2\\s*段").search(t) != null:
 		return [{"label": "附加", "text": "幸运达物攻半／全额 +1／2 段（多段半伤）", "_kind": 2}]
 	if t.contains("我徒弟呢") and t.contains("我不到啊"):
-		detail_rows.append({"text": "我不到啊：全属性 −500、暴击闪避 −25%（1 回合）", "color": XUiSkin.TEXT_2})
+		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031)), "color": XUiSkin.TEXT_2})
 		return [{"label": "附加", "text": "习得「我徒弟呢」附加「我不到啊」　1 回合", "_kind": 2}]
 	var m_boss_alt := _prx("^(.+?)[（(](首领改[为成][^）)]+)[）)]$").search(t)
 	if m_boss_alt != null and t.length() > 28:
@@ -2163,7 +2163,7 @@ static func _fill(text: String, obj: Dictionary, actor) -> String:
 const _PLAIN_STATES := ["眩晕", "睡眠", "沉默", "中毒", "流血", "灼伤", "愤怒", "混乱", "魅惑", "冰冻", "石化", "失明", "嘲讽", "即死"]
 
 
-## 为技能附加的状态补充 <StateNote> 效果和数值进完整说明（已写入的不重复）
+## 为技能附加的状态（有 <StateNote> 的）补充效果和数值进完整说明（已写入的不重复）
 static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
 	var effs = obj.get("effects", [])
 	if not (effs is Array) or effs.is_empty():
@@ -2194,6 +2194,8 @@ static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
 		if m == null:
 			continue
 		var body := _prx("\\s+").sub(m.get_string(1).strip_edges(), " ", true)
+		if XTianqiGearCard.state_fx_on():  # T946：跟点开的状态弹窗读同一个函数，写这个状态当前实际改了什么，不抄原说明
+			body = XTianqiStateTip.effect_text(st)
 		if body == "":
 			continue
 		body = _space_cjk_num(_prx("([\\x{4e00}-\\x{9fff}])\\s*-(?=\\d)").sub(body, "$1 −", true))

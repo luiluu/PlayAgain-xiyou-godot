@@ -793,6 +793,13 @@ static func _enemy_state_elem_rate_active() -> bool:
 	return _enemy_elem_probe_val
 
 
+## 敌人身上这条状态的元素承伤算不算数（T946 增量复核 P2-3）：同结算 XTianqiElements.foe_state_add，牌组开着只认我方挂的；没有持有者（卡面写「给敌人挂」）按我方挂的算
+static func _foe_elem_live(holder: XBattler, id: int) -> bool:
+	if not _enemy_state_elem_rate_active():
+		return false
+	return not state_fx_on() or not holder is XEnemy or not XTianqiElements.deck_on(XState.current) or holder.foe_states_ours.has(id)
+
+
 ## 该状态在数据上是否仅有特性 11（元素承伤）产生效果（用于判定敌方元素承伤不生效时的整行隐藏，如 ST 1409 龙虎）
 static func _is_elem_rate_only_state(st: Dictionary) -> bool:
 	var has_11 := false
@@ -1152,7 +1159,8 @@ static func state_text(st: Dictionary, holder: XBattler = null) -> String:
 	# 首领面板、侧栏每帧都问：同一条状态、同样层数记下来
 	var key := [XTianqiSkills.state_key(id0), holder is XEnemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0),
 		holder.state_floor(id0) if holder != null else 0, holder.state_data.get("_stateCounter", {}).get(str(id0)) if holder != null else null,
-		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK]
+		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK,
+		holder is XEnemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
 	if not _state_text_memo.has(key):
 		_state_text_memo[key] = _state_text_now(st, holder)
 	return _state_text_memo[key]
@@ -1174,7 +1182,7 @@ static func _state_text_now(st: Dictionary, holder: XBattler) -> String:
 	var note := _state_note_raw(st)
 	if note == "":
 		return ""
-	if enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
+	if enemy and not _foe_elem_live(holder, id) and _is_elem_rate_only_state(st):
 		return ""
 	if _dead_spbst(st) or not _has_complex_program(st) and not _has_script(st) and _rx(_STAT_CLAIM).search(note) != null:
 		return "没有数值效果"  # 说明写了加减属性，数据里却没有一处生效（如冰冷 IV「敏捷-15」）：照写就是假数
@@ -1235,7 +1243,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 	if elem_dt != "":
 		return _clean(elem_dt)
 	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
-	if re_note != "" and to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
+	if re_note != "" and to_enemy and not _foe_elem_live(holder, id) and _is_elem_rate_only_state(st):
 		return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：实战不读（FOE_STATE_ELEM 关）时不写
 	if not state_fx_on():
 		return _clean(re_note) if re_note != "" else _state_calc(st, self_cap, to_enemy, null)
@@ -1364,10 +1372,10 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 			if tk[k] != 1.0:
 				raw["s%d" % (6 + k)] = float(raw.get("s%d" % (6 + k), 1.0)) * float(tk[k])
 	var cap := {}
-	var skip_enemy_elem := to_enemy and not _enemy_state_elem_rate_active()
+	var skip_enemy_elem := to_enemy and not _foe_elem_live(holder, id)
 	for k in raw:
 		if skip_enemy_elem and str(k).begins_with("rate:"):
-			continue  # P2-11：实战不读（FOE_STATE_ELEM 关）时，敌人状态的元素承伤不写
+			continue  # P2-11：实战不读（FOE_STATE_ELEM 关，或不是我方挂的）时，敌人状态的元素承伤不写
 		var cv := _capped_state(st, k, float(raw[k]), self_cap)
 		if absf(cv - (1.0 if _is_rate(k) else 0.0)) > 1e-9:
 			cap[k] = cv

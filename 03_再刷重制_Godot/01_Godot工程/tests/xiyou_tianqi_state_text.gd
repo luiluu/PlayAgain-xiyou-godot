@@ -1,6 +1,7 @@
 extends Node
 ## 【cc·T946 返修·未经审查】启封状态「实际改了什么」五处一致且等于实战数：我方状态页（XPartyStatusPanel.rows_for）、首领面板（XBossStatus.entries）、
 ## 战斗侧栏（XSideStatus.visible_state）、状态弹窗（XTianqiStateTip.effect_text）、装备卡（XTianqiGearCard.state_effect／push_rows）。
+## 增量复核补（P1-3、P2-3）：技能说明「完整说明」里写的状态也同一句；首领面板只写我方挂的元素承伤，缓存跟着开关和谁挂的走。
 ## 实战数从真人身上量：把状态挂上去读 param_state、traits_pi、xparam、sparam、受击脚本，再跟文字里的数对；T946 开、关各量一遍；西游档逐字照旧。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const C := preload("res://modes/xiyou/core/tianqi_gear_card.gd")
@@ -68,6 +69,9 @@ func _taken_text(text: String) -> Array:
 func _wear(b: XBattler, ids: Array) -> void:
 	b.state_ids.clear()
 	b.state_ids.append_array(ids)
+	b.foe_states_ours = {}
+	for id in ids:
+		b.foe_states_ours[id] = true  # 敌人身上的都当我方挂的；敌人自己挂的在 _foe_elem 单量
 	b.param_mark_dirty()
 	b.param_refresh()
 
@@ -105,6 +109,8 @@ func _run() -> void:
 	XTianqiBase.TUNE_T946 = true
 	_picks(a, foe)
 	_layers(a)
+	_foe_elem(foe, ids)
+	_skill_details(a)
 	# 撤掉这次的统一写法，上面的断言要红
 	C.STATE_FX_ONE = false
 	var old := _sweep(a, foe, gs, true)
@@ -233,6 +239,111 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 	var off: String = row.call()
 	XTianqiBase.TUNE_T946 = true
 	_check("装备卡开 −27%、关退回 −91%／−94%", now.contains("双抗 −27%") and off.contains("物抗 −91%") and off.contains("魔抗 −94%") and not off.contains("27%"), [now, off])
+
+
+## 首领面板的元素承伤＝结算（XTianqiElements.element_rate_for）：我方挂的写、敌人自己挂的不写；开关一换马上跟着变，不留旧缓存
+func _foe_elem(foe: XEnemy, ids: Array) -> void:
+	var with := ids.filter(func(id): return id != 1 and XTianqiElementEffects.state_detail(id) == "" and XDB.rec("States", id).get("traits", []).any(func(t): return int(t.code) == 11 and int(t.dataId) in range(2, 10) and absf(float(t.value) - 1.0) > 0.0006))
+	_check("带元素承伤的状态够多", with.size() > 30, with.size())
+	var rate := func() -> Array: return range(2, 10).map(func(e): return float(XTianqiElements.element_rate_for(foe, e, false, null, {"preview": true}, XState.current).rate))
+	var said := func() -> Array:
+		var el := {}
+		for r in XBossStatus.entries(foe):
+			for m in _rx("([\\x{4e00}-\\x{9fff}、]+)承伤 ([+−])([\\d.]+)%").search_all(str(r.description)):
+				for n in (EL if m.get_string(1) == "所有元素" else Array(m.get_string(1).split("、"))):
+					el[n] = (1.0 if m.get_string(2) == "+" else -1.0) * float(m.get_string(3)) / 100.0
+		return EL.map(func(n): return float(el.get(n, 0.0)))
+	for on in [true, false]:
+		XTianqiElements.FOE_STATE_ELEM = on
+		for ours in [true, false]:
+			var bad := []
+			var shown := 0
+			for id in with:
+				_wear(foe, [])
+				var base: Array = rate.call()
+				_wear(foe, [id])
+				if not ours:
+					foe.foe_states_ours.clear()
+				var real: Array = rate.call()
+				var txt: Array = said.call()
+				shown += 1 if txt.any(func(v): return v != 0.0) else 0
+				for i in 8:
+					if base[i] > 0.0 and absf(maxf(0.01, base[i] + txt[i]) - real[i]) > 0.0006:
+						bad.append([id, EL[i], base[i], real[i], txt[i]])
+						break
+			_check("首领面板元素承伤＝实战（开关 %s、%s挂）" % [on, "我方" if ours else "敌人自己"], bad.is_empty() and (shown > 30) == (on and ours), [shown, bad.size(), bad.slice(0, 5)])
+	XTianqiElements.FOE_STATE_ELEM = true
+	_wear(foe, [797])
+	var st := XDB.rec("States", 797)
+	var seen := [C.state_text(st, foe)]
+	XTianqiElements.FOE_STATE_ELEM = false
+	seen.append(C.state_text(st, foe))
+	XTianqiElements.FOE_STATE_ELEM = true
+	foe.foe_states_ours.clear()
+	seen.append(C.state_text(st, foe))
+	foe.foe_states_ours[797] = true
+	seen.append(C.state_text(st, foe))
+	_check("797 换开关、换谁挂的都不吃旧缓存", str(seen[0]).contains("火焰承伤 +30%") and not str(seen[1]).contains("承伤") and not str(seen[2]).contains("承伤") and seen[3] == seen[0], seen)
+	_wear(foe, [])
+
+
+## 技能说明「完整说明」：全库技能，凡写着某个附加状态名字的那一行，六维＝实战；由统一函数补的行跟点开的弹窗同一句
+func _skill_details(a: XActor) -> void:
+	var on := _skill_scan(a)
+	_check("全库技能说明扫到的状态行够多", on.rows > 300, on.rows)
+	_check("技能说明里的状态六维＝实战", on.real.is_empty(), [on.real.size(), on.real.slice(0, 12)])
+	_check("技能说明里的状态＝弹窗", on.tip.is_empty(), [on.tip.size(), on.tip.slice(0, 12)])
+	# 卡面手排的那一行（状态由被动挂上，招的附加里没有）也从同一处取
+	for sid in [5928, 5935]:
+		var txt := ""
+		var sk := XDB.rec("Skills", sid)
+		for sec in XHelpCard.skin_card_data(XHelpCard.content(sk, "skill", false, 300.0), sk, a).get("detail_sections", []):
+			for row in sec.get("rows", []):
+				if str(row.text).begins_with("我不到啊："):
+					txt = _rx("（[^（）]*回合）$").sub(str(row.text).trim_prefix("我不到啊："), "")
+		_check("%d「我不到啊」写实战数" % sid, txt != "" and txt == XTianqiStateTip.effect_text(XDB.rec("States", 2031)), txt)
+	C.STATE_FX_ONE = false
+	var off := _skill_scan(a)
+	C.STATE_FX_ONE = true
+	_check("技能说明撤掉统一函数会红", off.real.size() > 30, off.real.size())
+	_wear(a, [])
+
+
+func _skill_scan(a: XActor) -> Dictionary:
+	var out := {"rows": 0, "real": [], "tip": []}
+	_wear(a, [])
+	var b21 := range(8).map(func(i): return a.traits_pi(21, i))
+	var norm := func(t: String) -> String: return _rx("（[^（）]*回合）$").sub(t.replace(" ", ""), "")
+	var real := {}
+	for r in XDB.table("Skills"):
+		if not r is Dictionary or str(r.get("name", "")) == "":
+			continue
+		var sk := XDB.rec("Skills", int(r.id))
+		var by := {}
+		for e in sk.get("effects", []):
+			if e is Dictionary and int(e.get("code", 0)) == 21 and int(e.get("dataId", 0)) > 1:
+				var nm := str(XDB.rec("States", int(e.dataId)).get("name", "")).strip_edges()
+				if nm != "" and not by.has(nm):
+					by[nm] = int(e.dataId)
+		if by.is_empty():
+			continue
+		var rows := []
+		XTianqiSkillCategory._append_state_details(sk, rows)
+		for row in rows:
+			var t := str(row.text)
+			var nm := t.left(t.find("："))
+			var id: int = by[nm]
+			var body: String = _rx("（[^（）]*回合）$").sub(t.substr(t.find("：") + 1), "")
+			out.rows += 1
+			if XTianqiElementEffects.state_detail(id) == "" and str(XTianqiBase.abs_entry("state_shuxing", id).get("new", {}).get("mode", "")) != "raw":
+				if not real.has(id):
+					_wear(a, [id])
+					real[id] = _stat_real(a, b21)
+				if not _near(_read(body, STAT), real[id], range(8)):
+					out.real.append([int(r.id), id, body])
+			if norm.call(body) != norm.call(XTianqiStateTip.effect_text(XDB.rec("States", id))):
+				out.tip.append([int(r.id), id, body, XTianqiStateTip.effect_text(XDB.rec("States", id))])
+	return out
 
 
 ## 层数、谁施加的
