@@ -7,10 +7,10 @@
 
 ## 2026-12-26 【小A·T959·未经审查】启封传送页掉落物详情面板重做与列表防压掉率（dev.待定）
 
-- 玩家可见：启封存档下传送页掉落物详情改为不透明暗幕弹窗，顶栏固定展示图标、品质色名称、中文类型与需求等级及右上角独立两位小数掉率，正文直接复用背包装备卡／物品卡／材料卡／技能书卡渲染并支持键盘、手柄、滚轮、触屏拖动滚动及点击带下划线状态名查看说明小弹窗，底栏固定提示与关闭按钮；同页掉落列表按掉率精确留宽并对长名微缩／省略，消除名字压掉率与切数字问题。
-- 守卫与回退：掉落物详情新面板与掉落列表防压字均仅在 `XMapTransferScene.DETAIL_V2` 与 `XTianqi.active(XState.current)` 同时为真时启用；`DETAIL_V2 = false` 回退原 `_paint_detail` 与旧列表画法；西游档画面逐像素零变动。
-- 实现：`modes/xiyou/ui/skin/skin_drop_detail.gd`（新增 `XSkinDropDetail`）、`modes/xiyou/ui/skin/skin_card.gd`（新增默认关闭的 `embed` 嵌入滚动模式）、`modes/xiyou/ui/map_transfer.gd`（接入新面板、多端交互与 `fit_drop_cell` 列表防压字）、`modes/xiyou/core/tianqi_state_tip.gd`（`extract_hints` 补齐 `PushsubState`／`StartRomActPushState`／`StartRomEmePushState`／`HitTraitState`，使自身附加状态「陨星」「无轩」同步标细虚线并可点开说明弹窗）。
-- 验证：`xiyou_t959_drop_detail` 35/35（全库 1515 件启封可掉落物逐件扫描、1271 件装备与背包装备卡逐项数字一致、双端 1515 件列表零压字、键鼠手柄触屏全链路交互、极光剑一陨星／无轩状态弹窗实测与西游档逐像素 diff=0）、`xiyou_transfer` 53/53、`xiyou_transfer_touch` 12/12、`xiyou_ui_skin_4b` 123/123、`xiyou_tianqi_gear_card` 138/138、`xiyou_tianqi_state_text` 99/99；`语法检查.py` 0 问题；`发行空壳.py check` 通过（161 个脚本，1763 个函数都有）。
+- 玩家可见：启封存档下传送页掉落物详情改为不透明暗幕弹窗，顶栏固定展示图标、品质色名称、中文类型与需求等级及右上角独立两位小数掉率（极小正掉率统一显示 `<0.01%`），正文直接复用背包装备卡／物品卡／材料卡／技能书卡渲染并支持键盘、手柄、滚轮、触屏拖动滚动及点击带下划线状态名查看说明小弹窗（键盘／手柄切状态焦点时自动滚进可视区），底栏固定提示与关闭按钮；同页掉落列表按掉率精确留宽并对长名微缩／省略，消除名字压掉率与切数字问题；全局状态说明弹窗在启封档下改为 100% 不透明实底（不再透出底下文字），并去掉「必中」裸词误标及背景故事整段的状态词误标。
+- 守卫与回退：掉落物详情新面板与掉落列表防压字均仅在 `XMapTransferScene.DETAIL_V2` 与 `XTianqi.active(XState.current)` 同时为真时启用；`DETAIL_V2 = false` 回退原 `_paint_detail` 与旧列表画法；状态弹窗不透明实底仅在 `XTianqi.active(XState.current)` 启用；非嵌入 `XSkinCard` 在西游档 870 组像素对照 0 差异、传送页西游档逐像素零变动。
+- 实现：`modes/xiyou/ui/skin/skin_drop_detail.gd`（新增 `XSkinDropDetail`）、`modes/xiyou/ui/skin/skin_card.gd`（新增默认关闭的 `embed` 嵌入滚动模式；返修 1 恢复非嵌入 `va` 原取值点、嵌入状态焦点自动滚进可视区与可视区外点击屏蔽、跳过 `flavor`/`desc_only` 扫词、启封状态弹窗不透明实底）、`modes/xiyou/core/map_transfer.gd`（`drops` 附带只读 `raw_rate` 并新增共用 `format_drop_rate`）、`modes/xiyou/ui/map_transfer.gd`（接入新面板、多端交互与 `fit_drop_cell` 列表防压字并共用 `format_drop_rate`）、`modes/xiyou/core/tianqi_state_tip.gd`（补齐 `PushsubState` 等状态提示正则；`_STOP_NAMES` 增加「必中」并仅在引号内匹配）、`modes/xiyou/core/tianqi_gear_card.gd` 与 `modes/xiyou/ui/skin/skin_gear_detail.gd`（标记 `flavor` 行并跳过状态词扫描）。
+- 验证：`xiyou_t959_drop_detail` 57/57（全库 1515 件启封可掉落物逐件扫描、1271 件装备与背包装备卡逐项数字一致、全库极小掉率统一 `<0.01%`、双端列表零压字、键鼠手柄触屏全链路交互、状态焦点自动滚入、1659/1415/1498 误标清理、启封状态弹窗不透与西游档保持半透、西游档传送页逐像素 diff=0、背包与战斗状态弹窗实拍）、870 组西游档 `XSkinCard` 逐像素对照 vs `e651d8716` 0/870 差异（反证 1 挪回后移 `va` 出现 30/870 差异）、`xiyou_transfer` 53/53、`xiyou_transfer_touch` 12/12、`xiyou_ui_skin_4b` 123/123、`xiyou_tianqi_gear_card` 138/138、`xiyou_tianqi_state_text` 99/99；`语法检查.py` 0 问题（1775 个 `.gd`）；`发行空壳.py check` 通过（161 个脚本，1763 个函数都有）。
 - 云端：没跑云端（派单明确要求「只跑专项和直接相关几场，不推云端」，留给合批）。
 
 ## 交接板
@@ -21,7 +21,30 @@
 
 ## 进度账
 
-- 传送页掉落物详情重做（T959）：0% → 100%，全库可掉落物扫描、固定特性逐条核查、数字一致性、双端列表零压字、状态弹窗、多端交互、26 张入仓截图及西游档零变动均已通过验证。
+- 传送页掉落物详情重做（T959，含返修 1）：0% → 100%，P2-1／P2-2／P2-3／P3-1 与启封状态弹窗不透明均已修完，30 张入仓截图、870 组西游卡像素零差、3 条反证与 6 场本地测试全绿。
+
+## 返修 1 逐条闭环与反证记录
+
+1. **P2-1（`skin_card.gd:1154` 非嵌入卡 `va` 恢复原取值点 + 反证 1）**：
+   - 修复：非嵌入分支（`not skip_top_div`）恢复在 `y += 6 / 4` 之前取 `va = _vis(y, SECTION_H if has_title else 12.0)`，与 `e651d8716` 完全一致。
+   - 实测：西游档 5 张卡（3 件装备：`weapon:4002`、`armor:480`、`weapon:1415` ＋ 2 本技能书：`item:25`、`item:26`）× 174 组（30 牌高＋144 展开滚动位）共 **870 组**与 `e651d8716` 逐像素对照，差异 **0 / 870**；专项 `p2_1_xiyou_card_va_at_divider_y` 亦通过。
+   - 反证 1：同一 870 组脚本仅把 `va` 挪回 `y += 6 / 4` 之后（返修前写法），差异立刻升至 **30 / 870**。
+2. **P2-2（极小掉率 `<0.01%` 共用函数、算成 0 原因排查 + 反证 2）**：
+   - 修复：`XMapTransfer.drops` 保留原 `d.rate` 不动、追加只读 `d.raw_rate`（未舍入百分数），新增共用 `XMapTransfer.format_drop_rate(d)`，在 `raw_rate > 0.0 and rate < 0.005` 时返回 `"<0.01%"`；掉落列表 `XMapTransferScene.fit_drop_cell` 与详情面板 `XSkinDropDetail.build_model` 均走该函数。未改动任何实际掉落几率。
+   - **算成 0 的原因排查（全部本该能掉，无「启封不掉却列在列表」的项）**：全库 90 张图启封逐条扫描，`raw_rate <= 0.0` 为 **0 条**；此前 `d.rate == 0.0` 的全部条目均有 `raw_chance > 0` 且在启封实战 `XTianqiDrop.row_open == true`、正常掷骰，仅因 `XMapTransfer.drops` 按 3 位百分数取整（`js_round(ch * 100000.0) / 1000.0`）把 `< 0.0005%` 舍成了 `0.0`：
+     - **四种兑换券额外行**：`肝帝积分兑换券·初级/中级/高级/究级`（`Item 1635..1638`）在洪荒与外界之影怪（`Enemies 940..983`，地图 185 肝帝之地等）上除必掉基础行外，另在 `<Enemy Drops>` 配了多条极低概率额外掉落行（`0.001%` 递减至 `0.000000001%`），经 `low_item` 不垫底规则（`raw * 0.2 * mult`）算出均为极小正数、被 3 位取整舍为 `0.0`。
+     - **其余极小正掉率条目**：`人道意志碎片`（`Item 2530`，`0.0005%` 额外行，外界之影 963～972 等）、`佛骨舍利`／`魔骨舍利`（`Item 1873/1874`，`0.001%` 额外行，外界之影 973～976 等）、`嘤族之光的寒冰巨剑`（`Weapon 1913`，`0.001%` 原表行，31 层 860/869）、以及敌人 960（`【超级Boos】神·金之巨人`）原表遗留空名占位记录 `Item 2878`（`name=""`，`0.001%` 额外行，界面已跳过空名项）。现所有可见条目在列表与详情均统一显示 `<0.01%`。
+   - 反证 2（`p2_2_counterproof_tiny_vs_old_fmt`）：旧格式 `"%.2f%%" % rate` 对 `rate=0.0, raw_rate=0.00011` 与 `rate=0.002, raw_rate=0.002` 均输出 `"0.00%"`，而 `format_drop_rate` 输出 `"<0.01%"`；真 0（`raw_rate=0.0, rate=0.0`）才输出 `"0.00%"`。
+3. **P2-3（键盘／手柄选状态词自动滚进可视区）**：
+   - 修复：`_draw_embed` 收集整张卡全部状态热区（硬件 `clip_contents` 负责裁剪），`focus_state`／`step_state_focus` 调用 `_scroll_state_focus_into_view` 自动滚动并同步平移命中框；`_pick_state_hit` 在嵌入模式下屏蔽可视区外点击，取消退出焦点同步重绘 `_embed_body`。
+   - 实测：极光剑一在 `scroll==0` 按 `I` 步进至底部「无轩」（774）自动滚进可视区且确定可弹说明，绕回首项自动滚回顶部；手柄 `R3`＋反向步进同样滚进可视区。
+4. **P3-1（两处误标清理、背景故事整段不标点词 + 反证 4）**：
+   - 修复：`XTianqiStateTip._STOP_NAMES` 加入「必中」，`find_spans` 对在止词表中的 hint 词仅在 `「...」`／`『...』` 引号内匹配（消除武器 1659 普攻行裸词「必中」误标，保留开场行「必中」）；`XSkinCard._body` 跳过 `flavor`/`desc_only` 节扫词，`XTianqiGearCard.flat_rows` 为背景故事行打标 `"flavor": true` 且 `XSkinGearDetail._draw_body` 同步跳过，消除武器 1415／1498 及全库背景故事状态词误标。
+   - 反证 4（`p3_1_counterproof_flavor_would_hit`＋`p3_1_w1659_no_bare_bizhong`）：不跳过背景故事时 `find_spans("这把宝剑所指之处便会降下神怒！", [248])` 会命中 248；跳过后 1415／1498 在掉落卡与展开页均仅保留开场效果 1 处命中。1659 仅带引号的 `「必中」` 命中 1 次、普攻裸词 0 次。
+5. **状态说明弹窗启封底不透（西游档不变）＋ 背包／战斗截图**：
+   - 修复：`XSkinCard._draw_state_popup` 在 `XTianqi.active(XState.current)` 下绘制 100% 不透明实底 `Color(0.098, 0.090, 0.088, 1.0)`（保留投影与边框）；西游档不绘制该层，保持原样。
+   - 实测：`p5_tianqi_state_popup_opaque` 启封弹窗背后黑白切换内部像素 diff=0，`p5_xiyou_state_popup_unchanged` 西游档 diff>500；已补背包（`pc_08_背包状态弹窗.jpg`）与战斗（`pc_09_战斗状态弹窗.jpg`）实拍。
+6. **`tests/` 旧词排查**：全搜 `0.00%`、`fit_drop_cell`、`魔刀-地域烙印`、`神怒宝剑`、`_draw_state_popup`、`focus_state`、`draw_float_s3`，除本专项外无旧测试引用受影响。
 
 ## 协调四条补查与全库固定特性对照表
 
@@ -52,7 +75,8 @@
 
 - 改前改后并排：`00_项目管理/交付截图/luiluu_t959/对比_改前改后_游侠将军护手.jpg`、`00_项目管理/交付截图/luiluu_t959/对比_改前改后_极光剑一.jpg`
 - 掉落列表防压掉率：`00_项目管理/交付截图/luiluu_t959/pc_00_列表_五层防重叠.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_00b_列表_四层防重叠.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_00_列表_五层防重叠.jpg`
-- 状态名点击弹窗：`00_项目管理/交付截图/luiluu_t959/pc_02b_状态弹窗_陨星.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_02b_状态弹窗_陨星.jpg`
+- 状态名点击弹窗（启封不透明实底：掉落详情／背包／战斗）：`00_项目管理/交付截图/luiluu_t959/pc_02b_状态弹窗_陨星.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_02b_状态弹窗_陨星.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_08_背包状态弹窗.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_09_战斗状态弹窗.jpg`
+- 极小掉率 `<0.01%` 列表与详情统一展示：`00_项目管理/交付截图/luiluu_t959/pc_10a_极小掉率列表_肝帝之地.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_10_极小掉率_人道意志碎片.jpg`
 - 电脑 1280×720 全套：`00_项目管理/交付截图/luiluu_t959/pc_01_短内容_掩面帽.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_02_最长内容_极光剑一.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_02_最长内容_极光剑一_滚到底.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_03_武器_风后奇门.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_04_防具_游侠将军护手.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_04b_防具特效_游戏王的嘴炮.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_05_材料_狼神毛皮.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_06_物品_止血草.jpg`、`00_项目管理/交付截图/luiluu_t959/pc_07_技能书_暴风雪.jpg`
 - 手机横屏 2340×1080 全套：`00_项目管理/交付截图/luiluu_t959/mobile_01_短内容_掩面帽.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_02_最长内容_极光剑一.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_02_最长内容_极光剑一_滚到底.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_03_武器_风后奇门.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_04_防具_游侠将军护手.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_04b_防具特效_游戏王的嘴炮.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_05_材料_狼神毛皮.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_06_物品_止血草.jpg`、`00_项目管理/交付截图/luiluu_t959/mobile_07_技能书_暴风雪.jpg`
 - 西游档像素零变动确认：`00_项目管理/交付截图/luiluu_t959/xiyou_unchanged_1280x720.jpg`
@@ -70,14 +94,25 @@
 | `XSkinCard.toggle_category_tip` | 6 处（`git grep -nE '[^[:alnum:]_]toggle_category_tip[[:space:]]*\(' -- '*.gd'`） | 调用方 6 处逐处结论：仅在 `_embed_body != null and _embed_body.visible` 时同步 `refresh_embed()`，现有调用方零影响 |
 | `XSkinCard.open_state_popup` | 19 处（`git grep -nE '[^[:alnum:]_]open_state_popup[[:space:]]*\(' -- '*.gd'`） | 调用方 19 处逐处结论：仅在 `_embed_body != null and _embed_body.visible` 时追加重绘 `_embed_body`，不影响现有状态弹窗 |
 | `XSkinCard.close_state_popup` | 28 处（`git grep -nE '[^[:alnum:]_]close_state_popup[[:space:]]*\(' -- '*.gd'`） | 调用方 28 处逐处结论：仅在 `_embed_body != null and _embed_body.visible` 时追加重绘 `_embed_body`，不影响现有状态弹窗 |
-| `XSkinCard.focus_state` | 4 处（`git grep -nE '[^[:alnum:]_]focus_state[[:space:]]*\(' -- '*.gd'`） | 调用方 4 处逐处结论：仅在 `_embed_body != null and _embed_body.visible` 时追加重绘 `_embed_body`，不影响现有焦点 |
-| `XSkinCard.step_state_focus` | 3 处（`git grep -nE '[^[:alnum:]_]step_state_focus[[:space:]]*\(' -- '*.gd'`） | 调用方 3 处逐处结论：仅在 `_embed_body != null and _embed_body.visible` 时追加重绘 `_embed_body`，不影响现有焦点 |
+| `XSkinCard.focus_state` | 8 处（`git grep -nE '[^[:alnum:]_]focus_state[[:space:]]*\(' -- '*.gd'`） | 调用方 8 处逐处结论：仅 `embed == true` 时将选中状态词滚进可视区，`_embed_body != null and _embed_body.visible` 时重绘 `_embed_body`，非嵌入调用方零变动 |
+| `XSkinCard.step_state_focus` | 4 处（`git grep -nE '[^[:alnum:]_]step_state_focus[[:space:]]*\(' -- '*.gd'`） | 调用方 4 处逐处结论：同上，仅 `embed == true` 触发自动滚进可视区，不影响现有焦点 |
 | `XSkinCard._draw` | 99 处（`git grep -nE '[^[:alnum:]_]_draw[[:space:]]*\(' -- '*.gd'`） | 调用方 99 处逐处结论：仅在 `embed == true` 时改走 `_embed_body` 裁剪绘制，默认 `embed == false` 完全走原绘制分支 |
-| `XSkinCard._body` | 33 处（`git grep -nE '[^[:alnum:]_]_body[[:space:]]*\(' -- '*.gd'`） | 调用方 33 处逐处结论：`_is_main_canvas(t)` 对 `t == self` 与原有判定等价，仅 `embed == true` 且首节贴顶时跳过多余首条分隔线 |
-| `XTianqiStateTip.extract_hints` | 15 处（`git grep -nE '[^[:alnum:]_]extract_hints[[:space:]]*\(' -- '*.gd'`） | 调用方 15 处逐处结论：正则增补 `PushsubState`／`StartRomActPushState`／`StartRomEmePushState`／`HitTraitState` 与 `XTianqiGearCard._PUSH` 对齐，为所有含该类备注的装备补齐消歧提示状态，只增不减且全走 `effect_text != ""` 守卫，`xiyou_tianqi_state_text` 99/99 全过 |
+| `XSkinCard._body` | 35 处（`git grep -nE '[^[:alnum:]_]_body[[:space:]]*\(' -- '*.gd'`） | 调用方 35 处逐处结论：非嵌入分支 `va` 恢复在 `+6/4` 之前取值（870 组西游档像素 0 差）；仅 `embed == true` 首节贴顶跳首条分隔线；`flavor`/`desc_only` 整段跳过状态词扫描 |
+| `XSkinCard._draw_state_popup` | 1 处（`git grep -nE '[^[:alnum:]_]_draw_state_popup[[:space:]]*\(' -- '*.gd'`） | 调用方 1 处逐处结论：仅 `XTianqi.active(XState.current)` 下叠加 100% 不透明实底（背包／战斗／掉落详情全局生效），西游档保持原 `draw_float_s3` 不变 |
+| `XSkinCard._pick_state_hit` | 8 处（`git grep -nE '[^[:alnum:]_]_pick_state_hit[[:space:]]*\(' -- '*.gd'`） | 调用方 8 处逐处结论：仅 `embed == true` 时过滤可视区外坐标与热区，默认 `embed == false` 逻辑不变 |
+| `XSkinCard._input` | 105 处（`git grep -nE '[^[:alnum:]_]_input[[:space:]]*\(' -- '*.gd'`） | 调用方 105 处逐处结论：状态焦点按 I／R3 及取消键统一经 `focus_state` 同步滚动与 `_embed_body` 重绘，非嵌入调用方等价 |
+| `XMapTransfer.drops` | 45 处（`git grep -nE '[^[:alnum:]_]drops[[:space:]]*\(' -- '*.gd'`） | 调用方 45 处逐处结论：原有 `rate` 等字段与排序逻辑不变，仅追加只读字段 `raw_rate` 供 `format_drop_rate` 判断极小正掉率 |
+| `XMapTransferScene.fit_drop_cell` | 4 处（`git grep -nE '[^[:alnum:]_]fit_drop_cell[[:space:]]*\(' -- '*.gd'`） | 调用方 4 处逐处结论：兼容传 `Dictionary`（走 `XMapTransfer.format_drop_rate`）与原 `float`，仅启封 `_detail_v2_on()` 调用 |
+| `XTianqiStateTip.extract_hints` | 15 处（`git grep -nE '[^[:alnum:]_]extract_hints[[:space:]]*\(' -- '*.gd'`） | 调用方 15 处逐处结论：正则增补 `PushsubState`／`StartRomActPushState`／`StartRomEmePushState`／`HitTraitState` 与 `XTianqiGearCard._PUSH` 对齐，全走 `effect_text != ""` 守卫，`xiyou_tianqi_state_text` 99/99 全过 |
+| `XTianqiStateTip.find_spans` | 17 处（`git grep -nE '[^[:alnum:]_]find_spans[[:space:]]*\(' -- '*.gd'`） | 调用方 17 处逐处结论：止词表加入「必中」，止词命中的 hint 仅在引号内生效，消除武器 1659 普攻裸词误标并保留带引号状态词 |
+| `XTianqiGearCard.flat_rows` | 4 处（`git grep -nE '[^[:alnum:]_]flat_rows[[:space:]]*\(' -- '*.gd'`） | 调用方 4 处逐处结论：背景故事行追加可选 `"flavor": true` 标记，原 `text`/`color` 字段零改动 |
+| `XSkinGearDetail._draw_body` | 8 处（`git grep -nE '[^[:alnum:]_]_draw_body[[:space:]]*\(' -- '*.gd'`） | 调用方 8 处逐处结论：遇 `bool(r.get("flavor", false))` 时跳过状态词扫描，其余行行为不变 |
 
 ## 本分支提交
 
 - 6ea514318 T959：启封传送页掉落物详情面板重做
 - f93dc1964 T959：补充交付单 luiluu_t959.md
 - 281405a41 T959 返修：启封掉落列表防压掉率、补齐状态提示正则与交付截图
+- e428bf2f9 T959：更新交付单（补齐四条核查对照表与入仓截图清单）
+- f4595268b T959：交付单截图路径改仓根相对路径以通过交付自检
+- 999ac6f6a T959 返修 1：西游卡零差、极小掉率<0.01%、焦点自动滚入、误标清理与启封不透弹窗
