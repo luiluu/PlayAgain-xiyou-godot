@@ -1276,19 +1276,28 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 	return y
 
 
-## 按状态词位置切分整行着色 spans（状态名用状态色，其余保持正文色）
+## 按状态词位置切分整行着色 spans（状态名用状态色，其余正文在折行前先按 XStatText 上色，避免「最大生命／29%」拆行后掉色）
 static func _build_state_color_spans(text: String, base_col: Color, st_spans: Array) -> Array:
 	var out := []
 	var pos := 0
+	var stat_on := XStatText.on()
 	for sp in st_spans:
 		var s := int(sp.start)
 		var e := int(sp.end)
 		if s > pos:
-			out.append([text.substr(pos, s - pos), base_col])
+			var seg := text.substr(pos, s - pos)
+			if stat_on:
+				out.append_array(XStatText.spans(seg, base_col))
+			else:
+				out.append([seg, base_col])
 		out.append([text.substr(s, e - s), sp.color])
 		pos = e
 	if pos < text.length():
-		out.append([text.substr(pos), base_col])
+		var tail := text.substr(pos)
+		if stat_on:
+			out.append_array(XStatText.spans(tail, base_col))
+		else:
+			out.append([tail, base_col])
 	return out
 
 
@@ -1441,10 +1450,12 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 	return y
 
 
-## 画一行里 [from, to) 这段字，按 spans 换色
+## 画一行里 [from, to) 这段字，按 spans 换色（spans 已在折行前完成整段属性与状态上色，此处按片直画、不再逐片二次上色）
 func _span_line(t: Control, f: Font, spans: Array, from: int, to: int, at: Vector2, fs: int, alpha := 1.0) -> void:
 	var off := 0
 	var x := at.x
+	var prev_plain := XStatText.plain
+	XStatText.plain = true
 	for sp in spans:
 		var s := str(sp[0])
 		var a := maxi(from, off)
@@ -1454,3 +1465,4 @@ func _span_line(t: Control, f: Font, spans: Array, from: int, to: int, at: Vecto
 			XUiSkin.ds(t, f, Vector2(x, at.y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(sp[1], alpha))
 			x += f.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		off += s.length()
+	XStatText.plain = prev_plain

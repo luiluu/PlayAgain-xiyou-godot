@@ -54,6 +54,7 @@ func _run() -> void:
 	_check_round4(s)
 	await _check_state_popup_and_battle_safety(s)
 	_check_text_sync(s)
+	_check_t898_tail2(s)
 	await _check_xiyou_isolation(s)
 
 	kit.teardown()
@@ -1346,6 +1347,182 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	XTianqiSkillPeak.ENABLED = was_pk
 	XUiSkin.FORCE = false
 	XUiSkin.motion_override = -1
+
+
+func _check_t898_tail2(s: XState) -> void:
+	XState._become_current(s)
+	XTianqiStateTip.clear_cache()
+	var tbl = XDB.table("States")
+	var re_dot := RegEx.create_from_string("(?i)<DoT Formula:\\s*([^>]+)>")
+	var re_reg := RegEx.create_from_string("(?i)<Regen Formula:\\s*([^>]+)>")
+	var re_harm := RegEx.create_from_string("(?i)<passiveHarmRi:\\s*([+-]?[\\d.]+)")
+	var re_crharm := RegEx.create_from_string("(?i)<passiveCrHarmRi:\\s*([+-]?[\\d.]+)")
+	var re_steal := RegEx.create_from_string("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%?>")
+	var re_amp := RegEx.create_from_string("(?i)<Element Amplify\\s*\\d+\\s*:\\s*([+-]?[\\d.]+)%?>")
+	var mult_leak := []
+	var flipped := []
+	for i in range(2, tbl.size()):
+		var st := XDB.rec("States", i)
+		if st.is_empty():
+			continue
+		var nm := str(st.get("name", "")).strip_edges()
+		if nm == "" or nm.is_valid_int() or nm.contains("战斗形象") or nm.contains("战斗换图") or nm.contains("视觉辅助"):
+			continue
+		var eff := XTianqiStateTip.effect_text(st)
+		if eff.contains("倍率"):
+			mult_leak.append([i, nm, eff])
+		if eff == "" and not XSideStatus.visible_state(st):
+			continue
+		var kind := XSideStatus.state_kind(st, false)
+		var note := str(st.get("note", ""))
+		var pos := false
+		var neg := false
+		if int(st.get("restriction", 0)) > 0:
+			neg = true
+		if re_dot.search(note) != null:
+			neg = true
+		if re_reg.search(note) != null:
+			pos = true
+		for e in st.get("dot", []):
+			if e is Dictionary:
+				if bool(e.get("healing", false)):
+					pos = true
+				else:
+					neg = true
+		for e in st.get("effects", []):
+			if e is Dictionary:
+				var op := str(e.get("op", ""))
+				if op == "poison_tick":
+					neg = true
+				elif op == "revive" or (op == "value_query" and str(e.get("query", "")) == "element_contains"):
+					pos = true
+				elif op == "mul" and str(e.get("phase", "")) == "confirm":
+					if float(e.get("k", 1.0)) < 1.0 - 1e-6:
+						neg = true
+					elif float(e.get("k", 1.0)) > 1.0 + 1e-6:
+						pos = true
+				elif op == "mul" and str(e.get("phase", "")) == "react":
+					if float(e.get("k", 1.0)) > 1.0 + 1e-6:
+						neg = true
+					elif float(e.get("k", 1.0)) < 1.0 - 1e-6:
+						pos = true
+		for tr in st.get("traits", []):
+			var c := int(tr.get("code", 0))
+			var d := int(tr.get("dataId", 0))
+			var v := float(tr.get("value", 0.0))
+			match c:
+				21:
+					if v < 1.0 - 1e-6: neg = true
+					elif v > 1.0 + 1e-6: pos = true
+				22:
+					if v < -1e-6: neg = true
+					elif v > 1e-6: pos = true
+				23:
+					if d in [1, 2, 3, 5, 9]:
+						if v < 1.0 - 1e-6: neg = true
+						elif v > 1.0 + 1e-6: pos = true
+					elif d in [4, 6, 7, 8]:
+						if v > 1.0 + 1e-6: neg = true
+						elif v < 1.0 - 1e-6: pos = true
+				11:
+					if d == 10:
+						if v < 1.0 - 1e-6: neg = true
+						elif v > 1.0 + 1e-6: pos = true
+					else:
+						if v > 1.0 + 1e-6: neg = true
+						elif v < 1.0 - 1e-6: pos = true
+				12, 13:
+					if v > 1.0 + 1e-6: neg = true
+					elif v < 1.0 - 1e-6: pos = true
+				14, 34, 43, 61: pos = true
+				42, 44: neg = true
+				62:
+					if d in [1, 2]: pos = true
+		for gv in XPower.state_params(st):
+			if float(gv) < -1e-6: neg = true
+			elif float(gv) > 1e-6: pos = true
+		for mh in re_harm.search_all(note):
+			if float(mh.get_string(1)) < -1e-6: neg = true
+			elif float(mh.get_string(1)) > 1e-6: pos = true
+		for mc in re_crharm.search_all(note):
+			if float(mc.get_string(1)) < -1e-6: neg = true
+			elif float(mc.get_string(1)) > 1e-6: pos = true
+		for ms in re_steal.search_all(note):
+			if float(ms.get_string(1)) < 100.0 - 1e-6: neg = true
+			elif float(ms.get_string(1)) > 100.0 + 1e-6: pos = true
+		for ma in re_amp.search_all(note):
+			if float(ma.get_string(1)) < -1e-6: neg = true
+			elif float(ma.get_string(1)) > 1e-6: pos = true
+		if neg and not pos and kind != "异常" and not XSideStatus._TIANQI_KIND_OVERRIDE.has(i):
+			flipped.append(["bad_as_good", i, nm, kind])
+		if pos and not neg and kind == "异常":
+			flipped.append(["good_as_bad", i, nm, kind])
+	# 守住 20 个混合异常（15 个主体异常 + 5 个实查挂给敌人的混合状态）与 32 个己方混合增益、典型纯减益与架势增益
+	var want_abn := [
+		5, 138, 261, 618, 625, 851, 968, 969, 992, 1052, 1268, 1385, 1609, 1833, 2776,
+		789, 816, 818, 825, 1643,
+		48, 53, 54, 95, 164, 243, 615, 763, 770, 771, 820, 821, 822, 827, 1067, 2787,
+	]
+	var want_buf := [
+		637, 651, 652, 653, 667, 674, 697, 740, 748, 790, 810, 815, 819, 843, 847, 1020,
+		1224, 1225, 1303, 1304, 1526, 1787, 1788, 1790, 1791, 1838, 2014, 2019, 2020, 2441, 2567, 2770,
+		803, 1309, 2697, 2765, 2766, 2767, 2768, 2769, 2786,
+	]
+	for sid in want_abn:
+		var pd := XTianqiStateTip.popup_data(sid)
+		if str(pd.get("kind", "")) != "异常":
+			flipped.append(["want_abn", sid, pd.get("name", ""), pd.get("kind", "")])
+	for sid in want_buf:
+		var pd := XTianqiStateTip.popup_data(sid)
+		if str(pd.get("kind", "")) != "增益":
+			flipped.append(["want_buf", sid, pd.get("name", ""), pd.get("kind", "")])
+	if str(XTianqiStateTip.popup_data(1524).get("kind", "")) != "常驻":
+		flipped.append(["want_perm", 1524, XTianqiStateTip.popup_data(1524).get("kind", "")])
+	# 己方带代价增益弹窗正文照常保留代价
+	var eff2567 := str(XTianqiStateTip.popup_data(2567).get("effect", ""))
+	var eff653 := str(XTianqiStateTip.popup_data(653).get("effect", ""))
+	var cost_kept := eff2567.contains("每回合损失 5% 生命") and eff653.contains("受疗 ×0.5") and eff653.contains("全闪避 −20%")
+	_check("t898_tail2_state_kind_full_scan", flipped.is_empty() and cost_kept, {"flipped": flipped, "cost_kept": cost_kept})
+	# 2. 弹窗与装备卡用词统一：全表 0 处残余「倍率」，典型状态与装备卡写法一致
+	var e54 := str(XTianqiStateTip.popup_data(54).get("effect", ""))
+	var e53 := str(XTianqiStateTip.popup_data(53).get("effect", ""))
+	var e543 := str(XTianqiStateTip.popup_data(543).get("effect", ""))
+	var e405 := str(XTianqiStateTip.popup_data(405).get("effect", ""))
+	var e1083 := str(XTianqiStateTip.popup_data(1083).get("effect", ""))
+	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
+	var word_ok := mult_leak.is_empty() \
+		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
+		and e53 == "受疗 ×0" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
+		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
+		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
+	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})
+	# 3. 折行前上色：W:732 含「邪毒入体」和「最大生命 29%」时，按字符在「最大生命」与「29%」间断开，两段均保留生命红而非白色
+	var sample := "目标附加「邪毒入体」　每回合受到最大生命 29% 持续伤害（对首领每回合至多 5%），受疗 ×0.8，整场战斗"
+	var st_sp := XTianqiStateTip.find_spans(sample, [54])
+	var col_sp := XSkinCard._build_state_color_spans(sample, XUiSkin.TEXT, st_sp)
+	var hp_col: Color = XStatText.COLORS["hp"]
+	var split_at := sample.find("29%")
+	var color_at := func(pos: int) -> Color:
+		var acc := 0
+		for sp in col_sp:
+			var sl := str(sp[0]).length()
+			if pos >= acc and pos < acc + sl:
+				return sp[1] as Color
+			acc += sl
+		return Color.BLACK
+	var c_state: Color = color_at.call(sample.find("邪毒入体"))
+	var c_before: Color = color_at.call(sample.find("最大生命"))
+	var c_after: Color = color_at.call(split_at)
+	var wrap_ok := c_state.is_equal_approx(XTianqiStateTip.COL_DEBUFF) \
+		and c_before.is_equal_approx(hp_col) and c_after.is_equal_approx(hp_col)
+	_check("t898_tail2_wrap_keeps_stat_color", wrap_ok, {"c_state": c_state.to_html(false), "c_before": c_before.to_html(false), "c_after": c_after.to_html(false)})
+	# 4. 西游档隔离与缓存不串：切西游档 ST 54 仍按原规则返增益，切回启封返异常
+	var xy := XState.new_game(3, 2, [])
+	XState._become_current(xy)
+	var xy_54 := XSideStatus._kind_cached(54, XDB.rec("States", 54), false)
+	XState._become_current(s)
+	var tq_54 := XSideStatus._kind_cached(54, XDB.rec("States", 54), false)
+	_check("t898_tail2_xiyou_cache_isolated", xy_54 == "增益" and tq_54 == "异常", {"xy_54": xy_54, "tq_54": tq_54})
 
 
 func _check_xiyou_isolation(tq_s: XState) -> void:

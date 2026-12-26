@@ -352,6 +352,175 @@ static func _append_boss_dot_cap(st: Dictionary, text: String) -> String:
 	return t + tail
 
 
+## T898 收尾 2：启封下将状态 traits 统一按装备卡定稿词格式化（受疗 ×0.8、魔耗 ×3、仇恨 ×10、经验 ×2、火焰承伤 +30%、所有元素承伤 +80%、全闪避 −20% 等），
+## 不再落回 XPartyStatusPanel.trait_description 的旧「××倍率 N%」写法；西游档不走这里。
+static func _tianqi_trait_text(st: Dictionary) -> String:
+	var trs = st.get("traits", [])
+	if not (trs is Array) or trs.is_empty():
+		return ""
+	var sys := XDB.system()
+	var elems: Array = sys.get("elements", []) if sys.get("elements", []) is Array else []
+	var stypes: Array = sys.get("skillTypes", []) if sys.get("skillTypes", []) is Array else []
+	var p21 := {}      # paramId -> product
+	var x22 := {}      # xparamId -> sum
+	var s23 := {}      # sparamId -> product
+	var el11 := {}     # elemId -> sum of (v - 1.0)（同装备卡启封状态元素承伤相加口径；纯单个时等价 v - 1.0）
+	var dr12 := {}     # paramId -> product
+	var sr13 := {}     # stateId -> product
+	var imm14 := []
+	var seal42 := []
+	var learn43 := []
+	var spd33 := 0.0
+	var hits34 := 0.0
+	var act61 := 0.0
+	var flags62 := []
+	for t in trs:
+		if not (t is Dictionary):
+			continue
+		var code := int(t.get("code", 0))
+		var d := int(t.get("dataId", 0))
+		var v := float(t.get("value", 0.0))
+		match code:
+			21:
+				if not is_equal_approx(v, 1.0):
+					p21[d] = float(p21.get(d, 1.0)) * v
+			22:
+				if absf(v) > 1e-9:
+					x22[d] = float(x22.get(d, 0.0)) + v
+			23:
+				if not is_equal_approx(v, 1.0):
+					s23[d] = float(s23.get(d, 1.0)) * v
+			11:
+				if d == 10:
+					if not is_equal_approx(v, 1.0):
+						s23[2] = float(s23.get(2, 1.0)) * v
+				elif not is_equal_approx(v, 1.0):
+					el11[d] = float(el11.get(d, 0.0)) + (v - 1.0)
+			12:
+				if not is_equal_approx(v, 1.0):
+					dr12[d] = float(dr12.get(d, 1.0)) * v
+			13:
+				if not is_equal_approx(v, 1.0):
+					sr13[d] = float(sr13.get(d, 1.0)) * v
+			14:
+				var inm := "死亡" if d == 1 else str(XDB.rec("States", d).get("name", "")).strip_edges()
+				if inm == "":
+					inm = "状态"
+				if not imm14.has(inm):
+					imm14.append(inm)
+			33:
+				spd33 += v
+			34:
+				hits34 += v
+			42:
+				var sn := str(stypes[d]) if d >= 0 and d < stypes.size() and str(stypes[d]) != "" else "技能类型"
+				if not seal42.has(sn):
+					seal42.append(sn)
+			43:
+				var skn := str(XDB.rec("Skills", d).get("name", "")).strip_edges()
+				if skn != "" and not learn43.has(skn):
+					learn43.append(skn)
+			61:
+				act61 += v
+			62:
+				if d == 1 and not flags62.has("处于防御状态"):
+					flags62.append("处于防御状态")
+				elif d == 2 and not flags62.has("掩护队友"):
+					flags62.append("掩护队友")
+	var segs := []
+	var fmt_n := func(x: float) -> String: return XTianqiGearCard._n(x)
+	var fmt_pct := func(x: float) -> String: return XTianqiGearCard._pct(x)
+	# 1. 八维属性（code 21）
+	var p_delta := {}
+	for d in p21:
+		var dv := float(p21[d]) - 1.0
+		if absf(dv) > 1e-9:
+			p_delta[int(d)] = dv
+	for pseg in XTianqiGearCard._fmt_param_group(p_delta, true):
+		segs.append(pseg)
+	# 2. 追加能力（code 22）：全闪避合并、再生转自然语、其余按装备卡词
+	if x22.has(1) and x22.has(3) and x22.has(4) and is_equal_approx(float(x22[1]), float(x22[3])) and is_equal_approx(float(x22[1]), float(x22[4])):
+		segs.append("全闪避 " + fmt_pct.call(float(x22[1])))
+		x22.erase(1); x22.erase(3); x22.erase(4)
+	const _XP_NAMES := {0: "命中", 1: "闪避", 2: "暴击率", 3: "暴击闪避", 4: "魔法闪避", 5: "魔法反射", 6: "反击率"}
+	for xi in [2, 0, 6, 1, 4, 3, 5]:
+		if x22.has(xi):
+			segs.append("%s %s" % [_XP_NAMES[xi], fmt_pct.call(float(x22[xi]))])
+	if x22.has(7):
+		var v7 := float(x22[7])
+		segs.append("每回合%s生命 %s%%" % ["回复" if v7 > 0.0 else "损失", fmt_n.call(absf(v7) * 100.0)])
+	if x22.has(8):
+		var v8 := float(x22[8])
+		segs.append("每回合%s魔法 %s%%" % ["回复" if v8 > 0.0 else "损失", fmt_n.call(absf(v8) * 100.0)])
+	if x22.has(9):
+		var v9 := float(x22[9])
+		segs.append("每回合%s %s TP" % ["回复" if v9 > 0.0 else "损失", fmt_n.call(absf(v9) * 100.0)])
+	# 3. 元素承伤（code 11）：9 系同值合为「所有元素承伤」
+	var el_keys := el11.keys()
+	el_keys.sort()
+	var core9 := range(1, 10).filter(func(e): return el11.has(e))
+	if core9.size() == 9 and core9.all(func(e): return is_equal_approx(float(el11[e]), float(el11[1]))):
+		var v0 := float(el11[1])
+		var all_same := el_keys.all(func(e): return is_equal_approx(float(el11[e]), v0))
+		if all_same:
+			segs.append("所有元素承伤 " + fmt_pct.call(v0))
+			el_keys.clear()
+	for e in el_keys:
+		var en := str(elems[int(e)]) if int(e) >= 0 and int(e) < elems.size() and str(elems[int(e)]) != "" else "元素"
+		segs.append("%s承伤 %s" % [en, fmt_pct.call(float(el11[e]))])
+	# 4. 特殊能力（code 23）：完全对齐装备卡定稿词
+	if s23.has(6) and s23.has(7) and is_equal_approx(float(s23[6]), float(s23[7])):
+		segs.append("所有伤害承伤 " + fmt_pct.call(float(s23[6]) - 1.0))
+		s23.erase(6); s23.erase(7)
+	for si in [6, 7, 8, 0, 1, 2, 3, 4, 5, 9]:
+		if not s23.has(si):
+			continue
+		var sv := float(s23[si])
+		match si:
+			0: segs.append("仇恨 ×" + fmt_n.call(sv))
+			1: segs.append("防御减伤 ×" + fmt_n.call(sv))
+			2: segs.append("受疗 ×" + fmt_n.call(sv))
+			3: segs.append("药剂回复 ×" + fmt_n.call(sv))
+			4: segs.append("魔耗 ×" + fmt_n.call(sv))
+			5: segs.append("充能 ×" + fmt_n.call(sv))
+			6: segs.append("物理承伤 " + fmt_pct.call(sv - 1.0))
+			7: segs.append("魔法承伤 " + fmt_pct.call(sv - 1.0))
+			8: segs.append("地形承伤 " + fmt_pct.call(sv - 1.0))
+			9: segs.append("经验 ×" + fmt_n.call(sv))
+	# 5. 弱化/状态抵抗（code 12 / 13）
+	for d in dr12:
+		var dv := float(dr12[d])
+		var pn: String = XSideStatus.PARAM_NAMES[int(d)] if int(d) >= 0 and int(d) < XSideStatus.PARAM_NAMES.size() else "属性"
+		if dv < 1.0:
+			segs.append("%s%% 概率抵抗%s降低" % [fmt_n.call((1.0 - dv) * 100.0), pn])
+		else:
+			segs.append("%s降低施加 %s" % [pn, fmt_pct.call(dv - 1.0)])
+	for d in sr13:
+		var sv2 := float(sr13[d])
+		var sn2 := str(XDB.rec("States", int(d)).get("name", "")).strip_edges()
+		var label2 := "「%s」" % sn2 if sn2 != "" else "状态"
+		if sv2 < 1.0:
+			segs.append("%s%% 概率抵抗%s" % [fmt_n.call((1.0 - sv2) * 100.0), label2])
+		else:
+			segs.append("%s施加 %s" % [label2, fmt_pct.call(sv2 - 1.0)])
+	# 6. 攻速 / 连击 / 再动 / 封印 / 习得 / 免疫 / 标志
+	if absf(spd33) > 1e-9:
+		segs.append("攻速 " + XTianqiGearCard._signed(spd33))
+	if absf(hits34) > 1e-9:
+		segs.append("连击 " + XTianqiGearCard._signed(hits34))
+	if absf(act61) > 1e-9:
+		segs.append("再动 " + fmt_pct.call(act61))
+	if not seal42.is_empty():
+		segs.append("封印" + "、".join(PackedStringArray(seal42)))
+	if not learn43.is_empty():
+		segs.append("习得" + "、".join(PackedStringArray(learn43.map(func(x): return "「%s」" % x))))
+	if not imm14.is_empty():
+		segs.append("免疫" + "、".join(PackedStringArray(imm14)))
+	for fl in flags62:
+		segs.append(fl)
+	return "，".join(PackedStringArray(segs))
+
+
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
 static func effect_text(st: Dictionary) -> String:
 	if st.is_empty():
@@ -364,7 +533,8 @@ static func effect_text(st: Dictionary) -> String:
 	# 1.5 启封下按 abs_rescale state_dot 换算或 b.mhp*小数 的持续伤害状态（如撕裂 164、中毒 35、火海 243、怨毒 261、污染者 95），
 	# 不被原版 <StateNote> 里的死常数（如「扣除3000点伤害」）截胡，直接按启封实算输出并统一补首领封顶说明
 	var note := str(st.get("note", ""))
-	if XTianqi.active(XState.current):
+	var is_tq := XTianqi.active(XState.current)
+	if is_tq:
 		var m_dot0 := _rx("(?i)<DoT Formula:\\s*([^>]+)>").search(note)
 		if m_dot0 != null:
 			var dot_e0 := XTianqiBase.abs_entry("state_dot", id)
@@ -383,15 +553,36 @@ static func effect_text(st: Dictionary) -> String:
 					dot_line = "每回合受到最大生命 %s%% 持续伤害" % XTianqiSkillCategory._fmt_num2(float(m_bmhp0.get_string(1)) * 100.0)
 			if dot_line != "":
 				var dot_capped := _append_boss_dot_cap(st, _clean_state_text(dot_line))
-				var tr_txt := XPartyStatusPanel.trait_description(st)
-				return dot_capped if tr_txt == "" else (dot_capped + "；" + _clean_state_text(tr_txt))
-	# 2. 复用队伍状态页 XPartyStatusPanel.description（<StateNote> → trait_description → 1号/行动限制）
-	var base_desc := XPartyStatusPanel.description(st)
-	if base_desc != "" and base_desc.strip_edges() != str(st.get("name", "")).strip_edges():  # 原版有几个状态的说明只把名字又写一遍
-		return _append_boss_dot_cap(st, _clean_state_text(base_desc))
-	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
-	if re_note != "":
-		return _append_boss_dot_cap(st, _clean_state_text(re_note))
+				var tr_txt := _tianqi_trait_text(st)
+				return dot_capped if tr_txt == "" else (dot_capped + "，" + _clean_state_text(tr_txt))
+	# 2. <StateNote> / description（复用 XPartyStatusPanel）；启封下无 <StateNote> 时走装备卡同口径 _tianqi_trait_text，不再回落旧「××倍率 N%」
+	var nm_trimmed := str(st.get("name", "")).strip_edges()
+	if is_tq:
+		var m_note := _rx("(?i)<(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>([\\s\\S]*?)</(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>").search(note)
+		var note_desc := XGearQuery.text(m_note.get_string(1) if m_note != null else str(st.get("description", "")))
+		if note_desc != "" and note_desc.strip_edges() != nm_trimmed:
+			return _append_boss_dot_cap(st, _clean_state_text(note_desc))
+		var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", ""))
+		if re_note != "":
+			return _append_boss_dot_cap(st, _clean_state_text(re_note))
+		var tq_tr := _tianqi_trait_text(st)
+		if tq_tr != "":
+			var gsx_parts := []
+			var gsx := XTianqiGearCard._state_shuxing_vals(st)
+			for g_seg in XTianqiGearCard._fmt_param_group(gsx.pct, true) + XTianqiGearCard._fmt_param_group(gsx.flat, false):
+				gsx_parts.append(g_seg)
+			var combined := ("，".join(PackedStringArray(gsx_parts)) + "，" + tq_tr) if not gsx_parts.is_empty() else tq_tr
+			return _append_boss_dot_cap(st, _clean_state_text(combined))
+		if id == 1:
+			return "HP 归零，无法行动；复活后解除。"
+		var restr0 := int(st.get("restriction", 0))
+		if restr0 > 0:
+			var rtxt := str(XPartyStatusPanel.RESTRICT[restr0]) if restr0 < XPartyStatusPanel.RESTRICT.size() and str(XPartyStatusPanel.RESTRICT[restr0]) != "" else "行动受到限制"
+			return _clean_state_text(rtxt)
+	else:
+		var base_desc := XPartyStatusPanel.description(st)
+		if base_desc != "" and base_desc.strip_edges() != nm_trimmed:  # 原版有几个状态的说明只把名字又写一遍
+			return _append_boss_dot_cap(st, _clean_state_text(base_desc))
 	# 戮仙印记的加成写在伤害结算里（battle_logic 认 5576、5577 两招），状态数据里没有可读的字：倍率从同一处取
 	if id == MARK_STATE and XStateEffects.FIX_MARK_5576:
 		return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
