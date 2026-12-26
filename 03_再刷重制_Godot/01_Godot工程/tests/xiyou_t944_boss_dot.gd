@@ -397,13 +397,17 @@ func _audit() -> void:
 
 func _xiyou() -> void:
 	# 每次重开新局：同种子开关开／关，逐条记录和血量一致，也不留账
+	# 1386 亲母缠绕西游档照原式读受者当前生命（施加者幸运高 50 点＝半血），开关要是漏到西游档一眼就看得出
+	XExtDot.test_hooks = {"context": func(ctx: Dictionary, _a, b, sid: int) -> void:
+		if sid == 1386:
+			ctx.a.properties["luk"] = float(b.luk) + 50.0}
 	var got := []
 	for on in [true, false]:
 		XTianqiCombat.BOSS_NEG_HRG_CAP = on
 		var sx := _state(false)
 		var lx := _battle(4, sx)
 		var ex: XEnemy = lx.enemies[0]
-		_hang(ex, [35, 43, 54, 95, 164, 243, 261, 487], lx.actors[0])
+		_hang(ex, [35, 43, 54, 95, 164, 243, 261, 487, 1386], lx.actors[0])
 		var trace := []
 		for t in 3:
 			lx.turn = t + 1
@@ -413,4 +417,5 @@ func _xiyou() -> void:
 			trace.append([float(ex.hp), logs.map(func(l): return [str(l.get("type", "")), float(l.get("hp", 0.0)), int(l.get("state", 0))]), ex.has_meta(XTianqiCombat.META_DOT_USED)])
 		got.append(trace)
 	XTianqiCombat.BOSS_NEG_HRG_CAP = true
+	XExtDot.test_hooks = {}
 	_check("xiyou.same_seed_unchanged", str(got[0]) == str(got[1]) and not got[0].any(func(x): return x[2]) and got[0][0][1].size() >= 6, got)
