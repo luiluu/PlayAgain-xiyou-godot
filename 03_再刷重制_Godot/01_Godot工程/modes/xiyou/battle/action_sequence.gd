@@ -782,6 +782,11 @@ func eval_condition(raw: String):
 	return any
 
 
+## 学过没有。启封里封印着的秘籍不生效，招式按没学算（追加段不放、附带状态不挂，T949）；西游档 is_sealed 恒为 false
+func _knows(a: XActor, id: int) -> bool:
+	return a.skill_ids.has(id) and not XTianqiSecrets.is_sealed(a, id)
+
+
 func _atom(a: String):
 	var target: XBattler = targets[0] if not targets.is_empty() else null
 	var m: RegExMatch
@@ -790,12 +795,12 @@ func _atom(a: String):
 		var b := _who(m.get_string(1), target)
 		if not (b is XActor):
 			return null
-		return (b as XActor).skill_ids.has(int(m.get_string(2)))
+		return _knows(b, int(m.get_string(2)))
 	m = _re("^user\\.hasSkill\\((\\d+)\\)$").search(a)
 	if m:
 		if not (user is XActor):
 			return null
-		return (user as XActor).skill_ids.has(int(m.get_string(1)))
+		return _knows(user, int(m.get_string(1)))
 	m = _re("^user\\.has(Armor|Weapon)\\(\\$data(Armors|Weapons)\\[(\\d+)\\]\\)$").search(a)
 	if m:
 		if not (user is XActor):
