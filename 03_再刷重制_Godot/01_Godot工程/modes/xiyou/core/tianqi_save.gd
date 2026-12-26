@@ -389,6 +389,8 @@ static func snapshot_battle_context() -> Dictionary:
 		"fukong_opened": XTianqiFukong._opened.duplicate(),
 		"qiyin": XTianqiQiyin.current(),
 		"ma_spar": XTianqiMaSpar.running,
+		"titles_pending": XTianqiTitles._pending.duplicate(),
+		"skill_risen": XTianqiSkillText._risen.duplicate(true),
 	}
 
 
@@ -411,3 +413,5 @@ static func restore_battle_context(ctx: Dictionary) -> void:
 	XTianqiFukong._opened = ctx.get("fukong_opened", {})
 	XTianqiQiyin.set_current(str(ctx.get("qiyin", "")))
 	XTianqiMaSpar.running = bool(ctx.get("ma_spar", false))
+	XTianqiTitles._pending = (ctx.get("titles_pending", []) as Array).duplicate()
+	XTianqiSkillText._risen = (ctx.get("skill_risen", []) as Array).duplicate(true)

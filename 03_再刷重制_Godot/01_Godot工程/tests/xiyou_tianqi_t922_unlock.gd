@@ -377,9 +377,10 @@ func _unlocked() -> void:
 	# 开局选人页
 	XState.current = null
 	var page := await _lineup_page([181, 182, weak[0], weak[1], weak[2]])
+	var want_titles := ["银翼天空霸主", "无尽噬龙暴君"]
 	for i in 2:
 		var texts: Array = page.find_child("TianqiActor%d" % i, true, false).find_children("*", "Label", true, false).map(func(n): return n.text)
-		check("open.card.%d" % BOTH[i], texts.has(XTianqiPlaceholders.name_of(BOTH[i])) and texts.has(XTier.SUPER) and texts.size() == (3 if i == 0 else 2), texts)  # 名字、档位（1 号位多一个角标），没有称号
+		check("open.card.%d" % BOTH[i], texts.has(XTianqiPlaceholders.name_of(BOTH[i])) and texts.has(want_titles[i]) and texts.has(XTier.SUPER) and texts.size() == (4 if i == 0 else 3), texts)  # 名字、称号、档位（1 号位多一个角标）
 	page.queue_free()
 	await _frames()
 

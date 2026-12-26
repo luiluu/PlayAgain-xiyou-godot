@@ -128,7 +128,8 @@ func _test_sub_coef_and_cards() -> void:
 		var c := float(dm.get("coef", 0.0))
 		var sc := float(dm.get("sub_coef", 0.0))
 		var note := str(XDB.rec("Skills", sid).get("note", ""))
-		if not (sc > 0.0 and sc < c and note.contains("主目标") and note.contains("其余每个敌人") and note.contains("施放时选一名敌人作主目标")):
+		var want_pick := "选定主目标" if sid == 10126 else "施放时选一名敌人作主目标"
+		if not (sc > 0.0 and sc < c and note.contains("主目标") and note.contains("其余每个敌人") and note.contains(want_pick)):
 			bad_cards.append([sid, c, sc])
 	_check("sub_coef_12_cards", bad_cards.is_empty(), bad_cards)
 

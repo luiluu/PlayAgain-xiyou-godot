@@ -383,10 +383,14 @@ func _test_pending_notice() -> void:
 	XTianqiTitles.on_trumpet_chorus(s)
 	XTianqiTitles.on_knight_no_damage(s)
 	XTianqiTitles.on_knight_no_damage(s)
-	var xy := XState.new_game(3, 1, [8, 9, 10])
-	_check("pending.xiyou_empty", XTianqiTitles.take_pending(xy).is_empty())
+	var xy_tmp := XState.new()
+	_check("pending.xiyou_empty", XTianqiTitles.take_pending(xy_tmp).is_empty())
 	var got := XTianqiTitles.take_pending(s)
 	_check("pending.once", got == ["七卷之主", "小小骑士，可笑可笑"] and XTianqiTitles.take_pending(s).is_empty(), got)
+	# T948 P3：换档（含新开西游档）自动清掉上一档尚未弹出的待弹称号
+	XTianqiTitles._pending.assign(["七卷之主"])
+	var xy := XState.new_game(3, 1, [8, 9, 10])
+	_check("pending.cleared_on_switch", XTianqiTitles._pending.is_empty() and XTianqiTitles.take_pending(xy).is_empty() and XTianqiTitles.take_pending(s).is_empty(), XTianqiTitles._pending)
 
 
 ## 真地图：待弹的称号在地图空闲时弹对话框，只弹一次
