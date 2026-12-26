@@ -514,6 +514,254 @@ func _test_xiyou_and_rollback() -> void:
 	await frames(2)
 
 
+## 7. P2-1 全矩阵（5 件 code 43 + 5 件非 code 43 × 正常／倒下／秘籍格满／已学会／已封印）：灰的真用不了、不灰的真能用 + 反证
+func _test_p2_and_p3_fixes() -> void:
+	# --- A. P2-1 矩阵：5 件 code 43 秘籍 + 5 件非 code 43 秘籍 ---
+	var c43_specs := [
+		{"id": 2463, "sids": [6192]},
+		{"id": 2492, "sids": [6210]},
+		{"id": 104,  "sids": [488]},
+		{"id": 2231, "sids": [7136]},
+		{"id": 1998, "sids": [498, 4817]},
+	]
+	var non43_specs := [
+		{"id": 1351, "sids": [4654, 4655, 4656]},  # 心法:嘤元经
+		{"id": 1352, "sids": [4657, 4658, 4659]},  # 心法:哥林功
+		{"id": 1035, "sids": [5068]},              # 元素转换:火
+		{"id": 1043, "sids": [5091, 5095]},        # 红色小药丸
+		{"id": 783,  "sids": [2753]},              # 《暴爽秘籍+》
+	]
+	var fill_pool := [6194, 6196, 6198, 6200, 6202, 6206, 6207, 6208, 6209, 6211, 7145, 7166]
+	for group in [["c43", c43_specs], ["non43", non43_specs]]:
+		var gtag: String = group[0]
+		var specs: Array = group[1]
+		var bad := []
+		for sp in specs:
+			var iid: int = sp.id
+			var sids: Array = sp.sids
+			var s := _state(true)
+			s.gold = 999999
+			s.gain_item(iid, 5)
+			var ms := s.members()
+			# m0 正常可学；m1 倒下；m2 秘籍格满；m3 已学会；m4 已学会·已封印
+			ms[1].hp = 0
+			ms[1].add_state(1)
+			var cap2 := XTianqiSecrets.limit(ms[2], s)
+			for fsid in fill_pool:
+				if XTianqiSecrets.used_slots(ms[2], s) >= cap2:
+					break
+				if not sids.has(fsid):
+					ms[2].learn_skill(fsid)
+			for sid in sids:
+				ms[3].learn_skill(sid)
+				ms[4].learn_skill(sid)
+			XTianqiSecrets.seal(s, ms[4], int(sids[0]))
+			if iid == 1998:
+				# 1998 带回血，故意把 m2/m3 血扣掉，确认不残留「+415」
+				ms[2].hp = maxf(ms[2].mhp - 500.0, 1.0)
+				ms[3].hp = maxf(ms[3].mhp - 500.0, 1.0)
+			var page := XItemScene.new()
+			add_child(page)
+			await frames(3)
+			_select_item(page, iid)
+			page._item = page._current()
+			page._mode = "actor"
+			page._refresh()
+			await frames(2)
+			var rows := page.skin.targets.rows
+			var want_labels := [
+				[false, "秘籍格 "],
+				[true,  "不能学 · 倒下"],
+				[true,  "不能学 · 秘籍格已满"],
+				[true,  "已学会"],
+				[true,  "已学会 · 已封印"],
+			]
+			for ai in 5:
+				var r: Dictionary = rows[ai]
+				var wdim: bool = want_labels[ai][0]
+				var wlbl: String = want_labels[ai][1]
+				var lbl_ok := str(r.right).begins_with(wlbl) if ai == 0 else str(r.right) == wlbl
+				if bool(r.dim) != wdim or not lbl_ok or not bool(r.get("no_bar", false)):
+					bad.append([iid, ai, "ui", r.dim, wdim, r.right, wlbl, r.get("no_bar")])
+				# 真用一次：灰的真用不了（不扣书、不预约 CE），不灰的真能用（扣 1 本）
+				s.clear_common_event()
+				page.to_map = false
+				page._mode = "actor"
+				page._item = XDB.rec("Items", iid)
+				page._actor = ai
+				var cnt0 := s.item_count(iid)
+				page._use()
+				var used_ok := (s.item_count(iid) == cnt0 - 1) if not wdim else (s.item_count(iid) == cnt0 and s.peek_common_event() == 0 and not page.to_map)
+				if not used_ok:
+					bad.append([iid, ai, "use", wdim, cnt0, s.item_count(iid), s.peek_common_event(), page.to_map])
+			page.queue_free()
+			await frames(2)
+		check("p2_matrix_" + gtag, bad.is_empty(), bad)
+
+	# --- B. 反证（开关 BOOK_DEFER_TARGETS = false 时非 43 心法完全退回旧样，不写秘籍格也不去血条）---
+	var s_rb := _state(true)
+	s_rb.members()[1].hp = 0
+	s_rb.members()[1].add_state(1)
+	s_rb.gain_item(1351, 1)
+	XSkinItemPage.BOOK_DEFER_TARGETS = false
+	var p_rb := XItemScene.new()
+	add_child(p_rb)
+	await frames(3)
+	_select_item(p_rb, 1351)
+	await frames(2)
+	var rb_rows := p_rb.skin.targets.rows
+	check("p2_counterproof_rollback_non43",
+		not bool(rb_rows[0].dim) and str(rb_rows[0].right) == "" and not bool(rb_rows[0].get("no_bar", false))
+		and bool(rb_rows[1].dim) and str(rb_rows[1].right) == "" and not bool(rb_rows[1].get("no_bar", false)),
+		[rb_rows[0], rb_rows[1]])
+	XSkinItemPage.BOOK_DEFER_TARGETS = true
+	p_rb.queue_free()
+	await frames(2)
+
+	# --- C. P3-1：连点「使用」5 次不会学，使用按钮原位不落在人名行上，0.35s 护栏挡住同位置点击 ---
+	var s1 := _state(true)
+	s1.gain_item(2461, 2)
+	var p1 := XItemScene.new()
+	add_child(p1)
+	await frames(4)
+	_select_item(p1, 2461)
+	await frames(2)
+	var sk1 := p1.skin
+	var btn_rect := sk1.card.button_rect(0)
+	var btn_pt := btn_rect.get_center()
+	# 连续 5 次真实鼠标点击在「使用」按钮位置（第 1 次展开选角色，第 2~5 次在原位置连点）
+	for k in 5:
+		var ev_down := _click(btn_pt, true)
+		var ev_up := _click(btn_pt, false)
+		if sk1.targets.visible and sk1.targets.get_rect().has_point(btn_pt):
+			sk1.targets._gui_input(_click(btn_pt - sk1.targets.position, true))
+		else:
+			sk1.card._gui_input(ev_down)
+			sk1.card._gui_input(ev_up)
+		await frames(1)
+	var no_overlap := not sk1.targets.get_rect().intersects(btn_rect)
+	var any_learned := s1.members().any(func(m): return m.skill_ids.has(6190))
+	check("p3_1_five_clicks_no_learn_no_overlap",
+		no_overlap and p1._mode == "actor" and p1._actor == 0 and s1.item_count(2461) == 2 and not any_learned,
+		[no_overlap, sk1.targets.get_rect(), btn_rect, p1._mode, p1._actor, s1.item_count(2461), any_learned])
+	# 同位置 0.35s 护栏直接命中测试：故意把护栏设到第 0 行，0.35s 内点击第 0 行必须被拦
+	var r0_local := sk1.targets.row_rect(0)
+	var r0_global := Rect2(sk1.targets.get_global_transform() * r0_local.position, r0_local.size)
+	sk1.targets.arm_click_guard(0.35, r0_global)
+	sk1.targets._gui_input(_click(r0_local.get_center(), true))
+	await frames(1)
+	check("p3_1_guard_blocks_within_350ms", s1.item_count(2461) == 2 and not s1.members()[0].skill_ids.has(6190))
+	p1.queue_free()
+	await frames(2)
+
+	# --- D. P3-2：血脉书（815、1255）启封下已学会真点不动、不扣书；西游档零变动 ---
+	var s2 := _state(true)
+	var b0: XActor = s2.members()[0]
+	var b1: XActor = s2.members()[1]
+	b0.learn_skill(2807)
+	b0.learn_skill(3224)
+	s2.gain_item(815, 2)
+	s2.gain_item(1255, 2)
+	var p2 := XItemScene.new()
+	add_child(p2)
+	await frames(4)
+	for pair in [[815, 2807], [1255, 3224]]:
+		var bi: int = pair[0]
+		var bs: int = pair[1]
+		_select_item(p2, bi)
+		p2.skin._on_card_button(0)
+		await frames(2)
+		var brows := p2.skin.targets.rows
+		check("p3_2_bloodline_%d_ui" % bi, bool(brows[0].dim) and str(brows[0].right) == "已学会" and not bool(brows[1].dim) and str(brows[1].right) == "", [brows[0], brows[1]])
+		# 点已学会的 b0：不扣书、不预约 CE1510
+		s2.clear_common_event()
+		p2.to_map = false
+		p2._actor = 0
+		p2._use()
+		check("p3_2_bloodline_%d_blocked" % bi, s2.item_count(bi) == 2 and s2.peek_common_event() == 0 and not p2.to_map)
+		# 点未学会的 b1：扣 1 本并学会
+		p2._actor = 1
+		p2._use()
+		check("p3_2_bloodline_%d_unlearned_works" % bi, s2.item_count(bi) == 1 and b1.skill_ids.has(bs))
+	p2.queue_free()
+	await frames(2)
+	# 西游档反证：血脉书保持原版行为
+	var sx := _state(false)
+	sx.members()[0].learn_skill(2807)
+	sx.gain_item(815, 1)
+	var px := XItemScene.new()
+	add_child(px)
+	await frames(2)
+	px._item = XDB.rec("Items", 815)
+	check("p3_2_xiyou_unchanged", px._effective(sx.members()[0]))
+	px.queue_free()
+	await frames(2)
+
+	# --- E. P3-3：抽奖被动达上限写「不能学 · 已达上限」且不扣书不回地图 ---
+	var s3 := _state(true)
+	s3.set_variable(9, 0)  # 上限 0
+	s3.gain_item(1460, 2)  # skill 6301 (stype 5)
+	var p3 := XItemScene.new()
+	add_child(p3)
+	await frames(4)
+	_select_item(p3, 1460)
+	p3.skin._on_card_button(0)
+	await frames(2)
+	var lrow: Dictionary = p3.skin.targets.rows[0]
+	check("p3_3_lottery_limit_label", bool(lrow.dim) and str(lrow.right) == "不能学 · 已达上限", lrow)
+	s3.clear_common_event()
+	p3.to_map = false
+	p3._actor = 0
+	p3._use()
+	check("p3_3_lottery_limit_no_consume_no_map", s3.item_count(1460) == 2 and not s3.members()[0].skill_ids.has(6301) and s3.peek_common_event() == 0 and not p3.to_map)
+	s3.set_variable(9, 3)  # 放宽上限后恢复可学
+	p3._refresh()
+	await frames(2)
+	check("p3_3_lottery_under_limit_ok", not bool(p3.skin.targets.rows[0].dim) and str(p3.skin.targets.rows[0].right) == "")
+	p3._use()
+	check("p3_3_lottery_under_limit_learns", s3.item_count(1460) == 1 and s3.members()[0].skill_ids.has(6301))
+	p3.queue_free()
+	await frames(2)
+
+	# --- F. P3-4：书牌补「消耗」一行（15 寒冰箭、16 愤怒有「最大魔法 5%」，2461/17 不重复）---
+	var s4 := _state(true)
+	var cost_of := func(iid: int) -> Array:
+		var cd := XSkinItemPage.card_data(XDB.rec("Items", iid), false)
+		var out := []
+		for sec in cd.get("sections", []):
+			for kv in sec.get("kv_rows", []):
+				if str(kv.get("label", "")) == "消耗":
+					out.append(str(kv.get("text", "")))
+		return out
+	check("p3_4_book_15_cost", cost_of.call(15) == ["最大魔法 5%"], cost_of.call(15))
+	check("p3_4_book_16_cost", cost_of.call(16) == ["最大魔法 5%"], cost_of.call(16))
+	check("p3_4_book_2461_single_cost", cost_of.call(2461).size() == 1 and str(cost_of.call(2461)[0]).contains("50 TP"), cost_of.call(2461))
+	check("p3_4_book_17_single_cost", cost_of.call(17).size() == 1 and str(cost_of.call(17)[0]).contains("10 TP"), cost_of.call(17))
+
+	# --- G. P3-5：装备牌展开时左右键与翻页键照旧生效，书牌展开时仍吞键 ---
+	var s5 := _state(true)
+	for wid in [1, 2, 3, 4]:
+		s5.gear.append(XGear.create("weapon", wid, s5))
+	var p5 := XItemScene.new()
+	add_child(p5)
+	await frames(4)
+	p5._cat = _cat_index("weapon")
+	p5._mode = "list"
+	p5._index = 0
+	p5._refresh()
+	await frames(2)
+	p5.skin.card.fold = true
+	p5.skin.card.set_expanded(true)
+	await frames(2)
+	p5._unhandled_input(_act("ui_right"))
+	check("p3_5_gear_expanded_right_moves", p5._index == 1, p5._index)
+	p5.skin.card.set_expanded(true)
+	p5._unhandled_input(_act("ui_page_down"))
+	check("p3_5_gear_expanded_page_works", p5._index >= 1, p5._index)
+	p5.queue_free()
+	await frames(2)
+
+
 func _run() -> void:
 	TestEnv.isolate("xiyou_t954_skill_book_bag")
 	XUiSkin.ENABLED = true
@@ -526,6 +774,7 @@ func _run() -> void:
 	await _test_three_inputs()
 	await _test_other_5_items()
 	await _test_xiyou_and_rollback()
+	await _test_p2_and_p3_fixes()
 	XUiSkin.motion_override = -1
 	XUiSkin.touch_override = -1
 	XState.current = null

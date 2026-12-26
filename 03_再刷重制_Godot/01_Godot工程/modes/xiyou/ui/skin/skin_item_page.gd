@@ -46,9 +46,13 @@ func _ready() -> void:
 		if not _syncing and scene._mode == "action":
 			scene._act = i
 			scene._refresh())
-	menu.activated.connect(func(_i):
+	menu.activated.connect(func(i):
 		if scene._mode == "action":
-			scene._click_ok())
+			var mr := menu.cell_rect(i)
+			var mg := Rect2(menu.get_global_transform() * mr.position, mr.size) if menu.is_inside_tree() else mr
+			scene._click_ok()
+			if scene._mode == "actor" and BOOK_DEFER_TARGETS and _learns(scene._item):
+				targets.arm_click_guard(0.35, mg.grow(8.0)))
 	targets.index_changed.connect(func(i):
 		if not _syncing and scene._mode == "actor":
 			scene._actor = i
@@ -66,7 +70,20 @@ func _ready() -> void:
 ## 说明多到放不下时仍贴在牌底上方（同旧位置），所以只会比旧位置高、不会更低。T366_V1 关＝照旧贴牌底
 func _place_targets() -> void:
 	super()
-	if not XSkinList.T366_V1 or card == null or targets == null or not targets.visible or card.size.x < 100.0:
+	if card == null or targets == null or not targets.visible or card.size.x < 100.0:
+		return
+	var defer_actor := BOOK_DEFER_TARGETS and scene != null and scene._mode == "actor" and _learns(scene._item)
+	if defer_actor:
+		# T954 P3-1：学习类物品展开选角色时让出牌底「使用」按钮原位，避免连点「使用」直接落在末位人名行上
+		var btn_slot := card.button_h + XUiSkin.GRID
+		var h := XSkinTargetList.height_for(targets.rows.size())
+		card.reserve_bottom = h + btn_slot + XUiSkin.GRID
+		var bottom := card.size.y - card.pad - btn_slot
+		targets.position = Vector2(card.pad, maxf(bottom - h, 0.0))
+		targets.size = Vector2(card.size.x - card.pad * 2, h)
+		card.queue_redraw()
+		return
+	if not XSkinList.T366_V1:
 		return
 	var end_y := card.natural_height(card.size.x) - card.pad - (XSkinCard.BUTTON_H + XUiSkin.GRID if not card.buttons.is_empty() else 0.0) - card.reserve_bottom
 	targets.position.y = minf(targets.position.y, maxf(end_y + XUiSkin.PAD, 0.0))
@@ -414,6 +431,13 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 					sec_kv.append_array(ss.kv_rows)
 				elif ss is Dictionary and ss.has("rows"):
 					sec_rows.append_array(ss.rows)
+			if not sec_kv.any(func(k): return str(k.get("label", "")) == "消耗"):
+				var cost_t := _skill_cost_text(sk)
+				if cost_t != "":
+					if not sec_kv.is_empty() and str(sec_kv[0].get("label", "")) == "冷却":
+						sec_kv[0] = {"label": "消耗", "text": "%s　冷却 %s" % [cost_t, str(sec_kv[0].get("text", ""))], "color": XUiSkin.TEXT}
+					else:
+						sec_kv.push_front({"label": "消耗", "text": cost_t, "color": XUiSkin.TEXT})
 			var sdesc := str(sd.get("desc", "")).strip_edges()
 			if sdesc != "" and sdesc != str(d.get("desc", "")):
 				sec_rows.append({"text": sdesc, "color": XUiSkin.TEXT_2})
@@ -452,6 +476,31 @@ static func _type_name(rec: Dictionary) -> String:
 
 static func _learns(rec: Dictionary) -> bool:
 	return rec.get("effects", []).any(func(e): return int(e.get("code", 0)) == 43)
+
+
+## T954 P3-4：书牌不带角色时按数据库与备注补齐技能消耗（含比例耗蓝如 <MP Cost: 5%> →「最大魔法 5%」）
+static func _skill_cost_text(sk: Dictionary) -> String:
+	var nc := XBattleLogic.note_costs(sk)
+	var parts := []
+	var mp_flat := int(nc.get("mpCost", int(sk.get("mpCost", 0))))
+	var mp_per := float(nc.get("mpCostPer", 0.0))
+	if mp_flat > 0:
+		parts.append("%d MP" % mp_flat)
+	if mp_per > 0.0:
+		parts.append("最大魔法 %s%%" % _trim_num(mp_per * 100.0))
+	var tp_flat := int(nc.get("tpCost", int(sk.get("tpCost", 0))))
+	var tp_per := float(nc.get("tpCostPer", 0.0))
+	if tp_flat > 0:
+		parts.append("%d TP" % tp_flat)
+	if tp_per > 0.0:
+		parts.append("最大怒气 %s%%" % _trim_num(tp_per * 100.0))
+	var hp_flat := int(nc.get("hpCost", 0))
+	var hp_per := float(nc.get("hpCostPer", 0.0))
+	if hp_flat > 0:
+		parts.append("%d HP" % hp_flat)
+	if hp_per > 0.0:
+		parts.append("最大生命 %s%%" % _trim_num(hp_per * 100.0))
+	return "、".join(PackedStringArray(parts))
 
 
 ## 效果一句话：回复生命 500、回复魔法 30%、学会技能「割裂」、附加／解除「状态」（别的效果不写，详情看说明）
@@ -533,17 +582,22 @@ func target_rows(rec: Dictionary) -> Array:
 	return out
 
 
-## T954：学习类物品「选角色」每行标明「已学会」或「不能学」（原因沿用游戏已有词，天启篇秘籍格／号卷由 XTianqiSkinShow 填），隐藏无关血条让全名与状态都看清
+## T954：学习类物品「选角色」每行严格按实际可用性 eff 置灰（row.dim 恒为 not eff，不互相打架），
+## 并标明「已学会」或「不能学」及既有原因（天启篇秘籍格／号卷由 XTianqiSkinShow 填），隐藏无关血条让全名与状态都看清
 static func _dress_learn_target(rec: Dictionary, a: XActor, row: Dictionary, eff: bool) -> void:
 	row["no_bar"] = true
+	row.dim = not eff
+	row.right = ""
+	row.right_color = XUiSkin.TEXT_3
 	var scope := int(rec.get("scope", 0))
-	if a.is_dead() != (scope in [9, 10]):
-		row.dim = true
+	if not eff and a.is_dead() != (scope in [9, 10]):
 		row.right = "不能学 · 倒下"
 		row.right_color = XUiSkin.TEXT_3
 		return
 	XTianqiSkinShow.dress_target(rec, a, row)
 	if str(row.get("right", "")) != "":
+		return
+	if eff:
 		return
 	var sids: Array[int] = []
 	for e in rec.get("effects", []):
@@ -552,28 +606,25 @@ static func _dress_learn_target(rec: Dictionary, a: XActor, row: Dictionary, eff
 			if not sids.has(sid):
 				sids.append(sid)
 	if not sids.is_empty() and sids.all(func(id): return a.skill_ids.has(id)):
-		row.dim = true
 		row.right = "已学会"
 		row.right_color = XUiSkin.TEXT_3
+		return
+	var s := XState.current
+	if s != null and sids.any(func(id): return not a.skill_ids.has(id) and int(XDB.rec("Skills", id).get("stypeId", 0)) == 5 and XPassiveBooks.learned(a).size() >= float(s.variable(9))):
+		row.right = "不能学 · 已达上限"
+		row.right_color = XUiSkin.DOWN
 		return
 	var pskill := XPowerBooks.book_skill(rec)
 	if pskill > 0:
 		if XPowerBooks.learned(a).has(pskill):
-			row.dim = true
 			row.right = "已学会"
 			row.right_color = XUiSkin.TEXT_3
-		elif not XPowerBooks.can_learn(a, pskill):
-			row.dim = true
+		else:
 			row.right = "不能学"
 			row.right_color = XUiSkin.DOWN
 		return
-	if not eff:
-		row.dim = true
-		row.right = "不能学"
-		row.right_color = XUiSkin.DOWN
-		return
-	row.dim = false
-	row.right = ""
+	row.right = "不能学"
+	row.right_color = XUiSkin.DOWN
 
 
 ## Scene_Item.user：可行动角色里药物知识 pha 最大的（同 XItemScene._use）
@@ -666,10 +717,14 @@ func _on_list_click(i: int) -> void:
 func _on_card_button(_i: int) -> void:
 	# 「使用」＝确定（开操作）＋第一项「使用」
 	if scene._mode == "list" and scene._usable(scene._current()):
+		var btn_local := card.button_rect(_i)
+		var btn_global := Rect2(card.get_global_transform() * btn_local.position, btn_local.size) if card.is_inside_tree() else btn_local
 		scene._ok()
 		if scene._mode == "action":
 			scene._act = 0
 			scene._ok()
+		if scene._mode == "actor" and BOOK_DEFER_TARGETS and _learns(scene._item):
+			targets.arm_click_guard(0.35, btn_global.grow(8.0))
 
 
 func _on_gui(event: InputEvent) -> void:
@@ -682,7 +737,7 @@ func _on_gui(event: InputEvent) -> void:
 
 ## 用掉了返回 true
 func input(event: InputEvent) -> bool:
-	if card != null and card.expanded:
+	if card != null and card.expanded and BOOK_DEFER_TARGETS and _learns(scene._current()):
 		return true
 	var sc := scene
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X and sc._mode in ["category", "list"]:

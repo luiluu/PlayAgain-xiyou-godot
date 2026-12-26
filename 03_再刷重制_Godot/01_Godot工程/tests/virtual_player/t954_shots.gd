@@ -72,12 +72,16 @@ func _run() -> void:
 		m.change_level_mv(60)
 		m.recover_all()
 	s.gold = 999999
-	# 准备 5 名队员的多种状态以便「选角色」截图展示清晰：
+	# 准备 5 名队员的多种状态以便「选角色」和「倒下心法」截图展示清晰：
 	# 0 可学、1 已学会、2 已学会·已封印、3 秘籍格已满、4 倒下
 	var ms := s.members()
 	ms[1].learn_skill(6192)
 	ms[2].learn_skill(6192)
 	XTianqiSecrets.seal(s, ms[2], 6192)
+	for sid in [4654, 4655, 4656]:
+		ms[1].learn_skill(sid)
+		ms[2].learn_skill(sid)
+	XTianqiSecrets.seal(s, ms[2], 4654)
 	var cap3 := XTianqiSecrets.limit(ms[3], s)
 	for sid in [6194, 6196, 6198, 6200, 6202, 6206, 6207, 6208, 6209, 6210, 6211]:
 		if XTianqiSecrets.used_slots(ms[3], s) >= cap3:
@@ -85,7 +89,7 @@ func _run() -> void:
 		ms[3].learn_skill(sid)
 	ms[4].hp = 0
 	ms[4].add_state(1)
-	for id in [2461, 2457, 2463, 2492, 15, 2231, 2232]:
+	for id in [2461, 2457, 2463, 2492, 15, 1351, 2231, 2232]:
 		s.gain_item(id, 1)
 	for spec in [["电脑", 1280, 720, 0], ["手机", 2340, 1080, 1]]:
 		var prefix: String = spec[0]
@@ -103,10 +107,17 @@ func _run() -> void:
 		# 3. 功法书（《玄天功》入门）
 		_select(page, 2231)
 		await _shot(prefix + "_功法书")
-		# 4. 选角色（被动书:冷血追命 点「使用」展开 5 人状态）
+		# 4. 选角色（被动书:冷血追命 点「使用」展开 5 人状态，让出按钮原位）
 		_select(page, 2463)
 		page.skin._on_card_button(0)
 		await _shot(prefix + "_选角色")
+		page._cancel()
+		# 5. 倒下角色用心法（1351 心法:嘤元经，非 code 43 秘籍，含倒下／秘籍格已满／已学会／已封印）
+		_select(page, 1351)
+		page.skin._on_card_button(0)
+		page._actor = 4
+		page._refresh()
+		await _shot(prefix + "_倒下心法")
 		page._cancel()
 		page.queue_free()
 		await _frames(6)

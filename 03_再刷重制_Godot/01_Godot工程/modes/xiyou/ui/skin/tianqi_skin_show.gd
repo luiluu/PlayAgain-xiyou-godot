@@ -174,7 +174,8 @@ static func _trumpet_card(rec: Dictionary, d: Dictionary) -> void:
 	_drop_quality_rows(d)   # 「品质：神话　天启号卷·消耗品」：小字已有「号卷 · 第 n 卷」（小A核查 P2）
 
 
-## 「给谁学」一行（XSkinItemPage.target_rows 做好的 row，会被改）：号卷写已学几卷，秘籍格书标明已学会／不能学原因／秘籍格占位
+## 「给谁学」一行（XSkinItemPage.target_rows 做好的 row，会被改）：号卷写已学几卷；
+## 开关 BOOK_DEFER_TARGETS 开着时，全部归秘籍格管的书（含 code 43 与心法／转换书／小药丸等非 43 项）统一按 row.dim（即实际能不能用）填状态字，绝不反向改 dim
 static func dress_target(rec: Dictionary, a: XActor, row: Dictionary) -> void:
 	if not XUiSkin.on() or a == null:
 		return
@@ -189,13 +190,19 @@ static func dress_target(rec: Dictionary, a: XActor, row: Dictionary) -> void:
 		row.right = "已学 %d / %d" % [got, cap]
 		row.right_color = XUiSkin.DOWN if got >= cap else XUiSkin.TEXT_2
 		return
-	if not XTianqiSecrets.on() or str(row.get("right", "")) != "":
+	if not XSkinItemPage.BOOK_DEFER_TARGETS or not XTianqiSecrets.on() or str(row.get("right", "")) != "":
 		return
 	var sec_eff := XTianqiSecrets.item_effective(a, rec)
 	if sec_eff < 0:
 		return
-	if sec_eff == 0:
-		row.dim = true
+	row["no_bar"] = true
+	var dim := bool(row.get("dim", false))
+	if dim:
+		var scope := int(rec.get("scope", 0))
+		if a.is_dead() != (scope in [9, 10]):
+			row.right = "不能学 · 倒下"
+			row.right_color = XUiSkin.TEXT_3
+			return
 		var reason := XTianqiSecrets.item_learn_reason(a, rec)
 		if reason.contains("已习得"):
 			row.right = "已学会 · 已封印" if reason.contains("封印") else "已学会"
@@ -217,7 +224,6 @@ static func dress_target(rec: Dictionary, a: XActor, row: Dictionary) -> void:
 			row.right = "不能学"
 			row.right_color = XUiSkin.DOWN
 		return
-	row.dim = false
 	row.right = "秘籍格 %d/%d" % [XTianqiSecrets.used_slots(a), XTianqiSecrets.limit(a)]
 	row.right_color = XUiSkin.TEXT_2
 
