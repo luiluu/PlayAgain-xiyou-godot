@@ -67,7 +67,7 @@ func reset() -> void:
 
 ## rec：要看的装备（{}＝卸下）；a：角色；t：换上后的角色（null＝不比）；cmp：是不是在选候选；cur：当前该槽装备（可选）
 func set_data(rec: Dictionary, a: XActor, t: XActor, cmp: bool, cur: Dictionary = {}) -> void:
-	var key := [rec.get("instanceId", rec.get("id", -1)), rec.hash(), cur.get("instanceId", cur.get("id", -1)), cur.hash(), a.get_instance_id() if a != null else 0, t.get_instance_id() if t != null else 0, cmp, tab]
+	var key := [rec.get("instanceId", rec.get("id", -1)), rec.hash(), cur.get("instanceId", cur.get("id", -1)), cur.hash(), XSkinItemPage.actor_key(a), XSkinItemPage.actor_key(t), XSkinItemPage.env_key(), cmp, tab]
 	if key == _key:
 		return
 	_key = key
