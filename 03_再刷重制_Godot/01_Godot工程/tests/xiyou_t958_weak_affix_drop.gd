@@ -460,6 +460,9 @@ func _test_guardian_first_pity() -> void:
 		and (pity_w[0].get("tianqi_affixes", []) as Array).size() == 4
 	_check("pity_f12_first_kill_gives_mulan_transform_legendary", mulan_ok,
 		{"sv1": sv1, "n": pity_w.size(), "q": XTianqiAffixRoll.quality_key(pity_w[0]) if not pity_w.is_empty() else "", "wt": int(pity_w[0].get("wtypeId", 0)) if not pity_w.is_empty() else 0})
+	# P3-3：保底武器只写胜利文字一次，不重复追加进 r.drops
+	var vt_hits := lg1.victory_texts.filter(func(t): return str(t).contains("专属·木兰兵法（花木兰）")).size()
+	_check("pity_p3_3_single_victory_notice", (r1.drops as Array).is_empty() and vt_hits == 1, {"drops": r1.drops, "vt": lg1.victory_texts})
 	# 重打 12 层不给
 	var before_re := s1.gear.size()
 	var lg1b := XBattleLogic.new()
@@ -553,6 +556,28 @@ func _test_guardian_first_pity() -> void:
 	var f14_no_second := s3.gear.size() == b3d
 	_check("pity_no_weak_at_f12_makeup_at_f13_once", no_weak_f12 and f12_retry_still_no and f13_makeup and f14_no_second,
 		{"f12_no": no_weak_f12, "f12_re": f12_retry_still_no, "f13_mk": f13_makeup, "f14_no": f14_no_second})
+
+	# 4) P3-2：试炼与无奖励战斗不发保底，且不占首杀记录
+	var s4 := _tq_state([21, 1, 13], "jiusi", 958513)
+	s4.set_variable(20, 12)
+	var lg4 := XBattleLogic.new()
+	lg4.setup(t12, s4)
+	for e in lg4.enemies:
+		e.zq_trial_loot = true
+		e.hp = 0
+	var b4 := s4.gear.size()
+	var trial_ret := XTianqiWeakAffix.grant_guardian_first_pity(lg4, {"drops": []})
+	lg4.end_battle(0)
+	var trial_blocked := trial_ret.is_empty() and s4.gear.size() == b4 and not XTianqiWeakAffix.has_obtained(s4)
+	# 同档真打一场正常 12 层首杀仍能拿到保底
+	var lg4b := XBattleLogic.new()
+	lg4b.setup(t12, s4)
+	for e in lg4b.enemies:
+		e.hp = 0
+	lg4b.grant({"exp": 100, "gold": 100, "drops": []})
+	lg4b.end_battle(0)
+	_check("pity_p3_2_trial_blocked_and_real_still_gets", trial_blocked and s4.gear.filter(func(g): return XTianqiWeakAffix.item_key(g) == "w21").size() == 1,
+		{"trial_blocked": trial_blocked, "after_n": s4.gear.size() - b4})
 
 
 func _test_abyss_merchant() -> void:
@@ -801,6 +826,139 @@ func _test_p2_auto_spend_and_legendary_guard() -> void:
 	_check("d548_legendary_exclusive_protections_and_trial_upgrade", leg_safe_sell and feed_blocked and up_ok,
 		{"safe": leg_safe_sell, "feed": feed_blocked, "up": up_ok, "aff_n": (trial_exc.get("tianqi_affixes", []) as Array).size()})
 
+	# 6) P2-4：真跑 Map139 事件 6（先 126 扣 20 龙鳞、再 127 扣武器 1577），取消后龙鳞、武器、钱、开关、自开关、变量全不变；确认后照原顺序扣完
+	var _run_ev_until_done := func(ev: MVEventCore, answer_confirm: int, choice_answers := []) -> Dictionary:
+		var saw_confirm := false
+		var confirm_text := ""
+		var pre_snap := {}
+		var step := 0
+		while step < 300:
+			step += 1
+			var req := ev.advance()
+			var kind := str(req.get("kind", ""))
+			if kind == "done":
+				break
+			var wf := ev.waiting_frame()
+			if wf._wait == "gear_confirm":
+				saw_confirm = true
+				confirm_text = "\n".join(req.get("msg", {}).get("lines", []))
+				var st := XState.current
+				pre_snap = {"gold": st.gold, "items": st.items.duplicate(true), "gear": st.gear.size(),
+					"sw": st.switches.duplicate(true), "ssw": st.self_switches.duplicate(true), "vars": st.variables.duplicate(true)}
+				wf.resume(answer_confirm)
+			elif wf._wait == "choice":
+				var ans := int(choice_answers.pop_front()) if not choice_answers.is_empty() else 0
+				wf.resume(ans)
+			elif kind == "command":
+				wf.resume(true)
+			else:
+				wf.resume(0)
+		return {"saw": saw_confirm, "text": confirm_text, "snap": pre_snap}
+
+	var s139 := _tq_state([1, 21], "jiusi", 958760)
+	s139.map_id = 139
+	s139.gold = 12345
+	s139.gain_item(1757, 20)
+	var w1577 := _make_leg_weapon(s139, 1577, 0, "m139|1577")
+	XTianqiWeakAffix.ensure_exclusive(w1577, "w21", s139)
+	s139.gear.append(w1577)
+	var p139: Array = XDB.map(139).events[6].pages[1].list
+	MVEventCore.fixed_random = 0.99  # var758=2 开封成功分支（扣 20 龙鳞 + 扣 1577 → 给 1688 + 开自开关 B）
+	var ev139_c := MVInterpreter.new(self, 139, 6, p139)
+	var r139_c: Dictionary = _run_ev_until_done.call(ev139_c, 1)
+	var snap139: Dictionary = r139_c.snap
+	var m139_cancel_intact: bool = bool(r139_c.saw) and str(r139_c.text).contains("专属·御风术（玛莎）") \
+		and s139.item_count(1757) == 20 and s139.gear_count("weapon", 1577) == 1 \
+		and s139.gear.any(func(g): return is_same(g, w1577)) \
+		and s139.gear_count("weapon", 1687) == 0 and s139.gear_count("weapon", 1688) == 0 \
+		and not s139.self_switch(139, 6, "B") and s139.gold == int(snap139.gold) \
+		and JSON.stringify(s139.switches, "", true) == JSON.stringify(snap139.sw, "", true) \
+		and JSON.stringify(s139.self_switches, "", true) == JSON.stringify(snap139.ssw, "", true) \
+		and JSON.stringify(s139.variables, "", true) == JSON.stringify(snap139.vars, "", true)
+	# 确认后再跑一次：20 片龙鳞和 1577 都扣掉，奖励 1688 到包、自开关 B 开启
+	var ev139_ok := MVInterpreter.new(self, 139, 6, p139)
+	var r139_ok: Dictionary = _run_ev_until_done.call(ev139_ok, 0)
+	MVEventCore.fixed_random = -1.0
+	var m139_confirm_ok: bool = bool(r139_ok.saw) and s139.item_count(1757) == 0 and s139.gear_count("weapon", 1577) == 0 \
+		and not s139.gear.any(func(g): return is_same(g, w1577)) \
+		and s139.gear_count("weapon", 1688) == 1 and s139.self_switch(139, 6, "B")
+	_check("p2_4_map139_ev6_cancel_preserves_all", m139_cancel_intact and m139_confirm_ok,
+		{"cancel": m139_cancel_intact, "confirm": m139_confirm_ok, "items": s139.item_count(1757), "w1577": s139.gear_count("weapon", 1577), "w1688": s139.gear_count("weapon", 1688)})
+
+	# 7) P2-4：真跑 Map234 事件 46（连扣 67、53、71、72 四把武器，71/72 带专属），一次确认列出两把，取消后 4 把一件不少且状态全不变
+	var s234 := _tq_state([21, 55], "jiusi", 958761)
+	s234.map_id = 234
+	s234.gold = 54321
+	for wid in [67, 53]:
+		var wp := _make_leg_weapon(s234, wid, 0, "m234|%d" % wid)
+		s234.gear.append(wp)
+	var w71 := _make_leg_weapon(s234, 71, 0, "m234|71")
+	XTianqiWeakAffix.ensure_exclusive(w71, "w21", s234)
+	s234.gear.append(w71)
+	var w72 := _make_leg_weapon(s234, 72, 0, "m234|72")
+	XTianqiWeakAffix.ensure_exclusive(w72, "w55", s234)
+	s234.gear.append(w72)
+	var p234: Array = XDB.map(234).events[46].pages[0].list
+	var ev234_c := MVInterpreter.new(self, 234, 46, p234)
+	var r234_c: Dictionary = _run_ev_until_done.call(ev234_c, 1, [0])
+	var snap234: Dictionary = r234_c.snap
+	var m234_cancel_intact: bool = bool(r234_c.saw) \
+		and str(r234_c.text).contains("专属·御风术（玛莎）") and str(r234_c.text).contains("专属·破伤风射线（橙）") \
+		and s234.gear_count("weapon", 67) == 1 and s234.gear_count("weapon", 53) == 1 \
+		and s234.gear_count("weapon", 71) == 1 and s234.gear_count("weapon", 72) == 1 \
+		and s234.gear_count("weapon", 70) == 0 and s234.gold == int(snap234.gold) \
+		and JSON.stringify(s234.switches, "", true) == JSON.stringify(snap234.sw, "", true) \
+		and JSON.stringify(s234.self_switches, "", true) == JSON.stringify(snap234.ssw, "", true) \
+		and JSON.stringify(s234.variables, "", true) == JSON.stringify(snap234.vars, "", true)
+	var ev234_ok := MVInterpreter.new(self, 234, 46, p234)
+	var r234_ok: Dictionary = _run_ev_until_done.call(ev234_ok, 0, [0])
+	var m234_confirm_ok: bool = bool(r234_ok.saw) and s234.gear_count("weapon", 67) == 0 and s234.gear_count("weapon", 53) == 0 \
+		and s234.gear_count("weapon", 71) == 0 and s234.gear_count("weapon", 72) == 0
+	# 西游档不走事件专属前瞻确认
+	var sx := XState.new()
+	sx.orb_seed = 958765
+	sx.random_master = XRandomStream.hex64(958765)
+	sx.party = [1]
+	sx.battle_slots = [1, 0, 0, 0, 0]
+	XState.current = sx
+	XTextFix.sync_mode()
+	var wx := _make_leg_weapon(sx, 71, 0, "xy|71")
+	wx.tianqi_weak_affix = "w21"
+	sx.gear.append(wx)
+	var ev_xy := MVEventCore.new()
+	ev_xy.list = [{"code": 127, "indent": 0, "parameters": [71, 1, 0, 1, false]}, {"code": 0, "indent": 0, "parameters": []}]
+	var r_xy: Dictionary = _run_ev_until_done.call(ev_xy, 1)
+	_check("p2_4_map234_ev46_cancel_preserves_all", m234_cancel_intact and m234_confirm_ok and not bool(r_xy.saw) and sx.gear_count("weapon", 71) == 0,
+		{"cancel": m234_cancel_intact, "confirm": m234_confirm_ok, "xy_saw": r_xy.saw})
+
+	# 8) P2-4：子事件（含中间显示/音效指令）取消时一路停到最外层父事件，父事件绝不发奖、不改开关
+	var sp := _tq_state([21], "jiusi", 958762)
+	sp.gold = 1000
+	sp.gain_item(1, 5)
+	var exc_sub := _make_leg_weapon(sp, 1415, 0, "p24|sub")
+	XTianqiWeakAffix.ensure_exclusive(exc_sub, "w21", sp)
+	sp.gear.append(exc_sub)
+	var parent_ev := MVEventCore.new()
+	parent_ev.list = [
+		{"code": 125, "indent": 0, "parameters": [0, 0, 8888]},
+		{"code": 121, "indent": 0, "parameters": [958, 958, 0]},
+		{"code": 0, "indent": 0, "parameters": []},
+	]
+	var child_ev := MVEventCore.new()
+	child_ev.list = [
+		{"code": 126, "indent": 0, "parameters": [1, 1, 0, 3]},
+		{"code": 250, "indent": 0, "parameters": [{"name": "Item3", "volume": 90, "pitch": 100, "pan": 0}]},
+		{"code": 127, "indent": 0, "parameters": [1415, 1, 0, 1, false]},
+		{"code": 0, "indent": 0, "parameters": []},
+	]
+	parent_ev._child = child_ev
+	parent_ev._child_resumes_here = true
+	var rsub: Dictionary = _run_ev_until_done.call(parent_ev, 1)
+	_check("p2_4_sub_event_cancel_halts_parent_and_noop_skip", bool(rsub.saw) and parent_ev.halted \
+		and sp.item_count(1) == 5 and sp.gear_count("weapon", 1415) == 1 \
+		and sp.gold == 1000 and not sp.switch(958),
+		{"saw": rsub.saw, "halted": parent_ev.halted, "i1": sp.item_count(1), "w": sp.gear_count("weapon", 1415), "gold": sp.gold, "sw": sp.switch(958)})
+
 
 func _test_ui_visibility() -> void:
 	var s := _tq_state([21, 14], "zhengdao", 958800)  # 玛莎(21)、关羽(14，都能装剑 W1415)
@@ -889,6 +1047,29 @@ func _test_p3_messages_and_cards() -> void:
 	var wt := XTianqiWeakCard.short_tag(sw, s)
 	var msg_line := "获得 " + str(sw.name) + (" · " + wt if wt != "" else "")
 	_check("p3_1_short_tag_no_double_parens", wt == "专属·御风术（玛莎）" and not msg_line.contains("））") and msg_line.contains(" · 专属·御风术（玛莎）"), msg_line)
+
+	# P3-4：异化工坊分解、取核确认文案均含专属销毁提示（复用吸取同句），无专属件不含
+	s.set_variable(20, 31)
+	XTianqiAlienGear.attach(s, sw, "war", "qinran", "")
+	s.gear.append(sw)
+	var plain_al := _make_leg_weapon(s, 1416, 0, "p3|plain_al")
+	XTianqiAlienGear.attach(s, plain_al, "war", "qinran", "")
+	s.gear.append(plain_al)
+	var ws := XAlienWorkshop.new()
+	ws.selected = str(XAlienation.mark(sw).uid)
+	ws.confirming = true
+	var flat_dism := XAlienWorkshop.flatten(ws.build())
+	var dism_has := flat_dism.any(func(n): return str(n.get("text", "")).contains("专属·御风术（玛莎），其专属词条会一并销毁"))
+	ws.confirming = false
+	ws.confirming_core = true
+	var flat_core := XAlienWorkshop.flatten(ws.build())
+	var core_has := flat_core.any(func(n): return str(n.get("text", "")).contains("专属·御风术（玛莎），其专属词条会一并销毁"))
+	ws.selected = str(XAlienation.mark(plain_al).uid)
+	var flat_plain := XAlienWorkshop.flatten(ws.build())
+	var plain_clean := not flat_plain.any(func(n): return str(n.get("text", "")).contains("专属词条会一并销毁"))
+	ws.free()
+	_check("p3_4_alien_workshop_dismantle_core_confirm_warns_exclusive", dism_has and core_has and plain_clean,
+		{"dism": dism_has, "core": core_has, "plain_clean": plain_clean})
 
 
 func _test_full_playthrough_and_save() -> void:
@@ -1115,6 +1296,10 @@ func _test_xiyou_zero_diff() -> void:
 	var j_on: String = run_xiyou.call(true)
 	XTianqiWeakAffix.DROP_ENABLED = true
 	_check("xiyou_same_seed_zero_diff", j_off == j_on and not j_on.contains("tianqi_exclusive"))
+
+
+func refresh_events() -> void:
+	pass
 
 
 func _finish() -> void:

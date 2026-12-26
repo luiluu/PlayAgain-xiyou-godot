@@ -313,11 +313,11 @@ func build() -> Array:
 		detail.append(el("div", null, "alien-actions", actions))
 		if confirming_core:
 			detail.append(el("section", null, "alien-confirm", [el("h3", "确认取核 " + str(item.name)),
-				el("p", "装备销毁，得异化核 1（保留词条与等级），可刻印至其他装备。" if tq else "原装备将会销毁，得到一颗记录词条与异化等级的异化核，之后消耗 1 颗异化石刻印到其他武器或防具上。"),
+				el("p", ("装备销毁，得异化核 1（保留词条与等级），可刻印至其他装备。" if tq else "原装备将会销毁，得到一颗记录词条与异化等级的异化核，之后消耗 1 颗异化石刻印到其他武器或防具上。") + _exclusive_destroy_note(item, st)),
 				btn("确认取核", _extract_core.bind(item)), btn("取消", _cancel_confirm)]))
 		if confirming:
 			detail.append(el("section", null, "alien-confirm", [el("h3", "确认分解 " + str(item.name)),
-				el("p", "装备连同强化、宝珠、成长全部销毁，不可恢复。" if tq else "整件装备及其普通词条、强化、宝石、经验和成长将全部销毁。分解不会保留异化词条。"),
+				el("p", ("装备连同强化、宝珠、成长全部销毁，不可恢复。" if tq else "整件装备及其普通词条、强化、宝石、经验和成长将全部销毁。分解不会保留异化词条。") + _exclusive_destroy_note(item, st)),
 				btn("确认分解", _dismantle.bind(item)), btn("取消", _cancel_confirm)]))
 		if cfg_open:
 			detail.append(_config_section(st, item))
@@ -588,13 +588,17 @@ static func _by_instance(list: Array, id) -> Dictionary:
 	return {}
 
 
+static func _exclusive_destroy_note(item: Dictionary, st: XState) -> String:
+	var wt := XTianqiWeakCard.short_tag(item, st)
+	return "（%s，其专属词条会一并销毁）" % wt if wt != "" else ""
+
+
 func _absorb(slot: int, idx: int, sure := false) -> void:
 	var st := s()
 	var target := _by_instance(XTianqiWeaponAbsorb.targets(st), cfg_vals.get("absorb"))
 	var mat := _by_instance(XTianqiWeaponAbsorb.materials(st, target), cfg_vals.get("absorb_mat"))
 	if not sure and XTianqiWeaponAbsorb.error_of(st, target, slot, mat, idx) == "":
-		var wt := XTianqiWeakCard.short_tag(mat, st)
-		var mat_note := "（%s，其专属词条会一并销毁）" % wt if wt != "" else ""
+		var mat_note := _exclusive_destroy_note(mat, st)
 		_ask_tq({"where": "absorb", "title": "确认吸取至 " + str(target.name), "body": "「%s」→「%s」？材料「%s」%s及其强化、宝石、异化不可恢复。" % [
 			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(target)[slot], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(target)[slot])),
 			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(mat)[idx], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(mat)[idx])), str(mat.name), mat_note],

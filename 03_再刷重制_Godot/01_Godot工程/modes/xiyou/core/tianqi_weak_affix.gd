@@ -1040,8 +1040,12 @@ static func ensure_exclusive(item: Dictionary, key: String, s: XState = null) ->
 ## 第一次打败 ≥ first_pity_floor（12 层）守层者时，若本档还没得过专属且队里（含助力位）有可出专属的弱者，
 ## 按这一层正常传说武器生成 1 把该弱者能穿、能变招的传说武器并必中其专属（走奖励随机流，读档重打不变）。
 ## 若打 12 层时队里没有弱者，记录 12 层已首杀但不发，之后带弱者首次打败更高层守层者时补上，仍只一次。
-static func grant_guardian_first_pity(logic, r := {}) -> Dictionary:
+static func grant_guardian_first_pity(logic, _r := {}) -> Dictionary:
 	if not DROP_ENABLED or logic == null or logic.state == null or not on(logic.state):
+		return {}
+	if logic.enemies.any(func(e): return e.zq_trial_loot) or XTianqiGojoTrial.no_rewards(logic):
+		return {}  # T958 P3-2：与破印同口径，试炼与不给奖励的战斗不发保底
+	if not logic.enemies.any(func(e): return not e.hidden):
 		return {}
 	var s: XState = logic.state
 	var tid := int(logic.troop_id)
@@ -1113,10 +1117,8 @@ static func grant_guardian_first_pity(logic, r := {}) -> Dictionary:
 	sec["obtained"] = true
 	s.gear.append(item)
 	XDropFx.on_state_gear_gain(s, item)
-	if r is Dictionary and r.get("drops") is Array:
-		(r.drops as Array).append({"kind": 2, "id": wid, "weak_key": wk, "generic": true, "src": src})
 	var wt := XTianqiWeakCard.short_tag(item, s)
-	logic.victory_texts.append("获得 " + str(item.name) + (" · " + wt if wt != "" else ""))
+	logic.victory_texts.append("获得 " + str(item.name) + (" · " + wt if wt != "" else ""))  # T958 P3-3：与破印一致，只写胜利文字，不同时塞进 r.drops 避免列两次
 	return item
 
 
