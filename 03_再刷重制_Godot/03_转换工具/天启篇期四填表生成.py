@@ -574,7 +574,7 @@ def build_abs():
     return {
         '_note': ABS_NOTE % (b['mhp'], b['mmp']),
         'version': 1,
-        'base': {'weak_mhp81': b['mhp'], 'weak_mmp81': b['mmp'], 'weak_main81': b['main'], 'shuxing_ref': SHUXING_REF},
+        'base': {'weak_mhp81': b['mhp'], 'weak_mmp81': b['mmp'], 'weak_main81': b['main'], 'shuxing_ref': SHUXING_REF, 'shuxing_rule': SHUXING_RULE},
         'entries': entries,
         'groups': dict(groups, state_shuxing={'_note': SHUXING_GROUP_NOTE}, abs_rest={'_note': REST_GROUP_NOTE}),
         'unscanned': unscanned_list(),  # T246 R1 P2-1、T249：去掉已定口径的公式型持续伤害、已盘的脚本型回复
@@ -614,6 +614,22 @@ def shuxing_params(note):
     return out, has
 
 
+# T946（协调 12-26）：六维统一一把尺子。原来各除各的中位（物抗 550、敏捷 824、幸运 282、攻击 1854），同样 −500 攻 −27%、抗 −91%、幸运 −177%；
+# 改成都除 1854：到 30% 照算，往上压缩，原数 1500 封在 40%；不到 5% 的抬到 5%。keep＝这类状态加起来最多把双抗、敏捷压到原值的 40%（运行时）。
+# SHUXING_REF 留着：生命、魔法照旧用，关掉 XTianqiBase.TUNE_T946 也读它
+SHUXING_RULE = {'ref': 1854, 'knee': 30, 'cap': 40, 'full': 1500, 'min': 5, 'keep': 40}
+# 登记过的例外：照 T228 的数，不过尺子。新增要写理由，xiyou_tianqi_shuxing_rule 专项会查
+SHUXING_EXEMPT = {1471: '轮回困难的「怪物属性」，本意就是让怪先手（协调 12-26 认）'}
+
+
+def shuxing_rule_pct(v):
+    r = SHUXING_RULE
+    q = abs(v) / r['ref'] * 100
+    if q > r['knee']:
+        q = min(r['cap'], r['knee'] + (q - r['knee']) * (r['cap'] - r['knee']) / (r['full'] / r['ref'] * 100 - r['knee']))
+    return max(r['min'], int(q + 0.5)) * (1 if v > 0 else -1) if v else 0
+
+
 def shuxing_pct(v, ref):
     if v == 0:
         return 0, False
@@ -642,7 +658,9 @@ SHUXING_NOTE_PCT = {1079, 1080, 1086, 1664, 2719}
 SHUXING_KEEP_RAW_REASON = '计数器状态：<G_ShuXing> 写 ±1 当单位，真加值是脚本按自身属性算好写进层数（_stateCounter），保留原数'
 
 
-def build_shuxing():
+def build_shuxing(old=None):
+    """old＝表里现有的行（编号→行）：名字（后来改过名）和 orig（T941 起有的备注在启封改写过才读得到，States.json 原文读出来是 0）照旧，只重算百分比"""
+    old = old or {}
     rows = []
     counters = shuxing_counter_states()
     for x in jload(DB / 'States.json'):
@@ -651,6 +669,9 @@ def build_shuxing():
         orig, has = shuxing_params(x.get('note', ''))
         if not has:
             continue
+        kept = old.get(x['id'])
+        if kept:
+            orig, x = kept['orig'], dict(x, name=kept['name'])
         if x['id'] in counters:
             rows.append({'kind': 'state_shuxing', 'id': x['id'], 'name': x['name'], 'orig': orig,
                          'new': {'pct_of': 'self', 'mode': 'raw', 'reason': SHUXING_KEEP_RAW_REASON}})
@@ -662,10 +683,14 @@ def build_shuxing():
         pct, low = [], []
         for i, k in enumerate(STATS):
             p, l = shuxing_pct(orig[i], SHUXING_REF[k])
+            if i >= 2 and x['id'] not in SHUXING_EXEMPT:  # T946
+                p, l = shuxing_rule_pct(orig[i]), False
             pct.append(p)
             if l:
                 low.append(k)
         e = {'kind': 'state_shuxing', 'id': x['id'], 'name': x['name'], 'orig': orig, 'new': {'pct_of': 'self', 'pct': pct}}
+        if x['id'] in SHUXING_EXEMPT:
+            e['new']['exempt'] = SHUXING_EXEMPT[x['id']]
         if low:
             e['min1'] = low
         rows.append(e)
@@ -674,7 +699,7 @@ def build_shuxing():
 
 SHUXING_GROUP_NOTE = ('T228：状态备注 <G_ShuXing> 写死的八项加减（kind＝state_shuxing，orig、new.pct 都按 mhp,mmp,atk,def,mat,mdf,agi,luk 八格）。'
                       '期四开着且 XTianqiBase.ABS_SHUXING 开着时，战斗里每个状态加的是「持有者该项（基础＋加值）×比率×强化率 × pct% × 层数」，向零取整；关着照原数。'
-                      'pct＝原数÷base.shuxing_ref 同项×100 四舍五入成整数，原数不为 0 但取整成 0 的记 ±1（min1 列出是哪几项）。'
+                      '生命、魔法 pct＝原数÷base.shuxing_ref 同项×100 四舍五入成整数，取整成 0 的记 ±1（min1 列出）；其余六项（T946）照 base.shuxing_rule：都除以 ref，过 knee% 往上压、原数到 full 封在 cap%，不到 min% 抬到 min%，keep＝叠加后双抗、敏捷不低于原值的百分之几；new.exempt＝登记过的例外，照各项参考值。'
                       'new.note_pct＝true 的（T242，D226 甲）备注数字本来就是百分比，pct 直接取原数，不走参考值；XTianqiBase.SHUXING_NOTE_PCT 关＝这几行照原数当固定数。'
                       'new.mode＝raw 的是计数器状态（<G_ShuXing> 写 ±1 当单位、真加值在层数里，T228 R1），照原数×层数，不换算、不走兜底。'
                       'pct 可以直接改表；状态备注被天启篇改写、原数跟 orig 对不上时按参考值现算并警告一次。')
@@ -683,8 +708,10 @@ SHUXING_GROUP_NOTE = ('T228：状态备注 <G_ShuXing> 写死的八项加减（k
 def write_shuxing(path):
     """只换 abs_rescale.json 里 state_shuxing 那几行和参考值，其余原样（--写表 会把整张表重生成）。"""
     d = jload(path)
-    d['entries'] = [e for e in d['entries'] if e.get('kind') != 'state_shuxing'] + build_shuxing()
+    old = {e['id']: e for e in d['entries'] if e.get('kind') == 'state_shuxing'}
+    d['entries'] = [e for e in d['entries'] if e.get('kind') != 'state_shuxing'] + build_shuxing(old)
     d['base']['shuxing_ref'] = SHUXING_REF
+    d['base']['shuxing_rule'] = SHUXING_RULE
     d['groups']['state_shuxing'] = {'_note': SHUXING_GROUP_NOTE}
     path.write_text(dumps(d), encoding='utf-8')
     return d

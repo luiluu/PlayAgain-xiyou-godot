@@ -377,7 +377,7 @@ static func effect_text(st: Dictionary) -> String:
 			var idx: int = int(stat_map[sk])
 			var pname: String = XSideStatus.PARAM_NAMES[idx]
 			if mode != "raw" and pa is Array and pa.size() == 8 and float(pa[idx]) != 0.0:
-				var pv := int(roundf(float(pa[idx])))
+				var pv := int(XTianqiBase.shuxing_pct(id, idx, float(abs_e.orig[idx])))  # 和结算同一个数
 				parts.append("%s %s%d%%" % [pname, "+" if pv > 0 else "", pv])
 			else:
 				var rv := m.get_string(2)
