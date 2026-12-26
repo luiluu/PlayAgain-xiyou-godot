@@ -296,7 +296,7 @@ func _target_dep_reasons(logic, user, e, loss: float = 1.0) -> Array:
 				out.append(r)
 	if loss <= 0.0:
 		return out
-	if not XTianqiQiyinEffects._p(logic, user, "execute_normal").is_empty() and not XBossStatus.is_boss(e):
+	if not XTianqiQiyinEffects._p(logic, user, "execute_normal").is_empty() and not XTianqiSkills.pct_boss(e):
 		out.append("qiyin:execute_normal")
 	if not XTianqiQiyinEffects._p(logic, user, "low_hp_target_dmg_pct").is_empty():
 		out.append("qiyin:low_hp_target_dmg_pct")

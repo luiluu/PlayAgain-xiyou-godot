@@ -2094,9 +2094,19 @@ static func offhand_half() -> bool:
 	return OFFHAND_HALF and cards_flag() and cards_on()
 
 
+## 开关（T944）：true＝启封里「按生命扣血、首领无效」的招（枭雄霸气、过饱和心意注射、唐三寄生、灰镰处决）认首领与每回合 5% 封顶同一口径
+## （XTianqiCombat.is_neg_hrg_boss：守层者含变身后、四骑士、鸿钧、七印首领、七首之龙、副本首领）。原来只认 boss_difficulty_boss，漏四骑士和 26 层银角。
+## false＝只认 boss_difficulty_boss。西游档一律走原判定。控制减半、反弹减半等别的首领规则不看这里
+static var PCT_BOSS_WIDE := true
+
+
+static func pct_boss(t) -> bool:
+	return t is XEnemy and (t.boss_difficulty_boss or (PCT_BOSS_WIDE and XTianqiCombat.on() and XTianqiCombat.is_neg_hrg_boss(t)))
+
+
 ## 百分比生命伤害对首领无效（第一节）：表里的技能在行动序列里按目标生命上限比例扣血（Hp -n%）时，首领不扣
 static func boss_pct_immune(u, t, skill_id: int) -> bool:
-	return BOSS_RULE and cards_flag() and u is XActor and t is XEnemy and t.boss_difficulty_boss and has(skill_id) and cards_on()
+	return BOSS_RULE and cards_flag() and u is XActor and pct_boss(t) and has(skill_id) and cards_on()
 
 
 ## add_state 之前：返回 -1 不挂、0 照常、>0 换成这个状态
@@ -2573,7 +2583,7 @@ static func _foe_drain(logic, u, skill: Dictionary) -> void:
 	if pct <= 0.0 or not (u is XActor):
 		return
 	for e in logic.enemies:
-		if e is XEnemy and e.is_alive() and not e.hidden and not (BOSS_RULE and e.boss_difficulty_boss):
+		if e is XEnemy and e.is_alive() and not e.hidden and not (BOSS_RULE and pct_boss(e)):
 			e.hp = maxf(1.0, float(e.hp) - floorf(float(e.hp) * pct))
 
 
