@@ -94,6 +94,12 @@ func _records() -> void:
 		check("mhp.%s" % n, is_equal_approx(after.mhp_rate / before.mhp_rate, 1.0 + float(w.get("mhp_pct", 0)) / 100.0), [before, after])
 		var card := JSON.stringify(XHelpCard.content(it))
 		check("card.%s" % n, W.card_lines(w).all(func(l): return card.contains(str(l).trim_prefix("\\c[1]特效：").replace("（", "|").replace("）", "|").get_slice("|", 0))), card)
+		var gc := XTianqiGearCard.build(it)
+		var gc_rows := JSON.stringify(gc.rows)
+		var gc_nums := JSON.stringify(gc.nums)
+		var dr_ok: bool = (not w.has("damage_reduction_pct")) or (gc_nums.contains("所受伤害") and gc_nums.contains("−%d%%" % int(w.damage_reduction_pct)))
+		var at_ok: bool = int(w.get("attack_times", 0)) <= 0 or gc_rows.contains("攻击次数 +%d" % int(w.attack_times))
+		check("card_v2.%s" % n, gc_rows.contains("「%s」" % str(w.effect_name)) and gc_rows.contains(str(w.effect_text)) and dr_ok and at_ok, [gc.nums, gc.rows])
 	# 封副手的都写「(双手)」，不封的都不写
 	for w in W.data().weapons:
 		var rec := XDB.rec("Weapons", int(w.id))
