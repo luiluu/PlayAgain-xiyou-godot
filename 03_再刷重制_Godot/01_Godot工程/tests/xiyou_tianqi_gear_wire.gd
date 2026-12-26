@@ -103,9 +103,13 @@ func _notes(a: XActor) -> void:
 	for r in [["armor:4027", "套装(3)"], ["armor:4045", "套装(3)"], ["armor:4336", "邪光领域"], ["armor:3560", "交替"], ["armor:3600", "下限"], ["weapon:1760", "*125"]]:
 		var g := XGear.template(r[0].get_slice(":", 0), int(r[0].get_slice(":", 1)))
 		_check("去说明 " + r[0], str(XTianqiSkills.gear_view(g).note).length() > 50 and not str(XTianqiSkills.gear_view(g).note).contains(r[1]), XTianqiSkills.gear_view(g).note)
-	for k in ["weapon:1527", "weapon:1544", "weapon:1692", "weapon:2021"]:
-		var n := str(XTianqiSkills.gear_view(XGear.template(k.get_slice(":", 0), int(k.get_slice(":", 1)))).note)
-		_check("停产专武去说明 " + k, not n.contains("月痕") and not n.contains("伤害 +15%") and n.contains("特效"), n)
+	# 停产专武：蓝字特效行逐条对死（圣*银河钉锤只剩月痕一条，去掉后没有特效行；等级、暴击这些白字行还在）
+	for r in [["weapon:1527", ["特效：净世（神霄净世诀多一段）"]], ["weapon:1544", ["特效：净世（神霄净世诀多一段）"]], ["weapon:1692", []], ["weapon:2021", ["特效：魔道之弓（所有伤害替换为寒冰）"]]]:
+		var n := str(XTianqiSkills.gear_view(XGear.template(r[0].get_slice(":", 0), int(r[0].get_slice(":", 1)))).note)
+		var lines := []
+		for m in RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\](.*?) size=").search_all(n):
+			lines.append(m.get_string(1))
+		_check("停产专武去说明 " + r[0], lines == r[1] and n.contains("等级需求:"), [lines, n])
 
 
 func _states(a: XActor) -> void:
@@ -197,21 +201,33 @@ func _west(kit) -> void:
 		_check("西游档不变 " + k, is_same(got[0], it) and is_same(got[1], it))
 	for id in [24, 769, 776]:
 		_check("西游档状态不变 %d" % id, XPower.state_params(XDB.rec("States", id)) == [0, 0, 0, 0, 0, 0, 0, 0])
+	# 同种子对照：每轮重开新局（同一份存档接着打，上一场留下的 0 血和死亡状态会带进下一场，关、关两遍也不一样）
+	for k in ["weapon:1539", "weapon:1852", "armor:3741", "armor:3673", "armor:3816"]:
+		var runs := []
+		for on in [false, false, true]:
+			runs.append(_west_fight(on, k))
+		_check("西游档对照本身没有随机 " + k, runs[0] == runs[1] and runs[0].size() > 20, runs[0].size())
+		_check("西游档同种子对照 " + k, runs[0] == runs[2], [runs[0].size(), runs[2].size()])
+
+
+func _west_fight(on: bool, k: String) -> Array:
+	var s := XState.new_game(3, 8, [9])
+	XState.current = s
+	XTextFix.sync_mode()
 	var a: XActor = s.actor(int(s.party[0]))
-	var runs := []
-	for on in [false, true]:  # 同种子对照：开关两边一模一样
-		_tune(on)
-		_wear(a, "weapon:1539")
-		var lg := _logic(s)
-		var log := []
-		for i in 20:
-			a.recover_all()
-			var t = lg.alive(lg.enemies)[0]
-			t.hp = t.mhp
-			for x in [[a, t], [t, a]]:
-				for r in lg.act(x[0], x[0].attack_skill(), x[1]):
-					if r is Dictionary:
-						log.append([r.get("type"), r.get("hp", 0), r.get("critical", false)])
-		lg.end_battle(1)
-		runs.append(log)
-	_check("西游档同种子对照", runs[0] == runs[1] and runs[0].size() > 20, runs[0].size())
+	a.keep_unequippable = true
+	_tune(on)
+	_wear(a, k)
+	var lg := _logic(s)
+	var log := [range(8).map(func(i): return a.param(i)), a.passive_cache().certainHit.bySkill.duplicate()]
+	for i in 20:
+		a.recover_all()
+		var t = lg.alive(lg.enemies)[0]
+		t.hp = t.mhp
+		for x in [[a, t], [t, a]]:
+			for r in lg.act(x[0], x[0].attack_skill(), x[1]):
+				if r is Dictionary:
+					log.append([r.get("type"), r.get("hp", 0), r.get("critical", false)])
+			log.append([x[1].hp, x[1].state_ids.duplicate()])
+	lg.end_battle(1)
+	return log

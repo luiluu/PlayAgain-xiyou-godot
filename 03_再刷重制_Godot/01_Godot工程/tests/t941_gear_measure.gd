@@ -5,7 +5,10 @@ extends "res://tests/t928_gear_measure.gd"
 
 const TURNS := 60
 const GEAR := ["armor:3670", "armor:3681", "armor:3785", "armor:4369", "armor:4242", "weapon:1539", "weapon:1760", "weapon:1504", "weapon:1731", "weapon:1889",
-	"weapon:1581", "weapon:1751", "weapon:1826", "weapon:1838", "weapon:1842", "weapon:1847", "weapon:1858", "armor:3778", "armor:4389"]
+	"weapon:1581", "weapon:1751", "weapon:1826", "weapon:1838", "weapon:1842", "weapon:1847", "weapon:1858", "armor:3778", "armor:4389", "armor:4331", "weapon:1852", "armor:4316"]
+## 拆项（T941_SPLIT="weapon:1826"）：每次只拿掉一项再量，看高在哪；另列同件各自的数
+const SPLIT := {"原样": "", "去终伤": "<passiveHarmRi:[^>]*>", "去爆伤": "<passiveCrHarmRi:[^>]*>", "去开场状态": "<StartPushState\\d+:[^>]*>", "去暴击": "traits"}
+var _strip := ""
 
 
 func _tune(on: bool, dot := "") -> void:
@@ -27,6 +30,11 @@ func _tune(on: bool, dot := "") -> void:
 
 func turns(s: XState, a: XActor, k: String, seed_s: String, rounds := TURNS) -> Array:
 	var it := item_of(k)
+	if _strip == "traits":
+		it.traits = it.traits.filter(func(x): return int(x.code) != 22 or int(x.dataId) != 2)
+	elif _strip != "":  # 物伤加成和物攻底数按号查表，拿掉标签不起作用，不在这里拆
+		it.note = RegEx.create_from_string(_strip).sub(str(it.note), "", true)
+		it.meta = XTianqiSkills.parse_meta(it.note)
 	for i in a.equips.size():
 		a.equips[i] = null
 	var names := a.equip_slots()
@@ -36,6 +44,8 @@ func turns(s: XState, a: XActor, k: String, seed_s: String, rounds := TURNS) -> 
 			break
 	a.param_mark_dirty()
 	a.refresh_passive()
+	a.mastery_levels = {a.attack_skill_id(): XTianqiSkills.mastery_cap()}  # 熟练度固定满级：不固定的话越打越高（每级 +3%），先量的件吃亏
+	a.mastery_uses = {}
 	var hit := 0.0
 	var dot := 0.0
 	for g in maxi(1, rounds / 10):  # 十回合一场：每场照常开战（开局状态重挂），叠层毒从零叠起
@@ -87,6 +97,9 @@ func _run() -> void:
 			var it := item_of(o)
 			if int(it.etypeId) == int(me.etypeId) and absi(shelf_level(o) - lv) <= 5 and (not k.begins_with("weapon") or int(it.wtypeId) == int(me.wtypeId)):
 				peers_of.append(o)
+		if OS.get_environment("T941_SPLIT") == k:
+			_split(s, a, k, peers_of)
+			continue
 		turns(s, a, k, "0941", 5)  # 头一场先空跑，免得第一个种子吃亏
 		while peers_of.size() > 11:  # 同件太多的隔一件抽一件
 			peers_of = range(0, peers_of.size(), 2).map(func(i): return peers_of[i])
@@ -105,3 +118,26 @@ func _run() -> void:
 	kit.teardown()
 	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)
+
+
+func _split(s: XState, a: XActor, k: String, peers_of: Array) -> void:
+	_tune(true)
+	for sd in ["0941", "0942", "0943"]:
+		for n in SPLIT:
+			_strip = SPLIT[n]
+			var v := turns(s, a, k, sd)
+			var c = a.passive_cache()
+			print("S941=", JSON.stringify({"seed": sd, "cut": n, "dmg": roundi(v[0] + v[1]), "atk": a.param(2), "harm": c.globalHarmRi, "crit_harm": c.critHarmRi, "cri": a.xparam(2)}))
+		_strip = ""
+	var n := {"单物攻": 0, "双攻": 0}  # 同等级差 5 以内、不分武器类型：只加物攻的和物攻魔攻都加的各看一组
+	for r in XTianqiGear.drop_pool():
+		var o := "weapon:%d" % int(r[1])
+		if int(r[0]) != 2 or o == k or absi(shelf_level(o) - shelf_level(k)) > 5 or float(item_of(o).params[2]) <= 0.0:
+			continue
+		var kind := "单物攻" if float(item_of(o).params[4]) <= 1.0 else "双攻"
+		if n[kind] >= 20 and not peers_of.has(o):
+			continue
+		n[kind] += 1
+		var v := turns(s, a, o, "0941", 20)
+		var c = a.passive_cache()
+		print("P941=", JSON.stringify({"k": o, "kind": kind, "same_type": peers_of.has(o), "name": item_of(o).name, "dmg": roundi(v[0] + v[1]), "atk": a.param(2), "mat": a.param(4), "harm": c.globalHarmRi, "crit_harm": c.critHarmRi, "attack": a.attack_skill_id()}))
