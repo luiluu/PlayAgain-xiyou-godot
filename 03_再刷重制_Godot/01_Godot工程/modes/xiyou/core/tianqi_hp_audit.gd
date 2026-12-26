@@ -302,7 +302,7 @@ func _target_dep_reasons(logic, user, e, loss: float = 1.0) -> Array:
 		out.append("qiyin:low_hp_target_dmg_pct")
 	if not XTianqiQiyinEffects._p(logic, user, "execute_ramp").is_empty():
 		out.append("qiyin:execute_ramp")
-	if not XTianqiQiyinEffects._p(logic, user, "boss_low_hp_dmg_pct").is_empty() and XBossStatus.is_boss(e):
+	if not XTianqiQiyinEffects._p(logic, user, "boss_low_hp_dmg_pct").is_empty() and XTianqiCombat.boss_or(e, XBossStatus.is_boss(e)):
 		out.append("qiyin:boss_low_hp_dmg_pct")
 	for h in logic.actors:
 		if h != user and h.is_alive() and not XTianqiQiyinEffects._p(logic, h, "ally_followup_execute").is_empty():

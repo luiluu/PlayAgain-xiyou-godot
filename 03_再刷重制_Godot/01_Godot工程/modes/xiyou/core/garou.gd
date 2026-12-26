@@ -289,9 +289,9 @@ static func start_battle(actors: Array) -> Variant:
 	return a
 
 
-## G._bossBattle：开战时敌群（含隐藏成员）有 Boss 血条的成员
+## G._bossBattle：开战时敌群（含隐藏成员）有 Boss 血条的成员；启封档问 XTianqiCombat.is_boss（T945）
 static func boss_battle(enemies: Array) -> bool:
-	return enemies.any(func(e): return boss_meter(int(e.data().get("id", 0))))
+	return enemies.any(func(e): return XTianqiCombat.boss_or(e, boss_meter(int(e.data().get("id", 0)))))
 
 
 ## G.creditVictory（processVictory 之前，每场一次）：返回要提示的文字（没有为空）

@@ -1014,7 +1014,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		if skillish:
 			terms.append(["skill", float(_p(logic, a, "skill_dmg_pct").get("value", 0)) / 100.0])
 		var bl := _p(logic, a, "boss_low_hp_dmg_pct")
-		if not bl.is_empty() and XBossStatus.is_boss(b) and b.hp < b.mhp * float(bl.below_pct) / 100.0:
+		if not bl.is_empty() and XTianqiCombat.boss_or(b, XBossStatus.is_boss(b)) and b.hp < b.mhp * float(bl.below_pct) / 100.0:
 			terms.append(["bonus", float(bl.value) / 100.0])
 		if not f.is_empty():
 			terms.append(["bonus", float(f.mp_bonus)])

@@ -1,0 +1,130 @@
+{
+ "modes/xiyou/battle/battle_eval.gd::is_boss::血条表": {
+  "count": 1,
+  "why": "包装里给西游档备的原判定（自动战斗的首领表），启封档走 boss_or"
+ },
+ "modes/xiyou/battle/battle_logic.gd::enemy_transform::boss_id": {
+  "count": 1,
+  "why": "变身时重记原版首领标记（管霸体周期和首领强化，已定只认原标记）"
+ },
+ "modes/xiyou/battle/battle_logic.gd::enemy_transform::boss_difficulty_boss": {
+  "count": 1,
+  "why": "变身时重记原版首领标记（管霸体周期和首领强化，已定只认原标记）"
+ },
+ "modes/xiyou/battle/battle_logic.gd::rewards::boss_id": {
+  "count": 1,
+  "why": "测试模式的爆率开关，正式不走"
+ },
+ "modes/xiyou/battle/battle_scene.gd::_paint_enemy::血条表": {
+  "count": 1,
+  "why": "问的是顶上有没有画这只的血弧，决定脚下小血条画不画，不是首领规则"
+ },
+ "modes/xiyou/battle/boss_hp_bar.gd::params::血条表": {
+  "count": 1,
+  "why": "首领血条自己读插件参数"
+ },
+ "modes/xiyou/battle/tianqi_weak_badges.gd::enemy_hp_rect::血条表": {
+  "count": 2,
+  "why": "角标避让小血条，跟着血条画没画走"
+ },
+ "modes/xiyou/core/alien_battle.gd::setup_encounter::is_boss_enemy": {
+  "count": 1,
+  "why": "西游档旧异化，启封档在 XTianqi.legacy_alien_off 处整段跳过"
+ },
+ "modes/xiyou/core/elemental_king.gd::is_unknown_enemy::名字前缀": {
+  "count": 1,
+  "why": "只认「未知存在」这一类怪（元素王），不是首领规则"
+ },
+ "modes/xiyou/core/enemy.gd::boss_id::血条表": {
+  "count": 1,
+  "why": "原版首领判定的定义，西游档用"
+ },
+ "modes/xiyou/core/enemy.gd::boss_attribute_rate::boss_difficulty_boss": {
+  "count": 1,
+  "why": "首领强化：已定只认原标记，不放宽"
+ },
+ "modes/xiyou/core/enemy.gd::setup::boss_id": {
+  "count": 1,
+  "why": "建敌人时记原版首领标记"
+ },
+ "modes/xiyou/core/garou.gd::boss_meter::血条表": {
+  "count": 2,
+  "why": "西游档饿狼首领战的原判定，外面包了 boss_or"
+ },
+ "modes/xiyou/core/guardian_rework.gd::xinmo_setup::boss_id": {
+  "count": 1,
+  "why": "心魔对齐时抄守层者的原版首领标记"
+ },
+ "modes/xiyou/core/heartsteel.gd::name_weight_text::名字前缀": {
+  "count": 2,
+  "why": "钢之心、狂妄按名字给的层数权重（1／5／10），不是首领规则"
+ },
+ "modes/xiyou/core/tianqi_brand.gd::classify::名字前缀": {
+  "count": 1,
+  "why": "烙印按场认首领战，有自己的设计表（brand.json 的 boss 一节），要不要并进统一名单归协调定"
+ },
+ "modes/xiyou/core/tianqi_brand_realm.gd::_boss_re::名字前缀": {
+  "count": 2,
+  "why": "迎锋开关关掉时的原判定，外面包了 boss_or"
+ },
+ "modes/xiyou/core/tianqi_combat.gd::(顶层)::名字前缀": {
+  "count": 1,
+  "why": "统一判定本身"
+ },
+ "modes/xiyou/core/tianqi_combat.gd::is_boss::boss_difficulty_boss": {
+  "count": 1,
+  "why": "统一判定本身"
+ },
+ "modes/xiyou/core/tianqi_combat.gd::_boss_by_data::is_boss_enemy": {
+  "count": 1,
+  "why": "统一判定本身"
+ },
+ "modes/xiyou/core/tianqi_combat.gd::_boss_by_data::boss_id": {
+  "count": 1,
+  "why": "统一判定本身"
+ },
+ "modes/xiyou/core/tianqi_combat.gd::_boss_name::名字前缀": {
+  "count": 2,
+  "why": "统一判定本身"
+ },
+ "modes/xiyou/core/tianqi_elements.gd::enemy_profile::boss_difficulty_boss": {
+  "count": 1,
+  "why": "七印里本体和精英共用一条数据，这里分本体用；其他敌人走 boss_or"
+ },
+ "modes/xiyou/core/tianqi_elements.gd::is_boss_enemy::boss_difficulty_boss": {
+  "count": 1,
+  "why": "包装：先看开场标记，再走 boss_or"
+ },
+ "modes/xiyou/core/tianqi_skills.gd::pct_boss::boss_difficulty_boss": {
+  "count": 1,
+  "why": "按最大生命扣血的首领顶（T944），里面就是统一判定，另带自己的开关"
+ },
+ "modes/xiyou/core/xmas_rewards.gd::extra_drops::boss_id": {
+  "count": 1,
+  "why": "圣诞活动，只在西游档走"
+ },
+ "modes/xiyou/core/xmas_trial.gd::enemy_rec::boss_id": {
+  "count": 1,
+  "why": "圣诞活动，只在西游档走"
+ },
+ "modes/xiyou/core/zhenqi.gd::(顶层)::名字前缀": {
+  "count": 1,
+  "why": "原版判定的名字表"
+ },
+ "modes/xiyou/core/zhenqi.gd::is_boss_enemy::血条表": {
+  "count": 1,
+  "why": "原版判定的定义，西游档用"
+ },
+ "modes/xiyou/core/zhenqi.gd::is_boss_enemy::名字前缀": {
+  "count": 2,
+  "why": "原版判定的定义，西游档用"
+ },
+ "modes/xiyou/core/zhenqi.gd::on_victory::is_boss_enemy": {
+  "count": 1,
+  "why": "西游档真气；启封档烙印开着时在前面就返回了"
+ },
+ "modes/xiyou/ui/skin/skin_battle_2c.gd::gameover_summary::血条表": {
+  "count": 1,
+  "why": "战败页「倒在××面前」，只按敌群号查名字，没有敌人对象可问"
+ }
+}

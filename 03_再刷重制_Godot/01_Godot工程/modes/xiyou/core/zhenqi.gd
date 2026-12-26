@@ -985,7 +985,7 @@ static func unlock_specs(s: XState, enemies: Array, b := {}) -> void:
 				if first:
 					_toast("神兵试炼完成：本命兵可指定「%s」" % str(XDB.system().weaponTypes[w]))
 			continue
-		if not is_boss_enemy(e):
+		if not XTianqiCombat.boss_or(e, is_boss_enemy(e)):
 			continue
 		var els := []
 		for re in res:
@@ -1389,7 +1389,7 @@ static func _unlock_specs_v028(s: XState, enemies: Array, b := {}) -> void:
 			if not sp.weaponTrials.has(str(w)):
 				sp.weaponTrials[str(w)] = 1
 				_toast("神兵试炼完成：本命兵可指定「%s」" % str(XDB.system().weaponTypes[w]))
-		if not is_boss_enemy(e):
+		if not XTianqiCombat.boss_or(e, is_boss_enemy(e)):
 			continue
 		for m in re.search_all(str(e.data().get("note", ""))):
 			for x in m.get_string(1).split(","):

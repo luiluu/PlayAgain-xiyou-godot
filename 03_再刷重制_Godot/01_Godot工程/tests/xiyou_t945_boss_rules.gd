@@ -150,6 +150,12 @@ func _run() -> void:
 	_after_win()
 	_second_bar()
 	await _second_bar_countdown()
+	_toji_seal()
+	_yunshang_weaken()
+	_raven_soul()
+	_breaker_drop()
+	_garou_boss()
+	_yingfeng()
 	_line_tier()
 	_armor_untouched()
 	_xiyou()
@@ -520,6 +526,179 @@ func _second_bar_countdown() -> void:
 	XSkinNoticeLane.auto_tick = auto_tick
 	XSkinNoticeLane.reset()
 	XUiSkin.FORCE = false
+
+
+## ---- 返修（小A 核 T945）：甚尔、云裳、黑鸦、破印和试锋掉落、饿狼首领战、迎锋 ----
+
+## 甚尔天逆鉾：首领不封（真出手），小怪照封；关掉开关守层者会被封
+func _toji_seal() -> void:
+	var sealed := {}
+	for kind in ["f28", "f26", "standin", "guild", "war", "mob"]:
+		for wide in [true, false]:
+			var o := _open(kind)
+			var lg: XBattleLogic = o[0]
+			var t: XEnemy = o[1]
+			var a := _guest(lg, XToji.ACTOR)
+			t.add_param(0, 1.0e13)  # 小怪也打不死，才看得到封没封上
+			t.param_refresh()
+			XTianqiCombat.BOSS_UNIFIED = wide
+			var n := 0
+			for i in 6:
+				a.hp = a.mhp
+				a.mp = a.mmp
+				t.hp = t.mhp
+				lg._state_remove(t, XToji.SEAL)
+				XToji.seal_turn.clear()
+				lg.act(a, XDB.rec("Skills", XToji.MAIN[3]), t)
+				n += int(t.state_ids.has(XToji.SEAL))
+			XTianqiCombat.BOSS_UNIFIED = true
+			sealed["%s_%s" % [kind, wide]] = n
+			lg.end_battle(1)
+	for kind in ["f28", "f26", "standin", "guild", "war"]:
+		_check("toji.no_seal_" + kind, sealed[kind + "_true"] == 0, sealed)
+	_check("toji.mob_sealed", sealed.mob_true > 0 and sealed.mob_false > 0, sealed)
+	_check("toji.old_sealed", sealed.f28_false > 0 and sealed.f26_false > 0, sealed)
+
+
+## 往场上塞一个指定角色
+func _guest(lg: XBattleLogic, id: int) -> XActor:
+	var a: XActor = lg.state.actor(id)
+	a.change_level(99)
+	a.refresh_passive()
+	a.recover_all()
+	lg.actors[0] = a
+	return a
+
+
+## 云裳钉影：目标下次出手 −20%，首领 −10%
+func _yunshang_weaken() -> void:
+	var out := {}
+	for kind in ["f28", "f26", "standin", "guild", "war", "mob"]:
+		var o := _open(kind)
+		var t: XEnemy = o[1]
+		for wide in [true, false]:
+			XTianqiCombat.BOSS_UNIFIED = wide
+			var keep: Dictionary = XYunshang.frame
+			XYunshang.frame = {"user": t, "weaken": true, "glow": 1.0}
+			var v := XYunshang.damage_ops(XDB.rec("Skills", 1), t, o[0].actors[0]).filter(func(x): return x.field == "incomingMultiplier")
+			XYunshang.frame = keep
+			out["%s_%s" % [kind, wide]] = v[0].value if v.size() == 1 else -1.0
+		XTianqiCombat.BOSS_UNIFIED = true
+		o[0].end_battle(1)
+	for kind in ["f28", "f26", "standin", "guild", "war"]:
+		_check("yunshang.half_" + kind, _near(out[kind + "_true"], 0.9) and _near(out[kind + "_false"], 0.8), out)
+	_check("yunshang.mob", _near(out.mob_true, 0.8) and _near(out.mob_false, 0.8), out)
+
+
+## 黑鸦收魂：首领 ×10（封顶 50）
+func _raven_soul() -> void:
+	var o := _open("mob")
+	var foes := {}
+	for id in [2, 20, 29, 746, 753, 886]:
+		var e := XEnemy.new()
+		e.setup(id, 1)
+		e.elite = false
+		var v := []
+		for wide in [true, false]:
+			XTianqiCombat.BOSS_UNIFIED = wide
+			v.append(XRaven.soul_gain(e))
+		XTianqiCombat.BOSS_UNIFIED = true
+		foes[id] = v
+	_check("raven.boss_soul", foes[2][0] == foes[2][1] and foes[2][0] < 50 and foes[20][0] == 50 and foes[29][0] == 50 and foes.values().any(func(v): return v[1] < v[0]), foes)
+	print("T945 SOUL ", foes)
+	o[0].end_battle(1)
+
+
+## 破印、试锋掉落：结算时首领已经倒下，照样算首领
+func _breaker_drop() -> void:
+	var out := {}
+	for kind in ["standin", "mob"]:
+		var o := _open(kind)
+		var lg: XBattleLogic = o[0]
+		if kind == "standin":
+			lg.enemies.assign([o[1]])  # 只留替身求道者：它不在血条表、名字也不带老前缀
+		for wide in [true, false]:
+			XTianqiCombat.BOSS_UNIFIED = wide
+			for e in lg.enemies:
+				e.hp = e.mhp
+				e.state_ids.erase(1)
+			var alive: bool = XTianqiBreaker._is_dungeon_boss(lg, lg.state)
+			for e in lg.enemies:
+				e.hp = 0
+				e.state_ids.append(1)
+			out["%s_%s" % [kind, wide]] = [alive, XTianqiBreaker._is_dungeon_boss(lg, lg.state), XTianqiBreaker._is_abyss_or_elite(lg, lg.state)]
+		XTianqiCombat.BOSS_UNIFIED = true
+		lg.end_battle(1)
+	_check("breaker.dead_boss", out.standin_true == [true, true, true] and out.standin_false[1] == false and not out.mob_true[1], out)
+
+
+## 饿狼首领战：开战时认，赢了突破 +5（小怪 +1）
+func _garou_boss() -> void:
+	var now := {}
+	var old := {}
+	for kind in NEW + ["f28", "hongjun", "qiyin", "dragon", "mob"]:
+		for wide in ([true, false] if kind in ["guild", "low", "f28"] else [true]):
+			XTianqiCombat.BOSS_UNIFIED = wide
+			var o := _open(kind)
+			(now if wide else old)[kind] = o[0]._garou_boss
+			o[0].end_battle(1)
+	XTianqiCombat.BOSS_UNIFIED = true
+	_check("garou.all_bosses", now.keys().all(func(k): return now[k] == (k != "mob")), now)
+	_check("garou.old_missed", old == {"guild": false, "low": false, "f28": true}, old)
+	print("T945 GAROU 改后 ", now, " 改前 ", old)
+	var s := _state()
+	var a: XActor = s.actor(XGarou.ACTOR)
+	a.change_level(99)
+	var gain := []
+	for boss in [true, false]:
+		var b0 := XGarou.breakthroughs(a)
+		XGarou.credit_victory(s, a, boss)
+		gain.append(XGarou.breakthroughs(a) - b0)
+	_check("garou.credit", gain == [5, 1], gain)
+
+
+## 迎锋：首领问统一判定；使徒另认；745／752／893 照样不算；原来认的一只不少
+func _yingfeng() -> void:
+	var got := {}
+	for kind in NEW + ["f28", "hongjun", "qiyin", "dragon", "mob"]:
+		var o := _open(kind)
+		var v := []
+		for wide in [true, false]:
+			XTianqiCombat.BOSS_UNIFIED = wide
+			v.append(XTianqiBrandRealm.is_boss_attacker(o[1], o[0]))
+		XTianqiCombat.BOSS_UNIFIED = true
+		got[kind] = v
+		if kind == "mob":
+			var units := {}
+			units[o[1]] = {"tier": "qinran"}
+			o[0].set_meta(XTianqiBrand._ALIEN_METAS[0], {"preset": "apostle10", "units": units})
+			_check("yingfeng.apostle", XTianqiBrandRealm.is_boss_attacker(o[1], o[0]), null)
+			o[0].remove_meta(XTianqiBrand._ALIEN_METAS[0])
+		o[0].end_battle(1)
+	_check("yingfeng.bosses", got.keys().all(func(k): return got[k][0] == (k != "mob")), got)
+	_check("yingfeng.standin_new", got.standin == [true, false], got)
+	var lost := []
+	var more := 0
+	var excl := {}
+	_state()
+	for id in range(1, XDB.table("Enemies").size()):
+		if XDB.rec("Enemies", id).is_empty():
+			continue
+		var e := XEnemy.new()
+		e.setup(id, 1)
+		XTianqiCombat.BOSS_UNIFIED = true
+		var a := XTianqiBrandRealm.is_boss_attacker(e)
+		XTianqiCombat.BOSS_UNIFIED = false
+		var b := XTianqiBrandRealm.is_boss_attacker(e)
+		more += int(a and not b)
+		if b and not a:
+			lost.append([id, e.data().get("name", "")])
+		if id in [745, 752, 893]:
+			excl[id] = a
+	XTianqiCombat.BOSS_UNIFIED = true
+	_check("yingfeng.none_lost", lost.is_empty() and more > 100, [lost, more])
+	_check("yingfeng.excluded", excl.size() == 3 and not excl.values().has(true), excl)
+	print("T945 YINGFENG 多认 ", more, " 少认 ", lost)
 
 
 ## 名字没有首领前缀的两只归档：肉山、夏娜心魔（敌人数值统一线）

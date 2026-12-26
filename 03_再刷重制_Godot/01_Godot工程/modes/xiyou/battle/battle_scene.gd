@@ -3766,7 +3766,7 @@ func _victory() -> void:
 		if h != null and not logic.actors.has(h):
 			before[h] = {"exp": h.exp_total, "level": h.level}
 			skin_info.helper = h
-		skin_info.boss = logic.enemies.any(func(e): return boss_hp.is_meter(e) or boss_hp.is_extended_enemy(e))
+		skin_info.boss = logic.enemies.any(func(e): return XTianqiCombat.boss_or(e, boss_hp.is_meter(e) or boss_hp.is_extended_enemy(e)))
 	var r := logic.rewards()
 	logic.grant(r)
 	XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
