@@ -8,6 +8,7 @@ const CASES := [
 	[1, 311, "A", "fanji"], [1, 502, "", "xuanji"], [1, 4750, "C", "tianji"], [2, 504, "A", "xuanji"],
 	[7, 3518, "B", "tianji"], [73, 5121, "C", "fanji"], [69, 957, "B", "xuanji"], [32, 5430, "A", "tianji"],
 ]
+const ORB_SEED := 939
 const LETTER := {"fanji": "A", "xuanji": "B", "tianji": "C", "basic": ""}
 ## [件, 启封卡面里要有的字, 不许有的字]
 const CARDS := [
@@ -38,11 +39,14 @@ func check(name: String, ok: bool, detail = null) -> void:
 
 func _run() -> void:
 	var kit := Kit.new("xiyou_tianqi_t939")
-	var s := Kit.new_game()
+	var s := Kit.new_game("jianxian", "war", ORB_SEED)  # 守层者的元素免疫跟着这个种子走，不钉住会偶尔免疫自然系、比不出倍率
 	_values(s)
 	_ledger(s)
 	_follow(s)
 	_battle(s)
+	_derived(s)
+	_as_fanji(s)
+	_only_gear(s)
 	_text()
 	_xiyou()
 	XTianqiTierDvup.ENABLED = true
@@ -146,6 +150,11 @@ func _follow(s: XState) -> void:
 	lg.act(m, XDB.rec("Skills", 1), lg.enemies[0])
 	noted.append(int(m.get_meta(XTianqiTierDvup.LAST_META, 0)))
 	check("3.act_notes", noted == [282, m.attack_skill_id()], [noted, m.attack_skill_id()])
+	# 换招之后才记：烙印发作的哑火换成普攻，不能还记着上一招；放弃行动记成普攻
+	for c in [XTianqiBrand._cmd("misfire"), null]:
+		m.set_meta(XTianqiTierDvup.LAST_META, 282)
+		lg.act(m, c, lg.enemies[0])
+		check("3.act_swapped.%s" % (c != null), int(m.get_meta(XTianqiTierDvup.LAST_META, 0)) == m.attack_skill_id(), m.get_meta(XTianqiTierDvup.LAST_META, 0))
 	lg.end_battle(1)
 	# 每个再放号自己都没有档次，放它的招都有
 	var bad := []
@@ -156,15 +165,160 @@ func _follow(s: XState) -> void:
 	check("3.table", from.size() > 50 and bad.is_empty(), bad)
 
 
-func _logic(s: XState, a: XActor, floor: int) -> XBattleLogic:
+## 记下每次结算时：招号、记着的上一招、吃哪几档
+class Spy extends XBattleLogic:
+	var seen := []
+
+	func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+		if u is XActor:
+			seen.append([int(skill.get("id", 0)), int(u.get_meta(XTianqiTierDvup.LAST_META, 0)), XTianqiTierDvup.types_of(u, skill)])
+		return super(u, skill, t)
+
+	func of(sid: int) -> Array:
+		var out := []
+		for x in seen:
+			if x[0] == sid and not out.has(x[2]):
+				out.append(x[2])
+		return out
+
+
+func _logic(s: XState, a: XActor, floor: int, lg: XBattleLogic = null) -> XBattleLogic:
 	for i in 5:
 		s.set_battle_slot(i, a.actor_id if i == 0 else 0)
-	var lg := XBattleLogic.new()
+	if lg == null:
+		lg = XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[floor]), s, XBattleRandom.create("0000000000000939"))
 	a.recover_all()
 	a.tp = 100
 	a.cooldowns.clear()
 	return lg
+
+
+## 反击、内部隐藏招（芙空、咩咩子）：按带出它的那一招
+func _derived(s: XState) -> void:
+	XTianqiPlaceholders.unlock_override = {181: true, 182: true}  # 两人还没开放，不解锁入不了队、打不了人
+	var m := _actor(s, 99, 282)
+	m.set_meta(XTianqiTierDvup.LAST_META, 282)
+	var spy: Spy = _logic(s, m, 28, Spy.new())
+	m.set_meta(XTianqiTierDvup.LAST_META, 282)
+	spy._counter_attack(spy.enemies[0], m)
+	check("7.counter_isolated", not spy.seen.is_empty() and spy.seen[0][1] == m.attack_skill_id() and int(m.get_meta(XTianqiTierDvup.LAST_META)) == 282, [spy.seen, m.get_meta(XTianqiTierDvup.LAST_META)])
+	spy.end_battle(1)
+	# 号 → [[刚出手的招, 吃哪档]…]；刚出手的不在名单里＝持续伤害、反击，认固定来源
+	var want := {
+		11551: [[11508, "A"], [11507, ""], [11510, "B"], [11511, "C"]], 11552: [[11508, "A"]], 11553: [[11511, "C"], [11507, "C"]], 11559: [[0, "A"], [11510, "A"]],
+		11560: [[0, "B"], [11531, ""], [11534, "C"], [11540, ""], [11543, "C"], [11544, "B"]], 11561: [[0, "B"], [11543, "B"]], 11562: [[11541, "B"], [11543, "C"]],
+		11570: [[11519, "B"]], 11571: [[0, "B"], [11523, "B"]], 11572: [[11520, "B"]], 11573: [[11523, "C"]],
+	}
+	var bad := []
+	for sid in want:
+		var a := _actor(s, 182 if sid in [11560, 11561, 11562] else 181)
+		for c in want[sid]:
+			a.set_meta(XTianqiTierDvup.LAST_META, c[0])
+			var got := XTianqiTierDvup.types_of(a, XDB.rec("Skills", sid))
+			if got != ([c[1]] if c[1] != "" else []):
+				bad.append([sid, c, got, XTianqiSkillCategory.tier_of(a, c[0])])
+	check("7.hidden_table", bad.is_empty(), bad)
+	# 实战：连斩剥落的飞刺按玄技、冲撞的引爆按玄技、砸地的溅射按普攻；挨打时的剥落反击、追击不跟上一招
+	var keep := XState.current
+	s = Kit.new_game("lianyu", "war", ORB_SEED)  # 剑仙难度超强者上不了场
+	var mm := s.actor(182)
+	mm.change_level(60)
+	XTianqiFukong.set_miemiezi_king(mm, true)
+	s.party.clear()
+	s.battle_slots.clear()
+	XTianqi._joining = true
+	s.add_actor(182)
+	XTianqi._joining = false
+	spy = Spy.new()
+	spy.setup(2, s)
+	spy.turn = 1
+	var foe: XEnemy = spy.enemies.filter(func(e): return not e.hidden)[0]
+	for e in spy.enemies:
+		e.add_param(0, 9999999.0)
+		e.param_refresh()
+		e.hp = e.mhp
+	var hits := []
+	for sid in [XTianqiMiemiezi.MM_KING_SPIKE, XTianqiMiemiezi.MM_KING_SLASH, XTianqiMiemiezi.MM_KING_DIVE]:
+		spy.seen.clear()
+		mm.recover_all()
+		mm.tp = 100
+		mm.cooldowns.clear()
+		spy.act(mm, XDB.rec("Skills", sid), foe)
+		hits.append(spy.of(11562 if sid == XTianqiMiemiezi.MM_KING_DIVE else 11560))
+	check("7.king_live", hits[1] == [["B"]] and hits[2] == [["C"]] and hits[0] in [[], [[]]], [hits, spy.seen])
+	mm.set_meta(XTianqiTierDvup.LAST_META, XTianqiMiemiezi.MM_KING_DIVE)
+	spy.seen.clear()
+	XTianqiMiemiezi._pending.append({"user": mm, "target": foe, "kind": "counter"})
+	XTianqiMiemiezi.flush(spy)
+	check("7.king_counter", spy.of(11560) == [["B"]] and int(mm.get_meta(XTianqiTierDvup.LAST_META)) == XTianqiMiemiezi.MM_KING_DIVE, spy.seen)
+	spy.end_battle(1)
+	XTianqiPlaceholders.unlock_override = {}
+	XState.current = keep
+
+
+## 「普攻视为凡技」三件：装备的技能、凡技增伤都吃，玄技、天技的不吃；指虎、清净杖只认主动出手，无字印所有普攻
+func _as_fanji(s: XState) -> void:
+	var a := _actor(s, 1)
+	var e := XEnemy.new().setup(1, 3, 100.0)
+	for key in ["zhihu", "qingjingzhang", "wuzi"]:
+		var gain := func(tags: Dictionary) -> int:
+			var v := []
+			for w in [{}, tags]:
+				_wear(a, w)
+				if key == "wuzi":
+					a.equips[0]["qiyin"] = {"kind": "weapon", "seal": "mo", "key": "", "unique": ""}
+				else:
+					a.equips[1] = XTianqiBreaker.make(key, "seal", s, func(): return 0.5)
+					XTianqiAffixRoll.set_affixes(a.equips[1], [])
+				a.param_mark_dirty()
+				a.refresh_passive()
+				a.read_touch()
+				v.append(float(XDamage.calculate(a.attack_skill(), a, e, {"critical": false, "variance": false}).breakdown.row.normal))
+			return roundi((v[1] - v[0]) * 100.0)
+		check("8.%s.fanji" % key, gain.call({"A": 5}) == 5 and gain.call({"A": 5, "B": 5, "C": 5}) == 5, [gain.call({"A": 5}), gain.call({"A": 5, "B": 5, "C": 5})])
+		check("8.%s.not_others" % key, gain.call({"B": 5}) == 0 and gain.call({"C": 5}) == 0, [gain.call({"B": 5}), gain.call({"C": 5})])
+		_wear(a, {"A": 5})
+		check("8.%s.off_again" % key, _pool(a, a.attack_skill_id()) > 0.0 and _gain(a, a.attack_skill_id(), {"A": 5}) == 0)
+	# 实战里反击：指虎不吃，无字印吃
+	for key in ["zhihu", "wuzi"]:
+		_wear(a, {"A": 5})
+		if key == "wuzi":
+			a.equips[0]["qiyin"] = {"kind": "weapon", "seal": "mo", "key": "", "unique": ""}
+		else:
+			a.equips[1] = XTianqiBreaker.make(key, "seal", s, func(): return 0.5)
+		a.param_mark_dirty()
+		a.refresh_passive()
+		var spy: Spy = _logic(s, a, 28, Spy.new())
+		var foe: XEnemy = spy.enemies.filter(func(e): return not e.hidden)[0]
+		XTianqiBreaker.act_begin(spy, foe, foe.attack_skill())
+		spy._counter_attack(foe, a)
+		XTianqiBreaker.act_end(spy)
+		spy.act(a, a.attack_skill(), foe)
+		var got := spy.seen.map(func(x): return x[2])
+		check("8.%s.counter" % key, got.size() >= 2 and got[0] == (["A"] if key == "wuzi" else []) and got[1] == ["A"], got)
+		spy.end_battle(1)
+	_wear(a, {})
+
+
+## 只加天技的 40 件现在照给天技；skill_categories.json 的 dvup.only_gear 换成 BC，取值和文字一起变，别的件不动
+func _only_gear(s: XState) -> void:
+	var map: Dictionary = XTianqiSkillCategory._ensure().dvup.only_gear
+	check("9.now", map == {"C": "C"}, map)
+	var a := _actor(s, 1, 502)
+	_actor(s, 1, 4750)
+	for to in ["C", "BC"]:
+		map["C"] = to
+		XActor._note_scan_memo.clear()
+		var wide: bool = to == "BC"
+		check("9.%s.value" % to, _gain(a, 4750, {"C": 5}) == 5 and _gain(a, 502, {"C": 5}) == (5 if wide else 0) and _gain(a, 502, {"A": 5, "B": 5, "C": 5}) == 5 and _gain(a, 502, {"B": 5, "C": 5}) == 5, _gain(a, 502, {"C": 5}))
+		check("9.%s.cap" % to, _gain(a, 502, {"C": 60}) == (roundi(XTianqiLedger.split_cap_line("equip", "skill_pct") * 100.0) if wide else 0), _gain(a, 502, {"C": 60}))
+		var says := "玄技、天技伤害" if wide else "天技伤害"
+		check("9.%s.card" % to, card("weapon:1431").contains("\n" + says + " +30%") or card("weapon:1431").begins_with(says) or (card("weapon:1431").contains(says) and (wide or not card("weapon:1431").contains("玄技"))), card("weapon:1431"))
+		check("9.%s.others" % to, card("weapon:145").contains("技能伤害 +40%") and card("weapon:467").contains("凡技伤害 +10%"))
+		var row := XTianqiGearCard.stat_rows(XTianqiGearCard.stats(rec_of("weapon:1573")).cap).filter(func(x): return JSON.stringify(x).contains("技"))
+		check("9.%s.gear_card" % to, row.size() == 1 and JSON.stringify(row).contains("\"" + says + " +"), row)
+	map["C"] = "C"
 
 
 ## 同种子打两次，戴和不戴的实打比值＝估伤比值
@@ -224,6 +378,8 @@ func _text() -> void:
 	check("5.suit_literal", line.call("套装(2)：1-45级技能伤害+20%", "<SkillTypesDvupA: 5%>") == "套装(2)：技能伤害 +20%", line.call("套装(2)：1-45级技能伤害+20%", "<SkillTypesDvupA: 5%>"))
 	# 「该技能视为 N 级技能」启封不再有意义；独特技能是自己那几招的加成，跟三档无关
 	check("5.belongs", line.call("该技能视为45级技能") == "" and line.call("伤害+10%，该技能视为40级技能") == "伤害+10%", line.call("伤害+10%，该技能视为40级技能"))
+	check("5.belongs_short", line.call("此技能视为45级") == "" and line.call("效果：伤害+10%，此技能视为40级") == "效果：伤害+10%" and not card("skill:3574").contains("视为") and not card("skill:3580").contains("视为"), card("skill:3574"))
+	check("5.third_alone", line.call("三阶技能伤害+30%") == "天技伤害 +30%" and line.call("三阶技能+30%") == "天技伤害 +30%" and line.call("习得三阶技能") == "习得三阶技能", line.call("三阶技能伤害+30%"))
 	check("5.unique", line.call("45级独特技能伤害+35%", "<SkillPass12: 35%>") == "独特技能伤害 +35%" and line.call("45级独特技能伤害+35%", "") == "", line.call("45级独特技能伤害+35%", "<SkillPass12: 35%>"))
 	check("5.keep_other", line.call("需要等级45，技能冷却-1") == "需要等级45，技能冷却-1" and line.call("所有伤害+45%") == "所有伤害+45%", line.call("需要等级45，技能冷却-1"))
 	# 别的出口：搜装备（换叫法后搜得到、缓存跟着开关走）
@@ -245,7 +401,7 @@ func _text() -> void:
 		var row := XTianqiGearCard.stat_rows(XTianqiGearCard.stats(rec_of(c[0])).cap).filter(func(x): return JSON.stringify(x).contains("技"))
 		check("5.gear_card.%s" % c[0], row.size() == 1 and JSON.stringify(row).contains("\"" + c[1] + " +"), row)
 	# 全表扫一遍：启封卡面不剩旧说法
-	var old := RegEx.create_from_string("(30|40|45)\\s*级?(及|、|和)?(三阶)?(独特)?技能?伤|三阶技能")
+	var old := RegEx.create_from_string("(30|40|45)\\s*级?(及|、|和)?(三阶)?(独特)?技能?伤|三阶技能|视为\\s*(1\\s*[-～~]\\s*)?(30|40|45)")
 	var left := []
 	for tab in [["Weapons", "weapon"], ["Armors", "armor"], ["Skills", "skill"], ["Items", "item"]]:
 		for i in range(1, XDB.table(tab[0]).size()):

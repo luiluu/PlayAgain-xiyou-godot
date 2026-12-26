@@ -3064,6 +3064,13 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
     if isinstance(fsubs, list):
         bad_fsub = [x for x in fsubs if str(x) not in seen_extra and str(x) not in sg_ids]
         check('followup_sub_ids 均已在分类表中登记', not bad_fsub, bad_fsub)
+    dv = t.get('dvup', {})  # T939：装备技能增伤的对照表
+    dv_tier = dv.get('tier', {}) if isinstance(dv, dict) else {}
+    check('dvup.tier 三个标签字母各对一档凡／玄／天技',
+          isinstance(dv_tier, dict) and set(dv_tier) == {'A', 'B', 'C'} and set(dv_tier.values()) == {'fanji', 'xuanji', 'tianji'}, dv_tier)
+    dv_only = dv.get('only_gear') if isinstance(dv, dict) else None
+    check('dvup.only_gear：键一个字母，值是 A／B／C 顺序的字母串',
+          isinstance(dv_only, dict) and all(k in ('A', 'B', 'C') and isinstance(v, str) and v and ''.join(sorted(set(v))) == v and set(v) <= {'A', 'B', 'C'} for k, v in dv_only.items()), dv_only)
     follow = t.get('follow_of', {})  # T939：另号的再次释放按哪一招的档次吃技能增伤
     check('follow_of 为非空字典：再放技能号 → 放它的技能号数组',
           isinstance(follow, dict) and bool(follow) and all(str(k).isdigit() and isinstance(v, list) and v and all(_is_int(x) and x > 0 for x in v) for k, v in follow.items()), follow)

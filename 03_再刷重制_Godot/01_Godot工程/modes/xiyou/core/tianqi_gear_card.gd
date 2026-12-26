@@ -185,7 +185,7 @@ static func _collect(v: Dictionary) -> Dictionary:
 		if str(m[1]).contains("%") and not pen_seen.has(str(m)):
 			pen_seen[str(m)] = true
 			add.call("pen:%d" % int(m[0]), XActor._num(m[1]) / 100.0)
-	for m in sc[2]:
+	for m in XTianqiTierDvup.split(sc[2], v):  # T939
 		add.call("sk:" + str(m[0]), XActor._num(m[1]) / 100.0)
 	for m in sc[3]:
 		add.call("wt:%d" % int(m[0]), XActor._num(m[1]) / 100.0)

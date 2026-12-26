@@ -996,7 +996,9 @@ static func flush(logic) -> Array:
 					continue
 				logs.append(_text("%s竖起尖刺反击！" % mm.display_name()))
 				var hits_before := _begin_side(logic, mm)
+				var last := XTianqiTierDvup.swap_last(logic, mm, 0)  # T939：剥落反击不跟上一次出的招
 				logs.append_array(_derived_hit(logic, mm, tgt, COEF_COUNTER, "counter"))
+				XTianqiTierDvup.swap_last(logic, mm, last)
 				_end_side(logic, mm, hits_before)
 			"frenzy":
 				mm.tp = minf(mm.max_tp(), mm.tp + FRENZY_TP)
@@ -1032,8 +1034,10 @@ static func _chase(logic, mm, sid: int, target) -> Array:
 	logs.append_array(logic.execute(mm, sk, target, true))
 	_derived = {}
 	_in_derived = prev_in
+	var last := XTianqiTierDvup.swap_last(logic, mm, sid)  # T939：追击的溅射按追击那一下（普攻）
 	for e in _thorn_targets(logic, [target] if target != null else [], SPLASH_COUNT):
 		logs.append_array(_derived_hit(logic, mm, e, COEF_CHASE_SPLASH, "chase_splash"))
+	XTianqiTierDvup.swap_last(logic, mm, last)
 	if sid == MM_KING_SPIKE:
 		temp(mm).field_until = int(logic.turn) + FIELD_TURNS
 		if not mm.state_ids.has(ST_FIELD):

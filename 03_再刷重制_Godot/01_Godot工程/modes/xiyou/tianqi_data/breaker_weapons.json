@@ -155,7 +155,7 @@
   },
   {
    "key": "zhihu", "name": "赤铜指虎", "wtype": 5, "direction": 5, "base_id": 1433, "element": 1,
-   "desc": "主动普攻视为技能，吃技能伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
+   "desc": "主动普攻视为凡技，吃技能与凡技伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
    "effects": [
     {"code": "attack_as_skill"},
     {"code": "attack_restore", "tp": 10, "mp_pct": 5}, {"code": "attack_line_hit", "value": 1}, {"code": "warm", "pct": 5, "max": 20}
@@ -178,7 +178,7 @@
   },
   {
    "key": "qingjingzhang", "name": "清净杖", "wtype": 6, "direction": 5, "base_id": 1118, "element": 8,
-   "desc": "主动普攻视为技能，命中时 50% 概率驱散自身或随机 1 名带减益队友 1 个可驱散减益\n施放治疗或辅助技后返还 12% 魔法消耗",
+   "desc": "主动普攻视为凡技，命中时 50% 概率驱散自身或随机 1 名带减益队友 1 个可驱散减益\n施放治疗或辅助技后返还 12% 魔法消耗",
    "effects": [
     {"code": "attack_as_skill"},
     {"code": "attack_cleanse", "chance": 50},

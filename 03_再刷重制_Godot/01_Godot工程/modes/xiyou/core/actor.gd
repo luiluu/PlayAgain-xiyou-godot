@@ -2021,7 +2021,7 @@ func _refresh_passive_now() -> void:
 				else:
 					row.flat += _num(meta[k])
 				c.skillPass[sid] = row
-		for m in sc[2]:
+		for m in XTianqiTierDvup.split(sc[2], o):  # T939
 			c.skillTypeDvup[m[0]] = c.skillTypeDvup.get(m[0], 0.0) + _num(m[1]) / 100.0
 		for m in sc[3]:
 			c.SkETypeHarmRi[int(m[0])] = c.SkETypeHarmRi.get(int(m[0]), 0.0) + _num(m[1]) / 100.0
