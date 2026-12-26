@@ -171,6 +171,8 @@ func _logic(s: XState, a: XActor, floor: int) -> XBattleLogic:
 func _battle(s: XState) -> void:
 	for c in [[73, 5121, {"A": 10}, true], [73, 5121, {"C": 10}, false], [2, 504, {"B": 10}, true], [2, 504, {"A": 10}, false]]:
 		var a := _actor(s, c[0], c[1])
+		var sk: Dictionary = XDB.rec("Skills", c[1]).duplicate(true)
+		sk.damage.variance = 0  # 浮动每场各掷各的，去掉才比得出倍率
 		if a.param(2) < 1e6:  # 伤害垫大，取整误差才不碍比值
 			a.add_param(2, 1e6)
 			a.add_param(4, 1e6)
@@ -181,9 +183,9 @@ func _battle(s: XState) -> void:
 			var lg := _logic(s, a, 28)
 			var t: XEnemy = lg.enemies.filter(func(e): return not e.hidden)[0]
 			t.hp = t.mhp
-			est.append(XDamage.preview_hit(XDB.rec("Skills", c[1]), a, t, {"critical": false}))
+			est.append(XDamage.preview_hit(sk, a, t, {"critical": false}))
 			var sum := 0.0
-			for r in lg.act(a, XDB.rec("Skills", c[1]), t):
+			for r in lg.act(a, sk, t):
 				if r is Dictionary and r.get("type") == "hit" and int((r.get("skill", {}) as Dictionary).get("id", 0)) == c[1]:
 					sum += float(r.hp)
 			real.append(sum)
@@ -228,6 +230,16 @@ func _text() -> void:
 	var w := rec_of("weapon:467")
 	var on_lines := "\n".join(PackedStringArray(XGearQuery.raw_lines(str(w.note)).map(func(x): return str(x))))
 	check("5.query", on_lines.contains("凡技伤害 +10%") and not on_lines.contains("1-30"), on_lines)
+	# 符文书、宝珠店、传送说明、特效吸取：各自拼字的出口
+	var n431 := str(XDB.rec("Items", 431).note)
+	check("5.exit.inlay_book", "\n".join(PackedStringArray(XInlayBook.pos_texts(n431))).contains("凡技伤害 +10%"), XInlayBook.pos_texts(n431))
+	var shop = load("res://modes/xiyou/ui/orb_shop.gd").new()
+	check("5.exit.orb_shop", "\n".join(PackedStringArray(shop.desc(431))).contains("凡技伤害 +10%"), shop.desc(431))
+	shop.free()
+	var tr: Array = load("res://modes/xiyou/ui/map_transfer.gd").fixed_traits(w)
+	check("5.exit.map_transfer", "\n".join(PackedStringArray(tr)).contains("凡技伤害 +10%"), tr)
+	var ab := XAffixAbsorb.label({"db": "Items", "id": 431})
+	check("5.exit.affix_absorb", ab.contains("凡技伤害 +10%"), ab)
 	# 全表扫一遍：启封卡面不剩旧说法
 	var old := RegEx.create_from_string("(30|40|45)\\s*级?(及|、|和)?(三阶)?(独特)?技能?伤|三阶技能")
 	var left := []
