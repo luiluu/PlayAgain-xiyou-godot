@@ -8179,7 +8179,7 @@
     "passivePBST2",
     "passivePBST6"
    ],
-   "note_add": "\n<Element Amplify 1:4%>\n<SkillPass3684:7%>\n<SkillPass3688:7%>\n<SkillPass3689:7%>\n<SkillPass3695:7%>\n<SkillPass3696:7%>\n<CodexParamRate:2:3,6:3>",
+   "note_add": "\n<passiveELUP01:4%>\n<SkillPass3684:7%>\n<SkillPass3688:7%>\n<SkillPass3689:7%>\n<SkillPass3695:7%>\n<SkillPass3696:7%>\n<CodexParamRate:2:3,6:3>",
    "desc": [
     "效果：物理伤害 +4%，「井中月」、「雾中花」、「血中寒」伤害 +7%，物理攻击 +3%，敏捷 +3%"
    ]
@@ -8304,7 +8304,7 @@
     "Element\\ Amplify\\ 4",
     "StartPushState0731"
    ],
-   "note_add": "\n<Element Amplify 4:12%>",
+   "note_add": "\n<passiveELUP04:12%>",
    "desc": [
     "效果：大地伤害 +12%"
    ]

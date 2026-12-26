@@ -610,9 +610,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if bool(f.idle) and _has(logic, u, "target_lose_action") and not bool(tu.lose_used) and _alive_for_pick(t):  # T234：0 血挂 IMMORTAL 的（必倒）不占名额
 		tu.lose_used = true
 		tu.lose_next = int(tu.lose_next) + int(_p(logic, u, "target_lose_action").get("count", 1))
-	# 灰镰：普通敌人低于线直接处决
+	# 灰镰：普通敌人低于线直接处决（T944：四骑士、26 层银角也是首领，不处决）
 	var ex := _p(logic, u, "execute_normal")
-	if not ex.is_empty() and t.is_alive() and not XBossStatus.is_boss(t) and t.hp < t.mhp * float(ex.below_pct) / 100.0:
+	if not ex.is_empty() and t.is_alive() and not XTianqiSkills.pct_boss(t) and t.hp < t.mhp * float(ex.below_pct) / 100.0:
 		if logic.end_turn_audit:
 			XTianqiHpAudit.note_target_dep_of(logic, t, "qiyin:execute_normal")
 		_lose_hp(logic, t, t.hp, st.logs)
