@@ -16,3 +16,8 @@
 
 - 四张立绘都还是待看稿：游戏里默认只取透明度画成本线颜色的剪影（设计稿「立绘画好之前用剪影」），`XTianqiLook.CARD_PORTRAIT = true` 才画原图。定稿后换同名文件。
 - 纹路贴图是按旧稿「白、赤、黑、灰白」四色画的，v0.8 改成骑士主色后，游戏里只取亮度当遮罩、染成本线主色（`XTianqiLook.mark_material`）。
+
+## abyss_icons（T947 启封深渊 6 把新武器图标）
+
+`abyss_icons/NN.png`，32×32 透明，原样拷自设计仓 `重制设定/美术定妆图/深渊武器图标_T940/32px/`（Kyo 12-26 定可用），接在 `XTianqiAbyssWeapons`（图标号 380001～380006，`tianqi_data/abyss_weapons.json` 的 `icon`）。
+01 袭击者、02 圣咏木槌、03 铁卫长戟、04 不归、05 沉锚、06 蛰雷长矛。发行预设照 `content/tianqi/*` 排除。
