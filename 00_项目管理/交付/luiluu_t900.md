@@ -175,6 +175,10 @@
 | `XTianqiSkills.state_taken_mult` | 6 处（同上换名） | 加了表没读时先读；角色卡没开返回 1 |
 | `XTianqiHorsemen._strike` | 40 处（同上换名，含别的类的同名函数） | 骑士这一个的承伤多乘两项，没穿红魔、没挂燃血时恒 1 |
 | `XSmartAI.threat` | 6 处（同上换名） | 只在预览开着时按目标缓存 |
+| `XEnemy.xparam`／`sparam` | 约 132／72 处（按函数名粗数，含同名的别的类） | 只在选招只读段里记忆，段外原样现算；有写入就作废 |
+| `XStateEffects.run` | 约 353 处（同上粗数） | 确认阶段的状态行在只读窗口里只拼一次，真执行时不走记忆 |
+| `XSmartAI.choose`／`legal` | 约 202／114 处（同上粗数） | 签名和结果不变；没预热时照旧一次算完 |
+| 只改注释：`XState.set_variable`、`add_actor`、`XActor.learn_skill`、`attack_skill_id`、`XGojo.formula`、`XTianqiAffixRoll.roll`、`XTianqiWeakAffix.entry` 附近 | — | 代码没动，只删「默认关」字样 |
 
 ## 可优化（流程／工具／效率）
 
