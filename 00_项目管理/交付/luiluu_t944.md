@@ -220,7 +220,7 @@
 - 上面这组的反向验证：6 处全部变红（枭雄霸气、过饱和、寄生、灰镰各自退回原判定，小怪也免，只补银角漏四骑士）。
 - 返修的反向验证 13 处：两个默认开关各改成关；八个来源（血条表和备注、前缀档、肉山、敌群表、替身表、骑士标记、鸿钧和龙和七印标记、守层者层号）各拿掉；全当首领；免疫不走同一函数；西游档也放宽。第一轮有 5 处没变红，因为现有首领同时被两个来源认到；补了「单个来源也要认」的断言，重跑 5 处全部变红。
 - 原有专项：`xiyou_tianqi_extdot_cap` 23/23、`xiyou_tianqi_boss_neg_hrg_cap` 11/11、`xiyou_t538_hp_audit` 115/115、`xiyou_tianqi_guardian_dot` 23/23、`xiyou_dot` 2259/2259。
-- 云端选测 34 场全过（提交 c2efd1b2d）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51889989540 。之后只改了专项的西游对照和发行空壳特例一行，没再单独跑。首领免疫并进来后又跑一次：提交 1e8b3cf71，选中 220 场全过，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51893931947。整套留给合批。
+- 云端选测 34 场全过（提交 c2efd1b2d）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51889989540 。之后只改了专项的西游对照和发行空壳特例一行，没再单独跑。首领免疫并进来后又跑一次：提交 1e8b3cf71，选中 220 场全过，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51893931947。返修并入 dev.1109 后：提交 99be3e14f，选中 816 场全过，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51902971421。
 - `天启篇数据校验.py` 通过、它的单测 337 条全过（返修后重跑，8 分钟）、`发行空壳.py check` 通过、`语法检查.py` 0 个问题、`工具回归.py` 26 项全过。
 - 没测：没有打整场胜率；`--oracle` 没跑（西游档走同种子对照）。
 
@@ -257,4 +257,5 @@
 - 1e8b3cf71 按血量扣的招首领免疫
 - e7471837f 交付单
 - c315e43b5、686eab161 返修：首领判定收成一个函数、全库断言、补用例
+- 874aad058 逐来源断言、交付单；99be3e14f 并入 main（dev.1109）
 - 交付单更新（本单所在提交）
