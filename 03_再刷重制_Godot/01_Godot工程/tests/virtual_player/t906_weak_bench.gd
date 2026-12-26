@@ -10,6 +10,7 @@ var _scene := ""
 var first := 0
 var tp_add := 10  # 木桩不还手，每回合补这么多 TP（同 T883）
 var mp_refill := false  # T910：--mp-refill 模拟有队友回蓝时的单人木桩
+var hp_pct := 0  # T910 返修：--hp-pct=20 每回合把血量钉在指定百分比
 var pol_filter := ""
 
 
@@ -23,6 +24,8 @@ func _ready() -> void:
 			tp_add = int(a.substr(5))
 		elif a == "--mp-refill":
 			mp_refill = true
+		elif a.begins_with("--hp-pct="):
+			hp_pct = int(a.substr(9))
 		elif a.begins_with("--pol="):
 			pol_filter = a.substr(6)
 		elif a.begins_with("--set="):
@@ -72,8 +75,11 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 			d.hp = floorf(d.mhp)
 		if id != 48:
 			a.hp = floorf(a.mhp)
-		elif mp_refill:
-			a.mp = floorf(a.mmp)
+		else:
+			if mp_refill:
+				a.mp = floorf(a.mmp)
+			if hp_pct > 0:
+				a.hp = maxf(1.0, floorf(a.mhp * float(hp_pct) / 100.0))
 		a.tp = minf(a.max_tp(), a.tp + tp_add)
 		st.tps.append(int(a.tp))
 		lg.start_turn()

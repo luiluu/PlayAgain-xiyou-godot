@@ -11,7 +11,7 @@
   - 施放「炎帝」（1212）后进入「余烬」3 自然回合（再动或加速不提前缩减；余烬内再放炎帝仅刷新回合数、保留已有血焰，至多 2 份）。
   - 余烬期间血焰未满 2 份时，施放「光击阵」（1211）或「野火」（1215）保留原本魔法消耗并另付 5％ 最大生命（扣完不足 1 点则照原样放，不扣血、不减伤、不蓄焰），本招伤害变为 80％ 并蓄 1 份「血焰」；血焰满 2 份后再放这两招照原样施放，不扣血、不减伤。
   - 余烬期间施放「裂焱」（1216）且命中时，引爆全部血焰并散去余烬：每份血焰对主目标追加 1 段火系魔法伤害（魔攻 × 215％，走正常火抗与魔抗结算，不再触发追击、再次释放与玩火）；未命中时血焰与余烬保留至自然结束；主目标在本体或前段追击中被击杀时，后续追击自动转火另一名存活敌人，无存活敌人则作罢；余烬结束、战斗结束、莉娜倒下或换装时血焰清零。
-- 界面与说明三处对齐：卡面（`weak_affix_table.json`）、状态页（`party_status_panel.gd` 追加余烬回合与血焰份数，图标为 0 不新增主界面状态栏条）、点按说明（`tianqi_state_tip.gd` 接入「余烬」「血焰」弹窗并排除「炉余烬」「余烬枝」误标）；技能栏与评估器（`battle_scene.gd`、`skin_battle.gd`、`battle_eval.gd`）改为读取 `XTianqiWeakB5B.hp_cost_info`，在 `replace_mp: false` 时同时显示魔法与额外生命消耗；`smart_ai.gd` 接入 `XTianqiWeakB5B.ai_hold`，自动战斗会围绕「裂焱→炎帝→凡技蓄焰→裂焱引爆」走招。
+- 界面与说明三处对齐：卡面（`weak_affix_table.json`）、状态页（`party_status_panel.gd` 追加余烬回合与血焰份数，图标为 0 不新增主界面状态栏条；`skin_party_status.gd` 与 `skin_card.gd` 接通状态卡说明的词条弹窗）、点按说明（`tianqi_state_tip.gd` 仅在 `extract_hints` 识别到莉娜专属装备、她四招专属投影或她自己的余烬／血焰状态行时开启「余烬」「血焰」弹窗，不再全局扫或逐词排除）；技能栏与评估器（`battle_scene.gd`、`skin_battle.gd`、`battle_eval.gd`）改为读取 `XTianqiWeakB5B.hp_cost_info`，在 `replace_mp: false` 时同时显示魔法与额外生命消耗；`smart_ai.gd` 与 `tianqi_weak_b5b.gd` 接入 `AI_HP_FLOOR = 0.30` 血线保护、余烬内裂焱收尾判断（含血焰引爆）、低血不退普攻与完整出招节奏。
 - 同步更新 `03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`（补 `b5b` 的 `fillers`、`burst` 技能引用与 `cut_pct <= 100` 校验）和 `03_再刷重制_Godot/07_开发环境/发行空壳特例.json`（补 `XTianqiWeakB5B.hp_cost_info` 默认返回）。
 - 玩家可见：启封档莉娜专属词条「燃血」开放并重做为「放炎帝后入余烬，光击阵／野火付 5％ 血降伤 20％ 蓄血焰，裂焱命中引爆追加火伤」；战斗状态页可查看余烬与血焰，卡面上的「余烬」「血焰」可点开看说明。
 
@@ -38,7 +38,8 @@
 | `XBattleScene._list_entry` | 4 处（`git grep -nE '(^\|[^[:alnum:]_])_list_entry[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 4 处逐处结论：`battle_scene.gd:2483` 与 3 处菜单/皮肤/文本测试；改调 `hp_cost_info`，`hp == 0` 时与旧版完全一致，`replace_mp == false` 且 `hp > 0` 时在消耗字样保留 MP 并追加生命消耗，已由 `xiyou_ui_skin_battle` 69/69 验证。 |
 | `XSkinBattle.skin_costs`、`XSkinBattle.left_text` | `skin_costs` 5 处、`left_text` 2 处（`git grep -nE '(^\|[^[:alnum:]_])(skin_costs\|left_text)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 7 处逐处结论：仅 `skin_battle.gd` 内部与 `tests/xiyou_tianqi_weak_b5b.gd`、`tests/xiyou_ui_skin_battle.gd` 调用；`hp_cost_info` 无额外血费时零变化，有额外血费且不免蓝时同时标出 MP 与生命消耗，西游档空壳返回 `{hp:0, replace_mp:false}` 零差异。 |
 | `XSmartAI._choose` | 19 处（`git grep -nE '(^\|[^[:alnum:]_])_choose[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 19 处逐处结论：含 `smart_ai.gd` 3 处、测试 10 处，及 `abyss_merchant/alien_battle/game_end_panel` 6 处同名函数；仅在 `XSmartAI._choose` 叠加 `XTianqiWeakB5B.ai_hold(logic, actor)` 扣留技能列表，非莉娜/未装 `w48`/西游档均返回空数组，不改变任何既有角色决策，已由 `xiyou_tianqi_smart_ai` 95/95 实测验证。 |
-| `XTianqiStateTip.find_spans`、`XTianqiStateTip.popup_data` | `find_spans` 12 处、`popup_data` 6 处（`git grep -nE '(^\|[^[:alnum:]_])(find_spans\|popup_data)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 18 处逐处结论：`skin_card.gd`、`skin_gear_detail.gd`、`battle_scene.gd` 及状态提示专项测试；仅启封档开启时多识别 `TERM_BASE` 虚拟词条「余烬」「血焰」（并排除「炉余烬」「余烬枝」误匹配），不与任何 `States.json` ID 冲突，西游档 `on()` 恒假直接返回空。 |
+| `XTianqiStateTip.extract_hints`、`XTianqiStateTip.find_spans`、`XTianqiStateTip.popup_data` | `extract_hints` 17 处、`find_spans` 17 处、`popup_data` 6 处（`git grep -nE '(^\|[^[:alnum:]_])(extract_hints\|find_spans\|popup_data)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 40 处逐处结论：`help_card.gd`、`tianqi_gear_card.gd`、`skin_card.gd`、`skin_gear_detail.gd`、`skin_party_status.gd` 及状态提示测试；`find_spans` 改为仅当 `hints` 显式携带 `TERM_EMBER`／`TERM_BLOOD` 时才识别「余烬」「血焰」，`extract_hints` 仅对带 `w48` 的装备、带 `w48` 投影的四招和莉娜自己的 `tq_w48_ember`/`tq_w48_blood` 状态行注入这两个词条 ID，其余全库对象零命中，西游档 `on()` 恒假零影响。 |
+| `XSkinCard._body`、`XSkinPartyStatusPanel._fill_card` | `_body` 27 处（含他类同名）、`_fill_card` 5 处（`git grep -nE '(^\|[^[:alnum:]_])(_body\|_fill_card)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 32 处逐处结论：仅 `skin_party_status.gd:_fill_card` 向 `state_card.setup` 传入 `state_hints`，`skin_card.gd:_body` 仅在 `XTianqiStateTip.on() and XTianqiStateTip.has_term_hint(state_hints)` 时对 `desc` 开启状态词扫描，不影响其他任何卡片的 `desc` 渲染；已由 `xiyou_party_status_panel` 19/19 与 `xiyou_tianqi_skill_category` 68/68 验证。 |
 | `XPartyStatusPanel.rows_for` | 28 处（`git grep -nE '(^\|[^[:alnum:]_])rows_for[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 28 处逐处结论：其中 16 处为 `XListPager.rows_for` 同名分页函数，实际调用 `XPartyStatusPanel.rows_for` 共 12 处（含 `party_status_panel.gd`、`skin_party_status.gd`、`side_status.gd` 及 8 处测试）；追加的 `XTianqiWeakB5B.status_rows(b)` 仅在启封档余烬激活时输出条目，且 `icon = 0` 会被 `side_status.gd:83` 自动过滤，保证不增加主界面状态栏图标，已由 `xiyou_party_status_panel` 19/19 验证。 |
 
 ## 数值报告：逐种子分布
@@ -113,24 +114,47 @@
 - 24 回合 1 敌最优比（`ember / ember`）：中位比 **1.0753**，均值 1.0818，中位数 1.0764，最小～最大 1.0262～1.1498，标准差 0.0485（老顺序 `std` 中位比 0.9574）。
 - 24 回合 3 敌最优比（`ember / low`）：中位比 **1.0606**，均值 1.0774，中位数 1.0660，最小～最大 1.0540～1.1091，标准差 0.0242（老顺序 `std` 中位比 0.9496）。
 
+### 返修 1（P2-1 自动战斗血线与收尾、P2-2 全库词条范围）补充测量与反证
+
+#### 1. 自动战斗三种场面重量对照（5 种子，全部计入，无剔除）
+
+| 场面 | 上次 `auto` 中位比（逐种子） | 本次 `auto` 中位比（逐种子） | 变化 | 说明 |
+| --- | --- | --- | --- | --- |
+| 12 回合有回蓝·1 敌 | 1.132（`[1.123, 1.213, 1.132, 1.172, 1.080]`） | **1.132**（`[1.123, 1.213, 1.132, 1.172, 1.080]`） | 0.000 | 满血下与上次逐位一致；超过 110％ 系不戴 `auto` 略低于手操 `std`（最优手操 `ember/std` 为 `1.0975`），未调数 |
+| 12 回合有回蓝·3 敌 | 1.065（`[1.043, 1.076, 1.035, 1.139, 1.146]`） | **1.065**（`[1.043, 1.076, 1.035, 1.139, 1.146]`） | 0.000 | 与上次逐位一致，在 95％～110％ 内 |
+| 28 层首领战·4 人队 | 1.107（`[1.137, 0.946, 1.080, 1.107, 1.117]`） | **1.107**（`[1.137, 0.946, 1.080, 1.107, 1.117]`） | 0.000 | 与上次逐位一致；略超 110％ 同为不戴 `auto` 偏低所致（最优 `ember1/ember` 为 `1.0876`），未调数 |
+| 20％ 钉血·1 敌 12 回合（复核场景） | cc 复核 2 手普攻，前 3 种子 `[1.043, 0.996, 0.991]` | **0 手普攻**，中位比 **1.098**（同种子中位 1.116，5 种子 `[1.146, 1.078, 1.144, 0.990, 1.116]`，前 3 种子 `[1.146, 1.078, 1.144]`） | 普攻清零 | 专项 3 种子（7730/7831/7932）同为 0 手普攻、比值 `[1.011, 1.032, 1.031]` |
+
+#### 2. 15％ 血开打 6 回合逐回合记录与说明
+
+- 专项 1 敌 6 回合不回血逐回合：`T1:sk=1216(15%->15%)`、`T2:sk=1212(15%->15%)`、`T3:sk=1215(15%->10%)`、`T4:sk=1216(10%->10%)`、`T5:sk=1215(10%->10%)`、`T6:sk=1211(10%->10%)`（0 手普攻）。
+- **第 3 回合仍付血 1 次（15％→10％）的原因**：莉娜自身仅有 4 招主动技能（`1211`、`1212`、`1215`、`1216`），T1 施放 `1216`（冷却 3）、T2 施放 `1212`（冷却 6，进余烬）后，T3 时 `1216` 与 `1212` 均在冷却，可用技能只剩要付血的凡技 `1211`／`1215` 与普攻 `1`；按第 3 条「不能因此退成普攻」，T3 仍选凡技。T4 `1216` 就绪后因低于 `AI_HP_FLOOR=30%` 立即引爆 1 份血焰并散去余烬，T4～T6 血量维持 10％ 不再继续掉血（对比复核旧版连付 2 次跌到 5％）；若额外学有不付血的同档技能（如专项中的 `315`），则 T3 选不付血招、全程不掉血。
+
+#### 3. 全库「余烬」「血焰」扫描与反证
+
+- 全库扫描 `Skills`、`Weapons`、`Armors`、`Items`、`States`（含 `skill_rework.json` 的 `10624 模组-偏时迸发` 与 `余烬枝`／`实验炉余烬`／`丹炉余烬`）：
+  - 非莉娜命中：**0 条**（`10124`、`10126`、`10134`、`10142`、`10159`、`10624`、防具 `4976` 全为 0 命中）。
+  - 仅剩莉娜 8 处：`w48` 装备卡正文、`w48` 补充行、投影后的四招（`1211`、`1212`、`1215`、`1216`）、她自己的战斗状态页两行（`tq_w48_ember`、`tq_w48_blood`）。
+- 反证（在工作树临时改回旧写法实跑 `xiyou_tianqi_weak_b5b` 后立即还原）：
+  - P2-1 恢复旧 `ai_hold` 与 `smart_ai` 扣招：8 条新增断言全红（`221/229`：`w48_ai_finish_b0/b1`、`w48_ai_low_b0_yandi_free/b0_no_hold/b1_detonate`、`w48_ai_15pct_no_atk`、`w48_ai_20pct_no_atk` 出现 4 手普攻、`w48_ai_20pct_ge_1` 跌至 `[0.881, 0.891, 0.885]`）。
+  - P2-2 恢复旧全局扫＋炉／枝排除：`w48_tip_full_db_no_false_hit` 变红（`228/229`），直接报出 7 条非莉娜条目（`10124`、`10126`、`10134`、`10142`、`10159`、`10624`、`Armors:4976`）＋纯文本 `每场余烬生命 +10`。
+
 ## 验证
 
 - 静态与数据校验：
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（`天启篇数据校验：全部通过`）
-  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（`发行空壳：160 个脚本，1761 个函数都有`）
+  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（`发行空壳：160 个脚本，1763 个函数都有`）
 - 本机 Godot 专项与直接相关场景（均带 `--headless --audio-driver Dummy` 并经 `占槽.py --label T910` 运行）：
-  - `xiyou_tianqi_weak_b5b`：217/217
-  - `xiyou_tianqi_weak_affix`：101/101
-  - `xiyou_tianqi_weak_b3_mix`：26/26
-  - `xiyou_tianqi_weak_0b`：124/124
-  - `xiyou_party_status_panel`：19/19
-  - `xiyou_ui_skin_battle`：69/69
-  - `xiyou_tianqi_smart_ai`：95/95
-  - `xiyou_tianqi_smart_ai_eval`：70/70
-  - `xiyou_battle`（隔离临时 `HOME`，核西游档零差异）：9/9
-- 云端：没跑云端。原因：按公共规矩 v1.13 与本单交单要求，车道只跑专项与直接相关的 9 场场景，整套回归留给合批。
+  - `xiyou_tianqi_weak_b5b`：229/229（返修 1 复跑）
+  - `xiyou_tianqi_smart_ai`：95/95（返修 1 复跑）
+  - `xiyou_party_status_panel`：19/19（返修 1 复跑）
+  - `xiyou_tianqi_skill_category`：68/68（返修 1 复跑）
+  - `xiyou_battle`（隔离临时 `HOME`，核西游档零差异）：9/9（返修 1 复跑）
+  - 首轮已跑通过且返修未动部分：`xiyou_tianqi_weak_affix` 101/101、`xiyou_tianqi_weak_b3_mix` 26/26、`xiyou_tianqi_weak_0b` 124/124、`xiyou_ui_skin_battle` 69/69、`xiyou_tianqi_smart_ai_eval` 70/70
+- 云端：没跑云端。原因：按公共规矩 v1.13 与本单交单要求，车道只跑专项与直接相关场景，整套回归留给合批。
 
 ## 本分支提交
 
 - `90b49c942` T910 莉娜专属「燃血」重做为蓄焰引爆并打开词条（启封）
-- 本交付单提交（见 `git log 27e5d303f..luiluu/t910`）
+- `d412592bb` T910 补交付单 luiluu_t910.md
+- 返修 1 提交（P2-1 自动战斗血线与收尾、P2-2 词条范围收窄与交付单更新；见 `git log 27e5d303f..luiluu/t910`）

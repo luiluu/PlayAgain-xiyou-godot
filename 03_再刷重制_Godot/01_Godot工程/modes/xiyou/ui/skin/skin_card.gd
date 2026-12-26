@@ -1002,8 +1002,9 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			y += nh + 4
 	if desc != "":
 		y += 8
+		var desc_scan := XTianqiStateTip.on() and XTianqiStateTip.has_term_hint(state_hints)
 		for part in (desc.split("\n", false) if fold else PackedStringArray([desc])):
-			y = _paragraph(t, body, part, y, x0, w, XUiSkin.FS_AUX_MAX, XUiSkin.TEXT_2 if fold else XUiSkin.TEXT, bottom, [], dry)
+			y = _paragraph(t, body, part, y, x0, w, XUiSkin.FS_AUX_MAX, XUiSkin.TEXT_2 if fold else XUiSkin.TEXT, bottom, [], dry, -1.0, desc_scan)
 	for sec in sections:
 		var has_title := str(sec.get("title", "")) != ""
 		var min_sec_h := (SECTION_H if has_title else 14.0) + (roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.5) if (not dry and has_title) else 0.0)

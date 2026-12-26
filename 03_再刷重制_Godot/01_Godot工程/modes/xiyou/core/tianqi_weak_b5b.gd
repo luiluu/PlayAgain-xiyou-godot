@@ -129,36 +129,92 @@ static func status_rows(b: XBattler) -> Array:
 	return out
 
 
+## T910 自动战斗付血保护线：再付一次燃血生命后剩余生命比例低于此值，不再为攒血焰扣裂焱
+const AI_HP_FLOOR := 0.30
+
+
+## 自动战斗用：这招此刻要付燃血生命，且付完后剩余生命比例 >= AI_HP_FLOOR
+static func _ai_bleed_safe(logic, a, skill: Dictionary) -> bool:
+	var cost := int(hp_cost_info(logic, a, skill).hp)
+	if cost <= 0:
+		return false
+	return (float(a.hp) - float(cost)) / maxf(1.0, float(a.mhp)) >= AI_HP_FLOOR
+
+
+## 自动战斗用：裂焱本体（有血焰就连引爆一起算，目标倒下转火下一活敌）能否直接收掉场上全部剩余敌人
+static func _ai_burst_finishes(logic, a, burst_eval: Dictionary, cur: int, ai) -> bool:
+	if ai == null:
+		return false
+	var foes: Array = logic.alive(logic.enemies)
+	if foes.is_empty():
+		return false
+	var cast := _blood_cast() if cur > 0 else {}
+	var ev = ai.eval_core() if cur > 0 else null
+	for mi in foes.size():
+		var rem := []
+		for f in foes:
+			rem.append(float(f.hp) + float(ai.shield_points(f)))
+		rem[mi] -= float(ai.expected_damage(a, foes[mi], burst_eval))
+		for _k in range(cur):
+			var ti := mi if rem[mi] > 0.0 else -1
+			if ti < 0:
+				for j in foes.size():
+					if rem[j] > 0.0:
+						ti = j
+						break
+			if ti < 0:
+				break
+			var t = foes[ti]
+			rem[ti] -= float(ev.expected_damage(a, t, cast, float(ev.raw_value(a, t, cast)), 1.0))
+		if rem.all(func(x): return float(x) <= 0.0):
+			return true
+	return false
+
+
 ## 智能选招（XSmartAI.choose）：戴着燃血时走「先裂焱→炎帝→凡技蓄焰×2→裂焱引爆」顺序，返回本回合暂缓施放的技能号列表
-static func ai_hold(logic, a, candidates: Array, long_fight: bool) -> Array:
+static func ai_hold(logic, a, candidates: Array, long_fight: bool, ai = null) -> Array:
 	if not XTianqiWeakB5A.acting(logic, a, "w48"):
 		return []
 	var yandi := _n("w48", "skill")
 	var burst := _n("w48", "burst")
 	var cap := _n("w48", "cap")
-	var has_skill := func(sid: int) -> bool:
-		return candidates.any(func(c): return not bool(c.get("item", false)) and int(c.rec.get("id", 0)) == sid)
-	var left := ember(logic, a)
-	if left <= 0:
-		# 不在余烬中且非一招收尾：裂焱和炎帝都就绪先放裂焱；裂焱已在冷却且炎帝就绪则立刻放炎帝进余烬
-		if long_fight and has_skill.call(yandi):
-			var fs := (_p("w48").get("fillers", []) as Array).map(func(x): return int(x))
-			return fs + [yandi] if has_skill.call(burst) else fs
-		return []
-	var cur := blood(logic, a)
-	var has_charge := false
+	var fs := (_p("w48").get("fillers", []) as Array).map(func(x): return int(x))
+	var burst_cand := {}
+	var has_yandi := false
 	for c in candidates:
 		if bool(c.get("item", false)):
 			continue
 		var sid := int(c.rec.get("id", 0))
-		if _is("w48", "fillers", sid) and int(hp_cost_info(logic, a, c.rec).hp) > 0:
-			has_charge = true
+		if sid == yandi:
+			has_yandi = true
+		elif sid == burst:
+			burst_cand = c
+	var has_burst := not burst_cand.is_empty()
+	var left := ember(logic, a)
+	if left <= 0:
+		# 不在余烬中且非一招收尾：裂焱和炎帝都就绪先放裂焱；裂焱已在冷却且炎帝就绪则立刻放炎帝进余烬
+		if long_fight and has_yandi:
+			return fs + [yandi] if has_burst else fs
+		return []
+	var cur := blood(logic, a)
+	# 1. 余烬里先看能不能收掉：裂焱本体（有血焰就连引爆一起算）能打倒剩下的全部敌人，直接收尾不扣它
+	if has_burst and _ai_burst_finishes(logic, a, burst_cand.get("eval", burst_cand.rec), cur, ai):
+		return fs + [yandi]
+	if not long_fight:
+		return []
+	var has_safe_charge := false
+	for c in candidates:
+		if bool(c.get("item", false)):
+			continue
+		var sid := int(c.rec.get("id", 0))
+		if _is("w48", "fillers", sid) and _ai_bleed_safe(logic, a, c.rec):
+			has_safe_charge = true
 			break
-	# 血焰已满或余烬只剩最后 1 回合且已有血焰：裂焱就绪就立刻引爆，暂缓凡技和炎帝
-	if cur > 0 and (cur >= cap or left == 1) and has_skill.call(burst):
-		return (_p("w48").get("fillers", []) as Array).map(func(x): return int(x)) + [yandi]
-	# 余烬还有至少 2 回合、血焰未满且付得起血放凡技：先用凡技蓄焰，暂缓裂焱和炎帝
-	if left >= 2 and cur < cap and has_charge:
+	# 2. 血焰已满、余烬只剩最后 1 回合、或再付一次血会低于 AI_HP_FLOOR（30%）且已有血焰：裂焱就绪立刻引爆
+	if cur > 0 and (cur >= cap or left == 1 or not has_safe_charge) and has_burst:
+		return fs + [yandi]
+	# 3. 余烬还有至少 2 回合、血焰未满且付完血仍 >= AI_HP_FLOOR：先用凡技蓄焰，暂缓裂焱和炎帝
+	if left >= 2 and cur < cap and has_safe_charge:
 		return [burst, yandi]
 	return []
 

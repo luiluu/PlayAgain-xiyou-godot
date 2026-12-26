@@ -32,12 +32,18 @@ const _STATE_ALIASES := {
 }
 
 const MARK_STATE := 1067  # 戮仙印记
-## T910：启封专属词条机制词（不占 States 表与主界面状态栏条，只在启封档点开看说明；低于 XSkinCard.TIP_BASE）
+## T910：启封专属词条机制词（不占 States 表与主界面状态栏条，只在莉娜专属卡面／四招专属行／她自己的状态页由 hints 显式启用）
 const TERM_BASE := 8000000
+const TERM_EMBER := 8000001
+const TERM_BLOOD := 8000002
 const _TERMS := {
-	"余烬": 8000001,
-	"血焰": 8000002,
+	"余烬": TERM_EMBER,
+	"血焰": TERM_BLOOD,
 }
+
+
+static func has_term_hint(hints: Array) -> bool:
+	return hints.any(func(x): return int(x) >= TERM_BASE)
 
 static var _idx_built := false
 static var _idx_stamp := -1
@@ -146,6 +152,14 @@ static func extract_hints(obj: Dictionary) -> Array:
 		var sp := XTianqiSkills.spec(sid)
 		for st_id in sp.get("self_states", []):
 			add_id.call(int(st_id))
+	# T910（P2-2）：余烬／血焰只在莉娜专属装备卡、她四招的专属投影、她自己的状态页里认，不全局扫
+	if XTianqiWeakAffix.enabled("w48"):
+		var is_w48_gear := XTianqiWeakAffix.item_key(obj) == "w48"
+		var is_w48_skill := str(obj.get(XTianqiWeakAffix.VIEW_MARK, "")) == "w48"
+		var is_w48_status := str(obj.get("id", "")) in ["tq_w48_ember", "tq_w48_blood"]
+		if is_w48_gear or is_w48_skill or is_w48_status:
+			for tid in _TERMS.values():
+				add_id.call(int(tid))
 	return out
 
 
@@ -188,6 +202,8 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 	var hint_base := []
 	for hid in hints:
 		var id := int(hid)
+		if id >= TERM_BASE:
+			continue
 		var st := XDB.rec("States", id)
 		var nm := str(st.get("name", "")).strip_edges()
 		if nm.length() < 2 or nm.is_valid_int() or effect_text(st) == "":
@@ -269,11 +285,11 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 				"color": state_color(st_id),
 				"turns_override": NO_TURNS if _is_immune(text, idx) else _extract_inline_turns(text, idx + nlen),
 			})
-	# 3. 启封专属词条机制词（T910：余烬／血焰，仅启封档且过滤实验炉余烬、丹炉余烬、余烬枝等无关词）
+	# 3. 启封专属词条机制词（T910 P2-2：余烬／血焰只在 hints 明确携带对应词条 ID 时才认，不再逐词排除）
 	for tnm in _TERMS:
-		if not text.contains(tnm):
-			continue
 		var tid := int(_TERMS[tnm])
+		if not hints.has(tid) or not text.contains(tnm):
+			continue
 		var nlen := str(tnm).length()
 		var pos := 0
 		while pos <= text.length() - nlen:
@@ -286,7 +302,7 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 				if used[k] != 0:
 					conflict = true
 					break
-			if conflict or not _term_ok(text, tnm, idx, idx + nlen):
+			if conflict:
 				continue
 			for k in range(idx, idx + nlen):
 				used[k] = 1
@@ -300,15 +316,6 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 			})
 	hits.sort_custom(func(a, b): return int(a.start) < int(b.start))
 	return hits
-
-
-static func _term_ok(text: String, term: String, start: int, end: int) -> bool:
-	if term == "余烬":
-		if start > 0 and text[start - 1] == "炉":
-			return false
-		if end < text.length() and text[end] == "枝":
-			return false
-	return true
 
 
 ## 「免疫混乱、魅惑」里的状态不是挂上的，弹窗只讲它是什么，不写回合和净化

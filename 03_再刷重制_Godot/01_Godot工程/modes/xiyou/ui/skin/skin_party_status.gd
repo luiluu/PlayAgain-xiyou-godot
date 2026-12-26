@@ -238,8 +238,9 @@ func _fill_card() -> void:
 	var row: Dictionary = shown[list.index]
 	var dt := XTianqiElementEffects.state_detail(int(row.get("id", 0)))
 	var dsecs := [{"title": "完整规则", "rows": [{"text": dt, "color": XUiSkin.TEXT}]}] if dt != "" else []
+	var sh := XTianqiStateTip.extract_hints(row) if XTianqiStateTip.on() else []
 	state_card.setup({"icon": XUiSkin.icon(int(row.icon)), "title": str(row.name), "title_color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT,
-		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections, "detail_sections": dsecs})
+		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections, "detail_sections": dsecs, "state_hints": sh})
 
 
 ## 人物属性一节：元素属性＋各元素承伤（XPowerPanel 同一份取数，去掉开头「人物属性：」）。

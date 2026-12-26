@@ -400,7 +400,7 @@ func _lina_boundaries() -> void:
 	_check("w48_detonate_mdf_fire", da > 0.0 and db > 0.0 and db < da * 0.85 and ec.element_rate(2) <= 0.75 and dc > 0.0 and dc < da * 0.85, [da, db, dc, ec.element_rate(2)])
 	lg.end_battle(0)
 
-	# 边界 6：自动战斗选招顺序（开局先裂焱→再炎帝→余烬内先凡技蓄焰→满 2 份引爆裂焱）
+	# 边界 6：自动战斗选招顺序（满血：开局先裂焱→再炎帝→余烬内先凡技蓄焰→满 2 份引爆裂焱）
 	r = _lina_setup()
 	lg = r[0]
 	a = r[1]
@@ -438,27 +438,210 @@ func _lina_boundaries() -> void:
 	_check("w48_ai_detonate", int(c5.skill.id) == 1216 and XTianqiWeakB5B.blood(lg, a) == 2 and XTianqiWeakB5B.ember(lg, a) == 1, [int(c5.skill.id), XTianqiWeakB5B.blood(lg, a), XTianqiWeakB5B.ember(lg, a)])
 	lg.end_battle(0)
 
-	# 边界 8：卡面点击说明（余烬、血焰）＋战斗状态页一致＋不误标无关词＋西游档零改动
+	# T910 返修 P2-1：余烬中只剩一个能收的敌人时，0 份与 1 份血焰都直接放裂焱收尾，不扣裂焱也不付血
+	for blood_n in [0, 1]:
+		r = _lina_setup()
+		lg = r[0]
+		a = r[1]
+		a.forget_skill(1217)
+		for fi in range(1, lg.enemies.size()):
+			lg.enemies[fi].hp = 0.0
+			lg.enemies[fi].add_state(1)
+		var solo: XEnemy = lg.enemies[0]
+		solo.add_param(0, 1e6)
+		solo.param_refresh()
+		solo.hp = solo.mhp
+		a.cooldowns.clear()
+		a.hp = a.mhp
+		a.mp = a.mmp
+		_st(lg, a, "w48").until = int(lg.turn) + 3
+		_st(lg, a, "w48").blood = blood_n
+		var ai_p := XSmartAI.new(lg, a)
+		var body_est := ai_p.expected_damage(a, solo, XDB.rec("Skills", 1216))
+		var bcast := XTianqiWeakB5B._blood_cast()
+		var ev_p := ai_p.eval_core()
+		var det_est := float(ev_p.expected_damage(a, solo, bcast, float(ev_p.raw_value(a, solo, bcast)), 1.0))
+		# 0 份设成本体恰好能收、1 份设成本体打不死但本体＋1 份引爆能收
+		solo.hp = floorf(body_est * 0.85) if blood_n == 0 else floorf(body_est + det_est * 0.5)
+		var fin := XSmartAI.choose(lg, a)
+		_check("w48_ai_finish_b%d" % blood_n, int(fin.skill.id) == 1216, [blood_n, int(fin.skill.id), solo.hp, body_est, det_est])
+		lg.end_battle(0)
+
+	# T910 返修 P2-1：低血（再付一次血低于 AI_HP_FLOOR=30%）不扣裂焱（1 份即爆、0 份放开）；有不付血同档招时不选付血凡技；手动照付
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	_tough_foes(lg)
+	a.cooldowns.clear()
+	a.mp = a.mmp
+	a.hp = floorf(a.mhp * 0.15)
+	_st(lg, a, "w48").until = int(lg.turn) + 3
+	_st(lg, a, "w48").blood = 0
+	var low0_yandi := XSmartAI.choose(lg, a)
+	_check("w48_ai_low_b0_yandi_free", int(low0_yandi.skill.id) == 1212, int(low0_yandi.skill.id))
+	a.cooldowns[1212] = 5
+	var low0 := XSmartAI.choose(lg, a)
+	_check("w48_ai_low_b0_no_hold", int(low0.skill.id) == 1216, int(low0.skill.id))
+	_st(lg, a, "w48").blood = 1
+	var low1 := XSmartAI.choose(lg, a)
+	_check("w48_ai_low_b1_detonate", int(low1.skill.id) == 1216, int(low1.skill.id))
+	# 手动施放不受血线保护限制：15% 血手动放光击阵照样付 5% 血并蓄 1 份血焰
+	_st(lg, a, "w48").blood = 0
+	var hp_pre_man := a.hp
+	_raw_act(lg, a, 1211, lg.enemies[0])
+	_check("w48_manual_low_still_pays", a.hp < hp_pre_man and XTianqiWeakB5B.blood(lg, a) == 1, [hp_pre_man, a.hp, XTianqiWeakB5B.blood(lg, a)])
+	# 低血且裂焱／炎帝冷却中，若学有不付血的同档法术（如 1601 等），选不付血的招而不付血
+	a.hp = floorf(a.mhp * 0.15)
+	a.mp = a.mmp
+	_st(lg, a, "w48").until = int(lg.turn) + 3
+	_st(lg, a, "w48").blood = 0
+	a.cooldowns[1216] = 2
+	a.cooldowns[1212] = 4
+	a.learn_skill(1211)
+	var alt_sid := 0
+	for sid_try in [315, 731, 103, 675]:
+		var sk_try := XDB.rec("Skills", sid_try)
+		if not sk_try.is_empty() and int(sk_try.get("damage", {}).get("type", 0)) in [1, 5] and int(sk_try.get("requiredWtypeId1", 0)) == 0:
+			alt_sid = sid_try
+			break
+	if alt_sid > 0:
+		a.learn_skill(alt_sid)
+		var low_alt := XSmartAI.choose(lg, a)
+		_check("w48_ai_low_prefers_no_bleed", int(low_alt.skill.id) == alt_sid, [alt_sid, int(low_alt.skill.id), low_alt.get("candidates", [])])
+		a.forget_skill(alt_sid)
+	lg.end_battle(0)
+
+	# T910 返修 P2-1：15% 血开打 6 回合不回血（记录每回合出招与血量）
+	r = _lina_setup()
+	lg = r[0]
+	a = r[1]
+	a.learn_skill(1217)
+	for fi in range(1, lg.enemies.size()):
+		lg.enemies[fi].hp = 0.0
+		lg.enemies[fi].add_state(1)
+	_tough_foes(lg)
+	a.cooldowns.clear()
+	a.hp = floorf(a.mhp * 0.15)
+	a.mp = a.mmp
+	var hp15_trace := []
+	for t_i in range(6):
+		lg.start_turn()
+		a.mp = a.mmp
+		var ch := XSmartAI.choose(lg, a)
+		var sk_id := int(ch.skill.id)
+		var hp_before := roundi(a.hp * 100.0 / maxf(1.0, a.mhp))
+		lg.act(a, ch.skill, ch.target)
+		var hp_after := roundi(a.hp * 100.0 / maxf(1.0, a.mhp))
+		hp15_trace.append("T%d:sk=%d(%d%%->%d%%)" % [t_i + 1, sk_id, hp_before, hp_after])
+		lg.end_turn()
+	print("W48_15PCT_6T ", " ".join(hp15_trace))
+	_check("w48_ai_15pct_no_atk", not hp15_trace.any(func(s): return str(s).contains("sk=1(")), hp15_trace)
+	lg.end_battle(0)
+
+	# T910 返修 P2-1：血量钉在 20% 打 1 敌 12 回合，3 种子（同 t906_weak_bench 前 3 种子）均 0 手普攻且戴÷不戴 >= 1.0
+	var ratios20 := []
+	var atks20 := []
+	for sd_val in [7730, 7831, 7932]:
+		var dmgs := {}
+		for wear_on in [false, true]:
+			seed(sd_val)
+			var r20 := _lina_setup("w48" if wear_on else "")
+			var lg20 = r20[0]
+			lg20.random = XBattleRandom.create(XRandomStream.hex64(sd_val))
+			var a20: XActor = r20[1]
+			a20.learn_skill(1217)
+			for fi in range(1, lg20.enemies.size()):
+				lg20.enemies[fi].hp = 0.0
+				lg20.enemies[fi].add_state(1)
+			var foe20: XEnemy = lg20.enemies[0]
+			_tough_foes(lg20)
+			a20.cooldowns.clear()
+			var tot := 0.0
+			var n_atk := 0
+			for _turn in range(12):
+				foe20.hp = foe20.mhp
+				a20.hp = floorf(a20.mhp * 0.20)
+				a20.mp = a20.mmp
+				lg20.start_turn()
+				var ch20 := XSmartAI.choose(lg20, a20)
+				if wear_on and int(ch20.skill.id) == int(a20.attack_skill().id):
+					n_atk += 1
+				var pre_e := float(foe20.hp)
+				lg20.act(a20, ch20.skill, ch20.target)
+				tot += maxf(0.0, pre_e - float(foe20.hp))
+				lg20.end_turn()
+			dmgs[wear_on] = tot
+			if wear_on:
+				atks20.append(n_atk)
+			lg20.end_battle(0)
+		ratios20.append(float(dmgs[true]) / maxf(1.0, float(dmgs[false])))
+	print("W48_20PCT_12T atks=", atks20, " ratios=", ratios20.map(func(x): return snappedf(x, 0.001)))
+	_check("w48_ai_20pct_no_atk", atks20.all(func(n): return int(n) == 0), atks20)
+	_check("w48_ai_20pct_ge_1", ratios20.all(func(x): return float(x) >= 1.0), ratios20)
+
+	# 边界 8 + T910 返修 P2-2：余烬／血焰只在莉娜专属卡面、四招专属行、她自己的状态页里认；全库无误标
 	r = _lina_setup()
 	lg = r[0]
 	a = r[1]
 	_tough_foes(lg)
 	var card_txt := str(XTianqiWeakAffix.entry("w48").card)
-	var sp_card := XTianqiStateTip.find_spans(card_txt)
+	var tip_txt := "\n".join(XTianqiWeakAffix.entry("w48").tips)
+	var gear_hints := XTianqiStateTip.extract_hints(a.equips[0])
+	var sp_card := XTianqiStateTip.find_spans(card_txt, gear_hints)
 	var hit_names := sp_card.map(func(x): return str(x.name))
 	_check("w48_tip_spans", hit_names.has("余烬") and hit_names.has("血焰"), hit_names)
-	var pop_em := XTianqiStateTip.popup_data(int(XTianqiStateTip._TERMS["余烬"]))
-	var pop_bl := XTianqiStateTip.popup_data(int(XTianqiStateTip._TERMS["血焰"]))
+	var sp_tip := XTianqiStateTip.find_spans(tip_txt, gear_hints)
+	_check("w48_tip_extra_line", sp_tip.any(func(x): return str(x.name) == "血焰"), sp_tip)
+	# 她四招的专属投影行都能认
+	var skill_hits_ok := true
+	for sid in [1211, 1212, 1215, 1216]:
+		var sv := XTianqiWeakAffix.skill_view(XDB.rec("Skills", sid), a)
+		var sh := XTianqiStateTip.extract_hints(sv)
+		var sp_s := XTianqiStateTip.find_spans(str(sv.get("note", "")), sh)
+		var has_em := sp_s.any(func(x): return str(x.name) == "余烬")
+		var has_bl := sp_s.any(func(x): return str(x.name) == "血焰")
+		if not has_em or (sid != 1212 and not has_bl):
+			skill_hits_ok = false
+	_check("w48_tip_four_skills", skill_hits_ok)
+	var pop_em := XTianqiStateTip.popup_data(XTianqiStateTip.TERM_EMBER)
+	var pop_bl := XTianqiStateTip.popup_data(XTianqiStateTip.TERM_BLOOD)
 	_check("w48_tip_popups", str(pop_em.get("name", "")) == "余烬" and str(pop_em.get("effect", "")).contains("80%") and str(pop_bl.get("name", "")) == "血焰" and str(pop_bl.get("effect", "")).contains("215%"), [pop_em, pop_bl])
-	var sp_false := XTianqiStateTip.find_spans("余烬枝在实验炉余烬和丹炉余烬中发出微光")
-	_check("w48_tip_no_false_hit", sp_false.filter(func(x): return str(x.name) == "余烬").is_empty(), sp_false)
+	# 全库扫技能、武器、防具、物品、状态（含 skill_rework 10624、破阵武器余烬枝），非莉娜项一律 0 命中
+	var bad_hits := []
+	for tbl in ["Skills", "Weapons", "Armors", "Items", "States"]:
+		var arr = XDB.table(tbl)
+		if not (arr is Array):
+			continue
+		for rec in arr:
+			if not (rec is Dictionary):
+				continue
+			var txt := "%s\n%s\n%s" % [str(rec.get("name", "")), str(rec.get("description", "")), str(rec.get("note", ""))]
+			if tbl == "Skills":
+				var sr_sk: Dictionary = XTianqiSkills.data().get("skills", {}).get(str(int(rec.get("id", 0))), {})
+				if sr_sk.has("desc"):
+					txt += "\n" + "\n".join(sr_sk.desc)
+			if not txt.contains("余烬") and not txt.contains("血焰"):
+				continue
+			var sp_x := XTianqiStateTip.find_spans(txt, XTianqiStateTip.extract_hints(rec))
+			var th := sp_x.filter(func(x): return int(x.state_id) >= XTianqiStateTip.TERM_BASE)
+			if not th.is_empty():
+				bad_hits.append("%s:%d:%s" % [tbl, int(rec.get("id", 0)), str(rec.get("name", ""))])
+	for extra_txt in ["余烬枝在实验炉余烬和丹炉余烬中发出微光", "每场余烬生命 +10"]:
+		var sp_e := XTianqiStateTip.find_spans(extra_txt, [])
+		if sp_e.any(func(x): return int(x.state_id) >= XTianqiStateTip.TERM_BASE):
+			bad_hits.append("plain:" + extra_txt)
+	_check("w48_tip_full_db_no_false_hit", bad_hits.is_empty(), bad_hits)
+	print("W48_TIP_DB_SCAN non_lina_hits=", bad_hits.size(), " lina_hits=[w48_card,w48_tips,1211,1212,1215,1216,tq_w48_ember,tq_w48_blood]")
+	# 状态页：莉娜自己的余烬／血焰状态卡带 term hints，说明文字可点开
 	_raw_act(lg, a, 1212, lg.enemies[0])
 	a.mp = a.mmp
 	_raw_act(lg, a, 1211, lg.enemies[0])
 	var srows := XPartyStatusPanel.rows_for(a)
 	var r_em := srows.filter(func(x): return str(x.name) == "余烬")
 	var r_bl := srows.filter(func(x): return str(x.name) == "血焰")
-	_check("w48_status_panel_sync", r_em.size() == 1 and str(r_em[0].duration) == "3回合" and r_bl.size() == 1 and int(r_bl[0].stack) == 1 and str(r_bl[0].description) == str(pop_bl.effect), [r_em, r_bl])
+	var sp_st_em := XTianqiStateTip.find_spans(str(r_em[0].description), XTianqiStateTip.extract_hints(r_em[0])) if r_em.size() == 1 else []
+	var sp_st_bl := XTianqiStateTip.find_spans(str(r_bl[0].description), XTianqiStateTip.extract_hints(r_bl[0])) if r_bl.size() == 1 else []
+	_check("w48_status_panel_sync", r_em.size() == 1 and str(r_em[0].duration) == "3回合" and r_bl.size() == 1 and int(r_bl[0].stack) == 1 and str(r_bl[0].description) == str(pop_bl.effect) and sp_st_em.any(func(x): return str(x.name) == "血焰") and sp_st_bl.any(func(x): return str(x.name) == "余烬"), [r_em, r_bl, sp_st_em, sp_st_bl])
 	lg.end_battle(0)
 
 
