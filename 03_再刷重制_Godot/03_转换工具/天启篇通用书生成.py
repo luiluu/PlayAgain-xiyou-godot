@@ -417,7 +417,8 @@ def passive_row(sk, ce_skills, skills, states, system):
         elif key == 'passiveCrHarmRi':
             output[key] = str((8, 10, 12)[rank] * sign)
         elif key.startswith(('passiveELUP', 'Element Amplify')):
-            output[key] = f'{(8 if sid == 3687 else element) * sign}%'
+            # 技能备注里的 Element Amplify 没人读（YEP 只扫状态、装备、角色、职业），书上一律写 passiveELUP（T943）
+            output['passiveELUP%02d' % int(re.search(r'\d+$', key)[0])] = f'{(8 if sid == 3687 else element) * sign}%'
         elif key.startswith('SkillTypesDvup'):
             output[key] = f'{(10 if sid == 2666 else generic) * sign}%'
         elif key.startswith(('SkillPass', 'SkETypeHarmRi')):
