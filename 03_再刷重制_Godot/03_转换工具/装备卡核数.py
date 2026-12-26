@@ -27,7 +27,7 @@ NAMELESS = {6289: "往生秘传枪法"}   # 护摩之杖把普攻换成的那一
 DB = ROOT / "01_Godot工程/modes/xiyou/generated/db"
 
 
-RACES = {1: "野兽", 2: "亡灵", 3: "人形", 4: "龙族", 5: "元素", 6: "恶魔", 7: "巨人", 8: "灵魂", 9: "植物", 10: "妖精"}
+RACES = {1: "野兽", 2: "亡灵", 3: "人形", 4: "龙族", 5: "元素", 6: "恶魔", 7: "巨人", 8: "灵魂", 9: "植物", 10: "妖精", 11: "机械", 12: "外界"}
 
 
 def fmt(v):
@@ -85,7 +85,10 @@ def expect(v):
             x[i] += t["value"]
         elif code == 23 and i in (6, 7):
             rate[i] = rate.get(i, 1.0) * t["value"]
+    hrg_cap = CAPS.get("regen", {}).get("actor_pct", 10.0) / 100.0
     for i, n in x.items():
+        if i == 7 and n > 0:
+            n = min(n, hrg_cap)   # P2-10：装备自带正回生与状态同走 10% 上限（回魔不封）
         if abs(n) > 1e-9:
             out[(sign(n), XP[i])] = "特性 22"
     if 6 in rate and 7 in rate and abs(rate[6] - rate[7]) < 1e-9:
@@ -171,16 +174,20 @@ def expect(v):
     return out
 
 
-def suits(v, member):
-    """套装：说明里写的件数档都在卡上，总件数＝全库挂这套的不同名装备数。"""
+def suits(v, member, tpl_suits):
+    """套装：说明里写的件数档都在卡上（98 套模板套按 suit_template.json 的启封档位核），总件数＝全库挂这套的不同名装备数。"""
     bad = []
     names = [b for a, b in v["card"]["suits"] if a == ""]
     for t in names:
         m = re.search(r"共 (\d+) 件$", t)
         if m and int(m.group(1)) not in {len(member[s]) for s in v["suits"]}:
             bad.append("%s 应为 %s 件" % (t, [len(member[s]) for s in v["suits"]]))
-    want = sorted(int(m) for r in v["rows"] for m in re.findall(r"^套装[：:]?[^（(\n]*[（(](\d+)件?[）)]", r[1], re.M))
     got = sorted(int(a[:-2]) for a, b in v["card"]["suits"] if a.endswith(" 件"))
+    if v["suits"] and all(str(s) in tpl_suits for s in v["suits"]):
+        if not got:
+            bad.append("模板套卡面缺少件数档 %s" % v["suits"])
+        return bad
+    want = sorted(int(m) for r in v["rows"] for m in re.findall(r"^套装[：:]?[^（(\n]*[（(](\d+)件?[）)]", r[1], re.M))
     if set(want) - set(got):
         bad.append("件数档 说明 %s，卡面 %s" % (want, got))
     return bad
@@ -204,9 +211,10 @@ def main():
     SKILLS.update({r["id"]: r["name"] for r in json.loads((DB / "Skills.json").read_text(encoding="utf8")) if r})
     pan, bad, n, atk, ns = panel(), [], 0, 0, 0
     kinds = collections.Counter()
+    tpl_suits = json.loads((DATA / "suit_template.json").read_text(encoding="utf8")).get("suits", {})
     member = collections.defaultdict(set)
     for v in d.values():
-        for x in v["all_suits"]:
+        for x in (v["suits"] or v["all_suits"]):
             member[x].add(v["name"])
     for k, v in d.items():
         if not v["card"]:
@@ -224,7 +232,7 @@ def main():
                 bad.append("%s %s：%s 应为 %s，卡面 %s（%s）" % (k, v["name"], want[1], want[0], near, why))
         if v["card"]["suits"]:
             ns += 1
-            bad += ["%s %s：%s（套装）" % (k, v["name"], x) for x in suits(v, member)]
+            bad += ["%s %s：%s（套装）" % (k, v["name"], x) for x in suits(v, member, tpl_suits)]
         for i in tags(v["note"], r"<Replace Attack:\s*(\d+)>"):
             i = int(i)
             if i in pan:
