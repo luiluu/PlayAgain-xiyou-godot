@@ -550,7 +550,7 @@ def fmt_num(v):
     return "{:,}".format(int(head)) + ("." + tail if tail else "")
 
 
-def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_pool, combat_rules, put):
+def check_state_details(k, v, card, states, abs_sx, abs_ref, abs_rule, split_caps, live_pool, combat_rules, put):
     """通道五：对装备挂上的每个状态逐项核对「六维、增伤/爆伤（含 self 封顶）、承伤/减伤（含我方相加与敌方屏蔽）、命中闪避/敌方暴击上限、回血封顶/首领掉血封顶、归池/停用（含停用禁写增伤）、再动清理、复活概率、吸血倍率、持续回合、效果程序、去重」"""
     note = v["note"]
     push_pats = [
@@ -691,8 +691,16 @@ def check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_po
                         continue
                     want_s = fmt_num(abs(pv)) + "%"
                 elif len(abs_ref) == 8 and abs_ref[i] > 0:
-                    q = int(abs(raw_v) / abs_ref[i] * 100.0 + 0.5)
-                    pv = max(1, q) * (1 if raw_v > 0 else -1)
+                    # T946：表里没有或原数对不上的，六维按 base.shuxing_rule 现算（同 XTianqiBase.shuxing_calc），生命、魔法照参考值
+                    q = abs(raw_v) / abs_ref[i] * 100.0
+                    low = 1
+                    if i >= 2 and abs_rule:
+                        r = abs_rule
+                        q = abs(raw_v) / r["ref"] * 100.0
+                        if q > r["knee"]:
+                            q = min(r["cap"], r["knee"] + (q - r["knee"]) * (r["cap"] - r["knee"]) / (r["full"] / r["ref"] * 100.0 - r["knee"]))
+                        low = 1 if new_sx.get("food") else r["min"]
+                    pv = max(low, int(q + 0.5)) * (1 if raw_v > 0 else -1)
                     want_s = fmt_num(abs(pv)) + "%"
                 else:
                     want_s = fmt_num(abs(raw_v))
@@ -939,6 +947,7 @@ def check(d):
     abs_sx = {int(e["id"]): e for e in abs_data.get("entries", []) if e.get("kind") == "state_shuxing"}
     ref_d = abs_data.get("base", {}).get("shuxing_ref", {})
     abs_ref = [float(ref_d.get(sk, 0.0)) for sk in ("mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk")]
+    abs_rule = abs_data.get("base", {}).get("shuxing_rule", {})
     dl_data = json.loads((MODE / "tianqi_data/damage_ledger.json").read_text(encoding="utf8"))
     split_caps = dl_data["split_caps"]
     live_pool = {int(e["id"]): e for e in dl_data.get("state_confirm_class", {}).get("pool", [])}
@@ -966,7 +975,7 @@ def check(d):
         v["zero"] = zero
         v["amp0"] = lambda e, v=v: not v["yep"].get("elementAmplify", {}).get(str(e)) and not v["yep"].get("elementAmplifyN", {}).get(str(e))   # 实战视图里这一系已经是 0
         # 通道五：状态六维、增伤/封顶、承伤(含敌方屏蔽/我方相加)、命中闪避(含敌方暴击上限)、回血/首领掉血封顶、归池/停用、再动清理、复活概率、吸血倍率、持续回合、效果程序逐项比对
-        check_state_details(k, v, card, states, abs_sx, abs_ref, split_caps, live_pool, combat_rules, put)
+        check_state_details(k, v, card, states, abs_sx, abs_ref, abs_rule, split_caps, live_pool, combat_rules, put)
         # 通道 5f（P2-12）：换普攻招式自带 <HP Life Steal> 按启封实算倍率核对（如 W:466 30% -> 450%）
         for m_ra in re.finditer(r"<Replace Attack:\s*(\d+)>", v["note"]):
             sk_ra = skills.get(int(m_ra.group(1)), {})

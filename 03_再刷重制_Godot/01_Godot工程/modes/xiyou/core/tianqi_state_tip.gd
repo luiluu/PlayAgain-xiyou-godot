@@ -324,6 +324,9 @@ static func state_color(state_id: int) -> Color:
 static func effect_text(st: Dictionary) -> String:
 	if st.is_empty():
 		return ""
+	if XTianqiGearCard.state_fx_on():  # T946 返修：启封五处共用一个出处，下面是西游档和回退用的旧写法
+		var now := XTianqiGearCard.state_text(st)
+		return "" if now == str(st.get("name", "")).strip_edges() else now  # 说明只把名字又写一遍的（看破、苍印）不弹
 	var id := int(st.get("id", 0))
 	# 1. 启封元素效果状态优先走 XTianqiElementEffects.state_detail（唯一权威来源）
 	var elem_dt := XTianqiElementEffects.state_detail(id)
@@ -338,7 +341,7 @@ static func effect_text(st: Dictionary) -> String:
 		return _clean_state_text(re_note)
 	# 戮仙印记的加成写在伤害结算里（battle_logic 认 5576、5577 两招），状态数据里没有可读的字：倍率从同一处取
 	if id == MARK_STATE and XStateEffects.FIX_MARK_5576:
-		return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
+		return mark_text()
 	# 3. 补充从备注标签实读（覆盖原版无 <StateNote> 也无 traits 的 19 个技能状态）
 	var note := str(st.get("note", ""))
 	if note == "":
@@ -417,6 +420,11 @@ static func effect_text(st: Dictionary) -> String:
 				if rp > 0:
 					parts.append("受到生命伤害 −%d%%" % rp)
 	return _clean_state_text("；".join(PackedStringArray(parts)))
+
+
+## 戮仙印记的加成：倍率从结算同一处取
+static func mark_text() -> String:
+	return "受到%s的伤害 ×%s" % ["".join(XStateEffects.CHAIN_SKILLS.map(func(x): return "「%s」" % XDB.rec("Skills", x).get("name", ""))), String.num(XStateEffects.MARK_FACTOR).trim_suffix(".0")]
 
 
 static func _humanize_formula(expr: String) -> String:

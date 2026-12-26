@@ -230,7 +230,7 @@ static func _kind_cached(id: int, st: Dictionary, passive: bool) -> String:
 ## 状态数据不变（同号同一条），按号缓存；画面快照每条日志都要算。天启篇改写过的状态另存（state_key，T566）：
 ## 两种存档的说明不同，同一次开游戏里换档不能串
 static func _visible_cached(id: int, st: Dictionary) -> bool:
-	var key := XTianqiSkills.state_key(id)
+	var key = [XTianqiSkills.state_key(id), XTianqiGearCard.STATE_FX_ONE]
 	if not _visible_cache.has(key):
 		_visible_cache[key] = visible_state(st)
 	return _visible_cache[key]
@@ -249,7 +249,14 @@ static func visible_state(st: Dictionary) -> bool:
 
 
 ## stateDescription 不为空：<StateNote> 或描述（去掉转义码与标签后），否则能写出说明的特性，否则 1 号或有行动限制
+## 启封问同一个函数写不写得出东西（T946 返修）：只有 <G_ShuXing> 的状态以前整条不显示
 static func has_description(st: Dictionary) -> bool:
+	if XTianqiGearCard.state_fx_on():
+		if XTianqiGearCard.state_text(st) == "":
+			return false
+		if int(st.get("iconIndex", 0)) > 0 or XPower.state_params(st).any(func(x): return float(x) != 0.0):
+			return true
+		# 没图标、原来也不列的内部号（命运-火1、终30……）不新露出来
 	var m := _re_note.search(str(st.get("note", "")))
 	var raw := m.get_string(1) if m != null else str(st.get("description", ""))
 	if _re_strip.sub(raw, "", true).strip_edges() != "":

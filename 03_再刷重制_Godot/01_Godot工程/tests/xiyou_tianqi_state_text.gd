@@ -1,0 +1,278 @@
+extends Node
+## 【cc·T946 返修·未经审查】启封状态「实际改了什么」五处一致且等于实战数：我方状态页（XPartyStatusPanel.rows_for）、首领面板（XBossStatus.entries）、
+## 战斗侧栏（XSideStatus.visible_state）、状态弹窗（XTianqiStateTip.effect_text）、装备卡（XTianqiGearCard.state_effect／push_rows）。
+## 实战数从真人身上量：把状态挂上去读 param_state、traits_pi、xparam、sparam、受击脚本，再跟文字里的数对；T946 开、关各量一遍；西游档逐字照旧。
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+const C := preload("res://modes/xiyou/core/tianqi_gear_card.gd")
+const STAT := {"最大生命": [0], "最大魔法": [1], "物攻": [2], "物抗": [3], "魔攻": [4], "魔抗": [5], "敏捷": [6], "幸运": [7], "双攻": [2, 4], "双抗": [3, 5], "全属性": [0, 1, 2, 3, 4, 5, 6, 7]}
+const XP := {"闪避": [1], "暴击率": [2], "暴击闪避": [3], "魔闪": [4], "反射": [5], "反击": [6], "全闪避": [1, 3, 4]}
+const EL := ["火焰", "寒冰", "大地", "雷电", "自然", "奥术", "神圣", "黑暗"]
+const SP := {"仇恨": 0, "受疗": 2, "魔耗": 4, "充能": 5}
+## 受击脚本不是固定倍数（看防御、看剩余生命、封到 1 点、反伤），文字不写成百分比
+const REACT_SKIP := [1701, 1702, 1668]
+## 小A 复核抽查的 15 个
+const PICK := [13, 67, 139, 150, 153, 295, 461, 655, 768, 769, 776, 789, 791, 813, 818]
+var passed := 0
+var total := 0
+var _res := {}
+
+
+func _check(n: String, ok: bool, got = "") -> void:
+	total += 1
+	passed += 1 if ok else 0
+	if not ok:
+		print("✗ ", n, " ", str(got).left(900))
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _rx(p: String) -> RegEx:
+	if not _res.has(p):
+		_res[p] = RegEx.create_from_string(p)
+	return _res[p]
+
+
+func _names() -> Array:
+	var out := []
+	for r in XDB.table("States"):
+		if r is Dictionary and str(XDB.rec("States", int(r.id)).get("name", "")) != "":
+			out.append(int(r.id))
+	for k in XTianqiSkills.data().get("new_states", {}):
+		out.append(int(k))
+	return out
+
+
+## 文字里某组名目写的百分比，按格连乘
+func _read(text: String, table: Dictionary) -> Array:
+	var out := []
+	out.resize(8)
+	out.fill(1.0)
+	for part in text.split("，"):
+		for m in _rx("^(?:下[^：]*：|每层)?([\\x{4e00}-\\x{9fff}]+) ([+−])([\\d.]+)%$").search_all(part.strip_edges()):
+			for i in table.get(m.get_string(1), []):
+				out[i] *= 1.0 + (1.0 if m.get_string(2) == "+" else -1.0) * float(m.get_string(3)) / 100.0
+	return out
+
+
+func _taken_text(text: String) -> Array:
+	var out := [1.0, 1.0]
+	for m in _rx("(所有伤害|物理|魔法)承伤 ([+−])([\\d.]+)%").search_all(text):
+		for k in 2:
+			if m.get_string(1) in ["所有伤害", ["物理", "魔法"][k]]:
+				out[k] *= 1.0 + (1.0 if m.get_string(2) == "+" else -1.0) * float(m.get_string(3)) / 100.0
+	return out
+
+
+func _wear(b: XBattler, ids: Array) -> void:
+	b.state_ids.clear()
+	b.state_ids.append_array(ids)
+	b.param_mark_dirty()
+	b.param_refresh()
+
+
+func _near(a: Array, b: Array, idx: Array) -> bool:
+	return idx.all(func(i): return absf(float(a[i]) - float(b[i])) < 0.0006)
+
+
+## 挂着这个状态时八项各乘几（<G_ShuXing> 换算 × 特性 21）；固定数（计数器状态）不在这里
+func _stat_real(b: XBattler, base: Array) -> Array:
+	var out := []
+	for i in 8:
+		out.append((1.0 + b.traits_pi(21, i) - base[i]) * (1.0 + b.param_state(i, 1000000.0, 0.0) / 1000000.0))
+	return out
+
+
+func _run() -> void:
+	var kit := Kit.new("tianqi_state_text")
+	var s := Kit.new_game()
+	s.map_id = 4
+	var a: XActor = s.actor(int(s.party[0]))
+	a.change_level(81)
+	var foe := XEnemy.new()
+	foe.enemy_id = 1
+	var ids := _names()
+	_check("全库状态扫到的够多", ids.size() > 1990, ids.size())
+	_keep_list(ids)
+	var gs := ids.filter(func(id): return XPower.state_params(XDB.rec("States", id)).any(func(x): return float(x) != 0.0))
+	_check("六维状态够多", gs.size() > 250, gs.size())
+	for tune in [true, false]:
+		XTianqiBase.TUNE_T946 = tune
+		var bad := _sweep(a, foe, ids if tune else gs, tune)
+		for k in bad:
+			_check("T946 %s：%s" % ["开" if tune else "关", k], (bad[k] as Array).is_empty(), [bad[k].size(), bad[k].slice(0, 8)])
+	XTianqiBase.TUNE_T946 = true
+	_picks(a, foe)
+	_layers(a)
+	# 撤掉这次的统一写法，上面的断言要红
+	C.STATE_FX_ONE = false
+	var old := _sweep(a, foe, gs, true)
+	_check("撤掉统一函数会红", old["六维＝实战"].size() > 100 and old["五处同一句"].size() > 100 and old["改了六维的都显示"].size() > 50, old.keys().map(func(k): return [k, old[k].size()]))
+	C.STATE_FX_ONE = true
+	_west(ids)
+	kit.teardown()
+	print('TEST_RESULT={"passed":%d,"total":%d}' % [passed, total])
+	get_tree().quit.call_deferred(0 if passed == total else 1)
+
+
+## 补进说明里的分句：每一条都要真能在那个状态的说明里找到
+func _keep_list(ids: Array) -> void:
+	var miss := []
+	for id in C.STATE_NOTE_KEEP:
+		for p in C.STATE_NOTE_KEEP[id]:
+			if not ids.has(id) or _rx(p).search(C._state_note_raw(XDB.rec("States", id))) == null:
+				miss.append([id, p])
+	_check("登记的补句都在说明里", miss.is_empty(), miss)
+
+
+func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
+	var bad := {"六维＝实战": [], "闪避暴击等＝实战": [], "倍率＝实战": [], "承伤＝实战": [], "元素承伤＝实战": [], "五处同一句": [], "首领面板六维＝实战": [], "改了六维的都显示": []}
+	_wear(a, [])
+	_wear(foe, [])
+	var b21 := range(8).map(func(i): return a.traits_pi(21, i))
+	var f21 := range(8).map(func(i): return foe.traits_pi(21, i))
+	var b22 := range(8).map(func(i): return a.traits_sum(22, i))
+	var b11 := range(11).map(func(i): return a.traits_pi(11, i))
+	var bsp := range(10).map(func(i): return a.sparam(i))
+	var s6 := range(2, 8)
+	for id in ids:
+		var st := XDB.rec("States", id)
+		if id == 1 or XTianqiElementEffects.state_detail(id) != "":
+			continue  # 无法战斗、元素效果（XTianqiElementEffects.state_detail 自己就是结算同源）
+		_wear(a, [id])
+		_wear(foe, [id])
+		var tip := XTianqiStateTip.effect_text(st)
+		var eng := str(XTianqiBase.abs_entry("state_shuxing", id).get("new", {}).get("mode", "")) == "raw"
+		var rows := XPartyStatusPanel.rows_for(a).filter(func(r): return r.id is int and r.id == id)
+		var page := str(rows[0].description) if not rows.is_empty() else ""
+		var boss := ""
+		for r in XBossStatus.entries(foe):
+			if r.id is int and r.id == id:
+				boss = str(r.description)
+		var card := C.state_effect(st, true)
+		if not eng:
+			var real := _stat_real(a, b21)
+			for t in [tip, page, card] if page != "" else [tip, card]:
+				if not _near(_read(t, STAT), real, range(8)) and not (t == card and card == ""):
+					bad["六维＝实战"].append([id, t, real])
+					break
+			if not _near(_read(boss, STAT), _stat_real(foe, f21), range(8)):
+				bad["首领面板六维＝实战"].append([id, boss])
+			if page == "" and not _near(real, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], s6) and XSideStatus._re_hidden.search(str(st.name)) == null and not str(st.name).is_valid_int() \
+					and not str(st.name).contains("战斗形象"):
+				bad["改了六维的都显示"].append([id, st.name])
+		# 五处同一句：弹窗＝状态页＝装备卡（装备卡写不出来的留装备自己的原句）＝侧栏显不显示
+		if XBattler.floor_stackable(id):
+			tip = tip.trim_prefix("每层")  # 可叠的：没有持有者写每层，有持有者写它身上的总数
+			card = card.trim_prefix("每层")
+		if tip == "" and page == str(st.name).strip_edges():
+			tip = page  # 说明只有名字的不弹窗
+		if page != "" and page != tip or card != "" and card != tip or (page != "") != XSideStatus.visible_state(st):
+			bad["五处同一句"].append([id, tip, page, card])
+		elif boss != "无说明" and C.state_effect(st, false, true).trim_prefix("每层") not in ["", boss.trim_prefix("每层")]:
+			bad["五处同一句"].append([id, "首领", boss])
+		var xt := _read(tip, XP)
+		if range(1, 7).any(func(i): return absf(float(xt[i]) - 1.0 - (a.traits_sum(22, i) - b22[i])) > 0.0006):
+			bad["闪避暴击等＝实战"].append([id, tip, range(1, 7).map(func(i): return a.traits_sum(22, i) - b22[i])])
+		for n in SP:
+			var m := _rx("(?:^|，)(?:下[^：]*：|每层)?" + n + " ×([\\d.]+)").search(tip)
+			var v: float = a.traits_pi(23, SP[n]) * (1.0 + a.traits_pi(11, 10) - b11[10] if n == "受疗" else 1.0)
+			if absf((float(m.get_string(1)) if m != null else 1.0) - v) > 0.006:
+				bad["倍率＝实战"].append([id, n, tip, v])
+		var el := {}
+		for m in _rx("([\\x{4e00}-\\x{9fff}、]+)承伤 ([+−])([\\d.]+)%").search_all(tip):
+			for n in (EL if m.get_string(1) == "所有元素" else Array(m.get_string(1).split("、"))):
+				el[n] = (1.0 if m.get_string(2) == "+" else -1.0) * float(m.get_string(3)) / 100.0
+		if range(2, 10).any(func(e): return absf(maxf(-float(b11[e]), float(el.get(EL[e - 2], 0.0))) - (a.traits_pi(11, e) - b11[e])) > 0.0006):
+			bad["元素承伤＝实战"].append([id, tip, range(2, 10).map(func(e): return a.traits_pi(11, e) - b11[e])])
+		if not id in REACT_SKIP:
+			var tk := []
+			for k in 2:
+				var ctx := {"attacker": foe, "defender": a, "item": {"hitType": k + 1, "damage": {"type": 1}}, "value": 1000000.0, "execute": false}
+				var hit := 1.0
+				if st.get("effects", []).any(func(e): return str(e.get("phase", "")) == "react" and str(e.get("op", "")) in ["mul", "value_program"]):
+					hit = XStateEffects.run_one("react", a, st, ctx) / 1000000.0
+				tk.append((1.0 + a.sparam(6 + k) - bsp[6 + k]) * hit * XTianqiSkills.state_taken_mult(a))
+			var tt := _taken_text(tip)
+			var phys: float = tk[0] * (1.0 + a.traits_pi(11, 1) - b11[1])  # 「物理承伤」也可能是物理这一系的元素承伤
+			if absf(tt[1] - tk[1]) > 0.0015 or absf(tt[0] - tk[0]) > 0.0015 and absf(tt[0] - phys) > 0.0015:  # 蓝染 720 另有千分之一转魔法
+				bad["承伤＝实战"].append([id, tip, tk])
+	_wear(a, [])
+	return bad
+
+
+func _picks(a: XActor, foe: XEnemy) -> void:
+	for id in PICK:
+		var st := XDB.rec("States", id)
+		_wear(a, [id])
+		_wear(foe, [id])
+		var got := [XTianqiStateTip.effect_text(st), C.state_effect(st, true)]
+		got.append_array(XPartyStatusPanel.rows_for(a).map(func(r): return r.description))
+		got.append_array(XBossStatus.entries(foe).map(func(r): return r.description))
+		_check("抽查 %d 五处一样" % id, got.size() == 4 and got.all(func(t): return t == got[0]) and XSideStatus.visible_state(st), got)
+	_wear(a, [])
+	_check("67 号停滞写 −5%", XTianqiStateTip.effect_text(XDB.rec("States", 67)) == "敏捷 −5%，暴击率 −20%" and str(XTianqiSkills.data().states["67"].state_note).contains("敏捷 −5%"), XTianqiStateTip.effect_text(XDB.rec("States", 67)))
+	# 说明写了、实战没有的：不再写假数
+	for id in [25, 103, 178, 227, 241, 834, 1320]:
+		_check("%d 实战没效果就不写数" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)) == "没有数值效果", XTianqiStateTip.effect_text(XDB.rec("States", id)))
+	# 状态上的 passiveSPBST 减伤结算不读：哪天战斗接上了，这条会红，把 XTianqiGearCard.STATE_SPBST_LIVE 改成 true
+	_wear(a, [])
+	var b6 := a.sparam(6)
+	_wear(a, [1021])
+	_check("状态减伤标签：结算读不读跟开关一致", (absf(a.sparam(6) - b6) > 0.001) == C.STATE_SPBST_LIVE, [b6, a.sparam(6)])
+	for id in [115, 285, 854, 963]:
+		_check("%d 减伤没生效就不写" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)) == "没有数值效果" and C.state_effect(XDB.rec("States", id)) == "")
+	# 脚本里才有的条件照留
+	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下一招：所有伤害 +30%"]]:
+		_check("%d 条件没丢" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
+	# 装备卡：开关一关整张退回旧数
+	var row := func() -> String: return "".join(C.push_rows("<PushState0769:100%>").map(func(r): return str(r.text)))
+	var now: String = row.call()
+	XTianqiBase.TUNE_T946 = false
+	var off: String = row.call()
+	XTianqiBase.TUNE_T946 = true
+	_check("装备卡开 −27%、关退回 −91%／−94%", now.contains("双抗 −27%") and off.contains("物抗 −91%") and off.contains("魔抗 −94%") and not off.contains("27%"), [now, off])
+
+
+## 层数、谁施加的
+func _layers(a: XActor) -> void:
+	var id := 1323
+	_wear(a, [id])
+	a.state_floors[id] = 3
+	a.param_mark_dirty()
+	a.param_refresh()
+	var d := XPartyStatusPanel.rows_for(a)
+	_check("隐月三层写三层的数", d.size() == 1 and str(d[0].description) == "暴击率 +6%" and XTianqiStateTip.effect_text(XDB.rec("States", id)) == "每层暴击率 +2%", d)
+	a.state_floors.erase(id)
+	_wear(a, [677])
+	var own := C.state_text(XDB.rec("States", 677), a)
+	var mate := XEnemy.new()
+	a.state_origins[677] = weakref(mate)
+	var other := C.state_text(XDB.rec("States", 677), a)
+	a.state_origins.erase(677)
+	_check("自己挂的按自带上限、别人挂的不封", own != other and own == C.state_effect(XDB.rec("States", 677), true) and other == C.state_effect(XDB.rec("States", 677), false), [own, other])
+	_wear(a, [])
+
+
+## 西游档：开关开、关逐字一样（不走新函数）
+func _west(ids: Array) -> void:
+	XState.current = XState.new_game(3, 1, [8])
+	var diff := []
+	var n := 0
+	for id in ids:
+		var st := XDB.rec("States", id)
+		if st.is_empty():
+			continue
+		n += 1
+		var foe := XEnemy.new()
+		foe.enemy_id = 1
+		foe.state_ids.append(id)
+		var got := []
+		for on in [true, false]:
+			C.STATE_FX_ONE = on
+			got.append([XPartyStatusPanel.description(st), XSideStatus.visible_state(st), XTianqiStateTip.effect_text(st), XBossStatus.entries(foe).map(func(r): return r.description), C.state_effect(st), C.state_effect(st, false, true)])
+		C.STATE_FX_ONE = true
+		if got[0] != got[1]:
+			diff.append([id, got])
+	_check("西游档 %d 个状态逐字不变" % n, n > 1900 and diff.is_empty(), [diff.size(), diff.slice(0, 3)])

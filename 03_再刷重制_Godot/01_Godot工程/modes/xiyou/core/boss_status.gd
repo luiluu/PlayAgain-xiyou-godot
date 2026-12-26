@@ -194,6 +194,8 @@ static func entries(b) -> Array:
 			desc = note_block(note, "ステートヘルプ")
 		if desc == "":
 			desc = trait_text(state)
+		if XTianqiGearCard.state_fx_on():  # T946 返修：启封写这个状态实际改了什么，不抄说明
+			desc = XTianqiGearCard.state_text(XZhenqi.pojia_state(state, b.zq_pojia_rate) if id == XZhenqi.POJIA_STATE else state, b)
 		rows.append({"id": id, "kind": panel_kind(state), "name": clean(state.name), "icon": int(state.get("iconIndex", 0)),
 			"stack": " · ".join(meta), "turns": duration(turns, state),
 			"remaining": float(turns) if counted and finite else INF,

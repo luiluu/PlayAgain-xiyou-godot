@@ -241,6 +241,9 @@ static func _collect(v: Dictionary) -> Dictionary:
 			var n2 := XActor._num(v.meta.passiveIRUP)
 			var rw := XTianqiDrop.rework_value(int(v.get("id", 0)))
 			raw["drop"] = (n2 if not is_nan(rw) and is_equal_approx(rw, n2) else XTianqiDrop.tier(n2)) / 100.0
+	if v.has("restriction") and STATE_SPBST_LIVE and state_fx_on():
+		for m in _rx("<passiveSPBST(\\d):\\s*([+-]?[\\d.]+)%?\\s*>").search_all(str(v.get("note", ""))):
+			raw["s" + m.get_string(1)] = float(raw.get("s" + m.get_string(1), 1.0)) + float(m.get_string(2)) / 100.0
 	if v.has("restriction"):  # 状态上的吸血倍率标签（<DBHPLSteal: N%>，如极度冰寒 60%）
 		for m in _rx("(?i)<DBHPLSteal:\\s*([+-]?[\\d.]+)%>").search_all(str(v.get("note", ""))):
 			raw["steal"] = float(raw.get("steal", 1.0)) * (float(m.get_string(1)) / 100.0)
@@ -1032,33 +1035,25 @@ static func _state_regen_text(st: Dictionary) -> String:
 	return "每回合回复 %s 生命" % body if body != "" else ""
 
 
-## 从状态 <G_ShuXing> 按实战同一函数 XPower.state_params + XTianqiBase.shuxing_value 口径实算六维/八维增减
-static func _state_shuxing_vals(st: Dictionary) -> Dictionary:
+## 从状态 <G_ShuXing> 实算八项增减：百分比取 XTianqiBase.shuxing_pct（和结算同一个数，T946 开、关都跟着走），
+## 计数器状态（mode＝raw）、备注百分比回退、西游档照原数。ceng＝层数（XBattler.param_state 乘的那个）
+static func _state_shuxing_vals(st: Dictionary, ceng := 1.0) -> Dictionary:
 	var gsx: Array = XPower.state_params(st)
 	var id := int(st.get("id", 0))
 	var pcts := {}
 	var flats := {}
-	var shux_on := XTianqiBase.shuxing_on()
-	var e := XTianqiBase.abs_entry("state_shuxing", id) if shux_on else {}
-	var mode := str(e.get("new", {}).get("mode", "")) if not e.is_empty() else ""
-	var note_pct := bool(e.get("new", {}).get("note_pct", false)) if not e.is_empty() else false
-	var orig = e.get("orig") if not e.is_empty() else null
-	var pa = e.get("new", {}).get("pct") if not e.is_empty() else null
-	var ref := XTianqiBase.shuxing_ref() if shux_on else []
+	var e := XTianqiBase.abs_entry("state_shuxing", id)
+	var n: Dictionary = e.get("new", {})
+	var fixed: bool = not XTianqiBase.shuxing_on() or str(n.get("mode", "")) == "raw" or (n.get("note_pct", false) and not XTianqiBase.SHUXING_NOTE_PCT)
 	for i in 8:
 		var raw := float(gsx[i])
 		if raw == 0.0:
 			continue
-		if not shux_on or mode == "raw" or (note_pct and not XTianqiBase.SHUXING_NOTE_PCT):
-			flats[i] = raw
-		elif orig is Array and orig.size() == 8 and pa is Array and pa.size() == 8 and float(orig[i]) == raw:
-			if float(pa[i]) != 0.0:
-				pcts[i] = float(pa[i]) / 100.0
-		elif ref.size() == 8 and float(ref[i]) > 0.0:
-			var q := floorf(absf(raw) / float(ref[i]) * 100.0 + 0.5)
-			pcts[i] = maxf(1.0, q) * signf(raw) / 100.0
+		var p := 0.0 if fixed else XTianqiBase.shuxing_pct(id, i, raw)
+		if p != 0.0:
+			pcts[i] = p * ceng / 100.0
 		else:
-			flats[i] = raw
+			flats[i] = raw * ceng
 	return {"pct": pcts, "flat": flats}
 
 
@@ -1093,8 +1088,133 @@ static func _fmt_param_group(vals: Dictionary, is_pct: bool) -> Array:
 	return out
 
 
-## 状态的效果：一律从真实数据结构实算（不盲抄原版 <StateNote>），自身施加的状态按 self 线封顶，对敌人施加的状态按实战敌方规则过滤
-static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -> String:
+## ---- T946 返修：「这个状态在当前档实际改了什么」只有这一个出处 ----
+## 我方状态页、首领面板、战斗侧栏、状态弹窗、装备卡五处都读 state_effect／state_text，不各写各的。
+## 数字一律从结算读的数据实算；手写说明（state_note）、原版 <StateNote> 只在实算没有东西时用，或补下面登记过的「数据里读不出、脚本里真有」的分句。
+## 回退：STATE_FX_ONE = false（五处退回各自原来的写法）。西游档从不走这里
+static var STATE_FX_ONE := true
+## 说明里的这几句实算读不出（脚本、条件、次数），实战确有，原样补在后面：状态号 → 正则（写哪段取哪段）
+const STATE_NOTE_KEEP := {
+	10: ["受到伤害醒来"], 107: ["受到伤害醒来"], 2507: ["受到伤害醒来"], 1119: ["受到伤害小概率醒来"], 1129: ["受到伤害小概率醒来"],
+	119: ["施放后第 2 个回合额外行动 1 次"], 902: ["另回复施加者魔法攻击×10的生命（浮动±20%）"], 1038: ["封印头盔、护甲、裤子和鞋子"], 1045: ["持续5次行动"],
+	1099: ["每场一次"], 1178: ["每场一次"], 1302: ["每有一名存活队友承受伤害 −4%，最多 −13%", "抢先出手"], 1828: ["反弹受到伤害的30%（首领减半）"],
+	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%", "持续两个自然回合"], 2680: ["本回合没有剩余充能", "只能防御"],
+	2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
+	2771: ["与界王拳、其他形态不叠加"], 2772: ["与界王拳、其他形态不叠加"], 2773: ["与界王拳、其他形态不叠加"], 2774: ["与界王拳、其他形态不叠加", "战斗结束时倒下"],
+}
+## 只管下一次的：实算写不出「下次」，加在最前面
+const STATE_LEAD := {230: "下次出手：", 973: "下一击：", 2721: "下一招："}
+
+
+## 状态备注上的 <passiveSPBST6/7: −N%>（大海庇护 115、寒霜屏障 285、秋蝉识名 854、真言护盾 963、打不倒我 1021 的减伤）：
+## 结算 XActor.sparam 只从技能上收这个标签，挂在状态上不生效，所以不写。战斗接上以后改成 true（专项 xiyou_tianqi_state_text 会红着提醒）
+static var STATE_SPBST_LIVE := false
+
+
+static func _dead_spbst(st: Dictionary) -> bool:
+	return not STATE_SPBST_LIVE and str(st.get("note", "")).contains("<passiveSPBST")
+
+
+static func state_fx_on() -> bool:
+	return STATE_FX_ONE and XTianqi.active(XState.current)
+
+
+## 状态上写的说明（手写 state_note 先，原版 <StateNote> 后），去掉转义和标签
+static func _state_note_raw(st: Dictionary) -> String:
+	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(int(st.get("id", 0))), {}).get("state_note", ""))
+	if re_note != "":
+		return re_note
+	var m := _rx("(?i)<(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>([\\s\\S]*?)</(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>").search(str(st.get("note", "")))
+	return XGearQuery.text(m.get_string(1) if m != null else str(st.get("description", ""))).strip_edges()
+
+
+## 状态页、首领面板、侧栏、弹窗用：state_effect；实算没有东西的（剧情标记、形态、脚本结算）才写原说明。
+## holder＝挂着它的人（按层数、谁施加的算）；没有持有者（技能说明里点开的）写一层的数
+static func state_text(st: Dictionary, holder: XBattler = null) -> String:
+	if st.is_empty():
+		return ""
+	var id0 := int(st.get("id", 0))
+	if not is_same(st, XDB.rec("States", id0)):  # 破甲·真气换过倍率的视图：每人不同，现算
+		return _state_text_now(st, holder)
+	# 首领面板、侧栏每帧都问：同一条状态、同样层数记下来
+	var key := [XTianqiSkills.state_key(id0), holder is XEnemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0),
+		holder.state_floor(id0) if holder != null else 0, holder.state_data.get("_stateCounter", {}).get(str(id0)) if holder != null else null,
+		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK]
+	if not _state_text_memo.has(key):
+		_state_text_memo[key] = _state_text_now(st, holder)
+	return _state_text_memo[key]
+
+
+static var _state_text_memo := {}
+
+
+static func _state_text_now(st: Dictionary, holder: XBattler) -> String:
+	var id := int(st.get("id", 0))
+	var enemy := holder is XEnemy
+	var eff := state_effect(st, not enemy and not (holder != null and XTianqiLedger.state_by_other(holder, id)), enemy, holder)
+	if eff != "":
+		return eff
+	if id == 1:
+		return "生命归零，无法行动；复活后解除"
+	if id == XTianqiStateTip.MARK_STATE and XStateEffects.FIX_MARK_5576:  # 戮仙印记的加成写在伤害结算里
+		return XTianqiStateTip.mark_text()
+	var note := _state_note_raw(st)
+	if note == "":
+		return ""
+	if enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
+		return ""
+	if _dead_spbst(st) or not _has_complex_program(st) and not _has_script(st) and _rx(_STAT_CLAIM).search(note) != null:
+		return "没有数值效果"  # 说明写了加减属性，数据里却没有一处生效（如冰冷 IV「敏捷-15」）：照写就是假数
+	return _clean(note)
+
+
+const _STAT_CLAIM := "(?i)(?:物攻|魔攻|双攻|物防|魔防|双防|物抗|魔抗|双抗|敏捷|幸运|属性|最大生命值|最大魔法值|\\b(?:atk|def|mat|mdf|agi|luk|mhp|mmp)\\b)[^，；。]{0,8}\\d|回合结束时(?:造成|扣除)"
+
+
+static func _has_script(st: Dictionary) -> bool:
+	return st.get("effects", []).any(func(e): return e is Dictionary and not str(e.get("op", "")) in ["noop", "syntax_error", "costume_image", "costume_restore", "costume_form_remove"])
+
+
+## 挂着时受到的直接伤害乘几：[物理, 魔法]。脚本 react 里只写了固定倍数的（×0.7 一类）按结算同一个解释器试算；看人、看变量、带随机的不算（那些留说明）
+static func _state_taken(st: Dictionary) -> Array:
+	var out := [1.0, 1.0]
+	for e in st.get("effects", []):
+		if not e is Dictionary or str(e.get("phase", "")) != "react":
+			continue
+		if str(e.get("op", "")) == "mul":
+			for k in 2:
+				out[k] *= float(e.k)
+		elif str(e.get("op", "")) == "value_program" and _plain_program(e.get("program")):
+			var dummy := XEnemy.new()
+			for k in 2:
+				var c := {"user": dummy, "target": dummy, "origin": dummy, "phase": "react", "state_id": int(st.get("id", 0)), "item": {"hitType": k + 1, "damage": {"type": 1}}, "variables": {}, "switches": {}}
+				var r: Dictionary = XStateEffects.PhaseValueProgram.new().run_phase(e.program, c, 1000000.0, true)
+				if r.available:
+					out[k] *= roundf(float(r.value) / 1000.0) / 1000.0
+	var row: Dictionary = XTianqiSkills.data().get("states", {}).get(str(int(st.get("id", 0))), {})
+	for k in 2:
+		out[k] *= 1.0 + float(row.get("taken_pct", 0.0)) / 100.0
+	return out
+
+
+## 只由 value、常数、四则、取整、判断拼成的程序；「value = 1」这种封到定数的不算倍数
+static func _plain_program(p) -> bool:
+	if not p is Dictionary or str(p.get("status", "")) != "pure" or not (p.get("capabilities", []) as Array).is_empty():
+		return false
+	for m in _rx("\"op\":\"(\\w+)\"").search_all(JSON.stringify(p)):
+		if not m.get_string(1) in ["set", "if", "block", "empty", "binary", "math", "local", "literal"]:
+			return false
+	var got := []
+	var dummy := XEnemy.new()
+	for v in [1000000.0, 3000000.0]:
+		var c := {"user": dummy, "target": dummy, "origin": dummy, "phase": "react", "state_id": 0, "item": {"hitType": 1, "damage": {"type": 1}}, "variables": {}, "switches": {}}
+		got.append(float(XStateEffects.PhaseValueProgram.new().run_phase(p, c, v, true).value) / v)
+	return absf(got[0] - got[1]) < 1e-7
+
+
+## 状态的效果：一律从真实数据结构实算（不盲抄原版 <StateNote>），自身施加的状态按 self 线封顶，对敌人施加的状态按实战敌方规则过滤。
+## holder 给了就按它身上的层数写
+static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, holder: XBattler = null) -> String:
 	if st.is_empty():
 		return ""
 	var id := int(st.get("id", 0))
@@ -1102,10 +1222,39 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 	if elem_dt != "":
 		return _clean(elem_dt)
 	var re_note := str(XTianqiSkills.data().get("states", {}).get(str(id), {}).get("state_note", "")) if XTianqi.active(XState.current) else ""
-	if re_note != "":
-		if to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
-			return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：启封牌组不读，待 T943 修复后自动恢复
-		return _clean(re_note)
+	if re_note != "" and to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st):
+		return ""  # 仅靠特性 11 元素承伤的敌方状态（如 ST 1409 龙虎）：启封牌组不读，待 T943 修复后自动恢复
+	if not state_fx_on():
+		return _clean(re_note) if re_note != "" else _state_calc(st, self_cap, to_enemy, null)
+	var out := _state_calc(st, self_cap, to_enemy, holder)
+	if out == "":
+		return "" if _dead_spbst(st) else _clean(re_note)
+	var raw := _state_note_raw(st)
+	for pat in STATE_NOTE_KEEP.get(id, []):
+		var m := _rx(str(pat)).search(raw)
+		if m != null:
+			out += "，" + _clean(m.get_string())
+	return str(STATE_LEAD.get(id, "")) + out
+
+
+## 数据实算的那一半
+static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: XBattler) -> String:
+	var id := int(st.get("id", 0))
+	var one := state_fx_on()
+	var per := ""  # 可叠的状态没有持有者时写「每层」
+	if one and XBattler.floor_stackable(id):
+		if holder == null:
+			per = "每层"
+		elif holder.state_floor(id) > 1:  # 结算按层数补份（XBattler.states）
+			st = st.duplicate()
+			var many := []
+			for k in holder.state_floor(id):
+				many.append_array(st.get("traits", []))
+			st.traits = many
+	var ceng := 1.0
+	if holder != null:
+		ceng = XStateEffects._truthy_number(holder.state_data.get("_stateCounter", {}).get(str(id)))
+		ceng = 1.0 if ceng == 0.0 else ceng
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
 	if _is_erudition_1450(st):
@@ -1126,7 +1275,14 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 		var op := str(e.get("op", ""))
 		if op == "revive":
 			var below := float((e.get("cond", {}) as Dictionary).get("below", 0.0)) if e.get("cond") is Dictionary else 0.0
-			_add_new(segs, "受到致命伤害时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受到致命伤害时立即复活")
+			var back := ""
+			for step in e.get("steps", []) if one else []:
+				if str(step.get("do", "")) == "gain" and str(step.get("resource", "")) == "hp":
+					if step.has("amount"):
+						back = "，回复 %s 点生命" % _n(float(step.amount))
+					elif step.has("rate"):
+						back = "，回复 %s%% 生命" % _n(float(step.rate) * 100.0)
+			_add_new(segs, ("受到致命伤害时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受到致命伤害时立即复活") + back)
 		elif op == "mul" and str(e.get("phase", "")) == "confirm" and e.has("k"):
 			if not live_row.is_empty() and float(e.k) > 1.0:
 				if not live_done:
@@ -1161,6 +1317,10 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 	for tr in st.get("traits", []):
 		var tc := int(tr.get("code", 0))
 		var tid := int(tr.get("dataId", 0))
+		if one and tc == 43 and _skill(tid) != "":
+			_add_new(segs, "获得" + _skill(tid))
+		elif one and tc == 44 and _skill(tid) != "":
+			_add_new(segs, "封印" + _skill(tid))
 		if tc == 42 and tid > 0 and tid < sys.skillTypes.size():
 			_add_new(sealed_stypes, str(sys.skillTypes[tid]))
 		elif tc == 62 and tid == 1:
@@ -1170,7 +1330,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 	if not sealed_stypes.is_empty():
 		segs.append("封印" + "、".join(PackedStringArray(sealed_stypes)))
 	# 持续伤害 / 每回合回复
-	if sh == "" and po == "":
+	if sh == "" and po == "" and (not one or st.get("dot") is Dictionary and not (st.dot as Dictionary).is_empty()):  # 改写去掉了持续伤害、回复的（回春、宁静之风）备注里还留着公式，不写
 		var dot_txt := _state_dot_text(st)
 		if dot_txt != "":
 			segs.append(dot_txt)
@@ -1178,11 +1338,18 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 		if reg_txt != "":
 			segs.append(reg_txt)
 	# <G_ShuXing> 六维/八维增减（按实战同一函数 XPower.state_params 实读）
-	var gsx := _state_shuxing_vals(st)
+	var gsx := _state_shuxing_vals(st, ceng)
+	if one and (holder == null or not holder.state_data.get("_stateCounter", {}).has(str(id))) and str(XTianqiBase.abs_entry("state_shuxing", id).get("new", {}).get("mode", "")) == "raw":
+		gsx.flat = {}  # 计数器状态：备注里的 ±1 是单位，真数在持有者的层数里，没有持有者、还没计数的不写
 	for g_seg in _fmt_param_group(gsx.pct, true) + _fmt_param_group(gsx.flat, false):
 		segs.append(g_seg)
 	# 状态自身特性与备注被动（按 self_cap 封顶，按项去重）
 	var raw := _collect(st)
+	if one:
+		var tk := _state_taken(st)
+		for k in 2:
+			if tk[k] != 1.0:
+				raw["s%d" % (6 + k)] = float(raw.get("s%d" % (6 + k), 1.0)) * float(tk[k])
 	var cap := {}
 	var skip_enemy_elem := to_enemy and not _enemy_state_elem_rate_active()
 	for k in raw:
@@ -1255,7 +1422,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false) -
 	out_s = out_s.replace("掉血", "损失生命").replace("所有闪避率", "全闪避").replace("所有闪避", "全闪避")
 	out_s = _rx("免疫无法战斗").sub(out_s, "免疫死亡", true)
 	out_s = _rx("免疫死亡\\s*1(?![\\d%])").sub(out_s, "免疫死亡", true)
-	return _space(out_s)
+	return _space(per + out_s)
 
 
 static func suit_ids(obj: Dictionary) -> Array:
