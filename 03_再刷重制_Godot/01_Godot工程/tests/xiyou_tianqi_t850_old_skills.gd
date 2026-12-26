@@ -30,6 +30,8 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 func _state(lineup: Array, lv := 80) -> XState:
 	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	s.orb_seed = 20261222
+	s.random_master = XRandomStream.hex64(20261222)
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true
@@ -50,7 +52,7 @@ func _logic(lineup: Array, learn := {}, troop := 2) -> XBattleLogic:
 		for sid in learn[id]:
 			s.actor(int(id)).learn_skill(int(sid))
 	var lg := XBattleLogic.new()
-	lg.setup(troop, s)
+	lg.setup(troop, s, XBattleRandom.create("0000000000000850"))
 	for e in lg.enemies:
 		e.add_param(0, 90000000.0)
 		e.hp = 90000000.0
@@ -175,7 +177,7 @@ func _learn_paths() -> void:
 	var s88 := _state([88])
 	var x := s88.actor(88)
 	var lg := XBattleLogic.new()
-	lg.setup(2, s88)
+	lg.setup(2, s88, XBattleRandom.create("0000000000000850"))
 	var seen := []
 	for i in 6000:
 		_bce(lg, 1614)
