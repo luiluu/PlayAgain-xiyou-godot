@@ -45,15 +45,15 @@
  "grades": [
   {
    "key": "normal",
-   "name": "普通"
+   "name": "凡"
   },
   {
    "key": "fine",
-   "name": "上品"
+   "name": "玄"
   },
   {
    "key": "perfect",
-   "name": "极"
+   "name": "天"
   }
  ],
  "grade_odds": {

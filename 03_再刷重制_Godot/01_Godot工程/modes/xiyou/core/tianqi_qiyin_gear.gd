@@ -39,7 +39,7 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 	if not XTianqi.active(XState.current) or obj.is_empty():
 		return []
 	var q = obj.get("qiyin", null)
-	if q is Dictionary and str((q as Dictionary).get("weapon", "")) == "yifaruhun":
+	if q is Dictionary and "yifaruhun" in [str(q.get("weapon", "")), str(q.get("key", ""))]:
 		return ["· 一发入魂：消耗全部剩余魔法，按最大魔法每 10% 计，伤害 +5%。"]
 	return []
 

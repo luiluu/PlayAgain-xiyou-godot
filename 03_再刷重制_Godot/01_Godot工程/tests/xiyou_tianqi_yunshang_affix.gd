@@ -667,18 +667,15 @@ func _test_ui_views() -> void:
 	var r_locked := _craft_and_claim(s, -1.0)
 	r_locked.name = XItemMarks.LOCK + str(r_locked.name)
 
-	# 详情牌四节：自带 / 神纹 / 随机词条（含 spans）/ 说明
+	# 详情牌（T907 起跟别的装备一个排法）：神纹（常驻、唤醒）→ 随机词条（方块行）→ 背景文字
 	var cd := XSkinItemPage.card_data(r1)
-	var titles: Array = (cd.get("sections", []) as Array).map(func(sec): return str(sec.get("title", "")))
-	var has_shenwen := titles.has("神纹")
-	var affix_idx := titles.find_custom(func(t): return str(t).begins_with("随机词条"))
-	var desc_idx := titles.find("说明")
-	_check("ui.card_sections_order", has_shenwen and affix_idx > titles.find("神纹") and (desc_idx < 0 or affix_idx < desc_idx), titles)
-	var affix_sec: Dictionary = cd.sections[affix_idx] if affix_idx >= 0 else {}
-	_check("ui.card_affix_rows_7_with_spans", (affix_sec.get("rows", []) as Array).size() == T.slot_count("shenhua") \
-		and (affix_sec.rows[0] as Dictionary).has("spans"), affix_sec)
-	if desc_idx >= 0:
-		var desc_rows: Array = cd.sections[desc_idx].get("rows", [])
+	var tags: Array = (cd.get("sections", []) as Array).map(func(sec): return str(sec.get("tag", "")))
+	_check("ui.card_sections_order", tags.has("gear_kv") and tags.find("gear_affix") > tags.find("gear_kv") and (not tags.has("flavor") or tags.find("flavor") > tags.find("gear_affix")), tags)
+	var affix_sec: Dictionary = cd.sections[maxi(tags.find("gear_affix"), 0)]
+	_check("ui.card_affix_rows_7_with_spans", (affix_sec.get("nums", []) as Array).size() == T.slot_count("shenhua") \
+		and (affix_sec.nums[0] as Dictionary).has("spans"), affix_sec)
+	if tags.has("flavor"):
+		var desc_rows: Array = cd.sections[tags.find("flavor")].get("rows", [])
 		var first_line := XTianqiAffixText.entry_line(r1.tianqi_affixes[0], int(r1.tianqi_affixes[0].tier))
 		_check("ui.card_desc_no_affix_leak", not desc_rows.any(func(row): return str(row.get("text", "")).contains(first_line)), desc_rows)
 
@@ -719,8 +716,7 @@ func _test_ui_views() -> void:
 	_check("ui.adv_unlocked_has_badge", not unlocked_rows.is_empty() and str(unlocked_rows[0].text).contains("[四阶"), unlocked_rows[0] if not unlocked_rows.is_empty() else {})
 	if adv.skin != null:
 		var rcard := adv.skin_card()
-		var rtitles: Array = (rcard.get("sections", []) as Array).map(func(sec): return str(sec.get("title", "")))
-		_check("ui.adv_skin_card_shows_affixes", rtitles.any(func(t): return str(t).begins_with("随机词条")), rtitles)
+		_check("ui.adv_skin_card_shows_affixes", (rcard.get("sections", []) as Array).any(func(sec): return str(sec.get("tag", "")) == "gear_affix"), rcard.get("sections"))
 	adv.queue_free()
 	await _frames(2)
 	# 真正用 3 件未锁定天衣进阶成功，锁定件仍完好留在背包

@@ -30,18 +30,18 @@
  },
  "grades": {
   "normal": {
-   "name": "普通",
+   "name": "凡",
    "mark": "",
    "color": null
   },
   "fine": {
-   "name": "上品",
-   "mark": "上品·",
+   "name": "玄",
+   "mark": "玄·",
    "color": 2
   },
   "perfect": {
-   "name": "极",
-   "mark": "极·",
+   "name": "天",
+   "mark": "天·",
    "color": 9,
    "line_color": 9
   }
@@ -83,7 +83,7 @@
   {
    "key": "hit",
    "line": "命中 +{v}%",
-   "detail": "命中率 +{v}%。"
+   "detail": "命中 +{v}%。"
   },
   {
    "key": "mhp",
@@ -103,7 +103,7 @@
   {
    "key": "eva",
    "line": "闪避 +{v}%",
-   "detail": "闪避率 +{v}%。"
+   "detail": "闪避 +{v}%。"
   },
   {
    "key": "hrg",
@@ -147,7 +147,7 @@
   },
   {
    "key": "skill_damage",
-   "line": "技能伤 +{v}%",
+   "line": "技能伤害 +{v}%",
    "detail": "技能伤害 +{v}%，和其他技能伤害来源相加。"
   },
   {
@@ -242,8 +242,8 @@
   },
   {
    "key": "suppress",
-   "line": "造成伤害后目标暴击、闪避、暴击闪避 −{v}%",
-   "detail": "造成伤害后，目标暴击率、闪避率、暴击闪避 −{v}%，持续 {turns} 回合；不叠加。"
+   "line": "造成伤害后目标暴击率、闪避、暴击闪避 −{v}%",
+   "detail": "造成伤害后，目标暴击率、闪避、暴击闪避 −{v}%，持续 {turns} 回合；不叠加。"
   },
   {
    "key": "bulwark",
@@ -297,8 +297,8 @@
   },
   {
    "key": "aura_focus",
-   "line": "命中率 +{v}%",
-   "detail": "全队命中率 +{v}%。"
+   "line": "命中 +{v}%",
+   "detail": "全队命中 +{v}%。"
   },
   {
    "key": "aura_haste",

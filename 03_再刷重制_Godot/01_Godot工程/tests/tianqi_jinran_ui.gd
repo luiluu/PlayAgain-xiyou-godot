@@ -548,7 +548,8 @@ func _card() -> void:
 	var bag_card := XSkinItemPage.card_data(it)
 	_check("card_overlay", bag_card.icon_overlay == XTianqiJinranArt.tier(1))
 	var secs: Array = bag_card.sections
-	_check("card_section", secs.any(func(x): return str(x.title) == "词条" and x.rows.any(func(r): return str(r.text).contains("品阶"))), secs.map(func(x): return x.title))
+	# T907：装备卡各节不写小标题，品阶、器灵在能力那一节
+	_check("card_section", secs.any(func(x): return x.get("kv_rows", []).any(func(r): return str(r.text).contains("品阶"))) and secs.any(func(x): return x.get("kv_rows", []).any(func(r): return str(r.text).contains("随击"))), secs)
 	J.ENABLED = false
 	_check("overlay_off", XTianqiJinranArt.overlay(it, s) == null)
 	_check("card_off", T.card_rows(it).is_empty() and not XHelpCard.detail_rows(it, 300.0).any(func(r): return str(r[0]).contains("器灵")))

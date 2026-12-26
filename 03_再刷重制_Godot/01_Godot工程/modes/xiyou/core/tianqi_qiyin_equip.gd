@@ -305,6 +305,15 @@ static func affix_line(a: Dictionary) -> String:
 	return XTianqiAffixText.entry_line(a, 4, false)
 
 
+## 熔炼选词条时的一行：新界面里行首画成色小方块（\TQG），数在前；其余照说明那行
+static func melt_label(a: Dictionary) -> String:
+	if not XUiSkin.on() or not XTianqiGearCard.on():
+		return affix_line(a)
+	var it := XTianqiAffixText.card_item(a, 4)
+	var g := ["normal", "fine", "perfect"].find(str(it.get("grade", "")))
+	return ("\\TQG[%d]" % g if g >= 0 else "") + str(it.get("pre", "")) + (str(it.num) + " " if str(it.get("num", "")) != "" else "") + str(it.get("name", ""))
+
+
 ## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的止戈（含不立文字刻的，D481）按当前开关重写说明；只启封档，幂等。返回重写了几件
 static func refresh_zhige(s: XState) -> int:
 	if s == null or not XTianqi.active(s):
@@ -530,7 +539,7 @@ static func _run_melt(host, s: XState) -> void:
 		return
 	var sub: Dictionary = subs[b]
 	var mine: Array = XTianqiQiyinEffects.mark_of(main).get("affixes", [])
-	labels = mine.map(func(x): return affix_line(x))
+	labels = mine.map(func(x): return melt_label(x))
 	labels.append("返回")
 	var slot: int = await _ask(host, str(n.melt_slot), labels)
 	if slot < 0 or slot >= mine.size():
@@ -540,7 +549,7 @@ static func _run_melt(host, s: XState) -> void:
 		await _say(host, str(n.melt_dup))
 		return
 	var theirs: Array = XTianqiQiyinEffects.mark_of(sub).get("affixes", [])
-	labels = choices.map(func(k): return affix_line(theirs[k]))
+	labels = choices.map(func(k): return melt_label(theirs[k]))
 	labels.append("返回")
 	var c: int = await _ask(host, str(n.melt_pick), labels)
 	if c < 0 or c >= choices.size():
@@ -552,13 +561,13 @@ static func _run_melt(host, s: XState) -> void:
 	await _say(host, str(n.melt_done) % [str(main.name), affix_line(mine[slot])])
 
 
-## 副件选项里的一句：「7 条：极 2、上品 3」
+## 副件选项里的一句：「7 条：天 2、玄 3」
 static func _grade_sum(list: Array) -> String:
 	var parts := PackedStringArray()
 	for g in ["perfect", "fine"]:
 		var n := list.filter(func(x): return str(x.get("grade", "")) == g).size()
 		if n > 0:
-			parts.append("%s %d" % ["极" if g == "perfect" else "上品", n])
+			parts.append("%s %d" % [XTianqiAffixText.grade_name(g), n])
 	return "%d 条%s" % [list.size(), ("：" + "、".join(parts)) if not parts.is_empty() else ""]
 
 

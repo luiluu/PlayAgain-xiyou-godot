@@ -16,7 +16,7 @@ const ICON_DEBUFF_START := 48
 
 
 static func param_name(i: int) -> String:
-	var names: Array = XDB.system().get("terms", {}).get("params", [])
+	var names: Array = XTianqiGearCard.param_names()
 	return str(names[i]) if i < names.size() else ""
 
 

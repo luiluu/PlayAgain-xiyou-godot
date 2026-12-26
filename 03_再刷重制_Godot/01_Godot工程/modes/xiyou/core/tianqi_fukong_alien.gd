@@ -371,7 +371,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.iconIndex = 615
 		buff_type = "祝福"
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": PULSE_AGI_RATE}]
-		desc = "速度+30%；多段招每段无视15%防御；翼刃连刺变为5段；共生吸气给的暴击伤害加成随脉动结束。持续3回合（进入那回合算第1回合）。"
+		desc = "速度+30%；多段招每段无视15%物抗；翼刃连刺变为5段；共生吸气给的暴击伤害加成随脉动结束。持续3回合（进入那回合算第1回合）。"
 	r.note = "<BuffType:%s>\n<StateNote>%s</StateNote>" % [buff_type, desc]
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	r.erase("yep")

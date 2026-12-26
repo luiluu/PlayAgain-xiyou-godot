@@ -240,6 +240,10 @@ func _text() -> void:
 	check("5.exit.map_transfer", "\n".join(PackedStringArray(tr)).contains("凡技伤害 +10%"), tr)
 	var ab := XAffixAbsorb.label({"db": "Items", "id": 431})
 	check("5.exit.affix_absorb", ab.contains("凡技伤害 +10%"), ab)
+	# 装备卡新排版（T907）：固有加成那一格写封顶后的数，叫法同一套
+	for c in [["weapon:467", "凡技伤害"], ["weapon:1573", "天技伤害"], ["weapon:1432", "玄技、天技伤害"], ["armor:2523", "技能伤害"]]:
+		var row := XTianqiGearCard.stat_rows(XTianqiGearCard.stats(rec_of(c[0])).cap).filter(func(x): return JSON.stringify(x).contains("技"))
+		check("5.gear_card.%s" % c[0], row.size() == 1 and JSON.stringify(row).contains("\"" + c[1] + " +"), row)
 	# 全表扫一遍：启封卡面不剩旧说法
 	var old := RegEx.create_from_string("(30|40|45)\\s*级?(及|、|和)?(三阶)?(独特)?技能?伤|三阶技能")
 	var left := []

@@ -297,6 +297,9 @@ static func dim_rows(a, item: Dictionary, rows: Array) -> void:
 		return
 	var line := XTianqiAffixText.entry_line(XTianqiSkillAffix.entry_of(item), XTianqiAffixTable.MAX_TIER, false)
 	for r in rows:
+		for q in r.get("nums", []):  # T907 装备卡：词条是数字项
+			if str(q.get("key", "")) == XTianqiSkillAffix.KEY:
+				q["dim"] = true
 		if line != "" and str(r.get("text", "")).contains(line):
 			r["dim"] = true
 			r["color"] = XUiSkin.TEXT_3
@@ -305,7 +308,7 @@ static func dim_rows(a, item: Dictionary, rows: Array) -> void:
 
 static func dim_sections(a, item: Dictionary, sections: Array) -> void:
 	for sec in sections:
-		dim_rows(a, item, sec.get("rows", []))
+		dim_rows(a, item, sec.get("rows", []) + ([sec] if sec.has("nums") else []))
 
 
 ## 归并后的这一招，身上学会的是哪个技能号（各阶段取最后学会的）；没学会返回 0。普通攻击恒为 1

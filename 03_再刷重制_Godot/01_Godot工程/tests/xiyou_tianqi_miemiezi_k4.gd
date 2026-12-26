@@ -488,7 +488,7 @@ func _test_r1_fixes() -> void:
 	# 文字：裂伤、金刚棘 0 层
 	check("r1_text_lacer", str(XDB.rec("States", M.ST_LACER_1 + 2).get("note", "")).contains("裂伤（咩咩子，3/5层）：持续3回合；行动前每层受咩咩子物攻 ×80%物理伤害，可暴击。</StateNote>"),
 			XDB.rec("States", M.ST_LACER_1 + 2).get("note"))
-	check("r1_text_diamond0", str(XDB.rec("States", M.ST_DIAMOND_0).get("note", "")).contains("金刚棘0层：当前无暴击加成；仍无视25%防御，出手必附裂伤。</StateNote>"),
+	check("r1_text_diamond0", str(XDB.rec("States", M.ST_DIAMOND_0).get("note", "")).contains("金刚棘0层：当前无暴击加成；仍无视25%物抗，出手必附裂伤。</StateNote>"),
 			XDB.rec("States", M.ST_DIAMOND_0).get("note"))
 
 	# P2-5：非标准行动（敌人没有行动，started＝false）也保底结算生态霸主免死后的解控与反击

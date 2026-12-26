@@ -202,6 +202,7 @@ func _test_skeleton_and_learns() -> void:
 
 	# 技能卡行数与字数：面板按「；」拆成一行一条（T893），所以查每条 ≤35 字，不查整行，原文最多 4 行
 	var bad_cards := []
+	var re_pos := RegEx.create_from_string("<pos=APs text=(.*?) size=")
 	for sid in range(XTianqiFukong.FK_WING_SWEEP, XTianqiFukong.MM_KING_APEX + 1):
 		var sk := XDB.rec("Skills", sid)
 		if sk.is_empty():
@@ -212,7 +213,10 @@ func _test_skeleton_and_learns() -> void:
 		var lines: Array = XTianqiFukong._all_specs()[sid][9]
 		if lines.size() > 4:
 			bad_cards.append([sid, "lines", lines.size()])
-		for ln in lines:
+		var shown: Array = re_pos.search_all(str(sk.get("note", ""))).map(func(m): return m.get_string(1))  # 查换过数之后的卡面行（破棘灭尽旋由 patch_skill 换倍率）
+		if shown.is_empty():
+			bad_cards.append([sid, "no_card_lines"])
+		for ln in shown:
 			for seg in ln.split("；"):
 				if seg.length() > 35:
 					bad_cards.append([sid, "len", seg.length(), seg])

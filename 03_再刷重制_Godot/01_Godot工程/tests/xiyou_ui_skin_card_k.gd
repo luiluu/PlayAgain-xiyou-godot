@@ -538,7 +538,7 @@ func _craft() -> void:
 		var ln: Dictionary = sk.card.sections[1].lines[k]
 		mat_ok = mat_ok and ln.left == str(XCrafting.item_of(m).get("name", "")) and ln.right == "%d / %d" % [XCrafting.material_count(s, m, r0), int(m.amount)]
 	check("craft_card", sk.card.title == str(XCrafting.item_of(r0.result).get("name", "")) and titles[0] == "要求" and titles[1] == "材料"
-		and (int(r0.goldCost) <= 0 or "费用" in titles) and sk.card.desc == XSkinCraftingPage._plain(str(XCrafting.item_of(r0.result).get("description", ""))) and mat_ok, [titles, sk.card.desc])
+		and (int(r0.goldCost) <= 0 or "费用" in titles) and (_craft_desc_in_card(sk, r0) if XTianqiGearCard.applies(XGear.template(str(r0.result.type), int(r0.result.id)) if str(r0.result.type) in ["weapon", "armor"] else {}) else sk.card.desc == XSkinCraftingPage._plain(str(XCrafting.item_of(r0.result).get("description", "")))) and mat_ok, [titles, sk.card.desc])
 	check("craft_stepper_list", sk.stepper.visible and sk.stepper.value == 1 and not sk.stepper.focused and sk.card.buttons[0].text == "制作")
 	await shots("craft_list")
 	# 焦点规则：列表上上下只换行、左右不改数
@@ -726,3 +726,10 @@ func _font_and_old() -> void:
 	ct.free()
 	rt.free()
 	await frames()
+
+
+## T907：启封里打造的是装备时，背景文字跟装备卡一起接在材料后面，牌头那格空着
+func _craft_desc_in_card(sk, r: Dictionary) -> bool:
+	var last := Array(str(XCrafting.item_of(r.result).get("description", "")).split("\n")).filter(func(l): return l.strip_edges() != "" and not l.begins_with("武器种类"))   # 种类写在小字里
+	var want := XTianqiGearCard._bare(XSkinCraftingPage._plain("\n".join(PackedStringArray(last))))
+	return want != "" and sk.card.desc == "" and sk.card.sections.size() > 3 and XTianqiGearCard._bare(JSON.stringify(sk.card.sections)).contains(want)
