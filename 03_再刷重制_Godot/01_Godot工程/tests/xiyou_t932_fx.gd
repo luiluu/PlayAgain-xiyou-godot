@@ -569,6 +569,17 @@ func _aegis_pair() -> void:
 	var said: Array = W._st(lg).logs  # 逆命境底自己会回血，所以看护佑有没有记回血，不看最后的生命
 	check("aegis.one_life_no_heal", b.is_alive() and W._st(lg).saved.size() == 1 and said.size() == 1 and str(said[0].type) == "battle_text", [b.hp, said])
 	_brand(b, 0)
+	for id in [193, 969]:  # 不灭、破阵——转化：本来就不会倒，护佑留着；状态没了照常挡
+		_arena(1867)
+		_hit(_heal(), b)
+		b.shield = 0.0
+		b.add_state(id)
+		_smite(b, b.hp + 1e9)
+		check("aegis.immune_%d_kept" % id, b.state_ids.has(id) and b.hp <= 0.0 and b.is_alive() and W._st(lg).saved.is_empty() and is_same(_un().aegis.get("to"), b), [b.hp, b.state_ids, W._st(lg).saved.size()])
+		b.remove_state(id)
+		b.hp = 1000.0
+		_smite(b, 1e9)
+		check("aegis.immune_%d_gone_saves" % id, b.is_alive() and b.hp > 1.0 and W._st(lg).saved.size() == 1, [b.hp, W._st(lg).saved.size()])
 
 
 # ---- 1868 余火 ----
@@ -818,7 +829,64 @@ func _silent_channels() -> void:
 			got[quiet] = [self_up, b.hp - 1000.0, ahp - a.hp])
 	check("wind.self_heal_half", half.call(got[false][0], got[true][0]), got)
 	check("wind.equalize_half", half.call(got[false][1], got[true][1]) and got[false][2] == got[true][2], got)
+	# 道具加血减半（卡面写的是再动期间）；加护盾不减
+	x = run.call(XDB.rec("Items", 1), b, false)
+	y = run.call(XDB.rec("Items", 1), b, true)
+	check("wind.item_half", half.call(x[1][0], y[1][0]), [x[1], y[1]])
+	x = run.call(XDB.rec("Skills", 5648), a, false)
+	y = run.call(XDB.rec("Skills", 5648), a, true)
+	check("wind.shield_full", x[1][3] > 1.0 and range(x.size()).all(func(i): return x[i][3] == y[i][3]), [x, y])
+	# 露茜催花
+	for quiet in [false, true]:
+		direct.call(quiet, func():
+			b.hp = 1000.0
+			XTianqiWeakB2.heal_once(lg, a, b, 5000.0)
+			got[quiet] = b.hp - 1000.0)
+	check("wind.lucy_half", half.call(got[false], got[true]), got)
+	# 里德天道、咩咩子奥义：换本人拿默风，真的放那一招
+	_join(XTianqiReid.ACTOR)
+	x = run.call(XDB.rec("Skills", XTianqiReid.HEAVEN), t, false)
+	y = run.call(XDB.rec("Skills", XTianqiReid.HEAVEN), t, true)
+	check("wind.reid_half", x[0][0] >= floorf(b.mhp * 0.1) - 1.0 and range(x.size()).all(func(i): return half.call(x[i][0], y[i][0])), [x, y])
+	_join(XTianqiMiemiezi.ACTOR)
+	for quiet in [false, true]:
+		_battle()
+		_un().silent_turn = lg.turn if quiet else 0
+		for e in lg.enemies:
+			XTianqiMiemiezi.set_lacer(lg, e, 2)
+		a.hp = 1000.0
+		_hit(XDB.rec("Skills", XTianqiMiemiezi.MM_KING_DIVE), t)
+		got[quiet] = a.hp - 1000.0
+	check("wind.miemiezi_half", got[false] >= a.mhp * 0.02 and half.call(got[false], got[true]), got)
+	XTianqiPlaceholders.unlock_override = {}
+	_arena(1870)
 	_battle()
+
+
+## 让 id 这名角色站第一个、主手拿默风，重开一场。他们是超强者，要炼狱的新局才上得了场
+func _join(id: int) -> void:
+	XTianqiPlaceholders.unlock_override = {id: true}  # 还没开放的角色，这里临时放开
+	s = XTianqi.start_new_game(3, "lianyu", [8, 9, 10])
+	XTianqi.take_pending()
+	XState.current = s
+	s.map_id = 4
+	s.party.clear()
+	s.battle_slots.clear()
+	for k in [id, 8, 9]:
+		XTianqi._joining = true
+		s.add_actor(k)
+		XTianqi._joining = false
+		var m := s.actor(k)
+		m.keep_unequippable = true
+		m.change_level_mv(80)
+		m.add_param(0, 10000000.0)
+		m.recover_all()
+	a = s.actor(id)
+	b = s.actor(8)
+	_put(a, 0, _make(1870))
+	_put(a, 1, null)
+	_battle()
+	check("wind.join_%d" % id, lg.actors.size() == 3 and is_same(lg.actors[0], a) and is_same(lg.actors[1], b) and not W.fx(a, "silent_wind").is_empty(), lg.actors.size())
 
 
 # ---- 8315 压浪、8316 候雷 ----
