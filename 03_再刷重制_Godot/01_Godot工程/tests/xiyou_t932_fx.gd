@@ -23,6 +23,7 @@ func _run() -> void:
 	_aegis()
 	_ember()
 	_soul_burn()
+	_killed_keeps()
 	_silent_wind()
 	_tide()
 	_await_thunder()
@@ -347,6 +348,15 @@ func _shatter() -> void:
 	check("shatter.again", a.param(3) < d0)
 	W.finish(lg)
 	check("shatter.finish_restores", a.param(3) == d0, [a.param(3), d0])
+	# 无视抗性算进 40% 总上限：叠层比例调大也越不过去
+	_battle()
+	var ign := []
+	for n in [1, 9]:
+		_un().layers = n
+		var row := XTianqiLedger.def_ignore_summary(a, t, 1, {"mode": "physical", "physicalDefenseRate": 1.0, "magicalDefenseRate": 1.0}, [], {}, _skill(), {"tianqi_logic": lg})
+		ign.append([_pierce(t), float(row.quota_p), float(row.quota_m)])
+	check("shatter.total_cap", ign[0][0] > 0.0 and ign[0][0] < 0.4 and is_equal_approx(ign[0][1], ign[0][0]) and ign[1][0] > 0.4 and is_equal_approx(ign[1][1], 0.4) and is_equal_approx(ign[1][2], 0.4), ign)
+	_un().layers = 0
 	_arena(1863)
 	t.shield = 1e12
 	_hit()
@@ -487,8 +497,14 @@ func _aegis() -> void:
 	_arena(1867)
 	_brand(b, 5501)
 	_hit(_heal(), b)
-	check("aegis.no_group", _un().aegis.is_empty())
+	check("aegis.no_group_single", is_same(_un().aegis.get("to"), b))  # 单独奶他可以
+	_un().aegis = {}
+	b.hp = 5.0
+	_hit(_heal(98937, 8), b)
+	check("aegis.no_group_aoe", _un().aegis.get("to") != null and not is_same(_un().aegis.to, b), _un().aegis)  # 群疗挑人：生命最低也不挑他
+	_un().aegis = {}
 	_brand(b, 0)
+	b.recover_all()
 	_hit(_heal(), a)
 	check("aegis.self_none", _un().aegis.is_empty())
 	_hit(_heal(), b)
@@ -503,7 +519,56 @@ func _aegis() -> void:
 	XTianqiQiyinEffects.doom_kill = true
 	check("aegis.doom", W.aegis_guard(lg, t, b, 1e12) == 1e12)
 	XTianqiQiyinEffects.doom_kill = false
-	check("aegis.guard_leaves_one", W.aegis_guard(lg, t, b, 1e12) == b.hp + b.shield - 1.0)
+	check("aegis.guard_leaves_one", W.aegis_guard(lg, t, b, 1e12) == b.hp - 1.0)
+	_aegis_shield()
+	_aegis_pair()
+
+
+## 敌人打 who 一下，数写死（走四骑士那条直接扣血的入口）
+func _smite(who, value: float) -> void:
+	lg.horseman_strike(t, who, {"id": 0, "name": "T932", "animationId": 0, "damage": {"type": 1, "elementId": 0}}, value, false)
+
+
+## 护佑认护盾打穿之后真要掉的血：打穿减半后死不了的不用掉；真会死的恰好留 1 点再回 25%
+func _aegis_shield() -> void:
+	for row in [[2500.0, false], [2998.0, false], [3000.0, true], [10000.0, true]]:  # 盾 1000 打穿后余下减半：1500→750，1998→999，2000→1000，9000→4500；生命 1000
+		_arena(1867)
+		_hit(_heal(), b)
+		b.hp = 1000.0
+		b.shield = 1000.0
+		_smite(b, row[0])
+		var real := floorf((row[0] - 1000.0) * (1.0 - XShieldLedger.reduction()))
+		var want: float = 1.0 + floorf(b.mhp * 0.25) if row[1] else 1000.0 - real
+		check("aegis.shield_%d" % int(row[0]), b.is_alive() and b.shield == 0.0 and b.hp == want and W._st(lg).saved.size() == (1 if row[1] else 0) and _un().aegis.is_empty() == row[1], [b.hp, want, W._st(lg).saved.size()])
+
+
+## 两个人同戴：各护一人，全队合计还是 2 次；过了 85% 的「一条命」挡得下、不回血
+func _aegis_pair() -> void:
+	_arena(1867)
+	_put(b, 0, _make(1867))
+	_battle()
+	var c = lg.actors[2]
+	var d = lg.actors[3]
+	var die := func(who) -> void:
+		who.shield = 0.0
+		_smite(who, who.hp + 1e9)
+	_hit(_heal(), c)
+	_hit(_heal(), d, b)
+	check("aegis.pair_marks", is_same(_un().aegis.get("to"), c) and is_same(_un(b).aegis.get("to"), d))
+	W._st(lg).saved.append(lg.actors[1])  # 前面已经用掉 1 次，两个人手上还各挂着一个
+	die.call(c)
+	check("aegis.pair_first", c.is_alive() and W._st(lg).saved.size() == 2)
+	die.call(d)
+	check("aegis.pair_team_two", d.is_dead() and W._st(lg).saved.size() == 2, [d.hp, W._st(lg).saved.size()])
+	_arena(1867)
+	_brand(b, 8600)
+	check("aegis.one_life_fixture", XTianqiBrand.blocks_revive(b))
+	_hit(_heal(), b)
+	b.shield = 0.0
+	_smite(b, b.hp + 1e9)
+	var said: Array = W._st(lg).logs  # 逆命境底自己会回血，所以看护佑有没有记回血，不看最后的生命
+	check("aegis.one_life_no_heal", b.is_alive() and W._st(lg).saved.size() == 1 and said.size() == 1 and str(said[0].type) == "battle_text", [b.hp, said])
+	_brand(b, 0)
 
 
 # ---- 1868 余火 ----
@@ -591,6 +656,35 @@ func _soul_burn() -> void:
 	check("soul.two_lines_once", _is(l, a, {t2: 45}) and _un().lines.get(t2, []) == [50, 75], [_why(l), _un().lines, t2.hp / t2.mhp])
 
 
+## 主段就把人打死、没有追加：这回合的次数、圣芒的缕数、拔枪的过热都不动，下一名照样触发
+func _killed_keeps() -> void:
+	_arena(1869)
+	var d := _loss(_skill(), t2)
+	t.hp = floorf(minf(t.mhp * 0.3, d * 0.5))
+	var l := _hit()
+	check("soul.kill_none", t.is_dead() and _extra(l).is_empty() and int(_un().used_turn) != lg.turn, _why(l))
+	t2.hp = floorf(t2.mhp * 0.75) + floorf(d / 2.0)
+	check("soul.kill_keeps_turn", _is(_hit(_skill(), t2), a, {t2: 45}))
+	_arena(1862)
+	_hit(_skill(98934), a, t)
+	_hit(_skill(98934), a, t2)
+	t.hp = 1.0
+	l = _hit()
+	check("claw.kill_none", t.is_dead() and _extra(l).is_empty(), _why(l))
+	check("claw.kill_keeps_turn", _is(_hit(_skill(), t2), a, {t2: 22}))
+	_arena(1865)
+	_un().halo = 2
+	t.hp = 1.0
+	l = _hit()
+	check("halo.kill_keeps", t.is_dead() and _extra(l).is_empty() and int(_un().halo) == 2, _why(l))
+	check("halo.kill_next", _is(_hit(_skill(), t2), a, {t2: 20}) and int(_un().halo) == 0)
+	_arena(1859)
+	t.hp = 1.0
+	l = _hit(_skill(XUAN))
+	check("draw.kill_not_hot", t.is_dead() and _extra(l).is_empty() and int(_un().heat) == 0, _why(l))
+	check("draw.kill_next", _is(_hit(_skill(XUAN), t2), a, {t2: 30}))
+
+
 # ---- 1870 默风 ----
 
 func _silent_wind() -> void:
@@ -641,11 +735,87 @@ func _silent_wind() -> void:
 			full = b.hp - was
 		else:
 			check("wind.heal_half", full > 0.0 and absf((b.hp - was) / full - 0.5) < 0.001, [full, b.hp - was])
+	_silent_channels()
 	_un().silent_turn = lg.turn
 	W.act_begin(lg, a, fan)
 	check("wind.blocks_extra", not XTianqiLedger.take_extra(lg, a, "t932_probe") and XTianqiLedger.take_extra(lg, b, "t932_probe"))
 	W.act_end(lg, false, true)
 	check("wind.extra_back", XTianqiLedger.take_extra(lg, a, "t932_probe"))
+
+
+## 默风再动那次，这一招的每条加血通道都减半；回魔、回 TP、护盾不减。每条平时、再动各跑一次
+func _silent_channels() -> void:
+	var run := func(sk: Dictionary, target, quiet: bool) -> Array:
+		_battle()
+		for m in lg.actors:
+			m.hp = floorf(m.mhp * 0.1)
+			m.mp = 0.0
+			m.tp = 0.0
+			m.shield = 0.0
+			m.cooldowns.clear()
+		b.hp = floorf(b.mhp * 0.05)
+		_un().silent_turn = lg.turn if quiet else 0
+		var was: Array = lg.actors.map(func(m): return [m.hp, m.mp, m.tp, m.shield])
+		_hit(sk, target)
+		var out := []
+		for i in lg.actors.size():
+			var m = lg.actors[i]
+			out.append([m.hp - was[i][0], m.mp - was[i][1], m.tp - was[i][2], m.shield - was[i][3]])
+		return out
+	var half := func(x: float, y: float) -> bool: return x > 1.0 and absf(y - x / 2.0) <= 1.0
+	var pct := _skill(98981, 0, 7)
+	pct.effects = [{"code": 11, "dataId": 0, "value1": 0.2, "value2": 0}, {"code": 12, "dataId": 0, "value1": 0.2, "value2": 0}, {"code": 13, "dataId": 0, "value1": 20, "value2": 0}]
+	var x: Array = run.call(pct, b, false)
+	var y: Array = run.call(pct, b, true)
+	check("wind.code11_half", half.call(x[1][0], y[1][0]), [x[1], y[1]])
+	check("wind.mp_tp_full", x[1][1] > 0.0 and y[1][1] == x[1][1] and x[1][2] >= 20.0 and y[1][2] == x[1][2], [x[1], y[1]])
+	var all := _skill(98982, 0, 8)
+	all.effects = pct.effects
+	x = run.call(all, b, false)
+	y = run.call(all, b, true)
+	check("wind.code11_aoe_half", range(x.size()).all(func(i): return half.call(x[i][0], y[i][0])), [x, y])
+	for id in [5874, 1173, 5571]:  # 真的治疗技
+		x = run.call(XDB.rec("Skills", id), b, false)
+		y = run.call(XDB.rec("Skills", id), b, true)
+		check("wind.real_%d_half" % id, range(x.size()).any(func(i): return x[i][0] > 1.0) and range(x.size()).all(func(i): return x[i][0] <= 1.0 or half.call(x[i][0], y[i][0])), [x, y])
+	# 动作序列直接改生命、技能行 self_heal／hp_equalize：在再动那一次的行动里直接调
+	var direct := func(quiet: bool, what: Callable) -> void:
+		_battle()
+		_un().silent_turn = lg.turn if quiet else 0
+		W.act_begin(lg, a, _skill())
+		what.call()
+		W.act_end(lg, false, true)
+	var got := {}
+	for quiet in [false, true]:
+		direct.call(quiet, func():
+			b.hp = 1000.0
+			lg.sequence_gain(b, "HP", 5000.0, a)
+			var up: float = b.hp - 1000.0
+			b.hp = 1000.0
+			lg.sequence_gain(b, "HP", 5000.0, b)  # 别人给的不减
+			var other: float = b.hp - 1000.0
+			t.shield = 0.0
+			var th: float = t.hp
+			lg.sequence_gain(t, "HP", -5000.0, a)
+			var hit: float = th - t.hp
+			a.hp = 100000.0
+			lg.sequence_gain(a, "HP", -5000.0, a)  # 自己付的不减
+			got[quiet] = [up, other, hit, 100000.0 - a.hp])
+	check("wind.sequence_half", half.call(got[false][0], got[true][0]) and got[false][1] == got[true][1] and half.call(got[false][2], got[true][2]) and got[false][3] == got[true][3], got)
+	for quiet in [false, true]:
+		direct.call(quiet, func():
+			a.hp = 1000.0
+			XTianqiSkills._self_heal(a, XDB.rec("Skills", 7120), lg)
+			var self_up: float = a.hp - 1000.0
+			for m in lg.actors:
+				m.hp = m.mhp
+			b.hp = 1000.0
+			var ahp: float = a.hp
+			XTianqiSkills._hp_equalize(lg, a, XDB.rec("Skills", 2584))
+			got[quiet] = [self_up, b.hp - 1000.0, ahp - a.hp])
+	check("wind.self_heal_half", half.call(got[false][0], got[true][0]), got)
+	check("wind.equalize_half", half.call(got[false][1], got[true][1]) and got[false][2] == got[true][2], got)
+	_battle()
 
 
 # ---- 8315 压浪、8316 候雷 ----

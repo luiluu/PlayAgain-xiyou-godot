@@ -4289,7 +4289,6 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
 	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
-	value = XTianqiAbyssWeapons.aegis_guard(self, u, t, value)  # T932 护佑：别的免死都没挡下才用
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
 	var fk_shield = null if ql else XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
@@ -4386,7 +4385,12 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		value = minf(value, t.hp)
 	# 种族蛮骨（YEP setHp 里的 CodexRaces.limitHp）只限扣血量；受伤充 TP 仍按原值（onDamage(value)）
 	var hp_was: float = t.hp
-	_action_resources.gain(t, "hp", -XXmasStockingBattle.lethal_guard(self, t, XRaceBattle.limit_loss(self, t, value)))  # T802 圣诞G 平安夜：护盾、真气、蛮骨之后真要打到 0 才挡（留 1 点）
+	var loss := XRaceBattle.limit_loss(self, t, value)
+	var kept := XTianqiAbyssWeapons.aegis_guard(self, u, t, loss)  # T932 护佑：到这里才是真要掉的血；别的免死都在前面用过了
+	if kept != loss:
+		loss = kept
+		value = kept  # 没打出来的部分不算进扣量、吸血
+	_action_resources.gain(t, "hp", -XXmasStockingBattle.lethal_guard(self, t, loss))  # T802 圣诞G 平安夜：护盾、真气、蛮骨之后真要打到 0 才挡（留 1 点）
 	XXmasStockingBattle.after_guard(self)  # T802：挡下后全队回 50%、99 级记下回合先手
 	if (value != 0.0) if STALE_REFRESH_POINTS else (t.hp != hp_was):
 		stale_refreshed(t)  # setHp 请求值与当前不同就 refresh（蛮骨限额在比较之后）：之前陈旧的状态从这一击之后生效（本击伤害已算完）
@@ -4503,7 +4507,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 			if v1 > 0.0:
 				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级（默认关）
 			var v := (t.mhp * v1 + v2) * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
-			v = floorf(v)
+			v = XTianqiAbyssWeapons.heal_value(self, u, floorf(v))  # T932 默风再动那次治疗减半
 			_action_resources.gain(t, "hp", v)
 			r.hp = -v
 			r.record_hp = float(r.get("record_hp", 0.0)) + floorf(maxf(0.0, -v))
@@ -4619,6 +4623,7 @@ func sequence_add_state(t: XBattler, id: int) -> void:
 func sequence_gain(t: XBattler, kind: String, value: float, subject: XBattler = null, resources: XResourceContext = null) -> float:
 	if value < 0.0 and kind in ["HP", "MP"] and XImportedBalance.scales(subject, t):
 		value = -XImportedBalance.reduced(-value, subject)
+	value = XTianqiAbyssWeapons.sequence_value(self, subject, t, kind, value)  # T932 默风再动那次减半
 	if resources != null:
 		# 数值行动序列每个目标先clearResult，再gain；沿已对照的Boss→护盾→setter／refresh链。
 		# 每次gain只发布本次操作的槽，避免覆盖两条序列指令之间普通行动的新结果。

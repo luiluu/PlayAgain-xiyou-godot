@@ -227,11 +227,7 @@ static func start_battle(logic) -> void:
 static func finish(logic) -> void:
 	if logic == null or not logic.has_meta(META):
 		return
-	var units: Dictionary = logic.get_meta(META).units
 	logic.remove_meta(META)
-	for a in units:
-		if int(units[a].layers) > 0:
-			a.param_mark_dirty()  # 粉碎的减防跟着收场没了
 
 
 ## 这个人的叠层；武器换了就是新的一份
@@ -489,10 +485,26 @@ static func hp_value(logic, u, t, value: float) -> float:
 	return signf(value) * floorf(absf(value) * float(100 - down) / 100.0) if down > 0 else value
 
 
-## 护佑：排在别的免死后面（先用别的）。这一下只留 1 点，扣完血再回（aegis_heal）。死期、献祭、自己付的血不挡
+## 默风再动那次，这一招不经伤害公式的直接加血也 −50%：技能效果 11、动作序列加血、技能行 self_heal／hp_equalize、角色模块随招的回血。
+## 公式治疗走 hp_value，按打出伤害折的吸血已经跟着伤害减过，都不走这里。回魔、回 TP、护盾不是治疗，不减
+static func heal_value(logic, u, value: float) -> float:
+	if value <= 0.0 or not silent(logic, u):
+		return value
+	return floorf(value * float(100 - int(_st(logic).frames[-1].silent)) / 100.0)
+
+
+## XBattleLogic.sequence_gain：动作序列直接改生命。加血照 heal_value；直接扣敌人的血也是这一招的伤害，同样减半（自己付的不减）
+static func sequence_value(logic, u, t, kind: String, value: float) -> float:
+	if kind != "HP" or u == null:
+		return value
+	return -heal_value(logic, u, -value) if value < 0.0 and t is XEnemy else heal_value(logic, u, value)
+
+
+## 护佑：排在别的免死后面（先用别的）。挂在 _execute_hp_damage 真要扣血的那一处（同圣诞 lethal_guard）：护盾吸收、击穿减半、
+## 真气、代伤都算完，value 就是真要掉的血。这一下只留 1 点，扣完血再回（aegis_heal）。死期、献祭、自己付的血不挡
 static func aegis_guard(logic, u, t, value: float) -> float:
 	var st := _st(logic)
-	if st.is_empty() or value <= 0.0 or not (t is XActor) or is_same(u, t) or not t.is_alive() or value < t.hp + t.shield \
+	if st.is_empty() or value <= 0.0 or not (t is XActor) or is_same(u, t) or not t.is_alive() or value < t.hp \
 			or XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic) or _saved(st, t):
 		return value
 	for a in st.units:
@@ -503,7 +515,7 @@ static func aegis_guard(logic, u, t, value: float) -> float:
 		st.units[a].aegis = {}
 		st.saved.append(t)
 		st["aegis_heal"] = [t, int(g.heal_pct)]
-		return maxf(0.0, t.hp + t.shield - 1.0)
+		return maxf(0.0, t.hp - 1.0)
 	return value
 
 
@@ -832,7 +844,10 @@ static func _after(logic, st: Dictionary, un: Dictionary, f: Dictionary, first: 
 			if not is_heal_skill(u, f.skill) or st.saved.size() >= int(e.team):
 				return
 			var best = null
-			for a in XTianqiBrand.filter_team(logic, u, f.healed.keys().filter(func(x): return x.is_alive() and not is_same(x, u) and not _saved(st, x))):
+			var mates: Array = f.healed.keys().filter(func(x): return x.is_alive() and not is_same(x, u) and not _saved(st, x))
+			if int(f.skill.get("scope", 0)) != 7 or f.healed.size() > 1:  # 不合群只挡群疗挑人；单独点名奶他，照样护
+				mates = XTianqiBrand.filter_team(logic, u, mates)
+			for a in mates:
 				if best == null or float(a.hp) / float(a.mhp) < float(best.hp) / float(best.mhp):
 					best = a
 			if best != null:
@@ -859,6 +874,11 @@ static func _pct(dmg: float, pct: int) -> float:
 ## 打中且有伤害的每名目标各追加 pct%（被护盾挡下的按扣盾前算）
 static func _each(f: Dictionary, pct: int) -> Array:
 	return f.hits.keys().filter(func(t): return f.hits[t].dmg > 0.0).map(func(t): return [t, _pct(f.hits[t].dmg, pct)])
+
+
+## 这批追加有没有真打得出来的：主段已经把目标打死，就没有追加，也不算用掉次数
+static func _lands(rows: Array) -> bool:
+	return rows.any(func(r): return r[0].is_alive() and float(r[1]) >= 1.0)
 
 
 static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
@@ -942,21 +962,24 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 		"quick_draw":
 			if int(un.heat) >= turn or not hit or not _heavy(u, f):
 				return []
-			f["drew"] = true
-			return _each(f, int(e.pct))
+			var out := _each(f, int(e.pct))
+			f["drew"] = _lands(out)
+			return out
 		"scorpion":
 			if int(un.used_turn) == turn:
 				return []
 			var out := _each(f, int(e.pct)).filter(func(r): return f.claws.any(func(x): return is_same(x, r[0])))
-			if not out.is_empty():
+			if _lands(out):
 				un.used_turn = turn
 			return out
 		"halo":
 			var n := int(f.snap)
 			if n == 0 or not skill or not hit:
 				return []
-			un.halo = maxi(0, int(un.halo) - n)
-			return _each(f, n * int(e.pct))
+			var out := _each(f, n * int(e.pct))
+			if _lands(out):
+				un.halo = maxi(0, int(un.halo) - n)
+			return out
 		"dread_wave":
 			if not skill:
 				return []
@@ -995,7 +1018,7 @@ static func _plan(logic, un: Dictionary, f: Dictionary, first: bool) -> Array:
 				un.lines[t] = used
 				if crossed and int(un.used_turn) != turn:
 					out.append([t, _pct(f.hits[t].dmg, int(e.pct))])
-			if not out.is_empty():
+			if _lands(out):
 				un.used_turn = turn
 			return out
 		"tide", "await_thunder":

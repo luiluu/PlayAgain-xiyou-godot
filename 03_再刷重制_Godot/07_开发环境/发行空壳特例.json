@@ -3,6 +3,8 @@
   "XTianqiWeakC2B.element_of": "0",
   "XTianqiAbyssWeapons.absorb_shield": "t.absorb_shield(value)",
   "XTianqiAbyssWeapons.aegis_guard": "value",
+  "XTianqiAbyssWeapons.heal_value": "value",
+  "XTianqiAbyssWeapons.sequence_value": "value",
   "XTianqiEnemyLine.fight_floor": "0",
   "XTianqiEnemyLine.fixed_floor": "0",
   "XTianqiAbyss.rec": "src",
