@@ -301,7 +301,7 @@ func _halo() -> void:
 		_check("%d 只有这两项：不开场挂 2291、不学空技能" % id, not _logic(s).actors.any(func(x): return x.state_ids.has(2291) or x.state_ids.has(2782) or x.skill_ids.has(7429)))
 		var view: Dictionary = XTianqiGear.stat_list([XGear.template("armor", id)])[0] as Dictionary
 		var card := str(XTianqiGearCard.skill_rows(view, str(view.note), q).rows.map(func(r): return r.text))
-		_check("%d 装备卡写名字和两项数" % id, card.contains("御天光环" if id == 134 else "麒麟光环") and card.contains("+5%") and card.contains("+8%" if id == 134 else "+3%"), card)
+		_check("%d 装备卡写名字和两项数" % id, card.contains("「御天光环」" if id == 134 else "「麒麟光环」") and card.contains("+5%") and card.contains("+8%" if id == 134 else "+3%"), card)
 	# 队里 133 和 134 同时在，麒麟星自己还学了三档：只留 4892
 	wear.call(team[1], 133)
 	for i in [10616, 10617, 10618, 10619]:

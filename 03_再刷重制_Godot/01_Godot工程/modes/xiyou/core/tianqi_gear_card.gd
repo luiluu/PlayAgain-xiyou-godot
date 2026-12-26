@@ -672,7 +672,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 				rows.append({"label": "习得", "text": txt, "color": XUiSkin.TEXT})
 			continue
 		var halo := XTianqiSkills.HALO_RANK.has(int(sk.get("id", 0))) and XTianqiBase.TUNE_T952  # T952 补 1
-		rows.append({"label": "光环" if team else "被动", "text": ("「%s」" % nm if halo else "") + ("全队 " if team else "") + "，".join(PackedStringArray(parts)) + ("（同类光环只算最高）" if halo else ""), "color": XUiSkin.TEXT})
+		rows.append({"label": "光环" if team else "被动", "text": ("「%s」" % nm.get_slice("*", nm.get_slice_count("*") - 1) if halo else "") + ("全队 " if team else "") + "，".join(PackedStringArray(parts)) + ("（同类光环只算最高）" if halo else ""), "color": XUiSkin.TEXT})
 	return {"rows": rows, "keys": keys, "raw": raws, "when": out_when}
 
 
