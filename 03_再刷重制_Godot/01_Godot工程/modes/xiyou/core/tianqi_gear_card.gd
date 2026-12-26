@@ -850,9 +850,15 @@ static func dead_push_states(note: String, traits: Array = []) -> Array:
 				if str(e.get("op", "")) == "add_state" and bool(e.get("criticalOnly", false)):
 					st = XDB.rec("States", int(e.id))
 					nm = str(st.get("name", "")).strip_edges()
-			if state_effect(st, who == "自身", to_enemy) == "" and not _has_complex_program(st):
+			if state_effect(st, push_self_cap(who, lbl), to_enemy) == "" and not _has_complex_program(st):
 				out.append({"sid": int(st.get("id", 0)), "name": nm, "enemy_elem": to_enemy and not _enemy_state_elem_rate_active() and _is_elem_rate_only_state(st)})
 	return out
+
+
+## 这样挂上去的状态按不按「自己挂的」封顶（XTianqiLedger 的 self 线）：开场挂给全队、随机队友的不记施加者（XBattleLogic._battle_start_states），
+## 结算 XTianqiLedger.state_by_other 当自己挂的，一样封。t907_gear_dump 把它导出给 装备卡反查.py，两边同一个判断
+static func push_self_cap(who: String, lbl: String) -> bool:
+	return who == "自身" or lbl == "开场" and who in ["全队", "随机一名队友"]
 
 
 ## 开场、命中、治疗时挂的状态：几率、对象、状态名、效果、回合都读数据
@@ -870,7 +876,7 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 			var pct := int(m.get_string(2))
 			var who := str(p[2])
 			var lbl := str(p[1])
-			var is_self := (who == "自身")
+			var is_self := push_self_cap(who, lbl)
 			var to_enemy := who in ["敌方全体", "随机一名敌人"] or (who == "目标" and lbl != "治疗")
 			for e in st.get("effects", []):  # 名叫「暴击时」的状态只是个挂钩：暴击了才给施加者挂上真正的那个
 				if str(e.get("op", "")) == "add_state" and bool(e.get("criticalOnly", false)):
@@ -1391,7 +1397,10 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 			continue
 		var op := str(e.get("op", ""))
 		if op == "revive":
-			var below := float((e.get("cond", {}) as Dictionary).get("below", 0.0)) if e.get("cond") is Dictionary else 0.0
+			var cond: Dictionary = e.cond if e.get("cond") is Dictionary else {}
+			var below := float(cond.get("below", 0.0))
+			if one and str(cond.get("kind", "")) == "down_each" and cond.has("above"):  # 掷出大于 above 才复活；hp_zero_variable 的 above 是变量门槛，不是概率
+				below = 1.0 - float(cond.above)
 			var back := ""
 			for step in e.get("steps", []) if one else []:
 				if str(step.get("do", "")) == "gain" and str(step.get("resource", "")) == "hp":
@@ -1458,10 +1467,18 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 	var gsx := _state_shuxing_vals(st, ceng)
 	if one and (holder == null or not holder.state_data.get("_stateCounter", {}).has(str(id))) and str(XTianqiBase.abs_entry("state_shuxing", id).get("new", {}).get("mode", "")) == "raw":
 		gsx.flat = {}  # 计数器状态：备注里的 ±1 是单位，真数在持有者的层数里，没有持有者、还没计数的不写
+	var raw := _collect(st)
+	if one and not gsx.pct.is_empty():  # 特性 21 的同一项跟 <G_ShuXing> 换算的相乘（结算如此），合成一个数
+		for i in 8:
+			var pk := "p%d" % i
+			if raw.has(pk):
+				gsx.pct[i] = (1.0 + float(gsx.pct.get(i, 0.0))) * (1.0 + float(raw[pk])) - 1.0
+				raw.erase(pk)
+				if absf(gsx.pct[i]) < 1e-9:
+					gsx.pct.erase(i)
 	for g_seg in _fmt_param_group(gsx.pct, true) + _fmt_param_group(gsx.flat, false):
 		segs.append(g_seg)
 	# 状态自身特性与备注被动（按 self_cap 封顶，按项去重）
-	var raw := _collect(st)
 	if one:
 		var tk := _state_taken(st)
 		for k in 2:

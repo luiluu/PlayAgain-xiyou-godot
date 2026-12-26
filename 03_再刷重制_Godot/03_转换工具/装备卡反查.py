@@ -557,20 +557,15 @@ def fmt_num(v):
 def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, split_caps, live_pool, combat_rules, put):
     """通道五：对装备挂上的每个状态逐项核对「六维、增伤/爆伤（含 self 封顶）、承伤/减伤（含我方相加与敌方屏蔽）、命中闪避/敌方暴击上限、回血封顶/首领掉血封顶、归池/停用（含停用禁写增伤）、再动清理、复活概率、吸血倍率、持续回合、效果程序、去重」"""
     note = v["note"]
+    # 按不按「自己挂的」封顶读导出的 push_self（XTianqiGearCard.push_self_cap），跟卡面同一个判断
     push_pats = [
-        (r"<StartPushState(\d+):\s*(\d+)%?>", True, False),
-        (r"<StartWTPushState(\d+):\s*(\d+)%?>", False, False),
-        (r"<StartAEPushState(\d+):\s*(\d+)%?>", False, True),
-        (r"<StartRomActPushState(\d+):\s*(\d+)%?>", False, False),
-        (r"<StartRomEmePushState(\d+):\s*(\d+)%?>", False, True),
-        (r"<PushState(\d+):\s*(\d+)%?>", False, True),
-        (r"<PushsubState(\d+):\s*(\d+)%?>", True, False),
-        (r"<RecPushState(\d+):\s*(\d+)%?>", False, False),
+        ("StartPushState", False), ("StartWTPushState", False), ("StartAEPushState", True), ("StartRomActPushState", False),
+        ("StartRomEmePushState", True), ("PushState", True), ("PushsubState", False), ("RecPushState", False),
     ]
     entries = []
-    for pat, is_self, to_enemy in push_pats:
-        for m in re.finditer(pat, note):
-            entries.append((int(m.group(1)), is_self, to_enemy))
+    for tag, to_enemy in push_pats:
+        for m in re.finditer(r"<%s(\d+):\s*(\d+)%%?>" % tag, note):
+            entries.append((int(m.group(1)), bool(v["push_self"][tag]), to_enemy))
     for t in v["traits"]:
         if int(t["code"]) == 32 and not re.search(r"<PushState0*%d:" % int(t["dataId"]), note):
             entries.append((int(t["dataId"]), False, True))
@@ -695,6 +690,14 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
             mode_sx = str(new_sx.get("mode", ""))
             orig_sx = e_sx.get("orig")
             pa_sx = new_sx.get("pct")
+            t21 = collections.Counter()
+            for tr in st.get("traits", []):
+                if int(tr["code"]) == 21:
+                    t21[int(tr["dataId"])] += float(tr["value"]) - 1.0
+
+            def with_t21(i, pv):  # 特性 21 的同一项跟换算出来的百分比相乘，卡面合写一个数
+                return ((1.0 + pv / 100.0) * (1.0 + t21.pop(i, 0.0)) - 1.0) * 100.0
+
             for i in range(8):
                 raw_v = float(gsx[i])
                 if raw_v == 0.0:
@@ -705,6 +708,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                     pv = float(pa_sx[i])
                     if pv == 0.0:
                         continue
+                    raw_v = pv = with_t21(i, pv)
                     want_s = fmt_num(abs(pv)) + "%"
                 elif len(abs_ref) == 8 and abs_ref[i] > 0:
                     # T946：表里没有或原数对不上的，六维按 base.shuxing_rule 现算（同 XTianqiBase.shuxing_calc），生命、魔法照参考值
@@ -717,6 +721,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                             q = min(r["cap"], r["knee"] + (q - r["knee"]) * (r["cap"] - r["knee"]) / (r["full"] / r["ref"] * 100.0 - r["knee"]))
                         low = 1 if new_sx.get("food") else r["min"]
                     pv = max(low, int(q + 0.5)) * (1 if raw_v > 0 else -1)
+                    raw_v = pv = with_t21(i, pv)
                     want_s = fmt_num(abs(pv)) + "%"
                 else:
                     want_s = fmt_num(abs(raw_v))
@@ -724,11 +729,7 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                 if not re.search(r"(?:%s)\s*%s%s" % (p_names[i], sgn, re.escape(want_s)), body_part):
                     put("miss", "状态 %d「%s」六维 %s" % (sid, nm, p_short[i]), "实战应为 %s%s，卡面为「%s」" % ("+" if raw_v > 0 else "−", want_s, body_part[:80]))
 
-            # 1b) Trait 21 属性倍率
-            t21 = collections.Counter()
-            for tr in st.get("traits", []):
-                if int(tr["code"]) == 21:
-                    t21[int(tr["dataId"])] += float(tr["value"]) - 1.0
+            # 1b) Trait 21 属性倍率（上面已经合写的不再查）
             for i, dv in t21.items():
                 if abs(dv) > 1e-9:
                     want_s = fmt_num(abs(dv) * 100.0) + "%"
@@ -869,7 +870,10 @@ def check_state_details(k, v, card, states, abs_sx, abs_dot, abs_ref, abs_rule, 
                         if not re.search(r"造成伤害结果\s*×%s" % re.escape(want_k), body_part):
                             put("miss", "状态 %d「%s」确认倍率" % (sid, nm), "实战应为「造成伤害结果 ×%s」，卡面为「%s」" % (want_k, body_part[:80]))
                 elif e.get("op") == "revive":
-                    below = float((e.get("cond") or {}).get("below", 0.0)) if isinstance(e.get("cond"), dict) else 0.0
+                    cond_r = e["cond"] if isinstance(e.get("cond"), dict) else {}
+                    below = float(cond_r.get("below", 0.0))
+                    if cond_r.get("kind") == "down_each" and "above" in cond_r:  # 掷出大于 above 才复活；hp_zero_variable 的 above 是变量门槛
+                        below = 1.0 - float(cond_r["above"])
                     if 0.0 < below < 1.0:
                         want_p = fmt_num(below * 100.0) + "%"
                         if not re.search(r"%s\s*概率复活" % re.escape(want_p), body_part):

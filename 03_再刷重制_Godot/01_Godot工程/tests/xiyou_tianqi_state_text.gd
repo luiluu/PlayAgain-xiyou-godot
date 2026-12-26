@@ -113,6 +113,7 @@ func _run() -> void:
 	_foe_elem(foe, ids)
 	_skill_details(a)
 	_merged(s, a)
+	_gear_rows(s, a)
 	# 撤掉这次的统一写法，上面的断言要红
 	C.STATE_FX_ONE = false
 	var old := _sweep(a, foe, gs, true)
@@ -355,7 +356,7 @@ func _skill_scan(a: XActor) -> Dictionary:
 ## 并进 T898、协调补的五处：合写六维、混乱剑气的倍率、换刃只管一击、蛊毒的封顶、紫罗兰能量的奥术；再抽 10 个状态看四处同数同词
 func _merged(s: XState, a: XActor) -> void:
 	var tip := func(id: int) -> String: return XTianqiStateTip.effect_text(XDB.rec("States", id))
-	_check("双攻双抗敏捷幸运同数合写六维", tip.call(2031) == "六维 −5%" and tip.call(1105).contains("敏捷 −32%"), [tip.call(2031), tip.call(1105)])
+	_check("双攻双抗敏捷幸运同数合写六维", tip.call(2031) == "六维 −5%" and tip.call(1105).contains("敏捷 −66%"), [tip.call(2031), tip.call(1105)])
 	var lg := XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000946"))
 	_wear(a, [])
@@ -462,6 +463,131 @@ func _four(a: XActor) -> void:
 			bad.append([id, got, tip, skill[id], page, gear[id][0]])
 	_check("四处同数同词（%d 个状态）" % skill.size(), skill.size() >= 10 and bad.is_empty(), [bad.size(), bad.slice(0, 6)])
 	print("四处 ", skill.keys())
+
+
+## 收 T946 终核 P1-4：全库装备（含表外深渊武器）挂的状态，不分开场、命中、治疗、暴击，也不分挂给谁，卡面＝弹窗＝实战封顶后。
+## 弹窗不知道挂给谁，一律写挂在自己身上的数；下面 5 件的状态落在别人身上、封顶不同，卡面写那个人实得的数，两边各跟各的实战对
+const TIP_OTHER := {"W:2003": 336, "A:3843": 411, "A:3864": 413, "W:1658": 298, "W:4002": 2729}
+
+
+func _gear_rows(s: XState, a: XActor) -> void:
+	var rows := {}  # [状态, 怎么挂, 按不按自己封, 效果] → 第一件
+	var n := 0
+	var off := {}
+	for db in ["Weapons", "Armors"]:
+		var ids: Array = range(1, XDB.table(db).size()).filter(func(i): return XDB.table(db)[i] is Dictionary)
+		if db == "Weapons":
+			ids.append_array(XTianqiAbyssWeapons.ids().filter(func(i): return XTianqiAbyssWeapons.has_new("Weapons", int(i)) and int(i) >= XDB.table(db).size()))
+		for i in ids:
+			var it := XGear.template("weapon" if db == "Weapons" else "armor", int(i))
+			var sl := XTianqiGear.stat_list([it]) if not it.is_empty() else []
+			if sl.is_empty():
+				continue
+			for r in C.push_rows(str(sl[0].get("note", "")), sl[0].get("traits", [])):
+				if not r.exact:
+					continue
+				n += 1
+				var key := "%s:%d" % [db[0], int(i)]
+				var st := XDB.rec("States", int(r.sid))
+				var tip := XTianqiStateTip.effect_text(st)
+				if tip != "" and not str(r.text).contains(tip.replace(BOSS_CAP, "") if r.is_self else tip):
+					off[key] = int(r.sid)
+				var how := "自己" if r.is_self else "队友治疗" if r.label == "治疗" else "敌人"
+				var k := [int(r.sid), how]
+				if not rows.has(k):
+					rows[k] = [key, str(r.text)]
+	_check("装备卡上的状态＝弹窗（%d 行），对不上的只有落在别人身上的 5 件" % n, n > 300 and off.keys().size() == TIP_OTHER.size() and off.keys().all(func(k): return TIP_OTHER.get(k) == off[k]), off)
+	# 实战：同一下伤害，挂上前后的比值＝（1＋伤害）×（1＋该系伤害），暴击再乘（1.5＋爆伤）÷1.5
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000946"))
+	var foe: XEnemy = lg.enemies[0]
+	var hit := func(u: XBattler, t: XBattler, e: int, crit: bool) -> float:
+		var item: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+		item.merge({"note": "", "meta": {}, "effects": [], "hitType": 0}, true)
+		item.damage.merge({"type": 1, "elementId": e, "critical": crit, "variance": 0}, true)
+		return float(XDamage.calculate(item, u, t, {"preview": true, "variance": false, "critical": crit, "rawValue": 1.0e7, "vars": lg.vars(), "battleRound": 1, "tianqi_logic": lg}).value)
+	var set_on := func(b: XBattler, ids: Array, from) -> void:
+		b.state_origins.clear()
+		_wear(b, ids)
+		if from != null:
+			b.state_origins[ids[0]] = weakref(from)
+		b.refresh_passive()
+	# 开场挂给队友的那一下不记施加者，结算当自己挂的
+	var mate: XActor = s.actor(int(s.party[1])) if s.party.size() > 1 else a
+	set_on.call(mate, [], null)
+	XTianqiElements.hold(a)
+	lg._state_add(mate, 810)
+	XTianqiElements.hold(null)
+	_check("开场挂给队友的按自己挂的封顶", mate.state_ids.has(810) and not XTianqiLedger.state_by_other(mate, 810) and C.push_self_cap("全队", "开场") and C.push_self_cap("随机一名队友", "开场") and not C.push_self_cap("目标", "治疗"), mate.state_origins)
+	set_on.call(mate, [], null)
+	# 同一句里同一项属性只写一次（特性 21 和 <G_ShuXing> 合写）；复活几率 1191、1255、1258 是掷出大于门槛才活
+	var twice := []
+	for id in _names():
+		var had := {}
+		for part in XTianqiStateTip.effect_text(XDB.rec("States", id)).split("，"):
+			var m := _rx("^([\\x{4e00}-\\x{9fff}]+) [+−][\\d.]+%$").search(part)
+			for i in STAT.get(m.get_string(1), []) if m != null else []:
+				if had.has(i):
+					twice.append([id, part])
+				had[i] = true
+	_check("同一项属性不写两遍", twice.is_empty(), twice.slice(0, 6))
+	for w in [[1191, "25% 概率复活"], [1255, "85% 概率复活"], [1258, "60% 概率复活"], [2560, "立即复活"], [672, "双攻 +12.2%"]]:
+		_check("%d 写 %s" % w, XTianqiStateTip.effect_text(XDB.rec("States", w[0])).contains(w[1]), XTianqiStateTip.effect_text(XDB.rec("States", w[0])))
+	var bad := []
+	var seen := 0
+	var zero := {}
+	for how in ["自己", "敌人"]:
+		var u: XBattler = foe if how == "敌人" else a
+		var t: XBattler = a if how == "敌人" else foe
+		set_on.call(a, [], null)
+		set_on.call(foe, [], null)
+		zero[how] = range(1, 10).map(func(e): return hit.call(u, t, e, false)) + [hit.call(u, t, 1, true)]
+	zero["队友治疗"] = zero["自己"]
+	for k in rows:
+		var note := str(XDB.rec("States", k[0]).get("note", ""))
+		if _rx("(?i)<passive(?:Cr)?HarmRi:|<passiveELUP|<Element Amplify").search(note) == null:
+			continue
+		var u: XBattler = foe if k[1] == "敌人" else a
+		var t: XBattler = a if k[1] == "敌人" else foe
+		set_on.call(a, [], null)
+		set_on.call(foe, [], null)
+		set_on.call(u, [k[0]], {"自己": null, "队友治疗": foe, "敌人": a}[k[1]])
+		var want := _harm_text(str(rows[k][1]))
+		seen += 1
+		var got: Array = range(1, 10).map(func(e): return hit.call(u, t, e, false)) + [hit.call(u, t, 1, true)]
+		for i in 10:
+			var el: float = want.el[(i + 1) if i < 9 else 1]
+			if i == 5 and k[1] != "敌人":  # 量的这名角色自带奥术 +20%：同一条线相加，自己挂的合起来封 30%
+				el = (minf(0.2 + el - 1.0, 0.3) if k[1] == "自己" else 0.2 + el - 1.0) / 1.2 + 1.0 / 1.2
+			var w: float = el * want.all * ((1.5 + want.crit) / 1.5 if i == 9 else 1.0)
+			if zero[k[1]][i] > 0.0 and absf(got[i] / zero[k[1]][i] - maxf(0.0, w)) > 0.004:
+				bad.append([k, rows[k], i, got[i] / zero[k[1]][i], w])
+				break
+	set_on.call(a, [], null)
+	set_on.call(foe, [], null)
+	_check("装备卡上的伤害、爆伤、各系伤害＝实战（%d 个状态）" % seen, seen >= 37 and bad.is_empty(), [bad.size(), bad.slice(0, 12)])
+
+
+## 卡面这一行写的伤害、爆伤、各系伤害
+func _harm_text(text: String) -> Dictionary:
+	var out := {"all": 1.0, "crit": 0.0, "el": []}
+	out.el.resize(11)
+	out.el.fill(1.0)
+	var names := ["", "物理"] + EL
+	for part in text.get_slice("　", text.get_slice_count("　") - 1).split("，"):
+		var m := _rx("^([\\x{4e00}-\\x{9fff}、]*?)(伤害|爆伤) ([+−])([\\d.]+)%$").search(part.strip_edges())
+		if m == null:
+			continue
+		var v := (1.0 if m.get_string(3) == "+" else -1.0) * float(m.get_string(4)) / 100.0
+		if m.get_string(2) == "爆伤":
+			out.crit += v
+		elif m.get_string(1) in ["", "所有"]:
+			out.all += v
+		else:
+			for i in range(1, 10):
+				if m.get_string(1) == "全系" or m.get_string(1) == "除物理外全系" and i > 1 or names[i] in m.get_string(1).split("、"):
+					out.el[i] += v
+	return out
 
 
 ## 层数、谁施加的
