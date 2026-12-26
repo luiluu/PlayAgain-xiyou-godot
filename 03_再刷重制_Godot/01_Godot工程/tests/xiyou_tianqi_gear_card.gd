@@ -106,7 +106,8 @@ func _code_fx() -> void:
 	var hit := 0
 	for k in used:
 		var kind := str(k).get_slice(":", 0)
-		var rec: Dictionary = XGear.template(kind, int(str(k).get_slice(":", 1)))
+		var base_id := int(str(k).get_slice(":", 1))
+		var rec: Dictionary = XGear.template(kind, base_id)
 		if rec.is_empty():
 			continue
 		var bag := ""
@@ -114,6 +115,12 @@ func _code_fx() -> void:
 			for r in sec.get("kv_rows", []):
 				bag += str(r.text)
 		bag = strip.sub(bag, "", true)
+		if XTianqiGearBookFx.has_gear(kind, base_id):
+			hit += 1
+			var want := strip.sub(str(XTianqiGearBookFx.entry_for(kind, base_id).get("card", "")), "", true)
+			if want == "" or not bag.contains(want):
+				bad.append([k, want])
+			continue
 		for t in txt.search_all(str(XTianqiGear.stat_list([rec])[0].get("note", ""))):
 			var ln := col.sub(t.get_string(1), "", true)
 			var m := fx.search(ln)

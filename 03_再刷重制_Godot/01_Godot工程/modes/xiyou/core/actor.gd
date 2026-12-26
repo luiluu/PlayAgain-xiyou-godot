@@ -815,7 +815,7 @@ func _skills_key() -> Array:
 static func _skills_switches() -> int:
 	var bits := 0
 	for v in [XTianqi.RELEASE_OPEN, XTianqiSkills.ENABLED, XTianqiSkills.CARDS, XTianqiBase.PHASE4, XTianqiBase.REALM_OFF,
-			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
+			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XTianqiGearBookFx.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
 			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED,

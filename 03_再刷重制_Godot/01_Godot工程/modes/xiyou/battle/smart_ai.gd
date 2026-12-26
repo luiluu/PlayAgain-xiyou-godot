@@ -826,6 +826,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var dmg: Dictionary = rec.get("damage", {})
 	var type := int(dmg.get("type", 0))
 	var rimuru_preview := XRimuru.xiyou_save_on() and a is XActor and int(a.actor_id) == XRimuru.ACTOR and XRimuru.EXCLUSIVE_SKILLS.has(int(rec.get("id", 0)))
+	var recast_mult := XTianqiGearBookFx.ai_recast_mult(a, rec) if not type in [3, 4] else 1.0  # T960：波动长袍 ×2、灾厄 ×2.3（西游档／未穿戴恒 1.0）
 	if previewed(rec) or rimuru_preview:
 		# 统一预览：一段的结算值（正式乘区链，不暴击）× 段数。档案的倍率、穿透和 boosts 不再叠：正式链里这些来源各自生效
 		var ev := eval_core()
@@ -833,7 +834,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 			return ev.heal_value(a, t, rec, float(parts.raw)) * float(parts.repeats)
 		if rimuru_preview and XRimuru.FAST_AI_PREVIEW:
 			return XRimuru.ai_preview_hit(ev, a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
-		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
+		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats) * recast_mult
 	var value := float(parts.raw)
 	var p: Dictionary = parts.profile
 	var tq_rec: bool = parts.tq_rec
@@ -864,7 +865,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 		else:
 			balance = XImportedBalance.outgoing_rate(a) if (FIX_IMPORTED_AI_BALANCE and not XTianqi.active(XState.current)) else 0.01
 	var tq := XTianqiNoX6.dealt_scale(a, t) if type in [1, 5] else 1.0  # 天启篇去全队 ×6（O-470）：AI 估伤本来不含 ×6，目标血量缩了它也跟着缩，选目标、选招和原来一样
-	return maxf(0.0, value) * rate * defense * float(parts.repeats) * extra * mastery * balance * tq
+	return maxf(0.0, value) * rate * defense * float(parts.repeats) * recast_mult * extra * mastery * balance * tq
 
 
 ## T702（A1）：西游档 141～166 估伤去掉 v0.28 的 ×0.01 残留，按原版 Codex_SmartBattleAI.js:213 改读 XImportedBalance.outgoing_rate(a)（v0.36 起为 1.0）。

@@ -539,7 +539,7 @@ static func fixed_traits(item: Dictionary) -> Array:
 		var t := codes.sub(XTianqiTierDvup.line(m.get_string(1), str(item.get("note", ""))), "", true).strip_edges()  # T939
 		if t != "" and keep.search(t) and not out.has(t):
 			out.append(t)
-	return out
+	return XTianqiGearBookFx.drop_detail_traits(item, out)  # T960：启封同步装备卡规范效果行，西游档原样返回
 
 
 func _paint_confirm(c: XMVCanvas) -> void:

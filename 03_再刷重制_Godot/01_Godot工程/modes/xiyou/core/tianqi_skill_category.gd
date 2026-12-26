@@ -1755,7 +1755,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	card["desc"] = skill_desc(obj, raw_d)
 	var kv_rows := []
 	var detail_rows := []
-	var hit_ctx := {"hits": 0, "real": real_hits(obj) if REAL_DAMAGE else 0}
+	var hit_ctx := {"hits": 0, "real": real_hits(obj, actor) if REAL_DAMAGE else 0}
 	# 1. 消耗／冷却／准备／不暴击（攻击次数／段数只收进 hit_ctx 供伤害行统一写「· N 段」，不再单独占行）
 	var info_cells: Array = buckets.get("info", [])
 	var cost_val := ""
@@ -1953,6 +1953,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 4.52 治根：伤害行换成实际生效的倍率和段数
 	if REAL_DAMAGE and is_active and role_key == "damage":
 		_apply_real(kv_rows, formula_indices, attach_rows, obj, actor, str(hit_ctx.get("var", "")))
+	attach_rows.append_array(XTianqiGearBookFx.skill_panel_rows(obj, actor))  # T960：穿戴影子兜帽／波动长袍／灾厄时同步展示附加规则
 	if fukong and is_active:  # 代价并进「消耗」行
 		var paid := cond_rows.filter(func(x): return str(x.label) == "代价")
 		if not paid.is_empty():
@@ -2485,13 +2486,13 @@ static func real_cooldown(obj: Dictionary) -> int:
 	return 0 if cd == null or XBattler.cooldown_bypass(int(obj.get("id", 0))) else int(str(cd).to_float())
 
 
-static func real_hits(obj: Dictionary) -> int:
-	return int(_hits_of(obj).get("main", 0))
+static func real_hits(obj: Dictionary, actor = null) -> int:
+	return int(_hits_of(obj, actor).get("main", 0))
 
 
 ## 主目标、其余各打几段 {main, rest}：数行动序列里必定执行的 ACTION EFFECT，TARGET 段只算主目标、整队段两边都算；
-## 没有序列按 repeats。模块自己把合计分到各段的按 cap_hits。条件段按条件不成立数（多出来的段由附加写明）；另指目标的数不准，返回空
-static func _hits_of(obj: Dictionary) -> Dictionary:
+## 没有序列按 repeats。模块自己把合计分到各段的按 cap_hits。条件段按条件不成立数（传 actor 且启封装备配技生效时，已穿戴装备的条件段实时计入）；另指目标的数不准，返回空
+static func _hits_of(obj: Dictionary, actor = null) -> Dictionary:
 	var fixed := _panel_hits(int(obj.get("id", 0)))
 	if fixed.has("main"):
 		return {"main": int(fixed.main), "rest": int(fixed.get("rest", 0)), "split": bool(fixed.get("split", false)), "rest_rate": int(fixed.get("rest_rate", 0))}
@@ -2501,15 +2502,22 @@ static func _hits_of(obj: Dictionary) -> Dictionary:
 		return {"main": cap, "rest": cap if scope == 2 else 0}
 	var n := 0
 	var rest := 0
+	var equip_on := actor is XActor and XTianqiGearBookFx.on()
+	var eq_rx: RegEx = _prx("^IF USER\\.HAS(ARMOR|WEAPON)\\(\\$DATA(?:ARMORS|WEAPONS)\\[(\\d+)\\]\\)$") if equip_on else null
 	if XActionSequence.has_sequence(obj):
 		for ph in obj.yepSeq:
 			var skip := []  # 每层条件：这一支要不要跳过
 			for c in obj.yepSeq[ph]:
 				var nm := str(c[0]).strip_edges().to_upper()
 				if nm.begins_with("IF "):
-					skip.append(true)
+					var skp := true
+					if equip_on:
+						var em := eq_rx.search(nm)
+						if em != null and actor.has_base_equip(em.get_string(1).to_lower(), int(em.get_string(2))):
+							skp = false
+					skip.append(skp)
 				elif nm == "ELSE" and not skip.is_empty():
-					skip[-1] = false
+					skip[-1] = not bool(skip[-1])
 				elif nm == "END":
 					skip.pop_back()
 				elif nm == "ACTION EFFECT" and not skip.has(true):
@@ -2542,7 +2550,7 @@ static func _apply_real(kv_rows: Array, idx: Array[int], attach_rows: Array, obj
 	if from > 0:  # 自己不出伤、由公共事件或变招放出另一招的：读那一招
 		obj = XDB.rec("Skills", from)
 	var f := real_formula(obj, actor)
-	var got := _hits_of(obj)
+	var got := _hits_of(obj, actor)
 	var hits := int(got.get("main", 0))
 	var rest_hits := int(got.get("rest", 0))
 	if got.get("split", false) and not f.is_empty():
@@ -2605,4 +2613,4 @@ static func _with_hits(expr: String, hits: int) -> String:
 ## P1-1 兜底：若伤害类主动招未在 buckets/effect 抽出伤害行，直接从实际公式出一行，绝不漏倍率
 static func _fallback_damage_line(obj: Dictionary, actor, total_hits: int) -> String:
 	var f := real_formula(obj, actor)
-	return "" if f.is_empty() else _with_hits(str(f.main), maxi(real_hits(obj), total_hits))
+	return "" if f.is_empty() else _with_hits(str(f.main), maxi(real_hits(obj, actor), total_hits))
