@@ -1446,11 +1446,13 @@ func _check_t898_tail2(s: XState) -> void:
 		for ma in re_amp.search_all(note):
 			if float(ma.get_string(1)) < -1e-6: neg = true
 			elif float(ma.get_string(1)) > 1e-6: pos = true
-		if neg and not pos and kind != "异常" and not XSideStatus._TIANQI_KIND_OVERRIDE.has(i):
+		var want_neg_k := "常驻" if XSideStatus.is_perm_state(st) else "减益"
+		if neg and not pos and kind != want_neg_k and not XSideStatus._TIANQI_KIND_OVERRIDE.has(i):
 			flipped.append(["bad_as_good", i, nm, kind])
-		if pos and not neg and kind == "异常":
+		if pos and not neg and kind == "减益":
 			flipped.append(["good_as_bad", i, nm, kind])
-	# 守住 20 个混合异常（15 个主体异常 + 5 个实查挂给敌人的混合状态）与 32 个己方混合增益、典型纯减益与架势增益
+	# 守住 20 个混合减益（15 个主体减益 + 5 个实查挂给敌人的混合状态）与 32 个己方混合增益、典型纯减益与架势增益
+	# T955 拍板 3：不可净化常驻负面归「常驻」页签，但颜色仍用负面色 COL_DEBUFF
 	var want_abn := [
 		5, 138, 261, 618, 625, 851, 968, 969, 992, 1052, 1268, 1385, 1609, 1833, 2776,
 		789, 816, 818, 825, 1643,
@@ -1463,14 +1465,15 @@ func _check_t898_tail2(s: XState) -> void:
 	]
 	for sid in want_abn:
 		var pd := XTianqiStateTip.popup_data(sid)
-		if str(pd.get("kind", "")) != "异常":
-			flipped.append(["want_abn", sid, pd.get("name", ""), pd.get("kind", "")])
+		var wk := "常驻" if XSideStatus.is_perm_state(XDB.rec("States", sid)) else "减益"
+		if str(pd.get("kind", "")) != wk or not (pd.get("color", Color.WHITE) as Color).is_equal_approx(XTianqiStateTip.COL_DEBUFF):
+			flipped.append(["want_abn", sid, pd.get("name", ""), pd.get("kind", ""), wk])
 	for sid in want_buf:
 		var pd := XTianqiStateTip.popup_data(sid)
 		if str(pd.get("kind", "")) != "增益":
 			flipped.append(["want_buf", sid, pd.get("name", ""), pd.get("kind", "")])
-	# P3-16：钉死的状态号，不跟着上面的规则走。毒、灼、撕裂扣血的是异常；每回合回血的是增益；846 心法给全队的是增益
-	for pin in [[35, "异常"], [54, "异常"], [95, "异常"], [164, "异常"], [181, "异常"], [243, "异常"], [487, "异常"], [1819, "异常"], [1705, "异常"], [834, "异常"], [55, "增益"], [117, "增益"], [185, "增益"], [902, "增益"], [846, "增益"], [847, "增益"]]:
+	# P3-16：钉死的状态号，不跟着上面的规则走。毒、灼、撕裂扣血的是减益（常驻扣血 1705 归常驻＋负面色）；每回合回血的是增益；846 心法给全队的是增益
+	for pin in [[35, "减益"], [54, "减益"], [95, "减益"], [164, "减益"], [181, "减益"], [243, "减益"], [487, "减益"], [1819, "减益"], [1705, "常驻"], [834, "减益"], [55, "增益"], [117, "增益"], [185, "增益"], [902, "增益"], [846, "增益"], [847, "增益"]]:
 		if str(XTianqiStateTip.popup_data(pin[0]).get("kind", "")) != pin[1]:
 			flipped.append(["pin", pin, XTianqiStateTip.popup_data(pin[0]).get("kind", "")])
 	if str(XTianqiStateTip.popup_data(1524).get("kind", "")) != "常驻":
@@ -1513,13 +1516,13 @@ func _check_t898_tail2(s: XState) -> void:
 	var wrap_ok := c_state.is_equal_approx(XTianqiStateTip.COL_DEBUFF) \
 		and c_before.is_equal_approx(hp_col) and c_after.is_equal_approx(hp_col)
 	_check("t898_tail2_wrap_keeps_stat_color", wrap_ok, {"c_state": c_state.to_html(false), "c_before": c_before.to_html(false), "c_after": c_after.to_html(false)})
-	# 4. 西游档隔离与缓存不串：切西游档 ST 54 仍按原规则返增益，切回启封返异常
+	# 4. 西游档隔离与缓存不串：切西游档 ST 54 仍按原规则返增益，切回启封返减益
 	var xy := XState.new_game(3, 2, [])
 	XState._become_current(xy)
 	var xy_54 := XSideStatus._kind_cached(54, XDB.rec("States", 54), false)
 	XState._become_current(s)
 	var tq_54 := XSideStatus._kind_cached(54, XDB.rec("States", 54), false)
-	_check("t898_tail2_xiyou_cache_isolated", xy_54 == "增益" and tq_54 == "异常", {"xy_54": xy_54, "tq_54": tq_54})
+	_check("t898_tail2_xiyou_cache_isolated", xy_54 == "增益" and tq_54 == "减益", {"xy_54": xy_54, "tq_54": tq_54})
 
 
 func _check_xiyou_isolation(tq_s: XState) -> void:

@@ -99,7 +99,7 @@ func _cards() -> void:
 	for id in [7305, 7326]:
 		var c := _card(id)
 		_check("card.%d" % id, c.contains("回合结束时，全队失去") and c.contains("当前生命的 5%（最低留 1 点）") and not c.contains("{85}"), c)
-	_check("card.5691", _card(5691).contains("清除自身减益") and not _card(5691).contains("代价"), _card(5691))
+	_check("card.5691", _card(5691).contains("净化自身减益") and not _card(5691).contains("代价"), _card(5691))
 	_check("card.10566", _card(10566).contains("中途解除仅失增益，不倒下"), _card(10566))
 
 

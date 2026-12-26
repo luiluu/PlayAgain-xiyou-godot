@@ -450,12 +450,12 @@ static func purge_blocked(logic, u, t, id: int) -> bool:
 	if i < 0 or XBossStatus.kind_of(XDB.rec("States", id)) != "Debuff":
 		return false
 	if logic._float("plague_purge") < float(kind_info("source").purge_fail[i]):
-		_say(fight(logic), "疫源压住了净化：%s身上的减益没解掉。" % t.display_name())
+		_say(fight(logic), "疫源压住了净化：%s身上的减益未能净化。" % t.display_name())
 		return true
 	if i >= 2 and _our(logic, u) and u.is_alive() and not is_same(u, t):
 		logic._state_add(u, id)  # 化形疫源：净化成功时施放者自己染上被清掉的减益
 		if u.is_state_affected(id):
-			_say(fight(logic), "%s替%s染上了被清掉的减益。" % [u.display_name(), t.display_name()])
+			_say(fight(logic), "%s替%s染上了被净化的减益。" % [u.display_name(), t.display_name()])
 	return false
 
 

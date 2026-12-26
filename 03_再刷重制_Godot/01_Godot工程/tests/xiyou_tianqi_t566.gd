@@ -82,14 +82,20 @@ func _panel_list(s: XState, ids: Array, states: Dictionary) -> void:
 		a.state_ids.append(id)
 		var hit := XPartyStatusPanel.rows_for(a).filter(func(r): return r.id is int and r.id == id)
 		# 被动来源（不在 state_ids 里）也走同一标记
+		var st_rec := XDB.rec("States", id)
+		var wk := "常驻" if XSideStatus.is_perm_state(st_rec) else "减益"
 		var kinds := [str(hit[0].kind) if not hit.is_empty() else "（没进列表）",
-			XSideStatus.state_kind(XDB.rec("States", id), true), XSideStatus._kind_cached(id, XDB.rec("States", id), true)]
-		if kinds != ["异常", "异常", "异常"]:
-			not_abnormal.append([id, kinds])
+			XSideStatus.state_kind(st_rec, true), XSideStatus._kind_cached(id, st_rec, true)]
+		if kinds != [wk, wk, wk]:
+			not_abnormal.append([id, kinds, wk])
 	_check("abnormal_tab_%d" % ABNORMAL_IDS.size(), not_abnormal.is_empty(), [not_abnormal.size(), not_abnormal.slice(0, 20)])
-	# 说明里写承伤上升、输出下降、持续火伤的，以后新增也得进「异常」
+	# 说明里写承伤上升、输出下降、持续火伤的，以后新增也得进「减益」（常驻不可净化归「常驻」且 negative=true）
 	var re := RegEx.create_from_string("受到的.{0,6}(伤害|暴击的概率) *(\\+|提高)|承受伤害 *\\+|造成的伤害 *[−-]|(^|，)伤害 *[−-]|每回合受到.*火焰伤害")
-	var leaked := ids.filter(func(id): return re.search(str(states[str(id)].state_note)) != null and str(rows_of.get(id, {}).get("kind", "")) != "异常")
+	var leaked := ids.filter(func(id):
+		if re.search(str(states[str(id)].state_note)) == null:
+			return false
+		var want_k := "常驻" if XSideStatus.is_perm_state(XDB.rec("States", id)) else "减益"
+		return str(rows_of.get(id, {}).get("kind", "")) != want_k)
 	_check("abnormal_by_wording", leaked.is_empty(), leaked)
 	var bad_notes := EXACT_NOTES.keys().filter(func(id): return str(rows_of.get(id, {}).get("description", "")) != EXACT_NOTES[id])
 	_check("exact_notes", bad_notes.is_empty(), bad_notes.map(func(id): return [id, rows_of.get(id, {}).get("description", "")]))

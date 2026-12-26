@@ -384,9 +384,9 @@ static func state_color(state_id: int) -> Color:
 	var st := XDB.rec("States", state_id)
 	if st.is_empty():
 		return COL_PERM
+	if XSideStatus.is_negative_kind(st, false):
+		return COL_DEBUFF
 	match XSideStatus.state_kind(st, false):
-		"异常":
-			return COL_DEBUFF
 		"增益":
 			return COL_BUFF
 		_:
@@ -566,15 +566,14 @@ static func stack_text(st: Dictionary) -> String:
 	return ""
 
 
-## 实读状态能不能净化（只对异常类或明确不可净化写，其余返回 ""）
+## 实读状态能不能净化（只对负面状态写可净化／不可净化，其余返回 ""）
 static func cleanse_text(st: Dictionary) -> String:
 	if st.is_empty():
 		return ""
 	var id := int(st.get("id", 0))
-	var kind := XSideStatus.state_kind(st, false)
 	if XTianqiElementEffects.removable_debuff(id):
 		return "可净化"
-	if kind == "异常":
+	if XSideStatus.is_negative_kind(st, false):
 		return "不可净化"
 	return ""
 

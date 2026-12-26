@@ -1101,7 +1101,7 @@ static func end_turn_cleanse(logic) -> Array:
 			var pick := int(removable[logic._mod(removable.size(), "tianqi_brand_dichen_pick")])
 			logic._state_remove(a, pick)
 			var sname := str(XDB.rec("States", pick).get("name", ""))
-			logs.append({"type": "battle_text", "text": "%s 涤尘：清除了「%s」。" % [a.display_name(), sname], "dichen_actor": a, "dichen_state": pick})
+			logs.append({"type": "battle_text", "text": "%s 涤尘：净化了「%s」。" % [a.display_name(), sname], "dichen_actor": a, "dichen_state": pick})
 	return logs
 
 

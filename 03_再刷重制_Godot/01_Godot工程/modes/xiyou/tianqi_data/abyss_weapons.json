@@ -156,7 +156,7 @@
    "skill_pct": 10,
    "shelf": 184,
    "effect_name": "录罪",
-   "effect_text": "每令敌人新受 1 种异常或减益，追加 8% 伤害，每次出手至多 16%",
+   "effect_text": "每令敌人新受 1 种减益，追加 8% 伤害，每次出手至多 16%",
    "effect": {
     "code": "record",
     "pct": 8,
@@ -340,7 +340,7 @@
    "crit_dmg_pct": 14,
    "attack_element": 2,
    "effect_name": "灼瞳",
-   "effect_text": "锁定首个命中的敌人，令其灼烧；目标每有 1 种异常或减益，无视其 6% 物抗与魔抗，至多 18%",
+   "effect_text": "锁定首个命中的敌人，令其灼烧；目标每有 1 种减益，无视其 6% 物抗与魔抗，至多 18%",
    "effect": {
     "code": "scorch_eye",
     "pct": 6,

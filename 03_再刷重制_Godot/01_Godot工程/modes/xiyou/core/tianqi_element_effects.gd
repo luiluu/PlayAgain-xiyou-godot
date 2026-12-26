@@ -54,7 +54,7 @@ const SPECS := {
 ## 状态完整规则（Y 详情展开，避免短句丢条件／次数；T892 D514 例 8）
 static func state_detail(id: int) -> String:
 	if id == ST_HOLY:
-		return "抵挡下次可净化的负面状态，不挡伤害（限 1 次）。"
+		return "抵挡下次可净化的减益，不挡伤害（限 1 次）。"
 	return ""
 
 static var _recs: Dictionary = {}

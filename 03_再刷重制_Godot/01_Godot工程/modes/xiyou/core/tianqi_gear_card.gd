@@ -684,6 +684,10 @@ static func _add_id(a: Array, v: int) -> void:
 # 换普攻、挂状态、套装
 # ======================================================================
 
+## 开关（T955 拍板 4）：true＝名刀 饮血等受 20% 单次施放封顶的替换普攻吸血在装备卡补写「单次施放至多回复最大生命的 20%」；false＝回退不补
+static var WEAPON_STEAL_CAP_TEXT := true
+
+
 ## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的按启封实际吸血倍率算）
 static func attack_rows(note: String, actor) -> Array:
 	var out := []
@@ -696,7 +700,11 @@ static func attack_rows(note: String, actor) -> Array:
 			var pct := float(ms.get_string(1))
 			if XTianqiNoX6.scaled() and XTianqiNoX6.enemy_unit() > 0.0:  # 同 battle_logic._life_steal / XTianqiNoX6.steal_mult
 				pct /= XTianqiNoX6.enemy_unit()
-			out.append({"label": "普攻", "text": "吸取造成伤害的 %s%% 生命" % _n(pct), "color": XUiSkin.TEXT})
+			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
+			if WEAPON_STEAL_CAP_TEXT and XTianqiAffixBattle.WEAPON_STEAL_CAP and XTianqiAffixBattle.CAPS_V16 and XTianqiAffixBattle.CAPPED_STEAL_SKILLS.has(sid):
+				var cap_pct := int(roundf(XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0)))
+				steal_txt += "，单次施放至多回复最大生命的 %d%%" % cap_pct
+			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
 			continue   # 必定换成的就是上面那一招，不写第二遍
@@ -1618,7 +1626,7 @@ static func _template_suit_effect(spec: Dictionary, step: int, tier: int) -> Str
 		"def_hp": return "最大生命 +%s%%" % n
 		"func_cost": return "技能消耗 −%s%%" % n
 		"func_regen": return "每回合回复生命 +%s%%" % n
-		"func_state": return "异常抵抗 +%s%%" % n
+		"func_state": return "减益抵抗 +%s%%" % n
 		"func_cri": return "暴击率 +%s%%" % n
 		"drop": return "物品掉落率 +%s%%" % n
 	return ""

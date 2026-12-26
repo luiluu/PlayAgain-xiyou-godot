@@ -390,7 +390,8 @@ func _paint_bar(c: XMVCanvas) -> void:
 
 func _preview(c: XMVCanvas, list: Array, kind: String, y: float) -> void:
 	var color := BAD if kind == "Debuff" else GOOD
-	var label := "异常" if kind == "Debuff" else "增益"
+	var bad_lbl := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
+	var label := bad_lbl if kind == "Debuff" else "增益"
 	c.text("%s %d" % [label, list.size()], 12, y + 3, 58, "left", color, 14, 26)
 	if list.is_empty():
 		c.text("无", 78, y + 3, WIDTH - 90.0, "left", MUTED, 14, 26)
@@ -427,7 +428,8 @@ func _paint_detail(c: XMVCanvas) -> void:
 	c.text(title, 16, 7, title_w, "left", name_ink(title), 18, 28)
 	_attributes(c, w - 231.0, 7.0, 178.0, 28.0)
 	c.text("×", w - 42.0, 7, 27, "center", BLUE, 17, 28)
-	var tabs := [["Debuff", "异常 %d" % bad, BAD], ["Buff", "增益 %d" % good, GOOD], ["All", "全部 %d" % all.size(), BLUE]]
+	var bad_lbl := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
+	var tabs := [["Debuff", "%s %d" % [bad_lbl, bad], BAD], ["Buff", "增益 %d" % good, GOOD], ["All", "全部 %d" % all.size(), BLUE]]
 	if six_tab_on():
 		tabs.append(["Six", "六维", BLUE])
 	var tw := (w - 24.0) / tabs.size()
@@ -449,7 +451,7 @@ func _paint_detail(c: XMVCanvas) -> void:
 		_paint_selected(c, picked)
 		return
 	if list.is_empty():
-		var tip := "当前没有异常状态" if filter == "Debuff" else ("当前没有增益状态" if filter == "Buff" else "当前没有状态")
+		var tip := ("当前没有减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "当前没有异常状态") if filter == "Debuff" else ("当前没有增益状态" if filter == "Buff" else "当前没有状态")
 		c.text(tip, 16, BODY_Y + 28.0, w - 32.0, "center", MUTED, 16, 28)
 	var start := page * page_size()
 	for i in page_size():
