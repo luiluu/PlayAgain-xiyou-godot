@@ -70,6 +70,14 @@ func _boss(e: XEnemy) -> void:
 	e.boss_difficulty_boss = true
 
 
+## T945：原标记为假、只有启封首领判定认得出的首领
+func _boss_unflagged(e: XEnemy, on := true) -> void:
+	e.boss_difficulty_boss = false
+	var rec := e.data().duplicate(true)
+	rec["_qiyin_boss"] = true
+	e.horseman = {"rec": rec, "knight": false} if on else {}
+
+
 func _table5() -> void:
 	for k in NAMES:
 		var e: Dictionary = XTianqiWeakAffix.data().entries[k]
@@ -167,6 +175,17 @@ func _zhi() -> void:
 	lg._state_remove(f[1], XTianqiWeakB5A.FROST[0])
 	_check("w5_dispel", XTianqiWeakB5A.layer(f[1], XTianqiWeakB5A.FROST) == 0)
 	f[1].boss_difficulty_boss = false
+	# T945：冰音 +1 回合只给小怪；原标记漏掉的首领也不多
+	var worn = a.equips[2]
+	a.keep_unequippable = true
+	a.equips[2] = XGear.create("armor", 3674, lg.state)
+	for boss in [false, true]:
+		_clean(lg)
+		_boss_unflagged(f[1], boss)
+		_act(lg, a, 2770, f[1])
+		_check("w5_ice_extra_%s" % boss, XTianqiSkills.owns(a, "e3674") and int(f[1].state_turns.get(XTianqiWeakB5A.FROST[0], 0)) == (2 if boss else 3), [XTianqiSkills.owns(a, "e3674"), f[1].state_turns])
+	_boss_unflagged(f[1], false)
+	a.equips[2] = worn
 	# 再次释放不多叠
 	_clean(lg)
 	_recast_gear(a)
@@ -247,6 +266,13 @@ func _leijiaer() -> void:
 	_boss(e)
 	_act(lg, a, 228, e)
 	_check("w25_panther_boss", int(e.state_turns.get(909, 0)) == 2, e.state_turns)
+	_next_turn(lg)
+	_clean(lg)
+	_boss_unflagged(e)
+	_act(lg, a, 228, e)
+	_check("w25_panther_boss_unflagged", int(e.state_turns.get(909, 0)) == 2, e.state_turns)
+	_boss_unflagged(e, false)
+	_boss(e)
 	_next_turn(lg)
 	_act(lg, a, 227, e)
 	_check("w25_turtle_boss", int(e.state_turns.get(912, 0)) == 1, e.state_turns)

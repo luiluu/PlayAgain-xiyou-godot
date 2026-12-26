@@ -144,6 +144,7 @@ func _run() -> void:
 	_ai()
 	_overload()
 	_scythe()
+	_after_win()
 	_line_tier()
 	_armor_untouched()
 	_xiyou()
@@ -316,8 +317,65 @@ func _scythe() -> void:
 		lg.end_battle(1)
 
 
+## 打赢以后的几处：重铸名单（首领自己掉三阶以上）、副本里首领战不走小怪浸染掉落
+func _t944() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/t944_boss_list.json"))
+
+
+func _after_win() -> void:
+	for kind in ["standin", "guild"]:
+		var o := _open(kind)
+		var lg: XBattleLogic = o[0]
+		lg.enemies.assign([o[1]])
+		if kind == "standin":
+			# 找一只原判定漏掉、自己真掉三阶以上装备的首领
+			lg.state.set_variable(20, 1)
+			var hit := []
+			for id in _t944().boss:
+				if XEnemy.boss_id(int(id)):
+					continue
+				var e := XEnemy.new().setup(int(id), 1)
+				if XTianqiSkillAffix._boss_gear(lg, e) and XTianqiCombat.is_boss(e):
+					hit.append(e)
+			_check("skill_affix.fixture", not hit.is_empty())
+			for e in hit.slice(0, 3):
+				lg.enemies.assign([e])
+				var got := []
+				for wide in [true, false]:
+					XTianqiCombat.BOSS_UNIFIED = wide
+					got.append(XTianqiSkillAffix.counts(lg))
+				_check("skill_affix.counts_%d" % e.enemy_id, got == [true, false], got)
+			print("T945 REFORGE ", hit.map(func(e): return e.enemy_id))
+		else:
+			lg.state.set_variable(XDungeon.VAR_INSIDE, 1)
+			lg.state.set_variable(20, 20)
+			var n := []
+			for wide in [true, false]:
+				XTianqiCombat.BOSS_UNIFIED = wide
+				lg.remove_meta("tianqi_jinran_drops")
+				XTianqiJinran.drop_roll_tape = [0]
+				n.append(XTianqiJinran.battle_drops(lg).size())
+			XTianqiJinran.drop_roll_tape = []
+			_check("jinran.dungeon_boss_no_mob_roll", n == [0, 1], n)
+		XTianqiCombat.BOSS_UNIFIED = true
+		lg.end_battle(1)
+
+
 ## 名字没有首领前缀的两只归档：肉山、夏娜心魔（敌人数值统一线）
 func _line_tier() -> void:
+	for troop in [2028, 2029, 901, 823]:
+		var tiers := []
+		for wide in [true, false]:
+			XTianqiCombat.BOSS_UNIFIED = wide
+			var s := _state()
+			s.set_variable(20, 30)
+			var lg := XBattleLogic.new()
+			lg.setup(troop, s, XBattleRandom.create("t945l"))
+			var rep := XTianqiEnemyLine.shadow_report(lg, s)
+			tiers.append([rep.get("skipped", ""), rep.get("enemies", []).map(func(r): return r.tier), roundi(lg.enemies[0].mhp), roundi(lg.enemies[0].atk)])
+			lg.end_battle(1)
+		XTianqiCombat.BOSS_UNIFIED = true
+		print("T945 LINE ", troop, " 改后 ", tiers[0], " 改前 ", tiers[1])
 	_state()
 	for id in [2026, 2027]:
 		var e := XEnemy.new()
