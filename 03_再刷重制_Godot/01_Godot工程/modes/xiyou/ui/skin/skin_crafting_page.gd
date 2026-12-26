@@ -29,6 +29,7 @@ var stepper: XSkinStepper
 var foot: Control
 var crumb_node: XSkinCrumb
 var level_bar: Control
+var dialog: XSkinConfirm
 
 
 func _init(s: XCraftingScene) -> void:
@@ -400,6 +401,8 @@ func _hints() -> Array:
 
 ## 用掉了返回 true（XCraftingScene._unhandled_input 开头调）
 func input(event: InputEvent) -> bool:
+	if dialog != null and is_instance_valid(dialog) and dialog.visible:
+		return dialog.handle_input(event)
 	var sc := scene
 	match sc.mode:
 		"category":
@@ -512,6 +515,36 @@ func _on_stepper_value(v: int) -> void:
 
 
 func _on_gui(event: InputEvent) -> void:
+	if dialog != null and is_instance_valid(dialog) and dialog.visible:
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		scene.cancel()
 		accept_event()
+
+
+## T958 P2-1：制作需消耗带弱者专属的装备时，弹出明确确认弹窗（橙边危险样式、默认停在「取消」）
+func ask_exclusive_confirm(exc_items: Array, on_yes: Callable) -> void:
+	if dialog != null and is_instance_valid(dialog):
+		dialog.close()
+	dialog = XSkinConfirm.open(self, {
+		"title": "消耗专属装备？",
+		"body": XGearSpend.exclusive_confirm_body(XState.current, exc_items),
+		"buttons": ["确认消耗", "取消"],
+		"danger": true,
+	})
+	dialog.chosen.connect(func(i: int):
+		var d := dialog
+		dialog = null
+		if d != null and is_instance_valid(d):
+			d.close()
+		if i == 0:
+			XSound.system(1)
+			on_yes.call()
+		else:
+			XSound.system(2))
+	dialog.cancelled.connect(func():
+		var d := dialog
+		dialog = null
+		if d != null and is_instance_valid(d):
+			d.close()
+		XSound.system(2))

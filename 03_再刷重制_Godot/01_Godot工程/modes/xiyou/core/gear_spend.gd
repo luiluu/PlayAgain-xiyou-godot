@@ -8,10 +8,26 @@ extends RefCounted
 
 ## 回退开关：false＝启封档也照原版
 static var ENABLED := true
+## T958 P2-1：交互确认后临时放行带弱者专属装备的自动扣料（经 run_with_exclusive 设／清；默认 false，未经确认绝不默默扣掉带专属件）
+static var _exclusive_confirmed := false
 
 
 static func on(s) -> bool:
 	return ENABLED and s is XState and XTianqi.active(s)
+
+
+## 这件在启封档里是否带弱者专属词条（西游档恒 false）
+static func is_exclusive(s, e) -> bool:
+	return on(s) and e is Dictionary and XTianqiWeakAffix.item_key(e) != ""
+
+
+## 在玩家明确确认消耗带专属装备后，临时放行当次自动扣料
+static func run_with_exclusive(fn: Callable):
+	var prev := _exclusive_confirmed
+	_exclusive_confirmed = true
+	var res = fn.call()
+	_exclusive_confirmed = prev
+	return res
 
 
 ## 这件为什么不能当材料；能当返回 ""
@@ -80,8 +96,10 @@ static func take(s: XState, items: Array, record := true, quiet := false) -> boo
 	return true
 
 
-## 扣的先后：0 没镶没培养；1 只镶了宝珠；2 培养过
+## 扣的先后：0 没镶没培养；1 只镶了宝珠；2 培养过；3 带弱者专属（T958 P2-1：永远先扣普通件）
 static func tier(e: Dictionary) -> int:
+	if XTianqiWeakAffix.item_key(e) != "":
+		return 3
 	if invested(e):
 		return 2
 	return 0 if gems_of(e).is_empty() else 1
@@ -100,15 +118,19 @@ static func _of(s: XState, kind: String, base: int) -> Array:
 	return s.gear.filter(func(e): return e.kind == kind and int(e.base) == base)
 
 
-## 背包里这个底子能扣的，按扣的先后。宝珠要占的位置逐件累计，所以取前 n 件一定放得下
-static func usable(s: XState, kind: String, base: int) -> Array:
+## 背包里这个底子能扣的，按扣的先后（先耗尽全部普通件 0→1→2，最后才轮到带弱者专属 3）。
+## include_exclusive＝false 时不纳入带弱者专属件（未经玩家确认的自动扣料绝不默默扣掉带专属件）。
+static func usable(s: XState, kind: String, base: int, include_exclusive := true) -> Array:
 	var all := _of(s, kind, base).filter(func(e): return kept(s, e) == "")
 	var out := []
 	var gems := {}
-	var tiers := [[], [], []]
+	var tiers := [[], [], [], []]
 	for e in all:
 		tiers[tier(e)].append(e)
-	for e in tiers[0] + tiers[1] + tiers[2]:
+	var ordered: Array = tiers[0] + tiers[1] + tiers[2]
+	if include_exclusive:
+		ordered.append_array(tiers[3])
+	for e in ordered:
 		var next := gems_of(e, gems)
 		if room_for(s, next):
 			gems = next
@@ -117,10 +139,40 @@ static func usable(s: XState, kind: String, base: int) -> Array:
 
 
 ## 能当材料的件数（西游档＝背包件数）
-static func count(s: XState, kind: String, base: int) -> int:
+static func count(s: XState, kind: String, base: int, include_exclusive := true) -> int:
 	if not on(s):
 		return s.gear_count(kind, base)
-	return usable(s, kind, base).size()
+	return usable(s, kind, base, include_exclusive).size()
+
+
+## 按底子扣 need 件时，实际会动到哪几件带弱者专属的装备（普通件够扣则返回 []）
+static func exclusive_in_take(s: XState, kind: String, base: int, need: int) -> Array:
+	if not on(s) or need <= 0:
+		return []
+	return usable(s, kind, base, true).slice(0, need).filter(func(e): return is_exclusive(s, e))
+
+
+## 制作配方 r 共 times 次时，实际会动到哪几件带弱者专属的装备（普通件够扣则返回 []）
+static func exclusive_in_recipe(s: XState, r: Dictionary, times := 1) -> Array:
+	if not on(s) or r.is_empty() or XGrowthForge.is_forge_recipe(int(r.id)):
+		return []
+	var out := []
+	var mul := maxi(1, times)
+	for m in r.get("materials", []):
+		var t := str(m.get("type", ""))
+		if t in ["weapon", "armor"]:
+			out.append_array(exclusive_in_take(s, t, int(m.id), int(m.amount) * mul))
+	return out
+
+
+## 消耗带专属装备的确认弹窗文案
+static func exclusive_confirm_body(s: XState, items: Array) -> String:
+	var lines := PackedStringArray(["普通材料不足，本次将消耗带专属词条的装备："])
+	for e in items:
+		var wt := XTianqiWeakCard.short_tag(e, s)
+		lines.append("・%s%s" % [str(e.get("name", "")), " · " + wt if wt != "" else ""])
+	lines.append("消耗后不可恢复，确定继续？")
+	return "\n".join(lines)
 
 
 ## 配方要的几种装备一起扣时，宝珠放不放得下（每种单看都够、合起来放不下的情形）
@@ -136,20 +188,28 @@ static func fits(s: XState, materials: Array) -> bool:
 
 
 ## 要 need 件却不够、而背包里有留着不扣的：说明原因；否则 ""
-static func hint(s: XState, kind: String, base: int, need: int) -> String:
-	if not on(s) or count(s, kind, base) >= need:
+static func hint(s: XState, kind: String, base: int, need: int, include_exclusive := true) -> String:
+	if not on(s) or count(s, kind, base, include_exclusive) >= need:
 		return ""
-	var ok := usable(s, kind, base)
-	return why_line(_of(s, kind, base).filter(func(e): return not ok.any(func(x): return is_same(x, e))).map(func(e): return kept(s, e) if kept(s, e) != "" else "放不下"), str(XDB.rec("Weapons" if kind == "weapon" else "Armors", base).get("name", "")))
+	var ok := usable(s, kind, base, include_exclusive)
+	var skipped := _of(s, kind, base).filter(func(e): return not ok.any(func(x): return is_same(x, e)))
+	var whys := skipped.map(func(e):
+		var k := kept(s, e)
+		if k != "":
+			return k
+		if not include_exclusive and is_exclusive(s, e):
+			return "专属"
+		return "放不下")
+	return why_line(whys, str(XDB.rec("Weapons" if kind == "weapon" else "Armors", base).get("name", "")))
 
 
 ## 一批保留原因合成一句
 static func why_line(whys: Array, name := "") -> String:
 	var parts := PackedStringArray()
-	for w in ["锁定", "本命", "借用", "放不下"]:
+	for w in ["锁定", "本命", "借用", "专属", "放不下"]:
 		var n := whys.count(w)
 		if n > 0:
-			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的", "放不下": "上面宝珠放不下的"}[w], n])
+			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的", "专属": "带专属词条的", "放不下": "上面宝珠放不下的"}[w], n])
 	if parts.is_empty():
 		return ""
 	var tip := ""
@@ -157,6 +217,8 @@ static func why_line(whys: Array, name := "") -> String:
 		tip = "请先解锁，并给宝珠腾出背包位置。"
 	elif whys.has("锁定"):
 		tip = "要用就先解锁。"
+	elif whys.has("专属"):
+		tip = "未确认不会自动消耗。"
 	elif whys.has("放不下"):
 		tip = "先给宝珠腾出位置。"
 	return "%s%s，不会当材料。%s" % ["「%s」有" % name if name != "" else "背包里有", "、".join(parts), tip]

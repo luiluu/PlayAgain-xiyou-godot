@@ -809,8 +809,8 @@ static func grant_battle(logic) -> Array:
 					if entry == "guardian_first":
 						_mark_guardian(s, int(sp.floor))
 					got.append({"type": "weapon", "item": item})
-					var wd := XTianqiWeakCard.of_item(item, null, s) if wk != "" else {}
-					logic.victory_texts.append("获得 " + str(item.name) + ("（%s）" % str(wd.title) if not wd.is_empty() else ""))
+					var wt := XTianqiWeakCard.short_tag(item, s) if wk != "" else ""
+					logic.victory_texts.append("获得 " + str(item.name) + (" · " + wt if wt != "" else ""))
 	# 2) 30/31 层精英与强敌掉落破印铁
 	var iron_cfg: Dictionary = _drop_cfg().get("iron", {})
 	var ifl: Array = iron_cfg.get("floors", [30, 31])

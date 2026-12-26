@@ -7,19 +7,20 @@
 
 ## 2026-12-26 【小A·T958·未经审查】启封：弱者专属词条接入掉落、深渊商人珍藏、各工坊入口保护与全链路显示（dev.待定）
 
-- **玩家可见**：无（正式发行版不含启封，西游档零变动；启封档中三阶以上、不朽及以上的武器在掷出传说词条时，若队里（含助力位）有按武器类型与角色限定能装这件的弱者，有 30% 几率将其中 1 条传说词条改出为该弱者的专属词条；深渊商人「珍藏」武器页可花 60 点直接指定队里弱者的专属；掉落提示、背包、装备卡、换装对比均可清晰看到专属词条与归属，本人亮、别人灰）。
+- **玩家可见**：无（正式发行版不含启封，西游档零变动；启封档中传说及以上武器（1 阶起）若队里（含助力位）有按武器类型与角色限定能装这件的弱者，单件固定 10.5% 几率出专属（不另乘难度，随掉落件数吃难度倍率，占 1 格且优先替传说词条）；另自 12 层起守层者首杀保底必掉 1 把当前层正常传说武器带队内弱者能穿、能变招的专属（一档一次，五个难度均有，若 12 层无弱者则在后续带弱者首杀更高层守层者时补上）；深渊商人「珍藏」武器页可花 60 点指定队里弱者专属（仍为三阶不朽）；掉落提示、背包、装备卡、换装对比均可清晰看到专属词条与归属，本人亮、别人灰；自动扣料优先扣普通件，只剩带专属件时必须弹出明确确认，法宝批量喂食与一键出售均默认保护专属武器）。
 - **核心改动**：
-  - **掉落与独立随机流**：`modes/xiyou/core/tianqi_weak_affix.gd` 新增可回退开关 `DROP_ENABLED`（默认 `true`），新增 `party_ids`（出战 4 格＋助力位第 5 格，不含后备栏）、`actor_can_wear_weapon`（按武器类型特性 51 / `passiveEWPN` 与角色限定 `<req_actors>` 判，不卡当前等级 `req_level`）、`drop_eligible`、`try_drop`、`ensure_exclusive`。接入 `xstate.gd`（`gain_gear`）、`tianqi_alien_gear.gd`（`create`）、`tianqi_breaker_weapons.gd`（破印阶掉落）与 `tianqi_merchant.gd`（寻宝货架），均在 `register_gear` 分配 `tq_seed_id` 之后执行；仅当武器满足三阶以上、不朽及以上、且已掷出传说词条时才走 `XTianqiRandom.item_roll(s, item, "weak_exclusive")`，命中 30%（读表 `rules.drop_rate`）时替换其中 1 条传说词条（神话双传说也只掷一次、只换 1 条）；队里无合格弱者时直接返回不取任何随机数。
-  - **存档登记**：`modes/xiyou/core/tianqi_save.gd` 的 `GEAR_KEYS` 补登记 `"tianqi_exclusive": {"owner": "XTianqiWeakAffix", "copy": true}`，存读档、换档、战败重来均保留且不串档。
-  - **深渊商人「珍藏」**：`modes/xiyou/core/tianqi_merchant.gd`、`modes/xiyou/ui/merchant29_page.gd` 在现有「珍藏」（60 点、武器组、三阶以上不朽及以上）货架列出当前队伍（含助力位）弱者专属，60 点与普通传说同价（稀有传说仍为 100 点）；本体只抽该弱者能装的本路线武器；指定普通传说时不触发自动改出专属。
-  - **工坊与保护全入口**：`modes/xiyou/core/tianqi_weapon_absorb.gd` 计入弱者专属占用的 1 格传说词条名额（不朽带专属不可再吸第二条传说，且专属不在 `tianqi_affixes` 里无法被转移）；`modes/xiyou/core/tianqi_affix_roll.gd` 的 `fill`（破印升阶、旧兵精铸）计入弱者专属占用的总槽位与传说名额，避免超槽且洗不出、洗不掉专属；`modes/xiyou/core/safe_sell.gd` 一键出售与挂机卖出对启封带专属武器默认保留（`"专属词条"`），未锁定时仍可手动单卖。
-  - **掉落提示与界面展示**：`modes/xiyou/core/tianqi_weak_card.gd` 新增 `help_text`、`body_text`、`short_tag`、`short_tag_of_key`、`compare_rows`；`modes/xiyou/core/tianqi_gear_card.gd` 修复装备卡专属行原先写死金色未区分亮灰的问题（本人／未穿戴亮金亮白、别人整段变灰并写明归谁）；`modes/xiyou/ui/skin/skin_tag.gd` 将 `"专属"` 纳入 `GOLD_TAGS` 旧金胶囊小标，`modes/xiyou/core/tianqi_affix_text.gd` 在 `item_summary_tags` 返回 `"专属"` 统一覆盖背包（`skin_item_page.gd`）、商店出售（`skin_shop_page.gd`）、仓库（`skin_warehouse_page.gd`）、星级仓库（`skin_star_warehouse_page.gd`）、装备候选（`skin_equip_page.gd`）、角色进阶（`actor_advanced.gd`），使「专属」独立显示在装备名后、右侧数量单独靠右对齐；`modes/xiyou/ui/alien_workshop.gd` 的 `_gear_label` 在重铸／吸取下拉项括号内追加 `"，专属"`；`modes/xiyou/ui/merchant29_page.gd` 与 `modes/xiyou/ui/skin/skin_merchant_page.gd` 将深渊商人珍藏右牌改为大标题 `专属·<名>`＋副标题 `仅<角色>生效 · 60 点`＋纯正文 `body_text`，去掉重复标题行且避免标题截断；`modes/xiyou/ui/skin/skin_equip_page.gd`、`modes/xiyou/ui/skin/skin_gear_detail.gd` 换装对比与详情对比页新增「专属词条」变化段；`modes/xiyou/ui/drop_fx.gd`、`modes/xiyou/battle/battle_logic.gd`、`modes/xiyou/ui/victory_screen.gd`、`modes/xiyou/ui/skin/skin_battle_2c.gd` 在稀有掉落横幅与战斗胜利结算大章／详单中显示刚掉出的弱者专属词条。
-  - **历史遗漏修复**：`modes/xiyou/tianqi_data/weak_affix_table.json` 补齐批 1/2 最早 6 条样板（`w21`/`w17`/`w31`/`w23`/`w103`/`w3`）缺失的 `card` 卡面文案，避免这 6 人专属武器在装备卡与掉落提示中空白；不动 `tianqi_weak_b5b.gd`（莉娜 `w48` 仍保持 `enabled: false` 待 T910）。
+  - **掉落与独立随机流（P1-1 + D548）**：`modes/xiyou/core/tianqi_random.gd` 新增 `item_once_roll(s, item, domain)` 按 `tq_seed_id` 单独派生一次随机流，**绝不读取也不推进 `tq_rng_n`**，彻底避免专属判定挪动首次重铸、旧兵精铸、异化重抽与后续掉落；`modes/xiyou/tianqi_data/weak_affix_table.json` 的 `rules` 写入 `drop_rate: 0.105`、`drop_min_tier: 1`、`drop_min_quality: "chuanshuo"`、`first_pity_floor: 12` 方便随时调整；`modes/xiyou/core/tianqi_weak_affix.gd` 新增可回退开关 `DROP_ENABLED`（默认 `true`），`drop_eligible` 读表门槛不再要求先掷出普通传说词条（传说武器与寻常难度皆可出），命中时优先替换 1 条传说词条、无传说时满槽替 1 条基础词条使总槽守恒（传说 4+1=5、不朽 5+1=6、神话 6+1=7）；新增 `grant_guardian_first_pity` 接入 `battle_logic.gd` 实现 12 层起守层者首杀保底（走战斗奖励随机流，读档重打一致，花木兰优先筛 6 类能变招兵器，一档一次、已有不给、无弱者后续高层首杀补给）。
+  - **存档登记**：`modes/xiyou/core/tianqi_save.gd` 的 `GEAR_KEYS` 补登记 `"tianqi_exclusive"`，`SECTIONS`/`WIRED`/`_fill` 补登记 `"weak_affix"`（记 `obtained`、`first_pity_given`、`guardian_cleared`），存读档、换档、战败重来均保留且不串档。
+  - **深渊商人「珍藏」**：`modes/xiyou/core/tianqi_merchant.gd`、`modes/xiyou/ui/merchant29_page.gd`、`modes/xiyou/ui/skin/skin_merchant_page.gd` 维持 60 点与现行三阶不朽门槛不变；武器页列出队内弱者专属，右牌改为大标题 `专属·<名>`＋副标题 `仅<角色>生效 · 60 点`＋纯正文 `body_text`，去重且不截断；指定普通传说不触发自动改出专属。
+  - **工坊与全入口保护（P2-1 + D548 传说全链路）**：`modes/xiyou/core/gear_spend.gd` 排序扩为 4 档（带弱者专属排第 3 档最后扣，自动扣料永远先扣普通件），新增 `_exclusive_confirmed` 闸口与 `run_with_exclusive`、`exclusive_in_take`、`exclusive_in_recipe`、`exclusive_confirm_body`；`xstate.gd` 负扣与 `crafting.gd` 未经确认绝不默默扣掉带专属件并给明确提示；`ui/crafting.gd`、`ui/skin/skin_crafting_page.gd`（弹 `XSkinConfirm` 危险确认框默认停「取消」）与 `mv_event_core.gd`（指令 127/128 弹标准对话选择确认框，选取消则不扣且中止事件防白嫖）全部统一确认；`fabao_feed.gd` 拦截带专属词条的传说武器防止「一键喂入全部传说装备」误吞；`alien_workshop.gd` 武器吸取确认弹窗明示材料专属将一并销毁；`tianqi_weapon_absorb.gd`、`tianqi_affix_roll.gd`（试锋胚升阶／旧兵精铸）、`safe_sell.gd` 全面兼容传说／不朽／神话带专属。
+  - **掉落提示与界面展示（P3-1 + 返修 1）**：`tianqi_weak_card.gd` 新增 `help_text`、`body_text`、`short_tag`、`short_tag_of_key`、`compare_rows`；`tianqi_gear_card.gd` 修复装备卡亮灰区分；`skin_tag.gd`＋`tianqi_affix_text.gd` 在背包、商店出售、仓库、星级仓库、装备候选、角色进阶统一名称后加旧金胶囊小标 `专属`、右列数量对齐；`alien_workshop.gd` 下拉框括号补 `，专属`；`tianqi_alien_gear.gd` 与 `tianqi_breaker_weapons.gd` 结算消息统一共用 `short_tag`（`武器名 · 专属·词条名（角色名）`），彻底去掉双层括号；`drop_fx.gd`、`battle_logic.gd`、`victory_screen.gd`、`skin_battle_2c.gd` 全链路显示。
+  - **历史遗漏与校验（P2-3 + 角色唯一）**：`weak_affix_table.json` 补齐早期 6 条 `card` 文案并按复核 P2-3 压短补全 `w23`「蓄雷」与 `w3`「一坤年之威」的死亡／落雷保留边界；`天启篇数据校验.py` 与 `测试天启篇数据校验.py` 补齐 `drop_min_tier`/`drop_min_quality`/`first_pity_floor` 校验与「表内一个角色只能有一条」单测反例；不动 `tianqi_weak_b5b.gd` 与 `tests/xiyou_tianqi_weak_1a.gd`。
   - **发行空壳特例**：`03_再刷重制_Godot/07_开发环境/发行空壳特例.json` 登记 7 条新增西游侧空值安全调用。
 - **验证**：
-  - 新专项 `tests/xiyou_t958_weak_affix_drop.tscn`：42/42（59 名已开启弱者全部实掉；1000 样本命中 309 条 = 30.90%，`w21=167 / w17=142`；无弱者同种子反证、西游档同种子零差异、橙装不朽枪械完整生效、真走一遍打赢→掉出→背包→装上→战斗生效→存读档/换档/战败重来、背包/商店/仓库/装备候选/工坊「专属」小标与右列数量分离、深渊商人珍藏右牌去重断言全过）。
-  - 直接相关旧专项：`xiyou_tianqi_weak_affix` 101/101、`xiyou_merchant29` 141/141、`xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_shop` 124/124、`xiyou_ui_skin_card_n` 95/95、`xiyou_tianqi_gear_card` 138/138、`xiyou_warehouse` 32/32、`xiyou_tianqi_reforge` 16/16、`xiyou_tianqi_weapon_absorb` 81/81、`xiyou_drop_fx` 77/77。（另跑 `xiyou_tianqi_weak_1a` 221/227，6 条旧断言由总装在 1226f 里改，本卡未动。）
-  - 静态与数据校验：`语法检查.py` 0 问题、`发行空壳.py check` 161 脚本 1771 函数通过、`天启篇数据校验.py` 全过、`测试随机守卫.py` 9/9、`随机守卫.py` 164 脚本通过、`天启篇存档登记.py` 通过、`切档缓存登记.py` 通过。
+  - 新专项 `tests/xiyou_t958_weak_affix_drop.tscn`：59/59（含 P1-1 命中与未命中 40 件同源对照计数/重铸/精铸/异化重抽/下件/读档零偏移、59 名已开启弱者全实掉、1000 样本实测率 8.40% 贴合 10.5%、12 层首杀保底含花木兰变招/重打不给/已有不给/无弱者 13 层补给/读档一致与不重复、P2-1 先扣普通/未确认拦截/事件确认防白嫖/传说试锋胚升阶与法宝喂入保护、P2-3 与 P3-1 断言、复核同款 30 层真风旋术击杀→落盘存读档两次逐件一致→真换装→切档零串档→战败读档重来全流程、西游档同种子零差异）。
+  - 200 趟真实掉落入口整趟模拟（五档难度 × 2 弱者／1 弱者，每档 200 趟）：九死 2 弱者平均 **3.00 条**（落在 2.7～3.3 正中），第一条出现层中位数 **12.0 层**（落在 10～15 层），20 层前见不到 **0.0%**，寻常到证道全齐（详见下文）。
+  - 直接相关旧专项：`xiyou_tianqi_t854_gear_spend` 73/73、`xiyou_tianqi_weak_affix` 101/101、`xiyou_tianqi_weak_b2` 61/61、`xiyou_merchant29` 141/141、`xiyou_tianqi_reforge` 16/16、`xiyou_tianqi_weapon_absorb` 81/81、`xiyou_ui_skin_card_k` 97/97、`xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_shop` 124/124、`xiyou_ui_skin_card_n` 95/95、`xiyou_tianqi_gear_card` 138/138、`xiyou_warehouse` 32/32、`xiyou_drop_fx` 77/77。
+  - 静态与数据校验：`语法检查.py` 1775 个 .gd 0 问题、`发行空壳.py check` 161 脚本 1772 函数通过、`天启篇数据校验.py` 全过、`测试天启篇数据校验.py -k test_weak_affix` 通过、`测试随机守卫.py` 9/9、`随机守卫.py` 164 脚本通过、`天启篇存档登记.py` 通过、`切档缓存登记.py` 通过。
   - 没跑云端（派单明确要求「只跑专项和直接相关几场，不推云端」，留给合批）。
 - 不出补丁。
 
@@ -53,7 +54,12 @@
 | `XTianqiGearCard.build` | 装备卡共用构建（`tianqi_gear_card.gd`） | 修复专属行硬编码亮金色的缺陷，按 `XTianqiWeakCard.of_item` 的 `gray` 正确区分本人亮／别人灰 |
 | `XTianqiAffixText.item_summary_tags`／`XSkinTag.GOLD_TAGS` | `item_summary_tags` 6 处（背包、商店、仓库、星级仓库、装备候选、角色进阶） | 对带可见弱者专属武器追加 `"专属"` 金色胶囊小标（放在名称后，不挤占右列数量）；无专属与西游档返回原值不变（`xiyou_ui_skin_1b` 85/85、`xiyou_ui_skin_shop` 124/124、`xiyou_warehouse` 32/32） |
 | `XSkinMerchantPage._card_for` | 1 处（`skin_merchant_page.gd`） | 支持行字典可选 `card_title`、`card_subtitle`，未传时沿用旧标题无副标题（`xiyou_ui_skin_card_n` 95/95） |
-| `XAlienWorkshop._gear_label` | 3 处（重铸目标、吸取目标、吸取材料） | 带可见弱者专属武器在括号内追加 `"，专属"`，无专属武器不变 |
+| `XAlienWorkshop._gear_label` | 3 处（重铸目标、吸取目标、吸取材料） | 带可见弱者专属武器在括号内追加 `"，专属"`，无专属武器不变；吸取确认正文同步明示材料专属将一并销毁 |
+| `XTianqiRandom.item_once_roll` | 新增单次只读派生（`tianqi_random.gd`） | 供弱者专属判定使用，不读也不推进 `tq_rng_n`，不挪动后续重铸／精铸／异化重抽计数 |
+| `XGearSpend.tier`／`usable`／`count`／`hint`／`run_with_exclusive` | `XGearSpend` 全库 28 处调用（`xstate.gd`、`crafting.gd`、`mv_event_core.gd`、工坊与七印） | 仅在启封档（`XGearSpend.on(s)`）生效：带弱者专属排第 3 档最后扣，未经确认绝不默默扣掉；配方页弹 `XSkinConfirm`、事件 127/128 弹标准对话选择确认（取消中止事件防白嫖）；西游档零变动（`xiyou_tianqi_t854_gear_spend` 73/73） |
+| `XFabaoFeed.reason` | 5 处（`fabao_feed.gd` 预览、喂入、可喂列表、菜单计数） | 启封档拦下带弱者专属词条的武器，防止「喂入背包里全部传说装备」一键误吞；西游档零变动 |
+| `XTianqiWeakAffix.grant_guardian_first_pity` | 1 处（`battle_logic.gd` `grant`） | 仅在启封档 12 层起守层者首杀、本档未得专属且队内（含助力位）有弱者时发 1 把正常传说专属武器（一档一次、走奖励随机流）；西游档不走 |
+| `XTianqiAlienGear.grant`／`XTianqiBreaker.grant_battle` | 各自 1 处（`battle_logic.gd` `grant`） | 结算消息共用 `XTianqiWeakCard.short_tag`（`武器名 · 专属·词条名（角色名）`），去掉双层括号 |
 
 ## 启封武器 × 弱者交集表与期望测算
 
@@ -125,7 +131,7 @@
 | 65 | 孙权 | w65 制衡分气 | 开 | 剑/法杖/弓弩/矛/书 | 69 | 10 | 79 |
 | 66 | 娜莎 | w66 连环电 | 开 | 匕首/剑/钝器/法杖/书 | 70 | 10 | 80 |
 | 68 | 尤妮娅 | w68 猎杀名单 | 开 | 匕首/钝器/斧/弓弩/矛 | 57 | 10 | 67 |
-| 69 | 花木兰 | w69 木兰兵法 | 开 | 匕首/剑/斧/弓弩/矛 | 62 | 10 | 72 |
+| 69 | 花木兰 | w69 木兰兵法 | 开 | 全 12 类（含 5465 技进乎道）；**能变招 6 类**：太刀/剑/矛/弓弩/斧/钝器 | 142（能变招 80） | 24（能变招 12） | **可穿 166** / **能变招 92** |
 | 72 | 阿语 | w72 替身仪式 | 开 | 匕首/剑/钝器/法杖/书 | 70 | 10 | 80 |
 | 73 | 塞西莉 | w73 蓄星·塞西莉 | 开 | 匕首/剑/钝器/法杖/书 | 70 | 10 | 80 |
 | 74 | 陈 | w74 醉步 | 开 | 钝器/斧/拳套/法杖/矛 | 63 | 10 | 73 |
@@ -152,31 +158,63 @@
   - 已在专项 `cheng_w55_works_with_immortal_gun_without_fruit` 中给橙装备 W1859 三沐三熏（75 级不朽枪械）实测全链路：放 2078 留伤口 → 放 2076 渗入 20% 伤害 → 再放 2078 引爆伤口，全部生效（未改效果）。
 - **小白龙（40）**：不在当前 60 条专属表中（按协调指示不管）；备注其可装匕首，启封有 10 把三阶以上不朽／破印匕首，后续加条目即可直接进候选。
 
-### 4. 平均打多少件三阶以上不朽武器能见到一条专属（常见队伍测算）
+### 4. 获取节奏：旧三阶不朽对照（含神话单列）与 D548 最终定案（200 趟真实模拟）
 
-规则：仅当三阶以上不朽（6 槽）或神话（7 槽）武器掷出至少 1 条传说词条时，掷 30% 改出专属（`P = 覆盖率 × [1 − (1 − p_leg)^槽数] × 30%`；寻常难度 `p_leg = 0` 不出）。
+#### 4.1 改前（仅三阶以上不朽／神话掷出传说词条后 30% 改出）五档推进对照（神话 7 槽单列）
 
-| 队伍配置（按 166 把三阶以上不朽／破印武器覆盖率算） | 武器覆盖率 | 艰险（`p_leg=2%`） | 九死（`p_leg=5%`） | 炼狱（`p_leg=8%`） | 证道（`p_leg=12%`） |
+按复核报告口径（基准 2 弱者队：玛莎＋吕布＋狗逍遥＋刘备；166 把中不朽 161 把双人覆盖 116/161、神话 5 把双人覆盖 4/5；每层 20 场野外普通战＋1 次守层首杀，28 层起无随机遇敌）：
+
+| 难度 | 只算六槽不朽，平均件数 | 含神话按各自槽数，平均件数 | 过 20 层累计条数 | 过 30 层累计条数（每层 20 场） | 每层 10～40 场时 30 层范围 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 单武器类型 1 弱者（如只带橙·枪械） | 6.0% | 484.7 件（0.21%） | 208.9 件（0.48%） | 140.6 件（0.71%） | 103.3 件（0.97%） |
-| 常规 1 弱者（如带玛莎·5 类武器） | 48.2% | 60.6 件（1.65%） | 26.1 件（3.83%） | 17.6 件（5.69%） | 12.9 件（7.74%） |
-| 混编 2 弱者（如玛莎＋吕布·8 类武器） | 72.3% | 40.4 件（2.48%） | 17.4 件（5.74%） | 11.7 件（8.54%） | 8.6 件（11.62%） |
-| 全弱者队／覆盖全部 12 类武器 | 100.0% | 29.2 件（3.42%） | 12.6 件（7.95%） | 8.5 件（11.81%） | 6.2 件（16.07%） |
+| 寻常 | 自然不出 | 自然不出 | 0 | 0 | 0 |
+| 艰险 | 40.5 | 40.2 | 约 0 | 0.13 | 0.12～0.17 |
+| 九死 | 17.5 | 17.3 | 约 0 | 0.31 | 0.27～0.40 |
+| 炼狱 | 11.8 | 11.7 | 约 0 | 0.47 | 0.40～0.60 |
+| 证道 | 8.6 | 8.6 | 约 0 | 0.64 | 0.55～0.82 |
 
-（若为神话 7 槽武器，全覆盖时艰险 25.3 件、九死 11.0 件、炼狱 7.5 件、证道 5.6 件；深渊商人「珍藏」可直接 60 点指定，作为单武器类型弱者的确定性获取保底。）
+#### 4.2 D548 最终定案：传说及以上（1 阶起）＋单件固定率 10.5%＋12 层守层者首杀保底
 
-## 重铸、洗练、转移等逐入口保护验证
+- **反推算式**：
+  - 门槛写表（`weak_affix_table.json` `rules`）：`drop_min_quality: "chuanshuo"`、`drop_min_tier: 1`、`first_pity_floor: 12`、`drop_rate: 0.105`。
+  - 真实掉落入口解析 1～30 层（20 场野外普通战/层＋守层首杀＋28～30 层破印首杀，无外加掉率装仅自带 `party_mult=1.09`）：1～11 层通用掉落最高史诗（0 把传说武器）；12～30 层累计合格传说＋不朽武器件数为：
+    - 2 弱者队（玛莎＋吕布＋狗逍遥＋刘备）：寻常 `17.05`、艰险 `18.06`、九死 `18.87`、炼狱 `19.68`、证道 `20.59`；
+    - 1 弱者队（玛莎＋绿司机＋狗逍遥＋刘备）：寻常 `12.15`、艰险 `12.88`、九死 `13.47`、炼狱 `14.07`、证道 `14.74`。
+  - 单件几率不再乘难度倍率（只靠掉落件数吃 `XTianqiDrop.drop_diff_mult`）。扣掉 12 层首杀保底 1 条（约 `0.98`，少数在 12 层野外已先自然掉出），令九死 2 弱者合计 ≈ 3.0 条：`p = (3.0 - 0.98) / 18.87 ≈ 0.107`，取整表值 **`drop_rate = 0.105`（10.5%）**。
+- **200 趟真实掉落入口整趟模拟结果**（走真实 `XTianqiDrop`＋`XState.gain_gear`→`XTianqiWeakAffix.try_drop`＋真实 `XTianqiBreaker`＋真实 `XTianqiWeakAffix.grant_guardian_first_pity`，每档 200 趟）：
 
-| 入口 | 代码位置 | 行为结论 | 专项断言 |
+| 队伍 | 难度 | 掉率倍率 `drop_diff_mult` | 每趟平均条数（200 趟） | 自然掉落条数 | 首杀保底条数 | 第一条出现层中位数 | 20 层前见不到比例 | 30 层见不到比例 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 弱者队（玛莎＋吕布＋狗逍遥＋刘备） | 寻常 | 1.00 | **2.56** | 1.55 | 1.00 | **12.0 层** | **0.0%** | 0.0% |
+| 2 弱者队 | 艰险 | 1.10 | **2.83** | 1.85 | 0.98 | **12.0 层** | **0.0%** | 0.0% |
+| 2 弱者队 | **九死** | **1.18** | **3.00** | **2.02** | **0.98** | **12.0 层** | **0.0%** | **0.0%** |
+| 2 弱者队 | 炼狱 | 1.26 | **3.11** | 2.13 | 0.97 | **12.0 层** | **0.0%** | 0.0% |
+| 2 弱者队 | 证道 | 1.35 | **3.16** | 2.17 | 0.98 | **12.0 层** | **0.0%** | 0.0% |
+| 1 弱者队（玛莎＋绿司机＋狗逍遥＋刘备） | 寻常 | 1.00 | **2.11** | 1.11 | 1.00 | **12.0 层** | **0.0%** | 0.0% |
+| 1 弱者队 | 艰险 | 1.10 | **2.29** | 1.29 | 0.99 | **12.0 层** | **0.0%** | 0.0% |
+| 1 弱者队 | 九死 | 1.18 | **2.54** | 1.54 | 0.99 | **12.0 层** | **0.0%** | 0.0% |
+| 1 弱者队 | 炼狱 | 1.26 | **2.50** | 1.52 | 0.97 | **12.0 层** | **0.0%** | 0.0% |
+| 1 弱者队 | 证道 | 1.35 | **2.54** | 1.55 | 0.99 | **12.0 层** | **0.0%** | 0.0% |
+
+#### 4.3 深渊商人「珍藏」（60 点，三阶不朽）与 20 层／30 层战利品点测算
+
+- 依据 `core/abyss_merchant.gd`：`LAYER_LEDGER = true`（同层深渊与未知存在分账、**跨层互不相通**），`TIERED_REWARD = true`（每打通 1 次给 8～14 点，期望 **10 点/次**）；深渊入口从 **13 层**开放（13、15、17、19、20、22、24、25、26、28、29 共 11 层）。
+- **到 20 层**：经过 13/15/17/19/20 共 5 个深渊层；顺推每层打通 1 次时，各层单次约 10 点（跨层合计约 **50 点**，因按层分账，单层约 10 点，且 20 层及以下路线池无三阶不朽武器，还不到 60 点珍藏门槛）。
+- **到 30 层**：经过全部 11 个深渊层；顺推每层打通 1 次时跨层合计约 **110 点**（分散在 11 个层账本，每层约 10 点）。珍藏需三阶不朽武器池（26 层 Map184、28 层 Map211、29 层 Map216 起），在任一三阶深渊层定点刷 **6 次**（10 点/次）即可攒满 **60 点**直接指定队内弱者专属。
+
+## 重铸、洗练、转移、扣料等逐入口保护验证（含 D548 传说品质全链路复查）
+
+| 入口 | 代码位置 | 行为结论（含传说武器带专属） | 专项断言 |
 | --- | --- | --- | --- |
-| 装备重铸（单条／锁条） | `core/tianqi_reforge.gd` | `choices` 不含专属，洗不出；`tianqi_exclusive` 独立存放，洗不掉 | `reforge_and_lock_protect` ✓ |
-| 武器词条吸取（转移） | `core/tianqi_weapon_absorb.gd` | 材料上的专属不在 `entries` 里转移不出；目标带专属后保留且计入传说层上限（不朽带专属不可再吸第二条传说） | `absorb_blocks_second_legendary_on_immortal_exc`、`absorb_cannot_transfer_exclusive`、`absorb_keeps_target_exclusive` ✓ |
-| 破印升阶（试锋胚→破印阶） | `core/tianqi_breaker_weapons.gd`、`core/tianqi_affix_roll.gd` | 升阶走 `fill`，洗不出专属，已带专属时保留且计入总槽数与传说上限 | `breaker_upgrade_no_exclusive` ✓ |
-| 旧兵精铸 | `core/tianqi_breaker_weapons.gd`、`core/tianqi_affix_roll.gd` | W1614 精铸洗不出专属；已带专属精铸后保留且总槽守恒（5 普通＋1 专属 = 6） | `refine_keeps_exclusive_and_slot_cap` ✓ |
-| 异化刻印／重抽／净化 | `core/tianqi_alien_gear.gd` | 只动 `alien` 与名字前缀，洗不出也洗不掉专属 | `alien_attach_reroll_purify_keeps_exclusive` ✓ |
-| 分解（异化分解／耗材） | `core/tianqi_alien_gear.gd`、`core/gear_spend.gd` | 锁定后拦住；解锁后正常分解 | `lock_sell_dismantle_ok` ✓ |
-| 出售（一键／挂机／手动） | `core/safe_sell.gd`、`core/item_marks.gd` | 一键／挂机默认保留（`"专属词条"`）；未锁定可手动单卖，锁定后不可卖 | `lock_sell_dismantle_ok` ✓ |
-| 锁定／解锁 | `core/item_marks.gd` | 不动 `tianqi_exclusive`，锁定后重铸／吸取材料／分解／出售全拦 | `lock_sell_dismantle_ok` ✓ |
+| 装备重铸（单条／锁条） | `core/tianqi_reforge.gd` | 传说（4 词条＋1 专属）、不朽、神话均可正常重铸普通／特效条，洗不出也洗不掉专属；P1-1 计数零偏移 | `reforge_and_lock_protect`、`p1_rng_isolation_hit_and_miss_zero_drift` ✓ |
+| 武器词条吸取（转移） | `core/tianqi_weapon_absorb.gd`、`ui/alien_workshop.gd` | 传说带专属可正常吸 1 次基础／特效条（不可吸传说层）；不朽带专属不可再吸第二条传说；材料专属吸不走，吸取确认明示销毁专属 | `absorb_blocks_second_legendary_on_immortal_exc`、`absorb_cannot_transfer_exclusive`、`absorb_keeps_target_exclusive` ✓ |
+| 破印升阶（试锋胚→破印阶） | `core/tianqi_breaker_weapons.gd`、`core/tianqi_affix_roll.gd` | 试锋胚（65 级传说）带专属升阶成 75 级不朽破印阶时保留专属，补 1 条普通／特效条（5＋1＝6 槽不超槽，不补普通传说） | `breaker_upgrade_no_exclusive`、`d548_legendary_exclusive_protections_and_trial_upgrade` ✓ |
+| 旧兵精铸 | `core/tianqi_breaker_weapons.gd`、`core/tianqi_affix_roll.gd` | W1614 精铸洗不出专属；已带专属精铸保留且总槽守恒（5＋1＝6）；P1-1 计数零偏移 | `refine_keeps_exclusive_and_slot_cap`、`p1_rng_isolation_hit_and_miss_zero_drift` ✓ |
+| 异化刻印／重抽／净化 | `core/tianqi_alien_gear.gd` | 洗不出也洗不掉专属；P1-1 重抽计数零偏移；异化结算消息共用短标无双层括号 | `alien_attach_reroll_purify_keeps_exclusive`、`p1_rng_isolation_hit_and_miss_zero_drift`、`p3_1_short_tag_no_double_parens` ✓ |
+| 自动扣料（配方／事件／底子扣） | `core/gear_spend.gd`、`core/xstate.gd`、`core/crafting.gd`、`ui/crafting.gd`、`ui/skin/skin_crafting_page.gd`、`core/mv_event_core.gd` | P2-1：先耗尽全部普通件；只剩带专属件时未确认绝不默默扣掉，配方弹 `XSkinConfirm`、事件 127/128 弹对话选择确认（默认取消、取消中止事件防白嫖）；只管启封 | `p2_auto_spend_prefers_plain_over_exclusive`、`p2_unconfirmed_spend_and_craft_block_exclusive`、`p2_event_spend_confirms_exclusive_and_blocks_free_reward`、`p2_confirmed_craft_spends_exclusive` ✓ |
+| 法宝批量喂入 | `core/fabao_feed.gd` | D548 传说带专属后，启封档拦下带专属武器（`"带专属词条，不能喂入"`），防止「喂入背包里全部传说装备」一键误吞 | `d548_legendary_exclusive_protections_and_trial_upgrade` ✓ |
+| 出售（一键／挂机／手动）与挂机屏蔽折钱 | `core/safe_sell.gd`、`core/item_marks.gd`、`core/tianqi_drop.gd` | 一键／挂机对传说／不朽／神话带专属均默认保留（`"专属词条"`）；未锁定可手动单卖；挂机屏蔽折钱只折 `< gate_grade`（最高折史诗），永不折传说及以上 | `lock_sell_dismantle_ok`、`d548_legendary_exclusive_protections_and_trial_upgrade` ✓ |
+| 分解与锁定／解锁 | `core/tianqi_alien_gear.gd`、`core/item_marks.gd` | 锁定后重铸／吸取材料／分解／出售全拦；解锁后正常分解与单卖 | `lock_sell_dismantle_ok` ✓ |
+| 装备卡／图鉴／掉落横幅 | `core/tianqi_weak_card.gd`、`core/tianqi_gear_card.gd`、`ui/drop_fx.gd` | 不卡品质：传说／不朽／神话带专属均正常亮灰显示、进小标、横幅保底 2 档并写明短标 | `drop_notice_shows_weak`、`gear_card_bright_for_owner_and_bag`、`gear_card_gray_for_other`、`list_badge_exclusive_separated_from_count` ✓ |
 
 ## 实机截图
 
@@ -190,14 +228,15 @@
 
 ## 玩家可见文字（待小A 审）
 
-- 掉落／背包／商店／仓库／装备候选／工坊／换装短标：名称后胶囊小标 `专属`、工坊括号 `，专属`、结算与掉落 `专属·<词条名>（<角色名>）`、换装对比 `+ 专属·<词条名>（仅<角色名>生效）`／`- 专属·<词条名>（仅<角色名>生效）`
+- 掉落／背包／商店／仓库／装备候选／工坊／换装／异化与破印结算短标：名称后胶囊小标 `专属`、工坊括号 `，专属`、结算与掉落 `专属·<词条名>（<角色名>）`、异化／破印／保底消息 `获得 <武器名> · 专属·<词条名>（<角色名>）`、换装对比 `+ 专属·<词条名>（仅<角色名>生效）`／`- 专属·<词条名>（仅<角色名>生效）`
 - 深渊商人珍藏武器页：副标题 `成色随机；可指定队内弱者专属或传说词条。`、列表项 `60点　专属·<词条名>（<角色名>）`、右牌大标题 `专属·<词条名>`、右牌副标题 `仅<角色名>生效 · 60 点`
-- 一键出售保留原因：`专属词条`
-- 补齐早期 6 条样板在 `weak_affix_table.json` 缺失的 `card` 卡面文字（`w21` 御风术、`w17` 精准击中、`w31` 催花、`w23` 蓄雷、`w103` 黄色闪光、`w3` 一坤年之威），均按条目实际数值简练拟稿，待文字复核。
+- 保护与确认提示：一键出售保留原因 `专属词条`、法宝喂入拦截 `带专属词条，不能喂入`、自动扣料确认框标题 `消耗专属装备？` 与正文 `普通材料不足，本次将消耗带专属词条的装备：…消耗后不可恢复，确定继续？`、事件取消提示 `已取消，未消耗带专属词条的装备。`、武器吸取确认追加 `（专属·<名>（<角色>），其专属词条会一并销毁）`
+- 早期 6 条 `weak_affix_table.json` 卡面文字（`w21`/`w17`/`w31`/`w23`/`w103`/`w3`），其中 `w23`「蓄雷」与 `w3`「一坤年之威」已按复核 P2-3 压短补齐死亡／落雷保留边界，待文字复核。
 
 ## 本分支提交
 
 - `6981984ab` T958 弱者专属词条接入掉落、深渊商人珍藏、工坊保护与全链路显示（含专项测试与 5 张实机截图）
 - `7ec289425` 补交付单 `luiluu_t958.md`
 - `9b20b9ad7` 补新测试脚本 `.uid`
-- 本轮小补提交：修复背包／同类列表「专属」小标与数量对齐、深渊商人珍藏右牌去重并更新截图与专项断言
+- `e443f9418` T958 小补：背包同类列表专属小标分离与深渊商人右牌去重
+- 本轮返修 2＋D548 提交：P1-1 独立单次随机流、P2-1 自动扣料保护与确认、P2-2 交集与估算表修订、P2-3 两句卡面压短、P3-1 异化与破印短标去双层括号、表内角色唯一单测、D548 传说门槛＋10.5% 固定率＋12 层守层者首杀保底＋200 趟全模拟与真实击杀存读档回归

@@ -2277,6 +2277,16 @@ class K5SixTables(unittest.TestCase):
         t['rules']['drop_rate'] = 1.5
         self.has(chk.weak_affix_rules(t, six), 'drop_rate')
         t = self.load('weak_affix_table.json')
+        t['rules']['drop_min_tier'] = 9
+        t['rules']['drop_min_quality'] = 'bad_q'
+        t['rules']['first_pity_floor'] = 99
+        b_rules = chk.weak_affix_rules(t, six)
+        for w in ('drop_min_tier', 'drop_min_quality', 'first_pity_floor'):
+            self.has(b_rules, w)
+        t = self.load('weak_affix_table.json')
+        t['entries']['w999'] = dict(t['entries']['w21'], no=999)
+        self.has(chk.weak_affix_rules(t, six), 'actor 不重复')
+        t = self.load('weak_affix_table.json')
         t['guidable_skills'].append(t['guidable_skills'][0])
         self.has(chk.weak_affix_rules(t, six), 'guidable_skills')
         t = self.load('weak_affix_table.json')

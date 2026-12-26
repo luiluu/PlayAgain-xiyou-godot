@@ -188,6 +188,19 @@ func resume(response = null) -> void:
 			return
 		"choice":
 			_branch[int(_wait_arg)] = int(response) if response != null else 0
+		"gear_confirm":
+			var info: Dictionary = _wait_arg
+			if int(response) == 0:
+				var had := state().gear_count(str(info.kind), int(info.gid))
+				XGearSpend.run_with_exclusive(func(): state().gain_gear(str(info.kind), int(info.gid), -int(info.n), str(info.src)))
+				var lost := had - state().gear_count(str(info.kind), int(info.gid))
+				if lost > 0:
+					_treasure_popup(info.rec, -lost)
+				_record_gain(str(info.kind), int(info.record_id), 0, str(info.rec.get("name", "")))
+			else:
+				XToast.show_text("已取消，未消耗带专属词条的装备。")
+				index = list.size()
+				return
 		"number":
 			state().set_variable(int(_wait_arg), int(response) if response != null else 0)
 		"command":
@@ -401,9 +414,16 @@ func _execute(c: Dictionary):
 				gid = int(swap[1])
 			if int(p[1]) == 0 and n > 0:
 				gid = XTianqiWeaponRework.event_weapon(state(), kind, gid)  # T771 启封撤专武
-			var had := state().gear_count(kind, gid)
-			state().gain_gear(kind, gid, n if int(p[1]) == 0 else -n, "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, gid])  # 来源键（XTianqiRandom.on_register）
+			var src := "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, gid]
 			var rec := XDB.rec("Weapons" if code == 127 else "Armors", gid)
+			if int(p[1]) == 1 and XGearSpend.on(state()) and casino_draw == null:
+				var exc := XGearSpend.exclusive_in_take(state(), kind, gid, n)
+				if not exc.is_empty():
+					var msg := {"face": "", "index": 0, "background": 0, "position": 2, "lines": Array(XGearSpend.exclusive_confirm_body(state(), exc).split("\n"))}
+					_choice_params(msg, [["确认消耗", "取消"], 1, 1, 2, 0])
+					return _request("message", "gear_confirm", {"msg": msg}, {"kind": kind, "gid": gid, "n": n, "src": src, "rec": rec, "record_id": int(p[0]) if swap.is_empty() else gid})
+			var had := state().gear_count(kind, gid)
+			state().gain_gear(kind, gid, n if int(p[1]) == 0 else -n, src)  # 来源键（XTianqiRandom.on_register）
 			if int(p[1]) == 1 and XGearSpend.on(state()):
 				n = had - state().gear_count(kind, gid)  # T854：锁定、本命没扣的不弹「失去」
 			if not (int(p[1]) == 1 and n == 0 and XGearSpend.on(state())) and not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」

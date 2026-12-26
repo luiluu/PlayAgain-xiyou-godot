@@ -593,9 +593,11 @@ func _absorb(slot: int, idx: int, sure := false) -> void:
 	var target := _by_instance(XTianqiWeaponAbsorb.targets(st), cfg_vals.get("absorb"))
 	var mat := _by_instance(XTianqiWeaponAbsorb.materials(st, target), cfg_vals.get("absorb_mat"))
 	if not sure and XTianqiWeaponAbsorb.error_of(st, target, slot, mat, idx) == "":
-		_ask_tq({"where": "absorb", "title": "确认吸取至 " + str(target.name), "body": "「%s」→「%s」？材料「%s」及其强化、宝石、异化不可恢复。" % [
+		var wt := XTianqiWeakCard.short_tag(mat, st)
+		var mat_note := "（%s，其专属词条会一并销毁）" % wt if wt != "" else ""
+		_ask_tq({"where": "absorb", "title": "确认吸取至 " + str(target.name), "body": "「%s」→「%s」？材料「%s」%s及其强化、宝石、异化不可恢复。" % [
 			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(target)[slot], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(target)[slot])),
-			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(mat)[idx], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(mat)[idx])), str(mat.name)],
+			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(mat)[idx], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(mat)[idx])), str(mat.name), mat_note],
 			"yes": "确认吸取", "do": _absorb.bind(slot, idx, true)})
 		return
 	confirming_tq = {}

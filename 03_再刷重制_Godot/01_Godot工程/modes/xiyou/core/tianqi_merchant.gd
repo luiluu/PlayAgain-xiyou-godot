@@ -161,7 +161,7 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 	if made.is_empty():
 		return "装备生成失败，未扣除点数。"
 	if wk != "":
-		if not XTianqiWeakAffix.ensure_exclusive(made, wk):
+		if not XTianqiWeakAffix.ensure_exclusive(made, wk, s):
 			return "装备生成失败，未扣除点数。"
 	else:
 		var want := affix

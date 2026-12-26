@@ -52,13 +52,14 @@ const SECTIONS := {
 	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
 	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇序号、drop_seq 掉落序号（不走外部账本；启封没有保底）
 	"yunshang": {"v": 1, "owner": "XYunshangOrders"},  # T903 启封云裳订单本地账本：订单、流水、进阶、不朽天丝与已领记录（不走外部账本）
+	"weak_affix": {"v": 1, "owner": "XTianqiWeakAffix"},  # T958 D548 弱者专属掉落记录：obtained 是否得过专属、first_pity_given 首杀保底是否已发、guardian_cleared 已首杀守层层号
 }
 ## 已接进门面（section／after_load 管迁移）的分区（no_diff_passive 是 vkey 标记，由 sync_difficulty_after_load 在能力刷新前跑）
 const WIRED := [
 	"war", "famine", "plague", "death",
 	"famine_prologue", "summit", "weak_clear", "rewards",
 	"qiyin", "drop", "elements", "money", "trumpet", "skill_grow",
-	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "reid", "skill_affix", "crown", "yunshang",
+	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "reid", "skill_affix", "crown", "yunshang", "weak_affix",
 ]
 ## 根上的散键（开局写一次或单值）：rules 规则版本、difficulty、lineup、line、draws／offer 抽角色、reincarnate、
 ## join_gifts 入队赠品已给过的角色号（XTianqi.on_join，T398；老档缺当空）
@@ -281,6 +282,8 @@ static func _fill(s: XState, name: String, d, made: bool) -> void:
 			XDemonCrown.fill_tq_section(d)
 		"yunshang":
 			XYunshangOrders.fill_tq_section(s, d)
+		"weak_affix":
+			XTianqiWeakAffix.fill(d)
 
 
 ## 复制装备时去掉 copy＝false 的键（复制品另拿随机身份）

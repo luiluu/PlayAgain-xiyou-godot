@@ -5218,6 +5218,7 @@ func grant(r: Dictionary) -> Array:
 	XTianqiAlienGear.grant(self)  # 天启篇异化装备：本线异化怪倒下按级掷（侵染 3%…终焉必掉），本体从它的掉落表里挑
 	XTianqiDrop.grant_sold(self)  # 天启篇通用掉落：挂机屏蔽掉落时低于门槛的折成钱
 	XTianqiBreaker.grant_battle(self)  # T773 C2（破印兵器）：22～31 层试锋胚／破印阶与 30/31 层破印铁掉落
+	XTianqiWeakAffix.grant_guardian_first_pity(self, r)  # T958 D548：12 层起守层者首杀保底 1 条队内弱者专属传说武器（一档一次）
 	victory_texts.append_array(XTianqiElements.grant_higher_books(self))  # 天启篇元素重做：炼狱/证道掉落高阶转换书（单档每本限一次）
 	if state.gear.size() > fx_gear_before:
 		for fi in range(fx_gear_before, state.gear.size()):

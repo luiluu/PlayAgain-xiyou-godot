@@ -906,52 +906,114 @@ static func legendary_slot_index(item: Dictionary) -> int:
 	return -1
 
 
-## 门槛检查：启封档、武器、三阶以上、不朽及以上、非七印／非固定奖励、尚未带专属、且本件已掷出传说词条
+## 存档分区 weak_affix 缺键补齐（XTianqiSave._fill 调）
+static func fill(d: Dictionary) -> void:
+	if not d.has("obtained"):
+		d["obtained"] = false
+	if not d.has("first_pity_given"):
+		d["first_pity_given"] = false
+	if not (d.get("guardian_cleared") is Array):
+		d["guardian_cleared"] = []
+
+
+static func _state_sec(s: XState) -> Dictionary:
+	return XTianqiSave.section(s, "weak_affix")
+
+
+static func has_obtained(s: XState) -> bool:
+	if s == null or not on(s):
+		return false
+	var peek = XTianqiSave.peek(s, "weak_affix")
+	if peek is Dictionary and (bool(peek.get("obtained", false)) or bool(peek.get("first_pity_given", false))):
+		return true
+	for e in XTianqiRandom.all_gear(s):
+		if item_key(e) != "":
+			return true
+	return false
+
+
+static func mark_obtained(s: XState) -> void:
+	if s == null or not on(s):
+		return
+	var sec := _state_sec(s)
+	sec["obtained"] = true
+
+
+static func first_pity_floor() -> int:
+	return int(rules().get("first_pity_floor", 12))
+
+
+## 这把武器对这位弱者是否能正常发挥专属（花木兰 w69 另需 6 类可定式兵器；其余 59 人只要能穿即完整生效）
+static func actor_weapon_transforms(a: XActor, item: Dictionary, key: String) -> bool:
+	if not actor_can_wear_weapon(a, item):
+		return false
+	if key == "w69":
+		var b5a: Dictionary = entry("w69").get("b5a", {})
+		var wt := int(item.get("wtypeId", 0))
+		for grp in ["blade", "long", "heavy"]:
+			if (b5a.get(grp, []) as Array).any(func(x): return int(x) == wt):
+				return true
+		return false
+	return true
+
+
+## 门槛检查：启封档、武器、阶与品质达表内门槛（D548 默认 1 阶起、传说及以上）、非七印／非固定奖励、尚未带专属
 static func drop_eligible(item: Dictionary, s: XState) -> bool:
 	if not DROP_ENABLED or not on(s) or item.is_empty() or str(item.get("kind", "")) != "weapon":
 		return false
 	if item.has("qiyin") or item.has("tq_reward") or item_key(item) != "":
 		return false
-	if XTianqiAffixRoll.tier_of(item) < 3:
+	var min_tier := int(rules().get("drop_min_tier", 1))
+	if XTianqiAffixRoll.tier_of(item) < min_tier:
 		return false
-	var q := XTianqiAffixRoll.quality_key(item)
-	if q != "buxiu" and q != "shenhua":
+	var min_q_key := str(rules().get("drop_min_quality", "chuanshuo"))
+	var min_q_idx := XTianqiAffixRoll.QUALITY_KEYS.find(min_q_key)
+	var q_idx := XTianqiAffixRoll.QUALITY_KEYS.find(XTianqiAffixRoll.quality_key(item))
+	if min_q_idx >= 0 and q_idx < min_q_idx:
 		return false
-	return legendary_slot_index(item) >= 0
+	return true
 
 
-## 掷专属：池空不掷（不动任何随机）、返回 ""；否则走这件装备自己的流（XTianqiRandom.item_roll，读档不变、不挪别的抽样）
+## 掷专属：池空不掷（不动任何随机）、返回 ""；否则按 tq_seed_id 单独派生一次随机流（不推进 tq_rng_n，读档不变、不挪动工坊计数与后续抽样）
 static func roll_drop(item: Dictionary, s: XState) -> String:
 	var pool := drop_candidates(item, s)
 	if pool.is_empty():
 		return ""
-	var r := XTianqiRandom.item_roll(s, item, "weak_exclusive")
-	if float(r.call()) >= float(rules().get("drop_rate", 0.3)):  # 待基础数值标定（D65 暂测 30%）
+	var r := XTianqiRandom.item_once_roll(s, item, "weak_exclusive")
+	if float(r.call()) >= float(rules().get("drop_rate", 0.105)):  # D548 标定单件基础率（不再乘难度，靠掉落件数吃难度倍率）
 		return ""
 	var k: String = pool[mini(pool.size() - 1, int(float(r.call()) * pool.size()))]
 	item[ITEM_KEY] = {"key": k}
+	mark_obtained(s)
 	return k
 
 
-## 掉落总入口（装备 register_gear 分好 tq_seed_id 后调）：满足门槛且掷出传说词条时，掷 30% 改出专属并替换其中 1 条传说词条（神话掷出 2 条传说也只掷一次、只换 1 条）
+## 掉落总入口（装备 register_gear 分好 tq_seed_id 后调）：达品质与阶数门槛时按表内几率改出专属；
+## 命中时若已有普通传说词条则替掉其中 1 条（神话双传说也只换 1 条），否则满槽时替掉最后 1 条基础词条使总槽数守恒
 static func try_drop(item: Dictionary, s: XState) -> String:
 	if not drop_eligible(item, s):
-		return ""
-	var leg_idx := legendary_slot_index(item)
-	if leg_idx < 0:
 		return ""
 	var k := roll_drop(item, s)
 	if k == "":
 		return ""
 	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
-	if leg_idx < list.size():
+	var leg_idx := legendary_slot_index(item)
+	if leg_idx >= 0 and leg_idx < list.size():
 		list.remove_at(leg_idx)
+	else:
+		var max_slots := XTianqiAffixTable.slot_count(XTianqiAffixRoll.quality_key(item))
+		if max_slots > 0 and list.size() >= max_slots:
+			var base_idx := -1
+			for i in list.size():
+				if str(XTianqiAffixTable.affix(str(list[i].get("key", ""))).get("layer", "")) == "base":
+					base_idx = i
+			list.remove_at(base_idx if base_idx >= 0 else list.size() - 1)
 	XTianqiAffixRoll.set_affixes(item, list)
 	return k
 
 
-## 保证这件武器带指定弱者专属 key（深渊商人「珍藏」用）：占传说词条那一格；若已有普通传说则替掉 1 条传说，否则槽满时替掉最后一条基础词条
-static func ensure_exclusive(item: Dictionary, key: String) -> bool:
+## 保证这件武器带指定弱者专属 key（深渊商人「珍藏」／首杀保底用）：占 1 格；若已有普通传说则替掉 1 条传说，否则槽满时替掉最后一条基础词条
+static func ensure_exclusive(item: Dictionary, key: String, s: XState = null) -> bool:
 	if item.is_empty() or str(item.get("kind", "")) != "weapon" or not enabled(key):
 		return false
 	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
@@ -968,7 +1030,94 @@ static func ensure_exclusive(item: Dictionary, key: String) -> bool:
 			list.remove_at(base_idx if base_idx >= 0 else list.size() - 1)
 	item[ITEM_KEY] = {"key": key}
 	XTianqiAffixRoll.set_affixes(item, list)
+	var st: XState = s if s != null else XState.current
+	if st != null and on(st):
+		mark_obtained(st)
 	return true
+
+
+## D548 守层者首杀保底（BattleLogic.grant 常规掉落之后调，一档一次）：
+## 第一次打败 ≥ first_pity_floor（12 层）守层者时，若本档还没得过专属且队里（含助力位）有可出专属的弱者，
+## 按这一层正常传说武器生成 1 把该弱者能穿、能变招的传说武器并必中其专属（走奖励随机流，读档重打不变）。
+## 若打 12 层时队里没有弱者，记录 12 层已首杀但不发，之后带弱者首次打败更高层守层者时补上，仍只一次。
+static func grant_guardian_first_pity(logic, r := {}) -> Dictionary:
+	if not DROP_ENABLED or logic == null or logic.state == null or not on(logic.state):
+		return {}
+	var s: XState = logic.state
+	var tid := int(logic.troop_id)
+	var fl := int(XZhenqi.GUARDIANS.get(tid, int(XZhenqi.STAND_IN_GUARDIANS.get(tid, 0))))
+	if fl < first_pity_floor() or fl > 30:
+		return {}
+	var sec := _state_sec(s)
+	var cleared: Array = sec.guardian_cleared
+	# 必须为本层首次击败（变量 20 未超本层，且本层未记过首杀）
+	if int(s.variable(20)) > fl or cleared.has(fl) or cleared.has(float(fl)):
+		return {}
+	cleared.append(fl)
+	if bool(sec.get("first_pity_given", false)) or has_obtained(s):
+		return {}
+	# 找出队里（含助力位）所有开启了专属条目的弱者
+	var in_party := party_ids(s)
+	var keys: Array = data().get("entries", {}).keys() + test_entries.keys()
+	keys.sort()
+	var weak_choices := []  # [{key, actor}]
+	for k in keys:
+		if not enabled(k):
+			continue
+		var aid := int(entry(k).get("actor", 0))
+		if aid <= 0 or not in_party.has(aid) or not can_drop_for(aid, s):
+			continue
+		var a: XActor = s.actor(aid)
+		if a != null and not weak_choices.any(func(x): return str(x.key) == k):
+			weak_choices.append({"key": k, "actor": a})
+	if weak_choices.is_empty():
+		return {}
+	# 奖励随机流（读档重打一致）
+	var sub: XRandomStream = logic.random.reward_for("weak_first_pity") if logic.random != null else null
+	var next_f := func() -> float:
+		if sub != null:
+			return sub.next_float("weak_first_pity", str(fl))
+		var st_r := XTianqiRandom.save_stream(s, "weak_first_pity|%d" % fl)
+		return st_r.next_float("weak_first_pity")
+	# 筛出在传说武器池里有「能穿且能变招」武器的弱者
+	var sc4 := XTianqiDrop.slot_candidates(fl, 4)
+	var tier_weps: Array = (sc4.cands.get(1, []) as Array).duplicate()
+	var fl_lv := XTianqiDrop.level_of(fl)
+	var pool4_lv := XTianqiDrop.pool(4).filter(func(x): return int(x[0]) == 2 and int(x[2]) <= fl_lv)
+	var pool4_all := XTianqiDrop.pool(4).filter(func(x): return int(x[0]) == 2)
+	var valid_weaks := []
+	for wc in weak_choices:
+		var a: XActor = wc.actor
+		var wk := str(wc.key)
+		var cands := tier_weps.filter(func(x): return actor_weapon_transforms(a, XGear.template("weapon", int(x[1])), wk))
+		if cands.is_empty():
+			cands = pool4_lv.filter(func(x): return actor_weapon_transforms(a, XGear.template("weapon", int(x[1])), wk))
+		if cands.is_empty():
+			cands = pool4_all.filter(func(x): return actor_weapon_transforms(a, XGear.template("weapon", int(x[1])), wk))
+		if not cands.is_empty():
+			valid_weaks.append({"key": wk, "actor": a, "cands": cands})
+	if valid_weaks.is_empty():
+		return {}
+	var chosen: Dictionary = valid_weaks[mini(valid_weaks.size() - 1, floori(float(next_f.call()) * valid_weaks.size()))]
+	var cands: Array = chosen.cands
+	var pick_row: Array = cands[mini(cands.size() - 1, floori(float(next_f.call()) * cands.size()))]
+	var wid := int(pick_row[1])
+	var wk := str(chosen.key)
+	var src := "b|%s|weak_pity" % str(logic.random.battle_key) if (logic.random != null and logic.random.pinned()) else "weak_pity|%d" % fl
+	var item := XTianqiRandom.create_gear(s, "weapon", wid, src)
+	if item.is_empty():
+		return {}
+	s.register_gear(item, src)
+	ensure_exclusive(item, wk, s)
+	sec["first_pity_given"] = true
+	sec["obtained"] = true
+	s.gear.append(item)
+	XDropFx.on_state_gear_gain(s, item)
+	if r is Dictionary and r.get("drops") is Array:
+		(r.drops as Array).append({"kind": 2, "id": wid, "weak_key": wk, "generic": true, "src": src})
+	var wt := XTianqiWeakCard.short_tag(item, s)
+	logic.victory_texts.append("获得 " + str(item.name) + (" · " + wt if wt != "" else ""))
+	return item
 
 
 

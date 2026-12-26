@@ -315,7 +315,8 @@ static func grant(logic) -> Array:
 		var l := XAlienation.ledger(s)
 		(l.recent as Array).push_front({"name": str(i.name), "origin": str(i.alien.origin), "uid": str(i.alien.uid), "kind": XAlienation.kind(i), "id": str(i.get("instanceId", ""))})
 		l.recent = (l.recent as Array).slice(0, 30)
-		got.append(str(i.name))
+		var wt := XTianqiWeakCard.short_tag(i, s)
+		got.append(str(i.name) + (" · " + wt if wt != "" else ""))
 	for n in got:
 		logic.victory_texts.append("获得 " + n)
 	return got

@@ -6223,6 +6223,13 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
     check('version', _text(t.get('version')), '要有版本文字')
     r = t.get('rules', {})
     check('rules.drop_rate', _in(r.get('drop_rate'), 0, 1), '要在 0～1：%r' % r.get('drop_rate'))
+    if 'drop_min_tier' in r:
+        check('rules.drop_min_tier', _is_int(r.get('drop_min_tier')) and 1 <= r['drop_min_tier'] <= 4, '要在 1～4：%r' % r.get('drop_min_tier'))
+    if 'drop_min_quality' in r:
+        q_keys = ('putong', 'youxiu', 'jingliang', 'shishi', 'chuanshuo', 'buxiu', 'shenhua')
+        check('rules.drop_min_quality', r.get('drop_min_quality') in q_keys, '要是合法品质键：%r' % r.get('drop_min_quality'))
+    if 'first_pity_floor' in r:
+        check('rules.first_pity_floor', _is_int(r.get('first_pity_floor')) and 1 <= r['first_pity_floor'] <= 30, '要在 1～30：%r' % r.get('first_pity_floor'))
     sl = r.get('slots')
     check('rules.slots', isinstance(sl, list) and sl and all(_is_int(x) and x >= 0 for x in sl) and len(set(sl)) == len(sl), '要是不重复的栏位号：%r' % (sl,))
     for f in ('boss_control', 'boss_debuff'):
