@@ -440,11 +440,11 @@
         "trigger_turn": 10,
         "warn_turn": 9,
         "lead_turns": 1,
-        "repeat_every": 10,
+        "once_per_battle": true,
         "ref": "D436",
-        "mode": "shadow_config",
-        "warning_text": "恶魔城主正在蓄力「魔星降世」，下回合将释放灭团攻击！",
-        "ui_todo": "界面醒目警告弹窗另记待办，本单仅做影子输出与配置"
+        "mode": "live_warning",
+        "warning_text": "恶魔城主暗召「魔星降世」，下回合将降下绝命一击！",
+        "ui_status": "已接战前一回合醒目警告与首领状态栏倒计时（T821）"
       },
       "8203": {
         "enemy_ids": [
@@ -454,11 +454,11 @@
         "trigger_turn": 20,
         "warn_turn": 19,
         "lead_turns": 1,
-        "repeat_every": 20,
+        "once_per_battle": true,
         "ref": "D436",
-        "mode": "shadow_config",
-        "warning_text": "神·金之巨人即将完成充能，下回合将释放「神·金之陨」！",
-        "ui_todo": "界面醒目警告弹窗另记待办，本单仅做影子输出与配置"
+        "mode": "live_warning",
+        "warning_text": "神·金之巨人金光骤聚，下回合将坠落「神·金之陨」！",
+        "ui_status": "已接战前一回合醒目警告与首领状态栏倒计时（T821）"
       },
       "8208": {
         "enemy_ids": [

@@ -120,7 +120,15 @@ static func push(item: Dictionary) -> void:
 	for q in queue:
 		if lane._merge_into(q, it, false):
 			return
-	queue.append(it)
+	if bool(it.get("urgent", false)):
+		var at := queue.size()
+		for i in range(queue.size()):
+			if not bool(queue[i].get("urgent", false)):
+				at = i
+				break
+		queue.insert(at, it)
+	else:
+		queue.append(it)
 	history.append(it)
 	if lane.cur.is_empty():
 		lane.step(0.0)
@@ -319,7 +327,35 @@ func _place() -> void:
 		var boss := _boss_info_bottom(tree, span)
 		if boss > 0.0:
 			y = maxf(y, boss)
+		x = _avoid_battle_menu_x(tree, vs, x, y)
 	chip.position = Vector2(x, y)
+
+
+## 战斗里出手菜单（指令环 cmd_win、技能／物品列表 list_win）开着且与提示道相交时，横向挪向宽裕一侧让出 12px，绝不压菜单（T821）
+func _avoid_battle_menu_x(tree: SceneTree, vs: Vector2, x: float, y: float) -> float:
+	var b := _battle_scene(tree)
+	if b == null or not b.is_visible_in_tree():
+		return x
+	var margin := XSkinLayout.margin_for(vs.x)
+	var cw := chip.size.x
+	var ch := chip.size.y
+	var r := Rect2(x, y, cw, ch)
+	for w in [b.cmd_win, b.list_win]:
+		if not (w is Control) or not is_instance_valid(w) or not (w as Control).is_visible_in_tree():
+			continue
+		var mr := (w as Control).get_global_rect()
+		if not mr.has_area() or not r.intersects(mr):
+			continue
+		var left_x := mr.position.x - cw - 12.0
+		var right_x := mr.end.x + 12.0
+		var left_ok := left_x >= margin
+		var right_ok := right_x + cw <= vs.x - margin
+		if left_ok and (not right_ok or absf(left_x - x) <= absf(right_x - x)):
+			x = roundf(left_x)
+		elif right_ok:
+			x = roundf(right_x)
+		r = Rect2(x, y, cw, ch)
+	return x
 
 
 ## 全屏菜单页开着（地图名横幅被盖住，不用让）
@@ -528,8 +564,9 @@ class Chip extends Control:
 		var cw := nf.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x + 6.0 if cnt != "" else 0.0
 		var tcol: Color = it.get("color", XUiSkin.GOLD)
 		var h := H
-		if str(it.get("kind", "")) == "toast":
-			# 提示句：可能长、可能多行，按宽度折行，最多两行
+		var kind_s := str(it.get("kind", ""))
+		if kind_s == "toast" or kind_s == "enrage_warning":
+			# 提示句／首领秒杀警示：可能长、可能多行，按宽度折行，最多两行
 			var wl := XSkinNoticeLane.wrap(title, bf, tfs, inner - cw, MAX_LINES)
 			lines = wl
 			var w := 0.0
@@ -568,19 +605,32 @@ class Chip extends Control:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
+		var warn := XSkinNoticeLane.is_warn(item)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(XUiSkin.PANEL_LOW, 0.92)
 		if XUiSkin.detail_on():   # T340 D4：S3 浮层底（渐变取中）
 			var g := XUiSkin.surface_grad(XUiSkin.Surface.S3)
 			sb.bg_color = (g[0] as Color).lerp(g[1], 0.5)
-		sb.border_color = Color(XUiSkin.LINE, 0.45)
-		sb.set_border_width_all(1)
+		if warn:
+			var wc := XUiSkin.down_c().lerp(XUiSkin.SEL_LINE, 0.45)
+			sb.bg_color = sb.bg_color.lerp(XUiSkin.SEL_FILL, 0.24)
+			sb.bg_color.a = 0.96
+			sb.border_color = Color(wc, 0.95)
+			sb.set_border_width_all(2)
+			sb.shadow_color = Color(XUiSkin.SEL_FILL, 0.45)
+			sb.shadow_size = 12
+		else:
+			sb.border_color = Color(XUiSkin.LINE, 0.45)
+			sb.set_border_width_all(1)
+			sb.shadow_color = Color(0, 0, 0, 0.4)
+			sb.shadow_size = 8
 		sb.set_corner_radius_all(int(minf(size.y / 2.0, 22.0)))
-		sb.shadow_color = Color(0, 0, 0, 0.4)
-		sb.shadow_size = 8
 		sb.shadow_offset = Vector2(0, 3)
 		sb.anti_aliasing = true
 		draw_style_box(sb, r)
+		if warn:
+			var bar_h := size.y * 0.52
+			draw_rect(Rect2(8.0, (size.y - bar_h) / 2.0, 3.0, bar_h), XUiSkin.down_c().lerp(XUiSkin.SEL_LINE, 0.35))
 		var iy := roundf((size.y - ICON) / 2.0)
 		if XUiSkin.detail_on():   # T338 D2：统一图标出口（ICON_DY_K 联动）
 			iy = XUiSkin.inline_icon_rect(PAD_X, size.y / 2.0, ICON, title_fs()).position.y

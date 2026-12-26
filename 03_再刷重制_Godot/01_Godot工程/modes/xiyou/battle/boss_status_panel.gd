@@ -161,8 +161,17 @@ func _tq_profile() -> Dictionary:
 	return p
 
 
+func _tq_enrage() -> Array:
+	if battler == null or not logic_source.is_valid():
+		return []
+	return XTianqiBossEnrage.status_for(logic_source.call(), battler)
+
+
 func _bar_height() -> float:
-	return 124.0 if not _tq_profile().is_empty() else BAR_HEIGHT
+	var h := 124.0 if not _tq_profile().is_empty() else BAR_HEIGHT
+	if not _tq_enrage().is_empty():
+		h += 24.0
+	return h
 
 
 func _layout() -> void:
@@ -193,7 +202,11 @@ func refresh(force := false) -> void:
 	var tip := XTianqiElements.profile_tooltip(prof)
 	if bar != null:
 		bar.tooltip_text = tip
-	var stamp := JSON.stringify([XBossStatus.clean(battler.display_name()) if battler else "", power_total(), XBossStatus.entries(battler), page, filter, open, selected, description_page, tip, six_tab_on(), battler.enemy_id if battler is XEnemy else 0])
+	var enrage := _tq_enrage()
+	var enrage_sig := []
+	for er in enrage:
+		enrage_sig.append(str(er.get("badge", "")))
+	var stamp := JSON.stringify([XBossStatus.clean(battler.display_name()) if battler else "", power_total(), XBossStatus.entries(battler), page, filter, open, selected, description_page, tip, six_tab_on(), battler.enemy_id if battler is XEnemy else 0, enrage_sig])
 	if not force and stamp == _stamp:
 		return
 	_stamp = stamp
@@ -356,10 +369,20 @@ func _paint_bar(c: XMVCanvas) -> void:
 	_preview(c, all.filter(func(r): return r.kind == "Debuff"), "Debuff", 32.0)
 	_preview(c, all.filter(func(r): return r.kind == "Buff"), "Buff", 64.0)
 	var prof := _tq_profile()
+	var extra_y := 96.0
 	if not prof.is_empty():
 		var head := "[P%d] " % int(prof.phase) if str(prof.get("source", "")) == "knight" and int(prof.get("phase", 0)) > 0 else ""
 		var line := head + XTianqiElements.format_profile_line(prof)
-		c.text(fit(c, line, WIDTH - 24.0, 12), 12, 96.0, WIDTH - 24.0, "left", Color("#9be4ff"), 12, 22)
+		c.text(fit(c, line, WIDTH - 24.0, 12), 12, extra_y, WIDTH - 24.0, "left", Color("#9be4ff"), 12, 22)
+		extra_y += 28.0
+	var enrage := _tq_enrage()
+	if not enrage.is_empty():
+		var parts: Array = []
+		for er in enrage:
+			parts.append(str(er.get("badge", "")))
+		var warn_line := "！ " + " ／ ".join(parts)
+		_round(c, Rect2(12, extra_y - 1.0, WIDTH - 24.0, 22.0), Color(0.55, 0.12, 0.12, 0.72), 4)
+		c.text(fit(c, warn_line, WIDTH - 36.0, 13), 18, extra_y - 1.0, WIDTH - 36.0, "left", Color("#ffd59e"), 13, 22)
 
 
 func _preview(c: XMVCanvas, list: Array, kind: String, y: float) -> void:

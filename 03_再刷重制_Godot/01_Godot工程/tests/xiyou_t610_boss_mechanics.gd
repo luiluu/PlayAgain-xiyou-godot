@@ -184,16 +184,40 @@ func _verify_overrides() -> void:
 	_check("d437.guardian_2654_250_pending_recount", r_d2654_g.kind == "direct" and str(r_d2654_g.role) == "major" and int(r_d2654_g.power_pct) == 250 and int(r_d2654_g.segments) == 5 and str(r_d2654_g.get("decision_ref", "")) == "D437" and str(r_d2654_g.get("tuning_status", "")) == "待复量定", r_d2654_g)
 	_check("p3.default_3570_mechanic_heal", r_d3570.kind == "mechanic_heal" and r_d3570.get("heal", {}).get("pct") == null and str(r_d3570.get("heal", {}).get("tier_cap_ref", "")) == "3.2", r_d3570)
 
-	# D436：983/8203/8208/1692 保留＋警告配置（含 repeat_every）＋彩蛋排除
+	# D436（T821 同步）：983/8203 配置回合＝敌群页首次触发回合且 span=0 一场一次（无 repeat_every），mode=live_warning，8208 保留开场提示，1692 彩蛋排除
 	var r983 := L.shadow_mech_compare(218, "boss", 983)
 	var r1692 := L.shadow_mech_compare(303, "boss", 1692)
 	var r8203 := L.shadow_mech_compare(960, "boss", 8203)
 	var r8208 := L.shadow_mech_compare(961, "boss", 8208)
-	_check("d436.983_keep_warn_turn9", r983.kind == "keep" and str(r983.get("decision_ref", "")) == "D436" and int(r983.get("enrage_warning", {}).get("warn_turn", 0)) == 9 and int(r983.get("enrage_warning", {}).get("repeat_every", 0)) == 10, r983)
+	var p203: Dictionary = XDB.rec("Troops", 203).get("pages", [{}])[0]
+	var c203: Dictionary = p203.get("conditions", {})
+	var first_203 := int(c203.get("turnA", 0)) if int(c203.get("turnB", 0)) == 0 else (int(c203.get("turnA", 0)) if int(c203.get("turnA", 0)) >= 1 else int(c203.get("turnB", 0)))
+	var p830: Dictionary = XDB.rec("Troops", 830).get("pages", [{}, {}, {}, {}])[3]
+	var c830: Dictionary = p830.get("conditions", {})
+	var first_830 := int(c830.get("turnA", 0)) if int(c830.get("turnB", 0)) == 0 else (int(c830.get("turnA", 0)) if int(c830.get("turnA", 0)) >= 1 else int(c830.get("turnB", 0)))
+	var ew983: Dictionary = r983.get("enrage_warning", {})
+	var ew8203: Dictionary = r8203.get("enrage_warning", {})
+	_check("d436.983_keep_warn_turn9_once", r983.kind == "keep" and str(r983.get("decision_ref", "")) == "D436"
+		and str(ew983.get("mode", "")) == "live_warning" and int(ew983.get("trigger_turn", 0)) == first_203 and first_203 == 10
+		and int(ew983.get("warn_turn", 0)) == 9 and bool(ew983.get("once_per_battle", false)) and not ew983.has("repeat_every")
+		and int(p203.get("span", -1)) == 0, [ew983, p203.get("span"), first_203])
 	_check("d436.1692_keep_easter_egg", r1692.kind == "keep" and str(r1692.get("decision_ref", "")) == "D436" and str(r1692.get("reason", "")) == "easter_egg_d436", r1692)
-	_check("d436.8203_keep_warn_turn19", r8203.kind == "keep" and str(r8203.get("decision_ref", "")) == "D436" and int(r8203.get("enrage_warning", {}).get("warn_turn", 0)) == 19 and int(r8203.get("enrage_warning", {}).get("repeat_every", 0)) == 20, r8203)
+	_check("d436.8203_keep_warn_turn19_once", r8203.kind == "keep" and str(r8203.get("decision_ref", "")) == "D436"
+		and str(ew8203.get("mode", "")) == "live_warning" and int(ew8203.get("trigger_turn", 0)) == first_830 and first_830 == 20
+		and int(ew8203.get("warn_turn", 0)) == 19 and bool(ew8203.get("once_per_battle", false)) and not ew8203.has("repeat_every")
+		and int(p830.get("span", -1)) == 0, [ew8203, p830.get("span"), first_830])
 	_check("d436.8208_keep_opening_hint", r8208.kind == "keep" and str(r8208.get("decision_ref", "")) == "D436" and str(r8208.get("enrage_warning", {}).get("mode", "")) == "original_opening_hint", r8208)
-	_check("d436.enrage_warnings_ui_todo_recorded", str(el.mechanics.enrage_warnings["983"].get("ui_todo", "")).find("待办") >= 0 and str(el.mechanics.enrage_warnings["8203"].get("ui_todo", "")).find("待办") >= 0, el.mechanics.enrage_warnings)
+	_check("d436.enrage_warnings_live_and_synced",
+		str(el.mechanics.enrage_warnings["983"].get("mode", "")) == "live_warning"
+		and str(el.mechanics.enrage_warnings["8203"].get("mode", "")) == "live_warning"
+		and bool(el.mechanics.enrage_warnings["983"].get("once_per_battle", false))
+		and bool(el.mechanics.enrage_warnings["8203"].get("once_per_battle", false))
+		and not el.mechanics.enrage_warnings["983"].has("repeat_every")
+		and not el.mechanics.enrage_warnings["8203"].has("repeat_every")
+		and not el.mechanics.enrage_warnings["983"].has("ui_todo")
+		and not el.mechanics.enrage_warnings["8203"].has("ui_todo")
+		and not str(el.mechanics.enrage_warnings["983"].get("ui_status", "")).is_empty()
+		and not str(el.mechanics.enrage_warnings["8203"].get("ui_status", "")).is_empty(), el.mechanics.enrage_warnings)
 
 	# D438：轮回绝境全系（default 5 招＋守层者 530/532/535/929）照旧打全队，全体大招 4 段
 	for sid_38 in [3801, 4082, 4100, 4118, 4357]:

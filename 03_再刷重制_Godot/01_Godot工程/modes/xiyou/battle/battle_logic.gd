@@ -1651,6 +1651,7 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiXinmoTraits.start_turn(self))  # 天启篇心魔特点（T319）：盗形双数回合剥增益、影劫蓄势、同堕重算队伍烙印
 	turn_start_logs.append_array(XTianqiQiling.start_turn(self))  # 法宝浸染器灵（T599）：回合开始
 	turn_start_logs.append_array(XFleeSpirit.on_turn_start(self))  # T787：逃跑之灵第 3 回合开始逃跑（及回合初 DoT 致死检查）
+	turn_start_logs.append_array(XTianqiBossEnrage.start_turn(self))  # T821（D436）：启封定回合秒杀首领战前一回合醒目警告（西游档空）
 
 
 ## 取出下一位行动者；本回合结束时返回 null。

@@ -53,6 +53,12 @@ func capsules() -> Array:
 		var nm := XBossStatus.clean(battler.display_name())
 		var tf := XUiSkin.font("title")
 		out.append({"kind": "name", "text": nm, "icon": 0, "w": tf.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28.0})
+	for er in _tq_enrage():
+		var et := str(er.get("badge", ""))
+		et = XSkinOTBBar.fit(f, et, 220.0, CAP_FS)
+		var e_icon := int(er.get("icon", 0))
+		out.append({"kind": "enrage", "text": et, "icon": e_icon,
+			"w": f.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FS).x + (44.0 if e_icon > 0 else 40.0)})
 	var all := XBossStatus.entries(battler)
 	for i in range(mini(all.size(), 2)):
 		var row: Dictionary = all[i]
@@ -145,6 +151,28 @@ func _paint_bar(c: XMVCanvas) -> void:
 			"name":
 				_capsule(ci, r, Color(XUiSkin.GOLD, 0.6))
 				_txt(c, XUiSkin.font("title"), str(cap.text), r.position.x, 0, r.size.x, "center", name_ink(str(cap.text)), 18, ROW_H)
+			"enrage":
+				var wc := XUiSkin.down_c().lerp(XUiSkin.SEL_LINE, 0.4)
+				var efill := Color(XUiSkin.bg_c().lerp(XUiSkin.SEL_FILL, 0.34), 0.95)
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = efill
+				sb.border_color = Color(wc, 0.96)
+				sb.set_border_width_all(2)
+				sb.set_corner_radius_all(int(r.size.y / 2.0))
+				sb.anti_aliasing = true
+				sb.draw(ci, r)
+				var etx := x + 15.0
+				if int(cap.icon) > 0:
+					var etex := XUiSkin.icon(int(cap.icon))
+					if etex != null:
+						c.draw_texture_rect(etex, XUiSkin.inline_icon_rect(x + 8.0, 20.0, 24.0, CAP_FS) if XUiSkin.detail_on() else Rect2(x + 8.0, 8.0, 24.0, 24.0), false)
+					etx = x + 37.0
+				else:
+					var dcy := ROW_H / 2.0
+					var dcx := x + 16.0
+					c.draw_colored_polygon(PackedVector2Array([Vector2(dcx, dcy - 5.0), Vector2(dcx + 5.0, dcy), Vector2(dcx, dcy + 5.0), Vector2(dcx - 5.0, dcy)]), wc)
+					etx = x + 28.0
+				_txt(c, f, str(cap.text), etx, 0, r.end.x - etx, "left", XUiSkin.TEXT_HI, CAP_FS, ROW_H)
 			"state":
 				var bad := bool(cap.bad)
 				_capsule(ci, r, XUiSkin.down_c() if bad else Color(XUiSkin.line_c(), 0.5))

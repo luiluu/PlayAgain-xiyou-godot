@@ -8038,8 +8038,8 @@
         "trigger_turn": 10,
         "warn_turn": 9,
         "lead_turns": 1,
-        "mode": "shadow_config",
-        "repeat_every": 10
+        "once_per_battle": true,
+        "mode": "live_warning"
       }
     },
     "984": {
@@ -20295,8 +20295,8 @@
         "trigger_turn": 20,
         "warn_turn": 19,
         "lead_turns": 1,
-        "mode": "shadow_config",
-        "repeat_every": 20
+        "once_per_battle": true,
+        "mode": "live_warning"
       },
       "live_tianqi_ref": "31F out_scale=0.000247 实测 HP 实扣≈0（约 0.1%），仅 60% 即死生效；第 20 回合起充能超时狂暴（P4 有已完成充能台词），不可写成 20% 封顶（0→20% 是加强），待 Kyo 问 1 拍板"
     },
