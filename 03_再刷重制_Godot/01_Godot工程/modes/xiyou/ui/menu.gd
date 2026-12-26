@@ -623,4 +623,5 @@ func _show_game_end() -> void:
 
 
 func _to_title() -> void:
+	XState._become_current(null)
 	get_tree().change_scene_to_file("res://modes/xiyou/entry.tscn")

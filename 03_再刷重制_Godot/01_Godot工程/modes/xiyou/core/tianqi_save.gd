@@ -289,3 +289,77 @@ static func strip_on_copy(item) -> void:
 	for k in GEAR_KEYS:
 		if not bool(GEAR_KEYS[k].copy):
 			item.erase(k)
+
+
+## 切档／回标题统一清理天启篇一侧的派生缓存与运行态（由 XState.reset_save_caches 调用，T948）。
+## 只清内存派生表与暂存状态，不重解析静态 JSON，耗时 < 0.2ms；发行包经 发行空壳.py 自动变为 pass。
+static func reset_runtime_caches() -> void:
+	# 技能／状态／装备／功法／掉落派生视图缓存
+	XTianqiSkills._recs.clear()
+	XTianqiSkills._state_recs.clear()
+	XTianqiSkills._gear_cache.clear()
+	XTianqiSkills._actor_trait_cache.clear()
+	XTianqiSkills._new_recs.clear()
+	XTianqiSkills._new_state_recs.clear()
+	XTianqiSkills._novice_cache.clear()
+	XTianqiSkills._gear_if.clear()
+	XTianqiSkills._force_cut.clear()
+	XTianqiSkills._mains.clear()
+	XTianqiSkills._cur_skill = 0
+	XTianqiSkills.foe_view = false
+	XTianqiSkills.counter_depth = 0
+	XTianqiSecrets._view_cache.clear()
+	XTianqiDrop._pool.clear()
+	XTianqiDrop._pool_common.clear()
+	XTianqiDrop._pool_v10.clear()
+	XTianqiDrop._slot_cache.clear()
+	XTianqiDrop._best_rate.clear()
+	XTianqiDrop._best_non_sure_rate.clear()
+	XTianqiGear._drop_pool.clear()
+	XTianqiGear._eff_cache.clear()
+	XTianqiGear._views.clear()
+	XTianqiGear._efabao_recs.clear()
+	XTianqiGear._efabao_views.clear()
+	XTianqiGear._elem_amp_views.clear()
+	XTianqiGear._xiandao_armor_rec.clear()
+	XTianqiGear._xiandao_state_rec.clear()
+	XTianqiGear._xiandao_views.clear()
+	XTianqiAttackLine._mag.clear()
+	XTianqiAttackLine._elem.clear()
+	XTianqiStateTip.clear_cache()
+	XTianqiFukong.clear_cache()
+	XTianqiFukong._temp.clear()
+	XTianqiFukong._pending_counters.clear()
+	XTianqiFukong._opened.clear()
+	XTianqiReid._d.clear()
+	XTianqiReid._class_cache.clear()
+	XTianqiReid._actor_cache.clear()
+	XTianqiReid._armor_cache.clear()
+	XTianqiSuitFixed._state_648_cache.clear()
+	XTianqiElements._recs.clear()
+	XTianqiElements._synthetic.clear()
+	XTianqiGeneralBooks._recs.clear()
+	XTianqiGeneralBooks._state_recs.clear()
+	# 选招缓存与跨档运行态／待结标记
+	XTianqiEnemyAI.note_decision(null, null, [])
+	XTianqiMaSpar.running = false
+	XTianqiQiyin.set_current("")
+	XTianqiBrand.pending_event = {}
+	XTianqi._pending = []
+	XTianqiEnemyLine.fight_end()
+	XTianqiGojoTrial._pending = 0
+	XTianqiHorsemen._pending = ""
+	XTianqiHorsemen._pending_mode = "body"
+	XTianqiWarAlien._pending = ""
+	XTianqiFamineAlien._pending = ""
+	XTianqiPlagueAlien._pending = ""
+	XTianqiDeathAlien._pending = ""
+	XTianqiQiyinRule._pending = {}
+	XTianqiQiyinDragonRun._pending = {}
+	XTianqiSummit._pending = ""
+	XTianqiUnlock.fight = {}
+	XTianqiZhengdaoWipe._pending = {}
+	XTianqiWeakClear._tracking = false
+	XTianqiWeakClear._seen = {}
+	XTianqiWeakClear._state = null
+	XTianqiSkillText._risen = []

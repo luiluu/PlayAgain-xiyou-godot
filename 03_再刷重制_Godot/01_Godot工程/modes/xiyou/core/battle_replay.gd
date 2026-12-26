@@ -106,7 +106,7 @@ static func replay(data: Dictionary) -> Dictionary:
 				diagnostic = "replay_result_mismatch:" + key
 				break
 	XTianqiBrand.release(logic)  # T086-a：回放的战斗对象到此为止，留底登记跟着放开（不残留到下一场）
-	XState.current = prior
+	XState._become_current(prior)
 	XZhenqi.battle = prior_zhenqi
 	XDungeon.battle = prior_contexts[0]
 	XZhenqi.pending_trial = prior_contexts[1]

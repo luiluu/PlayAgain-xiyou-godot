@@ -262,29 +262,106 @@ static func _fresh_seed() -> int:
 	return r.randi()
 
 
-## 换成另一份游戏状态（新游戏、读档）：清掉依赖上一档的进程内标记（框架维护约定「缓存」）。
-## XDungeon.battle 记最近一场事件战斗的胜负与神秘珠／种族补给是否已领，不随存档。
+## 换成另一份游戏状态（新游戏、读档、回标题置空）：在统一入口清掉依赖上一档的进程内缓存与运行态标记（T948）。
 static func _become_current(s: XState) -> void:
 	if current != null and current != s:
 		XRimuru.flush_unrun_horn(current)  # T708（R2 P2-4）：切档前结算旧档未执行的号角预约退款
 	current = s
-	XTianqiMaSpar.running = false  # T880：换档即结束切磋标记，免得存盘一直被挡
-	XTianqiQiyin.set_current("")  # T921 P3-1：换档／读档／开新局清掉七印祭坛运行态标记
-	XTianqiFukong.clear_cache()  # T838 R1：芙空／咩咩子的技能、状态记录缓存不跨档
 	XTextFix.end_load()
 	XTextFix.sync_mode()  # D126：西游档／天启篇的去西游化文字口径不同，换档重读表
+	reset_save_caches()
+
+
+## 建新档／读档前调用（已设好 XTextFix.begin_load）：先结算旧档并把当前档置空、清全部切档缓存，
+## 让建角色／反序列化全程与冷启动一致，不再在旧档 XState.current 下读到另一档的数，同时保留 _loading_tq 避免 XDB 重复清表（T948）。
+static func _prepare_load() -> void:
+	if current != null:
+		XRimuru.flush_unrun_horn(current)
+	current = null
+	reset_save_caches()
+
+
+## 统一切档清理入口（T948）：只清按档／按模式缓存的派生表与跨战运行态，不重解析静态 JSON，耗时 < 1ms。
+static func reset_save_caches() -> void:
+	# 1. 状态与角色派生缓存（含 _state_param_cache、_state_masks、_state_classes、_state_passive_cache、_yinyue_2521）
+	XBattler.forget_states()
+	XActor.skills_touch()
+	XActor.hold_off()
+	XActor._skc_store.clear()
+	XActor._skill_replace.clear()
+	XActor._memo_store.clear()
+	XActor._carry.clear()
+	XActor._passive_owed.clear()
+	XActor._custom_param_cache.clear()
+	XActor._magic_growth_cache.clear()
+	XActor._absorb_src = null
+	XActor._absorb_owners.clear()
+	XActor._absorb_ids.clear()
+	# 2. 按记录／技能／道具／敌人缓存（跨西游／启封口径会撞键）
+	XSkillMastery._cache.clear()
+	XZhenqi._views.clear()
+	XZhenqi._pojia_views.clear()
+	XPower.clear_cache()
+	XPower._ref_cache.clear()
+	XPowerEnemy.clear_cache()
+	XPowerBooks._rates.clear()
+	XItemMarks._rewards.clear()
+	XItemMarks._proxy.clear()
+	XItemMarks._recruit_cache.clear()
+	XItemMarks._super_ids.clear()
+	XSideStatus._visible_cache.clear()
+	XSideStatus._kind_cache.clear()
+	XEnemy._names.clear()
+	XEncounterTarget._tier_cache.clear()
+	XMagicWeapon._trait_cache.clear()
+	XMagicWeapon._learn_cache.clear()
+	XBattleLogic._after_eval_cache.clear()
+	XAffixAbsorb._views.clear()
+	_difficulty_managed.clear()
+	_native_ids_cache.clear()
+	XAdvance._rows.clear()
+	# 3. 西游档专属改写缓存
+	XXufeng.clear_cache()
+	XRimuru.clear_cache()
+	XQilinxing.clear_cache()
+	XXiyouNerf.clear_cache()
+	XXiyouForgeBooks.clear_cache()
+	XRaven._rec_cache.clear()
+	# 4. 选招缓存与跨档运行态／待结上下文
+	XSmartAI._revive_plan = {"logic": 0, "turn": -1, "targets": {}}
 	XDungeon.battle = {}
 	XHonghuang.power_battle = {}
 	XXuanBattle.data = {}
 	XZhenqi.battle = {}
-	XTianqiBrand.pending_event = {}  # 烙印：上一档事件开战时记的地图、事件、敌群
 	XZhenqi.pending_trial = {}
 	XZhenqi.trial_done = {}
 	XZhenqi.pending_scale = {}
-	XSkillNotice.clear()  # installSkillLevelNoticeRuntime：setupNewGame／loadGame 清掉待报与正在显示的通告
+	XSkillNotice.clear()
+	XAbyssMerchant.battle = {}
+	XAbyssMerchant.active = false
+	XFestRoad.in_road_battle = false
+	XFestRoad.battle_streak = 0
+	XWeakChallenge.final_battle = null
+	XPartySkills._session = {}
+	XShieldLedger.clear_all()
+	XEnemyBook._death_counted = []
+	XEnemyBook._battle_state = null
+	XEnemyBook._battle_enemies = []
+	XStateEffects._stack = []
+	XStateEffects._reserves = []
+	XStateEffects._forces = []
+	XStateEffects.battle_units = {}
+	XStateEffects.battle_turn = 0
+	XStateEffects._counter_turn = {}
+	XDemonCrown.battle = null
+	XYunshangOrders.battle_id = ""
+	# 5. 天启篇一侧的派生缓存与运行态（发行空壳自动变 pass）
+	XTianqiSave.reset_runtime_caches()
 
 
 static func new_game(difficulty_id: int, starter_id: int, companions: Array) -> XState:
+	XTextFix.begin_load(false)
+	_prepare_load()
 	var s := XState.new()
 	s.difficulty = difficulty_id
 	XWeakChallenge.new_game(s)  # 弱者挑战 setupNewGame 包装：本局标记取全局（建队前，建出的弱者按它学 10357）
@@ -302,7 +379,11 @@ static func new_game(difficulty_id: int, starter_id: int, companions: Array) -> 
 ## MV setupNewGame：System 的初始队伍（西游为空）与起点（Map001 (7,10)），难度取 Vitsuno_Difficulty 的 Init Difficulty ID。
 ## 之后由 Map001/Map002/Map221 的原版事件选存档位、难度、英雄与教派。
 static func new_game_blank(is_tianqi := false) -> XState:
+	XTextFix.begin_load(is_tianqi)
+	_prepare_load()
 	var s := XState.new()
+	if is_tianqi:
+		s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION}
 	var sys := XDB.system()
 	s.followers_visible = bool(sys.get("optFollowers", false))
 	s.difficulty = int(XDB.plugin("Vitsuno_Difficulty").get("Init Difficulty ID", 2))
@@ -1030,10 +1111,11 @@ static func from_dict(d: Dictionary) -> XState:
 	# dev.099 once persisted strict engine-specific RNG state. Ignore that obsolete
 	# field even across engine upgrades; fresh runtime streams start lazily.
 	var s := XState.new()
-	# T562 P1-1：按目标存档的档位读表（没存称号的角色取目标档默认称号，免得再存时把另一档默认写成显式值），_become_current 里收回
+	# T562 P1-1／T948：按目标存档的档位读表并先清旧档状态与缓存，让读档过程与冷启动一致，_become_current 里收回
 	var tq_flags = d.get("flags", {}).get("tianqi") if d.get("flags") is Dictionary else null
 	var is_tq := tq_flags is Dictionary and int(tq_flags.get("rules", 0)) >= 1
 	XTextFix.begin_load(is_tq)
+	_prepare_load()
 	s.difficulty = int(d.difficulty)
 	for id_s in d.actors:
 		if XTianqiPlaceholders.drop_from_save(int(id_s), is_tq):
