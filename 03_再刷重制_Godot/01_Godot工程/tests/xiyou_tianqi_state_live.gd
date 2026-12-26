@@ -51,7 +51,7 @@ func _run() -> void:
 		_west()
 	_switch(true)
 	kit.teardown()
-	print("xiyou_tianqi_state_live %d/%d %s" % [passed, total, "PASSED" if passed == total and total > 0 else "FAILED"])
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)
 
 
@@ -307,6 +307,22 @@ func _next(s: XState, a: XActor) -> void:
 	_check("行动里整招必暴", lg2.item_cri(a, atk, lg2.enemies[0]) >= 1.0)
 	XTianqiSkills.next_end(lg2, a, prev, true)
 	_check("行动帧收干净", not lg2.has_meta(XTianqiSkills.NEXT_META) and not a.state_ids.has(10813))
+	# 行动里再套一招：主招刚挂上的不给内层吃掉；主招上膛的内层跟着必暴、由外层用掉
+	_wear(a, [])
+	var top := XTianqiSkills.next_begin(lg2, a, atk)
+	a.add_state(973)
+	var sub := XTianqiSkills.next_begin(lg2, a, atk)
+	_check("内层不吃刚挂上的", XTianqiSkills.next_crit(lg2, a) == 0)
+	XTianqiSkills.next_end(lg2, a, sub, true)
+	XTianqiSkills.next_end(lg2, a, top, true)
+	_check("内层不耗刚挂上的", a.state_ids.has(973), a.state_ids)
+	top = XTianqiSkills.next_begin(lg2, a, atk)
+	sub = XTianqiSkills.next_begin(lg2, a, atk)
+	_check("内层跟着主招必暴", XTianqiSkills.next_crit(lg2, a) == 1)
+	XTianqiSkills.next_end(lg2, a, sub, true)
+	_check("内层收尾还不耗", a.state_ids.has(973))
+	XTianqiSkills.next_end(lg2, a, top, true)
+	_check("外层收尾用掉", not a.state_ids.has(973))
 	# 凝气成罡：挂上还在，打一招就没
 	_wear(a, [2721])
 	lg2.act(a, atk, lg2.enemies[0])

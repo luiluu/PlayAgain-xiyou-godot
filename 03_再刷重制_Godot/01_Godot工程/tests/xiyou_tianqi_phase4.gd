@@ -403,7 +403,7 @@ func _shuxing() -> void:
 	XTianqiBase.clear_cache()
 	var d := XTianqiBase.abs_data()
 	var rows: Array = d.get("entries", []).filter(func(e): return e is Dictionary and e.get("kind") == "state_shuxing")
-	_check("shuxing.rows", rows.size() == 452, rows.size())
+	_check("shuxing.rows", rows.size() == 453, rows.size())
 	# R1 P1-1：计数器状态（<G_ShuXing> 写 ±1 当单位，真加值在 _stateCounter 层数里）标 mode＝raw，不换算
 	var raw_ids: Array = rows.filter(func(e): return str(e.new.get("mode", "")) == "raw").map(func(e): return int(e.id))
 	raw_ids.sort()

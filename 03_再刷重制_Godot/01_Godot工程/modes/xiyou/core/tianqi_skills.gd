@@ -2154,7 +2154,10 @@ static func next_begin(logic, u, skill) -> Dictionary:
 		return prev
 	var ids := []
 	if skill is Dictionary and not skill.is_empty() and _deals_damage(logic, skill):
-		ids = u.state_ids.filter(func(id): return next_strike_of(id) != "")
+		if prev.is_empty():
+			ids = u.state_ids.filter(func(id): return next_strike_of(id) != "")
+		elif is_same(prev.u, u):  # 行动里再套的一招（再次释放、派生副击）：跟着主招，这根里刚挂上的不吃
+			ids = prev.ids
 	logic.set_meta(NEXT_META, {"u": u, "had": u.state_ids.duplicate(), "ids": ids})
 	return prev
 
@@ -2163,7 +2166,7 @@ static func next_end(logic, u, prev: Dictionary, acted: bool) -> void:
 	if not logic.has_meta(NEXT_META):
 		return
 	var f: Dictionary = logic.get_meta(NEXT_META)
-	if acted:
+	if acted and prev.is_empty():  # 只有最外层用掉
 		for id in f.get("ids", []):
 			if u.state_ids.has(id) and not XTianqiQiyinRule.keeps_state(logic, int(id), u):
 				logic._state_remove(u, int(id), true)

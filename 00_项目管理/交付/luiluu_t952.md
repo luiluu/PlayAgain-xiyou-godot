@@ -193,8 +193,21 @@
 | `XBattleLogic.item_cri_raw` | 2 处 | 前两个必暴判定都没说话时才问 `next_crit`，西游档恒 0 |
 | `XBattleLogic._regenerate` | 1 处 | 只有启封、身上有重伤、净回复为负时把受疗当 1 |
 | `XTianqiStateTip.turns_text` | 5 处 | 只有 `next_strike` 且不按回合掉的状态换字 |
-| `XTianqiGearCard.build` | 装备卡一处来源 | 只多一行合计封顶 |
+| `XTianqiGearCard.build` | 装备卡、反查导出共用 | 只多一行合计封顶 |
 
 ## 验证
 
-@@VERIFY@@
+只跑专项和直接相关的，没推云端。
+
+- 新专项 xiyou_tianqi_state_live 61/61：1、2、3、5、6、7、8 条都有断言，也都关开关反证过；第 4 条只核文字。西游档同种子开关前后逐字一样也在里面。
+- 相关 45 场跑一轮（并行 1），41 场过，红 4 场：
+  - xiyou_tianqi_phase4：六维换算表多了 178 一行，期望数 452 改 453，重跑 185/185。
+  - xiyou_tianqi_state_live：新专项自己没按统一格式报结果，已改。
+  - xiyou_tianqi_t876 264/265：红的是 `note.2033`，**换回基线代码跑同样红**。
+  - xiyou_tianqi_weak_1a 222/228：6 条 `*_skin_section` **基线同样红**。另有 `w61_no_extra_tp_state` 是这次引出来的：雾蕴杀意每段 10% 触发，原断言靠种子恰好两次都中，必暴判定改了以后随机序列挪位。打印过每一段的掷点：主招六段没中，副击十二段全被静音，机制没坏。测试里把几率钉成 100%，原断言照比，已过。
+- 查这条时顺手补严：行动里再套的一招不会用掉主招刚挂上的「下一击」，补了 5 条断言。改完重跑 state_live、weak_1a、weak_b3a 236/236、affix_battle、follow_foe、determinism 310/310。其余场次是这处补严之前跑的。
+- xiyou_tianqi_skills 257/258：红的是 `gear_help`，**基线同样红**。
+- 改了期望的旧断言：state_text（7 个「没有数值效果」、4 个「减伤没生效就不写」、紫罗兰只认第一个、换刃行动一次就没）；其中紫罗兰那条原来拿 6 号当奥术量，6 号是自然，奥术是 7 号，一起改对。gear_card 里 1355、1356 不许出现「虚弱剧毒」改成要写实数。
+- 工具：语法检查、数据校验、备注标签检查、装备卡反查（漏写 0）、技能面板重导并硬校验、切档缓存登记、发行空壳 check、工具回归全部通过。
+- 发行空壳登记了一条 `XTianqiSkills.next_begin`（`07_开发环境/发行空壳特例.json`），返回空表安全。
+- 量重伤的命令：`xiyou_tianqi_state_live.tscn -- --wound`；影响表：`-- --table`。

@@ -456,6 +456,13 @@ func _leopard() -> void:
 	_learn(ally, [5525])
 	_go(lg, ally, 5525)
 	_check("w61_ally_no_gain", _n(lg, a, "w61") == 1)
+	# 雾蕴杀意是每段 10%，出手前钉成必中再比（T952：原来靠种子恰好两次都中）
+	var fog: Dictionary = XDB.rec("Skills", 5517)
+	var fog_note := str(fog.note)
+	fog.note = fog_note.replace("<PushsubState0973: 10%>", "<PushsubState0973: 100%>")
+	XActor.skills_touch()
+	a.refresh_passive()
+	_check("w61_fog_pinned", a.passive_cache().pushSelfStates.any(func(r): return int(r.stateId) == 973 and float(r.probability) == 100.0), a.passive_cache().pushSelfStates)
 	# 放：主招 1 次＋每份 1 次；TP 只付一次、雾蕴杀意只拿主招那一份
 	_set_n(lg, a, "w61", 0)
 	a.remove_state(973)
@@ -467,7 +474,10 @@ func _leopard() -> void:
 	_next_turn(lg)
 	logs = _go(lg, a, 5526)
 	_check("w61_release", _actions(logs, a, 5526) == 3 and _n(lg, a, "w61") == 0, _actions(logs, a, 5526))
-	_check("w61_no_extra_tp_state", [a.tp, a.is_state_affected(973), a.state_turns.get(973, -1)] == base and not W.mutes(973), [base, a.tp])
+	_check("w61_no_extra_tp_state", [a.tp, a.is_state_affected(973), a.state_turns.get(973, -1)] == base and not W.mutes(973), [base, a.tp, a.is_state_affected(973), a.state_turns.get(973, -1)])
+	fog.note = fog_note
+	XActor.skills_touch()
+	a.refresh_passive()
 	# 主目标已倒：作废、用掉、不换人
 	_set_n(lg, a, "w61", 2)
 	_kill(e0)
