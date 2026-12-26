@@ -13956,9 +13956,9 @@
     "SkillPass6172",
     "passiveELUP03"
    ],
-   "note_add": "\n<SkillPass6171:7%>\n<SkillPass6172:7%>\n<passiveELUP03:7%>",
+   "note_add": "\n<SkillPass6171:7%>\n<passiveELUP03:7%>",
    "desc": [
-    "效果：寒冰伤害 +7%，「零度*冻结术」、「零度*冻结术·再释放」伤害 +7%"
+    "效果：寒冰伤害 +7%，「零度*冻结术」伤害 +7%"
    ]
   },
   "6181": {

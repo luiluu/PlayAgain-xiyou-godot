@@ -103,10 +103,10 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	if base.is_empty() or not has(id) or not on():
 		return base
 	var hit = _recs.get(id)
-	if hit is Array and is_same(hit[0], base):
+	if hit is Array and is_same(hit[0], base) and hit.size() >= 3 and bool(hit[2]) == XTianqiGearBookFx.ENABLED:
 		return hit[1]
 	var out := build(id, base)
-	_recs[id] = [base, out]
+	_recs[id] = [base, out, XTianqiGearBookFx.ENABLED]
 	return out
 
 

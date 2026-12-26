@@ -535,11 +535,19 @@
       }
     },
     "gear_active": {
+      "150": {
+        "tier": "fanji",
+        "role": "damage"
+      },
       "306": {
         "tier": "xuanji",
         "role": "support"
       },
       "345": {
+        "tier": "xuanji",
+        "role": "damage"
+      },
+      "2260": {
         "tier": "xuanji",
         "role": "damage"
       },

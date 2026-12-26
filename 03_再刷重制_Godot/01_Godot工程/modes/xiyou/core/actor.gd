@@ -774,6 +774,9 @@ func _skill_ids_now() -> Array[int]:
 		ids.erase(AFFIX_ABSORB_SKILL)  # installBalanceShopV041Runtime skills 包装：背包和全体角色身上都没有本人开放专武时不列
 	if not ids.has(AFFIX_ABSORB_SKILL) and XAffixAbsorb.wears_stocking(self):
 		ids.append(AFFIX_ABSORB_SKILL)  # 圣诞 H（T803）：穿着红袜子（西游档）就列「专武·特效吸取」当袜中藏珍入口，没学 10455 也行
+	for gsid in XTianqiGearBookFx.equip_granted_skills(self):  # T962：装备临时给技能（如 472 乱披风给 2260 狂风斧法），不动存档 skill_ids
+		if not ids.has(gsid):
+			ids.append(gsid)
 	return ids
 
 

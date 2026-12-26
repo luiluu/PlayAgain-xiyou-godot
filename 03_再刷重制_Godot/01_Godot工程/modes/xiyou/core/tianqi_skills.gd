@@ -282,10 +282,10 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	if foe_view and actor_only(id):
 		return base  # T549 R1 P1-1：装备招改写只给我方装备来源，敌方共用招（捕猎冲锋、炎鬼等 42 个敌人）照原记录
 	var hit = _recs.get(id)
-	if hit is Array and is_same(hit[0], base) and bool(hit[1]) == YEP_RECOMPUTE:
+	if hit is Array and is_same(hit[0], base) and bool(hit[1]) == YEP_RECOMPUTE and hit.size() >= 4 and bool(hit[3]) == XTianqiGearBookFx.ENABLED:
 		return hit[2]
 	var out := build(id, base)
-	_recs[id] = [base, YEP_RECOMPUTE, out]
+	_recs[id] = [base, YEP_RECOMPUTE, out, XTianqiGearBookFx.ENABLED]
 	return out
 
 
@@ -1370,6 +1370,7 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		v *= wpct / 100.0
 	if not _force_cut.is_empty() and is_same(_force_cut.user, a) and int(_force_cut.skill) == _cur_skill:
 		v *= int(_force_cut.pct) / 100.0  # T870：连放牌带出来的这一招打折（整数百分比）
+	v *= XTianqiGearBookFx.recast_formula_mult(item)  # T962：装备／被动再释放副本倍率（仅副本生效）
 	v = maxf(0.0, v)
 	return -v if kind in [3, 4] else v
 
@@ -2722,6 +2723,8 @@ static func _grow_cap(g: Dictionary, a) -> float:
 
 ## 这次行动可以追加的候选：[[技能记录, 几率, 伤害倍率]…]，按表里顺序逐个掷，第一个掷中的追加
 static func _follow_of(u: XActor, skill: Dictionary) -> Array:
+	if bool(skill.get("_tq_no_follow", false)):
+		return []
 	var rows: Array = spec(int(skill.get("id", 0))).get("follow", []).duplicate()
 	var arow: Dictionary = data().get("actors", {}).get(str(int(u.actor_id)), {})
 	for r in arow.get("follow", []):

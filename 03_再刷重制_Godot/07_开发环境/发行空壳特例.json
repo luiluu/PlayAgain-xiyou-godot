@@ -1,5 +1,6 @@
 {
   "_说明": "发行空壳.py 的特例：「类.成员」→ 发行时的返回表达式（不写 return），或 BODY: 开头的多行函数体（行用 \\n 分）。只写天启篇关着时真脚本在西游存档上的结果；不要写天启篇的数值和文字。",
+  "XTianqiGearBookFx.recast_cri": "cri",
   "XTianqiWeakC2B.element_of": "0",
   "XTianqiWeakB5A.ai_hold": "0",
   "XTianqiWeakB5A.dragon": "0",
@@ -186,6 +187,7 @@
   "XTianqiSkillPeak.pairs": "n",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiGearBookFx.equip_granted_skills": "T962：XActor._skill_ids_now 追加启封装备临时给技能（如 472 乱披风→2260 狂风斧法），西游档恒返回 [] 不增任何技能",
     "XTianqiPlaceholders.silhouette_lines": "T922：actor_book.gd、skin_book_page.gd 都先判 XTianqiPlaceholders.book_silhouette()，空壳恒 false，走不到",
     "XTianqiSkillCategory.skill_desc": "T893：skin_battle.gd decorate 只在 panel_v2_on() 为真时调，空壳恒 false，走不到；西游档照用自己的 desc_text",
     "XTianqiFukongRelic.armor_rec": "T918：只在 xdb.gd 的 rec 里调，先判 XTianqiFukongRelic.has_armor()，空壳恒 false，走不到",
