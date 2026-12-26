@@ -69,18 +69,64 @@ static func _is_digit(c: String) -> bool:
 	return u >= 48 and u <= 57
 
 
-## 不可在折行时拆成两行的双字属性词（T898：防止窄列把「物攻」「最大生命」「回合」等拆成两行）
-const _KEEP_PAIRS := ["物攻", "魔攻", "双攻", "物抗", "魔抗", "双抗", "生命", "魔法", "最大", "敏捷", "幸运", "暴击", "爆伤", "承伤", "受疗", "命中", "闪避", "反击", "反射", "回复", "充能", "药剂", "回生", "回魔", "回合"]
+## 不可在折行时拆成两行的属性词衔接对（T898；T956 补齐四字复合属性如「最大生命」「最大魔法」「物理攻击」等衔接处）
+const _KEEP_PAIRS := ["物攻", "魔攻", "双攻", "物抗", "魔抗", "双抗", "生命", "魔法", "最大", "大生", "大魔", "物理", "理攻", "理防", "法攻", "法防", "敏捷", "幸运", "暴击", "击伤", "击率", "爆伤", "伤害", "能伤", "终伤", "承伤", "受疗", "命中", "闪避", "反击", "反射", "回复", "充能", "药剂", "回生", "回魔", "回合", "全属", "属性"]
+const _OPEN_QUOTES := "「『《"
+const _CLOSE_QUOTES := "」』》"
+const _QUOTE_BREAKERS := "，。；！？\n"
+const _MAX_UNSPLIT_QUOTE := 14
+const _ITEM_SEPS := "，。、！？；：（）()／/\n"
 
 
-## 位置 i（第 i 个字之前）是不是落在一个英文／数字整体或不可拆属性词里：Lv12、TP、+120%、4,567、3.5、物攻
+## T956：短引号名（「弯道超车I」「遥遥领先I」「火球术」等，≤14 字且不含长句标点）不从中间拆成两行
+static func _in_short_quote(seg: String, i: int) -> bool:
+	var n := seg.length()
+	var open_pos := -1
+	var open_idx := -1
+	var p := i - 1
+	var steps := 0
+	while p >= 0 and steps < _MAX_UNSPLIT_QUOTE:
+		var ch := seg[p]
+		if _CLOSE_QUOTES.contains(ch) or _QUOTE_BREAKERS.contains(ch):
+			return false
+		var oi := _OPEN_QUOTES.find(ch)
+		if oi >= 0:
+			open_pos = p
+			open_idx = oi
+			break
+		p -= 1
+		steps += 1
+	if open_pos < 0:
+		return false
+	var close_ch := _CLOSE_QUOTES[open_idx]
+	var q := i
+	while q < n and q - open_pos <= _MAX_UNSPLIT_QUOTE:
+		var ch2 := seg[q]
+		if ch2 == close_ch:
+			return true
+		if _OPEN_QUOTES.contains(ch2) or _QUOTE_BREAKERS.contains(ch2):
+			return false
+		q += 1
+	return false
+
+
+## 位置 i（第 i 个字之前）是不是落在一个英文／数字整体、不可拆属性项（名＋数）或短引号名里：Lv12、TP、+120%、4,567、3.5、最大魔法 +2%、「遥遥领先I」
 static func _in_token(seg: String, i: int) -> bool:
 	if i <= 0 or i >= seg.length():
 		return false
 	var a := seg[i - 1]
 	var b := seg[i]
-	if XTianqi.active(XState.current) and _KEEP_PAIRS.has(a + b):
-		return true
+	if XTianqi.active(XState.current):
+		if _KEEP_PAIRS.has(a + b):
+			return true
+		if _in_short_quote(seg, i):
+			return true
+		# T956：数跟着名走（「魔攻 +2%」「最大魔法 +2%」「敏捷 −30%」「物攻 ×4」整项不拆；「90%「弯道超车I」」不拆）
+		if a == " " and i >= 2 and not _ITEM_SEPS.contains(seg[i - 2]) and not _is_sp(seg[i - 2]):
+			if b in "+-−±×＋" and i + 1 < seg.length() and _is_digit(seg[i + 1]):
+				return true
+		if a == "%" and b == "「":
+			return true
 	if _is_alnum(a) and (_is_alnum(b) or b == "%"):
 		return true
 	if a in "+-−±×＋" and _is_digit(b):

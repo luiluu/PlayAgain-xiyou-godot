@@ -303,9 +303,9 @@ func _test_20_real_use() -> void:
 		{"id": 1375, "fixed": 99, "choices": [1], "want": [[4745]]},
 		{"id": 1381, "fixed": 30, "pre": [3581], "choices": [0], "want": [[4901, 4920]]},
 		{"id": 1390, "fixed": 33, "pre": [675, 676], "choices": [0], "want": [[6918, 6921, 6922]]},
-		# 精通技能书 ×3（1876 逐星、1881 如实标 5204、1899 逐星）
+		# 精通技能书 ×3（1876 逐星、1881 启封修后实学 5214、1899 逐星）
 		{"id": 1876, "want": [[5189]]},
-		{"id": 1881, "want": [[5204]]},
+		{"id": 1881, "want": [[5214]]},
 		{"id": 1899, "want": [[5299]]},
 	]
 	check("real_use_sample_is_20", cases.size() == 20, cases.size())
@@ -360,6 +360,116 @@ func _test_20_real_use() -> void:
 		var r := await _real_use_item(sx, 1351, 0, [ci])
 		got_routes.append(int(r.gained[0]) if not r.gained.is_empty() else -1)
 	check("xinfa_1351_all_3_routes_real", got_routes == [4654, 4655, 4656], got_routes)
+
+
+## 2B. T956 返修 1：四处原版 CE 修复（1881/1378/1359/1386）真实使用断言＋西游/开关反证＋折行＋4654＋小药丸差档
+func _test_r1_fixes() -> void:
+	# (1) 1881 穿心枪术精通（CE 1167）：0★学 5214 不学 5204、不误删已有 5204，再吃升 5215
+	var s1 := _state(true, [8, 9, 10, 11, 1])
+	s1.members()[0].learn_skill(5204)
+	var r1a := await _real_use_item(s1, 1881, 0)
+	var r1b := await _real_use_item(s1, 1881, 0)
+	check("r1_ce1167_1881_learns_5214_keeps_5204_upgrades_5215",
+		r1a.gained == [5214] and s1.members()[0].skill_ids.has(5204) and not r1a.lost.has(5204)
+		and r1b.gained == [5215] and r1b.lost == [5214],
+		[r1a.gained, r1a.lost, r1b.gained, r1b.lost, s1.members()[0].skill_ids.has(5204)])
+
+	# (2) 1378 心法:望舒御月（CE 1080）：邪练学 4804＋4811，不误学 4803，不误删无关招 488
+	var s2 := _state(true, [10, 8, 9, 11, 1])
+	var meina := s2.actor(10)
+	meina.learn_skill(3644)
+	meina.learn_skill(488)
+	var r2 := await _real_use_item(s2, 1378, 0, [2])
+	var g2: Array = r2.gained.duplicate()
+	g2.sort()
+	check("r1_ce1080_1378_evil_learns_4804_not_4803",
+		g2 == [4804, 4811] and not meina.skill_ids.has(4803) and meina.skill_ids.has(488) and not meina.skill_ids.has(3644),
+		[g2, r2.lost, meina.skill_ids.has(4803), meina.skill_ids.has(488)])
+
+	# (3) 1359 心法:天魔法（CE 1011）：切逆练/邪练清旧天魔法(4678/4679)且绝不误删圣龙图(4675)
+	var s3 := _state(true, [8, 9, 10, 11, 1])
+	var a3: XActor = s3.members()[0]
+	a3.learn_skill(4675)  # 圣龙图正练（原版 CE 1011 逆/邪练循环会误删！）
+	a3.learn_skill(4678)  # 天魔法正练
+	var r3a := await _real_use_item(s3, 1359, 0, [1])
+	var r3b := await _real_use_item(s3, 1359, 0, [2])
+	check("r1_ce1011_1359_forgets_self_keeps_4675",
+		r3a.gained == [4679] and r3a.lost == [4678] and a3.skill_ids.has(4675)
+		and r3b.gained == [4680] and r3b.lost == [4679] and a3.skill_ids.has(4675),
+		[r3a.gained, r3a.lost, r3b.gained, r3b.lost, a3.skill_ids.has(4675)])
+
+	# (4) 1386 心法:九日余晖（CE 1336）：正练只学 6901、保留 2199、不误学逆练 6904；逆练才换 6902+6904
+	var s4 := _state(true, [59, 8, 9, 10, 11])
+	var dayi := s4.actor(59)
+	dayi.learn_skill(2199)
+	var r4a := await _real_use_item(s4, 1386, 0, [0])
+	var ok4a: bool = r4a.gained == [6901] and r4a.lost.is_empty() and dayi.skill_ids.has(2199) and not dayi.skill_ids.has(6904)
+	var r4b := await _real_use_item(s4, 1386, 0, [1])
+	var g4b: Array = r4b.gained.duplicate()
+	g4b.sort()
+	check("r1_ce1336_1386_zheng_keeps_2199_no_6904",
+		ok4a and g4b == [6902, 6904] and r4b.lost == [2199],
+		[ok4a, r4a.gained, r4a.lost, g4b, r4b.lost])
+
+	# (5) 西游档与开关回退反证：4 处 CE 在西游档和 CE_BOOK_FIXES=false 时保持原版不变
+	XTianqiSecrets.CE_BOOK_FIXES = false
+	var ce1167_off := JSON.stringify(XDB.rec("CommonEvents", 1167))
+	var ce1080_off := JSON.stringify(XDB.rec("CommonEvents", 1080))
+	var ce1011_off := JSON.stringify(XDB.rec("CommonEvents", 1011))
+	var ce1336_off := JSON.stringify(XDB.rec("CommonEvents", 1336))
+	XTianqiSecrets.CE_BOOK_FIXES = true
+	check("r1_ce_fixes_rollback_restores_original",
+		ce1167_off.contains("learnSkill(5204)") and ce1011_off.contains("4675") and not ce1080_off.contains("4804") and ce1336_off.contains("6904"))
+	_state(false)
+	var ce1167_w := JSON.stringify(XDB.rec("CommonEvents", 1167))
+	var ce1080_w := JSON.stringify(XDB.rec("CommonEvents", 1080))
+	var ce1011_w := JSON.stringify(XDB.rec("CommonEvents", 1011))
+	check("r1_ce_fixes_west_unchanged",
+		ce1167_w.contains("learnSkill(5204)") and ce1011_w.contains("4675") and not ce1080_w.contains("4804"))
+
+	# (6) 4654 嘤元经正练写全 6 招，不含「等技能」
+	_state(true)
+	var txt1351 := _card_all_text(XSkinItemPage.card_data(XDB.rec("Items", 1351), false))
+	var all6 := ["火球术", "冰刺术", "土锥术", "风旋术", "电球术", "风旋术*秘"].all(func(nm): return txt1351.contains(nm))
+	check("r1_4654_all_6_skills_explicit", all6 and not txt1351.contains("等技能"), txt1351)
+
+	# (7) 小药丸四阶：弯道超车(3/2,4/2,5/3,6/3) vs 遥遥领先(5/3,6/3,8/5,9/5) 数值拉开且分开展示
+	var pill_specs := [
+		[1043, "伤害 +3%", "最大生命 +2%", "伤害 +5%", "最大生命 +3%"],
+		[1044, "伤害 +4%", "最大生命 +2%", "伤害 +6%", "最大生命 +3%"],
+		[1045, "伤害 +5%", "最大生命 +3%", "伤害 +8%", "最大生命 +5%"],
+		[1046, "伤害 +6%", "最大生命 +3%", "伤害 +9%", "最大生命 +5%"],
+	]
+	var bad_pills := []
+	for ps in pill_specs:
+		var pt := _card_all_text(XSkinItemPage.card_data(XDB.rec("Items", int(ps[0])), false))
+		for k in range(1, 5):
+			if not pt.contains(str(ps[k])):
+				bad_pills.append([ps[0], ps[k]])
+	check("r1_pills_4_tiers_distinct_values", bad_pills.is_empty(), bad_pills)
+
+	# (8) XSkinText 启封折行：属性项(名+数)不拆、短引号名不拆
+	var f := XUiSkin.font("body")
+	var fs := XUiSkin.FS_AUX_MAX
+	var wrap_cases := [
+		["伤害 +3%，最大生命 +2%，最大魔法 +2%，物攻 +2%，物抗 +2%，魔攻 +2%，魔抗 +2%，敏捷 +2%",
+			["伤害 +3%", "最大生命 +2%", "最大魔法 +2%", "物攻 +2%", "物抗 +2%", "魔攻 +2%", "魔抗 +2%", "敏捷 +2%"]],
+		["效果　随机 90%「弯道超车I」／10%「遥遥领先I」",
+			["「弯道超车I」", "「遥遥领先I」"]],
+		["「火球术」、「冰刺术」、「土锥术」、「风旋术」、「电球术」、「风旋术*秘」伤害 +12%",
+			["「火球术」", "「冰刺术」", "「土锥术」", "「风旋术」", "「电球术」", "「风旋术*秘」", "伤害 +12%"]],
+	]
+	var bad_wrap := []
+	for wc in wrap_cases:
+		var text: String = wc[0]
+		var atoms: Array = wc[1]
+		for w_px in [190, 210, 230, 250, 270, 290, 310, 330]:
+			var lines := XSkinText.wrap_lines(text, f, fs, float(w_px))
+			var joined := "\n".join(PackedStringArray(lines))
+			for atom in atoms:
+				if not joined.contains(str(atom)):
+					bad_wrap.append([w_px, atom, lines])
+	check("r1_wrap_no_split_stat_item_or_quote", bad_wrap.is_empty(), bad_wrap.slice(0, 5))
 
 
 ## 3. UI 交互与双端布局（1280×720 电脑 + 1560×720 手机横屏；Y 详情展开／收回；选人栏延迟展开）
@@ -474,6 +584,7 @@ func _run() -> void:
 	XConfig._values["codexUiSkin"] = true
 	_test_all_87_items()
 	await _test_20_real_use()
+	await _test_r1_fixes()
 	await _test_ui_layout_and_fold()
 	await _test_west_rollback_and_gains()
 	XUiSkin.motion_override = -1

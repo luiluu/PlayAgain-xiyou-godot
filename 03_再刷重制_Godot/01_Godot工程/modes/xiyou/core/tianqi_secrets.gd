@@ -21,6 +21,9 @@ static var ENABLED := true
 static var DIFFICULTY_BONUS := true
 static var GONGFA_REWORK := true
 static var EV54_SHOP := true
+## T956 返修 1：启封修复 4 处原版公共事件逻辑错（1011 天魔法忘循环、1080 望舒御月邪练学 4804、1167 穿心枪术精通学 5214、1336 九日余晖正练不误换逆练 6904）；false 精确回退原版，西游档零变动
+static var CE_BOOK_FIXES := true
+const CE_FIX_IDS := [1011, 1080, 1167, 1336]
 
 const PATH := "res://modes/xiyou/tianqi_data/secret_books.json"
 const SECTION := "secrets"
@@ -203,7 +206,8 @@ static func _scan_items() -> void:
 			if code == 43 and did > 0:
 				_book_skills[did] = true
 			elif code == 44 and did > 0 and ces is Array and did < ces.size() and ces[did] is Dictionary:
-				var info := _scan_ce(ces[did], re_learn, re_var)
+				var ce_src: Dictionary = _build_ce_fix_view(did, ces[did]) if (CE_BOOK_FIXES and CE_FIX_IDS.has(did)) else ces[did]
+				var info := _scan_ce(ce_src, re_learn, re_var)
 				if info.is_empty():
 					continue
 				for sid in info.skills:
@@ -1341,6 +1345,8 @@ static func new_rec(table: String, id: int, base_table: Array) -> Dictionary:
 
 
 static func touches_rec(table: String, id: int) -> bool:
+	if table == "CommonEvents":
+		return CE_BOOK_FIXES and CE_FIX_IDS.has(id) and on()
 	if not gongfa_on():
 		return false
 	_ensure_index()
@@ -1355,7 +1361,18 @@ static func touches_rec(table: String, id: int) -> bool:
 
 
 static func rec_view(table: String, id: int, base: Dictionary) -> Dictionary:
-	if not gongfa_on() or base.is_empty():
+	if base.is_empty():
+		return base
+	if table == "CommonEvents":
+		if not CE_BOOK_FIXES or not CE_FIX_IDS.has(id) or not on():
+			return base
+		var ce_key := "ce_fix:%d" % id
+		if _view_cache.has(ce_key):
+			return _view_cache[ce_key]
+		var fixed := _build_ce_fix_view(id, base)
+		_view_cache[ce_key] = fixed
+		return fixed
+	if not gongfa_on():
 		return base
 	_ensure_index()
 	var ckey := "view:%s:%d%s" % [table, id, ":foe" if XTianqiSkills.foe_view else ""]  # 敌方视角底记录不同，分开缓存（T549 R1 P1-1）
@@ -1373,6 +1390,65 @@ static func rec_view(table: String, id: int, base: Dictionary) -> Dictionary:
 			if _state_specs.has(id):
 				out = _build_state_view(base, _state_specs[id])
 	_view_cache[ckey] = out
+	return out
+
+
+## T956 返修 1：启封态修正 4 处原版秘籍公共事件逻辑错（不改原表，西游档零变动）
+## - CE 1167（1881 穿心枪术精通）：0★ else 误学 5204（满弦射击精通★）→ 改为 5214（穿心枪术精通★）
+## - CE 1080（1378 心法:望舒御月）：邪练误学 4803（逆练被动）→ 改为 4804（邪练被动）
+## - CE 1011（1359 心法:天魔法）：逆练/邪练清理旧路循环误写 4675..4677（圣龙图）→ 改为 4678..4680（天魔法）
+## - CE 1336（1386 心法:九日余晖）：正练误带逆练的忘 2199 / 学 6904（十倍蓄力版）→ 正练仅学 6901
+static func _build_ce_fix_view(id: int, base: Dictionary) -> Dictionary:
+	var out: Dictionary = base.duplicate(true)
+	var lst: Array = out.get("list", [])
+	match id:
+		1167:
+			for c in lst:
+				if int(c.get("code", 0)) in [355, 655]:
+					var p: Array = c.get("parameters", [])
+					if not p.is_empty() and str(p[0]).contains("learnSkill(5204)"):
+						p[0] = str(p[0]).replace("learnSkill(5204)", "learnSkill(5214)")
+		1011:
+			for c in lst:
+				if int(c.get("code", 0)) in [355, 655]:
+					var p: Array = c.get("parameters", [])
+					if not p.is_empty() and str(p[0]).contains("for (var i = 4675; i < 4678; i++)"):
+						p[0] = str(p[0]).replace("for (var i = 4675; i < 4678; i++)", "for (var i = 4678; i < 4681; i++)")
+		1080:
+			var cur_choice := -1
+			for c in lst:
+				var code := int(c.get("code", 0))
+				var p: Array = c.get("parameters", [])
+				if code == 402 and not p.is_empty():
+					cur_choice = int(p[0])
+				elif code == 404:
+					cur_choice = -1
+				elif cur_choice == 2 and code == 318 and p.size() >= 4 and int(p[0]) == 0 and int(p[1]) == 10 and int(p[2]) == 0 and int(p[3]) == 4803:
+					p[3] = 4804
+		1336:
+			var new_list := []
+			var in_ch0 := false
+			var ch0_indent := -1
+			for c in lst:
+				var code := int(c.get("code", 0))
+				var ind := int(c.get("indent", 0))
+				var p: Array = c.get("parameters", [])
+				if code == 402 and not p.is_empty():
+					if int(p[0]) == 0:
+						in_ch0 = true
+						ch0_indent = ind
+						new_list.append(c)
+						new_list.append({"code": 318, "indent": ind + 1, "parameters": [0, 59, 0, 6901]})
+						new_list.append({"code": 0, "indent": ind + 1, "parameters": []})
+						continue
+					elif in_ch0 and ind == ch0_indent:
+						in_ch0 = false
+				elif in_ch0 and code == 404 and ind == ch0_indent:
+					in_ch0 = false
+				if in_ch0:
+					continue
+				new_list.append(c)
+			out["list"] = new_list
 	return out
 
 
