@@ -1489,7 +1489,7 @@ func _check_t898_tail2(s: XState) -> void:
 	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
 	var word_ok := mult_leak.is_empty() \
 		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
-		and e53 == "受疗 ×0" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
+		and e53 == "受疗 ×0，期间不重复附加，解除后 2 回合内免疫" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
 		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
 		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
 	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})
