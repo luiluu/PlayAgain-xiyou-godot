@@ -204,7 +204,10 @@ static func dress_target(rec: Dictionary, a: XActor, row: Dictionary) -> void:
 			row.right_color = XUiSkin.TEXT_3
 			return
 		var reason := XTianqiSecrets.item_learn_reason(a, rec)
-		if reason.contains("已习得"):
+		if reason.contains("已满 5★"):
+			row.right = "已满 5★ · 已封印" if reason.contains("封印") else "已满 5★"
+			row.right_color = XUiSkin.TEXT_3
+		elif reason.contains("已习得"):
 			row.right = "已学会 · 已封印" if reason.contains("封印") else "已学会"
 			row.right_color = XUiSkin.TEXT_3
 		elif reason.contains("秘籍上限") or reason.contains("秘籍格已满"):

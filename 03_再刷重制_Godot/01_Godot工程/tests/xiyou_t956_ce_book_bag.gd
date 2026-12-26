@@ -250,6 +250,7 @@ func _real_use_item(s: XState, iid: int, actor_idx: int, choices: Array = []) ->
 	page.queue_free()
 	await frames(2)
 	var skipped := []
+	var toasts := []
 	if ce_id > 0:
 		var ce := XDB.rec("CommonEvents", ce_id)
 		var host := CEHost.new()
@@ -257,8 +258,10 @@ func _real_use_item(s: XState, iid: int, actor_idx: int, choices: Array = []) ->
 		add_child(host)
 		s.clear_common_event()
 		var interp := MVInterpreter.new(host, 4, 0, ce.list)
+		interp.common_id = ce_id
 		await interp.run()
 		skipped = interp.skipped.duplicate()
+		toasts = host.toasts.duplicate()
 		host.queue_free()
 		await frames(1)
 	var gained: Array[int] = []
@@ -272,7 +275,7 @@ func _real_use_item(s: XState, iid: int, actor_idx: int, choices: Array = []) ->
 	return {
 		"sel_ok": sel_ok, "targets_hidden": targets_hidden_in_list, "entered_actor": entered_actor,
 		"consumed": s.item_count(iid) == cnt0 - 1, "ce_id": ce_id, "went_map": went_map,
-		"gained": gained, "lost": lost, "skipped": skipped, "actor": target_actor,
+		"gained": gained, "lost": lost, "skipped": skipped, "toasts": toasts, "actor": target_actor,
 	}
 
 
@@ -386,19 +389,19 @@ func _test_r1_fixes() -> void:
 		g2 == [4804, 4811] and not meina.skill_ids.has(4803) and meina.skill_ids.has(488) and not meina.skill_ids.has(3644),
 		[g2, r2.lost, meina.skill_ids.has(4803), meina.skill_ids.has(488)])
 
-	# (3) 1359 心法:天魔法（CE 1011）：切逆练/邪练清旧天魔法(4678/4679)且绝不误删圣龙图(4675)
+	# (3) 1359 心法:天魔法（CE 1011）：先正练学 4678，再切逆练/邪练清旧天魔法(4678/4679)且绝不误删圣龙图(4675)
 	var s3 := _state(true, [8, 9, 10, 11, 1])
 	var a3: XActor = s3.members()[0]
 	a3.learn_skill(4675)  # 圣龙图正练（原版 CE 1011 逆/邪练循环会误删！）
-	a3.learn_skill(4678)  # 天魔法正练
+	var r3z := await _real_use_item(s3, 1359, 0, [0])
 	var r3a := await _real_use_item(s3, 1359, 0, [1])
 	var r3b := await _real_use_item(s3, 1359, 0, [2])
 	check("r1_ce1011_1359_forgets_self_keeps_4675",
-		r3a.gained == [4679] and r3a.lost == [4678] and a3.skill_ids.has(4675)
+		r3z.gained == [4678] and r3a.gained == [4679] and r3a.lost == [4678] and a3.skill_ids.has(4675)
 		and r3b.gained == [4680] and r3b.lost == [4679] and a3.skill_ids.has(4675),
-		[r3a.gained, r3a.lost, r3b.gained, r3b.lost, a3.skill_ids.has(4675)])
+		[r3z.gained, r3a.gained, r3a.lost, r3b.gained, r3b.lost, a3.skill_ids.has(4675)])
 
-	# (4) 1386 心法:九日余晖（CE 1336）：正练只学 6901、保留 2199、不误学逆练 6904；逆练才换 6902+6904
+	# (4) 1386 心法:九日余晖（CE 1336）：正练只学 6901、保留 2199、不误学逆练 6904；逆练清 6901 并换 6902+6904
 	var s4 := _state(true, [59, 8, 9, 10, 11])
 	var dayi := s4.actor(59)
 	dayi.learn_skill(2199)
@@ -407,9 +410,11 @@ func _test_r1_fixes() -> void:
 	var r4b := await _real_use_item(s4, 1386, 0, [1])
 	var g4b: Array = r4b.gained.duplicate()
 	g4b.sort()
+	var l4b: Array = r4b.lost.duplicate()
+	l4b.sort()
 	check("r1_ce1336_1386_zheng_keeps_2199_no_6904",
-		ok4a and g4b == [6902, 6904] and r4b.lost == [2199],
-		[ok4a, r4a.gained, r4a.lost, g4b, r4b.lost])
+		ok4a and g4b == [6902, 6904] and l4b == [2199, 6901] and not dayi.skill_ids.has(6901),
+		[ok4a, r4a.gained, r4a.lost, g4b, l4b])
 
 	# (5) 西游档与开关回退反证：4 处 CE 在西游档和 CE_BOOK_FIXES=false 时保持原版不变
 	XTianqiSecrets.CE_BOOK_FIXES = false
@@ -470,6 +475,366 @@ func _test_r1_fixes() -> void:
 				if not joined.contains(str(atom)):
 					bad_wrap.append([w_px, atom, lines])
 	check("r1_wrap_no_split_stat_item_or_quote", bad_wrap.is_empty(), bad_wrap.slice(0, 5))
+
+
+## 直接运行心法 CE 一步（模拟切路，同时验证 common_id 与非 common_id 都能命中通用规则）
+func _run_xinfa_ce(s: XState, iid: int, ce_id: int, actor: XActor, choice: int, pass_common_id := true) -> Dictionary:
+	s.item_target_actor_id = actor.actor_id
+	s.gain_item(iid, 1)
+	var cnt0 := s.item_count(iid)
+	s.gain_item(iid, -1)
+	var ce := XDB.rec("CommonEvents", ce_id)
+	var host := CEHost.new()
+	host.answers = [choice]
+	add_child(host)
+	var interp := MVInterpreter.new(host, 4, 0, ce.list)
+	if pass_common_id:
+		interp.common_id = ce_id
+	await interp.run()
+	var toasts := host.toasts.duplicate()
+	host.queue_free()
+	return {"toasts": toasts, "consumed": s.item_count(iid) == cnt0 - 1, "cnt": s.item_count(iid), "cnt0": cnt0}
+
+
+## 2C. T956 返修 2：41 件心法全量 6 步切换（正→逆→邪→正→邪→逆）＋原招还原＋别处同号招不丢＋存读档＋1386 门槛＋精通 5★＋折行 P3-1＋西游/开关反证
+func _test_r2_xinfa_and_mastery() -> void:
+	_state(true)
+	XTianqiSecrets._ensure_index()
+	var xmap: Dictionary = XTianqiSecrets._ce_item_info.get("_xinfa_ces", {})
+	var ids := _collect_87_ids()
+	var xinfa_items: Array[int] = []
+	for iid in ids:
+		var plan := XTianqiSkinShow.ce_book_plan(XDB.rec("Items", iid))
+		if str(plan.get("kind", "")) == "choice":
+			xinfa_items.append(iid)
+	check("r2_xinfa_count_41", xinfa_items.size() == 41, xinfa_items.size())
+
+	# (1) 全部 41 件心法逐件走 正→逆→邪→正→邪→逆，每步断言身上恰好是这一路（不含另两路、被替原招切走还回）
+	var seq := [0, 1, 2, 0, 2, 1]
+	var bad_41 := []
+	for idx_i in xinfa_items.size():
+		var iid: int = xinfa_items[idx_i]
+		var rec := XDB.rec("Items", iid)
+		var ce_id := 0
+		for e in rec.get("effects", []):
+			if int(e.get("code", 0)) == 44 and int(e.get("dataId", 0)) > 0:
+				ce_id = int(e.get("dataId", 0))
+				break
+		var xinfo: Dictionary = xmap.get(ce_id, {})
+		if xinfo.is_empty():
+			bad_41.append([iid, "no_xinfo"])
+			continue
+		var fixed_aid := int(xinfo.get("fixed_actor", 0))
+		var party := [fixed_aid, 8, 9, 10, 11] if fixed_aid > 0 else [8, 9, 10, 11, 1]
+		var s := _state(true, party)
+		var a: XActor = s.actor(fixed_aid) if fixed_aid > 0 else s.members()[0]
+		# 先清掉角色身上可能自带的本心法三路技能，再补齐各路前置与可替换原招
+		var all_learns: Array = xinfo.get("all_learns", [])
+		for lsid in all_learns:
+			a.skill_ids.erase(int(lsid))
+		var routes: Dictionary = xinfo.get("routes", {})
+		for ch in [0, 1, 2]:
+			var rt: Dictionary = routes.get(ch, {})
+			for psid in rt.get("prereqs", []):
+				if not a.skill_ids.has(int(psid)):
+					a.skill_ids.append(int(psid))
+			for rsid in rt.get("replace_forgets", []):
+				if not a.skill_ids.has(int(rsid)):
+					a.skill_ids.append(int(rsid))
+		a.skill_ids.sort()
+		var init_skills: Array[int] = a.skill_ids.duplicate()
+		# 交替验证 pass_common_id = true / false，确保无论是否传 common_id 通用规则都生效
+		var pass_cid := (idx_i % 2) == 0
+		for step_k in seq.size():
+			var ch: int = seq[step_k]
+			await _run_xinfa_ce(s, iid, ce_id, a, ch, pass_cid)
+			var rt: Dictionary = routes[ch]
+			var rep: Array = rt.get("replace_forgets", [])
+			var alt: Array = rt.get("alt_learns", [])
+			var lrn: Array = rt.get("learns", [])
+			# 构造本步精确期望集合：init_skills - replace_forgets + 本路实际学招
+			var want: Array[int] = []
+			for sid in init_skills:
+				if not rep.has(sid) and not want.has(sid):
+					want.append(sid)
+			for lsid in lrn:
+				var lid := int(lsid)
+				if alt.has(lid):
+					# 1373 吕布邪练 var[14]==0 时学 4770，var[14]==1 时学 4767
+					if (s.variable(14) == 1 and lid == 4767) or (s.variable(14) != 1 and lid == 4770):
+						if not want.has(lid):
+							want.append(lid)
+				elif not want.has(lid):
+					want.append(lid)
+			want.sort()
+			var got: Array[int] = a.skill_ids.duplicate()
+			got.sort()
+			if got != want:
+				bad_41.append({"iid": iid, "ce": ce_id, "step": step_k, "ch": ch,
+					"extra": got.filter(func(x): return not want.has(x)),
+					"missing": want.filter(func(x): return not got.has(x))})
+				break
+	check("r2_all_41_xinfa_6step_exact", bad_41.is_empty(), bad_41.slice(0, 6))
+
+	# (1b) 1373 吕布破限态（var[14]==1）切邪练学 4767、切走还回 3519+2766+2767 且清掉 4767
+	var s_lb := _state(true, [6, 8, 9, 10, 11])
+	s_lb.set_variable(14, 1)
+	var lb := s_lb.actor(6)
+	for sid in [3519, 2766, 2767]:
+		if not lb.skill_ids.has(sid):
+			lb.skill_ids.append(sid)
+	await _run_xinfa_ce(s_lb, 1373, 1058, lb, 2)
+	var ok_lb_e := lb.skill_ids.has(4740) and lb.skill_ids.has(4767) and not lb.skill_ids.has(4770) and not lb.skill_ids.has(3519) and not lb.skill_ids.has(2766) and not lb.skill_ids.has(2767)
+	await _run_xinfa_ce(s_lb, 1373, 1058, lb, 1)
+	var ok_lb_n := lb.skill_ids.has(4739) and not lb.skill_ids.has(4740) and not lb.skill_ids.has(4767) and lb.skill_ids.has(3519) and lb.skill_ids.has(2766) and lb.skill_ids.has(2767)
+	check("r2_1373_lvbu_pxx_alt_and_restore", ok_lb_e and ok_lb_n, [ok_lb_e, ok_lb_n])
+
+	# (1c) 真实背包入口（XItemScene）抽 5 件代表心法（1351/1370/1378/1384/1386）走完整 6 步，并测满格切路放行
+	var bag_reps := [
+		[1351, 0, []],
+		[1370, 3, []],
+		[1378, 10, [3644]],
+		[1384, 39, []],
+		[1386, 59, [2199]],
+	]
+	var bad_bag_6 := []
+	for br in bag_reps:
+		var biid: int = br[0]
+		var baid: int = br[1]
+		var pres: Array = br[2]
+		var party := [baid, 8, 9, 10, 11] if baid > 0 else [8, 9, 10, 11, 1]
+		var sb := _state(true, party)
+		var ba: XActor = sb.actor(baid) if baid > 0 else sb.members()[0]
+		for psid in pres:
+			if not ba.skill_ids.has(int(psid)):
+				ba.skill_ids.append(int(psid))
+		for ch in seq:
+			var r := await _real_use_item(sb, biid, 0, [ch])
+			if not bool(r.consumed):
+				bad_bag_6.append([biid, ch, "not_consumed"])
+				break
+		# 最终停在 ch=1（逆练），检查 1386 逆练=6902+6904 无 6901/6903/6905/2199；1378 逆练=4803+3644 无 4802/4804/4811
+		if biid == 1386 and not (ba.skill_ids.has(6902) and ba.skill_ids.has(6904) and not ba.skill_ids.has(6901) and not ba.skill_ids.has(6903) and not ba.skill_ids.has(2199)):
+			bad_bag_6.append([biid, "final_wrong"])
+		if biid == 1378 and not (ba.skill_ids.has(4803) and ba.skill_ids.has(3644) and not ba.skill_ids.has(4802) and not ba.skill_ids.has(4804) and not ba.skill_ids.has(4811)):
+			bad_bag_6.append([biid, "final_wrong"])
+	check("r2_real_bag_5_xinfa_6step", bad_bag_6.is_empty(), bad_bag_6)
+
+	# (2) 别处学的同号招不丢：通用 1351(4655)、固定硬忘 1375(4745)、三路共享 1392(7518)、附招 1381(824)
+	var s_ext1 := _state(true, [8, 9, 10, 11, 1])
+	var a_ext1: XActor = s_ext1.members()[0]
+	a_ext1.learn_skill(4655)  # 别处学了同号 4655
+	await _run_xinfa_ce(s_ext1, 1351, 1003, a_ext1, 0)
+	var ext1_z := a_ext1.skill_ids.has(4654) and a_ext1.skill_ids.has(4655)
+	await _run_xinfa_ce(s_ext1, 1351, 1003, a_ext1, 2)
+	var ext1_e := a_ext1.skill_ids.has(4656) and a_ext1.skill_ids.has(4655) and not a_ext1.skill_ids.has(4654)
+	await _run_xinfa_ce(s_ext1, 1351, 1003, a_ext1, 1)
+	var ext1_n := a_ext1.skill_ids.has(4655) and not a_ext1.skill_ids.has(4656)
+	await _run_xinfa_ce(s_ext1, 1351, 1003, a_ext1, 0)
+	var ext1_z2 := a_ext1.skill_ids.has(4654) and a_ext1.skill_ids.has(4655)
+	check("r2_ext_same_skill_kept_1351", ext1_z and ext1_e and ext1_n and ext1_z2, [ext1_z, ext1_e, ext1_n, ext1_z2])
+
+	var s_ext2 := _state(true, [99, 8, 9, 10, 11])
+	var a_ext2 := s_ext2.actor(99)
+	a_ext2.skill_ids.erase(4744); a_ext2.skill_ids.erase(4745); a_ext2.skill_ids.erase(4746)
+	a_ext2.learn_skill(4745)  # 别处学了 4745（原版 CE 1060 正/邪练硬忘 4745）
+	await _run_xinfa_ce(s_ext2, 1375, 1060, a_ext2, 0)
+	var ext2_z := a_ext2.skill_ids.has(4744) and a_ext2.skill_ids.has(4745)
+	await _run_xinfa_ce(s_ext2, 1375, 1060, a_ext2, 2)
+	var ext2_e := a_ext2.skill_ids.has(4746) and a_ext2.skill_ids.has(4745) and not a_ext2.skill_ids.has(4744)
+	check("r2_ext_same_skill_kept_1375", ext2_z and ext2_e, [ext2_z, ext2_e])
+
+	var s_ext3 := _state(true, [30, 8, 9, 10, 11])
+	var a_ext3 := s_ext3.actor(30)
+	a_ext3.skill_ids.append(3581); a_ext3.skill_ids.append(597)
+	a_ext3.learn_skill(824)  # 别处学了 1381 邪练附招 824
+	await _run_xinfa_ce(s_ext3, 1381, 1088, a_ext3, 2)
+	await _run_xinfa_ce(s_ext3, 1381, 1088, a_ext3, 0)
+	check("r2_ext_same_skill_kept_1381_824",
+		a_ext3.skill_ids.has(824) and a_ext3.skill_ids.has(4901) and a_ext3.skill_ids.has(4920) and not a_ext3.skill_ids.has(4903))
+
+	# 1392 三路共享招 7518 若先从别处学会，切路时绝不误删；且 7493/7499/7500 切走照常还回
+	var s_ext4 := _state(true, [104, 8, 9, 10, 11])
+	var a_ext4 := s_ext4.actor(104)
+	for sid in [7493, 7499, 7500, 7518]:
+		if not a_ext4.skill_ids.has(sid):
+			a_ext4.skill_ids.append(sid)
+	await _run_xinfa_ce(s_ext4, 1392, 1410, a_ext4, 0)
+	await _run_xinfa_ce(s_ext4, 1392, 1410, a_ext4, 1)
+	check("r2_ext_same_skill_kept_1392_7518",
+		a_ext4.skill_ids.has(7518) and a_ext4.skill_ids.has(7516) and a_ext4.skill_ids.has(7493) and not a_ext4.skill_ids.has(7515) and not a_ext4.skill_ids.has(7499))
+
+	# 满格时切换固定角色心法（1378 占满秘籍格后切逆练应放行且清旧）
+	var s_full := _state(true, [10, 8, 9, 10, 11])
+	var a_full := s_full.actor(10)
+	await _real_use_item(s_full, 1378, 0, [0])  # 先练正练 4802
+	var cap_full := XTianqiSecrets.limit(a_full, s_full)
+	# 用其他通用心法被动填满剩余秘籍格
+	for filler in [4654, 4657, 4660, 4663, 4666, 4669, 4672, 4675, 4678]:
+		if XTianqiSecrets.used_slots(a_full, s_full) >= cap_full:
+			break
+		if not a_full.skill_ids.has(filler):
+			a_full.skill_ids.append(filler)
+	var at_cap := XTianqiSecrets.used_slots(a_full, s_full) == cap_full
+	var r_full_sw := await _real_use_item(s_full, 1378, 0, [1])
+	check("r2_full_slots_fixed_xinfa_switch_ok",
+		at_cap and bool(r_full_sw.consumed) and a_full.skill_ids.has(4803) and not a_full.skill_ids.has(4802) and XTianqiSecrets.used_slots(a_full, s_full) == cap_full,
+		[at_cap, r_full_sw.consumed, a_full.skill_ids.has(4803), a_full.skill_ids.has(4802), XTianqiSecrets.used_slots(a_full, s_full), cap_full])
+
+	# (3) 存读档后再切也对（1386 逆练吃 2199 + 1378 邪练吃 3644 + 1364 邪练吃 3673 -> JSON 存读档 -> 切回正练全部清干净且还回原招）
+	var s_sv := _state(true, [59, 10, 8, 9, 11])
+	s_sv.actor(59).learn_skill(2199)
+	s_sv.actor(10).learn_skill(3644)
+	s_sv.actor(8).learn_skill(3673)
+	await _run_xinfa_ce(s_sv, 1386, 1336, s_sv.actor(59), 1)  # 吃 2199，得 6902+6904
+	await _run_xinfa_ce(s_sv, 1378, 1080, s_sv.actor(10), 2)  # 吃 3644，得 4804+4811
+	await _run_xinfa_ce(s_sv, 1364, 1016, s_sv.actor(8), 2)   # 吃 3673，得 4693+4510
+	var raw_json := JSON.stringify(s_sv.to_dict())
+	var parsed: Dictionary = JSON.parse_string(raw_json)
+	var s_ld := XState.from_dict(parsed)
+	XState.current = s_ld
+	XTianqiSave.after_load(s_ld)
+	await _run_xinfa_ce(s_ld, 1386, 1336, s_ld.actor(59), 0)
+	await _run_xinfa_ce(s_ld, 1378, 1080, s_ld.actor(10), 0)
+	await _run_xinfa_ce(s_ld, 1364, 1016, s_ld.actor(8), 0)
+	var ok_sv_59 := s_ld.actor(59).skill_ids.has(6901) and s_ld.actor(59).skill_ids.has(2199) and not s_ld.actor(59).skill_ids.has(6902) and not s_ld.actor(59).skill_ids.has(6904)
+	var ok_sv_10 := s_ld.actor(10).skill_ids.has(4802) and s_ld.actor(10).skill_ids.has(3644) and not s_ld.actor(10).skill_ids.has(4804) and not s_ld.actor(10).skill_ids.has(4811)
+	var ok_sv_8 := s_ld.actor(8).skill_ids.has(4691) and s_ld.actor(8).skill_ids.has(3673) and not s_ld.actor(8).skill_ids.has(4693) and not s_ld.actor(8).skill_ids.has(4510)
+	check("r2_save_load_then_switch_ok", ok_sv_59 and ok_sv_10 and ok_sv_8, [ok_sv_59, ok_sv_10, ok_sv_8])
+
+	# (4) 1386 正练门槛恢复：首次无 2199 照原版提示、不消耗；有 2199 只学 6901；练过任意一路后哪怕失去 2199 也算满足；且前置失败不破坏旧路
+	var s_dy := _state(true, [59, 8, 9, 10, 11])
+	var dy := s_dy.actor(59)
+	dy.skill_ids.erase(2199)
+	var r_fail := await _real_use_item(s_dy, 1386, 0, [0])
+	var fail_toasted := (r_fail.toasts as Array).any(func(t): return str(t).contains("金乌矢*羿"))
+	check("r2_1386_first_no_2199_toast_no_consume",
+		not bool(r_fail.consumed) and fail_toasted and not dy.skill_ids.has(6901) and not dy.skill_ids.has(6904),
+		[r_fail.consumed, r_fail.toasts, dy.skill_ids.has(6901)])
+	dy.learn_skill(2199)
+	var r_ok1 := await _real_use_item(s_dy, 1386, 0, [0])
+	var ok_dy1 := bool(r_ok1.consumed) and dy.skill_ids.has(6901) and dy.skill_ids.has(2199) and not dy.skill_ids.has(6902) and not dy.skill_ids.has(6904)
+	# 切逆练吃掉 2199，再切回正练应还回 2199 且只剩 6901
+	await _real_use_item(s_dy, 1386, 0, [1])
+	var ok_dy2 := dy.skill_ids.has(6902) and dy.skill_ids.has(6904) and not dy.skill_ids.has(2199) and not dy.skill_ids.has(6901)
+	await _real_use_item(s_dy, 1386, 0, [0])
+	var ok_dy3 := dy.skill_ids.has(6901) and dy.skill_ids.has(2199) and not dy.skill_ids.has(6902) and not dy.skill_ids.has(6904)
+	# 已经练过任意一路后，若外因失去 2199 再选正练仍算满足
+	dy.skill_ids.erase(2199)
+	await _real_use_item(s_dy, 1386, 0, [0])
+	var ok_dy4 := dy.skill_ids.has(6901) and not dy.skill_ids.has(2199) and not dy.skill_ids.has(6902) and not dy.skill_ids.has(6904)
+	check("r2_1386_prereq_switch_and_practiced_ok", ok_dy1 and ok_dy2 and ok_dy3 and ok_dy4, [ok_dy1, ok_dy2, ok_dy3, ok_dy4])
+	# 1386 卡面正练应显示前置「金乌矢*羿」且不带 6902/6904
+	var txt1386 := _card_all_text(XSkinItemPage.card_data(XDB.rec("Items", 1386), false))
+	check("r2_1386_card_shows_prereq_2199", txt1386.contains("金乌矢*羿"), txt1386.left(260))
+
+	# 1390 晴明正练切逆练但缺 5434：前置失败时完整保留旧路正练，不清空
+	var s_qm := _state(true, [33, 8, 9, 10, 11])
+	var qm := s_qm.actor(33)
+	qm.learn_skill(675); qm.learn_skill(676); qm.skill_ids.erase(5434)
+	await _run_xinfa_ce(s_qm, 1390, 1342, qm, 0)
+	await _run_xinfa_ce(s_qm, 1390, 1342, qm, 1)  # 缺 5434 应回滚保住正练
+	check("r2_1390_failed_switch_preserves_old_route",
+		qm.skill_ids.has(6918) and qm.skill_ids.has(6921) and qm.skill_ids.has(6922) and not qm.skill_ids.has(6919))
+
+	# (5) 24 本 5★ 精通书满 5★ 后再用：提示已满、不消耗（真实背包入口 + CE 退书兜底）
+	var s_m := _state(true, [8, 9, 10, 11, 1])
+	var am: XActor = s_m.members()[0]
+	var mastery_ids := []
+	for iid in ids:
+		var plan := XTianqiSkinShow.ce_book_plan(XDB.rec("Items", iid))
+		if str(plan.get("kind", "")) == "mastery":
+			mastery_ids.append([iid, int(plan.tiers[4])])
+	var bad_m24 := []
+	for pair in mastery_ids:
+		var miid: int = pair[0]
+		var max_sid: int = pair[1]
+		am.skill_ids.append(max_sid)
+		var reason := XTianqiSecrets.item_learn_reason(am, XDB.rec("Items", miid), s_m)
+		var eff := XTianqiSecrets.item_effective(am, XDB.rec("Items", miid), s_m)
+		if not reason.contains("已满 5★") or eff != 0:
+			bad_m24.append([miid, max_sid, reason, eff])
+		am.skill_ids.erase(max_sid)
+	check("r2_all_24_mastery_5star_blocked", mastery_ids.size() == 24 and bad_m24.is_empty(), [mastery_ids.size(), bad_m24])
+	# 1881 穿心枪术精通真实背包入口：吃 5 本升满 5★，第 6 本提示已满且不消耗，且选人行显示「已满 5★」
+	var s_m6 := _state(true, [8, 9, 10, 11, 1])
+	var am6: XActor = s_m6.members()[0]
+	for _k in 5:
+		await _real_use_item(s_m6, 1881, 0)
+	var has_5218 := am6.skill_ids.has(5218)
+	var r_6th := await _real_use_item(s_m6, 1881, 0)
+	var row_m := {"right": "", "dim": true}
+	XTianqiSkinShow.dress_target(XDB.rec("Items", 1881), am6, row_m)
+	# CE 1167 直接运行兜底：满 5★ 退还 1 本不消耗
+	s_m6.gain_item(1881, 1)
+	var c_ce0 := s_m6.item_count(1881)
+	s_m6.gain_item(1881, -1)
+	s_m6.item_target_actor_id = am6.actor_id
+	var h_m := CEHost.new()
+	add_child(h_m)
+	var im := MVInterpreter.new(h_m, 4, 0, XDB.rec("CommonEvents", 1167).list)
+	im.common_id = 1167
+	await im.run()
+	var ce_refunded := s_m6.item_count(1881) == c_ce0
+	h_m.queue_free()
+	check("r2_1881_5star_real_use_no_consume_and_label",
+		has_5218 and not bool(r_6th.consumed) and int(r_6th.ce_id) == 0 and str(row_m.right) == "已满 5★" and ce_refunded,
+		[has_5218, r_6th.consumed, r_6th.ce_id, row_m.right, ce_refunded])
+
+	# (6) 西游档零变动 + 开关 CE_BOOK_FIXES=false 完整退回
+	var s_w := _state(false, [10, 8, 9, 11, 1])
+	var mw := s_w.actor(10)
+	mw.learn_skill(3644)
+	await _run_xinfa_ce(s_w, 1378, 1080, mw, 0)
+	await _run_xinfa_ce(s_w, 1378, 1080, mw, 1)
+	var west_no_clean := mw.skill_ids.has(4802) and mw.skill_ids.has(4803) and not s_w.flags.has("tianqi")
+	s_w.members()[1].skill_ids.append(5218)
+	var west_mastery_free := XTianqiSecrets.item_learn_reason(s_w.members()[1], XDB.rec("Items", 1881), s_w) == ""
+	check("r2_west_zero_change", west_no_clean and west_mastery_free, [west_no_clean, west_mastery_free])
+
+	var s_off := _state(true, [10, 8, 9, 11, 1])
+	XTianqiSecrets.CE_BOOK_FIXES = false
+	var moff := s_off.actor(10)
+	await _run_xinfa_ce(s_off, 1378, 1080, moff, 0)
+	await _run_xinfa_ce(s_off, 1378, 1080, moff, 1)
+	var off_no_clean := moff.skill_ids.has(4802) and moff.skill_ids.has(4803)
+	s_off.members()[1].skill_ids.append(5218)
+	var off_mastery_free := XTianqiSecrets.item_learn_reason(s_off.members()[1], XDB.rec("Items", 1881), s_off) == ""
+	XTianqiSecrets.CE_BOOK_FIXES = true
+	check("r2_switch_off_full_rollback", off_no_clean and off_mastery_free, [off_no_clean, off_mastery_free])
+
+	# (7) P3-1 折行：_short_quote_mask 与逐字回扫 _in_short_quote 逐位 100% 一致，且长文线性完成
+	_state(true)
+	var samples := [
+		"",
+		"无引号普通文本",
+		"「弯道超车I」／「遥遥领先I」",
+		"「火球术」、「冰刺术」、「土锥术」、「风旋术」、「电球术」、「风旋术*秘」伤害 +12%",
+		"『嵌套「短名」试』与《超长超过十四个字符的书名号不应该被锁住吧》",
+		"「未闭合引号后面接正常字",
+		"「遇，句读断开」与「短」",
+		"「甲』乙」混用闭引号边界",
+		"「恰好十四个字符长度测试啊」紧接「再一个」",
+		"「超过十四个字符长度的测试啊哈」",
+		"「「连续开」」与」」单独闭",
+	]
+	var bad_mask := []
+	for seg in samples:
+		var mask := XSkinText._short_quote_mask(seg)
+		for i in range(seg.length()):
+			var got_b := (not mask.is_empty()) and mask[i] != 0
+			var ref_b := XSkinText._in_short_quote(seg, i)
+			if got_b != ref_b:
+				bad_mask.append([seg, i, got_b, ref_b])
+				break
+	# 6000 字长文线性压测
+	var long_seg := "「火球术」、无引号测试段落，『冰刺术』；".repeat(300)
+	var t0 := Time.get_ticks_usec()
+	var lmask := XSkinText._short_quote_mask(long_seg)
+	var dt_ms := float(Time.get_ticks_usec() - t0) / 1000.0
+	check("r2_p3_1_quote_mask_exact_and_linear",
+		bad_mask.is_empty() and lmask.size() == long_seg.length() and dt_ms < 200.0,
+		[bad_mask, lmask.size(), dt_ms])
 
 
 ## 3. UI 交互与双端布局（1280×720 电脑 + 1560×720 手机横屏；Y 详情展开／收回；选人栏延迟展开）
@@ -585,6 +950,7 @@ func _run() -> void:
 	_test_all_87_items()
 	await _test_20_real_use()
 	await _test_r1_fixes()
+	await _test_r2_xinfa_and_mastery()
 	await _test_ui_layout_and_fold()
 	await _test_west_rollback_and_gains()
 	XUiSkin.motion_override = -1

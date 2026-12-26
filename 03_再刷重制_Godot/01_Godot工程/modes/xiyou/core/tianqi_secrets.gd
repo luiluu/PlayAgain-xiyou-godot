@@ -21,7 +21,7 @@ static var ENABLED := true
 static var DIFFICULTY_BONUS := true
 static var GONGFA_REWORK := true
 static var EV54_SHOP := true
-## T956 返修 1：启封修复 4 处原版公共事件逻辑错（1011 天魔法忘循环、1080 望舒御月邪练学 4804、1167 穿心枪术精通学 5214、1336 九日余晖正练不误换逆练 6904）；false 精确回退原版，西游档零变动
+## T956 返修 1/2：启封修复 4 处原版公共事件逻辑错（1011/1080/1167/1336）、41 件心法通用切路清旧还原招、24 本精通书满 5★ 提示不消耗；false 精确回退原版，西游档零变动
 static var CE_BOOK_FIXES := true
 const CE_FIX_IDS := [1011, 1080, 1167, 1336]
 
@@ -186,8 +186,13 @@ static func _ensure_index() -> void:
 static func _scan_items() -> void:
 	var re_power := RegEx.create_from_string("<CodexPower:\\s*\\d+>")
 	var re_learn := RegEx.create_from_string("learnSkill\\((\\d+)\\)")
-	var re_var := RegEx.create_from_string("var\\s+\\w+\\s*=\\s*(\\d+)\\s*;")
+	var re_forget := RegEx.create_from_string("forgetSkill\\((\\d+)\\)")
+	var re_has := RegEx.create_from_string("hasSkill\\((\\d+)\\)")
+	var re_var := RegEx.create_from_string("var\\s+(\\w+)\\s*=\\s*(\\d+)\\s*;")
 	var ces = XDB.table("CommonEvents")
+	var xinfa_ces := {}
+	var xinfa_s2c := {}
+	var mastery_ces := {}
 	for it in XDB.table("Items"):
 		if not it is Dictionary:
 			continue
@@ -200,13 +205,15 @@ static func _scan_items() -> void:
 		var ce_paths: Array = []
 		var ce_fixed := {}
 		var ce_dynamic := false
+		var item_xinfa_ce := 0
+		var item_mastery_max := 0
 		for e in it.get("effects", []):
 			var code := int(e.get("code", 0))
 			var did := int(e.get("dataId", 0))
 			if code == 43 and did > 0:
 				_book_skills[did] = true
 			elif code == 44 and did > 0 and ces is Array and did < ces.size() and ces[did] is Dictionary:
-				var ce_src: Dictionary = _build_ce_fix_view(did, ces[did]) if (CE_BOOK_FIXES and CE_FIX_IDS.has(did)) else ces[did]
+				var ce_src: Dictionary = _build_ce_fix_view(did, ces[did]) if CE_FIX_IDS.has(did) else ces[did]
 				var info := _scan_ce(ce_src, re_learn, re_var)
 				if info.is_empty():
 					continue
@@ -219,13 +226,187 @@ static func _scan_items() -> void:
 					ce_fixed[int(info.fixed_actor)] = true
 				else:
 					ce_dynamic = true
+				# 自动推导 41 件心法 CE 路由表与 24 本 5★ 精通书满星索引（零手写名单）
+				if not xinfa_ces.has(did):
+					var xinfo := _scan_xinfa_ce(did, ce_src, re_learn, re_forget, re_has)
+					if not xinfo.is_empty():
+						xinfa_ces[did] = xinfo
+						for lsid in xinfo.all_learns:
+							xinfa_s2c[int(lsid)] = did
+				if xinfa_ces.has(did):
+					item_xinfa_ce = did
+				if not mastery_ces.has(did):
+					var minfo := _scan_mastery_ce(iid, did, ce_src, re_var)
+					if not minfo.is_empty():
+						mastery_ces[did] = minfo
+				if mastery_ces.has(did):
+					item_mastery_max = int(mastery_ces[did].max_skill)
 		if not ce_sids.is_empty():
 			var arr: Array[int] = []
 			for sid in ce_sids:
 				arr.append(int(sid))
 			arr.sort()
 			var fixed_actor := int(ce_fixed.keys()[0]) if (not ce_dynamic and ce_fixed.size() == 1) else 0
-			_ce_item_info[iid] = {"skills": arr, "fixed_actor": fixed_actor, "paths": ce_paths}
+			var entry := {"skills": arr, "fixed_actor": fixed_actor, "paths": ce_paths}
+			if item_xinfa_ce > 0:
+				entry["xinfa_ce"] = item_xinfa_ce
+			if item_mastery_max > 0:
+				entry["mastery_max"] = item_mastery_max
+			_ce_item_info[iid] = entry
+	_ce_item_info["_xinfa_ces"] = xinfa_ces
+	_ce_item_info["_xinfa_skill_to_ce"] = xinfa_s2c
+	_ce_item_info["_mastery_ces"] = mastery_ces
+
+
+## T956 返修 2：自动解析带正练/逆练/邪练选项的心法 CE 结构（各路学招、替换原招、前置与条件二选一招）
+static func _scan_xinfa_ce(did: int, ce: Dictionary, re_learn: RegEx, re_forget: RegEx, re_has: RegEx) -> Dictionary:
+	var lst: Array = ce.get("list", [])
+	var has_xinfa_choice := false
+	for c in lst:
+		if int(c.get("code", 0)) == 402:
+			var p: Array = c.get("parameters", [])
+			if p.size() > 1:
+				var txt := str(p[1])
+				if txt.contains("正练") or txt.contains("逆练") or txt.contains("邪练"):
+					has_xinfa_choice = true
+					break
+	if not has_xinfa_choice:
+		return {}
+	var routes := {}
+	var all_learns: Array[int] = []
+	var fixed_actors := {}
+	var dynamic := false
+	var i := 0
+	while i < lst.size():
+		var c: Dictionary = lst[i]
+		if int(c.get("code", 0)) == 402:
+			var ind := int(c.get("indent", 0))
+			var p: Array = c.get("parameters", [])
+			var ch_idx := int(p[0]) if p.size() > 0 else -1
+			var ch_txt := str(p[1]) if p.size() > 1 else ""
+			var blk := []
+			var j := i + 1
+			while j < lst.size():
+				var cj: Dictionary = lst[j]
+				if int(cj.get("indent", 0)) == ind and int(cj.get("code", 0)) in [402, 403, 404]:
+					break
+				blk.append(cj)
+				j += 1
+			if ch_idx >= 0 and not ch_txt.contains("再想想"):
+				var r_learns: Array[int] = []
+				var r_forgets: Array[int] = []
+				var r_prereqs: Array[int] = []
+				var r_alt: Array[int] = []
+				# 检测分支内嵌套 if/else 两边各自学不同技能的情况（如 1373 吕布 var[14]==1 的 4767 vs 4770）
+				var if_stack := []  # [{indent, in_else, then_sids, else_sids}]
+				for bc in blk:
+					var bcode := int(bc.get("code", 0))
+					var bind := int(bc.get("indent", 0))
+					var bp: Array = bc.get("parameters", [])
+					if not if_stack.is_empty() and bind == int(if_stack[-1].indent):
+						if bcode == 411:
+							if_stack[-1].in_else = true
+						elif bcode == 412:
+							var top: Dictionary = if_stack.pop_back()
+							var ts: Array = top.then_sids
+							var es: Array = top.else_sids
+							if not ts.is_empty() and not es.is_empty():
+								for s1 in ts:
+									if not es.has(s1) and not r_alt.has(int(s1)):
+										r_alt.append(int(s1))
+								for s2 in es:
+									if not ts.has(s2) and not r_alt.has(int(s2)):
+										r_alt.append(int(s2))
+					if bcode == 111:
+						if bp.size() >= 4 and int(bp[0]) == 4 and int(bp[2]) == 3:
+							var psid := int(bp[3])
+							if psid > 0 and not r_prereqs.has(psid):
+								r_prereqs.append(psid)
+							if int(bp[1]) > 0:
+								fixed_actors[int(bp[1])] = true
+						elif bp.size() >= 5 and int(bp[0]) == 1:
+							if_stack.append({"indent": bind, "in_else": false, "then_sids": [], "else_sids": []})
+					elif bcode == 318 and bp.size() >= 4:
+						if int(bp[0]) == 0 and int(bp[1]) > 0:
+							fixed_actors[int(bp[1])] = true
+						else:
+							dynamic = true
+						var sid := int(bp[3])
+						if sid > 0:
+							if int(bp[2]) == 0:
+								if not r_learns.has(sid):
+									r_learns.append(sid)
+								if not all_learns.has(sid):
+									all_learns.append(sid)
+								if not if_stack.is_empty():
+									if bool(if_stack[-1].in_else):
+										(if_stack[-1].else_sids as Array).append(sid)
+									else:
+										(if_stack[-1].then_sids as Array).append(sid)
+							elif int(bp[2]) == 1 and not r_forgets.has(sid):
+								r_forgets.append(sid)
+					elif bcode in [355, 655] and not bp.is_empty():
+						var line := str(bp[0])
+						if line.contains("_targetActorId") or line.contains("learnSkill("):
+							dynamic = true
+						for m in re_learn.search_all(line):
+							var lsid := int(m.get_string(1))
+							if lsid > 0:
+								if not r_learns.has(lsid):
+									r_learns.append(lsid)
+								if not all_learns.has(lsid):
+									all_learns.append(lsid)
+						for m in re_forget.search_all(line):
+							var fsid := int(m.get_string(1))
+							if fsid > 0 and not r_forgets.has(fsid):
+								r_forgets.append(fsid)
+						for m in re_has.search_all(line):
+							var hsid := int(m.get_string(1))
+							if hsid > 0 and not r_prereqs.has(hsid):
+								r_prereqs.append(hsid)
+				if not r_learns.is_empty():
+					r_learns.sort()
+					r_forgets.sort()
+					r_prereqs.sort()
+					r_alt.sort()
+					routes[ch_idx] = {"learns": r_learns, "forgets": r_forgets, "prereqs": r_prereqs, "alt_learns": r_alt}
+			i = j
+			continue
+		i += 1
+	if routes.is_empty():
+		return {}
+	all_learns.sort()
+	for ch in routes.keys():
+		var rt: Dictionary = routes[ch]
+		var rep: Array[int] = []
+		for fsid in rt.forgets:
+			if not all_learns.has(int(fsid)) and not rep.has(int(fsid)):
+				rep.append(int(fsid))
+		rep.sort()
+		rt["replace_forgets"] = rep
+	var fixed_actor := int(fixed_actors.keys()[0]) if (not dynamic and fixed_actors.size() == 1) else 0
+	return {"ce_id": did, "fixed_actor": fixed_actor, "routes": routes, "all_learns": all_learns}
+
+
+## T956 返修 2：自动解析 5★ 逐星精通书（var ka..ke + var[350]==5 满星分支，不含 18 阶残页）
+static func _scan_mastery_ce(iid: int, did: int, ce: Dictionary, re_var: RegEx) -> Dictionary:
+	var lst: Array = ce.get("list", [])
+	var kv := {}
+	var has_v350_5 := false
+	for c in lst:
+		var code := int(c.get("code", 0))
+		var p: Array = c.get("parameters", [])
+		if code == 111 and p.size() >= 5 and int(p[0]) == 1 and int(p[1]) == 350 and int(p[2]) == 0 and int(p[3]) == 5 and int(p[4]) == 0:
+			has_v350_5 = true
+		elif code in [355, 655] and not p.is_empty():
+			for m in re_var.search_all(str(p[0])):
+				kv[m.get_string(1)] = int(m.get_string(2))
+	if not has_v350_5 or not (kv.has("ka") and kv.has("kb") and kv.has("kc") and kv.has("kd") and kv.has("ke")):
+		return {}
+	# 排除 18 阶残页（有 kf..kr）
+	if kv.has("kf"):
+		return {}
+	return {"item_id": iid, "ce_id": did, "max_skill": int(kv.ke)}
 
 
 static func _scan_ce(ce: Dictionary, re_learn: RegEx, re_var: RegEx) -> Dictionary:
@@ -330,7 +511,7 @@ static func _scan_ce_block(lst: Array, start: int, indent: int, recruits: Dictio
 				for pt in paths:
 					pt[sid] = true
 			for m in re_var.search_all(line):
-				var sid := int(m.get_string(1))
+				var sid := int(m.get_string(2))
 				if int(XDB.rec("Skills", sid).get("stypeId", 0)) == 4:
 					acc.all[sid] = true
 					acc.dynamic = true
@@ -482,6 +663,32 @@ static func fill(d: Dictionary) -> void:
 		row["sealed"] = clean
 		row["free_pick"] = bool(row.get("free_pick", false))
 		row["migrated"] = bool(row.get("migrated", false))
+		if row.has("xinfa"):
+			var xf_raw = row.get("xinfa")
+			var xf_clean := {}
+			if xf_raw is Dictionary:
+				for ck in xf_raw.keys():
+					var ce_key := str(ck)
+					var ent = xf_raw[ck]
+					if not ce_key.is_valid_int() or not (ent is Dictionary):
+						continue
+					var gr: Array[int] = []
+					for sid in ent.get("granted", []):
+						var id := int(sid)
+						if id > 0 and not gr.has(id):
+							gr.append(id)
+					gr.sort()
+					var rm: Array[int] = []
+					for sid in ent.get("removed", []):
+						var id := int(sid)
+						if id > 0 and not rm.has(id):
+							rm.append(id)
+					rm.sort()
+					xf_clean[ce_key] = {"route": int(ent.get("route", -1)), "granted": gr, "removed": rm}
+			if xf_clean.is_empty():
+				row.erase("xinfa")
+			else:
+				row["xinfa"] = xf_clean
 
 
 static func _peek_actor(s: XState, actor_id: int) -> Dictionary:
@@ -695,6 +902,14 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 	# 3) 公共事件教技能（code 44）
 	if _ce_item_info.has(iid):
 		var info: Dictionary = _ce_item_info[iid]
+		# T956 返修 2：24 本 5★ 精通书满 5★ 后再用，提示已满、不消耗（西游档或关 CE_BOOK_FIXES 不拦）
+		if CE_BOOK_FIXES and int(info.get("mastery_max", 0)) > 0:
+			var max_sid := int(info.get("mastery_max", 0))
+			if target.skill_ids.has(max_sid):
+				var base_nm := str(item.get("name", "")).trim_prefix("技能书:")
+				if is_sealed(target, max_sid, s):
+					return "%s已满 5★（封印中），无需再用" % _quote_name(base_nm)
+				return "%s已满 5★，无需再用" % _quote_name(base_nm)
 		var slot_sids: Array[int] = []
 		for sid in info.get("skills", []):
 			if occupies_slot(int(sid)):
@@ -710,15 +925,21 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 		# 按每条分支（心法正/逆/邪或条件分支）计算同分支同时新增的占格技能数，取最大值预留格位（T446 P2-2）
 		var paths: Array = info.get("paths", [])
 		var max_need := 0
+		var min_path_slots := 99
 		if not paths.is_empty():
 			for pt in paths:
 				var pn := 0
+				var ps := 0
 				for sid in pt:
 					var id := int(sid)
-					if occupies_slot(id) and not target.skill_ids.has(id):
-						pn += 1
+					if occupies_slot(id):
+						ps += 1
+						if not target.skill_ids.has(id):
+							pn += 1
 				if pn > max_need:
 					max_need = pn
+				if ps > 0 and ps < min_path_slots:
+					min_path_slots = ps
 		else:
 			for sid in slot_sids:
 				if not target.skill_ids.has(sid):
@@ -728,12 +949,27 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 			var any_sealed := slot_sids.any(func(id): return is_sealed(target, id, s))
 			var msg0 := "已习得（封印中），启封后生效" if any_sealed else "已习得"
 			return ("%s：%s" % [target.display_name(), msg0]) if fixed_actor > 0 else msg0
+		var act := active_ids(target, s)
 		# 非固定角色且每条分支只学 1 个技能的升星/多选一类 CE（精通 1~5★、小药丸、通用心法）：
 		# 若当前生效格已有同组中任意一本，则为原地替换/升星，净增 0 格，放行
-		var act := active_ids(target, s)
 		if max_need == 1 and fixed_actor == 0:
 			for sid in slot_sids:
 				if act.has(sid):
+					return ""
+		# T956 返修 2：固定角色心法切换（CE_BOOK_FIXES 开着时）会先释放本书当前已占生效格，按净增格数放行
+		var xinfa_ce := int(info.get("xinfa_ce", 0))
+		if CE_BOOK_FIXES and xinfa_ce > 0 and min_path_slots < 99:
+			var freed := 0
+			var row_xf := _peek_actor(s, target.actor_id)
+			var xf_map = row_xf.get("xinfa", {})
+			var ent = xf_map.get(str(xinfa_ce)) if xf_map is Dictionary else null
+			if ent is Dictionary:
+				for gsid in ent.get("granted", []):
+					if act.has(int(gsid)):
+						freed += 1
+			if freed > 0:
+				var cap_xf := limit(target, s)
+				if cap_xf <= 0 or act.size() - freed + min_path_slots <= cap_xf:
 					return ""
 		var cap := limit(target, s)
 		var used := act.size()
@@ -1346,7 +1582,12 @@ static func new_rec(table: String, id: int, base_table: Array) -> Dictionary:
 
 static func touches_rec(table: String, id: int) -> bool:
 	if table == "CommonEvents":
-		return CE_BOOK_FIXES and CE_FIX_IDS.has(id) and on()
+		if not CE_BOOK_FIXES or not on():
+			return false
+		if CE_FIX_IDS.has(id):
+			return true
+		_ensure_index()
+		return (_ce_item_info.get("_mastery_ces", {}) as Dictionary).has(id)
 	if not gongfa_on():
 		return false
 	_ensure_index()
@@ -1364,12 +1605,18 @@ static func rec_view(table: String, id: int, base: Dictionary) -> Dictionary:
 	if base.is_empty():
 		return base
 	if table == "CommonEvents":
-		if not CE_BOOK_FIXES or not CE_FIX_IDS.has(id) or not on():
+		if not CE_BOOK_FIXES or not on():
+			return base
+		_ensure_index()
+		var mces: Dictionary = _ce_item_info.get("_mastery_ces", {})
+		if not CE_FIX_IDS.has(id) and not mces.has(id):
 			return base
 		var ce_key := "ce_fix:%d" % id
 		if _view_cache.has(ce_key):
 			return _view_cache[ce_key]
 		var fixed := _build_ce_fix_view(id, base)
+		if mces.has(id):
+			_patch_mastery_refund(fixed, int(mces[id].item_id))
 		_view_cache[ce_key] = fixed
 		return fixed
 	if not gongfa_on():
@@ -1426,6 +1673,7 @@ static func _build_ce_fix_view(id: int, base: Dictionary) -> Dictionary:
 				elif cur_choice == 2 and code == 318 and p.size() >= 4 and int(p[0]) == 0 and int(p[1]) == 10 and int(p[2]) == 0 and int(p[3]) == 4803:
 					p[3] = 4804
 		1336:
+			# 返修 2：恢复正练前置门槛（首次须会 2199 金乌矢*羿，未学会则照原版提示且退书不消耗；已练过任意一路由 xinfa_begin 放行）；正练只学 6901，不忘 2199、不带 6902/6904
 			var new_list := []
 			var in_ch0 := false
 			var ch0_indent := -1
@@ -1438,7 +1686,14 @@ static func _build_ce_fix_view(id: int, base: Dictionary) -> Dictionary:
 						in_ch0 = true
 						ch0_indent = ind
 						new_list.append(c)
-						new_list.append({"code": 318, "indent": ind + 1, "parameters": [0, 59, 0, 6901]})
+						new_list.append({"code": 111, "indent": ind + 1, "parameters": [4, 59, 3, 2199]})
+						new_list.append({"code": 318, "indent": ind + 2, "parameters": [0, 59, 0, 6901]})
+						new_list.append({"code": 0, "indent": ind + 2, "parameters": []})
+						new_list.append({"code": 411, "indent": ind + 1, "parameters": []})
+						new_list.append({"code": 355, "indent": ind + 2, "parameters": ["$.toaster({ message : '大羿还未学会金乌矢*羿，无法领悟此心法！'});"]})
+						new_list.append({"code": 126, "indent": ind + 2, "parameters": [1386, 0, 0, 1]})
+						new_list.append({"code": 0, "indent": ind + 2, "parameters": []})
+						new_list.append({"code": 412, "indent": ind + 1, "parameters": []})
 						new_list.append({"code": 0, "indent": ind + 1, "parameters": []})
 						continue
 					elif in_ch0 and ind == ch0_indent:
@@ -1450,6 +1705,208 @@ static func _build_ce_fix_view(id: int, base: Dictionary) -> Dictionary:
 				new_list.append(c)
 			out["list"] = new_list
 	return out
+
+
+## T956 返修 2：为 24 本 5★ 精通书满星分支（var[350]==5）补退书（code 126），与 item_learn_reason 双保险
+static func _patch_mastery_refund(ce: Dictionary, iid: int) -> void:
+	if iid <= 0:
+		return
+	var lst: Array = ce.get("list", [])
+	for i in range(lst.size()):
+		var c: Dictionary = lst[i]
+		var p: Array = c.get("parameters", [])
+		if int(c.get("code", 0)) == 111 and p.size() >= 5 and int(p[0]) == 1 and int(p[1]) == 350 and int(p[2]) == 0 and int(p[3]) == 5 and int(p[4]) == 0:
+			var ind := int(c.get("indent", 0))
+			var j := i + 1
+			var has_refund := false
+			while j < lst.size():
+				var cj: Dictionary = lst[j]
+				var ci := int(cj.get("indent", 0))
+				var cc := int(cj.get("code", 0))
+				if ci == ind and cc in [411, 412]:
+					break
+				if cc == 126:
+					has_refund = true
+				j += 1
+			if not has_refund:
+				lst.insert(j, {"code": 126, "indent": ind + 1, "parameters": [iid, 0, 0, 1]})
+			return
+
+
+# ---- T956 返修 2：41 件心法通用切路清旧＋还回被替换原招＋别处同号招不丢 ----
+
+static func _resolve_xinfa_ce(ce_id: int, list: Array, start_idx: int, indent: int) -> int:
+	_ensure_index()
+	var xmap: Dictionary = _ce_item_info.get("_xinfa_ces", {})
+	if ce_id > 0:
+		return ce_id if xmap.has(ce_id) else 0
+	var s2c: Dictionary = _ce_item_info.get("_xinfa_skill_to_ce", {})
+	if s2c.is_empty():
+		return 0
+	var re_learn := RegEx.create_from_string("learnSkill\\((\\d+)\\)")
+	var j := start_idx + 1
+	while j < list.size():
+		var cj: Dictionary = list[j]
+		var ci := int(cj.get("indent", 0))
+		var cc := int(cj.get("code", 0))
+		if ci <= indent and cc in [402, 403, 404]:
+			break
+		var p: Array = cj.get("parameters", [])
+		if cc == 318 and p.size() > 3 and int(p[2]) == 0:
+			var sid := int(p[3])
+			if s2c.has(sid):
+				return int(s2c[sid])
+		elif cc in [355, 655] and not p.is_empty():
+			for m in re_learn.search_all(str(p[0])):
+				var sid := int(m.get_string(1))
+				if s2c.has(sid):
+					return int(s2c[sid])
+		j += 1
+	return 0
+
+
+## 心法 402 分支进入前调用（由 MVEventCore 触发）：暂撤本书旧路、暂还本书吃掉的原招，返回事务快照；西游档或关开关恒返回 {}
+static func xinfa_begin(s: XState, ce_id: int, list: Array, idx: int, choice: int, indent: int) -> Dictionary:
+	if not CE_BOOK_FIXES or not on(s) or s == null:
+		return {}
+	var resolved := _resolve_xinfa_ce(ce_id, list, idx, indent)
+	if resolved <= 0:
+		return {}
+	var info: Dictionary = (_ce_item_info.get("_xinfa_ces", {}) as Dictionary).get(resolved, {})
+	var routes: Dictionary = info.get("routes", {})
+	if not routes.has(choice):
+		return {}
+	var aid := int(info.get("fixed_actor", 0))
+	if aid <= 0:
+		aid = int(s.item_target_actor_id)
+	if aid <= 0 or XDB.rec("Actors", aid).is_empty():
+		return {}
+	var a: XActor = s.actor(aid)
+	if a == null:
+		return {}
+	var row := _peek_actor(s, aid)
+	var xf_map = row.get("xinfa", {})
+	var prev: Dictionary = xf_map.get(str(resolved), {}) if xf_map is Dictionary else {}
+	var snap_skills: Array[int] = a.skill_ids.duplicate()
+	var snap_sealed: Array[int] = []
+	for sid in row.get("sealed", []):
+		snap_sealed.append(int(sid))
+	var had_prev := not prev.is_empty()
+	if had_prev:
+		for sid in prev.get("granted", []):
+			var id := int(sid)
+			a.skill_ids.erase(id)
+			if not row.is_empty() and row.get("sealed") is Array:
+				(row["sealed"] as Array).erase(id)
+		for sid in prev.get("removed", []):
+			var id := int(sid)
+			if not a.skill_ids.has(id):
+				a.skill_ids.append(id)
+		_refresh_actor(a)
+	var base_skills: Array[int] = a.skill_ids.duplicate()
+	# 1386（CE 1336）正练门槛：已练过这本任意一路即算满足；若角色另处失去了 2199，临时放行并在提交时收回
+	var temp_prereq := 0
+	if resolved == 1336 and choice == 0 and had_prev and not a.skill_ids.has(2199):
+		a.skill_ids.append(2199)
+		temp_prereq = 2199
+	return {
+		"ce_id": resolved,
+		"choice": choice,
+		"indent": indent,
+		"actor_id": aid,
+		"snap_skills": snap_skills,
+		"snap_sealed": snap_sealed,
+		"base_skills": base_skills,
+		"had_prev": had_prev,
+		"temp_prereq": temp_prereq,
+	}
+
+
+## 心法 402 分支退出后调用（由 MVEventCore 触发）：校验结果（前置不符或满格拦截则完整回滚），
+## 成功时恢复被原版盲删循环误删的别处同号招、并把本书新路的 granted/removed 记进 flags.tianqi.secrets。
+static func xinfa_commit(s: XState, tx: Dictionary) -> void:
+	if not CE_BOOK_FIXES or not on(s) or s == null or tx.is_empty():
+		return
+	var ce_id := int(tx.get("ce_id", 0))
+	var choice := int(tx.get("choice", -1))
+	var aid := int(tx.get("actor_id", 0))
+	var a: XActor = s.actor(aid) if aid > 0 else null
+	if a == null:
+		return
+	var temp_pre := int(tx.get("temp_prereq", 0))
+	if temp_pre > 0:
+		a.skill_ids.erase(temp_pre)
+	_ensure_index()
+	var info: Dictionary = (_ce_item_info.get("_xinfa_ces", {}) as Dictionary).get(ce_id, {})
+	var route: Dictionary = (info.get("routes", {}) as Dictionary).get(choice, {})
+	if info.is_empty() or route.is_empty():
+		return
+	var base_skills: Array = tx.get("base_skills", [])
+	var prereqs: Array = route.get("prereqs", [])
+	var route_learns: Array = route.get("learns", [])
+	var alt_learns: Array = route.get("alt_learns", [])
+	var replace_forgets: Array = route.get("replace_forgets", [])
+	var all_learns: Array = info.get("all_learns", [])
+	var prereq_ok := true
+	for pre_sid in prereqs:
+		var pid := int(pre_sid)
+		if pid == temp_pre:
+			continue
+		if not base_skills.has(pid):
+			prereq_ok = false
+			break
+	var learned_ok := prereq_ok
+	if learned_ok and not route_learns.is_empty():
+		var any_in_actor := false
+		for lsid in route_learns:
+			if a.skill_ids.has(int(lsid)):
+				any_in_actor = true
+				break
+		if not any_in_actor:
+			learned_ok = false
+		else:
+			for lsid in route_learns:
+				var lid := int(lsid)
+				if occupies_slot(lid) and not a.skill_ids.has(lid) and not alt_learns.has(lid):
+					learned_ok = false
+					break
+	if not learned_ok:
+		a.skill_ids = (tx.get("snap_skills", []) as Array).duplicate()
+		var row_rb := _peek_actor(s, aid)
+		if not row_rb.is_empty():
+			row_rb["sealed"] = (tx.get("snap_sealed", []) as Array).duplicate()
+		_refresh_actor(a)
+		return
+	# 保护别处学的同号招：凡在 base_skills 中、且不属于本路合法替换原招（replace_forgets）却被原版 CE 误删的，一律还原
+	for bsid in base_skills:
+		var bid := int(bsid)
+		if not a.skill_ids.has(bid) and not replace_forgets.has(bid):
+			a.skill_ids.append(bid)
+	var new_granted: Array[int] = []
+	for sid in all_learns:
+		var id := int(sid)
+		if a.skill_ids.has(id) and not base_skills.has(id) and not new_granted.has(id):
+			new_granted.append(id)
+	new_granted.sort()
+	var new_removed: Array[int] = []
+	for bsid in base_skills:
+		var bid := int(bsid)
+		if not a.skill_ids.has(bid) and replace_forgets.has(bid) and not new_removed.has(bid):
+			new_removed.append(bid)
+	new_removed.sort()
+	var row := _write_actor(s, aid)
+	if not (row.get("xinfa") is Dictionary):
+		row["xinfa"] = {}
+	row["xinfa"][str(ce_id)] = {
+		"route": choice,
+		"granted": new_granted,
+		"removed": new_removed,
+	}
+	var sealed: Array = row.get("sealed", [])
+	for sid in sealed.duplicate():
+		if not a.skill_ids.has(int(sid)):
+			sealed.erase(sid)
+	_refresh_actor(a)
 
 
 static func _tier_quality(sp: Dictionary) -> int:

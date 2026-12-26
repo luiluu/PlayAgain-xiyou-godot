@@ -2464,6 +2464,7 @@ func run_common_event(id: int, reservation: XState = null) -> void:
 		return
 	_set_busy(true)
 	var interp := MVInterpreter.new(self, map_id, 0, XTianqiOldSkills.edit(id, ce.list))
+	interp.common_id = id
 	var rm_ce := id == XRimuru.CE_RECRUIT and reservation != null
 	if rm_ce:
 		XRimuru.begin_ce2526(reservation)

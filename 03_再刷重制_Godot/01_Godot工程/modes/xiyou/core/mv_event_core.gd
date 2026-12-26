@@ -99,6 +99,8 @@ var lottery_id := 0
 var save_bias := {}
 ## T446 P3-2：刚被秘籍格拦下的 318 指令位置，用于抑制紧随其后的伪成功 $.toaster（如 CE 1626「融合成功」）
 var _secret_blocked_index := -10
+## T956 返修 2：启封心法 402 路线事务快照（离开分支时提交／回滚；西游档恒为空）
+var _xinfa_tx := {}
 
 
 func state() -> XState:
@@ -146,6 +148,13 @@ func advance() -> Dictionary:
 			continue
 		if _wait != "":
 			return {"kind": "waiting"}
+		if not _xinfa_tx.is_empty():
+			var at_end := index >= list.size() or aborted or halted
+			var left_branch := (not at_end) and int(list[index].get("indent", 0)) <= int(_xinfa_tx.indent)
+			if at_end or left_branch:
+				var tx := _xinfa_tx
+				_xinfa_tx = {}
+				XTianqiSecrets.xinfa_commit(state(), tx)
 		if index >= list.size() or aborted:
 			if _depth == 0 and not pending_lines.is_empty():
 				return _flush_request()
@@ -300,6 +309,8 @@ func _execute(c: Dictionary):
 		402:
 			if _branch.get(indent) != int(p[0]):
 				_skip_branch()
+			elif common_id > 0 or (p.size() > 1 and str(p[1]).contains("心法")):
+				_xinfa_tx = XTianqiSecrets.xinfa_begin(state(), common_id, list, index, int(p[0]), indent)
 		403:
 			if _branch.get(indent) != -2:
 				_skip_branch()
@@ -484,6 +495,8 @@ func _execute(c: Dictionary):
 			var targets: Array = _party_members() if aid == 0 else ([state().actor(aid)] if not XDB.rec("Actors", aid).is_empty() and not XTianqiPlaceholders.absent(aid, state()) else [])
 			for a in targets:
 				if int(p[2]) == 0:
+					if not _xinfa_tx.is_empty() and a.skill_ids.has(int(p[3])):
+						continue
 					var sec_reason := XTianqiSecrets.learn_reason(a, int(p[3]), state())
 					if not sec_reason.is_empty():
 						_secret_blocked_index = index
