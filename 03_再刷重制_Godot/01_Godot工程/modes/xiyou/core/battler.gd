@@ -597,6 +597,7 @@ func add_new_state(id: int) -> void:
 			if not XResourceContext.permanent(sid) and not XAlienBattle.keeps_state(self, sid):
 				state_ids.erase(sid)
 				state_turns.erase(sid)
+				foe_states_ours.erase(sid)  # T943
 		for pid in buffs.size():
 			if not XAlienBattle.keeps_buff(self, pid):
 				buffs[pid] = 0
@@ -671,7 +672,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 	elif fresh and XTianqi.active(XState.current):
 		state_origins.erase(id)  # T530 R3（小o P2-7）：天启篇无施加者新挂上的状态不沿用清除前的旧来源；R4（P2-8）西游档不动
 	if self is XEnemy:
-		XTianqiElements.note_foe_state(self as XEnemy, id, source, fresh)  # T943
+		XTianqiElements.note_foe_state(self as XEnemy, id, fresh)  # T943
 	XTianqiSkillPeak.state_landed(self, id, source)  # T884：几级挂的，和施加者记在同一处（默认关）
 	XTianqiTrumpet.state_added(self, id, source)  # 天启篇号卷三号：自己上的减益回合数 ×1.33
 	XTianqiRunewordSigs.on_state_added(self, id, source)  # T680（2N 镇定）：其他控制持续时间 -1 回合（最低 1，西游档／关开关无动作）
@@ -729,6 +730,7 @@ func remove_state(id: int) -> void:
 		XTianqiBrand.on_revive(self)  # 天启篇烙印一条命：记这一场被复活几次
 	state_ids.erase(id)
 	state_turns.erase(id)
+	foe_states_ours.erase(id)  # T943
 	if had:
 		XRaceBattle.on_state_removed(self, id)  # 种族：去掉毒鸡汤时清待结算记录
 		XLiuying.mark_removed(self, id)  # 流萤：印记被移除时清层
@@ -1360,6 +1362,7 @@ func clear_states() -> void:
 		if not XResourceContext.permanent(sid) and not XAlienBattle.keeps_state(self, sid):
 			state_ids.erase(sid)
 			state_turns.erase(sid)
+			foe_states_ours.erase(sid)  # T943
 			if XTianqi.active(XState.current):
 				state_origins.erase(sid)  # T530 R3（小o P2-7）：天启篇清状态时来源一并清；R4（P2-8）西游档保留，React 热缓存要读施加者
 			XRaceBattle.on_state_removed(self, sid)

@@ -767,7 +767,9 @@ static func _add(logic, src, t, sid: int, turns: int) -> bool:
 	XImportedBalance.set_acting(src)
 	fx["_add_src"] = src
 	XTianqiQiling.source = src  # 法宝浸染器灵（T601）：元素效果挂的
+	var prev_hand = XTianqiElements.hold(src)  # T943
 	res.add_state(t, sid, {"random": fx.stream})
+	XTianqiElements.hold(prev_hand)
 	XTianqiQiling.source = null
 	logic._finish_lifecycle_operation(res, t)
 	if prev_add == null:
@@ -874,17 +876,6 @@ static func _holy_would_block(b, id: int, src) -> bool:
 	return _holy_state_ok(b, id)
 
 
-## 这一刻挂状态的是谁：_add 显式传入的 → 最里层行动帧的帧主（反击时是反击者）→ acting（BattleManager._subject）；都没有返回 null
-static func giver(acting):
-	var fx := _fx(_cur()) if _logic_ref != null else {}
-	if fx.is_empty():
-		return acting
-	var add_src = fx.get("_add_src", null)
-	if add_src != null:
-		return add_src
-	return fx.frames.back().src if not (fx.frames as Array).is_empty() else acting
-
-
 ## XBattler.add_state 入口（_add_state 之前）：持圣佑（原圣护盾）的单位挡下一次对方施加的可解除减益，盾碎
 ## 目标身上已有这个减益时，对方重施（续回合）照样挡（R2 P2-3①）；带 removeByRestriction 的减益在目标受限时本来就加不上，不耗盾（P2-3③）
 static func shield_blocks(b, id: int) -> bool:
@@ -900,7 +891,8 @@ static func shield_blocks(b, id: int) -> bool:
 		return false
 	# 出手者：先看 _add 显式传入的 src，再看最里层行动帧（反击单独开帧，帧主是反击者，R2 P2-2／P3-4），最后才看 acting_battler；
 	# 不在反击里切 acting_battler，免得连带改反击挂上状态的来源（持续伤害归属）
-	var src = giver(XImportedBalance.acting_battler())
+	var add_src = fx.get("_add_src", null)
+	var src = add_src if add_src != null else (fx.frames.back().src if not (fx.frames as Array).is_empty() else XImportedBalance.acting_battler())
 	if src == null or _same_side(src, b):
 		return false  # 没有出手者（脚本、阶段状态、剧情锁）或自己人上的：不挡
 	b.remove_state(ST_HOLY)

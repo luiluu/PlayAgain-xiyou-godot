@@ -633,15 +633,27 @@ static func map_elements(es: Array, s = null) -> Array:
 	return out if not out.is_empty() else [0]
 
 
-## 开战状态（XBattleLogic._battle_start_states_now）没有行动者，这里记一下正在替谁挂
-static var opening = null
+## T943：此刻替谁出手（挂上的状态算谁的）。所有挂状态的路最后都进 XBattler._add_state，那里只问这一个变量；谁把它放进来：
+## execute／_invoke／apply／_effect＝出手者（反击、追击、派生各自再进一层），开战状态＝带来它的人，元素效果＝造成它的人，
+## 公共事件＝放招的人或触发它的状态的主人，敌群事件＝false（谁都不算）。null＝没人放，退回 acting_battler()
+static var hand = null
 
 
-## XBattler._add_state 调：记下敌人身上这个状态是不是我方挂的。反击时行动者还是敌人，以帧主为准（XTianqiElementEffects.giver）
-static func note_foe_state(e: XEnemy, id: int, acting, fresh: bool) -> void:
-	var src = XTianqiElementEffects.giver(acting)
-	if src == null:
-		src = opening
+## 换手：prev = hold(u) … hold(prev) 成对用
+static func hold(who):
+	var prev = hand
+	hand = who
+	return prev
+
+
+## 这一刻的出手者；没有返回 null，敌群事件返回 false
+static func holder():
+	return hand if hand != null else XImportedBalance.acting_battler()
+
+
+## XBattler._add_state 调：记下敌人身上这个状态是不是我方挂的
+static func note_foe_state(e: XEnemy, id: int, fresh: bool) -> void:
+	var src = holder()
 	if src is XActor:
 		e.foe_states_ours[id] = true
 	elif src != null or fresh:

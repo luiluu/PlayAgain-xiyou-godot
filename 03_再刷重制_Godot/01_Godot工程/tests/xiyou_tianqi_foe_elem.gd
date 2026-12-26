@@ -68,6 +68,10 @@ func _run() -> void:
 	_source(s, a)
 	_opening(s, a)
 	_counter(s, a)
+	_channels(s, a)
+	_events(s, a)
+	_moves(s, a)
+	_seq(s, a)
 	_gear(s, a)
 	_foe_side(s, a)
 	_books(a)
@@ -166,7 +170,7 @@ func _opening(s: XState, a: XActor) -> void:
 		var foes: Array = lg.alive(lg.enemies)
 		_check("开战挂的读得到 " + r[0], foes.any(func(t): return t.state_ids.has(r[1])) and foes.filter(func(t): return t.state_ids.has(r[1])).all(func(t): return _near(_row(a, t, lg, 1).resistance, r[2])),
 			foes.map(func(t): return [t.state_ids, _row(a, t, lg, 1).resistance]))
-		_check("用完清掉 " + r[0], XTianqiElements.opening == null)
+		_check("用完清掉 " + r[0], XTianqiElements.hand == null)
 		lg.end_battle(1)
 		_clean(s)
 	_wear(a, "")
@@ -199,10 +203,136 @@ func _counter(s: XState, a: XActor) -> void:
 	_wear(a, "")
 
 
+## 所有挂状态的路各记谁（没有 acting、没有行动帧时直接调，同行动收尾的追击、派生）；出来之后手要还回去
+func _channels(s: XState, a: XActor) -> void:
+	_wear(a, "weapon:1708")
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	t.added_params[7] = -1e9
+	XImportedBalance.set_acting(null)
+	var ways := {
+		"apply（道法连击等追击）": [688, func(): lg.apply(a, a.attack_skill(), t)],
+		"_invoke": [688, func(): lg._invoke(a, a.attack_skill(), t)],
+		"弱者词条派生": [688, func(): XTianqiWeakAffix.derived_invoke(lg, a, a.attack_skill(), t)],
+		"execute": [688, func(): lg.execute(a, a.attack_skill(), t)],
+		"_effect（疫囊传播等）": [820, func(): lg._effect(a, t, {"code": 21, "dataId": 820, "value1": 1.0, "value2": 0.0}, {"skill": {"id": 0, "hitType": 0}, "added": [], "removed": []})],
+	}
+	for k in ways:
+		var id: int = ways[k][0]
+		for i in 40:
+			if t.state_ids.has(id):
+				break
+			t.hp = t.mhp
+			a.recover_all()
+			ways[k][1].call()
+		_check("记我方 " + k, t.state_ids.has(id) and t.foe_states_ours.has(id) and _row(a, t, lg, 1).resistance > 1.2, [t.state_ids, t.foe_states_ours])
+		_check("手还回去 " + k, XTianqiElements.hand == null)
+		t.remove_state(id)
+		_check("去掉就擦 " + k, not t.foe_states_ours.has(id))
+	# 敌人出手里给自己挂的、我方出手里嵌着敌人出手的，各算各的
+	var out = XTianqiElements.hold(a)
+	lg._effect(t, t, {"code": 21, "dataId": 820, "value1": 1.0, "value2": 0.0}, {"skill": {"id": 0, "hitType": 0}, "added": [], "removed": []})
+	_check("嵌着的敌人出手算敌人", t.state_ids.has(820) and not t.foe_states_ours.has(820) and is_same(XTianqiElements.hand, a))
+	XTianqiElements.hold(out)
+	_put(a, t, 820)
+	t.clear_states()
+	_check("清空状态一起擦", t.foe_states_ours.is_empty(), t.foe_states_ours)
+	lg.end_battle(1)
+	_clean(s)
+	_wear(a, "")
+
+
+## 公共事件：带着放招的人就算他的；敌群事件（没有人）就算此刻有我方出手者也不算；「陷入疯狂」1622 从开战状态一路跑到底
+func _events(s: XState, a: XActor) -> void:
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	XImportedBalance.set_acting(a)
+	var cmd := {"code": 333, "indent": 0, "parameters": [-1, 0, 820]}
+	for who in [null, a]:
+		var run := XBattleEventRunner.new(lg, [cmd, {"code": 0, "indent": 0, "parameters": []}], null)
+		run.hand = who
+		run.advance()
+		_check("事件挂的 %s" % ("敌群" if who == null else "我方"), t.state_ids.has(820) and t.foe_states_ours.has(820) == (who != null), [t.state_ids, t.foe_states_ours])
+		t.remove_state(820)
+	XImportedBalance.set_acting(null)
+	lg.end_battle(1)
+	_clean(s)
+	for i in [5931, 5939]:
+		a.learn_skill(i)
+	a.refresh_passive()
+	lg = _logic(s)
+	lg._battle_start_states()
+	lg.run_seq_ce_checkpoint()
+	t = lg.alive(lg.enemies)[0]
+	_check("陷入疯狂 1622 挂的盛夏", t.state_ids.has(2023) and t.foe_states_ours.has(2023) and _near(XTianqiElements.foe_state_add(t, 7), 0.1), [t.state_ids, t.foe_states_ours])
+	lg.end_battle(1)
+	for i in [5931, 5939]:
+		a.forget_skill(i)
+	a.refresh_passive()
+	_clean(s)
+
+
+## 弱者词条搬状态：归属跟着留下的那一份走；开战挂的搬走也认
+func _moves(s: XState, a: XActor) -> void:
+	for r in [["目标没有", 0, true, true], ["顶掉敌人自己的", 1, true, true], ["顶掉我方的", 2, false, false], ["没顶掉（我方的更长）", 3, false, true]]:
+		var lg := _logic(s)
+		var t = lg.alive(lg.enemies)[0]
+		var from: XEnemy = FROM.call(lg, t)
+		_put(a if r[2] else from, from, 233)
+		from.state_turns[233] = 5
+		if r[1] > 0:
+			_put(t if r[1] == 1 else a, t, 233)
+			t.state_turns[233] = 9 if r[1] == 3 else 1
+		var got := XTianqiWeakAffix.move_state(lg, from, t, 233, {"allow": [233]})
+		_check("搬状态 " + r[0], got.ok and t.foe_states_ours.has(233) == r[3] and _near(XTianqiElements.foe_state_add(t, 2), 0.1 if r[3] else 0.0), [got, t.foe_states_ours])
+		_check("原件擦掉 " + r[0], not from.foe_states_ours.has(233))
+		lg.end_battle(1)
+		_clean(s)
+	_wear(a, "weapon:2003")  # 开战挂 337
+	var lg := _logic(s)
+	lg._battle_start_states()
+	var t = lg.alive(lg.enemies)[0]
+	var to: XEnemy = FROM.call(lg, t)
+	var got := XTianqiWeakAffix.copy_state(lg, t, to, 337, {"allow": [337]})
+	_check("开战挂的抄走", got.ok and to.foe_states_ours.has(337) and t.foe_states_ours.has(337) and _near(XTianqiElements.foe_state_add(to, 2), 0.3), [got, to.foe_states_ours])
+	lg.end_battle(1)
+	_clean(s)
+	_wear(a, "")
+
+
+## 同一敌群里再放一个一样的敌人
+static var FROM := func(lg, t) -> XEnemy:
+	var e: XEnemy = XEnemy.new()
+	e.enemy_id = t.enemy_id
+	lg.enemies.append(e)
+	e.param_mark_dirty()
+	e.hp = e.mhp
+	return e
+
+
+## 动作序列里的 Add State：毁灭水弹＋溺亡之水，水系 +15%
+func _seq(s: XState, a: XActor) -> void:
+	for on in [false, true]:
+		a.learn_skill(6191)
+		if on:
+			a.learn_skill(6211)
+		a.refresh_passive()
+		var lg := _logic(s)
+		var t = lg.alive(lg.enemies)[0]
+		a.recover_all()
+		lg.act(a, XDB.rec("Skills", 6191), t)
+		_check("毁灭水弹 学溺亡之水=%s" % on, t.foe_states_ours.has(1014) == on and _near(XTianqiElements.foe_state_add(t, 14), 0.15 if on else 0.0), [t.state_ids, t.foe_states_ours])
+		lg.end_battle(1)
+		_clean(s)
+	for i in [6191, 6211]:
+		a.forget_skill(i)
+	a.refresh_passive()
+
+
 ## 17 件装备真打：普攻到挂上为止，有效度要变
 func _gear(s: XState, a: XActor) -> void:
 	for r in [["armor:2939", 269], ["armor:4288", 797], ["armor:4292", 799], ["armor:4321", 820], ["armor:4999", 1409], ["weapon:1406", 242], ["weapon:1677", 615], ["weapon:1680", 618],
-			["weapon:1682", 615], ["weapon:1708", 688], ["weapon:1736", 701], ["weapon:1843", 771], ["weapon:1891", 701], ["weapon:4002", 771]]:
+			["weapon:1682", 615], ["weapon:1708", 688], ["weapon:1736", 701], ["weapon:1843", 771], ["weapon:1891", 701], ["weapon:4002", 771], ["weapon:1063", 86]]:
 		_wear(a, r[0])
 		var lg := _logic(s)
 		var t = lg.alive(lg.enemies)[0]
@@ -249,15 +379,23 @@ func _foe_side(s: XState, a: XActor) -> void:
 
 ## 4 本通用书：学了和没学比，伤害加成真的变；单书每池 8% 封顶照过
 func _books(a: XActor) -> void:
-	var cap := XTianqiLedger.nine_cap("secret_slot")
+	var cap := XTianqiBase.secret_slot(XTianqiLedger.nine_cap("secret_slot"))
+	_check("单书上限 15%", _near(cap, 0.15), cap)
+	var lg := _logic(XState.current)
+	var t = lg.alive(lg.enemies)[0]
+	for k in ["weak", "resist", "immune"]:
+		XTianqiElements.floor_deck(XState.current, 17)[k].clear()
 	for r in [[3687, 1, 0.04], [3693, 4, 0.12]]:
 		var was := XDamage.own_bonus(a, r[1])
+		var dmg_was := float(_row(a, t, lg, r[1]).beforeFixed)
 		a.learn_skill(r[0])
 		a.refresh_passive()
 		_check("书 %d 元素增幅" % r[0], _near(XDamage.own_bonus(a, r[1]) - was, r[2]), [was, XDamage.own_bonus(a, r[1])])
 		var by: Dictionary = a.passive_cache().get("bySource", {})
 		var share := XTianqiLedger._book_capped(XTianqiLedger._hit_share(by.get("books", {}), "#%d" % r[0], {"wtypes": [], "types": [], "pass_pooled": false}), cap)
-		_check("书 %d 过封顶" % r[0], _near(float(share.element.get(r[1], 0.0)), minf(r[2], cap)), share)
+		_check("书 %d 过封顶" % r[0], _near(float(share.element.get(r[1], 0.0)), r[2]), share)
+		var dmg := float(_row(a, t, lg, r[1]).beforeFixed)
+		_check("书 %d 实打" % r[0], absf(dmg / dmg_was - 1.0 - r[2]) < 0.001, [dmg_was, dmg])
 		a.forget_skill(r[0])
 		a.refresh_passive()
 	for r in [[4691, 9, 4], [4692, 4, 9]]:
