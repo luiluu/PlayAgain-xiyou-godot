@@ -1,10 +1,13 @@
 extends "res://tests/t941_gear_measure.gd"
 ## T946 量数（不是测试）：状态六维换算统一尺子前后。改前＝TUNE_T946 关，改后＝开；同一个人、同一场、同种子。
-## XIYOU_MEASURE=1 才量；T946_SEED=0946 一次一个种子（三个种子分开并行跑）；T946_PART=gear|stack
+## 带 --out= 才量：--seed=1 --part=0..5（装备分六份）或 --part=9（叠小状态） --out=x.json；上云端：
+## 云端量数.py run tests/t946_shuxing_measure.tscn --name t946 --seeds 1-3 --shards 6 --each part=0,1,2,3,4,5,9 -- --part={part}
 ## gear：这次百分比变了的状态挂得上的每件装备：每回合伤害、每回合挨打（守层者普攻）；伤害变了 1% 以上的再量同件中位
 ## stack：把小状态（食物、合剂、果汁）能叠的全叠上，每个弱者各量一遍
 
 const ROUNDS := 30
+const PARTS := 6
+var rows := []
 
 
 func _t946(on: bool) -> void:
@@ -94,39 +97,49 @@ func changed_gear() -> Array:
 
 
 func _run() -> void:
-	if OS.get_environment("XIYOU_MEASURE") == "":
-		print('TEST_RESULT={"passed":1,"total":1,"note":"量数脚本，没设 XIYOU_MEASURE，没有量"}')
+	var arg := {}
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--") and x.contains("="):
+			arg[x.get_slice("=", 0)] = x.substr(x.find("=") + 1)
+	if not arg.has("--out"):
+		print('TEST_RESULT={"passed":1,"total":1,"note":"量数脚本，没给 --out，没有量"}')
 		get_tree().quit.call_deferred(0)
 		return
-	var sd := OS.get_environment("T946_SEED")
-	var part := OS.get_environment("T946_PART")
-	var kit := Kit.new("t946_measure_%s_%s" % [part, sd])
+	var sd := "%04d" % (945 + int(arg.get("--seed", "1")))
+	var part := int(arg.get("--part", "0"))
+	var kit := Kit.new("t946_measure_%d_%s" % [part, sd])
 	var s := Kit.new_game()
 	s.map_id = 4
 	var a: XActor = s.actor(int(s.party[0]))
 	a.keep_unequippable = true
-	if part == "stack":
+	if part == 9:
 		_stack(s, sd)
 	else:
-		_gear(s, a, sd)
+		_gear(s, a, sd, part)
+	var f := FileAccess.open(str(arg["--out"]), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"rows": rows}))
+	f.close()
 	kit.teardown()
 	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')
 	get_tree().quit.call_deferred(0)
 
 
-func _gear(s: XState, a: XActor, sd: String) -> void:
+func _gear(s: XState, a: XActor, sd: String, part: int) -> void:
 	var pool := XTianqiGear.drop_pool()
 	var memo := {}
 	var list := changed_gear()
 	print("LIST=", list.size())
-	for k in list:
+	for n in list.size():
+		if n % PARTS != part:
+			continue
+		var k: String = list[n]
 		var me: Dictionary = item_of(k)
 		_cast = CAST.get(k, 0)
 		if float(me.params[2]) <= 0.0 and float(me.params[4]) > 0.0:
 			_cast = 282
 		var lv := maxi(1, shelf_level(k))
 		a.change_level(lv)
-		if memo.is_empty():
+		if memo.is_empty():  # 头一场先空跑
 			fight(s, a, k, sd, 10)
 			memo["x"] = 0
 		var row := {"k": k, "name": me.name, "lv": lv, "seed": sd, "cast": _cast, "drop": pool.has([2 if k.begins_with("weapon") else 3, int(k.get_slice(":", 1))]),
@@ -153,6 +166,7 @@ func _gear(s: XState, a: XActor, sd: String) -> void:
 			v.sort()
 			row.peers = v.size()
 			row.median = roundi(v[v.size() / 2]) if not v.is_empty() else 0
+		rows.append(row)
 		print("G946=", JSON.stringify(row))
 
 
@@ -181,4 +195,5 @@ func _stack(s: XState, sd: String) -> void:
 				a.add_state(x)
 			row["held"] = small.keys().filter(func(x): return a.state_ids.has(x)).size()
 		_t946(true)
+		rows.append(row)
 		print("K946=", JSON.stringify(row))
