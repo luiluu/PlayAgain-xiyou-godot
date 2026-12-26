@@ -130,6 +130,11 @@ static func warm_begin(l: XBattleLogic, a: XActor) -> bool:
 	return true
 
 
+## 不要了：把预先算的整份扔掉（T945：关了自动、离开战斗）
+static func warm_drop() -> void:
+	_warm = {}
+
+
 ## 算一帧的量；还没算完返回 true
 static func warm_step() -> bool:
 	if _warm.is_empty():

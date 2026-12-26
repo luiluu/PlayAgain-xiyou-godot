@@ -827,6 +827,9 @@ func _chen_ai() -> void:
 		a.tp = a.max_tp()
 		a.cooldowns.clear()
 		return XSmartAI.choose(lg, a, false, false).candidates.map(func(c): return int(c.id))
+	var picked := func() -> int:
+		ids.call()
+		return int(XSmartAI.choose(lg, a, false, false).skill.id)
 	_check("w74_ai_none", XTianqiWeakB5A.calm(lg, a) == 0 and XTianqiWeakB5A.ai_hold(lg, a) == 0)
 	_foe_hit(lg, e, a)
 	_check("w74_ai_one", XTianqiWeakB5A.ai_hold(lg, a) == 0)
@@ -834,6 +837,7 @@ func _chen_ai() -> void:
 	_foe_hit(lg, e, a)
 	var held: Array = ids.call()
 	_check("w74_ai_two", XTianqiWeakB5A.calm(lg, a) == 2 and XTianqiWeakB5A.ai_hold(lg, a) == 2612 and held.has(2613) and not held.has(2612), held)
+	_check("w74_ai_two_picks_dragon", picked.call() == 2613, picked.call())
 	a.forget_skill(2613)
 	var no_dragon: Array = ids.call()
 	_check("w74_ai_no_dragon", no_dragon.has(2612), no_dragon)

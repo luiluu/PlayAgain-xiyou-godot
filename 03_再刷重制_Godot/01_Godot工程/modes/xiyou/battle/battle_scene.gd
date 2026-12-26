@@ -1582,6 +1582,11 @@ func escape_text() -> String:
 	return str(XDB.system().terms.messages.escapeStart).replace("%1", XPreempt.party_name(logic.actors))
 
 
+## 这位现在归自动选招（自动战斗或挂机，且能行动）
+func _auto_turn(u) -> bool:
+	return u is XActor and logic.can_move(u) and (logic.auto or XHangUp.is_active(XState.current))
+
+
 ## 轮到 u：敌人/自动/不能行动时直接决定；角色由玩家选。逃跑在这里处理，成功时结束战斗并返回 "escaped"。
 func _command(u: XBattler):
 	# 叠钢战守卫：一旦原挂机会话已停挂，绝不进入手动指令窗，立刻退场；仍在挂机中则直接走叠钢自动指令
@@ -1599,9 +1604,15 @@ func _command(u: XBattler):
 		return auto_roar
 	if u is XActor and XTianqiElementEffects.pending_skip(logic, u):
 		return logic.decide(u)  # 天启篇元素停手（T480）：这一位会被跳过，不开指令窗
-	if u is XActor and logic.can_move(u) and (logic.auto or XHangUp.is_active(XState.current)) and XSmartAI.warm_begin(logic, u):
+	if _auto_turn(u) and XSmartAI.warm_begin(logic, u):
 		while XSmartAI.warm_step():  # T900：启封智能选招的估伤分几帧算，免得一帧里算完顿一下
 			await get_tree().process_frame
+			if not is_inside_tree():  # T945：等帧时战斗界面被撤走，这一轮不再往下走
+				XSmartAI.warm_drop()
+				return "escaped"
+			if not _auto_turn(u):  # T945：等帧时玩家关了自动／挂机，下面照手动走
+				XSmartAI.warm_drop()
+				break
 	# 挂机中队员按自动战斗行动（Game_BattlerBase.isAutoBattle）
 	if u is XActor and logic.can_move(u) and XHangUp.is_active(XState.current):
 		# 技能顺序表／智能战斗AI（XBattleLogic.auto_battle_action）
@@ -2965,6 +2976,7 @@ func _stream_finish() -> void:
 
 
 func _exit_tree() -> void:
+	XSmartAI.warm_drop()  # T945：预先算的估伤攥着这一场，离开就放掉
 	_stop_fukong_ult()
 	if _stream != null:
 		_stream.finish()  # 战斗中途被关掉：剩下的段算完、收线程（不留挂着的线程）
