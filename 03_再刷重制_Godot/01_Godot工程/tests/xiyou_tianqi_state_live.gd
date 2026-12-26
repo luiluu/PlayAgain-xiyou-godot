@@ -42,6 +42,7 @@ func _run() -> void:
 	elif "--halo" in OS.get_cmdline_user_args():
 		_halo()
 		_misc()
+		_again(s, a)
 	else:
 		_elem()
 		_spbst(a)
@@ -50,6 +51,7 @@ func _run() -> void:
 		_lock(s, a)
 		_halo()
 		_misc()
+		_again(s, a)
 		_dot(s, a)
 		_text()
 		_gear()
@@ -213,7 +215,7 @@ func _wound(s: XState, a: XActor) -> void:
 		if on:
 			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and a.hp < a.mhp, [a.hrg, a.hp, a.mhp])
 	_switch(true)
-	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0，期间不重复附加，解除后 2 回合内免疫", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
+	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0，吸血不受影响；期间不刷新，解除后 2 回合内免疫", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
 	print("重伤 净化=", TIP.cleanse_text(XDB.rec("States", 53)), " 回合=", TIP.turns_text(XDB.rec("States", 53)))
 	_wear(a, [])
 
@@ -225,7 +227,8 @@ func _lock(s: XState, a: XActor) -> void:
 		var lg := _logic(s)
 		for b in [a, lg.enemies[0]]:
 			var who := "%s %s" % ["敌方" if b is XEnemy else "我方", on]
-			XTianqiSkills.clear_marks([b])
+			if b.has_meta(XTianqiSkills.LOCK_META):
+				b.remove_meta(XTianqiSkills.LOCK_META)
 			XStateEffects.battle_turn = 5
 			_wear(b, [])
 			b.add_state(53)
@@ -252,7 +255,8 @@ func _lock(s: XState, a: XActor) -> void:
 			b.add_state(115)
 			_check("%s：别的状态照挂" % who, b.state_ids.has(115), b.state_ids)
 			_wear(b, [])
-			XTianqiSkills.clear_marks([b])
+			if b.has_meta(XTianqiSkills.LOCK_META):
+				b.remove_meta(XTianqiSkills.LOCK_META)
 	_switch(true)
 	XStateEffects.battle_turn = 0
 
@@ -301,7 +305,7 @@ func _halo() -> void:
 		_check("%d 只有这两项：不开场挂 2291、不学空技能" % id, not _logic(s).actors.any(func(x): return x.state_ids.has(2291) or x.state_ids.has(2782) or x.skill_ids.has(7429)))
 		var view: Dictionary = XTianqiGear.stat_list([XGear.template("armor", id)])[0] as Dictionary
 		var card := str(XTianqiGearCard.skill_rows(view, str(view.note), q).rows.map(func(r): return r.text))
-		_check("%d 装备卡写名字和两项数" % id, card.contains("「御天光环」" if id == 134 else "「麒麟光环」") and card.contains("+5%") and card.contains("+8%" if id == 134 else "+3%"), card)
+		_check("%d 装备卡写名字和两项数" % id, card.contains("「御天光环」：全队" if id == 134 else "「麒麟光环」：全队") and card.contains("+5%") and card.contains("+8%" if id == 134 else "+3%"), card)
 	# 队里 133 和 134 同时在，麒麟星自己还学了三档：只留 4892
 	wear.call(team[1], 133)
 	for i in [10616, 10617, 10618, 10619]:
@@ -310,11 +314,136 @@ func _halo() -> void:
 	_check("几件同时在只算最高", team.all(func(x): return has.call(x) == [4892]), team.map(has))
 	wear.call(q, 0)
 	sync.call()
+	_check("四档都不给全队空技能", team.all(func(x): return not range(7429, 7433).any(func(i): return x.skill_ids.has(i))), team.map(func(x): return x.skill_ids.filter(func(i): return i in range(7429, 7433))))
 	_check("脱了 134：自己退回学过的最高档，队友只剩 133 给的", team.map(has) == [[10619], [10616], [10616], [10616], [10616]], team.map(has))
 	_switch(false)
 	sync.call()
 	_check("自己学的四档没被刷新忘掉", [10616, 10617, 10618, 10619].all(func(i): return q.skill_ids.has(i)), q.skill_ids)
+	_check("反证：关掉时全队学到空技能", team[2].skill_ids.has(7430), team[2].skill_ids)
 	_check("反证：关掉时叠着算", has.call(q).size() == 4, team.map(has))
+	_switch(true)
+
+
+## 返修 1（小A 核）
+func _again(s: XState, a: XActor) -> void:
+	var lg := _logic(s)
+	var foe: XEnemy = lg.enemies[0]
+	var zero := _ids().filter(func(id): return XDB.rec("States", id).get("traits", []).any(func(t): return int(t.code) == 23 and int(t.dataId) == 2 and float(t.value) <= 0.0))
+	var loss := func(b: XBattler, ids: Array) -> float:
+		b.state_ids.assign(ids)
+		b.param_mark_dirty()
+		b.hp = b.mhp
+		lg._regenerate(b, [])
+		return b.mhp - b.hp
+	_check("受疗 ≤0 的状态有 53 和另外三个", zero.has(53) and zero.size() >= 4, zero)
+	_check("首领封顶开着", XTianqiCombat.boss_neg_hrg_cap(foe) < 0.0)
+	for b in [foe, a]:
+		var plain: float = loss.call(b, [4])
+		for id in zero:
+			if b is XActor and XDB.rec("States", id).traits.any(func(t): return int(t.code) == 22 and int(t.dataId) == 7):
+				continue  # 1385 绝对死亡自己就扣满血，我方没有封顶，不能比
+			_check("受疗 ×0（%d）不改持续扣血 %s" % [id, "首领" if b is XEnemy else "我方"], plain > 0.0 and loss.call(b, [4, id]) == plain, [plain, loss.call(b, [4, id])])
+	_check("首领每回合最多 5%", loss.call(foe, [4, 53]) <= ceilf(foe.mhp * 0.05), [loss.call(foe, [4, 53]), foe.mhp])
+	XTianqiBase.TUNE_T952 = false
+	_check("反证：关掉时受疗 ×0 连扣血也免", loss.call(foe, [4, 1723]) == 0.0, loss.call(foe, [4, 1723]))
+	XTianqiBase.TUNE_T952 = true
+	foe.state_ids.clear()
+	foe.param_mark_dirty()
+	foe.hp = foe.mhp
+	# 下一击：反击、强制行动、派生不吃也不耗；跟着主招的追加照吃
+	var atk := XDB.rec("Skills", 1)
+	var dmg := func() -> float: return float(lg._calculate_damage(a, atk, foe, false).value)
+	var kinds := {"反击": func(): XTianqiSkills.counter_depth += 1, "强制行动": func(): XTianqiSkills.next_begin(lg, a, {}),
+		"破印派生": func(): XTianqiBreaker.deriving += 1, "别人行动里": func(): XTianqiSkills.next_begin(lg, foe, atk),
+		"专属派生": func():
+			XTianqiWeakAffix.root_begin(lg, a, atk)
+			XTianqiSkills.next_begin(lg, a, atk)
+			XTianqiWeakAffix.push_kind(lg, XTianqiWeakAffix.DERIVED),
+		"追加": func():
+			XTianqiWeakAffix.root_begin(lg, a, atk)
+			XTianqiSkills.next_begin(lg, a, atk)
+			XTianqiWeakAffix.set_kind(lg, XTianqiWeakAffix.FOLLOW)}
+	var off := func() -> void:
+		XTianqiSkills.counter_depth = 0
+		XTianqiBreaker.deriving = 0
+		XTianqiWeakAffix.finish(lg)
+		lg.remove_meta(XTianqiSkills.NEXT_META)
+	for on in [true, false]:
+		_switch(on)
+		for k in kinds:
+			for id in [230, 2721, 10813]:
+				_wear(a, [])
+				kinds[k].call()
+				var was: float = dmg.call()
+				off.call()
+				_wear(a, [id])
+				var ids: Array = a.state_ids.duplicate()
+				kinds[k].call()
+				var now: float = dmg.call()
+				var crit := XTianqiSkills.next_crit(lg, a)
+				off.call()
+				if not on:
+					if id != 10813:
+						_check("反证：关掉时%s照吃 %d" % [k, id], now > was * 1.05, [was, now])
+				elif k == "追加":
+					_check("追加跟着主招吃 %d" % id, crit == 1 if id == 10813 else now > was * 1.05, [was, now, crit])
+				else:
+					_check("%s不吃 %d" % [k, id], now == was and crit == 0 and a.state_ids == ids, [was, now, crit, a.state_ids])
+	_switch(true)
+	for id in [230, 2721, 10813]:
+		_wear(a, [id])
+		lg._counter_attack(foe, a)
+		_check("真反击不耗 %d" % id, a.state_ids.has(id), a.state_ids)
+		foe.hp = foe.mhp
+		lg._forced_run(a, atk, foe, foe)
+		_check("真强制行动不耗 %d" % id, a.state_ids.has(id), a.state_ids)
+		foe.hp = foe.mhp
+		lg.act(a, atk, foe)
+		_check("真打一招用掉 %d" % id, not a.state_ids.has(id), a.state_ids)
+		foe.hp = foe.mhp
+	# 收帧要在收根（专属派生）之后：两处次序写死查源码
+	var src := FileAccess.get_file_as_string("res://modes/xiyou/battle/battle_logic.gd")
+	var cuts := [["func _act_body(", "\nfunc "], ["func _forced_run_body(", "\nfunc "]]
+	for c in cuts:
+		var body := src.substr(src.find(c[0]))
+		body = body.left(body.find(c[1], 10))
+		var last := maxi(body.rfind("XTianqiWeakAffix.root_end("), maxi(body.rfind("lianji_followup("), body.rfind("XTianqiRewards.after_action(")))
+		_check("%s 整串结束才清下一击" % c[0], last > 0 and body.find("XTianqiSkills.next_end(") > last)
+	# 812：身上已有时再触发，刷新的那次留到下次行动
+	var g: Dictionary = XDB.rec("Skills", 10728).duplicate(true)
+	g.effects = [{"code": 21, "dataId": 812, "value1": 1.0, "value2": 0.0}]
+	_wear(a, [])
+	lg.act(a, g, a)
+	lg.act(a, g, a)
+	_check("812 刷新的那次也留着", a.state_ids.has(812), a.state_ids)
+	lg.act(a, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), a)
+	_check("812 下次行动完就没（刷新过）", not a.state_ids.has(812), a.state_ids)
+	XTianqiBase.TUNE_T952 = false
+	lg.act(a, g, a)
+	_check("反证：关掉时 812 当场就没", not a.state_ids.has(812), a.state_ids)
+	XTianqiBase.TUNE_T952 = true
+	# 免疫计数：换下换上不清；战后、重来时全队（含不在场的）都清
+	var bench: XActor = s.members().filter(func(x): return not lg.actors.has(x))[0] if s.members().size() > lg.actors.size() else null
+	_check("有一个不在场的", bench != null, [s.party, lg.actors.size()])
+	var mark := func() -> void:
+		for x in [a, bench]:
+			_wear(x, [53])
+			x.remove_state(53)
+	mark.call()
+	lg._battle_start_states([a])
+	a.add_state(53)
+	_check("换上场不清免疫", not a.state_ids.has(53) and a.has_meta(XTianqiSkills.LOCK_META))
+	XTianqiSkills.finish(lg)
+	_check("战后全队清", not a.has_meta(XTianqiSkills.LOCK_META) and not bench.has_meta(XTianqiSkills.LOCK_META))
+	mark.call()
+	_check("反证：没清之前两人都有", a.has_meta(XTianqiSkills.LOCK_META) and bench.has_meta(XTianqiSkills.LOCK_META))
+	_logic(s)
+	_check("重来开战全队清", not a.has_meta(XTianqiSkills.LOCK_META) and not bench.has_meta(XTianqiSkills.LOCK_META))
+	# 混元星河剑：回退真退回去
+	for on in [true, false]:
+		XTianqiGear.ELEM_KEY_FIX = on
+		var amp: Dictionary = XTianqiGear.stat_list([XGear.template("armor", 4553)])[0].yep.elementAmplify
+		_check("混元星河剑 %s" % on, amp.has("1") == on, amp)
 	_switch(true)
 
 

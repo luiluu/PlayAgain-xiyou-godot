@@ -2147,7 +2147,21 @@ static func next_strike_of(id) -> String:
 	return str(_states.get(int(id), {}).get("next_strike", ""))
 
 
-## 开一次行动帧（XBattleLogic._act_body、强制行动）：had＝行动前身上的状态，ids＝这次要用掉的。强制行动传空招，只开帧不用掉。返回外层那帧，给 next_end 还原
+## 状态每挂上（含刷新）一次记一个流水号（XBattler._add_state），行动帧记开始时的号：号更大的就是这次行动里挂上或刷新的
+const PUT_META := "xtq_put"
+static var _put_no := 0
+
+
+static func note_put(b, id: int) -> void:
+	if not XTianqiBase.TUNE_T952 or not cards_flag() or not cards_on():
+		return
+	_put_no += 1
+	var d: Dictionary = b.get_meta(PUT_META, {})
+	d[id] = _put_no
+	b.set_meta(PUT_META, d)
+
+
+## 开一次行动帧（XBattleLogic._act_body、强制行动）：at＝开始时的挂状态流水号，ids＝这次要用掉的。强制行动传空招，只开帧不用掉。返回外层那帧，给 next_end 还原
 static func next_begin(logic, u, skill) -> Dictionary:
 	var prev: Dictionary = logic.get_meta(NEXT_META, {})
 	if not cards_flag() or not cards_on():
@@ -2158,7 +2172,7 @@ static func next_begin(logic, u, skill) -> Dictionary:
 			ids = u.state_ids.filter(func(id): return next_strike_of(id) != "")
 		elif is_same(prev.u, u):  # 行动里再套的一招（再次释放、派生副击）：跟着主招，这根里刚挂上的不吃
 			ids = prev.ids
-	logic.set_meta(NEXT_META, {"u": u, "had": u.state_ids.duplicate(), "ids": ids})
+	logic.set_meta(NEXT_META, {"u": u, "at": _put_no, "ids": ids})
 	return prev
 
 
@@ -2176,29 +2190,57 @@ static func next_end(logic, u, prev: Dictionary, acted: bool) -> void:
 		logic.set_meta(NEXT_META, prev)
 
 
-## XBattleLogic.item_cri：1＝必暴，0＝不管。没人在行动（选招估伤）时按下一招就用掉算
-static func next_crit(logic, u) -> int:
-	if u == null or not cards_flag() or not cards_on() or counter_depth > 0:
-		return 0
+## 这一下能吃哪几个「下一击」状态。反击、强制行动、专属派生和破印派生、别人的行动里：一个都不吃；没人在行动（选招估伤）按下一招就用掉算
+static func next_ids(logic, u) -> Array:
+	if counter_depth > 0 or XTianqiBreaker.deriving > 0 or XTianqiWeakAffix.in_derived(logic):
+		return []
 	var f: Dictionary = logic.get_meta(NEXT_META, {})
-	if not f.is_empty() and (not is_same(f.u, u) or XTianqiWeakAffix.in_derived(logic)):
+	if f.is_empty():
+		return u.state_ids
+	return f.ids if is_same(f.u, u) else []
+
+
+## XBattleLogic.item_cri：1＝必暴，0＝不管
+static func next_crit(logic, u) -> int:
+	if u == null or not cards_flag() or not cards_on():
 		return 0
-	for id in (u.state_ids if f.is_empty() else f.ids):
-		if next_strike_of(id) == "crit":
-			return 1
-	return 0
+	return 1 if next_ids(logic, u).any(func(id): return next_strike_of(id) == "crit") else 0
 
 
-## XBattleLogic._tick_states 行动收尾：自己在这次行动里给自己挂的、只管一次行动的状态，这次收尾不算（君岑 812 的防守原来当场就没）
+## 算伤害前后（XBattleLogic._calculate_damage）："use" 的加成写在状态自己身上，不该吃的时候先拿开，算完放回原位。只动编号表，不走加减状态的流程
+static func next_mute(logic, u) -> Array:
+	if u == null or not XTianqiBase.TUNE_T952 or not cards_flag() or not cards_on():
+		return []
+	var held: Array = u.state_ids.filter(func(id): return next_strike_of(id) == "use")
+	if held.is_empty():
+		return []
+	var ok := next_ids(logic, u)
+	held = held.filter(func(id): return not ok.has(id))
+	if held.is_empty():
+		return []
+	var old: Array = u.state_ids.duplicate()
+	for id in held:
+		u.state_ids.erase(id)
+	u.param_mark_dirty()
+	return old
+
+
+static func next_unmute(u, old: Array) -> void:
+	if not old.is_empty():
+		u.state_ids.assign(old)
+		u.param_mark_dirty()
+
+
+## XBattleLogic._tick_states 行动收尾：自己在这次行动里给自己挂的或刷新的、只管一次行动的状态，这次收尾不算（君岑 812 的防守原来当场就没）
 static func fresh_self_state(logic, b, id: int) -> bool:
 	if not XTianqiBase.TUNE_T952 or not cards_flag() or not cards_on():
 		return false
 	var f: Dictionary = logic.get_meta(NEXT_META, {})
-	return not f.is_empty() and is_same(f.u, b) and not f.had.has(id) and int(XDB.rec("States", id).get("maxTurns", 0)) == 1 and not XTianqiLedger.state_by_other(b, id)
+	return not f.is_empty() and is_same(f.u, b) and int((b.get_meta(PUT_META, {}) as Dictionary).get(id, 0)) > int(f.at) and int(XDB.rec("States", id).get("maxTurns", 0)) == 1 and not XTianqiLedger.state_by_other(b, id)
 
 
 ## ---- T952 补 1 重伤：状态行 regrant_lock ＝N ----
-## 身上有时再中不刷新；掉了（到期、净化、倒下）以后 N 回合内挂不上。敌我一样，只管启封。开战、战斗结束随 MARKS 清
+## 身上有时再中不刷新；掉了（到期、净化、倒下）以后 N 回合内挂不上。敌我一样，只管启封。换下换上不清，开战、战斗结束由 clear_fight 清
 const LOCK_META := "xtq_lock"
 
 
@@ -3143,7 +3185,22 @@ static func _deals_damage(logic, skill) -> bool:
 
 
 ## 本场标记（牛马之魂反击后加成）：开战（start_turns）和战斗结束（XBattleLogic.end_battle）清
-const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn", LOCK_META]
+const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn"]
+## 只在开战、战斗结束清的（换下换上不清）：重伤免疫计数、挂状态流水号
+const FIGHT_MARKS := [LOCK_META, PUT_META]
+
+
+## 开战（XBattleLogic._start_battle_effects）和战斗结束：全队（含助力位、替补）和敌人一起清
+static func clear_fight(logic) -> void:
+	var all: Array = logic.actors + logic.enemies
+	if logic.state != null:
+		all = all + logic.state.members()
+	clear_marks(all)
+	for b in all:
+		if b is Object:
+			for k in FIGHT_MARKS:
+				if b.has_meta(k):
+					b.remove_meta(k)
 
 
 static func clear_marks(list: Array) -> void:
@@ -3158,7 +3215,7 @@ static func clear_marks(list: Array) -> void:
 
 
 static func finish(logic) -> void:
-	clear_marks(logic.actors)
+	clear_fight(logic)
 	counter_depth = 0
 	_mains.clear()
 

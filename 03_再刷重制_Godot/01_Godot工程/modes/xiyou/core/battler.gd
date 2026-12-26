@@ -647,6 +647,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return  # 弱者专属词条 罗琳「无异凡人」（T911）：敌人挂给队友的魅惑、混乱、愤怒由她接走（西游档、条目关着恒假）
 	if XTianqiSkills.regrant_blocked(self, id):
 		return  # T952 补 1：重伤期间不刷新，掉了以后 2 回合内挂不上（西游档恒假）
+	XTianqiSkills.note_put(self, id)  # T952 返修 1：记下这次挂上／刷新
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:

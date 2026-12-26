@@ -351,6 +351,12 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 	return false
 
 
+## T952 返修 1：受疗 ×0 只挡回复，不挡持续扣血；扣血按 1 倍算，首领封顶也按 1 倍夹（受疗 ≤0 的状态都一样，不只重伤 53）。
+## 只给负再生用。关 XTianqiBase.TUNE_T952 回到原样（扣血也乘受疗，×0 就不扣）。
+static func loss_rec(rec: float) -> float:
+	return 1.0 if rec <= 0.0 and XTianqiBase.TUNE_T952 and on() else rec
+
+
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。
 static func boss_neg_hrg_cap(e) -> float:
 	if not BOSS_NEG_HRG_CAP or not on() or not is_neg_hrg_boss(e):

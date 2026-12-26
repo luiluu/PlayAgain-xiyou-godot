@@ -1474,6 +1474,11 @@ static func _rescaled_elem_amp_yep(item: Dictionary, kind: String, base_id: int,
 	if ELEM_KEY_FIX:
 		cur = _plain_keys(cur)
 		raw_ea = _plain_keys(raw_ea)
+	else:  # 回退：表里的号已改成 1～9，换回跟装备一样的 01～09，结算照旧查不到
+		var old := {}
+		for k in amp:
+			old["0" + str(k) if cur.has("0" + str(k)) and not cur.has(str(k)) else str(k)] = amp[k]
+		amp = old
 	var out_ea := {}
 	for ek in cur:
 		var ks := str(ek)

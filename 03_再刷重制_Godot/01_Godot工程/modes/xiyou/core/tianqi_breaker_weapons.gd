@@ -1277,7 +1277,9 @@ static func _derived_attack_scaled(logic, u: XActor, t, scale: float, label := "
 	var prev_direct = logic._hit_direct
 	logic._hit_direct = false
 	var cri: bool = false if no_crit(logic, u) else (logic._float("breaker_derived_cri") < logic.item_cri(u, atk, t))
+	var off := XTianqiSkills.next_mute(logic, u)  # T952 返修 1
 	var calc := XDamage.calculate(atk, u, t, {"tianqi_logic": logic, "critical": cri, "variance": false})
+	XTianqiSkills.next_unmute(u, off)
 	var raw := maxf(1.0, floorf(float(calc.get("value", 0.0)) * scale))
 	var hit: Dictionary = logic.horseman_strike(u, t, atk, raw, cri)
 	logic._hit_direct = prev_direct

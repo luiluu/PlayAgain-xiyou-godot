@@ -580,6 +580,7 @@ func _start_battle_effects() -> void:
 	XStateEffects.chain_depth = 0
 	XStateEffects.battle_turn = 0
 	XStateEffects._counter_turn.clear()
+	XTianqiSkills.clear_fight(self)  # T952 返修 1：上一场没走 end_battle（重来）时，全队身上的本场标记也清
 	_battle_resources = _new_lifecycle_resources()
 	for b in state.members() + enemies:
 		if not _ids.has(b):
@@ -1909,7 +1910,6 @@ func _act_body(u: XBattler, skill, target) -> Array:
 			_tick_states(u, 1)
 		if not skipped:
 			XTianqiSkills.act_spent(self, u)  # 状态行 end_on_act：正常行动一次后解除（潮压）
-	XTianqiSkills.next_end(self, u, next_prev, started and not skipped)  # T952：下一击吃完就没
 	if started:
 		_mastery_end(u, logs)
 		XMira.liberate(self, u, skill)  # 米拉 endAction 包装（原 endAction 之后）：解放·黑龙
@@ -1926,6 +1926,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		logs.append_array(XTianqiBrandRealm.lianji_followup(self, u, skill, target))  # T681（3C 道法连击）：普攻几率追加 1 击，独立判定不占多动次数（西游档／关开关为空）
 		logs.append_array(mark_views(XTianqiRewards.after_action(self, u, skill)))  # 天启篇奖励：钥匙串追加普攻、雷火弹
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：这一根全部结算完，各条专属出派生（反击、追击），收根
+	XTianqiSkills.next_end(self, u, next_prev, started and not skipped)  # T952：整串动作（连击追击、战后追加、专属派生）都结算完才清下一击
 	logs.append_array(XTianqiWeakB1C.take_logs(self))  # T857
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
@@ -2621,12 +2622,12 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XAlienBattle.finish(self, logs)
 	XMira.pay_hp(u, skill)
 	_tick_states(u, 1)
-	XTianqiSkills.next_end(self, u, next_prev, false)
 	_mastery_end(u, logs)
 	XMira.liberate(self, u, skill)
 	XNanoha.finish(self, u)
 	logs.append_array(mark_views(XGuyu.after_action(self, u, skill)))  # 谷雨 endAction 包装 afterAction：强制行动也触发花期绽放（同 act，在奈叶之后）
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：强制行动这一根收尾
+	XTianqiSkills.next_end(self, u, next_prev, false)  # T952：同 act，收根之后
 	XTianqiSuitFixed.end_action(self, u)  # T721 R2（P1-2）：强制行动收尾确认 #24 饮魔序列延迟阵亡并弹出帧
 	XTianqiSuits.end_action(self, u, skill, true, false)  # T778 R1（P1-1）：强制行动成对收招牌帧，杜绝帧深度残留
 	XTianqiSkills.clear_main(u)  # T643 修 T642 P2-1：强制行动收尾清主目标，防止残留污染后续 AI 预演
@@ -3914,6 +3915,13 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 
 
 func _calculate_damage(u: XBattler, skill: Dictionary, t: XBattler, critical: bool) -> Dictionary:
+	var off := XTianqiSkills.next_mute(self, u)  # T952 返修 1：反击、强制行动、派生不吃「下一招伤害 +N%」
+	var res := _calculate_damage_now(u, skill, t, critical)
+	XTianqiSkills.next_unmute(u, off)
+	return res
+
+
+func _calculate_damage_now(u: XBattler, skill: Dictionary, t: XBattler, critical: bool) -> Dictionary:
 	var raw := _formula_raw(u, skill, t)
 	critical = critical or XBlackFlash.boosted(t)  # 黑闪 modifyCritical 包装：黑闪必暴击
 	XTianqiAffixBattle.crit_now = critical  # 天启篇词条「坚韧」：伤害钩子里看这一击是不是暴击
@@ -4845,7 +4853,7 @@ static func _apply_imported_regen(b: XBattler, rr: Array, prayer_block: float, i
 			hrg = other_pos * w * w + eff_other_neg
 		else:  # 封顶关着／小怪：逐值回到 T332 原式（dot_neg 已剔除逆祷部分，不重复扣、不翻正）
 			hrg = float(rr[0]) - dot_neg
-	var other := floorf(b.mhp * hrg * b_rec)
+	var other := floorf(b.mhp * hrg * (XTianqiCombat.loss_rec(b_rec) if hrg < 0.0 else b_rec))
 	return other - floorf(maxf(0.0, other - dh) * XImportedBalance.DOT_RATE)
 
 
@@ -4856,8 +4864,8 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	var prayer_block := XAlienBattle.prayer_regen_block(b)
 	var rr: Array = b.regen_rates(prayer_block) if b is XEnemy else [b.hrg - prayer_block if prayer_block != 0.0 else b.hrg, b.rec, false]
 	var b_rec: float = rr[1]
-	if float(rr[0]) < 0.0 and b.state_ids.has(53) and XTianqiBase.TUNE_T952 and XTianqi.active(state):
-		b_rec = maxf(b_rec, 1.0)  # T952：重伤受疗 ×0 只挡回复，不能连中毒灼烧的扣血也免掉
+	if float(rr[0]) < 0.0:
+		b_rec = XTianqiCombat.loss_rec(b_rec)  # T952：受疗 ×0 只挡回复，不能连中毒灼烧的扣血也免掉
 	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（没到级加 0）
 	# 导入角色平衡：导入角色附加的状态里负的 HP 再生率（持续伤害）那部分 ×0.01（向下取整），其余照常；
 	# 两个值都按原顺序先乘 rec 再 floor，之后才拆出导入部分缩放（installImportedBalanceRuntime.js:496／506）

@@ -457,6 +457,7 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 
 ## T405（D273）＋T456：按守层者／首领负再生上限夹住负再生率，先扣掉本回合 XExtDot 已用预算，确保 eff_neg × b_rec ≥ 剩余上限（合计最多扣 cap% 最大生命，不吃正再生）。
 func cap_neg_hrg(eff_neg: float, b_rec: float) -> float:
+	b_rec = XTianqiCombat.loss_rec(b_rec)  # T952 返修 1：封顶跟受疗脱钩
 	var cap := XTianqiCombat.boss_neg_hrg_cap(self)
 	if cap >= 0.0:
 		return eff_neg

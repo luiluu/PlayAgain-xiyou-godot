@@ -672,7 +672,7 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 				rows.append({"label": "习得", "text": txt, "color": XUiSkin.TEXT})
 			continue
 		var halo := XTianqiSkills.HALO_RANK.has(int(sk.get("id", 0))) and XTianqiBase.TUNE_T952  # T952 补 1
-		rows.append({"label": "光环" if team else "被动", "text": ("「%s」" % nm.get_slice("*", nm.get_slice_count("*") - 1) if halo else "") + ("全队 " if team else "") + "，".join(PackedStringArray(parts)) + ("（同类光环只算最高）" if halo else ""), "color": XUiSkin.TEXT})
+		rows.append({"label": "光环" if team else "被动", "text": ("「%s」：" % nm.get_slice("*", nm.get_slice_count("*") - 1) if halo else "") + ("全队 " if team else "") + "，".join(PackedStringArray(parts)) + ("（同类光环只算最高）" if halo else ""), "color": XUiSkin.TEXT})
 	return {"rows": rows, "keys": keys, "raw": raws, "when": out_when}
 
 
@@ -1207,7 +1207,7 @@ const STATE_NOTE_KEEP := {
 	119: ["施放后第 2 个回合额外行动 1 次"], 902: ["另回复施加者魔法攻击×10的生命（浮动±20%）"], 1038: ["封印头盔、护甲、裤子和鞋子"], 1045: ["持续5次行动"],
 	1099: ["每场一次"], 1178: ["每场一次"], 1302: ["每有一名存活队友，承伤 −4%（最多 −13%）", "抢先出手"], 1828: ["反弹受到伤害的30%（首领减半）"],
 	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%", "持续两个自然回合"], 2680: ["本回合没有剩余充能", "只能防御"],
-	2560: ["触发一次"], 53: ["期间不重复附加，解除后 2 回合内免疫"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
+	2560: ["触发一次"], 53: ["吸血不受影响；期间不刷新，解除后 2 回合内免疫"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
 	2771: ["与界王拳、其他形态不叠加"], 2772: ["与界王拳、其他形态不叠加"], 2773: ["与界王拳、其他形态不叠加"], 2774: ["与界王拳、其他形态不叠加", "战斗结束时倒下"],
 }
 ## 只管下一次的：实算写不出「下次」，加在最前面

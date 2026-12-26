@@ -1346,6 +1346,47 @@ def super_roster_rules(table: dict, six: dict) -> list:
     return bad
 
 
+# T952 返修 1：skill_rework.json 每一行认得的字段（都有代码读）。新字段先接上读的地方再加进来；说明写成下划线开头
+REWORK_FIELDS = {
+    'skills': frozenset((
+        'actor', 'actor_only', 'ally_state', 'boss', 'cast_grow', 'cast_pick', 'certain_hit', 'consume', 'consume_keep_with', 'consume_self',
+        'cooldown', 'cooldown_share', 'counter', 'counter_next', 'crit_add', 'crit_if', 'critical', 'damage', 'desc', 'dmg_type', 'effects',
+        'effects_add', 'effects_remove', 'element', 'end_states', 'extend_self', 'fields', 'finish_seq', 'foe_drain', 'foe_states', 'follow',
+        'follow_seq', 'force_cut', 'forced_free', 'free_action', 'gojo_hits', 'gojo_pairs', 'guard', 'guard_note_remove', 'header', 'heal',
+        'hit_type', 'hp_equalize', 'hp_free_with', 'kill_grow', 'kill_tp', 'kind', 'mode', 'mp', 'mp_back', 'mp_drain', 'mp_pct', 'name', 'nanoha',
+        'need_var', 'no_recast', 'note_add', 'note_remove', 'note_sub', 'pierce', 'prep', 'repeats', 'scope', 'seg_elements_of', 'self_heal',
+        'self_hp_to', 'self_mp', 'self_states', 'self_states_on_hit', 'seq', 'setup_seq', 'shield', 'tags', 'terminal', 'terminal_hits', 'tp',
+        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'var_add', 'variance', 'variants',
+    )),
+    'states': frozenset((
+        'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',
+        'hit_extra_burst', 'hit_extra_every', 'hit_extra_pct', 'hp_cost_floor', 'icon', 'name', 'next_strike', 'note_add', 'note_remove', 'note_sub',
+        'reflect', 'reflect_var', 'reflect_with', 'regrant_lock', 'restrict_remove', 'restriction', 'revive', 'state_kind', 'state_note',
+        'state_note_append', 'taken_pct', 'traits', 'traits_add', 'turns',
+    )),
+    'gear': frozenset((
+        'counter', 'desc', 'name', 'note_add', 'note_remove', 'note_sub', 'traits_remove', 'traits_set',
+    )),
+    'new_states': frozenset((
+        'from',
+    )),
+    'new_skills': frozenset((
+        'from',
+    )),
+}
+
+
+def rework_field_rules(table: dict) -> list:
+    """字段名不在上表里的：拼错了，或者写了没人读（T952 返修 1）"""
+    bad = []
+    for where, part in [('', table)] + [('tune/%s/' % k, v) for k, v in table.get('tune', {}).items() if isinstance(v, dict)]:
+        for sec, known in REWORK_FIELDS.items():
+            for sid, row in part.get(sec, {}).items():
+                if isinstance(row, dict):
+                    bad += ['%s%s/%s 写了没人读的字段 %s' % (where, sec, sid, k) for k in row if not k.startswith('_') and k not in known]
+    return bad
+
+
 def skill_rework_rules(table: dict) -> list:
     """档位名单人数和不重叠、技能行的系数／比例／几率范围（D205 起不再查数字避开 4）。"""
     bad = []
@@ -2377,7 +2418,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + super_roster_rules(table, _read_table('six_dim.json')) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
+        bad = rework_field_rules(table) + _with_tune(skill_rework_rules)(table) + super_roster_rules(table, _read_table('six_dim.json')) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)
