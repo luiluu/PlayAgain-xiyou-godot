@@ -1558,6 +1558,7 @@ static func _split(s: String) -> Array:
 	s = _rx("(?<=\\d%)、").sub(_rx("(?<=\\d) */ *(?=\\d)").sub(s, "/", true), "，", true)
 	if not s.contains("每级"):  # 「物攻×120%　魔攻×120%」是两项
 		s = s.replace("　", "，")
+	s = _rx("(?<=%)(?=最伤害)").sub(s, "，", true)
 	s = _rx("(?<=率)(?=(?:暴击|命中|闪避|反击)率)|(?<=终伤)(?=爆伤)|(?<=\\d)、(?=[物魔双敏最])").sub(_rx("([+*xX×\\-]\\d+(?:\\.\\d+)?%?) +(?=[\\x{4e00}-\\x{9fff}])").sub(s, "$1，", true), "、", true)
 	for i in s.length():
 		var ch := s[i]

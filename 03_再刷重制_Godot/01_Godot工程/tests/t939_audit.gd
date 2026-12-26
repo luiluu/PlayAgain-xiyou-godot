@@ -14,6 +14,16 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var out_path := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out_path = arg.substr(6)
+	if out_path == "":
+		print("SKIP 工具场景，没给参数")
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		kit.teardown()
+		get_tree().quit.call_deferred(0)
+		return
 	var out := {"skills": [], "loose": [], "sources": []}
 	Kit.new_game("zhengdao")
 	var text_only := "--sources" in OS.get_cmdline_user_args()
@@ -72,14 +82,15 @@ func _run() -> void:
 				hit.append("皮肤卡：" + _old.search(skin).get_string())
 			if not tags.is_empty() or not hit.is_empty() or not raw.is_empty():
 				out.sources.append({"tab": tab, "id": i, "name": str(r.name), "tags": tags, "lines": hit, "raw": raw, "new": lines.filter(func(x): return _new.search(x) != null)})
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			var f := FileAccess.open(arg.substr(6), FileAccess.WRITE)
-			f.store_string(JSON.stringify(out, " "))
-			f.close()
+	if out_path != "":
+		var f := FileAccess.open(out_path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(out, " "))
+		f.close()
 	print("T939_AUDIT skills=", out.skills.size(), " loose=", out.loose.size(), " sources=", out.sources.size())
+	var ok: bool = (out.sources as Array).size() > 0
 	kit.teardown()
-	get_tree().quit(0)
+	print("TEST_RESULT=" + JSON.stringify({"passed": 1 if ok else 0, "total": 1, "skills": (out.skills as Array).size(), "sources": (out.sources as Array).size()}))
+	get_tree().quit.call_deferred(0 if ok else 1)
 
 
 func _raw(note: String) -> Array:

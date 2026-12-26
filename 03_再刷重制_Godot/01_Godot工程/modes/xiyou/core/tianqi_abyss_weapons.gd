@@ -80,9 +80,12 @@ static func icon_texture(index: int) -> AtlasTexture:
 	var p := ICON_DIR + "%02d.png" % (index - ICON_BASE)
 	if not ResourceLoader.exists(p):
 		return null
+	var tex := load(p) as Texture2D
+	if tex == null:
+		return null
 	var a := AtlasTexture.new()
-	a.atlas = load(p)
-	a.region = Rect2(Vector2.ZERO, a.atlas.get_size())
+	a.atlas = tex
+	a.region = Rect2(Vector2.ZERO, tex.get_size())
 	_icons[index] = a
 	return a
 

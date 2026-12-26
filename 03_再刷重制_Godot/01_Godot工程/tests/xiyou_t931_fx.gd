@@ -894,9 +894,9 @@ func _state_of(xparam: int, value: float) -> int:
 
 
 ## 不带特效时这一下打 t 多少（固定底数，每次一样）
-func _plain() -> float:
+func _plain(sk := {}) -> float:
 	W.ENABLED = false
-	var d := _sum(_direct(_hit(), a, t))
+	var d := _sum(_direct(_hit(sk), a, t))
 	W.ENABLED = true
 	return d
 
@@ -905,14 +905,13 @@ func _plain() -> float:
 func _shielded() -> void:
 	for row in [[8301, 15, "first"], [8302, 6, "mirror"], [8303, 15, "stalk"], [8308, 12, "stagger"], [8311, 10, "chain"], [8312, 15, "rite"], [8313, 6, "noreturn"], [8314, 20, "butterfly"]]:
 		_arena(row[0])
-		var d := _plain()
+		var sk := _skill(282) if row[2] == "stagger" else _skill()
+		var d := _plain(sk)
 		_turn()
-		var sk := _skill()
 		match row[2]:
 			"mirror": _hit(_skill(98934), a, t)
 			"stagger":
 				_hit(_skill(126))
-				sk = _skill(282)
 			"chain": sk = _skill(98933, 1, 1, 3)
 			"rite":
 				for m in lg.actors.slice(1):
