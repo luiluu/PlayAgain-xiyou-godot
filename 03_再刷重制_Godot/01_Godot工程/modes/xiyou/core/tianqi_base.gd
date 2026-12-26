@@ -882,7 +882,7 @@ static func shuxing_pct(state_id: int, i: int, raw: float) -> float:
 	var hit: bool = orig is Array and orig.size() == 8 and pa is Array and pa.size() == 8 and float(orig[i]) == raw
 	if hit and (TUNE_T946 or i < 2 or n.get("note_pct", false) or n.has("exempt")):
 		return float(pa[i])
-	var pct := shuxing_calc(i, raw)
+	var pct := shuxing_calc(i, raw, not n.get("food", false))
 	if not hit and pct != 0.0:
 		warn_once("shuxing:%d" % state_id, "状态 %d 的 <G_ShuXing> 原数跟 abs_rescale.json 对不上（天启篇改写过？），按参考值现算 %d%%" % [state_id, int(pct)])
 	return pct
@@ -892,8 +892,8 @@ static func shuxing_rule() -> Dictionary:
 	return abs_data().get("base", {}).get("shuxing_rule", {}) if TUNE_T946 else {}
 
 
-## 尺子（同 天启篇期四填表生成.py shuxing_pct）
-static func shuxing_calc(i: int, raw: float) -> float:
+## 尺子（同 天启篇期四填表生成.py shuxing_rule_pct）。lift＝不到 min% 抬到 min%；食物、果汁、合剂（new.food）能一直叠，不抬，最少 1%
+static func shuxing_calc(i: int, raw: float, lift := true) -> float:
 	var ref := shuxing_ref()
 	if raw == 0.0 or ref.size() != 8 or float(ref[i]) <= 0.0:
 		return 0.0
@@ -903,7 +903,7 @@ static func shuxing_calc(i: int, raw: float) -> float:
 	var q := absf(raw) / float(r.ref) * 100.0
 	if q > float(r.knee):
 		q = minf(float(r.cap), float(r.knee) + (q - float(r.knee)) * (float(r.cap) - float(r.knee)) / (float(r.full) / float(r.ref) * 100.0 - float(r.knee)))
-	return maxf(float(r.min), floorf(q + 0.5)) * signf(raw)
+	return maxf(float(r.min) if lift else 1.0, floorf(q + 0.5)) * signf(raw)
 
 
 ## 叠加下限（T946）：v＝这类状态在第 i 项上加起来的数，pre＝加之前，orig＝基础＋加值（没乘任何比率）。只管物抗、魔抗、敏捷的净减少：

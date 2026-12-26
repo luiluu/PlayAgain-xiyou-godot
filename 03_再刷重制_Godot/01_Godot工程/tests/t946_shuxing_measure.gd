@@ -1,6 +1,6 @@
 extends "res://tests/t941_gear_measure.gd"
 ## T946 量数（不是测试）：状态六维换算统一尺子前后。改前＝TUNE_T946 关，改后＝开；同一个人、同一场、同种子。
-## 带 --out= 才量：--seed=1 --part=0..5（装备分六份）或 --part=9（叠小状态） --out=x.json；上云端：
+## 带 --out= 才量：--seed=1 --part=0..5（装备分六份）、--part=9（叠小状态）或 --part=8（129 号即兴碎拨） --out=x.json；上云端：
 ## 云端量数.py run tests/t946_shuxing_measure.tscn --name t946 --seeds 1-3 --shards 6 --each part=0,1,2,3,4,5,9 -- --part={part}
 ## gear：这次百分比变了的状态挂得上的每件装备：每回合伤害、每回合挨打（守层者普攻）；伤害变了 1% 以上的再量同件中位
 ## stack：把小状态（食物、合剂、果汁）能叠的全叠上，每个弱者各量一遍
@@ -114,6 +114,8 @@ func _run() -> void:
 	a.keep_unequippable = true
 	if part == 9:
 		_stack(s, sd)
+	elif part == 8:
+		_riff(s, a, sd)
 	else:
 		_gear(s, a, sd, part)
 	var f := FileAccess.open(str(arg["--out"]), FileAccess.WRITE)
@@ -197,3 +199,37 @@ func _stack(s: XState, sd: String) -> void:
 		_t946(true)
 		rows.append(row)
 		print("K946=", JSON.stringify(row))
+
+
+## 129 号即兴碎拨（5633）：打中守层者以后，它的双攻和每下普攻打多少；跟没打的比，同一场同种子各 30 下
+func _riff(s: XState, a: XActor, sd: String) -> void:
+	a.change_level(75)
+	for mode in ["none", "riff"]:
+		var took := []
+		var atk := []
+		var held := 0
+		var natural := 0
+		for g in 30:
+			var lg := XBattleLogic.new()
+			lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000%02d" % g + sd))
+			lg._battle_start_states()
+			var t = lg.enemies.filter(func(x): return not x.hidden)[0]
+			if mode == "riff":
+				lg.act(a, XDB.rec("Skills", 5633), t)
+				t.hp = t.mhp
+				natural += 1 if t.state_ids.has(1157) else 0
+				t.add_state(1157)  # 守层者多半抗得住；这里量的是挂上以后的轻重
+				t.param_mark_dirty()
+			held += 1 if t.state_ids.has(1157) else 0
+			atk = [t.param(2), t.param(4)]
+			for k in 8:  # 不管闪避、暴击，取打中的头一下
+				a.recover_all()
+				var hit: Array = lg.act(t, XDB.rec("Skills", 1), a).filter(func(r): return r is Dictionary and r.get("type") == "hit" and r.get("target") == a and float(r.get("hp", 0.0)) > 0.0 and not r.get("critical", false))
+				if not hit.is_empty():
+					took.append(float(hit[0].hp))
+					break
+			lg.end_battle(1)
+			a.recover_all()
+		took.sort()
+		rows.append({"mode": mode, "seed": sd, "atk": atk, "held": held, "natural": natural, "n": took.size(), "mean": roundi(took.reduce(func(x, y): return x + y, 0.0) / maxi(1, took.size())), "median": took[took.size() / 2] if took.size() else 0})
+		print("R946=", JSON.stringify(rows[-1]))

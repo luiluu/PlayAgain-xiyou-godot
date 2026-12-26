@@ -41,6 +41,7 @@ func _run() -> void:
 	var lg := XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000946"))
 	_floor(lg.enemies.filter(func(x): return not x.hidden)[0], "敌方")
+	_riff(lg.enemies.filter(func(x): return not x.hidden)[0])
 	lg.end_battle(1)
 	_embrace(s, a)
 	_tune(true)
@@ -60,6 +61,7 @@ func _library() -> void:
 	var tip := []
 	var by := {}
 	var n := 0
+	var food := _food()
 	for st in XDB.table("States"):
 		if not st is Dictionary:
 			continue
@@ -78,10 +80,12 @@ func _library() -> void:
 				continue
 			if absf(p) > float(rule.cap):
 				over.append([id, i, p])
-			if absf(p) < float(rule.min) or signf(p) != signf(float(v[i])):
+			if absf(p) < (1.0 if food.has(id) else float(rule.min)) or signf(p) != signf(float(v[i])):
 				low.append([id, i, p])
-			if p != XTianqiBase.shuxing_calc(i, float(v[i])):
+			if p != XTianqiBase.shuxing_calc(i, float(v[i]), not food.has(id)):
 				calc.append([id, i, p])
+			if food.has(id):
+				continue
 			if by.get(int(v[i]), p) != p:
 				uneven.append([id, i, v[i], p])
 			by[int(v[i])] = p
@@ -101,6 +105,21 @@ func _library() -> void:
 		if e.kind == "state_shuxing" and e.new.has("note_pct"):
 			np.append(int(e.id))
 	_check("例外名单没多没少", ex == EXEMPT and np == NOTE_PCT, [ex, np])
+	# 食物、果汁、合剂不抬 5%：名单＝道具挂的、持续 100 回合以上的；全叠上双攻加的和 T228 时一样多
+	var marked := []
+	var up := [0.0, 0.0]
+	for e in XTianqiBase.abs_data().entries:
+		if e.kind == "state_shuxing" and e.new.get("food", false):
+			marked.append(int(e.id))
+	for id in marked:
+		var raw := float(XPower.state_params(XDB.rec("States", id))[4])
+		up[1] += XTianqiBase.shuxing_pct(id, 4, raw)
+		_tune(false)
+		up[0] += XTianqiBase.shuxing_pct(id, 4, raw)
+		_tune(true)
+	_check("食物类名单没多没少", marked == food.keys() and marked.size() == 33, [marked, food.keys()])
+	_check("食物类全叠魔攻没变多", up[0] == up[1] and up[1] > 0.0, up)
+	_check("食物类·西瓜 +1%、战斗里挂的同样小照旧 5%", XTianqiBase.shuxing_pct(655, 2, 20.0) == 1.0 and XTianqiBase.shuxing_pct(13, 3, -20.0) == -5.0, [XTianqiBase.shuxing_pct(655, 2, 20.0), XTianqiBase.shuxing_pct(13, 3, -20.0)])
 	# 原数 → 百分比，定死几格
 	for r in [[50, 5], [100, 5], [150, 8], [250, 13], [500, 27], [1000, 35], [1500, 40], [20000, 40]]:
 		_check("尺子 %d" % r[0], range(2, 8).all(func(i): return XTianqiBase.shuxing_calc(i, float(-r[0])) == float(-r[1])), XTianqiBase.shuxing_calc(3, float(-r[0])))
@@ -110,6 +129,34 @@ func _library() -> void:
 		var off := XTianqiBase.shuxing_pct(r[0], r[1], float(r[2]))
 		_tune(true)
 		_check("关开关退回 %d/%d" % [r[0], r[1]], off == float(r[3]) and XTianqiBase.shuxing_pct(r[0], r[1], float(r[2])) == float(r[4]), [off, XTianqiBase.shuxing_pct(r[0], r[1], float(r[2]))])
+
+
+## 道具用了挂上、持续 100 回合以上、六维有加减的状态（同 天启篇期四填表生成.py shuxing_food），按编号排
+func _food() -> Dictionary:
+	var ids := []
+	for it in XDB.table("Items"):
+		for e in it.get("effects", []) if it is Dictionary else []:
+			var id := int(e.dataId)
+			if int(e.code) == 21 and id > 0 and not ids.has(id) and int(XDB.rec("States", id).get("maxTurns", 0)) >= 100 \
+					and XPower.state_params(XDB.rec("States", id)).slice(2).any(func(x): return float(x) != 0.0):
+				ids.append(id)
+	ids.sort()
+	var out := {}
+	for id in ids:
+		out[id] = true
+	return out
+
+
+## 129 号即兴碎拨：照设计稿只减敌人造成的伤害 10%，不再减双攻
+func _riff(e: XBattler) -> void:
+	var base := range(8).map(func(i): return e.param(i))
+	e.add_state(1157)
+	e.param_mark_dirty()
+	_check("即兴碎拨挂上了", e.state_ids.has(1157))
+	_check("即兴碎拨不减双攻", range(8).map(func(i): return e.param(i)) == base, [base, e.param(2), e.param(4)])
+	_check("即兴碎拨只留伤害 −10%", str(XDB.rec("States", 1157).note).contains("<passiveHarmRi:-10>") and not str(XDB.rec("States", 1157).note).contains("ShuXing"), XDB.rec("States", 1157).note)
+	e.remove_state(1157)
+	e.param_mark_dirty()
 
 
 ## 叠加：四个大减（150 诅咒、329 苍灭、769 斩魄、776 魔拥）一起挂，双抗、敏捷停在原值 40%，攻不管；关掉就穿到底
