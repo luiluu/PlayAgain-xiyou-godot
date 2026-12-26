@@ -363,6 +363,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiWeakClear._seen = {}
 	XTianqiWeakClear._state = null
 	XTianqiSkillText._risen = []
+	XTianqiTitles.clear_pending()
 
 
 ## 战斗中插播回放（XBattleReplay.replay）前后快照／还原天启篇侧活跃战斗上下文（T948 P3-2；发行空壳返回 {}／pass）。

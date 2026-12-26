@@ -990,16 +990,14 @@ func _effective(t: XActor) -> bool:
 
 ## T954 P3-3：启封下目标未学会该抽奖被动但已达上限（不扣书、不弹回地图）
 static func _lottery_limit_hit(t: XActor, item: Dictionary, s: XState) -> bool:
-	var has_st5 := false
 	for e in item.get("effects", []):
 		if int(e.get("code", 0)) != 43:
 			continue
 		var sid := int(e.get("dataId", 0))
 		if int(XDB.rec("Skills", sid).get("stypeId", 0)) == 5:
-			has_st5 = true
 			if not t.skill_ids.has(sid) and XPassiveBooks.learned(t).size() >= float(s.variable(9)):
 				return true
-	return false and has_st5
+	return false
 
 
 func _use() -> void:
