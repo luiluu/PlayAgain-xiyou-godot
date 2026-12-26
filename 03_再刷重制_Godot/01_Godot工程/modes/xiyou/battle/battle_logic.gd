@@ -1761,6 +1761,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：命令里存的是共享记录时也换成本人投影（范围）
 		skill = XTianqiWeakB1C.view(self, u, skill)  # 卡 1C（T857）：此刻的形态（赊刀、收网）
 		skill = XTianqiWeakB5A.view(self, u, skill)  # 卡 5A（T885）：花木兰怒战随兵器
+	XTianqiTierDvup.note_act(self, u, skill)  # T939：再次释放的另号招（换招、变招之后）按这一招的档次吃技能增伤
 	logs.append_array(XTianqiWeakB1C.take_logs(self))
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：开一根（act 末尾 root_end 收）
 	XTianqiQiyinRule.on_act(self, u, skill)  # 七印祭坛限时：记我方本回合放了几个技能
@@ -3666,7 +3667,10 @@ func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Arra
 	var prev_sub := _substituting
 	_substituting = null
 	XTianqiOrbSets.begin_exec(self, t)  # T764 R1（P3-1）：反击物理命中用到剑魄后当场消耗，不白吃
-	var r := apply(t, XAlienBattle.project(t, t.attack_skill() if cast.is_empty() else cast), u)  # invokeCounterAttack：反击者 setAttack（异化逆祷：反击也读投影）
+	var back: Dictionary = t.attack_skill() if cast.is_empty() else cast
+	var last := XTianqiTierDvup.swap_last(self, t, int(back.get("id", 0)))  # T939：反击里的派生按反击那一招算，完了还回去
+	var r := apply(t, XAlienBattle.project(t, back), u)  # invokeCounterAttack：反击者 setAttack（异化逆祷：反击也读投影）
+	XTianqiTierDvup.swap_last(self, t, last)
 	XTianqiOrbSets.end_exec(self, t)
 	_substituting = prev_sub
 	var fx_logs := XTianqiElementEffects.frame_end(self, t) if framed else []

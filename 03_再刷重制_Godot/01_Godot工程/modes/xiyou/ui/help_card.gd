@@ -222,6 +222,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 		XTianqiSkillText.scale_rows(cost_actor, obj, rows)  # T886：倍率写成当前等级算好的
 	for r in rows:
 		r[0] = _terms(str(r[0]))
+	rows = XTianqiTierDvup.rows(rows, str(obj.get("note", "")))  # T939：启封的技能增伤写成凡技／玄技／天技
 	# v0.18 starredHead：名字行（第一行、名字字号）前加星级，只给武器/防具
 	var star := XQuality.stars(obj, kind)
 	if star != "" and not rows.is_empty() and int(rows[0][1]) == NAME_SIZE and not str(rows[0][0]).begins_with(star):

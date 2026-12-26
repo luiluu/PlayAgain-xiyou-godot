@@ -463,11 +463,10 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	for wt in cache.get("SkETypeHarmRi", {}):
 		if a is XActor and (a as XActor).equip_list().any(func(e): return e.kind == "weapon" and int(e.wtypeId) == int(wt)):
 			normal_add += float(cache.SkETypeHarmRi[wt])
-	var item_types = item.get("meta", {}).get("SkillTypes")
-	if item_types != null:
-		var parsed = JSON.parse_string(str(item_types))
-		for t in (parsed if parsed is Array else []):
-			normal_add += float(cache.get("skillTypeDvup", {}).get(str(t), 0.0))
+	var dvup: Dictionary = cache.get("skillTypeDvup", {})
+	if not dvup.is_empty():
+		for t in XTianqiTierDvup.types_of(a, item, ctx_save):  # T939（D536）：启封按凡技／玄技／天技取，西游档照技能标签
+			normal_add += float(dvup.get(str(t), 0.0))
 
 	var ctx_tq := ctx_save != null and XTianqi.active(ctx_save)
 	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
@@ -563,7 +562,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		frame.finalAdd = float(frame.finalAdd) + float(live.add)
 	frame.criticalAdd = float(frame.criticalAdd) + float(live.get("crit", 0.0))  # T205：live 暴击专属段进④（爆伤池）
 	if ctx_tq and (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS or XTianqiLedger.SECRET_CAP) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋秘籍格每本封顶（SECRET_CAP）＋旧九线合用封顶（CAP_NINE，T687 起默认关）
-		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
+		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {}), "save": ctx_save})
 	if ctx_tq:
 		frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
 		frame.normalAdd = float(frame.normalAdd) + XTianqiBrandRealm.daofa_skill_add(a, b, dmg_type)  # T681（3C 道法本命兵）：指定武器技能伤 +10%（锋骨×1.5、问天+30%）进技能伤池（西游档／关开关恒 0）
