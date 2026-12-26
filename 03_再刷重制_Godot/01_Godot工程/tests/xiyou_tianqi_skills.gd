@@ -220,15 +220,15 @@ func _mastery() -> void:
 	var s := _state()
 	var a: XActor = s.actor(XIAOYAO)
 	var sk := XDB.rec("Skills", 101)
-	XTianqiSkillLevel.ENABLED = false   # T900：技能等级默认开时上限跟层数走（xiyou_tianqi_skill_level）；这里核关着的旧口径：每级 3%、封顶 10
+	XSkillMastery.set_level(a, 101, 50)   # T900：技能等级默认开，上限跟层数走（细节在 xiyou_tianqi_skill_level）
+	var top := XSkillMastery.level(a, 101)
+	_check("mastery_floor_cap", top == XTianqiSkillLevel.cap(s) and top < 10 and is_equal_approx(XSkillMastery.damage(sk, a, 100.0), 100.0 + 3.0 * top), [top, XTianqiSkillLevel.cap(s), XSkillMastery.damage(sk, a, 100.0)])
+	XTianqiSkillLevel.ENABLED = false   # 下面核关着的旧口径：每级 3%、封顶 10
 	XSkillMastery.set_level(a, 101, 5)
 	_check("mastery_3pct", is_equal_approx(XSkillMastery.damage(sk, a, 100.0), 115.0), XSkillMastery.damage(sk, a, 100.0))
 	XSkillMastery.set_level(a, 101, 50)
 	_check("mastery_cap10", XSkillMastery.level(a, 101) == 10 and is_equal_approx(XSkillMastery.damage(sk, a, 100.0), 130.0))
 	XTianqiSkillLevel.ENABLED = true
-	XSkillMastery.set_level(a, 101, 50)
-	var top := XSkillMastery.level(a, 101)
-	_check("mastery_floor_cap", top == XTianqiSkillLevel.cap(s) and top < 10 and is_equal_approx(XSkillMastery.damage(sk, a, 100.0), 100.0 + 3.0 * top), [top, XSkillMastery.damage(sk, a, 100.0)])
 	# 公式里的熟练度读 0：旋转斩击 8119 的原公式乘 (1＋熟练度)，天启篇不再乘
 	var lg := XBattleLogic.new()
 	lg.setup(2, s)

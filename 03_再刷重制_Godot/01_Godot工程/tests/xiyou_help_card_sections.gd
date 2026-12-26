@@ -450,6 +450,7 @@ func _rollback(s: XState) -> void:
 	a.learn_skill(10122)
 	for on in [true, false]:
 		XHelpCard.SECTIONS = on
+		XTianqiSkillLevel.ENABLED = on   # T900：技能等级默认开，页面会按当前等级写倍率、补等级行；旧牌「一字不变」在它关着时核
 		var page := XSkillScene.new()
 		add_child(page)
 		await frames(3)
@@ -480,3 +481,4 @@ func _rollback(s: XState) -> void:
 		page.queue_free()
 		await frames(2)
 	XHelpCard.SECTIONS = true
+	XTianqiSkillLevel.ENABLED = true
