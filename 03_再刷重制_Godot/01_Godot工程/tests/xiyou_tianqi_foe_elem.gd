@@ -1,0 +1,281 @@
+extends Node
+## 【cc·T943·未经审查】我方挂给敌人的元素承伤（特性 11）在启封要生效；敌人自带的、敌人自己挂的不读；怪物打我方不变；4 本通用书；西游档零变化。
+## 撤掉会红：每条都比 FOE_STATE_ELEM 关、开（或数据改前的写法）。
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+var passed := 0
+var total := 0
+
+
+func _check(n: String, ok: bool, got = "") -> void:
+	total += 1
+	passed += 1 if ok else 0
+	if not ok:
+		print("✗ ", n, " ", str(got).left(700))
+
+
+func _near(x: float, y: float) -> bool:
+	return absf(x - y) < 0.0001
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _logic(s: XState, seed_s := "0000000000000943") -> XBattleLogic:
+	var lg := XBattleLogic.new()
+	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create(seed_s))
+	return lg
+
+
+func _wear(a: XActor, k: String) -> void:
+	for i in a.equips.size():
+		a.equips[i] = null
+	if k != "":
+		var it := XGear.template(k.get_slice(":", 0), int(k.get_slice(":", 1)))
+		it["instanceId"] = "foe_elem_" + k
+		a.equips[0] = it
+	a.param_mark_dirty()
+	a.refresh_passive()
+
+
+## 替 u 往 t 身上挂状态（同真打：行动者是 u）
+func _put(u, t, id: int) -> void:
+	XImportedBalance.set_acting(u)
+	t.add_state(id)
+	XImportedBalance.set_acting(null)
+
+
+## 一下固定底数的伤害，指定元素。返回 breakdown.row
+func _row(a, t, lg, e: int) -> Dictionary:
+	var item: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	item.merge({"note": "", "meta": {}, "effects": [], "hitType": 1 if e == 1 else 2}, true)
+	item.damage.merge({"type": 1, "elementId": e, "critical": false, "variance": 0}, true)
+	var r := XDamage.calculate(item, a, t, {"preview": true, "variance": false, "critical": false, "rawValue": 100000.0, "vars": lg.vars(), "battleRound": 1, "tianqi_logic": lg})
+	return r.breakdown.row
+
+
+func _run() -> void:
+	var kit := Kit.new("tianqi_foe_elem")
+	var s := Kit.new_game()
+	s.map_id = 4
+	var a: XActor = s.actor(int(s.party[0]))
+	a.keep_unequippable = true
+	a.change_level(50)
+	_wear(a, "")
+	_rates(s, a)
+	_source(s, a)
+	_opening(s, a)
+	_counter(s, a)
+	_gear(s, a)
+	_foe_side(s, a)
+	_books(a)
+	_west()
+	XTianqiElements.FOE_STATE_ELEM = true
+	kit.teardown()
+	print("TEST_RESULT=", JSON.stringify({"passed": passed, "total": total}))
+	get_tree().quit(0 if passed == total else 1)
+
+
+## 弱点、中性、抗性、免疫上各加一遍；两条相加不相乘；物理跟着原物理招走；减承伤的也读；高等元素
+func _rates(s: XState, a: XActor) -> void:
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	var prof := XTianqiElements.enemy_profile(t, lg, s)
+	var mid: int = XTianqiElements.BASE_ELEMENTS.filter(func(e): return e <= 9 and not (prof.weak + prof.resist + prof.immune).has(e))[0]
+	var all: Array = [1, mid] + (prof.weak + prof.resist + prof.immune).filter(func(e): return e <= 9)
+	var base := {}
+	for e in all:
+		base[e] = float(_row(a, t, lg, e).resistance)
+	_check("牌组底子", _near(base[1], 1.0) and _near(base[mid], 1.0), base)
+	_put(a, t, 820)  # 天破：全系 +30%
+	XTianqiElements.FOE_STATE_ELEM = false
+	_check("关着不读", all.all(func(e): return _near(_row(a, t, lg, e).resistance, base[e])), base)
+	XTianqiElements.FOE_STATE_ELEM = true
+	for e in all:
+		var want: float = 0.0 if base[e] == 0.0 else base[e] + 0.3
+		var row := _row(a, t, lg, e)
+		_check("一条 元素%d" % e, _near(row.resistance, want), [row.resistance, want])
+		if e != 1:
+			_check("静态读数一致 %d" % e, _near(t.element_rate(e), want), [t.element_rate(e), want])
+	_check("物理不当弱点", _row(a, t, lg, 1).tianqiKind == "neutral" and _row(a, t, lg, mid).tianqiKind == "neutral")
+	var hit := [_row(a, t, lg, mid).beforeFixed]
+	_put(a, t, 242)  # 痛苦加深：全系 +15%
+	_check("两条相加", _near(_row(a, t, lg, mid).resistance, 1.45) and _near(_row(a, t, lg, 1).resistance, 1.45), _row(a, t, lg, mid).resistance)
+	hit.append(_row(a, t, lg, mid).beforeFixed)
+	_check("伤害跟着有效度走", absf(hit[1] / hit[0] - 1.45 / 1.3) < 0.001, hit)
+	t.remove_state(820)
+	t.remove_state(242)
+	_check("状态没了就还原", all.all(func(e): return _near(_row(a, t, lg, e).resistance, base[e])))
+	_put(a, t, 2420)  # 道争：全系 −15%，虚空、混沌也 −15%
+	_check("减承伤也读", _near(_row(a, t, lg, mid).resistance, 0.85) and _near(_row(a, t, lg, 1).resistance, 0.85), _row(a, t, lg, mid).resistance)
+	_check("虚空照加", _near(_row(a, t, lg, 11).resistance, 1.25 - 0.15), _row(a, t, lg, 11).resistance)
+	t.remove_state(2420)
+	_put(a, t, 797)  # 赤珠指环：只加火
+	_check("单系只加那一系", _near(t.element_rate(2), 0.0 if base.get(2, 1.0) == 0.0 else float(base.get(2, 1.0)) + 0.3) and _near(_row(a, t, lg, 1).resistance, 1.0) and (mid == 2 or _near(_row(a, t, lg, mid).resistance, 1.0)))
+	lg.end_battle(1)
+
+
+## 来源：敌人自带、敌人自己挂、没有出手者的都不读；敌人自己再挂一次就不算我方的了
+func _source(s: XState, a: XActor) -> void:
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	t.spar_traits = [{"code": 11, "dataId": 1, "value": 1.5}]
+	_check("敌人自带的不读", _near(_row(a, t, lg, 1).resistance, 1.0))
+	t.spar_traits = []
+	_put(null, t, 820)
+	_check("没有出手者的不读", t.state_ids.has(820) and _near(_row(a, t, lg, 1).resistance, 1.0))
+	t.remove_state(820)
+	_put(t, t, 820)
+	_check("敌人自己挂的不读", t.state_ids.has(820) and _near(_row(a, t, lg, 1).resistance, 1.0))
+	_put(a, t, 820)
+	_check("我方再挂就读", _near(_row(a, t, lg, 1).resistance, 1.3))
+	_put(t, t, 820)
+	_check("敌人再挂又不读", _near(_row(a, t, lg, 1).resistance, 1.0))
+	t.remove_state(820)
+	lg.end_battle(1)
+
+
+## 开战挂给敌方全体的（蔑龙之怒 763、腾云斡旋势 337、神魔战纹 2420）
+func _opening(s: XState, a: XActor) -> void:
+	for r in [["weapon:1833", 763, 1.15], ["weapon:2003", 337, 1.3], ["armor:4536", 2420, 0.85]]:
+		_wear(a, r[0])
+		var lg := _logic(s)
+		lg._battle_start_states()
+		var foes: Array = lg.alive(lg.enemies)
+		_check("开战挂的读得到 " + r[0], foes.any(func(t): return t.state_ids.has(r[1])) and foes.filter(func(t): return t.state_ids.has(r[1])).all(func(t): return _near(_row(a, t, lg, 1).resistance, r[2])),
+			foes.map(func(t): return [t.state_ids, _row(a, t, lg, 1).resistance]))
+		_check("用完清掉 " + r[0], XTianqiElements.opening == null)
+		lg.end_battle(1)
+		_clean(s)
+	_wear(a, "")
+
+
+func _clean(s: XState) -> void:
+	for id in s.party:
+		var x: XActor = s.actor(int(id))
+		for st in x.state_ids.duplicate():
+			x.remove_state(st)
+		x.recover_all()
+
+
+## 我方反击时行动者还是敌人：反击命中挂的也算我方的
+func _counter(s: XState, a: XActor) -> void:
+	_wear(a, "weapon:1708")  # 逆伤椰子锤：命中挂 688
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	XImportedBalance.set_acting(t)
+	for i in 60:
+		if t.state_ids.has(688):
+			break
+		t.hp = t.mhp
+		a.recover_all()
+		lg._counter_attack(t, a)
+	XImportedBalance.set_acting(null)
+	_check("反击挂的算我方", t.state_ids.has(688) and t.foe_states_ours.has(688) and _near(_row(a, t, lg, 1).resistance, 1.5), [t.state_ids, t.foe_states_ours])
+	lg.end_battle(1)
+	_clean(s)
+	_wear(a, "")
+
+
+## 17 件装备真打：普攻到挂上为止，有效度要变
+func _gear(s: XState, a: XActor) -> void:
+	for r in [["armor:2939", 269], ["armor:4288", 797], ["armor:4292", 799], ["armor:4321", 820], ["armor:4999", 1409], ["weapon:1406", 242], ["weapon:1677", 615], ["weapon:1680", 618],
+			["weapon:1682", 615], ["weapon:1708", 688], ["weapon:1736", 701], ["weapon:1843", 771], ["weapon:1891", 701], ["weapon:4002", 771]]:
+		_wear(a, r[0])
+		var lg := _logic(s)
+		var t = lg.alive(lg.enemies)[0]
+		t.added_params[7] = -1e9  # 普攻附加状态的几率看幸运差，没练幸运的打守层者会是 0
+		for i in 200:
+			if t.state_ids.has(r[1]):
+				break
+			t.hp = t.mhp
+			a.recover_all()
+			lg.act(a, a.attack_skill(), t)
+		var add := {}
+		for x in XDB.rec("States", r[1]).get("traits", []):
+			if int(x.code) == 11:
+				add[int(x.dataId)] = float(add.get(int(x.dataId), 0.0)) + float(x.value) - 1.0
+		var bad := []
+		for e in add:
+			XTianqiElements.FOE_STATE_ELEM = false
+			var off := float(t.element_rate(e)) if e != 1 else 1.0
+			XTianqiElements.FOE_STATE_ELEM = true
+			var others := XTianqiElements.foe_state_add(t, e) - float(add[e])  # 同一把武器可能还挂了别的
+			if not _near(t.element_rate(e), 0.0 if off == 0.0 else maxf(0.01, off + add[e] + others)) or (off > 0.0 and _near(t.element_rate(e), off)):
+				bad.append([e, off, t.element_rate(e), add[e]])
+		_check("真打 " + r[0], t.state_ids.has(r[1]) and not add.is_empty() and bad.is_empty(), [t.state_ids, bad])
+		lg.end_battle(1)
+		_clean(s)
+	_wear(a, "")
+
+
+## 怪物打我方：同一状态挂在我方身上，开关两边一个数
+func _foe_side(s: XState, a: XActor) -> void:
+	var lg := _logic(s)
+	var t = lg.alive(lg.enemies)[0]
+	var got := []
+	for on in [false, true]:
+		XTianqiElements.FOE_STATE_ELEM = on
+		for id in [820, 688]:
+			_put(t, a, id)
+			got.append([1, 2, 5, 9].map(func(e): return [a.element_rate(e), _row(t, a, lg, e).value]))
+			a.remove_state(id)
+	XTianqiElements.FOE_STATE_ELEM = true
+	_check("怪物打我方不变", got[0] == got[2] and got[1] == got[3] and got[0] != got[1], got)
+	lg.end_battle(1)
+
+
+## 4 本通用书：学了和没学比，伤害加成真的变；单书每池 8% 封顶照过
+func _books(a: XActor) -> void:
+	var cap := XTianqiLedger.nine_cap("secret_slot")
+	for r in [[3687, 1, 0.04], [3693, 4, 0.12]]:
+		var was := XDamage.own_bonus(a, r[1])
+		a.learn_skill(r[0])
+		a.refresh_passive()
+		_check("书 %d 元素增幅" % r[0], _near(XDamage.own_bonus(a, r[1]) - was, r[2]), [was, XDamage.own_bonus(a, r[1])])
+		var by: Dictionary = a.passive_cache().get("bySource", {})
+		var share := XTianqiLedger._book_capped(XTianqiLedger._hit_share(by.get("books", {}), "#%d" % r[0], {"wtypes": [], "types": [], "pass_pooled": false}), cap)
+		_check("书 %d 过封顶" % r[0], _near(float(share.element.get(r[1], 0.0)), minf(r[2], cap)), share)
+		a.forget_skill(r[0])
+		a.refresh_passive()
+	for r in [[4691, 9, 4], [4692, 4, 9]]:
+		a.learn_skill(r[0])
+		a.refresh_passive()
+		var wt: Dictionary = a.passive_cache().SkETypeHarmRi
+		_check("书 %d 持械增减" % r[0], _near(float(wt.get(r[1], 0.0)), -0.12) and _near(float(wt.get(r[2], 0.0)), 0.12), wt)
+		a.forget_skill(r[0])
+		a.refresh_passive()
+
+
+## 西游档：4691／4692 带负号的照旧不读；同种子开关两边（每轮重开新局）逐条相同
+func _west() -> void:
+	var runs := []
+	for on in [false, false, false, true]:
+		XTianqiElements.FOE_STATE_ELEM = on
+		var s := XState.new_game(3, 8, [9])
+		XState.current = s
+		XTextFix.sync_mode()
+		var a: XActor = s.actor(int(s.party[0]))
+		a.keep_unequippable = true
+		a.learn_skill(4691)
+		a.learn_skill(4692)
+		_wear(a, "weapon:1708")
+		var log := [a.passive_cache().SkETypeHarmRi.duplicate()]
+		var lg := _logic(s)
+		var t = lg.alive(lg.enemies)[0]
+		_put(a, t, 820)
+		t.state_turns[820] = 99  # 这里没带战斗随机流，掷出来的回合数每轮不同，钉住
+		for i in 20:
+			a.recover_all()
+			t.hp = t.mhp
+			for x in [[a, t], [t, a]]:
+				for r in lg.act(x[0], x[0].attack_skill(), x[1]):
+					if r is Dictionary:
+						log.append([r.get("type"), r.get("hp", 0), r.get("critical", false)])
+				log.append([x[1].hp, x[1].state_ids.duplicate(), range(1, 10).map(func(e): return x[1].element_rate(e))])
+		lg.end_battle(1)
+		runs.append(log)
+	_check("西游档不读负号", runs[3][0] == {4: 1.0}, runs[3][0])  # 4691 的正 100% 原来就读，两本的 −100% 和「+100%」原来就不读
+	_check("西游档对照本身没有随机", runs[0] == runs[1] and runs[0] == runs[2] and runs[0].size() > 40)
+	_check("西游档同种子对照", runs[0] == runs[3], range(runs[0].size()).filter(func(i): return i >= runs[3].size() or runs[0][i] != runs[3][i]).slice(0, 3).map(func(i): return [i, runs[0][i], runs[1][i], runs[3][i]]))
+	XTianqiElements.FOE_STATE_ELEM = true
