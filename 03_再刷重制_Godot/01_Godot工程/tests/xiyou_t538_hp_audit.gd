@@ -364,7 +364,7 @@ func _live(s: XState) -> void:
 	_check("live.burn5.neg_shares_five_states", nsh.size() == 5 and _near(nsh_tot, float(regen_rows[0].diag.neg_capped_est), 1.0), nsh)
 
 	# 2. 火海 243（表内状态，进同一份预算）＋灼伤：有账本那支 D273 断言（表内状态 ＋ 再生净扣 ≤ ⌊5%⌋）
-	var capped := XTianqiCombat.extdot_capped_states()
+	var capped := [243]  # T944：点名表停用，火海按换算表认
 	if capped.is_empty():
 		_check("live.fire.capped_states_listed", false, capped)
 	else:
