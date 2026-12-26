@@ -6970,8 +6970,11 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
                     if not (lo_lv <= lv <= hi_lv):
                         bad.append('%s tier＝%d 与 req_level＝%d 不对齐（应在 %d～%d）' % (gkey, t, lv, lo_lv, hi_lv))
                 # P3-1 备忘：此处先套 abyss_rec 再算 eff_lo，W1833（tier 4）物理 +12% 靠 abyss_gear.json 的 Element Amplify 1: +12% 满足有效下限；后续勿借 abyss_gear 绕过高档武器下限
-                orig_ea = (rec.get('yep') or {}).get('elementAmplify') or {}
+                orig_ea = {str(int(x)): v for x, v in ((rec.get('yep') or {}).get('elementAmplify') or {}).items()}  # T952：4553、4555 原备注写成 01～09
                 for ek, val in amp.items():
+                    if str(ek).isdigit() and str(ek) != str(int(ek)):
+                        bad.append('%s.amp[%s] 元素号带前导 0，结算查不到' % (gkey, ek))
+                        continue
                     if not (_is_int(val) and str(ek).isdigit()):
                         continue
                     if str(ek) not in orig_ea:

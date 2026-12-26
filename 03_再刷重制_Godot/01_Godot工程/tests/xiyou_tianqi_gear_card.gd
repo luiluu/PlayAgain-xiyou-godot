@@ -468,8 +468,8 @@ func _t938_review_fixes(_s: XState) -> void:
 		["weapon", 472, ["狂风斧法", "额外释放"]],
 		["armor", 498, ["神光斩", "额外造成"]],
 		["weapon", 1025, ["袭杀暴击率"]],
-		["weapon", 1355, ["虚弱剧毒", "atk ="]],
-		["weapon", 1356, ["虚弱剧毒", "atk ="]],
+		["weapon", 1355, ["atk =", "没有数值效果"]],
+		["weapon", 1356, ["atk =", "没有数值效果"]],
 	]
 	var bad_24 := []
 	for c in p24_cases:
@@ -477,6 +477,8 @@ func _t938_review_fixes(_s: XState) -> void:
 		if c[2].any(func(x): return got.contains(x)):
 			bad_24.append([c[0], c[1], got])
 	_check("T938 P2-4 无触发路径与空壳剧毒清干净无代码泄露", bad_24.is_empty(), bad_24)
+	for i in [1355, 1356]:  # T952：虚弱剧毒接上了，照实写
+		_check("T952 %d 写虚弱剧毒的实数" % i, flat_txt.call("weapon", i).contains("虚弱剧毒」　六维 −5%"), flat_txt.call("weapon", i))
 	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露（W:1860 已在 dev.1108 改做深渊武器）
 	var a4331: String = flat_txt.call("armor", 4331)
 	var p25_cases := [

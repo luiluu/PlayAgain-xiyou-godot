@@ -675,9 +675,9 @@ def build_shuxing(old=None):
         if not x:
             continue
         orig, has = shuxing_params(x.get('note', ''))
-        if not has:
-            continue
         kept = old.get(x['id'])
+        if not has and not kept:  # T952：178 的标签是启封改写才有的，原文里没有，照表里那行留着
+            continue
         if kept:
             orig, x = kept['orig'], dict(x, name=kept['name'])
         if x['id'] in counters:

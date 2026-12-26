@@ -226,16 +226,16 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 		_check("抽查 %d 五处一样" % id, got.size() == 4 and got.all(func(t): return t == got[0]) and XSideStatus.visible_state(st), got)
 	_wear(a, [])
 	_check("67 号停滞写 −5%", XTianqiStateTip.effect_text(XDB.rec("States", 67)) == "敏捷 −5%，暴击率 −20%" and str(XTianqiSkills.data().states["67"].state_note).contains("敏捷 −5%"), XTianqiStateTip.effect_text(XDB.rec("States", 67)))
-	# 说明写了、实战没有的：不再写假数
-	for id in [25, 103, 178, 227, 241, 834, 1320]:
-		_check("%d 实战没效果就不写数" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)) == "没有数值效果", XTianqiStateTip.effect_text(XDB.rec("States", id)))
-	# 状态上的 passiveSPBST 减伤结算不读：哪天战斗接上了，这条会红，把 XTianqiGearCard.STATE_SPBST_LIVE 改成 true
+	# T952：原来写了没生效的六个都接上了；1320 查不到原版要给什么，照写没有
+	for r in [[25, "敏捷 −5%"], [103, "敏捷 −22%"], [178, "六维 −5%"], [227, "敏捷 −5%"], [241, "敏捷 −11%"], [834, "物攻"], [1320, "没有数值效果"]]:
+		_check("%d 接上后写实数" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
+	# 状态上的 passiveSPBST 减伤：结算读不读跟 XTianqiGearCard.STATE_SPBST_LIVE 一致（T952 起读）
 	_wear(a, [])
 	var b6 := a.sparam(6)
 	_wear(a, [1021])
 	_check("状态减伤标签：结算读不读跟开关一致", (absf(a.sparam(6) - b6) > 0.001) == C.STATE_SPBST_LIVE, [b6, a.sparam(6)])
 	for id in [115, 285, 854, 963]:
-		_check("%d 减伤没生效就不写" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)) == "没有数值效果" and C.state_effect(XDB.rec("States", id)) == "")
+		_check("%d 减伤写出来" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)).contains("承伤 −") and C.state_effect(XDB.rec("States", id)).contains("承伤 −"), XTianqiStateTip.effect_text(XDB.rec("States", id)))
 	# 脚本里才有的条件照留
 	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下一招：伤害 +30%"]]:
 		_check("%d 条件没丢" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
@@ -369,15 +369,15 @@ func _merged(s: XState, a: XActor) -> void:
 	# 换刃：身上有的时候，行动一次就没
 	var foe: XEnemy = lg.enemies[0]
 	a.add_state(10813)
-	var had: bool = a.state_ids.has(10813) and a.cri >= 1.0
+	var had: bool = a.state_ids.has(10813) and lg.item_cri(a, XDB.rec("Skills", 1), foe) >= 1.0
 	lg.act(a, XDB.rec("Skills", 1), foe)
-	_check("换刃行动一次就没，写「下一击」", had and not a.state_ids.has(10813) and tip.call(10813) == "下一击：暴击率 +100%", [had, a.state_ids.has(10813), tip.call(10813)])
+	_check("换刃行动一次就没，写「下一击」", had and not a.state_ids.has(10813) and tip.call(10813) == "下一击必定暴击", [had, a.state_ids.has(10813), tip.call(10813)])
 	for id in [2721, 10813, 973]:  # 2721 是回合末才算的，作对照：证明这样放确实挂得上
 		_wear(a, [])
 		var tmp: Dictionary = XDB.rec("Skills", 10728).duplicate(true)
 		tmp.effects = [{"code": 21, "dataId": id, "value1": 1.0, "value2": 0.0}]
 		lg.act(a, tmp, a)
-		print("自己放招挂 %d：放完还在=%s" % [id, a.state_ids.has(id)])
+		_check("自己放招挂 %d：放完还在" % id, a.state_ids.has(id), a.state_ids)
 	_wear(a, [])
 	# 蛊毒：小怪每回合 72% 生命上限，首领封 5%
 	_check("蛊毒写 72% 带首领封顶", tip.call(181) == "每回合受到最大生命 72% 持续伤害（对首领每回合至多 5%）", tip.call(181))
@@ -414,7 +414,7 @@ func _merged(s: XState, a: XActor) -> void:
 	for w in [[637, "伤害 +25%"], [637, "爆伤 +25%"], [740, "伤害 +25%"], [740, "爆伤 +50%"], [810, "伤害 +30%"], [810, "爆伤 +50%"], [846, "爆伤 +30%"], [846, "暴击率 −10%"], [1838, "伤害 +30%"]]:
 		_check("%d 写了 %s" % w, tip.call(w[0]).contains(w[1]), tip.call(w[0]))
 	_wear(a, [])
-	# 紫罗兰能量：备注写了奥术、物理各 +20%，结算只认第一个
+	# 紫罗兰能量：备注写了奥术、物理各 +20%，T952 起两个都算
 	_wear(a, [])
 	var hit := func(e: int) -> float:
 		var item: Dictionary = XDB.rec("Skills", 1).duplicate(true)
@@ -423,10 +423,10 @@ func _merged(s: XState, a: XActor) -> void:
 		return float(XDamage.calculate(item, a, foe, {"preview": true, "variance": false, "critical": false, "rawValue": 100000.0, "vars": lg.vars(), "battleRound": 1, "tianqi_logic": lg}).value)
 	_four(a)
 	_wear(foe, [])
-	var base := [hit.call(1), hit.call(6)]
+	var base := [hit.call(1), hit.call(7)]
 	_wear(a, [119])
-	var now := [hit.call(1), hit.call(6)]
-	_check("紫罗兰能量：结算只加物理，奥术没加，卡面照实", now[0] > base[0] * 1.05 and is_equal_approx(now[1], base[1]) and tip.call(119).contains("物理伤害 +20%") and not tip.call(119).contains("奥术"), [base, now, tip.call(119)])
+	var now := [hit.call(1), hit.call(7)]
+	_check("紫罗兰能量：物理、奥术都加，卡面照实", now[0] > base[0] * 1.05 and now[1] > base[1] * 1.05 and tip.call(119).contains("物理") and tip.call(119).contains("奥术") and tip.call(119).contains("+20%"), [base, now, tip.call(119)])
 	_wear(a, [])
 
 

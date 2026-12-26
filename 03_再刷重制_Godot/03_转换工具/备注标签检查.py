@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """T941：启封里「写了没生效」的备注标签全库检查。装备、状态、技能的生效备注（原表＋abyss_gear.json＋skill_rework.json，tune 全开）逐条过：
   位置：只从技能备注读的标签（passiveSPBST 之类）写在装备或状态上，没人读；元素增幅（Element Amplify）写在技能上也没人读；
-  写法：标签的样子对、解析器却不认（冒号后多空格或少空格、等号两侧空格、少正负号、拼错属性名）；
+  写法：标签的样子对、解析器却不认（冒号后多空格或少空格、等号两侧空格、少正负号、拼错属性名、元素号带前导 0）；
+  说明：状态 <StateNote> 里写了「属性 = ±数」，数据却什么都没有（T952，虚弱剧毒 178 那种把数写进说明的）；
   重名：按标签名存的（必中、招式增伤、开场状态、消耗），同一件写几条只留最后一条；
   套装：卡面写了「套装(n)」，却没有套装登记。
 已知不修的登记在 备注标签检查_已知.json（键 → 理由），新冒出来的就报错；登记了却已经不在的只提示。
@@ -158,9 +159,11 @@ def faults(key, note):
     """这份备注里没人读的：[(类, 原文)]"""
     out, kind = [], key.split(":")[0]
     if kind != "skill":
-        out += [("位置", m[0]) for m in SKILL_ONLY.finditer(note)]
+        # T952 起状态上的 passiveSPBST 有结算读（XTianqiGearCard.state_spbst），装备上的照旧没人读
+        out += [("位置", m[0]) for m in SKILL_ONLY.finditer(note) if not (kind == "state" and m[1].startswith("passiveSPBST"))]
     else:
         out += [("位置", m[0]) for m in NOT_SKILL.finditer(note)]
+    out += [("写法", m[0]) for m in re.finditer(r"(?i)<Element (?:Amplify|Magnify|Reflect) 0\d+:[^>\n]*>", note)]
     for m in re.finditer(r"<[^<>\n]*>", note):
         for like, good in FORMS:
             if like.match(m[0]):
@@ -172,6 +175,9 @@ def faults(key, note):
         rows[m[1]].append(m[2].strip())
     out += [("重名", "<%s> %s" % (k, "／".join(v))) for k, v in rows.items() if len(set(v)) > 1]
     if kind == "state":
+        m = re.search(r"(?s)<StateNote>(.*?)</StateNote>", note)
+        if m and "<G_ShuXing>" not in note:
+            out += [("说明", l.strip()) for l in m[1].split("\n") if SX.search(l.strip()) or re.fullmatch(r"(?i)(?:atk|def|mat|mdf|agi|luk|mhp|mmp)\s*[=＝]\s*[+-]?\d+", l.strip())]
         on = False
         for line in note.split("\n"):
             if re.search(r"(?i)<G_ShuXing>", line):

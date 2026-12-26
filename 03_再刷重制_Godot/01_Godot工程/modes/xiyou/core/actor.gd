@@ -1889,6 +1889,7 @@ func _sparam_now(i: int) -> float:
 	var v := traits_pi(TRAIT_SPARAM, i)
 	for m in passive_values(_tag("passiveSPBST", i)):
 		v += _num(m) * 0.01
+	v += XTianqiGearCard.state_spbst(self, i)  # T952：状态上的减伤（西游档恒 0）
 	v = (v + XTianqiSuitFixed.merge_value(self,"sparam",i,false, XEquipSuits.value(self,"sparam",i,false))/100) * XTianqiSuitFixed.merge_value(self,"sparam",i,true, XEquipSuits.value(self,"sparam",i,true))
 	if i == 6 or i == 7:
 		return XWeakChallenge.sparam(self, i, XCat.sparam(self, i, additive_rate(TRAIT_SPARAM, i, v, [])))  # 弱者挑战 sparam 包装：10357 承伤 ×0.5

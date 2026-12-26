@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的；T952：状态上写了没生效的
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941, "T952": XTianqiBase.TUNE_T952}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -1109,7 +1109,11 @@ static func _elem_id_of(name: String) -> int:
 	return int(_elem_name_ids.get(name.to_upper().strip_edges(), 0))
 
 
-## T451：按行解析 YEP_ElementCore / YEP_X_CriticalControl 备注标签（与 xiyou_export.py parse_yep 100% 同口径）
+## T952：改写表把几个 <Element Amplify> 写在同一行，按行只认得到第一个（18 个状态只加了物理或火焰）。true＝每个标签单独读；false＝回到只认第一个
+static var YEP_ALL_TAGS := true
+
+
+## T451：解析 YEP_ElementCore / YEP_X_CriticalControl 备注标签（单个标签的写法与 xiyou_export.py parse_yep 同口径；原表没有一行写几个的）
 static func parse_yep(note: String) -> Dictionary:
 	var amp := {}
 	var ampn := {}
@@ -1117,7 +1121,7 @@ static func parse_yep(note: String) -> Dictionary:
 	var reflect := {}
 	var crit := 0.0
 	var multi := []
-	for raw_line in note.split("\n"):
+	for raw_line in (note.replace("<", "\n<") if YEP_ALL_TAGS else note).split("\n"):
 		var line := raw_line.strip_edges(false, true)
 		var m := _yep_c1.search(line)
 		if m != null:
@@ -2130,6 +2134,64 @@ static func boss_turns(e, id: int, n: int) -> int:
 		"ceil":
 			return maxi(1, ceili(n / 2.0))
 	return n
+
+
+## ---- T952「下一击」：状态行 next_strike ----
+## "crit"＝下一招伤害招整招必暴；"use"＝加成照状态自己的数据算，只管用掉。挂上的那次行动不算用掉；轮到自己主动放伤害招才吃，那次行动收尾去掉
+## （防御、道具、不造成伤害的招不吃也不耗，同牛马之魂）。必暴的范围照匿影术：追加、再次释放跟着主招；反击、强制行动、专属派生不吃也不耗。
+## 数据回退：XTianqiBase.TUNE_T952＝false
+const NEXT_META := "xtq_next"
+
+
+static func next_strike_of(id) -> String:
+	return str(_states.get(int(id), {}).get("next_strike", ""))
+
+
+## 开一次行动帧（XBattleLogic._act_body、强制行动）：had＝行动前身上的状态，ids＝这次要用掉的。强制行动传空招，只开帧不用掉。返回外层那帧，给 next_end 还原
+static func next_begin(logic, u, skill) -> Dictionary:
+	var prev: Dictionary = logic.get_meta(NEXT_META, {})
+	if not cards_flag() or not cards_on():
+		return prev
+	var ids := []
+	if skill is Dictionary and not skill.is_empty() and _deals_damage(logic, skill):
+		ids = u.state_ids.filter(func(id): return next_strike_of(id) != "")
+	logic.set_meta(NEXT_META, {"u": u, "had": u.state_ids.duplicate(), "ids": ids})
+	return prev
+
+
+static func next_end(logic, u, prev: Dictionary, acted: bool) -> void:
+	if not logic.has_meta(NEXT_META):
+		return
+	var f: Dictionary = logic.get_meta(NEXT_META)
+	if acted:
+		for id in f.get("ids", []):
+			if u.state_ids.has(id) and not XTianqiQiyinRule.keeps_state(logic, int(id), u):
+				logic._state_remove(u, int(id), true)
+	if prev.is_empty():
+		logic.remove_meta(NEXT_META)
+	else:
+		logic.set_meta(NEXT_META, prev)
+
+
+## XBattleLogic.item_cri：1＝必暴，0＝不管。没人在行动（选招估伤）时按下一招就用掉算
+static func next_crit(logic, u) -> int:
+	if u == null or not cards_flag() or not cards_on() or counter_depth > 0:
+		return 0
+	var f: Dictionary = logic.get_meta(NEXT_META, {})
+	if not f.is_empty() and (not is_same(f.u, u) or XTianqiWeakAffix.in_derived(logic)):
+		return 0
+	for id in (u.state_ids if f.is_empty() else f.ids):
+		if next_strike_of(id) == "crit":
+			return 1
+	return 0
+
+
+## XBattleLogic._tick_states 行动收尾：自己在这次行动里给自己挂的、只管一次行动的状态，这次收尾不算（君岑 812 的防守原来当场就没）
+static func fresh_self_state(logic, b, id: int) -> bool:
+	if not XTianqiBase.TUNE_T952 or not cards_flag() or not cards_on():
+		return false
+	var f: Dictionary = logic.get_meta(NEXT_META, {})
+	return not f.is_empty() and is_same(f.u, b) and not f.had.has(id) and int(XDB.rec("States", id).get("maxTurns", 0)) == 1 and not XTianqiLedger.state_by_other(b, id)
 
 
 ## 状态行 end_on_act：带着它的人正常行动一次就解除（反击、强制放招不算），回合数照旧当上限（炭治郎潮压：首领先出手的回合挂上，也能管到它下一次行动）

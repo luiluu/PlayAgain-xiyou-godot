@@ -344,6 +344,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiCombat._boss_troop_ids.clear()
 	XTianqiCombat._boss_memo.clear()
 	XTianqiGearCard._state_text_memo.clear()
+	XTianqiGearCard._spbst_memo.clear()
 	# 选招缓存与跨档运行态／待结标记
 	XTianqiEnemyAI.note_decision(null, null, [])
 	XTianqiMaSpar.running = false

@@ -1766,6 +1766,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		skill = XTianqiWeakB1C.view(self, u, skill)  # 卡 1C（T857）：此刻的形态（赊刀、收网）
 		skill = XTianqiWeakB5A.view(self, u, skill)  # 卡 5A（T885）：花木兰怒战随兵器
 	XTianqiTierDvup.note_act(self, u, skill)  # T939：再次释放的另号招（换招、变招之后）按这一招的档次吃技能增伤
+	var next_prev := XTianqiSkills.next_begin(self, u, skill)  # T952「下一击」
 	logs.append_array(XTianqiWeakB1C.take_logs(self))
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：开一根（act 末尾 root_end 收）
 	XTianqiQiyinRule.on_act(self, u, skill)  # 七印祭坛限时：记我方本回合放了几个技能
@@ -1908,6 +1909,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 			_tick_states(u, 1)
 		if not skipped:
 			XTianqiSkills.act_spent(self, u)  # 状态行 end_on_act：正常行动一次后解除（潮压）
+	XTianqiSkills.next_end(self, u, next_prev, started and not skipped)  # T952：下一击吃完就没
+	if started:
 		_mastery_end(u, logs)
 		XMira.liberate(self, u, skill)  # 米拉 endAction 包装（原 endAction 之后）：解放·黑龙
 		XNanoha.finish(self, u)  # 奈叶 endAction 包装（原 endAction 之后，米拉、渡鸦、镜流、甚尔在里层）：队友击杀给奈叶永久生命／魔法
@@ -2585,6 +2588,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 		_cleared[u] = true
 	var before := _movable_snapshot()
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：强制行动也算一次行动
+	var next_prev := XTianqiSkills.next_begin(self, u, {})  # T952：强制行动不吃也不耗「下一击」
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：强制行动也算一次行动
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-2）：强制行动建 #24 饮魔行动帧，收尾确认序列延迟阵亡
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
@@ -2617,6 +2621,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XAlienBattle.finish(self, logs)
 	XMira.pay_hp(u, skill)
 	_tick_states(u, 1)
+	XTianqiSkills.next_end(self, u, next_prev, false)
 	_mastery_end(u, logs)
 	XMira.liberate(self, u, skill)
 	XNanoha.finish(self, u)
@@ -3839,6 +3844,8 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	var wv := XTianqiWeakC2B.crit_verdict(self, u)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：整招必暴／整招不暴（本来就必暴的照旧）
 	if wv == 0:
 		wv = XTianqiWeakB3A.crit_verdict(self, u)  # 曼德斯「匿影术」（T905）：没露馅的下一招整招必暴
+	if wv == 0:
+		wv = XTianqiSkills.next_crit(self, u)  # T952：换刃、雾蕴杀意的下一击
 	if wv != 0 and cri < 1.0:
 		cri = 1.0 if wv > 0 else 0.0
 	return maxf(0.0, cri)
@@ -4781,6 +4788,8 @@ func _tick_states(b: XBattler, timing: int) -> void:
 			continue
 		if XTianqiQiyinRule.keeps_state(self, id, b):  # 七印祭坛不愈：减益不到期
 			continue
+		if timing == 1 and XTianqiSkills.fresh_self_state(self, b, id):  # T952：挂上的那次行动收尾不算用掉
+			continue
 		b.state_turns[id] = int(b.state_turns.get(id, 1)) - 1
 		if b.state_turns[id] <= 0:
 			_state_remove(b, id, true)
@@ -4847,6 +4856,8 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	var prayer_block := XAlienBattle.prayer_regen_block(b)
 	var rr: Array = b.regen_rates(prayer_block) if b is XEnemy else [b.hrg - prayer_block if prayer_block != 0.0 else b.hrg, b.rec, false]
 	var b_rec: float = rr[1]
+	if float(rr[0]) < 0.0 and b.state_ids.has(53) and XTianqiBase.TUNE_T952 and XTianqi.active(state):
+		b_rec = maxf(b_rec, 1.0)  # T952：重伤受疗 ×0 只挡回复，不能连中毒灼烧的扣血也免掉
 	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（没到级加 0）
 	# 导入角色平衡：导入角色附加的状态里负的 HP 再生率（持续伤害）那部分 ×0.01（向下取整），其余照常；
 	# 两个值都按原顺序先乘 rec 再 floor，之后才拆出导入部分缩放（installImportedBalanceRuntime.js:496／506）

@@ -466,6 +466,8 @@ static func turns_text(st: Dictionary) -> String:
 		return "3 回合" if note.contains("cuoshi2") else "2 回合"
 	if note.to_lower().contains("<permanent>"):
 		return "常驻"
+	if XTianqi.active(XState.current) and XTianqiSkills.next_strike_of(int(st.get("id", 0))) != "" and int(st.get("autoRemovalTiming", 0)) == 0:
+		return "打出下一击为止"  # T952
 	var auto := int(st.get("autoRemovalTiming", 0))
 	var min_t := int(st.get("minTurns", 0))
 	var max_t := int(st.get("maxTurns", 0))

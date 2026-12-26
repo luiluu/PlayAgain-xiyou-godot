@@ -381,7 +381,7 @@ func sparam(i: int) -> float:
 	return _still_read(1, i) if STILL_MEMO and _still_depth > 0 else _sparam_now(i)
 
 func _sparam_now(i: int) -> float:
-	return super.sparam(i) * warehouse_rate()
+	return (super.sparam(i) + XTianqiGearCard.state_spbst(self, i)) * warehouse_rate()  # T952：状态上的减伤（西游档恒 0）
 
 ## T332（D249 乙，r1 返修）＋T405（D273）：回合末 HP 再生用的 [hrg, rec, 天启篇拆算]。drop＝不算的负再生（异化逆祷挡掉的那部分，原值 ≤0）。
 ## 天启篇（XTianqiCombat.regen_unscaled）且再生特性里有负值时：照 T285 xparam_parts 把特性 22-7 拆成正值 pos 与负值 neg，

@@ -1214,8 +1214,27 @@ const STATE_LEAD := {230: "下次出手：", 973: "下一击：", 10813: "下一
 
 
 ## 状态备注上的 <passiveSPBST6/7: −N%>（大海庇护 115、寒霜屏障 285、秋蝉识名 854、真言护盾 963、打不倒我 1021 的减伤）：
-## 结算 XActor.sparam 只从技能上收这个标签，挂在状态上不生效，所以不写。战斗接上以后改成 true（专项 xiyou_tianqi_state_text 会红着提醒）
-static var STATE_SPBST_LIVE := false
+## T952 起结算也收状态上的（state_spbst，我方、敌方都算，跟技能上的同标签相加）；结算和说明同看这个开关。false＝回到不减、说明不写
+static var STATE_SPBST_LIVE := true
+static var _spbst_memo := {}
+
+
+## 身上各状态 <passiveSPBSTi> 之和（XActor／XEnemy._sparam_now 加进去）；西游档恒 0
+static func state_spbst(b: XBattler, i: int) -> float:
+	if not STATE_SPBST_LIVE or not XTianqi.active(XState.current):
+		return 0.0
+	var v := 0.0
+	for id in b.state_ids:
+		var note := str(XDB.rec("States", id).get("note", ""))
+		var row = _spbst_memo.get(note)
+		if row == null:
+			row = {}
+			if note.contains("<passiveSPBST"):
+				for m in _rx("<passiveSPBST(\\d):\\s*([+-]?[\\d.]+)%?\\s*>").search_all(note):
+					row[int(m.get_string(1))] = float(row.get(int(m.get_string(1)), 0.0)) + float(m.get_string(2)) / 100.0
+			_spbst_memo[note] = row
+		v += float(row.get(i, 0.0))
+	return v
 
 
 static func _dead_spbst(st: Dictionary) -> bool:
@@ -2658,6 +2677,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		if big > 1.0 and not p.extra.any(func(e): return str(e.text).contains("体型")):
 			kv.append({"label": "附加", "text": "战斗中体型变为 %s 倍" % _n(big), "color": XUiSkin.TEXT})
 		kv.append_array(rule_rows(src))
+		kv.append_array(skill_pool_rows(obj, st, own))
 		kv.append_array(grow)
 		for g in p.growth:
 			kv.append({"label": "成长", "text": g, "color": XUiSkin.UP})
@@ -2724,6 +2744,30 @@ static func fix_typo(t: String) -> String:
 			t = t.replace(k, TYPO[k])
 	t = _rx("^位圣贤").sub(t, "一位圣贤")
 	return _rx("^种纯步兵武器").sub(t, "一种纯步兵武器")
+
+
+## T952：技能伤害、持某武器时伤害、指定技能伤害在总账里是同一池，一件合计封顶（装备 12%）；分开写各自封到顶，加起来超了就补一句。false＝不补
+static var SKILL_POOL_NOTE := true
+
+
+static func skill_pool_rows(obj: Dictionary, st: Dictionary, own: Array) -> Array:
+	if not SKILL_POOL_NOTE or not XTianqiLedger.split_caps_on():
+		return []
+	var cap := XTianqiLedger.split_cap_line(XTianqiLedger._base_gear_bucket(obj), "skill_pct")
+	var top := {}
+	for k in st:
+		if _cap_field(str(k)) == "skill_pct":
+			var g := str(k).get_slice(":", 0)
+			top[g] = maxf(float(top.get(g, 0.0)), float(st[k]))
+	var sum := 0.0
+	for g in top:
+		sum += float(top[g])
+	if cap < 0.0 or top.size() < 2 or sum <= cap + 1e-6:
+		return []
+	var names := own.filter(func(it): return _cap_field(str(it.get("key", ""))) == "skill_pct").map(func(it): return str(it.name))
+	if names.size() < 2:
+		return []
+	return [{"label": "附加", "text": "%s合计最多 +%s%%" % ["、".join(PackedStringArray(names)), _n(cap * 100.0)], "color": XUiSkin.TEXT}]
 
 
 ## 同一句只写一遍；连着几行同名目只第一行写
