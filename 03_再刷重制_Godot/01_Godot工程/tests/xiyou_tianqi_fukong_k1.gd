@@ -486,7 +486,7 @@ func _test_auto_roar_three_step() -> void:
 
 	var spike := XDB.rec("Skills", XTianqiFukong.MM_FLYING_SPIKE)
 	var logs := logic.run_turn({mm: [spike, e]})
-	var roar_fired: bool = logs.any(func(l): return str(l.get("text", "")).contains("挣脱"))
+	var roar_fired: bool = logs.any(func(l): return str(l.get("text", "")).contains("发出咆哮，净化了身上的减益"))
 	var spike_fired: bool = logs.any(func(l): return str(l.get("type", "")) == "hit" and is_same(l.get("user"), mm) and int(l.get("skill", {}).get("id", 0)) == XTianqiFukong.MM_FLYING_SPIKE)
 	check("auto_roar_hard_control", roar_fired and spike_fired
 			and not mm.state_ids.has(stun_id) and logic.can_move(mm)
