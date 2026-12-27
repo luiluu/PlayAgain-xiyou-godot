@@ -92,7 +92,7 @@ func _roll() -> void:
 		var keys := list.map(func(a): return str(a.key))
 		layers_ok = layers_ok and _layer_count(list, "special") <= 3 and _layer_count(list, "legendary") <= 2 and keys.size() == _unique(keys)
 		for a in list:
-			var layer := str(T.affix(str(a.key)).layer)
+			var layer := str(T.affix(str(a.key)).get("layer", ""))
 			var cands := XTianqiAffixRoll.layer_candidates(it, layer)
 			if XTianqiSkillAffix.is_entry(a):   # T900：技能等级词条默认开，不在表的候选池里，由 extend 按同样的阶、栏位、品质补进来
 				skill_n += 1
@@ -216,13 +216,23 @@ func _merchant() -> void:
 	_check("treasure_item", got is Dictionary and _layer_count(got.get("tianqi_affixes", []), "special") >= 1, got if got is String else got.get("tianqi_affixes"))
 	_check("treasure_paid", XAbyssMerchant.balance(s, key) == 290 and int(XAbyssMerchant.run(s).used) == 1 and s.gear.has(got))
 	var choices := XTianqiMerchant.collection_choices(s, g)
-	_check("collection_choices", not choices.is_empty() and choices.all(func(c): return str(T.affix(str(c.key)).layer) == "legendary"), choices)
-	var pick: Dictionary = choices.filter(func(c): return not c.rare)[0]
+	var party_ids := XTianqiWeakAffix.party_ids(s)
+	var normal_choices := choices.filter(func(c): return not bool(c.get("weak", false)))
+	var weak_choices := choices.filter(func(c): return bool(c.get("weak", false)))
+	var weak_ok := true
+	for c in weak_choices:
+		var wk := XTianqiMerchant.weak_key(str(c.key))
+		if wk == "" or wk != str(c.get("weak_key", "")) or not XTianqiWeakAffix.enabled(wk) or not party_ids.has(int(XTianqiWeakAffix.entry(wk).get("actor", 0))):
+			weak_ok = false
+	_check("collection_choices", not normal_choices.is_empty()
+		and normal_choices.all(func(c): return str(T.affix(str(c.key)).get("layer", "")) == "legendary")
+		and weak_ok, choices)
+	var pick: Dictionary = normal_choices.filter(func(c): return not bool(c.get("rare", false)))[0]
 	var got2 = XTianqiMerchant.draw(s, "collection", g, str(pick.key))
 	_check("collection_item", got2 is Dictionary and (got2.tianqi_affixes as Array).any(func(a): return str(a.key) == str(pick.key))
 		and XTianqiAffixRoll.tier_of(got2) >= 3 and XQuality.grade(got2) >= 5)
 	_check("collection_paid", XAbyssMerchant.balance(s, key) == 230)
-	var rare: Array = choices.filter(func(c): return c.rare)
+	var rare: Array = normal_choices.filter(func(c): return bool(c.get("rare", false)))
 	if not rare.is_empty():
 		_check("rare_cost", int(rare[0].cost) == 100)
 	var got3 = XTianqiMerchant.draw(s, "treasure", g)
