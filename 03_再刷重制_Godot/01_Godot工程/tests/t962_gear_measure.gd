@@ -12,27 +12,28 @@ const SEEDS := ["0961", "0962", "0963"]
 const CAST_SAMPLES := 16
 const ROUNDS := 6
 
-## [标签, 穿戴装备组, 脱下对照装备组, 技能ID, 角色ID, 等级, 是否通用书(对比最强打法时移出), 是否8套套装(分三列量)]
+## [标签, 穿戴装备组, 脱下对照装备组, 技能ID, 角色ID, 等级, 是否通用书(对比最强打法时移出), 是否8套套装(分三列量), 是否计入折算1x血量DoT]
+## 注：需特定武器类型才可施放的防具招（459/463/789/791/954/956），戴与脱两侧同配一把无特效白板武器（7斧/6拳/10枪/11刀），避免 can_use 为假退化成普攻。
 const CASES := [
-	["weapon:472 传承:乱披风(狂风斧法全体+再放+30%二放)", ["weapon:472"], [], 2260, 15, 25, false, false],
-	["armor:488 格斗天王(升龙拳追放碎骨腿)", ["armor:488"], [], 463, 3, 30, true, false],
-	["armor:506 猛烈之裤(猛击全体挂猛击之伤)", ["armor:506"], [], 459, 3, 30, true, false],
-	["weapon:196 锋芒(一闪追放全体锋芒+3%DoT)", ["weapon:196"], [], 122, 3, 15, true, false],
-	["armor:942 斩击护腕(斩杀+1段)", ["armor:942"], [], 791, 3, 35, true, false],
-	["armor:1002 怪物猎人之帽(精准射杀+1段)", ["armor:1002"], [], 789, 3, 35, true, false],
-	["armor:1003 瞄准短裤(精准射杀+1段)", ["armor:1003"], [], 789, 3, 35, true, false],
-	["armor:1052 风动法帽(肆虐之风+1段且魔攻+5%)", ["armor:1052"], [], 787, 43, 40, true, false],
-	["套装·冰雪丝绸(2)(冻结术再放+30%)", ["armor:932", "armor:933"], ["armor:932"], 785, 43, 35, true, true],
-	["套装·淤泥智者(2)(土崩术+1段)", ["armor:943", "armor:944"], ["armor:943"], 786, 43, 35, true, true],
-	["套装·爆炎术士(2)(炎爆术再放+30%)", ["armor:1564", "armor:1565"], ["armor:1564"], 948, 43, 50, true, true],
-	["套装·血月(3)(汲血斩再放1次)", ["armor:1568", "armor:1569", "armor:1570"], ["armor:1568", "armor:1569"], 956, 3, 50, true, true],
-	["套装·大地祭祀(2)(地震术再放+残血必暴)", ["armor:1576", "armor:1577"], ["armor:1576"], 950, 43, 50, true, true],
-	["套装·英勇(2)(断头台再放1次)", ["armor:1595", "armor:1596"], ["armor:1595"], 954, 3, 50, true, true],
-	["套装·自然先知(2)(风魔炮50%随机再放2次)", ["armor:1597", "armor:1598"], ["armor:1597"], 951, 43, 50, true, true],
-	["套装·秘典(2)(奥术冲击再放1次)", ["armor:1602", "armor:1603"], ["armor:1602"], 947, 43, 50, true, true],
-	["【叠戴】1002+1003(精准射杀+2段)", ["armor:1002", "armor:1003"], [], 789, 3, 35, true, false],
-	["【叠戴】1008+1052(肆虐之风+2段)", ["armor:1008", "armor:1052"], [], 787, 43, 40, true, false],
-	["【叠戴】488+574(升龙拳追放2段碎骨腿)", ["armor:488", "armor:574"], [], 463, 3, 30, true, false],
+	["weapon:472 传承:乱披风(狂风斧法全体+再放+30%二放)", ["weapon:472"], [], 2260, 15, 25, false, false, false],
+	["armor:488 格斗天王(升龙拳追放碎骨腿)", ["weapon:6", "armor:488"], ["weapon:6"], 463, 3, 30, true, false, false],
+	["armor:506 猛烈之裤(猛击全体挂猛击之伤)", ["weapon:7", "armor:506"], ["weapon:7"], 459, 3, 30, true, false, true],
+	["weapon:196 锋芒(一闪追放全体锋芒+3%DoT)", ["weapon:196"], ["weapon:11"], 122, 3, 15, true, false, true],
+	["armor:942 斩击护腕(斩杀+1段)", ["weapon:7", "armor:942"], ["weapon:7"], 791, 3, 35, true, false, false],
+	["armor:1002 怪物猎人之帽(精准射杀+1段)", ["weapon:10", "armor:1002"], ["weapon:10"], 789, 3, 35, true, false, false],
+	["armor:1003 瞄准短裤(精准射杀+1段)", ["weapon:10", "armor:1003"], ["weapon:10"], 789, 3, 35, true, false, false],
+	["armor:1052 风动法帽(肆虐之风+1段且魔攻+5%)", ["armor:1052"], [], 787, 43, 40, true, false, false],
+	["套装·冰雪丝绸(2)(冻结术再放+30%)", ["armor:932", "armor:933"], ["armor:932"], 785, 43, 35, true, true, false],
+	["套装·淤泥智者(2)(土崩术+1段)", ["armor:943", "armor:944"], ["armor:943"], 786, 43, 35, true, true, false],
+	["套装·爆炎术士(2)(炎爆术再放+30%)", ["armor:1564", "armor:1565"], ["armor:1564"], 948, 43, 50, true, true, false],
+	["套装·血月(3)(汲血斩再放1次)", ["weapon:11", "armor:1568", "armor:1569", "armor:1570"], ["weapon:11", "armor:1568", "armor:1569"], 956, 3, 50, true, true, false],
+	["套装·大地祭祀(2)(地震术再放+残血必暴)", ["armor:1576", "armor:1577"], ["armor:1576"], 950, 43, 50, true, true, false],
+	["套装·英勇(2)(断头台再放1次)", ["weapon:7", "armor:1595", "armor:1596"], ["weapon:7", "armor:1595"], 954, 3, 50, true, true, false],
+	["套装·自然先知(2)(风魔炮50%随机再放2次)", ["armor:1597", "armor:1598"], ["armor:1597"], 951, 43, 50, true, true, false],
+	["套装·秘典(2)(奥术冲击再放1次)", ["armor:1602", "armor:1603"], ["armor:1602"], 947, 43, 50, true, true, false],
+	["【叠戴】1002+1003(精准射杀+2段)", ["weapon:10", "armor:1002", "armor:1003"], ["weapon:10"], 789, 3, 35, true, false, false],
+	["【叠戴】1008+1052(肆虐之风+2段)", ["armor:1008", "armor:1052"], [], 787, 43, 40, true, false, false],
+	["【叠戴】488+574(升龙拳追放2段碎骨腿)", ["weapon:6", "armor:488", "armor:574"], ["weapon:6"], 463, 3, 30, true, false, false],
 ]
 
 
@@ -119,7 +120,7 @@ func _set_suit_mode(mode: String, zero_tpl: Dictionary) -> void:
 			XTianqiGearBookFx.ENABLED = true
 
 
-func _measure_cast(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String) -> Dictionary:
+func _measure_cast(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String, include_dot: bool) -> Dictionary:
 	var lg := _setup_battle(s, troop_id, seed_s)
 	var sum := 0.0
 	var hits := 0
@@ -139,23 +140,26 @@ func _measure_cast(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String
 			if e.is_state_affected(1):
 				e.remove_state(1)
 			e.hp = e.mhp
-		var hp0 := 0.0
-		for e in alive_e:
-			hp0 += float(e.hp)
 		var t = alive_e[0]
 		for r in lg.act(a, sk, t):
 			if r is Dictionary and r.get("type") == "hit" and not is_same(r.get("target"), a):
+				sum += maxf(0.0, float(r.get("hp", 0.0)))
 				hits += 1
-		lg.end_turn()
-		var hp1 := 0.0
-		for e in alive_e:
-			hp1 += float(e.hp)
-		sum += maxf(0.0, hp0 - hp1)
+		if include_dot:
+			var hp_pre := 0.0
+			for e in alive_e:
+				hp_pre += float(e.hp)
+			lg.end_turn()
+			var hp_post := 0.0
+			for e in alive_e:
+				hp_post += float(e.hp)
+			# 百分比 DoT 在 measure_hp_mult=1000 木桩上按 1000x 最大生命扣血，除回 1x 真实血量以免失真
+			sum += maxf(0.0, hp_pre - hp_post) / maxf(1.0, XEnemy.measure_hp_mult)
 	lg.end_battle(1)
 	return {"avg": sum / float(CAST_SAMPLES), "hits": float(hits) / float(CAST_SAMPLES)}
 
 
-func _measure_dpt(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String, mode: String, is_book: bool) -> Dictionary:
+func _measure_dpt(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String, mode: String, is_book: bool, include_dot: bool) -> Dictionary:
 	var had := a.skill_ids.has(sid)
 	if mode == "book" and not had and sid != 2260:
 		a.learn_skill(sid)
@@ -179,9 +183,6 @@ func _measure_dpt(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String,
 			if e.is_state_affected(1):
 				e.remove_state(1)
 			e.hp = e.mhp
-		var hp0 := 0.0
-		for e in alive_e:
-			hp0 += float(e.hp)
 		var sk: Dictionary
 		var t = alive_e[0]
 		if mode == "book":
@@ -207,12 +208,18 @@ func _measure_dpt(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String,
 				sk = best_sk
 		var sn := str(sk.get("name", ""))
 		used_names[sn] = int(used_names.get(sn, 0)) + 1
-		lg.act(a, sk, t)
-		lg.end_turn()
-		var hp1 := 0.0
+		for r in lg.act(a, sk, t):
+			if r is Dictionary and r.get("type") == "hit" and not is_same(r.get("target"), a):
+				total_dmg += maxf(0.0, float(r.get("hp", 0.0)))
+		var hp_pre := 0.0
 		for e in alive_e:
-			hp1 += float(e.hp)
-		total_dmg += maxf(0.0, hp0 - hp1)
+			hp_pre += float(e.hp)
+		lg.end_turn()
+		if include_dot:
+			var hp_post := 0.0
+			for e in alive_e:
+				hp_post += float(e.hp)
+			total_dmg += maxf(0.0, hp_pre - hp_post) / maxf(1.0, XEnemy.measure_hp_mult)
 	lg.end_battle(1)
 	if not had and a.skill_ids.has(sid):
 		a.forget_skill(sid)
@@ -240,6 +247,7 @@ func _run() -> void:
 		var lv: int = row[5]
 		var is_book: bool = row[6]
 		var is_suit: bool = row[7]
+		var include_dot: bool = row[8]
 		var a := _prep_actor(s, aid, lv)
 		for troop_tag in [["1敌", 22], ["3敌", 23]]:
 			var tname: String = troop_tag[0]
@@ -251,19 +259,20 @@ func _run() -> void:
 					for sm in ["only_tpl", "only_fx", "both"]:
 						_set_suit_mode(sm, zero_tpl)
 						_equip(a, on_eq)
-						var cs := _measure_cast(s, a, sid, tid, sd)
-						var db := _measure_dpt(s, a, sid, tid, sd, "book", is_book)
-						var dbe := _measure_dpt(s, a, sid, tid, sd, "best", is_book)
+						var cs := _measure_cast(s, a, sid, tid, sd, include_dot)
+						var db := _measure_dpt(s, a, sid, tid, sd, "book", is_book, include_dot)
+						var dbe := _measure_dpt(s, a, sid, tid, sd, "best", is_book, include_dot)
 						cols[sm] = {
 							"on": roundi(cs.avg),
 							"hits": snappedf(cs.hits, 0.01),
 							"dpt_book": roundi(db.dpt),
 							"dpt_best": roundi(dbe.dpt),
 							"vs_best": snappedf(db.dpt / maxf(1.0, dbe.dpt), 0.01),
+							"book_used": db.used,
 						}
 					_set_suit_mode("both", zero_tpl)
 					_equip(a, off_eq)
-					var c_off_s := _measure_cast(s, a, sid, tid, sd)
+					var c_off_s := _measure_cast(s, a, sid, tid, sd, include_dot)
 					per_seed.append({
 						"seed": sd,
 						"off": roundi(c_off_s.avg),
@@ -274,11 +283,11 @@ func _run() -> void:
 				else:
 					_set_suit_mode("both", zero_tpl)
 					_equip(a, on_eq)
-					var c_on := _measure_cast(s, a, sid, tid, sd)
-					var d_book := _measure_dpt(s, a, sid, tid, sd, "book", is_book)
-					var d_best := _measure_dpt(s, a, sid, tid, sd, "best", is_book)
+					var c_on := _measure_cast(s, a, sid, tid, sd, include_dot)
+					var d_book := _measure_dpt(s, a, sid, tid, sd, "book", is_book, include_dot)
+					var d_best := _measure_dpt(s, a, sid, tid, sd, "best", is_book, include_dot)
 					_equip(a, off_eq)
-					var c_off := _measure_cast(s, a, sid, tid, sd) if sid != 2260 else {"avg": 0.0, "hits": 0.0}
+					var c_off := _measure_cast(s, a, sid, tid, sd, include_dot) if sid != 2260 else {"avg": 0.0, "hits": 0.0}
 					per_seed.append({
 						"seed": sd,
 						"on": roundi(c_on.avg),
@@ -289,6 +298,7 @@ func _run() -> void:
 						"dpt_book": roundi(d_book.dpt),
 						"dpt_best": roundi(d_best.dpt),
 						"vs_best": snappedf(d_book.dpt / maxf(1.0, d_best.dpt), 0.01),
+						"book_used": d_book.used,
 						"best_skills": d_best.used,
 					})
 			print("M962=" + JSON.stringify({"case": lbl, "is_suit": is_suit, "actor": str(a.data().get("name", a.actor_id)), "lv": lv, "mode": tname, "seeds": per_seed}))
