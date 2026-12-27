@@ -11,6 +11,9 @@ extends RefCounted
 const DATA := "res://modes/xiyou/tianqi_data/affix_text.json"
 const T := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 
+## 开关（T955 拍板 4）：true＝吸血词条详情与装备卡 Y 展开写全两层封顶（每段 10%、单次施放合计 20%）；false＝回退旧单层提示且不进 Y 展开
+static var LIFESTEAL_CAST_CAP_TEXT := true
+
 static var _data := {}
 
 
@@ -91,6 +94,8 @@ static func _fills(key: String, tier: int, grade: String, extra: Dictionary) -> 
 	for k in ["cap_total", "cap_per_hit_mhp"]:
 		if a.has(k):
 			f["cap"] = num_text(a[k])
+	if key == "lifesteal":
+		f["cast_cap"] = num_text(XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0))
 	if a.get("condition", {}).has("rate"):
 		f["rate"] = num_text(a.condition.rate)
 	if a.has("turns"):
@@ -177,7 +182,10 @@ static func detail(key: String, tier: int, grade: String, extra := {}) -> String
 	hf["layer"] = str(d.get("layers", {}).get(str(a.get("layer", "")), {}).get("name", ""))
 	hf["grade"] = str(d.get("grades", {}).get(grade, {}).get("name", ""))
 	var head := str(d.get("detail_header_fixed" if _fixed(key) else "detail_header", ""))
-	var lines := [_fill(head, hf), _fill(str(entry(key).get("detail", "")), f)]
+	var dt_tpl := str(entry(key).get("detail", ""))
+	if key == "lifesteal" and (not LIFESTEAL_CAST_CAP_TEXT or not XTianqiAffixBattle.CAPS_V16):
+		dt_tpl = "造成伤害的 {v}% 回复为自身生命；单次回复不超过自身最大生命的 {cap}%。"
+	var lines := [_fill(head, hf), _fill(dt_tpl, f)]
 	if bool(a.get("rare", false)):
 		lines.append(str(d.get("rare", {}).get("detail", "")))
 	var st := str(d.get("stack_text", {}).get(str(a.get("stack", "")), ""))
@@ -186,10 +194,10 @@ static func detail(key: String, tier: int, grade: String, extra := {}) -> String
 	return "\n".join(PackedStringArray(lines))
 
 
-const _DETAIL_RULE_KEYS := ["final_damage", "first_strike", "last_stand", "headhunter", "skill_level", "recast", "combo", "reaction"]
+const _DETAIL_RULE_KEYS := ["final_damage", "first_strike", "last_stand", "headhunter", "skill_level", "recast", "combo", "reaction", "lifesteal"]
 
 
-## 装备 Y 展开「完整说明」时追加的词条规则行（承接短行略去的相加/生效条件，T892 D514）
+## 装备 Y 展开「完整说明」时追加的词条规则行（承接短行略去的相加/生效条件，T892 D514；T955 吸血两层封顶）
 static func detail_rule_rows(obj: Dictionary) -> Array:
 	if not XTianqi.active(XState.current) or obj.is_empty():
 		return []
@@ -199,6 +207,8 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 			continue
 		var k := str(a.get("key", ""))
 		if not (k in _DETAIL_RULE_KEYS):
+			continue
+		if k == "lifesteal" and (not LIFESTEAL_CAST_CAP_TEXT or not XTianqiAffixBattle.CAPS_V16):
 			continue
 		var t := XTianqiWeaponAbsorb.entry_tier(a) if obj.get("qiyin") is Dictionary else int(a.get("tier", 1))
 		var g := str(a.get("grade", "normal"))
@@ -272,12 +282,14 @@ static func desc_base_of(obj: Dictionary) -> String:
 
 ## 列表短标签数组（给仓库、装备候选、进阶选材用）：如 ["四阶", "极"]／["四阶", "稀有"]；非天启或无词条返回 []
 static func item_summary_tags(item: Dictionary) -> Array:
+	var out := []
+	if XTianqiWeakCard.short_tag(item) != "":
+		out.append("专属")  # T958：弱者专属武器列表小标，名字后展示、不与右列数量拼接
 	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on() or not XYunshang.is_robe(item):
-		return []
+		return out
 	var list = item.get("tianqi_affixes", null)
 	if not (list is Array) or (list as Array).is_empty():
-		return []
-	var out := []
+		return out
 	var tn := tier_name(item_tier(item))
 	if tn != "":
 		out.append(tn)

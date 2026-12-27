@@ -637,7 +637,7 @@ static func _is_abyss_or_elite(logic, s: XState) -> bool:
 		var cls := XTianqiSegAlien.class_of(e)
 		if cls in ["abyss", "very_rare", "rare", "guardian"]:
 			return true
-		if XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e):
+		if XTianqiCombat.boss_or(e, XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e)):  # 结算时敌人已倒下，XBossStatus.is_boss 只认活着的
 			return true
 	return false
 
@@ -645,7 +645,7 @@ static func _is_abyss_or_elite(logic, s: XState) -> bool:
 static func _is_dungeon_boss(logic, s: XState) -> bool:
 	var in_dun := int(s.variable(XDungeon.VAR_INSIDE)) > 0
 	for e in logic.enemies:
-		if not e.hidden and (XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e)):
+		if not e.hidden and XTianqiCombat.boss_or(e, XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e)):
 			return in_dun or not XAbyssMerchant.LAYERS.has(int(s.map_id))
 	return false
 
@@ -804,11 +804,13 @@ static func grant_battle(logic) -> Array:
 				var item := make(str(w.key), str(sp.stage), s, rng)
 				if not item.is_empty():
 					s.register_gear(item)
+					var wk := XTianqiWeakAffix.try_drop(item, s)  # T958：破印阶不朽武器掉落同样按规则掷弱者专属
 					s.gear.append(item)
 					if entry == "guardian_first":
 						_mark_guardian(s, int(sp.floor))
 					got.append({"type": "weapon", "item": item})
-					logic.victory_texts.append("获得 " + str(item.name))
+					var wt := XTianqiWeakCard.short_tag(item, s) if wk != "" else ""
+					logic.victory_texts.append("获得 " + str(item.name) + (" · " + wt if wt != "" else ""))
 	# 2) 30/31 层精英与强敌掉落破印铁
 	var iron_cfg: Dictionary = _drop_cfg().get("iron", {})
 	var ifl: Array = iron_cfg.get("floors", [30, 31])

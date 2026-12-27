@@ -32,9 +32,9 @@ static func _regex(pattern: String) -> RegEx:
 	return _re[pattern]
 
 
-## isBoss：Game_Enemy.setup／transform 记的 _codexBossDifficultyBoss，活着且已现身
+## isBoss：Game_Enemy.setup／transform 记的 _codexBossDifficultyBoss，活着且已现身；启封档问 XTianqiCombat.is_boss（T945）
 static func is_boss(e) -> bool:
-	return e is XEnemy and e.boss_difficulty_boss and not e.hidden and not e.is_dead()
+	return e is XEnemy and not e.hidden and not e.is_dead() and XTianqiCombat.boss_or(e, e.boss_difficulty_boss)
 
 
 ## 【T279】详情面板用的「首领」：is_boss 之外，六维开着时把四骑士本体也算进来（骑士 setup_horseman 不记首领难度，原来没有详情面板）。

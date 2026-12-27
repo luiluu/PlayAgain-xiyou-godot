@@ -618,7 +618,7 @@ static func overload(logic, u) -> bool:
 		return false  # 专属试炼战领域对拼：信息过载失效
 	for a in _members(logic):
 		if active_domain(a):
-			return logic._float("gojo_overload") < (OVERLOAD_BOSS if XBossStatus.is_boss(u) or XTianqiGojoTrial.is_shadow(logic, u) else OVERLOAD)
+			return logic._float("gojo_overload") < (OVERLOAD_BOSS if XTianqiCombat.boss_or(u, XBossStatus.is_boss(u)) or XTianqiGojoTrial.is_shadow(logic, u) else OVERLOAD)
 	return false
 
 

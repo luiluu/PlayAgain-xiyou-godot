@@ -673,7 +673,7 @@ static func _active_sig_cfg(a, key: String) -> Dictionary:
 
 
 static func _boss_scale(b) -> float:
-	if b is XEnemy and (bool(b.boss_difficulty_boss) or bool(XEnemy.boss_id(int(b.enemy_id)))):
+	if b is XEnemy and XTianqiCombat.boss_or(b, bool(b.boss_difficulty_boss) or bool(XEnemy.boss_id(int(b.enemy_id)))):
 		return 0.5
 	return 1.0
 
@@ -806,19 +806,24 @@ static func _is_non_direct_context(logic) -> bool:
 	return false
 
 
+## 只读判定：状态本身能否被 cleanse_one_debuff（九天玄女 5 件／奈叶穹极／境支涤尘）净化（不含角色级替身锁定 keeps）
+static func cleanseable_debuff(id: int) -> bool:
+	if id <= 1:
+		return false
+	if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)):
+		return false
+	var st := XDB.rec("States", id)
+	if bool(st.get("tq_unclearable", false)):
+		return false
+	var nl := str(st.get("note", "")).to_lower()
+	return not (nl.contains("<permanent>") or nl.contains("<cannot dispel>"))
+
+
 ## 清掉一个可清减益，返回状态号；没有可清的返回 0。异化疫囊、囚厄锁着的移不掉，跳过它试下一个（T912：原来照样返回它的号，「一直清到没有」会卡死，套装的次数也白扣）
 static func cleanse_one_debuff(logic, target: XActor) -> int:
 	for sid in target.state_ids.duplicate():
 		var id := int(sid)
-		if id <= 1:
-			continue
-		if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)) or XTianqiWeakB3A.keeps(target, id):  # T905：替身的转化不洗
-			continue
-		var st := XDB.rec("States", id)
-		if bool(st.get("tq_unclearable", false)):
-			continue
-		var nl := str(st.get("note", "")).to_lower()
-		if nl.contains("<permanent>") or nl.contains("<cannot dispel>"):
+		if not cleanseable_debuff(id) or XTianqiWeakB3A.keeps(target, id):  # T905：替身的转化不洗
 			continue
 		logic._state_remove(target, id)
 		if not target.state_ids.has(id):

@@ -164,11 +164,12 @@ func _pick() -> void:
 	XTianqiSkills._mains[a] = {SKILL: es[0]}  # 残留旧主目标 es[0]，main_default 必须屏蔽 _mains 仍选伤害最高的 es[2]
 	_check("pick_default_best", XTianqiSkills.main_of(lg, a, sk, null, es) == es[2], v)
 	XTianqiSkills.clear_main(a)
-	# 首领优先：把高防低伤的 es[1] 设为首领，即使 es[2] 伤害更高也必须选首领 es[1]
+	# 首领优先（T945 启封统一首领判定：合成怪看标记或【首领】名字前缀，不再读借壳的 <boss> 备注）：
+	# 把高防低伤的 es[1] 设为【首领】，即使 es[2] 伤害更高也必须选首领 es[1]
 	var boss_rec: Dictionary = es[1].data().duplicate(true)
-	boss_rec.note = str(boss_rec.get("note", "")) + "\n<boss>"
+	boss_rec.name = "【首领】" + str(boss_rec.get("name", ""))
 	es[1].horseman = {"rec": boss_rec, "knight": false}
-	_check("pick_default_boss_first", XZhenqi.is_boss_enemy(es[1]) and XTianqiSkills.main_of(lg, a, sk, null, es) == es[1], [XZhenqi.is_boss_enemy(es[1]), v])
+	_check("pick_default_boss_first", XTianqiCombat.is_boss(es[1]) and XTianqiSkills.main_of(lg, a, sk, null, es) == es[1], [XTianqiCombat.is_boss(es[1]), v])
 	es[1].horseman = {}
 	# start_turns 开战清 _mains
 	XTianqiSkills._mains[a] = {SKILL: es[0]}
@@ -181,6 +182,64 @@ func _pick() -> void:
 	_check("pick_enemy_in_party", got != null and foes.has(got), got)
 	_check("pick_enemy_chosen", XTianqiSkills.main_of(lg, e, sk, foes[3], foes) == foes[3])
 	lg.end_battle(0)
+	# 真实四骑士首领（勇者、莉co、混子、小镇做题家）与援军小怪同场：援军更脆且排在前面，默认主目标必须是骑士首领本人
+	var hm_bad := []
+	for line in ["death", "war", "plague", "famine"]:
+		var hs := _state()
+		hs.flags.tianqi["line"] = line
+		XTianqiLine.progress(line, hs)["stage"] = XTianqiLine.stage_done(line)
+		if not XTianqiHorsemen.prepare(line, hs, "body"):
+			hm_bad.append([line, "prepare_failed"])
+			continue
+		var hlg := XBattleLogic.new()
+		hlg.setup(int(XTianqiLine.data(line).shell_troop), hs)
+		var ha: XActor = hs.actor(XIAOYAO)
+		ha.change_level(99)
+		var kn: XEnemy = null
+		var adds := []
+		for en in hlg.enemies:
+			en.hidden = false
+			if bool(en.horseman.get("knight", false)):
+				kn = en
+			else:
+				adds.append(en)
+		if adds.is_empty():  # 死亡骑士本体战无开场援军槽，用真实援军数据补一只同场小怪
+			var add_e := XEnemy.new()
+			var shell_add := int(XTianqiHorsemen.data().get("shell_enemy", {}).get("add", 2))
+			add_e.setup_horseman(shell_add, XTianqiHorsemen._add_rec(shell_add, line, str(hs.flags.tianqi.get("difficulty", "jianxian"))))
+			adds.append(add_e)
+		kn.add_param(5, 50000.0)
+		kn.param_refresh()
+		for ad in adds:
+			ad.add_param(5, -float(ad.param(5)) + 1.0)
+			ad.param_refresh()
+		var htargets: Array = adds + [kn]
+		var dmg_kn := float(XDamage.calculate(sk, ha, kn, {"preview": true, "vars": hlg.vars()}).get("value", 0.0))
+		var dmg_ad := float(XDamage.calculate(sk, ha, adds[0], {"preview": true, "vars": hlg.vars()}).get("value", 0.0))
+		var picked = XTianqiSkills.main_of(hlg, ha, sk, null, htargets)
+		if not (kn != null and XTianqiCombat.is_boss(kn) and adds.all(func(x): return not XTianqiCombat.is_boss(x)) and dmg_ad > dmg_kn and picked == kn):
+			hm_bad.append([line, kn.display_name() if kn != null else "null", XTianqiCombat.is_boss(kn), dmg_kn, dmg_ad, picked.display_name() if picked != null else "null"])
+		hlg.end_battle(0)
+	_check("pick_default_horsemen_boss_first", hm_bad.is_empty(), hm_bad)
+	# 西游档：仍走原 XZhenqi.is_boss_enemy 的 <boss> 备注判断
+	var xs := _state(false)
+	var xlg := XBattleLogic.new()
+	xlg.setup(2, xs)
+	var xa: XActor = xs.actor(XIAOYAO)
+	xa.change_level(99)
+	var xes: Array = xlg.alive(xlg.enemies)
+	xes[0].add_param(5, 5000.0)
+	xes[0].param_refresh()
+	xes[1].add_param(5, 5000.0)
+	xes[1].param_refresh()
+	var xrec: Dictionary = xes[1].data().duplicate(true)
+	xrec.note = str(xrec.get("note", "")) + "\n<boss>"
+	xes[1].horseman = {"rec": xrec, "knight": false}
+	var xsk := XDB.rec("Skills", SKILL)
+	_check("pick_default_xiyou_boss_note", not XTianqi.active(xs) and XZhenqi.is_boss_enemy(xes[1]) and XTianqiSkills.main_default(xlg, xa, xsk, xes) == xes[1],
+		[XZhenqi.is_boss_enemy(xes[1]), XTianqiSkills.main_default(xlg, xa, xsk, xes)])
+	xes[1].horseman = {}
+	xlg.end_battle(0)
 
 
 func _action() -> void:

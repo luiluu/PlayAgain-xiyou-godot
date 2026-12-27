@@ -150,7 +150,7 @@
   "branch_pct": 3,
   "branches": [
    {"realm": "不染", "list": [
-    {"key": "dichen", "name": "涤尘", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "turn_end_cleanse", "owner": "brand_branch", "effect": {"chance_pct": 15, "count": 1}, "link": "回合末 15% 概率解除自身 1 个减益"},
+    {"key": "dichen", "name": "涤尘", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "turn_end_cleanse", "owner": "brand_branch", "effect": {"chance_pct": 15, "count": 1}, "link": "回合末 15% 概率净化自身 1 个减益"},
     {"key": "qingxin", "name": "清心", "params": ["mmp", "mdf"], "pool_group": "utility", "pool": "utility", "target": "daofa_choices", "owner": "brand_branch", "effect": {"choices": 5}, "link": "悟道法候选增至 5 项", "src": "D129 去攻：魔攻换魔防"},
     {"key": "yingyuan", "name": "映元", "params": ["agi", "luk"], "pool_group": "utility", "pool": "utility", "target": "weak_hit_mp", "owner": "brand_branch", "effect": {"mmp_pct": 3}, "link": "命中本层弱点时回复最大魔法 3%（每次行动限 1 次）", "src": "D129 去攻：物攻魔攻换敏捷幸运"}]},
    {"realm": "铸骨", "list": [

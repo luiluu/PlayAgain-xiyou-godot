@@ -171,6 +171,7 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 				r.yepSeq[ph] = XTianqiSkills._seq_edit(r.yepSeq[ph], sp.seq)
 		if r.has("yepEffects"):
 			r.yepEffects = maxi(1, int(r.yepEffects) + XTianqiSkills._seq_effect_count(r.yepSeq) - before)
+	XTianqiGearBookFx.patch_skill_seq(id, r)  # T960：启封装备配通用技能书加段（西游档／关开关不动）
 	if sp.has("setup_seq") and r.get("yepSeq") is Dictionary and r.yepSeq.get("setup") is Array:
 		r.yepSeq.setup = XTianqiSkills._seq_edit(r.yepSeq.setup, sp.setup_seq)
 	if sp.has("repeats"):
@@ -272,5 +273,6 @@ static func formula(a, b, item: Dictionary) -> float:
 	eff *= shape_pct
 	if hit_cap > 0.0 and eff > hit_cap * XTianqiSkills.cap_hits(d):
 		v *= hit_cap * XTianqiSkills.cap_hits(d) / eff
+	v *= XTianqiGearBookFx.recast_formula_mult(item)  # T960：灾厄再次释放坍缩黑洞伤害 +30%（仅再释放副本生效）
 	v = maxf(0.0, v)
 	return -v if kind in [3, 4] else v

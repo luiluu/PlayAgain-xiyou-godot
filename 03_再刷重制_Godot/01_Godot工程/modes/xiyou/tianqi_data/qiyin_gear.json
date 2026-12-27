@@ -7,7 +7,7 @@
   "说明": "天启篇「七印祭坛」装备，只读草稿（XTianqiQiyinGear）：七套套装（每套 6 件）、13 把毕业武器、5 件神器。还没接进战斗、掉落、界面，也不改原版数据库。数值是占位（draft）。效果写成 {code, 参数…, text}：code 的含义见 effect_codes，参数名照含义里的写法；text 是给界面的一句中文。百分比参数一律写成整数百分数（20＝20%），倍数参数（mult、base_mult）写成倍数。武器类 wtype_id 是原版 System.weaponTypes 的编号（cc/qiyin-equip 接入时填）。",
   "effect_codes": {
    "dot_dealt_pct": "自己施加的持续伤害 +value%",
-   "dmg_per_target_debuff_pct": "目标身上每有一种减益，对它伤害 +value%，最多 +max%",
+   "dmg_per_target_debuff_pct": "目标每有 1 种能力减益或七印减益（疫、降抗、少动），对其伤害 +value%，至多 +max%",
    "dot_extra_tick": "回合结束时，自己挂在敌人身上的持续伤害再结算 times 次",
    "aoe_skill_dmg_pct": "群体技能伤害 +value%",
    "kill_stack_dmg_pct": "每击倒一个敌人，本场伤害 +value%，最多 max_stacks 层",
@@ -216,7 +216,7 @@
        "code": "dmg_per_target_debuff_pct",
        "value": 5,
        "max": 30,
-       "text": "目标身上每有一种减益，对它伤害 +5%，最多 +30%"
+       "text": "目标每有 1 种能力减益或七印减益（疫、降抗、少动），对其伤害 +5%，至多 +30%"
       }
      ]
     },

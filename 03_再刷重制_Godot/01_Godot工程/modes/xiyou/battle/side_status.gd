@@ -118,8 +118,26 @@ func _rows() -> Array:
 ## 原版读数（battle_pixel_ref 敌群 2）995 破阵——天道诅咒（名含「诅咒」→异常）→ 1691 难度适应 → 1631 普通难度·结算伤害（都常驻）。
 ## rules-battle-pixel2 当时记成「按被动来源顺序」是巧合，原版并不看来源。
 static var CELL_FILTER := true
+## T955（方案 A）：true＝启封状态栏用「减益」页签，不可净化常驻负面归「常驻」页签（仍用负面色）；false＝回退旧「异常」页签。西游档不走这里
+static var TIANQI_DEBUFF_TAB := true
 const KIND_ORDER := ["异常", "增益", "常驻"]
 const PARAM_NAMES := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
+
+
+static func kind_rank(k: String) -> int:
+	if k == "异常" or k == "减益":
+		return 0
+	return 1 if k == "增益" else 2
+
+
+static func is_perm_state(st: Dictionary) -> bool:
+	if st.is_empty():
+		return false
+	var id := int(st.get("id", 0))
+	if XResourceContext.permanent(id) or bool(st.get("tq_unclearable", false)):
+		return true
+	var nl := str(st.get("note", "")).to_lower()
+	return nl.contains("<permanent>") or nl.contains("<cannot dispel>")
 
 
 ## O-391 侧栏格子记忆（战斗出招前停顿，Kyo 11-13）：行动里每拍一次画面快照都要给每名战斗者排一遍格子（按中文名排序），
@@ -163,9 +181,10 @@ static func _cell_rows_now(b: XBattler) -> Array:
 			var icon := XEnemyStateIcon.buff_icon(lv, i)
 			if icon > 0:
 				var pname: String = PARAM_NAMES[i] if i < PARAM_NAMES.size() else ""
-				out.append({"icon": icon, "stack": absi(lv), "kind": "增益" if lv > 0 else "异常", "name": pname + ("强化" if lv > 0 else "弱化")})
+				var bad_k := "减益" if (XTianqi.active(XState.current) and TIANQI_DEBUFF_TAB) else "异常"
+				out.append({"icon": icon, "stack": absi(lv), "kind": "增益" if lv > 0 else bad_k, "name": pname + ("强化" if lv > 0 else "弱化")})
 	out = XZhCollate.stable_sort(out, func(x, y):
-		return (KIND_ORDER.find(x.kind) - KIND_ORDER.find(y.kind)) if x.kind != y.kind else XZhCollate.compare(x.name, y.name))
+		return (kind_rank(x.kind) - kind_rank(y.kind)) if kind_rank(x.kind) != kind_rank(y.kind) else XZhCollate.compare(x.name, y.name))
 	return out.map(func(r): return {"icon": r.icon, "stack": r.stack})
 
 
@@ -289,14 +308,35 @@ static func state_kind(st: Dictionary, passive: bool) -> String:
 
 ## 天启篇状态显示分类（纯 UI，西游档不走这里，战斗净化／驱散判定不读这里）：
 ## 先认显式 tianqiKind → 被动常驻 → 例外名单 → 实算数据正负效果（含 DoT/poison_tick/s2/s4/s6~9/元素承伤/G_ShuXing/伤害倍率）→ 文本标签兜底。
+## T955 拍板 3：启封下不可净化的常驻负面归「常驻」页签，但 is_negative_kind 仍为 true（界面继续用负面色）。
 static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:
+	var raw := _tianqi_raw_kind(st, passive)
+	if not TIANQI_DEBUFF_TAB:
+		return "异常" if raw == "减益" else raw
+	if raw == "减益" and is_perm_state(st):
+		return "常驻"
+	return raw
+
+
+## 纯 UI 负面判定（含归入「常驻」页签的不可净化常驻负面，保证颜色仍用负面色、弹窗标「不可净化」）；西游档照 state_kind == "异常"
+static func is_negative_kind(st: Dictionary, passive := false) -> bool:
+	if XTianqi.active(XState.current):
+		return _tianqi_raw_kind(st, passive) == "减益"
+	return state_kind(st, passive) == "异常"
+
+
+static func _tianqi_raw_kind(st: Dictionary, passive: bool) -> String:
 	if st.has("tianqiKind"):
-		return str(st.tianqiKind)
+		var tk := str(st.tianqiKind)
+		return "减益" if tk == "异常" else tk
 	if passive:
 		return "常驻"
 	var id := int(st.get("id", 0))
+	if XTianqiElementEffects.STATE_IDS.has(id):
+		return "增益" if id == XTianqiElementEffects.ST_HOLY else "减益"
 	if _TIANQI_KIND_OVERRIDE.has(id):
-		return str(_TIANQI_KIND_OVERRIDE[id])
+		var ov := str(_TIANQI_KIND_OVERRIDE[id])
+		return "减益" if ov == "异常" else ov
 	if _re_bufftype == null:
 		_re_bufftype = RegEx.create_from_string("(?i)<BuffType:\\s*([^>]+)>")
 		_re_bad_type = RegEx.create_from_string("(?i)减益|异常|削弱|持续伤害|debuff|诅咒|暗黑|沉默|混乱|魅惑|破甲|睡眠|麻痹|中毒|封印")
@@ -312,7 +352,7 @@ static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:
 	var note := str(st.get("note", ""))
 	var is_perm := _re_permanent.search(note) != null
 	if id == 1 or int(st.get("restriction", 0)) > 0:
-		return "异常"
+		return "减益"
 	var has_pos := false
 	var has_neg := false
 	var has_dot := false
@@ -397,20 +437,20 @@ static func _tianqi_state_kind(st: Dictionary, passive: bool) -> String:
 		if av < -1e-6: has_neg = true
 		elif av > 1e-6: has_pos = true
 	if has_neg and not has_pos:
-		return "异常"
+		return "减益"
 	if has_pos and not has_neg:
 		return "常驻" if is_perm else "增益"
 	if has_dot:
-		return "异常"
+		return "减益"
 	var m := _re_bufftype.search(note)
 	if m != null and _re_tq_bad_type.search(m.get_string(1)) != null:
-		return "异常"
+		return "减益"
 	if m != null and _re_good_type.search(m.get_string(1)) != null:
 		return "常驻" if is_perm else "增益"
 	if has_neg:
-		return "异常"
+		return "减益"
 	if _re_bad_name.search(str(st.get("name", ""))) != null:
-		return "异常"
+		return "减益"
 	return "常驻" if is_perm else "增益"
 
 
@@ -431,7 +471,7 @@ static func _kind_cached(id: int, st: Dictionary, passive: bool) -> String:
 		return "常驻"
 	if not is_same(st, XDB.rec("States", id)):
 		return state_kind(st, false)
-	var key := ("tq:" if XTianqi.active(XState.current) else "xy:") + str(XTianqiSkills.state_key(id))
+	var key := (("tq1:" if TIANQI_DEBUFF_TAB else "tq0:") if XTianqi.active(XState.current) else "xy:") + str(XTianqiSkills.state_key(id))
 	if not _kind_cache.has(key):
 		_kind_cache[key] = state_kind(st, false)
 	return _kind_cache[key]

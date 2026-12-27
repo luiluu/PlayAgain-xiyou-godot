@@ -226,9 +226,12 @@ static func item_category(item: Dictionary) -> String:
 	return "道具"
 
 
-## 玩家可见副标题（零概率数字、零版本代称；第 4 档只写物品类别）
+## 玩家可见副标题（零概率数字、零版本代称；第 4 档只写物品类别；带弱者专属时附专属归属）
 static func item_subtitle(tier: int, item: Dictionary) -> String:
 	var cat := item_category(item)
+	var wtag := XTianqiWeakCard.short_tag(item)
+	if wtag != "":
+		return "%s · %s" % [cat, wtag]
 	match tier:
 		1: return "珍稀 · " + cat
 		2: return "秘宝现世 · " + cat
@@ -339,6 +342,9 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 		var stg := str(brk.get("stage", "")).strip_edges()
 		var bmap: Dictionary = _rules_tianqi.get("breaker_tiers", {})
 		special_tier = maxi(special_tier, int(bmap.get(stg, 1)))
+
+	if is_tq and XTianqiWeakCard.shown(XTianqiWeakAffix.item_key(item), s):
+		special_tier = maxi(special_tier, 2)  # T958：带弱者专属的武器至少第 2 档掉落提示
 
 	if REPLACE_LEGACY and is_prestige:
 		special_tier = maxi(special_tier, int(base.get("prestige_tier", 3)))

@@ -1,7 +1,7 @@
 extends "res://tests/virtual_player/t885_policy.gd"
 ## 【cc·T906】弱者专属卡 5B 量数用的固定出招顺序（莉娜、尤妮娅、白晶晶）。戴／不戴用同几种打法，汇总时两边各取中位最高的一种比。
 const KITS_B := {
-	48: {"key": "w48", "learn": [5131, 1210, 1211, 1215, 1216, 1209, 1217, 1214, 1212, 1792], "off": ["std", "low", "none"], "on": ["std", "low", "none"]},
+	48: {"key": "w48", "learn": [5131, 1210, 1211, 1215, 1216, 1209, 1217, 1214, 1212, 1792], "off": ["std", "ember", "ember1", "low", "auto"], "on": ["std", "ember", "ember1", "low", "auto"]},
 	68: {"key": "w68", "learn": [2343, 2340, 2341, 2342, 2345, 2344, 2346, 2347], "off": ["std", "rain"], "on": ["std", "rain"]},
 	76: {"key": "w76", "learn": [3496, 3497, 3498, 3499, 3502, 3500, 3501, 3503, 3504], "off": ["fast", "full", "roll"], "on": ["fast", "full", "roll"]},
 }
@@ -11,8 +11,19 @@ const KITS_B := {
 static func order_b(lg, a, pol: String, foes: Array) -> Array:
 	var many := foes.size() > 1
 	match int(a.actor_id):
-		48:  # std：炎帝好了就放；low：魔法掉到四成以下才放；none：不放
-			var out := [[1216, foes[0]], [1215 if many else 1211, foes[0]]]
+		48:  # std：炎帝好了就放；ember：先裂焱再炎帝、余烬内两下凡技蓄焰再裂焱引爆；low：魔法掉到四成以下才放炎帝
+			var fill := 1215 if many else 1211
+			if pol == "ember" or pol == "ember1":
+				var left := XTianqiWeakB5B.ember(lg, a)
+				var bl := XTianqiWeakB5B.blood(lg, a)
+				var want := 1 if pol == "ember1" else XTianqiWeakB5B.blood_cap()
+				if left > 0:
+					if bl > 0 and (bl >= want or left == 1):
+						return [[1216, foes[0]], [fill, foes[0]], [1212, foes[0]]]
+					if left >= 2 and bl < want and int(XTianqiWeakB5B.hp_cost_info(lg, a, XDB.rec("Skills", fill)).hp) > 0:
+						return [[fill, foes[0]], [1216, foes[0]], [1212, foes[0]]]
+				return [[1216, foes[0]], [1212, foes[0]], [fill, foes[0]]]
+			var out := [[1216, foes[0]], [fill, foes[0]]]
 			if pol == "std" or (pol == "low" and a.mp < a.mmp * 0.4):
 				out.push_front([1212, foes[0]])
 			return out
@@ -41,11 +52,19 @@ static func pick(lg, a, pol: String, st: Dictionary) -> Array:
 	if int(a.actor_id) == 48:
 		st.mp = st.get("mp", []) + [roundi(a.mp * 100.0 / maxf(1.0, a.mmp))]
 		st.hp = st.get("hp", []) + [roundi(a.hp * 100.0 / maxf(1.0, a.mhp))]
+		if pol == "auto":
+			var ch := XSmartAI.choose(lg, a)
+			var sk: Dictionary = ch.get("skill", a.attack_skill())
+			var tid := str(int(sk.get("id", 0)))
+			st.casts[tid] = int(st.casts.get(tid, 0)) + 1
+			if int(XTianqiWeakB5B.hp_cost_info(lg, a, sk).hp) > 0:
+				st.bled = int(st.get("bled", 0)) + 1
+			return [sk, ch.get("target", foes[0])]
 	for row in order_b(lg, a, pol, foes):
 		var rec: Dictionary = XDB.rec("Skills", int(row[0]))
 		if a.skill_ids.has(int(row[0])) and lg.can_use(a, rec):
 			st.casts[str(row[0])] = int(st.casts.get(str(row[0]), 0)) + 1
-			if int(a.actor_id) == 48 and XTianqiWeakB5B.hp_instead(lg, a, rec) > 0:
+			if int(a.actor_id) == 48 and int(XTianqiWeakB5B.hp_cost_info(lg, a, rec).hp) > 0:
 				st.bled = int(st.get("bled", 0)) + 1
 			return [rec, row[1]]
 	st.casts["atk"] = int(st.casts.get("atk", 0)) + 1

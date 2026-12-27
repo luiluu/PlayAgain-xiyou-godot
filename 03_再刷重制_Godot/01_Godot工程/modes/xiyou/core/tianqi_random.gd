@@ -168,6 +168,16 @@ static func item_roll(s: XState, item: Dictionary, domain: String) -> Callable:
 	return func(): return st.next_float(key)
 
 
+## 装备的单次独立派生流（T958 P1-1）：按 tq_seed_id＋domain 单独派生一次，绝不读取也不推进 tq_rng_n，
+## 用于入包一次性判定（如弱者专属词条），不挪动后续重铸／精铸／异化重抽的共用工坊计数。
+static func item_once_roll(s: XState, item: Dictionary, domain: String) -> Callable:
+	if s == null or not XTianqi.SEED_FROM_SAVE:
+		return func(): return randf()  # 随机守卫：开关关时的旧路
+	var id := seed_id(s, item)
+	var st := XRandomStream.create(XRandomStream.derive(id, "tianqi_item_once|" + domain), "tianqi_item_once")
+	return func(): return st.next_float(domain)
+
+
 ## 读档后（XTianqiSave.after_load 末尾，即 XState.from_dict 末尾）：老件补随机身份。以前直接挂在 from_dict
 static func after_load(s: XState) -> void:
 	assign_all(s)

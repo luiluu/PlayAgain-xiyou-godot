@@ -130,6 +130,11 @@ static func warm_begin(l: XBattleLogic, a: XActor) -> bool:
 	return true
 
 
+## 不要了：把预先算的整份扔掉（T945：关了自动、离开战斗）
+static func warm_drop() -> void:
+	_warm = {}
+
+
 ## 算一帧的量；还没算完返回 true
 static func warm_step() -> bool:
 	if _warm.is_empty():
@@ -826,6 +831,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var dmg: Dictionary = rec.get("damage", {})
 	var type := int(dmg.get("type", 0))
 	var rimuru_preview := XRimuru.xiyou_save_on() and a is XActor and int(a.actor_id) == XRimuru.ACTOR and XRimuru.EXCLUSIVE_SKILLS.has(int(rec.get("id", 0)))
+	var recast_mult := XTianqiGearBookFx.ai_recast_mult(a, rec) if not type in [3, 4] else 1.0  # T960：波动长袍 ×2、灾厄 ×2.3（西游档／未穿戴恒 1.0）
 	if previewed(rec) or rimuru_preview:
 		# 统一预览：一段的结算值（正式乘区链，不暴击）× 段数。档案的倍率、穿透和 boosts 不再叠：正式链里这些来源各自生效
 		var ev := eval_core()
@@ -833,7 +839,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 			return ev.heal_value(a, t, rec, float(parts.raw)) * float(parts.repeats)
 		if rimuru_preview and XRimuru.FAST_AI_PREVIEW:
 			return XRimuru.ai_preview_hit(ev, a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
-		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
+		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats) * recast_mult
 	var value := float(parts.raw)
 	var p: Dictionary = parts.profile
 	var tq_rec: bool = parts.tq_rec
@@ -864,7 +870,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 		else:
 			balance = XImportedBalance.outgoing_rate(a) if (FIX_IMPORTED_AI_BALANCE and not XTianqi.active(XState.current)) else 0.01
 	var tq := XTianqiNoX6.dealt_scale(a, t) if type in [1, 5] else 1.0  # 天启篇去全队 ×6（O-470）：AI 估伤本来不含 ×6，目标血量缩了它也跟着缩，选目标、选招和原来一样
-	return maxf(0.0, value) * rate * defense * float(parts.repeats) * extra * mastery * balance * tq
+	return maxf(0.0, value) * rate * defense * float(parts.repeats) * recast_mult * extra * mastery * balance * tq
 
 
 ## T702（A1）：西游档 141～166 估伤去掉 v0.28 的 ×0.01 残留，按原版 Codex_SmartBattleAI.js:213 改读 XImportedBalance.outgoing_rate(a)（v0.36 起为 1.0）。
@@ -1453,15 +1459,33 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	var return_skill := 0
 	if TOJI_SWITCH_HYSTERESIS and logic.toji_previous_shape >= 0 and XToji.own(actor) and not XTianqi.active(logic.state):
 		return_skill = XToji.SWITCH[logic.toji_previous_shape]
+	var w48_hold := XTianqiWeakB5B.ai_hold(logic, actor, candidates, bool(context.longFight), self)  # T910：莉娜「燃血」按先裂焱→炎帝→凡技蓄焰→裂焱引爆选招（含收尾与 30% 血线保护）
+	var w48_has_alt := not w48_hold.is_empty() and candidates.any(func(c): return not c.item and not w48_hold.has(int(c.rec.id)) and int(c.rec.id) != int(attack.id))
 	var scored := []
 	var best_revive := 0.0
 	for c in candidates:
 		var r := score_candidate(c.eval, c.item, context, c.dir)
+		if w48_has_alt and not c.item and w48_hold.has(int(c.rec.id)):
+			r.score = 0.0
 		if not c.item and int(c.rec.id) == return_skill and r.score <= best_attack * TOJI_RETURN_MARGIN:
 			r.score = 0.0
 		if revives(c.dir) and float(r.score) > best_revive:
 			best_revive = float(r.score)
 		scored.append({"c": c, "r": r})
+	# T910（P2-1）：燃血低血代价压分只让不付血的技能胜过付血凡技，不让角色退成普攻（普攻自己能直接收尾时除外）
+	if XTianqiWeakB5B.ember(logic, actor) > 0 and not foes.is_empty():
+		var atk_eval := valued(attack, false)
+		var atk_dir := directed(attack, false)
+		var atk_kills := foes.size() == 1 and expected_damage(actor, foes[0], atk_eval) >= float(foes[0].hp) + shield_points(foes[0])
+		if not atk_kills:
+			var atk_dmg := total_damage(atk_eval, foes, atk_dir)
+			var has_better_bleed := scored.any(func(row):
+				var c: Dictionary = row.c
+				return not c.item and int(c.rec.id) != int(attack.id) and float(row.r.score) > 0.0 and int(XTianqiWeakB5B.hp_cost_info(logic, actor, c.rec).hp) > 0 and total_damage(c.eval, foes, c.dir) > atk_dmg)
+			if has_better_bleed:
+				for row in scored:
+					if not row.c.item and int(row.c.rec.id) == int(attack.id):
+						row.r.score = 0.0
 	for item_row in scored:
 		var c: Dictionary = item_row.c
 		var r: Dictionary = item_row.r

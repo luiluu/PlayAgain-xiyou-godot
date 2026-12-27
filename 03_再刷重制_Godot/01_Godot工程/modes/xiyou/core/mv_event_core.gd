@@ -102,6 +102,8 @@ var _secret_blocked_index := -10
 ## T956 返修 2/3：启封心法 402 路线事务快照与本次物品预约退书凭证（绝不透传给 117 子游标；西游档恒为空）
 var _xinfa_tx := {}
 var item_use_refund := {}
+## T958 P2-4：已经玩家确认消耗专属装备的连续扣料段末尾指令索引（<= 它时 127/128 减装备走已确认放行，不再重复弹框）
+var _gear_spend_ok_until := -1
 
 
 func state() -> XState:
@@ -198,6 +200,15 @@ func resume(response = null) -> void:
 			return
 		"choice":
 			_branch[int(_wait_arg)] = int(response) if response != null else 0
+		"gear_confirm":
+			var info: Dictionary = _wait_arg
+			if int(response) == 0:
+				_gear_spend_ok_until = maxi(_gear_spend_ok_until, int(info.get("end_idx", index)))
+				return  # 保持当前 index，下一轮 advance 按原顺序执行整段扣料
+			XToast.show_text("已取消，未消耗带专属词条的装备。")
+			halted = true
+			index = list.size()
+			return
 		"number":
 			state().set_variable(int(_wait_arg), int(response) if response != null else 0)
 		"command":
@@ -255,11 +266,75 @@ func _skip_branch() -> void:
 		index += 1
 
 
+## T958 P2-4：这一条是否是扣料指令（125 减钱、126 减物品、127/128 减武器/护甲）
+static func _is_spend_cmd(c: Dictionary) -> bool:
+	var code := int(c.get("code", 0))
+	var p: Array = c.get("parameters", [])
+	if code == 125 and p.size() >= 1:
+		return int(p[0]) == 1
+	if code in [126, 127, 128] and p.size() >= 2:
+		return int(p[1]) == 1
+	return false
+
+
+## T958 P2-4：连续扣料段中间允许跳过的不改结果纯显示／音频／注释／等待类指令
+static func _is_spend_noop_cmd(code: int) -> bool:
+	return code in [0, 108, 408, 212, 213, 221, 222, 223, 224, 225, 230, 241, 242, 243, 244, 245, 246, 249, 250, 251]
+
+
+## T958 P2-4：从 from_idx 往后扫描同一缩进连续的扣料指令，累计每个 (kind, gid) 需扣数量并收集会被动到的带弱者专属装备
+func _peek_spend_exclusives(from_idx: int) -> Dictionary:
+	var base_indent := int(list[from_idx].get("indent", 0))
+	var need_order := []
+	var need_map := {}  # "weapon:1415" -> {kind, gid, n}
+	var end_idx := from_idx
+	var i := from_idx
+	while i < list.size():
+		var c: Dictionary = list[i]
+		if int(c.get("indent", 0)) != base_indent:
+			break
+		var code := int(c.get("code", 0))
+		if _is_spend_cmd(c):
+			end_idx = i
+			if code in [127, 128]:
+				var p: Array = c.get("parameters", [])
+				var kind := "weapon" if code == 127 else "armor"
+				var gid := int(p[0])
+				var n := _operand(int(p[2]), int(p[3]))
+				var key := "%s:%d" % [kind, gid]
+				if not need_map.has(key):
+					need_order.append(key)
+					need_map[key] = {"kind": kind, "gid": gid, "n": 0}
+				need_map[key].n = int(need_map[key].n) + n
+			i += 1
+			continue
+		if _is_spend_noop_cmd(code):
+			i += 1
+			continue
+		break
+	var items := []
+	for key in need_order:
+		var row: Dictionary = need_map[key]
+		for e in XGearSpend.exclusive_in_take(state(), str(row.kind), int(row.gid), int(row.n)):
+			if not items.any(func(x): return is_same(x, e)):
+				items.append(e)
+	return {"end_idx": end_idx, "items": items}
+
+
 ## 返回 null／true 前进到下一条；false 结束本列表；字典为请求（见 advance）
 func _execute(c: Dictionary):
 	var p: Array = c.get("parameters", [])
 	var indent := int(c.get("indent", 0))
 	var code := int(c.code)
+	if _gear_spend_ok_until >= 0 and index > _gear_spend_ok_until:
+		_gear_spend_ok_until = -1
+	if casino_draw == null and XGearSpend.on(state()) and _is_spend_cmd(c) and index > _gear_spend_ok_until:
+		var scan := _peek_spend_exclusives(index)
+		var exc: Array = scan.items
+		if not exc.is_empty():
+			var msg := {"face": "", "index": 0, "background": 0, "position": 2, "lines": Array(XGearSpend.exclusive_confirm_body(state(), exc).split("\n"))}
+			_choice_params(msg, [["确认消耗", "取消"], 1, 1, 2, 0])
+			return _request("message", "gear_confirm", {"msg": msg}, {"end_idx": int(scan.end_idx)})
 	if casino_draw != null:
 		match code:
 			101:
@@ -415,9 +490,13 @@ func _execute(c: Dictionary):
 				gid = int(swap[1])
 			if int(p[1]) == 0 and n > 0:
 				gid = XTianqiWeaponRework.event_weapon(state(), kind, gid)  # T771 启封撤专武
-			var had := state().gear_count(kind, gid)
-			state().gain_gear(kind, gid, n if int(p[1]) == 0 else -n, "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, gid])  # 来源键（XTianqiRandom.on_register）
+			var src := "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, gid]
 			var rec := XDB.rec("Weapons" if code == 127 else "Armors", gid)
+			var had := state().gear_count(kind, gid)
+			if int(p[1]) == 1 and index <= _gear_spend_ok_until and XGearSpend.on(state()):
+				XGearSpend.run_with_exclusive(func(): state().gain_gear(kind, gid, -n, src))
+			else:
+				state().gain_gear(kind, gid, n if int(p[1]) == 0 else -n, src)  # 来源键（XTianqiRandom.on_register）
 			if int(p[1]) == 1 and XGearSpend.on(state()):
 				n = had - state().gear_count(kind, gid)  # T854：锁定、本命没扣的不弹「失去」
 			if not (int(p[1]) == 1 and n == 0 and XGearSpend.on(state())) and not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」

@@ -163,6 +163,8 @@ static func reason(s: XState, e: Dictionary) -> String:
 		return "锁定"
 	if XTianqiJinran.is_benming(s, e):
 		return "本命"  # 法宝浸染本命锁（T598 J2）：一键出售、挂机卖出、多选都留下
+	if XTianqi.active(s) and XTianqiWeakAffix.item_key(e) != "":
+		return "专属词条"  # T958：带弱者专属的武器一键出售、挂机自动卖出默认保留（单件未锁定时仍可手动卖）
 	var b := template(e)
 	if b.is_empty():
 		return "装备来源待确认"

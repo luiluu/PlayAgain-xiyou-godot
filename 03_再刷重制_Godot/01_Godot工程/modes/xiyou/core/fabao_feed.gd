@@ -60,6 +60,8 @@ static func reason(s: XState, fabao: Dictionary, item: Dictionary) -> String:
 		return "已锁定"
 	if XGearSpend.refuse(s, item) != "":
 		return XGearSpend.refuse(s, item)
+	if XTianqi.active(s) and XTianqiWeakAffix.item_key(item) != "":
+		return "带专属词条，不能喂入"  # T958 D548：传说武器可带专属后，防止一键批量喂入法宝误吞专属武器
 	if XStarWarehouse.push_dct(item) or XFestRing.is_ring(item) or XXmasGear.is_bound(item):
 		return "限定装备无法喂入"  # 冠军戒指、圣诞限定等绑定装备：解了锁也不能喂（冠军庆典 v0.3.1 第 3 节／T809）
 	if XTianqiDrop.feed_blocked(s, item):
