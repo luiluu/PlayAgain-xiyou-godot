@@ -10,7 +10,7 @@
 - 玩家可见：启封篇四骑士（死亡·勇者、战争·莉co、饥荒·小镇做题家、瘟疫·混子）全面换装 Kyo 定稿的 18 动作像素小人，支持待机、出手、受击、防御、濒死、异常、睡眠、倒地等全套动作；饥荒三阶悟道同步显现三件法宝，瘟疫二阶开盾重调灵盾位置不挡脸。
 - 图集导出与清理：改写 `03_再刷重制_Godot/03_转换工具/天启四骑士美术导出.py`，从私密仓导出 5 张 1728×1152（9 列×6 行，每格 192×192，朝右，脚底 y=191）无损像素图集（`Tianqi_Horsemen_Death.png`、`Tianqi_Horsemen_War.png`、`Tianqi_Horsemen_Famine.png`、`Tianqi_Horsemen_Famine_treasures.png`、`Tianqi_Horsemen_Plague.png`）并保留 `Tianqi_Horsemen_Plague_shield.png`；删除旧单张大图与饥荒 3 件旧拆件（`_sword`／`_dagger`／`_book` 及 `.import`），更新 `content/tianqi/horsemen/README.md`。
 - 动作系统与尺寸对齐：
-  - `modes/xiyou/appearances.json` 与 `modes/xiyou/core/appearance.gd` 新增通用 `mv_sheet` 覆盖及 `facingRight`／`nativePixels`／`holdDead`／`visibleSize`／`shadowScale` 选项，直接复用现有 9×6 动作系统切 54 格。
+  - `modes/xiyou/appearances.json` 与 `modes/xiyou/core/appearance.gd` 新增通用 `mv_sheet` 覆盖及 `facingRight`／`nativePixels`／`holdDead`／`autoBounds` 选项（待机与倒地可见范围加载时从图集量一次，换图不改代码），直接复用现有 9×6 动作系统切 54 格。
   - `modes/xiyou/battle/battler_sprite.gd` 接入原图朝右不翻转、最近邻 1:1 像素（不开柔边、不吃 `enemy_factor` 二次拉伸，无论 solo 与否恒 1.0 倍，和我方 99～104 px 小人比严格 1.5 倍）、真实可见身高用于光标／伤害数字／点选框／状态 overlay、`dead` 单向播完停末帧且 `collapse()` 保留倒地姿态不碎裂。
   - `modes/xiyou/core/tianqi_horsemen_art.gd`、`modes/xiyou/battle/battle_scene.gd`、`modes/xiyou/battle/sequence_player.gd`、`modes/xiyou/core/tianqi_horsemen.gd` 接入骑士 18 招式动作映射 `SKILL_MOTIONS`、受击播 `damage`、本体／影子／生存战／证道同图、做题家一二阶只显身体层（留 `FAMINE_STAGE_BATTLERS` 阶段替换位）三阶显法宝层（`show_behind_parent=true` 垫在身体层下方逐帧同步）、混子盾之真身按新尺寸重调偏移 `(76, -70)` 与缩放 `0.28`（不挡脸；三小弟仍占位）、`prepare`/`setup` 开战前预载 `preload_line`，并在 `dress_knight` 补回 `<Hide HP Gauge>` 避免受伤时脚下旧版血量数字压住骑士名字。
   - `modes/xiyou/battle/otb_bar.gd` 与 `modes/xiyou/ui/skin/skin_otb_bar.gd` 适配原生朝右与 192×192 像素侧视骑士图集，左下行动顺序条圆形头像居中不偏移翻转。
@@ -52,7 +52,7 @@
 
 ### 实机截图验收（私密仓）
 
-已生成 26 张 1280×720 实机图与 5×3 连续帧拼图放私密仓 `重制设定/角色美术重制/四骑士/实机/`（四骑士各含 `01_开场站位`（含我方 4 人）、`02_出手`、`03_受击`、`04_濒死`、`05_倒地`、`06_连续帧拼图`，另含 `famine_做题家_01b_三阶站位`、`plague_混子_01b_二阶开盾`），逐张肉眼检查确认：像素最近邻脸部清晰、与我方 4 人比 1.5 倍、脚踩地面线不悬空、不挡顶部血弧与脚下名字、混子灵盾不挡脸、做题家法宝层贴合身体层后方同步切帧、左下行动条圆形头像居中清晰。
+初版生成 26 张 1280×720 实机图与 5×3 连续帧拼图放私密仓 `重制设定/角色美术重制/四骑士/实机/`（四骑士各含 `01_开场站位`（含我方 4 人）、`02_出手`、`03_受击`、`04_濒死`、`05_倒地`、`06_连续帧拼图`，另含 `famine_做题家_01b_三阶站位`、`plague_混子_01b_二阶开盾`），逐张肉眼检查确认：像素最近邻脸部清晰、与我方 4 人比 1.5 倍、脚踩地面线不悬空、不挡顶部血弧与脚下名字、混子灵盾不挡脸、做题家法宝层贴合身体层后方同步切帧、左下行动条圆形头像居中清晰。
 
 ### 验证
 
@@ -73,6 +73,14 @@
 - 云端选测：没跑云端，留给合批（`选测.py main --list` 判定整轮，按公共规矩 v1.13 与派单不推云端）。
 - 旧断言检查：全仓扫描 `03_再刷重制_Godot/01_Godot工程/tests/*.gd`，仅 `xiyou_tianqi_horsemen_art.gd` 含旧图与拆件断言，已同单改写并跑过。
 
+### 返修（cc，claude-sonnet-5-6＋medium，接手小A）
+
+- 骑士名牌下移到脚底与影子下方（`XTianqiHorsemenArt.nameplate_drop`，西游档与发行空壳恒 0）；三只援军／小怪站位拉开，名牌不再互相盖字。
+- 骑士地面影子按量出的身宽画，倒地变宽，跟着身体走；不再用 `shadowScale` 覆盖项，`battler_sprite` 的影子代码回到原样。
+- 位置与大小按图集自动量（`autoBounds`），不写死这套图的像素。
+- 返修后本机串行（并行 1）：`xiyou_tianqi_horsemen_art` 90/90、`xiyou_tianqi_horsemen` 96/96、`xiyou_tianqi_horsemen_battle` 155/155、`xiyou_appearance` 37/37、`xiyou_battle_layout` 78/78、`xiyou_battle_actor_size` 160/160、`xiyou_otb` 34/34、`xiyou_actor_looks` 35/35、`xiyou_sve_visual` 31/31；语法 1791 个 0 问题；发行空壳 check、发行预设排除检查通过。整套与云端没跑。
+- 实机图重截：四骑士 01～05、三阶／二阶开盾、三只援军（战争、饥荒、瘟疫）。`06_连续帧拼图` 和 `对比_四骑士与老角色_4倍` 没重做（图集没换）。截图是脚本摆出来的状态，不是打出来的。
+
 ## 交接板
 
 - 下一步：做题家一二阶独立站姿与混子三小弟图集定稿后，分别填入 `XTianqiHorsemenArt.FAMINE_STAGE_BATTLERS` 与 `horsemen.json` 小弟外观位即可接入。
@@ -91,8 +99,8 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XAppearance._from_override` | 2 处（`git grep -nE '[^[:alnum:]_]_from_override[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 仅 `appearance.gd` 自身 `for_image` 调用；新增 `mv_sheet` 与 5 个默认 false/0 可选字段，未登记外观完全不走新分支 |
-| `XBattlerSprite.setup` / `_make_shadow` / `width` / `height` / `_cursor_y` / `motion_tick` / `refresh_idle` / `_apply_smooth` / `collapse` / `overlay_local_y` | `setup` 165、`width` 20、`height` 48、其余各 2～6 处（`git grep -nE '[^[:alnum:]_](width\|height\|motion_tick\|refresh_idle\|collapse)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 新分支全部严格受 `look.facing_right`／`look.native_pixels`／`look.hold_dead`／`look.visible_size`／`look.shadow_scale` 门控（默认全为 false/0），仅四骑士 `appearances.json` 条目启用；普通敌人与全部我方角色零变化，已跑 `xiyou_appearance`、`xiyou_battle_layout`、`xiyou_battle_actor_size`、`xiyou_actor_looks` 全过 |
+| `XAppearance._from_override` | 2 处（`git grep -nE '[^[:alnum:]_]_from_override[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 仅 `appearance.gd` 自身 `for_image` 调用；新增 `mv_sheet` 与默认 false/0 的可选字段，未登记外观完全不走新分支 |
+| `XBattlerSprite.setup` / `width` / `height` / `_cursor_y` / `motion_tick` / `refresh_idle` / `_apply_smooth` / `collapse` / `overlay_local_y` | `setup` 165、`width` 20、`height` 48、其余各 2～6 处（`git grep -nE '[^[:alnum:]_](width\|height\|motion_tick\|refresh_idle\|collapse)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 新分支全部严格受 `look.facing_right`／`look.native_pixels`／`look.hold_dead`／`look.visible_size` 门控（默认全为 false/0），仅四骑士 `appearances.json` 条目启用；普通敌人与全部我方角色零变化，已跑 `xiyou_appearance`、`xiyou_battle_layout`、`xiyou_battle_actor_size`、`xiyou_actor_looks` 全过 |
 | `XBattleScene._make_enemy_sprite` / `_perform_damage` / `XSequencePlayer._perform_action` | `_make_enemy_sprite` 3、`_perform_damage` 3、`_perform_action` 5 处（`git grep -nE '[^[:alnum:]_](_make_enemy_sprite\|_perform_damage\|_perform_action)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 仅在 `look.native_pixels` 或 `XTianqiHorsemenArt.is_animated_knight`/`action_motion` 命中时走骑士动作路径；西游档及发行空壳恒返 false/`""`，完全落回原闪白／闪烁与缩放逻辑 |
 | `XOTBBar.Icon._init` / `XSkinOTBBar.Disk.sv_sheet` | `sv_sheet` 2 处（`git grep -nE '[^[:alnum:]_]sv_sheet[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 仅放行 `facing_right` 不翻转及 192×192 像素侧视骑士走圆形头像裁剪；已有 64×64 敌人与全部角色不受影响，已跑 `xiyou_otb` 34/34 全过 |
 | `XTianqiHorsemen.prepare` / `setup` | `prepare` 30 处（`git grep -nE '[^[:alnum:]_]prepare[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 仅在骑士战准备与开战时追加 `XTianqiHorsemenArt.preload_line(line)` 预载贴图缓存，不改任何规则返回值，已跑 `xiyou_tianqi_horsemen` 96/96 与 `xiyou_tianqi_horsemen_battle` 155/155 全过 |
@@ -103,3 +111,4 @@
 - `df14bef26` T967 四骑士 18 动作像素精灵播放、双层法宝、盾特效与预载接线
 - `c4ef6b9b0` T967 改写 xiyou_tianqi_horsemen_art 专项并补首帧 update_sprite
 - `0b8850aea` T967 实机视觉微调：混子盾位、去旧血量叠字与 OTB 圆形头像对齐
+- `5f07492be` T967 返修：骑士名牌下移、自适应地面影子、图集自动量可见范围、援军站位拉开
