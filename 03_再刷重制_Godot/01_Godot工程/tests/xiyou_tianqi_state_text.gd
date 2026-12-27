@@ -8,6 +8,7 @@ const C := preload("res://modes/xiyou/core/tianqi_gear_card.gd")
 const STAT := {"最大生命": [0], "最大魔法": [1], "物攻": [2], "物抗": [3], "魔攻": [4], "魔抗": [5], "敏捷": [6], "幸运": [7], "双攻": [2, 4], "双抗": [3, 5], "六维": [2, 3, 4, 5, 6, 7], "全属性": [0, 1, 2, 3, 4, 5, 6, 7]}
 const XP := {"闪避": [1], "暴击率": [2], "暴击闪避": [3], "魔法闪避": [4], "魔法反射": [5], "反击率": [6], "全闪避": [1, 3, 4]}
 const BOSS_CAP := "（对首领每回合至多 5%）"
+const BOSS_CAP_LIFE := "（对首领，生命部分每回合至多 5%）"  # T962 返修：43、643、644 生命和面板混着算，封顶只夹生命那部分
 const EL := ["火焰", "寒冰", "大地", "雷电", "自然", "奥术", "神圣", "黑暗"]
 const SP := {"仇恨": 0, "受疗": 2, "魔耗": 4, "充能": 5}
 ## 受击脚本不是固定倍数（看防御、看剩余生命、封到 1 点、反伤），文字不写成百分比
@@ -160,6 +161,10 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			if r.id is int and r.id == id:
 				boss = str(r.description)
 		var card := C.state_effect(st, true)
+		if int(id) in [43, 643, 644]:
+			if not tip.contains(BOSS_CAP_LIFE) or page.contains("对首领") or card.contains("对首领"):
+				bad["五处同一句"].append([id, "混合公式的首领封顶注记", tip, page, card])
+			tip = tip.replace(BOSS_CAP_LIFE, "")
 		if tip.contains(BOSS_CAP):  # 首领封顶那句只写在弹窗、首领面板、挂给敌人的卡；挂在自己人身上的页和卡不写
 			if page.contains(BOSS_CAP) or card.contains(BOSS_CAP):
 				bad["五处同一句"].append([id, "自己身上写了首领封顶", page, card])

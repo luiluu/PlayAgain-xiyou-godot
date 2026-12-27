@@ -275,7 +275,7 @@ func _estimate(s: XState) -> void:
 			var r1 := plain / maxf(1.0, real_plain)
 			var r2 := expect / maxf(1.0, real)
 			print("EST ", JSON.stringify([c[0], troop, roundi(plain), roundi(real_plain), snappedf(r1, 0.01), roundi(expect), roundi(real), snappedf(r2, 0.01), forced]))
-			_check("估伤 %s 敌群 %d" % [c[0], troop], r1 > 0.75 and r1 < 1.3 and r2 > 0.75 and r2 < 1.3, [plain, real_plain, r1, expect, real, r2])
+			_check("估伤 %s 敌群 %d" % [c[0], troop], r1 > (0.75 if forced > 0 else 0.85) and r1 < 1.15 and r2 > 0.85 and r2 < 1.15, [plain, real_plain, r1, expect, real, r2])
 	# 真实选招器：同一套配装，溅到别人的也进了分，三敌时一闪的合计就是上面的估值
 	_team(s, [int(a.actor_id)])
 	_wear(a, ["weapon:196"])
