@@ -215,6 +215,20 @@ func _orb_run(name: String, skin: bool) -> Dictionary:
 			break
 		if step == "尚无可分解的背包宝珠":
 			step = "无可分解宝珠"  # 这里走的是启封档，T892 改短；西游档原句由 xiyou_orb_shop_ui 看着
+		elif step == "焚雷：烈焰／雷霆／灵慧":
+			var cfg := XOrbs.config()
+			var s0: Dictionary = cfg.sets[0]
+			step = str(s0.name) + "：" + "／".join(s0.families.map(func(fi): return str(cfg.families[int(fi)].name)))
+		elif step == "神秘珠·玄藏 ×12":
+			step = XOrbs.item_name(3029) + " ×12"
+		elif step == "神秘珠·玄藏 ×7":
+			step = XOrbs.item_name(3029) + " ×7"
+		elif step == "神秘珠·太初 ×2":
+			step = XOrbs.item_name(3031) + " ×2"
+		elif step == "宝珠·锋刃·归真 ×6":
+			step = XOrbs.item_name(2951) + " ×6"
+		elif step == "宝珠·锋刃·凝砂 ×2":
+			step = XOrbs.item_name(2947) + " ×2"
 		if step == "<":
 			ctl.cancel()
 		elif step == "!first":
@@ -314,7 +328,7 @@ func _orb() -> void:
 	add_child(shop)
 	await frames()
 	t = shop.tree
-	for step in ["分解宝珠", "宝珠·锋刃·归真 ×6", "分解 5 颗 → 155 残片"]:
+	for step in ["分解宝珠", XOrbs.item_name(2951) + " ×6", "分解 5 颗 → 155 残片"]:
 		t.index = t.rows.find_custom(func(r): return r.label == step)
 		t.ok()
 		await frames()
@@ -333,11 +347,13 @@ func _orb() -> void:
 	add_child(shop)
 	await frames()
 	t = shop.tree
-	for step in ["套装图谱与当前配装", "焚雷：烈焰／雷霆／灵慧"]:
+	var cfg_set0: Dictionary = XOrbs.config().sets[0]
+	var set0_label := str(cfg_set0.name) + "：" + "／".join(cfg_set0.families.map(func(fi): return str(XOrbs.config().families[int(fi)].name)))
+	for step in ["套装图谱与当前配装", set0_label]:
 		t.index = t.rows.find_custom(func(r): return r.label == step)
 		t.ok()
 		await frames()
-	check("orb_set_page", t.crumb == ["宝珠坊", "套装图谱", "宝珠套装：焚雷".get_slice("：", 1)] or t.crumb.size() == 3, t.crumb)
+	check("orb_set_page", t.crumb == ["宝珠坊", "套装图谱", str(cfg_set0.name)] or t.crumb.size() == 3, t.crumb)
 	await shots("orb_set_detail")
 	# 鼠标：右键＝取消
 	var rc := InputEventMouseButton.new()

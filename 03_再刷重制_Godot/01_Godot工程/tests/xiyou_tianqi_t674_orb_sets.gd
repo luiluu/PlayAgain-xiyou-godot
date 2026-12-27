@@ -112,7 +112,10 @@ func _collect_set_pages() -> Dictionary:
 	var ok1 := _pick_shop(shop, "套装图谱与当前配装")
 	await _frames(2)
 	var list_info: Array = shop.log[-1].info.duplicate() if ok1 and not shop.log.is_empty() else []
-	var ok2 := _pick_shop(shop, "焚雷：烈焰／雷霆／灵慧")
+	var cfg := XOrbs.config()
+	var s0: Dictionary = cfg.sets[0]
+	var s0_label := str(s0.name) + "：" + "／".join(s0.families.map(func(f): return str(cfg.families[int(f)].name)))
+	var ok2 := _pick_shop(shop, s0_label)
 	await _frames(2)
 	var detail_info: Array = shop.log[-1].info.duplicate() if ok2 and not shop.log.is_empty() else []
 	var ok3 := _pick_shop(shop, "查看当前队伍此套装")
@@ -149,12 +152,17 @@ func _run() -> void:
 	e.setup(1, 1, 100.0)
 	var skill := XDB.rec("Skills", 1)
 
+	var tq_cfg := XOrbs.config()
+	var tq_set0_name := str(tq_cfg.sets[0].name)
+	var tq_set3_name := str(tq_cfg.sets[3].name)
+	var tq_tier5_name := str(tq_cfg.tiers[4])
+
 	# 2 件焚雷（烈焰 + 雷霆）
 	var w2 := _make_weapon(s, "fenlei2", [FIRE5, THUNDER5])
 	_equip_weapon(a, w2)
 	var sets2 := XOrbs.active_sets(a.equips)
 	_check("tq_2pc_active_detected_zero_general",
-		sets2.size() == 1 and str(sets2[0].name) == "焚雷" and int(sets2[0].pieces) == 2 and int(sets2[0].rank) == 5 and int(sets2[0].general) == 0,
+		sets2.size() == 1 and str(sets2[0].name) == tq_set0_name and int(sets2[0].pieces) == 2 and int(sets2[0].rank) == 5 and int(sets2[0].general) == 0,
 		sets2)
 	_check("tq_2pc_general_set_empty", XOrbs.general_set(a.equips).is_empty(), XOrbs.general_set(a.equips))
 	_check("tq_2pc_multiplier_1", is_equal_approx(XDamage.orb_set_multiplier(skill, a), 1.0), XDamage.orb_set_multiplier(skill, a))
@@ -165,8 +173,8 @@ func _run() -> void:
 	_equip_weapon(a, w3)
 	_equip_armor(a, ar)
 	var sets3 := XOrbs.active_sets(a.equips)
-	var fenlei := sets3.filter(func(x): return str(x.name) == "焚雷")
-	var kunyue := sets3.filter(func(x): return str(x.name) == "坤岳")
+	var fenlei := sets3.filter(func(x): return str(x.name) == tq_set0_name)
+	var kunyue := sets3.filter(func(x): return str(x.name) == tq_set3_name)
 	_check("tq_3pc_sets_zero_general",
 		fenlei.size() == 1 and int(fenlei[0].pieces) == 3 and int(fenlei[0].general) == 0
 		and kunyue.size() == 1 and int(kunyue[0].pieces) == 2 and int(kunyue[0].general) == 0,
@@ -204,7 +212,7 @@ func _run() -> void:
 		and not detail_flat.contains("全部伤害") and not detail_flat.contains("×(1＋"),
 		ui_tq.detail)
 	_check("tq_ui_party_new_text",
-		str(ui_tq.party).contains("3件 归真（共鸣效果重做中）") and not str(ui_tq.party).contains("全部伤害×"),
+		str(ui_tq.party).contains("3件 %s（共鸣效果重做中）" % tq_tier5_name) and not str(ui_tq.party).contains("全部伤害×"),
 		ui_tq.party)
 
 	# ---- 二、独立回退开关（TIANQI_NO_SET_DMG = false）----
@@ -213,8 +221,8 @@ func _run() -> void:
 	var rb_sets := XOrbs.active_sets(a.equips)
 	var rb_g := XOrbs.general_set(a.equips)
 	_check("rollback_restores_general_50",
-		not rb_g.is_empty() and str(rb_g.name) == "焚雷" and int(rb_g.general) == 50
-		and rb_sets.any(func(x): return str(x.name) == "焚雷" and int(x.general) == 50),
+		not rb_g.is_empty() and str(rb_g.name) == tq_set0_name and int(rb_g.general) == 50
+		and rb_sets.any(func(x): return str(x.name) == tq_set0_name and int(x.general) == 50),
 		[rb_g, rb_sets])
 	_check("rollback_restores_multiplier_1_5", is_equal_approx(XDamage.orb_set_multiplier(skill, a), 1.5), XDamage.orb_set_multiplier(skill, a))
 	XTianqiLedger.CAP_NINE = false
@@ -226,7 +234,7 @@ func _run() -> void:
 	var ui_rb := await _collect_set_pages()
 	_check("rollback_ui_restores_legacy_text",
 		str(ui_rb.list).contains("全部伤害加成") and str(ui_rb.detail).contains("3件：全部伤害 ×(1＋10／15／25／35／50%)")
-		and str(ui_rb.party).contains("3件 归真，全部伤害×1.50"),
+		and str(ui_rb.party).contains("3件 %s，全部伤害×1.50" % tq_tier5_name),
 		ui_rb)
 
 	# 与 XTianqiOrbs.TABLE 独立性验证

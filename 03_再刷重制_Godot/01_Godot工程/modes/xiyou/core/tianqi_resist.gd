@@ -11,7 +11,7 @@ extends RefCounted
 ## |---|---|---|
 ## | 1 减抗·固定 | 直接改目标的抗性，谁打都吃到 | addParam 类的固定加减（XBattler.param_plus：太极破坏、碎甲、骑士援军等） |
 ## | 2 减抗·百分比 | 接着乘在第 1 步上 | 特性「物防／魔防 ×N%」（破甲、破胆等状态）、强化弱化层、<G_ShuXing>（启封已换成本项百分比）、真气破甲 2705、烙印「皮薄」 |
-## | 3 无视·百分比 | 只对这一下，乘在剩下的正抗性上 | 帧里的 physicalDefenseRate／magicalDefenseRate：种族、狂妄、杰作无我、秘锋宝珠、破印兵器、旧百分比穿透 4:1 折算（这几样合计封顶 40%，穿杰作无我 45%，见 XTianqiLedger.def_ignore_summary）；技能、角色模块自带的每条最多 30%（XTianqiSkills.module_ops） |
+## | 3 无视·百分比 | 只对这一下，乘在剩下的正抗性上 | 帧里的 physicalDefenseRate／magicalDefenseRate：种族、狂妄、杰作无我、裂魔刃宝珠共鸣、破印兵器、旧百分比穿透 4:1 折算（这几样合计封顶 40%，穿杰作无我 45%，见 XTianqiLedger.def_ignore_summary）；技能、角色模块自带的每条最多 30%（XTianqiSkills.module_ops） |
 ## | 4 穿透·固定 | 再减一个固定数，最多减到 0 | 现在没有来源，留着口子 |
 ## 第 1、2 步是 XBattler.param 里本来的次序，能把抗性减到负数；第 3、4 步只啃正的部分，抗性已经是 0 或负数时不起作用。
 ##

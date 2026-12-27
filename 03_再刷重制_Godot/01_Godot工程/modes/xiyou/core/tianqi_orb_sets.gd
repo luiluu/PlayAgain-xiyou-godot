@@ -22,71 +22,70 @@ static var ENABLED := true
 const META_KEY := "xorb_sets"
 const DEATH_STATE := 1
 
-## 十套定义（顺序与 CodexOrbs.json sets 0..9 一一对应，全整数表）
+## 十套定义（顺序与 CodexOrbs.json sets 0..9 一一对应，全整数表；显示名从 XOrbs.config().sets 读）
 const SETS := [
 	{
-		"index": 0, "key": "fenlei", "name": "焚雷", "is_dmg": true,
+		"index": 0, "key": "fenlei", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成火焰或雷电伤害时，额外附带这次伤害%s%%的另一系伤害（火附雷、雷附火）",
 		"rule": "造成火焰或雷电伤害时，额外附带这次伤害对应比例的另一系伤害（火附雷、雷附火；不再暴击、不触发元素效果、不二次附伤）",
 	},
 	{
-		"index": 1, "key": "mifeng", "name": "秘锋", "is_dmg": true,
+		"index": 1, "key": "mifeng", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成物理或奥术伤害时，无视目标%s%%的物理防御和魔法防御",
 		"rule": "造成物理或奥术伤害时，无视目标对应比例的物理防御和魔法防御（计入无视防御总上限）",
 	},
 	{
-		"index": 2, "key": "hanyuan", "name": "寒渊", "is_dmg": false,
+		"index": 2, "key": "hanyuan", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "造成寒冰伤害或受到攻击时，使目标物攻、魔攻和敏捷降低%s%%，持续2回合（首领减半）",
 		"rule": "造成寒冰伤害或受到攻击时，使目标物攻、魔攻和敏捷降低对应比例，持续2回合（首领减半；刷新不叠加；持续伤害不触发受击）",
 	},
 	{
-		"index": 3, "key": "kunyue", "name": "坤岳", "is_dmg": false,
+		"index": 3, "key": "kunyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "开战及之后每2回合开始时，获得自身最大生命%s%%的护盾（不叠加，取较高值）",
 		"rule": "开战及之后每2回合开始时（第1、3、5…回合），获得自身最大生命对应比例的护盾（已有护盾时不累加，取较高值）",
 	},
 	{
-		"index": 4, "key": "chunsheng", "name": "春生", "is_dmg": false,
+		"index": 4, "key": "chunsheng", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [3, 5, 6, 8, 10],
 		"effect_tpl": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命的%s%%（每回合最多一次）",
 		"rule": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命对应比例（每回合限 1 次，不超上限）",
 	},
 	{
-		"index": 5, "key": "jianpo", "name": "剑魄", "is_dmg": true,
+		"index": 5, "key": "jianpo", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "受击后，下次物理攻击暴击率与爆伤各提高 %s%%",
 		"rule": "受击后，下次物理攻击暴击率与爆伤各提高对应比例（不叠加，攻后消耗；持续伤害不触发）",
 	},
 	{
-		"index": 6, "key": "yinglie", "name": "影猎", "is_dmg": true,
+		"index": 6, "key": "yinglie", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "攻击本回合未行动的敌人时，附带此次伤害 %s%% 的黑暗伤害",
 		"rule": "攻击本回合未行动的敌人时，附带此次伤害对应比例的黑暗伤害（不暴击、不触发元素效果、不二次附伤）",
 	},
 	{
-		"index": 7, "key": "leiming", "name": "雷鸣", "is_dmg": false,
+		"index": 7, "key": "leiming", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "造成雷电伤害或打出暴击时，震慑敌方全体，使其命中率降低%s%%，持续2回合（首领减半）",
 		"rule": "造成雷电伤害或打出暴击时，震慑敌方全体，使其命中率降低对应比例，持续2回合（首领减半；刷新不叠加）",
 	},
 	{
-		"index": 8, "key": "yaoyue", "name": "曜岳", "is_dmg": false,
+		"index": 8, "key": "yaoyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成物理、大地或神圣伤害时，自身双抗与减益抗性 +%s%%，持续 2 回合",
 		"rule": "造成物理、大地或神圣伤害时，自身双抗与减益抗性提高对应比例，持续 2 回合（刷新不叠加）",
 	},
 	{
-		"index": 9, "key": "yexing", "name": "夜行", "is_dmg": false,
+		"index": 9, "key": "yexing", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "行动后双闪避 +%s%%，至下次行动前",
 		"rule": "行动后物理闪避率与魔法闪避率各提高对应比例，至下次行动前（被控制跳过行动时不刷新）",
 	},
 ]
 
-const TIERS := ["凝砂", "蕴灵", "通玄", "化境", "归真"]
 const CARD_COLOR := "#ffd98c"
 
 
@@ -99,16 +98,25 @@ static func on(s = null) -> bool:
 	return st is XState and XTianqi.active(st)
 
 
+static func set_name(index: int) -> String:
+	var sets: Array = XOrbs.config().get("sets", [])
+	if index >= 0 and index < sets.size():
+		return str(sets[index].get("name", ""))
+	return str(XTianqiOrbs.TQ_SETS[index]) if index >= 0 and index < XTianqiOrbs.TQ_SETS.size() else ""
+
+
 static func spec_by_index(index: int) -> Dictionary:
 	if index < 0 or index >= SETS.size():
 		return {}
-	return SETS[index]
+	var sp: Dictionary = (SETS[index] as Dictionary).duplicate()
+	sp["name"] = set_name(index)
+	return sp
 
 
 static func spec_by_key(key: String) -> Dictionary:
 	for sp in SETS:
 		if str(sp.key) == key:
-			return sp
+			return spec_by_index(int(sp.index))
 	return {}
 
 
@@ -128,7 +136,11 @@ static func effect_text(index: int, pct: int) -> String:
 
 
 static func tier_name(rank: int) -> String:
-	return str(TIERS[clampi(rank, 1, 5) - 1])
+	var tiers: Array = XOrbs.config().get("tiers", [])
+	var r := clampi(rank, 1, 5) - 1
+	if r < tiers.size():
+		return str(tiers[r])
+	return str(XTianqiOrbs.TQ_TIERS[r])
 
 
 # ---- 生效套装判定（同时最多 1 套：件数优先 → 阶位高优先 → 图谱顺序优先）----
@@ -209,7 +221,7 @@ static func shop_detail_lines(index: int, fam_names: Array) -> Array:
 		"组件：" + "／".join(fam_names),
 		"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位",
 		"效果：" + str(sp.rule),
-		"数值依次对应凝砂／蕴灵／通玄／化境／归真",
+		"数值依次对应" + "／".join(XOrbs.config().get("tiers", XTianqiOrbs.TQ_TIERS)),
 		"2件：" + two_s + "%",
 		"3件：" + three_s + "%",
 		"每人同时最多生效1套（优先件数多，其次阶位高，再按图谱顺序）",

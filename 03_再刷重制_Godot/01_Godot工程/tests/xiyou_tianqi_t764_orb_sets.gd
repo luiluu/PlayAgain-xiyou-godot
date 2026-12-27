@@ -628,7 +628,12 @@ func _run() -> void:
 	var ok_sets := _pick_shop(shop, "套装图谱与当前配装")
 	await _frames(2)
 	var list_txt := "\n".join(shop.log[-1].info).replace("\n", "") if ok_sets else ""
-	var ok_fl := _pick_shop(shop, "焚雷：烈焰／雷霆／灵慧")
+	var cfg_tq := XOrbs.config()
+	var s0_tq: Dictionary = cfg_tq.sets[0]
+	var s0_name := str(s0_tq.name)
+	var t5_name := XTianqiOrbSets.tier_name(5)
+	var s0_label := s0_name + "：" + "／".join(s0_tq.families.map(func(f): return str(cfg_tq.families[int(f)].name)))
+	var ok_fl := _pick_shop(shop, s0_label)
 	await _frames(2)
 	var fl_detail := "\n".join(shop.log[-1].info).replace("\n", "") if ok_fl else ""
 	var ok_fl_party := _pick_shop(shop, "查看当前队伍此套装")
@@ -641,7 +646,7 @@ func _run() -> void:
 		ok_sets and ok_fl and ok_fl_party
 		and list_txt.contains("每人限 1 套共鸣（件数＞阶位＞图谱顺序）")
 		and fl_detail.contains("2件：3／5／6／8／10%") and fl_detail.contains("3件：6／8／10／12／15%")
-		and fl_party.contains("3件 归真（当前生效："),
+		and fl_party.contains("3件 %s（当前生效：" % t5_name),
 		[list_txt, fl_detail, fl_party])
 
 	# 说明卡 & 插槽页显示当前生效共鸣
@@ -652,7 +657,7 @@ func _run() -> void:
 	var sock_txt := "\n".join(XGearDetail.socket_rows(w_eq, a).map(func(r): return str(r[0])))
 	XHelpCard.scene_actor = prev_scene_actor
 	_check("ui_help_card_and_socket_show_active_set",
-		card_txt.contains("宝珠共鸣：焚雷（3件·归真）") and sock_txt.contains("当前宝珠共鸣：焚雷（3件·归真）"),
+		card_txt.contains("宝珠共鸣：%s（3件·%s）" % [s0_name, t5_name]) and sock_txt.contains("当前宝珠共鸣：%s（3件·%s）" % [s0_name, t5_name]),
 		[card_txt.right(300), sock_txt.right(300)])
 
 	# ---- 4. 回退开关 XTianqiOrbSets.ENABLED = false ----

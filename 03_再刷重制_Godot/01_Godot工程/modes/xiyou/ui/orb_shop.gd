@@ -320,7 +320,7 @@ func set_guide() -> void:
 				"单颗宝珠加成照常生效"]
 		else:
 			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
-				"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应凝砂／蕴灵／通玄／化境／归真",
+				"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应" + "／".join(cfg().tiers),
 				"2件：全部伤害 ×(1＋" + "／".join(g.two.map(func(v): return _num(float(v)))) + "%)",
 				"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个套装只取最高一套", "普通加成照常生效"]
 		choose([{"label": "查看当前队伍此套装", "key": "party"}, {"label": "返回套装列表", "key": "back"}], func(r):
@@ -399,9 +399,10 @@ func home() -> void:
 	var sealed := 0
 	for b in cfg().bands:
 		sealed += count(int(b.itemId))
+	var armor_names := "、".join(XTianqiOrbs.armor_family_names(cfg()))
 	choose(rows, _home_pick, close, ["宝珠坊", "未鉴定 %d 枚　宝珠残片 %d" % [sealed, count(int(cfg().fragment))],
-			"武器、副手、神武为武器孔（0～3），其余防具孔（0～2）", "玄甲、长生、藏气、流风镶防具孔；全身同类、同项属性各只算最高3颗" if no_legacy() and XTianqiOrbs.ATTR_CAP
-				else "玄甲、长生、藏气、流风镶防具孔；全身同类只算最高3颗"], crumb())
+			"武器、副手、神武为武器孔（0～3），其余防具孔（0～2）", "%s镶防具孔；全身同类、同项属性各只算最高3颗" % armor_names if no_legacy() and XTianqiOrbs.ATTR_CAP
+				else "%s镶防具孔；全身同类只算最高3颗" % armor_names], crumb())
 
 
 func _home_pick(row: Dictionary) -> void:

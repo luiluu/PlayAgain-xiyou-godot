@@ -36,16 +36,50 @@ const DANFANG_EVENT_IDS := [2, 3, 4]
 const DANFANG_REWARDS := {
 	1726: {"item": 2531, "count": 33, "toast": "丹炉余烬里摸出了 33 枚宝珠残片！"},
 	1727: {"item": 2531, "count": 33, "toast": "丹炉余烬里摸出了 33 枚宝珠残片！"},
-	1728: {"item": 3031, "count": 1, "toast": "趁乱从丹炉里摸出一颗神秘珠·太初！"},
+	1728: {"item": 3031, "count": 1, "toast_tpl": "趁乱从丹炉里摸出一颗%s！"},
 }
 const NEW_FIRST := 3301
 const NEW_LAST := 3310
+## T966（D551，v0.2 推荐表＋护盾共鸣用「铁岩盾」＋五阶末档「神耀」）：启封宝珠／神秘珠／共鸣命名与图标唯一真源。
+## 西游档不动；其余脚本与测试一律从本表／XOrbs.config() 读取。
+const TQ_TIERS := ["裂纹", "粗粝", "明净", "无瑕", "神耀"]
+const TQ_BANDS := [
+	{"itemId": 3027, "name": "尘封", "icon": 2393},
+	{"itemId": 3028, "name": "微醒", "icon": 2391},
+	{"itemId": 3029, "name": "深藏", "icon": 2430},
+	{"itemId": 3030, "name": "圣封", "icon": 2394},
+	{"itemId": 3031, "name": "原初", "icon": 2395},
+]
+const TQ_SETS := [
+	"雷火裁决", "裂魔刃", "冻牢", "铁岩盾", "复苏之泉",
+	"怒刃", "夜袭", "爆雷闪", "圣岩重誓", "夜雾步",
+]
+const TQ_FAMILIES := [
+	{"name": "斩铁", "icon": 2429},   # 0 edge
+	{"name": "炼狱火", "icon": 2388}, # 1 fire
+	{"name": "永冻", "icon": 2389},   # 2 ice
+	{"name": "黑岩", "icon": 2393},   # 3 earth
+	{"name": "疾雷", "icon": 2390},   # 4 lightning
+	{"name": "古藤", "icon": 2392},   # 5 nature
+	{"name": "秘瞳", "icon": 2430},   # 6 arcane
+	{"name": "净光", "icon": 2394},   # 7 holy
+	{"name": "永夜", "icon": 2395},   # 8 dark
+	{"name": "慈悲露", "icon": 2392}, # 9 heal
+	{"name": "重铠", "icon": 2429},   # 10 guard
+	{"name": "心脉", "icon": 2392},   # 11 life
+	{"name": "魔井", "icon": 2430},   # 12 mana
+	{"name": "残影步", "icon": 2391}, # 13 speed
+	{"name": "猎瞳", "icon": 2430},   # 14 aim
+	{"name": "棱镜", "icon": 2430},   # 15 mind
+]
+const UPGRADE_170_ID := 170
+const UPGRADE_170_NAME := "引雷髓"
 ## 新两族：template＝复制物品记录用的同阶族（寒霜 2、雷霆 4）
 const NEW_FAMILIES := [
-	{"key": "water", "name": "沧澜", "role": "水系输出", "slot": "武器宝珠", "sets": [], "template": 2, "first": 3301,
-		"lines": [["Element Amplify 14", 3, "水系伤害"], ["MAT", 1, "魔法攻击"], ["MDF", 1, "魔法防御"]]},
-	{"key": "wind", "name": "啸风", "role": "风系输出", "slot": "武器宝珠", "sets": [], "template": 4, "first": 3306,
-		"lines": [["Element Amplify 15", 3, "风系伤害"], ["MAT", 1, "魔法攻击"], ["AGI", 1, "敏捷"]]},
+	{"key": "water", "name": "深潮", "icon": 2391, "role": "水系输出", "slot": "武器宝珠", "sets": [], "template": 2, "first": 3301,
+		"lines": [["Element Amplify 14", 3, "水伤害"], ["MAT", 1, "魔法攻击"], ["MDF", 1, "魔法防御"]]},
+	{"key": "wind", "name": "暴风眼", "icon": 2390, "role": "风系输出", "slot": "武器宝珠", "sets": [], "template": 4, "first": 3306,
+		"lines": [["Element Amplify 15", 3, "风伤害"], ["MAT", 1, "魔法攻击"], ["AGI", 1, "敏捷"]]},
 ]
 const FRAGMENT_TOAST_RE := "窃取了[一二三四五六七八九十\\d]+个宝珠：[^！!']*[！!]"
 const FRAGMENT_TOAST := "获得了%d枚宝珠残片！"
@@ -81,7 +115,7 @@ static func _sync_cache() -> void:
 
 
 # ---- 配置（XOrbs.config 的天启篇版）----
-## 原表加水风两族、物品效果换新表、鉴定不出旧宝珠
+## 原表加水风两族、阶名/族名/共鸣名/神秘珠名换启封名、物品效果换新表、鉴定不出旧宝珠
 static func config(raw: Dictionary) -> Dictionary:
 	if raw.is_empty():
 		return raw
@@ -89,11 +123,22 @@ static func config(raw: Dictionary) -> Dictionary:
 	if not _cfg.is_empty() and is_same(_cfg.get("_src"), raw):
 		return _cfg.cfg
 	var c: Dictionary = raw.duplicate(true)
+	c["tiers"] = TQ_TIERS.duplicate()
+	var bands: Array = c.get("bands", [])
+	for bi in mini(bands.size(), TQ_BANDS.size()):
+		(bands[bi] as Dictionary)["name"] = str(TQ_BANDS[bi].name)
+	var sets: Array = c.get("sets", [])
+	for si in mini(sets.size(), TQ_SETS.size()):
+		(sets[si] as Dictionary)["name"] = str(TQ_SETS[si])
+	var fams: Array = c.get("families", [])
+	for fi in mini(fams.size(), TQ_FAMILIES.size()):
+		(fams[fi] as Dictionary)["name"] = str(TQ_FAMILIES[fi].name)
+		(fams[fi] as Dictionary)["icon"] = int(TQ_FAMILIES[fi].icon)
 	for f in NEW_FAMILIES:
 		var ids := []
 		for r in 5:
 			ids.append(int(f.first) + r)
-		c.families.append({"key": f.key, "name": f.name, "role": f.role, "lines": (f.lines as Array).duplicate(true),
+		c.families.append({"key": f.key, "name": f.name, "icon": int(f.icon), "role": f.role, "lines": (f.lines as Array).duplicate(true),
 			"ids": ids, "sets": [], "slot": f.slot})
 	for fi in c.families.size():
 		var fam: Dictionary = c.families[fi]
@@ -103,6 +148,42 @@ static func config(raw: Dictionary) -> Dictionary:
 	c["legacyShare"] = 0
 	_cfg = {"_src": raw, "cfg": c}
 	return c
+
+
+static func family_icon(fi: int) -> int:
+	if fi >= 0 and fi < TQ_FAMILIES.size():
+		return int(TQ_FAMILIES[fi].icon)
+	var ni := fi - TQ_FAMILIES.size()
+	if ni >= 0 and ni < NEW_FAMILIES.size():
+		return int(NEW_FAMILIES[ni].icon)
+	return 0
+
+
+static func band_spec(id: int) -> Dictionary:
+	for b in TQ_BANDS:
+		if int(b.itemId) == id:
+			return b
+	return {}
+
+
+static func family_name_by_key(key: String, s = null) -> String:
+	var raw = XDB.table("CodexOrbs")
+	if not (raw is Dictionary):
+		return ""
+	var cfg: Dictionary = config(raw) if on(s) else raw
+	for f in cfg.get("families", []):
+		if str(f.get("key", "")) == key:
+			return str(f.get("name", ""))
+	return ""
+
+
+static func armor_family_names(cfg: Dictionary = {}) -> Array:
+	var use_cfg := cfg if not cfg.is_empty() else XOrbs.config()
+	var out := []
+	for f in use_cfg.get("families", []):
+		if str(f.get("slot", "")) == XOrbs.ARMOR_TYPE:
+			out.append(str(f.get("name", "")))
+	return out
 
 
 ## 一行在新表里的百分数
@@ -388,13 +469,15 @@ static func new_rec(id: int, t: Array) -> Dictionary:
 	var raw: Dictionary = XDB.table("CodexOrbs") if XDB.table("CodexOrbs") is Dictionary else {}
 	if raw.is_empty():
 		return {}
+	var cfg := config(raw)
 	var tpl_id := int(raw.families[int(f.template)].ids[rank - 1])
 	if tpl_id >= t.size() or not t[tpl_id] is Dictionary:
 		return {}
-	var tier := str(raw.tiers[rank - 1])
+	var tier := str(cfg.tiers[rank - 1])
 	var out: Dictionary = (t[tpl_id] as Dictionary).duplicate(true)
 	out["id"] = id
 	out["name"] = "宝珠·%s·%s" % [f.name, tier]
+	out["iconIndex"] = int(f.icon)
 	var fx := effects(f, rank)
 	var aug := ["<Augment: %s>" % f.slot]
 	for l in f.lines:
@@ -416,9 +499,22 @@ static func _pos(text: String) -> String:
 	return "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % text
 
 
-# ---- 原表宝珠物品的说明换新表（只改显示用的 <pos> 行与 description，<Augment> 镶嵌行不动）----
+# ---- 原表宝珠物品、神秘珠与 170 号物品的启封显示视图（只改显示用的名字、图标、说明与 <pos> 行，<Augment> 镶嵌行不动）----
 static func touches_item(id: int) -> bool:
-	return id >= 2947 and id < NEW_FIRST and on() and (XDB.table("CodexOrbs") as Dictionary).get("items", {}).has(str(id))
+	if not on():
+		return false
+	if id == UPGRADE_170_ID or not band_spec(id).is_empty():
+		return true
+	var raw = XDB.table("CodexOrbs")
+	return raw is Dictionary and (raw.get("items", {}) as Dictionary).has(str(id))
+
+
+static func _strip_pos_lines(raw_note: String) -> Array:
+	var out := []
+	for line in raw_note.split("\n"):
+		if not line.begins_with("<pos="):
+			out.append(line)
+	return out
 
 
 static func item_view(id: int, rec: Dictionary) -> Dictionary:
@@ -428,22 +524,62 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	var c = _item_views.get(id)
 	if c is Array and is_same(c[0], rec):
 		return c[1]
-	var raw: Dictionary = XDB.table("CodexOrbs")
-	var sp: Dictionary = raw.items[str(id)]
-	var old: Array = sp.get("effects", [])
-	var fx := effects(raw.families[int(sp.family)], int(sp.rank))
 	var out: Dictionary = rec.duplicate()
-	var note := str(rec.get("note", ""))
-	var desc := str(rec.get("description", ""))
-	for i in mini(old.size(), fx.size()):
-		note = note.replace("text=%s size=" % str(old[i]), "text=%s size=" % str(fx[i]))
-	if old.size() > 0:
-		desc = desc.replace("；".join(old), "；".join(fx))
-	if ATTR_CAP:
-		note = note.replace("text=%s size=" % CAP_TEXT_OLD, "text=%s size=" % CAP_TEXT)
-	out["note"] = note
-	out["description"] = desc
-	out["meta"] = XTianqiSkills.parse_meta(note)
+	if id == UPGRADE_170_ID:
+		out["name"] = UPGRADE_170_NAME
+		_item_views[id] = [rec, out]
+		return out
+	var raw: Dictionary = XDB.table("CodexOrbs")
+	var cfg := config(raw)
+	var bspec := band_spec(id)
+	if not bspec.is_empty():
+		var band_row := {}
+		for b in cfg.get("bands", []):
+			if int(b.get("itemId", 0)) == id:
+				band_row = b
+				break
+		var floor_span := "%d～%s层" % [int(band_row.get("from", 1)), "顶" if int(band_row.get("to", 1)) >= 99 else str(int(band_row.get("to", 1)))]
+		var bname := str(band_row.get("name", bspec.name))
+		out["name"] = "神秘珠·" + bname
+		out["iconIndex"] = int(bspec.icon)
+		out["description"] = "未鉴定神秘珠\n源自%s副本%s；在菜单「宝珠坊」鉴定。" % [floor_span, "首领" if XTextFix.DICT else "Boss"]
+		var note_lines := _strip_pos_lines(str(rec.get("note", "")))
+		note_lines.append(_pos("未鉴定：无法镶嵌"))
+		note_lines.append(_pos("用途：在宝珠坊鉴定出随机宝珠"))
+		note_lines.append(_pos("封印：%s（源自%s）" % [bname, floor_span]))
+		var weights: Array = band_row.get("weights", [])
+		for r in weights.size():
+			if int(weights[r]) != 0:
+				note_lines.append(_pos("%s品质概率：%d%%" % [str(cfg.tiers[r]), int(weights[r])]))
+		out["note"] = "\n".join(note_lines)
+		out["meta"] = XTianqiSkills.parse_meta(out.note)
+		_item_views[id] = [rec, out]
+		return out
+	var sp: Dictionary = cfg.items[str(id)]
+	var fi := int(sp.family)
+	var fam: Dictionary = cfg.families[fi]
+	var rank := int(sp.rank)
+	var tier := str(cfg.tiers[rank - 1])
+	var fx: Array = sp.effects
+	var sets: Array = fam.get("sets", []).map(func(si): return str(cfg.sets[int(si)].name))
+	var slot_short := "武器孔" if str(fam.get("slot", "")) == XOrbs.WEAPON_TYPE else "防具孔"
+	out["name"] = "宝珠·%s·%s" % [str(fam.name), tier]
+	out["iconIndex"] = family_icon(fi)
+	var desc_lines := ["%s｜%s（镶%s）" % [str(fam.role), tier, slot_short], "；".join(fx)]
+	if not sets.is_empty():
+		desc_lines.append("套装组件：" + "、".join(sets))
+	out["description"] = "\n".join(desc_lines)
+	var head_lines := _strip_pos_lines(str(rec.get("note", "")))
+	head_lines.append(_pos("镶嵌部位：%s孔" % str(fam.get("slot", XOrbs.WEAPON_TYPE))))
+	head_lines.append(_pos(CAP_TEXT if ATTR_CAP else CAP_TEXT_OLD))
+	for x in fx:
+		head_lines.append(_pos(str(x)))
+	if not sets.is_empty():
+		head_lines.append(_pos("套装组件：" + "、".join(sets)))
+		head_lines.append(_pos("全身装备集齐2／3种组件触发套装"))
+		head_lines.append(_pos("按组件最低阶位成长；详见宝珠坊套装图谱"))
+	out["note"] = "\n".join(head_lines)
+	out["meta"] = XTianqiSkills.parse_meta(out.note)
 	_item_views[id] = [rec, out]
 	return out
 
@@ -537,7 +673,10 @@ static func _patch_danfang(data: Dictionary) -> void:
 					var tp: Array = list[k + 1].get("parameters", [])
 					if tp.size() > 0 and str(tp[0]).contains("$.toaster("):
 						var nt := tp.duplicate()
-						nt[0] = "$.toaster({ message : '%s'});" % str(spec.toast)
+						var msg := str(spec.get("toast", ""))
+						if spec.has("toast_tpl"):
+							msg = str(spec.toast_tpl) % XOrbs.item_name(int(spec.item))
+						nt[0] = "$.toaster({ message : '%s'});" % msg
 						list[k + 1] = (list[k + 1] as Dictionary).duplicate()
 						list[k + 1]["parameters"] = nt
 
