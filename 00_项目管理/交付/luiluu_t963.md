@@ -1,48 +1,57 @@
 # 交付：luiluu/t963
 
-- 车道／工作者：T963 回血统一吃不吃受疗（含收 T952 P2-7／P3-3 两条尾巴）／小A（gemini-4-neon＋high）
+- 车道／工作者：T963 回血统一吃不吃受疗＋返修 1（重伤改会加深减疗、脱钩持续扣血、收复核 P1-1／P2-1／P3-1～3 与 T952 两条尾巴）／小A（gemini-4-neon＋high）
 - 状态：可合并
-- 基线：f1d766171（luiluu/t952），已并入 batch/qifeng-1226g（b8cc10f6f，提交 3b88c09aa）
+- 基线：f1d766171（luiluu/t952），已并入 batch/qifeng-1226g（b8cc10f6f，提交 3b88c09aa），初稿提交 4b2afabda，本批返修 1 见最新 HEAD
 
 ## 先看这几条
 
-- **共用函数与总开关**：`XTianqiCombat.heal_amount(target, amount, kind, s = null)` 统一按类别结算受疗（`HEAL_REC_UNIFY = true` 总开关可一键整体退回，西游档恒原样返回）。同时在 `XTianqiCombat.rec_value`（接在 `XActor._sparam_now(2)` 与 `XEnemy._sparam_now(2)`）补齐重伤 ×0 归零：因为底层 `traits_pi` 为相加计算，穿 `A841 祝福 (+50% 受疗)` 再中重伤 53 时旧版 `rec` 会残留 `0.5`，现统一在启封真归零（关开关退回）。
-- **芙空异化更正（协调拍板选 A）**：实查 `modes/xiyou/core/tianqi_fukong_alien.gd` 无给队友回血逻辑；705 行 `_settle_pending_heal` 为异化不死鸟挡致命留 1 血后清敌方侵蚀回血（归 `lethal_save` 不吃受疗，同护佑），776 行为吸血（归 `drain` 不吃受疗）。
-- **全库清单外 5 处扫出点（按协调拍板归类）**：
-  - `2a` `modes/xiyou/core/ext_dot.gd:128`（`XExtDot` 持续回复状态：治愈之歌 55/57、回春 117、宁静之风 185、桃木宝杖 619、苍穹不灭 837、仁德 902 等）→ **吃受疗（`regen_end`）**。
-  - `2b` `modes/xiyou/core/tianqi_skills.gd:2618`（孙权 2584「制衡」`_hp_equalize`）→ **不吃（`other`）**。
-  - `2c` `modes/xiyou/core/liuying.gd:631`（流萤天启篇「完全燃烧」）→ **按差值吃受疗（`self_cast`）**。
-  - `2d` `modes/xiyou/core/tianqi_horsemen.gd:220`（四骑士证道敌方骑士回合末持续回复 `_zd_regen`）→ **吃受疗（`regen_end`）**，玩家挂重伤可压制骑士回合末回血（**留给调怪参考**）。
-  - `2e` `modes/xiyou/core/tianqi_death_alien.gd:363`（收尸人吸收阵亡者回血，`kill`）、`497`（死亡线替身挡致命回血，`lethal_save`）、`modes/xiyou/core/tianqi_skills.gd:2488`（开场 `start_recover`，`other`）、`modes/xiyou/core/tianqi_gojo_trial.gd:687`（怀玉五条悟领悟反转，`lethal_save`）→ **全归不吃**。
+- **共用函数、总开关与受疗收口**：
+  - `XTianqiCombat.heal_amount(target, amount, kind, s = null)` 统一按类别结算受疗（`HEAL_REC_UNIFY = true` 总开关可一键整体退回，西游档恒原样返回）。**P1-1 修复**：目标是敌人（`XEnemy`）时先除掉 `warehouse_rate()`，避免启封开局 `DCultyL3` 的 ×2 仓库倍率把证道骑士（1.5%／2%）、敌方动作脚本 `HP +100000`（4029／4183）及敌方持续回复（619／837／902）翻倍。
+  - `XTianqiCombat.rec_value(b, v)`（接在 `XActor._sparam_now(2)`、`XEnemy._sparam_now(2)` 与 `XEnemy.regen_rates` 正再生侧）：① 身上有受疗 ≤0 特性（1385 绝对死亡、1723、1729）时仍真归零；② 其余把重伤 53 的会加深减疗倍率乘在受疗最末（受疗装加完再乘 `1 − 减疗`，例：`1.5 × (1 − 40%) = 0.9`）。
+- **重伤 53 改为会加深的减疗（返修 1，数在 `skill_rework.json` `tune.T952.states["53"].heal_cut`）**：
+  - 配置 `{base: 40, decay: 10, step: 10, cap: 60}`，去掉原 `traits` 受疗 ×0 与 `regrant_lock`（免疫计数 `LOCK_META`／`regrant_*` 整套删除）；UI 减益归类在纯显示层 `battle/side_status.gd` 补认 `heal_cut_cfg`，不改 `tianqiKind` 以保持 T955 全库 18 个不可净化减益与 46 个套装净化名单不变。
+  - 刚中当回合受疗 −40%，回合末状态减时间那一刻降为 −30%（敌我一致）；带着再中刷新 2 回合并加重 10%（50%/40% → 60%/50%，封顶 −60%）；同一个人每回合最多加重一次（同回合再中只刷新）；到期、净化、倒下、清状态、开战与战后均清零（`WOUND_STACK_META`、`WOUND_TURN_META` 放进 `FIGHT_MARKS`）；换人照现有状态规矩保留在角色身上；正常存读档借既有 `stateData` 在携带 53 时无损往返、普通战外存档不写额外字段。
+- **持续扣血与受疗脱开（返修 1）**：
+  - 启封下 `XTianqiCombat.loss_rec` 恒返回 `1.0`，灼烧、中毒等负 HP 再生一律按 1 倍算，不管受疗装高或带减疗状态（53、54 等）；首领每回合 5% 负再生封顶用同一个 1 倍数；`XEnemy.regen_rates`（`enemy.gd:403`）在正负再生并存时正侧单独乘 `rec_value`，负侧按 1 倍算；西游档零变动。
+- **复核退回项（P1-1、P2-1、P3-1～P3-3）与开局指令核查**：
+  - `P1-1`：`heal_amount` 目标为敌人除掉 `warehouse_rate()`，证道战争骑士回到 1.5%、死亡骑士回到 2%（已补 `DCultyL3` 开着的双骑士与敌方动作脚本断言）；同步让 `tests/lib/tq_save_kit.gd` `new_game` 置上 `s.difficulty = legacy` 与 `s.flags["DCultyL1..8"]`。**核查其他专项影响**：本批跑的 15 场直接相关专项里，只有 `tests/xiyou_tianqi_state_live.gd` 的 `_spbst_bad` 因原断言写死敌方 `warehouse_rate = 1.0`（未乘 `w`）而变红，已按 `want[i] * w` 同步修正并通过（163/163），其余 14 场全部一次通过。
+  - `P2-1`：`modes/xiyou/core/tianqi_weak_c2b.gd:399` 赤狐（97）「赤狐真体」吸取去掉 `u.rec`、走 `heal_amount(..., "drain")`（不吃受疗，关总开关退回）；同文件 433 行嫦娥（156）「月华」为全队治疗照旧吃受疗；同步更新 `tests/xiyou_tianqi_weak_c2b.gd` 并通过（211/211）。
+  - `P3-1`（补齐不吃受疗清单两行，行为已合口径代码不动）：
+    - `modes/xiyou/core/state_effects.gd:195`：状态脚本「附骨之疽」（260、1006，敌人与技能书 2459）回血给施加者（吸取性质，不吃受疗）。
+    - `modes/xiyou/core/alien_battle.gd:388`：异化蚀能吸蓝后敌人回 2% 生命（吸取性质，不吃受疗）。
+  - `P3-2`：`tests/xiyou_tianqi_fukong_k3.gd` 为 `_alien_battle` 固定 `XBattleRandom` 种子，连跑两次均 83/83 全绿。
+  - `P3-3`（更正动作脚本与流萤说明）：敌方动作脚本 `HP +100000`（4029、4183）及敌方持续回复（619、837、902）经 `heal_amount` 除掉 `warehouse_rate` 后，在启封开局 `DCultyL3` 下无额外状态时保持 1 倍基准值（+100,000／原公式值），中重伤 53 时按当前减疗比例削减；流萤完全燃烧按 `mhp - hp` 差值走 `heal_amount(..., "self_cast")`。
+- **芙空异化与全库清单外 5 处扫出点（沿用前轮协调拍板）**：
+  - 芙空异化：`tianqi_fukong_alien.gd:705` 为异化不死鸟挡致命回血（`lethal_save` 不吃），`776` 为吸血（`drain` 不吃），无给队友回血。
+  - `2a` `core/ext_dot.gd:128`（`XExtDot` 持续回复）→ 吃受疗（`regen_end`）；`2b` `core/tianqi_skills.gd:2618`（孙权制衡）→ 不吃（`other`）；`2c` `core/liuying.gd:631`（流萤完全燃烧）→ 按差值吃受疗（`self_cast`）；`2d` `core/tianqi_horsemen.gd:220`（四骑士证道回合末回复）→ 吃受疗（`regen_end`，已除仓库倍率，重伤可压制，留给调怪参考）；`2e` 死亡线收尸人(363)/替身(497)、开场 `start_recover`(2488)、怀玉五条悟领悟反转(687) → 全归不吃。
 - **动作脚本 `HP +N` 逐招清单**（经 `XBattleLogic.sequence_gain` 统一吃受疗，扣血负数不动，敌群事件 `subject=null` 不动）：
-  - 启封改写表主动招：`995` 汲血斩（`Hp +7%`）、`2358` 破血狂攻（`Hp +30%: user`）、`3647` 汲血连环斩（`Hp +2%`）、`6271` 潮汐·龙语（`Hp +20%: actors`／`user`）、`8044` 亲母缠绕（`Hp +2%: actors`）；（`2612` 醉拳原脚本 `Hp +300/+10000` 已被 `drop_if` 移除，走 `self_heal`）。
-  - 敌方及未改写招：`4029` 风魔炮（风精灵之魂 `Hp +100000: user`）、`4183` 风魔炮（奇拉美／之影 `Hp +100000: user`），以及无来源的 `956`、`965`、`1288`、`6244` 一并覆盖。
-- **战报与飘字**：被重伤挡掉（受疗归零）时，春生、无字、三祷、无声录、里德全队回复、心之钢、米拉不灭龙血、月魄剑匣、杰诺「领袖精神」、`XExtDot` 持续回复、四骑士证道回合末回复、`self_heal`、咩咩子、动作脚本 `HP +N`（`action_sequence.gd` 不向 `_gains` 写入 0 值）、铁壁护腕、流萤完全燃烧均不写 0 回复日志、不冒「+0」或「回复 0 点生命」。
-- **T952 两条尾巴已收**：
-  - `P2-7`：`XTianqiSkills.next_mute` 仅记录被拿开的 `[id, idx]`，`next_unmute` 仅插回被拿开的状态（且目标阵亡时不插回），不再 `assign(old)` 整份覆写 `u.state_ids`。
-  - `P3-3`：`03_再刷重制_Godot/03_转换工具/天启篇数据校验.py` 的 `REWORK_FIELDS` 补上 `actors` 段（22 个已核有代码读的字段，含 `tune/*/actors`），`测试天启篇数据校验.py` 补单元断言通过。
-- **云端选测**：没跑云端（留给合批）。改动触及 `battle_logic.gd` 与 `tianqi_combat.gd`，`选测.py` 算得超过 60 场，按公共规矩 v1.13 及派单要求，本车道只跑专项和直接相关 11 场，整套回归留给合批跑。
+  - 启封改写表主动招：`995` 汲血斩、`2358` 破血狂攻、`3647` 汲血连环斩、`6271` 潮汐·龙语、`8044` 亲母缠绕（`2612` 醉拳走 `self_heal`）。
+  - 敌方及未改写招：`4029`／`4183` 风魔炮（在 `DCultyL3` 下基准为 1 倍 +100,000），以及无来源的 `956`、`965`、`1288`、`6244`。
+- **战报与飘字**：受疗为 0（1385 绝对死亡、1723、1729 等）被完全挡掉时，各处均不写 0 回复日志、不冒「+0」；重伤 53 减疗后仍为正值时照常显示实际回复量；取整写法均为 `floorf`（与现有 `effect 11`／`_regenerate`／`heal_once` 一致）。
+- **T952 两条尾巴已收**：P2-7 `XTianqiSkills.next_unmute` 仅插回被拿开的状态（阵亡不插回）；P3-3 `天启篇数据校验.py` `REWORK_FIELDS` 补上 `actors` 段（22 个字段，含 `tune`），同时将 `states` 的 `regrant_lock` 替换为 `heal_cut` 整数校验。
+- **云端选测**：没跑云端（留给合批）。改动触及 `battle_logic.gd` 与 `tianqi_combat.gd`，按公共规矩 v1.13 及派单要求，本车道只跑专项和直接相关 15 场，整套回归留给合批跑。
 
 ## 变更记录草稿
 
-## 2026-12-27 【小A·T963·未经审查】启封：回血统一吃不吃受疗与收 T952 两条尾巴（dev.待定）
+## 2026-12-27 【小A·T963·未经审查】启封：回血统一吃不吃受疗、重伤改为会加深减疗与收 T952 两条尾巴（dev.待定）
 
-- 玩家可见：启封中治疗与持续回复统一按目标受疗结算（含春生、无字、圣咏木槌「三祷」、无声录、里德全队回复、心之钢、米拉不灭龙血、月魄剑匣、杰诺「领袖精神」、持续回复状态、四骑士证道回合末回复、`self_heal` 五招、咩咩子「破棘灭尽旋·极」、动作脚本 `HP +N`、铁壁护腕、流萤完全燃烧）；吸血、吸取、寄生、斩获、护佑、逆命、复活、五条悟反转、芙空异化不死鸟、孙权制衡等不吃受疗；重伤状态说明更新为「受疗 ×0，治疗与持续回复归零，吸血不受影响；期间不刷新，解除后 2 回合内免疫」，被重伤挡掉的回血不再冒「+0」飘字或 0 回复战报。
-- 新增总开关 `XTianqiCombat.HEAL_REC_UNIFY`（默认开，关掉整体退回改前）及共用结算函数 `XTianqiCombat.heal_amount`、`XTianqiCombat.rec_value`（修正穿受疗装再中重伤时受疗未真归零的问题）。
-- 顺带收尾 T952 复核两条尾巴：P2-7 `XTianqiSkills.next_unmute` 仅插回被拿开状态不整份覆写；P3-3 `天启篇数据校验.py` `REWORK_FIELDS` 补全 `actors` 段（含 `tune`）。
+- 玩家可见：启封中治疗与持续回复统一按目标受疗结算（含春生、无字、三祷、无声录、里德全队回复、心之钢、米拉不灭龙血、月魄剑匣、杰诺「领袖精神」、持续回复状态、四骑士证道回合末回复、`self_heal` 五招、咩咩子「破棘灭尽旋·极」、动作脚本 `HP +N`、铁壁护腕、流萤完全燃烧）；吸血、吸取（含赤狐「赤狐真体」）、寄生、斩获、护佑、逆命、复活、五条悟反转、芙空异化不死鸟、孙权制衡等不吃受疗；重伤 53 改为会加深的减疗（首回合受疗 −40%、下回合 −30%，带着再中刷新并加重 10%，同回合最多加重一次，上限 −60%，乘在受疗最末，取消不刷新与 2 回合免疫，说明弹窗与战斗状态页同步显示实际数值）；1385 绝对死亡、1723、1729 仍归零且不冒「+0」；启封灼烧／中毒等持续扣血与受疗脱开一律按 1 倍算（首领 5% 封顶不变）。
+- 新增总开关 `XTianqiCombat.HEAL_REC_UNIFY`（默认开，关掉整体退回改前）及共用结算函数 `XTianqiCombat.heal_amount`（敌方目标除掉 `warehouse_rate` 防翻倍）、`XTianqiCombat.rec_value`、`XTianqiSkills.heal_cut_*`（重伤加深记号进 `FIGHT_MARKS`）。
+- 顺带收尾 T952 复核两条尾巴：P2-7 `XTianqiSkills.next_unmute` 仅插回被拿开状态不整份覆写；P3-3 `天启篇数据校验.py` `REWORK_FIELDS` 补全 `actors` 段（含 `tune`）并将 `states` 校验从 `regrant_lock` 改为 `heal_cut`。
 - 同步重导 `全技能面板导出.tsv` 并通过硬校验；西游档同种子零差异。
 
 ## 优化登记草稿
 
 | 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| O-待定-1 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_combat.gd` `XTianqiCombat.HEAL_REC_UNIFY` | 启封多处直接回血不读受疗，重伤 ×0 拦不住心之钢／春生／米拉／月魄等，且穿受疗装再中重伤受疗未归零 | 共用函数 `heal_amount` 按类别统一结算受疗，`rec_value` 保证受疗 ×0 真归零，重伤挡掉不冒 +0 | 说明与实战一致，重伤语义清晰（派单 T963） | `XTianqiCombat.HEAL_REC_UNIFY = false` | 小A（T963） | 保留 |
+| O-待定-1 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_combat.gd` `XTianqiCombat.HEAL_REC_UNIFY` | 启封多处直接回血不读受疗，重伤 ×0 过重且受疗装可抵消，持续扣血也随受疗波动 | 共用 `heal_amount` 按类结算受疗（敌方去仓库倍率），重伤 53 改为 40%→30% 可加深至 60% 末段减疗，持续扣血按 1 倍脱钩受疗，绝对死亡等仍归零不冒 +0 | 语义与手感统一，重伤不再一刀禁疗且持续扣血不受受疗扭曲（派单 T963＋返修 1） | `XTianqiCombat.HEAL_REC_UNIFY = false` | 小A（T963） | 保留 |
 
 ## 交接板
 
-- 下一步：换家核查；量数结果（含带谷雨正反馈与四骑士证道受重伤压制）转数值全员重新量；与 T952 下一批一起合批。
-- 用户试玩说明：启封中重伤会真正拦截治疗、持续回复、心之钢、春生、米拉不灭龙血、月魄剑匣、无声录、铁壁护腕等回血且不再冒「+0」；吸血、吸取、复活、护佑、逆命、五条悟反转等照常生效；重伤弹窗说明已同步写明。
-- 需要用户决定：无。
+- 下一步：换家复核；量数结果（含 15 敌群重伤占比／均值／60% 次数及治疗队带谷雨正反馈、四骑士证道吃重伤）转数值参考；与 T952 下一批一起合批。
+- 用户试玩说明：启封中治疗、持续回复、心之钢、春生、米拉、月魄、无声录、铁壁护腕等统一吃受疗；重伤改为首回合 −40%、下回合 −30%，带着再中刷新并加重 10%（同回合最多一次，上限 −60%）；吸血（含赤狐真体）、吸取、复活、护佑、逆命、五条悟反转等照常生效；灼烧／中毒扣血不再因受疗高低变形。
+- 需要用户决定：无（15 敌群实测到 60% 仅占 0.28%，符合「一般到不了」预期，无需调数）。
 
 ## 进度账
 
@@ -50,100 +59,111 @@
 
 ## 可优化（流程／工具／效率）
 
-- 无。
+- `tests/lib/tq_save_kit.gd` 的 `new_game` 已顺手补置 `s.difficulty = legacy` 与 `s.flags["DCultyL1..8"]`，避免测试环境遗漏仓库倍率 ×2；本批实测仅 `xiyou_tianqi_state_live` 的 `_spbst_bad` 一处断言假设 `warehouse_rate == 1.0` 已同步修正，合批整套回归时可继续观察其余使用 `Kit.new_game` 的场景。
 
 ## 玩家可见文字（小A 拟定，同步已审）
 
-- 重伤 53 弹窗说明（`modes/xiyou/tianqi_data/skill_rework.json` `tune.T952.states.53.state_note`、`modes/xiyou/core/tianqi_gear_card.gd:1219` `STATE_NOTE_KEEP[53]`）：
-  - `受疗 ×0，治疗与持续回复归零，吸血不受影响；期间不刷新，解除后 2 回合内免疫`
-  - 同步更新 `tests/xiyou_tianqi_skill_category.gd:1495`、`tests/xiyou_tianqi_state_live.gd:218` 旧断言，并重导 `全技能面板导出.tsv`。
+- 重伤 53 静态弹窗／卡面说明（`modes/xiyou/tianqi_data/skill_rework.json` `tune.T952.states.53.state_note`、`modes/xiyou/core/tianqi_gear_card.gd` 动态实读 `heal_cut`）：
+  - `受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响`
+- 重伤 53 持有者动态说明（战斗中角色／首领状态页读 `XTianqiGearCard.state_text(st, holder)`）：
+  - 剩余 >1 回合：`当前受疗 −<当前>%，下一回合 −<回落>%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响`
+  - 剩余 1 回合：`当前受疗 −<当前>%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响`
+  - 同步更新 `tests/xiyou_tianqi_skill_category.gd:1495`、`tests/xiyou_tianqi_state_live.gd`、`tests/xiyou_tianqi_heal_rec.gd` 旧断言，并重导 `全技能面板导出.tsv`（0 违规）。
 
 ## 动了的共用函数和开关
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XTianqiCombat.heal_amount`／`HEAL_REC_UNIFY` | 35 处（`git grep -nE '[^[:alnum:]_]heal_amount[[:space:]]*\(' -- '*.gd'`） | 本单新增共用函数与总开关；西游档或关开关原样返回 `amount`，仅对启封吃受疗 3 类乘 `maxf(0.0, target.rec)` 后 `floorf`，不吃 4 类与负值原样返回；发行空壳已登记原样返回 `amount` |
-| `XTianqiCombat.rec_value` | 3 处（`git grep -nE '[^[:alnum:]_]rec_value[[:space:]]*\(' -- '*.gd'`） | 本单新增；由 `XActor._sparam_now(2)` 与 `XEnemy._sparam_now(2)` 调用；仅启封且开关开着且身上有 `sparam(2) <= 0` 特性时返回 `0.0`，其余原样返回 `v`；发行空壳已登记原样返回 `v` |
-| `XActor._sparam_now`／`XEnemy._sparam_now` | 9 处（`git grep -nE '[^[:alnum:]_]_sparam_now[[:space:]]*\(' -- '*.gd'`） | 均经 `sparam(i)` 进入；只在 `i == 2` 时包一层 `rec_value`，西游档和关开关恒原样返回 |
-| `XBattleLogic.sequence_gain` | 26 处（`git grep -nE '[^[:alnum:]_]sequence_gain[[:space:]]*\(' -- '*.gd'`） | 仅 `kind == "HP"` 且 `value > 0.0` 且 `subject != null`（招式动作脚本）经 `heal_amount`；扣血、MP/TP、敌群事件（`subject == null`）和西游档均不受影响 |
-| `XBattleLogic._life_steal`／`_execute_hp_damage` | `_life_steal` 3 处、`_execute_hp_damage` 18 处（`git grep -nE '[^[:alnum:]_](_life_steal|_execute_hp_damage)[[:space:]]*\(' -- '*.gd'`） | 吸血与吸取均显式传 `"drain"` 归不吃受疗，实测数值不变 |
-| `XActionSequence._modify` | 4 处（`git grep -nE '[^[:alnum:]_]_modify[[:space:]]*\(' -- '*.gd'`） | 仅当启封开启 `HEAL_REC_UNIFY` 且正值 `HP` 回血被挡成 `0.0` 时不压入 `_gains`，避免 `XSequencePlayer` 弹 `+0`；其余路径与西游档不变 |
-| `XExtDot._one` | 2 处（`git grep -nE '[^[:alnum:]_]_one[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/ext_dot.gd'`） | 仅 `healing == true` 且 `value > 0.0` 时走 `heal_amount(..., "regen_end")`；持续伤害（`healing == false`）与西游档不变 |
-| `XTianqiSkills.next_mute`／`next_unmute` | 各 3 处（`git grep -nE '[^[:alnum:]_]next_(un)?mute[[:space:]]*\(' -- '*.gd'`） | T952 P2-7 修复：返回被拿开的 `[id, idx]` 并仅插回被拿开的状态（阵亡不插回），不覆盖算伤期间无关状态增删；调用方接口仍为 `Array` 不变 |
-| `XTianqiSkills._self_heal`／`_hp_equalize`／`start_turns` | 各 1～2 处（均在 `tianqi_skills.gd` 内） | `_self_heal` 走 `"self_cast"`，`_hp_equalize` 与 `start_recover` 走 `"other"`（不吃） |
-| `XHeartsteel.end_turn`／`XMira.turn_end`／`XYomiJingliu.tq_end_turn`／`XLiuying.apply`／`XGojo.after_hit` | 各 1 处（战斗阶段主钩子） | 心之钢、米拉、月魄走 `"regen_end"`，流萤完全燃烧按差值走 `"self_cast"`，五条悟自动反转走 `"lethal_save"`；西游档和关开关均恒原样 |
-| `XTianqiOrbSets.end_action`／`XTianqiQiyinEffects.after_apply`／`XTianqiAbyssWeapons._prayer`／`aegis_heal`／`XTianqiBreaker`／`XTianqiReid._heal`／`XTianqiWeakB3A.rise`／`XTianqiMiemiezi`／`XTianqiFukongAlien`／`XTianqiAffixBattle`／`XTianqiBrandRealm.after_hit`／`XTianqiElementEffects._parasite_heal`／`XTianqiHorsemen._zd_regen`／`XTianqiDeathAlien`／`XTianqiGojoTrial.check_awaken` | 均为各自模块内部结算点 | 逐处按定稿口径传对应 `kind`，重伤归零时不写 0 回复战报或飘字 |
+| `XTianqiCombat.heal_amount`／`HEAL_REC_UNIFY` | 36 处（`git grep -nE '[^[:alnum:]_]heal_amount[[:space:]]*\(' -- '*.gd'`） | 本单新增共用函数与总开关；西游档或关开关原样返回 `amount`，启封吃受疗 3 类乘 `max(0, rec)`（敌方先除 `warehouse_rate()`）后 `floorf`，不吃 4 类（含赤狐真体）与负值原样返回；发行空壳已登记原样返回 `amount` |
+| `XTianqiCombat.rec_value` | 5 处（`git grep -nE '[^[:alnum:]_]rec_value[[:space:]]*\(' -- '*.gd'`） | 由 `XActor._sparam_now(2)`、`XEnemy._sparam_now(2)`、`XEnemy.regen_rates`／`regen_audit_parts`、`XBattleLogic._apply_imported_regen` 调用；有受疗 ≤0 特性（1385/1723/1729）真归零，其余末段乘 `heal_cut_mult(b)`；发行空壳已登记原样返回 `v` |
+| `XTianqiCombat.loss_rec` | 4 处（`git grep -nE '[^[:alnum:]_]loss_rec[[:space:]]*\(' -- '*.gd'`） | 由 `XEnemy.cap_neg_hrg`、`XBattleLogic._regenerate`、`_apply_imported_regen` 调用；启封且开关开恒返 `1.0`（持续扣血与受疗脱开，首领 5% 封顶共用同数）；关开关退回 T952；西游档恒原样返回 `rec` |
+| `XTianqiSkills.heal_cut_*`（删 `regrant_*`／`LOCK_META`） | 18 处（`git grep -nE '[^[:alnum:]_]heal_cut_[a-z_]+[[:space:]]*\(' -- '*.gd'`） | 接在 `battler.gd`（加状态、移除、倒下、清状态）、`battle_logic.gd`（`_tick_states` 回合递减清缓存）、`tianqi_combat.gd`、`tianqi_gear_card.gd`、`side_status.gd`、`xstate.gd`（仅带 53 时借 `stateData` 存取）；`WOUND_STACK_META` 与 `WOUND_TURN_META` 进 `FIGHT_MARKS` |
+| `XActor._sparam_now`／`XEnemy._sparam_now`／`XEnemy.regen_rates` | `_sparam_now` 9 处、`regen_rates` 4 处 | 仅在 `i == 2` 或启封负再生拆分正侧接入 `rec_value`，西游档和关开关恒原样 |
+| `XSideStatus._tianqi_raw_kind` | 2 处（纯 UI 显示分类） | 补认 `heal_cut_cfg(id)` 返回 `"减益"`，不改 `tianqiKind`，T955 18 不可净化减益与 46 套装净化名单零变动 |
+| `XBattleLogic.sequence_gain`／`_tick_states`／`_regenerate` | `sequence_gain` 26 处、`_tick_states` 4 处、`_regenerate` 3 处 | `sequence_gain` 仅动作脚本正 `HP` 经 `heal_amount`；`_tick_states` 递减 `heal_cut` 状态回合时清受疗缓存；`_regenerate` 负再生一律经 `loss_rec` 按 1 倍算 |
+| `XActionSequence._modify` | 4 处 | 仅启封开关开且正 `HP` 被挡成 `0.0` 时不压入 `_gains`，避免弹 `+0`；非 0 照常显示 |
+| `XExtDot._one` | 2 处（`ext_dot.gd` 内） | 仅 `healing == true` 且 `value > 0` 经 `heal_amount(..., "regen_end")`；持续伤害与西游档不变 |
+| `XTianqiSkills.next_mute`／`next_unmute` | 各 3 处 | T952 P2-7：仅插回被拿开的状态（阵亡不插回），不整份覆写 |
+| `XTianqiWeakC2B` 赤狐 97（399 行） | 1 处（`root_end` 7057） | P2-1：改走 `heal_amount(..., "drain")` 不吃受疗，同文件 433 行嫦娥「月华」不动 |
+| `XState.to_dict`／`from_dict` | 存档主入口 | 仅当角色当前身上带着 `heal_cut` 状态时借既有 `stateData._xtqWound` 存取层数与回合，普通战外存档零额外写入 |
+| 其余各模块回血结算点 | 各自模块内部 | 均按定稿口径传 `heal_amount` 对应 `kind`（见上文清单） |
 
-## 数值报告：逐种子分布（受疗加成最高治疗队，改前 vs 改后，只报数留给全员重新量）
+## 数值报告 1：15 个会挂重伤的敌群（返修 1，各 3 种子 × 20 回合）
 
-口径：81 级 4 人治疗队，每人装备最高受疗套装（`A477 繁茂生长之帽 +35%` + `A171 歌者短靴 +15%` + `A841 祝福 +50%`，`traits_pi` 相加为 `×2.0`，再乘 `W1408 穿云弩 ×1.10` ⇒ 单人 `rec = 2.20`；清空随机词条保证改前改后起始血量完全一致，`mhp0 = 106,150`）。每场 10 回合，每回合按种子压血至 25%～45% 最大生命（不溢出），逐回合统计米拉心之钢、米拉不灭龙血、全队月魄剑匣返还、春生 3 珠（五阶青木/春泽/长生）合计回血量。
+口径：启封 `jianxian` 难度，4 人标准队 81 级（双方高血量保证打满 20 回合不中断，我方全员防御、敌方走真实 `XTianqiEnemyAI.enemy_action` 行动）；每回合所有行动结束后、回合末状态递减前统计全队 4 人本回合实际承受的重伤状态（单敌群每种子 80 人次，3 种子 240 人次，15 敌群共 3,600 人次；种子 `96301 / 96302 / 96303`，无剔除）。
 
-命令：`03_再刷重制_Godot/07_开发环境/godot --headless --audio-driver Dummy --path 03_再刷重制_Godot/01_Godot工程 res://tests/xiyou_tianqi_heal_rec.tscn -- --bench`
+命令：`03_再刷重制_Godot/07_开发环境/godot --headless --audio-driver Dummy --path 03_再刷重制_Godot/01_Godot工程 res://tests/xiyou_tianqi_heal_rec.tscn -- --bench-wound`
 
-### A 组：带谷雨治疗队（谷雨 175 + 米拉 168 + 镜流 170 + 拉尔 63，含谷雨生命储备→最大生命正反馈）
+| 敌群 | 名称 | 带重伤占比（合计） | 带重伤时均减疗 | 全回合均减疗 | 到 60% 人次（触发次数） | 逐种子（96301 / 96302 / 96303：占比／带时均值／60% 人次） |
+| --- | --- | --- | --- | --- | --- | --- |
+| T91 | 【精英】哥布林禁卫军*3 | 24.6%（59/240） | 36.9% | 9.1% | 1（1） | 20.0% 均35.0% 0 / 27.5% 均39.1% 1 / 26.2% 均36.2% 0 |
+| T94 | 【首领】"国王"乔佛里 | 2.1%（5/240） | 40.0% | 0.8% | 0（0） | 0.0% 均0.0% 0 / 2.5% 均35.0% 0 / 3.8% 均43.3% 0 |
+| T98 | 【首领】"队长"考尔 | 11.2%（27/240） | 35.9% | 4.0% | 0（0） | 13.8% 均37.3% 0 / 17.5% 均35.0% 0 / 2.5% 均35.0% 0 |
+| T141 | 【首领】试验品-004号 | 8.8%（21/240） | 35.2% | 3.1% | 0（0） | 7.5% 均35.0% 0 / 2.5% 均35.0% 0 / 16.2% 均35.4% 0 |
+| T145 | 【被封印者】基克洛普斯 | 13.8%（33/240） | 36.7% | 5.0% | 0（0） | 5.0% 均35.0% 0 / 15.0% 均35.0% 0 / 21.2% 均38.2% 0 |
+| T151 | 【被封印者】基克洛普斯 | 15.8%（38/240） | 36.6% | 5.8% | 0（0） | 16.2% 均35.4% 0 / 20.0% 均38.1% 0 / 11.2% 均35.6% 0 |
+| T162 | 【首领】疯狂的熊人 | 8.3%（20/240） | 35.0% | 2.9% | 0（0） | 12.5% 均35.0% 0 / 5.0% 均35.0% 0 / 7.5% 均35.0% 0 |
+| T167 | 【首领】深海鱼人队长+鱼人*3 | 13.3%（32/240） | 35.0% | 4.7% | 0（0） | 20.0% 均35.0% 0 / 2.5% 均35.0% 0 / 17.5% 均35.0% 0 |
+| T204 | 【被封印者】基克洛普斯之影 | 24.6%（59/240） | 39.8% | 9.8% | 0（0） | 40.0% 均40.0% 0 / 18.8% 均40.0% 0 / 15.0% 均39.2% 0 |
+| T207 | 【被封印者】波吕斐摩斯 | 31.2%（75/240） | 36.7% | 11.5% | 0（0） | 30.0% 均37.1% 0 / 30.0% 均37.1% 0 / 33.8% 均35.9% 0 |
+| T365 | 【首领】机械巨猿 | 0.0%（0/240） | 0.0% | 0.0% | 0（0） | 0.0% 均0.0% 0 / 0.0% 均0.0% 0 / 0.0% 均0.0% 0 |
+| T377 | 【首领】"哥布林太上皇"劳勃 | 3.3%（8/240） | 35.0% | 1.2% | 0（0） | 0.0% 均0.0% 0 / 0.0% 均0.0% 0 / 10.0% 均35.0% 0 |
+| T462 | 【守层者】金角, 银角 | 31.7%（76/240） | 37.2% | 11.8% | 1（1） | 21.2% 均36.5% 0 / 42.5% 均38.2% 1 / 31.2% 均36.4% 0 |
+| T761 | 【求道者】迪昂和龙马 | 39.6%（95/240） | 39.7% | 15.7% | 6（3） | 50.0% 均40.5% 3 / 42.5% 均40.9% 3 / 26.2% 均36.2% 0 |
+| T787 | 【求道者】斯盖和齐格鲁德 | 35.8%（86/240） | 39.1% | 14.0% | 2（2） | 42.5% 均38.2% 1 / 42.5% 均40.3% 0 / 22.5% 均38.3% 1 |
+| **合计** | **15 敌群 × 3 种子 × 20 回合** | **17.6%（634/3600）** | **37.6%** | **6.6%** | **10（7）** | 11 个敌群 0 次到 60%；仅 4 个多敌／双人求道者敌群偶现，总计占比 0.28%，符合「一般到不了」预期 |
 
-起始 `mhp0 = 106,150`，第 10 回合末米拉 `mhp`：改前 `172,895` → 改后 `301,350`（因心之钢／月魄回血 ×2.20 同步放大谷雨生命储备，抬高全队血上限）。
+## 数值报告 2：受疗加成最高治疗队（改前 vs 改后，3 种子，只报数留给全员重新量）
 
-| 种子 | 心之钢（改前 → 改后） | 米拉不灭龙血（改前 → 改后） | 月魄剑匣（改前 → 改后） | 春生（改前 → 改后） | 剔除没有、为什么 |
-| --- | --- | --- | --- | --- | --- |
-| 96301 | 40,047 → 117,121（×2.92） | 68,752 → 208,101（×3.03） | 64,807 → 171,724（×2.65） | 91,182 → 259,396（×2.84） | 没剔除 |
-| 96302 | 40,047 → 117,121（×2.92） | 68,752 → 208,101（×3.03） | 64,807 → 171,724（×2.65） | 83,679 → 216,745（×2.59） | 没剔除 |
-| 96303 | 40,047 → 117,121（×2.92） | 68,752 → 208,101（×3.03） | 64,807 → 171,724（×2.65） | 87,536 → 219,239（×2.50） | 没剔除 |
+口径：81 级 4 人治疗队，单人最高受疗 `2.20`（`A477 +35%` + `A171 +15%` + `A841 +50%` × `穿云弩 1.10`，清空随机词条，`mhp0 = 106,150`），10 回合 × 3 种子（`96301 / 96302 / 96303`，无剔除）。本返修未改治疗队无重伤倍率，数值与初稿同口径：
 
-统计量（样本数 n=3，全部计入）：
-- 心之钢：均值 40,047 → 117,121，中位数 40,047 → 117,121，范围 40,047～40,047 → 117,121～117,121，标准差 0 → 0（×2.92）
-- 米拉不灭龙血：均值 68,752 → 208,101，中位数 68,752 → 208,101，范围 68,752～68,752 → 208,101～208,101，标准差 0 → 0（×3.03）
-- 月魄剑匣：均值 64,807 → 171,724，中位数 64,807 → 171,724，范围 64,807～64,807 → 171,724～171,724，标准差 0 → 0（×2.65）
-- 春生：改前均值 87,466／中位数 87,536／范围 83,679～91,182／标准差 3,063；改后均值 231,793／中位数 219,239／范围 216,745～259,396／标准差 19,545（×2.50～×2.84）
-
-### B 组：不带谷雨治疗队对照（小白龙 40 + 米拉 168 + 镜流 170 + 拉尔 63，无储备抬上限）
-
-`mhp` 全程恒定 `106,150 → 106,150`。
-
-| 种子 | 心之钢（改前 → 改后） | 米拉不灭龙血（改前 → 改后） | 月魄剑匣（改前 → 改后） | 春生（改前 → 改后） | 剔除没有、为什么 |
-| --- | --- | --- | --- | --- | --- |
-| 96301 | 31,840 → 70,040（×2.20） | 53,070 → 116,750（×2.20） | 56,030 → 123,250（×2.20） | 74,893 → 164,762（×2.20） | 没剔除 |
-| 96302 | 31,840 → 70,040（×2.20） | 53,070 → 116,750（×2.20） | 56,030 → 123,250（×2.20） | 74,152 → 163,129（×2.20） | 没剔除 |
-| 96303 | 31,840 → 70,040（×2.20） | 53,070 → 116,750（×2.20） | 56,030 → 123,250（×2.20） | 79,234 → 174,311（×2.20） | 没剔除 |
-
-统计量（样本数 n=3，全部计入）：
-- 心之钢：均值／中位数 31,840 → 70,040，标准差 0（×2.20）
-- 米拉不灭龙血：均值／中位数 53,070 → 116,750，标准差 0（×2.20）
-- 月魄剑匣：均值／中位数 56,030 → 123,250，标准差 0（×2.20）
-- 春生：改前均值 76,093／中位数 74,893／范围 74,152～79,234／标准差 2,242；改后均值 167,401／中位数 164,762／范围 163,129～174,311／标准差 4,931（×2.20）
+- **A 组（带谷雨 175 + 米拉 168 + 镜流 170 + 拉尔 63，含谷雨储备→上限正反馈，第 10 回合米拉 mhp `172,895 → 301,350`）**：
+  - 96301：心之钢 `40,047 → 117,121`（×2.92）、米拉 `68,752 → 208,101`（×3.03）、月魄 `64,807 → 171,724`（×2.65）、春生 `91,182 → 259,396`（×2.84）
+  - 96302：心之钢 `40,047 → 117,121`（×2.92）、米拉 `68,752 → 208,101`（×3.03）、月魄 `64,807 → 171,724`（×2.65）、春生 `83,679 → 216,745`（×2.59）
+  - 96303：心之钢 `40,047 → 117,121`（×2.92）、米拉 `68,752 → 208,101`（×3.03）、月魄 `64,807 → 171,724`（×2.65）、春生 `87,536 → 219,239`（×2.50）
+- **B 组（不带谷雨：小白龙 40 + 米拉 168 + 镜流 170 + 拉尔 63，mhp 恒定 `106,150`）**：
+  - 96301：心之钢 `31,840 → 70,040`（×2.20）、米拉 `53,070 → 116,750`（×2.20）、月魄 `56,030 → 123,250`（×2.20）、春生 `74,893 → 164,762`（×2.20）
+  - 96302：心之钢 `31,840 → 70,040`（×2.20）、米拉 `53,070 → 116,750`（×2.20）、月魄 `56,030 → 123,250`（×2.20）、春生 `74,152 → 163,129`（×2.20）
+  - 96303：心之钢 `31,840 → 70,040`（×2.20）、米拉 `53,070 → 116,750`（×2.20）、月魄 `56,030 → 123,250`（×2.20）、春生 `79,234 → 174,311`（×2.20）
 
 ## 验证
 
 只跑专项和直接相关场次，未推云端（留给合批）。全部 Godot 命令均加 `--audio-driver Dummy`、单进程执行。
 
-- 新专项 `xiyou_tianqi_heal_rec`：133/133 通过（清单全项＋2a～2e 没重伤与重伤双态断言、防重复乘、无 +0 战报飘字、T952 P2-7 `next_unmute`、重伤 53 文案、关开关逐条退回、西游档同种子零差异）。
-- 量数 `xiyou_tianqi_heal_rec -- --bench`：1/1 通过（A／B 两组 × 3 种子）。
+- 专项 `xiyou_tianqi_heal_rec`：**183/183** 通过（含重伤 53 会加深全时间线：同回合多次不加重、40→30→掉、40→50→60 封顶、隔回合再中 50、掉后重来 40、敌我一致、净化／倒下／战后清零、存读档往返；1385/1723/1729 仍为 0 且不冒 +0；持续扣血按 1 倍脱开受疗＋首领 5% 封顶＋敌人正负再生并存；P1-1 `DCultyL3` 战争 1.5%／死亡 2% 与敌方动作脚本不翻倍；P2-1 赤狐真体不吃受疗与嫦娥月华吃受疗；动作中途换人／复活、长生宝珠 3006 回血、养成砥柱＋词条回血；清单全项双态断言＋开关退回＋西游档零差异）。
+- 量数 `xiyou_tianqi_heal_rec -- --bench-wound`：**1/1** 通过（15 敌群 × 3 种子 × 20 回合）。
 - 直接相关现有场景（全部通过）：
-  - `xiyou_tianqi_state_live`：165/165
+  - `xiyou_tianqi_state_live`：163/163
   - `xiyou_tianqi_skill_category`：77/77
+  - `xiyou_t955_debuff_terms`：39/39（18 不可净化减益＋46 套装净化零变动）
+  - `xiyou_tianqi_weak_c2b`：211/211
+  - `xiyou_tianqi_fukong_k3`：83/83（连跑 2 次全绿，P3-2 已定种）
+  - `xiyou_tianqi_zhengdao_knights`：83/83
+  - `xiyou_tianqi_horsemen_battle`：155/155
   - `xiyou_tianqi_t764_orb_sets`：29/29
   - `xiyou_tianqi_breaker_c2`：117/117
   - `xiyou_tianqi_reid`：205/205
   - `xiyou_tianqi_weak_b3a`：236/236
   - `xiyou_tianqi_miemiezi_k4`：70/70
-  - `xiyou_tianqi_fukong_k3`：83/83（首次跑 `convert_second_same_turn_lands` 未定种偶发闪避红 1 条，重跑 83/83 全绿）
   - `xiyou_tianqi_qiyin_effects`：71/71
   - `xiyou_determinism`：310/310
-  - `xiyou_heartsteel`（隔离 `HOME` 避开本机测试模式）：676/676
 - 静态与工具检查：
   - `语法检查.py`：1793 个 `.gd`，0 问题
-  - `天启篇数据校验.py`：全部通过（含直接扣血登记 159 个函数通过、全技能面板导出 0 违规）
-  - `测试天启篇数据校验.py UnreadFieldT952`：2/2 通过（含 `actors` 与 `tune/T899/actors` 坏字段拦截）
-  - `备注标签检查.py`：PASSED
+  - `天启篇数据校验.py`：全部通过（含直接扣血登记 159 个函数、备注标签全库检查、全技能面板导出 0 违规）
+  - `测试天启篇数据校验.py UnreadFieldT952`：2/2 通过
   - `切档缓存登记.py`：通过（清理链 144 项，豁免 580 项）
-  - `发行空壳.py check`：163 个脚本，1799 个函数都有（退出码 0）
+  - `发行空壳.py check`：163 个脚本，1802 个函数都有（退出码 0）
   - `导出技能面板.py --check`：PANEL CHECK PASSED（0 处违规）
-  - `工具回归.py`：28/29 项提交前通过，提交后补跑 `测试量数公共.py` 全绿
+  - `测试量数公共.py` 与 `交付自检.py`：提交后补跑确认通过
 - 搜索 `tests/` 旧断言更新清单：
-  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_skill_category.gd:1495`（重伤 53 旧文案 → 新文案）
-  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_state_live.gd:218`（重伤 53 旧文案 → 新文案）
+  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_skill_category.gd:1495`（重伤 53 新文案）
+  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_state_live.gd`（`_spbst_bad` 补乘敌方 `warehouse_rate`；`_wound`/`_lock`/`_again` 改按会加深减疗与 3 个受疗 ×0 状态断言）
+  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_weak_c2b.gd:465,472`（赤狐真体吸取去掉 `a.rec`）
+  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_fukong_k3.gd`（P3-2 固定随机种子）
+  - `03_再刷重制_Godot/01_Godot工程/tests/lib/tq_save_kit.gd`（`new_game` 补置 `difficulty` 与 `DCultyL1..8`）
 
 ## 本分支提交
 
 - 3b88c09aa 合并 batch/qifeng-1226g (b8cc10f6f) 进 luiluu/t963
-- （本单交付提交见最新 HEAD）
+- 4b2afabda T963 启封回血统一吃不吃受疗与收 T952 两条尾巴
+- （本批返修 1 提交见最新 HEAD）

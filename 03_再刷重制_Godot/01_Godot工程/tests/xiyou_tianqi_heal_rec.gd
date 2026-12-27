@@ -34,14 +34,18 @@ func _run() -> void:
 	XTianqiReid.ENABLED = true
 	XTianqiCombat.HEAL_REC_UNIFY = true
 	var args := Array(OS.get_cmdline_user_args())
-	if "--bench" in args:
+	if "--bench-wound" in args:
+		_bench_wound_15_troops()
+	elif "--bench" in args:
 		_bench()
 	else:
 		_test_helper_and_no_double()
+		_test_wound53_deepen_and_abs_zero()
 		_test_ally_heals()
 		_test_regen_end_heals()
 		_test_self_cast_heals()
 		_test_non_rec_heals()
+		_test_mid_action_and_orb_growth()
 		_test_t952_p2_7_next_unmute()
 		_test_state53_wording()
 		_test_west_zero_diff()
@@ -89,8 +93,7 @@ func _logic(s: XState, troop_id := 1, seed_str := "0000000000000963") -> XBattle
 func _clear_states(b: XBattler) -> void:
 	for id in b.state_ids.duplicate():
 		b.remove_state(id)
-	if b.has_meta(XTianqiSkills.LOCK_META):
-		b.remove_meta(XTianqiSkills.LOCK_META)
+	XTianqiSkills.heal_cut_on_clear(b, 53)
 	b.param_mark_dirty()
 
 
@@ -98,6 +101,7 @@ func _set_rec_boost(s: XState, a: XActor, on: bool) -> void:
 	a.keep_unequippable = true
 	if on:
 		var inst := XGear.create("armor", ARMOR_REC_50, s)
+		XTianqiAffixRoll.set_affixes(inst, [])
 		a.equips[7] = inst
 	else:
 		a.equips[7] = null
@@ -120,9 +124,10 @@ func _make_orb_gear(s: XState, kind: String, id: int, tag: String, gems: Array) 
 	return g
 
 
-func _wound_on(b: XBattler) -> void:
-	if b.has_meta(XTianqiSkills.LOCK_META):
-		b.remove_meta(XTianqiSkills.LOCK_META)
+func _wound_on(b: XBattler, turn_num := 1) -> void:
+	XTianqiSkills.heal_cut_on_clear(b, 53)
+	b.remove_state(53)
+	XStateEffects.battle_turn = turn_num
 	b.add_state(53)
 	b.param_mark_dirty()
 	b.param_refresh()
@@ -130,8 +135,19 @@ func _wound_on(b: XBattler) -> void:
 
 func _wound_off(b: XBattler) -> void:
 	b.remove_state(53)
-	if b.has_meta(XTianqiSkills.LOCK_META):
-		b.remove_meta(XTianqiSkills.LOCK_META)
+	XTianqiSkills.heal_cut_on_clear(b, 53)
+	b.param_mark_dirty()
+	b.param_refresh()
+
+
+func _abs_zero_on(b: XBattler, sid := 1385) -> void:
+	b.add_state(sid)
+	b.param_mark_dirty()
+	b.param_refresh()
+
+
+func _abs_zero_off(b: XBattler, sid := 1385) -> void:
+	b.remove_state(sid)
 	b.param_mark_dirty()
 	b.param_refresh()
 
@@ -181,8 +197,9 @@ func _test_helper_and_no_double() -> void:
 		_check("helper_noeat_%s_boost" % k, is_equal_approx(XTianqiCombat.heal_amount(a, 1000.0, k, s), 1000.0))
 	_check("helper_neg_untouched", is_equal_approx(XTianqiCombat.heal_amount(a, -500.0, "self_cast", s), -500.0))
 	_wound_on(a)
+	_check("helper_rec_15_wound40_is_09", absf(a.rec - 0.9) < 1e-6, a.rec)
 	for k in ["ally_heal", "regen_end", "self_cast"]:
-		_check("helper_eat_%s_wound" % k, is_equal_approx(XTianqiCombat.heal_amount(a, 1000.0, k, s), 0.0))
+		_check("helper_eat_%s_wound" % k, is_equal_approx(XTianqiCombat.heal_amount(a, 1000.0, k, s), 900.0), XTianqiCombat.heal_amount(a, 1000.0, k, s))
 	for k in ["drain", "kill", "lethal_save", "other"]:
 		_check("helper_noeat_%s_wound" % k, is_equal_approx(XTianqiCombat.heal_amount(a, 1000.0, k, s), 1000.0))
 	XTianqiCombat.HEAL_REC_UNIFY = false
@@ -190,7 +207,7 @@ func _test_helper_and_no_double() -> void:
 	XTianqiCombat.HEAL_REC_UNIFY = true
 	_wound_off(a)
 
-	# 已有通路（type 3、effect 11、原生 hrg、催花）不乘两次
+	# 已有通路（type 3、effect 11、原生 hrg）不乘两次，且重伤 −40% 按受疗 1.5×0.6=0.9 结算
 	var lg := _logic(s)
 	var u: XActor = lg.actors[0]
 	_clear_states(u)
@@ -201,8 +218,8 @@ func _test_helper_and_no_double() -> void:
 	var h15 := -float(XDamage.calculate(sk3, u, u, {"random": null, "variance": false}).value)
 	_check("no_double_type3_rec15", is_equal_approx(h15, floorf(h1 * 1.5)), [h1, h15])
 	_wound_on(u)
-	var h0 := -float(XDamage.calculate(sk3, u, u, {"random": null, "variance": false}).value)
-	_check("type3_wound_zero", is_equal_approx(h0, 0.0), h0)
+	var h09 := -float(XDamage.calculate(sk3, u, u, {"random": null, "variance": false}).value)
+	_check("type3_wound40", is_equal_approx(h09, floorf(h1 * 0.9)), [h1, h09])
 	_wound_off(u)
 
 	# effect 11
@@ -215,7 +232,7 @@ func _test_helper_and_no_double() -> void:
 	u.hp = floorf(u.mhp * 0.2)
 	b11 = u.hp
 	lg._effect(u, u, {"code": 11, "dataId": 0, "value1": 0.1, "value2": 0.0}, r11)
-	_check("eff11_wound_zero", is_equal_approx(u.hp - b11, 0.0), u.hp - b11)
+	_check("eff11_wound40", is_equal_approx(u.hp - b11, floorf(u.mhp * 0.1 * 0.9)), [u.hp - b11, floorf(u.mhp * 0.1 * 0.9)])
 	_wound_off(u)
 
 	# 原生 hrg 再生（state 283 正再生）
@@ -233,9 +250,171 @@ func _test_helper_and_no_double() -> void:
 	bhr = u.hp
 	rlogs.clear()
 	lg._regenerate(u, rlogs)
-	_check("hrg_wound_zero_no_log", is_equal_approx(u.hp - bhr, 0.0) and not _has_regen_for(rlogs, u), [u.hp - bhr, rlogs])
+	_check("hrg_wound40", is_equal_approx(u.hp - bhr, floorf(u.mhp * hrg * 0.9)), [u.hp - bhr, floorf(u.mhp * hrg * 0.9)])
+	_abs_zero_on(u, 1723)
+	u.hp = floorf(u.mhp * 0.2)
+	bhr = u.hp
+	rlogs.clear()
+	lg._regenerate(u, rlogs)
+	_check("hrg_abs1723_zero_no_log", is_equal_approx(u.hp - bhr, 0.0) and not _has_regen_for(rlogs, u), [u.hp - bhr, rlogs])
 	_clear_states(u)
 	_set_rec_boost(s, u, false)
+	lg.end_battle()
+
+
+# ---- 1B. 重伤 53 会加深的减疗 + 1385/1723/1729 仍为 0 + 持续扣血脱开受疗 + 存读档 ----
+
+func _test_wound53_deepen_and_abs_zero() -> void:
+	var kit := Kit.new("t963_wound53")
+	var s := _new_tq(96353)
+	var lg := _logic(s)
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	_clear_states(a)
+	_clear_states(e)
+	_set_rec_boost(s, a, true)  # rec = 1.5
+	# 1. 不再中：40% → 30% → 掉（敌我一致；减疗乘在最后 1.5×0.6=0.9、1.5×0.7=1.05）
+	for b in [a, e]:
+		var tag := "foe" if b is XEnemy else "actor"
+		var base_rec: float = b.rec
+		XStateEffects.battle_turn = 1
+		b.add_state(53)
+		var c1 := XTianqiSkills.heal_cut_pct(b, 53)
+		var r1: float = b.rec
+		# 同回合再中多次只刷新不加重、不变轻
+		b.add_state(53)
+		b.add_state(53)
+		var c1_same := XTianqiSkills.heal_cut_pct(b, 53)
+		_check("w53_%s_same_turn_no_deepen" % tag, c1 == 40 and c1_same == 40 and absf(r1 - base_rec * 0.6) < 1e-5, [c1, c1_same, r1, base_rec])
+		# 回合末减时间：40% → 30%
+		lg._tick_states(b, 2)
+		var c2 := XTianqiSkills.heal_cut_pct(b, 53)
+		var r2: float = b.rec
+		_check("w53_%s_decay_40_to_30" % tag, c2 == 30 and absf(r2 - base_rec * 0.7) < 1e-5 and int(b.state_turns.get(53, 0)) == 1, [c2, r2, b.state_turns.get(53)])
+		# 再过一回合末：掉光清零
+		lg._tick_states(b, 2)
+		_check("w53_%s_expire_clear" % tag, not b.state_ids.has(53) and XTianqiSkills.heal_cut_pct(b, 53) == 0 and absf(b.rec - base_rec) < 1e-5 and not b.has_meta(XTianqiSkills.WOUND_STACK_META), [b.state_ids, b.rec])
+		# 掉了之后重挂回到 40%
+		XStateEffects.battle_turn = 3
+		b.add_state(53)
+		_check("w53_%s_reset_after_expire" % tag, XTianqiSkills.heal_cut_pct(b, 53) == 40, XTianqiSkills.heal_cut_pct(b, 53))
+		# 隔到下一回合再中（40%→回合末30%→下回合再中→50%）；同回合再打还是 50%
+		lg._tick_states(b, 2)
+		XStateEffects.battle_turn = 4
+		b.add_state(53)
+		var c_50 := XTianqiSkills.heal_cut_pct(b, 53)
+		b.add_state(53)
+		var c_50_again := XTianqiSkills.heal_cut_pct(b, 53)
+		_check("w53_%s_next_turn_deepen_50" % tag, c_50 == 50 and c_50_again == 50 and int(b.state_turns.get(53, 0)) == 2, [c_50, c_50_again, b.state_turns.get(53)])
+		# 连着中：50% → 60% → 60% 封顶，下回合 50%
+		XStateEffects.battle_turn = 5
+		b.add_state(53)
+		var c_60 := XTianqiSkills.heal_cut_pct(b, 53)
+		XStateEffects.battle_turn = 6
+		b.add_state(53)
+		var c_60_cap := XTianqiSkills.heal_cut_pct(b, 53)
+		lg._tick_states(b, 2)
+		var c_60_next := XTianqiSkills.heal_cut_pct(b, 53)
+		_check("w53_%s_cap_60_decay_50" % tag, c_60 == 60 and c_60_cap == 60 and c_60_next == 50, [c_60, c_60_cap, c_60_next])
+		# 净化清零 → 重来 40%；倒下清零 → 重来 40%
+		b.remove_state(53)
+		_check("w53_%s_purify_clear_meta" % tag, not b.has_meta(XTianqiSkills.WOUND_STACK_META) and not b.has_meta(XTianqiSkills.WOUND_TURN_META))
+		XStateEffects.battle_turn = 7
+		b.add_state(53)
+		var after_pur := XTianqiSkills.heal_cut_pct(b, 53)
+		XStateEffects.battle_turn = 8
+		b.add_state(53)  # 50%
+		b.add_new_state(1)
+		var meta_dead: bool = b.has_meta(XTianqiSkills.WOUND_STACK_META) or b.has_meta(XTianqiSkills.WOUND_TURN_META)
+		b.remove_state(1)
+		b.hp = b.mhp
+		XStateEffects.battle_turn = 9
+		b.add_state(53)
+		var after_dead := XTianqiSkills.heal_cut_pct(b, 53)
+		_check("w53_%s_purify_and_death_reset" % tag, after_pur == 40 and not meta_dead and after_dead == 40, [after_pur, meta_dead, after_dead])
+		_clear_states(b)
+
+	# 2. 1385 绝对死亡、1723、1729 照旧是 0、不冒 +0
+	for abs_id in [1385, 1723, 1729]:
+		_clear_states(a)
+		_abs_zero_on(a, abs_id)
+		_check("abs_zero_%d_rec0" % abs_id, is_zero_approx(a.rec) and is_zero_approx(XTianqiCombat.heal_amount(a, 1000.0, "ally_heal", s)), [abs_id, a.rec])
+		var seq_z := XActionSequence.new()
+		seq_z.logic = lg
+		seq_z.user = a
+		seq_z.skill = XDB.rec("Skills", 2358)
+		seq_z.targets = [e]
+		seq_z._resources = lg._new_lifecycle_resources()
+		seq_z._gains = []
+		seq_z._modify("HP", "HP +30%", [a], "user")
+		_check("abs_zero_%d_no_plus0" % abs_id, seq_z._gains.is_empty(), seq_z._gains)
+		_abs_zero_off(a, abs_id)
+
+	# 3. 持续扣血与受疗脱开：我方穿 +50% 受疗装／带重伤 53／带邪毒 54（×0.8），负再生都按 1 倍扣
+	for mode in ["boost15", "wound53", "xiedu54"]:
+		_clear_states(a)
+		if mode == "wound53":
+			_wound_on(a)
+		elif mode == "xiedu54":
+			a.add_state(54)
+		a.add_state(1011)  # -5% hrg
+		a.param_mark_dirty()
+		a.param_refresh()
+		a.hp = a.mhp
+		var dlogs := []
+		lg._regenerate(a, dlogs)
+		var want_loss := -floorf(a.mhp * a.hrg)
+		_check("dot_loss_rec1_%s" % mode, a.hrg < 0.0 and is_equal_approx(a.mhp - a.hp, want_loss), [mode, a.mhp - a.hp, want_loss, a.rec])
+	_clear_states(a)
+
+	# 4. 敌人正负再生并存（enemy.gd:403 regen_rates）：首领负再生仍按 1 倍夹 5%，正再生受重伤 −40%
+	var s_boss := _new_tq(96354)
+	var lg_b := _logic(s_boss, int(XGuardianRework.TROOPS[17]))
+	var boss: XEnemy = lg_b.enemies[0]
+	boss.add_param(0, 9999999.0)
+	boss.param_refresh()
+	_clear_states(boss)
+	boss.shield = 0.0
+	boss.add_new_state(1011)  # 破阵——附骨之疽*极恶：-8% hrg 且 rec ×0.8，首领负再生仍按 1 倍夹 5%
+	boss.param_mark_dirty()
+	boss.param_refresh()
+	boss.hp = boss.mhp
+	var blogs := []
+	lg_b._regenerate(boss, blogs)
+	_check("boss_neg_hrg_cap5_with_rec08", is_equal_approx(boss.mhp - boss.hp, floorf(boss.mhp * 0.05)), [boss.mhp - boss.hp, floorf(boss.mhp * 0.05), boss.hrg, boss.state_ids])
+	# 正负并存（283 正再生 + 1011 负再生）：挂重伤 53 只削正再生 40%，不削负再生
+	_clear_states(boss)
+	boss.add_state(283)
+	boss.add_state(1011)
+	boss.param_mark_dirty()
+	boss.param_refresh()
+	var rr_clean: Array = boss.regen_rates()
+	_wound_on(boss)
+	var rr_w: Array = boss.regen_rates()
+	_check("enemy_pos_neg_regen_wound53", float(rr_w[0]) < float(rr_clean[0]) and is_equal_approx(float(rr_w[1]), 1.0), [rr_clean, rr_w])
+	_clear_states(boss)
+	lg_b.end_battle()
+
+	# 5. 正常存读档不丢不多
+	XState.current = s
+	_clear_states(a)
+	XStateEffects.battle_turn = 1
+	a.add_state(53)
+	XStateEffects.battle_turn = 2
+	a.add_state(53)  # 50%
+	var back_mid := kit.roundtrip()
+	var a_mid: XActor = back_mid.actor(a.actor_id)
+	_check("save_roundtrip_keeps_wound50", a_mid.state_ids.has(53) and XTianqiSkills.heal_cut_pct(a_mid, 53) == 50 and absf(a_mid.rec - 0.75) < 1e-5, [a_mid.state_ids, XTianqiSkills.heal_cut_pct(a_mid, 53), a_mid.rec])
+	# 战后清空再存读档：存档无 _xtqWound 残留
+	var lg_end := _logic(back_mid)
+	lg_end.end_battle()
+	var back_clean := kit.roundtrip()
+	var raw_actor: Dictionary = kit.raw().get("actors", {}).get(str(a.actor_id), {})
+	var sd_raw = raw_actor.get("stateData", {})
+	_check("save_roundtrip_clean_no_extra", not back_clean.actor(a.actor_id).state_ids.has(53) and not (sd_raw is Dictionary and sd_raw.has("_xtqWound")), sd_raw)
+	XState.current = s
+	kit.teardown()
+	_set_rec_boost(s, a, false)
 	lg.end_battle()
 
 
@@ -264,9 +443,17 @@ func _test_ally_heals() -> void:
 	lg.turn += 1
 	_wound_on(ally)
 	ally.hp = floorf(ally.mhp * 0.4)
+	lost0 = ally.mhp - ally.hp
 	pre = ally.hp
 	logs = XTianqiOrbSets.end_action(lg, u, nat_sk, true, false)
-	_check("chunsheng_wound_zero_no_log", is_equal_approx(ally.hp - pre, 0.0) and not _has_regen_for(logs, ally), [ally.hp - pre, logs])
+	_check("chunsheng_wound40", is_equal_approx(ally.hp - pre, floorf(floorf(lost0 * 0.10) * 0.9)), [ally.hp - pre, floorf(floorf(lost0 * 0.10) * 0.9)])
+	lg.turn += 1
+	_abs_zero_on(ally, 1723)
+	ally.hp = floorf(ally.mhp * 0.4)
+	pre = ally.hp
+	logs = XTianqiOrbSets.end_action(lg, u, nat_sk, true, false)
+	_check("chunsheng_abs1723_zero_no_log", is_equal_approx(ally.hp - pre, 0.0) and not _has_regen_for(logs, ally), [ally.hp - pre, logs])
+	_abs_zero_off(ally, 1723)
 	lg.turn += 1
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	ally.hp = floorf(ally.mhp * 0.4)
@@ -305,13 +492,14 @@ func _test_ally_heals() -> void:
 	p2 = low2.hp
 	XTianqiQiyinEffects.begin_action(lg2, u2, u2.attack_skill())
 	XTianqiQiyinEffects.after_apply(lg2, u2, u2.attack_skill(), foe2, {"hp": 10000.0, "missed": false, "evaded": false})
-	_check("wuzi_wound_zero", is_equal_approx(low2.hp - p2, 0.0), low2.hp - p2)
+	var want2_w := floorf(floorf(10000.0 * XTianqiNoX6.steal_mult(u2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2)) * 0.9)
+	_check("wuzi_wound40", is_equal_approx(low2.hp - p2, want2_w), [low2.hp - p2, want2_w])
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	low2.hp = floorf(low2.mhp * 0.3)
 	p2 = low2.hp
 	XTianqiQiyinEffects.begin_action(lg2, u2, u2.attack_skill())
 	XTianqiQiyinEffects.after_apply(lg2, u2, u2.attack_skill(), foe2, {"hp": 10000.0, "missed": false, "evaded": false})
-	_check("wuzi_rollback", low2.hp - p2 > 0.0, low2.hp - p2)
+	_check("wuzi_rollback", is_equal_approx(low2.hp - p2, floorf(10000.0 * XTianqiNoX6.steal_mult(u2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2))), low2.hp - p2)
 	XTianqiCombat.HEAL_REC_UNIFY = true
 	_wound_off(low2)
 	_set_rec_boost(s2, low2, false)
@@ -328,7 +516,7 @@ func _test_ally_heals() -> void:
 	_clear_states(c3)
 	_set_rec_boost(s3, u3, true)   # rec = 1.5
 	_set_rec_boost(s3, b3, false)  # rec = 1.0
-	_wound_on(c3)                  # rec = 0.0
+	_wound_on(c3)                  # rec = 0.6
 	for m in [u3, b3, c3]:
 		m.hp = floorf(m.mhp * 0.3)
 	var pu3 := u3.hp
@@ -341,9 +529,15 @@ func _test_ally_heals() -> void:
 	_check("prayer_each_own_rec",
 		is_equal_approx(u3.hp - pu3, floorf(600.0 * 1.5))
 		and is_equal_approx(b3.hp - pb3, 600.0)
-		and is_equal_approx(c3.hp - pc3, 0.0),
+		and is_equal_approx(c3.hp - pc3, floorf(600.0 * 0.6)),
 		[u3.hp - pu3, b3.hp - pb3, c3.hp - pc3])
-	_check("prayer_wound_no_zero_log", not _has_regen_for(logs3, c3) and not _has_zero_regen(logs3), logs3)
+	_abs_zero_on(c3, 1723)
+	c3.hp = floorf(c3.mhp * 0.3)
+	pc3 = c3.hp
+	un3.heals = 2
+	logs3 = XTianqiAbyssWeapons._prayer(lg3, un3, f3)
+	_check("prayer_abs1723_no_zero_log", is_equal_approx(c3.hp - pc3, 0.0) and not _has_regen_for(logs3, c3) and not _has_zero_regen(logs3), [c3.hp - pc3, logs3])
+	_abs_zero_off(c3, 1723)
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	c3.hp = floorf(c3.mhp * 0.3)
 	pc3 = c3.hp
@@ -379,7 +573,7 @@ func _test_ally_heals() -> void:
 	ally4.tp = 0.0
 	p4 = ally4.hp
 	lg4.act(u4, guard_sk, u4)
-	_check("wushenglu_wound_hp0_tp_ok", is_equal_approx(ally4.hp - p4, 0.0) and ally4.tp >= 8.0, [ally4.hp - p4, ally4.tp])
+	_check("wushenglu_wound40_tp_ok", is_equal_approx(ally4.hp - p4, floorf(floorf(ally4.mhp * 0.06) * 0.9)) and ally4.tp >= 8.0, [ally4.hp - p4, ally4.tp])
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	ally4.hp = floorf(ally4.mhp * 0.4)
 	p4 = ally4.hp
@@ -408,7 +602,14 @@ func _test_ally_heals() -> void:
 	p5 = m5.hp
 	rlogs5.clear()
 	XTianqiReid._heal(lg5, m5, floorf(m5.mhp * 0.15), rlogs5, "ally_heal")
-	_check("reid_heaven_wound_zero_no_log", is_equal_approx(m5.hp - p5, 0.0) and rlogs5.is_empty(), [m5.hp - p5, rlogs5])
+	_check("reid_heaven_wound40", is_equal_approx(m5.hp - p5, floorf(floorf(m5.mhp * 0.15) * 0.9)), [m5.hp - p5, floorf(floorf(m5.mhp * 0.15) * 0.9)])
+	_abs_zero_on(m5, 1723)
+	m5.hp = floorf(m5.mhp * 0.3)
+	p5 = m5.hp
+	rlogs5.clear()
+	XTianqiReid._heal(lg5, m5, floorf(m5.mhp * 0.15), rlogs5, "ally_heal")
+	_check("reid_heaven_abs1723_zero_no_log", is_equal_approx(m5.hp - p5, 0.0) and rlogs5.is_empty(), [m5.hp - p5, rlogs5])
+	_abs_zero_off(m5, 1723)
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	m5.hp = floorf(m5.mhp * 0.3)
 	p5 = m5.hp
@@ -441,7 +642,7 @@ func _test_regen_end_heals() -> void:
 	p1 = a1.hp
 	XHeartsteel._healed_turn = -1
 	XHeartsteel.end_turn(lg1)
-	_check("heartsteel_wound_zero", is_equal_approx(a1.hp - p1, 0.0), a1.hp - p1)
+	_check("heartsteel_wound40", is_equal_approx(a1.hp - p1, floorf(floorf(a1.mhp * 0.03) * 0.9)), [a1.hp - p1, floorf(floorf(a1.mhp * 0.03) * 0.9)])
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	a1.hp = floorf(a1.mhp * 0.3)
 	p1 = a1.hp
@@ -472,7 +673,14 @@ func _test_regen_end_heals() -> void:
 	p2 = mira.hp
 	mlogs.clear()
 	XMira.turn_end(lg2, mira, mlogs)
-	_check("mira_wound_zero_no_log", is_equal_approx(mira.hp - p2, 0.0) and mlogs.is_empty(), [mira.hp - p2, mlogs])
+	_check("mira_wound40", is_equal_approx(mira.hp - p2, floorf(floorf(mira.mhp * 0.05) * 0.9)), [mira.hp - p2, floorf(floorf(mira.mhp * 0.05) * 0.9)])
+	_abs_zero_on(mira, 1723)
+	mira.hp = floorf(mira.mhp * 0.3)
+	p2 = mira.hp
+	mlogs.clear()
+	XMira.turn_end(lg2, mira, mlogs)
+	_check("mira_abs1723_zero_no_log", is_equal_approx(mira.hp - p2, 0.0) and mlogs.is_empty(), [mira.hp - p2, mlogs])
+	_abs_zero_off(mira, 1723)
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	mira.hp = floorf(mira.mhp * 0.3)
 	p2 = mira.hp
@@ -500,7 +708,14 @@ func _test_regen_end_heals() -> void:
 	p3 = ally3.hp
 	XYomiJingliu._refund = {ally3: 2000.0}
 	ylogs = XYomiJingliu.tq_end_turn(lg3)
-	_check("yuepo_wound_zero_no_log", is_equal_approx(ally3.hp - p3, 0.0) and ylogs.is_empty(), [ally3.hp - p3, ylogs])
+	_check("yuepo_wound40", is_equal_approx(ally3.hp - p3, floorf(1000.0 * 0.9)), [ally3.hp - p3, 900.0])
+	_abs_zero_on(ally3, 1723)
+	ally3.hp = floorf(ally3.mhp * 0.3)
+	p3 = ally3.hp
+	XYomiJingliu._refund = {ally3: 2000.0}
+	ylogs = XYomiJingliu.tq_end_turn(lg3)
+	_check("yuepo_abs1723_zero_no_log", is_equal_approx(ally3.hp - p3, 0.0) and ylogs.is_empty(), [ally3.hp - p3, ylogs])
+	_abs_zero_off(ally3, 1723)
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	ally3.hp = floorf(ally3.mhp * 0.3)
 	p3 = ally3.hp
@@ -533,7 +748,14 @@ func _test_regen_end_heals() -> void:
 	p4 = jn.hp
 	XTianqiWeakB3A._stock(lg4, jn, "w64").wait = true
 	jlogs = XTianqiWeakB3A.rise(lg4)
-	_check("jienuo_wound_zero_no_log", is_equal_approx(jn.hp - p4, 0.0) and jlogs.is_empty(), [jn.hp - p4, jlogs])
+	_check("jienuo_wound40", is_equal_approx(jn.hp - p4, floorf(floorf(jn.mhp * XTianqiWeakB3A._n("w64", "heal") / 100.0) * 0.9)), [jn.hp - p4, jlogs])
+	_abs_zero_on(jn, 1723)
+	jn.hp = floorf(jn.mhp * 0.2)
+	p4 = jn.hp
+	XTianqiWeakB3A._stock(lg4, jn, "w64").wait = true
+	jlogs = XTianqiWeakB3A.rise(lg4)
+	_check("jienuo_abs1723_zero_no_log", is_equal_approx(jn.hp - p4, 0.0) and jlogs.is_empty(), [jn.hp - p4, jlogs])
+	_abs_zero_off(jn, 1723)
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	jn.hp = floorf(jn.mhp * 0.2)
 	p4 = jn.hp
@@ -545,16 +767,21 @@ func _test_regen_end_heals() -> void:
 	_set_rec_boost(s4, jn, false)
 	lg4.end_battle()
 
-	# 3.5 2a: XExtDot 持续回复（state 57 治愈之歌，无浮动取样；持续扣血不受影响）
-	var s5 := _new_tq(96311)
+	# 3.5 2a: XExtDot 持续回复（state 619 桃木宝杖 a.mat*6，另找队友当施加者固定 a.mat，拉高上限防溢出）
+	var s5 := _new_tq(96311, [168])
 	var a5: XActor = s5.actor(int(s5.party[0]))
+	var caster5: XActor = s5.actor(168)
+	a5.add_param(0, 500000.0)
+	a5.param_refresh()
 	var lg5 := _logic(s5)
 	_clear_states(a5)
 	_set_rec_boost(s5, a5, false)
-	a5.add_state(57)
+	a5.add_state(619)
+	a5.state_origins[619] = weakref(caster5)
 	var dot_logs := []
 	a5.hp = floorf(a5.mhp * 0.2)
 	var p5 := a5.hp
+	lg5.random = XBattleRandom.create("0000000000000963")
 	XExtDot.tick(lg5, a5, dot_logs)
 	var base_dot := a5.hp - p5
 	_set_rec_boost(s5, a5, true)
@@ -564,13 +791,22 @@ func _test_regen_end_heals() -> void:
 	lg5.random = XBattleRandom.create("0000000000000963")
 	XExtDot.tick(lg5, a5, dot_logs)
 	var boost_dot := a5.hp - p5
-	_check("extdot_heal_rec15", base_dot > 0.0 and boost_dot > base_dot * 1.15, [base_dot, boost_dot])
+	_check("extdot_heal_rec15", base_dot > 0.0 and absf(boost_dot / maxf(1.0, base_dot) - 1.5) < 0.02, [base_dot, boost_dot])
 	_wound_on(a5)
 	a5.hp = floorf(a5.mhp * 0.2)
 	p5 = a5.hp
 	dot_logs.clear()
+	lg5.random = XBattleRandom.create("0000000000000963")
 	XExtDot.tick(lg5, a5, dot_logs)
-	_check("extdot_heal_wound_zero_no_log", is_equal_approx(a5.hp - p5, 0.0) and dot_logs.is_empty(), [a5.hp - p5, dot_logs])
+	var wound_dot := a5.hp - p5
+	_check("extdot_heal_wound40", wound_dot > 0.0 and wound_dot < boost_dot and absf(wound_dot / maxf(1.0, boost_dot) - 0.6) < 0.02, [base_dot, boost_dot, wound_dot])
+	_abs_zero_on(a5, 1723)
+	a5.hp = floorf(a5.mhp * 0.2)
+	p5 = a5.hp
+	dot_logs.clear()
+	XExtDot.tick(lg5, a5, dot_logs)
+	_check("extdot_heal_abs1723_zero_no_log", is_equal_approx(a5.hp - p5, 0.0) and dot_logs.is_empty(), [a5.hp - p5, dot_logs])
+	_abs_zero_off(a5, 1723)
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	a5.hp = floorf(a5.mhp * 0.2)
 	p5 = a5.hp
@@ -581,34 +817,36 @@ func _test_regen_end_heals() -> void:
 	_set_rec_boost(s5, a5, false)
 	lg5.end_battle()
 
-	# 3.6 2d: 四骑士证道敌方回合末持续回复（_zd_regen）
+	# 3.6 2d＋P1-1: 四骑士证道敌方回合末持续回复（_zd_regen），明确开着 DCultyL3（warehouse_rate=2.0）验证不翻倍，战争 1.5%／死亡 2%
 	var s6 := Kit.new_game("zhengdao", "war", 96312)
+	s6.flags["DCultyL3"] = true
 	var lg6 := _logic(s6)
 	var kn: XEnemy = lg6.enemies[0]
-	var f6 := {"knight": kn, "mode": "body", "key": "zhengdao", "line": "death", "tier": 4, "layer": 6}
-	var rate6 := XTianqiHorsemen.zd_regen_rate(f6)
-	if rate6 <= 0.0:
-		f6["line"] = "war"
-		rate6 = XTianqiHorsemen.zd_regen_rate(f6)
-	_check("zd_regen_rate_positive", rate6 > 0.0, rate6)
-	_clear_states(kn)
-	kn.hp = floorf(kn.mhp * 0.5)
-	var pk := kn.hp
-	var klogs := []
-	XTianqiHorsemen._zd_regen(lg6, f6, klogs)
-	_check("zd_regen_normal", is_equal_approx(kn.hp - pk, floorf(kn.mhp * rate6)), [kn.hp - pk, floorf(kn.mhp * rate6)])
-	_wound_on(kn)
-	kn.hp = floorf(kn.mhp * 0.5)
-	pk = kn.hp
-	klogs.clear()
-	XTianqiHorsemen._zd_regen(lg6, f6, klogs)
-	_check("zd_regen_wound_zero_no_log", is_equal_approx(kn.hp - pk, 0.0) and klogs.is_empty(), [kn.hp - pk, klogs])
-	XTianqiCombat.HEAL_REC_UNIFY = false
-	kn.hp = floorf(kn.mhp * 0.5)
-	pk = kn.hp
-	XTianqiHorsemen._zd_regen(lg6, f6, klogs)
-	_check("zd_regen_rollback", is_equal_approx(kn.hp - pk, floorf(kn.mhp * rate6)), kn.hp - pk)
-	XTianqiCombat.HEAL_REC_UNIFY = true
+	_check("zd_dcultyl3_warehouse_2", is_equal_approx(kn.warehouse_rate(), 2.0) and is_equal_approx(kn.rec, 2.0), [kn.warehouse_rate(), kn.rec])
+	for pair_k in [["war", 0.015], ["death", 0.02]]:
+		var kline: String = str(pair_k[0])
+		var want_r: float = float(pair_k[1])
+		var f6 := {"knight": kn, "mode": "body", "key": "zhengdao", "line": kline, "tier": 4, "layer": 6}
+		var rate6 := XTianqiHorsemen.zd_regen_rate(f6)
+		_check("zd_regen_%s_rate" % kline, absf(rate6 - want_r) < 1e-6, [kline, rate6])
+		_clear_states(kn)
+		kn.hp = floorf(kn.mhp * 0.5)
+		var pk := kn.hp
+		var klogs := []
+		XTianqiHorsemen._zd_regen(lg6, f6, klogs)
+		_check("zd_regen_%s_dcultyl3_exact" % kline, is_equal_approx(kn.hp - pk, floorf(kn.mhp * rate6)), [kline, kn.hp - pk, floorf(kn.mhp * rate6)])
+		_wound_on(kn)
+		kn.hp = floorf(kn.mhp * 0.5)
+		pk = kn.hp
+		klogs.clear()
+		XTianqiHorsemen._zd_regen(lg6, f6, klogs)
+		_check("zd_regen_%s_wound40" % kline, is_equal_approx(kn.hp - pk, floorf(floorf(kn.mhp * rate6) * 0.6)), [kline, kn.hp - pk, floorf(floorf(kn.mhp * rate6) * 0.6)])
+		XTianqiCombat.HEAL_REC_UNIFY = false
+		kn.hp = floorf(kn.mhp * 0.5)
+		pk = kn.hp
+		XTianqiHorsemen._zd_regen(lg6, f6, klogs)
+		_check("zd_regen_%s_rollback" % kline, is_equal_approx(kn.hp - pk, floorf(kn.mhp * rate6)), kn.hp - pk)
+		XTianqiCombat.HEAL_REC_UNIFY = true
 	_clear_states(kn)
 	lg6.end_battle()
 
@@ -635,7 +873,7 @@ func _test_self_cast_heals() -> void:
 		a1.hp = floorf(a1.mhp * 0.3)
 		p = a1.hp
 		XTianqiSkills._self_heal(a1, sk, lg1)
-		_check("self_heal_%d_wound_zero" % sid, is_equal_approx(a1.hp - p, 0.0), a1.hp - p)
+		_check("self_heal_%d_wound40" % sid, is_equal_approx(a1.hp - p, floorf(floorf(a1.mhp * pct) * 0.9)), [a1.hp - p, floorf(floorf(a1.mhp * pct) * 0.9)])
 		XTianqiCombat.HEAL_REC_UNIFY = false
 		a1.hp = floorf(a1.mhp * 0.3)
 		p = a1.hp
@@ -669,7 +907,8 @@ func _test_self_cast_heals() -> void:
 	p2 = mm.hp
 	XTianqiMiemiezi.begin(lg2, mm, dive_sk)
 	XTianqiMiemiezi.finish(lg2, mm, dive_sk)
-	_check("miemiezi_dive_wound_zero", is_equal_approx(mm.hp - p2, 0.0), mm.hp - p2)
+	var want_mm_w := floorf(floorf(mm.mhp * minf(XTianqiMiemiezi.DIVE_HEAL_CAP, XTianqiMiemiezi.DIVE_HEAL_PER * 3.0)) * 0.9)
+	_check("miemiezi_dive_wound40", absf((mm.hp - p2) - want_mm_w) <= 2.0, [mm.hp - p2, want_mm_w])
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	XTianqiMiemiezi.set_lacer(lg2, foe2, 3)
 	mm.hp = floorf(mm.mhp * 0.3)
@@ -696,22 +935,29 @@ func _test_self_cast_heals() -> void:
 	p3 = a3.hp
 	lg3.sequence_gain(a3, "HP", -500.0, a3)
 	_check("seq_hp_neg_rec15_untouched", is_equal_approx(p3 - a3.hp, 500.0), p3 - a3.hp)
-	# 重伤时 HP +N 为 0 且 ActionSequence 不塞 [t, "HP", 0.0] 进 _gains；扣自己血照扣；敌群事件（subject=null）照加
+	# 重伤 −40% 时（rec=1.5×0.6=0.9）按 900 回；1723 归零时不塞 [t, "HP", 0.0] 进 _gains；敌方 DCultyL3 动作脚本 HP +100000 不翻倍
 	_wound_on(a3)
 	a3.hp = floorf(a3.mhp * 0.3)
 	p3 = a3.hp
-	var got_zero := lg3.sequence_gain(a3, "HP", 1000.0, a3)
-	_check("seq_hp_plus_wound_zero", is_equal_approx(a3.hp - p3, 0.0) and is_equal_approx(got_zero, 0.0), [a3.hp - p3, got_zero])
-	# 验证 ActionSequence._resource_change 对重伤不写入 _gains（避免 sequence_player 弹 +0）
+	var got_w := lg3.sequence_gain(a3, "HP", 1000.0, a3)
+	_check("seq_hp_plus_wound40", is_equal_approx(a3.hp - p3, 900.0) and is_equal_approx(got_w, 900.0), [a3.hp - p3, got_w])
+	var foe3: XEnemy = lg3.enemies[0]
+	foe3.hp = floorf(foe3.mhp * 0.3)
+	var pf3 := foe3.hp
+	lg3.sequence_gain(foe3, "HP", 100000.0, foe3)
+	_check("seq_enemy_dcultyl3_no_double", is_equal_approx(foe3.hp - pf3, 100000.0), foe3.hp - pf3)
+	_abs_zero_on(a3, 1723)
+	# 验证 ActionSequence._resource_change 对受疗为 0 不写入 _gains（避免 sequence_player 弹 +0）
 	var seq := XActionSequence.new()
 	seq.logic = lg3
 	seq.user = a3
 	seq.skill = XDB.rec("Skills", 2358)
-	seq.targets = [lg3.enemies[0]]
+	seq.targets = [foe3]
 	seq._resources = lg3._new_lifecycle_resources()
 	seq._gains = []
 	seq._modify("HP", "HP +30%", [a3], "user")
-	_check("seq_wound_no_zero_popup_gain", seq._gains.is_empty(), seq._gains)
+	_check("seq_abs1723_no_zero_popup_gain", seq._gains.is_empty(), seq._gains)
+	_abs_zero_off(a3, 1723)
 	# 负值扣血在重伤下照常扣
 	p3 = a3.hp
 	lg3.sequence_gain(a3, "HP", -500.0, a3)
@@ -763,7 +1009,8 @@ func _test_self_cast_heals() -> void:
 	for l in hit_logs4:
 		if l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("target"), a4):
 			dealt4 += maxf(0.0, float(l.get("hp", 0.0)))
-	_check("tiebi_wound_zero", absf((a4.hp - (p4 - dealt4))) <= 1.0, [a4.hp, p4, dealt4])
+	var want_tb_w := floorf(floorf(a4.mhp * 0.05) * 0.9)
+	_check("tiebi_wound40", absf((a4.hp - (p4 - dealt4)) - want_tb_w) <= 2.0, [a4.hp - (p4 - dealt4), want_tb_w])
 	lg4.end_turn()
 	lg4.start_turn()
 	XTianqiCombat.HEAL_REC_UNIFY = false
@@ -800,15 +1047,16 @@ func _test_self_cast_heals() -> void:
 	XLiuying.apply(lg5, ly, rs_sk, foe5)
 	var want_ly := floorf(miss5 * ly.rec)
 	_check("liuying_ranshao_rec_half", absf((ly.hp - p5) - want_ly) <= 2.0, [ly.hp - p5, want_ly, ly.rec])
-	# 重伤 53：不回血
+	# 重伤 53（−40%）：按差值 ×0.6 回血
 	_clear_states(ly)
 	_wound_on(ly)
 	ly.state_data["_codexLbRsReady"] = 0
 	ly.hp = floorf(ly.mhp * 0.4)
+	miss5 = ly.mhp - ly.hp
 	p5 = ly.hp
 	XLiuying._frame = {}
 	XLiuying.apply(lg5, ly, rs_sk, foe5)
-	_check("liuying_ranshao_wound_zero", is_equal_approx(ly.hp - p5, 0.0), ly.hp - p5)
+	_check("liuying_ranshao_wound40", absf((ly.hp - p5) - floorf(miss5 * 0.6)) <= 2.0, [ly.hp - p5, floorf(miss5 * 0.6)])
 	# 关开关退回：重伤照样回满
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	ly.state_data["_codexLbRsReady"] = 0
@@ -1174,8 +1422,152 @@ func _test_non_rec_heals() -> void:
 		e_da.hp = 10.0
 		XTianqiDeathAlien.hp_damage(lg_da, lg_da.actors[0], e_da, 999999.0)
 		_check("death_alien_double_2e_%s" % mode, is_equal_approx(e_da.hp, maxf(1.0, floorf(e_da.mhp * float(d_info.heal[1])))), [mode, e_da.hp, floorf(e_da.mhp * float(d_info.heal[1]))])
+	# 5.14 P2-1：赤狐（97）「赤狐真体」吸取不吃受疗；同文件嫦娥（156）「月华」仍吃受疗
+	var s_fox := _new_tq(96323, [97, 156])
+	var fox: XActor = s_fox.actor(97)
+	var ce: XActor = s_fox.actor(156)
+	var w97_eq := XGear.create("armor", 1, s_fox)
+	w97_eq[XTianqiWeakAffix.ITEM_KEY] = {"key": "w97"}
+	fox.equips[1] = w97_eq
+	fox.learn_skill(7061)
+	fox.learn_skill(7059)
+	fox.learn_skill(7057)
+	var w156_eq := XGear.create("armor", 1, s_fox)
+	w156_eq[XTianqiWeakAffix.ITEM_KEY] = {"key": "w156"}
+	ce.equips[1] = w156_eq
+	ce.learn_skill(10558)
+	var lg_fox := _logic(s_fox)
+	var foe_fox: XEnemy = lg_fox.enemies[0]
+	var sid97 := int(XTianqiWeakAffix.entry("w97").c2b.state)
+	_set_rec_boost(s_fox, fox, true)  # 同一件 A841 固定 mhp，三态只变受疗（1.5 / 0.9 / 0.0）
+	var fox_vals := []
+	for mode in ["boost", "wound", "abs1385"]:
+		_clear_states(fox)
+		if mode == "wound":
+			_wound_on(fox)
+		elif mode == "abs1385":
+			_abs_zero_on(fox, 1385)
+		fox.add_state(sid97)
+		fox.hp = 1.0
+		XTianqiWeakAffix.root_begin(lg_fox, fox, XDB.rec("Skills", 7057))
+		XTianqiWeakAffix.root_skill(lg_fox, XDB.rec("Skills", 7057))
+		XTianqiWeakAffix.note_hit(lg_fox, fox, XDB.rec("Skills", 7057), foe_fox, {"type": "hit", "hp": 1e13})
+		XTianqiWeakAffix.root_end(lg_fox)
+		fox_vals.append(fox.hp - 1.0)
+	_check("p2_1_chihu_drain_no_rec", is_equal_approx(fox_vals[0], floorf(fox.mhp * 0.2)) and is_equal_approx(fox_vals[0], fox_vals[1]) and is_equal_approx(fox_vals[0], fox_vals[2]), [fox_vals, floorf(fox.mhp * 0.2)])
+	# 嫦娥「月华」吃受疗（月缺＝双数回合）
+	lg_fox.turn = 2
+	_clear_states(ce)
+	_clear_states(fox)
+	_set_rec_boost(s_fox, ce, true)
+	_set_rec_boost(s_fox, fox, false)
+	_wound_on(fox)
+	for m in lg_fox.actors:
+		m.hp = 1.0
+	var n_team := lg_fox.actors.filter(func(x): return XTianqiWeakAffix.legal(lg_fox, x)).size()
+	var per_ce := floorf(ce.mhp * 0.2) / float(n_team)
+	var sk156 := XDB.rec("Skills", 10558)
+	XTianqiWeakAffix.root_begin(lg_fox, ce, sk156)
+	XTianqiWeakAffix.reshape(lg_fox, ce, sk156, [foe_fox])
+	XTianqiWeakAffix.note_hit(lg_fox, ce, sk156, foe_fox, {"type": "hit", "hp": 1e13})
+	XTianqiWeakAffix.root_end(lg_fox)
+	_check("p2_1_change_yuehua_eats_rec", absf((ce.hp - 1.0) - floorf(per_ce * 1.5)) <= 2.0 and absf((fox.hp - 1.0) - floorf(per_ce * 0.6)) <= 2.0, [ce.hp - 1.0, fox.hp - 1.0, per_ce])
+	lg_fox.end_battle()
 	lg_da.end_battle()
 	lg.end_battle()
+
+
+# ---- 5B. 补测复核未测项：动作中途换人与复活、宝珠生命回复与养成回血 ----
+
+func _test_mid_action_and_orb_growth() -> void:
+	# 1) 换人：带着 50% 重伤换下后保留层数，换上来的助力位受疗正常
+	var s := _new_tq(96324, [168, 170, 63, 40])
+	var lg := _logic(s)
+	var out_a: XActor = lg.actors[0]
+	var in_h: XActor = s.actor(int(s.battle_slots[XTianqi.HELPER_SLOT]))
+	_clear_states(out_a)
+	_clear_states(in_h)
+	XStateEffects.battle_turn = 1
+	out_a.add_state(53)
+	XStateEffects.battle_turn = 2
+	out_a.add_state(53)  # 50%
+	var swapped := lg.tianqi_swap(out_a)
+	_check("mid_swap_wound_kept_on_out_clean_on_in", swapped == in_h and out_a.state_ids.has(53) and XTianqiSkills.heal_cut_pct(out_a, 53) == 50 and XTianqiSkills.heal_cut_pct(in_h, 53) == 0 and is_equal_approx(in_h.rec, 1.0), [swapped == in_h, XTianqiSkills.heal_cut_pct(out_a, 53), in_h.rec])
+	# 2) 复活：带着 50% 重伤倒下并中途复活后，重伤层数清零，治疗正常且再中重伤从 40% 起
+	var a2: XActor = lg.actors[1]
+	_clear_states(a2)
+	XStateEffects.battle_turn = 2
+	a2.add_state(53)
+	XStateEffects.battle_turn = 3
+	a2.add_state(53)  # 50%
+	a2.hp = 0.0
+	a2.add_new_state(1)
+	var rev_sk := XDB.rec("Skills", 622)  # 复苏之歌（复活＋effect 11 回 30% 生命）
+	lg.act(in_h, rev_sk, a2)
+	var alive_ok := a2.is_alive() and a2.hp > 0.0 and not a2.state_ids.has(53) and not a2.has_meta(XTianqiSkills.WOUND_STACK_META)
+	XStateEffects.battle_turn = 4
+	a2.add_state(53)
+	_check("mid_revive_clears_wound_and_restarts_40", alive_ok and XTianqiSkills.heal_cut_pct(a2, 53) == 40, [alive_ok, XTianqiSkills.heal_cut_pct(a2, 53)])
+	lg.end_battle()
+
+	# 3) 宝珠回血（长生五阶 3006 每回合生命回复 +6%，经 _regenerate 吃受疗与重伤）
+	var s_orb := _new_tq(96325)
+	var ao: XActor = s_orb.actor(int(s_orb.party[0]))
+	ao.equips[1] = _make_orb_gear(s_orb, "armor", 1, "regen_orb", [3006])
+	ao.param_mark_dirty()
+	ao.param_refresh()
+	var lg_orb := _logic(s_orb)
+	_clear_states(ao)
+	_set_rec_boost(s_orb, ao, true)  # rec=1.5
+	var orb_hrg := float(ao.hrg)
+	ao.hp = floorf(ao.mhp * 0.2)
+	var bo := ao.hp
+	var ologs := []
+	lg_orb._regenerate(ao, ologs)
+	var got_orb_boost := ao.hp - bo
+	_wound_on(ao)  # rec=0.9
+	ao.hp = floorf(ao.mhp * 0.2)
+	bo = ao.hp
+	ologs.clear()
+	lg_orb._regenerate(ao, ologs)
+	var got_orb_w := ao.hp - bo
+	_check("orb_regen_3006_rec15_and_wound40",
+		orb_hrg > 0.0
+		and is_equal_approx(got_orb_boost, floorf(ao.mhp * orb_hrg * 1.5))
+		and is_equal_approx(got_orb_w, floorf(ao.mhp * orb_hrg * 0.9)),
+		[orb_hrg, got_orb_boost, got_orb_w])
+	lg_orb.end_battle()
+
+	# 4) 养成回血（烙印境底砥柱低血回血 +15% ＋ 装备词条 hrg 回合末回复，吃受疗与重伤不重复乘）
+	var s_gr := _new_tq(96326)
+	var ag: XActor = s_gr.actor(int(s_gr.party[0]))
+	XZhenqi.data(ag)["brand_realm"] = 3  # 砥柱（低血受到的回复 +15%）
+	var hrg_gear := {"kind": "armor", "name": "测养成回血", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3,
+		"tianqi_affixes": [{"key": "hrg", "tier": 4, "grade": "perfect", "extra": {}}]}
+	ag.equips[1] = hrg_gear
+	ag.param_mark_dirty()
+	ag.param_refresh()
+	var lg_gr := _logic(s_gr)
+	_clear_states(ag)
+	_set_rec_boost(s_gr, ag, true)  # rec=1.5
+	var gr_hrg := float(ag.hrg)
+	ag.hp = floorf(ag.mhp * 0.2)  # < 50% 触发砥柱
+	var bg := ag.hp
+	var glogs := []
+	lg_gr._regenerate(ag, glogs)
+	var got_gr_boost := ag.hp - bg
+	var want_gr_boost := XTianqiBrand.heal(ag, floorf(ag.mhp * gr_hrg * 1.5))
+	_wound_on(ag)  # rec=0.9
+	ag.hp = floorf(ag.mhp * 0.2)
+	bg = ag.hp
+	glogs.clear()
+	lg_gr._regenerate(ag, glogs)
+	var got_gr_w := ag.hp - bg
+	var want_gr_w := XTianqiBrand.heal(ag, floorf(ag.mhp * gr_hrg * 0.9))
+	_check("growth_hrg_and_dizhu_rec15_and_wound40",
+		gr_hrg > 0.0 and is_equal_approx(got_gr_boost, want_gr_boost) and is_equal_approx(got_gr_w, want_gr_w),
+		[gr_hrg, got_gr_boost, want_gr_boost, got_gr_w, want_gr_w])
+	lg_gr.end_battle()
 
 
 # ---- 6. T952 P2-7 next_unmute 不整份覆写 ----
@@ -1207,12 +1599,31 @@ func _test_t952_p2_7_next_unmute() -> void:
 	lg.end_battle()
 
 
-# ---- 7. 重伤 53 文案 ----
+# ---- 7. 重伤 53 文案（静默弹窗＋带着时写当前值） ----
 
 func _test_state53_wording() -> void:
 	var s := _new_tq(96322)
-	var txt := TIP.effect_text(XDB.rec("States", 53))
-	_check("state53_wording_exact", txt == "受疗 ×0，治疗与持续回复归零，吸血不受影响；期间不刷新，解除后 2 回合内免疫", txt)
+	var lg := _logic(s)
+	var a: XActor = lg.actors[0]
+	var st53 := XDB.rec("States", 53)
+	var txt := TIP.effect_text(st53)
+	_check("state53_wording_exact", txt == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响" and not txt.contains("归零"), txt)
+	_clear_states(a)
+	XStateEffects.battle_turn = 1
+	a.add_state(53)
+	var t40 := XTianqiGearCard.state_text(st53, a)
+	lg._tick_states(a, 2)
+	var t30 := XTianqiGearCard.state_text(st53, a)
+	XStateEffects.battle_turn = 2
+	a.add_state(53)
+	var t50 := XTianqiGearCard.state_text(st53, a)
+	_check("state53_live_holder_wording",
+		t40 == "当前受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响"
+		and t30 == "当前受疗 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响"
+		and t50 == "当前受疗 −50%，下一回合 −40%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响",
+		[t40, t30, t50])
+	_clear_states(a)
+	lg.end_battle()
 
 
 # ---- 8. 西游档同种子零差异 ----
@@ -1393,3 +1804,108 @@ func _bench() -> void:
 				int(b.chunsheng), int(af.chunsheng), float(af.chunsheng) / maxf(1.0, float(b.chunsheng)),
 			])
 	_check("bench_completed", true)
+
+
+# ---- 10. 15 个会挂重伤的敌群量数（--bench-wound）：各 3 种子 × 20 回合 ----
+
+func _bench_wound_15_troops() -> void:
+	var troops := [91, 94, 98, 141, 145, 151, 162, 167, 204, 207, 365, 377, 462, 761, 787]
+	var seeds := [96301, 96302, 96303]
+	var grand_actor_turns := 0
+	var grand_wounded := 0
+	var grand_cut_sum := 0
+	var grand_hit60_turns := 0
+	var grand_hit60_events := 0
+	var guard_sk := XDB.rec("Skills", 2)
+	for tid in troops:
+		var tname := str(XDB.rec("Troops", tid).get("name", "Troop#%d" % tid))
+		var t_at := 0
+		var t_w := 0
+		var t_csum := 0
+		var t_60t := 0
+		var t_60e := 0
+		var per_seed := []
+		for sd in seeds:
+			var s := Kit.new_game("jianxian", "war", sd)
+			for aid in s.party:
+				var a: XActor = s.actor(int(aid))
+				a.change_level(81)
+				a.add_param(0, 99999999.0)
+				a.param_refresh()
+				a.recover_all()
+			var lg := XBattleLogic.new()
+			lg.elite_roll = 100.0
+			lg.setup(tid, s, XBattleRandom.create("%016d" % (tid * 100000 + sd)))
+			for e in lg.enemies:
+				e.add_param(0, 99999999.0)
+				e.param_refresh()
+				e.hp = e.mhp
+				e.mp = e.mmp
+			var s_at := 0
+			var s_w := 0
+			var s_csum := 0
+			var s_60t := 0
+			var s_60e := 0
+			var prev_60 := {}
+			for _turn in range(1, 21):
+				lg.start_turn()
+				for a in lg.actors:
+					a.hp = a.mhp
+					a.mp = a.mmp
+				for b in lg.current_order.duplicate():
+					if not b.is_alive():
+						continue
+					if b is XActor:
+						lg.act(b, guard_sk, b)
+					else:
+						var act_sk := XTianqiEnemyAI.enemy_action(lg, b)
+						if not act_sk.is_empty():
+							lg.act(b, act_sk, null)
+						for a in lg.actors:
+							if a.is_dead():
+								a.remove_state(1)
+							a.hp = a.mhp
+				# 在本回合所有行动结束后、回合末状态递减前，统计全队 4 人本回合实际承受的重伤状态
+				for a in lg.actors:
+					s_at += 1
+					var pct := XTianqiSkills.heal_cut_pct(a, 53)
+					if pct > 0:
+						s_w += 1
+						s_csum += pct
+					if pct >= 60:
+						s_60t += 1
+						if not bool(prev_60.get(a, false)):
+							s_60e += 1
+						prev_60[a] = true
+					else:
+						prev_60[a] = false
+				lg.end_turn()
+				for a in lg.actors:
+					if a.is_dead():
+						a.remove_state(1)
+					a.hp = a.mhp
+			lg.end_battle()
+			t_at += s_at
+			t_w += s_w
+			t_csum += s_csum
+			t_60t += s_60t
+			t_60e += s_60e
+			var avg_w := float(s_csum) / float(s_w) if s_w > 0 else 0.0
+			per_seed.append("s%d:%.1f%%(均%.1f%%/60%%×%d)" % [sd, 100.0 * s_w / maxf(1.0, float(s_at)), avg_w, s_60t])
+		grand_actor_turns += t_at
+		grand_wounded += t_w
+		grand_cut_sum += t_csum
+		grand_hit60_turns += t_60t
+		grand_hit60_events += t_60e
+		var pct_w := 100.0 * float(t_w) / maxf(1.0, float(t_at))
+		var avg_when := float(t_csum) / float(t_w) if t_w > 0 else 0.0
+		var avg_all := float(t_csum) / maxf(1.0, float(t_at))
+		print("WOUND15|T%d|%s|带重伤占比=%.1f%%(%d/%d)|带时均减疗=%.1f%%|全体均减疗=%.1f%%|到60%%人次=%d(触发%d次)|%s" % [
+			tid, tname, pct_w, t_w, t_at, avg_when, avg_all, t_60t, t_60e, "; ".join(PackedStringArray(per_seed))
+		])
+	print("WOUND15_TOTAL|15敌群×3种子×20回合|带重伤占比=%.1f%%(%d/%d)|带时均减疗=%.1f%%|全体均减疗=%.1f%%|到60%%人次=%d(触发%d次)" % [
+		100.0 * float(grand_wounded) / maxf(1.0, float(grand_actor_turns)), grand_wounded, grand_actor_turns,
+		float(grand_cut_sum) / maxf(1.0, float(grand_wounded)), float(grand_cut_sum) / maxf(1.0, float(grand_actor_turns)),
+		grand_hit60_turns, grand_hit60_events
+	])
+	_check("bench_wound_completed", true)

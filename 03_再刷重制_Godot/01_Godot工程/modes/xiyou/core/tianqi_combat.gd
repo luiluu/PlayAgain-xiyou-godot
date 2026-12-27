@@ -368,9 +368,11 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 	return false
 
 
-## T952 返修 1：受疗 ×0 只挡回复，不挡持续扣血；扣血按 1 倍算，首领封顶也按 1 倍夹（受疗 ≤0 的状态都一样，不只重伤 53）。
-## 只给负再生用。关 XTianqiBase.TUNE_T952 回到原样（扣血也乘受疗，×0 就不扣）。
+## T952 返修 1＋T963 返修 1：启封里灼烧、中毒这类持续扣血一律按 1 倍算，跟受疗高低脱开（首领每回合 5% 上限用同一个数）。
+## 关 HEAL_REC_UNIFY 退回 T952 写法（仅 rec <= 0 按 1 倍）；关 TUNE_T952 或西游档恒原样返回。
 static func loss_rec(rec: float) -> float:
+	if HEAL_REC_UNIFY and on():
+		return 1.0
 	return 1.0 if rec <= 0.0 and XTianqiBase.TUNE_T952 and on() else rec
 
 
@@ -399,20 +401,30 @@ const HEAL_REC_KINDS := {
 
 
 ## T963 共用回血受疗结算：谁回（target）、回多少（amount）、归哪类（kind）。
-## 西游档、关总开关、扣血（amount <= 0）或不吃受疗类一律原样返回；已经乘过受疗的通路（type 3、效果 11、原生 hrg、催花、鬼族残响）不得再传吃受疗类。
+## 西游档、关总开关、扣血（amount <= 0）或不吃受疗类一律原样返回；已经乘过受疗的通路（type 3、效果 11、原生 hrg、催花、嫦娥月华、鬼族残响）不得再传吃受疗类。
+## P1-1：目标是敌人时除掉 warehouse_rate（启封开局 DCultyL3 仓库倍率 ×2 已乘进敌人最大生命，受疗不再叠乘）。
 static func heal_amount(target, amount: float, kind: String, s = null) -> float:
 	if amount <= 0.0 or target == null or not HEAL_REC_UNIFY or not on(s):
 		return amount
 	if not bool(HEAL_REC_KINDS.get(kind, false)):
 		return amount
-	return floorf(amount * maxf(0.0, float(target.rec)))
+	var rec := maxf(0.0, float(target.rec))
+	if target is XEnemy:
+		var w := float((target as XEnemy).warehouse_rate())
+		if w > 0.0:
+			rec /= w
+	return floorf(amount * rec + 1e-9) if rec > 0.0 else 0.0
 
 
-## T963：启封身上带有受疗 ×0 特性（重伤 53、1385、1723、1729 等）时，受疗真归零，不被 +50% 受疗装加回正数（traits_pi 是相加的）。
+## T963＋返修 1：启封受疗收口——
+## 1) 身上带有受疗 ×0 特性（1385 绝对死亡、1723、1729 等）时真归零，不被受疗装加回正数（traits_pi 是相加的）；
+## 2) 否则把会加深的减疗（重伤 53：首回合 −40%、下回合 −30%，再中每次 +10% 封顶 −60%）乘在最后（受疗装加完再乘 1 − 减疗）。
 static func rec_value(b, v: float) -> float:
-	if HEAL_REC_UNIFY and on() and b != null and b.traits_with_id(XBattler.TRAIT_SPARAM, 2).any(func(t): return float(t.value) <= 0.0):
+	if not HEAL_REC_UNIFY or not on() or b == null:
+		return v
+	if b.traits_with_id(XBattler.TRAIT_SPARAM, 2).any(func(t): return float(t.value) <= 0.0):
 		return 0.0
-	return v
+	return v * XTianqiSkills.heal_cut_mult(b)
 
 
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。

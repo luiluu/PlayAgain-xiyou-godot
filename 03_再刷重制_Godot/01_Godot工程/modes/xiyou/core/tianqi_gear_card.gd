@@ -1216,7 +1216,7 @@ const STATE_NOTE_KEEP := {
 	119: ["施放后第 2 个回合额外行动 1 次"], 902: ["另回复施加者魔法攻击×10的生命（浮动±20%）"], 1038: ["封印头盔、护甲、裤子和鞋子"], 1045: ["持续5次行动"],
 	1099: ["每场一次"], 1178: ["每场一次"], 1302: ["每有一名存活队友，承伤 −4%（最多 −13%）", "抢先出手"], 1828: ["反弹受到伤害的30%（首领减半）"],
 	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%", "持续两个自然回合"], 2680: ["本回合没有剩余充能", "只能防御"],
-	2560: ["触发一次"], 53: ["治疗与持续回复归零，吸血不受影响；期间不刷新，解除后 2 回合内免疫"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
+	2560: ["触发一次"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
 	2771: ["与界王拳、其他形态不叠加"], 2772: ["与界王拳、其他形态不叠加"], 2773: ["与界王拳、其他形态不叠加"], 2774: ["与界王拳、其他形态不叠加", "战斗结束时倒下"],
 }
 ## 只管下一次的：实算写不出「下次」，加在最前面
@@ -1283,10 +1283,13 @@ static func state_text(st: Dictionary, holder: XBattler = null, target := "") ->
 		return _state_text_now(st, holder, eff_target)
 	var enemy := holder is XEnemy if holder != null else eff_target == XTianqiStateTip.TARGET_ENEMY
 	# 首领面板、侧栏每帧都问：同一条状态、同样层数记下来
+	var hc_live := not XTianqiSkills.heal_cut_cfg(id0).is_empty()
 	var key := [XTianqiSkills.state_key(id0), enemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0), eff_target,
 		holder.state_floor(id0) if holder != null else 0, holder.state_data.get("_stateCounter", {}).get(str(id0)) if holder != null else null,
+		XTianqiSkills.heal_cut_pct(holder, id0) if holder != null and hc_live else 0,
+		int(holder.state_turns.get(id0, 0)) if holder != null and hc_live else 0,
 		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK,
-		enemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
+		enemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP, XTianqiCombat.HEAL_REC_UNIFY]
 	if not _state_text_memo.has(key):
 		_state_text_memo[key] = _state_text_now(st, holder, eff_target)
 	return _state_text_memo[key]
@@ -1419,6 +1422,18 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 	if holder != null:
 		ceng = XStateEffects._truthy_number(holder.state_data.get("_stateCounter", {}).get(str(id)))
 		ceng = 1.0 if ceng == 0.0 else ceng
+	var hc := XTianqiSkills.heal_cut_cfg(id)
+	if not hc.is_empty() and XTianqiCombat.HEAL_REC_UNIFY:
+		var base := int(hc.get("base", 40))
+		var decay := int(hc.get("decay", 10))
+		var step := int(hc.get("step", 10))
+		var cap := int(hc.get("cap", 60))
+		if holder != null and holder.state_ids.has(id):
+			var cur := XTianqiSkills.heal_cut_pct(holder, id)
+			if int(holder.state_turns.get(id, 1)) > 1:
+				return "当前受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
+			return "当前受疗 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, step, cap]
+		return "受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
 	if _is_erudition_1450(st):

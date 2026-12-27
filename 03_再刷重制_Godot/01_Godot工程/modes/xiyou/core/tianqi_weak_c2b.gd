@@ -396,7 +396,9 @@ class Chihu:
 				if not bool(f.get("w97", false)):
 					return []
 				var v := minf(XTianqiWeakC2B._dealt(f) * XTianqiWeakC2B._p("w97", "heal_pct", 10) / 100.0, float(u.mhp) * XTianqiWeakC2B._p("w97", "cap_pct", 20) / 100.0)
-				var got := XTianqiWeakB2.heal_once(logic, u, u, floorf(v * u.rec))
+				# T963 P2-1：赤狐「赤狐真体」是吸取伤害回血，不吃受疗；关总开关退回旧写法
+				var raw := XTianqiCombat.heal_amount(u, floorf(v), "drain", logic.state) if XTianqiCombat.HEAL_REC_UNIFY else floorf(v * u.rec)
+				var got := XTianqiWeakB2.heal_once(logic, u, u, raw)
 				return [XTianqiWeakC2B._say("赤狐真体：%s 吸取生命 %d" % [XTianqiWeakC2B._name(u), got])] if got > 0 else []
 		return []
 

@@ -1086,8 +1086,12 @@ func to_dict() -> Dictionary:
 		if not x2.looks.is_empty():
 			a[str(id)]["looks"] = x2.looks
 		# 状态脚本的私有字段（Game_Actor 上的 _stackingPoison 等随局内存档）；没有就不写
-		if not x2.state_data.is_empty():
-			a[str(id)]["stateData"] = x2.state_data.duplicate(true)
+		var sd := x2.state_data.duplicate(true) if not x2.state_data.is_empty() else {}
+		var wound_pack := XTianqiSkills.heal_cut_pack(x2)
+		if not wound_pack.is_empty():
+			sd["_xtqWound"] = wound_pack
+		if not sd.is_empty():
+			a[str(id)]["stateData"] = sd
 	var race_out := race
 	if race.get("actors") is Dictionary:
 		var rclean := {}
@@ -1172,6 +1176,9 @@ static func from_dict(d: Dictionary) -> XState:
 		x2.tp = float(row.get("tp", 0.0))
 		x2.resource_death_blocked = bool(row.get("resourceDeathBlocked", false))
 		x2.state_data = row.get("stateData", {}).duplicate(true) if row.get("stateData") is Dictionary else {}
+		if x2.state_data.has("_xtqWound"):
+			XTianqiSkills.heal_cut_unpack(x2, x2.state_data["_xtqWound"])
+			x2.state_data.erase("_xtqWound")
 		x2.last_command = str(row.get("lastCommand", ""))
 		x2.last_battle_skill = int(row.get("lastBattleSkill", 0))
 		# 真气：旧档没有这一项时为空，第一次用到时给初值（XZhenqi.data）

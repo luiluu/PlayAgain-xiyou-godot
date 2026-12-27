@@ -4811,6 +4811,9 @@ func _tick_states(b: XBattler, timing: int) -> void:
 		if b.state_turns[id] <= 0:
 			_state_remove(b, id, true)
 			_state_change_if_remove(b, id)
+		elif not XTianqiSkills.heal_cut_cfg(id).is_empty():
+			XActor.read_touch()  # T963 返修 1：重伤回合递减即刻从 40%→30%（50%→40%、60%→50%），作废受疗缓存
+			b.param_mark_dirty()
 	if timing == 2:
 		for i in range(8):
 			if b.buff_turns[i] > 0 and not XTianqiQiyinRule.keeps_debuff(self, b.buffs[i], b):  # 七印祭坛不愈：能力值减益不到期
@@ -4859,7 +4862,8 @@ static func _apply_imported_regen(b: XBattler, rr: Array, prayer_block: float, i
 		if XTianqiCombat.boss_neg_hrg_cap(en) < 0.0:  # 封顶开着：去掉后重套封顶，避免 rr[0] - dot_neg 翻正
 			var w := en.warehouse_rate()
 			var eff_other_neg := en.cap_neg_hrg(minf(0.0, other_neg - (prayer_block - dot_prayer)), b_rec) if other_neg < 0.0 else 0.0
-			hrg = other_pos * w * w + eff_other_neg
+			var pos_rec := XTianqiCombat.rec_value(en, en.base_sparam_rec()) if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on() else 1.0
+			hrg = other_pos * w * w * pos_rec + eff_other_neg
 		else:  # 封顶关着／小怪：逐值回到 T332 原式（dot_neg 已剔除逆祷部分，不重复扣、不翻正）
 			hrg = float(rr[0]) - dot_neg
 	var other := floorf(b.mhp * hrg * (XTianqiCombat.loss_rec(b_rec) if hrg < 0.0 else b_rec))
@@ -4873,9 +4877,10 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	var prayer_block := XAlienBattle.prayer_regen_block(b)
 	var rr: Array = b.regen_rates(prayer_block) if b is XEnemy else [b.hrg - prayer_block if prayer_block != 0.0 else b.hrg, b.rec, false]
 	var b_rec: float = rr[1]
-	if float(rr[0]) < 0.0:
-		b_rec = XTianqiCombat.loss_rec(b_rec)  # T952：受疗 ×0 只挡回复，不能连中毒灼烧的扣血也免掉
-	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（没到级加 0）
+	var rate := float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)
+	if rate < 0.0:
+		b_rec = XTianqiCombat.loss_rec(b_rec)  # T952＋T963 返修 1：启封持续扣血按 1 倍算，跟受疗高低脱开
+	var dh := floorf(b.mhp * rate * b_rec)  # T884：治疗招 11～13 级挂的持续回复（没到级加 0）
 	# 导入角色平衡：导入角色附加的状态里负的 HP 再生率（持续伤害）那部分 ×0.01（向下取整），其余照常；
 	# 两个值都按原顺序先乘 rec 再 floor，之后才拆出导入部分缩放（installImportedBalanceRuntime.js:496／506）
 	var imported := []  # 导入角色附加的状态（来源倍率不为 1）

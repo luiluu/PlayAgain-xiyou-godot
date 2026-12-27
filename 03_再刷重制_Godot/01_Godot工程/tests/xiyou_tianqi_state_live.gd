@@ -135,8 +135,9 @@ func _spbst_bad(a: XActor) -> Array:
 				var was: float = b.sparam(i)
 				b.state_ids.append(id)
 				b.param_mark_dirty()
-				if absf(b.sparam(i) - (was * fixed + want[i])) > 0.0001:
-					bad.append([id, b is XEnemy, i, was, b.sparam(i), want[i]])
+				var w: float = (b as XEnemy).warehouse_rate() if b is XEnemy else 1.0
+				if absf(b.sparam(i) - (was * fixed + want[i] * w)) > 0.0001:
+					bad.append([id, b is XEnemy, i, was, b.sparam(i), want[i] * w])
 		a.state_ids.clear()
 	return bad
 
@@ -206,57 +207,70 @@ func _wound(s: XState, a: XActor) -> void:
 	var was: float = a.rec
 	for on in [true, false]:
 		_switch(on)
-		_wear(a, [53])
-		_check("重伤 %s：受疗" % on, is_zero_approx(a.rec) == on and was > 0.5, [was, a.rec])
+		XStateEffects.battle_turn = 1
+		_wear(a, [])
+		a.add_state(53)
+		a.param_mark_dirty()
+		_check("重伤 %s：受疗" % on, (absf(a.rec - was * 0.6) < 1e-6 if on else absf(a.rec - was) < 1e-6) and was > 0.5, [was, a.rec])
 		_wear(a, [53, 1011])
 		a.hp = a.mhp
 		var logs := []
 		lg._regenerate(a, logs)
 		if on:
-			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and a.hp < a.mhp, [a.hrg, a.hp, a.mhp])
+			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and is_equal_approx(a.mhp - a.hp, -floorf(a.mhp * a.hrg)), [a.hrg, a.hp, a.mhp])
 	_switch(true)
-	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0，治疗与持续回复归零，吸血不受影响；期间不刷新，解除后 2 回合内免疫", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
+	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
 	print("重伤 净化=", TIP.cleanse_text(XDB.rec("States", 53)), " 回合=", TIP.turns_text(XDB.rec("States", 53)))
 	_wear(a, [])
+	XStateEffects.battle_turn = 0
 
 
-## 补 1：身上有时再中不刷新，掉了以后 2 回合内挂不上；敌我一样。关掉照旧
+## T963 返修 1：取消重伤不刷新与免疫，改为会加深的减疗（40%→30%，同回合不加重，跨回合 +10% 封顶 60%，掉了清零）；敌我一样。关掉照旧
 func _lock(s: XState, a: XActor) -> void:
 	for on in [true, false]:
 		_switch(on)
 		var lg := _logic(s)
 		for b in [a, lg.enemies[0]]:
 			var who := "%s %s" % ["敌方" if b is XEnemy else "我方", on]
-			if b.has_meta(XTianqiSkills.LOCK_META):
-				b.remove_meta(XTianqiSkills.LOCK_META)
-			XStateEffects.battle_turn = 5
 			_wear(b, [])
+			XTianqiSkills.heal_cut_on_clear(b, 53)
+			XStateEffects.battle_turn = 1
 			b.add_state(53)
-			var full: int = b.state_turns[53]
-			b.state_turns[53] = full + 7
+			var c1 := XTianqiSkills.heal_cut_pct(b, 53)
+			# 同回合再中只刷新不加重
+			b.state_turns[53] = 1
 			b.add_state(53)
-			_check("%s：再中%s" % [who, "不刷新" if on else "刷新"], (b.state_turns[53] == full + 7) == on, [full, b.state_turns[53]])
+			var c1_again := XTianqiSkills.heal_cut_pct(b, 53)
+			_check("%s：同回合再中只刷新不加重" % who, (c1 == 40 and c1_again == 40 and int(b.state_turns[53]) == 2) if on else (c1 == 0 and c1_again == 0), [c1, c1_again, b.state_turns.get(53)])
+			# 回合末减时间：40% → 30%
+			lg._tick_states(b, 2)
+			var c_next := XTianqiSkills.heal_cut_pct(b, 53)
+			_check("%s：下回合回落 30%%" % who, (c_next == 30 and int(b.state_turns[53]) == 1) if on else c_next == 0, [c_next, b.state_turns.get(53)])
+			# 隔回合再中：加重到 50%，下回合 40%，再隔回合封顶 60%
+			XStateEffects.battle_turn = 2
+			b.add_state(53)
+			var c2 := XTianqiSkills.heal_cut_pct(b, 53)
+			XStateEffects.battle_turn = 3
+			b.add_state(53)
+			var c3 := XTianqiSkills.heal_cut_pct(b, 53)
+			XStateEffects.battle_turn = 4
+			b.add_state(53)
+			var c4 := XTianqiSkills.heal_cut_pct(b, 53)
+			_check("%s：跨回合加深 50→60 封顶" % who, ([c2, c3, c4] == [50, 60, 60]) if on else ([c2, c3, c4] == [0, 0, 0]), [c2, c3, c4])
+			# 净化后重挂回到 40%；倒下清掉也回到 40%
 			b.remove_state(53)
-			var got := []
-			for t in [5, 6, 7, 8]:
-				XStateEffects.battle_turn = t
-				b.add_state(53)
-				got.append(b.state_ids.has(53))
-				if b.state_ids.has(53) and t < 8:
-					b.state_ids.erase(53)
-					b.state_turns.erase(53)
-			_check("%s：解除后挡两回合" % who, got == ([false, false, false, true] if on else [true, true, true, true]), got)
-			# 倒下也算解除；别的状态不受影响
+			XStateEffects.battle_turn = 5
+			b.add_state(53)
+			var after_purify := XTianqiSkills.heal_cut_pct(b, 53)
 			b.add_new_state(1)
 			b.remove_state(1)
 			b.hp = b.mhp
+			XStateEffects.battle_turn = 6
 			b.add_state(53)
-			_check("%s：倒下清掉也算" % who, b.state_ids.has(53) != on, b.state_ids)
-			b.add_state(115)
-			_check("%s：别的状态照挂" % who, b.state_ids.has(115), b.state_ids)
+			var after_death := XTianqiSkills.heal_cut_pct(b, 53)
+			_check("%s：净化与倒下清零重算" % who, ([after_purify, after_death] == [40, 40]) if on else ([after_purify, after_death] == [0, 0]), [after_purify, after_death])
 			_wear(b, [])
-			if b.has_meta(XTianqiSkills.LOCK_META):
-				b.remove_meta(XTianqiSkills.LOCK_META)
+			XTianqiSkills.heal_cut_on_clear(b, 53)
 	_switch(true)
 	XStateEffects.battle_turn = 0
 
@@ -335,7 +349,7 @@ func _again(s: XState, a: XActor) -> void:
 		b.hp = b.mhp
 		lg._regenerate(b, [])
 		return b.mhp - b.hp
-	_check("受疗 ≤0 的状态有 53 和另外三个", zero.has(53) and zero.size() >= 4, zero)
+	_check("受疗 ≤0 的状态只剩绝对死亡等三个", zero == [1385, 1723, 1729] and not XTianqiSkills.heal_cut_cfg(53).is_empty(), zero)
 	_check("首领封顶开着", XTianqiCombat.boss_neg_hrg_cap(foe) < 0.0)
 	for b in [foe, a]:
 		var plain: float = loss.call(b, [4])
@@ -345,7 +359,9 @@ func _again(s: XState, a: XActor) -> void:
 			_check("受疗 ×0（%d）不改持续扣血 %s" % [id, "首领" if b is XEnemy else "我方"], plain > 0.0 and loss.call(b, [4, id]) == plain, [plain, loss.call(b, [4, id])])
 	_check("首领每回合最多 5%", loss.call(foe, [4, 53]) <= ceilf(foe.mhp * 0.05), [loss.call(foe, [4, 53]), foe.mhp])
 	XTianqiBase.TUNE_T952 = false
+	XTianqiCombat.HEAL_REC_UNIFY = false
 	_check("反证：关掉时受疗 ×0 连扣血也免", loss.call(foe, [4, 1723]) == 0.0, loss.call(foe, [4, 1723]))
+	XTianqiCombat.HEAL_REC_UNIFY = true
 	XTianqiBase.TUNE_T952 = true
 	foe.state_ids.clear()
 	foe.param_mark_dirty()
@@ -422,23 +438,26 @@ func _again(s: XState, a: XActor) -> void:
 	lg.act(a, g, a)
 	_check("反证：关掉时 812 当场就没", not a.state_ids.has(812), a.state_ids)
 	XTianqiBase.TUNE_T952 = true
-	# 免疫计数：换下换上不清；战后、重来时全队（含不在场的）都清
+	# 重伤加深记号（FIGHT_MARKS）：换下换上保留，战后、重来开战全队（含不在场的）都清
 	var bench: XActor = s.members().filter(func(x): return not lg.actors.has(x))[0] if s.members().size() > lg.actors.size() else null
 	_check("有一个不在场的", bench != null, [s.party, lg.actors.size()])
 	var mark := func() -> void:
+		XStateEffects.battle_turn = 1
 		for x in [a, bench]:
-			_wear(x, [53])
-			x.remove_state(53)
+			_wear(x, [])
+			x.add_state(53)
+		XStateEffects.battle_turn = 2
+		for x in [a, bench]:
+			x.add_state(53)
 	mark.call()
 	lg._battle_start_states([a])
-	a.add_state(53)
-	_check("换上场不清免疫", not a.state_ids.has(53) and a.has_meta(XTianqiSkills.LOCK_META))
+	_check("换上场保留重伤层数", a.state_ids.has(53) and XTianqiSkills.heal_cut_pct(a, 53) == 50 and a.has_meta(XTianqiSkills.WOUND_STACK_META))
 	XTianqiSkills.finish(lg)
-	_check("战后全队清", not a.has_meta(XTianqiSkills.LOCK_META) and not bench.has_meta(XTianqiSkills.LOCK_META))
+	_check("战后全队清", not a.has_meta(XTianqiSkills.WOUND_STACK_META) and not a.has_meta(XTianqiSkills.WOUND_TURN_META) and not bench.has_meta(XTianqiSkills.WOUND_STACK_META) and not bench.has_meta(XTianqiSkills.WOUND_TURN_META))
 	mark.call()
-	_check("反证：没清之前两人都有", a.has_meta(XTianqiSkills.LOCK_META) and bench.has_meta(XTianqiSkills.LOCK_META))
+	_check("反证：没清之前两人都有", a.has_meta(XTianqiSkills.WOUND_STACK_META) and bench.has_meta(XTianqiSkills.WOUND_STACK_META))
 	_logic(s)
-	_check("重来开战全队清", not a.has_meta(XTianqiSkills.LOCK_META) and not bench.has_meta(XTianqiSkills.LOCK_META))
+	_check("重来开战全队清", not a.has_meta(XTianqiSkills.WOUND_STACK_META) and not bench.has_meta(XTianqiSkills.WOUND_STACK_META))
 	# 混元星河剑：回退真退回去
 	for on in [true, false]:
 		XTianqiGear.ELEM_KEY_FIX = on

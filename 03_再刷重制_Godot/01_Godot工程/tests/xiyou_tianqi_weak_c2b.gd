@@ -462,14 +462,14 @@ func _chihu() -> void:
 	var dealt := 0.0
 	for r in _hit_rows(logs, a, e):
 		dealt += float(r.hp)
-	var want := minf(dealt * 0.1, a.mhp * 0.2) * a.rec
+	var want := minf(dealt * 0.1, a.mhp * 0.2)
 	_check("w97_heal", dealt > 0.0 and absf(a.hp - 1.0 - want) <= maxf(2.0, want * 0.01), [a.hp, want, dealt, a.mhp])
 	XTianqiWeakAffix.root_begin(lg, a, XDB.rec("Skills", 7057))
 	XTianqiWeakAffix.root_skill(lg, XDB.rec("Skills", 7057))
 	XTianqiWeakAffix.note_hit(lg, a, XDB.rec("Skills", 7057), e, {"type": "hit", "hp": 1e13})
 	a.hp = 1.0
 	XTianqiWeakAffix.root_end(lg)
-	_check("w97_cap", _near(a.hp - 1.0, a.mhp * 0.2 * a.rec), [a.hp, a.mhp])
+	_check("w97_cap", _near(a.hp - 1.0, a.mhp * 0.2), [a.hp, a.mhp])
 	a.skill_ids.erase(7061)
 	a.remove_state(sid)
 	_act(lg, a, 7059, a)

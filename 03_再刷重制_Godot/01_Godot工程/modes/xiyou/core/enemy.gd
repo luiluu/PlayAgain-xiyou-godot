@@ -389,6 +389,10 @@ func _sparam_now(i: int) -> float:
 ## 正再生照原版吃两次仓库倍率（pos × w × w，原版 hrg、rec 各 ×w），负再生不吃（eff_neg = neg − drop，×1），rec 取不乘倍率的原值；
 ## T405（D273）：守层者与首领的负再生部分再按 balance_table.combat_rules.boss_neg_hrg_cap_pct 封顶（每回合最多扣 5% 最大生命，普通小怪不封）：
 ## floor(mhp × (pos×w² ＋ eff_neg) × rec原值)。别的情况（西游档、开关关、没有负再生）逐字照原版 [hrg − drop, rec]。
+func base_sparam_rec() -> float:
+	return super.sparam(2) + XTianqiGearCard.state_spbst(self, 2)
+
+
 func regen_rates(drop := 0.0) -> Array:
 	if XTianqiCombat.regen_unscaled():
 		var pos := 0.0
@@ -403,6 +407,10 @@ func regen_rates(drop := 0.0) -> Array:
 			var b_rec := super.sparam(2)
 			var eff_neg := cap_neg_hrg(neg - drop, b_rec)
 			var w := warehouse_rate()
+			if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on():
+				# T963 返修 1：持续扣血与受疗脱开（按 1 倍算），正再生单独乘 rec_value（含重伤 53 减疗与 1385 等归零）
+				var pos_rec := XTianqiCombat.rec_value(self, base_sparam_rec())
+				return [pos * w * w * pos_rec + eff_neg, 1.0, true]
 			return [pos * w * w + eff_neg, b_rec, true]
 	return [self.hrg - drop if drop != 0.0 else self.hrg, self.rec, false]
 
@@ -450,7 +458,8 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 		else:
 			pos += v
 	var w := warehouse_rate()
-	out.pos = pos * w * w
+	var pos_rec := XTianqiCombat.rec_value(self, base_sparam_rec()) if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on() else 1.0
+	out.pos = pos * w * w * pos_rec
 	out.neg_raw = neg - drop
 	out.neg_eff = cap_neg_hrg(neg - drop, float(rr[1]))
 	return out

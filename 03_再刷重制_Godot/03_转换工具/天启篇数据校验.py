@@ -1365,8 +1365,8 @@ REWORK_FIELDS = {
     )),
     'states': frozenset((
         'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',
-        'hit_extra_burst', 'hit_extra_every', 'hit_extra_pct', 'hp_cost_floor', 'icon', 'name', 'next_strike', 'note_add', 'note_remove', 'note_sub',
-        'reflect', 'reflect_var', 'reflect_with', 'regrant_lock', 'restrict_remove', 'restriction', 'revive', 'state_kind', 'state_note',
+        'heal_cut', 'hit_extra_burst', 'hit_extra_every', 'hit_extra_pct', 'hp_cost_floor', 'icon', 'name', 'next_strike', 'note_add', 'note_remove', 'note_sub',
+        'reflect', 'reflect_var', 'reflect_with', 'restrict_remove', 'restriction', 'revive', 'state_kind', 'state_note',
         'state_note_append', 'taken_pct', 'traits', 'traits_add', 'turns',
     )),
     'gear': frozenset((
@@ -1462,8 +1462,11 @@ def skill_rework_rules(table: dict) -> list:
         for sid, row in rows.items():
             if isinstance(row, dict) and 'next_strike' in row and row['next_strike'] not in ('crit', 'use'):
                 bad.append('%s/%s next_strike（下一击，T952）只能是 crit（整招必暴）或 use（只管用掉）' % (where, sid))
-            if isinstance(row, dict) and 'regrant_lock' in row and (type(row['regrant_lock']) is not int or not 1 <= row['regrant_lock'] <= 9):
-                bad.append('%s/%s regrant_lock（掉了以后几回合内挂不上，T952）要是 1～9 的整数' % (where, sid))
+            if isinstance(row, dict) and 'heal_cut' in row:
+                hc = row['heal_cut']
+                if not (isinstance(hc, dict) and all(type(hc.get(k)) is int for k in ('base', 'decay', 'step', 'cap'))
+                        and 0 < hc['base'] <= hc['cap'] <= 100 and 0 <= hc['decay'] <= hc['base'] and 0 <= hc['step'] <= 100):
+                    bad.append('%s/%s heal_cut（会加深的减疗，T963）要 {base, decay, step, cap} 四个整数且 0<base<=cap<=100' % (where, sid))
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)

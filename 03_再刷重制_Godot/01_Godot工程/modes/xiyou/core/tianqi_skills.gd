@@ -2253,28 +2253,130 @@ static func fresh_self_state(logic, b, id: int) -> bool:
 	return not f.is_empty() and is_same(f.u, b) and int((b.get_meta(PUT_META, {}) as Dictionary).get(id, 0)) > int(f.at) and int(XDB.rec("States", id).get("maxTurns", 0)) == 1 and not XTianqiLedger.state_by_other(b, id)
 
 
-## ---- T952 补 1 重伤：状态行 regrant_lock ＝N ----
-## 身上有时再中不刷新；掉了（到期、净化、倒下）以后 N 回合内挂不上。敌我一样，只管启封。换下换上不清，开战、战斗结束由 clear_fight 清
-const LOCK_META := "xtq_lock"
+## ---- T963 返修 1 重伤：会加深的减疗（状态行 heal_cut = {base, decay, step, cap}） ----
+## 首回合 −base%，下回合（按回合减时间的那一刻）回落 decay%；带着再中刷新回合并加重 step%，同回合最多加重一次，上限 cap%。
+## 加深层数和「本回合已加重」两个记号进 FIGHT_MARKS，到期、净化、倒下、清状态、开战、战后都清。
+const WOUND_STACK_META := "xtq_wound_stack"
+const WOUND_TURN_META := "xtq_wound_turn"
 
 
-static func regrant_lock_of(id: int) -> int:
-	return int(_states.get(id, {}).get("regrant_lock", 0)) if cards_flag() and cards_on() else 0
+static func heal_cut_cfg(id: int) -> Dictionary:
+	if not cards_flag() or not cards_on():
+		return {}
+	var hc = _states.get(id, {}).get("heal_cut")
+	return hc if hc is Dictionary else {}
 
 
-static func regrant_blocked(b, id: int) -> bool:
-	if regrant_lock_of(id) <= 0:
-		return false
-	return b.state_ids.has(id) or XStateEffects.battle_turn <= int((b.get_meta(LOCK_META, {}) as Dictionary).get(id, -1))
+## XBattler._add_state：刚挂上记 0 层与当前回合；带着再中若本回合未加重过则 +1 层（封顶到 cap），同回合再中只刷新不加重
+static func heal_cut_on_add(b, id: int, fresh: bool) -> void:
+	var hc := heal_cut_cfg(id)
+	if hc.is_empty() or b == null or not XTianqiCombat.on():
+		return
+	var turn := int(XStateEffects.battle_turn)
+	var stacks: Dictionary = (b.get_meta(WOUND_STACK_META) as Dictionary) if b.has_meta(WOUND_STACK_META) else {}
+	var turns: Dictionary = (b.get_meta(WOUND_TURN_META) as Dictionary) if b.has_meta(WOUND_TURN_META) else {}
+	if fresh or not stacks.has(id):
+		stacks[id] = 0
+		turns[id] = turn
+	elif int(turns.get(id, -999999)) != turn:
+		var base := int(hc.get("base", 40))
+		var step := int(hc.get("step", 10))
+		var cap := int(hc.get("cap", 60))
+		var cur := int(stacks.get(id, 0))
+		if step > 0 and base + cur * step < cap:
+			stacks[id] = cur + 1
+		turns[id] = turn
+	b.set_meta(WOUND_STACK_META, stacks)
+	b.set_meta(WOUND_TURN_META, turns)
+	XActor.read_touch()
 
 
-## XBattler.remove_state、倒下清状态：从这一回合往后再挡 N 回合
-static func regrant_note(b, id: int) -> void:
-	var n := regrant_lock_of(id)
-	if n > 0:
-		var d: Dictionary = b.get_meta(LOCK_META, {})
-		d[id] = XStateEffects.battle_turn + n
-		b.set_meta(LOCK_META, d)
+## XBattler.remove_state / add_new_state(1) / clear_states：到期、净化、倒下、清状态一并清掉加深层数与回合记号
+static func heal_cut_on_clear(b, id: int) -> void:
+	if b == null:
+		return
+	var touched := false
+	if b.has_meta(WOUND_STACK_META):
+		var stacks: Dictionary = b.get_meta(WOUND_STACK_META)
+		if stacks.has(id):
+			stacks.erase(id)
+			touched = true
+		if stacks.is_empty():
+			b.remove_meta(WOUND_STACK_META)
+		else:
+			b.set_meta(WOUND_STACK_META, stacks)
+	if b.has_meta(WOUND_TURN_META):
+		var turns: Dictionary = b.get_meta(WOUND_TURN_META)
+		if turns.has(id):
+			turns.erase(id)
+			touched = true
+		if turns.is_empty():
+			b.remove_meta(WOUND_TURN_META)
+		else:
+			b.set_meta(WOUND_TURN_META, turns)
+	if touched:
+		XActor.read_touch()
+
+
+## 某战斗者身上某状态此刻的减疗百分比整数（0～cap；没带或关开关为 0）
+static func heal_cut_pct(b, id: int) -> int:
+	if b == null or not b.state_ids.has(id) or not XTianqiCombat.HEAL_REC_UNIFY or not XTianqiCombat.on():
+		return 0
+	var hc := heal_cut_cfg(id)
+	if hc.is_empty():
+		return 0
+	var base := int(hc.get("base", 40))
+	var decay := int(hc.get("decay", 10))
+	var step := int(hc.get("step", 10))
+	var cap := int(hc.get("cap", 60))
+	var stacks: Dictionary = (b.get_meta(WOUND_STACK_META) as Dictionary) if b.has_meta(WOUND_STACK_META) else {}
+	var stack := maxi(0, int(stacks.get(id, 0)))
+	var peak := mini(cap, base + stack * step)
+	var max_t := maxi(1, int(XDB.rec("States", id).get("maxTurns", 2)))
+	var cur_t := int(b.state_turns.get(id, max_t))
+	var elapsed := maxi(0, max_t - cur_t)
+	return clampi(peak - elapsed * decay, 0, cap)
+
+
+## 身上所有 heal_cut 状态的末段受疗乘区（乘在受疗装之后）
+static func heal_cut_mult(b) -> float:
+	if b == null or not XTianqiCombat.HEAL_REC_UNIFY or not XTianqiCombat.on():
+		return 1.0
+	var mult := 1.0
+	for id in b.state_ids:
+		var pct := heal_cut_pct(b, int(id))
+		if pct > 0:
+			mult *= maxf(0.0, float(100 - pct) / 100.0)
+	return mult
+
+
+## 存档同步（不改存档结构，仅在身上带着 heal_cut 状态时借 stateData._xtqWound 存取，普通战外存档不写任何额外字段）
+static func heal_cut_pack(b) -> Dictionary:
+	if b == null or not b.has_meta(WOUND_STACK_META):
+		return {}
+	var stacks: Dictionary = b.get_meta(WOUND_STACK_META)
+	var turns: Dictionary = (b.get_meta(WOUND_TURN_META) as Dictionary) if b.has_meta(WOUND_TURN_META) else {}
+	var out := {}
+	for k in stacks:
+		var id := int(k)
+		if b.state_ids.has(id):
+			out[str(id)] = [int(stacks[k]), int(turns.get(id, 0))]
+	return out
+
+
+static func heal_cut_unpack(b, raw) -> void:
+	if b == null or not (raw is Dictionary) or raw.is_empty():
+		return
+	var stacks := {}
+	var turns := {}
+	for k in raw:
+		var id := int(k)
+		if b.state_ids.has(id) and raw[k] is Array and (raw[k] as Array).size() >= 2:
+			stacks[id] = int(raw[k][0])
+			turns[id] = int(raw[k][1])
+	if not stacks.is_empty():
+		b.set_meta(WOUND_STACK_META, stacks)
+		b.set_meta(WOUND_TURN_META, turns)
 
 
 ## ---- T952 补 1 麒麟啸风甲的光环 ----
@@ -3206,8 +3308,8 @@ static func _deals_damage(logic, skill) -> bool:
 
 ## 本场标记（牛马之魂反击后加成）：开战（start_turns）和战斗结束（XBattleLogic.end_battle）清
 const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn"]
-## 只在开战、战斗结束清的（换下换上不清）：重伤免疫计数、挂状态流水号
-const FIGHT_MARKS := [LOCK_META, PUT_META]
+## 只在开战、战斗结束清的（换下换上不清）：重伤加深层数与本回合已加重记号、挂状态流水号
+const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, PUT_META]
 
 
 ## 开战（XBattleLogic._start_battle_effects）和战斗结束：全队（含助力位、替补）和敌人一起清

@@ -1202,7 +1202,7 @@ class UnreadFieldT952(unittest.TestCase):
         t['skills']['10616']['bogus_dmg_mult'] = 1.5
         t['tune']['T952']['skills']['4892']['bogus_skill_rate'] = 30
         t['tune']['T952']['gear']['armor:133']['bogus_armor_val'] = 99
-        t['tune']['T952']['states']['53']['regrant_lok'] = 2
+        t['tune']['T952']['states']['53']['heal_ct'] = {}
         t['tune']['T952']['states']['53']['_随便写'] = 2
         first_actor = next(iter(t['actors']))
         t['actors'][first_actor]['bogus_actor_field'] = 1
