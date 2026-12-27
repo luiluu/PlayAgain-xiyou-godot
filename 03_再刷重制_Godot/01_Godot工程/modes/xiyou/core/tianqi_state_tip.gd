@@ -15,7 +15,7 @@ const _STOP_NAMES := {
 	"异常": true, "减益": true, "常驻": true, "强化": true, "弱化": true, "封印": true,
 	"冷却": true, "消耗": true, "效果": true, "附加": true, "等级": true, "极限": true,
 	"追击": true, "普通": true, "全体": true, "单体": true, "随机": true, "自身": true,
-	"燃烧": true, "破甲": true, "再次释放": true, "无法战斗": true, "阵亡": true,
+	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "无法战斗": true, "阵亡": true,
 }
 
 ## 状态名按状态类别着淡色（下划细虚线与弹窗标题共用）
@@ -32,6 +32,18 @@ const _STATE_ALIASES := {
 }
 
 const MARK_STATE := 1067  # 戮仙印记
+## T910：启封专属词条机制词（不占 States 表与主界面状态栏条，只在莉娜专属卡面／四招专属行／她自己的状态页由 hints 显式启用）
+const TERM_BASE := 8000000
+const TERM_EMBER := 8000001
+const TERM_BLOOD := 8000002
+const _TERMS := {
+	"余烬": TERM_EMBER,
+	"血焰": TERM_BLOOD,
+}
+
+
+static func has_term_hint(hints: Array) -> bool:
+	return hints.any(func(x): return int(x) >= TERM_BASE)
 
 static var _idx_built := false
 static var _idx_stamp := -1
@@ -136,7 +148,7 @@ static func extract_hints(obj: Dictionary) -> Array:
 							add_id.call(int(m.get_string(1)))
 	var note := str(obj.get("note", ""))
 	if note != "":
-		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|RecPushState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
+		for m in _rx("(?i)<(?:StartPushState|StartWTPushState|StartAEPushState|StartRomActPushState|StartRomEmePushState|HitTraitState|RecPushState|PushsubState|PushState|Passive State|AddState)[: ]*(\\d+)").search_all(note):
 			add_id.call(int(m.get_string(1)))
 		for m2 in _rx("(?i)addState\\(\\s*(\\d+)\\s*\\)").search_all(note):
 			add_id.call(int(m2.get_string(1)))
@@ -145,6 +157,14 @@ static func extract_hints(obj: Dictionary) -> Array:
 		var sp := XTianqiSkills.spec(sid)
 		for st_id in sp.get("self_states", []):
 			add_id.call(int(st_id))
+	# T910（P2-2）：余烬／血焰只在莉娜专属装备卡、她四招的专属投影、她自己的状态页里认，不全局扫
+	if XTianqiWeakAffix.enabled("w48"):
+		var is_w48_gear := XTianqiWeakAffix.item_key(obj) == "w48"
+		var is_w48_skill := str(obj.get(XTianqiWeakAffix.VIEW_MARK, "")) == "w48"
+		var is_w48_status := str(obj.get("id", "")) in ["tq_w48_ember", "tq_w48_blood"]
+		if is_w48_gear or is_w48_skill or is_w48_status:
+			for tid in _TERMS.values():
+				add_id.call(int(tid))
 	return out
 
 
@@ -187,6 +207,8 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 	var hint_base := []
 	for hid in hints:
 		var id := int(hid)
+		if id >= TERM_BASE:
+			continue
 		var st := XDB.rec("States", id)
 		var nm := str(st.get("name", "")).strip_edges()
 		if nm.length() < 2 or nm.is_valid_int() or effect_text(st) == "":
@@ -233,8 +255,6 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 			continue
 		seen_nm[s] = true
 		cands.append([s, int(_name_to_id[s]), false])
-	if cands.is_empty():
-		return []
 	# 贪心占位：本招状态／长名优先，不重叠
 	var used := PackedByteArray()
 	used.resize(text.length())
@@ -257,6 +277,9 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 					break
 			if conflict:
 				continue
+			# T959：属于通用停用词（如「防御」「必中」「暴击」）的提示状态，先按上下文确认确为状态引用（带任意引号、后接「状态／效果」或受施加词引导且词边界清晰），避免把「暴击率」「每次 3 段物理伤害，必中」「防御按攻防比例结算」等误标
+			if is_hint and _STOP_NAMES.has(nm) and not _is_stop_hint_state_ref(text, idx, nlen):
+				continue
 			# 避免把更长词的一部分误标（如「暴怒肘击」里误标「暴怒」；若在 hints 中或前后是边界则放行）
 			if not is_hint and not (_is_name_boundary(text, idx, idx + nlen) and _is_applied(text, idx, idx + nlen)):
 				continue
@@ -269,6 +292,35 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 				"name": nm,
 				"color": state_color(st_id),
 				"turns_override": NO_TURNS if _is_immune(text, idx) else _extract_inline_turns(text, idx + nlen),
+			})
+	# 3. 启封专属词条机制词（T910 P2-2：余烬／血焰只在 hints 明确携带对应词条 ID 时才认，不再逐词排除）
+	for tnm in _TERMS:
+		var tid := int(_TERMS[tnm])
+		if not hints.has(tid) or not text.contains(tnm):
+			continue
+		var nlen := str(tnm).length()
+		var pos := 0
+		while pos <= text.length() - nlen:
+			var idx := text.find(tnm, pos)
+			if idx < 0:
+				break
+			pos = idx + 1
+			var conflict := false
+			for k in range(idx, idx + nlen):
+				if used[k] != 0:
+					conflict = true
+					break
+			if conflict:
+				continue
+			for k in range(idx, idx + nlen):
+				used[k] = 1
+			hits.append({
+				"start": idx,
+				"end": idx + nlen,
+				"state_id": tid,
+				"name": tnm,
+				"color": COL_BUFF,
+				"turns_override": "",
 			})
 	hits.sort_custom(func(a, b): return int(a.start) < int(b.start))
 	return hits
@@ -308,21 +360,44 @@ static func _is_name_boundary(text: String, start: int, end: int) -> bool:
 	return false
 
 
+static func _is_stop_hint_state_ref(text: String, idx: int, nlen: int) -> bool:
+	var end := idx + nlen
+	# 1. 任意成对引号包住的状态词：「」、』『、“”、""、‘’、''
+	if idx > 0 and end < text.length():
+		var lch := text[idx - 1]
+		var rch := text[end]
+		if (lch == "「" and rch == "」") or (lch == "『" and rch == "』") or (lch == "“" and rch == "”") or (lch == "\"" and rch == "\"") or (lch == "‘" and rch == "’") or (lch == "'" and rch == "'"):
+			return true
+	# 2. 紧接「状态／效果」且左侧为分隔符或常见领词（如「2 回合的防御效果」「处于防御状态」）
+	var left_clean := idx == 0 or _is_sep_char(text[idx - 1]) or text[idx - 1] in ["的", "附", "加", "挂", "获", "得", "于", "受", "带", "含", "为"]
+	if left_clean and end + 2 <= text.length() and text.substr(end, 2) in ["状态", "效果"]:
+		return true
+	# 3. 完整词边界且有「施加／附加／获得／进入／免疫／解除」等动词引导（如「附加必中」）
+	return _is_name_boundary(text, idx, end) and _is_applied(text, idx, end)
+
+
 static func _is_sep_char(ch: String) -> bool:
-	return ch in [" ", "　", "·", "、", "，", ",", "。", "；", ";", "：", ":", "（", "(", "）", ")", "「", "」", "『", "』", "+", "＋", "-", "−", "/", "／", "\n", "\t"]
+	return ch in [" ", "　", "·", "、", "，", ",", "。", "；", ";", "：", ":", "（", "(", "）", ")", "「", "」", "『", "』", "“", "”", "\"", "‘", "’", "'", "+", "＋", "-", "−", "/", "／", "\n", "\t"]
 
 
 static func state_color(state_id: int) -> Color:
 	var st := XDB.rec("States", state_id)
 	if st.is_empty():
 		return COL_PERM
+	if XSideStatus.is_negative_kind(st, false):
+		return COL_DEBUFF
 	match XSideStatus.state_kind(st, false):
-		"异常":
-			return COL_DEBUFF
 		"增益":
 			return COL_BUFF
 		_:
 			return COL_PERM
+
+
+## 状态弹窗对象口径（T957）：空串表示分不清对象，写状态本身的数、不猜；party 表示含施放者本人的全队／友方技能
+const TARGET_SELF := "self"
+const TARGET_ALLY := "ally"
+const TARGET_PARTY := "party"
+const TARGET_ENEMY := "enemy"
 
 
 ## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
@@ -333,12 +408,71 @@ const SELF_ONLY_DOT_STATES := {
 }
 
 
+## 从一行文字里识别明确无歧义的状态施加对象（分不清返回 ""，不猜）
+static func infer_text_target(text: String, label := "") -> String:
+	if text == "":
+		return ""
+	if label == "治疗" and _rx("(?:目标|队友|友方|全队)").search(text) != null:
+		return TARGET_ALLY
+	if _rx("(?:对|为|使|令|给)(?:所有|全体|一名|随机一名|敌方)?敌(?:人|方)|敌方全体|随机一名敌人|目标下次暴击时|命中时?附加|造成伤害时[^，,；;。]*(?:使目标|目标附加|为敌方|对敌)").search(text) != null:
+		return TARGET_ENEMY
+	# P2-2：反击、受击时附给攻击者／来袭者等，按敌人算（排除「受击时触发／获得自身增益」与「攻击者物攻」类基数词）
+	if _rx("(?:对|为|使|令|给)(?:该)?(?:攻击者|来袭者|进犯者|进攻者|来犯者|攻击方)|(?:攻击者|来袭者|进犯者|进攻者|来犯者|攻击方)(?:有\\s*\\d+(?:\\.\\d+)?%\\s*的?(?:概率|几率))?(?:附加|附带|施加|挂上|陷入|受到|中|获得)|(?:反击|受击|被攻击|受到攻击|被打)时?[^；;。]*(?:对|使|令|为|给)(?:该)?(?:攻击者|来袭者|进犯者|进攻者|来犯者|攻击方|目标|敌人)|反击(?:为|时|命中)?[^；;。]*(?:附加|附带|施加|挂上|陷入|附\\s*\\d+\\s*层)").search(text) != null:
+		return TARGET_ENEMY
+	if _rx("(?:为|使|令)(?:全体|所有|一名|随机一名)?队友|(?:所有|全体)队友").search(text) != null:
+		return TARGET_ALLY
+	# 排除「自身最大生命／物攻…」这类伤害基数词，仅认「自身／自己」作为承受状态的主语
+	if _rx("(?:为|使|令)(?:自身|自己)|(?:自身|自己)(?:附加|获得|施加|进入|「)|进入战斗后?获得|开启.{0,12}获得").search(text) != null:
+		return TARGET_SELF
+	return ""
+
+
+## 从技能数据与该行文字推断状态的施加对象（明确对象返回 self/ally/party/enemy；分不清返回 ""，不猜）
+static func skill_state_target(sk: Dictionary, state_id := 0, text := "", label := "") -> String:
+	var sid := int(sk.get("id", 0)) if not sk.is_empty() else 0
+	if sid > 0 and state_id > 0:
+		if (XTianqiSkills.spec(sid).get("self_states", []) as Array).has(state_id):
+			return TARGET_SELF
+		var seq = sk.get("yepSeq")
+		if seq is Dictionary:
+			var re_seq := _rx("(?i)^add[_ ]state\\s+%d\\b(.*)" % state_id)
+			for ph in ["setup", "whole", "target", "follow", "finish"]:
+				var cmds = seq.get(ph)
+				if cmds is Array:
+					for c in cmds:
+						if c is Array and not c.is_empty():
+							var m := re_seq.search(str(c[0]).strip_edges())
+							if m != null:
+								var tail := m.get_string(1).to_upper()
+								if tail.contains("USER") or tail.contains("ACTOR"):
+									return TARGET_SELF
+	var scope := int(sk.get("scope", 0)) if not sk.is_empty() else 0
+	var txt_t := infer_text_target(text, label)
+	if txt_t != "":
+		# scope 7／8／12 含施放者本人，行文写「所有队友／全体队友」仍同时落在施放者与队友身上
+		if txt_t == TARGET_ALLY and scope in [7, 8, 12]:
+			return TARGET_PARTY
+		return txt_t
+	if sk.is_empty():
+		return ""
+	if scope == 11:
+		return TARGET_SELF
+	if scope in [1, 2, 3, 4, 5, 6]:
+		return TARGET_ENEMY
+	if scope in [7, 8, 12]:
+		return TARGET_PARTY
+	if scope in [9, 10]:
+		return TARGET_ALLY
+	return ""
+
+
 ## 实读状态效果与数值说明（复用队伍状态页 XPartyStatusPanel.description + XTianqiElementEffects + 标签实读，绝不手写）
-static func effect_text(st: Dictionary) -> String:
+## target（T957，仅启封生效）："self"／"ally"／"enemy" 按对象封顶，"" 分不清对象写状态本身的数
+static func effect_text(st: Dictionary, target := "") -> String:
 	if st.is_empty():
 		return ""
-	if XTianqiGearCard.state_fx_on():  # T946 返修：启封五处共用一个出处，下面是西游档和回退用的旧写法
-		var now := XTianqiGearCard.state_text(st)
+	if XTianqiGearCard.state_fx_on():  # T946／T957：启封共用 state_text，按对象写封顶后的数；下面是西游档和回退用的旧写法
+		var now := XTianqiGearCard.state_text(st, null, target)
 		return "" if now == str(st.get("name", "")).strip_edges() else now  # 说明只把名字又写一遍的（看破、苍印）不弹
 	var id := int(st.get("id", 0))
 	# 1. 启封元素效果状态优先走 XTianqiElementEffects.state_detail（唯一权威来源）
@@ -500,21 +634,48 @@ static func stack_text(st: Dictionary) -> String:
 	return ""
 
 
-## 实读状态能不能净化（只对异常类或明确不可净化写，其余返回 ""）
+## 实读状态能不能净化（只对负面状态写可净化／不可净化，其余返回 ""）
 static func cleanse_text(st: Dictionary) -> String:
 	if st.is_empty():
 		return ""
 	var id := int(st.get("id", 0))
-	var kind := XSideStatus.state_kind(st, false)
-	if XTianqiElementEffects.removable_debuff(id):
+	if XTianqiElementEffects.cleanseable_debuff(id):
 		return "可净化"
-	if kind == "异常":
+	if XSideStatus.is_negative_kind(st, false):
 		return "不可净化"
 	return ""
 
 
-## 构造弹出状态说明卡的完整只读数据（没有的项不写，复用队伍状态页数据源；P2-2 优先展示本招写明的回合数）
-static func popup_data(state_id: int, turns_override := "") -> Dictionary:
+## 构造弹出状态说明卡的完整只读数据（没有的项不写，复用队伍状态页数据源；P2-2 优先展示本招写明的回合数；T957 按行对象写封顶后的数）
+static func popup_data(state_id: int, turns_override := "", target := "") -> Dictionary:
+	if state_id >= TERM_BASE:
+		var term := ""
+		for k in _TERMS:
+			if int(_TERMS[k]) == state_id:
+				term = str(k)
+				break
+		if term == "" or not on():
+			return {}
+		var info := XTianqiWeakB5B.term_info(term)
+		if info.is_empty():
+			return {}
+		var kv_t := []
+		var trn_t := turns_override.strip_edges() if turns_override.strip_edges() != "" and turns_override != NO_TURNS else str(info.get("turns", ""))
+		if trn_t != "":
+			kv_t.append({"label": "回合", "text": trn_t, "color": XUiSkin.TEXT})
+		var stk_t := str(info.get("stack", ""))
+		if stk_t != "":
+			kv_t.append({"label": "叠层", "text": stk_t, "color": XUiSkin.TEXT})
+		return {
+			"id": state_id,
+			"name": str(info.name),
+			"kind": str(info.get("kind", "增益")),
+			"color": COL_BUFF,
+			"icon": null,
+			"effect": _clean_state_text(str(info.effect)),
+			"kv_rows": kv_t,
+			"target": target,
+		}
 	var st := XDB.rec("States", state_id)
 	if st.is_empty():
 		return {}
@@ -525,7 +686,7 @@ static func popup_data(state_id: int, turns_override := "") -> Dictionary:
 	var col := state_color(state_id)
 	var icon_idx := int(st.get("iconIndex", 0))
 	var kv := []
-	var eff := effect_text(st)
+	var eff := effect_text(st, target)
 	var only_what := turns_override == NO_TURNS
 	var trn := "" if only_what else turns_override.strip_edges() if turns_override.strip_edges() != "" else turns_text(st)
 	if trn != "":
@@ -544,4 +705,5 @@ static func popup_data(state_id: int, turns_override := "") -> Dictionary:
 		"icon": XUiSkin.icon(icon_idx) if icon_idx > 0 else null,
 		"effect": eff,
 		"kv_rows": kv,
+		"target": target,
 	}

@@ -1,0 +1,26 @@
+{
+ "modes/xiyou/core/three_growth.gd::(顶层)::负面状态": {
+  "count": 1,
+  "why": "西游档三法宝进化参照原句（three_growth_probe）；启封档在 relic_lines 运行时替换为「减益」"
+ },
+ "modes/xiyou/core/three_growth.gd::relic_lines::负面状态": {
+  "count": 1,
+  "why": "启封档把西游档原句里的旧词替换为「减益」的替换源字面量，玩家在启封不会看到该旧词"
+ },
+ "modes/xiyou/core/tianqi_breaker_weapons.gd::_cleanseable_states::不可驱散": {
+  "count": 1,
+  "why": "读取原版状态备注 <BuffType:不可驱散> 的判定协议，非玩家可见文字"
+ },
+ "modes/xiyou/core/xuan_battle.gd::(顶层)::不可驱散": {
+  "count": 1,
+  "why": "原版璇净化技能解析状态备注的正则常量（NO_CLEANSE），非玩家可见文字"
+ },
+ "modes/xiyou/battle/boss_status_panel.gd::_paint_detail::异常状态": {
+  "count": 1,
+  "why": "西游档首领状态详情空态保留原文；启封档走同行的「当前没有减益」分支"
+ },
+ "modes/xiyou/battle/boss_status_panel.gd::_paint_detail::无异常": {
+  "count": 1,
+  "why": "西游档首领状态详情空态保留原文（与上条同一行「当前没有异常状态」）；启封档走「当前没有减益」分支"
+ }
+}

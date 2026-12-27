@@ -130,7 +130,14 @@
       {"item": 3104, "skill": 11204, "ce": 9104, "element": 12, "name": "元素转换：混沌", "icon": 768, "price": 100},
       {"item": 3105, "skill": 11205, "ce": 9105, "element": 13, "name": "元素转换：空间", "icon": 768, "price": 100}
     ],
-    "higher_drop_difficulties": ["lianyu", "zhengdao"]
+    "higher_drop_difficulties": ["lianyu", "zhengdao"],
+    "higher_drop": {
+      "min_floor": 10,
+      "chances": {
+        "lianyu": 0.05,
+        "zhengdao": 0.075
+      }
+    }
   },
   "_effects_doc": "T480/T485/T495 元素独特效果（设计稿 天启篇_元素独特效果_v0.3 第 3～6 节，B 我方打敌 ＋ B2 敌打我方 ＋ C2 落表）。effect_tier_of 已按 Kyo 11-25 事项 64（D284/D285）角色自带原生人数落表：火23(many)、冰17(mid，由many调至mid 15%)、地7(few)、雷14(mid)、自然13(mid)、奥术12(mid)、暗14(mid)、水7(few)、风11(few)，神圣14(含己方入口)按群体圣护专项维持 many 11%。enemy_effect_rules 供 B2 敌方施效预算与软替换读取。effect_rules.resist_through（T891，D510）：挂上几率 ×（1－该系抗性）的上下限，怕这一系不加几率。名字是草稿，待小A 审。",
   "element_effects": {

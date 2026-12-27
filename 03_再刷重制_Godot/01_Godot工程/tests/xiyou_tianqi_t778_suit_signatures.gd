@@ -304,11 +304,13 @@ func _run() -> void:
 	_wear(ally, [])
 	var ally_dark_base := float(_calc(ally, e, sk_dark, lg).settled)
 	var m210 := XTianqiSuits.attack_mult(a, e, 9, sk_dark, {"tianqi_logic": lg})
+	e.boss_difficulty_boss = true  # T945：按首领抽的弱抗牌组和小怪不同，首领那一格跟首领自己的底比
+	var boss_dark_base := float(_calc(ally, e, sk_dark, lg).settled)
 	e.boss_difficulty_boss = false
 	XTianqiSuits.sig_debug_state(lg).yunya[e] = {"turns": 2, "pct": 10}
 	var ally_dark_norm := float(_calc(ally, e, sk_dark, lg).settled) / ally_dark_base
 	e.boss_difficulty_boss = true
-	var ally_dark_boss := float(_calc(ally, e, sk_dark, lg).settled) / ally_dark_base
+	var ally_dark_boss := float(_calc(ally, e, sk_dark, lg).settled) / boss_dark_base
 	e.boss_difficulty_boss = false
 	XTianqiSuits.end_turn(lg)
 	XTianqiSuits.end_turn(lg)
@@ -583,7 +585,7 @@ func _run() -> void:
 		[12, "Armors", 519, ["物品掉落率+5%", "回复 10 TP"], ["物品掉落率+25%"]],
 		[217, "Armors", 4375, ["物品掉落率+8%", "回复 10 TP"], ["物品掉落率+50%"]],
 		[200, "Armors", 4180, ["受到伤害-10%", "25%伤害改由魔法值承担"], ["降低15%", "50%由魔法值替代"]],
-		[181, "Armors", 3995, ["治疗量+10%", "暴击率+8%"], ["治疗效果+35%", "全属性+150"]],
+		[181, "Armors", 3995, ["治疗量 +10%", "净化目标 1 个减益", "暴击率 +8%"], ["治疗效果+35%", "全属性+150", "驱散目标"]],
 		[182, "Armors", 3936, ["保留 50% TP", "开战 TP 至少 30"], ["套装(2)：保留能量值"]],
 		[160, "Weapons", 1560, ["习得战技「剑来」", "剑类物理技能伤害+6%"], ["获得战技剑来"]],
 	]

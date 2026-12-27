@@ -442,7 +442,7 @@ func _cards() -> void:
 	for id in [5694, 5698]:
 		var c := _card(id)
 		_check("card.%d" % id, c.contains("升至六维 +10%") and c.contains("互斥") and c.contains("最大生命 −30%") and not c.contains("双防") and not c.contains("80"), c)
-	_check("card.5691", _card(5691).contains("清除自身减益") and _card(5691).contains("重新展开「魔法领域」") and not _card(5691).contains("属性加成"), _card(5691))
+	_check("card.5691", _card(5691).contains("净化自身减益") and _card(5691).contains("重新展开「魔法领域」") and not _card(5691).contains("属性加成"), _card(5691))
 	_check("card.5689", _card(5689).contains("魔法攻击提高最大魔法的 10%") and not _card(5689).contains("70%"), _card(5689))
 	_check("card.5685", _card(5685).contains("取两者的平均值") and not _card(5685).contains("50%"), _card(5685))
 	_check("card.5687", _card(5687).contains("凤霞姿态") and not _card(5687).contains("一成"), _card(5687))

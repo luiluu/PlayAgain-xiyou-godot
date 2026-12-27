@@ -662,7 +662,7 @@ static func blocks_state(b, id: int) -> bool:
 		return false
 	var src = _resolve_source(logic, b)
 	var st := XDB.rec("States", id)
-	var label := str(st.get("name", "负面状态")) if not st.is_empty() else "负面状态"
+	var label := str(st.get("name", "减益")) if not st.is_empty() else "减益"
 	return _trigger_convert(logic, b, src, label)
 
 

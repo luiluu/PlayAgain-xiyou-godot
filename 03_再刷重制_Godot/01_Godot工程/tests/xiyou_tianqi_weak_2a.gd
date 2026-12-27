@@ -648,4 +648,14 @@ func _w91() -> void:
 	_act(lg, a, 7472, e[0], false)
 	_act(lg, a, 7473, e[0], false)
 	_check("w91_boss_cold", plain == 1 and e[0].is_state_affected(26) and not e[0].is_state_affected(10810) and int(e[0].state_turns.get(26, 0)) == 2, [plain, e[0].state_turns])
+	# T945：原标记为假、只有启封首领判定认得出的首领一样
+	lg._state_remove(e[0], 26)
+	e[0].boss_difficulty_boss = false
+	var rec: Dictionary = e[0].data().duplicate(true)
+	rec["_qiyin_boss"] = true
+	e[0].horseman = {"rec": rec, "knight": false}
+	XTianqiWeakAffix.stock(lg, a, "w91").id = 0
+	_act(lg, a, 7472, e[0], false)
+	_act(lg, a, 7473, e[0], false)
+	_check("w91_boss_cold_unflagged", e[0].is_state_affected(26) and int(e[0].state_turns.get(26, 0)) == 2, e[0].state_turns)
 	lg.end_battle(0)

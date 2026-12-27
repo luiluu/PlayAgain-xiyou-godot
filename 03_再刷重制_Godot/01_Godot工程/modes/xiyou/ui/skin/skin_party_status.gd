@@ -126,7 +126,7 @@ func _relayout() -> void:
 ## 页签：[[类别, 显示的字]]
 func tabs() -> Array:
 	var out := []
-	for t in TABS:
+	for t in tabs_for():
 		var n := _rows.size() if t == "全部" else _rows.filter(func(row): return row.kind == t).size()
 		out.append([t, "%s %d" % [t, n]])
 	return out
@@ -169,10 +169,11 @@ func _tab_input(event: InputEvent) -> void:
 	var m := event as InputEventMouseButton
 	if m == null or not m.pressed or m.button_index != MOUSE_BUTTON_LEFT:
 		return
+	var cur_tabs := tabs_for()
 	var rects := tab_rects()
 	for i in rects.size():
 		if (rects[i] as Rect2).has_point(m.position):
-			_set_tab(TABS[i])
+			_set_tab(cur_tabs[i])
 			tab_row.accept_event()
 			return
 
@@ -185,7 +186,8 @@ func _set_tab(t: String) -> void:
 
 
 func step_tab(d: int) -> void:
-	_set_tab(TABS[posmod(TABS.find(tab) + d, TABS.size())])
+	var cur_tabs := tabs_for()
+	_set_tab(cur_tabs[posmod(cur_tabs.find(tab) + d, cur_tabs.size())])
 
 
 func _pick_actor(i: int) -> void:
@@ -210,8 +212,9 @@ func _fill_list() -> void:
 	var shown := filtered()
 	var items := []
 	for row in shown:
+		var is_bad := bool(row.get("negative", row.kind == "异常" or row.kind == "减益"))
 		items.append({"text": str(row.name), "icon": int(row.icon), "sub": meta_text(row),
-			"color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT})
+			"color": XUiSkin.DOWN if is_bad else XUiSkin.TEXT})
 	list.empty_text = "无%s状态" % ("" if tab == "全部" else tab)
 	list.set_items(items)
 	tab_row.queue_redraw()
@@ -219,9 +222,16 @@ func _fill_list() -> void:
 	queue_redraw()
 
 
-## 「类别 · 时长 · N 层」（同原卡片的说明行，数字和单位间空一格）
+## 「类别 · 时长 · N 层」（同原卡片的说明行，数字和单位间空一格）；启封不可净化负面补标「不可净化」
 static func meta_text(row: Dictionary) -> String:
-	return XSkinBossStatus.spaced("%s · %s" % [row.kind, row.duration] + (" · %d 层" % int(row.stack) if int(row.stack) > 1 else ""))
+	var head := "%s · %s" % [row.kind, row.duration] if str(row.kind) != str(row.duration) else str(row.kind)
+	if int(row.stack) > 1:
+		head += " · %d 层" % int(row.stack)
+	if XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB and bool(row.get("negative", false)):
+		var rid = row.get("id", 0)
+		if rid is int and int(rid) > 1 and not XTianqiElementEffects.cleanseable_debuff(int(rid)):
+			head += " · 不可净化"
+	return XSkinBossStatus.spaced(head)
 
 
 func _fill_card() -> void:
@@ -238,8 +248,10 @@ func _fill_card() -> void:
 	var row: Dictionary = shown[list.index]
 	var dt := XTianqiElementEffects.state_detail(int(row.get("id", 0)))
 	var dsecs := [{"title": "完整规则", "rows": [{"text": dt, "color": XUiSkin.TEXT}]}] if dt != "" else []
-	state_card.setup({"icon": XUiSkin.icon(int(row.icon)), "title": str(row.name), "title_color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT,
-		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections, "detail_sections": dsecs})
+	var sh := XTianqiStateTip.extract_hints(row) if XTianqiStateTip.on() else []
+	var is_bad := bool(row.get("negative", row.kind == "异常" or row.kind == "减益"))
+	state_card.setup({"icon": XUiSkin.icon(int(row.icon)), "title": str(row.name), "title_color": XUiSkin.DOWN if is_bad else XUiSkin.TEXT,
+		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections, "detail_sections": dsecs, "state_hints": sh})
 
 
 ## 人物属性一节：元素属性＋各元素承伤（XPowerPanel 同一份取数，去掉开头「人物属性：」）。

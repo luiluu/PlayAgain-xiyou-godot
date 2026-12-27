@@ -685,6 +685,10 @@ static func _add_id(a: Array, v: int) -> void:
 # 换普攻、挂状态、套装
 # ======================================================================
 
+## 开关（T955 拍板 4）：true＝名刀 饮血等受 20% 单次施放封顶的替换普攻吸血在装备卡补写「单次施放至多回复最大生命的 20%」；false＝回退不补
+static var WEAPON_STEAL_CAP_TEXT := true
+
+
 ## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的按启封实际吸血倍率算）
 static func attack_rows(note: String, actor) -> Array:
 	var out := []
@@ -697,7 +701,11 @@ static func attack_rows(note: String, actor) -> Array:
 			var pct := float(ms.get_string(1))
 			if XTianqiNoX6.scaled() and XTianqiNoX6.enemy_unit() > 0.0:  # 同 battle_logic._life_steal / XTianqiNoX6.steal_mult
 				pct /= XTianqiNoX6.enemy_unit()
-			out.append({"label": "普攻", "text": "吸取造成伤害的 %s%% 生命" % _n(pct), "color": XUiSkin.TEXT})
+			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
+			if WEAPON_STEAL_CAP_TEXT and XTianqiAffixBattle.WEAPON_STEAL_CAP and XTianqiAffixBattle.CAPS_V16 and XTianqiAffixBattle.CAPPED_STEAL_SKILLS.has(sid):
+				var cap_pct := int(roundf(XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0)))
+				steal_txt += "，单次施放至多回复最大生命的 %d%%" % cap_pct
+			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
 			continue   # 必定换成的就是上面那一招，不写第二遍
@@ -907,7 +915,8 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 				var has_dur := _rx("持续\\s*(?:\\d|整场|战斗)|\\d+\\s*[～~-]\\s*\\d+\\s*回合|(?<!每)(?<!前 )(?<!前)(?<!第 )(?<!第)\\d+\\s*回合|战斗结束|整场战斗").search(eff) != null
 				if show_turns != "" and show_turns != "常驻" and not has_dur:
 					t += "，" + show_turns
-			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "_who": who})
+			var state_target := XTianqiStateTip.TARGET_SELF if is_self else (XTianqiStateTip.TARGET_ENEMY if to_enemy else XTianqiStateTip.TARGET_ALLY)
+			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "state_target": state_target, "_who": who})
 	# T898：开场同时对「全队」与「敌方全体」挂同一状态、同概率且效果一致时（如 W:1847 魔魂之拥、W:1848、A:4328 等），合并为单行：
 	# 100% 写「敌我全体」，不足 100% 写「敌我双方各 N% 概率全体」（P3-6）；若仅差「（对首领每回合至多 N%）」则保留带封顶注记那份
 	var cap_rx := _rx("（对首领每回合至多 \\d+%）")
@@ -1256,30 +1265,42 @@ static func _state_note_raw(st: Dictionary) -> String:
 
 
 ## 状态页、首领面板、侧栏、弹窗用：state_effect；实算没有东西的（剧情标记、形态、脚本结算）才写原说明。
-## holder＝挂着它的人（按层数、谁施加的算）；没有持有者（技能说明里点开的）写一层的数
-static func state_text(st: Dictionary, holder: XBattler = null) -> String:
+## holder＝挂着它的人（按层数、谁施加的算）；没有持有者时按 target（"self"／"ally"／"party"／"enemy"／"" 分不清对象写状态本身）算一层的数
+static func state_text(st: Dictionary, holder: XBattler = null, target := "") -> String:
 	if st.is_empty():
 		return ""
+	if holder == null and target == XTianqiStateTip.TARGET_PARTY:  # T957 P2-1：含施放者本人的全队／友方技能，自己和队友封顶后一致写一行，不同写「自己 X，队友 Y」
+		var s_txt := state_text(st, null, XTianqiStateTip.TARGET_SELF)
+		var a_txt := state_text(st, null, XTianqiStateTip.TARGET_ALLY)
+		if s_txt == a_txt:
+			return s_txt
+		if s_txt == "" or a_txt == "":
+			return s_txt if s_txt != "" else a_txt
+		return "自己 %s，队友 %s" % [s_txt, a_txt]
 	var id0 := int(st.get("id", 0))
+	var eff_target := "" if holder != null else target
 	if not is_same(st, XDB.rec("States", id0)):  # 破甲·真气换过倍率的视图：每人不同，现算
-		return _state_text_now(st, holder)
+		return _state_text_now(st, holder, eff_target)
+	var enemy := holder is XEnemy if holder != null else eff_target == XTianqiStateTip.TARGET_ENEMY
 	# 首领面板、侧栏每帧都问：同一条状态、同样层数记下来
-	var key := [XTianqiSkills.state_key(id0), holder is XEnemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0),
+	var key := [XTianqiSkills.state_key(id0), enemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0), eff_target,
 		holder.state_floor(id0) if holder != null else 0, holder.state_data.get("_stateCounter", {}).get(str(id0)) if holder != null else null,
 		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK,
-		holder is XEnemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
+		enemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
 	if not _state_text_memo.has(key):
-		_state_text_memo[key] = _state_text_now(st, holder)
+		_state_text_memo[key] = _state_text_now(st, holder, eff_target)
 	return _state_text_memo[key]
 
 
 static var _state_text_memo := {}
 
 
-static func _state_text_now(st: Dictionary, holder: XBattler) -> String:
+static func _state_text_now(st: Dictionary, holder: XBattler, target := "") -> String:
 	var id := int(st.get("id", 0))
-	var enemy := holder is XEnemy
-	var eff := state_effect(st, not enemy and not (holder != null and XTianqiLedger.state_by_other(holder, id)), enemy, holder, holder == null)
+	var enemy := holder is XEnemy if holder != null else target == XTianqiStateTip.TARGET_ENEMY
+	var self_cap := (not enemy and not XTianqiLedger.state_by_other(holder, id)) if holder != null else (target == XTianqiStateTip.TARGET_SELF)
+	var popup := holder == null and target == ""
+	var eff := state_effect(st, self_cap, enemy, holder, popup)
 	if eff != "":
 		return eff
 	if id == 1:
@@ -1638,7 +1659,7 @@ static func _template_suit_effect(spec: Dictionary, step: int, tier: int) -> Str
 		"def_hp": return "最大生命 +%s%%" % n
 		"func_cost": return "技能消耗 −%s%%" % n
 		"func_regen": return "每回合回复生命 +%s%%" % n
-		"func_state": return "异常抵抗 +%s%%" % n
+		"func_state": return "减益抵抗 +%s%%" % n
 		"func_cri": return "暴击率 +%s%%" % n
 		"drop": return "物品掉落率 +%s%%" % n
 	return ""
@@ -2258,6 +2279,9 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			if keep_dp.is_empty():
 				continue
 			inner = "，".join(PackedStringArray(keep_dp))
+		if XTianqiGearBookFx.is_legacy_line(obj, t):
+			_note("none", inner, ["gear_book_fx"])  # T960：由 XTianqiGearBookFx.card_rows 统一写出规范短句（472 学不到不写）
+			continue
 		if not code_fx(obj) and not own_code and not note.contains("<AgainUse") and _rx("额外(?:造成|增加|攻击|释放)\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|(?:影杀|跳跃射击|坍缩黑洞|炎柱术|灵光连刃|狂风斧法).*再次释放|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
 			_note("none", inner, ["no_code_hits"])  # 无代码钩子/已被 drop_if 剥离的额外段数或招式再释放
 			continue
@@ -2667,6 +2691,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		kv.append_array(push.filter(func(r): return not over.has(r)))
 		kv.append_array(sks.rows)
 		kv.append_array(fixed.rows)
+		kv.append_array(XTianqiGearBookFx.card_rows(src))  # T960：启封装备配技能书特效规范行（西游档／关开关为空）
 		var robe := ["常驻", "唤醒"]
 		p.extra = p.extra.filter(func(e): return e.label == robe[0]) + p.extra.filter(func(e): return e.label == robe[1]) + p.extra.filter(func(e): return not e.label in robe)
 		for e in p.extra:
@@ -2683,8 +2708,12 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		for g in p.growth:
 			kv.append({"label": "成长", "text": g, "color": XUiSkin.UP})
 		if not weak.is_empty():
-			for w in weak:
-				kv.append({"label": "专属", "text": str(w).trim_prefix(XTianqiWeakCard.HEAD), "color": XUiSkin.GOLD_LIGHT})
+			var wd := XTianqiWeakCard.of_item(obj, actor if actor is XActor else XTianqiWeakCard.wearer(obj))
+			var w_gray := bool(wd.get("gray", false))
+			for wi in weak.size():
+				var w = weak[wi]
+				var w_col := XTianqiWeakCard.GREY if w_gray else (XUiSkin.GOLD_LIGHT if wi == 0 else (XUiSkin.TEXT if wi == 1 else XUiSkin.TEXT_2))
+				kv.append({"label": "专属", "text": str(w).trim_prefix(XTianqiWeakCard.HEAD), "color": w_col})
 		elif p.owner != "":
 			kv.append({"label": "专属", "text": p.owner, "color": XUiSkin.TEXT_2})
 		if qiyin:
@@ -2699,6 +2728,10 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 			detail.append(str(r).trim_prefix("· "))
 	kv = _tidy(kv)
 	for q in kv + suits:
+		if not q.has("state_target"):
+			var inf := XTianqiStateTip.infer_text_target(str(q.get("text", "")), str(q.get("head", q.get("label", ""))))
+			if inf != "":
+				q["state_target"] = inf
 		if q.has("spans"):
 			continue
 		q["text"] = group_nums(str(q.text))
@@ -2862,7 +2895,7 @@ static func flat_rows(obj: Dictionary, actor = null) -> Array:
 	var out := []
 	for part in [cells, [{"nums": b.nums, "cols": 2, "text": ""}] if not b.nums.is_empty() else [], b.rows,
 			[{"nums": b.affix, "cols": 1, "text": ""}] if not b.affix.is_empty() else [], b.suits,
-			Array(str(b.desc).split("\n", false)).map(func(l): return {"text": l, "color": XUiSkin.TEXT_3}), detail]:
+			Array(str(b.desc).split("\n", false)).map(func(l): return {"text": l, "color": XUiSkin.TEXT_3, "flavor": true}), detail]:
 		if part.is_empty():
 			continue
 		if not out.is_empty():

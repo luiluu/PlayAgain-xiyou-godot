@@ -219,7 +219,7 @@ func _sync_list(mode: String) -> void:
 			for d in sc.entries():
 				rows.append(_row(d.rec, XItemRow.right_text(d), false))
 			idx = sc._index
-	var key := [mode, sc._cat, rows.map(func(r): return [r.text, r.get("right", ""), r.get("disabled", false), r.has("badge"), r.get("icon_overlay")])]
+	var key := [mode, sc._cat, rows.map(func(r): return [r.text, r.get("right", ""), r.get("disabled", false), r.has("badge"), r.get("icon_overlay"), r.get("tags", [])])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(idx, 0, maxi(rows.size() - 1, 0)))
@@ -230,6 +230,9 @@ func _sync_list(mode: String) -> void:
 
 func _row(rec: Dictionary, right: String, disabled: bool) -> Dictionary:
 	var r := {"text": XQuality.list_name(rec), "icon": int(rec.get("iconIndex", 0)), "color": XGear.color(rec), "right": right, "disabled": disabled}
+	var tags := XTianqiAffixText.item_summary_tags(rec)
+	if not tags.is_empty():
+		r["tags"] = tags
 	var overlay := XTianqiJinranArt.overlay(rec, XState.current)
 	if overlay != null:
 		r.icon_overlay = overlay

@@ -512,14 +512,19 @@ func _test_shifts_books_shop_drop() -> void:
 	act.learn_skill(11201)
 	_check("conversion_skill_mutual_exclusion", not act.skill_ids.has(5068) and act.skill_ids.has(11201))
 	act.forget_skill(11201)
-	# 高阶转换书仅炼狱/证道掉落且单档每本限 1 次
+	# 高阶转换书仅炼狱/证道 10 层起首次击败守层者掉落，每层一次、一次最多一本、单档每本限 1 次
 	var s_low := _tq_state("jianxian")
-	var tx_low := XTianqiElements.roll_higher_books(s_low, null, func(): return 0.0)
+	var tx_low := XTianqiElements.roll_higher_books(s_low, null, func(): return 0.0, 10)
 	_check("higher_books_blocked_below_lianyu", tx_low.is_empty() and s_low.item_count(3103) == 0)
-	var tx_hi1 := XTianqiElements.roll_higher_books(s, null, func(): return 0.0)
-	var tx_hi2 := XTianqiElements.roll_higher_books(s, null, func(): return 0.0)
+	var tx_f9 := XTianqiElements.roll_higher_books(s, null, func(): return 0.0, 9)
+	var tx_f10a := XTianqiElements.roll_higher_books(s, null, func(): return 0.0, 10)
+	var tx_f10b := XTianqiElements.roll_higher_books(s, null, func(): return 0.0, 10)
+	var tx_f11 := XTianqiElements.roll_higher_books(s, null, func(): return 0.0, 11)
+	var tx_f12 := XTianqiElements.roll_higher_books(s, null, func(): return 0.0, 12)
+	var tx_f13 := XTianqiElements.roll_higher_books(s, null, func(): return 0.0, 13)
 	_check("higher_books_once_per_save_in_lianyu",
-		tx_hi1.size() == 3 and s.item_count(3103) == 1 and s.item_count(3104) == 1 and s.item_count(3105) == 1 and tx_hi2.is_empty())
+		tx_f9.is_empty() and tx_f10a.size() == 1 and tx_f10b.is_empty() and tx_f11.size() == 1 and tx_f12.size() == 1 and tx_f13.is_empty()
+		and s.item_count(3103) == 1 and s.item_count(3104) == 1 and s.item_count(3105) == 1)
 
 
 func _test_switches_and_west_regression() -> void:

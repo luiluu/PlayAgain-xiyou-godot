@@ -508,7 +508,8 @@ static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callabl
 		odds = T.layer_odds("jianxian")
 	odds = XTianqiSkillAffix.odds(s, difficulty, group, tier, odds)
 	var added := []
-	while list.size() < T.slot_count(q):
+	var exc := 1 if XTianqiWeakAffix.item_key(item) != "" else 0  # T958：弱者专属占 1 格总槽位与 1 格传说词条上限
+	while list.size() + exc < T.slot_count(q):
 		var r := float(rng.call())
 		var layer := "base"
 		var acc := 0.0
@@ -521,7 +522,8 @@ static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callabl
 		var cands := []
 		for k in T.layer_tries(layer, odds):
 			var cap := T.per_item_max(k, q)
-			if not T.quality_layers(q).has(k) or cap >= 0 and list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == k).size() >= cap:
+			var used_k: int = list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == k).size() + (exc if k == "legendary" else 0)
+			if not T.quality_layers(q).has(k) or (cap >= 0 and used_k >= cap):
 				continue
 			cands = T.candidates(k, group).filter(func(a):
 				return T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a)) and not list.any(func(x): return str(x.key) == a))
