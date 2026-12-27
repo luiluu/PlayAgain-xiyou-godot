@@ -377,7 +377,7 @@ static func loss_rec(rec: float) -> float:
 
 
 ## T963：启封统一回血吃不吃受疗（总开关，只管启封，西游档恒原样返回）。
-## true＝按类别统一结算受疗（吃受疗类乘 max(0, target.rec) 向下取整，重伤时归 0）；false＝整体退回改前。
+## true＝按类别统一结算受疗、重伤减疗和正负再生；false＝关闭这些新增结算。重伤的旧状态规则和特性已移除。
 static var HEAL_REC_UNIFY := true
 
 ## 吃受疗（true）：
@@ -401,19 +401,24 @@ const HEAL_REC_KINDS := {
 
 
 ## T963 共用回血受疗结算：谁回（target）、回多少（amount）、归哪类（kind）。
-## 西游档、关总开关、扣血（amount <= 0）或不吃受疗类一律原样返回；已经乘过受疗的通路（type 3、效果 11、原生 hrg、催花、嫦娥月华、鬼族残响）不得再传吃受疗类。
+## 已经乘过受疗的通路（type 3、效果 11、原生 hrg、催花、嫦娥月华、鬼族残响）各自保留原受疗来源。
+## 骑士战的疫病在取整前乘。西游档、扣血及非治疗类别原样返回。
 ## P1-1：目标是敌人时除掉 warehouse_rate（启封开局 DCultyL3 仓库倍率 ×2 已乘进敌人最大生命，受疗不再叠乘）。
 static func heal_amount(target, amount: float, kind: String, s = null) -> float:
-	if amount <= 0.0 or target == null or not HEAL_REC_UNIFY or not on(s):
+	if amount <= 0.0 or target == null or not on(s):
 		return amount
 	if not bool(HEAL_REC_KINDS.get(kind, false)):
 		return amount
-	var rec := maxf(0.0, float(target.rec))
+	var logic = XTianqiHorsemen.active_logic()
+	var plague := XTianqiHorsemen.heal_mult(logic, target) if logic != null and is_same(logic.state, s if s != null else XState.current) else 1.0
+	if not HEAL_REC_UNIFY:
+		return amount * plague
+	var rec := maxf(0.0, float(target.rec)) * plague
 	if target is XEnemy:
 		var w := float((target as XEnemy).warehouse_rate())
 		if w > 0.0:
 			rec /= w
-	return floorf(amount * rec + 1e-9) if rec > 0.0 else 0.0
+	return maxf(1.0, floorf(amount * rec + 1e-9)) if rec > 0.0 else 0.0
 
 
 ## T963＋返修 1：启封受疗收口——

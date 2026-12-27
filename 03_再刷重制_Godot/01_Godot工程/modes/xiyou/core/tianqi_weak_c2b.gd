@@ -432,7 +432,7 @@ class Change:
 		var list: Array = logic.actors.filter(func(x): return XTianqiWeakAffix.legal(logic, x))
 		var got := 0
 		for x in list:
-			got += XTianqiWeakB2.heal_once(logic, u, x, floorf(v / list.size() * x.rec))
+			got += XTianqiWeakB2.heal_once(logic, u, x, v / list.size() * x.rec)
 		return [XTianqiWeakC2B._say("月华洒落，全队回复生命 %d" % got)] if got > 0 else []
 
 	func badge(logic, b) -> String:

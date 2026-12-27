@@ -1375,6 +1375,8 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 	if st.is_empty():
 		return ""
 	var id := int(st.get("id", 0))
+	if not XTianqiCombat.HEAL_REC_UNIFY and not XTianqiSkills.heal_cut_cfg(id).is_empty():
+		return "没有数值效果"
 	var elem_dt := XTianqiElementEffects.state_detail(id)
 	if elem_dt != "":
 		return _clean(elem_dt)
