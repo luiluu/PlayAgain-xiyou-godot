@@ -276,7 +276,8 @@ func _paint_detail(c: XMVCanvas) -> void:
 	_txt(c, tf, title, 16, 6, title_w, "left", name_ink(title), 20, 30)
 	_attr_line(c, w - 231.0, 7.0, 178.0, 28.0)
 	_txt(c, f, "×", w - 42.0, 6, 27, "center", XUiSkin.TEXT_2, 22, 30)
-	var tabs := [["Debuff", "异常 %d" % bad, XUiSkin.DOWN], ["Buff", "增益 %d" % good, XUiSkin.UP], ["All", "全部 %d" % all.size(), XUiSkin.GOLD]]
+	var bad_lbl := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
+	var tabs := [["Debuff", "%s %d" % [bad_lbl, bad], XUiSkin.DOWN], ["Buff", "增益 %d" % good, XUiSkin.UP], ["All", "全部 %d" % all.size(), XUiSkin.GOLD]]
 	if six_tab_on():
 		tabs.append(["Six", "六维", XUiSkin.GOLD])
 	var tw := (w - 24.0) / tabs.size()
@@ -298,7 +299,7 @@ func _paint_detail(c: XMVCanvas) -> void:
 		_paint_selected(c, picked)
 		return
 	if list.is_empty():
-		var tip := "无异常" if filter == "Debuff" else ("无增益" if filter == "Buff" else "无状态")
+		var tip := ("无" + bad_lbl) if filter == "Debuff" else ("无增益" if filter == "Buff" else "无状态")
 		_txt(c, f, tip, 16, BODY_Y + 28.0, w - 32.0, "center", XUiSkin.TEXT_3, 16, 28)
 	var start := page * page_size()
 	var card_bg := XUiSkin.surface_overlay("s2") if XUiSkin.detail_on() else (Color(0.95, 0.90, 0.82, 0.048) if XUiSkin.polish_on() else Color(1, 1, 1, 0.04))   # T349 D1b：子卡底 S2

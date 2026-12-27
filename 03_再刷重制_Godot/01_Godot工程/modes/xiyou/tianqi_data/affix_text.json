@@ -158,7 +158,7 @@
   {
    "key": "lifesteal",
    "line": "造成伤害的 {v}% 回复生命",
-   "detail": "造成伤害的 {v}% 回复为自身生命；单次回复不超过自身最大生命的 {cap}%。"
+   "detail": "造成伤害的 {v}% 回复生命；每段至多回复最大生命的 {cap}%，单次施放合计至多回复最大生命的 {cast_cap}%。"
   },
   {
    "key": "damage_reduction",
@@ -172,8 +172,8 @@
   },
   {
    "key": "state_resist",
-   "line": "被施加异常的概率 −{v}%",
-   "detail": "被施加异常状态的概率 −{v}%。"
+   "line": "减益抵抗 +{v}%",
+   "detail": "被施加减益的概率 −{v}%。"
   },
   {
    "key": "heal_received",
