@@ -1897,7 +1897,7 @@ func _sparam_now(i: int) -> float:
 		v *= XTianqiAffixBattle.target_rate(self)  # 天启篇词条「引敌／避敌」
 		v = XTianqiWeakB3A.aggro(self, v)  # 弱者专属词条 马宝国「接化发」（T905）：去掉自带的受击率加成
 	if i == 2:
-		v *= XTianqiBreaker.heal_taken_mult(self)  # T773 C2（穿云弩受疗 +10%，西游档恒 1）
+		v = XTianqiCombat.rec_value(self, v * XTianqiBreaker.heal_taken_mult(self))  # T773 C2（穿云弩受疗 +10%，西游档恒 1）；T963：受疗 ×0 真归零
 	return v
 
 func passive_element_values(e: int) -> Array:

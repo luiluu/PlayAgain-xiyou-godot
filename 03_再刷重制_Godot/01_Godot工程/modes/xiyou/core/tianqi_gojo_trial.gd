@@ -684,7 +684,7 @@ static func check_awaken(logic) -> void:
 	if float(t.hp) >= float(t.mhp) * float(trial(1).get("awaken_below", 0.3)):
 		return
 	f.awakened = true
-	logic.gain_hp(t, float(t.mhp))
+	logic.gain_hp(t, XTianqiCombat.heal_amount(t, float(t.mhp), "lethal_save", logic.state))
 	XGojo.add_marks(logic, t, XGojo.MARK_CAP, XGojo.MARK_CAP)
 	var name: String = t.display_name()
 	_say(logic, name + "：「……原来如此，是这种感觉啊。」")

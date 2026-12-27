@@ -802,7 +802,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if knows(u, MM_KING_BERSERK):
 				rate += BERSERK_DRAIN * float(mini(BERSERK_CAP, field_lacer_total(logic)))
 			if rate > 0.0 and u.is_alive():
-				logic.gain_hp(u, dmg * rate)
+				var heal := XTianqiCombat.heal_amount(u, dmg * rate, "drain", logic.state)
+				if heal > 0.0:
+					logic.gain_hp(u, heal)
 		if t.is_dead() or bool(r.get("died", false)) or float(t.hp) <= 0.0:
 			_note_kill(u)
 		elif not _cast.is_empty():
@@ -933,7 +935,9 @@ static func _finish_cast(logic, u, id: int) -> Array:
 			total += n
 			logs.append_array(_detonate(logic, u, e, n, dive_mult()))
 		if total > 0 and u.is_alive():
-			logic.gain_hp(u, XTianqiAbyssWeapons.heal_value(logic, u, float(u.mhp) * minf(DIVE_HEAL_CAP, DIVE_HEAL_PER * float(total))))  # T932 默风再动那次减半
+			var heal := XTianqiCombat.heal_amount(u, XTianqiAbyssWeapons.heal_value(logic, u, float(u.mhp) * minf(DIVE_HEAL_CAP, DIVE_HEAL_PER * float(total))), "self_cast", logic.state)  # T932 默风再动那次减半；T963：吃受疗
+			if heal > 0.0:
+				logic.gain_hp(u, heal)
 	# 资源
 	if not king:
 		match id:

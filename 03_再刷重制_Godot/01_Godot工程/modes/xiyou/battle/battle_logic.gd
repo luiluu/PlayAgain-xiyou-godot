@@ -4409,7 +4409,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	for row in XLifeSteal.push_rows(u):
 		if _float("life_steal_push") * 100.0 < float(row.probability):
 			_state_add(u, int(row.stateId))
-	_action_resources.gain(u, "hp", floorf(steal))
+	_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, floorf(steal), "drain", state))
 
 
 func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
@@ -4441,7 +4441,7 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		if t.tp != tp_before:
 			XRaven.on_tp_refresh(t)  # setTp 的 refresh：消耗待刷新标记，并让前一击留下的黑暗侵蚀特性缓存生效
 	if drain:
-		_action_resources.gain(u, "hp", XTianqiNoX6.drain_gain(u, t, value))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
+		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, XTianqiNoX6.drain_gain(u, t, value), "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
 	return value
 
 
@@ -4666,6 +4666,10 @@ func sequence_gain(t: XBattler, kind: String, value: float, subject: XBattler = 
 	if value < 0.0 and kind in ["HP", "MP"] and XImportedBalance.scales(subject, t):
 		value = -XImportedBalance.reduced(-value, subject)
 	value = XTianqiAbyssWeapons.sequence_value(self, subject, t, kind, value)  # T932 默风再动那次减半
+	if kind == "HP" and value > 0.0 and subject != null:
+		value = XTianqiCombat.heal_amount(t, value, "self_cast" if is_same(t, subject) else "ally_heal", state)  # T963：动作脚本 HP +N 统一吃受疗，扣血不动，敌群事件（subject=null）不动
+		if value <= 0.0:
+			return 0.0
 	if resources != null:
 		# 数值行动序列每个目标先clearResult，再gain；沿已对照的Boss→护盾→setter／refresh链。
 		# 每次gain只发布本次操作的槽，避免覆盖两条序列指令之间普通行动的新结果。

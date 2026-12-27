@@ -374,6 +374,47 @@ static func loss_rec(rec: float) -> float:
 	return 1.0 if rec <= 0.0 and XTianqiBase.TUNE_T952 and on() else rec
 
 
+## T963：启封统一回血吃不吃受疗（总开关，只管启封，西游档恒原样返回）。
+## true＝按类别统一结算受疗（吃受疗类乘 max(0, target.rec) 向下取整，重伤时归 0）；false＝整体退回改前。
+static var HEAL_REC_UNIFY := true
+
+## 吃受疗（true）：
+## - ally_heal：给别人的治疗（春生、无字、圣咏木槌「三祷」、无声录、里德全队回复）
+## - regen_end：回合末或状态结束时回复（心之钢、米拉不灭龙血、月魄剑匣、杰诺「领袖精神」、ExtDot 持续回复、四骑士证道回合末回复）
+## - self_cast：放招／反击时自己回（self_heal 五招、咩咩子「破棘灭尽旋·极」、动作脚本 HP +N、铁壁护腕、流萤完全燃烧）
+## 不吃受疗（false，原样返回）：
+## - drain：吸血、吸取、寄生回血（YEP 吸血、吸取 type 5、词条吸血、里德饿鬼道、咩咩子吸血、芙空异化吸血、元素寄生）
+## - kill：击杀回血（词条斩获、死亡线收尸人吸收阵亡者）
+## - lethal_save：挡致命／低血保命／复活／反转（苍穹不灭护佑、烙印逆命、芙空异化不死鸟、死亡线替身、五条悟自动反转／怀玉领悟反转）
+## - other：非治疗回血（孙权制衡拉平血量、开场 start_recover）
+const HEAL_REC_KINDS := {
+	"ally_heal": true,
+	"regen_end": true,
+	"self_cast": true,
+	"drain": false,
+	"kill": false,
+	"lethal_save": false,
+	"other": false,
+}
+
+
+## T963 共用回血受疗结算：谁回（target）、回多少（amount）、归哪类（kind）。
+## 西游档、关总开关、扣血（amount <= 0）或不吃受疗类一律原样返回；已经乘过受疗的通路（type 3、效果 11、原生 hrg、催花、鬼族残响）不得再传吃受疗类。
+static func heal_amount(target, amount: float, kind: String, s = null) -> float:
+	if amount <= 0.0 or target == null or not HEAL_REC_UNIFY or not on(s):
+		return amount
+	if not bool(HEAL_REC_KINDS.get(kind, false)):
+		return amount
+	return floorf(amount * maxf(0.0, float(target.rec)))
+
+
+## T963：启封身上带有受疗 ×0 特性（重伤 53、1385、1723、1729 等）时，受疗真归零，不被 +50% 受疗装加回正数（traits_pi 是相加的）。
+static func rec_value(b, v: float) -> float:
+	if HEAL_REC_UNIFY and on() and b != null and b.traits_with_id(XBattler.TRAIT_SPARAM, 2).any(func(t): return float(t.value) <= 0.0):
+		return 0.0
+	return v
+
+
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。
 static func boss_neg_hrg_cap(e) -> float:
 	if not BOSS_NEG_HRG_CAP or not on() or not is_neg_hrg_boss(e):

@@ -699,7 +699,7 @@ static func _settle_pending_heal(logic, a) -> void:
 	if logic == null or a == null or not a.is_alive():
 		return
 	var d := _d(a)
-	var heal := float(d.pending_heal)
+	var heal := XTianqiCombat.heal_amount(a, float(d.pending_heal), "lethal_save", logic.state)
 	if heal > 0.0:
 		d.pending_heal = 0.0
 		logic.gain_hp(a, heal)
@@ -773,7 +773,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if id == PHANTOM:
 				rate += PHANTOM_DRAIN
 			if rate > 0.0:
-				logic.gain_hp(u, dmg * rate)
+				var drain_v := XTianqiCombat.heal_amount(u, dmg * rate, "drain", logic.state)
+				if drain_v > 0.0:
+					logic.gain_hp(u, drain_v)
 
 
 static func finish(logic, u, skill) -> Array:

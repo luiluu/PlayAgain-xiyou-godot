@@ -1204,7 +1204,11 @@ class UnreadFieldT952(unittest.TestCase):
         t['tune']['T952']['gear']['armor:133']['bogus_armor_val'] = 99
         t['tune']['T952']['states']['53']['regrant_lok'] = 2
         t['tune']['T952']['states']['53']['_随便写'] = 2
-        self.assertEqual(len(chk.rework_field_rules(t)), 4)
+        first_actor = next(iter(t['actors']))
+        t['actors'][first_actor]['bogus_actor_field'] = 1
+        first_tune_actor = next(iter(t['tune']['T899']['actors']))
+        t['tune']['T899']['actors'][first_tune_actor]['bogus_tune_actor'] = 2
+        self.assertEqual(len(chk.rework_field_rules(t)), 6)
 
     def test_tags(self):
         import 备注标签检查 as tags

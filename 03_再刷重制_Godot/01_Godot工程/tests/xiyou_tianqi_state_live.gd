@@ -215,7 +215,7 @@ func _wound(s: XState, a: XActor) -> void:
 		if on:
 			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and a.hp < a.mhp, [a.hrg, a.hp, a.mhp])
 	_switch(true)
-	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0，吸血不受影响；期间不刷新，解除后 2 回合内免疫", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
+	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 ×0，治疗与持续回复归零，吸血不受影响；期间不刷新，解除后 2 回合内免疫", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
 	print("重伤 净化=", TIP.cleanse_text(XDB.rec("States", 53)), " 回合=", TIP.turns_text(XDB.rec("States", 53)))
 	_wear(a, [])
 

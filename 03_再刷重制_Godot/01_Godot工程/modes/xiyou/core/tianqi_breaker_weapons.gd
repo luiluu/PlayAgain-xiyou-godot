@@ -1163,7 +1163,7 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 			if not sa.is_empty() and (_is_silenced(logic, u) or is_atk or is_guard):
 				var ally = _lowest_hp_ally(logic)
 				if ally != null:
-					var heal := floorf(float(ally.mhp) * float(sa.hp_pct) / 100.0)
+					var heal := XTianqiCombat.heal_amount(ally, floorf(float(ally.mhp) * float(sa.hp_pct) / 100.0), "ally_heal", logic.state)
 					if heal > 0.0:
 						ally.hp = minf(float(ally.mhp), ally.hp + heal)
 						ally.refresh_resources()
@@ -1242,7 +1242,7 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 					continue
 				tun.counter_used = int(tun.counter_used) + 1
 				logs.append_array(_derived_attack_scaled(logic, t, u, float(hc.pct) / 100.0, "铁壁反击"))
-				var heal := floorf(float(t.mhp) * float(hc.heal_pct) / 100.0)
+				var heal := XTianqiCombat.heal_amount(t, floorf(float(t.mhp) * float(hc.heal_pct) / 100.0), "self_cast", logic.state)
 				if heal > 0.0 and t.is_alive():
 					t.hp = minf(float(t.mhp), t.hp + heal)
 					t.refresh_resources()

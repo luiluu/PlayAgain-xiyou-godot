@@ -619,7 +619,9 @@ func _modify(kind: String, name: String, list: Array, spec := "") -> void:
 				v = -maxf(1.0, floorf(-v * pass_mult))
 		if logic.end_turn_audit and percent and kind == "HP" and t is XEnemy and v != 0.0:
 			XTianqiHpAudit.note_target_dep_of(logic, t, "seq_hp_pct")
-		_gains.append([t, kind, logic.sequence_gain(t, kind, v, user, _resources if kind in ["HP", "MP"] else null)])
+		var got := logic.sequence_gain(t, kind, v, user, _resources if kind in ["HP", "MP"] else null)
+		if not (kind == "HP" and v > 0.0 and got == 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(logic.state)):
+			_gains.append([t, kind, got])
 	_resources.boss_output.leave_action()
 
 

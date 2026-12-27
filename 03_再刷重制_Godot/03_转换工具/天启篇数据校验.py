@@ -1378,6 +1378,11 @@ REWORK_FIELDS = {
     'new_skills': frozenset((
         'from',
     )),
+    'actors': frozenset((
+        'attack1', 'battle_extra', 'boss_control', 'charge', 'conds', 'finish_pct', 'foe_turns', 'follow', 'grow',
+        'heal_mult', 'heal_pct', 'name', 'on_hit', 'reserve_cap', 'reserve_cap_relic', 'start_main', 'start_recover',
+        'start_tp', 'start_turns', 'traits_add', 'traits_remove', 'traits_set',
+    )),
 }
 
 

@@ -103,6 +103,8 @@
   "XTianqiCombat.boss_dot_budget": "-1.0",
   "XTianqiCombat.cap_extdot": "value",
   "XTianqiCombat.loss_rec": "rec",
+  "XTianqiCombat.heal_amount": "amount",
+  "XTianqiCombat.rec_value": "v",
  "XTianqiCombat.cap_regen_after_dots": "dh",
   "XTianqiCombat.enemy_xparam": "e.xparam(i)",
   "XTianqiSkills.mastery_damage": "initial",

@@ -2210,6 +2210,7 @@ static func next_crit(logic, u) -> int:
 
 
 ## 算伤害前后（XBattleLogic._calculate_damage）："use" 的加成写在状态自己身上，不该吃的时候先拿开，算完放回原位。只动编号表，不走加减状态的流程
+## 返回被拿开的 [[id, 原下标], ...]；放回时只把拿开的插回（不整份覆写 u.state_ids，免得算伤期间增删的其它状态被抹掉；T952 复核 P2-7）。
 static func next_mute(logic, u) -> Array:
 	if u == null or not XTianqiBase.TUNE_T952 or not cards_flag() or not cards_on():
 		return []
@@ -2220,16 +2221,27 @@ static func next_mute(logic, u) -> Array:
 	held = held.filter(func(id): return not ok.has(id))
 	if held.is_empty():
 		return []
-	var old: Array = u.state_ids.duplicate()
+	var taken := []
+	for i in range(u.state_ids.size()):
+		if held.has(u.state_ids[i]):
+			taken.append([u.state_ids[i], i])
 	for id in held:
 		u.state_ids.erase(id)
 	u.param_mark_dirty()
-	return old
+	return taken
 
 
-static func next_unmute(u, old: Array) -> void:
-	if not old.is_empty():
-		u.state_ids.assign(old)
+static func next_unmute(u, taken: Array) -> void:
+	if taken.is_empty() or u == null or u.is_dead():
+		return
+	var changed := false
+	for pair in taken:
+		var id: int = int(pair[0])
+		var idx: int = int(pair[1])
+		if not u.state_ids.has(id):
+			u.state_ids.insert(mini(idx, u.state_ids.size()), id)
+			changed = true
+	if changed:
 		u.param_mark_dirty()
 
 
@@ -2485,7 +2497,8 @@ static func start_turns(list: Array, foes: Array = []) -> void:
 				a.tp = maxf(float(a.tp), float(r.tp))
 		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_recover", []):  # 开场回复（T912 荒天弟第三至尊术、艾琳幽冥剑护：原版挂的 294 是加上限）
 			if owns(a, r.need) and a.hp > 0:
-				a.hp = minf(a.mhp, a.hp + floorf(a.mhp * float(r.hp)))
+				var hp_add := XTianqiCombat.heal_amount(a, floorf(a.mhp * float(r.hp)), "other")
+				a.hp = minf(a.mhp, a.hp + hp_add)
 				a.mp = minf(a.mmp, a.mp + floorf(a.mmp * float(r.mp)))
 				a.tp = minf(a.max_tp(), float(a.tp) + float(r.tp))
 		for r in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_turns", []):
@@ -2613,7 +2626,10 @@ static func _hp_equalize(logic, u, skill: Dictionary) -> void:
 	avg = minf(1.0, avg / mates.size() + (0.0 if plain else float(sp.hp_equalize)))
 	for m in mates:
 		var to := float(clampi(floori(avg * float(m.mhp)), 1, int(m.mhp)))
-		m.hp = float(m.hp) + XTianqiAbyssWeapons.heal_value(logic, u, to - float(m.hp))  # T932 默风再动那次：回上来的减半，拉下去的照旧
+		var delta := XTianqiAbyssWeapons.heal_value(logic, u, to - float(m.hp))  # T932 默风再动那次：回上来的减半，拉下去的照旧
+		if delta > 0.0:
+			delta = XTianqiCombat.heal_amount(m, delta, "other", logic.state)  # T963：制衡拉平血量不是治疗，不吃受疗
+		m.hp = float(m.hp) + delta
 	if plain:
 		XTianqiWeakB5A.equalize_end(logic)
 
@@ -2667,7 +2683,9 @@ static func _self_heal(u, skill: Dictionary, logic = null) -> void:
 	for k in h.get("pct_with", {}):
 		if owns(u, k):
 			pct = maxf(pct, float(h.pct_with[k]))
-	u.hp = minf(float(u.mhp), float(u.hp) + XTianqiAbyssWeapons.heal_value(logic, u, floorf(float(u.mhp) * pct)))  # T932 默风再动那次减半
+	var heal := XTianqiCombat.heal_amount(u, XTianqiAbyssWeapons.heal_value(logic, u, floorf(float(u.mhp) * pct)), "self_cast", logic.state if logic != null else null)  # T932 默风再动那次减半；T963：吃受疗
+	if heal > 0.0:
+		u.hp = minf(float(u.mhp), float(u.hp) + heal)
 
 
 ## 技能行 consume [状态…]：放完把打到的目标身上这些状态去掉（劲夫乱打引爆怒拳）；consume_keep_with {要有: 几率} 有几率不去

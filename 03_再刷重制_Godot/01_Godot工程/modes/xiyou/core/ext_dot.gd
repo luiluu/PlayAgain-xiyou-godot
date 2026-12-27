@@ -125,6 +125,8 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 	if element != 0:
 		value *= float(test_hooks.element_rate.call(b, element)) if test_hooks.has("element_rate") else b.element_rate(element)
 	value = floorf(value + 0.5)  # Math.round
+	if healing and value > 0.0:
+		value = XTianqiCombat.heal_amount(b, value, "regen_end", logic.state)  # T963：持续回复统一吃受疗（重伤归 0 不弹字）
 	var _dot_used_before := XTianqiCombat.dot_budget_used(b) if logic.end_turn_audit else 0.0
 	value = XTianqiCombat.cap_extdot(b, value, life)  # T453（D273）＋T944：守层者／首领身上按持有者生命算的那一份并进每回合 5% 预算，按施加者面板算的照常
 	if logic.end_turn_audit and b is XEnemy:

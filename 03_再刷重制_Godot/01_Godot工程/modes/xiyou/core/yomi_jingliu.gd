@@ -717,11 +717,12 @@ static func tq_end_turn(logic) -> Array:
 	var logs := []
 	for ally in _refund:
 		if is_instance_valid(ally) and ally.is_alive():
-			var back := floorf(float(_refund[ally]) * 0.5)
-			var before: float = ally.hp
-			logic.gain_hp(ally, back)
-			if ally.hp != before:
-				logs.append({"type": "regen", "target": ally, "hp": before - ally.hp, "views": logic.views([ally])})
+			var back := XTianqiCombat.heal_amount(ally, floorf(float(_refund[ally]) * 0.5), "regen_end", logic.state)
+			if back > 0.0:
+				var before: float = ally.hp
+				logic.gain_hp(ally, back)
+				if ally.hp != before:
+					logs.append({"type": "regen", "target": ally, "hp": before - ally.hp, "views": logic.views([ally])})
 	_refund.clear()
 	return logs
 

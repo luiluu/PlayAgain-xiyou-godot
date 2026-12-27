@@ -343,8 +343,11 @@ static func end_turn(logic) -> Array:
 static func turn_end(logic, b, logs: Array) -> void:
 	if not (dragon(b) and has(b, 10154, 3) and b.is_alive()):
 		return
+	var heal := XTianqiCombat.heal_amount(b, floorf(b.mhp * 0.05), "regen_end", logic.state)
+	if heal <= 0.0:
+		return
 	var before: float = b.hp
-	b.hp = minf(b.mhp, b.hp + floorf(b.mhp * 0.05))
+	b.hp = minf(b.mhp, b.hp + heal)
 	b.refresh_resources()
 	if b.hp != before:
 		logs.append({"type": "regen", "target": b, "hp": before - b.hp, "views": logic.views([b])})
