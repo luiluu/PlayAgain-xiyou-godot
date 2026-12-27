@@ -286,7 +286,36 @@ func _gear_tp(s: XState) -> void:
 	wear(a, ["armor:1568", "armor:1569", "armor:1570"])
 	var b1 := _gain(s, a, 3647)
 	check("tp.blood_moon_kept", b0[0] > 0.0 and b1[0] > b0[0], [b0, b1])
-	# 启封里「装备条件段＋每段回 TP」的招就这三个：454 没有来源会给，3647 照旧，3890 已处理；多出新的要来看
+	# T960 新增 6 招（321/448/449/794/944/1108）同口径：不戴装回原值，戴装追加段不额外回 TP（仍回同一个原值）；关开关才多回
+	var t960_tp_cases := [
+		["t960.448", 448, [], ["armor:491"], 15.0, 30.0],
+		["t960.449", 449, [], ["weapon:673"], 15.0, 45.0],
+		["t960.794", 794, [], ["weapon:1024"], 20.0, 60.0],
+		["t960.944", 944, ["weapon:1089"], ["weapon:1089", "weapon:1024"], 25.0, 75.0],
+		["t960.1108.673", 1108, [], ["weapon:673"], 20.0, 60.0],
+		["t960.1108.dual", 1108, [], ["weapon:673", "weapon:1024"], 20.0, 100.0],
+		["t960.321.673", 321, [], ["weapon:673"], 60.0, 180.0],
+		["t960.321.dual", 321, [], ["weapon:673", "weapon:1024"], 60.0, 300.0],
+	]
+	for tc in t960_tp_cases:
+		var lbl: String = tc[0]
+		var sid: int = tc[1]
+		var base_eq: Array = tc[2]
+		var on_eq: Array = tc[3]
+		var want_base: float = tc[4]
+		var want_off: float = tc[5]
+		wear(a, base_eq)
+		var tp0 := _tp_gain_exact(s, a, sid)
+		wear(a, on_eq)
+		var tp1 := _tp_gain_exact(s, a, sid)
+		XActionSequence.GEAR_SEG_NO_TP = false
+		var tp_off := _tp_gain_exact(s, a, sid)
+		XActionSequence.GEAR_SEG_NO_TP = true
+		check("tp.%s.base_and_worn" % lbl, is_equal_approx(tp0, want_base * a.tcr) and is_equal_approx(tp1, want_base * a.tcr),
+			{"tp0": tp0, "tp1": tp1, "want": want_base * a.tcr})
+		check("tp.%s.switch_off" % lbl, is_equal_approx(tp_off, minf(a.max_tp(), want_off * a.tcr)) and tp_off > tp1,
+			{"tp_off": tp_off, "tp1": tp1, "want_off": minf(a.max_tp(), want_off * a.tcr)})
+	# 启封里「装备条件段＋每段回 TP」的招：454 没有来源会给，3647 血月照旧，3890（T928）及 321/448/449/794/944/1108（T960）均已纳入 GEAR_SEG_SKILLS；多出新的要来看
 	var left := []
 	var t: Array = XDB.table("Skills")
 	for id in range(1, t.size()):
@@ -295,7 +324,40 @@ func _gear_tp(s: XState) -> void:
 		var rec := XDB.rec("Skills", id)
 		if float(rec.get("tpGain", 0)) > 0.0 and rec.get("yepSeq") is Dictionary and JSON.stringify(rec.yepSeq).to_lower().contains("if user.has"):
 			left.append(id)
-	check("tp.list", left == [454, 3647, 3890], left)
+	check("tp.list", left == [321, 448, 449, 454, 794, 944, 1108, 3647, 3890], left)
+
+
+## 精确量出手者放一次招净得的 TP（起手给足技能耗 TP，目标加厚血且零闪避／零反击，保证全部段数命中）
+func _tp_gain_exact(s: XState, a: XActor, sid: int, troop_id := 0) -> float:
+	var lg := XBattleLogic.new()
+	var t = null
+	if troop_id > 0:
+		lg.setup(troop_id, s, XBattleRandom.create("0000000000000928"))
+		t = lg.enemies.filter(func(e): return not e.hidden)[0]
+	else:
+		for k in XGuardianRework.TROOPS:
+			lg = XBattleLogic.new()
+			lg.setup(int(XGuardianRework.TROOPS[k]), s, XBattleRandom.create("0000000000000928"))
+			t = lg.enemies.filter(func(e): return not e.hidden)[0]
+			if t.cnt == 0.0 and t.mrf == 0.0:
+				break
+			lg.end_battle(1)
+	for e in lg.enemies:
+		e.add_param(0, 1e9)
+		e.param_refresh()
+		e.hp = e.mhp
+		e.eva = 0.0
+		e.cnt = 0.0
+		e.mrf = 0.0
+	a.recover_all()
+	a.cooldowns.clear()
+	var sk := XDB.rec("Skills", sid)
+	var cost_tp := float(lg.skill_cost(a, sk).tp)
+	a.tp = cost_tp
+	lg.act(a, sk, t)
+	var gained := float(a.tp)
+	lg.end_battle(1)
+	return gained
 
 
 ## 用一次招：出手的人 [回的 TP, 血, 魔]，消耗的魔加回来
@@ -466,6 +528,35 @@ func _xiyou() -> void:
 		runs.append([a.param(0), a.param(2), a.param(6), a.xparam(2), str(raw_view.note), JSON.stringify(raw_view.get("yep", {}))])
 		XTianqiAbyss._data = keep
 	check("xiyou.same_worn", runs[0] == runs[1], runs)
+	# 西游档零变动：GEAR_SEG_NO_TP 对西游档不生效，T960 6 招戴装时追加段照原版多回 TP，且开／关开关结果一致
+	var xs_tp := XState.new_game_blank()
+	xs_tp.add_actor(1)
+	XState.current = xs_tp
+	XTextFix.sync_mode()
+	var xa: XActor = xs_tp.actor(1)
+	xa.change_level(70)
+	var xy_tp_bad := []
+	for xc in [
+		[448, [], ["armor:491"]],
+		[449, [], ["weapon:673"]],
+		[794, [], ["weapon:1024"]],
+		[944, ["weapon:1089"], ["weapon:1089", "weapon:1024"]],
+		[1108, [], ["weapon:673"]],
+		[321, [], ["weapon:673"]],
+	]:
+		wear(xa, xc[1])
+		var x0 := _tp_gain_exact(xs_tp, xa, int(xc[0]), 2)
+		wear(xa, xc[2])
+		XActionSequence.GEAR_SEG_NO_TP = true
+		var x_on := _tp_gain_exact(xs_tp, xa, int(xc[0]), 2)
+		XActionSequence.GEAR_SEG_NO_TP = false
+		var x_off := _tp_gain_exact(xs_tp, xa, int(xc[0]), 2)
+		XActionSequence.GEAR_SEG_NO_TP = true
+		if not (is_equal_approx(x_on, x_off) and x_on > x0):
+			xy_tp_bad.append([xc[0], x0, x_on, x_off])
+	XState.current = s
+	XTextFix.sync_mode()
+	check("xiyou.gear_seg_tp_unchanged", xy_tp_bad.is_empty(), xy_tp_bad)
 	# T936：补了能力、删了字的件在西游档原样；同种子三场，开着启封的表和拿掉表逐下一样
 	var same := []
 	for k in T936_ADD.keys() + T936_CUT + T936_SAY.keys():
