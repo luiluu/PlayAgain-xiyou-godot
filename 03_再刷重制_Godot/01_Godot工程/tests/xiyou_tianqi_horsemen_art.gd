@@ -73,6 +73,7 @@ func _run() -> void:
 	await _motions_and_skills()
 	await _horsemen_wiring_and_modes()
 	await _battle_scene_scale_and_height()
+	await _boss_bar_faces()
 	await _xiyou_untouched()
 	_portraits()
 	XTianqiHorsemenArt.ENABLED = true
@@ -394,6 +395,34 @@ func _battle_scene_scale_and_height() -> void:
 		await get_tree().process_frame
 
 
+# ---- 血条头像：四骑士都取自本人图集，做题家换阶段不闪回旧脸 ----
+
+func _boss_bar_faces() -> void:
+	for line in XTianqiHorsemen.LINES:
+		var s := _tianqi_state(line)
+		XTianqiHorsemen.prepare(line, s, "body")
+		var sc := XBattleScene.new()
+		sc.fade_in = false
+		sc.setup(1, false, true, {})
+		add_child(sc)
+		await get_tree().process_frame
+		var want := XTianqiHorsemenArt.battler_name_for(line) + ".png"
+		_check("boss_face_own_" + line, _face_is(sc.boss_hp, want), sc.boss_hp._face_tex)
+		if line == "famine":
+			XTianqiHorsemen.fight(sc.logic).seniority = 10
+			XTianqiHorsemen.after_action(sc.logic, sc.logic.actors[0])
+			await get_tree().process_frame
+			sc.boss_hp._refresh_identity()
+			_check("boss_face_after_phase", int(XTianqiHorsemen.fight(sc.logic).phase) == 3 and _face_is(sc.boss_hp, want), sc.boss_hp._face_tex)
+		sc.queue_free()
+		await get_tree().process_frame
+
+
+func _face_is(bar, want: String) -> bool:
+	var head := bar._face_tex as AtlasTexture
+	return head != null and head.atlas.resource_path.ends_with(want) and Rect2(0, 0, CELL, CELL).encloses(head.region)
+
+
 # ---- 六、西游档零改动 ----
 
 func _xiyou_untouched() -> void:
@@ -410,6 +439,7 @@ func _xiyou_untouched() -> void:
 		and is_equal_approx(XTianqiHorsemenArt.nameplate_drop(e), 0.0)
 		and sp.get_node_or_null("horsemen_ground_shadow") == null
 		and body.get_node_or_null("horsemen_famine_treasures") == null
+		and not XBossHpBar.face_for(e) is AtlasTexture
 		and sp.get_node_or_null("horsemen_plague_shield") == null)
 	sp.queue_free()
 	lg.end_battle(0)

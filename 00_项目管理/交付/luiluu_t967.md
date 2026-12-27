@@ -81,6 +81,13 @@
 - 返修后本机串行（并行 1）：`xiyou_tianqi_horsemen_art` 90/90、`xiyou_tianqi_horsemen` 96/96、`xiyou_tianqi_horsemen_battle` 155/155、`xiyou_appearance` 37/37、`xiyou_battle_layout` 78/78、`xiyou_battle_actor_size` 160/160、`xiyou_otb` 34/34、`xiyou_actor_looks` 35/35、`xiyou_sve_visual` 31/31；语法 1791 个 0 问题；发行空壳 check、发行预设排除检查通过。整套与云端没跑。
 - 实机图重截：四骑士 01～05、三阶／二阶开盾、三只援军（战争、饥荒、瘟疫）。`06_连续帧拼图` 和 `对比_四骑士与老角色_4倍` 没重做（图集没换）。截图是脚本摆出来的状态，不是打出来的。
 
+### 再收一处：顶部首领血条头像
+
+- 启封四骑士借用旧敌人号，血条头像原来都是同一张旧脸；现在 `XBossHpBar.face_for` 从各自图集待机帧取头，与行动条圆头像共用 `XSkinOTBBar.head_rect`，换图集不改代码。别的首领与西游档照名单取图。
+- 共用函数：`XBossHpBar._build`／`_refresh_all`／`_refresh_identity` 三处取头像都改走 `face_for`（非骑士结果与原来相同，`xiyou_boss_hp_bar` 146/146）；`_draw` 只对图集取的头按 85×85 画；`XSkinOTBBar` 圆头像改调 `head_rect`，算式不变（`xiyou_otb` 34/34）。
+- 测试：`xiyou_tianqi_horsemen_art` 95/95（含四人头像来自本人图集、做题家三阶后仍是本人）、`horsemen` 96/96、`horsemen_battle` 155/155、`xiyou_ui_skin_battle` 69/69、`_v07` 59/59；语法 0 问题；发行空壳 check、发行预设排除检查通过。整套与云端没跑。
+- 四人开场站位图已重截覆盖。
+
 ## 交接板
 
 - 下一步：做题家一二阶独立站姿与混子三小弟图集定稿后，分别填入 `XTianqiHorsemenArt.FAMINE_STAGE_BATTLERS` 与 `horsemen.json` 小弟外观位即可接入。

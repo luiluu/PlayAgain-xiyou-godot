@@ -222,6 +222,12 @@ static func fit(f: Font, text: String, width: float, fs: int) -> String:
 	return text + "…"
 
 
+## 侧视图待机格 → 头部框（按 64 格里的 (10,8) 44×44 等比）。行动条圆头像与首领血条（T967）共用。
+static func head_rect(reg: Rect2) -> Rect2:
+	var k := reg.size / 64.0
+	return Rect2(reg.position + Vector2(10, 8) * k, Vector2(44, 44) * k)
+
+
 ## 头像圆片（父节点画完底之后画，所以描边压在头像上）：角色取侧视图第一格的头部（样稿 head()：64 格里 (10,8) 起 44×44），
 ## 敌人整张按比例放进圆里
 class Disk extends Node2D:
@@ -248,8 +254,7 @@ class Disk extends Node2D:
 		if tex != null:
 			var reg := _region()
 			if icon.battler is XActor or sv_sheet(icon):   # T096：拿侧视图当战斗图的敌人（如【守层者】里德）也取头部，原来整格缩进圆里画出来是空的
-				var k := reg.size / 64.0
-				var head := Rect2(reg.position + Vector2(10, 8) * k, Vector2(44, 44) * k)
+				var head := XSkinOTBBar.head_rect(reg)
 				if _atlas == null:
 					_atlas = AtlasTexture.new()
 				if tex is AtlasTexture and (tex as AtlasTexture).atlas != null:   # 图本身是图集里的一块：换到整张图的坐标
