@@ -253,7 +253,7 @@ static func _spread_rate(a) -> float:
 
 static func _boss(b) -> bool:
 	var meta: Dictionary = b.data().get("meta", {}) if b is XEnemy else {}
-	return meta.has("boss") or meta.has("Boss")
+	return XTianqiCombat.boss_or(b, meta.has("boss") or meta.has("Boss"))
 
 
 ## itemHit 1／itemEva 0：云裳的伤害技能

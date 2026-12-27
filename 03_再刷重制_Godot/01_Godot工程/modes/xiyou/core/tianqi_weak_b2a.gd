@@ -529,7 +529,7 @@ class You:
 			return []
 		var had: int = int(t.state_turns.get(to, 0)) if t.is_state_affected(to) else 0
 		var n := maxi(had, int(t.state_turns.get(from, 0)))
-		if t is XEnemy and t.boss_difficulty_boss:
+		if t is XEnemy and XTianqiCombat.boss_or(t, t.boss_difficulty_boss):
 			n = maxi(n, XTianqiWeakB2A.pi("w91", "cold_boss"))  # 首领减半后只剩 1 回合等于没用，合流的这一下也留 2 回合（同致残的记号）
 		logic._state_add(t, to)
 		if not t.is_state_affected(to):

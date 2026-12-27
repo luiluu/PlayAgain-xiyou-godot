@@ -45,7 +45,7 @@
   "seals": {
     "bai": {
       "order": 1, "seal": "白印", "name": "里·猪猪农场「疫土」", "map": 61, "pos": [4, 16, 8], "tone": [-11, 11, -33, 33],
-      "rule": "no_cure", "rule_name": "不愈", "rule_text": "减益不会到期，只能驱散。",
+      "rule": "no_cure", "rule_name": "不愈", "rule_text": "减益不会到期，只能净化。",
       "troops": [249, 250, 52],
       "boss": {"enemy": 54, "name": "【里】疫土之主", "boss_rate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}
     },

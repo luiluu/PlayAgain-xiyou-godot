@@ -9,6 +9,7 @@ func _run() -> void:
 	XTianqiJinran.ENABLED = false
 	XTianqiBase.PHASE4 = false
 	XTianqiSkills.MASTERY = false
+	XTianqiSkills.BOSS_RULE = false  # T945：夹具借七印首领的牌组，会被当成首领；1 回合控制对首领无效，这里只量抗性，先关掉
 	XTianqiSkills.CARDS = true  # 重构后的几率（闪电鞭 20%、三法 10%……）在角色卡里
 	XTianqiSkills.reload_table()
 	XTianqiBase.clear_cache()
@@ -24,6 +25,7 @@ func _run() -> void:
 	XTianqiElements.reload_table()
 	XTianqiNature.reload_table()
 	XTianqiSkills.CARDS = false
+	XTianqiSkills.BOSS_RULE = true
 	XEnemy.force_roll = -1.0
 	XState.current = null
 	var passed := results.filter(func(r): return r.passed).size()

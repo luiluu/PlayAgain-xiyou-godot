@@ -858,7 +858,7 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 		for p in 8:
 			old[PARAM_KEYS[p]] = roundi(e.param(p))
 		var nm := str(e.data().get("name", ""))
-		var td := tier_of_name(nm, XEnemy.boss_id(e.enemy_id))
+		var td := tier_of_name(nm, XTianqiCombat.boss_or(e, XEnemy.boss_id(e.enemy_id)))
 		var ee_tab: Dictionary = table().get("mechanics", {}).get("easter_egg_excluded", {})
 		if str(fi.tier) != "":
 			td = {"tier": str(fi.tier), "mods": td.mods, "flags": td.flags}
@@ -1883,15 +1883,16 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 				var ew: Dictionary = ew_tab.get(str(sid), row.get("enrage_warning", {}))
 				var ew_mode := str(ew.get("mode", ""))
 				var dref := str(ew.get("ref", row.get("decision_ref", "D436")))
-				if ew_mode == "shadow_config":
+				if ew_mode == "live_warning" or ew_mode == "shadow_config":
 					var wt := int(ew.get("warn_turn", 0))
 					var tt := int(ew.get("trigger_turn", 0))
-					flags.append("招 %d（%s）保留到点秒杀：第 %d 回合影子醒目警告（第 %d 回合触发；界面提示另记待办）" % [sid, dref, wt, tt])
+					var live_str := "战前醒目警告" if ew_mode == "live_warning" else "影子醒目警告"
+					flags.append("招 %d（%s）保留到点秒杀：第 %d 回合%s（第 %d 回合触发，一场一次）" % [sid, dref, wt, live_str, tt])
 					mech_compare.append({
 						"skill": sid, "name": str(sk_rec.get("name", "")),
 						"old": "原到点秒杀无警告（第%d回合触发）" % tt,
-						"new": "%s 保留到点秒杀＋第%d回合警告配置（%s；界面提示另记待办）" % [dref, wt, str(ew.get("warning_text", ""))],
-						"status": "已定(%s保留+影子警告)" % dref
+						"new": "%s 保留到点秒杀＋第%d回合%s（%s）" % [dref, wt, live_str, str(ew.get("warning_text", ""))],
+						"status": "已定(%s保留+%s)" % [dref, live_str]
 					})
 				elif ew_mode == "original_opening_hint":
 					flags.append("招 %d（%s）照原版保留（已有开场三段削蓝提示）" % [sid, dref])

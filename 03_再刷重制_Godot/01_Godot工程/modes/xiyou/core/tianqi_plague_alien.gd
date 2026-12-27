@@ -242,6 +242,10 @@ static func debuffs_of(logic, a) -> Array:
 	return out
 
 
+## 开关（T945）：true＝病弱压低上限后，当前生命、魔法立刻不高于上限。false＝等下一次刷新才夹（旧行为，面板会出现 1200／1000）
+static var CLAMP_RESOURCES := true
+
+
 ## 重数我方的减益（病弱按个数、病灶按层数），属性标脏；病灶满了爆发
 static func refresh(logic) -> void:
 	if not active(logic):
@@ -261,6 +265,8 @@ static func refresh(logic) -> void:
 	for a in logic.actors:
 		if a is XBattler:
 			a.param_mark_dirty()
+			if CLAMP_RESOURCES and a.is_alive():
+				a.refresh_resources()  # T945：病弱压低了生命、魔法上限，当前值跟着夹回来；上限回升时当前值不动
 	var full := _focus_full(logic)
 	if not sick(logic):
 		f.burst = false
@@ -444,12 +450,12 @@ static func purge_blocked(logic, u, t, id: int) -> bool:
 	if i < 0 or XBossStatus.kind_of(XDB.rec("States", id)) != "Debuff":
 		return false
 	if logic._float("plague_purge") < float(kind_info("source").purge_fail[i]):
-		_say(fight(logic), "疫源压住了净化：%s身上的减益没解掉。" % t.display_name())
+		_say(fight(logic), "疫源压住了净化：%s身上的减益未能净化。" % t.display_name())
 		return true
 	if i >= 2 and _our(logic, u) and u.is_alive() and not is_same(u, t):
 		logic._state_add(u, id)  # 化形疫源：净化成功时施放者自己染上被清掉的减益
 		if u.is_state_affected(id):
-			_say(fight(logic), "%s替%s染上了被清掉的减益。" % [u.display_name(), t.display_name()])
+			_say(fight(logic), "%s替%s染上了被净化的减益。" % [u.display_name(), t.display_name()])
 	return false
 
 

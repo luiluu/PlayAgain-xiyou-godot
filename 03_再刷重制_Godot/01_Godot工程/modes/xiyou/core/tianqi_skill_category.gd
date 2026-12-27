@@ -1482,7 +1482,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 	if _prx("^幸运达到物攻一半\\s*\\+1\\s*段、等于物攻\\s*\\+2\\s*段").search(t) != null:
 		return [{"label": "附加", "text": "幸运达物攻半／全额 +1／2 段（多段半伤）", "_kind": 2}]
 	if t.contains("我徒弟呢") and t.contains("我不到啊"):
-		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031)), "color": XUiSkin.TEXT_2})
+		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031), XTianqiStateTip.TARGET_SELF), "color": XUiSkin.TEXT_2})
 		return [{"label": "附加", "text": "习得「我徒弟呢」附加「我不到啊」　1 回合", "_kind": 2}]
 	var m_boss_alt := _prx("^(.+?)[（(](首领改[为成][^）)]+)[）)]$").search(t)
 	if m_boss_alt != null and t.length() > 28:
@@ -1755,7 +1755,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	card["desc"] = skill_desc(obj, raw_d)
 	var kv_rows := []
 	var detail_rows := []
-	var hit_ctx := {"hits": 0, "real": real_hits(obj) if REAL_DAMAGE else 0}
+	var hit_ctx := {"hits": 0, "real": real_hits(obj, actor) if REAL_DAMAGE else 0}
 	# 1. 消耗／冷却／准备／不暴击（攻击次数／段数只收进 hit_ctx 供伤害行统一写「· N 段」，不再单独占行）
 	var info_cells: Array = buckets.get("info", [])
 	var cost_val := ""
@@ -1953,6 +1953,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 4.52 治根：伤害行换成实际生效的倍率和段数
 	if REAL_DAMAGE and is_active and role_key == "damage":
 		_apply_real(kv_rows, formula_indices, attach_rows, obj, actor, str(hit_ctx.get("var", "")))
+	attach_rows.append_array(XTianqiGearBookFx.skill_panel_rows(obj, actor))  # T960：穿戴影子兜帽／波动长袍／灾厄时同步展示附加规则
 	if fukong and is_active:  # 代价并进「消耗」行
 		var paid := cond_rows.filter(func(x): return str(x.label) == "代价")
 		if not paid.is_empty():
@@ -2078,7 +2079,12 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 只剩「某状态：N 回合」的行没说清效果（回合数附加里已写），去掉，让位给状态说明
 	detail_rows = detail_rows.filter(func(x): return _prx("^[^：]+：[\\d～ ]+回合$").search(str(x.get("text", ""))) == null)
 	_append_state_details(obj, detail_rows)
-	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格
+	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格；并标注各行状态对象（T957）
+	var self_names := []
+	for st_id in XTianqiSkills.spec(sid).get("self_states", []):
+		var sn := str(XDB.rec("States", int(st_id)).get("name", "")).strip_edges()
+		if sn != "" and not self_names.has(sn):
+			self_names.append(sn)
 	var prev_lbl := ""
 	for kv in kv_rows:
 		if not kv.has("spans") and not kv.get("verbatim", false):
@@ -2086,6 +2092,12 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			if kt != "":
 				kv["text"] = _space_cjk_num(kt)
 		var lbl := str(kv.get("label", ""))
+		var full_lbl := lbl if lbl != "" else prev_lbl
+		if not kv.has("state_target"):
+			var kt2 := str(kv.get("text", ""))
+			var st_tgt := XTianqiStateTip.TARGET_SELF if (not self_names.is_empty() and self_names.any(func(nm): return kt2.contains(str(nm)))) else XTianqiStateTip.skill_state_target(obj, 0, kt2, full_lbl)
+			if st_tgt != "":
+				kv["state_target"] = st_tgt
 		if lbl != "" and lbl == prev_lbl:
 			kv["label"] = ""
 		else:
@@ -2148,8 +2160,9 @@ static func _fill(text: String, obj: Dictionary, actor) -> String:
 		return text
 	var out := text.replace("{dive}", str(snappedf(XTianqiMiemiezi.COEF_BLACK_THORN * XTianqiMiemiezi.dive_mult(), 0.01)))  # 破棘灭尽旋飞刺／引爆的实际倍率（T838 开关）
 	for m in _prx("\\{(turns|state):(\\d+)\\}").search_all(text):
-		var st := XDB.rec("States", int(m.get_string(2)))
-		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))))
+		var st_id := int(m.get_string(2))
+		var st := XDB.rec("States", st_id)
+		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st, XTianqiStateTip.skill_state_target(obj, st_id, text)), " −", true))))
 	for m in _prx("\\{approx:(\\d+)\\}").search_all(text):  # T898：非线性招式按当前角色实时算等价约数（换装自动变），无角色（图鉴／秘籍）写简短人话
 		out = out.replace(m.get_string(), _approx_damage(int(m.get_string(1)), actor))
 	for m in _prx("\\{dmg:(\\d+)\\}").search_all(text):  # 说到别的招时，写那一招的实际倍率和段数
@@ -2289,8 +2302,8 @@ static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
 		if m == null:
 			continue
 		var body := _prx("\\s+").sub(m.get_string(1).strip_edges(), " ", true)
-		if XTianqiGearCard.state_fx_on():  # T946：跟点开的状态弹窗读同一个函数，写这个状态当前实际改了什么，不抄原说明
-			body = XTianqiStateTip.effect_text(st)
+		if XTianqiGearCard.state_fx_on():  # T946／T957：跟点开的状态弹窗读同一个函数、同一个对象，写这个状态当前实际改了什么，不抄原说明
+			body = XTianqiStateTip.effect_text(st, XTianqiStateTip.skill_state_target(obj, st_id))
 		if body == "":
 			continue
 		body = _space_cjk_num(_prx("([\\x{4e00}-\\x{9fff}])\\s*-(?=\\d)").sub(body, "$1 −", true))
@@ -2485,13 +2498,13 @@ static func real_cooldown(obj: Dictionary) -> int:
 	return 0 if cd == null or XBattler.cooldown_bypass(int(obj.get("id", 0))) else int(str(cd).to_float())
 
 
-static func real_hits(obj: Dictionary) -> int:
-	return int(_hits_of(obj).get("main", 0))
+static func real_hits(obj: Dictionary, actor = null) -> int:
+	return int(_hits_of(obj, actor).get("main", 0))
 
 
 ## 主目标、其余各打几段 {main, rest}：数行动序列里必定执行的 ACTION EFFECT，TARGET 段只算主目标、整队段两边都算；
-## 没有序列按 repeats。模块自己把合计分到各段的按 cap_hits。条件段按条件不成立数（多出来的段由附加写明）；另指目标的数不准，返回空
-static func _hits_of(obj: Dictionary) -> Dictionary:
+## 没有序列按 repeats。模块自己把合计分到各段的按 cap_hits。条件段按条件不成立数（传 actor 且启封装备配技生效时，已穿戴装备的条件段实时计入）；另指目标的数不准，返回空
+static func _hits_of(obj: Dictionary, actor = null) -> Dictionary:
 	var fixed := _panel_hits(int(obj.get("id", 0)))
 	if fixed.has("main"):
 		return {"main": int(fixed.main), "rest": int(fixed.get("rest", 0)), "split": bool(fixed.get("split", false)), "rest_rate": int(fixed.get("rest_rate", 0))}
@@ -2501,15 +2514,22 @@ static func _hits_of(obj: Dictionary) -> Dictionary:
 		return {"main": cap, "rest": cap if scope == 2 else 0}
 	var n := 0
 	var rest := 0
+	var equip_on := actor is XActor and XTianqiGearBookFx.on()
+	var eq_rx: RegEx = _prx("^IF USER\\.HAS(ARMOR|WEAPON)\\(\\$DATA(?:ARMORS|WEAPONS)\\[(\\d+)\\]\\)$") if equip_on else null
 	if XActionSequence.has_sequence(obj):
 		for ph in obj.yepSeq:
 			var skip := []  # 每层条件：这一支要不要跳过
 			for c in obj.yepSeq[ph]:
 				var nm := str(c[0]).strip_edges().to_upper()
 				if nm.begins_with("IF "):
-					skip.append(true)
+					var skp := true
+					if equip_on:
+						var em := eq_rx.search(nm)
+						if em != null and actor.has_base_equip(em.get_string(1).to_lower(), int(em.get_string(2))):
+							skp = false
+					skip.append(skp)
 				elif nm == "ELSE" and not skip.is_empty():
-					skip[-1] = false
+					skip[-1] = not bool(skip[-1])
 				elif nm == "END":
 					skip.pop_back()
 				elif nm == "ACTION EFFECT" and not skip.has(true):
@@ -2542,7 +2562,7 @@ static func _apply_real(kv_rows: Array, idx: Array[int], attach_rows: Array, obj
 	if from > 0:  # 自己不出伤、由公共事件或变招放出另一招的：读那一招
 		obj = XDB.rec("Skills", from)
 	var f := real_formula(obj, actor)
-	var got := _hits_of(obj)
+	var got := _hits_of(obj, actor)
 	var hits := int(got.get("main", 0))
 	var rest_hits := int(got.get("rest", 0))
 	if got.get("split", false) and not f.is_empty():
@@ -2605,4 +2625,4 @@ static func _with_hits(expr: String, hits: int) -> String:
 ## P1-1 兜底：若伤害类主动招未在 buckets/effect 抽出伤害行，直接从实际公式出一行，绝不漏倍率
 static func _fallback_damage_line(obj: Dictionary, actor, total_hits: int) -> String:
 	var f := real_formula(obj, actor)
-	return "" if f.is_empty() else _with_hits(str(f.main), maxi(real_hits(obj), total_hits))
+	return "" if f.is_empty() else _with_hits(str(f.main), maxi(real_hits(obj, actor), total_hits))

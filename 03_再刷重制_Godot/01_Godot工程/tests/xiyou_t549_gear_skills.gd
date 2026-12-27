@@ -101,17 +101,17 @@ func _expected_hits(sk: Dictionary, n_enemies: int) -> int:
 	var seq = sk.get("yepSeq")
 	if seq is Dictionary:
 		for ph in ["target", "whole"]:
-			var armor_depth := 0  # T565：穿齐装备才放的条件段（3647 血月额外释放）测试角色没穿，不算段数
+			var gear_depth := 0  # T565／T960：穿戴特定装备才放的条件段（3647 血月防具、944 大骑士长枪 1024 等）测试角色没穿，不算基础段数
 			for c in seq.get(ph, []):
 				if not (c is Array) or c.is_empty():
 					continue
 				var nm := str(c[0]).strip_edges()
 				if nm.begins_with("if "):
-					if armor_depth > 0 or nm.contains("hasArmor"):
-						armor_depth += 1
+					if gear_depth > 0 or nm.contains("hasArmor") or nm.contains("hasWeapon"):
+						gear_depth += 1
 				elif nm == "end":
-					armor_depth = maxi(0, armor_depth - 1)
-				elif armor_depth == 0 and nm.to_lower() == "action effect":
+					gear_depth = maxi(0, gear_depth - 1)
+				elif gear_depth == 0 and nm.to_lower() == "action effect":
 					n += 1
 	n = maxi(1, n)  # 有动作序列时 repeats 不重放（3557 repeats 2 实测每目标 2 段）
 	var scope := int(sk.get("scope", 1))
@@ -595,6 +595,35 @@ func _test_r2() -> void:
 			check("t549.r2.1278.total", tt == 0.65 and int(XDB.rec("Skills", sid).scope) == 2, tt)
 			continue
 		check("t549.r2.%d.total" % sid, (tt >= 0.9 and tt <= 1.0) or (tt >= 1.35 and tt <= 1.5), tt)
+	# T960 944 天界冲锋正向断言：没戴大骑士长枪 1024 时 1 段／总倍率 1.0，戴 1024（双持 1089＋1024）时 3 段／总倍率 3.0，与技能面板／估值同数
+	var sp944 := XTianqiSkills.spec(944)
+	var per944 := float(sp944.damage.coef)
+	for with_1024 in [false, true]:
+		var s944: XState = h._make_tianqi([3, 1, 2, 4], 25)
+		XState.current = s944
+		var a944 := _actor(s944)
+		a944.keep_unequippable = true
+		for i in a944.equips.size():
+			a944.equips[i] = null
+		a944.equips[0] = XGear.template("weapon", 1089)
+		if with_1024:
+			a944.equips[1] = XGear.template("weapon", 1024)
+		a944.param_mark_dirty()
+		a944.refresh_passive()
+		a944.recover_all()
+		var lg944: XBattleLogic = h._make_dummy_battle(s944, 2, SEEDS[0])
+		var sk944 := XDB.rec("Skills", 944)
+		var logs944 := lg944.act(a944, sk944, lg944.enemies[0])
+		var hits944 := logs944.filter(func(r): return r is Dictionary and r.get("type") == "hit" and int((r.get("skill", {}) as Dictionary).get("id", 0)) == 944).size()
+		var panel944 := XTianqiSkillCategory.real_hits(sk944, a944)
+		var est944 := int(sk944.yepEffects) - XTianqiSkills.gear_if_off(a944, sk944)
+		var want_hits := 3 if with_1024 else 1
+		var want_mult := 3.0 if with_1024 else 1.0
+		var tag944 := "with_1024" if with_1024 else "no_1024"
+		check("t549.r2.944.%s.hits" % tag944, hits944 == want_hits and panel944 == want_hits and est944 == want_hits,
+			{"hits": hits944, "panel": panel944, "est": est944, "want": want_hits})
+		check("t549.r2.944.%s.total_mult" % tag944, is_equal_approx(per944 * float(hits944), want_mult),
+			{"coef": per944, "hits": hits944, "total": per944 * float(hits944), "want": want_mult})
 	# 凌厉长鞭：天启篇打队友固定 100（三种子、暴击种子也一样），附加狂热斗志；西游档原公式不动
 	for sd in SEEDS:
 		var s: XState = h._make_tianqi([3, 1, 2, 4], 25)

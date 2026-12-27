@@ -798,6 +798,10 @@ class AffixText:
         for k in ('cap_total', 'cap_per_hit_mhp'):
             if k in a:
                 f['cap'] = num_text(a[k])
+        if key == 'lifesteal':
+            dl = _load_opt('damage_ledger.json') or {}
+            cast_cap = dl.get('split_caps', {}).get('affix_defaults', {}).get('lifesteal_per_cast_pct', 20)
+            f['cast_cap'] = num_text(cast_cap)
         if 'rate' in a.get('condition', {}):
             f['rate'] = num_text(a['condition']['rate'])
         if 'turns' in a:
@@ -946,7 +950,8 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     for name, got, exp in spot:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
-    check('吸血写出单次不超过最大生命 10%', '不超过自身最大生命的 10%' in x.detail('lifesteal', 4, 'perfect'))
+    ls_dt = x.detail('lifesteal', 4, 'perfect')
+    check('吸血写出每段 10% 与单次施放合计 20% 上限', '每段至多回复最大生命的 10%' in ls_dt and '单次施放合计至多回复最大生命的 20%' in ls_dt, ls_dt)
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
     check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
@@ -1738,6 +1743,7 @@ def forced_copy_rules(table: dict, db_dir: Path = None) -> list:
 INNATE_CAPS = {'skill': 30.0, 'elem': 30.0, 'harm': 30.0, 'crit': 50.0}
 INNATE_SHARED_ADV = frozenset(('1240', '1241', '1242', '1244'))  # 全员共用进阶线「超越极限 I～IV」，不算单角色自带
 INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9982', '10018'))  # XTianqiBase.REALM_IDS 已停用
+INNATE_GEAR_SKILLS = frozenset(('4892',))  # 装备共享来的技能（麒麟啸风甲*御天麒麟），不是角色自带的配表；数照原版 +35%，战斗里由 XTianqiLedger._self_cap 夹到 +30%（T945）。有角色学到它时下面的角色合计照样拦
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
@@ -1857,7 +1863,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
     db_states = {str(x['id']): x for x in json.loads((db_dir / 'States.json').read_text(encoding='utf-8')) if x} if has_db else {}
 
     for sid, sp in skills_sr.items():
-        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV:
+        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS:
             continue
         r = _scan_innate_note(_apply_note_edit(str(db_skills.get(str(sid), {}).get('note', '')), sp))
         if r['harm'] > INNATE_CAPS['harm'] + 1e-6:
@@ -2395,6 +2401,26 @@ def elements_table_rules(table: dict) -> list:
         bad.append('抗性总量与双单层分布不匹配')
     if int(rules.get('immune_min_floor', 0)) != 6:
         bad.append('immune_min_floor 应为 6（1~5 层无免疫）')
+    cb = table.get('conversion_books', {})
+    hd = cb.get('higher_drop')
+    if not isinstance(hd, dict):
+        bad.append('conversion_books.higher_drop 应为对象')
+    else:
+        mf = hd.get('min_floor')
+        if isinstance(mf, bool) or not isinstance(mf, int) or not (1 <= mf <= 33):
+            bad.append('conversion_books.higher_drop.min_floor 应为 1～33 的整数：%r' % (mf,))
+        ch = hd.get('chances')
+        allowed = cb.get('higher_drop_difficulties', [])
+        if not isinstance(ch, dict) or not ch:
+            bad.append('conversion_books.higher_drop.chances 应为非空字典')
+        else:
+            if not isinstance(allowed, list) or set(ch.keys()) != set(allowed):
+                bad.append('conversion_books.higher_drop.chances 键应与 higher_drop_difficulties 一致：%r vs %r' % (sorted(ch), allowed))
+            for dk, dv in ch.items():
+                if dk not in DIFF_NAMES:
+                    bad.append('conversion_books.higher_drop.chances 含未知难度：%r' % (dk,))
+                if isinstance(dv, bool) or not isinstance(dv, (int, float)) or not (0 < dv <= 1):
+                    bad.append('conversion_books.higher_drop.chances[%s] 应在 (0, 1]：%r' % (dk, dv))
     bad.extend(element_effects_rules(table))
     return bad
 
@@ -6223,6 +6249,13 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
     check('version', _text(t.get('version')), '要有版本文字')
     r = t.get('rules', {})
     check('rules.drop_rate', _in(r.get('drop_rate'), 0, 1), '要在 0～1：%r' % r.get('drop_rate'))
+    if 'drop_min_tier' in r:
+        check('rules.drop_min_tier', _is_int(r.get('drop_min_tier')) and 1 <= r['drop_min_tier'] <= 4, '要在 1～4：%r' % r.get('drop_min_tier'))
+    if 'drop_min_quality' in r:
+        q_keys = ('putong', 'youxiu', 'jingliang', 'shishi', 'chuanshuo', 'buxiu', 'shenhua')
+        check('rules.drop_min_quality', r.get('drop_min_quality') in q_keys, '要是合法品质键：%r' % r.get('drop_min_quality'))
+    if 'first_pity_floor' in r:
+        check('rules.first_pity_floor', _is_int(r.get('first_pity_floor')) and 1 <= r['first_pity_floor'] <= 30, '要在 1～30：%r' % r.get('first_pity_floor'))
     sl = r.get('slots')
     check('rules.slots', isinstance(sl, list) and sl and all(_is_int(x) and x >= 0 for x in sl) and len(set(sl)) == len(sl), '要是不重复的栏位号：%r' % (sl,))
     for f in ('boss_control', 'boss_debuff'):
@@ -6307,15 +6340,16 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
             for f, ids in WEAK_B5A_REFS(skills, states) if ok else ():
                 for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
                     _need_ref(bad, '%s.b5a.%s' % (w, f), ids, x)
-        if 'b5b' in e:  # 卡 5B（T906）：XTianqiWeakB5B._p 读，正整数或技能号列表；技能号、状态号要在库里或新号表里
+        if 'b5b' in e:  # 卡 5B（T906／T910）：XTianqiWeakB5B._p 读，正整数或技能号列表；技能号、状态号要在库里或新号表里
             fd = e['b5b']
             ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
             check(w + '.b5b', ok, '要是 {名字: 正整数或技能号列表}：%r' % (fd,))
-            for f, ids in (('skill', skills), ('need', skills), ('rain', skills), ('arrows', skills), ('bursts', skills), ('state', states)) if ok else ():
+            for f, ids in (('skill', skills), ('fillers', skills), ('burst', skills), ('need', skills), ('rain', skills), ('arrows', skills), ('bursts', skills), ('state', states)) if ok else ():
                 for x in (fd[f] if isinstance(fd.get(f), list) else [fd[f]] if f in fd else []):
                     _need_ref(bad, '%s.b5b.%s' % (w, f), ids, x)
-            if ok and 'stack_pct' in fd:
-                check(w + '.b5b.stack_pct', fd['stack_pct'] <= 100, '百分比不超过 100：%r' % fd['stack_pct'])
+            for f in ('stack_pct', 'cut_pct'):
+                if ok and f in fd:
+                    check('%s.b5b.%s' % (w, f), fd[f] <= 100, '百分比不超过 100：%r' % fd[f])
         if 'b3b' in e:  # 卡 3B（T911）：XTianqiWeakB3B._p 读，正整数或编号列表；技能号、状态号要在库里或新号表里
             fd = e['b3b']
             ok = isinstance(fd, dict) and fd and all((_is_int(x) and x > 0) or _pos_ints(x) for x in fd.values())
@@ -8084,13 +8118,13 @@ def skill_overrides_rules(table: dict) -> list:
                 if 'enrage_warning' in row:
                     ew = row['enrage_warning']
                     ew_mode = ew.get('mode') if isinstance(ew, dict) else None
-                    ok_ew = isinstance(ew, dict) and ew_mode in ('shadow_config', 'original_opening_hint')
-                    if ok_ew and ew_mode == 'shadow_config':
+                    ok_ew = isinstance(ew, dict) and ew_mode in ('live_warning', 'original_opening_hint')
+                    if ok_ew and ew_mode == 'live_warning':
                         ok_ew = (_is_int(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
                                  and _is_int(ew.get('lead_turns')) and ew['lead_turns'] >= 1
                                  and _is_int(ew.get('warn_turn')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
-                                 and ('repeat_every' not in ew or (_is_int(ew['repeat_every']) and ew['repeat_every'] >= 1)))
-                    check(loc + '.enrage_warning', ok_ew, 'D436 到点秒杀警告配置无效')
+                                 and ew.get('once_per_battle') is True and 'repeat_every' not in ew)
+                    check(loc + '.enrage_warning', ok_ew, 'D436 到点秒杀警告配置无效（须为 live_warning、once_per_battle=true 且无 repeat_every）')
                 if 'tuning_status' in row:
                     check(loc + '.tuning_status', isinstance(row['tuning_status'], str) and bool(row['tuning_status'].strip()),
                           'tuning_status 须为非空字符串')
@@ -8479,18 +8513,94 @@ def enemy_line_rules(table: dict) -> list:
                   and isinstance(ee.get('reason'), str) and bool(ee['reason'].strip()),
                   'D436 彩蛋排除须为正整数敌人号并写明 ref 与 reason')
     if 'enrage_warnings' in mech:
+        troops_db = None
+        if (DB_DIR / 'Troops.json').is_file():
+            try:
+                troops_db = json.loads((DB_DIR / 'Troops.json').read_text(encoding='utf-8'))
+            except Exception:
+                troops_db = None
         for sid, ew in mech['enrage_warnings'].items():
-            if str(sid).startswith('_'):
+            ks = str(sid)
+            if ks.startswith('_'):
                 continue
-            loc = 'mechanics.enrage_warnings.' + str(sid)
+            loc = 'mechanics.enrage_warnings.' + ks
+            is_skill_key = re.fullmatch(r'[1-9][0-9]*', ks) is not None
+            is_troop_key = re.fullmatch(r'troop_[1-9][0-9]*', ks) is not None
             ew_mode = ew.get('mode') if isinstance(ew, dict) else None
-            ok_ew = re.fullmatch(r'[1-9][0-9]*', str(sid)) is not None and isinstance(ew, dict) and ew_mode in ('shadow_config', 'original_opening_hint')
-            if ok_ew and ew_mode == 'shadow_config':
-                ok_ew = (_el_pos(ew.get('trigger_turn')) and _el_pos(ew.get('warn_turn'))
+            ok_ew = (is_skill_key or is_troop_key) and isinstance(ew, dict) and ew_mode in ('live_warning', 'original_opening_hint', 'story_defeat_excluded')
+            if ok_ew and ew_mode == 'story_defeat_excluded':
+                eids = ew.get('enemy_ids')
+                tids = ew.get('troop_ids')
+                ok_ew = (isinstance(eids, list) and len(eids) >= 1 and all(_el_pos(x) for x in eids)
+                         and isinstance(tids, list) and len(tids) >= 1 and all(_el_pos(x) for x in tids)
+                         and isinstance(ew.get('note'), str) and bool(ew['note'].strip()))
+            if ok_ew and ew_mode == 'live_warning':
+                eids = ew.get('enemy_ids')
+                tkind = ew.get('trigger_kind', 'force_skill')
+                tids = ew.get('troop_ids')
+                ok_ew = (isinstance(eids, list) and len(eids) >= 1 and all(_el_pos(x) for x in eids)
+                         and tkind in ('force_skill', 'troop_wipe')
+                         and ((tkind == 'force_skill' and is_skill_key) or (tkind == 'troop_wipe' and is_troop_key and isinstance(tids, list) and len(tids) >= 1 and all(_el_pos(x) for x in tids)))
+                         and _el_pos(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
+                         and _el_pos(ew.get('warn_turn'))
                          and _el_pos(ew.get('lead_turns')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
-                         and ('repeat_every' not in ew or _el_pos(ew['repeat_every']))
-                         and isinstance(ew.get('warning_text'), str) and bool(ew['warning_text'].strip()))
-            check(loc, ok_ew, 'D436 到点秒杀影子警告配置须合法')
+                         and ew.get('once_per_battle') is True and 'repeat_every' not in ew
+                         and isinstance(ew.get('warning_text'), str) and bool(ew['warning_text'].strip())
+                         and isinstance(ew.get('ui_status'), str) and bool(ew['ui_status'].strip())
+                         and 'ui_todo' not in ew)
+                if ok_ew and isinstance(troops_db, list):
+                    # T821：跨表核 Troops.json，配置 trigger_turn 须等于对应敌群页首次触发回合且 span==0（一场一次）
+                    eid_set = {int(x) for x in eids}
+                    tid_set = {int(x) for x in tids} if isinstance(tids, list) else None
+                    matched_pages = []
+                    for tr in troops_db:
+                        if not isinstance(tr, dict):
+                            continue
+                        tr_id = int(tr.get('id', 0))
+                        if tid_set is not None and tr_id not in tid_set:
+                            continue
+                        members = tr.get('members') or []
+                        m_eids = [int(m.get('enemyId', 0)) for m in members if isinstance(m, dict)]
+                        if not any(x in eid_set for x in m_eids):
+                            continue
+                        for pg in tr.get('pages') or []:
+                            if not isinstance(pg, dict):
+                                continue
+                            cond = pg.get('conditions') or {}
+                            if not cond.get('turnValid'):
+                                continue
+                            hit_page = False
+                            if tkind == 'force_skill':
+                                sid_int = int(ks)
+                                for cmd in pg.get('list') or []:
+                                    if isinstance(cmd, dict) and cmd.get('code') == 339:
+                                        p = cmd.get('parameters') or []
+                                        if len(p) >= 3 and int(p[0]) == 0 and int(p[2]) == sid_int:
+                                            idx = int(p[1])
+                                            if idx < 0 or (idx < len(m_eids) and m_eids[idx] in eid_set):
+                                                hit_page = True
+                                                break
+                            else:
+                                # troop_wipe：只认全队挂死亡（code 313 [0,0,0,1]）或直接结束（code 353），绝不把敌人自灭（code 333）误算成秒杀我方
+                                for cmd in pg.get('list') or []:
+                                    if not isinstance(cmd, dict):
+                                        continue
+                                    code = cmd.get('code')
+                                    p = cmd.get('parameters') or []
+                                    if code == 353 or (code == 313 and len(p) >= 4 and int(p[0]) == 0 and int(p[1]) == 0 and int(p[2]) == 0 and int(p[3]) == 1):
+                                        hit_page = True
+                                        break
+                            if not hit_page:
+                                continue
+                            ta = int(cond.get('turnA', 0))
+                            tb = int(cond.get('turnB', 0))
+                            first_t = ta if tb == 0 else (ta if ta >= 1 else tb)
+                            matched_pages.append((tr_id, int(pg.get('span', 0)), first_t))
+                    ok_troop = (len(matched_pages) >= 1
+                                and all(sp == 0 and ft == ew['trigger_turn'] for _, sp, ft in matched_pages))
+                    check(loc + '.troop_sync', ok_troop,
+                          'D436 秒杀配置须与敌群页首次触发回合一致且 span=0（一场一次），实测匹配=%s' % (matched_pages,))
+            check(loc, ok_ew, 'D436 到点秒杀警告配置须合法（live_warning 须 once_per_battle=true、无 repeat_every、带 ui_status）')
     valid_affects = {'mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'}
     if 'growth_skills' in mech:
         for sid, g in mech['growth_skills'].items():

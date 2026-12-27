@@ -14,7 +14,23 @@ extends RefCounted
 static var ENABLED := true
 
 const PATH := "res://modes/xiyou/tianqi_data/abyss_shelves.json"
+const WEAK_PREFIX := "weak:"
 static var _data: Dictionary = {}
+
+
+static func weak_key(affix: String) -> String:
+	return affix.trim_prefix(WEAK_PREFIX) if affix.begins_with(WEAK_PREFIX) else ""
+
+
+static func _weak_entry_of_actor(aid: int, s: XState) -> String:
+	if aid <= 0 or not XTianqiWeakAffix.can_drop_for(aid, s):
+		return ""
+	var keys: Array = XTianqiWeakAffix.data().get("entries", {}).keys() + XTianqiWeakAffix.test_entries.keys()
+	keys.sort()
+	for k in keys:
+		if XTianqiWeakAffix.enabled(str(k)) and int(XTianqiWeakAffix.entry(str(k)).get("actor", 0)) == aid:
+			return str(k)
+	return ""
 
 
 static func data() -> Dictionary:
@@ -38,6 +54,17 @@ static func shelf(key: String) -> Dictionary:
 static func bodies(s: XState, g: String, shelf_key: String, affix := "") -> Array:
 	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
 		return []
+	var wk := weak_key(affix)
+	var weak_actor: XActor = null
+	if wk != "":
+		if shelf_key != "collection" or g != "武器" or not XTianqiWeakAffix.on(s) or not XTianqiWeakAffix.enabled(wk):
+			return []
+		var aid := int(XTianqiWeakAffix.entry(wk).get("actor", 0))
+		if aid <= 0 or not XTianqiWeakAffix.party_ids(s).has(aid) or not XTianqiWeakAffix.can_drop_for(aid, s):
+			return []
+		weak_actor = s.actor(aid)
+		if weak_actor == null:
+			return []
 	var sh := shelf(shelf_key)
 	return XAbyssMerchant.pool(s, g).filter(func(d):
 		var kind := "weapon" if str(d.db) == "Weapons" else "armor"
@@ -52,10 +79,14 @@ static func bodies(s: XState, g: String, shelf_key: String, affix := "") -> Arra
 		if sh.has("min_tier") and XTianqiAffixRoll.tier_of(tpl) < int(sh.min_tier):
 			return false
 		var c := XTianqiAffixRoll.layer_candidates(tpl, str(sh.get("layer", "")))
-		return not c.is_empty() and (affix == "" or c.has(affix)))
+		if c.is_empty():
+			return false
+		if wk != "":
+			return XTianqiWeakAffix.actor_can_wear_weapon(weak_actor, tpl)
+		return affix == "" or c.has(affix))
 
 
-## 珍藏能指定的传说词条：本组本路线够格的装备里能出的，按表里顺序 [{key, name, rare, cost}]
+## 珍藏能指定的传说词条：本组本路线够格的装备里能出的，按表里顺序 [{key, name, rare, cost}]；武器组另附队里（含助力位）弱者专属（60 点）
 static func collection_choices(s: XState, g: String) -> Array:
 	var keys := {}
 	for d in bodies(s, g, "collection"):
@@ -63,6 +94,24 @@ static func collection_choices(s: XState, g: String) -> Array:
 		for k in XTianqiAffixRoll.layer_candidates(tpl, "legendary"):
 			keys[k] = true
 	var out := []
+	if g == "武器" and XTianqiWeakAffix.on(s):
+		for aid in XTianqiWeakAffix.party_ids(s):
+			var wk := _weak_entry_of_actor(int(aid), s)
+			if wk == "" or bodies(s, g, "collection", WEAK_PREFIX + wk).is_empty():
+				continue
+			var e := XTianqiWeakAffix.entry(wk)
+			var ename := str(e.get("name", ""))
+			var oname := XTianqiWeakCard.owner_name(wk)
+			out.append({
+				"key": WEAK_PREFIX + wk,
+				"name": "专属·%s（%s）" % [ename, oname],
+				"card_title": "专属·%s" % ename,
+				"owner": oname,
+				"rare": false,
+				"weak": true,
+				"weak_key": wk,
+				"cost": cost("collection", WEAK_PREFIX + wk),
+			})
 	for a in XTianqiAffixTable.affixes("legendary"):
 		if keys.has(str(a.key)) and not XTianqiAffixTable.is_action_rare(str(a.key)):
 			var rare := bool(a.get("rare", false))
@@ -72,12 +121,14 @@ static func collection_choices(s: XState, g: String) -> Array:
 
 static func cost(shelf_key: String, affix := "") -> int:
 	var sh := shelf(shelf_key)
+	if weak_key(affix) != "":
+		return int(sh.get("cost", 0))
 	if affix != "" and bool(XTianqiAffixTable.affix(affix).get("rare", false)) and sh.has("rare_cost"):
 		return int(sh.rare_cost)
 	return int(sh.get("cost", 0))
 
 
-## 抽一件：成功返回装备实例，失败返回错误文字（String）。affix 只给珍藏用
+## 抽一件：成功返回装备实例，失败返回错误文字（String）。affix 只给珍藏用（weak:<key> 表示指定弱者专属）
 static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Variant:
 	var cur = XAbyssMerchant.run(s)
 	if not XAbyssMerchant.has_merchant(s) or cur == null or not cur.has("identity"):
@@ -86,6 +137,7 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 		return "货架无效。"
 	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
 		return "深渊商人不出「再动」「再释放」词条。"
+	var wk := weak_key(affix)
 	var key := str(cur.identity.key)
 	var price := cost(shelf_key, affix)
 	if int(cur.used) >= int(XAbyssMerchant.config().visitLimit):
@@ -94,7 +146,7 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 		return XAbyssMerchant.points_name(key) + "不足。"
 	var list := bodies(s, g, shelf_key, affix)
 	if list.is_empty():
-		return "本路线无可出%s的装备" % ("这条传说词条" if shelf_key == "collection" else "特效词条")
+		return "本路线无可出%s的装备" % ("该专属词条" if wk != "" else ("这条传说词条" if shelf_key == "collection" else "特效词条"))
 	var random := XTianqiRandom.merchant_roll(int(cur.seed), int(cur.used))
 	var d: Dictionary = list[mini(floori(float(random.call()) * list.size()), list.size() - 1)]
 	if XTianqiWeaponRework.blocks_gear(s, "weapon" if str(d.db) == "Weapons" else "armor", int(d.id)):
@@ -108,17 +160,23 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 	XGear.roll_fn = saved_fn
 	if made.is_empty():
 		return "装备生成失败，未扣除点数。"
-	var want := affix
-	if shelf_key == "treasure":
-		var have: Array = made.get("tianqi_affixes", [])
-		if not have.any(func(a): return str(XTianqiAffixTable.affix(str(a.key)).get("layer", "")) == "special"):
-			var cands := XTianqiAffixRoll.layer_candidates(made, "special").filter(func(k): return not have.any(func(a): return str(a.key) == k))
-			want = str(XTianqiAffixRoll._pick(cands, random)) if not cands.is_empty() else ""
-	if want != "" and not XTianqiAffixRoll.ensure_affix(made, want, random):
-		return "装备生成失败，未扣除点数。"
+	if wk != "":
+		if not XTianqiWeakAffix.ensure_exclusive(made, wk, s):
+			return "装备生成失败，未扣除点数。"
+	else:
+		var want := affix
+		if shelf_key == "treasure":
+			var have: Array = made.get("tianqi_affixes", [])
+			if not have.any(func(a): return str(XTianqiAffixTable.affix(str(a.key)).get("layer", "")) == "special"):
+				var cands := XTianqiAffixRoll.layer_candidates(made, "special").filter(func(k): return not have.any(func(a): return str(a.key) == k))
+				want = str(XTianqiAffixRoll._pick(cands, random)) if not cands.is_empty() else ""
+		if want != "" and not XTianqiAffixRoll.ensure_affix(made, want, random):
+			return "装备生成失败，未扣除点数。"
 	made._codexMerchant29 = true
 	made._tianqiShelf = shelf_key
 	s.register_gear(made, "tq_merchant|%s|%s" % [key, shelf_key])  # 来源键：这一位商人这一格货架的第几件
+	if shelf_key == "treasure":
+		XTianqiWeakAffix.try_drop(made, s)  # 寻宝若自然掷出传说词条，同样可按规则改出弱者专属；珍藏指定普通传说不顶掉
 	s.gear.append(made)
 	XAbyssMerchant.ledger(s).balances[XAbyssMerchant.ledger_key(key)] = XAbyssMerchant.balance(s, key) - price
 	cur.used = int(cur.used) + 1

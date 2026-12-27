@@ -54,7 +54,7 @@ const SPECS := {
 ## 状态完整规则（Y 详情展开，避免短句丢条件／次数；T892 D514 例 8）
 static func state_detail(id: int) -> String:
 	if id == ST_HOLY:
-		return "抵挡下次可净化的负面状态，不挡伤害（限 1 次）。"
+		return "抵挡下次可净化的减益，不挡伤害（限 1 次）。"
 	return ""
 
 static var _recs: Dictionary = {}
@@ -844,6 +844,12 @@ static func removable_debuff(id: int) -> bool:
 	if rec.is_empty() or XResourceContext.permanent(id):
 		return false
 	return XBossStatus.kind_of(rec) == "Debuff"
+
+
+## 只读判定：两条通用净化路（圣佑／常规净化 removable_debuff，或套装／技能 cleanse_one_debuff）有一条能净即算可净化。
+## 供界面与弹窗标「可净化／不可净化」共用，不改各自战斗净化行为。
+static func cleanseable_debuff(id: int) -> bool:
+	return removable_debuff(id) or XTianqiSuits.cleanseable_debuff(id)
 
 
 ## 驱散 1 个可解除减益（按状态排序取第一个；保留瘟疫异化「净化可能失败」等原判定）；返回驱散掉的状态名，没驱散返回 ""

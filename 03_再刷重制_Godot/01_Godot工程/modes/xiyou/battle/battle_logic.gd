@@ -30,6 +30,8 @@ var _garou_boss := false
 var victory_texts: Array = []
 ## T823：本场胜利 grant 阶段实际入包的全部装备实例与附加掉落记录（纯显示缓冲，不碰逻辑随机流与存档）
 var rare_fx_drops: Array = []
+## T958：本场实际入包且带弱者专属的武器记录（纯显示用，供胜利结算页标明专属词条）
+var _weak_drops: Array = []
 ## Rule parameter captured at battle start; icon visibility is presentation only.
 var advance_loot_on_collapse := false
 var auto := false
@@ -223,6 +225,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XBinding.start_battle(self)  # 绑定 startBattle 包装（原 startBattle 之后）：在场本体建新数据、去掉形态状态
 	_garou = XGarou.start_battle(actors)  # 饿狼 startBattle 包装：同步、记下出战的饿狼
 	victory_texts.clear()
+	_weak_drops.clear()
 	XZhenqi.battle_setup(s, troop)  # 真气：本场路线、楼层、溢出计数（BattleManager.setup）
 	enemies.clear()
 	var t := XDB.rec("Troops", troop)
@@ -1651,6 +1654,7 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiXinmoTraits.start_turn(self))  # 天启篇心魔特点（T319）：盗形双数回合剥增益、影劫蓄势、同堕重算队伍烙印
 	turn_start_logs.append_array(XTianqiQiling.start_turn(self))  # 法宝浸染器灵（T599）：回合开始
 	turn_start_logs.append_array(XFleeSpirit.on_turn_start(self))  # T787：逃跑之灵第 3 回合开始逃跑（及回合初 DoT 致死检查）
+	turn_start_logs.append_array(XTianqiBossEnrage.start_turn(self))  # T821（D436）：启封定回合秒杀首领战前一回合醒目警告（西游档空）
 
 
 ## 取出下一位行动者；本回合结束时返回 null。
@@ -4384,6 +4388,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	# 天启篇去全队 ×6（O-470）：先还原成原来的伤害（÷dealt_scale），吸血量再按攻击方自己的血量缩（heal_scale）；西游档两个都是 1
 	var steal := XLifeSteal.amount(u, item, damage / XTianqiNoX6.dealt_scale(u, t)) * XTianqiNoX6.heal_scale(u)
 	if XGuardianRework.LIFESTEAL_CAP and XTianqi.active(XState.current): steal = XGuardianRework.steal_cap(u, item, damage, steal)  # T392 守层者高倍吸血按天启篇难度封顶
+	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal)  # T945 名刀饮血：跟词条吸血共用每次施放 20% 的顶
 	if steal <= 0.0:
 		return
 	for row in XLifeSteal.push_rows(u):
@@ -5139,7 +5144,12 @@ func gain_drops(drops: Array) -> void:
 		var gear_before: int = state.gear.size()
 		match int(d.kind):
 			1: state.gain_item(d.id, int(d.get("count", 1)))  # count：XTianqiSect 掉落行一次掉几个
-			2: state.gain_gear("weapon", d.id, 1, _gear_src(d))  # 招牌掉落走掉落账，来源键稳定；天启篇钉住的本场带战斗来源键；其余照 instanceId
+			2:
+				state.gain_gear("weapon", d.id, 1, _gear_src(d))  # 招牌掉落走掉落账，来源键稳定；天启篇钉住的本场带战斗来源键；其余照 instanceId
+				if XTianqi.active(state) and state.gear.size() > gear_before:
+					var wk := XTianqiWeakAffix.item_key(state.gear[-1])
+					if wk != "":
+						_weak_drops.append({"id": int(d.id), "key": wk})
 			3: state.gain_gear("armor", d.id, 1, _gear_src(d))
 		if uplift and [2, 3].has(int(d.kind)) and not d.get("elem_king", false):
 			XXmasRewards.uplift_new(self, gear_before)
@@ -5210,10 +5220,18 @@ func grant(r: Dictionary) -> Array:
 	XTianqiAlienGear.grant(self)  # 天启篇异化装备：本线异化怪倒下按级掷（侵染 3%…终焉必掉），本体从它的掉落表里挑
 	XTianqiDrop.grant_sold(self)  # 天启篇通用掉落：挂机屏蔽掉落时低于门槛的折成钱
 	XTianqiBreaker.grant_battle(self)  # T773 C2（破印兵器）：22～31 层试锋胚／破印阶与 30/31 层破印铁掉落
+	XTianqiWeakAffix.grant_guardian_first_pity(self, r)  # T958 D548：12 层起守层者首杀保底 1 条队内弱者专属传说武器（一档一次）
 	victory_texts.append_array(XTianqiElements.grant_higher_books(self))  # 天启篇元素重做：炼狱/证道掉落高阶转换书（单档每本限一次）
 	if state.gear.size() > fx_gear_before:
 		for fi in range(fx_gear_before, state.gear.size()):
 			rare_fx_drops.append(state.gear[fi])
+	if XTianqi.active(state) and not _weak_drops.is_empty():
+		for wd in _weak_drops:
+			for d in r.get("drops", []):
+				if d is Dictionary and int(d.get("kind", 0)) == 2 and int(d.get("id", 0)) == int(wd.id) and str(d.get("weak_key", "")) == "":
+					d["weak_key"] = str(wd.key)
+					break
+		_weak_drops.clear()
 	# MV BattleManager.gainExp：全队（含阵亡与后备）都得经验；后备按 System「后备成员获得经验」（optExtraExp）
 	var ups := []
 	var bench_rate := 1.0 if bool(XDB.system().get("optExtraExp", false)) else 0.0

@@ -235,6 +235,9 @@ static func craft(s: XState, r: Dictionary, roll := -1.0) -> Dictionary:
 		return XGrowthForge.forge(s, int(r.id), XGrowthForge.forge_source)
 	if XGearSpend.on(s) and not has_materials(s, r):
 		return {}  # T854：连做几件时，前一件退回的宝珠把背包占满了，后面的不做
+	if XGearSpend.on(s) and not XGearSpend._exclusive_confirmed and not XGearSpend.exclusive_in_recipe(s, r, 1).is_empty():
+		XToast.show_text("材料只剩带专属词条的装备，需确认后才可消耗。", true)
+		return {}  # T958 P2-1：未经确认绝不默默扣掉带专属装备（连带其他材料与精魂也不扣）
 	remove_materials(s, r)
 	var rate := success_rate(s, r)
 	if roll < 0.0:

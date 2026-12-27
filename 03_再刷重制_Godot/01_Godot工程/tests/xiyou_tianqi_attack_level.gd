@@ -28,6 +28,7 @@ func _actor(id: int) -> XActor:
 func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
+	_check("default_on", L.LEVEL and Lv.ENABLED, [L.LEVEL, Lv.ENABLED])
 	_on(true)
 	for f in [_mults, _shared, _low, _aoe, _eats, _poison, _magic, _guard, _off, _cards, _warehouse]:
 		f.call()

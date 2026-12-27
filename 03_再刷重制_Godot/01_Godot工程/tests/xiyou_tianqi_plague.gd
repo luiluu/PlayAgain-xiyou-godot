@@ -326,7 +326,7 @@ func _focus() -> void:
 	var texts := _texts(XTianqiPlagueAlien.take_logs(lg))
 	_check("focus_burst", int(f.layers) >= 12 and bool(f.burst) and texts.any(func(t): return t.contains("病灶爆发")), [f.layers, texts])
 	var a0: XActor = lg.actors[0]
-	_check("focus_burst_ticks", _near(a0.hp, hp[a0] - floorf(a0.mhp * 0.08 * 3)), [hp[a0], a0.hp])
+	_check("focus_burst_ticks", _near(a0.hp, minf(hp[a0], a0.mhp) - floorf(a0.mhp * 0.08 * 3)), [hp[a0], a0.mhp, a0.hp])  # T945：病弱压低上限，先夹到上限再跳
 	XTianqiPlagueAlien.refresh(lg)
 	_check("focus_burst_once", _texts(XTianqiPlagueAlien.take_logs(lg)).is_empty())
 	lg.end_battle(0)

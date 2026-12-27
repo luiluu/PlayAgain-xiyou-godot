@@ -268,8 +268,8 @@ func _s2_sections() -> void:
 	# rewards：{"got": [], "cores": []}
 	var got_rw := XTianqiRewards.progress(l)
 	_check("s2_fill_rewards", got_rw == {"got": [], "cores": []} and XTianqiSave.version(l, "rewards") == 1, got_rw)
-	# elements：{"seed": derived_seed(l), "floors": {}, "fixed": {}, "dropped_books": {}, "book_fails": {}}
-	var exp_el := {"seed": XTianqiElements.derived_seed(l), "floors": {}, "fixed": {}, "dropped_books": {}, "book_fails": {}}
+	# elements：{"seed": derived_seed(l), "floors": {}, "fixed": {}, "dropped_books": {}, "book_floors": {}}
+	var exp_el := {"seed": XTianqiElements.derived_seed(l), "floors": {}, "fixed": {}, "dropped_books": {}, "book_floors": {}}
 	var got_el := XTianqiElements.store(l)
 	_check("s2_fill_elements", got_el == exp_el and XTianqiSave.version(l, "elements") == 1, [got_el, exp_el])
 	# trumpet：{"dropped": {}, "fails": {}}
@@ -291,12 +291,12 @@ func _s2_sections() -> void:
 	XTianqiSave.section(l, "skill_grow")["baijingjing"] = 7
 	XTianqiSect._bing_flag(l)["zhige"] = true
 	_check("s2_save_partial", kit.save())
-	kit.legacy(["v", "war/seen", "rewards/cores", "elements/fixed", "elements/dropped_books", "elements/book_fails", "trumpet/fails"])
+	kit.legacy(["v", "war/seen", "rewards/cores", "elements/fixed", "elements/dropped_books", "elements/book_floors", "trumpet/fails"])
 	var l2 := kit.reload()
 	_check("s2_partial_war", l2 != null and int(l2.flags.tianqi.war.stage) == 2 and l2.flags.tianqi.war.get("seen") is Array and l2.flags.tianqi.war.seen.is_empty())
 	_check("s2_partial_rewards", l2 != null and l2.flags.tianqi.rewards.get("got") == ["r1"] and l2.flags.tianqi.rewards.get("cores") is Array)
 	_check("s2_partial_elements", l2 != null and int(l2.flags.tianqi.elements.seed) == 12345 and l2.flags.tianqi.elements.get("fixed") is Dictionary \
-		and l2.flags.tianqi.elements.get("dropped_books") is Dictionary and l2.flags.tianqi.elements.get("book_fails") is Dictionary)
+		and l2.flags.tianqi.elements.get("dropped_books") is Dictionary and l2.flags.tianqi.elements.get("book_floors") is Dictionary)
 	_check("s2_partial_trumpet", l2 != null and XTianqiTrumpet.dropped(l2, 1) and l2.flags.tianqi.trumpet.get("fails") is Dictionary)
 	_check("s2_partial_rest", l2 != null and XTianqiFamineLine._said(l2) == ["prologue"] and bool(XTianqiSummit.progress(l2).get("hongjun", false)) \
 		and XTianqiWeakClear.has(l2, "jianxian") and int(XTianqiMoney.money(l2).get("training", {}).get("2", 0)) == 3 \

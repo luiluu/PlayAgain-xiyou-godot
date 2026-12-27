@@ -1320,7 +1320,7 @@ static func battle_drops(logic) -> Array:
 					if i == 0:
 						row["jinran_got"] = key
 					out.append(row)
-		elif not (XDungeon.inside(s) and logic.enemies.any(func(e): return XEnemy.boss_id(int(e.enemy_id)))):
+		elif not (XDungeon.inside(s) and logic.enemies.any(func(e): return XTianqiCombat.boss_or(e, XEnemy.boss_id(int(e.enemy_id))))):
 			var floor_no := XTianqiDrop.floor_of(s)
 			var pm := battle_permille(floor_no)
 			var cnt := _roll_permille(pm, func():

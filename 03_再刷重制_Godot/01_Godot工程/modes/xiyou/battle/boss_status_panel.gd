@@ -85,7 +85,10 @@ func _canvas(s: Vector2, painter: Callable, input: Callable) -> XMVCanvas:
 
 
 func bosses() -> Array:
-	return enemies_source.call().filter(XBossStatus.is_panel_boss) if enemies_source.is_valid() else []
+	if not enemies_source.is_valid():
+		return []
+	var lg = logic_source.call() if logic_source.is_valid() else null
+	return enemies_source.call().filter(func(e): return XBossStatus.is_panel_boss(e) or (e is XEnemy and not e.hidden and not e.is_dead() and not XTianqiBossEnrage.status_for(lg, e).is_empty()))
 
 
 ## locateBoss
@@ -161,8 +164,17 @@ func _tq_profile() -> Dictionary:
 	return p
 
 
+func _tq_enrage() -> Array:
+	if battler == null or not logic_source.is_valid():
+		return []
+	return XTianqiBossEnrage.status_for(logic_source.call(), battler)
+
+
 func _bar_height() -> float:
-	return 124.0 if not _tq_profile().is_empty() else BAR_HEIGHT
+	var h := 124.0 if not _tq_profile().is_empty() else BAR_HEIGHT
+	if not _tq_enrage().is_empty():
+		h += 24.0
+	return h
 
 
 func _layout() -> void:
@@ -193,7 +205,11 @@ func refresh(force := false) -> void:
 	var tip := XTianqiElements.profile_tooltip(prof)
 	if bar != null:
 		bar.tooltip_text = tip
-	var stamp := JSON.stringify([XBossStatus.clean(battler.display_name()) if battler else "", power_total(), XBossStatus.entries(battler), page, filter, open, selected, description_page, tip, six_tab_on(), battler.enemy_id if battler is XEnemy else 0])
+	var enrage := _tq_enrage()
+	var enrage_sig := []
+	for er in enrage:
+		enrage_sig.append(str(er.get("badge", "")))
+	var stamp := JSON.stringify([XBossStatus.clean(battler.display_name()) if battler else "", power_total(), XBossStatus.entries(battler), page, filter, open, selected, description_page, tip, six_tab_on(), battler.enemy_id if battler is XEnemy else 0, enrage_sig])
 	if not force and stamp == _stamp:
 		return
 	_stamp = stamp
@@ -356,15 +372,26 @@ func _paint_bar(c: XMVCanvas) -> void:
 	_preview(c, all.filter(func(r): return r.kind == "Debuff"), "Debuff", 32.0)
 	_preview(c, all.filter(func(r): return r.kind == "Buff"), "Buff", 64.0)
 	var prof := _tq_profile()
+	var extra_y := 96.0
 	if not prof.is_empty():
 		var head := "[P%d] " % int(prof.phase) if str(prof.get("source", "")) == "knight" and int(prof.get("phase", 0)) > 0 else ""
 		var line := head + XTianqiElements.format_profile_line(prof)
-		c.text(fit(c, line, WIDTH - 24.0, 12), 12, 96.0, WIDTH - 24.0, "left", Color("#9be4ff"), 12, 22)
+		c.text(fit(c, line, WIDTH - 24.0, 12), 12, extra_y, WIDTH - 24.0, "left", Color("#9be4ff"), 12, 22)
+		extra_y += 28.0
+	var enrage := _tq_enrage()
+	if not enrage.is_empty():
+		var parts: Array = []
+		for er in enrage:
+			parts.append(str(er.get("badge", "")))
+		var warn_line := "！ " + " ／ ".join(parts)
+		_round(c, Rect2(12, extra_y - 1.0, WIDTH - 24.0, 22.0), Color(0.55, 0.12, 0.12, 0.72), 4)
+		c.text(fit(c, warn_line, WIDTH - 36.0, 13), 18, extra_y - 1.0, WIDTH - 36.0, "left", Color("#ffd59e"), 13, 22)
 
 
 func _preview(c: XMVCanvas, list: Array, kind: String, y: float) -> void:
 	var color := BAD if kind == "Debuff" else GOOD
-	var label := "异常" if kind == "Debuff" else "增益"
+	var bad_lbl := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
+	var label := bad_lbl if kind == "Debuff" else "增益"
 	c.text("%s %d" % [label, list.size()], 12, y + 3, 58, "left", color, 14, 26)
 	if list.is_empty():
 		c.text("无", 78, y + 3, WIDTH - 90.0, "left", MUTED, 14, 26)
@@ -401,7 +428,8 @@ func _paint_detail(c: XMVCanvas) -> void:
 	c.text(title, 16, 7, title_w, "left", name_ink(title), 18, 28)
 	_attributes(c, w - 231.0, 7.0, 178.0, 28.0)
 	c.text("×", w - 42.0, 7, 27, "center", BLUE, 17, 28)
-	var tabs := [["Debuff", "异常 %d" % bad, BAD], ["Buff", "增益 %d" % good, GOOD], ["All", "全部 %d" % all.size(), BLUE]]
+	var bad_lbl := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
+	var tabs := [["Debuff", "%s %d" % [bad_lbl, bad], BAD], ["Buff", "增益 %d" % good, GOOD], ["All", "全部 %d" % all.size(), BLUE]]
 	if six_tab_on():
 		tabs.append(["Six", "六维", BLUE])
 	var tw := (w - 24.0) / tabs.size()
@@ -423,7 +451,7 @@ func _paint_detail(c: XMVCanvas) -> void:
 		_paint_selected(c, picked)
 		return
 	if list.is_empty():
-		var tip := "当前没有异常状态" if filter == "Debuff" else ("当前没有增益状态" if filter == "Buff" else "当前没有状态")
+		var tip := ("当前没有减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "当前没有异常状态") if filter == "Debuff" else ("当前没有增益状态" if filter == "Buff" else "当前没有状态")
 		c.text(tip, 16, BODY_Y + 28.0, w - 32.0, "center", MUTED, 16, 28)
 	var start := page * page_size()
 	for i in page_size():

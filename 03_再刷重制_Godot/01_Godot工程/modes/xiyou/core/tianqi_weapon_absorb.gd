@@ -112,7 +112,7 @@ static func error_of(s: XState, target: Dictionary, slot: int, material: Diction
 	var q := XTianqiAffixRoll.quality_key(target)
 	if not T.quality_layers(q).has(layer):
 		return "目标品质不足，不可承载此阶词条"
-	var same := 0
+	var same := 1 if (layer == "legendary" and XTianqiWeakAffix.item_key(target) != "") else 0  # T958：弱者专属占 1 格传说词条名额
 	var list := entries(target)
 	for i in list.size():
 		if i == slot:

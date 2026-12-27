@@ -114,7 +114,9 @@ func _card_for(r: Dictionary) -> Dictionary:
 	var help := str(r.get("help", ""))
 	if help == "":
 		return {}   # 回落到这一层的标题几行（首页：路线名、战利品点）
-	var d := {"title": str(r.get("text", r.get("label", ""))), "sections": [{"title": "说明", "rows": [{"text": help, "color": XUiSkin.TEXT_2}]}], "buttons": []}
+	var d := {"title": str(r.get("card_title", r.get("text", r.get("label", "")))), "sections": [{"title": "说明", "rows": [{"text": help, "color": XUiSkin.TEXT_2}]}], "buttons": []}
+	if str(r.get("card_subtitle", "")) != "":
+		d["subtitle"] = str(r.card_subtitle)
 	_add_draw_button(d, r)
 	return d
 

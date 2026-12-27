@@ -399,7 +399,7 @@ static func battle_rules(logic) -> Array:
 				if best[1] - best[0] <= 1:
 					o["tone"] = "warn"
 					o["priority"] = 10
-				text = XTianqiBattleRules.tier_tail("每次受击叠 1 层「战意」，满 %d 层立刻再动。" % best[1], idx, "再动时清除减益。", "再动伤害 ×2。")
+				text = XTianqiBattleRules.tier_tail("每次受击叠 1 层「战意」，满 %d 层立刻再动。" % best[1], idx, "再动时净化 1 个减益。", "再动伤害 ×2。")
 			"commander":
 				o["counter"] = "敌方 +%s" % XTianqiBattleRules.pct(float(ki.buff[idx]))
 				text = XTianqiBattleRules.tier_tail("在场时敌方全体属性 +%s，每回合额外行动 %d 次。" % [XTianqiBattleRules.pct(float(ki.buff[idx])), int(ki.extra[idx])],

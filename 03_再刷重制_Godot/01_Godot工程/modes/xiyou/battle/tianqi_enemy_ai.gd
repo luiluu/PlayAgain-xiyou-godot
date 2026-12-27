@@ -486,7 +486,7 @@ static func panic(logic, e) -> Array:
 	var row := row_of(logic, e)
 	if row.is_empty() or not str(row.get("class", "minion")) in ["minion", "elite"]:
 		return []
-	if XBattleEval.is_boss(e) or XEnemy.boss_id(int(e.enemy_id)) or e.boss_difficulty_boss or XTianqiHorsemen.is_add(logic, e) or XTianqiHorsemen.is_knight(logic, e):
+	if XTianqiCombat.boss_or(e, XBattleEval.is_boss(e) or XEnemy.boss_id(int(e.enemy_id)) or e.boss_difficulty_boss) or XTianqiHorsemen.is_add(logic, e) or XTianqiHorsemen.is_knight(logic, e):
 		return []
 	var six := XTianqiSixDim.of_battler(e, logic)
 	var res := XTianqiSixDim.letter(six, "resolve")

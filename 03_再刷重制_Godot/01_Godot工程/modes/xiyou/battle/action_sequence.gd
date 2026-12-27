@@ -34,10 +34,10 @@ static var SEQ_CE_CHECKPOINT := true
 ## （wait_after，同小猫剑圣段间 WAIT 的接法），每组最后一段与动画、移动照旧。只动画面：结算、随机数、日志条目与弹字数量不变。
 ## 回退：FEITIAN_COMPACT = false（每段照旧走完整的结果日志方法）。
 static var FEITIAN_COMPACT := true
-## T928：装备条件段多打的几段不额外回 TP（只启封，见 _in_gear_if）
+## T928／T960：装备条件段多打的几段不额外回 TP（只启封，见 _in_gear_if）
 static var GEAR_SEG_NO_TP := true
-## 只管 T928 接上的这几招。3647 汲血连环斩、995 汲血斩的血月段照旧（Kyo 11-27 事项 87 定穿齐后多打多回，卡面写明）
-const GEAR_SEG_SKILLS := [282, 288, 463, 793, 939, 949, 1956, 3890]
+## 管 T928 与 T960 接上的这 14 招。3647 汲血连环斩、995 汲血斩的血月段照旧（Kyo 11-27 事项 87 定穿齐后多打多回，卡面写明）
+const GEAR_SEG_SKILLS := [282, 288, 321, 448, 449, 463, 793, 794, 939, 944, 949, 1108, 1956, 3890]
 const FEITIAN_COMPACT_WAIT := 2
 const FEITIAN_ACTOR := 147
 const FEITIAN_COMPACT_SKILLS := [10075, 10485]
@@ -343,9 +343,9 @@ func _command(name: String, args: Array) -> void:
 		var del_all := make_targets(del_to)
 		var del_open := make_team(del_to, del_all)
 		for t in del_all:
-			if XTianqiLedger.is_recast(logic) and is_same(t, user):
-				continue  # T826 R1：再释放不二次扣除施法者自身状态层数
 			for id in _ids(m.get_string(1)):
+				if XTianqiLedger.is_recast(logic) and is_same(t, user) and id != 39:
+					continue  # T826 R1：再释放不二次扣除施法者自身状态层数（T960 例外：State 39 是影杀追加段临时暴击增幅，必须成对清理）
 				if not del_open.has(t) and XTianqiBrand.helps_state(id, false):
 					continue  # T902 不合群
 				if t.is_state_affected(id):
