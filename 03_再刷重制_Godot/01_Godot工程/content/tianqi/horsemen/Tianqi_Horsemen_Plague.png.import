@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpypd4knyovc6"
-path="res://.godot/imported/Tianqi_Horsemen_Famine_book.png-0bb5c94f4f897c8b446e4d6a63acf7ef.ctex"
+uid="uid://cp2i4mkfx1x5o"
+path="res://.godot/imported/Tianqi_Horsemen_Plague.png-8b3f4acb811b8013e47f53f3ef28760a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/tianqi/horsemen/Tianqi_Horsemen_Famine_book.png"
-dest_files=["res://.godot/imported/Tianqi_Horsemen_Famine_book.png-0bb5c94f4f897c8b446e4d6a63acf7ef.ctex"]
+source_file="res://content/tianqi/horsemen/Tianqi_Horsemen_Plague.png"
+dest_files=["res://.godot/imported/Tianqi_Horsemen_Plague.png-8b3f4acb811b8013e47f53f3ef28760a.ctex"]
 
 [params]
 
