@@ -1163,7 +1163,7 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 			if not sa.is_empty() and (_is_silenced(logic, u) or is_atk or is_guard):
 				var ally = _lowest_hp_ally(logic)
 				if ally != null:
-					var heal := floorf(float(ally.mhp) * float(sa.hp_pct) / 100.0)
+					var heal := XTianqiCombat.heal_amount(ally, floorf(float(ally.mhp) * float(sa.hp_pct) / 100.0), "ally_heal", logic.state)
 					if heal > 0.0:
 						ally.hp = minf(float(ally.mhp), ally.hp + heal)
 						ally.refresh_resources()
@@ -1242,7 +1242,7 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 					continue
 				tun.counter_used = int(tun.counter_used) + 1
 				logs.append_array(_derived_attack_scaled(logic, t, u, float(hc.pct) / 100.0, "铁壁反击"))
-				var heal := floorf(float(t.mhp) * float(hc.heal_pct) / 100.0)
+				var heal := XTianqiCombat.heal_amount(t, floorf(float(t.mhp) * float(hc.heal_pct) / 100.0), "self_cast", logic.state)
 				if heal > 0.0 and t.is_alive():
 					t.hp = minf(float(t.mhp), t.hp + heal)
 					t.refresh_resources()
@@ -1279,7 +1279,9 @@ static func _derived_attack_scaled(logic, u: XActor, t, scale: float, label := "
 	var prev_direct = logic._hit_direct
 	logic._hit_direct = false
 	var cri: bool = false if no_crit(logic, u) else (logic._float("breaker_derived_cri") < logic.item_cri(u, atk, t))
+	var off := XTianqiSkills.next_mute(logic, u)  # T952 返修 1
 	var calc := XDamage.calculate(atk, u, t, {"tianqi_logic": logic, "critical": cri, "variance": false})
+	XTianqiSkills.next_unmute(u, off)
 	var raw := maxf(1.0, floorf(float(calc.get("value", 0.0)) * scale))
 	var hit: Dictionary = logic.horseman_strike(u, t, atk, raw, cri)
 	logic._hit_direct = prev_direct

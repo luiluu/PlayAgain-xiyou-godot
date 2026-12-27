@@ -716,6 +716,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			var heal := floorf(minf(dmg * XTianqiNoX6.steal_mult(u) * ls / 100.0, u.mhp * cap / 100.0))  # 去全队 ×6：按 ×6 前的伤害算（O-470）
 			if CAPS_V16:
 				heal = _cast_steal(logic, u, skill, heal)
+			heal = XTianqiCombat.heal_amount(u, heal, "drain", logic.state)
 			if heal > 0.0:
 				u.hp = minf(u.mhp, u.hp + heal)
 		if p.has("expose"):
@@ -729,7 +730,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			t.param_mark_dirty()
 		if p.has("harvest") and mine and not XTianqiLedger.is_recast(logic) and not bool(f.harvested) and t.is_dead() and float(f.before.get(t, 0.0)) > 0.0 and u.is_alive():
 			f.harvested = true
-			u.hp = minf(u.mhp, u.hp + floorf(u.mhp * float(p.harvest) / 100.0))
+			u.hp = minf(u.mhp, u.hp + XTianqiCombat.heal_amount(u, floorf(u.mhp * float(p.harvest) / 100.0), "kill", logic.state))
 			u.mp = minf(u.mmp, u.mp + floorf(u.mmp * float(p.harvest) / 100.0))
 		elif SEQ_KILLS and p.has("harvest") and mine and not XTianqiLedger.is_recast(logic) and not bool(f.harvested) and t.immortal and t.hp <= 0.0 and float(f.before.get(t, 0.0)) > 0.0:
 			var pend: Array = f.get("pending", [])
@@ -1000,7 +1001,7 @@ static func _confirm_harvest(f: Dictionary) -> void:
 	if not p.has("harvest"):
 		return
 	f.harvested = true
-	u.hp = minf(u.mhp, u.hp + floorf(u.mhp * float(p.harvest) / 100.0))
+	u.hp = minf(u.mhp, u.hp + XTianqiCombat.heal_amount(u, floorf(u.mhp * float(p.harvest) / 100.0), "kill"))
 	u.mp = minf(u.mmp, u.mp + floorf(u.mmp * float(p.harvest) / 100.0))
 
 
@@ -1017,7 +1018,7 @@ static func followup_harvest(logic, u) -> void:
 	if not p.has("harvest"):
 		return
 	last.harvested = true
-	u.hp = minf(u.mhp, u.hp + floorf(u.mhp * float(p.harvest) / 100.0))
+	u.hp = minf(u.mhp, u.hp + XTianqiCombat.heal_amount(u, floorf(u.mhp * float(p.harvest) / 100.0), "kill", logic.state))
 	u.mp = minf(u.mmp, u.mp + floorf(u.mmp * float(p.harvest) / 100.0))
 
 

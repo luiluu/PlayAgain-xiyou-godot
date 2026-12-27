@@ -218,10 +218,14 @@ static func _zd_regen(logic, f: Dictionary, logs: Array) -> void:
 	var kn = f.knight
 	if rate <= 0.0 or not kn.is_alive() or kn.hp >= kn.mhp:
 		return
+	var heal := XTianqiCombat.heal_amount(kn, floorf(float(kn.mhp) * rate), "regen_end", logic.state)  # T963：证道骑士回合末回复吃受疗
+	if heal <= 0.0:
+		return
 	var before: float = kn.hp
-	kn.hp = minf(float(kn.mhp), float(kn.hp) + floorf(float(kn.mhp) * rate))
+	kn.hp = minf(float(kn.mhp), float(kn.hp) + heal)
 	kn.refresh_resources()
-	logs.append({"type": "regen", "target": kn, "hp": before - float(kn.hp), "views": logic.views([kn])})
+	if float(kn.hp) != before:
+		logs.append({"type": "regen", "target": kn, "hp": before - float(kn.hp), "views": logic.views([kn])})
 
 
 # ---- 开关与开战 ----

@@ -1454,11 +1454,31 @@ static func _card_text_fixed(text: String) -> String:
 	return XTextFix._fix_tq_note(out) if XTextFix.DICT and XTextFix.tq_on() else out
 
 
+## T952：混元星河剑 A4553／4555 原备注把元素号写成 01～09，转出来的键带前导 0，结算按「1」查不到，九系增伤是 0。true＝启封按数字对键；false＝回到旧样
+static var ELEM_KEY_FIX := true
+
+
+static func _plain_keys(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		var ks := str(int(str(k)))
+		out[ks] = float(out.get(ks, 0.0)) + float(d[k])
+	return out
+
+
 static func _rescaled_elem_amp_yep(item: Dictionary, kind: String, base_id: int, amp: Dictionary) -> Dictionary:
 	var yep: Dictionary = (item.get("yep", {}) as Dictionary).duplicate(true)
 	var cur: Dictionary = yep.get("elementAmplify", {}) if yep.get("elementAmplify") is Dictionary else {}
 	var raw_rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", base_id)
 	var raw_ea: Dictionary = raw_rec.get("yep", {}).get("elementAmplify", {}) if not raw_rec.is_empty() else {}
+	if ELEM_KEY_FIX:
+		cur = _plain_keys(cur)
+		raw_ea = _plain_keys(raw_ea)
+	else:  # 回退：表里的号已改成 1～9，换回跟装备一样的 01～09，结算照旧查不到
+		var old := {}
+		for k in amp:
+			old["0" + str(k) if cur.has("0" + str(k)) and not cur.has(str(k)) else str(k)] = amp[k]
+		amp = old
 	var out_ea := {}
 	for ek in cur:
 		var ks := str(ek)

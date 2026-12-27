@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """T941：启封里「写了没生效」的备注标签全库检查。装备、状态、技能的生效备注（原表＋abyss_gear.json＋skill_rework.json，tune 全开）逐条过：
   位置：只从技能备注读的标签（passiveSPBST 之类）写在装备或状态上，没人读；元素增幅（Element Amplify）写在技能上也没人读；
-  写法：标签的样子对、解析器却不认（冒号后多空格或少空格、等号两侧空格、少正负号、拼错属性名）；
+  写法：标签的样子对、解析器却不认（冒号后多空格或少空格、等号两侧空格、少正负号、拼错属性名、元素号带前导 0）；
+  说明：状态 <StateNote> 里写了「属性 = ±数」，数据却什么都没有（T952，虚弱剧毒 178 那种把数写进说明的）；
   重名：按标签名存的（必中、招式增伤、开场状态、消耗），同一件写几条只留最后一条；
+  没人读：带数的标签名在游戏代码和转换器里都找不到（T952 返修 1）。整类标签不读的写在 UNREAD，带理由；
   套装：卡面写了「套装(n)」，却没有套装登记。
 已知不修的登记在 备注标签检查_已知.json（键 → 理由），新冒出来的就报错；登记了却已经不在的只提示。
 状态类的登记还要对来路：装备能挂上的（自己的挂状态标签和特性，或自带技能、换普攻、触发技能再挂），理由必须以「装备给：」开头，不然照样报错。
@@ -48,6 +50,41 @@ SAME = re.compile(r"<((?:SkillPass|ConsumeReduce|SkillCertainHit|DamageElements|
 SX_NAMES = {"MHP", "MAXHP", "MAX HP", "HP", "MMP", "MAXMP", "MAX MP", "MP", "ATK", "ATTACK", "DEF", "DEFENSE", "MAT", "MAGIC ATTACK", "M.ATTACK", "INT",
             "MDF", "MAGIC DEFENSE", "M.DEFENSE", "RES", "AGI", "AGILITY", "SPD", "LUK", "ALL"}
 SX = re.compile(r"(.*)[ ]=[ ]([+-]\d+)")
+
+# 带数的标签：名字（去掉空格、末尾的号）要在代码里出现过。FAMILY：代码按「前缀＋后缀」认的，只对这几种写法放行
+NUMBERED = re.compile(r"<\s*([A-Za-z][A-Za-z_ ]*?)\s*\d*\s*:\s*[+-]?\d+(?:\.\d+)?\s*[%％]?\s*>")
+FAMILY = re.compile(r"(?:ConsumeReduce|SkillCriPush)(?:All|Mf|Zj)|SkillTypesDvup[ABC]|Equip LevelUp Trait (?:Weapon|Armor|State)")
+UNREAD = {
+    "ClaudeShuangSource": "制作登记：这条从哪个原号抄来，不是效果",
+    "CodexShuangSourceSkill": "制作登记：这招从哪个原号抄来，不是效果",
+    "CodexMergedInto": "制作登记：这招并进了哪一招，不是效果",
+    "CodexTojiSwitch": "伏黑甚尔切形态的登记，切换由 toji.gd 按技能号做",
+    "GarouFormStage": "饿狼形态的登记，阶段由 garou.gd 按状态号做",
+    "YunshangRobe": "天衣序号的登记，yunshang.gd 按装备号算",
+    "YunshangUnlockLevel": "云裳解锁等级的登记，数在 yunshang.gd 的 GATES",
+    "YunshangUnlockRank": "云裳解锁进阶的登记，数在 yunshang.gd 的 GATES",
+    "SkillKillGoon": "技能 2035 一条，原表残留，重制没有读它的地方；只列不修",
+    "item Sell Buy Price": "防具 2974 一条，原表残留的买卖价标签，重制没有读它的地方；只列不修",
+}
+_CODE = []
+
+
+def code():
+    """游戏脚本（不含注释行、不含测试）和转换器的全文，去掉空格和正则里的空白写法，小写"""
+    if not _CODE:
+        out = [l for d in ("modes", "core", "scenes") for p in sorted((MODE.parent.parent / d).rglob("*.gd")) for l in p.read_text(encoding="utf8").split("\n") if not l.lstrip().startswith("#")]
+        out.append((HERE / "xiyou_export.py").read_text(encoding="utf8"))
+        _CODE.append(re.sub(r"\\s[*+]?|[ \\]", "", "\n".join(out)).lower())
+    return _CODE[0]
+
+
+_READ = {}
+
+
+def tag_read(name):
+    if name not in _READ:
+        _READ[name] = name in UNREAD or bool(FAMILY.fullmatch(name)) or name.replace(" ", "").lower() in code()
+    return _READ[name]
 
 
 def merge(a, b):
@@ -158,20 +195,26 @@ def faults(key, note):
     """这份备注里没人读的：[(类, 原文)]"""
     out, kind = [], key.split(":")[0]
     if kind != "skill":
-        out += [("位置", m[0]) for m in SKILL_ONLY.finditer(note)]
+        # T952 起状态上的 passiveSPBST 有结算读（XTianqiGearCard.state_spbst），装备上的照旧没人读
+        out += [("位置", m[0]) for m in SKILL_ONLY.finditer(note) if not (kind == "state" and m[1].startswith("passiveSPBST"))]
     else:
         out += [("位置", m[0]) for m in NOT_SKILL.finditer(note)]
+    out += [("写法", m[0]) for m in re.finditer(r"(?i)<Element (?:Amplify|Magnify|Reflect) 0\d+:[^>\n]*>", note)]
     for m in re.finditer(r"<[^<>\n]*>", note):
         for like, good in FORMS:
             if like.match(m[0]):
                 if not good.fullmatch(m[0]):
                     out.append(("写法", m[0]))
                 break
+    out += [("没人读", m[0]) for m in NUMBERED.finditer(note) if not tag_read(m[1])]
     rows = collections.defaultdict(list)
     for m in SAME.finditer(note):
         rows[m[1]].append(m[2].strip())
     out += [("重名", "<%s> %s" % (k, "／".join(v))) for k, v in rows.items() if len(set(v)) > 1]
     if kind == "state":
+        m = re.search(r"(?s)<StateNote>(.*?)</StateNote>", note)
+        if m and "<G_ShuXing>" not in note:
+            out += [("说明", l.strip()) for l in m[1].split("\n") if SX.search(l.strip()) or re.fullmatch(r"(?i)(?:atk|def|mat|mdf|agi|luk|mhp|mmp)\s*[=＝]\s*[+-]?\d+", l.strip())]
         on = False
         for line in note.split("\n"):
             if re.search(r"(?i)<G_ShuXing>", line):

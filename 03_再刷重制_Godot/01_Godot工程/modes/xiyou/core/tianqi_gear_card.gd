@@ -671,7 +671,8 @@ static func skill_rows(v: Dictionary, note: String, actor) -> Dictionary:
 			else:
 				rows.append({"label": "习得", "text": txt, "color": XUiSkin.TEXT})
 			continue
-		rows.append({"label": "光环" if team else "被动", "text": ("全队 " if team else "") + "，".join(PackedStringArray(parts)), "color": XUiSkin.TEXT})
+		var halo := XTianqiSkills.HALO_RANK.has(int(sk.get("id", 0))) and XTianqiBase.TUNE_T952  # T952 补 1
+		rows.append({"label": "光环" if team else "被动", "text": ("「%s」：" % nm.get_slice("*", nm.get_slice_count("*") - 1) if halo else "") + ("全队 " if team else "") + "，".join(PackedStringArray(parts)) + ("（同类光环只算最高）" if halo else ""), "color": XUiSkin.TEXT})
 	return {"rows": rows, "keys": keys, "raw": raws, "when": out_when}
 
 
@@ -1225,8 +1226,27 @@ const STATE_LEAD := {230: "下次出手：", 973: "下一击：", 10813: "下一
 
 
 ## 状态备注上的 <passiveSPBST6/7: −N%>（大海庇护 115、寒霜屏障 285、秋蝉识名 854、真言护盾 963、打不倒我 1021 的减伤）：
-## 结算 XActor.sparam 只从技能上收这个标签，挂在状态上不生效，所以不写。战斗接上以后改成 true（专项 xiyou_tianqi_state_text 会红着提醒）
-static var STATE_SPBST_LIVE := false
+## T952 起结算也收状态上的（state_spbst，我方、敌方都算，跟技能上的同标签相加）；结算和说明同看这个开关。false＝回到不减、说明不写
+static var STATE_SPBST_LIVE := true
+static var _spbst_memo := {}
+
+
+## 身上各状态 <passiveSPBSTi> 之和（XActor／XEnemy._sparam_now 加进去）；西游档恒 0
+static func state_spbst(b: XBattler, i: int) -> float:
+	if not STATE_SPBST_LIVE or not XTianqi.active(XState.current):
+		return 0.0
+	var v := 0.0
+	for id in b.state_ids:
+		var note := str(XDB.rec("States", id).get("note", ""))
+		var row = _spbst_memo.get(note)
+		if row == null:
+			row = {}
+			if note.contains("<passiveSPBST"):
+				for m in _rx("<passiveSPBST(\\d):\\s*([+-]?[\\d.]+)%?\\s*>").search_all(note):
+					row[int(m.get_string(1))] = float(row.get(int(m.get_string(1)), 0.0)) + float(m.get_string(2)) / 100.0
+			_spbst_memo[note] = row
+		v += float(row.get(i, 0.0))
+	return v
 
 
 static func _dead_spbst(st: Dictionary) -> bool:
@@ -1265,10 +1285,13 @@ static func state_text(st: Dictionary, holder: XBattler = null, target := "") ->
 		return _state_text_now(st, holder, eff_target)
 	var enemy := holder is XEnemy if holder != null else eff_target == XTianqiStateTip.TARGET_ENEMY
 	# 首领面板、侧栏每帧都问：同一条状态、同样层数记下来
+	var hc_live := not XTianqiSkills.heal_cut_cfg(id0).is_empty()
 	var key := [XTianqiSkills.state_key(id0), enemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0), eff_target,
 		holder.state_floor(id0) if holder != null else 0, holder.state_data.get("_stateCounter", {}).get(str(id0)) if holder != null else null,
+		XTianqiSkills.heal_cut_pct(holder, id0) if holder != null and hc_live else 0,
+		int(holder.state_turns.get(id0, 0)) if holder != null and hc_live else 0,
 		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK,
-		enemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
+		enemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP, XTianqiCombat.HEAL_REC_UNIFY]
 	if not _state_text_memo.has(key):
 		_state_text_memo[key] = _state_text_now(st, holder, eff_target)
 	return _state_text_memo[key]
@@ -1401,6 +1424,18 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 	if holder != null:
 		ceng = XStateEffects._truthy_number(holder.state_data.get("_stateCounter", {}).get(str(id)))
 		ceng = 1.0 if ceng == 0.0 else ceng
+	var hc := XTianqiSkills.heal_cut_cfg(id)
+	if not hc.is_empty() and XTianqiCombat.HEAL_REC_UNIFY:
+		var base := int(hc.get("base", 40))
+		var decay := int(hc.get("decay", 10))
+		var step := int(hc.get("step", 10))
+		var cap := int(hc.get("cap", 60))
+		if holder != null and holder.state_ids.has(id):
+			var cur := XTianqiSkills.heal_cut_pct(holder, id)
+			if int(holder.state_turns.get(id, 1)) > 1:
+				return "当前受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
+			return "当前受疗 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, step, cap]
+		return "受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
 	if _is_erudition_1450(st):
@@ -2698,6 +2733,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		if big > 1.0 and not p.extra.any(func(e): return str(e.text).contains("体型")):
 			kv.append({"label": "附加", "text": "战斗中体型变为 %s 倍" % _n(big), "color": XUiSkin.TEXT})
 		kv.append_array(rule_rows(src))
+		kv.append_array(skill_pool_rows(obj, st, own))
 		kv.append_array(grow)
 		for g in p.growth:
 			kv.append({"label": "成长", "text": g, "color": XUiSkin.UP})
@@ -2772,6 +2808,30 @@ static func fix_typo(t: String) -> String:
 			t = t.replace(k, TYPO[k])
 	t = _rx("^位圣贤").sub(t, "一位圣贤")
 	return _rx("^种纯步兵武器").sub(t, "一种纯步兵武器")
+
+
+## T952：技能伤害、持某武器时伤害、指定技能伤害在总账里是同一池，一件合计封顶（装备 12%）；分开写各自封到顶，加起来超了就补一句。false＝不补
+static var SKILL_POOL_NOTE := true
+
+
+static func skill_pool_rows(obj: Dictionary, st: Dictionary, own: Array) -> Array:
+	if not SKILL_POOL_NOTE or not XTianqiLedger.split_caps_on():
+		return []
+	var cap := XTianqiLedger.split_cap_line(XTianqiLedger._base_gear_bucket(obj), "skill_pct")
+	var top := {}
+	for k in st:
+		if _cap_field(str(k)) == "skill_pct":
+			var g := str(k).get_slice(":", 0)
+			top[g] = maxf(float(top.get(g, 0.0)), float(st[k]))
+	var sum := 0.0
+	for g in top:
+		sum += float(top[g])
+	if cap < 0.0 or top.size() < 2 or sum <= cap + 1e-6:
+		return []
+	var names := own.filter(func(it): return _cap_field(str(it.get("key", ""))) == "skill_pct").map(func(it): return str(it.name))
+	if names.size() < 2:
+		return []
+	return [{"label": "附加", "text": "%s合计最多 +%s%%" % ["、".join(PackedStringArray(names)), _n(cap * 100.0)], "color": XUiSkin.TEXT}]
 
 
 ## 同一句只写一遍；连着几行同名目只第一行写

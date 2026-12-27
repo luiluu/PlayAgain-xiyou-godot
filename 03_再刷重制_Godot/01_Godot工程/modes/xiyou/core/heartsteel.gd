@@ -293,7 +293,9 @@ static func end_turn(logic) -> void:
 	for a in logic.actors:
 		var g := gear(a)
 		if not g.is_empty() and not a.is_dead():
-			logic.gain_hp(a, floorf(a.mhp * (0.05 if is_leviathan(g) else 0.03)))
+			var heal := XTianqiCombat.heal_amount(a, floorf(a.mhp * (0.05 if is_leviathan(g) else 0.03)), "regen_end", logic.state)
+			if heal > 0.0:
+				logic.gain_hp(a, heal)
 
 ## BattleManager.endBattle 包装：胜利把待结算层数加进装备；之后清本场数据
 static func end_battle(result: int) -> void:

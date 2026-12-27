@@ -1025,7 +1025,7 @@ static func _parasite_heal(logic, src, amount: float, logs: Array) -> void:
 	if best == null:
 		return
 	var before: float = best.hp
-	best.hp = minf(float(best.mhp), best.hp + amount)
+	best.hp = minf(float(best.mhp), best.hp + XTianqiCombat.heal_amount(best, amount, "drain", logic.state))
 	best.refresh_resources()
 	if best.hp > before:
 		logs.append({"type": "regen", "target": best, "hp": before - best.hp, "views": logic.views([best])})
