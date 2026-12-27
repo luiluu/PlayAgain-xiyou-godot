@@ -105,12 +105,30 @@ static func ev54_on(s = null) -> bool:
 
 
 static func _ensure_index() -> void:
-	if _index_ready:
+	if _index_ready and typeof(_ce_item_info.get("_ce_fixes")) == TYPE_BOOL and bool(_ce_item_info["_ce_fixes"]) == CE_BOOK_FIXES:
 		return
+	if _index_ready:
+		# T956 返修 3（P3-3）：CE_BOOK_FIXES 开关切换后重建索引与视图缓存
+		_index_ready = false
+		_include_set = {}
+		_exempt_set = {}
+		_conversion_set = {}
+		_conversion_items = {}
+		_ignore_items = {}
+		_slot_stypes = [4, 6]
+		_book_skills = {}
+		_ce_item_info = {}
+		_gongfa_by_skill = {}
+		_gongfa_by_item = {}
+		_school_skills = {}
+		_state_specs = {}
+		_banned_items = {}
+		_view_cache = {}
 	var d := data()
 	if d.is_empty():
 		return
 	_index_ready = true
+	_ce_item_info["_ce_fixes"] = CE_BOOK_FIXES
 	var rules: Dictionary = d.get("rules", {})
 	var st_raw = rules.get("slot_stypes", [4, 6])
 	_slot_stypes = []
@@ -213,7 +231,7 @@ static func _scan_items() -> void:
 			if code == 43 and did > 0:
 				_book_skills[did] = true
 			elif code == 44 and did > 0 and ces is Array and did < ces.size() and ces[did] is Dictionary:
-				var ce_src: Dictionary = _build_ce_fix_view(did, ces[did]) if CE_FIX_IDS.has(did) else ces[did]
+				var ce_src: Dictionary = _build_ce_fix_view(did, ces[did]) if (CE_BOOK_FIXES and CE_FIX_IDS.has(did)) else ces[did]
 				var info := _scan_ce(ce_src, re_learn, re_var)
 				if info.is_empty():
 					continue
@@ -256,6 +274,7 @@ static func _scan_items() -> void:
 	_ce_item_info["_xinfa_ces"] = xinfa_ces
 	_ce_item_info["_xinfa_skill_to_ce"] = xinfa_s2c
 	_ce_item_info["_mastery_ces"] = mastery_ces
+	_ce_item_info["_ce_fixes"] = CE_BOOK_FIXES
 
 
 ## T956 返修 2：自动解析带正练/逆练/邪练选项的心法 CE 结构（各路学招、替换原招、前置与条件二选一招）
@@ -669,26 +688,55 @@ static func fill(d: Dictionary) -> void:
 			if xf_raw is Dictionary:
 				for ck in xf_raw.keys():
 					var ce_key := str(ck)
-					var ent = xf_raw[ck]
-					if not ce_key.is_valid_int() or not (ent is Dictionary):
+					if not ce_key.is_valid_int():
 						continue
-					var gr: Array[int] = []
-					for sid in ent.get("granted", []):
-						var id := int(sid)
-						if id > 0 and not gr.has(id):
-							gr.append(id)
-					gr.sort()
-					var rm: Array[int] = []
-					for sid in ent.get("removed", []):
-						var id := int(sid)
-						if id > 0 and not rm.has(id):
-							rm.append(id)
-					rm.sort()
-					xf_clean[ce_key] = {"route": int(ent.get("route", -1)), "granted": gr, "removed": rm}
+					var cleaned := _clean_xinfa_entry(xf_raw[ck])
+					if not cleaned.is_empty():
+						xf_clean[ce_key] = cleaned
 			if xf_clean.is_empty():
 				row.erase("xinfa")
 			else:
 				row["xinfa"] = xf_clean
+
+
+## T956 返修 3（P2-3）：清洗单条心法存档记录；类型不合法返回 {}（不升存档分区版本）
+static func _clean_xinfa_entry(raw) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var gr_raw = raw.get("granted", [])
+	var rm_raw = raw.get("removed", [])
+	if not (gr_raw is Array) or not (rm_raw is Array):
+		return {}
+	var gr: Array[int] = []
+	for x in gr_raw:
+		if x is int or x is float:
+			var id := int(x)
+			if id > 0 and not gr.has(id):
+				gr.append(id)
+	gr.sort()
+	var rm: Array[int] = []
+	for x in rm_raw:
+		if x is int or x is float:
+			var id := int(x)
+			if id > 0 and not rm.has(id):
+				rm.append(id)
+	rm.sort()
+	var rt_raw = raw.get("route", -1)
+	var rt := int(rt_raw) if (rt_raw is int or rt_raw is float) else -1
+	return {"route": rt, "granted": gr, "removed": rm}
+
+
+## T956 返修 3（P2-3）：共用读取某角色某心法 CE 的记录（逐项判类型，坏的当没有；begin / commit / item_learn_reason 共用）
+static func _read_xinfa_entry(s: XState, actor_id: int, ce_id: int) -> Dictionary:
+	if s == null or actor_id <= 0 or ce_id <= 0:
+		return {}
+	var row := _peek_actor(s, actor_id)
+	if row.is_empty():
+		return {}
+	var xf_map = row.get("xinfa")
+	if not (xf_map is Dictionary):
+		return {}
+	return _clean_xinfa_entry(xf_map.get(str(ce_id)))
 
 
 static func _peek_actor(s: XState, actor_id: int) -> Dictionary:
@@ -956,15 +1004,13 @@ static func item_learn_reason(a, item: Dictionary, s: XState = null) -> String:
 			for sid in slot_sids:
 				if act.has(sid):
 					return ""
-		# T956 返修 2：固定角色心法切换（CE_BOOK_FIXES 开着时）会先释放本书当前已占生效格，按净增格数放行
+		# T956 返修 2/3：固定角色心法切换（CE_BOOK_FIXES 开着时）会先释放本书当前已占生效格，按净增格数放行
 		var xinfa_ce := int(info.get("xinfa_ce", 0))
 		if CE_BOOK_FIXES and xinfa_ce > 0 and min_path_slots < 99:
 			var freed := 0
-			var row_xf := _peek_actor(s, target.actor_id)
-			var xf_map = row_xf.get("xinfa", {})
-			var ent = xf_map.get(str(xinfa_ce)) if xf_map is Dictionary else null
-			if ent is Dictionary:
-				for gsid in ent.get("granted", []):
+			var ent := _read_xinfa_entry(s, target.actor_id, xinfa_ce)
+			if not ent.is_empty():
+				for gsid in ent["granted"]:
 					if act.has(int(gsid)):
 						freed += 1
 			if freed > 0:
@@ -1765,13 +1811,38 @@ static func _resolve_xinfa_ce(ce_id: int, list: Array, start_idx: int, indent: i
 	return 0
 
 
+## T956 返修 3（P1-2）：绑定本次由背包物品预约触发的心法 CE 退书凭证（取实际使用的物品 ID 与用前持有数；一次性绑定防复用）
+static func bind_item_use(s: XState, ce_id: int) -> Dictionary:
+	if not CE_BOOK_FIXES or not on(s) or s == null or ce_id <= 0:
+		return {}
+	if not s.has_meta(XItemBagReturn.META):
+		return {}
+	var ctx = s.get_meta(XItemBagReturn.META)
+	if not (ctx is Dictionary) or bool(ctx.get("_xinfa_bound", false)):
+		return {}
+	if int(ctx.get("event", 0)) != ce_id:
+		return {}
+	var item = ctx.get("item")
+	var before = ctx.get("before")
+	if not (item is Dictionary) or not (before is Dictionary):
+		return {}
+	var iid := int(item.get("id", 0))
+	if iid <= 0 or not XItemBagReturn.item_calls(item, ce_id):
+		return {}
+	ctx["_xinfa_bound"] = true
+	return {"item_id": iid, "before_count": int(before.get("count", 0))}
+
+
 ## 心法 402 分支进入前调用（由 MVEventCore 触发）：暂撤本书旧路、暂还本书吃掉的原招，返回事务快照；西游档或关开关恒返回 {}
-static func xinfa_begin(s: XState, ce_id: int, list: Array, idx: int, choice: int, indent: int) -> Dictionary:
+static func xinfa_begin(s: XState, ce_id: int, list: Array, idx: int, choice: int, indent: int, refund_ctx: Dictionary = {}, allow_meta: bool = false) -> Dictionary:
 	if not CE_BOOK_FIXES or not on(s) or s == null:
 		return {}
 	var resolved := _resolve_xinfa_ce(ce_id, list, idx, indent)
 	if resolved <= 0:
 		return {}
+	var refund := refund_ctx
+	if allow_meta and refund.is_empty():
+		refund = bind_item_use(s, resolved)
 	var info: Dictionary = (_ce_item_info.get("_xinfa_ces", {}) as Dictionary).get(resolved, {})
 	var routes: Dictionary = info.get("routes", {})
 	if not routes.has(choice):
@@ -1785,25 +1856,44 @@ static func xinfa_begin(s: XState, ce_id: int, list: Array, idx: int, choice: in
 	if a == null:
 		return {}
 	var row := _peek_actor(s, aid)
-	var xf_map = row.get("xinfa", {})
-	var prev: Dictionary = xf_map.get(str(resolved), {}) if xf_map is Dictionary else {}
+	var prev := _read_xinfa_entry(s, aid, resolved)
 	var snap_skills: Array[int] = a.skill_ids.duplicate()
 	var snap_sealed: Array[int] = []
-	for sid in row.get("sealed", []):
-		snap_sealed.append(int(sid))
+	var raw_sealed = row.get("sealed", [])
+	if raw_sealed is Array:
+		for x in raw_sealed:
+			if x is int or x is float:
+				var sid := int(x)
+				if sid > 0 and not snap_sealed.has(sid):
+					snap_sealed.append(sid)
 	var had_prev := not prev.is_empty()
 	if had_prev:
-		for sid in prev.get("granted", []):
+		for sid in prev["granted"]:
 			var id := int(sid)
 			a.skill_ids.erase(id)
 			if not row.is_empty() and row.get("sealed") is Array:
 				(row["sealed"] as Array).erase(id)
-		for sid in prev.get("removed", []):
+		for sid in prev["removed"]:
 			var id := int(sid)
 			if not a.skill_ids.has(id):
 				a.skill_ids.append(id)
 		_refresh_actor(a)
 	var base_skills: Array[int] = a.skill_ids.duplicate()
+	var base_used := used_slots(a, s)
+	var route: Dictionary = routes[choice]
+	var route_need := 0
+	var alt_counted := false
+	var alt_learns: Array = route.get("alt_learns", [])
+	for lsid in route.get("learns", []):
+		var lid := int(lsid)
+		if not occupies_slot(lid) or base_skills.has(lid):
+			continue
+		if alt_learns.has(lid):
+			if not alt_counted:
+				alt_counted = true
+				route_need += 1
+		else:
+			route_need += 1
 	# 1386（CE 1336）正练门槛：已练过这本任意一路即算满足；若角色另处失去了 2199，临时放行并在提交时收回
 	var temp_prereq := 0
 	if resolved == 1336 and choice == 0 and had_prev and not a.skill_ids.has(2199):
@@ -1817,12 +1907,16 @@ static func xinfa_begin(s: XState, ce_id: int, list: Array, idx: int, choice: in
 		"snap_skills": snap_skills,
 		"snap_sealed": snap_sealed,
 		"base_skills": base_skills,
+		"base_used": base_used,
+		"route_need": route_need,
 		"had_prev": had_prev,
 		"temp_prereq": temp_prereq,
+		"refund": refund if int(refund.get("item_id", 0)) > 0 else {},
+		"slot_blocked": false,
 	}
 
 
-## 心法 402 分支退出后调用（由 MVEventCore 触发）：校验结果（前置不符或满格拦截则完整回滚），
+## 心法 402 分支退出后调用（由 MVEventCore 触发）：校验结果（前置不符或满格拦截则完整回滚、退回本次从背包用掉的那本书，满格切大路提示差几格），
 ## 成功时恢复被原版盲删循环误删的别处同号招、并把本书新路的 granted/removed 记进 flags.tianqi.secrets。
 static func xinfa_commit(s: XState, tx: Dictionary) -> void:
 	if not CE_BOOK_FIXES or not on(s) or s == null or tx.is_empty():
@@ -1876,6 +1970,27 @@ static func xinfa_commit(s: XState, tx: Dictionary) -> void:
 		if not row_rb.is_empty():
 			row_rb["sealed"] = (tx.get("snap_sealed", []) as Array).duplicate()
 		_refresh_actor(a)
+		# P1-2：仅从背包物品使用进来时按用前数量补回差额，原版已退的不重复退，非物品事件不退
+		var refund: Dictionary = tx.get("refund", {})
+		var ref_iid := int(refund.get("item_id", 0))
+		var ref_before := int(refund.get("before_count", -1))
+		if ref_iid > 0 and ref_before >= 0:
+			var cur_cnt := s.item_count(ref_iid)
+			if cur_cnt < ref_before:
+				s.gain_item(ref_iid, ref_before - cur_cnt)
+		# P2-2：满格切大路时统一按现有满格提示口径报差几格、须先封印几本
+		if prereq_ok:
+			var cap := limit(a, s)
+			var base_used := int(tx.get("base_used", 0))
+			var route_need := int(tx.get("route_need", 0))
+			if (cap > 0 and base_used + route_need > cap) or bool(tx.get("slot_blocked", false)):
+				var lack := maxi(1, base_used + route_need - cap) if cap > 0 else 1
+				var used_now := used_slots(a, s)
+				var fixed_aid := int(info.get("fixed_actor", 0))
+				var who := "%s（%s）" % [a.display_name(), tier_of(a, s)] if fixed_aid > 0 else tier_of(a, s)
+				var msg := "%s%s秘籍上限 %d（%d / %d，本路需 %d 格，差 %d 格），须先封印 %d 本" % [_cap_prefix(s), who, cap, used_now, cap, route_need, lack, lack]
+				XSound.system(3)
+				XToast.show_text(msg, true)
 		return
 	# 保护别处学的同号招：凡在 base_skills 中、且不属于本路合法替换原招（replace_forgets）却被原版 CE 误删的，一律还原
 	for bsid in base_skills:
@@ -1894,6 +2009,8 @@ static func xinfa_commit(s: XState, tx: Dictionary) -> void:
 		if not a.skill_ids.has(bid) and replace_forgets.has(bid) and not new_removed.has(bid):
 			new_removed.append(bid)
 	new_removed.sort()
+	# P2-3：共用读取入口预检并在写回前规整坏容器，不升存档分区版本
+	var _prev_ok := _read_xinfa_entry(s, aid, ce_id)
 	var row := _write_actor(s, aid)
 	if not (row.get("xinfa") is Dictionary):
 		row["xinfa"] = {}
@@ -1902,10 +2019,13 @@ static func xinfa_commit(s: XState, tx: Dictionary) -> void:
 		"granted": new_granted,
 		"removed": new_removed,
 	}
-	var sealed: Array = row.get("sealed", [])
-	for sid in sealed.duplicate():
-		if not a.skill_ids.has(int(sid)):
-			sealed.erase(sid)
+	var sealed_raw_val = row.get("sealed", [])
+	if sealed_raw_val is Array:
+		for sid in (sealed_raw_val as Array).duplicate():
+			if not (sid is int or sid is float) or not a.skill_ids.has(int(sid)):
+				(sealed_raw_val as Array).erase(sid)
+	else:
+		row["sealed"] = []
 	_refresh_actor(a)
 
 

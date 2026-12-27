@@ -837,6 +837,282 @@ func _test_r2_xinfa_and_mastery() -> void:
 		[bad_mask, lmask.size(), dt_ms])
 
 
+## 不自动补书的真实背包入口（直接消耗背包现有库存，便于精准断言用前/用后书数与 XToast 提示）
+func _bag_use_existing(s: XState, iid: int, actor_idx: int, choices: Array = []) -> Dictionary:
+	var rec := XDB.rec("Items", iid)
+	var scope := int(rec.get("scope", 0))
+	var cnt_before := s.item_count(iid)
+	XToast.shown.clear()
+	s.clear_common_event()
+	var page := XItemScene.new()
+	add_child(page)
+	await frames(3)
+	var sel_ok := _select_item(page, iid)
+	await frames(1)
+	page.skin._on_card_button(0)
+	await frames(1)
+	if scope in [7, 8, 9, 10, 11]:
+		page._actor = actor_idx
+		page._use()
+	var ce_id := s.peek_common_event()
+	page.queue_free()
+	await frames(2)
+	var host_toasts := []
+	if ce_id > 0:
+		var ce := XDB.rec("CommonEvents", ce_id)
+		var host := CEHost.new()
+		host.answers = choices.duplicate()
+		add_child(host)
+		s.clear_common_event()
+		var interp := MVInterpreter.new(host, 4, 0, ce.list)
+		interp.common_id = ce_id
+		await interp.run()
+		host_toasts = host.toasts.duplicate()
+		host.queue_free()
+		await frames(1)
+	return {
+		"sel_ok": sel_ok, "ce_id": ce_id,
+		"before": cnt_before, "after": s.item_count(iid),
+		"toasts": host_toasts, "xtoasts": XToast.shown.duplicate(),
+	}
+
+
+func _xinfa_ledger(s: XState, actor_id: int, ce_id: int) -> Dictionary:
+	return XTianqiSecrets._read_xinfa_entry(s, actor_id, ce_id)
+
+
+## 2D. T956 返修 3（P1-2/P2-2/P2-3/P3-3/P3-4）：全部手写期望值断言（不依赖被测代码解析出的 routes），
+## 逐条断言 书数、技能表、心法账 三样：1373 满 9/9 切大路、1390 缺前置、1386 各路、「我再想想」、77 共用事件、子事件直调、封印非空切路、坏数据容错与开关重建索引
+func _test_r3_refund_and_edges() -> void:
+	# (1) 1373 吕布满 9/9 切大路（手写期望值：逆练 4739 -> 满 9/9 切正练 4738+4768 差 1 格回滚、退书、写清差几格须先封印几本）
+	var s1 := _state(true, [6, 8, 9, 10, 11])
+	var lb := s1.actor(6)
+	lb.skill_ids.erase(4738); lb.skill_ids.erase(4768); lb.skill_ids.erase(4739)
+	lb.skill_ids.erase(4740); lb.skill_ids.erase(4767); lb.skill_ids.erase(4770)
+	if not lb.skill_ids.has(3519):
+		lb.skill_ids.append(3519)
+	s1.gain_item(1373, 3)
+	var r1_init := await _bag_use_existing(s1, 1373, 0, [1])  # 逆练 4739（占 1 格），书 3 -> 2
+	var cap_lb := XTianqiSecrets.limit(lb, s1)
+	var fillers := [4654, 4657, 4660, 4663, 4666, 4669, 4672, 4675, 4678, 4682]
+	for fid in fillers:
+		if XTianqiSecrets.used_slots(lb, s1) >= cap_lb:
+			break
+		if not lb.skill_ids.has(fid):
+			lb.skill_ids.append(fid)
+	var lb_used_full := XTianqiSecrets.used_slots(lb, s1)
+	var lb_skills_before: Array[int] = lb.skill_ids.duplicate()
+	lb_skills_before.sort()
+	var r1_big := await _bag_use_existing(s1, 1373, 0, [0])  # 正练大路（需 2 格），应回滚并退回 1373
+	var lb_skills_after: Array[int] = lb.skill_ids.duplicate()
+	lb_skills_after.sort()
+	var lb_led := _xinfa_ledger(s1, 6, 1058)
+	var toast_ok: bool = (r1_big.xtoasts as Array).any(func(t):
+		var st := str(t)
+		return st.contains("秘籍上限 9") and st.contains("本路需 2 格") and st.contains("差 1 格") and st.contains("须先封印 1 本"))
+	check("r3_1373_full_9_9_big_route_refund_toast_exact",
+		cap_lb == 9 and lb_used_full == 9 and int(r1_init.after) == 2
+		and int(r1_big.before) == 2 and int(r1_big.after) == 2
+		and lb_skills_after == lb_skills_before
+		and lb.skill_ids.has(4739) and lb.skill_ids.has(3519) and not lb.skill_ids.has(4738) and not lb.skill_ids.has(4768)
+		and lb_led == {"route": 1, "granted": [4739], "removed": []}
+		and toast_ok,
+		{"cap": cap_lb, "used": lb_used_full, "init": r1_init.after, "big": [r1_big.before, r1_big.after],
+			"led": lb_led, "xtoasts": r1_big.xtoasts})
+
+	# (2) 1390 晴明缺前置（手写期望值：首次缺 5434 退书＋空账；已有正练缺 5434 切逆练退书＋保住正练技能与心法账）
+	var s2 := _state(true, [33, 8, 9, 10, 11])
+	var qm := s2.actor(33)
+	for sid in [6918, 6919, 6920, 6921, 6922, 5434]:
+		qm.skill_ids.erase(sid)
+	for sid in [675, 676]:
+		if not qm.skill_ids.has(sid):
+			qm.skill_ids.append(sid)
+	s2.gain_item(1390, 2)
+	var r2_first := await _bag_use_existing(s2, 1390, 0, [1])  # 缺 5434，首次逆练失败
+	var ok2a: bool = int(r2_first.before) == 2 and int(r2_first.after) == 2 \
+		and not qm.skill_ids.has(6919) and qm.skill_ids.has(675) and qm.skill_ids.has(676) \
+		and _xinfa_ledger(s2, 33, 1342).is_empty()
+	var r2_zheng := await _bag_use_existing(s2, 1390, 0, [0])  # 正练成功（消耗 1 本，2 -> 1）
+	var qm_z_skills: Array[int] = qm.skill_ids.duplicate()
+	qm_z_skills.sort()
+	var r2_fail := await _bag_use_existing(s2, 1390, 0, [1])   # 再切逆练缺 5434，失败回滚退书（1 -> 1）
+	var qm_after_skills: Array[int] = qm.skill_ids.duplicate()
+	qm_after_skills.sort()
+	var qm_led := _xinfa_ledger(s2, 33, 1342)
+	check("r3_1390_missing_prereq_refund_skills_ledger_exact",
+		ok2a and int(r2_zheng.after) == 1 and int(r2_fail.before) == 1 and int(r2_fail.after) == 1
+		and qm_after_skills == qm_z_skills
+		and qm.skill_ids.has(6918) and qm.skill_ids.has(6921) and qm.skill_ids.has(6922)
+		and not qm.skill_ids.has(6919) and not qm.skill_ids.has(675) and not qm.skill_ids.has(676)
+		and qm_led == {"route": 0, "granted": [6918, 6921, 6922], "removed": [675, 676]},
+		{"ok2a": ok2a, "z": r2_zheng.after, "fail": [r2_fail.before, r2_fail.after], "led": qm_led})
+
+	# (3) 1386 大羿各路（手写期望值：无 2199 正练只退 1 次不退两次；有 2199 走 正 -> 逆 -> 邪 -> 正，每步核书数、技能表、心法账）
+	var s3 := _state(true, [59, 8, 9, 10, 11])
+	var dy := s3.actor(59)
+	for sid in [2199, 6901, 6902, 6903, 6904, 6905]:
+		dy.skill_ids.erase(sid)
+	s3.gain_item(1386, 5)
+	var r3_no := await _bag_use_existing(s3, 1386, 0, [0])  # 原版 126 已退 1 本，绝不能退成 6 本！
+	var ok3_no: bool = int(r3_no.before) == 5 and int(r3_no.after) == 5 \
+		and not dy.skill_ids.has(6901) and not dy.skill_ids.has(6904) and _xinfa_ledger(s3, 59, 1336).is_empty()
+	dy.skill_ids.append(2199)
+	var r3_z1 := await _bag_use_existing(s3, 1386, 0, [0])
+	var ok3_z1: bool = int(r3_z1.after) == 4 and dy.skill_ids.has(2199) and dy.skill_ids.has(6901) \
+		and not dy.skill_ids.has(6902) and not dy.skill_ids.has(6904) \
+		and _xinfa_ledger(s3, 59, 1336) == {"route": 0, "granted": [6901], "removed": []}
+	var r3_n := await _bag_use_existing(s3, 1386, 0, [1])
+	var ok3_n: bool = int(r3_n.after) == 3 and not dy.skill_ids.has(2199) and not dy.skill_ids.has(6901) \
+		and dy.skill_ids.has(6902) and dy.skill_ids.has(6904) \
+		and _xinfa_ledger(s3, 59, 1336) == {"route": 1, "granted": [6902, 6904], "removed": [2199]}
+	var r3_e := await _bag_use_existing(s3, 1386, 0, [2])
+	var ok3_e: bool = int(r3_e.after) == 2 and not dy.skill_ids.has(2199) and not dy.skill_ids.has(6902) and not dy.skill_ids.has(6904) \
+		and dy.skill_ids.has(6903) and dy.skill_ids.has(6905) \
+		and _xinfa_ledger(s3, 59, 1336) == {"route": 2, "granted": [6903, 6905], "removed": [2199]}
+	var r3_z2 := await _bag_use_existing(s3, 1386, 0, [0])
+	var ok3_z2: bool = int(r3_z2.after) == 1 and dy.skill_ids.has(2199) and dy.skill_ids.has(6901) \
+		and not dy.skill_ids.has(6903) and not dy.skill_ids.has(6905) \
+		and _xinfa_ledger(s3, 59, 1336) == {"route": 0, "granted": [6901], "removed": []}
+	check("r3_1386_all_routes_book_skills_ledger_exact",
+		ok3_no and ok3_z1 and ok3_n and ok3_e and ok3_z2,
+		[ok3_no, ok3_z1, ok3_n, ok3_e, ok3_z2, s3.item_count(1386), _xinfa_ledger(s3, 59, 1336)])
+
+	# (4) 「我再想想」（choice 3）：原版退 1 本，绝不退两次；技能表、心法账均不动
+	var dy_before_cancel: Array[int] = dy.skill_ids.duplicate()
+	dy_before_cancel.sort()
+	var r4_cancel := await _bag_use_existing(s3, 1386, 0, [3])
+	var dy_after_cancel: Array[int] = dy.skill_ids.duplicate()
+	dy_after_cancel.sort()
+	check("r3_cancel_choice_no_double_refund_exact",
+		int(r4_cancel.before) == 1 and int(r4_cancel.after) == 1
+		and dy_after_cancel == dy_before_cancel
+		and _xinfa_ledger(s3, 59, 1336) == {"route": 0, "granted": [6901], "removed": []},
+		[r4_cancel.before, r4_cancel.after, _xinfa_ledger(s3, 59, 1336)])
+
+	# (5) 77 与 1381 共用 CE 1088：用 77 缺 597 切逆练回滚时退回实际使用的 77（绝不误退 1381）
+	var s5 := _state(true, [30, 8, 9, 10, 11])
+	var xl := s5.actor(30)
+	for sid in [597, 4901, 4902, 4903, 4920, 4922, 824]:
+		xl.skill_ids.erase(sid)
+	s5.gain_item(77, 2)
+	var r5_77 := await _bag_use_existing(s5, 77, 0, [1])
+	check("r3_item77_shared_ce1088_refunds_77_not_1381",
+		int(r5_77.before) == 2 and int(r5_77.after) == 2 and s5.item_count(1381) == 0
+		and not xl.skill_ids.has(4902) and not xl.skill_ids.has(4922)
+		and _xinfa_ledger(s5, 30, 1088).is_empty(),
+		[r5_77.before, r5_77.after, s5.item_count(1381), _xinfa_ledger(s5, 30, 1088)])
+
+	# (6) 子事件（指令 117）直接调用心法 CE、没吃书：回滚绝不凭空发书（即使之前用过书也不串台）
+	var qm_cnt_before := s2.item_count(1390)
+	var qm_sk_before: Array[int] = qm.skill_ids.duplicate()
+	qm_sk_before.sort()
+	var sub_host1 := CEHost.new()
+	sub_host1.answers = [1]  # 晴明缺 5434，子事件 117 调 CE 1342 失败回滚
+	add_child(sub_host1)
+	var parent_interp1 := MVInterpreter.new(sub_host1, 4, 12, [
+		{"code": 117, "indent": 0, "parameters": [1342]},
+		{"code": 0, "indent": 0, "parameters": []},
+	])
+	await parent_interp1.run()
+	sub_host1.queue_free()
+	var qm_sk_after: Array[int] = qm.skill_ids.duplicate()
+	qm_sk_after.sort()
+	# 吕布满 9/9 切大路，通过子事件 117 调 CE 1058（背包 1373 先清到 0，断言绝不变成 1）
+	s1.gain_item(1373, -s1.item_count(1373))
+	var sub_host2 := CEHost.new()
+	sub_host2.answers = [0]
+	add_child(sub_host2)
+	var parent_interp2 := MVInterpreter.new(sub_host2, 4, 15, [
+		{"code": 117, "indent": 0, "parameters": [1058]},
+		{"code": 0, "indent": 0, "parameters": []},
+	])
+	await parent_interp2.run()
+	sub_host2.queue_free()
+	check("r3_subevent_117_never_refunds_books",
+		s2.item_count(1390) == qm_cnt_before and qm_sk_after == qm_sk_before
+		and _xinfa_ledger(s2, 33, 1342) == {"route": 0, "granted": [6918, 6921, 6922], "removed": [675, 676]}
+		and s1.item_count(1373) == 0 and lb.skill_ids.has(4739) and not lb.skill_ids.has(4738)
+		and _xinfa_ledger(s1, 6, 1058) == {"route": 1, "granted": [4739], "removed": []},
+		[s2.item_count(1390), qm_cnt_before, s1.item_count(1373), _xinfa_ledger(s1, 6, 1058)])
+
+	# (7) 封印非空时切路（无关已封完整保留；回滚完整还原；本书旧路若已封则切走清出 sealed）
+	var s7 := _state(true, [6, 8, 9, 10, 11])
+	s7.gold = 999999
+	var lb7 := s7.actor(6)
+	lb7.skill_ids.erase(4738); lb7.skill_ids.erase(4768); lb7.skill_ids.erase(4739)
+	if not lb7.skill_ids.has(3519):
+		lb7.skill_ids.append(3519)
+	# 先加 2 本无关秘籍并封印，使 sealed 非空 = [4654, 4657]
+	lb7.skill_ids.append(4654); lb7.skill_ids.append(4657)
+	XTianqiSecrets.seal(s7, lb7, 4654)
+	XTianqiSecrets.seal(s7, lb7, 4657)
+	s7.gain_item(1373, 4)
+	await _bag_use_existing(s7, 1373, 0, [1])  # 逆练 4739（书 4 -> 3）
+	# 填满 9/9 后切正练大路失败，检查 sealed=[4654,4657] 不丢且书退回 3
+	for fid in [4660, 4663, 4666, 4669, 4672, 4675, 4678, 4682]:
+		if XTianqiSecrets.used_slots(lb7, s7) >= 9:
+			break
+		lb7.skill_ids.append(fid)
+	var r7_rb := await _bag_use_existing(s7, 1373, 0, [0])
+	var ok7a: bool = int(r7_rb.after) == 3 and XTianqiSecrets.sealed_ids(lb7, s7) == [4654, 4657] \
+		and lb7.skill_ids.has(4739) and _xinfa_ledger(s7, 6, 1058) == {"route": 1, "granted": [4739], "removed": []}
+	# 腾出 1 格（封印 4660 -> sealed=[4654,4657,4660]，生效格 8/9），切正练大路成功（书 3 -> 2）
+	XTianqiSecrets.seal(s7, lb7, 4660)
+	var r7_ok := await _bag_use_existing(s7, 1373, 0, [0])
+	var ok7b: bool = int(r7_ok.after) == 2 and XTianqiSecrets.sealed_ids(lb7, s7) == [4654, 4657, 4660] \
+		and lb7.skill_ids.has(4738) and lb7.skill_ids.has(4768) and not lb7.skill_ids.has(4739) and not lb7.skill_ids.has(3519) \
+		and _xinfa_ledger(s7, 6, 1058) == {"route": 0, "granted": [4738, 4768], "removed": [3519]}
+	# 把本书旧路 4738 也封印后，再切回逆练：4738 从 sealed 清除，无关已封 [4654,4657,4660] 完好保留（书 2 -> 1）
+	XTianqiSecrets.seal(s7, lb7, 4738)
+	var r7_back := await _bag_use_existing(s7, 1373, 0, [1])
+	var ok7c: bool = int(r7_back.after) == 1 and XTianqiSecrets.sealed_ids(lb7, s7) == [4654, 4657, 4660] \
+		and lb7.skill_ids.has(4739) and lb7.skill_ids.has(3519) and not lb7.skill_ids.has(4738) and not lb7.skill_ids.has(4768) \
+		and _xinfa_ledger(s7, 6, 1058) == {"route": 1, "granted": [4739], "removed": []}
+	check("r3_nonempty_sealed_switch_and_rollback", ok7a and ok7b and ok7c,
+		[ok7a, ok7b, ok7c, XTianqiSecrets.sealed_ids(lb7, s7), _xinfa_ledger(s7, 6, 1058)])
+
+	# (8) P2-3：坏 xinfa 类型容错（begin / commit / item_learn_reason 共用读取，坏的当没有，不崩不报错）
+	var s8 := _state(true, [10, 8, 9, 11, 1])
+	var a8 := s8.actor(10)
+	var row8 := XTianqiSecrets._write_actor(s8, 10)
+	row8["xinfa"] = "corrupted_string"
+	var bad1 := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080).is_empty()
+	var _r8_1 := XTianqiSecrets.item_learn_reason(a8, XDB.rec("Items", 1378), s8)
+	row8["xinfa"] = {"1080": {"route": "bad", "granted": "not_array", "removed": []}}
+	var bad2 := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080).is_empty()
+	row8["xinfa"] = {"1080": {"route": 0, "granted": [null, "abc", 4802], "removed": [{}]}}
+	var clean3 := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080)
+	row8["xinfa"] = 12345
+	s8.gain_item(1378, 1)
+	var r8_use := await _bag_use_existing(s8, 1378, 0, [0])  # 坏容器下正常切路并重建合法字典
+	check("r3_p2_3_corrupt_xinfa_safe_read_write",
+		bad1 and bad2 and clean3 == {"route": 0, "granted": [4802], "removed": []}
+		and int(r8_use.after) == 0 and a8.skill_ids.has(4802)
+		and _xinfa_ledger(s8, 10, 1080) == {"route": 0, "granted": [4802], "removed": []},
+		[bad1, bad2, clean3, _xinfa_ledger(s8, 10, 1080)])
+
+	# (9) P3-3：CE_BOOK_FIXES 开关切换后 _ensure_index 自动重建（1881 含/不含 5204、1378 含/不含 4804 在 true/false 间准确切换）
+	_state(true)
+	XTianqiSecrets.CE_BOOK_FIXES = true
+	XTianqiSecrets._ensure_index()
+	var s1881_on: Array = XTianqiSecrets._ce_item_info[1881].skills.duplicate()
+	var s1378_on: Array = XTianqiSecrets._ce_item_info[1378].skills.duplicate()
+	XTianqiSecrets.CE_BOOK_FIXES = false
+	XTianqiSecrets._ensure_index()
+	var s1881_off: Array = XTianqiSecrets._ce_item_info[1881].skills.duplicate()
+	var s1378_off: Array = XTianqiSecrets._ce_item_info[1378].skills.duplicate()
+	XTianqiSecrets.CE_BOOK_FIXES = true
+	XTianqiSecrets._ensure_index()
+	var s1881_back: Array = XTianqiSecrets._ce_item_info[1881].skills.duplicate()
+	var s1378_back: Array = XTianqiSecrets._ce_item_info[1378].skills.duplicate()
+	check("r3_p3_3_ce_book_fixes_rebuilds_index",
+		s1881_on.has(5214) and not s1881_on.has(5204) and s1378_on.has(4804)
+		and s1881_off.has(5204) and not s1378_off.has(4804)
+		and s1881_back.has(5214) and not s1881_back.has(5204) and s1378_back.has(4804),
+		[s1881_on, s1881_off, s1881_back, s1378_on, s1378_off, s1378_back])
+
+
 ## 3. UI 交互与双端布局（1280×720 电脑 + 1560×720 手机横屏；Y 详情展开／收回；选人栏延迟展开）
 func _test_ui_layout_and_fold() -> void:
 	var s := _state(true, [1, 8, 9, 10, 11])
@@ -951,6 +1227,7 @@ func _run() -> void:
 	await _test_20_real_use()
 	await _test_r1_fixes()
 	await _test_r2_xinfa_and_mastery()
+	await _test_r3_refund_and_edges()
 	await _test_ui_layout_and_fold()
 	await _test_west_rollback_and_gains()
 	XUiSkin.motion_override = -1

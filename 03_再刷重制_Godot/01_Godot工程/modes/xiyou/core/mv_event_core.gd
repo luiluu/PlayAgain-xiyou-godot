@@ -99,8 +99,9 @@ var lottery_id := 0
 var save_bias := {}
 ## T446 P3-2：刚被秘籍格拦下的 318 指令位置，用于抑制紧随其后的伪成功 $.toaster（如 CE 1626「融合成功」）
 var _secret_blocked_index := -10
-## T956 返修 2：启封心法 402 路线事务快照（离开分支时提交／回滚；西游档恒为空）
+## T956 返修 2/3：启封心法 402 路线事务快照与本次物品预约退书凭证（绝不透传给 117 子游标；西游档恒为空）
 var _xinfa_tx := {}
+var item_use_refund := {}
 
 
 func state() -> XState:
@@ -310,7 +311,9 @@ func _execute(c: Dictionary):
 			if _branch.get(indent) != int(p[0]):
 				_skip_branch()
 			elif common_id > 0 or (p.size() > 1 and str(p[1]).contains("心法")):
-				_xinfa_tx = XTianqiSecrets.xinfa_begin(state(), common_id, list, index, int(p[0]), indent)
+				var allow_meta := _depth == 0 and _event_id() == 0 and item_use_refund.is_empty()
+				var ref_ctx := item_use_refund if (_depth == 0 and _event_id() == 0) else {}
+				_xinfa_tx = XTianqiSecrets.xinfa_begin(state(), common_id, list, index, int(p[0]), indent, ref_ctx, allow_meta)
 		403:
 			if _branch.get(indent) != -2:
 				_skip_branch()
@@ -500,8 +503,11 @@ func _execute(c: Dictionary):
 					var sec_reason := XTianqiSecrets.learn_reason(a, int(p[3]), state())
 					if not sec_reason.is_empty():
 						_secret_blocked_index = index
-						XSound.system(3)
-						XToast.show_text(sec_reason, true)
+						if _xinfa_tx.is_empty():
+							XSound.system(3)
+							XToast.show_text(sec_reason, true)
+						else:
+							_xinfa_tx["slot_blocked"] = true
 						continue
 					a.learn_skill(int(p[3]))
 				else:
