@@ -920,6 +920,63 @@ func _test_r3_refund_and_edges() -> void:
 		{"cap": cap_lb, "used": lb_used_full, "init": r1_init.after, "big": [r1_big.before, r1_big.after],
 			"led": lb_led, "xtoasts": r1_big.xtoasts})
 
+	# (1b) 返修 4：1373 逆练、满 9/9 切邪练，二选一招被秘籍格拦下＝整次失败（退书、原路与原招都在、账不变、写清差 1 格）
+	var s1b := _state(true, [6, 8, 9, 10, 11])
+	var lx := s1b.actor(6)
+	for sid in [4738, 4768, 4739, 4740, 4767, 4770]:
+		lx.skill_ids.erase(sid)
+	for sid in [3519, 2766, 2767]:
+		if not lx.skill_ids.has(sid):
+			lx.skill_ids.append(sid)
+	s1b.gain_item(1373, 2)
+	await _bag_use_existing(s1b, 1373, 0, [1])  # 逆练 4739，书 2 -> 1
+	for fid in fillers:
+		if XTianqiSecrets.used_slots(lx, s1b) >= 9:
+			break
+		if not lx.skill_ids.has(fid):
+			lx.skill_ids.append(fid)
+	var lx_used := XTianqiSecrets.used_slots(lx, s1b)
+	var lx_before: Array[int] = lx.skill_ids.duplicate()
+	lx_before.sort()
+	var r1b := await _bag_use_existing(s1b, 1373, 0, [2])
+	var lx_after: Array[int] = lx.skill_ids.duplicate()
+	lx_after.sort()
+	check("r4_1373_full_9_9_xie_alt_blocked_rolls_back",
+		lx_used == 9 and int(r1b.before) == 1 and int(r1b.after) == 1
+		and lx_after == lx_before
+		and lx.skill_ids.has(4739) and lx.skill_ids.has(3519) and lx.skill_ids.has(2766) and lx.skill_ids.has(2767)
+		and not lx.skill_ids.has(4740) and not lx.skill_ids.has(4767) and not lx.skill_ids.has(4770)
+		and _xinfa_ledger(s1b, 6, 1058) == {"route": 1, "granted": [4739], "removed": []}
+		and r1b.xtoasts == ["证道难度下吕布（弱者）秘籍上限 9（9 / 9，本路需 2 格，差 1 格），须先封印 1 本"],
+		{"used": lx_used, "books": [r1b.before, r1b.after], "led": _xinfa_ledger(s1b, 6, 1058), "xtoasts": r1b.xtoasts})
+
+	# (1c) 返修 4（P3-5）：sealed 里的脏值当没有，整个不是数组也不报错
+	var s1c := _state(true, [6, 8, 9, 10, 11])
+	s1c.gold = 999999
+	var ld := s1c.actor(6)
+	for sid in [4654, 4657]:
+		if not ld.skill_ids.has(sid):
+			ld.skill_ids.append(sid)
+	var row_d := XTianqiSecrets._write_actor(s1c, 6)
+	row_d["sealed"] = [null, "a", {}, [], "4657", true, 4654.0]
+	var d_ids := XTianqiSecrets.sealed_ids(ld, s1c)
+	var d_raw := XTianqiSecrets.sealed_raw(ld, s1c)
+	var d_is := [XTianqiSecrets.is_sealed(ld, 4654, s1c), XTianqiSecrets.is_sealed(ld, 4657, s1c)]
+	var d_seal := XTianqiSecrets.seal(s1c, ld, 4657)
+	var d_after := XTianqiSecrets.sealed_ids(ld, s1c)
+	row_d["sealed"] = "x"
+	var e_ids := XTianqiSecrets.sealed_ids(ld, s1c)
+	var e_seal := XTianqiSecrets.seal(s1c, ld, 4654)
+	var e_after := XTianqiSecrets.sealed_ids(ld, s1c)
+	var sec_f := {"actors": {"6": {"sealed": [null, {}, [], "4657", 4654.0]}}}
+	XTianqiSecrets.fill(sec_f)
+	check("r4_sealed_dirty_values_ignored",
+		d_ids == [4654] and d_raw == [4654.0] and d_is == [true, false]
+		and bool(d_seal.get("ok", false)) and d_after == [4654, 4657]
+		and e_ids == [] and bool(e_seal.get("ok", false)) and e_after == [4654]
+		and sec_f["actors"]["6"]["sealed"] == [4654],
+		[d_ids, d_raw, d_is, d_seal, d_after, e_ids, e_seal, e_after, sec_f])
+
 	# (2) 1390 晴明缺前置（手写期望值：首次缺 5434 退书＋空账；已有正练缺 5434 切逆练退书＋保住正练技能与心法账）
 	var s2 := _state(true, [33, 8, 9, 10, 11])
 	var qm := s2.actor(33)

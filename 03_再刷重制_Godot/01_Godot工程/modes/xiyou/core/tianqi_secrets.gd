@@ -671,13 +671,11 @@ static func fill(d: Dictionary) -> void:
 		if not (row is Dictionary):
 			actors[k] = {"sealed": [], "free_pick": false, "migrated": false}
 			continue
-		var raw = row.get("sealed", [])
 		var clean: Array[int] = []
-		if raw is Array:
-			for sid in raw:
-				var id := int(sid)
-				if id > 0 and not clean.has(id):
-					clean.append(id)
+		for sid in _sealed_values(row.get("sealed", [])):
+			var id := int(sid)
+			if id > 0 and not clean.has(id):
+				clean.append(id)
 		clean.sort()
 		row["sealed"] = clean
 		row["free_pick"] = bool(row.get("free_pick", false))
@@ -762,7 +760,19 @@ static func _write_actor(s: XState, actor_id: int) -> Dictionary:
 	var key := str(actor_id)
 	if not (actors.get(key) is Dictionary):
 		actors[key] = {"sealed": [], "free_pick": false, "migrated": false}
+	# T956 返修 4（P3-5）：写之前把脏封印表规整成干净数组（不是数组＝空表）
+	actors[key]["sealed"] = _sealed_values(actors[key].get("sealed", []))
 	return actors[key]
+
+
+## 封印表的共用读取：只认数字项，脏值当没有；不是数组＝空表。返回新数组
+static func _sealed_values(raw) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for x in raw:
+			if x is int or x is float:
+				out.append(x)
+	return out
 
 
 ## 该角色当前已封秘籍 ID（仅保留仍在 skill_ids 且占格的技能）
@@ -771,14 +781,11 @@ static func sealed_ids(a, s: XState = null) -> Array[int]:
 		return []
 	if s == null:
 		s = XState.current
-	var row := _peek_actor(s, a.actor_id)
-	var raw = row.get("sealed", [])
 	var out: Array[int] = []
-	if raw is Array:
-		for sid in raw:
-			var id := int(sid)
-			if id > 0 and a.skill_ids.has(id) and occupies_slot(id) and not out.has(id):
-				out.append(id)
+	for sid in sealed_raw(a, s):
+		var id := int(sid)
+		if id > 0 and a.skill_ids.has(id) and occupies_slot(id) and not out.has(id):
+			out.append(id)
 	out.sort()
 	return out
 
@@ -787,8 +794,7 @@ static func sealed_ids(a, s: XState = null) -> Array[int]:
 static func sealed_raw(a, s: XState = null) -> Array:
 	if not on(s) or not (a is XActor):
 		return []
-	var raw = _peek_actor(s if s != null else XState.current, a.actor_id).get("sealed", [])
-	return (raw as Array).duplicate() if raw is Array else []
+	return _sealed_values(_peek_actor(s if s != null else XState.current, a.actor_id).get("sealed", []))
 
 
 static func is_sealed(a, skill_id: int, s: XState = null) -> bool:
@@ -801,7 +807,7 @@ static func is_sealed(a, skill_id: int, s: XState = null) -> bool:
 	if not (raw is Array):
 		return false
 	for sid in raw:
-		if int(sid) == skill_id:
+		if (sid is int or sid is float) and int(sid) == skill_id:
 			return occupies_slot(skill_id)
 	return false
 
@@ -1537,7 +1543,8 @@ static func learned_skill(a, skill_id: int, s: XState = null) -> void:
 			a.skill_ids.erase(id)
 			var row := _peek_actor(s, a.actor_id)
 			if not row.is_empty():
-				var sealed: Array = row.get("sealed", [])
+				var sealed := _sealed_values(row.get("sealed", []))
+				row["sealed"] = sealed
 				if sealed.has(id):
 					sealed.erase(id)
 			removed = true
@@ -1575,7 +1582,9 @@ static func _dedup_actor_schools(a: XActor, s: XState) -> void:
 				best_act = cact
 		var any_active := list.any(func(x): return not is_sealed(a, int(x), s))
 		var row := _peek_actor(s, a.actor_id)
-		var sealed: Array = row.get("sealed", []) if not row.is_empty() else []
+		var sealed := _sealed_values(row.get("sealed", []))
+		if not row.is_empty():
+			row["sealed"] = sealed
 		for cid in list:
 			var id := int(cid)
 			if id == best_id:
@@ -1968,6 +1977,9 @@ static func xinfa_commit(s: XState, tx: Dictionary) -> void:
 				if occupies_slot(lid) and not a.skill_ids.has(lid) and not alt_learns.has(lid):
 					learned_ok = false
 					break
+	# T956 返修 4（P1-2）：有招被秘籍格拦下（二选一招不参加上面的学全判断）＝整次切路失败
+	if bool(tx.get("slot_blocked", false)):
+		learned_ok = false
 	if not learned_ok:
 		a.skill_ids = (tx.get("snap_skills", []) as Array).duplicate()
 		var row_rb := _peek_actor(s, aid)
