@@ -1004,6 +1004,7 @@ func _test_r3_refund_and_edges() -> void:
 		[r5_77.before, r5_77.after, s5.item_count(1381), _xinfa_ledger(s5, 30, 1088)])
 
 	# (6) 子事件（指令 117）直接调用心法 CE、没吃书：回滚绝不凭空发书（即使之前用过书也不串台）
+	XState.current = s2
 	var qm_cnt_before := s2.item_count(1390)
 	var qm_sk_before: Array[int] = qm.skill_ids.duplicate()
 	qm_sk_before.sort()
@@ -1015,10 +1016,13 @@ func _test_r3_refund_and_edges() -> void:
 		{"code": 0, "indent": 0, "parameters": []},
 	])
 	await parent_interp1.run()
+	var sub1_ran: bool = sub_host1.toasts.any(func(t): return str(t).contains("尸鬼尽封"))
 	sub_host1.queue_free()
 	var qm_sk_after: Array[int] = qm.skill_ids.duplicate()
 	qm_sk_after.sort()
-	# 吕布满 9/9 切大路，通过子事件 117 调 CE 1058（背包 1373 先清到 0，断言绝不变成 1）
+	# 吕布满 9/9 切大路，通过子事件 117 调 CE 1058（背包 1373 先清到 0，断言真走过回滚且绝不变成 1）
+	XState.current = s1
+	XToast.shown.clear()
 	s1.gain_item(1373, -s1.item_count(1373))
 	var sub_host2 := CEHost.new()
 	sub_host2.answers = [0]
@@ -1028,13 +1032,15 @@ func _test_r3_refund_and_edges() -> void:
 		{"code": 0, "indent": 0, "parameters": []},
 	])
 	await parent_interp2.run()
+	var sub2_ran: bool = XToast.shown.any(func(t): return str(t).contains("差 1 格"))
 	sub_host2.queue_free()
 	check("r3_subevent_117_never_refunds_books",
-		s2.item_count(1390) == qm_cnt_before and qm_sk_after == qm_sk_before
+		sub1_ran and sub2_ran
+		and s2.item_count(1390) == qm_cnt_before and qm_sk_after == qm_sk_before
 		and _xinfa_ledger(s2, 33, 1342) == {"route": 0, "granted": [6918, 6921, 6922], "removed": [675, 676]}
 		and s1.item_count(1373) == 0 and lb.skill_ids.has(4739) and not lb.skill_ids.has(4738)
 		and _xinfa_ledger(s1, 6, 1058) == {"route": 1, "granted": [4739], "removed": []},
-		[s2.item_count(1390), qm_cnt_before, s1.item_count(1373), _xinfa_ledger(s1, 6, 1058)])
+		[sub1_ran, sub2_ran, s2.item_count(1390), qm_cnt_before, s1.item_count(1373), _xinfa_ledger(s1, 6, 1058)])
 
 	# (7) 封印非空时切路（无关已封完整保留；回滚完整还原；本书旧路若已封则切走清出 sealed）
 	var s7 := _state(true, [6, 8, 9, 10, 11])
@@ -1081,16 +1087,20 @@ func _test_r3_refund_and_edges() -> void:
 	var _r8_1 := XTianqiSecrets.item_learn_reason(a8, XDB.rec("Items", 1378), s8)
 	row8["xinfa"] = {"1080": {"route": "bad", "granted": "not_array", "removed": []}}
 	var bad2 := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080).is_empty()
+	row8["xinfa"] = {"1080": {"route": "bad", "granted": [4802], "removed": []}}
+	var bad_rt := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080).is_empty()
+	row8["xinfa"] = {"1080": {}}
+	var bad_empty := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080).is_empty()
 	row8["xinfa"] = {"1080": {"route": 0, "granted": [null, "abc", 4802], "removed": [{}]}}
 	var clean3 := XTianqiSecrets._read_xinfa_entry(s8, 10, 1080)
 	row8["xinfa"] = 12345
 	s8.gain_item(1378, 1)
 	var r8_use := await _bag_use_existing(s8, 1378, 0, [0])  # 坏容器下正常切路并重建合法字典
 	check("r3_p2_3_corrupt_xinfa_safe_read_write",
-		bad1 and bad2 and clean3 == {"route": 0, "granted": [4802], "removed": []}
+		bad1 and bad2 and bad_rt and bad_empty and clean3 == {"route": 0, "granted": [4802], "removed": []}
 		and int(r8_use.after) == 0 and a8.skill_ids.has(4802)
 		and _xinfa_ledger(s8, 10, 1080) == {"route": 0, "granted": [4802], "removed": []},
-		[bad1, bad2, clean3, _xinfa_ledger(s8, 10, 1080)])
+		[bad1, bad2, bad_rt, bad_empty, clean3, _xinfa_ledger(s8, 10, 1080)])
 
 	# (9) P3-3：CE_BOOK_FIXES 开关切换后 _ensure_index 自动重建（1881 含/不含 5204、1378 含/不含 4804 在 true/false 间准确切换）
 	_state(true)

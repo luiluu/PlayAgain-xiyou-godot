@@ -699,12 +699,18 @@ static func fill(d: Dictionary) -> void:
 				row["xinfa"] = xf_clean
 
 
-## T956 返修 3（P2-3）：清洗单条心法存档记录；类型不合法返回 {}（不升存档分区版本）
+## T956 返修 3（P2-3）：清洗单条心法存档记录；逐项判类型，坏的返回 {} 当没有（不升存档分区版本）
 static func _clean_xinfa_entry(raw) -> Dictionary:
 	if not (raw is Dictionary):
 		return {}
-	var gr_raw = raw.get("granted", [])
-	var rm_raw = raw.get("removed", [])
+	var rt_raw = raw.get("route", null)
+	if not (rt_raw is int or rt_raw is float):
+		return {}
+	var rt := int(rt_raw)
+	if rt < 0:
+		return {}
+	var gr_raw = raw.get("granted", null)
+	var rm_raw = raw.get("removed", null)
 	if not (gr_raw is Array) or not (rm_raw is Array):
 		return {}
 	var gr: Array[int] = []
@@ -721,8 +727,6 @@ static func _clean_xinfa_entry(raw) -> Dictionary:
 			if id > 0 and not rm.has(id):
 				rm.append(id)
 	rm.sort()
-	var rt_raw = raw.get("route", -1)
-	var rt := int(rt_raw) if (rt_raw is int or rt_raw is float) else -1
 	return {"route": rt, "granted": gr, "removed": rm}
 
 
