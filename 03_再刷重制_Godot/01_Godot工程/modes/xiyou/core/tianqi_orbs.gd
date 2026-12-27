@@ -471,7 +471,7 @@ static func new_rec(id: int, t: Array) -> Dictionary:
 	note.append(_pos("所属共鸣：暂无"))
 	out["note"] = "\n".join(note)
 	out["meta"] = XTianqiSkills.parse_meta(out.note)
-	out["description"] = "%s（镶武器孔）\n%s\n所属共鸣：暂无" % [f.role, "；".join(fx)]
+	out["description"] = "%s（镶武器孔）\n%s\n所属共鸣：暂无" % [f.role, "\n".join(fx)]
 	_new_items[id] = out
 	return out
 
@@ -544,7 +544,8 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	var slot_short := "武器孔" if str(fam.get("slot", "")) == XOrbs.WEAPON_TYPE else "防具孔"
 	out["name"] = str(fam.name)
 	out["iconIndex"] = family_icon(fi)
-	var desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short], "；".join(fx)]
+	var desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short]]
+	desc_lines.append_array(fx)
 	desc_lines.append("所属共鸣：" + ("、".join(sets) if not sets.is_empty() else "暂无"))
 	out["description"] = "\n".join(desc_lines)
 	var head_lines := _strip_pos_lines(str(rec.get("note", "")))

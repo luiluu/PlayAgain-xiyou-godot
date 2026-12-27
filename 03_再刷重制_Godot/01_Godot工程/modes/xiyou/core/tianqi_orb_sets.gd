@@ -28,7 +28,7 @@ const SETS := [
 		"index": 0, "key": "fenlei", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成火焰或雷电伤害时，额外附带这次伤害%s%%的另一系伤害（火附雷、雷附火）",
-		"two_text": "火/雷伤害附带另一系伤害 3/5/6/8/10%",
+		"two_text": "火焰、雷电伤害附带另一系伤害 3/5/6/8/10%",
 		"three_text": "附伤提高到 6/8/10/12/15%",
 		"rule_text": "每人只生效一套；附伤不暴击、不触发元素效果、不二次附伤",
 	},
@@ -36,7 +36,7 @@ const SETS := [
 		"index": 1, "key": "mifeng", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成物理或奥术伤害时，无视目标%s%%的物理防御和魔法防御",
-		"two_text": "物理/奥术伤害无视双防 3/5/6/8/10%",
+		"two_text": "物理、奥术伤害无视双防 3/5/6/8/10%",
 		"three_text": "无视双防提高到 6/8/10/12/15%",
 		"rule_text": "每人只生效一套；计入无视防御总上限",
 	},
@@ -44,7 +44,7 @@ const SETS := [
 		"index": 2, "key": "hanyuan", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "造成寒冰伤害或受到攻击时，使目标物攻、魔攻和敏捷降低%s%%，持续2回合（首领减半）",
-		"two_text": "寒冰伤或受击降目标双攻、敏捷 2/3/5/6/8%（2 回合）",
+		"two_text": "寒冰伤害或受击降目标双攻、敏捷 2/3/5/6/8%（2 回合）",
 		"three_text": "降幅提高到 5/6/8/10/12%",
 		"rule_text": "每人只生效一套；首领减半，刷新不叠、持续伤不触发受击",
 	},
@@ -84,7 +84,7 @@ const SETS := [
 		"index": 7, "key": "leiming", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "造成雷电伤害或打出暴击时，震慑敌方全体，使其命中率降低%s%%，持续2回合（首领减半）",
-		"two_text": "雷电伤或暴击使敌方全体命中降 2/3/5/6/8%（2 回合）",
+		"two_text": "雷电伤害或暴击使敌方全体命中降 2/3/5/6/8%（2 回合）",
 		"three_text": "降幅提高到 5/6/8/10/12%",
 		"rule_text": "每人只生效一套；首领减半，刷新不叠加",
 	},
@@ -92,7 +92,7 @@ const SETS := [
 		"index": 8, "key": "yaoyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成物理、大地或神圣伤害时，自身双抗与减益抗性 +%s%%，持续 2 回合",
-		"two_text": "物/地/神圣伤使自身双防与减益抗性 +3/5/6/8/10%（2 回合）",
+		"two_text": "物理、大地、神圣伤害使自身双防与减益抗性 +3/5/6/8/10%（2 回合）",
 		"three_text": "加成提高到 6/8/10/12/15%",
 		"rule_text": "每人只生效一套；刷新不叠加",
 	},
@@ -243,11 +243,36 @@ static func shop_detail_kv(index: int, fam_names: Array) -> Array:
 	tier_spans.append(["，按组件中最低一颗", XUiSkin.TEXT_2])
 	return [
 		{"label": "组件", "text": "、".join(fam_names)},
-		{"label": "两件", "text": str(sp.two_text)},
-		{"label": "三件", "text": str(sp.three_text)},
+		{"label": "两件", "text": str(sp.two_text), "spans": _value_spans(str(sp.two_text))},
+		{"label": "三件", "text": str(sp.three_text), "spans": _value_spans(str(sp.three_text))},
 		{"label": "品阶", "text": " / ".join(tiers) + "，按组件中最低一颗", "spans": tier_spans},
 		{"label": "规则", "text": str(sp.rule_text)},
 	]
+
+
+## 效果行分色：五档数按品阶色（与「品阶」行对上），并列写的元素名各用自己的元素色（物理用全局的物理橙，元素表里那格近白、看不出）
+static func _value_spans(text: String) -> Array:
+	var re := RegEx.create_from_string("(\\d+(?:/\\d+){4}%)|(物理|火焰|寒冰|大地|雷电|奥术|神圣|黑暗)(?:伤害|(?=、))")
+	var out := []
+	var at := 0
+	for m in re.search_all(text):
+		if m.get_start() > at:
+			out.append([text.substr(at, m.get_start() - at), XUiSkin.TEXT])
+		at = m.get_end()
+		var nums := m.get_string(1)
+		if nums == "":
+			var el := m.get_string(2)
+			var idx := {"火焰": 2, "寒冰": 3, "大地": 4, "雷电": 5, "奥术": 7, "神圣": 8, "黑暗": 9}
+			out.append([m.get_string(), XStatText.COLORS.atk if el == "物理" else Color(XHelpCard.ELEMENT_COLORS[idx[el]])])
+			continue
+		var parts := nums.trim_suffix("%").split("/")
+		for i in parts.size():
+			if i > 0:
+				out.append(["/", XUiSkin.TEXT_2])
+			out.append([parts[i] + ("%" if i == parts.size() - 1 else ""), XOrbs.tier_color(i + 1)])
+	if at < text.length():
+		out.append([text.substr(at), XUiSkin.TEXT])
+	return out
 
 
 ## 宝珠坊详情页行

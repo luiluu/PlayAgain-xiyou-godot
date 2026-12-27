@@ -98,7 +98,7 @@ func _run() -> void:
 	_check("tq_new_item_refund", XOrbs.refund(3305) == 31 and XOrbs.is_orb_item(3306))
 	var r1 := XDB.rec("Items", 2947)
 	_check("tq_item_text", str(r1.note).contains("text=物理伤害+3% size=") and not str(r1.note).contains("text=物理伤害+10% size=")
-		and str(r1.note).contains("Element Amplify 1: +10%") and str(r1.description).contains("物理伤害+3%；物理攻击+1%"), r1.description)
+		and str(r1.note).contains("Element Amplify 1: +10%") and str(r1.description).contains("\n物理伤害+3%\n物理攻击+1%\n"), r1.description)
 
 	# 镶嵌：存档写原表、读按新表
 	var g := _blade(s, "a")
@@ -432,7 +432,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 			var desc := str(rec.get("description", ""))
 			var note := str(rec.get("note", ""))
 			var slot_short := "武器孔" if str(fam.slot) == XOrbs.WEAPON_TYPE else "防具孔"
-			var want_desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short], "；".join(fx),
+			var want_desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short], "\n".join(fx),
 				"所属共鸣：" + ("、".join(want_sets) if not want_sets.is_empty() else "暂无")]
 			var want_desc := "\n".join(want_desc_lines)
 			if str(rec.get("name", "")) != want_name or int(rec.get("iconIndex", 0)) != want_icon or desc != want_desc \
@@ -598,6 +598,39 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 		and (cd_r5.subtitle_spans[1][1] as Color).is_equal_approx(XUiSkin.quality_color(5))
 		and tier_row_spans.size() >= 10 and (tier_row_spans[0][1] as Color).is_equal_approx(XUiSkin.quality_color(1)),
 		[cd_r5.title, cd_r5.subtitle, cd_r5.get("subtitle_spans"), tier_row_spans])
+	# T966 收口：两件／三件的五档数逐个用品阶色、任何宽度都不拆行；并列元素写全、各用自己的颜色
+	var span_bad := []
+	var span_font := XUiSkin.font("body")
+	for si in 10:
+		var kvs := XTianqiOrbSets.shop_detail_kv(si, ["甲", "乙", "丙"])
+		for row_i in [1, 2]:
+			var txt := str(kvs[row_i].text)
+			var sp_list: Array = kvs[row_i].spans
+			if "".join(PackedStringArray(sp_list.map(func(p): return str(p[0])))) != txt:
+				span_bad.append([si, "join", txt])
+			var nums := RegEx.create_from_string("\\d+(?:/\\d+){4}%").search(txt)
+			var cols := []
+			for p in sp_list:
+				if RegEx.create_from_string("^\\d+%?$").search(str(p[0])) != null:
+					cols.append(p[1])
+			if nums == null or cols != range(1, 6).map(func(r): return XOrbs.tier_color(r)):
+				span_bad.append([si, "tier_color", txt, cols])
+				continue
+			for w in range(150, 330, 6):
+				var cuts := XSkinText.wrap_ranges(txt, span_font, XUiSkin.FS_AUX, float(w)).map(func(rg): return rg.x)
+				if cuts.any(func(c): return c > nums.get_start() and c < nums.get_end()):
+					span_bad.append([si, "split", w, txt])
+					break
+	var yy: Array = XTianqiOrbSets.shop_detail_kv(8, ["甲", "乙", "丙"])[1].spans
+	var el_cols := {}
+	for p in yy:
+		el_cols[str(p[0])] = p[1]
+	_check("t966_set_value_spans", span_bad.is_empty()
+		and el_cols.get("物理") == XStatText.COLORS.atk
+		and el_cols.get("大地") == Color(XHelpCard.ELEMENT_COLORS[4])
+		and el_cols.get("神圣伤害") == Color(XHelpCard.ELEMENT_COLORS[8]), [span_bad, el_cols])
+	_check("t966_card_attr_one_per_line",
+		str(cd_r5.desc).contains("\n物理伤害+10%\n物理攻击+6%\n") and not str(cd_r5.desc).contains("；"), cd_r5.desc)
 	_check("t966_plain_names_confirm_and_sell",
 		XOrbs.plain_name(2966, s) == "黑岩（神耀）" and XOrbs.plain_name(3031, s) == "神秘珠·原初"
 		and dis_confirm_body.contains("斩铁（神耀）") and dis_confirm_body.contains("分解 1 颗 → 宝珠残片 +31"),

@@ -79,7 +79,8 @@ static func _in_token(seg: String, i: int) -> bool:
 		return false
 	var a := seg[i - 1]
 	var b := seg[i]
-	if XTianqi.active(XState.current) and _KEEP_PAIRS.has(a + b):
+	if XTianqi.active(XState.current) and (_KEEP_PAIRS.has(a + b) or (b == "/" and _is_digit(a)) \
+			or (a == "/" and _is_digit(b) and i >= 2 and (_is_digit(seg[i - 2]) or seg[i - 2] == "%"))):   # T966：五档数「3/5/6/8/10%」整串不拆行
 		return true
 	if _is_alnum(a) and (_is_alnum(b) or b == "%"):
 		return true
