@@ -267,6 +267,7 @@ func _state(tianqi: bool) -> XState:
 	for i in range(1, 9):
 		s.flags["DCultyL%d" % i] = i == legacy
 	s.map_id = 4
+	s.random_master = "6070000000000001"  # T821 P3-3：固定主随机种子，避免按段异化随机触发导致 t879.floor.line_death_ 时红时绿
 	XState.current = s
 	return s
 
@@ -568,6 +569,7 @@ func _state_d(tianqi: bool, dk: String) -> XState:
 	for i in range(1, 9):
 		s.flags["DCultyL%d" % i] = i == legacy
 	s.map_id = 4
+	s.random_master = "6070000000000001"  # T821 P3-3：固定主随机种子，避免按段异化随机触发导致 t879.floor.line_death_ 时红时绿
 	XState.current = s
 	return s
 
@@ -662,6 +664,8 @@ func _floor_by() -> void:
 	# 骑士线剧情战：死亡线两场单独写层，不跟勇者之塔变 16；别的线照地图。同一个敌群平常打还是 16
 	var lw = st.flags.tianqi.get("line", "")
 	for q in [["death", "omen", 291, 82, 5, "preset"], ["death", "spread", 294, 84, 5, "preset"], ["death", "", 291, 82, 16, "map"], ["war", "omen", 30, 13, 6, "map_name"], ["plague", "spread", 248, 61, 7, "map_name"]]:
+		st.random_master = "6070000000000001"
+		st.battle_serial = 0
 		st.flags.tianqi["line"] = q[0]
 		st.map_id = int(q[3])
 		if q[1] != "":

@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## 一、装备与作用域（第 5 条）
 ##   装备实例上 tianqi_exclusive: {key}；只认武器、副手两格（rules.slots），两格同一条只算一条。
-##   生效＝模块开（ENABLED，O-524）＋天启篇档＋（发行另要 XTianqi.RELEASE_OPEN）＋这条开着（entries[key].enabled；T900 起除莉娜 w48「燃血」都开，她等 T910）＋
+##   生效＝模块开（ENABLED，O-524）＋天启篇档＋（发行另要 XTianqi.RELEASE_OPEN）＋这条开着（entries[key].enabled；T900 起其余词条打开，T910 重做 w48「燃血」后全表打开）＋
 ##   装的人是本人（entries[key].actor）＋他在场上（logic.actors；助力位没上场不生效）＋活着。
 ##   每人的库存、格数、标签放在本场 unit 里，换装、离场、倒下、战斗结束都清（unit 每次取都对一遍签名，变了就从零起）。
 ## 二、根与五类事件（第 2 条）
@@ -615,7 +615,7 @@ static func finish_targets(logic) -> Array:
 
 ## 专属上的减益挂到首领身上的回合数：控制向下取半（0＝不挂），普通减益向上取半、至少 1 回合；不是首领原样
 static func boss_turns(e, state_id: int, n: int) -> int:
-	if not (e is XEnemy) or not e.boss_difficulty_boss or n <= 0:
+	if not (e is XEnemy) or n <= 0 or not XTianqiCombat.boss_or(e, e.boss_difficulty_boss):
 		return n
 	if XEnemy.boss_control_state(state_id):
 		return n / 2
@@ -1005,7 +1005,7 @@ static func snapshot_states(b) -> Array:
 
 
 static func _boss(b) -> bool:
-	return b is XEnemy and b.boss_difficulty_boss
+	return b is XEnemy and XTianqiCombat.boss_or(b, b.boss_difficulty_boss)
 
 
 ## XBattler.add_new_state(1) 清状态之前

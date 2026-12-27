@@ -304,11 +304,13 @@ func _run() -> void:
 	_wear(ally, [])
 	var ally_dark_base := float(_calc(ally, e, sk_dark, lg).settled)
 	var m210 := XTianqiSuits.attack_mult(a, e, 9, sk_dark, {"tianqi_logic": lg})
+	e.boss_difficulty_boss = true  # T945：按首领抽的弱抗牌组和小怪不同，首领那一格跟首领自己的底比
+	var boss_dark_base := float(_calc(ally, e, sk_dark, lg).settled)
 	e.boss_difficulty_boss = false
 	XTianqiSuits.sig_debug_state(lg).yunya[e] = {"turns": 2, "pct": 10}
 	var ally_dark_norm := float(_calc(ally, e, sk_dark, lg).settled) / ally_dark_base
 	e.boss_difficulty_boss = true
-	var ally_dark_boss := float(_calc(ally, e, sk_dark, lg).settled) / ally_dark_base
+	var ally_dark_boss := float(_calc(ally, e, sk_dark, lg).settled) / boss_dark_base
 	e.boss_difficulty_boss = false
 	XTianqiSuits.end_turn(lg)
 	XTianqiSuits.end_turn(lg)

@@ -637,7 +637,7 @@ static func _is_abyss_or_elite(logic, s: XState) -> bool:
 		var cls := XTianqiSegAlien.class_of(e)
 		if cls in ["abyss", "very_rare", "rare", "guardian"]:
 			return true
-		if XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e):
+		if XTianqiCombat.boss_or(e, XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e)):  # 结算时敌人已倒下，XBossStatus.is_boss 只认活着的
 			return true
 	return false
 
@@ -645,7 +645,7 @@ static func _is_abyss_or_elite(logic, s: XState) -> bool:
 static func _is_dungeon_boss(logic, s: XState) -> bool:
 	var in_dun := int(s.variable(XDungeon.VAR_INSIDE)) > 0
 	for e in logic.enemies:
-		if not e.hidden and (XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e)):
+		if not e.hidden and XTianqiCombat.boss_or(e, XZhenqi.is_boss_enemy(e) or XBossStatus.is_boss(e)):
 			return in_dun or not XAbyssMerchant.LAYERS.has(int(s.map_id))
 	return false
 

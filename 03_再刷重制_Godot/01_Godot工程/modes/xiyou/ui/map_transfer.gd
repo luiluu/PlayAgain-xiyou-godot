@@ -37,6 +37,8 @@ static var DETAIL_LOCKS_DROPS := true
 ## 现在掉落页里再点一次选中的地图名、或点底部提示行＝按 F；点别的地图名回到列表并选中它；提示写「再点地图名传送」。
 ## 设 false 恢复原版（只有 F 键能传送）。
 static var TAP_TRANSFER := true
+## T959：启封掉落物详情改走 XSkinDropDetail（不透明实底＋复用背包卡片＋可滚动）；false 回退原 _paint_detail。西游档恒走旧窗。
+static var DETAIL_V2 := true
 const PARAM_NAMES := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
 var background: Texture2D
 var mode := "list"                   # list / drops / detail / confirm
@@ -59,6 +61,7 @@ var list_win: XMVWindow
 var list_pager: XListPager   # T050 翻页件（新界面关着时为 null）
 var info_win: XMVWindow
 var detail_win: XMVWindow
+var detail_panel: XSkinDropDetail
 var confirm_win: XMVWindow
 var _header: Control
 var _hints: XSkinKeyHints
@@ -139,6 +142,8 @@ func _relayout_skin() -> void:
 		_header.position = Vector2.ZERO
 		_header.size = Vector2(vs.x, top_y)
 		_header.queue_redraw()
+	if detail_panel != null:
+		detail_panel._relayout()
 	_sync_hints()
 	_layout_pages()
 	_refresh_list()
@@ -163,6 +168,10 @@ func _draw_header() -> void:
 func _sync_hints() -> void:
 	if _hints == null or not XUiSkin.on():
 		return
+	if _detail_v2_on() and mode == "detail":
+		_hints.visible = false
+		return
+	_hints.visible = true
 	var arr := []
 	match mode:
 		"list":
@@ -406,6 +415,29 @@ func _paint_info(c: XMVCanvas) -> void:
 		c.text(t, w - tw, c.size.y - (LH if on else LH * 2), tw, "right", XUiSkin.TEXT_2 if on else XUI.TEXT)
 
 
+## T959：启封掉落列表单格排版（给掉率留够宽，名字放不下先微缩再末尾省略，绝不压掉率、绝不切数字；掉率走 XMapTransfer.format_drop_rate）
+static func fit_drop_cell(item: Dictionary, rate_or_drop, cell_w: float) -> Dictionary:
+	var body := XUiSkin.font("body")
+	var num := XUiSkin.font("num")
+	var rate_str := XMapTransfer.format_drop_rate(rate_or_drop) if rate_or_drop is Dictionary else XMapTransfer.format_drop_rate({"rate": float(rate_or_drop)})
+	var rate_fs := 18
+	var right_pad := 6.0
+	var gap := 8.0
+	var name_off_x := 38.0
+	var rate_w := ceilf(num.get_string_size(rate_str, HORIZONTAL_ALIGNMENT_LEFT, -1, rate_fs).x) + 2.0
+	var rate_off_x := maxf(name_off_x + 24.0 + gap, cell_w - right_pad - rate_w)
+	var max_name_w := maxf(24.0, rate_off_x - gap - name_off_x)
+	var full_name := XQuality.stars(item) + str(item.get("name", ""))
+	var fit := XSkinList.fit_text(body, full_name, max_name_w, 19, 15)
+	var show_name := str(fit[0])
+	var name_fs := int(fit[1])
+	var name_w := body.get_string_size(show_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x
+	return {
+		"name": show_name, "name_fs": name_fs, "name_w": name_w, "name_x": name_off_x,
+		"rate": rate_str, "rate_fs": rate_fs, "rate_w": rate_w, "rate_x": rate_off_x,
+	}
+
+
 func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void:
 	var on := XUiSkin.on()
 	if on:
@@ -417,6 +449,16 @@ func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void
 		c.draw_style_box(slot, r)
 	var item: Dictionary = d.item
 	c.icon(int(item.get("iconIndex", 0)), r.position.x + (4.0 if on else 0.0), r.position.y + (2.0 if on else 0.0))
+	var color := XQuality.list_color(item)
+	if on and _detail_v2_on():
+		var lay := fit_drop_cell(item, d, r.size.x)
+		var show_name := str(lay.name)
+		var name_fs := int(lay.name_fs)
+		var rate_fs := int(lay.rate_fs)
+		var mid_y := r.position.y + r.size.y / 2.0
+		XUiSkin.ds(c, XUiSkin.font("body"), Vector2(r.position.x + float(lay.name_x), mid_y + name_fs * 0.36), show_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs, XEnemy.name_color(show_name, difficulty, color))
+		XUiSkin.ds(c, XUiSkin.font("num"), Vector2(r.position.x + float(lay.rate_x), mid_y + rate_fs * 0.36), str(lay.rate), HORIZONTAL_ALIGNMENT_LEFT, -1, rate_fs, XUiSkin.GOLD_LIGHT)
+		return
 	var name := str(item.get("name", ""))
 	if name.length() > 12:
 		name = name.substr(0, 11) + ("…" if on else "...")
@@ -424,7 +466,6 @@ func _paint_drop(c: XMVCanvas, d: Dictionary, r: Rect2, difficulty: int) -> void
 		# 星级（v0.18 在名字前）：starScope 只在画出的文字正好是 item.name 时加星，截断的名字不加
 		name = XQuality.stars(item) + name
 	# 西游 v0.18：掉落名字与列表一样，有品质按七档色，否则按 <ici>
-	var color := XQuality.list_color(item)
 	var name_x := r.position.x + (38.0 if on else 32.0)
 	var rate_w := 64.0 if on else 60.0
 	c.text(name, name_x, r.position.y, r.size.x - (name_x - r.position.x) - rate_w, "left", XEnemy.name_color(name, difficulty, color))
@@ -637,6 +678,19 @@ func _drop_move(dir: String) -> void:
 	_refresh_info()
 
 
+func _detail_v2_on() -> bool:
+	return DETAIL_V2 and XTianqi.active(XState.current)
+
+
+func _ensure_detail_panel() -> XSkinDropDetail:
+	if detail_panel == null:
+		detail_panel = XSkinDropDetail.new()
+		detail_panel.visible = false
+		detail_panel.closed.connect(close_detail)
+		add_child(detail_panel)
+	return detail_panel
+
+
 func open_detail() -> void:
 	var d := selected_drop()
 	if d.is_empty() or (d.item as Dictionary).is_empty():
@@ -644,6 +698,13 @@ func open_detail() -> void:
 		return
 	_detail = d
 	mode = "detail"
+	if _detail_v2_on():
+		detail_win.openness = 0
+		detail_win.visible = false
+		_ensure_detail_panel().open_for(d)
+		_sync_hints()
+		XSound.system(1)
+		return
 	detail_win.visible = true
 	detail_win.openness = 0
 	detail_win.open()
@@ -653,6 +714,8 @@ func open_detail() -> void:
 
 
 func close_detail() -> void:
+	if detail_panel != null and detail_panel.visible:
+		detail_panel.close()
 	detail_win.openness = 0
 	detail_win.visible = false
 	mode = "drops"
@@ -743,6 +806,10 @@ func ok() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode == "detail" and detail_panel != null and detail_panel.visible:
+		if detail_panel.handle_input(event):
+			XKeyMap.handled(self)
+		return
 	var key := event as InputEventKey
 	var pressed_key := key != null and key.pressed and not key.echo
 	var handled := true
@@ -839,6 +906,14 @@ func _gui_input(event: InputEvent) -> void:
 					_select(i)
 			elif TAP_TRANSFER and mode == "drops" and info_r.has_point(p) and p.y >= info_r.end.y - pad.y - LH:
 				_tap_transfer()
+			elif _detail_v2_on() and mode == "drops" and info_r.has_point(p):
+				var local_p := p - info_r.position - pad
+				for di in drop_rects.size():
+					if (drop_rects[di] as Rect2).has_point(local_p):
+						drop_index = di
+						_refresh_info()
+						open_detail()
+						break
 			elif mode == "confirm" and confirm_r.has_point(p):
 				var row := floori(((p - confirm_r.position - pad).y - LH - 12) / LH)
 				if row == confirm_index:

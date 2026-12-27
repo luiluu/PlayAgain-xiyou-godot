@@ -76,6 +76,7 @@ static func _snapshot_outer_battle() -> Dictionary:
 		"ebook_enemies": XEnemyBook._battle_enemies.duplicate(),
 		"se_stack": XStateEffects._stack.duplicate(),
 		"se_reserves": XStateEffects._reserves.duplicate(),
+		"se_reserve_hands": XStateEffects._reserve_hands.duplicate(),
 		"se_forces": XStateEffects._forces.duplicate(),
 		"se_units": XStateEffects.battle_units.duplicate(),
 		"se_turn": XStateEffects.battle_turn,
@@ -111,6 +112,7 @@ static func _restore_outer_battle(ctx: Dictionary) -> void:
 	XEnemyBook._battle_enemies = ctx.ebook_enemies
 	XStateEffects._stack = ctx.se_stack
 	XStateEffects._reserves = ctx.se_reserves
+	XStateEffects._reserve_hands = ctx.se_reserve_hands
 	XStateEffects._forces = ctx.se_forces
 	XStateEffects.battle_units = ctx.se_units
 	XStateEffects.battle_turn = ctx.se_turn
