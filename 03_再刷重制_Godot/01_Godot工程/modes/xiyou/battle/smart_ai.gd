@@ -824,14 +824,98 @@ func tq_hits(a: XBattler, rec: Dictionary) -> float:
 	return XTianqiAttackLine.effective(logic, a, rec, float(maxi(1, n))) * seq_hits(a, rec)  # T863：多打的几下按比例折
 
 
+## 不暴击的一次施放总伤：原招打 t，加上装备配书特效（再次释放／追放／挂状态）落在 t 身上的那份（t 是主目标）
 func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
+	var v := _core_damage(a, t, rec)
+	return v + gear_add(a, t, t, rec, false) if v > 0.0 else v
+
+
+## T962 返修（P2-1）：装备配书特效的估伤方案（XTianqiGearBookFx.ai_plan），一次选招里每招只取一次。西游档、没穿的恒空
+var _gear_plans := {}
+
+
+func _gear_plan(a: XBattler, rec: Dictionary) -> Dictionary:
+	if not a is XActor or not int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
+		return {}
+	var key := "%d|%d|%d" % [a.get_instance_id(), int(rec.get("id", 0)), _view]
+	if not _gear_plans.has(key):
+		_gear_plans[key] = {} if is_item(rec) else XTianqiGearBookFx.ai_plan(a, rec)
+	return _gear_plans[key]
+
+
+## 主目标是 main 时，这批特效落在 o 身上的伤害（原招本身不算）。expect＝false 按不暴击（对实战非暴击伤害）；true 计暴击、命中（选招用）。
+## 原招原目标重放只跟着主目标（全体招由调用方逐个目标当主目标算）；追放按那一招自己的范围：全体人人有、随机按人数均摊、单体只给主目标。
+## 状态按 XExtDot.expected_tick 算下一次回合末那一跳，已经挂着同一状态的不再计（不叠层）。首放引出的元素易伤、打倒后改指别人都不估
+func gear_add(a: XBattler, main: XBattler, o: XBattler, rec: Dictionary, expect: bool) -> float:
+	var plan := _gear_plan(a, rec)
+	if plan.is_empty():
+		return 0.0
+	var out := 0.0
+	var ticks: Array = plan.states.duplicate()
+	for sub in plan.subs:
+		var sr: Dictionary = sub.rec
+		var share := 1.0 if is_same(o, main) else 0.0
+		if not sub.same:
+			if for_random(sr):
+				share = num_targets(sr) / maxf(1.0, logic.alive(logic.enemies).size())
+			elif for_all(sr):
+				share = 1.0 if is_same(o, main) or not XTianqiSkills.splits(sr) else XTianqiSkills.sub_ratio(a, o, sr)
+		if share <= 0.0:
+			continue
+		var force := false
+		if float(sub.crit_hp) > 0.0:  # 大地祭祀：再放时看的是首放打完以后的血线
+			force = (o.hp - _cast_value(a, o, rec, expect)) / maxf(1.0, o.mhp) < float(sub.crit_hp)
+		out += _cast_value(a, o, sr, expect, force) * float(sub.times) * share
+		for e in sr.get("effects", []):
+			if int(e.code) == 21 and float(e.value1) >= 1.0 and not ticks.has(int(e.dataId)):
+				ticks.append(int(e.dataId))
+	for id in ticks:
+		if not o.is_state_affected(int(id)):
+			out += XExtDot.expected_tick(logic, a, o, int(id))
+	return out
+
+
+## 一招单放一次打 t 的伤害（不含再次释放／追放）
+func _cast_value(a: XBattler, t: XBattler, rec: Dictionary, expect: bool, force_crit := false) -> float:
+	if not previewed(rec):
+		return _core_damage(a, t, rec)
+	var parts := _parts(a, t, rec)
+	if parts.is_empty():
+		return 0.0
+	var raw := maxf(0.0, float(parts.raw))
+	if not expect and not force_crit:
+		return eval_core().hit_value(a, t, rec, raw) * float(parts.repeats) * _temp_rate(a, rec, float(parts.repeats))
+	if force_crit:
+		var d := eval_core().hit_detail(a, t, rec, raw)
+		return maxf(0.0, float(d.value)) * maxf(1.0, float(d.criticalIf)) * float(parts.repeats)
+	return eval_core().expected_damage(a, t, rec, raw, float(parts.repeats)) * _temp_rate(a, rec, float(parts.repeats), t)
+
+
+## 临时增幅的加段（风动法帽魔攻 +5%、影子兜帽暴击率 +50%）让整招变成几倍；t 给了才计暴击
+func _temp_rate(a: XBattler, rec: Dictionary, repeats: float, t: XBattler = null) -> float:
+	var temps: Array = _gear_plan(a, rec).get("temps", [])
+	if temps.is_empty():
+		return 1.0
+	var p := 0.0
+	var ci := 1.0
+	if t != null and bool(rec.get("damage", {}).get("critical", false)):
+		p = clampf(logic.item_cri(a, rec, t), 0.0, 1.0)
+		ci = maxf(1.0, float(eval_core().hit_detail(a, t, rec, maxf(0.0, float(_parts(a, t, rec).get("raw", 0.0)))).criticalIf))
+	var base := 1.0 - p + p * ci
+	var more := 0.0
+	for e in temps:
+		var p2 := clampf(p + float(e.crit), 0.0, 1.0) if t != null else 0.0
+		more += float(e.n) * (float(e.mult) * (1.0 - p2 + p2 * ci) - base)
+	return 1.0 + more / (maxf(1.0, repeats) * base)
+
+
+func _core_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var parts := _parts(a, t, rec)
 	if parts.is_empty():
 		return 0.0
 	var dmg: Dictionary = rec.get("damage", {})
 	var type := int(dmg.get("type", 0))
 	var rimuru_preview := XRimuru.xiyou_save_on() and a is XActor and int(a.actor_id) == XRimuru.ACTOR and XRimuru.EXCLUSIVE_SKILLS.has(int(rec.get("id", 0)))
-	var recast_mult := XTianqiGearBookFx.ai_recast_mult(a, rec) if not type in [3, 4] else 1.0  # T960：波动长袍 ×2、灾厄 ×2.3（西游档／未穿戴恒 1.0）
 	if previewed(rec) or rimuru_preview:
 		# 统一预览：一段的结算值（正式乘区链，不暴击）× 段数。档案的倍率、穿透和 boosts 不再叠：正式链里这些来源各自生效
 		var ev := eval_core()
@@ -839,7 +923,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 			return ev.heal_value(a, t, rec, float(parts.raw)) * float(parts.repeats)
 		if rimuru_preview and XRimuru.FAST_AI_PREVIEW:
 			return XRimuru.ai_preview_hit(ev, a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
-		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats) * recast_mult
+		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats) * _temp_rate(a, rec, float(parts.repeats))
 	var value := float(parts.raw)
 	var p: Dictionary = parts.profile
 	var tq_rec: bool = parts.tq_rec
@@ -870,7 +954,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 		else:
 			balance = XImportedBalance.outgoing_rate(a) if (FIX_IMPORTED_AI_BALANCE and not XTianqi.active(XState.current)) else 0.01
 	var tq := XTianqiNoX6.dealt_scale(a, t) if type in [1, 5] else 1.0  # 天启篇去全队 ×6（O-470）：AI 估伤本来不含 ×6，目标血量缩了它也跟着缩，选目标、选招和原来一样
-	return maxf(0.0, value) * rate * defense * float(parts.repeats) * recast_mult * extra * mastery * balance * tq
+	return maxf(0.0, value) * rate * defense * float(parts.repeats) * _temp_rate(a, rec, float(parts.repeats)) * extra * mastery * balance * tq
 
 
 ## T702（A1）：西游档 141～166 估伤去掉 v0.28 的 ×0.01 残留，按原版 Codex_SmartBattleAI.js:213 改读 XImportedBalance.outgoing_rate(a)（v0.36 起为 1.0）。
@@ -947,7 +1031,9 @@ func expected_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var v := 0.0
 	if previewed(rec) and not (CANNON_POWER.has(int(rec.get("id", 0))) and bool(rec.get("postDamageCostRepeat", false))):
 		var parts := _parts(a, t, rec)  # 统一预览：暴击按真实暴击倍率（XDamage critical）求期望，不再用 ×(1＋暴击率×0.5)
-		v = 0.0 if parts.is_empty() else eval_core().expected_damage(a, t, rec, float(parts.raw), float(parts.repeats))
+		v = 0.0 if parts.is_empty() else eval_core().expected_damage(a, t, rec, float(parts.raw), float(parts.repeats)) * _temp_rate(a, rec, float(parts.repeats), t)
+		if v > 0.0:
+			v += gear_add(a, t, t, rec, true)
 		_damage_cache[key] = v
 		return v
 	var damage := safe_damage(a, t, rec)
@@ -1102,6 +1188,13 @@ func debuff_rate_of(rec: Dictionary, ctx: Dictionary, dir := {}) -> float:
 
 
 ## 这一招打到全体敌人身上的期望总伤：单体取最高的目标；随机几段按段数；全体合计，分主副的挑一位吃主伤
+## 单体招以 main 为主目标时，装备特效打到别人身上的合计（锋芒、猛击之伤、全体巨剑术、风魔炮随机两次）
+func gear_spill(main: XBattler, rec: Dictionary, foes: Array) -> float:
+	if _gear_plan(actor, rec).is_empty():
+		return 0.0
+	return foes.reduce(func(acc, o): return acc + (0.0 if is_same(o, main) else gear_add(actor, main, o, rec, true)), 0.0)
+
+
 func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
 	var d: Dictionary = rec if dir.is_empty() else dir
 	if foes.is_empty() or not for_opponent(d):
@@ -1110,6 +1203,8 @@ func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
 	if for_random(d):
 		return float(vals.reduce(func(x, y): return x + y, 0.0)) / foes.size() * num_targets(d)
 	if not for_all(d):
+		for i in foes.size():
+			vals[i] += gear_spill(foes[i], rec, foes)
 		return vals.max()
 	var total := 0.0
 	var gain := 0.0
@@ -1190,6 +1285,10 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			hit_damage = expected_damage(actor, t, rec)
 			hit_score = damage_utility(t, hit_damage, ctx.foes, ctx)
 			score += hit_score
+			if not for_all(d) and not for_random(d) and not _gear_plan(actor, rec).is_empty():  # T962：装备特效溅到别的敌人身上的，逐个计收益
+				for o in ctx.foes:
+					if o != t:
+						score += damage_utility(o, gear_add(actor, t, o, rec, true), ctx.foes, ctx)
 			if splash > 0.0 and not for_all(d):
 				for o in ctx.foes:
 					if o != t:

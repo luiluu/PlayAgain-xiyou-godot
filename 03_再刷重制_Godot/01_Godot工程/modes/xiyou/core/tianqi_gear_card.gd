@@ -1105,6 +1105,8 @@ static func _state_dot_text(st: Dictionary, boss_cap := false, who := false) -> 
 	var dot_e := XTianqiBase.abs_entry("state_dot", id)
 	var expr := m.get_string(1).strip_edges()
 	var cap_suffix := ("（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()) if (boss_cap and XTianqiCombat.state_boss_dot_capped(st)) else ""
+	if cap_suffix != "" and dot_e.get("new", {}).has("base"):  # T962 返修：生命和施加者面板混着算的（43、643、644），封顶只夹生命那部分
+		cap_suffix = "（对首领，生命部分每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
 	if not dot_e.is_empty() and str(dot_e.get("new", {}).get("mode", "")) != "raw":
 		var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
 		var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
@@ -1374,7 +1376,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 
 ## T944：真受首领每回合封顶的持续扣血，正文还没写封顶的补一句；写过的不叠
 static func _boss_cap_note(st: Dictionary, text: String, on_it: bool) -> String:
-	if text == "" or not on_it or text.contains("对首领每回合至多") or not XTianqiCombat.state_boss_dot_capped(st):
+	if text == "" or not on_it or text.contains("对首领每回合至多") or text.contains("对首领，生命部分每回合至多") or not XTianqiCombat.state_boss_dot_capped(st):
 		return text
 	var tail := "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
 	var m := _rx("(?:损失|扣除)生命 [\\d.]+%|持续伤害").search(text)  # 接在扣血那一段后面，不接句尾
@@ -1693,6 +1695,18 @@ static func _template_suit_tiers(obj: Dictionary, actor, sid: int, have: int) ->
 	return out
 
 
+## 供掉落详情（fixed_traits）读取 2B 模板套效果摘要行，与装备卡套装段同源
+static func template_suit_lines(obj: Dictionary) -> Array[String]:
+	var res: Array[String] = []
+	if not XTianqiSuits.TEMPLATE:
+		return res
+	for sid in suit_ids(obj):
+		var nm := XTianqiSuitFixed.display_name(sid, str(XDB.rec("EquipSuits", sid).get("name", "")))
+		for row in _template_suit_tiers(obj, null, sid, 1):
+			res.append("套装：%s（%s）%s" % [nm, str(row.label).replace(" ", ""), str(row.text)])
+	return res
+
+
 static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 	var sids := suit_ids(obj)
 	if sids.is_empty():
@@ -1731,8 +1745,9 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 			all_tpl = false
 	if out.is_empty():
 		return []
+	var fx_suit := XTianqiGearBookFx.suit_card_rows(obj, actor, have)
 	if all_tpl and not tpl_tiers.is_empty():
-		return out + tpl_tiers
+		return out + tpl_tiers + fx_suit
 	var tiers := []
 	for l in lines:
 		var m := _rx("^套装\\s*[：:]?\\s*(?:(.*?))?[（(](\\d+)(?:件)?[）)]\\s*[：:]?\\s*(.*)$").search(l)

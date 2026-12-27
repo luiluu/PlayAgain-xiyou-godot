@@ -8,6 +8,7 @@ const C := preload("res://modes/xiyou/core/tianqi_gear_card.gd")
 const STAT := {"最大生命": [0], "最大魔法": [1], "物攻": [2], "物抗": [3], "魔攻": [4], "魔抗": [5], "敏捷": [6], "幸运": [7], "双攻": [2, 4], "双抗": [3, 5], "六维": [2, 3, 4, 5, 6, 7], "全属性": [0, 1, 2, 3, 4, 5, 6, 7]}
 const XP := {"闪避": [1], "暴击率": [2], "暴击闪避": [3], "魔法闪避": [4], "魔法反射": [5], "反击率": [6], "全闪避": [1, 3, 4]}
 const BOSS_CAP := "（对首领每回合至多 5%）"
+const BOSS_CAP_LIFE := "（对首领，生命部分每回合至多 5%）"  # T962 返修：43、643、644 生命和面板混着算，封顶只夹生命那部分
 const EL := ["火焰", "寒冰", "大地", "雷电", "自然", "奥术", "神圣", "黑暗"]
 const SP := {"仇恨": 0, "受疗": 2, "魔耗": 4, "充能": 5}
 ## 受击脚本不是固定倍数（看防御、看剩余生命、封到 1 点、反伤），文字不写成百分比
@@ -160,7 +161,8 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			if r.id is int and r.id == id:
 				boss = str(r.description)
 		var card := C.state_effect(st, true)
-		if tip.contains(BOSS_CAP) or page.contains(BOSS_CAP) or card.contains(BOSS_CAP):  # 挂在自己人身上的弹窗、状态页、装备卡都不写首领封顶
+		var capped := func(t: String) -> bool: return t.contains(BOSS_CAP) or t.contains(BOSS_CAP_LIFE)
+		if capped.call(tip) or capped.call(page) or capped.call(card):  # 挂在自己人身上的弹窗、状态页、装备卡都不写首领封顶（含 43、643、644 混合那句）
 			bad["五处同一句"].append([id, "自己身上写了首领封顶", tip, page, card])
 			tip = tip.replace(BOSS_CAP, "")
 		if not eng:
@@ -398,6 +400,18 @@ func _merged(s: XState, a: XActor) -> void:
 	foe.hp = foe.mhp
 	XTianqiCombat.reset_dot_budget(foe)  # 前面蛊毒把这回合的 5% 用掉了
 	_check("1705 首领实战夹在 5%，写了封顶", absf(foe.regen_rates()[0] + 0.05) < 1e-6 and XTianqiCombat.state_boss_dot_capped(XDB.rec("States", 1705)) and tip.call(1705).contains("每回合损失生命 1000%" + BOSS_CAP), [foe.regen_rates(), tip.call(1705)])
+	for mid in [43, 643, 644]:
+		var mst := XDB.rec("States", mid)
+		_wear(foe, [mid])
+		var boss_m := ""
+		for r in XBossStatus.entries(foe):
+			if r.id is int and r.id == mid:
+				boss_m = str(r.description)
+		var enemy_tip := XTianqiStateTip.effect_text(mst, XTianqiStateTip.TARGET_ENEMY)
+		var enemy_card := C.state_effect(mst, false, true)
+		_check("%d 敌方混合公式写生命部分每回合至多 5%%" % mid,
+			enemy_tip.contains(BOSS_CAP_LIFE) and enemy_card.contains(BOSS_CAP_LIFE) and boss_m.contains(BOSS_CAP_LIFE),
+			[enemy_tip, enemy_card, boss_m])
 	_wear(foe, [])
 	var off_place := []
 	var old_word := []

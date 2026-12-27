@@ -3836,6 +3836,7 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 		cri = 1.0
 	cri = XYunshang.cri(u, skill, cri)  # 云裳 itemCri 包装：戴织神天梭 +3
 	cri = XTianqiSkills.item_cri(u, skill, dt, cri)  # 天启篇技能重构：心法条件必暴
+	cri = XTianqiGearBookFx.recast_cri(skill, dt, cri)  # T962：大地祭祀 2 件再放地震术对生命低于 30% 目标必暴
 	cri *= XTianqiRewards.cri_mult(u)  # 天启篇奖励：替身的钥匙串（暴击率归零，半强度减半）
 	cri = XTianqiQiyinEffects.cri(self, u, cri)  # 天启篇黑印 5 件：一次用掉 5 层砝码必定暴击
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%

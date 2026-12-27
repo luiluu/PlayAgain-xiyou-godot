@@ -351,21 +351,23 @@ func _run() -> void:
 	for e in XTianqiGearBookFx.ENTRIES:
 		var it := XGear.template(str(e.kind), int(e.id))
 		var b := XTianqiGearCard.build(it)
-		var texts: Array = (b.rows as Array).map(func(r): return str(r.text))
+		var is_suit := not (e.get("set_ids", []) as Array).is_empty()
+		var rows_t: Array = (b.rows as Array).map(func(r): return str(r.text))
+		var suits_t: Array = (b.suits as Array).map(func(r): return str(r.text))
 		var want := str(e.card)
 		var drop_lines := XMapTransferScene.fixed_traits(it)
-		var has_card: bool = texts.has(want)
+		var has_card: bool = suits_t.has(want) if is_suit else rows_t.has(want)
 		var has_drop: bool = drop_lines.has(want)
-		var has_old: bool = texts.any(func(x): return x != want and XTianqiGearBookFx.is_legacy_line(it, x))
+		var has_old: bool = (rows_t + suits_t).any(func(x): return x != want and XTianqiGearBookFx.is_legacy_line(it, x))
 		if not has_card or not has_drop or has_old:
-			card_bad.append([e.kind, e.id, has_card, has_drop, has_old, texts, drop_lines])
+			card_bad.append([e.kind, e.id, has_card, has_drop, has_old, rows_t, suits_t, drop_lines])
 	_check("15 件装备卡与掉落详情同文同数且无旧长句", card_bad.is_empty(), card_bad)
 	var it472 := XGear.template("weapon", 472)
 	var b472 := XTianqiGearCard.build(it472)
 	var d472 := XMapTransferScene.fixed_traits(it472)
-	var bad472: bool = (b472.rows as Array).any(func(r): return str(r.text).contains("狂风斧法") or str(r.text).contains("乱披风")) \
-		or d472.any(func(x): return str(x).contains("狂风斧法") or str(x).contains("乱披风"))
-	_check("472 乱披风卡面与掉落详情不写做不到的狂风斧法", not bad472, [b472.rows, d472])
+	var c472 := str(XTianqiGearBookFx.entry_for("weapon", 472).get("card", ""))
+	var ok472: bool = c472 != "" and (b472.rows as Array).any(func(r): return str(r.text) == c472) and d472.has(c472)
+	_check("472 乱披风卡面与掉落详情同步新规范句（T962 已补装备给技）", ok472, [c472, b472.rows, d472])
 
 	# 6b) 技能面板：穿上显示总段数／附加行，脱下还原
 	var panel_bad := []

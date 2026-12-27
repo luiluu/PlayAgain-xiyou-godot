@@ -144,6 +144,33 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 	rc.seed_result(b, XResourceContext.empty_result())
 
 
+## T962 返修（P2-1）：a 给 b 挂上状态 id 以后，下一次回合末大约扣多少血（正数）。只读：不浮动、不记预算账；次序同 _one 的公式一支。
+## 给自动战斗估状态价值用；只认按公式算的扣血（kind＝formula、非治疗），别的返回 0
+static func expected_tick(logic: XBattleLogic, a: XBattler, b: XBattler, id: int) -> float:
+	var d = XDB.rec("States", id).get("dot")
+	if not d is Dictionary or str(d.get("kind", "")) != "formula" or bool(d.get("healing", false)):
+		return 0.0
+	var program: Dictionary = XTianqiBase.dot_program(id, d.program, b)
+	var context := XFormulaContext.capture(a, b, logic.vars(), {}, 0, program)
+	var out := XFormulaProgram.evaluate(program, context, 1)
+	if not out.available or str(out.get("sourceValueKind", "finite")) != "finite":
+		return 0.0
+	var value := float(out.value)
+	var budget := XTianqiCombat.boss_dot_budget(b)
+	var life := life_share(id, program, context, value, is_same(a, b)) if budget >= 0.0 else 0.0
+	value = XTianqiBase.dot_value(id, value, b, program)
+	if _reads_origin(program):
+		value *= XTianqiSkillPeak.dot_mult(logic, b, id, false)
+	value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)
+	value = XTianqiTrumpet.dot_value(a, XGuardianRework.dot_pct(id, value, a, b))
+	var element := int(d.get("element", 0))
+	if element != 0:
+		value *= b.element_rate(element)
+	if life > 0.0:
+		value -= maxf(0.0, value * life - budget)
+	return maxf(0.0, value)
+
+
 ## T944（D273）：一条持续伤害里「底数含持有者生命」的那一份占多少（0～1）。不点名状态号，从换算表和公式认：
 ## - abs_rescale.json 把常数整条换成持有者生命上限 × pct% 的（毒、出血、火海、怨毒等）：整条都是，返回 1；
 ## - 公式型：把程序里持有者的生命（b.hp／b.mhp／hp_rate；没有施加者记录或施加者就是自己时 a 的也算）和 dot_program 换上的生命底数

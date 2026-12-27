@@ -891,32 +891,72 @@ static func end_action(logic, u, skill) -> Array:
 	var has_tgts := not (cast.exec_targets as Array).is_empty() and not (cast.has("kamado") and (cast.kamado as Dictionary).is_empty()) if uncap else not (cast.targets as Array).is_empty()
 	if not has_tgts:
 		return logs
-	# T960：装备定向再次释放（483 波动长袍对奥术波动 282/288/8087、1100 灾厄对坍缩黑洞 939 伤害 +30%）。
+	# T960／T962：装备定向再次释放／追放子技／全体挂状态（含套装件与酒剑仙 5099/5105 搏命联动）。
 	# 仅在主行动收尾（depth == 0 且非再释放区间）触发，走同一 replay_skill＋take_extra 熔断，绝不触发自己或二次付费／冷却／TP。
 	if not XTianqiLedger.is_recast(logic):
 		for rf in XTianqiGearBookFx.recasts_for(u, cast_skill):
 			if not u.is_alive():
 				break
-			var rf_skill: Dictionary = cast_skill
-			var rf_mult := float(rf.get("dmg_mult", 1.0))
-			if not is_equal_approx(rf_mult, 1.0):
-				rf_skill = cast_skill.duplicate()
-				rf_skill["_tq_recast_mult"] = rf_mult
-			if not XTianqiLedger.take_extra(logic, u, "gear.recast", true):
-				break
-			st.depth = int(st.depth) + 1
-			st["recast_ls"] = 0.0
-			if uncap:
-				logs.append_array(replay_skill(logic, u, rf_skill, cast))
-			else:
-				for t in f.targets:
-					if t.is_alive():
-						logs.append({"type": "action", "user": u, "skill": rf_skill, "views": logic.views(), "recast": true})
-						var before_rf := XTianqiQiyinEffects.fu_snap(logic, u)
-						logs.append_array(logic.mark_views([logic.apply(u, rf_skill, t)]))
-						XTianqiQiyinEffects.fu_note(logic, u, before_rf)
-			st.depth = int(st.depth) - 1
-			st.erase("recast_ls")
+			if str(rf.get("mode", "")) == "apply_state":
+				var st_id := int(rf.get("state_id", 0))
+				if st_id > 0:
+					# T962 返修（P1-1）：把出招的人记成施加者，猛击之伤的面板部分才按他的物攻算（没记时会当成敌人自己挂的）。
+					# 同一状态不分人叠层：同回合后挂的人接管，回合末只跳一次，按最后挂的人算
+					var prev_acting = XImportedBalance.acting_battler()
+					XImportedBalance.set_acting(u)
+					for foe in logic.alive(logic.enemies):
+						logic.sequence_add_state(foe, st_id)
+					XImportedBalance.set_acting(prev_acting)
+				continue
+			var rf_skill := XTianqiGearBookFx.recast_skill(rf, cast_skill)
+			if rf_skill.is_empty():
+				continue
+			var rf_times := maxi(1, int(rf.get("n", 1)))
+			var ec := float(rf.get("extra_chance", 0.0))
+			if ec > 0.0 and logic._float("tq_gear_recast_extra") < ec:
+				rf_times += 1
+			var scope_ov := int(rf.get("scope_override", 0))
+			var sub_cast := int(rf.get("cast_skill_id", 0)) > 0 or scope_ov > 0
+			for _ti in range(rf_times):
+				if not u.is_alive() or logic.alive(logic.enemies).is_empty():
+					break
+				if not XTianqiLedger.take_extra(logic, u, "gear.recast", true):
+					break
+				var rf_plan: Dictionary = cast
+				if sub_cast:
+					var sc := int(rf_skill.get("scope", 1))
+					var alive_e: Array = logic.alive(logic.enemies)
+					var rf_tgts := []
+					if sc == 2:
+						rf_tgts = alive_e.duplicate()
+					elif sc in [3, 4, 5, 6]:
+						var cnt := sc - 2
+						for _ri in range(cnt):
+							var idx := int(logic._int(0, alive_e.size() - 1, "tq_gear_recast_rnd")) if alive_e.size() > 1 else 0
+							rf_tgts.append(alive_e[idx])
+					else:
+						rf_tgts = _recast_targets(logic, u, rf_skill, cast.get("exec_targets", cast.get("targets", [])), cast)
+					if rf_tgts.is_empty():
+						break
+					rf_plan = {
+						"u": u, "skill": rf_skill, "exec_targets": rf_tgts, "targets": rf_tgts,
+						"is_seq": XActionSequence.has_sequence(rf_skill),
+						"exec_hits": maxi(1, int(rf_skill.get("repeats", 1))),
+						"main": rf_tgts[0], "countered": bool(cast.get("countered", false)), "extra": [],
+					}
+				st.depth = int(st.depth) + 1
+				st["recast_ls"] = 0.0
+				if uncap:
+					logs.append_array(replay_skill(logic, u, rf_skill, rf_plan))
+				else:
+					for t in rf_plan.get("targets", []):
+						if t.is_alive():
+							logs.append({"type": "action", "user": u, "skill": rf_skill, "views": logic.views(), "recast": true})
+							var before_rf := XTianqiQiyinEffects.fu_snap(logic, u)
+							logs.append_array(logic.mark_views([logic.apply(u, rf_skill, t)]))
+							XTianqiQiyinEffects.fu_note(logic, u, before_rf)
+				st.depth = int(st.depth) - 1
+				st.erase("recast_ls")
 	if not u.is_alive() or u.is_attack(cast_skill):
 		return logs
 	if uncap and not can_recast_skill(logic, u, cast_skill):

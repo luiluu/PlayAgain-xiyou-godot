@@ -41,6 +41,10 @@ REPLACEMENTS = {
     6141: [('CodexParamRate', '0:10')],
     6149: [('passiveCrHarmRi', '12'), ('passiveHarmRi', '5')],
 }
+# T962：6175 极寒天地原版指向 6172 再释放已无触发路径，剥离无效标签（note_remove 照旧清除原版标签）
+DROP_OUTPUT_TAGS = {
+    6175: {'SkillPass6172'},
+}
 # 原账本的稳定状态入池案例，保留合法装配限制和演出；进③仍由总账逐本截断。
 STATE_ONLY = {1038, 978, 991}
 # 由 XTianqiLedger.NO_PILL_PASSIVES 管理，旧视图必须保留原来的开战状态。
@@ -445,6 +449,8 @@ def passive_row(sk, ce_skills, skills, states, system):
             stats[6] = int(value.rstrip('%'))
         else:
             output[key] = value
+    for key in DROP_OUTPUT_TAGS.get(sid, ()):
+        output.pop(key, None)
     # 多个状态各自独立掷骰，逐项整数概率分摊，单书合计至多 10%。
     for key, chance in triggers.items():
         output[key] = f'{min(chance, 10 // len(triggers))}%'

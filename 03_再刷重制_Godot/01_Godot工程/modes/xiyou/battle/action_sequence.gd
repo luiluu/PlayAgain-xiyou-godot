@@ -344,8 +344,8 @@ func _command(name: String, args: Array) -> void:
 		var del_open := make_team(del_to, del_all)
 		for t in del_all:
 			for id in _ids(m.get_string(1)):
-				if XTianqiLedger.is_recast(logic) and is_same(t, user) and id != 39:
-					continue  # T826 R1：再释放不二次扣除施法者自身状态层数（T960 例外：State 39 是影杀追加段临时暴击增幅，必须成对清理）
+				if XTianqiLedger.is_recast(logic) and is_same(t, user) and not (id in [39, 85]):
+					continue  # T826 R1：再释放不二次扣除施法者自身状态层数（T960/T962 例外：State 39 影杀／State 85 风动是追加段临时增幅，必须成对清理）
 				if not del_open.has(t) and XTianqiBrand.helps_state(id, false):
 					continue  # T902 不合群
 				if t.is_state_affected(id):
