@@ -152,37 +152,95 @@ func _run() -> void:
 	var tq_lines := "\n".join(XThreeGrowth.relic_lines(xuan_spec, true, 36))
 	_check("help_three_growth_tq", tq_lines.contains("额外净化一个减益") and not tq_lines.contains("负面状态"), tq_lines)
 
-	# ---- 7. 全库减益页签净化审计：0 个常驻负面混入减益页签 ----
+	# ---- 7. 全库减益页签净化审计：0 个常驻负面混入减益页签；标「不可净化」的精确等于写死 18 个，46 个套装净化逐个真调 cleanse_one_debuff 可去掉 ----
+	const EXPECTED_UNPURGABLE_DEBUFFS := [28, 53, 106, 108, 135, 243, 347, 365, 460, 702, 786, 833, 1400, 1423, 2627, 2628, 2629, 2787]
 	var tbl = XDB.table("States")
-	var debuff_total := 0
+	var debuff_ids := []
 	var debuff_perm_leak := []
-	var debuff_rem := 0
-	var debuff_suit_only := 0
-	var debuff_neither := []
 	if tbl is Array:
 		for i in range(2, tbl.size()):
 			var st := XDB.rec("States", i)
 			if st.is_empty() or str(st.get("name", "")).strip_edges() == "":
 				continue
 			if XSideStatus.state_kind(st, false) == "减益":
-				debuff_total += 1
+				debuff_ids.append(i)
 				if XSideStatus.is_perm_state(st):
 					debuff_perm_leak.append(i)
-				if XTianqiElementEffects.removable_debuff(i):
-					debuff_rem += 1
-				elif XSmartAI.harmful_state(i) or XTianqiRunewords.is_debuff_state(i):
-					debuff_suit_only += 1
-				else:
-					debuff_neither.append("%d:%s" % [i, str(st.get("name", ""))])
 	for eid in XTianqiElementEffects.STATE_IDS:
-		var est := XDB.rec("States", int(eid))
+		var id := int(eid)
+		var est := XDB.rec("States", id)
 		if XSideStatus.state_kind(est, false) == "减益":
-			debuff_total += 1
-			if XTianqiElementEffects.removable_debuff(int(eid)):
-				debuff_rem += 1
-	print("AUDIT_DEBUFF_TAB total=%d removable=%d suit_only=%d neither=%d perm_leak=%d neither_list=%s" % [
-		debuff_total, debuff_rem, debuff_suit_only, debuff_neither.size(), debuff_perm_leak.size(), str(debuff_neither)])
-	_check("debuff_tab_zero_permanent_leak", debuff_perm_leak.is_empty() and debuff_total > 400 and debuff_rem > 400, [debuff_total, debuff_rem, debuff_perm_leak])
+			debuff_ids.append(id)
+			if XSideStatus.is_perm_state(est):
+				debuff_perm_leak.append(id)
+
+	var debuff_rem := 0
+	var suit_only_ids := []
+	var neither_ids := []
+	var neither_names := []
+	var tip_unpurgable := []
+	var meta_unpurgable := []
+	var bad_cleanse_text := []
+	for id in debuff_ids:
+		var st := XDB.rec("States", int(id))
+		if XTianqiElementEffects.removable_debuff(int(id)):
+			debuff_rem += 1
+		elif XTianqiSuits.cleanseable_debuff(int(id)):
+			suit_only_ids.append(int(id))
+		else:
+			neither_ids.append(int(id))
+			neither_names.append("%d:%s" % [int(id), str(st.get("name", ""))])
+		var ct := XTianqiStateTip.cleanse_text(st)
+		if ct != "可净化" and ct != "不可净化":
+			bad_cleanse_text.append([int(id), ct])
+		if ct == "不可净化":
+			tip_unpurgable.append(int(id))
+		var mt := XSkinPartyStatusPanel.meta_text({"id": int(id), "kind": "减益", "duration": "2回合", "stack": 1, "negative": true})
+		if mt.contains("不可净化"):
+			meta_unpurgable.append(int(id))
+	neither_ids.sort()
+	tip_unpurgable.sort()
+	meta_unpurgable.sort()
+
+	# 46 个仅走 cleanse_one_debuff 的减益逐个真进战斗调一次 XTianqiSuits.cleanse_one_debuff 必须能去掉；18 个例外必须去不掉
+	var s_lg := XTianqi.start_new_game(0, "plague", [1, 2, 3, 4])
+	XTianqi.take_pending()
+	XTianqi._joining = true
+	s_lg.add_actor(1)
+	XTianqi._joining = false
+	XState._become_current(s_lg)
+	var lg := XBattleLogic.new()
+	lg.setup(2, s_lg)
+	var test_actor: XActor = lg.actors[0]
+	var saved_ids := test_actor.state_ids.duplicate()
+	var saved_turns := test_actor.state_turns.duplicate(true)
+	var suit_cleanse_fail := []
+	for id in suit_only_ids:
+		test_actor.state_ids = [int(id)]
+		test_actor.state_turns = {int(id): 2}
+		var removed := XTianqiSuits.cleanse_one_debuff(lg, test_actor)
+		if removed != int(id) or test_actor.state_ids.has(int(id)):
+			suit_cleanse_fail.append([int(id), removed, test_actor.state_ids.duplicate()])
+	var unpurgable_cleanse_fail := []
+	for id in EXPECTED_UNPURGABLE_DEBUFFS:
+		test_actor.state_ids = [int(id)]
+		test_actor.state_turns = {int(id): 2}
+		var removed := XTianqiSuits.cleanse_one_debuff(lg, test_actor)
+		if removed != 0 or not test_actor.state_ids.has(int(id)):
+			unpurgable_cleanse_fail.append([int(id), removed, test_actor.state_ids.duplicate()])
+	test_actor.state_ids = saved_ids
+	test_actor.state_turns = saved_turns
+	XState._become_current(s)
+
+	print("AUDIT_DEBUFF_TAB total=%d removable=%d suit_only=%d neither=%d tip_unpurgable=%d meta_unpurgable=%d perm_leak=%d neither_list=%s" % [
+		debuff_ids.size(), debuff_rem, suit_only_ids.size(), neither_ids.size(), tip_unpurgable.size(), meta_unpurgable.size(), debuff_perm_leak.size(), str(neither_names)])
+	_check("debuff_tab_zero_permanent_leak", debuff_perm_leak.is_empty() and debuff_ids.size() > 400 and debuff_rem > 400, [debuff_ids.size(), debuff_rem, debuff_perm_leak])
+	_check("debuff_tab_neither_exact_18", neither_ids == EXPECTED_UNPURGABLE_DEBUFFS, {"got_n": neither_ids.size(), "got": neither_ids})
+	_check("debuff_tab_cleanse_text_nonempty", bad_cleanse_text.is_empty(), bad_cleanse_text)
+	_check("debuff_tab_tip_unpurgable_exact_18", tip_unpurgable == EXPECTED_UNPURGABLE_DEBUFFS, {"got_n": tip_unpurgable.size(), "extra_n": tip_unpurgable.size() - EXPECTED_UNPURGABLE_DEBUFFS.size()})
+	_check("debuff_tab_meta_unpurgable_exact_18", meta_unpurgable == EXPECTED_UNPURGABLE_DEBUFFS, {"got_n": meta_unpurgable.size(), "extra_n": meta_unpurgable.size() - EXPECTED_UNPURGABLE_DEBUFFS.size()})
+	_check("debuff_tab_suit_only_46_real_cleanse", suit_only_ids.size() == 46 and suit_cleanse_fail.is_empty(), {"count": suit_only_ids.size(), "failed": suit_cleanse_fail})
+	_check("debuff_tab_unpurgable_18_not_cleansed", unpurgable_cleanse_fail.is_empty(), unpurgable_cleanse_fail)
 
 	# ---- 8. 西游档零差异对照 ----
 	var xy := XState.new_game(3, 1, [8])

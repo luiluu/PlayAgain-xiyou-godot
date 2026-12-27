@@ -571,7 +571,7 @@ static func cleanse_text(st: Dictionary) -> String:
 	if st.is_empty():
 		return ""
 	var id := int(st.get("id", 0))
-	if XTianqiElementEffects.removable_debuff(id):
+	if XTianqiElementEffects.cleanseable_debuff(id):
 		return "可净化"
 	if XSideStatus.is_negative_kind(st, false):
 		return "不可净化"

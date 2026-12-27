@@ -229,7 +229,7 @@ static func meta_text(row: Dictionary) -> String:
 		head += " · %d 层" % int(row.stack)
 	if XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB and bool(row.get("negative", false)):
 		var rid = row.get("id", 0)
-		if rid is int and int(rid) > 1 and not XTianqiElementEffects.removable_debuff(int(rid)):
+		if rid is int and int(rid) > 1 and not XTianqiElementEffects.cleanseable_debuff(int(rid)):
 			head += " · 不可净化"
 	return XSkinBossStatus.spaced(head)
 

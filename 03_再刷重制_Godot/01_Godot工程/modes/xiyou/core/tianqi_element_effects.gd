@@ -846,6 +846,12 @@ static func removable_debuff(id: int) -> bool:
 	return XBossStatus.kind_of(rec) == "Debuff"
 
 
+## 只读判定：两条通用净化路（圣佑／常规净化 removable_debuff，或套装／技能 cleanse_one_debuff）有一条能净即算可净化。
+## 供界面与弹窗标「可净化／不可净化」共用，不改各自战斗净化行为。
+static func cleanseable_debuff(id: int) -> bool:
+	return removable_debuff(id) or XTianqiSuits.cleanseable_debuff(id)
+
+
 ## 驱散 1 个可解除减益（按状态排序取第一个；保留瘟疫异化「净化可能失败」等原判定）；返回驱散掉的状态名，没驱散返回 ""
 static func _dispel_one(logic, src, b) -> String:
 	for s in b.states():

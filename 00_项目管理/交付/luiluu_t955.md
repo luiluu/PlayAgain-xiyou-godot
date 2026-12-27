@@ -37,11 +37,12 @@
 | `XSideStatus.state_kind` | 18 处（`git grep -nE '[^[:alnum:]_]state_kind[[:space:]]*\(' -- '*.gd'`） | 西游档走原分支返回「异常／增益／常驻」不变；启封档在 `TIANQI_DEBUFF_TAB=true` 时返回「减益／增益／常驻」并将常驻负面归「常驻」，所有启封调用方及旧测试均已核对同步 |
 | `XSideStatus.TIANQI_DEBUFF_TAB` | 11 处（`git grep -n 'TIANQI_DEBUFF_TAB' -- '*.gd'`） | 新增启封纯 UI 回退开关，默认 `true`，设 `false` 回退旧「异常」页签；已在 `xiyou_t955_debuff_terms` 覆盖回退支 |
 | `XPartyStatusPanel.rows_for` | 35 处（`git grep -nE '[^[:alnum:]_]rows_for[[:space:]]*\(' -- '*.gd'`） | 新增只读字段 `negative` 供负面色渲染；西游档 `kind` 仍为「异常」，`xiyou_party_status_panel` 19/19 与 `xiyou_ui_skin_hud` 112/112 零差异通过 |
-| `XSkinPartyStatusPanel.meta_text` | 4 处（`git grep -nE '[^[:alnum:]_]meta_text[[:space:]]*\(' -- '*.gd'`） | 启封下对常驻负面去重为「常驻 · 不可净化」，对不可净化例外补「· 不可净化」；西游档原样不变 |
+| `XSkinPartyStatusPanel.meta_text` | 6 处（`git grep -nE '[^[:alnum:]_]meta_text[[:space:]]*\(' -- '*.gd'`） | 启封下改调 `XTianqiElementEffects.cleanseable_debuff`（两路净化任一命中即算可净化），常驻负面去重为「常驻 · 不可净化」，减益页签仅对真正不可净化的 18 个例外补「· 不可净化」；西游档原样不变 |
 | `XTianqiGearCard.attack_rows` / `WEAPON_STEAL_CAP_TEXT` | 2 处 / 2 处（`git grep -nE '[^[:alnum:]_]attack_rows[[:space:]]*\(' -- '*.gd'`） | 仅在启封且 `WEAPON_STEAL_CAP_TEXT`、`WEAPON_STEAL_CAP`、`CAPS_V16` 均开时为 `CAPPED_STEAL_SKILLS`（`S344`）补 20% 封顶句；已测回退支 |
 | `XTianqiAffixText.detail` / `detail_rule_rows` / `LIFESTEAL_CAST_CAP_TEXT` | 13 处 / 7 处 / 3 处（`git grep -nE '[^[:alnum:]_]detail_rule_rows[[:space:]]*\(' -- '*.gd'`） | 为 `lifesteal` 填充 `{cast_cap}` 并接入装备卡 Y 展开；`LIFESTEAL_CAST_CAP_TEXT=false` 时回退旧单层提示且不进 Y 展开；已测回退支 |
-| `XTianqiStateTip.state_color` / `cleanse_text` | 5 处 / 2 处（`git grep -nE '[^[:alnum:]_]cleanse_text[[:space:]]*\(' -- '*.gd'`） | 改读 `XSideStatus.is_negative_kind`，确保归入「常驻」页签的不可净化常驻负面弹窗仍保持 `COL_DEBUFF` 且标「不可净化」；远离 T957 修改行 |
-| `XTianqiElementEffects.state_detail` | 7 处（`git grep -nE '[^[:alnum:]_]state_detail[[:space:]]*\(' -- '*.gd'`） | 圣佑详情「负面状态」改「减益」，仅文案收口 |
+| `XTianqiStateTip.state_color` / `cleanse_text` | 5 处 / 3 处（`git grep -nE '[^[:alnum:]_]cleanse_text[[:space:]]*\(' -- '*.gd'`） | `state_color` 改读 `XSideStatus.is_negative_kind`；`cleanse_text` 改读 `XTianqiElementEffects.cleanseable_debuff`（两路净化任一命中标「可净化」，否则负面标「不可净化」）；远离 T957 修改行 |
+| `XTianqiSuits.cleanseable_debuff` / `cleanse_one_debuff` | 8 处 / 8 处（`git grep -nE '[^[:alnum:]_]cleanseable_debuff[[:space:]]*\(' -- '*.gd'`、`git grep -nE '[^[:alnum:]_]cleanse_one_debuff[[:space:]]*\(' -- '*.gd'`） | 将 `cleanse_one_debuff` 内的状态级判定抽成只读 `XTianqiSuits.cleanseable_debuff(id)` 供战斗净化与界面展示共用，原有净化行为一处不变 |
+| `XTianqiElementEffects.cleanseable_debuff` / `state_detail` | 8 处 / 7 处（`git grep -nE '[^[:alnum:]_]cleanseable_debuff[[:space:]]*\(' -- '*.gd'`、`git grep -nE '[^[:alnum:]_]state_detail[[:space:]]*\(' -- '*.gd'`） | 新增只读合并判断 `removable_debuff(id) or XTianqiSuits.cleanseable_debuff(id)` 给 `meta_text` 与 `cleanse_text` 共用（已过 `发行空壳.py check`）；圣佑详情「负面状态」改「减益」 |
 | `XThreeGrowth.relic_lines` | 2 处（`git grep -nE '[^[:alnum:]_]relic_lines[[:space:]]*\(' -- '*.gd'`） | 西游档原句零改动；启封档运行时将「可净化的负面状态」转为「减益」 |
 
 ## 验收明细
@@ -72,8 +73,27 @@
 ### 2. 减益页签净化审计与例外清单（实跑 `xiyou_t955_debuff_terms`）
 
 - 启封「减益」页签共 **572** 个状态（含 11 个启封元素负面），其中 `<Permanent>` 常驻负面泄漏 **0** 个（140 个常驻负面已全部归入「常驻」页签并保留负面色）。
-- 其中 **508** 个直接满足 `XTianqiElementEffects.removable_debuff`（圣佑／通用净化均可净）；另有 **46** 个满足九天玄女 5 件／奈叶穹极／境支涤尘的 `cleanse_one_debuff`（战斗逻辑按要求不动）。
-- **真正例外（18 个，非 `<Permanent>` 但两路通用净化均不命中；在启封状态页副标题与弹窗已自动标「不可净化」）**：`28 过冷`、`53 重伤`、`106 霸道真气`、`108 三昧真火`、`135 出血`、`243 火海`、`347 锋芒`、`365 割裂`、`460 死亡之眼`、`702 冥莲侵蚀`、`786 旋月`、`833 枪管冷却`、`1400 经验乘零`、`1423 欠债`、`2627 集真赤`、`2628 霜痕`、`2629 月隙`、`2787 击破印记`。
+- 其中 **508** 个直接满足 `XTianqiElementEffects.removable_debuff`（圣佑／通用净化均可净）；另有 **46** 个仅满足 `XTianqiSuits.cleanseable_debuff`（由 `XTianqiSuits.cleanse_one_debuff` 抽出的同一只读判定，供九天玄女 5 件／奈叶穹极／境支涤尘与界面共用，战斗净化行为一处不变）。
+- 返修 1 已新增只读合并判断 `XTianqiElementEffects.cleanseable_debuff(id) = removable_debuff(id) or XTianqiSuits.cleanseable_debuff(id)`，接入 `XSkinPartyStatusPanel.meta_text` 与 `XTianqiStateTip.cleanse_text`（无论穿没穿套装，文字只分「可净化／不可净化」）。
+- **真正例外（18 个，非 `<Permanent>` 且两路净化均不命中；`xiyou_t955_debuff_terms` 已写死名单断言，先看它红：`tip_unpurgable=64`、`meta_unpurgable=64` 多标 46 个，改完后全绿：`tip_unpurgable=18`、`meta_unpurgable=18`，且 46 个逐个真调 `XTianqiSuits.cleanse_one_debuff` 全部去掉、18 个逐个真调均去不掉）**：`28 过冷`、`53 重伤`、`106 霸道真气`、`108 三昧真火`、`135 出血`、`243 火海`、`347 锋芒`、`365 割裂`、`460 死亡之眼`、`702 冥莲侵蚀`、`786 旋月`、`833 枪管冷却`、`1400 经验乘零`、`1423 欠债`、`2627 集真赤`、`2628 霜痕`、`2629 月隙`、`2787 击破印记`。
+
+### 2B. 改了意思的两类文案代码依据核对（返修 1 补全）
+
+1. **「代受异常」→「代受控制」（`modes/xiyou/tianqi_data/weak_affix_table.json` `w9` 罗琳「无异凡人」`proj.3641`／`proj.4808`）**
+   - 代码依据：`XTianqiWeakB3B.bears(b, id)`（`modes/xiyou/core/tianqi_weak_b3b.gd:125-141`）通过 `_at("w9", "states", id)` 仅拦截 `weak_affix_table.json` 中 `w9.b3b.states = [7, 8, 9]`：
+     - `7 愤怒`（`restriction: 1`，只能使用普通攻击）
+     - `8 混乱`（`restriction: 2`，不分敌我）
+     - `9 魅惑`（`restriction: 3`，会攻击队友）
+   - 核对结论：3 个状态全为行动限制类控制状态（且 `w9.card` 与 `proj.31` 均明写「魅惑、混乱、愤怒」），不代受其他减益或持续伤害；改「代受控制」与代码完全吻合，无需改字。
+2. **「目标每有 1 种减益状态」及同类按目标减益计数文案**
+   - 技能卡 `target_states`（`modes/xiyou/tianqi_data/skill_rework.json`：`4845/4846/4847/6928/6929/6930` 三魔术、`5455/5926` 圣化矛术*极、`2386` 三重气元拳、`10171` 紫电双斩、`5928` 头套给你薅一地、`5935` 这一脚~踢出整个盛夏，及相关被动 `1764/5453/5467/5925/6926`）：
+     - 代码依据：`XTianqiSkills._cond(c, a, b)` 的 `"target_states"` 分支（`modes/xiyou/core/tianqi_skills.gd:1661-1666`）→ `XSmartAI.harmful_state(id)`（`modes/xiyou/battle/smart_ai.gd:672`）→ `XBattleEval.harmful_state(id)`（`modes/xiyou/battle/battle_eval.gd:131-145`）。
+     - 实际所数状态：仅遍历目标去重后的 `b.state_ids`（每个状态 ID 计 1 种；**不数** `b.buffs[i] < 0` 的能力值弱化），满足任一即计入：① `<BuffType:...>` 含 `减益|异常|削弱|debuff|诅咒|毒|破甲|封印|眩晕`（含 `增益|强化|buff` 则排除）；② `restriction > 0`（行动限制）；③ `traits` 含能力倍率 `code 21 < 1.0` 或追加能力 `code 22 < 0.0`；④ 状态名含 `中毒|诅咒|流血|灼伤|眩晕|沉默|封印|虚弱|破甲|麻痹|失明`。其中 `5928`／`5935` 同时配 `self_states`（`a.state_ids.size()`，数自身全部状态）与 `target_states`（数目标上述减益状态）。
+     - 核对结论：因只数去重状态 ID、不数能力弱化，写「目标每有 1 种减益状态」（及 `5928`/`5935`「自身状态与目标减益状态」）与代码完全吻合，无需改字。
+   - 装备卡同类计数对照（均与代码吻合，无需改字）：
+     - 深渊武器录罪／灼瞳（`abyss_weapons.json`「1 种减益」）：`XTianqiAbyssWeapons.debuff_kinds(_logic, b)`（`modes/xiyou/core/tianqi_abyss_weapons.gd:720-730`），数 `b.state_ids`（`id != 1` 且 `XTianqiQiyinRule.debuff_state(id)` 或 `XBossStatus.panel_kind == "Debuff"`）＋ `b.buffs[i] < 0` 能力弱化。
+     - 破阵武器千针匣（`breaker_weapons.json`「目标每有 1 种减益」）：`XTianqiBreaker._debuff_count(logic, b)`（`modes/xiyou/core/tianqi_breaker_weapons.gd:1506-1527`），数 `b.state_ids`（`id != 1` 且 `XTianqiQiyinRule.debuff_state(id)` 或灼烧／寄生／冻伤）＋ `b.buffs[i] < 0` 能力弱化 ＋ 破阵星痕／降抗 ＋ 七印「疫」。
+     - 七印白印 4 件套（`qiyin_gear.json`「能力减益或七印减益（疫、降抗、少动）」）：`XTianqiQiyinEffects.debuff_count(logic, b)`（`modes/xiyou/core/tianqi_qiyin_effects.gd:1090-1099`），仅数 `b.buffs[i] < 0` 能力弱化 ＋ `plague`／`resist_down`／`lose_next` 三种七印减益（不数普通 `state_ids`）。
 
 ### 3. 等 T956／T957／T962 合了再扫清单（已避让，零撞行）
 
@@ -87,24 +107,26 @@
 
 - `tests/xiyou_tianqi_affix_text.gd`（L143）：吸血详述改验每段 10% ＋ 单次施放合计 20%
 - `tests/xiyou_tianqi_t908.gd`（L102）、`tests/xiyou_tianqi_t912.gd`（L445）：`5691 穹极` 改验 `净化自身减益`
-- `tests/xiyou_tianqi_skill_category.gd`（L1449-1522）：启封 `state_kind` 改验 `减益` 与常驻负面归 `常驻`＋负面色 `COL_DEBUFF`
+- `tests/xiyou_tianqi_skill_category.gd`（L1156、L1449-1522）：`1374 阴五雷蚀` 弹窗净化断言改调 `XTianqiElementEffects.cleanseable_debuff(1374)`（实得「可净化」）；启封 `state_kind` 改验 `减益` 与常驻负面归 `常驻`＋负面色 `COL_DEBUFF`
 - `tests/xiyou_tianqi_t566.gd`（L83-94）：启封页签改验 `减益`／常驻负面归 `常驻`（西游档 `xy_kinds` 保持不动）
 - `tests/xiyou_tianqi_gear_card.gd`（L607）：名刀 饮血改验 450% ＋ `单次施放至多回复最大生命的 20%`
+- `tests/xiyou_tianqi_t778_suit_signatures.gd`（L588）：`#181 九天玄女` 详情行断言同步为新空格与新词 `["治疗量 +10%", "净化目标 1 个减益", "暴击率 +8%"]` 并禁 `"驱散目标"`
 
 ### 5. 测试、静态校验与双端截图
 
-- 静态与工具：`启封用词扫描.py`（命中 6 处、未豁免 0、豁免 6、问题 0）、`测试启封用词扫描.py`（5/5）、`测试工具回归.py`（6/6）、`测试选测.py CheckerTests CheckerStubParseTests`（32/32）、`发行空壳.py check`（163 脚本 1774 函数 0 缺）、`语法检查.py`（1787 `.gd` 0 问题）、`天启篇数据校验.py`（全绿）、`导出技能面板.py --check`（0 违规）。
-- 本机专项与直接相关（单 Godot 串行）：
-  - `xiyou_t955_debuff_terms`：33/33
-  - `xiyou_tianqi_skill_category`：77/77
-  - `xiyou_tianqi_affix_text`：39/39
-  - `xiyou_tianqi_t908`：29/29
-  - `xiyou_tianqi_t912`：119/119
-  - `xiyou_tianqi_t566`：20/20
-  - `xiyou_tianqi_gear_card`：138/138
-  - `xiyou_party_status_panel`（西游档零差异）：19/19
-  - `xiyou_ui_skin_hud`（西游档零差异）：112/112
-  - `xiyou_boss_status`（西游档零差异）：57/57
+- 静态与工具：`启封用词扫描.py`（命中 6 处、未豁免 0、豁免 6、问题 0）、`测试启封用词扫描.py`（5/5）、`测试工具回归.py`（6/6）、`测试选测.py CheckerTests CheckerStubParseTests`（32/32）、`发行空壳.py check`（163 脚本 1774 函数 0 缺）、`语法检查.py`（1788 `.gd` 0 问题）、`天启篇数据校验.py`（全绿）、`导出技能面板.py --check`（0 违规）。
+- 本机专项与直接相关（单 Godot 串行；标★为返修 1 重跑）：
+  - ★`xiyou_t955_debuff_terms`：39/39（含先红后绿 18 例外写死名单＋46 套装净化逐个真调 `cleanse_one_debuff`）
+  - ★`xiyou_tianqi_t566`：20/20
+  - ★`xiyou_tianqi_skill_category`：77/77
+  - ★`xiyou_tianqi_t778_suit_signatures`：31/31（含 `#181 九天玄女` 套装与详情探针）
+  - ★`xiyou_party_status_panel`（西游档零差异）：19/19
+  - `xiyou_tianqi_affix_text`：39/39（初审）
+  - `xiyou_tianqi_t908`：29/29（初审）
+  - `xiyou_tianqi_t912`：119/119（初审）
+  - `xiyou_tianqi_gear_card`：138/138（初审）
+  - `xiyou_ui_skin_hud`（西游档零差异）：112/112（初审）
+  - `xiyou_boss_status`（西游档零差异）：57/57（初审）
 - 云端选测：没跑云端（按派单「只跑专项和直接相关几场，不推云端」与公共规矩 v1.13，留给合批）。
 - 实机状态页截图（已检视，页签「减益 4 / 增益 1 / 常驻 2 / 全部 7」清晰，常驻负面「头封印」「不详」归常驻页签且保留红橙负面色与「常驻 · 不可净化」）：
   - 电脑（1280×720）：`00_项目管理/交付截图/luiluu_t955/pc_status_1280x720.jpg`

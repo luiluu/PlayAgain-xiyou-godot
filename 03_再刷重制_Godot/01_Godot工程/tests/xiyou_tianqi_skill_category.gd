@@ -1153,7 +1153,7 @@ func _check_state_popup_and_battle_safety(s: XState) -> void:
 	var vp := card.get_viewport_rect().size
 	var no_overlap := not prect.intersects(anchor_g)
 	var in_safe := prect.position.x >= 15.0 and prect.position.y >= 15.0 and prect.end.x <= vp.x - 15.0 and prect.end.y <= vp.y - 15.0
-	var want_cleanse_1374 := "可净化" if XTianqiElementEffects.removable_debuff(1374) else "不可净化"
+	var want_cleanse_1374 := "可净化" if XTianqiElementEffects.cleanseable_debuff(1374) else "不可净化"
 	var p7 := XTianqiStateTip.popup_data(7)  # 愤怒：真正可净化减益
 	var p7_cleanse_ok: bool = (p7.get("kv_rows", []) as Array).any(func(k): return str(k.label) == "净化" and str(k.text) == "可净化")
 	_check("state_popup_data_and_placement",
