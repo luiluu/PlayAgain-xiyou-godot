@@ -150,6 +150,8 @@ func setup(b: XBattler, sprite_scale: float) -> void:
 	set_motion("walk" if b.is_alive() else "dead")
 	if not sv:
 		_show_frame(look.frame("walk", 0))
+	if b is XEnemy:
+		XTianqiHorsemenArt.update_sprite(self)
 
 
 ## MV Sprite_Actor.createShadowSprite：Shadow2，中心锚点，y −2（YEP_BattleEngineCore Show Shadows）；Mx_SuperSV <YCyy:true> 隐藏
