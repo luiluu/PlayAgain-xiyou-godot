@@ -99,6 +99,9 @@ var lottery_id := 0
 var save_bias := {}
 ## T446 P3-2：刚被秘籍格拦下的 318 指令位置，用于抑制紧随其后的伪成功 $.toaster（如 CE 1626「融合成功」）
 var _secret_blocked_index := -10
+## T956 返修 2/3：启封心法 402 路线事务快照与本次物品预约退书凭证（绝不透传给 117 子游标；西游档恒为空）
+var _xinfa_tx := {}
+var item_use_refund := {}
 ## T958 P2-4：已经玩家确认消耗专属装备的连续扣料段末尾指令索引（<= 它时 127/128 减装备走已确认放行，不再重复弹框）
 var _gear_spend_ok_until := -1
 
@@ -148,6 +151,13 @@ func advance() -> Dictionary:
 			continue
 		if _wait != "":
 			return {"kind": "waiting"}
+		if not _xinfa_tx.is_empty():
+			var at_end := index >= list.size() or aborted or halted
+			var left_branch := (not at_end) and int(list[index].get("indent", 0)) <= int(_xinfa_tx.indent)
+			if at_end or left_branch:
+				var tx := _xinfa_tx
+				_xinfa_tx = {}
+				XTianqiSecrets.xinfa_commit(state(), tx)
 		if index >= list.size() or aborted:
 			if _depth == 0 and not pending_lines.is_empty():
 				return _flush_request()
@@ -375,6 +385,10 @@ func _execute(c: Dictionary):
 		402:
 			if _branch.get(indent) != int(p[0]):
 				_skip_branch()
+			elif common_id > 0 or (p.size() > 1 and str(p[1]).contains("心法")):
+				var allow_meta := _depth == 0 and _event_id() == 0 and item_use_refund.is_empty()
+				var ref_ctx := item_use_refund if (_depth == 0 and _event_id() == 0) else {}
+				_xinfa_tx = XTianqiSecrets.xinfa_begin(state(), common_id, list, index, int(p[0]), indent, ref_ctx, allow_meta)
 		403:
 			if _branch.get(indent) != -2:
 				_skip_branch()
@@ -563,11 +577,16 @@ func _execute(c: Dictionary):
 			var targets: Array = _party_members() if aid == 0 else ([state().actor(aid)] if not XDB.rec("Actors", aid).is_empty() and not XTianqiPlaceholders.absent(aid, state()) else [])
 			for a in targets:
 				if int(p[2]) == 0:
+					if not _xinfa_tx.is_empty() and a.skill_ids.has(int(p[3])):
+						continue
 					var sec_reason := XTianqiSecrets.learn_reason(a, int(p[3]), state())
 					if not sec_reason.is_empty():
 						_secret_blocked_index = index
-						XSound.system(3)
-						XToast.show_text(sec_reason, true)
+						if _xinfa_tx.is_empty():
+							XSound.system(3)
+							XToast.show_text(sec_reason, true)
+						else:
+							_xinfa_tx["slot_blocked"] = true
 						continue
 					a.learn_skill(int(p[3]))
 				else:
