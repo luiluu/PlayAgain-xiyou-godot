@@ -305,6 +305,7 @@ func sell_row(e: Dictionary, markable: bool) -> Dictionary:
 		tags.append("已锁定")
 	if str(rec.get("name", "")).contains(XItemMarks.TOP):
 		tags.append("置顶")
+	tags.append_array(XTianqiAffixText.item_summary_tags(rec))
 	var r := {"text": name, "icon": int(rec.get("iconIndex", 0)), "color": XGear.color(rec), "sub": XItemRow.right_text(e)}
 	if not tags.is_empty():
 		r.tags = tags

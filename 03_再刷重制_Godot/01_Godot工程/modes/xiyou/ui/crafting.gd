@@ -473,6 +473,20 @@ func change_amount(d: int) -> void:
 func craft() -> void:
 	var s := XState.current
 	var r := current()
+	if not r.is_empty() and not XGrowthForge.is_forge_recipe(int(r.id)):
+		var exc := XGearSpend.exclusive_in_recipe(s, r, amount)
+		if not exc.is_empty():
+			if skin != null:
+				skin.ask_exclusive_confirm(exc, func(): XGearSpend.run_with_exclusive(func(): _do_craft()))
+			else:
+				XToast.show_text(XGearSpend.exclusive_confirm_body(s, exc), true)
+			return
+	_do_craft()
+
+
+func _do_craft() -> void:
+	var s := XState.current
+	var r := current()
 	var forged := {}
 	if not r.is_empty() and XGrowthForge.is_forge_recipe(int(r.id)):
 		amount = 1

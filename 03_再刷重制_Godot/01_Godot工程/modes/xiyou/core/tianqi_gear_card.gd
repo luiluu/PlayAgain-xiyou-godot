@@ -2666,8 +2666,12 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		for g in p.growth:
 			kv.append({"label": "成长", "text": g, "color": XUiSkin.UP})
 		if not weak.is_empty():
-			for w in weak:
-				kv.append({"label": "专属", "text": str(w).trim_prefix(XTianqiWeakCard.HEAD), "color": XUiSkin.GOLD_LIGHT})
+			var wd := XTianqiWeakCard.of_item(obj, actor if actor is XActor else XTianqiWeakCard.wearer(obj))
+			var w_gray := bool(wd.get("gray", false))
+			for wi in weak.size():
+				var w = weak[wi]
+				var w_col := XTianqiWeakCard.GREY if w_gray else (XUiSkin.GOLD_LIGHT if wi == 0 else (XUiSkin.TEXT if wi == 1 else XUiSkin.TEXT_2))
+				kv.append({"label": "专属", "text": str(w).trim_prefix(XTianqiWeakCard.HEAD), "color": w_col})
 		elif p.owner != "":
 			kv.append({"label": "专属", "text": p.owner, "color": XUiSkin.TEXT_2})
 		if qiyin:

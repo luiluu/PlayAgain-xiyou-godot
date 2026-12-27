@@ -829,6 +829,10 @@ class VictoryView extends Control:
 		c.draw_set_transform(_off)
 		var nm := XSkin2C.fit(XQuality.list_name(rec) if rec.has("name") else "?", XUiSkin.fs(15), XSkin2C.BIG_CELL - 8.0)
 		XSkin2C._text(c, ctr.x - XSkin2C.BIG_CELL / 2.0, ctr.y + XSkin2C.BIG_D / 2.0 + 4.0, nm, XUiSkin.fs(15), Color(col, minf(k * 2.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, XSkin2C.BIG_CELL)
+		var wtag := XTianqiWeakCard.short_tag_of_key(str(d.get("weak_key", "")))
+		if wtag != "":
+			var wt := XSkin2C.fit(wtag, XUiSkin.fs(13), XSkin2C.BIG_CELL + 24.0)
+			XSkin2C._text(c, ctr.x - (XSkin2C.BIG_CELL + 24.0) / 2.0, ctr.y + XSkin2C.BIG_D / 2.0 + 23.0, wt, XUiSkin.fs(13), Color(XUiSkin.GOLD_LIGHT, minf(k * 2.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, XSkin2C.BIG_CELL + 24.0)
 
 	func _small_medal(c: Control, d: Dictionary, ctr: Vector2, k: float) -> void:
 		if k <= 0.0:
@@ -1092,7 +1096,19 @@ class VictoryView extends Control:
 			x += 4.0
 		var cnt := "×%s" % XMenu._group(int(d.count))
 		var cw := XSkin2C._tw(cnt, fs)
-		XSkin2C._text(c, x, ty, XSkin2C.fit(XQuality.list_name(rec) if rec.has("name") else "?", fs, r.end.x - x - cw - 16.0), fs, XGear.color(rec))
+		var wtag := XTianqiWeakCard.short_tag_of_key(str(d.get("weak_key", "")))
+		var base_nm := XQuality.list_name(rec) if rec.has("name") else "?"
+		if wtag != "":
+			var wfs := XUiSkin.fs(15)
+			var w_str := "  " + wtag
+			var ww := XSkin2C._tw(w_str, wfs)
+			var avail := r.end.x - x - cw - 16.0
+			var shown := XSkin2C.fit(base_nm, fs, maxf(80.0, avail - ww))
+			XSkin2C._text(c, x, ty, shown, fs, XGear.color(rec))
+			var tx2 := x + XSkin2C._tw(shown, fs)
+			XSkin2C._text(c, tx2, ty + 3.0, XSkin2C.fit(w_str, wfs, maxf(40.0, r.end.x - tx2 - cw - 16.0)), wfs, XUiSkin.GOLD_LIGHT)
+		else:
+			XSkin2C._text(c, x, ty, XSkin2C.fit(base_nm, fs, r.end.x - x - cw - 16.0), fs, XGear.color(rec))
 		XSkin2C._text(c, r.position.x, ty, cnt, fs, XUiSkin.TEXT, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 
 
