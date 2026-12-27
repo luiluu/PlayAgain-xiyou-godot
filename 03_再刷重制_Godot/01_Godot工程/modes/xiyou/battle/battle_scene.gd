@@ -582,7 +582,8 @@ func _make_enemy_sprite(e: XEnemy) -> void:
 	field.add_child(s)
 	s.setup(e, ELITE_SCALE if e.elite else 1.0)
 	var solo := layout_solo()
-	s.rescale(XBattleLayout.enemy_factor(s.height(), solo))
+	if not (s.look != null and s.look.native_pixels):
+		s.rescale(XBattleLayout.enemy_factor(s.height(), solo))
 	var br := XSvEnemy.breathing(e)  # 呼吸只给该给的敌人：非 SV 默认呼吸，SV 默认不呼吸；周期读备注（见 XSvEnemy）
 	s.breathing = br.on
 	s.breath_speed = br.speed
@@ -3079,8 +3080,12 @@ func _play(logs: Array) -> void:
 				if l.user is XActor:
 					_perform_action(l.user, l.skill)
 				else:
-					# MV Game_Enemy.performAction：白色闪一下
-					s.flash(Color(1, 1, 1))
+					var hm_m := XTianqiHorsemenArt.action_motion(l.user, l.skill)
+					if hm_m != "":
+						s.set_motion(hm_m)
+					else:
+						# MV Game_Enemy.performAction：白色闪一下
+						s.flash(Color(1, 1, 1))
 				await _wait_frames(ACT_HIT_FRAMES)
 			"hit":
 				if l.has("garou_trigger"):
@@ -3426,7 +3431,10 @@ static func _is_status_row(p: Dictionary) -> bool:
 ## MV Game_Battler.performDamage：敌人闪烁（requestEffect blink），角色做受伤动作
 func _perform_damage(t: XBattler) -> void:
 	if t is XEnemy:
-		sprites[t].blink()
+		if XTianqiHorsemenArt.is_animated_knight(t):
+			sprites[t].set_motion("damage")
+		else:
+			sprites[t].blink()
 	else:
 		sprites[t].set_motion("damage")
 

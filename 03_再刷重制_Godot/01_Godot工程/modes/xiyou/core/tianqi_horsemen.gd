@@ -241,6 +241,7 @@ static func prepare(line: String, s: XState = null, mode := "body") -> bool:
 		return false
 	_pending = line
 	_pending_mode = mode
+	XTianqiHorsemenArt.preload_line(line)
 	return true
 
 
@@ -331,6 +332,7 @@ static func setup(logic, s: XState) -> void:
 				"minion_down": {}, "minion_seen": {}})
 	logic.set_meta(META, f)
 	_logic_ref = weakref(logic)
+	XTianqiHorsemenArt.preload_line(line)
 	XTianqiHorsemenArt.sync_fight(logic)
 
 

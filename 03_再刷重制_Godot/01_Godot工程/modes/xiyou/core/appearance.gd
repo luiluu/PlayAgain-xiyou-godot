@@ -38,6 +38,11 @@ var kind := "frames"         # frames（逐帧取图：MV 侧视图、Mx_SuperSV
 var motions := {}
 var cell := Vector2.ZERO     # 基准显示尺寸（MV：一格；单图：整张；场景：size）
 var sideview := false        # 按侧视图处理（光标高度、敌人朝向）
+var facing_right := false    # 原图本就朝右（敌人侧视图不水平翻转）
+var native_pixels := false   # 原生像素图（最近邻、不开柔边、不按敌人封顶二次缩放）
+var hold_dead := false       # dead 动作单向播完停在末帧，不往返循环
+var visible_size := Vector2.ZERO  # 待机可见宽高（可选，用于精准光标／伤害数字／点选框／血条高度）
+var shadow_scale := 0.0      # 敌人脚下影子缩放（>0 时显影子并按此缩放）
 var scene: PackedScene
 var scale := 1.0
 var hide_shadow := false
@@ -460,6 +465,13 @@ func _from_override(o: Dictionary) -> void:
 	kind = str(o.get("kind", "grid"))
 	scale = float(o.get("scale", 1.0))
 	hide_shadow = bool(o.get("hideShadow", false))
+	facing_right = bool(o.get("facingRight", false))
+	native_pixels = bool(o.get("nativePixels", false))
+	hold_dead = bool(o.get("holdDead", false))
+	shadow_scale = float(o.get("shadowScale", 0.0))
+	var vs = o.get("visibleSize")
+	if vs is Array and vs.size() >= 2:
+		visible_size = Vector2(float(vs[0]), float(vs[1]))
 	sideview = kind != "single"
 	var wait := int(o.get("wait", 0))
 	if o.has("portrait"):
@@ -472,6 +484,17 @@ func _from_override(o: Dictionary) -> void:
 			sideview = true
 		"single":
 			_single(_tex(str(o.get("image", ""))))
+		"mv_sheet":
+			kind = "frames"
+			_mv_sheet(_tex(str(o.get("image", ""))))
+			if wait > 0:
+				for m in motions:
+					motions[m].wait = wait
+			if hold_dead and motions.has("dead"):
+				var df: Array = motions["dead"].frames
+				if df.size() > 3:
+					motions["dead"].frames = df.slice(0, 3)
+				motions["dead"].loop = false
 		"grid":
 			kind = "frames"
 			var t := _tex(str(o.get("image", "")))
