@@ -3086,6 +3086,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
         check('extra_skills 不与 skill_groups 重叠', not overlap, overlap[:10])
     if rework is not None and groups is not None:
         passive = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
+        follow_ids = {str(x) for x in t.get('follow_of', {}).keys()} if isinstance(t.get('follow_of'), dict) else set()
         miss_gear = []
         for k, v in rework.get('skills', {}).items():
             if not k.isdigit() or not isinstance(v, dict):
@@ -3094,7 +3095,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 continue
             if v.get('kind') in passive or v.get('kind') == '敌人自疗':
                 continue
-            if k not in sg_ids and k not in seen_extra:
+            if k not in sg_ids and k not in seen_extra and k not in follow_ids:
                 miss_gear.append(k)
         check('装备/套装主动招全部有档次和用途', not miss_gear, miss_gear[:10])
     if books is not None and groups is not None:

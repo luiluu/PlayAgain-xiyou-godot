@@ -12,27 +12,27 @@ const SEEDS := ["0961", "0962", "0963"]
 const CAST_SAMPLES := 16
 const ROUNDS := 6
 
-## [标签, 穿戴装备组, 脱下对照装备组, 技能ID, 角色ID, 等级, 是否通用书(对比最强打法时移出)]
+## [标签, 穿戴装备组, 脱下对照装备组, 技能ID, 角色ID, 等级, 是否通用书(对比最强打法时移出), 是否8套套装(分三列量)]
 const CASES := [
-	["weapon:472 传承:乱披风(狂风斧法全体+再放+30%二放)", ["weapon:472"], [], 2260, 15, 25, false],
-	["armor:488 格斗天王(升龙拳追放碎骨腿)", ["armor:488"], [], 463, 3, 30, true],
-	["armor:506 猛烈之裤(猛击全体挂猛击之伤)", ["armor:506"], [], 459, 3, 30, true],
-	["weapon:196 锋芒(一闪追放全体锋芒+3%DoT)", ["weapon:196"], [], 122, 3, 15, true],
-	["armor:942 斩击护腕(斩杀+1段)", ["armor:942"], [], 791, 3, 35, true],
-	["armor:1002 怪物猎人之帽(精准射杀+1段)", ["armor:1002"], [], 789, 3, 35, true],
-	["armor:1003 瞄准短裤(精准射杀+1段)", ["armor:1003"], [], 789, 3, 35, true],
-	["armor:1052 风动法帽(肆虐之风+1段且魔攻+5%)", ["armor:1052"], [], 787, 43, 40, true],
-	["套装·冰雪丝绸(2)(冻结术再放+30%)", ["armor:932", "armor:933"], ["armor:932"], 785, 43, 35, true],
-	["套装·淤泥智者(2)(土崩术+1段)", ["armor:943", "armor:944"], ["armor:943"], 786, 43, 35, true],
-	["套装·爆炎术士(2)(炎爆术再放+30%)", ["armor:1564", "armor:1565"], ["armor:1564"], 948, 43, 50, true],
-	["套装·血月(3)(汲血斩再放1次)", ["armor:1568", "armor:1569", "armor:1570"], ["armor:1568", "armor:1569"], 956, 3, 50, true],
-	["套装·大地祭祀(2)(地震术再放+残血必暴)", ["armor:1576", "armor:1577"], ["armor:1576"], 950, 43, 50, true],
-	["套装·英勇(2)(断头台再放1次)", ["armor:1595", "armor:1596"], ["armor:1595"], 954, 3, 50, true],
-	["套装·自然先知(2)(风魔炮50%随机再放2次)", ["armor:1597", "armor:1598"], ["armor:1597"], 951, 43, 50, true],
-	["套装·秘典(2)(奥术冲击再放1次)", ["armor:1602", "armor:1603"], ["armor:1602"], 947, 43, 50, true],
-	["【叠戴】1002+1003(精准射杀+2段)", ["armor:1002", "armor:1003"], [], 789, 3, 35, true],
-	["【叠戴】1008+1052(肆虐之风+2段)", ["armor:1008", "armor:1052"], [], 787, 43, 40, true],
-	["【叠戴】488+574(升龙拳追放2段碎骨腿)", ["armor:488", "armor:574"], [], 463, 3, 30, true],
+	["weapon:472 传承:乱披风(狂风斧法全体+再放+30%二放)", ["weapon:472"], [], 2260, 15, 25, false, false],
+	["armor:488 格斗天王(升龙拳追放碎骨腿)", ["armor:488"], [], 463, 3, 30, true, false],
+	["armor:506 猛烈之裤(猛击全体挂猛击之伤)", ["armor:506"], [], 459, 3, 30, true, false],
+	["weapon:196 锋芒(一闪追放全体锋芒+3%DoT)", ["weapon:196"], [], 122, 3, 15, true, false],
+	["armor:942 斩击护腕(斩杀+1段)", ["armor:942"], [], 791, 3, 35, true, false],
+	["armor:1002 怪物猎人之帽(精准射杀+1段)", ["armor:1002"], [], 789, 3, 35, true, false],
+	["armor:1003 瞄准短裤(精准射杀+1段)", ["armor:1003"], [], 789, 3, 35, true, false],
+	["armor:1052 风动法帽(肆虐之风+1段且魔攻+5%)", ["armor:1052"], [], 787, 43, 40, true, false],
+	["套装·冰雪丝绸(2)(冻结术再放+30%)", ["armor:932", "armor:933"], ["armor:932"], 785, 43, 35, true, true],
+	["套装·淤泥智者(2)(土崩术+1段)", ["armor:943", "armor:944"], ["armor:943"], 786, 43, 35, true, true],
+	["套装·爆炎术士(2)(炎爆术再放+30%)", ["armor:1564", "armor:1565"], ["armor:1564"], 948, 43, 50, true, true],
+	["套装·血月(3)(汲血斩再放1次)", ["armor:1568", "armor:1569", "armor:1570"], ["armor:1568", "armor:1569"], 956, 3, 50, true, true],
+	["套装·大地祭祀(2)(地震术再放+残血必暴)", ["armor:1576", "armor:1577"], ["armor:1576"], 950, 43, 50, true, true],
+	["套装·英勇(2)(断头台再放1次)", ["armor:1595", "armor:1596"], ["armor:1595"], 954, 3, 50, true, true],
+	["套装·自然先知(2)(风魔炮50%随机再放2次)", ["armor:1597", "armor:1598"], ["armor:1597"], 951, 43, 50, true, true],
+	["套装·秘典(2)(奥术冲击再放1次)", ["armor:1602", "armor:1603"], ["armor:1602"], 947, 43, 50, true, true],
+	["【叠戴】1002+1003(精准射杀+2段)", ["armor:1002", "armor:1003"], [], 789, 3, 35, true, false],
+	["【叠戴】1008+1052(肆虐之风+2段)", ["armor:1008", "armor:1052"], [], 787, 43, 40, true, false],
+	["【叠戴】488+574(升龙拳追放2段碎骨腿)", ["armor:488", "armor:574"], [], 463, 3, 30, true, false],
 ]
 
 
@@ -82,10 +82,41 @@ func _setup_battle(s: XState, troop_id: int, seed_s: String) -> XBattleLogic:
 	lg.setup(troop_id, s, XBattleRandom.create("000000000000" + seed_s))
 	for e in lg.enemies:
 		e.param_mark_dirty()
+		e.param_refresh()
 		e.hp = e.mhp
 		e.eva = 0.0
 		e.cnt = 0.0
 	return lg
+
+
+func _zero_tpl_table() -> Dictionary:
+	XTianqiSuits.reload_template({})
+	var t: Dictionary = XTianqiSuits.template_table().duplicate(true)
+	if t.get("values") is Dictionary:
+		for step_k in (t.values as Dictionary).keys():
+			t.values[step_k] = [0, 0, 0, 0]
+	if t.get("values_by_kind") is Dictionary:
+		for kk in (t.values_by_kind as Dictionary).keys():
+			var vm: Dictionary = t.values_by_kind[kk]
+			for step_k in vm.keys():
+				vm[step_k] = [0, 0, 0, 0]
+	return t
+
+
+func _set_suit_mode(mode: String, zero_tpl: Dictionary) -> void:
+	match mode:
+		"only_tpl":
+			XTianqiSuits.reload_template({})
+			XTianqiSuits.TEMPLATE = true
+			XTianqiGearBookFx.ENABLED = false
+		"only_fx":
+			XTianqiSuits.reload_template(zero_tpl)
+			XTianqiSuits.TEMPLATE = true
+			XTianqiGearBookFx.ENABLED = true
+		_:
+			XTianqiSuits.reload_template({})
+			XTianqiSuits.TEMPLATE = true
+			XTianqiGearBookFx.ENABLED = true
 
 
 func _measure_cast(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String) -> Dictionary:
@@ -105,6 +136,8 @@ func _measure_cast(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String
 		for e in alive_e:
 			for est in e.state_ids.duplicate():
 				e.remove_state(est)
+			if e.is_state_affected(1):
+				e.remove_state(1)
 			e.hp = e.mhp
 		var hp0 := 0.0
 		for e in alive_e:
@@ -143,6 +176,8 @@ func _measure_dpt(s: XState, a: XActor, sid: int, troop_id: int, seed_s: String,
 	for _rd in range(ROUNDS):
 		a.hp = a.mhp
 		for e in alive_e:
+			if e.is_state_affected(1):
+				e.remove_state(1)
 			e.hp = e.mhp
 		var hp0 := 0.0
 		for e in alive_e:
@@ -195,6 +230,7 @@ func _run() -> void:
 	var s := Kit.new_game("jianxian", "war", 962)
 	s.map_id = 4
 	XState.current = s
+	var zero_tpl := _zero_tpl_table()
 	for row in CASES:
 		var lbl: String = row[0]
 		var on_eq: Array = row[1]
@@ -203,31 +239,60 @@ func _run() -> void:
 		var aid: int = row[4]
 		var lv: int = row[5]
 		var is_book: bool = row[6]
+		var is_suit: bool = row[7]
 		var a := _prep_actor(s, aid, lv)
 		for troop_tag in [["1敌", 22], ["3敌", 23]]:
 			var tname: String = troop_tag[0]
 			var tid: int = troop_tag[1]
 			var per_seed := []
 			for sd in SEEDS:
-				_equip(a, on_eq)
-				var c_on := _measure_cast(s, a, sid, tid, sd)
-				var d_book := _measure_dpt(s, a, sid, tid, sd, "book", is_book)
-				var d_best := _measure_dpt(s, a, sid, tid, sd, "best", is_book)
-				_equip(a, off_eq)
-				var c_off := _measure_cast(s, a, sid, tid, sd) if sid != 2260 else {"avg": 0.0, "hits": 0.0}
-				per_seed.append({
-					"seed": sd,
-					"on": roundi(c_on.avg),
-					"off": roundi(c_off.avg),
-					"hits_on": snappedf(c_on.hits, 0.01),
-					"hits_off": snappedf(c_off.hits, 0.01),
-					"ratio": snappedf(c_on.avg / maxf(1.0, c_off.avg), 0.01) if sid != 2260 else 0.0,
-					"dpt_book": roundi(d_book.dpt),
-					"dpt_best": roundi(d_best.dpt),
-					"vs_best": snappedf(d_book.dpt / maxf(1.0, d_best.dpt), 0.01),
-					"best_skills": d_best.used,
-				})
-			print("M962=" + JSON.stringify({"case": lbl, "actor": str(a.data().get("name", a.actor_id)), "lv": lv, "mode": tname, "seeds": per_seed}))
+				if is_suit:
+					var cols := {}
+					for sm in ["only_tpl", "only_fx", "both"]:
+						_set_suit_mode(sm, zero_tpl)
+						_equip(a, on_eq)
+						var cs := _measure_cast(s, a, sid, tid, sd)
+						var db := _measure_dpt(s, a, sid, tid, sd, "book", is_book)
+						var dbe := _measure_dpt(s, a, sid, tid, sd, "best", is_book)
+						cols[sm] = {
+							"on": roundi(cs.avg),
+							"hits": snappedf(cs.hits, 0.01),
+							"dpt_book": roundi(db.dpt),
+							"dpt_best": roundi(dbe.dpt),
+							"vs_best": snappedf(db.dpt / maxf(1.0, dbe.dpt), 0.01),
+						}
+					_set_suit_mode("both", zero_tpl)
+					_equip(a, off_eq)
+					var c_off_s := _measure_cast(s, a, sid, tid, sd)
+					per_seed.append({
+						"seed": sd,
+						"off": roundi(c_off_s.avg),
+						"only_tpl": cols.only_tpl,
+						"only_fx": cols.only_fx,
+						"both": cols.both,
+					})
+				else:
+					_set_suit_mode("both", zero_tpl)
+					_equip(a, on_eq)
+					var c_on := _measure_cast(s, a, sid, tid, sd)
+					var d_book := _measure_dpt(s, a, sid, tid, sd, "book", is_book)
+					var d_best := _measure_dpt(s, a, sid, tid, sd, "best", is_book)
+					_equip(a, off_eq)
+					var c_off := _measure_cast(s, a, sid, tid, sd) if sid != 2260 else {"avg": 0.0, "hits": 0.0}
+					per_seed.append({
+						"seed": sd,
+						"on": roundi(c_on.avg),
+						"off": roundi(c_off.avg),
+						"hits_on": snappedf(c_on.hits, 0.01),
+						"hits_off": snappedf(c_off.hits, 0.01),
+						"ratio": snappedf(c_on.avg / maxf(1.0, c_off.avg), 0.01) if sid != 2260 else 0.0,
+						"dpt_book": roundi(d_book.dpt),
+						"dpt_best": roundi(d_best.dpt),
+						"vs_best": snappedf(d_book.dpt / maxf(1.0, d_best.dpt), 0.01),
+						"best_skills": d_best.used,
+					})
+			print("M962=" + JSON.stringify({"case": lbl, "is_suit": is_suit, "actor": str(a.data().get("name", a.actor_id)), "lv": lv, "mode": tname, "seeds": per_seed}))
+	_set_suit_mode("both", zero_tpl)
 	XEnemy.measure_hp_mult = 1.0
 	kit.teardown()
 	print('TEST_RESULT={"passed":1,"total":1,"note":"量完"}')

@@ -343,12 +343,12 @@ static func recasts_for(u, skill: Dictionary) -> Array:
 		if has_equipped(u, e):
 			out.append(e)
 	# D 类真漏补回：酒剑仙 5099 身醉心不醉（搏命后追加半伤巨剑术）+ 5105 剑道魁首（该次巨剑术改为打全体）
-	if BOMING_SKILLS.has(sid) and u.has_skill(JIUJIAN_FOLLOW_PASSIVE):
+	if BOMING_SKILLS.has(sid) and u.skill_ids.has(JIUJIAN_FOLLOW_PASSIVE):
 		var j := {
 			"mode": "recast", "n": 1, "dmg_mult": 0.5,
 			"cast_skill_id": JIUJIAN_GIANT_SWORD, "no_follow": true,
 		}
-		if u.has_skill(JIUJIAN_AOE_PASSIVE):
+		if u.skill_ids.has(JIUJIAN_AOE_PASSIVE):
 			j["scope_override"] = 2
 		out.append(j)
 	return out
@@ -394,23 +394,36 @@ static func ai_recast_mult(a, rec: Dictionary) -> float:
 			var ec := float(e.get("extra_chance", 0.0))
 			if ec > 0.0:
 				mult += ec * float(rc) * dm
-	if BOMING_SKILLS.has(sid) and a.has_skill(JIUJIAN_FOLLOW_PASSIVE):
+	if BOMING_SKILLS.has(sid) and a.skill_ids.has(JIUJIAN_FOLLOW_PASSIVE):
 		mult += 0.5
 	return mult
 
 
-## 装备卡效果行（生效装备输出规范短句）
+## 装备卡效果行（单件生效装备输出规范短句；8 套套装改由 suit_card_rows 放进套装段与 2B 模板分列，避免重样）
 static func card_rows(obj: Dictionary) -> Array:
 	if not on() or obj.is_empty():
 		return []
 	var k := _obj_key(obj)
 	var e := entry_for(str(k[0]), int(k[1]))
-	if e.is_empty():
+	if e.is_empty() or not (e.get("set_ids", []) as Array).is_empty():
 		return []
 	return [{"label": "附加", "text": str(e.card), "color": XUiSkin.TEXT}]
 
 
-## 掉落详情（XMapTransferScene.fixed_traits 启封视图）：把旧长句替换成与装备卡同一句
+## 装备卡套装段附加行（8 套套装：2B 模板行与补回套装特效分两行不同标签写清，不混为同一条；穿齐亮／缺件压暗同步）
+static func suit_card_rows(obj: Dictionary, actor, have: int) -> Array:
+	if not on() or obj.is_empty():
+		return []
+	var k := _obj_key(obj)
+	var e := entry_for(str(k[0]), int(k[1]))
+	var sids: Array = e.get("set_ids", []) if not e.is_empty() else []
+	if sids.is_empty():
+		return []
+	var need := sids.size()
+	return [{"label": "另附", "text": str(e.card), "color": XUiSkin.TEXT, "need": need, "dim": actor is XActor and need > have}]
+
+
+## 掉落详情（XMapTransferScene.fixed_traits 启封视图）：把旧长句替换成与装备卡同一句；8 套套装同时写出 2B 模板行与补回特效行
 static func drop_detail_traits(item: Dictionary, traits: Array) -> Array:
 	if not on() or item.is_empty():
 		return traits
@@ -423,18 +436,27 @@ static func drop_detail_traits(item: Dictionary, traits: Array) -> Array:
 			break
 	if e.is_empty() and not unlearn:
 		return traits
+	var suit_tpl_lines: Array[String] = []
+	if not e.is_empty() and not (e.get("set_ids", []) as Array).is_empty() and XTianqiSuits.TEMPLATE:
+		suit_tpl_lines = XTianqiGearCard.template_suit_lines(item)
 	var out := []
 	var inserted := false
 	for t in traits:
 		var s := str(t)
 		if is_legacy_line(item, s):
 			if not e.is_empty() and not inserted:
+				for tl in suit_tpl_lines:
+					if not out.has(tl):
+						out.append(tl)
 				out.append(str(e.card))
 				inserted = true
 			continue
 		out.append(s)
 	if not e.is_empty() and not inserted:
 		out.push_front(str(e.card))
+		for i in range(suit_tpl_lines.size() - 1, -1, -1):
+			if not out.has(suit_tpl_lines[i]):
+				out.push_front(suit_tpl_lines[i])
 	return out
 
 
@@ -451,7 +473,7 @@ static func skill_panel_rows(obj: Dictionary, actor) -> Array:
 			continue
 		if has_equipped(actor, e):
 			out.append({"label": "附加", "text": str(e.panel), "color": XUiSkin.TEXT, "_kind": 2})
-	if BOMING_SKILLS.has(sid) and actor.has_skill(JIUJIAN_FOLLOW_PASSIVE):
-		var txt := "「身醉心不醉／剑道魁首」　施放后追加 1 次半伤全体巨剑术" if actor.has_skill(JIUJIAN_AOE_PASSIVE) else "「身醉心不醉」　施放后追加 1 次半伤巨剑术"
+	if BOMING_SKILLS.has(sid) and actor.skill_ids.has(JIUJIAN_FOLLOW_PASSIVE):
+		var txt := "「身醉心不醉／剑道魁首」　施放后追加 1 次半伤全体巨剑术" if actor.skill_ids.has(JIUJIAN_AOE_PASSIVE) else "「身醉心不醉」　施放后追加 1 次半伤巨剑术"
 		out.append({"label": "附加", "text": txt, "color": XUiSkin.TEXT, "_kind": 2})
 	return out

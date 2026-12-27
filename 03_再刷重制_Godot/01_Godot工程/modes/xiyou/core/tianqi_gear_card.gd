@@ -1672,6 +1672,18 @@ static func _template_suit_tiers(obj: Dictionary, actor, sid: int, have: int) ->
 	return out
 
 
+## 供掉落详情（fixed_traits）读取 2B 模板套效果摘要行，与装备卡套装段同源
+static func template_suit_lines(obj: Dictionary) -> Array[String]:
+	var res: Array[String] = []
+	if not XTianqiSuits.TEMPLATE:
+		return res
+	for sid in suit_ids(obj):
+		var nm := XTianqiSuitFixed.display_name(sid, str(XDB.rec("EquipSuits", sid).get("name", "")))
+		for row in _template_suit_tiers(obj, null, sid, 1):
+			res.append("套装：%s（%s）%s" % [nm, str(row.label).replace(" ", ""), str(row.text)])
+	return res
+
+
 static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 	var sids := suit_ids(obj)
 	if sids.is_empty():
@@ -1710,8 +1722,9 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 			all_tpl = false
 	if out.is_empty():
 		return []
+	var fx_suit := XTianqiGearBookFx.suit_card_rows(obj, actor, have)
 	if all_tpl and not tpl_tiers.is_empty():
-		return out + tpl_tiers
+		return out + tpl_tiers + fx_suit
 	var tiers := []
 	for l in lines:
 		var m := _rx("^套装\\s*[：:]?\\s*(?:(.*?))?[（(](\\d+)(?:件)?[）)]\\s*[：:]?\\s*(.*)$").search(l)
