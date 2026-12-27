@@ -136,10 +136,16 @@ func _test_rules_and_counterexample() -> void:
 	s.rearrange_actors()
 	var fist_tpl := XGear.template("weapon", 1412)
 	_check("reserve_not_in_candidates", not XTianqiWeakAffix.drop_candidates(fist_tpl, s).has("w28"), XTianqiWeakAffix.drop_candidates(fist_tpl, s))
-	# 强者和 w48（莉娜默认关）不进候选
+	# 强者不进候选；w48（莉娜）于 T910 正式启用应进候选，临时关 enabled=false 时则排除
 	var s_mix := _tq_state([1, 48, 2, 22], "zhengdao", 958102)
 	var sword_tpl := XGear.template("weapon", 1415)
-	_check("strong_and_disabled_w48_excluded", XTianqiWeakAffix.drop_candidates(sword_tpl, s_mix).is_empty(), XTianqiWeakAffix.drop_candidates(sword_tpl, s_mix))
+	var cand_on := XTianqiWeakAffix.drop_candidates(sword_tpl, s_mix)
+	var w48_raw: Dictionary = XTianqiWeakAffix.data().get("entries", {}).get("w48", {})
+	XTianqiWeakAffix.test_entries["w48"] = w48_raw.duplicate(true)
+	XTianqiWeakAffix.test_entries["w48"]["enabled"] = false
+	var cand_off := XTianqiWeakAffix.drop_candidates(sword_tpl, s_mix)
+	XTianqiWeakAffix.test_entries.erase("w48")
+	_check("strong_and_disabled_w48_excluded", cand_on == ["w48"] and cand_off.is_empty(), {"on": cand_on, "off": cand_off})
 	# 没掷出传说词条的武器（D548 放宽到传说及以上）同样可进判定，且绝不推进 tq_rng_n
 	var no_leg := _make_leg_weapon(s, 1415, 0, "test|noleg")
 	var rng_n_before := int(no_leg.get("tq_rng_n", 0))
@@ -389,23 +395,23 @@ func _test_all_weak_actors_and_rate() -> void:
 	_check("all_59_enabled_weak_actors_dropped", failed.is_empty() and dropped_ok.size() == enabled_keys.size(),
 		{"ok": dropped_ok.size(), "total": enabled_keys.size(), "failed": failed})
 
-	# 2) 验证 w48 莉娜默认关着不掉，临时打开测试开关也能掉（绝不改 tianqi_weak_b5b.gd）
+	# 2) 验证 w48 莉娜尊重 enabled 开关：临时关掉时 0 命中，恢复默认开启（T910 已启用）正常掉落
 	var s48 := _tq_state([48], "zhengdao", 958499)
+	XTianqiWeakAffix.test_entries["w48"] = (entries["w48"] as Dictionary).duplicate(true)
+	XTianqiWeakAffix.test_entries["w48"]["enabled"] = false
 	var w48_off_hits := 0
-	for i in 30:
+	for i in 60:
 		var it := _make_leg_weapon(s48, 1416, 1, "w48off|%d" % i)
 		if XTianqiWeakAffix.try_drop(it, s48) != "":
 			w48_off_hits += 1
-	XTianqiWeakAffix.test_entries["w48"] = (entries["w48"] as Dictionary).duplicate(true)
-	XTianqiWeakAffix.test_entries["w48"]["enabled"] = true
+	XTianqiWeakAffix.test_entries.erase("w48")
 	var w48_on_hit := false
 	for i in 100:
 		var it := _make_leg_weapon(s48, 1416, 1, "w48on|%d" % i)
 		if XTianqiWeakAffix.try_drop(it, s48) == "w48":
 			w48_on_hit = true
 			break
-	XTianqiWeakAffix.test_entries.erase("w48")
-	_check("w48_respects_enabled_flag", w48_off_hits == 0 and w48_on_hit)
+	_check("w48_respects_enabled_flag", w48_off_hits == 0 and w48_on_hit, {"off_hits": w48_off_hits, "on_hit": w48_on_hit})
 
 	# 3) 实测几率落在表内 drop_rate（10.5%）附近（1000 件合格武器样本）
 	var sr := _tq_state([21, 17], "zhengdao", 958500)
