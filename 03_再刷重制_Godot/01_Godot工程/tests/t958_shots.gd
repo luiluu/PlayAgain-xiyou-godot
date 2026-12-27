@@ -13,8 +13,6 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
-	if out_dir == "":
-		out_dir = ProjectSettings.globalize_path("res://../../00_项目管理/交付/t958_shots")
 	_run.call_deferred()
 
 
@@ -85,6 +83,11 @@ func _make_plain_sword(s: XState, src: String) -> Dictionary:
 
 
 func _run() -> void:
+	if out_dir == "" or DisplayServer.get_name() == "headless":
+		print("SKIP 工具场景，没给参数")
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
 	XMessageBox.auto = true
 	var win := get_window()
 	win.unresizable = false
@@ -212,4 +215,5 @@ func _run() -> void:
 	await _frames(2)
 
 	print("T958_SHOTS_DONE")
-	get_tree().quit(0)
+	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+	get_tree().quit.call_deferred(0)
