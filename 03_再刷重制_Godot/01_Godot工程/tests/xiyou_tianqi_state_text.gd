@@ -400,6 +400,18 @@ func _merged(s: XState, a: XActor) -> void:
 	foe.hp = foe.mhp
 	XTianqiCombat.reset_dot_budget(foe)  # 前面蛊毒把这回合的 5% 用掉了
 	_check("1705 首领实战夹在 5%，写了封顶", absf(foe.regen_rates()[0] + 0.05) < 1e-6 and XTianqiCombat.state_boss_dot_capped(XDB.rec("States", 1705)) and tip.call(1705).contains("每回合损失生命 1000%" + BOSS_CAP), [foe.regen_rates(), tip.call(1705)])
+	for mid in [43, 643, 644]:
+		var mst := XDB.rec("States", mid)
+		_wear(foe, [mid])
+		var boss_m := ""
+		for r in XBossStatus.entries(foe):
+			if r.id is int and r.id == mid:
+				boss_m = str(r.description)
+		var enemy_tip := XTianqiStateTip.effect_text(mst, XTianqiStateTip.TARGET_ENEMY)
+		var enemy_card := C.state_effect(mst, false, true)
+		_check("%d 敌方混合公式写生命部分每回合至多 5%%" % mid,
+			enemy_tip.contains(BOSS_CAP_LIFE) and enemy_card.contains(BOSS_CAP_LIFE) and boss_m.contains(BOSS_CAP_LIFE),
+			[enemy_tip, enemy_card, boss_m])
 	_wear(foe, [])
 	var off_place := []
 	var old_word := []

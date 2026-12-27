@@ -321,18 +321,46 @@ func _illya(s: XState) -> void:
 		_check("6270 逐敌 5 段·敌群 %d" % troop, [true, false].all(func(k): return counts[k][0].size() == counts[k][1] and counts[k][0].values().all(func(v): return v == 5)), counts)
 	var cond: Dictionary = XTianqiSkills.data().actors["124"].conds[0]
 	var lg3 := _battle(s, 22, 1000.0)
-	if not y.skill_ids.has(6271):
-		y.learn_skill(6271)
+	for sid in [787, 6271]:
+		if not y.skill_ids.has(sid):
+			y.learn_skill(sid)
 	if y.has_meta("xtq_casts"):
 		y.remove_meta("xtq_casts")
+	_fresh(y)
+	_heal_foes(lg3)
+	lg3.act(y, XDB.rec("Skills", 787), _foes(lg3)[0])
+	var non_spec := snappedf(XTianqiSkills._cond(cond, y, _foes(lg3)[0]), 0.001)
+	_check("元素集齐：普通元素书招（肆虐之风）放完不叠层", is_equal_approx(non_spec, 1.0), non_spec)
 	var got := []
+	var want_no_wing := [1.03, 1.06, 1.09, 1.12, 1.15, 1.18, 1.2, 1.2]
 	for _i in 8:
 		_fresh(y)
 		_heal_foes(lg3)
 		lg3.act(y, XDB.rec("Skills", 6271), _foes(lg3)[0])
 		got.append(snappedf(XTianqiSkills._cond(cond, y, _foes(lg3)[0]), 0.001))
 	lg3.end_battle(1)
-	_check("元素集齐：同一招重复放也叠，每层 3%，到 20% 为止", range(8).all(func(i): return is_equal_approx(got[i], minf(1.2, 1.0 + 0.03 * (i + 1)))), got)
+	_check("元素集齐：同一招重复放也叠，每层 3%，到 20% 为止", range(8).all(func(i): return is_equal_approx(got[i], want_no_wing[i])), [got, want_no_wing])
+	_wear(y, ["armor:4557"])
+	var lg4 := _battle(s, 22, 1000.0)
+	if y.has_meta("xtq_casts"):
+		y.remove_meta("xtq_casts")
+	var got_wing := []
+	var want_wing := [1.05, 1.10, 1.15, 1.20, 1.20]
+	for _i in 5:
+		_fresh(y)
+		_heal_foes(lg4)
+		lg4.act(y, XDB.rec("Skills", 6271), _foes(lg4)[0])
+		got_wing.append(snappedf(XTianqiSkills._cond(cond, y, _foes(lg4)[0]), 0.001))
+	lg4.end_battle(1)
+	_wear(y, [])
+	_check("元素集齐·精灵之翼：同一招连放，倍率 1.05/1.10/1.15/1.20/1.20", range(5).all(func(i): return is_equal_approx(got_wing[i], want_wing[i])), [got_wing, want_wing])
+	var wing := XGear.template("armor", 4557)
+	var wing_bag := ""
+	for sec in XHelpCard.skin_card_data(XHelpCard.content(wing, "armor"), wing).sections:
+		for row in sec.get("kv_rows", []):
+			wing_bag += str(row.text) + "\n"
+	var want_wing_txt := "「元素集齐」每层伤害改为 +5%，最多仍为 +20%"
+	_check("精灵之翼展开页读到新句且无五种元素旧句", wing_bag.contains(want_wing_txt) and not wing_bag.contains("五种元素"), wing_bag)
 
 
 # ---- 书版圣灵剑法、三心法 ----

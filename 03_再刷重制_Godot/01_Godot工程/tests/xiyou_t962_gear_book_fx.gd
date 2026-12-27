@@ -509,7 +509,7 @@ func _run() -> void:
 			d_notes_ok = false
 	for il2 in [6073, 6074, 6075, 6078, 6082]:
 		var ni2 := str(XDB.rec("Skills", il2).get("note", ""))
-		if not ni2.contains("本场每施放一次元素招式叠一层，每层伤害 +3%，最多 +20%"):
+		if not ni2.contains("本场每施放一次指定元素招式叠一层，每层伤害 +3%，最多 +20%，同一招可重复叠"):
 			d_notes_ok = false
 	_check("D类 6175/5162/6076~6084/6270 说明与实战对齐", d_notes_ok, [n6175.left(80), n5162.left(80), n6270.left(80)])
 
