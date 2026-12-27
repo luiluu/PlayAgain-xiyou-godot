@@ -399,7 +399,7 @@ func home() -> void:
 	var sealed := 0
 	for b in cfg().bands:
 		sealed += count(int(b.itemId))
-	var armor_names := "、".join(XTianqiOrbs.armor_family_names(cfg()))
+	var armor_names := "、".join(XOrbs.armor_family_names(cfg()))
 	choose(rows, _home_pick, close, ["宝珠坊", "未鉴定 %d 枚　宝珠残片 %d" % [sealed, count(int(cfg().fragment))],
 			"武器、副手、神武为武器孔（0～3），其余防具孔（0～2）", "%s镶防具孔；全身同类、同项属性各只算最高3颗" % armor_names if no_legacy() and XTianqiOrbs.ATTR_CAP
 				else "%s镶防具孔；全身同类只算最高3颗" % armor_names], crumb())

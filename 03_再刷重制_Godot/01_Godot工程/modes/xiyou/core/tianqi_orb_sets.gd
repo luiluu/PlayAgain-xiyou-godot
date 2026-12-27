@@ -98,7 +98,7 @@ static func on(s = null) -> bool:
 	return st is XState and XTianqi.active(st)
 
 
-static func set_name(index: int) -> String:
+static func orb_set_name(index: int) -> String:
 	var sets: Array = XOrbs.config().get("sets", [])
 	if index >= 0 and index < sets.size():
 		return str(sets[index].get("name", ""))
@@ -109,7 +109,7 @@ static func spec_by_index(index: int) -> Dictionary:
 	if index < 0 or index >= SETS.size():
 		return {}
 	var sp: Dictionary = (SETS[index] as Dictionary).duplicate()
-	sp["name"] = set_name(index)
+	sp["name"] = orb_set_name(index)
 	return sp
 
 

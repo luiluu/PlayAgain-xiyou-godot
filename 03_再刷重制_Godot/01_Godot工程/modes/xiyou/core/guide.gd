@@ -270,7 +270,7 @@ static func panel_suggestions(s: XState, a: XActor, c: Dictionary) -> Array:
 		if st.canBreak and st.next != null:
 			out.append({"key": "break", "text": "挑战「%s」突破境界（菜单「真气」）" % XZhenqi.REALMS[st.realm + 1].trial})
 	if c.now.cri < 1 or c.now.hit < 1:
-		out.append({"key": "crit", "text": "镶嵌「宝珠·%s」（菜单「宝珠坊」）" % XTianqiOrbs.family_name_by_key("aim", s)})
+		out.append({"key": "crit", "text": "镶嵌「宝珠·%s」（菜单「宝珠坊」）" % XOrbs.family_name_by_key("aim", s)})
 	if 1.5 + c.now.crit <= 1:
 		var b := next_mijing(a, "爆伤")
 		out.append({"key": "critHarm", "text": "学习「%s」（方桌大厅·秘境被动书兑换）" % b if b != "" else ("从装备、词条与种族祝福补充爆伤" if tq else "服用加暴伤的丹药（来源见物品说明）")})

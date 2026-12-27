@@ -538,6 +538,26 @@ static func free_space(s: XState, id: int) -> int:
 static func item_name(id: int) -> String:
 	return str(XDB.rec("Items", id).get("name", ""))
 
+## 按 key 取宝珠族显示名（西游档走原表，启封走 XTianqiOrbs；放 XOrbs 以免西游发行空壳返回空串）
+static func family_name_by_key(key: String, s = null) -> String:
+	var raw = XDB.table("CodexOrbs")
+	if not (raw is Dictionary):
+		return ""
+	var cfg: Dictionary = XTianqiOrbs.config(raw) if XTianqiOrbs.on(s) else raw
+	for f in cfg.get("families", []):
+		if str(f.get("key", "")) == key:
+			return str(f.get("name", ""))
+	return ""
+
+## 防具孔宝珠族显示名列表（从当前模式配置读取，放 XOrbs 供西游/启封共用）
+static func armor_family_names(cfg: Dictionary = {}) -> Array:
+	var use_cfg := cfg if not cfg.is_empty() else config()
+	var out := []
+	for f in use_cfg.get("families", []):
+		if str(f.get("slot", "")) == ARMOR_TYPE:
+			out.append(str(f.get("name", "")))
+	return out
+
 ## 神秘珠的层段（bands 里 itemId 相同的一段）
 static func seal(id: int) -> Dictionary:
 	for b in config().get("bands", []):

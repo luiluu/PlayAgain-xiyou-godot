@@ -408,7 +408,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	var got_sets := (cfg.sets as Array).map(func(x): return str(x.name))
 	var got_sets_mod := []
 	for si in range(10):
-		got_sets_mod.append(XTianqiOrbSets.set_name(si))
+		got_sets_mod.append(XTianqiOrbSets.orb_set_name(si))
 	_check("t966_sets_10", got_sets == exp_sets and got_sets_mod == exp_sets, [got_sets, got_sets_mod])
 
 	# 逐颗核对 90 颗新宝珠（2947..3026＋3301..3310）的名字、图标、说明与组件行

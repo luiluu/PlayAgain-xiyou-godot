@@ -93,7 +93,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		orb_evidence.append({
 			"actor_id": int(a.actor_id),
 			"name": a.display_name(),
-			"target_set": XTianqiOrbSets.set_name(int(spec.index)),
+			"target_set": XTianqiOrbSets.orb_set_name(int(spec.index)),
 			"placed_wpn": w_placed,
 			"placed_arm": a_placed,
 			"active_set": str(chosen.get("name", "")),

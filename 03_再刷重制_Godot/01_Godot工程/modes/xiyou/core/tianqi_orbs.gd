@@ -166,26 +166,6 @@ static func band_spec(id: int) -> Dictionary:
 	return {}
 
 
-static func family_name_by_key(key: String, s = null) -> String:
-	var raw = XDB.table("CodexOrbs")
-	if not (raw is Dictionary):
-		return ""
-	var cfg: Dictionary = config(raw) if on(s) else raw
-	for f in cfg.get("families", []):
-		if str(f.get("key", "")) == key:
-			return str(f.get("name", ""))
-	return ""
-
-
-static func armor_family_names(cfg: Dictionary = {}) -> Array:
-	var use_cfg := cfg if not cfg.is_empty() else XOrbs.config()
-	var out := []
-	for f in use_cfg.get("families", []):
-		if str(f.get("slot", "")) == XOrbs.ARMOR_TYPE:
-			out.append(str(f.get("name", "")))
-	return out
-
-
 ## 一行在新表里的百分数
 static func line_value(line: String, rank: int) -> int:
 	var r := clampi(rank, 1, 5) - 1

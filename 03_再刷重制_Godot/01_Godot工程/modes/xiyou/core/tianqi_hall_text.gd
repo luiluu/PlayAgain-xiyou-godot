@@ -555,7 +555,7 @@ static func _expand_hall_line(line: String) -> String:
 	if out.contains("{ORB_"):
 		var cfg := XOrbs.config()
 		var tiers: Array = cfg.get("tiers", XTianqiOrbs.TQ_TIERS)
-		out = out.replace("{ORB_ARMOR_FAMS}", "、".join(XTianqiOrbs.armor_family_names(cfg)))
+		out = out.replace("{ORB_ARMOR_FAMS}", "、".join(XOrbs.armor_family_names(cfg)))
 		out = out.replace("{ORB_FAM_COUNT}", str((cfg.get("families", []) as Array).size()))
 		out = out.replace("{ORB_TIER_FIRST}", str(tiers[0]) if not tiers.is_empty() else "")
 		out = out.replace("{ORB_TIER_LAST}", str(tiers[-1]) if not tiers.is_empty() else "")
