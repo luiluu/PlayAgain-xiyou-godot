@@ -156,6 +156,16 @@ func _bash(s: XState) -> void:
 			_check("43 小怪不封顶", budget < 0.0, budget)
 		t.hp = t.mhp
 		_check("43.%d 选招估的一跳和实跳一致" % troop, absf(XExtDot.expected_tick(lg, a, t, 43) - t1) <= 2.0, [XExtDot.expected_tick(lg, a, t, 43), t1])
+		if troop == 22:
+			var rec_before: float = t.rec
+			t.add_state(53)
+			var rec_wounded: float = t.rec
+			var wounded_tick := _tick43(lg, t)
+			_check("猛击之伤：重伤降低受疗但不改变持续扣血",
+				rec_wounded < rec_before and t1 > 0.0 and is_equal_approx(wounded_tick, t1),
+				[rec_before, rec_wounded, t1, wounded_tick])
+			t.remove_state(53)
+			t.hp = t.mhp
 		var atk0 := a.atk
 		a.change_level(50)
 		a.param_mark_dirty()
