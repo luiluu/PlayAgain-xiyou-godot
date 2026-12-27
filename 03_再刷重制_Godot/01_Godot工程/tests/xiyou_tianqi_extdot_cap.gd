@@ -270,7 +270,7 @@ func _run() -> void:
 	XExtDot.tick(lg9, e9, [])
 	var dot9 := float(e9.mhp) - float(e9.hp)
 	var hp9_before_regen := float(e9.hp)
-	var want9_regen := -floorf(float(e9.mhp) * e9.hrg * e9.rec)  # 关 T332：原版 ×w²（-14%×4=-56%），不夹
+	var want9_regen := -floorf(float(e9.mhp) * e9.hrg)  # 关 T332 后 hrg 保留仓库倍率且再生不夹，T963 负侧仍按 1 倍受疗结算
 	lg9._regenerate(e9, [])
 	var regen9 := hp9_before_regen - float(e9.hp)
 	_check("tq.f29.t332_off_cap_on_243_capped_regen_uncapped", is_equal_approx(dot9, budget9) and is_equal_approx(regen9, want9_regen) and regen9 > budget9 * 5.0 and not e9.has_meta(XTianqiCombat.META_DOT_USED),
