@@ -26,7 +26,7 @@ const ENTRIES: Array = [
 		"legacy_keys": ["奥术波动", "奥数波动"],
 	},
 	{
-		"kind": "armor", "id": 491, "mode": "hits", "skills": [448], "n": 1, "crit_state": 39,
+		"kind": "armor", "id": 491, "mode": "hits", "skills": [448], "n": 1, "crit_state": 39, "temp_crit": 0.5,
 		"fx": "影杀", "card": "「影杀」　影杀 +1 段（追加段暴击率 +50%）",
 		"panel": "「影子兜帽」　追加 1 段暴击率 +50%",
 		"legacy_keys": ["影杀"],
@@ -90,20 +90,20 @@ const ENTRIES: Array = [
 	# ---- T962 第二批：A 类单件装备（7 件） ----
 	{
 		"kind": "armor", "id": 488, "mode": "recast", "skills": [463], "n": 1, "dmg_mult": 1.0,
-		"cast_skill_id": 452, "ai_add_mult": 1.0,
+		"cast_skill_id": 452,
 		"fx": "格斗连技", "card": "「格斗连技」　升龙拳后追加释放 1 次碎骨腿",
 		"panel": "「格斗天王」　施放后追加释放 1 次碎骨腿",
 		"legacy_keys": ["升龙拳"],
 	},
 	{
-		"kind": "armor", "id": 506, "mode": "apply_state", "skills": [459], "state_id": 43, "ai_add_mult": 0.5,
-		"fx": "猛烈震荡", "card": "「猛烈震荡」　猛击后对全体敌人施加猛击之伤（回合末 15% 生命上限，对首领每回合至多 5%）",
-		"panel": "「猛烈之裤」　施放后对全体敌人施加猛击之伤（回合末 15% 生命上限，对首领每回合至多 5%）",
+		"kind": "armor", "id": 506, "mode": "apply_state", "skills": [459], "state_id": 43,
+		"fx": "猛烈震荡", "card": "「猛烈震荡」　猛击后对全体敌人施加猛击之伤（回合末伤害：自身物攻 ×7 − 目标物抗 ×2 ＋ 目标 15% 生命上限；对首领，生命部分每回合至多 5%）",
+		"panel": "「猛烈之裤」　施放后对全体敌人施加猛击之伤（回合末伤害：自身物攻 ×7 − 目标物抗 ×2 ＋ 目标 15% 生命上限；对首领，生命部分每回合至多 5%）",
 		"legacy_keys": ["猛击"],
 	},
 	{
 		"kind": "weapon", "id": 196, "mode": "recast", "skills": [122], "n": 1, "dmg_mult": 1.0,
-		"cast_skill_id": 150, "ai_add_mult": 0.5,
+		"cast_skill_id": 150,
 		"fx": "锋芒毕露", "card": "「锋芒毕露」　一闪后对全体敌人释放锋芒（物攻 ×1，并附回合末 3% 生命上限伤害）",
 		"panel": "「锋芒」　施放后对全体敌人释放锋芒（物攻 ×1，并附回合末 3% 生命上限伤害）",
 		"legacy_keys": ["一闪"],
@@ -124,7 +124,7 @@ const ENTRIES: Array = [
 		"legacy_keys": ["精准射杀"],
 	},
 	{
-		"kind": "armor", "id": 1052, "mode": "hits", "skills": [787, 788], "n": 1, "temp_state": 85,
+		"kind": "armor", "id": 1052, "mode": "hits", "skills": [787, 788], "n": 1, "temp_state": 85, "temp_mult": 1.05,
 		"fx": "风动", "card": "「风动」　肆虐之风 +1 段（追加段魔法攻击 +5%）",
 		"panel": "「风动法帽」　追加 1 段魔法攻击 +5%",
 		"legacy_keys": ["肆虐之风"],
@@ -194,6 +194,12 @@ const BOMING_SKILLS: Array = [3913, 3926, 3927, 3928, 3929]
 const JIUJIAN_FOLLOW_PASSIVE := 5099
 const JIUJIAN_AOE_PASSIVE := 5105
 const JIUJIAN_GIANT_SWORD := 1200
+
+## 学会某个被动后给书版招式补的加段（T962 返修 P2-4）：小青专属 6132 写着「圣灵剑法多一段」，她自带的 6140 有这一段，
+## 书 1910 教的 6126 整理时把条件清掉了；两招能同时会（书没有角色限制），所以书版也补上原来那一段
+const PASSIVE_HITS: Array = [
+	{"need_skill": 6132, "skills": [6126], "n": 1},
+]
 
 const UNLEARNABLE: Array = []
 
@@ -324,6 +330,14 @@ static func patch_skill_seq(id: int, r: Dictionary) -> void:
 			target.append(["Remove State %d" % temp_st, ["user"]])
 		for _gid in ids:
 			target.append(["end", []])
+	for ph in PASSIVE_HITS:
+		if not (ph.skills as Array).has(id):
+			continue
+		target.append(["if user._skills.includes(%d)" % int(ph.need_skill), []])
+		for _i in range(int(ph.n)):
+			target.append(["action effect", []])
+			added_hits += 1
+		target.append(["end", []])
 	if added_hits > 0 and r.has("yepEffects"):
 		r.yepEffects = int(r.yepEffects) + added_hits
 
@@ -371,32 +385,49 @@ static func recast_cri(skill: Dictionary, target, cri: float) -> float:
 	return cri
 
 
-## 自动战斗估伤：定向再释放／追放／挂状态的期望总倍率（西游档／未穿戴恒 1.0）
-static func ai_recast_mult(a, rec: Dictionary) -> float:
+## 再次释放／追放实际放出去的那条技能记录（实战和自动战斗估伤共用）：追放别的招取那一招，改了倍率、必暴线、范围、不连招的给浅拷贝
+static func recast_skill(rf: Dictionary, cast_skill: Dictionary) -> Dictionary:
+	var base: Dictionary = XDB.rec("Skills", int(rf.cast_skill_id)) if int(rf.get("cast_skill_id", 0)) > 0 else cast_skill
+	var mult := float(rf.get("dmg_mult", 1.0))
+	var crit_hp := float(rf.get("crit_hp_below", 0.0))
+	var scope := int(rf.get("scope_override", 0))
+	var no_follow := bool(rf.get("no_follow", false))
+	if base.is_empty() or (is_equal_approx(mult, 1.0) and crit_hp <= 0.0 and scope <= 0 and not no_follow):
+		return base
+	var out := base.duplicate()
+	if not is_equal_approx(mult, 1.0):
+		out["_tq_recast_mult"] = mult
+	if crit_hp > 0.0:
+		out["_tq_recast_crit_hp_below"] = crit_hp
+	if scope > 0:
+		out["scope"] = scope
+	if no_follow:
+		out["_tq_no_follow"] = true
+	return out
+
+
+## 自动战斗估伤（T962 返修 P2-1）：放一次 rec 时这批特效会多出什么。空＝没有（西游档／未穿戴恒空）。
+## subs：每条再次释放／追放 {rec 实际那一招, times 期望次数, same 是否原招原目标重放, crit_hp 必暴血线}；states：直接挂给全体的状态；
+## temps：带临时增幅的加段 {n 段数, mult 伤害倍数, crit 加暴击率}。每项落到谁身上、打多少由 XSmartAI.gear_add 逐目标算
+static func ai_plan(a, rec: Dictionary) -> Dictionary:
 	if not on() or not (a is XActor) or rec.is_empty():
-		return 1.0
+		return {}
+	var subs := []
+	var states := []
+	var temps := []
+	for rf in recasts_for(a, rec):
+		if str(rf.mode) == "apply_state":
+			states.append(int(rf.state_id))
+			continue
+		var sub := recast_skill(rf, rec)
+		if not sub.is_empty():
+			subs.append({"rec": sub, "times": maxi(1, int(rf.get("n", 1))) + float(rf.get("extra_chance", 0.0)),
+				"same": int(rf.get("cast_skill_id", 0)) <= 0 and int(rf.get("scope_override", 0)) <= 0, "crit_hp": float(rf.get("crit_hp_below", 0.0))})
 	var sid := int(rec.get("id", 0))
-	if sid <= 0:
-		return 1.0
-	var mult := 1.0
 	for e in ENTRIES:
-		var m := str(e.mode)
-		if (m != "recast" and m != "apply_state") or not (e.skills as Array).has(sid):
-			continue
-		if not has_equipped(a, e):
-			continue
-		if e.has("ai_add_mult"):
-			mult += float(e.ai_add_mult)
-		elif m == "recast":
-			var dm := float(e.get("dmg_mult", 1.0))
-			var rc := int(e.get("random_count", 1))
-			mult += float(e.n) * float(rc) * dm
-			var ec := float(e.get("extra_chance", 0.0))
-			if ec > 0.0:
-				mult += ec * float(rc) * dm
-	if BOMING_SKILLS.has(sid) and a.skill_ids.has(JIUJIAN_FOLLOW_PASSIVE):
-		mult += 0.5
-	return mult
+		if (e.has("temp_mult") or e.has("temp_crit")) and (e.skills as Array).has(sid) and has_equipped(a, e):
+			temps.append({"n": int(e.n), "mult": float(e.get("temp_mult", 1.0)), "crit": float(e.get("temp_crit", 0.0))})
+	return {} if subs.is_empty() and states.is_empty() and temps.is_empty() else {"subs": subs, "states": states, "temps": temps}
 
 
 ## 装备卡效果行（单件生效装备输出规范短句；8 套套装改由 suit_card_rows 放进套装段与 2B 模板分列，避免重样）

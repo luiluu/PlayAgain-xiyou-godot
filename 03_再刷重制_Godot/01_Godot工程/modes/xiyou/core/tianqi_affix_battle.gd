@@ -900,30 +900,22 @@ static func end_action(logic, u, skill) -> Array:
 			if str(rf.get("mode", "")) == "apply_state":
 				var st_id := int(rf.get("state_id", 0))
 				if st_id > 0:
+					# T962 返修（P1-1）：把出招的人记成施加者，猛击之伤的面板部分才按他的物攻算（没记时会当成敌人自己挂的）。
+					# 同一状态不分人叠层：同回合后挂的人接管，回合末只跳一次，按最后挂的人算
+					var prev_acting = XImportedBalance.acting_battler()
+					XImportedBalance.set_acting(u)
 					for foe in logic.alive(logic.enemies):
 						logic.sequence_add_state(foe, st_id)
+					XImportedBalance.set_acting(prev_acting)
 				continue
-			var base_rf_skill: Dictionary = XDB.rec("Skills", int(rf.cast_skill_id)) if int(rf.get("cast_skill_id", 0)) > 0 else cast_skill
-			if base_rf_skill.is_empty():
+			var rf_skill := XTianqiGearBookFx.recast_skill(rf, cast_skill)
+			if rf_skill.is_empty():
 				continue
 			var rf_times := maxi(1, int(rf.get("n", 1)))
 			var ec := float(rf.get("extra_chance", 0.0))
 			if ec > 0.0 and logic._float("tq_gear_recast_extra") < ec:
 				rf_times += 1
-			var rf_mult := float(rf.get("dmg_mult", 1.0))
-			var crit_hp := float(rf.get("crit_hp_below", 0.0))
 			var scope_ov := int(rf.get("scope_override", 0))
-			var no_flw := bool(rf.get("no_follow", false))
-			var need_dup := (not is_equal_approx(rf_mult, 1.0)) or crit_hp > 0.0 or scope_ov > 0 or no_flw
-			var rf_skill: Dictionary = base_rf_skill.duplicate() if need_dup else base_rf_skill
-			if not is_equal_approx(rf_mult, 1.0):
-				rf_skill["_tq_recast_mult"] = rf_mult
-			if crit_hp > 0.0:
-				rf_skill["_tq_recast_crit_hp_below"] = crit_hp
-			if scope_ov > 0:
-				rf_skill["scope"] = scope_ov
-			if no_flw:
-				rf_skill["_tq_no_follow"] = true
 			var sub_cast := int(rf.get("cast_skill_id", 0)) > 0 or scope_ov > 0
 			for _ti in range(rf_times):
 				if not u.is_alive() or logic.alive(logic.enemies).is_empty():

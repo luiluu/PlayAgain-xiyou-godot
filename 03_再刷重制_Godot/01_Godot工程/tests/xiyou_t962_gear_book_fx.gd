@@ -502,14 +502,14 @@ func _run() -> void:
 	var n6175 := str(XDB.rec("Skills", 6175).get("note", ""))
 	var n5162 := str(XDB.rec("Skills", 5162).get("note", ""))
 	var n6270 := str(XDB.rec("Skills", 6270).get("note", ""))
-	var d_notes_ok := (not n6175.contains("再释放")) and n5162.contains("已并入") and n6270.contains("全体四段") and not n6270.contains("全体五段")
+	var d_notes_ok := (not n6175.contains("再释放")) and n5162.contains("已并入") and n6270.contains("全体五段") and not n6270.contains("全体四段")
 	for ilid in [6076, 6077, 6079, 6080, 6081, 6084]:
 		var ni := str(XDB.rec("Skills", ilid).get("note", ""))
 		if not ni.contains("已并入") or ni.contains("多一段"):
 			d_notes_ok = false
-	for il2 in [6078, 6082]:
+	for il2 in [6073, 6074, 6075, 6078, 6082]:
 		var ni2 := str(XDB.rec("Skills", il2).get("note", ""))
-		if not ni2.contains("元素集齐"):
+		if not ni2.contains("本场每施放一次元素招式叠一层，每层伤害 +3%，最多 +20%"):
 			d_notes_ok = false
 	_check("D类 6175/5162/6076~6084/6270 说明与实战对齐", d_notes_ok, [n6175.left(80), n5162.left(80), n6270.left(80)])
 
@@ -567,23 +567,23 @@ func _run() -> void:
 	lg_ai.setup(22, s, XBattleRandom.create("0000000000009629"))
 	var foe = lg_ai.enemies.filter(func(x): return not x.hidden and x.is_alive())[0]
 	_equip_only(a, ["armor:932", "armor:933"])
-	var m932_full := XTianqiGearBookFx.ai_recast_mult(a, XDB.rec("Skills", 785))
-	_equip_only(a, ["armor:932"])
-	var m932_part := XTianqiGearBookFx.ai_recast_mult(a, XDB.rec("Skills", 785))
-	_equip_only(a, ["weapon:472"])
-	var m472 := XTianqiGearBookFx.ai_recast_mult(a, XDB.rec("Skills", 2260))
-	_equip_only(a, ["armor:1597", "armor:1598"])
-	var m1597 := XTianqiGearBookFx.ai_recast_mult(a, XDB.rec("Skills", 951))
+	var plan_of := func(keys: Array, sid: int) -> Dictionary:
+		_equip_only(a, keys)
+		return XTianqiGearBookFx.ai_plan(a, XDB.rec("Skills", sid))
+	var p932_full: Dictionary = plan_of.call(["armor:932", "armor:933"], 785)
+	var p932_part: Dictionary = plan_of.call(["armor:932"], 785)
+	var p472: Dictionary = plan_of.call(["weapon:472"], 2260)
+	var p1597: Dictionary = plan_of.call(["armor:1597", "armor:1598"], 951)
 	_equip_only(a, ["armor:943", "armor:944"])
 	var ai786_on := XSmartAI.new(lg_ai, a)._safe_damage(a, foe, XDB.rec("Skills", 786))
 	_equip_only(a, ["armor:943"])
 	var ai786_part := XSmartAI.new(lg_ai, a)._safe_damage(a, foe, XDB.rec("Skills", 786))
 	lg_ai.end_battle(1)
-	_check("五处同数·自动战斗估伤同步套装件齐与 472 期望倍率",
-		absf(m932_full - 2.3) < 0.001 and absf(m932_part - 1.0) < 0.001
-		and absf(m472 - 2.3) < 0.001 and absf(m1597 - 2.0) < 0.001
+	_check("自动战斗估伤方案随套装件齐／472／自然先知变（逐项伤害见 xiyou_t962_fix1）",
+		is_equal_approx(float(p932_full.subs[0].rec._tq_recast_mult), 1.3) and p932_part.is_empty()
+		and is_equal_approx(float(p472.subs[0].times), 1.3) and int(p1597.subs[0].rec.scope) == 4 and not p1597.subs[0].same
 		and ai786_on > ai786_part * 1.8,
-		[m932_full, m932_part, m472, m1597, ai786_on, ai786_part])
+		[p932_part, p472.get("subs", []).size(), p1597.get("subs", []).size(), ai786_on, ai786_part])
 
 	# 7. 西游档同种子零差异（含 472、932/933、942、1002/1003、1052、488、506、196）
 	var s_xy := XState.new_game(2, 1, [])
