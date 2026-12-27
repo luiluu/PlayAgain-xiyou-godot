@@ -345,7 +345,8 @@ func _skill_scan(a: XActor) -> Dictionary:
 				if not real.has(id):
 					_wear(a, [id])
 					real[id] = _stat_real(a, b21)
-				if not _near(_read(body, STAT), real[id], range(8)):
+				var check_bodies := [body.get_slice("，队友 ", 0).trim_prefix("自己 "), body.get_slice("，队友 ", 1)] if (body.begins_with("自己 ") and body.contains("，队友 ")) else [body]
+				if check_bodies.any(func(cb): return not _near(_read(str(cb), STAT), real[id], range(8))):
 					out.real.append([int(r.id), id, body])
 			var sk_tgt := XTianqiStateTip.skill_state_target(sk, id)
 			if norm.call(body) != norm.call(XTianqiStateTip.effect_text(XDB.rec("States", id), sk_tgt)):

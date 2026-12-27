@@ -393,9 +393,10 @@ static func state_color(state_id: int) -> Color:
 			return COL_PERM
 
 
-## 状态弹窗对象口径（T957）：空串表示分不清对象，写状态本身的数、不猜
+## 状态弹窗对象口径（T957）：空串表示分不清对象，写状态本身的数、不猜；party 表示含施放者本人的全队／友方技能
 const TARGET_SELF := "self"
 const TARGET_ALLY := "ally"
+const TARGET_PARTY := "party"
 const TARGET_ENEMY := "enemy"
 
 
@@ -413,7 +414,10 @@ static func infer_text_target(text: String, label := "") -> String:
 		return ""
 	if label == "治疗" and _rx("(?:目标|队友|友方|全队)").search(text) != null:
 		return TARGET_ALLY
-	if _rx("(?:对|为|使|令)(?:所有|全体|一名|随机一名|敌方)?敌(?:人|方)|敌方全体|随机一名敌人|目标下次暴击时|命中时?附加|造成伤害时[^，,；;。]*(?:使目标|目标附加|为敌方|对敌)").search(text) != null:
+	if _rx("(?:对|为|使|令|给)(?:所有|全体|一名|随机一名|敌方)?敌(?:人|方)|敌方全体|随机一名敌人|目标下次暴击时|命中时?附加|造成伤害时[^，,；;。]*(?:使目标|目标附加|为敌方|对敌)").search(text) != null:
+		return TARGET_ENEMY
+	# P2-2：反击、受击时附给攻击者／来袭者等，按敌人算（排除「受击时触发／获得自身增益」与「攻击者物攻」类基数词）
+	if _rx("(?:对|为|使|令|给)(?:该)?(?:攻击者|来袭者|进犯者|进攻者|来犯者|攻击方)|(?:攻击者|来袭者|进犯者|进攻者|来犯者|攻击方)(?:有\\s*\\d+(?:\\.\\d+)?%\\s*的?(?:概率|几率))?(?:附加|附带|施加|挂上|陷入|受到|中|获得)|(?:反击|受击|被攻击|受到攻击|被打)时?[^；;。]*(?:对|使|令|为|给)(?:该)?(?:攻击者|来袭者|进犯者|进攻者|来犯者|攻击方|目标|敌人)|反击(?:为|时|命中)?[^；;。]*(?:附加|附带|施加|挂上|陷入|附\\s*\\d+\\s*层)").search(text) != null:
 		return TARGET_ENEMY
 	if _rx("(?:为|使|令)(?:全体|所有|一名|随机一名)?队友|(?:所有|全体)队友").search(text) != null:
 		return TARGET_ALLY
@@ -423,7 +427,7 @@ static func infer_text_target(text: String, label := "") -> String:
 	return ""
 
 
-## 从技能数据与该行文字推断状态的施加对象（明确对象返回 self/ally/enemy；分不清返回 ""，不猜）
+## 从技能数据与该行文字推断状态的施加对象（明确对象返回 self/ally/party/enemy；分不清返回 ""，不猜）
 static func skill_state_target(sk: Dictionary, state_id := 0, text := "", label := "") -> String:
 	var sid := int(sk.get("id", 0)) if not sk.is_empty() else 0
 	if sid > 0 and state_id > 0:
@@ -442,17 +446,22 @@ static func skill_state_target(sk: Dictionary, state_id := 0, text := "", label 
 								var tail := m.get_string(1).to_upper()
 								if tail.contains("USER") or tail.contains("ACTOR"):
 									return TARGET_SELF
+	var scope := int(sk.get("scope", 0)) if not sk.is_empty() else 0
 	var txt_t := infer_text_target(text, label)
 	if txt_t != "":
+		# scope 7／8／12 含施放者本人，行文写「所有队友／全体队友」仍同时落在施放者与队友身上
+		if txt_t == TARGET_ALLY and scope in [7, 8, 12]:
+			return TARGET_PARTY
 		return txt_t
 	if sk.is_empty():
 		return ""
-	var scope := int(sk.get("scope", 0))
 	if scope == 11:
 		return TARGET_SELF
 	if scope in [1, 2, 3, 4, 5, 6]:
 		return TARGET_ENEMY
-	if scope in [7, 8, 9, 10, 12]:
+	if scope in [7, 8, 12]:
+		return TARGET_PARTY
+	if scope in [9, 10]:
 		return TARGET_ALLY
 	return ""
 

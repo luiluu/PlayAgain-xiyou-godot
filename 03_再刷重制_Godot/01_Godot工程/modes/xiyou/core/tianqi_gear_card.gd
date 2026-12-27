@@ -1237,10 +1237,18 @@ static func _state_note_raw(st: Dictionary) -> String:
 
 
 ## 状态页、首领面板、侧栏、弹窗用：state_effect；实算没有东西的（剧情标记、形态、脚本结算）才写原说明。
-## holder＝挂着它的人（按层数、谁施加的算）；没有持有者时按 target（"self"／"ally"／"enemy"／"" 分不清对象写状态本身）算一层的数
+## holder＝挂着它的人（按层数、谁施加的算）；没有持有者时按 target（"self"／"ally"／"party"／"enemy"／"" 分不清对象写状态本身）算一层的数
 static func state_text(st: Dictionary, holder: XBattler = null, target := "") -> String:
 	if st.is_empty():
 		return ""
+	if holder == null and target == XTianqiStateTip.TARGET_PARTY:  # T957 P2-1：含施放者本人的全队／友方技能，自己和队友封顶后一致写一行，不同写「自己 X，队友 Y」
+		var s_txt := state_text(st, null, XTianqiStateTip.TARGET_SELF)
+		var a_txt := state_text(st, null, XTianqiStateTip.TARGET_ALLY)
+		if s_txt == a_txt:
+			return s_txt
+		if s_txt == "" or a_txt == "":
+			return s_txt if s_txt != "" else a_txt
+		return "自己 %s，队友 %s" % [s_txt, a_txt]
 	var id0 := int(st.get("id", 0))
 	var eff_target := "" if holder != null else target
 	if not is_same(st, XDB.rec("States", id0)):  # 破甲·真气换过倍率的视图：每人不同，现算

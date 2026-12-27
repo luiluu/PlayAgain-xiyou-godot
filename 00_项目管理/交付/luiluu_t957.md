@@ -13,29 +13,31 @@
   - `XTianqiSkillCategory.build_skill_card`、`_fill`、`_append_state_details` 共用 `XTianqiStateTip.skill_state_target`（结合 `self_states`、`yepSeq`、明确文本主语与技能 `scope`），确保技能卡主栏点击弹窗、完整说明与实战口径一致。
   - `XSkinCard` 与 `XSkinGearDetail` 在状态热区记录 `"target"` 并在点击／键盘打开状态弹窗时透传给 `XTianqiStateTip.popup_data(state_id, turns_override, target)`；新增参数均位于末尾且有默认值，向后兼容并行合批的 T959（合并 T959 时只需在 T959 新增的 `skin_card.gd:try_tap_at` 补传第 5 参数 `str(st_hit.get("target", ""))`，并在 `skin_gear_detail.gd` 第 514 行保留 `row_hints` 与 T959 的 `not bool(r.get("flavor", false))`）。
 - **清零豁免与专项全扫描**：清零 `xiyou_tianqi_state_text.gd` 中 T946 的 5 件豁免名单 `TIP_OTHER`（W:2003、W:1658、W:4002、A:3843、A:3864），新增专项 `xiyou_t957_state_tip_target.tscn` 逐件断言 5 件「卡面＝弹窗＝实战」，并全量扫描全装备卡（含表外深渊武器，404 条 exact 行、453 处可点）与全技能卡（300+ 条完整说明、500+ 处可点），对不上的均为 0；同时验证状态页照旧、分不清对象不猜、西游档零变动。
-- 玩家可见：启封档中从装备卡或技能卡点开状态说明弹窗时，弹窗内的属性与封顶数值现在按该行实际施加对象（自己、队友或敌人）显示，与卡面和实战一致；西游档无变动。
+- **返修 1 收尾（P2-1／P2-2／P3-1）**：
+  - **P2-1 全队双口径**：新增 `XTianqiStateTip.TARGET_PARTY := "party"`，对 `scope 7/8/12`（含施放者本人）在 `XTianqiGearCard.state_text` 里分别按 `self` 与 `ally` 计算，封顶后相同照旧写一行，不同写成「自己 X，队友 Y」。全库普查启封 `scope 7/8/12`（启封下 8028 已改 scope 9，无 scope 12 技能）中自己≠队友的共 4 招 5 状态：5738 恢复→1529 狐火渺然、5783 圣光救赎·圣·治愈→1555 所有伤害300%、7062 妖狐之舞→1599 妖狐舞、10549 麒麟天护→2757 麒麟神气 / 2758 麒麟之气；均已实战施放逐一验证施放者与队友实得数，自己＝队友的招（73/329/320/561/921）照旧写一行。
+  - **P2-2 反击／受击对象识别**：全库搜查反击／受击文案用词，在 `XTianqiStateTip.infer_text_target` 中识别给「攻击者／来袭者／进犯者／进攻者／来犯者／攻击方／目标／敌人」附状态的写法按 `enemy` 算，同时排除受击自挂增益与「攻击者物攻」伤害基数词。
+  - **P3-1 真施放对照**：在 `xiyou_t957_state_tip_target.gd` 中新增 `_test_p31_real_cast_by_scope`，覆盖启封实际出现的全部 11 种 scope（1～9、11 每种 3～4 招；scope 10 全库仅 5727、8021 共 2 招在启封下真实附状态，全量覆盖，合计 33 招），用训练用木桩（Troop 70）真实施放验证落人与实人 `state_text`＝弹窗。
+- 玩家可见：启封档中从装备卡或技能卡点开状态说明弹窗时，弹窗内的属性与封顶数值现在按该行实际施加对象（自己、队友或敌人）显示，全队类技能在自己与队友封顶后不同时分写「自己 X，队友 Y」，与卡面和实战一致；西游档无变动。
 
 ## 交接板
 
-- 下一步：合批 T957（已并入本机 `batch/qifeng-1226g` `da062f077`，完成 `XSkinCard.try_tap_at` 第 5 参数透传与 `skin_gear_detail.gd` 风味文字过滤语义合并）
-- 用户试玩说明：在启封档背包或装备页查看腾云斡旋势（2003）、名刀黑日（1658）、极光剑一（4002）、"治疗大师"（3843）、"治疗之神"（3864）等装备并点开状态名弹窗，弹窗数值已与卡面及实战实得数一致。
+- 下一步：合批 T957（已并入本机 `batch/qifeng-1226g` `da062f077` 并完成返修 1 三处收尾）
+- 用户试玩说明：在启封档背包或装备页查看腾云斡旋势（2003）、名刀黑日（1658）、极光剑一（4002）、"治疗大师"（3843）、"治疗之神"（3864）等装备并点开状态名弹窗，以及在技能页查看麒麟天护（10549）、恢复（5738）、妖狐之舞（7062）等全队技能的状态弹窗，弹窗数值已与卡面及实战实得数一致。
 - 需要用户决定：无
 
 ## 进度账
 
-- 启封状态弹窗对象对齐（T957）：0% → 100%，5 件原豁免装备卡面＝弹窗＝实战，全装备卡与全技能卡扫描 0 处对不上，西游档零变动。
+- 启封状态弹窗对象对齐（T957）：0% → 100%，5 件原豁免装备卡面＝弹窗＝实战，全装备卡与全技能卡扫描 0 处对不上，返修 1（P2-1／P2-2／P3-1）全部收口，西游档零变动。
 
 ## 验证与云端说明
 
 - **本机专项与直接相关回归（单机每次 1 个 Godot，均带 `--audio-driver Dummy`）**：
-  - `xiyou_t957_state_tip_target.tscn`：24/24 通过（5 件逐件断言卡面＝弹窗＝实战；掉落物详情面板 `XSkinDropDetail` 点击状态按行对象写数；全装备卡 404 条 exact 行 / 453 处可点对不上为 0；全技能卡 300+ 条完整说明 / 500+ 处可点对不上为 0；状态页照旧；分不清对象写状态本身不猜；西游档零变动）
-  - `xiyou_t959_drop_detail.tscn`：55/55 通过
-  - `xiyou_tianqi_state_text.tscn`：99/99 通过（`TIP_OTHER` 豁免名单已清零）
-  - `xiyou_tianqi_gear_card.tscn`：138/138 通过
-  - `xiyou_tianqi_skill_category.tscn`：77/77 通过
-  - `xiyou_transfer.tscn`：53/53 通过
-  - `xiyou_t960_gear_book_fx.tscn`：46/46 通过
-  - （合入前另已跑过 `xiyou_skill_list_tap.tscn` 66/66、`xiyou_tianqi_t566.tscn` 20/20、`xiyou_tianqi_shuxing_rule.tscn` 61/61）
+  - 返修 1 回归 4 场全过：
+    - `xiyou_t957_state_tip_target.tscn`：29/29 通过（含 P2-1 全库 4 招 5 状态双口径实战验证＋一致招单行、P2-2 反击／受击给攻击者按敌人算＋反例 0 误伤、P3-1 全部 11 种 scope 33 招真施放对照）
+    - `xiyou_tianqi_state_text.tscn`：99/99 通过（`TIP_OTHER` 豁免名单清零，兼容全队双口径）
+    - `xiyou_tianqi_skill_category.tscn`：77/77 通过
+    - `xiyou_tianqi_gear_card.tscn`：138/138 通过
+  - 合批接线回归（上一轮已过）：`xiyou_t959_drop_detail.tscn` 55/55、`xiyou_transfer.tscn` 53/53、`xiyou_t960_gear_book_fx.tscn` 46/46（初版另已跑过 `xiyou_skill_list_tap.tscn` 66/66、`xiyou_tianqi_t566.tscn` 20/20、`xiyou_tianqi_shuxing_rule.tscn` 61/61）。
 - **语法与发行空壳检查**：`语法检查.py` 1788 个 `.gd` 0 问题；`python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check` 退出码 0（163 个脚本，1773 个函数都有）。
 - **云端**：没跑云端。原因：派单与公共规矩 v1.13 要求本单只跑专项和直接相关几场，整套回归留给合批。
 
@@ -66,4 +68,6 @@
 
 - `480fb3287` T957：启封状态弹窗按行对象写封顶后的数并清零 T946 五件豁免
 - `43a394f5a` T957：补充交付单 luiluu_t957.md
-- （本提交）补提交 `xiyou_t957_state_tip_target.gd.uid` 并通过交付自检
+- `e17507ca0` T957：补齐新增测试脚本 .gd.uid 并更新交付单
+- `a2097c124` T957：合并 batch/qifeng-1226g（da062f077）并完成 T959 语义接线与掉落详情弹窗断言
+- （本提交）T957 返修 1：收尾 P2-1 全队双口径、P2-2 反击攻击者识别、P3-1 全部 11 种 scope 真施放对照
