@@ -211,7 +211,7 @@ func entries() -> Array:
 			if ikey == _item_key:
 				return _item_cache
 		var ids := s.items.keys().map(func(k): return int(k))
-		ids.sort()
+		XOrbs.sort_item_ids(ids, s)
 		for id in ids:
 			var rec := XDB.rec("Items", id)
 			if rec.is_empty() or s.item_count(id) <= 0:
@@ -351,9 +351,11 @@ static func augment_actions(item: Dictionary) -> Array:
 	if str(XDB.plugin("YEP_X_AttachAugments").get("Enable Augments", "true")) != "true":
 		return out
 	XOrbs.ensure(item)
-	var fmt := str(XDB.plugin("YEP_X_AttachAugments").get("Augment Slot Format", "\\c[16]%1:\\c[0] %2"))
+	var tq := XTianqiOrbs.on()
+	var fmt := "\\c[16]%1：\\c[0]%2" if tq else str(XDB.plugin("YEP_X_AttachAugments").get("Augment Slot Format", "\\c[16]%1:\\c[0] %2"))
 	for i in range(item.augmentSlots.size()):
-		var text := fmt.replace("%1", str(item.augmentSlots[i])).replace("%2", augment_name(item, i))
+		var slot_lbl := str(item.augmentSlots[i]).replace("宝珠", "孔") if tq else str(item.augmentSlots[i])
+		var text := fmt.replace("%1", slot_lbl).replace("%2", augment_name(item, i))
 		out.append({"text": text, "symbol": "augment", "enabled": item.augmentSlotEnable[i] != false, "ext": i})
 	return out
 

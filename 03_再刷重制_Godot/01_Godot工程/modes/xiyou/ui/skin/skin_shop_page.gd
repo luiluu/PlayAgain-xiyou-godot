@@ -496,13 +496,22 @@ func _sync_card(mode: String) -> void:
 	d.title = str(d.title).replace(XItemMarks.LOCK, "").replace(XItemMarks.TOP, "").strip_edges()
 	var sub := Array(str(d.subtitle).split(" · ", false))
 	sub = sub.filter(func(x): return not str(x).begins_with("持有"))
+	var cnt := int(e.get("count", 0))
 	if pg == 0:
 		sub.append("持有 %d" % owned(rec))
 	elif XItemMarks.is_gear(rec):
 		sub.append("背包里第 %d 件" % int(e.get("carry", 0)))
 	else:
-		sub.append("持有 %d" % int(e.get("count", 0)))
+		sub.append("持有 %d" % cnt)
 	d.subtitle = " · ".join(sub)
+	var ssp: Array = d.get("subtitle_spans", [])
+	if not ssp.is_empty():
+		var cnt_label := "持有 %d" % (owned(rec) if pg == 0 else cnt)
+		if str(ssp[-1][0]).begins_with(" · 持有 "):
+			ssp[-1][0] = " · " + cnt_label
+		elif not XItemMarks.is_gear(rec):
+			ssp.append([" · " + cnt_label, XUiSkin.TEXT_2])
+		d["subtitle_spans"] = ssp
 	if rec.has("etypeId") and not rec.has("itypeId"):   # 同旧状态窗：装备才有「换上后」
 		d.sections = (d.sections as Array) + [equip_section(rec)]
 	var buying := pg == 0
@@ -726,6 +735,9 @@ func confirm_data() -> Dictionary:
 	if sc._confirm_kind == "multi":
 		# 正文不借 XShop.multi_rows 的「金币」（西游旧页的字，旧专项按它核）：天启篇货币叫精魂（小A核 P2-3）
 		var body := "已选%s，共得 %s 精魂" % [sc.marked_label(), XSkinTemplatePage._group(sc.marked_gold())]
+		var orb_note := sc.marked_orb_summary()
+		if orb_note != "":
+			body += "\n含宝珠：" + orb_note
 		return {"title": "出售已选物品？", "body": body, "buttons": buttons, "danger": true}
 	if sc._confirm_kind == "xmas_sell":
 		var nm := XQuality.list_name(sc._xmas_sell_item).replace(XItemMarks.LOCK, "").strip_edges()

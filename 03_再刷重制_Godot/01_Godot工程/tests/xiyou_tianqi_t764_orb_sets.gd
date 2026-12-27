@@ -625,7 +625,7 @@ func _run() -> void:
 	var shop := XOrbShop.new()
 	add_child(shop)
 	await _frames(2)
-	var ok_sets := _pick_shop(shop, "套装图谱与当前配装")
+	var ok_sets := _pick_shop(shop, "共鸣图谱与当前配装")
 	await _frames(2)
 	var list_txt := "\n".join(shop.log[-1].info).replace("\n", "") if ok_sets else ""
 	var cfg_tq := XOrbs.config()
@@ -636,7 +636,7 @@ func _run() -> void:
 	var ok_fl := _pick_shop(shop, s0_label)
 	await _frames(2)
 	var fl_detail := "\n".join(shop.log[-1].info).replace("\n", "") if ok_fl else ""
-	var ok_fl_party := _pick_shop(shop, "查看当前队伍此套装")
+	var ok_fl_party := _pick_shop(shop, "查看当前队伍此共鸣")
 	await _frames(2)
 	var fl_party := "\n".join(shop.log[-1].info).replace("\n", "") if ok_fl_party else ""
 	shop.queue_free()
@@ -644,8 +644,8 @@ func _run() -> void:
 	XSkinMenuTreePage.ENABLED = prev_skin
 	_check("ui_orb_shop_10sets_and_party",
 		ok_sets and ok_fl and ok_fl_party
-		and list_txt.contains("每人限 1 套共鸣（件数＞阶位＞图谱顺序）")
-		and fl_detail.contains("2件：3／5／6／8／10%") and fl_detail.contains("3件：6／8／10／12／15%")
+		and list_txt.contains("每人限生效 1 组共鸣（件数＞阶位＞图谱顺序）")
+		and fl_detail.contains("两件：火/雷伤害附带另一系伤害 3/5/6/8/10%") and fl_detail.contains("三件：附伤提高到 6/8/10/12/15%")
 		and fl_party.contains("3件 %s（当前生效：" % t5_name),
 		[list_txt, fl_detail, fl_party])
 

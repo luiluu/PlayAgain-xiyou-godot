@@ -259,7 +259,7 @@ static func list(eq: Dictionary, slot: int, s: XState) -> Array:
 	ensure(eq)
 	var type := str(eq.augmentSlots[slot]).to_upper().strip_edges()
 	var ids: Array = s.items.keys().map(func(k): return int(k))
-	ids.sort()
+	sort_item_ids(ids, s)
 	for id in ids:
 		var rec := XDB.rec("Items", id)
 		if rec.is_empty() or s.item_count(id) <= 0 or not parse(rec).types.has(type):
@@ -558,6 +558,59 @@ static func armor_family_names(cfg: Dictionary = {}) -> Array:
 			out.append(str(f.get("name", "")))
 	return out
 
+## T966 补充（D553）：启封五阶品阶名、品质色（QUALITY[1..5]）、纯文字品阶后缀与同族高阶优先排序（放 XOrbs 以免西游发行空壳返回空值）
+static func tier_name(rank: int) -> String:
+	var tiers: Array = config().get("tiers", [])
+	return str(tiers[clampi(rank - 1, 0, tiers.size() - 1)]) if not tiers.is_empty() else ""
+
+static func tier_color(rank: int) -> Color:
+	return XUiSkin.quality_color(clampi(rank, 1, 5))
+
+static func orb_name_color(rec_or_id, s = null) -> Color:
+	if not XTianqiOrbs.on(s):
+		return Color(0, 0, 0, 0)
+	var id := int(rec_or_id.get("id", 0)) if rec_or_id is Dictionary else int(rec_or_id)
+	if id <= 0:
+		return Color(0, 0, 0, 0)
+	var sp := spec(id)
+	if sp.is_empty():
+		return Color(0, 0, 0, 0)
+	return tier_color(int(sp.get("rank", 1)))
+
+static func plain_name(id: int, s = null) -> String:
+	var nm := item_name(id)
+	if not XTianqiOrbs.on(s):
+		return nm
+	var sp := spec(id)
+	if sp.is_empty():
+		return nm
+	return "%s（%s）" % [nm, tier_name(int(sp.get("rank", 1)))]
+
+static func sort_key(id: int, s = null) -> Array:
+	if XTianqiOrbs.on(s):
+		var sp := spec(id)
+		if not sp.is_empty():
+			var fams: Array = config().get("families", [])
+			var fi := int(sp.get("family", -1))
+			if fi >= 0 and fi < fams.size():
+				var fids: Array = fams[fi].get("ids", [])
+				if not fids.is_empty():
+					return [int(fids[0]), -int(sp.get("rank", 1)), id]
+	return [id, 0, id]
+
+static func sort_item_ids(ids: Array, s = null) -> void:
+	if not XTianqiOrbs.on(s):
+		ids.sort()
+		return
+	var keyed := []
+	for raw_id in ids:
+		var id := int(raw_id)
+		keyed.append([sort_key(id, s), id])
+	keyed.sort_custom(func(a, b): return a[0] < b[0])
+	ids.clear()
+	for row in keyed:
+		ids.append(row[1])
+
 ## 神秘珠的层段（bands 里 itemId 相同的一段）
 static func seal(id: int) -> Dictionary:
 	for b in config().get("bands", []):
@@ -627,7 +680,7 @@ static func quote_identify(s: XState, id: int, q) -> Dictionary:
 		return _fail("神秘珠数量不足")
 	for k in possible(id):
 		if free_space(s, k) < int(q):
-			return _fail("请先腾出 " + item_name(k) + " 的背包空间")
+			return _fail("请先腾出 " + plain_name(k, s) + " 的背包空间")
 	return {"ok": true, "id": id, "quantity": int(q)}
 
 ## 换物：先扣后给，数量不对就整体退回（exchange）

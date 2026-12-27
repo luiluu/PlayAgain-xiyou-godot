@@ -90,8 +90,8 @@ func _run() -> void:
 	_check("tq_rank_table", ranks == [3, 1, 5, 2, 6, 3, 8, 5, 10, 6], ranks)
 	var w1 := XDB.rec("Items", 3301)
 	var f5 := XDB.rec("Items", 3310)
-	_check("tq_new_items", str(w1.get("name", "")) == "宝珠·%s·%s" % [str(cfg.families[16].name), str(cfg.tiers[0])]
-		and str(f5.get("name", "")) == "宝珠·%s·%s" % [str(cfg.families[17].name), str(cfg.tiers[4])]
+	_check("tq_new_items", str(w1.get("name", "")) == str(cfg.families[16].name)
+		and str(f5.get("name", "")) == str(cfg.families[17].name)
 		and XOrbs.spec(3301) == {"family": 16, "rank": 1, "effects": ["水伤害+3%", "魔法攻击+1%", "魔法防御+1%"]}
 		and XOrbs.spec(3310).family == 17 and XOrbs.slot_of(3310) == XOrbs.WEAPON_TYPE
 		and XOrbs.parse(f5).attach.get(XOrbs.WEAPON_TYPE, []).has("Element Amplify 15: +10%"), [w1.get("name"), f5.get("name"), XOrbs.spec(3301)])
@@ -425,25 +425,27 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 			var id := int(fam.ids[r])
 			var rec := XDB.rec("Items", id)
 			var tier := str(exp_tiers[r])
-			var want_name := "宝珠·%s·%s" % [want_fam_name, tier]
+			var want_name := want_fam_name
+			var want_col := XUiSkin.quality_color(r + 1)
+			var want_grade := 4 if r < 3 else 5
 			var fx: Array = cfg.items[str(id)].effects
 			var desc := str(rec.get("description", ""))
 			var note := str(rec.get("note", ""))
 			var slot_short := "武器孔" if str(fam.slot) == XOrbs.WEAPON_TYPE else "防具孔"
-			var want_desc_lines := ["%s｜%s（镶%s）" % [str(fam.role), tier, slot_short], "；".join(fx)]
-			if not want_sets.is_empty():
-				want_desc_lines.append("套装组件：" + "、".join(want_sets))
+			var want_desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short], "；".join(fx),
+				"所属共鸣：" + ("、".join(want_sets) if not want_sets.is_empty() else "暂无")]
 			var want_desc := "\n".join(want_desc_lines)
-			if str(rec.get("name", "")) != want_name or int(rec.get("iconIndex", 0)) != want_icon or desc != want_desc:
-				orb_bad.append([id, rec.get("name"), want_name, rec.get("iconIndex"), want_icon, desc, want_desc])
+			if str(rec.get("name", "")) != want_name or int(rec.get("iconIndex", 0)) != want_icon or desc != want_desc \
+					or not XQuality.list_color(rec).is_equal_approx(want_col) or XQuality.show_grade(rec) != want_grade:
+				orb_bad.append([id, rec.get("name"), want_name, rec.get("iconIndex"), want_icon, desc, want_desc, XQuality.list_color(rec), want_col, XQuality.show_grade(rec)])
 			for x in fx:
 				if not note.contains("text=%s size=" % str(x)):
 					orb_bad.append(["note_fx", id, x])
 			if want_sets.is_empty():
-				if note.contains("套装组件"):
-					orb_bad.append(["note_unexpected_set", id])
+				if not note.contains("text=所属共鸣：暂无 size="):
+					orb_bad.append(["note_no_set", id])
 			else:
-				if not note.contains("text=套装组件：%s size=" % "、".join(want_sets)):
+				if not note.contains("text=所属共鸣：%s size=" % "、".join(want_sets)):
 					orb_bad.append(["note_set", id, want_sets])
 			ui_corpus.append(str(rec.get("name", "")))
 			ui_corpus.append(desc)
@@ -499,7 +501,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	for row_gc in XHelpCard.detail_rows(g_hc, 300.0):
 		ui_corpus.append(str(row_gc[0]))
 	var sug := XGuide.panel_suggestions(s, a, {"now": {"cri": 0.0, "hit": 0.0, "crit": 0.0, "settle": 1.0}, "diff": {"atk": 1.0, "mat": 1.0}})
-	_check("t966_guide_new_name", sug.any(func(r): return str(r.get("text", "")).contains("宝珠·猎瞳")), sug)
+	_check("t966_guide_new_name", sug.any(func(r): return str(r.get("text", "")).contains("镶嵌「猎瞳」")), sug)
 	for r in sug:
 		ui_corpus.append(str(r.get("text", "")))
 	var m4 := XDB.map(4)
@@ -515,6 +517,92 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 		if int(cmd.code) == 355:
 			ui_corpus.append(str(cmd.parameters[0]))
 
+	# 90 颗宝珠两列列表最宽测量（含角标小点＋×99，两列均不出省略号）与装备菜单前缀格式
+	var prev_skin_item := XUiSkin.FORCE
+	XUiSkin.FORCE = true
+	var bag_check := XItemScene.new()
+	add_child(bag_check)
+	await get_tree().process_frame
+	var lst: XSkinList = bag_check.skin.list
+	var body_f := XUiSkin.font("body")
+	var num_f := XUiSkin.font("num")
+	var ellip_bad := []
+	for col_cell in [0, 1]:
+		var cr := lst.cell_rect(col_cell)
+		var avail_w := (cr.end.x - 14.0) - (cr.position.x + 14.0 + float(lst.icon_size) + 10.0)
+		var col_lay := XSkinList.compute_right_columns(avail_w, "×99", "", false, 0.0, num_f, body_f, lst.right_size, lst.right_size - 3, false)
+		var max_w := maxf(0.0, float(col_lay.max_w) - 14.0)  # 扣去新物品金点 14px
+		for fi in range(18):
+			var fam: Dictionary = cfg.families[fi]
+			for r in range(5):
+				var nm := str(XDB.rec("Items", int(fam.ids[r])).get("name", ""))
+				var fit := XSkinList.fit_text(body_f, nm, max_w, lst.font_size, lst.min_font_size)
+				if str(fit[0]).contains("…") or str(fit[0]) != nm:
+					ellip_bad.append([col_cell, nm, fit])
+	bag_check.queue_free()
+	await get_tree().process_frame
+	XUiSkin.FORCE = prev_skin_item
+	_check("t966_90_orbs_no_ellipsis_in_2col", ellip_bad.is_empty(), ellip_bad.slice(0, 6))
+
+	var aug_acts := XItemScene.augment_actions(g_hc)
+	_check("t966_equip_menu_no_dup_prefix",
+		aug_acts.size() >= 1 and str(aug_acts[0].text).contains("武器孔：\\c[0]\\i[2429]斩铁")
+		and not str(aug_acts[0].text).contains("宝珠·") and not str(aug_acts[0].text).contains("·神耀")
+		and not str(aug_acts[0].text).contains("武器宝珠") and not str(aug_acts[0].text).contains(":"),
+		aug_acts)
+
+	# D553 补充：同族五阶不合并、高阶在前排序、详情卡与品阶行双处上色、纯文字确认框带出品阶
+	s.items = {}
+	for gid in range(2947, 2952):
+		s.gain_item(gid, 1)
+	s.gain_item(2952, 1)
+	s.gain_item(170, 1)
+	var bag_sort := XItemScene.new()
+	add_child(bag_sort)
+	await get_tree().process_frame
+	var bag_ids: Array = bag_sort.entries().map(func(e): return int(e.rec.get("id", 0)))
+	var list_ids: Array = XOrbs.list(g_hc, 0, s).filter(func(e): return not e.rec.is_empty()).map(func(e): return int(e.rec.get("id", 0)))
+	var wh_ids: Array = XWarehouse.carried(s, "item").map(func(e): return int(e.rec.get("id", 0)))
+	var shop_sell := XShop.new()
+	add_child(shop_sell)
+	await get_tree().process_frame
+	var sell_ids: Array = shop_sell._make_sell_data().map(func(e): return int(e.rec.get("id", 0)))
+	shop_sell.queue_free()
+	bag_sort.queue_free()
+	await get_tree().process_frame
+	var orb_shop_chk := XOrbShop.new()
+	add_child(orb_shop_chk)
+	await get_tree().process_frame
+	var inv_ids := orb_shop_chk.inventory()
+	orb_shop_chk.dismantle_detail(2951)
+	await get_tree().process_frame
+	orb_shop_chk.tree.index = 0
+	orb_shop_chk.tree.ok()
+	await get_tree().process_frame
+	var dis_confirm_title := str(orb_shop_chk.tree.dialog.title) if orb_shop_chk.tree.dialog != null else ""
+	var dis_confirm_body := str(orb_shop_chk.tree.dialog.body) if orb_shop_chk.tree.dialog != null else ""
+	orb_shop_chk.queue_free()
+	await get_tree().process_frame
+	var want_order := [170, 2951, 2950, 2949, 2948, 2947, 2952]
+	_check("t966_sort_same_family_desc",
+		bag_ids == want_order and list_ids == [2951, 2950, 2949, 2948, 2947, 2952]
+		and wh_ids == want_order and sell_ids == want_order and inv_ids == [2951, 2950, 2949, 2948, 2947, 2952],
+		[bag_ids, list_ids, wh_ids, sell_ids, inv_ids])
+	var cd_r5 := XSkinItemPage.card_data(XDB.rec("Items", 2951), false)
+	var kv_set3 := XTianqiOrbSets.shop_detail_kv(3, ["黑岩", "重铠", "心脉"])
+	var tier_row_spans: Array = kv_set3[3].get("spans", [])
+	_check("t966_card_tier_line_colored",
+		str(cd_r5.title) == "斩铁" and (cd_r5.title_color as Color).is_equal_approx(XUiSkin.quality_color(5))
+		and str(cd_r5.subtitle) == "宝珠 · 神耀"
+		and cd_r5.get("subtitle_spans", []).size() == 2
+		and (cd_r5.subtitle_spans[1][1] as Color).is_equal_approx(XUiSkin.quality_color(5))
+		and tier_row_spans.size() >= 10 and (tier_row_spans[0][1] as Color).is_equal_approx(XUiSkin.quality_color(1)),
+		[cd_r5.title, cd_r5.subtitle, cd_r5.get("subtitle_spans"), tier_row_spans])
+	_check("t966_plain_names_confirm_and_sell",
+		XOrbs.plain_name(2966, s) == "黑岩（神耀）" and XOrbs.plain_name(3031, s) == "神秘珠·原初"
+		and dis_confirm_body.contains("斩铁（神耀）") and dis_confirm_body.contains("分解 1 颗 → 宝珠残片 +31"),
+		[XOrbs.plain_name(2966, s), XOrbs.plain_name(3031, s), dis_confirm_title, dis_confirm_body])
+
 	var prev_skin := XSkinMenuTreePage.ENABLED
 	XSkinMenuTreePage.ENABLED = false
 	s.gain_item(3031, 1)
@@ -526,8 +614,8 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 		ui_corpus.append_array(entry.get("info", []))
 		for rr in entry.get("rows", []):
 			ui_corpus.append(str(rr.get("label", "")))
-	# 遍历首页各子页（鉴定详情、兑换、分解、分布、套装图谱）
-	for btn_label in ["鉴定神秘珠", "残片换神秘珠", "分解宝珠", "楼层与品质分布", "套装图谱与当前配装"]:
+	# 遍历首页各子页（鉴定详情、兑换、分解、分布、共鸣图谱）
+	for btn_label in ["鉴定神秘珠", "残片换神秘珠", "分解宝珠", "楼层与品质分布", "共鸣图谱与当前配装"]:
 		var rows_now: Array = shop.choice.rows
 		var idx := rows_now.find_custom(func(r): return str(r.label) == btn_label)
 		if idx >= 0:
@@ -538,7 +626,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 			ui_corpus.append_array(last_log.get("info", []))
 			for rr in last_log.get("rows", []):
 				ui_corpus.append(str(rr.get("label", "")))
-			if btn_label == "套装图谱与当前配装":
+			if btn_label == "共鸣图谱与当前配装":
 				for si in range(10):
 					shop.choice.index = si
 					shop.choice.ok()
@@ -561,6 +649,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 		"灵蕴", "玄藏", "天封", "太初", "黑岩堡", "雷电宝珠",
 		"水系伤害", "风系伤害", "19～24层", "25～顶层",
 		"紫罗兰", "陨落星", "蓝水晶", "黄宝石", "绿翡翠", "大剑豪", "游侠元帅", "漫游枪手", "骑兵元帅", "暗夜杀手",
+		"套装图谱", "宝珠套装", "套装组件", "共鸣套装", "暂不入套",
 	]
 	var leaked := forbidden.filter(func(w): return joined_corpus.contains(w))
 	_check("t966_no_old_names_in_tianqi_ui", leaked.is_empty(), leaked)

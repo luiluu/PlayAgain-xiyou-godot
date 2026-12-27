@@ -123,7 +123,7 @@ static func carried(s: XState, cat: String) -> Array:
 	var out := []
 	if cat == "item" or cat == "keyItem":
 		var ids := s.items.keys().map(func(k): return int(k))
-		ids.sort()
+		XOrbs.sort_item_ids(ids, s)
 		for id in ids:
 			var rec := XDB.rec("Items", id)
 			if rec.is_empty() or s.item_count(id) <= 0:

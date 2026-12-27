@@ -57,11 +57,18 @@ func _make_state() -> XState:
 	s.gain_item(3030, 2)  # 神秘珠·圣封
 	s.gain_item(3029, 4)  # 神秘珠·深藏
 	s.gain_item(2531, 120) # 宝珠残片
-	s.gain_item(2951, 2)  # 宝珠·斩铁·神耀
-	s.gain_item(2981, 2)  # 宝珠·秘瞳·神耀
-	s.gain_item(3026, 2)  # 宝珠·棱镜·神耀
-	s.gain_item(3303, 1)  # 宝珠·深潮·明净
-	s.gain_item(3310, 1)  # 宝珠·暴风眼·神耀
+	s.gain_item(2947, 1)  # 斩铁·裂纹
+	s.gain_item(2948, 1)  # 斩铁·粗粝
+	s.gain_item(2949, 1)  # 斩铁·明净
+	s.gain_item(2950, 1)  # 斩铁·无瑕
+	s.gain_item(2951, 2)  # 斩铁·神耀
+	s.gain_item(2981, 2)  # 秘瞳·神耀
+	s.gain_item(3026, 2)  # 棱镜·神耀
+	s.gain_item(3303, 1)  # 深潮·明净
+	s.gain_item(3310, 1)  # 暴风眼·神耀
+	s.gain_item(2956, 1)  # 炼狱火·神耀
+	s.gain_item(2996, 1)  # 慈悲露·神耀
+	s.gain_item(3016, 1)  # 残影步·神耀
 	XState._become_current(s)
 	return s
 
@@ -95,15 +102,21 @@ func _run() -> void:
 	await _frames(8)
 	await _save("01_orb_shop_home.png")
 
-	# 2) 共鸣图谱（铁岩盾详情页：核对改名与五阶名）
+	# 2) 共鸣图谱（铁岩盾详情页 ＋ 十套里文字最长的一套：圣岩重誓）
 	var t := shop.tree
-	t.index = t.rows.find_custom(func(r): return r.label == "套装图谱与当前配装")
+	t.index = t.rows.find_custom(func(r): return r.label == "共鸣图谱与当前配装")
 	t.ok()
 	await _frames(6)
 	t.index = 3  # 铁岩盾（index 3）
 	t.ok()
 	await _frames(6)
 	await _save("02_orb_set_guide.png")
+	t.cancel()
+	await _frames(4)
+	t.index = 8  # 圣岩重誓（十套里文字最长的一套）
+	t.ok()
+	await _frames(6)
+	await _save("08_longest_set.png")
 	shop.queue_free()
 	await _frames(4)
 
@@ -129,7 +142,7 @@ func _run() -> void:
 	shop.queue_free()
 	await _frames(4)
 
-	# 4) 背包宝珠说明（2951 宝珠·斩铁·神耀）
+	# 4) 背包宝珠说明（2951 斩铁·神耀 ＋ 最长名字 3310 暴风眼·神耀 两列无省略号）
 	var bag := XItemScene.new()
 	add_child(bag)
 	await _frames(8)
@@ -145,6 +158,13 @@ func _run() -> void:
 	bag._refresh()
 	await _frames(8)
 	await _save("03_bag_orb_card.png")
+	for idx in entries.size():
+		if int(entries[idx].rec.get("id", 0)) == 3310:
+			bag._index = idx
+			break
+	bag._refresh()
+	await _frames(8)
+	await _save("07_bag_longest_orb.png")
 	bag.queue_free()
 	await _frames(4)
 
@@ -179,13 +199,13 @@ func _run() -> void:
 	bag2.queue_free()
 	await _frames(4)
 
-	# 6) 手机宽度（1000×450，20:9）宝珠坊首页与共鸣图谱：确保字不挤出框
+	# 6) 手机宽度（1000×450，20:9）共鸣图谱：确保字不挤出框
 	await _set_size(Vector2i(1000, 450))
 	shop = XOrbShop.new()
 	add_child(shop)
 	await _frames(8)
 	t = shop.tree
-	t.index = t.rows.find_custom(func(r): return r.label == "套装图谱与当前配装")
+	t.index = t.rows.find_custom(func(r): return r.label == "共鸣图谱与当前配装")
 	t.ok()
 	await _frames(6)
 	t.index = 3
@@ -195,5 +215,53 @@ func _run() -> void:
 	shop.queue_free()
 	await _frames(4)
 
+	# 7) 五阶五色黑底并排展示图（QUALITY[1..5]：裂纹/粗粝/明净/无瑕/神耀）
+	await _set_size(Vector2i(1280, 720))
+	var board := ColorRect.new()
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	board.color = XUiSkin.bg_c()
+	var sw_panel := _make_five_color_panel()
+	board.add_child(sw_panel)
+	add_child(board)
+	await _frames(6)
+	await _save("09_five_tier_colors.png")
+	board.queue_free()
+	await _frames(4)
+
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 	get_tree().quit.call_deferred(0)
+
+
+func _make_five_color_panel() -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.draw.connect(func() -> void:
+		var box := Rect2(120, 120, 1040, 480)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = XUiSkin.panel_c()
+		sb.border_color = Color(XUiSkin.line_c(), 0.45)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(14)
+		c.draw_style_box(sb, box)
+		var title_f := XUiSkin.font("title")
+		var body_f := XUiSkin.font("body")
+		XUiSkin.ds(c, title_f, Vector2(160, 180), "启封宝珠五阶品质色并排对比（QUALITY[1..5]）", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, XUiSkin.GOLD)
+		var cfg := XOrbs.config()
+		var tiers := ["裂纹", "粗粝", "明净", "无瑕", "神耀"]
+		for r in range(5):
+			var col := XOrbs.tier_color(r + 1)
+			var y := 240.0 + float(r) * 64.0
+			var row_bg := Rect2(160, y - 8, 960, 48)
+			var rsb := StyleBoxFlat.new()
+			rsb.bg_color = XUiSkin.panel_low_c()
+			rsb.set_corner_radius_all(8)
+			c.draw_style_box(rsb, row_bg)
+			var tex := XUiSkin.icon(2429)
+			if tex != null:
+				c.draw_texture_rect(tex, Rect2(176, y, 32, 32), false)
+			var hex := "#" + col.to_html(false)
+			XUiSkin.ds(c, body_f, Vector2(224, y + 24), "第 %d 阶 · %s" % [r + 1, tiers[r]], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, col)
+			XUiSkin.ds(c, body_f, Vector2(420, y + 24), "斩铁　黑岩　秘瞳　炼狱火　暴风眼", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col)
+			XUiSkin.ds(c, body_f, Vector2(900, y + 24), "QUALITY[%d] %s" % [r + 1, hex], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, XUiSkin.TEXT_2)
+	)
+	return c

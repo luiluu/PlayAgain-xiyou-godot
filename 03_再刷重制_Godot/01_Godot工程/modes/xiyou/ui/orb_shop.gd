@@ -125,7 +125,7 @@ func desc(id: int) -> Array:
 		var out := ["定位：" + str(f.role) + "（镶" + str(f.get("slot", "武器宝珠")) + "孔）"]
 		out.append_array(cfg().items[str(id)].effects)  # 天启篇读新表（T518）
 		if not sets.is_empty():
-			out.append("套装组件：" + "、".join(sets))
+			out.append(("所属共鸣：" if XTianqi.active(s()) else "套装组件：") + "、".join(sets))
 		out.append("同一件装备同类新宝珠最多1颗")
 		return out
 	var out := []
@@ -141,10 +141,15 @@ func desc(id: int) -> Array:
 
 func inventory() -> Array:
 	var ids: Array = s().items.keys().map(func(k): return int(k)).filter(func(id): return count(id) > 0 and XOrbs.refund(id) > 0)
+	var tq := XTianqi.active(s()) and XTianqiOrbs.on(s())
 	ids.sort_custom(func(a, b):
 		var sa := int(not XOrbs.spec(a).is_empty())
 		var sb := int(not XOrbs.spec(b).is_empty())
-		return sa > sb or (sa == sb and a < b))
+		if sa != sb:
+			return sa > sb
+		if tq:
+			return XOrbs.sort_key(a, s()) < XOrbs.sort_key(b, s())
+		return a < b)
 	return ids
 
 
@@ -154,17 +159,40 @@ func result_page(result: Dictionary, back: Callable, path := []) -> void:
 		choose([{"label": "返回"}], func(_r): back.call(), func(): back.call(), [fail_t, result.reason], crumb(path + [fail_t]).merged({"result": true}))
 		return
 	var title := "鉴定完成：%d枚神秘珠" % int(result.quantity) if result.kind == "identify" else ("兑换完成" if result.kind == "buy" else "分解完成")
-	var rows: Array = result.outputs.map(func(x): return {"id": int(x.id), "label": name_of(int(x.id)) + " ×" + str(int(x.quantity))})
+	var tq := XTianqi.active(s())
+	var outputs: Array = result.outputs.duplicate()
+	if tq and XTianqiOrbs.on(s()):
+		outputs.sort_custom(func(a, b): return XOrbs.sort_key(int(a.id), s()) < XOrbs.sort_key(int(b.id), s()))
+	var rows: Array = outputs.map(func(x):
+		var id := int(x.id)
+		var row := {"id": id, "label": name_of(id) + " ×" + str(int(x.quantity))}
+		var col := XOrbs.orb_name_color(id, s())
+		if col.a > 0.0:
+			row["color"] = col
+		return row)
 	rows.append({"label": "返回", "back": true})
+	var sets_crumb := "共鸣图谱" if tq else "套装图谱"
+	var result_opts := crumb(path + [title.get_slice("：", 0)]).merged({"result": true})
+	if result.kind == "identify" and tq:
+		result_opts["card_for"] = func(row: Dictionary) -> Dictionary:
+			if row.get("back", false) or not row.has("id"):
+				return {}
+			var rec := XDB.rec("Items", int(row.id))
+			if rec.is_empty():
+				return {}
+			var d := XSkinItemPage.card_data(rec, false)
+			d["buttons"] = [{"text": "确定", "primary": true}]
+			return d
 	choose(rows, func(row):
 		if row.get("back", false):
 			back.call()
 			return
-		var lines := [name_of(int(row.id))]
+		var disp := XOrbs.plain_name(int(row.id), s()) if tq else name_of(int(row.id))
+		var lines := [disp]
 		lines.append_array(desc(int(row.id)) if not XOrbs.spec(int(row.id)).is_empty() else ["可在原有核心宝珠商店兑换使用"])
 		choose([{"label": "返回结果"}], func(_r): result_page(result, back, path), func(): result_page(result, back, path), lines,
-			crumb(path + [title.get_slice("：", 0), name_of(int(row.id))])),
-		back, [title], crumb(path + [title.get_slice("：", 0)]).merged({"result": true}))
+			crumb(path + [title.get_slice("：", 0), disp])),
+		back, [title], result_opts)
 
 
 func identify_menu() -> void:
@@ -249,7 +277,12 @@ func buy_menu() -> void:
 
 func dismantle_menu() -> void:
 	var tq := XTianqi.active(s())
-	var rows: Array = inventory().map(func(id): return {"id": id, "label": name_of(id) + " ×" + str(count(id))})
+	var rows: Array = inventory().map(func(id):
+		var r := {"id": id, "label": name_of(id) + " ×" + str(count(id))}
+		var col := XOrbs.orb_name_color(id, s()) if tq else Color(0, 0, 0, 0)
+		if col.a > 0.0:
+			r["color"] = col
+		return r)
 	if rows.is_empty():
 		rows.append({"label": "无可分解宝珠" if tq else "尚无可分解的背包宝珠", "empty": true})
 	choose(rows, func(row):
@@ -265,21 +298,24 @@ func dismantle_detail(id: int) -> void:
 	var mx := mini(count(id), floori(float(XOrbs.free_space(s(), int(cfg().fragment))) / n))
 	var rows := amounts(mx).map(func(r): r.label = "分解 %d 颗 → %d 残片" % [int(r.quantity), int(r.quantity) * n]; return r)
 	rows.append({"label": "返回", "back": true})
-	var info := [name_of(id)]
+	var tq := XTianqi.active(s())
+	var disp := XOrbs.plain_name(id, s()) if tq else name_of(id)
+	var info := [disp]
 	info.append_array(desc(id))
 	info.append("每颗分解得 %d 宝珠残片" % n)
 	choose(rows, func(row):
 		if row.get("back", false):
 			dismantle_menu()
 			return
-		choose([{"label": "确认分解 %d 颗" % int(row.quantity), "confirm": true}, {"label": "取消"}], func(r):
+		var q := int(row.quantity)
+		choose([{"label": "确认分解 %d 颗" % q, "confirm": true}, {"label": "取消"}], func(r):
 			if r.get("confirm", false):
-				result_page(XOrbs.dismantle(s(), id, int(row.quantity)), dismantle_menu, ["分解宝珠", name_of(id)])
+				result_page(XOrbs.dismantle(s(), id, q), dismantle_menu, ["分解宝珠", disp])
 			else:
 				dismantle_detail(id),
-			func(): dismantle_detail(id), [name_of(id), ("宝珠残片 +%d，不可恢复" if XTianqi.active(s()) else "分解后宝珠消失，获得 %d 宝珠残片") % (n * int(row.quantity))],
-			crumb(["分解宝珠", name_of(id)]).merged({"confirm": {"danger": true}})),
-		dismantle_menu, info, crumb(["分解宝珠", name_of(id)]))
+			func(): dismantle_detail(id), [disp, ("分解 %d 颗 → 宝珠残片 +%d，不可恢复" % [q, n * q]) if tq else ("分解后宝珠消失，获得 %d 宝珠残片" % (n * q))],
+			crumb(["分解宝珠", disp]).merged({"confirm": {"danger": true}})),
+		dismantle_menu, info, crumb(["分解宝珠", disp]))
 
 
 func guide() -> void:
@@ -299,6 +335,10 @@ func guide() -> void:
 
 
 func set_guide() -> void:
+	var tq := XTianqi.active(s())
+	var sets_crumb := "共鸣图谱" if tq else "套装图谱"
+	var party_label := "查看当前队伍此共鸣" if tq else "查看当前队伍此套装"
+	var back_label := "返回共鸣列表" if tq else "返回套装列表"
 	var fams: Array = cfg().families
 	var tq_sets := XTianqiOrbSets.on(s())
 	var no_dmg := XOrbs.tianqi_set_dmg_disabled(s())
@@ -306,24 +346,35 @@ func set_guide() -> void:
 	for i in range(cfg().sets.size()):
 		var st: Dictionary = cfg().sets[i]
 		rows.append({"index": i, "label": str(st.name) + "：" + "／".join(st.families.map(func(f): return str(fams[int(f)].name)))})
+	var list_opts := crumb([sets_crumb])
+	if tq_sets:
+		list_opts["card_for"] = func(_row: Dictionary) -> Dictionary:
+			return {"title": "共鸣图谱", "sections": [{"title": "说明", "kv_rows": [
+				{"label": "生效", "text": "每人同时最多生效 1 组共鸣（件数＞阶位＞图谱顺序）"},
+				{"label": "其他", "text": "水、风两族暂不归属共鸣"},
+			]}]}
 	choose(rows, func(row):
 		var st: Dictionary = cfg().sets[int(row.index)]
 		var g: Dictionary = cfg().general
 		var fam_names: Array = st.families.map(func(f): return str(fams[int(f)].name))
 		var detail_lines: Array = []
+		var detail_opts := crumb([sets_crumb, str(st.name)])
 		if tq_sets:
 			detail_lines = XTianqiOrbSets.shop_detail_lines(int(row.index), fam_names)
+			var kv := XTianqiOrbSets.shop_detail_kv(int(row.index), fam_names)
+			detail_opts["card_for"] = func(_r: Dictionary) -> Dictionary:
+				return {"title": "宝珠共鸣：" + str(st.name), "sections": [{"title": "说明", "kv_rows": kv}]}
 		elif no_dmg:
-			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
-				"全身镶嵌其中 2 种或 3 种，激活套装",
+			detail_lines = [("宝珠共鸣：" if tq else "宝珠套装：") + str(st.name), "组件：" + "／".join(fam_names),
+				"全身镶嵌其中 2 种或 3 种，激活共鸣" if tq else "全身镶嵌其中 2 种或 3 种，激活套装",
 				"共鸣暂未生效",
 				"单颗宝珠加成照常生效"]
 		else:
-			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
+			detail_lines = [("宝珠共鸣：" if tq else "宝珠套装：") + str(st.name), "组件：" + "／".join(fam_names),
 				"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应" + "／".join(cfg().tiers),
 				"2件：全部伤害 ×(1＋" + "／".join(g.two.map(func(v): return _num(float(v)))) + "%)",
-				"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个套装只取最高一套", "普通加成照常生效"]
-		choose([{"label": "查看当前队伍此套装", "key": "party"}, {"label": "返回套装列表", "key": "back"}], func(r):
+				"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个共鸣只取最高一组" if tq else "多个套装只取最高一套", "普通加成照常生效"]
+		choose([{"label": party_label, "key": "party"}, {"label": back_label, "key": "back"}], func(r):
 			if r.key == "back":
 				set_guide()
 				return
@@ -350,21 +401,27 @@ func set_guide() -> void:
 					else:
 						status = "%d件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0]
 				lines.append(m.display_name() + "：" + status)
-			choose([{"label": "返回套装列表"}], func(_r): set_guide(), set_guide, lines, crumb(["套装图谱", str(st.name), "当前配装"])),
+			choose([{"label": back_label}], func(_r): set_guide(), set_guide, lines, crumb([sets_crumb, str(st.name), "当前配装"])),
 			set_guide, detail_lines,
-			crumb(["套装图谱", str(st.name)])),
-		home, (["套装图谱", "每人限 1 套共鸣（件数＞阶位＞图谱顺序）", "单颗宝珠加成照常生效；水、风两族暂不入套"] if tq_sets
-			else (["套装图谱", "共鸣暂未生效；单颗宝珠加成照常生效"] if no_dmg
-			else ["套装图谱", "全部伤害加成，镶嵌后实时生效"])), crumb(["套装图谱"]))
+			detail_opts),
+		home, (["共鸣图谱", "每人限生效 1 组共鸣（件数＞阶位＞图谱顺序）", "水、风两族暂不归属共鸣"] if tq_sets
+			else (["共鸣图谱" if tq else "套装图谱", "共鸣暂未生效；单颗宝珠加成照常生效"] if no_dmg
+			else ["共鸣图谱" if tq else "套装图谱", "全部伤害加成，镶嵌后实时生效"])), list_opts)
 
 
 func returns_menu() -> void:
 	var gained := XOrbs.claim_returns(s())
 	var box: Dictionary = s().orb_state.returns
 	var rows := [{"label": "再次领取", "key": "claim"}]
+	var tq := XTianqi.active(s())
 	for k in box:
 		var id := XOrbs._return_id(str(k))
-		rows.append({"label": (name_of(id) if id > 0 else "待领取宝珠") + " ×" + str(int(box[k])), "key": "gem", "token": str(k)})
+		var row := {"label": (name_of(id) if id > 0 else "待领取宝珠") + " ×" + str(int(box[k])), "key": "gem", "token": str(k)}
+		if tq and id > 0:
+			var col := XOrbs.orb_name_color(id, s())
+			if col.a > 0.0:
+				row["color"] = col
+		rows.append(row)
 	rows.append({"label": "返回宝珠坊", "key": "back"})
 	var status := "已领取 %d 颗" % gained if gained else ("背包仍满时，宝珠继续保留" if XOrbs.pending_returns(s()) else "已全部领取")
 	choose(rows, func(row):
@@ -375,14 +432,15 @@ func returns_menu() -> void:
 			returns_menu()
 			return
 		var id := XOrbs._return_id(str(row.token))
+		var disp := (XOrbs.plain_name(id, s()) if tq else name_of(id)) if id > 0 else "待领取宝珠"
 		var room := XOrbs.free_space(s(), id) if id > 0 else 0
 		choose([{"label": "领取这一种", "claim": true}, {"label": "返回暂存列表"}], func(r):
 			if r.get("claim", false):
 				var n := XOrbs.claim_return(s(), str(row.token))
 				notify("已领取 %d 颗" % n if n else "背包仍满，宝珠继续保留")
 			returns_menu(),
-			returns_menu, [name_of(id) if id > 0 else "待领取宝珠", "暂存 %d 颗；可入背包 %d 颗" % [int(box.get(row.token, 0)), room]],
-			crumb(["暂存宝珠", name_of(id) if id > 0 else "待领取宝珠"])),
+			returns_menu, [disp, "暂存 %d 颗；可入背包 %d 颗" % [int(box.get(row.token, 0)), room]],
+			crumb(["暂存宝珠", disp])),
 		home, ["暂存宝珠", status, "清出背包空间后领取，暂存随存档保留" if XTianqi.active(s()) else "腾出对应宝珠的背包空间后，再次领取；暂存记录随存档保存"], crumb(["暂存宝珠"]))
 
 
@@ -395,14 +453,28 @@ func home() -> void:
 	var rows := [{"label": "鉴定神秘珠", "key": "identify"}, {"label": "残片换神秘珠", "key": "buy"}, {"label": "分解宝珠", "key": "dismantle"}]
 	if pending:
 		rows.append({"label": "领取暂存宝珠（%d颗）" % pending, "key": "returns"})
-	rows.append_array([{"label": "楼层与品质分布", "key": "guide"}, {"label": "套装图谱与当前配装", "key": "sets"}, {"label": "返回", "key": "back"}])
+	var tq := XTianqi.active(s())
+	rows.append_array([{"label": "楼层与品质分布", "key": "guide"}, {"label": "共鸣图谱与当前配装" if tq else "套装图谱与当前配装", "key": "sets"}, {"label": "返回", "key": "back"}])
 	var sealed := 0
 	for b in cfg().bands:
 		sealed += count(int(b.itemId))
 	var armor_names := "、".join(XOrbs.armor_family_names(cfg()))
+	var cap_line := "%s镶防具孔；全身同类、同项属性各只算最高3颗" % armor_names if no_legacy() and XTianqiOrbs.ATTR_CAP \
+		else "%s镶防具孔；全身同类只算最高3颗" % armor_names
+	var home_opts := crumb()
+	if tq:
+		var cap_kv := "单件同族限 1 颗；全身同族、同项属性各只算最高 3 颗" if no_legacy() and XTianqiOrbs.ATTR_CAP \
+			else "单件同族限 1 颗；全身同族只算最高 3 颗"
+		var home_kv := [
+			{"label": "库存", "text": "未鉴定 %d 枚，宝珠残片 %d" % [sealed, count(int(cfg().fragment))]},
+			{"label": "武器", "text": "武器、副手、神武为武器孔（0～3）"},
+			{"label": "防具", "text": "其余防具为防具孔（0～2），仅镶%s" % armor_names},
+			{"label": "上限", "text": cap_kv},
+		]
+		home_opts["card_for"] = func(_r: Dictionary) -> Dictionary:
+			return {"title": "宝珠坊", "sections": [{"title": "说明", "kv_rows": home_kv}]}
 	choose(rows, _home_pick, close, ["宝珠坊", "未鉴定 %d 枚　宝珠残片 %d" % [sealed, count(int(cfg().fragment))],
-			"武器、副手、神武为武器孔（0～3），其余防具孔（0～2）", "%s镶防具孔；全身同类、同项属性各只算最高3颗" % armor_names if no_legacy() and XTianqiOrbs.ATTR_CAP
-				else "%s镶防具孔；全身同类只算最高3颗" % armor_names], crumb())
+			"武器、副手、神武为武器孔（0～3），其余防具孔（0～2）", cap_line], home_opts)
 
 
 func _home_pick(row: Dictionary) -> void:

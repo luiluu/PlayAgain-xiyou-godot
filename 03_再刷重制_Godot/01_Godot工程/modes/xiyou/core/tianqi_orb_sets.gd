@@ -28,61 +28,81 @@ const SETS := [
 		"index": 0, "key": "fenlei", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成火焰或雷电伤害时，额外附带这次伤害%s%%的另一系伤害（火附雷、雷附火）",
-		"rule": "造成火焰或雷电伤害时，额外附带这次伤害对应比例的另一系伤害（火附雷、雷附火；不再暴击、不触发元素效果、不二次附伤）",
+		"two_text": "火/雷伤害附带另一系伤害 3/5/6/8/10%",
+		"three_text": "附伤提高到 6/8/10/12/15%",
+		"rule_text": "每人只生效一套；附伤不暴击、不触发元素效果、不二次附伤",
 	},
 	{
 		"index": 1, "key": "mifeng", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成物理或奥术伤害时，无视目标%s%%的物理防御和魔法防御",
-		"rule": "造成物理或奥术伤害时，无视目标对应比例的物理防御和魔法防御（计入无视防御总上限）",
+		"two_text": "物理/奥术伤害无视双防 3/5/6/8/10%",
+		"three_text": "无视双防提高到 6/8/10/12/15%",
+		"rule_text": "每人只生效一套；计入无视防御总上限",
 	},
 	{
 		"index": 2, "key": "hanyuan", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "造成寒冰伤害或受到攻击时，使目标物攻、魔攻和敏捷降低%s%%，持续2回合（首领减半）",
-		"rule": "造成寒冰伤害或受到攻击时，使目标物攻、魔攻和敏捷降低对应比例，持续2回合（首领减半；刷新不叠加；持续伤害不触发受击）",
+		"two_text": "寒冰伤或受击降目标双攻、敏捷 2/3/5/6/8%（2 回合）",
+		"three_text": "降幅提高到 5/6/8/10/12%",
+		"rule_text": "每人只生效一套；首领减半，刷新不叠、持续伤不触发受击",
 	},
 	{
 		"index": 3, "key": "kunyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "开战及之后每2回合开始时，获得自身最大生命%s%%的护盾（不叠加，取较高值）",
-		"rule": "开战及之后每2回合开始时（第1、3、5…回合），获得自身最大生命对应比例的护盾（已有护盾时不累加，取较高值）",
+		"two_text": "每 2 回合获得护盾：最大生命 3/5/6/8/10%",
+		"three_text": "护盾提高到 5/6/8/10/12%",
+		"rule_text": "每人只生效一套，护盾不叠加、取高",
 	},
 	{
 		"index": 4, "key": "chunsheng", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [3, 5, 6, 8, 10],
 		"effect_tpl": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命的%s%%（每回合最多一次）",
-		"rule": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命对应比例（每回合限 1 次，不超上限）",
+		"two_text": "自然或治疗技为血比最低队友回已损生命 2/3/5/6/8%",
+		"three_text": "回复提高到 3/5/6/8/10%",
+		"rule_text": "每人只生效一套；每回合限 1 次，不超生命上限",
 	},
 	{
 		"index": 5, "key": "jianpo", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "受击后，下次物理攻击暴击率与爆伤各提高 %s%%",
-		"rule": "受击后，下次物理攻击暴击率与爆伤各提高对应比例（不叠加，攻后消耗；持续伤害不触发）",
+		"two_text": "受击后下次物理攻暴击率与爆伤各 +3/5/6/8/10%",
+		"three_text": "加成提高到 6/8/10/12/15%",
+		"rule_text": "每人只生效一套；不叠加、攻后消耗，持续伤不触发受击",
 	},
 	{
 		"index": 6, "key": "yinglie", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "攻击本回合未行动的敌人时，附带此次伤害 %s%% 的黑暗伤害",
-		"rule": "攻击本回合未行动的敌人时，附带此次伤害对应比例的黑暗伤害（不暴击、不触发元素效果、不二次附伤）",
+		"two_text": "攻本回合未行动敌附带黑暗伤害 3/5/6/8/10%",
+		"three_text": "附伤提高到 6/8/10/12/15%",
+		"rule_text": "每人只生效一套；附伤不暴击、不触发元素效果、不二次附伤",
 	},
 	{
 		"index": 7, "key": "leiming", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "造成雷电伤害或打出暴击时，震慑敌方全体，使其命中率降低%s%%，持续2回合（首领减半）",
-		"rule": "造成雷电伤害或打出暴击时，震慑敌方全体，使其命中率降低对应比例，持续2回合（首领减半；刷新不叠加）",
+		"two_text": "雷电伤或暴击使敌方全体命中降 2/3/5/6/8%（2 回合）",
+		"three_text": "降幅提高到 5/6/8/10/12%",
+		"rule_text": "每人只生效一套；首领减半，刷新不叠加",
 	},
 	{
 		"index": 8, "key": "yaoyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
 		"effect_tpl": "造成物理、大地或神圣伤害时，自身双抗与减益抗性 +%s%%，持续 2 回合",
-		"rule": "造成物理、大地或神圣伤害时，自身双抗与减益抗性提高对应比例，持续 2 回合（刷新不叠加）",
+		"two_text": "物/地/神圣伤使自身双防与减益抗性 +3/5/6/8/10%（2 回合）",
+		"three_text": "加成提高到 6/8/10/12/15%",
+		"rule_text": "每人只生效一套；刷新不叠加",
 	},
 	{
 		"index": 9, "key": "yexing", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
 		"effect_tpl": "行动后双闪避 +%s%%，至下次行动前",
-		"rule": "行动后物理闪避率与魔法闪避率各提高对应比例，至下次行动前（被控制跳过行动时不刷新）",
+		"two_text": "行动后物理与魔法闪避各 +2/3/5/6/8%",
+		"three_text": "闪避提高到 5/6/8/10/12%",
+		"rule_text": "每人只生效一套；持续至下次行动前，被控不刷新",
 	},
 ]
 
@@ -209,24 +229,36 @@ static func active_of(a, s = null) -> Dictionary:
 
 # ---- UI 文案辅助（宝珠坊、装备页、说明卡）----
 
+## 宝珠坊详情页 kv 行（一项一行，对照技能面板）
+static func shop_detail_kv(index: int, fam_names: Array) -> Array:
+	var sp := spec_by_index(index)
+	if sp.is_empty():
+		return []
+	var tiers: Array = XOrbs.config().get("tiers", XTianqiOrbs.TQ_TIERS)
+	var tier_spans := []
+	for ti in tiers.size():
+		if ti > 0:
+			tier_spans.append([" / ", XUiSkin.TEXT_2])
+		tier_spans.append([str(tiers[ti]), XOrbs.tier_color(ti + 1)])
+	tier_spans.append(["，按组件中最低一颗", XUiSkin.TEXT_2])
+	return [
+		{"label": "组件", "text": "、".join(fam_names)},
+		{"label": "两件", "text": str(sp.two_text)},
+		{"label": "三件", "text": str(sp.three_text)},
+		{"label": "品阶", "text": " / ".join(tiers) + "，按组件中最低一颗", "spans": tier_spans},
+		{"label": "规则", "text": str(sp.rule_text)},
+	]
+
+
 ## 宝珠坊详情页行
 static func shop_detail_lines(index: int, fam_names: Array) -> Array:
 	var sp := spec_by_index(index)
 	if sp.is_empty():
 		return []
-	var two_s := "／".join((sp.two as Array).map(func(v): return str(int(v))))
-	var three_s := "／".join((sp.three as Array).map(func(v): return str(int(v))))
-	return [
-		"宝珠套装：" + str(sp.name),
-		"组件：" + "／".join(fam_names),
-		"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位",
-		"效果：" + str(sp.rule),
-		"数值依次对应" + "／".join(XOrbs.config().get("tiers", XTianqiOrbs.TQ_TIERS)),
-		"2件：" + two_s + "%",
-		"3件：" + three_s + "%",
-		"每人同时最多生效1套（优先件数多，其次阶位高，再按图谱顺序）",
-		"每颗宝珠自身的属性与元素加成照常生效",
-	]
+	var out := ["宝珠共鸣：" + str(sp.name)]
+	for kv in shop_detail_kv(index, fam_names):
+		out.append("%s：%s" % [str(kv.label), str(kv.text)])
+	return out
 
 
 ## 角色当前生效共鸣的一行摘要（装备页／说明卡）
@@ -273,7 +305,7 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 			["宝珠共鸣：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0],
 			[str(act.effect), size, "#e6e6e6", false, 0],
 		]
-	# 宝珠物品卡：展示所属套装与角色当前生效套名
+	# 宝珠物品卡：展示所属共鸣与角色当前生效共鸣
 	var sp := XOrbs.spec(int(obj.get("id", 0)))
 	if sp.is_empty():
 		return []
@@ -282,7 +314,7 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 	var set_ids: Array = fam.get("sets", [])
 	var out := []
 	if set_ids.is_empty():
-		out.append(["共鸣归属：暂不入套", size, "#bfbfbf", false, 0])
+		out.append(["所属共鸣：暂无", size, "#bfbfbf", false, 0])
 	else:
 		var names := []
 		for si in set_ids:
@@ -290,7 +322,7 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 			if not srec.is_empty():
 				names.append(str(srec.name))
 		if not names.is_empty():
-			out.append(["共鸣套装：" + "、".join(names), size, CARD_COLOR, false, 0])
+			out.append(["所属共鸣：" + "、".join(names), size, CARD_COLOR, false, 0])
 	if actor is XActor:
 		var act := active_of(actor)
 		if not act.is_empty():

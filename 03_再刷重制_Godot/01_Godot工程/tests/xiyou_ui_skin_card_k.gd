@@ -209,12 +209,18 @@ func _orb_run(name: String, skin: bool) -> Dictionary:
 	var depth := []
 	var ctl = shop.tree if skin else shop.choice
 	if skin and bad == "":
-		bad = tree_mismatch(shop.tree)
+		bad = tree_mismatch(shop.tree, shop.tree.opts.has("card_for"))
 	for step in OrbT.STEPS[name]:
 		if closed[0]:
 			break
 		if step == "尚无可分解的背包宝珠":
 			step = "无可分解宝珠"  # 这里走的是启封档，T892 改短；西游档原句由 xiyou_orb_shop_ui 看着
+		elif step == "套装图谱与当前配装":
+			step = "共鸣图谱与当前配装"
+		elif step == "查看当前队伍此套装":
+			step = "查看当前队伍此共鸣"
+		elif step == "返回套装列表":
+			step = "返回共鸣列表"
 		elif step == "焚雷：烈焰／雷霆／灵慧":
 			var cfg := XOrbs.config()
 			var s0: Dictionary = cfg.sets[0]
@@ -243,7 +249,7 @@ func _orb_run(name: String, skin: bool) -> Dictionary:
 			ctl.ok()
 		if skin and not closed[0]:
 			await frames(1)
-			var m := tree_mismatch(shop.tree)
+			var m := tree_mismatch(shop.tree, shop.tree.opts.has("card_for"))
 			if m != "" and bad == "":
 				bad = "%s：%s" % [step, m]
 			depth.append(shop.tree.crumb.size())
@@ -279,7 +285,8 @@ func _orb() -> void:
 	check("orb_home", not t.ring.visible and t.crumb == ["宝珠坊"] and t.list_title == "宝珠坊" and t.rows.size() == shop.log[0].rows.size()
 		and t.left_lines == ["未鉴定 13 枚", "宝珠残片 40"] and t.currency_pairs()[0][1] == "40" and t.left_icon > 0, [t.crumb, t.left_lines, t.currency_pairs()])
 	check("orb_tabs_workshop", t.group_key == "workshop" and t.tabs != null and t.card.fold, [t.group_key])   # 小A核 P2-4、P2-2
-	check("orb_home_info_unwrapped", t.info.size() == 4 and t.card.title == "宝珠坊" and t.hint_list[-1] == ["取消", "离开"], [t.info, t.hint_list])
+	check("orb_home_info_unwrapped", t.info.size() == 4 and t.card.title == "宝珠坊" and t.card.sections.size() == 1
+		and t.card.sections[0].get("kv_rows", []).size() == 4 and t.hint_list[-1] == ["取消", "离开"], [t.info, t.card.sections, t.hint_list])
 	await shots("orb_home")
 	# 鉴定菜单 → 鉴定详情：面包屑逐层、行尾数量
 	t.index = t.rows.find_custom(func(r): return r.label == "鉴定神秘珠")
@@ -312,7 +319,7 @@ func _orb() -> void:
 	t.index = 0
 	t.ok()
 	await frames()
-	var res_ok: bool = t.card.title_color == XUiSkin.GOLD and t.card.buttons.size() == 1 and str(t.card.buttons[0].text) == "确定" and t.crumb.back() == "鉴定完成"
+	var res_ok: bool = t.card.title != "" and t.card.icon != null and t.card.buttons.size() == 1 and str(t.card.buttons[0].text) == "确定" and t.crumb.back() == "鉴定完成"
 	check("orb_result", res_ok, [t.card.title, t.card.buttons, t.crumb])
 	await shots("orb_result")
 	t.card.button_pressed.emit(0)
@@ -349,11 +356,11 @@ func _orb() -> void:
 	t = shop.tree
 	var cfg_set0: Dictionary = XOrbs.config().sets[0]
 	var set0_label := str(cfg_set0.name) + "：" + "／".join(cfg_set0.families.map(func(fi): return str(XOrbs.config().families[int(fi)].name)))
-	for step in ["套装图谱与当前配装", set0_label]:
+	for step in ["共鸣图谱与当前配装", set0_label]:
 		t.index = t.rows.find_custom(func(r): return r.label == step)
 		t.ok()
 		await frames()
-	check("orb_set_page", t.crumb == ["宝珠坊", "套装图谱", str(cfg_set0.name)] or t.crumb.size() == 3, t.crumb)
+	check("orb_set_page", t.crumb == ["宝珠坊", "共鸣图谱", str(cfg_set0.name)] or t.crumb.size() == 3, t.crumb)
 	await shots("orb_set_detail")
 	# 鼠标：右键＝取消
 	var rc := InputEventMouseButton.new()
@@ -361,7 +368,7 @@ func _orb() -> void:
 	rc.pressed = true
 	t._on_gui(rc)
 	await frames()
-	check("orb_right_click", t.crumb == ["宝珠坊", "套装图谱"], t.crumb)
+	check("orb_right_click", t.crumb == ["宝珠坊", "共鸣图谱"], t.crumb)
 	shop.queue_free()
 	await frames()
 

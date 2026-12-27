@@ -103,13 +103,13 @@ func _pick_shop(shop: XOrbShop, label: String) -> bool:
 	return true
 
 
-func _collect_set_pages() -> Dictionary:
+func _collect_set_pages(tq := true) -> Dictionary:
 	var prev_skin := XSkinMenuTreePage.ENABLED
 	XSkinMenuTreePage.ENABLED = false
 	var shop := XOrbShop.new()
 	add_child(shop)
 	await _frames(2)
-	var ok1 := _pick_shop(shop, "套装图谱与当前配装")
+	var ok1 := _pick_shop(shop, "共鸣图谱与当前配装" if tq else "套装图谱与当前配装")
 	await _frames(2)
 	var list_info: Array = shop.log[-1].info.duplicate() if ok1 and not shop.log.is_empty() else []
 	var cfg := XOrbs.config()
@@ -118,7 +118,7 @@ func _collect_set_pages() -> Dictionary:
 	var ok2 := _pick_shop(shop, s0_label)
 	await _frames(2)
 	var detail_info: Array = shop.log[-1].info.duplicate() if ok2 and not shop.log.is_empty() else []
-	var ok3 := _pick_shop(shop, "查看当前队伍此套装")
+	var ok3 := _pick_shop(shop, "查看当前队伍此共鸣" if tq else "查看当前队伍此套装")
 	await _frames(2)
 	var party_info: Array = shop.log[-1].info.duplicate() if ok3 and not shop.log.is_empty() else []
 	shop.queue_free()
@@ -206,7 +206,7 @@ func _run() -> void:
 		list_flat.contains("共鸣暂未生效；单颗宝珠加成照常生效") and not list_flat.contains("全部伤害加成"),
 		ui_tq.list)
 	_check("tq_ui_detail_new_text",
-		detail_flat.contains("全身镶嵌其中 2 种或 3 种，激活套装")
+		detail_flat.contains("全身镶嵌其中 2 种或 3 种，激活共鸣")
 		and detail_flat.contains("共鸣暂未生效")
 		and detail_flat.contains("单颗宝珠加成照常生效")
 		and not detail_flat.contains("全部伤害") and not detail_flat.contains("×(1＋"),
@@ -269,7 +269,7 @@ func _run() -> void:
 				if str(op.get("op", "")) == "mul" and str(op.get("field", "")) == "finalMultiplier":
 					x_mul = float(op.get("value", 0.0))
 	_check("xiyou_damage_mul_1_5", is_equal_approx(x_mul, 1.5), x_trace)
-	var ui_xy := await _collect_set_pages()
+	var ui_xy := await _collect_set_pages(false)
 	_check("xiyou_ui_unchanged",
 		bool(ui_xy.ok) and str(ui_xy.list).contains("全部伤害加成，镶嵌后实时生效")
 		and str(ui_xy.detail).contains("2件：全部伤害 ×(1＋5／10／15／20／30%)")

@@ -456,7 +456,7 @@ static func new_rec(id: int, t: Array) -> Dictionary:
 	var tier := str(cfg.tiers[rank - 1])
 	var out: Dictionary = (t[tpl_id] as Dictionary).duplicate(true)
 	out["id"] = id
-	out["name"] = "宝珠·%s·%s" % [f.name, tier]
+	out["name"] = str(f.name)
 	out["iconIndex"] = int(f.icon)
 	var fx := effects(f, rank)
 	var aug := ["<Augment: %s>" % f.slot]
@@ -468,9 +468,10 @@ static func new_rec(id: int, t: Array) -> Dictionary:
 		_pos("镶嵌部位：%s孔" % f.slot), _pos(CAP_TEXT if ATTR_CAP else CAP_TEXT_OLD)]
 	for x in fx:
 		note.append(_pos(str(x)))
+	note.append(_pos("所属共鸣：暂无"))
 	out["note"] = "\n".join(note)
 	out["meta"] = XTianqiSkills.parse_meta(out.note)
-	out["description"] = "%s｜%s（镶武器孔）\n%s" % [f.role, tier, "；".join(fx)]
+	out["description"] = "%s（镶武器孔）\n%s\n所属共鸣：暂无" % [f.role, "；".join(fx)]
 	_new_items[id] = out
 	return out
 
@@ -538,16 +539,13 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	var sp: Dictionary = cfg.items[str(id)]
 	var fi := int(sp.family)
 	var fam: Dictionary = cfg.families[fi]
-	var rank := int(sp.rank)
-	var tier := str(cfg.tiers[rank - 1])
 	var fx: Array = sp.effects
 	var sets: Array = fam.get("sets", []).map(func(si): return str(cfg.sets[int(si)].name))
 	var slot_short := "武器孔" if str(fam.get("slot", "")) == XOrbs.WEAPON_TYPE else "防具孔"
-	out["name"] = "宝珠·%s·%s" % [str(fam.name), tier]
+	out["name"] = str(fam.name)
 	out["iconIndex"] = family_icon(fi)
-	var desc_lines := ["%s｜%s（镶%s）" % [str(fam.role), tier, slot_short], "；".join(fx)]
-	if not sets.is_empty():
-		desc_lines.append("套装组件：" + "、".join(sets))
+	var desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short], "；".join(fx)]
+	desc_lines.append("所属共鸣：" + ("、".join(sets) if not sets.is_empty() else "暂无"))
 	out["description"] = "\n".join(desc_lines)
 	var head_lines := _strip_pos_lines(str(rec.get("note", "")))
 	head_lines.append(_pos("镶嵌部位：%s孔" % str(fam.get("slot", XOrbs.WEAPON_TYPE))))
@@ -555,9 +553,9 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	for x in fx:
 		head_lines.append(_pos(str(x)))
 	if not sets.is_empty():
-		head_lines.append(_pos("套装组件：" + "、".join(sets)))
-		head_lines.append(_pos("全身装备集齐2／3种组件触发套装"))
-		head_lines.append(_pos("按组件最低阶位成长；详见宝珠坊套装图谱"))
+		head_lines.append(_pos("所属共鸣：" + "、".join(sets)))
+		head_lines.append(_pos("全身装备集齐2／3种组件触发共鸣"))
+		head_lines.append(_pos("按组件最低阶位成长；详见宝珠坊共鸣图谱"))
 	out["note"] = "\n".join(head_lines)
 	out["meta"] = XTianqiSkills.parse_meta(out.note)
 	_item_views[id] = [rec, out]
