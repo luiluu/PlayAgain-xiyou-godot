@@ -14,6 +14,11 @@ extends XWebPanel
 const DETAIL := Rect2(40, 116.59, 1200, 517.22)
 const WIDTH := 1164.0
 const TABS := ["异常", "增益", "常驻", "全部"]
+const TABS_TIANQI := ["减益", "增益", "常驻", "全部"]
+
+
+static func tabs_for() -> Array:
+	return TABS_TIANQI if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else TABS
 const XPARAMS := ["命中率", "闪避率", "暴击率", "暴击闪避", "魔法闪避", "魔法反射", "反击率", "生命再生", "魔法再生", "怒气再生"]
 const SPARAM23 := ["受击概率", "防御效果", "治疗效果", "药品效果", "魔法消耗", "怒气获得", "物理承伤", "魔法承伤", "地形承伤", "经验获得"]
 const FLAG62 := ["自动战斗", "防御姿态：按当前防御效果减轻伤害", "代替濒死队友承受攻击", "保留怒气"]
@@ -83,7 +88,7 @@ func render() -> void:
 		blocks.append(_spans(XPowerPanel.resistance_parts(a), 12))
 	# 页签 .cq-tabs：间距 6、下距 8
 	var tab_items := []
-	for t in TABS:
+	for t in tabs_for():
 		var n := rows.size() if t == "全部" else rows.filter(func(r): return r.kind == t).size()
 		var b := _button("%s %d" % [t, n], _pick_tab.bind(t))
 		b.focus_mode = Control.FOCUS_NONE
@@ -157,7 +162,7 @@ func _render_cards() -> void:
 		var meta: String = "%s · %s" % [r.kind, r.duration] + (" · %d层" % r.stack if int(r.stack) > 1 else "")
 		var card := card_block([[str(r.name), 15, TEXT, 24.0, true], [meta, 13, MUTED, 20.8], [str(r.description), 15, TEXT, 24.0]], w)
 		card.set_meta("state", r.id)
-		if r.kind == "异常":
+		if bool(r.get("negative", r.kind == "异常" or r.kind == "减益")):
 			var bg := card.get_child(0) as Panel
 			var st := (bg.get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
 			st.border_color = BAD
@@ -208,19 +213,21 @@ static func rows_for(b: XBattler) -> Array:
 		else:
 			duration = "本场战斗" if bool(st.get("removeAtBattleEnd", false)) else "持续生效"
 		out.append({"id": id, "name": str(st.get("name", "")), "icon": int(st.get("iconIndex", 0)),
-			"kind": XSideStatus.state_kind(st, passive), "stack": maxi(1, b.state_floor(id)), "duration": duration,
+			"kind": XSideStatus.state_kind(st, passive), "negative": XSideStatus.is_negative_kind(st, passive),
+			"stack": maxi(1, b.state_floor(id)), "duration": duration,
 			"description": description(st, b)})
 	for i in range(b.buffs.size()):
 		var lv := int(b.buffs[i])
 		if lv == 0:
 			continue
 		var pname: String = XSideStatus.PARAM_NAMES[i]
+		var bad_k := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
 		out.append({"id": "buff%d" % i, "name": pname + ("强化" if lv > 0 else "弱化"), "icon": XEnemyStateIcon.buff_icon(lv, i),
-			"kind": "增益" if lv > 0 else "异常", "stack": absi(lv), "duration": "%d回合" % maxi(0, int(b.buff_turns[i])),
+			"kind": "增益" if lv > 0 else bad_k, "negative": lv < 0, "stack": absi(lv), "duration": "%d回合" % maxi(0, int(b.buff_turns[i])),
 			"description": pname + pct(b.param_buff_rate(i) - 1.0)})
 	out.append_array(XTianqiWeakB5B.status_rows(b))  # T910：启封莉娜「燃血」余烬／血焰（不占主界面状态栏条，西游档恒空）
 	return XZhCollate.stable_sort(out, func(x, y):
-		return (XSideStatus.KIND_ORDER.find(x.kind) - XSideStatus.KIND_ORDER.find(y.kind)) if x.kind != y.kind else XZhCollate.compare(x.name, y.name))
+		return (XSideStatus.kind_rank(x.kind) - XSideStatus.kind_rank(y.kind)) if XSideStatus.kind_rank(x.kind) != XSideStatus.kind_rank(y.kind) else XZhCollate.compare(x.name, y.name))
 
 
 static var _re_note: RegEx

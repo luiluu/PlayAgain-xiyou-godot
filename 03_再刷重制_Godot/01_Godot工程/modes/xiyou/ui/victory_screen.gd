@@ -90,13 +90,20 @@ static func grouped_drops(drops: Array) -> Array:
 	var out := []
 	var index := {}
 	for d in drops:
-		var key := "%d:%d" % [int(d.kind), int(d.id)]
+		var wk := str(d.get("weak_key", ""))
+		var key := "%d:%d" % [int(d.kind), int(d.id)] + (":" + wk if wk != "" else "")
 		if index.has(key):
 			out[index[key]].count += 1
 		else:
 			index[key] = out.size()
-			out.append({"kind": int(d.kind), "id": int(d.id), "count": 1})
-	out.sort_custom(func(a, b): return a.kind < b.kind or (a.kind == b.kind and a.id < b.id))
+			var row := {"kind": int(d.kind), "id": int(d.id), "count": 1}
+			if wk != "":
+				row["weak_key"] = wk
+			out.append(row)
+	out.sort_custom(func(a, b):
+		if a.kind != b.kind: return a.kind < b.kind
+		if a.id != b.id: return a.id < b.id
+		return str(a.get("weak_key", "")) < str(b.get("weak_key", "")))
 	return out
 
 
@@ -129,7 +136,9 @@ func _paint(c: XMVCanvas) -> void:
 			var y := 234.0 + (i - _drop_top) * 36.0
 			var x := 694.0
 			c.icon(int(rec.get("iconIndex", 0)), x + 2, y + 2)
-			c.text(XQuality.list_name(rec) if rec.has("name") else "?", x + 36, y, 484 - c.text_width("000") - 36, "left", XGear.color(rec))
+			var wtag := XTianqiWeakCard.short_tag_of_key(str(d.get("weak_key", "")))
+			var shown_nm := (XQuality.list_name(rec) if rec.has("name") else "?") + (" · " + wtag if wtag != "" else "")
+			c.text(shown_nm, x + 36, y, 484 - c.text_width("000") - 36, "left", XGear.color(rec))
 			c.text("×%s" % XMenu._group(d.count), x, y, 484, "right", XUI.TEXT, 20, 36)
 	for i in range(rows.size()):
 		_paint_actor(c, rows[i], ROW_Y + ROW_STEP * i)

@@ -149,7 +149,7 @@ func _table() -> void:
 	# T900 起其余词条已打开，T910 重做后 w48「燃血」一并打开：全表条目均默认开
 	_check("table_entries_on_all", (d.entries as Dictionary).keys().all(func(k): return bool(d.entries[k].get("enabled", false))), (d.entries as Dictionary).keys())
 	_check("table_guidable_has_attack", (d.get("guidable_skills", []) as Array).has(1.0))  # T231 签 1 号普攻，T233 补签敌方单体伤害技（名单细节在 b2b 专项；D68）
-	_check("table_drop_rate_placeholder", is_equal_approx(float(XTianqiWeakAffix.rules().get("drop_rate", 0)), 0.3))
+	_check("table_drop_rate_placeholder", is_equal_approx(float(XTianqiWeakAffix.rules().get("drop_rate", 0)), 0.105))  # T958 D548 标定单件基础率
 
 
 ## 断言 1：引导者、原生掩护者、带反射的人同时在场——反射按引导者判，掩护不换人，实际受击者就是引导者

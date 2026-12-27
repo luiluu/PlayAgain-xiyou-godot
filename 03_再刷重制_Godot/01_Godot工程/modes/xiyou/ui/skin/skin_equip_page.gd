@@ -797,9 +797,11 @@ func _sync_card(a: XActor) -> void:
 		if XTianqiGearCard.on():  # T907：和卡上的属性合成一张表
 			sec = XTianqiGearCard.merge_compare(d, ch.lines, sec)
 		var cmp_sec := XTianqiSkinShow.compare_affix_section(sc._slot_item(), rec)
+		var weak_rows := XTianqiWeakCard.compare_rows(sc._slot_item(), rec, a)
+		var weak_sec := [{"title": "专属词条", "rows": weak_rows, "size": XUiSkin.FS_AUX_MAX}] if not weak_rows.is_empty() else []
 		var lv_rows: Array = ch.get("levels", [])  # T886：换上后技能等级的变化
 		var lv_sec := [{"title": "技能等级", "rows": lv_rows, "size": XUiSkin.FS_AUX_MAX}] if not lv_rows.is_empty() else []
-		d.sections = ([sec, cmp_sec] if not cmp_sec.is_empty() else [sec]) + lv_sec + d.get("sections", [])
+		d.sections = ([sec, cmp_sec] if not cmp_sec.is_empty() else [sec]) + weak_sec + lv_sec + d.get("sections", [])
 		if XTianqiOrbSets.on():  # T764：装备页显示换装后的宝珠共鸣（西游档／关开关不显示）
 			var orb_after := XTianqiOrbSets.active_of(temp if temp != null else a)
 			var orb_now := XTianqiOrbSets.active_of(a)

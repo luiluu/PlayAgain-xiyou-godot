@@ -152,7 +152,7 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			continue  # 无法战斗、元素效果（XTianqiElementEffects.state_detail 自己就是结算同源）
 		_wear(a, [id])
 		_wear(foe, [id])
-		var tip := XTianqiStateTip.effect_text(st)
+		var tip := XTianqiStateTip.effect_text(st, XTianqiStateTip.TARGET_SELF)
 		var eng := str(XTianqiBase.abs_entry("state_shuxing", id).get("new", {}).get("mode", "")) == "raw"
 		var rows := XPartyStatusPanel.rows_for(a).filter(func(r): return r.id is int and r.id == id)
 		var page := str(rows[0].description) if not rows.is_empty() else ""
@@ -161,13 +161,9 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			if r.id is int and r.id == id:
 				boss = str(r.description)
 		var card := C.state_effect(st, true)
-		if int(id) in [43, 643, 644]:
-			if not tip.contains(BOSS_CAP_LIFE) or page.contains("对首领") or card.contains("对首领"):
-				bad["五处同一句"].append([id, "混合公式的首领封顶注记", tip, page, card])
-			tip = tip.replace(BOSS_CAP_LIFE, "")
-		if tip.contains(BOSS_CAP):  # 首领封顶那句只写在弹窗、首领面板、挂给敌人的卡；挂在自己人身上的页和卡不写
-			if page.contains(BOSS_CAP) or card.contains(BOSS_CAP):
-				bad["五处同一句"].append([id, "自己身上写了首领封顶", page, card])
+		var capped := func(t: String) -> bool: return t.contains(BOSS_CAP) or t.contains(BOSS_CAP_LIFE)
+		if capped.call(tip) or capped.call(page) or capped.call(card):  # 挂在自己人身上的弹窗、状态页、装备卡都不写首领封顶（含 43、643、644 混合那句）
+			bad["五处同一句"].append([id, "自己身上写了首领封顶", tip, page, card])
 			tip = tip.replace(BOSS_CAP, "")
 		if not eng:
 			var real := _stat_real(a, b21)
@@ -351,10 +347,12 @@ func _skill_scan(a: XActor) -> Dictionary:
 				if not real.has(id):
 					_wear(a, [id])
 					real[id] = _stat_real(a, b21)
-				if not _near(_read(body, STAT), real[id], range(8)):
+				var check_bodies := [body.get_slice("，队友 ", 0).trim_prefix("自己 "), body.get_slice("，队友 ", 1)] if (body.begins_with("自己 ") and body.contains("，队友 ")) else [body]
+				if check_bodies.any(func(cb): return not _near(_read(str(cb), STAT), real[id], range(8))):
 					out.real.append([int(r.id), id, body])
-			if norm.call(body) != norm.call(XTianqiStateTip.effect_text(XDB.rec("States", id))):
-				out.tip.append([int(r.id), id, body, XTianqiStateTip.effect_text(XDB.rec("States", id))])
+			var sk_tgt := XTianqiStateTip.skill_state_target(sk, id)
+			if norm.call(body) != norm.call(XTianqiStateTip.effect_text(XDB.rec("States", id), sk_tgt)):
+				out.tip.append([int(r.id), id, body, XTianqiStateTip.effect_text(XDB.rec("States", id), sk_tgt)])
 	return out
 
 
@@ -417,7 +415,8 @@ func _merged(s: XState, a: XActor) -> void:
 	_check("我方状态页没有「倍率」旧句", old_word.is_empty(), old_word.slice(0, 5))
 	# P3-12：有特性文案的状态也写伤害、爆伤（数照结算：自己挂的伤害封 30%、爆伤封 50%）
 	for w in [[637, "伤害 +25%"], [637, "爆伤 +25%"], [740, "伤害 +25%"], [740, "爆伤 +50%"], [810, "伤害 +30%"], [810, "爆伤 +50%"], [846, "爆伤 +30%"], [846, "暴击率 −10%"], [1838, "伤害 +30%"]]:
-		_check("%d 写了 %s" % w, tip.call(w[0]).contains(w[1]), tip.call(w[0]))
+		var self_t := XTianqiStateTip.effect_text(XDB.rec("States", w[0]), XTianqiStateTip.TARGET_SELF)
+		_check("%d 写了 %s" % w, self_t.contains(w[1]), self_t)
 	_wear(a, [])
 	# 紫罗兰能量：备注写了奥术、物理各 +20%，结算只认第一个
 	_wear(a, [])
@@ -445,34 +444,36 @@ func _four(a: XActor) -> void:
 				continue
 			for r in C.push_rows(str(XDB.rec(db, i).get("note", "")), XDB.rec(db, i).get("traits", [])):
 				if bool(r.get("exact", false)):
-					gear[int(r.sid)] = gear.get(int(r.sid), []) + [[str(r.text), bool(r.is_self)]]
+					gear[int(r.sid)] = gear.get(int(r.sid), []) + [[str(r.text), str(r.get("state_target", ""))]]
 	var skill := {}
 	for r in XDB.table("Skills"):
 		if r is Dictionary:
+			var sk := XDB.rec("Skills", int(r.id))
 			var rows := []
-			for e in XDB.rec("Skills", int(r.id)).get("effects", []):
+			for e in sk.get("effects", []):
 				if int(e.get("code", 0)) == 21 and gear.has(int(e.dataId)) and not skill.has(int(e.dataId)):
 					rows.clear()
-					XTianqiSkillCategory._append_state_details(XDB.rec("Skills", int(r.id)), rows)
+					XTianqiSkillCategory._append_state_details(sk, rows)
 					for row in rows:
 						if str(row.text).begins_with(str(XDB.rec("States", int(e.dataId)).name) + "："):
-							skill[int(e.dataId)] = str(row.text)
+							skill[int(e.dataId)] = [str(row.text), XTianqiStateTip.skill_state_target(sk, int(e.dataId))]
 	var bad := []
 	for id in skill:
 		var st := XDB.rec("States", id)
-		var tip := XTianqiStateTip.effect_text(st)
+		var tip_self := XTianqiStateTip.effect_text(st, XTianqiStateTip.TARGET_SELF)
+		var tip_sk := XTianqiStateTip.effect_text(st, str(skill[id][1]))
 		_wear(a, [id])
 		var page: Array = XPartyStatusPanel.rows_for(a).map(func(r): return str(r.description))
-		var got := [skill[id].contains(tip), page.is_empty() or page[0] == tip.replace(BOSS_CAP, ""), gear[id].all(func(g): return g[0].contains(tip.replace(BOSS_CAP, "") if g[1] else tip))]
+		var got := [str(skill[id][0]).contains(tip_sk), page.is_empty() or page[0] == tip_self, gear[id].all(func(g): return str(g[0]).contains(XTianqiStateTip.effect_text(st, str(g[1]))))]
 		if got.has(false):
-			bad.append([id, got, tip, skill[id], page, gear[id][0]])
+			bad.append([id, got, tip_self, tip_sk, skill[id], page, gear[id][0]])
 	_check("四处同数同词（%d 个状态）" % skill.size(), skill.size() >= 10 and bad.is_empty(), [bad.size(), bad.slice(0, 6)])
 	print("四处 ", skill.keys())
 
 
-## 收 T946 终核 P1-4：全库装备（含表外深渊武器）挂的状态，不分开场、命中、治疗、暴击，也不分挂给谁，卡面＝弹窗＝实战封顶后。
-## 弹窗不知道挂给谁，一律写挂在自己身上的数；下面 5 件的状态落在别人身上、封顶不同，卡面写那个人实得的数，两边各跟各的实战对
-const TIP_OTHER := {"W:2003": 336, "A:3843": 411, "A:3864": 413, "W:1658": 298, "W:4002": 2729}
+## 收 T946 终核 P1-4 ＋ T957 清零豁免：全库装备（含表外深渊武器）挂的状态，不分开场、命中、治疗、暴击，也不分挂给谁，
+## 点开状态弹窗按该行对象写封顶后的数，卡面＝弹窗＝实战封顶后，0 件豁免
+const TIP_OTHER := {}
 
 
 func _gear_rows(s: XState, a: XActor) -> void:
@@ -494,14 +495,14 @@ func _gear_rows(s: XState, a: XActor) -> void:
 				n += 1
 				var key := "%s:%d" % [db[0], int(i)]
 				var st := XDB.rec("States", int(r.sid))
-				var tip := XTianqiStateTip.effect_text(st)
-				if tip != "" and not str(r.text).contains(tip.replace(BOSS_CAP, "") if r.is_self else tip):
-					off[key] = int(r.sid)
+				var tip := XTianqiStateTip.effect_text(st, str(r.get("state_target", "")))
+				if tip != "" and not str(r.text).contains(tip):
+					off[key] = [int(r.sid), str(r.get("state_target", "")), str(r.text), tip]
 				var how := "自己" if r.is_self else "队友治疗" if r.label == "治疗" else "敌人"
 				var k := [int(r.sid), how]
 				if not rows.has(k):
 					rows[k] = [key, str(r.text)]
-	_check("装备卡上的状态＝弹窗（%d 行），对不上的只有落在别人身上的 5 件" % n, n > 300 and off.keys().size() == TIP_OTHER.size() and off.keys().all(func(k): return TIP_OTHER.get(k) == off[k]), off)
+	_check("装备卡上的状态＝弹窗（%d 行，豁免清零）" % n, n > 300 and TIP_OTHER.is_empty() and off.is_empty(), off)
 	# 实战：同一下伤害，挂上前后的比值＝（1＋伤害）×（1＋该系伤害），暴击再乘（1.5＋爆伤）÷1.5
 	var lg := XBattleLogic.new()
 	lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000000946"))

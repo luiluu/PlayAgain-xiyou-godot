@@ -798,6 +798,10 @@ class AffixText:
         for k in ('cap_total', 'cap_per_hit_mhp'):
             if k in a:
                 f['cap'] = num_text(a[k])
+        if key == 'lifesteal':
+            dl = _load_opt('damage_ledger.json') or {}
+            cast_cap = dl.get('split_caps', {}).get('affix_defaults', {}).get('lifesteal_per_cast_pct', 20)
+            f['cast_cap'] = num_text(cast_cap)
         if 'rate' in a.get('condition', {}):
             f['rate'] = num_text(a['condition']['rate'])
         if 'turns' in a:
@@ -946,7 +950,8 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     for name, got, exp in spot:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
-    check('吸血写出单次不超过最大生命 10%', '不超过自身最大生命的 10%' in x.detail('lifesteal', 4, 'perfect'))
+    ls_dt = x.detail('lifesteal', 4, 'perfect')
+    check('吸血写出每段 10% 与单次施放合计 20% 上限', '每段至多回复最大生命的 10%' in ls_dt and '单次施放合计至多回复最大生命的 20%' in ls_dt, ls_dt)
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
     check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
@@ -6245,6 +6250,13 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
     check('version', _text(t.get('version')), '要有版本文字')
     r = t.get('rules', {})
     check('rules.drop_rate', _in(r.get('drop_rate'), 0, 1), '要在 0～1：%r' % r.get('drop_rate'))
+    if 'drop_min_tier' in r:
+        check('rules.drop_min_tier', _is_int(r.get('drop_min_tier')) and 1 <= r['drop_min_tier'] <= 4, '要在 1～4：%r' % r.get('drop_min_tier'))
+    if 'drop_min_quality' in r:
+        q_keys = ('putong', 'youxiu', 'jingliang', 'shishi', 'chuanshuo', 'buxiu', 'shenhua')
+        check('rules.drop_min_quality', r.get('drop_min_quality') in q_keys, '要是合法品质键：%r' % r.get('drop_min_quality'))
+    if 'first_pity_floor' in r:
+        check('rules.first_pity_floor', _is_int(r.get('first_pity_floor')) and 1 <= r['first_pity_floor'] <= 30, '要在 1～30：%r' % r.get('first_pity_floor'))
     sl = r.get('slots')
     check('rules.slots', isinstance(sl, list) and sl and all(_is_int(x) and x >= 0 for x in sl) and len(set(sl)) == len(sl), '要是不重复的栏位号：%r' % (sl,))
     for f in ('boss_control', 'boss_debuff'):

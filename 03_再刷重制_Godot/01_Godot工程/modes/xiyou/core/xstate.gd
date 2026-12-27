@@ -971,14 +971,17 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 				else XGear.create_prestige_drop(kind, base_id, self))  # 圣诞活动件（T798）：绑定、全职业、灵影三条混沌在 XXmasGear.create
 			if not inst.is_empty():
 				register_gear(inst, source)
+				if tianqi:
+					XTianqiWeakAffix.try_drop(inst, self)  # T958：弱者专属词条掉落（需在 register_gear 分好 tq_seed_id 后、XDropFx 前）
 				gear.append(inst)
 				# 至臻装备入包闪光（installTreasureBatchRuntime 包 gainIndependentItem，XTreasureBatch／XPrestigeNotice）
 				XTreasureBatch.note_gain(self, kind, base_id, str(inst.get("name", "")), int(inst.get("iconIndex", 0)), 1, inst)
 				XDropFx.on_state_gear_gain(self, inst)
 		XGrowthForge.on_gain(self, kind, base_id)  # 利维坦锻造／狂妄 gainItem 包装：第一次拥有心钢／狂妄一族时解锁锻造配方
-	elif XGearSpend.on(self):  # T854 启封：锁定、本命不当材料，先扣没镶没培养的；不够就能扣几件扣几件，说明原因
-		var line := XGearSpend.hint(self, kind, base_id, -amount)
-		XGearSpend.take(self, XGearSpend.usable(self, kind, base_id).slice(0, -amount), false)
+	elif XGearSpend.on(self):  # T854／T958 启封：先扣普通件，带弱者专属未经确认绝不默默扣掉
+		var allow_exc := XGearSpend._exclusive_confirmed
+		var line := XGearSpend.hint(self, kind, base_id, -amount, allow_exc)
+		XGearSpend.take(self, XGearSpend.usable(self, kind, base_id, allow_exc).slice(0, -amount), false)
 		if line != "":
 			XToast.show_text(line)
 	else:

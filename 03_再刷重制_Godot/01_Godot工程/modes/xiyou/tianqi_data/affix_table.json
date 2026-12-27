@@ -476,7 +476,7 @@
   },
   {
    "key": "state_rate",
-   "name": "异常概率"
+   "name": "减益概率"
   },
   {
    "key": "heal_received",
@@ -959,10 +959,10 @@
   },
   {
    "key": "state_resist",
-   "name": "异常抵抗",
+   "name": "减益抵抗",
    "layer": "special",
    "tag": "def",
-   "effect": "被施加异常的概率 −%",
+   "effect": "被施加减益的概率 −%",
    "values": [
     3,
     6,

@@ -83,6 +83,7 @@ var tip_only := false
 var embed := false
 var _embed_body: Control
 var _open_state_id := 0
+var _open_state_target := ""
 var _open_state_data: Dictionary = {}
 var _open_state_anchor := Rect2()
 var _open_state_in_sheet := false
@@ -229,7 +230,7 @@ func try_tap_at(pt: Vector2) -> bool:
 		return true
 	var st_hit := _pick_state_hit(_state_hits, pt)
 	if not st_hit.is_empty():
-		open_state_popup(int(st_hit.state_id), st_hit.rect, false, str(st_hit.get("turns_override", "")))
+		open_state_popup(int(st_hit.state_id), st_hit.rect, false, str(st_hit.get("turns_override", "")), str(st_hit.get("target", "")))
 		XSound.system(0)
 		return true
 	if _open_state_id > 0:
@@ -373,6 +374,10 @@ func open_state_id() -> int:
 	return _open_state_id
 
 
+func open_state_target() -> String:
+	return _open_state_target
+
+
 func state_popup_data() -> Dictionary:
 	return _open_state_data
 
@@ -411,19 +416,20 @@ func step_state_focus(dir: int) -> void:
 		_sheet.queue_redraw()
 
 
-## 打开状态说明小弹窗（复用队伍状态页数据源，定位不盖住点击行、不出视口安全区，不做套娃；P2-2 透传本招回合）
-func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false, turns_override := "") -> bool:
+## 打开状态说明小弹窗（复用队伍状态页数据源，定位不盖住点击行、不出视口安全区，不做套娃；P2-2 透传本招回合；T957 按行对象写封顶后的数）
+func open_state_popup(state_id: int, anchor: Rect2 = Rect2(), in_sheet := false, turns_override := "", target := "") -> bool:
 	if state_id <= 0 or not XTianqiStateTip.on():
 		return false
-	if _open_state_id == state_id and _state_popup != null and _state_popup.visible:
+	if _open_state_id == state_id and _open_state_target == target and (_open_state_anchor == anchor or anchor == Rect2()) and _state_popup != null and _state_popup.visible:
 		if Engine.get_process_frames() == _open_state_frame:
 			return true
 		close_state_popup()
 		return false
-	var data: Dictionary = tips.get(state_id, {}) if state_id >= TIP_BASE else XTianqiStateTip.popup_data(state_id, turns_override)
+	var data: Dictionary = tips.get(state_id, {}) if state_id >= TIP_BASE else XTianqiStateTip.popup_data(state_id, turns_override, target)
 	if data.is_empty():
 		return false
 	_open_state_id = state_id
+	_open_state_target = target
 	_open_state_frame = Engine.get_process_frames()
 	_open_state_data = data
 	_open_state_anchor = anchor
@@ -457,6 +463,7 @@ func close_state_popup() -> void:
 	if _open_state_id == 0 and (_state_popup == null or not _state_popup.visible):
 		return
 	_open_state_id = 0
+	_open_state_target = ""
 	_open_state_data = {}
 	_open_state_anchor = Rect2()
 	if _state_backdrop != null:
@@ -481,7 +488,7 @@ func _state_backdrop_input(event: InputEvent) -> void:
 				var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
 				var hit := _pick_state_hit(state_hits(), lp)
 				if not hit.is_empty():
-					open_state_popup(int(hit.state_id), hit.rect, expanded, str(hit.get("turns_override", "")))
+					open_state_popup(int(hit.state_id), hit.rect, expanded, str(hit.get("turns_override", "")), str(hit.get("target", "")))
 				else:
 					close_state_popup()
 					_popup_swallow_mouse_up = true
@@ -500,7 +507,7 @@ func _state_backdrop_input(event: InputEvent) -> void:
 			var lp2: Vector2 = host2.get_global_transform().affine_inverse() * gp2
 			var hit2 := _pick_state_hit(state_hits(), lp2)
 			if not hit2.is_empty():
-				open_state_popup(int(hit2.state_id), hit2.rect, expanded, str(hit2.get("turns_override", "")))
+				open_state_popup(int(hit2.state_id), hit2.rect, expanded, str(hit2.get("turns_override", "")), str(hit2.get("target", "")))
 			else:
 				close_state_popup()
 				_popup_swallow_mouse_up = true
@@ -717,7 +724,7 @@ func _input(event: InputEvent) -> void:
 						var lp: Vector2 = host.get_global_transform().affine_inverse() * gp
 						var hit := _pick_state_hit(state_hits(), lp)
 						if not hit.is_empty():
-							open_state_popup(int(hit.state_id), hit.rect, expanded, str(hit.get("turns_override", "")))
+							open_state_popup(int(hit.state_id), hit.rect, expanded, str(hit.get("turns_override", "")), str(hit.get("target", "")))
 						else:
 							close_state_popup()
 						_popup_swallow_mouse_up = true
@@ -741,7 +748,7 @@ func _input(event: InputEvent) -> void:
 					var lp2: Vector2 = host2.get_global_transform().affine_inverse() * gp2
 					var hit2 := _pick_state_hit(state_hits(), lp2)
 					if not hit2.is_empty():
-						open_state_popup(int(hit2.state_id), hit2.rect, expanded, str(hit2.get("turns_override", "")))
+						open_state_popup(int(hit2.state_id), hit2.rect, expanded, str(hit2.get("turns_override", "")), str(hit2.get("target", "")))
 					else:
 						close_state_popup()
 					_popup_swallow_mouse_up = true
@@ -788,7 +795,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_accept", true):
 			if not event.is_echo():
 				var h: Dictionary = hits[clampi(_state_focus, 0, hits.size() - 1)]
-				open_state_popup(int(h.state_id), h.rect, expanded, str(h.get("turns_override", "")))
+				open_state_popup(int(h.state_id), h.rect, expanded, str(h.get("turns_override", "")), str(h.get("target", "")))
 				_popup_hold_actions["ui_accept"] = true
 				XSound.system(0)
 			XKeyMap.handled(self)
@@ -857,7 +864,7 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		var st_hit := _pick_state_hit(_state_hits, event.position)
 		if not st_hit.is_empty():
-			open_state_popup(int(st_hit.state_id), st_hit.rect, false, str(st_hit.get("turns_override", "")))
+			open_state_popup(int(st_hit.state_id), st_hit.rect, false, str(st_hit.get("turns_override", "")), str(st_hit.get("target", "")))
 			XSound.system(0)
 			accept_event()
 			return
@@ -890,7 +897,7 @@ func _sheet_input(event: InputEvent) -> void:
 				else:
 					var sh_hit := _pick_state_hit(_sheet_state_hits, mb.position)
 					if not sh_hit.is_empty():
-						open_state_popup(int(sh_hit.state_id), sh_hit.rect, true, str(sh_hit.get("turns_override", "")))
+						open_state_popup(int(sh_hit.state_id), sh_hit.rect, true, str(sh_hit.get("turns_override", "")), str(sh_hit.get("target", "")))
 						XSound.system(0)
 					elif _open_state_id > 0:
 						close_state_popup()
@@ -1194,7 +1201,8 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 					if y + row_lh <= bottom:
 						y = _paragraph(t, body, ov_fmt % rem, y, x0, w, row_fs, XUiSkin.TEXT_3, bottom, [], false, lh, false)
 					break
-			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh, sec_scan_states)
+			var r_hints: Array = ([int(row.sid)] + state_hints) if int(row.get("sid", 0)) > 0 else state_hints
+			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh, sec_scan_states, r_hints, str(row.get("state_target", "")))
 		if sec.has("cmp"):
 			y = _cmp(t, body, sec.cmp, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("cells"):
@@ -1270,12 +1278,14 @@ func _kv_rows(t: Control, f: Font, rows: Array, y: float, x0: float, w: float, f
 			if tw > val_w and tw <= val_w * 1.42:
 				while val_fs > 13 and f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, val_fs).x > val_w:
 					val_fs -= 1
+		var kv_hints: Array = ([int(kv.sid)] + state_hints) if int(kv.get("sid", 0)) > 0 else state_hints
+		var kv_target := str(kv.get("state_target", ""))
 		if kv.get("wide", false):  # 没有名目、顶格写的一行（套装名）
 			y = _paragraph(t, f, txt, y, x0, w, val_fs, vcol, bottom, spans, dry, row_lh, false)
 		elif txt == "" and spans.is_empty():
 			y += row_lh
 		else:
-			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, val_fs, vcol, bottom, spans, dry, row_lh, row_scan)
+			y = _paragraph(t, f, txt, y, x0 + label_w, val_w, val_fs, vcol, bottom, spans, dry, row_lh, row_scan, kv_hints, kv_target)
 	return y
 
 
@@ -1386,7 +1396,7 @@ func _cells(t: Control, f: Font, cells: Array, y: float, x0: float, w: float, fs
 ## spans（可选）：[[字, 颜色], …] 拼起来＝text，逐段上色（装备「自带」属性分色，T095）
 ## lh：行距（<0＝字号×1.5，同旧；美化态 100% 字号下略舒展至 1.56，130% 保持 1.5 防溢出）；展开滚动、渐隐按 _vis
 ## scan_states：启封模式下识别状态名、画细虚线并记录 ≥44px 点击热区（弹窗自身恒为 false 不套娃）
-func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float, fs: int, col: Color, bottom: float, spans := [], dry := false, lh := -1.0, scan_states := false) -> float:
+func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float, fs: int, col: Color, bottom: float, spans := [], dry := false, lh := -1.0, scan_states := false, row_hints: Array = [], state_target := "") -> float:
 	if lh < 0.0:
 		var mult := 1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5
 		lh = roundf(fs * mult)
@@ -1397,7 +1407,7 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 	var off := (lh - roundf(fs * 1.5)) / 2.0
 	var st_spans: Array = []
 	if scan_states and not dry and XTianqiStateTip.on():
-		st_spans = XTianqiStateTip.find_spans(text, state_hints)
+		st_spans = XTianqiStateTip.find_spans(text, state_hints if row_hints.is_empty() else row_hints)
 	var eff_spans := spans
 	if eff_spans.is_empty() and not st_spans.is_empty():
 		eff_spans = _build_state_color_spans(text, col, st_spans)
@@ -1410,7 +1420,7 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 			var line_text_range := ranges[li]
 			var base_y := y + off + fs * 1.1
 			if not st_spans.is_empty():
-				_draw_state_decor(t, f, text, line_text_range.x, line_text_range.y, x0, y, base_y, lh, fs, a, st_spans, hit_bucket)
+				_draw_state_decor(t, f, text, line_text_range.x, line_text_range.y, x0, y, base_y, lh, fs, a, st_spans, hit_bucket, state_target)
 			if eff_spans.is_empty():
 				if not XStatText.paint(t, f, Vector2(x0, base_y), text, line_text_range.x, line_text_range.y, fs, _fa(XUiSkin.paint_color(col), a), XUiSkin.outline_size(), XUiSkin.outline_color(a)):
 					XUiSkin.ds(t, f, Vector2(x0, base_y), text.substr(line_text_range.x, line_text_range.y - line_text_range.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, a))
@@ -1446,7 +1456,7 @@ static func _build_state_color_spans(text: String, base_col: Color, st_spans: Ar
 
 
 ## 画可点击状态名下的细虚线、聚焦/打开高亮底框，并记录 ≥44px 高的触屏热区
-func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0: float, row_y: float, base_y: float, lh: float, fs: int, alpha: float, st_spans: Array, bucket: Array) -> void:
+func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0: float, row_y: float, base_y: float, lh: float, fs: int, alpha: float, st_spans: Array, bucket: Array, state_target := "") -> void:
 	for sp in st_spans:
 		var s := maxi(from, int(sp.start))
 		var e := mini(to, int(sp.end))
@@ -1459,9 +1469,9 @@ func _draw_state_decor(t: Control, f: Font, text: String, from: int, to: int, x0
 		var hit_h := maxf(lh + 8.0, STATE_HIT_MIN_H)
 		var hit_rect := Rect2(sx - 6.0, row_y + (lh - hit_h) / 2.0, seg_w + 12.0, hit_h)
 		var hit_idx := bucket.size()
-		bucket.append({"rect": rect, "hit_rect": hit_rect, "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
+		bucket.append({"rect": rect, "hit_rect": hit_rect, "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", "")), "target": state_target})
 		var col: Color = sp.color
-		var is_open := _open_state_id == int(sp.state_id)
+		var is_open := _open_state_id == int(sp.state_id) and _open_state_target == state_target
 		var is_foc := ((_is_main_canvas(t) and not expanded) or (t == _sheet and expanded)) and _state_focus == hit_idx
 		if is_open or is_foc:
 			var sb := StyleBoxFlat.new()

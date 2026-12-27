@@ -187,7 +187,9 @@
 | `XTianqiAffixBattle.end_action` | 挂状态前后设回施加者；再释放的技能副本改由 `XTianqiGearBookFx.recast_skill` 出，实战和估伤同一份 |
 | `XTianqiGearCard._state_dot_text`／`_boss_cap_note` | 生命和面板混算的 `43`／`643`／`644`，封顶注记改写「对首领，生命部分每回合至多 5%」；别的状态不变 |
 
-专项：新增 `tests/xiyou_t962_fix1.tscn`（53 条）；改了旧断言两处（`xiyou_t962_gear_book_fx` 的五段、元素集齐、估伤方案；`xiyou_tianqi_state_text` 的混合公式封顶注记）。相关 21 场里 20 场全过；`xiyou_tianqi_main_sub` 52/53，红的 `pick_default_boss_first` 在返修前的 01e9868c1 上同样红、数字相同，不是本次引起，没动。反证三处（不记施加者、再放次数漏乘、去掉书版加段）都会变红，已还原。未推云端，整套留给合批。
+专项：新增 `tests/xiyou_t962_fix1.tscn`（53 条）；改了旧断言两处（`xiyou_t962_gear_book_fx` 的五段、元素集齐、估伤方案；`xiyou_tianqi_state_text` 的混合公式封顶注记）。返修前 01e9868c1 上 `xiyou_tianqi_main_sub` 就红的 `pick_default_boss_first`（52/53），合并 main（ac82e80c7）后已转绿 55/55，是 main 修的。
+
+合并 main 后重跑 27 场，全过：`xiyou_t962_fix1` 53、`xiyou_t962_gear_book_fx` 37、`xiyou_t960_gear_book_fx` 46、`xiyou_t944_boss_dot` 126、`xiyou_tianqi_state_text` 99、`xiyou_tianqi_gear_card` 138、`xiyou_tianqi_skill_category` 77、`xiyou_tianqi_main_sub` 55、`xiyou_smart_ai` 5355、`xiyou_smart_ai_profile` 882、`xiyou_tianqi_smart_ai` 95、`xiyou_tianqi_smart_ai_eval` 70、`xiyou_t549_gear_skills` 2518、`xiyou_t928_gear` 374、`xiyou_t955_debuff_terms` 39、`xiyou_t957_state_tip_target` 29、`xiyou_t958_weak_affix_drop` 67、`xiyou_tianqi_affix_roll` 32、`xiyou_tianqi_general_books_b1` 20、`_b2` 46、`xiyou_tianqi_phase4` 185、`xiyou_tianqi_t850_old_skills` 56、`xiyou_tianqi_card_cast`～`_5` 15／5／5／5／7。上面两处旧断言之外，合并时又改两处：`xiyou_t549_gear_skills` 的「只给角色用」计数 468→470（本单首版加了 `150`、`2260`，当时漏跑这场）；`xiyou_tianqi_state_text` 按 main 的新规矩（T957），挂在自己人身上不写首领封顶，三种混合公式也一样查。`xiyou_smart_ai_profile` 要用 `并行测试.py` 跑：直接起 Godot 会读到本机设置，只有 793/882。量数表是合并前量的，没有重量：main 改到的战斗部分是 6 招加段不再额外回 TP，量数没用到这几招。反证三处（不记施加者、再放次数漏乘、去掉书版加段）都会变红，已还原。未推云端，整套留给合批。
 
 ## 本分支提交
 
@@ -197,3 +199,5 @@
 - e7619e037 T962 返修 1：猛击之伤记真正的施加者，自动战斗估伤按子招逐目标算
 - 79a9442c3 T962 返修 1：伊莉雅五段、元素集齐按次数叠层、三心法改写加伤
 - 8ac5c3a61 T962 返修 1：量数脚本同一快照起跑、配装可穿、持续伤害按原血量算；重导技能面板
+- dfbe84cbb T962 返修 1：交付单照实重写，状态说明断言跟上新封顶说法
+- 之后一笔：合并 main（ac82e80c7），解两处冲突，t549 计数断言跟上

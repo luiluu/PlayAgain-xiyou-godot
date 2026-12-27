@@ -142,8 +142,12 @@ static func relic_lines(spec: Dictionary, evolved: bool, unit: int) -> Array:
 			var pair := group.slice(i, i + 2).map(func(r): return "%s×%d%%" % [PN[r[0]], roundi(float(r[1]) * 100.0)])
 			rows.append("\\c[1]特效：" + "　".join(PackedStringArray(pair)))
 	if evolved:
+		var tq := XTianqi.active(XState.current)
 		for t in spec.evolved:
-			rows.append("\\c[1]特效：" + str(t))
+			var s := str(t)
+			if tq:
+				s = s.replace("可净化的负面状态", "减益")
+			rows.append("\\c[1]特效：" + s)
 	for pr in PAIRS:
 		rows.append("\\c[1]法宝每级：" + "　".join(PackedStringArray(pr.map(func(i): return "%s＋%d" % [PN[i], unit * (2 if (spec.extra as Array).has(i) else 1)]))))
 	return rows

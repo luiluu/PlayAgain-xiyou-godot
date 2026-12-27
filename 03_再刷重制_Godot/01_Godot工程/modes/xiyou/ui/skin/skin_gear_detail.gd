@@ -120,8 +120,14 @@ func _build() -> void:
 					XActor.read_end()
 			if compare:
 				_cmp_extra = XTianqiSkinShow.compare_affix_lines(cur_item, item)
-				_cmp_title = "词条与神纹变化" if not _cmp_extra.is_empty() else "技能等级"
-				_cmp_extra = _cmp_extra + XTianqiSkillText.change_rows(actor, temp)  # T886
+				var weak_cmp := XTianqiWeakCard.compare_rows(cur_item, item, actor)
+				var lv_cmp := XTianqiSkillText.change_rows(actor, temp)  # T886
+				_cmp_title = "词条与神纹变化" if not _cmp_extra.is_empty() else ("专属词条" if not weak_cmp.is_empty() and lv_cmp.is_empty() else "技能等级")
+				if not _cmp_extra.is_empty() and not weak_cmp.is_empty():
+					_cmp_title = "词条变化"
+				elif not weak_cmp.is_empty() and not lv_cmp.is_empty():
+					_cmp_title = "专属与技能等级"
+				_cmp_extra = _cmp_extra + weak_cmp + lv_cmp
 		2:
 			if not item.is_empty():
 				_rows = XSkinTemplatePage.help_rows(XGearDetail.socket_rows(item, temp if compare and temp != null else actor), false)
@@ -239,7 +245,7 @@ func _tap(at: Vector2) -> bool:
 				best = h
 	if best.is_empty():
 		return false
-	_ensure_state_host().open_state_popup(int(best.state_id), best.rect, false, str(best.get("turns_override", "")))
+	_ensure_state_host().open_state_popup(int(best.state_id), best.rect, false, str(best.get("turns_override", "")), str(best.get("target", "")))
 	XSound.system(0)
 	return true
 
@@ -511,7 +517,9 @@ func _draw_body() -> void:
 			var text := XStatText.show(str(r.text))
 			var dim := bool(r.get("dim", false))   # 没凑够件数的套装档：名目和正文都压暗，不标状态（同右边详情牌）
 			var base_col: Color = row_colors(r)[1]
-			var st_spans := XTianqiStateTip.find_spans(text, _state_hints) if scan_st and not dim and not bool(r.get("flavor", false)) else []
+			var row_target := str(r.get("state_target", ""))
+			var row_hints: Array = ([int(r.sid)] + _state_hints) if int(r.get("sid", 0)) > 0 else _state_hints
+			var st_spans := XTianqiStateTip.find_spans(text, row_hints) if scan_st and not dim and not bool(r.get("flavor", false)) else []
 			var lx := _label_w(r)
 			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
 				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:
@@ -535,9 +543,9 @@ func _draw_body() -> void:
 							var pre_w := font.get_string_size(text.substr(rg.x, s0 - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if s0 > rg.x else 0.0
 							var seg_w := font.get_string_size(text.substr(s0, e0 - s0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 							var hh := maxf(lh + 8.0, XSkinCard.STATE_HIT_MIN_H)
-							_state_hits.append({"rect": Rect2(lx + pre_w, y, seg_w, lh), "hit_rect": Rect2(lx + pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", ""))})
+							_state_hits.append({"rect": Rect2(lx + pre_w, y, seg_w, lh), "hit_rect": Rect2(lx + pre_w - 6.0, y + (lh - hh) / 2.0, seg_w + 12.0, hh), "state_id": int(sp.state_id), "name": str(sp.name), "turns_override": str(sp.get("turns_override", "")), "target": row_target})
 							var scol: Color = sp.color
-							if _state_card_host != null and (_state_card_host.state_focus() == _state_hits.size() - 1 or _state_card_host.open_state_id() == int(sp.state_id)):
+							if _state_card_host != null and (_state_card_host.state_focus() == _state_hits.size() - 1 or (_state_card_host.open_state_id() == int(sp.state_id) and _state_card_host.open_state_target() == row_target)):
 								var sb := StyleBoxFlat.new()
 								sb.bg_color = Color(scol, 0.2)
 								sb.border_color = Color(scol, 0.7)
