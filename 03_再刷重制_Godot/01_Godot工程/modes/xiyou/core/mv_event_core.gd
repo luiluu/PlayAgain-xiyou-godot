@@ -318,7 +318,7 @@ func _execute(c: Dictionary):
 	var code := int(c.code)
 	if _gear_spend_ok_until >= 0 and index > _gear_spend_ok_until:
 		_gear_spend_ok_until = -1
-	if casino_draw == null and XGearSpend.on(state()) and _is_spend_cmd(c) and index > _gear_spend_ok_until:
+	if casino_draw == null and _is_spend_cmd(c) and index > _gear_spend_ok_until and XGearSpend.on(state()):
 		var scan := _peek_spend_exclusives(index)
 		var exc: Array = scan.items
 		if not exc.is_empty():
