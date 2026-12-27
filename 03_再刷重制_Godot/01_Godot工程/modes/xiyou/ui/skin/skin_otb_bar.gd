@@ -228,10 +228,13 @@ class Disk extends Node2D:
 	var icon: XOTBBar.Icon
 	var _atlas: AtlasTexture
 
-	## 头像是侧视图（sv_actors 一格 64×64）的敌人
+	## 头像是侧视图（sv_actors 一格 64×64，或 9×6 像素图集 192×192 格）的敌人
 	static func sv_sheet(ic: XOTBBar.Icon) -> bool:
 		var tex := ic.face.texture
-		return tex != null and ic.face.region_enabled and ic.face.region_rect.size == Vector2(64, 64) and tex.resource_path.contains("/sv_actors/")
+		if tex == null or not ic.face.region_enabled:
+			return false
+		var sz := ic.face.region_rect.size
+		return (sz == Vector2(64, 64) and tex.resource_path.contains("/sv_actors/")) or sz == Vector2(192, 192)
 
 	func _region() -> Rect2:
 		var tex := icon.face.texture

@@ -59,7 +59,7 @@ class Icon extends Node2D:
 		add_child(face)
 		# 头像取外观的待机第一帧（MV 侧视图左上一格；单图整张；场景外观用登记的 portrait）
 		var look := XAppearance.for_battler(b)
-		var flip := b is XEnemy and look.sideview
+		var flip := b is XEnemy and look.sideview and not look.facing_right
 		var tex := look.portrait_tex
 		if tex == null:
 			return

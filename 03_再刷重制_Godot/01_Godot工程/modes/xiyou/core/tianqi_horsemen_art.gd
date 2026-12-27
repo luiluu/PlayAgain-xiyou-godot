@@ -65,8 +65,8 @@ const META_FAMINE_PARTS := "xhorsemen_famine_parts"
 const META_PLAGUE_SHIELD := "xhorsemen_plague_shield"
 
 ## 盾之真身相对混子精灵根节点（脚底）的逻辑偏移与缩放（面向右侧我方，居盾面外侧、不挡脸）
-const SHIELD_OFFSET := Vector2(72.0, -64.0)
-const SHIELD_SCALE := Vector2(0.22, 0.22)
+const SHIELD_OFFSET := Vector2(76.0, -70.0)
+const SHIELD_SCALE := Vector2(0.28, 0.28)
 
 
 ## 做题家阶段身体层替换位查询（目标图不存在时回退 FAMINE）
@@ -133,6 +133,9 @@ static func dress_knight(rec: Dictionary, line: String, phase := 1) -> void:
 	meta.erase("Sideview Battler")
 	meta["No Breathing"] = true
 	rec.meta = meta
+	var note := str(rec.get("note", ""))
+	if not note.to_lower().contains("<hide hp gauge>"):
+		rec.note = (note + "\n<Hide HP Gauge>").strip_edges()
 
 
 ## 同步骑士本体的渲染元数据（开战、换阶段、碎盾／恢复嘲讽时由 XTianqiHorsemen 调）
