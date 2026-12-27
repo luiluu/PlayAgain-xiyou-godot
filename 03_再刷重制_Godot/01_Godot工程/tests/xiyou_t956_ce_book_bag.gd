@@ -971,7 +971,7 @@ func _test_r3_refund_and_edges() -> void:
 	var sec_f := {"actors": {"6": {"sealed": [null, {}, [], "4657", 4654.0]}}}
 	XTianqiSecrets.fill(sec_f)
 	check("r4_sealed_dirty_values_ignored",
-		d_ids == [4654] and d_raw == [4654.0] and d_is == [true, false]
+		d_ids == [4654] and d_raw == [4654] and d_raw[0] is int and d_is == [true, false]
 		and bool(d_seal.get("ok", false)) and d_after == [4654, 4657]
 		and e_ids == [] and bool(e_seal.get("ok", false)) and e_after == [4654]
 		and sec_f["actors"]["6"]["sealed"] == [4654],

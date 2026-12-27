@@ -765,13 +765,15 @@ static func _write_actor(s: XState, actor_id: int) -> Dictionary:
 	return actors[key]
 
 
-## 封印表的共用读取：只认数字项，脏值当没有；不是数组＝空表。返回新数组
+## 封印表的共用读取：数字统一成整数 ID 并去重，脏值当没有；不是数组＝空表。
 static func _sealed_values(raw) -> Array:
 	var out: Array = []
 	if raw is Array:
 		for x in raw:
 			if x is int or x is float:
-				out.append(x)
+				var id := int(x)
+				if not out.has(id):
+					out.append(id)
 	return out
 
 
@@ -790,7 +792,7 @@ static func sealed_ids(a, s: XState = null) -> Array[int]:
 	return out
 
 
-## 技能表跨调用缓存（XActor.SKILLS_XCALL，T546）的键：is_sealed 读的那份原始封印表（没开＝[]）。is_sealed 改读别的东西时这里一起改
+## 技能表跨调用缓存（XActor.SKILLS_XCALL，T546）的键：is_sealed 所用封印表中的整数 ID（没开＝[]）。
 static func sealed_raw(a, s: XState = null) -> Array:
 	if not on(s) or not (a is XActor):
 		return []
