@@ -2,10 +2,10 @@
   "说明": "角色外观登记（XAppearance）。按图片名覆盖图像格式；没登记的照正式版（MV 侧视图 9×6、Mx_SuperSV 逐帧、敌人单图、行走图 3×4）。格式见 core/appearance.gd 开头与 00_设计/框架维护约定.md「角色外观接口」。新美术放进工程后在这里登记，战斗/地图代码不用改。",
   "battlers": {
     "sv_enemies/Tianqi_Qiyin_WhiteSoul": {"kind": "single", "hideShadow": true},
-    "sv_enemies/Tianqi_Horsemen_Death": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "visibleSize": [119, 162], "shadowScale": 1.8},
-    "sv_enemies/Tianqi_Horsemen_War": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "visibleSize": [104, 184], "shadowScale": 1.6},
-    "sv_enemies/Tianqi_Horsemen_Famine": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "visibleSize": [86, 165], "shadowScale": 1.6},
-    "sv_enemies/Tianqi_Horsemen_Plague": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "visibleSize": [101, 160], "shadowScale": 1.7}
+    "sv_enemies/Tianqi_Horsemen_Death": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_War": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Famine": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Plague": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true}
   },
   "characters": {}
 }

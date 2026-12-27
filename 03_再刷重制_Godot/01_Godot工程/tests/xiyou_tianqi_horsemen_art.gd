@@ -109,12 +109,6 @@ func _files_and_preload() -> void:
 # ---- 二、外观登记与 54 格切割 ----
 
 func _appearances_54_cells() -> void:
-	var expected_vis := {
-		"death": Vector2(119, 162),
-		"war": Vector2(104, 184),
-		"famine": Vector2(86, 165),
-		"plague": Vector2(101, 160),
-	}
 	for line in XTianqiHorsemen.LINES:
 		var s := _tianqi_state(line)
 		XTianqiHorsemen.prepare(line, s)
@@ -124,8 +118,11 @@ func _appearances_54_cells() -> void:
 		var look := XAppearance.for_battler(kn)
 		_check("app_flags_" + line, look.kind == "frames" and look.sideview and look.facing_right
 			and look.native_pixels and look.hold_dead and look.cell == Vector2(CELL, CELL)
-			and is_equal_approx(look.scale, 1.0) and look.visible_size == expected_vis[line],
-			[look.kind, look.sideview, look.facing_right, look.native_pixels, look.hold_dead, look.cell, look.visible_size])
+			and is_equal_approx(look.scale, 1.0)
+			and look.visible_size.x >= 70.0 and look.visible_size.x <= CELL
+			and look.visible_size.y >= 140.0 and look.visible_size.y <= CELL
+			and look.dead_size.x > look.visible_size.x * 1.35,
+			[look.kind, look.sideview, look.facing_right, look.native_pixels, look.hold_dead, look.cell, look.visible_size, look.dead_size])
 		# 核对 18 动作 × 3 帧 = 54 格坐标完全正确
 		var bad_cells := []
 		for i in range(XAppearance.MOTIONS.size()):
@@ -176,9 +173,13 @@ func _motions_and_skills() -> void:
 	_check("sprite_facing_right_nearest", not body.flip_h
 		and body.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
 		and is_equal_approx(sp.body_scale, 1.0)
-		and is_equal_approx(sp.height(), 162.0)
-		and is_equal_approx(sp.width(), 119.0),
+		and sp.height() >= 150.0 and sp.height() <= CELL
+		and sp.width() >= 80.0 and sp.width() <= CELL,
 		[body.flip_h, body.texture_filter, sp.body_scale, sp.width(), sp.height()])
+	var gsh := sp.get_node_or_null("horsemen_ground_shadow")
+	var stand_rx: float = float(gsh.rx) if gsh != null else 0.0
+	_check("ground_shadow_standing", gsh != null and gsh.visible and stand_rx >= 36.0 and stand_rx <= 90.0,
+		[gsh != null, gsh.visible if gsh else false, stand_rx])
 	_check("sprite_no_breathing_meta", not XSvEnemy.breathing(kn).on)
 	# 各类招式动作校验
 	_check("act_motion_melee", XTianqiHorsemenArt.action_motion(kn, {"tianqi_horseman": "follow"}) == "thrust"
@@ -239,6 +240,10 @@ func _motions_and_skills() -> void:
 	_check("dead_holds_last_frame", sp.motion == "dead" and sp._frame == 2
 		and body.region_rect == Rect2(8 * CELL, 5 * CELL, CELL, CELL), [sp.motion, sp._frame, body.region_rect])
 	await sp.collapse()
+	XTianqiHorsemenArt.update_sprite(sp)
+	var dead_rx: float = float(gsh.rx) if gsh != null else 0.0
+	_check("ground_shadow_widens_on_dead", gsh != null and gsh.visible and dead_rx > stand_rx * 1.25,
+		[stand_rx, dead_rx])
 	_check("collapse_keeps_dead_visible", sp.motion == "dead" and body.modulate.a > 0.9, [sp.motion, body.modulate.a])
 	sp.queue_free()
 	lg.end_battle(0)
@@ -379,6 +384,12 @@ func _battle_scene_scale_and_height() -> void:
 			and is_equal_approx(body.offset.y, -CELL / 2.0)
 			and (sp.cursor == null or is_equal_approx(sp.cursor.position.y, -sp.height())),
 			[sp.body_scale, body.offset.y, sp.height(), sp.cursor.position.y if sp.cursor else 0.0])
+		# 名牌位于脚底以下，不压脚和鞋
+		await get_tree().process_frame
+		var gbox: Control = sc.gauges[kn].box
+		_check("nameplate_below_feet_" + line, XTianqiHorsemenArt.nameplate_drop(kn) > 27.0
+			and gbox.position.y > sp.position.y,
+			[gbox.position.y, sp.position.y, XTianqiHorsemenArt.nameplate_drop(kn)])
 		sc.queue_free()
 		await get_tree().process_frame
 
@@ -396,6 +407,8 @@ func _xiyou_untouched() -> void:
 	_check("xiyou_no_horsemen_art", not body.has_meta("xhorsemen_art")
 		and not XTianqiHorsemenArt.is_animated_knight(e)
 		and XTianqiHorsemenArt.action_motion(e, {"id": 1}) == ""
+		and is_equal_approx(XTianqiHorsemenArt.nameplate_drop(e), 0.0)
+		and sp.get_node_or_null("horsemen_ground_shadow") == null
 		and body.get_node_or_null("horsemen_famine_treasures") == null
 		and sp.get_node_or_null("horsemen_plague_shield") == null)
 	sp.queue_free()

@@ -1083,7 +1083,7 @@ func _process(delta: float) -> void:
 	_tick_sukuna_domain(delta)
 	for e in gauges:
 		var g: Dictionary = gauges[e]
-		g.box.position = sprites[e].position + Vector2(-320, -27)
+		g.box.position = sprites[e].position + Vector2(-320, -27.0 + XTianqiHorsemenArt.nameplate_drop(e))
 		g.timer = maxf(0, g.timer - delta)
 		g.name_timer = maxf(0, g.name_timer - delta)
 		XEnemyStateIcon.tick(g.icons, e, delta * 60.0)  # Sprite_StateIcon 每帧计数（按 60 帧／秒折算）

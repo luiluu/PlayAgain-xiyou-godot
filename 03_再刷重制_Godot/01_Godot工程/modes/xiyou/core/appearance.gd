@@ -41,8 +41,10 @@ var sideview := false        # 按侧视图处理（光标高度、敌人朝向�
 var facing_right := false    # 原图本就朝右（敌人侧视图不水平翻转）
 var native_pixels := false   # 原生像素图（最近邻、不开柔边、不按敌人封顶二次缩放）
 var hold_dead := false       # dead 动作单向播完停在末帧，不往返循环
-var visible_size := Vector2.ZERO  # 待机可见宽高（可选，用于精准光标／伤害数字／点选框／血条高度）
-var shadow_scale := 0.0      # 敌人脚下影子缩放（>0 时显影子并按此缩放）
+var visible_size := Vector2.ZERO  # 待机可见宽高（autoBounds 自动量图，用于光标／伤害数字／点选框／血条／影子）
+var dead_size := Vector2.ZERO     # 倒地末帧可见宽高（autoBounds 自动量图，供地面影子倒地变宽）
+var walk_cx_off := 0.0            # 待机可见水平中心相对格中心的偏移
+var dead_cx_off := 0.0            # 倒地末帧可见水平中心相对格中心的偏移
 var scene: PackedScene
 var scale := 1.0
 var hide_shadow := false
@@ -468,10 +470,6 @@ func _from_override(o: Dictionary) -> void:
 	facing_right = bool(o.get("facingRight", false))
 	native_pixels = bool(o.get("nativePixels", false))
 	hold_dead = bool(o.get("holdDead", false))
-	shadow_scale = float(o.get("shadowScale", 0.0))
-	var vs = o.get("visibleSize")
-	if vs is Array and vs.size() >= 2:
-		visible_size = Vector2(float(vs[0]), float(vs[1]))
 	sideview = kind != "single"
 	var wait := int(o.get("wait", 0))
 	if o.has("portrait"):
@@ -486,7 +484,8 @@ func _from_override(o: Dictionary) -> void:
 			_single(_tex(str(o.get("image", ""))))
 		"mv_sheet":
 			kind = "frames"
-			_mv_sheet(_tex(str(o.get("image", ""))))
+			var sheet_tex := _tex(str(o.get("image", "")))
+			_mv_sheet(sheet_tex)
 			if wait > 0:
 				for m in motions:
 					motions[m].wait = wait
@@ -495,6 +494,8 @@ func _from_override(o: Dictionary) -> void:
 				if df.size() > 3:
 					motions["dead"].frames = df.slice(0, 3)
 				motions["dead"].loop = false
+			if bool(o.get("autoBounds", false)) and sheet_tex != null:
+				_apply_auto_bounds(sheet_tex)
 		"grid":
 			kind = "frames"
 			var t := _tex(str(o.get("image", "")))
@@ -519,6 +520,52 @@ func _from_override(o: Dictionary) -> void:
 			var first := frame("walk", 0)
 			if first.has("tex"):
 				cell = _frame_size(first)
+
+
+## 自动量 9×6 图集待机首帧（S00 f0）与倒地末帧（S17 f2）的可见包围盒，复用 _inferred 静态缓存（每张图只量一次，换新图集零改代码）
+func _apply_auto_bounds(t: Texture2D) -> void:
+	var key := "sheet:" + (t.resource_path if t.resource_path != "" else str(t.get_instance_id()))
+	if not _inferred.has(key):
+		var img := t.get_image()
+		if img == null:
+			return
+		if img.is_compressed():
+			img.decompress()
+		var wr: Rect2 = frame("walk", 0).get("rect", Rect2())
+		var dr: Rect2 = frame("dead", maxi(frame_count("dead") - 1, 0)).get("rect", Rect2())
+		var wb := _cell_bounds(img, wr)
+		var db := _cell_bounds(img, dr)
+		_inferred[key] = [wb[0], wb[1], db[0], db[1]]
+	var cached: Array = _inferred[key]
+	if cached.size() >= 4:
+		if (cached[0] as Vector2).x > 0.0:
+			visible_size = cached[0]
+		walk_cx_off = float(cached[1])
+		dead_size = cached[2]
+		dead_cx_off = float(cached[3])
+
+
+static func _cell_bounds(img: Image, r: Rect2) -> Array:
+	if not r.has_area():
+		return [Vector2.ZERO, 0.0]
+	var x0 := int(r.position.x)
+	var y0 := int(r.position.y)
+	var cw := int(r.size.x)
+	var ch := int(r.size.y)
+	var l := cw
+	var top := ch
+	var right := -1
+	var btm := -1
+	for y in range(ch):
+		for x in range(cw):
+			if img.get_pixel(x0 + x, y0 + y).a8 >= 12:
+				l = mini(l, x)
+				top = mini(top, y)
+				right = maxi(right, x)
+				btm = maxi(btm, y)
+	if right < l or btm < top:
+		return [Vector2.ZERO, 0.0]
+	return [Vector2(right - l + 1, btm - top + 1), (l + right) / 2.0 - cw / 2.0]
 
 
 ## 实际用到的动作名：自己有就用，否则按 FALLBACK 退，最后退到 walk 或表里第一个。

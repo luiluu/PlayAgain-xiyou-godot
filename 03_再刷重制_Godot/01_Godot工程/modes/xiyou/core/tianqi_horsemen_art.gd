@@ -67,6 +67,34 @@ const META_PLAGUE_SHIELD := "xhorsemen_plague_shield"
 ## 盾之真身相对混子精灵根节点（脚底）的逻辑偏移与缩放（面向右侧我方，居盾面外侧、不挡脸）
 const SHIELD_OFFSET := Vector2(76.0, -70.0)
 const SHIELD_SCALE := Vector2(0.28, 0.28)
+## 骑士名牌相对默认脚底偏移（−27）的下移量：名牌落在脚底与地面影子正下方，不压脚和鞋
+const NAMEPLATE_DROP := 34.0
+
+
+## 骑士脚下自适应地面影子（按图集自动量出的身宽绘制，倒地时随 S17 末帧宽度变宽，不写死单套图集像素）
+class GroundShadow extends Node2D:
+	var rx := 48.0
+	var ry := 12.0
+
+	func set_radii(nx: float, ny: float) -> void:
+		if not is_equal_approx(rx, nx) or not is_equal_approx(ry, ny):
+			rx = nx
+			ry = ny
+			queue_redraw()
+
+	func _draw() -> void:
+		_ellipse(rx * 1.16, ry * 1.18, Color(0.0, 0.0, 0.0, 0.26))
+		_ellipse(rx, ry, Color(0.0, 0.0, 0.0, 0.50))
+		_ellipse(rx * 0.68, ry * 0.66, Color(0.0, 0.0, 0.0, 0.72))
+
+	func _ellipse(a: float, b: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		const N := 28
+		pts.resize(N)
+		for i in range(N):
+			var ang := TAU * float(i) / float(N)
+			pts[i] = Vector2(cos(ang) * a, sin(ang) * b)
+		draw_colored_polygon(pts, col)
 
 
 ## 做题家阶段身体层替换位查询（目标图不存在时回退 FAMINE）
@@ -188,6 +216,13 @@ static func is_animated_knight(e) -> bool:
 	return _art_name(en).begins_with(BATTLER_PREFIX)
 
 
+## 骑士名牌下移量：只对启用新像素图集的骑士生效，西游档与发行空壳恒返 0.0
+static func nameplate_drop(e) -> float:
+	if not is_animated_knight(e):
+		return 0.0
+	return NAMEPLATE_DROP
+
+
 ## 骑士放招对应的 18 动作名；非骑士或关闭开关返回 ""（走原敌人闪白）
 static func action_motion(e, skill: Dictionary) -> String:
 	if not is_animated_knight(e):
@@ -220,6 +255,7 @@ static func update_sprite(sp) -> void:
 	var t := float(Time.get_ticks_msec()) * 0.001
 	var alive := e.is_alive()
 	if name.begins_with(BATTLER_PREFIX):
+		_sync_ground_shadow(sp, alive)
 		if not body.has_meta("xhorsemen_art"):
 			body.set_meta("xhorsemen_art", true)
 			body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -284,7 +320,32 @@ static func update_sprite(sp) -> void:
 				sh.modulate = Color(1.0, 1.0, 1.0, 0.80 + 0.10 * sin(t * 2.4))
 
 
+static func _sync_ground_shadow(sp, alive: bool) -> void:
+	var gsh := sp.get_node_or_null("horsemen_ground_shadow") as GroundShadow
+	if gsh == null:
+		gsh = GroundShadow.new()
+		gsh.name = "horsemen_ground_shadow"
+		sp.add_child(gsh)
+		sp.move_child(gsh, 0)
+	if sp.shadow != null:
+		sp.shadow.visible = false
+	var look: XAppearance = sp.look
+	var sc := maxf(float(sp.body_scale), 0.001)
+	var stand_w := look.visible_size.x if (look != null and look.visible_size.x > 0.0) else 100.0
+	var is_down := (not alive) or str(sp.motion) == "dead"
+	var dead_w := look.dead_size.x if (look != null and look.dead_size.x > 0.0) else (stand_w * 1.5)
+	var rx := (clampf(maxf(dead_w * 0.48, stand_w * 0.66), 54.0, 108.0) if is_down else clampf(stand_w * 0.48, 36.0, 90.0)) * sc
+	var ry := rx * (0.22 if is_down else 0.25)
+	var cx_off := (look.dead_cx_off if is_down else look.walk_cx_off) if look != null else 0.0
+	gsh.position = Vector2(cx_off * sc, 1.0)
+	gsh.set_radii(rx, ry)
+	gsh.visible = true
+
+
 static func _hide_extras(sp, body: Sprite2D) -> void:
+	var gsh := sp.get_node_or_null("horsemen_ground_shadow") as Node2D
+	if gsh != null:
+		gsh.visible = false
 	var layer := body.get_node_or_null("horsemen_famine_treasures") as Sprite2D
 	if layer != null:
 		layer.visible = false

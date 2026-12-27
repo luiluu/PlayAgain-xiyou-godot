@@ -110,7 +110,7 @@ func setup(b: XBattler, sprite_scale: float) -> void:
 	sv = look.animated()
 	if b is XEnemy and look.sideview:
 		facing_left = false
-	if (b is XActor or (b is XEnemy and (XSvEnemy.shadow(b as XEnemy) or look.shadow_scale > 0.0))) and not look.hide_shadow:
+	if (b is XActor or (b is XEnemy and XSvEnemy.shadow(b as XEnemy))) and not look.hide_shadow:
 		_make_shadow()
 	if look.kind == "scene" and look.scene:
 		sprite = look.scene.instantiate() as Node2D
@@ -162,8 +162,7 @@ func _make_shadow() -> void:
 		shadow.texture = XAppearance.kept_load(sp)
 		shadow.position.y = -2
 		if battler is XEnemy:  # Sprite_Enemy.adjustSVShadowSettings：Shadow Scale auto = 侧视图一格宽 / 64（x、y 同）
-			var ss := look.shadow_scale if look != null and look.shadow_scale > 0.0 else (look.cell.x / 64.0)
-			shadow.scale = Vector2.ONE * ss
+			shadow.scale = Vector2.ONE * (look.cell.x / 64.0)
 		add_child(shadow)
 		move_child(shadow, 0)
 
