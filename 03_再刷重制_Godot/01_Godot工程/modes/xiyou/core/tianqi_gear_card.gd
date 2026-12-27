@@ -906,7 +906,8 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 				var has_dur := _rx("持续\\s*(?:\\d|整场|战斗)|\\d+\\s*[～~-]\\s*\\d+\\s*回合|(?<!每)(?<!前 )(?<!前)(?<!第 )(?<!第)\\d+\\s*回合|战斗结束|整场战斗").search(eff) != null
 				if show_turns != "" and show_turns != "常驻" and not has_dur:
 					t += "，" + show_turns
-			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "_who": who})
+			var state_target := XTianqiStateTip.TARGET_SELF if is_self else (XTianqiStateTip.TARGET_ENEMY if to_enemy else XTianqiStateTip.TARGET_ALLY)
+			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "state_target": state_target, "_who": who})
 	# T898：开场同时对「全队」与「敌方全体」挂同一状态、同概率且效果一致时（如 W:1847 魔魂之拥、W:1848、A:4328 等），合并为单行：
 	# 100% 写「敌我全体」，不足 100% 写「敌我双方各 N% 概率全体」（P3-6）；若仅差「（对首领每回合至多 N%）」则保留带封顶注记那份
 	var cap_rx := _rx("（对首领每回合至多 \\d+%）")
@@ -1236,30 +1237,42 @@ static func _state_note_raw(st: Dictionary) -> String:
 
 
 ## 状态页、首领面板、侧栏、弹窗用：state_effect；实算没有东西的（剧情标记、形态、脚本结算）才写原说明。
-## holder＝挂着它的人（按层数、谁施加的算）；没有持有者（技能说明里点开的）写一层的数
-static func state_text(st: Dictionary, holder: XBattler = null) -> String:
+## holder＝挂着它的人（按层数、谁施加的算）；没有持有者时按 target（"self"／"ally"／"party"／"enemy"／"" 分不清对象写状态本身）算一层的数
+static func state_text(st: Dictionary, holder: XBattler = null, target := "") -> String:
 	if st.is_empty():
 		return ""
+	if holder == null and target == XTianqiStateTip.TARGET_PARTY:  # T957 P2-1：含施放者本人的全队／友方技能，自己和队友封顶后一致写一行，不同写「自己 X，队友 Y」
+		var s_txt := state_text(st, null, XTianqiStateTip.TARGET_SELF)
+		var a_txt := state_text(st, null, XTianqiStateTip.TARGET_ALLY)
+		if s_txt == a_txt:
+			return s_txt
+		if s_txt == "" or a_txt == "":
+			return s_txt if s_txt != "" else a_txt
+		return "自己 %s，队友 %s" % [s_txt, a_txt]
 	var id0 := int(st.get("id", 0))
+	var eff_target := "" if holder != null else target
 	if not is_same(st, XDB.rec("States", id0)):  # 破甲·真气换过倍率的视图：每人不同，现算
-		return _state_text_now(st, holder)
+		return _state_text_now(st, holder, eff_target)
+	var enemy := holder is XEnemy if holder != null else eff_target == XTianqiStateTip.TARGET_ENEMY
 	# 首领面板、侧栏每帧都问：同一条状态、同样层数记下来
-	var key := [XTianqiSkills.state_key(id0), holder is XEnemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0),
+	var key := [XTianqiSkills.state_key(id0), enemy, holder != null, holder != null and XTianqiLedger.state_by_other(holder, id0), eff_target,
 		holder.state_floor(id0) if holder != null else 0, holder.state_data.get("_stateCounter", {}).get(str(id0)) if holder != null else null,
 		XTianqiBase.TUNE_T946, XTianqiBase.shuxing_on(), XTianqiBase.SHUXING_NOTE_PCT, XTianqiLedger.split_caps_on(), XTianqiLedger.pool_on("POOL_LIVE"), XTianqiElements.ENABLED, XTianqiElements.DECK,
-		holder is XEnemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
+		enemy and _foe_elem_live(holder, id0), STATE_SPBST_LIVE, XStateEffects.FIX_MARK_5576, XTianqiCombat.BOSS_NEG_HRG_CAP, XTianqiCombat.ENEMY_XPARAM_CAP]
 	if not _state_text_memo.has(key):
-		_state_text_memo[key] = _state_text_now(st, holder)
+		_state_text_memo[key] = _state_text_now(st, holder, eff_target)
 	return _state_text_memo[key]
 
 
 static var _state_text_memo := {}
 
 
-static func _state_text_now(st: Dictionary, holder: XBattler) -> String:
+static func _state_text_now(st: Dictionary, holder: XBattler, target := "") -> String:
 	var id := int(st.get("id", 0))
-	var enemy := holder is XEnemy
-	var eff := state_effect(st, not enemy and not (holder != null and XTianqiLedger.state_by_other(holder, id)), enemy, holder, holder == null)
+	var enemy := holder is XEnemy if holder != null else target == XTianqiStateTip.TARGET_ENEMY
+	var self_cap := (not enemy and not XTianqiLedger.state_by_other(holder, id)) if holder != null else (target == XTianqiStateTip.TARGET_SELF)
+	var popup := holder == null and target == ""
+	var eff := state_effect(st, self_cap, enemy, holder, popup)
 	if eff != "":
 		return eff
 	if id == 1:
@@ -2686,6 +2699,10 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 			detail.append(str(r).trim_prefix("· "))
 	kv = _tidy(kv)
 	for q in kv + suits:
+		if not q.has("state_target"):
+			var inf := XTianqiStateTip.infer_text_target(str(q.get("text", "")), str(q.get("head", q.get("label", ""))))
+			if inf != "":
+				q["state_target"] = inf
 		if q.has("spans"):
 			continue
 		q["text"] = group_nums(str(q.text))

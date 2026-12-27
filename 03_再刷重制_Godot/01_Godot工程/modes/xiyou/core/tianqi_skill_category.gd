@@ -1482,7 +1482,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 	if _prx("^幸运达到物攻一半\\s*\\+1\\s*段、等于物攻\\s*\\+2\\s*段").search(t) != null:
 		return [{"label": "附加", "text": "幸运达物攻半／全额 +1／2 段（多段半伤）", "_kind": 2}]
 	if t.contains("我徒弟呢") and t.contains("我不到啊"):
-		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031)), "color": XUiSkin.TEXT_2})
+		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031), XTianqiStateTip.TARGET_SELF), "color": XUiSkin.TEXT_2})
 		return [{"label": "附加", "text": "习得「我徒弟呢」附加「我不到啊」　1 回合", "_kind": 2}]
 	var m_boss_alt := _prx("^(.+?)[（(](首领改[为成][^）)]+)[）)]$").search(t)
 	if m_boss_alt != null and t.length() > 28:
@@ -2079,7 +2079,12 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	# 只剩「某状态：N 回合」的行没说清效果（回合数附加里已写），去掉，让位给状态说明
 	detail_rows = detail_rows.filter(func(x): return _prx("^[^：]+：[\\d～ ]+回合$").search(str(x.get("text", ""))) == null)
 	_append_state_details(obj, detail_rows)
-	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格
+	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格；并标注各行状态对象（T957）
+	var self_names := []
+	for st_id in XTianqiSkills.spec(sid).get("self_states", []):
+		var sn := str(XDB.rec("States", int(st_id)).get("name", "")).strip_edges()
+		if sn != "" and not self_names.has(sn):
+			self_names.append(sn)
 	var prev_lbl := ""
 	for kv in kv_rows:
 		if not kv.has("spans") and not kv.get("verbatim", false):
@@ -2087,6 +2092,12 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			if kt != "":
 				kv["text"] = _space_cjk_num(kt)
 		var lbl := str(kv.get("label", ""))
+		var full_lbl := lbl if lbl != "" else prev_lbl
+		if not kv.has("state_target"):
+			var kt2 := str(kv.get("text", ""))
+			var st_tgt := XTianqiStateTip.TARGET_SELF if (not self_names.is_empty() and self_names.any(func(nm): return kt2.contains(str(nm)))) else XTianqiStateTip.skill_state_target(obj, 0, kt2, full_lbl)
+			if st_tgt != "":
+				kv["state_target"] = st_tgt
 		if lbl != "" and lbl == prev_lbl:
 			kv["label"] = ""
 		else:
@@ -2149,8 +2160,9 @@ static func _fill(text: String, obj: Dictionary, actor) -> String:
 		return text
 	var out := text.replace("{dive}", str(snappedf(XTianqiMiemiezi.COEF_BLACK_THORN * XTianqiMiemiezi.dive_mult(), 0.01)))  # 破棘灭尽旋飞刺／引爆的实际倍率（T838 开关）
 	for m in _prx("\\{(turns|state):(\\d+)\\}").search_all(text):
-		var st := XDB.rec("States", int(m.get_string(2)))
-		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st), " −", true))))
+		var st_id := int(m.get_string(2))
+		var st := XDB.rec("States", st_id)
+		out = out.replace(m.get_string(), XTianqiStateTip.turns_text(st).replace("~", "～") if m.get_string(1) == "turns" else _space_cjk_num(_norm_mult_and_ratio(_prx("\\s*-(?=\\d)").sub(XTianqiStateTip.effect_text(st, XTianqiStateTip.skill_state_target(obj, st_id, text)), " −", true))))
 	for m in _prx("\\{approx:(\\d+)\\}").search_all(text):  # T898：非线性招式按当前角色实时算等价约数（换装自动变），无角色（图鉴／秘籍）写简短人话
 		out = out.replace(m.get_string(), _approx_damage(int(m.get_string(1)), actor))
 	for m in _prx("\\{dmg:(\\d+)\\}").search_all(text):  # 说到别的招时，写那一招的实际倍率和段数
@@ -2290,8 +2302,8 @@ static func _append_state_details(obj: Dictionary, detail_rows: Array) -> void:
 		if m == null:
 			continue
 		var body := _prx("\\s+").sub(m.get_string(1).strip_edges(), " ", true)
-		if XTianqiGearCard.state_fx_on():  # T946：跟点开的状态弹窗读同一个函数，写这个状态当前实际改了什么，不抄原说明
-			body = XTianqiStateTip.effect_text(st)
+		if XTianqiGearCard.state_fx_on():  # T946／T957：跟点开的状态弹窗读同一个函数、同一个对象，写这个状态当前实际改了什么，不抄原说明
+			body = XTianqiStateTip.effect_text(st, XTianqiStateTip.skill_state_target(obj, st_id))
 		if body == "":
 			continue
 		body = _space_cjk_num(_prx("([\\x{4e00}-\\x{9fff}])\\s*-(?=\\d)").sub(body, "$1 −", true))
