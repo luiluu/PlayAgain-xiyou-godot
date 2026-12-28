@@ -412,7 +412,7 @@ static func heal_amount(target, amount: float, kind: String, s = null) -> float:
 	var logic = XTianqiHorsemen.active_logic()
 	var plague := XTianqiHorsemen.heal_mult(logic, target) if logic != null and is_same(logic.state, s if s != null else XState.current) else 1.0
 	if not HEAL_REC_UNIFY:
-		return amount * plague
+		return floorf(amount * plague) if plague != 1.0 else amount
 	var rec := maxf(0.0, float(target.rec)) * plague
 	if target is XEnemy:
 		var w := float((target as XEnemy).warehouse_rate())
