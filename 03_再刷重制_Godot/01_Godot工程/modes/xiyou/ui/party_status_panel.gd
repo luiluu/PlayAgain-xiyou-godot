@@ -236,7 +236,7 @@ static var _re_note: RegEx
 ## stateDescription：<StateNote> 或描述（text 清理），否则特性说明，否则 1 号／行动限制
 ## 启封走 XTianqiGearCard.state_text（T946 返修），holder＝挂着它的人；西游档照原版
 static func description(st: Dictionary, holder: XBattler = null) -> String:
-	if XTianqiGearCard.state_fx_on():
+	if XTianqiGearCard.state_fx_on() or (not XTianqiCombat.HEAL_REC_UNIFY and not XTianqiSkills.heal_cut_cfg(int(st.get("id", 0))).is_empty()):
 		return XTianqiGearCard.state_text(st, holder)
 	if _re_note == null:
 		_re_note = RegEx.create_from_string("(?i)<(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>([\\s\\S]*?)</(?:StateNote|STATE_HELP|ステートヘルプ)\\s*>")

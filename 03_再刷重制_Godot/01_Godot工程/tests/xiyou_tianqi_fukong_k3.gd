@@ -491,6 +491,7 @@ func _test_erosion_before_after_and_expire() -> void:
 
 func _test_convert_crit_overflow_and_phoenix() -> void:
 	var s := _new_tianqi_state()
+	s.orb_seed = 1  # 器灵读存档种子，必须在建战前固定。
 	var logic := _alien_battle(s, 65, false)
 	logic.random = XBattleRandom.create("0000000000000649")  # T963 P3-2：定种子避免未定种偶发闪避/抵抗
 	var fk := _fk(logic)

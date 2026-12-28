@@ -877,7 +877,10 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 		value *= XTianqiBrandRealm.heal_out_mult(a, item)  # T681（3C 道法回春＋境支回澜）：施法者给出治疗加成（西游档／关开关恒 1）
 	if options.get("variance", true) and not options.get("preview", false):
 		value = apply_variance(value, int(item.damage.variance), options.get("random"))
-	return {"value": XPower.js_round(minf(0.0, value)), "settled": value, "critical": false, "breakdown": {"base": base, "elementMultiplier": mult}}  # Math.round
+	var rounded := XPower.js_round(minf(0.0, value))
+	if int(item.damage.type) == 3 and value < 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(_context_save(options)):
+		rounded = minf(-1.0, rounded)
+	return {"value": rounded, "settled": value, "critical": false, "breakdown": {"base": base, "elementMultiplier": mult}}  # Math.round
 
 
 static func apply_variance(value: float, variance: int, random: XRandomStream = null) -> float:

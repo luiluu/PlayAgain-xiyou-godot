@@ -2361,7 +2361,8 @@ static func heal_cut_pack(b) -> Dictionary:
 	for k in stacks:
 		var id := int(k)
 		if b.state_ids.has(id):
-			out[str(id)] = [int(stacks[k]), int(turns.get(id, 0))]
+			# 读档会清全局战斗回合。记相对回合，0 表示保存时本回合已判过。
+			out[str(id)] = [int(stacks[k]), int(turns.get(id, XStateEffects.battle_turn)) - XStateEffects.battle_turn]
 	return out
 
 
@@ -2374,7 +2375,7 @@ static func heal_cut_unpack(b, raw) -> void:
 		var id := int(k)
 		if b.state_ids.has(id) and raw[k] is Array and (raw[k] as Array).size() >= 2:
 			stacks[id] = int(raw[k][0])
-			turns[id] = int(raw[k][1])
+			turns[id] = XStateEffects.battle_turn + int(raw[k][1])
 	if not stacks.is_empty():
 		b.set_meta(WOUND_STACK_META, stacks)
 		b.set_meta(WOUND_TURN_META, turns)
