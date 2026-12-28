@@ -304,9 +304,11 @@ func _param_raw(i: int) -> float:
 ## 按插件参数 DCL1～5（1／1.5／2／2.5／3）乘到 Game_Enemy 的 param（取整）、xparam、sparam 上；L6～8 与全假＝不乘。
 ## 包装次序：它比 installBossDifficultyRuntime 内层，所以先乘它再乘首领倍率（参照 enemy_warehouse.json）。
 func warehouse_rate() -> float:
+	return _warehouse_rate(XState.current)
+
+func _warehouse_rate(s: XState) -> float:
 	if has_meta("fest_road"):
 		return 1.0  # 冠军庆典·冠军之路的敌人只吃本档难度倍率，不读存档的 DCultyL（XFestRoad.battle_setup 标记；co 核查 P2）
-	var s := XState.current
 	if s == null:
 		return 1.0
 	for k in range(1, 6):
@@ -381,8 +383,15 @@ func sparam(i: int) -> float:
 	return _still_read(1, i) if STILL_MEMO and _still_depth > 0 else _sparam_now(i)
 
 func _sparam_now(i: int) -> float:
-	var v := (super.sparam(i) + XTianqiGearCard.state_spbst(self, i)) * warehouse_rate()  # T952：状态上的减伤（西游档恒 0）
+	var v := _sparam_scaled(i, XState.current)
 	return XTianqiCombat.rec_value(self, v) if i == 2 else v
+
+func _sparam_scaled(i: int, s: XState) -> float:
+	return (super.sparam(i) + XTianqiGearCard.state_spbst(self, i, s)) * _warehouse_rate(s)
+
+## 伤害预览或回放给了战斗存档时，承伤倍率也按该档的难度和模式结算。
+func incoming_sparam(i: int, s: XState) -> float:
+	return sparam(i) if is_same(s, XState.current) else _sparam_scaled(i, s)
 
 ## T332（D249 乙，r1 返修）＋T405（D273）：回合末 HP 再生用的 [hrg, rec, 天启篇拆算]。drop＝不算的负再生（异化逆祷挡掉的那部分，原值 ≤0）。
 ## 天启篇（XTianqiCombat.regen_unscaled）且再生特性里有负值时：照 T285 xparam_parts 把特性 22-7 拆成正值 pos 与负值 neg，
@@ -390,7 +399,7 @@ func _sparam_now(i: int) -> float:
 ## T405（D273）：守层者与首领的负再生部分再按 balance_table.combat_rules.boss_neg_hrg_cap_pct 封顶（每回合最多扣 5% 最大生命，普通小怪不封）：
 ## floor(mhp × (pos×w² ＋ eff_neg) × rec原值)。别的情况（西游档、开关关、没有负再生）逐字照原版 [hrg − drop, rec]。
 func base_sparam_rec() -> float:
-	return super.sparam(2) + XTianqiGearCard.state_spbst(self, 2)
+	return super.sparam(2) + XTianqiGearCard.state_spbst(self, 2, XState.current)
 
 
 func regen_rates(drop := 0.0) -> Array:

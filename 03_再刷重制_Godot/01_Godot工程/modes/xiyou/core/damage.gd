@@ -393,8 +393,9 @@ static func _calc_incoming(b: XBattler, physical: bool, magical: bool, kind: Str
 	if certain and kind != "true" and not physical and not magical and certain_incoming_applies(b, save_ctx, has_save_ctx):
 		return minf(1.0, maxf(0.0, maxf(b.pdr, b.mdr))) * maxf(0.0, frame.incomingMultiplier)  # 穿透按 0
 	var incoming := 1.0
-	if kind != "true":
-		incoming = maxf(0.0, b.pdr) if physical else (maxf(0.0, b.mdr) if magical else 1.0)
+	if kind != "true" and (physical or magical):
+		var i := 6 if physical else 7
+		incoming = maxf(0.0, (b as XEnemy).incoming_sparam(i, save_ctx) if has_save_ctx and b is XEnemy else b.sparam(i))
 	var pierce: float = frame.physicalIncomingPierce if physical else frame.magicalIncomingPierce
 	if incoming > 0.0 and incoming < 1.0:
 		incoming = 1.0 - (1.0 - incoming) * (1.0 - clampf(pierce, 0.0, 1.0))
@@ -609,7 +610,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if not (kinds_on and kind != "true" and not options.has("mode") and (mode != "mixed" or int(item.get("hitType", 0)) == 0)):
 		incoming = _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
 	else:  # T889（D511）：承伤率跟抗性一样按归的类型取，命中只管躲不躲得掉（接替 T534 的「两项取低」，T534 开关只在归类关着时起作用）；混合招有命中类型的照旧，必中的按两份占比
-		incoming = (weights[0] * _calc_incoming(b, true, false, kind, frame) if weights[0] != 0.0 else 0.0) + (weights[1] * _calc_incoming(b, false, true, kind, frame) if weights[1] != 0.0 else 0.0)  # T900：占比 0 的那一半不算
+		incoming = (weights[0] * _calc_incoming(b, true, false, kind, frame, false, ctx_save, true) if weights[0] != 0.0 else 0.0) + (weights[1] * _calc_incoming(b, false, true, kind, frame, false, ctx_save, true) if weights[1] != 0.0 else 0.0)  # T900：占比 0 的那一半不算
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
 	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）

@@ -1232,8 +1232,8 @@ static var _spbst_memo := {}
 
 
 ## 身上各状态 <passiveSPBSTi> 之和（XActor／XEnemy._sparam_now 加进去）；西游档恒 0
-static func state_spbst(b: XBattler, i: int) -> float:
-	if not STATE_SPBST_LIVE or not XTianqi.active(XState.current):
+static func state_spbst(b: XBattler, i: int, s: XState) -> float:
+	if not STATE_SPBST_LIVE or not XTianqi.active(s):
 		return 0.0
 	var v := 0.0
 	for id in b.state_ids:
