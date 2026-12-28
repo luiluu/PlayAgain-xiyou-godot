@@ -861,6 +861,11 @@
    "type": "main",
    "from": "stat"
   },
+  "state:834": {
+   "name": "怒龙之击",
+   "type": "physical",
+   "from": "stat"
+  },
   "state:933": {
    "name": "丧尸",
    "type": "physical",
