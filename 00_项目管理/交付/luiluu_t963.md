@@ -124,11 +124,14 @@
 | `XTianqiSkills.heal_cut_*`（删 `regrant_*`／`LOCK_META`） | 18 处（`git grep -nE '[^[:alnum:]_]heal_cut_[a-z_]+[[:space:]]*\(' -- '*.gd'`） | 接在 `battler.gd`（加状态、移除、倒下、清状态）、`battle_logic.gd`（`_tick_states` 回合递减清缓存）、`tianqi_combat.gd`、`tianqi_gear_card.gd`、`side_status.gd`、`xstate.gd`（仅带 53 时借 `stateData` 存取）；`WOUND_STACK_META` 与 `WOUND_TURN_META` 进 `FIGHT_MARKS` |
 | `XActor._sparam_now`／`XEnemy._sparam_now`／`XEnemy.regen_rates` | `_sparam_now` 9 处、`regen_rates` 4 处 | 仅在 `i == 2` 或启封负再生拆分正侧接入 `rec_value`，西游档和关开关恒原样 |
 | `XSideStatus._tianqi_raw_kind` | 2 处（纯 UI 显示分类） | 补认 `heal_cut_cfg(id)` 返回 `"减益"`，不改 `tianqiKind`，T955 18 不可净化减益与 46 套装净化名单零变动 |
-| `XBattleLogic.sequence_gain`／`_tick_states`／`_regenerate` | `sequence_gain` 26 处、`_tick_states` 4 处、`_regenerate` 3 处 | `sequence_gain` 仅动作脚本正 `HP` 经 `heal_amount`；`_tick_states` 递减 `heal_cut` 状态回合时清受疗缓存；`_regenerate` 负再生一律经 `loss_rec` 按 1 倍算 |
+| `XBattleLogic.sequence_gain`／`_tick_states`／`_regenerate` | `sequence_gain` 26 处、`_tick_states` 4 处、`_regenerate` 3 处 | `sequence_gain` 仅动作脚本正 `HP` 经 `heal_amount`；`_tick_states` 递减 `heal_cut` 状态回合时清受疗缓存；`_regenerate` 我方正负分开后以 1 倍计负侧，其他分支仍通过 `loss_rec` |
+| `XTianqiHorsemen.heal_mult` | 5 个运行时调用（搜 `XTianqiHorsemen.heal_mult\(` 与骑士脚本内 `heal_mult(logic, t)`） | `hp_damage` 处理普通 type 3，`_apply_effect` 处理效果 11，`_regenerate` 处理正再生，`heal_amount` 处理模块与动作脚本，`heal_once` 处理已乘受疗的提前回复。各入口独立应用一次 |
+| `XBattleLogic._apply_imported_regen` | 1 个运行时调用、4 个测试调用（搜 `_apply_imported_regen\(`） | `_regenerate` 给启封我方传同一对正负侧数据。新混合再生专项验证重算，旧的 3 个敌方测试调用沿用已有参数 |
+| `XTianqiWeakB2.heal_once` | 3 个运行时调用、2 个测试调用（搜 `heal_once\(`） | 催花和嫦娥月华传入已乘目标受疗的回复。赤狐继续传不乘受疗的吸取量，沿用已有场地修正。T932 默风减半专项通过 |
 | `XActionSequence._modify` | 4 处 | 仅启封开关开且正 `HP` 被挡成 `0.0` 时不压入 `_gains`，避免弹 `+0`；非 0 照常显示 |
 | `XExtDot._one` | 2 处（`ext_dot.gd` 内） | 仅 `healing == true` 且 `value > 0` 经 `heal_amount(..., "regen_end")`；持续伤害与西游档不变 |
 | `XTianqiSkills.next_mute`／`next_unmute` | 各 3 处 | T952 P2-7：仅插回被拿开的状态（阵亡不插回），不整份覆写 |
-| `XTianqiWeakC2B` 赤狐 97（399 行） | 1 处（`root_end` 7057） | P2-1：改走 `heal_amount(..., "drain")` 不吃受疗，同文件 433 行嫦娥「月华」不动 |
+| `XTianqiWeakC2B` 赤狐 97（399 行） | 1 处（`root_end` 7057） | P2-1：改走 `heal_amount(..., "drain")` 不吃受疗，嫦娥「月华」仍按各目标受疗结算，再到 `heal_once` 统一取整 |
 | `XState.to_dict`／`from_dict` | 存档主入口 | 仅当角色当前身上带着 `heal_cut` 状态时借既有 `stateData._xtqWound` 存取层数与回合，普通战外存档零额外写入 |
 | 其余各模块回血结算点 | 各自模块内部 | 均按定稿口径传 `heal_amount` 对应 `kind`（见上文清单） |
 
