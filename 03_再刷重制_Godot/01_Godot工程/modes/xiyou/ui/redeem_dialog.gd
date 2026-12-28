@@ -11,6 +11,7 @@ var edit: LineEdit
 var status_label: Label
 var ok_button: Button
 var close_button: Button
+var redeem_action: Callable
 var _skin := false
 var _last_kb_h := -1
 ## 测试钩子：>= 0 时模拟虚拟键盘弹出高度（像素），< 0 走 DisplayServer 实际值
@@ -215,7 +216,8 @@ func _center_panel() -> void:
 
 
 func submit() -> Dictionary:
-	var r := XRedeemCode.redeem(XState.current, edit.text if edit != null else "")
+	var code := edit.text if edit != null else ""
+	var r: Dictionary = redeem_action.call(code) if redeem_action.is_valid() else XRedeemCode.redeem(XState.current, code)
 	var ok := bool(r.get("ok", false))
 	XSound.system(1 if ok else 3)
 	if status_label != null:
