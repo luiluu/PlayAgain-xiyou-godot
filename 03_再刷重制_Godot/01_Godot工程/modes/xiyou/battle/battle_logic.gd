@@ -4550,7 +4550,8 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级
 			var base := t.mhp * v1 + v2
 			var v := base * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
-			if v > 0.0 and t.is_alive():  # 固定复活血量沿用原结算
+			# 效果 22 先去阵亡时，目标已经算活着。用本次命中实际移除的状态区分固定复活与治疗。
+			if v > 0.0 and t.is_alive() and not _action_resources.result(t).removedStates.has(DEATH_STATE):
 				v *= XTianqiHorsemen.heal_mult(self, t)
 			var rounded := XTianqiAbyssWeapons.heal_value(self, u, floorf(v))  # T932 默风再动那次治疗减半
 			if v > 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(state):

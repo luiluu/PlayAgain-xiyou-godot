@@ -545,6 +545,41 @@ func _test_plague_healing() -> void:
 	var mixed := floorf(a.mhp * (0.15 * 0.99 * 0.5 - 0.1))
 	_check("plague_orb_does_not_reduce_dot", a.hp - hp0 == mixed and mixed == -1594.0, [a.hp - hp0, mixed])
 	_check("plague_drain_and_lethal_save_exempt", XTianqiCombat.heal_amount(a, 10000.0, "drain", s) == 10000.0 and XTianqiCombat.heal_amount(a, 10000.0, "lethal_save", s) == 10000.0)
+
+	# 骑士战实出手：回魂秘药与复苏之歌均先移除阵亡，再以效果 11 回血。
+	var caster: XActor = lg.actors[1]
+	caster.recover_all()
+	_clear_states(a)
+	var medicine := XDB.rec("Items", 137)
+	var song := XDB.rec("Skills", 622)
+	s.gain_item(137, 1)
+	var want_medicine := 1.0 + floorf(a.mhp * 0.2 * a.rec * caster.pha)
+	var want_song := 1.0 + floorf(a.mhp * 0.3 * a.rec)
+	a.hp = 0.0
+	a.add_new_state(XBattleLogic.DEATH_STATE)
+	lg.act(caster, medicine, a)
+	_check("plague_revive_medicine_full", a.is_alive() and a.hp == want_medicine, [a.hp, want_medicine])
+	a.hp = 0.0
+	a.add_new_state(XBattleLogic.DEATH_STATE)
+	lg.act(caster, song, a)
+	_check("plague_revive_song_full", a.is_alive() and a.hp == want_song, [a.hp, want_song])
+
+	# 用莲花招的全员目标，换入复苏之歌的先复活后回血顺序，单次出手同时覆盖两种目标。
+	var mixed_song := XDB.rec("Skills", 7303).duplicate()
+	mixed_song.effects = song.effects
+	caster.recover_all()
+	caster.hp = 1.0
+	var want_living := 1.0 + floorf(caster.mhp * 0.3 * caster.rec * 0.5)
+	a.hp = 0.0
+	a.add_new_state(XBattleLogic.DEATH_STATE)
+	lg.act(caster, mixed_song, null)
+	_check("plague_mixed_revive_and_living_target", a.is_alive() and a.hp == want_song and caster.hp == want_living,
+		[a.hp, want_song, caster.hp, want_living])
+
+	XTianqiCombat.HEAL_REC_UNIFY = false
+	var off_amount := XTianqiCombat.heal_amount(a, 101.0, "ally_heal", s)
+	XTianqiCombat.HEAL_REC_UNIFY = true
+	_check("plague_switch_off_rounds_down", off_amount == 50.0, off_amount)
 	lg.end_battle()
 
 
