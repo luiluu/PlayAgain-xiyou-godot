@@ -6,7 +6,7 @@ extends Node
 ## 二、regenerateHp 的 maxSlipDamage 把持续伤害夹到 hp−1：只靠灼伤打不死，5 回合到 1 血，之后任何一下都死（T239「8 回合赢」的来路）。
 ## 三、西游档存档同置 DCultyL3 时一模一样（不是天启篇引入的）。
 ## 四、T332（D249 乙，Kyo 11-21「天启篇不吃难度倍率」）：天启篇敌人回合末 HP 再生合计为负时 hrg、rec 都不乘仓库倍率（XEnemy.regen_rates，
-##     开关 XTianqiCombat.DOT_NO_WAREHOUSE），灼伤 V 每回合 −5%；面板读的 hrg／rec 照旧 ×2；开关关掉回到 −20%；西游档照原版 −20%。
+##     开关 XTianqiCombat.DOT_NO_WAREHOUSE），灼伤 V 每回合 −5%；面板读的 hrg／rec 照旧 ×2；也关闭 T963 才回到 −20%；西游档照原版 −20%。
 ##     正再生（合计 ≥0）照旧乘倍率。
 ## 五、T332 r1 返修（小A 核 P1-1／P2-1）：天启篇把再生特性拆成正 pos、负 neg，正的照旧 ×w²、负的 ×1、rec 取原值：
 ##     10／11 层自带正再生的守层者挂灼伤 V、11 层挂中毒（−10%）跨 0 都连续；逆祷挡掉的负再生（drop）在拆开后扣，残留正再生照旧 ×w²。
@@ -32,9 +32,12 @@ func _run() -> void:
 	var was_cap := XTianqiCombat.BOSS_NEG_HRG_CAP
 	XTianqiCombat.BOSS_NEG_HRG_CAP = false  # T405（D273）起天启篇守层者负再生封顶 5%；本专项量 T332 不吃仓库倍率本身，封顶由 xiyou_tianqi_boss_neg_hrg_cap 专测
 	_case("tq", true)
-	XTianqiCombat.DOT_NO_WAREHOUSE = false  # 回退支：天启篇也照原版 ×4
+	var was_heal_rec := XTianqiCombat.HEAL_REC_UNIFY
+	XTianqiCombat.DOT_NO_WAREHOUSE = false
+	XTianqiCombat.HEAL_REC_UNIFY = false  # 一并停用 T963 的持续伤害脱离受疗，量原版 ×4。
 	_case("tq_off", true)
 	XTianqiCombat.DOT_NO_WAREHOUSE = true
+	XTianqiCombat.HEAL_REC_UNIFY = was_heal_rec
 	_case("xiyou", false)
 	_mixed("tq.f10.burn", true, 10, 21)
 	_mixed("tq.f11.burn", true, 11, 21)

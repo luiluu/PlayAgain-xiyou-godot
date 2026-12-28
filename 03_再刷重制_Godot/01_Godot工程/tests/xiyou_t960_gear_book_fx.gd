@@ -222,6 +222,7 @@ func _run() -> void:
 	var t1100 = lg1100.enemies.filter(func(x): return not x.hidden and x.is_alive())[0]
 	t1100.added_params[0] = 99999999.0
 	t1100.param_mark_dirty()
+	t1100.param_refresh()
 	t1100.eva = 0.0
 	t1100.cnt = 0.0
 	var sk939 := XDB.rec("Skills", 939)
