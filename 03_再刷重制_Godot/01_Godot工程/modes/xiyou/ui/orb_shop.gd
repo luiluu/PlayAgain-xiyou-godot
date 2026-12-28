@@ -414,7 +414,10 @@ func returns_menu() -> void:
 	var box: Dictionary = s().orb_state.returns
 	var rows := [{"label": "再次领取", "key": "claim"}]
 	var tq := XTianqi.active(s())
-	for k in box:
+	var keys := box.keys()
+	if XTianqiOrbs.on(s()):
+		keys.sort_custom(func(a, b): return XOrbs.sort_key(XOrbs._return_id(str(a)), s()) < XOrbs.sort_key(XOrbs._return_id(str(b)), s()))
+	for k in keys:
 		var id := XOrbs._return_id(str(k))
 		var row := {"label": (name_of(id) if id > 0 else "待领取宝珠") + " ×" + str(int(box[k])), "key": "gem", "token": str(k)}
 		if tq and id > 0:

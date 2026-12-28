@@ -128,10 +128,8 @@ func sync() -> void:
 	if mode != "action":
 		close_menu()
 	match mode:
-		"category":
-			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索排序"]])
-		"list":
-			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索排序"]])
+		"category", "list":
+			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索宝珠" if sc.can_search_orbs() else "检索排序"]])
 		_:
 			set_hint_list([["确定", "选择"], ["取消", "返回"]])
 	_syncing = false
@@ -215,7 +213,8 @@ func _sync_list(mode: String) -> void:
 					rows.append(_row(d.rec, XItemRow.right_text(d), not bool(d.enabled)))
 			idx = sc._aug_index
 		_:
-			list_title = XShop.CATEGORIES[sc._cat][0] + ("（已筛选）" if not sc.gear_filter.is_empty() and XShop.CATEGORIES[sc._cat][1] in ["weapon", "armor"] else "")
+			var filtered := (sc.can_search_orbs() and sc.orb_query != "") or (not sc.gear_filter.is_empty() and sc._symbol() in ["weapon", "armor"])
+			list_title = XShop.CATEGORIES[sc._cat][0] + ("（已筛选）" if filtered else "")
 			for d in sc.entries():
 				rows.append(_row(d.rec, XItemRow.right_text(d), false))
 			idx = sc._index

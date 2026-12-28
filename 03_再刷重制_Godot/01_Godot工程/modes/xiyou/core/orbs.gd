@@ -569,6 +569,8 @@ static func tier_color(rank: int) -> Color:
 static func orb_name_color(rec_or_id, s = null) -> Color:
 	if not XTianqiOrbs.on(s):
 		return Color(0, 0, 0, 0)
+	if rec_or_id is Dictionary and not rec_or_id.has("itypeId"):
+		return Color(0, 0, 0, 0)
 	var id := int(rec_or_id.get("id", 0)) if rec_or_id is Dictionary else int(rec_or_id)
 	if id <= 0:
 		return Color(0, 0, 0, 0)

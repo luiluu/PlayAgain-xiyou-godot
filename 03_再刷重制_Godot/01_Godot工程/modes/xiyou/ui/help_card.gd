@@ -270,6 +270,11 @@ static func _num(v) -> String:
 ## RJO.HE.getDescParams（＋ItemQuality 品质行、备注插入行）
 static func desc_params(obj: Dictionary, type: int) -> Array:
 	var normal := quality_color_text(obj)
+	var orb_color := XOrbs.orb_name_color(obj) if type == 0 else Color.TRANSPARENT
+	var orb_rank := 0
+	if orb_color.a > 0.0:
+		orb_rank = int(XOrbs.spec(int(obj.id)).rank)
+		normal = "#" + orb_color.to_html(false)
 	var name := str(obj.get("name", ""))
 	var desc := XTianqiAffixText.desc_base_of(obj) if (type == 1 or type == 2) else str(obj.get("description", ""))
 	if obj.has("_tq_note_says_all"):  # T949 深渊六式的书：逐行说明已经写全，description 那句是给货架和背包的，这里不重复
@@ -319,7 +324,9 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 	_extra_row(rows, pos, "<pos=AD text=品质：%s size=18 color=normalcolor line=false align=0>" % XQuality.grade_name(obj), normal)
 	# 西游 v0.15 Q.labelRows：所有「品质：」行换成七档名称，装备带标签（品质：不朽（传家宝））
 	var label := "品质：" + XQuality.label(obj, ["item", "weapon", "armor", "skill"][type])
-	if type == 3:
+	if orb_rank > 0:
+		label = "品阶：" + XOrbs.tier_name(orb_rank)
+	elif type == 3:
 		label = XWeakChallenge.quality_label(obj, label)  # 弱者挑战 getItemExtraDescParams2 包装：10357 写「品质：神话」
 	var color_code := RegEx.create_from_string("(?i)\\\\c\\[\\d+\\]")
 	for r in rows:

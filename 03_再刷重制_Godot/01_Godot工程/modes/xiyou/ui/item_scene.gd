@@ -69,6 +69,8 @@ var help_card: XHelpCard
 var gear_filter := {}
 var toolbar: HBoxContainer
 var search_panel: XGearSearch
+var orb_search: XTextPrompt
+var orb_query := ""
 var power_page: XPowerForget
 var gear_detail: XGearDetail
 static var DETAIL_V043 := true
@@ -157,15 +159,39 @@ func _ready() -> void:
 	_refresh()
 
 
-# ---- 装备检索（Codex 网页覆盖层）----
+# ---- 背包检索 ----
+func can_search_orbs() -> bool:
+	return _mode in ["category", "list"] and _symbol() == "item" and XTianqiOrbs.on()
+
+
 func open_search() -> void:
-	if search_panel != null or power_page != null:
+	if search_panel != null or orb_search != null or power_page != null:
 		return
 	toolbar.visible = false
 	help_card.visible = false
+	# 从简：装备检索的词条、部位和排序只适合装备，宝珠只用现有单行输入框。
+	if can_search_orbs():
+		orb_search = XTextPrompt.new()
+		orb_search.setup("检索宝珠（输入本名或品阶）", orb_query)
+		orb_search.closed.connect(_orb_search_closed)
+		add_child(orb_search)
+		return
 	search_panel = XGearSearch.open(self, XGearQuery.collection(XState.current))
 	search_panel.applied.connect(_apply_filter)
 	search_panel.closed.connect(_search_closed)
+
+
+func _orb_search_closed(text: String) -> void:
+	if orb_search == null:
+		return
+	if orb_search.submitted:
+		orb_query = text.strip_edges()
+		_index = 0
+		_top = 0
+	orb_search.queue_free()
+	orb_search = null
+	toolbar.visible = true
+	_refresh()
 
 
 func _search_closed() -> void:
@@ -186,6 +212,7 @@ func _apply_filter(f: Dictionary) -> void:
 
 func clear_filter() -> void:
 	gear_filter = {}
+	orb_query = ""
 	XGearSearch.filter = XGearQuery.default_view()
 	_index = 0
 	_top = 0
@@ -204,10 +231,11 @@ func entries() -> Array:
 	var sym := _symbol()
 	var out := []
 	if sym in ["item", "consumable", "keyItem"]:
+		var query := orb_query if sym == "item" and XTianqiOrbs.on(s) else ""
 		var ikey := []
 		if CACHE_ITEM_ENTRIES and XItemMarks.LIST_ONLY_NAMES:
 			ikey = [s.get_instance_id(), sym, s.items.size(), s.items.hash(), str(s.flags.get("TopItem", [])), str(s.flags.get("ItemSpLock", [])),
-				XAlienHide.active(), XTianqiPetHide.active(s)]
+				XAlienHide.active(), XTianqiPetHide.active(s), query]
 			if ikey == _item_key:
 				return _item_cache
 		var ids := s.items.keys().map(func(k): return int(k))
@@ -215,6 +243,8 @@ func entries() -> Array:
 		for id in ids:
 			var rec := XDB.rec("Items", id)
 			if rec.is_empty() or s.item_count(id) <= 0:
+				continue
+			if query != "" and (XOrbs.spec(id).is_empty() or not XOrbs.plain_name(id, s).contains(query)):
 				continue
 			var itype := int(rec.get("itypeId", 1))
 			if (sym == "item" and itype == 1) or (sym == "keyItem" and itype == 2) or (sym == "consumable" and bool(rec.get("consumable", false))):
@@ -391,7 +421,7 @@ func _refresh() -> void:
 	bulk_buttons.queue_redraw()
 	if toolbar != null:
 		var gear := entries().filter(func(e): return XItemMarks.is_gear(e.rec)).size()
-		(toolbar.get_child(0) as Button).text = XGearSearch.toolbar_label(not gear_filter.is_empty(), gear)
+		(toolbar.get_child(0) as Button).text = "检索宝珠" if can_search_orbs() else XGearSearch.toolbar_label(not gear_filter.is_empty(), gear)
 	_update_help()
 	if skin != null:
 		skin.sync()
@@ -668,7 +698,7 @@ static func _current_max(c: XMVCanvas, label: String, cur: float, mx: float, x: 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		_touched = false
-	if search_panel != null or power_page != null:
+	if search_panel != null or orb_search != null or power_page != null:
 		return
 	if not _treasure.is_empty():
 		_treasure_input(event)
@@ -1364,7 +1394,7 @@ func _paint_notice() -> void:
 
 # ---- 鼠标：先选中再点确定；右键取消；滚轮滚动 ----
 func _gui_input(event: InputEvent) -> void:
-	if search_panel != null or power_page != null:
+	if search_panel != null or orb_search != null or power_page != null:
 		return
 	if _bulk.is_empty() and not _bulk_busy and gear_shown() and gear_detail.mouse(event):
 		accept_event()
