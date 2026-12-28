@@ -152,6 +152,12 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			continue  # 无法战斗、元素效果（XTianqiElementEffects.state_detail 自己就是结算同源）
 		_wear(a, [id])
 		_wear(foe, [id])
+		# 动态减疗面板按刚挂上的回合数显示，便于与无持有者的初始说明对照。
+		var live_heal_cut := C.state_fx_on() and XTianqiCombat.HEAL_REC_UNIFY and not XTianqiSkills.heal_cut_cfg(id).is_empty()
+		if live_heal_cut:
+			var turns := int(st.get("maxTurns", 2))
+			a.state_turns[id] = turns
+			foe.state_turns[id] = turns
 		var tip := XTianqiStateTip.effect_text(st, XTianqiStateTip.TARGET_SELF)
 		var eng := str(XTianqiBase.abs_entry("state_shuxing", id).get("new", {}).get("mode", "")) == "raw"
 		var rows := XPartyStatusPanel.rows_for(a).filter(func(r): return r.id is int and r.id == id)
@@ -160,6 +166,9 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 		for r in XBossStatus.entries(foe):
 			if r.id is int and r.id == id:
 				boss = str(r.description)
+		if live_heal_cut:
+			a.state_turns.erase(id)
+			foe.state_turns.erase(id)
 		var card := C.state_effect(st, true)
 		var capped := func(t: String) -> bool: return t.contains(BOSS_CAP) or t.contains(BOSS_CAP_LIFE)
 		if capped.call(tip) or capped.call(page) or capped.call(card):  # 挂在自己人身上的弹窗、状态页、装备卡都不写首领封顶（含 43、643、644 混合那句）
@@ -182,9 +191,11 @@ func _sweep(a: XActor, foe: XEnemy, ids: Array, _tune: bool) -> Dictionary:
 			card = card.trim_prefix("每层")
 		if tip == "" and page == str(st.name).strip_edges():
 			tip = page  # 说明只有名字的不弹窗
-		if page != "" and page != tip or card != "" and card != tip or (page != "") != XSideStatus.visible_state(st):
+		var live_prefix := "当前" if live_heal_cut else ""
+		var boss_card := C.state_effect(st, false, true).trim_prefix("每层")
+		if page != "" and page != live_prefix + tip or card != "" and card != tip or (page != "") != XSideStatus.visible_state(st):
 			bad["五处同一句"].append([id, tip, page, card])
-		elif boss != "无说明" and C.state_effect(st, false, true).trim_prefix("每层") not in ["", boss.trim_prefix("每层")]:
+		elif boss != "无说明" and boss_card != "" and boss.trim_prefix("每层") != live_prefix + boss_card:
 			bad["五处同一句"].append([id, "首领", boss])
 		var xt := _read(tip, XP)
 		if range(1, 7).any(func(i): return absf(float(xt[i]) - 1.0 - (a.traits_sum(22, i) - b22[i])) > 0.0006):
