@@ -328,6 +328,8 @@ func _floor30() -> void:
 		for i in 8:
 			same = same and absf(got[i] - float(g.params[i])) <= maxf(1.0, float(g.params[i]) * 0.00001)
 		_check("params8_%d" % cleared, same and e.mp == e.mmp, [got, g.params, e.mp])
+		_check("incoming_rates_%d" % cleared, is_equal_approx(e.pdr, g.pdr) and is_equal_approx(e.mdr, g.mdr),
+			[e.pdr, g.pdr, e.mdr, g.mdr])
 		_check("enemy_floor_%d" % cleared, XTianqiCombat.enemy_floor(e) == cleared, XTianqiCombat.enemy_floor(e))
 		_check("brand_boss_%d" % cleared, XTianqiBrandRealm.is_boss_attacker(e), e.boss_difficulty_boss)
 		var facts := XTianqiBrand.facts_of(logic, s)
