@@ -369,6 +369,15 @@ func _run() -> void:
 	_check("t966_xy_709_still_sold", XShopStock.prepare_policy([[0, 709, 0, 0]]).size() == 1 and not XTianqiSlotSwap.hides(106, 20))
 	var xy_sug := XGuide.panel_suggestions(x, ay, {"now": {"cri": 0.0, "hit": 0.0, "crit": 0.0, "settle": 1.0}, "diff": {"atk": 1.0, "mat": 1.0}})
 	_check("t966_xy_guide_unchanged", xy_sug.any(func(r): return str(r.get("text", "")).contains("宝珠·鹰眼")), xy_sug)
+	await _check_t966_storage_order(x, [2947, 2952, 2951], "xy")
+	var xy_bag := XItemScene.new()
+	xy_bag.orb_query = "神耀"
+	_check("t966_xy_no_orb_search", not xy_bag.can_search_orbs()
+		and xy_bag.entries().any(func(e): return int(e.rec.id) == 2947))
+	xy_bag.free()
+	var xy_help := XHelpCard.desc_params(XDB.rec("Items", 2947), 0)
+	_check("t966_xy_help_quality", xy_help.any(func(r): return str(r[0]).begins_with("品质："))
+		and not xy_help.any(func(r): return str(r[0]).begins_with("品阶：")))
 
 	XState.current = null
 	XTextFix.sync_mode()
@@ -451,6 +460,21 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 			ui_corpus.append(desc)
 			ui_corpus.append(note)
 	_check("t966_90_orbs_exact", orb_bad.is_empty(), orb_bad.slice(0, 6))
+	var orb := XDB.rec("Items", 2947)
+	var orb_color := XUiSkin.quality_color(1)
+	var armor := XDB.rec("Armors", 2947)
+	var weapon := XDB.rec("Weapons", 1).duplicate()
+	weapon["id"] = 2947
+	weapon["meta"] = {"quality": "9"}
+	_check("t966_orb_color_typed", XQuality.list_color(orb) == orb_color and XTreasurePopup.name_color(orb) == orb_color)
+	_check("t966_same_id_weapon_keeps_color", XQuality.list_color(weapon) == XQuality.color(weapon)
+		and XTreasurePopup.name_color(weapon) == XUiSkin.quality_color(XQuality.show_grade(weapon)))
+	_check("t966_same_id_armor_keeps_color", XQuality.list_color(armor) == XQuality.color(armor)
+		and XTreasurePopup.name_color(armor) == XUiSkin.quality_color(XQuality.show_grade(armor)))
+	var help := XHelpCard.content(orb)
+	var rank_rows := help.filter(func(r): return str(r[0]).contains("品阶：裂纹"))
+	_check("t966_legacy_orb_help_tier", rank_rows.size() == 1 and XHelpCard._css(str(rank_rows[0][2])) == orb_color
+		and not help.any(func(r): return str(r[0]).contains("品质：")), rank_rows)
 
 	# 逐颗核对 5 枚神秘珠（3027..3031）
 	var band_bad := []
@@ -568,6 +592,21 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	await get_tree().process_frame
 	var sell_ids: Array = shop_sell._make_sell_data().map(func(e): return int(e.rec.get("id", 0)))
 	shop_sell.queue_free()
+	bag_sort.open_search()
+	bag_sort.orb_search.edit.text_submitted.emit("斩铁")
+	var found_by_name := bag_sort.entries().map(func(e): return int(e.rec.id))
+	bag_sort.open_search()
+	bag_sort.orb_search.closed.emit("")
+	var kept_on_cancel := bag_sort.orb_query == "斩铁"
+	bag_sort.open_search()
+	bag_sort.orb_search.edit.text_submitted.emit("神耀")
+	var found_by_tier := bag_sort.entries().map(func(e): return int(e.rec.id))
+	bag_sort.open_search()
+	bag_sort.orb_search.edit.text_submitted.emit("")
+	var cleared := bag_sort.entries().map(func(e): return int(e.rec.id)) == bag_ids
+	_check("t966_search_orb_name", found_by_name == [2951, 2950, 2949, 2948, 2947], found_by_name)
+	_check("t966_search_orb_tier", found_by_tier == [2951], found_by_tier)
+	_check("t966_search_cancel_and_clear", kept_on_cancel and cleared)
 	bag_sort.queue_free()
 	await get_tree().process_frame
 	var orb_shop_chk := XOrbShop.new()
@@ -686,3 +725,27 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	]
 	var leaked := forbidden.filter(func(w): return joined_corpus.contains(w))
 	_check("t966_no_old_names_in_tianqi_ui", leaked.is_empty(), leaked)
+	await _check_t966_storage_order(s, [2951, 2947, 2952], "tq")
+
+
+func _check_t966_storage_order(s: XState, expected: Array, mode: String) -> void:
+	XWarehouse.create(s, "<宝珠排序试仓:10>")
+	var ids := [2947, 2952, 2951]
+	for id in ids:
+		s.gain_item(id, 1)
+		XWarehouse.deposit(s, "item", XDB.rec("Items", id))
+	var stored := XWarehouse.stored(s, "item").map(func(e): return int(e.rec.id))
+	_check("t966_%s_warehouse_withdraw_order" % mode, stored == expected, stored)
+	var shop := XOrbShop.new()
+	add_child(shop)
+	await get_tree().process_frame
+	for id in ids:
+		s.gain_item(id, XOrbs.MAX_ITEMS)
+		s.orb_state.returns["item %d" % id] = 1
+	shop.returns_menu()
+	var rows: Array = shop.tree.rows if shop.tree != null else shop.choice.rows
+	var pending := rows.filter(func(r): return r.get("key") == "gem")
+	var actual := pending.map(func(r): return XOrbs._return_id(str(r.token)))
+	_check("t966_%s_pending_returns_order" % mode, actual == expected, actual)
+	shop.queue_free()
+	await get_tree().process_frame

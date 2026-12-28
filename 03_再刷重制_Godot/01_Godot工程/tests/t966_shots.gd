@@ -1,7 +1,7 @@
 extends Node
 ## T966 实机截图脚本（静默运行）：
 ##   占槽.py --label t966 -- perl -e "alarm 600; exec @ARGV" -- 07_开发环境/godot --audio-driver Dummy --path 01_Godot工程 res://tests/t966_shots.tscn -- --out=<目录>
-## 产 6 张图：宝珠坊首页、共鸣图谱、背包宝珠说明、装备镶孔、神秘珠鉴定结果、手机宽度宝珠坊。
+## 加 --r3 只截背包检索、仓库取出和原版界面的宝珠说明。
 
 const TestEnv := preload("res://tests/xiyou_test_env.gd")
 
@@ -95,6 +95,10 @@ func _run() -> void:
 	await _set_size(Vector2i(1280, 720))
 
 	var s := _make_state()
+	if "--r3" in OS.get_cmdline_user_args():
+		await _r3_shots(s)
+		get_tree().quit.call_deferred(0)
+		return
 
 	# 1) 宝珠坊首页
 	var shop := XOrbShop.new()
@@ -230,6 +234,45 @@ func _run() -> void:
 
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 	get_tree().quit.call_deferred(0)
+
+
+func _r3_shots(s: XState) -> void:
+	var bag := XItemScene.new()
+	add_child(bag)
+	bag._mode = "list"
+	bag._refresh()
+	await _frames()
+	var search := InputEventKey.new()
+	search.pressed = true
+	search.physical_keycode = KEY_X
+	bag._unhandled_input(search)
+	await _frames()
+	bag.orb_search.edit.text = "神耀"
+	bag.orb_search.edit.text_submitted.emit(bag.orb_search.edit.text)
+	await _save("10_bag_orb_search.png")
+	bag.queue_free()
+	await _frames()
+
+	XWarehouse.create(s, "<装备道具仓库:30>")
+	for id in [2947, 2956, 2951, 2949, 2948, 2950]:
+		XWarehouse.deposit(s, "item", XDB.rec("Items", id))
+	var warehouse := XWarehouseScene.new()
+	add_child(warehouse)
+	warehouse.mode = "list"
+	warehouse.index = 0
+	warehouse._refresh()
+	await _save("11_warehouse_withdraw.png")
+	warehouse.queue_free()
+	await _frames()
+
+	XUiSkin.ENABLED = false
+	var legacy := XItemScene.new()
+	add_child(legacy)
+	legacy._mode = "list"
+	legacy._index = legacy.entries().find_custom(func(e): return int(e.rec.id) == 2951)
+	legacy._refresh()
+	await _save("12_legacy_orb_hover.png")
+	legacy.queue_free()
 
 
 func _make_five_color_panel() -> Control:

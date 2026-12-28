@@ -274,14 +274,14 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 	var orb_rank := 0
 	if orb_color.a > 0.0:
 		orb_rank = int(XOrbs.spec(int(obj.id)).rank)
-		normal = "#" + orb_color.to_html(false)
 	var name := str(obj.get("name", ""))
 	var desc := XTianqiAffixText.desc_base_of(obj) if (type == 1 or type == 2) else str(obj.get("description", ""))
 	if obj.has("_tq_note_says_all"):  # T949 深渊六式的书：逐行说明已经写全，description 那句是给货架和背包的，这里不重复
 		desc = ""
 	var rows := []
 	var pos := [1, 2, 2, 2, 2]
-	rows.append([name, NAME_SIZE, normal, name != "", 1])
+	var name_color := "#" + orb_color.to_html(false) if orb_rank > 0 else normal
+	rows.append([name, NAME_SIZE, name_color, name != "", 1])
 	rows.append([desc, DESC_SIZE, normal, desc != "", null])
 	var terms: Dictionary = XDB.system().get("terms", {})
 	match type:
@@ -333,6 +333,8 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 		var plain := color_code.sub(str(r[0]), "", true)
 		if plain.begins_with("品质：") or plain.begins_with("品质:"):
 			r[0] = label
+			if orb_rank > 0:
+				r[2] = name_color
 	for r in rows:
 		r[0] = _terms(str(r[0]))
 	if WHITE_STATS_FIRST and (type == 1 or type == 2):

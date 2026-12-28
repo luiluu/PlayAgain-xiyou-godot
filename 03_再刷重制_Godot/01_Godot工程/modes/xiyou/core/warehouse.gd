@@ -115,7 +115,7 @@ static func stored(s: XState, cat: String) -> Array:
 			if not rec.is_empty():
 				out.append({"rec": rec, "qty": int(w.qtty[cat].get(str(int(v)), 0))})
 	if cat in ["item", "keyItem"] and XTianqiOrbs.on(s):
-		out.sort_custom(func(a, b): return XOrbs.sort_key(int(a.rec.id), s) < XOrbs.sort_key(int(b.rec.id), s))
+		out.sort_custom(func(a, b): return XOrbs.sort_key(int(a.rec.get("id", 0)), s) < XOrbs.sort_key(int(b.rec.get("id", 0)), s))
 	return out
 
 
