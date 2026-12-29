@@ -6,7 +6,7 @@ extends "res://tests/virtual_player/virtual_player.gd"
 
 const LINE_INDEX := {"war": 0, "death": 1, "plague": 2, "famine": 3}
 const SAVE_EVERY := 5
-const HP_UP := 5.0e9
+const HP_UP := 5.0e12               # 比攻击高五十倍：中了魅惑、混乱互打时也不能一刀打死自己人
 const ATK_UP := 1.0e11
 const HELP_MAX := 1.0e13
 ## 开局福利：[宿主事件号, 选单条目]。每样跑两趟，第二趟还能领到同样的东西就记「重复给」
@@ -276,6 +276,7 @@ func _act_climb(obs: Dictionary) -> void:
 			_close_row("过层")
 		elif before >= 0:
 			_close_row("读档退回")
+			_door_id = 0                  # 证道输了是删档重开，旧的塔门号不作数
 	if XTianqiSummit.top_cleared(st):
 		_check_end(st)
 		if _saved_dict.is_empty() and not _story_seen.has("end"):
