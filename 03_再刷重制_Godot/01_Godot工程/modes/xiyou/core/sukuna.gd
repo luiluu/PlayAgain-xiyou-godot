@@ -516,7 +516,7 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 		return logs
 	var hit: bool = used and landed
 	var layers := int(cast.layers) if not cast.is_empty() else int(target_data(t).layers)
-	if hit and slash(id) and layers >= 2:
+	if hit and slash(id) and layers >= 2 and not XTianqiAttackLine.seg_tail(logic, skill):
 		_wound(logic, t)
 	if not cast.is_empty() and hit:
 		cast.hit = true

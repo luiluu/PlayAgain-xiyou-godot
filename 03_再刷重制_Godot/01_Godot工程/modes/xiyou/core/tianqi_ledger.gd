@@ -1402,21 +1402,8 @@ static func nine_attack_times(a) -> float:
 	return maxf(v, 0.0)
 
 
-## ---- 装备攻次封顶（T773，D339；设计稿 8.1 第 1 条）----
-## 装备给的「攻击次数 +N」合计最多 EQUIP_EXTRA_HITS_CAP：破印兵器 attack_times、词条「连击」、装备自带的特性 34、七印红印 extra_hits。
-## 前三样走 XActor.attack_times_add（普攻和读攻击次数的招），红印走 XTianqiQiyinEffects.repeats（所有伤害招）：
-## 同一招两边都会走到时，红印只补前面没占满的。角色、职业、技能、状态自带的特性 34 和各角色自己的段数不算、不封。
-## EQUIP_HITS＝false：回到封顶前（两边各加各的，破印兵器不加）
-static var EQUIP_HITS := true
-static var EQUIP_EXTRA_HITS_CAP := 1
-
-
-static func equip_hits_on() -> bool:
-	return EQUIP_HITS and active()
-
-
-## 特性 34 里来自装备的、不是装备的两份
-static func _attack_times_split(a) -> Array:
+## 特性 34 里来自装备的、不是装备的两份 [装备, 自带]
+static func attack_times_split(a) -> Array:
 	var gear := 0.0
 	var own := 0.0
 	for o in a.trait_objects():
@@ -1432,42 +1419,9 @@ static func _attack_times_split(a) -> Array:
 	return [gear, own]
 
 
-## 装备攻次（不含红印），已封顶
-static func equip_attack_times(a) -> int:
-	return _cap_equip_hits(a, float(_attack_times_split(a)[0]))
-
-
-static func _cap_equip_hits(a, gear: float) -> int:
-	return clampi(floori(gear + XTianqiAffixBattle.attack_times(a) + float(XTianqiBreaker.fx(a, "attack_times").get("value", 0)) + float(XTianqiAbyssWeapons.attack_times(a))), 0, EQUIP_EXTRA_HITS_CAP)
-
-
-## XActor.attack_times_add：自带的＋封顶后的装备攻次
-static func attack_times(a) -> float:
-	var sp := _attack_times_split(a)
-	var own := maxf(0.0, float(sp[1]))
-	if XTianqiAttackLine.OWN_CAP:
-		own = minf(own, 1.0)  # T863：自带攻次封顶 1，负数按 0
-	return own + float(_cap_equip_hits(a, float(sp[0])))
-
-
-## 这一招段数里已经含装备攻次的：普攻、渡鸦冥羽；黄泉、镜流、流萤的招段数整个换掉，前面加的不剩
-static func _counts_attack_times(a, skill: Dictionary) -> bool:
-	if XYomiJingliu._j_action(a, skill) or XYomiJingliu._yomi_action(a, skill) or XLiuying._action(a, skill):
-		return false
-	return a.is_attack(skill) or XRaven.own(a) and int(skill.get("id", 0)) == XRaven.FEATHER
-
-
-## 红印这一招还能补几段（seal：红印给的次数）
-static func seal_hits(a, skill: Dictionary, seal: int) -> int:
-	if seal <= 0 or not equip_hits_on():
-		return seal
-	return seal_room(a, seal, skill) if _counts_attack_times(a, skill) else mini(EQUIP_EXTRA_HITS_CAP, seal)
-
-
-## 段数里已经含装备攻次时，红印还能补几段
-static func seal_room(a, seal: int, skill := {}) -> int:
-	var used := equip_attack_times(a) + (XTianqiAttackLine.zhihu_adds(a, skill) if not skill.is_empty() else 0)  # T863：指虎的 +1 也占装备那一格
-	return maxi(0, mini(EQUIP_EXTRA_HITS_CAP, used + seal) - used)
+## 自带的攻击次数（角色、职业、技能、状态合计净额）：0 或 1，负的按 0（T863）
+static func own_attack_times(a) -> int:
+	return clampi(floori(attack_times_split(a)[1]), 0, 1)
 
 
 ## 天启篇的特性 61 号 0 几率表 ＋ 留下的 <passiveAPLUS>（同 XActor.action_plus_set 前半段的次序）

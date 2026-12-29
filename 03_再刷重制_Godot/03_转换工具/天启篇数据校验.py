@@ -1523,8 +1523,12 @@ def skill_rework_rules(table: dict) -> list:
     al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
     pos = lambda v, hi: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi
     if al is not None:
-        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
-            bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
+        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('ramp_max_pct'), 100)):
+            bad.append('attack_line 的 lianji_pct 要 1～200、ramp_max_pct 要 1～100 的整数')
+        pool = al.get('gear_pool')  # T977 装备池优先级表
+        if not isinstance(pool, list) or not all(isinstance(g, list) and len(g) == 2 and pos(g[1], 200) for g in pool) \
+                or sorted(g[0] for g in pool) != ['bone', 'combo', 'seal', 'trait', 'zhanfeng', 'zhihu']:
+            bad.append('attack_line/gear_pool（T977）要 [[来源, 1～200 整数], …]，trait、combo、zhihu、bone、zhanfeng、seal 各一条：%r' % (pool,))
         rp = al.get('replace', {})
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))

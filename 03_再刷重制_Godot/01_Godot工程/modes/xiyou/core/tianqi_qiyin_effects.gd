@@ -486,25 +486,17 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 			var low = _lowest(logic.actors)
 			if low != null:
 				low.add_shield(cost)
-	if bool(un.double_armed) and not u.is_attack(skill) and not (XTianqiLedger.uncap_actions_on() and bool(XTianqiSkills.spec(int(skill.get("id", 0))).get("no_recast", false))):  # T826 R2：不参与再释放的招不用掉这次机会
+	if bool(un.double_armed) and not u.is_attack(skill) and not logic.unleashed(u) and not (XTianqiLedger.uncap_actions_on() and bool(XTianqiSkills.spec(int(skill.get("id", 0))).get("no_recast", false))):  # T826 R2：不参与再释放的招不用掉这次机会
 		un.double_armed = false
 		f.double = true
 
 
-## 非连段序列的段数（每个目标）：战流派攻击次数 +1；最后一段记给大刀阔斧
+## 记下这一招每个目标打几段（大刀阔斧认最后一段）。红印只给普攻攻击速度，在 XTianqiAttackLine 的装备池里算；技能不加段（T977）
 static func repeats(logic, u, skill: Dictionary, n: int) -> int:
 	if not _active(logic) or not (u is XActor) or not _is_damage(skill) or int(_store(logic).depth) > 0:
 		return n
-	n += XTianqiLedger.seal_hits(u, skill, int(_p(logic, u, "extra_hits").get("value", 0)))  # T773：装备攻次合计封顶
 	_store(logic).act.planned = maxi(1, n)
 	return n
-
-
-## 攻次已经算好（attack_times_add）、自己重建段数的招（甚尔主技能）：红印在装备攻次封顶里还能补几段
-static func seal_extra(logic, u, skill: Dictionary) -> int:
-	if logic == null or not XTianqiLedger.equip_hits_on() or not _active(logic) or not (u is XActor) or not _is_damage(skill) or int(_store(logic).depth) > 0:
-		return 0
-	return XTianqiLedger.seal_room(u, int(_p(logic, u, "extra_hits").get("value", 0)), skill)
 
 
 ## 目标死了还剩段：战真印把剩下的段转给另一个活着的敌人；没有返回 null
@@ -552,30 +544,10 @@ static func before_apply(logic, u, skill: Dictionary, t) -> void:
 	f.cur_hp = t.hp
 
 
-## 每次 apply 之后：段数、疫、判决、落星、击杀记录、补疫穿透、处决、普攻回血、默印 3 件庇护
-static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
-	fu_mark(logic, u, t, r)
-	if not _active(logic) or u == null or t == null:
-		return
-	if XTianqiLedger.is_recast(logic):
-		return  # T826 R1：再释放窗口不触发七印击杀记录、疫／判决／落星／处决等追加钩子
+## 按「命中一次」算的：攒段、疫、判决、落星、少动一次、处决
+static func _per_hit(logic, u, skill: Dictionary, t, r: Dictionary, f: Dictionary) -> void:
 	var st := _store(logic)
-	var f: Dictionary = st.act
-	var hit := not bool(r.get("missed", false)) and not bool(r.get("evaded", false))
 	var hp_dmg := float(r.get("hp", 0.0))
-	# 被攻击时的判决（殉印 5 件）：敌人这次行动打中持有者，反击一次
-	if u is XEnemy and t is XActor and hit and hp_dmg > 0.0 and _has(logic, t, "judgment:on_hit") and t.is_alive():
-		if not f.is_empty() and not f.hit_on_holder.has(t):
-			f.hit_on_holder[t] = true
-			_lose_hp(logic, u, floorf(XTianqiNoX6.scale_direct(t, u, floorf(t.mhp * float(_p(logic, t, "judgment:on_hit").max_hp_pct) / 100.0) * XTianqiResist.mech_rate(logic, t, u, "qiyin:judgment"))), st.logs)  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
-	if not (u is XActor) or f.is_empty() or not is_same(f.u, u):
-		return
-	if t is XActor:
-		if hit and _has(logic, u, "support_ally_dmg_taken_pct") and not is_same(t, u) and (int(skill.get("damage", {}).get("type", 0)) == 3 or _adds_buff(skill)):
-			_unit(logic, t).ward = int(_p(logic, u, "support_ally_dmg_taken_pct").turns) + 1
-		return
-	if not hit or not _is_damage(skill):
-		return
 	f.hits = int(f.hits) + 1
 	f.per_target[t] = int(f.per_target.get(t, 0)) + 1
 	if not f.targets.has(t):
@@ -617,6 +589,34 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			XTianqiHpAudit.note_target_dep_of(logic, t, "qiyin:execute_normal")
 		_lose_hp(logic, t, t.hp, st.logs)
 		fu_mark(logic, u, t, r)  # T243（T240 复核 P3-2）：灰镰处决同上，补记致命一击
+
+
+## 每次 apply 之后：段数、疫、判决、落星、击杀记录、补疫穿透、处决、普攻回血、默印 3 件庇护
+static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
+	fu_mark(logic, u, t, r)
+	if not _active(logic) or u == null or t == null:
+		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放窗口不触发七印击杀记录、疫／判决／落星／处决等追加钩子
+	var st := _store(logic)
+	var f: Dictionary = st.act
+	var hit := not bool(r.get("missed", false)) and not bool(r.get("evaded", false))
+	var hp_dmg := float(r.get("hp", 0.0))
+	# 被攻击时的判决（殉印 5 件）：敌人这次行动打中持有者，反击一次
+	if u is XEnemy and t is XActor and hit and hp_dmg > 0.0 and _has(logic, t, "judgment:on_hit") and t.is_alive():
+		if not f.is_empty() and not f.hit_on_holder.has(t):
+			f.hit_on_holder[t] = true
+			_lose_hp(logic, u, floorf(XTianqiNoX6.scale_direct(t, u, floorf(t.mhp * float(_p(logic, t, "judgment:on_hit").max_hp_pct) / 100.0) * XTianqiResist.mech_rate(logic, t, u, "qiyin:judgment"))), st.logs)  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
+	if not (u is XActor) or f.is_empty() or not is_same(f.u, u):
+		return
+	if t is XActor:
+		if hit and _has(logic, u, "support_ally_dmg_taken_pct") and not is_same(t, u) and (int(skill.get("damage", {}).get("type", 0)) == 3 or _adds_buff(skill)):
+			_unit(logic, t).ward = int(_p(logic, u, "support_ally_dmg_taken_pct").turns) + 1
+		return
+	if not hit or not _is_damage(skill):
+		return
+	if not XTianqiAttackLine.is_tail(logic):  # 尾击不攒段、不叠疫、不引判决落星处决；下面的回血按伤害、击倒照记
+		_per_hit(logic, u, skill, t, r, f)
 	# 无字：普攻后给生命最低的队友回这次伤害的一成
 	var heal := _p(logic, u, "normal_attack_heal_lowest")
 	if not heal.is_empty() and u.is_attack(skill) and hp_dmg > 0.0:
@@ -724,7 +724,7 @@ static func end_action(logic, u, skill) -> Array:
 				logs.append_array(_derived(logic, u, u.attack_skill(), e, 1.0))  # derived:qiyin.hit_count_burst
 	# 弓与冠：单体技能再射一次
 	var rep := _p(logic, u, "single_skill_repeat")
-	if not rep.is_empty() and int(skill.get("scope", 0)) == 1 and not u.is_attack(skill) and _is_damage(skill) and not f.targets.is_empty():
+	if not rep.is_empty() and int(skill.get("scope", 0)) == 1 and not u.is_attack(skill) and not logic.unleashed(u) and _is_damage(skill) and not f.targets.is_empty():
 		if logic._float("qiyin_repeat") < float(rep.chance_pct) / 100.0:
 			var t = f.targets[0] if f.targets[0].is_alive() else _random_enemy(logic)
 			if t != null and XTianqiLedger.take_derived(logic, u, "qiyin.single_skill_repeat"):
@@ -975,7 +975,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		var f: Dictionary = st.act if not st.act.is_empty() and is_same(st.act.u, a) else {}
 		derived_scale = float(st.scale)
 		# LAZY_ATTACK：是不是普攻只影响三条（范围技、技能伤、封技普攻），三条都没有时它们的值都是 0，不去问 is_attack（只读，结果不变）
-		var need_kind := not LAZY_ATTACK or _has(logic, a, "aoe_skill_dmg_pct") or _has(logic, a, "skill_dmg_pct") or _has(logic, a, "silenced_normal_attack_dmg_pct")
+		var need_kind := not LAZY_ATTACK or _has(logic, a, "aoe_skill_dmg_pct") or _has(logic, a, "skill_dmg_pct") or _has(logic, a, "silenced_normal_attack_dmg_pct") or _has(logic, a, "combo_hit_ramp_pct")
 		var attack: bool = a.is_attack(item) if need_kind else false
 		var skillish := not attack or _has(logic, a, "normal_attack_as_skill") or XTianqiBreaker.attack_as_skill(a, item)
 		var es := _elements(item, a)
@@ -1023,7 +1023,8 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 			if bool(f.idle):
 				terms.append(["bonus", float(_p(logic, a, "idle_charge").get("dmg_pct", 0)) / 100.0])
 			var idx := int(f.per_target.get(b, 0))
-			terms.append(["bonus", int(f.hits) * float(_p(logic, a, "combo_hit_ramp_pct").get("value", 0)) / 100.0])
+			var ramp := int(_p(logic, a, "combo_hit_ramp_pct").get("value", 0))
+			terms.append(["bonus", (mini(logic._seg_set * ramp, int(XTianqiAttackLine._d().get("ramp_max_pct", 15))) if attack else int(f.hits) * ramp) / 100.0])  # 普攻按第几套涨，尾击照轮到的那档
 			var lh := _p(logic, a, "last_hit_mult")
 			if not lh.is_empty() and idx == int(f.planned) - 1:
 				terms.append(["bonus", float(lh.mult) - 1.0])  # 大刀阔斧末段 ×2 → 归池后 ＋100% 进③

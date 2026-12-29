@@ -163,7 +163,7 @@ static func _collect(v: Dictionary) -> Dictionary:
 			21: add.call("p%d" % id, x - 1.0)
 			22: add.call("x%d" % id, x)
 			23: raw["s%d" % id] = float(raw.get("s%d" % id, 1.0)) * x
-			33: add.call("spd", x)
+			33: pass  # T977：原版攻击速度没人读，启封不显示
 			11:
 				if st_elem_add:  # 启封我方状态元素承伤相加，不是相乘（XTianqiLedger.actor_element_rate）
 					raw["rate:%d" % id] = float(raw.get("rate:%d" % id, 1.0)) + (x - 1.0)

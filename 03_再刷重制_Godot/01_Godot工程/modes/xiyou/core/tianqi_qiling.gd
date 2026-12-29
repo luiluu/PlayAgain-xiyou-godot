@@ -550,6 +550,8 @@ static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dic
 		if not f.is_empty():
 			f.over[t] = [over, int(t.life_no)]
 	var main: bool = not f.is_empty() and bool(f.main) and f.skill is Dictionary and int(f.skill.get("id", -1)) == int(skill.get("id", 0)) and direct != false
+	if XTianqiAttackLine.is_tail(logic) and t.hp > 0.0:
+		return  # T977：尾击没打倒人就不算命中一次
 	if LISTENERS.is_empty():
 		return
 	var before: Dictionary = logic.views([t, u])

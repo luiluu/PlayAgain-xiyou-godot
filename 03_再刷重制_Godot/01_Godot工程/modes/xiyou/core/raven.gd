@@ -527,7 +527,7 @@ static func _meta(item) -> Dictionary:
 
 ## numRepeats 包装：冥羽连葬加额外攻击次数（取整）
 static func repeats(u, skill: Dictionary, n: int) -> int:
-	if own(u) and int(skill.get("id", 0)) == FEATHER and not XBattleLogic.is_item(skill):
+	if own(u) and int(skill.get("id", 0)) == FEATHER and not XBattleLogic.is_item(skill) and not XTianqiLedger.active():  # T977：启封攻击速度只管普攻；冥羽少的那段由 T978 补
 		return n + maxi(0, floori(u.attack_times_add()))
 	return n
 

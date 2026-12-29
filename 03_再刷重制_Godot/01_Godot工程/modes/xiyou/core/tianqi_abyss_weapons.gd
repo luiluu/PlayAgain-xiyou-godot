@@ -423,7 +423,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if t is XEnemy and is_damage(u, skill):  # 被护盾挡下的也算打中：有护盾就记扣盾前那个数（已过抗性），没有就记真掉的血
 		if not f.hits.has(t):
 			f.hits[t] = {"n": 0, "dmg": 0.0, "lost": 0.0, "fresh": int(logic._acted.get(t, 0)) == 0}
-		f.hits[t].n += 1
+		f.hits[t].n += 0 if XTianqiAttackLine.is_tail(logic) else 1
 		f.hits[t].dmg += maxf(maxf(0.0, hp), float(st.pre))
 		f.hits[t].lost += maxf(0.0, hp)  # 真掉的血：焚魂认血线用
 	elif t is XActor and (hp < 0.0 or str(f.effect.code) == "aegis"):  # 护佑：满血、没回到血的也算受到治疗技
@@ -607,7 +607,7 @@ static func blocks(logic, u, skill: Dictionary) -> bool:
 	return (silent(logic, u) or int(_unit(st, u).silent_turn) == int(logic.turn)) and XTianqiSkillCategory.tier_of(u, int(skill.get("id", 0))) == "tianji"
 
 
-## XTianqiLedger 装备攻次那一格（和词条连击、斩风、红印只算一次）
+## 装备池里杀戮之骨那一条（XTianqiAttackLine.gear_pct）
 static func attack_times(a) -> int:
 	return int(held(a).get("attack_times", 0))
 
@@ -624,10 +624,10 @@ static func bone_stage(logic, a) -> int:
 	return int(un.bone) % int(c.turns) + 1 if int(un.bone_turn) == int(logic.turn) - 1 and int(un.bone) > 0 else 1
 
 
-## XTianqiAttackLine.rate_of：第 3 回合额外一击按几成；0＝照原来的折扣
-static func bone_rate(a) -> float:
+## XTianqiAttackLine.disc_pct：第 3 回合外源攻击速度按几成；0＝照原来的折扣
+static func bone_pct(a) -> int:
 	var c := fx(a, "count_bone")
-	return float(c.full) / 100.0 if not c.is_empty() and bone_stage(XAlienBattle.active_logic(), a) == int(c.turns) else 0.0
+	return int(c.full) if not c.is_empty() and bone_stage(XAlienBattle.active_logic(), a) == int(c.turns) else 0
 
 
 # ---- 无视抗性、对护盾加伤 ----

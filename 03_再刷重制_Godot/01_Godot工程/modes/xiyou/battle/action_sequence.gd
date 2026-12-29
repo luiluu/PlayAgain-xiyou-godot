@@ -72,7 +72,6 @@ var _list: Array = []
 var per_target := 1
 var extra_tail: Array = []
 var _ti := -1
-var force_rate := -1.0
 ## 数值序列持有独立结果槽；嵌套时只共享当前战斗的Boss域。
 var _resources: XResourceContext
 ## T225 逐段结算：主行动的根序列才有（XBattleStream），每条 ACTION EFFECT 前停下等画面演到
@@ -275,6 +274,8 @@ func _command(name: String, args: Array) -> void:
 		if not XToji.effects(self, args):  # 甚尔 actionActionEffect 包装：主技能在第一条里逐段打完，之后的不打
 			_action_effect(args)
 		return
+	if _phase == "target" and _extra_at(_ti) > 0.0 and name != "IMMORTAL" and STATE_CMD.search(name) != null and (_extra_at(_ti) < 1.0 or name.begins_with("TP") or name.begins_with("MP")):
+		return  # T977：目标段每份都跑一遍；尾击那份不挂状态、不回血，外源的份都不再给平值 TP、MP
 	if name == "ACTION COMMON EVENT":
 		if XTianqiLedger.is_recast(logic):
 			return
@@ -430,7 +431,8 @@ func _action_effect(args: Array) -> void:
 	if not wsk.is_empty():
 		sk = wsk
 	_last_hit = false
-	var whole := _phase != "target" and not extra_tail.is_empty() and list == all_targets
+	var whole := _phase != "target" and per_target > 1 and list == all_targets
+	var per_set := XTianqiAttackLine.set_len(user, skill)
 	var li := -1
 	for t0 in list:
 		li += 1
@@ -451,15 +453,18 @@ func _action_effect(args: Array) -> void:
 				continue
 		var prev_seg := logic._extra_seg
 		var prev_rate := logic._extra_rate
-		var rate := _extra_at(li if whole else _ti if _phase == "target" else -1)
+		var at := li if whole else _ti if _phase == "target" else -1
+		var rate := _extra_at(at)
 		logic._extra_seg = int(sk.get("id", 0)) if rate > 0.0 else 0
 		logic._extra_rate = rate
+		logic._seg_set = at % per_target / per_set if at >= 0 else 0
 		var prev_gear = logic._gear_seg_user
 		logic._gear_seg_user = user if GEAR_SEG_NO_TP and GEAR_SEG_SKILLS.has(int(skill.get("id", 0))) and _in_gear_if() else null
-		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
+		var got: Array = logic.mark_views(logic._invoke(user, sk, t).filter(func(x): return not (x is Dictionary and x.has("tail_void"))))
 		logic._gear_seg_user = prev_gear
 		logic._extra_seg = prev_seg
 		logic._extra_rate = prev_rate
+		logic._seg_set = 0
 		for x in got:
 			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("user"), user) and not bool(x.get("missed", false)) and not bool(x.get("evaded", false)):
 				_last_hit = true
@@ -468,8 +473,6 @@ func _action_effect(args: Array) -> void:
 
 ## all_targets 的第 at 份是多打的那一段时的伤害比例，不是为 0
 func _extra_at(at: int) -> float:
-	if force_rate >= 0.0:
-		return force_rate
 	var i := at % per_target - (per_target - extra_tail.size()) if at >= 0 else -1
 	return float(extra_tail[i]) if i >= 0 else 0.0
 

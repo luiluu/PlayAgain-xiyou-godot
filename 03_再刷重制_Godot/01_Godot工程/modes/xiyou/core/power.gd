@@ -167,7 +167,7 @@ static func _traits(s: Dictionary, obj: Dictionary, attributes_included: bool) -
 				a[1] = 80.0; label = "异常免疫"
 		if code == 32:
 			a[2] = _clamp01(v) * 100.0; label = "攻击附加状态"
-		if code == 33:
+		if code == 33 and not XTianqi.active(XState.current):  # T977：没人读的字段，启封不计
 			a[0] = v * 2.0; label = "攻击速度"
 		if code == 34:
 			a[0] = v * 600.0; label = "额外攻击次数"
@@ -604,9 +604,7 @@ static func _vars() -> Array:
 static func _repeat_count(a: XActor, item: Dictionary) -> float:
 	var base := float(item.get("repeats", 1))
 	if int(item.id) == a.attack_skill_id():
-		if XTianqiAttackLine.set_hits(a, item) > 1:
-			base = 1.0  # 一整套多段的替换普攻：套数从 1 起算，effective 里乘回段数
-		base = XTianqiAttackLine.effective(null, a, item, base + XTianqiAttackLine.attack_add(a, item))
+		base = XTianqiAttackLine.effective(a, item, base + XTianqiAttackLine.attack_add(a, item))
 	var chance := 0.0
 	var by := "Zj" if int(item.get("stypeId", 0)) == 1 else "Mf" if int(item.get("stypeId", 0)) == 2 else ""
 	for o in a.equip_list() + a.skills() + a.states():

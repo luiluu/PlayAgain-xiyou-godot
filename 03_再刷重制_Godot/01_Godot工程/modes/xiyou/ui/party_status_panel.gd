@@ -290,7 +290,8 @@ static func trait_description(st: Dictionary) -> String:
 			61:
 				s = "额外行动概率 %d%%" % int(XPower.js_round(v * 100))
 			33:
-				s = "攻击速度 " + _js_num(v)
+				if not XTianqi.active(XState.current):  # T977：原版这个字段没人读，启封不显示，免得和普攻的攻击速度混
+					s = "攻击速度 " + _js_num(v)
 			34:
 				s = "额外攻击次数 " + _js_num(v)
 			11:

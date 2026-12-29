@@ -666,15 +666,16 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 				_apply_bonus_elem_damage(logic, st, u, dt, hp_dealt, pct, 9, "yinglie", r)
 
 			# 3. 寒渊（进攻支）：造成寒冰(3)伤害，使目标物攻、魔攻、敏捷降 pct%，持续 2 回合（首领减半）
-			if key == "hanyuan" and is_hp_hit and settled_elem == 3 and dt.is_alive():
+			var tail := XTianqiAttackLine.is_tail(logic)  # T977：尾击只带附伤，不挂降攻、震慑、护体
+			if key == "hanyuan" and not tail and is_hp_hit and settled_elem == 3 and dt.is_alive():
 				_apply_hanyuan(st, dt, pct)
 
 			# 8. 雷鸣：造成雷电(5)伤害或打出暴击，震慑敌方全体命中率降 pct%，持续 2 回合（首领减半）
-			if key == "leiming" and is_hp_hit and (settled_elem == 5 or bool(r.get("critical", false))):
+			if key == "leiming" and not tail and is_hp_hit and (settled_elem == 5 or bool(r.get("critical", false))):
 				_apply_leiming(logic, st, pct)
 
 			# 9. 曜岳：造成物理、大地(4)或神圣(8)伤害，自身物防、魔防、异常抗性提高 pct%，持续 2 回合
-			if key == "yaoyue" and is_hp_hit and (is_phys_hit or settled_elem == 4 or settled_elem == 8) and u.is_alive():
+			if key == "yaoyue" and not tail and is_hp_hit and (is_phys_hit or settled_elem == 4 or settled_elem == 8) and u.is_alive():
 				_apply_yaoyue(st, u, pct)
 
 	# ---- 二、敌人攻击我方（受击触发；持续伤害不经 apply，天然排除）----

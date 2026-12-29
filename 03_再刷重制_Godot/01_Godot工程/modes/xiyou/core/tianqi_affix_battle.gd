@@ -696,7 +696,8 @@ static func weapon_steal(logic, u, skill: Dictionary, heal: float) -> float:
 
 ## 每次 apply 之后：吸血、斩获、破绽、压制、回春
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
-	XTianqiAlienAffix.after_apply(logic, u, skill, t, r)  # 新异化词条「带毒」
+	if not XTianqiAttackLine.is_tail(logic):
+		XTianqiAlienAffix.after_apply(logic, u, skill, t, r)  # 新异化词条「带毒」
 	if not _active(logic) or not (u is XActor) or t == null:
 		return
 	var st := _store(logic)
@@ -712,18 +713,19 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if hit and dmg > 0.0 and not (t is XActor):
 		var ls := float(p.get("lifesteal", 0.0))
 		if ls > 0.0 and u.is_alive():
-			var cap := float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10))
+			var cap := float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)) * XTianqiAttackLine.tail_share(logic)  # T977：尾击的单段上限按份额收窄
 			var heal := floorf(minf(dmg * XTianqiNoX6.steal_mult(u) * ls / 100.0, u.mhp * cap / 100.0))  # 去全队 ×6：按 ×6 前的伤害算（O-470）
 			if CAPS_V16:
 				heal = _cast_steal(logic, u, skill, heal)
 			heal = XTianqiCombat.heal_amount(u, heal, "drain", logic.state)
 			if heal > 0.0:
 				u.hp = minf(u.mhp, u.hp + heal)
-		if p.has("expose"):
+		var tail := XTianqiAttackLine.is_tail(logic)
+		if p.has("expose") and not tail:
 			var tu := _unit(logic, t)
 			tu.expose = maxf(float(tu.expose) if int(tu.expose_turns) > 0 else 0.0, float(p.expose))
 			tu.expose_turns = int(XTianqiAffixTable.affix("expose").get("turns", 2))
-		if p.has("suppress"):
+		if p.has("suppress") and not tail:
 			var tu := _unit(logic, t)
 			tu.suppress = maxf(float(tu.suppress) if int(tu.suppress_turns) > 0 else 0.0, float(p.suppress))
 			tu.suppress_turns = int(XTianqiAffixTable.affix("suppress").get("turns", 2))
@@ -886,6 +888,8 @@ static func end_action(logic, u, skill) -> Array:
 	st.erase("recast_plan")
 	if int(st.depth) > 0 or cast.is_empty() or not is_same(cast.u, u) or not (u is XActor) or not (skill is Dictionary) or skill.is_empty():
 		return logs
+	if logic.unleashed(u):
+		return logs  # T977：普攻解放出来的招不引出再放
 	var cast_skill: Dictionary = cast.skill if uncap else skill
 	if not u.is_alive():
 		return logs

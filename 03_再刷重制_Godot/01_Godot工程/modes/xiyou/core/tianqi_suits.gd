@@ -1100,7 +1100,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		return
 
 	# 2. #12/#217 幸运女神赐福：打出暴击时回 10 TP（每回合最多 1 次）
-	if bool(r.get("critical", false)) and u is XActor and u.is_alive():
+	var tail := XTianqiAttackLine.is_tail(logic)  # T977
+	if bool(r.get("critical", false)) and u is XActor and u.is_alive() and not tail:
 		_try_lucky_tp(logic, st, u as XActor, "crit")
 
 	var dt: XBattler = r.get("hit_target", t) if r.get("hit_target") is XBattler else t
@@ -1161,7 +1162,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		# 4b. #196 冰冷套装：寒冰伤 20% 挂敏捷 -15%（2 回合、首领减半）；击倒敌人寒冰伤 +3% 最多 3 层（P2-4 口径：仅认常规直接结算 apply，不含 DOT 跳伤）
 		var ic := _active_sig_cfg(actor, "ice")
 		if not ic.is_empty():
-			if hp_skill and hp_dealt > 0.0 and (settled_elem == 3 or attack_elem == 3) and enemy.is_alive():
+			if not tail and hp_skill and hp_dealt > 0.0 and (settled_elem == 3 or attack_elem == 3) and enemy.is_alive():
 				var ch := int(ic.get("ice_slow_chance", 20))
 				if ch > 0 and logic._float("tianqi_suit_ice_slow") * 100.0 < float(ch) * XTianqiElementEffects.elem_through(logic, u, enemy, skill, 3, best_row):  # T891：看寒冰抗性
 					st.ice_slow[enemy] = {"turns": int(ic.get("ice_slow_turns", 2)), "pct": int(ic.get("ice_slow_agi_pct", 15))}
@@ -1176,7 +1177,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 
 		# 4c. #210 云压套装：造成常规直接伤害 30% 挂「云压」（目标受黑暗伤 +10%、2 回合、刷新不叠、首领减半；P2-4 口径：仅认常规直接结算 apply，不含 DOT 跳伤）
 		var yy := _active_sig_cfg(actor, "yunya")
-		if not yy.is_empty() and (hp_dealt > 0.0 or mp_dealt > 0.0) and enemy.is_alive():
+		if not tail and not yy.is_empty() and (hp_dealt > 0.0 or mp_dealt > 0.0) and enemy.is_alive():
 			var ych := int(yy.get("yunya_chance", 30))
 			if ych > 0 and logic._float("tianqi_suit_yunya") * 100.0 < float(ych) * XTianqiElementEffects.elem_through(logic, u, enemy, skill, 9, best_row):  # T891：看黑暗抗性
 				st.yunya[enemy] = {"turns": int(yy.get("yunya_turns", 2)), "pct": int(yy.get("yunya_dark_vuln", 10))}

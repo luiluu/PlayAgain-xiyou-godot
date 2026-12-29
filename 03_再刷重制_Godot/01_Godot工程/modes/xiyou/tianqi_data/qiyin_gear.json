@@ -29,7 +29,7 @@
    "grant_skill_silence_all": "附带技能，每场 per_battle 次：敌方全体沉默 silence_turns 回合，我方全体下 free_turns 回合技能不耗魔法和 TP",
    "plague_stack": "命中叠「疫」：每次命中 per_hit 层，每回合受到攻击者物攻 atk_pct% 的伤害，最多 max_stacks 层，持续 turns 回合",
    "plague_can_crit": "「疫」层伤害可以暴击",
-   "extra_hits": "攻击次数 +value",
+   "extra_hits": "普攻攻击速度 +value×100%",
    "combo_hit_ramp_pct": "同一次行动里每多打一段，后面的段伤害 +value%",
    "overflow_hits_redirect": "击倒敌人时，把这次行动剩下的段转给另一个敌人",
    "single_action_dmg_pct": "本回合只出手一次时，这一次伤害 +value%",
@@ -768,12 +768,12 @@
     {
      "code": "extra_hits",
      "value": 1,
-     "text": "攻击次数 +1"
+     "text": "普攻攻击速度 +100%"
     },
     {
      "code": "combo_hit_ramp_pct",
      "value": 5,
-     "text": "同一次行动里每多打一段，后面的段伤害 +5%"
+     "text": "技能每多打一段，后面的段伤害 +5%；普攻每多打一套，后面的伤害 +5%，至多 +15%"
     }
    ],
    "true_extra": [

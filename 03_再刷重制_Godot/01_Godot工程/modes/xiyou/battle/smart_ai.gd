@@ -791,7 +791,7 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 		if not formula_safe(str(dmg.get("formula", "0"))):
 			return {}
 		value = _tq_preview(a, t, rec)
-	var repeats := float(XBattleLogic.attack_repeats(a, rec, 1)) if tq_rec else float(XSmartAIProfiles.repeats(a, rec, XYunshang.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, 1))))  # action.numRepeats：普攻（isAttack，看 attackSkillId）时加追加次数；云裳双针 ×2；黄泉、流萤、渡鸦的段数包装
+	var repeats := XTianqiAttackLine.effective(a, rec, float(XBattleLogic.attack_repeats(a, rec, 1))) if tq_rec else float(XSmartAIProfiles.repeats(a, rec, XYunshang.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, 1))))  # action.numRepeats：普攻（isAttack，看 attackSkillId）时加追加次数；云裳双针 ×2；黄泉、流萤、渡鸦的段数包装
 	if p.has("hits") and o_profile_hits:
 		repeats = float(p.hits)
 	else:
@@ -804,7 +804,7 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 
 
 ## 天启篇重构技的实战段数（只读）：照 XBattleLogic.execute 的包装次序——普攻追加次数 → 渡鸦冥羽 → 黄泉／镜流 → 云裳双针 ×2 → 流萤
-## → 七印战流派 +段，再 × 行动序列 ACTION EFFECT 条数（seq_hits）；甚尔游云收成单目标、按 XToji 记的段数（5＋追加＋觉醒）。
+## 普攻按攻击速度折（XTianqiAttackLine.effective），再 × 行动序列 ACTION EFFECT 条数（seq_hits）；甚尔游云收成单目标、按 XToji 记的段数（5＋追加＋觉醒）。
 ## 不调会写状态的 begin_action（XYomiJingliu／XLiuying／XTianqiQiyinEffects.repeats 都记行动帧）；被动再释放（AgainUse）是概率，不算
 func tq_hits(a: XBattler, rec: Dictionary) -> float:
 	var id := int(rec.get("id", 0))
@@ -819,9 +819,7 @@ func tq_hits(a: XBattler, rec: Dictionary) -> float:
 	n = XYunshang.repeats(a, rec, n)
 	if XLiuying._action(a, rec):
 		n = 5 + (1 if XLiuying.learned(a, XLiuying.XING_HE) else 0) if id == XLiuying.TIANHUO else 9  # 同 XLiuying.repeats 天启篇一支
-	if XTianqiQiyinEffects._active(logic) and a is XActor and XTianqiQiyinEffects._is_damage(rec) and int(logic.get_meta("xqiyin").get("depth", 0)) == 0:
-		n += XTianqiLedger.seal_hits(a, rec, int(XTianqiQiyinEffects._p(logic, a, "extra_hits").get("value", 0)))  # 同 XTianqiQiyinEffects.repeats，但不记 act.planned
-	return XTianqiAttackLine.effective(logic, a, rec, float(maxi(1, n))) * seq_hits(a, rec)  # T863：多打的几下按比例折
+	return XTianqiAttackLine.effective(a, rec, float(maxi(1, n))) * seq_hits(a, rec)  # T863：多打的几下按比例折
 
 
 ## 不暴击的一次施放总伤：原招打 t，加上装备配书特效（再次释放／追放／挂状态）落在 t 身上的那份（t 是主目标）

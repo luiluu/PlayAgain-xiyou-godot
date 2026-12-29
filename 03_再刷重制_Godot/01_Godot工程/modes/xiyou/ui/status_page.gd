@@ -495,7 +495,7 @@ static func global_bonuses(a: XActor) -> Array:
 		]
 		if not is_zero_approx(again_action):
 			tq_rows.append(["再次行动", pct.call(again_action)])
-		tq_rows.append(["攻击次数", _num(again_atk + 1)])
+		tq_rows.append(["攻击速度", XTianqiAttackLine.speed_text(a)])
 		tq_rows.append(["战技消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Zj))])
 		if again_use.All + again_use.Zj != 0:
 			tq_rows.append(["战技连击", "%d%%" % (again_use.All + again_use.Zj)])
