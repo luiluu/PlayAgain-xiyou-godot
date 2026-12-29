@@ -93,18 +93,22 @@ static func _cache_write(path: String, file: String, value: Variant) -> void:
 	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	# 先写临时文件再改名：几个测试同时写同一份时，读者只会看到完整文件或没有文件
 	var temp := "%s.%d.%d.tmp" % [file, OS.get_process_id(), Time.get_ticks_usec()]
+	var head := PackedByteArray()
+	head.resize(12)
+	var magic := CACHE_MAGIC.to_ascii_buffer()
+	for i in range(4):
+		head[i] = magic[i]
+	head.encode_u64(4, raw.size())
+	head.append_array(packed)
 	var f := FileAccess.open(temp, FileAccess.WRITE)
 	if f == null:
 		push_warning("XDB: 写入缓存临时文件失败（无法打开）：%s（err=%d）" % [temp, FileAccess.get_open_error()])
 		return
-	f.store_buffer(CACHE_MAGIC.to_ascii_buffer())
-	f.store_64(raw.size())
-	f.store_buffer(packed)
-	var err := f.get_error()
+	f.store_buffer(head)
 	f.close()
-	if err != OK:
+	if FileAccess.get_file_as_bytes(temp) != head:
 		DirAccess.remove_absolute(temp)
-		push_warning("XDB: 写入缓存临时文件失败：%s（err=%d）" % [temp, err])
+		push_warning("XDB: 写入缓存临时文件校验失败（内容不完整）：%s" % temp)
 		return
 	if DirAccess.rename_absolute(temp, file) != OK:
 		DirAccess.remove_absolute(temp)

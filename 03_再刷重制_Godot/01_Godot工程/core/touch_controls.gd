@@ -1187,12 +1187,14 @@ func _save() -> void:
 		data[key] = bool(settings[key])
 	for key in LIMITS:
 		data[key] = settings[key]
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	var bytes := JSON.stringify(data).to_utf8_buffer()
+	var tmp := SETTINGS_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		push_warning("TouchControls: 写入触屏设置失败（无法打开）：%s（err=%d）" % [SETTINGS_PATH, FileAccess.get_open_error()])
+		push_warning("TouchControls: 写入触屏设置失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
 		return
-	f.store_string(JSON.stringify(data))
-	var err := f.get_error()
+	f.store_buffer(bytes)
 	f.close()
-	if err != OK:
-		push_warning("TouchControls: 写入触屏设置失败：%s（err=%d）" % [SETTINGS_PATH, err])
+	if FileAccess.get_file_as_bytes(tmp) != bytes or DirAccess.rename_absolute(tmp, SETTINGS_PATH) != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("TouchControls: 写入触屏设置校验或替换失败：%s" % SETTINGS_PATH)

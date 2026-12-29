@@ -24,6 +24,10 @@ const CONFIRM_FRAMES := 180
 static var enabled := true
 ## 本次启动的结果，给界面和测试看：{"loaded": bool, "reason": String, "code": int, "base": int}
 static var result := {"loaded": false, "reason": "未运行", "code": 0, "base": 0}
+## 本次启动因登记写盘/退回失败而跳过补丁载入（按 state_path 记，避免坏补丁连环重启）
+static var _skip_paths: Dictionary = {}
+## 测试用：非负时只写入前 N 字节，模拟打得开但满盘写不进（0 字节或半截）
+static var write_limit_for_tests := -1
 var _frames := 0
 
 
@@ -48,53 +52,69 @@ func _process(_delta: float) -> void:
 ## 启动计数与自动退回（第②批）。新装的补丁在登记里是 confirmed=false：每次启动先把 boots 加一；
 ## 已经试过 MAX_BOOTS 次还没确认（启动中途崩了、卡死被杀），就退回上一份（登记里的 prev；没有就退回安装包自带内容），
 ## 并留一条 rolled_back.json 给界面提示。必须在载入补丁之前做。
-static func prepare(state_path: String) -> void:
+static func prepare(state_path: String) -> bool:
+	_skip_paths.erase(state_path)
 	if not enabled or not FileAccess.file_exists(state_path):
-		return
+		return true
 	var st = _json(state_path)
 	if typeof(st) != TYPE_DICTIONARY or st.get("confirmed", true) == true:
-		return
+		return true
 	var cur_base := base_code()
 	if cur_base > 0 and int(st.get("base", -1)) != cur_base:
-		return  # T500：旧底包残留由 apply() 静默清理，不当成本底包启动失败写退回提示
+		return true  # T500：旧底包残留由 apply() 静默清理，不当成本底包启动失败写退回提示
 	var boots := int(st.get("boots", 0))
 	if boots < MAX_BOOTS:
 		st["boots"] = boots + 1
-		_write(state_path, st)
-		return
+		if not _write(state_path, st):
+			_skip_paths[state_path] = true
+			return false
+		return true
 	var note := {"code": int(st.get("code", 0)), "reason": "启动失败"}
 	var prev = st.get("prev")
 	if typeof(prev) == TYPE_DICTIONARY and prev.get("file") is String:
 		prev["confirmed"] = true
 		prev["prev"] = null
 		if not _write(state_path, prev):
-			return
+			_skip_paths[state_path] = true
+			return false
 	else:
-		DirAccess.remove_absolute(state_path)
+		if DirAccess.remove_absolute(state_path) != OK:
+			push_warning("BootPatch: 退回删除登记失败：%s" % state_path)
+			_skip_paths[state_path] = true
+			return false
 	_write(state_path.get_base_dir().path_join(ROLLED_BACK_NAME), note)
+	return true
 
 
 ## 标记当前补丁启动成功，之后不再计数。
-static func confirm(state_path: String) -> void:
+static func confirm(state_path: String) -> bool:
 	var st = _json(state_path)
 	if typeof(st) == TYPE_DICTIONARY and st.get("confirmed", true) != true:
 		st["confirmed"] = true
 		st["boots"] = 0
 		if not _write(state_path, st):
-			return
+			return false
 	result["confirmed"] = true
+	return true
 
 
 static func _write(path: String, d: Dictionary) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var bytes := JSON.stringify(d).to_utf8_buffer()
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		push_warning("BootPatch: 写入失败（无法打开）：%s（err=%d）" % [path, FileAccess.get_open_error()])
+		push_warning("BootPatch: 写入失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
 		return false
-	f.store_string(JSON.stringify(d))
-	var err := f.get_error()
+	var slice := bytes if write_limit_for_tests < 0 else bytes.slice(0, mini(write_limit_for_tests, bytes.size()))
+	f.store_buffer(slice)
 	f.close()
-	if err != OK:
-		push_warning("BootPatch: 写入失败：%s（err=%d）" % [path, err])
+	if FileAccess.get_file_as_bytes(tmp) != bytes:
+		DirAccess.remove_absolute(tmp)
+		push_warning("BootPatch: 写入校验失败（内容不完整）：%s" % path)
+		return false
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("BootPatch: 写入替换失败：%s" % path)
 		return false
 	return true
 
@@ -130,6 +150,10 @@ static func apply(state_path: String) -> Dictionary:
 	var out := {"loaded": false, "reason": "", "code": 0, "base": base_code()}
 	if not enabled:
 		out["reason"] = "开关关着"
+		return out
+	if _skip_paths.has(state_path):
+		_skip_paths.erase(state_path)
+		out["reason"] = "登记写入失败，已改用底包"
 		return out
 	if not FileAccess.file_exists(state_path):
 		out["reason"] = "没有登记"

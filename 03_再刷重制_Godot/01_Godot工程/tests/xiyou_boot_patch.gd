@@ -135,11 +135,59 @@ func _run() -> void:
 	var lib = load(PROBE_GD)
 	_check("补丁里的脚本能载入并运行", lib != null and lib.version() == "patched")
 
-	# T981 第10条：写盘失败返回 false、正常返回 true
+	# T981 第10条：写盘失败（目录占位、打得开但写出 0 字节／半截）返回 false、原文件不动；退回／计数写失败时本次不载入坏补丁
 	var bad_dir := DIR.path_join("blocked_dir")
 	DirAccess.make_dir_recursive_absolute(bad_dir)
 	_check("写入被目录占用的路径返回 false", not BootPatchScript._write(bad_dir, {"a": 1}))
-	_check("写入正常路径返回 true", BootPatchScript._write(DIR.path_join("ok.json"), {"a": 1}))
+	var ok_path := DIR.path_join("ok.json")
+	_check("写入正常路径返回 true", BootPatchScript._write(ok_path, {"a": 1}))
+	var orig_ok := FileAccess.get_file_as_bytes(ok_path)
+	for lim in [0, 5]:
+		BootPatchScript.write_limit_for_tests = lim
+		var wr: bool = BootPatchScript._write(ok_path, {"a": 2, "extra": "overflow"})
+		BootPatchScript.write_limit_for_tests = -1
+		_check("写盘截断(%d字节)返回 false 且原文件不动且不留 tmp" % lim,
+			(not wr) and FileAccess.get_file_as_bytes(ok_path) == orig_ok and not FileAccess.file_exists(ok_path + ".tmp"))
+	# 自动退回写登记失败（T985）：prepare 返回 false、原登记不动、不写 rolled_back.json，紧接着 apply 不再载入坏补丁
+	var prev_good := good.duplicate()
+	prev_good["confirmed"] = true
+	prev_good["boots"] = 0
+	var bad_patch := good.duplicate()
+	bad_patch["code"] = base + 2
+	bad_patch["confirmed"] = false
+	bad_patch["boots"] = BootPatchScript.MAX_BOOTS
+	bad_patch["prev"] = prev_good
+	var sp_fail := _state(bad_patch)
+	var sp_before := FileAccess.get_file_as_bytes(sp_fail)
+	var rb_path := DIR.path_join(BootPatchScript.ROLLED_BACK_NAME)
+	DirAccess.remove_absolute(rb_path)
+	BootPatchScript.write_limit_for_tests = 0
+	var prep_ok: bool = BootPatchScript.prepare(sp_fail)
+	BootPatchScript.write_limit_for_tests = -1
+	var apply_skip: Dictionary = BootPatchScript.apply(sp_fail)
+	_check("自动退回写登记失败：prepare 返回 false、原登记不动、不写退回提示",
+		(not prep_ok) and FileAccess.get_file_as_bytes(sp_fail) == sp_before and not FileAccess.file_exists(rb_path))
+	_check("自动退回写登记失败后本次启动不载入坏补丁（走底包防连环重启）",
+		not apply_skip["loaded"] and str(apply_skip["reason"]).contains("改用底包"))
+	# 启动计数 boots+1 写不进时同样返回 false 并跳过本次载入
+	var unconf := bad_patch.duplicate()
+	unconf["boots"] = 0
+	sp_fail = _state(unconf)
+	sp_before = FileAccess.get_file_as_bytes(sp_fail)
+	BootPatchScript.write_limit_for_tests = 0
+	var prep_boot_ok: bool = BootPatchScript.prepare(sp_fail)
+	BootPatchScript.write_limit_for_tests = -1
+	var apply_boot_skip: Dictionary = BootPatchScript.apply(sp_fail)
+	_check("启动计数写不进：prepare 返回 false、原登记不动且本次不载入未确认补丁",
+		(not prep_boot_ok) and FileAccess.get_file_as_bytes(sp_fail) == sp_before and not apply_boot_skip["loaded"])
+	# confirm 写盘失败返回 false 且不误标 confirmed=true
+	var saved_res: Dictionary = BootPatchScript.result.duplicate()
+	BootPatchScript.result["confirmed"] = false
+	BootPatchScript.write_limit_for_tests = 0
+	var conf_ok: bool = BootPatchScript.confirm(sp_fail)
+	BootPatchScript.write_limit_for_tests = -1
+	_check("confirm 写盘失败返回 false 且不误标已确认", (not conf_ok) and BootPatchScript.result["confirmed"] == false)
+	BootPatchScript.result = saved_res
 	DirAccess.remove_absolute(bad_dir)
 
 	_cleanup()

@@ -208,13 +208,15 @@ func _save_stamp() -> void:
 	if dir_err != OK:
 		push_warning("XUpdateClient: 创建更新记录目录失败：%s（err=%d）" % [stamp_path.get_base_dir(), dir_err])
 		return
-	var f := FileAccess.open(stamp_path, FileAccess.WRITE)
+	var bytes := JSON.stringify({"time": int(Time.get_unix_time_from_system()), "state": last["state"],
+		"version": last["version"], "code": last["code"], "date": last["date"], "notes": Array(last.get("notes", PackedStringArray()))}).to_utf8_buffer()
+	var tmp := stamp_path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		push_warning("XUpdateClient: 写入更新记录失败（无法打开）：%s（err=%d）" % [stamp_path, FileAccess.get_open_error()])
+		push_warning("XUpdateClient: 写入更新记录失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
 		return
-	f.store_string(JSON.stringify({"time": int(Time.get_unix_time_from_system()), "state": last["state"],
-		"version": last["version"], "code": last["code"], "date": last["date"], "notes": Array(last.get("notes", PackedStringArray()))}))
-	var err := f.get_error()
+	f.store_buffer(bytes)
 	f.close()
-	if err != OK:
-		push_warning("XUpdateClient: 写入更新记录失败：%s（err=%d）" % [stamp_path, err])
+	if FileAccess.get_file_as_bytes(tmp) != bytes or DirAccess.rename_absolute(tmp, stamp_path) != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("XUpdateClient: 写入更新记录校验或替换失败：%s" % stamp_path)

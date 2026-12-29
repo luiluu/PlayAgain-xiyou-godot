@@ -123,12 +123,14 @@ static func finish() -> void:
 	if dir_err != OK:
 		push_warning("XBattlePerf: 创建性能日志目录失败：%s（err=%d）" % [XSave.dir(), dir_err])
 		return
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	var bytes := JSON.stringify(list).to_utf8_buffer()
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
-		push_warning("XBattlePerf: 写入性能日志失败（无法打开）：%s（err=%d）" % [path, FileAccess.get_open_error()])
+		push_warning("XBattlePerf: 写入性能日志失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
 		return
-	f.store_string(JSON.stringify(list))
-	var err := f.get_error()
+	f.store_buffer(bytes)
 	f.close()
-	if err != OK:
-		push_warning("XBattlePerf: 写入性能日志失败：%s（err=%d）" % [path, err])
+	if FileAccess.get_file_as_bytes(tmp) != bytes or DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("XBattlePerf: 写入性能日志校验或替换失败：%s" % path)
