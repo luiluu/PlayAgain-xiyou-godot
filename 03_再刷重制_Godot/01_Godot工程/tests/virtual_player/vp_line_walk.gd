@@ -14,7 +14,7 @@ const WELFARE := [[1, "开局补给"], [1, "滑稽币"], [1, "强者证明的奖
 ## 存读对比不看的：在线秒数、存档次数、读档时重取的抽奖随机流、一直在走动的大厅路人、画面淡入的计时
 const SAVE_IGNORE := ["playSeconds", "saveCount", "lotteryRandom", "mapEvents", "screen"]
 ## 断点种类的编号（云端结果只带编号）
-const KINDS := ["卡死", "卡住", "走不动", "报错", "落点", "走不到", "层数", "剧情", "没给", "重复给", "存档", "存读不一致", "必胜没赢", "必输没输"]
+const KINDS := ["卡死", "卡住", "走不动", "报错", "落点", "走不到", "层数", "剧情", "没给", "重复给", "存档", "存读不一致", "必胜没赢", "必输没输", "加成没减净"]
 const FLOOR_MINUTES := 25.0           # 同一层走这么久还没过去：记「走不动」收工
 
 var line := ""
@@ -158,6 +158,8 @@ func _check_rewards(st: XState, want: Array) -> void:
 	for key in want:
 		if not XTianqiRewards.got(st, key):
 			_issue("没给", "奖励 %s 没有领取记录" % key, str(key))
+	if not must_win:
+		return                            # 真打会把没穿的净印当饲料喂掉，件数对不上不算没给
 	var n := XTianqi.all_gear(st).filter(func(g): return g is Dictionary and str(g.get(XTianqiRewards.FIELD, {}).get("line", "")) == line).size()
 	if n < want.size():
 		_issue("没给", "净印和遗物应有 %d 件，身上和背包里只有 %d 件" % [want.size(), n])
@@ -332,25 +334,32 @@ func _save_and_reload(map: XMapScene, st: XState) -> void:
 	var count := st.save_count
 	await _tap("tilde", 3)
 	await _frames(10)
-	if st.save_count == count:            # 多半是回大厅的对话正好弹出来，等它走完再按
-		_save_tries += 1
-		if _save_tries >= 4:
-			_issue("存档", "%s：按了 %d 次存档键都没存上" % [_save_due, _save_tries])
-			_save_tries = 0
-			_save_due = ""
+	if st.save_count == count:
+		_save_again("按存档键没存上", "key")
 		return
-	_save_tries = 0
 	_saved_dict = _plain(st)
+	for id in st.mv_param_plus:           # 工具自查：必胜／必输的加成漏进存档，后面的结果就不作数
+		if (st.mv_param_plus[id] as Array).any(func(v): return absf(float(v)) >= HP_UP * 0.5):
+			_issue("加成没减净", "角色 %s 的永久加成里留着工具的加成" % str(id), str(id))
 	await _tap("cancel", 3)
 	await _frames(10)
 	var menu := _find_ui(map, XMenu) if is_instance_valid(map) else null
 	if menu == null:
-		_issue("存档", "%s：菜单打不开，回不了标题" % _save_due)
 		_saved_dict = {}
-		_save_due = ""
+		_save_again("菜单打不开，回不了标题", "menu")
 		return
+	_save_tries = 0
 	menu._to_title()
 	await _frames(10)
+
+
+## 回大厅的对话正好弹出来会把键吃掉：等它走完再来一遍，连着四次不成才算断点
+func _save_again(what: String, ref: String) -> void:
+	_save_tries += 1
+	if _save_tries >= 4:
+		_issue("存档", "%s：%s（试了 %d 次）" % [_save_due, what, _save_tries], ref)
+		_save_tries = 0
+		_save_due = ""
 
 
 ## 存盘再读回该是什么样（写盘时有意不写的选项表、失效标记由 XSaveSlim 自己去掉）

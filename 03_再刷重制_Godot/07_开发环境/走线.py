@@ -24,7 +24,7 @@ OUT = HERE.parent.parent / '04_验证/本地结果/走线'
 SCENE = 'tests/xiyou_virtual_player.tscn'
 LINES = {'famine': '饥荒', 'war': '战争', 'plague': '瘟疫', 'death': '死亡'}
 LEVELS = {'xunchang': '寻常', 'jianxian': '艰险', 'jiusi': '九死', 'lianyu': '炼狱', 'zhengdao': '证道'}
-KINDS = ['卡死', '卡住', '走不动', '报错', '落点', '走不到', '层数', '剧情', '没给', '重复给', '存档', '存读不一致', '必胜没赢', '必输没输']
+KINDS = ['卡死', '卡住', '走不动', '报错', '落点', '走不到', '层数', '剧情', '没给', '重复给', '存档', '存读不一致', '必胜没赢', '必输没输', '加成没减净']
 
 
 def walk_args(line, level, seed, lose):
