@@ -103,6 +103,27 @@ func _run() -> void:
 	dialog.close_dialog()
 	await get_tree().process_frame
 
+	# 补领两种回话：临时放开里德的资格，先难度不够，再本档已入队。
+	XTianqiPlaceholders.unlock_override = {XTianqiReid.ACTOR: true}
+	for row in [["08_补领难度不够", "xunchang"], ["09_补领已入队", "jiusi"]]:
+		state.flags.tianqi.difficulty = row[1]
+		if row[1] == "jiusi":
+			state.saved_actors.append(XTianqiReid.ACTOR)
+		map._on_action()
+		if not await _choice():
+			return
+		map.message._close_choice(2)
+		if not await _choice():
+			return
+		map.message._close_choice(0)
+		if not await _until(func(): return map.message.win.pause):
+			return
+		await _shot(row[0])
+		map.message._terminate(0)
+		await get_tree().process_frame
+	state.saved_actors.erase(XTianqiReid.ACTOR)
+	XTianqiPlaceholders.unlock_override = {}
+
 	map.queue_free()
 	await get_tree().process_frame
 	await _window(Vector2i(960, 432), true)

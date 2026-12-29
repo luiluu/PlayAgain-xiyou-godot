@@ -12,15 +12,17 @@ const SPEAKER := "\\n<方桌执事 卡勒斯>"
 const SECTION := "welfare"
 const LEAVE := "离开"
 const BACK := "返回"
-const GREETING := "方桌的赠礼与誓约，都记在这本名册上。请说来意。"
-const GIFT_PROMPT := "请核对名册。已经交付的赠礼，仍会留在上面。"
+const GREETING := "方桌的赠礼与名号，都记在这本名册上。请说来意。"
+const GIFT_PROMPT := "请核对名册。已交付的赠礼，仍会留在册中。"
 const RECEIVED := "赠礼已交付。名册上记下了这一笔。"
 const ALREADY_RECEIVED := "这份赠礼已经交付，名册上有记录。"
-const BAG_FULL := "行囊或精魂已近上限。腾出余量后，再来领取。"
-const REDEEM_UNAVAILABLE := "兑换登记尚未开放。"
-const NO_ACTORS := "名册上暂无可查的角色资格。"
-const ACTOR_PROMPT := "请核对本机已登记的角色资格。"
-const ACTOR_UNAVAILABLE := "这份资格暂不能办理入队。"
+const BAG_FULL := "行囊或精魂已近上限，留出空余后再来领取。"
+const REDEEM_UNAVAILABLE := "兑换功能尚未开放。"
+const NO_ACTORS := "名册上暂无可补领的角色。"
+const ACTOR_PROMPT := "请核对已登记的角色。"
+const ACTOR_UNAVAILABLE := "此人暂不能入队。"
+const ACTOR_HELD := "此人已在你的队伍中。"
+const ACTOR_LOW := "此人须在九死及以上难度方能入队。"
 const NAME_PROMPT := "请写下要登记的名字。"
 const NAME_SAVED := "名册已记下你的新名字。"
 
@@ -154,8 +156,9 @@ static func run(host, s: XState) -> void:
 			await XDesignation.choose(MVInterpreter.new(host, MAP, EVENT_ID, []))
 		4:
 			var new_name: String = await host.input_text(NAME_PROMPT, s.actor_name)
-			if not new_name.strip_edges().is_empty() and new_name != s.actor_name:
-				s.actor_name = new_name.strip_edges()
+			var trimmed := new_name.strip_edges()
+			if not trimmed.is_empty() and trimmed != s.actor_name:
+				s.actor_name = trimmed
 				await _say(host, NAME_SAVED)
 
 
@@ -189,7 +192,7 @@ static func _actors_menu(host, s: XState) -> void:
 		label += "〔需九死及以上〕"
 	var chosen: int = await host.show_text_with_choices(FACE, FACE_INDEX, [SPEAKER + ACTOR_PROMPT], [label, BACK], 1)
 	if chosen == 0:
-		await _say(host, ACTOR_UNAVAILABLE if eligible and not held else label)
+		await _say(host, ACTOR_HELD if held else ACTOR_UNAVAILABLE if eligible else ACTOR_LOW)
 
 
 static func _say(host, line: String) -> void:

@@ -379,6 +379,10 @@ func _welfare(map: XMapScene, s: XState, kit) -> XState:
 	XMessageBox.auto_answers = [4, ""]
 	await map.run_event(npc)
 	_check("welfare_name_cancel", s.actor_name == "远行者")
+	XMessageBox.auto_answers = [4, "  远行者 "]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_name_spaces_only", s.actor_name == "远行者" and not "\n".join(XMessageBox.transcript).contains("名册已记下"), XMessageBox.transcript.duplicate())
 	var titles := XDesignation.table()
 	for id in range(71, 96):
 		XDesignation.unlock(id)
@@ -399,7 +403,24 @@ func _welfare(map: XMapScene, s: XState, kit) -> XState:
 	XMessageBox.auto_answers = [2]
 	XMessageBox.transcript.clear()
 	await map.run_event(npc)
-	_check("welfare_no_formal_unlock", "\n".join(XMessageBox.transcript).contains("暂无可查的角色资格"))
+	_check("welfare_no_formal_unlock", "\n".join(XMessageBox.transcript).contains("名册上暂无可补领的角色。"))
+
+	var override := XTianqiPlaceholders.unlock_override.duplicate()
+	var difficulty := str(s.flags.tianqi.difficulty)
+	XTianqiPlaceholders.unlock_override[XTianqiReid.ACTOR] = true
+	s.flags.tianqi.difficulty = "xunchang"
+	XMessageBox.auto_answers = [2, 0]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_actor_low_difficulty", "\n".join(XMessageBox.transcript).contains("此人须在九死及以上难度方能入队。"), XMessageBox.transcript.duplicate())
+	s.flags.tianqi.difficulty = difficulty
+	s.saved_actors.append(XTianqiReid.ACTOR)
+	XMessageBox.auto_answers = [2, 0]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_actor_held", "\n".join(XMessageBox.transcript).contains("此人已在你的队伍中。"), XMessageBox.transcript.duplicate())
+	s.saved_actors.erase(XTianqiReid.ACTOR)
+	XTianqiPlaceholders.unlock_override = override
 
 	var loaded: XState = kit.roundtrip()
 	_check("welfare_record_on_disk", loaded != null and kit.raw().flags.tianqi.welfare.claimed == {"opening_pack": true, "xunbao_2": true})
