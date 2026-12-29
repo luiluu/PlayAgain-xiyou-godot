@@ -334,6 +334,8 @@ static func _tianqi_raw_kind(st: Dictionary, passive: bool) -> String:
 	var id := int(st.get("id", 0))
 	if XTianqiElementEffects.STATE_IDS.has(id):
 		return "增益" if id == XTianqiElementEffects.ST_HOLY else "减益"
+	if not XTianqiSkills.heal_cut_cfg(id).is_empty():
+		return "减益"
 	if _TIANQI_KIND_OVERRIDE.has(id):
 		var ov := str(_TIANQI_KIND_OVERRIDE[id])
 		return "减益" if ov == "异常" else ov

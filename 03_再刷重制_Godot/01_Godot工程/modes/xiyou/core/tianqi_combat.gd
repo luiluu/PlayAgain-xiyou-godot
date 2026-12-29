@@ -368,6 +368,70 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 	return false
 
 
+## T952 返修 1＋T963 返修 1：启封里灼烧、中毒这类持续扣血一律按 1 倍算，跟受疗高低脱开（首领每回合 5% 上限用同一个数）。
+## 关 HEAL_REC_UNIFY 退回 T952 写法（仅 rec <= 0 按 1 倍）；关 TUNE_T952 或西游档恒原样返回。
+static func loss_rec(rec: float) -> float:
+	if HEAL_REC_UNIFY and on():
+		return 1.0
+	return 1.0 if rec <= 0.0 and XTianqiBase.TUNE_T952 and on() else rec
+
+
+## T963：启封统一回血吃不吃受疗（总开关，只管启封，西游档恒原样返回）。
+## true＝按类别统一结算受疗、重伤减疗和正负再生；false＝关闭这些新增结算。重伤的旧状态规则和特性已移除。
+static var HEAL_REC_UNIFY := true
+
+## 吃受疗（true）：
+## - ally_heal：给别人的治疗（春生、无字、圣咏木槌「三祷」、无声录、里德全队回复）
+## - regen_end：回合末或状态结束时回复（心之钢、米拉不灭龙血、月魄剑匣、杰诺「领袖精神」、ExtDot 持续回复、四骑士证道回合末回复）
+## - self_cast：放招／反击时自己回（self_heal 五招、咩咩子「破棘灭尽旋·极」、动作脚本 HP +N、铁壁护腕、流萤完全燃烧）
+## 不吃受疗（false，原样返回）：
+## - drain：吸血、吸取、寄生回血（YEP 吸血、吸取 type 5、词条吸血、里德饿鬼道、咩咩子吸血、芙空异化吸血、元素寄生）
+## - kill：击杀回血（词条斩获、死亡线收尸人吸收阵亡者）
+## - lethal_save：挡致命／低血保命／复活／反转（苍穹不灭护佑、烙印逆命、芙空异化不死鸟、死亡线替身、五条悟自动反转／怀玉领悟反转）
+## - other：非治疗回血（孙权制衡拉平血量、开场 start_recover）
+const HEAL_REC_KINDS := {
+	"ally_heal": true,
+	"regen_end": true,
+	"self_cast": true,
+	"drain": false,
+	"kill": false,
+	"lethal_save": false,
+	"other": false,
+}
+
+
+## T963 共用回血受疗结算：谁回（target）、回多少（amount）、归哪类（kind）。
+## 已经乘过受疗的通路（type 3、效果 11、原生 hrg、催花、嫦娥月华、鬼族残响）各自保留原受疗来源。
+## 骑士战的疫病在取整前乘。西游档、扣血及非治疗类别原样返回。
+## P1-1：目标是敌人时除掉 warehouse_rate（启封开局 DCultyL3 仓库倍率 ×2 已乘进敌人最大生命，受疗不再叠乘）。
+static func heal_amount(target, amount: float, kind: String, s = null) -> float:
+	if amount <= 0.0 or target == null or not on(s):
+		return amount
+	if not bool(HEAL_REC_KINDS.get(kind, false)):
+		return amount
+	var logic = XTianqiHorsemen.active_logic()
+	var plague := XTianqiHorsemen.heal_mult(logic, target) if logic != null and is_same(logic.state, s if s != null else XState.current) else 1.0
+	if not HEAL_REC_UNIFY:
+		return floorf(amount * plague) if plague != 1.0 else amount
+	var rec := maxf(0.0, float(target.rec)) * plague
+	if target is XEnemy:
+		var w := float((target as XEnemy).warehouse_rate())
+		if w > 0.0:
+			rec /= w
+	return maxf(1.0, floorf(amount * rec + 1e-9)) if rec > 0.0 else 0.0
+
+
+## T963＋返修 1：启封受疗收口——
+## 1) 身上带有受疗 ×0 特性（1385 绝对死亡、1723、1729 等）时真归零，不被受疗装加回正数（traits_pi 是相加的）；
+## 2) 否则把会加深的减疗（重伤 53：首回合 −40%、下回合 −30%，再中每次 +10% 封顶 −60%）乘在最后（受疗装加完再乘 1 − 减疗）。
+static func rec_value(b, v: float) -> float:
+	if not HEAL_REC_UNIFY or not on() or b == null:
+		return v
+	if b.traits_with_id(XBattler.TRAIT_SPARAM, 2).any(func(t): return float(t.value) <= 0.0):
+		return 0.0
+	return v * XTianqiSkills.heal_cut_mult(b)
+
+
 ## 守层者／首领回合末负 HP 再生率上限（负数，如 -0.05；不封顶返回 0.0）。
 static func boss_neg_hrg_cap(e) -> float:
 	if not BOSS_NEG_HRG_CAP or not on() or not is_neg_hrg_boss(e):

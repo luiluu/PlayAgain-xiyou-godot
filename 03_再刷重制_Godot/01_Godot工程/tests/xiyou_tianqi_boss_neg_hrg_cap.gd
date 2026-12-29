@@ -158,13 +158,18 @@ func _run() -> void:
 	var want_x := -floorf(float(ex.mhp) * -0.15 * wx * wx)
 	_check("xiyou.unchanged_on_eq_off", is_equal_approx(lx_on, lx_off) and is_equal_approx(lx_on, want_x), [lx_on, lx_off, want_x, ex.mhp])
 
-	# 10. cap_neg_hrg 边界：b_rec > 1.0（如 2.0）时 eff_neg × b_rec 仍不超过 -5%
+	# 10. 启封持续扣血不乘受疗，直接夹负再生；关闭 T963 才按受疗倒推上限。
 	XTianqiCombat.BOSS_NEG_HRG_CAP = true
 	XState.current = s
 	var c_rec2 := e29.cap_neg_hrg(-0.14, 2.0)
-	_check("tq.f29.rec2_capped_5pct", is_equal_approx(c_rec2 * 2.0, -0.05), [c_rec2, c_rec2 * 2.0])
+	_check("tq.f29.rec2_capped_5pct", is_equal_approx(c_rec2, -0.05), c_rec2)
 	var c_rec_half := e29.cap_neg_hrg(-0.04, 0.5)
 	_check("tq.f29.rec_half_uncapped", is_equal_approx(c_rec_half, -0.04), [c_rec_half])
+	var was_heal_rec := XTianqiCombat.HEAL_REC_UNIFY
+	XTianqiCombat.HEAL_REC_UNIFY = false
+	var old_rec2 := e29.cap_neg_hrg(-0.14, 2.0)
+	_check("tq.f29.rec2_cap_rollback", is_equal_approx(old_rec2 * 2.0, -0.05), old_rec2)
+	XTianqiCombat.HEAL_REC_UNIFY = was_heal_rec
 
 	XTianqiCombat.BOSS_NEG_HRG_CAP = was_cap
 	XGuardianRework.STRIP = was_strip

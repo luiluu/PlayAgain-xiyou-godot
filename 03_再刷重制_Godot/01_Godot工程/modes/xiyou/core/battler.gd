@@ -598,6 +598,7 @@ func add_new_state(id: int) -> void:
 				state_ids.erase(sid)
 				state_turns.erase(sid)
 				foe_states_ours.erase(sid)  # T943
+				XTianqiSkills.heal_cut_on_clear(self, sid)  # T963 返修 1：倒下清重伤加深层数
 		for pid in buffs.size():
 			if not XAlienBattle.keeps_buff(self, pid):
 				buffs[pid] = 0
@@ -644,6 +645,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return  # T680（2N 镇定）／T778（#181 九天玄女免诅咒类异常）；西游档／关开关恒 false
 	if self is XActor and XTianqiWeakB3B.bears(self, id):
 		return  # 弱者专属词条 罗琳「无异凡人」（T911）：敌人挂给队友的魅惑、混乱、愤怒由她接走（西游档、条目关着恒假）
+	XTianqiSkills.note_put(self, id)  # T952 返修 1：记下这次挂上／刷新
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:
@@ -661,6 +663,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		state_floors.erase(id)  # 新附加从 1 层算起（之前的层数随解除失效）
 	var s := XDB.rec("States", id)
 	reset_state_counts(id, random)
+	XTianqiSkills.heal_cut_on_add(self, id, fresh)  # T963 返修 1：重伤首挂／再中加深（同回合最多加重一次）
 	if id == XZhenqi.POJIA_STATE and XTianqiBrandRealm.daofa_on():
 		state_turns[id] = XTianqiBrandRealm.daofa_pojia_turns()  # T681 R1（P2-1）：天启篇破甲持续回合读 brand.json pojia.effect.turns
 	if id == XAlienBattle.corrosion_id():
@@ -732,6 +735,7 @@ func remove_state(id: int) -> void:
 	state_turns.erase(id)
 	foe_states_ours.erase(id)  # T943
 	if had:
+		XTianqiSkills.heal_cut_on_clear(self, id)  # T963 返修 1：到期／净化清重伤加深层数
 		XRaceBattle.on_state_removed(self, id)  # 种族：去掉毒鸡汤时清待结算记录
 		XLiuying.mark_removed(self, id)  # 流萤：印记被移除时清层
 	if id == XZhenqi.POJIA_STATE:
@@ -1372,6 +1376,7 @@ func clear_states() -> void:
 			foe_states_ours.erase(sid)  # T943
 			if XTianqi.active(XState.current):
 				state_origins.erase(sid)  # T530 R3（小o P2-7）：天启篇清状态时来源一并清；R4（P2-8）西游档保留，React 热缓存要读施加者
+			XTianqiSkills.heal_cut_on_clear(self, sid)  # T963 返修 1：清状态时清重伤加深层数
 			XRaceBattle.on_state_removed(self, sid)
 
 

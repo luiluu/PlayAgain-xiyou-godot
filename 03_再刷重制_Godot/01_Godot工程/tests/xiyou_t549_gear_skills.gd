@@ -317,8 +317,8 @@ func _test_foe() -> void:
 	var s: XState = h._make_tianqi([3, 1, 2, 4], 25)
 	XState.current = s
 	var ids := _actor_only_ids()
-	# T549 原 170 招；T564 批 3 补齐 298 招 actor_only 后合计 468 招
-	check("t549.foe.actor_only_count", ids.size() == 468, ids.size())
+	# T549 原 170 招；T564 批 3 补齐 298 招 actor_only 后合计 468 招；T962 再加 150 锋芒、2260 狂风斧法，合计 470 招
+	check("t549.foe.actor_only_count", ids.size() == 470 and ids.has(150) and ids.has(2260), ids.size())
 	var pairs := []  # [敌人号, 技能号]
 	var enemies := {}
 	var et: Array = XDB.table("Enemies")

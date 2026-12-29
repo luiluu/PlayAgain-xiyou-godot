@@ -564,9 +564,11 @@ static func aegis_heal(logic, t) -> void:
 	if XTianqiBrand.blocks_revive(t):
 		return
 	var before := float(t.hp)
-	t.hp = minf(float(t.mhp), t.hp + floorf(XTianqiBrand.heal(t, float(t.mhp) * float(pct) / 100.0)))
+	var heal := XTianqiCombat.heal_amount(t, floorf(XTianqiBrand.heal(t, float(t.mhp) * float(pct) / 100.0)), "lethal_save", logic.state)
+	t.hp = minf(float(t.mhp), t.hp + heal)
 	t.refresh_resources()
-	st.logs.append({"type": "regen", "target": t, "hp": before - float(t.hp), "views": logic.views([t])})
+	if float(t.hp) != before:
+		st.logs.append({"type": "regen", "target": t, "hp": before - float(t.hp), "views": logic.views([t])})
 
 
 static func _take_logs(st: Dictionary) -> Array:
@@ -1103,9 +1105,13 @@ static func _prayer(logic, un: Dictionary, f: Dictionary) -> Array:
 	var amount := _pct(sum / float(f.healed.size()), int(e.pct))
 	var logs := []
 	for a in XTianqiBrand.filter_team(logic, f.u, logic.actors.filter(func(x): return x.is_alive())):
+		var v := XTianqiCombat.heal_amount(a, amount, "ally_heal", logic.state)
+		if v <= 0.0:
+			continue
 		var before := float(a.hp)
-		logic.gain_hp(a, amount)
-		logs.append({"type": "regen", "target": a, "hp": before - float(a.hp), "views": logic.views([a])})
+		logic.gain_hp(a, v)
+		if float(a.hp) != before:
+			logs.append({"type": "regen", "target": a, "hp": before - float(a.hp), "views": logic.views([a])})
 	return logs
 
 

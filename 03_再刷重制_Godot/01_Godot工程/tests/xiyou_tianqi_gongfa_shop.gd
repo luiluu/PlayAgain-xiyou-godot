@@ -234,6 +234,17 @@ func _test_same_school_override() -> void:
 	XTianqiSecrets.migrate_after_load(s)
 	_check("legacy_school_dedup", a2.skill_ids.has(7168) and not a2.skill_ids.has(7166) and not a2.skill_ids.has(7167)
 		and a2.skill_ids.has(7139) and not a2.skill_ids.has(7136), a2.skill_ids)
+	# 学同门高重与同门去重都清掉失效的封印号，包括小数和重复项。
+	var sup_row := XTianqiSecrets._write_actor(s, sup.actor_id)
+	sup.skill_ids.append(7148)
+	sup_row["sealed"] = [7148.75, 7148]
+	XTianqiSecrets.learned_skill(sup, 11302, s)
+	var a2_row := XTianqiSecrets._write_actor(s, a2.actor_id)
+	a2.skill_ids.append_array([7166, 7167])
+	a2_row["sealed"] = [7166.5, 7168.5, 7139.5]
+	XTianqiSecrets._dedup_actor_schools(a2, s)
+	_check("school_fractional_seal_cleanup", sup_row.sealed.is_empty() and a2_row.sealed == [7139],
+		[sup_row.sealed, a2_row.sealed])
 
 
 # ---- 3. 九秘:行字诀首回合提前、第 2 回合恢复、无再动 ----
@@ -261,9 +272,9 @@ func _test_xingzi_first_turn() -> void:
 		if skill_id > 0:
 			slow.learn_skill(skill_id)
 		slow.refresh_passive()
-		seed(20261124)
 		var lg := XBattleLogic.new()
-		lg.setup(4, s)
+		# 行动顺序用战斗规则流，每种行字诀用同一个战斗种子起跑。
+		lg.setup(4, s, XBattleRandom.create("0000000020261124"))
 		lg.surprise = surprise_flag
 		lg.preemptive = false
 		lg._orders_made = false

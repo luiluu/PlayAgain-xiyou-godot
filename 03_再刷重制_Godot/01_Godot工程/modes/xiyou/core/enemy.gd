@@ -304,9 +304,11 @@ func _param_raw(i: int) -> float:
 ## 按插件参数 DCL1～5（1／1.5／2／2.5／3）乘到 Game_Enemy 的 param（取整）、xparam、sparam 上；L6～8 与全假＝不乘。
 ## 包装次序：它比 installBossDifficultyRuntime 内层，所以先乘它再乘首领倍率（参照 enemy_warehouse.json）。
 func warehouse_rate() -> float:
+	return _warehouse_rate(XState.current)
+
+func _warehouse_rate(s: XState) -> float:
 	if has_meta("fest_road"):
 		return 1.0  # 冠军庆典·冠军之路的敌人只吃本档难度倍率，不读存档的 DCultyL（XFestRoad.battle_setup 标记；co 核查 P2）
-	var s := XState.current
 	if s == null:
 		return 1.0
 	for k in range(1, 6):
@@ -381,13 +383,25 @@ func sparam(i: int) -> float:
 	return _still_read(1, i) if STILL_MEMO and _still_depth > 0 else _sparam_now(i)
 
 func _sparam_now(i: int) -> float:
-	return super.sparam(i) * warehouse_rate()
+	var v := _sparam_scaled(i, XState.current)
+	return XTianqiCombat.rec_value(self, v) if i == 2 else v
+
+func _sparam_scaled(i: int, s: XState) -> float:
+	return (super.sparam(i) + XTianqiGearCard.state_spbst(self, i, s)) * _warehouse_rate(s)
+
+## 伤害预览或回放给了战斗存档时，承伤倍率也按该档的难度和模式结算。
+func incoming_sparam(i: int, s: XState) -> float:
+	return sparam(i) if is_same(s, XState.current) else _sparam_scaled(i, s)
 
 ## T332（D249 乙，r1 返修）＋T405（D273）：回合末 HP 再生用的 [hrg, rec, 天启篇拆算]。drop＝不算的负再生（异化逆祷挡掉的那部分，原值 ≤0）。
 ## 天启篇（XTianqiCombat.regen_unscaled）且再生特性里有负值时：照 T285 xparam_parts 把特性 22-7 拆成正值 pos 与负值 neg，
 ## 正再生照原版吃两次仓库倍率（pos × w × w，原版 hrg、rec 各 ×w），负再生不吃（eff_neg = neg − drop，×1），rec 取不乘倍率的原值；
 ## T405（D273）：守层者与首领的负再生部分再按 balance_table.combat_rules.boss_neg_hrg_cap_pct 封顶（每回合最多扣 5% 最大生命，普通小怪不封）：
 ## floor(mhp × (pos×w² ＋ eff_neg) × rec原值)。别的情况（西游档、开关关、没有负再生）逐字照原版 [hrg − drop, rec]。
+func base_sparam_rec() -> float:
+	return super.sparam(2) + XTianqiGearCard.state_spbst(self, 2, XState.current)
+
+
 func regen_rates(drop := 0.0) -> Array:
 	if XTianqiCombat.regen_unscaled():
 		var pos := 0.0
@@ -402,6 +416,10 @@ func regen_rates(drop := 0.0) -> Array:
 			var b_rec := super.sparam(2)
 			var eff_neg := cap_neg_hrg(neg - drop, b_rec)
 			var w := warehouse_rate()
+			if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on():
+				# T963 返修 1：持续扣血与受疗脱开（按 1 倍算），正再生单独乘 rec_value（含重伤 53 减疗与 1385 等归零）
+				var pos_rec := XTianqiCombat.rec_value(self, base_sparam_rec())
+				return [pos * w * w * pos_rec + eff_neg, 1.0, true]
 			return [pos * w * w + eff_neg, b_rec, true]
 	return [self.hrg - drop if drop != 0.0 else self.hrg, self.rec, false]
 
@@ -449,7 +467,8 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 		else:
 			pos += v
 	var w := warehouse_rate()
-	out.pos = pos * w * w
+	var pos_rec := XTianqiCombat.rec_value(self, base_sparam_rec()) if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on() else 1.0
+	out.pos = pos * w * w * pos_rec
 	out.neg_raw = neg - drop
 	out.neg_eff = cap_neg_hrg(neg - drop, float(rr[1]))
 	return out
@@ -457,6 +476,7 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 
 ## T405（D273）＋T456：按守层者／首领负再生上限夹住负再生率，先扣掉本回合 XExtDot 已用预算，确保 eff_neg × b_rec ≥ 剩余上限（合计最多扣 cap% 最大生命，不吃正再生）。
 func cap_neg_hrg(eff_neg: float, b_rec: float) -> float:
+	b_rec = XTianqiCombat.loss_rec(b_rec)  # T952 返修 1：封顶跟受疗脱钩
 	var cap := XTianqiCombat.boss_neg_hrg_cap(self)
 	if cap >= 0.0:
 		return eff_neg

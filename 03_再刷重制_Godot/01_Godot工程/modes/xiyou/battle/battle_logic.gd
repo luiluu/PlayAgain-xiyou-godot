@@ -583,6 +583,7 @@ func _start_battle_effects() -> void:
 	XStateEffects.chain_depth = 0
 	XStateEffects.battle_turn = 0
 	XStateEffects._counter_turn.clear()
+	XTianqiSkills.clear_fight(self)  # T952 返修 1：上一场没走 end_battle（重来）时，全队身上的本场标记也清
 	_battle_resources = _new_lifecycle_resources()
 	for b in state.members() + enemies:
 		if not _ids.has(b):
@@ -1770,6 +1771,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		skill = XTianqiWeakB1C.view(self, u, skill)  # 卡 1C（T857）：此刻的形态（赊刀、收网）
 		skill = XTianqiWeakB5A.view(self, u, skill)  # 卡 5A（T885）：花木兰怒战随兵器
 	XTianqiTierDvup.note_act(self, u, skill)  # T939：再次释放的另号招（换招、变招之后）按这一招的档次吃技能增伤
+	var next_prev := XTianqiSkills.next_begin(self, u, skill)  # T952「下一击」
 	logs.append_array(XTianqiWeakB1C.take_logs(self))
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：开一根（act 末尾 root_end 收）
 	XTianqiQiyinRule.on_act(self, u, skill)  # 七印祭坛限时：记我方本回合放了几个技能
@@ -1912,6 +1914,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 			_tick_states(u, 1)
 		if not skipped:
 			XTianqiSkills.act_spent(self, u)  # 状态行 end_on_act：正常行动一次后解除（潮压）
+	if started:
 		_mastery_end(u, logs)
 		XMira.liberate(self, u, skill)  # 米拉 endAction 包装（原 endAction 之后）：解放·黑龙
 		XNanoha.finish(self, u)  # 奈叶 endAction 包装（原 endAction 之后，米拉、渡鸦、镜流、甚尔在里层）：队友击杀给奈叶永久生命／魔法
@@ -1927,6 +1930,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		logs.append_array(XTianqiBrandRealm.lianji_followup(self, u, skill, target))  # T681（3C 道法连击）：普攻几率追加 1 击，独立判定不占多动次数（西游档／关开关为空）
 		logs.append_array(mark_views(XTianqiRewards.after_action(self, u, skill)))  # 天启篇奖励：钥匙串追加普攻、雷火弹
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：这一根全部结算完，各条专属出派生（反击、追击），收根
+	XTianqiSkills.next_end(self, u, next_prev, started and not skipped)  # T952：整串动作（连击追击、战后追加、专属派生）都结算完才清下一击
 	logs.append_array(XTianqiWeakB1C.take_logs(self))  # T857
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
@@ -2589,6 +2593,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 		_cleared[u] = true
 	var before := _movable_snapshot()
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：强制行动也算一次行动
+	var next_prev := XTianqiSkills.next_begin(self, u, {})  # T952：强制行动不吃也不耗「下一击」
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：强制行动也算一次行动
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-2）：强制行动建 #24 饮魔行动帧，收尾确认序列延迟阵亡
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
@@ -2626,6 +2631,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XNanoha.finish(self, u)
 	logs.append_array(mark_views(XGuyu.after_action(self, u, skill)))  # 谷雨 endAction 包装 afterAction：强制行动也触发花期绽放（同 act，在奈叶之后）
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：强制行动这一根收尾
+	XTianqiSkills.next_end(self, u, next_prev, false)  # T952：同 act，收根之后
 	XTianqiSuitFixed.end_action(self, u)  # T721 R2（P1-2）：强制行动收尾确认 #24 饮魔序列延迟阵亡并弹出帧
 	XTianqiSuits.end_action(self, u, skill, true, false)  # T778 R1（P1-1）：强制行动成对收招牌帧，杜绝帧深度残留
 	XTianqiSkills.clear_main(u)  # T643 修 T642 P2-1：强制行动收尾清主目标，防止残留污染后续 AI 预演
@@ -3836,6 +3842,7 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 		cri = 1.0
 	cri = XYunshang.cri(u, skill, cri)  # 云裳 itemCri 包装：戴织神天梭 +3
 	cri = XTianqiSkills.item_cri(u, skill, dt, cri)  # 天启篇技能重构：心法条件必暴
+	cri = XTianqiGearBookFx.recast_cri(skill, dt, cri)  # T962：大地祭祀 2 件再放地震术对生命低于 30% 目标必暴
 	cri *= XTianqiRewards.cri_mult(u)  # 天启篇奖励：替身的钥匙串（暴击率归零，半强度减半）
 	cri = XTianqiQiyinEffects.cri(self, u, cri)  # 天启篇黑印 5 件：一次用掉 5 层砝码必定暴击
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%
@@ -3843,6 +3850,8 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	var wv := XTianqiWeakC2B.crit_verdict(self, u)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：整招必暴／整招不暴（本来就必暴的照旧）
 	if wv == 0:
 		wv = XTianqiWeakB3A.crit_verdict(self, u)  # 曼德斯「匿影术」（T905）：没露馅的下一招整招必暴
+	if wv == 0:
+		wv = XTianqiSkills.next_crit(self, u)  # T952：换刃、雾蕴杀意的下一击
 	if wv != 0 and cri < 1.0:
 		cri = 1.0 if wv > 0 else 0.0
 	return maxf(0.0, cri)
@@ -3911,6 +3920,13 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 
 
 func _calculate_damage(u: XBattler, skill: Dictionary, t: XBattler, critical: bool) -> Dictionary:
+	var off := XTianqiSkills.next_mute(self, u)  # T952 返修 1：反击、强制行动、派生不吃「下一招伤害 +N%」
+	var res := _calculate_damage_now(u, skill, t, critical)
+	XTianqiSkills.next_unmute(u, off)
+	return res
+
+
+func _calculate_damage_now(u: XBattler, skill: Dictionary, t: XBattler, critical: bool) -> Dictionary:
 	var raw := _formula_raw(u, skill, t)
 	critical = critical or XBlackFlash.boosted(t)  # 黑闪 modifyCritical 包装：黑闪必暴击
 	XTianqiAffixBattle.crit_now = critical  # 天启篇词条「坚韧」：伤害钩子里看这一击是不是暴击
@@ -4394,7 +4410,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	for row in XLifeSteal.push_rows(u):
 		if _float("life_steal_push") * 100.0 < float(row.probability):
 			_state_add(u, int(row.stateId))
-	_action_resources.gain(u, "hp", floorf(steal))
+	_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, floorf(steal), "drain", state))
 
 
 func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
@@ -4426,7 +4442,7 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		if t.tp != tp_before:
 			XRaven.on_tp_refresh(t)  # setTp 的 refresh：消耗待刷新标记，并让前一击留下的黑暗侵蚀特性缓存生效
 	if drain:
-		_action_resources.gain(u, "hp", XTianqiNoX6.drain_gain(u, t, value))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
+		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, XTianqiNoX6.drain_gain(u, t, value), "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
 	return value
 
 
@@ -4533,8 +4549,17 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 		11:
 			if v1 > 0.0:
 				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级
-			var v := (t.mhp * v1 + v2) * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
-			v = XTianqiAbyssWeapons.heal_value(self, u, floorf(v))  # T932 默风再动那次治疗减半
+			var base := t.mhp * v1 + v2
+			var v := base * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
+			# 效果 22 先去阵亡时，目标已经算活着。用本次命中实际移除的状态区分固定复活与治疗。
+			if v > 0.0 and t.is_alive() and not _action_resources.result(t).removedStates.has(DEATH_STATE):
+				v *= XTianqiHorsemen.heal_mult(self, t)
+			var rounded := XTianqiAbyssWeapons.heal_value(self, u, floorf(v))  # T932 默风再动那次治疗减半
+			if v > 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(state):
+				rounded = maxf(1.0, rounded)
+			if base > 0.0 and rounded == 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(state):
+				return
+			v = rounded
 			_action_resources.gain(t, "hp", v)
 			r.hp = -v
 			r.record_hp = float(r.get("record_hp", 0.0)) + floorf(maxf(0.0, -v))
@@ -4651,6 +4676,10 @@ func sequence_gain(t: XBattler, kind: String, value: float, subject: XBattler = 
 	if value < 0.0 and kind in ["HP", "MP"] and XImportedBalance.scales(subject, t):
 		value = -XImportedBalance.reduced(-value, subject)
 	value = XTianqiAbyssWeapons.sequence_value(self, subject, t, kind, value)  # T932 默风再动那次减半
+	if kind == "HP" and value > 0.0 and subject != null:
+		value = XTianqiCombat.heal_amount(t, value, "self_cast" if is_same(t, subject) else "ally_heal", state)  # T963：动作脚本 HP +N 统一吃受疗，扣血不动，敌群事件（subject=null）不动
+		if value <= 0.0:
+			return 0.0
 	if resources != null:
 		# 数值行动序列每个目标先clearResult，再gain；沿已对照的Boss→护盾→setter／refresh链。
 		# 每次gain只发布本次操作的槽，避免覆盖两条序列指令之间普通行动的新结果。
@@ -4786,10 +4815,15 @@ func _tick_states(b: XBattler, timing: int) -> void:
 			continue
 		if XTianqiQiyinRule.keeps_state(self, id, b):  # 七印祭坛不愈：减益不到期
 			continue
+		if timing == 1 and XTianqiSkills.fresh_self_state(self, b, id):  # T952：挂上的那次行动收尾不算用掉
+			continue
 		b.state_turns[id] = int(b.state_turns.get(id, 1)) - 1
 		if b.state_turns[id] <= 0:
 			_state_remove(b, id, true)
 			_state_change_if_remove(b, id)
+		elif not XTianqiSkills.heal_cut_cfg(id).is_empty():
+			XActor.read_touch()  # T963 返修 1：重伤回合递减即刻从 40%→30%（50%→40%、60%→50%），作废受疗缓存
+			b.param_mark_dirty()
 	if timing == 2:
 		for i in range(8):
 			if b.buff_turns[i] > 0 and not XTianqiQiyinRule.keeps_debuff(self, b.buffs[i], b):  # 七印祭坛不愈：能力值减益不到期
@@ -4798,10 +4832,30 @@ func _tick_states(b: XBattler, timing: int) -> void:
 					b.buffs[i] = 0
 
 
+## 我方 hrg 已含装备、宝珠、被动和封顶。拆出负特性后，剩余正侧才乘受疗与疫病。
+func _actor_regen_parts(b: XActor, peak: float, plague: float) -> Array:
+	var neg_scale := 1.0
+	if not XTianqiLedger.split_caps_on():
+		neg_scale = XTianqiSuitFixed.merge_value(b, "xparam", 7, true, XEquipSuits.value(b, "xparam", 7, true))
+	var neg := 0.0
+	for tr in b.traits_with_id(XBattler.TRAIT_XPARAM, 7):
+		neg += minf(0.0, float(tr.value))
+	neg *= neg_scale
+	var rest := b.hrg - neg
+	return [(maxf(0.0, rest) + peak) * maxf(0.0, b.rec) * plague, neg + minf(0.0, rest), neg_scale]
+
+
+## 正负相加后只取一次整。正负抵消的浮点余量不应误扣 1 点。
+static func _actor_regen_delta(b: XBattler, pos: float, neg: float) -> float:
+	var amount := b.mhp * (pos + neg)
+	var delta := floorf(amount + 1e-9)
+	return maxf(1.0, delta) if pos > 0.0 and neg >= 0.0 else delta
+
+
 ## 导入角色平衡：把导入状态里的负 HP 再生部分按 XImportedBalance.DOT_RATE 缩放。
 ## T332＋T405＋T456：天启篇拆算去掉导入负再生时，逆祷来源的负再生已在 prayer_block 里扣过（记进 dot_prayer、不进 dot_neg），
 ## 小怪／封顶关闭分支用 rr[0] − dot_neg 避免重复扣翻正；首领封顶开启分支重套 cap_neg_hrg（含本回合 XExtDot 已用预算）。
-static func _apply_imported_regen(b: XBattler, rr: Array, prayer_block: float, imported: Array, dh: float) -> float:
+static func _apply_imported_regen(b: XBattler, rr: Array, prayer_block: float, imported: Array, dh: float, actor_parts := []) -> float:
 	var b_rec := float(rr[1])
 	var tq_split := bool(rr[2])
 	# 原版把这些状态的负 hrg 特性换成 0，再按特性对象原顺序重新求和（不能用 hrg 减去它们：浮点会差，floor 后差 1）
@@ -4833,15 +4887,19 @@ static func _apply_imported_regen(b: XBattler, rr: Array, prayer_block: float, i
 					other_pos += tv
 	if not altered:
 		return dh
+	if not actor_parts.is_empty():
+		var other := _actor_regen_delta(b, actor_parts[0], float(actor_parts[1]) - (dot_neg + dot_prayer) * float(actor_parts[2]))
+		return other - floorf(maxf(0.0, other - dh) * XImportedBalance.DOT_RATE)
 	if tq_split and b is XEnemy:
 		var en := b as XEnemy
 		if XTianqiCombat.boss_neg_hrg_cap(en) < 0.0:  # 封顶开着：去掉后重套封顶，避免 rr[0] - dot_neg 翻正
 			var w := en.warehouse_rate()
 			var eff_other_neg := en.cap_neg_hrg(minf(0.0, other_neg - (prayer_block - dot_prayer)), b_rec) if other_neg < 0.0 else 0.0
-			hrg = other_pos * w * w + eff_other_neg
+			var pos_rec := XTianqiCombat.rec_value(en, en.base_sparam_rec()) if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on() else 1.0
+			hrg = other_pos * w * w * pos_rec + eff_other_neg
 		else:  # 封顶关着／小怪：逐值回到 T332 原式（dot_neg 已剔除逆祷部分，不重复扣、不翻正）
 			hrg = float(rr[0]) - dot_neg
-	var other := floorf(b.mhp * hrg * b_rec)
+	var other := floorf(b.mhp * hrg * (XTianqiCombat.loss_rec(b_rec) if hrg < 0.0 else b_rec))
 	return other - floorf(maxf(0.0, other - dh) * XImportedBalance.DOT_RATE)
 
 
@@ -4851,8 +4909,19 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	# 异化逆祷 regenerateHp 包装：敌人身上来源是逆祷者的负再生不算（hrg 扣掉它们再算）；天启篇拆算时在正负拆开后扣（r1 P2-1）
 	var prayer_block := XAlienBattle.prayer_regen_block(b)
 	var rr: Array = b.regen_rates(prayer_block) if b is XEnemy else [b.hrg - prayer_block if prayer_block != 0.0 else b.hrg, b.rec, false]
-	var b_rec: float = rr[1]
-	var dh := floorf(b.mhp * (float(rr[0]) + XTianqiSkillPeak.regen_add(self, b)) * b_rec)  # T884：治疗招 11～13 级挂的持续回复（没到级加 0）
+	var peak := XTianqiSkillPeak.regen_add(self, b)
+	var plague := XTianqiHorsemen.heal_mult(self, b)
+	var actor_parts := []
+	var dh: float
+	if b is XActor and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(state):
+		actor_parts = _actor_regen_parts(b, peak, plague)
+		dh = _actor_regen_delta(b, actor_parts[0], actor_parts[1])
+	else:
+		var b_rec: float = rr[1]
+		var rate := float(rr[0]) + peak
+		if rate < 0.0:
+			b_rec = XTianqiCombat.loss_rec(b_rec)
+		dh = floorf(b.mhp * rate * b_rec * (plague if rate > 0.0 else 1.0))
 	# 导入角色平衡：导入角色附加的状态里负的 HP 再生率（持续伤害）那部分 ×0.01（向下取整），其余照常；
 	# 两个值都按原顺序先乘 rec 再 floor，之后才拆出导入部分缩放（installImportedBalanceRuntime.js:496／506）
 	var imported := []  # 导入角色附加的状态（来源倍率不为 1）
@@ -4861,7 +4930,7 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 		if src != null and src != b and XImportedBalance.outgoing_rate(src) != 1.0:
 			imported.append(id)
 	if not imported.is_empty():
-		dh = _apply_imported_regen(b, rr, prayer_block, imported, dh)
+		dh = _apply_imported_regen(b, rr, prayer_block, imported, dh, actor_parts)
 	var dm := floorf(b.mmp * b.mrg)
 	var dt := 100.0 * b.trg
 	var famine := XTianqiFamineAlien.regen(self, b, dh, dm, dt)  # 天启篇饥荒线异化：荒年者降再生（化形起失效）、熬夜者降回 TP

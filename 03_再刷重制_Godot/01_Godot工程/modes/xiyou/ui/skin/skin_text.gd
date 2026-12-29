@@ -69,19 +69,107 @@ static func _is_digit(c: String) -> bool:
 	return u >= 48 and u <= 57
 
 
-## 不可在折行时拆成两行的双字属性词（T898：防止窄列把「物攻」「最大生命」「回合」等拆成两行）
-const _KEEP_PAIRS := ["物攻", "魔攻", "双攻", "物抗", "魔抗", "双抗", "生命", "魔法", "最大", "敏捷", "幸运", "暴击", "爆伤", "承伤", "受疗", "命中", "闪避", "反击", "反射", "回复", "充能", "药剂", "回生", "回魔", "回合"]
+## 不可在折行时拆成两行的属性词衔接对（T898；T956 补齐四字复合属性如「最大生命」「最大魔法」「物理攻击」等衔接处）
+const _KEEP_PAIRS := ["物攻", "魔攻", "双攻", "物抗", "魔抗", "双抗", "生命", "魔法", "最大", "大生", "大魔", "物理", "理攻", "理防", "法攻", "法防", "敏捷", "幸运", "暴击", "击伤", "击率", "爆伤", "伤害", "能伤", "终伤", "承伤", "受疗", "命中", "闪避", "反击", "反射", "回复", "充能", "药剂", "回生", "回魔", "回合", "全属", "属性"]
+const _OPEN_QUOTES := "「『《"
+const _CLOSE_QUOTES := "」』》"
+const _QUOTE_BREAKERS := "，。；！？\n"
+const _MAX_UNSPLIT_QUOTE := 14
+const _ITEM_SEPS := "，。、！？；：（）()／/\n"
 
 
-## 位置 i（第 i 个字之前）是不是落在一个英文／数字整体或不可拆属性词里：Lv12、TP、+120%、4,567、3.5、物攻
-static func _in_token(seg: String, i: int) -> bool:
+## T956 P3-1：按段 O(n) 预计算短引号内部掩码（mask[i] == 1 与逐字回扫 _in_short_quote(seg, i) 逐位等价，避免长文平方级扫描）
+static func _short_quote_mask(seg: String) -> PackedByteArray:
+	var n := seg.length()
+	var mask := PackedByteArray()
+	if n < 2:
+		return mask
+	mask.resize(n)
+	var p := 0
+	while p < n:
+		var oi := _OPEN_QUOTES.find(seg[p])
+		if oi < 0:
+			p += 1
+			continue
+		var close_ch := _CLOSE_QUOTES[oi]
+		var lim := mini(n - 1, p + _MAX_UNSPLIT_QUOTE)
+		var q := p + 1
+		var first_other_close := -1
+		var found := -1
+		while q <= lim:
+			var ch := seg[q]
+			if ch == close_ch:
+				found = q
+				break
+			if _OPEN_QUOTES.contains(ch) or _QUOTE_BREAKERS.contains(ch):
+				break
+			if first_other_close < 0 and _CLOSE_QUOTES.contains(ch):
+				first_other_close = q
+			q += 1
+		if found > p:
+			var hi := found if first_other_close < 0 else first_other_close
+			for k in range(p + 1, hi + 1):
+				mask[k] = 1
+			p = found + 1
+		else:
+			p = q if (q <= lim and _OPEN_QUOTES.contains(seg[q])) else (q + 1)
+	return mask
+
+
+## T956：短引号名（「弯道超车I」「遥遥领先I」「火球术」等，≤14 字且不含长句标点）不从中间拆成两行（仅直接单点调用 _in_token 时兜底；折行主流程走 _short_quote_mask O(n) 预计算）
+static func _in_short_quote(seg: String, i: int) -> bool:
+	var n := seg.length()
+	var open_pos := -1
+	var open_idx := -1
+	var p := i - 1
+	var steps := 0
+	while p >= 0 and steps < _MAX_UNSPLIT_QUOTE:
+		var ch := seg[p]
+		if _CLOSE_QUOTES.contains(ch) or _QUOTE_BREAKERS.contains(ch):
+			return false
+		var oi := _OPEN_QUOTES.find(ch)
+		if oi >= 0:
+			open_pos = p
+			open_idx = oi
+			break
+		p -= 1
+		steps += 1
+	if open_pos < 0:
+		return false
+	var close_ch := _CLOSE_QUOTES[open_idx]
+	var q := i
+	while q < n and q - open_pos <= _MAX_UNSPLIT_QUOTE:
+		var ch2 := seg[q]
+		if ch2 == close_ch:
+			return true
+		if _OPEN_QUOTES.contains(ch2) or _QUOTE_BREAKERS.contains(ch2):
+			return false
+		q += 1
+	return false
+
+
+## 位置 i（第 i 个字之前）是不是落在一个英文／数字整体、不可拆属性项（名＋数）或短引号名里：Lv12、TP、+120%、4,567、3.5、最大魔法 +2%、「遥遥领先I」
+static func _in_token(seg: String, i: int, qmask: PackedByteArray = PackedByteArray()) -> bool:
 	if i <= 0 or i >= seg.length():
 		return false
 	var a := seg[i - 1]
 	var b := seg[i]
-	if XTianqi.active(XState.current) and (_KEEP_PAIRS.has(a + b) or (b == "/" and _is_digit(a)) \
-			or (a == "/" and _is_digit(b) and i >= 2 and (_is_digit(seg[i - 2]) or seg[i - 2] == "%"))):   # T966：五档数「3/5/6/8/10%」整串不拆行
-		return true
+	if XTianqi.active(XState.current):
+		if _KEEP_PAIRS.has(a + b):
+			return true
+		if (b == "/" and _is_digit(a)) or (a == "/" and _is_digit(b) and i >= 2 and (_is_digit(seg[i - 2]) or seg[i - 2] == "%")):   # T966：五档数「3/5/6/8/10%」整串不拆行
+			return true
+		if not qmask.is_empty():
+			if qmask[i] != 0:
+				return true
+		elif _in_short_quote(seg, i):
+			return true
+		# T956：数跟着名走（「魔攻 +2%」「最大魔法 +2%」「敏捷 −30%」「物攻 ×4」整项不拆；「90%「弯道超车I」」不拆）
+		if a == " " and i >= 2 and not _ITEM_SEPS.contains(seg[i - 2]) and not _is_sp(seg[i - 2]):
+			if b in "+-−±×＋" and i + 1 < seg.length() and _is_digit(seg[i + 1]):
+				return true
+		if a == "%" and b == "「":
+			return true
 	if _is_alnum(a) and (_is_alnum(b) or b == "%"):
 		return true
 	if a in "+-−±×＋" and _is_digit(b):
@@ -101,14 +189,14 @@ static func _in_token(seg: String, i: int) -> bool:
 	return false
 
 
-static func _token_start(seg: String, i: int) -> int:
-	while _in_token(seg, i):
+static func _token_start(seg: String, i: int, qmask: PackedByteArray = PackedByteArray()) -> int:
+	while _in_token(seg, i, qmask):
 		i -= 1
 	return i
 
 
-static func _token_end(seg: String, i: int) -> int:
-	while _in_token(seg, i):
+static func _token_end(seg: String, i: int, qmask: PackedByteArray = PackedByteArray()) -> int:
+	while _in_token(seg, i, qmask):
 		i += 1
 	return i
 
@@ -121,16 +209,17 @@ static func _wrap_segment(seg: String, base: int, font: Font, fs: int, max_w: fl
 		out.append(Vector2i(base, base))
 		return out
 	var n := seg.length()
+	var qmask := _short_quote_mask(seg) if XTianqi.active(XState.current) else PackedByteArray()
 	var cuts: Array[int] = []
 	var start := 0
 	while start < n:
-		var e := _fit_end(seg, start, font, fs, max_w)
+		var e := _fit_end(seg, start, font, fs, max_w, qmask)
 		if e >= n:
 			break
 		cuts.append(e)
 		start = e
 	if prevent_widow and not cuts.is_empty():
-		_fix_widow(seg, cuts, font, fs, max_w)
+		_fix_widow(seg, cuts, font, fs, max_w, qmask)
 	start = 0
 	for c in cuts:
 		out.append(Vector2i(base + start, base + c))
@@ -140,12 +229,12 @@ static func _wrap_segment(seg: String, base: int, font: Font, fs: int, max_w: fl
 
 
 ## 一个切点是否合规：行首不是避头字（含空格）、行尾不是避尾字、不在英文数字串中间
-static func _cut_ok(seg: String, at: int) -> bool:
-	return not NO_START.contains(seg[at]) and not _is_sp(seg[at]) and not NO_END.contains(seg[at - 1]) and not _in_token(seg, at)
+static func _cut_ok(seg: String, at: int, qmask: PackedByteArray = PackedByteArray()) -> bool:
+	return not NO_START.contains(seg[at]) and not _is_sp(seg[at]) and not NO_END.contains(seg[at - 1]) and not _in_token(seg, at, qmask)
 
 
 ## 这一行（从 start 起）该在哪一位截断：塞得下的最远处→行首标点挂出→退到合规切点
-static func _fit_end(seg: String, start: int, font: Font, fs: int, max_w: float) -> int:
+static func _fit_end(seg: String, start: int, font: Font, fs: int, max_w: float, qmask: PackedByteArray = PackedByteArray()) -> int:
 	var n := seg.length()
 	if _width(seg, start, n, font, fs) <= max_w:
 		return n
@@ -167,9 +256,9 @@ static func _fit_end(seg: String, start: int, font: Font, fs: int, max_w: float)
 			e += 1
 	if e >= n:
 		return n
-	while e > start + 1 and not _cut_ok(seg, e):
+	while e > start + 1 and not _cut_ok(seg, e, qmask):
 		e -= 1
-	if e <= start + 1 and not _cut_ok(seg, e):   # 退无可退（整串比一行还宽）：硬切在塞得下的位置
+	if e <= start + 1 and not _cut_ok(seg, e, qmask):   # 退无可退（整串比一行还宽）：硬切在塞得下的位置
 		e = maxi(fit, start + 1)
 	return e
 
@@ -182,7 +271,7 @@ static func _eff_chars(s: String) -> int:
 	return n
 
 
-static func _fix_widow(seg: String, cuts: Array[int], font: Font, fs: int, max_w: float) -> void:
+static func _fix_widow(seg: String, cuts: Array[int], font: Font, fs: int, max_w: float, qmask: PackedByteArray = PackedByteArray()) -> void:
 	if max_w < NARROW_CHARS * fs:
 		return
 	var last := cuts.size() - 1
@@ -194,14 +283,14 @@ static func _fix_widow(seg: String, cuts: Array[int], font: Font, fs: int, max_w
 	var p := s
 	while p > prev_start + 1 and _is_sp(seg[p - 1]):
 		p -= 1
-	var u := _token_start(seg, p - 1) if _in_token(seg, p - 1) else p - 1
+	var u := _token_start(seg, p - 1, qmask) if _in_token(seg, p - 1, qmask) else p - 1
 	while u > prev_start and (NO_START.contains(seg[u]) or NO_END.contains(seg[u - 1])):
 		u -= 1
 	if u <= prev_start:
 		return
 	if _eff_chars(seg.substr(prev_start, u - prev_start)) < 2:
 		return
-	if not _cut_ok(seg, u):
+	if not _cut_ok(seg, u, qmask):
 		return
 	if _width(seg, prev_start, u, font, fs) < max_w * WIDOW_FILL_K:
 		return

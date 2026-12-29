@@ -121,7 +121,7 @@ static func settle(logic, u, t, id: int, r: Dictionary) -> bool:
 	if not XTianqiWeakAffix.take_turn(logic, t, "w31"):
 		return false  # 同回合第二次：照原生刷新
 	var left := int(t.state_turns.get(sid, 0))
-	var healed := heal_once(logic, u, t, floorf(t.mhp * tick_rate(sid) * XTianqiSkillPeak.dot_mult(logic, t, sid, true) * left * t.rec))
+	var healed := heal_once(logic, u, t, t.mhp * tick_rate(sid) * XTianqiSkillPeak.dot_mult(logic, t, sid, true) * left * t.rec)
 	logic._state_remove(t, sid)
 	r.removed.append(sid)
 	XTianqiWeakAffix._store(logic).get("regen_src", {}).erase(t)
@@ -129,11 +129,16 @@ static func settle(logic, u, t, id: int, r: Dictionary) -> bool:
 	return true
 
 
-## 结清的那一次回血（T230 R1 P1-1）：只过一次目标的受治疗修正——rec 已在 v 里，这里再过四骑士疫病减半／证道狂暴（hp_damage 的治疗分支）
+## 结清的那一次回血（T230 R1 P1-1）：rec 已在 v 里，这里过一次四骑士疫病／证道狂暴
 ## 和 gain 里的各条（禁疗、荒年者、烙印、宿傩伤口……）；不写 r.hp／record_hp（回春不把溢出转盾、不算溢出治疗），
 ## 也不盖掉这一招 10% 即时治疗写在结果槽里的弹字。返回实际回了多少（满血溢出的部分浪费）。
 static func heal_once(logic, u, t, v: float) -> int:
-	v = XTianqiAbyssWeapons.heal_value(logic, u, floorf(-float(XTianqiHorsemen.hp_damage(logic, u, t, -v))))  # T932 默风再动那次减半
+	if not XTianqiCombat.HEAL_REC_UNIFY:
+		v = floorf(v)  # 关开关时保留原入口的取整顺序
+	var scaled := v * XTianqiHorsemen.heal_mult(logic, t)
+	v = XTianqiAbyssWeapons.heal_value(logic, u, floorf(scaled))  # T932 默风再动那次减半
+	if scaled > 0.0 and XTianqiCombat.HEAL_REC_UNIFY:
+		v = maxf(1.0, v)
 	if v <= 0.0:
 		return 0
 	var ctx = logic._operation_resources(t)  # 行动里就是这一根的结果槽（同 gain_hp）

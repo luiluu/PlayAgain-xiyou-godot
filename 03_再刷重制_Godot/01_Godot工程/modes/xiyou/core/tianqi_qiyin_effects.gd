@@ -622,7 +622,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if not heal.is_empty() and u.is_attack(skill) and hp_dmg > 0.0:
 		var low = _lowest(logic.actors)
 		if low != null:
-			logic.gain_hp(low, floorf(hp_dmg * XTianqiNoX6.steal_mult(u) * float(heal.heal_pct) / 100.0 * heal_mult(logic, u, low)))  # 去全队 ×6：按 ×6 前的伤害回（O-470）
+			var heal_v := XTianqiCombat.heal_amount(low, floorf(hp_dmg * XTianqiNoX6.steal_mult(u) * float(heal.heal_pct) / 100.0 * heal_mult(logic, u, low)), "ally_heal", logic.state)  # 去全队 ×6：按 ×6 前的伤害回（O-470）；T963：吃受疗
+			if heal_v > 0.0:
+				logic.gain_hp(low, heal_v)
 	if t.is_dead() and not f.killed.has(t):
 		f.killed.append(t)
 		f.overflow = maxf(0.0, float(r.get("state_value", 0.0)) - float(f.get("cur_hp", 0.0)))

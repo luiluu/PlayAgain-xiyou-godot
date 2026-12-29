@@ -626,9 +626,14 @@ static func apply(logic, u, skill: Dictionary, t) -> Array:
 					u.add_shield(-own_shield)
 				if rank(u) >= 3:
 					u.shield = maxf(0.0, u.shield + floorf(u.mhp * 0.2))
-				var res2: XResourceContext = logic._operation_resources(u)
-				res2.set_resource(u, "hp", u.mhp)
-				logic._finish_lifecycle_operation(res2, u)
+				var target_hp := float(u.mhp)
+				if XTianqiCombat.HEAL_REC_UNIFY:
+					var heal := XTianqiCombat.heal_amount(u, maxf(0.0, float(u.mhp) - float(u.hp)), "self_cast", logic.state)
+					target_hp = minf(float(u.mhp), float(u.hp) + heal) if heal > 0.0 else float(u.hp)
+				if not XTianqiCombat.HEAL_REC_UNIFY or target_hp > float(u.hp):
+					var res2: XResourceContext = logic._operation_resources(u)
+					res2.set_resource(u, "hp", target_hp)
+					logic._finish_lifecycle_operation(res2, u)
 				if singles:
 					_frame.single = 1.5
 				u.state_data["_codexLbRsReady"] = turn_now() + (5 if rank(u) >= 3 else 6)

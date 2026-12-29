@@ -51,7 +51,7 @@ func _ready() -> void:
 			var mr := menu.cell_rect(i)
 			var mg := Rect2(menu.get_global_transform() * mr.position, mr.size) if menu.is_inside_tree() else mr
 			scene._click_ok()
-			if scene._mode == "actor" and BOOK_DEFER_TARGETS and _learns(scene._item):
+			if scene._mode == "actor" and BOOK_DEFER_TARGETS and _is_book(scene._item):
 				targets.arm_click_guard(0.35, mg.grow(8.0)))
 	targets.index_changed.connect(func(i):
 		if not _syncing and scene._mode == "actor":
@@ -72,7 +72,7 @@ func _place_targets() -> void:
 	super()
 	if card == null or targets == null or not targets.visible or card.size.x < 100.0:
 		return
-	var defer_actor := BOOK_DEFER_TARGETS and scene != null and scene._mode == "actor" and _learns(scene._item)
+	var defer_actor := BOOK_DEFER_TARGETS and scene != null and scene._mode == "actor" and _is_book(scene._item)
 	if defer_actor:
 		# T954 P3-1：学习类物品展开选角色时让出牌底「使用」按钮原位，避免连点「使用」直接落在末位人名行上
 		var btn_slot := card.button_h + XUiSkin.GRID
@@ -320,7 +320,7 @@ func _sync_card(mode: String) -> void:
 	if mode == "list" and usable:
 		d.buttons = [{"text": "使用", "primary": true}]
 	set_card(d)
-	var learn := _learns(rec)
+	var learn := _is_book(rec)
 	var defer := BOOK_DEFER_TARGETS and learn
 	var friend := usable and (mode == "actor" if defer else mode in ["list", "actor"])   # 操作菜单开着时牌底让给菜单；学习类物品点「使用」后才展开选角色栏
 	if friend:
@@ -442,57 +442,67 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 	var book_details := []
 	var book_hints := []
 	for sid in learn_ids:
-		var sk := XDB.rec("Skills", sid)
-		if sk.is_empty():
+		var built := build_skill_section(sid, "", str(d.get("desc", "")), use_skill_panel, learn_ids.size() == 1, true)
+		if built.is_empty():
 			continue
-		var snm := str(sk.get("name", ""))
-		var title_s := snm if snm.begins_with("《") else ("「%s」" % snm)
-		var help := XHelpCard.content(sk, "skill", false, 300.0)
-		if use_skill_panel:
-			var sd := XHelpCard.skin_card_data(help, sk, null)
-			var cat_tag: Dictionary = sd.get("category_tag", {})
-			var sec_kv := []
-			var sec_rows := []
-			if not cat_tag.is_empty():
-				if learn_ids.size() == 1:
-					d["category_tag"] = cat_tag
-				else:
-					sec_kv.append({"label": "类型", "text": str(cat_tag.get("line", "")), "color": XUiSkin.TEXT_2})
-			for ss in sd.get("sections", []):
-				if ss is Dictionary and ss.has("kv_rows"):
-					sec_kv.append_array(ss.kv_rows)
-				elif ss is Dictionary and ss.has("rows"):
-					sec_rows.append_array(ss.rows)
-			if not sec_kv.any(func(k): return str(k.get("label", "")) == "消耗"):
-				var cost_t := _skill_cost_text(sk)
-				if cost_t != "":
-					if not sec_kv.is_empty() and str(sec_kv[0].get("label", "")) == "冷却":
-						sec_kv[0] = {"label": "消耗", "text": "%s　冷却 %s" % [cost_t, str(sec_kv[0].get("text", ""))], "color": XUiSkin.TEXT}
-					else:
-						sec_kv.push_front({"label": "消耗", "text": cost_t, "color": XUiSkin.TEXT})
-			var sdesc := str(sd.get("desc", "")).strip_edges()
-			if sdesc != "" and sdesc != str(d.get("desc", "")):
-				sec_rows.append({"text": sdesc, "color": XUiSkin.TEXT_2})
-			var sec := {"title": title_s}
-			if not sec_kv.is_empty():
-				sec["kv_rows"] = sec_kv
-			if not sec_rows.is_empty():
-				sec["rows"] = sec_rows
-			if sec.has("kv_rows") or sec.has("rows"):
-				d.sections.append(sec)
-			for ds in sd.get("detail_sections", []):
-				book_details.append(ds)
-			for sh in sd.get("state_hints", []):
-				if not book_hints.has(sh):
-					book_hints.append(sh)
-		else:
-			d.sections.append({"title": title_s, "rows": XSkinTemplatePage.help_rows(help)})
+		if not (built.get("cat_tag", {}) as Dictionary).is_empty() and learn_ids.size() == 1:
+			d["category_tag"] = built.cat_tag
+		var sec: Dictionary = built.get("sec", {})
+		if sec.has("kv_rows") or sec.has("rows"):
+			d.sections.append(sec)
+		for ds in built.get("detail_sections", []):
+			book_details.append(ds)
+		for sh in built.get("state_hints", []):
+			if not book_hints.has(sh):
+				book_hints.append(sh)
 	if not book_details.is_empty():
 		d["detail_sections"] = book_details
 	if not book_hints.is_empty():
 		d["state_hints"] = book_hints
+	# T956：走公共事件的非 code 43 秘籍（心法、元素转换书、小药丸、精通、前置技能书等 87 件）复用同一套技能面板与折叠展开
+	if BOOK_DEFER_TARGETS and learn_ids.is_empty() and XTianqi.active(s):
+		XTianqiSkinShow.dress_ce_book_card(rec, d)
 	XTianqiSkinShow.dress_card(rec, d)   # 天启篇号卷（3A，#82）：效果、代价、获得、限制
 	return d
+
+
+## T954 / T956 共用：按技能面板口径把单招排成一个 XSkinCard 分节（kv_rows、比例消耗、类别标签、detail_sections、state_hints）
+static func build_skill_section(sid: int, title_override := "", item_desc := "", use_panel := true, single := false, include_desc := true) -> Dictionary:
+	var sk := XDB.rec("Skills", sid)
+	if sk.is_empty():
+		return {}
+	var snm := str(sk.get("name", ""))
+	var title_s := title_override if title_override != "" else (snm if snm.begins_with("《") else ("「%s」" % snm))
+	var help := XHelpCard.content(sk, "skill", false, 300.0)
+	if not use_panel:
+		return {"name": snm, "sec": {"title": title_s, "rows": XSkinTemplatePage.help_rows(help)}, "cat_tag": {}, "detail_sections": [], "state_hints": []}
+	var sd := XHelpCard.skin_card_data(help, sk, null)
+	var cat_tag: Dictionary = sd.get("category_tag", {})
+	var sec_kv := []
+	var sec_rows := []
+	if not cat_tag.is_empty() and not single:
+		sec_kv.append({"label": "类型", "text": str(cat_tag.get("line", "")), "color": XUiSkin.TEXT_2})
+	for ss in sd.get("sections", []):
+		if ss is Dictionary and ss.has("kv_rows"):
+			sec_kv.append_array(ss.kv_rows)
+		elif ss is Dictionary and ss.has("rows"):
+			sec_rows.append_array(ss.rows)
+	if not sec_kv.any(func(k): return str(k.get("label", "")) == "消耗"):
+		var cost_t := _skill_cost_text(sk)
+		if cost_t != "":
+			if not sec_kv.is_empty() and str(sec_kv[0].get("label", "")) == "冷却":
+				sec_kv[0] = {"label": "消耗", "text": "%s　冷却 %s" % [cost_t, str(sec_kv[0].get("text", ""))], "color": XUiSkin.TEXT}
+			else:
+				sec_kv.push_front({"label": "消耗", "text": cost_t, "color": XUiSkin.TEXT})
+	var sdesc := str(sd.get("desc", "")).strip_edges()
+	if sdesc != "" and sdesc != item_desc and (include_desc or (sec_kv.is_empty() and sec_rows.is_empty())):
+		sec_rows.append({"text": sdesc, "color": XUiSkin.TEXT_2})
+	var sec := {"title": title_s}
+	if not sec_kv.is_empty():
+		sec["kv_rows"] = sec_kv
+	if not sec_rows.is_empty():
+		sec["rows"] = sec_rows
+	return {"name": snm, "sec": sec, "cat_tag": cat_tag, "detail_sections": sd.get("detail_sections", []), "state_hints": sd.get("state_hints", [])}
 
 
 static func _type_name(rec: Dictionary) -> String:
@@ -508,6 +518,10 @@ static func _type_name(rec: Dictionary) -> String:
 
 static func _learns(rec: Dictionary) -> bool:
 	return rec.get("effects", []).any(func(e): return int(e.get("code", 0)) == 43)
+
+
+static func _is_book(rec: Dictionary) -> bool:
+	return _learns(rec) or (XTianqi.active(XState.current) and XTianqiSkinShow.is_ce_book(rec))
 
 
 ## T954 P3-4：书牌不带角色时按数据库与备注补齐技能消耗（含比例耗蓝如 <MP Cost: 5%> →「最大魔法 5%」）
@@ -588,7 +602,7 @@ func target_rows(rec: Dictionary) -> Array:
 	elif codes.has(13) and not codes.has(11) and not codes.has(12):
 		kind = "tp"
 	var user := _user(s)
-	var learn := BOOK_DEFER_TARGETS and _learns(rec)
+	var learn := BOOK_DEFER_TARGETS and _is_book(rec)
 	var out := []
 	for a: XActor in members:
 		var cur := a.hp if kind == "hp" else (a.mp if kind == "mp" else a.tp)
@@ -755,7 +769,7 @@ func _on_card_button(_i: int) -> void:
 		if scene._mode == "action":
 			scene._act = 0
 			scene._ok()
-		if scene._mode == "actor" and BOOK_DEFER_TARGETS and _learns(scene._item):
+		if scene._mode == "actor" and BOOK_DEFER_TARGETS and _is_book(scene._item):
 			targets.arm_click_guard(0.35, btn_global.grow(8.0))
 
 
@@ -769,7 +783,7 @@ func _on_gui(event: InputEvent) -> void:
 
 ## 用掉了返回 true
 func input(event: InputEvent) -> bool:
-	if card != null and card.expanded and BOOK_DEFER_TARGETS and _learns(scene._current()):
+	if card != null and card.expanded and BOOK_DEFER_TARGETS and _is_book(scene._current()):
 		return true
 	var sc := scene
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X and sc._mode in ["category", "list"]:
