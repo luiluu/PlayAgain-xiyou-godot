@@ -8,7 +8,7 @@
 
 以下各条和正文不一致时以这里为准。
 
-- **P1-1** 道法破甲补了尾击守卫。另按 62 处钩子清单过了一遍，新专项 `xiyou_t977_tail_guards` 64/64。每处成对断言，整套份会触发、尾击不触发。没单独断言的：吸血附带状态、饿狼与云裳记帧、真火追击、弱者专属词条、圣诞装备、带毒、幸运回能、冰缓、云压、宿傩伤口，这些只有代码守卫。
+- **P1-1** 道法破甲补了尾击守卫。另按 62 处钩子清单过了一遍，新专项 `xiyou_t977_tail_guards` 74/74。拦了的每处成对断言，整套份会触发、尾击不触发（带毒的断言在 `xiyou_tianqi_alien_affix`）。两处启封走不到的守卫删掉了：圣诞装备只有西游档有，宿傩普攻不留伤口。
 - **P1-2** 随机多目标普攻（范围 3～6）每打一套重抽还活着的目标，尾击也重抽。一套之内有人倒了照原招跳过。三敌一残血 × 300% × 10 种子，序列和非序列各跑一遍，每手至少 7 段，后两套都打满（原来最低 4 段）。
 - **P2-1** 大刀阔斧末段不给尾击。**P2-2** 屠苏估伤读攻速。
 - **P2-3** 李逍遥带外源攻速恢复合并演出，逐段比例照旧。实量 4 敌 × 400%（48 段）：133 帧约 2.2 秒，关掉合并是 1683 帧约 28 秒。
@@ -51,9 +51,9 @@
 
 | 文件 | 尾击不做的事 |
 | --- | --- |
-| `battle/battle_logic.gd` | 技能和武器附加状态、破甲、被动挂状态、出手者命中后状态、引反击、吸血附带状态、回 TP、饿狼与云裳记帧、真火追击、元素效果、弱者专属词条、圣诞装备 |
+| `battle/battle_logic.gd` | 技能和武器附加状态、破甲、被动挂状态、出手者命中后状态、引反击、吸血附带状态、回 TP、饿狼与云裳记帧、真火追击、元素效果、弱者专属词条 |
 | `battle/action_sequence.gd` | 目标段里的挂状态、回血回能 |
-| `core/tianqi_qiyin_effects.gd` | 攒段、疫、判决、落星、少动一次、处决 |
+| `core/tianqi_qiyin_effects.gd` | 攒段、疫、判决、少动一次、处决 |
 | `core/tianqi_affix_battle.gd` | 破绽、压制、带毒 |
 | `core/tianqi_breaker_weapons.gd` | 斩风攒段、贯岳段数、急影、热手、回能、星标、驱散、灼烧冻伤、穿云附伤 |
 | `core/tianqi_war_alien.gd`、`core/rift_alien.gd` | 化形战狂受击叠攻 |
@@ -61,7 +61,7 @@
 | `core/tianqi_orb_sets.gd`、`core/tianqi_suits.gd` | 寒渊、雷鸣、曜岳、幸运回能、冰缓、云压 |
 | `core/tianqi_elements.gd`、`core/tianqi_skills.gd`、`core/tianqi_skill_peak.gd` | 弱点暴露、虚空吞没、映元、命中自挂、暴击记号、数段 |
 | `core/tianqi_runeword_sigs.gd`、`core/tianqi_qiling.gd`、`core/tianqi_abyss_weapons.gd` | 陷泥、起誓等命中类；器灵命中（打倒人时照发）；深渊武器数段 |
-| `core/sukuna.gd`、`core/black_flash.gd` | 伤口、黑闪 |
+| `core/black_flash.gd` | 黑闪 |
 
 打倒人这件事尾击照认：斩获、击倒记录、下葬、饮魔照常，每个敌人本来就只算一次。
 

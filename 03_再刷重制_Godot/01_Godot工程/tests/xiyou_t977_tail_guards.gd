@@ -8,10 +8,11 @@ func _run() -> void:
 	XTianqiSkillAffix.ENABLED = false
 	XTianqiSkillPeak.ENABLED = false
 	XTianqiAttackLine.LEVEL = false
+	XTianqiJinran.ENABLED = false  # 入队随机带的器灵会回 TP、回血，不定种子
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_hooks_core, _hooks_gear, _hooks_modules, _seq_state, _repick_sets, _gain, _last_hit, _tusu, _xiaoyao_compact, _text]:
+	for f in [_hooks_core, _hooks_gear, _hooks_modules, _hooks_rest, _seq_state, _repick_sets, _gain, _last_hit, _tusu, _xiaoyao_compact, _text]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			f.call()
 	XState.current = null
@@ -188,6 +189,70 @@ func _hooks_modules() -> void:
 			XTianqiFukongAlien.after_apply(lg, a, sk, e, HIT.duplicate())), func(_lg, _a, e): return XTianqiFukongAlien.erosion(e), 181)
 	XTianqiPlaceholders.unlock_override = {}
 
+
+func _suit(a: XActor, sid: int, n: int) -> void:
+	for i in n:
+		a.equips[i + 1] = {"kind": "armor", "name": "套装件", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3 + i, "meta": {"req_level": "70"}, "equipment": {"suits": [sid]}}
+
+
+func _hooks_rest() -> void:
+	# 吸血附带状态（<RecPushState>）
+	_pair("steal_push", func(lg, a, _e):
+		if lg == null:
+			a.equips[0] = {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "<RecPushState58: 100%>", "meta": {}, "tq_reward": {"kind": "t"}},
+		_hook(func(lg, a, e, _sk):
+			lg._action_resources = lg._new_lifecycle_resources()
+			lg._life_steal(a, 1e6, XDB.rec("Skills", 344), e)
+			lg._action_resources = null), func(_lg, a, _e): return a.state_ids.has(58))
+	# 饿狼、云裳记帧
+	_pair("garou_frame", func(lg, a, _e):
+		if lg != null:
+			XGarou.frame = {"user": a, "triggered": "", "targets": [], "targets_rows": {}}, _hit_it, func(_lg, _a, _e): return XGarou.frame)
+	_pair("yunshang_frame", func(lg, a, _e):
+		if lg != null:
+			XYunshang.battle = 1
+			XYunshang.frame = {"user": a, "command": false, "planted": [], "total": 0.0, "hits": []}, _hit_it, func(_lg, _a, _e): return XYunshang.frame.command)
+	XYunshang.battle = 0
+	XYunshang.frame = {}
+	XGarou.frame = {}
+	# 真火追击：带印记的目标被火伤打中，来源追加横扫
+	_pair("zhenhuo_chase", func(lg, a, e):
+		if lg != null:
+			a.skill_ids.append(XZhenhuo.PASSIVE)
+			XZhenhuo.mark(lg, e)
+			XZhenhuo.start_action(), func(lg, a, e, sk):
+		sk.damage.elementId = XZhenhuo.FIRE
+		lg._invoke(a, sk, e)
+		a.skill_ids.erase(XZhenhuo.PASSIVE), func(_lg, _a, _e): return XZhenhuo.runs)
+	# 弱者专属词条：直接命中记账
+	_pair("weak_hits", func(lg, a, _e):
+		if lg != null:
+			XTianqiWeakAffix.root_begin(lg, a, _flat(a, 1))
+			XTianqiWeakAffix.root_skill(lg, _flat(a, 1)), _hit_it, func(lg, _a, _e): return XTianqiWeakAffix._frame(lg).hits.size())
+	# 套装：幸运女神暴击回能、冰冷减速、云压
+	_pair("suit_lucky", func(lg, a, _e):
+		if lg == null:
+			_suit(a, 12, 2)
+		else:
+			a.tp = 0.0, _hook(func(lg, a, e, sk): XTianqiSuits.after_apply(lg, a, sk, e, HIT.duplicate())), func(_lg, a, _e): return a.tp)
+	_pair("suit_yunya", func(lg, a, _e):
+		if lg == null:
+			_suit(a, 210, 2), _hook(func(lg, a, e, sk):
+		for i in 40:  # 30% 几率，多叫几次
+			XTianqiSuits.after_apply(lg, a, sk, e, HIT.duplicate())), func(lg, _a, _e): return XTianqiSuits._sig_store(lg).yunya.size())
+	_pair("suit_ice", func(lg, a, _e):
+		if lg == null:
+			_suit(a, 196, 3), _hook(func(lg, a, e, sk):
+		for i in 60:
+			XTianqiSuits.after_apply(lg, a, sk, e, HIT.merged({"best_row": {"element": 3, "origElement": 3}}))), func(lg, _a, _e): return XTianqiSuits._sig_store(lg).ice_slow.size())
+	# 少动一次、灼烧冻伤
+	_pair("qiyin_lose_action", func(lg, a, _e):
+		if lg != null:
+			XTianqiQiyinEffects._store(lg).fx[a] = {"target_lose_action": {"count": 1}}
+			XTianqiQiyinEffects._store(lg).act.idle = true, _hit_it, func(lg, _a, e): return XTianqiQiyinEffects._unit(lg, e).lose_next)
+	_pair("fire_ice", func(lg, a, _e):
+		if lg == null:
+			a.equips[0] = B.make("ranshuang", "seal", XState.current), _hook(func(lg, a, e, sk): B.after_apply(lg, a, sk, e, HIT.merged({"best_row": {"element": 2, "resistance": 1.0}}))), func(lg, _a, _e): return B._store(lg).frames[-1].ranshuang_done)
 
 ## 目标段里的挂状态：尾击那份不跑
 func _seq_state() -> void:

@@ -21,6 +21,7 @@ func _run() -> void:
 	XTianqiSkillAffix.ENABLED = false
 	XTianqiSkillPeak.ENABLED = false
 	XTianqiAttackLine.LEVEL = false
+	XTianqiJinran.ENABLED = false  # 入队随机带的器灵会回 TP、回血，不定种子
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))

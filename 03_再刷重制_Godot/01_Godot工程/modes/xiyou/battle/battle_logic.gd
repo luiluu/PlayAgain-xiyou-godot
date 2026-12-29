@@ -4097,7 +4097,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiSkillPeak.overheal(self, u, skill, t, r, hp_before, shield_before)  # T884 盈护：排在回春之后，两样取高的上限
 	XTianqiSuitFixed.after_apply(self, u, t, hp_before, r)  # T721：#24 饮魔击杀敌人恢复最大魔法 10%
 	XTianqiElements.after_apply(self, u, skill, t, r, r.get("best_row", {}))  # 天启篇元素重做：免疫弹字、虚空吞没、弱点暴露
-	if not XTianqiAttackLine.is_tail(self):  # T977：尾击不当一次命中，元素效果、弱者专属词条、圣诞装备不记
+	if not XTianqiAttackLine.is_tail(self):  # T977：尾击不当一次命中，元素效果、弱者专属词条不记
 		XTianqiElementEffects.note_hit(self, u, skill, t, r)  # 天启篇元素效果（T480）：段记录，只记账不掷
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	if not XTianqiAttackLine.is_tail(self):
@@ -4109,8 +4109,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	_hit_direct = prev_hit
 	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r, direct)  # 法宝浸染器灵（T599）：命中、溢出、记账
 	XTianqiRunewordSigs.after_apply(self, u, skill, t, r)  # T680（2M～2O 符文之语招牌命中／治疗／束缚／击倒／连携触发）
-	if not XTianqiAttackLine.is_tail(self):
-		XXmasMountBattle.push_gear_logs(self, XXmasGearBattle.after_apply(self, u, skill, t, r))  # T802 接 F 挂点 4：挂灯、之影、护手、漩涡（记录存到行动收尾出）
+	XXmasMountBattle.push_gear_logs(self, XXmasGearBattle.after_apply(self, u, skill, t, r))  # T802 接 F 挂点 4：挂灯、之影、护手、漩涡（记录存到行动收尾出）
 	XXmasMountBattle.after_apply(self, u, skill, t, r)  # T802 圣诞G：鹿角回击
 	_steal_seg = prev_steal
 	_extra_hit = prev_extra

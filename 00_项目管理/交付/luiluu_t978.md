@@ -87,10 +87,12 @@
 
 ## 验证
 
-- `xiyou_t978_echo_steal` 51/51、`xiyou_t977_tail_guards` 64/64、`xiyou_t977_attack_speed` 107/107。
+- `xiyou_t978_echo_steal` 51/51、`xiyou_t977_tail_guards` 74/74、`xiyou_t977_attack_speed` 107/107。
 - 西游档 `xiyou_all_same_seed` 705 行，最终代码和 main 逐字节相同。
 - 云端两轮：<https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52611415666> 59 场，10 场旧断言红，已改；<https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52617180204> 60 场，57 场过，剩 `xiyou_t530_ledger_core`、`xiyou_t977_attack_speed`、`xiyou_tianqi_breaker` 的旧数，改后本机 59/59、107/107、427/427。
 - 语法、天启篇数据校验、词条表校验 230/230、发行空壳 check、工具回归 29 项都过。技能面板已重导，0 处违规。
+- 第二轮云端之后，游戏代码只删了两处启封走不到的尾击守卫（圣诞装备、宿傩伤口），删后宿傩专项、五场相关专项和西游对照都在本机重跑过，没再跑云端。
+- 专项原来会偶发红：角色入队随机带的法宝器灵会回 TP，三个专项已关掉法宝浸染。
 - 没跑整套，留给合批。没截图。
 
 ## 变更记录草稿
