@@ -96,6 +96,9 @@ def _fake_pck_files(files):
 def _gdc(text: bytes, compress=True):
     from compression import zstd
     return b'GDSC' + struct.pack('<II', 101, len(text) if compress else 0) + (zstd.compress(text) if compress else text)
+def _binary(features):
+    s = features.encode()
+    return b'ECFG' + struct.pack('<II', 1, 16) + b'_custom_features' + struct.pack('<III', 8 + len(s), 4, len(s)) + s + b'\0' * (-len(s) % 4)
 _stubs = 审计.stub_paths()
 for need in ('modes/xiyou/core/gojo.gd', 'modes/xiyou/core/guardian_rework.gd', 'modes/xiyou/core/tianqi_gojo_trial.gd'):
     if need not in _stubs:
@@ -115,6 +118,9 @@ with tempfile.TemporaryDirectory() as td:
                           ['modes/xiyou/text_fix/rules.json：带 tianqi_dict（天启篇改名词典进包了）']),
         'rules_note.pck': ({'res://modes/xiyou/text_fix/rules.json': '{"_说明": "x", "dict": []}'.encode()},
                            ['modes/xiyou/text_fix/rules.json：带注释字段 _说明']),
+        # T989：西游正式包带了启封的导出特征就拦（project.binary 里别的键名带 .qifeng_edition 不算）
+        'edition_bad.pck': ({'res://project.binary': _binary('tianqi_release,qifeng_edition')}, ['导出特征带 qifeng_edition：这是启封独立包，不是西游版']),
+        'edition_ok.pck': ({'res://project.binary': _binary('tianqi_release') + b'config/name.qifeng_edition'}, []),
         'rules_ok.pck': ({'res://modes/xiyou/text_fix/rules.json': b'{"dict": [{"from": "a", "to": "b"}], "trad": {}}'}, []),
     }
     for f, (files, want) in cases.items():
