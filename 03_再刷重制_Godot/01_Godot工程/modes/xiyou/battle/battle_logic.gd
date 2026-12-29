@@ -5222,6 +5222,8 @@ func gain_drops(drops: Array) -> void:
 			3: state.gain_gear("armor", d.id, 1, _gear_src(d))
 		if uplift and [2, 3].has(int(d.kind)) and not d.get("elem_king", false):
 			XXmasRewards.uplift_new(self, gear_before)
+		if d.get("wallet_first", false) and state.gear.size() > gear_before:
+			XItemMarks.toggle_lock(state, state.gear[-1])  # T988：钱包每档只有一件，进背包就锁上
 		if d.get("boost", false):
 			XTestMode.boost_depth -= 1
 

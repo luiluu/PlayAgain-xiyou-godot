@@ -206,6 +206,8 @@ func _wallet() -> void:
 		var back := kit.roundtrip()
 		back.flags.tianqi["difficulty"] = "zhengdao"
 		_check("wallet_reload_%s" % lines[i], _wallets(back) == 1 and _fight20(back) == [0, 0] and _wallets(back) == 1)
+		_check("wallet_locked_%s" % lines[i], XItemMarks.is_locked(s, _wallet_of(s)) and XItemMarks.is_locked(back, _wallet_of(back)), [_wallet_of(s).name, _wallet_of(back).name])
+	_wallet_lock()
 	var s := Kit.new_game("xunchang", "war")
 	_check("wallet_not_other_floor", _fight20(s, 333) == [0, 0] and _fight20(s, 457) == [0, 0])
 	_check("wallet_old_source_off", _wallet_book(s, 522).is_empty() and _fight20(s, 453) == [0, 0], _wallet_book(s, 522))
@@ -232,6 +234,88 @@ func _wallet() -> void:
 	x.add_actor(1)
 	_check("wallet_xiyou_unchanged", _fight20(x) == [0, 0] and _wallet_book(x, 523).is_empty() and _wallet_book(x, 522).size() == 1
 		and str(XDB.rec("Armors", 3612).note).contains("物品、精魂掉落+51%"), _wallet_book(x, 522))
+
+
+func _wallet_of(s: XState) -> Dictionary:
+	return s.gear.filter(func(g): return int(g.base) == 3612)[0]
+
+
+## T988 小补：钱包进背包就带「锁定」，现有各处照锁定处理；穿、强化、星级仓库存取、存读档后锁都在；方桌仓库不收（重置会清掉）
+func _wallet_lock() -> void:
+	var s := Kit.new_game("xunchang", "war")
+	s.set_variable(20, 20)
+	s.map_id = 116
+	_fight20(s)
+	var w := _wallet_of(s)
+	var here := func(): return s.gear.any(func(g): return is_same(g, w))
+	var fabao := XGear.template("armor", 4543)
+	s.register_gear(fabao)
+	s.gear.append(fabao)
+	var grade := XQuality.grade(w)
+	_check("wallet_lock_sell_reason", XSafeSell.reason(s, w) == "锁定", XSafeSell.reason(s, w))
+	XItemMarks.onekey_sell(s, grade)
+	XSafeSell.sell_plan(s, XSafeSell.plan(s))
+	_check("wallet_lock_onekey", here.call() and not XItemMarks.sellable_gear(s, range(16)).any(func(g): return is_same(g, w)))
+	_check("wallet_lock_feed", XFabaoFeed.reason(s, fabao, w) != "" and XFabaoFeed.feed(s, fabao, [w]).used == 0 and here.call(), XFabaoFeed.reason(s, fabao, w))
+	_check("wallet_lock_material", XGearSpend.refuse(s, w) == "已锁定，先解锁" and not XGearSpend.take(s, [w]) and here.call(), XGearSpend.refuse(s, w))
+	s.gain_gear("armor", 3612, -1)
+	_check("wallet_lock_base_take", here.call())
+	# 穿、卸、强化
+	var a: XActor = s.members()[0]
+	a.level = 60
+	var slot := a.equip_slots().find(13)
+	_check("wallet_lock_equip", XEquipment.change(s, a, slot, w) and XItemMarks.is_locked(s, a.equips[slot]))
+	XEquipment.change(s, a, slot, null)
+	s.gain_item(1826, 3)
+	var plus := XGearUpgrade.apply(s, w, 1826)
+	_check("wallet_lock_upgrade", plus and int(w.boostCount) > 0 and XItemMarks.is_locked(s, w) and str(w.name).count(XItemMarks.LOCK) == 1, [plus, w.name])
+	_check("wallet_lock_upgrade_preview", XItemMarks.is_locked(s, XGearUpgrade.preview(w, XDB.rec("Items", 1826))))
+	# 方桌仓库不收，锁着、解了锁都一样
+	XWarehouse.create(s, "<仓库:999>")
+	XToast.shown.clear()
+	_check("wallet_lock_table_refused", not XWarehouse.deposit(s, "armor", w) and XToast.shown.has("不可存放") and XWarehouse.used(s) == 0)
+	XWarehouse.remove(s, "<仓库>")
+	_check("wallet_lock_table_reset", here.call())
+	XWarehouse.create(s, "<仓库:999>")
+	# 星级仓库存了再取
+	var old_path := XStarWarehouse.path_override
+	XStarWarehouse.path_override = XSave.path(1).get_base_dir().path_join("t988_star.json")
+	DirAccess.remove_absolute(XStarWarehouse.path_override)
+	XStarWarehouse._loaded_path = "<unloaded>"
+	if not here.call():
+		s.gear.append(w)
+	var put := XStarWarehouse.deposit_gear(s, w)
+	var gone: bool = not here.call()
+	XStarWarehouse._loaded_path = "<unloaded>"   # 从盘上重读
+	XStarWarehouse.ensure_loaded()
+	var stored: Array = XStarWarehouse.gear().filter(func(g): return int(g.base) == 3612)
+	var got: bool = stored.size() == 1 and XStarWarehouse.withdraw_gear(s, stored[0])
+	_check("wallet_lock_star", put == "" and gone and got and _wallets(s) == 1 and XItemMarks.is_locked(s, _wallet_of(s)), [put, gone, stored.size(), got])
+	DirAccess.remove_absolute(XStarWarehouse.path_override)
+	XStarWarehouse.path_override = old_path
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var back := kit.roundtrip()
+	_check("wallet_lock_reload", XItemMarks.is_locked(back, _wallet_of(back)), _wallet_of(back).name)
+	# 自己解了锁就照普通法宝：能卖，再强化也不会自己锁回去
+	XState.current = s
+	w = _wallet_of(s)
+	XItemMarks.toggle_lock(s, w)
+	_check("wallet_unlock_table_refused", not XWarehouse.deposit(s, "armor", w))
+	XGearUpgrade.apply(s, w, 1826)
+	_check("wallet_unlock_upgrade", not XItemMarks.is_locked(s, w), w.name)
+	_check("wallet_unlock_sell", XSafeSell.reason(s, w) != "锁定" and XItemMarks.can_sell(w), XSafeSell.reason(s, w))
+	XItemMarks.sell(s, w, 1)
+	_check("wallet_unlock_sold", _wallets(s) == 0)
+	# 西游档：强化照原版改名，方桌仓库照收
+	var x := XState.new_game_blank()
+	XState.current = x
+	x.gain_gear("armor", 3612, 1)
+	var xw := _wallet_of(x)
+	XItemMarks.toggle_lock(x, xw)
+	x.gain_item(1826, 1)
+	XGearUpgrade.apply(x, xw, 1826)
+	XWarehouse.create(x, "<仓库:999>")
+	_check("wallet_lock_xiyou_same", not XItemMarks.is_locked(x, xw) and XWarehouse.deposit(x, "armor", xw), xw.name)
 
 
 func _recipes() -> void:

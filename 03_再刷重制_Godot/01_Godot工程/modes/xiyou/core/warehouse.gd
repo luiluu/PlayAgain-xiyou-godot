@@ -141,7 +141,7 @@ static func carried(s: XState, cat: String) -> Array:
 
 ## deposit：放进当前仓库一件（满了不放）。rec 为物品记录或装备实例
 static func deposit(s: XState, cat: String, rec: Dictionary) -> bool:
-	if XGearSpend.is_reward(s, rec):  # 启封净印、遗物（T988）：存进来再「重置仓库」就永久没了
+	if XGearSpend.is_reward(s, rec) or XTianqiDrop.is_wallet(s, rec):  # 启封净印、遗物、钱包（T988）：存进来再「重置仓库」就永久没了，锁定也挡不住
 		XToast.show_text("不可存放", true)
 		return false
 	if not has_space(s):

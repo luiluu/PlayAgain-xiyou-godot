@@ -495,6 +495,11 @@ static func wallet_on(s) -> bool:
 	return WALLET_F20 and XTianqi.active(s) and signature_v10_on(s)
 
 
+## 这件是不是钱包（只在启封档认），锁没锁都算
+static func is_wallet(s, e: Dictionary) -> bool:
+	return wallet_on(s) and str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == WALLET
+
+
 ## 领过没有。只读，不建分区
 static func wallet_claimed(s: XState) -> bool:
 	var acct = XTianqiSave.peek(s, "drop")

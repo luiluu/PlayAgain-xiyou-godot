@@ -10,15 +10,16 @@
 - 净印、遗物（含残缺版）全档只发一次。现在喂法宝、当材料、出售、一键出售、存星级仓库、存方桌普通仓库都拦住。判断只有一处 `XGearSpend.is_reward`，认奖励自带的 `tq_reward` 标记。
 - 大厅塔门（Map004 事件 36）进 20 层：不再出天才灵魂的对话，不要灵魂结晶，不打敌群 453，跟其他层一样直接传到 Map116。原来放行时开的 686 号开关只有这扇门自己的第 3 页在读，所以不再开。
 - 「天才灵魂的钱包」（防具 3612）改由第 20 层守层者首次打赢必给，每档一件，走掉落结算面板（D568）。怪物图鉴和传送预览的来源改到守层者，天才灵魂那行在启封不再掉、不再列。
+- 钱包进背包就带「锁定」，走现有的锁定功能；方桌普通仓库不收钱包，提示「不可存放」。启封里锁定的装备强化后锁还在（原来强化按本名重写名字，会把锁写没）。
 - 滑稽币没有改动：T968 已在启封里删掉那个事件。
 - 走线工具：停在哪层就在哪层记断点、不画勾；开局福利连精魂、积分一起核；真打也核净印遗物件数；加第 20 层钱包有且只有一件。
 - 走线工具：福利步骤改认方桌执事；加「进 20 层直接到 Map116、不打敌群 453」断言。
 - 西游档不变，都只认启封档。
-- 玩家可见：第 20 层守层者首次打赢会给「天才灵魂的钱包」；任务发的净印和遗物不会再被喂掉、卖掉或当材料用掉；第 20 层打过 19 层就能直接进。
+- 玩家可见：第 20 层守层者首次打赢会给「天才灵魂的钱包」，到手就是锁定的，自己解锁后才能卖；启封里锁定的装备强化后不会再掉锁；任务发的净印和遗物不会再被喂掉、卖掉或当材料用掉；第 20 层打过 19 层就能直接进。
 
 ## 交接板
 
-- 下一步：小A 复核返修 1 和钱包，审下面新加的 2 条文字（前 4 条已定稿）。
+- 下一步：小A 核「钱包默认锁定」这一条小补（返修 1 和钱包已核过，0 问题）。
 - 用户试玩说明：启封里拿净印去喂法宝或出售会被拦；从 19 层打完回大厅，塔门直接进 20 层。
 - 需要用户决定：无（钱包已由 D568 定）。
 
@@ -116,6 +117,9 @@
   - 净印遗物 `xiyou_tianqi_t854_gear_spend`：在 c786d83ee 上 186/213，27 项红（仓库 3、可卖和可存列表 24）→ 213/213。24 件净印遗物都存不进方桌仓库，重置后一件不少；普通装备、西游档照旧能存。
   - 走线判法 `xiyou_virtual_player`：在 c786d83ee 上 16/24 → 24/24。停机两种、福利漏发、少给积分、第二趟只给精魂或积分，都会报。
   - 钱包 `xiyou_t868_judgment`：只有开关、没接行为时 36/49 → 53/53。四条线各在一个难度打：打输不给，第一次给一件并列在结算面板，第二次不给，存读档再换难度也不给。掉落和精魂实际各 +5，卡面写 +5%、没有 51%。西游档的掉落、图鉴、原文照旧。
+- 钱包默认锁定（小补，已合并 main 729a94240）：专项 `xiyou_t868_judgment` 没写功能时 54/74 → 74/74（测试用错过一次强化石，写完功能时先是 72/74，换成法宝能用的庚金后全过）。四条线到手都带锁，存读档后还在；安全出售、一键、挂机名单、喂法宝、当材料、按底子扣都拿不走；能穿、能强化，星级仓库存了重读再取，锁都在；方桌仓库不收；解锁后能卖，再强化不会自己锁回去；西游档强化和方桌仓库照旧。商店单卖那一下是看代码确认的（`shop.gd` 见名字带锁就提示「已锁定 无法出售」），没有点界面测。
+  - 相关 16 场全过：`xiyou_warehouse` 32/32、`xiyou_warehouse_crown` 120/120、`xiyou_star_warehouse` 99/99、`xiyou_star_warehouse_t810` 86/86、`xiyou_item_marks` 136/136、`xiyou_equipment` 1254/1254、`xiyou_runewords` 23/23、`xiyou_tianqi_runewords` 46/46、`xiyou_tianqi_t854_gear_spend` 213/213、`xiyou_virtual_player` 24/24、`xiyou_t830_c3_signature` 82/82、`xiyou_tianqi_t532_elem_final` 14/14、`xiyou_t829_yunshang_dup_uid` 124/124、`xiyou_xufeng_rework` 66/66、`xiyou_tianqi_gear_card` 140/140、`xiyou_tianqi_gear_params` 38/38。`语法检查.py` 1809 个 0 问题，`发行空壳.py check` 0。
+  - 走线从 19 层存档接着走 2 分钟，第 20 层故意输一次再打赢：19～22 层 ✓，奖励检查照过；限时停在 23 层，没走到结局。
 - 「1 层首领不出」反例：在独立副本里抹掉 1 层守层者，从第 1 层存档走 6 分钟。现在第 1 层标「✗ 走不动」，写明「没走到结局就停了：时间用完」，退出码非 0。
 - 相关场（1 个 Godot 顺序跑）：21 场，第一趟 20 场过，`xiyou_t830_c3_signature` 81/82 红 1 项「每件装备都有来源」：钱包来源换了，测试的来源表没跟上。已让它按真实发放函数认守层者这一来源（没加豁免），重跑 82/82。这一场另外去掉了「522 号必掉钱包」这条过时的断言。
 - 走线从 19 层存档接着打，第 20 层先故意输一次：输的那次正常回大厅，再打赢后给钱包一件；20～35 层逐层核对都没报错，7 次存读对比差 0 处。限时 5 分钟，停在 36 层，工具照新规则标「✗ 走不动：时间用完」，这趟没走到结局。
@@ -128,7 +132,9 @@
 
 - 净印遗物「已经存进方桌仓库」的兜底没做：启封没有旧存档，派单写明不做。
 - 报告里 T988-P3-2、T976-P3-2 没做：派单写明不做。
-- 钱包没有像净印那样防卖防喂：它是普通法宝，按派单只管发放。卖掉就没有第二件。
+- 钱包解锁后不另外防卖：按派单，玩家自己解锁后可以卖，卖掉就没有第二件。
+- 方桌仓库不收钱包，锁没锁都不收：「重置仓库」不看锁定，会一起清掉。星级仓库照样能存取。
+- 强化掉锁不是钱包独有，启封里所有锁定装备都会这样，所以在强化那一处改，对启封全部装备生效。符文之语也是在强化里做成的，一起好了。西游档照原版。
 
 ## 可优化（流程／工具／效率）
 
@@ -140,28 +146,31 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | O-待定-1 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/gear_spend.gd` `XGearSpend.KEEP_REWARD` | 启封的净印、遗物能被喂掉、当材料、存仓库（星级、方桌） | 带 `tq_reward` 的一律拦 | 全档只发一次，丢了不补 | `XGearSpend.KEEP_REWARD = false` | cc（T988） | 保留 |
 | O-待定-2 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_hall.gd` `XTianqiHall.FLOOR20_FREE` | 进 20 层要 99 个灵魂结晶或打赢天才灵魂 | 启封直接传送 | Kyo 12-29 定（D566） | `XTianqiHall.FLOOR20_FREE = false` | cc（T988） | 保留 |
-| O-待定-3 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_drop.gd` `XTianqiDrop.WALLET_F20` | 钱包由塔门的天才灵魂必掉 | 启封改由第 20 层守层者首次打赢必给，每档一件 | Kyo 12-29 定（D568） | `XTianqiDrop.WALLET_F20 = false` | cc（T988） | 保留 |
+| O-待定-3 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_drop.gd` `XTianqiDrop.WALLET_F20` | 钱包由塔门的天才灵魂必掉 | 启封改由第 20 层守层者首次打赢必给，每档一件，进背包就锁定，方桌仓库不收 | Kyo 12-29 定（D568） | `XTianqiDrop.WALLET_F20 = false` | cc（T988） | 保留 |
+| O-待定-4 | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/gear_upgrade.gd` `XGearUpgrade.apply_effects` | 锁定的装备一强化，名字重写，锁就没了 | 启封里强化后锁还在 | 锁掉了会被一键卖掉 | 删掉函数开头 `locked` 两行和结尾两行 | cc（T988） | 保留 |
 
 ## 动了的共用函数和开关
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XGearSpend.kept` | 19 处（`git grep -nE '[^[:alnum:]_]kept[[:space:]]*\(' -- '*.gd'`） | 调用方 19 处逐处结论：游戏里吸取 1、武器吸取 2、七印 8、本文件 4 处都是「空字符串才放行」，多一个原因只会多拦；武器吸取另有一处只认本命和放不下，净印遗物是防具，走不到那里；其余在测试或注释 |
-| `XGearSpend.refuse` | 13 处（`git grep -nE '[^[:alnum:]_]refuse[[:space:]]*\(' -- '*.gd'`） | 调用方 13 处逐处结论：都是非空就拦并原样显示，新增一句对应文字，不缺键 |
+| `XGearSpend.refuse` | 14 处（`git grep -nE '[^[:alnum:]_]refuse[[:space:]]*\(' -- '*.gd'`） | 调用方 14 处逐处结论：都是非空就拦并原样显示，新增一句对应文字，不缺键 |
 | `XGearSpend.why_line` | 6 处（`git grep -nE '[^[:alnum:]_]why_line[[:space:]]*\(' -- '*.gd'`） | 调用方 6 处逐处结论：七印两处显示，其余在本文件和测试；名单多一类，别的类不变 |
-| `XFabaoFeed.reason / XSafeSell.reason` | 84 处（`git grep -nE '[^[:alnum:]_]reason[[:space:]]*\(' -- '*.gd'`） | 调用方 84 处逐处结论（同名函数合计）：喂法宝的列表、预览、实际喂都走它，非空即拦；出售的计划、复核和多选走它，`shop.gd` 多选只放行名单里的原因，新原因不在名单里，照样留下；其余是别的类的同名函数和测试 |
-| `XItemMarks.sell` | 53 处（`git grep -nE '[^[:alnum:]_]sell[[:space:]]*\(' -- '*.gd'`） | 调用方 53 处逐处结论（同名函数合计）：商店 4、挂机 1、一键出售 1，不看返回值；只对启封净印遗物提前返回 |
+| `XFabaoFeed.reason / XSafeSell.reason` | 87 处（`git grep -nE '[^[:alnum:]_]reason[[:space:]]*\(' -- '*.gd'`） | 调用方 87 处逐处结论（同名函数合计）：喂法宝的列表、预览、实际喂都走它，非空即拦；出售的计划、复核和多选走它，`shop.gd` 多选只放行名单里的原因，新原因不在名单里，照样留下；其余是别的类的同名函数和测试 |
+| `XItemMarks.sell` | 54 处（`git grep -nE '[^[:alnum:]_]sell[[:space:]]*\(' -- '*.gd'`） | 调用方 54 处逐处结论（同名函数合计）：商店 4、挂机 1、一键出售 1，不看返回值；只对启封净印遗物提前返回 |
 | `XStarWarehouse.deposit_block_reason` | 8 处（`git grep -nE '[^[:alnum:]_]deposit_block_reason[[:space:]]*\(' -- '*.gd'`） | 调用方 8 处逐处结论：非空即拦，沿用原有「不可存放」 |
 | `XDB.map（加一行 XTianqiHall.patch_map）` | 36 处（`git grep -nE '[^[:alnum:]_]patch_map[[:space:]]*\(' -- '*.gd'`） | 调用方 36 处逐处结论（同名函数合计）：新函数只有 XDB.map 一处调；只改启封的 Map004 事件 36；换档重读沿用 XTianqiWelfare.cache_stale，条件相同 |
-| `XWarehouse.deposit` | 65 处（`git grep -nE '[^[:alnum:]_]deposit[[:space:]]*\(' -- '*.gd'`） | 调用方 65 处逐处结论：同名函数合计：方桌仓库界面 1 处，返回 false 就蜂鸣、东西不动；角色仓库是另一个类；其余在测试 |
-| `XItemMarks.can_sell` | 41 处（`git grep -nE '[^[:alnum:]_]can_sell[[:space:]]*\(' -- '*.gd'`） | 调用方 41 处逐处结论：商店 5 处、新商店页 2 处，都是 false 就置灰不卖；其余在测试和本身 |
-| `XItemMarks.sellable_gear` | 16 处（`git grep -nE '[^[:alnum:]_]sellable_gear[[:space:]]*\(' -- '*.gd'`） | 调用方 16 处逐处结论：挂机、一键出售、新商店页预览，少列就少卖；其余在测试和本身 |
+| `XWarehouse.deposit` | 68 处（`git grep -nE '[^[:alnum:]_]deposit[[:space:]]*\(' -- '*.gd'`） | 调用方 68 处逐处结论：同名函数合计：方桌仓库界面 1 处，返回 false 就蜂鸣、东西不动；角色仓库是另一个类；其余在测试 |
+| `XItemMarks.can_sell` | 42 处（`git grep -nE '[^[:alnum:]_]can_sell[[:space:]]*\(' -- '*.gd'`） | 调用方 42 处逐处结论：商店 5 处、新商店页 2 处，都是 false 就置灰不卖；其余在测试和本身 |
+| `XItemMarks.sellable_gear` | 17 处（`git grep -nE '[^[:alnum:]_]sellable_gear[[:space:]]*\(' -- '*.gd'`） | 调用方 17 处逐处结论：挂机、一键出售、新商店页预览，少列就少卖；其余在测试和本身 |
 | `XStarWarehouse.carried_gear` | 11 处（`git grep -nE '[^[:alnum:]_]carried_gear[[:space:]]*\(' -- '*.gd'`） | 调用方 11 处逐处结论：星级仓库界面 1 处、可存列表 1 处，只是不列；其余在测试和本身 |
 | `XMapTransfer.format_drop_rate` | 11 处（`git grep -nE '[^[:alnum:]_]format_drop_rate[[:space:]]*\(' -- '*.gd'`） | 调用方 11 处逐处结论：传送预览 2 处、掉落详情 1 处、图鉴 1 处，原样显示文字；没有 once 的行结果不变 |
 | `XTianqiDrop.troop_rows` | 7 处（`git grep -nE '[^[:alnum:]_]troop_rows[[:space:]]*\(' -- '*.gd'`） | 调用方 7 处逐处结论：传送预览和图鉴经 XMapTransfer.drops；技能词条判断看概率大于 0，领过后为 0，不受影响 |
 | `XTianqiDrop.row_open` | 6 处（`git grep -nE '[^[:alnum:]_]row_open[[:space:]]*\(' -- '*.gd'`） | 调用方 6 处逐处结论：实战、预览、异化挑本体都走它；只关掉 522 号身上的 3612 |
 | `XEnemyBookPage.drop_rows` | 27 处（`git grep -nE '[^[:alnum:]_]drop_rows[[:space:]]*\(' -- '*.gd'`） | 调用方 27 处逐处结论：同名函数合计：只有 once 的行改行尾文字 |
 | `XTianqiDrop.battle_troop_drops` | 3 处（`git grep -nE '[^[:alnum:]_]battle_troop_drops[[:space:]]*\(' -- '*.gd'`） | 调用方 3 处逐处结论：结算 1 处；只在第 20 层守层者、没领过时多一行 |
+| `XGearUpgrade.apply_effects` | 24 处（`git grep -nE '[^[:alnum:]_]apply_effects[[:space:]]*\(' -- '*.gd'`） | 调用方 24 处逐处结论：强化本身和强化预览各 1 处，其余在测试；只在启封、原来就锁着时补回锁 |
+| `XBattleLogic.gain_drops` | 15 处（`git grep -nE '[^[:alnum:]_]gain_drops[[:space:]]*\(' -- '*.gd'`） | 调用方 15 处逐处结论：战斗里 2 处结算、1 处倒下即发，其余在测试；只有带 `wallet_first` 的那一行会上锁 |
 
 ## 本分支提交
 
