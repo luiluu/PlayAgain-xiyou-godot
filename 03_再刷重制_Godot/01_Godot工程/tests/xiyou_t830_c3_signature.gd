@@ -556,6 +556,9 @@ func _sources() -> void:
 	for r in (g.epic as Array) + (g.troop_rare as Array):
 		if (r.troops as Array).any(func(t): return live.has(int(t))):
 			have["%d:%d" % [int(r.gear[0]), int(r.gear[1])]] = true
+	for t in live:
+		for d in XTianqiDrop._wallet_drops(s, int(t)):   # D568：第 20 层守层者首胜的钱包
+			have["%d:%d" % [int(d.kind), int(d.id)]] = true
 	var lg := _logic(s)
 	var live_enemies := {}
 	for t in live:
