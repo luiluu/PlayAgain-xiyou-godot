@@ -270,7 +270,7 @@ func _t938_rules(_s: XState) -> void:
 		["armor", 3560, ["+10% 「奥术爆破」「群体奥术爆破」「紫气东来拳」「奥能轰炸」伤害"], ["拳法、奥术交替"]],
 		["armor", 3600, ["+12% 「真火连击」「横扫千军」「擎天棍法」伤害"], ["随机倍率下限提高"]],
 		["weapon", 1692, ["专属 二师兄"], ["最大 TP 值 +30"]],
-		["armor", 1002, ["+5% 闪避"], ["额外造成一段"]],
+		["armor", 1002, ["+5% 闪避", "「怪物猎人」　精准射杀 +1 段"], ["额外造成一段"]],
 		["armor", 484, [], ["伤害次数 +4"]],
 		["weapon", 1024, [], ["额外造成 2 次"]],
 		["armor", 3664, ["「奥术波动」必中"], ["额外攻击"]],
@@ -461,15 +461,14 @@ func _t938_review_fixes(_s: XState) -> void:
 		if not c[2].all(func(x): return got.contains(x)) or c[3].any(func(x): return got.contains(x)):
 			bad_23.append([c[0], c[1], got])
 	_check("T938 P2-3 自身、开场全队状态按 self 线封顶，治疗队友的不封", bad_23.is_empty(), bad_23)
-	# P2-4：无触发路径 5 件 + 空状态 2 件清理，且绝不漏出原始代码与公式变量（T960 按 D546 补回 483/491/1100/574/1086/1566/241，已从无触发名单移出）
+	# P2-4：无触发路径 4 件 + 空状态 2 件清理，且绝不漏出原始代码与公式变量（T960 按 D546 补回 483/491/1100/574/1086/1566/241；T962 按装备给技补回 472 乱披风）
 	var p24_cases := [
 		["weapon", 402, ["跳跃射击", "再次释放"]],
 		["armor", 648, ["灵光连刃", "再次释放"]],
-		["weapon", 472, ["狂风斧法", "额外释放"]],
 		["armor", 498, ["神光斩", "额外造成"]],
 		["weapon", 1025, ["袭杀暴击率"]],
-		["weapon", 1355, ["虚弱剧毒", "atk ="]],
-		["weapon", 1356, ["虚弱剧毒", "atk ="]],
+		["weapon", 1355, ["atk =", "没有数值效果"]],
+		["weapon", 1356, ["atk =", "没有数值效果"]],
 	]
 	var bad_24 := []
 	for c in p24_cases:
@@ -477,6 +476,8 @@ func _t938_review_fixes(_s: XState) -> void:
 		if c[2].any(func(x): return got.contains(x)):
 			bad_24.append([c[0], c[1], got])
 	_check("T938 P2-4 无触发路径与空壳剧毒清干净无代码泄露", bad_24.is_empty(), bad_24)
+	for i in [1355, 1356]:  # T952：虚弱剧毒接上了，照实写
+		_check("T952 %d 写虚弱剧毒的实数" % i, flat_txt.call("weapon", i).contains("虚弱剧毒」　六维 −5%"), flat_txt.call("weapon", i))
 	# P2-5：持续回合补齐 + 千骨/引星定稿 + 无 b.def 变量泄露（W:1860 已在 dev.1108 改做深渊武器）
 	var a4331: String = flat_txt.call("armor", 4331)
 	var p25_cases := [

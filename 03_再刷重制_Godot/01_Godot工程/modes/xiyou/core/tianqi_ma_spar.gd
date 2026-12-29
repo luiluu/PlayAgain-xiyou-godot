@@ -132,15 +132,17 @@ static func setup_enemies(logic) -> void:
 		e.refresh_passive()
 		e.param_mark_dirty()
 		if not guard.is_empty():
+			var warehouse: float = e.warehouse_rate()
+			var param_scale: float = warehouse * e.boss_attribute_rate()
 			for i in 8:
 				var own: float = e.mhp if i == 0 else e.param(i)
 				if own > 0.0:
 					e._rates[i] = float(guard.params[i]) / own
-				else:  # 敌人表里这一项是 0（魔力、攻击、魔攻、敏捷、幸运），乘倍率没用，直接补上
-					e.add_param(i, float(guard.params[i]))
+				else:  # 守层者读数已含难度，补入基础值时先拆掉切磋还会乘的倍率。
+					e.add_param(i, float(guard.params[i]) / param_scale)
 			e.spar_traits = [
-				{"code": XBattler.TRAIT_SPARAM, "dataId": 6, "value": float(guard.pdr) - e.pdr + 1.0},
-				{"code": XBattler.TRAIT_SPARAM, "dataId": 7, "value": float(guard.mdr) - e.mdr + 1.0},
+				{"code": XBattler.TRAIT_SPARAM, "dataId": 6, "value": 1.0 + (float(guard.pdr) - e.pdr) / warehouse},
+				{"code": XBattler.TRAIT_SPARAM, "dataId": 7, "value": 1.0 + (float(guard.mdr) - e.mdr) / warehouse},
 			]
 			e.param_mark_dirty()
 		e.hp = e.mhp

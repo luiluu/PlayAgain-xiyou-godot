@@ -785,7 +785,7 @@ static func end_action(logic, u: XBattler, skill, started: bool, skipped: bool) 
 			var low: XActor = _lowest_hp_ratio_ally(logic)
 			if low != null:
 				var lost := maxf(0.0, float(low.mhp) - float(low.hp))
-				var heal := floorf(lost * float(pct) / 100.0)
+				var heal := XTianqiCombat.heal_amount(low, floorf(lost * float(pct) / 100.0), "ally_heal", logic.state)
 				heal = minf(heal, lost)
 				if heal > 0.0 and not XTianqiHorsemen.starved(low, "hp", heal):
 					low.hp = minf(low.mhp, low.hp + heal)

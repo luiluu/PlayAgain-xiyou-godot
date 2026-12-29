@@ -48,6 +48,10 @@ static func new_game(difficulty := "jianxian", line := "war", orb_seed := -1) ->
 	var lineup := XTier.ids(XTier.WEAK).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
 	var s := XTianqi.start_new_game(3, difficulty, lineup)
 	XTianqi.take_pending()
+	var legacy := XTianqi.legacy_of(difficulty)
+	s.difficulty = legacy
+	for k in range(1, 9):
+		s.flags["DCultyL%d" % k] = (k == legacy)
 	for id in lineup:
 		XTianqi._joining = true
 		s.add_actor(int(id))

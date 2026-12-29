@@ -646,7 +646,7 @@ static func after_hit(logic, t) -> void:
 	if not knows(t, ADV[2]) or not t.is_alive() or bool(temp(t).reversed) or float(t.hp) >= float(t.mhp) * AUTO_REVERSE_BELOW:
 		return
 	temp(t).reversed = true
-	logic.gain_hp(t, floorf(float(t.mhp) * AUTO_REVERSE_HEAL))
+	logic.gain_hp(t, XTianqiCombat.heal_amount(t, floorf(float(t.mhp) * AUTO_REVERSE_HEAL), "lethal_save", logic.state))
 
 
 ## 五条悟专属：黑闪回最大 MP 10%

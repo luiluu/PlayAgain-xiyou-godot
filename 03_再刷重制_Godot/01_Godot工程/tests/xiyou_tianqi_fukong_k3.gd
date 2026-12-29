@@ -446,6 +446,7 @@ func _test_phantom_and_finale() -> void:
 func _test_erosion_before_after_and_expire() -> void:
 	var s := _new_tianqi_state()
 	var logic := _alien_battle(s, 65, false)
+	logic.random = XBattleRandom.create("0000000000000649")  # T963 P3-2：定种子避免未定种偶发闪避/抵抗
 	var fk := _fk(logic)
 	var e = logic.enemies[0]
 	var esk := _dummy_enemy_skill()
@@ -490,7 +491,9 @@ func _test_erosion_before_after_and_expire() -> void:
 
 func _test_convert_crit_overflow_and_phoenix() -> void:
 	var s := _new_tianqi_state()
+	s.orb_seed = 1  # 器灵读存档种子，必须在建战前固定。
 	var logic := _alien_battle(s, 65, false)
+	logic.random = XBattleRandom.create("0000000000000649")  # T963 P3-2：定种子避免未定种偶发闪避/抵抗
 	var fk := _fk(logic)
 	var e = logic.enemies[0]
 	# 异常转化：回合 1 敌人挂眩晕(29) → 免掉 + 暴伤 +10% + 施加者侵蚀 +1
@@ -558,6 +561,7 @@ func _test_convert_crit_overflow_and_phoenix() -> void:
 func _test_cycle_4_3_exact() -> void:
 	var s := _new_tianqi_state()
 	var logic := _alien_battle(s, 65, false)
+	logic.random = XBattleRandom.create("0000000000000649")  # T963 P3-2：定种子避免未定种偶发闪避/抵抗
 	var fk := _fk(logic)
 	var e = logic.enemies[0]
 	var esk := _dummy_enemy_skill()

@@ -360,7 +360,7 @@ static func _scan_deaths(logic) -> void:
 			var up := float(info.up[idx])
 			for i in [2, 3, 4, 5]:
 				e.add_param(i, float(base[i]) * up)
-			e.hp = minf(float(e.mhp), float(e.hp) + floorf(float(e.mhp) * float(info.heal[idx])))
+			e.hp = minf(float(e.mhp), float(e.hp) + XTianqiCombat.heal_amount(e, floorf(float(e.mhp) * float(info.heal[idx])), "kill", logic.state))
 			e.refresh_resources()
 			_say(f, "%s收走了%s：属性 +%d%%，生命回复了。" % [e.display_name(), a.display_name(), roundi(up * 100.0)])
 			if idx >= 2:
@@ -494,7 +494,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	_kill(logic, victim, false, "替身", false)  # 不走倒下入口（DIE_ENTRY 注释）
 	if idx >= 3:
 		f.no_revive[victim] = true
-	t.hp = maxf(1.0, floorf(float(t.mhp) * float(info.heal[idx])))
+	t.hp = maxf(1.0, XTianqiCombat.heal_amount(t, floorf(float(t.mhp) * float(info.heal[idx])), "lethal_save", logic.state))
 	t.refresh_resources()
 	return 0.0
 

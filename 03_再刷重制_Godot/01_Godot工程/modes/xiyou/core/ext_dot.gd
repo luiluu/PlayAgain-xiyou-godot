@@ -125,6 +125,8 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 	if element != 0:
 		value *= float(test_hooks.element_rate.call(b, element)) if test_hooks.has("element_rate") else b.element_rate(element)
 	value = floorf(value + 0.5)  # Math.round
+	if healing and value > 0.0:
+		value = XTianqiCombat.heal_amount(b, value, "regen_end", logic.state)  # T963：持续回复统一吃受疗（重伤归 0 不弹字）
 	var _dot_used_before := XTianqiCombat.dot_budget_used(b) if logic.end_turn_audit else 0.0
 	value = XTianqiCombat.cap_extdot(b, value, life)  # T453（D273）＋T944：守层者／首领身上按持有者生命算的那一份并进每回合 5% 预算，按施加者面板算的照常
 	if logic.end_turn_audit and b is XEnemy:
@@ -142,6 +144,33 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		entry["animation"] = animation
 	logs.append(entry)
 	rc.seed_result(b, XResourceContext.empty_result())
+
+
+## T962 返修（P2-1）：a 给 b 挂上状态 id 以后，下一次回合末大约扣多少血（正数）。只读：不浮动、不记预算账；次序同 _one 的公式一支。
+## 给自动战斗估状态价值用；只认按公式算的扣血（kind＝formula、非治疗），别的返回 0
+static func expected_tick(logic: XBattleLogic, a: XBattler, b: XBattler, id: int) -> float:
+	var d = XDB.rec("States", id).get("dot")
+	if not d is Dictionary or str(d.get("kind", "")) != "formula" or bool(d.get("healing", false)):
+		return 0.0
+	var program: Dictionary = XTianqiBase.dot_program(id, d.program, b)
+	var context := XFormulaContext.capture(a, b, logic.vars(), {}, 0, program)
+	var out := XFormulaProgram.evaluate(program, context, 1)
+	if not out.available or str(out.get("sourceValueKind", "finite")) != "finite":
+		return 0.0
+	var value := float(out.value)
+	var budget := XTianqiCombat.boss_dot_budget(b)
+	var life := life_share(id, program, context, value, is_same(a, b)) if budget >= 0.0 else 0.0
+	value = XTianqiBase.dot_value(id, value, b, program)
+	if _reads_origin(program):
+		value *= XTianqiSkillPeak.dot_mult(logic, b, id, false)
+	value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)
+	value = XTianqiTrumpet.dot_value(a, XGuardianRework.dot_pct(id, value, a, b))
+	var element := int(d.get("element", 0))
+	if element != 0:
+		value *= b.element_rate(element)
+	if life > 0.0:
+		value -= maxf(0.0, value * life - budget)
+	return maxf(0.0, value)
 
 
 ## T944（D273）：一条持续伤害里「底数含持有者生命」的那一份占多少（0～1）。不点名状态号，从换算表和公式认：

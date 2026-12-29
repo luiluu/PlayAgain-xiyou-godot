@@ -456,7 +456,7 @@ static func finish(logic, u, skill) -> Array:
 		if id in [HEAVEN, HEAVEN_ALL]:
 			var pct := heaven_heal_pct(logic, u)
 			for t in logic.alive(logic.actors):
-				_heal(logic, t, XTianqiAbyssWeapons.heal_value(logic, u, floorf(float(t.mhp) * pct / 100.0)), logs)  # T932 默风再动那次减半
+				_heal(logic, t, XTianqiAbyssWeapons.heal_value(logic, u, floorf(float(t.mhp) * pct / 100.0)), logs, "ally_heal")  # T932 默风再动那次减半；T963：吃受疗
 		if bool(d.hold):
 			d.hold = false
 		else:
@@ -471,12 +471,13 @@ static func finish(logic, u, skill) -> Array:
 static func _drain(logic, u, logs: Array) -> void:
 	var d: Dictionary = _d[u]
 	if float(d.drain) > 0.0:
-		_heal(logic, u, floorf(float(d.drain) * DRAIN_PCT / 100.0), logs)
+		_heal(logic, u, floorf(float(d.drain) * DRAIN_PCT / 100.0), logs, "drain")
 	d.drain = 0.0
 
 
-static func _heal(logic, t, amount: float, logs: Array) -> void:
+static func _heal(logic, t, amount: float, logs: Array, kind := "ally_heal") -> void:
 	var before := float(t.hp)
+	amount = XTianqiCombat.heal_amount(t, amount, kind, logic.state)
 	if amount <= 0.0 or not t.is_alive():
 		return
 	logic.gain_hp(t, amount)

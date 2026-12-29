@@ -600,7 +600,7 @@ static func after_hit(logic) -> void:
 		if t.hp * 100.0 >= t.mhp * float(e.value.get("below", 30)):
 			continue
 		c[RALLY][t] = true
-		logic.gain_hp(t, floorf(t.mhp * float(e.value.get("heal", 20)) / 100.0))
+		logic.gain_hp(t, XTianqiCombat.heal_amount(t, floorf(t.mhp * float(e.value.get("heal", 20)) / 100.0), "lethal_save", logic.state))
 
 
 # ---- 换支（闭关菜单）----

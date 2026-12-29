@@ -409,6 +409,8 @@ def read_corpus():
     for ext in ('*.py', '*.cjs', '*.js'):
         for f in CONVERTER.rglob(ext):
             rel = f.relative_to(CONVERTER).parts
+            if rel == ('备注标签检查.py',):
+                continue  # 它列出的未实现标签不能当成转换器已读取的证据。
             if rel[0] in ('ui_reference', 'mv_oracle', '预检') or '.sandbox' in rel or 'node_modules' in rel:
                 if rel[0] == 'mv_oracle' and '.sandbox' not in rel and 'node_modules' not in rel:
                     test.append(f.read_text(encoding='utf8', errors='replace'))

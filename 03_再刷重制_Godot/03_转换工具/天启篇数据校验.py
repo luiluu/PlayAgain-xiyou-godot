@@ -1351,6 +1351,52 @@ def super_roster_rules(table: dict, six: dict) -> list:
     return bad
 
 
+# T952 返修 1：skill_rework.json 每一行认得的字段（都有代码读）。新字段先接上读的地方再加进来；说明写成下划线开头
+REWORK_FIELDS = {
+    'skills': frozenset((
+        'actor', 'actor_only', 'ally_state', 'boss', 'cast_grow', 'cast_pick', 'certain_hit', 'consume', 'consume_keep_with', 'consume_self',
+        'cooldown', 'cooldown_share', 'counter', 'counter_next', 'crit_add', 'crit_if', 'critical', 'damage', 'desc', 'dmg_type', 'effects',
+        'effects_add', 'effects_remove', 'element', 'end_states', 'extend_self', 'fields', 'finish_seq', 'foe_drain', 'foe_states', 'follow',
+        'follow_seq', 'force_cut', 'forced_free', 'free_action', 'gojo_hits', 'gojo_pairs', 'guard', 'guard_note_remove', 'header', 'heal',
+        'hit_type', 'hp_equalize', 'hp_free_with', 'kill_grow', 'kill_tp', 'kind', 'mode', 'mp', 'mp_back', 'mp_drain', 'mp_pct', 'name', 'nanoha',
+        'need_var', 'no_recast', 'note_add', 'note_remove', 'note_sub', 'pierce', 'prep', 'repeats', 'scope', 'seg_elements_of', 'self_heal',
+        'self_hp_to', 'self_mp', 'self_states', 'self_states_on_hit', 'seq', 'setup_seq', 'shield', 'tags', 'terminal', 'terminal_hits', 'tp',
+        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'var_add', 'variance', 'variants',
+    )),
+    'states': frozenset((
+        'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',
+        'heal_cut', 'hit_extra_burst', 'hit_extra_every', 'hit_extra_pct', 'hp_cost_floor', 'icon', 'name', 'next_strike', 'note_add', 'note_remove', 'note_sub',
+        'reflect', 'reflect_var', 'reflect_with', 'restrict_remove', 'restriction', 'revive', 'state_kind', 'state_note',
+        'state_note_append', 'taken_pct', 'traits', 'traits_add', 'turns',
+    )),
+    'gear': frozenset((
+        'counter', 'desc', 'name', 'note_add', 'note_remove', 'note_sub', 'traits_remove', 'traits_set',
+    )),
+    'new_states': frozenset((
+        'from',
+    )),
+    'new_skills': frozenset((
+        'from',
+    )),
+    'actors': frozenset((
+        'attack1', 'battle_extra', 'boss_control', 'charge', 'conds', 'finish_pct', 'foe_turns', 'follow', 'grow',
+        'heal_mult', 'heal_pct', 'name', 'on_hit', 'reserve_cap', 'reserve_cap_relic', 'start_main', 'start_recover',
+        'start_tp', 'start_turns', 'traits_add', 'traits_remove', 'traits_set',
+    )),
+}
+
+
+def rework_field_rules(table: dict) -> list:
+    """字段名不在上表里的：拼错了，或者写了没人读（T952 返修 1）"""
+    bad = []
+    for where, part in [('', table)] + [('tune/%s/' % k, v) for k, v in table.get('tune', {}).items() if isinstance(v, dict)]:
+        for sec, known in REWORK_FIELDS.items():
+            for sid, row in part.get(sec, {}).items():
+                if isinstance(row, dict):
+                    bad += ['%s%s/%s 写了没人读的字段 %s' % (where, sec, sid, k) for k in row if not k.startswith('_') and k not in known]
+    return bad
+
+
 def skill_rework_rules(table: dict) -> list:
     """档位名单人数和不重叠、技能行的系数／比例／几率范围（D205 起不再查数字避开 4）。"""
     bad = []
@@ -1412,6 +1458,15 @@ def skill_rework_rules(table: dict) -> list:
                 if not (c.get('stat') in ('mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk') and all(isinstance(v, int) for v in ints)
                         and c['full'] > c['from'] >= 0 and c['to'] > 0 and c['hits'] >= 1):
                     bad.append('skills/%s stat_floor（副属性抬下限，T268）要 stat 是八项之一、from／full／to／hits 整数且 full>from、to>0、hits≥1' % sid)
+    for where, rows in [('states', table.get('states', {}))] + [('tune/%s/states' % k, v.get('states', {})) for k, v in table.get('tune', {}).items() if isinstance(v, dict)]:
+        for sid, row in rows.items():
+            if isinstance(row, dict) and 'next_strike' in row and row['next_strike'] not in ('crit', 'use'):
+                bad.append('%s/%s next_strike（下一击，T952）只能是 crit（整招必暴）或 use（只管用掉）' % (where, sid))
+            if isinstance(row, dict) and 'heal_cut' in row:
+                hc = row['heal_cut']
+                if not (isinstance(hc, dict) and all(type(hc.get(k)) is int for k in ('base', 'decay', 'step', 'cap'))
+                        and 0 < hc['base'] <= hc['cap'] <= 100 and 0 <= hc['decay'] <= hc['base'] and 0 <= hc['step'] <= 100):
+                    bad.append('%s/%s heal_cut（会加深的减疗，T963）要 {base, decay, step, cap} 四个整数且 0<base<=cap<=100' % (where, sid))
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
@@ -2377,7 +2432,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + super_roster_rules(table, _read_table('six_dim.json')) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
+        bad = rework_field_rules(table) + _with_tune(skill_rework_rules)(table) + super_roster_rules(table, _read_table('six_dim.json')) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table) + _with_tune(passive_castable_rules)(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)
@@ -3112,6 +3167,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
         check('extra_skills 不与 skill_groups 重叠', not overlap, overlap[:10])
     if rework is not None and groups is not None:
         passive = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
+        follow_ids = {str(x) for x in t.get('follow_of', {}).keys()} if isinstance(t.get('follow_of'), dict) else set()
         miss_gear = []
         for k, v in rework.get('skills', {}).items():
             if not k.isdigit() or not isinstance(v, dict):
@@ -3120,7 +3176,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 continue
             if v.get('kind') in passive or v.get('kind') == '敌人自疗':
                 continue
-            if k not in sg_ids and k not in seen_extra:
+            if k not in sg_ids and k not in seen_extra and k not in follow_ids:
                 miss_gear.append(k)
         check('装备/套装主动招全部有档次和用途', not miss_gear, miss_gear[:10])
     if books is not None and groups is not None:
@@ -7004,8 +7060,11 @@ def gear_elem_amp_rules(table: dict, rework: dict = None, gear_table: dict = Non
                     if not (lo_lv <= lv <= hi_lv):
                         bad.append('%s tier＝%d 与 req_level＝%d 不对齐（应在 %d～%d）' % (gkey, t, lv, lo_lv, hi_lv))
                 # P3-1 备忘：此处先套 abyss_rec 再算 eff_lo，W1833（tier 4）物理 +12% 靠 abyss_gear.json 的 Element Amplify 1: +12% 满足有效下限；后续勿借 abyss_gear 绕过高档武器下限
-                orig_ea = (rec.get('yep') or {}).get('elementAmplify') or {}
+                orig_ea = {str(int(x)): v for x, v in ((rec.get('yep') or {}).get('elementAmplify') or {}).items()}  # T952：4553、4555 原备注写成 01～09
                 for ek, val in amp.items():
+                    if str(ek).isdigit() and str(ek) != str(int(ek)):
+                        bad.append('%s.amp[%s] 元素号带前导 0，结算查不到' % (gkey, ek))
+                        continue
                     if not (_is_int(val) and str(ek).isdigit()):
                         continue
                     if str(ek) not in orig_ea:

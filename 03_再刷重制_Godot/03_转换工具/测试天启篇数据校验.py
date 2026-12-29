@@ -1192,6 +1192,32 @@ class Batch3Fixture(unittest.TestCase):
         self.assertNotIn('带 4', out)
 
 
+class UnreadFieldT952(unittest.TestCase):
+    """T952 返修 1（小A 核 P2-6）：没人读的字段、没人读的带数标签都要红。"""
+
+    def test_fields(self):
+        t = chk._load_opt('skill_rework.json')
+        self.assertEqual(chk.rework_field_rules(t), [])
+        t = copy.deepcopy(t)
+        t['skills']['10616']['bogus_dmg_mult'] = 1.5
+        t['tune']['T952']['skills']['4892']['bogus_skill_rate'] = 30
+        t['tune']['T952']['gear']['armor:133']['bogus_armor_val'] = 99
+        t['tune']['T952']['states']['53']['heal_ct'] = {}
+        t['tune']['T952']['states']['53']['_随便写'] = 2
+        first_actor = next(iter(t['actors']))
+        t['actors'][first_actor]['bogus_actor_field'] = 1
+        first_tune_actor = next(iter(t['tune']['T899']['actors']))
+        t['tune']['T899']['actors'][first_tune_actor]['bogus_tune_actor'] = 2
+        self.assertEqual(len(chk.rework_field_rules(t)), 6)
+
+    def test_tags(self):
+        import 备注标签检查 as tags
+        for text in ('<passiveFOO: 10%>', '<passiveHarmRii:5>', '<SkillTypesDvupQ: 5%>'):
+            self.assertIn(('没人读', text), tags.faults('state:53', text), text)
+        for text in ('<passiveHarmRi:5>', '<ConsumeReduceAll: 15%>', '<SkillTypesDvupA: 30%>', '<Element Amplify 1: +10%>', '<PushState 5: 10%>'):
+            self.assertNotIn('没人读', [w for w, _ in tags.faults('state:53', text)], text)
+
+
 class SkillReworkT644(unittest.TestCase):
     """T644（小o 核 P3-1）：角色行 attack1 的伤害结构与整数约束、技能行 prep 结构；坏字段要拒绝。"""
 

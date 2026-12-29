@@ -218,10 +218,14 @@ static func _zd_regen(logic, f: Dictionary, logs: Array) -> void:
 	var kn = f.knight
 	if rate <= 0.0 or not kn.is_alive() or kn.hp >= kn.mhp:
 		return
+	var heal := XTianqiCombat.heal_amount(kn, floorf(float(kn.mhp) * rate), "regen_end", logic.state)  # T963：证道骑士回合末回复吃受疗
+	if heal <= 0.0:
+		return
 	var before: float = kn.hp
-	kn.hp = minf(float(kn.mhp), float(kn.hp) + floorf(float(kn.mhp) * rate))
+	kn.hp = minf(float(kn.mhp), float(kn.hp) + heal)
 	kn.refresh_resources()
-	logs.append({"type": "regen", "target": kn, "hp": before - float(kn.hp), "views": logic.views([kn])})
+	if float(kn.hp) != before:
+		logs.append({"type": "regen", "target": kn, "hp": before - float(kn.hp), "views": logic.views([kn])})
 
 
 # ---- 开关与开战 ----
@@ -1550,7 +1554,20 @@ static func after_action(logic, u) -> Array:
 
 # ---- 挂钩（战斗外、别的模块里调） ----
 
-## BattleLogic.execute_hp_damage：混子之盾累计、打混子的人记一笔；疫病让受到的治疗 −50%
+## 疫病与证道狂暴的受治疗倍率。只在各治疗入口乘一次，持续扣血与已结算的派生回复不经这里。
+static func heal_mult(logic, t) -> float:
+	if not t is XActor or not active(logic):
+		return 1.0
+	var f := fight(logic)
+	var mult := 1.0
+	if f.marks.get(t, {}).get("plague", false):
+		mult *= 1.0 - float(knight("plague").plague.heal_down)
+	if str(f.line) == "plague" and enrage_mult(logic) > 1.0:
+		mult *= float(zd_table().get("plague_enrage_heal", 0.5))
+	return mult
+
+
+## BattleLogic.execute_hp_damage：混子之盾累计、打混子的人记一笔；普通治疗在这里乘疫病倍率。
 static func hp_damage(logic, u, t, value: float) -> float:
 	if not active(logic):
 		return value
@@ -1560,12 +1577,8 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	if value > 0.0 and str(f.mode) == "survival" and is_same(t, f.knight):
 		return minf(value, maxf(0.0, float(t.hp) - 1.0))  # 生存战：骑士生命锁住，打不完
 	if value < 0.0 and t is XActor:
-		var v := value
-		if _mark(f, t).get("plague", false):
-			v *= 1.0 - float(knight("plague").plague.heal_down)
-		if str(f.line) == "plague" and enrage_mult(logic) > 1.0:
-			v *= float(zd_table().get("plague_enrage_heal", 0.5))  # 证道混子狂暴后受到的治疗再减半
-		return v
+		var mult := heal_mult(logic, t)
+		return minf(-1.0, value * mult) if mult > 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(logic.state) else value * mult
 	if value > 0.0 and is_same(t, f.knight) and str(f.line) == "plague" and u is XActor:
 		if not f.has("hit_knight"):
 			f.hit_knight = {}

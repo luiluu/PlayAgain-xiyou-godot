@@ -844,8 +844,11 @@ func _steal() -> void:
 	XTianqiAffixBattle.WEAPON_STEAL_CAP = true
 
 
-## 4892 的全系元素增幅 +35%：学会就有，每系只算一遍；西游档备注一个字没动
+## T952 关闭时保留 T945 的 4892 元素增幅；开启后的御天光环由 xiyou_tianqi_state_live 实测。
 func _aura() -> void:
+	var was_t952 := XTianqiBase.TUNE_T952
+	XTianqiBase.TUNE_T952 = false
+	XTianqiSkills.reload_table()
 	var s := _state()
 	var a: XActor = s.actor(1)
 	var before := {}
@@ -867,3 +870,5 @@ func _aura() -> void:
 	_check("aura4892.capped", XTianqiLedger.SELF_CAP and XTianqiLedger.split_caps_on() and _near(float(by.passiveELUP.get(1, {}).get("actor", 0.0)), 0.35) and _near(float(cut.element.get(1, 0.0)), 0.05) and cut.element.size() == 14, [by.passiveELUP, cut])
 	_state(false)
 	_check("aura4892.xiyou_note_untouched", str(XDB.rec("Skills", 4892).note).contains("<Element Amplify 8: +35%>") and not str(XDB.rec("Skills", 4892).note).contains("passiveELUP08"), null)
+	XTianqiBase.TUNE_T952 = was_t952
+	XTianqiSkills.reload_table()

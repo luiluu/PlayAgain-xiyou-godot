@@ -300,8 +300,11 @@ static func rise(logic) -> Array:
 	if not bool(s.get("wait", false)) or a.state_ids.has(_n("w64", "stun")) and not logic.alive(logic.enemies).is_empty():
 		return []
 	s.wait = false
+	var heal := XTianqiCombat.heal_amount(a, floorf(a.mhp * _n("w64", "heal") / 100.0), "regen_end", logic.state)
+	if heal <= 0.0:
+		return []
 	var before := float(a.hp)
-	logic.gain_hp(a, floorf(a.mhp * _n("w64", "heal") / 100.0))
+	logic.gain_hp(a, heal)
 	return logic.mark_views([_say("领袖精神：%s 撑过昏迷，回复 %d 点生命" % [_name(a), maxi(0, int(float(a.hp) - before))])])
 
 

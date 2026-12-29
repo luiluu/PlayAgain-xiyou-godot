@@ -44,8 +44,8 @@ static func _ids(re: RegEx, note: String) -> Array:
 
 static func _note(e: Dictionary) -> String:
 	if e.has("note"):
-		return str(e.note)
-	return str(XDB.rec("Weapons" if str(e.get("kind", "")) == "weapon" else "Armors", int(e.get("base", e.get("id", 0)))).get("note", ""))
+		return XTianqiSkills.halo_note(str(e.note))  # T952 补 1：麒麟啸风甲的空技能号换成光环（西游档原样）
+	return XTianqiSkills.halo_note(str(XDB.rec("Weapons" if str(e.get("kind", "")) == "weapon" else "Armors", int(e.get("base", e.get("id", 0)))).get("note", "")))
 
 
 static func _equips(a: XActor) -> Array:
@@ -53,6 +53,8 @@ static func _equips(a: XActor) -> Array:
 
 
 static func _has(a: XActor, id: int) -> bool:
+	if XTianqiSkills.HALO_RANK.has(id) and a.skill_ids.has(id):
+		return true  # T952 补 1：低档光环学了但不列（halo_top），当没学会记成装备给的，下次刷新会把自己学的忘掉
 	return a.skills().any(func(k): return int(k.get("id", 0)) == id)
 
 

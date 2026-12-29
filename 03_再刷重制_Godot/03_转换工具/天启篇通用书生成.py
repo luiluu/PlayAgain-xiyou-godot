@@ -41,6 +41,10 @@ REPLACEMENTS = {
     6141: [('CodexParamRate', '0:10')],
     6149: [('passiveCrHarmRi', '12'), ('passiveHarmRi', '5')],
 }
+# T962：6175 极寒天地原版指向 6172 再释放已无触发路径，剥离无效标签（note_remove 照旧清除原版标签）
+DROP_OUTPUT_TAGS = {
+    6175: {'SkillPass6172'},
+}
 # 原账本的稳定状态入池案例，保留合法装配限制和演出；进③仍由总账逐本截断。
 STATE_ONLY = {1038, 978, 991}
 # 由 XTianqiLedger.NO_PILL_PASSIVES 管理，旧视图必须保留原来的开战状态。
@@ -253,9 +257,12 @@ def share_damage_budget(sid, output, stats):
         if not first <= sid < first + 4:
             continue
         rank = sid - first
-        if first in (5091, 5095):
-            output['passiveHarmRi'] = str((4, 6, 8, 9)[rank])
-            stats.update(dict.fromkeys(stats, (2, 3, 4, 5)[rank]))
+        if first == 5091:
+            output['passiveHarmRi'] = str((3, 4, 5, 6)[rank])
+            stats.update(dict.fromkeys(stats, (2, 2, 3, 3)[rank]))
+        elif first == 5095:
+            output['passiveHarmRi'] = str((5, 6, 8, 9)[rank])
+            stats.update(dict.fromkeys(stats, (3, 3, 5, 5)[rank]))
         else:
             for key in output:
                 if key.startswith('passiveELUP'):
@@ -284,7 +291,7 @@ def share_damage_budget(sid, output, stats):
     raise ValueError(f'技能 {sid} 无法分摊到单书上限')
 
 
-def passive_desc(output, stats, skills, states, system):
+def passive_desc(output, stats, skills, states, system, sid=0):
     labels, elements, types = [], {}, {}
     named_skills, weapons, procs = defaultdict(list), defaultdict(list), defaultdict(list)
     misc = {'passiveHarmRi': '伤害', 'passiveCrHarmRi': '暴击伤害',
@@ -351,8 +358,9 @@ def passive_desc(output, stats, skills, states, system):
         labels.append(rate({'A': '1～30 级', 'B': '40～45 级', 'C': '三阶'}[key] + '技能伤害', pct))
     for pct, names in named_skills.items():
         unique = list(dict.fromkeys(names))
-        shown = '、'.join(f'「{name}」' for name in unique[:3])
-        labels.append(rate(shown + ('等技能伤害' if len(unique) > 3 else '伤害'), pct))
+        full = sid == 4654 or len(unique) <= 3
+        shown = '、'.join(f'「{name}」' for name in (unique if full else unique[:3]))
+        labels.append(rate(shown + ('伤害' if full else '等技能伤害'), pct))
     for pct, names in weapons.items():
         label = '装备任一武器类型' if set(names) == set(system['weaponTypes'][1:]) else f'装备{"、".join(names)}'
         labels.append(rate(f'{label}时的技能伤害', pct))
@@ -441,6 +449,8 @@ def passive_row(sk, ce_skills, skills, states, system):
             stats[6] = int(value.rstrip('%'))
         else:
             output[key] = value
+    for key in DROP_OUTPUT_TAGS.get(sid, ()):
+        output.pop(key, None)
     # 多个状态各自独立掷骰，逐项整数概率分摊，单书合计至多 10%。
     for key, chance in triggers.items():
         output[key] = f'{min(chance, 10 // len(triggers))}%'
@@ -451,7 +461,7 @@ def passive_row(sk, ce_skills, skills, states, system):
     if not output and not stats and sid not in (2822, 6139, 6159) and not neutral_mechanic:
         output['passiveHarmRi'] = '5' if rank == 0 else '8'
     share_damage_budget(sid, output, stats)
-    labels = passive_desc(output, stats, skills, states, system)
+    labels = passive_desc(output, stats, skills, states, system, sid)
     if stats:
         output['CodexParamRate'] = ','.join(f'{ix}:{stats[ix]}' for ix in sorted(stats))
     if sid in (2822, 6139, 6159):

@@ -774,7 +774,10 @@ func _skill_ids_now() -> Array[int]:
 		ids.erase(AFFIX_ABSORB_SKILL)  # installBalanceShopV041Runtime skills 包装：背包和全体角色身上都没有本人开放专武时不列
 	if not ids.has(AFFIX_ABSORB_SKILL) and XAffixAbsorb.wears_stocking(self):
 		ids.append(AFFIX_ABSORB_SKILL)  # 圣诞 H（T803）：穿着红袜子（西游档）就列「专武·特效吸取」当袜中藏珍入口，没学 10455 也行
-	return ids
+	for gsid in XTianqiGearBookFx.equip_granted_skills(self):  # T962：装备临时给技能（如 472 乱披风给 2260 狂风斧法），不动存档 skill_ids
+		if not ids.has(gsid):
+			ids.append(gsid)
+	return XTianqiSkills.halo_top(ids)  # T952 补 1：同类光环只留最高一档（西游档原样）
 
 
 # ---- 技能表跨调用缓存（O-677，T546；接 O-348 只读窗口）----
@@ -1889,6 +1892,7 @@ func _sparam_now(i: int) -> float:
 	var v := traits_pi(TRAIT_SPARAM, i)
 	for m in passive_values(_tag("passiveSPBST", i)):
 		v += _num(m) * 0.01
+	v += XTianqiGearCard.state_spbst(self, i, XState.current)  # T952：状态上的减伤（西游档恒 0）
 	v = (v + XTianqiSuitFixed.merge_value(self,"sparam",i,false, XEquipSuits.value(self,"sparam",i,false))/100) * XTianqiSuitFixed.merge_value(self,"sparam",i,true, XEquipSuits.value(self,"sparam",i,true))
 	if i == 6 or i == 7:
 		return XWeakChallenge.sparam(self, i, XCat.sparam(self, i, additive_rate(TRAIT_SPARAM, i, v, [])))  # 弱者挑战 sparam 包装：10357 承伤 ×0.5
@@ -1896,7 +1900,7 @@ func _sparam_now(i: int) -> float:
 		v *= XTianqiAffixBattle.target_rate(self)  # 天启篇词条「引敌／避敌」
 		v = XTianqiWeakB3A.aggro(self, v)  # 弱者专属词条 马宝国「接化发」（T905）：去掉自带的受击率加成
 	if i == 2:
-		v *= XTianqiBreaker.heal_taken_mult(self)  # T773 C2（穿云弩受疗 +10%，西游档恒 1）
+		v = XTianqiCombat.rec_value(self, v * XTianqiBreaker.heal_taken_mult(self))  # T773 C2（穿云弩受疗 +10%，西游档恒 1）；T963：受疗 ×0 真归零
 	return v
 
 func passive_element_values(e: int) -> Array:
