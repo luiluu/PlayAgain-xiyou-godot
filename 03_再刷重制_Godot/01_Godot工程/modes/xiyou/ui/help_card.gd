@@ -270,13 +270,18 @@ static func _num(v) -> String:
 ## RJO.HE.getDescParams（＋ItemQuality 品质行、备注插入行）
 static func desc_params(obj: Dictionary, type: int) -> Array:
 	var normal := quality_color_text(obj)
+	var orb_color := XOrbs.orb_name_color(obj) if type == 0 else Color.TRANSPARENT
+	var orb_rank := 0
+	if orb_color.a > 0.0:
+		orb_rank = int(XOrbs.spec_of(obj).rank)
 	var name := str(obj.get("name", ""))
 	var desc := XTianqiAffixText.desc_base_of(obj) if (type == 1 or type == 2) else str(obj.get("description", ""))
 	if obj.has("_tq_note_says_all"):  # T949 深渊六式的书：逐行说明已经写全，description 那句是给货架和背包的，这里不重复
 		desc = ""
 	var rows := []
 	var pos := [1, 2, 2, 2, 2]
-	rows.append([name, NAME_SIZE, normal, name != "", 1])
+	var name_color := "#" + orb_color.to_html(false) if orb_rank > 0 else normal
+	rows.append([name, NAME_SIZE, name_color, name != "", 1])
 	rows.append([desc, DESC_SIZE, normal, desc != "", null])
 	var terms: Dictionary = XDB.system().get("terms", {})
 	match type:
@@ -319,13 +324,17 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 	_extra_row(rows, pos, "<pos=AD text=品质：%s size=18 color=normalcolor line=false align=0>" % XQuality.grade_name(obj), normal)
 	# 西游 v0.15 Q.labelRows：所有「品质：」行换成七档名称，装备带标签（品质：不朽（传家宝））
 	var label := "品质：" + XQuality.label(obj, ["item", "weapon", "armor", "skill"][type])
-	if type == 3:
+	if orb_rank > 0:
+		label = "品阶：" + XOrbs.tier_name(orb_rank)
+	elif type == 3:
 		label = XWeakChallenge.quality_label(obj, label)  # 弱者挑战 getItemExtraDescParams2 包装：10357 写「品质：神话」
 	var color_code := RegEx.create_from_string("(?i)\\\\c\\[\\d+\\]")
 	for r in rows:
 		var plain := color_code.sub(str(r[0]), "", true)
 		if plain.begins_with("品质：") or plain.begins_with("品质:"):
 			r[0] = label
+			if orb_rank > 0:
+				r[2] = name_color
 	for r in rows:
 		r[0] = _terms(str(r[0]))
 	if WHITE_STATS_FIRST and (type == 1 or type == 2):
@@ -466,7 +475,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 			if not lines.is_empty():
 				flavor.append(_p43_row("\n".join(lines), P43_SIZE.small, P43_FLAVOR_COLOR))
 			continue
-		if _re("^品质[：:]", t):
+		if _re("^(?:品质|品阶)[：:]", t):
 			quality = src
 			continue
 		if _re("^(?:购买价格|出售价格|无法出售)", t):
@@ -1620,15 +1629,6 @@ func append_rows(extra: Array) -> void:
 	_apply(size.x)
 
 
-## Sprite_ItemHelp.setText：假物品，内容只一行 [文字, ItemDescOtherSize 12, 白, 不分隔, 靠左]，品质 0、没有附卡
-## （选敌时种族毒鸡汤说明用：「敌人名\n毒鸡汤（回合末） …」）
-## 字号压到 n 以下再排版（锻造选原件的原件卡：descParams 每行 min(字号, 14)）
-func cap_size(n: int) -> void:
-	for r in rows:
-		r[1] = mini(int(r[1]), n)
-	_apply(size.x)
-
-
 func _battle_scene() -> XBattleScene:
 	var n := get_parent()
 	while n != null:
@@ -1946,7 +1946,7 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 			block += 1
 		elif XTianqiSkillText.is_row(r):
 			tag = "level"
-		elif i == 0 or (gaps and block == 0) or _re("^品质[：:]", t):
+		elif i == 0 or (gaps and block == 0) or _re("^(?:品质|品阶)[：:]", t):
 			tag = "head"
 		elif not gaps and i == 1 and r[1] != null and int(r[1]) == DESC_SIZE:
 			tag = "desc"   # 旧排法（LAYOUT_V043 关）的描述行

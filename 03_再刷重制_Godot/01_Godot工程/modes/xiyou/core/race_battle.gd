@@ -58,11 +58,6 @@ static func raw_rate_of(a) -> float:
 	return XRace.raw_rate_for_rank(r) if r > 0 else 0.0
 
 
-## 蛮族最大生命倍率（保留别名，转调 raw_rate_of；西游档与天启篇均满阶 ×1.20）
-static func hp_rate_of(a) -> float:
-	return raw_rate_of(a)
-
-
 ## 人族九九六概率／毒鸡汤比例：天启篇 3D 为全整数 1%～7%（满阶期望 1.07×1.07＝1.1449 ≤ 1.15），西游档／回退关为原版 raw/2（2.5%～10%）
 static func human_rate_of(a) -> float:
 	var r := XRace.effective_rank(a)
@@ -337,7 +332,7 @@ static func _activate(logic, r: Dictionary, logs: Array) -> void:
 		s.lastPrey = r.prey
 		_toast(logs, a.display_name() + "·猎物：" + r.prey.display_name())
 	var dmg_type := int(item.get("damage", {}).get("type", 0))
-	if int(d.race) == 3 and bool(d.blood) and int(s.bloodTurn) != turn(logic) and dmg_type == 1 and (XDamage.is_physical(item) or _mixed(item)):
+	if int(d.race) == 3 and bool(d.blood) and int(s.bloodTurn) != turn(logic) and dmg_type == 1 and XTianqiResist.match_phys(item, true, true):  # T986：启封按 D511 物理/混合归类，西游照旧
 		var threshold := 0.5 if (logic.auto or XHangUp.is_active(XState.current)) else 0.3
 		if a.hp >= float(s.maxHp) * threshold:
 			s.bloodTurn = turn(logic)
@@ -397,7 +392,7 @@ static func after_hp(logic, u, item: Dictionary, t, mark: Dictionary) -> void:
 			row.damage += loss + used
 		if int(item.damage.type) == 3:
 			row.hpHeal += healed
-		if loss + used > 0.0 and r.subject is XActor and race_of(r.subject) == 0 and (XDamage.is_magical(item) or _mixed(item)):
+		if loss + used > 0.0 and r.subject is XActor and race_of(r.subject) == 0 and XTianqiResist.match_mag(item, true, true):  # T986：启封按 D511 魔法/混合归类，物理普攻不误触 godTurn
 			state(logic, r.subject).godTurn = turn(logic)
 		if loss + used > 0.0 and r.counter != null and is_same(r.counter, t):
 			state(logic, r.subject).spendTurn = turn(logic)
@@ -468,7 +463,12 @@ static func _immune(t, item: Dictionary, poison: int, u) -> bool:
 		return not t.state_ids.has(poison) or t.traits_set(XBattler.TRAIT_STATE_RESIST).has(poison)
 	if item.is_empty():
 		return false
-	var rate: float = t.pdr if XDamage.is_physical(item) else (t.mdr if XDamage.is_magical(item) else 1.0)
+	var rate := 1.0
+	if XTianqiResist.kind_match_on():  # T986：启封按 D511 归类判免疫（混合招需物魔双免才免疫）
+		var tp := XTianqiResist.type_of(item)
+		rate = t.pdr if tp == "physical" else (t.mdr if tp == "magical" else (maxf(t.pdr, t.mdr) if tp == "mixed" else 1.0))
+	else:
+		rate = t.pdr if XDamage.is_physical(item) else (t.mdr if XDamage.is_magical(item) else 1.0)
 	if rate == 0.0:
 		return true
 	var es: Array = XDamage.action_elements(item, u) if u != null else []
@@ -751,7 +751,7 @@ static func power_turn(p: Dictionary, t: int) -> void:
 static func power_blood(a, item: Dictionary, p: Dictionary) -> bool:
 	var d := data_of(a)
 	return not d.is_empty() and int(d.race) == 3 and bool(d.blood) and not bool(p.bloodUsed) \
-		and int(item.get("damage", {}).get("type", 0)) == 1 and (int(item.get("hitType", 0)) == 1 or _mixed(item)) and a.hp >= a.mhp * 0.5
+		and int(item.get("damage", {}).get("type", 0)) == 1 and XTianqiResist.match_phys(item, true, true) and a.hp >= a.mhp * 0.5
 
 
 ## powerCost：血契时费用另加 3% 最大生命（至少 1），并标 raceBlood
@@ -803,7 +803,7 @@ static func power_commit(a, item: Dictionary, value: float, p: Dictionary) -> vo
 	if d.is_empty() or value <= 0.0:
 		return
 	var key := group(item)
-	if int(d.race) == 0 and (int(item.get("hitType", 0)) == 2 or _mixed(item)):
+	if int(d.race) == 0 and XTianqiResist.match_mag(item, true, true):
 		p.godUsed = true
 	if power_blood(a, item, p):
 		p.bloodUsed = true

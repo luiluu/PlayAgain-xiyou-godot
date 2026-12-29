@@ -474,11 +474,6 @@ static func fold_dot_note(sn: String, stat_key: String) -> String:
 	return sn.substr(0, m.get_start()) + m.get_string(1) + _fold_fmt(m.get_string(2).to_float() * r) + m.get_string(3) + sn.substr(m.get_end())
 
 
-## 兼容旧调用签名；T892 已把折算直接乘进伤害行，不再输出单独「折算：」行
-static func fold_line(_stats: Dictionary, _max_of := [], _brief := false) -> String:
-	return ""
-
-
 ## 表里有没有这个人（不开放的 12 人、敌人、表外角色没有：照原版职业曲线；芙空／咩咩子 T647 读 placeholders 段）
 static func _actor_row(actor_id: int) -> Dictionary:
 	var d := line_data()

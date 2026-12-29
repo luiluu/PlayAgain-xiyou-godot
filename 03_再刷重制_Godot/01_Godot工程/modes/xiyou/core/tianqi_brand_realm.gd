@@ -1239,14 +1239,6 @@ static func daofa_pending_count(a, s = null) -> int:
 	return pending_daofa_slots(a, s).size()
 
 
-static func daofa_menu_label(a, s = null) -> String:
-	var learned := daofa_learned_count(a, s)
-	var pend := daofa_pending_count(a, s)
-	if pend > 0:
-		return "道法（已悟 %d/%d｜待悟 %d）" % [learned, daofa_max_count(), pend]
-	return "道法（已悟 %d/%d）" % [learned, daofa_max_count()]
-
-
 static func daofa_list_page(s: XState, a: XActor) -> Dictionary:
 	var learned := active_daofas(a, s)
 	var pend := pending_daofa_slots(a, s)

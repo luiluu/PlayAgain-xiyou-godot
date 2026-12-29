@@ -8,10 +8,6 @@ static func text(parent: Control, value: String, color := XUI.TEXT, size := 22) 
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
-static func button_color(b: Button, item: Dictionary) -> void:
-	b.add_theme_color_override("font_color",XGear.color(item))
-	b.add_theme_color_override("font_hover_color",XGear.color(item))
-	b.add_theme_color_override("font_focus_color",XGear.color(item))
 static func details(parent: Control, item: Dictionary, a: XActor = null) -> void:
 	text(parent,str(item.name),XGear.color(item),26)
 	text(parent,"品质："+XGear.quality_name(item),XGear.color(item))

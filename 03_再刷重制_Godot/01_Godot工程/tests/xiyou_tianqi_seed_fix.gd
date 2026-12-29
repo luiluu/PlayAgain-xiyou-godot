@@ -315,14 +315,14 @@ func _seed_ids() -> void:
 	var before2 := s.gear.duplicate()
 	XYunshangOrders.grant_spec(s, spec)
 	var copy := _new_gear(s, before2)
-	_check("yun_copy_own_sid", not copy.is_empty() and XTianqi.has_seed_id(copy) and str(copy.tq_seed_id) != sid, copy.get("tq_seed_id"))
+	_check("yun_copy_own_sid", not copy.is_empty() and XTianqiRandom.has_seed_id(copy) and str(copy.tq_seed_id) != sid, copy.get("tq_seed_id"))
 	_reforge_once(s, copy)
 	_check("yun_copy_new_sid", XRandomStream.valid_hex(str(copy.get("tq_seed_id", ""))) and str(copy.tq_seed_id) != sid)
 	var crown_spec := {"spec": (_gear(s, iid) as Dictionary).duplicate(true), "bonus": 0.0, "removed": false}
 	var before3 := s.gear.duplicate()
 	XDemonCrown._grant(s, crown_spec, "seed-fix-crown")
 	var crown := _new_gear(s, before3)
-	_check("crown_copy_own_sid", not crown.is_empty() and XTianqi.has_seed_id(crown) and str(crown.tq_seed_id) != sid)
+	_check("crown_copy_own_sid", not crown.is_empty() and XTianqiRandom.has_seed_id(crown) and str(crown.tq_seed_id) != sid)
 	# 仓库原版复制：吞噬异化占着的武器
 	var donor := _gear(s, iid)
 	var sw := _gear(s, aid) if not _gear(s, aid).is_empty() else (s.gear.filter(func(g): return XTianqiAlienGear.is_tq(g))[0] as Dictionary)
@@ -349,11 +349,11 @@ func _seed_order() -> void:
 	var wid := _find_weapon()
 	var a := _make(s, wid)
 	var b := _make(s, wid)
-	_check("ord_ids_on_register", XTianqi.has_seed_id(a) and XTianqi.has_seed_id(b) and str(a.tq_seed_id) != str(b.tq_seed_id))
+	_check("ord_ids_on_register", XTianqiRandom.has_seed_id(a) and XTianqiRandom.has_seed_id(b) and str(a.tq_seed_id) != str(b.tq_seed_id))
 	var before := s.gear.duplicate()
 	s.gain_gear("weapon", wid, 1)  # 真实入包入口
 	var fresh: Array = s.gear.filter(func(g): return not before.any(func(x): return is_same(x, g)))
-	_check("ord_new_gear_has_id", fresh.size() == 1 and XTianqi.has_seed_id(fresh[0]))
+	_check("ord_new_gear_has_id", fresh.size() == 1 and XTianqiRandom.has_seed_id(fresh[0]))
 	var aid := str(a.instanceId)
 	var bid := str(b.instanceId)
 	_save()
@@ -361,13 +361,13 @@ func _seed_order() -> void:
 	_strip_file(func(dd): for g in dd.gear: (g as Dictionary).erase("tq_seed_id"))
 	var s1 := _load()
 	var ids1 := {}
-	for g in XTianqi.all_gear(s1):
+	for g in XTianqiRandom.all_gear(s1):
 		ids1[str(g.instanceId)] = str(g.get("tq_seed_id", ""))
-	_check("ord_legacy_all_assigned", XTianqi.all_gear(s1).all(func(g): return XTianqi.has_seed_id(g)))
+	_check("ord_legacy_all_assigned", XTianqiRandom.all_gear(s1).all(func(g): return XTianqiRandom.has_seed_id(g)))
 	var ra := _reforge_once(s1, _gear(s1, aid))  # 直接洗 A
 	var s2 := _load()
 	var ids2 := {}
-	for g in XTianqi.all_gear(s2):
+	for g in XTianqiRandom.all_gear(s2):
 		ids2[str(g.instanceId)] = str(g.get("tq_seed_id", ""))
 	_check("ord_legacy_ids_stable", ids1 == ids2 and not ids1.is_empty(), [ids1, ids2])
 	_reforge_once(s2, _gear(s2, bid))  # 先洗 B
@@ -391,10 +391,10 @@ func _seed_order() -> void:
 	c2.erase("tq_seed_id")
 	var d1 := c1.duplicate(true)
 	var d2 := c2.duplicate(true)
-	XTianqi.before_renumber(s4, c1)
-	XTianqi.before_renumber(s4, c2)
-	XTianqi.before_renumber(s4, d2)
-	XTianqi.before_renumber(s4, d1)
+	XTianqiRandom.before_renumber(s4, c1)
+	XTianqiRandom.before_renumber(s4, c2)
+	XTianqiRandom.before_renumber(s4, d2)
+	XTianqiRandom.before_renumber(s4, d1)
 	_check("ord_star_order_free", str(c1.tq_seed_id) == str(d1.tq_seed_id) and str(c2.tq_seed_id) == str(d2.tq_seed_id) and str(c1.tq_seed_id) != str(c2.tq_seed_id))
 	# 同 instanceId 的两件（原版仓库复制）读档补号：已有号的不动，新补的撞号加后缀，两次读档一样
 	var s5 := _load()
@@ -490,7 +490,7 @@ func _sources() -> void:
 	var r2s := XState.current
 	var a2: Dictionary = r2[1][0] if r2.size() == 2 and not (r2[1] as Array).is_empty() else {}
 	var p2 := _print_of(r2s, a2) if not a2.is_empty() else "none"
-	_check("shop_bought", not a1.is_empty() and not a2.is_empty() and XTianqi.has_seed_id(a1), [r1, r2])
+	_check("shop_bought", not a1.is_empty() and not a2.is_empty() and XTianqiRandom.has_seed_id(a1), [r1, r2])
 	_check("shop_affixed", not (a1.get("tianqi_affixes", []) as Array).is_empty(), a1.get("tianqi_affixes"))
 	_check("shop_order_swap_same", p1 == p2, [p1, p2])
 	# 同一 SKU 连买两件：各自独立、读档再买一样

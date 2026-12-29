@@ -416,10 +416,6 @@ func _side(right: bool) -> void:
 					_set_rare_drop_fx_mode(clampi(XConfig.rare_drop_fx_mode() + (1 if right else -1), 0, XDropFx.MODE_NAMES.size() - 1))
 
 
-func _set_map_xy(v: bool) -> void:
-	_set_flag("MapXy", v)
-
-
 func _set_flag(sym: String, v: bool) -> void:
 	if XConfig.flag(sym) == v:
 		return

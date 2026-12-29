@@ -137,7 +137,7 @@ func _load_fixture_raw(raw: Dictionary) -> XState:
 func _write_fixture() -> void:
 	var raw := _build_legacy_raw()
 	var s := _load_fixture_raw(raw)
-	var expected := _probe(s, XTianqi)
+	var expected := _probe(s, XTianqiRandom)
 	var f := FileAccess.open(ProjectSettings.globalize_path(FIXTURE), FileAccess.WRITE)
 	f.store_string(JSON.stringify({"note": "搬家前（main 61b2786ca，XTianqi.*）生成；不要重生成", "save": raw, "expected": expected}, "\t", true))
 	f.close()
@@ -150,14 +150,13 @@ func _premove() -> void:
 	if not fx is Dictionary:
 		return
 	var exp: Dictionary = fx.expected
-	for api_name in ["XTianqiRandom", "XTianqi"]:
-		var s := _load_fixture_raw(fx.save)
-		_check(api_name + "_loaded", s != null)
-		if s == null:
-			continue
-		var got := _probe(s, XTianqiRandom if api_name == "XTianqiRandom" else XTianqi)
+	# T981：XTianqi 上过期的 9 个同名转发已清理，这里直接测 XTianqiRandom
+	var s := _load_fixture_raw(fx.save)
+	_check("XTianqiRandom_loaded", s != null)
+	if s != null:
+		var got := _probe(s, XTianqiRandom)
 		for k in exp:
-			_check("%s_same_%s" % [api_name, k], _norm(got.get(k)) == _norm(exp[k]), [got.get(k), exp[k]])
+			_check("XTianqiRandom_same_%s" % k, _norm(got.get(k)) == _norm(exp[k]), [got.get(k), exp[k]])
 	# 夹具本身有意义：7 件以上、全补上号、旧号原样保留、复制品撞号加后缀与原件不同
 	var ids: Array = exp.ids
 	_check("fx_all_assigned", ids.size() >= 7 and ids.all(func(x): return XRandomStream.valid_hex(str(x))), ids)

@@ -499,6 +499,7 @@ func entering() -> bool:
 	return _entering
 
 
+## 预留入口：跳过标题入场动画，直接显示终态（T981 保留）
 func skip_entrance() -> void:
 	if _entering:
 		_show_final()

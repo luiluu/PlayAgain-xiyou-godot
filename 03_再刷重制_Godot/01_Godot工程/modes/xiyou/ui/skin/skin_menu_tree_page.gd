@@ -193,6 +193,8 @@ func row_item(r: Dictionary) -> Dictionary:
 		it = (rv as Callable).call(r)
 	if it.is_empty():
 		it = split_row(str(r.get("label", r.get("text", ""))))   # 天衣铺这类行用 text 的也认（小A核 P3-1）
+	if r.has("color") and r.color is Color and (r.color as Color).a > 0.0:
+		it["color"] = r.color
 	if r.get("enabled", true) == false:
 		it.disabled = true
 	if not it.has("icon"):
