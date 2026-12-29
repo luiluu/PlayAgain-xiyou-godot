@@ -1,13 +1,17 @@
 extends "res://tests/virtual_player/t867_boss_bench.gd"
-## 【小A·T984】全员重量 · 组 B 台子（首领实战＋生存底数＋T945 九死/银角/四骑士＋屠苏璇 13 级护盾＋T878 酒剑仙/金狐＋T978 吸血统计）。
-## 复用 t867_boss_bench / t945_boss_bench 口径，不改游戏逻辑。
+## 【小A·T984】全员重量 · 组 B 台子（首领实战＋生存底数＋T945 九死/银角/四骑士＋屠苏璇 13 级护盾＋奈叶 2×2 实战对照＋T978 吸血统计）。
+## 复用 t867_boss_bench 口径，不改游戏逻辑。
+## 改动说明（返修 1）：
+## - P2-1：护盾回合数按来源拆算，只把本人招式挂出的账本护盾计入 self_shield_turns / self_team_shield_turns，另记 shield_sources 与 native_shield_turns；
+## - P2-3：酒剑仙(78)、金狐(98) 已在 REP_ACTORS 中，不再在默认计划里作为 t878 专项重复跑（仍兼容手动传 --suite=t878）；
+## - P2-4：新增 suite=nanoha2x2，补齐奈叶 2×2（1400/500 vs 900/300 × 凤霞 10% vs 5%）首领实战同种子配对对照。
 ## 参数：
-##   --suite=rep|t945|shield|t878（默认 rep）  --part=k-n  --actors=...  --floors=28,31,36  --seeds=1-5  --max-turns=25
+##   --suite=rep|t945|shield|nanoha2x2|t878（默认 rep）  --part=k-n  --actors=...  --floors=28,31,36  --seeds=1-5  --max-turns=25
 ##   --allow-pre-merge（未合 T977/T978/T718 时允许跑基线，缺字段记 null 不按 0 算）  --out=<json>
 
 const PF := preload("res://tests/virtual_player/t984_preflight.gd")
 
-## 36 位代表角色（覆盖三档与清账重点离群人）
+## 36 位代表角色（覆盖三档与清账重点离群人，已包含 78 酒剑仙、98 金狐）
 const REP_ACTORS := [
 	1, 9, 18, 21, 48, 49, 54, 60, 78, 89, 93, 95, 97, 98, 99, 102, 107, 108,
 	147, 152, 156, 167, 168, 169, 170, 171, 172, 173, 174, 176, 177, 179, 180, 181, 182, 183,
@@ -27,17 +31,59 @@ var seed_single := 0
 class BossBench extends Bench:
 	var lifesteal_heal := 0.0
 	var max_shield := 0.0
-	var shield_turns := 0
+	var max_self_shield := 0.0
+	var shield_turns := 0            # 仅统计本人招式施加的账本盾存在回合数（P2-1）
+	var self_team_shield_turns := 0  # 全队任意成员存在本人招式施加的账本盾的回合数（含给队友的护盾）
+	var total_shield_turns := 0      # 原生盾＋所有来源账本盾存在回合数（仅参考）
+	var native_shield_turns := 0     # 原生护盾（多来自装备/词条/宝珠）存在回合数
+	var shield_sources := {}         # source -> {"turns": int, "max": int}
 	var back := 0.0
 	var focus_actor: XActor = null
+
+	func _is_self_skill_shield(row: Dictionary) -> bool:
+		var src := str(row.get("source", ""))
+		return int(row.get("owner", 0)) == focus and not src.begins_with("abyss.") and float(row.get("amount", 0.0)) > 0.0
 
 	func start_turn() -> void:
 		super()
 		if focus_actor != null and focus_actor.is_alive():
-			var sh := XBattleEval.shield_points(focus_actor, true)
-			if sh > 0.0:
+			var tot := XBattleEval.shield_points(focus_actor, true)
+			if tot > 0.0:
+				total_shield_turns += 1
+				max_shield = maxf(max_shield, tot)
+			if float(focus_actor.shield) > 0.0:
+				native_shield_turns += 1
+			var self_amt := 0.0
+			for r in XShieldLedger.rows(focus_actor):
+				var amt := float(r.get("amount", 0.0))
+				if amt <= 0.0:
+					continue
+				var src := str(r.get("source", "unknown"))
+				if not shield_sources.has(src):
+					shield_sources[src] = {"turns": 0, "max": 0}
+				shield_sources[src].turns = int(shield_sources[src].turns) + 1
+				shield_sources[src].max = maxi(int(shield_sources[src].max), roundi(amt))
+				if _is_self_skill_shield(r):
+					self_amt += amt
+			if self_amt > 0.0:
 				shield_turns += 1
-				max_shield = maxf(max_shield, sh)
+				max_self_shield = maxf(max_self_shield, self_amt)
+			var team_has := false
+			for m in actors:
+				if not m.is_alive():
+					continue
+				for r in XShieldLedger.rows(m):
+					if _is_self_skill_shield(r):
+						team_has = true
+						var src_t := str(r.get("source", "unknown"))
+						var amt_t := float(r.get("amount", 0.0))
+						if not shield_sources.has(src_t):
+							shield_sources[src_t] = {"turns": 0, "max": 0}
+						shield_sources[src_t].turns = int(shield_sources[src_t].turns) + 1
+						shield_sources[src_t].max = maxi(int(shield_sources[src_t].max), roundi(amt_t))
+						max_self_shield = maxf(max_self_shield, amt_t)
+			if team_has:
+				self_team_shield_turns += 1
 
 	func act(u: XBattler, skill, target) -> Array:
 		var enemy_hp0 := float(u.hp) if u is XEnemy else 0.0
@@ -101,6 +147,18 @@ func _build_cases() -> Array:
 		for id in s_list:
 			var mates := [102, 13, 120]
 			cases.append({"case": "sh%d" % int(id), "focus": int(id), "diff": "lianyu", "tpl": "C", "floors": floors, "tinfo": {"field": [int(id)] + mates, "roles": ROLES, "helper": HELPER}})
+	elif suite == "nanoha2x2":
+		# 奈叶 2×2 首领实战同种子配对对照（成长 1400/500 vs 900/300 × 凤霞 10% vs 5%，28/31 层）
+		var n_floors := floors if Array(OS.get_cmdline_user_args()).any(func(x): return str(x).begins_with("--floors=")) else [28, 31]
+		var mates := MATES.map(func(m): return m if m != 108 else 12)
+		for grow in [[1400, 500], [900, 300]]:
+			for ph in [10, 5]:
+				cases.append({
+					"case": "n108_g%d_%d_p%d" % [grow[0], grow[1], ph],
+					"focus": 108, "diff": "lianyu", "tpl": "C", "floors": n_floors,
+					"tinfo": {"field": [108] + mates, "roles": ROLES, "helper": HELPER},
+					"nanoha_grow": grow, "nanoha_ph": ph,
+				})
 	elif suite == "t878":
 		var a_list: Array = actors_arg if not actors_arg.is_empty() else [78, 98]
 		for id in a_list:
@@ -129,6 +187,9 @@ func _run() -> void:
 	if not bool(pf.ok) and not allow_pre_merge:
 		_cleanup_crown(crown, prev)
 		if out_path != "":
+			var dir := out_path.get_base_dir()
+			if dir != "":
+				DirAccess.make_dir_recursive_absolute(dir)
 			var fh := FileAccess.open(out_path, FileAccess.WRITE)
 			if fh != null:
 				fh.store_string(JSON.stringify({"group": "B", "suite": suite, "preflight": pf, "rows": [], "err": "preflight_failed"}, " "))
@@ -136,9 +197,19 @@ func _run() -> void:
 		get_tree().quit.call_deferred(2)
 		return
 
+	var gdata: Dictionary = XTianqiGrowth.data()
+	var nflat: Dictionary = gdata.actors.nanoha.flat
+	var saved_nhp = nflat["0"]
+	var saved_nmp = nflat["1"]
+	var saved_nph := XNanoha.PHOENIX_RATE
+
 	var cases := _build_cases()
 	var rows := []
 	for c in cases:
+		if c.has("nanoha_grow"):
+			nflat["1"] = int(c.nanoha_grow[0])
+			nflat["0"] = int(c.nanoha_grow[1])
+			XNanoha.PHOENIX_RATE = float(c.nanoha_ph) / 100.0
 		for fl in c.floors:
 			for sd in seeds:
 				var t0 := Time.get_ticks_msec()
@@ -147,6 +218,17 @@ func _run() -> void:
 				var bs := 20261229 + int(fl) * 1000 + int(sd)
 				var built := _build_state(str(c.tpl), str(c.diff), c.tinfo.duplicate(true), int(fl), floor_level_cap(int(fl)), ln, bs)
 				var s: XState = built.state
+				if c.has("nanoha_grow"):
+					var G := XTianqiGrowth
+					var nr := G.actor_row(G.NANOHA)
+					var cnt := float(nr.get("base", 0)) + G.cumulative(24) * float(nr.get("share", 0))
+					var book: Dictionary = s.flags.get(G.NANOHA_FLAG, {})
+					book["108"] = cnt
+					s.flags[G.NANOHA_FLAG] = book
+					var na: XActor = s.actor(108)
+					na.param_mark_dirty()
+					na.refresh_passive()
+					na.recover_all()
 				var L := BossBench.new()
 				L.focus = int(c.focus)
 				if int(c.focus) > 0:
@@ -167,12 +249,22 @@ func _run() -> void:
 					"heal_per_turn": roundi(L.heal / turns),
 					"lifesteal_per_turn": roundi(L.lifesteal_heal / turns) if bool(pf.details.get("t978_lifesteal", false)) else null,
 					"lifesteal_raw_per_turn": roundi(L.lifesteal_heal / turns),
-					"max_shield": roundi(L.max_shield), "shield_turns": L.shield_turns,
+					"max_shield": roundi(L.max_self_shield), "shield_turns": L.shield_turns,
+					"self_team_shield_turns": L.self_team_shield_turns,
+					"total_shield_turns": L.total_shield_turns, "native_shield_turns": L.native_shield_turns,
+					"max_total_shield": roundi(L.max_shield), "shield_sources": L.shield_sources,
 					"back": roundi(L.back), "acts": L.acts, "casts": L.casts,
 					"ms": Time.get_ticks_msec() - t0,
 				}
+				if c.has("nanoha_grow"):
+					row["grow_mp"] = int(c.nanoha_grow[0])
+					row["grow_hp"] = int(c.nanoha_grow[1])
+					row["phoenix_pct"] = int(c.nanoha_ph)
 				rows.append(row)
-				print("T984_B|%s|f=%d|s=%d|won=%s|t=%d|fdpt=%d|tdpt=%d|sh=%d|ab=%s" % [c.case, int(fl), int(sd), str(row.won), row.turns, row.focus_dpt, row.team_dpt, row.shield_turns, row.aborted])
+				print("T984_B|%s|f=%d|s=%d|won=%s|t=%d|fdpt=%d|tdpt=%d|self_sh=%d|team_sh=%d|ab=%s" % [c.case, int(fl), int(sd), str(row.won), row.turns, row.focus_dpt, row.team_dpt, row.shield_turns, row.self_team_shield_turns, row.aborted])
+	nflat["0"] = saved_nhp
+	nflat["1"] = saved_nmp
+	XNanoha.PHOENIX_RATE = saved_nph
 	_cleanup_crown(crown, prev)
 	if out_path != "":
 		var dir := out_path.get_base_dir()
