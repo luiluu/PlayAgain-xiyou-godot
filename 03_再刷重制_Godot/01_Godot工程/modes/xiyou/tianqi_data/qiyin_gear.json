@@ -30,7 +30,7 @@
    "plague_stack": "命中叠「疫」：每次命中 per_hit 层，每回合受到攻击者物攻 atk_pct% 的伤害，最多 max_stacks 层，持续 turns 回合",
    "plague_can_crit": "「疫」层伤害可以暴击",
    "extra_hits": "普攻攻击速度 +value×100%",
-   "combo_hit_ramp_pct": "普攻每多打一套，后面的伤害 +value%",
+   "combo_hit_ramp_pct": "普攻每多打一套，后续伤害 +value%",
    "overflow_hits_redirect": "击倒敌人时，把这次行动剩下的段转给另一个敌人",
    "single_action_dmg_pct": "本回合只出手一次时，这一次伤害 +value%",
    "ignore_def_pct": "这一击无视目标 value% 的防御",
@@ -768,12 +768,12 @@
     {
      "code": "extra_hits",
      "value": 1,
-     "text": "普攻攻击速度 +100%（只对普攻生效）"
+     "text": "普攻攻击速度 +100%"
     },
     {
      "code": "combo_hit_ramp_pct",
      "value": 5,
-     "text": "普攻每多打一套，后面的伤害 +5%，至多 +15%（只对普攻生效）"
+     "text": "普攻每多打一套，后续伤害 +5%（至多 +15%）；只对普攻生效"
     }
    ],
    "true_extra": [

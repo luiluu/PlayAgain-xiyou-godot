@@ -202,7 +202,7 @@ func _steal_merge() -> void:
 	var s: XState = XState.current
 	var base := 0.0  # 对照：同一把刀不带吸取时这一手自己回的（掷到的别的词条）
 	for both in [null, false, true]:
-		_dress(s, a, "", [])
+		_dress(s, a, "", [], 0)  # 不带境界：砥柱境底低于半血时受疗 +15%
 		a.equips[0] = XGear.create("weapon", 466, s)
 		XTianqiAffixRoll.set_affixes(a.equips[0], [LS] if both == true else [])
 		a.refresh_passive()
@@ -212,7 +212,7 @@ func _steal_merge() -> void:
 		a.add_param(2, 1e9)
 		a.param_mark_dirty()
 		a.param_refresh()
-		a.hp = floorf(a.mhp * 0.5)  # 半血：低血时心魔特点「逆流」会放大回复
+		a.hp = floorf(a.mhp * 0.5)
 		var from := a.hp
 		var sk := _flat(a)
 		if both == null:
