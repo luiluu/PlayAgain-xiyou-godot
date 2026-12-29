@@ -289,6 +289,31 @@ func _run() -> void:
 	_check("6c_tanjiro_7103_self_burn_mult", est7103_clean > est7103_burn * 0.90, "clean=%.0f burn=%.0f ratio=%.3f" % [est7103_clean, est7103_burn, est7103_clean / maxf(1.0, est7103_burn)])
 	lg6c.end_battle(0)
 
+	# 6d: 74 陈 2609 喷火（1 单体 + 1 全体，ratio=0.5），3 敌估伤应约等于 1 敌的 2.0×（而非 3.0×）
+	var env6d := _setup_tq_fight([74], 3)
+	var lg6d: XBattleLogic = env6d.logic
+	var a74: XActor = lg6d.actors[0]
+	a74.learn_skill(2609)
+	var ai6d := XSmartAI.new(lg6d, a74)
+	ai6d._choose(false, false)
+	var r2609 := ai6d.seq_all_ratio(a74, XDB.rec("Skills", 2609))
+	var est2609_1 := ai6d.total_damage(XDB.rec("Skills", 2609), [env6d.foes[0]])
+	var est2609_3 := ai6d.total_damage(XDB.rec("Skills", 2609), env6d.foes)
+	_check("6d_chen_2609_partial_enemies_ratio", absf(r2609 - 0.5) < 0.01 and est2609_3 > est2609_1 * 1.9 and est2609_3 < est2609_1 * 2.1, "ratio=%.2f 1foe=%.0f 3foe=%.0f" % [r2609, est2609_1, est2609_3])
+	lg6d.end_battle(0)
+
+	# 6e: 178 哈基米无识破时 10437 必连携 10438×0.3，估伤应高于无连携的 10438
+	var env6e := _setup_tq_fight([178], 1)
+	var lg6e: XBattleLogic = env6e.logic
+	var a178e: XActor = lg6e.actors[0]
+	for sid in [10437, 10438, 10439, 10440]:
+		a178e.learn_skill(sid)
+	var ai6e := XSmartAI.new(lg6e, a178e)
+	var est10437 := ai6e.expected_damage(a178e, env6e.foes[0], XDB.rec("Skills", 10437))
+	var est10438 := ai6e.expected_damage(a178e, env6e.foes[0], XDB.rec("Skills", 10438))
+	_check("6e_cat_10437_chain_beats_10438_no_read", est10437 > est10438, "10437=%.0f 10438=%.0f" % [est10437, est10438])
+	lg6e.end_battle(0)
+
 	# ---- 7. 基准配装器 t438_d271_benchmark 武器类型匹配 ----
 	var s7: XState = Kit.new_game()
 	XState._become_current(s7)
@@ -312,6 +337,19 @@ func _run() -> void:
 		a36.equips[w36_slot] = w36
 		a36.refresh_passive()
 	_check("7b_bench_zhizunbao_wtype_ok", XHangUpAuto.wtype_ok(a36, XDB.rec("Skills", 3589)), "w36=%s wtype=%s" % [str(w36.get("name", "")), str(w36.get("wtypeId", 0))])
+	var a13t := _join(s7, 13, 75)
+	var w13 := Bench._make_legal_qiyin_weapon(a13t, "hui", 75, false, ["shangpin", "shangpin", "putong"], "lianyu", qstream, "t990_w13")
+	var w13_slot := a13t.equip_slots().find(1)
+	if w13_slot >= 0:
+		a13t.equips[w13_slot] = w13
+		a13t.refresh_passive()
+	var a162t := _join(s7, 162, 75)
+	var w162 := Bench._make_legal_qiyin_weapon(a162t, "hui", 75, false, ["shangpin", "shangpin", "putong"], "lianyu", qstream, "t990_w162")
+	var w162_slot := a162t.equip_slots().find(1)
+	if w162_slot >= 0:
+		a162t.equips[w162_slot] = w162
+		a162t.refresh_passive()
+	_check("7c_bench_trait_skill_add_wtype_ok", XHangUpAuto.wtype_ok(a13t, XDB.rec("Skills", 72)) and XHangUpAuto.wtype_ok(a162t, XDB.rec("Skills", 10462)), "w13=%s w162=%s" % [str(w13.get("wtypeId", 0)), str(w162.get("wtypeId", 0))])
 
 	XEnemy.force_roll = -1.0
 	print("T990_SMART_AI_EST: %d/%d" % [passed, total])

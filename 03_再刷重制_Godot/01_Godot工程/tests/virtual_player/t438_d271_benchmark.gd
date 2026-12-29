@@ -713,12 +713,11 @@ static func _role_gear_score(p: Array, role: String, w: Dictionary, et: int) -> 
 	return K._wscore(p, w) + float(p[0]) * 0.05 + (float(p[3]) + float(p[5])) * 0.2
 
 
-## T990：统计角色已学会的伤害技对各合法武器类型的需求数（只读）；用于挑武器时优先满足主力技能，默认已达最高覆盖者保持原样
+## T990：统计角色可用伤害技（含职业特性 TRAIT_SKILL_ADD 赐予技能）对各合法武器类型的需求数（只读）；用于挑武器时优先满足主力技能，默认已达最高覆盖者保持原样
 static func _skill_wtype_counts(a: XActor) -> Dictionary:
 	var wtypes := a.traits_set(51)
 	var counts := {}
-	for sid_raw in a.skill_ids:
-		var rec := XDB.rec("Skills", int(sid_raw))
+	for rec in a.skills():
 		if rec.is_empty() or not int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
 			continue
 		var w1 := int(rec.get("requiredWtypeId1", 0))
