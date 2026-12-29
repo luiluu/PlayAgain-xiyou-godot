@@ -1024,14 +1024,119 @@ func _seq_truth(dry: XActionSequence, cond: String):
 	return v == true
 
 
+## T990：启封 scope=1 但在 yepSeq 有效分支里执行 ACTION EFFECT enemies（全体伤害，如 64 杰诺 2358 破血狂攻）；西游档恒 false
+var _seq_all_cache := {}
+func seq_all_enemies(a: XBattler, rec: Dictionary) -> bool:
+	if not tq_on() or is_item(rec) or scope_of(rec) != 1 or not rec.get("yepSeq") is Dictionary:
+		return false
+	var key := "%d|%d|%d" % [a.get_instance_id(), int(rec.get("id", 0)), _view]
+	if _seq_all_cache.has(key):
+		return bool(_seq_all_cache[key])
+	var dry := XActionSequence.create(logic, a, rec, [])
+	var found := false
+	for phase in ["whole", "target"]:
+		var stack := []
+		var active := true
+		for entry in rec.yepSeq.get(phase, []):
+			var name := str(entry[0]).strip_edges()
+			var up := name.to_upper()
+			if up.begins_with("ELSE IF ") or up == "ELSE" or up.begins_with("ELSE "):
+				if stack.is_empty():
+					continue
+				var top: Dictionary = stack.back()
+				if up.begins_with("ELSE IF "):
+					var t2 = _seq_truth(dry, name.substr(8))
+					top.truth = null if t2 == null or top.truth == null else (t2 and not top.taken)
+				else:
+					top.truth = null if top.truth == null else not top.taken
+				if top.truth == true:
+					top.taken = true
+				active = top.parent and top.truth != false
+			elif up == "END" or up == "END IF":
+				if not stack.is_empty():
+					active = stack.pop_back().parent
+			elif up.begins_with("IF "):
+				var tv = _seq_truth(dry, name.substr(3))
+				stack.append({"parent": active, "truth": tv, "taken": tv == true})
+				active = active and tv != false
+			elif up == "ACTION EFFECT" and active and entry.size() > 1 and entry[1] is Array:
+				for arg in entry[1]:
+					var s := str(arg).strip_edges().to_lower()
+					if s == "enemies" or s == "all opponents":
+						found = true
+						break
+			if found:
+				break
+		if found:
+			break
+	_seq_all_cache[key] = found
+	return found
+
+
+## T990：启封多段技能自身附加状态（code=21）在首段挂上后，后续段触发本招 target_state_any 条件增伤（如 93 炭治郎 7103 阳华突）
+func _self_cond_rate(a: XBattler, t: XBattler, rec: Dictionary, repeats: float) -> float:
+	if not tq_on() or is_item(rec) or repeats <= 1.0 or t == null:
+		return 1.0
+	var sp := XTianqiSkills.spec(int(rec.get("id", 0)))
+	var conds: Array = sp.get("damage", {}).get("conds", [])
+	if conds.is_empty():
+		return 1.0
+	var add_states := {}
+	for e in rec.get("effects", []):
+		if int(e.get("code", 0)) == 21 and int(e.get("dataId", 0)) > 0 and float(e.get("value1", 0.0)) > 0.0:
+			var sid := int(e.dataId)
+			add_states[sid] = maxf(float(add_states.get(sid, 0.0)), float(e.value1))
+	if add_states.is_empty():
+		return 1.0
+	var total_mult := 1.0
+	for c in conds:
+		if not c is Dictionary or str(c.get("if", "")) != "target_state_any":
+			continue
+		var states: Array = c.get("states", [])
+		if states.any(func(x): return t.state_ids.has(int(x))):
+			continue
+		var prob := 0.0
+		for st_raw in states:
+			var st := int(st_raw)
+			if add_states.has(st):
+				prob = maxf(prob, clampf(float(add_states[st]) * logic.state_rate(t, st), 0.0, 1.0))
+		var m := float(c.get("mult", 1.0))
+		if prob > 0.0 and m > 1.0:
+			total_mult *= (1.0 + (repeats - 1.0) * (1.0 + prob * (m - 1.0))) / repeats
+	return total_mult
+
+
+## T990：启封刘备 543 三英合击（CE 92：在场存活的刘备 634／关羽 633／张飞 632 各出一击）
+const TQ_TRIO_543 := [[13, 634], [14, 633], [15, 632]]
+
+
 func expected_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var key := "%s|%d|%d|%f|%f|%f|%f|%d" % [str(a.get_instance_id()), t.get_instance_id(), int(rec.id), a.hp, a.mp, t.hp, a.tp, _view]
 	if _damage_cache.has(key):
 		return _damage_cache[key]
+	if tq_on() and not is_item(rec) and int(rec.get("id", 0)) == 543:
+		var trio_sum := 0.0
+		for pair in TQ_TRIO_543:
+			var aid := int(pair[0])
+			var sub_id := int(pair[1])
+			var sub_rec := XDB.rec("Skills", sub_id)
+			if sub_rec.is_empty():
+				continue
+			for m in logic.actors:
+				if m.is_alive() and int(m.actor_id) == aid:
+					trio_sum += expected_damage(m, t, sub_rec)
+					break
+		_damage_cache[key] = trio_sum
+		return trio_sum
 	var v := 0.0
 	if previewed(rec) and not (CANNON_POWER.has(int(rec.get("id", 0))) and bool(rec.get("postDamageCostRepeat", false))):
 		var parts := _parts(a, t, rec)  # 统一预览：暴击按真实暴击倍率（XDamage critical）求期望，不再用 ×(1＋暴击率×0.5)
-		v = 0.0 if parts.is_empty() else eval_core().expected_damage(a, t, rec, float(parts.raw), float(parts.repeats)) * _temp_rate(a, rec, float(parts.repeats), t)
+		if not parts.is_empty():
+			var reps := float(parts.repeats)
+			var cat_reps := XCat.ai_hits(logic, a, t, rec)
+			if cat_reps > 0.0:
+				reps = cat_reps
+			v = eval_core().expected_damage(a, t, rec, float(parts.raw), reps) * _temp_rate(a, rec, reps, t) * XYunshang.mountain_bank_mult(a, rec) * _self_cond_rate(a, t, rec, reps)
 		if v > 0.0:
 			v += gear_add(a, t, t, rec, true)
 		_damage_cache[key] = v
@@ -1139,8 +1244,8 @@ func damage_utility(t: XBattler, damage: float, foes: Array, ctx := {}) -> float
 	if effective <= 0.0:
 		return 0.0
 	var relative := 4000.0 * effective / float(ctx.damageScale) if float(ctx.get("damageScale", 0.0)) > 0.0 else 0.0
-	if ctx.get("prepTurn", false):  # T644（小A 核 P2-3）：准备回合本回合不出伤：不吃斩杀加分、不比本回合伤害尺度，按铺垫 2 回合摊薄
-		return threat(t, foes) * 11000.0 * effective / hp * PREP_DILUTE
+	if ctx.get("prepTurn", false):  # T644/T990：准备回合本回合不出伤：不吃斩杀加分，启封保留相对伤害分再按 2 回合摊薄（防高血首领下估 0）
+		return threat(t, foes) * (11000.0 * effective / hp + (relative if tq_on() else 0.0)) * PREP_DILUTE
 	return threat(t, foes) * (11000.0 * effective / hp + (7000.0 if damage >= hp else 0.0) + relative)
 
 
@@ -1195,6 +1300,15 @@ func gear_spill(main: XBattler, rec: Dictionary, foes: Array) -> float:
 	return foes.reduce(func(acc, o): return acc + (0.0 if is_same(o, main) else gear_add(actor, main, o, rec, true)), 0.0)
 
 
+## T990：启封镜流 10190 碎月穿霜主目标带月隙 2629 时，对其余活敌的扩散比例（同 yomi_jingliu.gd:191-192）
+func _jingliu_gap_splash(a: XBattler, t: XBattler, rec: Dictionary) -> float:
+	if not tq_on() or is_item(rec) or not XTianqiBase.TUNE_T935:
+		return 0.0
+	if int(rec.get("id", 0)) == 10190 and XYomiJingliu._j_action(a, rec) and t != null and t.state_ids.has(XYomiJingliu.J_GAP):
+		return 0.5
+	return 0.0
+
+
 func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
 	var d: Dictionary = rec if dir.is_empty() else dir
 	if foes.is_empty() or not for_opponent(d):
@@ -1202,9 +1316,15 @@ func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
 	var vals := foes.map(func(t): return expected_damage(actor, t, rec))
 	if for_random(d):
 		return float(vals.reduce(func(x, y): return x + y, 0.0)) / foes.size() * num_targets(d)
-	if not for_all(d):
+	var is_all := for_all(d) or seq_all_enemies(actor, rec)
+	if not is_all:
 		for i in foes.size():
 			vals[i] += gear_spill(foes[i], rec, foes)
+			var jsp := _jingliu_gap_splash(actor, foes[i], rec)
+			if jsp > 0.0:
+				for j in foes.size():
+					if j != i:
+						vals[i] += float(vals[j]) * jsp
 		return vals.max()
 	var total := 0.0
 	var gain := 0.0
@@ -1289,10 +1409,11 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 				for o in ctx.foes:
 					if o != t:
 						score += damage_utility(o, gear_add(actor, t, o, rec, true), ctx.foes, ctx)
-			if splash > 0.0 and not for_all(d):
+			var eff_splash := maxf(splash, _jingliu_gap_splash(actor, t, rec))
+			if eff_splash > 0.0 and not for_all(d):
 				for o in ctx.foes:
 					if o != t:
-						score += damage_utility(o, expected_damage(actor, o, rec) * splash, ctx.foes, ctx)
+						score += damage_utility(o, expected_damage(actor, o, rec) * eff_splash, ctx.foes, ctx)
 		elif for_opponent(d) and tq_on() and TQ_ENTRY_SKILLS.has(int(rec.get("id", 0))):
 			hit_damage = tq_entry_damage(t, rec)  # 命运之手这类纯公共事件入口：按六选一的平均估（最小可用，卡 2 再统一）
 			hit_score = damage_utility(t, hit_damage, ctx.foes, ctx)
@@ -1308,7 +1429,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		total += r.score
 	var prayer_n := XAlienBattle.prayer_random_count(rec)  # 逆祷原 scope 3～6：投影 scope 8，实际随机友方 n 个
 	var random := for_random(d) or prayer_n > 0
-	var score := 0.0 if random else total if for_all(d) else float(best.score)
+	var seq_all := not item and for_opponent(d) and seq_all_enemies(actor, rec)
+	var score := 0.0 if random else total if (for_all(d) or seq_all) else float(best.score)
 	if not random and for_friend(d) and eval_core().big_first():  # T878：增益分封顶，有大招／爆发能放时再打折
 		var buffs := 0.0
 		for r in rows:
@@ -1556,7 +1678,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	var best_score := 0.0
 	var ranking := []
 	var return_skill := 0
-	if TOJI_SWITCH_HYSTERESIS and logic.toji_previous_shape >= 0 and XToji.own(actor) and not XTianqi.active(logic.state):
+	if TOJI_SWITCH_HYSTERESIS and logic.toji_previous_shape >= 0 and XToji.own(actor):
 		return_skill = XToji.SWITCH[logic.toji_previous_shape]
 	var w48_hold := XTianqiWeakB5B.ai_hold(logic, actor, candidates, bool(context.longFight), self)  # T910：莉娜「燃血」按先裂焱→炎帝→凡技蓄焰→裂焱引爆选招（含收尾与 30% 血线保护）
 	var w48_has_alt := not w48_hold.is_empty() and candidates.any(func(c): return not c.item and not w48_hold.has(int(c.rec.id)) and int(c.rec.id) != int(attack.id))

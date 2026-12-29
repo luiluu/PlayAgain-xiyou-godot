@@ -751,7 +751,15 @@ static func ai_profile(a, skill: Dictionary) -> Dictionary:
 	var id := int(skill.get("id", 0))
 	var si := SWITCH.find(id)
 	if si >= 0:
-		return {"followupSkill": MAIN[si], "setupActions": 1} if eligible_shape(a, si) and current_shape(a) != si else {}
+		if not eligible_shape(a, si) or current_shape(a) == si:
+			return {}
+		if _tq():  # T990：启封目标主招在冷却中不切；无冷却持久形态按长战 3 回合（同渡鸦）摊销，有冷却主招保持 1 回合
+			if a.cooldown_left(MAIN[si]) > 0:
+				return {}
+			var main_cd := int(XTianqiSkills.spec(MAIN[si]).get("cooldown", 0))
+			if main_cd <= 0:
+				return {"followupSkill": MAIN[si], "setupActions": 1, "duration": 3}
+		return {"followupSkill": MAIN[si], "setupActions": 1}
 	var index := MAIN.find(id)
 	if index < 0:
 		return {}

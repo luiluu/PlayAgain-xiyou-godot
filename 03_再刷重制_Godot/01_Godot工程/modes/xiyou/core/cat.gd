@@ -773,3 +773,33 @@ static func extra_actions(b) -> int:
 ## Game_BattlerBase.canUse 包装：178 在队时号角 2899 不能用
 static func horn_blocked(s: XState, item: Dictionary) -> bool:
 	return s != null and XBattleLogic.is_item(item) and int(item.get("id", 0)) == HORN and s.party.has(ACTOR)
+
+
+## T990：启封剑技（CAT BEGIN）等效段数（只读，照 _build TQ_PHASE 算折算总段，不写状态）；非启封或非剑技返回 0.0
+static func ai_hits(logic, a, t, rec: Dictionary) -> float:
+	if not _tq() or not own(a) or XBattleLogic.is_item(rec):
+		return 0.0
+	var id := int(rec.get("id", 0))
+	if not ACTIVE.has(id):
+		return 0.0
+	var k := _key(rec)
+	var h := heart_of(logic, a) if logic != null and learned(a, SKILL_HEART) else 0
+	var sc := logic != null and t != null and mark(logic, a, t, "scar")
+	if k == "holy":
+		var echoes := (2 if sc else 0) + (h if advanced(a) else 0)
+		return 1.0 + float(echoes) * (float(WEIGHTS[10445]) / float(WEIGHTS[10440]))
+	if not TQ_PHASE.has(k):
+		return 0.0
+	var n := 0
+	if k == "slash":
+		n = 1 + (1 if h >= 1 else 0)
+	elif k == "cross":
+		n = 2 + (2 if h >= 2 else 0)
+	elif k == "flurry":
+		var speed := 0
+		if t != null:
+			speed = 2 if float(a.agi) >= float(t.agi) * 1.5 else (1 if float(a.agi) > float(t.agi) else 0)
+		n = 4 + (2 if h >= 3 else 0) + speed + (2 if sc else 0)
+	var base: int = TQ_PHASE[k][0]
+	var total: float = TQ_PHASE[k][1]
+	return float(base) * (total + 0.5 * float(maxi(0, n - base))) / total

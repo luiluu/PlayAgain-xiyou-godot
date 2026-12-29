@@ -64,6 +64,8 @@ static func profile(a, rec: Dictionary) -> Dictionary:
 	if actor == SUKUNA and id == 10231 and not a.state_ids.has(XSukuna.DOMAIN):
 		return {"future": "sukuna", "setupActions": 0, "ongoingSkill": 10237, "ongoingRounds": 4}
 	if actor == MIRA and id == XMira.LIBERATE:
+		if XTianqiLedger.active():  # T990：启封不写死 10151，由黑龙态里最高分的伤害技定
+			return {"future": "mira", "setupActions": 0}
 		return {"future": "mira", "setupActions": 0, "followupSkill": 10151}
 	return {}
 
