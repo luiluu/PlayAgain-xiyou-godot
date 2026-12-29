@@ -281,6 +281,36 @@ func _test_workshop(kit) -> void:
 	XTianqiWorkshop.clock_override = 1699999900
 	_check("w_clock_rollback_safe", XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 1)) == 60 and XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 2)) == 300)
 
+	# P1-1 专项：投 5 份→推进 185 秒收 3 份→时钟拨回 185 秒→停炉，只能退余下 2 份（20 西瓜），绝不多退
+	s.gain_item(934, 50)
+	XTianqiWorkshop.clock_override = 1700005000
+	XTianqiWorkshop.start_job(s, 217, 4, "watermelon", 5)
+	XTianqiWorkshop.clock_override = 1700005185
+	var p1_col := XTianqiWorkshop.collect_job(s, 217, 4)
+	XTianqiWorkshop.clock_override = 1700005000  # 往回拨 185 秒
+	var p1_can := XTianqiWorkshop.cancel_job(s, 217, 4)
+	_check("w_p1_rollback_refund_only_2", bool(p1_col.get("ok", false)) and int(p1_col.get("batches", 0)) == 3 and bool(p1_can.get("ok", false)) and int(p1_can.get("cancelled_batches", 0)) == 2 and s.item_count(934) == 20 and XTianqiWorkshop.job_of(s, 217, 4).is_empty(), [p1_col, p1_can, s.item_count(934)])
+	s.gain_item(934, -s.item_count(934))
+	s.gain_item(1025, -s.item_count(1025))
+
+	# P2-1 专项：时钟拨快时投料，拨回正常（30 天前）后打开炉子/检查时重置起点，再过 60 秒能出一份
+	s.gain_item(934, 20)
+	XTianqiWorkshop.clock_override = 1703000000
+	XTianqiWorkshop.start_job(s, 217, 5, "watermelon", 2)
+	XTianqiWorkshop.clock_override = 1700000000  # 往回拨约 35 天
+	await _run_ev(map, 40, [0])  # EV040 位于 5 号炉 (10,8)，点「再等等」触发开炉重置 started_at
+	XTianqiWorkshop.clock_override = 1700000060  # 再过 60 秒
+	var p2_job := XTianqiWorkshop.job_of(s, 217, 5)
+	_check("w_p2_rollback_resumes_60s", XTianqiWorkshop.ready_batches(p2_job) == 1 and XTianqiWorkshop.pending_batches(p2_job) == 1, [p2_job, XTianqiWorkshop.ready_batches(p2_job), XTianqiWorkshop.pending_batches(p2_job)])
+	# P3-2 专项：停炉时整炉刚好炼完，给出明确提示且不丢成品
+	XTianqiWorkshop.clock_override = 1700000120
+	XMessageBox.transcript.clear()
+	await XTianqiWorkshop._do_cancel_msg(map, s, 217, 5, "5号晶石炉")
+	_check("w_p3_cancel_all_ready_hint", "\n".join(XMessageBox.transcript).contains("这一炉刚好炼完，直接收货吧。") and XTianqiWorkshop.ready_batches(XTianqiWorkshop.job_of(s, 217, 5)) == 2, XMessageBox.transcript.duplicate())
+	XTianqiWorkshop.collect_job(s, 217, 5)
+	s.gain_item(934, -s.item_count(934))
+	s.gain_item(1025, -s.item_count(1025))
+
 	# 推进 90 秒：2 号炉第 1 份完工、第 2 份已烧 30 秒（next_ready_sec == 30）
 	XTianqiWorkshop.clock_override = 1700000090
 	j2 = XTianqiWorkshop.job_of(s, 217, 2)

@@ -607,7 +607,8 @@ func _hall_text() -> void:
 			if int(c.code) == 401:
 				var rw := XTianqiHallText.rewrite_message(s, 4, 73, {"face": "People5_mvt", "index": 6, "lines": [str(c.parameters[0])]})
 				ev73_all += "\n".join(rw.lines) + "\n"
-	_check("t969_ev73_current_layout", not ev73_all.contains("蜜雪冰城") and ev73_all.contains("卡勒斯") and ev73_all.contains("知识厅堂") and ev73_all.contains("水栽培与黑作坊") and ev73_all.contains("魔塔外围"), ev73_all)
+	_check("t969_ev73_current_layout", not ev73_all.contains("蜜雪冰城") and ev73_all.contains("卡勒斯") and ev73_all.contains("中间商（进阶材料）") and ev73_all.contains("知识厅堂") and ev73_all.contains("水栽培与黑作坊") and ev73_all.contains("魔塔外围"), ev73_all)
+	_check("t969_ev71_middleman_materials", ev71_all.contains("练型者雷枝\\c[0]，可在兑换大厅的中间商处用人道意志碎片兑换") and ev71_all.contains("苦寒晶壳\\c[0]，可在兑换大厅的中间商处用人道意志碎片兑换"), "missing middleman material guidance")
 	_check("t969_room_text_plain_untouched", XTianqiHallText.rewrite_message(plain, 31, 6, {"face": "", "index": 0, "lines": ["\\n<大神机械实验室>"]}).lines == ["\\n<大神机械实验室>"]
 		and XTianqiHallText.rewrite_message(plain, 204, 1, {"face": "", "index": 0, "lines": ["\\n<当铺掌柜>如今天道扭曲"]}).lines == ["\\n<当铺掌柜>如今天道扭曲"])
 	XState.current = s

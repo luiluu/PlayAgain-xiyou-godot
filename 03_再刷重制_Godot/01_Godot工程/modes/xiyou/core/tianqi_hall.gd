@@ -227,7 +227,7 @@ static func clear_drink_states(s: XState, kind: String) -> int:
 static func _run_seed_girl(host, s: XState, e: MVEvent) -> void:
 	var pick: int = await host.show_text_with_choices(
 		"", 7,
-		["\\n<卖种子的小姑娘>水栽培的田畦还润着呢。要置办种子与配方、照看菜地，还是清一清身上的果饮余味？"],
+		["\\n<卖种子的小姑娘>要买种子、照看菜地，还是清掉身上的果饮效果？"],
 		["种子、配方与种收", "清除果饮状态", LEAVE], 2
 	)
 	if pick == 0:
@@ -241,7 +241,7 @@ static func _run_seed_girl(host, s: XState, e: MVEvent) -> void:
 		var kinds := ["fruit", "juice", "cocktail", "all"]
 		if kind_pick >= 0 and kind_pick < kinds.size():
 			var n := clear_drink_states(s, kinds[kind_pick])
-			var line := "已经替你们清干净了，身上的果饮余味全散了。" if n > 0 else "队里眼下没人带着这类状态呢。"
+			var line := "好啦，果饮效果都清掉了。" if n > 0 else "你们身上没有这类效果呀。"
 			await host.show_text("", 7, ["\\n<卖种子的小姑娘>" + line])
 
 
