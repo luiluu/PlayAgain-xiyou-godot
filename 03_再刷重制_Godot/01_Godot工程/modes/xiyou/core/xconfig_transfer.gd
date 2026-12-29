@@ -271,7 +271,7 @@ static func file_supported() -> bool:
 
 ## 导出到文件：放进系统「下载」文件夹（同反馈存档包，XFeedback.export_dir）；返回完整路径，失败返回 ""
 static func export_file(text: String = export_text()) -> String:
-	var out := XFeedback.export_dir().path_join("再刷一把配置_%s.txt" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"))
+	var out := XFeedback.export_dir().path_join(ReleaseEntry.file_name() + ("_" if ReleaseEntry.is_qifeng() else "") + "配置_%s.txt" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"))
 	var bytes := text.to_utf8_buffer()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f == null:

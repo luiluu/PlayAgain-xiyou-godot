@@ -137,7 +137,7 @@ static func preload_paths(line: String) -> Array:
 
 
 static func preload_line(line: String) -> void:
-	if not ENABLED or ReleaseEntry.is_release():
+	if not ENABLED or (ReleaseEntry.is_release() and not XTianqi.RELEASE_OPEN):
 		return
 	for p in preload_paths(line):
 		XAppearance.kept_load(str(p))

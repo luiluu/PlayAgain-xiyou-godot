@@ -34,8 +34,8 @@ func _ready() -> void:
 		push_error("Invalid mode registry")
 		return
 	modes = data["modes"]
-	if ReleaseEntry.is_release():
-		get_window().title = ReleaseEntry.APP_NAME  # 发行包窗口标题（BI）
+	if ReleaseEntry.is_release() or ReleaseEntry.is_qifeng():
+		get_window().title = ReleaseEntry.app_name()  # 发行包窗口标题（BI）
 	# 官方导出模板不允许用命令行覆盖场景路径；调试包通过显式验收参数在包内跳转。
 	if OS.is_debug_build() and OS.get_cmdline_user_args().has("--verify-export"):
 		_verify_export.call_deferred()
