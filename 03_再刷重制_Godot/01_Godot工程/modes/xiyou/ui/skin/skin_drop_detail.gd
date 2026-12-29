@@ -453,12 +453,17 @@ static func build_model(drop: Dictionary) -> Dictionary:
 			else:
 				q_text = XQuality.label(rec, kind)
 		else:
-			q_text = XQuality.grade_name(rec)
+			var orb_sp := XOrbs.spec_of(rec) if XTianqiOrbs.on() else {}
+			if not orb_sp.is_empty():
+				q_text = XOrbs.tier_name(int(orb_sp.get("rank", 1)))
+			else:
+				q_text = XQuality.grade_name(rec)
 		if is_gear and XTianqiQiyinEquip.is_qiyin(rec):
 			if _qiyin_paren_rx == null:
 				_qiyin_paren_rx = RegEx.create_from_string("（[^（）]*）")
 			q_text = _qiyin_paren_rx.sub(q_text, "", true)
-		q_col = XUiSkin.ROBE if XYunshang.is_robe(rec) else XUiSkin.quality_color(XQuality.show_grade(rec))
+		var orb_col := XOrbs.orb_name_color(rec) if not is_gear and XTianqiOrbs.on() else Color(0, 0, 0, 0)
+		q_col = orb_col if orb_col.a > 0.0 else (XUiSkin.ROBE if XYunshang.is_robe(rec) else XUiSkin.quality_color(XQuality.show_grade(rec)))
 	var type_info := _type_label(rec, kind)
 	var type_txt: String = type_info[0]
 	var stripped_tag: String = type_info[1]
@@ -577,7 +582,7 @@ static func _type_label(rec: Dictionary, kind: String) -> Array:
 	var is_book: bool = rec.get("effects", []).any(func(e): return int(e.get("code", 0)) == 43)
 	if is_book:
 		return ["技能书", first if first in ["技能书", "秘籍", "宝典"] else ""]
-	if str(rec.get("note", "")).contains("<Augment:") or first == "宝珠":
+	if str(rec.get("note", "")).contains("<Augment:") or first == "宝珠" or (XTianqiOrbs.on() and (not XOrbs.spec_of(rec).is_empty() or not XOrbs.seal_of(rec).is_empty())):
 		return ["宝珠", first if first == "宝珠" else ""]
 	if _tag_punct_rx == null:
 		_tag_punct_rx = RegEx.create_from_string("[。，！？,.!?：:；;~～\\d]")

@@ -8,6 +8,7 @@ signal closed(text: String)
 var _prompt := ""
 var _default := ""
 var edit: LineEdit
+var submitted := false
 
 
 func setup(prompt: String, default := "") -> void:
@@ -50,19 +51,24 @@ func _ready() -> void:
 		edit.add_theme_color_override("font_color", XUiSkin.TEXT)
 		edit.add_theme_color_override("caret_color", XUiSkin.SEL_LINE)
 		edit.add_theme_font_size_override("font_size", XUiSkin.FS_LIST)
-	edit.text_submitted.connect(func(t: String): closed.emit(t))
+	edit.text_submitted.connect(_submit)
 	col.add_child(edit)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(row)
 	var ok := XUI.button("确定", 40)
-	ok.pressed.connect(func(): closed.emit(edit.text))
+	ok.pressed.connect(func(): _submit(edit.text))
 	row.add_child(ok)
 	var cancel := XUI.button("取消", 40)
 	cancel.pressed.connect(func(): closed.emit(""))
 	row.add_child(cancel)
 	panel.resized.connect(func(): panel.position = (get_viewport_rect().size - panel.size) / 2.0)
 	edit.grab_focus.call_deferred()
+
+
+func _submit(text: String) -> void:
+	submitted = true
+	closed.emit(text)
 
 
 func _gui_input(event: InputEvent) -> void:

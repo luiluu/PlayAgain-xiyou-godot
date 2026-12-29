@@ -129,11 +129,17 @@ const MSG_RULES := {
 		["机会掉一枚未鉴定神秘珠", [
 			"<WordWrap>\\n<改版向导>副本首领胜利后概率掉落一枚未鉴定神秘珠，不受掉宝率与首领熟练影响。守层者与普通小怪不走此掉落。"
 		]],
+		["鉴定一半得", [
+			"<WordWrap>\\n<改版向导>鉴定必得新宝珠\\c[4]{ORB_FAM_COUNT}类\\c[0]之一（不产出原作宝珠），品质为{ORB_TIER_FIRST}至{ORB_TIER_LAST}。"
+		]],
 		["武器、副手、神武为", [
-			"<WordWrap>\\n<改版向导>孔数随机：武器、副手、神器为\\c[4]武器宝珠孔\\c[0]0～3个，其他防具为防具宝珠孔0～2个。玄甲、长生、藏气、流风镶防具孔。"
+			"<WordWrap>\\n<改版向导>孔数随机：武器、副手、神器为\\c[4]武器宝珠孔\\c[0]0～3个，其他防具为防具宝珠孔0～2个。{ORB_ARMOR_FAMS}镶防具孔。"
 		]],
 		["旧装备已重排，装不下的宝珠", [
 			"<WordWrap>\\n<改版向导>同一件装备同类新宝珠最多1颗，全身同类只算阶位最高的3颗。孔数按存档固定，拆下的宝珠放回背包。"
+		]],
+		["可查组件，以及队伍每人是否触发", [
+			"<WordWrap>\\n<改版向导>宝珠坊的\\c[4]共鸣图谱与当前配装\\c[0]可查组件，以及队伍每人是否触发。普通宝珠词条照常生效。"
 		]],
 		["宝珠不再出售、不能合成", [
 			"<WordWrap>\\n<改版向导>宝珠不再出售、不能合成，只从副本首领的神秘珠鉴定而来。"
@@ -479,12 +485,24 @@ static func rewrite_message(s, map_id: int, event_id: int, msg: Dictionary) -> D
 	if MSG_RULES.has(event_id):
 		for rule in MSG_RULES[event_id]:
 			if joined.contains(str(rule[0])):
-				msg["lines"] = (rule[1] as Array).map(func(line): return XTextFix.tianqi_actor_text(line))
+				msg["lines"] = (rule[1] as Array).map(func(line): return _expand_hall_line(str(line)))
 				if rule.size() >= 4:
 					msg["face"] = str(rule[2])
 					msg["index"] = int(rule[3])
 				break
 	return msg
+
+
+static func _expand_hall_line(line: String) -> String:
+	var out := XTextFix.tianqi_actor_text(line)
+	if out.contains("{ORB_"):
+		var cfg := XOrbs.config()
+		var tiers: Array = cfg.get("tiers", XTianqiOrbs.TQ_TIERS)
+		out = out.replace("{ORB_ARMOR_FAMS}", "、".join(XOrbs.armor_family_names(cfg)))
+		out = out.replace("{ORB_FAM_COUNT}", str((cfg.get("families", []) as Array).size()))
+		out = out.replace("{ORB_TIER_FIRST}", str(tiers[0]) if not tiers.is_empty() else "")
+		out = out.replace("{ORB_TIER_LAST}", str(tiers[-1]) if not tiers.is_empty() else "")
+	return out
 
 
 static func rewrite_choices(s, map_id: int, event_id: int, msg: Dictionary) -> Dictionary:

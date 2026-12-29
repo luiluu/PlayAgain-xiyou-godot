@@ -273,7 +273,7 @@ func _make_sell_data() -> Array:
 	var sym: String = CATEGORIES[_cat][1]
 	if sym in ["item", "consumable", "keyItem"]:
 		var ids := s.items.keys().map(func(k): return int(k))
-		ids.sort()
+		XOrbs.sort_item_ids(ids, s)
 		for id in ids:
 			var rec := XDB.rec("Items", id)
 			if rec.is_empty() or s.item_count(id) <= 0:
@@ -700,9 +700,29 @@ func marked_gold() -> int:
 	return g
 
 
+## 多选里的天启宝珠明细（纯文字确认框必须看得出品阶）
+func marked_orb_summary() -> String:
+	var s := XState.current
+	if not XTianqiOrbs.on(s):
+		return ""
+	var items := live_item_marks()
+	var orb_ids := items.keys().filter(func(id): return not XOrbs.spec(int(id)).is_empty())
+	if orb_ids.is_empty():
+		return ""
+	XOrbs.sort_item_ids(orb_ids, s)
+	var parts := []
+	for id in orb_ids:
+		parts.append("%s×%d" % [XOrbs.plain_name(int(id), s), int(items[id])])
+	return "、".join(parts)
+
+
 ## 玩家可见文字（待小A 审）：「已选装备 N 件、物品 N 个，共得 N 金币」，没有的那半不写
 func multi_rows() -> Array:
-	return [["已选%s，共得 %s 金币" % [marked_label(), XXiyouNumber.grouped(marked_gold())], false], ["出售已选", has_marks()],
+	var note := marked_orb_summary()
+	var line := "已选%s，共得 %s 金币" % [marked_label(), XXiyouNumber.grouped(marked_gold())]
+	if note != "":
+		line += "（含宝珠：" + note + "）"
+	return [[line, false], ["出售已选", has_marks()],
 		["清空选择", true], ["取消", true]]
 
 
