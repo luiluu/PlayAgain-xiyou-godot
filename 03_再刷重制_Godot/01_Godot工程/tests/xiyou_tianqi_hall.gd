@@ -372,6 +372,35 @@ func _welfare(map: XMapScene, s: XState, kit) -> XState:
 	await map.run_event(npc)
 	_check("welfare_book_repeat", _welfare_inventory(s) == after_book)
 	_check("welfare_sources_unmarked", [1, 9, 58].all(func(id): return not s.self_switch(4, id, "A")))
+	# T968 × T966 交叉：方桌执事赠礼含宝珠时名字与品质色走新口径（兼测现有赠礼表与启封宝珠入包路径）
+	var bad_gift_orbs := []
+	for gkey in XTianqiWelfare.GIFTS:
+		var gitems: Dictionary = XTianqiWelfare.GIFTS[gkey].get("items", {})
+		for gid in gitems:
+			if XOrbs.is_orb_item(int(gid)):
+				var grec: Dictionary = XDB.rec("Items", int(gid))
+				var gsp := XOrbs.spec_of(grec)
+				var gcol := XQuality.list_color(grec)
+				if not gsp.is_empty():
+					if str(grec.get("name", "")).contains("宝珠·") or not gcol.is_equal_approx(XOrbs.tier_color(int(gsp.get("rank", 1)))):
+						bad_gift_orbs.append([gkey, gid, grec.get("name", ""), gcol])
+				elif not XOrbs.seal_of(grec).is_empty():
+					if not str(grec.get("name", "")).begins_with("神秘珠·"):
+						bad_gift_orbs.append([gkey, gid, grec.get("name", "")])
+	s.gain_item(2951, 1)
+	var orb_rec: Dictionary = XDB.rec("Items", 2951)
+	var orb_col := XQuality.list_color(orb_rec)
+	var orb_card := XSkinItemPage.card_data(orb_rec, false)
+	var seal_rec: Dictionary = XDB.rec("Items", 3031)
+	s.gain_item(2951, -1)
+	_check("welfare_orb_gift_new_name_color", bad_gift_orbs.is_empty()
+		and str(orb_rec.get("name", "")) == "斩铁" and not str(orb_rec.get("name", "")).contains("宝珠·")
+		and XOrbs.plain_name(2951, s) == "斩铁（神耀）"
+		and orb_col.is_equal_approx(XOrbs.tier_color(5))
+		and XOrbs.orb_name_color(orb_rec, s).is_equal_approx(XOrbs.tier_color(5))
+		and str(orb_card.title) == "斩铁" and (orb_card.title_color as Color).is_equal_approx(XOrbs.tier_color(5))
+		and str(seal_rec.get("name", "")) == "神秘珠·原初",
+		[bad_gift_orbs, orb_rec.get("name", ""), orb_col, orb_card.get("title", ""), seal_rec.get("name", "")])
 
 	XMessageBox.auto_answers = [4, "远行者"]
 	await map.run_event(npc)
