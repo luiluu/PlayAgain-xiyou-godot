@@ -103,7 +103,11 @@ static func on(s) -> bool:
 # ---- 事件隐藏（MVEvent._is_hidden_event）----
 
 static func hides(map_id: int, event_id: int) -> bool:
-	if not on(XState.current):
+	if XState.current == null or not XTianqi.active(XState.current):
+		return false
+	if XTianqiWorkshop.hides(map_id, event_id):
+		return true
+	if not ENABLED:
 		return false
 	if ROOM_DELETED.has(map_id) and (ROOM_DELETED[map_id] as Array).has(event_id):
 		return true
@@ -190,6 +194,7 @@ static func menu(host, s, event_id: int) -> Array:
 
 static func intercepts(host, s, map_id: int, event_id: int) -> bool:
 	return XTianqiWelfare.intercepts(s, map_id, event_id) or XTianqiJinranForge.intercepts(s, map_id, event_id) \
+		or XTianqiWorkshop.intercepts(s, map_id, event_id) \
 		or (map_id == GARDEN_MAP and event_id == SEED_GIRL_EVENT and on(s)) \
 		or (map_id == MAP and on(s) and not menu(host, s, event_id).is_empty())
 
@@ -247,6 +252,9 @@ static func run_host(host, s, e: MVEvent) -> void:
 		return
 	if XTianqiJinranForge.intercepts(s, e.map_id, e.event_id):
 		await XTianqiJinranForge.run(host, s, e)
+		return
+	if XTianqiWorkshop.intercepts(s, e.map_id, e.event_id):
+		await XTianqiWorkshop.run(host, s, e)
 		return
 	if e.map_id == GARDEN_MAP and e.event_id == SEED_GIRL_EVENT and on(s):
 		await _run_seed_girl(host, s, e)

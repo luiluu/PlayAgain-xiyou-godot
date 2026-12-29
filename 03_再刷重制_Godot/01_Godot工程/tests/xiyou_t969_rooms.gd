@@ -3,7 +3,7 @@ extends Node
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const MAP_SCENE := "res://modes/xiyou/map/map_scene.tscn"
 const WaitBudget := preload("res://tests/wait_budget.gd")
-const TIMEOUT_MS := 120000
+const TIMEOUT_MS := 30000
 
 var results: Array = []
 
@@ -84,6 +84,9 @@ func _run() -> void:
 	XShop.auto_close = true
 	XGuide.MILESTONE_ENABLED = false
 	await _test_hydroponics_watermelon_blade(kit)
+	await _test_workshop(kit)
+	await _test_all_doors(kit)
+	XTianqiWorkshop.reset_clock()
 	XShop.auto_close = false
 	XMessageBox.auto_answers = []
 	var cur = _scene()
@@ -228,3 +231,201 @@ func _test_hydroponics_watermelon_blade(kit) -> void:
 	XTianqiHall.ENABLED = false
 	_check("g_rollback_untouched", not XTianqiHall.hides(187, 2) and not XTianqiHall.intercepts(map, s, 187, 6))
 	XTianqiHall.ENABLED = true
+
+
+## 大项六：黑作坊（217 晶石／218 药丸／219 零件）改投料加工、存读换层重开时间照走、防白扣、不踢人不用旧开关
+func _test_workshop(kit) -> void:
+	var s := Kit.new_game("jiusi")
+	s.set_variable(20, 16)
+	var party_before := s.party.duplicate()
+	var saved_before := s.saved_actors.duplicate()
+	XTianqiWorkshop.clock_override = 1700000000
+	s.map_id = 187
+	s.x = 11
+	s.y = 15
+	get_tree().change_scene_to_file(MAP_SCENE)
+	if not _check("w_in_187", await _wait_map(187)):
+		return
+	# 1. 从水栽培南门进晶石作坊 Map217（不依赖任何旧打工位开关）
+	await _run_ev(_scene(), 102, [])
+	if not _check("w_enter_217", await _wait_map(217)):
+		return
+	var map: XMapScene = _scene()
+	# 打工魂 EV002..010 与隐藏测试 EV020 全部隐藏；9 座工作台全部可见；管事 EV011 可见
+	var hidden_workers := XTianqiWorkshop.WORKER_EVENTS.all(func(id): var e := _event(map, id); return e != null and e.page.is_empty())
+	var hidden_ev20 := _event(map, 20) != null and _event(map, 20).page.is_empty()
+	var ev14 := _event(map, 14)
+	var ev11 := _event(map, 11)
+	_check("w_217_layout", hidden_workers and hidden_ev20 and ev14 != null and not ev14.page.is_empty() and ev11 != null and not ev11.page.is_empty())
+
+	# 2. 原料不足绝不白扣（只有 9 个西瓜）
+	s.gain_item(934, 9)
+	await _run_ev(map, 14, [0])  # 选 0 西瓜晶石
+	_check("w_short_no_deduct", s.item_count(934) == 9 and XTianqiWorkshop.job_of(s, 217, 1).is_empty(), [s.item_count(934), XTianqiWorkshop.job_of(s, 217, 1)])
+
+	# 3. 补够 10 个西瓜投料 → 扣 10 个西瓜，建工位 217:1，不动队员与旧开关
+	s.gain_item(934, 1)
+	await _run_ev(map, 14, [0])
+	var j1 := XTianqiWorkshop.job_of(s, 217, 1)
+	_check("w_217_started", s.item_count(934) == 0 and str(j1.get("recipe", "")) == "watermelon" and int(j1.get("started_at", 0)) == 1700000000, [s.item_count(934), j1])
+	_check("w_no_party_kick", s.party == party_before and s.saved_actors == saved_before)
+	_check("w_no_legacy_switches", not s.switch(1793) and not s.switch(1796) and not s.switch(1820) and not s.switch(1981))
+
+	# 4. 未完工时撤回原料测试（用 2 号工位 EV021）
+	s.gain_item(936, 10)
+	await _run_ev(map, 21, [1])  # 选 1 辣椒晶石
+	_check("w_slot2_started", s.item_count(936) == 0 and not XTianqiWorkshop.job_of(s, 217, 2).is_empty())
+	XTianqiWorkshop.clock_override = 1700000020
+	_check("w_slot2_remaining_40", XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 2)) == 40)
+	await _run_ev(map, 21, [1])  # 撤回原料（全额退还）
+	_check("w_slot2_refunded", s.item_count(936) == 10 and XTianqiWorkshop.job_of(s, 217, 2).is_empty(), s.item_count(936))
+
+	# 时钟回拨保护（不负、不丢槽）
+	XTianqiWorkshop.clock_override = 1699999900
+	_check("w_clock_rollback_safe", XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 1)) == 60)
+	XTianqiWorkshop.clock_override = 1700000020
+
+	# 5. 找管事切去药丸作坊 Map218，投料红色小药丸（大麻叶50+精神叶50）；先测缺一味不扣另一味
+	await _run_ev(map, 11, [2])  # 前往药丸作坊
+	if not _check("w_enter_218", await _wait_map(218)):
+		return
+	map = _scene()
+	_check("w_218_manager_present", _event(map, 101) != null and not _event(map, 101).page.is_empty())
+	s.gain_item(898, 50)
+	s.gain_item(900, 49)
+	await _run_ev(map, 14, [0])  # 红色小药丸：缺 1 精神叶
+	_check("w_218_partial_short_no_deduct", s.item_count(898) == 50 and s.item_count(900) == 49 and XTianqiWorkshop.job_of(s, 218, 1).is_empty())
+	s.gain_item(900, 1)
+	await _run_ev(map, 14, [0])
+	_check("w_218_started", s.item_count(898) == 0 and s.item_count(900) == 0 and str(XTianqiWorkshop.job_of(s, 218, 1).get("recipe", "")) == "pill_red")
+
+	# 6. 找管事切去零件作坊 Map219，投料螺丝（铁锭10+铜锭10）
+	await _run_ev(map, 101, [3])  # 前往零件作坊
+	if not _check("w_enter_219", await _wait_map(219)):
+		return
+	map = _scene()
+	_check("w_219_manager_present", _event(map, 101) != null and not _event(map, 101).page.is_empty())
+	s.gain_item(1810, 10)
+	s.gain_item(1811, 10)
+	await _run_ev(map, 14, [0])  # 螺丝
+	_check("w_219_started", s.item_count(1810) == 0 and s.item_count(1811) == 0 and str(XTianqiWorkshop.job_of(s, 219, 1).get("recipe", "")) == "part_screw")
+
+	# 7. 换层（回水栽培→大厅）＋ 存盘 ＋ 模拟关游戏过 65 秒再读档
+	await _run_ev(map, 1, [])
+	if not _check("w_back_187", await _wait_map(187)):
+		return
+	await _run_ev(_scene(), 1, [])
+	if not _check("w_back_4", await _wait_map(4)):
+		return
+	var loaded: XState = kit.roundtrip()
+	_check("w_roundtrip_saved", loaded != null and kit.raw().flags.tianqi.workshop.slots.size() == 3, kit.raw().flags.tianqi.get("workshop"))
+	if loaded == null:
+		return
+	s = loaded
+	XState.current = s
+	# 模拟关游戏过了 70 秒后重开
+	XTianqiWorkshop.clock_override = 1700000090
+	_check("w_ready_after_reopen", XTianqiWorkshop.ready_count(s) == 3, XTianqiWorkshop.ready_count(s))
+
+	# 8. 满包不吞成品测试（把晶石:西瓜 1025 填到上限 9999）
+	s.gain_item(1025, XState.item_max(1025))
+	var full_res := XTianqiWorkshop.collect_job(s, 217, 1)
+	_check("w_bag_full_keeps_slot", not bool(full_res.get("ok", false)) and str(full_res.get("reason", "")) == "bag_full" and not XTianqiWorkshop.job_of(s, 217, 1).is_empty())
+	s.gain_item(1025, -XState.item_max(1025))
+
+	# 9. 一键收取三间作坊全部成品：西瓜晶石×2、红色小药丸×2、螺丝×2
+	var all_res := XTianqiWorkshop.collect_all_ready(s)
+	_check("w_collect_all_3", int(all_res.get("collected", 0)) == 3 and s.item_count(1025) == 2 and s.item_count(1043) == 2 and s.item_count(1047) == 2 and XTianqiWorkshop.ready_count(s) == 0,
+		[all_res, s.item_count(1025), s.item_count(1043), s.item_count(1047)])
+
+	# 10. 西游档与回退开关零变动
+	var plain := XState.new_game_blank()
+	XState.current = plain
+	var plain_217 := XDB.map(217)
+	var plain_218 := XDB.map(218)
+	_check("w_plain_untouched", not bool(plain_217.get(XTianqiWorkshop.PATCH_MARK, false)) and not bool(plain_218.get(XTianqiWorkshop.PATCH_MARK, false)) and not XTianqiWorkshop.hides(217, 2))
+	XState.current = s
+	XTianqiWorkshop.ENABLED = false
+	var off_217 := XDB.map(217)
+	_check("w_rollback_untouched", not bool(off_217.get(XTianqiWorkshop.PATCH_MARK, false)) and not XTianqiWorkshop.hides(217, 2))
+	XTianqiWorkshop.ENABLED = true
+	XTianqiWorkshop.reset_clock()
+
+
+## 全房间走门测试（大厅与全部关联房间能进能出，含不封门的训练室／符石大厅／地下室）
+func _test_all_doors(_kit) -> void:
+	var s := Kit.new_game("jiusi")
+	s.set_variable(20, 16)
+	s.map_id = 4
+	s.x = 14
+	s.y = 15
+	get_tree().change_scene_to_file(MAP_SCENE)
+	if not _check("d_start_4", await _wait_map(4)):
+		return
+	# 1. 大厅(4) <-> 知识厅堂(18) <-> 训练室(19) & 传送室(31)
+	_scene().player.direction = 4
+	await _run_ev(_scene(), 12, [])
+	_check("d_4_to_18", await _wait_map(18))
+	await _run_ev(_scene(), 1, [])
+	_check("d_18_to_19", await _wait_map(19))
+	await _run_ev(_scene(), 1, [])
+	_check("d_19_to_18", await _wait_map(18))
+	await _run_ev(_scene(), 6, [])
+	_check("d_18_to_31", await _wait_map(31))
+	await _run_ev(_scene(), 2, [])
+	_check("d_31_to_18", await _wait_map(18))
+	_scene().player.direction = 6
+	await _run_ev(_scene(), 10, [])
+	_check("d_18_to_4", await _wait_map(4))
+	# 2. 大厅(4) <-> 地下甬道(40) <-> 超越大厅(42) / 符石大厅(66) / 地下室(133)
+	_scene().player.direction = 6
+	await _run_ev(_scene(), 13, [])
+	_check("d_4_to_40", await _wait_map(40))
+	await _run_ev(_scene(), 2, [])
+	_check("d_40_to_42", await _wait_map(42))
+	await _run_ev(_scene(), 1, [])
+	_check("d_42_to_40", await _wait_map(40))
+	await _run_ev(_scene(), 3, [])
+	_check("d_40_to_66", await _wait_map(66))
+	await _run_ev(_scene(), 1, [])
+	_check("d_66_to_40", await _wait_map(40))
+	await _run_ev(_scene(), 1, [])
+	_check("d_40_to_133", await _wait_map(133))
+	await _run_ev(_scene(), 2, [])
+	_check("d_133_to_40", await _wait_map(40))
+	await _run_ev(_scene(), 6, [])
+	_check("d_40_to_4", await _wait_map(4))
+	# 3. 大厅(4) <-> 兑换大厅(132) <-> 8号当铺(204)
+	_scene().player.direction = 2
+	await _run_ev(_scene(), 27, [])
+	_check("d_4_to_132", await _wait_map(132))
+	await _run_ev(_scene(), 7, [])
+	_check("d_132_to_204", await _wait_map(204))
+	await _run_ev(_scene(), 2, [])
+	_check("d_204_to_132", await _wait_map(132))
+	_scene().player.direction = 8
+	await _run_ev(_scene(), 2, [])
+	_check("d_132_to_4", await _wait_map(4))
+	# 4. 大厅(4) <-> 魔塔外围(195) <-> 无尽矿洞(149)
+	await _run_ev(_scene(), 29, [])
+	_check("d_4_to_195", await _wait_map(195))
+	await _run_ev(_scene(), 7, [])
+	_check("d_195_to_149", await _wait_map(149))
+	await _run_ev(_scene(), 1, [0])  # 出矿洞梯子选「是」
+	_check("d_149_to_195", await _wait_map(195))
+	await _run_ev(_scene(), 6, [])
+	_check("d_195_to_4", await _wait_map(4))
+	# 5. 大厅(4) <-> 水栽培(187) <-> 黑作坊(217/218/219)
+	await _run_ev(_scene(), 37, [])
+	_check("d_4_to_187", await _wait_map(187))
+	await _run_ev(_scene(), 102, [])
+	_check("d_187_to_217", await _wait_map(217))
+	await _run_ev(_scene(), 11, [2])
+	_check("d_217_to_218", await _wait_map(218))
+	await _run_ev(_scene(), 101, [3])
+	_check("d_218_to_219", await _wait_map(219))
+	await _run_ev(_scene(), 1, [])
+	_check("d_219_to_187", await _wait_map(187))
+	await _run_ev(_scene(), 1, [])
+	_check("d_187_to_4", await _wait_map(4))
+

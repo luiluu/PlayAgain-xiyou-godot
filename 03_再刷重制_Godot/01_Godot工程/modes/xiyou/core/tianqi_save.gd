@@ -49,6 +49,7 @@ const SECTIONS := {
 	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"；prog／runs＝进阶稀有料攒的点、算过的趟数（T919，XTianqiFukongParts），缺当 0
 	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
 	"welfare": {"v": 1, "owner": "XTianqiWelfare"},
+	"workshop": {"v": 1, "owner": "XTianqiWorkshop"},  # T969：黑作坊改投料加工工位槽 slots（Unix 时间戳，换层/存读/重开照走）
 	"reid": {"v": 1, "owner": "XTianqiReid"},  # T915 轮回者·里德：start＝起手道 0～5（人道起）
 	"skill_affix": {"v": 1, "owner": "XTianqiSkillAffix"},  # T873 技能等级词条：上一场够格的仗打完时的队伍（roster 上场＋助力位、bench 其余入队的），角色号；开关关着不写
 	"crown": {"v": 1, "owner": "XDemonCrown"},  # T901 启封头顶本地进度：seq 遭遇序号、drop_seq 掉落序号（不走外部账本；启封没有保底）
@@ -60,7 +61,7 @@ const WIRED := [
 	"war", "famine", "plague", "death",
 	"famine_prologue", "summit", "weak_clear", "rewards",
 	"qiyin", "drop", "elements", "money", "trumpet", "skill_grow",
-	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "welfare", "reid", "skill_affix", "crown", "yunshang", "weak_affix",
+	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran", "fukong", "welfare", "workshop", "reid", "skill_affix", "crown", "yunshang", "weak_affix",
 ]
 ## 根上的散键（开局写一次或单值）：rules 规则版本、difficulty、lineup、line、draws／offer 抽角色、reincarnate、
 ## join_gifts 入队赠品已给过的角色号（XTianqi.on_join，T398；老档缺当空）
@@ -277,6 +278,8 @@ static func _fill(s: XState, name: String, d, made: bool) -> void:
 			XTianqiFukong.fill(d)
 		"welfare":
 			XTianqiWelfare.fill(d)
+		"workshop":
+			XTianqiWorkshop.fill(d)
 		"reid":
 			XTianqiReid.fill(d)
 		"skill_affix":
@@ -375,6 +378,7 @@ static func reset_runtime_caches() -> void:
 	XTianqiWeakClear._state = null
 	XTianqiSkillText._risen = []
 	XTianqiTitles.clear_pending()
+	XTianqiWorkshop.reset_clock()
 
 
 ## 战斗中插播回放（XBattleReplay.replay）前后快照／还原天启篇侧活跃战斗上下文（T948 P3-2；发行空壳返回 {}／pass）。
