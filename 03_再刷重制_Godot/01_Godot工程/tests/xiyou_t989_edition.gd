@@ -46,12 +46,11 @@ func _run() -> void:
 	_lock()
 	_update()
 	_registry()
+	_interrupt_cross()
 	_transfer()
 	await _title_flow()
 	as_edition("", false)
-	for f in DirAccess.get_files_at(DIR):
-		DirAccess.remove_absolute(DIR.path_join(f))
-	DirAccess.remove_absolute(DIR)
+	XUpdateInstall._remove_dir(DIR)
 	var passed := results.count(true)
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
@@ -74,6 +73,16 @@ func _defaults() -> void:
 		check("dirs_not_nested", not a.begins_with(setting(dir, qifeng)) and not setting(dir, qifeng).begins_with(a), a)
 
 
+func _feature_ok(pname: String, raw: String) -> bool:
+	var feats := Array(raw.split(",")).map(func(x): return x.strip_edges()).filter(func(x): return x != "")
+	var is_q := pname.ends_with("启封")
+	if feats.has("qifeng_edition") != is_q:
+		return false
+	if (is_q or pname.ends_with("发行")) and not feats.has("tianqi_release"):
+		return false
+	return true
+
+
 func _presets() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load("res://export_presets.cfg")
@@ -84,12 +93,14 @@ func _presets() -> void:
 		if s.ends_with(".options"):
 			continue
 		var pname := str(cfg.get_value(s, "name"))
-		var feats := Array(str(cfg.get_value(s, "custom_features", "")).split(",")).map(func(x): return x.strip_edges())
+		var raw_feats := str(cfg.get_value(s, "custom_features", ""))
+		var feats := Array(raw_feats.split(",")).map(func(x): return x.strip_edges())
 		var is_q := pname.ends_with("启封")
 		qifeng += int(is_q)
 		check("feature_only_on_qifeng " + pname, feats.has("qifeng_edition") == is_q)
 		if is_q or pname.ends_with("发行"):
 			check("release_feature " + pname, feats.has("tianqi_release"), feats)
+		check("feature_check_passes " + pname, _feature_ok(pname, raw_feats), raw_feats)
 		var path := str(cfg.get_value(s, "export_path"))
 		check("export_path_unique " + pname, not paths.has(path) and not (is_q and path.contains(":")))
 		paths[path] = true
@@ -99,6 +110,14 @@ func _presets() -> void:
 			check("app_id_unique " + pname, not ids.has(key), id)
 			ids[key] = true
 	check("three_qifeng_presets", qifeng == 3)
+	# T989 custom_features 检查拦得住四种反例（带空格混入、验收带启封、启封漏发版特征、西游发行漏发版特征）
+	for bad in [
+		["macOS 发行", "tianqi_release, qifeng_edition"],
+		["macOS 验收", " qifeng_edition"],
+		["macOS 启封", "qifeng_edition"],
+		["macOS 发行", ""],
+	]:
+		check("feature_rejects_bad " + bad[0] + ":" + bad[1], not _feature_ok(bad[0], bad[1]))
 
 
 ## 特征只在两处读：ReleaseEntry 和 BootPatch
@@ -236,6 +255,166 @@ func _registry() -> void:
 	XUpdateInstall.dir = saved[0]
 	XUpdateInstall.save_dir = saved[1]
 	BootPatchScript.result = saved[2]
+
+
+## T987×T989 交叉断言：双版断写各自找回互不串、西游无 edition 登记断写接续、退回提示两边都看得到、active.other.json 挪一半断掉不丢
+func _interrupt_cross() -> void:
+	var saved := [XUpdateInstall.dir, XUpdateInstall.save_dir, BootPatchScript.result, XSave.dir_override, XSafeFile.STEPWISE, XSafeFile.hook, XSaveSeal.ENABLED]
+	var upd := DIR.path_join("cross_updates")
+	XUpdateInstall.dir = upd
+	XUpdateInstall.save_dir = DIR.path_join("no_saves")
+	BootPatchScript.result = {"loaded": false, "reason": "", "code": 0, "base": 0}
+	var base := XUpdateClient.base_code()
+	var sp := XUpdateInstall.state_path()
+	var rb := upd.path_join(BootPatchScript.ROLLED_BACK_NAME)
+	var other_path := upd.path_join(XUpdateInstall.OTHER_NAME)
+
+	# 1) 西游（无 edition）与启封（edition=qifeng）补丁登记断写：各自找回，互不拿对方的
+	for pair in [["", "qifeng", "xiyou_no_edition"], ["qifeng", "", "qifeng_edition"]]:
+		var own_e: String = pair[0]
+		var foreign_e: String = pair[1]
+		var tag: String = pair[2]
+		for broken in ["missing", "empty"]:
+			XUpdateInstall._remove_dir(upd)
+			DirAccess.make_dir_recursive_absolute(upd)
+			var reg := {"file": XUpdateInstall.file_name(base, base + 11), "sha256": "0".repeat(64), "size": 4,
+				"base": base, "code": base + 11, "confirmed": false, "boots": 0, "prev": null}
+			if own_e != "":
+				reg["edition"] = own_e
+			if broken == "empty":
+				_write(sp, "")
+			_write(sp + ".tmp", JSON.stringify(reg))
+			# 先由另一版来查和 prepare：绝不拿对方的、不计数、不删
+			as_edition(foreign_e, false)
+			check("cross_foreign_ignores_" + tag + "_" + broken,
+				XUpdateInstall.registered_code(base) == 0 and XUpdateInstall.pending_code(base) == 0 and XUpdateInstall.rollback() == 0)
+			check("cross_foreign_boot_ignores_" + tag + "_" + broken,
+				BootPatchScript.prepare(sp) and BootPatchScript.apply(sp)["reason"] == "不是这个游戏的补丁")
+			# 切回己方：正常接续、计数、保留原 edition 形态（西游无 edition 键）
+			as_edition(own_e, false)
+			check("cross_own_recovers_" + tag + "_" + broken,
+				XUpdateInstall.registered_code(base) == base + 11 and XUpdateInstall.pending_code(base) == base + 11)
+			check("cross_own_prepare_" + tag + "_" + broken, BootPatchScript.prepare(sp))
+			var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(sp))
+			check("cross_own_state_" + tag + "_" + broken,
+				int(st.get("boots", 0)) == 1 and st.has("edition") == (own_e != "") and str(st.get("edition", "")) == own_e)
+
+	# 2) 退回提示 rolled_back.json（没有 edition）在西游和启封两边都看得到（正常落盘、断写只剩 .tmp、BootPatch 自动退回）
+	for e in ["", "qifeng"]:
+		var tag := "xiyou" if e == "" else "qifeng"
+		XUpdateInstall._remove_dir(upd)
+		DirAccess.make_dir_recursive_absolute(upd)
+		as_edition(e, false)
+		var pck := upd.path_join(XUpdateInstall.file_name(base, base + 21))
+		_write(pck, "abcd")
+		check("rb_register_" + tag, XUpdateInstall.register({"code": base + 21, "size": 4, "sha256": FileAccess.get_sha256(pck)}, base))
+		check("rb_manual_" + tag, XUpdateInstall.rollback(true, "手动退回") == 0)
+		var n1 := XUpdateInstall.take_rollback_notice()
+		check("rb_notice_manual_" + tag, int(n1.get("code", 0)) == base + 21 and str(n1.get("reason", "")) == "手动退回" and XUpdateInstall.take_rollback_notice().is_empty(), n1)
+		# 断写只剩 rolled_back.json.tmp（正名缺失 / 正名坏）
+		for mode in ["missing", "empty"]:
+			if mode == "empty":
+				_write(rb, "")
+			_write(rb + ".tmp", JSON.stringify({"code": base + 22, "reason": "启动失败"}))
+			var n2 := XUpdateInstall.take_rollback_notice()
+			check("rb_notice_tmp_" + tag + "_" + mode, int(n2.get("code", 0)) == base + 22 and str(n2.get("reason", "")) == "启动失败"
+				and not FileAccess.file_exists(rb) and not FileAccess.file_exists(rb + ".tmp"), n2)
+		# BootPatch 超过 MAX_BOOTS 自动退回写的 rolled_back.json（无 edition）
+		var auto_st := {"file": pck.get_file(), "sha256": FileAccess.get_sha256(pck), "size": 4,
+			"base": base, "code": base + 23, "confirmed": false, "boots": BootPatchScript.MAX_BOOTS, "prev": null}
+		if e != "":
+			auto_st["edition"] = e
+		_write(sp, JSON.stringify(auto_st))
+		check("rb_boot_prepare_" + tag, BootPatchScript.prepare(sp))
+		var n3 := XUpdateInstall.take_rollback_notice()
+		check("rb_notice_boot_" + tag, int(n3.get("code", 0)) == base + 23 and str(n3.get("reason", "")) == "启动失败", n3)
+
+	# 3) active.other.json 挪动走 XSafeFile 安全写法：挪一半断掉两边都不丢，且 active.json.tmp 也能先接回再挪
+	XSafeFile.STEPWISE = true
+	for stop_at in ["tmp", "aside", "put", "put_back"]:
+		XUpdateInstall._remove_dir(upd)
+		DirAccess.make_dir_recursive_absolute(upd)
+		as_edition("qifeng", false)
+		var old_other := {"file": "patch_old_other.pck", "sha256": "0".repeat(64), "size": 1, "base": base, "code": base + 30, "confirmed": true, "boots": 0, "prev": null}
+		var new_other := {"file": "patch_new_other.pck", "sha256": "0".repeat(64), "size": 1, "base": base, "code": base + 31, "confirmed": true, "boots": 0, "prev": null}
+		_write(other_path, JSON.stringify(old_other))
+		_write(sp, JSON.stringify(new_other))
+		var own_pck := upd.path_join(XUpdateInstall.file_name(base, base + 32))
+		_write(own_pck, "qif1")
+		_write(upd.path_join("patch_old_other.pck"), "o")
+		_write(upd.path_join("patch_new_other.pck"), "n")
+		XSafeFile.hook = func(step):
+			if stop_at == "put_back":
+				return "fail" if step in ["put", "back"] else ""
+			return "die" if step == stop_at else ""
+		var reg_ok := XUpdateInstall.register({"code": base + 32, "size": 4, "sha256": FileAccess.get_sha256(own_pck)}, base)
+		XSafeFile.hook = Callable()
+		check("other_aside_interrupt_fails_" + stop_at, not reg_ok)
+		check("other_aside_active_intact_" + stop_at, FileAccess.get_file_as_string(sp) == JSON.stringify(new_other))
+		var kept := XUpdateInstall._other_files()
+		check("other_aside_not_lost_" + stop_at, kept.has("patch_old_other.pck") or kept.has("patch_new_other.pck"), kept)
+		# 恢复后再次登记应成功且保留新另一版登记与补丁
+		check("other_aside_retry_ok_" + stop_at, XUpdateInstall.register({"code": base + 32, "size": 4, "sha256": FileAccess.get_sha256(own_pck)}, base))
+		check("other_aside_retry_kept_" + stop_at, FileAccess.get_file_as_string(other_path) == JSON.stringify(new_other)
+			and FileAccess.file_exists(upd.path_join("patch_new_other.pck"))
+			and not FileAccess.file_exists(other_path + ".tmp") and not FileAccess.file_exists(other_path + ".prev"))
+	# 另一版上次断写只剩 active.json.tmp 时，己方登记先接回再挪进 active.other.json
+	XUpdateInstall._remove_dir(upd)
+	DirAccess.make_dir_recursive_absolute(upd)
+	as_edition("qifeng", false)
+	var tmp_other := {"file": "patch_tmp_other.pck", "sha256": "0".repeat(64), "size": 1, "base": base, "code": base + 33, "confirmed": true, "boots": 0, "prev": null}
+	_write(sp + ".tmp", JSON.stringify(tmp_other))
+	_write(upd.path_join("patch_tmp_other.pck"), "t")
+	var qf_pck := upd.path_join(XUpdateInstall.file_name(base, base + 34))
+	_write(qf_pck, "qif2")
+	check("other_from_tmp_register", XUpdateInstall.register({"code": base + 34, "size": 4, "sha256": FileAccess.get_sha256(qf_pck)}, base))
+	check("other_from_tmp_preserved", FileAccess.get_file_as_string(other_path) == JSON.stringify(tmp_other) and FileAccess.file_exists(upd.path_join("patch_tmp_other.pck")))
+
+	# 4) 启封包和西游版存档各自断写后都能找回，且互不拿对方的
+	var xy_dir := DIR.path_join("saves_xiyou")
+	var qf_dir := DIR.path_join("saves_qifeng")
+	DirAccess.make_dir_recursive_absolute(xy_dir)
+	DirAccess.make_dir_recursive_absolute(qf_dir)
+	XSaveSeal.ENABLED = false
+	var xy_state := XState.new_game_blank()
+	xy_state.add_actor(1)
+	xy_state.gold = 111
+	var qf_state := XState.new_game_blank()
+	qf_state.add_actor(1)
+	qf_state.gold = 222
+	qf_state.flags["tianqi"] = {"rules": 1, "difficulty": "normal", "lineup": []}
+	var exports := {}
+	for row in [["xiyou", "", xy_dir, xy_state, 111], ["qifeng", "qifeng", qf_dir, qf_state, 222]]:
+		as_edition(row[1], false)
+		XSave.dir_override = row[2]
+		XState.current = row[3]
+		check("save_interrupt_init_" + row[0], XSave.save(1))
+		row[3].gold = 999
+		XSafeFile.hook = func(step): return "fail" if step in ["put", "back"] else ""
+		check("save_interrupt_fail_" + row[0], not XSave.save(1))
+		XSafeFile.hook = Callable()
+		XSaveSeal.settle_dir(row[2])
+		check("save_interrupt_recover_" + row[0], XSave.load_slot(1) and XState.current.gold == row[4])
+		var exp := XSaveTransfer.export_text(1)
+		var exp_path: String = DIR.path_join("cross_%s.json" % row[0])
+		check("save_interrupt_export_" + row[0], exp.has("text") and XSaveTransfer.write_file(exp_path, str(exp.get("text", ""))) == "")
+		exports[row[0]] = exp_path
+	as_edition("", false)
+	check("save_interrupt_xiyou_rejects_qifeng", XSaveTransfer.read_import(exports["qifeng"]).get("error") == "这不是本游戏的 JSON 存档")
+	as_edition("qifeng", false)
+	check("save_interrupt_qifeng_rejects_xiyou", XSaveTransfer.read_import(exports["xiyou"]).get("error") == XSaveTransfer.NOT_QIFENG_TEXT)
+	XState.current = null
+	XSafeFile.recovered.clear()
+	XUpdateInstall._remove_dir(upd)
+	XUpdateInstall._remove_dir(xy_dir)
+	XUpdateInstall._remove_dir(qf_dir)
+	XUpdateInstall.dir = saved[0]
+	XUpdateInstall.save_dir = saved[1]
+	BootPatchScript.result = saved[2]
+	XSave.dir_override = saved[3]
+	XSafeFile.STEPWISE = saved[4]
+	XSafeFile.hook = saved[5]
+	XSaveSeal.ENABLED = saved[6]
 
 
 func _transfer() -> void:
