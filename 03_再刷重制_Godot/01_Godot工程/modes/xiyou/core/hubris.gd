@@ -119,8 +119,16 @@ static func param(a, i: int, v: float) -> float:
 	var r := active_bonus(a)
 	return roundf(minf(a.param_max(2), v * r)) if r > 0.0 else v
 
+## T718：启封物理判定走 D511 抗性归类（XTianqiResist.type_of），物理与混合招的物理侧吃物抗穿透（damage_ops 只乘 physicalDefenseRate，
+## 混合招魔抗侧与纯魔法招、转成魔法的普攻均不受影响）；false＝回退为只看 hitType==1。西游档恒按 hitType==1，零变化。
+static var TIANQI_KIND_PHYSICAL := true
+
 static func _physical(item: Dictionary) -> bool:
-	return int(item.get("hitType", 0)) == 1 and int(item.get("damage", {}).get("type", 0)) in [1, 5]
+	if not int(item.get("damage", {}).get("type", 0)) in [1, 5]:
+		return false
+	if TIANQI_KIND_PHYSICAL and XTianqiResist.kinds_on():
+		return XTianqiResist.type_of(item) in ["physical", "mixed"]
+	return int(item.get("hitType", 0)) == 1
 
 ## 物防穿透率（天启篇读表 10%／15%，西游档／回退 18%／27%；记入无视防额度）
 static func pierce_rate(item) -> float:
