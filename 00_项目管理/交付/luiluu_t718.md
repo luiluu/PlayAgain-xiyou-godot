@@ -93,9 +93,9 @@
   - `xiyou_t530_ledger_core.tscn`：**59/59 通过**
   - `xiyou_t889_resist.tscn`：**72/72 通过**
   - `xiyou_growth_forge.tscn`：**544/544 通过**
-- **基线既有失败对照（如实记录，与本单无关）**：
-  - `xiyou_heartsteel.tscn`：662/676（14 项 `hubris.battle/fix/boss` 伤害偏大 `133391262 vs 13338`）。已在未改 `hubris.gd` 的干净 `main 186e87af0` 上复跑对照，失败项与数字逐字相同（662/676），属 `main` 基线既有问题（且 `xiyou_heartsteel` 为西游档，根本不进入 `XTianqiResist.kinds_on()` 分支；其 `hubris.pierce.*` 全部通过）。
-  - `xiyou_growth_help.tscn`：86/101（15 项 `power.*` 战力返回 `[0.0, []]`，属战力体系移除后的既有失败，与本单无关）。
+- **本机环境影响对照（与本单无关）**：
+  - `xiyou_heartsteel.tscn`：本机默认 HOME 下 662/676（14 项 `hubris.battle/fix/boss` 伤害偏大），为本机环境造成（测试模式开着：`test_mode_unlock`＋`test_mode_state`）；空 HOME 下 676/676 全绿。
+  - `xiyou_growth_help.tscn`：本机默认 HOME 下 86/101（15 项 `power.*` 战力返回 `[0.0, []]`），为本机环境造成（本机 `options.json` 关了战力）；空 HOME 下 101/101 全绿。
 - **静态与工具检查**：
   - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1799 个 `.gd`，0 个问题，退出码 0。
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：163 个脚本，1811 个函数都有，退出码 0。
