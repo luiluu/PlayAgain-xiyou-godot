@@ -195,6 +195,8 @@ static func can_sell(rec: Dictionary) -> bool:
 ## Scene_Shop.doSell(number)／XdRsData.hangUp.doSell：金币 sellingPrice×数量，报酬变量与物品各加 值×数量，再失去物品。
 ## 物品按 ID 减数量；装备移除该实例（身上的不经过这里）。
 static func sell(s: XState, rec: Dictionary, number := 1) -> void:
+	if XGearSpend.is_reward(s, rec):
+		return  # 净印、遗物（T988）：同下，兜底
 	if XTianqiJinran.is_benming(s, rec):
 		return  # 法宝浸染本命锁（T598 J2）：兜底，哪条出售路漏查都卖不掉、也不给钱
 	if XXmasGear.blocks_sell(rec, s):

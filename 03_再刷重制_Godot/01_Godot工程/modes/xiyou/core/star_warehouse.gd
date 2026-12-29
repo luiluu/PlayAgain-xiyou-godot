@@ -165,7 +165,7 @@ static func deposit_block_reason(s: XState, rec: Dictionary) -> String:
 		return WELCOME_GIFT_BLOCKED
 	if _xmas_blocked(s, rec):
 		return "不可存放"
-	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or (o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec))):
+	if push_dct(rec) or XGearSpend.is_reward(s, rec) or XTianqiJinran.is_benming(s, rec) or (o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec))):
 		return "不可存放"
 	return ""
 
