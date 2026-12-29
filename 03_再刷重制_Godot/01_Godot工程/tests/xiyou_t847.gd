@@ -2,7 +2,7 @@ extends Node
 ## T847 启封开局赠礼、EV059／EV045 死菜单、EV061 上架地狱淬体V（掉率重设计 v1.0 4.2 第 4 条）：
 ## 一、五档开局指令与实跑入包；开关关掉逐条回原样；原版难度分支借用时不重复发；
 ## 二、货单：五档、西游档、专精书货架、两个开关；真 EV061 开店、买下、扣券扣积分、学会；
-## 三、奥尔夫尼与各宿主选单、EV061 每一项：点了都有话或有窗口。
+## 三、各宿主选单、EV061 每一项：点了都有话或有窗口。
 ## 四、持有数缺陷（XTianqiCountFix）：花光后不能白抽、炼材变量归零；开关与西游档照原版。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
@@ -189,21 +189,14 @@ func _live() -> void:
 	XState.current = s
 	s.map_id = 4
 
-	# 死菜单：EV059（开关条件硬打开也不列）、EV045（天虎令在队）
+	# T968：原赠礼源即使满足显现条件也不再接到奥尔夫尼。
 	s.set_switch(2497, true)
 	if not s.party.has(104):
 		s.party.append(104)
 	s.set_variable(20, 23)
 	map.refresh_events()
-	var l1 := _labels(map, s, 1)
-	_check("dead_pruned", not l1.has("难度赠礼") and not l1.has("武器碎片（16、22 层）"), l1)
-	XTianqiHall.PRUNE_DEAD_V10 = false
-	var off := _labels(map, s, 1)
-	_check("dead_switch_off", off.has("难度赠礼") and off.has("武器碎片（16、22 层）"), off)
-	XTianqiHall.PRUNE_DEAD_V10 = true
-	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false
-	_check("shard_kept_when_weapons_back", _labels(map, s, 1).has("武器碎片（16、22 层）"), _labels(map, s, 1))
-	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = true
+	_check("guide_disconnected", _labels(map, s, 1).is_empty())
+	_check("retired_gift_sources_hidden", [9, 11, 26, 42, 45, 58, 59].all(func(id): return XTianqiHall.hides(4, id)))
 	s.set_switch(2497, false)
 
 	# 各宿主选单逐项（欠债让讨债人出现）

@@ -6,7 +6,7 @@ extends Node
 ## - 装备给的招（乱披风）留熟练度：脱下、存读后招不在、熟练度在
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
-const T928 := preload("res://tests/t928_gear_measure.gd")
+const T928 := preload("res://tests/tools/t928_gear_measure.gd")
 const DMG := [1, 5]
 
 var passed := 0
