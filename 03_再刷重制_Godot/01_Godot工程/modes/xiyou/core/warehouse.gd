@@ -101,7 +101,7 @@ static func info_text(s: XState) -> String:
 	return "%s %d / %d" % [str(XDB.plugin("PH_Warehouse").get("Available Space Text", "可用空间:")), max_capacity(s) - used(s), max_capacity(s)]
 
 
-## 取出列表（makeWarehouseItemList）：该类按存入先后；每项 {rec, qty}
+## 取出列表（makeWarehouseItemList）：按存入先后，启封物品按背包顺序；每项 {rec, qty}
 static func stored(s: XState, cat: String) -> Array:
 	var w := current(s)
 	var out := []
@@ -114,6 +114,8 @@ static func stored(s: XState, cat: String) -> Array:
 			var rec := XDB.rec("Items", int(v))
 			if not rec.is_empty():
 				out.append({"rec": rec, "qty": int(w.qtty[cat].get(str(int(v)), 0))})
+	if cat in ["item", "keyItem"] and XTianqiOrbs.on(s):
+		out.sort_custom(func(a, b): return XOrbs.sort_key(int(a.rec.get("id", 0)), s) < XOrbs.sort_key(int(b.rec.get("id", 0)), s))
 	return out
 
 
@@ -123,7 +125,7 @@ static func carried(s: XState, cat: String) -> Array:
 	var out := []
 	if cat == "item" or cat == "keyItem":
 		var ids := s.items.keys().map(func(k): return int(k))
-		ids.sort()
+		XOrbs.sort_item_ids(ids, s)
 		for id in ids:
 			var rec := XDB.rec("Items", id)
 			if rec.is_empty() or s.item_count(id) <= 0:

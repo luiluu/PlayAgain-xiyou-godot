@@ -8,7 +8,7 @@ extends Node
 ## - 五处同数（装备卡、掉落详情、技能面板、自动战斗估伤、实战）＋防循环＋西游档同种子零差异
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
-const T928 := preload("res://tests/t928_gear_measure.gd")
+const T928 := preload("res://tests/tools/t928_gear_measure.gd")
 
 var passed := 0
 var total := 0

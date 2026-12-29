@@ -60,6 +60,10 @@ const ICI_TO_QUALITY := {1: 0, 2: 1, 3: 2, 4: 3, 6: 4, 7: 5}
 
 
 static func name_color(item: Dictionary) -> Color:
+	if XTianqiOrbs.on():
+		var orb_col := XOrbs.orb_name_color(item)
+		if orb_col.a > 0.0:
+			return orb_col
 	if XQuality.has_quality(item):
 		return XUiSkin.quality_color(XQuality.show_grade(item))
 	var ici := str(item.get("meta", {}).get("ici", "1")).strip_edges()

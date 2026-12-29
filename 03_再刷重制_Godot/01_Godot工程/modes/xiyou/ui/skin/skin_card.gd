@@ -20,6 +20,7 @@ var title_size := XUiSkin.FS_CARD
 ## T893：技能名下一行合成标签（XTianqiSkillCategory.tag_parts 返回值，含 key/name/color/badge/tip/parts/line）；每次 setup 不给就清掉
 var category_tag: Dictionary = {}
 var subtitle := ""
+var subtitle_spans: Array = []
 var notice := ""
 var desc := ""
 ## [{title, lines: [{left, right, color, right_color}]}] 或 [{title, text}] 或 [{title, rows: [{text, color, spans, dim}]}]（每行自动换行、各自颜色；title 可空）
@@ -120,11 +121,12 @@ func setup(d: Dictionary) -> XSkinCard:
 	icon_overlay = d.get("icon_overlay")
 	title_prefix = ""
 	category_tag = {}
+	subtitle_spans = []
 	detail_sections = []
 	state_hints = []
 	for k in d:
 		set(k, d[k])
-	var cat_key := str([title_prefix + title, category_tag.get("line", ""), subtitle, desc, sections, detail_sections])
+	var cat_key := str([title_prefix + title, category_tag.get("line", ""), subtitle, subtitle_spans, desc, sections, detail_sections])
 	if cat_key != _content_key:
 		_cat_tip_open = false
 		_state_focus = -1
@@ -1119,9 +1121,15 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			if XUiSkin.detail_on():
 				var smin := maxi(12, XUiSkin.FS_AUX - 3) if XTianqiGearCard.on() else XUiSkin.FS_AUX
 				var sfit := XSkinList.fit_text(body, subtitle, w, XUiSkin.FS_AUX, smin)   # T360 F-10：超长加省略号，不被右缘硬截断；T938：启封窄牌微缩保等级
-				XUiSkin.ds(t, body, Vector2(x0, y + XUiSkin.FS_AUX_MAX * 0.86), str(sfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(sfit[1]), XUiSkin.TEXT_2)
+				if not subtitle_spans.is_empty() and str(sfit[0]) == subtitle:
+					_span_line(t, body, subtitle_spans, 0, subtitle.length(), Vector2(x0, y + XUiSkin.FS_AUX_MAX * 0.86), int(sfit[1]))
+				else:
+					XUiSkin.ds(t, body, Vector2(x0, y + XUiSkin.FS_AUX_MAX * 0.86), str(sfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(sfit[1]), XUiSkin.TEXT_2)
 			else:
-				XUiSkin.ds(t, body, Vector2(x0, y + XUiSkin.FS_AUX_MAX * 0.86), subtitle, HORIZONTAL_ALIGNMENT_LEFT, w, XUiSkin.FS_AUX, XUiSkin.TEXT_2)
+				if not subtitle_spans.is_empty():
+					_span_line(t, body, subtitle_spans, 0, subtitle.length(), Vector2(x0, y + XUiSkin.FS_AUX_MAX * 0.86), XUiSkin.FS_AUX)
+				else:
+					XUiSkin.ds(t, body, Vector2(x0, y + XUiSkin.FS_AUX_MAX * 0.86), subtitle, HORIZONTAL_ALIGNMENT_LEFT, w, XUiSkin.FS_AUX, XUiSkin.TEXT_2)
 		y += XUiSkin.FS_AUX_MAX + 6
 	if notice != "":
 		y += 6

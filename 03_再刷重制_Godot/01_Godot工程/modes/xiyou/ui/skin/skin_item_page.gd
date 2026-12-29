@@ -128,10 +128,8 @@ func sync() -> void:
 	if mode != "action":
 		close_menu()
 	match mode:
-		"category":
-			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索排序"]])
-		"list":
-			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索排序"]])
+		"category", "list":
+			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索宝珠" if sc.can_search_orbs() else "检索排序"]])
 		_:
 			set_hint_list([["确定", "选择"], ["取消", "返回"]])
 	_syncing = false
@@ -215,11 +213,12 @@ func _sync_list(mode: String) -> void:
 					rows.append(_row(d.rec, XItemRow.right_text(d), not bool(d.enabled)))
 			idx = sc._aug_index
 		_:
-			list_title = XShop.CATEGORIES[sc._cat][0] + ("（已筛选）" if not sc.gear_filter.is_empty() and XShop.CATEGORIES[sc._cat][1] in ["weapon", "armor"] else "")
+			var filtered := (sc._symbol() == "item" and XTianqiOrbs.on() and sc.orb_query != "") or (not sc.gear_filter.is_empty() and sc._symbol() in ["weapon", "armor"])
+			list_title = XShop.CATEGORIES[sc._cat][0] + ("（已筛选）" if filtered else "")
 			for d in sc.entries():
 				rows.append(_row(d.rec, XItemRow.right_text(d), false))
 			idx = sc._index
-	var key := [mode, sc._cat, rows.map(func(r): return [r.text, r.get("right", ""), r.get("disabled", false), r.has("badge"), r.get("icon_overlay"), r.get("tags", [])])]
+	var key := [mode, sc._cat, rows.map(func(r): return [r.text, r.get("right", ""), r.get("color", XUiSkin.TEXT), r.get("disabled", false), r.has("badge"), r.get("icon_overlay"), r.get("tags", [])])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(idx, 0, maxi(rows.size() - 1, 0)))
@@ -254,10 +253,22 @@ static func _first_icon(t: String) -> int:
 
 func _sync_menu() -> void:
 	var rows := []
+	var tq_orb := XTianqiOrbs.on()
 	for a in scene._actions:
 		var t := str(a.text)
-		rows.append({"text": _strip(t), "icon": _first_icon(t) if str(a.symbol) == "augment" else 0, "disabled": not bool(a.enabled)})
-	if focus != "menu" or menu.items.size() != rows.size() or menu.items.map(func(r): return r.text) != rows.map(func(r): return r.text):
+		var r := {"text": _strip(t), "icon": _first_icon(t) if str(a.symbol) == "augment" else 0, "disabled": not bool(a.enabled)}
+		if tq_orb and str(a.symbol) == "augment":
+			var gem := XOrbs.gem_in_slot(scene._item, int(a.get("ext", -1)))
+			var orb_col := XOrbs.orb_name_color(gem)
+			if orb_col.a > 0.0:
+				var slot_lbl := str(scene._item.augmentSlots[int(a.ext)]).replace("宝珠", "孔")
+				r["prefix"] = slot_lbl + "："
+				r["text"] = str(gem.get("name", ""))
+				r["color"] = orb_col
+		rows.append(r)
+	var row_sig := func(arr: Array) -> Array:
+		return arr.map(func(x): return [x.get("prefix", ""), x.text, x.get("color", XUiSkin.TEXT), x.get("icon", 0), x.get("disabled", false)])
+	if focus != "menu" or row_sig.call(menu.items) != row_sig.call(rows):
 		open_menu(rows, scene._act)
 	elif menu.index != scene._act:
 		menu.select(scene._act)
@@ -283,7 +294,11 @@ func _sync_card(mode: String) -> void:
 	if rec.is_empty() and mode == "augment" and not sc._augment_row().is_empty():
 		# 停在「取下镶嵌物」那一行
 		var t := str(XDB.plugin("YEP_X_AttachAugments").get("Remove Augment", "\\i[1348]取下镶嵌物"))
-		set_card({"icon": XUiSkin.icon(_first_icon(t)), "title": _strip(t), "subtitle": _strip(XItemScene.augment_name(sc._item, sc._aug_slot)), "notice": ""})   # 孔里现在镶的（空孔写「- 空 -」）
+		var gem := XOrbs.gem_in_slot(sc._item, sc._aug_slot)
+		var sub_txt := XOrbs.plain_name(int(gem.get("id", 0))) if XTianqiOrbs.on() and not XOrbs.spec_of(gem).is_empty() else _strip(XItemScene.augment_name(sc._item, sc._aug_slot))
+		var orb_col := XOrbs.orb_name_color(gem)
+		var sub_spans := [[sub_txt, orb_col]] if orb_col.a > 0.0 else []
+		set_card({"icon": XUiSkin.icon(_first_icon(t)), "title": _strip(t), "subtitle": sub_txt, "subtitle_spans": sub_spans, "notice": ""})   # 孔里现在镶的（空孔写「- 空 -」）
 		show_targets([])
 		return
 	if rec.is_empty():
@@ -362,6 +377,7 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 	var gear := XItemMarks.is_gear(rec)
 	var kind := XHelpCard.kind_of(rec)
 	var sub := []
+	var sub_spans := []
 	if gear:
 		var q := XQuality.label(rec, kind) if XQuality.has_quality(rec) else ""
 		if q != "":
@@ -371,11 +387,24 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 			sub.append(tname)
 	else:
 		var it := int(rec.get("itypeId", 1))
-		sub.append("重要物品" if it == 2 else ("消耗品" if bool(rec.get("consumable", false)) else "物品"))
-		if show_count and s != null and int(rec.get("id", 0)) > 0:
-			sub.append("持有 %d" % s.item_count(int(rec.id)))
+		var id := int(rec.get("id", 0))
+		var orb_sp := XOrbs.spec_of(rec) if XTianqiOrbs.on() else {}
+		var is_seal := XTianqiOrbs.on() and not XOrbs.seal_of(rec).is_empty()
+		if not orb_sp.is_empty():
+			var tname := XOrbs.tier_name(int(orb_sp.get("rank", 1)))
+			var tcol := XOrbs.tier_color(int(orb_sp.get("rank", 1)))
+			sub.append("宝珠")
+			sub.append(tname)
+			sub_spans = [["宝珠 · ", XUiSkin.TEXT_2], [tname, tcol]]
+		else:
+			sub.append("宝珠" if is_seal else ("重要物品" if it == 2 else ("消耗品" if bool(rec.get("consumable", false)) else "物品")))
+		if show_count and s != null and id > 0:
+			var cnt_txt := "持有 %d" % s.item_count(id)
+			sub.append(cnt_txt)
+			if not sub_spans.is_empty():
+				sub_spans.append([" · " + cnt_txt, XUiSkin.TEXT_2])
 	var d := {"icon": XUiSkin.icon(int(rec.get("iconIndex", 0))), "title": XQuality.list_name(rec), "title_color": XGear.color(rec),
-		"subtitle": " · ".join(sub), "desc": str(rec.get("description", "")).strip_edges(), "sections": []}
+		"subtitle": " · ".join(sub), "subtitle_spans": sub_spans, "desc": str(rec.get("description", "")).strip_edges(), "sections": []}
 	if gear:
 		d.desc = ""
 		var overlay := XTianqiJinranArt.overlay(rec, s)

@@ -157,6 +157,8 @@ static func _in_token(seg: String, i: int, qmask: PackedByteArray = PackedByteAr
 	if XTianqi.active(XState.current):
 		if _KEEP_PAIRS.has(a + b):
 			return true
+		if (b == "/" and _is_digit(a)) or (a == "/" and _is_digit(b) and i >= 2 and (_is_digit(seg[i - 2]) or seg[i - 2] == "%")):   # T966：五档数「3/5/6/8/10%」整串不拆行
+			return true
 		if not qmask.is_empty():
 			if qmask[i] != 0:
 				return true

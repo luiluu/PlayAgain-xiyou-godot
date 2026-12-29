@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1114",
-  "sequence": 1114,
-  "next": "dev.1115",
-  "nextSequence": 1115,
+  "current": "dev.1115",
+  "sequence": 1115,
+  "next": "dev.1116",
+  "nextSequence": 1116,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "合批 1227a：T956 背包公共事件物品、T962 装备配技能书、T963 受疗与重伤（含 T952）",
+  "currentChange": "合批 1228a：T968 启封方桌执事、T966 启封宝珠新名与五色品阶、T967 四骑士 18 动作像素战斗图集、T980 在线更新写盘修复与工具场景迁入 tests/tools",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }

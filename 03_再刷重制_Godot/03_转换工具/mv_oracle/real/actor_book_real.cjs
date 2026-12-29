@@ -5,7 +5,7 @@
 // 168／173～177 换逐帧图）最终画的图名、图大小、可见帧、缩放、位置、锚点、平滑，和状态窗位置、内边距、内容宽。
 // 帧号会随时间走，所以另记 _spriteFrameCount；对表时按可见帧的格号比。
 // 用法：XIYOU_APP=…/v0.62.12/app.nw node real/actor_book_real.cjs [角色 id 列表 JSON 文件]（缺省读 generated/slice.json 的 actors）
-// 产物只写 mv_oracle/.sandbox/sprite_real/actor_book/result.json；对表用 tests/xiyou_actor_book_compare（设 XIYOU_BOOK_REAL 才比）。
+// 产物只写 mv_oracle/.sandbox/sprite_real/actor_book/result.json；对表用 tests/tools/xiyou_actor_book_compare（设 XIYOU_BOOK_REAL 才比）。
 const fs = require('fs'), path = require('path'), http = require('http');
 const PW = process.env.XIYOU_PLAYWRIGHT || '/Users/kyo/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright';
 const {chromium} = require(PW);

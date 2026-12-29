@@ -196,10 +196,10 @@ func _run() -> void:
 	tq_s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "zhengdao", "lineup": [1]}
 	check("tianqi_yiyuan_poyintie_material_tier0",
 		XDropFx.classify({"id": 3401, "name": "异源"}, tq_s) == 0 and XDropFx.classify({"id": 3411, "name": "破印铁"}, tq_s) == 0)
-	check("tianqi_orbs_tier1_tier2",
-		XDropFx.classify({"id": 3030, "name": "神秘珠·天封"}, tq_s) == 1 and XDropFx.classify({"id": 3031, "name": "神秘珠·太初"}, tq_s) == 2)
-	# R2-4：3305／3310 是天启篇表外动态物品（XTianqiOrbs 水／风归真宝珠），已从 drop_fx.json 移除以免与前 16 族不一致及拆孔误触
 	XState.current = tq_s
+	check("tianqi_orbs_tier1_tier2",
+		XDropFx.classify(XDB.rec("Items", 3030), tq_s) == 1 and XDropFx.classify(XDB.rec("Items", 3031), tq_s) == 2)
+	# R2-4：3305／3310 是天启篇表外动态物品（XTianqiOrbs 水／风归真宝珠），已从 drop_fx.json 移除以免与前 16 族不一致及拆孔误触
 	var orb_3305 := XDB.rec("Items", 3305)
 	var orb_3310 := XDB.rec("Items", 3310)
 	check("r2_4_out_of_table_orbs_3305_3310_exist_and_tier0",

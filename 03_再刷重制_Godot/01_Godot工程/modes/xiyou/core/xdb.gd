@@ -376,6 +376,8 @@ static func map(map_id: int) -> Dictionary:
 		_tables.erase(key)  # 洪荒碑：回退开关切换时大厅补丁要重做
 	if map_id == XTianqiJinranPool.MAP and XTianqiJinranPool.cache_stale():
 		_tables.erase(key)  # 法宝浸染黑池：存档或开关变了大厅补丁要重做（T603）
+	if map_id == XTianqiWelfare.MAP and _tables.get(key) is Dictionary and XTianqiWelfare.cache_stale(_tables[key]):
+		_tables.erase(key)
 	if map_id == XXmas.LOBBY_MAP_ID and XXmasRecords.lobby_cache_stale():
 		_tables.erase(key)  # 圣诞活动大厅覆盖层：档模式、开关或活动阶段变了重做补丁（T796）
 	if not _tables.has(key):
@@ -392,6 +394,7 @@ static func map(map_id: int) -> Dictionary:
 		XTianqiAbyss.patch_map(map_id, _tables[key])  # T928：启封三张深渊图的显示名去掉多余的数字
 		XTianqiOrbs.patch_map(map_id, _tables[key])  # 天启篇原作旧宝珠不再给：事件里给的换成同值宝珠残片（T518）
 		XTianqiJinranPool.patch_map(map_id, _tables[key])  # 启封大厅黑池 EV83（T603，开关 XTianqiJinran.ENABLED）
+		XTianqiWelfare.patch_map(map_id, _tables[key])
 		XXmasRecords.patch_lobby_map(map_id, _tables[key])  # 圣诞活动大厅覆盖层路由（T796，仅西游档且在活动可见阶段）
 	return _tables[key] if _tables[key] != null else {}
 
