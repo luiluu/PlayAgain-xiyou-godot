@@ -190,6 +190,8 @@ static var write_limit_for_tests := -1
 
 static func has_backup() -> bool:
 	var b := backup_path()
+	if b != "":
+		XSafeFile.settle(b)
 	return FileAccess.file_exists(b) if b != "" else _mem_backup != ""
 
 
@@ -208,18 +210,7 @@ static func apply(text: String) -> Dictionary:
 			r["error"] = "无法备份当前设置，没有导入。"
 			return r
 		var bytes := backup.to_utf8_buffer()
-		var tmp := b + ".tmp"
-		var f := FileAccess.open(tmp, FileAccess.WRITE)
-		if f == null:
-			push_warning("XConfigTransfer: 备份当前设置失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
-			r["ok"] = false
-			r["error"] = "无法备份当前设置，没有导入。"
-			return r
-		var slice := bytes if write_limit_for_tests < 0 else bytes.slice(0, mini(write_limit_for_tests, bytes.size()))
-		f.store_buffer(slice)
-		f.close()
-		if FileAccess.get_file_as_bytes(tmp) != bytes or DirAccess.rename_absolute(tmp, b) != OK:
-			DirAccess.remove_absolute(tmp)
+		if not XSafeFile.write(b, bytes, XSafeFile.json_state, write_limit_for_tests):
 			push_warning("XConfigTransfer: 备份当前设置写入校验或替换失败：%s" % b)
 			r["ok"] = false
 			r["error"] = "无法备份当前设置，没有导入。"
@@ -237,12 +228,12 @@ static func apply(text: String) -> Dictionary:
 ## 撤回上次导入：换回导入前的设置（只动设置项）。成功后删掉备份。
 static func undo() -> bool:
 	var b := backup_path()
-	var text := _mem_backup if b == "" else (FileAccess.get_file_as_string(b) if FileAccess.file_exists(b) else "")
+	var text := _mem_backup if b == "" else (FileAccess.get_file_as_string(b) if has_backup() else "")
 	var r := preview(text)
 	if not r["ok"] or not XConfig.import_values(r["values"]):
 		return false
 	if b != "":
-		DirAccess.remove_absolute(b)
+		XSafeFile.remove(b)
 	_mem_backup = ""
 	after_change()
 	return true

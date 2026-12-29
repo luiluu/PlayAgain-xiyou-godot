@@ -170,8 +170,9 @@ static func _remove_stem(stem: String, s: XState, out_files: Array) -> String:
 
 
 static func _remove_if_same_run(p: String, s: XState) -> String:
+	var settled := XSaveSeal.settle(p)  # 上次没写完留在旁边的先归位，再判是不是本局、一起删（不然删了又被找回来）
 	if not FileAccess.file_exists(p):
-		return "missing"
+		return "missing" if settled else "failed"
 	var f := _peek(p)
 	if str(f.status) == "failed":
 		return "failed"
@@ -180,7 +181,7 @@ static func _remove_if_same_run(p: String, s: XState) -> String:
 		return "invalid"
 	if not same_run(d, s):
 		return "other_run"
-	if DirAccess.remove_absolute(p) != OK:
+	if not XSafeFile.remove(p):
 		return "remove_failed"
 	XSaveSlim.forget(p)
 	return "deleted"

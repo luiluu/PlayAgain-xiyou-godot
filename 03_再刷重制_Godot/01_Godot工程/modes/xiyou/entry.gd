@@ -141,6 +141,11 @@ func _pos(p: Vector2) -> Vector2:
 
 func _title() -> void:
 	_clear()
+	XSaveSeal.settle_dir(XSave.dir())
+	var recovered := XSaveSeal.take_recovered_text()
+	if recovered != "":  # 上次保存断在半路、只找回旧的那份：先说一句再进标题
+		_notice("存档恢复", recovered)
+		return
 	if XTianqiTitle.available():
 		_tq_build_title()
 		return

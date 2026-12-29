@@ -25,6 +25,8 @@ const FILTERS := ["*.json;JSON 存档;application/json"]
 static var BACKUP_BEFORE_IMPORT := true
 ## 测试用：代替 DisplayServer.file_dialog_show（参数同它的 mode、filename、callback）。
 static var dialog_override := Callable()
+## 测试用：非负时只写得进前 N 字节（满盘）
+static var write_limit_for_tests := -1
 
 
 static func can_pick_files() -> bool:
@@ -90,16 +92,27 @@ static func export_text(slot: int) -> Dictionary:
 	return {"text": JSON.stringify(plain_wrap), "tianqi": is_tq}
 
 
-## 把导出 JSON 写到选好的位置（安卓是 content:// URI）。返回出错原因，成功为 ""。
+## 把导出 JSON 写到选好的位置。返回出错原因，成功为 ""。写完读回逐字节核对；普通路径先写旁边再替换，写不进时那里原有的文件不动。
+## 安卓是 content:// 地址：不能改名（引擎 SAFData.rename 恒为 false），只能直接写进去，核对不上就删。
 static func write_file(path: String, text: String) -> String:
+	var bytes := text.to_utf8_buffer()
+	if not path.begins_with("content://"):
+		return "" if XSafeFile.write(path, bytes, XSafeFile.json_state, write_limit_for_tests) else "无法写入所选路径，请检查磁盘剩余空间，或更换保存位置后重试。"
+	return _write_direct(path, bytes)
+
+
+static func _write_direct(path: String, bytes: PackedByteArray) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return "写不进这个位置（%s）" % error_string(FileAccess.get_open_error())
-	f.store_string(text)
-	f.flush()
-	var err := f.get_error()
+	f.store_buffer(bytes if write_limit_for_tests < 0 else bytes.slice(0, write_limit_for_tests))
 	f.close()
-	return "" if err == OK else "写入失败（%s）" % error_string(err)
+	# 小文件写不进时 store、flush、get_error 都不报，只有关掉再读回来才知道
+	if FileAccess.get_file_as_bytes(path) == bytes:
+		return ""
+	if DirAccess.remove_absolute(path) == OK:
+		return "写入内容校验不一致，请检查剩余空间，或更换保存位置后重试。"
+	return "写入内容校验不一致，目标位置可能残留不完整的文件，请手动删除后，检查剩余空间或更换保存位置重试。"
 
 
 ## 读选好的文件并检查：{"data": 存档} 或 {"error": 原因}。也接受直接是一份重制版存档（没包外层）。
@@ -208,7 +221,7 @@ static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> St
 	if BACKUP_BEFORE_IMPORT and FileAccess.file_exists(target):
 		# 同一秒导入两次不再盖掉上一份备份：重名加 _2、_3……（仍以 .json 结尾，清理照旧按时间留最近几份）
 		var keep := XSaveSeal.unique_name("%s.before_import_%s" % [target, Time.get_datetime_string_from_system().replace(":", "")], ".json")
-		if DirAccess.copy_absolute(target, keep) != OK:
+		if DirAccess.copy_absolute(target, keep) != OK or FileAccess.get_file_as_bytes(keep) != FileAccess.get_file_as_bytes(target):
 			return "原来那格存档备份不了，没有导入"
 	var undo := {}
 	if plan.get("ledger") is Dictionary:
