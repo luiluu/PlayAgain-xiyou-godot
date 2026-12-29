@@ -15,6 +15,7 @@ const WELFARE := [[1, "开局补给"], [1, "滑稽币"], [1, "强者证明的奖
 const SAVE_IGNORE := ["playSeconds", "saveCount", "lotteryRandom", "mapEvents", "screen"]
 ## 断点种类的编号（云端结果只带编号）
 const KINDS := ["卡死", "卡住", "走不动", "报错", "落点", "走不到", "层数", "剧情", "没给", "重复给", "存档", "存读不一致", "必胜没赢", "必输没输", "加成没减净"]
+const OPEN_TICKS := 2000              # 这么多步还没进大厅：开局画面来回兜圈子，看门狗认不出来
 const FLOOR_MINUTES := 25.0           # 同一层走这么久还没过去：记「走不动」收工
 
 var line := ""
@@ -201,6 +202,9 @@ func _note_screen(obs: Dictionary) -> void:
 		_land_wait -= 1                   # 只查真要玩家自己走的图；剧情里一路说完就送走的不算
 		if _land_wait == 0:
 			_check_landing(obs.map)
+	if rows.is_empty() and _row.is_empty() and ticks > OPEN_TICKS and climb_stop == "":
+		_issue("走不动", "走了 %d 步还没开成局，停在 %s" % [OPEN_TICKS, obs.screen], str(obs.screen))
+		climb_stop = "开不了局"
 	if not _row.is_empty() and must_win and Time.get_ticks_msec() - int(_row.msec) > FLOOR_MINUTES * 60000.0:
 		_issue("走不动", "同一层走了 %d 分钟还没过去" % int(FLOOR_MINUTES))
 		climb_stop = "第 %d 层走不动" % _floor
@@ -210,6 +214,12 @@ func _check_landing(map: XMapScene) -> void:
 	var p: MVPlayer = map.player
 	if not [2, 4, 6, 8].any(func(d): return p.can_pass_at(p.grid, d)):
 		_issue("落点", "传到地图 %d 的 %s，四面都走不出去" % [map.map_id, str(p.grid)])
+		return
+	var door := _find_event(map, func(x): return x.event_id == _door_id) if map.map_id == LOBBY and _door_id > 0 else null
+	if door != null:
+		var dist: Dictionary = _bfs(p).dist
+		if not [2, 4, 6, 8].any(func(d): return dist.has(p.tilemap.round_cell(door.grid + MVCharacter.dir_offset(d)))):
+			_issue("落点", "传到大厅的 %s，走不到塔门" % str(p.grid))
 
 
 func _watchdog(obs: Dictionary) -> bool:
@@ -221,6 +231,12 @@ func _watchdog(obs: Dictionary) -> bool:
 
 
 func _act(obs: Dictionary) -> void:
+	if obs.has("entry"):                  # 证道的「全灭删档」二次确认：光标默认停「再想想」，挪到确认那枚
+		var dlg = obs.entry.find_child("ZhengdaoConfirm", true, false)
+		if dlg is XSkinConfirm and not dlg.is_queued_for_deletion():
+			await _tap("accept" if dlg.index == 0 else "left")
+			await _frames(4)
+			return
 	if obs.screen == "map_busy":
 		var layer: Node = obs.map.get_node_or_null("TianqiLineCards")
 		if layer != null and layer.get_child_count() > 0:
@@ -265,7 +281,7 @@ func _act_climb(obs: Dictionary) -> void:
 		if _saved_dict.is_empty() and not _story_seen.has("end"):
 			_story_seen.append("end")
 			_save_due = "结局"
-		if _save_due == "" and _saved_dict.is_empty():
+		if (_save_due == "" or _on_one_life(st)) and _saved_dict.is_empty():
 			_mark("line_cleared")
 			climb_stop = "通关"
 			return

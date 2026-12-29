@@ -274,6 +274,7 @@ func _run() -> void:
 		bot.resumed_from = _arg("--vp-resume").get_file()
 	if walk_line != "" and bot.want_difficulty == "zhengdao":   # 证道平时锁着：照本机开证道的测试口子放开，只在这一局
 		XTianqi.local_zhengdao_override = XSave.dir().path_join("zhengdao_unlock")
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(XSave.dir()))
 		FileAccess.open(XTianqi.local_zhengdao_override, FileAccess.WRITE).store_string("1")
 	XConfig._loaded_path = ""
 	XConfig.whisper_mark("rift1")
