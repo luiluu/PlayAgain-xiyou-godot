@@ -86,6 +86,14 @@ class AuditLogic extends Bench:
 		var best_sc := float(pick.get("score", 0.0))
 		var ctx := ai.context
 		var foes: Array = alive(enemies)
+		if ctx.is_empty():
+			if still:
+				XEnemy.still_end()
+			XActor.read_end()
+			var sk0 = pick.get("skill")
+			if sk0 is Dictionary and not sk0.is_empty():
+				return [sk0, pick.get("target")]
+			return [a.attack_skill(), foes[0] if not foes.is_empty() else a]
 		var list_ids := {}
 		for s in ai.skill_list():
 			list_ids[int(s.id)] = true
