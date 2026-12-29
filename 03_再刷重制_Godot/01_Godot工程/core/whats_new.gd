@@ -26,6 +26,7 @@ const MAX_NOTES := 40
 
 
 static func _read() -> Dictionary:
+	XSafeFile.settle(path)
 	if not FileAccess.file_exists(path):
 		return {}
 	var j := JSON.new()
@@ -53,12 +54,7 @@ static func validate(d: Variant) -> Dictionary:
 
 static func _write(d: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(d))
-	f.close()
-	return true
+	return XSafeFile.write(path, JSON.stringify(d).to_utf8_buffer())
 
 
 ## 把说明整理成字符串数组（只收非空字符串）

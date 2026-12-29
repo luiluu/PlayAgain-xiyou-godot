@@ -106,7 +106,7 @@ static func load_ledger():
 	if p == _loaded_path and _ledger != null:
 		return _ledger
 	var next = {"version": 2, "profiles": {}, "legacyProfiles": {}}
-	if FileAccess.file_exists(p):
+	if not XSaveSeal.missing(p):
 		var r := XSaveSeal.read(p)  # 封存（D28）：校验失败不读、不覆盖（save_ledger 也拒写）
 		if str(r.status) == "failed":
 			return _fail("云裳订单记录" + XSaveSeal.FAIL_TEXT)

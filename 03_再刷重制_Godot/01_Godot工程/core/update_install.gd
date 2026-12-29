@@ -17,6 +17,7 @@ const NODE_NAME := "UpdateInstall"
 const KEEP_BACKUPS := 3
 const SAVE_DIR := "user://modes"
 const BACKUP_DIR_NAME := "save_backup"
+const OTHER_NAME := "active.other.json"  # 另一版的登记（T989）
 const STALL_SEC := 30
 const MAX_REDIRECTS := 4
 
@@ -352,6 +353,45 @@ static func _remove_dir(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
+## 启封独立包的登记记上是哪一版（BootPatch.apply 只认自己的，T989）；西游版不加这一项，登记内容照旧。
+static func _mark_edition(st: Dictionary) -> void:
+	if ReleaseEntry.edition != "":
+		st["edition"] = ReleaseEntry.edition
+
+
+## 是不是自己这一版的登记（西游版没有 edition 这一项）。
+static func _own(st) -> bool:
+	return typeof(st) == TYPE_DICTIONARY and str(st.get("edition", "")) == ReleaseEntry.edition
+
+
+## 另一版的登记占着 active.json 时，登记自己的之前原样挪到旁边，不盖掉；挪不动就不登记。
+## 走 XSafeFile.write：先安全落盘到 active.other.json，再删原 active.json，挪一半断掉两边都不丢。
+static func _set_other_aside() -> bool:
+	_state()  # 另一版若上次断写只剩 active.json.tmp，先接回正名再挪
+	var st = _read_json(state_path())
+	if typeof(st) != TYPE_DICTIONARY or _own(st):
+		return true
+	var bytes := FileAccess.get_file_as_bytes(state_path())
+	if bytes.is_empty():
+		return false
+	if not XSafeFile.write(dir.path_join(OTHER_NAME), bytes):
+		return false
+	return _drop_state()
+
+
+## 挪到旁边的那份登记用到的补丁文件：清旧补丁时留着。
+static func _other_files() -> Array:
+	var p := dir.path_join(OTHER_NAME)
+	XSafeFile.settle(p)
+	var st = _read_json(p)
+	if typeof(st) != TYPE_DICTIONARY:
+		return []
+	var out := [st.get("file")]
+	if typeof(st.get("prev")) == TYPE_DICTIONARY:
+		out.append(st["prev"].get("file"))
+	return out
+
+
 ## 登记补丁（文件已在 dir 里并校验过）。先备份存档；备份失败就不登记。prev 记下现在生效的那份，给退回用。
 static func register(patch: Dictionary, base: int) -> bool:
 	var name := file_name(base, int(patch["code"]))
@@ -360,27 +400,29 @@ static func register(patch: Dictionary, base: int) -> bool:
 		return false
 	if DirAccess.dir_exists_absolute(save_dir) and backup_saves(int(patch["code"])) == "":
 		return false
-	var cur = _read_json(state_path())
+	var cur = _state()
 	var prev = null
 	if typeof(cur) == TYPE_DICTIONARY and int(cur.get("base", -1)) == base:
 		if cur.get("file") is String and cur.get("confirmed", true) == true and cur["file"] != name:
 			prev = {"file": cur["file"], "sha256": cur.get("sha256", ""), "size": cur.get("size", 0), "base": cur.get("base", 0), "code": cur.get("code", 0)}
-		elif typeof(cur.get("prev")) == TYPE_DICTIONARY and int(cur["prev"].get("base", -1)) == base:
+			_mark_edition(prev)  # 退回时整份拿来当登记
+		elif _own(cur.get("prev")) and int(cur["prev"].get("base", -1)) == base:
 			prev = cur["prev"]  # 现在这份还没确认过：上一份仍是它的上一份（仅限同底包，T500 防旧底包污染 prev）
 	var st := {"file": name, "sha256": str(patch["sha256"]).to_lower(), "size": int(patch["size"]), "base": base,
 		"code": int(patch["code"]), "confirmed": false, "boots": 0, "prev": prev}
-	var f := FileAccess.open(state_path(), FileAccess.WRITE)
-	if f == null:
+	_mark_edition(st)
+	if not _set_other_aside():
 		return false
-	f.store_string(JSON.stringify(st))
-	f.close()
-	DirAccess.remove_absolute(dir.path_join(BootPatchScript.ROLLED_BACK_NAME))
+	if not _save_state(st):
+		return false
+	_drop_state(dir.path_join(BootPatchScript.ROLLED_BACK_NAME))
 	_prune([name, str(prev["file"]) if prev != null else ""])
 	return true
 
 
 ## 删掉用不到的旧补丁文件（现在这份和上一份留着；正在被引擎占用删不掉的不管，下次再删）。
 static func _prune(keep: Array) -> void:
+	keep = keep + _other_files()
 	var da := DirAccess.open(dir)
 	if da == null:
 		return
@@ -391,7 +433,7 @@ static func _prune(keep: Array) -> void:
 
 ## 清理不属于当前底包的过期 active.json 及旧底包补丁文件（T500；不碰存档和 save_backup）。
 static func _cleanup_stale_base(cur_base: int) -> void:
-	DirAccess.remove_absolute(state_path())
+	_drop_state()
 	var da := DirAccess.open(dir)
 	if da == null:
 		return
@@ -403,7 +445,7 @@ static func _cleanup_stale_base(cur_base: int) -> void:
 
 ## 现在登记着的当前底包补丁编号（没有或底包不符为 0；底包不符时自动清理过期登记与旧底包补丁）。
 static func registered_code(expected_base := -1) -> int:
-	var cur = _read_json(state_path())
+	var cur = _state()
 	if typeof(cur) != TYPE_DICTIONARY:
 		return 0
 	var want := expected_base if expected_base > 0 else XUpdateClient.base_code()
@@ -423,9 +465,9 @@ static func pending_code(expected_base := -1) -> int:
 	if c == running:
 		return 0
 	# T500：若登记已 confirmed=true 却在本次启动未能载入（例如补丁文件缺失/损坏），绝非待重启新补丁，清掉防死循环
-	var cur = _read_json(state_path())
+	var cur = _state()
 	if typeof(cur) == TYPE_DICTIONARY and cur.get("confirmed", false) == true and not BootPatchScript.result.get("loaded", false):
-		DirAccess.remove_absolute(state_path())
+		_drop_state()
 		return 0
 	return c
 
@@ -434,52 +476,71 @@ static func pending_code(expected_base := -1) -> int:
 ## 返回退回后登记的编号（0＝安装包自带）。登记改不成：告警、返回仍在用的编号、现场不动（rollback_failed＝true）。
 static func rollback(to_base := false, reason := "手动退回") -> int:
 	rollback_failed = false
-	var cur = _read_json(state_path())
+	var cur = _state()
 	if typeof(cur) != TYPE_DICTIONARY:
 		return 0
 	var prev = cur.get("prev")
 	var cur_base := XUpdateClient.base_code()
 	var back := 0
 	var saved := false
-	if not to_base and typeof(prev) == TYPE_DICTIONARY and prev.get("file") is String and (cur_base <= 0 or int(prev.get("base", -1)) == cur_base):
+	if not to_base and _own(prev) and prev.get("file") is String and (cur_base <= 0 or int(prev.get("base", -1)) == cur_base):
 		prev["confirmed"] = true
 		prev["prev"] = null
 		saved = _save_state(prev)
 		back = int(prev.get("code", 0))
 	else:
-		saved = DirAccess.remove_absolute(state_path()) == OK
+		saved = _drop_state()
 	if not saved:
 		rollback_failed = true
 		push_warning("退回失败：登记改不成 " + state_path())
 		return int(cur.get("code", 0))
-	var note := FileAccess.open(dir.path_join(BootPatchScript.ROLLED_BACK_NAME), FileAccess.WRITE)
-	if note:
-		note.store_string(JSON.stringify({"code": int(cur.get("code", 0)), "reason": reason}))
-		note.close()
+	_save_state({"code": int(cur.get("code", 0)), "reason": reason}, dir.path_join(BootPatchScript.ROLLED_BACK_NAME))
 	return back
 
 
 ## 先写临时文件、核对无误再改名盖上：写不进时原登记一个字节都不动。
-static func _save_state(st: Dictionary) -> bool:
-	var tmp := state_path() + ".tmp"
+static func _save_state(st: Dictionary, path := state_path()) -> bool:
+	_state(path)  # 旁边留着完整的先归位，别被这次的临时文件盖掉
+	var tmp := path + ".tmp"
 	var text := JSON.stringify(st)
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(text)
 	f.close()
-	if FileAccess.get_file_as_string(tmp) == text and DirAccess.rename_absolute(tmp, state_path()) == OK:
+	if FileAccess.get_file_as_string(tmp) != text:
+		DirAccess.remove_absolute(tmp)
+		return false
+	if DirAccess.rename_absolute(tmp, path) == OK:
 		return true
-	DirAccess.remove_absolute(tmp)
+	if FileAccess.file_exists(path):  # Windows 改名先删旧的：旧的已经没了就留着 tmp，下次接上（_state、BootPatch.settle）
+		DirAccess.remove_absolute(tmp)
 	return false
+
+
+## 读登记或退回提示；正名没了或坏了、旁边的 .tmp 完整就先接上（同 BootPatch.settle；旧底包里的 BootPatch 没有那个函数，这里自带）。
+## 只对 active.json 按 edition 过滤另一版（T989），退回提示 rolled_back.json 不带 edition，不过滤。
+static func _state(path := state_path()) -> Variant:
+	var tmp := path + ".tmp"
+	if typeof(_read_json(tmp)) == TYPE_DICTIONARY and typeof(_read_json(path)) != TYPE_DICTIONARY:
+		DirAccess.rename_absolute(tmp, path)
+	var st = _read_json(path)
+	return null if path == state_path() and typeof(st) == TYPE_DICTIONARY and not _own(st) else st
+
+
+static func _drop_state(path := state_path()) -> bool:
+	var tmp := path + ".tmp"
+	if FileAccess.file_exists(tmp) and DirAccess.remove_absolute(tmp) != OK:
+		return false
+	return DirAccess.remove_absolute(path) == OK
 
 
 ## 自动退回后留下的提示（读一次就删）：{"code", "reason"}；没有返回空字典。
 static func take_rollback_notice() -> Dictionary:
 	var p := dir.path_join(BootPatchScript.ROLLED_BACK_NAME)
-	var d = _read_json(p)
+	var d = _state(p)
 	if FileAccess.file_exists(p):
-		DirAccess.remove_absolute(p)
+		_drop_state(p)
 	return d if typeof(d) == TYPE_DICTIONARY else {}
 
 

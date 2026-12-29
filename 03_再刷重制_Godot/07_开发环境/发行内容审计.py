@@ -219,12 +219,31 @@ def rules_problems(path: Path) -> list:
     return out
 
 
+def custom_features(binary: bytes) -> list:
+    """project.binary 里的导出特征（预设的 custom_features）；没有返回 []。"""
+    key = b'_custom_features'
+    at = binary.find(key)
+    if at < 0:
+        return []
+    at += len(key)
+    _vlen, kind, n = struct.unpack('<III', binary[at:at + 12])
+    if kind & 0xff != 4:  # Variant::STRING
+        raise ValueError('project.binary 的导出特征认不出来')
+    return [x.strip() for x in binary[at + 12:at + 12 + n].decode('utf-8').split(',') if x.strip()]
+
+
+def edition_problems(path: Path) -> list:
+    """T989：西游正式包不许带启封独立包的导出特征 qifeng_edition（带了就开机进启封、存档换目录）。补丁里没有 project.binary，算没问题。"""
+    got = read_files(path, lambda n: n == 'project.binary')
+    return ['导出特征带 qifeng_edition：这是启封独立包，不是西游版' for d in got.values() if 'qifeng_edition' in custom_features(d)]
+
+
 def audit(path: Path, scripts: list = None) -> list:
     """包里不许有的文件和没换成空壳的天启篇脚本（空＝干净）。读不了也算问题，不当成干净。"""
     try:
         got = names(path)
         bad = sorted({n.removeprefix('res://') for n in got if denied(n)})
-        return bad + stub_problems(path, scripts) + rules_problems(path)
+        return bad + stub_problems(path, scripts) + rules_problems(path) + edition_problems(path)
     except Exception as e:  # noqa: BLE001
         return [f'{Path(path).name}：读不了包内名单（{e}）']
 

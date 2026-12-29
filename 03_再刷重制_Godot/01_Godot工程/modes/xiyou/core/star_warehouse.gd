@@ -62,7 +62,7 @@ static func ensure_loaded() -> void:
 	_pending = []
 	_dirty = false
 	seal_failed = false
-	if not FileAccess.file_exists(p):
+	if XSaveSeal.missing(p):
 		return
 	var r := XSaveSeal.read(p)
 	if str(r.status) == "failed":
