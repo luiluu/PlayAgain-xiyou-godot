@@ -26,8 +26,24 @@ const BOOK_SHELF_FIRST := 1488
 const BOOK_DIFFICULTIES := ["jiusi", "lianyu", "zhengdao"]
 
 const MAP := 4
-## 删（D138）：3／16／35 包甲、乙已下架，这里一并列上，回退时只回本卡
-const DELETED := [3, 9, 11, 16, 26, 35, 41, 42, 45, 46, 47, 51, 52, 53, 55, 57, 58, 59, 67, 68]
+## 删（D138／T969）：3／16／35 包甲、乙已下架，63 特殊体型药水鸟启封清理，这里一并列上，回退时只回本卡
+const DELETED := [3, 9, 11, 16, 26, 35, 41, 42, 45, 46, 47, 51, 52, 53, 55, 57, 58, 59, 63, 67, 68]
+## T969（D554／D560）：关联房间清理（只在启封隐藏，不动西游档与原地图数据；训练室／符石大厅等不封门）
+## 18 知识厅堂：废话路人(3/4/8)、彩蛋鸟(9)
+## 132 兑换大厅：只剩魂灯的老太(4，魂灯挪到阿卡拉)、4个空商店(8/10/11/16)、宝珠商人(9)、重复武士(13)、节日快乐漏洞(14)
+## 149 无尽矿洞：五小猫彩蛋(33)
+## 195 魔塔外围：永远不出的兔兔与养兔人(1~5/9~12)、抓宠入口(21)、传承强化水晶(23)
+## 204 8号当铺：2个天道使者(3/4)
+const ROOM_DELETED := {
+	18: [3, 4, 8, 9],
+	132: [4, 8, 9, 10, 11, 13, 14, 16],
+	149: [33],
+	195: [1, 2, 3, 4, 5, 9, 10, 11, 12, 21, 23],
+	204: [3, 4],
+}
+const AKARA_EVENT := 6
+const AKARA_ITEM_SHELF_FIRST := 1
+const SOUL_LAMP_ITEM := 188
 ## 并：源 → 宿主（19→15、65→54、66→27 的宿主本身不接：15 原版最后一页无条件空页、整件从不出现；
 ## 65、66 在 O-410 已下架、仙道模式已并进 54；27 是踩上去就传送的门，不弹选单）
 const MERGED := {
@@ -79,7 +95,11 @@ static func on(s) -> bool:
 # ---- 事件隐藏（MVEvent._is_hidden_event）----
 
 static func hides(map_id: int, event_id: int) -> bool:
-	if map_id != MAP or not on(XState.current):
+	if not on(XState.current):
+		return false
+	if ROOM_DELETED.has(map_id) and (ROOM_DELETED[map_id] as Array).has(event_id):
+		return true
+	if map_id != MAP:
 		return false
 	if DELETED.has(event_id) or MERGED.has(event_id):
 		return true
@@ -91,6 +111,12 @@ static func hides(map_id: int, event_id: int) -> bool:
 # ---- 货单（MVInterpreter 302）----
 
 static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
+	if on(s) and map_id == MAP and event_id == AKARA_EVENT \
+			and goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == AKARA_ITEM_SHELF_FIRST) \
+			and not goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == SOUL_LAMP_ITEM):
+		var akara_out := goods.duplicate()
+		akara_out.append([0, SOUL_LAMP_ITEM, 0, 0])
+		return akara_out
 	if not SHELF_2230_V10 or map_id != MAP or event_id != BOOK_EVENT or s == null or not XTianqi.active(s) \
 			or not BOOK_DIFFICULTIES.has(str(s.flags.tianqi.get("difficulty", ""))) or not XTianqiGeneralBooks.on(s) \
 			or not goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == BOOK_SHELF_FIRST) \

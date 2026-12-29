@@ -33,6 +33,7 @@ func _run() -> void:
 	XConfig.whisper_mark("rift4")   # 漩涡四阶段过场（XRift，Map4 EV208：rift3 看过后下一次进大厅就播，T708）同样占住大厅，一并记成看过
 	_lists()
 	_hidden()
+	_rooms_clean()
 	_altar()
 	_healing_skill()
 	await _hall_text()
@@ -74,9 +75,9 @@ func _page_of(map_id: int, event_id: int) -> int:
 	return p
 
 
-## 一、D138 与 D554：宿主不在删并名单里
+## 一、D138 与 D554／T969：宿主不在删并名单里
 func _lists() -> void:
-	_check("deleted_20", XTianqiHall.DELETED.size() == 20, XTianqiHall.DELETED)
+	_check("deleted_21", XTianqiHall.DELETED.size() == 21, XTianqiHall.DELETED)
 	_check("merged_12", XTianqiHall.MERGED.size() + [XTianqiHall.ALTAR_EVENT].size() == 12 and not XTianqiHall.MERGED.has(XTianqiHall.ALTAR_EVENT), XTianqiHall.MERGED.keys())  # 48 并 73 改为祭坛入口专门处理
 	_check("no_overlap", XTianqiHall.DELETED.all(func(id): return not XTianqiHall.MERGED.has(id)))
 	var hosts := XTianqiHall.MERGED.values()
@@ -111,6 +112,44 @@ func _hidden() -> void:
 		var c: Dictionary = last.conditions
 		_check("recruit_%d_dead_in_original" % id, not (c.switch1Valid or c.switch2Valid or c.variableValid or c.selfSwitchValid or c.itemValid or c.actorValid) \
 			and (last.list as Array).all(func(x): return int(x.code) == 0))
+
+
+func _rooms_clean() -> void:
+	var s := Kit.new_game("jiusi")
+	var hidden_bad := []
+	for mid in XTianqiHall.ROOM_DELETED:
+		for eid in XTianqiHall.ROOM_DELETED[mid]:
+			if not XTianqiHall.hides(int(mid), int(eid)) or _page_of(int(mid), int(eid)) != -1:
+				hidden_bad.append([mid, eid])
+	_check("t969_room_deleted_hidden", hidden_bad.is_empty(), hidden_bad)
+	_check("t969_ev63_hidden", XTianqiHall.hides(4, 63) and _page_of(4, 63) == -1)
+	# 保留事件（含不封门与核心 NPC）
+	var kept := {18: [1, 2, 6, 10], 132: [1, 2, 6, 7, 12, 15], 149: [1, 2], 195: [6, 7, 8, 13, 14, 16, 17, 18, 19, 20], 204: [1, 2]}
+	var kept_bad := []
+	for mid in kept:
+		for eid in kept[mid]:
+			if XTianqiHall.hides(int(mid), int(eid)):
+				kept_bad.append([mid, eid])
+	_check("t969_kept_not_hidden", kept_bad.is_empty(), kept_bad)
+	# 阿卡拉道具店追加 188 魂灯，技能书店不追加，不重复追加
+	var akara_items := [[0, 1, 0, 0, false], [0, 2, 0, 0]]
+	var akara_books := [[0, 1839, 0, 0, false], [0, 15, 0, 0]]
+	var got_items := XTianqiHall.shop_goods(s, 4, 6, akara_items)
+	_check("t969_akara_soul_lamp", got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 188), got_items)
+	_check("t969_akara_no_dup", XTianqiHall.shop_goods(s, 4, 6, got_items).size() == got_items.size())
+	_check("t969_akara_books_untouched", XTianqiHall.shop_goods(s, 4, 6, akara_books) == akara_books)
+	# 回退开关
+	XTianqiHall.ENABLED = false
+	_check("t969_rollback_rooms", not XTianqiHall.hides(132, 14) and not XTianqiHall.hides(4, 63) and XTianqiHall.shop_goods(s, 4, 6, akara_items) == akara_items)
+	XTianqiHall.ENABLED = true
+	# 西游档零变动
+	var plain := _plain_state()
+	var plain_bad := []
+	for mid in XTianqiHall.ROOM_DELETED:
+		for eid in XTianqiHall.ROOM_DELETED[mid]:
+			if XTianqiHall.hides(int(mid), int(eid)):
+				plain_bad.append([mid, eid])
+	_check("t969_plain_untouched", plain_bad.is_empty() and not XTianqiHall.hides(4, 63) and XTianqiHall.shop_goods(plain, 4, 6, akara_items) == akara_items, plain_bad)
 
 
 func _altar() -> void:
