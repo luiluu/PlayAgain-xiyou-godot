@@ -219,7 +219,7 @@ func _rollback_fail_cases(p9475: Dictionary, base: int) -> void:
 	await get_tree().process_frame
 	page._on_rollback()
 	page._on_rollback()
-	_check("T980 页面手动退回失败：不显示已退回、按钮说明没成功", page.state != XUpdatePage.ROLLED and page._rollback.text.contains("没成功"))
+	_check("T980 页面手动退回失败：不显示已退回、按钮说明没成功", page.state != XUpdatePage.ROLLED and page._rollback.text.contains("退回失败"))
 	page.close_page()
 	host.queue_free()
 	await get_tree().process_frame
@@ -404,6 +404,9 @@ func _run() -> void:
 	XUpdateInstall.ENABLED = false
 	got = await inst.download(_patch([_url("/a.pck")], data), base)
 	_check("开关关着不下载", got == "")
+	inst.write_failed = true
+	got = await inst.download(_patch([_url("/a.pck")], data), base)
+	_check("T980 早退前先清掉上一次的写盘失败标记", got == "" and not inst.write_failed)
 	XUpdateInstall.ENABLED = true
 	XUpdateInstall.allow_http_for_tests = false
 	_server.stop()

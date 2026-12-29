@@ -103,7 +103,8 @@ static func _append(dst: String, src: String) -> bool:
 	w.close()
 	r.close()
 	if ok and _file_size(dst) == old + total:
-		DirAccess.remove_absolute(src)
+		if DirAccess.remove_absolute(src) != OK:
+			FileAccess.open(src, FileAccess.WRITE)  # 删不掉就截成空，下次不会再接一遍
 		return true
 	push_warning("补丁续传写盘失败：" + dst)
 	if not existed:
@@ -140,11 +141,13 @@ func cancel() -> void:
 ## 下载并校验。patch：{code, size, sha256, urls}（XUpdateCheck.evaluate 给的）。成功返回正式文件路径，失败返回 ""。
 ## 已下的部分留着（取消、断网、关游戏都一样），下次接着下。
 func download(patch: Dictionary, base: int) -> String:
-	if busy or not ENABLED or not (XUpdateCheck.valid_patch(patch) or (allow_http_for_tests and patch.get("urls") is Array)):
+	if busy:
+		return ""
+	write_failed = false
+	if not ENABLED or not (XUpdateCheck.valid_patch(patch) or (allow_http_for_tests and patch.get("urls") is Array)):
 		return ""
 	busy = true
 	_cancelled = false
-	write_failed = false
 	DirAccess.make_dir_recursive_absolute(dir)
 	var total := int(patch["size"])
 	var sha := str(patch["sha256"]).to_lower()
