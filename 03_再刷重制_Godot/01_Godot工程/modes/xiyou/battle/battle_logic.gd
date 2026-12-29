@@ -4526,7 +4526,8 @@ func _execute_mp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 func _establish(u: XBattler, t: XBattler, r: Dictionary) -> void:
 	var ctx := _state_context(u, r.skill, t, r)
 	ctx.value = XStateEffects.run("respond", t, ctx)
-	XStateEffects.run("establish", u, ctx)
+	if not XTianqiAttackLine.is_tail(self):  # T977：尾击不跑出手者「每次命中后」的状态
+		XStateEffects.run("establish", u, ctx)
 	if r.has("extra") and not ESTABLISH_TRUE_POPUP:
 		r.popup_hp = r.extra[-1]
 
