@@ -203,6 +203,22 @@ static func cast_plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
 	return p
 
 
+## 外源多打的每个整套回几成平值 TP、MP（D567），小数向下取整；自带的套数全额，尾击不回
+const OUTER_GAIN_PCT := 50
+
+
+## 比例 rate 的外源份回多少平值；rate＝0 表示不是外源份
+static func outer_gain(rate: float, v: float) -> float:
+	if rate <= 0.0:
+		return v
+	return floorf(v * OUTER_GAIN_PCT / 100.0) if rate >= 1.0 else 0.0
+
+
+## 随机多目标的普攻（范围 3～6）：每打一套重抽一次还活着的目标（方案一.3）。一套之内有人倒了照原招跳过
+static func repicks(a, skill: Dictionary) -> bool:
+	return _mine(a, skill) and int(skill.get("scope", 1)) in [3, 4, 5, 6]
+
+
 ## 估伤、战力用：普攻折成几段全额的；别的招原样返回 n
 static func effective(a, skill: Dictionary, n: float) -> float:
 	if not _mine(a, skill) or XYomiJingliu._j_action(a, skill) or XYomiJingliu._yomi_action(a, skill) or XLiuying._action(a, skill):
@@ -214,9 +230,10 @@ static func effective(a, skill: Dictionary, n: float) -> float:
 static func speed_text(a) -> String:
 	var sk: Dictionary = a.attack_skill()
 	if XToji.own(a) and XToji.is_main(int(sk.get("id", 0))):
-		return "%d%%（整套伤害 +%s%%）" % [100, _num((toji_mult(a) - 1.0) * 100.0)]
+		var up := (toji_mult(a) - 1.0) * 100.0
+		return "100%" if is_zero_approx(up) else "100%%（整套伤害 +%s%%）" % _num(up)
 	if dawned(a, sk):
-		return "固定 1 次（破晓）"
+		return "固定 1 套（破晓）"
 	return "%d%%" % roundi(float(speed(a, sk)) / 100.0)
 
 
@@ -498,6 +515,8 @@ static func dawn(copy: Dictionary) -> Dictionary:
 
 ## 这一次结算能不能挂道法破甲：主动那一招直接打在敌人身上的伤害段。再次释放、反击、追加、溅射、派生都不挂
 static func pojia_hit(logic, u, skill: Dictionary, t) -> bool:
+	if is_tail(logic):
+		return false  # 尾击不挂
 	if not pojia_rule(logic) or not (t is XEnemy) or not t.is_alive() or not is_same(t, logic._direct_target):
 		return false
 	if XBattleLogic.is_item(skill) or not int(skill.get("damage", {}).get("type", 0)) in [1, 2, 5, 6] or XTianqiLedger.is_recast(logic):

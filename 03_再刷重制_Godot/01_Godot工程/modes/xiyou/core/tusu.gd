@@ -968,7 +968,7 @@ static func _preview(logic, u, skill: Dictionary, target) -> float:
 	var v := float(XDamage.calculate(skill, sub, target, {"preview": true, "critical": false, "vars": logic.vars()}).get("value", 0.0))
 	_sword_targets = keep  # 预览的横扫目标表记在临时行动上，不留
 	var hits: int = logic.alive(logic.enemies).size() if XSmartAI.scope_of(skill) in [2, 8, 10] else 1
-	return v * hits * maxf(1.0, float(XBattleLogic.attack_repeats(u, skill, 1)))
+	return v * hits * maxf(1.0, XTianqiAttackLine.effective(u, skill, float(XBattleLogic.attack_repeats(u, skill, 1))))
 
 
 ## T.hostAuto：持武者（不是超强者）自动战斗选的对敌伤害技能，比不过某个武装技能（统一伤害预览 ×1.1）就换成它，打 Boss 优先、血最多的敌人

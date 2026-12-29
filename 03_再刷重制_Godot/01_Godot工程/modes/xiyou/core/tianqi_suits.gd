@@ -1128,7 +1128,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		var enemy := dt as XEnemy
 
 		# 4a. #164 奥数璀璨：仅对主动直接施放的「奥术波动」类招式生效（派生／再释放／反击反射不触发二次余波与回蓝）
-		if not non_direct and _is_arcane_wave(skill):
+		if not non_direct and not tail and _is_arcane_wave(skill):
 			var ac := _active_sig_cfg(actor, "arcane")
 			if not ac.is_empty():
 				var mp_pct := int(ac.get("arcane_wave_mp_regen", 0))

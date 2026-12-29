@@ -72,6 +72,10 @@ var _list: Array = []
 var per_target := 1
 var extra_tail: Array = []
 var _ti := -1
+## T977 随机多目标的普攻：all_targets 先只有第一套（set_size 份），打完一套用 pick 抽下一套接在后面；set_size＝0 时照每个目标连着 per_target 份排
+var set_size := 0
+var pick := Callable()
+var pass_mult := 1  # XXiaoyao 合并结算时每份走几条 ACTION EFFECT
 ## 数值序列持有独立结果槽；嵌套时只共享当前战斗的Boss域。
 var _resources: XResourceContext
 ## T225 逐段结算：主行动的根序列才有（XBattleStream），每条 ACTION EFFECT 前停下等画面演到
@@ -132,7 +136,7 @@ func run() -> Array:
 		if _seq_open:
 			_phase_entered = true
 			logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
-		if extra_tail.is_empty() and (per_target == 1 or not XTianqiAttackLine.on()) and XXiaoyao.compact_active(logic, user, skill) and (phase == "whole" or phase == "target"):
+		if XXiaoyao.compact_active(logic, user, skill) and (phase == "whole" or phase == "target"):
 			if XXiaoyao.run_compact_phase(self, phase, list):
 				continue
 		if phase == "target":
@@ -150,6 +154,8 @@ func run() -> Array:
 				_run_list(list)
 				if _break:
 					break
+				if set_size > 0 and _ti == all_targets.size() - 1:
+					_next_set()
 		else:
 			_run_list(list)
 	XXiaoyao.end_action(logic)
@@ -274,8 +280,8 @@ func _command(name: String, args: Array) -> void:
 		if not XToji.effects(self, args):  # 甚尔 actionActionEffect 包装：主技能在第一条里逐段打完，之后的不打
 			_action_effect(args)
 		return
-	if _phase == "target" and _extra_at(_ti) > 0.0 and name != "IMMORTAL" and STATE_CMD.search(name) != null and (_extra_at(_ti) < 1.0 or name.begins_with("TP") or name.begins_with("MP")):
-		return  # T977：目标段每份都跑一遍；尾击那份不挂状态、不回血，外源的份都不再给平值 TP、MP
+	if _phase == "target" and _extra_at(_ti) > 0.0 and _extra_at(_ti) < 1.0 and name != "IMMORTAL" and STATE_CMD.search(name) != null:
+		return  # T977：目标段每份都跑一遍；尾击那份不挂状态、不回血回能
 	if name == "ACTION COMMON EVENT":
 		if XTianqiLedger.is_recast(logic):
 			return
@@ -457,7 +463,7 @@ func _action_effect(args: Array) -> void:
 		var rate := _extra_at(at)
 		logic._extra_seg = int(sk.get("id", 0)) if rate > 0.0 else 0
 		logic._extra_rate = rate
-		logic._seg_set = at % per_target / per_set if at >= 0 else 0
+		logic._seg_set = _set_of(at, per_set)
 		var prev_gear = logic._gear_seg_user
 		logic._gear_seg_user = user if GEAR_SEG_NO_TP and GEAR_SEG_SKILLS.has(int(skill.get("id", 0))) and _in_gear_if() else null
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t).filter(func(x): return not (x is Dictionary and x.has("tail_void"))))
@@ -471,9 +477,30 @@ func _action_effect(args: Array) -> void:
 		logs.append_array(got)
 
 
+## 打完一套，再抽一套还活着的接在后面；抽不到就到此为止。前面的目标挂着 IMMORTAL 的话新抽到的也挂上（收尾时一起解除）
+func _next_set() -> void:
+	if all_targets.size() / set_size * XTianqiAttackLine.set_len(user, skill) >= per_target:
+		return
+	var immortal := all_targets.any(func(t): return t.immortal)
+	for t in pick.call():
+		for i in XTianqiAttackLine.set_len(user, skill):
+			t.immortal = t.immortal or immortal
+			all_targets.append(t)
+
+
+## all_targets 的第 at 份是第几套（0 起）
+func _set_of(at: int, per_set: int) -> int:
+	if at < 0:
+		return 0
+	return at / set_size if set_size > 0 else at % per_target / per_set
+
+
 ## all_targets 的第 at 份是多打的那一段时的伤害比例，不是为 0
 func _extra_at(at: int) -> float:
-	var i := at % per_target - (per_target - extra_tail.size()) if at >= 0 else -1
+	var i := -1
+	if at >= 0:
+		var copy := at / set_size * XTianqiAttackLine.set_len(user, skill) if set_size > 0 else at % per_target
+		i = copy - (per_target - extra_tail.size())
 	return float(extra_tail[i]) if i >= 0 else 0.0
 
 
@@ -616,6 +643,8 @@ func _modify(kind: String, name: String, list: Array, spec := "") -> void:
 			continue  # 天启篇：卡里按目标生命比例扣血的招对首领无效（曹操枭雄霸气、希格雯心意注射）
 		var base: float = t.mhp if kind == "HP" else (t.mmp if kind == "MP" else t.max_tp())
 		var v := js_parse_int(base * change * 0.01 if percent else change)
+		if _phase == "target" and v > 0.0 and kind != "HP":
+			v = XTianqiAttackLine.outer_gain(_extra_at(_ti), v)  # D567：外源多打的整套回一半
 		if kind == "HP" and v < 0.0 and not percent and not is_same(t, user):  # T889（D511）：动作序列里写死扣多少血的过一次抗性（按生命比例的不过）
 			var pass_mult := XTianqiResist.mech_rate(logic, user, t, "seq:%d" % int(skill.get("id", 0)))
 			if pass_mult != 1.0:

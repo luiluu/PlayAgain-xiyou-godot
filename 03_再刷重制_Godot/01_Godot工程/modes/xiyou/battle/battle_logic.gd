@@ -3190,8 +3190,12 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 			guided = shaped.targets
 			logs.append_array(shaped.logs)
 		XTianqiSkills.set_main(self, u, skill, chosen, guided)  # T642 天启篇全体招主副分算：定主目标（不分主副的招不做事）
+		var per := XTianqiAttackLine.set_len(u, skill)
+		var pick := Callable()
+		if times > per and shaped.is_empty() and XTianqiAttackLine.repicks(u, skill):  # T977：先只排第一套，后面每套打到时再抽
+			pick = _repick.bind(u, skill, chosen, forcing)
 		for t in guided:
-			for i in range(maxi(1, times)):
+			for i in range(per if pick.is_valid() else maxi(1, times)):
 				list.append(t)
 		XSmartAI.note_revive(self, u, skill, list)  # O-628（T331）：真出手才记这回合救的是谁（同回合同一个倒下的人只派一次）
 		XAlienBattle.set_heal_targets(skill, list.size())  # 逆祷治疗按目标数（含重复）分摊
@@ -3206,10 +3210,10 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times - int(line.rest), guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 		XTianqiAbyssWeapons.note_exec(self, u, skill)  # T931：最终那一招
-		if list.size() != guided.size() * maxi(1, times):
+		if not pick.is_valid() and list.size() != guided.size() * maxi(1, times):
 			extra = []  # 甚尔主技能把目标收成一个、自己排段，由 XToji.effects 标
 		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary, extra)
-		cast_sequence(u, skill, list, logs, forcing, stream_root, extra, maxi(1, times))
+		cast_sequence(u, skill, list, logs, forcing, stream_root, extra, maxi(1, times), pick)
 		XTianqiAffixBattle.note_cast_done(self, plan)
 		return logs
 	var repeats := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, int(skill.get("repeats", 1))))))))
@@ -3239,18 +3243,32 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XTianqiBreaker.note_exec(self, u, skill, repeats - int(line.rest), targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 	XTianqiAbyssWeapons.note_exec(self, u, skill)  # T931：最终那一招
 	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary, extra)
-	cast_segments(u, skill, targets, repeats, logs, extra)
+	var per := XTianqiAttackLine.set_len(u, skill)
+	if repeats > per and shaped.is_empty() and XTianqiAttackLine.repicks(u, skill):  # T977：一套一套打，第二套起重抽还活着的
+		for k in repeats / per:
+			var cut := k * per - (repeats - extra.size())  # 这一套在外源份里从第几段起
+			cast_segments(u, skill, targets if k == 0 else _repick(u, skill, chosen, forcing), per, logs, extra.slice(cut, cut + per) if cut >= 0 else [], k)
+	else:
+		cast_segments(u, skill, targets, repeats, logs, extra)
 	XTianqiAffixBattle.note_cast_done(self, plan)
 	return logs
 
 
+## 随机多目标的普攻再抽一套：没有活着的敌人、出手者倒了就不抽
+func _repick(u: XBattler, skill: Dictionary, chosen: XBattler, forcing: bool) -> Array:
+	return [] if u.is_dead() or alive(enemies).is_empty() else _guided_targets(u, skill, chosen, forcing)
+
+
 ## 首放和再放共用的出手段（T826 R1）。extra＝每个目标最后几段是多打的，逐段比例（T863；斩风 0.5）、_per_target＝targets 里每个目标连着几份；
 ## 序列路交给 seq.per_target／seq.extra_tail 标段（T838 R1），再放从首放计划取同一个数
-func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false, extra := [], _per_target := 1) -> void:
+func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false, extra := [], _per_target := 1, pick := Callable()) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	var seq := XActionSequence.create(self, u, skill, targets)
 	seq.per_target = maxi(1, _per_target)
 	seq.extra_tail = extra
+	if pick.is_valid():
+		seq.set_size = targets.size()
+		seq.pick = pick
 	seq.forcing = forcing
 	if stream_root:
 		seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
@@ -3260,7 +3278,7 @@ func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, 
 
 
 ## extra 同上：段循环里最后 extra.size() 段标 _extra_seg、_extra_rate
-func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array, extra := []) -> void:
+func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array, extra := [], set_from := 0) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	var per_set := XTianqiAttackLine.set_len(u, skill)
 	for t0 in targets:
@@ -3288,7 +3306,7 @@ func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int,
 			var at := i - (maxi(1, repeats) - extra.size())
 			_extra_seg = int(skill.get("id", 0)) if at >= 0 else 0
 			_extra_rate = float(extra[at]) if at >= 0 else 1.0
-			_seg_set = i / per_set
+			_seg_set = set_from + i / per_set
 			logs.append_array(mark_views(_invoke(u, skill, seg).filter(func(x): return not (x is Dictionary and x.has("tail_void")))))
 			_seg_set = 0
 			_extra_seg = prev_seg
@@ -4335,8 +4353,9 @@ func _push_row_state(b: XBattler, id: int) -> void:
 ## Game_Action.applyItemUserEffect：行动者得 floor(tpGain × tcr)（gainSilentTp）
 func _user_tp_gain(u: XBattler, skill: Dictionary) -> void:
 	var resources := _operation_resources(u)  # 防御支不经 _apply，没有本次行动的资源上下文
-	var more := _gear_seg_user != null and is_same(u, _gear_seg_user) or not _extra_hit.is_empty() and is_same(u, _extra_hit.u)  # T977：外源攻击速度多出来的份（全额的、尾击）不再各回一次 TP
-	var gain := 0.0 if more else floorf(float(skill.get("tpGain", 0)) * u.tcr)  # T928：装备追加的段数不额外回 TP
+	var gain := 0.0 if _gear_seg_user != null and is_same(u, _gear_seg_user) else floorf(float(skill.get("tpGain", 0)) * u.tcr)  # T928：装备追加的段数不额外回 TP
+	if not _extra_hit.is_empty() and is_same(u, _extra_hit.u):
+		gain = XTianqiAttackLine.outer_gain(float(_extra_hit.rate), gain)  # D567：外源多打的整套回一半，尾击不回
 	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, gain))  # 天启篇饥荒线：熬夜者
 	_finish_lifecycle_operation(resources, u)
 

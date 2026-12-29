@@ -677,8 +677,9 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	var dmg_skill := _is_dmg_skill(skill)
 	var immune := XTianqiElements.immune_hit(logic, u, skill, t, r)
 
+	var tail := XTianqiAttackLine.is_tail(logic)  # T977：尾击只认击倒
 	# 2O 连携记账：任何我方角色有效命中敌人即登记本回合打过该目标
-	if batch_on("2O", logic.state) and is_foe and dmg_skill and not immune:
+	if not tail and batch_on("2O", logic.state) and is_foe and dmg_skill and not immune:
 		var th: Dictionary = st.get("turn_hit_by", {})
 		var arr: Array = th.get(t, [])
 		if not arr.has(u):
@@ -687,7 +688,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 			st.turn_hit_by = th
 
 	# 2O 致密（咬住）：记录本行动命中的敌人目标（在 end_action 按行动叠 1 层或换目标清零）
-	if batch_on("2O", logic.state) and is_foe and dmg_skill and not immune and sig == "bite":
+	if not tail and batch_on("2O", logic.state) and is_foe and dmg_skill and not immune and sig == "bite":
 		var bt: Array = st.get("act_bite_targets", [])
 		if not bt.has(t):
 			bt.append(t)
@@ -702,8 +703,8 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 			pend.append({"user": u, "target": t})
 			st.burial_pending = pend
 
-	if XTianqiAttackLine.is_tail(logic):
-		return  # T977：尾击只认击倒
+	if tail:
+		return
 
 	# 2N 捆仙绳：命中单体束缚 1 回合（普通敌无法行动 1 回合；首领敏捷 -20%，1 回合；仅合法首放生效）
 	if batch_on("2N", logic.state) and is_foe and is_rope_skill(skill) and t.is_alive() and int(st.get("rope_cast_seq", -1)) == seq:

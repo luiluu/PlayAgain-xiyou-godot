@@ -187,7 +187,7 @@ func _half_real() -> void:
 			var v := _on(rows, 0, id)
 			var rest := rows.filter(func(r): return r[1] != 0 or r[0] != id)
 			seen += v.size()
-			if v.is_empty() or not v.all(func(x): return x > 0.97 and x < 1.0 if i == 0 else x == 1.0) or not rest.all(func(r): return r[2] == -1.0 or r[2] > 0.97):
+			if v.is_empty() or not v.all(func(x): return x > 0.97 and x < 1.0 if i == 0 else x == 1.0) or not rest.all(func(r): return r[2] == -1.0 or r[2] > 0.97 and r[2] <= 1.0):
 				bad.append([sd, rows])
 		_check("half.toji.%d" % id, bad.is_empty() and seen > 0, bad.slice(0, 2))
 		var tc := _ratio(XToji.ACTOR, "zhanfeng", [_e("combo")], 37, func(lg, a): return lg.act(a, XDB.rec("Skills", id), lg.enemies[0]))

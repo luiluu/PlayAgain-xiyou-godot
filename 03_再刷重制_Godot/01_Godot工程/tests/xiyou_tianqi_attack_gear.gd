@@ -155,13 +155,13 @@ func _support() -> void:
 			ally.tp = 0.0
 			ally.hp = 1.0
 			var tcr := ally.sparam(5) if ally.has_method("sparam") else 1.0
-			lg.act(a, sk, ally)
-			return [XBattleLogic.attack_repeats(a, sk, 1), roundi(ally.tp), ally.hp, ally.mhp, tcr]
+			var logs := lg.act(a, sk, ally)
+			return [XBattleLogic.attack_repeats(a, sk, 1), roundi(ally.tp), ally.hp, ally.mhp, tcr, logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a)).size()]
 		var one: Array = run.call()
 		if int(p[0]) == 1390:
 			_check("support.1390.one_charge", one[0] == 1 and one[1] > 0 and one[1] < 2 * roundi(35.0 * float(one[4])), one)
 		else:
-			_check("support.1748.one_heal", one[0] == 1 and one[2] > 1.0, one)
+			_check("support.1748.one_heal", one[0] == 1 and one[2] > 1.0 and one[5] == 1, one)
 
 
 func _refine() -> void:

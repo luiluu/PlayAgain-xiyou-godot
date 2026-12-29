@@ -549,7 +549,7 @@ static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dic
 		over = maxf(0.0, float(r.get("hp", 0.0)) + float(r.get("orb_lethal_net", 0.0)) - hp_before)  # 焚雷／影猎附伤补的刀跟这一下合着算（T600）
 		if not f.is_empty():
 			f.over[t] = [over, int(t.life_no)]
-	var main: bool = not f.is_empty() and bool(f.main) and f.skill is Dictionary and int(f.skill.get("id", -1)) == int(skill.get("id", 0)) and direct != false
+	var main: bool = not f.is_empty() and bool(f.main) and f.skill is Dictionary and int(f.skill.get("id", -1)) == int(skill.get("id", 0)) and direct != false and not XTianqiAttackLine.is_tail(logic)
 	if XTianqiAttackLine.is_tail(logic) and t.hp > 0.0:
 		return  # T977：尾击没打倒人就不算命中一次
 	if LISTENERS.is_empty():
