@@ -9,8 +9,11 @@ const SAVE_EVERY := 5
 const HP_UP := 5.0e12               # 比攻击高五十倍：中了魅惑、混乱互打时也不能一刀打死自己人
 const ATK_UP := 1.0e11
 const HELP_MAX := 1.0e13
+## 塔门进 20 层直接到这张图，不再打拦路的敌群（T988）
+const FLOOR20_MAP := 116
+const GATE_TROOP := 453
 ## 开局福利：[宿主事件号, 选单条目]。每样跑两趟，第二趟还能领到同样的东西就记「重复给」
-const WELFARE := [[1, "开局补给"], [1, "滑稽币"], [1, "强者证明的奖励"], [1, "寻宝诀下篇"], [6, "限时免费治疗"]]
+const WELFARE := [[101, "开局补给"], [101, "寻宝诀下篇"], [6, "限时免费治疗"]]
 ## 存读对比不看的：在线秒数、存档次数、读档时重取的抽奖随机流、一直在走动的大厅路人、画面淡入的计时
 const SAVE_IGNORE := ["playSeconds", "saveCount", "lotteryRandom", "mapEvents", "screen"]
 ## 断点种类的编号（云端结果只带编号）
@@ -142,6 +145,10 @@ func _open_row(st: XState) -> void:
 func _check_floor(st: XState, done: int, now: int) -> void:
 	if now != done + 1:
 		_issue("层数", "打完第 %d 层，层数变成 %d" % [done, now])
+	if done == 20 and not _row.is_empty():
+		var trips: Array = _row.maps.filter(func(m): return int(m) != LOBBY)
+		if trips.is_empty() or int(trips[0]) != FLOOR20_MAP or _row.battles.any(func(b): return int(b.troop) == GATE_TROOP):
+			_issue("走不到", "进 20 层没有直接到地图 %d：到过 %s，打过敌群 %s" % [FLOOR20_MAP, str(_row.maps), str(_row.battles.map(func(b): return int(b.troop)))], "gate20")
 	if XTianqi.line_of(st) == "" or done < 6:
 		return
 	var want: Array = ["seal_%s_opening" % line]
@@ -255,7 +262,11 @@ func _choice_override(choices: Array) -> int:
 		return 0
 	if _intent != "welfare" or _welfare_now.is_empty():
 		return -1
-	if choices.has(XTianqiHall.LEAVE):
+	if _welfare_now[2] and choices.has(XTianqiWelfare.BACK):
+		return choices.find(XTianqiWelfare.BACK)
+	if int(_welfare_now[0]) == XTianqiWelfare.EVENT_ID and choices.has(XTianqiHall.LEAVE):
+		return choices.find(XTianqiHall.LEAVE) if _welfare_now[2] else 0   # 方桌执事：先进「赠礼」那一项，条目在下一层
+	if choices.has(XTianqiHall.LEAVE) or choices.has(XTianqiWelfare.BACK):
 		for i in choices.size():
 			if str(choices[i]).contains(str(_welfare_now[1])):
 				_welfare_now[2] = true

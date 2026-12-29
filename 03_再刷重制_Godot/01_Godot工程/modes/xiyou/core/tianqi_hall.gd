@@ -18,6 +18,13 @@ extends RefCounted
 
 static var ENABLED := true
 static var SHELF_2230_V10 := true
+## T988／D566：塔门 EV036 进 20 层照别的层直接传送，拦路的天才灵魂（对话、灵魂结晶、敌群 453）不出。
+## 原版放行时开的 686 号开关只给这扇门自己的第 3 页用（跳过拦路），不再拦也就不用开。false 回到原版拦路
+static var FLOOR20_FREE := true
+
+const TOWER_DOOR := 36
+const FLOOR_VAR := 20
+const FLOOR20_MOVE := [0, 116, 17, 27, 8, 0]
 
 const BOOK_EVENT := 61
 const BOOK_ITEM := 2230
@@ -74,6 +81,24 @@ const LEAVE := "离开"
 
 static func on(s) -> bool:
 	return ENABLED and s != null and XTianqi.active(s)
+
+
+## XDB.map 读入大厅时改塔门的 20 层分支（换档重读由 XTianqiWelfare.cache_stale 管，两边都只看 on）
+static func patch_map(map_id: int, data) -> void:
+	if map_id != MAP or not FLOOR20_FREE or not on(XState.current) or not data is Dictionary:
+		return
+	for page in data.events[TOWER_DOOR].pages:
+		var list: Array = page.list
+		var at := list.find_custom(func(c): return int(c.code) == 111 and c.parameters.slice(0, 5).map(func(v): return int(v)) == [1, FLOOR_VAR, 0, 20, 0])
+		if at < 0:
+			continue
+		var indent := int(list[at].indent)
+		var end := at + 1
+		while int(list[end].indent) > indent:
+			end += 1
+		page.list = list.slice(0, at + 1) + [
+			{"code": 201, "indent": indent + 1, "parameters": FLOOR20_MOVE.duplicate()},
+			{"code": 0, "indent": indent + 1, "parameters": []}] + list.slice(end)
 
 
 # ---- 事件隐藏（MVEvent._is_hidden_event）----

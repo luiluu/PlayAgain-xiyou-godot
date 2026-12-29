@@ -4,7 +4,8 @@ extends Node
 ## 二、七印祭坛入口 EV048：没有一印揭开时不出（天顶剑提示作废），揭开后出；
 ## 三、治愈辅 5978 全工程只有 EV057 一处学习入口，天启篇 EV057 不出；五只猫（110～114）数据不动；
 ## 四、合并选单：治疗（免费冷却、付费扣钱）、卡勒斯的赠礼领后留档、名单挪到改版向导、讨债人并进赌桌、招募／商店分组／传送的宿主不接；
-## 五、真地图（XMapScene）里跑宿主选单，功能照旧。
+## 五、真地图（XMapScene）里跑宿主选单，功能照旧；
+## 六、塔门 EV036 进 20 层不再拦路（T988）。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const CATS := [110, 111, 112, 113, 114]
@@ -37,6 +38,7 @@ func _run() -> void:
 	_healing_skill()
 	await _hall_text()
 	await _live(kit)
+	await _floor20()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -171,6 +173,50 @@ func _event(map: XMapScene, id: int) -> MVEvent:
 		if e.event_id == id:
 			return e
 	return null
+
+
+## 六、T988／D566：塔门进 20 层跟别的层一样直接传进去；西游档数据不变
+func _floor20() -> void:
+	_plain_state()
+	var plain := JSON.stringify(_ev(4, 36))
+	var raw: Dictionary = XDB.load_json("maps/Map004.json").events[36]
+	XTextFix.patch_map(4, {"events": range(36).map(func(_i): return null) + [raw]})
+	_check("floor20_plain_untouched", plain == JSON.stringify(raw) and plain.contains("天才灵魂") and plain.contains("453"))
+	for start in [[19, 47], [20, 116], [21, 117]]:
+		for page in 2:
+			var s := Kit.new_game("jiusi")
+			s.map_id = 4
+			s.x = 14
+			s.y = 25
+			s.set_variable(20, int(start[0]))
+			if page == 1:
+				s.self_switches["4,36,A"] = true
+			var map := XMapScene.new()
+			add_child(map)
+			for _f in 300:
+				await get_tree().process_frame
+				if map.player != null and map.map_id == 4 and not map.busy:
+					break
+			var id := "%d_%d" % [int(start[0]), page]
+			_check("floor%s_page" % id, _page_of(4, 36) == page, _page_of(4, 36))
+			XMessageBox.auto_answers = [0]
+			XMessageBox.transcript.clear()
+			await map.run_event(_event(map, 36))
+			for _f in 300:
+				if map.map_id == int(start[1]) and not map.busy:
+					break
+				await get_tree().process_frame
+			_check("floor%s_arrive" % id, map.map_id == int(start[1]) and s.map_id == int(start[1]), [map.map_id, s.map_id])
+			_check("floor%s_quiet" % id, not "\n".join(XMessageBox.transcript).contains("天才灵魂") and not s.switches.get(686, false), XMessageBox.transcript)
+			map.queue_free()
+			await get_tree().process_frame
+	var list_text := JSON.stringify(_ev(4, 36))
+	_check("floor20_no_fight", not list_text.contains("天才灵魂") and not list_text.contains("453"))
+	XTianqiHall.FLOOR20_FREE = false
+	XDB._tables.erase("map:4")
+	_check("floor20_switch_off", JSON.stringify(_ev(4, 36)) == plain)
+	XTianqiHall.FLOOR20_FREE = true
+	XDB._tables.erase("map:4")
 
 
 ## 四、五：真地图
