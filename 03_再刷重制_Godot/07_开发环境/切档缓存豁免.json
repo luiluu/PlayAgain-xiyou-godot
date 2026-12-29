@@ -252,7 +252,6 @@
     "XSukuna._temp": "单场战斗／单次行动瞬时运行态或只读派生缓存，开战／行动周期内重置且不跨档串数",
     "XSukuna.cast": "单场战斗／单次行动瞬时运行态或只读派生缓存，开战／行动周期内重置且不跨档串数",
     "XSukunaFx._icons": "界面／演出纹理、字体、样式或尺寸缓存，与存档数值无关",
-    "XText._colors": "界面／演出纹理、字体、样式或尺寸缓存，与存档数值无关",
     "XTextFix._dict": "XTextFix 去西游化规则与换名表，切档由 XTextFix.sync_mode 同步切换",
     "XTextFix._overrides": "XTextFix 去西游化规则与换名表，切档由 XTextFix.sync_mode 同步切换",
     "XTextFix._tq_by_id": "XTextFix 去西游化规则与换名表，切档由 XTextFix.sync_mode 同步切换",
