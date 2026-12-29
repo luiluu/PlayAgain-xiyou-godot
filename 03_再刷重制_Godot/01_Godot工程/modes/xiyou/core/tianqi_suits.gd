@@ -733,7 +733,8 @@ static func _is_element_spell(a, skill: Dictionary) -> bool:
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if not (dt in [1, 5]):
 		return false
-	var is_magic := int(skill.get("stypeId", 0)) == 2 or XDamage.is_magical(skill)
+	# T986：启封按 D511 魔法/混合归类（hitType=2／stypeId=2 的物理元素招不误算元素法术，必中魔法元素招纳入）
+	var is_magic := XTianqiResist.match_mag(skill, true) if XTianqiResist.kind_match_on() else (int(skill.get("stypeId", 0)) == 2 or XDamage.is_magical(skill))
 	if not is_magic:
 		return false
 	var es := XDamage.action_elements(skill, a)

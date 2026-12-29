@@ -124,7 +124,7 @@ func setup(b: XBattler, sprite_scale: float) -> void:
 		sprite = Sprite2D.new()
 	add_child(sprite)
 	_make_overlay()
-	if b is XEnemy and look.sideview:
+	if b is XEnemy and look.sideview and not look.facing_right:
 		_set_flip(true)
 	_fixed = XBattleLayout.sheet_size(fixed_scale, look) if b is XActor else 0.0
 	_measure_idle()
@@ -140,7 +140,7 @@ func setup(b: XBattler, sprite_scale: float) -> void:
 		cursor = Sprite2D.new()
 		cursor.texture = XAppearance.kept_load(cp)
 		cursor.offset.y = -cursor.texture.get_height() / 2.0
-		cursor.position.y = _cursor_y()
+		cursor.position = Vector2(body_center_x(), _cursor_y())
 		cursor.visible = false
 		add_child(cursor)
 	# EliteEnemyPlugins：神话敌人色相偏移（MV loadBitmap 的 hue）
@@ -150,6 +150,8 @@ func setup(b: XBattler, sprite_scale: float) -> void:
 	set_motion("walk" if b.is_alive() else "dead")
 	if not sv:
 		_show_frame(look.frame("walk", 0))
+	if b is XEnemy:
+		XTianqiHorsemenArt.update_sprite(self)
 
 
 ## MV Sprite_Actor.createShadowSprite：Shadow2，中心锚点，y −2（YEP_BattleEngineCore Show Shadows）；Mx_SuperSV <YCyy:true> 隐藏
@@ -174,12 +176,16 @@ static func _load(folder: String, name: String) -> Texture2D:
 func width() -> float:
 	if not _profile.is_empty():
 		return _profile.bounds.size.x * _prof_scale()
+	if look != null and look.visible_size.x > 0.0:
+		return look.visible_size.x * body_scale
 	return (look.cell.x if look.cell.x > 0 else 64.0) * body_scale
 
 
 func height() -> float:
 	if not _profile.is_empty():
 		return _profile.bounds.size.y * _prof_scale() + maxf(0.0, -_float_px)
+	if look != null and look.visible_size.y > 0.0:
+		return look.visible_size.y * body_scale
 	return (look.cell.y if look.cell.y > 0 else 64.0) * body_scale
 
 
@@ -246,13 +252,20 @@ func rescale(f: float) -> void:
 	body_scale *= f
 	_apply_scale()
 	if cursor:
-		cursor.position.y = _cursor_y()
+		cursor.position = Vector2(body_center_x(), _cursor_y())
+
+
+## 待机身体中心相对脚底锚点的横向偏移，供骑士光标、点选、影子共用。
+func body_center_x() -> float:
+	return look.walk_cx_off * body_scale if look != null and XTianqiHorsemenArt.is_animated_knight(battler) else 0.0
 
 
 ## 选择光标在头顶：侧视图按一格高（原版不乘缩放），T126 放大后跟着乘 layout_mul（height() 已含放大）
 func _cursor_y() -> float:
 	if _fixed > 0.0 and sv and look.kind != "scene":
 		return -64.0 * layout_mul  # T174 统一大小：人一样高，光标都按 64 格算（128 格图人也是约 100 高）
+	if look != null and look.visible_size.y > 0.0:
+		return -height()
 	return -look.cell.y * layout_mul if sv and look.kind != "scene" else -height()
 
 
@@ -402,6 +415,8 @@ func motion_tick() -> void:
 			_frame = (_frame + 1) % maxi(n, 1)
 		elif _frame < n - 1:
 			_frame += 1
+		elif motion == "dead" and look.hold_dead:
+			return
 		else:
 			set_motion(_idle_motion())
 			return
@@ -586,7 +601,7 @@ func _idle_motion() -> String:
 
 func refresh_idle() -> void:
 	var idle := raven_motion(_idle_motion())  # 渡鸦濒死照 wait，不然每次刷新都重设动作、帧卡在 0
-	if LOOP.has(motion) and motion != idle:
+	if (LOOP.has(motion) or (motion == "dead" and look != null and look.hold_dead)) and motion != idle:
 		set_motion(idle)
 
 
@@ -632,7 +647,7 @@ func _apply_smooth() -> void:
 	var body := sprite as Sprite2D
 	if body == null:
 		return
-	if _profile.get("native_pixels", false):
+	if _profile.get("native_pixels", false) or (look != null and look.native_pixels):
 		body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_apply_crisp(false)  # 保持原生像素边界，不套可选柔边着色器。
 		return
@@ -875,6 +890,13 @@ func collapse() -> void:
 		return
 	appeared = false
 	_clear_collapse_fx()
+	if look != null and look.hold_dead:
+		set_motion("dead")
+		effect_left = maxi(effect_left, 32)
+		_fade = create_tween()
+		_fade.tween_interval(32 / 60.0)
+		await _fade.finished
+		return
 	var body := sprite as Sprite2D
 	var fx: XCollapseFx = null
 	if body != null and body.texture != null and not (look and look.kind == "scene"):
@@ -1139,5 +1161,6 @@ func overlay_tick() -> void:
 ## spriteHeight 同 anim_lift（敌人单图原图高、侧视取整一格；角色一格）。SV 敌人浮动（addFloatingHeight）在 ActSeqPack2
 ## 里加上、又被 AnimatedSVEnemies updateFloatingStateSprite 减回去，净为 0，所以不算。
 func overlay_local_y(scale_y: float) -> float:
-	var h := floorf(look.cell.y if look.cell.y > 0 else 64.0)
+	var base_h := look.visible_size.y if look != null and look.visible_size.y > 0.0 else (look.cell.y if look != null and look.cell.y > 0 else 64.0)
+	var h := floorf(base_h)
 	return -(h - 64.0 * scale_y) + float(ceili((float_height + jump_height()) * -h))

@@ -1209,10 +1209,12 @@ static func orb_tier_table() -> Array:
 		if b.is_empty():
 			continue
 		var ranks: Array = b.get("ranks", [0, 0])
+		var iid := int(b.get("item_id", 0))
+		var bname := str(XTianqiOrbs.band_spec(iid).get("name", str(b.get("name", "")))) if XTianqiOrbs.on() else str(b.get("name", ""))
 		out.append({
 			"floor": f,
-			"item_id": int(b.get("item_id", 0)),
-			"name": str(b.get("name", "")),
+			"item_id": iid,
+			"name": bname,
 			"min_rank": int(ranks[0]) if ranks.size() >= 1 else 0,
 			"max_rank": int(ranks[1]) if ranks.size() >= 2 else 0,
 			"weights": (b.get("weights", []) as Array).duplicate(),

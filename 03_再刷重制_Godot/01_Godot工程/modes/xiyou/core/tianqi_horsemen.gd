@@ -245,6 +245,7 @@ static func prepare(line: String, s: XState = null, mode := "body") -> bool:
 		return false
 	_pending = line
 	_pending_mode = mode
+	XTianqiHorsemenArt.preload_line(line)
 	return true
 
 
@@ -314,8 +315,9 @@ static func setup(logic, s: XState) -> void:
 			e.set_meta("x", 420.0)
 			e.set_meta("y", 250.0 + 110.0 * i)
 		else:
-			e.set_meta("x", 300.0 + 70.0 * (i % 3))
-			e.set_meta("y", 240.0 + 110.0 * floorf(i / 3.0))
+			# 横向拉开并中位下错，避免同排三只援军／小怪名牌互相盖字
+			e.set_meta("x", 220.0 + 115.0 * (i % 3))
+			e.set_meta("y", 230.0 + 110.0 * floorf(i / 3.0) + (28.0 if i % 3 == 1 else 0.0))
 		e.hidden = true
 		logic.enemies.append(e)
 		adds.append(e)
@@ -335,6 +337,7 @@ static func setup(logic, s: XState) -> void:
 				"minion_down": {}, "minion_seen": {}})
 	logic.set_meta(META, f)
 	_logic_ref = weakref(logic)
+	XTianqiHorsemenArt.preload_line(line)
 	XTianqiHorsemenArt.sync_fight(logic)
 
 

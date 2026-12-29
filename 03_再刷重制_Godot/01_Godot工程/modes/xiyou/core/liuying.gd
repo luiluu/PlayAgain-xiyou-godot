@@ -175,7 +175,7 @@ static func _fire_or_physical(subject, item: Dictionary) -> bool:
 	ids = ids.map(func(v): return int(v))
 	if ids.has(2):
 		return true
-	return int(item.get("hitType", 0)) == 1 and ids.has(1)
+	return XTianqiResist.match_phys(item) and ids.has(1)  # T986：启封按 D511 物理归类（不含混合），西游档照旧 hitType==1
 
 
 static func damage_ops(item: Dictionary, a, b) -> Array:

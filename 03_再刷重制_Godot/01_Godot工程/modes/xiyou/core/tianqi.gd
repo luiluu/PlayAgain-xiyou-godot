@@ -17,7 +17,8 @@ static var ENABLED := true
 ## 发行开关（O-307）：Kyo 11-11「新整包只有天启篇的标题和载入界面，完整天启篇内容以后单独更新」。
 ## false＝发行构建（ReleaseEntry.is_release）里新游戏走原版开局，天启篇规则（都只认存档里的天启篇标记）一条都不生效；
 ## 开发版、测试照 ENABLED。天启篇做完发补丁把它改成 true 即开放。
-static var RELEASE_OPEN := false
+## 启封独立包（T989）反过来：发行构建里就是开着的。西游版恒为 false。
+static var RELEASE_OPEN := ReleaseEntry.is_qifeng()
 ## 证道一命通关：Kyo 平衡好之前不开放（数值重构方案第五节），选难度页显示锁定。
 static var ZHENGDAO_OPEN := false
 ## 本机开证道（事项 117，Kyo 11-29「要，只在本机开」）：开发构建里 user://modes/xiyou/zhengdao_unlock 这个文件在就当证道已开放
@@ -95,46 +96,9 @@ static var NO_MYTH := true
 static var SEED_FROM_SAVE := true
 
 
-## ---- 随机门面搬家后的同名转发（cc/save-rng-facade R1）：实现在 XTianqiRandom（core/tianqi_random.gd），派生字符串一字未改。
-## 保留一个发行版本后删；新代码直接调 XTianqiRandom。开关 SEED_FROM_SAVE 仍在上面（O-449）。
-static func save_stream(s: XState, key: String) -> XRandomStream:
-	return XTianqiRandom.save_stream(s, key)
-
-
-static func save_roll(s: XState, key: String) -> Callable:
-	return XTianqiRandom.save_roll(s, key)
-
-
-static func seeds_on(s: XState) -> bool:
-	return XTianqiRandom.seeds_on(s)
-
-
-static func has_seed_id(item) -> bool:
-	return XTianqiRandom.has_seed_id(item)
-
-
-static func on_register(s: XState, item: Dictionary, source := "") -> void:
-	XTianqiRandom.on_register(s, item, source)
-
-
-static func before_renumber(s: XState, item: Dictionary) -> void:
-	XTianqiRandom.before_renumber(s, item)
-
-
+## ---- 随机门面搬家后的同名转发：其余 9 个已于 T981 清理；all_gear 暂留给并行分支 T976（vp_line_walk.gd），合批后迁至 XTianqiRandom.all_gear 再删。
 static func all_gear(s: XState) -> Array:
 	return XTianqiRandom.all_gear(s)
-
-
-static func assign_all(s: XState) -> void:
-	XTianqiRandom.assign_all(s)
-
-
-static func seed_id(s: XState, item: Dictionary) -> String:
-	return XTianqiRandom.seed_id(s, item)
-
-
-static func item_roll(s: XState, item: Dictionary, domain: String) -> Callable:
-	return XTianqiRandom.item_roll(s, item, domain)
 
 
 ## 通关抽角色（数值重构方案「招募改成通关抽角色」，Kyo 11-08 定的表）：每通关 5 层一次，最多 6 次。

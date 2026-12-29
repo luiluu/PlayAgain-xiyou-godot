@@ -582,7 +582,8 @@ func _make_enemy_sprite(e: XEnemy) -> void:
 	field.add_child(s)
 	s.setup(e, ELITE_SCALE if e.elite else 1.0)
 	var solo := layout_solo()
-	s.rescale(XBattleLayout.enemy_factor(s.height(), solo))
+	if not (s.look != null and s.look.native_pixels):
+		s.rescale(XBattleLayout.enemy_factor(s.height(), solo))
 	var br := XSvEnemy.breathing(e)  # 呼吸只给该给的敌人：非 SV 默认呼吸，SV 默认不呼吸；周期读备注（见 XSvEnemy）
 	s.breathing = br.on
 	s.breath_speed = br.speed
@@ -1082,7 +1083,7 @@ func _process(delta: float) -> void:
 	_tick_sukuna_domain(delta)
 	for e in gauges:
 		var g: Dictionary = gauges[e]
-		g.box.position = sprites[e].position + Vector2(-320, -27)
+		g.box.position = sprites[e].position + Vector2(-320, -27.0 + XTianqiHorsemenArt.nameplate_drop(e))
 		g.timer = maxf(0, g.timer - delta)
 		g.name_timer = maxf(0, g.name_timer - delta)
 		XEnemyStateIcon.tick(g.icons, e, delta * 60.0)  # Sprite_StateIcon 每帧计数（按 60 帧／秒折算）
@@ -2005,7 +2006,7 @@ func big_body_rect(a: XBattler) -> Rect2:
 
 ## 精灵身体可见框（原版坐标）：脚底居中、宽 width()、高 height()（同选择光标、专项 _body）
 static func body_rect(s: XBattlerSprite) -> Rect2:
-	return Rect2(s.position - Vector2(s.width() / 2.0, s.height()), Vector2(s.width(), s.height()))
+	return Rect2(s.position + Vector2(s.body_center_x() - s.width() / 2.0, -s.height()), Vector2(s.width(), s.height()))
 
 
 ## 菜单实际画出来的范围（原版坐标）：指令环＝各项＋「某某的行动」（加放大余量），列表＝整块
@@ -2767,7 +2768,7 @@ func _nearest_target(pos: Vector2):
 	var best_d := 1e9
 	for b in _target_pool:
 		var s: XBattlerSprite = sprites[b]
-		var c := _origin + s.position + Vector2(0, -s.height() / 2.0)
+		var c := _origin + s.position + Vector2(s.body_center_x(), -s.height() / 2.0)
 		var d := c.distance_to(pos)
 		if d < best_d and d < maxf(90.0, s.height()):
 			best_d = d
@@ -3076,12 +3077,20 @@ func _play(logs: Array) -> void:
 					await _fukong_ult_fx(l, _raven_hits)
 					started = Engine.get_physics_frames()
 				await _wait_frames(ACT_MOTION_FRAMES)
+				var hit_wait := ACT_HIT_FRAMES
 				if l.user is XActor:
 					_perform_action(l.user, l.skill)
 				else:
-					# MV Game_Enemy.performAction：白色闪一下
-					s.flash(Color(1, 1, 1))
-				await _wait_frames(ACT_HIT_FRAMES)
+					var hm_m := XTianqiHorsemenArt.action_motion(l.user, l.skill)
+					if hm_m != "":
+						s.set_motion(hm_m)
+						if int(l.skill.get("hits", 1)) == 0:
+							# 宝石、蓄势等无命中停顿，先播过三格再刷新待机或接追加。
+							hit_wait = 3 * XBattlerSprite.MOTION_SPEED
+					else:
+						# MV Game_Enemy.performAction：白色闪一下
+						s.flash(Color(1, 1, 1))
+				await _wait_frames(hit_wait)
 			"hit":
 				if l.has("garou_trigger"):
 					_log_add_action(l.skill, l.get("user"))  # 饿狼 G.trigger 追击／反击：displayAction 加一行技能名，再放动画、弹伤害
@@ -3296,6 +3305,13 @@ func _reflect_animation() -> int:
 
 
 func _show_hit(l: Dictionary) -> void:
+	var hit_hold := 13
+	if str(l.skill.get("tianqi_horseman", "")) == "follow":
+		var motion := XTianqiHorsemenArt.action_motion(l.user, l.skill)
+		if motion != "" and sprites.has(l.user):
+			sprites[l.user].set_motion(motion)
+			await _wait_frames(ACT_HIT_FRAMES)
+			hit_hold = 3 * XBattlerSprite.MOTION_SPEED
 	var t: XBattler = l.target
 	var ts: XBattlerSprite = sprites[t]
 	var anim_id := int(l.skill.animationId)
@@ -3319,7 +3335,7 @@ func _show_hit(l: Dictionary) -> void:
 		await ts.collapse()
 		if t is XEnemy:
 			_enemy_collapsed(t)
-	await _wait_frames(13)
+	await _wait_frames(hit_hold)
 
 
 ## 一次命中的画面（连击计数、伤害记录、伤害数字、闪烁/受伤/闪避动作、敌人血条）；倒下时返回 true（由调用方演倒下）
@@ -3426,7 +3442,10 @@ static func _is_status_row(p: Dictionary) -> bool:
 ## MV Game_Battler.performDamage：敌人闪烁（requestEffect blink），角色做受伤动作
 func _perform_damage(t: XBattler) -> void:
 	if t is XEnemy:
-		sprites[t].blink()
+		if XTianqiHorsemenArt.is_animated_knight(t):
+			sprites[t].set_motion("damage")
+		else:
+			sprites[t].blink()
 	else:
 		sprites[t].set_motion("damage")
 

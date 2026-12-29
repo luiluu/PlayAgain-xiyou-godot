@@ -24,12 +24,15 @@ static var ENABLED := true
 static var AUTO := true
 ## 清单源，按顺序读，第一份验签通过的就用（T153）。Gitee 为主，GitHub 更新仓库经代理／CDN 当镜像，Gitee 不通才用。
 ## 镜像只管传字节，验签照旧：被篡改的清单验不过，换下一个。
-static var channel_urls: PackedStringArray = [
+static var channel_urls := default_urls()
+const XIYOU_URLS: Array[String] = [
 	"https://gitee.com/kyoluu/play-again_-xiyou_-kyo/raw/main/godot2/channel.json",
 	XUpdateCheck.GH_PROXY + "https://raw.githubusercontent.com/luiluu/zaishuayiba-updates/main/godot2/channel.json",  # 第三方代理，挂了删这一行即可
 	"https://cdn.jsdelivr.net/gh/luiluu/zaishuayiba-updates@main/godot2/channel.json",
 	"https://raw.githubusercontent.com/luiluu/zaishuayiba-updates/main/godot2/channel.json",
 ]
+## 启封独立包自己的通道（T989）：占位，还没开，空＝不联网（open() 为 false）。开的时候填启封自己的 channel.json 地址，不许用上面西游版的。
+const QIFENG_URLS: Array[String] = []
 static var public_key := XUpdateCheck.PUBLIC_KEY
 static var stamp_path := STAMP_FILE
 
@@ -38,6 +41,15 @@ var last: Dictionary = {}
 var checking := false
 ## 换掉联网：Callable(url: String) -> PackedByteArray（可以是协程）。空＝用 HTTPRequest。
 var fetcher: Callable
+
+
+static func default_urls() -> PackedStringArray:
+	return PackedStringArray(QIFENG_URLS if ReleaseEntry.is_qifeng() else XIYOU_URLS)
+
+
+## 能不能联网查：总开关开着，且这一版有通道地址。
+static func open() -> bool:
+	return ENABLED and not channel_urls.is_empty()
 
 
 static func instance(tree: SceneTree) -> XUpdateClient:
@@ -84,7 +96,15 @@ static func release_base_from_build_info(cur_code: int = -1, path: String = BUIL
 	if j.parse(FileAccess.get_file_as_string(path)) != OK or typeof(j.data) != TYPE_DICTIONARY:
 		return 0
 	var c := cur_code if cur_code > 0 else current_code()
-	return parse_release_base(j.data.get("releaseBase"), c)
+	return parse_release_base(_edition_info(j.data).get("releaseBase"), c)
+
+
+## build_info 里这一版自己的发行版本名、起算编号：西游版在最外层；启封在 "qifeng" 一项里（没有＝还没定，显示开发编号）。
+static func _edition_info(d: Dictionary) -> Dictionary:
+	if ReleaseEntry.edition == "":
+		return d
+	var own = d.get(ReleaseEntry.edition)
+	return own if own is Dictionary else {}
 
 
 ## 发行版本名（build_info 的 releaseVersion，如 "0.01"）；开发版是 null／空。
@@ -94,7 +114,7 @@ static func release_version() -> String:
 	var j := JSON.new()
 	if j.parse(FileAccess.get_file_as_string(BUILD_INFO)) != OK or typeof(j.data) != TYPE_DICTIONARY:
 		return ""
-	var v = j.data.get("releaseVersion")
+	var v = _edition_info(j.data).get("releaseVersion")
 	return str(v).trim_prefix("v") if v is String else ""
 
 
@@ -131,7 +151,7 @@ func check() -> Dictionary:
 		return await checked
 	checking = true
 	var manifest := {}
-	if ENABLED:
+	if open():
 		for url in channel_urls:
 			var raw := await _fetch(url)
 			if raw.is_empty():
@@ -155,7 +175,7 @@ func check() -> Dictionary:
 ## 进标题时调：一天最多查一次；不满足条件什么都不做。返回这次有没有真去查。
 func auto_check() -> bool:
 	_load_stamp()
-	if not ENABLED or not AUTO or checking:
+	if not open() or not AUTO or checking:
 		return false
 	if not ReleaseEntry.is_release() or DisplayServer.get_name() == "headless":
 		return false
@@ -204,8 +224,19 @@ func _load_stamp() -> void:
 
 
 func _save_stamp() -> void:
-	DirAccess.make_dir_recursive_absolute(stamp_path.get_base_dir())
-	var f := FileAccess.open(stamp_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"time": int(Time.get_unix_time_from_system()), "state": last["state"],
-			"version": last["version"], "code": last["code"], "date": last["date"], "notes": Array(last.get("notes", PackedStringArray()))}))
+	var dir_err := DirAccess.make_dir_recursive_absolute(stamp_path.get_base_dir())
+	if dir_err != OK:
+		push_warning("XUpdateClient: 创建更新记录目录失败：%s（err=%d）" % [stamp_path.get_base_dir(), dir_err])
+		return
+	var bytes := JSON.stringify({"time": int(Time.get_unix_time_from_system()), "state": last["state"],
+		"version": last["version"], "code": last["code"], "date": last["date"], "notes": Array(last.get("notes", PackedStringArray()))}).to_utf8_buffer()
+	var tmp := stamp_path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_warning("XUpdateClient: 写入更新记录失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
+		return
+	f.store_buffer(bytes)
+	f.close()
+	if FileAccess.get_file_as_bytes(tmp) != bytes or DirAccess.rename_absolute(tmp, stamp_path) != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("XUpdateClient: 写入更新记录校验或替换失败：%s" % stamp_path)

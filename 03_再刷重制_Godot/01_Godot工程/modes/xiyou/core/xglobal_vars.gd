@@ -85,7 +85,7 @@ static func ensure_loaded(is_tq := false) -> void:
 		_switches = {}
 		_variables = {}
 		seal_failed = false
-	if not FileAccess.file_exists(p):
+	if XSaveSeal.missing(p):
 		return
 	var r := XSaveSeal.read(p)
 	if str(r.status) == "failed":

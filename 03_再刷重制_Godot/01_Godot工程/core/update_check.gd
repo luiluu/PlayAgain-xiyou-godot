@@ -12,6 +12,8 @@ extends RefCounted
 ##    "min_playable": 470, "download_url": "https://…"}   ← 强制更新（Kyo 11-14），两项都可以没有
 ## 强制更新：min_playable 是最低可玩的开发编号，现在运行的号低于它（且清单真有更新的版本）就在进标题前拦住、必须更新；
 ## 没有这项、或是 0 ＝不强制。download_url 是手动下载页（https 才认），没有就照旧指 QQ 群。
+## 启封独立包（T989）的清单在最外层多一项 "edition": "qifeng"；西游版的清单没有这一项。parse 只收自己这一版的，
+## 所以就算地址填错、共用同一把公钥，两边的清单也互相读不进。
 ## 老客户端只认上面那几项，多出的字段读到也不出错（schema 不变）。
 ## 同目录的 channel.sig 是对 channel.json 原始字节的 SHA256withRSA 签名（PKCS#1 v1.5，`openssl dgst -sha256 -sign` 的输出）。
 ## 公钥写在这里；私钥只在 Kyo 的 Mac 上仓库之外，不进任何仓库。验签不过的清单一律当读不到。
@@ -98,6 +100,8 @@ static func parse(json_text: String) -> Dictionary:
 		return {}
 	var d: Dictionary = j.data
 	if int(d.get("schema", 0)) != SCHEMA or typeof(d.get("latest")) != TYPE_DICTIONARY:
+		return {}
+	if str(d.get("edition", "")) != ReleaseEntry.edition:
 		return {}
 	var latest: Dictionary = d["latest"]
 	if int(latest.get("code", 0)) <= 0 or not (latest.get("version") is String):

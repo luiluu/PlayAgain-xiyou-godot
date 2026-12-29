@@ -368,7 +368,7 @@ static func end_action(logic, u, skill) -> Array:
 		_d.trigger = float(_act.get("dealt", 0.0))
 		var dtype := int(skill.get("damage", {}).get("type", 0))
 		if not XHangUpHeartsteel.suppress_party_offense(logic):
-			if w == "sword" and int(skill.get("hitType", 0)) == 1 and dtype in [1, 5] and XSmartAI.for_opponent(skill):
+			if w == "sword" and XTianqiResist.match_phys(skill, true) and dtype in [1, 5] and XSmartAI.for_opponent(skill):  # T986：启封物理＋混合伤害招均触剑气，西游档照旧 hitType==1
 				round_support(logic, t, "jianqi", false)
 			if w == "hammer" and XSmartAI.for_opponent(skill):
 				round_support(logic, t, "zhenhun", false)
@@ -1156,7 +1156,9 @@ static func mp_cost(a, skill: Dictionary, native: int) -> int:
 			return 0
 	if key != "" and MP_RATE.has(key) and is_tusu(a):
 		return own_cost(a, key)
-	if _in_battle() and weapon_of_host(a) == "book" and int(skill.get("hitType", 0)) == 2 and not key.begins_with("arm."):
+	# T986：书相减蓝——伤害技启封按 D511 魔法/混合归类（物理普攻与 hitType==2 物理招不误减蓝）；非伤害技（治疗/增益）照旧 hitType==2
+	var is_book_mag := XTianqiResist.match_mag(skill, true) if int(skill.get("damage", {}).get("type", 0)) in [1, 2, 5, 6] else int(skill.get("hitType", 0)) == 2
+	if _in_battle() and weapon_of_host(a) == "book" and is_book_mag and not key.begins_with("arm."):
 		return floori(native * BOOK_MP_RATE)
 	return native
 

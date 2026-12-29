@@ -1,9 +1,9 @@
 extends Node
 ## 天启篇大厅 NPC 清理（XTianqiHall，T079／D138）：
-## 一、删的 13 件、并的 19 件在天启篇都不出，宿主照常出；西游档、回退开关关掉都回原样；
+## 一、删的 20 件、合并及迁作入口的 12 件在天启篇都不出，宿主照常出；西游档、回退开关关掉都回原样；
 ## 二、七印祭坛入口 EV048：没有一印揭开时不出（天顶剑提示作废），揭开后出；
 ## 三、治愈辅 5978 全工程只有 EV057 一处学习入口，天启篇 EV057 不出；五只猫（110～114）数据不动；
-## 四、合并选单：治疗（免费冷却、付费扣钱）、补给领一次就不再列、名单挪到改版向导、讨债人并进赌桌、招募／商店分组／传送的宿主不接；
+## 四、合并选单：治疗（免费冷却、付费扣钱）、卡勒斯的赠礼领后留档、名单挪到改版向导、讨债人并进赌桌、招募／商店分组／传送的宿主不接；
 ## 五、真地图（XMapScene）里跑宿主选单，功能照旧。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
@@ -33,10 +33,11 @@ func _run() -> void:
 	XConfig.whisper_mark("rift4")   # 漩涡四阶段过场（XRift，Map4 EV208：rift3 看过后下一次进大厅就播，T708）同样占住大厅，一并记成看过
 	_lists()
 	_hidden()
+	_rooms_clean()
 	_altar()
 	_healing_skill()
 	await _hall_text()
-	await _live()
+	await _live(kit)
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -74,10 +75,10 @@ func _page_of(map_id: int, event_id: int) -> int:
 	return p
 
 
-## 一、清单与 D138 对得上：删 13、并 19，宿主不在删并名单里
+## 一、D138 与 D554／T969：宿主不在删并名单里
 func _lists() -> void:
-	_check("deleted_13", XTianqiHall.DELETED.size() == 13, XTianqiHall.DELETED)
-	_check("merged_19", XTianqiHall.MERGED.size() + [XTianqiHall.ALTAR_EVENT].size() == 19 and not XTianqiHall.MERGED.has(XTianqiHall.ALTAR_EVENT), XTianqiHall.MERGED.keys())  # 48 并 73 改为祭坛入口专门处理
+	_check("deleted_21", XTianqiHall.DELETED.size() == 21, XTianqiHall.DELETED)
+	_check("merged_12", XTianqiHall.MERGED.size() + [XTianqiHall.ALTAR_EVENT].size() == 12 and not XTianqiHall.MERGED.has(XTianqiHall.ALTAR_EVENT), XTianqiHall.MERGED.keys())  # 48 并 73 改为祭坛入口专门处理
 	_check("no_overlap", XTianqiHall.DELETED.all(func(id): return not XTianqiHall.MERGED.has(id)))
 	var hosts := XTianqiHall.MERGED.values()
 	_check("hosts_not_removed", hosts.all(func(id): return not XTianqiHall.DELETED.has(int(id)) and not XTianqiHall.MERGED.has(int(id))), hosts)
@@ -111,6 +112,50 @@ func _hidden() -> void:
 		var c: Dictionary = last.conditions
 		_check("recruit_%d_dead_in_original" % id, not (c.switch1Valid or c.switch2Valid or c.variableValid or c.selfSwitchValid or c.itemValid or c.actorValid) \
 			and (last.list as Array).all(func(x): return int(x.code) == 0))
+
+
+func _rooms_clean() -> void:
+	var s := Kit.new_game("jiusi")
+	var hidden_bad := []
+	for mid in XTianqiHall.ROOM_DELETED:
+		for eid in XTianqiHall.ROOM_DELETED[mid]:
+			if not XTianqiHall.hides(int(mid), int(eid)) or _page_of(int(mid), int(eid)) != -1:
+				hidden_bad.append([mid, eid])
+	_check("t969_room_deleted_hidden", hidden_bad.is_empty(), hidden_bad)
+	_check("t969_ev63_hidden", XTianqiHall.hides(4, 63) and _page_of(4, 63) == -1)
+	# 保留事件（含不封门与核心 NPC）
+	var kept := {18: [1, 2, 6, 10], 132: [1, 2, 6, 7, 12, 15], 149: [1, 2], 195: [6, 7, 8, 13, 14, 16, 17, 18, 19, 20], 204: [1, 2]}
+	var kept_bad := []
+	for mid in kept:
+		for eid in kept[mid]:
+			if XTianqiHall.hides(int(mid), int(eid)):
+				kept_bad.append([mid, eid])
+	_check("t969_kept_not_hidden", kept_bad.is_empty(), kept_bad)
+	# 阿卡拉道具店追加 188 魂灯、1990 填孔器配方，炼狱起追加 3044 封卷；技能书店不追加，不重复追加
+	var akara_items := [[0, 1, 0, 0, false], [0, 2, 0, 0]]
+	var akara_books := [[0, 1839, 0, 0, false], [0, 15, 0, 0]]
+	var got_items := XTianqiHall.shop_goods(s, 4, 6, akara_items)
+	_check("t969_akara_soul_lamp", got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 188), got_items)
+	_check("t969_akara_fill_recipe", got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 1990), got_items)
+	_check("t969_akara_no_forget_jiusi", not got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 3044), got_items)
+	var s_ly := Kit.new_game("lianyu")
+	var got_ly := XTianqiHall.shop_goods(s_ly, 4, 6, akara_items)
+	_check("t969_akara_forget_lianyu", got_ly.any(func(g): return int(g[0]) == 0 and int(g[1]) == 3044), got_ly)
+	XState.current = s
+	_check("t969_akara_no_dup", XTianqiHall.shop_goods(s, 4, 6, got_items).size() == got_items.size())
+	_check("t969_akara_books_untouched", XTianqiHall.shop_goods(s, 4, 6, akara_books) == akara_books)
+	# 回退开关
+	XTianqiHall.ENABLED = false
+	_check("t969_rollback_rooms", not XTianqiHall.hides(132, 14) and not XTianqiHall.hides(4, 63) and XTianqiHall.shop_goods(s, 4, 6, akara_items) == akara_items)
+	XTianqiHall.ENABLED = true
+	# 西游档零变动
+	var plain := _plain_state()
+	var plain_bad := []
+	for mid in XTianqiHall.ROOM_DELETED:
+		for eid in XTianqiHall.ROOM_DELETED[mid]:
+			if XTianqiHall.hides(int(mid), int(eid)):
+				plain_bad.append([mid, eid])
+	_check("t969_plain_untouched", plain_bad.is_empty() and not XTianqiHall.hides(4, 63) and XTianqiHall.shop_goods(plain, 4, 6, akara_items) == akara_items, plain_bad)
 
 
 func _altar() -> void:
@@ -174,7 +219,7 @@ func _event(map: XMapScene, id: int) -> MVEvent:
 
 
 ## 四、五：真地图
-func _live() -> void:
+func _live(kit) -> void:
 	var s := Kit.new_game("jiusi")
 	s.map_id = 4
 	s.x = 14
@@ -189,8 +234,7 @@ func _live() -> void:
 	# 选单内容
 	var l6 := _labels(map, s, 6)
 	_check("menu6_heals", l6 == ["买东西／治疗", "限时免费治疗", "付费治疗", "离开"], l6)
-	var l1 := _labels(map, s, 1)
-	_check("menu1_gifts", l1.has("开局补给") and l1.has("寻宝诀下篇") and l1.has("滑稽币（十分钟一次）") and not l1.has("召唤符文赠礼") and not l1.has("难度赠礼"), l1)
+	_check("guide_not_merge_host", _labels(map, s, 1).is_empty())
 	var l71 := _labels(map, s, 71)
 	_check("menu71_roster_speed", l71.has("强者名单") and l71.has("超强者名单") and l71.has("调节移动速度"), l71)
 	_check("menu73_tip", _labels(map, s, 73).has("商人交易提示") and not _labels(map, s, 73).has("符文图鉴"), _labels(map, s, 73))
@@ -204,7 +248,7 @@ func _live() -> void:
 	_check("no_menu_recruit_shop_door", XTianqiHall.menu(map, s, 15).is_empty() and XTianqiHall.menu(map, s, 54).is_empty() and XTianqiHall.menu(map, s, 27).is_empty())
 	_check("o410_still_hides_65_66", XTianqiTrim.hides(4, 65) and XTianqiTrim.hides(4, 66) and XTianqiHall.source_page(map, 65).is_empty() and XTianqiHall.source_page(map, 66).is_empty())
 	_check("shop54_still_xiandao", XTianqiTrim.shop_goods(s, 4, 54, [[2, XTianqiTrim.DIVINE_PAGE_FIRST, 0, 0]]).any(func(g): return int(g[1]) == int(XTianqiTrim.XIANDAO[1])))
-	_check("intercepts_hosts", XTianqiHall.intercepts(map, s, 4, 6) and XTianqiHall.intercepts(map, s, 4, 1) and not XTianqiHall.intercepts(map, s, 4, 62) and not XTianqiHall.intercepts(map, s, 5, 6))
+	_check("intercepts_hosts", XTianqiHall.intercepts(map, s, 4, 6) and XTianqiHall.intercepts(map, s, 4, 101) and not XTianqiHall.intercepts(map, s, 4, 1) and not XTianqiHall.intercepts(map, s, 4, 62) and not XTianqiHall.intercepts(map, s, 5, 6))
 	# 付费治疗：扣 1000 金、回满
 	var a := s.actor(s.party[0])
 	a.hp = 1.0
@@ -228,27 +272,18 @@ func _live() -> void:
 	XMessageBox.transcript.clear()
 	await map.run_event(_event(map, 6))
 	_check("host_own_page", XMessageBox.transcript.has("选择：离开") and XMessageBox.transcript.has("选择：买东西／治疗"), XMessageBox.transcript)
-	# 开局补给：领一次，记在源事件 9 的独立开关上，选单不再列
-	var pts := s.variable(206)
-	var shard := s.item_count(2530)
-	XMessageBox.auto_answers = [l1.find("开局补给")]
+	# 奥尔夫尼只留下登塔指路、等级规则与徽章问询。
+	var before_guide := _welfare_inventory(s)
+	XMessageBox.auto_answers = [1]
 	XMessageBox.transcript.clear()
 	await map.run_event(_event(map, 1))
-	_check("gift9_given", s.variable(206) == pts + 4500 and s.item_count(2530) == shard + 20, [s.variable(206) - pts, s.item_count(2530) - shard])
-	_check("gift9_self_switch", s.self_switch(4, 9, "A") and not s.self_switch(4, 1, "A"))
-	_check("gift9_given_line", XMessageBox.transcript.any(func(t): return str(t).contains("给你，收好了。")), XMessageBox.transcript.duplicate())
-	_check("gift9_not_listed_again", not _labels(map, s, 1).has("开局补给"), _labels(map, s, 1))
-	# 奥尔夫尼新开场白与选项：首次跑 p0（「又来一位新面孔」），第二次跑 p2（「称号、改名与打听」→「关于抓宠」→「离开」）
-	XMessageBox.auto_answers = [0]
+	var guide := "\n".join(XMessageBox.transcript)
+	_check("guide_rules_only", guide.contains("沿红毯向北") and guide.contains("10级") and not guide.contains("捕诱器")
+		and not guide.contains("更换称号") and not guide.contains("改名字") and before_guide == _welfare_inventory(s), guide)
+	s.gain_item(113, 1)
 	XMessageBox.transcript.clear()
 	await map.run_event(_event(map, 1))
-	var ev1_p0 := "\n".join(XMessageBox.transcript)
-	_check("live_ev1_p0_t133", ev1_p0.contains("找我有什么事，还是来领东西？") and ev1_p0.contains("称号、改名与打听") and ev1_p0.contains("路还得你自己走") and not ev1_p0.contains("捕捉网"), XMessageBox.transcript.duplicate())
-	XMessageBox.auto_answers = [0, 3, 5]
-	XMessageBox.transcript.clear()
-	await map.run_event(_event(map, 1))
-	var ev1_said := "\n".join(XMessageBox.transcript)
-	_check("live_ev1_t133", ev1_said.contains("已经不开放抓宠了") and ev1_said.contains("选择：关于抓宠") and not ev1_said.contains("捕诱器"), XMessageBox.transcript.duplicate())
+	_check("guide_story_switch", s.switch(44) and "\n".join(XMessageBox.transcript).contains("知识贤者"), XMessageBox.transcript.duplicate())
 	# 派蒙 70：写清去蜜雪冰城，先不去不传送；牢妲 62：31 层起开放页
 	s.set_switch(2481, true)
 	s.set_variable(20, 31)
@@ -307,6 +342,7 @@ func _live() -> void:
 	var ev50_said := "\n".join(XMessageBox.transcript)
 	_check("live_ev50_speaker_he", ev50_said.contains("换作别人我早就不客气了") and not ev50_said.contains("喂给史莱姆"), XMessageBox.transcript.duplicate())
 	s.set_variable(206, 0)
+	s = await _welfare(map, s, kit)
 	# 回退开关：宿主不弹选单
 	XTianqiHall.ENABLED = false
 	_check("switch_off_no_menu", XTianqiHall.menu(map, s, 6).is_empty() and not XTianqiHall.intercepts(map, s, 4, 6))
@@ -329,11 +365,160 @@ class _FakeLaodaHost extends RefCounted:
 		return options.size() - 1
 
 
+func _welfare_inventory(s: XState) -> Array:
+	return [s.gold, int(s.variable(206)), s.item_count(2530), s.item_count(2201), s.item_count(2294),
+		s.item_count(1908), s.item_count(316), s.item_count(406)]
+
+
+func _welfare(map: XMapScene, s: XState, kit) -> XState:
+	var npc := _event(map, 101)
+	_check("welfare_map_event", npc != null and npc.grid == Vector2i(17, 9)
+		and npc.page.image.characterName == "SF_People2" and npc.page.image.characterIndex == 1)
+	if npc == null:
+		return s
+	var tq_map := XDB.map(4)
+	var plain := _plain_state()
+	var plain_map := XDB.map(4)
+	_check("welfare_absent_in_plain", plain_map.events.size() <= 101 or plain_map.events[101] == null)
+	_check("welfare_plain_guide_original", plain_map.events[1].pages.size() == 4
+		and JSON.stringify(plain_map.events[1]).contains("SaveActorName") and not plain.flags.has("tianqi"))
+	XState.current = s
+	_check("welfare_map_repatched", XDB.map(4).events[101] == tq_map.events[101])
+	var before := _welfare_inventory(s)
+
+	var book := s.item_count(2294)
+	s.gain_item(2294, XState.item_max(2294) - book)
+	var full := _welfare_inventory(s)
+	_check("welfare_full_bag_no_receipt", XTianqiWelfare.claim(s, "xunbao_2") == XTianqiWelfare.BAG_FULL
+		and _welfare_inventory(s) == full and not XTianqiWelfare.gift_rows(s)[1][2])
+	s.gain_item(2294, book - s.item_count(2294))
+
+	XMessageBox.auto_answers = [0, 0]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	var after_opening := _welfare_inventory(s)
+	_check("welfare_opening_once", after_opening == [before[0] + 5000000, before[1] + 4500, before[2] + 20,
+		before[3] + 26, before[4], before[5], before[6], before[7]], after_opening)
+	_check("welfare_opening_noted", "\n".join(XMessageBox.transcript).contains("赠礼已交付"))
+	_check("welfare_pending_first", XTianqiWelfare.gift_rows(s).map(func(row): return row[1]) == ["寻宝诀下篇", "开局补给〔已领〕"])
+	XMessageBox.auto_answers = [0, 1]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_opening_repeat", _welfare_inventory(s) == after_opening
+		and "\n".join(XMessageBox.transcript).contains("这份赠礼已经交付"))
+
+	XMessageBox.auto_answers = [0, 0]
+	await map.run_event(npc)
+	var after_book := _welfare_inventory(s)
+	var expected := after_opening.duplicate()
+	expected[4] += 1
+	_check("welfare_book_once", after_book == expected)
+	XMessageBox.auto_answers = [0, 1]
+	await map.run_event(npc)
+	_check("welfare_book_repeat", _welfare_inventory(s) == after_book)
+	_check("welfare_sources_unmarked", [1, 9, 58].all(func(id): return not s.self_switch(4, id, "A")))
+	# T968 × T966 交叉：方桌执事赠礼含宝珠时名字与品质色走新口径（兼测现有赠礼表与启封宝珠入包路径）
+	var bad_gift_orbs := []
+	for gkey in XTianqiWelfare.GIFTS:
+		var gitems: Dictionary = XTianqiWelfare.GIFTS[gkey].get("items", {})
+		for gid in gitems:
+			if XOrbs.is_orb_item(int(gid)):
+				var grec: Dictionary = XDB.rec("Items", int(gid))
+				var gsp := XOrbs.spec_of(grec)
+				var gcol := XQuality.list_color(grec)
+				if not gsp.is_empty():
+					if str(grec.get("name", "")).contains("宝珠·") or not gcol.is_equal_approx(XOrbs.tier_color(int(gsp.get("rank", 1)))):
+						bad_gift_orbs.append([gkey, gid, grec.get("name", ""), gcol])
+				elif not XOrbs.seal_of(grec).is_empty():
+					if not str(grec.get("name", "")).begins_with("神秘珠·"):
+						bad_gift_orbs.append([gkey, gid, grec.get("name", "")])
+	s.gain_item(2951, 1)
+	var orb_rec: Dictionary = XDB.rec("Items", 2951)
+	var orb_col := XQuality.list_color(orb_rec)
+	var orb_card := XSkinItemPage.card_data(orb_rec, false)
+	var seal_rec: Dictionary = XDB.rec("Items", 3031)
+	s.gain_item(2951, -1)
+	_check("welfare_orb_gift_new_name_color", bad_gift_orbs.is_empty()
+		and str(orb_rec.get("name", "")) == "斩铁" and not str(orb_rec.get("name", "")).contains("宝珠·")
+		and XOrbs.plain_name(2951, s) == "斩铁（神耀）"
+		and orb_col.is_equal_approx(XOrbs.tier_color(5))
+		and XOrbs.orb_name_color(orb_rec, s).is_equal_approx(XOrbs.tier_color(5))
+		and str(orb_card.title) == "斩铁" and (orb_card.title_color as Color).is_equal_approx(XOrbs.tier_color(5))
+		and str(seal_rec.get("name", "")) == "神秘珠·原初",
+		[bad_gift_orbs, orb_rec.get("name", ""), orb_col, orb_card.get("title", ""), seal_rec.get("name", "")])
+
+	XMessageBox.auto_answers = [4, "远行者"]
+	await map.run_event(npc)
+	_check("welfare_name_changed", s.actor_name == "远行者")
+	XMessageBox.auto_answers = [4, ""]
+	await map.run_event(npc)
+	_check("welfare_name_cancel", s.actor_name == "远行者")
+	XMessageBox.auto_answers = [4, "  远行者 "]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_name_spaces_only", s.actor_name == "远行者" and not "\n".join(XMessageBox.transcript).contains("名册已记下"), XMessageBox.transcript.duplicate())
+	var titles := XDesignation.table()
+	for id in range(71, 96):
+		XDesignation.unlock(id)
+		var idx := titles.find_custom(func(row): return int(row.id) == id)
+		XMessageBox.auto_answers = [3, idx]
+		await map.run_event(npc)
+		_check("welfare_title_%d" % id, idx >= 0 and s.designation.get("name") == titles[idx].name)
+
+	XMessageBox.auto_answers = [1]
+	map.run_event(npc)
+	await get_tree().process_frame
+	var dialog := map.ui.get_node_or_null("RedeemDialog") as XRedeemDialog
+	_check("welfare_redeem_opens", dialog != null and map.busy)
+	if dialog != null:
+		_check("welfare_redeem_pending", not dialog.submit().ok and not FileAccess.file_exists(XRedeemCode.local_path()))
+		dialog.close_dialog()
+	await get_tree().process_frame
+	XMessageBox.auto_answers = [2]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_no_formal_unlock", "\n".join(XMessageBox.transcript).contains("名册上暂无可补领的角色。"))
+
+	var override := XTianqiPlaceholders.unlock_override.duplicate()
+	var difficulty := str(s.flags.tianqi.difficulty)
+	XTianqiPlaceholders.unlock_override[XTianqiReid.ACTOR] = true
+	s.flags.tianqi.difficulty = "xunchang"
+	XMessageBox.auto_answers = [2, 0]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_actor_low_difficulty", "\n".join(XMessageBox.transcript).contains("此人须在九死及以上难度方能入队。"), XMessageBox.transcript.duplicate())
+	s.flags.tianqi.difficulty = difficulty
+	s.saved_actors.append(XTianqiReid.ACTOR)
+	XMessageBox.auto_answers = [2, 0]
+	XMessageBox.transcript.clear()
+	await map.run_event(npc)
+	_check("welfare_actor_held", "\n".join(XMessageBox.transcript).contains("此人已在你的队伍中。"), XMessageBox.transcript.duplicate())
+	s.saved_actors.erase(XTianqiReid.ACTOR)
+	XTianqiPlaceholders.unlock_override = override
+
+	var loaded: XState = kit.roundtrip()
+	_check("welfare_record_on_disk", loaded != null and kit.raw().flags.tianqi.welfare.claimed == {"opening_pack": true, "xunbao_2": true})
+	if loaded == null:
+		return s
+	for i in 2:
+		XMessageBox.auto_answers = [0, i]
+		XMessageBox.transcript.clear()
+		await map.run_event(npc)
+		_check("welfare_loaded_repeat_%d" % i, _welfare_inventory(loaded) == after_book
+			and "\n".join(XMessageBox.transcript).contains("这份赠礼已经交付"))
+	Kit.new_game("jiusi")
+	_check("welfare_new_save_unclaimed", XTianqiWelfare.gift_rows(XState.current).all(func(row): return not row[2]))
+	XState.current = plain
+	_check("welfare_plain_claim_blocked", XTianqiWelfare.claim(plain, "opening_pack") == ""
+		and not plain.flags.has("tianqi") and XDB.map(4) == plain_map)
+	XState.current = loaded
+	return loaded
+
+
 ## 六、T133 大厅引导文案 + 合并菜单说话人统一（全页静态扫 + 牢妲脸图 + 回退 + 西游档不动）
 func _hall_text() -> void:
 	var s := Kit.new_game("jiusi")
 	# 1. 小A T079 文字审 P3 落地
-	_check("t079_p3_host1", str(XTianqiHall.HOSTS[1][2]).contains("找我有什么事，还是来领东西？") and str(XTianqiHall.HOSTS[1][3]) == "称号、改名与打听", XTianqiHall.HOSTS[1])
 	_check("t079_p3_given", XTianqiHall.GIVEN_LINE == "给你，收好了。", XTianqiHall.GIVEN_LINE)
 	# 2. 7 个改文案 NPC 全页跑 rewrite_message / rewrite_choices：零西游词
 	var forbidden := ["神魔之塔", "天道币", "逆天币", "天道加持", "天道使者", "洪荒", "灭世", "天灾", "地狱", "混沌难度", "混沌鸿蒙", "鸿蒙", "求道者", "赌狗", "动保协会", "宝宝巴士", "捕捉网", "捕诱器", "迈达斯", "遗忘符", "战力评估"]
@@ -384,8 +569,7 @@ func _hall_text() -> void:
 	_check("ev71_t411_tq_disabled_list", ev71_all.contains("部分伙伴尚未开放") and ev71_all.contains("苍龙破晓、北凉柿子、胡桃则按各自定位正常开放") and not ev71_all.contains("已停用，不能招募"), "missing t411 tianqi EV071 rewrite")
 	_check("ev71_t139_wording_locked", ev71_all.contains("助力位与后备均不计入") and ev71_all.contains("36层四骑士不吃霸体、改用各自阶段规则") and ev71_all.contains("阶段成长与突破奖励机制正随版本重制接入中") and ev71_all.contains("取消了旧版的超额行动增伤机制") and ev71_all.contains("成长与试炼") and ev71_all.contains("成长查看说明") and ev71_all.contains("超额行动与体系") and ev71_all.contains("神器装备与打造") and ev71_all.contains("抽奖与法宝喂养") and ev71_all.contains("成长机制怎么看") and ev71_all.contains("品质、检索与排序") and ev71_all.contains("开放与停用角色") and ev71_all.contains("丹药下架与法宝喂养"), "missing t139 wording")
 	_check("ev73_fixed_face_index", ev73_faces == [6, 6, 6, 6], ev73_faces)
-	var ev26_m := XTianqiHallText.rewrite_message(s, 4, 26, {"face": "", "index": 0, "lines": ["\\n<奇怪的老太>又来\\c[4]白票\\c[0]啊。"]})
-	_check("p2_p3_wording_locked", ev71_all.contains("封卷") and ev71_all.contains("号卷不返还") and ev71_all.contains("每卷每个存档只掉一次") and ev71_all.contains("虚空、混沌、空间转换书只在\\c[4]炼狱、证道\\c[0]难度10层起首次击败守层者时掉落（每本每个存档只掉一次）") and ev71_all.contains("寻常、艰险、九死、炼狱、证道\\c[0]五种难度，具体数值以") and ev71_all.contains("（暂未开放）将一命通关") and ev71_all.contains("下一页|返回") and str(ev26_m.lines[0]).contains("这些滑稽币拿去吧"), [ev26_m, ev71_all.contains("封卷"), ev71_all.contains("（暂未开放）将一命通关")])
+	_check("p2_p3_wording_locked", XTianqiHall.hides(4, 26) and ev71_all.contains("封卷") and ev71_all.contains("号卷不返还") and ev71_all.contains("每卷每个存档只掉一次") and ev71_all.contains("虚空、混沌、空间转换书只在\\c[4]炼狱、证道\\c[0]难度10层起首次击败守层者时掉落（每本每个存档只掉一次）") and ev71_all.contains("寻常、艰险、九死、炼狱、证道\\c[0]五种难度，具体数值以") and ev71_all.contains("（暂未开放）将一命通关") and ev71_all.contains("下一页|返回"), [ ev71_all.contains("封卷"), ev71_all.contains("（暂未开放）将一命通关")])
 	# 3. 牢妲 face = naxida#0 + 新台词
 	var fake := _FakeLaodaHost.new()
 	await XTianqiTrim.run_laoda(fake, s)
@@ -436,5 +620,25 @@ func _hall_text() -> void:
 				plain_ev71_lines.append("\n".join(pm.lines))
 	var plain_ev71 := "\n".join(plain_ev71_lines)
 	_check("plain_ev71_disabled_list", plain_ev71.contains("花橙、落芸、胡桃、初代萌王、赛维里昂圣剑、人形自动人偶已停用，不能招募") and not plain_ev71.contains("苍龙破晓") and not plain_ev71.contains("徐凤年") and not plain_ev71.contains("利姆露") and not plain_ev71.contains("天启篇候选池"), plain_ev71)
+	# T969 大项四：人族首领去丹药空项与天道旧词、传送室错名与缺字、当铺教派残句、向导现位置指路（零蜜雪冰城）
+	var ev54_labels := XTianqiSecrets.ev54_menu(s).map(func(o): return str(o[0]))
+	var ev54_greeting := str(XTianqiSecrets.data().get("ev54_shop", {}).get("greeting", ""))
+	_check("t969_ev54_clean", not ev54_labels.any(func(l): return l.contains("丹药")) and not ev54_greeting.contains("天道"), [ev54_labels, ev54_greeting])
+	var m31_6 := XTianqiHallText.rewrite_message(s, 31, 6, {"face": "", "index": 0, "lines": ["\\n<大神机械实验室>"]})
+	var m31_5 := XTianqiHallText.rewrite_message(s, 31, 5, {"face": "", "index": 0, "lines": ["缺少\\c[4]特级副本挑符文\\c[0]！"]})
+	var m31_3 := XTianqiHallText.rewrite_message(s, 31, 3, {"face": "SF_People2", "index": 5, "lines": ["\\n<传送法师>当年这里是有一些\\c[4]魔法阵\\c[0]的"]})
+	_check("t969_map31_fixed", m31_6.lines == ["\\n<副本工会>"] and str(m31_5.lines[0]).contains("特级副本挑战符文") and "\n".join(m31_3.lines).contains("哥布林王国"), [m31_6, m31_5, m31_3])
+	var m204_1 := XTianqiHallText.rewrite_message(s, 204, 1, {"face": "Soldiers", "index": 4, "lines": ["\\n<当铺掌柜>如今天道扭曲，你能持有此币"]})
+	_check("t969_map204_fixed", not "\n".join(m204_1.lines).contains("天道") and "\n".join(m204_1.lines).contains("肝帝积分"), m204_1)
+	var ev73_all := ""
+	for p in _ev(4, 73).get("pages", []):
+		for c in p.get("list", []):
+			if int(c.code) == 401:
+				var rw := XTianqiHallText.rewrite_message(s, 4, 73, {"face": "People5_mvt", "index": 6, "lines": [str(c.parameters[0])]})
+				ev73_all += "\n".join(rw.lines) + "\n"
+	_check("t969_ev73_current_layout", not ev73_all.contains("蜜雪冰城") and ev73_all.contains("卡勒斯") and ev73_all.contains("中间商（进阶材料）") and ev73_all.contains("知识厅堂") and ev73_all.contains("水栽培与黑作坊") and ev73_all.contains("魔塔外围"), ev73_all)
+	_check("t969_ev71_middleman_materials", ev71_all.contains("练型者雷枝\\c[0]，可在兑换大厅的中间商处用人道意志碎片兑换") and ev71_all.contains("苦寒晶壳\\c[0]，可在兑换大厅的中间商处用人道意志碎片兑换"), "missing middleman material guidance")
+	_check("t969_room_text_plain_untouched", XTianqiHallText.rewrite_message(plain, 31, 6, {"face": "", "index": 0, "lines": ["\\n<大神机械实验室>"]}).lines == ["\\n<大神机械实验室>"]
+		and XTianqiHallText.rewrite_message(plain, 204, 1, {"face": "", "index": 0, "lines": ["\\n<当铺掌柜>如今天道扭曲"]}).lines == ["\\n<当铺掌柜>如今天道扭曲"])
 	XState.current = s
 

@@ -1151,6 +1151,7 @@ func _build_layout_bar() -> void:
 
 
 func _load() -> void:
+	XSafeFile.settle(SETTINGS_PATH)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH)) if FileAccess.file_exists(SETTINGS_PATH) else null
 	if not (data is Dictionary):
 		data = {}
@@ -1187,6 +1188,6 @@ func _save() -> void:
 		data[key] = bool(settings[key])
 	for key in LIMITS:
 		data[key] = settings[key]
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(data))
+	var bytes := JSON.stringify(data).to_utf8_buffer()
+	if not XSafeFile.write(SETTINGS_PATH, bytes):
+		push_warning("TouchControls: 写入触屏设置失败，原设置没动：%s" % SETTINGS_PATH)

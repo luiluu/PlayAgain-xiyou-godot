@@ -671,7 +671,11 @@ func _perform_action() -> void:
 	if user is XActor:
 		scene._perform_action(user, skill)
 	else:
-		_whiten(user)
+		var hm_m := XTianqiHorsemenArt.action_motion(user, skill)
+		if hm_m != "":
+			_sprite(user).set_motion(hm_m)
+		else:
+			_whiten(user)
 
 
 func _whiten(b: XBattler) -> void:

@@ -1026,15 +1026,6 @@ static func orb_amplify(eq: Dictionary) -> Dictionary:
 	return out
 
 
-## 合计（期三九线封顶接这里：caps {桶: 上限}，不给就是原合计）
-static func bucket_total(buckets: Dictionary, caps := {}) -> float:
-	var total := 0.0
-	for b in buckets:
-		var v := float(buckets[b])
-		total += minf(v, float(caps[b])) if caps.has(b) else v
-	return total
-
-
 # ---- 期三「回合预算」与 T826 拆全局上限（D457／D459／D463）----
 ## UNCAP_ACTIONS＝true（默认）：拆掉 max_extra_actions=1 全局玩法上限，再动与再释放分开记账，
 ## 仅留三道纯技术防死循环熔断：单人单回合 20 动、我方全队单回合 60 动、单次行动内再释放 5 次；

@@ -787,7 +787,7 @@ def main() -> None:
     parser.add_argument("--samples", type=int, default=50, help="抽读样本段数（默认 50）")
     parser.add_argument("--include-reworked", action="store_true", help="不跳过天启篇 skill_rework 覆盖的技能")
     parser.add_argument("--include-terms", action="store_true", help="一并打印术语/口径提示")
-    parser.add_argument("--gen-dir", help="扫这个目录下的 db/、maps/（如 tests/text_fix_dump 导出的 XTextFix 修正后数据），代替 generated")
+    parser.add_argument("--gen-dir", help="扫这个目录下的 db/、maps/（如 tests/tools/text_fix_dump 导出的 XTextFix 修正后数据），代替 generated")
     parser.add_argument("--out-dir", help="归档写到这里，代替脚本所在目录（扫修正后数据时别覆盖原归档）")
     args = parser.parse_args()
     global GEN_DIR, DB_DIR, MAPS_DIR, OUT_DIR

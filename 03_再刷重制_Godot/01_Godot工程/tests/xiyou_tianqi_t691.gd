@@ -12,7 +12,6 @@ const TAICHU_ID := 3031
 const TAICHU_COUNT := 1
 const OLD_PILLS := [1726, 1727, 1728]
 const TOAST_CHILD := "丹炉余烬里摸出了 33 枚宝珠残片！"
-const TOAST_TIANZUN := "趁乱从丹炉里摸出一颗神秘珠·太初！"
 const FORBIDDEN_WORDS := ["天启篇", "西游档", "仙丹", "养神丹", "融灵丹", "破厄丹"]
 
 var checks := 0
@@ -92,6 +91,7 @@ func _run() -> void:
 	# ---- 一、天启篇：Map181 EV2～EV4 全 6 处替换为方案 A，且真执行实际入包＝弹窗＝吐司 ----
 	var tq := Kit.new_game("xunchang")
 	XTextFix.clear_cache()
+	var toast_tianzun := "趁乱从丹炉里摸出一颗%s！" % XOrbs.item_name(TAICHU_ID)
 	_check("tq_items_not_blocked", not tq.item_gain_blocked(FRAG_ID) and not tq.item_gain_blocked(TAICHU_ID),
 		[tq.item_gain_blocked(FRAG_ID), tq.item_gain_blocked(TAICHU_ID)])
 	var m_tq := XDB.map(181)
@@ -106,7 +106,7 @@ func _run() -> void:
 		seen_evs["%d:%d" % [ev_id, pi]] = true
 		var exp_item := FRAG_ID if ev_id in [2, 3] else TAICHU_ID
 		var exp_cnt := FRAG_COUNT if ev_id in [2, 3] else TAICHU_COUNT
-		var exp_toast := TOAST_CHILD if ev_id in [2, 3] else TOAST_TIANZUN
+		var exp_toast := TOAST_CHILD if ev_id in [2, 3] else toast_tianzun
 
 		var p126: Array = pair.cmd126.parameters
 		var p355: Array = pair.cmd355.get("parameters", [])

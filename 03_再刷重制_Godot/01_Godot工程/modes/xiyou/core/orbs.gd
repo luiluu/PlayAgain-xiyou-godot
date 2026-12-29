@@ -226,6 +226,17 @@ static func spec(id: int) -> Dictionary:
 	var s = config().get("items", {}).get(str(id))
 	return s if s is Dictionary else {}
 
+## 这条记录是不是物品表的（同号的武器、防具、技能不算）。手里有记录就用 spec_of／seal_of；
+## spec／seal 只收确定是物品号的编号（背包、暂存、商店物品的键）
+static func is_item_rec(rec: Dictionary) -> bool:
+	return rec.has("itypeId")
+
+static func spec_of(rec: Dictionary) -> Dictionary:
+	return spec(int(rec.get("id", 0))) if is_item_rec(rec) else {}
+
+static func seal_of(rec: Dictionary) -> Dictionary:
+	return seal(int(rec.get("id", 0))) if is_item_rec(rec) else {}
+
 static func slot_of(id: int) -> String:
 	var s := spec(id)
 	if s.is_empty():
@@ -234,7 +245,7 @@ static func slot_of(id: int) -> String:
 
 ## canAttach（新宝珠：孔类型相符、同一件装备没有同类新宝珠；原作宝珠一律可以）
 static func can_attach(eq: Dictionary, gem: Dictionary, slot: int) -> bool:
-	var s := spec(int(gem.get("id", 0))) if not gem.is_empty() else {}
+	var s := spec_of(gem)
 	if s.is_empty():
 		return true
 	var ss: Array = slots(eq)
@@ -246,7 +257,7 @@ static func can_attach(eq: Dictionary, gem: Dictionary, slot: int) -> bool:
 	for i in range(held.size()):
 		if i == slot:
 			continue
-		var other := spec(int(gem_in_slot(eq, i).get("id", 0)))
+		var other := spec_of(gem_in_slot(eq, i))
 		if not other.is_empty() and int(other.family) == int(s.family):
 			return false
 	return true
@@ -259,7 +270,7 @@ static func list(eq: Dictionary, slot: int, s: XState) -> Array:
 	ensure(eq)
 	var type := str(eq.augmentSlots[slot]).to_upper().strip_edges()
 	var ids: Array = s.items.keys().map(func(k): return int(k))
-	ids.sort()
+	sort_item_ids(ids, s)
 	for id in ids:
 		var rec := XDB.rec("Items", id)
 		if rec.is_empty() or s.item_count(id) <= 0 or not parse(rec).types.has(type):
@@ -278,7 +289,7 @@ static func apply(eq: Dictionary, gem: Dictionary, slot: int, s: XState, gain :=
 	ensure(eq)
 	if not valid_slot(eq, slot):
 		return TOAST_SLOT
-	if not gem.is_empty() and not spec(int(gem.id)).is_empty() and (not can_attach(eq, gem, slot) or (gain > 0 and s.item_count(int(gem.id)) < gain)):
+	if not spec_of(gem).is_empty() and (not can_attach(eq, gem, slot) or (gain > 0 and s.item_count(int(gem.id)) < gain)):
 		return TOAST_ATTACH
 	if str(eq.augmentSlotItems[slot]) != NONE:
 		var old := remove_from_slot(eq, slot)
@@ -301,7 +312,7 @@ static func install_to_slot(eq: Dictionary, gem: Dictionary, slot: int) -> void:
 		return
 	var type := str(eq.augmentSlots[slot]).to_upper().strip_edges()
 	eq.augmentSlotItems[slot] = "item %d" % int(gem.id)
-	var s := spec(int(gem.id))
+	var s := spec_of(gem)
 	var tag := "" if s.is_empty() else "%d:%d" % [int(s.family), int(s.rank)]
 	for line in parse(gem).attach.get(type, []):
 		effect(line, eq, true, tag)
@@ -478,7 +489,7 @@ static func active_sets(equips: Array) -> Array:
 		if eq == null or not eq is Dictionary or eq.is_empty():
 			continue
 		for i in range(eq.get("augmentSlotItems", []).size()):
-			var s := spec(int(gem_in_slot(eq, i).get("id", 0)))
+			var s := spec_of(gem_in_slot(eq, i))
 			if not s.is_empty():
 				owned[int(s.family)] = maxi(int(owned.get(int(s.family), 0)), int(s.rank))
 	var general: Dictionary = cfg.get("general", {"two": [], "three": []})
@@ -537,6 +548,76 @@ static func free_space(s: XState, id: int) -> int:
 
 static func item_name(id: int) -> String:
 	return str(XDB.rec("Items", id).get("name", ""))
+
+## 按 key 取宝珠族显示名（西游档走原表，启封走 XTianqiOrbs；放 XOrbs 以免西游发行空壳返回空串）
+static func family_name_by_key(key: String, s = null) -> String:
+	var raw = XDB.table("CodexOrbs")
+	if not (raw is Dictionary):
+		return ""
+	var cfg: Dictionary = XTianqiOrbs.config(raw) if XTianqiOrbs.on(s) else raw
+	for f in cfg.get("families", []):
+		if str(f.get("key", "")) == key:
+			return str(f.get("name", ""))
+	return ""
+
+## 防具孔宝珠族显示名列表（从当前模式配置读取，放 XOrbs 供西游/启封共用）
+static func armor_family_names(cfg: Dictionary = {}) -> Array:
+	var use_cfg := cfg if not cfg.is_empty() else config()
+	var out := []
+	for f in use_cfg.get("families", []):
+		if str(f.get("slot", "")) == ARMOR_TYPE:
+			out.append(str(f.get("name", "")))
+	return out
+
+## T966 补充（D553）：启封五阶品阶名、品质色（QUALITY[1..5]）、纯文字品阶后缀与同族高阶优先排序（放 XOrbs 以免西游发行空壳返回空值）
+static func tier_name(rank: int) -> String:
+	var tiers: Array = config().get("tiers", [])
+	return str(tiers[clampi(rank - 1, 0, tiers.size() - 1)]) if not tiers.is_empty() else ""
+
+static func tier_color(rank: int) -> Color:
+	return XUiSkin.quality_color(clampi(rank, 1, 5))
+
+static func orb_name_color(rec_or_id, s = null) -> Color:
+	if not XTianqiOrbs.on(s):
+		return Color(0, 0, 0, 0)
+	var sp := spec_of(rec_or_id) if rec_or_id is Dictionary else spec(int(rec_or_id))
+	if sp.is_empty():
+		return Color(0, 0, 0, 0)
+	return tier_color(int(sp.get("rank", 1)))
+
+static func plain_name(id: int, s = null) -> String:
+	var nm := item_name(id)
+	if not XTianqiOrbs.on(s):
+		return nm
+	var sp := spec(id)
+	if sp.is_empty():
+		return nm
+	return "%s（%s）" % [nm, tier_name(int(sp.get("rank", 1)))]
+
+static func sort_key(id: int, s = null) -> Array:
+	if XTianqiOrbs.on(s):
+		var sp := spec(id)
+		if not sp.is_empty():
+			var fams: Array = config().get("families", [])
+			var fi := int(sp.get("family", -1))
+			if fi >= 0 and fi < fams.size():
+				var fids: Array = fams[fi].get("ids", [])
+				if not fids.is_empty():
+					return [int(fids[0]), -int(sp.get("rank", 1)), id]
+	return [id, 0, id]
+
+static func sort_item_ids(ids: Array, s = null) -> void:
+	if not XTianqiOrbs.on(s):
+		ids.sort()
+		return
+	var keyed := []
+	for raw_id in ids:
+		var id := int(raw_id)
+		keyed.append([sort_key(id, s), id])
+	keyed.sort_custom(func(a, b): return a[0] < b[0])
+	ids.clear()
+	for row in keyed:
+		ids.append(row[1])
 
 ## 神秘珠的层段（bands 里 itemId 相同的一段）
 static func seal(id: int) -> Dictionary:
@@ -607,7 +688,7 @@ static func quote_identify(s: XState, id: int, q) -> Dictionary:
 		return _fail("神秘珠数量不足")
 	for k in possible(id):
 		if free_space(s, k) < int(q):
-			return _fail("请先腾出 " + item_name(k) + " 的背包空间")
+			return _fail("请先腾出 " + plain_name(k, s) + " 的背包空间")
 	return {"ok": true, "id": id, "quantity": int(q)}
 
 ## 换物：先扣后给，数量不对就整体退回（exchange）

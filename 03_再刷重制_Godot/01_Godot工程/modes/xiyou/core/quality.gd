@@ -116,8 +116,12 @@ static func window_skin(q: int) -> int:
 	return int(config().windows[grade_of(q)]) if q >= 0 and q <= 15 else q
 
 
-## 列表名字色：有品质按七档，否则按 <ici>
+## 列表名字色：启封新宝珠按五阶品质色（QUALITY[1..5]），其余有品质按七档，否则按 <ici>
 static func list_color(item: Dictionary) -> Color:
+	if XTianqiOrbs.on():
+		var orb_col := XOrbs.orb_name_color(item)
+		if orb_col.a > 0.0:
+			return orb_col
 	if has_quality(item):
 		return color(item)
 	var ici := str(item.get("meta", {}).get("ici", "1")).strip_edges()
@@ -182,11 +186,6 @@ static func actor_grade(actor_or_id, s: XState = null, force := false) -> int:
 static func actor_grade_name(actor_or_id, s: XState = null, force := false) -> String:
 	var g := actor_grade(actor_or_id, s, force)
 	return str(config().names[g]) if g >= 0 else "无"
-
-
-static func actor_color(actor_or_id, s: XState = null, force := false) -> Color:
-	var g := actor_grade(actor_or_id, s, force)
-	return parse_rgba(str(config().colors[maxi(0, g)]))
 
 
 static func actor_skin_color(actor_or_id, s: XState = null, force := false) -> Color:

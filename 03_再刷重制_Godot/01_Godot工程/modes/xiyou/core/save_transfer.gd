@@ -17,6 +17,9 @@ const FORMAT_SEALED := "kyo-remake-save-sealed-v2"
 ## 代价：改过的明文导出也能这样导进来（封存只管住游戏自己写的文件）。false＝封存开着时不收没签名的导出。
 static var ACCEPT_PLAIN_IMPORT := true
 const GAME := "org.kyo.xiyou.remake"
+## 启封独立包（T989）的导出文件用自己的标识：西游版（含已发出去的老包）本来就只收 GAME，读到启封的会说不是本游戏的存档
+const QIFENG_GAME := "org.kyo.tianqi.qifeng"
+const NOT_QIFENG_TEXT := "这不是《再刷天启篇：启封》的存档，不能导入"
 ## 原版二合一包的格式名（认出来给明确提示）
 const MV_FORMAT := "kyo-save-json-v1"
 const FILTERS := ["*.json;JSON 存档;application/json"]
@@ -25,6 +28,17 @@ const FILTERS := ["*.json;JSON 存档;application/json"]
 static var BACKUP_BEFORE_IMPORT := true
 ## 测试用：代替 DisplayServer.file_dialog_show（参数同它的 mode、filename、callback）。
 static var dialog_override := Callable()
+## 测试用：非负时只写得进前 N 字节（满盘）
+static var write_limit_for_tests := -1
+
+
+static func game_id() -> String:
+	return QIFENG_GAME if ReleaseEntry.is_qifeng() else GAME
+
+
+## 启封独立包只收启封开局的存档（没包外层的裸存档认不出出处，按内容判断）；西游版不拦，照旧。
+static func wrong_edition(data) -> bool:
+	return ReleaseEntry.is_qifeng() and not is_tianqi_data(data)
 
 
 static func can_pick_files() -> bool:
@@ -47,7 +61,7 @@ static func pick(save_mode: bool, filename: String, callback: Callable) -> bool:
 ## 导出文件的默认名：天启篇开局建的档叫「再刷一把天启篇存档」，其余照旧「再刷重制存档」（文字审 18-005）。
 ## 只是系统「另存为」框里的建议名：导入只看 JSON 里的 format／game，不看文件名，旧名字导出的文件照样导得进。
 static func file_name(slot: int, tianqi := false) -> String:
-	return "%s%02d_%s.json" % ["再刷一把天启篇存档" if tianqi else "再刷重制存档", slot,
+	return "%s%02d_%s.json" % [ReleaseEntry.file_name() + "_存档" if ReleaseEntry.is_qifeng() else "再刷一把天启篇存档" if tianqi else "再刷重制存档", slot,
 		Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")]
 
 
@@ -73,7 +87,7 @@ static func export_text(slot: int) -> Dictionary:
 	var crown := {} if is_tq else XDemonCrown.export_profile_bundle(d, str(r.text))
 	if XSaveSeal.active_now():
 		# valid_data 会就地还原同档去重，导出原文（读出来的那份字）再封一次，内容与存档一字不差
-		var wrap := {"format": FORMAT_SEALED, "game": GAME, "slot": slot,
+		var wrap := {"format": FORMAT_SEALED, "game": game_id(), "slot": slot,
 			"exportedAt": Time.get_datetime_string_from_system(), "sealed": Marshalls.raw_to_base64(XSaveSeal.seal(str(r.text)))}
 		if not crown.is_empty():
 			wrap["crownSealed"] = Marshalls.raw_to_base64(XSaveSeal.seal(JSON.stringify(crown)))
@@ -83,23 +97,34 @@ static func export_text(slot: int) -> Dictionary:
 		d = d.duplicate(false)
 		d["flags"] = (d.flags as Dictionary).duplicate(false)
 		d.flags[XDemonCrown.PROFILE_FLAG] = str(crown.profileId)
-	var plain_wrap := {"format": FORMAT, "game": GAME, "slot": slot,
+	var plain_wrap := {"format": FORMAT, "game": game_id(), "slot": slot,
 		"exportedAt": Time.get_datetime_string_from_system(), "data": d}
 	if not crown.is_empty():
 		plain_wrap["crown"] = crown
 	return {"text": JSON.stringify(plain_wrap), "tianqi": is_tq}
 
 
-## 把导出 JSON 写到选好的位置（安卓是 content:// URI）。返回出错原因，成功为 ""。
+## 把导出 JSON 写到选好的位置。返回出错原因，成功为 ""。写完读回逐字节核对；普通路径先写旁边再替换，写不进时那里原有的文件不动。
+## 安卓是 content:// 地址：不能改名（引擎 SAFData.rename 恒为 false），只能直接写进去，核对不上就删。
 static func write_file(path: String, text: String) -> String:
+	var bytes := text.to_utf8_buffer()
+	if not path.begins_with("content://"):
+		return "" if XSafeFile.write(path, bytes, XSafeFile.json_state, write_limit_for_tests) else "无法写入所选路径，请检查磁盘剩余空间，或更换保存位置后重试。"
+	return _write_direct(path, bytes)
+
+
+static func _write_direct(path: String, bytes: PackedByteArray) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return "写不进这个位置（%s）" % error_string(FileAccess.get_open_error())
-	f.store_string(text)
-	f.flush()
-	var err := f.get_error()
+	f.store_buffer(bytes if write_limit_for_tests < 0 else bytes.slice(0, write_limit_for_tests))
 	f.close()
-	return "" if err == OK else "写入失败（%s）" % error_string(err)
+	# 小文件写不进时 store、flush、get_error 都不报，只有关掉再读回来才知道
+	if FileAccess.get_file_as_bytes(path) == bytes:
+		return ""
+	if DirAccess.remove_absolute(path) == OK:
+		return "写入内容校验不一致，请检查剩余空间，或更换保存位置后重试。"
+	return "写入内容校验不一致，目标位置可能残留不完整的文件，请手动删除后，检查剩余空间或更换保存位置重试。"
 
 
 ## 读选好的文件并检查：{"data": 存档} 或 {"error": 原因}。也接受直接是一份重制版存档（没包外层）。
@@ -115,6 +140,8 @@ static func read_import(path: String) -> Dictionary:
 	var bytes := f.get_buffer(f.get_length())
 	f.close()
 	var got := _parse_sealed(bytes) if XSaveSeal.is_sealed(bytes) else parse_import(bytes.get_string_from_utf8())  # 封存格式的存档文件／JSON
+	if got.has("data") and wrong_edition(got.data):
+		return {"error": NOT_QIFENG_TEXT}
 	if got.has("data") and XTianqiZhengdaoWipe.import_blocked(got.data):  # T627：证道档不收（选格页之前就拦）
 		return {"error": XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT}
 	return got
@@ -157,7 +184,9 @@ static func parse_import(text: String) -> Dictionary:
 	if value.has("format"):
 		if str(value.format) == MV_FORMAT:
 			return {"error": "这是原版（西游 MOD）的存档，重制版读不了原版存档"}
-		if str(value.get("game", "")) != GAME or not str(value.format) in [FORMAT, FORMAT_SEALED]:
+		if ReleaseEntry.is_qifeng() and str(value.get("game", "")) == GAME:
+			return {"error": NOT_QIFENG_TEXT}
+		if str(value.get("game", "")) != game_id() or not str(value.format) in [FORMAT, FORMAT_SEALED]:
 			return {"error": "这不是本游戏的 JSON 存档"}
 		if str(value.format) == FORMAT_SEALED:
 			var raw := Marshalls.base64_to_raw(str(value.get("sealed", ""))) if value.get("sealed") is String else PackedByteArray()
@@ -193,6 +222,8 @@ static func parse_import(text: String) -> Dictionary:
 static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> String:
 	if slot < 1 or slot > XSave.SLOTS:
 		return "存档位不对"
+	if wrong_edition(data):
+		return NOT_QIFENG_TEXT
 	if XTianqiZhengdaoWipe.import_blocked(data):  # T627：写入入口再拦一道（不经 read_import 直接调的也不写）
 		return XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT
 	# T745 R1（P2-2）：存档与头顶账本按一笔走——先算好两份（不写盘），写盘时先账本后存档，存档写失败把账本退回原样
@@ -208,7 +239,7 @@ static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> St
 	if BACKUP_BEFORE_IMPORT and FileAccess.file_exists(target):
 		# 同一秒导入两次不再盖掉上一份备份：重名加 _2、_3……（仍以 .json 结尾，清理照旧按时间留最近几份）
 		var keep := XSaveSeal.unique_name("%s.before_import_%s" % [target, Time.get_datetime_string_from_system().replace(":", "")], ".json")
-		if DirAccess.copy_absolute(target, keep) != OK:
+		if DirAccess.copy_absolute(target, keep) != OK or FileAccess.get_file_as_bytes(keep) != FileAccess.get_file_as_bytes(target):
 			return "原来那格存档备份不了，没有导入"
 	var undo := {}
 	if plan.get("ledger") is Dictionary:

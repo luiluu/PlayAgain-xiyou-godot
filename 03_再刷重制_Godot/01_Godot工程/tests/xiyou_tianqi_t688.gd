@@ -132,14 +132,15 @@ func _run() -> void:
 	_check("xy_extra_untouched", lgx._tianqi_gainable([{"kind": 1, "id": FOOD}]).size() == 1)
 	lgx.end_battle(1)
 
-	# 2. 大厅奥尔夫尼 Map004 EV1 第 0 页（验收 2）：天启篇不弹捕获器、背包 0；西游档照旧弹 100、入包 100
-	var list: Array = XDB.map(4).events[1].pages[0].list
+	# 2. T968：启封向导页不再发礼；西游初见仍然弹出并发放捕获器。
 	var tq := Kit.new_game("xunchang")
-	var h1: PopHost = await _event(tq, list)
-	_check("tq_map004_no_catcher_popup", not h1.pops.any(func(p): return int(p[0]) == CATCHER) and tq.item_count(CATCHER) == 0, h1.pops)
-	_check("tq_map004_gold_popup_kept", h1.pops.any(func(p): return int(p[0]) == 0), h1.pops)
+	var tq_list: Array = XDB.map(4).events[1].pages[0].list
+	var h1: PopHost = await _event(tq, tq_list)
+	_check("tq_map004_no_guide_gifts", h1.pops.is_empty() and tq.item_count(CATCHER) == 0, h1.pops)
 	var xy := XState.new_game_blank()
-	var h2: PopHost = await _event(xy, list)
+	XState.current = xy
+	var xy_list: Array = XDB.map(4).events[1].pages[0].list
+	var h2: PopHost = await _event(xy, xy_list)
 	_check("xy_map004_catcher", h2.pops.any(func(p): return int(p[0]) == CATCHER and int(p[1]) == 100) and xy.item_count(CATCHER) == 100, [h2.pops, xy.item_count(CATCHER)])
 
 	# 4. 丹房仙丹（验收 4）：Map181 EV2～4 的 126 给 1726～1728；天启篇这几颗挡下、不弹；西游档照弹

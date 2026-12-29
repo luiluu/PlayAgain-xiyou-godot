@@ -197,10 +197,10 @@ static func _log_bad_row(sid: String, reason: String) -> void:
 static func _load_ledger():
 	var p := ledger_path()
 	if p == _ledger_loaded_path and _ledger != null:
-		if FileAccess.file_exists(p) or (_ledger.entries as Dictionary).is_empty():
+		if not XSaveSeal.missing(p) or (_ledger.entries as Dictionary).is_empty():
 			return _ledger
 	var fresh := {"version": LEDGER_VERSION, "entries": {}}
-	if FileAccess.file_exists(p):
+	if not XSaveSeal.missing(p):
 		var r := XSaveSeal.read(p)
 		if str(r.status) == "failed":
 			_ledger_error = "seal_failed"
