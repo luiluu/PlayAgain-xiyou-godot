@@ -213,7 +213,7 @@ func _sync_list(mode: String) -> void:
 					rows.append(_row(d.rec, XItemRow.right_text(d), not bool(d.enabled)))
 			idx = sc._aug_index
 		_:
-			var filtered := (sc.can_search_orbs() and sc.orb_query != "") or (not sc.gear_filter.is_empty() and sc._symbol() in ["weapon", "armor"])
+			var filtered := (sc._symbol() == "item" and XTianqiOrbs.on() and sc.orb_query != "") or (not sc.gear_filter.is_empty() and sc._symbol() in ["weapon", "armor"])
 			list_title = XShop.CATEGORIES[sc._cat][0] + ("（已筛选）" if filtered else "")
 			for d in sc.entries():
 				rows.append(_row(d.rec, XItemRow.right_text(d), false))
@@ -295,7 +295,7 @@ func _sync_card(mode: String) -> void:
 		# 停在「取下镶嵌物」那一行
 		var t := str(XDB.plugin("YEP_X_AttachAugments").get("Remove Augment", "\\i[1348]取下镶嵌物"))
 		var gem := XOrbs.gem_in_slot(sc._item, sc._aug_slot)
-		var sub_txt := XOrbs.plain_name(int(gem.get("id", 0))) if XTianqiOrbs.on() and not gem.is_empty() and not XOrbs.spec(int(gem.get("id", 0))).is_empty() else _strip(XItemScene.augment_name(sc._item, sc._aug_slot))
+		var sub_txt := XOrbs.plain_name(int(gem.get("id", 0))) if XTianqiOrbs.on() and not XOrbs.spec_of(gem).is_empty() else _strip(XItemScene.augment_name(sc._item, sc._aug_slot))
 		var orb_col := XOrbs.orb_name_color(gem)
 		var sub_spans := [[sub_txt, orb_col]] if orb_col.a > 0.0 else []
 		set_card({"icon": XUiSkin.icon(_first_icon(t)), "title": _strip(t), "subtitle": sub_txt, "subtitle_spans": sub_spans, "notice": ""})   # 孔里现在镶的（空孔写「- 空 -」）
@@ -388,8 +388,8 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 	else:
 		var it := int(rec.get("itypeId", 1))
 		var id := int(rec.get("id", 0))
-		var orb_sp := XOrbs.spec(id) if XTianqiOrbs.on() else {}
-		var is_seal := XTianqiOrbs.on() and not XOrbs.seal(id).is_empty()
+		var orb_sp := XOrbs.spec_of(rec) if XTianqiOrbs.on() else {}
+		var is_seal := XTianqiOrbs.on() and not XOrbs.seal_of(rec).is_empty()
 		if not orb_sp.is_empty():
 			var tname := XOrbs.tier_name(int(orb_sp.get("rank", 1)))
 			var tcol := XOrbs.tier_color(int(orb_sp.get("rank", 1)))

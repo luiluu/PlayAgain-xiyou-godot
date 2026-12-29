@@ -226,6 +226,17 @@ static func spec(id: int) -> Dictionary:
 	var s = config().get("items", {}).get(str(id))
 	return s if s is Dictionary else {}
 
+## 这条记录是不是物品表的（同号的武器、防具、技能不算）。手里有记录就用 spec_of／seal_of；
+## spec／seal 只收确定是物品号的编号（背包、暂存、商店物品的键）
+static func is_item_rec(rec: Dictionary) -> bool:
+	return rec.has("itypeId")
+
+static func spec_of(rec: Dictionary) -> Dictionary:
+	return spec(int(rec.get("id", 0))) if is_item_rec(rec) else {}
+
+static func seal_of(rec: Dictionary) -> Dictionary:
+	return seal(int(rec.get("id", 0))) if is_item_rec(rec) else {}
+
 static func slot_of(id: int) -> String:
 	var s := spec(id)
 	if s.is_empty():
@@ -234,7 +245,7 @@ static func slot_of(id: int) -> String:
 
 ## canAttach（新宝珠：孔类型相符、同一件装备没有同类新宝珠；原作宝珠一律可以）
 static func can_attach(eq: Dictionary, gem: Dictionary, slot: int) -> bool:
-	var s := spec(int(gem.get("id", 0))) if not gem.is_empty() else {}
+	var s := spec_of(gem)
 	if s.is_empty():
 		return true
 	var ss: Array = slots(eq)
@@ -246,7 +257,7 @@ static func can_attach(eq: Dictionary, gem: Dictionary, slot: int) -> bool:
 	for i in range(held.size()):
 		if i == slot:
 			continue
-		var other := spec(int(gem_in_slot(eq, i).get("id", 0)))
+		var other := spec_of(gem_in_slot(eq, i))
 		if not other.is_empty() and int(other.family) == int(s.family):
 			return false
 	return true
@@ -278,7 +289,7 @@ static func apply(eq: Dictionary, gem: Dictionary, slot: int, s: XState, gain :=
 	ensure(eq)
 	if not valid_slot(eq, slot):
 		return TOAST_SLOT
-	if not gem.is_empty() and not spec(int(gem.id)).is_empty() and (not can_attach(eq, gem, slot) or (gain > 0 and s.item_count(int(gem.id)) < gain)):
+	if not spec_of(gem).is_empty() and (not can_attach(eq, gem, slot) or (gain > 0 and s.item_count(int(gem.id)) < gain)):
 		return TOAST_ATTACH
 	if str(eq.augmentSlotItems[slot]) != NONE:
 		var old := remove_from_slot(eq, slot)
@@ -301,7 +312,7 @@ static func install_to_slot(eq: Dictionary, gem: Dictionary, slot: int) -> void:
 		return
 	var type := str(eq.augmentSlots[slot]).to_upper().strip_edges()
 	eq.augmentSlotItems[slot] = "item %d" % int(gem.id)
-	var s := spec(int(gem.id))
+	var s := spec_of(gem)
 	var tag := "" if s.is_empty() else "%d:%d" % [int(s.family), int(s.rank)]
 	for line in parse(gem).attach.get(type, []):
 		effect(line, eq, true, tag)
@@ -478,7 +489,7 @@ static func active_sets(equips: Array) -> Array:
 		if eq == null or not eq is Dictionary or eq.is_empty():
 			continue
 		for i in range(eq.get("augmentSlotItems", []).size()):
-			var s := spec(int(gem_in_slot(eq, i).get("id", 0)))
+			var s := spec_of(gem_in_slot(eq, i))
 			if not s.is_empty():
 				owned[int(s.family)] = maxi(int(owned.get(int(s.family), 0)), int(s.rank))
 	var general: Dictionary = cfg.get("general", {"two": [], "three": []})
@@ -569,12 +580,7 @@ static func tier_color(rank: int) -> Color:
 static func orb_name_color(rec_or_id, s = null) -> Color:
 	if not XTianqiOrbs.on(s):
 		return Color(0, 0, 0, 0)
-	if rec_or_id is Dictionary and not rec_or_id.has("itypeId"):
-		return Color(0, 0, 0, 0)
-	var id := int(rec_or_id.get("id", 0)) if rec_or_id is Dictionary else int(rec_or_id)
-	if id <= 0:
-		return Color(0, 0, 0, 0)
-	var sp := spec(id)
+	var sp := spec_of(rec_or_id) if rec_or_id is Dictionary else spec(int(rec_or_id))
 	if sp.is_empty():
 		return Color(0, 0, 0, 0)
 	return tier_color(int(sp.get("rank", 1)))

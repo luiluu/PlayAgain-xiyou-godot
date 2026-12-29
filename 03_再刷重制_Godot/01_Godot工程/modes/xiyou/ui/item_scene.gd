@@ -244,7 +244,7 @@ func entries() -> Array:
 			var rec := XDB.rec("Items", id)
 			if rec.is_empty() or s.item_count(id) <= 0:
 				continue
-			if query != "" and (XOrbs.spec(id).is_empty() or not XOrbs.plain_name(id, s).contains(query)):
+			if query != "" and (XOrbs.spec_of(rec).is_empty() or not XOrbs.plain_name(id, s).contains(query)):
 				continue
 			var itype := int(rec.get("itypeId", 1))
 			if (sym == "item" and itype == 1) or (sym == "keyItem" and itype == 2) or (sym == "consumable" and bool(rec.get("consumable", false))):

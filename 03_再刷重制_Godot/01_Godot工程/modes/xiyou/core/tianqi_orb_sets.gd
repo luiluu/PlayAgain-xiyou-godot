@@ -321,7 +321,7 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 		var has_orb := false
 		for i in (obj.get("augmentSlotItems", []) as Array).size():
 			var gem := XOrbs.gem_in_slot(obj, i)
-			if not gem.is_empty() and not XOrbs.spec(int(gem.get("id", 0))).is_empty():
+			if not XOrbs.spec_of(gem).is_empty():
 				has_orb = true
 				break
 		if not has_orb:
@@ -330,24 +330,10 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 			["宝珠共鸣：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0],
 			[str(act.effect), size, "#e6e6e6", false, 0],
 		]
-	# 宝珠物品卡：展示所属共鸣与角色当前生效共鸣
-	var sp := XOrbs.spec(int(obj.get("id", 0)))
-	if sp.is_empty():
+	# 宝珠物品卡：所属共鸣已写在宝珠自己的说明里（XTianqiOrbs），这里只补角色当前生效的共鸣
+	if XOrbs.spec_of(obj).is_empty():
 		return []
-	var cfg := XOrbs.config()
-	var fam: Dictionary = cfg.families[int(sp.family)]
-	var set_ids: Array = fam.get("sets", [])
 	var out := []
-	if set_ids.is_empty():
-		out.append(["所属共鸣：暂无", size, "#bfbfbf", false, 0])
-	else:
-		var names := []
-		for si in set_ids:
-			var srec := spec_by_index(int(si))
-			if not srec.is_empty():
-				names.append(str(srec.name))
-		if not names.is_empty():
-			out.append(["所属共鸣：" + "、".join(names), size, CARD_COLOR, false, 0])
 	if actor is XActor:
 		var act := active_of(actor)
 		if not act.is_empty():

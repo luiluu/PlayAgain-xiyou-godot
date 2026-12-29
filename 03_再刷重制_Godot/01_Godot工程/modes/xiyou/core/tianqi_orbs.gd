@@ -464,20 +464,25 @@ static func new_rec(id: int, t: Array) -> Dictionary:
 		aug.append("%s: +%d%%" % [str(l[0]), line_value(str(l[0]), rank)])
 	aug.append("</Augment: %s>" % f.slot)
 	var q := 4 + rank
-	var note := aug + ["<quality:%d>" % q, "<ici:%d>" % q, "<CodexOrb: %s:%d>" % [f.key, rank],
-		_pos("镶嵌部位：%s孔" % f.slot), _pos(CAP_TEXT if ATTR_CAP else CAP_TEXT_OLD)]
-	for x in fx:
-		note.append(_pos(str(x)))
-	note.append(_pos("所属共鸣：暂无"))
+	var note := aug + ["<quality:%d>" % q, "<ici:%d>" % q, "<CodexOrb: %s:%d>" % [f.key, rank]]
+	note.append_array(_orb_pos_lines(str(f.slot), fx, "所属共鸣：暂无"))
 	out["note"] = "\n".join(note)
 	out["meta"] = XTianqiSkills.parse_meta(out.note)
 	out["description"] = "%s（镶武器孔）\n%s\n所属共鸣：暂无" % [f.role, "\n".join(fx)]
+	out["_tq_note_says_all"] = true  # 逐行说明已写全属性和共鸣，description 只给新皮肤卡片
 	_new_items[id] = out
 	return out
 
 
 static func _pos(text: String) -> String:
 	return "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % text
+
+
+## 宝珠说明卡的正文，从上到下：部位、上限、属性、所属共鸣、共鸣说明。说明卡把同一位置的 <pos> 行倒着排，所以倒着写
+static func _orb_pos_lines(slot: String, fx: Array, set_line: String, tail := []) -> Array:
+	var lines := ["镶嵌部位：%s孔" % slot, CAP_TEXT if ATTR_CAP else CAP_TEXT_OLD] + fx + [set_line] + tail
+	lines.reverse()
+	return lines.map(func(t): return _pos(str(t)))
 
 
 # ---- 原表宝珠物品、神秘珠与 170 号物品的启封显示视图（只改显示用的名字、图标、说明与 <pos> 行，<Augment> 镶嵌行不动）----
@@ -546,17 +551,13 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	out["iconIndex"] = family_icon(fi)
 	var desc_lines := ["%s（镶%s）" % [str(fam.role), slot_short]]
 	desc_lines.append_array(fx)
-	desc_lines.append("所属共鸣：" + ("、".join(sets) if not sets.is_empty() else "暂无"))
+	var set_line := "所属共鸣：" + ("、".join(sets) if not sets.is_empty() else "暂无")
+	desc_lines.append(set_line)
 	out["description"] = "\n".join(desc_lines)
+	out["_tq_note_says_all"] = true  # 逐行说明已写全属性和共鸣，description 只给新皮肤卡片
 	var head_lines := _strip_pos_lines(str(rec.get("note", "")))
-	head_lines.append(_pos("镶嵌部位：%s孔" % str(fam.get("slot", XOrbs.WEAPON_TYPE))))
-	head_lines.append(_pos(CAP_TEXT if ATTR_CAP else CAP_TEXT_OLD))
-	for x in fx:
-		head_lines.append(_pos(str(x)))
-	if not sets.is_empty():
-		head_lines.append(_pos("所属共鸣：" + "、".join(sets)))
-		head_lines.append(_pos("全身装备集齐2／3种组件触发共鸣"))
-		head_lines.append(_pos("按组件最低阶位成长；详见宝珠坊共鸣图谱"))
+	head_lines.append_array(_orb_pos_lines(str(fam.get("slot", XOrbs.WEAPON_TYPE)), fx, set_line,
+		["全身装备集齐2／3种组件触发共鸣", "按组件最低阶位成长；详见宝珠坊共鸣图谱"] if not sets.is_empty() else []))
 	out["note"] = "\n".join(head_lines)
 	out["meta"] = XTianqiSkills.parse_meta(out.note)
 	_item_views[id] = [rec, out]
@@ -666,7 +667,7 @@ static func slot_lines(eq: Dictionary, slot: int, size: int, color: String) -> A
 	if not on():
 		return []
 	var gem := XOrbs.gem_in_slot(eq, slot)
-	var sp := XOrbs.spec(int(gem.get("id", 0))) if not gem.is_empty() else {}
+	var sp := XOrbs.spec_of(gem)
 	if sp.is_empty():
 		return []
 	return [["　　" + "　".join(XOrbs.config().items[str(int(gem.id))].effects), size, color, false, 0]]

@@ -1,6 +1,6 @@
 # 交付：luiluu/t966
 
-- 车道／工作者：T966 启封宝珠新名字接进游戏（返修 1＋D553 补充：小A，gemini-4-hydrogen；最后三处收口：cc，claude-sonnet-5-6＋medium）
+- 车道／工作者：T966 启封宝珠新名字接进游戏（返修 1＋D553 补充：小A，gemini-4-hydrogen；最后三处收口：cc，claude-sonnet-5-6＋medium；返修 3：小o；返修 4：cc，claude-opus-5-6＋medium）
 - 状态：可合并
 
 ## 变更记录草稿
@@ -14,6 +14,7 @@
   - **列表排序与纯文字兜底**：背包、镶嵌候选列表、宝珠坊分解／鉴定结果、商店出售列表、仓库储存列表均按同族聚集、高阶在前（神耀→裂纹）；按物品 ID 独立储存、绝不合并同名五阶。不带颜色的确认框、背包空间提示与纯文字记录写成「黑岩（神耀）」；批量分解确认窗清楚标出「斩铁（神耀）」与分解数量／残片。
   - **装备菜单、卡片与术语统一**：装备菜单显示「武器孔：斩铁」「防具孔：黑岩」（`武器孔：` 金色＋宝珠按品阶上色）；神秘珠鉴定完成页右侧显示当前选中宝珠与背包同款详情卡；宝珠坊首页与 10 组共鸣详情全部改为技能面板口径 `kv_rows` 一项一行（十组机制数字已逐套核对 `tianqi_orb_sets.gd` 代码，去举例与废话，护盾共鸣用「铁岩盾」）；启封内所有「套装」统一改为「共鸣」（西游档「套装」照旧）。
   - **最后三处收口（cc）**：①两件／三件的五档数逐个用品阶色（跟「品阶」行对上），整串不拆行，放不下整串换行；②并列元素写全并各自上色：「物理、大地、神圣伤害」「火焰、雷电伤害」「物理、奥术伤害」，「寒冰伤」「雷电伤」补成「伤害」。物理用全局的物理橙（元素表里物理那格近白，看不出上色）；③宝珠卡属性一项一行。
+  - **原版界面的宝珠说明卡**：属性和所属共鸣各写一遍，「品阶」紧跟在名字下面并带品阶色，正文从上到下是部位、上限、属性、共鸣；同号的武器、防具、技能不再冒出共鸣行。背包筛选宝珠后打开操作菜单，标题仍是「物品（已筛选）」。
 - 唯一真源与只读改写：不改母表 `CodexOrbs.json`、`Items.json` 与地图文件；90＋5 颗命名／图标定义集中于 `modes/xiyou/core/tianqi_orbs.gd`，五阶品质色（`tier_color`／`orb_name_color`）、品阶名（`tier_name`）、纯文字带阶名（`plain_name`）与同族高阶排序（`sort_key`／`sort_item_ids`）置于 `XOrbs`（`modes/xiyou/core/orbs.gd`）并由 `XTianqiOrbs.on` 守卫，西游发行空壳零风险。
 - 同步更新 `tests/xiyou_tianqi_orbs.gd`（新增五阶色、高阶排序、双处品阶着色、纯文字确认、两列 90 颗零省略号、`武器孔：`、禁止词扩展扫查，75/75）、`tests/xiyou_tianqi_t674_orb_sets.gd`（24/24）、`tests/xiyou_tianqi_t764_orb_sets.gd`（29/29）、`tests/xiyou_ui_skin_card_k.gd`（97/97）、`tests/t966_shots.gd`；西游档专属断言（`xiyou_orb_shop_ui`、`xiyou_orbs` 等）保持原样。
 - 验证：`语法检查.py`（1792 个 `.gd`，0 问题）、`启封用词扫描.py`（问题 0）、`发行空壳.py check`（163 脚本 1784 函数全部通过）、`测试发行空壳.py`（34/34）、`天启篇数据校验.py`（全部通过）、`工具回归.py --jobs 1`（29 项全过，371 秒）与 14 个直接相关专项＋2 个关联场景全绿：`xiyou_tianqi_orbs`（75/75）、`xiyou_tianqi_t674_orb_sets`（24/24）、`xiyou_tianqi_t764_orb_sets`（29/29）、`xiyou_ui_skin_card_k`（97/97）、`xiyou_tianqi_t691`（61/61）、`xiyou_drop_fx`（77/77）、`xiyou_orb_shop_ui`（27/27）、`xiyou_orbs`（63/63）、`xiyou_orb_shop`（22/22）、`xiyou_guide`（93/93）、`xiyou_tianqi_hall`（74/74）、`xiyou_tianqi_drop`（120/120）、`xiyou_tianqi_guardian_gift`（180/180）、`xiyou_ui_skin_1b`（85/85）、`xiyou_tianqi_t854_gear_spend`（73/73）、`t966_shots`（1/1）。
@@ -43,6 +44,9 @@
 | `XTianqiOrbSets.spec_by_index` / `spec_by_key` / `tier_name` / `shop_detail_lines` / `shop_detail_kv` | 调用方 7 / 1 / 42 / 3 / 4 处逐处核（`git grep -nE '[^[:alnum:]_]shop_detail_kv[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 新增 `shop_detail_kv` 供宝珠坊与测试读取一项一行数据，并在「品阶」行附五阶逐字上色 `spans`；其余返回值与旧签名兼容 |
 | `XTianqiOrbs.config` / `new_rec` / `touches_item` / `item_view` / `_patch_danfang` | 调用方 2 / 14 / 8 / 2 / 1 处逐处核（`git grep -nE '[^[:alnum:]_](config\|new_rec\|touches_item\|item_view\|_patch_danfang)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | `on()` 守卫：西游档完全原貌；启封 90 颗新宝珠 `name` 只留本名、去 `description` 品阶词、`5` 枚神秘珠保持原方案 |
 | `XOrbs` 新增 `tier_name` / `tier_color` / `orb_name_color` / `plain_name` / `sort_key` / `sort_item_ids` / `family_name_by_key` / `armor_family_names` | 仅启封调用处走新路径（内部全部受 `XTianqiOrbs.on` 守卫） | 集中于 `orbs.gd` 供 UI／核心／测试读取，避免西游发行空壳返回空值 |
+| `XOrbs.is_item_rec` / `spec_of` / `seal_of`（返修 4 新增） | 见下「返修 4」清单 | 「这条记录是不是宝珠」只在这里判：带 `itypeId` 的物品记录才查，同号武器、防具、技能一律返回空 |
+| `XTianqiOrbSets.card_rows` | 说明卡 2 处（`XHelpCard.content`、`detail_rows`） | 宝珠卡不再补「所属共鸣」，只留「当前生效」；装备卡不变 |
+| `XHelpCard.panel_view` / `section_tags` | 全部说明卡共用 | 抬头行多认「品阶：」；西游档数据里没有这个词，本命法宝那行以「◆品阶」开头，不受影响 |
 | `XQuality.list_color` | 调用方 41 处逐处核（`git grep -nE '[^[:alnum:]_]list_color[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 全为名称显示色；仅启封激活且为 90 颗新宝珠时返回 `XOrbs.orb_name_color`（`QUALITY[1..5]`），不改 `grade`／`show_grade` |
 | `XTreasurePopup.name_color` | 调用方 2 处逐处核（`git grep -nE '[^[:alnum:]_]name_color[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/*.gd'`） | 宝箱拾取浮字遇到启封宝珠时优先返回 `XOrbs.orb_name_color`，其余装备与物品完全不变 |
 | `XItemScene.augment_actions` | 调用方 3 处逐处核（`git grep -nE '[^[:alnum:]_]augment_actions[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 启封下显示 `「武器孔：」「防具孔：」` 并去冗余空格，不改动 `augmentSlots` 存档原值，西游档保持原格式 |
@@ -86,6 +90,37 @@
   - `00_项目管理/交付截图/luiluu_t966/11_warehouse_withdraw.png`
   - `00_项目管理/交付截图/luiluu_t966/12_legacy_orb_hover.png`
 - 九场复跑共 566/566。 `xiyou_tianqi_orbs` 90/90、`xiyou_orbs` 63/63、`xiyou_tianqi_t764_orb_sets` 29/29、`xiyou_tianqi_t674_orb_sets` 24/24、`xiyou_ui_skin_card_k` 97/97、`xiyou_skin_text` 21/21、`xiyou_tianqi_gear_card` 138/138、`xiyou_orb_shop_ui` 27/27、`xiyou_drop_fx` 77/77。语法检查 1792 个脚本零问题，发行空壳检查 163 个脚本、1784 个函数全部通过，工具快速回归 29 项全过。
+
+## 返修 4（cc，待小A核查）
+
+**合并 main（186e87af0）**：只有 `skin_text.gd` 的 `_in_token` 冲突。采用 main 的 T956 结构（短引号名、数跟着名走），把 T966 的「五档数 3/5/6/8/10% 整串不拆行」作为一条判断放进同一个启封分支；重复的 `_KEEP_PAIRS` 判断只留一份。两边规则都在。
+
+- **P2-5**：重复来自三处：宝珠的 `description`、备注 `<pos>` 行、`card_rows`。改在源头：宝珠记录带上现成的 `_tq_note_says_all`（T949 深渊六式同款），原版说明卡只读备注行；`card_rows` 不再补「所属共鸣」，有生效共鸣时只加一行「当前生效」。新皮肤卡片照旧读 `description`。
+- **P2-6**：`panel_view`、`section_tags` 认「品阶：」，回到标题下的抬头块，17 号字、带品阶色，后面空一行。
+- **P3-2（同号误判）**：收成 `XOrbs.is_item_rec`／`spec_of`／`seal_of`。
+- **P3-3**：标题的「（已筛选）」改按当前分类和检索词判，进操作菜单不再跳变。
+- **顺手改的一处**：原版说明卡把同一位置的行倒着排，宝珠正文一直是「成长」在最上、「镶嵌部位」在最下。按 T949 的办法在 `XTianqiOrbs._orb_pos_lines` 里倒着写，卡上就顺了；两套宝珠（老 80 颗、水风 10 颗）共用这一个函数。神秘珠的说明没动。
+
+**拿编号查 `spec`／`seal` 的入口清单（全仓搜过，tests 除外）**
+
+| 处理 | 位置 |
+| --- | --- |
+| 换成 `spec_of`／`seal_of`（手里有记录） | `help_card.gd` `desc_params`；`tianqi_orb_sets.gd` `card_rows` 两处；`tianqi_orbs.gd` `slot_lines`；`skin_item_page.gd` 取下镶嵌物、`card_data` 两处；`skin_drop_detail.gd` 品阶字、`_type_label` 两处；`item_scene.gd` `entries` 检索；`orbs.gd` `can_attach` 两处、`apply`、`install_to_slot`、`active_sets`、`orb_name_color` |
+| 保留按编号查（编号只可能是物品号，手里没有记录） | `orbs.gd` `slot_of`、`plain_name`、`sort_key`、`refund`、`is_orb_item`、`probabilities`、`possible`、鉴定与神秘珠暂存；`orb_shop.gd` 说明、排序、结果页、神秘珠页（编号来自背包或鉴定产出）；`shop.gd` `marked_orb_summary`（背包物品的键）；`tianqi_drop.gd` `orb_tier_table`；`xdb.gd` `touches_item`（前面已限定 `Items` 表） |
+
+**断言**（`xiyou_tianqi_orbs`，94/94）
+- `t966_hover_90_orbs`：老 80 颗＋水风 10 颗，有、无生效共鸣各扫一遍（180 张）：每条属性一遍、「所属共鸣」一遍、「当前生效」有生效才有且一行、品阶紧跟标题（字号、颜色、后接空行、抬头分节）、正文行序。
+- `t966_hover_same_id`：95 个编号（含 5 枚神秘珠）的同号武器、防具、技能，说明卡、详情、新皮肤卡片都不含「所属共鸣／当前生效／品阶：／宝珠／裂纹」。
+- `t966_search_title_kept`：检索后进操作菜单标题不变。
+
+**西游档对照 main**：同一份探针在 `186e87af0` 与本分支各跑一次，999 项逐字相同、0 差异。范围：物品、武器、防具、技能各约 270 个编号的说明卡、分节、列表色、掉落浮字色、新皮肤卡片、详情与类别；镶嵌、替换、拒镶、可镶列表、共鸣、插槽页、装备动作栏；背包顺序；折行。探针没入库。
+
+**实机图**（已逐张看过）
+- `00_项目管理/交付截图/luiluu_t966/12_legacy_orb_hover.png`（原版悬停，斩铁·神耀，重截）
+- `00_项目管理/交付截图/luiluu_t966/13_legacy_water_hover.png`（原版悬停，水族深潮·明净）
+- `00_项目管理/交付截图/luiluu_t966/03_bag_orb_card.png`（新皮肤卡片，重截）
+
+**测试**：18 场共 2182/2182，本机单槽：`xiyou_drop_fx` 77/77、`xiyou_help_card` 1075/1075、`xiyou_orb_shop` 22/22、`xiyou_orb_shop_ui` 27/27、`xiyou_orb_ui` 39/39、`xiyou_orbs` 63/63、`xiyou_skin_text` 21/21、`xiyou_t361_unslop` 44/44、`xiyou_t949_abyss_six` 116/116、`xiyou_t956_ce_book_bag` 80/80、`xiyou_tianqi_gear_card` 140/140、`xiyou_tianqi_orbs` 94/94、`xiyou_tianqi_t674_orb_sets` 24/24、`xiyou_tianqi_t691` 61/61、`xiyou_tianqi_t764_orb_sets` 29/29、`xiyou_ui_skin_1c` 84/84、`xiyou_ui_skin_5c` 89/89、`xiyou_ui_skin_card_k` 97/97。含复核报告那五场（orbs 专项、card_k、orbs、orb_shop_ui、drop_fx），其余是折行、说明卡和宝珠直接相关的。语法检查 1799 个脚本 0 问题；发行空壳 check 通过（163 脚本、1812 函数）；启封用词扫描问题 0；天启篇数据校验通过；工具回归全过。选测对 main 的名单 400 多场，超过 60 场，整套留给合批。
 
 ## 云端
 

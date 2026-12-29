@@ -475,6 +475,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	var rank_rows := help.filter(func(r): return str(r[0]).contains("品阶：裂纹"))
 	_check("t966_legacy_orb_help_tier", rank_rows.size() == 1 and XHelpCard._css(str(rank_rows[0][2])) == orb_color
 		and not help.any(func(r): return str(r[0]).contains("品质：")), rank_rows)
+	_check_t966_hover_cards(s, a, exp_tiers)
 
 	# 逐颗核对 5 枚神秘珠（3027..3031）
 	var band_bad := []
@@ -604,6 +605,15 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	bag_sort.open_search()
 	bag_sort.orb_search.edit.text_submitted.emit("")
 	var cleared := bag_sort.entries().map(func(e): return int(e.rec.id)) == bag_ids
+	bag_sort.open_search()
+	bag_sort.orb_search.edit.text_submitted.emit("斩铁")
+	bag_sort._mode = "list"
+	bag_sort._refresh()
+	var title_list := bag_sort.skin.list_title if bag_sort.skin != null else ""
+	bag_sort._click_ok()
+	await get_tree().process_frame
+	_check("t966_search_title_kept", bag_sort._mode == "action" and title_list == "物品（已筛选）"
+		and bag_sort.skin.list_title == title_list, [bag_sort._mode, title_list, bag_sort.skin.list_title if bag_sort.skin != null else null])
 	_check("t966_search_orb_name", found_by_name == [2951, 2950, 2949, 2948, 2947], found_by_name)
 	_check("t966_search_orb_tier", found_by_tier == [2951], found_by_tier)
 	_check("t966_search_cancel_and_clear", kept_on_cancel and cleared)
@@ -726,6 +736,77 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 	var leaked := forbidden.filter(func(w): return joined_corpus.contains(w))
 	_check("t966_no_old_names_in_tianqi_ui", leaked.is_empty(), leaked)
 	await _check_t966_storage_order(s, [2951, 2947, 2952], "tq")
+
+
+## 返修 4：90 颗宝珠的原版悬停卡逐张扫（属性、共鸣各一遍，品阶紧跟标题），同号武器、防具、技能不带任何宝珠字样
+func _check_t966_hover_cards(s: XState, a: XActor, tiers: Array) -> void:
+	var cfg := XOrbs.config()
+	var set_fams := []
+	for x in cfg.sets:
+		set_fams = (x.families as Array).filter(func(f): return str(cfg.families[int(f)].slot) == XOrbs.WEAPON_TYPE)
+		if set_fams.size() >= 2:
+			break
+	var g := _blade(s, "hover", 2)
+	for i in 2:
+		_inlay(s, g, int(cfg.families[int(set_fams[i])].ids[4]), i)
+	var slot := a.equip_slots().find(1)
+	var old_eq = a.equips[slot]
+	var old_actor = XHelpCard.scene_actor
+	_wear(s, g)
+	var act := XTianqiOrbSets.active_of(a)
+	_check("t966_hover_set_active", not act.is_empty(), set_fams)
+	var bad := []
+	var same_bad := []
+	var orbs := 0
+	var same := 0
+	for with_actor in [false, true]:
+		XHelpCard.scene_actor = a if with_actor else null
+		for fam in cfg.families:
+			for r in 5:
+				var id := int(fam.ids[r])
+				var rec := XDB.rec("Items", id)
+				var rows := XHelpCard.content(rec)
+				var text := "\n".join(rows.map(func(x): return XHelpCard._p43_plain(str(x[0]))))
+				orbs += 1
+				for fx in cfg.items[str(id)].effects:
+					if text.count(str(fx)) != 1:
+						bad.append([id, "属性", fx, text])
+				if text.count("所属共鸣：") != 1 or text.count("当前生效：") != int(with_actor) or (with_actor and not text.contains("当前生效：" + str(act.name))):
+					bad.append([id, "共鸣", text])
+				var order := ["镶嵌部位："] + (cfg.items[str(id)].effects as Array) + ["所属共鸣："]
+				var at := order.map(func(t): return text.find(str(t)))
+				var sorted_at := at.duplicate()
+				sorted_at.sort()
+				if at != sorted_at:
+					bad.append([id, "行序", text])
+				if rows.size() < 4 or not str(rows[0][0]).contains(str(fam.name)) or str(rows[1][0]).trim_prefix("\\lock[1]") != "品阶：" + str(tiers[r]) \
+						or int(rows[1][1]) != int(XHelpCard.P43_SIZE.head) or XHelpCard._css(str(rows[1][2])) != XUiSkin.quality_color(r + 1) \
+						or not XHelpCard._gap_row(rows[2]) or XHelpCard.section_tags(rows, rec).slice(0, 3) != ["head", "head", "gap"] or text.count("品阶：") != 1:
+					bad.append([id, "品阶", rows.slice(0, 4)])
+		var ids := []
+		for fam in cfg.families:
+			ids.append_array(fam.ids)
+		for b in cfg.bands:
+			ids.append(int(b.itemId))
+		for table in ["Weapons", "Armors", "Skills"]:
+			for id in ids:
+				var rec := XDB.rec(table, int(id))
+				if rec.is_empty():
+					continue
+				same += 1
+				var shown := [XHelpCard.content(rec)]
+				if table != "Skills":
+					shown.append_array([XHelpCard.detail_rows(rec, 300.0), XSkinItemPage.card_data(rec)])
+				var text := str(shown)
+				for word in ["所属共鸣", "当前生效", "品阶：", "宝珠", "裂纹"]:
+					if text.contains(word):
+						same_bad.append([table, id, word, text.substr(maxi(0, text.find(word) - 60), 160)])
+	_check("t966_hover_90_orbs", orbs == 180 and bad.is_empty(), [orbs, bad.size(), bad.slice(0, 3)])
+	_check("t966_hover_same_id", same > 400 and same_bad.is_empty(), [same, same_bad.size(), same_bad.slice(0, 6)])
+	XHelpCard.scene_actor = old_actor
+	a.equips[slot] = old_eq
+	a.refresh_passive()
+	a.param_mark_dirty()
 
 
 func _check_t966_storage_order(s: XState, expected: Array, mode: String) -> void:

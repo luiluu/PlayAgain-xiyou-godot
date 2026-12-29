@@ -453,7 +453,7 @@ static func build_model(drop: Dictionary) -> Dictionary:
 			else:
 				q_text = XQuality.label(rec, kind)
 		else:
-			var orb_sp := XOrbs.spec(id) if XTianqiOrbs.on() else {}
+			var orb_sp := XOrbs.spec_of(rec) if XTianqiOrbs.on() else {}
 			if not orb_sp.is_empty():
 				q_text = XOrbs.tier_name(int(orb_sp.get("rank", 1)))
 			else:
@@ -582,8 +582,7 @@ static func _type_label(rec: Dictionary, kind: String) -> Array:
 	var is_book: bool = rec.get("effects", []).any(func(e): return int(e.get("code", 0)) == 43)
 	if is_book:
 		return ["技能书", first if first in ["技能书", "秘籍", "宝典"] else ""]
-	var rec_id := int(rec.get("id", 0))
-	if str(rec.get("note", "")).contains("<Augment:") or first == "宝珠" or (XTianqiOrbs.on() and (not XOrbs.spec(rec_id).is_empty() or not XOrbs.seal(rec_id).is_empty())):
+	if str(rec.get("note", "")).contains("<Augment:") or first == "宝珠" or (XTianqiOrbs.on() and (not XOrbs.spec_of(rec).is_empty() or not XOrbs.seal_of(rec).is_empty())):
 		return ["宝珠", first if first == "宝珠" else ""]
 	if _tag_punct_rx == null:
 		_tag_punct_rx = RegEx.create_from_string("[。，！？,.!?：:；;~～\\d]")

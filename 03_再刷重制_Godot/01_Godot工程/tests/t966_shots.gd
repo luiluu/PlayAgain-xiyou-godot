@@ -1,7 +1,7 @@
 extends Node
 ## T966 实机截图脚本（静默运行）：
 ##   占槽.py --label t966 -- perl -e "alarm 600; exec @ARGV" -- 07_开发环境/godot --audio-driver Dummy --path 01_Godot工程 res://tests/t966_shots.tscn -- --out=<目录>
-## 加 --r3 只截背包检索、仓库取出和原版界面的宝珠说明。
+## 加 --r3 只截背包检索、新皮肤宝珠卡、仓库取出和原版界面的宝珠说明（老宝珠、水族各一张）。
 
 const TestEnv := preload("res://tests/xiyou_test_env.gd")
 
@@ -253,6 +253,15 @@ func _r3_shots(s: XState) -> void:
 	bag.queue_free()
 	await _frames()
 
+	bag = XItemScene.new()
+	add_child(bag)
+	bag._mode = "list"
+	bag._index = bag.entries().find_custom(func(e): return int(e.rec.id) == 2951)
+	bag._refresh()
+	await _save("03_bag_orb_card.png")
+	bag.queue_free()
+	await _frames()
+
 	XWarehouse.create(s, "<装备道具仓库:30>")
 	for id in [2947, 2956, 2951, 2949, 2948, 2950]:
 		XWarehouse.deposit(s, "item", XDB.rec("Items", id))
@@ -272,6 +281,9 @@ func _r3_shots(s: XState) -> void:
 	legacy._index = legacy.entries().find_custom(func(e): return int(e.rec.id) == 2951)
 	legacy._refresh()
 	await _save("12_legacy_orb_hover.png")
+	legacy._index = legacy.entries().find_custom(func(e): return int(e.rec.id) == 3303)
+	legacy._refresh()
+	await _save("13_legacy_water_hover.png")
 	legacy.queue_free()
 
 
