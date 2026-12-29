@@ -44,6 +44,7 @@ const ROOM_DELETED := {
 const AKARA_EVENT := 6
 const AKARA_ITEM_SHELF_FIRST := 1
 const SOUL_LAMP_ITEM := 188
+const FILL_SOCKET_RECIPE_ITEM := 1990
 ## 并：源 → 宿主（19→15、65→54、66→27 的宿主本身不接：15 原版最后一页无条件空页、整件从不出现；
 ## 65、66 在 O-410 已下架、仙道模式已并进 54；27 是踩上去就传送的门，不弹选单）
 const MERGED := {
@@ -112,10 +113,14 @@ static func hides(map_id: int, event_id: int) -> bool:
 
 static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
 	if on(s) and map_id == MAP and event_id == AKARA_EVENT \
-			and goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == AKARA_ITEM_SHELF_FIRST) \
-			and not goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == SOUL_LAMP_ITEM):
+			and goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == AKARA_ITEM_SHELF_FIRST):
 		var akara_out := goods.duplicate()
-		akara_out.append([0, SOUL_LAMP_ITEM, 0, 0])
+		var extras := [SOUL_LAMP_ITEM, FILL_SOCKET_RECIPE_ITEM]
+		if XTianqiTrumpet.sells_forget(s):
+			extras.append(XPowerBooks.FORGET_ITEM)
+		for iid in extras:
+			if not akara_out.any(func(g): return int(g[0]) == 0 and int(g[1]) == iid):
+				akara_out.append([0, iid, 0, 0])
 		return akara_out
 	if not SHELF_2230_V10 or map_id != MAP or event_id != BOOK_EVENT or s == null or not XTianqi.active(s) \
 			or not BOOK_DIFFICULTIES.has(str(s.flags.tianqi.get("difficulty", ""))) or not XTianqiGeneralBooks.on(s) \

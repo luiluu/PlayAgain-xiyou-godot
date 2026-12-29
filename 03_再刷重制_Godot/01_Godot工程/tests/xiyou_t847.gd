@@ -285,7 +285,9 @@ func _stale_counts(map: XMapScene, s: XState) -> void:
 	await _call_ce(map, 1315)
 	_check("materials_real", s.variable(380) == 7 and s.variable(379) == 0, [s.variable(380), s.variable(379)])
 
-	# 丹药抽奖 EV063：21 层起、吃过四品丹（开关 2469）
+	# 丹药抽奖 EV063：21 层起、吃过四品丹（开关 2469）；T969 启封默认隐藏 EV063，此处临时关清理开关测 XTianqiCountFix
+	var hall_was := XTianqiHall.ENABLED
+	XTianqiHall.ENABLED = false
 	s.set_switch(2469, true)
 	s.set_variable(20, 23)
 	map.refresh_events()
@@ -306,3 +308,5 @@ func _stale_counts(map: XMapScene, s: XState) -> void:
 	_check("ev063_switch_off_original", r.done and s.variable(1455) == used + 2, [r.said, s.variable(1455)])
 	XTianqiCountFix.ENABLED = true
 	s.set_switch(2469, false)
+	XTianqiHall.ENABLED = hall_was
+	map.refresh_events()

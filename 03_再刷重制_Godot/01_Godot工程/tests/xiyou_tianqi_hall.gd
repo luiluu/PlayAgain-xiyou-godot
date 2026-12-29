@@ -131,11 +131,17 @@ func _rooms_clean() -> void:
 			if XTianqiHall.hides(int(mid), int(eid)):
 				kept_bad.append([mid, eid])
 	_check("t969_kept_not_hidden", kept_bad.is_empty(), kept_bad)
-	# 阿卡拉道具店追加 188 魂灯，技能书店不追加，不重复追加
+	# 阿卡拉道具店追加 188 魂灯、1990 填孔器配方，炼狱起追加 3044 封卷；技能书店不追加，不重复追加
 	var akara_items := [[0, 1, 0, 0, false], [0, 2, 0, 0]]
 	var akara_books := [[0, 1839, 0, 0, false], [0, 15, 0, 0]]
 	var got_items := XTianqiHall.shop_goods(s, 4, 6, akara_items)
 	_check("t969_akara_soul_lamp", got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 188), got_items)
+	_check("t969_akara_fill_recipe", got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 1990), got_items)
+	_check("t969_akara_no_forget_jiusi", not got_items.any(func(g): return int(g[0]) == 0 and int(g[1]) == 3044), got_items)
+	var s_ly := Kit.new_game("lianyu")
+	var got_ly := XTianqiHall.shop_goods(s_ly, 4, 6, akara_items)
+	_check("t969_akara_forget_lianyu", got_ly.any(func(g): return int(g[0]) == 0 and int(g[1]) == 3044), got_ly)
+	XState.current = s
 	_check("t969_akara_no_dup", XTianqiHall.shop_goods(s, 4, 6, got_items).size() == got_items.size())
 	_check("t969_akara_books_untouched", XTianqiHall.shop_goods(s, 4, 6, akara_books) == akara_books)
 	# 回退开关
@@ -585,5 +591,24 @@ func _hall_text() -> void:
 				plain_ev71_lines.append("\n".join(pm.lines))
 	var plain_ev71 := "\n".join(plain_ev71_lines)
 	_check("plain_ev71_disabled_list", plain_ev71.contains("花橙、落芸、胡桃、初代萌王、赛维里昂圣剑、人形自动人偶已停用，不能招募") and not plain_ev71.contains("苍龙破晓") and not plain_ev71.contains("徐凤年") and not plain_ev71.contains("利姆露") and not plain_ev71.contains("天启篇候选池"), plain_ev71)
+	# T969 大项四：人族首领去丹药空项与天道旧词、传送室错名与缺字、当铺教派残句、向导现位置指路（零蜜雪冰城）
+	var ev54_labels := XTianqiSecrets.ev54_menu(s).map(func(o): return str(o[0]))
+	var ev54_greeting := str(XTianqiSecrets.data().get("ev54_shop", {}).get("greeting", ""))
+	_check("t969_ev54_clean", not ev54_labels.any(func(l): return l.contains("丹药")) and not ev54_greeting.contains("天道"), [ev54_labels, ev54_greeting])
+	var m31_6 := XTianqiHallText.rewrite_message(s, 31, 6, {"face": "", "index": 0, "lines": ["\\n<大神机械实验室>"]})
+	var m31_5 := XTianqiHallText.rewrite_message(s, 31, 5, {"face": "", "index": 0, "lines": ["缺少\\c[4]特级副本挑符文\\c[0]！"]})
+	var m31_3 := XTianqiHallText.rewrite_message(s, 31, 3, {"face": "SF_People2", "index": 5, "lines": ["\\n<传送法师>当年这里是有一些\\c[4]魔法阵\\c[0]的"]})
+	_check("t969_map31_fixed", m31_6.lines == ["\\n<副本工会>"] and str(m31_5.lines[0]).contains("特级副本挑战符文") and "\n".join(m31_3.lines).contains("哥布林王国"), [m31_6, m31_5, m31_3])
+	var m204_1 := XTianqiHallText.rewrite_message(s, 204, 1, {"face": "Soldiers", "index": 4, "lines": ["\\n<当铺掌柜>如今天道扭曲，你能持有此币"]})
+	_check("t969_map204_fixed", not "\n".join(m204_1.lines).contains("天道") and "\n".join(m204_1.lines).contains("肝帝积分"), m204_1)
+	var ev73_all := ""
+	for p in _ev(4, 73).get("pages", []):
+		for c in p.get("list", []):
+			if int(c.code) == 401:
+				var rw := XTianqiHallText.rewrite_message(s, 4, 73, {"face": "People5_mvt", "index": 6, "lines": [str(c.parameters[0])]})
+				ev73_all += "\n".join(rw.lines) + "\n"
+	_check("t969_ev73_current_layout", not ev73_all.contains("蜜雪冰城") and ev73_all.contains("卡勒斯") and ev73_all.contains("知识厅堂") and ev73_all.contains("水栽培与黑作坊") and ev73_all.contains("魔塔外围"), ev73_all)
+	_check("t969_room_text_plain_untouched", XTianqiHallText.rewrite_message(plain, 31, 6, {"face": "", "index": 0, "lines": ["\\n<大神机械实验室>"]}).lines == ["\\n<大神机械实验室>"]
+		and XTianqiHallText.rewrite_message(plain, 204, 1, {"face": "", "index": 0, "lines": ["\\n<当铺掌柜>如今天道扭曲"]}).lines == ["\\n<当铺掌柜>如今天道扭曲"])
 	XState.current = s
 
