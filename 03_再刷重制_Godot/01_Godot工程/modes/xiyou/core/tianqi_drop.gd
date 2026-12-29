@@ -482,6 +482,42 @@ static func _f33_drops(logic, roll_fn: Callable) -> Array:
 	return [d]
 
 
+# ---- D568（T988）：「天才灵魂的钱包」由第 20 层守层者首次打赢必给 ----
+## 塔门不再有天才灵魂那场（D566），他身上必掉的钱包挪到守层者（含替身）；每档一件，和 _f33_drops 同一条路进结算面板，不吃爆率。
+## 天才灵魂那一行在启封不再掷。false 回到原表
+static var WALLET_F20 := true
+const WALLET := 3612
+const WALLET_FLOOR := 20
+const WALLET_OLD_ENEMY := 522
+
+
+static func wallet_on(s) -> bool:
+	return WALLET_F20 and XTianqi.active(s) and signature_v10_on(s)
+
+
+## 领过没有。只读，不建分区
+static func wallet_claimed(s: XState) -> bool:
+	var acct = XTianqiSave.peek(s, "drop")
+	return acct is Dictionary and bool(acct.get("wallet_got", false))
+
+
+## XBattleLogic.grant 在掉落入包后调
+static func wallet_commit(s: XState, drops: Array) -> void:
+	if drops.any(func(d): return d.get("wallet_first", false)):
+		store(s).wallet_got = true
+
+
+static func _wallet_drops(s: XState, troop_id: int) -> Array:
+	if not wallet_on(s) or wallet_claimed(s) or XTianqiJinran.guardian_floor_1_30(troop_id) != WALLET_FLOOR:
+		return []
+	return [{"kind": 3, "id": WALLET, "tq_troop": true, "wallet_first": true}]
+
+
+## 图鉴、地图预览：这只敌人在不在第 20 层守层者的敌群里
+static func _wallet_enemy(enemy_id: int) -> bool:
+	return XZhenqi.GUARDIANS.keys().any(func(t): return int(XZhenqi.GUARDIANS[t]) == WALLET_FLOOR and XDB.rec("Troops", int(t)).get("members", []).any(func(m): return int(m.enemyId) == enemy_id))
+
+
 ## 改成按敌群每场掷的装备（和麒麟啸风甲）：怪物表里原来的低概率行不掷，必掉行照旧
 static func moved_row(s: XState, kind: int, id: int, raw: float) -> bool:
 	return kind >= 2 and raw < 1.0 and signature_v10_on(s) and _index().moved.has("%d:%d" % [kind, id])
@@ -503,6 +539,8 @@ static func row_open(s: XState, kind: int, id: int, raw: float, all_rows := fals
 			return false  # T959：启封过滤无名空白记录（如 Item 2878），面板不列、实战不掉；西游档不动
 	if enemy_id == F33_ENEMY and kind == 2 and id == F33_WEAPON and f33_on(s):
 		return false  # T868：这一行改由 _f33_drops 给
+	if enemy_id == WALLET_OLD_ENEMY and kind == 3 and id == WALLET and wallet_on(s):
+		return false  # D568：改由 _wallet_drops 给
 	if moved_row(s, kind, id, raw):
 		return false
 	return all_rows or keeps_row(s, kind, id, raw) or (signature_v10_on(s) and pool_slot_on(s) and off_slot_low(kind, id))
@@ -581,6 +619,7 @@ static func battle_troop_drops(logic) -> Array:
 			drops = troop_drops(logic.state, int(logic.troop_id), int(logic.get_meta("tianqi_rechallenge", 0)),
 				half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic), roll)
 			drops.append_array(_f33_drops(logic, roll))
+			drops.append_array(_wallet_drops(logic.state, int(logic.troop_id)))
 			if int(logic.get_meta("tianqi_rechallenge", 0)) == 0:  # 34～36 层再挑战借用别的敌群号，不算
 				drops.append_array(XTianqiAbyssSix.drops(logic.state, int(logic.troop_id), half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic)))  # T949 深渊六式主动书，自己记账，不取这里的随机数
 		logic.set_meta("tianqi_troop_drops", drops)
@@ -606,6 +645,8 @@ static func troop_rows(s: XState, enemy_id: int) -> Array:
 	var out := []
 	if enemy_id == F33_ENEMY and f33_on(s):  # T868：930 不在任何敌群里，图鉴单独列
 		out.append({"kind": 2, "id": F33_WEAPON, "chance": F33_CHANCE if f33_claimed(s) else 1.0, "fails": 0})
+	if wallet_on(s) and _wallet_enemy(enemy_id):  # 领过也列着，好查来源；once：行尾写「首胜必得／已领取」，不写概率
+		out.append({"kind": 3, "id": WALLET, "chance": 0.0 if wallet_claimed(s) else 1.0, "fails": 0, "once": true})
 	for ref in _troop_rows_by_enemy.get(enemy_id, []):
 		var row: Dictionary = g[ref[0]][ref[1]]
 		if ref[0] == "epic":

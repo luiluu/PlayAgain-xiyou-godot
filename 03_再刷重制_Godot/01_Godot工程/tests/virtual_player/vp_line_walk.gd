@@ -157,6 +157,10 @@ func _check_floor(st: XState, done: int, now: int) -> void:
 		var trips: Array = _row.maps.filter(func(m): return int(m) != LOBBY)
 		if trips.is_empty() or int(trips[0]) != FLOOR20_MAP or _row.battles.any(func(b): return int(b.troop) == GATE_TROOP):
 			_issue("走不到", "进 20 层没有直接到地图 %d：到过 %s，打过敌群 %s" % [FLOOR20_MAP, str(_row.maps), str(_row.battles.map(func(b): return int(b.troop)))], "gate20")
+	if done == 20 or done > 20 and rows.any(func(r): return int(r.floor) == 20):  # 这一趟打过第 20 层：钱包（D568）有且只有一件
+		var wallets := XTianqi.all_gear(st).filter(func(g): return g is Dictionary and str(g.get("kind", "")) == "armor" and int(g.get("base", 0)) == XTianqiDrop.WALLET).size()
+		if not XTianqiDrop.wallet_claimed(st) or wallets != 1:
+			_issue("重复给" if wallets > 1 else "没给", "第 20 层守层者的钱包应有 1 件，实有 %d 件，领取记录 %s" % [wallets, XTianqiDrop.wallet_claimed(st)], "wallet=%d" % wallets)
 	if XTianqi.line_of(st) == "" or done < 6:
 		return
 	var want: Array = ["seal_%s_opening" % line]
