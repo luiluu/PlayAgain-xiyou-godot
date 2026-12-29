@@ -168,6 +168,34 @@ func _check_guard_regressions() -> void:
 	b.free()
 
 
+## 走线自己的判法（T988 返修）：停机的那层要有断点；福利漏发、只重复给精魂或积分都要报
+func _check_walk_rules() -> void:
+	for stop in ["第 1 层找不到守层者（地图 5 一带逛了三轮）", "时间用完", "通关"]:
+		var w = WALK.new()
+		w.line = "famine"
+		w._floor = 1
+		w._open_row(XState.current)
+		w.climb_stop = stop
+		if stop == "通关":
+			w.milestones["line_cleared"] = 1
+		var rep: Dictionary = w.report()
+		var row: Dictionary = rep.walk.rows[0]
+		var want := 0 if stop == "通关" else 1
+		_check("walk_stop_logged_" + stop.left(4), rep.walk.issues.size() == want and int(row.issues) == want and row.get("passed") == (want == 0), [rep.walk.issues, row])
+		w.free()
+	var full := {"gold": 5000000, "points": 4500, "2530": 20, "2201": 26}
+	for c in [["ok", full, {}, []], ["none", {}, {}, ["没给"]], ["no_points", {"gold": 5000000, "2530": 20, "2201": 26}, {}, ["没给"]],
+			["gold_twice", full, {"gold": 5000000}, ["重复给"]], ["points_twice", full, {"points": 4500}, ["重复给"]]]:
+		var w = WALK.new()
+		if not w.has_method("_judge_welfare"):
+			_check("walk_welfare_" + c[0], false, "没有这个判法")
+		else:
+			w._judge_welfare([101, "开局补给"], c[1])
+			w._judge_welfare([101, "开局补给"], c[2])
+			_check("walk_welfare_" + c[0], w.issues.map(func(x): return x.kind) == c[3], w.issues)
+		w.free()
+
+
 func _run() -> void:
 	var free: bool = OS.get_cmdline_user_args().has("--vp-free")
 	var walk_line := _arg("--vp-line")   # T976 走线：--vp-line=war|death|plague|famine，--vp-real 真打，--vp-lose=opening,10,35
@@ -326,6 +354,7 @@ func _run() -> void:
 	else:
 		await _check_spend_rules(climb)
 		_check_guard_regressions()
+		_check_walk_rules()
 	# 报告：给了 --vp-out 就写文件；摘要总是打印
 	if bot.out_dir != "":
 		var f := FileAccess.open(bot.out_dir.path_join("report.json"), FileAccess.WRITE)

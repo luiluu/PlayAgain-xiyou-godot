@@ -107,9 +107,16 @@ func _bag(st: XState) -> Dictionary:
 	return out
 
 
-func _gains(before: Dictionary, st: XState) -> Dictionary:
+## 福利要连精魂、积分一起比
+func _purse(st: XState) -> Dictionary:
+	var out := _bag(st)
+	out["gold"] = int(st.gold)
+	out["points"] = int(st.variable(XState.ECO_SCORE_VAR))
+	return out
+
+
+func _gains(before: Dictionary, now: Dictionary) -> Dictionary:
 	var out := {}
-	var now := _bag(st)
 	for id in now:
 		var n: int = now[id] - int(before.get(id, 0))
 		if n > 0:
@@ -122,11 +129,12 @@ func _close_row(why: String) -> void:
 		return
 	var st := XState.current
 	_row["end"] = why
+	_row["passed"] = why in ["过层", "通关"]  # 云端结果去掉中文，汇总表认这一格
 	_row["sec"] = snappedf((Time.get_ticks_msec() - int(_row.msec)) / 1000.0, 0.1)
 	_row["stuck"] = stuck_log.size() - int(_row.stuck0)
 	_row["issues"] = issues.filter(func(x): return int(x.floor) == int(_row.floor)).size()
 	if st != null and _row_state.has("bag"):
-		_row["items"] = _gains(_row_state.bag, st)
+		_row["items"] = _gains(_row_state.bag, _bag(st))
 		_row["gold"] = int(st.gold) - int(_row_state.gold)
 		_row["gear"] = XTianqi.all_gear(st).size() - int(_row_state.gear)
 	for k in ["msec", "stuck0"]:
@@ -166,8 +174,6 @@ func _check_rewards(st: XState, want: Array) -> void:
 	for key in want:
 		if not XTianqiRewards.got(st, key):
 			_issue("没给", "奖励 %s 没有领取记录" % key, str(key))
-	if not must_win:
-		return                            # 真打会把没穿的净印当饲料喂掉，件数对不上不算没给
 	var n := XTianqi.all_gear(st).filter(func(g): return g is Dictionary and str(g.get(XTianqiRewards.FIELD, {}).get("line", "")) == line).size()
 	if n < want.size():
 		_issue("没给", "净印和遗物应有 %d 件，身上和背包里只有 %d 件" % [want.size(), n])
@@ -329,15 +335,9 @@ func _do_welfare(map: XMapScene, st: XState) -> bool:
 	if not _welfare_now.is_empty():
 		var key := "%d|%s" % [_welfare_now[0], _welfare_now[1]]
 		if _welfare_now[2] or _welfare_tries >= 3:
-			var got := _gains(_welfare_before, st)
 			if not _welfare_now[2] and not _welfare_seen.has(key):
 				print("WALK_NOTE=福利条目 %s 这一档没有列出" % key)
-			if _welfare_seen.has(key):
-				if not got.is_empty() and got == _welfare_seen[key]:
-					_issue("重复给", "福利 %s 第二趟又给了 %s" % [key, JSON.stringify(got)], JSON.stringify(got))
-			else:
-				_welfare_seen[key] = got
-				_note_growth("福利 %s" % key, got)
+			_judge_welfare(_welfare_now, _gains(_welfare_before, _purse(st)))
 			_welfare_now = []
 			_welfare_tries = 0
 			return true
@@ -345,7 +345,7 @@ func _do_welfare(map: XMapScene, st: XState) -> bool:
 		return false
 	else:
 		_welfare_now = (_welfare.pop_front() as Array) + [false]
-		_welfare_before = _bag(st)
+		_welfare_before = _purse(st)
 	var e := _find_event(map, func(x): return x.event_id == int(_welfare_now[0]))
 	if e == null or not _aim(map, e, "welfare"):
 		_issue("走不到", "福利宿主事件 %d 找不到或走不到" % int(_welfare_now[0]))
@@ -355,6 +355,26 @@ func _do_welfare(map: XMapScene, st: XState) -> bool:
 		_welfare_tries += 1
 	await _goto_target(map)
 	return true
+
+
+## 第一趟该给的（赠礼表里的精魂、积分、道具）一样不能少，第二趟什么都不该再给
+func _judge_welfare(row: Array, got: Dictionary) -> void:
+	var key := "%d|%s" % [row[0], row[1]]
+	if _welfare_seen.has(key):
+		if not got.is_empty():
+			_issue("重复给", "福利 %s 第二趟又给了 %s" % [key, JSON.stringify(got)], JSON.stringify(got))
+		return
+	_welfare_seen[key] = got
+	_note_growth("福利 %s" % key, got)
+	if int(row[0]) != XTianqiWelfare.EVENT_ID:
+		return
+	var gift: Dictionary = XTianqiWelfare.GIFTS.values().filter(func(g): return g.label == row[1]).front()
+	var want := {"gold": int(gift.get("gold", 0)), "points": int(gift.get("points", 0))}
+	for id in gift.get("items", {}):
+		want[str(id)] = int(gift.items[id])
+	var short := want.keys().filter(func(k): return int(got.get(k, 0)) < int(want[k]))
+	if not short.is_empty():
+		_issue("没给", "福利 %s 该给 %s，实得 %s" % [key, JSON.stringify(want), JSON.stringify(got)], ",".join(PackedStringArray(short)))
 
 
 ## 按 ~ 存档（同玩家），经菜单的「返回标题」回标题；之后爬塔机器人会从「旧的回忆」把这一格读回来，回到大厅再对账
@@ -523,7 +543,11 @@ func _on_defeat() -> void:
 
 
 func report() -> Dictionary:
-	_close_row(climb_stop if climb_stop != "" else aborted if aborted != "" else "收工")
+	var why := climb_stop if climb_stop != "" else aborted if aborted != "" else "收工"
+	# 找不到守层者、塔门空转、时间用完这几种停机由爬塔机器人自己收工，不经 _issue：在停的那层补一条断点
+	if not milestones.has("line_cleared") and not issues.any(func(x): return x.floor == _floor and x.kind in ["走不动", "卡死"]):
+		_issue("走不动", "没走到结局就停了：%s" % why, "stop")
+	_close_row(why)
 	for key in lose_at:
 		if not _lost.has(str(key)):
 			print("WALK_NOTE=没打到故意输的地方 %s" % str(key))

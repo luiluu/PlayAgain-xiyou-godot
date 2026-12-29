@@ -8,7 +8,7 @@ extends RefCounted
 
 ## 回退开关：false＝启封档也照原版
 static var ENABLED := true
-## T988：净印、遗物（含残缺版）只发一次，不当材料、不卖、不存星级仓库。false＝不拦
+## T988：净印、遗物（含残缺版）只发一次，不当材料、不卖、不存星级仓库和方桌仓库。false＝不拦
 static var KEEP_REWARD := true
 ## T958 P2-1：交互确认后临时放行带弱者专属装备的自动扣料（经 run_with_exclusive 设／清；默认 false，未经确认绝不默默扣掉带专属件）
 static var _exclusive_confirmed := false
@@ -32,7 +32,7 @@ static func run_with_exclusive(fn: Callable):
 	return res
 
 
-## 这件是任务发的净印、遗物（只在启封档认）：丢了不会补发。当材料走 kept，喂法宝、出售、星级仓库各自问这里
+## 这件是任务发的净印、遗物（只在启封档认）：丢了不会补发。当材料走 kept，喂法宝、出售、星级仓库、方桌仓库各自问这里
 static func is_reward(s, e) -> bool:
 	return KEEP_REWARD and on(s) and not XTianqiRewards.tag(e).is_empty()
 

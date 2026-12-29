@@ -133,9 +133,9 @@ static func stored_pet_name(pet: Dictionary) -> String:
 	return (XEnemy.elite_title() if bool(pet.get("elite", false)) else "") + str(XDB.rec("Enemies", int(pet.get("enemy", 0))).get("name", "")) + str(pet.get("letter", ""))
 
 
-## 存放列表（原版 $gameParty.armors().concat(weapons())：防具在前，各按本体、编号）；启封法宝浸染开时不列本命
+## 存放列表（原版 $gameParty.armors().concat(weapons())：防具在前，各按本体、编号）；启封不列净印、遗物（T988），法宝浸染开时不列本命
 static func carried_gear() -> Array:
-	var list := XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")
+	var list := (XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")).filter(func(e): return not XGearSpend.is_reward(XState.current, e))
 	if XState.current != null and XTianqiJinran.on(XState.current):
 		return list.filter(func(e): return not XTianqiJinran.is_benming(XState.current, e))
 	return list
@@ -144,8 +144,8 @@ static func carried_gear() -> Array:
 static func _carried_gear_for(s: XState) -> Array:
 	if s == null:
 		return []
-	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "armor") \
-		+ s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")
+	var list: Array = (s.gear.filter(func(e): return str(e.get("kind", "")) == "armor") \
+		+ s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")).filter(func(e): return not XGearSpend.is_reward(s, e))
 	if XTianqiJinran.on(s):
 		return list.filter(func(e): return not XTianqiJinran.is_benming(s, e))
 	return list

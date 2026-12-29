@@ -606,6 +606,7 @@ func _rewards() -> void:
 	var back := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
 	XState.current = back
 	_reward_doors("reload", back)
+	_reward_warehouse()
 
 
 func _reward_doors(tag: String, s: XState) -> void:
@@ -639,12 +640,52 @@ func _reward_doors(tag: String, s: XState) -> void:
 		_check("onekey_" + n, XSafeSell.reason(s, e) == "任务奖励", XSafeSell.reason(s, e))
 		_check("onekey_old_" + n, not XItemMarks.sellable_gear(s, range(16), true).any(func(x): return is_same(x, e)))
 		_check("star_" + n, XStarWarehouse.deposit_block_reason(s, e) != "")
+		_check("star_list_" + n, not XStarWarehouse.carried_gear().any(func(x): return is_same(x, e)) and not XStarWarehouse._carried_gear_for(s).any(func(x): return is_same(x, e)))
+		# 以后就算补了价格、品质，也一样不可卖
+		var old := [e.price, e.meta]
+		e.price = 100
+		e.meta = {"quality": "3"}
+		_check("shop_priced_" + n, not XItemMarks.can_sell(e))
+		_check("onekey_priced_" + n, not XItemMarks.sellable_gear(s, range(16), true).any(func(x): return is_same(x, e)))
+		e.price = old[0]
+		e.meta = old[1]
 		_check("absorb_" + n, not XAffixAbsorb.materials(s, {}).any(func(x): return is_same(x, e)))
 		_check("reforge_" + n, XTianqiReforge.reforge(s, e, 0).has("error") and here.call())
 		_check("dismantle_" + n, XAlienation.dismantle(s, e).has("error") and XTianqiAlienGear.dismantle(s, e).has("error") and here.call())
 	G.KEEP_REWARD = false
 	_check("reward_%s_switch_back" % tag, XFabaoFeed.reason(s, fabao, list[0]) == "")
 	G.KEEP_REWARD = true
+
+
+## 方桌普通仓库：四条线的净印、残缺和完整遗物都存不进去，重置仓库后一件不少；普通装备、西游档照旧能存
+func _reward_warehouse() -> void:
+	var s := _qf([108])
+	for line in XTianqiRewards.LINES:
+		for source in ["opening", "apostle10", "apostle20", "apostle30"]:
+			XTianqiRewards.grant_seal(s, line, source)
+		for half in [true, false]:
+			XTianqiRewards.grant_relic(s, line, half)
+	var list: Array = s.gear.filter(func(e): return not XTianqiRewards.tag(e).is_empty())
+	_check("warehouse_reward_count", list.size() == 24, list.size())
+	XWarehouse.create(s, "<仓库:999>")
+	XToast.shown.clear()
+	var stored: Array = list.filter(func(e): return XWarehouse.deposit(s, "armor", e))
+	_check("warehouse_reward_refused", stored.is_empty() and XWarehouse.used(s) == 0, stored.size())
+	_check("warehouse_reward_toast", XToast.shown.has("不可存放"), XToast.shown.slice(0, 3))
+	XWarehouse.remove(s, "<仓库>")
+	_check("warehouse_reset_keeps", list.all(func(e): return s.gear.any(func(g): return is_same(g, e))))
+	XWarehouse.create(s, "<仓库:999>")
+	var plain := XGear.template("armor", FABAO)
+	s.register_gear(plain)
+	s.gear.append(plain)
+	_check("warehouse_plain_ok", XWarehouse.deposit(s, "armor", plain) and XWarehouse.used(s) == 1)
+	var x := _xy()
+	XState.current = x
+	var fake := XTianqiRewards.make_item("seal", "famine", 1)
+	x.register_gear(fake)
+	x.gear.append(fake)
+	XWarehouse.create(x, "<仓库:999>")
+	_check("warehouse_xiyou_same", not XTianqi.active(x) and XWarehouse.deposit(x, "armor", fake))
 
 
 func _ui() -> void:
