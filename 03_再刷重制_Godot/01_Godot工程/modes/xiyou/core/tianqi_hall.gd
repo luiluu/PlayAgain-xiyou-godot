@@ -32,12 +32,14 @@ const DELETED := [3, 9, 11, 16, 26, 35, 41, 42, 45, 46, 47, 51, 52, 53, 55, 57, 
 ## 18 知识厅堂：废话路人(3/4/8)、彩蛋鸟(9)
 ## 132 兑换大厅：只剩魂灯的老太(4，魂灯挪到阿卡拉)、4个空商店(8/10/11/16)、宝珠商人(9)、重复武士(13)、节日快乐漏洞(14)
 ## 149 无尽矿洞：五小猫彩蛋(33)
+## 187 水栽培：跟仓库重复的青霞(2，清果饮状态挪给卖种子的小姑娘 EV006)
 ## 195 魔塔外围：永远不出的兔兔与养兔人(1~5/9~12)、抓宠入口(21)、传承强化水晶(23)
 ## 204 8号当铺：2个天道使者(3/4)
 const ROOM_DELETED := {
 	18: [3, 4, 8, 9],
 	132: [4, 8, 9, 10, 11, 13, 14, 16],
 	149: [33],
+	187: [2],
 	195: [1, 2, 3, 4, 5, 9, 10, 11, 12, 21, 23],
 	204: [3, 4],
 }
@@ -45,6 +47,11 @@ const AKARA_EVENT := 6
 const AKARA_ITEM_SHELF_FIRST := 1
 const SOUL_LAMP_ITEM := 188
 const FILL_SOCKET_RECIPE_ITEM := 1990
+const GARDEN_MAP := 187
+const SEED_GIRL_EVENT := 6
+const FRUIT_STATES := [655, 656, 657, 658, 659, 660, 661, 662, 663, 664]
+const JUICE_STATES := [666, 667, 668, 669, 670, 671, 672, 673, 674, 675]
+const COCKTAIL_STATES := [677, 678, 679, 680, 681, 682, 683, 684, 685]
 ## 并：源 → 宿主（19→15、65→54、66→27 的宿主本身不接：15 原版最后一页无条件空页、整件从不出现；
 ## 65、66 在 O-410 已下架、仙道模式已并进 54；27 是踩上去就传送的门，不弹选单）
 const MERGED := {
@@ -182,7 +189,55 @@ static func menu(host, s, event_id: int) -> Array:
 
 
 static func intercepts(host, s, map_id: int, event_id: int) -> bool:
-	return XTianqiWelfare.intercepts(s, map_id, event_id) or XTianqiJinranForge.intercepts(s, map_id, event_id) or (map_id == MAP and on(s) and not menu(host, s, event_id).is_empty())
+	return XTianqiWelfare.intercepts(s, map_id, event_id) or XTianqiJinranForge.intercepts(s, map_id, event_id) \
+		or (map_id == GARDEN_MAP and event_id == SEED_GIRL_EVENT and on(s)) \
+		or (map_id == MAP and on(s) and not menu(host, s, event_id).is_empty())
+
+
+## 清除水栽培瓜果／果汁／鸡尾酒状态（原青霞 EV002 功能挪给卖种子的小姑娘 EV006）；返回实际移除的状态条目数
+static func clear_drink_states(s: XState, kind: String) -> int:
+	if not on(s):
+		return 0
+	var ids: Array = []
+	match kind:
+		"fruit":
+			ids = FRUIT_STATES
+		"juice":
+			ids = JUICE_STATES
+		"cocktail":
+			ids = COCKTAIL_STATES
+		"all":
+			ids = FRUIT_STATES + JUICE_STATES + COCKTAIL_STATES
+		_:
+			return 0
+	var removed := 0
+	for a in s.members():
+		for sid in ids:
+			if a.state_ids.has(int(sid)):
+				a.remove_state(int(sid))
+				removed += 1
+	return removed
+
+
+static func _run_seed_girl(host, s: XState, e: MVEvent) -> void:
+	var pick: int = await host.show_text_with_choices(
+		"", 7,
+		["\\n<卖种子的小姑娘>水栽培的田畦还润着呢。要置办种子与配方、照看菜地，还是清一清身上的果饮余味？"],
+		["种子、配方与种收", "清除果饮状态", LEAVE], 2
+	)
+	if pick == 0:
+		await _run_list(host, e.event_id, e.command_list())
+	elif pick == 1:
+		var kind_pick: int = await host.show_text_with_choices(
+			"", 7,
+			["\\n<卖种子的小姑娘>想清掉哪一类果饮状态？"],
+			["清除水果状态", "清除果汁状态", "清除鸡尾酒状态", "全部清除", "返回"], 4
+		)
+		var kinds := ["fruit", "juice", "cocktail", "all"]
+		if kind_pick >= 0 and kind_pick < kinds.size():
+			var n := clear_drink_states(s, kinds[kind_pick])
+			var line := "已经替你们清干净了，身上的果饮余味全散了。" if n > 0 else "队里眼下没人带着这类状态呢。"
+			await host.show_text("", 7, ["\\n<卖种子的小姑娘>" + line])
 
 
 ## 宿主开口：先选，再跑宿主原页／源页／名单
@@ -192,6 +247,9 @@ static func run_host(host, s, e: MVEvent) -> void:
 		return
 	if XTianqiJinranForge.intercepts(s, e.map_id, e.event_id):
 		await XTianqiJinranForge.run(host, s, e)
+		return
+	if e.map_id == GARDEN_MAP and e.event_id == SEED_GIRL_EVENT and on(s):
+		await _run_seed_girl(host, s, e)
 		return
 	var opts := menu(host, s, e.event_id)
 	if opts.is_empty():
