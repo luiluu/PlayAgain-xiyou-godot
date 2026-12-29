@@ -114,6 +114,7 @@ func _recast7() -> Array:
 	var out := []
 	for i in 7:
 		out.append({"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}})
+		out.append({"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}})
 	return out
 
 

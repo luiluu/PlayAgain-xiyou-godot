@@ -182,7 +182,7 @@ func _lucy_recast(entry: String) -> void:
 	var logs := lg.act(k.u, XDB.rec("Skills", 623), null)
 	var casts := logs.filter(func(l): return l is Dictionary and l.get("type") == "action" and bool(l.get("recast", false))).size()
 	var per: Array = lg.actors.map(func(a): return _text_count(logs, "催花：%s 的持续回复立即结算" % a.display_name()))
-	_check("lucy_replay_settle_once_%s" % entry, casts == 1 and per.all(func(n): return n == 1), [casts, per, _texts(logs)])
+	_check("lucy_replay_settle_once_%s" % entry, casts == (0 if entry == "affix" else 1) and per.all(func(n): return n == 1), [casts, per, _texts(logs)])
 	_close(k, "w31")
 
 

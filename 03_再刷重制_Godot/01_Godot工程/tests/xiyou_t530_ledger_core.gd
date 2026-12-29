@@ -715,7 +715,7 @@ func _test_6_combos_1_3_4_5() -> void:
 	# T826（D463）：回退（UNCAP_ACTIONS=false）保留 20% 封顶与每回合 1 次预算；开启时拆封顶并按单次出手 5 次熔断
 	var prev_u_c4 := XTianqiLedger.UNCAP_ACTIONS
 	XTianqiLedger.UNCAP_ACTIONS = false
-	var c4_recast_pct := float(XTianqiAffixBattle.personal(a).get("recast", 0.0))
+	var c4_recast_pct := float(XTianqiAffixBattle.personal(a).get("recast:zhan", 0.0))
 	var c4_extra1 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
 	var c4_extra2 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
 	XTianqiLedger.UNCAP_ACTIONS = prev_u_c4

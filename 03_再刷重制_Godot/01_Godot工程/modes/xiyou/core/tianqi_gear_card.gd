@@ -2250,7 +2250,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
 					continue
-				if has_steal and _rx("吸取.*生命").search(c) != null:
+				if has_steal and _rx("吸取.*生命|至多回复最大生命").search(c) != null:
 					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:

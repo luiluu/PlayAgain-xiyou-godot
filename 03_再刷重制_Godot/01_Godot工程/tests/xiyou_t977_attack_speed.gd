@@ -203,7 +203,7 @@ func _fixed_ones() -> void:
 	a.equips[0] = w
 	a.refresh_passive()
 	a.param_mark_dirty()
-	_check("dawn.panel", L.speed_text(a) == "固定 1 次（破晓）" and L.speed(a, a.attack_skill()) == L.UNIT, L.speed_text(a))
+	_check("dawn.panel", L.speed_text(a) == "固定 1 套（破晓）" and L.speed(a, a.attack_skill()) == L.UNIT, L.speed_text(a))
 	var lg := _fight(s, 51)
 	var hits := _hits(lg, a, lg.act(a, a.attack_skill(), lg.enemies[0]), a.attack_skill_id())
 	_check("dawn.one_each", hits.size() == lg.enemies.size() and L.speed(a, a.attack_skill()) == L.UNIT, hits)
@@ -316,6 +316,7 @@ func _steal() -> void:
 		XTianqiAffixBattle.begin_action(lg, a, sk)
 		lg._extra_hit = {"u": a, "t": lg.enemies[0], "id": 1, "rate": rate}
 		a.hp = 1.0
+		lg._steal_seg = {}
 		XTianqiAffixBattle.after_apply(lg, a, sk, lg.enemies[0], {"hp": 1e12, "missed": false, "evaded": false})
 		got.append(a.hp - 1.0)
 		lg._extra_hit = {}
@@ -342,7 +343,7 @@ func _unleash() -> void:
 		_dress(s, a, "", ["lianji"])
 		var it := XGear.create("weapon", wid, s)
 		s.register_gear(it)
-		XTianqiAffixRoll.set_affixes(it, [RECAST])
+		XTianqiAffixRoll.set_affixes(it, [RECAST, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 		a.equips[0] = it
 		a.equips[slot] = key_ring
 		a.refresh_passive()

@@ -13,12 +13,12 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
 var kit: Kit
 
-## T826（D463）：保留的 3 处再释放被动（全降到 5%：诸葛孔明 5162、阿语 5506、渡鸦 10137）；T848 小明龙虎派 8039 照 D463 的 5% 新加一处
+## T978：逆天难、龙虎天师只给魔法回响。T826（D463）：保留的 3 处再释放被动（全降到 5%：诸葛孔明 5162、阿语 5506、渡鸦 10137）；T848 小明龙虎派 8039 照 D463 的 5% 新加一处
 const EXPECT := {
 	# T862 狼堡科技 1 级～满级：1%～5%
 	4588: ["AgainUseAll", 1], 4589: ["AgainUseAll", 1], 4590: ["AgainUseAll", 2], 4591: ["AgainUseAll", 2], 4592: ["AgainUseAll", 3],
 	4593: ["AgainUseAll", 3], 4594: ["AgainUseAll", 4], 4595: ["AgainUseAll", 4], 4596: ["AgainUseAll", 5], 4597: ["AgainUseAll", 5],
-	5162: ["AgainUseAll", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5], 8039: ["AgainUseAll", 5],
+	5162: ["AgainUseMf", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5], 8039: ["AgainUseMf", 5],
 	"armor:4110": ["AgainUseAll", 5],  # T928 奔走之友
 }
 const ATTACK := 1
@@ -107,7 +107,7 @@ func _table() -> void:
 		if k is int:
 			var r := XDB.rec("Skills", k)
 			var desc := str(r.get("description", "")) + str(r.get("note", ""))
-			if not (r.get("meta", {}) as Dictionary).has(EXPECT[k][0]) or not desc.contains("再"):
+			if not (r.get("meta", {}) as Dictionary).has(EXPECT[k][0]) or not desc.contains("回响"):
 				bad.append(k)
 	_check("rec_meta_has_tag", bad.is_empty(), bad)
 
@@ -159,7 +159,7 @@ func _scope() -> void:
 		a.learn_skill(id)
 	a.refresh_passive()
 	_check("original_tags_not_read", XTianqiSkills.again_use(a, war) == 0 and L.passive_repeats(a, war, 1) == 1, L.passive_repeats(a, war, 1))
-	a.learn_skill(5162)
+	a.learn_skill(5506)
 	a.refresh_passive()
 	_check("rework_tag_read", L.passive_repeats(a, war, 1) == 2)
 	_check("heartsteel_skipped", L.passive_repeats(a, XDB.rec("Skills", XHeartsteel.SKILL), 1) == 1 and L.passive_repeats(a, XDB.rec("Skills", XHeartsteel.LEV_SKILL), 1) == 1)
@@ -220,11 +220,11 @@ func _act(id: int, how, roll: float) -> Dictionary:
 func _execute() -> void:
 	var rows := {}
 	var ok := true
-	for c in [[5162, "potion"], [5506, ATTACK], [10137, MAGIC]]:  # T977：普攻只吃攻击速度，不再释放
+	for c in [[5506, "potion"], [5506, ATTACK], [10137, MAGIC]]:  # T977：普攻只吃攻击速度，不再释放
 		var on := _act(int(c[0]), c[1], 0.02)
 		var off := _act(int(c[0]), c[1], 0.5)
-		rows[c[0]] = [on, off]
-		ok = ok and int(off.hits) >= 1 and int(on.hits) == (1 if int(c[0]) == 5506 else 2) * int(off.hits) and on.budget_same and on.budget_on and on.prefilled
+		rows[str(c)] = [on, off]
+		ok = ok and int(off.hits) >= 1 and int(on.hits) == (1 if c[1] is int and c[1] == ATTACK else 2) * int(off.hits) and on.budget_same and on.budget_on and on.prefilled
 	_check("execute_recasts_free_of_budget", ok, rows)
 	# 魂海刻度是魔法再释放：普攻不加
 	var war := _act(10137, ATTACK, 0.02)
@@ -236,7 +236,7 @@ func _execute() -> void:
 func _seeded() -> void:
 	var s := _state()
 	var a := s.actor(int(s.battle_slots[0]))
-	a.learn_skill(5162)
+	a.learn_skill(5506)
 	a.refresh_passive()
 	var L := RollLogic.new()
 	L.setup(2, s)
@@ -252,7 +252,7 @@ func _seeded() -> void:
 func _t826_unified() -> void:
 	var s := _state()
 	var a := s.actor(int(s.battle_slots[0]))
-	a.learn_skill(5162)
+	a.learn_skill(5506)
 	a.refresh_passive()
 	var L := RollLogic.new()
 	L.roll = 0.0
