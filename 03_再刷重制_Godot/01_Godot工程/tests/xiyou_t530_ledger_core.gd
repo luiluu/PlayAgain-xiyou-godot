@@ -298,7 +298,7 @@ func _test_2_affix_caps_and_suits() -> void:
 		_near(float(p_2reg.suit_hrg), 5.0) and _near(float(p_2reg.p.get("hrg", 0.0)), 20.0),
 		{"affix": p_2reg.affix_hrg, "suit": p_2reg.suit_hrg, "total": p_2reg.p.get("hrg")})
 	XTianqiSuits.reload_template({})
-	# 2b. 吸血每段单独算（T978）：全体技能第一段 10%÷3，后面的段再打 25%，不另设整次上限；新一次施放第一段重新全额
+	# 2b. 吸血每段单独算（T978）：单体技能第一段 10%，后面的段 25%，不另设整次上限；新一次施放第一段重新全额
 	var ls_eq := {"kind": "weapon", "id": 99120, "wtypeId": 1, "etypeId": 1, "params": [0, 0, 100, 0, 0, 0, 0, 0],
 		"traits": [], "note": "", "meta": {}, "tianqi_affixes": [_x("lifesteal", 4, "perfect")]}
 	_put_equips(a, [ls_eq])
@@ -306,8 +306,8 @@ func _test_2_affix_caps_and_suits() -> void:
 	a.hp = 1.0
 	var sk := _skill(99532, 2, 2, "10000")
 	XTianqiAffixBattle.begin_action(lg, a, sk)
-	var hit_cap := floorf(a.mhp * 0.10 / 3.0)
-	var later := floorf(a.mhp * 0.025 / 3.0)
+	var hit_cap := floorf(a.mhp * 0.10)
+	var later := floorf(a.mhp * 0.025)
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
 	var hp1 := a.hp
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
@@ -881,7 +881,7 @@ func _test_9_self_cap_t528() -> void:
 	_check("t9_self_cap_crit_50_skill_30", _near(float(out.get("crit", 0.0)), 0.20) and _near(float(out.get("skill", 0.0)), 0.15), out)
 
 
-# ---- 10. T530 R2（核查 P1-2）：技能追加施放的吸血一律按后续段 25%（T978），全体再折三分之一 ----
+# ---- 10. T530 R2（核查 P1-2）：技能追加施放的吸血一律按后续段 25%（T978） ----
 func _test_10_follow_cast_lifesteal() -> void:
 	var lg := _logic(true)
 	var a: XActor = lg.actors[0]
@@ -894,7 +894,7 @@ func _test_10_follow_cast_lifesteal() -> void:
 	for i in 5:
 		foes.append(XEnemy.new().setup(1, 3, 100.0))
 	var sk := _skill(99903, 2, 2, "10000")
-	var later := floorf(a.mhp * 0.025 / 3.0)
+	var later := floorf(a.mhp * 0.025)
 	# 主施放：打 1 段吸到 10%
 	a.hp = 1.0
 	XTianqiAffixBattle.begin_action(lg, a, sk)
@@ -918,7 +918,7 @@ func _test_10_follow_cast_lifesteal() -> void:
 	XTianqiAffixBattle.after_apply(lg, a, follow, foes[0], {"hp": 1.0e9})
 	var hp_next := a.hp
 	fs.depth = int(fs.depth) - 1
-	var hit_cap := floorf(a.mhp * 0.10 / 3.0)
+	var hit_cap := floorf(a.mhp * 0.10)
 	_check("t10_follow_cast_lifesteal_quarter",
 		_near(hp_main - 1.0, hit_cap) and _near(hp_follow - 1.0, later * 10.0) and _near(hp_next - 1.0, later),
 		{"mhp": a.mhp, "main": hp_main, "follow": hp_follow, "next": hp_next, "later": later})

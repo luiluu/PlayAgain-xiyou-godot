@@ -249,7 +249,7 @@ func _guards() -> void:
 	var half: Dictionary = run.call(3)
 	var full: Dictionary = run.call(4)
 	_check("guard.effects", half.n == 2 and full.n == 2 and half.debuff == -1 and full.debuff == -2, [one, half, full])
-	_check("guard.tp_once", half.tp == full.tp and full.tp > 0.0, [half.tp, full.tp])
+	_check("guard.tp_tail_none", half.tp == 10.0 and full.tp == 15.0, [half.tp, full.tp])  # D567：尾击不回，多打的整套回一半
 	# 反击、攒段、战狂叠攻
 	_dress(s, a, "zhanfeng", [])
 	var lg := _fight(s, 62)

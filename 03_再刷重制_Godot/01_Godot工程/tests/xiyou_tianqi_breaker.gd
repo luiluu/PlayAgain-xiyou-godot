@@ -430,7 +430,7 @@ func _zhihu() -> void:
 	B.after_apply(lg, a, _skill(), t, r)
 	B.act_end(lg)
 	_check("zh_skill_none", a.tp == 10.0)
-	# 实跑：两次出手回两次（别的 TP 来源用摘掉武器的同一次出手扣掉；T977 指虎多出来的那套自己不再回 TP）
+	# 实跑：两次出手回两次（别的 TP 来源用摘掉武器的同一次出手扣掉；D567 指虎多出来的那套自己回一半 5 TP）
 	_put(a, 0, null)
 	a.tp = 0.0
 	a.mp = 0.0
@@ -441,7 +441,7 @@ func _zhihu() -> void:
 	a.tp = 0.0
 	a.mp = 0.0
 	lg.act(a, atk, t)
-	_check("zh_real", a.tp - tp0 == 10.0 and a.mp - mp0 == floorf(a.mmp * 0.05), [a.tp, tp0, a.mp, mp0])
+	_check("zh_real", a.tp - tp0 == 15.0 and a.mp - mp0 == floorf(a.mmp * 0.05), [a.tp, tp0, a.mp, mp0])
 
 
 func _upgrade() -> void:
