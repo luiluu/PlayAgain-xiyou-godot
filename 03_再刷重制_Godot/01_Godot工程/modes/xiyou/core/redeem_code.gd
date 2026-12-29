@@ -171,7 +171,7 @@ static func _can_seal() -> bool:
 ## 文件不存在 → missing；文件存在但签名错／明文／损坏／非本机 → invalid（调用方拒绝兑换、不动原文件）
 static func read_local() -> Dictionary:
 	var p := local_path()
-	if not XSaveSeal.present(p):
+	if XSaveSeal.missing(p):
 		return {"status": "missing", "weekly": {}, "once": []}
 	var tag := machine_tag()
 	if tag == "":

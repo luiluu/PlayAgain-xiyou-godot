@@ -326,7 +326,7 @@ static func sweep_temp(dirs: Array, now := -1.0) -> Dictionary:
 				continue
 			var p := str(dir).path_join(name)
 			var mtime := FileAccess.get_modified_time(p)
-			if mtime <= 0 or now - float(mtime) < TEMP_AGE_SEC:
+			if mtime <= 0 or now - float(mtime) < TEMP_AGE_SEC or XSaveSeal.hold_temp(p):
 				continue
 			var f := FileAccess.open(p, FileAccess.READ)
 			var size := int(f.get_length()) if f != null else 0

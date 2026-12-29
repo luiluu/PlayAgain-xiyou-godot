@@ -371,7 +371,7 @@ static func register(patch: Dictionary, base: int) -> bool:
 		"code": int(patch["code"]), "confirmed": false, "boots": 0, "prev": prev}
 	if not _save_state(st):
 		return false
-	DirAccess.remove_absolute(dir.path_join(BootPatchScript.ROLLED_BACK_NAME))
+	_drop_state(dir.path_join(BootPatchScript.ROLLED_BACK_NAME))
 	_prune([name, str(prev["file"]) if prev != null else ""])
 	return true
 
@@ -455,6 +455,7 @@ static func rollback(to_base := false, reason := "手动退回") -> int:
 
 ## 先写临时文件、核对无误再改名盖上：写不进时原登记一个字节都不动。
 static func _save_state(st: Dictionary, path := state_path()) -> bool:
+	_state(path)  # 旁边留着完整的先归位，别被这次的临时文件盖掉
 	var tmp := path + ".tmp"
 	var text := JSON.stringify(st)
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -472,27 +473,27 @@ static func _save_state(st: Dictionary, path := state_path()) -> bool:
 	return false
 
 
-## 读登记；正名没了、旁边的 .tmp 完整就先接上（同 BootPatch.settle；旧底包里的 BootPatch 没有那个函数，这里自带）
-static func _state() -> Variant:
-	var tmp := state_path() + ".tmp"
-	if not FileAccess.file_exists(state_path()) and typeof(_read_json(tmp)) == TYPE_DICTIONARY:
-		DirAccess.rename_absolute(tmp, state_path())
-	return _read_json(state_path())
+## 读登记或退回提示；正名没了或坏了、旁边的 .tmp 完整就先接上（同 BootPatch.settle；旧底包里的 BootPatch 没有那个函数，这里自带）
+static func _state(path := state_path()) -> Variant:
+	var tmp := path + ".tmp"
+	if typeof(_read_json(tmp)) == TYPE_DICTIONARY and typeof(_read_json(path)) != TYPE_DICTIONARY:
+		DirAccess.rename_absolute(tmp, path)
+	return _read_json(path)
 
 
-static func _drop_state() -> bool:
-	var tmp := state_path() + ".tmp"
+static func _drop_state(path := state_path()) -> bool:
+	var tmp := path + ".tmp"
 	if FileAccess.file_exists(tmp) and DirAccess.remove_absolute(tmp) != OK:
 		return false
-	return DirAccess.remove_absolute(state_path()) == OK
+	return DirAccess.remove_absolute(path) == OK
 
 
 ## 自动退回后留下的提示（读一次就删）：{"code", "reason"}；没有返回空字典。
 static func take_rollback_notice() -> Dictionary:
 	var p := dir.path_join(BootPatchScript.ROLLED_BACK_NAME)
-	var d = _read_json(p)
+	var d = _state(p)
 	if FileAccess.file_exists(p):
-		DirAccess.remove_absolute(p)
+		_drop_state(p)
 	return d if typeof(d) == TYPE_DICTIONARY else {}
 
 

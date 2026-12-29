@@ -89,6 +89,7 @@ static func prepare(state_path: String) -> bool:
 
 ## 标记当前补丁启动成功，之后不再计数。
 static func confirm(state_path: String) -> bool:
+	settle(state_path)
 	var st = _json(state_path)
 	if typeof(st) == TYPE_DICTIONARY and st.get("confirmed", true) != true:
 		st["confirmed"] = true
@@ -100,6 +101,7 @@ static func confirm(state_path: String) -> bool:
 
 
 static func _write(path: String, d: Dictionary) -> bool:
+	settle(path)
 	var bytes := JSON.stringify(d).to_utf8_buffer()
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -121,10 +123,12 @@ static func _write(path: String, d: Dictionary) -> bool:
 	return true
 
 
-## 正名没了、旁边的 .tmp 是完整的（Windows 改名改到一半断掉）：接着用。
+## 正名没了或坏了、旁边的 .tmp 是完整的（Windows 改名改到一半断掉）：接着用。
 ## 自带一份：本文件不能引用带 class_name 的脚本；XUpdateInstall 也不调这里新加的函数（旧底包里先载入的本文件没有）。
 static func settle(path: String) -> void:
-	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".tmp") and typeof(_json(path + ".tmp")) == TYPE_DICTIONARY:
+	if not FileAccess.file_exists(path + ".tmp") or typeof(_json(path + ".tmp")) != TYPE_DICTIONARY:
+		return
+	if not FileAccess.file_exists(path) or typeof(_json(path)) != TYPE_DICTIONARY:
 		DirAccess.rename_absolute(path + ".tmp", path)
 
 

@@ -97,7 +97,7 @@ static func export_text(slot: int) -> Dictionary:
 static func write_file(path: String, text: String) -> String:
 	var bytes := text.to_utf8_buffer()
 	if not path.begins_with("content://"):
-		return "" if XSafeFile.write(path, bytes, write_limit_for_tests) else "写不进这个位置，请检查剩余空间，或换个位置再试"
+		return "" if XSafeFile.write(path, bytes, XSafeFile.json_state, write_limit_for_tests) else "无法写入所选路径，请检查磁盘剩余空间，或更换保存位置后重试。"
 	return _write_direct(path, bytes)
 
 
@@ -111,8 +111,8 @@ static func _write_direct(path: String, bytes: PackedByteArray) -> String:
 	if FileAccess.get_file_as_bytes(path) == bytes:
 		return ""
 	if DirAccess.remove_absolute(path) == OK:
-		return "写入后核对不上，请检查剩余空间，或换个位置再试"
-	return "写入后核对不上，那个位置可能留有不完整的文件，请删掉。检查剩余空间，或换个位置再试"
+		return "写入内容校验不一致，请检查剩余空间，或更换保存位置后重试。"
+	return "写入内容校验不一致，目标位置可能残留不完整的文件，请手动删除后，检查剩余空间或更换保存位置重试。"
 
 
 ## 读选好的文件并检查：{"data": 存档} 或 {"error": 原因}。也接受直接是一份重制版存档（没包外层）。
@@ -221,7 +221,7 @@ static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> St
 	if BACKUP_BEFORE_IMPORT and FileAccess.file_exists(target):
 		# 同一秒导入两次不再盖掉上一份备份：重名加 _2、_3……（仍以 .json 结尾，清理照旧按时间留最近几份）
 		var keep := XSaveSeal.unique_name("%s.before_import_%s" % [target, Time.get_datetime_string_from_system().replace(":", "")], ".json")
-		if DirAccess.copy_absolute(target, keep) != OK:
+		if DirAccess.copy_absolute(target, keep) != OK or FileAccess.get_file_as_bytes(keep) != FileAccess.get_file_as_bytes(target):
 			return "原来那格存档备份不了，没有导入"
 	var undo := {}
 	if plan.get("ledger") is Dictionary:

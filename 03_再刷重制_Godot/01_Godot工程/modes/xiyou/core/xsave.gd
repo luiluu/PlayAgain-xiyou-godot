@@ -73,39 +73,21 @@ static func _write(target: String, data: Dictionary, slim_backup := false) -> bo
 	return true
 
 
-## 账本类文件（头顶成长、云裳订单）共用的写法（Codex 审查第 2 项，哪吒 save1）：写到同目录临时文件，flush 后查写入错误，
-## 写不完整就删掉临时文件、不替换旧文件、返回 false；替换前把旧文件（能解析的才算有效）复制成 <文件>.bak，留上一版。
+## 账本类文件（头顶成长、云裳订单）共用的写法（Codex 审查第 2 项，哪吒 save1）：写临时文件、读回核对、替换都走 XSaveSeal.write_file，
+## 写不完整不替换旧文件、返回 false；替换前把旧文件（能解析的才算有效）复制成 <文件>.bak，留上一版。
 ## 封存管的文件（XSaveSeal.covered）按开关封存写；校验失败的旧文件不覆盖、不写（返回 false）。别的文件（瘦身日志）照旧写明文。
 static func write_text_safely(target: String, text: String, keep_backup := true) -> bool:
 	if XSaveSeal.covered(target):
 		return _write_sealed_ledger(target, text, keep_backup)
 	if DirAccess.make_dir_recursive_absolute(target.get_base_dir()) != OK:
 		return false
-	var temp := "%s.%s.tmp" % [target, Crypto.new().generate_random_bytes(8).hex_encode()]
-	var f := FileAccess.open(temp, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(text)
-	f.flush()
-	var ok := f.get_error() == OK
-	f.close()
-	# close 之后再按长度核一遍：写满磁盘、文件大小上限等截断时 get_error 也可能来不及报
-	if ok:
-		var check := FileAccess.open(temp, FileAccess.READ)
-		ok = check != null and check.get_length() == text.to_utf8_buffer().size()
-		if check != null:
-			check.close()
-	if not ok:
-		DirAccess.remove_absolute(temp)
+	if not XSaveSeal.settle(target):
 		return false
 	if keep_backup and FileAccess.file_exists(target):
 		var old := JSON.new()
 		if old.parse(FileAccess.get_file_as_string(target)) == OK and old.data is Dictionary:
 			DirAccess.copy_absolute(target, target + ".bak")
-	if DirAccess.rename_absolute(temp, target) != OK:
-		DirAccess.remove_absolute(temp)
-		return false
-	return true
+	return XSaveSeal.write_file(target, text)
 
 
 static func _write_sealed_ledger(target: String, text: String, keep_backup: bool) -> bool:
@@ -158,11 +140,17 @@ static func save_auto() -> bool:
 	return true
 
 static func exists_auto() -> bool:
-	return FileAccess.file_exists(auto_path())
+	return not XSaveSeal.missing(auto_path())
 
 static func remove_auto() -> void:
-	if exists_auto() and XSaveSeal.quarantine_if_failed(auto_path()):  # 校验失败的改名留着，不删
-		XSafeFile.remove(auto_path())
+	if not exists_auto():
+		return
+	var p := auto_path()
+	if auto_seal_failed():  # 校验失败的改名留着，不删
+		if XSafeFile.discard(p):
+			XSaveSeal.quarantine_if_failed(p)
+	else:
+		XSafeFile.remove(p)
 
 ## 标题页按钮上的一句话
 static func auto_summary() -> String:
@@ -207,7 +195,7 @@ static func remove(slot: int) -> bool:
 
 
 static func exists(slot: int) -> bool:
-	return slot >= 1 and slot <= SLOTS and FileAccess.file_exists(path(slot))
+	return slot >= 1 and slot <= SLOTS and not XSaveSeal.missing(path(slot))
 
 
 ## 在创建角色／替换当前状态前检查完整结构；损坏或未来版本的档不进入反序列化。

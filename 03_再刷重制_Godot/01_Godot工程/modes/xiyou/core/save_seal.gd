@@ -69,7 +69,8 @@ const STEMS := ["save_auto", "yunshang_orders_v1", "crown_progress_v1", "star_wa
 ## 找回旧的一份时对玩家的叫法（take_recovered_text）；存档位另算
 const RECOVER_NAMES := {"save_auto": "自动存档", "star_warehouse": "星辰仓库", "global": "跨存档记录", "global_tianqi": "跨存档记录",
 	"crown_progress_v1": "\"头顶\"成长记录", "yunshang_orders_v1": "云裳订单记录", "xmas_stocking_v1": "圣诞红袜记录",
-	"redeem_records": "兑换码记录", "honghuang_titles": "洪荒称号记录", "options": "设置"}
+	"redeem_records": "兑换码记录", "honghuang_titles": "洪荒称号记录", "options": "设置",
+	"options_before_import": "", "cleanup_log": ""}  # 空的：照样找回，不对玩家说
 ## 公开测试密钥（号 0）：只给开发、测试用，发行构建不认。不是发行密钥。
 const TEST_SECRET := "xiyou-remake-save-seal-PUBLIC-TEST-KEY-not-for-release"
 
@@ -186,9 +187,9 @@ static func covered(path: String) -> bool:
 ## 上次写到一半断掉、正名不在的，先找回（必须在迁移之前：不然会拿更旧的 .json 顶上）
 static func resolve(json_path: String) -> String:
 	var a := active(json_path)
-	if not _settled.has(a):  # 跨存档变量每次读都走这里：本进程看过一次就行，写盘时（write_file）重新看
-		_settled[a] = true
-		present(a)
+	if _settled.get(a, -1) != XSafeFile.failures:  # 跨存档变量每次读都走这里：看过一次就行，有写失败过再重新看
+		_settled[a] = XSafeFile.failures
+		missing(a)
 	if covered(json_path):
 		if active_now():
 			var dir := json_path.get_base_dir()
@@ -208,16 +209,13 @@ static func active(json_path: String) -> String:
 	return json_path
 
 
-## 文件在不在；正名没了先找回上次没写完的（XSafeFile.settle）
-static func present(path: String) -> bool:
-	if FileAccess.file_exists(path):
-		return true
-	settle(path)
-	return FileAccess.file_exists(path)
+## 确实没有这个文件：正名没了先找回上次没写完的；旁边有一份归不了位的不算没有（read 会报 failed，调用方就不读也不覆盖）
+static func missing(path: String) -> bool:
+	return not FileAccess.file_exists(path) and settle(path) and not FileAccess.file_exists(path)
 
 
-static func settle(path: String) -> void:
-	XSafeFile.settle(path, _state)
+static func settle(path: String) -> bool:
+	return XSafeFile.settle(path, _state)
 
 
 ## 完整核对（XSafeFile.settle 用）：.ksv 验签解开、里面是 JSON 对象；.json 是 JSON 对象。密钥号、封存版本认不得的不算坏
@@ -229,25 +227,41 @@ static func _state(path: String, target: String) -> int:
 	if is_sealed(raw):
 		var r := unseal(raw)
 		if not r.ok:
-			return XSafeFile.UNSURE if str(r.why).contains("不认得") else XSafeFile.BAD
+			return XSafeFile.UNSURE if r.get("unknown", false) else XSafeFile.BAD
 		text = r.text
 	elif target.ends_with(EXT):
 		return XSafeFile.BAD
 	else:
 		text = (raw as PackedByteArray).get_string_from_utf8()
 	var j := JSON.new()
-	return XSafeFile.SOUND if j.parse(text) == OK and j.data is Dictionary else XSafeFile.BAD
+	return XSafeFile.SOUND if j.parse(text) == OK and (j.data is Dictionary or j.data is Array) else XSafeFile.BAD
 
 
 ## 整个目录找回一遍（进标题、旧档迁移之前）
 static func settle_dir(dir: String) -> void:
 	if not DirAccess.dir_exists_absolute(dir):  # 全新安装还没建
 		return
+	var old_tmp := RegEx.create_from_string("^(.+)\\.[0-9a-f]{16}\\.tmp$")  # 旧版账本的临时文件带随机名
 	for name in DirAccess.get_files_at(dir):
+		var m := old_tmp.search(name)
+		if m != null and _managed(m.get_string(1)):
+			var p := dir.path_join(m.get_string(1))
+			if missing(p) and _state(dir.path_join(name), p) == XSafeFile.SOUND:
+				DirAccess.rename_absolute(dir.path_join(name), p)
+			continue
 		for ext in [XSafeFile.TMP, XSafeFile.PREV]:
-			var base := name.trim_suffix(ext)
-			if name.ends_with(ext) and (covered(base) or RECOVER_NAMES.has(_stem(base))):
-				settle(dir.path_join(base))
+			if name.ends_with(ext) and _managed(name.trim_suffix(ext)):
+				settle(dir.path_join(name.trim_suffix(ext)))
+
+
+static func _managed(file: String) -> bool:
+	return covered(file) or RECOVER_NAMES.has(_stem(file))
+
+
+## 清理临时文件前问：这份 .tmp 可能是唯一完整的一份、现在归不了位，别删
+static func hold_temp(path: String) -> bool:
+	var base := path.trim_suffix(XSafeFile.TMP)
+	return _managed(base.get_file()) and not settle(base)
 
 
 ## 找回的是旧的那几份，合成一句告诉玩家（说过就清）；没有返回 ""
@@ -259,7 +273,7 @@ static func take_recovered_text() -> String:
 		if label != "" and not names.has(label):
 			names.append(label)
 	XSafeFile.recovered.clear()
-	return "" if names.is_empty() else "上次保存没有完成，以下内容已恢复到再前一次保存的状态：\n%s。\n没存上的那部分进度找不回来了，请先读档确认。" % "、".join(names)
+	return "" if names.is_empty() else "上次保存未能完成，以下内容已回退至上一次完整保存的状态：\n%s。\n未保存的进度无法恢复，请确认当前进度。" % "、".join(names)
 
 
 static func is_sealed(bytes: PackedByteArray) -> bool:
@@ -300,14 +314,14 @@ static func unseal(bytes: PackedByteArray) -> Dictionary:
 	var n := bytes.size()
 	if n > MAX_FILE:
 		return {"ok": false, "why": "文件太大"}
+	if n > 4 and int(bytes[4]) != VERSION:  # 先看版本：更新的版本长度、对齐可能都不一样
+		return {"ok": false, "why": "封存版本 %d 不认得" % int(bytes[4]), "unknown": true}
 	if n < HEADER + IV_LEN + 16 + MAC_LEN or (n - HEADER - IV_LEN - MAC_LEN) % 16 != 0:
 		return {"ok": false, "why": "长度不对"}
-	if int(bytes[4]) != VERSION:
-		return {"ok": false, "why": "封存版本 %d 不认得" % int(bytes[4])}
 	_load_keys()
 	var kid := int(bytes[6])
 	if not _keys.has(kid):
-		return {"ok": false, "why": "密钥号 %d 不认得" % kid}
+		return {"ok": false, "why": "密钥号 %d 不认得" % kid, "unknown": true}
 	# 签名在先：没过签名的字节一个都不解密、不解压
 	var mac := Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _keys[kid][1], bytes.slice(0, n - MAC_LEN))
 	if not Crypto.new().constant_time_compare(mac, bytes.slice(n - MAC_LEN)):
@@ -353,14 +367,14 @@ static func _read_bytes(path: String) -> Variant:
 ## 读一个文件：{"status": "missing"|"sealed"|"plain"|"failed", "text": 文字（failed／missing 为 ""）, "why": 失败原因}
 ## 封存管的文件先确保所在目录迁移过（开关开着）或 .ksv 解开写回过（开关关着）。.ksv 不是封存格式也算失败。
 static func read(path: String) -> Dictionary:
-	settle(path)
+	var settled := settle(path)
 	if covered(path):
 		if active_now():
 			ensure_dir(path.get_base_dir())
 		else:
 			ensure_plain_dir(path.get_base_dir())
 	if not FileAccess.file_exists(path):
-		return {"status": "missing", "text": ""}
+		return {"status": "missing", "text": ""} if settled else {"status": "failed", "text": "", "why": "旁边留着一份，暂时归不了位"}
 	var raw = _read_bytes(path)
 	if raw == null:
 		return {"status": "failed", "text": "", "why": "读不了或太大"}
@@ -393,13 +407,18 @@ static func write_file(path: String, text: String) -> bool:
 		return false
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
 		return false
-	present(path)
-	_settled.erase(path)
-	var temp := path + XSafeFile.TMP  # 同 XSave 原来的写法（残留的由 XSaveSlim.sweep_temp 清）
-	if not _put(temp, bytes) or not _verify(temp, bytes, text, sealed):
-		DirAccess.remove_absolute(temp)
-		return false
-	if not XSafeFile.swap(temp, path):
+	if sealed:
+		var r := unseal(bytes)
+		if not r.ok or str(r.text) != text:
+			return false
+	# 认不得的封存（更新的版本写的）不覆盖：存档位由调用方先改名留着（quarantine_if_failed）。只看开头几个字节，不整份解
+	var old := FileAccess.open(path, FileAccess.READ)
+	if old != null:
+		var head := old.get_buffer(8)
+		old.close()
+		if is_sealed(head) and head.size() > 6 and (int(head[4]) != VERSION or (active_now() and not _keys.has(int(head[6])))):
+			return false
+	if not XSafeFile.write(path, bytes, _state):
 		return false
 	wrote(path)
 	return true
@@ -408,16 +427,6 @@ static func write_file(path: String, text: String) -> bool:
 ## 旧名（测试夹具用）：写到 path，按扩展名封存或明文
 static func store(path: String, text: String) -> bool:
 	return write_file(path, text)
-
-
-static func _verify(temp: String, bytes: PackedByteArray, text: String, sealed: bool) -> bool:
-	var back = _read_bytes(temp)
-	if back == null or back != bytes:
-		return false
-	if not sealed:
-		return true
-	var r := unseal(back)
-	return r.ok and str(r.text) == text
 
 
 ## 写成一个封存管的文件之后调：开关关着写了明文，就去掉目录记号（再打开开关时重新迁移，不把这些明文当成没用的旧档）

@@ -210,7 +210,7 @@ static func apply(text: String) -> Dictionary:
 			r["error"] = "无法备份当前设置，没有导入。"
 			return r
 		var bytes := backup.to_utf8_buffer()
-		if not XSafeFile.write(b, bytes, write_limit_for_tests):
+		if not XSafeFile.write(b, bytes, XSafeFile.json_state, write_limit_for_tests):
 			push_warning("XConfigTransfer: 备份当前设置写入校验或替换失败：%s" % b)
 			r["ok"] = false
 			r["error"] = "无法备份当前设置，没有导入。"

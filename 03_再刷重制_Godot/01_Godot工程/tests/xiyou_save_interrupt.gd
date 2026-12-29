@@ -1,7 +1,7 @@
 extends Node
 ## T987：存档、设置、登记写到一半断掉（被杀、改名失败、满盘）都不丢。
 ## 一、摆残留：把「断在某一步时盘上剩什么」直接摆出来再读（旧代码上也能跑，用来看红）；
-## 二、注入：开 STEPWISE（Windows 的分步做法）让 XSafeFile.swap 在每一步断掉或失败，再「重启」读。
+## 二、注入：开 STEPWISE（Windows 的分步做法）让 XSafeFile.write 在每一步断掉或失败，再「重启」读。
 ## 真杀进程：带 -- --kill=<步骤> --dir=<目录> 时只写一次、到那一步 SIGKILL 自己；--after 只读回打印。
 ## 只用 user:// 下的测试目录；跑的时候 HOME 也指到空临时目录。
 
@@ -110,7 +110,7 @@ func _table() -> void:
 			var got := _v(j)
 			check(tag, got == c[4], [got, _names()])
 			var said := _text()
-			check(tag + ".told", (said.contains("存档 7") and said.contains("再前一次")) == c[5] and _text() == "", said)
+			check(tag + ".told", (said.contains("存档 7") and said.contains("上一次完整保存")) == c[5] and _text() == "", said)
 			check(tag + ".again", _v(j) == c[4] and _text() == "", _names())
 		_lay(p, bad, null, old)
 		_v(j)
@@ -307,6 +307,184 @@ func _export() -> void:
 	check("export.content_uri_ok", TR._write_direct(p, "直写".to_utf8_buffer()) == "" and FileAccess.get_file_as_string(p) == "直写")
 
 
+## 盘上还有没有一份完整的（哪个名字都算，留底的 .failed_ 也算）
+func _sound_somewhere() -> bool:
+	for n in _names():
+		var b := FileAccess.get_file_as_bytes(dir.path_join(n))
+		var t := str(XSaveSeal.unseal(b).get("text", "")) if XSaveSeal.is_sealed(b) else b.get_string_from_utf8()
+		if XSave._parse(t) is Dictionary:
+			return true
+	return false
+
+
+## 返修 1 矩阵：正名（没了／空的／半截）× 完整的一份在哪 × 写成功、各步失败或断掉、删档 × 四个写盘入口 × 两种替换做法。
+## 完整的旧份：.prev 是 11、.tmp 是 22；这次写 33。除了主动删档，任何一格盘上都要有一份完整的，重开都读得到。
+func _matrix() -> void:
+	XConfig.path_override = dir.path_join("options.json")
+	XConfig.ensure_loaded()
+	var ops := ["", "tmp:fail", "tmp:die", "aside:fail", "aside:die", "put:fail", "put,back:fail", "put:die", "clean:die", "keep:fail", "settle:fail", "delete"]
+	var was: bool = SF.STEPWISE if SF != null else false
+	for kind in ["ksv", "json", "xmas", "options"]:
+		XSaveSeal.ENABLED = kind != "json"
+		var p: String = dir.path_join({"ksv": "save_7.ksv", "json": "save_7.json", "xmas": "xmas_stocking_v1.json", "options": "options.json"}[kind])
+		var make := func(v: int) -> PackedByteArray:
+			var t := JSON.stringify({"v": v, "bgmVolume": v})
+			return XSaveSeal.seal(t) if kind == "ksv" else t.to_utf8_buffer()
+		var put := func() -> bool:
+			if kind == "options":
+				XConfig._values = {"v": 33, "bgmVolume": 33}
+				return XConfig._write()
+			if kind == "xmas":
+				return XSave.write_text_safely(p, JSON.stringify({"v": 33}))
+			return XSaveSeal.write_file(p, JSON.stringify({"v": 33}))
+		var get_v := func() -> int:
+			_restart()
+			if kind == "options":
+				XConfig.ensure_loaded()
+				return int(XConfig._values.bgmVolume)
+			var d = XSave._parse(XSaveSeal.read(p).text)
+			return int(d.v) if d is Dictionary else -1
+		var half: PackedByteArray = make.call(11)
+		half = half.slice(0, half.size() / 2)
+		for target in [["gone", null], ["empty", PackedByteArray()], ["half", half]]:
+			for side in ["prev", "tmp", "both", "prev_badtmp"]:
+				for step_on in [true, false]:
+					for op in ops:
+						if SF != null:
+							SF.STEPWISE = step_on
+						_lay(p, target[1], {"prev": null, "tmp": make.call(22), "both": make.call(22), "prev_badtmp": half}[side], null if side == "tmp" else make.call(11))
+						if kind == "options":
+							XConfig._loaded_path = p  # 当作已经读过、直接再写
+						var tag := "matrix.%s.%s.%s.%s.%s" % [kind, target[0], side, "win" if step_on else "posix", op if op != "" else "ok"]
+						if op == "delete":
+							check(tag, SF.remove(p) if FileAccess.file_exists(p) else SF.discard(p))
+							_restart()
+							check(tag + ".gone", str(XSaveSeal.read(p).status) == "missing", _names())
+							continue
+						var hit := [false]
+						if op != "":
+							SF.hook = func(st):
+								if st in op.split(":")[0].split(","):
+									hit[0] = true
+									return op.split(":")[1]
+								return ""
+							if kind == "options" and op == "tmp:fail":
+								XConfig.write_limit_for_tests = 3
+								hit[0] = true
+						var ok: bool = put.call()
+						SF.hook = Callable()
+						XConfig.write_limit_for_tests = -1
+						check(tag + ".one_left", _sound_somewhere(), _names())
+						var v: int = get_v.call()
+						var fine: bool = v == 33 if ok else v in [11, 22, 33]
+						check(tag, fine and (ok or hit[0]), [ok, v, hit[0], _names()])
+						if op == "" or not hit[0]:
+							check(tag + ".clean", _names().filter(func(n): return n.ends_with(".tmp") or n.ends_with(".prev")).is_empty(), _names())
+	XSaveSeal.ENABLED = true
+	if SF != null:
+		SF.STEPWISE = was
+	XConfig.write_limit_for_tests = -1
+
+
+func _rework() -> void:
+	var was: bool = SF.STEPWISE
+	SF.STEPWISE = true
+	var p := dir.path_join("save_7.ksv")
+	# 更新的封存版本：长度对不对齐都原样不动，也不覆盖
+	for n in [200, 203, 6, 30]:
+		var alien := XSaveSeal.MAGIC.to_ascii_buffer()
+		alien.resize(n)
+		alien[4] = XSaveSeal.VERSION + 1
+		_lay(p, alien, null, _bytes_of(".ksv", 1))
+		check("future.read.%d" % n, _v(dir.path_join("save_7.json")) == -1 and FileAccess.get_file_as_bytes(p) == alien and _names().size() == 2, _names())
+		check("future.write.%d" % n, not XSaveSeal.write_file(p, "{}") and FileAccess.get_file_as_bytes(p) == alien, _names())
+		_lay(p, null, null, alien)
+		check("future.side.%d" % n, not Seal.missing(p) and XSaveSeal.failed(p) and FileAccess.get_file_as_bytes(p + ".prev") == alien, _names())
+		check("future.side_write.%d" % n, XSaveSeal.write_file(p, JSON.stringify({"v": 3})) and _names().any(func(f): return FileAccess.get_file_as_bytes(dir.path_join(f)) == alien), _names())
+	# 归不了位的一份：不当成空格，也不被清理扫掉
+	_lay(p, null, _bytes_of(".ksv", 5), null)
+	SF.hook = func(s): return "fail" if s == "settle" else ""
+	XSaveSlim.sweep_temp([dir], Time.get_unix_time_from_system() + 7200)
+	check("stuck.not_empty", XSave.exists(7) and XSave.seal_failed(7) and FileAccess.file_exists(p + ".tmp"), _names())
+	SF.hook = Callable()
+	check("stuck.later_ok", _v(dir.path_join("save_7.json")) == 5)
+	# 删掉、重存成功的，不再说恢复过
+	XState.current = XState.new_game(3, 1, [8, 9, 10])
+	_clean()
+	XSave.save(3)
+	XSave.save_auto()
+	var b := FileAccess.get_file_as_bytes(XSave.path(3))
+	var a := FileAccess.get_file_as_bytes(XSave.auto_path())
+	_lay(XSave.path(3), null, null, b)
+	check("told.removed", XSave.remove(3) and _text() == "")
+	_lay(XSave.auto_path(), null, null, a)
+	XSave.remove_auto()
+	check("told.auto_removed", not XSave.exists_auto() and _text() == "")
+	_clean()
+	XSave.save(3)
+	SF.hook = func(s): return "fail" if s in ["put", "back"] else ""
+	check("told.fail", not XSave.save(3))
+	SF.hook = Callable()
+	check("told.refound", XSave.exists(3) and SF.recovered.size() == 1, SF.recovered)
+	check("told.saved_again", XSave.save(3) and _text() == "")
+	var alien_auto := a.duplicate()
+	alien_auto[6] = 200
+	_lay(XSave.auto_path(), alien_auto, null, a)
+	XSave.remove_auto()
+	check("auto.unknown_kept", not XSave.exists_auto() and _text() == "" and _names().any(func(n): return n.contains("save_auto.ksv.failed_")), _names())
+	# 红袜账本：从 .prev、从旧版随机名临时文件找回
+	var x := dir.path_join("xmas_stocking_v1.json")
+	var l := JSON.stringify({"version": XXmasClock.LEDGER_VERSION, "entries": {"k": {}}}).to_utf8_buffer()
+	_lay(x, null, null, l)
+	XXmasClock._ledger_loaded_path = "<unloaded>"
+	check("xmas.prev", (XXmasClock._load_ledger().entries as Dictionary).has("k") and _text().contains("圣诞红袜记录"), _names())
+	_clean()
+	_put(x + ".0123456789abcdef.tmp", l)
+	XSaveSeal.settle_dir(dir)
+	check("xmas.old_random_tmp", FileAccess.get_file_as_bytes(x) == l and _text() == "", _names())
+	# 导入设置前的备份：放过一小时也不会被扫掉
+	_clean()
+	_put(dir.path_join("options_before_import.json.tmp"), "{}".to_utf8_buffer())
+	XSaveSlim.sweep_temp([dir], Time.get_unix_time_from_system() + 7200)
+	check("import_backup.kept", FileAccess.file_exists(dir.path_join("options_before_import.json")) and _text() == "", _names())
+	# 登记、退回提示：正名坏了也接上；看过的提示不会再冒出来
+	XUpdateInstall.dir = dir.path_join("upd")
+	DirAccess.make_dir_recursive_absolute(XUpdateInstall.dir)
+	var sp := XUpdateInstall.state_path()
+	for via in ["boot", "install"]:
+		_put(sp, PackedByteArray())
+		_put(sp + ".tmp", JSON.stringify({"base": 1, "code": 2, "confirmed": true}).to_utf8_buffer())
+		if via == "boot":
+			Boot.settle(sp)
+		check("registry.bad_target." + via, XUpdateInstall.registered_code(1) == 2)
+	var rb := XUpdateInstall.dir.path_join(Boot.ROLLED_BACK_NAME)
+	_put(rb + ".tmp", JSON.stringify({"code": 9, "reason": "r"}).to_utf8_buffer())
+	check("rolled_back.tmp", int(XUpdateInstall.take_rollback_notice().get("code", 0)) == 9 and XUpdateInstall.take_rollback_notice().is_empty())
+	for f in DirAccess.get_files_at(XUpdateInstall.dir):
+		DirAccess.remove_absolute(XUpdateInstall.dir.path_join(f))
+	DirAccess.remove_absolute(XUpdateInstall.dir)
+	XUpdateInstall.dir = Boot.DIR
+	# 触屏按键：玩家自己摆的位置断在空档也找回，写失败不丢
+	var Touch = load("res://core/touch_controls.gd")
+	var keep_path: String = Touch.SETTINGS_PATH
+	var tp := dir.path_join("touch_controls.json")
+	Touch.SETTINGS_PATH = tp
+	_lay(tp, PackedByteArray(), null, JSON.stringify({"hidden": true}).to_utf8_buffer())
+	var tc = Touch.new()
+	tc._load()
+	check("touch.found", tc.hidden, _names())
+	_lay(tp, PackedByteArray(), null, JSON.stringify({"hidden": true}).to_utf8_buffer())
+	SF.hook = func(st): return "fail" if st == "put" else ""
+	tc._save()
+	SF.hook = Callable()
+	tc.hidden = false
+	tc._load()
+	check("touch.kept", tc.hidden, _names())
+	tc.free()
+	Touch.SETTINGS_PATH = keep_path
+	SF.STEPWISE = was
+
+
 ## 进标题说一句，点「返回」进标题，不再说第二遍
 func _title() -> void:
 	XSaveSeal.ENABLED = true
@@ -320,7 +498,7 @@ func _title() -> void:
 		e._title()
 	await get_tree().process_frame
 	var labels: Array = e.find_children("*", "Label", true, false).map(func(l): return l.text)
-	check("title.told", labels.any(func(t): return t.contains("存档 3") and t.contains("再前一次")), labels)
+	check("title.told", labels.any(func(t): return t.contains("存档 3") and t.contains("上一次完整保存")), labels)
 	e._title()
 	await get_tree().process_frame
 	check("title.after", e.is_title_page() and XSave.exists(3))
@@ -357,6 +535,8 @@ func _run() -> void:
 	_export()
 	_inject()
 	_options()
+	_matrix()
+	_rework()
 	await _title()
 	_clean()
 	for f in DirAccess.get_files_at(dir.path_join("cfg")):

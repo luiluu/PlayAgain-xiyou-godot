@@ -540,7 +540,7 @@ static func _write() -> bool:
 	if DirAccess.make_dir_recursive_absolute(p.get_base_dir()) != OK:
 		return false
 	var bytes := JSON.stringify(_values).to_utf8_buffer()
-	if not XSafeFile.write(p, bytes, write_limit_for_tests):
+	if not XSafeFile.write(p, bytes, XSafeFile.json_state, write_limit_for_tests):
 		push_warning("XConfig: 写入设置失败，原设置没动：%s" % p)
 		return false
 	return true
