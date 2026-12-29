@@ -11,6 +11,7 @@ var _server := TCPServer.new()
 var _files := {}       # 路径 → 字节
 var _mode := {}        # 路径 → "ok"｜"cut"（发一半断开）｜"norange"（不认 Range）｜"placeholder"｜"404"
 var _hits: Array = []  # [路径, Range 起点或 -1]
+var _guard := false
 
 func _ready() -> void:
 	if has_meta("runner"):
@@ -47,6 +48,8 @@ func _serve(c: StreamPeerTCP) -> void:
 		if line.to_lower().begins_with("range: bytes="):
 			start = line.split("=")[1].split("-")[0].to_int()
 	_hits.append([path, start])
+	if _hits.size() > 8 and _guard:
+		XUpdateInstall.instance(get_tree()).cancel()  # 写盘失败还在反复请求：叫停，让断言报红而不是卡死
 	var mode: String = _mode.get(path, "ok")
 	var data: PackedByteArray = _files.get(path.split("?")[0], PackedByteArray())
 	var head := ""
@@ -106,6 +109,123 @@ func _write(path: String, text: String) -> void:
 
 func _state() -> Variant:
 	return XUpdateInstall._read_json(XUpdateInstall.state_path())
+
+func _put(path: String, bytes: PackedByteArray) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(bytes)
+	f.close()
+
+## 只读／恢复可写（文件和目录都行）。
+func _lock(path: String, locked: bool) -> void:
+	var mode := FileAccess.UNIX_READ_OWNER
+	if not locked:
+		mode |= FileAccess.UNIX_WRITE_OWNER
+	if DirAccess.dir_exists_absolute(path):
+		mode |= FileAccess.UNIX_EXECUTE_OWNER
+	FileAccess.set_unix_permissions(path, mode)
+
+## T980：续传写盘失败——停下报失败、不丢已下字节、不换地址空转，修好后接着下。
+func _write_fail_cases(inst: XUpdateInstall, data: PackedByteArray, base: int, final: String) -> void:
+	var part := final + ".part"
+	var chunk := final + ".chunk"
+	var two := _patch([_url("/a.pck"), _url("/b.pck")], data)
+	var head := data.slice(0, 100000)
+	var tail := data.slice(100000)
+	_mode = {}
+	_guard = true
+
+	for case in ["只读", "写一半"]:
+		DirAccess.remove_absolute(final)
+		_put(part, head)
+		if case == "只读":
+			_lock(part, true)
+		else:
+			XUpdateInstall.append_limit_for_tests = 1000
+		_hits.clear()
+		var got := await inst.download(two, base)
+		_check("T980 .part %s：返回失败、只请求一次" % case, got == "" and _hits.size() == 1 and not inst.busy)
+		_check("T980 .part %s：.part 原样（没有半截字节）" % case, FileAccess.get_file_as_bytes(part) == head)
+		_check("T980 .part %s：收到的续传块留着" % case, FileAccess.get_file_as_bytes(chunk) == tail)
+		# 再开一次还写不进：开头接续传块就失败，不发请求、不动两个文件
+		_hits.clear()
+		got = await inst.download(two, base)
+		_check("T980 .part %s：仍写不进时不发请求、续传块还在" % case, got == "" and _hits.is_empty() and FileAccess.get_file_as_bytes(chunk) == tail and FileAccess.get_file_as_bytes(part) == head)
+		_lock(part, false)
+		XUpdateInstall.append_limit_for_tests = -1
+		_hits.clear()
+		got = await inst.download(two, base)
+		_check("T980 .part %s：恢复后接上留下的续传块就完成" % case, got == final and _hits.is_empty() and FileAccess.get_file_as_bytes(final) == data)
+
+	# .chunk 写不进：打不开（是个非空目录）／写到一半
+	DirAccess.remove_absolute(final)
+	_write(chunk.path_join("占位"), "x")
+	_hits.clear()
+	var r := await inst.download(two, base)
+	_check("T980 .chunk 打不开：返回失败、不换地址", r == "" and _hits.size() == 1 and not inst.busy)
+	XUpdateInstall._remove_dir(chunk)
+	_put(part, head)
+	XUpdateInstall.chunk_limit_for_tests = 1000
+	_hits.clear()
+	r = await inst.download(two, base)
+	XUpdateInstall.chunk_limit_for_tests = -1
+	_check("T980 .chunk 写一半：返回失败、不换地址、.part 原样、不留半截块", r == "" and _hits.size() == 1 and FileAccess.get_file_as_bytes(part) == head and not FileAccess.file_exists(chunk))
+	_hits.clear()
+	r = await inst.download(two, base)
+	_check("T980 .chunk 恢复后从断点接着下", r == final and _hits == [["/a.pck", 100000]] and FileAccess.get_file_as_bytes(final) == data)
+
+	# 整份换上时 .part 换不掉
+	DirAccess.remove_absolute(final)
+	_write(part.path_join("占位"), "x")
+	_hits.clear()
+	r = await inst.download(two, base)
+	_check("T980 .part 是目录：返回失败、只请求一次", r == "" and _hits.size() == 1 and not inst.busy)
+	XUpdateInstall._remove_dir(part)
+	DirAccess.remove_absolute(chunk)
+
+	# 正式文件名被目录占着（旧代码在这里原地死循环）
+	_write(final.path_join("占位"), "x")
+	_hits.clear()
+	r = await inst.download(two, base)
+	_check("T980 正式文件换不上：返回失败、.part 留着", r == "" and not inst.busy and FileAccess.get_file_as_bytes(part) == data)
+	XUpdateInstall._remove_dir(final)
+	_hits.clear()
+	r = await inst.download(two, base)
+	_check("T980 恢复后直接用留下的 .part", r == final and _hits.is_empty())
+	_guard = false
+
+## T980：退回时登记写不进——返回仍在用的编号、不留「已退回」记号、现场不动。
+func _rollback_fail_cases(p9475: Dictionary, base: int) -> void:
+	var sp := XUpdateInstall.state_path()
+	var tmp := sp + ".tmp"
+	var note := XUpdateInstall.dir.path_join(BootPatchScript.ROLLED_BACK_NAME)
+	XUpdateInstall.register(p9475, base)
+	BootPatchScript.confirm(sp)
+	DirAccess.remove_absolute(note)
+	var before := FileAccess.get_file_as_string(sp)
+	_lock(sp, true)
+	_write(tmp.path_join("占位"), "x")
+	_check("T980 退回上一份写不进：返回仍在用的 9475", XUpdateInstall.rollback(false, "已撤回") == 9475)
+	_check("T980 退回上一份写不进：登记原样、没写已退回记号", FileAccess.get_file_as_string(sp) == before and not FileAccess.file_exists(note))
+	_lock(sp, false)
+	XUpdateInstall._remove_dir(tmp)
+
+	_lock(XUpdateInstall.dir, true)
+	_check("T980 退回自带版本删不掉登记：返回仍在用的 9475、现场不动", XUpdateInstall.rollback(true) == 9475 and FileAccess.get_file_as_string(sp) == before and not FileAccess.file_exists(note))
+	var was := XUpdateClient.ENABLED
+	XUpdateClient.ENABLED = false
+	var host := Control.new()
+	get_tree().root.add_child(host)
+	var page := XUpdatePage.open(host)
+	await get_tree().process_frame
+	page._on_rollback()
+	page._on_rollback()
+	_check("T980 页面手动退回失败：不显示已退回、按钮说明没成功", page.state != XUpdatePage.ROLLED and page._rollback.text.contains("没成功"))
+	page.close_page()
+	host.queue_free()
+	await get_tree().process_frame
+	XUpdateClient.ENABLED = was
+	_lock(XUpdateInstall.dir, false)
+	_check("T980 恢复可写后退回正常", XUpdateInstall.rollback(false) == 9470 and int(_state()["code"]) == 9470 and int(XUpdateInstall.take_rollback_notice().get("code", 0)) == 9475)
 
 func _run() -> void:
 	_rm(DIR)
@@ -278,6 +398,8 @@ func _run() -> void:
 	XUpdateClient.stamp_path = saved_stamp
 	XUpdateClient.instance(get_tree()).last = {}
 
+	await _write_fail_cases(inst, data, base, final)
+
 	# 8 开关
 	XUpdateInstall.ENABLED = false
 	got = await inst.download(_patch([_url("/a.pck")], data), base)
@@ -354,6 +476,7 @@ func _run() -> void:
 	XUpdateInstall.register(p9475, base)
 	BootPatchScript.confirm(sp)
 	_check("手动退回上一份", XUpdateInstall.rollback(false) == 9470 and int(_state()["code"]) == 9470)
+	await _rollback_fail_cases(p9475, base)
 	_check("手动退回到安装包自带内容", XUpdateInstall.rollback(true) == 0 and not FileAccess.file_exists(sp))
 	_check("没有登记时退回不出错", XUpdateInstall.rollback(true) == 0)
 

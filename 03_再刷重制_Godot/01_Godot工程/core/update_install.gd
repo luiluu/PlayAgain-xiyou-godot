@@ -25,10 +25,18 @@ static var ENABLED := true
 static var dir := BootPatchScript.DIR
 ## 只给测试用：允许本机 http 地址（正式清单的补丁地址必须全是 https，XUpdateCheck.valid_patch 管着）。
 static var allow_http_for_tests := false
+## 只给测试用：>=0 时接续传块／收续传块只写得进这么多字节，之后当写盘失败（模拟磁盘写满）。
+static var append_limit_for_tests := -1
+static var chunk_limit_for_tests := -1
 ## 要备份的存档目录（所有模式的存档都在它下面）；测试里换成假目录。
 static var save_dir := SAVE_DIR
 
+## 上一次退回时登记没能改成（磁盘满、只读、被占用）：现场没动。
+static var rollback_failed := false
+
 var busy := false
+## 上一次下载因为本机写不进而停下（不是网络问题）。
+var write_failed := false
 var _cancelled := false
 var _cut_code := 0
 var _url_re := RegEx.create_from_string("^(https?)://([^/:]+)(?::(\\d+))?(/.*)?$")
@@ -66,19 +74,56 @@ static func _file_size(path: String) -> int:
 	return f.get_length() if f else 0
 
 
-## 把 src 的内容接到 dst 后面（分块，不整份读进内存），然后删掉 src。
-static func _append(dst: String, src: String) -> void:
+## 把 src 的内容接到 dst 后面（分块，不整份读进内存），全部写完且没报错才删掉 src 返回 true（没有 src 也算成功）。
+## 写不进：dst 截回原长度、src 留着，返回 false。
+static func _append(dst: String, src: String) -> bool:
 	if not FileAccess.file_exists(src):
-		return
+		return true
+	var existed := FileAccess.file_exists(dst)
+	var old := _file_size(dst)
 	var r := FileAccess.open(src, FileAccess.READ)
-	var w := FileAccess.open(dst, FileAccess.READ_WRITE) if FileAccess.file_exists(dst) else FileAccess.open(dst, FileAccess.WRITE)
-	if r and w:
-		w.seek_end()
-		while r.get_position() < r.get_length():
-			w.store_buffer(r.get_buffer(1 << 20))
-	r = null
-	w = null
-	DirAccess.remove_absolute(src)
+	if r == null:
+		return false
+	var w := FileAccess.open(dst, FileAccess.READ_WRITE if existed else FileAccess.WRITE)
+	if w == null:
+		return false
+	var total := r.get_length()
+	var wrote := 0
+	w.seek_end()
+	while wrote < total:
+		var buf := r.get_buffer(1 << 20)
+		if append_limit_for_tests >= 0 and wrote + buf.size() > append_limit_for_tests:
+			w.store_buffer(buf.slice(0, append_limit_for_tests - wrote))
+			break
+		if buf.is_empty() or not w.store_buffer(buf):
+			break
+		wrote += buf.size()
+	w.flush()
+	var ok := wrote == total and w.get_error() == OK
+	w.close()
+	r.close()
+	if ok and _file_size(dst) == old + total:
+		DirAccess.remove_absolute(src)
+		return true
+	push_warning("补丁续传写盘失败：" + dst)
+	if not existed:
+		DirAccess.remove_absolute(dst)
+	else:
+		var cut := FileAccess.open(dst, FileAccess.READ_WRITE)
+		if cut:
+			cut.resize(old)
+	return false
+
+
+## 用从头下的 src 整份换掉 dst。换不成返回 false；旧 dst 还在时删掉 src（它是文件开头，下次不能接在 dst 后面）。
+static func _replace(src: String, dst: String) -> bool:
+	DirAccess.remove_absolute(dst)
+	if DirAccess.rename_absolute(src, dst) == OK:
+		return true
+	push_warning("补丁续传写盘失败：" + dst)
+	if FileAccess.file_exists(dst) or DirAccess.dir_exists_absolute(dst):
+		DirAccess.remove_absolute(src)
+	return false
 
 
 ## 剩余空间够不够（至少补丁的 2 倍；查不到剩余空间时不拦）。
@@ -99,6 +144,7 @@ func download(patch: Dictionary, base: int) -> String:
 		return ""
 	busy = true
 	_cancelled = false
+	write_failed = false
 	DirAccess.make_dir_recursive_absolute(dir)
 	var total := int(patch["size"])
 	var sha := str(patch["sha256"]).to_lower()
@@ -109,26 +155,28 @@ func download(patch: Dictionary, base: int) -> String:
 	var restarted := false
 	var i := 0
 	var urls: Array = patch["urls"]
-	_append(part, chunk)  # 上次关游戏时留下的续传字节
-	while not ok and not _cancelled and i < urls.size():
+	if not _append(part, chunk):  # 上次关游戏时留下的续传字节
+		write_failed = not ok
+	while not ok and not write_failed and not _cancelled and i < urls.size():
 		var have := _file_size(part)
 		if have > total:
 			DirAccess.remove_absolute(part)
 			have = 0
 		if have < total:
 			var code := await _fetch_to(str(urls[i]), chunk, have, total)
+			if write_failed:  # 本机写不进，换地址也没用：收到的这截不要，.part 原样留着
+				DirAccess.remove_absolute(chunk)
+				break
 			var got := _file_size(chunk)
 			if code == 206 and have > 0 and got > 0:
-				_append(part, chunk)            # 续上了
+				write_failed = not _append(part, chunk)  # 续上了
 			elif code == 200 and got == total:
-				DirAccess.remove_absolute(part)  # 服务器不认 Range 或本来就是从头下：整份换上
-				DirAccess.rename_absolute(chunk, part)
+				write_failed = not _replace(chunk, part)  # 服务器不认 Range 或本来就是从头下：整份换上
 			elif code == 0 and _cut_code == 206 and have > 0 and got > 0:
-				_append(part, chunk)            # 续传到一半断了：收到的是好的，接上，换下一个地址
+				write_failed = not _append(part, chunk)  # 续传到一半断了：收到的是好的，接上，换下一个地址
 				i += 1
 			elif code == 0 and _cut_code == 200 and got > have:
-				DirAccess.remove_absolute(part)  # 从头下到一半断了（比已有的多）：当新的开头留着，换下一个地址接着下
-				DirAccess.rename_absolute(chunk, part)
+				write_failed = not _replace(chunk, part)  # 从头下到一半断了（比已有的多）：当新的开头留着，换下一个地址接着下
 				i += 1
 			else:
 				DirAccess.remove_absolute(chunk)  # 连不上、状态码不对、200 但不是整份（如占位页）：这次收到的不要
@@ -138,6 +186,7 @@ func download(patch: Dictionary, base: int) -> String:
 		if FileAccess.get_sha256(part) == sha:
 			DirAccess.remove_absolute(final)
 			ok = DirAccess.rename_absolute(part, final) == OK
+			write_failed = not ok
 		else:
 			DirAccess.remove_absolute(part)  # 内容不对：同一个地址整份重来一次，再不对换地址
 			if restarted:
@@ -192,6 +241,7 @@ func _fetch_to(url: String, to: String, have: int, total: int) -> int:
 		var f := FileAccess.open(to, FileAccess.WRITE)
 		if f == null:
 			hc.close()
+			write_failed = true
 			return 0
 		var got := 0
 		var last_ms := Time.get_ticks_msec()
@@ -203,7 +253,13 @@ func _fetch_to(url: String, to: String, have: int, total: int) -> int:
 			if st == HTTPClient.STATUS_BODY:
 				var chunk := hc.read_response_body_chunk()
 				if chunk.size() > 0:
-					f.store_buffer(chunk)
+					if chunk_limit_for_tests >= 0 and got + chunk.size() > chunk_limit_for_tests:
+						f.store_buffer(chunk.slice(0, chunk_limit_for_tests - got))
+						write_failed = true
+						break
+					if not f.store_buffer(chunk):
+						write_failed = true
+						break
 					got += chunk.size()
 					last_ms = Time.get_ticks_msec()
 					if last_ms - last_report >= 250:
@@ -219,6 +275,8 @@ func _fetch_to(url: String, to: String, have: int, total: int) -> int:
 				break
 			await get_tree().process_frame
 		f.close()
+		if _file_size(to) != got:
+			write_failed = true
 		var expect := hc.get_response_body_length()
 		hc.close()
 		_cut_code = code  # 半路断了也记下状态码：206 的半截能直接接上，200 的半截是文件开头
@@ -370,26 +428,47 @@ static func pending_code(expected_base := -1) -> int:
 
 
 ## 退回：to_base＝true 直接回安装包自带内容；否则回上一份（没有上一份或上一份不属于当前底包也回自带内容）。下次启动生效。
-## 返回退回后登记的编号（0＝安装包自带）。
+## 返回退回后登记的编号（0＝安装包自带）。登记改不成：告警、返回仍在用的编号、现场不动（rollback_failed＝true）。
 static func rollback(to_base := false, reason := "手动退回") -> int:
+	rollback_failed = false
 	var cur = _read_json(state_path())
 	if typeof(cur) != TYPE_DICTIONARY:
 		return 0
 	var prev = cur.get("prev")
+	var cur_base := XUpdateClient.base_code()
+	var back := 0
+	var saved := false
+	if not to_base and typeof(prev) == TYPE_DICTIONARY and prev.get("file") is String and (cur_base <= 0 or int(prev.get("base", -1)) == cur_base):
+		prev["confirmed"] = true
+		prev["prev"] = null
+		saved = _save_state(prev)
+		back = int(prev.get("code", 0))
+	else:
+		saved = DirAccess.remove_absolute(state_path()) == OK
+	if not saved:
+		rollback_failed = true
+		push_warning("退回失败：登记改不成 " + state_path())
+		return int(cur.get("code", 0))
 	var note := FileAccess.open(dir.path_join(BootPatchScript.ROLLED_BACK_NAME), FileAccess.WRITE)
 	if note:
 		note.store_string(JSON.stringify({"code": int(cur.get("code", 0)), "reason": reason}))
 		note.close()
-	var cur_base := XUpdateClient.base_code()
-	if not to_base and typeof(prev) == TYPE_DICTIONARY and prev.get("file") is String and (cur_base <= 0 or int(prev.get("base", -1)) == cur_base):
-		prev["confirmed"] = true
-		prev["prev"] = null
-		var f := FileAccess.open(state_path(), FileAccess.WRITE)
-		f.store_string(JSON.stringify(prev))
-		f.close()
-		return int(prev.get("code", 0))
-	DirAccess.remove_absolute(state_path())
-	return 0
+	return back
+
+
+## 先写临时文件、核对无误再改名盖上：写不进时原登记一个字节都不动。
+static func _save_state(st: Dictionary) -> bool:
+	var tmp := state_path() + ".tmp"
+	var text := JSON.stringify(st)
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(text)
+	f.close()
+	if FileAccess.get_file_as_string(tmp) == text and DirAccess.rename_absolute(tmp, state_path()) == OK:
+		return true
+	DirAccess.remove_absolute(tmp)
+	return false
 
 
 ## 自动退回后留下的提示（读一次就删）：{"code", "reason"}；没有返回空字典。
