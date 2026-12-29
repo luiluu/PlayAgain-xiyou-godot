@@ -1,0 +1,22 @@
+{
+ "sha": "b5005ddd56fb6aee5bb6f82f6f7314fc59c5b3ec",
+ "branch": "ci/batch/qifeng-1229a",
+ "mode": "affected",
+ "base": "18255380a381eeab3c1168ab0515cd528338747f",
+ "passed": true,
+ "scenes": 1,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 38.2,
+ "testSeconds": 36,
+ "generatedRef": "refs/ci/generated/batch/qifeng-1229a",
+ "generatedCommit": "74095897b5fb200ebb0ec2cd48eb1017b0937dd5",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52624337344",
+ "sceneNames": [
+  "xiyou_t969_rooms.tscn"
+ ],
+ "time": "2026-12-29T22:15:19+00:00"
+}
