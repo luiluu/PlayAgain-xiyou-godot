@@ -10,7 +10,7 @@ const Q := preload("res://modes/xiyou/core/tianqi_qiyin_effects.gd")
 const BRAND := 42
 const ZHANG := 86
 const KLOSS := 17
-const RECAST := [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}]
+const RECAST := [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}]
 
 
 class TagLogic extends XBattleLogic:

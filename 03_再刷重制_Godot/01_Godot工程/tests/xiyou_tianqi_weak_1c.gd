@@ -113,7 +113,7 @@ func _revive(b) -> void:
 func _recast7() -> Array:
 	var out := []
 	for i in 7:
-		out.append({"key": "recast", "tier": 4, "grade": "perfect", "extra": {}})
+		out.append({"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}})
 	return out
 
 

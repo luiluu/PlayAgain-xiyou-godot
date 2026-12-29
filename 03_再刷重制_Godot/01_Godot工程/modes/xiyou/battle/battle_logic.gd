@@ -3121,6 +3121,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	if primary:
 		_unleashed[u] = XTianqiAttackLine.on() and u is XActor and int(skill.get("id", 0)) != plain_id and not XTianqiAttackLine.is_form(u, int(skill.get("id", 0)))
 	XTianqiBreaker.note_form(self, u, from, skill)  # T874：普攻变出来的招仍算普攻，主动帧跟着换
+	skill = XRaven.project(u, skill)  # T978：神话形态冥羽 3 段
 	skill = XTianqiAttackLine.typed(u, skill)  # T881：魔攻高的人 1 号普攻改法术招
 	skill = XAlienBattle.project(u, skill)  # 异化行动道具投影（A.project 换掉 Game_Action.item）：祸祝等，之后各处都读投影
 	skill = XTianqiRunewordSigs.project_skill(self, u, skill)  # T680（2O 破晓拔剑）：主动普攻改为敌方全体神圣 60%（反击不改）
@@ -3596,6 +3597,7 @@ var _extra_seg := 0
 ## T928：正在打装备条件段追加的那几段时的出手者（XActionSequence._in_gear_if），这几段不回 TP
 var _gear_seg_user = null
 var _extra_rate := 1.0  # T863：那一段的伤害比例
+var _steal_seg := {}  # T978：正在结算的这一下的吸血效率和已用掉的单段上限（XTianqiAffixBattle.steal_seg）
 var _seg_set := 0  # T977：正在打第几套（0 起），红印按套涨伤
 var _exec_forcing := false  # T863：正在跑的 execute 是不是强制行动（怒击之类的普攻不吃连击、指虎）
 var _extra_hit := {}
@@ -4040,6 +4042,8 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	var blocked := [false]
 	var prev_hit = _hit_direct
 	_hit_direct = XTianqiBreaker.hit_direct(self, u, skill, t)  # T773 R1：直接命中来源（斩风、指虎认它）
+	var prev_steal := _steal_seg
+	_steal_seg = {}
 	var prev_extra := _extra_hit
 	_extra_hit = XTianqiBreaker.extra_hit(self, u, skill, t, prev_hit)  # 外源攻击速度多出来的那一段；到这次 apply 收尾才还原，后面的钩子认得出尾击
 	XTianqiSkillPeak.note_hit(self, u, skill, t)  # T884：数段（破绽先手）
@@ -4054,6 +4058,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		_stale_frames.erase(frame)
 		states_before = frame.before
 	if blocked[0]:
+		_steal_seg = prev_steal
 		_extra_hit = prev_extra
 		_hit_direct = prev_hit
 		XTianqiAbyssWeapons.direct_end(self, abyss_direct)
@@ -4089,6 +4094,7 @@ func _apply_body(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if not XTianqiAttackLine.is_tail(self):
 		XXmasMountBattle.push_gear_logs(self, XXmasGearBattle.after_apply(self, u, skill, t, r))  # T802 接 F 挂点 4：挂灯、之影、护手、漩涡（记录存到行动收尾出）
 	XXmasMountBattle.after_apply(self, u, skill, t, r)  # T802 圣诞G：鹿角回击
+	_steal_seg = prev_steal
 	_extra_hit = prev_extra
 	return r
 
@@ -4433,7 +4439,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	# 天启篇去全队 ×6（O-470）：先还原成原来的伤害（÷dealt_scale），吸血量再按攻击方自己的血量缩（heal_scale）；西游档两个都是 1
 	var steal := XLifeSteal.amount(u, item, damage / XTianqiNoX6.dealt_scale(u, t)) * XTianqiNoX6.heal_scale(u)
 	if XGuardianRework.LIFESTEAL_CAP and XTianqi.active(XState.current): steal = XGuardianRework.steal_cap(u, item, damage, steal)  # T392 守层者高倍吸血按天启篇难度封顶
-	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal)  # T945 名刀饮血：跟词条吸血共用每次施放 20% 的顶
+	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal, t)  # 名刀饮血：和词条吸血同一套效率，合占一份单段上限
 	if steal <= 0.0:
 		return
 	for row in ([] if XTianqiAttackLine.is_tail(self) else XLifeSteal.push_rows(u)):

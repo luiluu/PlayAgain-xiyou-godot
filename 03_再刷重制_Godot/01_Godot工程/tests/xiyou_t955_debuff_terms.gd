@@ -74,11 +74,7 @@ func _run() -> void:
 
 	var w466_rows := XTianqiGearCard.attack_rows(str(XDB.rec("Weapons", 466).get("note", "")), a0)
 	var w466_txt := "\n".join(w466_rows.map(func(r): return str(r.get("text", ""))))
-	_check("gear_w466_cap_20", w466_txt.contains("吸取造成伤害的 450% 生命，单次施放至多回复最大生命的 20%"), w466_txt)
-	XTianqiGearCard.WEAPON_STEAL_CAP_TEXT = false
-	var w466_off := "\n".join(XTianqiGearCard.attack_rows(str(XDB.rec("Weapons", 466).get("note", "")), a0).map(func(r): return str(r.get("text", ""))))
-	XTianqiGearCard.WEAPON_STEAL_CAP_TEXT = true
-	_check("gear_w466_cap_rollback", w466_off.contains("吸取造成伤害的 450% 生命") and not w466_off.contains("20%"), w466_off)
+	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 450% 生命，每段至多回复最大生命的 10%，和词条吸血合占这一份"), w466_txt)
 
 	# ---- 3. 场景三：词条（≥3 处 ＋ 吸血短行不加括号、详情/Y展开两层封顶与回退开关） ----
 	var sr_line := XTianqiAffixText.line("state_resist", 4, "perfect")
@@ -87,16 +83,11 @@ func _run() -> void:
 	var ls_line := XTianqiAffixText.body("lifesteal", 4, "perfect")
 	var ls_detail := XTianqiAffixText.detail("lifesteal", 4, "perfect")
 	_check("affix_lifesteal_short_no_paren", ls_line == "造成伤害的 6% 回复生命" and not ls_line.contains("（") and not ls_line.contains("("), ls_line)
-	_check("affix_lifesteal_detail_two_caps", ls_detail.contains("每段至多回复最大生命的 10%") and ls_detail.contains("单次施放合计至多回复最大生命的 20%"), ls_detail)
+	_check("affix_lifesteal_detail_two_caps", ls_detail.contains("至多回复最大生命的 10%") and ls_detail.contains("普攻全额，多段的后续段 25%"), ls_detail)
 	var mock_gear := {"id": 1, "tianqi_affixes": [{"key": "lifesteal", "tier": 4, "grade": "perfect"}]}
 	var y_rows := XTianqiAffixText.detail_rule_rows(mock_gear)
 	var y_txt := "\n".join(y_rows)
-	_check("affix_lifesteal_y_expand", y_txt.contains("每段至多回复最大生命的 10%") and y_txt.contains("单次施放合计至多回复最大生命的 20%"), y_txt)
-	XTianqiAffixText.LIFESTEAL_CAST_CAP_TEXT = false
-	var ls_detail_off := XTianqiAffixText.detail("lifesteal", 4, "perfect")
-	var y_rows_off := XTianqiAffixText.detail_rule_rows(mock_gear)
-	XTianqiAffixText.LIFESTEAL_CAST_CAP_TEXT = true
-	_check("affix_lifesteal_rollback", ls_detail_off.contains("不超过自身最大生命的 10%") and not ls_detail_off.contains("20%") and y_rows_off.is_empty(), [ls_detail_off, y_rows_off])
+	_check("affix_lifesteal_y_expand", y_txt.contains("至多回复最大生命的 10%") and y_txt.contains("普攻全额，多段的后续段 25%"), y_txt)
 
 	var orb8 := str(XTianqiOrbSets.SETS[8].get("effect_tpl", ""))
 	var dichen := str(XTianqiBrand.data().get("realm", {}).get("branches", [])[0].get("list", [])[0].get("link", ""))

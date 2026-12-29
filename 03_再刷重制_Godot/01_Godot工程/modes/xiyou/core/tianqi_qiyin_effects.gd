@@ -209,7 +209,7 @@ const ZHIGE_KEY := "zhige"
 const ZHIGE_T838_FX := {
 	"hit_count_burst": {"bonus_hits": 1, "text": "本场每累计 10 段，下次行动对敌方全体各追 1 段"},
 	"extra_hits": null,
-	"combo_hit_ramp_pct": {"value": 1, "text": "同一次行动里每多打一段，后面的段伤害 +1%"},
+	"combo_hit_ramp_pct": {"value": 1, "per_seg": true, "text": "同一次行动里每多打一段，后面的段伤害 +1%"},
 }
 
 
@@ -1023,8 +1023,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 			if bool(f.idle):
 				terms.append(["bonus", float(_p(logic, a, "idle_charge").get("dmg_pct", 0)) / 100.0])
 			var idx := int(f.per_target.get(b, 0))
-			var ramp := int(_p(logic, a, "combo_hit_ramp_pct").get("value", 0))
-			terms.append(["bonus", (mini(logic._seg_set * ramp, int(XTianqiAttackLine._d().get("ramp_max_pct", 15))) if attack else int(f.hits) * ramp) / 100.0])  # 普攻按第几套涨，尾击照轮到的那档
+			var rp := _p(logic, a, "combo_hit_ramp_pct")
+			var ramp := int(rp.get("value", 0))
+			terms.append(["bonus", (int(f.hits) * ramp if bool(rp.get("per_seg", false)) else mini(logic._seg_set * ramp, int(XTianqiAttackLine._d().get("ramp_max_pct", 15))) if attack else 0) / 100.0])  # 红印只管普攻：按第几套涨，尾击照轮到的那档；止戈照自己写的逐段涨
 			var lh := _p(logic, a, "last_hit_mult")
 			if not lh.is_empty() and idx == int(f.planned) - 1:
 				terms.append(["bonus", float(lh.mult) - 1.0])  # 大刀阔斧末段 ×2 → 归池后 ＋100% 进③

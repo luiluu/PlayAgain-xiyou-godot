@@ -132,7 +132,7 @@ func run() -> Array:
 		if _seq_open:
 			_phase_entered = true
 			logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
-		if extra_tail.is_empty() and XXiaoyao.compact_active(logic, user, skill) and (phase == "whole" or phase == "target"):
+		if extra_tail.is_empty() and (per_target == 1 or not XTianqiAttackLine.on()) and XXiaoyao.compact_active(logic, user, skill) and (phase == "whole" or phase == "target"):
 			if XXiaoyao.run_compact_phase(self, phase, list):
 				continue
 		if phase == "target":

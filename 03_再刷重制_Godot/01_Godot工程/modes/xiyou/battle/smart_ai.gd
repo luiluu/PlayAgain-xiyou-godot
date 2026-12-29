@@ -807,6 +807,7 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 ## 普攻按攻击速度折（XTianqiAttackLine.effective），再 × 行动序列 ACTION EFFECT 条数（seq_hits）；甚尔游云收成单目标、按 XToji 记的段数（5＋追加＋觉醒）。
 ## 不调会写状态的 begin_action（XYomiJingliu／XLiuying／XTianqiQiyinEffects.repeats 都记行动帧）；被动再释放（AgainUse）是概率，不算
 func tq_hits(a: XBattler, rec: Dictionary) -> float:
+	rec = XRaven.project(a, rec)
 	var id := int(rec.get("id", 0))
 	var tp := XToji.ai_profile(a, rec)
 	if tp.has("hits") and XToji.MAIN.find(id) in [0, 2]:  # T644：释魂刀同游云，按 XToji 记的段数（天启篇 2）

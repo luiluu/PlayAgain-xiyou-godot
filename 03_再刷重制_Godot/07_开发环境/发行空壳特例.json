@@ -207,6 +207,7 @@
     "XTianqiSkillText.log_prefix": "T886：战斗日志里技能名前的「极限·」，空字就是不加前缀；名字由 battle_scene 自己接在后面，西游档本来就没有这一段",
     "XTianqiSkillText.change_rows": "T886：skin_equip_page.gd、skin_gear_detail.gd 只把它接在换装对比后面，空数组＝不多写一节，就是西游档原样（真脚本在开关关着和西游档也返回 []）",
     "XTianqiSkills.attack1_damage": "T863：damage.gd card_damage_spec 只在 attack1_applies 为真时调，空壳恒 false，走不到",
+    "XTianqiEcho.name_of": "T978：status_page.gd 只在 XTianqi.active 为真那一支里调，西游档走不到",
     "XTianqiAttackLine.speed_text": "T977：status_page.gd 只在 XTianqi.active 为真那一支里调，西游档走不到",
     "XTianqiResist.type_name": "T889：只有 liuying_help.gd tq_lines 调，外面先判 cards_on()（同 XTianqiSkills.desc_lines），发行里走不到",
     "XTianqiSkills.desc_lines": "只在流萤两招的启封卡面（XLiuyingHelp.tq_lines）里拼说明行，外面先判 cards_on()，发行版恒为假，走西游自己的 lines()",

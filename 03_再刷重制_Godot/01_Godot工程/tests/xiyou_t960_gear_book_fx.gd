@@ -274,7 +274,7 @@ func _run() -> void:
 	_check("673+1024 双持流沙冲锋 5 段／狂怒冲锋 10 段", r_ch1.hits == 5 and r_ch2.hits == 10, [r_ch1.hits, r_ch2.hits])
 
 	# 5. 再次释放＋连击＋再释放词条同戴：防无限循环与一回合段数上限
-	var full_recast := [{"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {}}]
+	var full_recast := [{"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {"variant": "mo"}}]
 	# 5a) 483 + 484 + 3664 + 必触发再释放词条放 282：282 原版描述含「召唤」不吃词条概率再释放，上限 2 轮 14 段（主放 7 + 483 再放 7）
 	_equip_only(a, ["weapon:673", "armor:483", "armor:484", "armor:3664"])
 	for eq in a.equips:

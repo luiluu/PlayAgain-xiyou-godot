@@ -159,8 +159,9 @@ static func personal_parts(a) -> Dictionary:
 			p[k] = maxf(1.0 - er_cap / 100.0, float(p[k]))
 	if p.has("hrg"):
 		p["hrg"] = minf(hrg_cap, float(p["hrg"]))
-	if p.has("recast") and not XTianqiLedger.uncap_actions_on():
-		p["recast"] = minf(rc_cap, float(p["recast"]))
+	for rk in ["recast:zhan", "recast:mo"]:
+		if p.has(rk) and not XTianqiLedger.uncap_actions_on():
+			p[rk] = minf(rc_cap, float(p[rk]))
 	var affix_hrg := float(p.get("hrg", 0.0))
 	# 并入模板套：回复套全身只算一套（取高、上限 5%）；守套减伤单独累乘封两套 −19% 后再乘到词条减伤上（单套 −15% 不折）
 	var suit_hrg := 0.0
@@ -594,7 +595,7 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 	var st := _store(logic)
 	if int(st.depth) > 0:
 		return
-	var f := {"u": u, "skill": skill, "first": false, "harvested": false, "targets": [], "before": {}, "lifesteal_used": 0.0}
+	var f := {"u": u, "skill": skill, "first": false, "harvested": false, "targets": [], "before": {}, "stole": {}}
 	st.act = f
 	st.last = {}  # T240 R1：上一动的斩获记录不带进来
 	if not XTianqiQiyinEffects._active(logic):
@@ -656,42 +657,57 @@ static func before_apply(logic, u, _skill: Dictionary, t) -> void:
 		f.before[t] = t.hp
 
 
-## 吸血每次施放最多回最大生命的 20%（split_caps.affix_def.lifesteal_per_cast_pct）：返回这一下还能回多少，并记进这次施放的额度
-static func _cast_steal(logic, u, skill: Dictionary, heal: float) -> float:
-	var st := _store(logic)
-	var f: Dictionary = st.act
-	var cast_cap := floorf(u.mhp * XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0) / 100.0)
-	if not f.is_empty() and is_same(f.u, u):
-		var used := float(f.get("lifesteal_used", 0.0))
-		heal = minf(heal, maxf(0.0, cast_cap - used))
-		f["lifesteal_used"] = used + heal
-	elif int(st.depth) > 0:
-		var rused := float(st.get("recast_ls", 0.0))
-		heal = minf(heal, maxf(0.0, cast_cap - rused))
-		st["recast_ls"] = rused + heal
-	else:
-		# T530 R2（核查 P1-2）：主行动、词条再释放以外的施放（技能追加释放 XTianqiSkills._cast_run、七印再放等直接走 logic.apply 的）
-		# 按施放实例另记一份：同一人、同一回合、同一行动序号、同一招、同一层追加窗口算一次施放
-		var key := _extra_cast_key(logic, u, skill)
-		var ex: Dictionary = st.get("extra_ls", {})
-		if str(ex.get("key", "")) != key:
-			ex = {"key": key, "used": 0.0}
-		heal = minf(heal, maxf(0.0, cast_cap - float(ex.used)))
-		ex.used = float(ex.used) + heal
-		st["extra_ls"] = ex
+## 吸血效率（T978，D563）：三个数只在这里。每一段单独算，回血和单段上限都乘同一个效率；
+## 普攻每一整套的第一段、技能对每个敌人的第一段按 first，后面的段按 later；全体、多目标的技能再除以 group；
+## 回响和定向再放、反击、补射、追击一律按 later。尾击的份额另乘在上限上（XTianqiAttackLine.tail_share，伤害本来就按份额）
+const STEAL_EFF := {"first": 100, "later": 25, "group": 3}
+const WEAPON_STEAL_SKILLS := [344]  # 名刀饮血换上的普攻；别的自带吸取的招不归这条管
+
+
+## 主动那一招自己打在目标身上的一段（再放、反击、派生、溅射、强制的都不是）
+static func _steal_main(logic, f: Dictionary, u, skill: Dictionary, t) -> bool:
+	return not f.is_empty() and is_same(f.u, u) and int(f.skill.get("id", 0)) == int(skill.get("id", 0)) and int(_store(logic).depth) == 0 and not XTianqiLedger.is_recast(logic) \
+		and (logic._direct_target == null or is_same(t, logic._direct_target)) and not logic._exec_forcing and XTianqiBreaker.deriving == 0 and XTianqiSkills.counter_depth == 0 \
+		and not XTianqiQiyinEffects.in_derived(logic) and not XTianqiWeaponRework.deriving and not XToji.internal and not XLiuying.sub
+
+
+## 这一下的吸血：{eff 效率（1＝全额）, used 已经用掉的单段上限}。一次 apply 只定一次，几种吸血共用
+static func steal_seg(logic, u, skill: Dictionary, t) -> Dictionary:
+	if logic._steal_seg.is_empty():
+		var attack: bool = u.is_attack(skill)
+		var pct: int = STEAL_EFF.later
+		var f: Dictionary = _store(logic).act
+		if _steal_main(logic, f, u, skill, t):
+			var key = logic._seg_set if attack else t
+			if not f.stole.has(key):
+				f.stole[key] = true
+				pct = STEAL_EFF.first
+		var eff := pct / 100.0
+		if not attack and int(skill.get("scope", 1)) in [2, 4, 5, 6]:
+			eff /= STEAL_EFF.group
+		logic._steal_seg = {"eff": eff, "used": 0.0}
+	return logic._steal_seg
+
+
+## raw＝没打折的吸血量；返回这一下实际回多少，并从共用的单段上限里扣掉
+static func _seg_steal(logic, u, skill: Dictionary, t, raw: float) -> float:
+	var seg := steal_seg(logic, u, skill, t)
+	var cap: float = u.mhp * float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)) / 100.0 * float(seg.eff) * XTianqiAttackLine.tail_share(logic)
+	var heal := floorf(minf(raw * float(seg.eff), maxf(0.0, cap - float(seg.used))))
+	seg.used = float(seg.used) + heal
 	return heal
 
 
-## 开关（T945）：true＝名刀饮血（W466，普攻换成 344）自带的吸血跟词条吸血共用每次施放 20% 的顶。false＝没有上限（旧行为）
-static var WEAPON_STEAL_CAP := true
-const CAPPED_STEAL_SKILLS := [344]
-
-
 ## XBattleLogic._life_steal 回血之前
-static func weapon_steal(logic, u, skill: Dictionary, heal: float) -> float:
-	if not WEAPON_STEAL_CAP or not CAPS_V16 or not _active(logic) or not (u is XActor) or not int(skill.get("id", 0)) in CAPPED_STEAL_SKILLS:
+static func weapon_steal(logic, u, skill: Dictionary, heal: float, t) -> float:
+	if heal <= 0.0 or not _active(logic) or not (u is XActor) or not int(skill.get("id", 0)) in WEAPON_STEAL_SKILLS:
 		return heal
-	return _cast_steal(logic, u, skill, floorf(heal))
+	return _seg_steal(logic, u, skill, t, heal)
+
+
+## 身上某条词条合计多少（带变体的写 "recast:zhan"）
+static func affix_pct(a, key: String) -> float:
+	return _pv(a, key)
 
 
 ## 每次 apply 之后：吸血、斩获、破绽、压制、回春
@@ -713,10 +729,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if hit and dmg > 0.0 and not (t is XActor):
 		var ls := float(p.get("lifesteal", 0.0))
 		if ls > 0.0 and u.is_alive():
-			var cap := float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)) * XTianqiAttackLine.tail_share(logic)  # T977：尾击的单段上限按份额收窄
-			var heal := floorf(minf(dmg * XTianqiNoX6.steal_mult(u) * ls / 100.0, u.mhp * cap / 100.0))  # 去全队 ×6：按 ×6 前的伤害算（O-470）
-			if CAPS_V16:
-				heal = _cast_steal(logic, u, skill, heal)
+			var heal := _seg_steal(logic, u, skill, t, dmg * XTianqiNoX6.steal_mult(u) * ls / 100.0)  # 去全队 ×6：按 ×6 前的伤害算（O-470）
 			heal = XTianqiCombat.heal_amount(u, heal, "drain", logic.state)
 			if heal > 0.0:
 				u.hp = minf(u.mhp, u.hp + heal)
@@ -870,7 +883,7 @@ static func replay_skill(logic, u, skill: Dictionary, f: Dictionary) -> Array:
 	return logs
 
 
-## 行动结束：再释放。T826（D463）：天启篇所有按概率触发的来源（词条 recast＋角色被动 again_use）概率相加，
+## 行动结束：战技回响、魔法回响（T978，XTianqiEcho）。按这一招归哪种，把对口的来源（词条＋角色被动、装备）概率相加，
 ## 一次出手只掷一次、最多多放一次，完整重放整招（含段数与施招包装），不耗蓝／TP、不动冷却、不触发再动／再释放／九曲回针／击杀追加。
 static func end_action(logic, u, skill) -> Array:
 	var logs := []
@@ -950,7 +963,6 @@ static func end_action(logic, u, skill) -> Array:
 						"main": rf_tgts[0], "countered": bool(cast.get("countered", false)), "extra": [],
 					}
 				st.depth = int(st.depth) + 1
-				st["recast_ls"] = 0.0
 				if uncap:
 					logs.append_array(replay_skill(logic, u, rf_skill, rf_plan))
 				else:
@@ -961,14 +973,11 @@ static func end_action(logic, u, skill) -> Array:
 							logs.append_array(logic.mark_views([logic.apply(u, rf_skill, t)]))
 							XTianqiQiyinEffects.fu_note(logic, u, before_rf)
 				st.depth = int(st.depth) - 1
-				st.erase("recast_ls")
 	if not u.is_alive() or u.is_attack(cast_skill):
 		return logs
 	if uncap and not can_recast_skill(logic, u, cast_skill):
 		return logs
-	var rc := _pv(u, "recast")
-	if uncap:
-		rc += float(XTianqiSkills.again_use(u, cast_skill))
+	var rc := XTianqiEcho.chance(u, XTianqiEcho.kind_of(cast_skill))
 	if rc <= 0.0:
 		return logs
 	if logic._float("tianqi_affix_recast") >= rc / 100.0:
@@ -976,7 +985,6 @@ static func end_action(logic, u, skill) -> Array:
 	if not XTianqiLedger.take_extra(logic, u, "affix.recast", true):
 		return logs
 	st.depth = int(st.depth) + 1
-	st["recast_ls"] = 0.0
 	if uncap:
 		logs.append_array(replay_skill(logic, u, cast_skill, cast))
 	else:
@@ -987,7 +995,6 @@ static func end_action(logic, u, skill) -> Array:
 				logs.append_array(logic.mark_views([logic.apply(u, cast_skill, t)]))  # 打完当场取画面快照（评审 v0.1 第 8 条）
 				XTianqiQiyinEffects.fu_note(logic, u, before)
 	st.depth = int(st.depth) - 1
-	st.erase("recast_ls")
 	return logs
 
 

@@ -83,12 +83,14 @@ static func lianji_pct(a) -> int:
 	return XTianqiBrandRealm.daofa_effective_pct(a, "lianji", int(_d().get("lianji_pct", 100))) if XTianqiBrandRealm.has_tianqi_daofa(a, "lianji") else 0
 
 
-## 装备池：attack_line.gear_pool 从上往下第一条身上有的算数，只兑现一份。返回百分点（没乘折扣）
+## 装备池：attack_line.gear_pool 里身上有的取最高一份（T978）。返回百分点（没乘折扣）。
+## 杀戮之骨平时五成、第 3 回合全额是换上的那一招的折扣（disc_pct），对几份外源一样乘，所以比原始点数和比当下实际值结果相同
 static func gear_pct(a) -> int:
+	var best := 0
 	for row in _d().get("gear_pool", []):
-		if _gear_has(a, str(row[0])):
-			return int(row[1])
-	return 0
+		if int(row[1]) > best and _gear_has(a, str(row[0])):
+			best = int(row[1])
+	return best
 
 
 static func _gear_has(a, key: String) -> bool:

@@ -179,8 +179,8 @@ func _test_recast_rules() -> void:
 	var a := s.actor(71)  # 诸葛孔明：保留 5162 逆天难 5% 再释放
 	a.keep_unequippable = true
 	a.learn_skill(5162)
-	var w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "w_rc1")
-	var oh := _make_gear("armor", 2, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "oh_rc1")
+	var w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "w_rc1")
+	var oh := _make_gear("armor", 2, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "oh_rc1")
 	a.equips[0] = w
 	a.equips[1] = oh
 	a.refresh_passive()
@@ -203,7 +203,7 @@ func _test_recast_rules() -> void:
 	var logs := XTianqiAffixBattle.end_action(L, a, sk)
 	var hits := logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit")
 	_check("recast_sum_single_roll_full_hits", hits.size() == 3 and is_equal_approx(a.mp, mp0) and is_equal_approx(float(a.cooldowns.get(int(sk.id), 0.0)), 3.0),
-		[hits.size(), XTianqiAffixBattle._pv(a, "recast"), XTianqiSkills.again_use(a, sk), XTianqiAffixBattle.can_recast_skill(L, a, sk), a.mp, mp0])
+		[hits.size(), XTianqiAffixBattle._pv(a, "recast:zhan"), XTianqiSkills.again_use(a, sk), XTianqiAffixBattle.can_recast_skill(L, a, sk), a.mp, mp0])
 	# roll=0.36 >= 0.35 -> 不触发
 	L.fixed_roll = 0.36
 	XTianqiAffixBattle.begin_action(L, a, sk)
@@ -280,7 +280,7 @@ func _test_block_channels() -> void:
 	_check("reforge_no_action_rare", not c_nk.has("reaction") and not c_nk.has("recast") and not c_w.has("reaction") and not c_w.has("recast"), [c_nk, c_w])
 	# 武器吸取拒绝 reaction/recast
 	var target_w := _make_gear("weapon", 1, 12, 75, [{"key": "atk", "tier": 4, "grade": "normal", "extra": {}}], "abs_tgt")
-	var mat_w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "abs_mat")
+	var mat_w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "abs_mat")
 	s.gear.append(target_w)
 	s.gear.append(mat_w)
 	var abs_err := XTianqiWeaponAbsorb.error_of(s, target_w, 0, mat_w, 0)
@@ -390,9 +390,9 @@ func _test_otb_fold() -> void:
 func _test_legacy_save_migration() -> void:
 	var s := _tq_state([1, 2, 3, 4])
 	var good_nk := _make_gear("armor", 9, 12, 65, [{"key": "reaction", "tier": 3, "grade": "perfect", "extra": {}}], "mig_good_nk")
-	var good_w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 3, "grade": "fine", "extra": {}}], "mig_good_w")
+	var good_w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 3, "grade": "fine", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 3, "grade": "fine", "extra": {"variant": "mo"}}], "mig_good_w")
 	var bad_head := _make_gear("armor", 3, 12, 75, [{"key": "reaction", "tier": 4, "grade": "perfect", "extra": {}}], "mig_bad_head")
-	var bad_hand := _make_gear("armor", 6, 4, 50, [{"key": "recast", "tier": 2, "grade": "fine", "extra": {}}], "mig_bad_hand")
+	var bad_hand := _make_gear("armor", 6, 4, 50, [{"key": "recast", "tier": 2, "grade": "fine", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 2, "grade": "fine", "extra": {"variant": "mo"}}], "mig_bad_hand")
 	s.gear = [good_nk, good_w, bad_head, bad_hand]
 	var snap1 := s.to_dict()
 	var s1 := XState.from_dict(snap1.duplicate(true))
@@ -507,7 +507,7 @@ func _test_r1_p1_recast_full_invoke() -> void:
 	ly.change_level(60)
 	XLiuying.sync(ly, s)
 	ly.keep_unequippable = true
-	var w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_ly_w")
+	var w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "r1_ly_w")
 	ly.equips[0] = w
 	ly.recover_all()
 	ly.refresh_passive()
@@ -541,7 +541,7 @@ func _test_r1_p1_recast_full_invoke() -> void:
 	var u2 := s2.actor(71)
 	u2.change_level(60)
 	u2.keep_unequippable = true
-	u2.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_mrf_w")
+	u2.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "r1_mrf_w")
 	u2.add_param(0, 5000000)
 	u2.recover_all()
 	u2.refresh_passive()
@@ -576,7 +576,7 @@ func _test_r1_p1_recast_full_invoke() -> void:
 	s3.actor_advance[179] = 2
 	XLiuying.sync(ly3, s3)
 	ly3.keep_unequippable = true
-	ly3.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_ult_w")
+	ly3.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "r1_ult_w")
 	ly3.recover_all()
 	ly3.shield = floorf(ly3.mhp * 0.2)
 	ly3.refresh_passive()
@@ -597,7 +597,7 @@ func _test_r1_p1_recast_full_invoke() -> void:
 	var toji := s4.actor(XToji.ACTOR)
 	toji.change_level(60)
 	toji.keep_unequippable = true
-	toji.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_toji_w")
+	toji.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "r1_toji_w")
 	toji.forget_skill(XToji.ARMORY)
 	toji.refresh_passive()
 	var L4 := FixedRollLogic.new()
@@ -634,7 +634,7 @@ func _test_r1_p1_recast_kill_hooks() -> void:
 	var rec := XTianqiRunewords.recipe_by_id(13)
 	var w := XGear.create("weapon", 1200, s)
 	w["instanceId"] = "r1_burial_w"
-	w["tianqi_affixes"] = [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}]
+	w["tianqi_affixes"] = [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}]
 	w["runewords"] = [13]
 	w["runewordName"] = str(rec.name)
 	w["_rw_clean"] = true

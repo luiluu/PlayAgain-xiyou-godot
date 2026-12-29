@@ -52,11 +52,11 @@ func _open(id: int, foes: int, entry: String, counter := 0.0, rank := 0, breaker
 		XLiuying.sync(a, s)
 	a.keep_unequippable = true
 	if entry in ["affix", "both"]:
-		a.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r2_w")
+		a.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}], "r2_w")
 	if breaker != "":
 		var w := XTianqiBreaker.make(breaker, "seal", s)
 		s.register_gear(w)
-		XTianqiAffixRoll.set_affixes(w, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}] if entry in ["affix", "both"] else [])
+		XTianqiAffixRoll.set_affixes(w, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}] if entry in ["affix", "both"] else [])
 		a.equips[0] = w
 		a.equips[1] = null
 	if entry in ["zhen", "both"]:
@@ -256,7 +256,7 @@ func _test_shen_gongbao() -> void:
 
 func _test_rollback_after_reforge() -> void:
 	var s := _tq_state([1, 2, 3, 4])
-	var two := _make_gear("armor", 3, 12, 75, [{"key": "reaction", "tier": 4, "grade": "perfect", "extra": {}}, {"key": "recast", "tier": 4, "grade": "fine", "extra": {}}], "r2_head")
+	var two := _make_gear("armor", 3, 12, 75, [{"key": "reaction", "tier": 4, "grade": "perfect", "extra": {}}, {"key": "recast", "tier": 4, "grade": "fine", "extra": {"variant": "zhan"}}], "r2_head")
 	var neck := _make_gear("armor", 9, 12, 65, [{"key": "reaction", "tier": 3, "grade": "perfect", "extra": {}}], "r2_neck")
 	s.gear = [two, neck]
 	var disk := func(st: XState) -> Dictionary: return JSON.parse_string(JSON.stringify(st.to_dict()))

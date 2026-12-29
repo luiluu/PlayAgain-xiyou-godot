@@ -11,8 +11,6 @@ extends RefCounted
 const DATA := "res://modes/xiyou/tianqi_data/affix_text.json"
 const T := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 
-## 开关（T955 拍板 4）：true＝吸血词条详情与装备卡 Y 展开写全两层封顶（每段 10%、单次施放合计 20%）；false＝回退旧单层提示且不进 Y 展开
-static var LIFESTEAL_CAST_CAP_TEXT := true
 
 static var _data := {}
 
@@ -95,7 +93,7 @@ static func _fills(key: String, tier: int, grade: String, extra: Dictionary) -> 
 		if a.has(k):
 			f["cap"] = num_text(a[k])
 	if key == "lifesteal":
-		f["cast_cap"] = num_text(XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0))
+		f["later"] = num_text(XTianqiAffixBattle.STEAL_EFF.later)
 	if a.get("condition", {}).has("rate"):
 		f["rate"] = num_text(a.condition.rate)
 	if a.has("turns"):
@@ -183,8 +181,6 @@ static func detail(key: String, tier: int, grade: String, extra := {}) -> String
 	hf["grade"] = str(d.get("grades", {}).get(grade, {}).get("name", ""))
 	var head := str(d.get("detail_header_fixed" if _fixed(key) else "detail_header", ""))
 	var dt_tpl := str(entry(key).get("detail", ""))
-	if key == "lifesteal" and (not LIFESTEAL_CAST_CAP_TEXT or not XTianqiAffixBattle.CAPS_V16):
-		dt_tpl = "造成伤害的 {v}% 回复为自身生命；单次回复不超过自身最大生命的 {cap}%。"
 	var lines := [_fill(head, hf), _fill(dt_tpl, f)]
 	if bool(a.get("rare", false)):
 		lines.append(str(d.get("rare", {}).get("detail", "")))
@@ -207,8 +203,6 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 			continue
 		var k := str(a.get("key", ""))
 		if not (k in _DETAIL_RULE_KEYS):
-			continue
-		if k == "lifesteal" and (not LIFESTEAL_CAST_CAP_TEXT or not XTianqiAffixBattle.CAPS_V16):
 			continue
 		var t := XTianqiWeaponAbsorb.entry_tier(a) if obj.get("qiyin") is Dictionary else int(a.get("tier", 1))
 		var g := str(a.get("grade", "normal"))
@@ -241,7 +235,7 @@ static func _rule_tail(short_body: String, dt: String) -> String:
 		if p >= 0 and s.ends_with("）"):
 			return s.substr(p + 1, s.length() - p - 2)
 		return s
-	# 再释放（recast）短行已写「技能放完后 X% 概率再次释放」，detail 开头重述了同一句
+	# 回响（recast）：短行就是「战技回响 +X%」，前面那句已由上面按前缀去掉，这里去掉「放完技能后，有概率」
 	var idx := s.find("免费再放")
 	if idx > 0:
 		return s.substr(idx)

@@ -3,7 +3,7 @@ extends "res://tests/xiyou_tianqi_attack_line.gd"
 ## 比伤害一律固定浮动、不暴击，看每段是第一段的几成。
 
 const COMBO := {"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}
-const RECAST := {"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}
+const RECAST := {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}
 
 
 ## 掷骰全中的战斗：解放、再放、弓与冠、钥匙串都必出
@@ -115,7 +115,7 @@ func _pool() -> void:
 	XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 	var bone := XGear.create("weapon", 1861, s)
 	for c in [["zhanfeng", null, false, 50], ["zhanfeng", null, true, 100], ["zhihu", null, false, 100], ["zhihu", null, true, 100], ["dunfeng", null, true, 100],
-			["", bone, false, 100], ["zhanfeng", bone, false, 100], ["", red, false, 100], ["zhanfeng", red, false, 50], ["zhihu", red, false, 100], ["dunfeng", red, true, 100], ["dunfeng", null, false, 0]]:
+			["", bone, false, 100], ["zhanfeng", bone, false, 100], ["", red, false, 100], ["zhanfeng", red, false, 100], ["zhihu", red, false, 100], ["dunfeng", red, true, 100], ["dunfeng", null, false, 0]]:
 		_dress(s, a, c[0], [], 4, [COMBO] if c[2] else [])
 		a.equips[1] = c[1]
 		if is_same(c[1], bone):  # 数骨只认主手，斩风挪到副手

@@ -949,7 +949,7 @@ func _shared() -> void:
 	# 再次释放：不算命中次数，也不吃追加
 	_arena(1866)
 	var it := _make(1866)
-	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 	_put(a, 0, it)
 	_battle()
 	var bad := []
@@ -963,7 +963,7 @@ func _shared() -> void:
 	check("shared.recast_not_counted", replayed > 0 and bad.is_empty(), [replayed, bad.slice(0, 2)])
 	# 默风再动那次不再次释放
 	it = _make(1870)
-	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 	_put(a, 0, it)
 	_battle()
 	replayed = 0

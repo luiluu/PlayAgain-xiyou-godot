@@ -448,6 +448,7 @@ func _raw(t: XBattler, rec: Dictionary) -> float:
 
 ## 段数：攻击追加次数 × 行动序列 ACTION EFFECT 条数（转换器 yepEffects）
 func hits_of(rec: Dictionary) -> float:
+	rec = XRaven.project(user, rec)
 	return XTianqiAttackLine.effective(user, rec, float(XBattleLogic.attack_repeats(user, rec, 1))) * maxf(1.0, float(rec.get("yepEffects", 1)) - XTianqiSkills.gear_if_off(user, rec))
 
 

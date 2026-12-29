@@ -130,7 +130,7 @@ func _run() -> void:
 		["物攻四阶极", X.line("atk", 4, "perfect"), "天·物攻 +8%"],
 		["终伤四阶上品", X.line("final_damage", 4, "fine"), "玄·伤害 +12%"],
 		["再动四阶极", X.line("reaction", 4, "perfect"), "天·〔稀有〕每回合有 15% 概率多行动一次"],
-		["再释放四阶极", X.line("recast", 4, "perfect"), "天·〔稀有〕技能放完后 15% 概率再次释放"],
+		["战技回响四阶极", X.line("recast", 4, "perfect", {"variant": "zhan"}), "天·〔稀有〕战技回响 +15%"],
 		["全能光环四阶极", X.line("aura_versatile", 4, "perfect"), "天·全队·八项属性 +6%"],
 		["连击", X.line("combo", 4, "perfect"), "〔稀有〕攻击次数 +1"],
 		["暴怒四阶普通", X.line("aura_fury", 4, "normal"), "全队·暴击率 +3%，爆伤 +6%"],

@@ -196,7 +196,7 @@ func _cap() -> void:
 	var st: Dictionary = XDB.rec("States", 524)
 	var had: Array = st.traits
 	_put(a, 9, null)
-	# 红印：普攻 +100 点（和斩风同戴认斩风的 50），技能不加段
+	# 红印：普攻 +100 点（和斩风同戴认高的 100），技能不加段
 	_put(a, 0, null)
 	var helm := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
 	XTianqiQiyinEffects.mark(helm, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
@@ -209,7 +209,7 @@ func _cap() -> void:
 	var logs := lg.act(a, _plain(a), lg.enemies[0])
 	_check("seal_attack_real", _hits(logs, a).size() >= 1 and _hits(logs, a).size() <= 2 * _seq_hits(a), [_hits(logs, a).size(), _seq_hits(a)])
 	_wear(s, a, "zhanfeng")
-	_check("seal_with_zhanfeng_half", A.gear_pct(a) == 50, A.gear_pct(a))
+	_check("seal_with_zhanfeng_best", A.gear_pct(a) == 100, A.gear_pct(a))
 	st.traits = had
 
 

@@ -346,7 +346,7 @@ func _actions() -> void:
 	var u: XActor = lg2.actors[0]
 	var rc := []
 	for i in 7:
-		rc.append(_x("recast", 4, "perfect"))  # 7×15＝105%
+		rc.append(_x("recast", 4, "perfect", {"variant": "zhan"}))  # 7×15＝105%
 	_wear(u, rc)
 	_fresh(lg2)
 	_check("recast_uncapped", _near(float(XTianqiAffixBattle.personal(u).get("recast", 0.0)), 105.0), XTianqiAffixBattle.personal(u).get("recast"))
@@ -400,7 +400,7 @@ func _start_rewards() -> void:
 	var eg := 5.0 + (10.0 if helper != null else 0.0)
 	_check("exp_gold_party_sum", int(out.exp) == int(floorf(1000.0 * (1.0 + eg / 100.0))) and int(out.gold) == int(out.exp), out)
 	# 实跑几回合不报错
-	_wear(a, [_x("reaction", 4, "perfect"), _x("combo"), _x("lifesteal"), _x("expose"), _x("recast", 4, "perfect")], 3)
+	_wear(a, [_x("reaction", 4, "perfect"), _x("combo"), _x("lifesteal"), _x("expose"), _x("recast", 4, "perfect", {"variant": "zhan"})], 3)
 	_fresh(lg)
 	var t0 := lg.turn
 	for k in 3:

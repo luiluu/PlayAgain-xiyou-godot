@@ -525,9 +525,27 @@ static func _meta(item) -> Dictionary:
 	return item.get("meta", {}) if item is Dictionary and not XBattleLogic.is_item(item) else {}
 
 
+## 启封冥羽连葬的段数（T978）：固有 2 段，神话形态时 3 段，不读装备。出手和估伤都先过 project，卡面写在说明里
+static func feather_hits(a) -> int:
+	return 3 if is_myth(a) else 2
+
+
+## 神话形态时给冥羽多接一条 ACTION EFFECT；别的招、别的档原样返回
+static func project(u, skill: Dictionary) -> Dictionary:
+	if not own(u) or int(skill.get("id", 0)) != FEATHER or XBattleLogic.is_item(skill) or not XTianqiLedger.active() or feather_hits(u) == 2 or int(skill.get("yepEffects", 1)) != 2:
+		return skill
+	var out := skill.duplicate(false)
+	out["repeats"] = 3
+	out["yepEffects"] = 3
+	if skill.get("yepSeq") is Dictionary:
+		out["yepSeq"] = (skill.yepSeq as Dictionary).duplicate(false)
+		out.yepSeq["target"] = Array(skill.yepSeq.get("target", [])) + [["WAIT", [8]], ["ACTION EFFECT"], ["DEATH BREAK"]]
+	return out
+
+
 ## numRepeats 包装：冥羽连葬加额外攻击次数（取整）
 static func repeats(u, skill: Dictionary, n: int) -> int:
-	if own(u) and int(skill.get("id", 0)) == FEATHER and not XBattleLogic.is_item(skill) and not XTianqiLedger.active():  # T977：启封攻击速度只管普攻；冥羽少的那段由 T978 补
+	if own(u) and int(skill.get("id", 0)) == FEATHER and not XBattleLogic.is_item(skill) and not XTianqiLedger.active():  # 启封不读攻击次数，段数看 feather_hits
 		return n + maxi(0, floori(u.attack_times_add()))
 	return n
 
