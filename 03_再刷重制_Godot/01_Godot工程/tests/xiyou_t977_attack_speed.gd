@@ -95,6 +95,10 @@ func _xiaoyao() -> void:
 	var s := _state(165)
 	var a: XActor = s.actor(165)
 	_dress(s, a, "", ["lianji"], 3)
+	a.equips[0] = XGear.create("weapon", 78, s)  # 拿戮仙剑，普攻换成 10753
+	a.refresh_passive()
+	a.param_mark_dirty()
+	a.read_touch()
 	var lg := _fight(s, 24)
 	var sk := _flat(a)
 	var v := L.speed(a, sk)

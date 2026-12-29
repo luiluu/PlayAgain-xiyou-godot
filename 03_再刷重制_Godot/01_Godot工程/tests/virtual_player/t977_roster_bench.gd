@@ -3,6 +3,8 @@ extends "res://tests/virtual_player/t863_attack_line_bench.gd"
 ## 普攻浮动清零、不暴击（段数前后不同，随机流会错开，留着浮动 3% 的差看不出来）。两边工程各跑一遍，按行比。
 ## full＝本人武器第一条词条换成连击＋道法连击（真形）；half＝斩风＋道法连击（真形前）
 const T := 4
+var many := 2  # --n=：几个种子
+var kinds := {}  # 每一手按打出来的招分开记：招号×段数 → [手数, 伤害合计]（会随机变招、出黑闪的人看这个）
 
 
 ## 同一个人只建一次档：两种打法、几个种子接着用，每场前把武器、境界、状态摆回去
@@ -67,6 +69,11 @@ func _t977(s: XState, a: XActor, worn: Dictionary, mode: String, sd: int) -> Arr
 			var logs: Array = lg.act(a, sk, foe)
 			tp += a.tp
 			total += maxf(0.0, before - float(foe.hp))
+			var mine: Array = logs.filter(func(h): return h is Dictionary and str(h.get("type", "")) == "hit" and is_same(h.get("user"), a) and h.get("target") is XEnemy)
+			var key := ",".join(PackedStringArray(mine.map(func(h): return str(int(h.skill.get("id", 0))) + ("!" if bool(h.critical) else ""))))
+			var k: Array = kinds.get_or_add(key, [0, 0.0])
+			k[0] += 1
+			k[1] += maxf(0.0, before - float(foe.hp))
 			for h in logs:
 				if h is Dictionary and str(h.get("type", "")) == "hit" and is_same(h.get("user"), a) and h.get("target") is XEnemy and a.is_attack(h.skill):
 					segs += 1
@@ -80,6 +87,9 @@ func _t977(s: XState, a: XActor, worn: Dictionary, mode: String, sd: int) -> Arr
 
 
 func _run() -> void:
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--n="):
+			many = int(x.substr(4))
 	XMessageBox.auto = true
 	CT.JOIN_ALL = true
 	XGojo.unlock_override = 1
@@ -106,10 +116,11 @@ func _run() -> void:
 			XTianqiAffixRoll.set_affixes(own, affixes)
 		for mode in ["full", "half"]:
 			var rows := []
+			kinds = {}
 			var t1 := Time.get_ticks_msec()
-			for i in 2:
+			for i in many:
 				rows.append(_t977(s, a, own, mode, 9770 + i * 101))
 			var avg := func(k: int) -> float: return rows.reduce(func(acc, r): return acc + float(r[k]), 0.0) / rows.size()
-			print("T977|%s" % JSON.stringify({"id": id, "name": XTextFix.actor_name(id, str(XDB.rec("Actors", id).name)), "mode": mode, "dpt": rows.map(func(r): return roundi(r[0])), "own": roundi(avg.call(1)), "segs": avg.call(2), "tp": avg.call(3), "atk": rows[0][4], "states": rows[0][5], "ms": [t1 - t0, Time.get_ticks_msec() - t1]}))
+			print("T977|%s" % JSON.stringify({"id": id, "name": XTextFix.actor_name(id, str(XDB.rec("Actors", id).name)), "mode": mode, "dpt": rows.map(func(r): return roundi(r[0])), "own": roundi(avg.call(1)), "segs": avg.call(2), "tp": avg.call(3), "atk": rows[0][4], "states": rows[0][5], "kinds": kinds, "ms": [t1 - t0, Time.get_ticks_msec() - t1]}))
 	print("T977_DONE")
 	get_tree().quit()

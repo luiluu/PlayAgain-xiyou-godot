@@ -376,6 +376,7 @@ func _blade() -> void:
 	var s := _state(45)
 	var a: XActor = s.actor(45)
 	_dress(s, a, "", ["lianji"])
+	L._d().actors["45"].extra_pct = 100  # 让外源那一份是整套：尾击本来就不跑命中后的状态，看不出开关
 	var run := func(on: bool) -> Array:
 		L.BLADE_RAIN = on
 		var lg := _fight(s, 81)
@@ -390,6 +391,7 @@ func _blade() -> void:
 		return [n[0], hits.size()]
 	var off: Array = run.call(false)
 	var on: Array = run.call(true)
+	L._d().actors["45"].extra_pct = 10
 	_check("blade.skip_extra_hit", off[1] == on[1] and off[0] > 0 and on[0] * off[1] == off[0] * (off[1] - 1), [on, off])
 
 

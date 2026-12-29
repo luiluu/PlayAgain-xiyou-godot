@@ -3927,7 +3927,8 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 	var calc := _calculate_damage(u, skill, t, critical)
 	if not _damage_record.is_empty():
 		_damage_record["best_row"] = calc.get("breakdown", {}).get("row", {})
-		_damage_record["settled"] = float(calc.get("settled", calc.value))
+		if XTianqiAttackLine.is_tail(self):
+			_damage_record["settled"] = float(calc.get("settled", calc.value))  # 取整前的数：不足 1 点的尾击不算
 	var ctx := _state_context(u, skill, t, _damage_record)
 	if push:
 		var sign := float(calc.value)  # 按 makeDamageValue（CodexDamage.calculate）的正负
