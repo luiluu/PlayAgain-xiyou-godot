@@ -212,7 +212,7 @@ func _test_hydroponics_watermelon_blade(kit) -> void:
 		s.gain_item(934, 200 - s.item_count(934))
 	s.gain_item(108, 100)
 	_check("g_r231_craftable", XCrafting.craftable(s, r231), [XCrafting.has_materials(s, r231), XCrafting.has_level(s, r231), XCrafting.has_gold(s, r231)])
-	var crafted := XCrafting.craft(s, r231, 0.0)
+	var crafted: Dictionary = XGearSpend.run_with_exclusive(func(): return XCrafting.craft(s, r231, 0.0))
 	var blade_arr := s.gear.filter(func(g): return str(g.get("kind", "")) == "weapon" and int(g.get("base", 0)) == 1706)
 	_check("g_crafted_w1706", not crafted.is_empty() and int(crafted.get("id", 0)) == 1706 and blade_arr.size() == 1, [crafted.get("id"), blade_arr.size()])
 	_check("g_w1706_materials_spent", s.item_count(934) == 0 and s.item_count(108) == 0)
@@ -263,54 +263,97 @@ func _test_workshop(kit) -> void:
 	await _run_ev(map, 14, [0])  # 选 0 西瓜晶石
 	_check("w_short_no_deduct", s.item_count(934) == 9 and XTianqiWorkshop.job_of(s, 217, 1).is_empty(), [s.item_count(934), XTianqiWorkshop.job_of(s, 217, 1)])
 
-	# 3. 补够 10 个西瓜投料 → 扣 10 个西瓜，建工位 217:1，不动队员与旧开关
+	# 3. 补够 10 个西瓜投 1 份 → 扣 10 个西瓜，建炉 217:1（total=1, collected=0），不动队员与旧开关
 	s.gain_item(934, 1)
-	await _run_ev(map, 14, [0])
+	await _run_ev(map, 14, [0, 0])  # 选 0 西瓜晶石 → 选 0 投 1 份
 	var j1 := XTianqiWorkshop.job_of(s, 217, 1)
-	_check("w_217_started", s.item_count(934) == 0 and str(j1.get("recipe", "")) == "watermelon" and int(j1.get("started_at", 0)) == 1700000000, [s.item_count(934), j1])
+	_check("w_217_started", s.item_count(934) == 0 and str(j1.get("recipe", "")) == "watermelon" and int(j1.get("started_at", 0)) == 1700000000 and int(j1.get("total", 0)) == 1 and int(j1.get("collected", -1)) == 0, [s.item_count(934), j1])
 	_check("w_no_party_kick", s.party == party_before and s.saved_actors == saved_before)
 	_check("w_no_legacy_switches", not s.switch(1793) and not s.switch(1796) and not s.switch(1820) and not s.switch(1981))
 
-	# 4. 未完工时撤回原料测试（用 2 号工位 EV021）
-	s.gain_item(936, 10)
-	await _run_ev(map, 21, [1])  # 选 1 辣椒晶石
-	_check("w_slot2_started", s.item_count(936) == 0 and not XTianqiWorkshop.job_of(s, 217, 2).is_empty())
-	XTianqiWorkshop.clock_override = 1700000020
-	_check("w_slot2_remaining_40", XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 2)) == 40)
-	await _run_ev(map, 21, [1])  # 撤回原料（全额退还）
-	_check("w_slot2_refunded", s.item_count(936) == 10 and XTianqiWorkshop.job_of(s, 217, 2).is_empty(), s.item_count(936))
+	# 4. 单炉多份排队（5 份）、炼好一份先收一份、保留下一份已烧进度、撤回余料保留已成品（用 2 号炉 EV021）
+	s.gain_item(936, 50)
+	await _run_ev(map, 21, [1, 1])  # 选 1 辣椒晶石 → 选 1 投 5 份
+	var j2 := XTianqiWorkshop.job_of(s, 217, 2)
+	_check("w_batch5_started", s.item_count(936) == 0 and int(j2.get("total", 0)) == 5 and XTianqiWorkshop.remaining_sec(j2) == 300 and XTianqiWorkshop.next_ready_sec(j2) == 60, [s.item_count(936), j2])
 
-	# 时钟回拨保护（不负、不丢槽）
+	# 时钟回拨保护（不负、不丢炉）
 	XTianqiWorkshop.clock_override = 1699999900
-	_check("w_clock_rollback_safe", XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 1)) == 60)
+	_check("w_clock_rollback_safe", XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 1)) == 60 and XTianqiWorkshop.remaining_sec(XTianqiWorkshop.job_of(s, 217, 2)) == 300)
+
+	# 推进 90 秒：2 号炉第 1 份完工、第 2 份已烧 30 秒（next_ready_sec == 30）
+	XTianqiWorkshop.clock_override = 1700000090
+	j2 = XTianqiWorkshop.job_of(s, 217, 2)
+	_check("w_batch5_at_90s", XTianqiWorkshop.ready_batches(j2) == 1 and XTianqiWorkshop.pending_batches(j2) == 4 and XTianqiWorkshop.next_ready_sec(j2) == 30, [XTianqiWorkshop.ready_batches(j2), XTianqiWorkshop.pending_batches(j2), XTianqiWorkshop.next_ready_sec(j2)])
+	# 先收已炼好的 1 份（选项 0）→ 得 2 个辣椒晶石 1026，炉子不清继续烧
+	await _run_ev(map, 21, [0])
+	j2 = XTianqiWorkshop.job_of(s, 217, 2)
+	_check("w_batch5_partial_collect", s.item_count(1026) == 2 and not j2.is_empty() and int(j2.get("collected", 0)) == 1 and XTianqiWorkshop.ready_batches(j2) == 0 and XTianqiWorkshop.pending_batches(j2) == 4, [s.item_count(1026), j2])
+	# 再过 30 秒（总 120 秒）：第 2 份立刻出炉，不丢之前已烧的 30 秒
+	XTianqiWorkshop.clock_override = 1700000120
+	j2 = XTianqiWorkshop.job_of(s, 217, 2)
+	_check("w_batch5_second_ready_at_120s", XTianqiWorkshop.ready_batches(j2) == 1 and XTianqiWorkshop.pending_batches(j2) == 3)
+	# 此时 1 份烧好未取 + 3 份未烧完：停炉撤回余料（选项 1）→ 退回 30 个辣椒，炉里保留已炼好的 1 份待取
+	await _run_ev(map, 21, [1])
+	j2 = XTianqiWorkshop.job_of(s, 217, 2)
+	_check("w_batch5_cancel_remaining", s.item_count(936) == 30 and not j2.is_empty() and int(j2.get("total", 0)) == 2 and int(j2.get("collected", 0)) == 1 and XTianqiWorkshop.ready_batches(j2) == 1 and XTianqiWorkshop.pending_batches(j2) == 0, [s.item_count(936), j2])
+	# 再把炉里留着的那 1 份收走（选项 0）→ 再得 2 个辣椒晶石，炉子清空
+	await _run_ev(map, 21, [0])
+	_check("w_batch5_collect_kept_and_clear", s.item_count(1026) == 4 and XTianqiWorkshop.job_of(s, 217, 2).is_empty())
+
+	# 4b. 单炉「全投」（能投多少投多少）：75 个辣椒 → 扣 70 留 5，排 7 份，随后整炉撤料退回 70
+	s.gain_item(936, 45)  # 现有 30 + 45 = 75
+	await _run_ev(map, 21, [1, 2])  # 选 1 辣椒晶石 → 选 2 全投
+	var j2_all := XTianqiWorkshop.job_of(s, 217, 2)
+	_check("w_all_in_7", s.item_count(936) == 5 and int(j2_all.get("total", 0)) == 7, [s.item_count(936), j2_all])
+	await _run_ev(map, 21, [1])  # 停炉撤料（如数退回 70）
+	_check("w_all_in_refunded", s.item_count(936) == 75 and XTianqiWorkshop.job_of(s, 217, 2).is_empty(), s.item_count(936))
+
+	# 4c. 管事「一键投料」：此时 1 号炉占着、2..9 共 8 座空炉；包里放 200 椰子（够 20 份）→ 8 座空炉均匀分满（4 座 3 份 + 4 座 2 份）
+	s.gain_item(938, 200)
+	await _run_ev(map, 11, [1, 2])  # 管事 → 选项 1 一键投料 → 选项 2 椰子晶石
+	var bulk_counts := []
+	var bulk_sum := 0
+	for sl in range(2, 10):
+		var jb := XTianqiWorkshop.job_of(s, 217, sl)
+		bulk_counts.append(int(jb.get("total", 0)))
+		bulk_sum += int(jb.get("total", 0))
+	_check("w_manager_bulk_split", s.item_count(938) == 0 and bulk_sum == 20 and bulk_counts == [3, 3, 3, 3, 2, 2, 2, 2], [s.item_count(938), bulk_counts])
+	# 先清掉 2..9 方便后文统计，同时验证 1 号炉未受一键投料影响
+	_check("w_bulk_keeps_slot1", str(XTianqiWorkshop.job_of(s, 217, 1).get("recipe", "")) == "watermelon")
+	for sl in range(2, 10):
+		XTianqiWorkshop.cancel_job(s, 217, sl)
+	_check("w_bulk_cancelled_all", s.item_count(938) == 200 and XTianqiWorkshop.empty_slots(s, 217).size() == 8)
+
+	# 回调时钟到 1700000020 供后续 218/219 与跨关重开测试
 	XTianqiWorkshop.clock_override = 1700000020
 
 	# 5. 找管事切去药丸作坊 Map218，投料红色小药丸（大麻叶50+精神叶50）；先测缺一味不扣另一味
-	await _run_ev(map, 11, [2])  # 前往药丸作坊
+	await _run_ev(map, 11, [2])  # 去药丸作坊
 	if not _check("w_enter_218", await _wait_map(218)):
 		return
 	map = _scene()
 	_check("w_218_manager_present", _event(map, 101) != null and not _event(map, 101).page.is_empty())
 	s.gain_item(898, 50)
 	s.gain_item(900, 49)
-	await _run_ev(map, 14, [0])  # 红色小药丸：缺 1 精神叶
+	await _run_ev(map, 14, [0])  # 红色小药丸：缺 1 精神叶直接提示不足
 	_check("w_218_partial_short_no_deduct", s.item_count(898) == 50 and s.item_count(900) == 49 and XTianqiWorkshop.job_of(s, 218, 1).is_empty())
 	s.gain_item(900, 1)
-	await _run_ev(map, 14, [0])
+	await _run_ev(map, 14, [0, 0])  # 选 0 红色小药丸 → 选 0 投 1 份
 	_check("w_218_started", s.item_count(898) == 0 and s.item_count(900) == 0 and str(XTianqiWorkshop.job_of(s, 218, 1).get("recipe", "")) == "pill_red")
 
 	# 6. 找管事切去零件作坊 Map219，投料螺丝（铁锭10+铜锭10）
-	await _run_ev(map, 101, [3])  # 前往零件作坊
+	await _run_ev(map, 101, [3])  # 去零件作坊
 	if not _check("w_enter_219", await _wait_map(219)):
 		return
 	map = _scene()
 	_check("w_219_manager_present", _event(map, 101) != null and not _event(map, 101).page.is_empty())
 	s.gain_item(1810, 10)
 	s.gain_item(1811, 10)
-	await _run_ev(map, 14, [0])  # 螺丝
+	await _run_ev(map, 14, [0, 0])  # 选 0 螺丝 → 选 0 投 1 份
 	_check("w_219_started", s.item_count(1810) == 0 and s.item_count(1811) == 0 and str(XTianqiWorkshop.job_of(s, 219, 1).get("recipe", "")) == "part_screw")
 
-	# 7. 换层（回水栽培→大厅）＋ 存盘 ＋ 模拟关游戏过 65 秒再读档
+	# 7. 换层（回水栽培→大厅）＋ 存盘 ＋ 模拟关游戏过 70 秒再读档
 	await _run_ev(map, 1, [])
 	if not _check("w_back_187", await _wait_map(187)):
 		return
@@ -327,7 +370,7 @@ func _test_workshop(kit) -> void:
 	XTianqiWorkshop.clock_override = 1700000090
 	_check("w_ready_after_reopen", XTianqiWorkshop.ready_count(s) == 3, XTianqiWorkshop.ready_count(s))
 
-	# 8. 满包不吞成品测试（把晶石:西瓜 1025 填到上限 9999）
+	# 8. 满包不吞成品测试（全满不收 + 半满部分收）
 	s.gain_item(1025, XState.item_max(1025))
 	var full_res := XTianqiWorkshop.collect_job(s, 217, 1)
 	_check("w_bag_full_keeps_slot", not bool(full_res.get("ok", false)) and str(full_res.get("reason", "")) == "bag_full" and not XTianqiWorkshop.job_of(s, 217, 1).is_empty())
@@ -337,6 +380,46 @@ func _test_workshop(kit) -> void:
 	var all_res := XTianqiWorkshop.collect_all_ready(s)
 	_check("w_collect_all_3", int(all_res.get("collected", 0)) == 3 and s.item_count(1025) == 2 and s.item_count(1043) == 2 and s.item_count(1047) == 2 and XTianqiWorkshop.ready_count(s) == 0,
 		[all_res, s.item_count(1025), s.item_count(1043), s.item_count(1047)])
+
+	# 9b. 满包部分收取（5 份已完工=10 件，行囊只留 5 格空间 → 先收 2 份=4 件，炉里留 3 份）
+	s.gain_item(934, 50)
+	XTianqiWorkshop.clock_override = 1700001000
+	XTianqiWorkshop.start_job(s, 217, 3, "watermelon", 5)
+	XTianqiWorkshop.clock_override = 1700001400
+	var max_1025 := XState.item_max(1025)
+	s.gain_item(1025, max_1025 - s.item_count(1025) - 5)  # 剩 5 个空位
+	var part_res := XTianqiWorkshop.collect_job(s, 217, 3)
+	var j3_left := XTianqiWorkshop.job_of(s, 217, 3)
+	_check("w_bag_partial_collect", bool(part_res.get("ok", false)) and int(part_res.get("batches", 0)) == 2 and int(part_res.get("count", 0)) == 4 and bool(part_res.get("partial_full", false)) and XTianqiWorkshop.ready_batches(j3_left) == 3, [part_res, j3_left])
+	s.gain_item(1025, -s.item_count(1025))
+	XTianqiWorkshop.collect_job(s, 217, 3)
+
+	# 9c. 存读档兼容与坏数据拦截：老结构单份槽读进来当 1 份算；负数/零/超大份数/越界已收/坏时间/跨房配方全部拦住
+	var raw_slots: Dictionary = XTianqiSave.section(s, XTianqiWorkshop.SECTION).slots
+	raw_slots.clear()
+	raw_slots["217:1"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60}  # 老结构无 total/collected
+	raw_slots["217:2"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60, "total": -5, "collected": 0}
+	raw_slots["217:3"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60, "total": 0, "collected": 0}
+	raw_slots["217:4"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60, "total": 999999, "collected": 0}
+	raw_slots["217:5"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60, "total": "5", "collected": 0}
+	raw_slots["217:6"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60, "total": 5, "collected": -1}
+	raw_slots["217:7"] = {"recipe": "watermelon", "started_at": 1700001000, "duration": 60, "total": 5, "collected": 5}
+	raw_slots["217:8"] = {"recipe": "watermelon", "started_at": -100, "duration": 60, "total": 2, "collected": 0}
+	raw_slots["217:9"] = {"recipe": "pill_red", "started_at": 1700001000, "duration": 60, "total": 2, "collected": 0}
+	raw_slots["218:1"] = {"recipe": "pill_red", "started_at": 1700001000, "duration": 0, "total": 2, "collected": 0}
+	# 内存中直接读：仅 217:1 老结构合法（total=1），其余 9 个坏槽全拦住
+	var mem_leg := XTianqiWorkshop.job_of(s, 217, 1)
+	var mem_bad_blocked := [2, 3, 4, 5, 6, 7, 8, 9].all(func(sl): return XTianqiWorkshop.job_of(s, 217, sl).is_empty()) and XTianqiWorkshop.job_of(s, 218, 1).is_empty()
+	_check("w_legacy_and_bad_in_memory", int(mem_leg.get("total", 0)) == 1 and int(mem_leg.get("collected", -1)) == 0 and mem_bad_blocked, [mem_leg, mem_bad_blocked])
+	# 存盘再读档：fill 自动洗掉坏槽，只留老结构 217:1 且可正常收货 2 件
+	var s_clean: XState = kit.roundtrip()
+	_check("w_bad_sanitized_on_load", s_clean != null and XTianqiSave.section(s_clean, XTianqiWorkshop.SECTION).slots.size() == 1, XTianqiSave.section(s_clean, XTianqiWorkshop.SECTION).slots if s_clean != null else null)
+	if s_clean != null:
+		s = s_clean
+		XState.current = s
+		var leg_job := XTianqiWorkshop.job_of(s, 217, 1)
+		var leg_res := XTianqiWorkshop.collect_job(s, 217, 1)
+		_check("w_legacy_slot_collects_one", int(leg_job.get("total", 0)) == 1 and bool(leg_res.get("ok", false)) and int(leg_res.get("count", 0)) == 2, [leg_job, leg_res])
 
 	# 10. 西游档与回退开关零变动
 	var plain := XState.new_game_blank()

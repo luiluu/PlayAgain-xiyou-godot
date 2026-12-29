@@ -70,7 +70,8 @@ func _run() -> void:
 	map.message._close_choice(2)
 	await _until(func(): return not map.busy)
 
-	# 13. 晶石作坊 1 号工位投料加工菜单实机图
+	# 13 & 14. 晶石作坊 1 号晶石炉投料菜单 + 选份数菜单实机图
+	s.gain_item(934, 80)  # 80 西瓜：可同时展示 1 份 / 5 份 / 全投（8 份）
 	if not await _load_room(s, 217, 5, 6):
 		return
 	var ev_slot := _ev(14)
@@ -82,14 +83,39 @@ func _run() -> void:
 	if not await _choice():
 		return
 	await _shot("13_Map217_投料加工菜单")
-	map.message._close_choice(6)
+	# 选 0（西瓜晶石）进入选份数菜单
+	map.message._close_choice(0)
+	await get_tree().process_frame
+	if not await _choice():
+		return
+	await _shot("14_Map217_选份数菜单")
+	map.message._close_choice(3)  # 换一种
+	await get_tree().process_frame
+	if not await _choice():
+		return
+	map.message._close_choice(6)  # 离开
+	await _until(func(): return not map.busy)
+
+	# 15. 晶石作坊管事菜单实机图（含一键收货／一键投料／切房与新口吻开场白）
+	if not await _load_room(s, 217, 2, 2):
+		return
+	var ev_mgr := _ev(11)
+	if ev_mgr == null:
+		push_error("T969 screenshot: Map217 EV011 missing")
+		get_tree().quit(1)
+		return
+	map.run_event(ev_mgr)
+	if not await _choice():
+		return
+	await _shot("15_Map217_作坊管事菜单")
+	map.message._close_choice(4)  # 告辞
 	await _until(func(): return not map.busy)
 
 	if is_instance_valid(map):
 		map.queue_free()
 	await get_tree().process_frame
 	kit.teardown()
-	print("TEST_RESULT=" + JSON.stringify({"passed": 13, "total": 13}))
+	print("TEST_RESULT=" + JSON.stringify({"passed": 15, "total": 15}))
 	get_tree().quit(0)
 
 

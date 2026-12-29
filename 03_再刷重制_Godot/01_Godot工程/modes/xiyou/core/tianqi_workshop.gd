@@ -2,8 +2,10 @@ class_name XTianqiWorkshop
 extends RefCounted
 ## T969（D554／D560）：启封黑作坊（Map217 晶石／Map218 药丸／Map219 零件）改投料加工。
 ## - 只管启封（XTianqi.active），西游档与原版地图 JSON 零改动；回退开关 ENABLED 设 false 回到原版。
-## - 取消派人打工与踢角色，隐藏 EV002..010 打工魂与 Map217 EV020 隐藏测试 NPC；不依赖原版打工位开关，9 座加工台常驻可用。
-## - 时间记真实系统时间戳（Unix 秒），存读档、换层、关游戏再开时间照走、成品不丢；投料先预检再原子扣料，满包不吞成品，未完工可全额撤回原料。
+## - 取消派人打工与踢角色，隐藏 EV002..010 打工魂与 Map217 EV020 隐藏测试 NPC；不依赖原版打工位开关，9 座炉子常驻可用。
+## - 支持单炉批量投料（1 份／5 份／全投）排队依次加工，工期按份数累加，炼好一份即可先取一份，未炼完的余份可停炉如数退料；
+##   管事处支持跨坊一键收货与本坊一键投料（均匀分满空炉）。
+## - 时间记真实系统时间戳（Unix 秒），存读档、换层、关游戏再开时间照走、成品不丢；兼容单份旧结构存档，拦截坏数据（负数、越界、超大份数）。
 
 static var ENABLED := true
 ## 测试用时间注入（>=0 时替代系统时间；切档清缓存重置为 -1）
@@ -23,11 +25,25 @@ const PATCH_MARK := "_tq_workshop_patched"
 const SLOT_COUNT := 9
 const DURATION_SEC := 60
 const OUT_COUNT := 2
+const MAX_BATCH := 999
+const MAX_DURATION_SEC := 86400
 
 const MAP_TITLES := {
 	217: "晶石作坊",
 	218: "药丸作坊",
 	219: "零件作坊",
+}
+
+const FURNACE_NAMES := {
+	217: "晶石炉",
+	218: "药炉",
+	219: "锻炉",
+}
+
+const MANAGER_GREETINGS := {
+	217: "这间晶石作坊专炼瓜果晶石。把瓜果投进炉子便能自顾自炼着，你只管外出历练，回来收货便是。",
+	218: "这间药丸作坊专焙提神小药丸。投进大麻叶与精神叶，文火慢焙就能成丸，离了屋子火候也不会断。",
+	219: "这间零件作坊专打各类机括零件。铁锭铜锭一入锻炉便自行锤炼，外出闯荡也不耽误出活。",
 }
 
 ## 配方表：recipe_key -> {map, label, inputs: [{id, count}], output: {id, count}, duration}
@@ -78,9 +94,81 @@ static func reset_clock() -> void:
 	clock_override = -1
 
 
+## 校验整数值（允许 JSON 读入的整浮点，拦截 bool、字符串、小数、NaN/Inf 与溢出浮点）
+static func _is_int_val(v) -> bool:
+	if v is int:
+		return true
+	if v is float:
+		return is_finite(v) and v == floor(v) and absf(v) <= 9007199254740991.0
+	return false
+
+
+## 校验并归一化单炉存档槽位：
+## - 老结构（只有 recipe／started_at／duration，无 total 与 collected）按 total=1, collected=0 读入；
+## - 坏数据（负数、零、超过 MAX_BATCH 的超大份数、非法已收数、非法时间或跨房配方）一律拦住返回空字典。
+static func _normalize_job(raw, expected_map := 0) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var rk := str(raw.get("recipe", ""))
+	if not RECIPES.has(rk):
+		return {}
+	var rec: Dictionary = RECIPES[rk]
+	if expected_map > 0 and int(rec.map) != expected_map:
+		return {}
+	if not raw.has("started_at") or not _is_int_val(raw.get("started_at")):
+		return {}
+	var started := int(raw.get("started_at"))
+	if started <= 0:
+		return {}
+	var dur := int(rec.duration)
+	if raw.has("duration"):
+		if not _is_int_val(raw.get("duration")):
+			return {}
+		dur = int(raw.get("duration"))
+		if dur < 1 or dur > MAX_DURATION_SEC:
+			return {}
+	var total := 1
+	if raw.has("total"):
+		if not _is_int_val(raw.get("total")):
+			return {}
+		total = int(raw.get("total"))
+		if total < 1 or total > MAX_BATCH:
+			return {}
+	var collected := 0
+	if raw.has("collected"):
+		if not _is_int_val(raw.get("collected")):
+			return {}
+		collected = int(raw.get("collected"))
+		if collected < 0 or collected >= total:
+			return {}
+	return {
+		"recipe": rk,
+		"started_at": started,
+		"duration": dur,
+		"total": total,
+		"collected": collected,
+	}
+
+
 static func fill(d: Dictionary) -> void:
 	if not d.get("slots") is Dictionary:
 		d["slots"] = {}
+		return
+	var raw_slots: Dictionary = d["slots"]
+	var cleaned := {}
+	for k in raw_slots:
+		var ks := str(k)
+		var parts := ks.split(":")
+		if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			continue
+		var mid := int(parts[0])
+		var slot := int(parts[1])
+		if not is_workshop_map(mid) or slot < 1 or slot > SLOT_COUNT or slot_key(mid, slot) != ks:
+			continue
+		var norm := _normalize_job(raw_slots[k], mid)
+		if not norm.is_empty():
+			cleaned[ks] = norm
+	d["slots"] = cleaned
 
 
 static func _slots(s: XState) -> Dictionary:
@@ -96,7 +184,7 @@ static func slot_key(map_id: int, slot: int) -> String:
 	return "%d:%d" % [map_id, slot]
 
 
-## 3×3 排布的 9 座加工台：按坐标 (x, y) 映射为工位号 1..9，不在台区返回 0
+## 3×3 排布的 9 座炉子：按坐标 (x, y) 映射为炉号 1..9，不在炉区返回 0
 static func slot_of_pos(x: int, y: int) -> int:
 	var col := 0 if x >= 5 and x <= 7 else (1 if x >= 10 and x <= 12 else (2 if x >= 15 and x <= 17 else -1))
 	var row := 0 if y >= 4 and y <= 5 else (1 if y >= 8 and y <= 9 else (2 if y >= 12 and y <= 13 else -1))
@@ -134,7 +222,7 @@ static func patch_map(map_id: int, data) -> void:
 	if not is_workshop_map(map_id) or not on(XState.current) or not data is Dictionary:
 		return
 	var events: Array = data.get("events", [])
-	# 1. 9 座加工台（54 个格）去掉原版打工位开关条件，常驻显示 P0 台面贴图
+	# 1. 9 座炉子（54 个格）去掉原版打工位开关条件，常驻显示 P0 台面贴图
 	for i in events.size():
 		var ev = events[i]
 		if not ev is Dictionary or not is_workstation_event(map_id, ev):
@@ -212,7 +300,7 @@ static func intercepts(s, map_id: int, event_id: int) -> bool:
 	if not on(s):
 		return false
 	if map_id == 187 and event_id == 102:
-		return true  # 水栽培南门：启封不依赖原版打工位开关，直入晶石作坊（进门可找管事互切三间）
+		return true  # 水栽培南门：直入晶石作坊，进门可找管事互切三间
 	if not is_workshop_map(map_id):
 		return false
 	if is_manager_event(map_id, event_id):
@@ -226,45 +314,120 @@ static func intercepts(s, map_id: int, event_id: int) -> bool:
 	return true
 
 
-# ---- 核心纯逻辑（投料／计时／收货／撤回，供界面与专项共用）----
+# ---- 核心纯逻辑（多份排队／计时／逐份收货／撤回余料／一键投料，供界面与专项共用）----
 
 static func job_of(s: XState, map_id: int, slot: int) -> Dictionary:
-	if not on(s) or slot < 1 or slot > SLOT_COUNT:
+	if not on(s) or not is_workshop_map(map_id) or slot < 1 or slot > SLOT_COUNT:
 		return {}
-	var v = _peek_slots(s).get(slot_key(map_id, slot))
-	return v if v is Dictionary and RECIPES.has(str(v.get("recipe", ""))) else {}
+	return _normalize_job(_peek_slots(s).get(slot_key(map_id, slot)), map_id)
 
 
-static func remaining_sec(job: Dictionary, now := -1) -> int:
+static func _elapsed_sec(job: Dictionary, now := -1) -> int:
 	if job.is_empty():
 		return 0
 	var t := now if now >= 0 else now_sec()
-	var dur := maxi(1, int(job.get("duration", DURATION_SEC)))
 	var started := int(job.get("started_at", t))
-	var elapsed := t - started
-	if elapsed < 0:
-		return dur  # 防系统时钟回拨：不扣负也不误清空
-	return maxi(0, dur - elapsed)
+	return maxi(0, t - started)  # 防系统时钟回拨：不扣负也不误清炉
+
+
+static func completed_batches(job: Dictionary, now := -1) -> int:
+	if job.is_empty():
+		return 0
+	var dur := maxi(1, int(job.get("duration", DURATION_SEC)))
+	var total := maxi(1, int(job.get("total", 1)))
+	return mini(total, int(_elapsed_sec(job, now) / dur))
+
+
+static func ready_batches(job: Dictionary, now := -1) -> int:
+	if job.is_empty():
+		return 0
+	var coll := maxi(0, int(job.get("collected", 0)))
+	return maxi(0, completed_batches(job, now) - coll)
+
+
+static func pending_batches(job: Dictionary, now := -1) -> int:
+	if job.is_empty():
+		return 0
+	var total := maxi(1, int(job.get("total", 1)))
+	return maxi(0, total - completed_batches(job, now))
+
+
+## 距离下一份出炉还剩多少秒（全部完工时返回 0）
+static func next_ready_sec(job: Dictionary, now := -1) -> int:
+	if job.is_empty() or pending_batches(job, now) <= 0:
+		return 0
+	var dur := maxi(1, int(job.get("duration", DURATION_SEC)))
+	var rem := dur - (_elapsed_sec(job, now) % dur)
+	return rem if rem > 0 else dur
+
+
+## 距离整炉全部出炉还剩多少秒
+static func remaining_sec(job: Dictionary, now := -1) -> int:
+	if job.is_empty():
+		return 0
+	var dur := maxi(1, int(job.get("duration", DURATION_SEC)))
+	var total := maxi(1, int(job.get("total", 1)))
+	return maxi(0, total * dur - _elapsed_sec(job, now))
 
 
 static func is_ready(job: Dictionary, now := -1) -> bool:
-	return not job.is_empty() and remaining_sec(job, now) == 0
+	return ready_batches(job, now) > 0
 
 
 static func _item_name(id: int) -> String:
 	return str(XDB.rec("Items", id).get("name", "物品#%d" % id))
 
 
-static func _inputs_text(rec: Dictionary) -> String:
+static func _inputs_text(rec: Dictionary, batches := 1) -> String:
 	var parts := []
 	for inp in rec.inputs:
-		parts.append("%s×%d" % [_item_name(int(inp.id)), int(inp.count)])
+		parts.append("%s×%d" % [_item_name(int(inp.id)), int(inp.count) * batches])
 	return "＋".join(parts)
 
 
-static func can_start(s: XState, map_id: int, slot: int, recipe_key: String) -> Dictionary:
+static func _fmt_time(sec: int) -> String:
+	var s := maxi(0, sec)
+	if s < 60:
+		return "%d 秒" % s
+	var mins := int(s / 60)
+	var rem := s % 60
+	if mins >= 60:
+		var hrs := int(mins / 60)
+		var m2 := mins % 60
+		return "%d 小时" % hrs if m2 == 0 else "%d 小时 %d 分钟" % [hrs, m2]
+	return "%d 分钟" % mins if rem == 0 else "%d 分 %d 秒" % [mins, rem]
+
+
+## 现有行囊原料最多够投几份（受 cap 封顶，默认单炉上限 MAX_BATCH）
+static func max_affordable(s: XState, recipe_key: String, cap := MAX_BATCH) -> int:
+	if not on(s) or not RECIPES.has(recipe_key) or cap <= 0:
+		return 0
+	var rec: Dictionary = RECIPES[recipe_key]
+	var limit := cap
+	for inp in rec.inputs:
+		var need := int(inp.count)
+		if need <= 0:
+			return 0
+		var afford := int(s.item_count(int(inp.id)) / need)
+		limit = mini(limit, afford)
+	return maxi(0, limit)
+
+
+static func empty_slots(s: XState, map_id: int) -> Array:
+	var out := []
+	if not on(s) or not is_workshop_map(map_id):
+		return out
+	for slot in range(1, SLOT_COUNT + 1):
+		if job_of(s, map_id, slot).is_empty():
+			out.append(slot)
+	return out
+
+
+static func can_start(s: XState, map_id: int, slot: int, recipe_key: String, batches := 1) -> Dictionary:
 	if not on(s) or not is_workshop_map(map_id) or slot < 1 or slot > SLOT_COUNT:
 		return {"ok": false, "reason": "invalid"}
+	if batches < 1 or batches > MAX_BATCH:
+		return {"ok": false, "reason": "bad_batches"}
 	if not RECIPES.has(recipe_key) or int(RECIPES[recipe_key].map) != map_id:
 		return {"ok": false, "reason": "bad_recipe"}
 	if not job_of(s, map_id, slot).is_empty():
@@ -273,100 +436,193 @@ static func can_start(s: XState, map_id: int, slot: int, recipe_key: String) -> 
 	var missing := []
 	for inp in rec.inputs:
 		var iid := int(inp.id)
-		var need := int(inp.count)
+		var need := int(inp.count) * batches
 		var have := s.item_count(iid)
 		if have < need:
-			missing.append("%s（需 %d，现有 %d）" % [_item_name(iid), need, have])
+			missing.append("%s（需 %d，手头 %d）" % [_item_name(iid), need, have])
 	if not missing.is_empty():
 		return {"ok": false, "reason": "short", "missing": missing}
 	return {"ok": true}
 
 
 ## 原子投料：先全量预检，再同步扣料并记账，绝不白扣
-static func start_job(s: XState, map_id: int, slot: int, recipe_key: String) -> Dictionary:
-	var chk := can_start(s, map_id, slot, recipe_key)
+static func start_job(s: XState, map_id: int, slot: int, recipe_key: String, batches := 1) -> Dictionary:
+	var chk := can_start(s, map_id, slot, recipe_key, batches)
 	if not bool(chk.get("ok", false)):
 		return chk
 	var rec: Dictionary = RECIPES[recipe_key]
 	for inp in rec.inputs:
-		s.gain_item(int(inp.id), -int(inp.count))
+		s.gain_item(int(inp.id), -int(inp.count) * batches)
 	var entry := {
 		"recipe": recipe_key,
 		"started_at": now_sec(),
 		"duration": int(rec.duration),
+		"total": batches,
+		"collected": 0,
 	}
 	_slots(s)[slot_key(map_id, slot)] = entry
 	return {"ok": true, "job": entry}
 
 
-## 收取单槽成品：满包或被拦绝不清空槽位
+## 管事一键投料：挑一种配方，把手头够投的份数均匀分满当前作坊所有空炉
+static func bulk_start(s: XState, map_id: int, recipe_key: String) -> Dictionary:
+	if not on(s) or not is_workshop_map(map_id):
+		return {"ok": false, "reason": "invalid"}
+	if not RECIPES.has(recipe_key) or int(RECIPES[recipe_key].map) != map_id:
+		return {"ok": false, "reason": "bad_recipe"}
+	var empties := empty_slots(s, map_id)
+	if empties.is_empty():
+		return {"ok": false, "reason": "no_empty"}
+	var total := max_affordable(s, recipe_key, empties.size() * MAX_BATCH)
+	var rec: Dictionary = RECIPES[recipe_key]
+	if total <= 0:
+		var missing := []
+		for inp in rec.inputs:
+			var iid := int(inp.id)
+			var need := int(inp.count)
+			var have := s.item_count(iid)
+			if have < need:
+				missing.append("%s（每份需 %d，手头 %d）" % [_item_name(iid), need, have])
+		return {"ok": false, "reason": "short", "missing": missing}
+	# 原子预检总原料，再一次性扣料写入各空炉
+	for inp in rec.inputs:
+		if s.item_count(int(inp.id)) < int(inp.count) * total:
+			return {"ok": false, "reason": "short", "missing": []}
+	for inp in rec.inputs:
+		s.gain_item(int(inp.id), -int(inp.count) * total)
+	var used := mini(empties.size(), total)
+	var base := int(total / used)
+	var rem := total % used
+	var ts := now_sec()
+	var slots_dict := _slots(s)
+	for i in used:
+		var slot := int(empties[i])
+		var cnt := base + (1 if i < rem else 0)
+		slots_dict[slot_key(map_id, slot)] = {
+			"recipe": recipe_key,
+			"started_at": ts,
+			"duration": int(rec.duration),
+			"total": cnt,
+			"collected": 0,
+		}
+	return {
+		"ok": true,
+		"recipe": recipe_key,
+		"total_batches": total,
+		"slots_used": used,
+		"min_per_slot": base,
+		"max_per_slot": base + (1 if rem > 0 else 0),
+		"max_duration": (base + (1 if rem > 0 else 0)) * int(rec.duration),
+	}
+
+
+## 收取单炉已炼好成品：炼好一份即可先取一份；按行囊剩余空间能收几份收几份，满包绝不吞货
 static func collect_job(s: XState, map_id: int, slot: int) -> Dictionary:
 	if not on(s):
 		return {"ok": false, "reason": "off"}
 	var job := job_of(s, map_id, slot)
 	if job.is_empty():
 		return {"ok": false, "reason": "empty"}
-	var rem := remaining_sec(job)
-	if rem > 0:
-		return {"ok": false, "reason": "pending", "remaining": rem}
+	var rdy := ready_batches(job)
+	if rdy <= 0:
+		return {"ok": false, "reason": "pending", "remaining": next_ready_sec(job)}
 	var rec: Dictionary = RECIPES[str(job.recipe)]
 	var out_id := int(rec.output.id)
 	var out_cnt := int(rec.output.count)
-	if s.item_gain_blocked(out_id) or s.item_count(out_id) + out_cnt > XState.item_max(out_id):
+	if s.item_gain_blocked(out_id):
 		return {"ok": false, "reason": "bag_full", "item_id": out_id, "count": out_cnt}
-	s.gain_item(out_id, out_cnt)
-	_slots(s).erase(slot_key(map_id, slot))
-	return {"ok": true, "item_id": out_id, "count": out_cnt, "name": _item_name(out_id)}
+	var space := XState.item_max(out_id) - s.item_count(out_id)
+	var take := mini(rdy, int(space / out_cnt))
+	if take <= 0:
+		return {"ok": false, "reason": "bag_full", "item_id": out_id, "count": out_cnt}
+	s.gain_item(out_id, take * out_cnt)
+	var new_collected := int(job.collected) + take
+	var total := int(job.total)
+	if new_collected >= total:
+		_slots(s).erase(slot_key(map_id, slot))
+	else:
+		var updated := job.duplicate()
+		updated["collected"] = new_collected
+		_slots(s)[slot_key(map_id, slot)] = updated
+	return {
+		"ok": true,
+		"item_id": out_id,
+		"count": take * out_cnt,
+		"batches": take,
+		"name": _item_name(out_id),
+		"left_ready": rdy - take,
+		"left_pending": pending_batches(job),
+		"partial_full": take < rdy,
+	}
 
 
-## 未完工撤回原料：满包装不下退料则不撤回，绝不白扣
+## 停炉撤回余下未炼完份数的原料：已炼好未取的份数原样保留在炉里，满包装不下退料则不撤回
 static func cancel_job(s: XState, map_id: int, slot: int) -> Dictionary:
 	if not on(s):
 		return {"ok": false, "reason": "off"}
 	var job := job_of(s, map_id, slot)
 	if job.is_empty():
 		return {"ok": false, "reason": "empty"}
+	var pend := pending_batches(job)
+	if pend <= 0:
+		return {"ok": false, "reason": "all_ready"}
 	var rec: Dictionary = RECIPES[str(job.recipe)]
 	for inp in rec.inputs:
 		var iid := int(inp.id)
-		var cnt := int(inp.count)
+		var cnt := int(inp.count) * pend
 		if s.item_gain_blocked(iid) or s.item_count(iid) + cnt > XState.item_max(iid):
 			return {"ok": false, "reason": "bag_full", "item_id": iid}
 	for inp in rec.inputs:
-		s.gain_item(int(inp.id), int(inp.count))
-	_slots(s).erase(slot_key(map_id, slot))
-	return {"ok": true, "refunded": rec.inputs}
+		s.gain_item(int(inp.id), int(inp.count) * pend)
+	var comp := completed_batches(job)
+	var coll := int(job.collected)
+	if comp <= coll:
+		_slots(s).erase(slot_key(map_id, slot))
+	else:
+		var updated := job.duplicate()
+		updated["total"] = comp
+		_slots(s)[slot_key(map_id, slot)] = updated
+	return {
+		"ok": true,
+		"cancelled_batches": pend,
+		"kept_ready": maxi(0, comp - coll),
+		"refunded": rec.inputs,
+	}
 
 
-## 一键收取全部已完工成品（跨三间作坊），满包的槽位自动保留不动
+## 一键收货（跨三间作坊）：已炼好的份数一并收齐，装不下的暂留炉中
 static func collect_all_ready(s: XState) -> Dictionary:
 	var got := {}
 	var full := 0
+	var batches := 0
+	var slots_touched := 0
 	if not on(s):
-		return {"collected": 0, "items": got, "full": 0}
-	var count := 0
+		return {"collected": 0, "slots": 0, "items": got, "full": 0}
 	for mid in MAPS:
 		for slot in range(1, SLOT_COUNT + 1):
 			var job := job_of(s, mid, slot)
 			if is_ready(job):
 				var res := collect_job(s, mid, slot)
 				if bool(res.get("ok", false)):
-					count += 1
+					batches += int(res.batches)
+					slots_touched += 1
 					var nm := str(res.name)
 					got[nm] = int(got.get(nm, 0)) + int(res.count)
+					if bool(res.get("partial_full", false)):
+						full += 1
 				elif str(res.get("reason", "")) == "bag_full":
 					full += 1
-	return {"collected": count, "items": got, "full": full}
+	return {"collected": batches, "slots": slots_touched, "items": got, "full": full}
 
 
+## 三间作坊当前可收取的总份数
 static func ready_count(s: XState) -> int:
 	if not on(s):
 		return 0
 	var n := 0
 	for mid in MAPS:
 		for slot in range(1, SLOT_COUNT + 1):
-			if is_ready(job_of(s, mid, slot)):
-				n += 1
+			n += ready_batches(job_of(s, mid, slot))
 	return n
 
 
@@ -389,18 +645,21 @@ static func run(host, s: XState, e: MVEvent) -> void:
 
 static func _run_manager(host, s: XState, cur_map: int) -> void:
 	var rdy := ready_count(s)
-	var first_label := "一键收取成品（%d）" % rdy if rdy > 0 else "查看全部工位进度"
+	var empties := empty_slots(s, cur_map).size()
+	var first_label := "一键收货（可取 %d 份）" % rdy if rdy > 0 else "查看各坊炉火"
+	var bulk_label := "一键投料（空炉 %d 座）" % empties if empties > 0 else "一键投料（炉已全满）"
 	var opts := [
 		[first_label, ["all"]],
-		["留在晶石作坊" if cur_map == 217 else "前往晶石作坊", ["go", 217]],
-		["留在药丸作坊" if cur_map == 218 else "前往药丸作坊", ["go", 218]],
-		["留在零件作坊" if cur_map == 219 else "前往零件作坊", ["go", 219]],
-		["离开", []],
+		[bulk_label, ["bulk"]],
 	]
+	for mid in MAPS:
+		if mid != cur_map:
+			opts.append(["去%s" % MAP_TITLES[mid], ["go", mid]])
+	opts.append(["告辞", []])
 	var labels := opts.map(func(o): return str(o[0]))
 	var pick: int = await host.show_text_with_choices(
 		"", 0,
-		["\\n<作坊管事>此处已改为投料加工，无需派人看守。原料入炉后，无论换层或暂离，工期照常推进。"],
+		["\\n<%s>%s" % [MANAGER_NAME, str(MANAGER_GREETINGS.get(cur_map, ""))]],
 		labels, labels.size() - 1
 	)
 	if pick < 0 or pick >= opts.size():
@@ -408,7 +667,8 @@ static func _run_manager(host, s: XState, cur_map: int) -> void:
 	var act: Array = opts[pick][1]
 	if act.is_empty():
 		return
-	if str(act[0]) == "all":
+	var kind := str(act[0])
+	if kind == "all":
 		if rdy > 0:
 			var res := collect_all_ready(s)
 			var lines := []
@@ -416,18 +676,82 @@ static func _run_manager(host, s: XState, cur_map: int) -> void:
 			for nm in res.items:
 				parts.append("%s×%d" % [nm, int(res.items[nm])])
 			if not parts.is_empty():
-				lines.append("\\n<作坊管事>已收齐成品：%s。" % "、".join(parts))
+				lines.append("\\n<%s>炉里炼好的都替你收齐了：%s。" % [MANAGER_NAME, "、".join(parts)])
 			if int(res.full) > 0:
-				lines.append("另有 %d 处工位因行囊已满暂留在炉台上，腾出空余后再来取即可。" % int(res.full))
+				lines.append("另有 %d 炉因行囊盛不下暂留在炉里，腾出地方随时来取。" % int(res.full))
 			if lines.is_empty():
-				lines.append("\\n<作坊管事>行囊已满，成品暂留在炉台上，腾出空余后再来取即可。")
+				lines.append("\\n<%s>行囊盛不下了，成品暂留在炉里，腾出地方随时来取。" % MANAGER_NAME)
 			await host.show_text("", 0, lines)
 		else:
 			await _show_overview(host, s)
-	elif str(act[0]) == "go":
+	elif kind == "bulk":
+		await _run_manager_bulk(host, s, cur_map)
+	elif kind == "go":
 		var target := int(act[1])
 		if target != cur_map:
 			await host.transfer(target, 2, 2, 4)
+
+
+static func _run_manager_bulk(host, s: XState, cur_map: int) -> void:
+	var empties := empty_slots(s, cur_map)
+	if empties.is_empty():
+		await host.show_text("", 0, ["\\n<%s>这间作坊的九座炉子都正烧着，等空出炉子再来添料吧。" % MANAGER_NAME])
+		return
+	var keys: Array = MAP_RECIPES.get(cur_map, [])
+	var page := 0
+	var per_page := 5
+	var max_cap := empties.size() * MAX_BATCH
+	while true:
+		var start_idx := page * per_page
+		var slice := keys.slice(start_idx, mini(start_idx + per_page, keys.size()))
+		var labels := []
+		var actions := []
+		for rk in slice:
+			var r: Dictionary = RECIPES[str(rk)]
+			var can_n := max_affordable(s, str(rk), max_cap)
+			var tail := "手头够 %d 份" % can_n if can_n > 0 else "料不够"
+			labels.append("%s（%s，%s）" % [str(r.label), _inputs_text(r), tail])
+			actions.append(["bulk", str(rk)])
+		if keys.size() > per_page:
+			if start_idx + per_page < keys.size():
+				labels.append("下一页")
+				actions.append(["page", page + 1])
+			else:
+				labels.append("上一页")
+				actions.append(["page", 0])
+		labels.append("算了")
+		actions.append([])
+		var pick: int = await host.show_text_with_choices(
+			"", 0,
+			["\\n<%s>本坊眼下空着 %d 座%s。挑一种料，我替你把手头够的份数均匀分进空炉。" % [MANAGER_NAME, empties.size(), str(FURNACE_NAMES.get(cur_map, "炉子"))]],
+			labels, labels.size() - 1
+		)
+		if pick < 0 or pick >= actions.size():
+			return
+		var act: Array = actions[pick]
+		if act.is_empty():
+			return
+		if str(act[0]) == "page":
+			page = int(act[1])
+			continue
+		var rk := str(act[1])
+		var res := bulk_start(s, cur_map, rk)
+		if bool(res.get("ok", false)):
+			var r: Dictionary = RECIPES[rk]
+			var min_p := int(res.min_per_slot)
+			var max_p := int(res.max_per_slot)
+			var per_txt := "每炉 %d 份" % min_p if min_p == max_p else "每炉 %d～%d 份" % [min_p, max_p]
+			await host.show_text("", 0, [
+				"\\n<%s>已将 %d 份「%s」料分进 %d 座%s（%s），约 %s 全数出炉。炼好一份就能先来收一份。" % [
+					MANAGER_NAME, int(res.total_batches), str(r.label), int(res.slots_used),
+					str(FURNACE_NAMES.get(cur_map, "炉子")), per_txt, _fmt_time(int(res.max_duration)),
+				]
+			])
+		elif str(res.get("reason", "")) == "short":
+			await host.show_text("", 0, ["\\n<%s>手头原料还差些：%s。" % [MANAGER_NAME, "；".join(res.missing)]])
+		elif str(res.get("reason", "")) == "no_empty":
+			await host.show_text("", 0, ["\\n<%s>这间作坊的九座炉子都正烧着，等空出炉子再来添料吧。" % MANAGER_NAME])
+		return
 
 
 static func _show_overview(host, s: XState) -> void:
@@ -435,46 +759,30 @@ static func _show_overview(host, s: XState) -> void:
 	for mid in MAPS:
 		var busy := 0
 		var rdy := 0
+		var pend := 0
 		for slot in range(1, SLOT_COUNT + 1):
 			var job := job_of(s, mid, slot)
 			if not job.is_empty():
 				busy += 1
-				if is_ready(job):
-					rdy += 1
-		summary.append("%s：运行 %d/%d（可收 %d）" % [MAP_TITLES[mid], busy, SLOT_COUNT, rdy])
-	await host.show_text("", 0, ["\\n<作坊管事>" + "；".join(summary) + "。"])
+				rdy += ready_batches(job)
+				pend += pending_batches(job)
+		if busy == 0:
+			summary.append("%s：%d 炉俱空" % [MAP_TITLES[mid], SLOT_COUNT])
+		else:
+			var parts := []
+			if rdy > 0:
+				parts.append("已成 %d 份" % rdy)
+			if pend > 0:
+				parts.append("在烧 %d 份" % pend)
+			summary.append("%s：%d 炉占着（%s），余 %d 炉空着" % [MAP_TITLES[mid], busy, "、".join(parts), SLOT_COUNT - busy])
+	await host.show_text("", 0, ["\\n<%s>" % MANAGER_NAME + "；".join(summary) + "。"])
 
 
 static func _run_slot(host, s: XState, map_id: int, slot: int) -> void:
-	var title := "%s·%d号工位" % [MAP_TITLES.get(map_id, "作坊"), slot]
+	var title := "%d号%s" % [slot, str(FURNACE_NAMES.get(map_id, "炉子"))]
 	var job := job_of(s, map_id, slot)
 	if not job.is_empty():
-		var rec: Dictionary = RECIPES[str(job.recipe)]
-		var rem := remaining_sec(job)
-		if rem == 0:
-			var pick: int = await host.show_text_with_choices(
-				"", 0,
-				["\\n<%s>「%s ×%d」已加工完毕。" % [title, _item_name(int(rec.output.id)), int(rec.output.count)]],
-				["收取成品", "暂不收取"], 1
-			)
-			if pick == 0:
-				var res := collect_job(s, map_id, slot)
-				if bool(res.get("ok", false)):
-					await host.show_text("", 0, ["\\n<%s>已收下 %s ×%d。" % [title, str(res.name), int(res.count)]])
-				elif str(res.get("reason", "")) == "bag_full":
-					await host.show_text("", 0, ["\\n<%s>行囊中此物已满，腾出空余后再来收取。" % title])
-		else:
-			var pick: int = await host.show_text_with_choices(
-				"", 0,
-				["\\n<%s>正在加工「%s ×%d」，还需约 %d 秒。" % [title, _item_name(int(rec.output.id)), int(rec.output.count), rem]],
-				["继续等待", "撤回原料（全额退还）"], 0
-			)
-			if pick == 1:
-				var res := cancel_job(s, map_id, slot)
-				if bool(res.get("ok", false)):
-					await host.show_text("", 0, ["\\n<%s>已停炉撤料，原料如数退回行囊。" % title])
-				elif str(res.get("reason", "")) == "bag_full":
-					await host.show_text("", 0, ["\\n<%s>行囊已满，暂无法退还原料，炉台照常运行。" % title])
+		await _run_active_slot(host, s, map_id, slot, title, job)
 		return
 	var keys: Array = MAP_RECIPES.get(map_id, [])
 	var page := 0
@@ -499,7 +807,7 @@ static func _run_slot(host, s: XState, map_id: int, slot: int) -> void:
 		actions.append([])
 		var pick: int = await host.show_text_with_choices(
 			"", 0,
-			["\\n<%s>炉台空闲。投入原料后 %d 秒即可收取成品。" % [title, DURATION_SEC]],
+			["\\n<%s>炉膛正空着，炭火已温好。挑一种料投进去，每份约 %s 就能出炉。" % [title, _fmt_time(DURATION_SEC)]],
 			labels, labels.size() - 1
 		)
 		if pick < 0 or pick >= actions.size():
@@ -511,10 +819,113 @@ static func _run_slot(host, s: XState, map_id: int, slot: int) -> void:
 			page = int(act[1])
 			continue
 		var rk := str(act[1])
-		var res := start_job(s, map_id, slot, rk)
-		if bool(res.get("ok", false)):
-			var r: Dictionary = RECIPES[rk]
-			await host.show_text("", 0, ["\\n<%s>原料已入炉，正在加工「%s ×%d」，约 %d 秒后可来收取。" % [title, _item_name(int(r.output.id)), int(r.output.count), int(r.duration)]])
-		elif str(res.get("reason", "")) == "short":
-			await host.show_text("", 0, ["\\n<%s>原料不足：%s。" % [title, "；".join(res.missing)]])
+		var back := await _pick_batch_and_start(host, s, map_id, slot, title, rk)
+		if not back:
+			return
+
+
+## 选份数并投料：返回 true 表示玩家选了「换一种」回到配方列表，false 表示本次交互结束
+static func _pick_batch_and_start(host, s: XState, map_id: int, slot: int, title: String, rk: String) -> bool:
+	var r: Dictionary = RECIPES[rk]
+	var avail := max_affordable(s, rk)
+	if avail <= 0:
+		var chk := can_start(s, map_id, slot, rk, 1)
+		await host.show_text("", 0, ["\\n<%s>手头原料还差些：%s。" % [title, "；".join(chk.get("missing", []))]])
+		return false
+	var dur := int(r.duration)
+	var out_cnt := int(r.output.count)
+	var opt5 := "投 5 份（约 %s）" % _fmt_time(5 * dur) if avail >= 5 else "投 5 份（料不够）"
+	var labels := [
+		"投 1 份（约 %s）" % _fmt_time(dur),
+		opt5,
+		"全投（共 %d 份，约 %s）" % [avail, _fmt_time(avail * dur)],
+		"换一种",
+	]
+	var pick: int = await host.show_text_with_choices(
+		"", 0,
+		["\\n<%s>炼「%s」每份需 %s，出 %d 件、耗时 %s。手头眼下最多够投 %d 份，打算投几份？" % [
+			title, str(r.label), _inputs_text(r), out_cnt, _fmt_time(dur), avail,
+		]],
+		labels, 3
+	)
+	if pick < 0 or pick == 3:
+		return pick == 3
+	var batches := 1 if pick == 0 else (5 if pick == 1 else avail)
+	var res := start_job(s, map_id, slot, rk, batches)
+	if bool(res.get("ok", false)):
+		if batches == 1:
+			await host.show_text("", 0, ["\\n<%s>原料已入炉，正炼「%s ×%d」，约 %s 后就能开炉收货。" % [title, _item_name(int(r.output.id)), out_cnt, _fmt_time(dur)]])
+		else:
+			await host.show_text("", 0, [
+				"\\n<%s>原料已入炉，排了 %d 份「%s」（共出 %d 件），每份约 %s，炼好一份就能先取一份。" % [
+					title, batches, str(r.label), batches * out_cnt, _fmt_time(dur),
+				]
+			])
+	elif str(res.get("reason", "")) == "short":
+		await host.show_text("", 0, ["\\n<%s>手头原料还差些：%s。" % [title, "；".join(res.missing)]])
+	return false
+
+
+static func _run_active_slot(host, s: XState, map_id: int, slot: int, title: String, job: Dictionary) -> void:
+	var rec: Dictionary = RECIPES[str(job.recipe)]
+	var out_name := _item_name(int(rec.output.id))
+	var out_cnt := int(rec.output.count)
+	var rdy := ready_batches(job)
+	var pend := pending_batches(job)
+	if rdy > 0 and pend == 0:
+		var pick: int = await host.show_text_with_choices(
+			"", 0,
+			["\\n<%s>炉里 %d 份「%s」（共 %d 件）已全数炼好，趁热收走吧。" % [title, rdy, out_name, rdy * out_cnt]],
+			["开炉收货", "暂且留着"], 1
+		)
+		if pick == 0:
+			await _do_collect_msg(host, s, map_id, slot, title)
 		return
+	if rdy > 0 and pend > 0:
+		var pick: int = await host.show_text_with_choices(
+			"", 0,
+			["\\n<%s>炉里已炼好「%s」%d 份（共 %d 件），后头还有 %d 份在烧（下一份约 %s 后出炉）。" % [
+				title, out_name, rdy, rdy * out_cnt, pend, _fmt_time(next_ready_sec(job)),
+			]],
+			["先收已炼好的（%d 份）" % rdy, "停炉撤回余料（%d 份）" % pend, "再等等"], 2
+		)
+		if pick == 0:
+			await _do_collect_msg(host, s, map_id, slot, title)
+		elif pick == 1:
+			await _do_cancel_msg(host, s, map_id, slot, title)
+		return
+	# 尚无成品，正在烧制
+	var prompt := ""
+	if pend == 1:
+		prompt = "\\n<%s>正炼「%s ×%d」，约 %s 后出炉。" % [title, out_name, out_cnt, _fmt_time(next_ready_sec(job))]
+	else:
+		prompt = "\\n<%s>正炼「%s」（共 %d 份），下一份约 %s 后出炉（全数出炉约 %s）。" % [
+			title, out_name, pend, _fmt_time(next_ready_sec(job)), _fmt_time(remaining_sec(job)),
+		]
+	var pick: int = await host.show_text_with_choices("", 0, [prompt], ["再等等", "停炉撤料（如数退回）"], 0)
+	if pick == 1:
+		await _do_cancel_msg(host, s, map_id, slot, title)
+
+
+static func _do_collect_msg(host, s: XState, map_id: int, slot: int, title: String) -> void:
+	var res := collect_job(s, map_id, slot)
+	if bool(res.get("ok", false)):
+		var msg := "\\n<%s>已收下 %s ×%d。" % [title, str(res.name), int(res.count)]
+		if int(res.get("left_ready", 0)) > 0:
+			msg += "行囊盛不下更多，余下 %d 份暂留在炉里。" % int(res.left_ready)
+		elif int(res.get("left_pending", 0)) > 0:
+			msg += "炉里还有 %d 份照常炼着。" % int(res.left_pending)
+		await host.show_text("", 0, [msg])
+	elif str(res.get("reason", "")) == "bag_full":
+		await host.show_text("", 0, ["\\n<%s>行囊里这类物件装不下了，腾出空位再来开炉吧。" % title])
+
+
+static func _do_cancel_msg(host, s: XState, map_id: int, slot: int, title: String) -> void:
+	var res := cancel_job(s, map_id, slot)
+	if bool(res.get("ok", false)):
+		var msg := "\\n<%s>已熄火撤料，余下 %d 份原料已如数退回行囊。" % [title, int(res.cancelled_batches)]
+		if int(res.get("kept_ready", 0)) > 0:
+			msg += "炉里已炼好的 %d 份成品照旧替你留着，随时可取。" % int(res.kept_ready)
+		await host.show_text("", 0, [msg])
+	elif str(res.get("reason", "")) == "bag_full":
+		await host.show_text("", 0, ["\\n<%s>行囊装不下退回的原料，炉子先照常烧着，腾出空位再来停炉。" % title])
