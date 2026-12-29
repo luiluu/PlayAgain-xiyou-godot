@@ -264,7 +264,7 @@ static func _store(logic) -> Dictionary:
 	if logic == null:
 		return {}
 	if not logic.has_meta("xqiyin"):
-		logic.set_meta("xqiyin", {"fx": {}, "artifact_owner": null, "units": {}, "act": {}, "logs": [], "scroll_rule": "", "scale": 1.0, "depth": 0})
+		logic.set_meta("xqiyin", {"fx": {}, "eq": {}, "artifact_owner": null, "units": {}, "act": {}, "logs": [], "scroll_rule": "", "scale": 1.0, "depth": 0})
 	return logic.get_meta("xqiyin")
 
 
@@ -283,7 +283,9 @@ static func effects(logic, a) -> Dictionary:
 	var st := _store(logic)
 	if st.is_empty():
 		return fold(gear_effects(a))
-	if not st.fx.has(a):
+	var seen = st.eq.get(a)  # 上次算的时候身上那几件；战中换过就重算
+	if not st.fx.has(a) or seen != null and not XTianqiAffixBattle._same_equips(seen, a.equips):
+		st.eq[a] = a.equips.duplicate()
 		var list := gear_effects(a)
 		if is_same(st.artifact_owner, a):
 			var art := XTianqiQiyinGear.artifact(artifact_key(a))

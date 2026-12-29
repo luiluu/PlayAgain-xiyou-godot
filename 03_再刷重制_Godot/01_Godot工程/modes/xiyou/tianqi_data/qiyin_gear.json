@@ -57,7 +57,7 @@
    "star_moon": "每落 every_stars 颗星，下一颗换成「陨月」，伤害 ×mult",
    "star_pages": "落星是哪一系就记一页，集满 kinds 种不同的系时，敌方全体元素抗性 +value%（负数＝降低），turns 回合，然后清页",
    "random_unique": "揭开时从 pool 里随机刻上一条独有效果（other_weapons＝另外 12 把毕业武器）",
-   "single_skill_repeat": "单体技能 chance_pct% 概率再射一次（伤害 dmg_pct%）",
+   "single_skill_repeat": "单体伤害技能 chance_pct% 概率再射一次（伤害 dmg_pct%）",
    "skill_dmg_pct": "技能伤害 +value%",
    "execute_normal": "对生命低于 below_pct% 的普通敌人直接处决",
    "boss_low_hp_dmg_pct": "对首领生命低于 below_pct% 时伤害 +value%",
@@ -773,7 +773,7 @@
     {
      "code": "combo_hit_ramp_pct",
      "value": 5,
-     "text": "普攻每多打一套，后续伤害 +5%（至多 +15%）；只对普攻生效"
+     "text": "普攻每多打一套，后续伤害 +5%（至多 +15%，仅对普攻生效）"
     }
    ],
    "true_extra": [
@@ -1104,7 +1104,7 @@
      "code": "single_skill_repeat",
      "chance_pct": 33,
      "dmg_pct": 50,
-     "text": "单体技能 33% 概率再射一次（伤害 50%）"
+     "text": "单体伤害技能 33% 概率再射一次（伤害 50%）"
     }
    ],
    "costs": [

@@ -103,7 +103,7 @@ static func error_of(s: XState, target: Dictionary, slot: int, material: Diction
 	var e: Dictionary = theirs[idx]
 	var key := str(e.get("key", ""))
 	if T.is_action_rare(key):
-		return "再动、战技回响、魔法回响不可吸取"
+		return "「再动」「战技回响」「魔法回响」不可吸取"
 	var layer := str(T.affix(key).get("layer", ""))
 	if layer == "":
 		return "材料无此词条"

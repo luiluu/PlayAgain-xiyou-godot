@@ -25,7 +25,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_kinds_of, _echo_sources, _echo_cast, _roll_variant, _steal_cases, _steal_merge, _red_skill, _feather, _best_gear]:
+	for f in [_kinds_of, _echo_sources, _echo_cast, _roll_variant, _steal_cases, _steal_merge, _red_skill, _feather, _feather_myth, _best_gear, _bone_hands, _swap_gear, _xiangyun]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			f.call()
 	XState.current = null
@@ -49,12 +49,19 @@ func _kinds_of() -> void:
 	# 天剑、水淹七军（魔法类型但按物理结算）战技；投球术、豹魂之力（必中、卡面只吃魔攻）魔法；治疗、打自己人的没有
 	for c in [[311, "zhan"], [686, "zhan"], [103, "mo"], [5135, "mo"], [10123, "mo"], [4442, ""]]:
 		_check("kind.%d" % c[0], XTianqiEcho.kind_of(XDB.rec("Skills", c[0])) == c[1], [XDB.rec("Skills", c[0]).name, XTianqiEcho.kind_of(XDB.rec("Skills", c[0]))])
+	# 控制招、公式为 0 的（治疗大招、公共事件合击）不回响；带球灌篮只吃魔攻，归魔法
+	for c in [[5514, ""], [10292, ""], [543, ""], [162, "mo"]]:
+		_check("kind.%d" % c[0], XTianqiEcho.kind_of(XDB.rec("Skills", c[0])) == c[1], XTianqiEcho.kind_of(XDB.rec("Skills", c[0])))
+	# 说明里写「召唤」的普通伤害招能回响，真变身的不能
+	var a0 := _actor()
+	for c in [[1094, true], [160, true], [102, true], [315, true], [10146, false]]:
+		_check("recast_ok.%d" % c[0], XTianqiAffixBattle.can_recast_skill(null, a0, XDB.rec("Skills", c[0])) == c[1], c)
 	# 每一招改写过的伤害招都归得进一种，混合的也只归一种
 	var n := {"zhan": 0, "mo": 0}
 	var bad := []
 	for k in XTianqiSkills.data().skills:
 		var sk := XDB.rec("Skills", int(k))
-		if sk.is_empty() or not int(sk.damage.type) in [1, 5] or int(sk.scope) >= 7:
+		if sk.is_empty() or not int(sk.damage.type) in [1, 5] or int(sk.scope) >= 7 or int(k) in [5514, 10292, 543]:
 			continue
 		var kind := XTianqiEcho.kind_of(sk)
 		if n.has(kind):
@@ -71,7 +78,7 @@ func _echo_sources() -> void:
 		var rec: Dictionary = XDB.rec("Skills", key) if key is int else XTianqiSkills.gear_view(XGear.template(str(key).get_slice(":", 0), int(str(key).get_slice(":", 1))))
 		got[str(key)] = [XBattleLogic.again_in(rec.get("meta", {}), {"stypeId": 1}), XBattleLogic.again_in(rec.get("meta", {}), {"stypeId": 2})]
 	# 方案 A 表：狼堡科技十级、梦寻秘境、奔走之友两种都有；逆天难、魂海刻度、龙虎天师只有魔法
-	var want := {"5162": [0, 5], "5506": [5, 5], "10137": [0, 5], "8039": [0, 5], "armor:4110": [5, 5]}
+	var want := {"5162": [0, 5], "5506": [5, 5], "10137": [0, 5], "8039": [0, 5], "armor:4110": [5, 5], "4924": [10, 0]}
 	for i in 10:
 		want[str(4588 + i)] = [i / 2 + 1, i / 2 + 1]
 	_check("echo.sources", got == want, got)
@@ -150,7 +157,7 @@ func _heal_pct(attack: bool, segs: int, foes: int, speed := 100, echo := false) 
 	_dress(s, a, "dunfeng", ["lianji"] if speed > 100 else [], 4, list)
 	var lg := Dice.new()
 	lg.setup(_troop, s, XBattleRandom.create(XRandomStream.hex64(5)))
-	while lg.enemies.size() < 4:
+	while lg.enemies.size() < 5:
 		lg.enemies.append(XEnemy.new().setup(int(lg.enemies[0].enemy_id), 0, 100.0))
 	for i in lg.enemies.size():
 		var e: XEnemy = lg.enemies[i]
@@ -166,7 +173,11 @@ func _heal_pct(attack: bool, segs: int, foes: int, speed := 100, echo := false) 
 	a.add_param(2, 1e9)
 	a.param_mark_dirty()
 	a.param_refresh()
+	if attack and foes > 1:
+		L._d()["lianji_pct"] = speed - 200
 	var sk := _flat(a, segs) if attack else _skill(segs, 2 if foes > 1 or segs == 12 else 1)
+	if attack and foes > 1:
+		sk.scope = 2
 	a.hp = 1.0
 	lg.act(a, sk, lg.enemies[0])
 	var pct := (a.hp - 1.0) / a.mhp * 100.0
@@ -192,7 +203,8 @@ func _steal_cases() -> void:
 	for c in [["skill_1", false, 1, 1, 100, false, 10.0], ["skill_3", false, 3, 1, 100, false, 15.0], ["chen_16", false, 16, 1, 100, false, 47.5],
 			["aoe12_1", false, 12, 1, 100, false, 12.5], ["aoe12_3", false, 12, 3, 100, false, 37.5], ["aoe12_4", false, 12, 4, 100, false, 50.0],
 			["attack_300", true, 1, 1, 300, false, 30.0], ["fukong_5x250", true, 5, 1, 250, false, 50.0], ["attack_3_240", true, 3, 1, 240, false, 36.0],
-			["echo_1", false, 1, 1, 100, true, 12.5]]:
+			["echo_1", false, 1, 1, 100, true, 12.5],
+			["aoe_attack_1x300_5", true, 1, 5, 300, false, 20.0], ["aoe_attack_3x400_5", true, 3, 5, 400, false, 60.0]]:
 		var v := _heal_pct(c[1], c[2], c[3], c[4], c[5])
 		_check("steal." + c[0], absf(v - float(c[6])) < 0.05, [v, c[6]])
 
@@ -286,6 +298,94 @@ func _feather() -> void:
 			var est := XSmartAI.new(lg, a).tq_hits(a, rec)
 			got.append([_hits(lg, a, lg.act(a, rec, lg.enemies[0]), XRaven.FEATHER).size(), int(est)])
 	_check("feather.2_3", got == [[2, 2], [2, 2], [3, 3], [3, 3]], got)
+
+
+## 进出神话形态的当回合：实战、自动选招、敌我评估、卡面同一个数
+func _feather_myth() -> void:
+	var s := _state(XRaven.ACTOR)
+	XState.current = s
+	var a: XActor = s.actor(XRaven.ACTOR)
+	_dress(s, a, "dunfeng")
+	var lg := _fight(s, 88)
+	var rec := XDB.rec("Skills", XRaven.FEATHER)
+	var got := []
+	for myth in [0, 3, 0]:
+		XRaven._store()["myth"] = myth
+		var ev := XBattleEval.new(lg, a, lg.actors, lg.enemies)
+		var card := XTianqiSkillCategory._hits_of(rec, a)
+		var logs: Array = lg.act(a, rec, lg.enemies[0])
+		var again := logs.find_custom(func(x): return x is Dictionary and bool(x.get("recast", false)))  # 魂海刻度自带 5% 魔法回响，掷中会整招再放，只数首放
+		got.append([_hits(lg, a, logs if again < 0 else logs.slice(0, again), XRaven.FEATHER).size(), int(XSmartAI.new(lg, a).tq_hits(a, rec)), int(ev.hits_of(rec)), int(card.main)])
+	_check("feather.four_same", got == [[2, 2, 2, 2], [3, 3, 3, 3], [2, 2, 2, 2]], got)
+	var d := "\n".join(PackedStringArray(XTianqiSkills.spec(XRaven.FEATHER).desc))
+	_check("feather.desc", d.contains("打 2 段，神话形态时打 3 段") and not d.contains("合计"), d)
+
+
+## 双持：杀戮之骨在副手也给攻速和第 3 回合；普攻不是数骨那一招时照那一招自己的折扣
+func _bone_hands() -> void:
+	var a := _actor()
+	var s: XState = XState.current
+	for main in [true, false]:
+		_dress(s, a, "zhanfeng")
+		var bone := XGear.create("weapon", 1861, s)
+		a.equips[1] = a.equips[0] if main else bone
+		if main:
+			a.equips[0] = bone
+		a.refresh_passive()
+		a.param_mark_dirty()
+		a.read_touch()
+		var lg := _fight(s, 89)
+		var v := []
+		for t in 4:
+			lg.turn = t + 1
+			v.append(L.speed(a, a.attack_skill()))
+			if t == 2:
+				v.append(L.disc_pct(a, {"id": 3930}))
+			lg.act(a, a.attack_skill(), lg.enemies[0])
+		_check("bone.%s" % ("main" if main else "off"), a.attack_skill_id() == 4722 and L.gear_pct(a) == 100 and v == [15000, 15000, 20000, 10, 15000], [a.attack_skill_id(), L.gear_pct(a), v])
+
+
+## 战中换装：红印摘下、戴上当场生效；普通人和战中换东西的三个人（屠苏、甚尔、宿傩）各一遍
+func _swap_gear() -> void:
+	for id in [_weak()[0], XTusu.ACTOR, XToji.ACTOR, XSukuna.ACTOR]:
+		var s := _state(id)
+		XState.current = s
+		var a: XActor = s.actor(id)
+		_dress(s, a, "zhanfeng")
+		var zf = a.equips[0]
+		var red := _red_weapon()
+		var got := []
+		for start in [true, false]:
+			a.equips[0] = zf
+			a.equips[1] = red if start else null
+			a.param_mark_dirty()
+			a.read_touch()
+			var lg := _fight(s, 90)
+			got.append([L.gear_pct(a), XTianqiQiyinEffects._has(lg, a, "extra_hits")])
+			a.equips[1] = null if start else red
+			a.param_mark_dirty()
+			a.read_touch()
+			got.append([L.gear_pct(a), XTianqiQiyinEffects._has(lg, a, "extra_hits")])
+		_check("swap.%d" % id, got == [[100, true], [50, false], [50, false], [100, true]], got)
+
+
+## 斧头帮主心法「万象灰烬」：学到的那版「金箍」祥云换成战技回响 +10%，卡面、状态页、结算同一个数
+func _xiangyun() -> void:
+	var a := _actor()
+	var s: XState = XState.current
+	_dress(s, a, "")
+	var base := [XTianqiEcho.chance(a, "zhan"), XTianqiEcho.chance(a, "mo")]
+	a.learn_skill(4924)
+	a.refresh_passive()
+	var now := [XTianqiEcho.chance(a, "zhan"), XTianqiEcho.chance(a, "mo")]
+	var page := XStatusPage.global_bonuses(a).filter(func(r): return str(r[0]).contains("回响"))
+	var card := "\n".join(PackedStringArray(XTianqiSkills.spec(4924).desc)) + "\n" + "\n".join(PackedStringArray(XTianqiSkills.spec(4905).desc))
+	a.forget_skill(4924)
+	a.refresh_passive()
+	_check("xiangyun.chance", base == [0.0, 0.0] and now == [10.0, 0.0] and page == [["战技回响", "10%"]], [base, now, page])
+	_check("xiangyun.card", card.contains("祥云（战技回响 +10%）") and card.contains("「祥云」变为战技回响 +10%"), card)
+	var c := _cast(311, 0, 0, 0.099, 4924)
+	_check("xiangyun.cast", c.echoes == 1 and c.rolls == 1 and _cast(311, 0, 0, 0.101, 4924).echoes == 0, c)
 
 
 ## 两件同戴取高的那份（逐对）；杀戮之骨按当下实际值：平时五成、第 3 回合全额

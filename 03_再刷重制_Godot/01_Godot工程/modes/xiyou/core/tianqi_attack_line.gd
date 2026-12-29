@@ -121,7 +121,7 @@ static func disc_pct(a, skill: Dictionary) -> int:
 	var r := int(_row(a).get("extra_pct", 100))
 	var e := _replace_row(int(skill.get("id", 0)))
 	if _replace_applies(a, e):
-		var bone := XTianqiAbyssWeapons.bone_pct(a)
+		var bone := XTianqiAbyssWeapons.bone_pct(a, skill)
 		r = mini(r, bone if bone > 0 else int(e.get("extra_pct", 100)))
 	return r
 

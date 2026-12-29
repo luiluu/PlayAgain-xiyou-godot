@@ -203,7 +203,7 @@ func _test_recast_rules() -> void:
 	var logs := XTianqiAffixBattle.end_action(L, a, sk)
 	var hits := logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit")
 	_check("recast_sum_single_roll_full_hits", hits.size() == 3 and is_equal_approx(a.mp, mp0) and is_equal_approx(float(a.cooldowns.get(int(sk.id), 0.0)), 3.0),
-		[hits.size(), XTianqiAffixBattle._pv(a, "recast:zhan"), XTianqiSkills.again_use(a, sk), XTianqiAffixBattle.can_recast_skill(L, a, sk), a.mp, mp0])
+		[hits.size(), XTianqiAffixBattle._pv(a, "recast:mo"), XTianqiSkills.again_use(a, sk), XTianqiAffixBattle.can_recast_skill(L, a, sk), a.mp, mp0])
 	# roll=0.36 >= 0.35 -> 不触发
 	L.fixed_roll = 0.36
 	XTianqiAffixBattle.begin_action(L, a, sk)

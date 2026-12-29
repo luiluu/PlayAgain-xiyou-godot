@@ -279,33 +279,74 @@ func _one() -> XActor:
 	return XState.current.actor(id)
 
 
-## 三个敌人、一个残血，随机三目标 × 300%：每套重抽还活着的，不再整套浪费。序列和非序列各 10 个种子
-func _repick_sets() -> void:
+## 三个敌人里 weak 个只剩 1 血，出一次 kind（plain 非序列、seq 带 IMMORTAL 的序列、real 真实武器 1887 → 2802，三目标 × 300%）。返回 [[敌人, 伤害, 没中], …]
+func _three(kind: String, weak: int, alone: bool, sd: int) -> Dictionary:
 	var a := _one()
 	var s: XState = XState.current
-	for seq in [false, true]:
+	_dress(s, a, "dunfeng", ["lianji"], 4, [COMBO])
+	if kind == "real":
+		a.equips[0] = XGear.create("weapon", 1887, s)
+		XTianqiAffixRoll.set_affixes(a.equips[0], [COMBO])
+		a.refresh_passive()
+		a.param_mark_dirty()
+		a.read_touch()
+	var lg := _fight(s, sd)
+	while lg.enemies.size() < 3:
+		lg.enemies.append(XEnemy.new().setup(int(lg.enemies[0].enemy_id), 0, 100.0))
+	for i in lg.enemies.size():
+		var e: XEnemy = lg.enemies[i]
+		e.add_param(0, 1e12)
+		e.param_mark_dirty()
+		e.recover_all()
+		e.hp = 1.0 if i < weak else e.mhp
+		if alone and i > 0 or i >= 3:
+			e.hp = 0.0
+			e.state_ids.append(1)
+	var sk := _flat(a) if kind == "real" else _flat(a, 1)
+	if kind != "real":
+		sk.scope = 5
+	if kind == "seq":
+		sk.yepSeq = {"setup": [["IMMORTAL", ["TARGETS", "TRUE"]]], "whole": [], "target": [["ACTION EFFECT"]], "follow": [], "finish": [["IMMORTAL", ["TARGETS", "FALSE"]]]}
+	var h := _hits(lg, a, lg.act(a, sk, lg.enemies[0]), int(sk.id))
+	return {"h": h, "id": int(sk.id), "clean": not lg.enemies.any(func(e): return e.immortal), "dead": lg.enemies.slice(0, 3).filter(func(e): return e.is_dead()).size()}
+
+
+## 第 k 套（0 起，每套 per 段）打了哪些敌人
+static func _sets_of(h: Array, foe: int, per: int) -> Array:
+	var out := []
+	for i in h.size():
+		if h[i][0] == foe and not out.has(i / per):
+			out.append(i / per)
+	return out
+
+
+## 每套只从血量大于 0 的敌人里抽：残血敌只在它活着的那一套受击，全死、只剩一个残血都不多打
+func _repick_sets() -> void:
+	for kind in ["plain", "seq", "real"]:
+		var per := 9 if kind == "real" else 3  # 一套：三个目标，霸王连斩每个 3 段
 		var rows := []
 		for sd in range(101, 111):
-			_dress(s, a, "dunfeng", ["lianji"], 4, [COMBO])
-			var lg := _fight(s, sd)
-			while lg.enemies.size() < 3:
-				lg.enemies.append(XEnemy.new().setup(int(lg.enemies[0].enemy_id), 0, 100.0))
-			for e in lg.enemies.slice(1):
-				e.add_param(0, 1e12)
-				e.param_mark_dirty()
-				e.recover_all()
-				e.hp = e.mhp
-			lg.enemies[0].hp = 1.0
-			var sk := _flat(a, 1)
-			sk.scope = 5
-			if seq:
-				sk.yepSeq = {"setup": [["IMMORTAL", ["TARGETS", "TRUE"]]], "whole": [], "target": [["ACTION EFFECT"]], "follow": [], "finish": [["IMMORTAL", ["TARGETS", "FALSE"]]]}
-			var h := _hits(lg, a, lg.act(a, sk, lg.enemies[0]), int(sk.id))
-			var low := h.filter(func(x): return x[0] == 0).size()
-			rows.append([sd, h.size(), low])
-			_check("repick.%s.%d.clean" % ["seq" if seq else "plain", sd], not lg.enemies.any(func(e): return e.immortal) and (low == 0 or lg.enemies[0].is_dead()))
-		# 第一套里抽中残血两次、三次才会少打（同一套内倒了照原招跳过），后两套 6 段必定打满
-		_check("repick.%s.later_sets_full" % ("seq" if seq else "plain"), rows.all(func(r): return r[1] >= 7), rows)
+			var r := _three(kind, 1, false, sd)
+			var h: Array = r.h
+			rows.append([sd, h.size(), _sets_of(h, 0, per), r.clean, r.dead, r.id])
+		if kind == "plain":  # 倒了的目标当套跳过，段数会少，按下数看
+			_check("repick.plain.weak_once", rows.all(func(x): return x[1] >= 7 and x[3]), rows)
+		else:
+			_check("repick.%s.weak_one_set" % kind, rows.all(func(x): return x[1] == per * 3 and x[2].size() <= 1 and x[3] and x[4] == x[2].size()) and rows.any(func(x): return x[2].size() == 1), rows)
+		var low := []
+		for sd in range(101, 111):
+			low.append(_three(kind, 1, false, sd).h.filter(func(x): return x[0] == 0).size())
+		_check("repick.%s.weak_hits" % kind, low.all(func(n): return n <= (1 if kind == "plain" else per)), low)
+		var all := []
+		var one := []
+		for sd in [101, 102, 103]:
+			var r := _three(kind, 3, false, sd)
+			all.append([r.h.size(), _sets_of(r.h, 0, per).size(), _sets_of(r.h, 1, per).size(), _sets_of(r.h, 2, per).size(), r.dead])
+			one.append(_three(kind, 1, true, sd).h.size())
+		_check("repick.%s.all_weak" % kind, all.all(func(x): return x[1] <= 1 and x[2] <= 1 and x[3] <= 1 and x[4] == 3 and x[0] <= per * 3), all)
+		_check("repick.%s.last_weak_one_set" % kind, one.all(func(n): return n == (1 if kind == "plain" else per)), one)
+	var a := _one()
+	var s: XState = XState.current
 	# 尾击也重抽：200%＋40%，份额仍是最后三段
 	_dress(XState.current, a, "", ["lianji"], 3)
 	var lg2 := _fight(s, 104)
@@ -315,6 +356,18 @@ func _repick_sets() -> void:
 	var top := 0.0
 	for x in h2:
 		top = maxf(top, x[1])
+	# 三个残血、第一套全打倒：尾击不打
+	_dress(s, a, "", ["lianji"], 3)
+	var lg3 := _fight(s, 104)
+	for i in lg3.enemies.size():
+		lg3.enemies[i].hp = 1.0 if i == 0 else 0.0
+		if i > 0:
+			lg3.enemies[i].state_ids.append(1)
+	var sk3 := _flat(a, 1)
+	sk3.scope = 5
+	sk3.yepSeq = {"setup": [["IMMORTAL", ["TARGETS", "TRUE"]]], "whole": [], "target": [["ACTION EFFECT"]], "follow": [], "finish": [["IMMORTAL", ["TARGETS", "FALSE"]]]}
+	var h3 := _hits(lg3, a, lg3.act(a, sk3, lg3.enemies[0]), int(sk3.id))
+	_check("repick.tail_none_left", h3.size() == 3, h3)
 	_check("repick.tail_last", h2.size() == 6 and h2.slice(0, 3).all(func(x): return x[1] > top * 0.75) and h2.slice(3).all(func(x): return x[1] < top * 0.55), h2)
 
 
@@ -359,12 +412,13 @@ func _tusu() -> void:
 	var a := _one()
 	var s: XState = XState.current
 	var got := []
-	for c in [["", [], 4], ["", ["lianji"], 3], ["dunfeng", ["lianji"], 4]]:
+	for c in [["", [], 4], ["", ["lianji"], 3], ["", ["lianji"], 4]]:
 		_dress(s, a, c[0], c[1], c[2])
 		var lg := _fight(s, 95)
 		var sk := a.attack_skill()
-		got.append(snappedf(XTusu._preview(lg, a, sk, lg.enemies[0]) / XTusu._preview(lg, a, sk.merged({"id": 1}, true), lg.enemies[0]) * L.effective(a, sk, 1.0), 0.01))
-		_check("tusu.%d" % got.size(), is_equal_approx(L.effective(a, sk, 1.0), [1.0, 1.5, 2.0][got.size() - 1]) and XTusu._preview(lg, a, sk, lg.enemies[0]) > 0.0, got)
+		var one := float(XDamage.calculate(sk, a, lg.enemies[0], {"preview": true, "critical": false, "vars": lg.vars()}).value)
+		got.append(snappedf(XTusu._preview(lg, a, sk, lg.enemies[0]) / one, 0.01))
+	_check("tusu.preview_rate", got == [1.0, 1.5, 2.0], got)
 
 
 ## 李逍遥带外源攻速仍走合并演出，逐段比例不丢

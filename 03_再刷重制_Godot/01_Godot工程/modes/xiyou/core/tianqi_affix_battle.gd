@@ -658,7 +658,7 @@ static func before_apply(logic, u, _skill: Dictionary, t) -> void:
 
 
 ## 吸血效率（T978，D563）：三个数只在这里。每一段单独算，回血和单段上限都乘同一个效率；
-## 普攻每一整套的第一段、技能对每个敌人的第一段按 first，后面的段按 later；全体、多目标的技能再除以 group；
+## 普攻每一整套的第一段、技能对每个敌人的第一段按 first，后面的段按 later；全体、多目标的招（普攻、技能都算）再除以 group；
 ## 回响和定向再放、反击、补射、追击一律按 later。尾击的份额另乘在上限上（XTianqiAttackLine.tail_share，伤害本来就按份额）
 const STEAL_EFF := {"first": 100, "later": 25, "group": 3}
 const WEAPON_STEAL_SKILLS := [344]  # 名刀饮血换上的普攻；别的自带吸取的招不归这条管
@@ -683,7 +683,7 @@ static func steal_seg(logic, u, skill: Dictionary, t) -> Dictionary:
 				f.stole[key] = true
 				pct = STEAL_EFF.first
 		var eff := pct / 100.0
-		if not attack and int(skill.get("scope", 1)) in [2, 4, 5, 6]:
+		if int(skill.get("scope", 1)) in [2, 4, 5, 6]:
 			eff /= STEAL_EFF.group
 		logic._steal_seg = {"eff": eff, "used": 0.0}
 	return logic._steal_seg
@@ -773,7 +773,7 @@ static func _extra_cast_key(logic, u, skill: Dictionary) -> String:
 static func can_recast_skill(logic, u, skill) -> bool:
 	if not (u is XActor) or not (skill is Dictionary) or skill.is_empty():
 		return false
-	if u.is_attack(skill) or logic.is_item(skill) or skill.has("tianqi_horseman"):
+	if u.is_attack(skill) or XBattleLogic.is_item(skill) or skill.has("tianqi_horseman"):
 		return false
 	var id := int(skill.get("id", 0))
 	if id <= 0 or id == XBattleLogic.GUARD_SKILL:
@@ -799,11 +799,9 @@ static func can_recast_skill(logic, u, skill) -> bool:
 	var full_text := "\n".join(PackedStringArray(desc_parts))
 	if full_text.contains("每场一次") or full_text.contains("每场战斗只能") or full_text.contains("每场限"):
 		return false
-	if full_text.contains("变身") or full_text.contains("召唤") or full_text.contains("Summon"):
-		return false
 	var dmg_type := int(skill.get("damage", {}).get("type", 0))
-	if dmg_type == 0:
-		for kw in ["领域", "形态", "真身", "觉醒", "解放", "切换"]:
+	if dmg_type == 0:  # 只看不带伤害的招；带伤害又变身的只有「解放·黑龙」，每场一次，上面拦了
+		for kw in ["变身", "召唤", "Summon", "领域", "形态", "真身", "觉醒", "解放", "切换"]:
 			if full_text.contains(kw):
 				return false
 	return true

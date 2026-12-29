@@ -1,4 +1,4 @@
-extends "res://tests/t766_xiaoyao_lag.gd"
+extends "res://tests/tools/t766_xiaoyao_lag.gd"
 ## 【cc·T977】李逍遥 10753 带外源攻速（自带＋道法连击＋指虎＝400%）打 4 个敌人，合并演出开／关各量一次帧数
 
 

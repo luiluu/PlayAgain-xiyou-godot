@@ -74,7 +74,7 @@ func _run() -> void:
 
 	var w466_rows := XTianqiGearCard.attack_rows(str(XDB.rec("Weapons", 466).get("note", "")), a0)
 	var w466_txt := "\n".join(w466_rows.map(func(r): return str(r.get("text", ""))))
-	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 450% 生命，每段至多回复最大生命的 10%，和词条吸血合占这一份"), w466_txt)
+	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 450% 生命，每段至多回复最大生命的 10%（与词条吸血共用上限）"), w466_txt)
 
 	# ---- 3. 场景三：词条（≥3 处 ＋ 吸血短行不加括号、详情/Y展开两层封顶与回退开关） ----
 	var sr_line := XTianqiAffixText.line("state_resist", 4, "perfect")
@@ -83,11 +83,11 @@ func _run() -> void:
 	var ls_line := XTianqiAffixText.body("lifesteal", 4, "perfect")
 	var ls_detail := XTianqiAffixText.detail("lifesteal", 4, "perfect")
 	_check("affix_lifesteal_short_no_paren", ls_line == "造成伤害的 6% 回复生命" and not ls_line.contains("（") and not ls_line.contains("("), ls_line)
-	_check("affix_lifesteal_detail_two_caps", ls_detail.contains("至多回复最大生命的 10%") and ls_detail.contains("普攻全额，多段的后续段 25%"), ls_detail)
+	_check("affix_lifesteal_detail_two_caps", ls_detail.contains("至多回复最大生命的 10%") and ls_detail.contains("普攻首段全额，多段后续、回响、反击与追击按 25%"), ls_detail)
 	var mock_gear := {"id": 1, "tianqi_affixes": [{"key": "lifesteal", "tier": 4, "grade": "perfect"}]}
 	var y_rows := XTianqiAffixText.detail_rule_rows(mock_gear)
 	var y_txt := "\n".join(y_rows)
-	_check("affix_lifesteal_y_expand", y_txt.contains("至多回复最大生命的 10%") and y_txt.contains("普攻全额，多段的后续段 25%"), y_txt)
+	_check("affix_lifesteal_y_expand", y_txt.contains("至多回复最大生命的 10%") and y_txt.contains("普攻首段全额，多段后续、回响、反击与追击按 25%"), y_txt)
 
 	var orb8 := str(XTianqiOrbSets.SETS[8].get("effect_tpl", ""))
 	var dichen := str(XTianqiBrand.data().get("realm", {}).get("branches", [])[0].get("list", [])[0].get("link", ""))

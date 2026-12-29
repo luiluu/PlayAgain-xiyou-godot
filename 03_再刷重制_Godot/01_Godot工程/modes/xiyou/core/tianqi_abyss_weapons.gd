@@ -607,14 +607,27 @@ static func blocks(logic, u, skill: Dictionary) -> bool:
 	return (silent(logic, u) or int(_unit(st, u).silent_turn) == int(logic.turn)) and XTianqiSkillCategory.tier_of(u, int(skill.get("id", 0))) == "tianji"
 
 
+## 杀戮之骨那一行：主手、副手拿着都算（副手也会把普攻换成它那一招）；没拿为空。别的特效仍只认主手
+static func bone_row(a) -> Dictionary:
+	if not (a is XActor) or not on():
+		return {}
+	for i in range(1 if a._cat_bare else 0, mini(2, a.equips.size())):
+		var e = a.equips[i]
+		if e is Dictionary and str(e.get("kind", "")) == "weapon" and not XTianqiGear.borrowed_base(e):
+			var r := row(int(e.get("base", e.get("id", 0))))
+			if str(r.get("effect", {}).get("code", "")) == "count_bone":
+				return r
+	return {}
+
+
 ## 装备池里杀戮之骨那一条（XTianqiAttackLine.gear_pct）
 static func attack_times(a) -> int:
-	return int(held(a).get("attack_times", 0))
+	return int(bone_row(a).get("attack_times", 0))
 
 
 ## 数骨：现在普攻算连续第几回合（到第 3 回合重新数）
 static func bone_stage(logic, a) -> int:
-	var c := fx(a, "count_bone")
+	var c: Dictionary = bone_row(a).get("effect", {})
 	var st := _st(logic)
 	if c.is_empty() or st.is_empty():
 		return 0
@@ -624,10 +637,11 @@ static func bone_stage(logic, a) -> int:
 	return int(un.bone) % int(c.turns) + 1 if int(un.bone_turn) == int(logic.turn) - 1 and int(un.bone) > 0 else 1
 
 
-## XTianqiAttackLine.disc_pct：第 3 回合外源攻击速度按几成；0＝照原来的折扣
-static func bone_pct(a) -> int:
-	var c := fx(a, "count_bone")
-	return int(c.full) if not c.is_empty() and bone_stage(XAlienBattle.active_logic(), a) == int(c.turns) else 0
+## XTianqiAttackLine.disc_pct：第 3 回合外源攻击速度按几成；0＝照原来的折扣。只管它自己换上的那一招
+static func bone_pct(a, skill: Dictionary) -> int:
+	var r := bone_row(a)
+	var c: Dictionary = r.get("effect", {})
+	return int(c.full) if not c.is_empty() and int(skill.get("id", 0)) == int(r.replace_attack) and bone_stage(XAlienBattle.active_logic(), a) == int(c.turns) else 0
 
 
 # ---- 无视抗性、对护盾加伤 ----
@@ -809,6 +823,7 @@ static func act_end(logic, started: bool, skipped: bool) -> Array:
 	var logs := _take_logs(st)  # 护佑挡下的
 	if int(f.weak) > 0 and not skipped:
 		st.weak.erase(u)
+	_count_bone(logic, st, f, started and not skipped)
 	if e.is_empty() or not started or skipped or u.is_dead() or not on(logic.state) or fx(u, str(e.code)).is_empty():
 		return logs
 	if bool(f.guarded):
@@ -829,6 +844,17 @@ static func act_end(logic, started: bool, skipped: bool) -> Array:
 			logs.append_array(_strike(logic, u, row[0], float(row[1]), str(held(u).effect_name)))
 	_after(logic, st, un, f, first)
 	return logs
+
+
+## 数骨：普攻接着数，放别的招从头数。不看主手特效，副手拿着也数
+static func _count_bone(logic, st: Dictionary, f: Dictionary, acted: bool) -> void:
+	var u = f.u
+	if not acted or u.is_dead() or bool(f.guarded) or not bool(f.ran) or XBattleLogic.is_item(f.skill) or bone_row(u).is_empty():
+		return
+	var un := _unit(st, u)
+	un.bone = bone_stage(logic, u) if is_attack(u, f) else 0
+	if un.bone > 0:
+		un.bone_turn = int(logic.turn)
 
 
 ## 追加打完之后：上状态、换锁定、积层
@@ -853,12 +879,6 @@ static func _after(logic, st: Dictionary, un: Dictionary, f: Dictionary, first: 
 		"dragon_bite":
 			if not f.hits.is_empty() and (un.bite == null or not f.hits.has(un.bite)):
 				un.bite = f.hits.keys()[0]
-		"count_bone":
-			if is_attack(u, f):
-				un.bone = bone_stage(logic, u)
-				un.bone_turn = turn
-			else:
-				un.bone = 0
 		"shatter":
 			if not f.hits.is_empty() and int(un.layer_turn) != turn:
 				un.layer_turn = turn

@@ -949,7 +949,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
     ls_dt = x.detail('lifesteal', 4, 'perfect')
-    check('吸血写出每段 10% 上限、后续段 25%、群体三分之一（T978）', all(w in ls_dt for w in ('至多回复最大生命的 10%', '普攻全额', '后续段 25%', '群体招再折成三分之一')), ls_dt)
+    check('吸血写出每段 10% 上限、后续段 25%、群体三分之一（T978）', all(w in ls_dt for w in ('至多回复最大生命的 10%', '普攻首段全额', '按 25%', '群体再按三分之一')), ls_dt)
     for v, w in (('zhan', '战技回响'), ('mo', '魔法回响')):  # T978：再释放拆成两种回响
         check('回响短行 ' + w, x.line('recast', 4, 'perfect', {'variant': v}).endswith(w + ' +15%'), x.line('recast', 4, 'perfect', {'variant': v}))
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))

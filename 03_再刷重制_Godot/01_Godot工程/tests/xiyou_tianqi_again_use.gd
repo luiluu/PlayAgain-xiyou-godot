@@ -19,6 +19,7 @@ const EXPECT := {
 	4588: ["AgainUseAll", 1], 4589: ["AgainUseAll", 1], 4590: ["AgainUseAll", 2], 4591: ["AgainUseAll", 2], 4592: ["AgainUseAll", 3],
 	4593: ["AgainUseAll", 3], 4594: ["AgainUseAll", 4], 4595: ["AgainUseAll", 4], 4596: ["AgainUseAll", 5], 4597: ["AgainUseAll", 5],
 	5162: ["AgainUseMf", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5], 8039: ["AgainUseMf", 5],
+	4924: ["AgainUseZj", 10],  # T978：斧头帮主「万象灰烬」学到的那版「金箍」，祥云换成战技回响
 	"armor:4110": ["AgainUseAll", 5],  # T928 奔走之友
 }
 const ATTACK := 1
@@ -101,7 +102,7 @@ func _table() -> void:
 	keys.sort()
 	var want := EXPECT.keys().map(func(k): return str(k))
 	want.sort()
-	_check("table_is_the_15", keys == want and keys.size() == 15, [keys.size(), keys])
+	_check("table_is_the_16", keys == want and keys.size() == 16, [keys.size(), keys])
 	var bad := []
 	for k in EXPECT:
 		if k is int:

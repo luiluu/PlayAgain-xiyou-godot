@@ -699,7 +699,7 @@ static func attack_rows(note: String, actor) -> Array:
 				pct /= XTianqiNoX6.enemy_unit()
 			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
 			if XTianqiAffixBattle.WEAPON_STEAL_SKILLS.has(sid):
-				steal_txt += "，每段至多回复最大生命的 %s%%，和词条吸血合占这一份" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
+				steal_txt += "，每段至多回复最大生命的 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
 			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:

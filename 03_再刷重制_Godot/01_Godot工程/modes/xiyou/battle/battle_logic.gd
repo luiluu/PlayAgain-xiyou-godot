@@ -3254,9 +3254,13 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	return logs
 
 
-## 随机多目标的普攻再抽一套：没有活着的敌人、出手者倒了就不抽
+## 随机多目标的普攻再抽一套：只从血量大于 0 的敌人里抽，没有就不抽。打到 0 血还挂着 IMMORTAL、等收尾倒下的仍算活着，抽的时候先不放进名单
 func _repick(u: XBattler, skill: Dictionary, chosen: XBattler, forcing: bool) -> Array:
-	return [] if u.is_dead() or alive(enemies).is_empty() else _guided_targets(u, skill, chosen, forcing)
+	var all := enemies
+	enemies = alive(all).filter(func(e): return e.hp > 0.0)
+	var out := [] if u.is_dead() or enemies.is_empty() else _guided_targets(u, skill, chosen, forcing)
+	enemies = all
+	return out
 
 
 ## 首放和再放共用的出手段（T826 R1）。extra＝每个目标最后几段是多打的，逐段比例（T863；斩风 0.5）、_per_target＝targets 里每个目标连着几份；
