@@ -132,7 +132,7 @@
 
 ## 云端
 
-- 全员 155+ 人自动战斗普查走云端量数：`t984-audit155`（run `https://github.com/luiluu/xiyou/actions/runs/52607524529` 对应运行号 `52607524529`，11/12 片完成 143 人；第 12 片 15 人因 183 号空上下文问题修复后本机补跑完成，0 报错）；日志仅打编号与数字，收数后已由 `云端量数.py` 自动删除 `ci-bench/t984-audit155` 分支与附件（`git ls-remote github 'refs/heads/ci-bench/t984*'` 为空）。
+- 全员 155+ 人自动战斗普查走云端量数：`t984-audit155`（run `https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52607524529`，11/12 片完成 143 人；第 12 片 15 人因 183 号空上下文问题修复后本机补跑完成，0 报错）；日志仅打编号与数字，收数后已由 `云端量数.py` 自动删除 `ci-bench/t984-audit155` 分支与附件（`git ls-remote github 'refs/heads/ci-bench/t984*'` 为空）。
 - 没跑云端选测：本分支只加测试台和开发环境脚本，不改任何游戏逻辑与正式数据；已跑完四组台子单种子实跑、严格门禁测试、盲验脚本、`语法检查.py`（1804 个 `.gd`，0 问题）与 `发行空壳.py check`。
 
 ## 待交叉核查
