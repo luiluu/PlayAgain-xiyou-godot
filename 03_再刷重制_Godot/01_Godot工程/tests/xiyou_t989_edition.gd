@@ -45,6 +45,7 @@ func _run() -> void:
 	_one_switch()
 	_lock()
 	_update()
+	_registry()
 	_transfer()
 	await _title_flow()
 	as_edition("", false)
@@ -83,10 +84,12 @@ func _presets() -> void:
 		if s.ends_with(".options"):
 			continue
 		var pname := str(cfg.get_value(s, "name"))
-		var feats := str(cfg.get_value(s, "custom_features", "")).split(",")
+		var feats := Array(str(cfg.get_value(s, "custom_features", "")).split(",")).map(func(x): return x.strip_edges())
 		var is_q := pname.ends_with("启封")
 		qifeng += int(is_q)
 		check("feature_only_on_qifeng " + pname, feats.has("qifeng_edition") == is_q)
+		if is_q or pname.ends_with("发行"):
+			check("release_feature " + pname, feats.has("tianqi_release"), feats)
 		var path := str(cfg.get_value(s, "export_path"))
 		check("export_path_unique " + pname, not paths.has(path) and not (is_q and path.contains(":")))
 		paths[path] = true
@@ -178,6 +181,63 @@ func _update() -> void:
 	DirAccess.remove_absolute(path)
 
 
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+## 更新目录里躺着另一版的登记（T989 核查 P2-2）：不提示重启、退回不动它、登记自己的不把它带进 prev，它的文件原样留着
+func _registry() -> void:
+	var saved := [XUpdateInstall.dir, XUpdateInstall.save_dir, BootPatchScript.result]
+	XUpdateInstall.dir = DIR.path_join("updates")
+	XUpdateInstall.save_dir = DIR.path_join("no_saves")
+	BootPatchScript.result = {"loaded": false, "reason": "", "code": 0, "base": 0}
+	DirAccess.make_dir_recursive_absolute(XUpdateInstall.dir)
+	var base := XUpdateClient.base_code()
+	var state := XUpdateInstall.state_path()
+	for pair in [["qifeng", ""], ["", "qifeng"]]:
+		for confirmed in [false, true]:
+			var tag := " %s 里有「%s」confirmed=%s" % [pair[0], pair[1], confirmed]
+			ReleaseEntry.edition = pair[0]
+			var other := {"file": "patch_other.pck", "sha256": "0".repeat(64), "size": 1, "base": base, "code": base + 5, "confirmed": confirmed, "boots": 0,
+				"prev": {"file": "patch_other_prev.pck", "sha256": "0".repeat(64), "size": 1, "base": base, "code": base + 4}}
+			if pair[1] != "":
+				other["edition"] = pair[1]
+				other["prev"]["edition"] = pair[1]
+			var text := JSON.stringify(other)
+			_write(state, text)
+			for n in ["patch_other.pck", "patch_other_prev.pck"]:
+				_write(XUpdateInstall.dir.path_join(n), "x")
+			check("other_not_pending" + tag, XUpdateInstall.pending_code() == 0 and XUpdateInstall.registered_code() == 0)
+			check("other_not_rolled_back" + tag, XUpdateInstall.rollback() == 0 and XUpdateInstall.rollback(true) == 0)
+			check("other_untouched" + tag, FileAccess.get_file_as_string(state) == text)
+			# 登记自己的两次：第一次没有上一份，第二次上一份是自己的
+			for i in [1, 2]:
+				var name := XUpdateInstall.file_name(base, base + i)
+				var path := XUpdateInstall.dir.path_join(name)
+				_write(path, "own%d" % i)
+				check("register %d" % i + tag, XUpdateInstall.register({"code": base + i, "size": 4, "sha256": FileAccess.get_sha256(path)}, base))
+				var st: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(state))
+				check("own_edition %d" % i + tag, str(st.get("edition", "")) == pair[0] and st.has("edition") == (pair[0] != ""))
+				if i == 1:
+					check("other_not_in_prev" + tag, st.get("prev") == null)
+					st["confirmed"] = true
+					_write(state, JSON.stringify(st))
+				else:
+					check("own_prev" + tag, st["prev"] is Dictionary and int(st["prev"]["code"]) == base + 1 and str(st["prev"].get("edition", "")) == pair[0])
+			check("own_pending" + tag, XUpdateInstall.pending_code() == base + 2)
+			check("own_rollback" + tag, XUpdateInstall.rollback() == base + 1)
+			check("other_kept" + tag, FileAccess.get_file_as_string(XUpdateInstall.dir.path_join("active.other.json")) == text
+				and FileAccess.file_exists(XUpdateInstall.dir.path_join("patch_other.pck")) and FileAccess.file_exists(XUpdateInstall.dir.path_join("patch_other_prev.pck")))
+			XUpdateInstall._remove_dir(XUpdateInstall.dir)
+			DirAccess.make_dir_recursive_absolute(XUpdateInstall.dir)
+	XUpdateInstall._remove_dir(XUpdateInstall.dir)
+	XUpdateInstall.dir = saved[0]
+	XUpdateInstall.save_dir = saved[1]
+	BootPatchScript.result = saved[2]
+
+
 func _transfer() -> void:
 	var xiyou := XState.new_game_blank()
 	xiyou.add_actor(1)
@@ -201,12 +261,19 @@ func _transfer() -> void:
 	check("qifeng_file_name", XSaveTransfer.file_name(1, true).begins_with("再刷天启篇_启封_存档01_"))
 	var got := XSaveTransfer.read_import(files["qifeng"])
 	check("qifeng_reads_qifeng", got.has("data") and XSaveTransfer.import_to(2, got.data) == "")
-	check("qifeng_rejects_xiyou", XSaveTransfer.read_import(files["xiyou"]).has("error"))
+	check("qifeng_rejects_xiyou", XSaveTransfer.read_import(files["xiyou"]).get("error") == XSaveTransfer.NOT_QIFENG_TEXT)
 	# 没包外层的裸西游档：读和写两道都拦，原来那格不动
 	var before := FileAccess.get_file_as_bytes(XSave.path(2))
 	var raw = JSON.parse_string(JSON.stringify(xiyou.to_dict()))
 	check("qifeng_rejects_bare_xiyou", XSaveTransfer.import_to(2, raw) == XSaveTransfer.NOT_QIFENG_TEXT and FileAccess.get_file_as_bytes(XSave.path(2)) == before)
 	XState.current = null
+	var saved_dir := XFeedback.export_dir_override
+	XFeedback.export_dir_override = DIR
+	for row in [["", "再刷一把配置_"], ["qifeng", "再刷天启篇_启封_配置_"]]:
+		as_edition(row[0], false)
+		var cfg_path := XConfigTransfer.export_file("x")
+		check("config_file_name " + row[1], cfg_path.get_file().begins_with(row[1]) and cfg_path.ends_with(".txt"), cfg_path)
+	XFeedback.export_dir_override = saved_dir
 
 
 ## 启封包：入口菜单直接跳标题，「新的游戏」进启封开局，没有版本选择

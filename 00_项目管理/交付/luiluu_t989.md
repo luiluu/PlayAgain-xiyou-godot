@@ -61,7 +61,8 @@
 | `ReleaseEntry.skips_menu` | 调用方 6 处逐处结论 | 入口、返回键、回菜单、标题两处；只多了启封包恒为 true |
 | `XUpdateCheck.parse` | 调用方 1 处逐处结论 | `pick_best`；没有 `edition` 的清单照旧收 |
 | `BootPatch.prepare`／`apply` | 调用方 3 处逐处结论 | 只在 `_init` 用；没有 `edition` 的登记照旧 |
-| `XUpdateInstall.register` | 调用方 5 处逐处结论 | 西游版写出的登记一项不多 |
+| `XUpdateInstall.register` | 调用方 5 处逐处结论 | 西游版写出的登记一项不多；另一版的登记占着位置时，原样挪成 `active.other.json`，不带进 `prev`，它的补丁文件留着 |
+| `XUpdateInstall.registered_code`／`pending_code`／`rollback` | 调用方 9 处逐处结论 | 登记是另一版的就当没有，也不动它；没有 `edition` 的登记在西游版里照旧 |
 | `XUpdateClient.release_version`／`release_base_from_build_info` | 调用方 5 处逐处结论 | 西游版仍读最外层 |
 | `XForceUpdate.wanted`、`XUpdateClient.auto_check` | 调用方 14 处逐处结论 | 只多了「没有通道地址就不查」；西游版有四个地址 |
 | `XSaveTransfer.read_import`／`import_to`／`export_text`／`parse_import`／`file_name` | 调用方 13 处逐处结论 | 西游版标识、文件名、收拒都不变；启封包只收启封档 |
@@ -70,13 +71,14 @@
 
 ## 验证
 
-- 专项：`xiyou_t989_edition` 72/72。相关回归连它共 23 场全过（入口、补丁载入、更新检查与安装、强制更新、导入导出、存档封存、平台、异化隐藏、启封开局、标题流程等），537 秒。
+- 专项：`xiyou_t989_edition` 72/72（核查小修后 128/128）。相关回归连它共 23 场全过（入口、补丁载入、更新检查与安装、强制更新、导入导出、存档封存、平台、异化隐藏、启封开局、标题流程等），537 秒。
 - 工具快速回归 29 项全过；`发行空壳.py check` 0。
 - 实装（Mac）：`启封测试包.py verify`，西游正式包和启封包放进同一个临时用户目录，21 项全过。
   - 西游版读旧档 → 启封包开新档、读档 → 西游版开新局，都进了地图，没有脚本错误。
   - 启封包跑完，西游目录（存档、设置、兑换记录、更新记录）逐文件比对一字节没动；反过来启封目录也没动。
   - 西游正式包过了发行内容审计：启封脚本都是空壳，没带启封特征。
-- 试合：依次合 `batch/qifeng-1229a`（18255380a）和 `luiluu/t987`（2b1f68d74），按下表解完冲突，7 场专项全过。
+- 核查小修（T989_核查 P2-1、P2-2、P3-1）：专项和直接相关的 9 场全过。新加的「目录里躺着另一版的登记」在旧 `update_install.gd` 上红 14 条，改后全绿。实装脚本没有重跑，测试包也没有重出。
+- 试合：`luiluu/t987`（f7baefd66）和 `batch/qifeng-1229a`（18255380a）都合进来，按下表解完冲突，7 场专项全过（含 T987 的 `xiyou_save_interrupt`）。
 - 没跑云端：选测判定要跑整轮，留给合批。
 
 ## 没做／偏离
@@ -87,13 +89,19 @@
 
 ## 合并时会撞的三处
 
-`luiluu/t987` 撞三处，`batch/qifeng-1229a` 撞前两处，都是相邻行：
+按 `luiluu/t987` f7baefd66 重新试合：撞下面三个文件、四处。只合 `batch/qifeng-1229a`（18255380a）时撞 `boot_patch.gd` 和 `xconfig_transfer.gd`，解法一样。
 
 | 文件 | 怎么合 |
 | --- | --- |
 | `core/boot_patch.gd` 的 `prepare` | 两边都留；我加的那句 `return` 改成 `return true` |
-| `modes/xiyou/core/xconfig_transfer.gd` | 用对方的，把文件名里的 `"再刷一把配置_%s.txt"` 换成 `ReleaseEntry.file_name() + "配置_%s.txt"` |
-| `core/update_install.gd` 的 `register` | 用对方的 `_save_state(st)`，前面保留 `_mark_edition(st)` |
+| `modes/xiyou/core/xconfig_transfer.gd` 的 `export_file` | `var out` 那行用我的，对方的 `var bytes` 那行留着 |
+| `core/update_install.gd` 的 `register` | 先留我的 `_mark_edition(st)` 和 `_set_other_aside()` 判断，再接对方的 `if not _save_state(st):`；我的 `var f := FileAccess.open…`、`if f == null:` 两行去掉 |
+| `core/update_install.gd` 的 `_state` | 两边同名。用对方的 `_state` 和 `_drop_state`，把 `_state` 最后的 `return _read_json(state_path())` 换成下面两行 |
+
+```gdscript
+	var st = _read_json(state_path())
+	return null if typeof(st) == TYPE_DICTIONARY and not _own(st) else st
+```
 
 ## 玩家可见文字（待小A 审）
 
@@ -103,7 +111,7 @@
 | 这不是《再刷天启篇：启封》的存档，不能导入 | 启封包导入西游存档时 |
 | 再刷天启篇_启封_存档01_日期.json | 启封包导出存档的默认文件名 |
 | 再刷天启篇_启封_存档_日期.zip | 启封包反馈问卷附的存档包 |
-| 再刷天启篇_启封配置_日期.txt | 启封包导出配置的文件名 |
+| 再刷天启篇_启封_配置_日期.txt | 启封包导出配置的文件名 |
 
 ## 可优化（流程／工具／效率）
 
@@ -127,3 +135,4 @@
 - 4c3ac58c6 两种包的区分、目录与标识、更新通道、发行锁、预设、测试包工具
 - 3de37a666 出包审计：西游正式包带启封特征就拦
 - e95cf5b42 交付单草稿、测试包工具输出收短
+- 核查小修：分支最后一个提交

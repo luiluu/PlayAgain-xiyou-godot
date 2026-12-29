@@ -17,6 +17,7 @@ const NODE_NAME := "UpdateInstall"
 const KEEP_BACKUPS := 3
 const SAVE_DIR := "user://modes"
 const BACKUP_DIR_NAME := "save_backup"
+const OTHER_NAME := "active.other.json"  # 另一版的登记（T989）
 const STALL_SEC := 30
 const MAX_REDIRECTS := 4
 
@@ -358,6 +359,30 @@ static func _mark_edition(st: Dictionary) -> void:
 		st["edition"] = ReleaseEntry.edition
 
 
+## 是不是自己这一版的登记（西游版没有 edition 这一项）。
+static func _own(st) -> bool:
+	return typeof(st) == TYPE_DICTIONARY and str(st.get("edition", "")) == ReleaseEntry.edition
+
+
+## 另一版的登记占着 active.json 时，登记自己的之前原样挪到旁边，不盖掉；挪不动就不登记。
+static func _set_other_aside() -> bool:
+	var st = _read_json(state_path())
+	if typeof(st) != TYPE_DICTIONARY or _own(st):
+		return true
+	return DirAccess.rename_absolute(state_path(), dir.path_join(OTHER_NAME)) == OK
+
+
+## 挪到旁边的那份登记用到的补丁文件：清旧补丁时留着。
+static func _other_files() -> Array:
+	var st = _read_json(dir.path_join(OTHER_NAME))
+	if typeof(st) != TYPE_DICTIONARY:
+		return []
+	var out := [st.get("file")]
+	if typeof(st.get("prev")) == TYPE_DICTIONARY:
+		out.append(st["prev"].get("file"))
+	return out
+
+
 ## 登记补丁（文件已在 dir 里并校验过）。先备份存档；备份失败就不登记。prev 记下现在生效的那份，给退回用。
 static func register(patch: Dictionary, base: int) -> bool:
 	var name := file_name(base, int(patch["code"]))
@@ -366,17 +391,19 @@ static func register(patch: Dictionary, base: int) -> bool:
 		return false
 	if DirAccess.dir_exists_absolute(save_dir) and backup_saves(int(patch["code"])) == "":
 		return false
-	var cur = _read_json(state_path())
+	var cur = _state()
 	var prev = null
 	if typeof(cur) == TYPE_DICTIONARY and int(cur.get("base", -1)) == base:
 		if cur.get("file") is String and cur.get("confirmed", true) == true and cur["file"] != name:
 			prev = {"file": cur["file"], "sha256": cur.get("sha256", ""), "size": cur.get("size", 0), "base": cur.get("base", 0), "code": cur.get("code", 0)}
 			_mark_edition(prev)  # 退回时整份拿来当登记
-		elif typeof(cur.get("prev")) == TYPE_DICTIONARY and int(cur["prev"].get("base", -1)) == base:
+		elif _own(cur.get("prev")) and int(cur["prev"].get("base", -1)) == base:
 			prev = cur["prev"]  # 现在这份还没确认过：上一份仍是它的上一份（仅限同底包，T500 防旧底包污染 prev）
 	var st := {"file": name, "sha256": str(patch["sha256"]).to_lower(), "size": int(patch["size"]), "base": base,
 		"code": int(patch["code"]), "confirmed": false, "boots": 0, "prev": prev}
 	_mark_edition(st)
+	if not _set_other_aside():
+		return false
 	var f := FileAccess.open(state_path(), FileAccess.WRITE)
 	if f == null:
 		return false
@@ -389,6 +416,7 @@ static func register(patch: Dictionary, base: int) -> bool:
 
 ## 删掉用不到的旧补丁文件（现在这份和上一份留着；正在被引擎占用删不掉的不管，下次再删）。
 static func _prune(keep: Array) -> void:
+	keep = keep + _other_files()
 	var da := DirAccess.open(dir)
 	if da == null:
 		return
@@ -411,7 +439,7 @@ static func _cleanup_stale_base(cur_base: int) -> void:
 
 ## 现在登记着的当前底包补丁编号（没有或底包不符为 0；底包不符时自动清理过期登记与旧底包补丁）。
 static func registered_code(expected_base := -1) -> int:
-	var cur = _read_json(state_path())
+	var cur = _state()
 	if typeof(cur) != TYPE_DICTIONARY:
 		return 0
 	var want := expected_base if expected_base > 0 else XUpdateClient.base_code()
@@ -431,7 +459,7 @@ static func pending_code(expected_base := -1) -> int:
 	if c == running:
 		return 0
 	# T500：若登记已 confirmed=true 却在本次启动未能载入（例如补丁文件缺失/损坏），绝非待重启新补丁，清掉防死循环
-	var cur = _read_json(state_path())
+	var cur = _state()
 	if typeof(cur) == TYPE_DICTIONARY and cur.get("confirmed", false) == true and not BootPatchScript.result.get("loaded", false):
 		DirAccess.remove_absolute(state_path())
 		return 0
@@ -442,14 +470,14 @@ static func pending_code(expected_base := -1) -> int:
 ## 返回退回后登记的编号（0＝安装包自带）。登记改不成：告警、返回仍在用的编号、现场不动（rollback_failed＝true）。
 static func rollback(to_base := false, reason := "手动退回") -> int:
 	rollback_failed = false
-	var cur = _read_json(state_path())
+	var cur = _state()
 	if typeof(cur) != TYPE_DICTIONARY:
 		return 0
 	var prev = cur.get("prev")
 	var cur_base := XUpdateClient.base_code()
 	var back := 0
 	var saved := false
-	if not to_base and typeof(prev) == TYPE_DICTIONARY and prev.get("file") is String and (cur_base <= 0 or int(prev.get("base", -1)) == cur_base):
+	if not to_base and _own(prev) and prev.get("file") is String and (cur_base <= 0 or int(prev.get("base", -1)) == cur_base):
 		prev["confirmed"] = true
 		prev["prev"] = null
 		saved = _save_state(prev)
@@ -480,6 +508,12 @@ static func _save_state(st: Dictionary) -> bool:
 		return true
 	DirAccess.remove_absolute(tmp)
 	return false
+
+
+## 读登记；是另一版的（T989）就当没有。
+static func _state() -> Variant:
+	var st = _read_json(state_path())
+	return null if typeof(st) == TYPE_DICTIONARY and not _own(st) else st
 
 
 ## 自动退回后留下的提示（读一次就删）：{"code", "reason"}；没有返回空字典。

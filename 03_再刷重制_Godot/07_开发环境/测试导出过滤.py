@@ -38,6 +38,17 @@ RELEASE_KEEPS = sorted(
     if (m := _K.CLASS_RE.search((PROJECT / rel).read_text(encoding='utf-8', errors='replace'))) and m.group(1) in _K.KEEP
 )
 
+def feature_problems(name, raw):
+    """T989：预设的导出特征对不对。逗号后面带空格 Godot 照样认，所以逐项去空格再比。"""
+    feats = [x.strip() for x in raw.split(',') if x.strip()]
+    out = []
+    if ('qifeng_edition' in feats) != name.endswith('启封'):
+        out.append(f'{name}: 导出特征 {feats} 不对（qifeng_edition 只许启封三个预设带，而且必须带）')
+    if name.endswith(('发行', '启封')) and 'tianqi_release' not in feats:
+        out.append(f'{name}: 导出特征 {feats} 漏了 tianqi_release')
+    return out
+
+
 cfg = configparser.ConfigParser(interpolation=None)
 cfg.read(PROJECT / 'export_presets.cfg', encoding='utf-8')
 problems, seen = [], set()
@@ -55,11 +66,14 @@ for sec in [s for s in cfg.sections() if s.startswith('preset.') and s.count('.'
         problems += [f'{name}: KEEP 脚本 {p} 被 exclude_filter 踢出包' for p in RELEASE_KEEPS if hit(p)]
         problems += [f'{name}: 非测试脚本 {p} 被 exclude_filter 踢出包' for p in RELEASE_NON_TEST_GDS if hit(p)]
     # T989：西游版和启封包只靠特征 qifeng_edition 区分。带到西游的预设上，正式包就把启封放出去了
-    feats = cfg[sec].get('custom_features', '""').strip('"').split(',')
-    if ('qifeng_edition' in feats) != name.endswith('启封'):
-        problems.append(f'{name}: 导出特征 {feats} 不对（qifeng_edition 只许启封三个预设带，而且必须带）')
+    problems += feature_problems(name, cfg[sec].get('custom_features', '""').strip('"'))
     if name in ('macOS 验收', 'Windows 验收', '安卓 验收') and hit('tests/xiyou_mac_export.tscn'):
         problems.append(f'{name}: 导出验收场景 tests/xiyou_mac_export.tscn 被排除')
+for n, raw, want in [('macOS 发行', 'tianqi_release', 0), ('macOS 发行', 'tianqi_release, qifeng_edition', 1), ('macOS 发行', '', 1),
+                     ('安卓 启封', 'tianqi_release, qifeng_edition', 0), ('安卓 启封', 'qifeng_edition', 1), ('安卓 启封', 'tianqi_release', 1),
+                     ('macOS 验收', '', 0), ('macOS 验收', ' qifeng_edition', 1)]:
+    if len(feature_problems(n, raw)) != want:
+        problems.append(f'导出特征检查自测不对：{n}「{raw}」应报 {want} 条')
 # 名单自己也测一下：天启篇数据要拦、西游游戏数据不能误拦
 problems += [f'发行内容审计：{p} 没被 DENY 拦下' for p in UNRELEASED if not 审计.denied(p)]
 problems += [f'发行内容审计：游戏文件 {p} 被 DENY 误拦' for p in GAME + ['modes/xiyou/alienation.json', 'modes/xiyou/rift_alien.json', 'modes/xiyou/core/rift_alien.gdc', 'content/intro/tianqi_intro_v8.ogv'] if 审计.denied(p)]

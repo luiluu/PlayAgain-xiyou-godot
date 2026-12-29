@@ -171,6 +171,8 @@ static func parse_import(text: String) -> Dictionary:
 	if value.has("format"):
 		if str(value.format) == MV_FORMAT:
 			return {"error": "这是原版（西游 MOD）的存档，重制版读不了原版存档"}
+		if ReleaseEntry.is_qifeng() and str(value.get("game", "")) == GAME:
+			return {"error": NOT_QIFENG_TEXT}
 		if str(value.get("game", "")) != game_id() or not str(value.format) in [FORMAT, FORMAT_SEALED]:
 			return {"error": "这不是本游戏的 JSON 存档"}
 		if str(value.format) == FORMAT_SEALED:
