@@ -184,6 +184,8 @@ static func backup_path() -> String:
 
 ## 内存里的备份（配置只在内存时用，如截图模式）
 static var _mem_backup := ""
+## 测试用：非负时备份只写入前 N 字节，模拟打得开但满盘写不进（0 字节或半截）
+static var write_limit_for_tests := -1
 
 
 static func has_backup() -> bool:
@@ -199,14 +201,29 @@ static func apply(text: String) -> Dictionary:
 	var backup := export_text()
 	var b := backup_path()
 	if b != "":
-		DirAccess.make_dir_recursive_absolute(b.get_base_dir())  # 全新安装时配置目录还没建
-		var f := FileAccess.open(b, FileAccess.WRITE)
-		if f == null:
+		var dir_err := DirAccess.make_dir_recursive_absolute(b.get_base_dir())  # 全新安装时配置目录还没建
+		if dir_err != OK:
+			push_warning("XConfigTransfer: 创建备份目录失败：%s（err=%d）" % [b.get_base_dir(), dir_err])
 			r["ok"] = false
 			r["error"] = "无法备份当前设置，没有导入。"
 			return r
-		f.store_string(backup)
+		var bytes := backup.to_utf8_buffer()
+		var tmp := b + ".tmp"
+		var f := FileAccess.open(tmp, FileAccess.WRITE)
+		if f == null:
+			push_warning("XConfigTransfer: 备份当前设置失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
+			r["ok"] = false
+			r["error"] = "无法备份当前设置，没有导入。"
+			return r
+		var slice := bytes if write_limit_for_tests < 0 else bytes.slice(0, mini(write_limit_for_tests, bytes.size()))
+		f.store_buffer(slice)
 		f.close()
+		if FileAccess.get_file_as_bytes(tmp) != bytes or DirAccess.rename_absolute(tmp, b) != OK:
+			DirAccess.remove_absolute(tmp)
+			push_warning("XConfigTransfer: 备份当前设置写入校验或替换失败：%s" % b)
+			r["ok"] = false
+			r["error"] = "无法备份当前设置，没有导入。"
+			return r
 	else:
 		_mem_backup = backup
 	if not XConfig.import_values(r["values"]):
@@ -264,11 +281,17 @@ static func file_supported() -> bool:
 ## 导出到文件：放进系统「下载」文件夹（同反馈存档包，XFeedback.export_dir）；返回完整路径，失败返回 ""
 static func export_file(text: String = export_text()) -> String:
 	var out := XFeedback.export_dir().path_join("再刷一把配置_%s.txt" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"))
+	var bytes := text.to_utf8_buffer()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f == null:
+		push_warning("XConfigTransfer: 导出配置文件失败（无法打开）：%s（err=%d）" % [out, FileAccess.get_open_error()])
 		return ""
-	f.store_string(text)
+	f.store_buffer(bytes)
 	f.close()
+	if FileAccess.get_file_as_bytes(out) != bytes:
+		DirAccess.remove_absolute(out)
+		push_warning("XConfigTransfer: 导出配置文件写入校验失败：%s" % out)
+		return ""
 	return out
 
 

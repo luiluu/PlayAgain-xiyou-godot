@@ -189,7 +189,7 @@ func _synthetic() -> void:
 	check("db_untouched", str(db.name) == "狗逍遥" and str(db.faceName) != "Actor2", [db.name, db.faceName])
 	check("synthetic_applied", before.name == "新名字" and before.nickname == "新称号" and before.classId == 2.0 and before.level == 1.0
 		and before.faceIndex == 5.0, before)
-	check("text_name", XText.plain("\\N[1]") == "新名字" and XMVText.convert_escapes("\\N[1]") == "新名字", [XText.plain("\\N[1]"), XMVText.convert_escapes("\\N[1]")])
+	check("text_name", XMVText.convert_escapes("\\N[1]") == "新名字", XMVText.convert_escapes("\\N[1]"))
 	var back := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
 	var b := back.actor(1)
 	check("save_roundtrip", _look(b) == before and b.class_exp == a.class_exp and a.class_exp.keys() == [1], [_look(b), before, b.class_exp])

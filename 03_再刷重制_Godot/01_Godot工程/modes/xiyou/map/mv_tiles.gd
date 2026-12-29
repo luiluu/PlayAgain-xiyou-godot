@@ -124,19 +124,5 @@ static func is_water(id: int) -> bool:
 		return not (id >= TILE_ID_A1 + 96 and id < TILE_ID_A1 + 192)
 	return false
 
-static func is_waterfall(id: int) -> bool:
-	if id >= TILE_ID_A1 + 192 and id < TILE_ID_A2:
-		return autotile_kind(id) % 2 == 1
-	return false
-
-static func is_roof(id: int) -> bool:
-	return is_a3(id) and autotile_kind(id) % 16 < 8
-
-static func is_wall_top(id: int) -> bool:
-	return is_a4(id) and autotile_kind(id) % 16 < 8
-
-static func is_wall_side(id: int) -> bool:
-	return (is_a3(id) or is_a4(id)) and autotile_kind(id) % 16 >= 8
-
 static func is_shadowing(id: int) -> bool:
 	return is_a3(id) or is_a4(id)

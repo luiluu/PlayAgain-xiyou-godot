@@ -526,6 +526,10 @@ static func import_values(values: Dictionary) -> bool:
 	return true
 
 
+## 测试用：非负时只写入前 N 字节，模拟打得开但满盘写不进（0 字节或半截）
+static var write_limit_for_tests := -1
+
+
 static func _write() -> bool:
 	XStarWarehouse.flush_pending()  # 星级仓库照原版落盘时机时（o_save_now 关）随配置一起写
 	var p := path()
@@ -533,10 +537,21 @@ static func _write() -> bool:
 		return true
 	if DirAccess.make_dir_recursive_absolute(p.get_base_dir()) != OK:
 		return false
-	var f := FileAccess.open(p, FileAccess.WRITE)
+	var bytes := JSON.stringify(_values).to_utf8_buffer()
+	var tmp := p + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
+		push_warning("XConfig: 写入设置失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
 		return false
-	f.store_string(JSON.stringify(_values))
-	var ok := f.get_error() == OK
+	var slice := bytes if write_limit_for_tests < 0 else bytes.slice(0, mini(write_limit_for_tests, bytes.size()))
+	f.store_buffer(slice)
 	f.close()
-	return ok
+	if FileAccess.get_file_as_bytes(tmp) != bytes:
+		DirAccess.remove_absolute(tmp)
+		push_warning("XConfig: 写入设置校验失败（内容不完整）：%s" % p)
+		return false
+	if DirAccess.rename_absolute(tmp, p) != OK:
+		DirAccess.remove_absolute(tmp)
+		push_warning("XConfig: 写入设置替换失败：%s" % p)
+		return false
+	return true

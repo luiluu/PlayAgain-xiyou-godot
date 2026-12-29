@@ -27,10 +27,6 @@ static func file_of(icon: int) -> String:
 	return str(FILES.get(icon, ""))
 
 
-static func is_special(ach_id: int) -> bool:
-	return ach_id == ESSENCE_ID or ach_id == KYO_ID
-
-
 ## 渐变描边字的 baseline 与渐变区间：height 行高三分之一（列表）或 20（弹窗）
 static func name_plan(x: float, y: float, size: float, height: float) -> Dictionary:
 	var baseline := y + height / 2.0 + size * 0.35

@@ -114,15 +114,6 @@ static func draw_text_backing(ci: CanvasItem, x0: float, base_y: float, w: float
 	ci.draw_style_box(sb, r)
 
 
-## 带胶囊底的字：底＋2px 深描边＋字（底只在 TEXT_V2 时画）
-static func backed_text(ci: CanvasItem, font: Font, pos: Vector2, s: String, fs: int, color: Color, alpha := 1.0) -> void:
-	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	if text_on():
-		draw_text_backing(ci, pos.x, pos.y, w, fs, alpha)
-	ci.draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.75 * alpha))
-	XUiSkin.ds(ci, font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(color, color.a * alpha))
-
-
 ## HUD 小图标：有替换图（ICON_DIR/hud_<name>.png）就画图，否则程序画（u4 组图标的画法：旧金主色、左上受光、1px 硬黑边）
 static func draw_hud_icon(ci: CanvasItem, name: String, c: Vector2, s: float, alpha := 1.0) -> void:
 	var p := ICON_DIR + "hud_%s.png" % name

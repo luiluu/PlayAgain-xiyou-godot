@@ -1100,10 +1100,6 @@ func selected_count() -> int:
 	return _live_selected().size()
 
 
-func selected_items() -> Array:
-	return _live_selected()
-
-
 func _can_select(rec: Dictionary) -> bool:
 	var s := XState.current
 	if _is_equip():

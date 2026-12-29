@@ -667,12 +667,6 @@ func is_playing() -> bool:
 	return _playing
 
 
-func current_skill_id() -> int:
-	if not ENABLED:
-		return 0
-	return _skill_id
-
-
 func current_phase() -> String:
 	return _phase
 

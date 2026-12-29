@@ -58,11 +58,6 @@ static func raw_rate_of(a) -> float:
 	return XRace.raw_rate_for_rank(r) if r > 0 else 0.0
 
 
-## 蛮族最大生命倍率（保留别名，转调 raw_rate_of；西游档与天启篇均满阶 ×1.20）
-static func hp_rate_of(a) -> float:
-	return raw_rate_of(a)
-
-
 ## 人族九九六概率／毒鸡汤比例：天启篇 3D 为全整数 1%～7%（满阶期望 1.07×1.07＝1.1449 ≤ 1.15），西游档／回退关为原版 raw/2（2.5%～10%）
 static func human_rate_of(a) -> float:
 	var r := XRace.effective_rank(a)

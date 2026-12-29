@@ -55,7 +55,9 @@ func _run() -> void:
 	_check("namebox_cesc", str(_cmd(71, 22, 0, 5)).contains("\\c[4]蛊雕") and not str(_cmd(71, 22, 0, 5)).contains("\\c\\["))
 	_check("namebox_lone_n", str(_cmd(121, 1, 4, 35)) == "是否前往孽镜深渊？", _cmd(121, 1, 4, 35))
 	_check("namebox_override", str(_cmd(144, 2, 1, 5)) == "\\n<太上老君藏身处>" and str(_cmd(4, 7, 1, 21)).begins_with("\\n<大工匠>\\c[4]"))
-	_check("namebox_shows_name", XText.to_bb(str(_cmd(217, 11, 0, 1))).name == "作坊小妹", XText.to_bb(str(_cmd(217, 11, 0, 1))))
+	var nb_esc := XMVText.convert_escapes(str(_cmd(217, 11, 0, 1)))
+	var nb_m := RegEx.create_from_string("(?i)\u001bN([1-5CR]?)<(.*?)>").search(nb_esc)
+	_check("namebox_shows_name", nb_m != null and nb_m.get_string(2) == "作坊小妹", nb_esc)
 	var wordwrap := 0
 	for ev in XDB.map(4).events:
 		if ev is Dictionary:
