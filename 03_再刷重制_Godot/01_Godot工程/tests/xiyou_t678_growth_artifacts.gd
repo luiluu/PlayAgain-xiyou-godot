@@ -478,13 +478,13 @@ func _test_5_help_and_forge() -> void:
 	_check("t5_help_and_forge_text_sync",
 		not hrows.any(func(x): return str(x).contains("额外最大生命"))
 		and hrows.any(func(x): return str(x) == "伤害：随常态最大生命提高")
-		and hub_rows.any(func(x): return str(x) == "效果：物理命中的伤害招式无视目标10%物防")
-		and atx_rows.any(func(x): return str(x) == "效果：物理命中的伤害招式无视目标15%物防")
+		and hub_rows.any(func(x): return str(x) == "效果：物理伤害无视目标10%物抗（混合招只算物理部分）")
+		and atx_rows.any(func(x): return str(x) == "效果：物理伤害无视目标15%物抗（混合招只算物理部分）")
 		and atx_rows.any(func(x): return str(x).contains("4个完整回合"))
 		and not f_lev.any(func(x): return str(x).contains("基础生命额外"))
 		and f_lev.has("最大生命×1.6")
 		and not f_atx.any(func(x): return str(x).contains("基础物理攻击额外"))
-		and f_atx.has("物理命中的伤害招式无视目标15%物防") and not f_atx.any(func(x): return str(x).contains("10%"))
+		and f_atx.has("物理伤害无视目标15%物抗（混合招只算物理部分）") and not f_atx.any(func(x): return str(x).contains("10%"))
 		and f_atx.has("扬名时物理攻击×1.3"),
 		{"h": hrows, "hub": hub_rows, "f_lev": f_lev, "f_atx": f_atx})
 
@@ -619,7 +619,7 @@ func _test_7_help_rewrite_idempotent() -> void:
 	var t_hprog := _card_lines(hub_tpl, "进度：")
 	_check("t7_tianqi_reload_armors_view_single_rows",
 		t_dmg == ["伤害：随常态最大生命提高"] and t_prog.size() == 1
-		and t_pierce == ["效果：物理命中的伤害招式无视目标10%物防"] and t_hprog.size() == 1,
+		and t_pierce == ["效果：物理伤害无视目标10%物抗（混合招只算物理部分）"] and t_hprog.size() == 1,
 		[t_dmg, t_prog, t_pierce, t_hprog])
 
 	# 楼层夹阶实例（1 层、1 实阶）连续 describe 两次再看卡
@@ -639,7 +639,7 @@ func _test_7_help_rewrite_idempotent() -> void:
 		_note_count(h1, "伤害：") == 1 and _note_count(h1, "进度：") == 1
 		and _note_count(u1, "效果：物") == 1 and _note_count(u1, "进度：") == 1
 		and i_dmg == ["伤害：随常态最大生命提高"] and i_prog == [lock]
-		and i_pierce == ["效果：物理命中的伤害招式无视目标10%物防"] and i_hprog == [lock],
+		and i_pierce == ["效果：物理伤害无视目标10%物抗（混合招只算物理部分）"] and i_hprog == [lock],
 		[i_dmg, i_prog, i_pierce, i_hprog, _note_count(h1, "伤害："), _note_count(u1, "进度：")])
 
 	# 切回西游档：同一批模板（天启篇载入时 describe 过）与实例，只剩西游档那一套

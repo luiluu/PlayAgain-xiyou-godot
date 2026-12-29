@@ -107,6 +107,30 @@ static func mode_of(item: Dictionary, s = null) -> String:
 	return t if t in ["physical", "magical", "mixed"] else XDamage.item_mode(item, true)
 
 
+## T986：启封里「是不是物理／魔法招」统一走 type_of（D511 抗性归类），取代零散的 hitType==1／2；
+## 宝珠兜底、流萤赤染之茧、种族、屠苏、秘术绸缎共用这一个回退开关；false＝整批退回旧判定（西游档恒走旧判定，零变化）。
+static var KIND_MATCH := true
+
+
+static func kind_match_on(s = null) -> bool:
+	return KIND_MATCH and kinds_on(s)
+
+
+## 启封走 type_of 归类（with_mixed=true 时混合招也算）；西游档或 KIND_MATCH=false 走原表 hitType（legacy_mixed=true 时另认原表 mode=="mixed"）
+static func match_phys(item: Dictionary, with_mixed := false, legacy_mixed := false, s = null) -> bool:
+	if kind_match_on(s):
+		var t := type_of(item, s)
+		return t == "physical" or (with_mixed and t == "mixed")
+	return XDamage.is_physical(item) or (legacy_mixed and str(XDamage.elements_data().skills.get(str(int(item.get("id", 0))), {}).get("mode", "")) == "mixed")
+
+
+static func match_mag(item: Dictionary, with_mixed := false, legacy_mixed := false, s = null) -> bool:
+	if kind_match_on(s):
+		var t := type_of(item, s)
+		return t == "magical" or (with_mixed and t == "mixed")
+	return XDamage.is_magical(item) or (legacy_mixed and str(XDamage.elements_data().skills.get(str(int(item.get("id", 0))), {}).get("mode", "")) == "mixed")
+
+
 ## 说明卡、战报用的短名（玩家可见，待小A 审）
 static func type_name(t: String) -> String:
 	return {"physical": "物理", "magical": "魔法", "mixed": "物理＋魔法", "true": "真实"}.get(t, "")
