@@ -10,6 +10,7 @@ const Boot = preload("res://core/boot_patch.gd")
 var results := []
 var SF = load("res://core/safe_file.gd") if FileAccess.file_exists("res://core/safe_file.gd") else null
 var Seal = load("res://modes/xiyou/core/save_seal.gd")
+var TR = load("res://modes/xiyou/core/save_transfer.gd")
 var dir := ""
 
 
@@ -136,6 +137,7 @@ func _entries(aid_state: XState) -> void:
 	_clean()
 	XState.current = aid_state
 	aid_state.gold = 111
+	aid_state.map_id = 4
 	check("fixture", XSave.save(3) and XSave.save(11) and XSave.save_auto())
 	var slot3 := FileAccess.get_file_as_bytes(XSave.path(3))
 	var auto := FileAccess.get_file_as_bytes(XSave.auto_path())
@@ -291,18 +293,39 @@ func _inject() -> void:
 func _export() -> void:
 	_clean()
 	var p := dir.path_join("导出.json")
-	check("export.ok", XSaveTransfer.write_file(p, "内容") == "" and FileAccess.get_file_as_string(p) == "内容" and _names().size() == 1, _names())
-	if not "write_limit_for_tests" in XSaveTransfer:
+	check("export.ok", TR.write_file(p, "内容") == "" and FileAccess.get_file_as_string(p) == "内容" and _names().size() == 1, _names())
+	if not "write_limit_for_tests" in TR:
 		check("export.checked", false, "旧代码不核对")
 		return
 	for lim in [0, 3]:
-		XSaveTransfer.write_limit_for_tests = lim
-		check("export.full_keeps_old.%d" % lim, XSaveTransfer.write_file(p, "新的内容") != "" and FileAccess.get_file_as_string(p) == "内容" and _names().size() == 1, _names())
+		TR.write_limit_for_tests = lim
+		check("export.full_keeps_old.%d" % lim, TR.write_file(p, "新的内容") != "" and FileAccess.get_file_as_string(p) == "内容" and _names().size() == 1, _names())
 		var q := dir.path_join("新.json")
-		check("export.full_no_file.%d" % lim, XSaveTransfer.write_file(q, "新的内容") != "" and not FileAccess.file_exists(q))
-		check("export.content_uri_way.%d" % lim, XSaveTransfer._write_direct(q, "新的内容".to_utf8_buffer()) != "" and not FileAccess.file_exists(q))
-	XSaveTransfer.write_limit_for_tests = -1
-	check("export.content_uri_ok", XSaveTransfer._write_direct(p, "直写".to_utf8_buffer()) == "" and FileAccess.get_file_as_string(p) == "直写")
+		check("export.full_no_file.%d" % lim, TR.write_file(q, "新的内容") != "" and not FileAccess.file_exists(q))
+		check("export.content_uri_way.%d" % lim, TR._write_direct(q, "新的内容".to_utf8_buffer()) != "" and not FileAccess.file_exists(q))
+	TR.write_limit_for_tests = -1
+	check("export.content_uri_ok", TR._write_direct(p, "直写".to_utf8_buffer()) == "" and FileAccess.get_file_as_string(p) == "直写")
+
+
+## 进标题说一句，点「返回」进标题，不再说第二遍
+func _title() -> void:
+	XSaveSeal.ENABLED = true
+	XState.current = XState.new_game(3, 1, [8, 9, 10])
+	_clean()
+	XSave.save(3)
+	_lay(XSave.path(3), null, null, FileAccess.get_file_as_bytes(XSave.path(3)))
+	var e = load("res://modes/xiyou/entry.tscn").instantiate()
+	add_child(e)
+	if e.is_title_page() or e.column == null:
+		e._title()
+	await get_tree().process_frame
+	var labels: Array = e.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check("title.told", labels.any(func(t): return t.contains("存档 3") and t.contains("再前一次")), labels)
+	e._title()
+	await get_tree().process_frame
+	check("title.after", e.is_title_page() and XSave.exists(3))
+	e.queue_free()
+	await get_tree().process_frame
 
 
 func _run() -> void:
@@ -326,7 +349,7 @@ func _run() -> void:
 	dir = OS.get_user_data_dir().path_join("test_save_interrupt_%d" % OS.get_process_id())
 	XSave.dir_override = dir
 	XConfig.path_override = dir.path_join("cfg/none.json")
-	DirAccess.make_dir_recursive_absolute(dir)
+	DirAccess.make_dir_recursive_absolute(dir.path_join("cfg"))
 	_table()
 	_entries(XState.new_game(3, 1, [8, 9, 10]))
 	_wipe_case()
@@ -334,6 +357,7 @@ func _run() -> void:
 	_export()
 	_inject()
 	_options()
+	await _title()
 	_clean()
 	for f in DirAccess.get_files_at(dir.path_join("cfg")):
 		DirAccess.remove_absolute(dir.path_join("cfg").path_join(f))

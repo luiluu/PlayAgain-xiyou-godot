@@ -78,6 +78,8 @@ const FAIL_HINT := "原文件已保留，可通过游戏内反馈问卷导出存
 
 ## 本进程里迁移失败过的目录（不每次读都重扫）、开关关着时解开过的目录
 static var _tried := {}
+## 本进程里找回检查过的文件（resolve）
+static var _settled := {}
 static var _unsealed := {}
 static var _migrating := {}
 static var _ok_dirs := {}
@@ -183,7 +185,10 @@ static func covered(path: String) -> bool:
 ## 存档入口用的路径：先让所在目录迁移（开着）或解开写回（关着），再给实际读写的文件
 ## 上次写到一半断掉、正名不在的，先找回（必须在迁移之前：不然会拿更旧的 .json 顶上）
 static func resolve(json_path: String) -> String:
-	present(active(json_path))
+	var a := active(json_path)
+	if not _settled.has(a):  # 跨存档变量每次读都走这里：本进程看过一次就行，写盘时（write_file）重新看
+		_settled[a] = true
+		present(a)
 	if covered(json_path):
 		if active_now():
 			var dir := json_path.get_base_dir()
@@ -236,6 +241,8 @@ static func _state(path: String, target: String) -> int:
 
 ## 整个目录找回一遍（进标题、旧档迁移之前）
 static func settle_dir(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):  # 全新安装还没建
+		return
 	for name in DirAccess.get_files_at(dir):
 		for ext in [XSafeFile.TMP, XSafeFile.PREV]:
 			var base := name.trim_suffix(ext)
@@ -387,6 +394,7 @@ static func write_file(path: String, text: String) -> bool:
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
 		return false
 	present(path)
+	_settled.erase(path)
 	var temp := path + XSafeFile.TMP  # 同 XSave 原来的写法（残留的由 XSaveSlim.sweep_temp 清）
 	if not _put(temp, bytes) or not _verify(temp, bytes, text, sealed):
 		DirAccess.remove_absolute(temp)
@@ -550,6 +558,7 @@ static func ensure_plain_dir(dir: String) -> void:
 ## 测试用：清掉本进程的目录记忆
 static func forget_dirs() -> void:
 	_tried.clear()
+	_settled.clear()
 	_unsealed.clear()
 	_ok_dirs.clear()
 
