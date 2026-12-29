@@ -188,11 +188,6 @@ static func actor_grade_name(actor_or_id, s: XState = null, force := false) -> S
 	return str(config().names[g]) if g >= 0 else "无"
 
 
-static func actor_color(actor_or_id, s: XState = null, force := false) -> Color:
-	var g := actor_grade(actor_or_id, s, force)
-	return parse_rgba(str(config().colors[maxi(0, g)]))
-
-
 static func actor_skin_color(actor_or_id, s: XState = null, force := false) -> Color:
 	var g := actor_grade(actor_or_id, s, force)
 	return XUiSkin.quality_color(clampi(g, 0, 6)) if g >= 0 else XUiSkin.TEXT

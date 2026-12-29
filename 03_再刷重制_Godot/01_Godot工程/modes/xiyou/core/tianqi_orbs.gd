@@ -182,10 +182,6 @@ static func effects(fam: Dictionary, rank: int) -> Array:
 	return (fam.get("lines", []) as Array).map(func(l): return "%s+%d%%" % [str(l[2]), line_value(str(l[0]), rank)])
 
 
-static func is_new_family(family: int) -> bool:
-	return family >= 16
-
-
 # ---- 读时换表（装备视图）----
 ## 孔里的新宝珠 [{slot, family, rank, id}]（只认 "item N" 且 CodexOrbs 里有的；不编译正则，战斗里每次行动调几千次）
 static func _orbs_of(eq: Dictionary, cfg: Dictionary) -> Array:

@@ -289,6 +289,57 @@ func _run() -> void:
 	check("全新安装目录不存在时导入成功且有备份", fresh["ok"] and T.has_backup() and DirAccess.dir_exists_absolute(DIR), fresh)
 	reload()
 	check("全新安装导入的值写进去了", XConfig.volume("seVolume") == 15)
+
+	# T981 第10条：备份路径写不成（目录占位 + 打得开但写出 0 字节／半截）时停下，原设置与旧备份一个字节不动，界面如实提示没导入
+	var prev_bak := FileAccess.get_file_as_bytes(T.backup_path())
+	var before_bytes := FileAccess.get_file_as_bytes(XConfig.path())
+	for lim in [0, 8]:
+		T.write_limit_for_tests = lim
+		var lim_res := T.apply(encode({"format": 1, "settings": {"seVolume": 95}}))
+		T.write_limit_for_tests = -1
+		reload()
+		check("备份写盘截断(%d字节)中止导入且原设置与旧备份原字节不动" % lim,
+			(not lim_res["ok"]) and str(lim_res.get("error", "")).contains("无法备份")
+			and XConfig.volume("seVolume") == 15
+			and FileAccess.get_file_as_bytes(XConfig.path()) == before_bytes
+			and FileAccess.get_file_as_bytes(T.backup_path()) == prev_bak
+			and not FileAccess.file_exists(T.backup_path() + ".tmp"),
+			[lim_res, XConfig.volume("seVolume")])
+	# 界面实测：备份写不进时，配置传输页如实提示没导入、不附撤回提示
+	var p_ui := XConfigTransferScene.new()
+	add_child(p_ui)
+	await frames()
+	var imp_text := encode({"format": 1, "settings": {"seVolume": 95}})
+	p_ui.pending = {"row": "paste", "text": imp_text, "preview": T.preview(imp_text)}
+	T.write_limit_for_tests = 0
+	p_ui._do_import()
+	T.write_limit_for_tests = -1
+	check("界面备份失败时如实提示没导入且原设置不动",
+		p_ui.message.contains("无法备份当前设置，没有导入。") and not p_ui.message.contains("撤回")
+		and FileAccess.get_file_as_bytes(XConfig.path()) == before_bytes, p_ui.message)
+	p_ui.queue_free()
+	await frames()
+	# 备份路径被目录占用时也中止且不覆盖设置
+	DirAccess.remove_absolute(T.backup_path())
+	DirAccess.make_dir_recursive_absolute(T.backup_path())
+	var fail_res := T.apply(encode({"format": 1, "settings": {"seVolume": 95}}))
+	reload()
+	check("备份路径不可写时停下且不覆盖设置", not fail_res["ok"] and str(fail_res.get("error", "")).contains("无法备份")
+		and XConfig.volume("seVolume") == 15 and FileAccess.get_file_as_bytes(XConfig.path()) == before_bytes, [fail_res, XConfig.volume("seVolume")])
+	DirAccess.remove_absolute(T.backup_path())
+	# XConfig._write 写不进（0 字节／半截）：返回 false，原 options.json 一个字节不动，不留 .tmp
+	for lim in [0, 12]:
+		XConfig.write_limit_for_tests = lim
+		var cfg_ok := XConfig.set_volume("seVolume", 88)
+		var imp_ok := XConfig.import_values({"seVolume": 88})
+		XConfig.write_limit_for_tests = -1
+		reload()
+		check("XConfig._write 截断(%d字节)返回 false 且旧设置原字节不动" % lim,
+			(not cfg_ok) and (not imp_ok) and XConfig.volume("seVolume") == 15
+			and FileAccess.get_file_as_bytes(XConfig.path()) == before_bytes
+			and not FileAccess.file_exists(XConfig.path() + ".tmp"),
+			[cfg_ok, imp_ok, XConfig.volume("seVolume")])
+
 	_cleanup()
 	XConfig.path_override = ""
 	XSave.dir_override = ""

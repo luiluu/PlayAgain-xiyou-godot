@@ -70,12 +70,6 @@ static func hp_cost_info(logic, a, skill) -> Dictionary:
 	return {"hp": int(ex.amount), "replace_mp": bool(ex.replace_mp)}
 
 
-## 兼容旧接口：魔法换成生命时返回血费，否则 0
-static func hp_instead(logic, a, skill) -> int:
-	var info := hp_cost_info(logic, a, skill)
-	return int(info.hp) if bool(info.replace_mp) else 0
-
-
 ## 实读 w48 的余烬／血焰说明数据（卡面弹窗 XTianqiStateTip 与战斗状态页 XPartyStatusPanel 共用一份）
 static func term_info(term: String) -> Dictionary:
 	var e := XTianqiWeakAffix.entry("w48")

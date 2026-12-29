@@ -85,19 +85,31 @@ static func _cache_read(file: String) -> Array:
 
 static func _cache_write(path: String, file: String, value: Variant) -> void:
 	var dir := file.get_base_dir()
-	if DirAccess.make_dir_recursive_absolute(dir) != OK:
+	var dir_err := DirAccess.make_dir_recursive_absolute(dir)
+	if dir_err != OK:
+		push_warning("XDB: 创建缓存目录失败：%s（err=%d）" % [dir, dir_err])
 		return
 	var raw := var_to_bytes(value)
 	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	# 先写临时文件再改名：几个测试同时写同一份时，读者只会看到完整文件或没有文件
 	var temp := "%s.%d.%d.tmp" % [file, OS.get_process_id(), Time.get_ticks_usec()]
+	var head := PackedByteArray()
+	head.resize(12)
+	var magic := CACHE_MAGIC.to_ascii_buffer()
+	for i in range(4):
+		head[i] = magic[i]
+	head.encode_u64(4, raw.size())
+	head.append_array(packed)
 	var f := FileAccess.open(temp, FileAccess.WRITE)
 	if f == null:
+		push_warning("XDB: 写入缓存临时文件失败（无法打开）：%s（err=%d）" % [temp, FileAccess.get_open_error()])
 		return
-	f.store_buffer(CACHE_MAGIC.to_ascii_buffer())
-	f.store_64(raw.size())
-	f.store_buffer(packed)
+	f.store_buffer(head)
 	f.close()
+	if FileAccess.get_file_as_bytes(temp) != head:
+		DirAccess.remove_absolute(temp)
+		push_warning("XDB: 写入缓存临时文件校验失败（内容不完整）：%s" % temp)
+		return
 	if DirAccess.rename_absolute(temp, file) != OK:
 		DirAccess.remove_absolute(temp)
 		return
@@ -378,6 +390,8 @@ static func map(map_id: int) -> Dictionary:
 		_tables.erase(key)  # 法宝浸染黑池：存档或开关变了大厅补丁要重做（T603）
 	if map_id == XTianqiWelfare.MAP and _tables.get(key) is Dictionary and XTianqiWelfare.cache_stale(_tables[key]):
 		_tables.erase(key)
+	if XTianqiWorkshop.is_workshop_map(map_id) and _tables.get(key) is Dictionary and XTianqiWorkshop.cache_stale(map_id, _tables[key]):
+		_tables.erase(key)
 	if map_id == XXmas.LOBBY_MAP_ID and XXmasRecords.lobby_cache_stale():
 		_tables.erase(key)  # 圣诞活动大厅覆盖层：档模式、开关或活动阶段变了重做补丁（T796）
 	if not _tables.has(key):
@@ -396,6 +410,7 @@ static func map(map_id: int) -> Dictionary:
 		XTianqiJinranPool.patch_map(map_id, _tables[key])  # 启封大厅黑池 EV83（T603，开关 XTianqiJinran.ENABLED）
 		XTianqiWelfare.patch_map(map_id, _tables[key])
 		XTianqiHall.patch_map(map_id, _tables[key])  # 启封塔门进 20 层不再拦路（T988，开关 XTianqiHall.FLOOR20_FREE）
+		XTianqiWorkshop.patch_map(map_id, _tables[key])
 		XXmasRecords.patch_lobby_map(map_id, _tables[key])  # 圣诞活动大厅覆盖层路由（T796，仅西游档且在活动可见阶段）
 	return _tables[key] if _tables[key] != null else {}
 

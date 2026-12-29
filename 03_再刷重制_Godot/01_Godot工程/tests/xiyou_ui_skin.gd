@@ -9,6 +9,7 @@ extends Node
 ## - 挂钩：开着时菜单底换黑底、关着时照旧；GLOBAL_FONT 默认关、旧页面字体不变；三款字体能载入、常用字在裁过的字里；
 ## 加 -- --out=<目录> 且有窗口时，存组件陈列页 16:9、20:9 两张和旧菜单强开新皮肤的截图。
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
+const XSkinShowcase = preload("res://tests/lib/skin_showcase.gd")
 
 var results := []
 var out_dir := ""

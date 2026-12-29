@@ -95,46 +95,9 @@ static var NO_MYTH := true
 static var SEED_FROM_SAVE := true
 
 
-## ---- 随机门面搬家后的同名转发（cc/save-rng-facade R1）：实现在 XTianqiRandom（core/tianqi_random.gd），派生字符串一字未改。
-## 保留一个发行版本后删；新代码直接调 XTianqiRandom。开关 SEED_FROM_SAVE 仍在上面（O-449）。
-static func save_stream(s: XState, key: String) -> XRandomStream:
-	return XTianqiRandom.save_stream(s, key)
-
-
-static func save_roll(s: XState, key: String) -> Callable:
-	return XTianqiRandom.save_roll(s, key)
-
-
-static func seeds_on(s: XState) -> bool:
-	return XTianqiRandom.seeds_on(s)
-
-
-static func has_seed_id(item) -> bool:
-	return XTianqiRandom.has_seed_id(item)
-
-
-static func on_register(s: XState, item: Dictionary, source := "") -> void:
-	XTianqiRandom.on_register(s, item, source)
-
-
-static func before_renumber(s: XState, item: Dictionary) -> void:
-	XTianqiRandom.before_renumber(s, item)
-
-
+## ---- 随机门面搬家后的同名转发：其余 9 个已于 T981 清理；all_gear 暂留给并行分支 T976（vp_line_walk.gd），合批后迁至 XTianqiRandom.all_gear 再删。
 static func all_gear(s: XState) -> Array:
 	return XTianqiRandom.all_gear(s)
-
-
-static func assign_all(s: XState) -> void:
-	XTianqiRandom.assign_all(s)
-
-
-static func seed_id(s: XState, item: Dictionary) -> String:
-	return XTianqiRandom.seed_id(s, item)
-
-
-static func item_roll(s: XState, item: Dictionary, domain: String) -> Callable:
-	return XTianqiRandom.item_roll(s, item, domain)
 
 
 ## 通关抽角色（数值重构方案「招募改成通关抽角色」，Kyo 11-08 定的表）：每通关 5 层一次，最多 6 次。

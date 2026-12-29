@@ -941,10 +941,6 @@ static func qi(a) -> int:
 	return int(temp(a).qi) if own_fukong(a) else 0
 
 
-static func is_dragon_active(a) -> bool:
-	return own_fukong(a) and qi(a) >= QI_MAX and knows(a, FK_DRAGON_ACTIVITY)
-
-
 static func comet_stacks(a) -> int:
 	return int(temp(a).comet_stacks) if own_fukong(a) else 0
 

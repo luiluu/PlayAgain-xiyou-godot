@@ -1493,13 +1493,6 @@ static func is_banned_skill(skill_id: int, s: XState = null) -> bool:
 	return bool(_gongfa_by_skill.get(skill_id, {}).get("banned", false))
 
 
-static func is_banned_item(item_id: int, s: XState = null) -> bool:
-	if not gongfa_on(s) or item_id <= 0:
-		return false
-	_ensure_index()
-	return _banned_items.has(item_id)
-
-
 static func _owned_school_higher_or_same(a: XActor, skill_id: int) -> int:
 	var sc := school_of(skill_id)
 	if sc == "":

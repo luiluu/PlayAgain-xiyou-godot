@@ -146,10 +146,6 @@ func refresh() -> void:
 		set_open(false)
 
 
-func has_rules() -> bool:
-	return not rules.is_empty()
-
-
 func toggle() -> void:
 	set_open(not open)
 
