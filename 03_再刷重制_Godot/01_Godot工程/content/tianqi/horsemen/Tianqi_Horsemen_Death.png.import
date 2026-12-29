@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hjps4ifwjbg6"
-path="res://.godot/imported/Tianqi_Horsemen_Famine_dagger.png-ac13031696db91d8e9cee80ea4a61843.ctex"
+uid="uid://bkf5yrov32sq4"
+path="res://.godot/imported/Tianqi_Horsemen_Death.png-e0f18538afc673d3fa34f0df023c6c94.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/tianqi/horsemen/Tianqi_Horsemen_Famine_dagger.png"
-dest_files=["res://.godot/imported/Tianqi_Horsemen_Famine_dagger.png-ac13031696db91d8e9cee80ea4a61843.ctex"]
+source_file="res://content/tianqi/horsemen/Tianqi_Horsemen_Death.png"
+dest_files=["res://.godot/imported/Tianqi_Horsemen_Death.png-e0f18538afc673d3fa34f0df023c6c94.ctex"]
 
 [params]
 

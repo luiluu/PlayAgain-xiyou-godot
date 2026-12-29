@@ -38,11 +38,19 @@ var kind := "frames"         # frames（逐帧取图：MV 侧视图、Mx_SuperSV
 var motions := {}
 var cell := Vector2.ZERO     # 基准显示尺寸（MV：一格；单图：整张；场景：size）
 var sideview := false        # 按侧视图处理（光标高度、敌人朝向）
+var facing_right := false    # 原图本就朝右（敌人侧视图不水平翻转）
+var native_pixels := false   # 原生像素图（最近邻、不开柔边、不按敌人封顶二次缩放）
+var hold_dead := false       # dead 动作单向播完停在末帧，不往返循环
+var visible_size := Vector2.ZERO  # 待机可见宽高（autoBounds 自动量图，用于光标／伤害数字／点选框／血条／影子）
+var dead_size := Vector2.ZERO     # 倒地末帧可见宽高（autoBounds 自动量图，供地面影子倒地变宽）
+var walk_cx_off := 0.0            # 待机可见水平中心相对格中心的偏移
+var dead_cx_off := 0.0            # 倒地末帧可见水平中心相对格中心的偏移
 var scene: PackedScene
 var scale := 1.0
 var hide_shadow := false
 var portrait_tex: Texture2D
 var portrait_rect := Rect2()
+var head_rect := Rect2()         # autoBounds：图集坐标中的待机头像裁框
 
 
 static func config() -> Dictionary:
@@ -460,6 +468,9 @@ func _from_override(o: Dictionary) -> void:
 	kind = str(o.get("kind", "grid"))
 	scale = float(o.get("scale", 1.0))
 	hide_shadow = bool(o.get("hideShadow", false))
+	facing_right = bool(o.get("facingRight", false))
+	native_pixels = bool(o.get("nativePixels", false))
+	hold_dead = bool(o.get("holdDead", false))
 	sideview = kind != "single"
 	var wait := int(o.get("wait", 0))
 	if o.has("portrait"):
@@ -472,6 +483,20 @@ func _from_override(o: Dictionary) -> void:
 			sideview = true
 		"single":
 			_single(_tex(str(o.get("image", ""))))
+		"mv_sheet":
+			kind = "frames"
+			var sheet_tex := _tex(str(o.get("image", "")))
+			_mv_sheet(sheet_tex)
+			if wait > 0:
+				for m in motions:
+					motions[m].wait = wait
+			if hold_dead and motions.has("dead"):
+				var df: Array = motions["dead"].frames
+				if df.size() > 3:
+					motions["dead"].frames = df.slice(0, 3)
+				motions["dead"].loop = false
+			if bool(o.get("autoBounds", false)) and sheet_tex != null:
+				_apply_auto_bounds(sheet_tex)
 		"grid":
 			kind = "frames"
 			var t := _tex(str(o.get("image", "")))
@@ -496,6 +521,69 @@ func _from_override(o: Dictionary) -> void:
 			var first := frame("walk", 0)
 			if first.has("tex"):
 				cell = _frame_size(first)
+
+
+## 自动量 9×6 图集待机首帧（S00 f0）与倒地末帧（S17 f2）的可见包围盒，复用 _inferred 静态缓存（每张图只量一次，换新图集零改代码）
+func _apply_auto_bounds(t: Texture2D) -> void:
+	var key := "sheet:" + (t.resource_path if t.resource_path != "" else str(t.get_instance_id()))
+	if not _inferred.has(key):
+		var img := t.get_image()
+		if img == null:
+			return
+		if img.is_compressed():
+			img.decompress()
+		var wr: Rect2 = frame("walk", 0).get("rect", Rect2())
+		var dr: Rect2 = frame("dead", maxi(frame_count("dead") - 1, 0)).get("rect", Rect2())
+		var wb := _cell_bounds(img, wr)
+		var db := _cell_bounds(img, dr)
+		_inferred[key] = [wb, db, _head_bounds(img, wr, wb)]
+	var cached: Array = _inferred[key]
+	var walk: Rect2 = cached[0]
+	var dead: Rect2 = cached[1]
+	visible_size = walk.size
+	dead_size = dead.size
+	if walk.has_area():
+		walk_cx_off = walk.get_center().x - (cell.x + 1.0) / 2.0
+	if dead.has_area():
+		dead_cx_off = dead.get_center().x - (cell.x + 1.0) / 2.0
+	head_rect = cached[2]
+
+
+static func _head_bounds(img: Image, frame_rect: Rect2, visible: Rect2) -> Rect2:
+	if not visible.has_area():
+		return Rect2()
+	# 从简：把可见轮廓上三分之一当作头部；头饰和身体分离的图集需要单独标注头像。
+	var band := Rect2(frame_rect.position + visible.position, Vector2(visible.size.x, ceilf(visible.size.y / 3.0)))
+	var top := _cell_bounds(img, band)
+	var pad := ceilf(visible.size.y / 12.0)
+	var side := minf(maxf(top.size.x + pad * 2.0, ceilf(visible.size.y * 0.6)), minf(frame_rect.size.x, frame_rect.size.y))
+	var x := roundf(band.position.x + top.get_center().x - side / 2.0)
+	var y := band.position.y - pad
+	return Rect2(clampf(x, frame_rect.position.x, frame_rect.end.x - side),
+		clampf(y, frame_rect.position.y, frame_rect.end.y - side), side, side)
+
+
+static func _cell_bounds(img: Image, r: Rect2) -> Rect2:
+	if not r.has_area():
+		return Rect2()
+	var x0 := int(r.position.x)
+	var y0 := int(r.position.y)
+	var cw := int(r.size.x)
+	var ch := int(r.size.y)
+	var l := cw
+	var top := ch
+	var right := -1
+	var btm := -1
+	for y in range(ch):
+		for x in range(cw):
+			if img.get_pixel(x0 + x, y0 + y).a8 >= 12:
+				l = mini(l, x)
+				top = mini(top, y)
+				right = maxi(right, x)
+				btm = maxi(btm, y)
+	if right < l or btm < top:
+		return Rect2()
+	return Rect2(l, top, right - l + 1, btm - top + 1)
 
 
 ## 实际用到的动作名：自己有就用，否则按 FALLBACK 退，最后退到 walk 或表里第一个。

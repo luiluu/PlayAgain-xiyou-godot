@@ -178,6 +178,18 @@ static func face_name(enemy_id: int) -> String:
 	return str(boss_list().get(enemy_id, ""))
 
 
+## T967：启封四骑士借用了旧敌人号，名单里的头像不是本人 → 从自己图集的待机帧取头（与行动条圆头像同一处取法）；其余敌人照名单。
+static func face_for(e) -> Texture2D:
+	if XTianqiHorsemenArt.is_animated_knight(e):
+		var look := XAppearance.for_battler(e)
+		if look.head_rect.has_area():
+			var head := AtlasTexture.new()
+			head.atlas = look.portrait_tex
+			head.region = look.head_rect
+			return head
+	return _tex("bosshp", face_name(int(e.enemy_id)))
+
+
 static func _tex(folder: String, file: String) -> Texture2D:
 	if file == "":
 		return null
@@ -243,7 +255,7 @@ func _build() -> void:
 	_temp_hp = _known[battler]
 	position = layout_pos()
 	_base_y = position.y
-	_face_tex = _tex("bosshp", face_name(int(battler.enemy_id)))
+	_face_tex = face_for(battler)
 	_name_canvas = XMVCanvas.new()
 	_name_canvas.size = Vector2(300, 48)
 	_name_canvas.position = Vector2(_num("平移-boss名 X", 36.0), _num("平移-boss名 Y", 23.0))
@@ -515,14 +527,14 @@ func _refresh_all() -> void:
 	_shown_id = int(battler.enemy_id)
 	var id := int(battler.enemy_id)
 	if is_listed(id):
-		_face_tex = _tex("bosshp", face_name(id))
+		_face_tex = face_for(battler)
 
 
 ## 条跟着的敌人变身了：名字、头像换成新编号的（REBUILD）
 func _refresh_identity() -> void:
 	_name_text = _enemy_name(battler)
 	_shown_id = int(battler.enemy_id)
-	_face_tex = _tex("bosshp", face_name(_shown_id))
+	_face_tex = face_for(battler)
 
 
 ## 数字字符串（单位、小数位规则同原版）
@@ -626,7 +638,11 @@ func _draw() -> void:
 		if blue_w > 0.0:
 			draw_texture_rect_region(b, Rect2(origin, Vector2(blue_w, half)), Rect2(fx, 0, blue_w, half), col)
 	if _face_tex != null:
-		draw_texture(_face_tex, Vector2(_num("平移-头像 X", -50.0), _num("平移-头像 Y", 10.0)), col)
+		var at := Vector2(_num("平移-头像 X", -50.0), _num("平移-头像 Y", 10.0))
+		if _face_tex is AtlasTexture:  # T967 图集取的头：按原版头像 85×85 画
+			draw_texture_rect(_face_tex, Rect2(at, Vector2(85, 85)), false, col)
+		else:
+			draw_texture(_face_tex, at, col)
 	var n := _tex("bosshp", str(params().get("资源-生命数值", "")))
 	if _large_text != "":
 		var font := XUI.font()

@@ -244,9 +244,10 @@ class Disk extends Node2D:
 		var alpha := 0.55 if icon.has_meta("preview") else 1.0
 		if tex != null:
 			var reg := _region()
-			if icon.battler is XActor or sv_sheet(icon):   # T096：拿侧视图当战斗图的敌人（如【守层者】里德）也取头部，原来整格缩进圆里画出来是空的
+			if icon.head_rect.has_area() or icon.battler is XActor or sv_sheet(icon):
+				# T096：拿 64 格侧视图当战斗图的敌人（如【守层者】里德）沿用原裁框。
 				var k := reg.size / 64.0
-				var head := Rect2(reg.position + Vector2(10, 8) * k, Vector2(44, 44) * k)
+				var head := icon.head_rect if icon.head_rect.has_area() else Rect2(reg.position + Vector2(10, 8) * k, Vector2(44, 44) * k)
 				if _atlas == null:
 					_atlas = AtlasTexture.new()
 				if tex is AtlasTexture and (tex as AtlasTexture).atlas != null:   # 图本身是图集里的一块：换到整张图的坐标

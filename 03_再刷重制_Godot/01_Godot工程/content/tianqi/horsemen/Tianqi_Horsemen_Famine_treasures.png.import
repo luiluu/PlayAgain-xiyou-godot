@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b41cuctqihwdu"
-path="res://.godot/imported/Tianqi_Horsemen_Famine_sword.png-0c8d94e081eeb530634c337a4960fcde.ctex"
+uid="uid://d4igihy8rjxj6"
+path="res://.godot/imported/Tianqi_Horsemen_Famine_treasures.png-37a5f7209b863fb9be143cbcb43b7d13.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/tianqi/horsemen/Tianqi_Horsemen_Famine_sword.png"
-dest_files=["res://.godot/imported/Tianqi_Horsemen_Famine_sword.png-0c8d94e081eeb530634c337a4960fcde.ctex"]
+source_file="res://content/tianqi/horsemen/Tianqi_Horsemen_Famine_treasures.png"
+dest_files=["res://.godot/imported/Tianqi_Horsemen_Famine_treasures.png-37a5f7209b863fb9be143cbcb43b7d13.ctex"]
 
 [params]
 
