@@ -25,6 +25,8 @@ const FILTERS := ["*.json;JSON 存档;application/json"]
 static var BACKUP_BEFORE_IMPORT := true
 ## 测试用：代替 DisplayServer.file_dialog_show（参数同它的 mode、filename、callback）。
 static var dialog_override := Callable()
+## 测试用：非负时只写得进前 N 字节（满盘）
+static var write_limit_for_tests := -1
 
 
 static func can_pick_files() -> bool:
@@ -90,16 +92,27 @@ static func export_text(slot: int) -> Dictionary:
 	return {"text": JSON.stringify(plain_wrap), "tianqi": is_tq}
 
 
-## 把导出 JSON 写到选好的位置（安卓是 content:// URI）。返回出错原因，成功为 ""。
+## 把导出 JSON 写到选好的位置。返回出错原因，成功为 ""。写完读回逐字节核对；普通路径先写旁边再替换，写不进时那里原有的文件不动。
+## 安卓是 content:// 地址：不能改名（引擎 SAFData.rename 恒为 false），只能直接写进去，核对不上就删。
 static func write_file(path: String, text: String) -> String:
+	var bytes := text.to_utf8_buffer()
+	if not path.begins_with("content://"):
+		return "" if XSafeFile.write(path, bytes, write_limit_for_tests) else "写不进这个位置，请检查剩余空间，或换个位置再试"
+	return _write_direct(path, bytes)
+
+
+static func _write_direct(path: String, bytes: PackedByteArray) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return "写不进这个位置（%s）" % error_string(FileAccess.get_open_error())
-	f.store_string(text)
-	f.flush()
-	var err := f.get_error()
+	f.store_buffer(bytes if write_limit_for_tests < 0 else bytes.slice(0, write_limit_for_tests))
 	f.close()
-	return "" if err == OK else "写入失败（%s）" % error_string(err)
+	# 小文件写不进时 store、flush、get_error 都不报，只有关掉再读回来才知道
+	if FileAccess.get_file_as_bytes(path) == bytes:
+		return ""
+	if DirAccess.remove_absolute(path) == OK:
+		return "写入后核对不上，请检查剩余空间，或换个位置再试"
+	return "写入后核对不上，那个位置可能留有不完整的文件，请删掉。检查剩余空间，或换个位置再试"
 
 
 ## 读选好的文件并检查：{"data": 存档} 或 {"error": 原因}。也接受直接是一份重制版存档（没包外层）。

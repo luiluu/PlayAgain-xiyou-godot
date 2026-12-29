@@ -54,6 +54,7 @@ func _process(_delta: float) -> void:
 ## 并留一条 rolled_back.json 给界面提示。必须在载入补丁之前做。
 static func prepare(state_path: String) -> bool:
 	_skip_paths.erase(state_path)
+	settle(state_path)
 	if not enabled or not FileAccess.file_exists(state_path):
 		return true
 	var st = _json(state_path)
@@ -78,7 +79,7 @@ static func prepare(state_path: String) -> bool:
 			_skip_paths[state_path] = true
 			return false
 	else:
-		if DirAccess.remove_absolute(state_path) != OK:
+		if not _drop(state_path):
 			push_warning("BootPatch: 退回删除登记失败：%s" % state_path)
 			_skip_paths[state_path] = true
 			return false
@@ -113,10 +114,25 @@ static func _write(path: String, d: Dictionary) -> bool:
 		push_warning("BootPatch: 写入校验失败（内容不完整）：%s" % path)
 		return false
 	if DirAccess.rename_absolute(tmp, path) != OK:
-		DirAccess.remove_absolute(tmp)
+		if FileAccess.file_exists(path):  # Windows 改名先删旧的：旧的已经没了就留着 tmp，下次 settle 接上
+			DirAccess.remove_absolute(tmp)
 		push_warning("BootPatch: 写入替换失败：%s" % path)
 		return false
 	return true
+
+
+## 正名没了、旁边的 .tmp 是完整的（Windows 改名改到一半断掉）：接着用。
+## 自带一份：本文件不能引用带 class_name 的脚本；XUpdateInstall 也不调这里新加的函数（旧底包里先载入的本文件没有）。
+static func settle(path: String) -> void:
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".tmp") and typeof(_json(path + ".tmp")) == TYPE_DICTIONARY:
+		DirAccess.rename_absolute(path + ".tmp", path)
+
+
+## 删登记：旁边的 .tmp 先删，不然又被接上
+static func _drop(path: String) -> bool:
+	if FileAccess.file_exists(path + ".tmp") and DirAccess.remove_absolute(path + ".tmp") != OK:
+		return false
+	return DirAccess.remove_absolute(path) == OK
 
 
 ## 底包自己的开发编号。必须在载入补丁之前读（补丁里也带 build_info.json，载入后读到的就是新号了）。
@@ -135,7 +151,7 @@ static func _json(path: String) -> Variant:
 
 ## 清理不属于当前底包的过期 active.json 及旧底包补丁文件（只删 patch_<非本底包>_*.pck/.part/.chunk，不碰存档与 save_backup）。
 static func _cleanup_stale_base(state_path: String, cur_base: int) -> void:
-	DirAccess.remove_absolute(state_path)
+	_drop(state_path)
 	var da := DirAccess.open(state_path.get_base_dir())
 	if da == null:
 		return

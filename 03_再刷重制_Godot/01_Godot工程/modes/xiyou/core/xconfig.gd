@@ -68,6 +68,8 @@ static func ensure_loaded() -> void:
 	_values = DEFAULTS.duplicate(true)  # 正式版 applyData({}) 的实际默认值（含后续插件覆盖）
 	_values[XScreenScale.KEY] = XScreenScale.default_on()
 	_map_xy_configured = false
+	if p != "":
+		XSafeFile.settle(p)
 	if p != "" and FileAccess.file_exists(p):
 		var data = JSON.parse_string(FileAccess.get_file_as_string(p))
 		if data is Dictionary:
@@ -538,20 +540,7 @@ static func _write() -> bool:
 	if DirAccess.make_dir_recursive_absolute(p.get_base_dir()) != OK:
 		return false
 	var bytes := JSON.stringify(_values).to_utf8_buffer()
-	var tmp := p + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		push_warning("XConfig: 写入设置失败（无法打开）：%s（err=%d）" % [tmp, FileAccess.get_open_error()])
-		return false
-	var slice := bytes if write_limit_for_tests < 0 else bytes.slice(0, mini(write_limit_for_tests, bytes.size()))
-	f.store_buffer(slice)
-	f.close()
-	if FileAccess.get_file_as_bytes(tmp) != bytes:
-		DirAccess.remove_absolute(tmp)
-		push_warning("XConfig: 写入设置校验失败（内容不完整）：%s" % p)
-		return false
-	if DirAccess.rename_absolute(tmp, p) != OK:
-		DirAccess.remove_absolute(tmp)
-		push_warning("XConfig: 写入设置替换失败：%s" % p)
+	if not XSafeFile.write(p, bytes, write_limit_for_tests):
+		push_warning("XConfig: 写入设置失败，原设置没动：%s" % p)
 		return false
 	return true

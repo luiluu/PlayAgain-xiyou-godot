@@ -1423,4 +1423,4 @@ static func restore_ledger(undo: Dictionary) -> bool:
 		return save_ledger(undo.ledger)
 	forget_ledger()
 	var p := path()
-	return not FileAccess.file_exists(p) or DirAccess.remove_absolute(p) == OK
+	return not FileAccess.file_exists(p) or XSafeFile.remove(p)

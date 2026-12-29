@@ -178,7 +178,7 @@ static func local_state() -> Dictionary:
 		return _local
 	_local_path = key
 	_local = {"titles": {}, "used": []}
-	if tag == "" or not FileAccess.file_exists(p):
+	if tag == "" or not XSaveSeal.present(p):
 		return _local
 	var r := XSaveSeal.read(p)  # 有大小上限；不在封存管的文件名里，不触发目录迁移
 	if str(r.get("status", "")) != "sealed":

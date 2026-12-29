@@ -320,6 +320,7 @@ static func sweep_temp(dirs: Array, now := -1.0) -> Dictionary:
 	for dir in dirs:
 		if str(dir) == "" or not DirAccess.dir_exists_absolute(str(dir)):
 			continue
+		XSaveSeal.settle_dir(str(dir))  # 正名没了、只剩旁边那份完整的：先找回，剩下的才是垃圾
 		for name in DirAccess.get_files_at(str(dir)):
 			if not name.ends_with(TEMP_SUFFIX):
 				continue

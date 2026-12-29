@@ -162,7 +162,7 @@ static func exists_auto() -> bool:
 
 static func remove_auto() -> void:
 	if exists_auto() and XSaveSeal.quarantine_if_failed(auto_path()):  # 校验失败的改名留着，不删
-		DirAccess.remove_absolute(auto_path())
+		XSafeFile.remove(auto_path())
 
 ## 标题页按钮上的一句话
 static func auto_summary() -> String:
@@ -202,8 +202,8 @@ static func remove(slot: int) -> bool:
 	if not exists(slot):
 		return false
 	if seal_failed(slot):  # 校验失败的档不删：改名留着（XSaveSeal.quarantine_if_failed），这格空出来
-		return XSaveSeal.quarantine_if_failed(path(slot))
-	return DirAccess.remove_absolute(path(slot)) == OK
+		return XSafeFile.discard(path(slot)) and XSaveSeal.quarantine_if_failed(path(slot))
+	return XSafeFile.remove(path(slot))
 
 
 static func exists(slot: int) -> bool:

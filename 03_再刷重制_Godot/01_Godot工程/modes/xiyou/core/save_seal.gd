@@ -66,6 +66,10 @@ const KEY_FILE := "res://content/save_seal_key.json"
 const MAX_PLAIN := 128 * 1024 * 1024
 const MAX_FILE := MAX_PLAIN + MAX_PLAIN / 64 + 1024
 const STEMS := ["save_auto", "yunshang_orders_v1", "crown_progress_v1", "star_warehouse", "global", "global_tianqi"]
+## 找回旧的一份时对玩家的叫法（take_recovered_text）；存档位另算
+const RECOVER_NAMES := {"save_auto": "自动存档", "star_warehouse": "星辰仓库", "global": "跨存档记录", "global_tianqi": "跨存档记录",
+	"crown_progress_v1": "\"头顶\"成长记录", "yunshang_orders_v1": "云裳订单记录", "xmas_stocking_v1": "圣诞红袜记录",
+	"redeem_records": "兑换码记录", "honghuang_titles": "洪荒称号记录", "options": "设置"}
 ## 公开测试密钥（号 0）：只给开发、测试用，发行构建不认。不是发行密钥。
 const TEST_SECRET := "xiyou-remake-save-seal-PUBLIC-TEST-KEY-not-for-release"
 
@@ -177,7 +181,9 @@ static func covered(path: String) -> bool:
 
 
 ## 存档入口用的路径：先让所在目录迁移（开着）或解开写回（关着），再给实际读写的文件
+## 上次写到一半断掉、正名不在的，先找回（必须在迁移之前：不然会拿更旧的 .json 顶上）
 static func resolve(json_path: String) -> String:
+	present(active(json_path))
 	if covered(json_path):
 		if active_now():
 			var dir := json_path.get_base_dir()
@@ -195,6 +201,58 @@ static func active(json_path: String) -> String:
 	if active_now() and covered(json_path) and json_path.ends_with(".json"):
 		return json_path.trim_suffix(".json") + EXT
 	return json_path
+
+
+## 文件在不在；正名没了先找回上次没写完的（XSafeFile.settle）
+static func present(path: String) -> bool:
+	if FileAccess.file_exists(path):
+		return true
+	settle(path)
+	return FileAccess.file_exists(path)
+
+
+static func settle(path: String) -> void:
+	XSafeFile.settle(path, _state)
+
+
+## 完整核对（XSafeFile.settle 用）：.ksv 验签解开、里面是 JSON 对象；.json 是 JSON 对象。密钥号、封存版本认不得的不算坏
+static func _state(path: String, target: String) -> int:
+	var raw = _read_bytes(path)
+	if raw == null:
+		return XSafeFile.UNSURE
+	var text := ""
+	if is_sealed(raw):
+		var r := unseal(raw)
+		if not r.ok:
+			return XSafeFile.UNSURE if str(r.why).contains("不认得") else XSafeFile.BAD
+		text = r.text
+	elif target.ends_with(EXT):
+		return XSafeFile.BAD
+	else:
+		text = (raw as PackedByteArray).get_string_from_utf8()
+	var j := JSON.new()
+	return XSafeFile.SOUND if j.parse(text) == OK and j.data is Dictionary else XSafeFile.BAD
+
+
+## 整个目录找回一遍（进标题、旧档迁移之前）
+static func settle_dir(dir: String) -> void:
+	for name in DirAccess.get_files_at(dir):
+		for ext in [XSafeFile.TMP, XSafeFile.PREV]:
+			var base := name.trim_suffix(ext)
+			if name.ends_with(ext) and (covered(base) or RECOVER_NAMES.has(_stem(base))):
+				settle(dir.path_join(base))
+
+
+## 找回的是旧的那几份，合成一句告诉玩家（说过就清）；没有返回 ""
+static func take_recovered_text() -> String:
+	var names: Array[String] = []
+	for file in XSafeFile.recovered:
+		var stem := _stem(file)
+		var label := str(RECOVER_NAMES.get(stem, "存档 " + stem.trim_prefix("save_") if covered(file) else ""))
+		if label != "" and not names.has(label):
+			names.append(label)
+	XSafeFile.recovered.clear()
+	return "" if names.is_empty() else "上次保存没有完成，以下内容已恢复到再前一次保存的状态：\n%s。\n没存上的那部分进度找不回来了，请先读档确认。" % "、".join(names)
 
 
 static func is_sealed(bytes: PackedByteArray) -> bool:
@@ -288,6 +346,7 @@ static func _read_bytes(path: String) -> Variant:
 ## 读一个文件：{"status": "missing"|"sealed"|"plain"|"failed", "text": 文字（failed／missing 为 ""）, "why": 失败原因}
 ## 封存管的文件先确保所在目录迁移过（开关开着）或 .ksv 解开写回过（开关关着）。.ksv 不是封存格式也算失败。
 static func read(path: String) -> Dictionary:
+	settle(path)
 	if covered(path):
 		if active_now():
 			ensure_dir(path.get_base_dir())
@@ -318,7 +377,7 @@ static func failed(path: String) -> bool:
 
 # ---- 写 ----
 
-## 写一个文件：.ksv 写封存格式、别的写明文。同目录临时文件 → flush 查错 → 读回核对（封存的解开和原文一字不差，明文逐字节）→ 改名替换。
+## 写一个文件：.ksv 写封存格式、别的写明文。同目录临时文件 → flush 查错 → 读回核对（封存的解开和原文一字不差，明文逐字节）→ 替换（XSafeFile.swap，哪一步断掉都留着一份完整的）。
 ## 失败不动原文件、返回 false。
 static func write_file(path: String, text: String) -> bool:
 	var sealed := path.ends_with(EXT)
@@ -327,9 +386,12 @@ static func write_file(path: String, text: String) -> bool:
 		return false
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
 		return false
-	var temp := path + ".tmp"  # 同 XSave 原来的写法（残留的由 XSaveSlim.sweep_temp 清）
-	if not _put(temp, bytes) or not _verify(temp, bytes, text, sealed) or DirAccess.rename_absolute(temp, path) != OK:
+	present(path)
+	var temp := path + XSafeFile.TMP  # 同 XSave 原来的写法（残留的由 XSaveSlim.sweep_temp 清）
+	if not _put(temp, bytes) or not _verify(temp, bytes, text, sealed):
 		DirAccess.remove_absolute(temp)
+		return false
+	if not XSafeFile.swap(temp, path):
 		return false
 	wrote(path)
 	return true
@@ -425,6 +487,7 @@ static func ensure_dir(dir: String) -> bool:
 
 static func _migrate_dir(dir: String) -> bool:
 	last_migration = {"dir": dir, "sealed": [], "failed": []}
+	settle_dir(dir)
 	var all_ok := true
 	for name in DirAccess.get_files_at(dir):
 		var p := dir.path_join(name)
@@ -463,6 +526,7 @@ static func ensure_plain_dir(dir: String) -> void:
 	if dir == "" or _unsealed.has(dir) or not DirAccess.dir_exists_absolute(dir):
 		return
 	_unsealed[dir] = true
+	settle_dir(dir)
 	for name in DirAccess.get_files_at(dir):
 		var k := dir.path_join(name)
 		if not (covered(k) and name.ends_with(EXT)):
