@@ -8,6 +8,7 @@ extends Node
 const VP := preload("res://tests/virtual_player/virtual_player.gd")
 ## 机器人的养成助手（virtual_player.gd 里用）。选测按「哪个测试引用了它」找场景，这里引用一次，改它时才会选中本专项
 const VP_GROWTH := preload("res://tests/virtual_player/vp_growth.gd")
+const WALK := preload("res://tests/virtual_player/vp_line_walk.gd")
 const VP_LOGIC := preload("res://tests/virtual_player/vp_battle_logic.gd")
 ## 默认目标只放每次都走得到的（探索带随机，同一个种子两次跑的路线也不完全一样：开局阵容、游戏自己的随机数没固定）；
 ## 想看它打没打上战斗：--vp-goals=title,in_game,second_map,battle_finished（走不到就跑满步数判失败）
@@ -169,7 +170,8 @@ func _check_guard_regressions() -> void:
 
 func _run() -> void:
 	var free: bool = OS.get_cmdline_user_args().has("--vp-free")
-	var bot := VP.new()
+	var walk_line := _arg("--vp-line")   # T976 走线：--vp-line=war|death|plague|famine，--vp-real 真打，--vp-lose=opening,10,35
+	var bot: VP = WALK.new() if walk_line != "" else VP.new()
 	bot.rng_seed = int(_arg("--vp-seed", "20261113"))
 	bot.max_ticks = int(_arg("--vp-ticks", "6000"))
 	bot.out_dir = _arg("--vp-out")
@@ -234,6 +236,8 @@ func _run() -> void:
 		XTianqiBase.PHASE4 = true
 	var goals_arg := _arg("--vp-goals")
 	bot.mode = _arg("--vp-mode", "explore")
+	if walk_line != "":
+		bot.setup_walk(walk_line, not OS.get_cmdline_user_args().has("--vp-real"), Array(_arg("--vp-lose").split(",", false)))
 	var climb := bot.mode == "climb"
 	var floors := int(_arg("--vp-floors", "0"))      # 爬塔：通过这么多层就收工（0＝爬到步数或时间用完）
 	if climb:
@@ -268,6 +272,9 @@ func _run() -> void:
 						if not bot.gifted_floors.has(int(x)):
 							bot.gifted_floors.append(int(x))
 		bot.resumed_from = _arg("--vp-resume").get_file()
+	if walk_line != "" and bot.want_difficulty == "zhengdao":   # 证道平时锁着：照本机开证道的测试口子放开，只在这一局
+		XTianqi.local_zhengdao_override = XSave.dir().path_join("zhengdao_unlock")
+		FileAccess.open(XTianqi.local_zhengdao_override, FileAccess.WRITE).store_string("1")
 	XConfig._loaded_path = ""
 	XConfig.whisper_mark("rift1")
 	XConfig.whisper_mark("rift2")
@@ -300,14 +307,24 @@ func _run() -> void:
 		_check("ran_all_ticks_or_done", rep.ticks > 0)
 	if climb:
 		# 爬不动（打不过、找不到守层者）算失败，让人来看；只是步数或时间用完不算
-		_check("climb_not_blocked", rep.climb_stop == "" or rep.climb_stop == "时间用完", rep.climb_stop)
+		_check("climb_not_blocked", rep.climb_stop in ["", "通关"] or rep.climb_stop == "时间用完", rep.climb_stop)
 		if floors > 0:
 			_check("climb_floors_cleared", rep.milestones.has("floor_%d_cleared" % floors), [rep.floor, rep.climb_stop])
 		print("VP_CLIMB=" + JSON.stringify({"floor": rep.floor, "stop": rep.climb_stop, "defeats": rep.defeats, "grind_battles": rep.grind_battles, "levels": rep.levels, "floor_log": rep.floor_log,
 			"dungeon": [rep.dungeon_runs, rep.dungeon_kills, rep.dungeon_defeats], "farm_block": rep.farm_block, "growth": rep.growth, "frames": rep.frames}))
 	print("VP_CONFIRM_SEEN=" + JSON.stringify(XTianqiLedger.confirm_seen))  # T185：总账守卫确认阶段实际碰到的状态号（只记不报）
-	await _check_spend_rules(climb)
-	_check_guard_regressions()
+	var walk_json := _arg("--vp-walk-json")
+	if walk_json != "":
+		var wf := FileAccess.open(walk_json, FileAccess.WRITE)
+		wf.store_string(JSON.stringify({"line": walk_line, "difficulty": rep.difficulty_key if rep.difficulty_key != "" else bot.want_difficulty, "seed": bot.rng_seed, "floor": rep.floor,
+			"rows": rep.walk.rows, "issues": rep.walk.issues, "saves": rep.walk.saves, "lost": rep.walk.lost, "cleared": rep.walk.cleared, "stop": rep.climb_stop + rep.aborted}))
+		wf.close()
+	if walk_line != "":
+		_check("walk_line_cleared", rep.walk.cleared, rep.climb_stop)
+		_check("walk_no_issue", rep.walk.issues.is_empty(), rep.walk.issues.slice(0, 20))
+	else:
+		await _check_spend_rules(climb)
+		_check_guard_regressions()
 	# 报告：给了 --vp-out 就写文件；摘要总是打印
 	if bot.out_dir != "":
 		var f := FileAccess.open(bot.out_dir.path_join("report.json"), FileAccess.WRITE)
@@ -337,4 +354,5 @@ func _run() -> void:
 		if not r.passed:
 			print("FAIL ", r.name, " ", JSON.stringify(r.detail))
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
-	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+	# 走线给了 --vp-walk-json：走完一趟、写出结果就算这次跑成了，断点在结果里看（云端量数按退出码判有没有跑成）
+	get_tree().quit.call_deferred(0 if passed == results.size() or walk_json != "" else 1)

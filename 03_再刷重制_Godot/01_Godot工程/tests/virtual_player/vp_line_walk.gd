@@ -1,0 +1,495 @@
+extends "res://tests/virtual_player/virtual_player.gd"
+## 【cc·T976】启封走线：在爬塔机器人上加「一条线从开局走到结局」，只查走不走得通，不看输赢数字。用法见 07_开发环境/走线.py。
+## 走路、对话、选项、战斗、读档都沿用爬塔机器人的按键；这里只多做：开局去宿主那里领福利、选指定的线、
+## 34～36 层的门、每层记一行（WALK_ROW）、隔几层和关键剧情后存读对比、指定的几处故意打输。
+## 必胜／必输只在这个工具里改场上数值（_battle_help），不进游戏代码；战斗照样逐回合打完。
+
+const LINE_INDEX := {"war": 0, "death": 1, "plague": 2, "famine": 3}
+const SAVE_EVERY := 5
+const HP_UP := 5.0e9
+const ATK_UP := 1.0e11
+const HELP_MAX := 1.0e13
+## 开局福利：[宿主事件号, 选单条目]。每样跑两趟，第二趟还能领到同样的东西就记「重复给」
+const WELFARE := [[1, "开局补给"], [1, "滑稽币"], [1, "强者证明的奖励"], [1, "寻宝诀下篇"], [6, "限时免费治疗"]]
+## 存读对比不看的：在线秒数、存档次数、读档时重取的抽奖随机流、一直在走动的大厅路人、画面淡入的计时
+const SAVE_IGNORE := ["playSeconds", "saveCount", "lotteryRandom", "mapEvents", "screen"]
+## 断点种类的编号（云端结果只带编号）
+const KINDS := ["卡死", "卡住", "走不动", "报错", "落点", "走不到", "层数", "剧情", "没给", "重复给", "存档", "存读不一致", "必胜没赢", "必输没输"]
+const FLOOR_MINUTES := 25.0           # 同一层走这么久还没过去：记「走不动」收工
+
+var line := ""
+var must_win := true
+var lose_at: Array = []               # 故意打输的地方：opening／层号，每处一次
+var rows: Array = []                  # 每层一行
+var issues: Array = []                # 断点 {floor, kind, what, map, at, tick}
+var saves_checked := 0
+var _row := {}
+var _row_state := {}
+var _errors: ErrorLog
+var _helped: XBattleScene = null
+var _help_actors: Array = []
+var _losing := false
+var _lost: Array = []
+var _welfare: Array = []
+var _welfare_seen := {}
+var _welfare_now: Array = []
+var _welfare_before := {}
+var _welfare_tries := 0
+var _save_due := ""
+var _saved_dict := {}
+var _story_seen: Array = []
+var _land_map := -1
+var _land_wait := 0
+var _fallen := 0
+var _save_tries := 0
+
+
+class ErrorLog extends Logger:
+	var lock := Mutex.new()
+	var list: Array = []
+	func _log_error(function: String, file: String, line_no: int, code: String, rationale: String, _editor: bool, type: int, _bt: Array) -> void:
+		if type == ERROR_TYPE_WARNING:
+			return
+		lock.lock()
+		list.append("%s:%d %s %s" % [file, line_no, function, rationale if rationale != "" else code])
+		lock.unlock()
+	func take() -> Array:
+		lock.lock()
+		var out := list
+		list = []
+		lock.unlock()
+		return out
+
+
+func setup_walk(key: String, win: bool, lose: Array) -> void:
+	line = key
+	must_win = win
+	lose_at = lose
+	mode = "climb"
+	stalemate_turns = 150              # 走线要把整场打完；生存战、换阶段都比 40 回合长
+	if must_win:
+		for sw in ["equip_enabled", "farm_enabled", "zhenqi_enabled", "orbs_enabled", "race_enabled", "lottery_enabled", "spend_enabled",
+				"fabao_enabled", "feed_enabled", "bag_enabled", "upgrade_enabled", "advance_enabled", "fragments_enabled", "guard_shop_enabled", "blood_enabled", "brand_enabled"]:
+			set(sw, false)
+	_welfare = WELFARE + WELFARE
+
+
+func _ready() -> void:
+	_errors = ErrorLog.new()
+	OS.add_logger(_errors)
+
+
+func _exit_tree() -> void:
+	OS.remove_logger(_errors)
+
+
+# ---------------------------------------------------------------- 记账
+
+## ref：不带中文的线索（奖励键、敌群号、字段路径、脚本行），云端结果里只剩它
+func _issue(kind: String, what: String, ref := "") -> void:
+	var it := {"floor": _floor, "code": KINDS.find(kind), "ref": ref, "kind": kind, "what": what, "map": _last_map, "tick": ticks,
+		"at": [XState.current.x, XState.current.y] if XState.current != null else []}
+	if issues.any(func(x): return x.floor == it.floor and x.kind == kind and x.what == what):
+		return
+	issues.append(it)
+	print("WALK_ISSUE=" + JSON.stringify(it))
+
+
+func _bag(st: XState) -> Dictionary:
+	var out := {}
+	for id in st.items:
+		if int(st.items[id]) != 0:
+			out[str(id)] = int(st.items[id])
+	return out
+
+
+func _gains(before: Dictionary, st: XState) -> Dictionary:
+	var out := {}
+	var now := _bag(st)
+	for id in now:
+		var n: int = now[id] - int(before.get(id, 0))
+		if n > 0:
+			out[id] = n
+	return out
+
+
+func _close_row(why: String) -> void:
+	if _row.is_empty():
+		return
+	var st := XState.current
+	_row["end"] = why
+	_row["sec"] = snappedf((Time.get_ticks_msec() - int(_row.msec)) / 1000.0, 0.1)
+	_row["stuck"] = stuck_log.size() - int(_row.stuck0)
+	_row["issues"] = issues.filter(func(x): return int(x.floor) == int(_row.floor)).size()
+	if st != null and _row_state.has("bag"):
+		_row["items"] = _gains(_row_state.bag, st)
+		_row["gold"] = int(st.gold) - int(_row_state.gold)
+		_row["gear"] = XTianqi.all_gear(st).size() - int(_row_state.gear)
+	for k in ["msec", "stuck0"]:
+		_row.erase(k)
+	rows.append(_row)
+	print("WALK_ROW=" + JSON.stringify(_row))
+	_row = {}
+
+
+func _open_row(st: XState) -> void:
+	_row = {"line": line, "floor": _floor, "msec": Time.get_ticks_msec(), "stuck0": stuck_log.size(), "battles": [], "errors": 0, "saves": 0, "maps": []}
+	_row_state = {"bag": _bag(st), "gold": st.gold, "gear": XTianqi.all_gear(st).size()}
+
+
+## 过完一层：层数只能加一；使徒、影子、骑士、抽角色该给的要在账上，且只有一份
+func _check_floor(st: XState, done: int, now: int) -> void:
+	if now != done + 1:
+		_issue("层数", "打完第 %d 层，层数变成 %d" % [done, now])
+	if XTianqi.line_of(st) == "" or done < 6:
+		return
+	var want: Array = ["seal_%s_opening" % line]
+	for n in [10, 20, 30]:
+		if done >= n:
+			want.append("seal_%s_apostle%d" % [line, n])
+	if done >= 35:
+		want.append("relic_%s_half" % line)
+	if done >= 36:
+		want.append("relic_%s_full" % line)
+	_check_rewards(st, want)
+
+
+func _check_rewards(st: XState, want: Array) -> void:
+	for key in want:
+		if not XTianqiRewards.got(st, key):
+			_issue("没给", "奖励 %s 没有领取记录" % key, str(key))
+	var n := XTianqi.all_gear(st).filter(func(g): return g is Dictionary and str(g.get(XTianqiRewards.FIELD, {}).get("line", "")) == line).size()
+	if n < want.size():
+		_issue("没给", "净印和遗物应有 %d 件，身上和背包里只有 %d 件" % [want.size(), n])
+	elif n > want.size():
+		_issue("重复给", "净印和遗物应有 %d 件，实有 %d 件" % [want.size(), n])
+
+
+## 结局落定：通关记录、节点、抽角色次数
+func _check_end(st: XState) -> void:
+	_check_floor(st, 36, 37)
+	var p := XTianqiLine.progress(line, st)
+	if not bool(p.get("cleared", false)) or not bool(st.flags.tianqi.get("reincarnate", false)):
+		_issue("没给", "打赢 36 层，通关标记没记上")
+	for beat in XTianqiLine.data(line).get("beats", {}):
+		if not XTianqiLine.seen(line, st, str(beat)):
+			_issue("剧情", "楼层节点 %s 一路没出现" % beat, str(beat))
+	for n in [34, 35, 36]:
+		var c := XTianqiRewards.cores(st).filter(func(x): return str(x.get("from", "")) == str(n)).size()
+		if c != 1:
+			_issue("没给" if c == 0 else "重复给", "第 %d 层的终焉核有 %d 颗" % [n, c], "core%d=%d" % [n, c])
+	if XTianqi.draw_ready(st):
+		_issue("没给", "通关抽角色还有次数没抽：该抽 %d 次，抽了 %d 次" % [XTianqi.draws_earned(st), XTianqi.draws_used(st)])
+
+
+# ---------------------------------------------------------------- 每一步
+
+func _note_screen(obs: Dictionary) -> void:
+	super(obs)
+	for e in _errors.take():
+		if not _row.is_empty():
+			_row.errors += 1
+		_issue("报错", str(e), str(e).get_slice(" ", 0))
+	if obs.has("map") and obs.map.map_id != _land_map:
+		_land_map = obs.map.map_id
+		_land_wait = 3
+		if not _row.is_empty() and not _row.maps.has(_land_map):
+			_row.maps.append(_land_map)
+	elif _land_wait > 0 and obs.screen == "map" and not obs.map.player.is_moving():
+		_land_wait -= 1                   # 只查真要玩家自己走的图；剧情里一路说完就送走的不算
+		if _land_wait == 0:
+			_check_landing(obs.map)
+	if not _row.is_empty() and must_win and Time.get_ticks_msec() - int(_row.msec) > FLOOR_MINUTES * 60000.0:
+		_issue("走不动", "同一层走了 %d 分钟还没过去" % int(FLOOR_MINUTES))
+		climb_stop = "第 %d 层走不动" % _floor
+
+
+func _check_landing(map: XMapScene) -> void:
+	var p: MVPlayer = map.player
+	if not [2, 4, 6, 8].any(func(d): return p.can_pass_at(p.grid, d)):
+		_issue("落点", "传到地图 %d 的 %s，四面都走不出去" % [map.map_id, str(p.grid)])
+
+
+func _watchdog(obs: Dictionary) -> bool:
+	var n := stuck_log.size()
+	var hit := super(obs)
+	if stuck_log.size() > n:
+		_issue("卡死" if aborted != "" else "卡住", "画面 %s 有 %d 帧没变化：%s" % [obs.screen, stuck_frames * (4 if obs.screen == "battle" else 1), str(transcript.slice(-1))], "%s:%d" % [obs.screen, int(_last_map)])
+	return hit
+
+
+func _act(obs: Dictionary) -> void:
+	if obs.screen == "map_busy":
+		var layer: Node = obs.map.get_node_or_null("TianqiLineCards")
+		if layer != null and layer.get_child_count() > 0:
+			var cards: XTianqiLineCards = layer.get_child(0)
+			if not cards._done:
+				await _tap("right" if cards.index != int(LINE_INDEX[line]) else "accept")
+				await _frames(2)
+				return
+	await super(obs)
+
+
+func _choice_override(choices: Array) -> int:
+	if choices.size() == 2 and str(choices[0]) == "挑战" and str(choices[1]) == "返回大厅":
+		return 0                          # 34～36 层进图后问上不上
+	if choices.size() == 2 and str(choices[0]) == "确定" and str(choices[1]) == "返回":
+		return 0
+	if _intent != "welfare" or _welfare_now.is_empty():
+		return -1
+	if choices.has(XTianqiHall.LEAVE):
+		for i in choices.size():
+			if str(choices[i]).contains(str(_welfare_now[1])):
+				_welfare_now[2] = true
+				return i
+		return choices.find(XTianqiHall.LEAVE)
+	return 0
+
+
+func _act_climb(obs: Dictionary) -> void:
+	var st := XState.current
+	var now := int(st.variable(FLOOR_VAR))
+	var before := _floor
+	if now != before:
+		if before >= 0 and now > before:
+			_check_floor(st, before, now)
+			if before % SAVE_EVERY == 0 or before >= 33:
+				_save_due = "过第 %d 层" % before
+			_close_row("过层")
+		elif before >= 0:
+			_close_row("读档退回")
+	if XTianqiSummit.top_cleared(st):
+		_check_end(st)
+		if _saved_dict.is_empty() and not _story_seen.has("end"):
+			_story_seen.append("end")
+			_save_due = "结局"
+		if _save_due == "" and _saved_dict.is_empty():
+			_mark("line_cleared")
+			climb_stop = "通关"
+			return
+	await super(obs)
+	if _row.is_empty() and _floor >= 0 and climb_stop == "" and XState.current != null:
+		_open_row(XState.current)
+
+
+# ---------------------------------------------------------------- 大厅：福利、存读对比
+
+func _climb_lobby(map: XMapScene, st: XState) -> void:
+	if not _saved_dict.is_empty():
+		_compare_save(st)
+	if XRace.guide_chosen(st) and await _do_welfare(map, st):
+		return
+	if XTianqiLine.opening_done(line, st) and not _story_seen.has("opening"):
+		_story_seen.append("opening")
+		_save_due = "开场打完"
+	if _save_due != "" and not _on_one_life(st):
+		await _save_and_reload(map, st)
+		return
+	await super(map, st)
+
+
+## 证道一命通关：读档会改变这一档的命数，不做存读和故意打输
+func _on_one_life(st: XState) -> bool:
+	return str(st.flags.tianqi.get("difficulty", "")) == "zhengdao"
+
+
+func _do_welfare(map: XMapScene, st: XState) -> bool:
+	if resumed_from != "":
+		return false                      # 接着走的档，福利开局领过了
+	if not _welfare_now.is_empty():
+		var key := "%d|%s" % [_welfare_now[0], _welfare_now[1]]
+		if _welfare_now[2] or _welfare_tries >= 3:
+			var got := _gains(_welfare_before, st)
+			if not _welfare_now[2] and not _welfare_seen.has(key):
+				print("WALK_NOTE=福利条目 %s 这一档没有列出" % key)
+			if _welfare_seen.has(key):
+				if not got.is_empty() and got == _welfare_seen[key]:
+					_issue("重复给", "福利 %s 第二趟又给了 %s" % [key, JSON.stringify(got)], JSON.stringify(got))
+			else:
+				_welfare_seen[key] = got
+				_note_growth("福利 %s" % key, got)
+			_welfare_now = []
+			_welfare_tries = 0
+			return true
+	elif _welfare.is_empty():
+		return false
+	else:
+		_welfare_now = (_welfare.pop_front() as Array) + [false]
+		_welfare_before = _bag(st)
+	var e := _find_event(map, func(x): return x.event_id == int(_welfare_now[0]))
+	if e == null or not _aim(map, e, "welfare"):
+		_issue("走不到", "福利宿主事件 %d 找不到或走不到" % int(_welfare_now[0]))
+		_welfare_now = []
+		return true
+	if _arrived(map.player):
+		_welfare_tries += 1
+	await _goto_target(map)
+	return true
+
+
+## 按 ~ 存档（同玩家），经菜单的「返回标题」回标题；之后爬塔机器人会从「旧的回忆」把这一格读回来，回到大厅再对账
+func _save_and_reload(map: XMapScene, st: XState) -> void:
+	var count := st.save_count
+	await _tap("tilde", 3)
+	await _frames(10)
+	if st.save_count == count:            # 多半是回大厅的对话正好弹出来，等它走完再按
+		_save_tries += 1
+		if _save_tries >= 4:
+			_issue("存档", "%s：按了 %d 次存档键都没存上" % [_save_due, _save_tries])
+			_save_tries = 0
+			_save_due = ""
+		return
+	_save_tries = 0
+	_saved_dict = _plain(st)
+	await _tap("cancel", 3)
+	await _frames(10)
+	var menu := _find_ui(map, XMenu) if is_instance_valid(map) else null
+	if menu == null:
+		_issue("存档", "%s：菜单打不开，回不了标题" % _save_due)
+		_saved_dict = {}
+		_save_due = ""
+		return
+	menu._to_title()
+	await _frames(10)
+
+
+## 存盘再读回该是什么样（写盘时有意不写的选项表、失效标记由 XSaveSlim 自己去掉）
+func _plain(st: XState) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(XSaveSlim.as_reloaded(st.to_dict())))
+
+
+func _compare_save(st: XState) -> void:
+	var now := _plain(st)
+	var diff: Array = []
+	_diff("", _saved_dict, now, diff)
+	if not diff.is_empty():
+		_issue("存读不一致", "%s：%s" % [_save_due, "；".join(PackedStringArray(diff.slice(0, 12)))], str(diff[0]).get_slice(" ", 0))
+	saves_checked += 1
+	if not _row.is_empty():
+		_row.saves += 1
+	print("WALK_SAVE=%s 差 %d 处" % [_save_due, diff.size()])
+	_saved_dict = {}
+	_save_due = ""
+
+
+func _diff(path: String, a, b, out: Array) -> void:
+	if a is Dictionary and b is Dictionary:
+		for k in a:
+			if path == "" and SAVE_IGNORE.has(k):
+				continue
+			if not b.has(k):
+				out.append("%s/%s 读回没有了" % [path, k])
+			else:
+				_diff("%s/%s" % [path, k], a[k], b[k], out)
+		for k in b:
+			if not a.has(k):
+				out.append("%s/%s 读回多出来" % [path, k])
+	elif a is Array and b is Array and a.size() == b.size():
+		for i in a.size():
+			_diff("%s/%d" % [path, i], a[i], b[i], out)
+	elif a != b:
+		out.append("%s %s→%s" % [path, str(a).left(40), str(b).left(40)])
+
+
+# ---------------------------------------------------------------- 战斗：必胜／必输（只在工具里）
+
+func _process(_dt: float) -> void:
+	var map := _scene()
+	var b: XBattleScene = _find_ui(map, XBattleScene) if map is XMapScene and map.ui != null else null
+	if b == null or b.logic.state == null or b.logic.actors.is_empty():
+		return
+	if b != _helped:
+		_helped = b
+		_start_help(b)
+	_battle_help(b)
+	if verbose and Engine.get_process_frames() % 300 == 0:
+		_log("战斗中 帧 %d 敌群 %d 回合 %d 敌 %s 我 %s" % [Engine.get_process_frames(), b.logic.troop_id, b.logic.turn, str(b.logic.enemies.map(func(e): return e.hp)), str(b.logic.actors.map(func(a): return a.hp))])
+
+
+func _lose_key(b: XBattleScene) -> String:
+	var st: XState = b.logic.state
+	if _on_one_life(st):
+		return ""
+	if XTianqi.line_of(st) != "" and not XTianqiLine.opening_done(line, st):
+		return "opening"
+	return str(int(st.variable(FLOOR_VAR)))
+
+
+func _start_help(b: XBattleScene) -> void:
+	var key := _lose_key(b)
+	_losing = lose_at.has(key) and not _lost.has(key) and not b.logic.enemies.is_empty()
+	if _losing:
+		_lost.append(key)
+	var rec := {"troop": int(b.logic.troop_id), "lose": _losing}
+	b.finished.connect(_end_help.bind(b, rec), CONNECT_ONE_SHOT)
+	if not (must_win or _losing):
+		return
+	_help_actors = []
+	if not _losing:
+		XActor.test_param_max = HELP_MAX
+	for a in b.logic.actors:
+		_help_actors.append(a.actor_id)
+		_param_help(b.logic.state, a.actor_id, 1.0)
+
+
+## 必胜加血加攻；必输把物攻、魔攻压到底（血由 _battle_help 每帧压到 1）。sign -1＝收场减回
+## 加成记在能力值永久加成同一处，收场立刻原数减回，不会落进存档（存读对比会把漏减的报出来）
+func _param_help(st: XState, id: int, sign: float) -> void:
+	if not _losing:
+		XParamPlus.add(st, id, 0, HP_UP * sign)
+	for i in [2, 4]:
+		XParamPlus.add(st, id, i, ATK_UP * sign * (-1.0 if _losing else 1.0))
+	if sign < 0.0 and (st.mv_param_plus[str(id)] as Array).all(func(v): return float(v) == 0.0):
+		st.mv_param_plus.erase(str(id))
+
+
+func _battle_help(b: XBattleScene) -> void:
+	if _losing:
+		for a in b.logic.actors:
+			if a.is_alive() and a.hp > 1.0:
+				a.hp = 1.0
+		for e in b.logic.enemies:
+			if e.is_alive() and e.hp < e.mhp:
+				e.hp = e.mhp
+	elif not _help_actors.is_empty():
+		for a in b.logic.actors:
+			if a.is_alive():
+				a.hp = a.mhp
+				a.mp = a.mmp
+
+
+func _end_help(result: int, b: XBattleScene, rec: Dictionary) -> void:
+	for id in _help_actors:
+		_param_help(b.logic.state, id, -1.0)
+	_help_actors = []
+	XActor.test_param_max = 0.0
+	rec["result"] = result
+	rec["turn"] = int(b.logic.turn)
+	if not _row.is_empty():
+		_row.battles.append(rec)
+	if must_win and not _losing and result != 0:
+		_fallen += 1
+		_issue("必胜没赢", "敌群 %d 第 %d 回合结束，结果 %d" % [rec.troop, rec.turn, result], "troop%d" % rec.troop)
+		if _fallen >= 3:
+			climb_stop = "必胜开着还输了三场"
+	if _losing and result == 0:
+		_issue("必输没输", "敌群 %d" % rec.troop, "troop%d" % rec.troop)
+	_losing = false
+
+
+func _on_defeat() -> void:
+	if must_win or _losing or not _lost.is_empty():
+		defeats += 1                      # 走线只看打输后能不能回来，不练级
+		_floor_row()["defeats"] = int(_floor_row().get("defeats", 0)) + 1
+		return
+	super()
+
+
+func report() -> Dictionary:
+	_close_row(climb_stop if climb_stop != "" else aborted if aborted != "" else "收工")
+	for key in lose_at:
+		if not _lost.has(str(key)):
+			print("WALK_NOTE=没打到故意输的地方 %s" % str(key))
+	var rep := super()
+	rep["walk"] = {"line": line, "must_win": must_win, "rows": rows, "issues": issues, "saves": saves_checked, "lost": _lost, "cleared": milestones.has("line_cleared")}
+	return rep

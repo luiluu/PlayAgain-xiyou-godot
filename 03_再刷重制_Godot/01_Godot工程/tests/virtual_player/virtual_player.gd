@@ -828,6 +828,11 @@ func _greet_check() -> void:
 		_greet_asked = -1
 
 
+## 子类点名要选哪一项（走线 vp_line_walk.gd）；-1＝照下面的规则挑
+func _choice_override(_choices: Array) -> int:
+	return -1
+
+
 func _act_choice(obs: Dictionary) -> void:
 	var n: int = obs.count
 	if n <= 0:
@@ -886,6 +891,9 @@ func _act_choice(obs: Dictionary) -> void:
 		if dp >= 0:
 			want = dp                # 通关抽角色：挑档位最高的
 			_mark("draw_picked")
+	var forced := _choice_override(obs.message._choices)
+	if forced >= 0:
+		want = forced
 	counts[want] = int(counts[want]) + 1
 	choice_counts[ckey] = counts
 	var cur: int = obs.index
