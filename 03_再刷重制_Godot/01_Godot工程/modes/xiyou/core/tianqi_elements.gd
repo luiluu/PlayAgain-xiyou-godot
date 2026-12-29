@@ -622,17 +622,6 @@ static func pozhen_class(item: Dictionary, element: int, s = null) -> String:
 	return XTianqiResist.mode_of(item) if POZHEN_BY_TYPE else "mixed"  # T322（T317 核查 P3-2）：道具不借同号技能的 mode
 
 
-static func map_elements(es: Array, s = null) -> Array:
-	if not deck_on(s):
-		return es
-	var out := []
-	for raw_e in es:
-		var e := map_element_id(int(raw_e), s)
-		if not out.has(e):
-			out.append(e)
-	return out if not out.is_empty() else [0]
-
-
 ## T943：此刻替谁出手（挂上的状态算谁的）。所有挂状态的路最后都进 XBattler._add_state，那里只问这一个变量；谁把它放进来：
 ## execute／_invoke／apply／_effect＝出手者（反击、追击、派生各自再进一层），开战状态＝带来它的人，元素效果＝造成它的人，
 ## 公共事件＝放招的人或触发它的状态的主人，敌群事件＝false（谁都不算）。null＝没人放，退回 acting_battler()
@@ -816,12 +805,6 @@ static func combined_exposure_pct(logic, target, affix_pct: float) -> float:
 	if logic != null and XTianqiElementEffects.has_shock(target):  # T480 感电（首领版麻痹）走同一格，取高不叠；数值读 element_effects.5.boss.value（R2 P2-1）
 		out = maxf(out, XTianqiElementEffects.spec_value(XTianqiElementEffects.ST_SHOCK) * 100.0)
 	return out
-
-
-static func has_void_engulfed(logic, target) -> bool:
-	if logic == null or not higher_on(logic.state):
-		return false
-	return bool(_battle(logic).get("void_engulfed", {}).get(target, false))
 
 
 ## 本次 HP 伤害是天启篇元素免疫命中（0%）：BattleLogic._apply 据此跳过 respond／establish 零伤害触发链（gpt 核查 P2-3）。

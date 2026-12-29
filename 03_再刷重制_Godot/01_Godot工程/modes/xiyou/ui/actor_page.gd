@@ -37,16 +37,6 @@ func window_at(rect: Rect2) -> PanelContainer:
 	content.add_child(w)
 	return w
 
-func scroll_column(w: PanelContainer) -> VBoxContainer:
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	w.add_child(scroll)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 0)
-	scroll.add_child(col)
-	return col
-
 func selector(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -59,26 +49,6 @@ func selector(parent: Control) -> void:
 	var a := actor()
 	var nick := a.display_nickname()
 	row.add_child(XUI.label(a.display_name() + ("，「%s」" % nick if nick != "" else "")))
-
-func actor_summary(parent: Control, xp := false) -> void:
-	var a := actor()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	parent.add_child(row)
-	var face := TextureRect.new()
-	face.texture = XUI.face_texture(str(a.data().faceName), int(a.data().faceIndex))
-	face.custom_minimum_size = Vector2(144, 144)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	row.add_child(face)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 6)
-	row.add_child(info)
-	info.add_child(XUI.label("%s   Lv.%d   %s" % [a.display_name(), a.level, a.class_data().name], 24))
-	info.add_child(XUI.param_gauge("HP", a.hp, a.mhp, "hp", 300))
-	info.add_child(XUI.param_gauge("MP", a.mp, a.mmp, "mp", 300))
-	if xp:
-		info.add_child(XUI.label("距下一级  %s" % (str(maxi(0, a.exp_for_level(a.level + 1) - a.exp_total)) if a.level < a.max_level() else "------"), 20))
-		info.add_child(XUI.gauge(a.exp_total - a.exp_for_level(a.level), a.exp_for_level(a.level + 1) - a.exp_for_level(a.level) if a.level < a.max_level() else 1, "xp", 300, 12))
 
 func pair(parent: Control, caption: String, value: String, color := XUI.TEXT, width := 180.0) -> void:
 	var row := HBoxContainer.new()

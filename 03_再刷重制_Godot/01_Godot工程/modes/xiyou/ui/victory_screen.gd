@@ -226,11 +226,6 @@ func _update_exp(progress: float) -> void:
 		canvas.queue_redraw()
 
 
-## 滚动上限：旧页一次一行、最多看 11 行；新界面 2C 是详单一屏的行数
-func _drop_scroll_max() -> int:
-	return XSkin2C.detail_scroll_max(self) if _skin != null else maxi(0,_drops.size()-11)
-
-
 func _input(event: InputEvent) -> void:
 	if not visible or WindowFit.is_fullscreen_shortcut(event):
 		return

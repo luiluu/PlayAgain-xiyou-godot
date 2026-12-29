@@ -195,12 +195,6 @@ static func _token_start(seg: String, i: int, qmask: PackedByteArray = PackedByt
 	return i
 
 
-static func _token_end(seg: String, i: int, qmask: PackedByteArray = PackedByteArray()) -> int:
-	while _in_token(seg, i, qmask):
-		i += 1
-	return i
-
-
 ## 单段（无 \n）：自己按像素宽贪心折行（可断点只落在合规位置），再防孤字回拉。cuts＝第 2 行起每行的起点
 ## 为什么不用 TextParagraph 的 ICU 折行：它不让我们控制「行尾挂出」，避头尾靠系统 locale，且长西文会被劈断（实测 Final-|Strike）
 static func _wrap_segment(seg: String, base: int, font: Font, fs: int, max_w: float, prevent_widow: bool) -> Array[Vector2i]:

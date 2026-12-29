@@ -385,11 +385,6 @@ static func category_of(actor, skill_id: int) -> String:
 	return tier_of(actor, skill_id)
 
 
-## 兼容旧 UI 入口：返回档次（新代码请分别调 tier_of_actor_id / role_of_actor_id）
-static func category_of_actor_id(actor_id: int, skill_id: int) -> String:
-	return tier_of_actor_id(actor_id, skill_id)
-
-
 # ---- T893 筛选接口（按档次筛、按用途筛，各返回这一页实际有的项） ----
 
 static func _entry_skill_id(entry) -> int:

@@ -133,13 +133,6 @@ static func spec_by_index(index: int) -> Dictionary:
 	return sp
 
 
-static func spec_by_key(key: String) -> Dictionary:
-	for sp in SETS:
-		if str(sp.key) == key:
-			return spec_by_index(int(sp.index))
-	return {}
-
-
 static func value_for(index: int, pieces: int, rank: int) -> int:
 	var sp := spec_by_index(index)
 	if sp.is_empty() or pieces < 2:
@@ -284,25 +277,6 @@ static func shop_detail_lines(index: int, fam_names: Array) -> Array:
 	for kv in shop_detail_kv(index, fam_names):
 		out.append("%s：%s" % [str(kv.label), str(kv.text)])
 	return out
-
-
-## 角色当前生效共鸣的一行摘要（装备页／说明卡）
-static func summary_line(a, s = null) -> String:
-	var act := active_of(a, s)
-	if act.is_empty():
-		return ""
-	return "宝珠共鸣：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)]
-
-
-## 角色当前生效共鸣的完整两行（标题＋当前数值效果）
-static func summary_lines(a, s = null) -> Array:
-	var act := active_of(a, s)
-	if act.is_empty():
-		return []
-	return [
-		"宝珠共鸣：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)],
-		str(act.effect),
-	]
 
 
 ## 说明卡附加行（装备或新宝珠）：仅在天启篇且 ENABLED 时返回非空

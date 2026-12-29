@@ -168,10 +168,6 @@ static func note_cast(owner, skill: Dictionary) -> void:
 		_cast_ticks[int(owner.actor_id)] = Engine.get_physics_frames()
 
 
-static func clear_casts() -> void:
-	_cast_ticks.clear()
-
-
 # ---- 图标 ----
 static func icon_slot(index: int) -> Array:
 	if index >= TUSU_ICON and index < TUSU_ICON + TUSU_COUNT:
