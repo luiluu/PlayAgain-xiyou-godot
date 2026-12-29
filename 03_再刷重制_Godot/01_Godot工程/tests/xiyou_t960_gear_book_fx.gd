@@ -8,7 +8,7 @@ extends Node
 ## - 西游档同种子零差异（ENABLED true vs false）
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
-const T928 := preload("res://tests/t928_gear_measure.gd")
+const T928 := preload("res://tests/tools/t928_gear_measure.gd")
 
 var passed := 0
 var total := 0

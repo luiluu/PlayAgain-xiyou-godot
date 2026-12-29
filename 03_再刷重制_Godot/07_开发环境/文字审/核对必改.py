@@ -2,11 +2,11 @@
 """逐条核对乙类文字审「必改」项在 XTextFix 修正后是否改掉了（cc/text-fix-b）。
 
 读 00_项目管理/核查/文字审查乙类_xa_text-audit-b.md 各批表里「必改」行的来源位置，比较 generated 原文与
-tests/text_fix_dump 导出的修正后数据在这些位置的玩家可见文字：位置上的文字全都变了算「已改」，
+tests/tools/text_fix_dump 导出的修正后数据在这些位置的玩家可见文字：位置上的文字全都变了算「已改」，
 有没变的列出来。报告里登记「不改」的（原文其实没错、原版刻意命名）写在 KNOWN 里并给理由。
 
 用法：
-  XIYOU_TEXT_FIX_DUMP=<目录> 07_开发环境/godot --headless --path 01_Godot工程 res://tests/text_fix_dump.tscn
+  XIYOU_TEXT_FIX_DUMP=<目录> 07_开发环境/godot --headless --path 01_Godot工程 res://tests/tools/text_fix_dump.tscn
   python3 07_开发环境/文字审/核对必改.py --gen-dir <目录> [--report 00_项目管理/核查/文字审查乙类_xa_text-audit-b.md]
 退出码：全部已改或已登记不改＝0，否则 1。只读。
 """
