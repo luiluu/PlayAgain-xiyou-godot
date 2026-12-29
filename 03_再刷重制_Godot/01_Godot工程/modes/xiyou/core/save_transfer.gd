@@ -17,6 +17,9 @@ const FORMAT_SEALED := "kyo-remake-save-sealed-v2"
 ## 代价：改过的明文导出也能这样导进来（封存只管住游戏自己写的文件）。false＝封存开着时不收没签名的导出。
 static var ACCEPT_PLAIN_IMPORT := true
 const GAME := "org.kyo.xiyou.remake"
+## 启封独立包（T989）的导出文件用自己的标识：西游版（含已发出去的老包）本来就只收 GAME，读到启封的会说不是本游戏的存档
+const QIFENG_GAME := "org.kyo.tianqi.qifeng"
+const NOT_QIFENG_TEXT := "这不是《再刷天启篇：启封》的存档，不能导入"
 ## 原版二合一包的格式名（认出来给明确提示）
 const MV_FORMAT := "kyo-save-json-v1"
 const FILTERS := ["*.json;JSON 存档;application/json"]
@@ -25,6 +28,15 @@ const FILTERS := ["*.json;JSON 存档;application/json"]
 static var BACKUP_BEFORE_IMPORT := true
 ## 测试用：代替 DisplayServer.file_dialog_show（参数同它的 mode、filename、callback）。
 static var dialog_override := Callable()
+
+
+static func game_id() -> String:
+	return QIFENG_GAME if ReleaseEntry.is_qifeng() else GAME
+
+
+## 启封独立包只收启封开局的存档（没包外层的裸存档认不出出处，按内容判断）；西游版不拦，照旧。
+static func wrong_edition(data) -> bool:
+	return ReleaseEntry.is_qifeng() and not is_tianqi_data(data)
 
 
 static func can_pick_files() -> bool:
@@ -47,7 +59,7 @@ static func pick(save_mode: bool, filename: String, callback: Callable) -> bool:
 ## 导出文件的默认名：天启篇开局建的档叫「再刷一把天启篇存档」，其余照旧「再刷重制存档」（文字审 18-005）。
 ## 只是系统「另存为」框里的建议名：导入只看 JSON 里的 format／game，不看文件名，旧名字导出的文件照样导得进。
 static func file_name(slot: int, tianqi := false) -> String:
-	return "%s%02d_%s.json" % ["再刷一把天启篇存档" if tianqi else "再刷重制存档", slot,
+	return "%s%02d_%s.json" % [ReleaseEntry.file_name() + "_存档" if ReleaseEntry.is_qifeng() else "再刷一把天启篇存档" if tianqi else "再刷重制存档", slot,
 		Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")]
 
 
@@ -73,7 +85,7 @@ static func export_text(slot: int) -> Dictionary:
 	var crown := {} if is_tq else XDemonCrown.export_profile_bundle(d, str(r.text))
 	if XSaveSeal.active_now():
 		# valid_data 会就地还原同档去重，导出原文（读出来的那份字）再封一次，内容与存档一字不差
-		var wrap := {"format": FORMAT_SEALED, "game": GAME, "slot": slot,
+		var wrap := {"format": FORMAT_SEALED, "game": game_id(), "slot": slot,
 			"exportedAt": Time.get_datetime_string_from_system(), "sealed": Marshalls.raw_to_base64(XSaveSeal.seal(str(r.text)))}
 		if not crown.is_empty():
 			wrap["crownSealed"] = Marshalls.raw_to_base64(XSaveSeal.seal(JSON.stringify(crown)))
@@ -83,7 +95,7 @@ static func export_text(slot: int) -> Dictionary:
 		d = d.duplicate(false)
 		d["flags"] = (d.flags as Dictionary).duplicate(false)
 		d.flags[XDemonCrown.PROFILE_FLAG] = str(crown.profileId)
-	var plain_wrap := {"format": FORMAT, "game": GAME, "slot": slot,
+	var plain_wrap := {"format": FORMAT, "game": game_id(), "slot": slot,
 		"exportedAt": Time.get_datetime_string_from_system(), "data": d}
 	if not crown.is_empty():
 		plain_wrap["crown"] = crown
@@ -115,6 +127,8 @@ static func read_import(path: String) -> Dictionary:
 	var bytes := f.get_buffer(f.get_length())
 	f.close()
 	var got := _parse_sealed(bytes) if XSaveSeal.is_sealed(bytes) else parse_import(bytes.get_string_from_utf8())  # 封存格式的存档文件／JSON
+	if got.has("data") and wrong_edition(got.data):
+		return {"error": NOT_QIFENG_TEXT}
 	if got.has("data") and XTianqiZhengdaoWipe.import_blocked(got.data):  # T627：证道档不收（选格页之前就拦）
 		return {"error": XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT}
 	return got
@@ -157,7 +171,7 @@ static func parse_import(text: String) -> Dictionary:
 	if value.has("format"):
 		if str(value.format) == MV_FORMAT:
 			return {"error": "这是原版（西游 MOD）的存档，重制版读不了原版存档"}
-		if str(value.get("game", "")) != GAME or not str(value.format) in [FORMAT, FORMAT_SEALED]:
+		if str(value.get("game", "")) != game_id() or not str(value.format) in [FORMAT, FORMAT_SEALED]:
 			return {"error": "这不是本游戏的 JSON 存档"}
 		if str(value.format) == FORMAT_SEALED:
 			var raw := Marshalls.base64_to_raw(str(value.get("sealed", ""))) if value.get("sealed") is String else PackedByteArray()
@@ -193,6 +207,8 @@ static func parse_import(text: String) -> Dictionary:
 static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> String:
 	if slot < 1 or slot > XSave.SLOTS:
 		return "存档位不对"
+	if wrong_edition(data):
+		return NOT_QIFENG_TEXT
 	if XTianqiZhengdaoWipe.import_blocked(data):  # T627：写入入口再拦一道（不经 read_import 直接调的也不写）
 		return XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT
 	# T745 R1（P2-2）：存档与头顶账本按一笔走——先算好两份（不写盘），写盘时先账本后存档，存档写失败把账本退回原样

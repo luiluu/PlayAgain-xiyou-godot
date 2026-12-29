@@ -22,6 +22,9 @@ const CONFIRM_FRAMES := 180
 
 ## O-274 开关：false 回退为不认任何补丁（只用安装包自带内容）。
 static var enabled := true
+## 哪一版的包（""＝西游版，"qifeng"＝启封独立包，T989）：登记里的 edition 对不上就不认，两边的补丁拿错目录也装不上。
+## 与 ReleaseEntry.edition 同一个导出特征；本脚本不能引用带 class_name 的脚本，所以自己查。
+static var edition := "qifeng" if OS.has_feature("qifeng_edition") else ""
 ## 本次启动的结果，给界面和测试看：{"loaded": bool, "reason": String, "code": int, "base": int}
 static var result := {"loaded": false, "reason": "未运行", "code": 0, "base": 0}
 var _frames := 0
@@ -54,6 +57,8 @@ static func prepare(state_path: String) -> void:
 	var st = _json(state_path)
 	if typeof(st) != TYPE_DICTIONARY or st.get("confirmed", true) == true:
 		return
+	if str(st.get("edition", "")) != edition:
+		return  # 另一版的补丁：apply() 不认，这里也不计数
 	var cur_base := base_code()
 	if cur_base > 0 and int(st.get("base", -1)) != cur_base:
 		return  # T500：旧底包残留由 apply() 静默清理，不当成本底包启动失败写退回提示
@@ -132,6 +137,9 @@ static func apply(state_path: String) -> Dictionary:
 	var file := str(st["file"])
 	if file.is_empty() or file.contains("/") or file.contains("\\") or file.contains(".."):
 		out["reason"] = "登记坏了"
+		return out
+	if str(st.get("edition", "")) != edition:
+		out["reason"] = "不是这个游戏的补丁"
 		return out
 	out["code"] = int(st.get("code", 0))
 	if int(st.get("base", -1)) != out["base"]:

@@ -352,6 +352,12 @@ static func _remove_dir(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
+## 启封独立包的登记记上是哪一版（BootPatch.apply 只认自己的，T989）；西游版不加这一项，登记内容照旧。
+static func _mark_edition(st: Dictionary) -> void:
+	if ReleaseEntry.edition != "":
+		st["edition"] = ReleaseEntry.edition
+
+
 ## 登记补丁（文件已在 dir 里并校验过）。先备份存档；备份失败就不登记。prev 记下现在生效的那份，给退回用。
 static func register(patch: Dictionary, base: int) -> bool:
 	var name := file_name(base, int(patch["code"]))
@@ -365,10 +371,12 @@ static func register(patch: Dictionary, base: int) -> bool:
 	if typeof(cur) == TYPE_DICTIONARY and int(cur.get("base", -1)) == base:
 		if cur.get("file") is String and cur.get("confirmed", true) == true and cur["file"] != name:
 			prev = {"file": cur["file"], "sha256": cur.get("sha256", ""), "size": cur.get("size", 0), "base": cur.get("base", 0), "code": cur.get("code", 0)}
+			_mark_edition(prev)  # 退回时整份拿来当登记
 		elif typeof(cur.get("prev")) == TYPE_DICTIONARY and int(cur["prev"].get("base", -1)) == base:
 			prev = cur["prev"]  # 现在这份还没确认过：上一份仍是它的上一份（仅限同底包，T500 防旧底包污染 prev）
 	var st := {"file": name, "sha256": str(patch["sha256"]).to_lower(), "size": int(patch["size"]), "base": base,
 		"code": int(patch["code"]), "confirmed": false, "boots": 0, "prev": prev}
+	_mark_edition(st)
 	var f := FileAccess.open(state_path(), FileAccess.WRITE)
 	if f == null:
 		return false

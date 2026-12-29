@@ -66,12 +66,13 @@ static func _toast(logic, text: String) -> void:
 static var HIDDEN_V058 := false
 ## 发行开关（O-315）：Kyo 11-11「新整包里异化相关装备和词条都不开放」。true＝发行构建（ReleaseEntry.is_release）里隐藏；
 ## false＝发行构建也照常开放（回到只看 HIDDEN_V058）。以后开放异化发补丁把它改成 false 即可。
+## 只管西游版；启封独立包（T989）的异化是正式玩法，跟开发版一样开着。
 static var RELEASE_HIDE := true
 
 
 ## 异化整套隐藏是否生效：HIDDEN_V058，或发行构建且 RELEASE_HIDE
 static func hidden() -> bool:
-	return HIDDEN_V058 or (RELEASE_HIDE and ReleaseEntry.is_release())
+	return HIDDEN_V058 or (RELEASE_HIDE and ReleaseEntry.is_release() and not ReleaseEntry.is_qifeng())
 
 
 static func encounter(logic):

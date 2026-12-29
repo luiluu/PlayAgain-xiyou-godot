@@ -29,7 +29,7 @@ static var _done := false
 
 ## 这次运行要不要查（发行构建、非无头、两个开关都开着）
 static func wanted() -> bool:
-	if not ENABLED or not XUpdateClient.ENABLED:
+	if not ENABLED or not XUpdateClient.open():
 		return false
 	if not ReleaseEntry.is_release():
 		return false

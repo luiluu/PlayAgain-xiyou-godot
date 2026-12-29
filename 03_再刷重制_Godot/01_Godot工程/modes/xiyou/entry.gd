@@ -153,7 +153,7 @@ func _title() -> void:
 	if not ReleaseEntry.skips_menu():
 		var back := _add_picture_command(-1, "返回版本选择", true, GameApp.return_to_menu)
 		back.name = "ReturnToMenu"
-	var ver := XUI.label(ReleaseEntry.APP_NAME if ReleaseEntry.is_release() else "重制开发版 · 首期：开局区域", 18, XUI.DIM)
+	var ver := XUI.label(ReleaseEntry.app_name() if ReleaseEntry.is_release() or ReleaseEntry.is_qifeng() else "重制开发版 · 首期：开局区域", 18, XUI.DIM)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.position = get_viewport_rect().size - Vector2(330, 40)
 	_layer.add_child(ver)
@@ -197,7 +197,7 @@ func _tq_build_title() -> void:
 	_tq_title.setup(actions, [] if any else ["load"])
 	_layer.add_child(_tq_title)
 	var before := _layer.get_child_count()
-	var ver := XUI.label(ReleaseEntry.APP_NAME if ReleaseEntry.is_release() else "重制开发版 · 首期：开局区域", 18, XUI.DIM)
+	var ver := XUI.label(ReleaseEntry.app_name() if ReleaseEntry.is_release() or ReleaseEntry.is_qifeng() else "重制开发版 · 首期：开局区域", 18, XUI.DIM)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.position = get_viewport_rect().size - Vector2(330, 40)
 	_layer.add_child(ver)

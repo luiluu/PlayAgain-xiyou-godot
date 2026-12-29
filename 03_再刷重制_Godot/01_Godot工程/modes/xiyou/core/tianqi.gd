@@ -17,7 +17,8 @@ static var ENABLED := true
 ## 发行开关（O-307）：Kyo 11-11「新整包只有天启篇的标题和载入界面，完整天启篇内容以后单独更新」。
 ## false＝发行构建（ReleaseEntry.is_release）里新游戏走原版开局，天启篇规则（都只认存档里的天启篇标记）一条都不生效；
 ## 开发版、测试照 ENABLED。天启篇做完发补丁把它改成 true 即开放。
-static var RELEASE_OPEN := false
+## 启封独立包（T989）反过来：发行构建里就是开着的。西游版恒为 false。
+static var RELEASE_OPEN := ReleaseEntry.is_qifeng()
 ## 证道一命通关：Kyo 平衡好之前不开放（数值重构方案第五节），选难度页显示锁定。
 static var ZHENGDAO_OPEN := false
 ## 本机开证道（事项 117，Kyo 11-29「要，只在本机开」）：开发构建里 user://modes/xiyou/zhengdao_unlock 这个文件在就当证道已开放
