@@ -64,13 +64,14 @@ static func prepare(state_path: String) -> void:
 		return
 	var note := {"code": int(st.get("code", 0)), "reason": "启动失败"}
 	var prev = st.get("prev")
-	_write(state_path.get_base_dir().path_join(ROLLED_BACK_NAME), note)
 	if typeof(prev) == TYPE_DICTIONARY and prev.get("file") is String:
 		prev["confirmed"] = true
 		prev["prev"] = null
-		_write(state_path, prev)
+		if not _write(state_path, prev):
+			return
 	else:
 		DirAccess.remove_absolute(state_path)
+	_write(state_path.get_base_dir().path_join(ROLLED_BACK_NAME), note)
 
 
 ## 标记当前补丁启动成功，之后不再计数。
@@ -79,15 +80,23 @@ static func confirm(state_path: String) -> void:
 	if typeof(st) == TYPE_DICTIONARY and st.get("confirmed", true) != true:
 		st["confirmed"] = true
 		st["boots"] = 0
-		_write(state_path, st)
+		if not _write(state_path, st):
+			return
 	result["confirmed"] = true
 
 
-static func _write(path: String, d: Dictionary) -> void:
+static func _write(path: String, d: Dictionary) -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	if f == null:
+		push_warning("BootPatch: 写入失败（无法打开）：%s（err=%d）" % [path, FileAccess.get_open_error()])
+		return false
+	f.store_string(JSON.stringify(d))
+	var err := f.get_error()
+	f.close()
+	if err != OK:
+		push_warning("BootPatch: 写入失败：%s（err=%d）" % [path, err])
+		return false
+	return true
 
 
 ## 底包自己的开发编号。必须在载入补丁之前读（补丁里也带 build_info.json，载入后读到的就是新号了）。

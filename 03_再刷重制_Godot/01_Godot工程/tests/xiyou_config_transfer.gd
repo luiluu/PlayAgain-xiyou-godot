@@ -289,6 +289,17 @@ func _run() -> void:
 	check("全新安装目录不存在时导入成功且有备份", fresh["ok"] and T.has_backup() and DirAccess.dir_exists_absolute(DIR), fresh)
 	reload()
 	check("全新安装导入的值写进去了", XConfig.volume("seVolume") == 15)
+
+	# T981 第10条：备份路径写不成时停下，不能接着覆盖当前设置
+	DirAccess.remove_absolute(T.backup_path())
+	DirAccess.make_dir_recursive_absolute(T.backup_path())
+	var before_fail := FileAccess.get_file_as_string(XConfig.path())
+	var fail_res := T.apply(encode({"format": 1, "settings": {"seVolume": 95}}))
+	reload()
+	check("备份写不成时停下且不覆盖设置", not fail_res["ok"] and str(fail_res.get("error", "")).contains("无法备份")
+		and XConfig.volume("seVolume") == 15 and FileAccess.get_file_as_string(XConfig.path()) == before_fail, [fail_res, XConfig.volume("seVolume")])
+	DirAccess.remove_absolute(T.backup_path())
+
 	_cleanup()
 	XConfig.path_override = ""
 	XSave.dir_override = ""

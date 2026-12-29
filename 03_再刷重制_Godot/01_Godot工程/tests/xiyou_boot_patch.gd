@@ -135,6 +135,13 @@ func _run() -> void:
 	var lib = load(PROBE_GD)
 	_check("补丁里的脚本能载入并运行", lib != null and lib.version() == "patched")
 
+	# T981 第10条：写盘失败返回 false、正常返回 true
+	var bad_dir := DIR.path_join("blocked_dir")
+	DirAccess.make_dir_recursive_absolute(bad_dir)
+	_check("写入被目录占用的路径返回 false", not BootPatchScript._write(bad_dir, {"a": 1}))
+	_check("写入正常路径返回 true", BootPatchScript._write(DIR.path_join("ok.json"), {"a": 1}))
+	DirAccess.remove_absolute(bad_dir)
+
 	_cleanup()
 	var passed := results.filter(func(x): return x["passed"]).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size(), "results": results}))

@@ -119,8 +119,16 @@ static func finish() -> void:
 	list.append(rec)
 	while list.size() > KEEP:
 		list.pop_front()
-	DirAccess.make_dir_recursive_absolute(XSave.dir())
+	var dir_err := DirAccess.make_dir_recursive_absolute(XSave.dir())
+	if dir_err != OK:
+		push_warning("XBattlePerf: 创建性能日志目录失败：%s（err=%d）" % [XSave.dir(), dir_err])
+		return
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(list))
-		f.close()
+	if f == null:
+		push_warning("XBattlePerf: 写入性能日志失败（无法打开）：%s（err=%d）" % [path, FileAccess.get_open_error()])
+		return
+	f.store_string(JSON.stringify(list))
+	var err := f.get_error()
+	f.close()
+	if err != OK:
+		push_warning("XBattlePerf: 写入性能日志失败：%s（err=%d）" % [path, err])

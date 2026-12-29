@@ -199,14 +199,27 @@ static func apply(text: String) -> Dictionary:
 	var backup := export_text()
 	var b := backup_path()
 	if b != "":
-		DirAccess.make_dir_recursive_absolute(b.get_base_dir())  # 全新安装时配置目录还没建
+		var dir_err := DirAccess.make_dir_recursive_absolute(b.get_base_dir())  # 全新安装时配置目录还没建
+		if dir_err != OK:
+			push_warning("XConfigTransfer: 创建备份目录失败：%s（err=%d）" % [b.get_base_dir(), dir_err])
+			r["ok"] = false
+			r["error"] = "无法备份当前设置，没有导入。"
+			return r
 		var f := FileAccess.open(b, FileAccess.WRITE)
 		if f == null:
+			push_warning("XConfigTransfer: 备份当前设置失败（无法打开）：%s（err=%d）" % [b, FileAccess.get_open_error()])
 			r["ok"] = false
 			r["error"] = "无法备份当前设置，没有导入。"
 			return r
 		f.store_string(backup)
+		var err := f.get_error()
 		f.close()
+		if err != OK:
+			DirAccess.remove_absolute(b)
+			push_warning("XConfigTransfer: 备份当前设置写入失败：%s（err=%d）" % [b, err])
+			r["ok"] = false
+			r["error"] = "无法备份当前设置，没有导入。"
+			return r
 	else:
 		_mem_backup = backup
 	if not XConfig.import_values(r["values"]):

@@ -85,7 +85,9 @@ static func _cache_read(file: String) -> Array:
 
 static func _cache_write(path: String, file: String, value: Variant) -> void:
 	var dir := file.get_base_dir()
-	if DirAccess.make_dir_recursive_absolute(dir) != OK:
+	var dir_err := DirAccess.make_dir_recursive_absolute(dir)
+	if dir_err != OK:
+		push_warning("XDB: 创建缓存目录失败：%s（err=%d）" % [dir, dir_err])
 		return
 	var raw := var_to_bytes(value)
 	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
@@ -93,11 +95,17 @@ static func _cache_write(path: String, file: String, value: Variant) -> void:
 	var temp := "%s.%d.%d.tmp" % [file, OS.get_process_id(), Time.get_ticks_usec()]
 	var f := FileAccess.open(temp, FileAccess.WRITE)
 	if f == null:
+		push_warning("XDB: 写入缓存临时文件失败（无法打开）：%s（err=%d）" % [temp, FileAccess.get_open_error()])
 		return
 	f.store_buffer(CACHE_MAGIC.to_ascii_buffer())
 	f.store_64(raw.size())
 	f.store_buffer(packed)
+	var err := f.get_error()
 	f.close()
+	if err != OK:
+		DirAccess.remove_absolute(temp)
+		push_warning("XDB: 写入缓存临时文件失败：%s（err=%d）" % [temp, err])
+		return
 	if DirAccess.rename_absolute(temp, file) != OK:
 		DirAccess.remove_absolute(temp)
 		return

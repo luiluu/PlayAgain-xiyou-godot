@@ -204,8 +204,17 @@ func _load_stamp() -> void:
 
 
 func _save_stamp() -> void:
-	DirAccess.make_dir_recursive_absolute(stamp_path.get_base_dir())
+	var dir_err := DirAccess.make_dir_recursive_absolute(stamp_path.get_base_dir())
+	if dir_err != OK:
+		push_warning("XUpdateClient: 创建更新记录目录失败：%s（err=%d）" % [stamp_path.get_base_dir(), dir_err])
+		return
 	var f := FileAccess.open(stamp_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"time": int(Time.get_unix_time_from_system()), "state": last["state"],
-			"version": last["version"], "code": last["code"], "date": last["date"], "notes": Array(last.get("notes", PackedStringArray()))}))
+	if f == null:
+		push_warning("XUpdateClient: 写入更新记录失败（无法打开）：%s（err=%d）" % [stamp_path, FileAccess.get_open_error()])
+		return
+	f.store_string(JSON.stringify({"time": int(Time.get_unix_time_from_system()), "state": last["state"],
+		"version": last["version"], "code": last["code"], "date": last["date"], "notes": Array(last.get("notes", PackedStringArray()))}))
+	var err := f.get_error()
+	f.close()
+	if err != OK:
+		push_warning("XUpdateClient: 写入更新记录失败：%s（err=%d）" % [stamp_path, err])
