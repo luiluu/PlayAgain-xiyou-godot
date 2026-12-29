@@ -582,6 +582,12 @@ func _xiyou_untouched() -> void:
 		and sp.get_node_or_null("horsemen_plague_shield") == null)
 	sp.queue_free()
 	lg.end_battle(0)
+	# 智甚变身使用另一张 192 格侧视图，行动条仍应缩放整格。
+	var transformed := XEnemy.new().setup(891, 3, 100.0)
+	var icon := XOTBBar.Icon.new(transformed)
+	_check("xiyou_192_otb_whole_cell", icon.face.region_enabled and icon.face.region_rect.size == Vector2(CELL, CELL)
+		and not icon.head_rect.has_area() and not XSkinOTBBar.Disk.sv_sheet(icon), icon.face.region_rect)
+	icon.free()
 
 
 # ---- 七、选线立绘复核 ----
