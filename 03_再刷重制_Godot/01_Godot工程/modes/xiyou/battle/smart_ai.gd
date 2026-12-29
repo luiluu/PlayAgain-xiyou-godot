@@ -1023,16 +1023,17 @@ func _seq_truth(dry: XActionSequence, cond: String):
 	return v == true
 
 
-## T990：启封 scope=1 但在 yepSeq 有效分支里执行 ACTION EFFECT enemies（全体伤害，如 64 杰诺 2358 破血狂攻）；西游档恒 false
+## T990：启封 scope=1 但在 yepSeq 有效分支里含 ACTION EFFECT enemies 的段数占比（如 64:2358 为 1.0，74:2609 为 0.5）；西游档恒 0.0
 var _seq_all_cache := {}
-func seq_all_enemies(a: XBattler, rec: Dictionary) -> bool:
+func seq_all_ratio(a: XBattler, rec: Dictionary) -> float:
 	if not tq_on() or is_item(rec) or scope_of(rec) != 1 or not rec.get("yepSeq") is Dictionary:
-		return false
+		return 0.0
 	var key := "%d|%d|%d" % [a.get_instance_id(), int(rec.get("id", 0)), _view]
 	if _seq_all_cache.has(key):
-		return bool(_seq_all_cache[key])
+		return float(_seq_all_cache[key])
 	var dry := XActionSequence.create(logic, a, rec, [])
-	var found := false
+	var total_eff := 0
+	var all_eff := 0
 	for phase in ["whole", "target"]:
 		var stack := []
 		var active := true
@@ -1058,18 +1059,17 @@ func seq_all_enemies(a: XBattler, rec: Dictionary) -> bool:
 				var tv = _seq_truth(dry, name.substr(3))
 				stack.append({"parent": active, "truth": tv, "taken": tv == true})
 				active = active and tv != false
-			elif up == "ACTION EFFECT" and active and entry.size() > 1 and entry[1] is Array:
-				for arg in entry[1]:
-					var s := str(arg).strip_edges().to_lower()
-					if s == "enemies" or s == "all opponents":
-						found = true
-						break
-			if found:
-				break
-		if found:
-			break
-	_seq_all_cache[key] = found
-	return found
+			elif up == "ACTION EFFECT" and active:
+				total_eff += 1
+				if entry.size() > 1 and entry[1] is Array:
+					for arg in entry[1]:
+						var s := str(arg).strip_edges().to_lower()
+						if s == "enemies" or s == "all opponents":
+							all_eff += 1
+							break
+	var ratio := float(all_eff) / float(total_eff) if total_eff > 0 and all_eff > 0 else 0.0
+	_seq_all_cache[key] = ratio
+	return ratio
 
 
 ## T990：启封多段技能自身附加状态（code=21）在首段挂上后，后续段触发本招 target_state_any 条件增伤（如 93 炭治郎 7103 阳华突）
@@ -1315,16 +1315,17 @@ func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
 	var vals := foes.map(func(t): return expected_damage(actor, t, rec))
 	if for_random(d):
 		return float(vals.reduce(func(x, y): return x + y, 0.0)) / foes.size() * num_targets(d)
-	var is_all := for_all(d) or seq_all_enemies(actor, rec)
-	if not is_all:
+	var seq_r := 0.0 if for_all(d) else seq_all_ratio(actor, rec)
+	if not for_all(d) and seq_r < 1.0:
+		var totals := vals.duplicate()
 		for i in foes.size():
-			vals[i] += gear_spill(foes[i], rec, foes)
-			var jsp := _jingliu_gap_splash(actor, foes[i], rec)
+			totals[i] += gear_spill(foes[i], rec, foes)
+			var jsp := maxf(_jingliu_gap_splash(actor, foes[i], rec), seq_r)
 			if jsp > 0.0:
 				for j in foes.size():
 					if j != i:
-						vals[i] += float(vals[j]) * jsp
-		return vals.max()
+						totals[i] += float(vals[j]) * jsp
+		return totals.max()
 	var total := 0.0
 	var gain := 0.0
 	for i in foes.size():
@@ -1387,6 +1388,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		return {"score": 0.0, "target": null}
 	var dmg_type := int(rec.get("damage", {}).get("type", 0))
 	var splash := float(p.get("splash", 0.0))
+	var seq_r := 0.0 if (item or not for_opponent(d) or for_all(d)) else seq_all_ratio(actor, rec)
+	var seq_all := seq_r >= 1.0
 	var rows := []
 	var debuff_rate := debuff_rate_of(rec, ctx, d) if for_opponent(d) else 1.0
 	for t in targets:
@@ -1408,8 +1411,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 				for o in ctx.foes:
 					if o != t:
 						score += damage_utility(o, gear_add(actor, t, o, rec, true), ctx.foes, ctx)
-			var eff_splash := maxf(splash, _jingliu_gap_splash(actor, t, rec))
-			if eff_splash > 0.0 and not for_all(d):
+			var eff_splash := maxf(splash, maxf(_jingliu_gap_splash(actor, t, rec), 0.0 if seq_all else seq_r))
+			if eff_splash > 0.0 and not for_all(d) and not seq_all:
 				for o in ctx.foes:
 					if o != t:
 						score += damage_utility(o, expected_damage(actor, o, rec) * eff_splash, ctx.foes, ctx)
@@ -1428,7 +1431,6 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		total += r.score
 	var prayer_n := XAlienBattle.prayer_random_count(rec)  # 逆祷原 scope 3～6：投影 scope 8，实际随机友方 n 个
 	var random := for_random(d) or prayer_n > 0
-	var seq_all := not item and for_opponent(d) and seq_all_enemies(actor, rec)
 	var score := 0.0 if random else total if (for_all(d) or seq_all) else float(best.score)
 	if not random and for_friend(d) and eval_core().big_first():  # T878：增益分封顶，有大招／爆发能放时再打折
 		var buffs := 0.0
