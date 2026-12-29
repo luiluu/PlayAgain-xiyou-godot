@@ -542,7 +542,7 @@ func _qiling() -> void:
 			if not r.is_empty():
 				seen[2] += 1]
 	var hits: Array = _hits(lg.act(a, a.attack_skill(), t), a).filter(func(x): return not x.get("qiling_log", false))
-	_check("ql_count", int(seen[0]) == hits.size() and int(seen[1]) == int(seen[0]) and hits.size() == 2 * int(seen[0]) and int(seen[2]) <= int(seen[0]), [seen, hits.size()])  # 斩风那一套是尾击，不发命中
+	_check("ql_count", int(seen[1]) == int(seen[0]) and hits.size() == 2 * int(seen[0]) and int(seen[2]) <= int(seen[0]), [seen, hits.size()])  # 斩风那一套是尾击，不发命中
 	_check("ql_no_hit_from_strike", int(B._unit(lg, a).hits) * 2 == hits.size(), [B._unit(lg, a), hits.size()])
 	Q.LISTENERS = []
 	Q.finish(lg)

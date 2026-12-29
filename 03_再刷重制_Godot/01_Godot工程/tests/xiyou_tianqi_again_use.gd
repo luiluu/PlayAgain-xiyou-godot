@@ -220,11 +220,11 @@ func _act(id: int, how, roll: float) -> Dictionary:
 func _execute() -> void:
 	var rows := {}
 	var ok := true
-	for c in [[5162, "potion"], [5506, ATTACK], [10137, MAGIC]]:
+	for c in [[5162, "potion"], [5506, ATTACK], [10137, MAGIC]]:  # T977：普攻只吃攻击速度，不再释放
 		var on := _act(int(c[0]), c[1], 0.02)
 		var off := _act(int(c[0]), c[1], 0.5)
 		rows[c[0]] = [on, off]
-		ok = ok and int(off.hits) >= 1 and int(on.hits) == 2 * int(off.hits) and on.budget_same and on.budget_on and on.prefilled
+		ok = ok and int(off.hits) >= 1 and int(on.hits) == (1 if int(c[0]) == 5506 else 2) * int(off.hits) and on.budget_same and on.budget_on and on.prefilled
 	_check("execute_recasts_free_of_budget", ok, rows)
 	# 魂海刻度是魔法再释放：普攻不加
 	var war := _act(10137, ATTACK, 0.02)

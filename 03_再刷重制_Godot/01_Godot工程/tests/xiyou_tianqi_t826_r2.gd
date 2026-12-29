@@ -120,7 +120,7 @@ func _tally(logs: Array, a, es: Array, only := 0) -> Dictionary:
 
 ## T977：技能不吃攻速。戴斩风的冥羽、甚尔主招，首放和词条／震印再放都没有尾击，段数各次相同
 func _test_zhanfeng_half_recast() -> void:
-	for c in [[XRaven.ACTOR, XRaven.FEATHER, 1, 0, true, 2], [XRaven.ACTOR, XRaven.FEATHER, 2, 2, false, 1],
+	for c in [[XRaven.ACTOR, XRaven.FEATHER, 1, 0, true, 2], [XRaven.ACTOR, XRaven.FEATHER, 2, 2, false, 2],
 			[XToji.ACTOR, XToji.MAIN[3], 1, 0, true, 1], [XToji.ACTOR, XToji.MAIN[2], 1, 0, true, 2]]:
 		for entry in ["affix", "zhen", "both"]:
 			var got := _half_casts(c, entry)

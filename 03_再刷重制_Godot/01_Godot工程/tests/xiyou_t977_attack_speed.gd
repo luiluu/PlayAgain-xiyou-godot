@@ -21,7 +21,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_plans, _pool, _random, _toji_whole, _fixed_ones, _guards, _void_tail, _steal, _unleash, _panel]:
+	for f in [_plans, _xiaoyao, _pool, _random, _toji_whole, _fixed_ones, _guards, _void_tail, _steal, _unleash, _panel]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			f.call()
 	XState.current = null
@@ -87,6 +87,19 @@ func _plans() -> void:
 			_check("plan.%d.%d_seg" % [c[0], maxi(1, segs)], got.get(0, []) == _want(int(c[0]) / 100, tail, maxi(1, segs)), got)
 			_check("plan.%d.%d_effective" % [c[0], maxi(1, segs)], is_equal_approx(L.effective(a, sk, 1.0), float(c[0]) / 100.0 * maxi(1, segs)), L.effective(a, sk, 1.0))
 	L._d()["lianji_pct"] = 100
+
+
+# ---- 李逍遥「万剑归宗·三段」走自己的合并结算：带外源份时也要逐段按比例 ----
+
+func _xiaoyao() -> void:
+	var s := _state(165)
+	var a: XActor = s.actor(165)
+	_dress(s, a, "", ["lianji"], 3)
+	var lg := _fight(s, 24)
+	var sk := _flat(a)
+	var v := L.speed(a, sk)
+	var got := _shares(_hits(lg, a, lg.act(a, sk, lg.enemies[0]), int(sk.id)))
+	_check("xiaoyao.tail", int(sk.id) == 10753 and v % 10000 == 5000 and got[0].size() == 3 * (v / 10000 + 1) and got[0].filter(func(x): return x == 0.5).size() == 3, [sk.id, v, got])
 
 
 # ---- 装备池：只兑现一份，按表从上往下 ----

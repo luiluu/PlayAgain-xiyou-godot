@@ -234,7 +234,7 @@ func _zhige() -> void:
 	var d_off := str(a.equips[0].description)
 	XTianqiQiyinEffects.ZHIGE_T838 = true
 	_check("zhige.off", int(fa2.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5 and fa2.has("extra_hits") and int(fa2.combo_hit_ramp_pct.value) == 5, fa2.keys())
-	_check("zhige.card", d_on.contains("各追 1 段") and d_on.contains("+1%") and not d_on.contains("攻击次数 +1") and d_off.contains("攻击次数 +1"), [d_on, d_off])
+	_check("zhige.card", d_on.contains("各追 1 段") and d_on.contains("+1%") and not d_on.contains("攻击速度 +100%") and d_off.contains("攻击速度 +100%"), [d_on, d_off])
 	# 读档重写：关掉开关后存档里的说明按旧文重写，再开回来又回新文；幂等
 	XTianqiQiyinEquip.describe(a.equips[0])  # 先回到新文
 	s.gear.append(a.equips[0].duplicate(true))
@@ -392,7 +392,7 @@ func _warehouses() -> void:
 	var fresh := func(l: Array) -> Array:
 		return [str(l[0].description).contains("减半"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各追 1 段"), str(l[3].description).contains("各追 1 段")]
 	var old: Array = mk.call()
-	_check("wh.old_text", fresh.call(old) == [false, false, false, false], old.map(func(x): return x.description))
+	_check("wh.old_text", fresh.call(old) == [true, false, false, false], old.map(func(x): return x.description))
 	XWarehouse.create(s, "<仓库:999>")
 	s.warehouses["仓库"].items.weapon = old
 	XTianqiSave.after_load(s)
@@ -410,7 +410,7 @@ func _warehouses() -> void:
 	XStarWarehouse._gear = star2
 	_west_state()
 	XStarWarehouse.withdrawable_gear()
-	_check("wh.star_west_untouched", fresh.call(star2) == [false, false, false, false])
+	_check("wh.star_west_untouched", fresh.call(star2) == [true, false, false, false])
 	XState.current = s
 	XStarWarehouse.withdrawable_gear()
 	_check("wh.star_list", fresh.call(star2) == [true, true, true, true], fresh.call(star2))

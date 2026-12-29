@@ -86,6 +86,13 @@ func _seq_skill(scope: int) -> Dictionary:
 		var c: Dictionary = rec.duplicate(true)
 		c.mpCost = 0
 		c.tpCost = 0
+		for k in ["whole", "target"]:  # T977 红印不给技能加段：每条 ACTION EFFECT 写两遍，招内自带的第二段用来看转段
+			var out := []
+			for x in c.yepSeq.get(k, []):
+				out.append(x)
+				if str(x[0]).to_upper() == "ACTION EFFECT":
+					out.append(x)
+			c.yepSeq[k] = out
 		return c
 	return {}
 

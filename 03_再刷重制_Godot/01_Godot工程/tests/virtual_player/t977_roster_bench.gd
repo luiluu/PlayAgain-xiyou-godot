@@ -83,6 +83,8 @@ func _run() -> void:
 	XMessageBox.auto = true
 	CT.JOIN_ALL = true
 	XGojo.unlock_override = 1
+	XTianqiPlaceholders.unlock_override = {181: true, 182: true}
+	XTianqiFukong.test_free_route = true
 	var todo: Array = ids if not ids.is_empty() else XTianqiSkills.data().attack_line.actors.keys().map(func(x): return int(x))
 	for id in todo:
 		var t0 := Time.get_ticks_msec()
@@ -93,6 +95,8 @@ func _run() -> void:
 		s.flags.tianqi["line"] = "war"
 		var a: XActor = s.actor(id)
 		a.keep_unequippable = true
+		if id == 181:
+			XTianqiFukong.set_fukong_route(a, "alien")
 		var own: Dictionary = a.equips[0] if a.equips[0] is Dictionary else {}
 		if not own.is_empty():
 			var affixes: Array = own.get("tianqi_affixes", [{}]).duplicate(true)
