@@ -11,18 +11,14 @@ extends RefCounted
 ## - 七印祭坛入口 EV048：原版那页是天顶剑合成提示（天启篇删了天顶剑），没有一印揭开时不出；揭开后照 XTianqiQiyin 当祭坛入口。
 ## - 治愈辅 5978：唯一的学习入口是 EV057（全工程只此一处），EV057 删了，天启篇里学不到、也就不生效。五只猫（110～114）的数据不动。
 ## - T847（掉率重设计 v1.0 4.2 第 4 条），只在启封：
-##   PRUNE_DEAD_V10：奥尔夫尼选单里去掉两项死的：难度赠礼 EV059（原版困难／地狱开关启封从来不开）、
-##   武器碎片 EV045（两种碎片随专武撤掉了，T771，点了也给不出东西）。
+##   T968：原奥尔夫尼赠礼源全部隐藏，保留的两项由卡勒斯统一发放。
 ##   SHELF_2230_V10：九死起，EV061 的秘境被动书货架多一本地狱淬体V（I2230，39 安慰奖券＋1300 肝帝积分，价格读物品备注）。
 ##   只在通用书重标开着时上架（重标前它是结算伤害 ×1.3，太超模）。
 ## 回退开关 ENABLED（O-560）：false 回到清理前（大厅照原样，各事件按原条件出现）。
 
 static var ENABLED := true
-static var PRUNE_DEAD_V10 := true
 static var SHELF_2230_V10 := true
 
-const GIFT_EVENT := 59
-const SHARD_EVENT := 45
 const BOOK_EVENT := 61
 const BOOK_ITEM := 2230
 ## 秘境被动书货架的第一本（用它认货架，专精书货架不加）
@@ -31,12 +27,11 @@ const BOOK_DIFFICULTIES := ["jiusi", "lianyu", "zhengdao"]
 
 const MAP := 4
 ## 删（D138）：3／16／35 包甲、乙已下架，这里一并列上，回退时只回本卡
-const DELETED := [3, 16, 35, 41, 46, 47, 51, 52, 53, 55, 57, 67, 68]
+const DELETED := [3, 9, 11, 16, 26, 35, 41, 42, 45, 46, 47, 51, 52, 53, 55, 57, 58, 59, 67, 68]
 ## 并：源 → 宿主（19→15、65→54、66→27 的宿主本身不接：15 原版最后一页无条件空页、整件从不出现；
 ## 65、66 在 O-410 已下架、仙道模式已并进 54；27 是踩上去就传送的门，不弹选单）
 const MERGED := {
 	5: 6, 10: 6,
-	9: 1, 11: 1, 26: 1, 42: 1, 45: 1, 58: 1, 59: 1,
 	18: 17,
 	19: 15,
 	23: 73, 40: 73,
@@ -48,7 +43,6 @@ const MERGED := {
 }
 ## 弹合并选单的宿主：事件号 → [脸图, 脸号, 开场白, 宿主自己那一项]
 const HOSTS := {
-	1: ["Evil1", 6, "\\n<奥尔夫尼>找我有什么事，还是来领东西？", "称号、改名与打听"],
 	6: ["People12", 1, "\\n<阿卡拉>要买东西，还是要歇一歇？", "买东西／治疗"],
 	8: ["People14", 6, "\\n<仓库管理员>存取东西，还是整理存档？", "仓库"],
 	17: ["People5_mvt", 4, "\\n<衣橱管理员>换身衣服，还是修一修形象？", "衣橱"],
@@ -60,13 +54,6 @@ const HOSTS := {
 const LABELS := {
 	5: "限时免费治疗",
 	10: "付费治疗",
-	9: "开局补给",
-	11: "强者证明的奖励",
-	26: "滑稽币（十分钟一次）",
-	42: "召唤符文赠礼",
-	45: "武器碎片（16、22 层）",
-	58: "寻宝诀下篇",
-	59: "难度赠礼",
 	18: "修复形象",
 	24: "整理存档",
 	23: "商人交易提示",
@@ -114,13 +101,6 @@ static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
 	return out
 
 
-## 选单里不列的源
-static func _dead_source(s, event_id: int) -> bool:
-	if not PRUNE_DEAD_V10:
-		return false
-	return event_id == GIFT_EVENT or (event_id == SHARD_EVENT and XTianqiWeaponRework.on(s))
-
-
 # ---- 合并选单（XMapScene.run_event）----
 
 ## 别的模块有意下架的事件（洪荒 O-410、包甲／乙／丙、O-265 等）：合并后也不出
@@ -162,7 +142,7 @@ static func menu(host, s, event_id: int) -> Array:
 		out.append([ROSTER_LABELS[0], ["roster", "strong"]])
 		out.append([ROSTER_LABELS[1], ["roster", "super"]])
 	for src in MERGED:
-		if int(MERGED[src]) == event_id and not _dead_source(s, int(src)) and not source_page(host, int(src)).is_empty():
+		if int(MERGED[src]) == event_id and not source_page(host, int(src)).is_empty():
 			out.append([str(LABELS.get(src, "")), ["src", int(src)]])
 	if out.size() == 1:
 		return []   # 一个源都没成立：宿主照原样跑
@@ -171,11 +151,14 @@ static func menu(host, s, event_id: int) -> Array:
 
 
 static func intercepts(host, s, map_id: int, event_id: int) -> bool:
-	return XTianqiJinranForge.intercepts(s, map_id, event_id) or (map_id == MAP and on(s) and not menu(host, s, event_id).is_empty())
+	return XTianqiWelfare.intercepts(s, map_id, event_id) or XTianqiJinranForge.intercepts(s, map_id, event_id) or (map_id == MAP and on(s) and not menu(host, s, event_id).is_empty())
 
 
 ## 宿主开口：先选，再跑宿主原页／源页／名单
 static func run_host(host, s, e: MVEvent) -> void:
+	if XTianqiWelfare.intercepts(s, e.map_id, e.event_id):
+		await XTianqiWelfare.run(host, s)
+		return
 	if XTianqiJinranForge.intercepts(s, e.map_id, e.event_id):
 		await XTianqiJinranForge.run(host, s, e)
 		return
