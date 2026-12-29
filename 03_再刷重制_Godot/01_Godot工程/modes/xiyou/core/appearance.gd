@@ -50,6 +50,7 @@ var scale := 1.0
 var hide_shadow := false
 var portrait_tex: Texture2D
 var portrait_rect := Rect2()
+var head_rect := Rect2()         # autoBounds：图集坐标中的待机头像裁框
 
 
 static func config() -> Dictionary:
@@ -535,19 +536,36 @@ func _apply_auto_bounds(t: Texture2D) -> void:
 		var dr: Rect2 = frame("dead", maxi(frame_count("dead") - 1, 0)).get("rect", Rect2())
 		var wb := _cell_bounds(img, wr)
 		var db := _cell_bounds(img, dr)
-		_inferred[key] = [wb[0], wb[1], db[0], db[1]]
+		_inferred[key] = [wb, db, _head_bounds(img, wr, wb)]
 	var cached: Array = _inferred[key]
-	if cached.size() >= 4:
-		if (cached[0] as Vector2).x > 0.0:
-			visible_size = cached[0]
-		walk_cx_off = float(cached[1])
-		dead_size = cached[2]
-		dead_cx_off = float(cached[3])
+	var walk: Rect2 = cached[0]
+	var dead: Rect2 = cached[1]
+	visible_size = walk.size
+	dead_size = dead.size
+	if walk.has_area():
+		walk_cx_off = walk.get_center().x - (cell.x + 1.0) / 2.0
+	if dead.has_area():
+		dead_cx_off = dead.get_center().x - (cell.x + 1.0) / 2.0
+	head_rect = cached[2]
 
 
-static func _cell_bounds(img: Image, r: Rect2) -> Array:
+static func _head_bounds(img: Image, frame_rect: Rect2, visible: Rect2) -> Rect2:
+	if not visible.has_area():
+		return Rect2()
+	# 从简：把可见轮廓上三分之一当作头部；头饰和身体分离的图集需要单独标注头像。
+	var band := Rect2(frame_rect.position + visible.position, Vector2(visible.size.x, ceilf(visible.size.y / 3.0)))
+	var top := _cell_bounds(img, band)
+	var pad := ceilf(visible.size.y / 12.0)
+	var side := minf(maxf(top.size.x + pad * 2.0, ceilf(visible.size.y * 0.6)), minf(frame_rect.size.x, frame_rect.size.y))
+	var x := roundf(band.position.x + top.get_center().x - side / 2.0)
+	var y := band.position.y - pad
+	return Rect2(clampf(x, frame_rect.position.x, frame_rect.end.x - side),
+		clampf(y, frame_rect.position.y, frame_rect.end.y - side), side, side)
+
+
+static func _cell_bounds(img: Image, r: Rect2) -> Rect2:
 	if not r.has_area():
-		return [Vector2.ZERO, 0.0]
+		return Rect2()
 	var x0 := int(r.position.x)
 	var y0 := int(r.position.y)
 	var cw := int(r.size.x)
@@ -564,8 +582,8 @@ static func _cell_bounds(img: Image, r: Rect2) -> Array:
 				right = maxi(right, x)
 				btm = maxi(btm, y)
 	if right < l or btm < top:
-		return [Vector2.ZERO, 0.0]
-	return [Vector2(right - l + 1, btm - top + 1), (l + right) / 2.0 - cw / 2.0]
+		return Rect2()
+	return Rect2(l, top, right - l + 1, btm - top + 1)
 
 
 ## 实际用到的动作名：自己有就用，否则按 FALLBACK 退，最后退到 walk 或表里第一个。

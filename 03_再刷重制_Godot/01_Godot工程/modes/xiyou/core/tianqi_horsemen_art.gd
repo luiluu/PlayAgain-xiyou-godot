@@ -336,8 +336,8 @@ static func _sync_ground_shadow(sp, alive: bool) -> void:
 	var dead_w := look.dead_size.x if (look != null and look.dead_size.x > 0.0) else (stand_w * 1.5)
 	var rx := (clampf(maxf(dead_w * 0.48, stand_w * 0.66), 54.0, 108.0) if is_down else clampf(stand_w * 0.48, 36.0, 90.0)) * sc
 	var ry := rx * (0.22 if is_down else 0.25)
-	var cx_off := (look.dead_cx_off if is_down else look.walk_cx_off) if look != null else 0.0
-	gsh.position = Vector2(cx_off * sc, 1.0)
+	var cx: float = look.dead_cx_off * sc if is_down and look != null else sp.body_center_x()
+	gsh.position = Vector2(cx, 1.0)
 	gsh.set_radii(rx, ry)
 	gsh.visible = true
 

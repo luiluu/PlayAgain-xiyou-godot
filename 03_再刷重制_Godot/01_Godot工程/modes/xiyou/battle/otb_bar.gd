@@ -48,6 +48,7 @@ class Icon extends Node2D:
 	var stack_count := 1
 	var base_scale := 1.0
 	var face: Sprite2D
+	var head_rect := Rect2()
 	var _t := 0.0
 	## 新界面 2B：换画法（XSkinOTBBar 设，painter.call(self) 代替菱形和头像缩放）；空＝原版
 	var painter: Callable
@@ -64,6 +65,8 @@ class Icon extends Node2D:
 		if tex == null:
 			return
 		face.texture = tex
+		if XTianqiHorsemenArt.is_animated_knight(b):
+			head_rect = look.head_rect
 		var w := float(tex.get_width())
 		var h := float(tex.get_height())
 		if look.portrait_rect.has_area():

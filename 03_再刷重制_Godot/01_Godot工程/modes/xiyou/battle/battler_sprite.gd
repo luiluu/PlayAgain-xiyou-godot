@@ -140,7 +140,7 @@ func setup(b: XBattler, sprite_scale: float) -> void:
 		cursor = Sprite2D.new()
 		cursor.texture = XAppearance.kept_load(cp)
 		cursor.offset.y = -cursor.texture.get_height() / 2.0
-		cursor.position.y = _cursor_y()
+		cursor.position = Vector2(body_center_x(), _cursor_y())
 		cursor.visible = false
 		add_child(cursor)
 	# EliteEnemyPlugins：神话敌人色相偏移（MV loadBitmap 的 hue）
@@ -252,7 +252,12 @@ func rescale(f: float) -> void:
 	body_scale *= f
 	_apply_scale()
 	if cursor:
-		cursor.position.y = _cursor_y()
+		cursor.position = Vector2(body_center_x(), _cursor_y())
+
+
+## 待机身体中心相对脚底锚点的横向偏移，供骑士光标、点选、影子共用。
+func body_center_x() -> float:
+	return look.walk_cx_off * body_scale if look != null and XTianqiHorsemenArt.is_animated_knight(battler) else 0.0
 
 
 ## 选择光标在头顶：侧视图按一格高（原版不乘缩放），T126 放大后跟着乘 layout_mul（height() 已含放大）

@@ -222,25 +222,16 @@ static func fit(f: Font, text: String, width: float, fs: int) -> String:
 	return text + "…"
 
 
-## 侧视图待机格 → 头部框（按 64 格里的 (10,8) 44×44 等比）。行动条圆头像与首领血条（T967）共用。
-static func head_rect(reg: Rect2) -> Rect2:
-	var k := reg.size / 64.0
-	return Rect2(reg.position + Vector2(10, 8) * k, Vector2(44, 44) * k)
-
-
 ## 头像圆片（父节点画完底之后画，所以描边压在头像上）：角色取侧视图第一格的头部（样稿 head()：64 格里 (10,8) 起 44×44），
 ## 敌人整张按比例放进圆里
 class Disk extends Node2D:
 	var icon: XOTBBar.Icon
 	var _atlas: AtlasTexture
 
-	## 头像是侧视图（sv_actors 一格 64×64，或 9×6 像素图集 192×192 格）的敌人
+	## 头像是侧视图（sv_actors 一格 64×64）的敌人
 	static func sv_sheet(ic: XOTBBar.Icon) -> bool:
 		var tex := ic.face.texture
-		if tex == null or not ic.face.region_enabled:
-			return false
-		var sz := ic.face.region_rect.size
-		return (sz == Vector2(64, 64) and tex.resource_path.contains("/sv_actors/")) or sz == Vector2(192, 192)
+		return tex != null and ic.face.region_enabled and ic.face.region_rect.size == Vector2(64, 64) and tex.resource_path.contains("/sv_actors/")
 
 	func _region() -> Rect2:
 		var tex := icon.face.texture
@@ -253,8 +244,10 @@ class Disk extends Node2D:
 		var alpha := 0.55 if icon.has_meta("preview") else 1.0
 		if tex != null:
 			var reg := _region()
-			if icon.battler is XActor or sv_sheet(icon):   # T096：拿侧视图当战斗图的敌人（如【守层者】里德）也取头部，原来整格缩进圆里画出来是空的
-				var head := XSkinOTBBar.head_rect(reg)
+			if icon.head_rect.has_area() or icon.battler is XActor or sv_sheet(icon):
+				# T096：拿 64 格侧视图当战斗图的敌人（如【守层者】里德）沿用原裁框。
+				var k := reg.size / 64.0
+				var head := icon.head_rect if icon.head_rect.has_area() else Rect2(reg.position + Vector2(10, 8) * k, Vector2(44, 44) * k)
 				if _atlas == null:
 					_atlas = AtlasTexture.new()
 				if tex is AtlasTexture and (tex as AtlasTexture).atlas != null:   # 图本身是图集里的一块：换到整张图的坐标

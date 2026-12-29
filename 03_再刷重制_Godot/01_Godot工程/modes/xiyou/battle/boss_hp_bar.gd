@@ -182,10 +182,11 @@ static func face_name(enemy_id: int) -> String:
 static func face_for(e) -> Texture2D:
 	if XTianqiHorsemenArt.is_animated_knight(e):
 		var look := XAppearance.for_battler(e)
-		var head := AtlasTexture.new()
-		head.atlas = look.portrait_tex
-		head.region = XSkinOTBBar.head_rect(look.portrait_rect)
-		return head
+		if look.head_rect.has_area():
+			var head := AtlasTexture.new()
+			head.atlas = look.portrait_tex
+			head.region = look.head_rect
+			return head
 	return _tex("bosshp", face_name(int(e.enemy_id)))
 
 
