@@ -145,7 +145,7 @@ def verify(out: Path) -> list:
         before = digest(xy)
         play('mac', NEW_KEYS, '启封包开新档')
         qf = data / QIFENG_DIR
-        check('启封存档在自己的目录', (qf / SLOT).is_file(), sorted(digest(qf)) if qf.is_dir() else '目录都没有')
+        check('启封存档在自己的目录', (qf / SLOT).is_file(), '' if qf.is_dir() else '目录都没有')
         if (qf / SLOT).is_file():
             check('启封包开出来的是启封档', tq(QIFENG_DIR) >= 1)
         play('mac', load, '启封包读档')
