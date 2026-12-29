@@ -21,7 +21,6 @@ func _t874(on: bool) -> void:
 		XTianqiBase.TUNE_T874 = on
 		XTianqiSkills.reload_table()
 	AL.FORMS = on
-	AL.ONE_SHARE = on
 
 
 func _prep(id: int, gear: Dictionary, mode: String, sd: int) -> Array:

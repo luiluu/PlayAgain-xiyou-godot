@@ -84,7 +84,7 @@ func _run() -> void:
 	seed(20261217)
 	XGojo.unlock_override = 1
 	_check("defaults_on", XTianqiBase.TUNE_T838A and XTianqiBase.TUNE_T838B and XTianqiLedger.EQUIP_ELEM_CAP and XTianqiGear.ARMOR_FINAL
-		and XTianqiBreaker.ZHANFENG_HALF_HIT and XTianqiBreaker.DUNFENG_CRIT_CAP and XTianqiQiyinEffects.ZHIGE_T838 and XGojo.STAFF)
+		and XTianqiBreaker.DUNFENG_CRIT_CAP and XTianqiQiyinEffects.ZHIGE_T838 and XGojo.STAFF)
 	_skills()
 	_traits()
 	_ledger()
@@ -275,15 +275,13 @@ func _breaker() -> void:
 	var zf := XTianqiBreaker.make("zhanfeng", str(XTianqiBreaker.stage_of(dun)), s)
 	_check("zhanfeng.card", str(zf.get("description", "")).contains("多打的这一下伤害减半"), zf.get("description"))
 	s.gear.append(zf)
-	XTianqiBreaker.ZHANFENG_HALF_HIT = false
 	XTianqiBreaker.DUNFENG_CRIT_CAP = false
 	var n_off := XTianqiBreaker.refresh_desc(s)
 	var old_desc := str(zf.description)
-	XTianqiBreaker.ZHANFENG_HALF_HIT = true
 	XTianqiBreaker.DUNFENG_CRIT_CAP = true
 	var n_on := XTianqiBreaker.refresh_desc(s)
 	var n_again := XTianqiBreaker.refresh_desc(s)
-	_check("breaker.refresh", n_off >= 2 and n_on >= 2 and n_again == 0 and not old_desc.contains("减半") and str(zf.description).contains("减半"), [n_off, n_on, n_again])
+	_check("breaker.refresh", n_off >= 1 and n_on >= 1 and n_again == 0 and old_desc.contains("减半") and str(zf.description).contains("减半"), [n_off, n_on, n_again])
 	# 沉铁剑等别的破印兵器同名效果不动
 	var others := []
 	for w in XTianqiBreaker.all_weapons():
@@ -380,7 +378,6 @@ func _craft_preview() -> void:
 func _warehouses() -> void:
 	var s := _tq_state()
 	var mk := func() -> Array:
-		XTianqiBreaker.ZHANFENG_HALF_HIT = false
 		XTianqiBreaker.DUNFENG_CRIT_CAP = false
 		XTianqiQiyinEffects.ZHIGE_T838 = false
 		var out := [XTianqiBreaker.make("zhanfeng", "seal", s), XTianqiBreaker.make("dunfeng", "seal", s)]
@@ -389,7 +386,6 @@ func _warehouses() -> void:
 			XTianqiQiyinEffects.mark(it, m)
 			XTianqiQiyinEquip.describe(it)
 			out.append(it)
-		XTianqiBreaker.ZHANFENG_HALF_HIT = true
 		XTianqiBreaker.DUNFENG_CRIT_CAP = true
 		XTianqiQiyinEffects.ZHIGE_T838 = true
 		return out

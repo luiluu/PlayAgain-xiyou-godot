@@ -6,6 +6,7 @@ const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const T := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 const B := preload("res://modes/xiyou/core/tianqi_breaker_weapons.gd")
 const L := preload("res://modes/xiyou/core/tianqi_ledger.gd")
+const A := preload("res://modes/xiyou/core/tianqi_attack_line.gd")
 var results: Array = []
 
 
@@ -178,43 +179,37 @@ func _make() -> void:
 func _cap() -> void:
 	var s := _state()
 	var a: XActor = s.members()[0]
-	_check("cap_default", L.EQUIP_EXTRA_HITS_CAP == 1)
 	_put(a, 0, null)
 	var own := a.attack_times_add()
 	var sw := _wear(s, a, "zhanfeng")
-	_check("cap_zhanfeng", a.attack_times_add() == own + 1.0, [own, a.attack_times_add()])
+	_check("cap_zhanfeng", A.gear_pct(a) == 50 and a.attack_times_add() == own, [A.gear_pct(a), a.attack_times_add()])
 	XTianqiAffixRoll.set_affixes(sw, [_e("combo")])
 	_put(a, 0, sw)
-	_check("cap_combo", a.attack_times_add() == own + 1.0 and XTianqiAffixBattle.attack_times(a) == 1.0, a.attack_times_add())
+	_check("cap_combo", A.gear_pct(a) == 100 and XTianqiAffixBattle.attack_times(a) == 1.0, A.gear_pct(a))
 	# 装备自带的特性 34（七印标记的件照算来源）
 	var ring := {"kind": "armor", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [{"code": 34, "dataId": 0, "value": 2}], "etypeId": 10, "atypeId": 1, "base": 1, "id": 1, "note": "", "meta": {}, "tq_reward": {"kind": "t"}}
 	_put(a, 9, ring)
-	_check("cap_trait34", a.attack_times_add() == own + 1.0, a.attack_times_add())
+	_check("cap_trait34", A.gear_pct(a) == 100, A.gear_pct(a))
 	_put(a, 0, null)
-	_check("cap_trait34_alone", a.attack_times_add() == own + 1.0, a.attack_times_add())
+	_check("cap_trait34_alone", A.gear_pct(a) == 100, A.gear_pct(a))
 	# 角色自带的不封
 	var st: Dictionary = XDB.rec("States", 524)
 	var had: Array = st.traits
 	_put(a, 9, null)
-	# 红印：普攻、技能都最多 +1
-	_wear(s, a, "zhanfeng")
+	# 红印：普攻 +100 点（和斩风同戴认斩风的 50），技能不加段
+	_put(a, 0, null)
 	var helm := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
 	XTianqiQiyinEffects.mark(helm, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 	_put(a, 1, helm)
 	var lg := _fight(s)
 	_check("seal_present", int(XTianqiQiyinEffects._p(lg, a, "extra_hits").get("value", 0)) == 1)
 	var atk := a.attack_skill()
-	_check("seal_attack_one", XTianqiQiyinEffects.repeats(lg, a, atk, XBattleLogic.attack_repeats(a, atk, 1)) == 2 + int(own), XTianqiQiyinEffects.repeats(lg, a, atk, XBattleLogic.attack_repeats(a, atk, 1)))
-	_check("seal_skill_one", XTianqiQiyinEffects.repeats(lg, a, _skill(), 1) == 2)
-	L.EQUIP_EXTRA_HITS_CAP = 2
-	_check("cap2_attack", XTianqiQiyinEffects.repeats(lg, a, atk, XBattleLogic.attack_repeats(a, atk, 1)) == 3 + int(own))
-	_check("cap2_skill", XTianqiQiyinEffects.repeats(lg, a, _skill(), 1) == 2)
-	L.EQUIP_EXTRA_HITS_CAP = 1
+	_check("seal_attack_one", A.speed(a, atk) == A.UNIT * (2 + int(own)), A.speed(a, atk))
+	_check("seal_skill_none", XTianqiQiyinEffects.repeats(lg, a, _skill(), 1) == 1)
 	var logs := lg.act(a, _plain(a), lg.enemies[0])
 	_check("seal_attack_real", _hits(logs, a).size() >= 1 and _hits(logs, a).size() <= 2 * _seq_hits(a), [_hits(logs, a).size(), _seq_hits(a)])
-	L.EQUIP_HITS = false
-	_check("switch_off_old", XTianqiQiyinEffects.repeats(lg, a, atk, XBattleLogic.attack_repeats(a, atk, 1)) == 2 + int(own) and a.attack_times_add() == own)
-	L.EQUIP_HITS = true
+	_wear(s, a, "zhanfeng")
+	_check("seal_with_zhanfeng_half", A.gear_pct(a) == 50, A.gear_pct(a))
 	st.traits = had
 
 
@@ -231,7 +226,7 @@ func _seq_hits(a: XActor) -> int:
 	return maxi(1, n)
 
 
-## 吃攻次的四个人：装备攻次从 0 到「斩风＋连击」只多 1 段，红印再叠也不多
+## 四个自己管段数的人：装备池「斩风＋连击＋红印」只认一份，而且只进普攻
 func _cap_actors() -> void:
 	for spec in [[171, "甚尔"], [167, "渡鸦"], [178, "哈基米"], [169, "黄泉"]]:
 		var s := _state(true, int(spec[0]))
@@ -245,7 +240,7 @@ func _cap_actors() -> void:
 		var red := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
 		XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 		_put(a, 0, sw)
-		_check(spec[1] + ".add_one", a.attack_times_add() == own + 1.0, [own, a.attack_times_add()])
+		_check(spec[1] + ".add_one", A.gear_pct(a) == 100 and a.attack_times_add() == own, [own, A.gear_pct(a)])
 		_put(a, 1, red)
 		var lg := _fight(s)
 		a.recover_all()
@@ -254,24 +249,22 @@ func _cap_actors() -> void:
 			171:
 				var main: Dictionary = XDB.rec("Skills", XToji.MAIN[0])
 				var list := [t]
-				XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害（xiyou_tianqi_attack_line 测）；这里测关掉以后的段数
 				XToji.begin(lg, a, main, list)
-				XTianqiAttackLine.TOJI_WHOLE = true
 				var extra := int(XToji.action.get("extra", -1))
-				_check("甚尔.main_extra", extra - (1 if int(XToji.action.get("borrow", -1)) == 0 else 0) == int(own) + 1, XToji.action)
+				_check("甚尔.main_extra", extra - (1 if int(XToji.action.get("borrow", -1)) == 0 else 0) == 0 and is_equal_approx(float(XToji.action.line_mult), 1.05 + 0.05 * own), XToji.action)
 				XToji.action = {}
 			167:
 				var fe: Dictionary = XDB.rec("Skills", XRaven.FEATHER)
 				var n := XRaven.repeats(a, fe, XBattleLogic.attack_repeats(a, fe, 1))
-				_check("渡鸦.feather", XTianqiQiyinEffects.repeats(lg, a, fe, n) == n and n == 2 + int(own), [n, XTianqiQiyinEffects.repeats(lg, a, fe, n)])
+				_check("渡鸦.feather", XTianqiQiyinEffects.repeats(lg, a, fe, n) == n and n == 1, [n, XTianqiQiyinEffects.repeats(lg, a, fe, n)])
 			178:
 				var at := a.attack_skill()
-				_check("哈基米.native", XCat.native_repeats(lg, a, at) <= 2 + int(own) and XTianqiQiyinEffects.repeats(lg, a, at, XBattleLogic.attack_repeats(a, at, 1)) == 2 + int(own), XCat.native_repeats(lg, a, at))
+				_check("哈基米.native", XCat.native_repeats(lg, a, at) == 1 and A.speed(a, at) == A.UNIT * (2 + int(own)), XCat.native_repeats(lg, a, at))
 			169:
 				var id: int = 10172
 				var sk: Dictionary = XDB.rec("Skills", id)
 				var base := XYomiJingliu.repeats(a, id)
-				_check("黄泉.skill", XTianqiQiyinEffects.repeats(lg, a, sk, base) == base + 1, [base, XTianqiQiyinEffects.repeats(lg, a, sk, base)])
+				_check("黄泉.skill", XTianqiQiyinEffects.repeats(lg, a, sk, base) == base, [base, XTianqiQiyinEffects.repeats(lg, a, sk, base)])
 		var logs := lg.act(a, a.attack_skill(), t)
 		_check(spec[1] + ".acts", not _hits(logs, a).is_empty() or logs.size() > 1, logs.size())
 
@@ -322,25 +315,24 @@ func _zhanfeng() -> void:
 	_wear(s, a, "zhanfeng")
 	var now := _hits(lg.act(a, a.attack_skill(), t), a).size()
 	_check("zf_real_two", own > 0 and now == own * 2, [own, now])
-	# T838：斩风多打的那一段半伤。每目标哪几段是多打的看 extra_segs，结算里只认 apply 标的那一下（真打逐段比在 t838_retune）
+	# T977：斩风 50 点＝半份尾击，结算里只认 apply 标的那一下（真打逐段比在 t838_half_hit）
 	var atk := _plain(a)
-	_check("zf_extra_segs", [B.extra_segs(a, atk, 1), B.extra_segs(a, atk, 2), B.extra_segs(a, atk, 3), B.extra_segs(a, sk, 2)] == [0, 1, 1, 0])
+	_check("zf_plan", A.plan(a, atk, 1).tail == [0.5] and A.plan(a, sk, 2).tail.is_empty(), A.plan(a, atk, 1))
 	_check("zf_first_full", not _half_hit(B.damage_ops(atk, a, t)))
 	lg._extra_seg = int(atk.id)
+	lg._extra_rate = 0.5
 	lg._direct_target = t
 	lg._extra_hit = B.extra_hit(lg, a, atk, t, null)
 	_check("zf_last_half", _half_hit(B.damage_ops(atk, a, t)) and not _half_hit(B.damage_ops(sk, a, t)))
 	_check("zf_nested_or_other_full", B.extra_hit(lg, a, atk, t, true).is_empty() and B.extra_hit(lg, a, atk, lg.enemies[-1] if lg.enemies.size() > 1 else a, null).is_empty() and B.extra_hit(lg, a, sk, t, null).is_empty())
 	lg._extra_seg = 0
+	lg._extra_rate = 1.0
 	lg._direct_target = null
 	lg._extra_hit = {}
-	B.ZHANFENG_HALF_HIT = false
-	_check("zf_last_full_with_switch_off", B.extra_segs(a, atk, 2) == 0)
-	B.ZHANFENG_HALF_HIT = true
 	var with_combo: Dictionary = a.equips[0].duplicate(true)
 	XTianqiAffixRoll.set_affixes(with_combo, [_e("combo")])
 	_put(a, 0, with_combo)
-	_check("zf_last_full_when_combo_already_adds_hit", B.extra_segs(a, atk, 2) == 0)
+	_check("zf_last_full_when_combo_already_adds_hit", A.plan(a, atk, 1).tail == [1.0])
 	B.finish(lg)
 	_check("zf_finish", not lg.has_meta(B.META))
 
@@ -438,8 +430,7 @@ func _zhihu() -> void:
 	B.after_apply(lg, a, _skill(), t, r)
 	B.act_end(lg)
 	_check("zh_skill_none", a.tp == 10.0)
-	# 实跑：两次出手回两次（别的 TP 来源用摘掉武器的同一次出手扣掉；T863 指虎多打的一下自己也回 TP，关掉再比）
-	XTianqiAttackLine.ZHIHU = false
+	# 实跑：两次出手回两次（别的 TP 来源用摘掉武器的同一次出手扣掉；T977 指虎多出来的那套自己不再回 TP）
 	_put(a, 0, null)
 	a.tp = 0.0
 	a.mp = 0.0
@@ -450,7 +441,6 @@ func _zhihu() -> void:
 	a.tp = 0.0
 	a.mp = 0.0
 	lg.act(a, atk, t)
-	XTianqiAttackLine.ZHIHU = true
 	_check("zh_real", a.tp - tp0 == 10.0 and a.mp - mp0 == floorf(a.mmp * 0.05), [a.tp, tp0, a.mp, mp0])
 
 
@@ -552,8 +542,8 @@ func _qiling() -> void:
 			if not r.is_empty():
 				seen[2] += 1]
 	var hits: Array = _hits(lg.act(a, a.attack_skill(), t), a).filter(func(x): return not x.get("qiling_log", false))
-	_check("ql_count", int(seen[0]) == hits.size() and int(seen[1]) == int(seen[0]) and hits.size() >= 2 and int(seen[2]) <= int(seen[0]), [seen, hits.size()])
-	_check("ql_no_hit_from_strike", int(B._unit(lg, a).hits) == hits.size(), [B._unit(lg, a), hits.size()])
+	_check("ql_count", int(seen[0]) == hits.size() and int(seen[1]) == int(seen[0]) and hits.size() == 2 * int(seen[0]) and int(seen[2]) <= int(seen[0]), [seen, hits.size()])  # 斩风那一套是尾击，不发命中
+	_check("ql_no_hit_from_strike", int(B._unit(lg, a).hits) * 2 == hits.size(), [B._unit(lg, a), hits.size()])
 	Q.LISTENERS = []
 	Q.finish(lg)
 	J.ENABLED = false
@@ -569,16 +559,15 @@ func _red() -> Dictionary:
 	return red
 
 
-## 甚尔：红印单独 +1、红印＋连击还是 +1（begin 记的段数、真打出来的段数都看）
+## 甚尔：红印、连击都不加段，段数和空手一样
 func _r1_toji() -> void:
-	XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害（xiyou_tianqi_attack_line 测）；这里测关掉以后的段数
 	var s := _state(true, XToji.ACTOR)
 	var a: XActor = s.actor(XToji.ACTOR)
 	a.change_level_mv(80)
 	a.refresh_passive()
 	_put(a, 1, null)
 	var base := {}
-	for spec in [["none", 0], ["red", 1], ["red_combo", 1], ["combo", 1], ["red_cap_off", 0]]:
+	for spec in [["none", 0], ["red", 0], ["red_combo", 0], ["combo", 0]]:
 		var it = null
 		if spec[0] != "none":
 			it = _red() if str(spec[0]).begins_with("red") else B.make("dunfeng", "seal", s, _rng())
@@ -588,7 +577,6 @@ func _r1_toji() -> void:
 			elif spec[0] == "combo":
 				XTianqiAffixRoll.set_affixes(it, [_e("combo")])
 		_put(a, 0, it)
-		L.EQUIP_HITS = spec[0] != "red_cap_off"
 		var lg := _fight(s)
 		a.recover_all()
 		for id in XToji.MAIN:
@@ -616,8 +604,6 @@ func _r1_toji() -> void:
 			got = _hits(logs, a).filter(func(h): return int(h.skill.get("id", 0)) == id0).size()
 			break
 		_check("r1_toji_real." + str(spec[0]), got == 5 + int(base[id0]) + int(spec[1]), [got, base[id0]])
-	L.EQUIP_HITS = true
-	XTianqiAttackLine.TOJI_WHOLE = true
 
 
 ## 钝锋：黑闪、必爆都不暴击，黑闪本身照出；换别的武器照旧暴
@@ -778,7 +764,7 @@ func _off() -> void:
 		_put(a, 0, w)
 		_check("west_fx_none." + str(w.breaker.key), ["attack_times", "no_crit", "sure_hit", "attack_as_skill"].all(func(c): return not B.has(a, c)) and B.damage_ops(_skill(), a, t).is_empty() and not B.no_crit(lg, a) and not B.sure_hit(lg, a, _skill(), t))
 	lg.act(a, a.attack_skill(), t)
-	_check("west_no_store", not lg.has_meta(B.META) and not L.equip_hits_on())
+	_check("west_no_store", not lg.has_meta(B.META))
 	# 西游档的攻次照原样：两件特性 34 的装备叠成 2
 	var two := {"kind": "armor", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [{"code": 34, "dataId": 0, "value": 2}], "etypeId": 10, "atypeId": 1, "base": 1, "id": 1, "note": "", "meta": {}}
 	_put(a, 0, null)

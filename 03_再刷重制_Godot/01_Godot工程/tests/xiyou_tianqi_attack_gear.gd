@@ -66,7 +66,7 @@ func _forms(a: XActor, n := SEEDS) -> Dictionary:
 func _bow() -> void:
 	var a := _wear(1123, [])
 	var sk := a.attack_skill()
-	_check("bow.skill", int(sk.id) == 1278 and int(sk.scope) == 2 and is_equal_approx(L.rate_of(a, sk), 0.8), [sk.id, sk.scope, L.rate_of(a, sk)])
+	_check("bow.skill", int(sk.id) == 1278 and int(sk.scope) == 2 and L.disc_pct(a, sk) == 80, [sk.id, sk.scope, L.disc_pct(a, sk)])
 	var r := _swing(a, 7)
 	var base: int = XBattleLogic.attack_repeats(a, sk, 1)
 	var idx := {}
@@ -74,11 +74,11 @@ func _bow() -> void:
 		idx[h[0]] = int(idx.get(h[0], 0)) + 1
 	_check("bow.hits_all", int(r.foes) >= 3 and idx.size() == int(r.foes) and idx.values().all(func(v): return v == base), [r.foes, idx, base])
 	a = _wear(1123)
-	_check("bow.lianji", XBattleLogic.attack_repeats(a, sk, 1) == base + 1 and L.plan(null, a, sk, base + 1).tail == [0.8], L.plan(null, a, sk, base + 1))
+	_check("bow.lianji", XBattleLogic.attack_repeats(a, sk, 1) == base + 1 and L.plan(a, sk, 1).tail == [0.8], L.plan(a, sk, 1))
 	_check("bow.card", str(XTianqiSkills.gear_view(a.equips[0]).note).contains("箭落全场"))
 	_tune(false)
 	a = _wear(1123)
-	_check("bow.switch_off", int(a.attack_skill().scope) == 1 and L.rate_of(a, a.attack_skill()) == 1.0 and L.registered(1278), a.attack_skill().scope)
+	_check("bow.switch_off", int(a.attack_skill().scope) == 1 and L.disc_pct(a, a.attack_skill()) == 100 and L.registered(1278), a.attack_skill().scope)
 	_tune(true)
 
 
@@ -130,7 +130,7 @@ func _cards() -> void:
 	_check("cards.three_forms", f.has(3651) and f.has(3652) and f.has(3653), f.keys())
 	for p in [[3651, 2], [3652, 4], [3653, 5]]:
 		_check("cards.%d.combo" % p[0], times >= 2 and f.get(p[0], []).all(func(x): return x[0] == int(p[1]) * times), [times, f.get(p[0], []).slice(0, 3)])
-		_check("cards.%d.is_attack" % p[0], a.is_attack(XDB.rec("Skills", int(p[0]))) and is_equal_approx(L.rate_of(a, XDB.rec("Skills", int(p[0]))), 0.5))
+		_check("cards.%d.is_attack" % p[0], a.is_attack(XDB.rec("Skills", int(p[0]))) and L.disc_pct(a, XDB.rec("Skills", int(p[0]))) == 50)
 	_warmth("cards", 1614, 3652)
 	a = _wear(1614)
 	L.FORMS = false
@@ -147,24 +147,21 @@ func _support() -> void:
 		a.param_mark_dirty()
 		a.read_touch()
 		var sk := a.attack_skill()
-		_check("support.%d.stacked" % p[0], int(sk.id) == int(p[1]) and a.attack_times_add() >= 1.0, a.attack_times_add())
+		_check("support.%d.stacked" % p[0], int(sk.id) == int(p[1]) and L.gear_pct(a) == 100 and L.speed(a, sk) == L.UNIT, L.gear_pct(a))
 		_check("support.%d.lianji_text" % p[0], L.lianji_text(a).contains("只给一份"), L.lianji_text(a))
-		var run := func(on: bool) -> Array:
-			L.ONE_SHARE = on
+		var run := func() -> Array:
 			var lg := _fight(XState.current, 11, 2)
 			var ally: XActor = XState.current.members().filter(func(m): return not is_same(m, a))[0]
 			ally.tp = 0.0
 			ally.hp = 1.0
 			var tcr := ally.sparam(5) if ally.has_method("sparam") else 1.0
 			lg.act(a, sk, ally)
-			L.ONE_SHARE = true
 			return [XBattleLogic.attack_repeats(a, sk, 1), roundi(ally.tp), ally.hp, ally.mhp, tcr]
-		var one: Array = run.call(true)
-		var old: Array = run.call(false)
+		var one: Array = run.call()
 		if int(p[0]) == 1390:
-			_check("support.1390.one_charge", one[0] == 1 and one[1] > 0 and old[1] >= one[1] * 2, [one, old])
+			_check("support.1390.one_charge", one[0] == 1 and one[1] > 0 and one[1] < 2 * roundi(35.0 * float(one[4])), one)
 		else:
-			_check("support.1748.one_heal", one[0] == 1 and one[2] > 1.0 and old[2] - 1.0 >= (one[2] - 1.0) * 1.9, [one, old])
+			_check("support.1748.one_heal", one[0] == 1 and one[2] > 1.0, one)
 
 
 func _refine() -> void:

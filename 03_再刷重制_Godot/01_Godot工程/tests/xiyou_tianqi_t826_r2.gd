@@ -118,36 +118,18 @@ func _tally(logs: Array, a, es: Array, only := 0) -> Dictionary:
 	return {"hits": hits, "counters": counters}
 
 
-## 合批 qifeng-1222a（T826＋T838）：戴斩风的多段招，首放和词条／震印再放里「武器多打的那一段」都减半，段数和位置相同。
-## 同一种子半伤开关开、关各打一场，逐段比「开÷关」；招式浮动清零，比值才是正好 0.5。
-## 冥羽走动作序列每轮打两下（多打的一轮两下都减），去掉序列走普通路每段一下
+## T977：技能不吃攻速。戴斩风的冥羽、甚尔主招，首放和词条／震印再放都没有尾击，段数各次相同
 func _test_zhanfeng_half_recast() -> void:
-	XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害（xiyou_tianqi_attack_line 测）；这里测关掉以后的段数
-	var F := XRaven.FEATHER
-	for c in [[XRaven.ACTOR, F, 1, 0, true, [1.0, 1.0, 0.5, 0.5]], [XRaven.ACTOR, F, 1, 0, false, [1.0, 1.0, 0.5]],
-			[XRaven.ACTOR, F, 2, 2, false, [1.0, 1.0, 0.5]], [XToji.ACTOR, XToji.MAIN[3], 1, 0, true, [1.0, 0.5]],
-			[XToji.ACTOR, XToji.MAIN[2], 1, 0, true, [1.0, 1.0]]]:
+	for c in [[XRaven.ACTOR, XRaven.FEATHER, 1, 0, true, 2], [XRaven.ACTOR, XRaven.FEATHER, 2, 2, false, 1],
+			[XToji.ACTOR, XToji.MAIN[3], 1, 0, true, 1], [XToji.ACTOR, XToji.MAIN[2], 1, 0, true, 2]]:
 		for entry in ["affix", "zhen", "both"]:
-			var on := _half_casts(c, entry, true)
-			var off := _half_casts(c, entry, false)
-			var casts := 3 if entry == "both" else 2
-			var ok: bool = on.size() == casts and off.size() == casts
-			var got := []
-			for i in mini(on.size(), off.size()):
-				var row := []
-				for f in int(c[2]):
-					var x: Array = on[i][f]
-					var y: Array = off[i][f]
-					row.append(range(mini(x.size(), y.size())).map(func(k): return snappedf(x[k] / maxf(1.0, y[k]), 0.01)))
-					ok = ok and x.size() == y.size() and row[-1] == c[5]
-				got.append(row)
-			_check("zhanfeng_half_%s_%d_%dfoe_%s" % [entry, c[1], c[2], "seq" if c[4] else "plain"], ok, got)
-	XTianqiAttackLine.TOJI_WHOLE = true
+			var got := _half_casts(c, entry)
+			_check("zhanfeng_no_tail_%s_%d_%dfoe_%s" % [entry, c[1], c[2], "seq" if c[4] else "plain"],
+				got.size() == (3 if entry == "both" else 2) and got.all(func(x): return x.all(func(f): return f.size() == int(c[5]) and f.all(func(v): return v > f[0] * 0.8))), got)
 
 
 ## 返回 [每次释放（首放、再放…）][每个敌人][每段伤害]
-func _half_casts(c: Array, entry: String, half: bool) -> Array:
-	XTianqiBreaker.ZHANFENG_HALF_HIT = half
+func _half_casts(c: Array, entry: String) -> Array:
 	var k := _open(int(c[0]), int(c[2]), entry, 0.0, 0, "zhanfeng")
 	var sk: Dictionary = XDB.rec("Skills", int(c[1])).duplicate(true)
 	sk.damage.variance = 0
@@ -164,7 +146,6 @@ func _half_casts(c: Array, entry: String, half: bool) -> Array:
 		elif str(lg.get("type", "")) == "hit" and int(lg.skill.id) == int(c[1]) and k.es.has(lg.get("target")):
 			out[-1][k.es.find(lg.target)].append(float(lg.hp))
 	_close(k)
-	XTianqiBreaker.ZHANFENG_HALF_HIT = true
 	return out
 
 

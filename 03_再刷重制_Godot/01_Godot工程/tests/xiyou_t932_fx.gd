@@ -232,15 +232,15 @@ func _count_bone() -> void:
 	_arena(1861)
 	var atk := a.attack_skill()
 	check("bone.attack_4722", int(atk.id) == 4722 and int(atk.damage.elementId) == 9, [atk.id, atk.damage.elementId])
-	check("bone.attack_times", XTianqiLedger.equip_attack_times(a) == 1, XTianqiLedger.equip_attack_times(a))
+	check("bone.attack_times", XTianqiAttackLine.gear_pct(a) == 100, XTianqiAttackLine.gear_pct(a))
 	var rates := []
 	for i in 7:
-		rates.append(XTianqiAttackLine.rate_of(a, atk))
+		rates.append(XTianqiAttackLine.disc_pct(a, atk))
 		_hit(atk)
 		if i == 2:
-			rates.append(XTianqiAttackLine.rate_of(a, atk))
+			rates.append(XTianqiAttackLine.disc_pct(a, atk))
 		_turn()
-	check("bone.third_full", rates == [0.5, 0.5, 1.0, 1.0, 0.5, 0.5, 1.0, 0.5], rates)
+	check("bone.third_full", rates == [50, 50, 100, 100, 50, 50, 100, 50], rates)
 	# 停一回合、放技能都重数
 	_hit(atk)
 	_turn()

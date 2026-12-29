@@ -84,10 +84,9 @@ func _put(a: XActor, kind: String, id: int) -> Dictionary:
 
 func _times(a: XActor, on := true) -> float:
 	XTianqiLedger.NINE_OFF = on
-	XTianqiLedger.EQUIP_HITS = on  # T773：装备攻次封顶也一起关，只比九线停用这一项
 	a.read_touch()
-	var v := a.attack_times_add()
-	XTianqiLedger.EQUIP_HITS = true
+	var sp := XTianqiLedger.attack_times_split(a)  # T977：装备那份归装备池，这里把两份合起来看九线停用
+	var v: float = sp[0] + sp[1]
 	XTianqiLedger.NINE_OFF = true
 	return v
 
