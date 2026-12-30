@@ -26,7 +26,6 @@ const FORM_DONE := "已复制游戏信息，请粘贴到问卷第一题"
 const FORM_DONE_SAVES := "已复制游戏信息；存档包已放进「下载」文件夹，请在问卷里上传"
 const FORM_DONE_SECONDS := 6.0
 static var EXPORT_SAVES := true
-const ZIP_PREFIX := "再刷一把_存档_"
 ## 测试用：存档包放到这里，不写真「下载」文件夹
 static var export_dir_override := ""
 ## 最近一次打的存档包路径（没打成为空）
@@ -41,7 +40,7 @@ static func has_form() -> bool:
 
 ## 问卷第一题要粘贴的一行：游戏版本、系统、机型、系统版本、屏幕大小
 static func info_line() -> String:
-	var parts: Array[String] = ["再刷一把 " + XVersionLabel.version_text(), OS.get_name()]
+	var parts: Array[String] = [(ReleaseEntry.QIFENG_NAME if ReleaseEntry.is_qifeng() else "再刷一把") + " " + XVersionLabel.version_text(), OS.get_name()]
 	var model := OS.get_model_name()
 	if model != "" and model != "GenericDevice":
 		parts.append(model)
@@ -71,7 +70,7 @@ static func export_saves() -> String:
 	var files := _list_files(src, "")
 	if files.is_empty():
 		return ""
-	var out := export_dir().path_join(ZIP_PREFIX + Time.get_datetime_string_from_system().replace(":", "").replace("T", "_") + ".zip")
+	var out := export_dir().path_join(ReleaseEntry.file_name() + "_存档_" + Time.get_datetime_string_from_system().replace(":", "").replace("T", "_") + ".zip")
 	var zip := ZIPPacker.new()
 	if zip.open(out) != OK:
 		return ""

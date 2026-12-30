@@ -103,6 +103,7 @@ func _run() -> void:
 ## 大项五：水栽培保留（含大麻叶／精神叶／成瘾品配方）、撤青霞、清状态挪给卖种子的小姑娘、实跑买种子→种→收→买配方→打出无极西瓜刀
 func _test_hydroponics_watermelon_blade(kit) -> void:
 	var s := Kit.new_game("jiusi")
+	s.flags.tianqi.draws = 6
 	s.set_variable(20, 16)
 	s.set_variable(206, 20000)
 	s.gain_gold(100000)
@@ -236,6 +237,7 @@ func _test_hydroponics_watermelon_blade(kit) -> void:
 ## 大项六：黑作坊（217 晶石／218 药丸／219 零件）改投料加工、存读换层重开时间照走、防白扣、不踢人不用旧开关
 func _test_workshop(kit) -> void:
 	var s := Kit.new_game("jiusi")
+	s.flags.tianqi.draws = 6
 	s.set_variable(20, 16)
 	var party_before := s.party.duplicate()
 	var saved_before := s.saved_actors.duplicate()
@@ -468,6 +470,7 @@ func _test_workshop(kit) -> void:
 ## 全房间走门测试（大厅与全部关联房间能进能出，含不封门的训练室／符石大厅／地下室）
 func _test_all_doors(_kit) -> void:
 	var s := Kit.new_game("jiusi")
+	s.flags.tianqi.draws = 6
 	s.set_variable(20, 16)
 	s.map_id = 4
 	s.x = 14

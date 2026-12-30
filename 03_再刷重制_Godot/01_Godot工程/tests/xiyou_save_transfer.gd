@@ -116,7 +116,7 @@ func _run() -> void:
 
 	# ---- 写文件：写不进的位置 ----
 	var bad_path := dir.path_join("no_such_dir/deeper/x.json")
-	check("write_bad_path", XSaveTransfer.write_file(bad_path, "{}").begins_with("写不进这个位置") and not FileAccess.file_exists(bad_path))
+	check("write_bad_path", XSaveTransfer.write_file(bad_path, "{}").begins_with("无法写入所选路径") and not FileAccess.file_exists(bad_path))
 	var ok_path := dir.path_join("exported.json")
 	check("write_ok", XSaveTransfer.write_file(ok_path, out.text) == "" and FileAccess.get_file_as_string(ok_path) == out.text)
 

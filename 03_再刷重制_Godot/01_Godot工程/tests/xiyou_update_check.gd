@@ -367,7 +367,7 @@ func _run() -> void:
 	_check("游戏信息带版本和系统", info.begins_with("再刷一把 ") and info.contains(OS.get_name()) and info.contains(XVersionLabel.version_text()))
 	var copied := XFeedback.open_form()
 	var zip_path := XFeedback.last_export
-	_check("open_form 复制游戏信息并带上存档包名", copied == info + " · 存档包 " + zip_path.get_file() and zip_path.get_file().begins_with(XFeedback.ZIP_PREFIX) and zip_path.begins_with(DIR + "/out"))
+	_check("open_form 复制游戏信息并带上存档包名", copied == info + " · 存档包 " + zip_path.get_file() and zip_path.get_file().begins_with(ReleaseEntry.file_name() + "_存档_") and zip_path.begins_with(DIR + "/out"))
 	var zr := ZIPReader.new()
 	var zok := zr.open(zip_path) == OK
 	var zfiles := zr.get_files() if zok else PackedStringArray()

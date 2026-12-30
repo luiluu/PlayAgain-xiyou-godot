@@ -200,6 +200,7 @@
     "XSaveSeal._migrating": "单次运行态或静态派生表（T948 盘点确认不跨档污染数值）",
     "XSaveSeal._ok_dirs": "单次运行态或静态派生表（T948 盘点确认不跨档污染数值）",
     "XSaveSeal._tried": "单次运行态或静态派生表（T948 盘点确认不跨档污染数值）",
+    "XSaveSeal._settled": "本进程里找回检查过的存档文件名（T987），写盘时清，跟当前局无关",
     "XSaveSeal._unsealed": "单次运行态或静态派生表（T948 盘点确认不跨档污染数值）",
     "XSaveSeal.last_migration": "单次运行态或静态派生表（T948 盘点确认不跨档污染数值）",
     "XSaveSeal.last_replaced": "单次运行态或静态派生表（T948 盘点确认不跨档污染数值）",
