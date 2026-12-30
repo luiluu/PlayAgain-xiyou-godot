@@ -649,7 +649,7 @@ func _apply_smooth() -> void:
 		return
 	if _profile.get("native_pixels", false) or (look != null and look.native_pixels):
 		body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_apply_crisp(false)  # 保持原生像素边界，不套可选柔边着色器。
+		_apply_crisp(battler is XEnemy and not is_equal_approx(layout_mul, 1.0))  # 保持原生像素边界，不套可选柔边着色器；勇者终末变大（非整数倍，T997）才套
 		return
 	# T174：统一大小时按实际倍数判（大画布逐帧图缩到 <1 照旧平滑；64 格 1.6、大格 1 倍照最近邻），小A 核 P2-1
 	var smooth := SV_NORM_SMOOTH and not _profile.is_empty() and (_prof_scale() if _fixed > 0.0 else float(_profile.scale)) * fd < 1.0

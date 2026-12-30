@@ -286,8 +286,8 @@ static func setup(logic, s: XState) -> void:
 	logic.enemies.clear()
 	var kn := XEnemy.new()
 	kn.setup_horseman(int(shell.get("knight", 1)), _knight_rec(int(shell.get("knight", 1)), st, agi, line), true)
-	kn.set_meta("x", 600.0)
-	kn.set_meta("y", 360.0)
+	var spots: Dictionary = data().get("layout", {}).get(line, {})
+	_place(kn, spots.knight)
 	logic.enemies.append(kn)
 	var slots := 0
 	match line:
@@ -310,14 +310,7 @@ static func setup(logic, s: XState) -> void:
 			e.setup_horseman(minion_shell(mkey), _minion_rec(minion_shell(mkey), mkey, key))
 		else:
 			e.setup_horseman(int(shell.get("add", 2)), _add_rec(int(shell.get("add", 2)), line, key))
-		if mkey != "":
-			# 混子站前（x 600 靠我方一侧），三个小弟排一列站在他身后：A 上、B 中、C 下，重混回原位
-			e.set_meta("x", 420.0)
-			e.set_meta("y", 250.0 + 110.0 * i)
-		else:
-			# 横向拉开并中位下错，避免同排三只援军／小怪名牌互相盖字
-			e.set_meta("x", 220.0 + 115.0 * (i % 3))
-			e.set_meta("y", 230.0 + 110.0 * floorf(i / 3.0) + (28.0 if i % 3 == 1 else 0.0))
+		_place(e, spots.adds[i])
 		e.hidden = true
 		logic.enemies.append(e)
 		adds.append(e)
@@ -339,6 +332,12 @@ static func setup(logic, s: XState) -> void:
 	_logic_ref = weakref(logic)
 	XTianqiHorsemenArt.preload_line(line)
 	XTianqiHorsemenArt.sync_fight(logic)
+
+
+## 站位（horsemen.json 的 layout，T997）：脚底画面坐标（1280×720）；敌群坐标的 y 比画面少 48（XBattleScene.enemy_src_home 会加回来）
+static func _place(e: XEnemy, p: Array) -> void:
+	e.set_meta("x", float(p[0]))
+	e.set_meta("y", float(p[1]) - floorf((XBattleScene.BOX.y - 624.0) / 2.0))
 
 
 static func _avg_agi(list: Array) -> float:

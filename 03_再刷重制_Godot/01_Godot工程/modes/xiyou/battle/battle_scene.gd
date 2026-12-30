@@ -528,11 +528,14 @@ static func party_layout(n: int, sprite_h := 72.0, sprite_w := 72.0) -> Array:
 
 
 func _place_battlers() -> void:
-	_enemy_fit = XBattleLayout.enemy_fit(logic.enemies.map(func(e): return enemy_src_home(e)))  # T126 敌群撑开（整场同一变换）
+	var horsemen := XTianqiHorsemen.active(logic)  # T997 四骑士战：站位表写的就是画面坐标，不再撑开
+	_enemy_fit = {} if horsemen else XBattleLayout.enemy_fit(logic.enemies.map(func(e): return enemy_src_home(e)))  # T126 敌群撑开（整场同一变换）
 	for e in logic.enemies:
 		_make_enemy_sprite(e)
 		_make_enemy_gauge(e)
 		_set_enemy_shown(e)
+	if horsemen:
+		_sort_sprites(logic.enemies.map(func(e): return sprites[e]))
 	# 战斗站位（XPartyFormation，设置页「战斗站位」）：编队第 k 位站阵型第 k 个点；原版竖排＝party_layout
 	var points := XPartyFormation.points(XPartyFormation.current(), logic.actors.size())
 	points = XBattleLayout.actor_points(points, layout_solo())  # T126 站位撑开（XBattleLayout，回退 ENABLED＝false）
@@ -548,12 +551,12 @@ func _place_battlers() -> void:
 		s.position = s.home + Vector2(300, 0)
 		sprites[a] = s
 		mine.append(s)
-	_sort_actor_sprites(mine)
+	_sort_sprites(mine)
 
 
 ## 我方精灵按脚底 y 排绘制次序（靠下的画在上面）：两排错开、菱形时编队次序与上下次序不一致；
-## 原版竖排本来就是自上而下，排完不变。只在我方精灵已占的那几个子节点位置里互换。
-func _sort_actor_sprites(mine: Array) -> void:
+## 原版竖排本来就是自上而下，排完不变。四骑士战的敌人也这样排（T997）。只在这些精灵已占的那几个子节点位置里互换。
+func _sort_sprites(mine: Array) -> void:
 	var slots := mine.map(func(s): return s.get_index())
 	slots.sort()
 	var by_y := mine.duplicate()
@@ -583,7 +586,10 @@ func _make_enemy_sprite(e: XEnemy) -> void:
 	s.setup(e, ELITE_SCALE if e.elite else 1.0)
 	var solo := layout_solo()
 	if not (s.look != null and s.look.native_pixels):
-		s.rescale(XBattleLayout.enemy_factor(s.height(), solo))
+		var k := XBattleLayout.enemy_factor(s.height(), solo)
+		if XTianqiHorsemen.is_add(logic, e):  # T997
+			k = clampf(float(XTianqiHorsemen.data().layout.add_cap) / s.height(), 1.0, k)
+		s.rescale(k)
 	var br := XSvEnemy.breathing(e)  # 呼吸只给该给的敌人：非 SV 默认呼吸，SV 默认不呼吸；周期读备注（见 XSvEnemy）
 	s.breathing = br.on
 	s.breath_speed = br.speed
@@ -1083,7 +1089,7 @@ func _process(delta: float) -> void:
 	_tick_sukuna_domain(delta)
 	for e in gauges:
 		var g: Dictionary = gauges[e]
-		g.box.position = sprites[e].position + Vector2(-320, -27.0 + XTianqiHorsemenArt.nameplate_drop(e))
+		g.box.position = sprites[e].position + Vector2(-320, -27.0 + XTianqiHorsemenArt.nameplate_drop(e, sprites[e].layout_mul))
 		g.timer = maxf(0, g.timer - delta)
 		g.name_timer = maxf(0, g.name_timer - delta)
 		XEnemyStateIcon.tick(g.icons, e, delta * 60.0)  # Sprite_StateIcon 每帧计数（按 60 帧／秒折算）
@@ -2620,7 +2626,9 @@ func _pick_target(skill: Dictionary, a: XActor, forced := true):
 	_target_skill = skill
 	# YEP Enemy Auto Select = furthestRight（敌方范围都一样，含全体与随机）；我方默认第一人。
 	var initial = pool[0]
-	if foe:
+	if foe and pool.any(func(b): return XTianqiHorsemen.is_knight(logic, b)):
+		initial = pool.filter(func(b): return XTianqiHorsemen.is_knight(logic, b))[0]  # T997：换站位前骑士一直在最右、默认指着他，照旧
+	elif foe:
 		for b in pool:
 			if sprites[b].home.x > sprites[initial].home.x:
 				initial = b

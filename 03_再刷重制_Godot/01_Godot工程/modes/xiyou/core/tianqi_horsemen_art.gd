@@ -217,10 +217,10 @@ static func is_animated_knight(e) -> bool:
 
 
 ## 骑士名牌下移量：只对启用新像素图集的骑士生效，西游档与发行空壳恒返 0.0
-static func nameplate_drop(e) -> float:
+static func nameplate_drop(e, layout_mul := 1.0) -> float:
 	if not is_animated_knight(e):
 		return 0.0
-	return NAMEPLATE_DROP
+	return NAMEPLATE_DROP * layout_mul  # 勇者变大时影子也变大，名牌跟着让开（T997）
 
 
 ## 骑士放招对应的 18 动作名；非骑士或关闭开关返回 ""（走原敌人闪白）
@@ -235,6 +235,35 @@ static func action_motion(e, skill: Dictionary) -> String:
 	if bool(skill.get("magical", false)):
 		return "spell"
 	return "swing"
+
+
+## XBattleLogic.view_of：勇者的终末层数记进读数，身形跟着演出变（放完「现在一切结束了」才缩回去）
+static func view_into(v: Dictionary, b) -> void:
+	if b is XEnemy and str(b.get_meta(META_LINE, "")) == "death":
+		var f := XTianqiHorsemen.fight(XTianqiHorsemen.active_logic())
+		if not f.is_empty() and is_same(f.knight, b):
+			v["finale"] = int(f.finale)
+
+
+## 勇者身形倍数（T997）：终末每层 +finale_step%，封顶 finale_cap%（horsemen.json 的 layout.death）；只是画面
+static func finale_scale(layers: int) -> float:
+	var d: Dictionary = XTianqiHorsemen.data().get("layout", {}).get("death", {})
+	return 1.0 + mini(layers * int(d.get("finale_step", 0)), int(d.get("finale_cap", 0))) / 100.0
+
+
+## 身形往目标倍数慢慢长（一层约 0.4 秒），脚底不动
+static func _sync_finale(sp, e: XEnemy) -> void:
+	var now := {}
+	if sp.view.has("finale"):
+		now = sp.view
+	else:
+		view_into(now, e)
+	if not now.has("finale"):
+		return  # 战斗已收场：停在当时的大小
+	var next: float = move_toward(sp.layout_mul, finale_scale(int(now.finale)), 0.002 * 60.0 * sp.get_process_delta_time())
+	if next != sp.layout_mul:
+		sp.rescale(next / sp.layout_mul)
+		sp._apply_smooth()
 
 
 ## XBattlerSprite._process（敌人分支）：像素最近邻锁、做题家三阶同步法宝层、混子盾之真身特效
@@ -255,6 +284,8 @@ static func update_sprite(sp) -> void:
 	var t := float(Time.get_ticks_msec()) * 0.001
 	var alive := e.is_alive()
 	if name.begins_with(BATTLER_PREFIX):
+		if line == "death":
+			_sync_finale(sp, e)
 		_sync_ground_shadow(sp, alive)
 		if not body.has_meta("xhorsemen_art"):
 			body.set_meta("xhorsemen_art", true)
