@@ -260,6 +260,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XTianqiReid.actor_rec(out)  # 天启篇轮回者·里德角色记录（T915，仅天启篇）
 	if name == "Items" and XTianqiOrbs.touches_item(id):
 		out = XTianqiOrbs.item_view(id, out)  # 天启篇宝珠新表：说明文字换新表数（T518）
+	if name == "Items" and XTianqiGear.touches_upgrade_item(id):
+		out = XTianqiGear.upgrade_item_rec(id, out)  # T1013：启封修 269/275/276/773 护甲片与 307 神文:焱的强化数据
 	if name == "Items" and XTianqiSlotSwap.touches_item(id):
 		out = XTianqiSlotSwap.item_rec(out)  # T868：装备盒:女娲石开出的换成奥法之链，盒名跟着改
 	if name == "Items" and XTianqiSect.has_item(XState.current, id):

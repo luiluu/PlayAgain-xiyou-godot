@@ -23,6 +23,7 @@ var results: Array = []
 
 class EnvoyHost extends Node:
 	var texts: Array = []
+	var choices_seen: Array = []
 	var orb_shop_opened := 0
 	var shops_opened: Array = []
 
@@ -40,7 +41,8 @@ class EnvoyHost extends Node:
 		if not lines.is_empty():
 			texts.append("\n".join(lines.map(func(x): return str(x))))
 		if msg.has("choices"):
-			return 0  # 选「购买物品」
+			choices_seen.append((msg.get("choices", []) as Array).duplicate())
+			return 0  # 选「进宝珠坊」
 		return null
 
 	func open_orb_shop() -> void:
@@ -90,6 +92,7 @@ func _run() -> void:
 	_test_treasure_maps_6300(s)
 	_test_accessory_atype_three_gears(s)
 	await _test_seven_replaced_shops(s)
+	_test_t1013_all_socketables_usable_and_match(s)
 	_test_five_skill_groups(s)
 	_test_peer_ratio_guard(s)
 	kit.teardown()
@@ -405,8 +408,9 @@ func _test_seven_replaced_shops(s: XState) -> void:
 		await interp.run()
 		_check("envoy.map%d_opens_orb_shop" % mid,
 			host.orb_shop_opened == 1 and host.shops_opened.is_empty()
-			and host.texts.size() == 1 and host.texts[0] == XTianqiOrbs.ORB_ENVOY_TEXT,
-			[host.orb_shop_opened, host.shops_opened.size(), host.texts])
+			and host.texts.size() == 1 and host.texts[0] == XTianqiOrbs.ORB_ENVOY_TEXT
+			and host.choices_seen.size() == 1 and host.choices_seen[0] == ["进宝珠坊", "离开"],
+			[host.orb_shop_opened, host.shops_opened.size(), host.texts, host.choices_seen])
 		host.queue_free()
 
 	# 深渊 5 图克苏鲁的化身：758→756、759→760，且价格同 23 层（58 不朽灵魂）
@@ -624,3 +628,283 @@ func _test_peer_ratio_guard(s: XState) -> void:
 	_check_ratio_le_15("upgrade.god_stones9_weapon", god9_w)
 	_check_ratio_le_15("upgrade.god_stones9_armor", god9_a)
 	_check("ratio.self_check_45_vs_10_caught", 45.0 / 10.0 > 1.5)
+
+
+## T1013：
+## 1) 269/275/276/773 护甲片与 307 神文:焱在启封真镶与数值校验＋西游档/开关隔离；
+## 2) 通用断言：启封拿得到的全部强化石（34）、神文（9）、符石（26）、新宝珠（90）条条都能真镶至少一个部位，
+##    且牌面写的属性与真涨的是同一项。
+func _parse_stat_keys(text: String) -> Array:
+	var out := {}
+	var t := text.replace("奥数", "奥术").replace("闪电", "雷电")
+	if t.contains("所有属性") or t.contains("全属性"):
+		for i in range(2, 8):
+			out["p:%d" % i] = true
+	if t.contains("最大生命") or t.contains("生命"):
+		out["p:0"] = true
+	if t.contains("最大魔法") or t.contains("魔法值") or t.contains("最大法力"):
+		out["p:1"] = true
+	if t.contains("双攻") or t.contains("物理及魔法攻击"):
+		out["p:2"] = true
+		out["p:4"] = true
+	if t.contains("物理攻击") or t.contains("物攻"):
+		out["p:2"] = true
+	if t.contains("魔法攻击") or t.contains("魔攻"):
+		out["p:4"] = true
+	if t.contains("双防"):
+		out["p:3"] = true
+		out["p:5"] = true
+	if t.contains("物理防御") or t.contains("物防"):
+		out["p:3"] = true
+	if t.contains("魔法防御") or t.contains("魔防"):
+		out["p:5"] = true
+	if t.contains("敏捷"):
+		out["p:6"] = true
+	if t.contains("幸运"):
+		out["p:7"] = true
+	if t.contains("命中"):
+		out["x:0"] = true
+	if t.contains("闪避") or t.contains("魔法闪避"):
+		if t.contains("魔法闪避"):
+			out["x:4"] = true  # MEV = xparam 4
+		if t.replace("魔法闪避", "").contains("闪避"):
+			out["x:1"] = true
+	if t.contains("暴击"):
+		out["x:2"] = true
+	if t.contains("生命回复"):
+		out["x:7"] = true
+	if t.contains("魔法回复") or t.contains("法力回复"):
+		out["x:8"] = true
+	var elems := {
+		"物理伤": 1, "火焰伤": 2, "寒冰伤": 3, "大地伤": 4, "雷电伤": 5,
+		"自然伤": 6, "奥术伤": 7, "神圣伤": 8, "黑暗伤": 9, "治疗": 10,
+		"水伤": 14, "风伤": 15,
+	}
+	for k in elems:
+		if t.contains(k):
+			out["e:%d" % int(elems[k])] = true
+	var keys := out.keys()
+	keys.sort()
+	return keys
+
+
+func _card_slot_effects(note: String) -> Dictionary:
+	# 从 <pos=APs text=...> 成对解析每个部位对应的效果文本（MV 备注按「效果行 + 部位行」相邻排列）
+	var re := RegEx.create_from_string("<pos=APs text=([^>]+?)(?:\\s+size=|>)")
+	var pairs := []
+	var cur_eff := ""
+	for m in re.search_all(note):
+		var txt := str(m.get_string(1))
+		if txt.contains("效果:") or txt.contains("效果："):
+			cur_eff = txt
+		elif (txt.contains("部位:") or txt.contains("部位：")) and cur_eff != "":
+			pairs.append([txt, cur_eff])
+			cur_eff = ""
+	var out := {}
+	for pr in pairs:
+		var slot_t := str(pr[0])
+		var eff_t := str(pr[1])
+		if slot_t.contains("武器"):
+			out["weapon"] = eff_t
+		if slot_t.contains("防具") or slot_t.contains("护甲") or slot_t.contains("法宝"):
+			out["armor"] = eff_t
+	return out
+
+
+func _fresh_template(kind: String, base_id: int, s: XState) -> Dictionary:
+	var g := XGear.create(kind, base_id, s)
+	g["upgradeSlots"] = 6
+	g["originalUpgradeSlots"] = 6
+	g["augmentSlots"] = [XOrbs.WEAPON_TYPE if kind == "weapon" else XOrbs.ARMOR_TYPE]
+	g["augmentSlotItems"] = [""]
+	return g
+
+
+func _test_t1013_all_socketables_usable_and_match(s: XState) -> void:
+	XState.current = s
+	# 1) 四件修复的护甲片 + 307 神文:焱 精确实镶验证
+	var plate_cases := [
+		[269, {0: 60.0, 3: 12.0, 5: 12.0}],
+		[773, {0: 50.0, 3: 8.0, 5: 8.0}],
+		[275, {0: 40.0, 2: 2.0, 3: 8.0, 5: 8.0}],
+		[276, {0: 40.0, 3: 8.0, 4: 2.0, 5: 8.0}],
+	]
+	for pc in plate_cases:
+		var iid := int(pc[0])
+		var want: Dictionary = pc[1]
+		var rec := XDB.rec("Items", iid)
+		var arm := _fresh_template("armor", 3696, s)  # 同时验证能直接镶上 T1011 改为饰品类的 3696 总兵官印
+		var p0: Array = (arm.params as Array).duplicate()
+		var rs := XGearUpgrade.reason(arm, rec, 1)
+		XGearUpgrade.apply_effects(arm, rec, false, s)
+		var ok := rs == ""
+		for i in 8:
+			var d := float(arm.params[i]) - float(p0[i])
+			var exp := float(want.get(i, 0.0))
+			if not is_equal_approx(d, exp):
+				ok = false
+		_check("t1013.plate_%d_exact" % iid, ok, [rs, p0, arm.params])
+
+	# 307 神文:焱：武器镶上真涨元素 2（火焰 +1%），不涨元素 1（物理）
+	var w307 := _fresh_template("weapon", 2, s)
+	var rec307 := XDB.rec("Items", 307)
+	XGearUpgrade.apply_effects(w307, rec307, false, s)
+	var amp307: Dictionary = w307.get("yep", {}).get("elementAmplify", {})
+	_check("t1013.shenwen_307_fire_not_phys",
+		is_equal_approx(float(amp307.get("2", 0.0)), 0.01) and is_equal_approx(float(amp307.get("1", 0.0)), 0.0),
+		amp307)
+
+	# 西游档与 XTianqiGear.ENABLED = false 保持原表不变
+	XTianqiGear.ENABLED = false
+	var off_unchanged := XDB.rec("Items", 269).get("upgrade") == null and XDB.rec("Items", 275).get("upgrade") == null and int(XDB.rec("Items", 307).upgrade.weapon[0].element) == 1
+	XTianqiGear.ENABLED = true
+	var xy := XState.new_game_blank()
+	XState.current = xy
+	var xy_unchanged := XDB.rec("Items", 269).get("upgrade") == null and XDB.rec("Items", 276).get("upgrade") == null and XDB.rec("Items", 773).get("upgrade") == null and int(XDB.rec("Items", 307).upgrade.weapon[0].element) == 1
+	XState.current = s
+	_check("t1013.xiyou_and_switch_orig", off_unchanged and xy_unchanged, [off_unchanged, xy_unchanged])
+
+	# 2) 通用断言：启封拿得到的全部强化石、神文、符石（全扫 Items 表）都能真镶上至少一个部位且牌面与真涨属性一致
+	var skip_ids := {}
+	for k in XDB.table("CodexOrbs").get("legacyRefund", {}):
+		skip_ids[int(k)] = true
+	for k in XOrbs.config().get("items", {}):
+		skip_ids[int(k)] = true
+	for id in XTianqiOrbs.DEAD_UPGRADES:
+		skip_ids[id] = true
+	for id in [170, 242, 243, 244, 1668, 1669, 1670, 1671, 1672, 1673, 1904, 1989]:
+		skip_ids[id] = true  # 170 T966 改名材料；242～244、1668～1673 启封不可得；1904/1989 挖填孔工具
+
+	var tpl_weapon := _fresh_template("weapon", 2, s)    # 练习剑 wtype=2
+	var tpl_armor := _fresh_template("armor", 4, s)      # 学徒帽 atype=1
+	var tpl_acc := _fresh_template("armor", 3696, s)     # 饰品 atype=5
+	var tpl_fabao := _fresh_template("armor", 4543, s)   # 法宝 atype=8
+	var checked_stones := 0
+	var checked_runes := 0
+	var unusable := []
+	var mismatches := []
+	var items_tbl: Array = XDB.table("Items")
+	for iid in range(1, items_tbl.size()):
+		if skip_ids.has(iid):
+			continue
+		var rec := XDB.rec("Items", iid)
+		if rec.is_empty():
+			continue
+		var note := str(rec.get("note", ""))
+		var has_upg := rec.get("upgrade") is Dictionary or note.contains("<Upgrade")
+		if not has_upg:
+			continue
+		var cands := [
+			["weapon", tpl_weapon],
+			["armor", tpl_armor],
+			["armor", tpl_acc],
+			["armor", tpl_fabao],
+		]
+		var any_ok := false
+		var slot_texts := _card_slot_effects(note)
+		var is_rune_skip := XTianqiRunewords.skip_stone_effects(iid, s)
+		var tested_sides := {}
+		for cd in cands:
+			var side := str(cd[0])
+			var base_g: Dictionary = cd[1]
+			if XGearUpgrade.reason(base_g, rec, 1) != "":
+				continue
+			any_ok = true
+			if tested_sides.has(side):
+				continue
+			tested_sides[side] = true
+			var g: Dictionary = base_g.duplicate(true)
+			var p0: Array = (g.params as Array).duplicate()
+			var y0: Dictionary = (g.get("yep", {}).get("elementAmplify", {}) as Dictionary).duplicate(true)
+			var xp0 := {}
+			for tr in g.get("traits", []):
+				if tr is Dictionary and int(tr.get("code", 0)) == 22:
+					var did := int(tr.get("dataId", 0))
+					xp0[did] = float(xp0.get(did, 0.0)) + float(tr.get("value", 0.0))
+			var tr0: int = (g.get("traits", []) as Array).size()
+			XGearUpgrade.apply_effects(g, rec, false, s)
+			if is_rune_skip:
+				# 启封符石（280～305）仅作符文之语材料，标记 no_stat 且不改基础属性
+				var last_u: Dictionary = (g.get("upgrades", []) as Array)[-1]
+				if not bool(last_u.get("no_stat", false)) or g.params != p0 or (g.get("traits", []) as Array).size() != tr0:
+					mismatches.append([iid, side, "rune_should_be_no_stat"])
+				continue
+			# 实际涨了哪些属性（固定加值看 params/yep/traits 差值；随机炼化石如 1826～1828 randomize=false 差为 0，读 upgrade 列表）
+			var got := {}
+			for pi in 8:
+				if not is_equal_approx(float(g.params[pi]), float(p0[pi])):
+					got["p:%d" % pi] = true
+			var y1: Dictionary = g.get("yep", {}).get("elementAmplify", {})
+			for ek in y1:
+				if not is_equal_approx(float(y1[ek]), float(y0.get(ek, 0.0))):
+					got["e:%d" % int(ek)] = true
+			var xp1 := {}
+			for tr in g.get("traits", []):
+				if tr is Dictionary and int(tr.get("code", 0)) == 22:
+					var did := int(tr.get("dataId", 0))
+					xp1[did] = float(xp1.get(did, 0.0)) + float(tr.get("value", 0.0))
+			for did in xp1:
+				if not is_equal_approx(float(xp1[did]), float(xp0.get(did, 0.0))):
+					got["x:%d" % int(did)] = true
+			if got.is_empty():
+				for ef in (rec.get("upgrade", {}).get(side, []) as Array):
+					if ef is Dictionary and str(ef.get("op", "")) == "param" and bool(ef.get("random", false)):
+						got["p:%d" % int(ef.param)] = true
+			var got_keys := got.keys()
+			got_keys.sort()
+			var want_keys := _parse_stat_keys(str(slot_texts.get(side, "")))
+			if got_keys != want_keys:
+				mismatches.append([iid, rec.get("name"), side, "card=", want_keys, "real=", got_keys])
+		if not any_ok:
+			unusable.append([iid, rec.get("name")])
+		if is_rune_skip:
+			checked_runes += 1
+		else:
+			checked_stones += 1
+	_check("t1013.all_stones_and_runes_scanned", checked_stones == 44 and checked_runes == 26, [checked_stones, checked_runes])
+	_check("t1013.all_stones_and_runes_usable", unusable.is_empty(), unusable)
+	_check("t1013.all_stones_and_shenwen_card_matches_real", mismatches.is_empty(), mismatches)
+
+	# 3) 全部 90 颗新宝珠（18 族 × 5 阶）：条条可真镶，且牌面写的属性与 XTianqiOrbs.views 真涨的是同一项
+	var orb_checked := 0
+	var orb_unusable := []
+	var orb_mismatches := []
+	var orb_cfg := XOrbs.config()
+	for id_s in orb_cfg.get("items", {}):
+		var oid := int(id_s)
+		var orec := XDB.rec("Items", oid)
+		var is_w := XOrbs.slot_of(oid) == XOrbs.WEAPON_TYPE
+		var g: Dictionary = (tpl_weapon if is_w else tpl_armor).duplicate(true)
+		if not XOrbs.can_attach(g, orec, 0):
+			orb_unusable.append([oid, orec.get("name"), "cannot_attach"])
+			continue
+		s.gain_item(oid, 1)
+		var err := XOrbs.apply(g, orec, 0, s)
+		if err != "":
+			orb_unusable.append([oid, orec.get("name"), err])
+			continue
+		var view: Dictionary = XTianqiOrbs.views([g], null, false)[0]
+		var got := {}
+		var base_y: Dictionary = (tpl_weapon if is_w else tpl_armor).get("yep", {}).get("elementAmplify", {})
+		var vy: Dictionary = view.get("yep", {}).get("elementAmplify", {})
+		for ek in vy:
+			if not is_equal_approx(float(vy[ek]), float(base_y.get(ek, 0.0))):
+				got["e:%d" % int(ek)] = true
+		for tr in view.get("traits", []):
+			if tr is Dictionary and tr.has("_codexOrb"):
+				var code := int(tr.get("code", 0))
+				if code == 21:
+					got["p:%d" % int(tr.get("dataId", 0))] = true
+				elif code == 22:
+					got["x:%d" % int(tr.get("dataId", 0))] = true
+		var got_keys := got.keys()
+		got_keys.sort()
+		var desc_lines := str(orec.get("description", "")).split("\n")
+		var fx_text := "\n".join(desc_lines.slice(1, maxi(1, desc_lines.size() - 1)))
+		var want_keys := _parse_stat_keys(fx_text)
+		if got_keys != want_keys:
+			orb_mismatches.append([oid, orec.get("name"), "card=", want_keys, "real=", got_keys, "desc=", fx_text])
+		orb_checked += 1
+	_check("t1013.all_90_new_orbs_checked", orb_checked == 90, orb_checked)
+	_check("t1013.all_90_new_orbs_usable", orb_unusable.is_empty(), orb_unusable.slice(0, 8))
+	_check("t1013.all_90_new_orbs_card_matches_real", orb_mismatches.is_empty(), orb_mismatches.slice(0, 8))

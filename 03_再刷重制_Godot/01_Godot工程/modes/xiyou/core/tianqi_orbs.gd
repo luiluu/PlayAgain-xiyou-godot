@@ -659,7 +659,7 @@ static func patch_map(map_id: int, data) -> void:
 						list[k + 1]["parameters"] = nt
 
 
-## T1011 返修 1：世界之眼（Map095 EV2）／21 层（Map117 EV4）神秘使者改为宝珠坊入口（选「购买」直开宝珠坊，对话改一句）
+## T1011 返修 1＋T1013：世界之眼（Map095 EV2）／21 层（Map117 EV4）神秘使者改为宝珠坊入口（选「进宝珠坊」直开宝珠坊，对话改一句）
 static func _patch_orb_envoy(data: Dictionary, ev_id: int) -> void:
 	var events: Array = data.get("events", [])
 	if ev_id <= 0 or ev_id >= events.size() or not (events[ev_id] is Dictionary):
@@ -678,6 +678,29 @@ static func _patch_orb_envoy(data: Dictionary, ev_id: int) -> void:
 				out.append(nc)
 				i += 1
 				continue
+			if c is Dictionary and int(c.get("code", 0)) == 102:
+				var p102: Array = c.get("parameters", [])
+				if not p102.is_empty() and p102[0] is Array and (p102[0] as Array).has("购买物品"):
+					var nc102 := (c as Dictionary).duplicate()
+					var np102 := p102.duplicate(true)
+					var ch: Array = np102[0]
+					for ci in ch.size():
+						if str(ch[ci]) == "购买物品":
+							ch[ci] = "进宝珠坊"
+					nc102["parameters"] = np102
+					out.append(nc102)
+					i += 1
+					continue
+			if c is Dictionary and int(c.get("code", 0)) == 402:
+				var p402: Array = c.get("parameters", [])
+				if p402.size() >= 2 and int(p402[0]) == 0 and str(p402[1]) == "购买物品":
+					var nc402 := (c as Dictionary).duplicate()
+					var np402 := p402.duplicate()
+					np402[1] = "进宝珠坊"
+					nc402["parameters"] = np402
+					out.append(nc402)
+					i += 1
+					continue
 			if c is Dictionary and int(c.get("code", 0)) == 302:
 				var p: Array = c.get("parameters", [])
 				if p.size() >= 2 and int(p[0]) == 0 and legacy(int(p[1])):
