@@ -630,62 +630,92 @@ func _test_peer_ratio_guard(s: XState) -> void:
 	_check("ratio.self_check_45_vs_10_caught", 45.0 / 10.0 > 1.5)
 
 
-## T1013：
-## 1) 269/275/276/773 护甲片与 307 神文:焱在启封真镶与数值校验＋西游档/开关隔离；
-## 2) 通用断言：启封拿得到的全部强化石（34）、神文（9）、符石（26）、新宝珠（90）条条都能真镶至少一个部位，
-##    且牌面写的属性与真涨的是同一项。
-func _parse_stat_keys(text: String) -> Array:
+## T1013（含补 1）：
+## 1) 269/275/276/773 护甲片与 307 神文:焱在启封真镶与数值校验＋内丹 1668～1673 启封牌面部位改「轻甲」＋西游档/开关隔离；
+## 2) 通用断言：启封拿得到的全部强化石（35）、神文（9）、内丹（6）、符石（26）、新宝珠（90）共 166 件条条都能真镶至少一个部位，
+##    且牌面写的属性项与数值均与真涨的一致（267 放大十倍必红）。
+func _parse_stat_values(text: String) -> Dictionary:
 	var out := {}
-	var t := text.replace("奥数", "奥术").replace("闪电", "雷电")
-	if t.contains("所有属性") or t.contains("全属性"):
-		for i in range(2, 8):
-			out["p:%d" % i] = true
-	if t.contains("最大生命") or t.contains("生命"):
-		out["p:0"] = true
-	if t.contains("最大魔法") or t.contains("魔法值") or t.contains("最大法力"):
-		out["p:1"] = true
-	if t.contains("双攻") or t.contains("物理及魔法攻击"):
-		out["p:2"] = true
-		out["p:4"] = true
-	if t.contains("物理攻击") or t.contains("物攻"):
-		out["p:2"] = true
-	if t.contains("魔法攻击") or t.contains("魔攻"):
-		out["p:4"] = true
-	if t.contains("双防"):
-		out["p:3"] = true
-		out["p:5"] = true
-	if t.contains("物理防御") or t.contains("物防"):
-		out["p:3"] = true
-	if t.contains("魔法防御") or t.contains("魔防"):
-		out["p:5"] = true
-	if t.contains("敏捷"):
-		out["p:6"] = true
-	if t.contains("幸运"):
-		out["p:7"] = true
-	if t.contains("命中"):
-		out["x:0"] = true
-	if t.contains("闪避") or t.contains("魔法闪避"):
-		if t.contains("魔法闪避"):
-			out["x:4"] = true  # MEV = xparam 4
-		if t.replace("魔法闪避", "").contains("闪避"):
-			out["x:1"] = true
-	if t.contains("暴击"):
-		out["x:2"] = true
-	if t.contains("生命回复"):
-		out["x:7"] = true
-	if t.contains("魔法回复") or t.contains("法力回复"):
-		out["x:8"] = true
+	var t := text.replace("奥数", "奥术").replace("闪电", "雷电").replace("：", ":").replace("，", ",").replace("\n", ",")
+	t = t.replace("镶嵌效果:", "").replace("炼化效果:", "")
+	var num_re := RegEx.create_from_string("([+-]?\\d+(?:\\.\\d+)?)(%?)")
+	var rand_re := RegEx.create_from_string("-\\d+~\\+?(\\d+(?:\\.\\d+)?)")
 	var elems := {
 		"物理伤": 1, "火焰伤": 2, "寒冰伤": 3, "大地伤": 4, "雷电伤": 5,
 		"自然伤": 6, "奥术伤": 7, "神圣伤": 8, "黑暗伤": 9, "治疗": 10,
 		"水伤": 14, "风伤": 15,
 	}
-	for k in elems:
-		if t.contains(k):
-			out["e:%d" % int(elems[k])] = true
-	var keys := out.keys()
-	keys.sort()
-	return keys
+	for raw_part in t.split(","):
+		var p := raw_part.strip_edges()
+		if p == "":
+			continue
+		var val := 0.0
+		var rm := rand_re.search(p)
+		if rm != null:
+			val = float(rm.get_string(1))
+		else:
+			var nm := num_re.search(p)
+			if nm == null:
+				continue
+			val = float(nm.get_string(1))
+			if nm.get_string(2) == "%":
+				val /= 100.0
+		if p.contains("所有属性") or p.contains("全属性"):
+			for i in range(2, 8):
+				out["p:%d" % i] = val
+			continue
+		var matched_elem := false
+		for k in elems:
+			if p.contains(k):
+				out["e:%d" % int(elems[k])] = val
+				matched_elem = true
+				break
+		if matched_elem:
+			continue
+		if p.contains("生命回复"):
+			out["x:7"] = val
+		elif p.contains("魔法回复") or p.contains("法力回复"):
+			out["x:8"] = val
+		elif p.contains("魔法闪避"):
+			out["x:4"] = val
+		elif p.contains("闪避"):
+			out["x:1"] = val
+		elif p.contains("命中"):
+			out["x:0"] = val
+		elif p.contains("暴击"):
+			out["x:2"] = val
+		elif p.contains("最大生命") or p.contains("最大HP"):
+			out["p:0"] = val
+		elif p.contains("最大魔法") or p.contains("魔法值") or p.contains("最大法力") or p.contains("最大MP"):
+			out["p:1"] = val
+		elif p.contains("双攻") or p.contains("物理及魔法攻击"):
+			out["p:2"] = val
+			out["p:4"] = val
+		elif p.contains("物理攻击") or p.contains("物攻"):
+			out["p:2"] = val
+		elif p.contains("魔法攻击") or p.contains("魔攻") or p.contains("法攻"):
+			out["p:4"] = val
+		elif p.contains("双防"):
+			out["p:3"] = val
+			out["p:5"] = val
+		elif p.contains("物理防御") or p.contains("物防"):
+			out["p:3"] = val
+		elif p.contains("魔法防御") or p.contains("魔防"):
+			out["p:5"] = val
+		elif p.contains("敏捷"):
+			out["p:6"] = val
+		elif p.contains("幸运"):
+			out["p:7"] = val
+	return out
+
+
+func _stat_maps_equal(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for k in a:
+		if not b.has(k) or not is_equal_approx(float(a[k]), float(b[k])):
+			return false
+	return true
 
 
 func _card_slot_effects(note: String) -> Dictionary:
@@ -706,7 +736,7 @@ func _card_slot_effects(note: String) -> Dictionary:
 		var eff_t := str(pr[1])
 		if slot_t.contains("武器"):
 			out["weapon"] = eff_t
-		if slot_t.contains("防具") or slot_t.contains("护甲") or slot_t.contains("法宝"):
+		if slot_t.contains("防具") or slot_t.contains("护甲") or slot_t.contains("法宝") or slot_t.contains("轻甲"):
 			out["armor"] = eff_t
 	return out
 
@@ -764,7 +794,27 @@ func _test_t1013_all_socketables_usable_and_match(s: XState) -> void:
 	XState.current = s
 	_check("t1013.xiyou_and_switch_orig", off_unchanged and xy_unchanged, [off_unchanged, xy_unchanged])
 
-	# 2) 通用断言：启封拿得到的全部强化石、神文、符石（全扫 Items 表）都能真镶上至少一个部位且牌面与真涨属性一致
+	# 内丹 1668～1673：启封文字覆盖层把「镶嵌部位:灵兽」改为「镶嵌部位:轻甲」，数值不动；西游档保持「灵兽」
+	XTextFix.clear_cache()
+	XState.current = s
+	XTextFix.sync_mode()
+	var neidan_tq_ok := true
+	for nid in range(1668, 1674):
+		var nnote := str(XDB.rec("Items", nid).get("note", ""))
+		if not nnote.contains("镶嵌部位:轻甲") or nnote.contains("镶嵌部位:灵兽"):
+			neidan_tq_ok = false
+	_check("t1013.neidan_1668_1673_tianqi_light_armor", neidan_tq_ok)
+	XState.current = xy
+	XTextFix.sync_mode()
+	var neidan_xy_ok := true
+	for nid in range(1668, 1674):
+		if not str(XDB.rec("Items", nid).get("note", "")).contains("镶嵌部位:灵兽"):
+			neidan_xy_ok = false
+	XState.current = s
+	XTextFix.sync_mode()
+	_check("t1013.neidan_1668_1673_xiyou_still_pet", neidan_xy_ok)
+
+	# 2) 通用断言：启封拿得到的全部强化石（35）、神文（9）、内丹（6）、符石（26）都能真镶上至少一个部位且牌面属性项与数值均一致
 	var skip_ids := {}
 	for k in XDB.table("CodexOrbs").get("legacyRefund", {}):
 		skip_ids[int(k)] = true
@@ -772,11 +822,12 @@ func _test_t1013_all_socketables_usable_and_match(s: XState) -> void:
 		skip_ids[int(k)] = true
 	for id in XTianqiOrbs.DEAD_UPGRADES:
 		skip_ids[id] = true
-	for id in [170, 242, 243, 244, 1668, 1669, 1670, 1671, 1672, 1673, 1904, 1989]:
-		skip_ids[id] = true  # 170 T966 改名材料；242～244、1668～1673 启封不可得；1904/1989 挖填孔工具
+	for id in [170, 242, 243, 244, 1904, 1989]:
+		skip_ids[id] = true  # 170 T966 改名材料；242～244 启封不可得；1904/1989 挖填孔工具
 
 	var tpl_weapon := _fresh_template("weapon", 2, s)    # 练习剑 wtype=2
 	var tpl_armor := _fresh_template("armor", 4, s)      # 学徒帽 atype=1
+	var tpl_light := _fresh_template("armor", 3, s)      # 皮甲 atype=2（轻甲，内丹 1668～1673 可镶）
 	var tpl_acc := _fresh_template("armor", 3696, s)     # 饰品 atype=5
 	var tpl_fabao := _fresh_template("armor", 4543, s)   # 法宝 atype=8
 	var checked_stones := 0
@@ -797,6 +848,7 @@ func _test_t1013_all_socketables_usable_and_match(s: XState) -> void:
 		var cands := [
 			["weapon", tpl_weapon],
 			["armor", tpl_armor],
+			["armor", tpl_light],
 			["armor", tpl_acc],
 			["armor", tpl_fabao],
 		]
@@ -829,43 +881,48 @@ func _test_t1013_all_socketables_usable_and_match(s: XState) -> void:
 				if not bool(last_u.get("no_stat", false)) or g.params != p0 or (g.get("traits", []) as Array).size() != tr0:
 					mismatches.append([iid, side, "rune_should_be_no_stat"])
 				continue
-			# 实际涨了哪些属性（固定加值看 params/yep/traits 差值；随机炼化石如 1826～1828 randomize=false 差为 0，读 upgrade 列表）
+			# 实际涨了哪些属性及数值（随机炼化石如 1826～1828 randomize=false 差为 0，读 upgrade 数值）
 			var got := {}
 			for pi in 8:
-				if not is_equal_approx(float(g.params[pi]), float(p0[pi])):
-					got["p:%d" % pi] = true
+				var dp := float(g.params[pi]) - float(p0[pi])
+				if not is_equal_approx(dp, 0.0):
+					got["p:%d" % pi] = dp
 			var y1: Dictionary = g.get("yep", {}).get("elementAmplify", {})
 			for ek in y1:
-				if not is_equal_approx(float(y1[ek]), float(y0.get(ek, 0.0))):
-					got["e:%d" % int(ek)] = true
+				var de := float(y1[ek]) - float(y0.get(ek, 0.0))
+				if not is_equal_approx(de, 0.0):
+					got["e:%d" % int(ek)] = de
 			var xp1 := {}
 			for tr in g.get("traits", []):
 				if tr is Dictionary and int(tr.get("code", 0)) == 22:
 					var did := int(tr.get("dataId", 0))
 					xp1[did] = float(xp1.get(did, 0.0)) + float(tr.get("value", 0.0))
 			for did in xp1:
-				if not is_equal_approx(float(xp1[did]), float(xp0.get(did, 0.0))):
-					got["x:%d" % int(did)] = true
+				var dx := float(xp1[did]) - float(xp0.get(did, 0.0))
+				if not is_equal_approx(dx, 0.0):
+					got["x:%d" % int(did)] = dx
 			if got.is_empty():
 				for ef in (rec.get("upgrade", {}).get(side, []) as Array):
 					if ef is Dictionary and str(ef.get("op", "")) == "param" and bool(ef.get("random", false)):
-						got["p:%d" % int(ef.param)] = true
-			var got_keys := got.keys()
-			got_keys.sort()
-			var want_keys := _parse_stat_keys(str(slot_texts.get(side, "")))
-			if got_keys != want_keys:
-				mismatches.append([iid, rec.get("name"), side, "card=", want_keys, "real=", got_keys])
+						got["p:%d" % int(ef.param)] = float(ef.value)
+			var want := _parse_stat_values(str(slot_texts.get(side, "")))
+			if not _stat_maps_equal(got, want):
+				mismatches.append([iid, rec.get("name"), side, "card=", want, "real=", got])
 		if not any_ok:
 			unusable.append([iid, rec.get("name")])
 		if is_rune_skip:
 			checked_runes += 1
 		else:
 			checked_stones += 1
-	_check("t1013.all_stones_and_runes_scanned", checked_stones == 44 and checked_runes == 26, [checked_stones, checked_runes])
+	_check("t1013.all_stones_and_runes_scanned", checked_stones == 50 and checked_runes == 26, [checked_stones, checked_runes])
 	_check("t1013.all_stones_and_runes_usable", unusable.is_empty(), unusable)
 	_check("t1013.all_stones_and_shenwen_card_matches_real", mismatches.is_empty(), mismatches)
+	# 数值校验自证：267 中型护甲片数据放大十倍必然判不匹配（红）
+	var card267 := _parse_stat_values(str(_card_slot_effects(str(XDB.rec("Items", 267).get("note", ""))).get("armor", "")))
+	var inflated267 := {"p:0": 200.0, "p:3": 40.0, "p:5": 40.0}
+	_check("t1013.value_check_catches_267_x10", not _stat_maps_equal(inflated267, card267), [card267, inflated267])
 
-	# 3) 全部 90 颗新宝珠（18 族 × 5 阶）：条条可真镶，且牌面写的属性与 XTianqiOrbs.views 真涨的是同一项
+	# 3) 全部 90 颗新宝珠（18 族 × 5 阶）：条条可真镶，且牌面写的属性项与数值均与 XTianqiOrbs.views 真涨的一致
 	var orb_checked := 0
 	var orb_unusable := []
 	var orb_mismatches := []
@@ -888,23 +945,22 @@ func _test_t1013_all_socketables_usable_and_match(s: XState) -> void:
 		var base_y: Dictionary = (tpl_weapon if is_w else tpl_armor).get("yep", {}).get("elementAmplify", {})
 		var vy: Dictionary = view.get("yep", {}).get("elementAmplify", {})
 		for ek in vy:
-			if not is_equal_approx(float(vy[ek]), float(base_y.get(ek, 0.0))):
-				got["e:%d" % int(ek)] = true
+			var de := float(vy[ek]) - float(base_y.get(ek, 0.0))
+			if not is_equal_approx(de, 0.0):
+				got["e:%d" % int(ek)] = de
 		for tr in view.get("traits", []):
 			if tr is Dictionary and tr.has("_codexOrb"):
 				var code := int(tr.get("code", 0))
 				if code == 21:
-					got["p:%d" % int(tr.get("dataId", 0))] = true
+					got["p:%d" % int(tr.get("dataId", 0))] = float(tr.get("value", 1.0)) - 1.0
 				elif code == 22:
-					got["x:%d" % int(tr.get("dataId", 0))] = true
-		var got_keys := got.keys()
-		got_keys.sort()
+					got["x:%d" % int(tr.get("dataId", 0))] = float(tr.get("value", 0.0))
 		var desc_lines := str(orec.get("description", "")).split("\n")
 		var fx_text := "\n".join(desc_lines.slice(1, maxi(1, desc_lines.size() - 1)))
-		var want_keys := _parse_stat_keys(fx_text)
-		if got_keys != want_keys:
-			orb_mismatches.append([oid, orec.get("name"), "card=", want_keys, "real=", got_keys, "desc=", fx_text])
+		var want := _parse_stat_values(fx_text)
+		if not _stat_maps_equal(got, want):
+			orb_mismatches.append([oid, orec.get("name"), "card=", want, "real=", got, "desc=", fx_text])
 		orb_checked += 1
-	_check("t1013.all_90_new_orbs_checked", orb_checked == 90, orb_checked)
+	_check("t1013.all_90_new_orbs_checked", orb_checked == 90 and checked_stones + checked_runes + orb_checked == 166, [orb_checked, checked_stones + checked_runes + orb_checked])
 	_check("t1013.all_90_new_orbs_usable", orb_unusable.is_empty(), orb_unusable.slice(0, 8))
 	_check("t1013.all_90_new_orbs_card_matches_real", orb_mismatches.is_empty(), orb_mismatches.slice(0, 8))
