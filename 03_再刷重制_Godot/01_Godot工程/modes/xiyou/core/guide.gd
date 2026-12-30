@@ -133,7 +133,7 @@ static func zhenqi_rows(s: XState, a: XActor) -> Array:
 	if st.next == null:
 		nxt = "已至道祖，之后每 10 万真气一重。"
 	elif st.capped and not st.canBreak:
-		nxt = "需通关第 %d 层后突破（已通关%d层）" % [int(st.gate.required), int(st.gate.passed)]
+		nxt = "需通关第 %d 层后突破（已通关 %d 层）" % [int(st.gate.required), int(st.gate.passed)]
 	elif st.capped:
 		nxt = "\\C[17]已到瓶颈：打开菜单「真气」击败%s，突破%s\\C[0]" % [XZhenqi.REALMS[st.realm + 1].trial, st.next]
 	else:
@@ -315,7 +315,7 @@ static func panel_rows(s: XState, a: XActor) -> Array:
 		elif st.capped and st.canBreak:
 			rows.append(_line("突破条件：挑战「%s」（菜单「真气」）" % XZhenqi.REALMS[st.realm + 1].trial))
 		elif st.capped:
-			rows.append(_line("突破条件：通关第 %d 层（已通关%d层）" % [int(st.gate.required), int(st.gate.passed)]))
+			rows.append(_line("突破条件：通关第 %d 层（已通关 %d 层）" % [int(st.gate.required), int(st.gate.passed)]))
 		else:
 			rows.append(_line("下一境所需真气：%s点" % big_panel(st.need)))
 		if st.pending:

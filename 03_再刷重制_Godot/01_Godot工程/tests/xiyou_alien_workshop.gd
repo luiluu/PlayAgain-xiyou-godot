@@ -7,6 +7,8 @@ const Z := preload("res://tests/lib/zh_fwd.gd")
 var results := []
 var out_dir := ""
 const ORACLE := "res://modes/xiyou/generated/oracle/alien_workshop.json"
+const RW := preload("res://tests/lib/reword.gd")
+const REWORDED := [["^普通装备不能使用异化石。每名角色最多穿戴一件异化装备；需配置的词条请先配置再穿戴。$", "普通装备不可使用异化石；每人限装备 1 件异化装备，需配置词条请先配置。"]]  # T1001 改过的说法
 
 
 func _ready() -> void:
@@ -206,8 +208,8 @@ func _flow(p: Dictionary) -> void:
 		await _layout(page)
 	var bad := []
 	var screen := 0
-	if norm(XAlienWorkshop.flatten(page.tree)) != norm(p.screens[0]):
-		bad.append([0, first_diff(XAlienWorkshop.flatten(page.tree), p.screens[0])])
+	if norm(XAlienWorkshop.flatten(page.tree)) != norm(RW.fwd(p.screens[0], REWORDED)):
+		bad.append([0, first_diff(XAlienWorkshop.flatten(page.tree), RW.fwd(p.screens[0], REWORDED))])
 	for step in p.steps:
 		screen += 1
 		if not bad.is_empty():
@@ -223,7 +225,7 @@ func _flow(p: Dictionary) -> void:
 		await frames(1)
 		if name == "list" and screen == 3:
 			await shot("alien_list_pending")
-		var want = p.screens[screen]
+		var want = RW.fwd(p.screens[screen], REWORDED)
 		var got = null if closed[0] else XAlienWorkshop.flatten(page.tree)
 		if norm(got) != norm(want):
 			bad.append([screen, first_diff(got, want)])

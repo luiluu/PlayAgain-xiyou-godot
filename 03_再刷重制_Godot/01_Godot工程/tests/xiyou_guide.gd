@@ -1,5 +1,11 @@
 extends Node
 const Z := preload("res://tests/lib/zh_fwd.gd")
+const RW := preload("res://tests/lib/reword.gd")
+## T1001 改过的说法（建议页）
+const REWORDED := [["已通过第(\\d+)层，", "已通过第 $1 层，"], ["下一个守层者在第(\\d+)层（", "下一个守层者在第 $1 层（"], ["（每场最多 10）", "（每场上限 10）"],
+	["暴击率只有 (\\S+)（难度扣了 (\\S+)）：学暴击率被动，或换带暴击率的装备。", "暴击率仅 $1（难度削减 $2）：习得暴击率被动或更换暴击装备。"],
+	["爆伤被扣到底，暴击只有 ×1：", "爆伤降至下限（暴击 ×1）："], ["命中只有 (\\S+)：带命中或暴击率的被动", "命中仅 $1：佩戴命中或暴击率被动"],
+	["难度把攻击压到 (\\S+?)：", "难度削减攻击至 $1："]]
 ## 修行指引第二阶段（XGuide：区段里程碑、方桌大厅「商店向导」→「下一步建议」）：与 mv_oracle/guide_probe.cjs 逐例比（generated/oracle/guide.json）。
 ## advice.* 比参照里去掉 CodexZones 的文字（战力短板段不移植，O-050），另查完整文字只多这一段。
 ## 另测：区段表与 guide_atlas.json 一致、看过标记随存档、商店向导事件（参照里的 Map004 事件 73 指令列）选「下一步建议」的显示、
@@ -124,7 +130,7 @@ func _run() -> void:
 				continue
 			n += 1
 			var got = _case(c.id, c.setup)
-			var want = Z.fwd(c.observed)  # T027：参照里的 Boss 换成首领
+			var want = RW.fwd(Z.fwd(c.observed), REWORDED)  # T027：参照里的 Boss 换成首领
 			if c.id.begins_with("advice."):
 				# 原版完整文字＝去掉五乘区的文字＋末尾「战力短板」一段（O-050）
 				var full: Array = want.full
@@ -392,7 +398,7 @@ func _tianqi_advice_and_status() -> void:
 	check("tq_advice_no_jing", not all_adv.replace("秘境", "").contains("境"), all_adv)
 	tq.set_variable(20, 1)
 	var adv0 := "\n".join(XGuide.advice_texts(tq))
-	check("tq_advice_f0", adv0.contains("难度：九死，已通过第0层") and adv0.contains("下一个守层者在第1层") and adv0.contains("5 层高塔可抽取一位新伙伴") and adv0.contains("高塔 1～6 层") and adv0.contains("胜利后概率掉落未鉴定神秘珠（宝珠坊鉴定，高层品质更好）") and not adv0.contains("10% 掉") and adv0.contains("状态界面「修行」与「修行·详细」页"), adv0)
+	check("tq_advice_f0", adv0.contains("难度：九死，已通过第 0 层") and adv0.contains("下一个守层者在第 1 层") and adv0.contains("5 层高塔可抽取一位新伙伴") and adv0.contains("高塔 1～6 层") and adv0.contains("胜利后概率掉落未鉴定神秘珠（宝珠坊鉴定，高层品质更好）") and not adv0.contains("10% 掉") and adv0.contains("状态界面「修行」与「修行·详细」页"), adv0)
 	tq.set_variable(20, 34)
 	var adv33 := "\n".join(XGuide.advice_texts(tq))
 	check("tq_advice_f33", adv33.contains("守层者已全部通过，可继续推进34～36层") and adv33.contains("高塔 26～33 层"), adv33)
@@ -434,10 +440,10 @@ func _tianqi_advice_and_status() -> void:
 	var st_leaks := bad_st.filter(func(b): return all_st.contains(b))
 	check("tq_status_no_residue", st_leaks.is_empty(), st_leaks)
 	check("tq_status_no_jing", not all_st.replace("秘境", "").contains("境"), all_st)
-	check("tq_panel_rows_keep", pr.contains("九死·第20层") and pr.contains("挑战评估：") and pr.contains("结算伤害：") and pr.contains("必备属性：") and pr.contains("建议：1. ") and pr.contains("详细数据：见「修行·详细」页"), pr)
+	check("tq_panel_rows_keep", pr.contains("九死·第 20 层") and pr.contains("挑战评估：") and pr.contains("结算伤害：") and pr.contains("必备属性：") and pr.contains("建议：1. ") and pr.contains("详细数据：见「修行·详细」页"), pr)
 	var det := XGuide.detail_rows(tq, a)
 	# T121：烙印开着时第 5 页先是「烙印」段，再是难度对照
-	var diff_head := det.filter(func(x): return x.type == "head" and str(x.text).begins_with("难度对照　九死·第20层"))
+	var diff_head := det.filter(func(x): return x.type == "head" and str(x.text).begins_with("难度对照　九死·第 20 层"))
 	var brand_first: bool = (str(det[0].text) == "烙印") if XTianqiBrand.on(tq) else str(det[0].text).begins_with("难度对照")
 	check("tq_detail_starts_diff", not det.is_empty() and det[0].type == "head" and brand_first and diff_head.size() == 1, det.slice(0, 3))
 	check("tq_maxbook_sources", maxbook_sug.contains("从装备、词条与种族祝福补充爆伤") and maxbook_sug.contains("从装备、词条、秘境被动书与种族祝福提升攻击") and maxbook_sug.contains("从装备与结算类被动补充伤害"), maxbook_sug)

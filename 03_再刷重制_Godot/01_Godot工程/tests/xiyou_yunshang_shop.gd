@@ -17,6 +17,7 @@ const Z := preload("res://tests/lib/zh_fwd.gd")
 ## - p8.lose.sell／.base：领取后穿上卸下（不记）、商店卖出（XItemMarks.sell，记移除）／按底子扣（s.gain_gear 负数，不记），再读领取前的档；
 ##   重制另比存进方桌仓库（XWarehouse.deposit＝原版 loseItem，同卖出）与星级仓库（直接改 _armors，同按底子扣）。
 ##   O-696（T616）：方桌仓库默认不再记移除（存仓库不是失去，同按底子扣）——「warehouse」关掉 WAREHOUSE_KEEP 照原版比卖出，「warehouse_keep」开着比按底子扣。
+const RW := preload("res://tests/lib/reword.gd")
 const FIXTURE := "res://tests/fixtures/yunshang_oracle.json"
 var checks := 0
 var failures: Array = []
@@ -85,33 +86,13 @@ const REWORDED := [
 	["^云裳完成第(\\d+)次进阶$", "云裳完成第 $1 次进阶"],
 	["^这件天衣无需战前配置$", "此天衣无需战前配置"],
 	["^已锁定的天衣不能用于进阶，请先解锁$", "已锁定天衣不可用于进阶，请先解锁"],
+	["^衣服-布\n以双防蓄势，分担伤害并反击。$", "衣服-布\n以双抗蓄势，分担伤害并反击。"],
+	["^\\\\c\\[1\\]特效（常驻）：山河击MP99，以888\\.88×有效双防攻击；守势反击一次，基础伤害50%$", "\\c[1]特效（常驻）：「山河击」（99 MP）：以有效双抗 ×888.88 攻击；守势反击 1 次（50% 基础伤害）"],
+	["^\\\\c\\[1\\]特效（唤醒）：全队合计分担队友伤害33%；蓄势最多最大生命300%；下次山河击附加蓄势×188\\.88$", "\\c[1]特效（唤醒）：全队合计分担队友 33% 伤害；蓄势上限最大生命 300%；下次「山河击」附加蓄势 ×188.88"],
+	["^\\\\c\\[1\\]特效（常驻）：战前选3种合法非物理元素，战斗中每回合选其一，替换原伤害元素组$", "\\c[1]特效（常驻）：战前选 3 种非物理元素，战斗中每回合择其一替换原攻击元素"],
+	["^\\\\c\\[1\\]特效（唤醒）：3元素各按100%基础伤害独立结算；状态与资源一次；不重复展开派生伤害$", "\\c[1]特效（唤醒）：3 种元素各按 100% 基础伤害独立结算（状态与资源仅计 1 次，不重复触发派生伤害）"],
 ]
 
-const REWORDED_LINE := {
-	"衣服-布\n以双防蓄势，分担伤害并反击。": "衣服-布\n以双抗蓄势，分担伤害并反击。",
-	"\\c[1]特效（常驻）：山河击MP99，以888.88×有效双防攻击；守势反击一次，基础伤害50%": "\\c[1]特效（常驻）：「山河击」（99 MP）：以有效双抗 ×888.88 攻击；守势反击 1 次（50% 基础伤害）",
-	"\\c[1]特效（唤醒）：全队合计分担队友伤害33%；蓄势最多最大生命300%；下次山河击附加蓄势×188.88": "\\c[1]特效（唤醒）：全队合计分担队友 33% 伤害；蓄势上限最大生命 300%；下次「山河击」附加蓄势 ×188.88",
-	"\\c[1]特效（常驻）：战前选3种合法非物理元素，战斗中每回合选其一，替换原伤害元素组": "\\c[1]特效（常驻）：战前选 3 种非物理元素，战斗中每回合择其一替换原攻击元素",
-	"\\c[1]特效（唤醒）：3元素各按100%基础伤害独立结算；状态与资源一次；不重复展开派生伤害": "\\c[1]特效（唤醒）：3 种元素各按 100% 基础伤害独立结算（状态与资源仅计 1 次，不重复触发派生伤害）",
-}
-
-
-func reword(v):
-	if v is Dictionary:
-		var d := {}
-		for k in v:
-			d[k] = reword(v[k])
-		return d
-	if v is Array:
-		return v.map(reword)
-	if v is String:
-		if REWORDED_LINE.has(v):
-			return REWORDED_LINE[v]
-		for r in REWORDED:
-			var re := RegEx.create_from_string(r[0])
-			if re.search(v) != null:
-				return re.sub(v, r[1])
-	return v
 
 
 ## 比一页
@@ -150,7 +131,7 @@ func _run() -> void:
 	XStarWarehouse.path_override = XSave.dir().path_join("star_warehouse.json")
 	DirAccess.remove_absolute(XStarWarehouse.path_override)
 	XGear.force_roll = 0.5
-	var ref = reword(JSON.parse_string(FileAccess.get_file_as_string(FIXTURE)))
+	var ref = RW.fwd(JSON.parse_string(FileAccess.get_file_as_string(FIXTURE)), REWORDED)
 	for c in ref.cases:
 		cases[str(c.id)] = c.observed
 	var want := {}

@@ -359,7 +359,7 @@ func _w37() -> void:
 	var native := _f(a, e0, sk)
 	_on("w37")
 	_check("w37_tp_half", absf(mid / base - 1.09) < 0.005 and absf(full / base - 1.15) < 0.005 and absf(native / base - 1.3) < 0.005, [mid / base, full / base, native / base])
-	_check("w37_text", str(XTianqiWeakAffix.skill_view(sk, a).note).contains("最多 +15%"))
+	_check("w37_text", str(XTianqiWeakAffix.skill_view(sk, a).note).contains("上限 +15%"))
 	# 放完：TP 清零，一半成余气
 	var logs := _go(lg, a, 1098, null, [], 80.0)
 	_check("w37_store", a.tp == 0.0 and W.spare(lg, a) == 40 and XTianqiWeakAffix.badges(lg, a) == ["余气 40"] and _has_text(logs, "余气 40"), [a.tp, W.spare(lg, a), _texts(logs)])

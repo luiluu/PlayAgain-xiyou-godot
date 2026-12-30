@@ -237,7 +237,7 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 		got.append_array(XBossStatus.entries(foe).map(func(r): return r.description))
 		_check("抽查 %d 五处一样" % id, got.size() == 4 and got.all(func(t): return t == got[0]) and XSideStatus.visible_state(st), got)
 	_wear(a, [])
-	_check("67 号停滞写 −5%", XTianqiStateTip.effect_text(XDB.rec("States", 67)) == "行动速度 −5%，暴击率 −20%" and str(XTianqiSkills.data().states["67"].state_note).contains("敏捷 −5%"), XTianqiStateTip.effect_text(XDB.rec("States", 67)))
+	_check("67 号停滞写 −5%", XTianqiStateTip.effect_text(XDB.rec("States", 67)) == "敏捷 −5%，暴击率 −20%" and str(XTianqiSkills.data().states["67"].state_note).contains("行动速度 −5%"), XTianqiStateTip.effect_text(XDB.rec("States", 67)))
 	# T952：原来写了没生效的六个都接上了；1320 查不到原版要给什么，照写没有
 	for r in [[25, "敏捷 −5%"], [103, "敏捷 −22%"], [178, "六维 −5%"], [227, "敏捷 −5%"], [241, "敏捷 −11%"], [834, "物攻"], [1320, "无数值效果"]]:
 		_check("%d 接上后写实数" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
@@ -249,7 +249,7 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 	for id in [115, 285, 854, 963]:
 		_check("%d 减伤写出来" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)).contains("承伤 −") and C.state_effect(XDB.rec("States", id)).contains("承伤 −"), XTianqiStateTip.effect_text(XDB.rec("States", id)))
 	# 脚本里才有的条件照留
-	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于 50% 时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下次攻击：伤害 +30%"]]:
+	for r in [[902, "魔攻 ×10"], [1302, "上限 −13%"], [1828, "反弹"], [2719, "生命低于 50% 时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下次技能：伤害 +30%"]]:
 		_check("%d 条件没丢" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
 	# 装备卡：开关一关整张退回旧数
 	var row := func() -> String: return "".join(C.push_rows("<PushState0769:100%>").map(func(r): return str(r.text)))
@@ -358,7 +358,7 @@ func _skill_scan(a: XActor) -> Dictionary:
 				if not real.has(id):
 					_wear(a, [id])
 					real[id] = _stat_real(a, b21)
-				var check_bodies := [body.get_slice("，队友 ", 0).trim_prefix("自己 "), body.get_slice("，队友 ", 1)] if (body.begins_with("自己 ") and body.contains("，队友 ")) else [body]
+				var check_bodies := [body.get_slice("，队友 ", 0).trim_prefix("自身 "), body.get_slice("，队友 ", 1)] if (body.begins_with("自身 ") and body.contains("，队友 ")) else [body]
 				if check_bodies.any(func(cb): return not _near(_read(str(cb), STAT), real[id], range(8))):
 					out.real.append([int(r.id), id, body])
 			var sk_tgt := XTianqiStateTip.skill_state_target(sk, id)
@@ -394,7 +394,7 @@ func _merged(s: XState, a: XActor) -> void:
 		_check("自己放招挂 %d：放完还在" % id, a.state_ids.has(id), a.state_ids)
 	_wear(a, [])
 	# 蛊毒：小怪每回合 72% 生命上限，首领封 5%
-	_check("蛊毒写 72% 带首领封顶", tip.call(181) == "每回合受到最大生命 72% 持续伤害（对首领每回合至多 5%）", tip.call(181))
+	_check("蛊毒写 72% 带首领封顶", tip.call(181) == "回合末受最大生命 72% 持续伤害（对首领每回合至多 5%）", tip.call(181))
 	for pair in [["小怪", 1], ["首领", foe.enemy_id]]:
 		var e := foe
 		if pair[0] == "小怪":

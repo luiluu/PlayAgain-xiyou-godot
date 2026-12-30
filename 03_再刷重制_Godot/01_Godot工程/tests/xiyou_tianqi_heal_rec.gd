@@ -1772,7 +1772,7 @@ func _test_state53_wording() -> void:
 	var a: XActor = lg.actors[0]
 	var st53 := XDB.rec("States", 53)
 	var txt := TIP.effect_text(st53)
-	_check("state53_wording_exact", txt == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响" and not txt.contains("归零"), txt)
+	_check("state53_wording_exact", txt == "受疗 −40%，下回合 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响" and not txt.contains("归零"), txt)
 	_clear_states(a)
 	XStateEffects.battle_turn = 1
 	a.add_state(53)
@@ -1783,9 +1783,9 @@ func _test_state53_wording() -> void:
 	a.add_state(53)
 	var t50 := XTianqiGearCard.state_text(st53, a)
 	_check("state53_live_holder_wording",
-		t40 == "当前受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响"
-		and t30 == "当前受疗 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响"
-		and t50 == "当前受疗 −50%，下一回合 −40%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响",
+		t40 == "当前受疗 −40%，下回合 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响"
+		and t30 == "当前受疗 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响"
+		and t50 == "当前受疗 −50%，下回合 −40%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响",
 		[t40, t30, t50])
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	var off53 := XDB.rec("States", 53)
