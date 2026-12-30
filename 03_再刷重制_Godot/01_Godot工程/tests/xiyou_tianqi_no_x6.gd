@@ -208,7 +208,7 @@ func _enemy_heal() -> void:
 	XTianqiNoX6.GUARDIAN_HEAL = false
 	var v2 := _both(func(): return _heal_on(e, 3570))
 	XTianqiNoX6.GUARDIAN_HEAL = true
-	_check("guardian_heal_o2_off_div6", absf(float(v2[0]) - roundf(float(v2[1]) * XTianqiOpeningFold.hp_dr_mult(e) / 6.0)) <= 1.0 and v2[1] == v[1], v2)  # T996 E1：hp_dr_mult 随 1460 拆血 ×2 同步折算
+	_check("guardian_heal_o2_off_div6", absf(float(v2[0]) - roundf(float(v2[1]) * 2.0 / 6.0)) <= 1.0 and v2[1] == v[1], v2)  # T996：「轮回困难」减伤折成血 ×2，绝对回血同乘 2
 	var item_mhp := {"damage": {"formula": "b.mhp * 0.3", "type": 3}}
 	_check("mhp_formula_untouched", XTianqiNoX6.enemy_heal(item_mhp, e, e) == 1.0)
 	var a := s.actor(int(s.battle_slots[0]))

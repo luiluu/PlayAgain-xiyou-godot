@@ -19,6 +19,7 @@ static var E4_ETERNAL_OFF := true
 static var E5_NO_WAREHOUSE := true
 
 const A5_DOMAIN_EVENTS := [1396, 1397, 1398, 1399, 1400, 1404]
+const A5_FAVOR_SKILLS := [3789, 3794]  # 天道*祝福（686＋1104）、天道*眷顾（691＋1103）：599 蛮荒圣人、739 嘤族之光绕开公共事件直接放
 const A5_DOMAIN_SKILLS := [6067, 6068, 6069, 6070, 6071]
 const A3_REVELATION_SKILLS := [3812, 3813, 3814]
 const A3_REVELATION_STATES := [692, 693]
@@ -49,7 +50,8 @@ static func data() -> Dictionary:
 			_cache = parsed
 			for row in _cache.get("entries", []):
 				if row is Dictionary:
-					_by_key["%d:%d" % [int(row.get("troop_id", 0)), int(row.get("enemy_id", 0))]] = row
+					var ref := str(row.get("ref", ""))
+					_by_key["%d:%d%s" % [int(row.get("troop_id", 0)), int(row.get("enemy_id", 0)), ":" + ref if ref != "" else ""]] = row
 	return _cache
 
 
@@ -103,6 +105,16 @@ static func warehouse_hp_mult(s = null) -> float:
 	return 1.0 / w if w > 0.0 else 1.0
 
 
+## 折算表的键「敌群:敌人」。horseman 这个口子是共用的（XEnemy.data 读它的合成记录）：鸿钧、七印里副本也借它，它们基线同样挂「轮回困难」，
+## 另列一行（键尾带 :hongjun／:qiyin，系数单独量）；真骑士、援军、心魔、七首之龙、五条悟影子基线没有这些减益，返回空＝不折
+static func row_key(tid: int, e: XEnemy) -> String:
+	var k := "%d:%d" % [tid, int(e.enemy_id)]
+	if e.horseman.is_empty():
+		return k
+	var ref := str(e.horseman.get("rec", {}).get("_ref", ""))
+	return "%s:%s" % [k, ref] if ref in ["hongjun", "qiyin"] else ""
+
+
 static func apply_troop(logic) -> void:
 	if logic == null or logic.state == null or not XTianqi.active(logic.state):
 		return
@@ -111,9 +123,10 @@ static func apply_troop(logic) -> void:
 		return
 	data()
 	for e in logic.enemies:
-		if not (e is XEnemy) or not e.horseman.is_empty() or _is_unified_final(e):
+		if not (e is XEnemy) or _is_unified_final(e):
 			continue
-		var row = _by_key.get("%d:%d" % [tid, int(e.enemy_id)])
+		var key = row_key(tid, e)
+		var row = _by_key.get(key) if key != "" else null
 		if row is Dictionary and row.get("parts") is Dictionary:
 			e.opening_fold = (row.parts as Dictionary).duplicate(true)
 			e.param_mark_dirty()
@@ -135,11 +148,35 @@ static func param_mult(e: XEnemy, i: int) -> float:
 	var m := 1.0
 	for k in e.opening_fold:
 		if _enabled_part(str(k)):
-			m *= float((e.opening_fold[k] as Dictionary).get(field, 1.0))
+			var part: Dictionary = e.opening_fold[k]
+			var alt := {4: "mat", 5: "mdf"}.get(i, "") as String  # 魔攻、魔防跟物攻、物防不一样的才另写
+			m *= float(part.get(alt, part.get(field, 1.0)))
 	return m
 
 
-## 仅因减伤状态拆除而折进生命的倍率（供敌人绝对回血按血条比例同缩，不含进攻/增伤折算）
+## 单招出伤倍率（表里 out：键 "*"＝整只，技能号＝那一招；乘在 XEnemy.skill_scale 上）。只有两种情形才写：招式是固定数、加攻击补不回附伤的；
+## 公式读自己生命、血折大后跟着放大的（P3-7）
+static func out_mult(e: XEnemy, skill_id: int) -> float:
+	if e == null or e.opening_fold.is_empty() or _is_unified_final(e):
+		return 1.0
+	if XState.current == null or not XTianqi.active(XState.current):
+		return 1.0
+	var m := 1.0
+	for k in e.opening_fold:
+		if _enabled_part(str(k)):
+			var o = (e.opening_fold[k] as Dictionary).get("out")
+			if o is Dictionary:
+				m *= float(o.get(str(skill_id), o.get("*", 1.0)))
+	return m
+
+
+## 【唯一口子】这只怪的生命因为拆减益多折了几倍（表里各分量的 hp_dr；没折、统一线写过最终值、西游档＝1）。
+## 减益拆掉以后，我方打出的数大了这么多倍、怪血也大了这么多倍。凡是跟怪的血量打交道的入口都从这里按目标那只怪取倍率：
+## - 走 XDamage 的伤害：什么都不用乘（原来被减益挡掉的那截现在打出来了）；
+## - 不走 React、按面板／固定数直接扣怪的血（XTianqiNoX6.scale_direct／actor_direct_mult／program_hp、蚩尤反伤、单下上限）：× 本倍率；
+## - 按打出的伤害给我方回血（steal_mult／dealt_scale／actor_dmg_heal_mult）：÷ 本倍率；
+## - 怪自己的绝对值回血、吸血（heal_scale）：× 本倍率；怪打怪（XDamage.finish）原来先过 React，不乘。
+## 按生命百分比的（斩杀线、百分比扣血）跟着血条走，不用管。A5 的「全属性 +1」原来也加了生命，不算进 hp_dr。
 static func hp_dr_mult(e: XEnemy) -> float:
 	if e == null or e.opening_fold.is_empty() or _is_unified_final(e):
 		return 1.0
@@ -166,7 +203,7 @@ static func intercept(logic, c: Dictionary):
 		if code == 333 and p.size() >= 3 and int(p[1]) == 0 and int(p[2]) == 1460:
 			return true
 	if A5_DOMAIN_OFF:
-		if code == 339 and p.size() >= 3 and int(p[0]) == 0 and A5_DOMAIN_SKILLS.has(int(p[2])):
+		if code == 339 and p.size() >= 3 and int(p[0]) == 0 and (A5_DOMAIN_SKILLS.has(int(p[2])) or A5_FAVOR_SKILLS.has(int(p[2]))):
 			return true
 	if A3_REVELATION_OFF:
 		if code == 339 and p.size() >= 3 and int(p[0]) == 0 and A3_REVELATION_SKILLS.has(int(p[2])):

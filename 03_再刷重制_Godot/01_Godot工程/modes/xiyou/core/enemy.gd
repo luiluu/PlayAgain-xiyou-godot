@@ -636,4 +636,5 @@ static func _standalone_random() -> XRandomStream:
 
 ## 这一招对我方 HP 伤害／吸取最后乘的倍率：集火招乘 focus_scale，其余乘 output_scale（XDamage.finish）
 func skill_scale(item: Dictionary) -> float:
-	return focus_scale if focus_skill > 0 and int(item.get("id", 0)) == focus_skill else output_scale
+	var k := focus_scale if focus_skill > 0 and int(item.get("id", 0)) == focus_skill else output_scale
+	return k * XTianqiOpeningFold.out_mult(self, int(item.get("id", 0)))  # T996：开场压制折算里要单独折的招（西游档恒 1）

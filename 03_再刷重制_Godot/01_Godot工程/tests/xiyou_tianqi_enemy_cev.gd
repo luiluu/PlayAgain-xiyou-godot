@@ -363,7 +363,7 @@ func _zero_impact() -> void:
 		var off2 := [g.xparam(1), g.xparam(2), g.xparam(4)]
 		XTianqiCombat.ENEMY_XPARAM_CAP = true
 		_check("zero.f%d.zijin_eva_mev" % f, on2 == off2, [on2, off2])
-		_check("zero.f%d.zijin_x2" % f, _near(float(on2[0]), (float(g.xparam_parts(1)[0]) - 0.1) * g.warehouse_rate()), on2)
+		_check("zero.f%d.zijin_x1" % f, _near(float(on2[0]), (float(g.xparam_parts(1)[0]) - 0.1) * 1.0), on2)
 
 
 ## r2 P2-3：守层者残血变身后在非楼层地图仍按原层段；P3-1 负暴击不倒推

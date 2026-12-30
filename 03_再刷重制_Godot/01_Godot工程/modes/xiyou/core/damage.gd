@@ -614,6 +614,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
 	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
+	if ctx_tq and dmg_type in [1, 5] and b is XEnemy:  # T996：真实伤害、怪打怪跟别的伤害不一样，怪双承伤 2→1 之后单独折
+		tianqi *= XTianqiNoX6.incoming_fix(a, kind != "true" and (physical or magical or (kinds_on and not options.has("mode"))))
 	if ctx_tq and dmg_type in [1, 5]:
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
@@ -816,8 +818,8 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 		var k: float = a.skill_scale(item)  # T239（D248 C）：守层者集火招单独倍率，其余同 output_scale
 		if k != 1.0:
 			out = roundf(out * k)
-	if a is XEnemy and b is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5] and XTianqiNoX6.heal_scale(b) != 1.0:
-		out = maxf(1.0, roundf(out * XTianqiNoX6.heal_scale(b)))  # 去全队 ×6：敌人打敌人（混乱、魔法反射）不带 ×6，敌人血量缩了也跟着缩（O-470）
+	if a is XEnemy and b is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5] and XTianqiNoX6.foe_on_foe(b) != 1.0:
+		out = maxf(1.0, roundf(out * XTianqiNoX6.foe_on_foe(b)))  # 去全队 ×6：敌人打敌人（混乱、魔法反射）不带 ×6，敌人血量缩了也跟着缩（O-470）
 	if execute and a is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5]:
 		a.dealt += out   # 量数用：守层者打出的伤害（扣血前，不受我方剩余血量截断）
 	return out

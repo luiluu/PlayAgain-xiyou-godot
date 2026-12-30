@@ -123,7 +123,7 @@ func _direct_loss(s: XState, lg, a: XActor, e: XEnemy, base: float) -> void:
 		e.param_cells = []
 		e.hp = e.mhp
 		var rows: Array = lg._lotus_strike(a, sk, [ally], {ally: ally.mhp - 200.0})
-		loss.append([rows[0].hp, floorf(100.0 * lg._lotus_rate(a, sk, e, int(sk.damage.elementId)) * R.pass_rate(R.resist_of(e, 5), base) * XTianqiNoX6.actor_direct_mult(a, e))])
+		loss.append([rows[0].hp, floorf(100.0 * lg._lotus_rate(a, sk, e, int(sk.damage.elementId)) * R.pass_rate(R.resist_of(e, 5), base) * 2.0)])  # T996：10 层守层者的「轮回困难」减伤折成血 ×2，不过 React 的直伤同乘 2
 		e.add_param(5, -plus)
 		e.param_cells = []
 	e.hp = e.mhp

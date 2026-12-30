@@ -379,7 +379,7 @@ static func base_value(a, t, raw: float, rate: float, overflow: bool, logic = nu
 	if v <= 0.0:
 		return 0.0
 	if not overflow:
-		v = XTianqiNoX6.scale_direct(a, t, v)
+		v = XTianqiNoX6.scale_direct(a, t, v, true, true)  # 后面还要过目标 React
 		v *= XTianqiResist.mech_rate(logic if logic != null else XAlienBattle.active_logic(), a, t, "qiling:attack", type)  # T889（D511）：按攻击算的过抗性；溢出型来源侧已经过了
 	v *= XTianqiHorsemen.taken_mult(t)
 	return v

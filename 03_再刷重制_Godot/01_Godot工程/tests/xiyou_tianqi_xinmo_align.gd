@@ -126,11 +126,11 @@ func _f10() -> void:
 	var e: XEnemy = lg.enemies[0]
 	_check("f10.troop", int(lg.troop_id) == 901 and XGuardianRework.xinmo_on(lg), lg.troop_id)
 	_check("f10.rec", XGuardianRework.xinmo_floor(e) == 10 and str(e.data().get("name", "")) == "心魔" and int(e.data().get("_xinmo_guardian", 0)) == 72, [XGuardianRework.xinmo_floor(e), e.data().get("name"), e.data().get("_xinmo_guardian")])
-	_check("f10.hp_eq_guardian", g != null and absf(float(e.mhp) * XTianqiOpeningFold.param_mult(g, 0) - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
+	_check("f10.hp_eq_guardian", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 	_check("f10.hp_not_huge", float(e.mhp) < 1.0e8, e.mhp)
 	# T501 R2＋T996（D569）：enemy_hp_pct 改 80%、E5 拆仓库倍率同步 ÷2，心魔实际生命＝xinmo_hp × warehouse_hp_mult × 80%
 	var xt := XGuardianRework.xinmo_hp(10, 72, XState.current)
-	_check("f10.hp_pct80_e5", XTianqiBase.enemy_hp_pct() == 80 and absf(float(e.mhp) - floorf(xt * XTianqiOpeningFold.warehouse_hp_mult() * 0.8)) <= 2.0, [e.mhp, xt])
+	_check("f10.hp_pct80_e5", XTianqiBase.enemy_hp_pct() == 80 and absf(float(e.mhp) - floorf(xt * 0.5 * 0.8)) <= 2.0, [e.mhp, xt])
 	_check("f10.def_eq", g != null and int(e.param(3)) == int(g.param(3)) and int(e.param(5)) == int(g.param(5)), [e.param(3), e.param(5), g.param(3) if g else -1])
 	_check("f10.atk_eq", g != null and abs(int(roundf(float(e.param(2)) * XTianqiOpeningFold.param_mult(g, 2))) - int(g.param(2))) <= 2 and abs(int(roundf(float(e.param(4)) * XTianqiOpeningFold.param_mult(g, 4))) - int(g.param(4))) <= 2, [e.param(2), g.param(2) if g else -1])
 	_check("f10.output_eq", g != null and is_equal_approx(e.output_scale, g.output_scale) and is_equal_approx(e.output_scale, float(XTianqiBase.guardian_table("atk_scale", XGuardianRework.ATK_SCALE).get(10, XGuardianRework.ATK_SCALE[10]))), [e.output_scale, g.output_scale if g else -1])
@@ -169,7 +169,7 @@ func _resist() -> void:
 	var hr: Dictionary = e.passive_cache().harmRe
 	_check("f25.resist_table", not hr.is_empty() and hr.values().all(func(v): return is_equal_approx(float(v), want)), [hr, want])
 	_check("f25.resist_eq_guardian", g != null and hr == g.passive_cache().harmRe, [hr, g.passive_cache().harmRe if g else null])
-	_check("f25.hp_eq_guardian", g != null and absf(float(e.mhp) * XTianqiOpeningFold.param_mult(g, 0) - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
+	_check("f25.hp_eq_guardian", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 	var lg5 := _xinmo(5)
 	var e5: XEnemy = lg5.enemies[0]
 	_check("f5.no_shield", (e5.passive_cache().harmRe as Dictionary).values().all(func(v): return float(v) < 1.0e6), e5.passive_cache().harmRe)
@@ -183,7 +183,7 @@ func _f31() -> void:
 	_check("f31.floor", XGuardianRework.xinmo_floor(e) == 31 and XGuardianRework.params_floor(e) == 31)
 	_check("f31.def_eq_rescaled", g != null and int(e.param(3)) == int(g.param(3)) and int(e.param(5)) == int(g.param(5)), [e.param(3), e.param(5), g.param(3) if g else -1, g.param(5) if g else -1])
 	_check("f31.def_rescaled", int(e.param(3)) < int(XDB.rec("Enemies", 535).params[3]) * 2, [e.param(3), XDB.rec("Enemies", 535).params[3]])
-	_check("f31.hp_eq_guardian", g != null and absf(float(e.mhp) * XTianqiOpeningFold.param_mult(g, 0) - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
+	_check("f31.hp_eq_guardian", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 
 
 ## 滤招：18 层守层者带放逐 2599、吞魂术 915（吸血 10000%）不借；合成记录直接滤成长 6104、领域 6068，滤空补「攻击」
@@ -241,7 +241,7 @@ func _floor_map() -> void:
 	var e: XEnemy = lg.enemies[0]
 	var g := _guardian(10)
 	_check("floor_map.no_world", map > 0 and not e.has_meta(XGuardianRework.META_FLOOR), [map, e.get_meta(XGuardianRework.META_FLOOR, 0)])
-	_check("floor_map.hp_eq", g != null and absf(float(e.mhp) * XTianqiOpeningFold.param_mult(g, 0) - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
+	_check("floor_map.hp_eq", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 
 
 func _rollback() -> void:
