@@ -29,8 +29,8 @@
    "grant_skill_silence_all": "附带技能，每场 per_battle 次：敌方全体沉默 silence_turns 回合，我方全体下 free_turns 回合技能不耗魔法和 TP",
    "plague_stack": "命中叠「疫」：每次命中 per_hit 层，每回合受到攻击者物攻 atk_pct% 的伤害，最多 max_stacks 层，持续 turns 回合",
    "plague_can_crit": "「疫」层伤害可以暴击",
-   "extra_hits": "攻击次数 +value",
-   "combo_hit_ramp_pct": "同一次行动里每多打一段，后面的段伤害 +value%",
+   "extra_hits": "普攻攻击速度 +value×100%",
+   "combo_hit_ramp_pct": "普攻每多打一套，后续伤害 +value%",
    "overflow_hits_redirect": "击倒敌人时，把这次行动剩下的段转给另一个敌人",
    "single_action_dmg_pct": "本回合只出手一次时，这一次伤害 +value%",
    "ignore_def_pct": "这一击无视目标 value% 的防御",
@@ -57,7 +57,7 @@
    "star_moon": "每落 every_stars 颗星，下一颗换成「陨月」，伤害 ×mult",
    "star_pages": "落星是哪一系就记一页，集满 kinds 种不同的系时，敌方全体元素抗性 +value%（负数＝降低），turns 回合，然后清页",
    "random_unique": "揭开时从 pool 里随机刻上一条独有效果（other_weapons＝另外 12 把毕业武器）",
-   "single_skill_repeat": "单体技能 chance_pct% 几率再次释放（伤害 dmg_pct%）",
+   "single_skill_repeat": "单体伤害技能 chance_pct% 概率再射一次（伤害 dmg_pct%）",
    "skill_dmg_pct": "技能伤害 +value%",
    "execute_normal": "对生命低于 below_pct% 的普通敌人直接处决",
    "boss_low_hp_dmg_pct": "对首领生命低于 below_pct% 时伤害 +value%",
@@ -768,12 +768,12 @@
     {
      "code": "extra_hits",
      "value": 1,
-     "text": "攻击次数 +1"
+     "text": "普攻攻击速度 +100%"
     },
     {
      "code": "combo_hit_ramp_pct",
      "value": 5,
-     "text": "同一次行动里每多打一段，后面的段伤害 +5%"
+     "text": "普攻每多打一套，后续伤害 +5%（至多 +15%，仅对普攻生效）"
     }
    ],
    "true_extra": [
@@ -1104,7 +1104,7 @@
      "code": "single_skill_repeat",
      "chance_pct": 33,
      "dmg_pct": 50,
-     "text": "单体技能 33% 概率再射一次（伤害 50%）"
+     "text": "单体伤害技能 33% 概率再射一次（伤害 50%）"
     }
    ],
    "costs": [

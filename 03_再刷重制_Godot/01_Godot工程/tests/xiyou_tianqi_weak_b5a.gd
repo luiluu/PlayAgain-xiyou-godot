@@ -820,6 +820,9 @@ func _no_dragon() -> void:
 ## T900：智能选招手里两份凝神时先升龙霸，不拿醉拳把两份一起用掉；一份、升龙霸放不出、没戴、条目关着都不管
 func _chen_ai() -> void:
 	var lg := _logic([74, 1, 2])
+	for i in range(1, lg.enemies.size()):  # T990 修正 2609 喷火多敌全体占比后，4 敌场 AOE 总伤高于单体升龙霸；此处留单敌测凝神防醉拳抢放
+		lg.enemies[i].hp = 0.0
+		lg.enemies[i].add_new_state(1)
 	var a := _ready_actor(lg, 74, [2609, 2611, 2612, 2613, 2619], "w74")
 	var e: XEnemy = lg.enemies[0]
 	var ids := func() -> Array:

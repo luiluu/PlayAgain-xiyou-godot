@@ -86,13 +86,24 @@ func _seq_skill(scope: int) -> Dictionary:
 		var c: Dictionary = rec.duplicate(true)
 		c.mpCost = 0
 		c.tpCost = 0
+		for k in ["whole", "target"]:  # T977 红印不给技能加段：每条 ACTION EFFECT 写两遍，招内自带的第二段用来看转段
+			var out := []
+			for x in c.yepSeq.get(k, []):
+				out.append(x)
+				if str(x[0]).to_upper() == "ACTION EFFECT":
+					out.append(x)
+			c.yepSeq[k] = out
 		return c
 	return {}
 
 
 func _prep(lg: XBattleLogic, low: Array) -> void:
 	for e in lg.enemies:
+		if not low.has(e):
+			e.add_param(0, 1e6)  # 别的敌人要撑得住第一段，转过去才有人接
+			e.param_mark_dirty()
 		e.recover_all()
+		e.hp = e.mhp
 		e.shield = 0.0
 		e.immortal = false
 	for e in low:

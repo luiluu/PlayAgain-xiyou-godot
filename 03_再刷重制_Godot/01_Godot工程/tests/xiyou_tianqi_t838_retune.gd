@@ -84,7 +84,7 @@ func _run() -> void:
 	seed(20261217)
 	XGojo.unlock_override = 1
 	_check("defaults_on", XTianqiBase.TUNE_T838A and XTianqiBase.TUNE_T838B and XTianqiLedger.EQUIP_ELEM_CAP and XTianqiGear.ARMOR_FINAL
-		and XTianqiBreaker.ZHANFENG_HALF_HIT and XTianqiBreaker.DUNFENG_CRIT_CAP and XTianqiQiyinEffects.ZHIGE_T838 and XGojo.STAFF)
+		and XTianqiBreaker.DUNFENG_CRIT_CAP and XTianqiQiyinEffects.ZHIGE_T838 and XGojo.STAFF)
 	_skills()
 	_traits()
 	_ledger()
@@ -234,7 +234,7 @@ func _zhige() -> void:
 	var d_off := str(a.equips[0].description)
 	XTianqiQiyinEffects.ZHIGE_T838 = true
 	_check("zhige.off", int(fa2.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5 and fa2.has("extra_hits") and int(fa2.combo_hit_ramp_pct.value) == 5, fa2.keys())
-	_check("zhige.card", d_on.contains("各追 1 段") and d_on.contains("+1%") and not d_on.contains("攻击次数 +1") and d_off.contains("攻击次数 +1"), [d_on, d_off])
+	_check("zhige.card", d_on.contains("各追 1 段") and d_on.contains("+1%") and not d_on.contains("攻击速度 +100%") and d_off.contains("攻击速度 +100%"), [d_on, d_off])
 	# 读档重写：关掉开关后存档里的说明按旧文重写，再开回来又回新文；幂等
 	XTianqiQiyinEquip.describe(a.equips[0])  # 先回到新文
 	s.gear.append(a.equips[0].duplicate(true))
@@ -275,15 +275,13 @@ func _breaker() -> void:
 	var zf := XTianqiBreaker.make("zhanfeng", str(XTianqiBreaker.stage_of(dun)), s)
 	_check("zhanfeng.card", str(zf.get("description", "")).contains("多打的这一下伤害减半"), zf.get("description"))
 	s.gear.append(zf)
-	XTianqiBreaker.ZHANFENG_HALF_HIT = false
 	XTianqiBreaker.DUNFENG_CRIT_CAP = false
 	var n_off := XTianqiBreaker.refresh_desc(s)
 	var old_desc := str(zf.description)
-	XTianqiBreaker.ZHANFENG_HALF_HIT = true
 	XTianqiBreaker.DUNFENG_CRIT_CAP = true
 	var n_on := XTianqiBreaker.refresh_desc(s)
 	var n_again := XTianqiBreaker.refresh_desc(s)
-	_check("breaker.refresh", n_off >= 2 and n_on >= 2 and n_again == 0 and not old_desc.contains("减半") and str(zf.description).contains("减半"), [n_off, n_on, n_again])
+	_check("breaker.refresh", n_off >= 1 and n_on >= 1 and n_again == 0 and old_desc.contains("减半") and str(zf.description).contains("减半"), [n_off, n_on, n_again])
 	# 沉铁剑等别的破印兵器同名效果不动
 	var others := []
 	for w in XTianqiBreaker.all_weapons():
@@ -380,7 +378,6 @@ func _craft_preview() -> void:
 func _warehouses() -> void:
 	var s := _tq_state()
 	var mk := func() -> Array:
-		XTianqiBreaker.ZHANFENG_HALF_HIT = false
 		XTianqiBreaker.DUNFENG_CRIT_CAP = false
 		XTianqiQiyinEffects.ZHIGE_T838 = false
 		var out := [XTianqiBreaker.make("zhanfeng", "seal", s), XTianqiBreaker.make("dunfeng", "seal", s)]
@@ -389,14 +386,13 @@ func _warehouses() -> void:
 			XTianqiQiyinEffects.mark(it, m)
 			XTianqiQiyinEquip.describe(it)
 			out.append(it)
-		XTianqiBreaker.ZHANFENG_HALF_HIT = true
 		XTianqiBreaker.DUNFENG_CRIT_CAP = true
 		XTianqiQiyinEffects.ZHIGE_T838 = true
 		return out
 	var fresh := func(l: Array) -> Array:
 		return [str(l[0].description).contains("减半"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各追 1 段"), str(l[3].description).contains("各追 1 段")]
 	var old: Array = mk.call()
-	_check("wh.old_text", fresh.call(old) == [false, false, false, false], old.map(func(x): return x.description))
+	_check("wh.old_text", fresh.call(old) == [true, false, false, false], old.map(func(x): return x.description))
 	XWarehouse.create(s, "<仓库:999>")
 	s.warehouses["仓库"].items.weapon = old
 	XTianqiSave.after_load(s)
@@ -414,7 +410,7 @@ func _warehouses() -> void:
 	XStarWarehouse._gear = star2
 	_west_state()
 	XStarWarehouse.withdrawable_gear()
-	_check("wh.star_west_untouched", fresh.call(star2) == [false, false, false, false])
+	_check("wh.star_west_untouched", fresh.call(star2) == [true, false, false, false])
 	XState.current = s
 	XStarWarehouse.withdrawable_gear()
 	_check("wh.star_list", fresh.call(star2) == [true, true, true, true], fresh.call(star2))

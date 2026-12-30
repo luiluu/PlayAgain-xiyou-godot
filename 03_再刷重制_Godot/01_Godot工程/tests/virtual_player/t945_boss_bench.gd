@@ -48,7 +48,6 @@ func _run() -> void:
 	XDemonCrown.path_override = crown
 	XTianqiCombat.BOSS_UNIFIED = arm == "new"
 	XTianqiPlagueAlien.CLAMP_RESOURCES = arm == "new"
-	XTianqiAffixBattle.WEAPON_STEAL_CAP = arm == "new"
 	_load_done()
 	for ti in (teams_arg if not teams_arg.is_empty() else range(T945_TEAMS.size())):
 		for fl in floors:

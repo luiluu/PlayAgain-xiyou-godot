@@ -161,6 +161,8 @@ static func reason(s: XState, e: Dictionary) -> String:
 		return "圣诞限定"  # T798：活动件绑定存档，解了锁也不卖（排在锁定前，解锁后仍留下）
 	if str(e.get("name", "")).contains(XItemMarks.LOCK):
 		return "锁定"
+	if XGearSpend.is_reward(s, e):
+		return "任务奖励"
 	if XTianqiJinran.is_benming(s, e):
 		return "本命"  # 法宝浸染本命锁（T598 J2）：一键出售、挂机卖出、多选都留下
 	if XTianqi.active(s) and XTianqiWeakAffix.item_key(e) != "":

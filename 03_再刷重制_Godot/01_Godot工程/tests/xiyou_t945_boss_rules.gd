@@ -126,7 +126,7 @@ func _reflect(a: XActor, t: XEnemy) -> float:
 
 
 func _run() -> void:
-	_check("switch.default_on", XTianqiCombat.BOSS_UNIFIED and XTianqiPlagueAlien.CLAMP_RESOURCES and XTianqiAffixBattle.WEAPON_STEAL_CAP, null)
+	_check("switch.default_on", XTianqiCombat.BOSS_UNIFIED and XTianqiPlagueAlien.CLAMP_RESOURCES, null)
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
 	XEnemy.force_roll = 100.0
@@ -817,8 +817,7 @@ func _plague() -> void:
 ## 名刀饮血：普攻真放
 func _steal() -> void:
 	for affix in [false, true]:
-		for cap in [true, false]:
-			XTianqiAffixBattle.WEAPON_STEAL_CAP = cap
+		for cap in [true]:
 			var o := _open("mob")
 			var lg: XBattleLogic = o[0]
 			var a: XActor = lg.actors[3]
@@ -839,9 +838,8 @@ func _steal() -> void:
 			lg.act(a, XDB.skill_for(a, 344), t)
 			var pct := (a.hp - 1.0) / a.mhp * 100.0
 			print("STEAL affix=%s cap=%s 打 %d 回 %d＝最大生命 %.1f%%" % [affix, cap, was - t.hp, a.hp - 1.0, pct])
-			_check("steal.affix_%s_cap_%s" % [affix, cap], t.hp < was and (_near(pct, 20.0, 1e-2) if cap else pct > 25.0), pct)
+			_check("steal.affix_%s_cap_%s" % [affix, cap], t.hp < was and _near(pct, 10.0, 1e-2), pct)  # T978：一段普攻，两种吸血合占一份 10%
 			lg.end_battle(1)
-	XTianqiAffixBattle.WEAPON_STEAL_CAP = true
 
 
 ## T952 关闭时保留 T945 的 4892 元素增幅；开启后的御天光环由 xiyou_tianqi_state_live 实测。

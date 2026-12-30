@@ -349,7 +349,7 @@ func _all_abyss() -> void:
 			var no := str(XTianqiMerchant.draw(s, "collection", "", "recast"))
 			XAbyssMerchant.run(s).used = int(XAbyssMerchant.config().visitLimit)
 			var out := str(XTianqiMerchant.draw(s, "treasure", ""))
-			check("abyss.%d.refuse_text" % m, no == "深渊商人不出「再动」「再释放」词条。" and out == "本次交易次数已用尽。", [no, out])
+			check("abyss.%d.refuse_text" % m, no == "深渊商人不出「再动」「战技回响」「魔法回响」词条。" and out == "本次交易次数已用尽。", [no, out])
 		map.queue_free()
 		await get_tree().process_frame
 	# 33 张里 151、159、216 是故意留着没用的（不在切片，进不去）；能进的 30 张都打了

@@ -64,6 +64,8 @@ static func profile(a, rec: Dictionary) -> Dictionary:
 	if actor == SUKUNA and id == 10231 and not a.state_ids.has(XSukuna.DOMAIN):
 		return {"future": "sukuna", "setupActions": 0, "ongoingSkill": 10237, "ongoingRounds": 4}
 	if actor == MIRA and id == XMira.LIBERATE:
+		if XTianqiLedger.active():  # T990：启封不写死 10151，由黑龙态里最高分的伤害技定
+			return {"future": "mira", "setupActions": 0}
 		return {"future": "mira", "setupActions": 0, "followupSkill": 10151}
 	return {}
 
@@ -155,7 +157,7 @@ static func repeats(a, rec: Dictionary, base: int) -> int:
 	if XBattleLogic.is_item(rec):
 		return base
 	var id := int(rec.get("id", 0))
-	if XRaven.own(a) and id == XRaven.FEATHER:
+	if XRaven.own(a) and id == XRaven.FEATHER and not XTianqiLedger.active():  # 同 XRaven.repeats
 		base += maxi(0, floori(a.attack_times_add()))
 	if XYomiJingliu._j_action(a, rec):
 		return int(XYomiJingliu.J_REPEATS[id])

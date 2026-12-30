@@ -81,7 +81,6 @@
    "hrg_pct": 15,
    "recast_pct": 20,
    "lifesteal_per_hit_pct": 10,
-   "lifesteal_per_cast_pct": 20,
    "offense_uncapped": true
   },
   "regen": {

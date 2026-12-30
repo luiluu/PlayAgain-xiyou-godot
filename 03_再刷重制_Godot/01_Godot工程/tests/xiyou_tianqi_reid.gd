@@ -478,7 +478,7 @@ func _recast_logic(ids: Array, counter: Array) -> XBattleLogic:
 	var l := _logic(ids)
 	var a := _reid(l)
 	a.keep_unequippable = true
-	a.equips[1] = {"kind": "armor", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3, "tianqi_affixes": [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}]}
+	a.equips[1] = {"kind": "armor", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3, "tianqi_affixes": [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}]}
 	a.param_mark_dirty()
 	a.param_refresh()
 	a.recover_all()

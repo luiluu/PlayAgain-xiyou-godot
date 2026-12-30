@@ -756,7 +756,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 					ctx.main_hit = true
 				# 第一段命中时挂侵蚀（每招每目标只挂 1 次，翼刃连刺合计 +2）；后续段马上吃暴击与吸血
 				var eroded: Dictionary = ctx.eroded
-				if not eroded.has(t_iid) and t.is_alive() and (_knows(u, P_SPREAD) or id == THRUSTS):
+				if not XTianqiAttackLine.is_tail(logic) and not eroded.has(t_iid) and t.is_alive() and (_knows(u, P_SPREAD) or id == THRUSTS):
 					eroded[t_iid] = true
 					var add_n := THRUSTS_EROSION if id == THRUSTS else 1
 					add_erosion(logic, t, add_n, u)

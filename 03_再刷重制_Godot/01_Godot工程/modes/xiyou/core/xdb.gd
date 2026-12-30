@@ -409,6 +409,7 @@ static func map(map_id: int) -> Dictionary:
 		XTianqiOrbs.patch_map(map_id, _tables[key])  # 天启篇原作旧宝珠不再给：事件里给的换成同值宝珠残片（T518）
 		XTianqiJinranPool.patch_map(map_id, _tables[key])  # 启封大厅黑池 EV83（T603，开关 XTianqiJinran.ENABLED）
 		XTianqiWelfare.patch_map(map_id, _tables[key])
+		XTianqiHall.patch_map(map_id, _tables[key])  # 启封塔门进 20 层不再拦路（T988，开关 XTianqiHall.FLOOR20_FREE）
 		XTianqiWorkshop.patch_map(map_id, _tables[key])
 		XXmasRecords.patch_lobby_map(map_id, _tables[key])  # 圣诞活动大厅覆盖层路由（T796，仅西游档且在活动可见阶段）
 	return _tables[key] if _tables[key] != null else {}

@@ -509,7 +509,7 @@ func _record() -> void:
 ## 只认主段：再次释放挂上的不算（小A P1-1 的场景）；主段里夹着的派生、反击挂上的也不算
 func _record_extra() -> void:
 	var it := _make(8307)
-	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 	_put(a, 0, it)
 	_battle()
 	var sk := _skill(98961)
@@ -846,7 +846,7 @@ func _common() -> void:
 	a.recover_all()
 	# 再次释放：重放那一次不算出手，也不吃特效
 	var it := _make(8301)
-	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 	_put(a, 0, it)
 	_battle()
 	var replayed := 0
@@ -862,7 +862,7 @@ func _common() -> void:
 			bad.append(_why(l))
 	check("common.recast_not_counted", replayed > 0 and bad.is_empty(), [replayed, bad.slice(0, 2)])
 	it = _make(8309)
-	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+	XTianqiAffixRoll.set_affixes(it, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 	_put(a, 0, it)
 	_battle()
 	bad = []
@@ -1099,7 +1099,7 @@ func _ledger_entries() -> void:
 		check("book.counter_%s" % tag, book.is_empty() and lost.call(t) > 0.0, [book.values(), lost.call(t)])
 		# 再次释放：不记。真的再放出来那次，追加仍只按第一下折
 		_arena(8301)
-		XTianqiAffixRoll.set_affixes(a.equips[0], [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}])
+		XTianqiAffixRoll.set_affixes(a.equips[0], [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 		_battle()
 		var seen := false
 		for k in 200:

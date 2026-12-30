@@ -84,10 +84,9 @@ func _put(a: XActor, kind: String, id: int) -> Dictionary:
 
 func _times(a: XActor, on := true) -> float:
 	XTianqiLedger.NINE_OFF = on
-	XTianqiLedger.EQUIP_HITS = on  # T773：装备攻次封顶也一起关，只比九线停用这一项
 	a.read_touch()
-	var v := a.attack_times_add()
-	XTianqiLedger.EQUIP_HITS = true
+	var sp := XTianqiLedger.attack_times_split(a)  # T977：装备那份归装备池，这里把两份合起来看九线停用
+	var v: float = sp[0] + sp[1]
 	XTianqiLedger.NINE_OFF = true
 	return v
 
@@ -234,12 +233,12 @@ func _cat_again() -> void:
 	var L := FakeLogic.new()
 	var item := XDB.rec("Skills", 8)
 	var n0 := XCat.native_repeats(L, a, item)
-	_put(a, "armor", 3872)  # 符石「疾风骤雨」<AgainUseAll: 25%>，_float 恒 0 → 原来必 +1
+	_put(a, "armor", 3872)  # 符石「疾风骤雨」<AgainUseAll: 25%>，T977 起启封的剑技恒按本来的段数，停用开关开关都一样
 	var on := XCat.native_repeats(L, a, item)
 	XTianqiLedger.NINE_OFF = false
 	var off := XCat.native_repeats(L, a, item)
 	XTianqiLedger.NINE_OFF = true
-	_check("cat_again_use_off", on == n0 and off == n0 + 1, [n0, on, off])
+	_check("cat_again_use_off", on == n0 and off == n0, [n0, on, off])
 	L.free()
 
 

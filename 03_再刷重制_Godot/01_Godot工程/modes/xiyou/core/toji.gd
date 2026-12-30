@@ -499,13 +499,9 @@ static func begin(logic, u, skill: Dictionary, targets: Array) -> Array:
 	if not is_main(id) or targets.is_empty():
 		return []
 	var index := MAIN.find(id)
-	var whole := XTianqiAttackLine.toji_whole()  # T863：启封不加段，整套伤害提高
-	var extra := 0 if whole else maxi(0, floori(XTianqiAttackLine.attack_add(u, skill)))
-	var tail := [] if whole or index == 2 or not _tq() else XTianqiAttackLine.toji_tail(logic, u, skill)  # 释魂刀段数固定，不吃攻次
-	if whole:
-		action.line_mult = XTianqiAttackLine.toji_mult(logic, u, skill)
-	elif _tq():
-		extra += XTianqiQiyinEffects.seal_extra(logic, u, skill)  # T773 R1：段数在这里重建，红印补的段也从同一份装备攻次预算出
+	var extra := maxi(0, floori(XTianqiAttackLine.attack_add(u, skill)))  # T863：启封不加段（恒 0），攻击速度改成整套伤害提高
+	if _tq():
+		action.line_mult = XTianqiAttackLine.toji_mult(u)
 	var target = targets[0]
 	targets.clear()
 	action.merge({"extra": extra, "index": 0, "borrow": -1, "spear": false, "done": false})
@@ -538,7 +534,6 @@ static func begin(logic, u, skill: Dictionary, targets: Array) -> Array:
 		return out
 	targets.append(target)
 	action.extra = extra
-	action.tail = tail  # T838 R1／T863：最后几段是多打的，逐段比例
 	action.count = 5 + extra if index == 0 else (shihun_hits() if index == 2 else 1 + extra)
 	return out
 
@@ -564,14 +559,11 @@ static func effects(seq, args: Array) -> bool:
 		return true
 	action[done_key] = true
 	var total := _count(seq.user, int(seq.skill.id))
-	var tail: Array = action.get("tail", [])
 	for i in total:
 		var list: Array = seq.make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else seq.targets
 		if not list.any(func(t): return t != null and (t.is_alive() or XTianqiAttackLine.redirect(seq.logic, seq.user, seq.skill, t) != null)):
 			break
-		seq.force_rate = float(tail[i - total + tail.size()]) if i >= total - tail.size() else 0.0
 		seq._action_effect(args)
-	seq.force_rate = -1.0
 	return true
 
 
@@ -751,14 +743,19 @@ static func ai_profile(a, skill: Dictionary) -> Dictionary:
 	var id := int(skill.get("id", 0))
 	var si := SWITCH.find(id)
 	if si >= 0:
-		return {"followupSkill": MAIN[si], "setupActions": 1} if eligible_shape(a, si) and current_shape(a) != si else {}
+		if not eligible_shape(a, si) or current_shape(a) == si:
+			return {}
+		if _tq():  # T990：启封目标主招在冷却中不切；无冷却持久形态按长战 3 回合（同渡鸦）摊销，有冷却主招保持 1 回合
+			if a.cooldown_left(MAIN[si]) > 0:
+				return {}
+			var main_cd := int(XTianqiSkills.spec(MAIN[si]).get("cooldown", 0))
+			if main_cd <= 0:
+				return {"followupSkill": MAIN[si], "setupActions": 1, "duration": 3}
+		return {"followupSkill": MAIN[si], "setupActions": 1}
 	var index := MAIN.find(id)
 	if index < 0:
 		return {}
-	var whole := XTianqiAttackLine.toji_whole()  # T863：同 begin
-	var extra := 0 if whole else maxi(0, floori(XTianqiAttackLine.attack_add(a, skill)))
-	if _tq() and not whole:
-		extra += XTianqiQiyinEffects.seal_extra(XAlienBattle.active_logic(), a, skill)  # T773 R1：同 begin
+	var extra := maxi(0, floori(XTianqiAttackLine.attack_add(a, skill)))  # T863：同 begin
 	var awake: bool = knows(a, AWAKENING) and a.state_ids.has(XBlackFlash.STATE) \
 		and int(XBlackFlash._temp.get(a, {}).get("expires", -1)) >= XBlackFlash.round
 	var hits := float(5 + extra + (1 if awake else 0)) if index == 0 else float(shihun_hits()) if index == 2 else 1.0 + extra * 0.2  # T644：释魂刀段数同实战（天启篇 2，西游 1）

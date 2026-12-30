@@ -228,7 +228,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		ops.append({"op": "set", "field": "mode", "value": "magical"})
 		if knows(a, DOUBLE):
 			ops.append({"op": "mul", "field": "skillMultiplier", "value": 0.555})
-		if knows(a, SPREAD) and for_one(item) and b != primary:
+		if knows(a, SPREAD) and for_one(item) and b != primary and (not _tq() or mine):
 			ops.append({"op": "mul", "field": "skillMultiplier", "value": _spread_rate(a)})
 	if relic(a) and not _tq() and not XBattleLogic.is_item(item) and int(item.get("damage", {}).get("type", 0)) > 0:  # 天启篇：天梭结算 ×1.99 去掉
 		ops.append({"op": "mul", "field": "settlementMultiplier", "value": 1.99 * (float(frame.get("glow", 1.0)) if mine else 1.0)})
@@ -1773,3 +1773,15 @@ static func relic_params(item: Dictionary) -> Array:
 ## yunRelicItem：织神天梭（防具，底子 7935）
 static func relic_item(item) -> bool:
 	return item is Dictionary and item.has("etypeId") and int(item.get("base", item.get("id", 0))) == RELIC
+
+
+## T990：启封山河击 10282 存伤爆发（bank）估伤倍率（只读）；攒满等于本体一段（不吃双针 0.555 折损），西游档恒 1.0
+static func mountain_bank_mult(a, rec: Dictionary) -> float:
+	if not _tq() or not XTianqiBase.TUNE_T935 or XBattleLogic.is_item(rec) or int(rec.get("id", 0)) != MOUNTAIN:
+		return 1.0
+	var d := _ai_data(a)
+	if int(d.get("key", -1)) != 0 or float(d.get("bank", 0.0)) <= 0.0:
+		return 1.0
+	var rate := clampf(float(d.bank) / maxf(1.0, float(a.mhp) * BANK_CAP), 0.0, 1.0)
+	var base_mult := 2.0 * 0.555 if own(a) and knows(a, DOUBLE) else 1.0
+	return 1.0 + rate / base_mult

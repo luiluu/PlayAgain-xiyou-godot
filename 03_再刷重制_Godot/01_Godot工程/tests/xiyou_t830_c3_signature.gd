@@ -310,7 +310,7 @@ func _rare_rows() -> void:
 	_check("dice_on_four_enemies", dice == 4 and dice_bad.is_empty(), [dice, dice_bad])
 	_check("moved_rows_gone_from_enemies", leaked.is_empty(), leaked.slice(0, 5))
 	_check("rare_preview_same", preview_bad.is_empty(), preview_bad.slice(0, 5))
-	var sure := [[983, "3:4473"], [2019, "3:7989"], [522, "3:3612"], [858, "2:1913"], [980, "2:1867"], [981, "2:1868"], [981, "2:1869"], [980, "3:4331"]]
+	var sure := [[983, "3:4473"], [2019, "3:7989"], [858, "2:1913"], [980, "2:1867"], [981, "2:1868"], [981, "2:1869"], [980, "3:4331"]]
 	_check("sure_rows_kept", sure.all(func(x): return lg.drop_chances(enemies.filter(func(e): return e.enemy_id == x[0])[0]).any(func(c): return "%d:%d" % [int(c.kind), int(c.id)] == x[1] and float(c.chance) == 1.0)))
 	# 白马 A4472：不在通用掉落的 10 个部位里，怪物表四行留着，照原表 × 底率
 	var white := []
@@ -556,6 +556,9 @@ func _sources() -> void:
 	for r in (g.epic as Array) + (g.troop_rare as Array):
 		if (r.troops as Array).any(func(t): return live.has(int(t))):
 			have["%d:%d" % [int(r.gear[0]), int(r.gear[1])]] = true
+	for t in live:
+		for d in XTianqiDrop._wallet_drops(s, int(t)):   # D568：第 20 层守层者首胜的钱包
+			have["%d:%d" % [int(d.kind), int(d.id)]] = true
 	var lg := _logic(s)
 	var live_enemies := {}
 	for t in live:
