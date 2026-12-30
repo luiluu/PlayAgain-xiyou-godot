@@ -251,7 +251,7 @@ static func after_action(logic, u) -> Array:
 		if int(r.fervor) >= need:
 			r.fervor = 0
 			again.append(e)
-			_say(f, "%s战意满了：立刻再动！" % e.display_name())
+			_say(f, "%s战意满了：再次行动！" % e.display_name())
 			if int(r.idx) >= 2:
 				_cleanse_one(logic, f, e)  # 战意化形：再动时清掉自己一个减益
 			if int(r.idx) >= 3:

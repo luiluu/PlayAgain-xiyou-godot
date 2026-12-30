@@ -196,7 +196,7 @@
   },
   {
    "key": "chuanyunnu", "name": "穿云弩", "wtype": 7, "direction": 6, "base_id": 1408, "element": 1,
-   "desc": "受疗、护盾效果 +10%\n主动命中时附加当前护盾 25% 的稳定伤害（上限不超过自身主攻 50%）",
+   "desc": "受疗、护盾效果 +10%\n主动命中附加当前护盾 25% 伤害（不浮动、不暴击；上限自身主攻 50%）",
    "effects": [
     {"code": "heal_shield_taken", "value": 10},
     {"code": "shield_bonus_dmg", "shield_pct": 25, "atk_cap_pct": 50}
