@@ -1173,7 +1173,7 @@ func _establish_extra_mult(a: XBattler, rec: Dictionary) -> float:
 	return 1.0 + extra
 
 
-## T998/T1003：单个无法行动状态对自身造成的下回合起丢动回数（auto=2 扣掉当回合末的 1 回合；auto=1 因 fresh_self_state 跳过本行动末，直接按 turns 算）
+## T998/T1003：单个无法行动状态对自身造成的下回合起丢动回数（auto=2 扣掉当回合末的 1 回合；auto=1 仅 turns==1 走 fresh_self_state 跳过本行动末，turns>=2 当行动末扣 1）
 static func _stun_state_turns(st_id: int, resist: Array) -> int:
 	if st_id <= 1 or resist.has(st_id):
 		return 0
@@ -1185,7 +1185,7 @@ static func _stun_state_turns(st_id: int, resist: Array) -> int:
 	if auto == 2 and turns >= 2:
 		return turns - 1
 	if auto == 1 and turns >= 1:
-		return turns
+		return 1 if turns == 1 else turns - 1
 	return 0
 
 
@@ -1465,12 +1465,24 @@ func _preview_raw_hit(sub_rec: Dictionary, o: XBattler, raw: float) -> float:
 	return normal * (1.0 - p + p * maxf(1.0, float(detail.criticalIf))) * hit * _establish_extra_mult(actor, sub_rec)
 
 
-## T998：启封 skill_rework.json follow 链（如 47 酒剑仙 1200→1205→1206）与 182 咩咩子收尾派生的目标级追加伤害
+## T998/T1003：启封 skill_rework.json follow 链（如 47 酒剑仙 1200→1205→1206）与 182 咩咩子收尾派生的目标级追加伤害
+## 一次选招里按「招＋主目标（＋活敌集合＋视图）」缓存（返回只读字典，调用方不可写入）
 var _in_extra_est := false
+var _tq_extra_cache := {}
+var _tq_follow_cache := {}
 func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictionary:
 	var out := {}
 	if not tq_on() or is_item(rec) or _in_extra_est or foes.is_empty() or not (actor is XActor):
 		return out
+	var sid := int(rec.get("id", 0))
+	var aid_iid := actor.get_instance_id()
+	var mid := main.get_instance_id() if main != null else 0
+	var fkey := ""
+	for f in foes:
+		fkey += ",%d" % f.get_instance_id()
+	var key := "%d|%d|%d|%d|%s" % [aid_iid, sid, mid, _view, fkey]
+	if _tq_extra_cache.has(key):
+		return _tq_extra_cache[key]
 	_in_extra_est = true
 	if XTianqiMiemiezi.own(actor):
 		var mm_add := XTianqiMiemiezi.ai_derived(logic, actor, rec, main, foes, Callable(self, "_preview_raw_hit"))
@@ -1479,11 +1491,17 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 	var xtqs = logic.get_meta("xtqs", {})
 	var follow_used := xtqs is Dictionary and int(xtqs.get("used", {}).get(actor, -1)) == int(logic.turn)
 	if not follow_used and int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
-		var cands := XTianqiSkills._follow_of(actor, rec)
-		cands = XTianqiWeakB1B.drop_follow(logic, actor, rec, XTianqiWeakStock.mask(logic, actor, cands))
-		cands = XTianqiWeakB3B.follow(logic, actor, rec, cands)
-		cands = XTianqiWeakB5A.follow(logic, actor, rec, cands)
-		cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, actor, c[0]))
+		var fckey := "%d|%d|%d" % [aid_iid, sid, _view]
+		var cands: Array
+		if _tq_follow_cache.has(fckey):
+			cands = _tq_follow_cache[fckey]
+		else:
+			cands = XTianqiSkills._follow_of(actor, rec)
+			cands = XTianqiWeakB1B.drop_follow(logic, actor, rec, XTianqiWeakStock.mask(logic, actor, cands))
+			cands = XTianqiWeakB3B.follow(logic, actor, rec, cands)
+			cands = XTianqiWeakB5A.follow(logic, actor, rec, cands)
+			cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, actor, c[0]))
+			_tq_follow_cache[fckey] = cands
 		var rem := 1.0
 		for c in cands:
 			var rate := clampf(float(c[1]), 0.0, 1.0)
@@ -1505,6 +1523,7 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 				if t_rate > 0.0 and not nxt.is_empty():
 					_accum_follow_cast(out, nxt, main, foes, prob * t_rate)
 	_in_extra_est = false
+	_tq_extra_cache[key] = out
 	return out
 
 

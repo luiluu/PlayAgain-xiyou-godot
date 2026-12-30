@@ -3653,7 +3653,7 @@
   "2529": {"name": "日月", "effects_remove": true, "note_remove": ["passiveHarmRi", "passiveCrHarmRi", "Element Amplify \\d+", "passiveELUP\\d+", "SelfElemRate", "SelfPhysRate", "ShieldEffect", "DepassiveHarmRe\\d+"], "note_add": "", "state_note": "", "traits": []},
   "2525": {"name": "神秘成圣", "effects_remove": true, "note_remove": ["passiveHarmRi", "passiveCrHarmRi", "Element Amplify \\d+", "passiveELUP\\d+", "SelfElemRate", "SelfPhysRate", "ShieldEffect", "DepassiveHarmRe\\d+"], "note_add": "", "state_note": "", "traits": []},
   "2540": {"name": "{153}回蓝", "traits": [], "state_note": ""},
-  "10826": {"name": "趴下", "turns": 2, "auto": 1, "state_note": "无法行动"},
+  "10826": {"name": "趴下", "turns": 3, "auto": 2, "state_note": "无法行动", "_note": "T1003：原 turns=2, auto=1 在放完当行动末即扣 1（fresh_self_state 只保护 maxTurns==1），实测只趴 1 回合；改为 auto=2, turns=3，当回合末 3→2、下 2 回合不能动并在第 3 回合末解除，对齐卡面「趴下 2 回合」"},
   "2542": {"name": "所有伤害50%", "effects_remove": true, "note_remove": ["passiveHarmRi", "passiveCrHarmRi", "Element Amplify \\d+", "passiveELUP\\d+", "SelfElemRate", "SelfPhysRate", "ShieldEffect", "DepassiveHarmRe\\d+"], "note_add": "", "state_note": "", "traits": []},
   "2544": {"name": "剑终伤", "effects_remove": true, "note_remove": ["passiveHarmRi", "passiveCrHarmRi", "Element Amplify \\d+", "passiveELUP\\d+", "SelfElemRate", "SelfPhysRate", "ShieldEffect", "DepassiveHarmRe\\d+"], "note_add": "", "state_note": "", "traits": []},
   "2545": {"name": "太刀终伤", "effects_remove": true, "note_remove": ["passiveHarmRi", "passiveCrHarmRi", "Element Amplify \\d+", "passiveELUP\\d+", "SelfElemRate", "SelfPhysRate", "ShieldEffect", "DepassiveHarmRe\\d+"], "note_add": "", "state_note": "", "traits": []},
