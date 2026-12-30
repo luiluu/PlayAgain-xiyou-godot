@@ -75,6 +75,11 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(tried(3, 0.2), (['过线'], []))
         self.assertEqual(tried(1, 0.7), (['不过线'], ['hp_half']))
         self.assertEqual(tried(2, 0.7), (['待判'], ['hp_pending']))
+        seeds = [rows(10, 9, 8, half=2, pend=[['skill:1', 0.3], ['skill:2', -0.1]]) for _ in range(3)]
+        seeds[0][0].update(trial=2, trial_phi=None, trial_why=['action|skill:1 branch_mismatch'])
+        said = m.judge([cell('up', 22, 'jianxian', seeds)])[1][0]
+        self.assertIn('branch_mismatch', str(said))
+        self.assertIn('30%', str(said))
 
     def test_instant_kill(self):
         """核查的坏例：9 胜 1 负，三个败场分别在第 1、2、3 回合全灭"""

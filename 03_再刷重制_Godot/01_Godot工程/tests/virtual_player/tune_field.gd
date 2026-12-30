@@ -117,16 +117,19 @@ func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Arr
 		errors.append("prepare_failed")
 		return {}
 	var g: Dictionary = r.hp_audit.get("gate", {})
+	var pend: Array = r.hp_audit.get("entries", []).filter(func(e): return str(e.tag) == XTianqiHpAudit.PENDING and float(e.loss) != 0.0)   # 拆不清的入口和它占开场血几成（负的是回血）
 	var tr := {}
 	if trial and not bool(r.aborted) and g.get("verdict", "") == AT.WAIT50:
 		trial = false   # 每条只试一场
+		bench.max_turns = target   # 试测只数目标回合内的掉血，后面不用打
 		tr = bench._hp_trial(func(): return make.call().state, f, line, fs, r, (func(): return _column(make.call().state, arg.split("."), diff, fs)) if kind == "co" else Callable())
 	# 狂暴格把血放大了一千倍，掉血比例没意义，half 一律记 0
 	return {"i": idx, "team": t.team, "helper": t.helper, "line": line, "won": int(r.won), "lost": int(r.lost), "timeout": int(r.timeout), "aborted": int(bool(r.aborted)),
 		"turns": r.turns, "deaths": r.deaths, "falls": r.falls_total, "ehp": r.enemy_hp0, "left": r.enemy_hp_left_pct, "php": r.party_hp0,
 		"half": 0 if kind == "en" else {AT.REPORT: 1, AT.WAIT50: 2}.get(g.get("verdict", ""), 0),
 		"trial": 0 if tr.is_empty() else {AT.REPORT: 1, AT.WAIT50: 2}.get(tr.gate.verdict, 3), "trial_phi": tr.get("gate", {}).get("hi"), "trial_turns": tr.get("turns_by_level", []),
-		"trial_why": tr.get("entries", []).filter(func(e): return not bool(e.split.ok)).map(func(e): return str(e.split.reason)),
+		"trial_why": tr.get("entries", []).filter(func(e): return not bool(e.split.ok)).map(func(e): return "%s %s" % [e.entry, e.split.reason]),
+		"pend": pend.map(func(e): return [str(e.key), snappedf(float(e.loss) / maxf(1.0, float(r.hp_audit.get("open_anchor", 1.0))), 0.0001)]),
 		"phi": g.get("known", 0.0), "audit_bad": int(r.hp_audit.get("recon_bad", 0)),
 		"fallback": rep.fallback, "empty": rep.empty, "scrolls": rep.scrolls, "enrage": enr}
 

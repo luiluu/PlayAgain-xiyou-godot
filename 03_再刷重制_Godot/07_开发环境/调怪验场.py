@@ -148,7 +148,9 @@ def summary(rows):
     return {'n': n, 'wins': len(won), 'win': 100 * len(won) / n if n else 0.0, 'turns': stat.median(won) if won else None,
             'all_turns': won, 'aborted': len(rows) - n, 'timeout': sum(r['timeout'] for r in live),
             'instant': sum(not r['won'] and r['turns'] <= 3 for r in live), 'half': sum(r['half'] == 1 for r in live), 'pending': sum(r['half'] == 2 for r in live),
-            'trial': [(r['trial'], r['trial_phi']) for r in live if r.get('trial')]}
+            'trial': [(r['trial'], r['trial_phi']) for r in live if r.get('trial')],
+            'why': [w for r in live if r.get('trial') == 2 for w in r.get('trial_why', [])],
+            'pend': max((sum(x for _, x in r.get('pend', []) if x > 0) for r in live if r['half'] == 2), default=0)}
 
 
 def turn_range(diff, f):
@@ -225,7 +227,7 @@ def judge(cells):
         if hp == 1:
             say('hp_half', '%d/%d 场里跟着血量走的掉血超过一半%s' % (s['half'], s['n'], ''.join('，试测拆出 %.0f%%' % (100 * p) for v, p in s['trial'] if v == 1)))
         if hp == 2:
-            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判（%s）' % (s['pending'], s['n'], '补过试测，还是拆不开' if s['trial'] else '没补试测'))
+            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判（%s）' % (s['pending'], s['n'], ('补过试测，还是拆不开：' + '、'.join(s['why'][:3]) if s['trial'] else '没补试测') + '；拆不清的入口实扣最多占开场血 %.0f%%，只供参考' % (100 * s['pend'])))
         if s['instant'] and c['kind'] in ('up', 'ca', 'co'):
             say('instant_kill', '%d 场 3 回合内全灭' % s['instant'])
         if s['aborted']:
