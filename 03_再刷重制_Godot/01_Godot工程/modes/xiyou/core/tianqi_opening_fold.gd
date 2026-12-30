@@ -10,6 +10,10 @@ const META_UNIFIED_FINAL := "tq_enemy_line_final"
 
 ## 独立可回退开关（一类一个开关；false＝回退为原版开场 buff 且不乘折算表）
 static var E1_1460_OFF := true
+static var A5_DOMAIN_OFF := true
+
+const A5_DOMAIN_EVENTS := [1396, 1397, 1398, 1399, 1400, 1404]
+const A5_DOMAIN_SKILLS := [6067, 6068, 6069, 6070, 6071]
 
 static var _cache: Dictionary = {}
 static var _by_key: Dictionary = {}
@@ -40,7 +44,12 @@ static func data() -> Dictionary:
 static func _enabled_part(key: String) -> bool:
 	match key:
 		"E1": return E1_1460_OFF
+		"A5": return A5_DOMAIN_OFF
 	return false
+
+
+static func a5_domain_off(logic) -> bool:
+	return A5_DOMAIN_OFF and logic != null and logic.state != null and XTianqi.active(logic.state) and not EXEMPT_TROOPS.has(int(logic.troop_id))
 
 
 static func apply_troop(logic) -> void:
@@ -104,5 +113,8 @@ static func intercept(logic, c: Dictionary):
 		if code == 339 and p.size() >= 3 and int(p[0]) == 0 and int(p[2]) == 8111:
 			return true
 		if code == 333 and p.size() >= 3 and int(p[1]) == 0 and int(p[2]) == 1460:
+			return true
+	if A5_DOMAIN_OFF:
+		if code == 339 and p.size() >= 3 and int(p[0]) == 0 and A5_DOMAIN_SKILLS.has(int(p[2])):
 			return true
 	return null

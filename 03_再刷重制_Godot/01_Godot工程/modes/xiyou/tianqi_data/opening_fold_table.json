@@ -7,6 +7,7 @@
     826
   ],
   "stages": [
+    "A5",
     "E1"
   ],
   "e1_addon_method": "按每只怪常用伤害招（actions 中 damage.type 1/5）以权重×段数×单段伤害加权折算 1460 附伤 (atk+mat) 进攻倍率，并按原单招峰值封顶（折后单招不超原含 1460 峰值），取整数百分比。",
@@ -1908,13 +1909,15 @@
       "enemy_id": 860,
       "troop_id": 125,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.01,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -1923,6 +1926,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -1930,13 +1940,15 @@
       "enemy_id": 858,
       "troop_id": 126,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.01,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -1945,6 +1957,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -5516,13 +5535,15 @@
       "enemy_id": 745,
       "troop_id": 661,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5531,6 +5552,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -5843,16 +5871,40 @@
       }
     },
     {
+      "enemy_id": 871,
+      "troop_id": 747,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1398_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
       "enemy_id": 872,
       "troop_id": 748,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.08,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.35,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5861,6 +5913,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -5868,13 +5927,15 @@
       "enemy_id": 873,
       "troop_id": 749,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.12,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.4,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5883,6 +5944,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -5890,13 +5958,15 @@
       "enemy_id": 874,
       "troop_id": 750,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.11,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.3875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5905,6 +5975,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -5912,13 +5989,15 @@
       "enemy_id": 875,
       "troop_id": 751,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.08,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.35,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5927,6 +6006,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -5934,13 +6020,15 @@
       "enemy_id": 876,
       "troop_id": 752,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.02,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.275,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5949,6 +6037,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -5956,13 +6051,15 @@
       "enemy_id": 877,
       "troop_id": 753,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.02,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.275,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5971,6 +6068,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -5978,13 +6082,15 @@
       "enemy_id": 878,
       "troop_id": 754,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.05,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.3125,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -5993,6 +6099,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -6000,13 +6113,15 @@
       "enemy_id": 879,
       "troop_id": 755,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.1,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.375,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6015,6 +6130,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6022,13 +6144,15 @@
       "enemy_id": 880,
       "troop_id": 756,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.02,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.275,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6037,6 +6161,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6044,13 +6175,15 @@
       "enemy_id": 881,
       "troop_id": 757,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.1,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.375,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6059,6 +6192,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6066,13 +6206,15 @@
       "enemy_id": 882,
       "troop_id": 758,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.06,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.325,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6081,6 +6223,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6088,13 +6237,15 @@
       "enemy_id": 883,
       "troop_id": 759,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.01,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6103,6 +6254,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6110,12 +6268,14 @@
       "enemy_id": 884,
       "troop_id": 760,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.0,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
-        "E1_1460_dr"
+        "E1_1460_dr",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6124,6 +6284,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6131,13 +6298,15 @@
       "enemy_id": 885,
       "troop_id": 761,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.08,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.35,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6146,6 +6315,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6153,13 +6329,15 @@
       "enemy_id": 886,
       "troop_id": 761,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6168,6 +6346,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6175,13 +6360,15 @@
       "enemy_id": 887,
       "troop_id": 762,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.09,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.3625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6190,6 +6377,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6197,13 +6391,15 @@
       "enemy_id": 888,
       "troop_id": 763,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6212,6 +6408,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6219,13 +6422,15 @@
       "enemy_id": 889,
       "troop_id": 764,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.01,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6234,6 +6439,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6241,13 +6453,15 @@
       "enemy_id": 890,
       "troop_id": 765,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.06,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.325,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6256,6 +6470,519 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 892,
+      "troop_id": 766,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 895,
+      "troop_id": 769,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 896,
+      "troop_id": 770,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 898,
+      "troop_id": 772,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 899,
+      "troop_id": 773,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 900,
+      "troop_id": 774,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 901,
+      "troop_id": 775,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 902,
+      "troop_id": 776,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 903,
+      "troop_id": 777,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 904,
+      "troop_id": 778,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 905,
+      "troop_id": 779,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 906,
+      "troop_id": 780,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 907,
+      "troop_id": 781,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 908,
+      "troop_id": 782,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 909,
+      "troop_id": 783,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 910,
+      "troop_id": 784,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 911,
+      "troop_id": 785,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 912,
+      "troop_id": 786,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 913,
+      "troop_id": 787,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 914,
+      "troop_id": 787,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 915,
+      "troop_id": 788,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 916,
+      "troop_id": 789,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 917,
+      "troop_id": 790,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6263,13 +6990,15 @@
       "enemy_id": 918,
       "troop_id": 791,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6278,6 +7007,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6285,13 +7021,15 @@
       "enemy_id": 919,
       "troop_id": 792,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6300,6 +7038,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6307,13 +7052,15 @@
       "enemy_id": 920,
       "troop_id": 793,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6322,6 +7069,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6329,13 +7083,15 @@
       "enemy_id": 921,
       "troop_id": 794,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.05,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.3125,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6344,6 +7100,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6351,13 +7114,15 @@
       "enemy_id": 923,
       "troop_id": 795,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6366,6 +7131,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6373,13 +7145,15 @@
       "enemy_id": 924,
       "troop_id": 796,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6388,6 +7162,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6395,13 +7176,15 @@
       "enemy_id": 925,
       "troop_id": 797,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6410,6 +7193,769 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 872,
+      "troop_id": 798,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 114,
+      "troop_id": 798,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 873,
+      "troop_id": 799,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 121,
+      "troop_id": 799,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 874,
+      "troop_id": 800,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 128,
+      "troop_id": 800,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 875,
+      "troop_id": 801,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 129,
+      "troop_id": 801,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 876,
+      "troop_id": 802,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 181,
+      "troop_id": 802,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 877,
+      "troop_id": 803,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 192,
+      "troop_id": 803,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 878,
+      "troop_id": 804,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 202,
+      "troop_id": 804,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 879,
+      "troop_id": 805,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 523,
+      "troop_id": 805,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 880,
+      "troop_id": 806,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 524,
+      "troop_id": 806,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 881,
+      "troop_id": 807,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 525,
+      "troop_id": 807,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 882,
+      "troop_id": 808,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 526,
+      "troop_id": 808,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 883,
+      "troop_id": 809,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 527,
+      "troop_id": 809,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 884,
+      "troop_id": 810,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 528,
+      "troop_id": 810,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 887,
+      "troop_id": 811,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 531,
+      "troop_id": 811,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 888,
+      "troop_id": 812,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 532,
+      "troop_id": 812,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 889,
+      "troop_id": 813,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 533,
+      "troop_id": 813,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 890,
+      "troop_id": 814,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 534,
+      "troop_id": 814,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6417,13 +7963,15 @@
       "enemy_id": 869,
       "troop_id": 816,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.01,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6432,6 +7980,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6439,13 +7994,15 @@
       "enemy_id": 870,
       "troop_id": 817,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.01,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2625,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6454,6 +8011,13 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6461,13 +8025,16 @@
       "enemy_id": 850,
       "troop_id": 818,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.03,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.571428,
+      "atk_mult": 1.2875,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
         "E1_1460_dr",
-        "E1_1460_addon"
+        "E1_1460_addon",
+        "A5_ce1397_dr",
+        "A5_ce1399_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6476,6 +8043,79 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 935,
+      "troop_id": 825,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 960,
+      "troop_id": 830,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 961,
+      "troop_id": 831,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     },
@@ -6483,12 +8123,14 @@
       "enemy_id": 2001,
       "troop_id": 2001,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.0,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
-        "E1_1460_dr"
+        "E1_1460_dr",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6497,6 +8139,302 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2002,
+      "troop_id": 2002,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2003,
+      "troop_id": 2003,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2004,
+      "troop_id": 2004,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2010,
+      "troop_id": 2010,
+      "floor": 0,
+      "hp_mult": 1.25,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.25,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.0
+        }
+      }
+    },
+    {
+      "enemy_id": 2011,
+      "troop_id": 2011,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2012,
+      "troop_id": 2012,
+      "floor": 0,
+      "hp_mult": 1.25,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.25,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.0
+        }
+      }
+    },
+    {
+      "enemy_id": 2013,
+      "troop_id": 2013,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2014,
+      "troop_id": 2014,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2015,
+      "troop_id": 2015,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2016,
+      "troop_id": 2016,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2014,
+      "troop_id": 2017,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2017,
+      "troop_id": 2018,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2013,
+      "troop_id": 2019,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -6504,12 +8442,14 @@
       "enemy_id": 2018,
       "troop_id": 2020,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.0,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
-        "E1_1460_dr"
+        "E1_1460_dr",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6518,6 +8458,35 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2019,
+      "troop_id": 2021,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -6525,12 +8494,14 @@
       "enemy_id": 2020,
       "troop_id": 2022,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.0,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
-        "E1_1460_dr"
+        "E1_1460_dr",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6539,6 +8510,35 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2021,
+      "troop_id": 2023,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
         }
       }
     },
@@ -6546,12 +8546,14 @@
       "enemy_id": 2022,
       "troop_id": 2024,
       "floor": 0,
-      "hp_mult": 2.0,
-      "atk_mult": 1.0,
-      "def_mult": 1.0,
-      "agi_mult": 1.0,
+      "hp_mult": 3.125,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
       "sources": [
-        "E1_1460_dr"
+        "E1_1460_dr",
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
       ],
       "parts": {
         "E1": {
@@ -6560,6 +8562,150 @@
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
+        },
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2023,
+      "troop_id": 2025,
+      "floor": 0,
+      "hp_mult": 1.5625,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.5625,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.25
+        }
+      }
+    },
+    {
+      "enemy_id": 2024,
+      "troop_id": 2026,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2016,
+      "troop_id": 2026,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2015,
+      "troop_id": 2026,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2025,
+      "troop_id": 2027,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1397_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
+        }
+      }
+    },
+    {
+      "enemy_id": 2027,
+      "troop_id": 2029,
+      "floor": 0,
+      "hp_mult": 1.785714,
+      "atk_mult": 1.25,
+      "def_mult": 1.25,
+      "agi_mult": 1.25,
+      "sources": [
+        "A5_ce1396_dr",
+        "A5_ce1404_dr",
+        "A5_domain_buff1"
+      ],
+      "parts": {
+        "A5": {
+          "hp": 1.785714,
+          "atk": 1.25,
+          "def": 1.25,
+          "agi": 1.25,
+          "hp_dr": 1.428571
         }
       }
     }
