@@ -5,8 +5,10 @@
 
 数据先过一遍真的云端收数（云端量数.collect：删中文、空 rows 判失败），再包成 merged.json 喂进去，跟正式收回来的一个样。
 """
+import contextlib
 import copy
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -26,7 +28,7 @@ def load(name):
 
 CLOUD, BENCH, SUM = load('云端量数'), load('重量台子'), load('重量汇总')
 SPEC = SUM.SPEC
-PF = {'ok': True, 'allow_pre_merge': False, 'missing': [], 'details': {'t977_speed': True, 't978_echo': True}}
+PF = {'ok': True, 'allow_pre_merge': False, 'missing': [], 'details': {k: True for k in ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')}}
 TIERS = {1: 'strong', 9: 'weak', 30: 'weak', 104: 'strong', 106: 'strong', 117: 'strong', 168: 'super', 171: 'super', 176: 'super'}
 WEAK_WAN = {9: 97, 30: 123}  # 30 贴着弱者上沿，两个种子判不准
 
@@ -86,7 +88,7 @@ def bundle():
             d('special', 'abyss_w3_mofeng', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1870, actor=3, skills=[1, 2], triggers=4, triggers_extra3=4, turns=12),
             d('special', 'abyss_w3_dragon_bite', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1860, bite_to_self_ratio=0.2, bite_of_cap_base=0.2, bite_worst_no_clash=0.2, clash_max=1.3, bite_off=0,
               mates_to_self_ratio=3.0, field=[9, 168]),
-            d('special', 'abyss_w3_aegis', 'aegis_cap_limit', 2, 2, 1.0, weapon_id=1867, aegis_saves=2, max_per_actor=1, saves_by_actor={'1': 1}, plain_off=2, plain_ratio=1.0),
+            d('special', 'abyss_w3_aegis', 'aegis_cap_limit', 2, 2, 1.0, weapon_id=1867, aegis_saves=2, max_per_actor=1, saves_by_actor={'1': 1, '120': 1}, plain_off=2, plain_ratio=1.0),
             d('special', 'calamity_cap_1foe', 'after_vs_before_cap', n(10000), skill=939, foes=1, eff_raw=2.0, cap_lim=3.0, after_mult=1.3, before_mult=1.2, cap_diff_pct=1.0),
             d('special', 'xiaoqing_6126_1foe', 'vs_best_dpt', n(9000), actor=58, skill=6126, foes=1, passive=6132, **book)]}
     return out
@@ -176,7 +178,8 @@ BAD = [
     ('A 普攻字段整列没有', 'bad_values', 'attack_peak', lambda d: each(d, 'A', 'rows', any_row, lambda r: {k: v for k, v in r.items() if k != 'attack_peak'})),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),
     ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), scale(1 / 4000), (1,))),
-    ('A 一人小 10 倍', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), scale(0.1))),
+    ('A 一人两个种子都写成等效万', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), scale(1 / 4000))),
+    ('A 一人一个种子小 10 倍', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), scale(0.1), (1,))),
     ('A 整组小 10 倍', 'unit_suspect_rows', 'tier:super', lambda d: each(d, 'A', 'rows', any_row, scale(0.1))),
     ('A 整组大 4 倍', 'unit_suspect_rows', 'tier:super', lambda d: each(d, 'A', 'rows', any_row, scale(4))),
     ('A 档位是中文，收数后没了', 'tier_problems', '168', lambda d: each(d, 'A', 'rows', actor(168), put(tier='超强者'))),
@@ -219,6 +222,17 @@ BAD = [
     ('D 两个种子的线不一样', 'bad_values', 'cap_line', lambda d: each(d, 'D', 'rows', case('w21_yufeng'), put(cap_line=9.0), (2,))),
     ('整张表不是列', 'bad_values', 'rows', lambda d: d['C'][1].update(rows=5)),
     ('表里混进一个不是行的东西', 'bad_values', '不是一行', lambda d: d['C'][1]['rows'].append(7)),
+    # 小A 返修 3 核查自造的 9 种（P2-16）
+    ('小A11 门禁明细是空的', 'preflight_failed', 't718_hubris', lambda d: d['A'][1].update(preflight={**PF, 'details': {}})),
+    ('小A12 5777 档位和名单不一样', 'tier_problems', '117', lambda d: each(d, 'A', 'realm_5777', any_row, put(tier='weak'))),
+    ('小A13 赢了首领还剩八成血', 'bad_values', '赢了首领', lambda d: each(d, 'B', 'rows', case('a168'), put(left=0.8), (1,))),
+    ('小A14 自己的盾比合计还高', 'bad_values', '自己的盾', lambda d: each(d, 'B', 'rows', case('a168'), put(max_shield=5000), (1,))),
+    ('小A15 三个队友比全队还高', 'bad_values', '三个队友', lambda d: each(d, 'C', 'rows', case('nanoha_aura'), put(on_others_dpt=200000, off_others_dpt=100000, ratio=2.0), (1,))),
+    ('小A16 迪昂写成看治疗', 'bad_values', '只有虎姐', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), put(metric='heal', ratio=1.0))),
+    ('小A17 炭治郎峰值写成万', 'unit_suspect_rows', 'tanjiro:sun', lambda d: each(d, 'A', 'tanjiro_forms', any_row, put(peak=125))),
+    ('小A18 苍穹救了 5 次没报错', 'bad_values', '苍穹', lambda d: each(d, 'D', 'rows', case('abyss_w3_aegis'), put(aegis_saves=5, max_per_actor=3), (1,))),
+    ('B 护盾来源表里面不是量', 'bad_values', '自己的盾', lambda d: each(d, 'B', 'rows', case('a168'), put(shield_sources={'x': 3}), (1,))),
+    ('小A19 出手次数是负数', 'bad_values', 'acts', lambda d: each(d, 'B', 'rows', case('a168'), put(acts={'1': -5}), (1,))),
     ('前置字段缺失', 'preflight_missing', 't978_echo_split_missing', lambda d: d['A'][1].update(pre_merge_missing=['t978_echo_split_missing'])),
 ]
 
@@ -255,6 +269,8 @@ def values_for(kind, rng, mark):
         out += [('空串', ''), ('没听过的值', 'zzz')]
     if kind in ('dict', 'list'):
         out += [('里面藏着无穷大', {'x': [float('inf')]} if kind == 'dict' else [float('inf')])]
+        if rng:
+            out += [('里面有负数', {'1': -5} if kind == 'dict' else [-5]), ('里面深处有负数', {'1': 3, 'x': {'max': -1}} if kind == 'dict' else [1, [-1]]), ('里面有字', {'1': '9'} if kind == 'dict' else ['9'])]
     return out
 
 
@@ -323,11 +339,78 @@ def test_doc_level():
                 docs[g][1][field] = value
                 assert not judge(docs, man)['ok'], '%s 组 %s=%r 放行了' % (g, field, value)
                 n += 1
+    for g in 'ABCD':  # 门禁明细：四组各少一项、各有一项没过，都要点到名
+        for key in SPEC.PREFLIGHT_KEYS:
+            for details in ({k: True for k in SPEC.PREFLIGHT_KEYS if k != key}, {k: k != key for k in SPEC.PREFLIGHT_KEYS}, {k: None if k == key else True for k in SPEC.PREFLIGHT_KEYS}):
+                docs = bundle()
+                docs[g][1]['preflight'] = {**PF, 'details': details}
+                res = judge(docs, man)
+                assert not res['ok'] and any(key in x['failed'] for x in res['anomalies']['preflight_failed']), (g, key, details)
+                n += 1
+    for table in ('A_tanjiro', 'A_fukong', 'A_nanoha', 'A_t898', 'A_5777'):  # 专项峰值：两头各写错一次单位，一个种子和两个种子都要认出来
+        for x in (1 / 4000, 4000):
+            for seeds in ((1,), (1, 2)):
+                docs = bundle()
+                each(docs, 'A', SUM.TABLES[table][0], any_row, lambda r: {**r, **{f: r[f] * x for f in ('peak', 'off_peak', 'on_peak') if f in r}}, seeds)
+                res = judge(docs, man)
+                assert not res['ok'] and any(u.get('table') == table for u in res['anomalies']['unit_suspect_rows']), (table, x, seeds)
+                n += 1
+    for table in SUM.TABLES:  # 凡是带档位的表都要和名单对
+        if any('tier' in SPEC.fields_of(fields) for (t, _), (fields, _) in SPEC.SCHEMA.items() if t == table):
+            for wrong in ('super', 'strong', 'weak'):
+                docs = bundle()
+                row = docs['A'][1][SUM.TABLES[table][0]][0]
+                if row['tier'] != wrong:
+                    row['tier'] = wrong
+                    assert judge(docs, man)['anomalies']['tier_problems'], (table, wrong)
+                    n += 1
     for value in (None, 5, 'x', [], {'ok': 'yes', 'result': 3}, {'ok': True, 'rc': '1', 'errors': 'x', 'result': {'a.json': [1]}}, {'ok': True, 'rc': 0, 'errors': 0, 'result': {'a.json': 'x'}}):
         rc, res, _ = run(bundle(), lambda g, jobs: g == 'B' and jobs.update(s2=value))
         assert rc == 1 and res['anomalies']['failed_jobs'], value
         n += 1
     print('PASS 整份和作业那一层弄坏 %d 处' % n)
+
+
+def test_line_edge():
+    """P3-8：正好压在线上带浮点尾差不算超线，台子、字段表、汇总三处同一个容差；过了容差两边都要认。"""
+    man = json.loads(json.dumps(manifest()))
+    for ratio, over in ((1.15, False), (1.1500000000000001, False), (1.1500000000000004, False), (1.151, True)):
+        docs = bundle()
+        each(docs, 'D', 'rows', case('weapon:1539'), put(on_val=round(ratio * 100000), off_val=100000, ratio=ratio, over_line=over, suggest_mult=round(1.15 / ratio, 3) if over else 1.0,
+                                                       plain_on=round(ratio * 100000), plain_off=50000, plain_ratio=round(ratio * 2, 3)))
+        res = judge(docs, man)
+        assert res['ok'], (ratio, res['anomalies']['bad_values'])
+        assert [x['over_line'] for x in res['over_line_ledger'] if x['key'] == 'weapon:1539'] == [over], ratio
+    print('PASS 压线容差两边一样')
+
+
+def test_split_jobs():
+    """P1-13：人多拆片时每条作业各跑各的，合起来正好一人一次；自己点了 --part 就只有一条。看的是真正交给云端量数的命令。"""
+    seen = []
+    keep, BENCH.subprocess.call = BENCH.subprocess.call, lambda cmd, **kw: seen.append(cmd) or 0
+    try:
+        for g, flag, sub, ids in (('A', '--sub', 'roster', list(BENCH.actor_tiers())[:43]), ('B', '--suite', 'rep', list(BENCH.gd_const('t984_group_b_boss.gd', 'REP_ACTORS'))[:20])):
+            for part in ('', '0-2'):
+                seen.clear()
+                argv = [g, '--cloud', '--name', 'x', flag, sub, '--actors', ','.join(map(str, ids)), '--seeds', '11-12'] + (['--part', part] if part else [])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    assert BENCH.main(argv) == 0
+                cmd = seen[0]
+                each_parts = [x.partition('=')[2].split(',') for x in cmd if x.startswith('part=')]
+                probe = [x for x in cmd[cmd.index('--') + 1:] if x.startswith('--part=')]
+                assert len(probe) == 1 and any(x.startswith('--actors=') for x in cmd)
+                if part:
+                    assert not each_parts and probe == ['--part=0-2']
+                    continue
+                assert probe == ['--part={part}'] and len(each_parts[0]) > 1
+                got = [i for p in each_parts[0] for i in BENCH.run_actors({'subs': [sub], 'actors': ids, 'part': p})]
+                assert sorted(got) == sorted(ids)
+    finally:
+        BENCH.subprocess.call = keep
+    for script in ('t984_group_a_probe.gd', 't984_group_b_boss.gd'):  # 台子里不许再写成「点了名就不切片」
+        text = (BENCH.VP / script).read_text(encoding='utf-8')
+        assert 'if only.is_empty():' not in text and '% int(part[1]) == int(part[0])' in text, script
+    print('PASS 补种子拆片不重复')
 
 
 def test_refill_cap():
@@ -423,7 +506,11 @@ def test_table_scale():
     assert rc == 0 and [x['actor'] for x in res['outliers_band']] == [171] and '超强者 504～696万' in md
     _, res, _ = run(double)
     assert len(res['outliers_band']) > 5
-    print('PASS 系数改了区间跟着走')
+    weak = bundle()  # 真有这么弱的人（44 号实测约 8 万）：不判失败，但离群名单里要看得见
+    each(weak, 'A', 'rows', actor(9), scale(8 / 97))
+    rc, res, _ = run(weak)
+    assert rc == 0 and 9 in [x['actor'] for x in res['outliers_band'] if x['side'] == 'low'] and 9 in [x['actor'] for x in res['outliers_relative']]
+    print('PASS 系数改了区间跟着走、真弱的人只进离群名单')
 
 
 def test_split():
@@ -454,6 +541,8 @@ if __name__ == '__main__':
     test_split()
     test_roster()
     test_refill_cap()
+    test_line_edge()
+    test_split_jobs()
     test_doc_level()
     auto = test_every_field()
     print('ALL_BLIND_TESTS_PASSED（手写坏法 %d 种，照字段表自动造 %d 处）' % (len(BAD), auto))

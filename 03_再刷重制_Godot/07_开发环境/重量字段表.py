@@ -5,11 +5,15 @@
 
 写法：类型＋范围＋记号
   类型  int 整数｜num 数｜str 字｜bool 真假｜dict 表｜list 列（数一律要有限；真假不算数；列和表里也不许有 NaN、无穷大）
+        dict>=0、list>=0：里面每一个数都不能是负的（次数、回合、治疗量一类的账）
   范围  >0｜>=0｜1..36（含两头）｜=甲|乙（只能是这几个）
   记号  开头 ~ ＝可以没有这个字段；结尾 ? ＝可以是 null；结尾 ! ＝只有走通预览（--allow-pre-merge-preview）才可以是 null
 """
 import math
 import re
+
+CAP_EPS = 0.0005  # 倍率留三位：正好压在线上（1.150）不因浮点尾差算超线，和 t984_group_d_gear.gd 的 _row 同一个数
+PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  # 门禁明细必须有的几项，同 t984_preflight.gd
 
 ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str'}
 TIER = 'str=super|strong|weak'
@@ -28,7 +32,7 @@ B_ROW = {
     **ROW, 'suite': 'str=rep|t945|shield|nanoha2x2', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
     'won': 'bool', 'lost': 'bool', 'turns': 'int>0', 'hp0': 'num>0', 'left': 'num>=0', 'deaths': 'int>=0', 'focus_dpt': 'num>=0', 'team_dpt': 'num>0', 'heal_per_turn': 'num>=0',
     'lifesteal_per_turn': 'num>=0!', 'lifesteal_raw_per_turn': 'num>=0', 'max_shield': 'num>=0', 'max_total_shield': 'num>=0', 'shield_turns': 'int>=0', 'self_team_shield_turns': 'int>=0',
-    'total_shield_turns': 'int>=0', 'native_shield_turns': 'int>=0', 'shield_sources': 'dict', 'back': 'num>=0', 'acts': 'dict', 'casts': 'dict', 'ms': 'num>=0',
+    'total_shield_turns': 'int>=0', 'native_shield_turns': 'int>=0', 'shield_sources': 'dict>=0', 'back': 'num>=0', 'acts': 'dict>=0', 'casts': 'dict>=0', 'ms': 'num>=0',
 }
 C_ROW = {**ROW, 'case': 'str', 'ratio': 'num>0'}
 C_ALLY = {**C_ROW, 'suite': 'str=ally', 'on_others_dpt': 'num>0', 'off_others_dpt': 'num>0', 'on_team_dpt': 'num>0', 'off_team_dpt': 'num>0', 'max_acts': 'int>0'}
@@ -37,7 +41,7 @@ D_ROW = {
     'plain_on': 'num>0', 'plain_off': 'num>0', 'plain_ratio': 'num>0',
 }
 D_PEER = {**D_ROW, 'denom_mode': 'str=peer_median|plain_fallback', 'lv': 'int>0', 'peers': 'int>=0'}
-D_BOOK = {**D_ROW, 'denom_mode': 'str=vs_best_dpt', 'skill': 'int>0', 'actor': 'int>0', 'foes': 'int=1|3', 'best_skills': 'dict', 'book_skills': 'dict'}
+D_BOOK = {**D_ROW, 'denom_mode': 'str=vs_best_dpt', 'skill': 'int>0', 'actor': 'int>0', 'foes': 'int=1|3', 'best_skills': 'dict>=0', 'book_skills': 'dict>=0'}
 D_SPECIAL = {**D_ROW, 'suite': 'str=special'}
 
 
@@ -71,6 +75,9 @@ def _case_focus(r):
 
 B_LINKS = [
     ('不会又赢又输', lambda r: not (r['won'] and r['lost']), lambda r: {'won': True, 'lost': True}),
+    ('赢了首领就没剩血', lambda r: not r['won'] or r['left'] == 0, lambda r: {'won': True, 'lost': False, 'left': 0.8}),
+    # 不和 max_total_shield 比：那是本人身上的，max_shield 连给队友套的也算，辅助可以更高
+    ('自己的盾不高于各来源最大盾之和', lambda r: r['max_shield'] <= sum(x['max'] for x in r['shield_sources'].values()) + 1 + len(r['shield_sources']), lambda r: {'max_shield': r['max_shield'] + 3100}),
     ('本人伤害不超过全队', lambda r: r['focus_dpt'] <= r['team_dpt'] + 1, lambda r: {'focus_dpt': r['team_dpt'] * 2}),
     ('条目名和本人对得上', _case_focus, lambda r: {'focus': r['focus'] + 1}),
     ('两种写法的吸血一样', lambda r: r['lifesteal_per_turn'] in (None, r['lifesteal_raw_per_turn']), lambda r: {'lifesteal_raw_per_turn': r['lifesteal_raw_per_turn'] + 7}),
@@ -82,6 +89,9 @@ NANOHA_LINKS = B_LINKS + [
     ('凤霞姿态整场都在', lambda r: r['phoenix_turns'] >= r['turns'], lambda r: {'phoenix_turns': r['turns'] - 1}),
 ]
 B3B_LINKS = [
+    ('只有虎姐看治疗，别人看伤害', lambda r: (r['actor'] == 89) == (r['metric'] == 'heal'), lambda r: {'metric': 'dpt' if r['metric'] == 'heal' else 'heal', 'ratio': round(
+        r['on_dpt' if r['metric'] == 'heal' else 'on_heal'] / r['off_dpt' if r['metric'] == 'heal' else 'off_heal'], 3)}),
+    ('本人伤害不超过全队', lambda r: r['on_dpt'] <= r['on_team_dpt'] + 1 and r['off_dpt'] <= r['off_team_dpt'] + 1, lambda r: {'on_dpt': r['on_team_dpt'] * 2}),
     ('倍率＝戴÷不戴（看伤害还是治疗按 metric）', lambda r: near(r['ratio'], r['on_' + r['metric']], r['off_' + r['metric']]), lambda r: {'ratio': r['ratio'] * 9}),
     divides('team_ratio', 'on_team_dpt', 'off_team_dpt'), divides('taken_ratio', 'on_taken', 'off_taken'),
     same_text('case', lambda r: 'b3b_%d_%s' % (r['actor'], r['pol'])),
@@ -90,7 +100,7 @@ B3B_LINKS = [
 ]
 D_LINKS = [
     divides('ratio', 'on_val', 'off_val'), divides('plain_ratio', 'plain_on', 'plain_off'),
-    ('超没超线照倍率和线算', lambda r: r['over_line'] == (r['ratio'] > r['cap_line']), lambda r: {'over_line': not r['over_line']}),
+    ('超没超线照倍率和线算', lambda r: r['over_line'] == (r['ratio'] > r['cap_line'] + CAP_EPS), lambda r: {'over_line': not r['over_line']}),
     ('建议压回＝线÷倍率，没超线是 1', lambda r: abs(r['suggest_mult'] - (r['cap_line'] / r['ratio'] if r['over_line'] else 1.0)) <= 0.0011, lambda r: {'suggest_mult': r['suggest_mult'] + 0.3}),
 ]
 PEER_LINKS = D_LINKS + [
@@ -100,7 +110,16 @@ PEER_LINKS = D_LINKS + [
 REALM_LINKS = [divides('ratio', 'on_peak', 'off_peak')]
 SIX_LINKS = [divides('ratio', 'six_best', 'own_best'), divides('plain_ratio', 'six_plain', 'own_best'), same_text('case', lambda r: 'a%d_f%d_s%d' % (r['actor'], r['floor'], r['six_skill']))]
 AOE_LINKS = [divides('ratio', 'dpt_3', 'dpt_1'), divides('aoe_ratio', 'dpt_3', 'dpt_1'), same_text('case', lambda r: 'aoe3_%d' % r['actor'])]
-ALLY_LINKS = [divides('ratio', 'on_others_dpt', 'off_others_dpt')]
+ALLY_LINKS = [divides('ratio', 'on_others_dpt', 'off_others_dpt'),
+              ('三个队友的伤害不超过全队', lambda r: r['on_others_dpt'] <= r['on_team_dpt'] + 1 and r['off_others_dpt'] <= r['off_team_dpt'] + 1, lambda r: {'on_team_dpt': r['on_others_dpt'] / 2})]
+# 深渊最坏三组合：台子判上限的那几条在这里再核一遍，超了又没写 err 就点名
+AEGIS_LINKS = D_LINKS + [
+    ('苍穹全队最多救 2 次、每人 1 次', lambda r: r['aegis_saves'] <= 2 and r['max_per_actor'] <= 1, lambda r: {'aegis_saves': 5, 'max_per_actor': 3, 'saves_by_actor': {'1': 3, '2': 2}}),
+    ('救的次数和逐人那份账一样', lambda r: r['aegis_saves'] == sum(r['saves_by_actor'].values()) and r['max_per_actor'] == max(r['saves_by_actor'].values(), default=0), lambda r: {'saves_by_actor': {}}),
+    ('倍率用的就是救的次数', lambda r: r['on_val'] == r['aegis_saves'], lambda r: {'on_val': r['aegis_saves'] - 1, 'ratio': round((r['aegis_saves'] - 1) / r['off_val'], 3)}),
+]
+MOFENG_LINKS = D_LINKS + [('默风每 3 回合最多触发 1 次', lambda r: max(r['triggers'], r['triggers_extra3']) <= r['turns'] // 3, lambda r: {'triggers_extra3': r['turns']})]
+DRAGON_LINKS = D_LINKS + [('扣掉交锋加伤，龙咬不超过本人伤害两成', lambda r: r['bite_worst_no_clash'] <= 0.2005, lambda r: {'bite_worst_no_clash': 0.26})]
 
 # (哪张表, 哪一种行) → (字段, 要对得上的)。哪一种行由 kind_of 按 suite、case、key 认
 SCHEMA = {
@@ -116,8 +135,8 @@ SCHEMA = {
     ('C', 'nanoha_aura'): ({**C_ALLY, 'team_ratio': 'num>0'}, ALLY_LINKS + [divides('team_ratio', 'on_team_dpt', 'off_team_dpt')]),
     ('C', 'qilin_aura'): ({**C_ALLY, 'others_mhp_ratio': 'num>0', 'ally_has_4892': 'bool'}, ALLY_LINKS + [('队友真的拿到光环', lambda r: r['ally_has_4892'], lambda r: {'ally_has_4892': False})]),
     ('C', 'b3b'): ({**C_ROW, 'suite': 'str=b3b', 'actor': 'int>0', 'pol': 'str', 'floor': 'int1..36', 'metric': 'str=dpt|heal', 'on_dpt': 'num>=0', 'off_dpt': 'num>=0', 'on_team_dpt': 'num>0', 'off_team_dpt': 'num>0',
-                    'on_heal': 'num>=0', 'off_heal': 'num>=0', 'on_taken': 'num>=0', 'off_taken': 'num>=0', 'on_casts': 'dict', 'off_casts': 'dict', 'control_policy': 'bool', 'struck': 'int>0',
-                    'controls': 'list', 'lifted': 'list', 'foe_idle': 'int>=0', 'extra_turns': 'int>=0', 'trigger_count': 'int>=0', 'fired': 'dict', 'team_ratio': 'num>0', 'taken_ratio': 'num>0', 'ms': 'num>=0'}, B3B_LINKS),
+                    'on_heal': 'num>=0', 'off_heal': 'num>=0', 'on_taken': 'num>=0', 'off_taken': 'num>=0', 'on_casts': 'dict>=0', 'off_casts': 'dict>=0', 'control_policy': 'bool', 'struck': 'int>0',
+                    'controls': 'list>=0', 'lifted': 'list>=0', 'foe_idle': 'int>=0', 'extra_turns': 'int>=0', 'trigger_count': 'int>=0', 'fired': 'dict>=0', 'team_ratio': 'num>0', 'taken_ratio': 'num>0', 'ms': 'num>=0'}, B3B_LINKS),
     ('C', 'abyss6'): ({**C_ROW, 'suite': 'str=abyss6', 'actor': 'int>0', 'floor': 'int1..36', 'own_best': 'num>0', 'own_skill': 'int>0', 'six_plain': 'num>0', 'six_best': 'num>0', 'six_skill': 'int>0', 'plain_ratio': 'num>0'}, SIX_LINKS),
     ('C', 'aoe3'): ({**C_ROW, 'suite': 'str=aoe3', 'actor': 'int>0', 'dpt_1': 'num>0', 'dpt_3': 'num>0', 'aoe_ratio': 'num>0'}, AOE_LINKS),
     ('D', 'abyss28'): ({**{k: v for k, v in D_PEER.items() if k != 'lv'}, 'suite': 'str=abyss28', 'weapon_id': 'int>0', 'mat_mode': 'bool'}, PEER_LINKS),
@@ -128,10 +147,10 @@ SCHEMA = {
     ('D', 'skill'): ({**D_SPECIAL, 'denom_mode': 'str=vs_best_dpt', 'skill': 'int>0'}, D_LINKS),
     ('D', 'w21_yufeng'): ({**D_SPECIAL, 'actor': 'int>0', 'affix': 'str', 'skill': 'int>0', 'agi': 'num>0', 'mat': 'num>0'}, D_LINKS),
     ('D', 'w48_ranxue'): ({**D_SPECIAL, 'actor': 'int>0', 'affix': 'str', 'detonated': 'int>0'}, D_LINKS),
-    ('D', 'abyss_w3_mofeng'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'actor': 'int>0', 'skills': 'list', 'triggers': 'int>0', 'triggers_extra3': 'int>0', 'turns': 'int>0'}, D_LINKS),
+    ('D', 'abyss_w3_mofeng'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'actor': 'int>0', 'skills': 'list', 'triggers': 'int>0', 'triggers_extra3': 'int>0', 'turns': 'int>0'}, MOFENG_LINKS),
     ('D', 'abyss_w3_dragon_bite'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'bite_to_self_ratio': 'num>0', 'bite_of_cap_base': 'num>0', 'bite_worst_no_clash': 'num>0', 'clash_max': 'num>0', 'bite_off': 'num>=0',
-                                      'mates_to_self_ratio': 'num>=0', 'field': 'list'}, D_LINKS),
-    ('D', 'abyss_w3_aegis'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'aegis_saves': 'int>0', 'max_per_actor': 'int>0', 'saves_by_actor': 'dict'}, D_LINKS),
+                                      'mates_to_self_ratio': 'num>=0', 'field': 'list>=0'}, DRAGON_LINKS),
+    ('D', 'abyss_w3_aegis'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'aegis_saves': 'int>0', 'max_per_actor': 'int>0', 'saves_by_actor': 'dict>=0'}, AEGIS_LINKS),
     ('D', 'calamity'): ({**D_SPECIAL, 'skill': 'int>0', 'foes': 'int=1|3', 'eff_raw': 'num>0', 'cap_lim': 'num>=0', 'after_mult': 'num>0', 'before_mult': 'num>0', 'cap_diff_pct': 'num'}, D_LINKS),
     ('D', 'xiaoqing'): ({**D_BOOK, 'suite': 'str=special', 'passive': 'int>0'}, D_LINKS),
 }
@@ -175,6 +194,13 @@ def finite(v):
     return not isinstance(v, float) or math.isfinite(v)
 
 
+def no_negative(v):
+    """列和表里每一个数都是数、都不小于 0。"""
+    if isinstance(v, (dict, list)):
+        return all(no_negative(x) for x in (v.values() if isinstance(v, dict) else v))
+    return is_num(v) and v >= 0
+
+
 def value_ok(v, kind, rng, mark, preview=False):
     if v is None:
         return mark == '?' or (mark == '!' and preview)
@@ -187,6 +213,8 @@ def value_ok(v, kind, rng, mark, preview=False):
         return {'>0': v > 0, '>=0': v >= 0, '': True}.get(rng, str(v) in rng[1:].split('|'))
     if not isinstance(v, {'str': str, 'bool': bool, 'dict': dict, 'list': list}[kind]) or not finite(v):
         return False
+    if kind in ('dict', 'list'):
+        return not rng or no_negative(v)
     return not rng or v in rng[1:].split('|')
 
 
@@ -200,5 +228,11 @@ def check_row(table, row, preview=False):
     bad += [(k, '字段表里没有这一项') for k in row if k not in fields and not k.startswith('_')]
     bad += [(k, repr(row[k])[:80]) for k, (kind, rng, _, mark) in fields.items() if k in row and not value_ok(row[k], kind, rng, mark, preview)]
     if not bad and not row['err']:  # 台子自己报了错的行，倍率本来就不全
-        bad = [('对不上', text) for text, ok, _ in links if not ok(row)]
+        for text, ok, _ in links:
+            try:
+                fine = ok(row)
+            except (KeyError, TypeError, ValueError, AttributeError):  # 表里再往里一层的样子不对，也算对不上，不许崩
+                fine = False
+            if not fine:
+                bad.append(('对不上', text))
     return bad

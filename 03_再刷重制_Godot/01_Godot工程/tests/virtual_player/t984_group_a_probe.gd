@@ -338,9 +338,8 @@ func _run() -> void:
 	fabao_level = FABAO
 	brand_pct = 75.0
 	if subs.has("roster"):
-		if only.is_empty():
-			var all_ids := _roster_all()
-			only = range(all_ids.size()).filter(func(i): return i % int(part[1]) == int(part[0])).map(func(i): return all_ids[i])
+		var pool: Array = only if not only.is_empty() else _roster_all()  # 点了名也照样切片：补种子一次几十人会拆成几条，不切就每条都全量重跑（返修 4）
+		only = range(pool.size()).filter(func(i): return i % int(part[1]) == int(part[0])).map(func(i): return pool[i])
 		super._run()
 		for row in report.get("rows", []):
 			var id := int(row.get("actor", 0))

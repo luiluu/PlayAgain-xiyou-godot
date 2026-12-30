@@ -246,8 +246,9 @@ def plan_rows(runs):
         jobs = seeds * (parts if parts > 1 else len(r['subs']))
         machine = total * seeds / 60
         # 云端：每片同时 3 条；CLOUD_X＝云端单条是本机的几倍（实测）。最长的一条是下限；另加头两条在云端和本机各跑一遍的对照
-        wall = max(machine * CLOUD_X / min(3 * shards_of(r['name']), jobs), longest * CLOUD_X / 60) + (CLOUD_X + 2) * longest / 60 + 10
-        out.append({**r, 'jobs': jobs, 'longest_min': longest / 60, 'machine_min': machine, 'wall_min': wall, 'timeout': auto_timeout(longest)})
+        check = (CLOUD_X + 2) * longest / 60 + 10
+        wall = max(machine * CLOUD_X / min(3 * shards_of(r['name']), jobs), longest * CLOUD_X / 60) + check
+        out.append({**r, 'jobs': jobs, 'longest_min': longest / 60, 'machine_min': machine, 'wall_min': wall, 'check_min': check, 'timeout': auto_timeout(longest)})
     return out
 
 
@@ -270,7 +271,7 @@ def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extr
             for b, lane, name, _ in LANES:
                 if b == batch:
                     lanes.setdefault(lane, []).append(name)
-            mins = max(sum(by[n]['wall_min'] for n in names) for names in lanes.values()) + (10 if len(lanes) > 1 else 0)  # 第 2 路晚发约 10 分钟
+            mins = max(sum(by[n]['wall_min'] for n in names) + (by[lanes[1][0]]['check_min'] if lane > 1 else 0) for lane, names in lanes.items())  # 第 2 路等第 1 路本机对照完才发
             total += mins
             lines += ['第 %d 批，约 %.0f 分钟：' % (batch, mins), '']
             for lane, names in sorted(lanes.items()):
@@ -393,8 +394,10 @@ def run_cloud(group, a):
         if not subs or any((group, s) not in COST for s in subs):
             raise SystemExit('组 %s 的子集写错或没写：%s（可用：%s）' % (group, ','.join(subs), ' '.join(s for g, s in COST if g == group)))
         ids = [int(x) for x in a.actors.split(',') if x]
-        parts, longest, _ = split_plan(group, subs, ids or run_actors({'group': group, 'subs': subs, **({'part': a.part} if a.part else {})}))
-        a.parts = a.parts or parts
+        parts, longest, total = split_plan(group, subs, run_actors({'group': group, 'subs': subs, 'actors': ids, **({'part': a.part} if a.part else {})}))
+        if a.part:
+            longest = total  # 点了片就是一条跑完，时限按整条给
+        a.parts = 1 if a.part else a.parts or parts  # 自己点了哪一片就只跑那一片；再拆会出几条一模一样的作业
         a.timeout = a.timeout or auto_timeout(longest)
     a.parts = a.parts or 1
     a.timeout = a.timeout or TIMEOUT_MIN

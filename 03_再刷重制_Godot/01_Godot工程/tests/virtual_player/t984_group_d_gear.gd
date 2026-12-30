@@ -293,7 +293,10 @@ func _book_dpt(s: XState, a: XActor, snap: Dictionary, sid: int, troop_id: int, 
 	a.tp = 50
 	var total_dmg := 0.0
 	var used_names := {}
-	for _rd in n_rounds:
+	for rd in n_rounds:
+		lg.turn = rd + 1  # 同 _gear_turns_dpt：回合号自己推，元素效果的冷却才会到期（返修 4）
+		if real != null:
+			real.turn = lg.turn
 		_restore_mastery(a, snap)
 		a.hp = a.mhp
 		for e in alive_e:
@@ -335,7 +338,10 @@ func _cast_avg(s: XState, a: XActor, snap: Dictionary, sid: int, troop_id: int, 
 		e.hp = e.mhp
 	var sk := XDB.rec("Skills", sid)
 	var sum := 0.0
-	for _i in samples:
+	for i in samples:
+		lg.turn = i + 1  # 每一下当一个新回合（返修 4）
+		if real != null:
+			real.turn = lg.turn
 		_restore(a, snap)
 		a.tp = 100
 		for e in alive_e:
@@ -579,6 +585,7 @@ func _run_weak_affix_special(kit: Kit) -> Array:
 			t.cnt = 0.0
 			var total := 0.0
 			for sid in seq:
+				lg.turn += 1
 				a.hp = a.mhp
 				a.mp = a.mmp
 				a.tp = 100.0
@@ -844,6 +851,7 @@ func _run_p2_4_extras(kit: Kit) -> Array:
 			for _attempt in 2:
 				if not tgt.is_alive():
 					break
+				lg.turn += 1
 				for hid in [120, 100]:
 					var h := s.actor(hid)
 					if h.is_alive() and heal_sk.has(hid):

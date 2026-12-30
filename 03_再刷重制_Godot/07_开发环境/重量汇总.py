@@ -41,7 +41,11 @@ def bands_of(manifest):
     return {t: (lo * k, hi * k) for t, (lo, hi) in T867_BANDS_PER_K.items()}
 
 
-UNIT_X = 6.0  # 单人峰值超出本档区间 6 倍以外，或同一人两个种子差 6 倍以上，按单位写错点名
+# 「单位写错」的判法。真有很弱的人（实测 44 号约 8 万，不到弱者下沿的六分之一），所以单人少写一个零和真弱分不开，不能判失败，只进离群名单；
+# 离弱者下沿、超强者上沿 30 倍以外（写成万、多乘多除 4000 都在外面），或同一人两个种子差 6 倍以上，才算写错
+UNIT_X_ONE = 30.0
+UNIT_X_SEEDS = 6.0
+UNIT_X_TIER = (6.0, 3.0)  # 整档中位：低于下沿的六分之一、高于上沿 3 倍。实际偏低的人多，往下放宽些
 CLEAR_PCT = 0.10  # 倍率要分得清 10%：误差半宽大于均值的一成就算判不准
 REFILL_MAX = 30  # 单项最多补到多少个种子
 
@@ -201,7 +205,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
             pf = {}
         else:
             details = pf.get('details')
-            failed = sorted(k for k, v in details.items() if v is not True) if isinstance(details, dict) else ['details']
+            failed = sorted({k for k, v in details.items() if v is not True} | {k for k in SPEC.PREFLIGHT_KEYS if k not in details}) if isinstance(details, dict) else ['details']
             listed = pf.get('missing') or doc.get('pre_merge_missing')
             if (pf['ok'] is not True or failed) and not (allow_pre_merge_preview and listed):
                 anomalies['preflight_failed'].append({'group': grp, 'source': src, 'ok': str(pf['ok']), 'failed': failed})
@@ -288,7 +292,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
             if name == 'B' and rs[0]['focus'] > 0 and rs[0]['suite'] != 'shield' and all(r['focus_dpt'] == 0 for r in rs):  # 单场打不出伤害可能是真的，一个种子都没有就不是；护盾专项的人可以整场只上盾
                 anomalies['bad_values'].append({'table': name, 'id': rid, 'field': 'focus_dpt', 'value': '所有种子都是 0'})
                 contaminated.add((name, rid))
-    all_a_rows = [r for _, doc in docs if str(doc.get('group', '')).upper() == 'A' and isinstance(doc.get('rows'), list) for r in doc['rows'] if isinstance(r, dict)]
+    a_rows_with_tier = [(name, r) for name in ('A', 'A_5777') for _, doc in docs if str(doc.get('group', '')).upper() == 'A' and isinstance(doc.get(TABLES[name][0]), list)
+                        for r in doc[TABLES[name][0]] if isinstance(r, dict)]
     group_a_rows, group_a_tanjiro, group_a_fukong, group_a_nanoha, group_a_t898, group_a_realm5777, group_b_rows, group_c_rows, group_d_rows = tables.values()
 
     # 3. 奈叶首领实战：同成长、同层、同种子，凤霞 10% 和 5% 本人伤害一样＝姿态没生效（队友伤害会自己浮动，不看）
@@ -303,11 +308,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     # 4. 档位以角色名单为准；台子写的英文档位要对得上
     tiers = {int(k): v for k, v in manifest['tiers'].items()}
     bands = bands_of(manifest)
-    for row in all_a_rows:  # 坏行也要对档位
+    for name, row in a_rows_with_tier:  # 坏行也要对档位
         said, real = row.get('tier'), tiers.get(row['actor']) if isinstance(row.get('actor'), int) else None
         if real is None or said != real:
             anomalies['tier_problems'].append({'actor': str(row.get('actor')), 'seed': str(row.get('seed')), 'row_tier': str(said), 'list_tier': real})
-            contaminated.add(('A', TABLES['A'][2](row)))
+            contaminated.add((name, TABLES[name][2](row)))
 
     # 7. 组 A 汇总：每人逐种子、误差半宽、原始数＋等效万、三档中位、两种离群判法
     by_actor = collections.defaultdict(list)
@@ -380,23 +385,22 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     wk_m = tier_medians['weak']['peak_median']
     super_to_weak = round(sup_m / wk_m, 3) if (sup_m and wk_m and wk_m > 0) else None
 
-    # 单位：和本档 T867 区间比，差出 UNIT_X 倍；同一人种子之间也不该差这么多
-    for info in actors_summary.values():
-        lo_w, hi_w = bands[info['tier']]
-        wan = info['peak_wan']
-        if wan is None:
-            continue
-        spread = info['peak_max'] / info['peak_min']
-        if wan < lo_w / UNIT_X or wan > hi_w * UNIT_X or spread > UNIT_X:
-            anomalies['unit_suspect_rows'].append({
-                'id': f"actor:{info['actor']}", 'peak_seeds': info['peak_seeds'], 'peak_wan': wan, 'band_wan': [lo_w, hi_w],
-                'detail': '离本档区间或种子之间差出 6 倍以上，像是单位写错',
-            })
+    # 单位像不像写错（判法见 UNIT_X_ONE）
+    lo_w, hi_w = bands['weak'][0] / UNIT_X_ONE, bands['super'][1] * UNIT_X_ONE
+    for name in ('A', 'A_tanjiro', 'A_fukong', 'A_nanoha', 'A_t898', 'A_5777'):
+        by_id = collections.defaultdict(list)
+        for r in tables[name]:
+            for field in ('peak', 'off_peak', 'on_peak'):
+                if field in r:
+                    by_id[(TABLES[name][2](r), field)].append(r[field])
+        for (rid, field), vals in by_id.items():
+            if to_wan(min(vals)) < lo_w or to_wan(max(vals)) > hi_w or max(vals) / min(vals) > UNIT_X_SEEDS:
+                anomalies['unit_suspect_rows'].append({'table': name, 'id': rid, 'field': field, 'peak_seeds': vals, 'ok_wan': [round(lo_w, 2), round(hi_w, 2)], 'detail': '离全部档位 30 倍以外，或种子之间差出 6 倍以上，像是单位写错'})
     for t in ('super', 'strong', 'weak'):  # 整档一起小／大一个数量级，单人那关可能都压线过
         lo_w, hi_w = bands[t]
         wan = tier_medians[t]['peak_wan']
-        if wan is not None and not lo_w / 3 <= wan <= hi_w * 3:
-            anomalies['unit_suspect_rows'].append({'id': f'tier:{t}', 'peak_wan': wan, 'band_wan': [lo_w, hi_w], 'detail': '整档中位离 T867 区间 3 倍以上，像是单位写错'})
+        if wan is not None and not lo_w / UNIT_X_TIER[0] <= wan <= hi_w * UNIT_X_TIER[1]:
+            anomalies['unit_suspect_rows'].append({'id': f'tier:{t}', 'peak_wan': wan, 'band_wan': [lo_w, hi_w], 'detail': '整档中位低于 T867 下沿的六分之一或高于上沿 3 倍，像是单位写错'})
 
     # 两种离群判法都出（P3-3）+ 边界模糊名单（派单第 6 条）
     outliers_relative = []
@@ -540,7 +544,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         rmed = median_or_none(ratios)
         rerr = err_half_95(ratios)
         pmed = median_or_none(plain_ratios)
-        over = rmed is not None and rmed > cap_line
+        over = rmed is not None and rmed > cap_line + SPEC.CAP_EPS
         over_line_ledger.append({
             'suite': st, 'key': key, 'denom_mode': rs[0].get('denom_mode', 'unknown'),
             'n_seeds': len(rs), 'seeds': [r.get('seed') for r in rs],
