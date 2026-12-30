@@ -740,7 +740,7 @@ func _test_r2_table_and_shield() -> void:
 	XTianqiElementEffects.clear_cache()
 	var slow := XTianqiElementEffects.state_rec(XTianqiElementEffects.ST_SLOW)
 	var gust := XTianqiElementEffects.state_rec(XTianqiElementEffects.ST_GUST)
-	_check("state_values_from_table", is_equal_approx(float(slow.traits[0].value), 0.7) and str(slow.note).contains("敏捷 −30%")
+	_check("state_values_from_table", is_equal_approx(float(slow.traits[0].value), 0.7) and str(slow.note).contains("行动速度 −30%")
 		and is_equal_approx(float(gust.traits[1].value), -0.2), [slow.traits, gust.traits])
 	_reset()
 	_check("reload_rebuilds_state_rec", is_equal_approx(float(XTianqiElementEffects.state_rec(XTianqiElementEffects.ST_SLOW).traits[0].value), 0.78))

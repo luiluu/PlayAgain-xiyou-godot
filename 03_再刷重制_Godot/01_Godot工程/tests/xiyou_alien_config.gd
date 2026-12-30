@@ -9,6 +9,8 @@ const Z := preload("res://tests/lib/zh_fwd.gd")
 var results := []
 var out_dir := ""
 const ORACLE := "res://modes/xiyou/generated/oracle/alien_config.json"
+const RW := preload("res://tests/lib/reword.gd")
+const REWORDED := [["^普通装备不能使用异化石。每名角色最多穿戴一件异化装备；需配置的词条请先配置再穿戴。$", "普通装备不可使用异化石；每人限装备 1 件异化装备，需配置词条请先配置。"]]  # T1001 改过的说法
 const PARTY := [1, 8, 9, 10]
 var o: Dictionary
 var donor_ids := {}   # 原版供体编号 → 实例 ID
@@ -199,8 +201,8 @@ func _flow(p: Dictionary) -> void:
 	add_child(page)
 	await frames()
 	var bad := []
-	if norm(XAlienWorkshop.flatten(page.tree)) != norm(p.screens[0]):
-		bad.append([0, first_diff(XAlienWorkshop.flatten(page.tree), p.screens[0])])
+	if norm(XAlienWorkshop.flatten(page.tree)) != norm(RW.fwd(p.screens[0], REWORDED)):
+		bad.append([0, first_diff(XAlienWorkshop.flatten(page.tree), RW.fwd(p.screens[0], REWORDED))])
 	var screen := 0
 	for step in p.steps:
 		screen += 1
@@ -219,8 +221,8 @@ func _flow(p: Dictionary) -> void:
 		await frames(1)
 		if screen == 1:
 			await shot("alien_config_" + name)
-		if norm(XAlienWorkshop.flatten(page.tree)) != norm(p.screens[screen]):
-			bad.append([screen, first_diff(XAlienWorkshop.flatten(page.tree), p.screens[screen])])
+		if norm(XAlienWorkshop.flatten(page.tree)) != norm(RW.fwd(p.screens[screen], REWORDED)):
+			bad.append([screen, first_diff(XAlienWorkshop.flatten(page.tree), RW.fwd(p.screens[screen], REWORDED))])
 	check("pages_" + name, bad.is_empty(), bad)
 	var configs := XAlienation.owned(s).filter(func(e): return not XAlienation.mark(e).is_empty()).map(func(i): return {"name": i.name, "config": i.alien.config})
 	# 供体编号：按供体在背包里的先后对上原版

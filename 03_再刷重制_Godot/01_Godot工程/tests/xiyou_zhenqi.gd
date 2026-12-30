@@ -1,5 +1,8 @@
 extends Node
 const Z := preload("res://tests/lib/zh_fwd.gd")
+const RW := preload("res://tests/lib/reword.gd")
+## T1001：层数两边留空格（修行页）
+const NEW_WORDS := [["第(\\d+)层", "第 $1 层"], ["已通关(\\d+)层", "已通关 $1 层"]]
 ## 真气第一批（XZhenqi）与修行页（XGuide）：与 mv_oracle/zhenqi_probe.cjs 的冻结 v0.28 参照（generated/oracle/zhenqi.json）逐例比——
 ## 路线、境界名／加成／门槛、允许境界、天道补偿表、Boss 奖励表、溢出再动、胜利结算（守层者首通与重复、路线系数、阵亡、溢出上限、
 ## 大圆满与精进提示、Boss 敌群在大厅按进度层）、存读档、新档初值、地图楼层、Boss 判定、修行页行文（不含不移植的五个乘区）、战力条文字、倍率格式。
@@ -225,7 +228,7 @@ func _panel_rollback() -> void:
 	var shape := func(rows: Array) -> Array:
 		return rows.map(func(r): return [r.type, str(r.get("text", "")).get_slice("：", 0).get_slice("　", 0).left(6), Z.text(str(r.cells[0])) if r.type == "cols" else ""])
 	XGuide.PANEL_V062 = false
-	for c in fx.cases:
+	for c in RW.fwd(fx.cases, NEW_WORDS):
 		var got = _case(c.id, c.setup)
 		check("v028." + c.id, got != null and not got.has("detail") and _same(shape.call(got.rows), shape.call(_strip_zones(c.rows))), [got.rows if got else null, _strip_zones(c.rows)])
 	check("v028.pages", XStatusPage.page_names() == XStatusPage.PAGE_NAMES and XStatusPage.item_w() == XStatusPage.ITEM_W and XStatusPage.item_step() == XStatusPage.ITEM_STEP)
@@ -275,7 +278,7 @@ func _run() -> void:
 				check("page.affix_section", fixed.detail.slice(0, got.detail.size()) == got.detail and tail.size() >= 3
 					and tail[0].type == "blank" and str(tail[1].text).begins_with("高阶词条概率"), tail)
 			if c.id.begins_with("page."):
-				want = want.duplicate(true)
+				want = RW.fwd(want.duplicate(true), NEW_WORDS)
 				want.rows = _strip_zones(want.rows)
 				if want.has("detail"):
 					want.detail = _strip_power(want.detail)
@@ -393,5 +396,5 @@ func _page_ui() -> void:
 	check("page_ui_detail_cols", dok, dcols)
 	check("page_ui_warn_color", dops.any(func(op): return op[0] == "text" and op[8] == o.colors.warn), o.colors.warn)
 	var pops := XStatusPage.page_ops(s.actor(1), 3)
-	var ph: Array = o.panelHead
+	var ph: Array = RW.fwd(o.panelHead, NEW_WORDS)
 	check("page_ui_panel_head", pops.any(func(op): return op[0] == "text" and op[1] == ph[0] and op[2] == float(ph[1]) and op[3] == float(ph[2]) and op[8] == ph[6]), pops.slice(0, 3))

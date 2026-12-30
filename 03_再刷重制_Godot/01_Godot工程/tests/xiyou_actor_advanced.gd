@@ -7,6 +7,9 @@ extends Node
 ## 这一段照原版（O-094 两个开关关掉）。再测：O-094 列缺项与已满蜂鸣、进阶表导出（经济合并 184～187→188）、
 ## 等级不足、遗忘技能、存读档（旧档没有为 0）、奉神老妪 Map132 EV6「进阶」分支打开界面。
 
+const RW := preload("res://tests/lib/reword.gd")
+## T1001：冒号改全角
+const NEW_WORDS := [["^( *(?:等级|进阶次数|最大进阶次数)):(\\d+)$", "$1：$2"], ["^进阶需求:$", "进阶需求："]]
 const FIXTURE := "res://tests/fixtures/actor_advanced_oracle.json"
 const DIR := "user://test_xiyou_actor_advanced"
 ## 「xN」与能力值的横坐标由字宽推出（Godot 字体与浏览器差零点几像素）
@@ -139,7 +142,7 @@ func _compare(ref: Dictionary, name: String, page: XActorAdvancedScene) -> void:
 			bad.append("%s 开合 %s" % [k, c.visible])
 		if not open:
 			continue
-		var d := diff(record(parts[k]), want_form(w[k].texts))
+		var d := diff(record(parts[k]), want_form(RW.fwd(w[k].texts, NEW_WORDS)))
 		if d != "":
 			bad.append("%s %s" % [k, d])
 		var r: Array = w[k].rect.map(func(v): return float(v))
