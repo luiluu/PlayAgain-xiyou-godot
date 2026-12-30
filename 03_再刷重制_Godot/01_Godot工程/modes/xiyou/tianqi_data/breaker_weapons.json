@@ -34,7 +34,7 @@
  "weapons": [
   {
    "key": "zhanfeng", "name": "斩风", "wtype": 2, "direction": 1, "base_id": 1560, "element": 1,
-   "desc": "攻击速度 +50%\n同回合主动命中满 6 段后，本次或下次主动技能伤害 +12%",
+   "desc": "攻击速度 +50%（装备来源取最高，上限 +100%）\n同回合主动命中满 6 段后，本次技能余段或本回合下次主动技能伤害 +12%（每回合限 1 次）",
    "effects": [
     {"code": "attack_times", "value": 1},
     {"code": "turn_hits_skill_dmg", "hits": 6, "value": 12}

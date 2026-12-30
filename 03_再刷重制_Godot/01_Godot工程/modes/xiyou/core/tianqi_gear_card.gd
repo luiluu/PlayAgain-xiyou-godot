@@ -914,8 +914,8 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 			var state_target := XTianqiStateTip.TARGET_SELF if is_self else (XTianqiStateTip.TARGET_ENEMY if to_enemy else XTianqiStateTip.TARGET_ALLY)
 			out.append({"label": lbl, "text": _space(t), "color": XUiSkin.TEXT, "whole": state_whole(st, eff), "exact": eff != "" and not complex, "state": nm, "pct": pct, "sid": str(sid_int), "is_self": is_self, "state_target": state_target, "_who": who})
 	# T898：开场同时对「全队」与「敌方全体」挂同一状态、同概率且效果一致时（如 W:1847 魔魂之拥、W:1848、A:4328 等），合并为单行：
-	# 100% 写「敌我全体」，不足 100% 写「敌我双方各 N% 概率全体」（P3-6）；若仅差「（对首领每回合至多 N%）」则保留带封顶注记那份
-	var cap_rx := _rx("（对首领每回合至多 \\d+%）")
+	# 100% 写「敌我全体」，不足 100% 写「敌我双方各 N% 概率全体」（P3-6）；若仅差「（对首领每回合上限 N%）」则保留带封顶注记那份
+	var cap_rx := _rx("（对首领每回合上限 \\d+%）")
 	var merged := []
 	var skip := {}
 	for i in out.size():
@@ -941,7 +941,7 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 			if paired >= 0 and pos_a >= 0:
 				skip[paired] = true
 				var b_pick: Dictionary = out[paired]
-				var base_row: Dictionary = b_pick if (str(b_pick.text).contains("对首领每回合至多") and not str(a.text).contains("对首领每回合至多")) else a
+				var base_row: Dictionary = b_pick if (str(b_pick.text).contains("对首领每回合上限") and not str(a.text).contains("对首领每回合上限")) else a
 				var base_who := str(base_row._who)
 				var base_txt := str(base_row.text)
 				var base_pos := base_txt.find(base_who)
@@ -1101,9 +1101,9 @@ static func _state_dot_text(st: Dictionary, boss_cap := false, who := false) -> 
 	var id := int(st.get("id", 0))
 	var dot_e := XTianqiBase.abs_entry("state_dot", id)
 	var expr := m.get_string(1).strip_edges()
-	var cap_suffix := ("（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()) if (boss_cap and XTianqiCombat.state_boss_dot_capped(st)) else ""
+	var cap_suffix := ("（对首领每回合上限 %d%%）" % XTianqiCombat.boss_dot_cap_pct()) if (boss_cap and XTianqiCombat.state_boss_dot_capped(st)) else ""
 	if cap_suffix != "" and dot_e.get("new", {}).has("base"):  # T962 返修：生命和施加者面板混着算的（43、643、644），封顶只夹生命那部分
-		cap_suffix = "（对首领，生命部分每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
+		cap_suffix = "（对首领生命部分每回合上限 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
 	if not dot_e.is_empty() and str(dot_e.get("new", {}).get("mode", "")) != "raw":
 		var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
 		var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
@@ -1130,7 +1130,7 @@ static func _state_dot_text(st: Dictionary, boss_cap := false, who := false) -> 
 
 static func _dot_who(expr: String) -> String:
 	var s := expr
-	for p in [["mhp", "最大生命"], ["mmp", "最大魔法"], ["atk", "物攻"], ["mat", "魔攻"], ["def", "物抗"], ["mdf", "魔抗"], ["agi", "敏捷"], ["luk", "幸运"]]:
+	for p in [["mhp", "最大生命"], ["mmp", "最大魔法"], ["atk", "物攻"], ["mat", "魔攻"], ["def", "物抗"], ["mdf", "魔抗"], ["agi", "行动速度"], ["luk", "幸运"]]:
 		s = _rx("\\ba\\.%s\\b" % p[0]).sub(s, "施加者" + str(p[1]), true)
 		s = _rx("\\bb\\.%s\\b" % p[0]).sub(s, "自身" + str(p[1]), true)
 	return _humanize_state_formula(s)
@@ -1403,9 +1403,9 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 
 ## T944：真受首领每回合封顶的持续扣血，正文还没写封顶的补一句；写过的不叠
 static func _boss_cap_note(st: Dictionary, text: String, on_it: bool) -> String:
-	if text == "" or not on_it or text.contains("对首领每回合至多") or text.contains("对首领，生命部分每回合至多") or not XTianqiCombat.state_boss_dot_capped(st):
+	if text == "" or not on_it or text.contains("对首领每回合上限") or text.contains("对首领生命部分每回合上限") or not XTianqiCombat.state_boss_dot_capped(st):
 		return text
-	var tail := "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
+	var tail := "（对首领每回合上限 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
 	var m := _rx("(?:损失|扣除)生命 [\\d.]+%|持续伤害").search(text)  # 接在扣血那一段后面，不接句尾
 	return text + tail if m == null else text.insert(m.get_end(), tail)
 
@@ -1573,9 +1573,9 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 			x7 = minf(x7, XTianqiLedger.split_cap_regen("actor_pct", 10.0))  # 角色自带每回合回血封顶 10%（cap_actor_hrg）
 		var seg_x7 := "每回合%s生命 %s%%" % ["回复" if x7 > 0.0 else "损失", _n(absf(x7) * 100.0)]
 		if x7 < 0.0 and boss_cap and XTianqiCombat.state_boss_dot_capped(st):
-			var already_capped := segs.any(func(sg): return str(sg).contains("对首领每回合至多"))
+			var already_capped := segs.any(func(sg): return str(sg).contains("对首领每回合上限"))
 			if not already_capped:
-				seg_x7 += "（对首领每回合至多 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
+				seg_x7 += "（对首领每回合上限 %d%%）" % XTianqiCombat.boss_dot_cap_pct()
 		segs.append(seg_x7)
 		cap.erase("x7")
 	if cap.has("x8"):
@@ -2020,7 +2020,7 @@ static func _keys_of(clause: String, st: Dictionary, note: String) -> Array:
 
 ## 话题 → 对应能力键的开头（空＝启封停用）。原版同一件事写法太杂，凡是能力数据已经写成行的话题，原文都不再照抄
 const _TOPIC := [
-	["再次行动|再动|再次释放|再释放|攻击次数|攻击速度|连击[：:]|多一次行动", []],
+	["再次行动|再动|再次释放|再释放|再施放|攻击次数|攻击速度|连击[：:]|多一次行动", []],
 	["承伤每段|受到的?.{0,8}伤害|受伤害|免伤|减伤|^.{0,4}承伤 ?[−\\-]", ["flat", "rate", "s6", "s7"]],
 	["免疫", ["imm"]],
 	["装备武器时|武器伤", ["wt", "bonus"]],
@@ -2049,7 +2049,7 @@ const _OWN_CODE := "<(?:Codex|Garou|Yunshang|Guyu|Claude|AlienTransition)"
 ## 这句说的是能力行已经管的事吗：是就返回 true，并把读不到的记进清单
 static func topic_covered(c: String, st: Dictionary, params: Array, own_code: bool, raw := {}) -> bool:
 	c = _rx("[受收]到?的?攻击(?:概|几)率").sub(c, "受到攻击率")
-	if _rx("提到|封顶|上限(?:从|提|由| ?\\+)|每层|每级|持续|开局|开场|开战|进入战斗|(?<!暴击)概率(?!再次|再动|再释)|几率|每次|每段(?!承伤)|时|后|追加").search(c) != null and _rx("再次行动|再次释放|承伤每段 ?−?-?\\d+$|装备武器时|使用药剂时").search(c) == null:
+	if _rx("提到|封顶|上限(?:从|提|由| ?\\+)|每层|每级|持续|开局|开场|开战|进入战斗|(?<!暴击)概率(?!再次|再动|再释)|几率|每次|每段(?!承伤)|时|后|追加").search(c) != null and _rx("再次行动|再次释放|再施放|承伤每段 ?−?-?\\d+$|装备武器时|使用药剂时").search(c) == null:
 		return false
 	for tp in _TOPIC:
 		if _rx(tp[0]).search(c) == null:
@@ -2116,7 +2116,7 @@ const CODE_FX := {
 	"weapon": [1926, 1927],
 }
 const CODE_FX_T941_ARMOR := [3572, 3668, 3673]
-const CODE_FX_RX := "多一段|再次释放|再施放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标|炎帝放完回复|生命之水全体那一次|沙和尚被打时"
+const CODE_FX_RX := "多一段|再次释放|再施放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标|(?:「炎帝」施放后回复|炎帝放完回复)|生命之水全体那一次|沙和尚被打时"
 
 
 static func code_fx(obj: Dictionary) -> bool:
@@ -2250,7 +2250,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		if note.contains("<learningSkill") and inner.contains("参悟值"):
 			_note("none", inner, ["learningSkill_noread"])
 			continue
-		if not code_fx(obj) and not own_code and _rx("^(?:炎帝放完回复|生命之水全体那一次|沙和尚被打时)").search(inner) != null:
+		if not code_fx(obj) and not own_code and _rx("^(?:(?:「炎帝」施放后回复|炎帝放完回复)|生命之水全体那一次|沙和尚被打时)").search(inner) != null:
 			_note("none", inner, ["no_code_hook"])  # 离火、鸣贝、含责：全仓无钩子代码，待 T941 补接线
 			continue
 		if code_fx(obj) and _rx(CODE_FX_RX).search(t) != null:
@@ -2325,7 +2325,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 		if XTianqiGearBookFx.is_legacy_line(obj, t):
 			_note("none", inner, ["gear_book_fx"])  # T960：由 XTianqiGearBookFx.card_rows 统一写出规范短句（472 学不到不写）
 			continue
-		if not code_fx(obj) and not own_code and not note.contains("<AgainUse") and _rx("额外(?:造成|增加|攻击|释放)\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|(?:影杀|跳跃射击|坍缩黑洞|炎柱术|灵光连刃|狂风斧法).*再次释放|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
+		if not code_fx(obj) and not own_code and not note.contains("<AgainUse") and _rx("额外(?:造成|增加|攻击|释放)\\s*[\\d一二两三四五六七八九十]+\\s*[段次]|(?:影杀|跳跃射击|坍缩黑洞|炎柱术|灵光连刃|狂风斧法).*(?:再次释放|再施放)|伤害次数\\s*[+＋]\\s*\\d+").search(inner) != null and not st.has("hits"):
 			_note("none", inner, ["no_code_hits"])  # 无代码钩子/已被 drop_if 剥离的额外段数或招式再释放
 			continue
 		if not code_fx(obj) and not own_code and not st.keys().any(func(k): return str(k).begins_with("cri:")) and _rx("袭杀暴击率").search(inner) != null:
@@ -2427,7 +2427,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			if topic_covered(_clean(c), st, params, own_code, raw):
 				continue
 			rest.append(c)
-		if cond and rest.any(func(q): return _rx("再次行动|再动|再次释放|再释放|攻击次数").search(q) != null) and not own_code and not code_fx(obj) and not rest.any(func(q): return _rx("伤害|附加|回复|恢复|抗|攻\\s*[+*x]").search(q) != null):
+		if cond and rest.any(func(q): return _rx("再次行动|再动|再次释放|再释放|再施放|攻击次数|攻击速度").search(q) != null) and not own_code and not code_fx(obj) and not rest.any(func(q): return _rx("伤害|附加|回复|恢复|抗|攻\\s*[+*x]").search(q) != null):
 			_note("dead", "，".join(PackedStringArray(rest)))  # 整句说的是停用的再动、再释放
 			continue
 		# 同一行别的句子已写成能力行，剩下的只是名字、「持续几回合」这种断头话，就不写

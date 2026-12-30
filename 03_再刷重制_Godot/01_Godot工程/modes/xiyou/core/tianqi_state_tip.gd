@@ -400,7 +400,7 @@ const TARGET_PARTY := "party"
 const TARGET_ENEMY := "enemy"
 
 
-## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
+## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合上限 5%」）
 const SELF_ONLY_DOT_STATES := {
 	476: true, 480: true, 481: true, 637: true, 667: true, 737: true,
 	810: true, 823: true, 1838: true, 2014: true, 2019: true, 2020: true,

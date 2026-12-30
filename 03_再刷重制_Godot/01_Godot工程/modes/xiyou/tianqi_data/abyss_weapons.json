@@ -590,7 +590,7 @@
    "hit_crit_pct": 40,
    "crit_dmg_pct": 18,
    "effect_name": "焚魂",
-   "effect_text": "攻击使目标生命降至 75%／50%／25% 以下，追加 45% 伤害（每档限 1 次，每回合限 1 次）",
+   "effect_text": "攻击使目标生命降至 75%／50%／25% 以下，追加 45% 伤害（每道阈值限 1 次，每回合限 1 次）",
    "effect": {
     "code": "soul_burn",
     "step": 25,

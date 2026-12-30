@@ -1135,7 +1135,7 @@ static func _clean_one_damage_expr(raw: String, cat_tag: Dictionary, out_attach:
 				continue
 			if ss == "满级":
 				continue
-			if ss == "1 级一半":
+			if ss in ["1 级一半", "1 级为 50%"]:
 				rest_notes.append("1 级伤害减半")
 			else:
 				rest_notes.append(ss)
@@ -1476,7 +1476,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 	if _prx("^暴击率超过\\s*100%\\s*的部分每\\s*10%\\s*(?:伤害\\s*)?\\+3%").search(t) != null:
 		return [{"label": "附加", "text": "超 100% 暴击每 10% 增伤 +3%（上限 +30%）", "_kind": 2}]
 	if _prx("^幸运达到物攻一半\\s*\\+1\\s*段、等于物攻\\s*\\+2\\s*段").search(t) != null:
-		return [{"label": "附加", "text": "幸运达物攻半／全额 +1／2 段（多段半伤）", "_kind": 2}]
+		return [{"label": "附加", "text": "幸运达物攻 50%／100% 时 +1／2 段（追加段 50% 伤害）", "_kind": 2}]
 	if t.contains("我徒弟呢") and t.contains("我不到啊"):
 		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031), XTianqiStateTip.TARGET_SELF), "color": XUiSkin.TEXT_2})
 		return [{"label": "附加", "text": "习得「我徒弟呢」附加「我不到啊」　1 回合", "_kind": 2}]
@@ -2142,7 +2142,7 @@ static func _tidy_rows(rows: Array, dmg_txt: String, has_once: bool) -> Array:
 		if t == "" or seen.has(t):
 			continue
 		seen[t] = true
-		if t in ["随机倍率", "半伤"] and (dmg_txt.contains("浮动") or all.has("已按半伤计") or all.has("已按半伤算") or all.has("已按50%折算")):
+		if t in ["随机倍率", "半伤"] and (dmg_txt.contains("浮动") or all.has("已按半伤计") or all.has("已按半伤算") or all.has("已按50%折算") or all.has("已按50%计") or all.has("已按 50% 计")):
 			continue
 		if _prx("^每场(?:战斗)?(?:只能用|限用?|限)? ?(?:一次|1 ?次)$").search(t) != null and (has_once or all.slice(0, i).any(func(x): return _prx("^每场(?:战斗)?(?:只能用|限用?|限)? ?(?:一次|1 ?次)$").search(x) != null)):
 			continue

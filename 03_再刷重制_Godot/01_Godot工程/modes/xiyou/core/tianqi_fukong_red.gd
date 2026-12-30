@@ -195,7 +195,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		ST_RED_ACTIVE:
 			r.name = "红光活性"
 			r.iconIndex = 615
-			desc = "速度 +20%、物攻 +15%、暴击率 +15%、暴击伤害 +30%，免疫元素异常；龙气不满 3 层即结束。"
+			desc = "行动速度 +20%、物攻 +15%、暴击率 +15%、暴击伤害 +30%，免疫元素异常；龙气不足 3 层即结束。"
 			r.traits = [
 				{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": ACTIVE_AGI_RATE},
 				{"code": XBattler.TRAIT_PARAM, "dataId": 2, "value": ACTIVE_ATK_RATE},

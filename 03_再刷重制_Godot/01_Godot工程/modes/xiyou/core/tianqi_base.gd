@@ -305,7 +305,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 		var c_luk := M * (sw_luk / s_tot) * float(rates.get("luk", 1.0))
 		old_sum += M / (100.0 if suf == "%" else 1.0)
 		new_sum += (c_pair * 2.0 + c_def * 2.0 + c_agi + c_luk) / (100.0 if suf == "%" else 1.0)
-		var rep := "双攻各×%s%s＋双防各×%s%s＋行动速度×%s%s＋幸运×%s%s" % [
+		var rep := "双攻各×%s%s＋双抗各×%s%s＋行动速度×%s%s＋幸运×%s%s" % [
 			_fold_fmt(c_pair), suf, _fold_fmt(c_def), suf, _fold_fmt(c_agi), suf, _fold_fmt(c_luk), suf]
 		out = out.substr(0, ma.get_start()) + rep + out.substr(ma.get_end())
 		changed = true

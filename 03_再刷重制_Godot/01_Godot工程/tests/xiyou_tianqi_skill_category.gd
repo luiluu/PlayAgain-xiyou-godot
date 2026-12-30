@@ -1035,17 +1035,17 @@ func _check_review_fixes(s: XState) -> void:
 		and tq_p1_txts.has("魔法类消耗") and not tq_p1_txts.has("魔法消耗") and p1_mp_dim
 		and has_dim_zero and has_dim_100,
 		{"txts": tq_txts.slice(0, 30), "p1": tq_p1_txts, "dim0": has_dim_zero, "dim100": has_dim_100, "p1_mp_dim": p1_mp_dim})
-	# T944 状态弹窗：真受首领每回合 5% 封顶的持续扣血写「对首领每回合至多 5%」且不叠两遍；自损／面板型／元素灼烧不误加
+	# T944 状态弹窗：真受首领每回合 5% 封顶的持续扣血写「对首领每回合上限 5%」且不叠两遍；自损／面板型／元素灼烧不误加
 	var tip_cap_ok := []
 	for sid in [164, 54, 243, 35, 95, 522, 21, 19, 248, 253, 613, 824]:
 		var pd := XTianqiStateTip.popup_data(sid)
 		var eff := str(pd.get("effect", ""))
-		if eff.count("对首领每回合至多 5%") != 1 or eff.contains("首领最多"):
+		if eff.count("对首领每回合上限 5%") != 1 or eff.contains("首领最多"):
 			tip_cap_ok.append([sid, eff])
 	for sid in [481, 2567, 487, 10801]:  # 内裤自损、界王拳自损、骨毒按施加者生命、元素灼烧不封顶
 		var pd2 := XTianqiStateTip.popup_data(sid)
 		var eff2 := str(pd2.get("effect", ""))
-		if eff2.contains("对首领每回合至多") or eff2.contains("首领最多"):
+		if eff2.contains("对首领每回合上限") or eff2.contains("首领最多"):
 			tip_cap_ok.append(["should_not_cap", sid, eff2])
 	var h732 := XTianqiStateTip.extract_hints(XDB.rec("Weapons", 732))
 	_check("t944_state_tip_boss_dot_cap", tip_cap_ok.is_empty() and h732.has(54), {"bad": tip_cap_ok, "h732": h732})
@@ -1491,13 +1491,13 @@ func _check_t898_tail2(s: XState) -> void:
 	var e1083 := str(XTianqiStateTip.popup_data(1083).get("effect", ""))
 	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
 	var word_ok := mult_leak.is_empty() \
-		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
+		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合上限 5%") \
 		and e53 == "受疗 −40%，下回合 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
 		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
 		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
 	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})
 	# 3. 折行前上色：W:732 含「邪毒入体」和「最大生命 29%」时，按字符在「最大生命」与「29%」间断开，两段均保留生命红而非白色
-	var sample := "目标附加「邪毒入体」　每回合受到最大生命 29% 持续伤害（对首领每回合至多 5%），受疗 ×0.8，整场战斗"
+	var sample := "目标附加「邪毒入体」　每回合受到最大生命 29% 持续伤害（对首领每回合上限 5%），受疗 ×0.8，整场战斗"
 	var st_sp := XTianqiStateTip.find_spans(sample, [54])
 	var col_sp := XSkinCard._build_state_color_spans(sample, XUiSkin.TEXT, st_sp)
 	var hp_col: Color = XStatText.COLORS["hp"]

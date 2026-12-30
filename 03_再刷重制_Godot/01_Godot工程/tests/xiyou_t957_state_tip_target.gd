@@ -396,7 +396,7 @@ func _test_full_skill_scan(a: XActor) -> void:
 		str(pd10549.effect) == "自身 六维 +40%，爆伤 +50%，队友 六维 +40%，爆伤 +100%"
 		and str(pd749.effect) == "暴击率 +100%"
 		and not str(pd9943.effect).contains("对首领")
-		and str(pd1888.effect).contains("对首领每回合至多 5%"),
+		and str(pd1888.effect).contains("对首领每回合上限 5%"),
 		{"10549": pd10549.effect, "749": pd749.effect, "9943": pd9943.effect, "1888": pd1888.effect})
 
 
@@ -534,7 +534,7 @@ func _test_p22_counter_attacker_target() -> void:
 		bad_e.is_empty() and bad_ne.is_empty()
 		and pop_cri == "暴击率提高到上限"
 		and pop_harm == "伤害 +50%"
-		and pop_dot.contains("对首领每回合至多 5%"),
+		and pop_dot.contains("对首领每回合上限 5%"),
 		{"bad_e": bad_e, "bad_ne": bad_ne, "cri": pop_cri, "harm": pop_harm, "dot": pop_dot})
 
 
