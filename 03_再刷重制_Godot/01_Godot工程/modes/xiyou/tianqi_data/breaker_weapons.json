@@ -34,7 +34,7 @@
  "weapons": [
   {
    "key": "zhanfeng", "name": "斩风", "wtype": 2, "direction": 1, "base_id": 1560, "element": 1,
-   "desc": "攻击次数 +1（装备攻次合计上限 +1）\n同回合主动命中满 6 段后，本次或下次主动技能伤害 +12%",
+   "desc": "攻击速度 +50%\n同回合主动命中满 6 段后，本次或下次主动技能伤害 +12%",
    "effects": [
     {"code": "attack_times", "value": 1},
     {"code": "turn_hits_skill_dmg", "hits": 6, "value": 12}
@@ -42,7 +42,7 @@
   },
   {
    "key": "feihuang", "name": "飞蝗", "wtype": 12, "direction": 1, "base_id": 1564, "element": 1,
-   "desc": "主动普攻或单体技命中后，随机追加 1 枚暗镖，造成本次直接伤害 15% 的同类伤害（每回合限 2 次，不触发再释放）",
+   "desc": "主动普攻或单体技命中后，随机追加 1 枚暗镖，造成本次直接伤害 15% 的同类伤害（每回合限 2 次，不触发回响）",
    "effects": [
     {"code": "dart_followup", "pct": 15, "per_turn": 2}
    ]
@@ -56,7 +56,7 @@
   },
   {
    "key": "lianzhunu", "name": "连珠弩", "wtype": 7, "direction": 1, "base_id": 1427, "element": 1,
-   "desc": "队友施放单体攻击技后，自动向同目标补射冷箭，造成普攻 70% 伤害（每回合限 2 次，不占施法次数、不触发再释放）",
+   "desc": "队友施放单体攻击技后，自动向同目标补射冷箭，造成普攻 70% 伤害（每回合限 2 次，不占施法次数、不触发回响）",
    "effects": [
     {"code": "ally_bolt", "pct": 70, "per_turn": 2}
    ]
@@ -212,7 +212,7 @@
   },
   {
    "key": "tiebihuwan", "name": "铁壁护腕", "wtype": 5, "direction": 6, "base_id": 1370, "element": 1,
-   "desc": "物理防御与魔法防御 +10%\n受敌直接攻击时若生命高于 50%，自动反击造成普攻 80% 伤害并回复自身 5% 最大生命（每回合限 2 次，不触发再释放）",
+   "desc": "物理防御与魔法防御 +10%\n受敌直接攻击时若生命高于 50%，自动反击造成普攻 80% 伤害并回复自身 5% 最大生命（每回合限 2 次，不触发回响）",
    "effects": [
     {"code": "stat_rate", "param": 3, "value": 10},
     {"code": "stat_rate", "param": 5, "value": 10},

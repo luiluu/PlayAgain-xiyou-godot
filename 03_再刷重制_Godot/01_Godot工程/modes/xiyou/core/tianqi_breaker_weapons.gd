@@ -215,7 +215,6 @@ static func fx_all(a, code: String) -> Array:
 static var DUNFENG_CRIT_CAP := true
 const T838_FX := {"dunfeng": {"crit_to_dmg": {"max": 15}}}
 const T838_DESC := {
-	"zhanfeng": ["攻击次数 +1（装备攻次合计上限 +1）", "攻击次数 +1，多打的这一下伤害减半（装备攻次合计上限 +1）"],
 	"dunfeng": ["每 10% 暴击率转为 3% 伤害，上限 +25%", "每 10% 暴击率转为 3% 伤害，上限 +15%"],
 	"zhihu": XTianqiAttackLine.ZHIHU_DESC,  # T863
 }

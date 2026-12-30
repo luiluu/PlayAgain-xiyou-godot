@@ -118,6 +118,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 	if LAYOUT_V043 and not rows.is_empty():
 		rows = panel_view(obj, rows, width if width > 0 else note_width(obj) - PAD * 2)
 	if not rows.is_empty():
+		rows.append_array(XTianqiAttackLine.card_rows(cost_actor, obj))  # T979：普攻打几套、技能的回响几率（启封、正看着某个人时才有）
 		rows.append_array(XTianqiSkillText.card_rows(cost_actor, obj))  # T886：技能等级一节（天启篇、等级重做开着、正看着某个人的技能时才有）
 		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 		rows.append_array(XTianqiJinranText.card_rows(obj))  # T603：本命法宝的品阶和器灵词条（西游档／关开关为空）

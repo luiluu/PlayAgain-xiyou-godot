@@ -277,7 +277,7 @@ const _TQ_PARAM_COLS := [
 		["def", "物抗", false, -1],
 		["mat", "魔攻", false, -1],
 		["mdf", "魔抗", false, -1],
-		["agi", "敏捷", false, -1],
+		["agi", "行动速度", false, -1],
 		["luk", "幸运", false, -1],
 		[],
 		["hit", "命中", true, 0],

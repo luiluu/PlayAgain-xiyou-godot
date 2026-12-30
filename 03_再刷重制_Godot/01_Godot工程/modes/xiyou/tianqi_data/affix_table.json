@@ -520,7 +520,7 @@
   },
   {
    "key": "attack_times",
-   "name": "攻击次数"
+   "name": "攻击速度"
   },
   {
    "key": "extra_action",
@@ -1073,7 +1073,7 @@
    ],
    "min_tier": 4,
    "min_quality": "shenhua",
-   "effect": "物理技能或魔法技能放完后 % 概率再放一遍（两种随机一种）",
+   "effect": "物理技能或魔法技能放完后 % 概率再施放一次（两种随机一种）",
    "values": [
     5,
     10,
@@ -1386,7 +1386,7 @@
    "name": "连击",
    "layer": "legendary",
    "tag": "atk",
-   "effect": "攻击次数 +1",
+   "effect": "攻击速度 +100%",
    "values": [
     1
    ],

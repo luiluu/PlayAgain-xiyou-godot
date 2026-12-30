@@ -15,7 +15,7 @@ const _STOP_NAMES := {
 	"异常": true, "减益": true, "常驻": true, "强化": true, "弱化": true, "封印": true,
 	"冷却": true, "消耗": true, "效果": true, "附加": true, "等级": true, "极限": true,
 	"追击": true, "普通": true, "全体": true, "单体": true, "随机": true, "自身": true,
-	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "无法战斗": true, "阵亡": true,
+	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "再施放": true, "行动速度": true, "无法战斗": true, "阵亡": true,
 }
 
 ## 状态名按状态类别着淡色（下划细虚线与弹窗标题共用）

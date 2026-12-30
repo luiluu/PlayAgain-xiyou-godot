@@ -105,7 +105,7 @@ static func kinds(line: String) -> Array:
 			["消耗|技能费用|回蓝|魔法再生|怒气|特技恢复|tp|mp", "资源"], ["复活|回复|恢复|再生|生命|吸血|治疗|回血", "生存"],
 			["减伤|防御|物防|魔防|闪避|回避|免疫|护盾|抗性|抵抗|受到", "防御"],
 			["诅咒|中毒|剧毒|眩晕|麻痹|封印|沉默|灼伤|流血|睡眠|控制|削弱|减速", "控制"],
-			["再动|行动|攻击次数|攻击速度|敏捷|先制|连击", "行动"], ["物攻|魔攻|伤害|暴击|穿透|命中|攻击|全伤|增伤|元素", "输出"]]:
+			["再动|行动|攻击次数|攻击速度|敏捷|先制|连击|回响", "行动"], ["物攻|魔攻|伤害|暴击|穿透|命中|攻击|全伤|增伤|元素", "输出"]]:
 		if _rx(k[0]).search(s) != null:
 			a.append(k[1])
 	return a if not a.is_empty() else ["特殊"]
@@ -185,7 +185,7 @@ static func matches(item: Dictionary, f: Dictionary) -> bool:
 	if str(f.term) != "" and not r.rows.any(func(row): return row.key == str(f.term)):
 		return false
 	for w in _rx("\\s+").sub(alias(str(f.query)), " ", true).split(" ", false):
-		if not str(r.search).contains(w) and not str(r.search).contains(XStatText.old_word(w)):   # T888：搜新称呼「物抗」照样找得到
+		if not str(r.search).contains(w) and not str(r.search).contains(XStatText.old_word(w)) and not XStatText.show(str(r.search)).contains(w):   # T888：搜新称呼「物抗」照样找得到
 			return false
 	return true
 

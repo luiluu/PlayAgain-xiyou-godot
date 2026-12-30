@@ -236,7 +236,7 @@ static func _rule_tail(short_body: String, dt: String) -> String:
 			return s.substr(p + 1, s.length() - p - 2)
 		return s
 	# 回响（recast）：短行就是「战技回响 +X%」，前面那句已由上面按前缀去掉，这里去掉「物理／魔法伤害技能放完后，按同类合计概率」
-	var idx := s.find("免费全额再放")
+	var idx := s.find("免费全额再施放")
 	if idx > 0:
 		return s.substr(idx)
 	return s
