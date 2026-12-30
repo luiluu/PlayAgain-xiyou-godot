@@ -1,0 +1,101 @@
+extends Node
+## 【cc·T992】进度标尺建档器专项：1～36 层五档的人数、装备等级、七印、号卷、养成线折算照 4.2 表。不打仗。
+## --dump=<json>：把每格的建档报告写出来（填交付单那张表用）；--floors=… 只查几层
+
+const LB := preload("res://tests/virtual_player/ladder_build.gd")
+
+var ok := 0
+var bad := 0
+
+
+func _ready() -> void:
+	preload("res://tests/xiyou_test_env.gd").isolate("t992_%d" % OS.get_process_id())
+	_run.call_deferred()
+
+
+func _c(cond: bool, what: String) -> void:
+	if cond:
+		ok += 1
+	else:
+		bad += 1
+		print("  ✗ ", what)
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	var floors: Array = [1, 5, 6, 11, 13, 18, 22, 27, 30, 31, 32, 34, 36]
+	var dump := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dump="):
+			dump = a.substr(7)
+		elif a.begins_with("--floors="):
+			floors = Array(a.substr(9).split(",")).map(func(x): return int(x))
+	var reps := []
+	for f in floors:
+		for d in LB.DIFFS:
+			var t := LB.pick_team(d, 7)
+			_c(not t.is_empty(), "%s 抽得出队" % d)
+			if t.is_empty():
+				continue
+			var tiers := t.team.map(func(x): return XTianqiSkills.tier_of(int(x), true)) as Array
+			var spec: Array = LB.LINEUP[d]
+			_c(tiers.count(XTier.SUPER) == spec[0] and tiers.count(XTier.STRONG) == spec[1] and tiers.count(XTier.WEAK) == spec[2] and XTianqiSkills.tier_of(t.helper, true) == LB.HELPER_TIER[spec[3]], "%s 人数" % d)
+			var b := LB.build(f, d, d, t.team, t.helper, 7)
+			_check(b, f, d, d)
+			reps.append(b.report)
+	# 下沿：队不变、练度低一档
+	var t2 := LB.pick_team("zhengdao", 3)
+	var hi: Dictionary = LB.build(30, "zhengdao", "zhengdao", t2.team, t2.helper, 3).report
+	var lo: Dictionary = LB.build(30, "zhengdao", LB.lower("zhengdao"), t2.team, t2.helper, 3).report
+	_c(lo.actors.map(func(x): return x.id) == hi.actors.map(func(x): return x.id) and lo.prac == "lianyu" and lo.diff == "zhengdao", "下沿同队换练度")
+	_c(lo.scrolls == 5 and hi.scrolls == 6, "下沿号卷 5、上沿 6：%d %d" % [lo.scrolls, hi.scrolls])
+	_c(lo.actors[0].book_cap == hi.actors[0].book_cap, "秘籍格跟难度不跟练度")
+	_c(lo.actors.all(func(x): return x.affix < x.affix_cap), "下沿词条没拉满")
+	var w := LB.pick_team("zhengdao", 5, true)
+	_c(w.team.all(func(x): return XTianqiSkills.tier_of(int(x), true) == XTier.WEAK), "四弱者全是弱者")
+	var same := LB.build(22, "lianyu", "lianyu", t2.team, t2.helper, 9)
+	LB.clear_cache()
+	_c(JSON.stringify(same.report) == JSON.stringify(LB.build(22, "lianyu", "lianyu", t2.team, t2.helper, 9).report), "同种子逐位相同")
+	if dump != "":
+		var fh := FileAccess.open(dump, FileAccess.WRITE)
+		fh.store_string(JSON.stringify(reps))
+		fh.close()
+	print("T992_LADDER %d/%d" % [ok, ok + bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func _check(b: Dictionary, f: int, d: String, prac: String) -> void:
+	var s: XState = b.state
+	var rep: Dictionary = b.report
+	var tag := "%d层 %s" % [f, d]
+	var p := LB.pct(prac)
+	_c(s.battle_members().size() == 4 and s.helper() != null, tag + " 4 人＋助力位")
+	_c(rep.missing.is_empty(), tag + " 缺：" + str(rep.missing))
+	var seen := {}
+	var dup := false
+	for a in s.battle_members():
+		var got := XTianqiTrumpet.learned(a)
+		_c(got.size() <= XTianqiTrumpet.limit(a), tag + " 号卷不超个人上限")
+		for n in got:
+			dup = dup or seen.has(n)
+			seen[n] = true
+	_c(not dup, tag + " 号卷全队不重复")
+	_c(seen.size() == LB.scroll_total(f, prac), "%s 号卷 %d 卷，应 %d" % [tag, seen.size(), LB.scroll_total(f, prac)])
+	for r in rep.actors:
+		var at := "%s #%d" % [tag, r.id]
+		_c(r.req.all(func(x): return x <= LB.gear_level(f)), at + " 装备等级不越级")
+		if f <= 31:
+			_c(r.qiyin == 0 and r.myth == 0, at + " 31 层及以下没有七印、神话")
+			_c(r.affix == r.affix_cap * p / 100, "%s 词条 %d/%d" % [at, r.affix, r.affix_cap])
+		if f == 31 and d in ["jiusi", "lianyu", "zhengdao"]:
+			_c(r.req.min() == 75 and r.grade.min() == 5, "%s 一身 75 不朽：%s %s" % [at, r.req, r.grade])
+		if f >= 32 and prac in ["lianyu", "zhengdao"]:
+			_c(r.qiyin >= 5, "%s 七印成套 %d" % [at, r.qiyin])
+			_c(r.main_lv > 10, "%s 主力招 %d 级" % [at, r.main_lv])
+		if f >= 32 and prac in ["xunchang", "jianxian"]:
+			_c(r.qiyin == 0 and r.myth == 0, at + " 寻常、艰险没有七印神话")
+		_c(r.books == r.book_cap, "%s 秘籍格 %d/%d" % [at, r.books, r.book_cap])
+		_c(r.orbs == LB.take(r.orb_cap, prac, f), "%s 宝珠 %d/%d" % [at, r.orbs, r.orb_cap])
+		_c(r.crown in [0, int(XTianqiGear.table().artifact_cap.crown_bonus_pct)], at + " 魔冠读表")
+		_c(r.skill_lv >= mini(XTianqiSkillLevel.cap(s), LB.take(XTianqiSkillLevel.cap(s), prac, f)), at + " 技能等级")
+	_c(rep.training == LB.take(mini(10, f / 3), prac, f), tag + " 修炼")
