@@ -1068,12 +1068,9 @@ func _team() -> Dictionary:
 	return {"rows": rows, "troop": troop, "level": level}
 
 
-const LEVEL_CAP := [[1, 10], [5, 15], [6, 20], [8, 25], [10, 30], [12, 33], [13, 35], [14, 38], [15, 40], [16, 43], [17, 45], [18, 48], [19, 50], [21, 55], [23, 60], [25, 65], [29, 75], [31, 80], [36, 81]]
-
-
 static func level_cap(f: int) -> int:
 	var cap := 10
-	for row in LEVEL_CAP:
+	for row in XTianqiEnemyLine.table().floor_by.level_floor:   # 和 baseline_dps 同一份
 		if f >= int(row[0]):
 			cap = int(row[1])
 	return cap

@@ -23,7 +23,7 @@ func _c(cond: bool, what: String) -> void:
 
 func _run() -> void:
 	XMessageBox.auto = true
-	var floors: Array = [1, 5, 6, 11, 13, 18, 22, 27, 30, 31, 32, 34, 36]
+	var floors: Array = [1, 11, 22, 31, 32, 36]   # 其余层用 --floors 上云端分片跑
 	var dump := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dump="):
@@ -40,9 +40,13 @@ func _run() -> void:
 			var tiers := t.team.map(func(x): return XTianqiSkills.tier_of(int(x), true)) as Array
 			var spec: Array = LB.LINEUP[d]
 			_c(tiers.count(XTier.SUPER) == spec[0] and tiers.count(XTier.STRONG) == spec[1] and tiers.count(XTier.WEAK) == spec[2] and XTianqiSkills.tier_of(t.helper, true) == LB.HELPER_TIER[spec[3]], "%s 人数" % d)
+			var t0 := Time.get_ticks_msec()
 			var b := LB.build(f, d, d, t.team, t.helper, 7)
+			print("T992_CELL %d %s fb=%d empty=%d sealed=%d ms=%d" % [f, d, b.report.fallback, b.report.empty, b.report.sealed, Time.get_ticks_msec() - t0])
 			_check(b, f, d, d)
 			reps.append(b.report)
+	for p in [[25, 65], [26, 65], [27, 70], [28, 70], [29, 75], [33, 75], [34, 80], [36, 81]]:   # 26 层（敌群 462）打完开 70；31～33 层被 XTianqiSummit.clamp 截在 75
+		_c(LB.cap_level(p[0]) == p[1] and preload("res://tests/virtual_player/baseline_dps.gd").level_cap(p[0]) == p[1], "%d 层等级上限 %d" % p)
 	# 下沿：队不变、练度低一档
 	var t2 := LB.pick_team("zhengdao", 3)
 	var hi: Dictionary = LB.build(30, "zhengdao", "zhengdao", t2.team, t2.helper, 3).report
@@ -71,6 +75,7 @@ func _check(b: Dictionary, f: int, d: String, prac: String) -> void:
 	var p := LB.pct(prac)
 	_c(s.battle_members().size() == 4 and s.helper() != null, tag + " 4 人＋助力位")
 	_c(rep.missing.is_empty(), tag + " 缺：" + str(rep.missing))
+	_c(rep.empty == 0 or f < 11, tag + " 有栏没挑到：" + str(rep.actors.map(func(r): return r.empty_slots)))   # 双手武器封的副手另记 sealed
 	var seen := {}
 	var dup := false
 	for a in s.battle_members():
@@ -88,10 +93,11 @@ func _check(b: Dictionary, f: int, d: String, prac: String) -> void:
 			_c(r.qiyin == 0 and r.myth == 0, at + " 31 层及以下没有七印、神话")
 			_c(r.affix == r.affix_cap * p / 100, "%s 词条 %d/%d" % [at, r.affix, r.affix_cap])
 		if f == 31 and d in ["jiusi", "lianyu", "zhengdao"]:
-			_c(r.req.min() == 75 and r.grade.min() == 5, "%s 一身 75 不朽：%s %s" % [at, r.req, r.grade])
+			_c(r.req.min() >= 70 and r.grade.min() == 5 and r.fallback == 0, "%s 一身不朽池最高：%s %s" % [at, r.req, r.grade])
+		_c(r.main_lv > 0, at + " 主力招有等级")
 		if f >= 32 and prac in ["lianyu", "zhengdao"]:
 			_c(r.qiyin >= 5, "%s 七印成套 %d" % [at, r.qiyin])
-			_c(r.main_lv > 10, "%s 主力招 %d 级" % [at, r.main_lv])
+			_c(r.main_lv >= (13 if prac == "zhengdao" else 10), "%s 主力招 %d 级" % [at, r.main_lv])
 		if f >= 32 and prac in ["xunchang", "jianxian"]:
 			_c(r.qiyin == 0 and r.myth == 0, at + " 寻常、艰险没有七印神话")
 		_c(r.books == r.book_cap, "%s 秘籍格 %d/%d" % [at, r.books, r.book_cap])

@@ -38,7 +38,7 @@ func _dmg(logs, by: Dictionary, me) -> float:
 
 func _one(f: int, troop: int, diff: String, mode: String, sd: int) -> void:
 	var tpl: String = {"xunchang": "A", "jianxian": "A", "jiusi": "B", "lianyu": "C", "zhengdao": "D"}[diff]
-	var lv := floor_level_cap(f) if f > 30 else int({13: 35, 20: 50, 22: 55, 26: 65, 28: 65}.get(f, 75))  # 1～30 层等级上限同 baseline_dps.LEVEL_CAP
+	var lv := floor_level_cap(f) if f > 30 else preload("res://tests/virtual_player/baseline_dps.gd").level_cap(f)
 	var built := _build_d271_state(tpl, diff, {"field": [147, 1, 2, 22], "helper": 101, "roles": ["输出", "输出", "输出", "辅助"]}, f, lv, "war", sd, {})
 	var s: XState = built.state
 	var a := s.actor(147)

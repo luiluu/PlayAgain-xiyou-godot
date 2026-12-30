@@ -18,9 +18,6 @@ const DIFFS := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"]
 const LINEUP := {"xunchang": [0, 2, 2, "weak", 40, 6], "jianxian": [0, 3, 1, "strong", 55, 8], "jiusi": [0, 4, 0, "strong", 70, 10],
 	"lianyu": [2, 2, 0, "strong", 80, 12], "zhengdao": [2, 2, 0, "super", 95, 15]}
 const HELPER_TIER := {"weak": XTier.WEAK, "strong": XTier.STRONG, "super": XTier.SUPER}
-## 进度标尺 v0.2 第 2.2 节的 Cap（挑战前等级上限）；27、28 层 70 级来自 26 层 M155/E1「maxlevel equal 70」，baseline_dps 和 enemy_line.json 的表漏了这一格
-const CAP := [[1, 10], [5, 15], [6, 20], [8, 25], [10, 30], [12, 33], [13, 35], [14, 38], [15, 40], [16, 43], [17, 45], [18, 48], [19, 50], [21, 55],
-	[23, 60], [25, 65], [27, 70], [29, 75], [34, 80], [36, 81]]
 const SEALS_AT := {32: ["bai", "hong"], 33: ["bai", "hong", "hei"], 34: ["bai", "hong", "hei", "hui"], 35: ["bai", "hong", "hei", "hui", "xun"],
 	36: ["bai", "hong", "hei", "hui", "xun", "zhen", "mo"]}   # tianqi_qiyin.gd 头注：打过 31 层揭白、红，32 黑，33 灰，34 殉，35 震，前六印都打过开默印
 const SEAL_PREF := {"输出": ["zhen", "hui", "hei", "hong"], "坦克": ["xun", "hei", "hong"], "辅助": ["mo", "bai", "hei"]}   # 我取的
@@ -37,7 +34,6 @@ const RUNE_LATE := {108: 100, 179: 100, 180: 100, 171: 15}   # T687：这几人�
 const BRANCH := {"输出": ["yingyuan", "fenggu", "jisha", "huaren", "jieyin", "wentian"], "其它": ["dichen", "jingu", "huilan", "dingxing", "yingfeng", "wentian"]}   # T681／T687
 const MYTH_DEEP := [24, 25, 26, 28, 29]   # 成长角色计份数的五个深渊（标尺第三节第 6 条）
 
-static var _helper_node = null   # 借 t438 的实例方法（进阶）
 static var _books := {}
 
 
@@ -51,8 +47,9 @@ static func step(rows: Array, f: int) -> int:
 	return v
 
 
+## 打第 f 层守层者时的等级上限（26 层打完开 70、28 层打完开 75、33 层 80、35 层 81）
 static func cap_level(f: int) -> int:
-	return step(CAP, f)
+	return step(XTianqiEnemyLine.table().floor_by.level_floor, f)
 
 
 ## 能穿的装备等级上界 L_eff；31 层起就是等级上限
@@ -159,7 +156,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 31337
 	var qs := XRandomStream.create(XRandomStream.hex64(seed_val + 99991), "rule")
-	var rep := {"floor": f, "diff": diff, "prac": prac, "level": lv, "gear_level": gear_level(f), "actors": [], "fallback": 0, "empty": 0, "missing": []}
+	var rep := {"floor": f, "diff": diff, "prac": prac, "level": lv, "gear_level": gear_level(f), "actors": [], "fallback": 0, "empty": 0, "sealed": 0, "missing": []}
 	_training(s, f, prac, rep)
 	for id in ids:
 		var a := s.actor(int(id))
@@ -314,8 +311,8 @@ static func dominant_elem(a: XActor) -> int:
 ## 这一件要的 [品质, 最低 req, 取最高 req 吗]。t＝这栏的次序（见 _dress 的 rank）
 static func gear_want(f: int, prac: String, et: int) -> Array:
 	var gl := gear_level(f)
-	if f == 31 and prac in ["jiusi", "lianyu", "zhengdao"]:   # D291：一身 75 不朽
-		return [5, 75, true]
+	if f == 31 and prac in ["jiusi", "lianyu", "zhengdao"]:   # D291：一身不朽池最高。T830 把 75 级不朽（掉率低于千分之二）移出了通用池，现在池最高是 70 级
+		return [5, 0, true]
 	var g := XTianqiDrop.gate_grade(mini(f, 30)) if f <= 31 else 5
 	match prac:
 		"xunchang":
@@ -326,7 +323,7 @@ static func gear_want(f: int, prac: String, et: int) -> Array:
 			return [g + 1 if et in [1, 4, 9] else g, gl - 5, false]
 		"lianyu":
 			return [g + 1 if et in [1, 2, 3, 4, 9, 10] else g, gl - 5, et == 1]
-	return [g + 2 if et in [1, 9] else g + 1, gl, true]
+	return [g + 2 if et in [1, 9] else g + 1, 0, true]   # 证道取「全身池最高」，没有等级窗口：池里最高的那件就是达标，不算回退
 
 
 static var _pools := {}
@@ -427,6 +424,8 @@ static func _dress(s: XState, a: XActor, role: String, f: int, diff: String, pra
 	var fell := 0
 	row["qiyin"] = 0
 	row["myth"] = 0
+	row["empty_slots"] = []
+	row["fell_slots"] = []   # [栏, 想要的品质, 实得品质, 实得需求等级]
 	for i in slots.size():
 		var et := int(slots[i])
 		if et in [13, 16, 17] or not XTianqiGear.open_type(et):
@@ -440,9 +439,15 @@ static func _dress(s: XState, a: XActor, role: String, f: int, diff: String, pra
 			it = got[0]
 			fall = got[1]
 		if it.is_empty():
+			if a.traits_set(54).has(et):   # 双手武器封了副手：游戏规则，不算没挑到
+				rep.sealed += 1
+				continue
 			rep.empty += 1
+			row.empty_slots.append(et)
 			continue
-		fell += int(fall)
+		if fall:
+			fell += 1
+			row.fell_slots.append([et, int(gear_want(f, prac, et)[0]), XQuality.grade(it), int(str(it.get("meta", {}).get("req_level", "0")).strip_edges())])
 		it["instanceId"] = "lb_%d_%d" % [a.actor_id, i]
 		row.qiyin += int(it.has("qiyin"))
 		row.myth += int(XQuality.grade(it) >= 6)
@@ -567,25 +572,36 @@ static func _curate(a: XActor, it: Dictionary, role: String, list: Array, n: int
 
 # ---------------- 别的养成线 ----------------
 
-## 主力招（按满级系数最高）的根号
+## 身上全部招的编号：学会的＋特性给的（诛仙的本家招全在特性里，skill_ids 里没有）
+static func skill_list(a: XActor) -> Array:
+	return a.skills().map(func(x): return int(x.id))
+
+
+## 主力招（按满级系数最高）的根号。一招有系数的都没有（谷雨、露茜这类功能辅助）：取技能等级词条那张招池里权重最高的已学招
 static func main_root(a: XActor) -> int:
 	var best := 0.0
 	var out := 0
-	for sid in a.skill_ids:
-		var sp := XTianqiSkills.spec(int(sid))
-		if not (sp.has("damage") or sp.has("heal")) or XSkillMastery.note_max(int(sid)) <= 0:
+	var have := skill_list(a)
+	for sid in have:
+		if XSkillMastery.note_max(sid) <= 0 or XTianqiSkillLevel.fixed(a, sid):
 			continue
-		var v := K.eff_full(int(a.actor_id), int(sid), a)
+		var v := K.eff_full(int(a.actor_id), sid, a)
 		if v > best:
 			best = v
-			out = XTianqiSkillLevel.root(a, int(sid))
+			out = XTianqiSkillLevel.root(a, sid)
+	if out == 0:
+		var top := 0
+		for p in XTianqiSkillAffix.pool(int(a.actor_id)):
+			if int(p[0]) != XTianqiSkillLevel.ATTACK and int(p[1]) > top and have.any(func(x): return XTianqiSkillLevel.root(a, x) == int(p[0])):
+				top = int(p[1])
+				out = int(p[0])
 	return out
 
 
 ## 技能等级：上限（游戏按层查表）× p，不低于「新人起步＝上限 −3」（D498，游戏里到不了更低）
 static func _levels(a: XActor, f: int, prac: String, row: Dictionary) -> void:
 	var top := 0
-	for sid in a.skill_ids:
+	for sid in skill_list(a):
 		if XTianqiSkillLevel.fixed(a, int(sid)):
 			continue
 		var mx := mini(XSkillMastery.note_max(int(sid)), XTianqiSkillLevel.cap())
