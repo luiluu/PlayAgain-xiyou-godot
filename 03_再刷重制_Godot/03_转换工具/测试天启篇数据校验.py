@@ -3110,21 +3110,24 @@ class BossMechanicsT610Tests(unittest.TestCase):
 
 
 class SkillOverridesT994PendingZeroTests(unittest.TestCase):
-    """T994：全表 pending=0、schema_doc、雷劫 8079/8080/8081、条件段、enemies 重定向、action_overrides 与 needs_base_line 校验。"""
+    """T994／返修1：全表 pending=0、schema_doc、pending_fields、4332 不重复余波一次、8084、六耳猕猴不耗 TP 与 16 种错全拦。"""
 
     def setUp(self):
         self.ovr = json.loads((chk.DATA_DIR / 'skill_overrides.json').read_text(encoding='utf-8'))
 
-    def test_real_table_zero_pending_and_reports_needs_base_line(self):
+    def test_real_table_zero_pending_and_reports_pending_fields(self):
         self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
         self.assertEqual(self.ovr['review_queue'], {})
-        sk_n, ao_n = chk.skill_overrides_needs_base_line_counts(self.ovr)
-        self.assertGreater(sk_n, 0)
-        self.assertGreater(ao_n, 0)
+        row_n, by_f = chk.skill_overrides_pending_field_counts(self.ovr)
+        self.assertEqual(row_n, 169)
+        self.assertEqual(by_f, {'power_pct': 27, 'heal.pct': 29, 'side_effects.lifesteal_cap.pct': 114})
         ok, out = run(chk.check_skill_overrides, None)
         self.assertTrue(ok, out)
         self.assertIn('pending=0', out)
-        self.assertIn('needs_base_line=', out)
+        self.assertIn('pending_fields 行=169', out)
+        self.assertIn('power_pct=27', out)
+        self.assertIn('heal.pct=29', out)
+        self.assertIn('side_effects.lifesteal_cap.pct=114', out)
 
     def test_any_pending_blocked(self):
         t1 = copy.deepcopy(self.ovr)
@@ -3145,40 +3148,44 @@ class SkillOverridesT994PendingZeroTests(unittest.TestCase):
         self.assertTrue(any('summon_samples' in x for x in chk.skill_overrides_rules(t4)))
 
     def test_new_fields_and_guards_blocked(self):
-        # 雷劫 8079/8080 必须 once_per_cast=true 且 10%
-        t1 = copy.deepcopy(self.ovr)
-        t1['default']['8079']['hp']['once_per_cast'] = False
-        self.assertTrue(any('default.8079.hp' in x for x in chk.skill_overrides_rules(t1)))
+        # 雷劫 8079/8080/8084 必须 once_per_cast=true 且 10%
+        for sid in ('8079', '8080', '8084'):
+            t = copy.deepcopy(self.ovr)
+            t['default'][sid]['hp']['once_per_cast'] = False
+            self.assertTrue(any(f'default.{sid}.hp' in x for x in chk.skill_overrides_rules(t)), sid)
+            t2 = copy.deepcopy(self.ovr)
+            t2['default'][sid]['hp']['rate_pct'] = 20
+            self.assertTrue(any(f'default.{sid}.hp_once' in x for x in chk.skill_overrides_rules(t2)), sid)
 
-        t2 = copy.deepcopy(self.ovr)
-        t2['default']['8080']['hp']['rate_pct'] = 20
-        self.assertTrue(any('default.8080.hp_once' in x for x in chk.skill_overrides_rules(t2)))
-
-        # 8081 清零固定扣血、2121 禁用 ChangeTo
-        t3 = copy.deepcopy(self.ovr)
-        t3['default']['8081']['side_effects']['strip_seq_fixed_hp'] = False
-        self.assertTrue(any('default.8081.strip_seq_fixed_hp' in x for x in chk.skill_overrides_rules(t3)))
+        # 8081/8084 清零固定扣血、2121 禁用 ChangeTo、359.1902 取消耗 TP
+        for sid in ('8081', '8084'):
+            t = copy.deepcopy(self.ovr)
+            t['default'][sid]['side_effects']['strip_seq_fixed_hp'] = False
+            self.assertTrue(any(f'default.{sid}.strip_seq_fixed_hp' in x for x in chk.skill_overrides_rules(t)), sid)
 
         t4 = copy.deepcopy(self.ovr)
         t4['default']['2121']['side_effects']['ignore_change_to'] = False
         self.assertTrue(any('default.2121.ignore_change_to' in x for x in chk.skill_overrides_rules(t4)))
 
-        # conditional_extra_segments 必须满足 max_total_count == count + extra_count 且 cap_basis == max_total_count
-        t5 = copy.deepcopy(self.ovr)
-        t5['default']['754']['segments']['conditional_extra_segments']['max_total_count'] = 1
-        self.assertTrue(any('conditional_extra_segments' in x for x in chk.skill_overrides_rules(t5)))
+        t_tp = copy.deepcopy(self.ovr)
+        t_tp['by_enemy']['359']['1902']['cost_override']['tp'] = 20
+        self.assertTrue(any('by_enemy.359.1902.tp_free' in x for x in chk.skill_overrides_rules(t_tp)))
 
-        # seq_enemies_as 必须标 design_change=true
-        t6 = copy.deepcopy(self.ovr)
-        t6['default']['2428']['design_change'] = False
-        self.assertTrue(any('seq_enemies_as' in x for x in chk.skill_overrides_rules(t6)))
+        # 4332 随机不重复且余波只打一次
+        t_4332 = copy.deepcopy(self.ovr)
+        t_4332['default']['4332']['target']['random_can_repeat'] = True
+        self.assertTrue(any('default.4332.no_repeat_tail_once' in x for x in chk.skill_overrides_rules(t_4332)))
 
-        # 含待重量占位数的行漏 needs_base_line 必须拦
+        # 缺数字段漏 pending_fields 必须拦；旧字段 needs_base_line 回流必须拦
         t7 = copy.deepcopy(self.ovr)
-        t7['default']['915'].pop('needs_base_line', None)
-        self.assertTrue(any('default.915.needs_base_line' in x for x in chk.skill_overrides_rules(t7)))
+        t7['default']['915'].pop('pending_fields', None)
+        self.assertTrue(any('default.915.pending_fields' in x for x in chk.skill_overrides_rules(t7)))
 
-        # 常规小怪 action_overrides 超过 1 动必须拦；首领超过 2 动必须拦
+        t7b = copy.deepcopy(self.ovr)
+        t7b['default']['915']['needs_base_line'] = True
+        self.assertTrue(any('default.915.keys' in x for x in chk.skill_overrides_rules(t7b)))
+
+        # 常规小怪 action_overrides 超过 1 动必须拦；首领超过 2 动必须拦；空 ratings 必须拦
         t8 = copy.deepcopy(self.ovr)
         t8['action_overrides']['307']['max_actions'] = 2
         self.assertTrue(any('action_overrides.307' in x for x in chk.skill_overrides_rules(t8)))
@@ -3187,10 +3194,69 @@ class SkillOverridesT994PendingZeroTests(unittest.TestCase):
         t9['action_overrides']['756']['max_actions'] = 3
         self.assertTrue(any('action_overrides.756' in x for x in chk.skill_overrides_rules(t9)))
 
-        # 缺表头 schema_doc 必须拦
+        t9b = copy.deepcopy(self.ovr)
+        t9b['action_overrides']['307']['ratings'] = {}
+        self.assertTrue(any('action_overrides.307.ratings' in x for x in chk.skill_overrides_rules(t9b)))
+
+        # 缺表头 schema_doc 或 pending_fields_rule 改坏必须拦
         t10 = copy.deepcopy(self.ovr)
         t10.pop('schema_doc', None)
         self.assertTrue(any('schema_doc' in x for x in chk.skill_overrides_rules(t10)))
+
+    def test_review_report_16_faults_all_blocked(self):
+        """T994 返修1（P2-5）：核查报告第 6 节造的 16 种错全部拦下。"""
+        has_db = (chk.DB_DIR / 'Skills.json').is_file() and (chk.DB_DIR / 'Enemies.json').is_file()
+
+        def mutate_and_check(name, fn, need_db=False):
+            if need_db and not has_db:
+                return
+            t = copy.deepcopy(self.ovr)
+            fn(t)
+            bad = chk.skill_overrides_rules(t)
+            self.assertTrue(bool(bad), f'故障未拦下：{name}')
+
+        # 1. 塞回待定
+        mutate_and_check('1_塞回待定', lambda t: t['default']['113'].update({'kind': 'pending', 'reason': 'mixed_role'}))
+        # 2. 条件总段数写错
+        mutate_and_check('2_条件总段数写错', lambda t: t['default']['754']['segments']['conditional_extra_segments'].__setitem__('max_total_count', 5))
+        # 3. 雷劫改成每次都扣
+        mutate_and_check('3_雷劫改每次都扣', lambda t: t['default']['8079']['hp'].__setitem__('once_per_cast', False))
+        # 4. 2428 去掉改打我方
+        mutate_and_check('4_2428去掉改打我方', lambda t: t['default']['2428']['target'].pop('seq_enemies_as'))
+        # 5. 4332 段数改成 9
+        mutate_and_check('5_4332段数改9', lambda t: t['default']['4332']['segments'].__setitem__('count', 9))
+        # 6. 删掉 754 条件段
+        mutate_and_check('6_删754条件段', lambda t: t['default']['754']['segments'].pop('conditional_extra_segments'))
+        # 7. 条件名乱写
+        mutate_and_check('7_条件名乱写', lambda t: t['default']['754']['segments']['conditional_extra_segments'].__setitem__('condition', 'bogus_cond'))
+        # 8. 给普通招乱标改打我方
+        mutate_and_check('8_普通招乱标改打我方', lambda t: (
+            t['default']['1']['target'].__setitem__('seq_enemies_as', 'target'),
+            t['default']['1'].__setitem__('design_change', True),
+            t['default']['1'].__setitem__('live_tianqi_ref', 'fake'),
+        ))
+        # 9. 给已定招乱标缺字段
+        mutate_and_check('9_已定招乱标缺字段', lambda t: t['default']['1'].__setitem__('pending_fields', ['power_pct']))
+        # 10. 评分写不存在的招
+        mutate_and_check('10_评分写不存在的招', lambda t: t['action_overrides']['307']['ratings'].__setitem__('9999', {'orig_rating': 5, 'new_rating': 3, 'reason': 'x'}), need_db=True)
+        # 11. 原评分写错
+        mutate_and_check('11_原评分写错', lambda t: t['action_overrides']['307']['ratings']['1715'].__setitem__('orig_rating', 8), need_db=True)
+        # 12. 把稀有怪改成首领两动
+        mutate_and_check('12_稀有怪改首领两动', lambda t: t['action_overrides']['307'].update({'tier': 'boss', 'max_actions': 2}), need_db=True)
+        # 13. 字段名拼错
+        mutate_and_check('13_字段名拼错', lambda t: t['default']['1'].__setitem__('power_ptc', 100))
+        # 14. 删掉余波
+        mutate_and_check('14_删掉余波', lambda t: (
+            t['default']['874']['target'].pop('mixed_tail_scope'),
+            t['default']['874']['target'].pop('mixed_tail_once_per_cast'),
+        ))
+        # 15. 目标范围改错
+        mutate_and_check('15_目标范围改错', lambda t: (
+            t['default']['1']['target'].__setitem__('scope', 2),
+            t['default']['1']['target'].__setitem__('group_pct', 60),
+        ), need_db=True)
+        # 16. 整行删掉 2428
+        mutate_and_check('16_整行删2428', lambda t: t['default'].pop('2428'))
 
 
 class RunewordsCheckTest(unittest.TestCase):

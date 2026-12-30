@@ -251,6 +251,7 @@ func _verify_overrides() -> void:
 		[933, "boss", 8079, "direct", "minor", 2],
 		[933, "boss", 8080, "direct", "minor", 1],
 		[933, "boss", 8081, "direct", "major", 1],
+		[935, "boss", 8084, "direct", "minor", 1],
 		[974, "abyss", 2121, "direct", "minor", 2],
 		[2026, "boss", 10015, "direct", "major", 10],
 		[2026, "boss", 10556, "direct", "major", 1],
@@ -260,14 +261,33 @@ func _verify_overrides() -> void:
 		var r := L.shadow_mech_compare(int(rc[0]), str(rc[1]), int(rc[2]))
 		_check("t994.resolved_E%d_S%d" % [int(rc[0]), int(rc[2])],
 			r.kind == str(rc[3]) and str(r.get("role", "")) == str(rc[4]) and int(r.get("segments", 0)) == int(rc[5]), r)
-	_check("t994.lightning_8079_8080_hp_once",
+	_check("t994.lightning_8079_8080_8084_hp_once",
 		int(ovr.default["8079"].get("hp", {}).get("rate_pct", 0)) == 10 and bool(ovr.default["8079"].get("hp", {}).get("once_per_cast", false))
-		and int(ovr.default["8080"].get("hp", {}).get("rate_pct", 0)) == 10 and bool(ovr.default["8080"].get("hp", {}).get("once_per_cast", false)),
-		[ovr.default["8079"].get("hp"), ovr.default["8080"].get("hp")])
-	_check("t994.8081_strip_and_2121_ignore_change_to",
+		and int(ovr.default["8080"].get("hp", {}).get("rate_pct", 0)) == 10 and bool(ovr.default["8080"].get("hp", {}).get("once_per_cast", false))
+		and int(ovr.default["8084"].get("hp", {}).get("rate_pct", 0)) == 10 and bool(ovr.default["8084"].get("hp", {}).get("once_per_cast", false)),
+		[ovr.default["8079"].get("hp"), ovr.default["8080"].get("hp"), ovr.default["8084"].get("hp")])
+	_check("t994.8081_8084_strip_and_2121_ignore_change_to",
 		bool(ovr.default["8081"].side_effects.get("strip_seq_fixed_hp", false))
+		and bool(ovr.default["8084"].side_effects.get("strip_seq_fixed_hp", false))
 		and bool(ovr.default["2121"].side_effects.get("ignore_change_to", false)),
-		[ovr.default["8081"].side_effects, ovr.default["2121"].side_effects])
+		[ovr.default["8081"].side_effects, ovr.default["8084"].side_effects, ovr.default["2121"].side_effects])
+	var c4332 := L.shadow_mech_compare(814, "boss", 4332)
+	_check("t994.4332_no_repeat_tail_once",
+		c4332.kind == "direct" and int(c4332.segments) == 2 and bool(c4332.get("random_can_repeat", true)) == false
+		and int(c4332.get("mixed_tail_scope", 0)) == 2 and bool(c4332.get("mixed_tail_once_per_cast", false)) == true, c4332)
+	var c359 := L.shadow_mech_compare(359, "minion", 1902)
+	_check("t994.359_1902_tp_free_override",
+		c359.level == 1 and int(c359.get("cost_override", {}).get("tp", -1)) == 0
+		and not ovr.default["1902"].has("cost_override"), [c359, ovr.default["1902"]])
+	var c915 := L.shadow_mech_compare(1, "boss", 915)
+	_check("t994.pending_fields_replaces_needs_base_line",
+		not ovr.default["915"].has("needs_base_line")
+		and c915.get("pending_fields", []) == ["side_effects.lifesteal_cap.pct"]
+		and not ovr.default["1"].has("pending_fields"), [c915.get("pending_fields"), ovr.default["915"].keys()])
+	var c754 := L.shadow_mech_compare(115, "minion", 754)
+	_check("t994.754_cond_per_segment_basis",
+		str(c754.get("conditional_extra_segments", {}).get("per_segment_basis", "")) == "max_total_count"
+		and int(c754.get("conditional_extra_segments", {}).get("max_total_count", 0)) == 3, c754.get("conditional_extra_segments"))
 
 	# 6. D299 吸血：表内全部带 lifesteal_cap 的覆盖行均统一 basis=caster_max_hp, window=turn, pct=null（按 D337 不估数）
 	var ls_cnt := 0

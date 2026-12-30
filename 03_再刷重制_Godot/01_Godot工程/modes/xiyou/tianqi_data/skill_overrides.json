@@ -10,25 +10,27 @@
     "on_miss": "warn_and_keep_original",
     "on_pending": "review_and_keep_original"
   },
-  "source": "T609／T646／T610／T994（E3＋E4＋待定清零），敌人数值统一线 v0.2.2 §4.2～4.6、§8 E4，D297～D299、D337、D436～D439、D505",
+  "source": "T609／T646／T610／T994（E3＋E4＋待定清零＋返修1），敌人数值统一线 v0.2.2 §4.2～4.6、§8 E4，D297～D299、D337、D436～D439、00_设计/启封调怪/说明.md:114",
   "schema_doc": {
-    "version": "1.1-t994",
+    "version": "1.2-t994-r1",
     "summary": "启封敌方改招与选招倾向覆盖表（仅 XTianqi.active 且施放者为敌方生效，西游档零改动）。",
     "lookup_order": [
       "by_enemy[enemy_id][skill_id]",
       "by_battle_grade[grade][skill_id]",
       "default[skill_id]"
     ],
+    "pending_fields_rule": "pending_fields 里列的字段沿用原招，其余字段照常生效，并计数",
     "fields": {
-      "direct.hp": "可选对象 {basis:'target_max_hp', rate_pct:1..25, scope:2, once_per_cast:true}。直伤之外按目标最大生命%额外扣血；once_per_cast=true 时整次施放对每人只扣一次（替代原序列 target 段重复执行的 Hp -10%: actors，如雷劫 8079/8080）。",
-      "side_effects.strip_seq_fixed_hp": "可选布尔。true 时跳过原 yepSeq 里的固定数值扣血指令（如 8081 的 Hp -9999: target），只保留直伤与其余副作用。",
+      "pending_fields": "可选非空字符串数组（无缺数字段时不写该键），只列当前仍缺数（值为 null）的字段路径（合法值：power_pct、heal.pct、side_effects.lifesteal_cap.pct）。读法：pending_fields 里列的字段沿用原招，其余字段照常生效，并计数。",
+      "direct.hp": "可选对象 {basis:'target_max_hp', rate_pct:1..25, scope:2, once_per_cast:true}。直伤之外按目标最大生命%额外扣血；沿用原来的序列扣血通道，只减次数（及比例）。once_per_cast=true 时整次施放对全队每人只扣一次（替代原序列 target 段重复执行的 Hp -10%/20%: actors，如雷劫 8079/8080/8084）。",
+      "side_effects.strip_seq_fixed_hp": "可选布尔。true 时跳过原 yepSeq 里的固定数值扣血指令（如 8081 的 Hp -9999: target、8084 的 Hp -99999: target），只保留直伤与其余副作用。",
       "side_effects.ignore_change_to": "可选布尔。true 时启封敌方施放此招跳过原版 <ChangeTo[id]> 变形（如 2121 飞龙剑诀防敌方 100% 变形为自残的 5310）。",
-      "target.seq_enemies_as": "可选字符串 'target'|'actors'。启封敌方施放原序列误写 action effect: enemies 的招时重定向目标：'target' 改打当前选中目标（按面板 scope）；'actors' 改打我方全体（余波段）。西游档不动，修完伤害仍受单次封顶。",
-      "target.mixed_tail_scope": "可选整数 2。标明尾段余波打我方全体（scope=2），segments.count 计主目标承受总段数，单段均分 power_pct/count。",
-      "segments.conditional_extra_segments": "可选对象 {condition, state_id?, extra_count, max_total_count, cap_basis:'max_total_count'}。segments.count 记无条件基础段数，触发条件时按原序列多打 extra_count 段；单次封顶一律按 max_total_count（条件满足时的总段数）核算，不按基础段低估。",
-      "needs_base_line": "可选布尔。true 表示算式/结构已定，但具体倍率/比例/再动数要等正式基准线重量后落数；配合 needs_base_line_ref 写清等哪个数。",
+      "cost_override": "可选对象 {tp?:0..100, mp?:0..9999}。仅启封敌方覆盖该招消耗（如 by_enemy.359.1902 设 {tp:0} 让六耳猕猴喷火不再耗 TP），西游档不动。",
+      "target.seq_enemies_as": "可选字符串 'target'|'actors'。启封敌方施放原序列误写 action effect: enemies 的招时重定向目标：'target' 改打当前选中目标（按面板 scope）；'actors' 改打我方全体（余波段）。同一招里动画对象（如 10015 的 Animation 1053: enemies）跟结算一起改向我方。西游档不动，修完伤害仍受单次封顶。",
+      "target.mixed_tail_scope": "可选整数 2，配合 target.mixed_tail_once_per_cast=true。标明尾段余波整招只打一次我方全体（scope=2）：被选中的主目标吃满 segments.count 段（如 2 段），未选中的我方吃 1 段余波，每段均分 power_pct/count；当 random_can_repeat=false（如 4332 恶·如来）时同一人不重复选中。",
+      "segments.conditional_extra_segments": "可选对象 {condition, state_id?, extra_count, max_total_count, cap_basis:'max_total_count', per_segment_basis:'max_total_count'}。每段＝倍率÷总段数（max_total_count，条件满足时的总数），条件不满足就少打 extra_count 段，因此永远不超单次封顶；生成器反解攻击力按总段数 max_total_count 核算。",
       "resolution_note": "可选字符串。记录原招待定清零依据与处理结果。",
-      "action_overrides": "顶层对象 {enemy_id: {enemy_name, tier, max_actions, ratings: {skill_id: {orig_rating, new_rating, reason}}, extra_actions, needs_base_line?, needs_base_line_ref?}}。启封覆盖该敌人行动表对应技能的 rating（保留 1 档权重留住原作特色）；常规小怪 max_actions<=1，精英/首领/深渊<=2；extra_actions 当前留 null 等正式基准线重量。"
+      "action_overrides": "顶层对象 {enemy_id: {enemy_name, tier, max_actions, ratings: {skill_id: {orig_rating, new_rating, reason}}, extra_actions, extra_actions_note?}}。启封覆盖该敌人行动表对应技能的 rating（保留 1 档权重留住原作特色）；常规小怪 max_actions<=1，精英/首领/深渊<=2；extra_actions 当前留 null，是否补到两动待正式基准线后拍板（不混入 pending_fields）。"
     },
     "minimal_example": {
       "direct_with_hp_once": {
@@ -57,17 +59,47 @@
           "once_per_cast": true
         }
       },
-      "direct_with_seq_enemies_fix": {
+      "direct_with_pending_fields": {
         "kind": "direct",
         "role": "minor",
-        "stat": "atk",
+        "stat": "mat",
         "power_pct": 150,
         "target": {
-          "scope": 5,
+          "scope": 2,
           "mode": "original",
           "group_pct": 60,
-          "random_can_repeat": true,
-          "seq_enemies_as": "target"
+          "random_can_repeat": false
+        },
+        "side_effects": {
+          "preserve_original": true,
+          "lifesteal_cap": {
+            "basis": "caster_max_hp",
+            "window": "turn",
+            "pct": null
+          }
+        },
+        "telegraph": null,
+        "segments": {
+          "mode": "equal",
+          "count": 1
+        },
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
+      },
+      "direct_with_tail_once_no_repeat": {
+        "kind": "direct",
+        "role": "minor",
+        "stat": "mat",
+        "power_pct": 150,
+        "target": {
+          "scope": 4,
+          "mode": "override",
+          "group_pct": 60,
+          "random_can_repeat": false,
+          "seq_enemies_as": "actors",
+          "mixed_tail_scope": 2,
+          "mixed_tail_once_per_cast": true
         },
         "side_effects": {
           "preserve_original": true
@@ -75,10 +107,10 @@
         "telegraph": null,
         "segments": {
           "mode": "equal",
-          "count": 1
+          "count": 2
         },
         "design_change": true,
-        "live_tianqi_ref": "启封原序列误写 action effect: enemies 实测打敌方自己；重定向为 target 打我方并受单次封顶"
+        "live_tianqi_ref": "随机不重复选 2 人各 1 段＋整招余波打全队 1 次，被选中者 2 段、未选中者 1 段余波"
       },
       "direct_with_conditional_segments": {
         "kind": "direct",
@@ -103,8 +135,32 @@
             "state_id": 20,
             "extra_count": 2,
             "max_total_count": 3,
-            "cap_basis": "max_total_count"
+            "cap_basis": "max_total_count",
+            "per_segment_basis": "max_total_count"
           }
+        }
+      },
+      "by_enemy_cost_override": {
+        "kind": "direct",
+        "role": "minor",
+        "stat": "atk",
+        "power_pct": 150,
+        "target": {
+          "scope": 1,
+          "mode": "original",
+          "group_pct": 100,
+          "random_can_repeat": false
+        },
+        "side_effects": {
+          "preserve_original": true
+        },
+        "telegraph": null,
+        "segments": {
+          "mode": "equal",
+          "count": 3
+        },
+        "cost_override": {
+          "tp": 0
         }
       },
       "action_override_enemy": {
@@ -150,8 +206,7 @@
         }
       },
       "extra_actions": null,
-      "needs_base_line": true,
-      "needs_base_line_ref": "首领档（最多 2 动），调完选招倾向后是否补至 2 动等正式基准线重量"
+      "extra_actions_note": "首领档（最多 2 动），调完选招倾向后是否补到两动待正式基准线后拍板（非只差数）"
     },
     "307": {
       "enemy_name": "【稀有】食人魔法师",
@@ -187,7 +242,7 @@
         "1902": {
           "orig_rating": 1,
           "new_rating": 3,
-          "reason": "喷火 1→3（喷火权重 3 vs 模仿 856 权重 1，保留约 25% 模仿特色并大幅减少空转）"
+          "reason": "喷火 1→3 且配合 by_enemy.359.1902 cost_override.tp=0 取消耗 TP（非屏障回合喷火权重 3 vs 模仿 856 权重 1，模仿占比压至三成以下并保留特色）"
         }
       },
       "extra_actions": null
@@ -230,17 +285,7 @@
         }
       },
       "extra_actions": null,
-      "needs_base_line": true,
-      "needs_base_line_ref": "首领档（最多 2 动），调完选招倾向后是否补至 2 动等正式基准线重量"
-    },
-    "927": {
-      "enemy_name": "心魔",
-      "tier": "boss",
-      "max_actions": 2,
-      "ratings": {},
-      "extra_actions": null,
-      "needs_base_line": true,
-      "needs_base_line_ref": "无空转辅助招且高层已做到 94%，低层是否补至 2 动等正式基准线重量（软招名单.md）"
+      "extra_actions_note": "首领档（最多 2 动），调完选招倾向后是否补到两动待正式基准线后拍板（非只差数）"
     }
   },
   "by_enemy": {
@@ -318,8 +363,9 @@
         },
         "guardian_floor": 5,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "40": {
@@ -344,8 +390,9 @@
         },
         "guardian_floor": 6,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "52": {
@@ -393,8 +440,9 @@
         },
         "guardian_floor": 7,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "55": {
@@ -419,8 +467,9 @@
         },
         "guardian_floor": 8,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "70": {
@@ -471,8 +520,9 @@
         },
         "guardian_floor": 9,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "72": {
@@ -502,8 +552,10 @@
         },
         "guardian_floor": 10,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "power_pct",
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "95": {
@@ -550,8 +602,9 @@
         },
         "guardian_floor": 11,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "113": {
@@ -576,8 +629,9 @@
         },
         "guardian_floor": 12,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "114": {
@@ -602,8 +656,9 @@
         },
         "guardian_floor": 13,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "121": {
@@ -628,8 +683,9 @@
         },
         "guardian_floor": 14,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "128": {
@@ -654,8 +710,9 @@
         },
         "guardian_floor": 15,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "129": {
@@ -680,8 +737,9 @@
         },
         "guardian_floor": 16,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "159": {
@@ -796,8 +854,9 @@
         },
         "guardian_floor": 17,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "192": {
@@ -822,8 +881,9 @@
         },
         "guardian_floor": 18,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "202": {
@@ -848,8 +908,9 @@
         },
         "guardian_floor": 19,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "302": {
@@ -877,8 +938,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "342": {
@@ -906,8 +968,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "357": {
@@ -935,8 +998,35 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
+      }
+    },
+    "359": {
+      "1902": {
+        "kind": "direct",
+        "role": "minor",
+        "stat": "atk",
+        "power_pct": 150,
+        "target": {
+          "scope": 1,
+          "mode": "original",
+          "group_pct": 100,
+          "random_can_repeat": false
+        },
+        "side_effects": {
+          "preserve_original": true
+        },
+        "telegraph": null,
+        "segments": {
+          "mode": "equal",
+          "count": 3
+        },
+        "cost_override": {
+          "tp": 0
+        },
+        "resolution_note": "E359 六耳猕猴喷火：启封里喷火不再耗 TP（cost_override.tp=0，原版 20 TP 导致开局多回合放不出而被迫模仿空转），配合 action_overrides.359 评分 1→3 将模仿占比压到三成以下；按敌人单列不改 default.1902，西游档不动"
       }
     },
     "407": {
@@ -964,8 +1054,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "411": {
@@ -1015,8 +1106,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "523": {
@@ -1041,8 +1133,9 @@
         },
         "guardian_floor": 20,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "524": {
@@ -1067,8 +1160,9 @@
         },
         "guardian_floor": 21,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "525": {
@@ -1143,8 +1237,9 @@
         },
         "guardian_floor": 22,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "526": {
@@ -1169,8 +1264,9 @@
         },
         "guardian_floor": 23,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "527": {
@@ -1219,8 +1315,9 @@
         },
         "guardian_floor": 25,
         "focus_ref": "D248",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "530": {
@@ -1359,8 +1456,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       },
       "3799": {
         "kind": "direct",
@@ -1406,8 +1504,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       },
       "3805": {
         "kind": "direct",
@@ -1433,8 +1532,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       },
       "3807": {
         "kind": "direct",
@@ -1460,8 +1560,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "534": {
@@ -1488,8 +1589,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "535": {
@@ -1540,8 +1642,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "537": {
@@ -1568,8 +1671,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "538": {
@@ -1596,8 +1700,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "556": {
@@ -1625,8 +1730,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "571": {
@@ -1654,8 +1760,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "576": {
@@ -1683,8 +1790,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "581": {
@@ -1712,8 +1820,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "671": {
@@ -1741,8 +1850,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "896": {
@@ -1893,8 +2003,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       },
       "3801": {
         "kind": "direct",
@@ -1943,8 +2054,9 @@
         "focus_ref": "D248",
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D248 集火倍率待正式基准线按本层预算反解；D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "pending_fields": [
+          "power_pct"
+        ]
       }
     },
     "960": {
@@ -2093,8 +2205,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       },
       "1896": {
         "kind": "direct",
@@ -2120,8 +2233,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "guardian": {
@@ -2169,8 +2283,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       },
       "6101": {
         "kind": "direct",
@@ -2193,9 +2308,7 @@
         },
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       },
       "6102": {
         "kind": "direct",
@@ -2281,9 +2394,7 @@
           "fixed_const_15000"
         ],
         "tuning_status": "待复量定",
-        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       },
       "2353": {
         "kind": "direct",
@@ -2306,9 +2417,7 @@
         },
         "decision_ref": "D437",
         "tuning_status": "待复量定",
-        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       },
       "2654": {
         "kind": "direct",
@@ -2334,9 +2443,7 @@
           "fixed_const_8000"
         ],
         "tuning_status": "待复量定",
-        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）",
-        "needs_base_line": true,
-        "needs_base_line_ref": "D437 多段大招倍率/段数待 T687 与正式基准线复量"
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       }
     },
     "minion": {
@@ -2364,8 +2471,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "rare": {
@@ -2433,8 +2541,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "uncommon": {
@@ -2462,8 +2571,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     },
     "unseen": {
@@ -2491,8 +2601,9 @@
           "mode": "equal",
           "count": 1
         },
-        "needs_base_line": true,
-        "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+        "pending_fields": [
+          "side_effects.lifesteal_cap.pct"
+        ]
       }
     }
   },
@@ -2618,8 +2729,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "75": {
       "kind": "direct",
@@ -2907,8 +3019,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "136": {
       "kind": "direct",
@@ -3214,8 +3327,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "188": {
       "kind": "direct",
@@ -3368,8 +3482,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "257": {
       "kind": "direct",
@@ -3455,8 +3570,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "263": {
       "kind": "direct",
@@ -3469,7 +3585,8 @@
         "group_pct": 100,
         "random_can_repeat": false,
         "seq_enemies_as": "actors",
-        "mixed_tail_scope": 2
+        "mixed_tail_scope": 2,
+        "mixed_tail_once_per_cast": true
       },
       "side_effects": {
         "preserve_original": true
@@ -3970,8 +4087,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "337": {
       "kind": "direct",
@@ -3997,8 +4115,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "338": {
       "kind": "direct",
@@ -4024,8 +4143,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "340": {
       "kind": "direct",
@@ -4071,8 +4191,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "343": {
       "kind": "direct",
@@ -4098,8 +4219,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "354": {
       "kind": "direct",
@@ -4162,8 +4284,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "358": {
       "kind": "direct",
@@ -4471,8 +4594,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "411": {
       "kind": "direct",
@@ -5019,8 +5143,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "483": {
       "kind": "direct",
@@ -5170,8 +5295,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "549": {
       "kind": "direct",
@@ -5585,8 +5711,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "626": {
       "kind": "direct",
@@ -5709,8 +5836,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "641": {
       "kind": "direct",
@@ -5736,8 +5864,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "643": {
       "kind": "direct",
@@ -5900,8 +6029,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "681": {
       "kind": "direct",
@@ -6066,10 +6196,11 @@
           "state_id": 20,
           "extra_count": 2,
           "max_total_count": 3,
-          "cap_basis": "max_total_count"
+          "cap_basis": "max_total_count",
+          "per_segment_basis": "max_total_count"
         }
       },
-      "resolution_note": "癫舞召火术单体版（E115/116）：基础 1 段火焰魔法直伤并挂 ST20 灼伤IV，目标已有灼伤IV 时爆燃多打 2 段（总 3 段）；单次封顶按条件满足总段数 3 核算"
+      "resolution_note": "癫舞召火术单体版（E115/116）：基础 1 段火焰魔法直伤并挂 ST20 灼伤IV，目标已有灼伤IV 时爆燃多打 2 段（总 3 段）；每段＝倍率÷总段数（3），条件不满足时只打 1 段，因此永远不超单次封顶，生成器攻击力按总段数 3 反解"
     },
     "755": {
       "kind": "direct",
@@ -6114,10 +6245,11 @@
           "state_id": 20,
           "extra_count": 2,
           "max_total_count": 3,
-          "cap_basis": "max_total_count"
+          "cap_basis": "max_total_count",
+          "per_segment_basis": "max_total_count"
         }
       },
-      "resolution_note": "神火火舞（E117）：随机 2 目标火焰魔法基础 1 段并挂 ST20 灼伤IV，爆燃多打 2 段（总 3 段）；封顶按条件满足总段数 3 核算"
+      "resolution_note": "神火火舞（E117）：随机 2 目标火焰魔法基础 1 段并挂 ST20 灼伤IV，爆燃多打 2 段（总 3 段）；每段＝倍率÷总段数（3），条件不满足时只打 1 段，因此永远不超单次封顶，生成器攻击力按总段数 3 反解"
     },
     "757": {
       "kind": "direct",
@@ -6162,10 +6294,11 @@
           "state_id": 20,
           "extra_count": 2,
           "max_total_count": 3,
-          "cap_basis": "max_total_count"
+          "cap_basis": "max_total_count",
+          "per_segment_basis": "max_total_count"
         }
       },
-      "resolution_note": "癫舞召火术随机2版（E118 软招名单）：随机 2 目标基础 1 段并挂 ST20 灼伤IV，爆燃多打 2 段（总 3 段）；定档后 E118 出手自动补齐，封顶按总段数 3 核算"
+      "resolution_note": "癫舞召火术随机2版（E118 软招名单）：随机 2 目标基础 1 段并挂 ST20 灼伤IV，爆燃多打 2 段（总 3 段）；每段＝倍率÷总段数（3），条件不满足时只打 1 段，因此永远不超单次封顶，生成器攻击力按总段数 3 反解"
     },
     "759": {
       "kind": "direct",
@@ -6210,10 +6343,11 @@
           "state_id": 20,
           "extra_count": 2,
           "max_total_count": 3,
-          "cap_basis": "max_total_count"
+          "cap_basis": "max_total_count",
+          "per_segment_basis": "max_total_count"
         }
       },
-      "resolution_note": "癫舞召火术随机3版（E119）：随机 3 目标基础 1 段并挂 ST20 灼伤IV，爆燃多打 2 段（总 3 段）；封顶按总段数 3 核算"
+      "resolution_note": "癫舞召火术随机3版（E119）：随机 3 目标基础 1 段并挂 ST20 灼伤IV，爆燃多打 2 段（总 3 段）；每段＝倍率÷总段数（3），条件不满足时只打 1 段，因此永远不超单次封顶，生成器攻击力按总段数 3 反解"
     },
     "761": {
       "kind": "direct",
@@ -6259,9 +6393,10 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "癫舞吸魂术(762，E118 ≤50%血常用)：单体魔法 1 段归 direct/minor 150%（对齐 traj_rows.765），保留 D299 吸血占位"
+      "resolution_note": "癫舞吸魂术(762，E118 ≤50%血常用)：单体魔法 1 段归 direct/minor 150%（对齐 traj_rows.765），保留 D299 吸血占位",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "763": {
       "kind": "direct",
@@ -6287,9 +6422,10 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "癫舞吸魂术(763，E119 ≤50%血常用)：单体魔法 1 段归 direct/minor 150%，保留 D299 吸血占位"
+      "resolution_note": "癫舞吸魂术(763，E119 ≤50%血常用)：单体魔法 1 段归 direct/minor 150%，保留 D299 吸血占位",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "765": {
       "kind": "direct",
@@ -6315,9 +6451,10 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吸魂术(765，E120/147/160 ≤50%血常用)：全体魔法 1 段归 direct/minor 150%（对齐 enemy_line.traj_rows.765），保留 D299 吸血占位"
+      "resolution_note": "吸魂术(765，E120/147/160 ≤50%血常用)：全体魔法 1 段归 direct/minor 150%（对齐 enemy_line.traj_rows.765），保留 D299 吸血占位",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "766": {
       "kind": "direct",
@@ -6386,8 +6523,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "773": {
       "kind": "direct",
@@ -6413,8 +6551,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "774": {
       "kind": "direct",
@@ -6440,8 +6579,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "775": {
       "kind": "direct",
@@ -6507,8 +6647,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "780": {
       "kind": "direct",
@@ -6817,8 +6958,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "832": {
       "kind": "direct",
@@ -6944,8 +7086,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "842": {
       "kind": "direct",
@@ -6991,8 +7134,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "846": {
       "kind": "direct",
@@ -7241,8 +7385,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "866": {
       "kind": "direct",
@@ -7354,7 +7499,8 @@
         "mode": "original",
         "group_pct": 100,
         "random_can_repeat": false,
-        "mixed_tail_scope": 2
+        "mixed_tail_scope": 2,
+        "mixed_tail_once_per_cast": true
       },
       "side_effects": {
         "preserve_original": true
@@ -7570,8 +7716,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "898": {
       "kind": "direct",
@@ -7734,8 +7881,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "907": {
       "kind": "direct",
@@ -7924,9 +8072,10 @@
       "removed_formula_inputs": [
         "fixed_base_5000"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吞魂术默认兜底：全体魔法 1 段 minor 150%＋D299 吸血上限占位（各战斗档已在 by_battle_grade 单列）"
+      "resolution_note": "吞魂术默认兜底：全体魔法 1 段 minor 150%＋D299 吸血上限占位（各战斗档已在 by_battle_grade 单列）",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "916": {
       "kind": "direct",
@@ -8049,8 +8198,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "922": {
       "kind": "direct",
@@ -8349,8 +8499,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "964": {
       "kind": "direct",
@@ -8396,8 +8547,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "970": {
       "kind": "direct",
@@ -8579,8 +8731,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "985": {
       "kind": "direct",
@@ -8646,8 +8799,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1006": {
       "kind": "direct",
@@ -8693,8 +8847,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1031": {
       "kind": "direct",
@@ -8760,8 +8915,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1036": {
       "kind": "direct",
@@ -8844,8 +9000,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1199": {
       "kind": "direct",
@@ -9070,8 +9227,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1302": {
       "kind": "direct",
@@ -9177,8 +9335,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1308": {
       "kind": "direct",
@@ -9207,9 +9366,10 @@
       "removed_formula_inputs": [
         "fixed_base_8000"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吞噬灵魂(1308)默认兜底：随机 1 目标魔法 1 段 minor 150%＋D299 吸血上限占位（E302/357/671 major、E407 minor 已在 by_enemy 单列）"
+      "resolution_note": "吞噬灵魂(1308)默认兜底：随机 1 目标魔法 1 段 minor 150%＋D299 吸血上限占位（E302/357/671 major、E407 minor 已在 by_enemy 单列）",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1319": {
       "kind": "direct",
@@ -9292,8 +9452,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1323": {
       "kind": "mechanic_heal",
@@ -9316,8 +9477,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1324": {
       "kind": "direct",
@@ -9542,8 +9704,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1713": {
       "kind": "direct",
@@ -9606,8 +9769,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1716": {
       "kind": "direct",
@@ -9753,8 +9917,9 @@
         "mode": "equal",
         "count": 4
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1734": {
       "kind": "direct",
@@ -9800,8 +9965,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1737": {
       "kind": "direct",
@@ -9844,8 +10010,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1831": {
       "kind": "direct",
@@ -10115,8 +10282,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1859": {
       "kind": "direct",
@@ -10142,8 +10310,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1860": {
       "kind": "direct",
@@ -10329,8 +10498,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1896": {
       "kind": "direct",
@@ -10359,9 +10529,10 @@
       "removed_formula_inputs": [
         "fixed_base_10000"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吞噬灵魂(1896)默认兜底：随机 1 目标魔法 1 段 minor 150%＋D299 吸血上限占位（各主要施放者与战斗档已在 by_enemy/by_battle_grade 单列）"
+      "resolution_note": "吞噬灵魂(1896)默认兜底：随机 1 目标魔法 1 段 minor 150%＋D299 吸血上限占位（各主要施放者与战斗档已在 by_enemy/by_battle_grade 单列）",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1902": {
       "kind": "direct",
@@ -10702,8 +10873,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "1993": {
       "kind": "direct",
@@ -10729,8 +10901,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "1996": {
       "kind": "direct",
@@ -10853,10 +11026,11 @@
           "condition": "target_agi_lt_user",
           "extra_count": 1,
           "max_total_count": 3,
-          "cap_basis": "max_total_count"
+          "cap_basis": "max_total_count",
+          "per_segment_basis": "max_total_count"
         }
       },
-      "resolution_note": "飞龙剑诀（E974 酒吞童子之影）：setup 敌恒假略过，target 固定 2 段、敏捷高于目标多砍 1 段（总 3 段）；seed=994 实测启封 skill_rework 已移除 ChangeTo（actual_skill_id=2121, actor_hits=1, enemy_hits=0），仍设 ignore_change_to=true 作敌方覆盖层双保险防变形为自残 5310，封顶按总段数 3 核算"
+      "resolution_note": "飞龙剑诀（E974 酒吞童子之影）：setup 敌恒假略过，target 固定 2 段、敏捷高于目标多砍 1 段（总 3 段）；每段＝倍率÷总段数（3），条件不满足时只打 2 段，因此永远不超单次封顶，生成器攻击力按总段数 3 反解；seed=994 实测启封 skill_rework 已移除 ChangeTo（actual_skill_id=2121, actor_hits=1, enemy_hits=0），仍设 ignore_change_to=true 作敌方覆盖层双保险防变形为自残 5310"
     },
     "2243": {
       "kind": "direct",
@@ -11022,8 +11196,9 @@
         "mode": "equal",
         "count": 4
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2428": {
       "kind": "direct",
@@ -11158,8 +11333,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "2445": {
       "kind": "direct",
@@ -11205,8 +11381,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2449": {
       "kind": "direct",
@@ -11249,8 +11426,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "2453": {
       "kind": "direct",
@@ -11432,8 +11610,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2488": {
       "kind": "direct",
@@ -11603,8 +11782,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2564": {
       "kind": "direct",
@@ -11647,8 +11827,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "2566": {
       "kind": "direct",
@@ -11774,8 +11955,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2643": {
       "kind": "direct",
@@ -11801,8 +11983,9 @@
         "mode": "equal",
         "count": 4
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2645": {
       "kind": "direct",
@@ -11888,8 +12071,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2652": {
       "kind": "direct",
@@ -11915,8 +12099,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2653": {
       "kind": "direct",
@@ -11942,8 +12127,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2654": {
       "kind": "direct",
@@ -12030,8 +12216,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "2660": {
       "kind": "direct",
@@ -12120,8 +12307,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "2722": {
       "kind": "direct",
@@ -12583,8 +12771,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "3631": {
       "kind": "direct",
@@ -12849,8 +13038,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "3805": {
       "kind": "direct",
@@ -12876,8 +13066,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "3807": {
       "kind": "direct",
@@ -12903,8 +13094,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "3809": {
       "kind": "direct",
@@ -13687,7 +13879,8 @@
         "group_pct": 100,
         "random_can_repeat": false,
         "seq_enemies_as": "actors",
-        "mixed_tail_scope": 2
+        "mixed_tail_scope": 2,
+        "mixed_tail_once_per_cast": true
       },
       "side_effects": {
         "preserve_original": true
@@ -13725,8 +13918,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "3969": {
       "kind": "direct",
@@ -14258,9 +14452,10 @@
       "removed_formula_inputs": [
         "game_var_364"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吸魂术(4006，E286 ≤50%血常用)：全体魔法 1 段归 direct/minor 150%，去 v[364]，保留 D299 吸血占位"
+      "resolution_note": "吸魂术(4006，E286 ≤50%血常用)：全体魔法 1 段归 direct/minor 150%，去 v[364]，保留 D299 吸血占位",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4007": {
       "kind": "direct",
@@ -14329,9 +14524,10 @@
       "removed_formula_inputs": [
         "game_var_364"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吸魂术(4011，E161 ≤70%血常用)：全体魔法 1 段归 direct/minor 150%，去 v[364]，保留 D299 吸血占位"
+      "resolution_note": "吸魂术(4011，E161 ≤70%血常用)：全体魔法 1 段归 direct/minor 150%，去 v[364]，保留 D299 吸血占位",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4012": {
       "kind": "mechanic_resource",
@@ -14422,8 +14618,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4017": {
       "kind": "direct",
@@ -14449,8 +14646,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4018": {
       "kind": "direct",
@@ -14476,8 +14674,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4019": {
       "kind": "direct",
@@ -14675,7 +14874,8 @@
         "mode": "original",
         "group_pct": 100,
         "random_can_repeat": false,
-        "mixed_tail_scope": 2
+        "mixed_tail_scope": 2,
+        "mixed_tail_once_per_cast": true
       },
       "side_effects": {
         "preserve_original": true
@@ -14754,8 +14954,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4040": {
       "kind": "direct",
@@ -14881,8 +15082,9 @@
         "mode": "equal",
         "count": 4
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4048": {
       "kind": "direct",
@@ -15168,8 +15370,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4070": {
       "kind": "direct",
@@ -15195,8 +15398,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4071": {
       "kind": "direct",
@@ -15288,8 +15492,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4077": {
       "kind": "direct",
@@ -15462,8 +15667,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4085": {
       "kind": "direct",
@@ -15549,8 +15755,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4089": {
       "kind": "direct",
@@ -15803,8 +16010,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4103": {
       "kind": "direct",
@@ -15890,8 +16098,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4107": {
       "kind": "direct",
@@ -16124,8 +16333,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4121": {
       "kind": "direct",
@@ -16211,8 +16421,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4125": {
       "kind": "direct",
@@ -16582,9 +16793,10 @@
         "game_var_364",
         "fixed_base_5000"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血百分比待正式基准线与 E5 试点复量定",
-      "resolution_note": "吞噬灵魂(4150，E151/155 梅林 ≤70%血常用)：随机 1 目标魔法 1 段归 direct/minor 150%，去 v[364] 与固定底数 5000，保留 D299 吸血占位"
+      "resolution_note": "吞噬灵魂(4150，E151/155 梅林 ≤70%血常用)：随机 1 目标魔法 1 段归 direct/minor 150%，去 v[364] 与固定底数 5000，保留 D299 吸血占位",
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4151": {
       "kind": "direct",
@@ -16702,8 +16914,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4156": {
       "kind": "direct",
@@ -16813,8 +17026,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4163": {
       "kind": "direct",
@@ -16840,8 +17054,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4164": {
       "kind": "direct",
@@ -16927,8 +17142,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4170": {
       "kind": "direct",
@@ -16954,8 +17170,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4172": {
       "kind": "direct",
@@ -17066,8 +17283,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4179": {
       "kind": "direct",
@@ -17201,8 +17419,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4185": {
       "kind": "direct",
@@ -17234,7 +17453,8 @@
         "mode": "original",
         "group_pct": 100,
         "random_can_repeat": false,
-        "mixed_tail_scope": 2
+        "mixed_tail_scope": 2,
+        "mixed_tail_once_per_cast": true
       },
       "side_effects": {
         "preserve_original": true
@@ -17333,8 +17553,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4191": {
       "kind": "direct",
@@ -17460,8 +17681,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4199": {
       "kind": "direct",
@@ -17507,8 +17729,9 @@
         "mode": "equal",
         "count": 4
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4201": {
       "kind": "direct",
@@ -17554,8 +17777,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4203": {
       "kind": "direct",
@@ -17605,8 +17829,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4205": {
       "kind": "direct",
@@ -17752,8 +17977,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4214": {
       "kind": "direct",
@@ -17823,8 +18049,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4217": {
       "kind": "direct",
@@ -17867,8 +18094,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "4219": {
       "kind": "direct",
@@ -18094,8 +18322,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4230": {
       "kind": "direct",
@@ -18141,8 +18370,9 @@
         "mode": "equal",
         "count": 4
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4232": {
       "kind": "direct",
@@ -18188,8 +18418,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4234": {
       "kind": "direct",
@@ -18312,8 +18543,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "4240": {
       "kind": "direct",
@@ -18439,8 +18671,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4248": {
       "kind": "direct",
@@ -18751,8 +18984,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4267": {
       "kind": "direct",
@@ -18938,8 +19172,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4278": {
       "kind": "direct",
@@ -19125,8 +19360,9 @@
         "mode": "equal",
         "count": 3
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4290": {
       "kind": "direct",
@@ -19196,8 +19432,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4293": {
       "kind": "direct",
@@ -19323,8 +19560,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4304": {
       "kind": "direct",
@@ -19678,8 +19916,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4328": {
       "kind": "direct",
@@ -19771,11 +20010,12 @@
       "power_pct": 150,
       "target": {
         "scope": 4,
-        "mode": "original",
+        "mode": "override",
         "group_pct": 60,
-        "random_can_repeat": true,
+        "random_can_repeat": false,
         "seq_enemies_as": "actors",
-        "mixed_tail_scope": 2
+        "mixed_tail_scope": 2,
+        "mixed_tail_once_per_cast": true
       },
       "side_effects": {
         "preserve_original": true
@@ -19789,8 +20029,8 @@
         "game_var_364"
       ],
       "design_change": true,
-      "live_tianqi_ref": "seed=994 实测 T695/E814 M208 启封现行：我方受击 2 次(-3912)，每目标后第 2 段 action effect: enemies 命中恶·如来自己共 2 次（因神圣吸收/1亿抵抗扣 0）；启封修成 actors 改打我方全体余波并受单次封顶",
-      "resolution_note": "无量梵音*恶(4332，E814 恶·如来)：随机 2 目标各 1 段＋尾段全体余波，去 v[364]，启封设 seq_enemies_as='actors'＋mixed_tail_scope=2 均分 2 段 minor 150%"
+      "live_tianqi_ref": "seed=994 实测 T695/E814 M208 启封现行：我方受击 2 次(-3912)，每目标后第 2 段 action effect: enemies 命中恶·如来自己共 2 次（因神圣吸收/1亿抵抗扣 0）；启封修成随机不重复选 2 名我方各 1 段＋尾段余波整招只打一次我方全体（seq_enemies_as='actors'，动画对象同步改向我方），被选中者 2 段、未选中者 1 段余波，同一人不重复选中并受单次封顶",
+      "resolution_note": "无量梵音*恶(4332，E814 恶·如来)：随机不重复选 2 名我方各打 1 段（random_can_repeat=false，同一人不重复选中）＋余波整招只打一次我方全体（mixed_tail_scope=2, mixed_tail_once_per_cast=true）；被选中的人 2 段（=100% 档值×60%），没选中的人 1 段余波（=50% 档值×60%），去 v[364]，单次封顶按被选中者 2 段计"
     },
     "4336": {
       "kind": "direct",
@@ -19900,8 +20140,9 @@
         "mode": "equal",
         "count": 1
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "4364": {
       "kind": "direct",
@@ -20844,8 +21085,9 @@
         "skill_mastery",
         "game_variable"
       ],
-      "needs_base_line": true,
-      "needs_base_line_ref": "D299/D337 吸血最大生命%待正式基准线与 E5 试点复量"
+      "pending_fields": [
+        "side_effects.lifesteal_cap.pct"
+      ]
     },
     "6188": {
       "kind": "direct",
@@ -21021,9 +21263,9 @@
       "removed_formula_inputs": [
         "fixed_base_8000"
       ],
-      "decision_ref": "D505",
-      "live_tianqi_ref": "seed=994 实测 T823/E933 M4 启封现行：全体直伤 2 段（whole 1 + target 1）外加 target 段每目标重复执行 Hp -10%: actors；按 D505 拍板收口为整招对全队每人只扣一次 10%",
-      "resolution_note": "雷霆万钧（E933 雷劫使／E934 神劫使）：whole 1 段 + target 1 段共全体 2 段雷电直伤 minor 150%（去 8000 常数）；按 2026-12-23 拍板（说明.md／traj_rows.8079）将序列 target 段重复的 Hp -10%: actors 收口为整招对全队只扣一次 10% 最大生命"
+      "decision_ref": "00_设计/启封调怪/说明.md:114",
+      "live_tianqi_ref": "seed=994 实测 T823/E933 M4 启封现行：全体直伤 2 段（whole 1 + target 1）外加 target 段每目标重复执行 Hp -10%: actors；按 00_设计/启封调怪/说明.md:114（2026-12-23定）收口为整招对全队每人只扣一次 10%，沿用原序列扣血通道，只减次数",
+      "resolution_note": "雷霆万钧（E933 雷劫使／E934 神劫使）：whole 1 段 + target 1 段共全体 2 段雷电直伤 minor 150%（去 8000 常数）；按 2026-12-23 定案（00_设计/启封调怪/说明.md:114）将序列 target 段重复的 Hp -10%: actors 收口为整招对全队只扣一次 10% 最大生命（沿用原序列扣血通道，只减次数）"
     },
     "8080": {
       "kind": "direct",
@@ -21050,9 +21292,9 @@
         "scope": 2,
         "once_per_cast": true
       },
-      "decision_ref": "D505",
-      "live_tianqi_ref": "seed=994 实测 T823/E933 M4 启封现行：actor_hits=2 且序列对 4 人重复触发 2 轮 Hp -10%（共 8 次扣血，样本 -185/-195×2）；按 D505 拍板收口为整招对每人只扣一次 10%",
-      "resolution_note": "以炁化实（E933 雷劫使／E934 神劫使）：随机 2 目标各 1 段物理直伤 minor 150%；按 2026-12-23 拍板（说明.md／traj_rows.8080）将序列 target 段重复的 Hp -10%: actors 收口为整招对全队只扣一次 10% 最大生命"
+      "decision_ref": "00_设计/启封调怪/说明.md:114",
+      "live_tianqi_ref": "seed=994 实测 T823/E933 M4 启封现行：actor_hits=2 且序列对 4 人重复触发 2 轮 Hp -10%（共 8 次扣血，样本 -185/-195×2）；按 00_设计/启封调怪/说明.md:114（2026-12-23定）收口为整招对每人只扣一次 10%，沿用原序列扣血通道，只减次数",
+      "resolution_note": "以炁化实（E933 雷劫使／E934 神劫使）：随机 2 目标各 1 段物理直伤 minor 150%；按 2026-12-23 定案（00_设计/启封调怪/说明.md:114）将序列 target 段重复的 Hp -10%: actors 收口为整招对全队只扣一次 10% 最大生命（沿用原序列扣血通道，只减次数）"
     },
     "8081": {
       "kind": "direct",
@@ -21078,8 +21320,41 @@
         "fixed_base_9999",
         "seq_fixed_hp_9999"
       ],
-      "decision_ref": "D505",
-      "resolution_note": "神之制裁（E933/934 每 3 回合一次）：单体 1 段雷电大招 direct/major 250%；按 §4.4 与 traj_rows.8081 清零原公式 9999 及序列固定扣血 Hp -9999: target（strip_seq_fixed_hp=true）"
+      "decision_ref": "00_设计/启封调怪/说明.md:114",
+      "resolution_note": "神之制裁（E933/934 每 3 回合一次）：单体 1 段雷电大招 direct/major 250%；按 00_设计/启封调怪/说明.md:114 与 §4.4 清零原公式 9999 及序列固定扣血 Hp -9999: target（strip_seq_fixed_hp=true）"
+    },
+    "8084": {
+      "kind": "direct",
+      "role": "minor",
+      "stat": "mat",
+      "power_pct": 150,
+      "target": {
+        "scope": 1,
+        "mode": "original",
+        "group_pct": 100,
+        "random_can_repeat": false
+      },
+      "side_effects": {
+        "preserve_original": true,
+        "strip_seq_fixed_hp": true
+      },
+      "telegraph": null,
+      "segments": {
+        "mode": "equal",
+        "count": 1
+      },
+      "hp": {
+        "basis": "target_max_hp",
+        "rate_pct": 10,
+        "scope": 2,
+        "once_per_cast": true
+      },
+      "removed_formula_inputs": [
+        "fixed_base_99999",
+        "seq_fixed_hp_99999"
+      ],
+      "decision_ref": "00_设计/启封调怪/说明.md:114",
+      "resolution_note": "圣之制裁（E935 圣劫使，T825 唯一无条件常驻招）：单体 1 段雷电直伤 direct/minor 150%，去掉原公式 99999 与序列固定扣血 Hp -99999: target（strip_seq_fixed_hp=true），序列 Hp -20%: actors 改成全队只扣一次 10% 最大生命（沿用原序列扣血通道，只减次数和比例），与雷劫另两场 8079/8080 一致"
     },
     "8111": {
       "kind": "keep",
@@ -21291,8 +21566,8 @@
         "random_mult_80"
       ],
       "design_change": true,
-      "live_tianqi_ref": "seed=994 实测 T2028/E2026 M4 启封现行：skill_rework 未清 10015 序列 enemies，实测我方受击 0 次(0血)，命中菠萝包自己 11 次(-5288 血，自挂 ST2513 眩晕)；补录 direct/major 250% 10 段＋seq_enemies_as='target'",
-      "resolution_note": "零时迷子(10015，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，去固定底数/熟练度/随机80倍，10 段单体物理大招 major 250%，seq_enemies_as='target'，保留 ST2513 眩晕副作用"
+      "live_tianqi_ref": "seed=994 实测 T2028/E2026 M4 启封现行：skill_rework 未清 10015 序列 enemies，实测我方受击 0 次(0血)，命中菠萝包自己 11 次(-5288 血，自挂 ST2513 眩晕)；补录 direct/major 250% 10 段＋seq_enemies_as='target'，序列中 Animation 1053: enemies 动画对象跟结算一起改向我方目标",
+      "resolution_note": "零时迷子(10015，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，去固定底数/熟练度/随机80倍，10 段单体物理大招 major 250%，seq_enemies_as='target'（同一招里的 Animation 1053: enemies 动画对象跟结算一起改向我方），保留 ST2513 眩晕副作用"
     },
     "10016": {
       "kind": "direct",
@@ -21882,8 +22157,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "10525": {
       "kind": "keep",
@@ -22051,8 +22327,9 @@
         "pct": null,
         "tier_cap_ref": "3.2"
       },
-      "needs_base_line": true,
-      "needs_base_line_ref": "§4.4 回复最大生命%待正式基准线与 3.2 档位上限复量"
+      "pending_fields": [
+        "heal.pct"
+      ]
     },
     "10550": {
       "kind": "mechanic_hp",
