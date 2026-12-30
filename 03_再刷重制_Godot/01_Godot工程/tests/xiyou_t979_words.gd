@@ -39,6 +39,7 @@ func _run() -> void:
 	_caps()
 	_echo(s)
 	_cards(s)
+	_t1003_cards_no_old_words(s)
 	await _horsemen_ui_no_old_words()
 	XUiSkin.FORCE = false
 	print("xiyou_t979_words %d/%d" % [_pass, _total])
@@ -308,3 +309,68 @@ func _horsemen_ui_no_old_words() -> void:
 		await get_tree().process_frame
 	_check("horsemen_ui_scanned_enough", plate_n >= 40 and rule_n >= 30 and status_n >= 100, [plate_n, rule_n, status_n])
 	_check("horsemen_ui_no_old_words", bad.is_empty(), "%d 处 %s" % [bad.size(), bad.slice(0, 12)])
+
+
+## 合批 1230c 交叉断言（T1003/T998 × T979）：T1003 改过的技能与状态卡面渲染出来均无旧词，且保留 T979 与 T1003 各自新文案
+func _t1003_cards_no_old_words(s: XState) -> void:
+	var old_re := RegEx.create_from_string("敏捷|再次?(?:释放|放)|攻击次数|攻速|最大法力|物防|魔防|双防(?!御)|物理防御|魔法防御|防御力|(?<!元素)异常状态|异常抵抗|异常抗性|异常或减益|减益或异常|属性异常|诅咒类异常|无异常|当前没有异常|(?:驱散|清除|解除)[^。\\n；;，,]{0,12}减益|可(?:驱散|清除|解除)减益|负面状态|不可驱散|吃最高")
+	var bad := []
+	var check_str := func(tag: String, raw: String, pass_show: bool) -> void:
+		if raw == "":
+			return
+		var shown := XStatText.show(raw) if pass_show else raw
+		for k in KEEP:
+			shown = shown.replace(k, "")
+		var m := old_re.search(shown)
+		if m != null:
+			bad.append("%s [%s] %s" % [tag, m.get_string(0), shown.left(80)])
+	var actor: XActor = s.members()[0]
+	XHelpCard.cost_actor = actor
+	var skill_ids := [164, 2358, 6039, 7471, 7481, 7482, 10006, 10007, 10008, 10192, 10456]
+	var scanned_skills := 0
+	var card_texts := {}
+	for sid in skill_ids:
+		var rec := XDB.rec("Skills", sid)
+		if rec.is_empty():
+			bad.append("missing_skill_%d" % sid)
+			continue
+		scanned_skills += 1
+		var rows := XHelpCard.content(rec, "skill", false, 300.0)
+		var shown_lines: Array[String] = []
+		for r in rows:
+			var t := XStatText.show(str(r[0]))
+			shown_lines.append(t)
+			check_str.call("t1003_skill_row_%d" % sid, t, false)
+		var card := XHelpCard.skin_card_data(rows, rec)
+		for k in ["title", "subtitle"]:
+			check_str.call("t1003_card_%d_%s" % [sid, k], str(card.get(k, "")), true)
+		for tg in card.get("tags", []):
+			check_str.call("t1003_card_%d_tag" % sid, str(tg), true)
+		for sec in card.get("sections", []):
+			if sec is Dictionary:
+				for sk in ["label", "text", "sub"]:
+					check_str.call("t1003_card_%d_sec_%s" % [sid, sk], str(sec.get(sk, "")), true)
+		for pop in card.get("state_popups", []):
+			if pop is Dictionary:
+				for pk in ["name", "desc", "text"]:
+					check_str.call("t1003_card_%d_pop_%s" % [sid, pk], str(pop.get(pk, "")), true)
+		card_texts[sid] = "\n".join(shown_lines)
+	XHelpCard.cost_actor = null
+	var state_ids := [30, 234, 1833, 10826, 10896]
+	var scanned_states := 0
+	for stid in state_ids:
+		var st := XDB.rec("States", stid)
+		if st.is_empty():
+			bad.append("missing_state_%d" % stid)
+			continue
+		scanned_states += 1
+		check_str.call("t1003_state_name_%d" % stid, str(st.get("name", "")), true)
+		check_str.call("t1003_state_desc_%d" % stid, str(st.get("description", "")), true)
+		check_str.call("t1003_state_text_%d" % stid, XTianqiGearCard.state_text(st, null, "self"), true)
+	_check("t1003_cards_scanned", scanned_skills == skill_ids.size() and scanned_states == state_ids.size(), [scanned_skills, scanned_states])
+	_check("t1003_cards_no_old_words", bad.is_empty(), "%d 处 %s" % [bad.size(), bad.slice(0, 12)])
+	_check("t1003_10006_new_word", str(card_texts.get(10006, "")).contains("自身眩晕 1 回合"), str(card_texts.get(10006, "")))
+	_check("t1003_10007_t979_kept", str(card_texts.get(10007, "")).contains("受最高的元素加成") and not str(card_texts.get(10007, "")).contains("吃最高"), str(card_texts.get(10007, "")))
+	_check("t1003_10008_new_word", str(card_texts.get(10008, "")).contains("自身眩晕 1 回合"), str(card_texts.get(10008, "")))
+	_check("t1003_10456_cost_2pct", str(card_texts.get(10456, "")).contains("2%") and not str(card_texts.get(10456, "")).contains("2.5%"), str(card_texts.get(10456, "")))
+	_check("t1003_10896_name", str(XDB.rec("States", 10896).get("name", "")) == "眩晕（爆裂火球）", str(XDB.rec("States", 10896).get("name", "")))

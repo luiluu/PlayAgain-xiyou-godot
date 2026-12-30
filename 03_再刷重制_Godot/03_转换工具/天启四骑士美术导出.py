@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""天启篇四骑士与混子三小弟 18 动作像素图集（私密设计仓）→ 游戏成品图 content/tianqi/horsemen/。
+"""天启篇四骑士与小怪／援军 18 动作像素图集（私密设计仓）→ 游戏成品图 content/tianqi/horsemen/。
 
-定稿图集（Kyo D441～D444、D543、D550、D557）：
+定稿图集（Kyo D441～D444、D543、D550、D557、D574）：
 - 四骑士本体 1728×1152（9 列×6 行，每格 192×192，朝右，脚底第 191 行）：
   - 死亡骑士·勇者：勇者动作/勇者_18动作图集.png → Tianqi_Horsemen_Death.png
   - 战争骑士·莉co：莉co动作/莉co_18动作图集.png → Tianqi_Horsemen_War.png
@@ -12,10 +12,12 @@
     - 三阶身体层：做题家动作/做题家_18动作身体层.png → Tianqi_Horsemen_Famine.png
     - 三阶法宝层：做题家动作/做题家_18动作法宝层.png → Tianqi_Horsemen_Famine_treasures.png
   - 瘟疫骑士·混子：混子动作/混子_18动作图集.png → Tianqi_Horsemen_Plague.png
-- 混子三小弟 1152×768（9 列×6 行，每格 128×128，朝右，脚底第 127 行）：
-  - 小弟A·板砖：混子小弟板砖动作/板砖_18动作图集.png → Tianqi_Horsemen_Plague_Brick.png
-  - 小弟B·喷嚏：混子小弟喷嚏动作/喷嚏_18动作图集.png → Tianqi_Horsemen_Plague_Sneeze.png
-  - 小弟C·喇叭：混子小弟喇叭动作/喇叭_18动作图集.png → Tianqi_Horsemen_Plague_Horn.png
+- 援军与小怪 1152×768（9 列×6 行，每格 128×128，朝右，脚底第 127 行）：
+  - 战争援军·灯芯：援军与小怪站姿/灯芯与塌团完整动作/灯芯_18动作图集.png → Tianqi_Horsemen_War_Wick.png
+  - 饥荒小怪·塌团：援军与小怪站姿/灯芯与塌团完整动作/塌团_18动作图集.png → Tianqi_Horsemen_Famine_Dough.png
+  - 混子小弟A·板砖：混子小弟板砖动作/板砖_18动作图集.png → Tianqi_Horsemen_Plague_Brick.png
+  - 混子小弟B·喷嚏：混子小弟喷嚏动作/喷嚏_18动作图集.png → Tianqi_Horsemen_Plague_Sneeze.png
+  - 混子小弟C·喇叭：混子小弟喇叭动作/喇叭_18动作图集.png → Tianqi_Horsemen_Plague_Horn.png
 - 瘟疫骑士·混子「盾之真身」特效（512×512 透明）：
   新美术/TianqiPlague_v1/source/T16_plague_shield_vfx_v1_1024.png → Tianqi_Horsemen_Plague_shield.png
   （若本机无原稿且成品图已存在，则保留已有成品图）
@@ -55,6 +57,8 @@ SHEETS = [
     ("Famine", os.path.join("做题家动作", "做题家_18动作身体层.png"), "Tianqi_Horsemen_Famine.png", KNIGHT_SIZE),
     ("FamineTreasures", os.path.join("做题家动作", "做题家_18动作法宝层.png"), "Tianqi_Horsemen_Famine_treasures.png", KNIGHT_SIZE),
     ("Plague", os.path.join("混子动作", "混子_18动作图集.png"), "Tianqi_Horsemen_Plague.png", KNIGHT_SIZE),
+    ("WarWick", os.path.join("援军与小怪站姿", "灯芯与塌团完整动作", "灯芯_18动作图集.png"), "Tianqi_Horsemen_War_Wick.png", MINION_SIZE),
+    ("FamineDough", os.path.join("援军与小怪站姿", "灯芯与塌团完整动作", "塌团_18动作图集.png"), "Tianqi_Horsemen_Famine_Dough.png", MINION_SIZE),
     ("PlagueBrick", os.path.join("混子小弟板砖动作", "板砖_18动作图集.png"), "Tianqi_Horsemen_Plague_Brick.png", MINION_SIZE),
     ("PlagueSneeze", os.path.join("混子小弟喷嚏动作", "喷嚏_18动作图集.png"), "Tianqi_Horsemen_Plague_Sneeze.png", MINION_SIZE),
     ("PlagueHorn", os.path.join("混子小弟喇叭动作", "喇叭_18动作图集.png"), "Tianqi_Horsemen_Plague_Horn.png", MINION_SIZE),

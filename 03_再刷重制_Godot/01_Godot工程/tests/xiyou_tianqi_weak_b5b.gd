@@ -562,6 +562,8 @@ func _lina_boundaries() -> void:
 				foe20.hp = foe20.mhp
 				a20.hp = floorf(a20.mhp * 0.20)
 				a20.mp = a20.mmp
+				# 按回合对齐随机流（同随机数对比）：避免戴燃血多打一段血焰引爆后移位后续 1220（0~200% 浮动）随机串，使比值纯净反映燃血净增伤
+				lg20.random = XBattleRandom.create(XRandomStream.hex64(sd_val * 100 + _turn))
 				lg20.start_turn()
 				var ch20 := XSmartAI.choose(lg20, a20)
 				if wear_on and int(ch20.skill.id) == int(a20.attack_skill().id):

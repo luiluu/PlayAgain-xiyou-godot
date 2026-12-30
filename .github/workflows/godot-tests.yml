@@ -1,22 +1,23 @@
 # 云端选测：Godot 测试场景分片并行跑（用户 2026-10-30 同意把选测移出 Mac）。
 # 说明见 03_再刷重制_Godot/07_开发环境/云端测试.md「GitHub Actions 分片并行」，脚本是 同目录 云端选测.py。
 # 省分钟（私有仓库每月 2000 免费分钟）：只在明确要测时跑，推 main、推普通分支都不触发。
-# - 推 ci/<分支>（Mac 上 云端选测.py run）：按 选测.py 对 GitHub main 的分叉点选场景（选测）
-# - 推 ci-full/<分支>（云端选测.py run --full）：整轮
-# - 手动（Actions 页 Run workflow，或云端线程用 GitHub 工具）：可选整轮、改基准、强制重跑
+# - 推 ci/<分支>（Mac 上 云端选测.py run）：按 选测.py 对 GitHub main 的分叉点选场景（选测，跳过西游专用测试）
+# - 推 ci-full/<分支>（云端选测.py run --full）：启封＋共用整轮（默认跳过 西游专用测试.json）
+# - 推 ci-xiyou/<分支>（云端选测.py run --xiyou-only）：手动跑西游专用测试；ci-all/<分支>：含西游专用的全量
+# - 手动（Actions 页 Run workflow，或云端线程用 GitHub 工具）：可选 affected / full / xiyou_only / all、改基准、强制重跑
 # 同一提交已测过并通过就不再跑（整轮的结果也算选测通过）。
 # 转换产物不入 Git：取自 refs/ci/generated/<分支>（没有就用 main 的），由 Mac 上 云端选测.py upload 推上来。
 name: 云端选测
 
 on:
   push:
-    branches: ['ci/**', 'ci-full/**']
+    branches: ['ci/**', 'ci-full/**', 'ci-xiyou/**', 'ci-all/**']
   workflow_dispatch:
     inputs:
       mode:
-        description: affected＝选测（按改动选场景），full＝整轮
+        description: affected＝选测，full＝启封＋共用整轮（默认），xiyou_only＝西游专用测试，all＝全部（含西游专用）
         type: choice
-        options: [affected, full]
+        options: [affected, full, xiyou_only, all]
         default: affected
       base:
         description: 选测基准（取它与本提交的分叉点）

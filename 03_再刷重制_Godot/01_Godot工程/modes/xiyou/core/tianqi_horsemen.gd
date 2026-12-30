@@ -388,6 +388,7 @@ static func _add_rec(shell_id: int, line: String, key: String) -> Dictionary:
 	rec.dropItems = []
 	rec.exp = 0
 	rec.gold = 0
+	XTianqiHorsemenArt.dress_minion(rec, line)
 	return rec
 
 
@@ -408,7 +409,7 @@ static func minion(mkey: String) -> Dictionary:
 	return m if m is Dictionary else {}
 
 
-## 外观接口：每只小弟借哪个敌人的外观（表里 shell 给了就用它的，没给用 shell_enemy.add 占位；co 画好后在表里各填一个号）
+## 外观底壳：每只小弟的底壳敌人号（实际新美术由 XTianqiHorsemenArt.dress_minion 覆写；关开关时回退底壳）
 static func minion_shell(mkey: String) -> int:
 	return int(minion(mkey).get("shell", data().get("shell_enemy", {}).get("add", 2)))
 
@@ -1401,6 +1402,10 @@ static func _devour(logic, f: Dictionary, e) -> Array:
 	var logs := []
 	var bite := floorf(float(e.mhp) * float(knight("famine").devour))
 	_lose_hp(logic, e, bite, logs)
+	for l in logs:
+		if l is Dictionary:
+			l["horsemen_devour"] = true
+			l["devourer"] = f.knight
 	if e.is_dead():
 		f.down[e] = true
 		_seniority(logic, f, int(knight("famine").seniority.kill))
