@@ -82,6 +82,7 @@
 | `XBattleLogic._change_actor_state` | 5 处（同上） | 调用方 5 处：加了可选参数 `by`，只有战斗事件游标传，其余不变 |
 | `XTianqiRunewordSigs.on_state_added`／`blocks_state` | 4 处／21 处（同上，含别的模块同名函数） | 调用方逐处结论：只在挂代价的那一刻跳过镇定，其余不变 |
 | `XXuanBattle.blocks_state` | 21 处（同上，含别的模块同名函数） | 调用方逐处结论：挂代价时直接放行，其余不变 |
+| `XBattleLogic.setup`／`end_battle`／`_tick_states` | 2113／1798／20 处（同上，绝大多数是测试） | 调用方逐处结论：前两个只在开头清空代价账；后一个只在有账时多减一份、「不愈」里照常到期；没账的人行为不变 |
 | `XTianqiStateTip.popup_data` | 43 处（同上） | 调用方 43 处：只有对象是自己、又是控制状态时，「净化」一栏写不可净化 |
 
 ## 本分支提交
