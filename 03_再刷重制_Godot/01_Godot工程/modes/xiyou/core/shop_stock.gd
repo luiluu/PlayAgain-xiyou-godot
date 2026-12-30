@@ -57,6 +57,7 @@ static func prepare_policy(goods: Array) -> Array:
 	out = XTianqiGear.shop_goods(out)  # 天启篇：删除栏位的防具不上架
 	out = XTianqiSlotSwap.shop_goods(XState.current, out)  # T868：天启篇不卖只教被藏配方的灵兽图纸
 	out = XTianqiSuitEnd.shop_goods(out)  # T762：天启篇不卖教错的「配方:火语饰品套装」
+	out = XTianqiOrbs.shop_goods(out)  # T1011：天启篇不卖原作旧宝珠与已删宝物栏专用精华液
 	var chief := bool(shop_context.get("chief", false))
 	policy = {"active": true, "pawn": bool(shop_context.get("pawn", false)), "chief": chief,
 		"chief_passive": chief and out.any(func(g): return int(g[0]) == 0 and passive_book(0, int(g[1])))}

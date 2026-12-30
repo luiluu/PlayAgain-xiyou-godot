@@ -49,9 +49,10 @@ class ShopHost:
 		pass
 
 	func open_shop(goods: Array, purchase_only: bool) -> void:
+		var orb_only := XItemMarks.shop_orb_only(goods)
 		goods = XShopStock.prepare_policy(goods)
 		var stock_group := XShopStock.open(st)
-		if XItemMarks.shop_orb_only(goods):
+		if orb_only or XItemMarks.shop_orb_only(goods):
 			XShopStock.close_policy()
 			return
 		var shop := XShop.new()

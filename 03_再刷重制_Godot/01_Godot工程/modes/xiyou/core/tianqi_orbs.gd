@@ -562,9 +562,46 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 
 
 # ---- 原作旧宝珠不再掉 ----
+## T1011：天启篇已删宝物栏位（armorTypes=[6]），5 种宝物专用精华液（初级～神圣）商店一并下架
+const DEAD_UPGRADES := [270, 271, 272, 273, 455]
+## T1011 返修 1（P1-1）：启封藏宝图奖池替换——旧宝珠 56/57 换同档最低阶 3027 神秘珠·尘封，
+## 宝物精华液 270～272 换同档同价护甲片 266～268，273（20000 金）换同档同价可用强化石 261 古磨刀石（因原版 269 古代护甲片备注缺空格不可镶嵌），455 换 454。
+const TREASURE_SWAP := {
+	56: 3027, 57: 3027,
+	270: 266, 271: 267, 272: 268, 273: 261,
+	455: 454,
+}
+## T1011 返修 1：清空的 7 处旧宝珠商店改造——
+## 1) 世界之眼 Map095 EV2、21 层 Map117 EV4 神秘使者改直达宝珠坊；
+## 2) 深渊 5 图克苏鲁的化身 758→756（诺登的旧约）、759→760（努茨的祝福），沿用 23 层同名商人现成价格（58 不朽灵魂）。
+const ORB_ENVOY_MAPS := {95: 2, 117: 4}
+const ORB_ENVOY_TEXT := "\\n<神秘使者>宝珠已改由副本产出，此处不再出售。要鉴定神秘珠或兑换残片，可直接进宝珠坊。"
+const ABYSS_BOOK_MAPS := {110: 7, 113: 8, 141: 7, 167: 7, 168: 8}
+const ABYSS_BOOK_SWAP := {758: 756, 759: 760}
+
+
 static func legacy(id: int) -> bool:
 	var raw = XDB.table("CodexOrbs")
 	return raw is Dictionary and raw.get("legacyRefund", {}).has(str(id))
+
+
+## T1011 返修 1（P1-1）：藏宝图开出物品在启封换为同档可用物；西游档或 TABLE=false 原样返回。
+static func treasure_item_id(s, id: int) -> int:
+	if not on(s):
+		return id
+	if TREASURE_SWAP.has(id):
+		return int(TREASURE_SWAP[id])
+	if legacy(id):
+		return 3027
+	return id
+
+
+## T1011：商店商品表去掉 91 颗原作旧宝珠与已删宝物栏专用精华液（270～273、455）。
+## 西游档或 TABLE=false 原样返回；其余纯旧宝珠商店由调用方先判 XItemMarks.shop_orb_only(raw) 弹提示关闭，不进空店。
+static func shop_goods(goods: Array) -> Array:
+	if not on():
+		return goods
+	return goods.filter(func(g): return not (int(g[0]) == 0 and (legacy(int(g[1])) or DEAD_UPGRADES.has(int(g[1])))))
 
 
 ## 怪物掉落行（battle_logic.drop_chances 末尾）：天启篇去掉旧宝珠那几行
@@ -576,7 +613,8 @@ static func drop_rows(s, rows: Array) -> Array:
 
 ## 地图事件（XDB.map 读图时改缓存副本；换档时 XTextFix.sync_mode 清地图缓存）：
 ## 1) Map181 EV2～EV4（T691，开关 DANFANG_REWARD）：原下架仙丹 1726～1728 换成方案 A（小童 2531×33、天尊 3031×1），紧跟 355 吐司同步替换；
-## 2) 全图「增减物品」给旧宝珠的换成同值宝珠残片，紧跟的提示「窃取了N个宝珠：名字！」换成「获得了M枚宝珠残片！」。只换加（操作 0、常量）的；扣的不动
+## 2) 全图「增减物品」给旧宝珠的换成同值宝珠残片，紧跟的提示「窃取了N个宝珠：名字！」换成「获得了M枚宝珠残片！」。只换加（操作 0、常量）的；扣的不动；
+## 3) T1011：神秘使者两处（Map095 EV2、Map117 EV4）选「购买」直开宝珠坊并改一句对话；深渊五处克苏鲁的化身商店 758→756、759→760。
 static func patch_map(map_id: int, data) -> void:
 	if not data is Dictionary:
 		return
@@ -584,6 +622,10 @@ static func patch_map(map_id: int, data) -> void:
 		_patch_danfang(data)
 	if not on():
 		return
+	if ORB_ENVOY_MAPS.has(map_id):
+		_patch_orb_envoy(data, int(ORB_ENVOY_MAPS[map_id]))
+	if ABYSS_BOOK_MAPS.has(map_id):
+		_patch_abyss_books(data, int(ABYSS_BOOK_MAPS[map_id]))
 	var raw = XDB.table("CodexOrbs")
 	if not raw is Dictionary:
 		return
@@ -615,6 +657,82 @@ static func patch_map(map_id: int, data) -> void:
 						nt[0] = re.sub(str(tp[0]), FRAGMENT_TOAST % n)
 						list[k + 1] = (list[k + 1] as Dictionary).duplicate()
 						list[k + 1]["parameters"] = nt
+
+
+## T1011 返修 1＋T1013：世界之眼（Map095 EV2）／21 层（Map117 EV4）神秘使者改为宝珠坊入口（选「进宝珠坊」直开宝珠坊，对话改一句）
+static func _patch_orb_envoy(data: Dictionary, ev_id: int) -> void:
+	var events: Array = data.get("events", [])
+	if ev_id <= 0 or ev_id >= events.size() or not (events[ev_id] is Dictionary):
+		return
+	for page in events[ev_id].get("pages", []):
+		if not page is Dictionary:
+			continue
+		var list: Array = page.get("list", [])
+		var out := []
+		var i := 0
+		while i < list.size():
+			var c = list[i]
+			if c is Dictionary and int(c.get("code", 0)) == 401 and str((c.get("parameters", [""]) as Array)[0]).contains("神性的宝珠"):
+				var nc := (c as Dictionary).duplicate()
+				nc["parameters"] = [ORB_ENVOY_TEXT]
+				out.append(nc)
+				i += 1
+				continue
+			if c is Dictionary and int(c.get("code", 0)) == 102:
+				var p102: Array = c.get("parameters", [])
+				if not p102.is_empty() and p102[0] is Array and (p102[0] as Array).has("购买物品"):
+					var nc102 := (c as Dictionary).duplicate()
+					var np102 := p102.duplicate(true)
+					var ch: Array = np102[0]
+					for ci in ch.size():
+						if str(ch[ci]) == "购买物品":
+							ch[ci] = "进宝珠坊"
+					nc102["parameters"] = np102
+					out.append(nc102)
+					i += 1
+					continue
+			if c is Dictionary and int(c.get("code", 0)) == 402:
+				var p402: Array = c.get("parameters", [])
+				if p402.size() >= 2 and int(p402[0]) == 0 and str(p402[1]) == "购买物品":
+					var nc402 := (c as Dictionary).duplicate()
+					var np402 := p402.duplicate()
+					np402[1] = "进宝珠坊"
+					nc402["parameters"] = np402
+					out.append(nc402)
+					i += 1
+					continue
+			if c is Dictionary and int(c.get("code", 0)) == 302:
+				var p: Array = c.get("parameters", [])
+				if p.size() >= 2 and int(p[0]) == 0 and legacy(int(p[1])):
+					out.append({"code": 355, "indent": int(c.get("indent", 1)), "parameters": ["CodexOrbs.open()"]})
+					i += 1
+					while i < list.size() and list[i] is Dictionary and int(list[i].get("code", 0)) == 605:
+						i += 1
+					continue
+			out.append(c)
+			i += 1
+		page["list"] = out
+
+
+## T1011 返修 1：深渊五图克苏鲁的化身商店 758→756（诺登的旧约）、759→760（努茨的祝福），沿用 23 层现成不朽灵魂 58 价格
+static func _patch_abyss_books(data: Dictionary, ev_id: int) -> void:
+	var events: Array = data.get("events", [])
+	if ev_id <= 0 or ev_id >= events.size() or not (events[ev_id] is Dictionary):
+		return
+	for page in events[ev_id].get("pages", []):
+		if not page is Dictionary:
+			continue
+		var list: Array = page.get("list", [])
+		for k in list.size():
+			var c = list[k]
+			if not c is Dictionary or not [302, 605].has(int(c.get("code", 0))):
+				continue
+			var p: Array = c.get("parameters", [])
+			if p.size() >= 2 and int(p[0]) == 0 and ABYSS_BOOK_SWAP.has(int(p[1])):
+				var np := p.duplicate()
+				np[1] = int(ABYSS_BOOK_SWAP[int(p[1])])
+				list[k] = (c as Dictionary).duplicate()
+				list[k]["parameters"] = np
 
 
 ## T691：天启篇丹房（Map181）EV2～EV4 胜后 1/101 彩蛋：126 换宝珠残片／神秘珠·太初，紧跟 355 吐司同步替换。

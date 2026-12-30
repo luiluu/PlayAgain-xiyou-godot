@@ -176,7 +176,7 @@ static func _dig(s: XState, spot: Dictionary, out: Dictionary) -> void:
 			if jid > 0:
 				items = items.duplicate()
 				items.append(jid)
-			var id: int = items[v % items.size()]
+			var id: int = XTianqiOrbs.treasure_item_id(s, int(items[v % items.size()]))  # T1011：启封旧宝珠 56/57→3027、精华液 270～272→266～268、273→261
 			var cnt := XTianqiJinran.treasure_amount(s, v) if jid > 0 and id == jid else 1
 			s.gain_item(id, cnt)
 			out.toasts.append("获得物品：" + str(XDB.rec("Items", id).get("name", "")) + (" ×%d" % cnt if cnt > 1 else ""))

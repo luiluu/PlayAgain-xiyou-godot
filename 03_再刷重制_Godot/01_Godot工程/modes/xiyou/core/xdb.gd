@@ -252,12 +252,16 @@ static func rec(name: String, id: int) -> Dictionary:
 	if id <= 0 or id >= t.size() or t[id] == null:
 		return {}
 	var out: Dictionary = t[id]
+	if name == "Armors" and XTianqiGear.touches_accessory_atype(id):
+		out = XTianqiGear.accessory_atype_rec(id, out)  # T1011 返修 1：3696/3751/3770 原为宝物类(6)，启封改为饰品类(5)
 	if name == "Actors" and XTianqiFukong.touches_actor(id):
 		out = XTianqiFukong.actor_rec(id, out)  # 天启篇芙空／咩咩子角色记录（T647，仅天启篇）
 	if name == "Actors" and XTianqiReid.touches_actor(id):
 		out = XTianqiReid.actor_rec(out)  # 天启篇轮回者·里德角色记录（T915，仅天启篇）
 	if name == "Items" and XTianqiOrbs.touches_item(id):
 		out = XTianqiOrbs.item_view(id, out)  # 天启篇宝珠新表：说明文字换新表数（T518）
+	if name == "Items" and XTianqiGear.touches_upgrade_item(id):
+		out = XTianqiGear.upgrade_item_rec(id, out)  # T1013：启封修 269/275/276/773 护甲片与 307 神文:焱的强化数据
 	if name == "Items" and XTianqiSlotSwap.touches_item(id):
 		out = XTianqiSlotSwap.item_rec(out)  # T868：装备盒:女娲石开出的换成奥法之链，盒名跟着改
 	if name == "Items" and XTianqiSect.has_item(XState.current, id):

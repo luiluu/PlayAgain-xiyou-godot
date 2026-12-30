@@ -214,6 +214,77 @@ static func deleted_armor(id: int) -> bool:
 	return not r.is_empty() and not ORDER.has(int(r.get("etypeId", 0)))
 
 
+## T1011 返修 1（P2-1）：3 件在启封保留栏位（戒指 10／腰带 8）但原表防具类型仍为 6（宝物）的装备，
+## 启封下统一改为 5（饰品），令栏位、穿戴、镶嵌（护甲片／符石／神文）、掉落详情与图鉴一致；西游档或 CLEAN_DELETED=false 原样。
+const TREASURE_TO_ACCESSORY := [3696, 3751, 3770]
+static var _acc_fix_cache := {}
+
+
+static func touches_accessory_atype(id: int) -> bool:
+	return CLEAN_DELETED and TREASURE_TO_ACCESSORY.has(id) and on()
+
+
+static func accessory_atype_rec(id: int, base: Dictionary) -> Dictionary:
+	if not touches_accessory_atype(id) or base.is_empty():
+		return base
+	var hit = _acc_fix_cache.get(id)
+	if hit is Array and is_same(hit[0], base):
+		return hit[1]
+	var out: Dictionary = base.duplicate(false)
+	out["atypeId"] = 5
+	_acc_fix_cache[id] = [base, out]
+	return out
+
+
+## T1013：启封数据覆盖层修复 4 件原版备注写坏（<Upgrade ArmorEffect> 缺空格致 upgrade 为空）的护甲片
+## （269 古代、773 龙皮、275 食人魔、276 飞蛇；275/276 照牌面文字定为最大生命 +40）及 307 神文:焱武器元素误配（1→2 火焰）。
+## 不动 generated/ 与转换器，西游档与 ENABLED=false 原样返回。
+const UPGRADE_ARMOR_TYPES := [1, 2, 3, 4, 5]
+const UPGRADE_ITEM_FIX := {
+	269: {"armor": [[3, 12], [5, 12], [0, 60]]},
+	773: {"armor": [[3, 8], [5, 8], [0, 50]]},
+	275: {"armor": [[2, 2], [3, 8], [5, 8], [0, 40]]},
+	276: {"armor": [[4, 2], [3, 8], [5, 8], [0, 40]]},
+	307: {"weapon_element": 2},
+}
+static var _upg_fix_cache := {}
+
+
+static func touches_upgrade_item(id: int) -> bool:
+	return UPGRADE_ITEM_FIX.has(id) and on()
+
+
+static func upgrade_item_rec(id: int, base: Dictionary) -> Dictionary:
+	if not touches_upgrade_item(id) or base.is_empty():
+		return base
+	var hit = _upg_fix_cache.get(id)
+	if hit is Array and is_same(hit[0], base):
+		return hit[1]
+	var spec: Dictionary = UPGRADE_ITEM_FIX[id]
+	var out: Dictionary = base.duplicate(false)
+	if spec.has("armor"):
+		var effs := []
+		for pair in spec.armor:
+			effs.append({"op": "param", "param": int(pair[0]), "value": int(pair[1]), "percent": false, "random": false, "signed": true})
+		out["upgrade"] = {
+			"weapon": [],
+			"armor": effs,
+			"weaponTypes": [],
+			"armorTypes": UPGRADE_ARMOR_TYPES.duplicate(),
+			"cost": 1,
+			"boost": 1,
+			"issues": [],
+		}
+	elif spec.has("weapon_element") and base.get("upgrade") is Dictionary:
+		var upg: Dictionary = (base.upgrade as Dictionary).duplicate(true)
+		var we: Array = upg.get("weapon", [])
+		if not we.is_empty() and we[0] is Dictionary:
+			we[0]["element"] = int(spec.weapon_element)
+		out["upgrade"] = upg
+	_upg_fix_cache[id] = [base, out]
+	return out
+
+
 ## Scene_Shop.prepare 外层（XShopStock.prepare_policy 调）：商品表去掉删除栏位的防具。商品 [种类 0 物品／1 武器／2 防具, 编号, 价格类型, 价格]
 static func shop_goods(goods: Array) -> Array:
 	if not CLEAN_DELETED or not on():
