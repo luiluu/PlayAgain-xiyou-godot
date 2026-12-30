@@ -245,9 +245,10 @@ static func fold_rates(stats: Dictionary, max_of := []) -> Dictionary:
 const _FOLD_NAME_KEY := {
 	"物理攻击": "atk", "物攻": "atk", "魔法攻击": "mat", "魔攻": "mat",
 	"物理防御": "def", "物防": "def", "魔法防御": "mdf", "魔防": "mdf",
+	"物理抗性": "def", "物抗": "def", "魔法抗性": "mdf", "魔抗": "mdf",
 	"敏捷": "agi", "行动速度": "agi", "幸运": "luk", "生命上限": "mhp", "最大生命": "mhp", "魔法上限": "mmp", "最大MP": "mmp",
 }
-const _FOLD_NPAT := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|魔法防御|魔防|敏捷|行动速度|幸运|生命上限|最大生命|魔法上限|最大MP)"
+const _FOLD_NPAT := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|物理抗性|物抗|魔法防御|魔防|魔法抗性|魔抗|敏捷|行动速度|幸运|生命上限|最大生命|魔法上限|最大MP)"
 
 
 static func _fold_fmt(v: float) -> String:

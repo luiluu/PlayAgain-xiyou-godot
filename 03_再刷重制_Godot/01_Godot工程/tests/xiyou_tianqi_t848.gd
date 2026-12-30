@@ -357,7 +357,7 @@ func _review1() -> void:
 		a.tp = 0.0
 		lg.act(a, r, lg.enemies[0] if XSmartAI.for_opponent(r) else a)
 		_check("tp_act.%d" % id, a.tp == 40.0, a.tp)
-		_check("tp_act.card.%d" % id, str(r.note).contains("回复40TP"), r.note)
+		_check("tp_act.card.%d" % id, str(r.note).contains("回复 40 TP"), r.note)
 		lg.end_battle()
 	for id in [8041, 8042, 8043, 8044, 8045, 8036, 8047, 8048, 8049]:
 		_check("burst.%d" % id, int(XDB.rec("Skills", id).tpCost) == 50 and str(XDB.rec("Skills", id).note).contains("冷却时间:4回合") and str(XDB.rec("Skills", id).note).contains("回复20TP"), XDB.rec("Skills", id).tpCost)

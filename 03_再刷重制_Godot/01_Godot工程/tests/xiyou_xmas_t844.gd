@@ -218,12 +218,12 @@ func _test_shop_confirm_and_batch_exclusion() -> void:
 	_check("confirm_skip_legend", shop._mode == "sell" and not xy.gear.has(hat) and xy.item_count(HAMMER) == h1 + 2,
 		[shop._mode, xy.item_count(HAMMER) - h1])
 
-	# 3c. 不朽（天灾圣诞树）弹确认框，默认光标在「取消」（3），含「出售后可得锻造锤×3，确定出售？」；点取消不卖，点确认卖得 3 锤
+	# 3c. 不朽（天灾圣诞树）弹确认框，默认光标在「取消」（3），含「出售可获锻造锤 ×3，确认出售？」；点取消不卖，点确认卖得 3 锤
 	var h2 := xy.item_count(HAMMER)
 	sell_try.call(2, tree)  # cat 2 = weapon
 	var rows_im := shop.confirm_rows()
 	var popped_im := shop._mode == "confirm" and shop._confirm_kind == "xmas_sell" and shop._confirm == 3 \
-		and str(rows_im[1][0]) == "出售后可得锻造锤×3，确定出售？" and xy.gear.has(tree) and xy.item_count(HAMMER) == h2
+		and str(rows_im[1][0]) == "出售可获锻造锤 ×3，确认出售？" and xy.gear.has(tree) and xy.item_count(HAMMER) == h2
 	shop._ok()  # 默认在取消（3）→ 取消不卖
 	var cancel_ok := shop._mode == "sell" and xy.gear.has(tree) and xy.item_count(HAMMER) == h2
 	sell_try.call(2, tree)
@@ -232,12 +232,12 @@ func _test_shop_confirm_and_batch_exclusion() -> void:
 	var confirm_im_ok := shop._mode == "sell" and not xy.gear.has(tree) and xy.item_count(HAMMER) == h2 + 3
 	_check("confirm_immortal_flow", popped_im and cancel_ok and confirm_im_ok, [popped_im, cancel_ok, confirm_im_ok, rows_im])
 
-	# 3d. 神话（灵影）弹确认框，含「出售后可得锻造锤×5，确定出售？」；ESC 取消不卖，确认卖得 5 锤
+	# 3d. 神话（灵影）弹确认框，含「出售可获锻造锤 ×5，确认出售？」；ESC 取消不卖，确认卖得 5 锤
 	var h3 := xy.item_count(HAMMER)
 	sell_try.call(3, spirit)
 	var rows_my := shop.confirm_rows()
 	var popped_my := shop._mode == "confirm" and shop._confirm_kind == "xmas_sell" and shop._confirm == 3 \
-		and str(rows_my[1][0]) == "出售后可得锻造锤×5，确定出售？" and xy.gear.has(spirit)
+		and str(rows_my[1][0]) == "出售可获锻造锤 ×5，确认出售？" and xy.gear.has(spirit)
 	shop._cancel()
 	var esc_ok := shop._mode == "sell" and xy.gear.has(spirit) and xy.item_count(HAMMER) == h3
 	sell_try.call(3, spirit)
@@ -370,7 +370,7 @@ func _test_shop_confirm_and_batch_exclusion() -> void:
 	sshop._ok()
 	sshop._ok()
 	var sk_dlg_ok := sshop.skin != null and sshop._mode == "confirm" and sshop.skin._page_of("confirm") == 1 \
-		and sshop.skin.dialog != null and str(sshop.skin.confirm_data().body) == "出售后可得锻造锤×3，确定出售？"
+		and sshop.skin.dialog != null and str(sshop.skin.confirm_data().body) == "出售可获锻造锤 ×3，确认出售？"
 	sshop._confirm = 2
 	sshop._ok()
 	var sk_sold_ok := sk_dlg_ok and sshop._mode == "sell" and not xy.gear.has(sk_tree) and xy.item_count(HAMMER) == h_sk + 3

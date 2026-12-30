@@ -1062,7 +1062,7 @@ static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> Str
 			hit_ctx["hits"] = hn
 	# 属性名统一简称
 	t = t.replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
-	t = t.replace("物理防御", "物防").replace("魔法防御", "魔防")
+	t = t.replace("物理防御", "物防").replace("魔法防御", "魔防").replace("物理抗性", "物抗").replace("魔法抗性", "魔抗")
 	t = _norm_resources(t)
 	t = t.replace("攻击力", "物攻")
 	t = _prx("(?<![物魔双])攻击\\s*×").sub(t, "物攻 ×", true)
@@ -1077,7 +1077,7 @@ static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> Str
 		t = t.left(m_each.get_start()) + " ＋ ".join(PackedStringArray(parts)) + t.substr(m_each.get_end())
 	# 规范乘号与加号留空
 	t = _prx("([\\x{4e00}-\\x{9fff}\\)）])\\s*×\\s*(\\d)").sub(t, "$1 ×$2", true)
-	t = _prx("\\s*[＋+]\\s*(?=物攻|魔攻|物防|魔防|敏捷|行动速度|幸运|生命|魔法|最大|双防|双攻|全属性)").sub(t, " ＋ ", true)
+	t = _prx("\\s*[＋+]\\s*(?=物攻|魔攻|物防|魔防|物抗|魔抗|敏捷|行动速度|幸运|生命|魔法|最大|双防|双抗|双攻|全属性)").sub(t, " ＋ ", true)
 	t = _norm_mult_and_ratio(t)
 	t = _space_cjk_num(t)
 	return t.strip_edges()
@@ -1323,7 +1323,7 @@ static func _is_redundant_effect(t: String, cat_tag: Dictionary) -> bool:
 static func _tidy_prose(raw: String) -> String:
 	var s := raw.strip_edges()
 	s = s.replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
-	s = s.replace("物理防御", "物防").replace("魔法防御", "魔防")
+	s = s.replace("物理防御", "物防").replace("魔法防御", "魔防").replace("物理抗性", "物抗").replace("魔法抗性", "魔抗")
 	s = _norm_resources(s)
 	s = s.replace("受到的伤害", "受伤害").replace("最终伤害", "伤害").replace("所有伤害", "伤害")
 	s = s.replace("下一次", "下次").replace("打倒", "击败").replace("打中", "命中").replace("被打", "受击")
@@ -1675,7 +1675,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 		if all_ok and not out.is_empty():
 			return out
 	# 4. 「[给目标上/获得]状态名（具体数值，[持续]N回合）」型（全库 120+ 招标准写法，如「破胆（物攻、敏捷 −10%，持续3回合）」）
-	var m_st_paren := _prx("^(?:给目标上|使目标获得|为目标施加|获得|施加|附加)?「?([^（(，,；;：:「」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|物攻|魔攻|物防|魔防|敏捷|行动速度|幸运|命中|闪避|暴击|伤害|治疗|无法)[^）)]*)[）)]$").search(t)
+	var m_st_paren := _prx("^(?:给目标上|使目标获得|为目标施加|获得|施加|附加)?「?([^（(，,；;：:「」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|双抗|物攻|魔攻|物防|魔防|物抗|魔抗|敏捷|行动速度|幸运|命中|闪避|暴击|伤害|承伤|治疗|受疗|无法)[^）)]*)[）)]$").search(t)
 	if m_st_paren != null:
 		var nm := m_st_paren.get_string(1).strip_edges()
 		if not nm.contains("的") and not nm.contains("时") and not nm.contains("后") and not nm.contains("段"):

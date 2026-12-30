@@ -415,7 +415,7 @@ func _test_crisis_free_mp_and_pdef_only() -> void:
 			and d_ult.contains("条件：龙气·三｜目标：敌方全体｜冷却：5回合")
 			and d_ult.contains("消耗全部龙气，施放后进入滞空")
 			and d_kfrenzy.contains("同时追击「金刚飞刺砸」（物攻 ×1，溅射另 2 敌各 ×0.1）；连斩冷却 −1 回合")
-			and d_qiact.contains("物抗−20%"),
+			and d_qiact.contains("物抗 −20%"),
 			[d_dive, d_flash, d_ult, d_kfrenzy, d_qiact])
 
 

@@ -200,13 +200,13 @@ static func scale_rows(a, skill: Dictionary, rows: Array) -> void:
 		if p.begins_with("伤害：") or p.begins_with("伤害:"):
 			t = scale_damage(t, hurt)
 		elif p.begins_with("消耗：") or p.begins_with("消耗:"):
-			t = _numbers(t, "(最大魔法|魔法上限)(%s)%%" % _NUM, func(v): return v * cost)
+			t = _numbers(t, "((?:最大魔法|魔法上限) ?)(%s)%%" % _NUM, func(v): return v * cost)
 		else:
 			t = scale_effect(t, hurt)
-			t = _numbers(t, "((?:回复|恢复)其?)(%s)%%(?=生命)" % _NUM, func(v): return v * heal)
-			t = _numbers(t, "((?:治疗|回复)[：:][^；，]*?生命上限)(%s)%%" % _NUM, func(v): return v * heal)
+			t = _numbers(t, "((?:回复|恢复)其? ?)(%s)%%(?= ?生命)" % _NUM, func(v): return v * heal)
+			t = _numbers(t, "((?:治疗|回复)[：:][^；，]*?(?:生命上限|最大生命) ?)(%s)%%" % _NUM, func(v): return v * heal)
 			if revive > 0.0 and (p.contains("复活") or p.begins_with("回复")):
-				t = _numbers(t, "((?:回复|恢复)(?:其|[：:]生命上限)?)(%s)%%" % _NUM, func(v): return v + revive)
+				t = _numbers(t, "((?:回复|恢复)(?:其|[：:](?:生命上限|最大生命))? ?)(%s)%%" % _NUM, func(v): return v + revive)
 		r[0] = scale_shield(t, shield)
 
 
@@ -215,8 +215,8 @@ static func scale_shield(t: String, k: float) -> String:
 	if is_equal_approx(k, 1.0):
 		return t
 	var f := func(v): return v * k
-	t = _numbers(t, "((?:生命上限|最大生命))(%s)%%(?=的护盾)" % _NUM, f)
-	t = _numbers(t, "(护盾(?:＝|（)[^；，（不]*?(?:生命上限|最大生命))(%s)%%" % _NUM, f)
+	t = _numbers(t, "((?:生命上限|最大生命) ?)(%s)%%(?= ?的?护盾)" % _NUM, f)
+	t = _numbers(t, "(护盾(?:＝|（)[^；，（不]*?(?:生命上限|最大生命) ?)(%s)%%" % _NUM, f)
 	t = _numbers(t, "(星影队友)(%s)%%" % _NUM, f)
 	return t.replace("获得等量护盾", "获得其 %s%% 的护盾" % num(100.0 * k))
 
@@ -276,7 +276,7 @@ static func scale_effect(t: String, k: float) -> String:
 	if is_equal_approx(k, 1.0) or _rx("合计\\s*×?\\s*\\d").search(t) == null:
 		return t
 	var f := func(v): return v * k
-	t = _numbers(t, "(合计\\s*×?\\s*|(?:攻击|物攻|魔攻|防御|物防|魔防|敏捷|幸运)×)(%s)" % _NUM, f)
+	t = _numbers(t, "(合计\\s*×?\\s*|(?:攻击|物攻|魔攻|防御|物防|魔防|抗性|物抗|魔抗|敏捷|行动速度|幸运)×)(%s)" % _NUM, f)
 	return _numbers(t, "(伤害 ?[+＋])(%s)(?![\\d.]*%%)" % _NUM, f)
 
 

@@ -690,7 +690,7 @@ static func effect_text(tier: String, kind: String) -> String:
 			var p := float(ki.poison[idx])
 			var turns := int(ki.turns)
 			if idx >= 2:
-				return "生命 ×%s，命中致毒 %d 回合（上限 %d 层），回合末每层扣 %s 最大生命" % [_fmt_num(hp), turns, int(ki.stack_max), _fmt_pct(p)]
+				return "生命 ×%s，命中致毒 %d 回合（限 %d 层），回合末每层扣 %s 最大生命" % [_fmt_num(hp), turns, int(ki.stack_max), _fmt_pct(p)]
 			return "生命 ×%s，命中致毒 %d 回合（限 1 层），回合末扣 %s 最大生命" % [_fmt_num(hp), turns, _fmt_pct(p)]
 		"knell":
 			var cnt := int(ki.count[idx])

@@ -480,7 +480,7 @@ func _test_5_help_and_forge() -> void:
 		and hrows.any(func(x): return str(x) == "伤害：随常态最大生命提高")
 		and hub_rows.any(func(x): return str(x) == "效果：物理伤害无视目标10%物抗（混合招只算物理部分）")
 		and atx_rows.any(func(x): return str(x) == "效果：物理伤害无视目标15%物抗（混合招只算物理部分）")
-		and atx_rows.any(func(x): return str(x).contains("4 整回合"))
+		and atx_rows.any(func(x): return str(x).contains("4个完整回合"))
 		and not f_lev.any(func(x): return str(x).contains("基础生命额外"))
 		and f_lev.has("最大生命×1.6")
 		and not f_atx.any(func(x): return str(x).contains("基础物理攻击额外"))

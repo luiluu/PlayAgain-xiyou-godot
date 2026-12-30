@@ -216,7 +216,7 @@ func _test_text_matches_json_and_rules() -> void:
 	var eb: XEnemy = lb.enemies[0]
 	var st_b := XRiftAlien.enemy_status(eb, lb)
 	check("runtime_berserk_matches_text", absf(eb.mhp / base_mhp - 6.0) < 0.02 and absf(eb.atk / base_atk - 3.0) < 0.02
-		and str(st_b.effect).contains("全属性×3（生命合计×6）"), [eb.mhp / base_mhp, st_b.effect])
+		and str(st_b.effect).contains("全属性 ×3（生命合计 ×6）"), [eb.mhp / base_mhp, st_b.effect])
 	lb.end_battle(0)
 
 	# 化形·荒年者：实际回复 50%、再生 0
@@ -246,7 +246,7 @@ func _test_dynamic_json_not_hardcoded() -> void:
 	var eb := XRiftAlien.effect_text("huaxing", "berserk")
 	var el := XRiftAlien.effect_text("shigu", "lean")
 	var ek := XRiftAlien.effect_text("qinran", "knell")
-	check("dynamic_json_berserk", eb.contains("全属性×3.5（生命合计×7）") and eb.contains("物攻 +7%"), eb)
+	check("dynamic_json_berserk", eb.contains("全属性 ×3.5（生命合计 ×7）") and eb.contains("物攻 +7%"), eb)
 	check("dynamic_json_lean", el.contains("−35%"), el)
 	check("dynamic_json_knell", ek.contains("每 6 回合末"), ek)
 	d.kinds.berserk.mult[2] = old_mult
@@ -294,7 +294,7 @@ func _test_battle_logs_and_rollback() -> void:
 	var logs := XRiftAlien.take_logs(lg)
 	var texts := logs.map(func(x): return str(x.get("text", "")))
 	check("start_log_has_name_and_effect", texts.any(func(t): return t.contains("漩涡的颜色渗进了") and t.contains("化形·战狂"))
-		and texts.any(func(t): return t.contains("化形·战狂效果：") and t.contains("全属性×3")), texts)
+		and texts.any(func(t): return t.contains("化形·战狂效果：") and t.contains("全属性 ×3")), texts)
 	lg.end_battle(0)
 
 	# 回退开关关：不补效果句、enemy_status 返回空

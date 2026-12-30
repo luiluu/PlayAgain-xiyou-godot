@@ -574,8 +574,8 @@ func _test_r2() -> void:
 		var want: Array = c[1].duplicate()
 		want.sort()
 		check("t549.r2.%d.all_stats" % c[0], ks == want and st.values().all(func(v): return float(v) == float(st.values()[0])), st)
-	check("t549.r2.3575.card", str(XTianqiSkills.spec(3575).desc).contains("幸运") and str(XTianqiSkills.spec(3575).desc).contains("敏捷"), XTianqiSkills.spec(3575).desc)
-	check("t549.r2.4708.card", str(XTianqiSkills.spec(4708).desc).contains("魔法攻击") and str(XTianqiSkills.spec(4708).desc).contains("敏捷") and str(XTianqiSkills.spec(4708).desc).contains("幸运"), XTianqiSkills.spec(4708).desc)
+	check("t549.r2.3575.card", str(XTianqiSkills.spec(3575).desc).contains("幸运") and str(XTianqiSkills.spec(3575).desc).contains("行动速度"), XTianqiSkills.spec(3575).desc)
+	check("t549.r2.4708.card", str(XTianqiSkills.spec(4708).desc).contains("魔法攻击") and str(XTianqiSkills.spec(4708).desc).contains("行动速度") and str(XTianqiSkills.spec(4708).desc).contains("幸运"), XTianqiSkills.spec(4708).desc)
 	# 原权重不等的照原比例：红牌幸运 25：物攻 10、潮汐斩魔攻 4：敏捷 2
 	var rp: Dictionary = XTianqiSkills.spec(3651).damage.stats
 	check("t549.r2.3651.ratio", rp.has("luk") and rp.has("atk") and absf(float(rp.luk) / float(rp.atk) - 2.5) < 0.15, rp)

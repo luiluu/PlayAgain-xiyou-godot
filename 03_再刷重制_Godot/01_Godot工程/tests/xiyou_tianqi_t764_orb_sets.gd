@@ -646,7 +646,7 @@ func _run() -> void:
 		ok_sets and ok_fl and ok_fl_party
 		and list_txt.contains("每人限生效 1 组共鸣（件数＞品阶＞图谱顺序）")
 		and fl_detail.contains("两件：火焰、雷电伤害附带另一系伤害 3/5/6/8/10%") and fl_detail.contains("三件：追加伤害提升至 6/8/10/12/15%")
-		and fl_party.contains("3件 %s（当前生效：" % t5_name),
+		and fl_party.contains("3 件 %s（当前生效：" % t5_name),
 		[list_txt, fl_detail, fl_party])
 
 	# 说明卡 & 插槽页显示当前生效共鸣
@@ -657,7 +657,7 @@ func _run() -> void:
 	var sock_txt := "\n".join(XGearDetail.socket_rows(w_eq, a).map(func(r): return str(r[0])))
 	XHelpCard.scene_actor = prev_scene_actor
 	_check("ui_help_card_and_socket_show_active_set",
-		card_txt.contains("宝珠共鸣：%s（3件·%s）" % [s0_name, t5_name]) and sock_txt.contains("当前宝珠共鸣：%s（3件·%s）" % [s0_name, t5_name]),
+		card_txt.contains("宝珠共鸣：%s（3 件·%s）" % [s0_name, t5_name]) and sock_txt.contains("当前宝珠共鸣：%s（3 件·%s）" % [s0_name, t5_name]),
 		[card_txt.right(300), sock_txt.right(300)])
 
 	# ---- 4. 回退开关 XTianqiOrbSets.ENABLED = false ----

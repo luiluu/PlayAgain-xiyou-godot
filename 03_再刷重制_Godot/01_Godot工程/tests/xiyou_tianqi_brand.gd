@@ -585,7 +585,7 @@ func _t140_text() -> void:
 	_setb(a, 2000, 2)
 	var gate := XZhenqi.menu(s, {"page": "trial", "id": a.actor_id})
 	said.append_array(gate.lines)
-	_check("t140.gate_line", " ".join(gate.lines).contains("烙印还没到「铸骨」的极限，暂不能挑战心魔。"), gate.lines)
+	_check("t140.gate_line", " ".join(gate.lines).contains("烙印尚未达到「铸骨」上限，暂不可挑战心魔。"), gate.lines)
 	_setb(a, 0, 0, false)
 	var carve := XZhenqi.menu(s, {"page": "carve", "id": a.actor_id})
 	said.append_array(carve.lines)

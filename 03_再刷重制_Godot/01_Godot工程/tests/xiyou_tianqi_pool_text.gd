@@ -95,7 +95,7 @@ func _run() -> void:
 
 	# 写法：半角带前导空格，没有全角＋，每条原文在备注里恰好一处
 	bad = []
-	var re := RegEx.create_from_string("^伤害加成 \\+\\d+%(（[^）]*）|，最终结算受伤 −26%)?$")
+	var re := RegEx.create_from_string("^(?:伤害加成 \\+\\d+%(?:（[^）]*）)?|伤害 \\+13%，承伤 −26%)$")
 	for en in ents:
 		for p in en[2]:
 			if re.search(str(p[1])) == null or str(p[1]).contains("＋") or plain[[en[0], en[1]]].count(p[0]) != 1:

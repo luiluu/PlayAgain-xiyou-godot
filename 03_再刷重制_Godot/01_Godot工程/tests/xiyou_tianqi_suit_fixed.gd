@@ -581,7 +581,7 @@ func _run() -> void:
 
 	# 4j. T717 返修 R3（P3-2）＋T721（D310／D315）：#25／#55 不写状态原值；#24 饮魔实装后改写实际效果；
 	# #135 黄金腰包按 D315 撤回自身减益（param_state 实测八项全 0、699／700 不上身），D316 改为掉率／金钱各 +5%；战斗类成员旧备注改写照旧。
-	var want_desc_24 := "击倒敌人回复 10% 最大魔法（每次行动限 1 次）"
+	var want_desc_24 := "击倒敌人回复 10% 最大魔法，每次行动限 1 次"
 	var want_desc_135 := "物品掉落率+5%，精魂掉落率+5%"
 	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普攻命中追加雷电伤害（受目标雷电抗性影响）" \
 		and XTianqiSuitFixed.combat_desc(55) == "物理普攻命中追加自然伤害（受目标自然抗性影响）" \
@@ -990,7 +990,7 @@ func _run() -> void:
 		and y_card.has("固有特效：饮魔（" + want_desc_24 + "）") \
 		and y_det.any(func(t): return str(t).contains("攻击速度+3")) \
 		and y_card.any(func(t): return str(t).contains("攻击速度+3")) \
-		and y_old.has("击倒敌人时恢复 10% 最大魔法，每次行动最多触发 1 次") \
+		and y_old.has(want_desc_24) \
 		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) \
 		and not (y_det_off + y_card_off).any(func(t): return str(t).contains("所有元素伤害+12%") or str(t).contains("固有特效：饮魔")) \
 		and y_mod_rows.has("Mod特效：物品掉落+20%") and no_yinmo_bad.call(y_mod_rows) \

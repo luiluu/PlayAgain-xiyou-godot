@@ -583,8 +583,8 @@ func _test_ev54_stock_and_r1_fixes() -> void:
 		and sec_titles.has("《碎空霸体诀》大成")
 		and sec_texts.contains("学会技能《碎空霸体诀》大成")
 		and not sec_texts.contains("「《")
-		and str(it3201.get("note", "")).contains("用法:使用后学会秘籍《碎空霸体诀》大成"),
-		[sk7141.get("name"), it2337.get("name"), card.get("desc"), sec_titles])
+		and str(it3201.get("note", "")).contains("用法：使用后习得秘籍《碎空霸体诀》大成"),
+		[sk7141.get("name"), it2337.get("name"), card.get("desc"), sec_titles, sec_texts, it2236.get("note"), it2337.get("note"), it3201.get("note")])
 
 	# 4) EV054 菜单「第 X 层」写法
 	s.set_variable(20, 1)

@@ -1,4 +1,8 @@
 {
+ "modes/xiyou/core/three_growth.gd::(顶层)::负面状态": {
+  "count": 1,
+  "why": "西游档三法宝进化参照原句（three_growth_probe）；启封档在 relic_lines 运行时替换为「减益」"
+ },
  "modes/xiyou/core/three_growth.gd::relic_lines::负面状态": {
   "count": 1,
   "why": "启封档把西游档原句里的旧词替换为「减益」的替换源字面量，玩家在启封不会看到该旧词"

@@ -17,6 +17,7 @@ func _run() -> void:
 	var kit = Kit.new("xiyou_t1001_text_readers")
 	Kit.new_game("zhengdao")
 	_fold()
+	_scale()
 	_weak_keys()
 	_state_keep()
 	_gear_card()
@@ -54,6 +55,65 @@ func _fold() -> void:
 	_check("fold_same", bad.is_empty() and n >= 60, [n, bad.slice(0, 8)])
 	var dot := ["敏捷×20%", "行动速度×20%"].map(func(x): return XTianqiBase.fold_dot_note(x, "agi"))
 	_check("fold_dot_same", dot[0].replace("敏捷", "行动速度") == dot[1] and dot[1] != "行动速度×20%", dot)
+	# 防御改叫抗性：物理防御、物防、魔法防御、魔防四个旧名换成新名，乘出来一样
+	bad = []
+	n = 0
+	for k in tbl:
+		var sp = tbl[k]
+		if not (sp is Dictionary) or not (sp.get("damage") is Dictionary):
+			continue
+		var st: Dictionary = sp.damage.get("stats", {})
+		for ln in sp.get("desc", []):
+			var now := _def_new(str(ln))
+			if not now.begins_with("伤害：") or not (now.contains("抗性") or now.contains("物抗") or now.contains("魔抗")) or st.is_empty():
+				continue
+			n += 1
+			var was := now.replace("物理抗性", "物理防御").replace("魔法抗性", "魔法防御").replace("物抗", "物防").replace("魔抗", "魔防")
+			var x := str(XTianqiBase.fold_desc_rows([now], st, sp.damage.get("max_of", []))[0])
+			var y := _def_new(str(XTianqiBase.fold_desc_rows([was], st, sp.damage.get("max_of", []))[0]))
+			if x != y:
+				bad.append([k, now, x, y])
+	_check("fold_def_same", bad.is_empty() and n >= 20, [n, bad.slice(0, 8)])
+
+
+func _def_new(t: String) -> String:
+	return t.replace("物理防御", "物理抗性").replace("魔法防御", "魔法抗性").replace("物防", "物抗").replace("魔防", "魔抗")
+
+
+## 升级后盾量、合计伤害在说明里换数：新旧写法换出来的数一样
+func _scale() -> void:
+	const T := preload("res://modes/xiyou/core/tianqi_skill_text.gd")
+	var shield := [T.scale_shield("每层给最大生命3%的护盾", 1.25), T.scale_shield("每层获最大生命 3% 护盾", 1.25)]
+	_check("shield_scaled_same", shield == ["每层给最大生命3.75%的护盾", "每层获最大生命 3.75% 护盾"], shield)
+	# 治疗、复活、消耗行：数字和「生命」之间空不空格，抬级后换出来的数一样
+	const H := preload("res://tests/xiyou_tianqi_skill_text.gd")
+	H.switches(true)
+	var u: XActor = H.state(30).actor(56)
+	var heal := []
+	for c in [[2093, "效果：复活友方，恢复30%生命", "效果：复活友方，恢复 30% 生命"], [2089, "治疗：每人生命上限10%", "治疗：每人最大生命 10%"], [2089, "效果：全队回复20%生命", "效果：全队回复 20% 生命"], [2089, "消耗：最大魔法10%", "消耗：最大魔法 10%"]]:
+		H.learn(u, c[0], 10)
+		H.wear(u, 3, c[0])
+		var got := []
+		for t in [c[1], c[2]]:
+			var rows := [[t]]
+			T.scale_rows(u, XDB.rec("Skills", c[0]), rows)
+			got.append(str(rows[0][0]).replace(" ", "").replace("最大生命", "生命上限"))
+		if got[0] != got[1] or got[0] == str(c[1]):
+			heal.append([c, got])
+	_check("heal_scaled_same", heal.is_empty(), heal)
+	# 秘籍说明和它真加的能力对得上（T1001 首批替换曾把别的秘籍的句子写进来）
+	var books: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/secret_books.json")).skills
+	const TAG_WORD := {"passivePBST0:": "最大生命", "passiveELUP01:": "物理", "passiveIRUP:": "掉落率", "passiveGRUP:": "精魂", "RecPushState": "治疗时", "passiveXPBST2:": "暴击率"}
+	var wrong := []
+	for k in books:
+		for tag in books[k].get("tags", []):
+			for w in TAG_WORD:
+				if str(tag).begins_with(w) and not str(books[k].effect_text).contains(TAG_WORD[w]):
+					wrong.append([k, tag, books[k].effect_text])
+	_check("secret_text_matches_tags", wrong.is_empty() and books.size() >= 50, [books.size(), wrong])
+	var hurt := [T.scale_effect("效果：合计×2，物防×20%＋敏捷×20%", 1.5), T.scale_effect("效果：合计×2，物抗×20%＋行动速度×20%", 1.5)]
+	_check("effect_scaled_same", _def_new(hurt[0]).replace("敏捷", "行动速度") == hurt[1] and hurt[1].contains("行动速度×30%"), hurt)
+
 
 
 ## 专属词条把说明里某句换掉（sub 换整段说明，text 只换伤害行）、换属性名（stat_swap）：那句得在
