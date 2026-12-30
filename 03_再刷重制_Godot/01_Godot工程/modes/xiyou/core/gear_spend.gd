@@ -8,6 +8,8 @@ extends RefCounted
 
 ## 回退开关：false＝启封档也照原版
 static var ENABLED := true
+## T988：净印、遗物（含残缺版）只发一次，不当材料、不卖、不存星级仓库和方桌仓库。false＝不拦
+static var KEEP_REWARD := true
 ## T958 P2-1：交互确认后临时放行带弱者专属装备的自动扣料（经 run_with_exclusive 设／清；默认 false，未经确认绝不默默扣掉带专属件）
 static var _exclusive_confirmed := false
 
@@ -30,10 +32,17 @@ static func run_with_exclusive(fn: Callable):
 	return res
 
 
+## 这件是任务发的净印、遗物（只在启封档认）：丢了不会补发。当材料走 kept，喂法宝、出售、星级仓库、方桌仓库各自问这里
+static func is_reward(s, e) -> bool:
+	return KEEP_REWARD and on(s) and not XTianqiRewards.tag(e).is_empty()
+
+
 ## 这件为什么不能当材料；能当返回 ""
 static func kept(s, e) -> String:
 	if not on(s) or not e is Dictionary:
 		return ""
+	if is_reward(s, e):
+		return "任务奖励"
 	if XTianqiJinran.is_benming(s, e):
 		return "本命"
 	if XAlienation.locked(e):
@@ -45,7 +54,7 @@ static func kept(s, e) -> String:
 
 ## 这一件不能当材料的说明；能当返回 ""
 static func refuse(s, e) -> String:
-	return {"": "", "本命": "本命法宝不能当材料", "锁定": "已锁定，先解锁", "借用": "已被异化装备借用", "放不下": "背包放不下上面的宝珠"}[kept(s, e)]
+	return {"": "", "任务奖励": "任务奖励不能当材料", "本命": "本命法宝不能当材料", "锁定": "已锁定，先解锁", "借用": "已被异化装备借用", "放不下": "背包放不下上面的宝珠"}[kept(s, e)]
 
 
 # ---- 宝珠退回（铁匠升阶也用） ----
@@ -206,10 +215,10 @@ static func hint(s: XState, kind: String, base: int, need: int, include_exclusiv
 ## 一批保留原因合成一句
 static func why_line(whys: Array, name := "") -> String:
 	var parts := PackedStringArray()
-	for w in ["锁定", "本命", "借用", "专属", "放不下"]:
+	for w in ["任务奖励", "锁定", "本命", "借用", "专属", "放不下"]:
 		var n := whys.count(w)
 		if n > 0:
-			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的", "专属": "带专属词条的", "放不下": "上面宝珠放不下的"}[w], n])
+			parts.append("%s %d 件" % [{"任务奖励": "任务奖励", "锁定": "锁定的", "本命": "本命", "借用": "被借用的", "专属": "带专属词条的", "放不下": "上面宝珠放不下的"}[w], n])
 	if parts.is_empty():
 		return ""
 	var tip := ""

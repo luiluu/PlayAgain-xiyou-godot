@@ -5280,6 +5280,8 @@ func gain_drops(drops: Array) -> void:
 			3: state.gain_gear("armor", d.id, 1, _gear_src(d))
 		if uplift and [2, 3].has(int(d.kind)) and not d.get("elem_king", false):
 			XXmasRewards.uplift_new(self, gear_before)
+		if d.get("wallet_first", false) and state.gear.size() > gear_before:
+			XItemMarks.toggle_lock(state, state.gear[-1])  # T988：钱包每档只有一件，进背包就锁上
 		if d.get("boost", false):
 			XTestMode.boost_depth -= 1
 
@@ -5339,6 +5341,7 @@ func grant(r: Dictionary) -> Array:
 	else:
 		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("jinran", false) or d.get("xmas_extra", false) or d.get("mira_abyss", false) or d.get("liuying_core", false) or d.get("tq_troop", false)))  # 天启篇通用掉落、西游档元素之王的赐福、启封法宝浸染异源、圣诞Boss额外掉落及深渊黑龙进阶石／萨姆残核（西游与天启均放行，T683／T685）不是哪只怪倒下时发的，锁着也要发
 	XTianqiDrop.f33_commit(state, r.drops)  # T868：33 层首杀天道制裁记已领
+	XTianqiDrop.wallet_commit(state, r.drops)  # D568：第 20 层守层者首胜的钱包记已领
 	XXmasRewards.commit(self, r)  # T800 圣诞：树顶坐骑入包＋保底、树根热红酒（不受倒下即发的锁影响）
 	XElementalKing.commit(self, r)  # T622 西游档：元素之王的赐福 888 只保底计数写进存档（本场掉了就重算）
 	XTianqiJinran.commit_battle(self, r)  # T602 启封法宝浸染（J4）：仅胜利结算提交 1～30 层守层者（含替身）首胜去重
