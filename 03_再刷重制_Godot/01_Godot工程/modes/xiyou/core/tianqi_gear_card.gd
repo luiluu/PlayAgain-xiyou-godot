@@ -118,6 +118,9 @@ static func source_parts(v: Dictionary) -> Dictionary:
 	var enh := XTianqiLedger.upgrade_amplify(v)
 	for e in enh:
 		put.call("el:%d" % int(e), "enhance", float(enh[e]))
+	for t in v.get("traits", []):   # 宝珠回生另走一条额度，不进角色自带的 10%（XTianqiLedger.cap_actor_hrg）
+		if t.has("_codexOrb") and int(t.get("code", 0)) == XBattler.TRAIT_XPARAM and int(t.get("dataId", -1)) == 7:
+			put.call("x7", "orb", maxf(0.0, float(t.value)))
 	var tpl := XTianqiLedger._runeword_template(v)
 	if not tpl.is_empty():
 		var amp: Dictionary = tpl.get("yep", {}).get("elementAmplify", {})
@@ -140,7 +143,7 @@ static func _capped_parts(v: Dictionary, k: String, total: float, parts: Diction
 	var rest := total
 	for b in parts:
 		rest -= float(parts[b])
-		var cap := XTianqiLedger.split_cap_line(b, _cap_field(k))
+		var cap := XTianqiLedger.split_cap_regen("orb_pct", 45.0) if k == "x7" else XTianqiLedger.split_cap_line(b, _cap_field(k))
 		out += minf(float(parts[b]), cap) if cap >= 0.0 else float(parts[b])
 	return out + (capped(v, k, rest) if absf(rest) > 1e-9 else 0.0)
 

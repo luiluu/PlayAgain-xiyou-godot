@@ -167,6 +167,8 @@ static func gem_in_slot(eq: Dictionary, slot: int) -> Dictionary:
 # ---- 宝珠数据 ----
 ## processAugmentNotetags2：{types, attach{类型: 行}, detach{类型: 行}}
 static func parse(gem: Dictionary) -> Dictionary:
+	if not is_item_rec(gem):   # 缓存按物品号记，同号的武器、防具不能进来
+		return {"types": [], "attach": {}, "detach": {}}
 	var id := int(gem.get("id", 0))
 	if _parsed.has(id):
 		return _parsed[id]

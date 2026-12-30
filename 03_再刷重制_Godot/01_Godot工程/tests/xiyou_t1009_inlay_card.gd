@@ -3,11 +3,12 @@ extends Node
 ## 另查：符石 280～305 单镶不加东西；神秘珠概率；下架丹药不写旧效果；看牌不动存档、不耗随机；西游档不变；翻页耗时。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const P := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "行动速度", "幸运"]
-## 角色身上没有现成总数可读的几类：只认「被动确实学到了」，数由装备卡同一个函数读
-const NO_TOTAL := ["破防", "掉落", "命中", "治疗", "开场", "附加", "效果", "习得", "消耗", "暴击", "承伤", "回合", "武具", "说明", "共鸣", "上限", "", "部位"]
+## 只有这几类不逐项对数：开场状态开战才挂（代表数里写死）、习得的招只核学到了、其余是说明文字
+const NO_TOTAL := ["开场", "习得", "说明", "共鸣", "上限", "", "部位"]
 var kit
 var s: XState
 var a: XActor
+var foe: XEnemy
 var gears := {}
 var share := {}
 var _pass := 0
@@ -99,9 +100,26 @@ func _read(g: Dictionary) -> Dictionary:
 		out["use:" + pair[0]] = float(pair[1]) / 100.0
 	for pair in [["All", pc.critPush.all], ["Mf", pc.critPush.byType.Mf], ["Zj", pc.critPush.byType.Zj]]:
 		out["cri:" + pair[0]] = float(pair[1]) / 100.0
+	for id in pc.critPush.bySkill:
+		out["cri:%d" % id] = float(pc.critPush.bySkill[id]) / 100.0
 	out["drop"] = XTianqiDrop.party_bonus(s, [a]) / 100.0
-	for e in pc.penetratePercent:
-		out["pen:" + str(e)] = float(pc.penetratePercent[e]) / 100.0
+	for e in pc.penetratePercent:   # 无视双抗：读结算时真用的那个数
+		out["pen:" + str(e)] = float(XTianqiLedger.def_ignore_summary(a, foe, int(e), {"physicalDefenseRate": 1.0, "magicalDefenseRate": 1.0}, [], {}).pen)
+	for i in 10:
+		out["s%d" % i] = a.sparam(i)
+	for e in range(1, 16):
+		out["rate:%d" % e] = a.element_rate(e)
+	for id in a.traits_set(XBattler.TRAIT_STATE_RESIST):
+		out["imm:%d" % int(id)] = 1.0
+	# 「@」开头的不是能力数，是牌上该有的整行（「@~」只核开头）
+	out["@gold"] = XTianqiMoney.income_bonus([a], s) / 100.0
+	for id in pc.certainHit.bySkill:
+		out["@招式|「%s」必中" % XDB.rec("Skills", id).name] = 1.0
+	if a.is_preserve_tp():
+		out["@效果|战斗结束保留 TP"] = 1.0
+	for pair in [["recPushStates", "治疗"], ["pushStates", "命中"]]:
+		for x in pc[pair[0]]:
+			out["@~%s|%d%% 概率目标附加「%s」" % [pair[1], int(x.probability), XDB.rec("States", int(x.stateId)).name]] = 1.0
 	return out
 
 
@@ -109,12 +127,17 @@ func _diff(before: Dictionary, after: Dictionary) -> Dictionary:
 	var out := {}
 	for k in after:
 		var v: float = after[k] - float(before.get(k, 0.0))
+		if k == "@gold" and absf(v) > 1e-6:
+			k = "@精魂掉落率|" + XTianqiGearCard._pct(v)
 		if str(k)[0] == "p" and str(k).length() == 2:   # 八项百分比各来源连乘
 			v = after[k] / before[k] - 1.0
-		if str(k) == "x7" or str(k).begins_with("pen:"):   # 回生总上限、无视双抗换算：总账在角色身上也是这么收
-			v = XTianqiGearCard.capped({"stypeId": 0, "id": 0}, k, v)
 		if absf(v) > 1e-6:
-			out[k] = v
+			out[k] = v + (1.0 if XTianqiGearCard._is_rate(k) else 0.0)
+	if a.skills().any(func(x): return int(x.id) == 3868) and out.has("s6"):   # 黄金律法是全队共享的光环，牌上写成一句
+		_check("黄金律法物魔承伤一样", is_equal_approx(out.s6, out.s7), out)
+		out["@效果|全队获得「黄金律法」（承伤 %s）" % XTianqiGearCard._pct(out.s6 - 1.0)] = 1.0
+		out.erase("s6")
+		out.erase("s7")
 	return out
 
 
@@ -123,8 +146,14 @@ func _same(tag: String, rows: Array, got: Dictionary, lines: Array, g: Dictionar
 	var card := _t(rows)
 	var flat := []
 	var cap := {}
+	var want := []
 	for k in got:
-		if str(k)[0] == "f":
+		if str(k)[0] == "@":
+			var head := str(k).trim_prefix("@").trim_prefix("~")
+			var hit := card.filter(func(t): return str(t).begins_with(head) if str(k)[1] == "~" else t == head)
+			_check(tag + " 写了没漏 " + head, hit.size() == 1, card)
+			want.append_array(hit)
+		elif str(k)[0] == "f":
 			var i := int(str(k).substr(1))
 			var pw := XTianqiGemPower.power_of(g, i)
 			var row := card.filter(func(t): return str(t).begins_with(P[i] + "|"))
@@ -138,7 +167,7 @@ func _same(tag: String, rows: Array, got: Dictionary, lines: Array, g: Dictionar
 		var l := str(lines[i + 1])
 		ok = ok and l.begins_with(flat[i][0]) and absf(float(l.get_slice(" ", l.get_slice_count(" ") - 1)) - flat[i][1]) <= 1.0
 	_check(tag + " 镶嵌页", ok, [lines, flat])
-	var want := _t(XTianqiSkinShow._ability_rows(cap))
+	want.append_array(_t(XTianqiSkinShow._ability_rows(cap)))
 	for t in want:
 		_check(tag + " 百分比", card.has(t), [t, card])
 	for t in card:
@@ -148,7 +177,7 @@ func _same(tag: String, rows: Array, got: Dictionary, lines: Array, g: Dictionar
 				_check(tag + " 没多写 " + lab, got.has("f%d" % P.find(lab)), card)
 			continue
 		_skipped[lab] = int(_skipped.get(lab, 0)) + 1
-		_check(tag + " 牌上多写", NO_TOTAL.has(lab) or str(t).contains("暴击率"), [t, want])
+		_check(tag + " 牌上多写", NO_TOTAL.has(lab), [t, want])
 
 
 func _run() -> void:
@@ -156,6 +185,7 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	s = Kit.new_game()
 	a = s.members()[0]
+	foe = XEnemy.new().setup(1, 1)
 	_orbs()
 	_stones()
 	_runes_and_random()
@@ -226,7 +256,7 @@ func _stones() -> void:
 			var got := _diff(before, _read(g))
 			if XTianqiRunewords.is_rune_stone(int(rec.id)):
 				_check(tag + " 单镶无效果", got.is_empty() and lines.is_empty(), [got, lines])
-				_check(tag + " 写明用途", _t(_rows(d))[0] == "用途|单镶无效果，按序镶嵌组成符文之语" and not d.get("detail_sections", []).is_empty(), _t(_rows(d)))
+				_check(tag + " 写明用途", _t(_rows(d))[0] == "用途|单镶无属性，按序镶嵌组成符文之语" and not d.get("detail_sections", []).is_empty(), _t(_rows(d)))
 				_check(tag + " 没有旧数", not _t(_rows(d)).any(func(x): return RegEx.create_from_string("\\d").search(x) != null), _t(_rows(d)))
 				continue
 			var head := "镶武器" if kind == "weapon" else "镶"
@@ -242,6 +272,7 @@ func _runes_and_random() -> void:
 	for id in range(306, 315):
 		var d := XSkinItemPage.card_data(XDB.rec("Items", id), false)
 		var used := XTianqiRunewords.all_recipes().any(func(r): return (r.materials as Array).any(func(m): return int(m) == id))
+		_check("神文 %d 说明" % id, d.desc == ("神文\n单镶自带属性，亦可按序组成符文之语" if used else "神文\n单镶即可为装备附加属性"), d.desc)
 		_check("神文 %d 列出配方" % id, d.sections.any(func(x): return x.title == "可组成的符文之语") == used and d.has("detail_sections") == used, d.sections)
 	for c in [[1826, 3], [1827, 5], [1828, 7]]:
 		var rec := XDB.rec("Items", c[0])
@@ -320,6 +351,11 @@ func _fixed_numbers() -> void:
 		[1025, "镶武器", ["物攻|+93", "魔攻|+93", "物理伤害|+5%"]],
 		[306, "镶武器", ["物理伤害|+1%"]],
 		[1989, "镶武器", ["强化插槽|−1"]],
+		[3006, "镶", ["生命|+6%", "回生|+15%"]],
+		[2032, "镶", ["招式|「天堂之拳」暴击率 +8%", "招式|「天堂之拳」伤害 +12%", "招式|「天堂之拳」必中"]],
+		[2046, "镶", ["治疗|+15%", "治疗|20% 概率目标附加「神赐」　六维 +5%，爆伤 +10%，伤害 +5%，3 回合"]],
+		[2052, "镶", ["承伤|−25%", "回生|+5%", "基础生命|+25%"]],
+		[2055, "镶", ["物品掉落率|+10%", "精魂掉落率|+10%"]],
 		[3027, "鉴定可得品阶", []],
 	]:
 		var got := _t(_rows(XSkinItemPage.card_data(XDB.rec("Items", c[0]), false), c[1]))
@@ -335,6 +371,7 @@ func _others() -> void:
 		for id in range(int(r[0]), int(r[1]) + 1):
 			var d := XSkinItemPage.card_data(XDB.rec("Items", id), false)
 			_check("下架丹药 %d" % id, _t(_rows(d)) == ["效果|已下架，无法使用"] and d.sections.size() == 1, d.sections)
+			_check("下架丹药 %d 没有旧说明" % id, not str(d.desc).contains("\n") and not ["fold", "state_hints", "category_tag", "detail_sections"].any(func(k): return d.has(k)), d.desc)
 	var secs: Array = XSkinItemPage.card_data(XDB.rec("Items", 912), false).sections
 	var titles := secs.map(func(x): return str(x.get("title", "")))
 	_check("活力水写明概率", titles.has("活力水（50% 概率）") and titles.has("活力水负面（50% 概率）") and titles.has("无法战斗（5% 概率）"), titles)
@@ -347,6 +384,7 @@ func _others() -> void:
 func _quiet() -> void:
 	XOrbs._parsed.erase(2951)
 	XSkinItemPage.card_data(XDB.rec("Weapons", 2951), false)
+	_check("同号武器没有宝珠行", XOrbs.parse(XDB.rec("Weapons", 2951)).types.is_empty())
 	_check("同号武器不串宝珠", not XOrbs.parse(XDB.rec("Items", 2951)).types.is_empty())
 	a.equips.fill(null)
 	a.refresh_passive()

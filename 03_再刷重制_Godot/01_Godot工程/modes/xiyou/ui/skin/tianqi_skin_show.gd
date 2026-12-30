@@ -167,6 +167,9 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 	var flat := false
 	if XTianqiLedger.pill_delisted(id):   # 下架的丹药吃不了，旧效果不写
 		d.sections = [_kv_sec("", [_kv("效果", "已下架，无法使用")])]
+		d.desc = str(d.desc).get_slice("\n", 0)
+		for k in ["fold", "state_hints", "category_tag", "detail_sections"]:
+			d.erase(k)
 		return
 	var seal := XOrbs.seal_of(rec)
 	if not seal.is_empty() and XTianqiOrbs.on():
@@ -174,7 +177,7 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 		return
 	if XTianqiRunewords.skip_stone_effects(id):
 		d.desc = "符石"
-		d.sections.append(_kv_sec("", [_kv("用途", "单镶无效果，按序镶嵌组成符文之语")]))
+		d.sections.append(_kv_sec("", [_kv("用途", "单镶无属性，按序镶嵌组成符文之语")]))
 		d.sections.append_array(_rune_secs(id, d))
 		d["fold"] = true
 		return
@@ -211,7 +214,10 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 		tail.append(_kv("说明", XTianqiGemPower.NOTE))
 	if not tail.is_empty():
 		secs.append(_kv_sec("", tail))
-	secs.append_array(_rune_secs(id, d))   # 神文单镶有属性，同时也是符文之语的材料
+	var runes := _rune_secs(id, d)   # 神文单镶有属性，多数同时也是符文之语的材料
+	secs.append_array(runes)
+	if XTianqiRunewords.on() and id >= XTianqiLedger.RUNE_ITEMS[0] and id <= XTianqiLedger.RUNE_ITEMS[1]:
+		d.desc = "神文\n" + ("单镶即可为装备附加属性" if runes.is_empty() else "单镶自带属性，亦可按序组成符文之语")
 	d.sections.append_array(secs)
 	d["fold"] = true
 
@@ -264,7 +270,7 @@ static func _orb_rows(rec: Dictionary, type: String) -> Dictionary:
 	return {"rows": rows, "flat": flat}
 
 
-## 宝珠给的被动（<ShareLearnSkill>）：几个被动的同一项加在一起写；状态、免疫、必中另起行；主动招写「习得」
+## 宝珠给的被动（<ShareLearnSkill>）：几个被动的同一项加在一起写（承伤也是相加，见 XActor._sparam_now）；状态、必中、精魂另起行；主动招写「习得」
 static func _granted_rows(note: String) -> Array:
 	var sum := {}
 	var extra := []
@@ -273,23 +279,34 @@ static func _granted_rows(note: String) -> Array:
 		var raw := XTianqiGearCard._collect(sk)
 		for k in raw:
 			var v := XTianqiGearCard.capped(sk, k, float(raw[k]))
-			sum[k] = v if not sum.has(k) else float(sum[k]) * v if XTianqiGearCard._is_rate(k) else float(sum[k]) + v
+			sum[k] = v if not sum.has(k) else float(sum[k]) + v - (1.0 if XTianqiGearCard._is_rate(k) else 0.0)
 		var push := XTianqiGearCard.push_rows(str(sk.get("note", "")))
 		for r in push:
 			extra.append(_kv(str(r.label), str(r.text)))
 		var said := XInlayBook.pos_texts(str(sk.get("note", ""))).filter(func(t): return str(t).contains("效果")).map(func(t): return XTianqiGearCard._clean(str(t).replace("\\c[1]", "").trim_prefix("效果").trim_prefix("：").trim_prefix(":")))
+		var gold := _gold_bonus(sk)
+		if gold > 0.0:
+			extra.append(_kv("精魂掉落率", XTianqiGearCard._pct(gold)))
+		for m in _certain_re.search_all(str(sk.get("note", ""))):
+			extra.append(_kv("招式", XTianqiGearCard._skill(int(m.get_string(1))) + "必中"))
 		if raw.is_empty() and push.is_empty():
 			if int(sk.get("occasion", 0)) != 3 and int(sk.get("scope", 0)) > 0:
 				extra.append(_kv("习得", "「%s」" % str(sk.get("name", ""))))
 			else:
 				for t in said:
 					extra.append(_kv("效果", str(t)))
-			continue
-		for t in said:   # 没有数的两种：必定命中、免疫
-			for c in str(t).split("，", false):
-				if not raw.keys().any(func(k): return str(k).begins_with("imm:")) and (c.begins_with("免疫") or c.ends_with("必定命中")):
-					extra.append(_kv("效果", c))
 	return _ability_rows(sum) + extra
+
+
+static var _certain_re := RegEx.create_from_string("<SkillCertainHit:\\s*(\\d+)>")
+
+
+## 被动加的战斗金钱（0.1＝+10%），口径同 XTianqiMoney.income_bonus
+static func _gold_bonus(sk: Dictionary) -> float:
+	if not XTianqiMoney.INCOME or not XTianqiMoney.on() or not sk.get("meta", {}).has("passiveGRUP") \
+			or XTianqiMoney._sec("income").get("ignore_skills", []).any(func(x): return int(x) == int(sk.id)):
+		return 0.0
+	return XActor._num(sk.meta.passiveGRUP) / 100.0
 
 
 ## 强化规则的一侧（武器或防具）→ 行
