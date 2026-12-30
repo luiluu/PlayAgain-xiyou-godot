@@ -1173,7 +1173,7 @@ func _establish_extra_mult(a: XBattler, rec: Dictionary) -> float:
 	return 1.0 + extra
 
 
-## T998/T1003：单个无法行动状态对自身造成的下回合起丢动回数（auto=2 扣掉当回合末的 1 回合；auto=1 仅 turns==1 走 fresh_self_state 跳过本行动末，turns>=2 当行动末扣 1）
+## T998/T1003：单个无法行动状态对自身造成的下回合起丢动回数（auto=2 扣掉当回合末的 1 回合）
 static func _stun_state_turns(st_id: int, resist: Array) -> int:
 	if st_id <= 1 or resist.has(st_id):
 		return 0
@@ -1184,8 +1184,6 @@ static func _stun_state_turns(st_id: int, resist: Array) -> int:
 	var turns := int(st.get("maxTurns", 0))
 	if auto == 2 and turns >= 2:
 		return turns - 1
-	if auto == 1 and turns >= 1:
-		return 1 if turns == 1 else turns - 1
 	return 0
 
 

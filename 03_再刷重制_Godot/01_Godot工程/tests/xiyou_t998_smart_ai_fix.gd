@@ -253,4 +253,5 @@ func _run() -> void:
 
 	XEnemy.force_roll = -1.0
 	print("T998_SMART_AI_FIX: %d/%d" % [passed, total])
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)

@@ -318,6 +318,66 @@ func _run() -> void:
 	_check("6b_p3_3_uneven_foes_not_treated_as_clear", sum_exceeds_hp and undiluted_best > 0.0 and absf(sc_uneven - undiluted_best * 0.5) <= 1.0, "single=%.0f f1_hp=%.0f sum_ge=%s sc=%.1f undil=%.1f" % [single_est, float(f1.hp), str(sum_exceeds_hp), sc_uneven, undiluted_best])
 	lg_p33.end_battle(0)
 
+	# ---- 7. 复核补修断言：P2-2（鼬 7481/7482 血不足 20% 禁放且 AI 不选，满血只扣一次 20%）、P3-8（10456 消耗栏 2%）、P3-7（10008/10006 与状态 10896 统一「眩晕」） ----
+	var env91 := _setup_tq(91, 2, 100391, [7481, 7482, 7471], false, 5e7)
+	var lg91: XBattleLogic = env91.logic
+	var a91: XActor = env91.actor
+	var r7481 := XDB.rec("Skills", 7481)
+	var r7482 := XDB.rec("Skills", 7482)
+	var hp_cost_81 := XBattleLogic.skill_hp_cost(a91, r7481)
+	var hp_cost_71 := XBattleLogic.skill_hp_cost(a91, XDB.rec("Skills", 7471))
+	a91.hp = float(hp_cost_81)  # 刚好等于 20% 上限（不足以留 1 点）
+	var ai91_eq := XSmartAI.new(lg91, a91)
+	var eq_blocked: bool = not lg91.can_use(a91, r7481) and not lg91.can_use(a91, r7482) and not ai91_eq.legal(r7481, false) and not ai91_eq.legal(r7482, false)
+	var eq_pick_id := int(XSmartAI.choose(lg91, a91, false, false).get("skill", {}).get("id", 0))
+	a91.hp = maxf(1.0, floorf(float(a91.mhp) * 0.15))  # 15% 残血
+	var low_blocked: bool = not lg91.can_use(a91, r7481) and not lg91.can_use(a91, r7482)
+	var low_pick_id := int(XSmartAI.choose(lg91, a91, false, false).get("skill", {}).get("id", 0))
+	a91.hp = float(a91.mhp)
+	var ai91_full := XSmartAI.new(lg91, a91)
+	ai91_full._choose(false, false)
+	var sc91_full := float(ai91_full.score_candidate(r7482, false, ai91_full.context).score)
+	a91.hp = floorf(float(a91.mhp) * 0.30)
+	var ai91_30 := XSmartAI.new(lg91, a91)
+	ai91_30._choose(false, false)
+	var sc91_30 := float(ai91_30.score_candidate(r7482, false, ai91_30.context).score)
+	a91.hp = float(a91.mhp)
+	a91.mp = float(a91.mmp)
+	var hp_before := float(a91.hp)
+	lg91.act(a91, r7482, env91.foes[0])
+	_drain_ce(lg91)
+	var hp_spent := hp_before - float(a91.hp)
+	_check("7a_itachi_7481_7482_hp_cost_guard_and_ai",
+		hp_cost_81 > 0 and hp_cost_71 == 0 and eq_blocked and low_blocked
+		and eq_pick_id != 7481 and eq_pick_id != 7482 and low_pick_id != 7481 and low_pick_id != 7482
+		and sc91_full > 0.0 and sc91_30 < sc91_full
+		and absf(hp_spent - float(hp_cost_81)) <= 1.0 and a91.is_alive(),
+		{"c81": hp_cost_81, "c71": hp_cost_71, "eq_blk": eq_blocked, "low_blk": low_blocked, "eq_pk": eq_pick_id, "low_pk": low_pick_id, "sc_full": sc91_full, "sc_30": sc91_30, "spent": hp_spent})
+	lg91.end_battle(0)
+
+	var env_ui := _setup_tq(162, 1, 100392, [10456])
+	var old_ca = XHelpCard.cost_actor
+	var old_sa = XHelpCard.scene_actor
+	XHelpCard.cost_actor = null
+	XHelpCard.scene_actor = null
+	var card_secs := func(sid: int) -> String:
+		var rec := XDB.rec("Skills", sid)
+		return JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 300.0), rec, null).get("sections", []))
+	var c10456: String = card_secs.call(10456)
+	var c10006: String = card_secs.call(10006)
+	var c10008: String = card_secs.call(10008)
+	var c7481: String = card_secs.call(7481)
+	XHelpCard.cost_actor = old_ca
+	XHelpCard.scene_actor = old_sa
+	var st10896_name := str(XDB.rec("States", 10896).get("name", ""))
+	_check("7b_p3_8_10456_cost_2pct", c10456.contains("2%") and not c10456.contains("2.5%"), c10456)
+	_check("7c_p3_7_10008_10006_state10896_unified_stun",
+		st10896_name.contains("眩晕") and not st10896_name.contains("趴下")
+		and c10008.contains("自身眩晕 1 回合") and c10006.contains("自身眩晕 1 回合") and not c10006.contains("趴下")
+		and c7481.count("生命 20%") == 1,
+		{"st": st10896_name, "c10006": c10006, "c10008": c10008, "c7481": c7481})
+	(env_ui.logic as XBattleLogic).end_battle(0)
+
 	XEnemy.force_roll = -1.0
 	print("TEST_RESULT=%s" % JSON.stringify({"name": "xiyou_t1003_self_stun_and_cache", "passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)
