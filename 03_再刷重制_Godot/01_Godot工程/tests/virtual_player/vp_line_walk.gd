@@ -255,16 +255,15 @@ func _close_row(why: String) -> void:
 		if b is Dictionary:
 			turns_last = int(b.get("turn", 0))
 			last_troop = int(b.get("troop", 0))
-			if int(b.get("result", -1)) == 0 and not bool(b.get("lose", false)):
+			if str(cls[1]) == "win" and int(b.get("result", -1)) == 0 and not bool(b.get("lose", false)):
 				turns_win = turns_last
 	var sf: Array = frow.get("sample_fights", [])
 	var dealt_pct := -1
 	var peak_pct := -1
 	if not sf.is_empty() and sf[-1] is Dictionary:
 		var last_s: Dictionary = sf[-1]
-		if turns_last == 0:
+		if str(cls[1]) != "win" or turns_last == 0:
 			turns_last = int(last_s.get("turns", 0))
-		if last_troop == 0:
 			last_troop = int(last_s.get("troop", 0))
 		dealt_pct = int(last_s.get("dealt_pct", -1))
 		peak_pct = int(last_s.get("peak_pct", -1))
