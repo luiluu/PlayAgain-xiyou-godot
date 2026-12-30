@@ -184,6 +184,10 @@
 | `XBattleLogic.cast_sequence`、`cast_segments` | 各多一个默认参数 | 再放那边不传，行为不变 |
 | `XActionSequence.run` | 随机多目标普攻在目标段末尾接下一套 | `set_size` 默认 0，西游恒不走 |
 | `XSmartAI.tq_hits`、`XBattleEval.hits_of` | 开头多过一次 `XRaven.project` | 不是神话形态的冥羽原样返回 |
+| 返修 1：`XTianqiAffixBattle.can_recast_skill`、`steal_seg`、`XTianqiEcho.kind_of` | 各 1 处（grep 同上换名，下同） | 只有词条回响和吸血结算在用 |
+| 返修 1：`XTianqiSkillCategory._hits_of` | 2 处，都在本文件 | 段数口径；不是神话形态的冥羽原样返回 |
+| 返修 1：`XTianqiQiyinEffects.effects` | 对外 1 处，其余在本文件 | 没换装时照用缓存，换过才重算 |
+| 返修 1：`XTianqiAbyssWeapons.bone_pct`（多一个招参数）、`XBattleLogic._repick` | 1 处、1 处绑定 | `XTianqiAttackLine.disc_pct`、随机多目标普攻 |
 
 - 删掉的开关：`WEAPON_STEAL_CAP`、`WEAPON_STEAL_CAP_TEXT`、`LIFESTEAL_CAST_CAP_TEXT`。
 
