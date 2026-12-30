@@ -1328,9 +1328,9 @@ static func _tidy_prose(raw: String) -> String:
 	s = s.replace("受到的伤害", "受伤害").replace("最终伤害", "伤害").replace("所有伤害", "伤害")
 	s = s.replace("下一次", "下次").replace("打倒", "击败").replace("打中", "命中").replace("被打", "受击")
 	s = s.replace("血量", "生命").replace("金币", "精魂").replace("攻击力", "物攻")
-	s = s.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
+	s = s.replace("必定变成", "必定转为")
 	s = s.replace("（释魂刀时折算进伤害）", "（持释魂刀改为增伤）")
-	s = s.replace("打完", "施放后").replace("挨打", "受击").replace("放完耗尽", "施放后耗尽").replace("放完", "施放后")
+	s = s.replace("打完", "施放后").replace("挨打", "受击").replace("放完", "施放后")
 	s = s.replace("必定命中", "必中").replace("学了", "习得").replace("学会", "习得")
 	s = _prx("的(?:概率|几率)").sub(s, "概率", true)
 	s = _prx("(\\d+%)\\s*变成").sub(s, "$1 转为", true)
@@ -1429,7 +1429,7 @@ static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
 
 static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Dictionary, hit_ctx := {}) -> Array:
 	t = _prx("^附(?=冰冷|灼伤|麻痹|眩晕|流血|中毒)").sub(t, "")  # 「附冰冷」的「附」已由名目「附加」说了
-	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("施放后施加", "附加").replace("施放后得", "附加").replace("必定变成", "必定转为")
+	t = t.replace("施放后施加", "附加").replace("施放后得", "附加").replace("必定变成", "必定转为")
 	# 0.0 规则三：复合句自动拆行与通用精炼
 	var m_hit_add := _prx("^命中时附加「([^」]+)」(?:[（(](\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)[）)])?(?:[，,]\\s*(必定命中|必中))?(?:[，,]\\s*施放时消耗.*)?$").search(t)
 	if m_hit_add != null:
@@ -1475,8 +1475,6 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 		return _parse_attach_clause(m_el_seg_tail.get_string(2).strip_edges(), detail_rows, cat_tag, hit_ctx)
 	if _prx("^暴击率超过\\s*100%\\s*的部分每\\s*10%\\s*(?:伤害\\s*)?\\+3%").search(t) != null:
 		return [{"label": "附加", "text": "超 100% 暴击每 10% 增伤 +3%（上限 +30%）", "_kind": 2}]
-	if _prx("^幸运达到物攻一半\\s*\\+1\\s*段、等于物攻\\s*\\+2\\s*段").search(t) != null:
-		return [{"label": "附加", "text": "幸运达物攻 50%／100% 时 +1／2 段（追加段 50% 伤害）", "_kind": 2}]
 	if t.contains("我徒弟呢") and t.contains("我不到啊"):
 		detail_rows.append({"text": "我不到啊：%s（1 回合）" % XTianqiStateTip.effect_text(XDB.rec("States", 2031), XTianqiStateTip.TARGET_SELF), "color": XUiSkin.TEXT_2})
 		return [{"label": "附加", "text": "习得「我徒弟呢」附加「我不到啊」　1 回合", "_kind": 2}]

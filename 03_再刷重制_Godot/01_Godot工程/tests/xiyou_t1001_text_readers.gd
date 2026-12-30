@@ -2,6 +2,7 @@ extends Node
 ## T1001 收红：靠读文字认效果的地方，新旧两种写法认出来要一样；拿一句话当钥匙去换字的，钥匙要真在说明里。
 ## 改玩家文字的单都会碰到这几处，字改了、读字的代码没跟上时这里红。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
+const Scan := preload("res://tests/lib/text_reader_scan.gd")
 var results := []
 
 
@@ -23,6 +24,8 @@ func _run() -> void:
 	_gear_card()
 	_skill_panel()
 	_recast()
+	_all_keys()
+	_fire_book()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		print(("PASS " if r.passed else "FAIL "), r.name, "" if r.passed else " " + JSON.stringify(r.detail).left(3000))
@@ -179,12 +182,6 @@ func _skill_panel() -> void:
 		if out[0] != out[1]:
 			bad.append([c, out])
 	_check("seg_talk_same", bad.is_empty(), bad)
-	bad = []
-	for c in [["放完得金光（承伤 −10%，2 回合）", "施放后得金光（承伤 −10%，2 回合）"], ["打完给目标挂灼伤VI（2 回合）", "施放后施加灼伤VI（2 回合）"]]:
-		var out: Array = c.map(func(x): return JSON.stringify(XTianqiSkillCategory._parse_attach_clause(x, [], {"scope": "单体"}, {}).map(func(r): return [r.label, r.text])))
-		if out[0] != out[1]:
-			bad.append([c, out])
-	_check("attach_same", bad.is_empty(), bad)
 	var sk := XDB.rec("Skills", 306)
 	var a := XState.current.actor(XState.current.party[0])
 	var metas := ["冷却：3回合", "冷却：3 回合"].map(func(x): return {"text": x, "rank": 0, "at": 0})
@@ -201,3 +198,13 @@ func _recast() -> void:
 		s["description"] = d
 		return XTianqiAffixBattle.can_recast_skill(null, a, s))
 	_check("once_blocks_recast", got == [false, false, true], got)
+
+
+## 读字代码的每条正则、关键句，在现行文案里至少命中一处。IDLE 是历来就配不上原始文案的（代码拼出来的句子、别档的写法），只减不加：
+## 名单外的配不上＝改字时读字代码没跟上；名单里的又配上了或代码里没有了，把它从名单删掉
+func _all_keys() -> void:
+	var miss := Scan.missing(Scan.corpus())
+	var idle: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/text_reader_idle.json"))
+	var ks := Scan.keys()
+	_check("reader_keys_hit", ks.size() >= 700 and miss.all(func(k): return idle.has(k)), miss.filter(func(k): return not idle.has(k)).map(func(k): return [ks[k], k]))
+	_check("reader_idle_fresh", idle.all(func(k): return miss.has(k)), idle.filter(func(k): return not miss.has(k)))

@@ -797,7 +797,7 @@ static func can_recast_skill(logic, u, skill) -> bool:
 		for line in sp_desc:
 			desc_parts.append(str(line))
 	var full_text := "\n".join(PackedStringArray(desc_parts))
-	if full_text.contains("每场一次") or full_text.contains("每场战斗只能") or full_text.contains("每场限"):
+	if full_text.contains("每场一次") or full_text.contains("每场限"):
 		return false
 	var dmg_type := int(skill.get("damage", {}).get("type", 0))
 	if dmg_type == 0:  # 只看不带伤害的招；带伤害又变身的只有「解放·黑龙」，每场一次，上面拦了
