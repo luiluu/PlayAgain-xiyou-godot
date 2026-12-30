@@ -155,8 +155,10 @@ static func still_cut(logic, t) -> float:
 	return _n("w83", "ripple_pct") / 100.0
 
 
-## 各处按「减益」挑着净化前问：替身身上的转化是她给的免死，不许当异常洗掉
+## 各处按「减益」挑着净化前问：替身身上的转化是她给的免死，不许当异常洗掉；自己放招换来的控制也不洗（T1012）
 static func keeps(b, id: int) -> bool:
+	if XTianqiSkills.self_cost_only(b, id):
+		return true
 	if id != 969 or not (b is XActor):
 		return false
 	var logic = XTianqiWeakAffix._live.get_ref() if XTianqiWeakAffix._live != null else null

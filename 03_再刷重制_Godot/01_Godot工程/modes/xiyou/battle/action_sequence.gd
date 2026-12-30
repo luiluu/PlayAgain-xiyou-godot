@@ -341,7 +341,7 @@ func _command(name: String, args: Array) -> void:
 				if not add_open.has(t) and XTianqiBrand.helps_state(id, true):
 					continue  # T902 不合群
 				XTianqiQiling.source = user  # 法宝浸染器灵（T601）：吞咽认来路
-				logic.sequence_add_state(t, id)
+				XTianqiSkills.put_own_state(user, t, id, func(): logic.sequence_add_state(t, id))
 				XTianqiQiling.source = null
 		return
 	m = RegEx.create_from_string("^(?:REMOVE_STATE|REMOVE STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)

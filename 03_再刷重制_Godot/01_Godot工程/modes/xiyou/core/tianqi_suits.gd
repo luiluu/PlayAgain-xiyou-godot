@@ -826,8 +826,9 @@ static func cleanse_one_debuff(logic, target: XActor) -> int:
 		var id := int(sid)
 		if not cleanseable_debuff(id) or XTianqiWeakB3A.keeps(target, id):  # T905：替身的转化不洗
 			continue
+		var turns := int(target.state_turns.get(id, 0))
 		logic._state_remove(target, id)
-		if not target.state_ids.has(id):
+		if not target.state_ids.has(id) or int(target.state_turns.get(id, 0)) < turns:  # T1012：同一状态里只清掉敌人多给的回合，也算净化了一个
 			return id
 	return 0
 

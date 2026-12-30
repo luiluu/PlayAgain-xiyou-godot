@@ -463,7 +463,7 @@ func _party_members() -> Array:
 
 
 func _change_actor_state(p: Array) -> void:
-	logic._change_actor_state(p, _team_give(logic.actors, int(p[0]), int(p[1]), giver != null and XTianqiBrand.helps_state(int(p[3]), int(p[2]) == 0)))
+	logic._change_actor_state(p, _team_give(logic.actors, int(p[0]), int(p[1]), giver != null and XTianqiBrand.helps_state(int(p[3]), int(p[2]) == 0)), giver)
 
 
 func _team_give(members: Array, kind: int, param: int, good: bool, fallen := false) -> Array:

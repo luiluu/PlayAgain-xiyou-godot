@@ -694,7 +694,7 @@ static func popup_data(state_id: int, turns_override := "", target := "") -> Dic
 	var stk := stack_text(st)
 	if stk != "":
 		kv.append({"label": "叠层", "text": stk, "color": XUiSkin.TEXT})
-	var cln := "" if only_what else cleanse_text(st)
+	var cln := "" if only_what else "不可净化" if target == TARGET_SELF and XTianqiSkills.control_state(state_id) else cleanse_text(st)  # T1012：自己放招换来的控制净化不掉
 	if cln != "":
 		kv.append({"label": "净化", "text": cln, "color": XUiSkin.UP if cln == "可净化" else XUiSkin.DOWN})
 	return {

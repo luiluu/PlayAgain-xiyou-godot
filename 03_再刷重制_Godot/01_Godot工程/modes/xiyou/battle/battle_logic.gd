@@ -293,6 +293,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XBlackFlash.start_battle(self)  # 黑闪 startBattle 包装（宿傩之内）：round 归 0、清数据
 	if XStateEffects.FIX_QUEUE_CLEAR:
 		XStateEffects.clear_queues()  # rules9 审查 39 P3-5：先清上一场遗留，再移除 removeAtBattleEnd 状态（1307 崩坏能 remove 阶段预约的 CE1505 要留下）
+	XTianqiSkills.clear_self_costs(self)  # T1012
 	for a in actors:
 		XActor.batch_begin()
 		for sid in a.state_ids.duplicate():
@@ -2483,7 +2484,7 @@ static var CMD313_NO_EXTRA_REFRESH := true
 ## 且在开战阶段即打开 XActor._hold_on，复用技能表、特性表与卸装检查；false 回退。
 static var CMD313_BATCH := true
 ## team：对象是全队时谁收得到（T902 烙印不合群由事件游标先过滤）
-func _change_actor_state(p: Array, team: Array = actors) -> void:
+func _change_actor_state(p: Array, team: Array = actors, by = null) -> void:  # by：放招预约这个公共事件的人（T1012）
 	var id := int(p[1]) if int(p[0]) == 0 else int(state.variable(int(p[1])))
 	var targets: Array = team.duplicate() if id == 0 else []
 	if id > 0:
@@ -2495,7 +2496,7 @@ func _change_actor_state(p: Array, team: Array = actors) -> void:
 		XActor.batch_begin()
 	for a in targets:
 		if int(p[2]) == 0:
-			sequence_add_state(a, int(p[3]))
+			XTianqiSkills.put_own_state(by, a, int(p[3]), func(): sequence_add_state(a, int(p[3])))
 		elif a.is_state_affected(int(p[3])):
 			_state_remove(a, int(p[3]))
 		if not CMD313_NO_EXTRA_REFRESH:
@@ -4900,11 +4901,12 @@ func _tick_states(b: XBattler, timing: int) -> void:
 		var s := XDB.rec("States", id)
 		if int(s.get("autoRemovalTiming", 0)) != timing or id == DEATH_STATE:
 			continue
-		if XTianqiQiyinRule.keeps_state(self, id, b):  # 七印祭坛不愈：减益不到期
+		if XTianqiQiyinRule.keeps_state(self, id, b) and not b.self_costs.has(id):  # 七印祭坛不愈：减益不到期；自己放招的代价净化不掉，照常到期（T1012）
 			continue
 		if timing == 1 and XTianqiSkills.fresh_self_state(self, b, id):  # T952：挂上的那次行动收尾不算用掉
 			continue
 		b.state_turns[id] = int(b.state_turns.get(id, 1)) - 1
+		XTianqiSkills.self_cost_tick(b, id)
 		if b.state_turns[id] <= 0:
 			_state_remove(b, id, true)
 			_state_change_if_remove(b, id)
@@ -5415,6 +5417,7 @@ func _phase(name: String) -> void:
 ## result：0 胜、1 逃、2 败，-1 不跑胜逃败效果（测试夹具等）。
 ## Custom Victory／Escape／Defeat Effect 只对我方（含后备），在原 endBattle 之前；胜利时 processVictory 已先 removeBattleStates。
 func end_battle(result := -1) -> void:
+	XTianqiSkills.clear_self_costs(self)  # T1012：先清账，下面去状态才去得掉
 	XTianqiEnemyLine.fight_end()  # T928：这一场另定的层到此为止（掉落、经验在这之前已经算完）
 	XActor.hold_off()  # T576：技能 id 表的保留不带出战斗
 	tianqi_restore()  # T086-a：收口开头再还原一次（打输、逃跑、事件中止、回标题都经过这里；结算前已还原过的是空的）

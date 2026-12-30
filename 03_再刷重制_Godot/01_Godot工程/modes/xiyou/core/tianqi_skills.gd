@@ -2017,7 +2017,7 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 			if own:
 				f.self_on_hit_done = true
 			for sid in ssp.get("self_states", []):
-				u.add_state(int(sid))
+				put_own_state(u, u, int(sid), func(): u.add_state(int(sid)))
 		if own and f.has("pick") and logic is XBattleLogic:  # T268 cast_pick：挑中的那项，敌方的每个打到的目标挂一次、自己的挂一次
 			var pk: Dictionary = f.pick
 			if pk.has("foe") and t is XBattler and not is_same(t, u) and t.is_alive():
@@ -2255,6 +2255,67 @@ static func fresh_self_state(logic, b, id: int) -> bool:
 		return false
 	var f: Dictionary = logic.get_meta(NEXT_META, {})
 	return not f.is_empty() and is_same(f.u, b) and int((b.get_meta(PUT_META, {}) as Dictionary).get(id, 0)) > int(f.at) and int(XDB.rec("States", id).get("maxTurns", 0)) == 1 and not XTianqiLedger.state_by_other(b, id)
+
+
+## ---- T1012（D575）自己放招换来的控制：镇定不减、任何净化去不掉；敌人给的照旧 ----
+## 按来源记，不按状态号：b.self_costs[状态] ＝ 代价那一份还剩几回合。同一个状态敌人又挂长了，净化只清多出来的那几回合。
+static var _payer: Array = []
+
+
+## 不能行动、混乱类、封技（和镇定认的控制同一口径）
+static func control_state(id: int) -> bool:
+	var rec := XDB.rec("States", id)
+	return id > 1 and (int(rec.get("restriction", 0)) > 0 or rec.get("traits", []).any(func(tr): return int(tr.get("code", 0)) == 42))
+
+
+## 出招者自己挂状态的三条路（技能行 self_states、行动序列 ADD STATE: user、招里的公共事件 313）都从这里挂
+static func put_own_state(u, t, id: int, put: Callable) -> void:
+	var prev := _payer
+	_payer = [t, id] if u is XActor and is_same(u, t) and cards_on() and control_state(id) else []
+	put.call()
+	_payer = prev
+
+
+## 正在挂的这个状态是不是 b 自己放招的代价
+static func paying(b, id: int) -> bool:
+	return not _payer.is_empty() and is_same(_payer[0], b) and int(_payer[1]) == id
+
+
+## XBattler._add_state：回合数定完后记账。敌人后来又挂同一个状态，回合数不短于代价那一份
+static func self_cost_on_add(b, id: int, fresh: bool) -> void:
+	if paying(b, id):
+		b.self_costs[id] = int(b.state_turns.get(id, 0))
+	elif fresh:
+		b.self_costs.erase(id)  # 倒下、清状态时没逐个擦，重新挂上的不沿用旧账
+	elif b.self_costs.has(id):
+		b.state_turns[id] = maxi(int(b.state_turns.get(id, 0)), int(b.self_costs[id]))
+
+
+## XBattleLogic._tick_states：代价那一份跟着状态一起减
+static func self_cost_tick(b, id: int) -> void:
+	if b.self_costs.has(id):
+		b.self_costs[id] = int(b.self_costs[id]) - 1
+		if int(b.self_costs[id]) <= 0:
+			b.self_costs.erase(id)
+
+
+## 身上这个状态只剩自己的代价，没有敌人多给的回合：挑净化对象时跳过（XTianqiWeakB3A.keeps）
+static func self_cost_only(b, id: int) -> bool:
+	return b.self_costs.has(id) and int(b.state_turns.get(id, 0)) <= int(b.self_costs[id])
+
+
+## XBattler.remove_state：不是到期的移除一律拦下，只把敌人多给的回合清掉。囚厄替人接走的（natural_removal）照旧
+static func self_cost_holds(b, id: int) -> bool:
+	if not b.self_costs.has(id) or not b.state_ids.has(id) or XAlienBattle.natural_removal:
+		return false
+	b.state_turns[id] = mini(int(b.state_turns.get(id, 0)), int(b.self_costs[id]))
+	return true
+
+
+## 开战、战斗结束清状态之前：账先清掉，状态才去得掉
+static func clear_self_costs(logic) -> void:
+	for b in logic.actors + (logic.state.members() if logic.state != null else []):
+		b.self_costs.clear()
 
 
 ## ---- T963 返修 1 重伤：会加深的减疗（状态行 heal_cut = {base, decay, step, cap}） ----
@@ -3135,7 +3196,7 @@ static func end_action(logic, u, skill) -> Array:
 			u.tp = float(u.tp) + XTianqiFamineAlien.tp_gain(logic, u, tp_act)
 		if u.is_alive() and not bool(spec(int(f.skill.get("id", 0))).get("self_states_on_hit", false)):  # T268：带 self_states_on_hit 的已在命中时挂过
 			for sid in spec(int(f.skill.get("id", 0))).get("self_states", []):  # 技能行 self_states：放完给自己挂状态（高松灯碧天独行：之后 2 回合暴击 +20%、承伤 +20%）
-				u.add_state(int(sid))
+				put_own_state(u, u, int(sid), func(): u.add_state(int(sid)))
 		if spec(int(f.skill.get("id", 0))).has("nanoha"):  # 技能行 nanoha：奈叶的姿态和穹极（T912）
 			XNanoha.stance(logic, u, f.skill)
 		if spec(int(f.skill.get("id", 0))).has("mp_drain"):  # 技能行 mp_drain：放完扣掉当前魔法的这个比例（莉娜炎帝 0.5）
