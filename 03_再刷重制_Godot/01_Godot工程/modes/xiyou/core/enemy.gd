@@ -255,6 +255,8 @@ var zq_trial_loot := false
 var zq_weapon_trial := false
 ## 异化敌人（XAlienBattle，原版 _alienEnemy）：{variant, boss, shieldGranted, mirrorRound, mirrorCharged, plagueRound, drainRound}
 var alien := {}
+## T996（D569）：启封开场压制 buff 折算表分量（西游档恒空；敌人统一线写过最终值的跳过）
+var opening_fold := {}
 
 ## EliteEnemy 的 paramBase（不含难度倍率 Vitsuno paramRate）
 func param_base_raw(i: int) -> float:
@@ -284,8 +286,13 @@ static var measure_hp_mult := 1.0
 func param(i: int) -> float:
 	if i == 0:
 		var v := _param_raw(i) if XTianqiEnemyLine.line_has(self, i) else XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		var fm0 := XTianqiOpeningFold.param_mult(self, 0)
+		if fm0 != 1.0:
+			v = maxf(1.0, floorf(v * fm0))
 		return v if measure_hp_mult == 1.0 else roundf(v * measure_hp_mult)
-	return _param_raw(i)
+	var raw := _param_raw(i)
+	var fm := XTianqiOpeningFold.param_mult(self, i)
+	return raw if fm == 1.0 else maxf(1.0, roundf(raw * fm))
 
 
 ## T501 R2：敌人生命统一折算之前的最大生命。按绝对目标值重标血量（目标÷当前 mhp）的地方读它，免得把 40% 又约回去
@@ -314,6 +321,8 @@ func warehouse_rate() -> float:
 func _warehouse_rate(s: XState) -> float:
 	if has_meta("fest_road"):
 		return 1.0  # 冠军庆典·冠军之路的敌人只吃本档难度倍率，不读存档的 DCultyL（XFestRoad.battle_setup 标记；co 核查 P2）
+	if XTianqiOpeningFold.no_warehouse(s):
+		return 1.0  # T996 E5：启封拆掉仓库难度倍率 ×2（双承伤 2→1、受疗/正再生回 1 倍、六围 ×2 写入最终值、血量 ÷2）；西游档不变
 	if s == null:
 		return 1.0
 	for k in range(1, 6):
@@ -669,4 +678,5 @@ static func _standalone_random() -> XRandomStream:
 
 ## 这一招对我方 HP 伤害／吸取最后乘的倍率：集火招乘 focus_scale，其余乘 output_scale（XDamage.finish）
 func skill_scale(item: Dictionary) -> float:
-	return focus_scale if focus_skill > 0 and int(item.get("id", 0)) == focus_skill else output_scale
+	var k := focus_scale if focus_skill > 0 and int(item.get("id", 0)) == focus_skill else output_scale
+	return k * XTianqiOpeningFold.out_mult(self, int(item.get("id", 0)))  # T996：开场压制折算里要单独折的招（西游档恒 1）

@@ -123,8 +123,9 @@ static func stats(line: String, key: String) -> Dictionary:
 	var u := XTianqiBase.boss_hp_unit(bool(k.get("crit_immune", false)))  # 期四首领生命临时折算 U（总开关关着 100，整数百分比，D137／D222；M5 删）
 	hp = XTianqiBase.apply_hp_unit(hp, u)
 	var atk_rate := float(row.enemy_atk)
-	return {"hp": hp, "atk": roundf(float(k.get("atk", 0)) * atk_rate), "mat": roundf(float(k.get("mat", 0)) * atk_rate),
-		"def": float(k.get("def", 0)), "mdf": float(k.get("mdf", 0)), "agi_rate": float(k.get("agi_rate", 1.0)),
+	var fw := XTianqiOpeningFold.folded_warehouse_rate()
+	return {"hp": hp, "atk": roundf(float(k.get("atk", 0)) * atk_rate) * fw, "mat": roundf(float(k.get("mat", 0)) * atk_rate) * fw,
+		"def": float(k.get("def", 0)) * fw, "mdf": float(k.get("mdf", 0)) * fw, "agi_rate": float(k.get("agi_rate", 1.0)),
 		"actions": int(k.get("actions", 2)), "name": str(k.get("name", ""))}
 
 
@@ -359,8 +360,9 @@ static func _avg_agi(list: Array) -> float:
 ## 骑士的合成记录：借外观（battlerName 等），名字、能力值换掉，行动、备注、掉落、经验金钱清空
 static func _knight_rec(shell_id: int, st: Dictionary, agi: float, line := "") -> Dictionary:
 	var rec: Dictionary = XDB.rec("Enemies", shell_id).duplicate(true)
+	var fw := XTianqiOpeningFold.folded_warehouse_rate()
 	rec.name = str(st.name)
-	rec.params = [float(st.hp), 1000.0, float(st.atk), float(st.def), float(st.mat), float(st.mdf), roundf(agi * float(st.agi_rate)), 100.0]
+	rec.params = [float(st.hp), 1000.0 * fw, float(st.atk), float(st.def), float(st.mat), float(st.mdf), roundf(agi * float(st.agi_rate)) * fw, 100.0 * fw]
 	rec.actions = []
 	rec.note = "NoElite"
 	rec.meta = {}
@@ -377,10 +379,11 @@ static func _knight_rec(shell_id: int, st: Dictionary, agi: float, line := "") -
 static func _add_rec(shell_id: int, line: String, key: String) -> Dictionary:
 	var a: Dictionary = data().get("adds", {})
 	var row := XTianqiBalance.difficulty(key)
+	var fw := XTianqiOpeningFold.folded_warehouse_rate()
 	var rec: Dictionary = XDB.rec("Enemies", shell_id).duplicate(true)
 	rec.name = {"war": "兵临的援军", "famine": "饿出来的小怪", "plague": "混出来的小怪"}.get(line, "援军")
-	rec.params = [roundf(float(a.hp) * float(row.enemy_hp)), 100.0, roundf(float(a.atk) * float(row.enemy_atk)), float(a.def),
-		roundf(float(a.atk) * float(row.enemy_atk)), float(a.def), 100.0, 100.0]
+	rec.params = [roundf(float(a.hp) * float(row.enemy_hp)), 100.0 * fw, roundf(float(a.atk) * float(row.enemy_atk)) * fw, float(a.def) * fw,
+		roundf(float(a.atk) * float(row.enemy_atk)) * fw, float(a.def) * fw, 100.0 * fw, 100.0 * fw]
 	rec.actions = []
 	rec.note = "NoElite"
 	rec.meta = {}
@@ -418,10 +421,11 @@ static func _minion_rec(shell_id: int, mkey: String, key: String) -> Dictionary:
 	var rec := _add_rec(shell_id, "plague", key)
 	var m := minion(mkey)
 	var row := XTianqiBalance.difficulty(key)
+	var fw := XTianqiOpeningFold.folded_warehouse_rate()
 	rec.name = str(m.get("name", rec.name))
 	rec.params[0] = roundf(float(m.get("hp", 0)) * float(row.enemy_hp))
-	rec.params[3] = float(m.get("def", rec.params[3]))
-	rec.params[5] = float(m.get("mdf", rec.params[5]))
+	rec.params[3] = float(m.get("def", rec.params[3])) * fw if m.has("def") else rec.params[3]
+	rec.params[5] = float(m.get("mdf", rec.params[5])) * fw if m.has("mdf") else rec.params[5]
 	XTianqiHorsemenArt.dress_minion(rec, mkey)
 	return rec
 
@@ -440,11 +444,12 @@ static func minion_key_of(logic, e) -> String:
 ## 行动由本模块给（普攻），不掉东西、不给经验
 static func _survival_add_rec(shell_id: int, key: String, line := "war") -> Dictionary:
 	var row := XTianqiBalance.difficulty(key)
+	var fw := XTianqiOpeningFold.folded_warehouse_rate()
 	var rec: Dictionary = XDB.rec("Enemies", shell_id).duplicate(true)
 	var p: Array = rec.get("params", [1, 1, 1, 1, 1, 1, 1, 1]).duplicate()
 	rec.name = {"famine": "饿出来的小怪"}.get(line, "兵临的援军")
-	rec.params = [roundf(float(p[0]) * float(row.enemy_hp)), float(p[1]), roundf(float(p[2]) * float(row.enemy_atk)), float(p[3]),
-		roundf(float(p[4]) * float(row.enemy_atk)), float(p[5]), float(p[6]), float(p[7])]
+	rec.params = [roundf(float(p[0]) * float(row.enemy_hp)), float(p[1]) * fw, roundf(float(p[2]) * float(row.enemy_atk)) * fw, float(p[3]) * fw,
+		roundf(float(p[4]) * float(row.enemy_atk)) * fw, float(p[5]) * fw, float(p[6]) * fw, float(p[7]) * fw]
 	rec.actions = []
 	rec.note = "NoElite"
 	rec.meta = {}

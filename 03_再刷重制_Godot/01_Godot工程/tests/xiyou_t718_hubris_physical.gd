@@ -130,12 +130,13 @@ func _test_1_tianqi_six_skills_and_mixed() -> void:
 	var atx: Dictionary = pair[1]
 	var opts := {"critical": false, "variance": false, "tianqi_logic": lg}
 
+	# T996：K 0.5→1.0；这份夹具没有「怪承伤减半」抵消，走 K 的几招是旧值的 2 倍
 	# [标签, 角色号, 技能号, 用普攻, 附加魔攻, 期望 bare, 期望 hub, 期望 atx, 期望 hubris_h, 期望 hubris_a, 期望 ep_h, 期望 em_h]
 	var specs := [
-		["phys_atk", 95, 1, true, 0.0, 488.0, 514.0, 527.0, 0.10, 0.15, 0.90, 1.0],
-		["xufeng_s1", 152, 9987, false, 0.0, 3809375.0, 4009868.0, 4118243.0, 0.10, 0.15, 0.90, 1.0],
-		["mabaoguo_whip", 60, 2225, false, 0.0, 1719.0, 1810.0, 1859.0, 0.10, 0.15, 0.90, 1.0],
-		["mixed_laer", 63, 2314, false, 0.0, 1155.0, 1186.0, 1202.0, 0.10, 0.15, 0.90, 1.0],
+		["phys_atk", 95, 1, true, 0.0, 976.0, 1027.0, 1055.0, 0.10, 0.15, 0.90, 1.0],
+		["xufeng_s1", 152, 9987, false, 0.0, 7618750.0, 8019737.0, 8236486.0, 0.10, 0.15, 0.90, 1.0],
+		["mabaoguo_whip", 60, 2225, false, 0.0, 3439.0, 3619.0, 3717.0, 0.10, 0.15, 0.90, 1.0],
+		["mixed_laer", 63, 2314, false, 0.0, 2311.0, 2371.0, 2404.0, 0.10, 0.15, 0.90, 1.0],
 		["mag_atk", 33, 1, true, 1000.0, 1674.0, 1674.0, 1674.0, 0.0, 0.0, 1.0, 1.0],
 		["pure_mag", 33, 674, false, 1000.0, 4877.0, 4877.0, 4877.0, 0.0, 0.0, 1.0, 1.0],
 		["certain_mag", 25, 5135, false, 0.0, 199.0, 199.0, 199.0, 0.0, 0.0, 1.0, 1.0],
@@ -188,7 +189,7 @@ func _test_1_tianqi_six_skills_and_mixed() -> void:
 	_wear_art(a63, atx)
 	var m_d0_a := int(XDamage.calculate(sk_mix, a63, e, opts).value)
 	_check("t1_mixed_zero_pdef_magic_half_untouched",
-		m_d0_0 == 1733 and m_d0_h == 1733 and m_d0_a == 1733,
+		m_d0_0 == 3466 and m_d0_h == 3466 and m_d0_a == 3466,
 		[m_d0_0, m_d0_h, m_d0_a])
 
 	# 混合招极值 2：物抗 9600、魔抗 0 —— 仅物理一半吃到穿透
@@ -200,7 +201,7 @@ func _test_1_tianqi_six_skills_and_mixed() -> void:
 	_wear_art(a63, atx)
 	var m_m0_a := int(XDamage.calculate(sk_mix, a63, e, opts).value)
 	_check("t1_mixed_zero_mdef_phys_half_pierced",
-		m_m0_0 == 1733 and m_m0_h == 1763 and m_m0_a == 1780,
+		m_m0_0 == 3466 and m_m0_h == 3527 and m_m0_a == 3560,
 		[m_m0_0, m_m0_h, m_m0_a])
 	_wear_art(a63, null)
 

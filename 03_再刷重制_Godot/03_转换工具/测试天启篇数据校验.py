@@ -730,10 +730,10 @@ class GuardianPhase4Rules(unittest.TestCase):
     def test_boss_neg_hrg_cap_rules(self):
         base = {'combat_rules': {'base_damage': 0.5, 'enemy_hp_pct': 40, 'boss_hp_temp_unit': {'crit': 100, 'no_crit': 100}}}
         self.assertEqual(chk.combat_rules_phase4_rules(base), [])
-        # T501 R2：K 写整数百分比、0.05～1（不含 1）；enemy_hp_pct 10～100 整数
-        for ok_k in (0.13, 0.5, 0.99):
+        # T996（D569）：K 写整数百分比、0.05～1.0（含 1.0）；enemy_hp_pct 10～100 整数
+        for ok_k in (0.13, 0.5, 0.99, 1, 1.0):
             self.assertEqual(chk.combat_rules_phase4_rules({'combat_rules': dict(base['combat_rules'], base_damage=ok_k)}), [], repr(ok_k))
-        for bad_k in (0.555, 0.04, 1, 1.25, True, '0.5', None):
+        for bad_k in (0.555, 0.04, 1.01, 1.25, True, '0.5', None):
             self.assertTrue(chk.combat_rules_phase4_rules({'combat_rules': dict(base['combat_rules'], base_damage=bad_k)}), repr(bad_k))
         for ok_h in (10, 40, 100):
             self.assertEqual(chk.combat_rules_phase4_rules({'combat_rules': dict(base['combat_rules'], enemy_hp_pct=ok_h)}), [], repr(ok_h))

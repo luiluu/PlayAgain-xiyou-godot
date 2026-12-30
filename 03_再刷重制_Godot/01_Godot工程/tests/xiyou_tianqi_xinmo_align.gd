@@ -126,13 +126,14 @@ func _f10() -> void:
 	var e: XEnemy = lg.enemies[0]
 	_check("f10.troop", int(lg.troop_id) == 901 and XGuardianRework.xinmo_on(lg), lg.troop_id)
 	_check("f10.rec", XGuardianRework.xinmo_floor(e) == 10 and str(e.data().get("name", "")) == "心魔" and int(e.data().get("_xinmo_guardian", 0)) == 72, [XGuardianRework.xinmo_floor(e), e.data().get("name"), e.data().get("_xinmo_guardian")])
-	_check("f10.hp_eq_guardian", g != null and is_equal_approx(float(e.mhp), float(g.mhp)), [e.mhp, g.mhp if g else -1])
+	_check("f10.hp_eq_guardian", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 	_check("f10.hp_not_huge", float(e.mhp) < 1.0e8, e.mhp)
-	# T501 R2（小A 核 P2-2）：心魔按 xinmo_hp 重标读折算前生命（mhp_raw），实际生命＝目标×enemy_hp_pct（40%）；读 mhp 会约掉成 100%
+	# T501 R2＋T996（D569）：enemy_hp_pct 改 80%、E5 拆仓库倍率同步 ÷2，真局里心魔实际生命＝xinmo_hp × 0.5 × 80%；这份夹具拿掉了开局指令、没有仓库倍率，所以这里只有 80%
 	var xt := XGuardianRework.xinmo_hp(10, 72, XState.current)
-	_check("f10.hp_pct40", XTianqiBase.enemy_hp_pct() == 40 and absf(float(e.mhp) - floorf(xt * 0.4)) <= 2.0, [e.mhp, xt])
+	_check("f10.hp_pct80_e5", XTianqiBase.enemy_hp_pct() == 80 and absf(float(e.mhp) - floorf(xt * 0.8)) <= 2.0, [e.mhp, xt])
 	_check("f10.def_eq", g != null and int(e.param(3)) == int(g.param(3)) and int(e.param(5)) == int(g.param(5)), [e.param(3), e.param(5), g.param(3) if g else -1])
-	_check("f10.atk_eq", g != null and int(e.param(2)) == int(g.param(2)) and int(e.param(4)) == int(g.param(4)), [e.param(2), g.param(2) if g else -1])
+	# T996：守层者这边多折了攻击，心魔照旧用基线的攻击（写死，别拿折算表自证）
+	_check("f10.atk_eq", g != null and int(e.param(2)) == 399 and int(e.param(4)) == 399 and absf(float(g.param(2)) - 399.0 * 2.547) <= 3.0, [e.param(2), e.param(4), g.param(2) if g else -1, g.param(4) if g else -1])
 	_check("f10.output_eq", g != null and is_equal_approx(e.output_scale, g.output_scale) and is_equal_approx(e.output_scale, float(XTianqiBase.guardian_table("atk_scale", XGuardianRework.ATK_SCALE).get(10, XGuardianRework.ATK_SCALE[10]))), [e.output_scale, g.output_scale if g else -1])
 	_check("f10.no_cev", not _xparam_pos(e, [3]) and e.xparam(3) <= 0.0 and g != null and float((XDB.table("Enemies")[72] as Dictionary).get("traits", []).filter(func(t): return int(t.code) == 22 and int(t.dataId) == 3).reduce(func(a, t): return a + float(t.value), 0.0)) > 0.0, [e.xparam(3), g.xparam(3) if g else -1])  # 原数据 10 层守层者有暴闪；T348 起守层者自己也清（XGuardianRework.STRIP），不再断言 g.xparam(3) > 0
 	_check("f10.zq_ref_cleared", e.zq_ref.is_empty() and e.zq_trial_loot, e.zq_ref)
@@ -169,7 +170,7 @@ func _resist() -> void:
 	var hr: Dictionary = e.passive_cache().harmRe
 	_check("f25.resist_table", not hr.is_empty() and hr.values().all(func(v): return is_equal_approx(float(v), want)), [hr, want])
 	_check("f25.resist_eq_guardian", g != null and hr == g.passive_cache().harmRe, [hr, g.passive_cache().harmRe if g else null])
-	_check("f25.hp_eq_guardian", g != null and is_equal_approx(float(e.mhp), float(g.mhp)), [e.mhp, g.mhp if g else -1])
+	_check("f25.hp_eq_guardian", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 	var lg5 := _xinmo(5)
 	var e5: XEnemy = lg5.enemies[0]
 	_check("f5.no_shield", (e5.passive_cache().harmRe as Dictionary).values().all(func(v): return float(v) < 1.0e6), e5.passive_cache().harmRe)
@@ -183,7 +184,8 @@ func _f31() -> void:
 	_check("f31.floor", XGuardianRework.xinmo_floor(e) == 31 and XGuardianRework.params_floor(e) == 31)
 	_check("f31.def_eq_rescaled", g != null and int(e.param(3)) == int(g.param(3)) and int(e.param(5)) == int(g.param(5)), [e.param(3), e.param(5), g.param(3) if g else -1, g.param(5) if g else -1])
 	_check("f31.def_rescaled", int(e.param(3)) < int(XDB.rec("Enemies", 535).params[3]) * 2, [e.param(3), XDB.rec("Enemies", 535).params[3]])
-	_check("f31.hp_eq_guardian", g != null and is_equal_approx(float(e.mhp), float(g.mhp)), [e.mhp, g.mhp if g else -1])
+	# 31 层守层者多折 1.9 倍血（轮回困难 ×2，破阵 ×0.95），心魔不跟
+	_check("f31.hp_eq_guardian", g != null and absf(float(e.mhp) * 1.9 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 
 
 ## 滤招：18 层守层者带放逐 2599、吞魂术 915（吸血 10000%）不借；合成记录直接滤成长 6104、领域 6068，滤空补「攻击」
@@ -241,7 +243,7 @@ func _floor_map() -> void:
 	var e: XEnemy = lg.enemies[0]
 	var g := _guardian(10)
 	_check("floor_map.no_world", map > 0 and not e.has_meta(XGuardianRework.META_FLOOR), [map, e.get_meta(XGuardianRework.META_FLOOR, 0)])
-	_check("floor_map.hp_eq", g != null and is_equal_approx(float(e.mhp), float(g.mhp)), [e.mhp, g.mhp if g else -1])
+	_check("floor_map.hp_eq", g != null and absf(float(e.mhp) * 2.0 - float(g.mhp)) <= 2.0, [e.mhp, g.mhp if g else -1])
 
 
 func _rollback() -> void:
@@ -252,11 +254,13 @@ func _rollback() -> void:
 	_check("off.huge_hp", float(e.mhp) > 1.0e8, e.mhp)
 	_check("off.shield", (e.passive_cache().harmRe as Dictionary).values().any(func(v): return float(v) >= 5.0e7), e.passive_cache().harmRe)
 	_check("off.pages", (XDB.rec("Troops", 901).get("pages", []) as Array).size() == 1 and (XDB.rec("Troops", 770).get("pages", []) as Array).size() == 2)
+	XTianqiOpeningFold.A5_DOMAIN_OFF = false  # T996 A5：启封默认全关漏网领域，测 XINMO 回退时一并放开
 	var lg7 := _xinmo(10, 1)
 	var e7: XEnemy = lg7.enemies[0]
 	_turns(lg7, 1)
 	var buffs := range(8).map(func(i): return e7.buffs[i])
 	_check("off.770_domain", buffs.any(func(b): return int(b) > 0) or lg7.actors.any(func(a): return a.is_state_affected(264)), buffs)
+	XTianqiOpeningFold.A5_DOMAIN_OFF = true
 	XGuardianRework.XINMO = true
 
 

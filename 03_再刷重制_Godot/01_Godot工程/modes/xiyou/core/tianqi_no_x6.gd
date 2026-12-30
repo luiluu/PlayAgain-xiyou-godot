@@ -20,6 +20,9 @@ extends RefCounted
 static var ENABLED := true
 ## O-469：守层者等按绝对值重标血量的敌人，回血跟着血量缩放比同比缩（Kyo 11-14 协调批，默认开）
 static var GUARDIAN_HEAL := true
+## T996（D569）：去天启注视（base_damage 0.5→1.0、enemy_hp_pct 40→80）后，对未走 steal_mult 的我方按伤害回血折回原回复量，
+## 以及未跟 K／enemy_hp_pct 翻倍的我方对敌绝对/面板直伤同比翻倍，保持胜负与回复等价。false＝回退不折；西游档恒 1
+static var GAZE_FOLD_EQUIV := true
 
 ## 敌人记下的守层者重算血量缩放比（XGuardianRework._scale_hp 累乘）
 const META_HP_K := "xgr_hp_k"
@@ -55,7 +58,7 @@ static func hp_unit(s = null) -> float:
 ## g 由 XEnemy.param(0) 最外层乘，这里只给「跟血量同缩才等价」的那些换算用（固定减伤、敌人绝对值回血、吸取、反弹、状态脚本、AI 估伤）。
 ## K 从 1.25 改 0.5 时我方经确认阶段的伤害也正好 ×0.4，所以这些换算按 enemy_unit 走就和 K=1.25、原血量逐项等价。
 static func enemy_unit(s = null) -> float:
-	return hp_unit(s) * XTianqiBase.enemy_hp_mult(s)
+	return hp_unit(s) * XTianqiBase.enemy_hp_mult(s) * XTianqiOpeningFold.warehouse_hp_mult(s)
 
 
 ## 去 ×6 或敌人生命折算有一个开着（换算函数的总闸；skip_types 仍只认去 ×6 本身）
@@ -66,6 +69,32 @@ static func scaled(s = null) -> bool:
 ## 天启篇我方角色（持有过三个难度被动的一方）
 static func party_actor(x) -> bool:
 	return x != null and x is XActor and XState.current != null and XState.current.party.has(int((x as XActor).actor_id))
+
+
+## T996：这只怪因拆开场减益多折的生命倍率（XTianqiOpeningFold.hp_dr_mult；不是怪＝1）
+static func dr(t) -> float:
+	return XTianqiOpeningFold.hp_dr_mult(t) if t is XEnemy else 1.0
+
+
+## 怪打怪（混乱、魔法反射）在 XDamage.finish 末尾乘的：跟目标血量同缩，但不带 hp_dr_mult——这一下原来先过 React 被减益挡过，现在没挡
+static func foe_on_foe(t) -> float:
+	return heal_scale(t) / dr(t)
+
+
+## 已经乘过 K（XTianqiCombat.damage_mult）却不走 XDamage 的我方直伤（穿云附伤）：K 0.5→1 跟怪双承伤 2→1 对冲，它不吃承伤，要补回 warehouse_hp_mult
+static func k_direct_mult(t) -> float:
+	return XTianqiOpeningFold.warehouse_hp_mult() * dr(t) if t is XEnemy and GAZE_FOLD_EQUIV and XTianqiBase.on() else 1.0
+
+
+## 打怪、走 XDamage 的伤害里，怪双承伤 2→1（E5）没跟别处对冲掉的两种，在这里折回；eats：这一下吃不吃怪的承伤率
+## - 我方的真实伤害：不吃承伤率，K 0.5→1 白多了一倍，折回去；
+## - 怪打怪（混乱、魔法反射）：不带 K，吃承伤率的白少了一半，补回来
+static func incoming_fix(a, eats: bool) -> float:
+	if not GAZE_FOLD_EQUIV or not XTianqiBase.on():
+		return 1.0
+	if a is XEnemy:
+		return XTianqiOpeningFold.folded_warehouse_rate() if eats else 1.0
+	return 1.0 if eats or not party_actor(a) else XTianqiOpeningFold.warehouse_hp_mult()
 
 
 ## 合成行（XTianqiNoDiffPassive.confirm_rows）要带的类型过滤：开着时 HP 伤害、HP 吸取不乘
@@ -79,10 +108,11 @@ static func flat_unit(a, b = null) -> float:
 
 
 ## 我方吸取、吸血按 ×6 前的伤害算
-static func steal_mult(u) -> float:
+## t：挨打的那只怪。它因拆减益多折的生命（XTianqiOpeningFold.hp_dr_mult）要从回血里除掉，不然吸血跟着翻倍（T996 返修1）
+static func steal_mult(u, t) -> float:
 	if not party_actor(u) or not scaled():
 		return 1.0
-	var eu := enemy_unit()
+	var eu := enemy_unit() * dr(t)
 	return 1.0 / eu if eu > 0.0 else 1.0  # 去 ×6：×6；T501 R2：再 ÷0.4（K 1.25→0.5 打出的伤害少了，吸血按原来的算）
 
 
@@ -96,10 +126,11 @@ static func heal_scale(e, with_k := false) -> float:
 	if with_k and GUARDIAN_HEAL and not en.foe_line.is_empty():
 		return float(en.foe_line.heal_k)  # T993：新血 ÷ 没缩过的原血
 	if not en.horseman.is_empty() and not en.horseman.get("rec", {}).has("_ref"):
-		return XTianqiBase.enemy_hp_mult()   # 骑士、援军、影子、七首之龙、五条悟影子：天启篇自己的数值，不跟 1/6；T501 R2 血量统一 ×0.4，绝对值回血跟着 ×0.4
+		return XTianqiBase.enemy_hp_mult() * XTianqiOpeningFold.warehouse_hp_mult()   # 骑士、援军、影子、七首之龙、五条悟影子：天启篇自己的数值，不跟 1/6；T501 R2 ×enemy_hp_mult；T996 E5 随血量 ÷2 同步折
 	var k := enemy_unit()
 	if with_k and GUARDIAN_HEAL:
 		k *= float(en.get_meta(META_HP_K, 1.0))
+	k *= XTianqiOpeningFold.hp_dr_mult(en)  # T996：减伤状态拆成敌人翻倍生命后，绝对回血按血条比例同缩
 	return k
 
 
@@ -119,7 +150,7 @@ static func dealt_scale(u, t) -> float:
 	if not scaled():
 		return 1.0
 	if party_actor(u):
-		return enemy_unit() if t is XEnemy else 1.0
+		return enemy_unit() * dr(t) if t is XEnemy else 1.0
 	if u is XEnemy and t is XEnemy:
 		return heal_scale(t)
 	return 1.0
@@ -155,22 +186,53 @@ static func program_hp(ctx: Dictionary, b, amount: float) -> float:
 			return floorf(amount * XTianqiEnemyLine.script_heal(b, int(ctx.get("state_id", 0))))  # T993
 		return floorf(amount * heal_scale(b, true))
 	var party_side := party_actor(ctx.get("origin")) or party_actor(ctx.get("user"))
-	var f := enemy_unit() if party_side else heal_scale(b)  # T501 R2：状态脚本绝对值扣血不经 K，跟血量同缩
+	var f := enemy_unit() * dr(b) if party_side else heal_scale(b)  # T501 R2：状态脚本绝对值扣血不经 K，跟血量同缩
 	return -maxf(1.0, floorf(-amount * f)) if f != 1.0 else amount
 
 
 ## 绕过确认阶段、按绝对值直接扣敌人血的我方效果（分类表里标「缩」的）：缩了才向下取整、至少 1；不缩原样返回。
 ## gaze：期四 K「天启注视」（基础数值重构 v0.4 第三节第 2 条）——按我方属性／绝对值算的直接扣血也乘 K；
 ## 反弹敌人伤害那一处（tianqi_skills 反伤）是「敌人的攻击」，传 false 不乘。总开关关着 k_for 恒 1，和原来逐字节相同
-static func scale_direct(u, t, value: float, gaze := true) -> float:
-	if value <= 0.0 or not t is XEnemy or not party_actor(u):
+## reacts：算完还要过目标 React 的（器灵的主伤害）传 true——原来就被减益挡过一次，不再乘 hp_dr_mult
+static func scale_direct(u, t, value: float, gaze := true, reacts := false) -> float:
+	if value <= 0.0 or not t is XEnemy:
+		return value
+	var fold := 1.0 if reacts else dr(t)
+	if not party_actor(u):
+		if (u == null or u is XEnemy) and GAZE_FOLD_EQUIV and XTianqiBase.on():  # T996：敌人对敌人（如 1460 附伤）、没有来源的，对齐敌人净血量倍率
+			var ke := XTianqiBase.k_base()
+			var net := (ke / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * fold
+			return maxf(1.0, floorf(value * net)) if net > 0.0 and not is_equal_approx(net, 1.0) else value
 		return value
 	var v := value
-	# 乘 K 的（gaze）只缩 1/6：K 1.25→0.5 已经带了 ×0.4；不乘 K 的（反弹敌人的攻击）跟敌人血量同缩 enemy_unit（T501 R2）
-	var unit := hp_unit() if gaze else enemy_unit()
+	# 乘 K 的（gaze）只缩 1/6 × warehouse_hp_mult（绕过 XDamage 不吃怪 pdr，K 0.5→1.0 与 E5 血量 ÷2 同步对齐）；不乘 K 的（反伤）跟 enemy_unit
+	var unit := (hp_unit() * XTianqiOpeningFold.warehouse_hp_mult() if gaze else enemy_unit()) * fold
 	if unit != 1.0:
 		v = maxf(1.0, floorf(v * unit))
 	var k := XTianqiBase.k_for(u) if gaze else 1.0
 	if k != 1.0:
 		v = maxf(1.0, floorf(v * k))
 	return v
+
+
+## T996：未经 steal_mult 的我方按伤害回血／误伤折算。
+## 误伤队友（t is XActor）不吃怪物仓库承伤倍率，只折回 K（0.5/K）；打敌人按净伤害倍率 (K/0.5)*warehouse_hp_mult 折回原回复量。
+static func actor_dmg_heal_mult(u, t = null) -> float:
+	if not GAZE_FOLD_EQUIV or not XTianqiBase.on() or not (u is XActor):
+		return 1.0
+	var k := XTianqiBase.k_base()
+	if t is XActor:
+		return 0.5 / k if k > 0.5 else 1.0
+	if t != null and not (t is XEnemy):
+		return 1.0
+	var dmg_ratio := (k / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * dr(t)
+	return 1.0 / dmg_ratio if dmg_ratio > 0.0 and not is_equal_approx(dmg_ratio, 1.0) else 1.0
+
+
+## T996：未经 XDamage／scale_direct 的我方对敌固定/面板直伤折算，按敌人净血量倍率 (K/0.5)*warehouse_hp_mult 对齐。
+static func actor_direct_mult(u, t) -> float:
+	if not GAZE_FOLD_EQUIV or not XTianqiBase.on() or not (u is XActor) or not (t is XEnemy):
+		return 1.0
+	var k := XTianqiBase.k_base()
+	var hp_ratio := (k / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * dr(t)
+	return hp_ratio if hp_ratio > 0.0 and not is_equal_approx(hp_ratio, 1.0) else 1.0

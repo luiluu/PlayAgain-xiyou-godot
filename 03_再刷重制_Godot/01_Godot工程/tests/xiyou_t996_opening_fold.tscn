@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/xiyou_t996_opening_fold.gd" id="1"]
+
+[node name="XiyouT996OpeningFold" type="Node"]
+script = ExtResource("1")

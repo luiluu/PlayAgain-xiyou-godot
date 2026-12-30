@@ -87,7 +87,8 @@ func _case(tag: String, tianqi: bool) -> void:
 	if e == null:
 		return
 	var w := e.warehouse_rate()
-	_check("%s.warehouse2" % tag, w == 2.0, w)
+	var want_w := 1.0 if tianqi else 2.0  # T996 E5：启封拆仓库倍率回到 1.0，西游档保持 2.0
+	_check("%s.warehouse" % tag, is_equal_approx(w, want_w), w)
 	var hrg0 := e.hrg
 	var rec0 := e.rec
 	if hrg0 >= 0.0:  # 合计不为负（没灼伤时）：regen_rates 照旧乘倍率
@@ -126,8 +127,8 @@ func _case(tag: String, tianqi: bool) -> void:
 	if is_zero_approx(hrg0):  # 守层者自身没有再生时：天启篇一回合正好 5%（T332）；西游档与开关关掉 20%（＝原版 5% × 仓库倍率²）
 		var k := 1.0 if unscaled else w * w
 		_check("%s.tick_%dpct" % [tag, int(5 * k)], is_equal_approx(lost, -floorf(mhp * -0.05 * k)), [lost, mhp])
-	# 夹到 hp−1：再 5 回合（天启篇 −5% 时再 25 回合）也只到 1 血，不会自己死
-	for i in (25 if unscaled else 5):
+	# 夹到 hp−1：按每回合扣 5%（unscaled 或 w==1）跑 25 回合，按 20%（西游 w==2）跑 5 回合，都只到 1 血
+	for i in (25 if unscaled or is_equal_approx(w, 1.0) else 5):
 		logic._regenerate(e, [])
 	_check("%s.floor_at_1" % tag, e.hp == 1.0 and e.is_alive(), e.hp)
 
@@ -170,7 +171,7 @@ func _mixed(tag: String, tianqi: bool, floor_no: int, sid: int) -> void:
 	print("T332r1 %s mhp=%s w=%s pos=%s neg=%s got=%s want=%s" % [tag, mhp, w, pos_raw, neg, got, want])
 	_check("%s.tick" % tag, is_equal_approx(got, want), [got, want])
 	if tianqi:
-		_check("%s.pos_kept_x4" % tag, got > floorf(mhp * (pos_raw + neg) * rec_raw), got)  # 正再生没被砍成 ×1
-		# 逆祷：挡掉全部负再生后只剩正再生 ×w²（P2-1，单元层面给 drop）
+		_check("%s.pos_no_warehouse_x4" % tag, is_equal_approx(got, floorf(mhp * (pos_raw + neg) * rec_raw)), got)  # T996 E5：启封拆仓库倍率后正再生回到 1 倍
+		# 逆祷：挡掉全部负再生后只剩正再生 ×w²（E5 下 w=1.0）
 		var rr := e.regen_rates(neg)
 		_check("%s.prayer_drop" % tag, rr[2] and is_equal_approx(float(rr[0]), pos_raw * w * w) and is_equal_approx(float(rr[1]), rec_raw), rr)

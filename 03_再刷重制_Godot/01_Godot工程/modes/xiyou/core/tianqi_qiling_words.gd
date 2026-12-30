@@ -136,7 +136,7 @@ static func _yishi(logic, logs: Array) -> void:
 		var pct := XTianqiQiling.amp(logic, a, "yishi")
 		if pct <= 0 or a.is_dead() or logic.is_over():
 			continue
-		var raw := floorf(float(last[a].over) * pct / 100.0)
+		var raw := floorf(float(last[a].over) * pct / 100.0 / XTianqiNoX6.dr(last[a].t))  # T996：溢出量是按倒下那只怪的血算的，折血多出来的那份退掉（打到下一只还要过它的 React）
 		if raw <= 0.0 or not logic.enemies.any(func(e): return XTianqiQiling.can_hit(e)):
 			continue
 		if XTianqiQiling.spend_turn(logic, a, "yishi", _num("yishi", "per_turn", 1)):

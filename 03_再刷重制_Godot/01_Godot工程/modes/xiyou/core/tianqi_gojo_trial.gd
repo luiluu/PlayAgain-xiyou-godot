@@ -408,8 +408,9 @@ static func setup(logic, s: XState) -> void:
 	rec.name = str(t.foe)
 	# T501 R2 小A 核 P1-1：unit 里已乘 K（K 0.5 时自带 ×0.4），XEnemy.param(0) 还会统一 ×enemy_hp_pct，这里先除回去，只缩一次
 	var hp_div := maxf(0.01, XTianqiBase.enemy_hp_mult(s))
-	rec.params = [roundf(unit * float(t.hp_units) / hp_div), 1000.0, roundf(float(base.def) * float(t.atk_def)), 0.0,
-		roundf(float(base.mdf) * float(t.atk_def)), roundf(float(base.mat) * float(t.mdf_mat)), roundf(float(a.agi) * float(t.agi_rate)), 100.0]
+	var fw := XTianqiOpeningFold.folded_warehouse_rate(s)
+	rec.params = [roundf(unit * float(t.hp_units) / hp_div), 1000.0 * fw, roundf(float(base.def) * float(t.atk_def)) * fw, 0.0,
+		roundf(float(base.mdf) * float(t.atk_def)) * fw, roundf(float(base.mat) * float(t.mdf_mat)) * fw, roundf(float(a.agi) * float(t.agi_rate)) * fw, 100.0 * fw]
 	rec.actions = []
 	rec.note = "NoElite\n<Sideview Battler: %s>\n<Sideview Show Shadow>" % str(t.sv)
 	rec.meta = {"Sideview Battler": str(t.sv), "Sideview Show Shadow": true}
