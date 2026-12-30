@@ -57,6 +57,7 @@ func _run() -> void:
 	await _refill()
 	await _default_target()
 	await _finale()
+	await _famine_treasure_clear()
 	_same_result()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -157,6 +158,64 @@ func _finale() -> void:
 	sc.clear_views()
 	await get_tree().create_timer(2.5).timeout
 	_check("finale_back", is_equal_approx(sp.body_scale, 1.0), sp.body_scale)
+	sc.queue_free()
+	await get_tree().process_frame
+
+
+## T999 返修1：做题家二阶、三阶法宝层（尤其左侧短剑）在待机与常规招式中不与小怪 B 的身体／名牌／血条／状态图标互盖，留 ≥6 px 空隙
+func _famine_treasure_clear() -> void:
+	var sc := _battle("famine")
+	var lg := sc.logic
+	var f := XTianqiHorsemen.fight(lg)
+	var kn: XEnemy = lg.enemies[0]
+	var sp_k: XBattlerSprite = sc.sprites[kn]
+	var add_b: XEnemy = f.adds[1]
+	var add_c: XEnemy = f.adds[2]
+	var sp_b: XBattlerSprite = sc.sprites[add_b]
+	var sp_c: XBattlerSprite = sc.sprites[add_c]
+	_check("famine_bc_coords", sp_b.home == Vector2(134, 266) and sp_c.home == Vector2(134, 585)
+		and sp_k.home == Vector2(232, 450) and sc.sprites[f.adds[0]].home == Vector2(344, 426),
+		[sp_b.home, sp_c.home, sp_k.home, sc.sprites[f.adds[0]].home])
+	await get_tree().process_frame
+	var gb: XMVCanvas = sc.gauges[add_b].box
+	var nw := XSkin2C.enemy_name_width(gb.text_width(add_b.display_name(), 18))
+	var b_plate := Rect2(gb.position + Vector2(320.0 - nw / 2.0, 4.0), Vector2(nw, 24.0))
+	var bw := XSkinEnemyHp.bar_width(sp_b.width())
+	var b_hp := Rect2(gb.position + Vector2(320.0 - bw / 2.0 - 1.0, XSkinEnemyHp.bar_top(sp_b.height()) - 1.0), Vector2(bw + 2.0, XSkinEnemyHp.H + 2.0))
+	var b_icon := Rect2(gb.position + XEnemyStateIcon.icon_center(nw) - Vector2(16.0, 16.0), Vector2(32.0, 32.0))
+	var b_body := XBattleScene.body_rect(sp_b)
+	_check("famine_b_on_screen", b_plate.position.x >= 6.0 and b_body.position.y >= 150.0, [b_plate, b_body])
+	for phase in [2, 3]:
+		f.seniority = 5 if phase == 2 else 10
+		XTianqiHorsemen._check_phase(lg, f)
+		XTianqiHorsemenArt.update_sprite(sp_k)
+		var layer := (sp_k.sprite as Sprite2D).get_node_or_null("horsemen_famine_treasures") as Sprite2D
+		var img := layer.texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var min_gap := 9999.0
+		for m in ["walk", "thrust", "spell", "swing", "damage"]:
+			for fi in range(3):
+				var reg: Rect2i = Rect2i(sp_k.look.frame(m, fi).rect)
+				var sub := img.get_region(reg)
+				var used := sub.get_used_rect()
+				if not used.has_area():
+					continue
+				# 仅核左侧法宝（x < 格中线 96），避免右侧法宝在固定不动的 A 侧混入
+				var left_w := mini(used.end.x, int(reg.size.x / 2)) - used.position.x
+				if left_w <= 0:
+					continue
+				var lsub := sub.get_region(Rect2i(used.position.x, used.position.y, left_w, used.size.y))
+				var lused := lsub.get_used_rect()
+				if not lused.has_area():
+					continue
+				var origin := sp_k.home - Vector2(reg.size.x / 2.0, reg.size.y)
+				var trect := Rect2(origin + Vector2(used.position.x + lused.position.x, used.position.y + lused.position.y), Vector2(lused.size))
+				for ur in [b_body, b_plate, b_hp, b_icon]:
+					var dx := maxf(ur.position.x - trect.end.x, maxf(0.0, trect.position.x - ur.end.x))
+					var dy := maxf(ur.position.y - trect.end.y, maxf(0.0, trect.position.y - ur.end.y))
+					min_gap = minf(min_gap, maxf(dx, dy))
+		_check("famine_p%d_treasure_clear_b" % phase, min_gap >= 6.0, min_gap)
 	sc.queue_free()
 	await get_tree().process_frame
 
