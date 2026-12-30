@@ -3332,6 +3332,7 @@ const _HORSEMAN_DERIVED_KINDS := ["follow"]
 var _horseman_root_kind := ""
 var _horseman_direct := false
 var _aizen_direct := false
+var _folded_damage := false  # T1005（启封）：从已打出伤害折算的追加／溅射／存伤爆发，跳过 execute_hp_damage 里的二次增减伤
 
 
 func _is_horseman_direct(u: XBattler, skill: Dictionary) -> bool:
@@ -3362,7 +3363,10 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	var prev_hm := _horseman_direct
 	var hm_direct := _is_horseman_direct(u, skill)
 	_horseman_direct = hm_direct
+	var prev_folded := _folded_damage
+	_folded_damage = bool(skill.get("_folded_damage", false)) and XTianqi.active(state)
 	execute_hp_damage(u, t, value, false)
+	_folded_damage = prev_folded
 	_horseman_direct = prev_hm
 	var result := _action_resources.result(t)
 	result.success = true
@@ -3398,7 +3402,10 @@ func qiling_strike(u: XBattler, t: XBattler, skill: Dictionary, raw: float, opts
 	var alive_before := u.is_alive()
 	var r := {"type": "hit", "user": u, "target": t, "skill": skill, "missed": false, "evaded": false, "critical": false,
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
+	var prev_folded := _folded_damage
+	_folded_damage = bool(opts.get("overflow", false)) and XTianqi.active(state)
 	execute_hp_damage(u, t, XTianqiQiling.settle(self, u, t, raw, opts, el, skill), false)
+	_folded_damage = prev_folded
 	var result := _action_resources.result(t)
 	result.success = true
 	r.result = result.duplicate(true)
@@ -4373,10 +4380,13 @@ static func _boss_output_value(u: XBattler, t: XBattler, value: float) -> float:
 ## Game_Action.executeHpDamage（类型 1／3／5），外层到内层：Boss输出→导入平衡→真气（护法减伤、元婴护体，只在战斗中）→ ShieldSystem 护盾吸收、
 ## 击穿后减半 → 吸取取 min(目标 HP) → 扣血；正伤害 onDamage 按扣量充 TP；吸取再给行动者回血。返回实际扣量。
 func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
+	var folded := _folded_damage
+	_folded_damage = false
 	var ql := XTianqiQiling.striking  # 法宝浸染器灵（T599）：器灵这一下跳过只跟出手者有关的几层（专属模块记账、无视护盾、吸血），目标侧、场地规则照过
 	var abyss_seg := XTianqiAbyssWeapons.seg_begin(self, item)  # T931：是不是主段自己那一下（引出的附伤不带招）
 	value = XTusu.book_heal(value)  # 止戈环 executeHpDamage 包装（最外层）：开刃·书的护持治疗 ×hemingRate
-	value = XTianqiXinmoTraits.hp_damage(self, u, t, value, item)  # 天启篇心魔特点（T318）：心魔打我方的整数倍率（在下面各保命之前）
+	if not folded:
+		value = XTianqiXinmoTraits.hp_damage(self, u, t, value, item)  # 天启篇心魔特点（T318）：心魔打我方的整数倍率（在下面各保命之前）
 	value = XTianqiBrandRealm.big_hit(self, t, value)  # 天启篇迎劫境底（T514）：一下超过最大生命一半的部分少受三成（削减在保命之前）
 	value = XTianqiRunewordSigs.hp_damage(self, u, t, value, item)  # T680（2L 铜墙铁壁首次减半／2M 天使庇护下次 -30%，在保命之前）
 	value = XTianqiAbyssWeapons.hp_value(self, u, t, value)  # T932 蝎螯、戾波、默风、拔枪过热（在各保命之前）
@@ -4391,7 +4401,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	var fk_shield = null if ql else XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
 	var prev_aizen_direct := _aizen_direct
 	_aizen_direct = not ql and (not item.is_empty() or _horseman_direct)
-	var out := _execute_hp_damage_ledger(u, t, value, drain, item)
+	var out := _execute_hp_damage_ledger(u, t, value, drain, item, folded)
 	_aizen_direct = prev_aizen_direct
 	XTianqiMaSpar.hit(u, t, out)  # T880 切磋：按打出的数记、马上回满（挂在后续各挂钩之前，斩杀、首领分段看到的是满血）
 	if not ql:
@@ -4410,15 +4420,17 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	return out
 
 
-func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
+func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bool, item := {}, folded := false) -> float:
 	value = XTianqiHorsemen.hp_damage(self, u, t, value)  # 天启四骑士：混子之盾累计、打混子记不服；疫病治疗 −50%
-	value = XTianqiWarAlien.hp_damage(self, u, t, value)  # 天启篇战争线异化：交锋加伤、战意记被打、战狂化形加攻
+	if not folded:
+		value = XTianqiWarAlien.hp_damage(self, u, t, value)  # 天启篇战争线异化：交锋加伤、战意记被打、战狂化形加攻
 	value = XTianqiFamineAlien.hp_damage(self, u, t, value)  # 天启篇饥荒线异化：掠夺者命中夺 MP、TP
 	value = XTianqiPlagueAlien.hp_damage(self, u, t, value, item)  # 天启篇瘟疫线异化：毒腺中毒、混乱者混乱、挑衅者不服与化形群攻减半
 	value = XTianqiDeathAlien.hp_damage(self, u, t, value)  # 天启篇死亡线异化：替身被打倒时换一名我方代它倒下
 	value = XRiftAlien.hp_damage(self, u, t, value)  # 漩涡阶段异化：化形战狂受伤叠攻、毒腺命中附加中毒
-	value = XTianqiRewards.hp_damage(self, u, t, value, item)  # 天启篇奖励：遗物的受伤、出伤、回复与资历
-	value = XTianqiQiyinRule.hp_damage(self, u, t, value)  # 七印祭坛：杀声、献祭、魔塔宝石
+	if not folded:
+		value = XTianqiRewards.hp_damage(self, u, t, value, item)  # 天启篇奖励：遗物的受伤、出伤、回复与资历
+		value = XTianqiQiyinRule.hp_damage(self, u, t, value)  # 七印祭坛：杀声、献祭、魔塔宝石
 	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：单下上限在场地放大之后、段底锁和护盾之前
 	value = XTianqiQiyinDragonRun.hp_damage(self, t, value)  # 七首之龙：一次行动最多打到本段底
 	value = XGuyu.hp_damage(t, value)  # 护盾账本 executeHpDamage 包装（最外层）：账本先吸收；谷雨记本回合我方受伤（受伤压力）

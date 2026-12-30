@@ -388,7 +388,9 @@ class Cheng:
 			if XTianqiWeakMarks.take(logic, a, "w55", t) and sum > 0.0:
 				var v := minf(floorf(sum * (100 + XTianqiWeakB2A.pi("w55", "bonus_pct")) / 100.0), XTianqiWeakB2A.burst_cap(logic, a, t))
 				logs.append(XTianqiWeakB2A._say("破伤风射线：%s 的伤口炸开！" % XTianqiWeakB2A._name(t)))
-				logs.append(logic.horseman_strike(a, t, XDB.rec("Skills", XTianqiWeakB2A.pi("w55", "ray")), v, false))
+				var sk: Dictionary = XDB.rec("Skills", XTianqiWeakB2A.pi("w55", "ray")).duplicate()
+				sk["_folded_damage"] = true
+				logs.append(logic.horseman_strike(a, t, sk, v, false))
 			if XTianqiWeakAffix.legal(logic, t) and t.is_state_affected(XTianqiWeakB2A.pi("w55", "state")):
 				XTianqiWeakMarks.put(logic, a, "w55", t, XTianqiWeakB2A.pi("w55", "turns"))
 		return logs
