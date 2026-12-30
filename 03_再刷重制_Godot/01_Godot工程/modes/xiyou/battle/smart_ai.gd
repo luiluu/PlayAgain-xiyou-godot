@@ -1707,6 +1707,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			buffs += float(r.buffs)
 		score += eval_core().buff_adjust(buffs if for_all(d) else float(best.buffs), bool(ctx.get("bigReady", false)), float(ctx.get("buffScale", 1.0)))
 	var main_pick = null
+	var merged_ex := false
 	if not item and for_all(d) and not random and for_opponent(d) and dmg_type in [1, 5] and XTianqiSkills.splits(rec):
 		# T642 天启篇全体招主副分算：上面每位都按主目标估；改成每位吃副伤、再加上「挑一位吃主伤」多出来的收益最大的那位，它就是主目标
 		var gain := -INF
@@ -1717,7 +1718,16 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			if float(r.hitScore) - sub_score > gain:
 				gain = float(r.hitScore) - sub_score
 				main_pick = r.target
-		score = total + maxf(0.0, gain)
+		var ex_sp := _tq_extra_per_foe(rec, main_pick if main_pick != null else ctx.foes[0], ctx.foes)
+		if ex_sp.is_empty():
+			score = total + maxf(0.0, gain)
+		else:
+			# T1003（P3-2）：追击与主招先合成每敌总伤再折分，避免主招已打死的敌人追击再拿一份分
+			score = 0.0
+			for r in rows:
+				var base_d := float(r.hitDamage) if is_same(r.target, main_pick) else float(r.hitDamage) * XTianqiSkills.sub_ratio(actor, r.target, rec)
+				score += float(r.score) - float(r.hitScore) + damage_utility(r.target, base_d + float(ex_sp.get(r.target, 0.0)), ctx.foes, ctx)
+		merged_ex = true
 	if random:
 		var weight_sum := 0.0
 		for t in targets:
@@ -1725,18 +1735,25 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		if weight_sum <= 0.0:
 			weight_sum = targets.size()
 		var n := maxf(1.0, prayer_n if prayer_n > 0 else num_targets(d))
+		var ex_rand := {} if (item or not for_opponent(d) or not dmg_type in [1, 5]) else _tq_extra_per_foe(rec, ctx.foes[0], ctx.foes)
 		var weighted := 0.0
 		for i in targets.size():
 			var w := maxf(0.0, targets[i].tgr) / weight_sum
 			var r: Dictionary = rows[i]
 			weighted += (r.score - r.hitScore) * (1.0 - pow(1.0 - w, n))
-			if r.hitDamage > 0.0:
-				weighted += damage_utility(targets[i], r.hitDamage * n * w, ctx.foes, ctx)
+			var tot_d := float(r.hitDamage) * n * w + float(ex_rand.get(targets[i], 0.0))
+			if tot_d > 0.0:
+				weighted += damage_utility(targets[i], tot_d, ctx.foes, ctx)
 		score = weighted * 0.9
-	if not item and for_opponent(d) and dmg_type in [1, 5] and (for_all(d) or for_random(d) or seq_all):
-		var ex_all := _tq_extra_per_foe(rec, main_pick if main_pick != null else ctx.foes[0], ctx.foes)
-		for o in ex_all:
-			score += damage_utility(o, float(ex_all[o]), ctx.foes, ctx)
+		merged_ex = true
+	if not merged_ex and not item and for_opponent(d) and dmg_type in [1, 5] and (for_all(d) or seq_all):
+		var ex_all := _tq_extra_per_foe(rec, ctx.foes[0], ctx.foes)
+		if not ex_all.is_empty():
+			# T1003（P3-2）：普通全体／seq_all 同样把追击合进每敌总伤再折分
+			for r in rows:
+				var ex_v := float(ex_all.get(r.target, 0.0))
+				if ex_v > 0.0:
+					score += damage_utility(r.target, float(r.hitDamage) + ex_v, ctx.foes, ctx) - float(r.hitScore)
 	if p.has("ongoingSkill") and not ctx.get("noSetup", false):
 		var ongoing := XDB.rec("Skills", int(p.ongoingSkill))
 		for t in (ctx.foes if not ongoing.is_empty() else []):
@@ -1746,10 +1763,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	score *= cost_multiplier(rec, item)
 	var self_stun := 0 if item else _self_stun_turns(actor, rec)
 	if self_stun > 0 and for_opponent(d) and not ctx.foes.is_empty():
-		var foe_hp := 0.0
-		for o in ctx.foes:
-			foe_hp += float(o.hp) + shield_points(o)
-		if total_damage(rec, ctx.foes, d) < foe_hp:
+		var clear_main: XBattler = main_pick if main_pick != null else (null if (for_all(d) or random) else best.target)
+		if not _clears_all_foes(rec, d, ctx.foes, clear_main, splash, seq_r, seq_all):
 			score /= float(1 + self_stun)
 	if p.get("holdInLongFight", false) and ctx.longFight and not ctx.urgent:
 		score = 0.0
@@ -1763,6 +1778,57 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	if p.has("prepareTarget"):
 		out.prepare = p.prepareTarget.bind(best.target, ctx, self)  # 选中这个候选时再记（原版记在各候选自己的 action 上）
 	return out
+
+
+## T1003（P3-3）：逐个敌人判断这一招能否击杀全部活敌（血量悬殊时总伤够但没打死每一只不算清场）
+func _clears_all_foes(rec: Dictionary, d: Dictionary, foes: Array, main_t: XBattler, splash: float, seq_r: float, seq_all: bool) -> bool:
+	if foes.is_empty() or not for_opponent(d):
+		return false
+	var dmg_type := int(rec.get("damage", {}).get("type", 0))
+	var entry := tq_on() and TQ_ENTRY_SKILLS.has(int(rec.get("id", 0)))
+	if not (dmg_type in [1, 5] or entry):
+		return false
+	var ref_main: XBattler = main_t if main_t != null else foes[0]
+	var tq_ex := _tq_extra_per_foe(rec, ref_main, foes) if dmg_type in [1, 5] else {}
+	if for_random(d):
+		var weight_sum := 0.0
+		for o in foes:
+			weight_sum += maxf(0.0, o.tgr)
+		if weight_sum <= 0.0:
+			weight_sum = foes.size()
+		var n := maxf(1.0, num_targets(d))
+		for o in foes:
+			var w := maxf(0.0, o.tgr) / weight_sum
+			var dmg := (tq_entry_damage(o, rec) if entry else expected_damage(actor, o, rec)) * n * w + float(tq_ex.get(o, 0.0))
+			if dmg < float(o.hp) + shield_points(o):
+				return false
+		return true
+	if for_all(d) or seq_all:
+		var splits := dmg_type in [1, 5] and XTianqiSkills.splits(rec)
+		for o in foes:
+			var base := tq_entry_damage(o, rec) if entry else expected_damage(actor, o, rec)
+			if splits and not is_same(o, ref_main):
+				base *= XTianqiSkills.sub_ratio(actor, o, rec)
+			if base + float(tq_ex.get(o, 0.0)) < float(o.hp) + shield_points(o):
+				return false
+		return true
+	var j_all := _jingliu_all_ratio(actor, rec) if dmg_type in [1, 5] else 0.0
+	var eff_splash := maxf(splash, maxf(_jingliu_gap_splash(actor, ref_main, rec), maxf(j_all, seq_r))) if dmg_type in [1, 5] else 0.0
+	var has_gear := dmg_type in [1, 5] and not _gear_plan(actor, rec).is_empty()
+	for o in foes:
+		var dmg := 0.0
+		if is_same(o, ref_main):
+			var base := tq_entry_damage(o, rec) if entry else expected_damage(actor, o, rec)
+			dmg = base * (1.0 + j_all) + float(tq_ex.get(o, 0.0))
+		else:
+			if has_gear:
+				dmg += gear_add(actor, ref_main, o, rec, true)
+			if eff_splash > 0.0:
+				dmg += expected_damage(actor, o, rec) * eff_splash
+			dmg += float(tq_ex.get(o, 0.0))
+		if dmg < float(o.hp) + shield_points(o):
+			return false
+	return true
 
 
 ## T703（Kyo 12-05，T699 诊断）：天启篇饿狼星空的「模式：拳一」10262 本身没伤害、恒 0 分，智能选招从来不放，
