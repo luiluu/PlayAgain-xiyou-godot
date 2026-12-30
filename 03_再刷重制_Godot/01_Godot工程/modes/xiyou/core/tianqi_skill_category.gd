@@ -1804,7 +1804,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	if cd_real > 0:  # 冷却照实际生效的写；旧说明多半没提，提了的也常是原版的数
 		cost_val = _prx("　?(?:冷却 [^　]*回合|每场(?:限 1 次|一次))").sub(cost_val, "", true).strip_edges()
 		if cd_real >= ONCE_COOLDOWN:
-			cost_val += ("　" if cost_val != "" else "") + "每场一次"
+			cost_val += ("　" if cost_val != "" else "") + "每场限 1 次"
 			cd_val = ""
 		else:
 			cd_val = "%d 回合" % cd_real

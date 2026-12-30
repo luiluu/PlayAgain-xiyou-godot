@@ -937,7 +937,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     spot = [
         ('物攻四阶极', x.line('atk', 4, 'perfect'), '天·物攻 +8%'),
         ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '玄·伤害 +12%'),
-        ('再动四阶极', x.line('reaction', 4, 'perfect'), '天·〔稀有〕每回合有 15% 概率多行动一次'),
+        ('再动四阶极', x.line('reaction', 4, 'perfect'), '天·〔稀有〕每回合 15% 概率额外行动 1 次'),
         ('全能光环四阶极', x.line('aura_versatile', 4, 'perfect'), '天·全队·八项属性 +6%'),
         ('连击', x.line('combo', 4, 'perfect'), '〔稀有〕攻击速度 +100%'),
         ('暴怒四阶普通', x.line('aura_fury', 4, 'normal'), '全队·暴击率 +3%，爆伤 +6%'),
@@ -949,10 +949,10 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
     ls_dt = x.detail('lifesteal', 4, 'perfect')
-    check('吸血写出每段 10% 上限、后续段 25%、群体三分之一（T978）', all(w in ls_dt for w in ('至多回复最大生命的 10%', '普攻首段全额', '按 25%', '群体再按三分之一')), ls_dt)
+    check('吸血写出每段 10% 上限、后续段 25%、群体三分之一（T978）', all(w in ls_dt for w in ('每段上限最大生命 10%', '普攻首段全额', '按 25%', '群体再按 1/3')), ls_dt)
     for v, w in (('zhan', '战技回响'), ('mo', '魔法回响')):  # T978：再释放拆成两种回响
         check('回响短行 ' + w, x.line('recast', 4, 'perfect', {'variant': v}).endswith(w + ' +15%'), x.line('recast', 4, 'perfect', {'variant': v}))
-    check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
+    check('破绽写出持续 2 回合、同一目标只有一层', '2 回合' in x.detail('expose', 4, 'normal') and '上限 1 层' in x.detail('expose', 4, 'normal'))
     check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
     check('连击说明不写阶和成色', (x.detail('combo', 4, 'perfect').splitlines() or [''])[0] == '传说词条', x.detail('combo', 4, 'perfect'))
