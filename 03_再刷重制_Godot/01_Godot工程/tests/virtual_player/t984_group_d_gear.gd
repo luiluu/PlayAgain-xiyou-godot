@@ -257,7 +257,8 @@ func _gear_turns_dpt(s: XState, a: XActor, key: String, cast_sid: int, sd_s: Str
 		var t = lg.enemies.filter(func(x): return not x.hidden)[0]
 		if elem >= 0:
 			t.added_params[7] = -1e9  # T943：敌人幸运压到最低，写着必挂的真的必挂
-		for _i in mini(10, n_rounds):
+		for i in mini(10, n_rounds):
+			lg.turn = i + 1  # 不走整套回合开场，回合号要自己推：一直停在 0，默风每一下都算静默（减半），「每回合一次」的深渊特效都不触发（返修 3）
 			a.hp = a.mhp
 			a.mp = a.mmp
 			t.hp = t.mhp
@@ -351,7 +352,7 @@ func _cast_avg(s: XState, a: XActor, snap: Dictionary, sid: int, troop_id: int, 
 
 func _row(suite_name: String, key: String, on_v: float, off_v: float, cap_line: float, denom_mode: String, plain_on := -1.0, plain_off := -1.0, extra := {}) -> Dictionary:
 	var ratio := snappedf(on_v / maxf(1.0, off_v), 0.001)
-	var over := ratio > cap_line
+	var over := ratio > cap_line + 0.0005  # 倍率留三位；正好压在线上（1.150）不因浮点尾差算超线
 	var suggest := snappedf(cap_line / maxf(0.001, ratio), 0.001) if over else 1.0
 	var r := {
 		"suite": suite_name, "key": key, "seed": seed_num,
