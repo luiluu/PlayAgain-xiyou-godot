@@ -60,7 +60,7 @@ TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
 PLAN = [
     {'group': 'A', 'name': 't890-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
     {'group': 'A', 'name': 't890-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
-    {'group': 'B', 'name': 't890-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '36 名代表人 × 28／31／36 层首领实战、吸血、分源护盾'},
+    {'group': 'B', 'name': 't890-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
     {'group': 'B', 'name': 't890-b-extra', 'subs': B_EXTRA, 'seeds': '1-5', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
     {'group': 'C', 'name': 't890-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
     {'group': 'D', 'name': 't890-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},

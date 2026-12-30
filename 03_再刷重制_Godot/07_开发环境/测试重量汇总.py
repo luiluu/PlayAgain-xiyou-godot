@@ -58,7 +58,7 @@ def bundle():
         b = lambda suite, diff, case, focus, floor, dpt, **kw: {
             'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'line': 'war', 'won': diff == 'lianyu', 'lost': False, 'turns': 10 + sd, 'hp0': 7344000, 'left': 0.0, 'deaths': 0,
             'focus_dpt': n(dpt), 'team_dpt': n(200000), 'heal_per_turn': 100, 'lifesteal_per_turn': 30, 'lifesteal_raw_per_turn': 30, 'shield_turns': 3, 'self_team_shield_turns': 4, 'total_shield_turns': 9,
-            'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {'1': 9}, 'casts': {'1:1': 9}, 'ms': 900, **base, **kw}
+            'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {str(focus or 1): 9}, 'casts': {'1:1': 9}, 'ms': 900, **base, **kw}
         out['B'][sd] = {'group': 'B', **head, 'rows': [
             b('rep', 'lianyu', 'a168', 168, 28, 120000), b('rep', 'lianyu', 'a171', 171, 28, 90000 if sd == 1 else 150000), b('t945', 'jiusi', 't945_j_t0', 0, 28, 0), b('shield', 'lianyu', 'sh176', 176, 28, 50000)]
             + [b('nanoha2x2', 'lianyu', 'n108_g1400_500_p%d' % ph, 108, 28, 110000 + ph * 100, grow_mp=1400, grow_hp=500, phoenix_pct=ph, phoenix_turns=10 + sd) for ph in (10, 5)]}
@@ -556,6 +556,17 @@ def test_low_and_support():
     assert not {30, 168} & set(listed), listed
     by = {x['actor']: x for x in res['support_actors']}
     assert sorted(by) == [30, 168] and by[30]['b_rows'] == 0 and by[30]['heal_per_turn'] is None and by[168]['max_shield'] == 900 and '| 30 | 弱者 |' in md.split('### 4.3')[1] and '没量' in md
+    # 首领实战：纯辅整场 0 伤害不算坏，一次没行动才算；不混进调怪分格；判不准看治疗；增益＝队友伤害÷直伤代表人场次里的队友
+    each(docs, 'B', 'rows', case('a168'), lambda r: {**r, 'focus_dpt': 0})
+    res = judge(docs, man)
+    row = next(x for x in res['support_actors'] if x['actor'] == 168)
+    cell = res['for_t608_foe_tune']['boss_by_cell']['rep|lianyu|28']
+    assert res['ok'] and row['mates_ratio'] > 1.5 and row['win_rate'] == 1.0 and '队友伤害倍数' in SUM.render_md(res) and cell['n'] == 2 and cell['focus_dpt_median'] > 0
+    assert not any(x['actor'] == 168 for x in res['borderline_need_more_seeds']['group_b'])
+    docs['B'][1]['rows'][0]['heal_per_turn'] = 900
+    assert any(x['actor'] == 168 for x in judge(docs, man)['borderline_need_more_seeds']['group_b'])
+    each(docs, 'B', 'rows', case('a168'), lambda r: {**r, 'acts': {'1': 9}})
+    assert [x['field'] for x in judge(docs, man)['anomalies']['bad_values']] == ['acts']
     each(docs, 'A', 'rows', actor(30), scale(1 / 4000))
     assert any(x['id'] == 'actor:30' for x in judge(docs, man)['anomalies']['unit_suspect_rows'])
     assert BENCH.build_manifest()['support'] == [16, 31, 34, 40, 44, 56, 81, 117]  # 93、162、71 职业表也是空的，但改写表里全是直伤招
@@ -576,7 +587,7 @@ def test_split():
         assert sum(max(n for bb, ln, _, n in lanes if (bb, ln) == (b, lane)) for lane in {x[1] for x in lanes if x[0] == b}) <= CLOUD.MAX_SHARDS
     man = BENCH.build_manifest()
     assert len(man['rows']['A']) == len(ids) == 156 and man['rows']['A']['actor:1'] == '1-10'
-    assert sum(k.startswith('rep|') for k in man['rows']['B']) == 36 * 3 and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
+    assert sum(k.startswith('rep|') for k in man['rows']['B']) == 44 * 3 and all('rep|lianyu|a%d@f28' % a in man['rows']['B'] for a in man['support']) and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
     assert sum(k.startswith('abyss28:') for k in man['rows']['D']) == 28 and all(man['rows'].values())
     assert len([k for k in man['rows']['C'] if k.startswith('abyss6:')]) == 18 and 'b3b:b3b_89_guard' in man['rows']['C'] and man['base_damage'] > 0
     print('PASS 拆片、时限、全量清单')

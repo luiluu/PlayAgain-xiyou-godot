@@ -70,15 +70,9 @@ func _weapon_for(a: XActor) -> String:
 	var picked := "staff" if id == 85 else super._weapon_for(a)
 	if LIANYU_WEAPONS.has(id):
 		return picked
-	var mat := false
-	var atk := false
-	for sp in XTianqiSkills.data().get("skills", {}).values():
-		if sp is Dictionary and int(sp.get("actor", -1)) == id and sp.get("damage") is Dictionary and not sp.has("heal"):
-			var w: Dictionary = sp.damage.get("stats", {})
-			var lean := float(w.get("mat", 0.0)) - float(w.get("atk", 0.0))
-			mat = mat or lean > 0.0
-			atk = atk or lean < 0.0
-	if mat == atk or mat == (picked in ["staff", "book"]):
+	var lean: int = D271.attack_lean(id)
+	var mat := lean > 0
+	if lean == 0 or mat == (picked in ["staff", "book"]):
 		return picked
 	var wtypes := a.traits_set(51)
 	for t in XTianqiQiyinGear.weapon_types():

@@ -293,7 +293,11 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 if len(vals) > 1:
                     anomalies['bad_values'].append({'table': name, 'id': rid, 'field': field, 'value': '几个种子写得不一样：' + '、'.join(vals)})
                     contaminated.add((name, rid))
-            if name == 'B' and rs[0]['focus'] > 0 and rs[0]['suite'] != 'shield' and all(r['focus_dpt'] == 0 for r in rs):  # 单场打不出伤害可能是真的，一个种子都没有就不是；护盾专项的人可以整场只上盾
+            if name == 'B' and rs[0]['focus'] in manifest['support']:  # 纯奶纯辅本来就可以不打伤害，只看动没动过手
+                if all(not r['acts'].get(str(r['focus'])) for r in rs):
+                    anomalies['bad_values'].append({'table': name, 'id': rid, 'field': 'acts', 'value': '所有种子都没行动过'})
+                    contaminated.add((name, rid))
+            elif name == 'B' and rs[0]['focus'] > 0 and rs[0]['suite'] != 'shield' and all(r['focus_dpt'] == 0 for r in rs):  # 单场打不出伤害可能是真的，一个种子都没有就不是；护盾专项的人可以整场只上盾
                 anomalies['bad_values'].append({'table': name, 'id': rid, 'field': 'focus_dpt', 'value': '所有种子都是 0'})
                 contaminated.add((name, rid))
     a_rows_with_tier = [(name, r) for name in ('A', 'A_5777') for _, doc in docs if str(doc.get('group', '')).upper() == 'A' and isinstance(doc.get(TABLES[name][0]), list)
@@ -414,6 +418,12 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     borderline_a = []
     very_low = []
     support_rows = []
+    mates_dpt = lambda r: r['team_dpt'] - r['focus_dpt']
+    mates_base = collections.defaultdict(list)  # 直伤代表人的队友在同一层每回合打多少，纯辅的增益跟它比（队友是同一套人）
+    for r in group_b_rows:
+        if r['suite'] == 'rep' and r['focus'] not in support:
+            mates_base[r['floor']].append(mates_dpt(r))
+    mates_base = {fl: median_or_none(v) for fl, v in mates_base.items()}
     for aid_s, info in actors_summary.items():
         t = info['tier']
         tmed = tier_medians.get(t, {}).get('peak_median')
@@ -425,6 +435,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         if info['support']:
             b_rs = [r for r in group_b_rows if r['focus'] == info['actor']]
             support_rows.append({'actor': info['actor'], 'tier': t, 'peak_wan': pk_wan, 'attack_peak_wan': info['attack_peak_wan'], 'b_rows': len(b_rs), 'contaminated': info['contaminated'],
+                                 'win_rate': round(sum(r['won'] for r in b_rs) / len(b_rs), 3) if b_rs else None,
+                                 'mates_ratio': median_or_none([round(mates_dpt(r) / mates_base[r['floor']], 3) for r in b_rs if mates_base.get(r['floor'])]),
                                  **{k: median_or_none([r[k] for r in b_rs]) for k in ('heal_per_turn', 'max_shield', 'self_team_shield_turns', 'team_dpt')}})
             continue
         if pk_wan is not None and (pk_wan < lo_w * LOW_BAND or (tmed and pk < tmed * LOW_REL)):
@@ -500,7 +512,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         df = str(r.get('diff', 'lianyu'))
         fl = int(r.get('floor', 0) or 0)
         cell = f'{st}|{df}|{fl}'
-        boss_by_cell[cell].append(r)
+        if r['focus'] not in support:  # 纯奶纯辅坐的是输出位，混进来会把调怪用的胜率和伤害中位拉低；他们在 4.3 节单列
+            boss_by_cell[cell].append(r)
         if st == 'rep' and int(r.get('focus', 0) or 0) > 0:
             boss_rep_by_actor[int(r['focus'])].append(r)
         elif st == 'shield':
@@ -626,7 +639,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     for r in group_b_rows:
         by_b[TABLES['B'][2](r)].append(r)
     for rid, rs in sorted(by_b.items()):
-        k = 'focus_dpt' if int(rs[0].get('focus') or 0) > 0 else 'team_dpt'
+        focus = int(rs[0].get('focus') or 0)
+        k = 'heal_per_turn' if focus in support else 'focus_dpt' if focus > 0 else 'team_dpt'
         u = unclear([r.get(k) for r in rs])
         if u:
             borderline_b.append({'suite': rs[0].get('suite'), 'id': rid, 'actor': int(rs[0].get('focus') or 0), 'floor': rs[0].get('floor'), **u})
@@ -828,16 +842,18 @@ def render_md(s):
             lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {fmt_val_err(o['peak_wan'], o['peak_wan_err_95'], '万')} | {o['tier_median_wan']}万 | {o['ratio']}× | {o['side']} | {'有缺陷' if o['contaminated'] else '正常'} |")
     lines.append('')
 
-    lines.append('### 4.3 无直伤技（纯奶、纯辅；不进档位中位、不判线、不判离群，看治疗护盾）')
+    lines.append('### 4.3 无直伤技（纯奶、纯辅；不进档位中位、不判线、不判离群，看治疗、护盾、增益）')
     lines.append('')
     if not s['support_actors']:
         lines.append('- 这批没有。')
     else:
-        lines.append('| 角色ID | 档位 | 单招等效万 | 普攻等效万 | 首领实战场次 | 每回合治疗 | 自己盾峰值 | 全队有自己盾回合 | 全队每回合伤害 |')
-        lines.append('|---:|---|---:|---:|---:|---:|---:|---:|---:|')
+        lines.append('| 角色ID | 档位 | 单招等效万 | 普攻等效万 | 首领实战场次 | 胜率 | 每回合治疗 | 自己盾峰值 | 全队有自己盾回合 | 队友伤害倍数 | 全队每回合伤害 |')
+        lines.append('|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
         for o in s['support_actors']:
             cell = lambda k: '没量' if o[k] is None else o[k]
-            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']}万 | {o['attack_peak_wan']}万 | {o['b_rows']} | {cell('heal_per_turn')} | {cell('max_shield')} | {cell('self_team_shield_turns')} | {cell('team_dpt')} |")
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']}万 | {o['attack_peak_wan']}万 | {o['b_rows']} | {cell('win_rate')} | {cell('heal_per_turn')} | {cell('max_shield')} | {cell('self_team_shield_turns')} | {cell('mates_ratio')} | {cell('team_dpt')} |")
+        lines.append('')
+        lines.append('- 队友伤害倍数（增益）：同一套队友、同一层，队友每回合伤害 ÷ 直伤代表人场次里队友的中位；1 表示没带来增益。')
     lines.append('')
 
     lines.append('## 五、首领实战分格汇总（组 B：按 难度＋专项＋楼层 分格，供 T608 调怪）')
