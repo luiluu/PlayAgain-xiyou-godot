@@ -1,0 +1,27 @@
+{
+ "sha": "0c96429b68c4638aa72b53510e73fd2c61a1a171",
+ "branch": "ci/batch/qifeng-1230d",
+ "mode": "affected",
+ "base": "c32ab66f7b957f6f5a196170c3fe6f9c39a3ec09",
+ "passed": true,
+ "scenes": 6,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 141.6,
+ "testSeconds": 242,
+ "generatedRef": "refs/ci/generated/batch/qifeng-1230d",
+ "generatedCommit": "536796697d7404fe31cd8b42f17dbe67be207c1a",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52808641321",
+ "sceneNames": [
+  "tianqi_qiling.tscn",
+  "tianqi_qiling_words.tscn",
+  "xiyou_fabao_rework.tscn",
+  "xiyou_t955_debuff_terms.tscn",
+  "xiyou_t977_tail_guards.tscn",
+  "xiyou_tianqi_breaker.tscn"
+ ],
+ "time": "2026-12-30T18:12:00+00:00"
+}
