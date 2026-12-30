@@ -258,7 +258,7 @@ func _fire(logic, a: XActor, sk: Dictionary):
 			return [logic.execute(a, sk, logic.enemies[0], true), XTianqiFukong.finish(logic, a, sk)]  # 收尾归主行动管，execute 不带
 		10640, 10641:  # 茈：苍印、赫印各 1，凑成 1 对
 			XGojo.temp(a).merge({"blue": 1, "red": 1, "last": "blue" if id == 10640 else "red"}, true)
-	return logic.execute(a, sk, logic.enemies[0], true)
+	return logic.execute(a, sk, logic.enemies[0], not a.is_attack(sk))  # T977：被强制普攻固定 1 套不吃攻速，主动普攻（如 10720/10556）须走非强制通路
 
 
 func _cast(st: XState, a: XActor, sk: Dictionary, troop: int, n: int) -> Array:

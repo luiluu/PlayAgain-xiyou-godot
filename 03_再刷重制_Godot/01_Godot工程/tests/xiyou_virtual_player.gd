@@ -168,6 +168,99 @@ func _check_guard_regressions() -> void:
 	b.free()
 
 
+## 走线自己的判法（T988 返修）：停机的那层要有断点；福利漏发、只重复给精魂或积分都要报
+func _check_walk_rules() -> void:
+	for stop in ["第 1 层找不到守层者（地图 5 一带逛了三轮）", "时间用完", "通关"]:
+		var w = WALK.new()
+		w.line = "famine"
+		w._floor = 1
+		w._open_row(XState.current)
+		w.climb_stop = stop
+		if stop == "通关":
+			w.milestones["line_cleared"] = 1
+		var rep: Dictionary = w.report()
+		var row: Dictionary = rep.walk.rows[0]
+		var want := 0 if stop == "通关" else 1
+		_check("walk_stop_logged_" + stop.left(4), rep.walk.issues.size() == want and int(row.issues) == want and row.get("passed") == (want == 0), [rep.walk.issues, row])
+		w.free()
+	var full := {"gold": 5000000, "points": 4500, "2530": 20, "2201": 26}
+	for c in [["ok", full, {}, []], ["none", {}, {}, ["没给"]], ["no_points", {"gold": 5000000, "2530": 20, "2201": 26}, {}, ["没给"]],
+			["gold_twice", full, {"gold": 5000000}, ["重复给"]], ["points_twice", full, {"points": 4500}, ["重复给"]]]:
+		var w = WALK.new()
+		if not w.has_method("_judge_welfare"):
+			_check("walk_welfare_" + c[0], false, "没有这个判法")
+		else:
+			w._judge_welfare([101, "开局补给"], c[1])
+			w._judge_welfare([101, "开局补给"], c[2])
+			_check("walk_welfare_" + c[0], w.issues.map(func(x): return x.kind) == c[3], w.issues)
+		w.free()
+
+
+## 合批 1230a 交叉断言 ②（T976 × T988）：拆门后走线机器人从大厅真走塔门进 20 层，直传地图 116（不遇 453 门卫）打赢守层者 456 过层，钱包首胜到手且自动上锁
+func _check_walk_f20_cross() -> void:
+	const Kit := preload("res://tests/lib/tq_save_kit.gd")
+	var prev_dir := XSave.dir_override
+	var prev_cfg := XConfig.path_override
+	var sub_dir := "user://test_virtual_player_f20_%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(sub_dir))
+	XSave.dir_override = sub_dir
+	XConfig.path_override = sub_dir.path_join("options.json")
+	XConfig._loaded_path = ""
+	XConfig.whisper_mark("rift1")
+	XConfig.whisper_mark("rift2")
+	XConfig.whisper_mark("rift3")
+	XConfig.whisper_mark("rift4")
+	for i in range(1, XSave.SLOTS + 1):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(XSave.path(i)))
+	var s: XState = Kit.new_game("xunchang", "war")
+	s.map_id = 4
+	s.x = 14
+	s.y = 25
+	s.set_variable(20, 20)
+	s.self_switches["4,22,A"] = true
+	s.flags.tianqi["draws"] = 6
+	XTianqiRewards.grant_seal(s, "war", "opening")
+	XTianqiRewards.grant_seal(s, "war", "apostle10")
+	XSave.save(1)
+
+	var w: VP = WALK.new()
+	w.setup_walk("war", true, [])
+	w.rng_seed = 20261230
+	w.max_ticks = 8000
+	w.settle_ticks = 2000
+	w.goals = ["floor_20_cleared"]
+	w.resumed_from = "floor_20_cross.json"
+	w._story_seen.append("opening")
+	get_tree().root.add_child(w)
+	var entered := GameApp.enter_mode("xiyou")
+	var rep: Dictionary = await w.run()
+	var st := XState.current
+	var rows20: Array = rep.walk.rows.filter(func(r): return int(r.floor) == 20)
+	var row20: Dictionary = rows20[0] if not rows20.is_empty() else {}
+	var f20_issues: Array = rep.walk.issues.filter(func(x): return int(x.floor) == 20)
+	var wallets: Array = XTianqi.all_gear(st).filter(func(g): return g is Dictionary and str(g.get("kind", "")) == "armor" and int(g.get("base", 0)) == XTianqiDrop.WALLET) if st != null else []
+	var f20_maps: Array = row20.get("maps", [])
+	var f20_troops: Array = (row20.get("battles", []) as Array).map(func(b): return int(b.troop))
+	_check("walk_f20_cleared_no_gate",
+		entered and rep.aborted == "" and rep.milestones.has("floor_20_cleared")
+		and f20_issues.is_empty() and bool(row20.get("passed", false)) and int(row20.get("errors", 0)) == 0
+		and st != null and int(st.variable(20)) == 21
+		and f20_maps.has(WALK.FLOOR20_MAP) and not f20_troops.has(WALK.GATE_TROOP) and f20_troops.has(456),
+		[rep.aborted, rep.climb_stop, f20_issues, row20, int(st.variable(20)) if st != null else -1])
+	_check("walk_f20_wallet_first_and_locked",
+		st != null and XTianqiDrop.wallet_claimed(st) and wallets.size() == 1 and XItemMarks.is_locked(st, wallets[0]),
+		[XTianqiDrop.wallet_claimed(st) if st != null else false, wallets.size(), wallets[0].get("name", "") if not wallets.is_empty() else ""])
+	w.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for i in range(1, XSave.SLOTS + 1):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(XSave.path(i)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(XConfig.path_override))
+	XSave.dir_override = prev_dir
+	XConfig.path_override = prev_cfg
+	XConfig._loaded_path = ""
+
+
 func _run() -> void:
 	var free: bool = OS.get_cmdline_user_args().has("--vp-free")
 	var walk_line := _arg("--vp-line")   # T976 走线：--vp-line=war|death|plague|famine，--vp-real 真打，--vp-lose=opening,10,35
@@ -326,6 +419,9 @@ func _run() -> void:
 	else:
 		await _check_spend_rules(climb)
 		_check_guard_regressions()
+		_check_walk_rules()
+		if not climb:
+			await _check_walk_f20_cross()
 	# 报告：给了 --vp-out 就写文件；摘要总是打印
 	if bot.out_dir != "":
 		var f := FileAccess.open(bot.out_dir.path_join("report.json"), FileAccess.WRITE)

@@ -595,7 +595,7 @@ static func after_action(logic, u, skill: Dictionary) -> Array:
 		return []
 	var logs := []
 	var pd := _relic_p(u, "death")
-	if not pd.is_empty() and int(skill.get("id", 0)) != u.attack_skill_id() and not XTianqiAttackLine.is_form(u, int(skill.get("id", 0))) and int(skill.get("id", 0)) != 2 \
+	if not pd.is_empty() and int(skill.get("id", 0)) != u.attack_skill_id() and not XTianqiAttackLine.is_form(u, int(skill.get("id", 0))) and int(skill.get("id", 0)) != 2 and not logic.unleashed(u) \
 			and int(f.extra_turn.get(u, -1)) != int(logic.turn):
 		f.extra_turn[u] = int(logic.turn)
 		if logic._float("tq_relic_death") < float(pd.extra_attack_chance) / 100.0:

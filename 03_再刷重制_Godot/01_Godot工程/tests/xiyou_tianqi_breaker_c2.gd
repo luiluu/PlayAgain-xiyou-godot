@@ -738,7 +738,7 @@ func _r1_p1_regressions() -> void:
 	var a: XActor = s.members()[0]
 	var ally: XActor = s.members()[1]
 	_wear(s, a, "guanyue")
-	a.learn_skill(5162)  # T826：保留 5162 逆天难 5% AgainUseAll（原 2071 战神已换伤移除）
+	a.learn_skill(5506)  # T978：5162 逆天难改仅魔法回响（AgainUseMf），改用保留 AgainUseAll:5 的 5506 梦寻秘境测战技回退通路
 	a.refresh_passive()
 	var lg := _fight(s)
 	lg.start_turn()

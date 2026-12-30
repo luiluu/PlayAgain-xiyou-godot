@@ -58,7 +58,10 @@ def cell(walk, floor):
     bad = [i for i in walk['issues'] if int(i['floor']) == floor]
     if bad:
         return '✗ ' + '、'.join(sorted({KINDS[int(i['code'])] for i in bad}))
-    return '✓' if rows else '—'
+    if not rows:
+        return '—'
+    # 停在这一层没过去的不画勾；旧结果没有 passed 就看 end（云端去掉了中文，两样都没有时只能看断点）
+    return '✓' if any(r.get('passed', r.get('end', '过层') in ('过层', '通关')) for r in rows) else '✗ 没过'
 
 
 def table(walks):

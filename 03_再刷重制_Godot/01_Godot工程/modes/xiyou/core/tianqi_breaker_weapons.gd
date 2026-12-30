@@ -212,10 +212,8 @@ static func fx_all(a, code: String) -> Array:
 ## T838（D469，Kyo 12-17 事项 73；T687 二次复量第 7 件）：斩风「攻击次数 +1」多打的那一下只打一半（damage_ops 2b）；
 ## 钝锋暴击率转增伤上限 +25% → +15%（灰印下压低输出）。其余破印兵器不动（沉铁剑同名效果照旧 25）。
 ## false＝回退（说明读档时按开关重写，refresh_desc）
-static var ZHANFENG_HALF_HIT := true
 static var DUNFENG_CRIT_CAP := true
 const T838_FX := {"dunfeng": {"crit_to_dmg": {"max": 15}}}
-const T838_HALF := 0.5
 const T838_DESC := {
 	"zhanfeng": ["攻击次数 +1（装备攻次合计上限 +1）", "攻击次数 +1，多打的这一下伤害减半（装备攻次合计上限 +1）"],
 	"dunfeng": ["每 10% 暴击率转为 3% 伤害，上限 +25%", "每 10% 暴击率转为 3% 伤害，上限 +15%"],
@@ -239,7 +237,7 @@ static func desc_of(w: Dictionary) -> String:
 
 
 static func _retuned(k: String) -> bool:
-	return XTianqiAttackLine.ZHIHU if k == "zhihu" else ZHANFENG_HALF_HIT if k == "zhanfeng" else DUNFENG_CRIT_CAP
+	return XTianqiAttackLine.ZHIHU if k == "zhihu" else DUNFENG_CRIT_CAP if k == "dunfeng" else true
 
 
 ## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的斩风、钝锋说明里那一句按开关换成当前的（词条行不动）；只启封档，幂等。返回改了几件
@@ -265,29 +263,6 @@ static func refresh_item(e: Dictionary) -> bool:
 			e[k] = str(e[k]).replace(from, to)
 			hit = true
 	return hit
-
-
-## 斩风的「攻击次数 +1」这会儿真加上了（装备攻次合计上限没被别的占满）
-static func _zhanfeng_adds(a) -> bool:
-	if not XTianqiLedger.equip_hits_on() or int(fx(a, "attack_times").get("value", 0)) <= 0:
-		return false
-	var gear := float(XTianqiLedger._attack_times_split(a)[0])
-	var without := clampi(floori(gear + XTianqiAffixBattle.attack_times(a)), 0, XTianqiLedger.EQUIP_EXTRA_HITS_CAP)
-	return XTianqiLedger._cap_equip_hits(a, gear) > without
-
-
-## T838 R1：普攻这类「段数里含装备攻次」的招，每个目标的 times 段里有几段是斩风多打的（排在该目标那几段的最后）。
-## 出手处（XBattleLogic._execute_body、XActionSequence._action_effect、XToji.effects）按目标逐段标 logic._extra_seg，不看全场总段数：
-## 前面目标提前倒下、落空、再释放多出的段都不影响别的目标。云裳双针并行整串 ×2，多打的也是 2 段。不掷随机数
-static func extra_segs(a, skill: Dictionary, times: int) -> int:
-	if times <= 1 or not zhanfeng_half(a) or XBattleLogic.is_item(skill) or not XTianqiLedger._counts_attack_times(a, skill):
-		return 0
-	return clampi(XYunshang.repeats(a, skill, 1), 0, times - 1)
-
-
-## 斩风这会儿真多给了一次攻击次数、且多打的那下要减半
-static func zhanfeng_half(a) -> bool:
-	return ZHANFENG_HALF_HIT and a is XActor and on() and _zhanfeng_adds(a)
 
 
 ## XBattleLogic.apply 开头：这一次结算是不是出手处标了的那一段，直接打在它的目标上（溅射、反击、派生、命中后引出的结算都不是）。
@@ -1881,7 +1856,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var f := _main_frame(logic, u, skill)
 	if f.is_empty():
 		return
-	f.hit_count = int(f.hit_count) + 1
+	var tail := XTianqiAttackLine.is_tail(logic)
+	f.hit_count = int(f.hit_count) + (0 if tail else 1)
 	var hp_dealt := maxf(0.0, float(r.get("hp", 0.0)))
 	var hp_loss := maxf(0.0, float(r.get("hp_loss", hp_dealt)))
 	f.direct_dmg = float(f.direct_dmg) + hp_dealt
@@ -1895,6 +1871,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			f.has_settled_elem = true
 	if (t.is_dead() or (t.immortal and t.hp <= 0.0)) and not (f.pending_kills as Array).any(func(x): return is_same(x, t)):
 		(f.pending_kills as Array).append(t)
+	if tail:
+		return  # T977：尾击只记伤害和击倒，不攒段、不叠急影和热手、不回能、不挂标
 	# 1) 斩风：攒段与消费标记
 	var combo := fx(u, "turn_hits_skill_dmg")
 	if not combo.is_empty():

@@ -256,6 +256,9 @@ static func note_hit(logic, u, skill: Dictionary, t) -> void:
 	var f := _match(logic, u, skill)
 	if f.is_empty():
 		return
+	if XTianqiAttackLine.is_tail(logic):
+		f.first = false
+		return
 	f.hits[t] = int(f.hits.get(t, 0)) + 1
 	f.total += 1
 	f.first = f.hits[t] == 1 if int(skill.get("scope", 0)) == 2 else f.total == 1

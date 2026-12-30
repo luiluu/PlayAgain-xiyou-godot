@@ -495,13 +495,13 @@ static func global_bonuses(a: XActor) -> Array:
 		]
 		if not is_zero_approx(again_action):
 			tq_rows.append(["再次行动", pct.call(again_action)])
-		tq_rows.append(["攻击次数", _num(again_atk + 1)])
+		tq_rows.append(["攻击速度", XTianqiAttackLine.speed_text(a)])
 		tq_rows.append(["战技消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Zj))])
-		if again_use.All + again_use.Zj != 0:
-			tq_rows.append(["战技连击", "%d%%" % (again_use.All + again_use.Zj)])
+		for kind in ["zhan", "mo"]:
+			var echo := XTianqiEcho.chance(a, kind)
+			if echo > 0.0:
+				tq_rows.append([XTianqiEcho.name_of(kind), "%d%%" % roundi(echo)])
 		tq_rows.append(["魔法类消耗", "%d%%" % maxi(1, 100 - (consume.All + consume.Mf))])
-		if again_use.All + again_use.Mf != 0:
-			tq_rows.append(["魔法连击", "%d%%" % (again_use.All + again_use.Mf)])
 		if element > 0 and element < XDB.system().elements.size():
 			tq_rows.append(["元素转换", str(XDB.system().elements[element])])
 		return tq_rows

@@ -139,7 +139,7 @@ func _exclusive(a: XActor, key: String) -> void:
 
 func _recast_gear(a: XActor) -> void:
 	a.equips[1] = {"kind": "armor", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 3,
-		"tianqi_affixes": [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}]}
+		"tianqi_affixes": [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}]}
 	a.param_mark_dirty()
 	a.param_refresh()
 

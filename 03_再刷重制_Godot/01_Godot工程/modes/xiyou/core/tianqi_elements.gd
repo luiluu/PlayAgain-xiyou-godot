@@ -842,6 +842,8 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 		popups.append({"target": t, "text": "无效", "format": 2, "log": "%s免疫%s！" % [t.display_name(), element_name(elem)]})
 		r["custom_popups"] = popups
 		return
+	if XTianqiAttackLine.is_tail(logic):
+		return  # T977：尾击不挂虚空吞没、弱点暴露，不回映元
 	if elem == 11 and higher_on(logic.state):
 		st.void_engulfed[t] = true
 		r["void_engulfed"] = true
