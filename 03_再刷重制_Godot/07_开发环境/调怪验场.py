@@ -49,6 +49,7 @@ MIN_N = {'up': 30, 'lo': 30, 'w4': 30, 'ca': 30, 'co': 30, 'en': 1}
 MIN_LOW_ZD = 300
 TIERS = {'杂兵': 2, '罕见': 3, '稀有': (1, 3), '精英': (2, 4), '首领': (2, 4), '前所未见': (3, 5), '深渊': (4, 6), '天外首领': None}  # 单个数＝最多几回合清完（九成场次）；两个数＝胜场中位的范围；天外首领只观测
 TIER_ORDER = list(TIERS)
+TRIAL_TIERS = TIER_ORDER[TIER_ORDER.index('首领'):]  # 掉血拆不清时补三档血试测的分栏档位；杂兵到精英不补，照写待判
 SCENE = 'tests/virtual_player/tune_field.tscn'
 XSCENE = 'tests/virtual_player/xinmo_probe.tscn'
 
@@ -146,7 +147,8 @@ def summary(rows):
     n = len(live)
     return {'n': n, 'wins': len(won), 'win': 100 * len(won) / n if n else 0.0, 'turns': stat.median(won) if won else None,
             'all_turns': won, 'aborted': len(rows) - n, 'timeout': sum(r['timeout'] for r in live),
-            'instant': sum(not r['won'] and r['turns'] <= 3 for r in live), 'half': sum(r['half'] == 1 for r in live), 'pending': sum(r['half'] == 2 for r in live)}
+            'instant': sum(not r['won'] and r['turns'] <= 3 for r in live), 'half': sum(r['half'] == 1 for r in live), 'pending': sum(r['half'] == 2 for r in live),
+            'trial': [(r['trial'], r['trial_phi']) for r in live if r.get('trial')]}
 
 
 def turn_range(diff, f):
@@ -184,7 +186,24 @@ def line_fails(c, s, whole=True):
             bad.append('一场没赢')
         elif top and not top[0] <= s['turns'] <= top[1]:
             bad.append('胜场中位 %g 回合，要 %d～%d' % (s['turns'], *top))
+    if kind in ('up', 'ca', 'co') and c.get('tier') != '天外首领' and s['instant']:
+        bad.append('3 回合内全灭 %d 场，要 0 场' % s['instant'])
+    if hp_state(s) == 1:
+        bad.append('跟着血量走的掉血超过一半')
     return bad
+
+
+def hp_state(s):
+    """掉血过半这条线：0 没过半，1 过半，2 待判。单场就能定的照单场；待判的看这一格补的三档试测，没试测或试测也拆不开就还是待判"""
+    got = [v for v, _ in s['trial']]
+    if s['half'] or 1 in got:
+        return 1
+    return 2 if s['pending'] and (not got or 2 in got) else 0
+
+
+def hp_text(s):
+    phi = [p for v, p in s['trial'] if v in (1, 3)]
+    return '试测 %.0f%%' % (100 * max(phi)) if phi else ['没过半', '过半', '待判'][hp_state(s)]
 
 
 def judge(cells):
@@ -202,10 +221,13 @@ def judge(cells):
             say('seed_split', '合起来过线，种子 %s 单独不过：%s' % ('、'.join(map(str, split)), '；'.join(split[min(split)])))
         need = MIN_LOW_ZD if c['kind'] == 'lo' and c['diff'] == 'zhengdao' and c['f'] >= LOW_FROM else MIN_N[c['kind']]
         short = s['n'] < need or len(per) < 3
-        if s['half']:
-            say('hp_half', '%d/%d 场里跟着血量走的掉血超过一半' % (s['half'], s['n']))
-        if s['pending']:
-            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判' % (s['pending'], s['n']))
+        hp = hp_state(s)
+        if hp == 1:
+            say('hp_half', '%d/%d 场里跟着血量走的掉血超过一半%s' % (s['half'], s['n'], ''.join('，试测拆出 %.0f%%' % (100 * p) for v, p in s['trial'] if v == 1)))
+        if hp == 2:
+            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判（%s）' % (s['pending'], s['n'], '补过试测，还是拆不开' if s['trial'] else '没补试测'))
+        if s['instant'] and c['kind'] in ('up', 'ca', 'co'):
+            say('instant_kill', '%d 场 3 回合内全灭' % s['instant'])
         if s['aborted']:
             say('aborted', '%d 场被事件中止，已剔掉' % s['aborted'])
         if c['kind'] == 'w4' and c['diff'] in ('xunchang', 'jianxian') and c['f'] < 35 and s['win'] < 50:
@@ -216,7 +238,7 @@ def judge(cells):
                     say('enrage', '第 %d 回合狂暴，打到 %d 回合%s' % (r['enrage'], r['turns'], '才全灭' if r['lost'] else '还没全灭'))
                     break
         observe = c['kind'] in ('w4', 'en') or c['kind'] == 'lo' and c['f'] < LOW_FROM or c.get('tier') == '天外首领'
-        verdict = '观测' if observe else '场数不够' if short else '不过线' if bad else '种子分歧' if split else '过线'
+        verdict = ('待判' if hp == 2 else '观测') if observe else '场数不够' if short else '不过线' if bad else '待判' if hp == 2 else '种子分歧' if split else '过线'
         out.append({**{k: v for k, v in c.items() if k != 'seeds'}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'verdict': verdict})
     at = {(c['kind'], c['f'], c['diff'], c['line']): c for c in out if c['kind'] != 'co'}
     for (kind, f, d, line), c in at.items():
@@ -303,15 +325,16 @@ def report(spec, merged):
             for sd in spec['seeds']:
                 x['seeds'][sd] += got[sd, c['cell']]
         rows, alarms = judge(list(cells.values()))
-        failed = [r for r in rows if r['verdict'] in ('不过线', '种子分歧', '场数不够')]
+        failed = [r for r in rows if r['verdict'] not in ('过线', '观测')]
+        wait = sum(r['verdict'] == '待判' for r in rows)
         out += ['版本：建档 %s，我方伤害系数 %s，敌人生命系数 %s，代码 %s，数据 %s' % (freeze['kit'], freeze['K'], freeze['enemy_hp_pct'], freeze['code_md5'][:8], freeze['data_md5'][:8]),
-                '共 %d 格：过线 %d，没过 %d，只观测 %d；报警 %d 条。' % (len(rows), sum(r['verdict'] == '过线' for r in rows), len(failed), sum(r['verdict'] == '观测' for r in rows), len(alarms)), '',
-                '| 格 | 场数 | 胜率 | 胜场中位回合 | 逐种子（胜率/回合） | 超时 | 3 回合内全灭 | 结论 | 哪里没过 |', '|---|---:|---:|---:|---|---:|---:|---|---|']
+                '共 %d 格：过线 %d，没过 %d，待判 %d，只观测 %d；报警 %d 条。' % (len(rows), sum(r['verdict'] == '过线' for r in rows), len(failed) - wait, wait, sum(r['verdict'] == '观测' for r in rows), len(alarms)), '',
+                '| 格 | 场数 | 胜率 | 胜场中位回合 | 逐种子（胜率/回合） | 超时 | 3 回合内全灭 | 跟血走的掉血 | 结论 | 哪里没过 |', '|---|---:|---:|---:|---|---:|---:|---|---|---|']
         for r in rows:
             s, t = r['sum'], lambda v: '—' if v is None else '%g' % v
             ub = '（95%% 上界 %.1f%%）' % upper95(s['wins'], s['n']) if r['kind'] == 'lo' and r['diff'] == 'zhengdao' else ''
-            out.append('| %s | %d | %.0f%%%s | %s | %s | %d | %d | %s | %s |' % (r['where'] + (' `%s`' % r['key'] if r.get('key') else ''), s['n'], s['win'], ub, t(s['turns']),
-                       '、'.join('%s: %.0f%%/%s' % (k, v['win'], t(v['turns'])) for k, v in r['per'].items()), s['timeout'], s['instant'], r['verdict'], '；'.join(r['bad'])))
+            out.append('| %s | %d | %.0f%%%s | %s | %s | %d | %d | %s | %s | %s |' % (r['where'] + (' `%s`' % r['key'] if r.get('key') else ''), s['n'], s['win'], ub, t(s['turns']),
+                       '、'.join('%s: %.0f%%/%s' % (k, v['win'], t(v['turns'])) for k, v in r['per'].items()), s['timeout'], s['instant'], hp_text(s), r['verdict'], '；'.join(r['bad'])))
     out += ['', '## 报警', ''] + (['- **%s**：%s（%s）' % (a['where'], a['text'], a['code']) for a in alarms] or ['无'])
     return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': []}, 1 if failed or alarms else 0
 
@@ -344,6 +367,10 @@ def make_spec(a):
         cs = [c['cell'] for c in cells if spec['n'][c['kind']] == kind_n]
         if cs:
             jobs += [dict(j, id=j['id'] + 'n%d' % kind_n) for j in cloud.make_jobs(spec['seeds'], ['cell=' + ','.join(cs)], ['--cell={cell}', '--n=%d' % kind_n])]
+    boss = {c['cell'] for c in cells if c['cell'].endswith('_0') and (c['kind'] in ('up', 'lo', 'w4', 'ca') or c.get('tier') in TRIAL_TIERS)}
+    for j in jobs:   # 每格只在头一个种子的头一片里补一场试测，多打 2～3 场
+        if j['seed'] == spec['seeds'][0] and j['each']['cell'] in boss:
+            j['args'].append('--trial')
     return spec, SCENE, jobs, sum(spec['n'][c['kind']] for c in cells) * len(spec['seeds'])
 
 

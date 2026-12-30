@@ -27,11 +27,13 @@ const SCROLL_SEG_FLOOR := [0, 13, 17, 19, 22, 26]   # 第几段的号卷最早�
 const SCROLL_PREF := {"输出": [2, 1, 3, 5, 6, 7, 4], "坦克": [1, 3, 5, 4, 6, 7, 2], "辅助": [3, 1, 5, 7, 4, 6, 2]}   # 头几个同 t438，其余我取的
 const JINRAN_TIER := [[1, 1], [6, 2], [16, 3], [26, 4]]   # 各层能浸到几阶：没有交表，我取的（入队就是一阶，三种起步价 10／20／40 异源）
 const JINRAN_SLOTS := {"输出": ["suiji", "suihen", "manying"], "坦克": ["dangzai", "canguang", "juyi"], "辅助": ["buzhu", "tunyan", "juyi"]}   # T606／T687 混配
-const ORB_SET := {"坦克": "坤岳", "春": "春生", "辅助": "寒渊", "物": "剑魄", "魔": "焚雷"}   # T674／T687 职责选法；不会治疗的辅助给寒渊是我取的
+const ORB_SET := {"坦克": "kunyue", "春": "chunsheng", "辅助": "hanyuan", "物": "jianpo", "魔": "fenlei"}   # XTianqiOrbSets.SETS 的键，不认显示名（T966 改过名）；T674／T687 职责选法，不会治疗的辅助给寒渊是我取的
 ## 符文之语 职责 → 三档各一条（三档照 T687，前两档按同类数段挑，我取的）
 const RUNES := {"输出": [3, 65, 119], "坦克": [21, 26, 187], "奶": [151, 128, 169], "辅助": [44, 83, 163]}
 const RUNE_LATE := {108: 100, 179: 100, 180: 100, 171: 15}   # T687：这几人三档换大招／普攻条
 const BRANCH := {"输出": ["yingyuan", "fenggu", "jisha", "huaren", "jieyin", "wentian"], "其它": ["dichen", "jingu", "huilan", "dingxing", "yingfeng", "wentian"]}   # T681／T687
+const DAOFA := {"输出": "benming", "坦克": "hufa", "辅助": "huichun", "3": ["pojia", "lianji"], "5": "fenshen"}   # T681 选法；第 3 境按角色号单双
+const SCHOOLS := {"输出": ["liemo", "jiuyang", "jiuyin", "gudu", "shenzhao"], "其它": ["yijin_xisui", "yijin_miao", "xuantian", "jiuyang", "jiuyin"]}   # 顺序我取的
 const MYTH_DEEP := [24, 25, 26, 28, 29]   # 成长角色计份数的五个深渊（标尺第三节第 6 条）
 
 static var _books := {}
@@ -156,7 +158,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 31337
 	var qs := XRandomStream.create(XRandomStream.hex64(seed_val + 99991), "rule")
-	var rep := {"floor": f, "diff": diff, "prac": prac, "level": lv, "gear_level": gear_level(f), "actors": [], "fallback": 0, "empty": 0, "sealed": 0, "missing": []}
+	var rep := {"floor": f, "diff": diff, "prac": prac, "level": lv, "gear_level": gear_level(f), "actors": [], "fallback": 0, "empty": 0, "sealed": 0, "missing": names_bad()}
 	_training(s, f, prac, rep)
 	for id in ids:
 		var a := s.actor(int(id))
@@ -182,6 +184,7 @@ static func build(f: int, diff: String, prac: String, team: Array, helper: int, 
 		a.param_mark_dirty()
 		a.param_refresh()
 		a.refresh_passive()
+		rep.missing.append_array(effects_bad(a, row))
 		a.recover_all()
 		row["mhp"] = int(a.mhp)
 		row["atk"] = roundi(a.param(2))
@@ -257,7 +260,7 @@ static func _secrets(a: XActor, role: String, f: int, row: Dictionary) -> void:
 	var keys := ["phys", "fire", "ice", "earth", "thunder", "nature", "arcane", "holy", "dark"]
 	var elem := dominant_elem(a)
 	var schools := [keys[elem - 1]] if role == "输出" else []
-	schools.append_array(["liemo", "jiuyang", "jiuyin", "gudu", "shenzhao"] if role == "输出" else ["yijin_xisui", "yijin_miao", "xuantian", "jiuyang", "jiuyin"])   # 顺序我取的
+	schools.append_array(SCHOOLS["输出" if role == "输出" else "其它"])
 	var want := []
 	for k in schools:
 		var ts: Dictionary = XTianqiSecrets.data().get("schools", {}).get(k, {}).get("tiers", {})
@@ -706,6 +709,7 @@ static func _runeword(a: XActor, role: String, f: int, prac: String, row: Dictio
 			else:
 				rep.missing.append("rune:%d:%d" % [a.actor_id, id])
 			return
+	rep.missing.append("rune_no_gear:%d:%d" % [a.actor_id, id])
 
 
 ## 宝珠：武器 3 孔、防具饰品 2 孔开满（生成表的最大孔数），孔数 × p 颗，阶取本层可达最高；先凑职责那套共鸣，再本系，再套里剩下的
@@ -734,10 +738,8 @@ static func _orbs(s: XState, a: XActor, role: String, f: int, prac: String, row:
 	# 防具宝珠一共只有几族、同族只算 3 颗：再多的孔镶了也不算数，不进上限
 	total += mini(armor, int(cfg.familyCap) * (cfg.families as Array).filter(func(x): return str(x.slot) != XOrbs.WEAPON_TYPE).size())
 	var key: String = ORB_SET["坦克"] if role == "坦克" else (ORB_SET["春" if _has_heal(a) else "辅助"] if role == "辅助" else ORB_SET["物" if is_phys(a) else "魔"])
-	var fams := []
-	for st in cfg.sets:
-		if str(st.name) == key:
-			fams = (st.families as Array).map(func(x): return int(x))
+	var target := XTianqiOrbSets.SETS.find_custom(func(x): return x.key == key)
+	var fams := families(cfg, target)
 	var main := dominant_elem(a) - 1
 	var queue := fams.duplicate()
 	for _i in 3:
@@ -755,6 +757,8 @@ static func _orbs(s: XState, a: XActor, role: String, f: int, prac: String, row:
 			break
 		if int(cnt.get(fam, 0)) >= int(cfg.familyCap):
 			continue
+		if range(target).any(func(i): return families(cfg, i).has(fam) and families(cfg, i).all(func(x): return x == fam or cnt.has(x))):
+			continue   # 填孔的宝珠别凑出另一套：同阶同件数时编号靠前的那套会顶掉职责这套
 		var gem := XDB.rec("Items", int(cfg.families[fam].ids[rank - 1]))
 		var done := false
 		for eq in eqs:
@@ -773,7 +777,14 @@ static func _orbs(s: XState, a: XActor, role: String, f: int, prac: String, row:
 	row["orbs"] = put
 	row["orb_cap"] = total
 	row["orb_rank"] = rank
-	row["orb_set"] = int(XTianqiOrbSets.active_of(a).get("pieces", 0)) if XTianqiOrbSets.on(s) else 0
+	var live := XTianqiOrbSets.active_of(a)
+	row["orb_set"] = int(live.get("pieces", 0))
+	row["orb_key"] = str(live.get("key", ""))
+	row["orb_need"] = [key, mini(3, want) if rank > 0 and want >= 2 and XTianqiOrbSets.on(s) else 0]
+
+
+static func families(cfg: Dictionary, index: int) -> Array:
+	return (cfg.sets[index].families as Array).map(func(x): return int(x))
 
 
 ## 真气：烙印值＝已通层线 × p（不刻印的坦辅封 40%），境＝这个值越过了几个节点、不超过「每通 5 层放一境」；到了境就有境支和道法
@@ -801,7 +812,7 @@ static func _brand(a: XActor, role: String, f: int, prac: String, row: Dictionar
 	z["daofa"] = {}
 	z["daofaStages"] = {}
 	z["spec"] = {}
-	var plan := [[1, "benming" if out else ("hufa" if role == "坦克" else "huichun")], [3, "pojia" if int(a.actor_id) % 2 == 0 else "lianji"], [5, "fenshen"]]   # T681 选法
+	var plan := [[1, DAOFA[role]], [3, DAOFA["3"][int(a.actor_id) % 2]], [5, DAOFA["5"]]]
 	if XTianqiBrandRealm.daofa_on():
 		for p in plan:
 			if realm < int(p[0]):
@@ -843,16 +854,21 @@ static func _race(s: XState, a: XActor, f: int, prac: String, row: Dictionary) -
 	row.race = int(d.rank)
 
 
-## 渡鸦、奈叶、流萤：基础段按层摊到 30 层（我取的）× p；超出基础段的份数 23 层及以前 0，24 层起每过一个计数的深渊加一份 × p
+## 渡鸦、奈叶、流萤：游戏里基础段和份数是同一个计数，超过基础段的部分才成层。
+## 基础段 × p 按层摊，打 24 层（第一个计数的深渊）时摊完，这是我取的；份数 23 层及以前 0，24 层起每过一个计数的深渊加一份 × p。
+## 两段直接相加：基础段没攒满的人，份数先补基础段。32 层起证道全线拉满，基础段按满算
+static func growth_count(key: String, f: int, prac: String) -> float:
+	var g := XTianqiGrowth.actor_row(key)
+	var shares := take(MYTH_DEEP.filter(func(x): return f >= x).size(), prac, f)
+	return (int(g.base) if rounds_up(f, prac) else take(int(g.base), prac, f)) * minf(1.0, (f - 1) / 23.0) + float(g.share) * shares
+
+
 static func _growth_actor(s: XState, a: XActor, f: int, prac: String) -> void:
 	var key: String = {108: "nanoha", 167: "raven", 179: "liuying"}.get(int(a.actor_id), "")
 	if key == "":
 		return
 	var g := XTianqiGrowth.actor_row(key)
-	var shares := take(MYTH_DEEP.filter(func(x): return f >= x).size(), prac, f)
-	var n: float = take(int(g.base), prac, f) * minf(1.0, (f - 1) / 30.0)
-	if shares > 0:
-		n = float(g.base) + float(g.share) * shares
+	var n := growth_count(key, f, prac)
 	match key:
 		"nanoha":
 			var book: Dictionary = s.flags.get(XNanoha.ADAPT_FLAG, {})
@@ -864,3 +880,66 @@ static func _growth_actor(s: XState, a: XActor, f: int, prac: String) -> void:
 			a.state_data["_codexLbEmberWins"] = n
 			a.state_data["_codexLbEmber"] = minf(float(g.ember_cap), n * float(g.ember_cap) / float(g.base))
 	a.param_mark_dirty()
+
+
+# ---------------- 自检 ----------------
+
+## 上面写死的键在游戏表里还查不查得到。改名、下架了就报出来，不许悄悄少一块（T992 返修：共鸣套按旧名找，全员落空）
+static func names_bad() -> Array:
+	var out := []
+	var need := func(found: bool, what: String): if not found: out.append("name:" + what)
+	for k in ORB_SET.values():
+		need.call(XTianqiOrbSets.SETS.any(func(x): return x.key == k), "orb:" + k)
+	for r in JINRAN_SLOTS:
+		for k in JINRAN_SLOTS[r]:
+			need.call((XTianqiJinran.data().get("affixes", {}) as Dictionary).has(k), "jinran:" + k)
+		for k in SEAL_PREF[r]:
+			need.call(XTianqiQiyinGear.seal_keys().has(k), "seal:" + k)
+		need.call(not XTianqiBrandRealm.daofa_def(DAOFA[r]).is_empty(), "daofa:" + DAOFA[r])
+	for k in DAOFA["3"] + [DAOFA["5"]]:
+		need.call(not XTianqiBrandRealm.daofa_def(k).is_empty(), "daofa:" + k)
+	for id in RUNES.values().reduce(func(t, x): return t + x, []) + RUNE_LATE.values():
+		need.call(not XTianqiRunewords.recipe_by_id(int(id)).is_empty(), "rune:%d" % id)
+	for r in BRANCH:
+		for i in BRANCH[r].size():
+			need.call(not XTianqiBrandRealm._find(i + 1, BRANCH[r][i]).is_empty(), "branch:" + BRANCH[r][i])
+	for r in SCHOOLS:
+		for k in SCHOOLS[r]:
+			need.call((XTianqiSecrets.data().get("schools", {}) as Dictionary).has(k), "school:" + k)
+	return out
+
+
+## 装上去的东西在游戏里真生效了没有：共鸣、七印套装、原版套装、词条、境支、道法（符文之语在 _runeword 里核）
+static func effects_bad(a: XActor, row: Dictionary) -> Array:
+	var out := []
+	var orb := XTianqiOrbSets.active_of(a)
+	if int(row.orb_need[1]) > 0 and (str(orb.get("key", "")) != row.orb_need[0] or int(orb.get("pieces", 0)) < int(row.orb_need[1])):
+		out.append("orb_set:%d:%s:%d" % [a.actor_id, row.orb_need[0], int(orb.get("pieces", 0))])
+	var live := XTianqiSuits.live(a)
+	var seals := {}
+	var want := 0
+	for e in a.equips:
+		if not e is Dictionary or e.is_empty():
+			continue
+		if e.get("qiyin") is Dictionary and str(e.qiyin.get("kind", "")) == "set":
+			seals[str(e.qiyin.seal)] = int(seals.get(str(e.qiyin.seal), 0)) + 1
+		var own: Array = e.qiyin.get("affixes", []) if e.has("qiyin") else e.get("tianqi_affixes", [])
+		want += own.size()
+		for x in own:
+			if AFF.affix(str(x.key)).is_empty():
+				out.append("affix:%d:%s" % [a.actor_id, x.key])
+	if want < int(row.affix):
+		out.append("affix_lost:%d:%d/%d" % [a.actor_id, want, row.affix])
+	for k in seals:
+		if int(seals[k]) >= XTianqiSuits.QIYIN_MIN and not (live.get("seals", []) as Array).has(k):
+			out.append("seal_set:%d:%s" % [a.actor_id, k])
+	for sid in live.get("suits", []):
+		if XEquipSuits.suit_bonuses(a, int(sid), int(XEquipSuits.counts(a)[sid]), XDB.table("EquipSuits")).is_empty():
+			out.append("suit:%d:%d" % [a.actor_id, sid])
+	for r in range(1, int(row.realm) + 1):
+		var b: String = BRANCH["输出" if TB.role_of(int(a.actor_id)) == "输出" else "其它"][r - 1]
+		if not XTianqiBrandRealm.has_branch(a, b):
+			out.append("branch:%d:%s" % [a.actor_id, b])
+	if XTianqiBrandRealm.daofa_learned_count(a) < int(row.daofa):
+		out.append("daofa:%d:%d/%d" % [a.actor_id, XTianqiBrandRealm.daofa_learned_count(a), row.daofa])
+	return out

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """调怪验场.py 的回归：每条过线标准和报警拿假数据喂出来，缺数坏数不许出结论。假数据都先过云端收数那道清洗。不联网、不起 Godot。"""
+import argparse
 import importlib.util
 import json
 import tempfile
@@ -61,8 +62,30 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(codes([cell('w4', 22, 'jiusi', [rows(10, 1, 8)] * 3)])[1], [])
 
     def test_hp_half(self):
-        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 8, half=1)] * 3)])[1], ['hp_half'])
-        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 8, half=2)] * 3)])[1], ['hp_pending'])
+        up = lambda **kw: cell('up', 22, 'jianxian', [rows(10, 9, 8, **kw)] * 3)
+        self.assertEqual(codes([up(half=1)]), (['不过线'], ['hp_half']))
+        self.assertEqual(codes([up(half=2)]), (['待判'], ['hp_pending']))
+        self.assertEqual(codes([cell('lo', 11, 'jiusi', [rows(10, 10, half=2)] * 3)]), (['待判'], ['hp_pending']))
+
+    def test_hp_trial_settles_pending(self):
+        def tried(v, phi):
+            seeds = [rows(10, 9, 8, half=2) for _ in range(3)]
+            seeds[0][0].update(trial=v, trial_phi=phi)
+            return codes([cell('up', 22, 'jianxian', seeds)])
+        self.assertEqual(tried(3, 0.2), (['过线'], []))
+        self.assertEqual(tried(1, 0.7), (['不过线'], ['hp_half']))
+        self.assertEqual(tried(2, 0.7), (['待判'], ['hp_pending']))
+
+    def test_instant_kill(self):
+        """核查的坏例：9 胜 1 负，三个败场分别在第 1、2、3 回合全灭"""
+        def seeds(*ts):
+            out = [rows(10, 9, 8) for _ in ts]
+            for rs, t in zip(out, ts):
+                rs[-1]['turns'] = t
+            return out
+        self.assertEqual(codes([cell('up', 22, 'jianxian', seeds(1, 2, 3))]), (['不过线'], ['instant_kill']))
+        self.assertEqual(codes([cell('up', 22, 'jianxian', seeds(4, 5, 6))]), (['过线'], []))
+        self.assertEqual(codes([cell('ca', 31, 'zhengdao', [rows(10, 4, 2)] * 3)])[1], ['instant_kill'])
 
     def test_aborted_removed_instant_kept(self):
         a = rows(10, 9, 8)
@@ -120,6 +143,23 @@ class GatherTests(unittest.TestCase):
         self.assertEqual(rc, 0, text)
         self.assertEqual(data['rows'][0]['diff'], 'jianxian')
 
+    def test_over_line_is_never_pass(self):
+        """核查用过的越线坏例，逐个走到汇总：不许写成过线，返回值不许是 0"""
+        def lose(d): d['rows'] = rows(10, 0, 8)
+        def slow(d): [r.update(turns=20) for r in d['rows']]
+        def half(d): d['rows'][0]['half'] = 1
+        def wait(d): d['rows'][0]['half'] = 2
+        def dead(d): d['rows'][-1]['turns'] = 2
+        for edit, word in ((lose, '不过线'), (slow, '不过线'), (half, '不过线'), (wait, '待判'), (dead, '不过线')):
+            run = self.merged()
+            jobs = [j for j in run['jobs'].values() if j['each']['cell'] == self.cells[0]['cell']]
+            for j in jobs:
+                edit(next(iter(j['result'].values())))
+            text, data, rc = m.report(self.spec, run)
+            self.assertEqual((rc, data['rows'][0]['verdict']), (1, word), edit.__name__)
+            self.assertIn('过线 0，', text)
+            self.assertIn('待判 %d，' % (word == '待判'), text)
+
     def test_real_row_survives_cleaning(self):
         doc = {'cell': 'co_22_jianxian_485.119.22_0', 'rows': rows(1, 1)}
         self.assertEqual(m.cloud.clean(doc), doc)
@@ -143,6 +183,15 @@ class GatherTests(unittest.TestCase):
 
 
 class PlanTests(unittest.TestCase):
+    def test_trial_once_per_boss_cell(self):
+        cells = m.plan('pilot')
+        spec, _, jobs, _ = m.make_spec(argparse.Namespace(mode='pilot', name='x', seeds='1-3', floors=None, diffs=None, kinds=None, parts=1, n=None))
+        got = [j['each']['cell'] for j in jobs if '--trial' in j['args']]
+        self.assertEqual(len(got), len(set(got)))
+        want = [c['cell'] for c in cells if c['cell'].endswith('_0') and (c['kind'] in ('up', 'lo', 'w4', 'ca') or c.get('tier') in m.TRIAL_TIERS)]
+        self.assertEqual(sorted(got), sorted(want))
+        self.assertFalse(any(c.get('tier') == '杂兵' and c['cell'] in got for c in cells))
+
     def test_counts(self):
         up = lambda mode: sum(c['kind'] == 'up' for c in m.plan(mode, kinds=['up'])) * 30
         self.assertEqual((up('pilot'), up('matrix'), up('knights')), (300, 2100, 1200))

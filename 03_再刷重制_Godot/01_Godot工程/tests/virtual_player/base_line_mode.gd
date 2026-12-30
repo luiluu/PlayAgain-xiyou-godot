@@ -317,6 +317,8 @@ static func _lost(foe: Array) -> float:
 
 ## 普通敌人身上实际的承伤倍率。现场建一只来读，不抄倍率表：T996 拆掉仓库倍率以后这里自己变 1
 static func foe_take() -> float:
+	if XState.current == null:   # 一场都没建成（如抽不出队）：别在这里崩，盖掉真正的报错
+		return 0.0
 	return float(XEnemy.new().setup(dummy_enemy(), XState.current.difficulty, 100.0).sparam(6))
 
 

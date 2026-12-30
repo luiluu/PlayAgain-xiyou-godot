@@ -1440,7 +1440,8 @@ static func _hp_audit_digest(logic: XBattleLogic, done: int, target_t := -1) -> 
 ## 两档血量取「待测全当常数」「待测全当比例」两个敏感度锚（只当试测血量），不够就 ×0.75／×1.25；
 ## 合并三档全部 PENDING 入口并集按目标回合 T（优先 --target-turns，否则 base.turns）拆分，同一入口同一分支才配对（提前打完记 short）；
 ## 拆开的进 gate／anchor；锚落实际三档范围外再打第四档，按第四档实际 open_anchor 验 extrap_ok、分支与回合，失败退回「50% 待判」与无自动锚。
-func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictionary) -> Dictionary:
+## fight 给了就用它重打（调怪验场的分栏战不走守层者入口），make_state、f、ln、sd 不看
+func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictionary, fight := Callable()) -> Dictionary:
 	const AT := preload("res://tests/virtual_player/t538_anchor_tools.gd")
 	var a0: Dictionary = base.get("hp_audit", {})
 	if a0.is_empty():
@@ -1458,7 +1459,7 @@ func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictiona
 	for h in lv:
 		XEnemy.measure_hp_mult = float(h) / maxf(1.0, h0)
 		_audit_turns = T
-		var r := _fight_floor(make_state.call(), f, ln, sd)
+		var r: Dictionary = fight.call() if fight.is_valid() else _fight_floor(make_state.call(), f, ln, sd)
 		_audit_turns = -1
 		XEnemy.measure_hp_mult = 1.0
 		runs.append({"h": float(r.get("hp_audit", {}).get("open_anchor", h)), "rec": r})
@@ -1468,7 +1469,7 @@ func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictiona
 	if bool(an.ok) and (float(an.anchor) < float(levels.min()) or float(an.anchor) > float(levels.max())):
 		XEnemy.measure_hp_mult = float(an.anchor) / maxf(1.0, h0)
 		_audit_turns = T
-		var r4 := _fight_floor(make_state.call(), f, ln, sd)
+		var r4: Dictionary = fight.call() if fight.is_valid() else _fight_floor(make_state.call(), f, ln, sd)
 		_audit_turns = -1
 		XEnemy.measure_hp_mult = 1.0
 		res = AT.apply_fourth_level(res, h0, T, r4, 1e-3)
