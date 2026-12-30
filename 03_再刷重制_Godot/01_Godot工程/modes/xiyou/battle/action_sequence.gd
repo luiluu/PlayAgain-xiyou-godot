@@ -416,6 +416,9 @@ func _change_variable(name: String) -> void:
 ## BattleManager.actionActionEffect 本体：对指定目标（缺省为当前目标）各 invoke 一次
 func _action_effect(args: Array) -> void:
 	var list := make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else targets
+	var line_as := XTianqiEnemyLine.seq_enemies_as(user, skill) if not args.is_empty() and str(args[0]).to_upper() == "ENEMIES" else ""
+	if line_as != "":  # T993：原序列误写成打敌方自己的那一段，启封改打我方
+		list = logic.alive(logic.actors) if line_as == "actors" else targets
 	if list != targets and repeat_fixed():
 		list = list.filter(func(x): return _group_once(x))
 	if XXiaoyao.run_action_effect(self, args, list):
@@ -611,6 +614,12 @@ func _modify(kind: String, name: String, list: Array, spec := "") -> void:
 			continue  # T826：再释放不二次扣除施法者自身 HP／MP／TP
 		if percent and change < 0.0 and kind == "HP" and XTianqiSkills.boss_pct_immune(user, t, int(skill.get("id", 0))):
 			continue  # 天启篇：卡里按目标生命比例扣血的招对首领无效（曹操枭雄霸气、希格雯心意注射）
+		if kind == "HP" and change < 0.0 and not is_same(t, user):  # T993：雷劫每人每次施放只扣一次；写死扣血的那条去掉
+			var line_pct := XTianqiEnemyLine.seq_hp_pct(user, skill, t) if percent else -1
+			if line_pct == 0 or (not percent and XTianqiEnemyLine.side(user, skill, "strip_seq_fixed_hp")):
+				continue
+			if line_pct > 0:
+				change = -float(line_pct)
 		var base: float = t.mhp if kind == "HP" else (t.mmp if kind == "MP" else t.max_tp())
 		var v := js_parse_int(base * change * 0.01 if percent else change)
 		if kind == "HP" and v < 0.0 and not percent and not is_same(t, user):  # T889（D511）：动作序列里写死扣多少血的过一次抗性（按生命比例的不过）

@@ -264,6 +264,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XZhenqi.troop_setup(enemies.filter(func(e): return not e.hidden), s.difficulty, elite_roll, _rule())  # 瓶颈之战：幻化为参照守层者之力（Game_Troop.setup）
 	XGuardianRework.xinmo_setup(self, s)  # 天启篇心魔（T315）：幻化之后换成参照守层者的合成记录，按层重标血量、双防（守层者重算在上面，早于幻化，心魔战在那里跳过）
 	XTianqiMaSpar.setup_enemies(self)  # T880 马老师不会倒下
+	XTianqiEnemyLine.apply_battle(self, s)  # T993 敌人统一线生效层（默认关）：血、攻、防照表写成最终值，写过的怪跳过上面几层和下一行的找平
 	XTianqiResist.setup(self, s)  # T889 启封防御公式只看抗性：定这场算第几层、给敌人定出伤找平数（在所有重标之后）
 	XTianqiEnemyLine.shadow_of(self, s)  # 天启篇敌人统一线（T607 E1）影子模式：开关默认关；开着也只读现行数值、出新旧对照与待判，不改敌人
 	for i in range(actors.size()):
@@ -1315,7 +1316,7 @@ func _random_target(list: Array, user: XBattler = null, skill: Dictionary = {}) 
 # ---- 敌人 AI（MV Game_Enemy.selectAllActions）----
 ## 没有可用行动（行动列表空，如木桩；或条件、canUse 全不满足）返回 {}：Game_Enemy.makeActions 不设行动，这一轮不行动（参照 attack_query_probe skip 组）。
 func enemy_action(e: XEnemy) -> Dictionary:
-	var list: Array = e.data().get("actions", []).filter(func(act): return _meets(e, act) and can_use(e, XDB.foe_skill(int(act.skillId))))
+	var list: Array = XTianqiEnemyLine.actions(e).filter(func(act): return _meets(e, act) and can_use(e, XDB.foe_skill(int(act.skillId))))
 	if list.is_empty():
 		return {}
 	var rmax := 0
@@ -2434,9 +2435,11 @@ func enemy_transform(index: int, enemy_id: int) -> Array:
 	var old_name := e.original_name()
 	e.boss_difficulty_boss = XEnemy.boss_id(enemy_id)
 	XTianqiCombat.keep_floor(e)  # T285 r2（P2-3）：守层者残血变身后暴击闪避仍按原层段（非楼层地图进战也不掉回第一档）
+	var line_growth := XTianqiEnemyLine.transform_growth(e)  # T993
 	var anchor := XGuardianRework.transform_before(e)  # T317：天启篇守层者变身按本层出伤、能力值不跳（变身前原数据 ÷ 新记录）
 	e.enemy_id = enemy_id
 	XGuardianRework.transform_after(e, anchor)
+	XTianqiEnemyLine.apply_transform(self, e, line_growth)  # T993：变身后的样子也照表写，没写沿用变身前那一行
 	XXmasTrial.after_transform(self, e)  # T843：圣诞第三档入魔的生命系数（非洪荒）
 	if not e.boss_difficulty_boss and XGuardianRework.transform_floor(e) > 0:
 		e.boss_difficulty_boss = true  # T323（T322 核查 P2-1）：天启篇守层者变身成不在首领表的号（30 层→538）仍按首领（首领规则、减益减半、击晕豁免、首领状态栏）；西游档、开关关时 transform_floor 为 0，照原版
@@ -3117,6 +3120,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		skill = act if not act.is_empty() else XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
+	skill = XTianqiEnemyLine.cast_view(u, skill)  # T993：启封敌人改招的范围；「一次施放」的账从这里起
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
 	XTianqiBreaker.note_form(self, u, from, skill)  # T874：普攻变出来的招仍算普攻，主动帧跟着换
 	skill = XTianqiAttackLine.typed(u, skill)  # T881：魔攻高的人 1 号普攻改法术招
@@ -3464,6 +3468,8 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 ## 不看换出来的能不能用、不递归。条件里的 Math.random() 每求值一次掷一次（rule 流 "changeto"）；
 ## 求值失败或写法不认识算假（原版 eval 抛错也算假）。参照 skill_change_to_probe。
 func change_to(u: XBattler, skill: Dictionary) -> Dictionary:
+	if XTianqiEnemyLine.side(u, skill, "ignore_change_to"):
+		return skill  # T993
 	for e in change_to_conditions(skill):
 		if _change_to_test(u, str(e[1])):
 			return XDB.rec("Items" if is_item(skill) else "Skills", int(e[0]))
@@ -4404,6 +4410,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	# 天启篇去全队 ×6（O-470）：先还原成原来的伤害（÷dealt_scale），吸血量再按攻击方自己的血量缩（heal_scale）；西游档两个都是 1
 	var steal := XLifeSteal.amount(u, item, damage / XTianqiNoX6.dealt_scale(u, t)) * XTianqiNoX6.heal_scale(u)
 	if XGuardianRework.LIFESTEAL_CAP and XTianqi.active(XState.current): steal = XGuardianRework.steal_cap(u, item, damage, steal)  # T392 守层者高倍吸血按天启篇难度封顶
+	steal = XTianqiEnemyLine.steal_limit(u, item, turn, steal)  # T993
 	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal)  # T945 名刀饮血：跟词条吸血共用每次施放 20% 的顶
 	if steal <= 0.0:
 		return

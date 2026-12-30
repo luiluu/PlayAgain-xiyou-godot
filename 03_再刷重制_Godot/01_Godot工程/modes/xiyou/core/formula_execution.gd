@@ -32,11 +32,19 @@ static func run_item(item: Dictionary, a: XBattler, b: XBattler, variables, swit
 	var guyu = XGuyu.formula(item, a, b, true)  # 谷雨 evalDamageFormula 包装（异化之外）：治疗按最大生命比例、绽放与终结按威力
 	if guyu != null:
 		return {"available": true, "value": float(guyu), "diagnostic": "", "effectJournal": [], "results": {}, "executed": execute}
+	var line = XTianqiEnemyLine.formula(item, a, b, execute, resource_context)  # T993：启封敌人改招（没改写为 null）
+	if line != null:
+		return {"available": true, "value": float(line), "diagnostic": "", "effectJournal": [], "results": {}, "executed": execute}
+	var old_view := XTianqiEnemyLine.heal_view(item, a, b)
+	if old_view:
+		XTianqiEnemyLine.legacy_view = true
 	XAlienBattle.push_formula(item, a, b, true)
 	XHubris.push_formula(item, a, b)  # 狂妄 evalDamageFormula 包装：物理（类型 1／5）公式里目标物防打折
 	var out := _run_item(item, a, b, variables, switches, execute, random, resource_context, want_after)
 	XHubris.pop_formula()
 	XAlienBattle.pop_formula()
+	if old_view:
+		XTianqiEnemyLine.legacy_view = false
 	return out
 
 

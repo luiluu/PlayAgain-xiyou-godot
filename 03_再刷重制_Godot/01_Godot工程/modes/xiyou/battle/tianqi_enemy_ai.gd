@@ -225,7 +225,7 @@ static func enemy_action(logic, e: XEnemy) -> Dictionary:
 	var t := tier(logic, e)
 	if t <= 1:
 		return logic.enemy_action(e)
-	var list: Array = e.data().get("actions", []).filter(func(act): return logic._meets(e, act) and logic.can_use(e, XDB.foe_skill(int(act.skillId))))
+	var list: Array = XTianqiEnemyLine.actions(e).filter(func(act): return logic._meets(e, act) and logic.can_use(e, XDB.foe_skill(int(act.skillId))))
 	if list.is_empty():
 		return {}
 	var rmax := 0
