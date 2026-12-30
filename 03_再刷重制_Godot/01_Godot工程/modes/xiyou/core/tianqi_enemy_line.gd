@@ -2502,17 +2502,29 @@ static func cast_view(u, skill: Dictionary) -> Dictionary:
 	u.tq_line.cast = {}
 	var row := skill_row(u, skill)
 	var scope = field(row, "target.scope")
-	if str(field(row, "target.mode")) != "override" or scope == null or int(scope) == int(skill.get("scope", 0)):
+	if str(field(row, "target.mode")) != "override" or scope == null:
+		return skill
+	var no_repeat: bool = int(scope) in [3, 4, 5, 6] and field(row, "target.random_can_repeat") == false
+	if int(scope) == int(skill.get("scope", 0)) and not no_repeat:
 		return skill
 	var out := skill.duplicate()
 	out["scope"] = int(scope)
+	if no_repeat:
+		out[NO_REPEAT] = true  # 随机几人不重复选中同一人（XBattleLogic._targets_for）
 	return out
+
+
+## 消耗改写（cost_override {tp, mp}）：选招判够不够、付费同一份（XBattleLogic.skill_cost）
+static func cost(a, skill: Dictionary, c: Dictionary) -> Dictionary:
+	var ov = field(skill_row(a, skill), "cost_override")
+	return c.merged(ov, true) if ov is Dictionary else c
 
 
 static func side(a, item: Dictionary, key: String) -> bool:
 	return field(skill_row(a, item), "side_effects." + key) == true
 
 
+const NO_REPEAT := "_line_no_repeat"
 const ENEMY_SPECS := ["ENEMIES", "EXISTING ENEMIES", "ALIVE ENEMIES"]
 
 
@@ -2524,9 +2536,9 @@ static func seq_spec(a, item: Dictionary, spec: String) -> String:
 	return str(as_who) if as_who != null else spec
 
 
-## 改打我方全体的余波整招只打一次（4332 每选中一人就重复一遍）：true＝这次施放已经打过
+## 打我方全体的余波整招只打一次（mixed_tail_once_per_cast；4332 原来每选中一人就重复一遍）：true＝这次施放已经打过
 static func tail_done(a, item: Dictionary, spec: String) -> bool:
-	if seq_spec(a, item, spec) != "actors" or spec.strip_edges().to_lower() == "actors":
+	if not applied(a) or seq_spec(a, item, spec).to_lower() != "actors" or field(skill_row(a, item), "target.mixed_tail_once_per_cast") != true:
 		return false
 	var was: bool = a.tq_line.cast.has("tail")
 	a.tq_line.cast["tail"] = true

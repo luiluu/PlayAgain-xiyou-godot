@@ -893,7 +893,7 @@ const PERCENT_FLOOR := -100.0
 ## 再按比例部分的份额合成（固定部分、TP 不变）。
 ## panel：异化缄默的面板费用（A.panelMpCost：mcr 记 1、不按缄默归零）
 func skill_cost(a: XBattler, skill: Dictionary, panel := false) -> Dictionary:
-	return XTianqiFamineAlien.cost(self, a, skill, _skill_cost_floor(a, skill, panel), panel)  # 天启篇饥荒线异化：枯竭者让我方消耗提高（最外层）
+	return XTianqiEnemyLine.cost(a, skill, XTianqiFamineAlien.cost(self, a, skill, _skill_cost_floor(a, skill, panel), panel))  # 天启篇饥荒线异化：枯竭者让我方消耗提高（最外层）；T993：启封敌人改招的消耗
 
 
 func _skill_cost_floor(a: XBattler, skill: Dictionary, panel: bool) -> Dictionary:
@@ -1180,8 +1180,11 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 		3, 4, 5, 6:
 			var out := []
 			for i in range(scope - 2):
-				if not alive(foes).is_empty():
-					out.append(_random_target(alive(foes), a, skill))
+				var pool := alive(foes)
+				if skill.has(XTianqiEnemyLine.NO_REPEAT):  # T993
+					pool = pool.filter(func(b): return not out.has(b))
+				if not pool.is_empty():
+					out.append(_random_target(pool, a, skill))
 			return out
 		7:
 			if chosen and chosen.is_alive() and friends.has(chosen):

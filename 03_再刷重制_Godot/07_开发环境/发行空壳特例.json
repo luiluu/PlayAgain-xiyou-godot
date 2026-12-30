@@ -9,6 +9,7 @@
   "XTianqiEnemyLine.line_value": "0.0",
   "XTianqiEnemyLine.seq_spec": "spec",
   "XTianqiEnemyLine.cast_view": "skill",
+  "XTianqiEnemyLine.cost": "c",
   "XTianqiEnemyLine.steal_limit": "amount",
   "XTianqiNoX6.enemy_heal": "1.0",
   "XTianqiAffixBattle.weapon_steal": "heal",

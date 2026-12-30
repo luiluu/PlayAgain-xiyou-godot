@@ -363,18 +363,23 @@ func _skills(s: XState) -> void:
 	_check("mod.low_hp", _near(f.call(), e.atk * 3.0))
 	a.recover_all()
 	# 打自己的招改向：263 单体＋全体余波；4332 随机 2＋余波整招一次；2428 改打目标；动画跟着改
-	var fix := func(as_who: String, n: int) -> Dictionary: return _dir({"target": {"scope": 1, "mode": "original", "group_pct": 100, "seq_enemies_as": as_who, "mixed_tail_scope": 2}, "segments": {"count": n}})
+	var fix := func(as_who: String, n: int) -> Dictionary: return _dir({"target": {"scope": 1, "mode": "original", "group_pct": 100, "seq_enemies_as": as_who, "mixed_tail_scope": 2, "mixed_tail_once_per_cast": true}, "segments": {"count": n}})
 	_use({"default": {}})
 	e.tq_line.rows = {}
 	var raw := _cast(lg, e, 263, s)
 	_check("seq.263_orig_hits_self", raw.foe >= 1, raw)
-	_use({"default": {"263": fix.call("actors", 2), "4332": fix.call("actors", 2), "2428": fix.call("target", 1), "10015": fix.call("target", 10)}})
+	_use({"default": {"263": fix.call("actors", 2), "4332": _dir({"target": {"scope": 4, "mode": "override", "group_pct": 60, "random_can_repeat": false, "seq_enemies_as": "actors", "mixed_tail_once_per_cast": true}, "segments": {"count": 2}}), "2428": fix.call("target", 1), "10015": fix.call("target", 10)}})
 	e.tq_line.rows = {}
 	var g := _cast(lg, e, 263, s)
 	_check("seq.263", g.foe == 0 and g.per.max() == 2 and g.per.min() == 1, g)
 	g = _cast(lg, e, 4332, s)
 	var alive: int = g.per.size()
 	_check("seq.4332_tail_once", g.foe == 0 and g.per.min() == 1 and g.per.reduce(func(x, y): return x + y, 0) == alive + 2, g)
+	for n in 12:  # 随机 2 人不重复
+		g = _cast(lg, e, 4332, s)
+		if g.per.max() != 2 or g.per.count(2) != 2:
+			break
+	_check("seq.4332_no_repeat", g.per.max() == 2 and g.per.count(2) == 2, g)
 	g = _cast(lg, e, 2428, s)
 	_check("seq.2428", g.foe == 0 and g.per.reduce(func(x, y): return x + y, 0) == 3, g)
 	var sq := XActionSequence.create(lg, e, XDB.rec("Skills", 10015), [a])
@@ -406,6 +411,15 @@ func _skills(s: XState) -> void:
 	_check("mech_hp.nonlethal", XDamage.calculate(sk4013, e, a, {"critical": false, "variance": false}).value == 0.0)
 	a.recover_all()
 	_check("mech_mp.20pct", _near(L.formula(XDB.rec("Skills", 977), e, a), floorf(a.mmp * 0.2)))
+	# 消耗改写：喷火要 20 点体力，改成 0 以后没体力也能放、放完不扣
+	var fire := XDB.rec("Skills", 1902)
+	_use({})
+	e.tq_line.rows = {}
+	e.tp = 0.0
+	var before_cost: Dictionary = lg.skill_cost(e, fire)
+	_use({"by_enemy": {"72": {"1902": _dir({"cost_override": {"tp": 0}})}}})
+	e.tq_line.rows = {}
+	_check("cost.override", int(before_cost.tp) == 20 and int(lg.skill_cost(e, fire).tp) == 0 and lg.skill_cost(e, fire).mp == before_cost.mp and lg.can_use(e, fire), [before_cost, lg.skill_cost(e, fire)])
 	# 选招评分
 	_use({"action_overrides": {"72": {"ratings": {"500": {"orig_rating": -1, "new_rating": 1}}}}})
 	_check("act.orig_mismatch_keeps", L.actions(e).map(func(x): return x.rating) == e.data().actions.map(func(x): return x.rating))
@@ -417,7 +431,35 @@ func _skills(s: XState) -> void:
 	_use({"action_overrides": {"72": {"ratings": {"500": {"orig_rating": orig, "new_rating": 1}}}}})
 	_check("act.rating", L.actions(e).any(func(x): return int(x.skillId) == 500 and int(x.rating) == 1) and e.data().actions.all(func(x): return int(x.skillId) != 500 or int(x.rating) == orig))
 	L._ovr = was
+	_real_table(lg)
 	_off()
+
+
+## 仓里那张改招表整张读一遍：每一行都读得动；算得出的是正常数，算不出的只能是待定、保留
+func _real_table(lg) -> void:
+	var e: XEnemy = lg.enemies[0]
+	var a: XActor = lg.actors[0]
+	var bad := []
+	var n := 0
+	var o := L.overrides()
+	var secs: Array = o.by_enemy.values() + o.by_battle_grade.values() + [o.default]
+	for sec in secs:
+		for id in sec:
+			var row = sec[id]
+			var sk := XDB.rec("Skills", int(id))
+			if not row is Dictionary or sk.is_empty():
+				continue
+			n += 1
+			e.tq_line.rows = {"%d:%d" % [e.enemy_id, int(id)]: row}
+			e.tq_line.cast = {}
+			var v = L.formula(sk, e, a)
+			var must: bool = str(row.kind) != "keep" and str(row.kind) != "pending" and L.field(row, L.MAIN_FIELD[row.kind]) != null
+			if (v != null) != must or (v != null and (is_nan(v) or is_inf(v))):
+				bad.append([id, v])
+			L.cast_view(e, sk)
+			L.cost(e, sk, {"mp": 0, "tp": 0})
+	e.tq_line.rows = {}
+	_check("real_table", n > 800 and bad.is_empty(), [n, bad.slice(0, 8)])
 
 
 func _book(s: XState) -> void:
