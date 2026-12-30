@@ -53,6 +53,24 @@ func _weapon(s: XState) -> Node:
 	return page
 
 
+## 七印套装穿三件，看其中一件
+func _suit(s: XState) -> Node:
+	var a: XActor = s.members()[0]
+	var rng := XRandomStream.create("0123012301230123", "qiyin")
+	var at := 0
+	for part in ["body", "hands", "head"]:
+		var w: Dictionary = XTianqiQiyinEquip.make({"kind": "set", "seal": "bai", "part": part, "true_seal": false, "grades": ["putong", "ji", "shangpin"]}, "jianxian", rng)
+		s.register_gear(w)
+		at = a.equip_slots().find(int(w.etypeId))
+		a.equips[at] = w
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var page: XEquipScene = await _equip(s, at, 0)
+	page._mode = "slot"
+	page._refresh()
+	return page
+
+
 func _detail(s: XState, ids: Array) -> Node:
 	var b := await _fight()
 	var me: XActor = s.members()[0]
@@ -136,6 +154,7 @@ func _run() -> void:
 		await _one("1面板", _status.bind(s, 0))
 		await _one("1面板附加", _status.bind(s, 1))
 		await _one("3武器卡", _weapon.bind(s))
+		await _one("7套装", _suit.bind(s))
 		await _one("4技能", _skill.bind(s, 0))
 		await _one("2战中详情甲", _detail.bind(s, [22, 41]))
 		await _one("2战中详情乙", _detail.bind(s, [2050]))

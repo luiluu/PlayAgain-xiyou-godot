@@ -250,7 +250,7 @@ func _test_shen_gongbao() -> void:
 		_check("sgb_%d_no_recast" % id, bool(XTianqiSkills.spec(id).get("no_recast", false)) and recasts == 0 and pal.is_alive()
 			and absf(pal.hp / hp0 - (1.0 - cut)) < 0.05 and not XTianqiAffixBattle.can_recast_skill(k.L, k.a, sk), [recasts, pal.hp / hp0])
 		_check("sgb_%d_keeps_zhen_ready" % id, bool(Q._unit(k.L, k.a).double_armed))
-		_check("sgb_%d_text" % id, (XTianqiSkills.spec(id).get("desc", []) as Array).has("效果：不会再次释放"))
+		_check("sgb_%d_text" % id, (XTianqiSkills.spec(id).get("desc", []) as Array).has("效果：不触发回响"))
 		_close(k)
 
 
