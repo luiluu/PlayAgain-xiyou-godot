@@ -33,9 +33,10 @@ def fight(k, rng, const, prop=0.0, h=1000.0, noise=0.3, enemies=1, turns=60, hea
     return {'k': k, 'h': total, 'won': int(left <= 0), 'turns': i, 'units': [[1, 0]] * enemies, 'curve': curve}
 
 
-def rows(n, seed=1, scale=1.0, enrage=0, **kw):
+def rows(n, seed=1, enrage=0, aim=None, **kw):
     rng = random.Random(seed)
-    return [{'scale': scale, 'enrage': enrage, 'runs': [fight(k, rng, **kw) for k in m.KS]} for _ in range(n)]
+    out = [{'scale': 1.0, 'enrage': enrage, 'runs': [fight(k, rng, **kw) for k in m.KS]} for _ in range(n)]
+    return [dict(r, turns=r['runs'][1]['turns'], aim=aim or r['runs'][1]['turns']) for r in out]
 
 
 def flat(d):
@@ -90,11 +91,24 @@ class ElasticTests(unittest.TestCase):
     def test_short_fight_not_judged(self):
         self.assertEqual(m.judge(rows(6, const=flat(150)))['why'], 'short')
 
-    def test_scaled_up_only_clears(self):
-        self.assertEqual(m.judge(rows(6, scale=8.0, const=flat(30)))['verdict'], 3)
-        self.assertEqual(m.judge(rows(18, scale=8.0, const=flat(8), prop=0.022))['why'], 'scaled')
-        self.assertEqual(m.judge(rows(18, scale=8.0, const=flat(45), heal=lambda i, t, g: 0.06 * t))['verdict'], 3)  # 直伤全是常数，回血再多也没过半
-        self.assertEqual(m.judge(rows(18, scale=8.0, const=flat(20), prop=0.03, heal=lambda i, t, g: 0.08 * t))['why'], 'scaled_heal')
+    def test_share_does_not_depend_on_thickness(self):
+        """份额按目标回合算：血厚十倍、薄十倍，调到同样回合数打，弹性一样"""
+        for h in (100.0, 10000.0):
+            r = m.judge(rows(40, h=h, const=flat(0.021 * h), prop=0.009))
+            self.assertAlmostEqual(r['eps'], 0.7, delta=0.06)
+
+    def test_length_mismatch_is_folded(self):
+        few = dict(const=flat(45), prop=0.015)   # 打 4 回合出头，份额两成半；按 12 回合算是七成多
+        self.assertEqual(m.judge(rows(18, **few))['verdict'], 3)
+        self.assertEqual(m.judge(rows(18, aim=12, **few))['why'], 'shorter')
+        long = dict(const=flat(9), prop=0.021)
+        self.assertEqual(m.judge(rows(18, **long))['verdict'], 1)
+        self.assertEqual(m.judge(rows(18, **long), limit=2)['why'], 'longer')
+
+    def test_heal_counts_against_share(self):
+        """按血量比例回的血是负份额，净份额照 T538 相减"""
+        r = m.judge(rows(40, const=flat(40), prop=0.02, heal=lambda i, t, g: 0.08 * t))
+        self.assertAlmostEqual(r['eps'], 1.0, delta=0.15)
 
     def test_boss_heals_more_than_it_takes(self):
         self.assertEqual(m.judge(rows(6, const=flat(20), heal=lambda i, t, g: 0.1 * t))['why'], 'stuck')

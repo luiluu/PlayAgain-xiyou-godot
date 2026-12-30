@@ -50,6 +50,7 @@ var hp_audit := false  # T538
 var hp_trial := false  # T538：三档试测（带 --hp-audit 才有意义）
 var target_turns := -1  # T538 P2-4：显式指定本档目标回合（--target-turns=N；未指定时回落 base.turns）
 var curve_on := false  # T992：每回合多记一行 [我方行动数, 净掉血, 其中回血, 回合末在场敌人编号]，量血量弹性用
+var bleed := 0.0  # T992 对照用：每回合末按最大生命扣这么多（不打死），照实记成「跟着血变」，给两种量法一个已知答案
 var _audit_turns := -1  # T538：试测那几档只数目标回合内的实扣（不改 _fight_floor 签名，子类 t533／t534 覆写它）
 
 static var _db_cache := {}
@@ -1363,6 +1364,13 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			logic.end_turn()
 			if run_events:
 				_drain(logic, logic.troop_events(null, true))
+		if bleed > 0.0 and logic.hp_audit != null and not logic.is_over():
+			for e in logic.enemies:
+				if e.is_alive() and not bool(e.hidden):
+					var cut := minf(roundf(float(e.mhp) * bleed), float(e.hp) - 1.0)
+					e.hp -= cut
+					logic.hp_audit._row(logic, e, "out_budget", "test_bleed", cut, XTianqiHpAudit.FOLLOW)
+					logic.hp_audit._unit(logic, e).merge({"last_hp": float(e.hp), "turn_hp": float(e.hp)}, true)
 		done += 1
 		if curve_on and logic.hp_audit != null:
 			var rs: Array = logic.hp_audit.rows

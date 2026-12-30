@@ -208,7 +208,7 @@ def hp_state(s):
 
 
 def el_text(e):
-    num = '' if e['eps'] is None else '弹性 %.2f（%s）' % (e['eps'], '种子太少，没有区间' if math.isinf(e['lo']) else '%.2f～%.2f' % (e['lo'], e['hi']))
+    num = '' if e['eps'] is None else '血 ×%.3g 打 %g 回合，弹性 %.2f（%s）' % (e['scale'], e['turns'], e['eps'], '种子太少，没有区间' if math.isinf(e['lo']) else '%.2f～%.2f' % (e['lo'], e['hi']))
     return num + ('，' if num and e['why'] else '') + ela.WHY.get(e['why'], '') + ('，跟同类格合并看' if e.get('pooled') else '') + '，%d 个种子' % e['n']
 
 
@@ -225,20 +225,29 @@ def cell_key(c):
     return '%s_%d_%s_%s' % (c['kind'], c['f'], c['diff'], c['line'])
 
 
+RETRY = ('straddle', 'seeds', 'short', 'shorter')
+
+
+def tier_top(c):
+    """分栏格这一档最多该打几回合；守层者照难度的目标回合（None）"""
+    t = TIERS.get(c.get('tier'))
+    return t[1] if isinstance(t, tuple) else t
+
+
 def judge_elastic(cells, raw):
     """raw：{格: [tune_field --elastic 的行]}。同一批场里三档试测拆得开的种子顺便对一下说法；杂兵到精英自己定不下来的，跟同层同档的五个难度合起来看"""
     out, pool = {}, defaultdict(list)
     for k, c in cells.items():
         rs = raw.get(cell_key(c))
         if rs:
-            out[k] = ela.judge(rs)
+            out[k] = ela.judge(rs, tier_top(c))
             if c.get('tier') in TIER_ORDER and c['tier'] not in TRIAL_TIERS:
                 pool[c['f'], c['tier']] += [(k, rs)]
     for group in pool.values():
-        if len(group) > 1 and any(out[k]['why'] in ('straddle', 'seeds', 'short') for k, _ in group):
-            e = ela.judge([r for _, rs in group for r in rs])
+        if len(group) > 1 and any(out[k]['why'] in RETRY for k, _ in group):
+            e = ela.judge([r for _, rs in group for r in rs], tier_top(cells[group[0][0]]))
             for k, _ in group:
-                if out[k]['why'] in ('straddle', 'seeds', 'short') and e['verdict'] != 2:
+                if out[k]['why'] in RETRY and e['verdict'] != 2:
                     out[k] = {**e, 'pooled': True}
     for k in out:
         said = {r.get('t538', 2) for r in raw[cell_key(cells[k])]} - {2}

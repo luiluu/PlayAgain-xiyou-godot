@@ -1,8 +1,9 @@
 """血量弹性（T992 返修2）：掉血逐条拆不开的格，直接量「血量表管不管得住回合数」。只算数，不起 Godot；由 调怪验场.py 调用。
 
 同队同种子把敌人开场血乘 0.8、1、1.25 各打一遍，取打掉同样几成血要的我方行动数 N，弹性 ＝ ln(N 比) ÷ ln(血量比)。
-每次行动掉的血 ＝ 常数 ＋ 比例 × 开场血 时，弹性 ＝ 1 − 跟着开场血走的净份额，所以份额过半 ＝ 弹性低于 0.5。
-输入一行 ＝ tune_field.gd --elastic 的一行：{scale, enrage, runs: [{k, h, won, turns, units, curve: [[行动数, 净掉血, 其中回血, 在场编号], …]}, … 三档]}
+每回合掉血 ＝ 常数 ＋ 比例 p × 开场血、N 回合打死时，弹性 ＝ 1 − pN。掉血过半那条线数的是目标回合 T 内的 pT（跟血多厚无关），
+所以打的时候先把血调到差不多 T 回合打死，弹性低于 0.5 就是过半；实际回合跟 T 对不齐的，按 份额 × T/N 折一下再判。
+输入一行 ＝ tune_field.gd --elastic 的一行：{scale, aim: T, turns: N, enrage, runs: [{k, h, won, turns, units, curve: [[行动数, 净掉血, 其中回血, 在场编号], …]}, … 三档]}
 """
 import math
 import statistics as st
@@ -105,8 +106,7 @@ def one(row, x):
     e = row.get('enrage') or 0
     shape = [shape_of(r, x) for r, v in zip((lo, mid, hi), n) if v is not None]
     return {'n': full, 'y': math.log(full[2] / full[0]) / LR, 'bend': (math.log(full[2] / full[1]) - math.log(full[1] / full[0])) / math.log(KS[2]),
-            'shape': st.mean(shape), 'censored': censored, 'heal': sum(c[2] for c in mid['curve']) / mid['h'],
-            'phase': len({frozenset(seen(r, v)) for r, v in zip((lo, mid, hi), full)}) > 1, 'enrage': bool(e) and min(turns) < e <= max(turns)}
+            'shape': st.mean(shape), 'censored': censored, 'phase': len({frozenset(seen(r, v)) for r, v in zip((lo, mid, hi), full)}) > 1, 'enrage': bool(e) and min(turns) < e <= max(turns)}
 
 
 def interval(vals, alpha=ALPHA):
@@ -131,8 +131,9 @@ def side(lo, hi):
     return 1 if lo > LINE else -1 if hi < LINE else 0
 
 
-def judge(rows):
-    """→ {verdict: 3 没过半｜1 过半｜2 待判, why, more: 加种子有没有用, eps, lo, hi, …}。verdict 的编号跟 T538 试测一致"""
+def judge(rows, limit=None):
+    """→ {verdict: 3 没过半｜1 过半｜2 待判, why, more: 加种子有没有用, eps, lo, hi, …}。verdict 的编号跟 T538 试测一致。
+    limit：这一档怪实际该几回合打完（杂兵 2 回合这种，比 T 短）。只拿来拦「过半」：打得比该打的久，份额会偏大"""
     base = {'n': len(rows), 'verdict': 2, 'more': False, 'eps': None, 'lo': None, 'hi': None}
     for x in LEVELS:
         got_ = [one(r, x) for r in rows]
@@ -149,9 +150,10 @@ def judge(rows):
     eps, lo, hi = interval(ys)
     adj, alo, ahi = ratio(ys, [g['shape'] for g in got_])
     bend, blo, bhi = interval([g['bend'] for g in got_])
-    heal = max(g['heal'] for g in got_)
-    scale = max(r['scale'] for r in rows)
-    out = {**base, 'x': x, 'eps': eps, 'lo': lo, 'hi': hi, 'sd': st.stdev(ys), 'adj': adj, 'alo': alo, 'ahi': ahi, 'bend': bend, 'heal': heal, 'scale': scale,
+    scale = st.median(r['scale'] for r in rows)
+    turns, aim = st.median(r['turns'] for r in rows), st.median(r['aim'] for r in rows)
+    fold = lambda v, q: v if math.isinf(v) else 1 - (1 - v) * q
+    out = {**base, 'x': x, 'eps': eps, 'lo': lo, 'hi': hi, 'sd': st.stdev(ys), 'adj': adj, 'alo': alo, 'ahi': ahi, 'bend': bend, 'scale': scale, 'turns': turns, 'aim': aim,
            'censored': sum(g['censored'] for g in got_)}
     for key in ('phase', 'enrage'):
         if sum(g[key] for g in got_) * 3 > len(got_):
@@ -166,14 +168,14 @@ def judge(rows):
     if a == -1:
         if out['censored']:
             return {**out, 'why': 'censored'}
-        if scale > 1:
-            return {**out, 'why': 'scaled'}   # 血放大以后比例份额只会偏大，放大时过半推不出原来过半
+        if fold(hi, min(1.0, (limit or aim) / turns)) >= LINE:
+            return {**out, 'why': 'longer'}
         return {**out, 'verdict': 1, 'why': ''}
-    if scale > 1 and side(lo - heal, hi) != 1:
-        return {**out, 'why': 'scaled_heal'}  # 放大以后回血也变多，会把份额往小里带：把回血全扣掉还过线才算
+    if fold(lo, max(1.0, aim / turns)) <= LINE:
+        return {**out, 'more': True, 'why': 'shorter'}
     return {**out, 'verdict': 3, 'why': ''}
 
 
-WHY = {'stuck': '三档里有打不掉一半血的', 'short': '行动太少，取整太粗', 'seeds': '能用的种子不够', 'phase': '改血以后转阶段或召唤对不上', 'enrage': '有的档进了狂暴、有的没进',
+WHY = {'stuck': '有的档连一半血都打不掉', 'short': '行动太少，取整太粗', 'seeds': '能用的种子不够', 'phase': '改血以后转阶段或召唤对不上', 'enrage': '有的档进了狂暴、有的没进',
        'bend': '两段弹性差太多，中间有门槛', 'straddle': '区间跨着 0.5', 'shape': '弹性和掉血曲线的形状说法不一（越打越疼或开场爆发）', 'censored': '血厚的那档没打到底，过半下不了结论',
-       'scaled': '放大血量才过半，推不回原来的血', 'scaled_heal': '放大血量后回血太多，推不回原来的血'}
+       'longer': '打得比该打的回合久才过半', 'shorter': '打得比目标回合短，折过去就跨线了'}

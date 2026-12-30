@@ -189,6 +189,49 @@ class GatherTests(unittest.TestCase):
         self.assertEqual(m.report(self.spec, lost)[2], 2)
 
 
+class ElasticWiring(unittest.TestCase):
+    """血量弹性接进判线：算法本身在 测试血量弹性.py，这里只看接没接对"""
+    def setUp(self):
+        s = importlib.util.spec_from_file_location('sim', Path(__file__).resolve().parent / '测试血量弹性.py')
+        self.sim = importlib.util.module_from_spec(s)
+        s.loader.exec_module(self.sim)
+        self.direct = self.sim.rows(6, const=self.sim.flat(30))
+        self.share = self.sim.rows(6, const=self.sim.flat(5), prop=0.025)
+
+    def run_cells(self, cells, raw):
+        cells = {m.cell_key(c): c for c in cells}
+        for k, e in m.judge_elastic(cells, raw).items():
+            cells[k]['elastic'] = e
+        out, alarms = m.judge(list(cells.values()))
+        return out, [a['code'] for a in alarms]
+
+    def test_settles_pending(self):
+        up = lambda **kw: cell('up', 22, 'jianxian', [rows(10, 9, 8, half=2, **kw)] * 3)
+        out, codes_ = self.run_cells([up()], {'up_22_jianxian_-': self.direct})
+        self.assertEqual((out[0]['verdict'], codes_), ('过线', []))
+        self.assertIn('弹性', m.hp_text(out[0]['sum']))
+        out, codes_ = self.run_cells([up()], {'up_22_jianxian_-': self.share})
+        self.assertEqual((out[0]['verdict'], codes_), ('不过线', ['hp_half']))
+        out, codes_ = self.run_cells([up()], {'up_22_jianxian_-': self.direct[:2]})
+        self.assertEqual((out[0]['verdict'], codes_), ('待判', ['hp_pending']))
+
+    def test_split_result_wins(self):
+        seeds = [rows(10, 9, 8, half=2) for _ in range(3)]
+        seeds[0][0].update(trial=1, trial_phi=0.7)
+        self.assertEqual(self.run_cells([cell('up', 22, 'jianxian', seeds)], {'up_22_jianxian_-': self.direct})[0][0]['verdict'], '不过线')
+
+    def test_conflict_is_loud(self):
+        raw = [dict(r, t538=1) for r in self.direct]
+        got = self.run_cells([cell('up', 22, 'jianxian', [rows(10, 9, 8, half=2)] * 3)], {'up_22_jianxian_-': raw})
+        self.assertIn('elastic_conflict', got[1])
+
+    def test_small_fry_pooled(self):
+        cs = [cell('co', 22, d, [rows(10, 10, 2, half=2)] * 3, line='485.119.22', tier='杂兵') for d in m.DIFF[:3]]
+        out, _ = self.run_cells(cs, {m.cell_key(c): self.direct[i * 2:i * 2 + 2] for i, c in enumerate(cs)})
+        self.assertEqual([r['verdict'] for r in out], ['过线'] * 3)
+        self.assertIn('合并', m.hp_text(out[0]['sum']))
+
+
 class PlanTests(unittest.TestCase):
     def test_trial_once_per_boss_cell(self):
         cells = m.plan('pilot')
