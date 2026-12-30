@@ -2283,8 +2283,8 @@ static func apply_battle(logic, s: XState) -> void:
 	var seal := [_seal_boss(logic, fi)]
 	for i in logic.enemies.size():
 		var e: XEnemy = logic.enemies[i]
-		var tier := str(tier_of(e, fi, seal).tier)
-		if tier == "horseman" and not e.horseman.get("rec", {}).has("_ref"):
+		var tier := line_tier(e, fi, seal)
+		if tier == "horseman":
 			continue  # 骑士、援军、五条悟影子、彩蛋不进线
 		var row := target_row(_dkey(s), int(fi.floor), int(logic.troop_id), i, e.enemy_id)
 		if row.is_empty():
@@ -2309,8 +2309,16 @@ static func apply_transform(logic, e: XEnemy, growth: float) -> void:
 		if not applied(e):
 			return
 		row = e.foe_line.src
-	var tier := str(e.foe_line.tier) if applied(e) else str(tier_of(e, fi, [-1]).tier)
+	var tier := str(e.foe_line.tier) if applied(e) else line_tier(e, fi, [-1])
 	_write(logic, e, row, tier, true, growth)
+
+
+## 进线按哪一档。心魔、鸿钧换了合成记录（rec._ref），影子的 tier_of 一律当特殊战；它们进线，档位照这一场定的，没定就看名字
+static func line_tier(e: XEnemy, fi: Dictionary, seal: Array) -> String:
+	var t := str(tier_of(e, fi, seal).tier)
+	if t != "horseman" or not e.horseman.get("rec", {}).has("_ref"):
+		return t
+	return str(fi.tier) if str(fi.tier) != "" else str(tier_of_name(str(e.data().get("name", "")), XTianqiCombat.boss_or(e, XEnemy.boss_id(e.enemy_id))).tier)
 
 
 static func _dkey(s: XState) -> String:
@@ -2346,9 +2354,10 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 		e.drop_swap()
 	var hp0: float = e.line_chain(0) / (growth if growth > 0.0 else 1.0)
 	var own := range(8).map(func(i): return _own_rate(e, i))
-	# 敌人按绝对值算的回血：新血 ÷ 没缩过的原血（T991 1.2 第 2 层），回掉的比例和原来一样
-	var shrink := XTianqiNoX6.hp_unit() * float(e.get_meta(XTianqiNoX6.META_HP_K, 1.0))
-	var raw_hp: float = hp0 * float(own[0]) * e.warehouse_rate() / shrink if shrink > 0.0 else 0.0
+	# 敌人按绝对值算的回血：回掉的比例和写数之前一样（T991 1.2 第 2 层）。原血、原来的缩放都照这一刻没标记时的读：
+	# 去 ×6、统一折算、守层者重标、T996 折掉的仓库倍率（folded_warehouse_rate）和开场减益都在 heal_scale 里，各算一次
+	var shrink := XTianqiNoX6.heal_scale(e, true)
+	var raw_hp: float = hp0 * float(own[0]) * e.warehouse_rate() * XTianqiBase.enemy_hp_mult() * XTianqiOpeningFold.param_mult(e, 0) / shrink if shrink > 0.0 else 0.0
 	e.foe_line = {"src": row, "vals": vals, "tier": tier, "hp0": hp0, "own": own, "heal_k": float(vals[0]) / raw_hp if raw_hp > 0.0 else 1.0,
 		"rows": {}, "acts": {}, "cast": {}, "steal": {"turn": -1, "used": 0.0}}
 	e.refresh_passive()  # 出伤倍率、伤害抵抗跟着标记换

@@ -312,32 +312,29 @@ func _verify_floor29_8111() -> void:
 	st.set_variable(842, 0)
 	L.BASE_OVERRIDE = fx
 
-	# 1. D437 拍板：撤掉 cast_target，8111/1460 恢复原样按每命中一段触发；多段招（如 6101）在覆盖表调低至 minor 150
-	var ad1460: Dictionary = L.table().mechanics.addon_states["1460"]
-	_check("f29.d437_cast_target_removed", not ad1460.has("per") and str(ad1460.get("decision_ref", "")) == "D437", ad1460)
+	# 1. 轮回困难（8111／1460）在启封整条去掉（T996），机制登记清空；影子里不再有附伤、免伤
+	_check("f29.1460_rows_cleared", L.table().mechanics.addon_states == {} and L.table().mechanics.dr_states == {})
 	var on29 := _battle(st, 465, true)
 	var rep29: Dictionary = on29[1]
 	var g29: Dictionary = rep29.enemies[0]
-	var fm29 := int(g29.get("focus", {}).get("3798", 0))
 	_check("f29.d437_no_pending_kyo_proposal", not _pend_has(rep29, "待Kyo拍板") and not _pend_has(rep29, "cast_target"), rep29.get("pending"))
-	_check("f29.d437_restored_segment_addon_on_7hit", fm29 == 1 and _pend_has(rep29, "同招附伤一项已 ≥40%"), [fm29, rep29.get("pending")])
+	_check("f29.no_addon_pending", not _pend_has(rep29, "同招附伤"), rep29.get("pending"))
 	_check("f29.d437_shadow_reports_pending_recount", _pend_has(rep29, "招 6101（D437）倍率待复量定") and _pend_has(rep29, "招 3798（D437）倍率待复量定"), rep29.get("pending"))
 	var mc8111_ok := false
 	for mc in g29.get("mech_compare", []):
-		if int(mc.get("skill", 0)) == 8111 and str(mc.get("status", "")).find("D437") >= 0:
+		if int(mc.get("skill", 0)) == 8111:
 			mc8111_ok = true
-	_check("f29.d437_mech_compare_8111_segment", mc8111_ok, g29.get("mech_compare"))
+	_check("f29.no_8111_mech_compare", not mc8111_ok, g29.get("mech_compare"))
 
-	# 3. P2-1 成长招分项记账＋1460 免伤按真实上身回合折算：
+	# 3. P2-1 成长招分项记账：
 	#    6104 只加 mhp 不乘出伤！29 层 8 回合 6104 期望 0.5 次：mhp 层 +6% ＋ 回血 +5% = +11% 进耐久账；
-	#    842=0 首回合上身（有效免伤 50% → 200% × 1.11 = 222.0）；
-	#    842=1 第 3 回合上身（有效免伤 37.5% → 160% × 1.11 = 177.6）。
-	_check("f29.p21_dur_842off_with_6104_mhp_and_heal_222", _near(float(g29.get("dur", 0.0)), 222.0, 0.2), g29.get("dur"))
+	#    1460 免伤没了，842 开不开都是 111.0。
+	_check("f29.p21_dur_842off_with_6104_mhp_and_heal_111", _near(float(g29.get("dur", 0.0)), 111.0, 0.2), g29.get("dur"))
 	st.set_variable(842, 1)
 	var on29_842 := _battle(st, 465, true)
 	st.set_variable(842, 0)
 	var g29_842: Dictionary = on29_842[1].enemies[0]
-	_check("f29.p21_dur_842on_weighted_dr_177_6", _near(float(g29_842.get("dur", 0.0)), 177.6, 0.2), g29_842.get("dur"))
+	_check("f29.p21_dur_842on_same_111", _near(float(g29_842.get("dur", 0.0)), 111.0, 0.2), g29_842.get("dur"))
 
 	# 3b. 直接校验 build_traj：6104 绝不给 uses 挂 mult（出伤不乘），且 pool_add 同时含 mhp 层数(6.0)与回血(5.0)
 	var lg22 := XBattleLogic.new()
@@ -362,12 +359,12 @@ func _verify_floor29_8111() -> void:
 			has_off_mult_31 = true
 	_check("p21.6056_multiplies_offense_and_adds_mhp_dur", has_off_mult_31 and (tb31.lin.pool_add as Array).size() >= 2, [has_off_mult_31, tb31.lin.pool_add])
 
-	# 4. 22 层三眼娃（853=1 触发回满 +80%）：dur = 200 × (1 + (80 + 6 + 5)/100) = 382.0（含 6104 最大生命层数 +6% 与回血 +5%）
+	# 4. 22 层三眼娃（853=1 触发回满 +80%）：dur = 100 × (1 + (80 + 6 + 5)/100) = 191.0（含 6104 最大生命层数 +6% 与回血 +5%）
 	st.set_variable(853, 1)
 	var on22_853 := _battle(st, 458, true)
 	st.set_variable(853, 0)
 	var g22_853: Dictionary = on22_853[1].enemies[0]
-	_check("f22.p21_853on_dur_with_6104_mhp_382", _near(float(g22_853.get("dur", 0.0)), 382.0, 0.2) and int(g22_853.new.mhp) == 2094, [g22_853.get("dur"), g22_853.get("new")])
+	_check("f22.p21_853on_dur_with_6104_mhp_191", _near(float(g22_853.get("dur", 0.0)), 191.0, 0.2) and int(g22_853.new.mhp) == 4188, [g22_853.get("dur"), g22_853.get("new")])
 
 	# 5. D299 吸血：默认 pct=null 不计入耐久；临时给 pct=5 立即进入耐久账
 	var md29 := L.report_markdown([rep29])

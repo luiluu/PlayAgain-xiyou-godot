@@ -271,37 +271,127 @@ func _bodies(s: XState) -> void:
 	_off()
 
 
+## 三类回血占最大生命的比例，写数前后一样：按魔攻算的技能（135）、状态脚本（按魔攻 224／260／1006）、按最大生命算的技能（8028）与脚本（566／577）。
+## 敌群 69、458 带折算（T996 折过血、攻），661 没折，466 守层者重标过血，469 鸿钧是合成记录
 func _heals(s: XState) -> void:
-	# 按魔攻算的次级治疗术：回掉的比例（占最大生命）和写数前一样
-	var it := XDB.rec("Skills", 135).duplicate()
-	it["id"] = 99994  # 换个号，避开按最大生命%的底数换算（abs_rescale.json），只剩按魔攻算的那截；底数放大 1e15 倍免得取整成 1 点
-	for troop in [661, 69, 458]:
-		var p := _fight(s, troop)
-		var e0: XEnemy = p.enemies[0]
-		XAlienBattle._logic_ref = weakref(p)
-		var h0: float = XDamage.calculate(it, e0, e0, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e0, e0, []).value * 1e15}).value
+	for troop in [661, 69, 458, 466, 469]:
+		var p := _heal_shares(_fight(s, troop))
+		if troop == 69:
+			_check("heal.folded_troop", p.fold == 2.0 and p.fw == 2.0, p)
 		var lg := _on_fight(s, troop)
-		var e: XEnemy = lg.enemies[0]
-		XAlienBattle._logic_ref = weakref(lg)
-		var h1: float = XDamage.calculate(it, e, e, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e, e, []).value * 1e15}).value
-		_check("heal.ratio.%d" % troop, e0.mhp > 1000.0 and h0 < 0.0 and h1 < 0.0 and absf(h1 / e.mhp / (h0 / e0.mhp) - 1.0) < 0.01, [h0 / e0.mhp, h1 / e.mhp, h0, h1])
-		_check("heal.view_closed.%d" % troop, not L.legacy_view and e.param(4) == float(_row(0).mat))
+		var n := _heal_shares(lg)
+		_check("heal.marked.%d" % troop, L.applied(lg.enemies[0]) and n.fold == 1.0, n)
+		_check("heal.view_closed.%d" % troop, not L.legacy_view and lg.enemies[0].param(4) == roundf(float(_row(0).mat) * lg.enemies[0].boss_attribute_rate()))
+		for k in p.v:
+			_check("heal.%s.%d" % [k, troop], p.v[k] > 0.0 and absf(n.v[k] / p.v[k] - 1.0) < 0.01, [p, n])
 		_off()
 
 
-## 状态脚本按能力值给敌人回血的 5 条：占最大生命的比例写数前后一样
-func _script_heals(s: XState) -> void:
-	for id in [224, 260, 1006, 566, 577]:
-		var p := _fight(s, 69)
-		var e0: XEnemy = p.enemies[0]
-		var ctx := {"state_id": id, "origin": e0}
-		var h0 := XTianqiNoX6.program_hp(ctx, e0, 1e6 * (e0.mhp if id in [566, 577] else e0.mat)) / e0.mhp
-		var lg := _on_fight(s, 69)
+## 566、577 没写数的一边除掉 hp_dr：T996 那条把按生命上限算的脚本又乘了一遍折血倍数（现在没有敌人会用这两条，见交付单）
+func _heal_shares(lg: Rec) -> Dictionary:
+	# 换个号，避开按最大生命%的底数换算（abs_rescale.json），只剩公式本来那截；底数放大 1e15 倍免得取整成 1 点
+	var by_mat := XDB.rec("Skills", 135).duplicate()
+	by_mat["id"] = 99994
+	var by_mhp: Dictionary = XDB.table("Skills")[8028].duplicate()  # 原表的 b.mhp×0.5，启封那份改写过
+	by_mhp["id"] = 99995
+	var e: XEnemy = lg.enemies[0]
+	XAlienBattle._logic_ref = weakref(lg)
+	var heal := func(it: Dictionary, k: float) -> float:
+		return -float(XDamage.calculate(it, e, e, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e, e, []).value * k}).value) / e.mhp
+	var v := {"skill_mat": heal.call(by_mat, 1e15), "skill_mhp": heal.call(by_mhp, 1.0)}
+	for id in [224, 260, 1006]:
+		v["script_%d" % id] = XTianqiNoX6.program_hp({"state_id": id, "origin": e}, e, 1e15 * e.mat) / e.mhp
+	for id in [566, 577]:
+		v["script_%d" % id] = XTianqiNoX6.program_hp({"state_id": id, "origin": e}, e, 1e15 * e.mhp) / e.mhp / XTianqiOpeningFold.hp_dr_mult(e)
+	return {"v": v, "fold": XTianqiOpeningFold.hp_dr_mult(e), "fw": XTianqiOpeningFold.folded_warehouse_rate(), "mhp": e.mhp}
+
+
+## P2-2：心魔、鸿钧进线记的是守层者档，915 查得到守层者那一行（250）；骑士仍不进线
+func _ref_tiers(s: XState) -> void:
+	for gid in [192, 528]:
+		var lg := _special(s, "xinmo", gid)
 		var e: XEnemy = lg.enemies[0]
-		ctx.origin = e
-		var h1 := XTianqiNoX6.program_hp(ctx, e, 1e6 * (e.mhp if id in [566, 577] else e.mat)) / e.mhp
-		_check("heal.script.%d" % id, h0 > 0.0 and absf(h1 / h0 - 1.0) < 0.01, [h0, h1])
+		_check("tier.xinmo.%d" % gid, L.applied(e) and str(e.horseman.rec._ref) == "xinmo" and str(e.foe_line.tier) == "guardian", e.foe_line.get("tier"))
+		var row := L.skill_row(e, XDB.rec("Skills", 915))
+		_check("tier.xinmo.%d.915" % gid, int(row.get("power_pct", 0)) == 250 and _near(L.formula(XDB.rec("Skills", 915), e, lg.actors[0]) * float(row.segments.count), float(e.mat if str(row.stat) == "mat" else e.atk) * 2.5 * float(row.target.get("group_pct", 100)) / 100.0, 1e-3), row)
+	var hj := _special(s, "hongjun")
+	var h: XEnemy = hj.enemies[0]
+	_check("tier.hongjun", L.applied(h) and str(h.horseman.rec._ref) == "hongjun" and str(h.foe_line.tier) == "guardian", h.foe_line.get("tier"))
+	XZhenqi.battle = {}
+	_off()
+
+
+## 特殊场的开法：心魔（闭关试炼，参照 gid 号守层者）、鸿钧、七印里副本、骑士；空＝普通开
+func _open(s: XState, what: String, gid := 0) -> Rec:
+	XZhenqi.battle = {}
+	XTianqiSegAlien.ENABLED = false  # 不让按段异化随机挑一只，好对数
+	s.flags.tianqi["line"] = "war" if what in ["hongjun", "knight", "qiyin"] else ""
+	var lg: Rec
+	match what:
+		"xinmo":
+			XZhenqi.pending_trial = {"actorId": int(s.party[0]), "target": 1, "ref": {"floor": XGuardianRework.floor_of(gid), "enemyId": gid, "scale": 1}, "kind": "心魔", "troopId": 901, "brand": true}
+			lg = _fight(s, 901)
+		"hongjun":
+			XTianqiSummit.prepare_hongjun(s)
+			lg = _fight(s, 469)
+		"qiyin":
+			XTianqiQiyinRule.prepare("bai", true)
+			lg = _fight(s, 52)
+		"knight":
+			XTianqiHorsemen.prepare("war", s)
+			lg = _fight(s, 30)
+		_:
+			lg = _fight(s, gid)
+	s.flags.tianqi["line"] = ""
+	XTianqiSegAlien.ENABLED = true
+	return lg
+
+
+## 先照没写数的样子造假表，再开着打
+func _special(s: XState, what: String, gid := 0) -> Rec:
+	_off()
+	_tab(_targets(_open(s, what, gid), s))
+	L.APPLY_ENABLED = true
+	return _open(s, what, gid)
+
+
+## 对账：1～34 层每 4 层一格，加深渊、里印、骑士、心魔、鸿钧。生命、攻击、承伤、回血各层只乘一次
+func _ledger(s: XState) -> void:
+	var list := range(1, 34, 4).map(func(f): return ["%d层" % f, "", XGuardianRework.TROOPS[f]])
+	list.append_array([["深渊", "", 344], ["里白印", "qiyin", 0], ["骑士", "knight", 0], ["心魔", "xinmo", 528], ["鸿钧", "hongjun", 0]])
+	for c in list:
 		_off()
+		var p := _open(s, c[1], c[2])
+		var a := _probe(p)
+		var lg := _special(s, c[1], c[2])
+		var b := _probe(lg)
+		var e: XEnemy = lg.enemies[0]
+		var tag := "ledger." + str(c[0])
+		if c[1] == "knight":  # 骑士不进线：开关开着也一个数不变
+			_check(tag, not L.applied(e) and a == b, [a, b])
+		else:
+			var k := e.boss_attribute_rate()
+			_check(tag + ".hp", L.applied(e) and b.hp == roundf(_row(0).mhp * k), [b.hp, _row(0).mhp, k])
+			_check(tag + ".atk", b.atk == roundf(_row(0).atk * k) and b.mat == roundf(_row(0).mat * k) and b.out == 1.0 and b.flat == 0.0 and not R.needs_level(lg, e), b)
+			_check(tag + ".tier", str(e.foe_line.tier) == {"": "guardian" if c[0] != "深渊" else "abyss", "qiyin": "outer"}.get(c[1], "guardian"), e.foe_line.tier)
+			_check(tag + ".taken", b.pdr == a.pdr and b.pdr == b.pdr_own and b.harm == 0.0 and _near(b.hit, a.hit, 1e-4), [a, b])
+			_check(tag + ".heal", b.heal.v.keys().all(func(n): return a.heal.v[n] > 0.0 and absf(b.heal.v[n] / a.heal.v[n] - 1.0) < 0.01) and b.heal.fold == 1.0, [a.heal, b.heal])
+		print("T993_LEDGER|%s|%d:%d|%s|%s|%s" % [c[0], lg.troop_id, e.enemy_id, e.foe_line.get("tier", "不进线"), JSON.stringify(a), JSON.stringify(b)])
+	XZhenqi.battle = {}
+	_off()
+
+
+## hit：我方一下 1e30 的底数打上去占多少（固定减伤可以忽略；再除掉抗性那截，只剩承伤率和 K，写数前后该一样）；pdr_own：只算自己的特性和状态，不含仓库倍率
+func _probe(lg: Rec) -> Dictionary:
+	var e: XEnemy = lg.enemies[0]
+	XAlienBattle._logic_ref = weakref(lg)
+	var sk := {"id": 99993, "scope": 1, "hitType": 0, "stypeId": 1, "mpCost": 0, "tpCost": 0, "damage": {"type": 1, "elementId": 0, "critical": false, "variance": 0, "formula": "a.atk"}, "effects": [], "note": ""}
+	var r: Dictionary = XDamage.calculate(sk, lg.actors[0], e, {"critical": false, "variance": false, "rawValue": 1e30, "tianqi_logic": lg})
+	var own := 1.0
+	for t in e.traits_with_id(XBattler.TRAIT_SPARAM, 6):
+		own *= float(t.value)
+	return {"hp": e.mhp, "atk": e.atk, "mat": e.mat, "out": e.skill_scale(sk), "flat": XTianqiOpeningFold.flat_add(e, 1), "pdr": e.sparam(6), "pdr_own": own,
+		"harm": XGuardianRework.harm_re(e, {"physical": 5e6, "magical": 5e6}).values().max(), "hit": XDamage.finish(r, sk, lg.actors[0], e) / 1e30 / R.pass_rate(R.resist_of(e, 3), R.base_of(R.current_floor(lg))), "heal": _heal_shares(lg)}
 
 
 func _dir(over := {}) -> Dictionary:
@@ -888,7 +978,8 @@ func _run() -> void:
 	_keep_old(s)
 	_bodies(s)
 	_heals(s)
-	_script_heals(s)
+	_ref_tiers(s)
+	_ledger(s)
 	_skills(s)
 	_book(s)
 	_aliens(s)

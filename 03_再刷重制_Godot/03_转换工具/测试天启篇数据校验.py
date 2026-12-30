@@ -2964,9 +2964,9 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_real_tables_pass_and_e4_entries_present(self):
         self.assertEqual(chk.enemy_line_rules(self.el), [])
         self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
-        # D437（R2 P2-5）：8111/1460 撤掉 cast_target 恢复按段，守层者多段大招保持 major 250 并标「待复量定」
-        self.assertNotIn('per', self.el['mechanics']['addon_states']['1460'])
-        self.assertEqual(self.el['mechanics']['addon_states']['1460'].get('decision_ref'), 'D437')
+        # 轮回困难 1460 在启封整条去掉（T996），两段清空；D437：守层者多段大招保持 major 250 并标「待复量定」
+        self.assertEqual(self.el['mechanics']['addon_states'], {})
+        self.assertEqual(self.el['mechanics']['dr_states'], {})
         for sid in ('6101', '771', '2353', '2654'):
             row_g = self.ovr['by_battle_grade']['guardian'][sid]
             self.assertEqual(row_g['role'], 'major')
@@ -3042,7 +3042,7 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_enemy_line_mechanics_bad_cases_blocked(self):
         # D437：再写回 cast_target 必须拦
         t1 = copy.deepcopy(self.el)
-        t1['mechanics']['addon_states']['1460']['per'] = 'cast_target'
+        t1['mechanics']['addon_states']['1460'] = {'atk': 100, 'mat': 100, 'skill': 8111, 'per': 'cast_target'}
         self.assertTrue(any('addon_states.1460' in x for x in chk.enemy_line_rules(t1)))
 
         # D436：警告回合算错、写回 repeat_every 或 trigger_turn 与敌群页不符必须拦
