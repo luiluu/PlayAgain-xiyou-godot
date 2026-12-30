@@ -140,6 +140,9 @@ static func from_save(d) -> Dictionary:
 			out[XTianqiBrandRealm.DAOFA_ROLL_KEY] = {"realm": int(droll.realm), "choices": ch, "random_spec": rs}
 		if d.has(XTianqiBrandRealm.DAOFA_TP_KEY) and (d[XTianqiBrandRealm.DAOFA_TP_KEY] is int or d[XTianqiBrandRealm.DAOFA_TP_KEY] is float):
 			out[XTianqiBrandRealm.DAOFA_TP_KEY] = int(d[XTianqiBrandRealm.DAOFA_TP_KEY])
+		# 天启篇符文之语生效槽位（XTianqiRunewords）：只在读进来的数据里本来就有时原样留（西游档零改动）
+		if d.has(XTianqiRunewords.ZHENQI_SLOT_KEY) and (d[XTianqiRunewords.ZHENQI_SLOT_KEY] is int or d[XTianqiRunewords.ZHENQI_SLOT_KEY] is float):
+			out[XTianqiRunewords.ZHENQI_SLOT_KEY] = int(d[XTianqiRunewords.ZHENQI_SLOT_KEY])
 	return out
 
 
@@ -1089,7 +1092,7 @@ static func _actor_page(s: XState, a: XActor) -> Dictionary:
 	if st.next == null:
 		lines.append("已至最高境界")
 	elif not st.capped:
-		lines.append("距%s还差 %d 真气" % [st.next, st.need])
+		lines.append("距%s%s %d 真气" % [st.next, "还需" if XTianqi.active(s) else "还差", st.need])
 	elif st.canBreak:
 		lines.append("已到瓶颈，可挑战「%s」突破%s" % [REALMS[st.realm + 1].trial, st.next])
 	else:

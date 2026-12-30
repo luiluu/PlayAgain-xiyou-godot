@@ -22,11 +22,15 @@ var bot: Node                      # 虚拟玩家（拿它的随机数、日志�
 var rng: RandomNumberGenerator
 var sample_cache := {}             # 缓存键 → 量出来赢没赢
 var sample_detail := {}            # 缓存键 → 那一场的明细
-var last_sample := {}              # 最近一次样本：{troop, won, turns, dealt_pct, dead}
+var sample_skills := {}            # 缓存键 → {actor_id: [本场真实释放的技能号…]}（快进结算同步累计技能熟练度，不凭空升级）
+var last_sample := {}              # 最近一次样本：{troop, won, turns, dealt_pct, peak_pct, turn_peak_pct, dead, cached}
 var early_outs := 0                # 样本提前判负的场数
 var sold := 0                      # 自动出售卖掉的装备件数
-var samples := 0                   # 量了几场（无画面真打）
+var samples := 0                   # 量了几场（实际无画面真打）
+var sample_real_runs := 0          # 实际无画面真打的样本场数（与 sample_cache_hits 分开记，T995 P1-2）
+var sample_cache_hits := 0         # 命中试打缓存的次数
 var sample_losses := 0
+static var _abyss_doors_cache := {}  # 深渊图号 → [{from_map, event_id, cond, has_switch}]（仅测侧缓存一次，T995 P3-2）
 var settled := 0                   # 快进结算了几场（练级＋副本首领）
 var grind_battles := 0
 var dungeon_runs := 0
@@ -76,6 +80,18 @@ func settle(st: XState, troop: int) -> Dictionary:
 	var logic := XBattleLogic.new()
 	logic.setup(troop, st)
 	t = _tick("结算.setup", t)
+	# T995：按该敌群真实样本战里各角色实际放出的技能，走正式 XSkillMastery.record + all_actions_end 累计技能升级次数
+	var skey := _sample_key(st, troop)
+	var used_map: Dictionary = sample_skills.get(skey, {})
+	if not used_map.is_empty():
+		for a in logic.actors:
+			if not (a is XActor):
+				continue
+			for sid in used_map.get(int(a.actor_id), []):
+				var sk := XDB.rec("Skills", int(sid))
+				if not sk.is_empty():
+					XSkillMastery.record(a, sk)
+					XSkillMastery.all_actions_end(a)
 	var r := logic.rewards()
 	t = _tick("结算.rewards", t)
 	logic.grant(r)
@@ -92,7 +108,14 @@ func settle(st: XState, troop: int) -> Dictionary:
 func sample(st: XState, troop: int) -> bool:
 	var key := _sample_key(st, troop)
 	if sample_cache.has(key):
-		last_sample = sample_detail.get(key, {})
+		sample_cache_hits += 1
+		var prev: Dictionary = sample_detail.get(key, {}).duplicate(true)
+		prev["cached"] = true
+		last_sample = prev
+		_note("样本(读缓存) 敌群 %d：%s（%d 回合，回合末净打掉 %d%%，累计最多 %d%%，单回合最多 %d%%，我方倒 %d）" % [
+			troop, "赢" if bool(sample_cache[key]) else "没打赢", int(last_sample.get("turns", 0)),
+			int(last_sample.get("dealt_pct", 0)), int(last_sample.get("peak_pct", 0)),
+			int(last_sample.get("turn_peak_pct", 0)), int(last_sample.get("dead", 0))])
 		return bool(sample_cache[key])
 	var t := Time.get_ticks_usec()
 	var copy := XState.from_dict(st.to_dict())
@@ -101,12 +124,15 @@ func sample(st: XState, troop: int) -> bool:
 	for a in copy.members():
 		a.recover_all()
 	var won := false
-	var peak := 0.0                    # 单回合最多打掉几成（回血之前量）
+	var peak := 0.0                    # 多回合累计最多打掉的比例（回血前量，T995 P2-2 明确为累计值）
+	var turn_peak := 0.0               # 单回合净打掉的最大比例（本回合开始到回血前，真正单回合值）
+	var used_skills := {}              # actor_id → [本场真实释放的技能号…]
 	var logic: XBattleLogic = VPLogic.new()   # T328：虚拟玩家的出手层（有人倒下先复活，VPLogic.REVIVE 关掉＝原自动战斗）
 	logic.setup(troop, copy)
 	logic.auto = true
 	_drain(logic, logic.troop_events())
 	for r in SAMPLE_TURNS:
+		var dealt_before := _dealt(logic)
 		logic.start_turn()
 		logic.take_turn_start_logs()
 		var count := 0
@@ -119,12 +145,20 @@ func sample(st: XState, troop: int) -> bool:
 				break
 			count += 1
 			var cmd := logic.decide(u)
+			if u is XActor and cmd[0] is Dictionary and cmd[0].has("stypeId"):
+				var sid := int(cmd[0].get("id", 0))
+				if sid > 0:
+					if not used_skills.has(int(u.actor_id)):
+						used_skills[int(u.actor_id)] = []
+					(used_skills[int(u.actor_id)] as Array).append(sid)
 			logic.act(u, cmd[0], cmd[1])
 			if logic.is_over():
 				break
+		var dealt_now := _dealt(logic)
+		peak = maxf(peak, dealt_now)
+		turn_peak = maxf(turn_peak, maxf(0.0, dealt_now - dealt_before))
 		if logic.is_over():
 			break
-		peak = maxf(peak, _dealt(logic))   # 回合末回血之前打掉的比例（守层者每回合回血，回合末再量就是 0；T272 查「5 回合打掉 0%」）
 		logic.end_turn()
 		_drain(logic, logic.troop_events(null, true))
 		if logic.is_over():
@@ -140,17 +174,26 @@ func sample(st: XState, troop: int) -> bool:
 	for e in logic.enemies:
 		hp0 += float(e.mhp)
 		left += maxf(0.0, float(e.hp))
-	last_sample = {"troop": troop, "won": won, "turns": int(logic.turn), "dealt_pct": int(100.0 * (1.0 - left / maxf(1.0, hp0))),
-		"dead": logic.actors.filter(func(a): return a.is_dead()).size(), "peak_pct": int(100.0 * peak),
-		"regen": snappedf(float(logic.enemies[0].xparam(7)) if not logic.enemies.is_empty() else 0.0, 0.01)}
+	last_sample = {"troop": troop, "won": won, "turns": int(logic.turn),
+		"dealt_pct": int(100.0 * (1.0 - left / maxf(1.0, hp0))),
+		"dead": logic.actors.filter(func(a): return a.is_dead()).size(),
+		"peak_pct": int(100.0 * peak),
+		"turn_peak_pct": int(100.0 * turn_peak),
+		"regen": snappedf(float(logic.enemies[0].xparam(7)) if not logic.enemies.is_empty() else 0.0, 0.01),
+		"cached": false}
 	logic.end_battle(0 if won else 2)
 	XState._become_current(st)
 	samples += 1
+	sample_real_runs += 1
 	if not won:
 		sample_losses += 1
 	sample_cache[key] = won
-	sample_detail[key] = last_sample
-	_note("样本 敌群 %d：%s（%d 回合，打掉 %d%%，单回合最多 %d%%，敌人每回合回血 %s，我方倒 %d）" % [troop, "赢" if won else "没打赢", int(last_sample.turns), int(last_sample.dealt_pct), int(last_sample.peak_pct), str(last_sample.regen), int(last_sample.dead)])
+	sample_detail[key] = last_sample.duplicate(true)
+	if won:
+		sample_skills[key] = used_skills
+	_note("样本(真打) 敌群 %d：%s（%d 回合，回合末净打掉 %d%%，累计最多 %d%%，单回合最多 %d%%，我方倒 %d）" % [
+		troop, "赢" if won else "没打赢", int(last_sample.turns), int(last_sample.dealt_pct),
+		int(last_sample.peak_pct), int(last_sample.turn_peak_pct), int(last_sample.dead)])
 	return won
 
 
@@ -166,9 +209,72 @@ static func _dealt(logic: XBattleLogic) -> float:
 
 
 func _sample_key(st: XState, troop: int) -> String:
-	var parts := [str(troop), str(int(st.variable(20)))]
-	for a in st.battle_members():
-		parts.append("%d:%d:%d" % [a.actor_id, a.level, a.equips.filter(func(e): return e is Dictionary and not e.is_empty()).size()])
+	# T995 P1-2：缓存键反映真实强弱（装备实例与强化/符文/宝珠/浸染、核心能力值、技能等级、养成进度），任一变化即重打
+	var train_sum := 0
+	if XTianqiMoney.training_on(st):
+		for p in 8:
+			train_sum += XTianqiMoney.training_level(st, p)
+	var parts := [str(troop), str(int(st.variable(20))), "tr:%d" % train_sum]
+	var squad := st.battle_members()
+	var helper: XActor = st.helper()
+	if helper != null:
+		squad.append(helper)
+	for a in squad:
+		var eq_sig := []
+		for eq in a.equips:
+			if eq is Dictionary and not eq.is_empty():
+				var orb_ids := []
+				var os_cnt := XOrbs.slots(eq).size()
+				for si in os_cnt:
+					var gem: Dictionary = XOrbs.gem_in_slot(eq, si)
+					orb_ids.append(str(int(gem.get("id", 0))) if not gem.is_empty() else "0")
+				var jr: Dictionary = XTianqiJinran.state_of(eq) if XTianqiJinran.on(st) else {}
+				eq_sig.append("%s:%d:%d:%s:%d" % [
+					str(eq.get("instanceId", eq.get("baseId", ""))),
+					(eq.get("upgrades", []) as Array).size(),
+					(eq.get("runewords", []) as Array).size(),
+					"+".join(orb_ids),
+					int(jr.get("tier", 0)) * 100 + int(jr.get("level", 0)),
+				])
+			else:
+				eq_sig.append("-")
+		var sk_sum := 0
+		for v in a.mastery_levels.values():
+			sk_sum += int(v)
+		for v in a.mastery_group.values():
+			if v is Array and not v.is_empty():
+				sk_sum += int(v[0])
+		var zq: Dictionary = a.zhenqi if a.zhenqi is Dictionary else {}
+		var df_keys := []
+		if zq.get("daofa") is Dictionary:
+			var dfd: Dictionary = zq.daofa
+			for dk in dfd.keys():
+				if int(dfd[dk]) != 0:
+					df_keys.append(str(dk))
+			df_keys.sort()
+		var sp_keys := []
+		if zq.get("spec") is Dictionary:
+			var spd: Dictionary = zq.spec
+			for sk in spd.keys():
+				sp_keys.append("%s=%d" % [str(sk), int(spd[sk])])
+			sp_keys.sort()
+		var bb_keys := []
+		if zq.get(XTianqiBrandRealm.KEY) is Dictionary:
+			var bbd: Dictionary = zq[XTianqiBrandRealm.KEY]
+			for bk in bbd.keys():
+				bb_keys.append("%s=%s" % [str(bk), str(bbd[bk])])
+			bb_keys.sort()
+		parts.append("%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%s:%s:%s:%d:%d:%d:[%s]" % [
+			a.actor_id, a.level,
+			int(a.mhp), int(a.atk), int(a.mat), int(a.def), int(a.mdf), int(a.agi),
+			sk_sum,
+			int(zq.get("realm", 0)), int(zq.get("brand_realm", 0)),
+			"+".join(df_keys), "+".join(sp_keys), "+".join(bb_keys),
+			int(zq.get(XTianqiRunewords.ZHENQI_SLOT_KEY, -1)),
+			XTianqiSecrets.used_slots(a, st),
+			XTianqiTrumpet.learned(a).size(),
+			"|".join(eq_sig),
+		])
 	return ",".join(parts)
 
 
@@ -542,3 +648,107 @@ func sell_now(st: XState) -> int:
 	var n := maxi(0, XHangUpAuto.after_battle_sell(st))
 	sold += n
 	return n
+
+
+## 检查目标深渊图的传送入口页是否已解锁（T995 P3-2：走 MVEvent._meets 核验入口事件页的真实开关/条件，门没开不进）
+static func abyss_door_open(st: XState, target_map: int) -> bool:
+	if st == null or not XAbyssMerchant.LAYERS.has(target_map):
+		return false
+	if _abyss_doors_cache.is_empty():
+		var targets := {}
+		for mid in XAbyssMerchant.LAYERS:
+			if not XAbyssMerchant.is_unknown(int(mid)):
+				targets[int(mid)] = true
+		var infos: Array = XDB.table("MapInfos")
+		for info in infos:
+			if not (info is Dictionary):
+				continue
+			var m_id := int(info.get("id", 0))
+			if m_id <= 0 or not FileAccess.file_exists(XDB.BASE + "maps/Map%03d.json" % m_id):
+				continue
+			var md := XDB.map(m_id)
+			for ev in md.get("events", []):
+				if not (ev is Dictionary):
+					continue
+				var eid := int(ev.get("id", 0))
+				for pg in ev.get("pages", []):
+					if not (pg is Dictionary):
+						continue
+					var cond: Dictionary = pg.get("conditions", {})
+					var has_sw := bool(cond.get("switch1Valid", false)) or bool(cond.get("switch2Valid", false)) or bool(cond.get("variableValid", false))
+					var seen_dst := {}
+					for cmd in pg.get("list", []):
+						if cmd is Dictionary and int(cmd.get("code", 0)) == 201:
+							var params: Array = cmd.get("parameters", [])
+							if params.size() >= 2 and targets.has(int(params[1])):
+								var dst := int(params[1])
+								if seen_dst.has(dst):
+									continue
+								seen_dst[dst] = true
+								if not _abyss_doors_cache.has(dst):
+									_abyss_doors_cache[dst] = []
+								(_abyss_doors_cache[dst] as Array).append({"from_map": m_id, "event_id": eid, "cond": cond, "has_switch": has_sw})
+	var doors: Array = _abyss_doors_cache.get(target_map, [])
+	if doors.is_empty():
+		return false
+	var gated := doors.filter(func(d): return bool(d.has_switch))
+	var check_list: Array = gated if not gated.is_empty() else doors
+	var prev_st := XState.current
+	XState.current = st
+	var e := MVEvent.new()
+	var ok := false
+	for d in check_list:
+		e.map_id = int(d.from_map)
+		e.event_id = int(d.event_id)
+		if e._meets(d.cond):
+			ok = true
+			break
+	e.free()
+	XState.current = prev_st
+	return ok
+
+
+## 深渊快进一次（T995，13 层起卡关时）：先核验深渊入口门已开，再在所属深渊路线图挑打得过的深渊敌群走正式 XAbyssMerchant 流程；
+## 商人现身时由调用方紧接调 Growth.abyss(st) 扣点抽装。返回 {ok, map, troop, merchant, points}
+func abyss_once(st: XState, floor_no: int) -> Dictionary:
+	var out := {"ok": false, "map": 0, "troop": 0, "merchant": false, "points": 0}
+	if not XTianqiMerchant.on(st):
+		return out
+	var maps := []
+	for mid in XAbyssMerchant.LAYERS:
+		if str(XAbyssMerchant.LAYERS[mid]) == str(floor_no) and not XAbyssMerchant.is_unknown(int(mid)) and abyss_door_open(st, int(mid)):
+			maps.append(int(mid))
+	maps.sort()
+	if maps.is_empty():
+		return out
+	var keep_map := int(st.map_id)
+	var keep_run = st.flags.get(XAbyssMerchant.RUN_FLAG)
+	for mid in maps:
+		var r := XAbyssMerchant.route(mid)
+		var troops: Array = r.get("troops", [])
+		for raw_t in troops:
+			var troop := int(raw_t)
+			if troop <= 0 or not sample(st, troop):
+				continue
+			st.map_id = mid
+			XAbyssMerchant.on_map_setup(st, keep_map, mid)
+			XAbyssMerchant.battle_started(st, troop)
+			settle(st, troop)
+			XAbyssMerchant.battle_ended(0)
+			await XAbyssMerchant.complete(st, null)
+			out.ok = true
+			out.map = mid
+			out.troop = troop
+			out.merchant = XAbyssMerchant.has_merchant(st)
+			var cur = XAbyssMerchant.run(st)
+			if cur is Dictionary and cur.has("identity"):
+				out.points = XAbyssMerchant.balance(st, str(cur.identity.key))
+			if out.merchant:
+				return out  # 保持当前深渊图与商人状态，交调用方立刻调 Growth.abyss(st) 后还原
+			st.map_id = keep_map
+			if keep_run != null:
+				st.flags[XAbyssMerchant.RUN_FLAG] = keep_run
+			else:
+				st.flags.erase(XAbyssMerchant.RUN_FLAG)
+			return out
+	return out

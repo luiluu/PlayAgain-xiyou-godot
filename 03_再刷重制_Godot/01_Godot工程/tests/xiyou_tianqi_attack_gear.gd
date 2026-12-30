@@ -148,7 +148,7 @@ func _support() -> void:
 		a.read_touch()
 		var sk := a.attack_skill()
 		_check("support.%d.stacked" % p[0], int(sk.id) == int(p[1]) and L.gear_pct(a) == 100 and L.speed(a, sk) == L.UNIT, L.gear_pct(a))
-		_check("support.%d.lianji_text" % p[0], L.lianji_text(a).contains("只给一份"), L.lianji_text(a))
+		_check("support.%d.lianji_text" % p[0], L.lianji_text(a) == "手中武器的普攻不受攻击速度影响", L.lianji_text(a))
 		var run := func() -> Array:
 			var lg := _fight(XState.current, 11, 2)
 			var ally: XActor = XState.current.members().filter(func(m): return not is_same(m, a))[0]

@@ -83,8 +83,8 @@ const NEW_FAMILIES := [
 ]
 const FRAGMENT_TOAST_RE := "窃取了[一二三四五六七八九十\\d]+个宝珠：[^！!']*[！!]"
 const FRAGMENT_TOAST := "获得了%d枚宝珠残片！"
-const CAP_TEXT_OLD := "同一件装备同类最多1颗，全身同类只算最高3颗"
-const CAP_TEXT := "同一件装备同类最多1颗，全身同类、同项属性各只算最高3颗"
+const CAP_TEXT_OLD := "单件同族限 1 颗；全身同族只算最高 3 颗"
+const CAP_TEXT := "单件同族限 1 颗；全身同族、同项属性各只算最高 3 颗"
 
 static var _cfg := {}
 static var _item_views := {}
@@ -526,13 +526,14 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 		out["iconIndex"] = int(bspec.icon)
 		out["description"] = "未鉴定神秘珠\n源自%s副本%s；在菜单「宝珠坊」鉴定。" % [floor_span, "首领" if XTextFix.DICT else "Boss"]
 		var note_lines := _strip_pos_lines(str(rec.get("note", "")))
+		# 原版悬停卡从下往上排这几行，所以倒着写：看到的是 封印、用途、品阶概率（高的在前）、未鉴定
 		note_lines.append(_pos("未鉴定：无法镶嵌"))
-		note_lines.append(_pos("用途：在宝珠坊鉴定出随机宝珠"))
-		note_lines.append(_pos("封印：%s（源自%s）" % [bname, floor_span]))
 		var weights: Array = band_row.get("weights", [])
 		for r in weights.size():
 			if int(weights[r]) != 0:
-				note_lines.append(_pos("%s品质概率：%d%%" % [str(cfg.tiers[r]), int(weights[r])]))
+				note_lines.append(_pos("品阶概率：%s %d%%" % [str(cfg.tiers[r]), int(weights[r])]))
+		note_lines.append(_pos("用途：在宝珠坊鉴定出随机宝珠"))
+		note_lines.append(_pos("封印：%s（源自%s）" % [bname, floor_span]))
 		out["note"] = "\n".join(note_lines)
 		out["meta"] = XTianqiSkills.parse_meta(out.note)
 		_item_views[id] = [rec, out]
@@ -553,7 +554,7 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	out["_tq_note_says_all"] = true  # 逐行说明已写全属性和共鸣，description 只给新皮肤卡片
 	var head_lines := _strip_pos_lines(str(rec.get("note", "")))
 	head_lines.append_array(_orb_pos_lines(str(fam.get("slot", XOrbs.WEAPON_TYPE)), fx, set_line,
-		["全身装备集齐2／3种组件触发共鸣", "按组件最低阶位成长；详见宝珠坊共鸣图谱"] if not sets.is_empty() else []))
+		["全身装备集齐2／3种组件触发共鸣", "按组件最低品阶成长；详见宝珠坊共鸣图谱"] if not sets.is_empty() else []))
 	out["note"] = "\n".join(head_lines)
 	out["meta"] = XTianqiSkills.parse_meta(out.note)
 	_item_views[id] = [rec, out]

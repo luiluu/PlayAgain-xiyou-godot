@@ -990,7 +990,7 @@ func _run() -> void:
 		and y_card.has("固有特效：饮魔（" + want_desc_24 + "）") \
 		and y_det.any(func(t): return str(t).contains("攻击速度+3")) \
 		and y_card.any(func(t): return str(t).contains("攻击速度+3")) \
-		and y_old.has(want_desc_24) \
+		and y_old.has("击倒敌人时恢复 10% 最大魔法，每次行动最多触发 1 次") \
 		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) \
 		and not (y_det_off + y_card_off).any(func(t): return str(t).contains("所有元素伤害+12%") or str(t).contains("固有特效：饮魔")) \
 		and y_mod_rows.has("Mod特效：物品掉落+20%") and no_yinmo_bad.call(y_mod_rows) \
