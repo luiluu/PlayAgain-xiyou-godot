@@ -713,7 +713,7 @@ static func end_action(logic, u, skill) -> Array:
 		if _has(logic, u, "overkill_carry") and float(f.get("overflow", 0.0)) > 0.0:
 			var nx = _next_enemy(logic, f.killed[-1])
 			if nx != null:
-				_lose_hp(logic, nx, floorf(float(f.overflow)), st.logs)
+				_lose_hp(logic, nx, floorf(float(f.overflow) * XTianqiNoX6.dr(nx) / XTianqiNoX6.dr(f.killed[-1])), st.logs)  # T996：两只怪折血倍率不同时按血条比例带过去
 		logs.append_array(_chain_slash(logic, u))
 	# 攒段横扫
 	if int(un.burst) > 0 and _has(logic, u, "hit_count_burst") and u.is_alive() and XTianqiLedger.take_derived(logic, u, "qiyin.hit_count_burst"):

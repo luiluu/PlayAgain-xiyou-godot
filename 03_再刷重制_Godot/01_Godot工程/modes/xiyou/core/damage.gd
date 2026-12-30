@@ -813,6 +813,8 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 	if execute and ctx.has("after_confirm"):
 		ctx.after_confirm.call()
 	var out := apply_state_effects(mitigated, item, a, b, [], "react", execute, bool(res.get("critical", false)), ctx)
+	if a is XEnemy and not (b is XEnemy) and not absorbed and int(item.damage.type) in [1, 5]:
+		out += XTianqiOpeningFold.flat_add(a, int(item.get("id", 0)))  # T996：直伤恒为 0、原来只靠减益附伤打人的招（西游档恒 0）
 	# 敌人出伤倍率（XEnemy.output_scale；守层者按楼层重算攻击用，默认 1 不动）：只乘对我方的 HP 伤害／吸取
 	if a is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5]:
 		var k: float = a.skill_scale(item)  # T239（D248 C）：守层者集火招单独倍率，其余同 output_scale

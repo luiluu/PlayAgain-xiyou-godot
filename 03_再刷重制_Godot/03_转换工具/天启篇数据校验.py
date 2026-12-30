@@ -9307,18 +9307,28 @@ def opening_fold_table_rules(table: dict) -> list:
             continue
         if tid in exempt:
             bad.append('entries[%d] 含豁免敌群 %d' % (i, tid))
-        key = (tid, eid)
+        if row.get('ref', 'qiyin') not in ('qiyin', 'hongjun'):  # 同一敌群的特殊场：七印里副本、34 层鸿钧（XTianqiOpeningFold.row_key）
+            bad.append('entries[%d].ref 只认 qiyin、hongjun' % i)
+        key = (tid, eid, row.get('ref', ''))
         if key in seen:
             bad.append('entries[%d] 重复 (%d,%d)' % (i, tid, eid))
         seen.add(key)
         for f in ('hp_mult', 'atk_mult', 'def_mult', 'agi_mult'):
             v = row.get(f)
-            if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0 or v > 10:
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0 or v > 20:
                 bad.append('entries[%d].%s 越界：%r' % (i, f, v))
         if not isinstance(row.get('sources'), list) or not row['sources']:
             bad.append('entries[%d].sources 必须非空' % i)
         if not isinstance(row.get('parts'), dict) or not row['parts']:
             bad.append('entries[%d].parts 必须非空' % i)
+            continue
+        for k, p in row['parts'].items():  # hp_dr＝打怪各入口统一读的折血倍率，缺了会按 1 算、吸血直伤全错
+            if not isinstance(p, dict) or not isinstance(p.get('hp_dr'), (int, float)) or p['hp_dr'] < 1:
+                bad.append('entries[%d].parts.%s 缺 hp_dr 或小于 1' % (i, k))
+            elif not all(isinstance(v, (int, float)) and 0 < v <= 200 for v in p.get('out', {}).values()):
+                bad.append('entries[%d].parts.%s.out 越界' % (i, k))
+            elif not all(isinstance(v, (int, float)) and 0 < v <= 1e6 for v in p.get('flat', {}).values()):
+                bad.append('entries[%d].parts.%s.flat 越界' % (i, k))
     return bad
 
 

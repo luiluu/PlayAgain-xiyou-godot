@@ -8,14 +8,159 @@
   ],
   "row_method": "按合入前主线实跑开场一回合定行：真挂上了才折。",
   "e1_addon_method": "附伤折攻按实测：我方带本层标准抗性，逐招出手取平均，按出招权重×段数加权，让拆附伤前后每只怪的总伤害持平；单招峰值不超过原来带附伤的峰值，被挡住的列在 e1_capped。",
-  "e1_capped": [],
+  "e1_capped": [
+    {
+      "troop_id": 39,
+      "enemy_id": 40,
+      "enemy_name": "【守层者】魔剑·菲利",
+      "atk_need": 2.351,
+      "atk_used": 1.796,
+      "damage_ratio": 0.791
+    },
+    {
+      "troop_id": 53,
+      "enemy_id": 55,
+      "enemy_name": "【守层者】克力之父",
+      "atk_need": 1.684,
+      "atk_used": 1.24,
+      "damage_ratio": 0.776
+    },
+    {
+      "troop_id": 110,
+      "enemy_id": 113,
+      "enemy_name": "【守层者】奥法师·莉莎",
+      "atk_need": 2.256,
+      "atk_used": 1.854,
+      "damage_ratio": 0.831
+    },
+    {
+      "troop_id": 111,
+      "enemy_id": 114,
+      "enemy_name": "【守层者】圣骑士·瑟伦",
+      "atk_need": 1.798,
+      "atk_used": 1.452,
+      "damage_ratio": 0.8
+    },
+    {
+      "troop_id": 210,
+      "enemy_id": 226,
+      "enemy_name": "【被封印者】埃洛之影",
+      "atk_need": 1.903,
+      "atk_used": 1.702,
+      "damage_ratio": 0.885
+    },
+    {
+      "troop_id": 213,
+      "enemy_id": 229,
+      "enemy_name": "【被封印者】埃洛",
+      "atk_need": 1.881,
+      "atk_used": 1.684,
+      "damage_ratio": 0.886
+    },
+    {
+      "troop_id": 333,
+      "enemy_id": 202,
+      "enemy_name": "【守层者】炎龙队长",
+      "atk_need": 1.264,
+      "atk_used": 1.121,
+      "damage_ratio": 0.891
+    },
+    {
+      "troop_id": 459,
+      "enemy_id": 526,
+      "enemy_name": "【守层者】哪托",
+      "atk_need": 1.79,
+      "atk_used": 1.279,
+      "damage_ratio": 0.846
+    },
+    {
+      "troop_id": 473,
+      "enemy_id": 587,
+      "enemy_name": "【未知存在】暗三藏",
+      "atk_need": 1.624,
+      "atk_used": 1.406,
+      "damage_ratio": 0.864
+    },
+    {
+      "troop_id": 540,
+      "enemy_id": 600,
+      "enemy_name": "【未知存在】潮汐海灵",
+      "atk_need": 1.609,
+      "atk_used": 1.347,
+      "damage_ratio": 0.836
+    },
+    {
+      "troop_id": 541,
+      "enemy_id": 601,
+      "enemy_name": "【未知存在】心月嘤",
+      "atk_need": 1.851,
+      "atk_used": 1.559,
+      "damage_ratio": 0.838
+    },
+    {
+      "troop_id": 575,
+      "enemy_id": 652,
+      "enemy_name": "【未知存在】灰狼王",
+      "atk_need": 1.583,
+      "atk_used": 1.402,
+      "damage_ratio": 0.881
+    },
+    {
+      "troop_id": 593,
+      "enemy_id": 673,
+      "enemy_name": "【首领】牛神",
+      "atk_need": 1.931,
+      "atk_used": 1.738,
+      "damage_ratio": 0.887
+    },
+    {
+      "troop_id": 748,
+      "enemy_id": 872,
+      "enemy_name": "【求道者】狗逍遥",
+      "atk_need": 4.74,
+      "atk_used": 3.395,
+      "damage_ratio": 0.716
+    },
+    {
+      "troop_id": 750,
+      "enemy_id": 874,
+      "enemy_name": "【求道者】茉蕾",
+      "atk_need": 3.149,
+      "atk_used": 1.394,
+      "damage_ratio": 0.442
+    },
+    {
+      "troop_id": 755,
+      "enemy_id": 879,
+      "enemy_name": "【求道者】张飞",
+      "atk_need": 1.692,
+      "atk_used": 1.354,
+      "damage_ratio": 0.8
+    },
+    {
+      "troop_id": 759,
+      "enemy_id": 883,
+      "enemy_name": "【求道者】曹操",
+      "atk_need": 1.3,
+      "atk_used": 1.12,
+      "damage_ratio": 0.866
+    },
+    {
+      "troop_id": 764,
+      "enemy_id": 889,
+      "enemy_name": "【求道者】伯伦希尔",
+      "atk_need": 1.454,
+      "atk_used": 1.107,
+      "damage_ratio": 0.762
+    }
+  ],
   "entries": [
     {
       "enemy_id": 6,
       "troop_id": 4,
       "floor": 1,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 3.116,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -24,7 +169,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.116,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -36,7 +181,7 @@
       "troop_id": 5,
       "floor": 2,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 3.171,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -45,10 +190,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.171,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "131": 2.08
+          }
         }
       }
     },
@@ -57,7 +205,7 @@
       "troop_id": 8,
       "floor": 3,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.874,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -66,7 +214,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.874,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -79,7 +227,7 @@
       "floor": 3,
       "ref": "qiyin",
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.608,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -88,7 +236,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.608,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -100,7 +248,7 @@
       "troop_id": 28,
       "floor": 5,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.016,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -109,7 +257,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.016,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -121,7 +269,7 @@
       "troop_id": 28,
       "floor": 5,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.215,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -130,7 +278,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.215,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -142,7 +290,7 @@
       "troop_id": 39,
       "floor": 6,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.796,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -151,7 +299,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.796,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -164,7 +312,7 @@
       "floor": 6,
       "ref": "qiyin",
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.446,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -173,7 +321,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.446,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -185,7 +333,7 @@
       "troop_id": 52,
       "floor": 7,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 3.385,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -194,7 +342,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.385,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -207,7 +355,7 @@
       "floor": 7,
       "ref": "qiyin",
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.489,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -216,7 +364,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.489,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -228,7 +376,7 @@
       "troop_id": 53,
       "floor": 8,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.24,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -237,7 +385,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.24,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -249,7 +397,7 @@
       "troop_id": 67,
       "floor": 9,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.586,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -258,7 +406,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.586,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -270,7 +418,7 @@
       "troop_id": 69,
       "floor": 10,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.547,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -279,7 +427,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.547,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -291,7 +439,7 @@
       "troop_id": 109,
       "floor": 11,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.133,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -300,7 +448,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.133,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -312,7 +460,7 @@
       "troop_id": 110,
       "floor": 12,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.854,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -321,7 +469,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.854,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -333,7 +481,7 @@
       "troop_id": 111,
       "floor": 13,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.452,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -342,7 +490,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.452,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -354,7 +502,7 @@
       "troop_id": 118,
       "floor": 14,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.037,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -363,10 +511,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.037,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "771": 1.479
+          }
         }
       }
     },
@@ -375,7 +526,7 @@
       "troop_id": 125,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 2.0475,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -386,10 +537,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.17,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2757": 1.053,
+            "4935": 111.0
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -412,7 +567,7 @@
       "troop_id": 126,
       "floor": 0,
       "hp_mult": 3.4523,
-      "atk_mult": 1.75,
+      "atk_mult": 2.0125,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -423,10 +578,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.15,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2757": 1.058,
+            "4935": 111.0
+          }
         },
         "A5": {
           "hp": 1.817,
@@ -449,7 +608,7 @@
       "troop_id": 138,
       "floor": 15,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.666,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -458,7 +617,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.666,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -471,7 +630,7 @@
       "floor": 15,
       "ref": "qiyin",
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.249,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -480,7 +639,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.249,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -492,7 +651,7 @@
       "troop_id": 172,
       "floor": 16,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.301,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -501,10 +660,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.301,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "805": 1.72
+          }
         }
       }
     },
@@ -513,7 +675,7 @@
       "troop_id": 173,
       "floor": 17,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.162,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -522,10 +684,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.162,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2410": 1.035
+          }
         }
       }
     },
@@ -534,7 +699,7 @@
       "troop_id": 174,
       "floor": 18,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.32,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -543,10 +708,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.32,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2599": 1.672,
+            "915": 1.605
+          }
         }
       }
     },
@@ -555,7 +724,7 @@
       "troop_id": 204,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.632,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -564,10 +733,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.632,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4162": 1.608,
+            "4164": 3.029
+          }
         }
       }
     },
@@ -588,7 +761,10 @@
           "atk": 1.0,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4163": 1.884
+          }
         }
       }
     },
@@ -597,7 +773,7 @@
       "troop_id": 206,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.24,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -606,7 +782,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.24,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -618,7 +794,7 @@
       "troop_id": 207,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.594,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -627,10 +803,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.594,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4162": 1.655,
+            "4164": 3.185
+          }
         }
       }
     },
@@ -651,7 +831,10 @@
           "atk": 1.0,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4163": 1.936
+          }
         }
       }
     },
@@ -660,7 +843,7 @@
       "troop_id": 209,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.201,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -669,7 +852,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.201,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -681,7 +864,7 @@
       "troop_id": 210,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.702,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -690,7 +873,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.702,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -702,7 +885,7 @@
       "troop_id": 211,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.673,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -711,10 +894,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.673,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4175": 3.166
+          }
         }
       }
     },
@@ -723,7 +909,7 @@
       "troop_id": 212,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.259,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -732,10 +918,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.259,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4170": 2.018
+          }
         }
       }
     },
@@ -744,7 +933,7 @@
       "troop_id": 213,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.684,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -753,7 +942,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.684,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -765,7 +954,7 @@
       "troop_id": 214,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.625,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -774,10 +963,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.625,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4175": 3.253
+          }
         }
       }
     },
@@ -786,7 +978,7 @@
       "troop_id": 215,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.211,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -795,10 +987,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.211,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4170": 2.099
+          }
         }
       }
     },
@@ -807,7 +1002,7 @@
       "troop_id": 223,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.17,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -816,10 +1011,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.17,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4180": 2.613
+          }
         }
       }
     },
@@ -840,7 +1038,10 @@
           "atk": 1.0,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4179": 5.032
+          }
         }
       }
     },
@@ -849,7 +1050,7 @@
       "troop_id": 225,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.63,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -858,10 +1059,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.63,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4184": 2.037
+          }
         }
       }
     },
@@ -870,7 +1074,7 @@
       "troop_id": 226,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.351,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -879,7 +1083,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.351,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -891,7 +1095,7 @@
       "troop_id": 227,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.113,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -900,10 +1104,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.113,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4180": 2.665
+          }
         }
       }
     },
@@ -924,7 +1131,10 @@
           "atk": 1.0,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4179": 5.162
+          }
         }
       }
     },
@@ -933,7 +1143,7 @@
       "troop_id": 229,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.618,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -942,10 +1152,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.618,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4184": 2.07
+          }
         }
       }
     },
@@ -954,7 +1167,7 @@
       "troop_id": 230,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.404,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -963,7 +1176,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.404,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -975,7 +1188,7 @@
       "troop_id": 231,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.54,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -984,7 +1197,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.54,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -996,7 +1209,7 @@
       "troop_id": 232,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.207,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1005,10 +1218,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.207,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4190": 2.037
+          }
         }
       }
     },
@@ -1017,7 +1233,7 @@
       "troop_id": 233,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.146,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1026,7 +1242,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.146,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1038,7 +1254,7 @@
       "troop_id": 234,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.566,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1047,7 +1263,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.566,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1059,7 +1275,7 @@
       "troop_id": 235,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.506,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1068,7 +1284,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.506,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1080,7 +1296,7 @@
       "troop_id": 236,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.185,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1089,10 +1305,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.185,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4190": 2.07
+          }
         }
       }
     },
@@ -1101,7 +1320,7 @@
       "troop_id": 237,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.999,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1110,7 +1329,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.999,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1122,7 +1341,7 @@
       "troop_id": 238,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.556,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1131,7 +1350,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.556,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1143,7 +1362,7 @@
       "troop_id": 245,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 3.137,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1152,7 +1371,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.137,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1164,7 +1383,7 @@
       "troop_id": 245,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.216,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1173,7 +1392,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.216,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1185,7 +1404,7 @@
       "troop_id": 333,
       "floor": 19,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.121,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1194,7 +1413,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.121,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1207,7 +1426,7 @@
       "floor": 19,
       "ref": "qiyin",
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.092,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1216,7 +1435,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.092,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1241,7 +1460,13 @@
           "atk": 1.0,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4205": 1.91,
+            "4206": 1.91,
+            "4207": 1.91,
+            "4208": 1.78
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1257,7 +1482,7 @@
       "troop_id": 345,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.896,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1267,7 +1492,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.896,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1286,7 +1511,7 @@
       "troop_id": 345,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.93,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1296,7 +1521,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.93,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1315,7 +1540,7 @@
       "troop_id": 346,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.379,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1325,10 +1550,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.379,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4203": 2.807,
+            "4204": 1.963
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1344,7 +1573,7 @@
       "troop_id": 347,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.232,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1354,10 +1583,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.232,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4209": 1.91
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1386,7 +1618,13 @@
           "atk": 1.0,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4205": 1.949,
+            "4206": 1.949,
+            "4207": 1.949,
+            "4208": 1.813
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1402,7 +1640,7 @@
       "troop_id": 349,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.868,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1412,7 +1650,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.868,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1431,7 +1669,7 @@
       "troop_id": 349,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.904,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1441,7 +1679,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.904,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1460,7 +1698,7 @@
       "troop_id": 350,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.39,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1470,10 +1708,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.39,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4203": 2.859,
+            "4204": 1.991
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1489,7 +1731,7 @@
       "troop_id": 351,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.228,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1499,10 +1741,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.228,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4209": 1.936
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1518,7 +1763,7 @@
       "troop_id": 370,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.368,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1527,10 +1772,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.368,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1307": 2.003
+          }
         }
       }
     },
@@ -1539,7 +1787,7 @@
       "troop_id": 371,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.358,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1548,10 +1796,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.358,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1307": 2.037
+          }
         }
       }
     },
@@ -1560,7 +1811,7 @@
       "troop_id": 379,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.583,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1570,10 +1821,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.583,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4217": 1.593
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1589,7 +1843,7 @@
       "troop_id": 380,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.864,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1599,7 +1853,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.864,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1618,7 +1872,7 @@
       "troop_id": 381,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.499,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1628,10 +1882,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.499,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4214": 1.659,
+            "4215": 2.221
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1647,7 +1905,7 @@
       "troop_id": 382,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.761,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1657,10 +1915,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.761,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4225": 1.494
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1676,7 +1937,7 @@
       "troop_id": 383,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.598,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1686,10 +1947,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.598,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4217": 1.655
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1705,7 +1969,7 @@
       "troop_id": 384,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.793,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1715,7 +1979,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.793,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1734,7 +1998,7 @@
       "troop_id": 385,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.511,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1744,10 +2008,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.511,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4214": 1.728,
+            "4215": 2.349
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1763,7 +2031,7 @@
       "troop_id": 386,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.719,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1773,10 +2041,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.719,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2458": 1.559
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -1792,7 +2063,7 @@
       "troop_id": 392,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.542,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1801,10 +2072,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.542,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2489": 1.44
+          }
         }
       }
     },
@@ -1813,7 +2087,7 @@
       "troop_id": 396,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.306,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1822,10 +2096,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.306,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2555": 1.648,
+            "2563": 1.972
+          }
         }
       }
     },
@@ -1834,7 +2112,7 @@
       "troop_id": 397,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.354,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1843,10 +2121,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.354,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2449": 1.667,
+            "2563": 1.972
+          }
         }
       }
     },
@@ -1855,7 +2137,7 @@
       "troop_id": 398,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.066,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1864,10 +2146,15 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.066,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2445": 1.72,
+            "2563": 1.972,
+            "2566": 2.08
+          }
         }
       }
     },
@@ -1918,7 +2205,7 @@
       "troop_id": 403,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.156,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1928,7 +2215,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.156,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1947,7 +2234,7 @@
       "troop_id": 404,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.144,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1957,7 +2244,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.144,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -1976,7 +2263,7 @@
       "troop_id": 413,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.707,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -1986,7 +2273,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.707,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2005,7 +2292,7 @@
       "troop_id": 414,
       "floor": 0,
       "hp_mult": 2.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.648,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2015,10 +2302,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.648,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4214": 1.971
+          }
         },
         "A4": {
           "hp": 1.45,
@@ -2034,7 +2324,7 @@
       "troop_id": 415,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.665,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2043,10 +2333,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.665,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4235": 2.457,
+            "4236": 1.112
+          }
         }
       }
     },
@@ -2055,7 +2349,7 @@
       "troop_id": 416,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.666,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2064,7 +2358,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.666,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2118,7 +2412,7 @@
       "troop_id": 454,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 2.002,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2128,7 +2422,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.82,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2147,7 +2441,7 @@
       "troop_id": 455,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 2.002,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2157,7 +2451,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.82,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2176,7 +2470,7 @@
       "troop_id": 456,
       "floor": 20,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 2.011,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2185,10 +2479,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.011,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1001": 3.066
+          }
         }
       }
     },
@@ -2197,7 +2494,7 @@
       "troop_id": 457,
       "floor": 21,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.755,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2206,10 +2503,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.755,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1001": 4.175
+          }
         }
       }
     },
@@ -2218,7 +2518,7 @@
       "troop_id": 458,
       "floor": 22,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.3,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2227,7 +2527,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.3,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2239,7 +2539,7 @@
       "troop_id": 459,
       "floor": 23,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.279,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2248,10 +2548,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.279,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2462": 1.139
+          }
         }
       }
     },
@@ -2260,7 +2563,7 @@
       "troop_id": 460,
       "floor": 24,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.52,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2269,10 +2572,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.52,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2654": 6.554
+          }
         }
       }
     },
@@ -2281,7 +2587,7 @@
       "troop_id": 461,
       "floor": 25,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.1,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2290,10 +2596,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.1,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "915": 7.97
+          }
         }
       }
     },
@@ -2302,7 +2611,7 @@
       "troop_id": 462,
       "floor": 26,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.136,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2311,7 +2620,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.136,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2323,7 +2632,7 @@
       "troop_id": 462,
       "floor": 26,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.416,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2332,7 +2641,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.416,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2344,7 +2653,7 @@
       "troop_id": 463,
       "floor": 27,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.143,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2353,7 +2662,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.143,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2365,7 +2674,7 @@
       "troop_id": 464,
       "floor": 28,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.085,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2374,7 +2683,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.085,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2386,7 +2695,7 @@
       "troop_id": 465,
       "floor": 29,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.3,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2395,10 +2704,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.3,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2723": 12.631
+          }
         }
       }
     },
@@ -2407,7 +2719,7 @@
       "troop_id": 466,
       "floor": 30,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.253,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2416,10 +2728,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.253,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2723": 15.343
+          }
         }
       }
     },
@@ -2428,7 +2743,7 @@
       "troop_id": 467,
       "floor": 31,
       "hp_mult": 1.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.135,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2438,10 +2753,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.135,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2654": 177.0,
+            "2723": 59.667
+          }
         },
         "E2": {
           "hp": 0.95,
@@ -2457,7 +2776,7 @@
       "troop_id": 468,
       "floor": 32,
       "hp_mult": 1.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.007,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2467,7 +2786,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.007,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2486,7 +2805,7 @@
       "troop_id": 469,
       "floor": 33,
       "hp_mult": 1.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.008,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2496,7 +2815,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.008,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2516,7 +2835,7 @@
       "floor": 33,
       "ref": "hongjun",
       "hp_mult": 1.9,
-      "atk_mult": 1.0,
+      "atk_mult": 1.074,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2526,7 +2845,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.074,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2545,7 +2864,7 @@
       "troop_id": 470,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6665,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2555,7 +2874,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.515,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2574,7 +2893,7 @@
       "troop_id": 471,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.7622,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2584,7 +2903,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.602,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2603,7 +2922,7 @@
       "troop_id": 472,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 2.1505,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2613,7 +2932,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.955,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2632,7 +2951,7 @@
       "troop_id": 473,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.5466,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2642,7 +2961,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.406,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2661,7 +2980,7 @@
       "troop_id": 474,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6742,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2671,7 +2990,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.522,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2711,7 +3030,7 @@
       "troop_id": 528,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.109,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2720,7 +3039,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.109,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2732,7 +3051,7 @@
       "troop_id": 529,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.07,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2741,7 +3060,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.07,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2753,7 +3072,7 @@
       "troop_id": 530,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.231,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2762,7 +3081,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.231,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2774,7 +3093,7 @@
       "troop_id": 531,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.251,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2783,7 +3102,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.251,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2795,7 +3114,7 @@
       "troop_id": 532,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.271,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2804,7 +3123,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.271,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2816,7 +3135,7 @@
       "troop_id": 533,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.3,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2825,7 +3144,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.3,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2837,7 +3156,7 @@
       "troop_id": 534,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.132,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2846,7 +3165,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.132,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2858,7 +3177,7 @@
       "troop_id": 535,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.072,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2867,7 +3186,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.072,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2879,7 +3198,7 @@
       "troop_id": 536,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.231,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2888,7 +3207,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.231,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2900,7 +3219,7 @@
       "troop_id": 537,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.273,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2909,7 +3228,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.273,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2921,7 +3240,7 @@
       "troop_id": 539,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.8161,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2931,7 +3250,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.651,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2950,7 +3269,7 @@
       "troop_id": 540,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.4817,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2960,7 +3279,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.347,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -2979,7 +3298,7 @@
       "troop_id": 541,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.7149,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -2989,7 +3308,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.559,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3008,7 +3327,7 @@
       "troop_id": 542,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.9613,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3018,7 +3337,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.783,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3037,7 +3356,7 @@
       "troop_id": 544,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 2.2308,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3047,7 +3366,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.028,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3066,7 +3385,7 @@
       "troop_id": 545,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.7204,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3076,7 +3395,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.564,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3095,7 +3414,7 @@
       "troop_id": 546,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6753,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3105,7 +3424,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.523,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3124,7 +3443,7 @@
       "troop_id": 547,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.782,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3134,7 +3453,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.62,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3153,7 +3472,7 @@
       "troop_id": 548,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6203,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3163,7 +3482,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.473,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3182,7 +3501,7 @@
       "troop_id": 551,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.111,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3191,7 +3510,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.111,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3203,7 +3522,7 @@
       "troop_id": 552,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1979,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3213,7 +3532,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.089,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3232,7 +3551,7 @@
       "troop_id": 553,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.3574,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3242,7 +3561,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.234,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3261,7 +3580,7 @@
       "troop_id": 554,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.3739,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3271,7 +3590,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.249,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3290,7 +3609,7 @@
       "troop_id": 555,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.43,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3300,7 +3619,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.3,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3319,7 +3638,7 @@
       "troop_id": 559,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2452,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3329,7 +3648,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.132,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3348,7 +3667,7 @@
       "troop_id": 560,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2518,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3358,7 +3677,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.138,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3377,7 +3696,7 @@
       "troop_id": 561,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2452,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3387,7 +3706,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.132,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3406,7 +3725,7 @@
       "troop_id": 562,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2001,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3416,7 +3735,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.091,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3435,7 +3754,7 @@
       "troop_id": 563,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2001,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3445,7 +3764,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.091,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3464,7 +3783,7 @@
       "troop_id": 564,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2001,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3474,7 +3793,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.091,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3493,7 +3812,7 @@
       "troop_id": 565,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.4058,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3503,7 +3822,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.278,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3522,7 +3841,7 @@
       "troop_id": 566,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.4058,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3532,7 +3851,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.278,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3551,7 +3870,7 @@
       "troop_id": 567,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.4047,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3561,7 +3880,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.277,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3580,7 +3899,7 @@
       "troop_id": 568,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.4795,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3590,7 +3909,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.345,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3609,7 +3928,7 @@
       "troop_id": 570,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6731,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3619,10 +3938,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.521,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4290": 1.839,
+            "4291": 2.569
+          }
         },
         "A3": {
           "hp": 1.25,
@@ -3638,7 +3961,7 @@
       "troop_id": 571,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.7765,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3648,10 +3971,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.615,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4290": 1.839,
+            "4291": 2.573
+          }
         },
         "A3": {
           "hp": 1.25,
@@ -3667,7 +3994,7 @@
       "troop_id": 572,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6731,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3677,10 +4004,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.521,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4291": 2.581
+          }
         },
         "A3": {
           "hp": 1.25,
@@ -3696,7 +4026,7 @@
       "troop_id": 573,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.7248,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3706,7 +4036,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.568,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3725,7 +4055,7 @@
       "troop_id": 574,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.6533,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3735,7 +4065,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.503,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3754,7 +4084,7 @@
       "troop_id": 575,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.5422,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3764,7 +4094,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.402,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3783,7 +4113,7 @@
       "troop_id": 577,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2287,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3793,7 +4123,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.117,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3812,7 +4142,7 @@
       "troop_id": 578,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.254,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3822,7 +4152,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.14,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3841,7 +4171,7 @@
       "troop_id": 579,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2397,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3851,7 +4181,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.127,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3870,7 +4200,7 @@
       "troop_id": 580,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1935,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3880,7 +4210,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.085,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3899,7 +4229,7 @@
       "troop_id": 581,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1924,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3909,7 +4239,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.084,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3928,7 +4258,7 @@
       "troop_id": 582,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1924,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3938,7 +4268,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.084,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3957,7 +4287,7 @@
       "troop_id": 584,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.28455,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3967,7 +4297,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.117,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -3986,7 +4316,7 @@
       "troop_id": 585,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2903,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -3996,7 +4326,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.122,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4015,7 +4345,7 @@
       "troop_id": 586,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2949,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4025,7 +4355,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.126,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4044,7 +4374,7 @@
       "troop_id": 587,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2466,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4054,7 +4384,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.084,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4073,7 +4403,7 @@
       "troop_id": 588,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2489,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4083,7 +4413,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.086,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4102,7 +4432,7 @@
       "troop_id": 589,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2466,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4112,7 +4442,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.084,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4131,7 +4461,7 @@
       "troop_id": 593,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.913,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4140,7 +4470,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.913,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4152,7 +4482,7 @@
       "troop_id": 593,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.738,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4161,7 +4491,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.738,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4173,7 +4503,7 @@
       "troop_id": 599,
       "floor": 0,
       "hp_mult": 2.8572,
-      "atk_mult": 1.4002,
+      "atk_mult": 1.512216,
       "def_mult": 1.3998,
       "agi_mult": 1.4,
       "sources": [
@@ -4183,10 +4513,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.08,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2662": 1.924
+          }
         },
         "A5": {
           "hp": 1.4286,
@@ -4265,7 +4598,7 @@
       "troop_id": 607,
       "floor": 0,
       "hp_mult": 2.0,
-      "atk_mult": 1.0,
+      "atk_mult": 1.078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4274,10 +4607,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.078,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2662": 1.78
+          }
         }
       }
     },
@@ -4370,7 +4706,7 @@
       "troop_id": 640,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2133,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4380,7 +4716,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.103,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4399,7 +4735,7 @@
       "troop_id": 641,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2375,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4409,7 +4745,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.125,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4428,7 +4764,7 @@
       "troop_id": 642,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2001,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4438,7 +4774,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.091,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4457,7 +4793,7 @@
       "troop_id": 643,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1748,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4467,7 +4803,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.068,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4486,7 +4822,7 @@
       "troop_id": 644,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1726,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4496,7 +4832,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.066,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4515,7 +4851,7 @@
       "troop_id": 645,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.1748,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4525,7 +4861,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.068,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4544,7 +4880,7 @@
       "troop_id": 647,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.26615,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4554,7 +4890,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.101,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4573,7 +4909,7 @@
       "troop_id": 648,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2903,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4583,7 +4919,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.122,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4602,7 +4938,7 @@
       "troop_id": 649,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2512,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4612,7 +4948,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.088,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4631,7 +4967,7 @@
       "troop_id": 650,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2236,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4641,7 +4977,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.064,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4660,7 +4996,7 @@
       "troop_id": 651,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2236,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4670,7 +5006,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.064,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4689,7 +5025,7 @@
       "troop_id": 652,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2259,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4699,7 +5035,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.066,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4718,7 +5054,7 @@
       "troop_id": 653,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2236,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4728,7 +5064,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.064,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4747,7 +5083,7 @@
       "troop_id": 654,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.46855,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4757,7 +5093,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.277,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4776,7 +5112,7 @@
       "troop_id": 655,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2857,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4786,7 +5122,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.118,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4805,7 +5141,7 @@
       "troop_id": 656,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.30755,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4815,7 +5151,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.137,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4834,7 +5170,7 @@
       "troop_id": 657,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.3685,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4844,7 +5180,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.19,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4863,7 +5199,7 @@
       "troop_id": 658,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.2811,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4873,7 +5209,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.114,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4892,7 +5228,7 @@
       "troop_id": 659,
       "floor": 0,
       "hp_mult": 2.8,
-      "atk_mult": 1.15,
+      "atk_mult": 1.3064,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -4902,7 +5238,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.136,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -4921,7 +5257,7 @@
       "troop_id": 661,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.8305,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -4932,7 +5268,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.046,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6659,7 +6995,7 @@
       "troop_id": 717,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2111,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6669,7 +7005,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.101,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6688,7 +7024,7 @@
       "troop_id": 718,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2111,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6698,7 +7034,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.101,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6717,7 +7053,7 @@
       "troop_id": 719,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2111,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6727,7 +7063,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.101,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6746,7 +7082,7 @@
       "troop_id": 720,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2298,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6756,7 +7092,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.118,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6775,7 +7111,7 @@
       "troop_id": 720,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.3761,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6785,7 +7121,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.251,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6804,7 +7140,7 @@
       "troop_id": 721,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2111,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6814,7 +7150,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.101,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6833,7 +7169,7 @@
       "troop_id": 722,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2111,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6843,7 +7179,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.101,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6862,7 +7198,7 @@
       "troop_id": 724,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6872,7 +7208,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.098,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6891,7 +7227,7 @@
       "troop_id": 725,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6901,7 +7237,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.098,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6920,7 +7256,7 @@
       "troop_id": 726,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6930,7 +7266,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.098,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6949,7 +7285,7 @@
       "troop_id": 727,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6959,7 +7295,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.098,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -6978,7 +7314,7 @@
       "troop_id": 728,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -6988,7 +7324,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.098,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7007,7 +7343,7 @@
       "troop_id": 729,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.1,
+      "atk_mult": 1.2078,
       "def_mult": 1.0,
       "agi_mult": 1.0,
       "sources": [
@@ -7017,7 +7353,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.098,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7183,7 +7519,7 @@
       "troop_id": 739,
       "floor": 0,
       "hp_mult": 2.5,
-      "atk_mult": 1.3499,
+      "atk_mult": 1.594232,
       "def_mult": 1.3499,
       "agi_mult": 1.3499,
       "sources": [
@@ -7193,10 +7529,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.181,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4935": 9.808
+          }
         },
         "A5": {
           "hp": 1.25,
@@ -7255,7 +7594,7 @@
       "troop_id": 748,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 2.001,
+      "atk_mult": 6.793395,
       "def_mult": 1.688,
       "agi_mult": 1.712,
       "sources": [
@@ -7265,7 +7604,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.395,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7285,7 +7624,7 @@
       "troop_id": 749,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 2.0006,
+      "atk_mult": 5.405621,
       "def_mult": 1.688,
       "agi_mult": 1.712,
       "sources": [
@@ -7295,7 +7634,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.702,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7315,7 +7654,7 @@
       "troop_id": 750,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.9746,
+      "atk_mult": 2.752592,
       "def_mult": 1.6867,
       "agi_mult": 1.7127,
       "sources": [
@@ -7325,7 +7664,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.394,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7345,7 +7684,7 @@
       "troop_id": 751,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 2.0015,
+      "atk_mult": 11.948955,
       "def_mult": 1.6875,
       "agi_mult": 1.7114,
       "sources": [
@@ -7355,7 +7694,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 5.97,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7375,7 +7714,7 @@
       "troop_id": 752,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.8288,
+      "atk_mult": 2.521915,
       "def_mult": 1.6875,
       "agi_mult": 1.7114,
       "sources": [
@@ -7385,10 +7724,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.379,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2410": 1.102
+          }
         },
         "A5": {
           "hp": 1.5625,
@@ -7405,7 +7747,7 @@
       "troop_id": 753,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.923,
+      "atk_mult": 4.449822,
       "def_mult": 1.6875,
       "agi_mult": 1.7114,
       "sources": [
@@ -7415,10 +7757,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 2.314,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2599": 3.462
+          }
         },
         "A5": {
           "hp": 1.5625,
@@ -7435,7 +7780,7 @@
       "troop_id": 754,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 2.0012,
+      "atk_mult": 2.345406,
       "def_mult": 1.6875,
       "agi_mult": 1.712,
       "sources": [
@@ -7445,7 +7790,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.172,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7465,7 +7810,7 @@
       "troop_id": 755,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.9836,
+      "atk_mult": 2.685794,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7475,7 +7820,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.354,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7495,7 +7840,7 @@
       "troop_id": 756,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.9404,
+      "atk_mult": 5.902697,
       "def_mult": 1.7497,
       "agi_mult": 1.75,
       "sources": [
@@ -7505,7 +7850,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.042,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7525,7 +7870,7 @@
       "troop_id": 757,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.8991,
+      "atk_mult": 6.01445,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7535,7 +7880,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.167,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7555,7 +7900,7 @@
       "troop_id": 758,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.8109,
+      "atk_mult": 2.276301,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7565,7 +7910,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.257,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7585,7 +7930,7 @@
       "troop_id": 759,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.8037,
+      "atk_mult": 2.020144,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7595,10 +7940,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.12,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4290": 4.897
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -7615,7 +7963,7 @@
       "troop_id": 760,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.7501,
+      "atk_mult": 1.907609,
       "def_mult": 1.7498,
       "agi_mult": 1.75,
       "sources": [
@@ -7625,10 +7973,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.09,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "5150": 0.5
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -7647,7 +7998,7 @@
       "troop_id": 761,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.75,
+      "atk_mult": 1.92325,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7657,7 +8008,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.099,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7676,7 +8027,7 @@
       "troop_id": 761,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.75,
+      "atk_mult": 1.84975,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7686,7 +8037,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.057,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7705,7 +8056,7 @@
       "troop_id": 762,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.75,
+      "atk_mult": 2.002,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7715,7 +8066,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.144,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7734,7 +8085,7 @@
       "troop_id": 763,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.75,
+      "atk_mult": 1.83575,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7744,10 +8095,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.049,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1302": 36.455
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -7763,7 +8117,7 @@
       "troop_id": 764,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.75,
+      "atk_mult": 1.93725,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -7773,7 +8127,7 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.107,
           "def": 1.0,
           "agi": 1.0,
           "hp_dr": 2.0
@@ -7792,7 +8146,7 @@
       "troop_id": 765,
       "floor": 0,
       "hp_mult": 3.5714,
-      "atk_mult": 1.75,
+      "atk_mult": 1.8725,
       "def_mult": 1.7499,
       "agi_mult": 1.75,
       "sources": [
@@ -7802,10 +8156,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.07,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1302": 57.809
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8338,7 +8695,7 @@
       "troop_id": 791,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.83575,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -8349,10 +8706,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.049,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 125.766
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8375,7 +8735,7 @@
       "troop_id": 792,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.862,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -8386,10 +8746,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.064,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 127.034
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8412,7 +8775,7 @@
       "troop_id": 793,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.8655,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -8423,10 +8786,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.066,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 127.045
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8449,7 +8815,7 @@
       "troop_id": 794,
       "floor": 0,
       "hp_mult": 4.761865,
-      "atk_mult": 1.75,
+      "atk_mult": 1.84625,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -8460,10 +8826,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.055,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 176.701
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8486,7 +8855,7 @@
       "troop_id": 795,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.8725,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -8497,10 +8866,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.07,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 127.036
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8523,7 +8895,7 @@
       "troop_id": 796,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.83225,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -8534,10 +8906,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.047,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 127.034
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -8560,7 +8935,7 @@
       "troop_id": 797,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.8585,
       "def_mult": 1.7501,
       "agi_mult": 1.75,
       "sources": [
@@ -8571,10 +8946,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.062,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "1329": 127.036
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -9338,7 +9716,7 @@
       "troop_id": 816,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 2.00025,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -9349,10 +9727,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.143,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2757": 1.049,
+            "4935": 111.0
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -9375,7 +9757,7 @@
       "troop_id": 817,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 2.00025,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -9386,10 +9768,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.143,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "2757": 1.049,
+            "4935": 111.0
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -9412,7 +9798,7 @@
       "troop_id": 818,
       "floor": 0,
       "hp_mult": 3.39283,
-      "atk_mult": 1.75,
+      "atk_mult": 1.8375,
       "def_mult": 1.75,
       "agi_mult": 1.75,
       "sources": [
@@ -9423,10 +9809,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.05,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "4935": 73.0
+          }
         },
         "A5": {
           "hp": 1.7857,
@@ -9535,7 +9924,7 @@
       "troop_id": 2001,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.8287,
+      "atk_mult": 2.37731,
       "def_mult": 1.6872,
       "agi_mult": 1.7123,
       "sources": [
@@ -9545,10 +9934,14 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.3,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "10475": 1.004,
+            "1329": 6.706
+          }
         },
         "A5": {
           "hp": 1.5625,
@@ -9818,7 +10211,7 @@
       "troop_id": 2020,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.6871,
+      "atk_mult": 6.208528,
       "def_mult": 1.687,
       "agi_mult": 1.712,
       "sources": [
@@ -9828,10 +10221,13 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 3.68,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "10475": 1.001
+          }
         },
         "A5": {
           "hp": 1.5625,
@@ -9868,7 +10264,7 @@
       "troop_id": 2022,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.8297,
+      "atk_mult": 2.579877,
       "def_mult": 1.6872,
       "agi_mult": 1.7124,
       "sources": [
@@ -9878,10 +10274,19 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.41,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "10475": 1.006,
+            "1329": 9.635
+          },
+          "flat": {
+            "10503": 12150,
+            "10504": 12150,
+            "10505": 12150
+          }
         },
         "A5": {
           "hp": 1.5625,
@@ -9930,7 +10335,7 @@
       "troop_id": 2024,
       "floor": 0,
       "hp_mult": 3.125,
-      "atk_mult": 1.8287,
+      "atk_mult": 3.042957,
       "def_mult": 1.6874,
       "agi_mult": 1.7124,
       "sources": [
@@ -9940,10 +10345,15 @@
       "parts": {
         "E1": {
           "hp": 2.0,
-          "atk": 1.0,
+          "atk": 1.664,
           "def": 1.0,
           "agi": 1.0,
-          "hp_dr": 2.0
+          "hp_dr": 2.0,
+          "out": {
+            "10475": 1.009,
+            "10498": 0.5,
+            "1329": 15.456
+          }
         },
         "A5": {
           "hp": 1.5625,

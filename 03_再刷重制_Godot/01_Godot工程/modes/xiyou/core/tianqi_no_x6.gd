@@ -72,18 +72,18 @@ static func party_actor(x) -> bool:
 
 
 ## T996：这只怪因拆开场减益多折的生命倍率（XTianqiOpeningFold.hp_dr_mult；不是怪＝1）
-static func _dr(t) -> float:
+static func dr(t) -> float:
 	return XTianqiOpeningFold.hp_dr_mult(t) if t is XEnemy else 1.0
 
 
 ## 怪打怪（混乱、魔法反射）在 XDamage.finish 末尾乘的：跟目标血量同缩，但不带 hp_dr_mult——这一下原来先过 React 被减益挡过，现在没挡
 static func foe_on_foe(t) -> float:
-	return heal_scale(t) / _dr(t)
+	return heal_scale(t) / dr(t)
 
 
 ## 已经乘过 K（XTianqiCombat.damage_mult）却不走 XDamage 的我方直伤（穿云附伤）：K 0.5→1 跟怪双承伤 2→1 对冲，它不吃承伤，要补回 warehouse_hp_mult
 static func k_direct_mult(t) -> float:
-	return XTianqiOpeningFold.warehouse_hp_mult() * _dr(t) if t is XEnemy and GAZE_FOLD_EQUIV and XTianqiBase.on() else 1.0
+	return XTianqiOpeningFold.warehouse_hp_mult() * dr(t) if t is XEnemy and GAZE_FOLD_EQUIV and XTianqiBase.on() else 1.0
 
 
 ## 打怪、走 XDamage 的伤害里，怪双承伤 2→1（E5）没跟别处对冲掉的两种，在这里折回；eats：这一下吃不吃怪的承伤率
@@ -112,7 +112,7 @@ static func flat_unit(a, b = null) -> float:
 static func steal_mult(u, t) -> float:
 	if not party_actor(u) or not scaled():
 		return 1.0
-	var eu := enemy_unit() * _dr(t)
+	var eu := enemy_unit() * dr(t)
 	return 1.0 / eu if eu > 0.0 else 1.0  # 去 ×6：×6；T501 R2：再 ÷0.4（K 1.25→0.5 打出的伤害少了，吸血按原来的算）
 
 
@@ -148,7 +148,7 @@ static func dealt_scale(u, t) -> float:
 	if not scaled():
 		return 1.0
 	if party_actor(u):
-		return enemy_unit() * _dr(t) if t is XEnemy else 1.0
+		return enemy_unit() * dr(t) if t is XEnemy else 1.0
 	if u is XEnemy and t is XEnemy:
 		return heal_scale(t)
 	return 1.0
@@ -182,7 +182,7 @@ static func program_hp(ctx: Dictionary, b, amount: float) -> float:
 	if amount > 0.0:
 		return floorf(amount * heal_scale(b, true))
 	var party_side := party_actor(ctx.get("origin")) or party_actor(ctx.get("user"))
-	var f := enemy_unit() * _dr(b) if party_side else heal_scale(b)  # T501 R2：状态脚本绝对值扣血不经 K，跟血量同缩
+	var f := enemy_unit() * dr(b) if party_side else heal_scale(b)  # T501 R2：状态脚本绝对值扣血不经 K，跟血量同缩
 	return -maxf(1.0, floorf(-amount * f)) if f != 1.0 else amount
 
 
@@ -193,16 +193,16 @@ static func program_hp(ctx: Dictionary, b, amount: float) -> float:
 static func scale_direct(u, t, value: float, gaze := true, reacts := false) -> float:
 	if value <= 0.0 or not t is XEnemy:
 		return value
-	var dr := 1.0 if reacts else _dr(t)
+	var fold := 1.0 if reacts else dr(t)
 	if not party_actor(u):
 		if (u == null or u is XEnemy) and GAZE_FOLD_EQUIV and XTianqiBase.on():  # T996：敌人对敌人（如 1460 附伤）、没有来源的，对齐敌人净血量倍率
 			var ke := XTianqiBase.k_base()
-			var net := (ke / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * dr
+			var net := (ke / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * fold
 			return maxf(1.0, floorf(value * net)) if net > 0.0 and not is_equal_approx(net, 1.0) else value
 		return value
 	var v := value
 	# 乘 K 的（gaze）只缩 1/6 × warehouse_hp_mult（绕过 XDamage 不吃怪 pdr，K 0.5→1.0 与 E5 血量 ÷2 同步对齐）；不乘 K 的（反伤）跟 enemy_unit
-	var unit := (hp_unit() * XTianqiOpeningFold.warehouse_hp_mult() if gaze else enemy_unit()) * dr
+	var unit := (hp_unit() * XTianqiOpeningFold.warehouse_hp_mult() if gaze else enemy_unit()) * fold
 	if unit != 1.0:
 		v = maxf(1.0, floorf(v * unit))
 	var k := XTianqiBase.k_for(u) if gaze else 1.0
@@ -221,7 +221,7 @@ static func actor_dmg_heal_mult(u, t = null) -> float:
 		return 0.5 / k if k > 0.5 else 1.0
 	if t != null and not (t is XEnemy):
 		return 1.0
-	var dmg_ratio := (k / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * _dr(t)
+	var dmg_ratio := (k / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * dr(t)
 	return 1.0 / dmg_ratio if dmg_ratio > 0.0 and not is_equal_approx(dmg_ratio, 1.0) else 1.0
 
 
@@ -230,5 +230,5 @@ static func actor_direct_mult(u, t) -> float:
 	if not GAZE_FOLD_EQUIV or not XTianqiBase.on() or not (u is XActor) or not (t is XEnemy):
 		return 1.0
 	var k := XTianqiBase.k_base()
-	var hp_ratio := (k / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * _dr(t)
+	var hp_ratio := (k / 0.5) * XTianqiOpeningFold.warehouse_hp_mult() * dr(t)
 	return hp_ratio if hp_ratio > 0.0 and not is_equal_approx(hp_ratio, 1.0) else 1.0

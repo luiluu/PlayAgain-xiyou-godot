@@ -435,3 +435,11 @@ func _check_rows(s: XState) -> void:
 	check("A5_125_def_agi", absf(XTianqiOpeningFold.param_mult(e125, 3) - 1.75) < 0.002 and absf(XTianqiOpeningFold.param_mult(e125, 6) - 1.75) < 0.002, str(e125.opening_fold))
 	var e760: XEnemy = _start(s, 760, 147).enemies[0]
 	check("OUT_760_5150", absf(XTianqiOpeningFold.out_mult(e760, 5150) - 0.35) < 0.02 and XTianqiOpeningFold.out_mult(e760, 1) == 1.0, str(e760.opening_fold))
+	# 直伤恒为 0、原来全靠附伤打人的招：表里 flat 补回（22 层 2022:2020 的 10503，满血一下该掉 12150 上下）
+	var l2022 := _start(s, 2022, 99)
+	var e2020: XEnemy = l2022.enemies[0]
+	check("FLAT_2022_10503", XTianqiOpeningFold.flat_add(e2020, 10503) == 12150.0 and XTianqiOpeningFold.flat_add(e2020, 1) == 0.0, str(e2020.opening_fold))
+	var sk: Dictionary = XDB.foe_skill(10503)
+	var rz := XDamage.finish({"value": 0.0, "critical": false}, sk, e2020, l2022.actors[0])
+	var kz: float = e2020.skill_scale(sk)
+	check("FLAT_2022_finish", rz >= 12150.0 * kz * 0.5 and rz > 0.0, "%s %s" % [rz, kz])

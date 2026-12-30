@@ -232,7 +232,7 @@ func _drain_direct() -> void:
 	var b := s.actor(int(s.battle_slots[1]))
 	var e := XEnemy.new().setup(1, 3, 100.0)
 	var e2 := XEnemy.new().setup(1, 3, 100.0)
-	var d := _both(func(): return [XTianqiNoX6.drain_gain(a, e, 100.0), XTianqiNoX6.drain_gain(e, a, 600.0), XTianqiNoX6.steal_mult(a),
+	var d := _both(func(): return [XTianqiNoX6.drain_gain(a, e, 100.0), XTianqiNoX6.drain_gain(e, a, 600.0), XTianqiNoX6.steal_mult(a, e),
 		XTianqiNoX6.drain_gain(e, e2, 600.0), XTianqiNoX6.drain_gain(a, b, 600.0)])
 	_check("drain_gain", d[0] == [600.0, 100.0, 6.0, 600.0, 600.0] and d[1] == [100.0, 600.0, 1.0, 600.0, 600.0], d)
 	# 返修 P2-3：普通敌人混乱／反射打普通敌人，伤害已在 finish ÷6，吸取、吸血回血不能再 ÷6（原来成了 1/36）
@@ -246,7 +246,7 @@ func _drain_direct() -> void:
 	_check("scale_direct", x[0] == [100.0, 600.0, 600.0, 1.0] and x[1] == [600.0, 600.0, 600.0, 3.0], x)
 	# YEP 吸血：一次 30% 吸血的技能，按 ×6 前的伤害回
 	var item := {"lifeSteal": {"hpRate": 0.3}, "hitType": 1}
-	var ls := _both(func(): return XLifeSteal.amount(a, item, 1000.0 * XTianqiNoX6.steal_mult(a)))
+	var ls := _both(func(): return XLifeSteal.amount(a, item, 1000.0 * XTianqiNoX6.steal_mult(a, e)))
 	_check("life_steal", ls == [1800.0, 300.0], ls)
 
 
@@ -341,7 +341,7 @@ func _xiyou() -> void:
 	var v := _both(func():
 		var enemy := XEnemy.new().setup(1, 3, 100.0)
 		return [enemy.mhp, _hit(XDB.rec("Skills", 1), a, enemy), _hit(XDB.rec("Skills", 8), a, ally), _hit(XDB.rec("Skills", 1), enemy, a),
-			XTianqiNoX6.hp_unit(), XTianqiNoX6.skip_types(), XTianqiNoX6.steal_mult(a)])
+			XTianqiNoX6.hp_unit(), XTianqiNoX6.skip_types(), XTianqiNoX6.steal_mult(a, enemy)])
 	_check("xiyou_untouched", v[0] == v[1] and float(v[0][4]) == 1.0 and (v[0][5] as Array).is_empty() and float(v[0][6]) == 1.0, v)
 
 

@@ -154,8 +154,8 @@ static func param_mult(e: XEnemy, i: int) -> float:
 	return m
 
 
-## 单招出伤倍率（表里 out：键 "*"＝整只，技能号＝那一招；乘在 XEnemy.skill_scale 上）。只有两种情形才写：招式是固定数、加攻击补不回附伤的；
-## 公式读自己生命、血折大后跟着放大的（P3-7）
+## 单招出伤倍率（表里 out：键 "*"＝整只，技能号＝那一招；乘在 XEnemy.skill_scale 上）。只有两种招才写：伤害是固定数、加攻击补不回附伤的；
+## 公式读自己生命、血折大后跟着放大的
 static func out_mult(e: XEnemy, skill_id: int) -> float:
 	if e == null or e.opening_fold.is_empty() or _is_unified_final(e):
 		return 1.0
@@ -167,6 +167,21 @@ static func out_mult(e: XEnemy, skill_id: int) -> float:
 			var o = (e.opening_fold[k] as Dictionary).get("out")
 			if o is Dictionary:
 				m *= float(o.get(str(skill_id), o.get("*", 1.0)))
+	return m
+
+
+## 单招固定附伤（表里 flat：技能号→数）：招式公式读我方装备、怪没有装备直伤恒为 0，原来全靠减益附伤打人的招，倍率乘不出来，按实测的附伤数补回。
+static func flat_add(e: XEnemy, skill_id: int) -> float:
+	if e == null or e.opening_fold.is_empty() or _is_unified_final(e):
+		return 0.0
+	if XState.current == null or not XTianqi.active(XState.current):
+		return 0.0
+	var m := 0.0
+	for k in e.opening_fold:
+		if _enabled_part(str(k)):
+			var o = (e.opening_fold[k] as Dictionary).get("flat")
+			if o is Dictionary:
+				m += float(o.get(str(skill_id), 0.0))
 	return m
 
 

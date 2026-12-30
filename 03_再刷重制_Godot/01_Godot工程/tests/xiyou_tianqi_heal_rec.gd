@@ -650,21 +650,21 @@ func _test_ally_heals() -> void:
 	XTianqiQiyinEffects.begin_action(lg2, u2, u2.attack_skill())
 	XTianqiQiyinEffects.after_apply(lg2, u2, u2.attack_skill(), foe2, {"hp": 10000.0, "missed": false, "evaded": false})
 	var h_boost := low2.hp - p2
-	var want2 := floorf(floorf(10000.0 * XTianqiNoX6.steal_mult(u2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2)) * 1.5)
+	var want2 := floorf(floorf(10000.0 * XTianqiNoX6.steal_mult(u2, foe2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2)) * 1.5)
 	_check("wuzi_rec15", is_equal_approx(h_boost, want2), [h_boost, want2])
 	_wound_on(low2)
 	low2.hp = floorf(low2.mhp * 0.3)
 	p2 = low2.hp
 	XTianqiQiyinEffects.begin_action(lg2, u2, u2.attack_skill())
 	XTianqiQiyinEffects.after_apply(lg2, u2, u2.attack_skill(), foe2, {"hp": 10000.0, "missed": false, "evaded": false})
-	var want2_w := floorf(floorf(10000.0 * XTianqiNoX6.steal_mult(u2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2)) * 0.9)
+	var want2_w := floorf(floorf(10000.0 * XTianqiNoX6.steal_mult(u2, foe2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2)) * 0.9)
 	_check("wuzi_wound40", is_equal_approx(low2.hp - p2, want2_w), [low2.hp - p2, want2_w])
 	XTianqiCombat.HEAL_REC_UNIFY = false
 	low2.hp = floorf(low2.mhp * 0.3)
 	p2 = low2.hp
 	XTianqiQiyinEffects.begin_action(lg2, u2, u2.attack_skill())
 	XTianqiQiyinEffects.after_apply(lg2, u2, u2.attack_skill(), foe2, {"hp": 10000.0, "missed": false, "evaded": false})
-	_check("wuzi_rollback", is_equal_approx(low2.hp - p2, floorf(10000.0 * XTianqiNoX6.steal_mult(u2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2))), low2.hp - p2)
+	_check("wuzi_rollback", is_equal_approx(low2.hp - p2, floorf(10000.0 * XTianqiNoX6.steal_mult(u2, foe2) * 10.0 / 100.0 * XTianqiQiyinEffects.heal_mult(lg2, u2, low2))), low2.hp - p2)
 	XTianqiCombat.HEAL_REC_UNIFY = true
 	_wound_off(low2)
 	_set_rec_boost(s2, low2, false)
