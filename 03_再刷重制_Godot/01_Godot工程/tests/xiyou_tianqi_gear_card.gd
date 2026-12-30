@@ -212,7 +212,7 @@ func _t938_rules(_s: XState) -> void:
 		var b0 := C.build(XGear.template(k0, id0))
 		var su_txt := "|".join(PackedStringArray(b0.suits.map(func(r): return "%s %s" % [r.head, r.text])))
 		checked_tpl += 1
-		if b0.suits.is_empty() or not b0.suits.any(func(r): return str(r.head).ends_with(" 件")) or su_txt.contains("攻击次数") or su_txt.contains("再动") or su_txt.contains("再释放"):
+		if b0.suits.is_empty() or not b0.suits.any(func(r): return str(r.head).ends_with(" 件")) or su_txt.contains("攻击次数") or su_txt.contains("攻击速度") or su_txt.contains("再动") or su_txt.contains("回响") or su_txt.contains("再释放"):
 			bad_tpl.append([sid, su_txt])
 	_check("T938 全模板套均出启封真件数档且无西游失效词", checked_tpl >= 85 and bad_tpl.is_empty(), [checked_tpl, bad_tpl.slice(0, 5)])
 	# 2. 15 件漏配 <Equip Suit> 的装备不出假套装档
@@ -463,8 +463,8 @@ func _t938_review_fixes(_s: XState) -> void:
 	_check("T938 P2-3 自身、开场全队状态按 self 线封顶，治疗队友的不封", bad_23.is_empty(), bad_23)
 	# P2-4：无触发路径 4 件 + 空状态 2 件清理，且绝不漏出原始代码与公式变量（T960 按 D546 补回 483/491/1100/574/1086/1566/241；T962 按装备给技补回 472 乱披风）
 	var p24_cases := [
-		["weapon", 402, ["跳跃射击", "再次释放"]],
-		["armor", 648, ["灵光连刃", "再次释放"]],
+		["weapon", 402, ["跳跃射击", "再施放"]],
+		["armor", 648, ["灵光连刃", "再施放"]],
 		["armor", 498, ["神光斩", "额外造成"]],
 		["weapon", 1025, ["袭杀暴击率"]],
 		["weapon", 1355, ["atk =", "没有数值效果"]],
@@ -567,7 +567,7 @@ func _t938_review_fixes(_s: XState) -> void:
 		["armor", 4288, [], ["赤珠指环", "火焰承伤"]],
 		["armor", 4292, [], ["八千梦", "奥术承伤"]],
 		["armor", 4321, ["命中 自身附加「天破」\u3000所有元素承伤 +15%，1～5 回合"], ["目标附加「天破」", "+30%"]],
-		["armor", 4536, ["开场 敌方全体「启示·道争（神魔战纹）」\u3000最大生命 +30%，最大魔法 +30%，双抗 +30%，幸运 +30%，每回合回复生命 5%，连击 +1，再动 +20%，整场战斗"], ["所有元素承伤 −15%"]],
+		["armor", 4536, ["开场 敌方全体「启示·道争（神魔战纹）」\u3000最大生命 +30%，最大魔法 +30%，双抗 +30%，幸运 +30%，每回合回复生命 5%，攻击速度 +100%，再动 +20%，整场战斗"], ["所有元素承伤 −15%"]],
 		["armor", 4999, ["专属 小明"], ["龙虎", "雷电伤害", "2 回合"]],
 		["weapon", 1406, [], ["痛苦加深", "所有元素承伤"]],
 		["weapon", 1677, ["命中 目标附加「最后的轻语」\u3000物抗 −11%，3 回合"], ["物理承伤"]],
@@ -897,10 +897,10 @@ func _qiyin(s: XState) -> void:
 	var af: Array = _sec(d, "gear_affix").nums
 	_check("七印词条有方块、按天玄凡", af.map(func(q): return str(q.get("tag", ""))) == ["天", "玄", "凡"], af.map(func(q): return q.get("tag")))
 	var su: Array = _sec(d, "gear_suit").kv_rows
-	_check("七印套装写已穿几件", str(su[0].text).ends_with("3/6") and str(su[1].text) == "腰、裤、鞋" and su.slice(2).map(func(r): return bool(r.dim)) == [false, false, true], su)
+	_check("七印套装写已穿几件", str(su[0].text).ends_with("3/6") and str(su[1].text) == "头、甲、手、腰、裤、鞋" and su[1].spans.filter(func(q): return q[1] == XUiSkin.TEXT).map(func(q): return q[0]) == ["头", "甲", "手"] and su.slice(2).map(func(r): return bool(r.dim)) == [false, false, true], su)
 	a.equips[a.equip_slots().find(int(head.etypeId))] = mk.call("head")
 	_check("换同一部位不多算一件", str(C.qiyin_suit_rows(head, a)[0].text).ends_with("3/6"))
-	_check("没有穿的人只写共几件", str(C.qiyin_suit_rows(head, null)[0].text).ends_with("共 6 件"))
+	_check("没有穿的人只写共几件", str(C.qiyin_suit_rows(head, null)[0].text).ends_with("共 6 件") and str(C.qiyin_suit_rows(head, null)[1].label) != "部位")
 	a.equips = keep
 	var bad := []
 	var n := [0]

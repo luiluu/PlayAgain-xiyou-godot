@@ -9,7 +9,7 @@
   B 组：规则自检，和 tests/xiyou_tianqi_balance 同一套（难度键与 core/tianqi.gd 的 DIFFICULTIES 用正则对照）。
 - horsemen.json（天启四骑士）：
   A 组：和 参数.json「骑士」一节逐项对照（生命、攻防、行动、系数、计量、终焉、骑士血量倍率）；不给 --params 时跳过。
-  B 组：规则自检（五档骑士血量倍率齐全）。
+  B 组：规则自检（五档骑士血量倍率齐全；站位 layout 四线齐全、位子数同各线小怪上限、坐标整数）。
 - war_line.json、famine_line.json、plague_line.json、death_line.json（各线关卡流程与异化，XTianqiLine）：只有 B 组，预设和台词齐全、开场步骤用到的台词／地图／坐标／预设都在表里；战争线 alien.kinds.pyro.finale_bomb_pct（T407）是 1～100 整数。
 - summit.json（31～36 层重做）：只有 B 组，34～36 层齐全、台词齐全。
 - seg_alien.json（按段异化，四线共用）：只有 B 组，1～36 层段表连续不重叠、级名和难度键齐全、几率在 0～100。
@@ -418,6 +418,27 @@ def horsemen_rules(table: dict) -> list:
                 v = row.get(ln)
                 if isinstance(v, bool) or not isinstance(v, int) or not (1 <= v <= 500):
                     bad.append('elem_calib_pct.%s.%s 必须是 1..500 整数（附则 E）：%r' % (mode, ln, v))
+    # 站位（T997）：四线齐全，骑士一点、小怪位子数跟各线上限一致，坐标是画面里的整数
+    layout, knights = table.get('layout', {}), table.get('knights', {})
+    slots = {'death': 0, 'war': _path(knights, 'war/reinforce/max_adds'),
+             'famine': _path(knights, 'famine/start_adds'), 'plague': _path(knights, 'plague/adds/max')}
+
+    def whole(v, lo, hi):
+        return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+    if not whole(layout.get('add_cap'), 1, 720):
+        bad.append('layout.add_cap 必须是 1..720 整数：%r' % layout.get('add_cap'))
+    for ln, n in slots.items():
+        row = layout.get(ln, {})
+        adds = row.get('adds')
+        if not isinstance(adds, list) or len(adds) != n:
+            bad.append('layout.%s.adds 要正好 %s 个位子：%r' % (ln, n, adds))
+            continue
+        for p in [row.get('knight'), row.get('solo', row.get('knight'))] + adds:
+            if not (isinstance(p, list) and len(p) == 2 and whole(p[0], 0, 1280) and whole(p[1], 0, 720)):
+                bad.append('layout.%s 的坐标要是画面里的整数 [x, y]：%r' % (ln, p))
+    for k in ('finale_step', 'finale_cap'):
+        if not whole(_path(layout, 'death/' + k), 0, 100):
+            bad.append('layout.death.%s 必须是 0..100 整数' % k)
     return bad
 
 
@@ -939,7 +960,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
         ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '玄·伤害 +12%'),
         ('再动四阶极', x.line('reaction', 4, 'perfect'), '天·〔稀有〕每回合有 15% 概率多行动一次'),
         ('全能光环四阶极', x.line('aura_versatile', 4, 'perfect'), '天·全队·八项属性 +6%'),
-        ('连击', x.line('combo', 4, 'perfect'), '〔稀有〕攻击次数 +1'),
+        ('连击', x.line('combo', 4, 'perfect'), '〔稀有〕攻击速度 +100%'),
         ('暴怒四阶普通', x.line('aura_fury', 4, 'normal'), '全队·暴击率 +3%，爆伤 +6%'),
         ('火焰增伤四阶极', x.line('element_damage', 4, 'perfect', {'element': 'fire'}), '天·火焰伤害 +22%'),
         ('避敌四阶普通', x.line('target_rate', 4, 'normal', {'variant': 'avoid'}), '避敌：被选为目标的概率 −10%'),

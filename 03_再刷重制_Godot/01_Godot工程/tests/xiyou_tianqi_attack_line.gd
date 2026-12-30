@@ -400,7 +400,7 @@ func _desc() -> void:
 	var s := _state(id)
 	XState.current = s
 	var fresh := B.make("zhihu", "seal", s)
-	_check("desc.fresh", str(fresh.description).contains("热手") and str(fresh.description).contains("攻击次数 +1"), fresh.description)
+	_check("desc.fresh", str(fresh.description).contains("热手") and str(fresh.description).contains("攻击速度 +100%"), fresh.description)
 	# 旧档的指虎：背包、身上、星级仓库
 	L.ZHIHU = false
 	var old := B.make("zhihu", "seal", s)
@@ -414,13 +414,13 @@ func _desc() -> void:
 	var n := B.refresh_desc(s)
 	var star := old.duplicate(true)
 	_check("desc.refresh_bag_and_worn", n >= 2 and str(a.equips[0].description).contains("热手") and str(bag.description).contains("热手") and B.refresh_desc(s) == 0, n)
-	_check("desc.refresh_star", B.refresh_item(star) and str(star.description).contains("热手") and str(star.description).contains("攻击次数 +1"), star.description)
+	_check("desc.refresh_star", B.refresh_item(star) and str(star.description).contains("热手") and str(star.description).contains("攻击速度 +100%"), star.description)
 	L.ZHIHU = false
 	_check("desc.switch_back", B.refresh_item(star) and str(star.description) == str(old.description))
 	L.ZHIHU = true
 	# 旧档悟过连击的：不用动存档，说明和效果都是新的
 	_dress(s, a, "", ["lianji"])
-	_check("desc.lianji", L.lianji_text(a) == "主动普攻的攻击次数 +1，多出的一击造成 100% 伤害", L.lianji_text(a))
+	_check("desc.lianji", L.lianji_text(a) == "攻击速度 +100%", L.lianji_text(a))
 	var t: XActor = _state(XToji.ACTOR).actor(XToji.ACTOR)
 	_dress(_state(XToji.ACTOR), t, "", ["lianji"])
 	_check("desc.lianji_toji", L.lianji_text(t).contains("整套伤害 +5%"), L.lianji_text(t))
@@ -756,7 +756,7 @@ func _replaced_desc() -> void:
 	var id: int = _weak()[0]
 	var s := _state(id)
 	var a: XActor = s.actor(id)
-	var text := func(p: String) -> String: return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % p
+	var text := func(p: String) -> String: return "攻击速度 +%s%%" % p
 	# 技能表里那一条（玩家看到的）也要跟着变
 	var shown := func() -> String:
 		for sk in a.skills():
@@ -765,7 +765,7 @@ func _replaced_desc() -> void:
 		return ""
 	var look := func(name: String, want: int, pct: String) -> void:
 		XState.current = s
-		_check("p2.desc." + name, L.replaced_id(a) == want and a.attack_skill_id() == want and L.lianji_text(a) == text.call(pct) and shown.call().contains("造成 %s%% 伤害" % pct), [want, L.replaced_id(a), a.attack_skill_id(), L.lianji_text(a), shown.call().left(120)])
+		_check("p2.desc." + name, L.replaced_id(a) == want and a.attack_skill_id() == want and L.lianji_text(a) == text.call(pct) and shown.call().contains(text.call(pct)), [want, L.replaced_id(a), a.attack_skill_id(), L.lianji_text(a), shown.call().left(120)])
 	_dress(s, a, "", ["lianji"])
 	look.call("plain", a.attack_skill_id(), "100")
 	for b in [[6144, 3931], [6183, 6181]]:

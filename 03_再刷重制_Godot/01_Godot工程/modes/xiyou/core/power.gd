@@ -179,7 +179,7 @@ static func _traits(s: Dictionary, obj: Dictionary, attributes_included: bool) -
 		if code == 33 and not XTianqi.active(XState.current):  # T977：没人读的字段，启封不计
 			a[0] = v * 2.0; label = "攻击速度"
 		if code == 34:
-			a[0] = v * 600.0; label = "额外攻击次数"
+			a[0] = v * 600.0; label = "攻击速度" if XTianqi.active(XState.current) else "额外攻击次数"
 		if code == 61:
 			a[0] = _clamp01(v) * 600.0; a[2] = _clamp01(v) * 200.0; label = "额外行动"
 		if code == 62 and id == 2:

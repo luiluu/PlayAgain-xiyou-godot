@@ -217,7 +217,7 @@ func orb_tree_mismatch(tree: XSkinMenuTreePage) -> String:
 		return "" if tree.card.title == "宝珠坊" and home == ["库存", "武器", "防具", "上限"] else "宝珠坊说明卡"
 	if tree.crumb == ["宝珠坊", "共鸣图谱"]:
 		var guide := rows.map(func(r): return [r.label, r.text])
-		var expected := [["生效", "每人同时最多生效 1 组共鸣（件数＞阶位＞图谱顺序）"], ["其他", "水、风两族暂不归属共鸣"]]
+		var expected := [["生效", "每人同时最多生效 1 组共鸣（件数＞品阶＞图谱顺序）"], ["其他", "水、风两族暂不归属共鸣"]]
 		return "" if tree.card.title == "共鸣图谱" and guide == expected else "共鸣图谱总览卡"
 	var shown := rows.map(func(r): return "%s：%s" % [r.label, r.text])
 	return "" if tree.card.title == tree.info[0] and shown == tree.info.slice(1) else "共鸣详情卡"

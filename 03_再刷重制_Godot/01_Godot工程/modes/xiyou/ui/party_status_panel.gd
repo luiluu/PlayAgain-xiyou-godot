@@ -293,7 +293,7 @@ static func trait_description(st: Dictionary) -> String:
 				if not XTianqi.active(XState.current):  # T977：原版这个字段没人读，启封不显示，免得和普攻的攻击速度混
 					s = "攻击速度 " + _js_num(v)
 			34:
-				s = "额外攻击次数 " + _js_num(v)
+				s = "攻击速度 +%d%%" % roundi(minf(v, 1.0) * 100.0) if XTianqi.active(XState.current) else "额外攻击次数 " + _js_num(v)
 			11:
 				s = _name_of(sys.get("elements", []), d, "元素") + "承伤倍率 %d%%" % int(XPower.js_round(v * 100))
 			13:
