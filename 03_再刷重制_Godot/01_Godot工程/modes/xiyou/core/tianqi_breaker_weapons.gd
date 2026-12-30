@@ -2100,7 +2100,7 @@ static func _apply_fire_or_ice(logic, u: XActor, t: XEnemy, turns: int, base_hp:
 	if XTianqiElementEffects.on(logic) and XTianqiElementEffects._immune(t, elem):
 		return
 	var base_tick := maxf(1.0, floorf(base_hp * 0.25))
-	var frost_raw := maxf(1.0, floorf(base_tick * dot_mult(u)))
+	var frost_raw := maxf(1.0, floorf(base_tick * (1.0 + (dot_bonus_pct(u) + XTianqiRunewords.dot_bonus_pct(u)) / 100.0)))
 	var cap := maxf(1.0, floorf(float(t.mhp) * 0.05))
 	var frost_tick := minf(frost_raw, cap)
 	if elem == ELEM_ICE:

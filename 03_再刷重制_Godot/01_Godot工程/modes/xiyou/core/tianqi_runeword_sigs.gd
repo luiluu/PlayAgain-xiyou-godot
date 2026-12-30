@@ -206,6 +206,39 @@ static func _refresh_enemy_param(e: XBattler, clamp_hp := false) -> void:
 		e.hp = minf(e.hp, maxf(1.0, e.mhp))
 
 
+## T1010 P2-3：捆仙绳命中首领后，按降速后的行动速度（幅度仍 −20%，不加数、不耗 RNG）同步后移 logic.next_order 中的位置，
+## 让「行动速度 −20%，1 回合」切实影响下一回合出手顺序；本回合末 rope_boss_slow 到期清零，再下一回合恢复原速与原序。
+static func _reposition_next_order_slow(logic, target: XBattler, old_agi: float, new_agi: float) -> void:
+	if logic == null or not (logic is XBattleLogic) or target == null:
+		return
+	var first_idx: int = logic.next_order.find(target)
+	if first_idx < 0:
+		return
+	var count: int = logic.next_order.count(target)
+	var new_sp := new_agi
+	if logic._speed.has(target):
+		var cur_sp := float(logic._speed[target])
+		if cur_sp == INF:
+			return
+		new_sp = cur_sp * (new_agi / old_agi) if old_agi > 0.0 else new_agi
+	logic._speed[target] = new_sp
+	var kept := []
+	for b in logic.next_order:
+		if not is_same(b, target):
+			kept.append(b)
+	var ins := mini(first_idx, kept.size())
+	while ins < kept.size():
+		var other: XBattler = kept[ins]
+		var osp := float(logic._speed.get(other, other.agi))
+		if osp >= new_sp:
+			ins += 1
+		else:
+			break
+	for _k in count:
+		kept.insert(ins, target)
+	logic.next_order = kept
+
+
 static func _bump_stat(st: Dictionary, key: String, delta := 1) -> void:
 	var stats_d: Dictionary = st.get("stats", {})
 	stats_d[key] = int(stats_d.get(key, 0)) + delta
@@ -259,7 +292,7 @@ static func rope_skill() -> Dictionary:
 			"id": ROPE_SKILL_ID,
 			"name": "捆仙绳",
 			"iconIndex": icon,
-			"description": "符文之语·捆仙绳：每场限1次，单体束缚目标1回合（对首领改为敏捷-20%，1回合）",
+			"description": "符文之语·捆仙绳：单体束缚目标 1 回合（对首领改为行动速度 −20%，1 回合；每场限 1 次）",
 			"stypeId": 1,
 			"scope": 1,
 			"occasion": 1,
@@ -706,11 +739,13 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	if tail:
 		return
 
-	# 2N 捆仙绳：命中单体束缚 1 回合（普通敌无法行动 1 回合；首领敏捷 -20%，1 回合；仅合法首放生效）
+	# 2N 捆仙绳：命中单体束缚 1 回合（普通敌无法行动 1 回合；首领行动速度 -20%、1 回合，并同步重排下回合出手顺序；仅合法首放生效）
 	if batch_on("2N", logic.state) and is_foe and is_rope_skill(skill) and t.is_alive() and int(st.get("rope_cast_seq", -1)) == seq:
 		if XTianqiElements.is_boss_enemy(t):
+			var old_agi := float(t.agi)
 			st.rope_boss_slow[t] = 1
 			_refresh_enemy_param(t, false)
+			_reposition_next_order_slow(logic, t, old_agi, float(t.agi))
 			_bump_stat(st, "grant_rope_boss")
 		else:
 			st.rope_bind[t] = 1

@@ -421,7 +421,7 @@ static func plague_tick(logic, src, _t, stacks: int) -> float:
 		return 0.0
 	var p := _p(logic, src, "plague_stack")
 	var v: float = float(src.atk) * float(p.get("atk_pct", 0)) / 100.0 * stacks
-	v *= 1.0 + (float(_p(logic, src, "dot_dealt_pct").get("value", 0)) + XTianqiBreaker.dot_bonus_pct(src)) / 100.0  # T773 C2（余烬枝持续伤害 +15%）
+	v *= 1.0 + (float(_p(logic, src, "dot_dealt_pct").get("value", 0)) + XTianqiBreaker.dot_bonus_pct(src) + XTianqiRunewords.dot_bonus_pct(src)) / 100.0  # T773 C2（余烬枝 +15%）＋T1010 P2-1（入殓师／致残之毒持续伤害同池相加）
 	if _has(logic, src, "plague_can_crit") and logic._float("qiyin_plague_crit") < clampf(float(src.cri), 0.0, 1.0):
 		v *= float(TUNE.plague_crit_mult)
 	return floorf(v)

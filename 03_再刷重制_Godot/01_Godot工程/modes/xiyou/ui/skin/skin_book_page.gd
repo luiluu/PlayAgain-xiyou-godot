@@ -415,7 +415,7 @@ func _sync_inlay() -> void:
 	for r in h.list:
 		rows.append(inlay_row(r, h.type_index))
 	list.empty_text = T_INLAY_EMPTY
-	_set_list(rows, h.index, ["inlay", h.type_index, h.list.size()])
+	_set_list(rows, h.index, ["inlay", h.type_index, h.list.size(), XTianqiRunewords.top_floor() if XTianqiRunewords.on() else 0])
 	list.active = h.mode == "index"
 	detail_list.visible = false
 	card.visible = false
@@ -450,7 +450,25 @@ static func enemy_row(h: XEnemyBookPage, i: int) -> Dictionary:
 	return row
 
 
+static func _inlay_tier_color(tier: int) -> Color:
+	var colors: Array = XQuality.config().get("colors", [])
+	var g := clampi(tier + 1, 0, colors.size() - 1)
+	return XQuality.parse_rgba(str(colors[g])) if g >= 0 and g < colors.size() else XUiSkin.GOLD_LIGHT
+
+
 static func inlay_row(r: Dictionary, kind: int) -> Dictionary:
+	if XTianqiRunewords.on() and bool(r.get("_rw_active", false)):
+		var mats: Array = r.get("materials", [])
+		var first := XDB.rec("Items", int(mats[0])) if not mats.is_empty() else {}
+		var icon := int(first.get("iconIndex", 0))
+		var tier := int(r.get("tier", 1))
+		var fl := XTianqiRunewords.unlock_floor(tier)
+		var unlocked := XTianqiRunewords.tier_unlocked(tier)
+		if not unlocked:
+			return {"text": str(r.get("name", "")), "icon": icon if icon > 0 else blank_icon(), "color": XUiSkin.TEXT_3, "disabled": true,
+				"right": "第 %d 层解锁" % fl, "right_color": XUiSkin.DOWN}
+		return {"text": str(r.get("name", "")), "icon": icon if icon > 0 else blank_icon(), "color": _inlay_tier_color(tier),
+			"right": "%d 层" % fl, "right_color": XUiSkin.TEXT_2}
 	var tpl := XDB.rec("Weapons" if kind == 0 else "Armors", int(r.get("weapon" if kind == 0 else "armor", 0)))
 	var icon := int(tpl.get("iconIndex", 0))
 	return {"text": str(r.get("name", "")), "icon": icon if icon > 0 else blank_icon(), "color": XQuality.list_color(tpl) if not tpl.is_empty() else XUiSkin.TEXT}
@@ -757,6 +775,25 @@ static func enemy_info(e: XEnemy, all := true) -> Dictionary:
 static func inlay_info(r: Dictionary, k: int) -> Dictionary:
 	if r.is_empty():
 		return {}
+	if XTianqiRunewords.on() and bool(r.get("_rw_active", false)):
+		var tier := int(r.get("tier", 1))
+		var fl := XTianqiRunewords.unlock_floor(tier)
+		var unlocked := XTianqiRunewords.tier_unlocked(tier)
+		var mats: Array = r.get("materials", [])
+		var effects_tq := []
+		for text in XTianqiRunewords.effect_lines(r):
+			effects_tq.append(color_spans(str(text)))
+		var orbs_tq := []
+		for m in mats:
+			var item := XDB.rec("Items", int(m))
+			if not item.is_empty():
+				orbs_tq.append({"icon": int(item.get("iconIndex", 0)), "name": str(item.get("name", "")), "color": XQuality.list_color(item)})
+		return {"name": str(r.get("name", "")), "color": _inlay_tier_color(tier) if unlocked else XUiSkin.TEXT_3, "has_tpl": false, "tianqi_rw": true,
+			"unlocked": unlocked, "unlock_floor": fl,
+			"tier_line": XTianqiRunewords.tier_label(r) if unlocked else ("第 %d 层解锁 · %d 颗" % [fl, mats.size()]),
+			"lock_notice": "" if unlocked else ("未解锁：到达第 %d 层后镶嵌才生效。" % fl),
+			"types": XTianqiRunewords.slot_types(r), "params": [], "effects": effects_tq,
+			"orbs": orbs_tq, "gem_note": XTianqiRunewords.BOOK_NOTE}
 	var weapon := k == 0
 	var tpl_id := int(r.get("weapon" if weapon else "armor", 0))
 	var tpl := XDB.rec("Weapons" if weapon else "Armors", tpl_id) if tpl_id > 0 else {}
@@ -1818,11 +1855,23 @@ func _draw_inlay(a: Rect2) -> void:
 	var w := a.size.x
 	var y := a.position.y
 	var fsn := XUiSkin.fs(XUiSkin.FS_CARD)
-	XUiSkin.ds(ci, XUiSkin.font("title"), Vector2(x, y + fsn * 0.95), str(info.name), HORIZONTAL_ALIGNMENT_LEFT, w, fsn, info.color)
-	y += fsn * 1.4
 	var fa := XUiSkin.FS_AUX
-	XUiSkin.ds(ci, body, Vector2(x, y + fa * 0.9), T_SLOTS % "、".join(info.types), HORIZONTAL_ALIGNMENT_LEFT, w, fa, XUiSkin.TEXT_2)
-	y += fa * 1.8
+	var tier_line := str(info.get("tier_line", ""))
+	var tier_w := 0.0
+	var unlocked := bool(info.get("unlocked", true))
+	if tier_line != "":
+		tier_w = body.get_string_size(tier_line, HORIZONTAL_ALIGNMENT_LEFT, -1, fa).x
+		XUiSkin.ds(ci, body, Vector2(x + w - tier_w, y + fsn * 0.9), tier_line, HORIZONTAL_ALIGNMENT_LEFT, -1, fa, XUiSkin.GOLD if unlocked else XUiSkin.DOWN)
+	XUiSkin.ds(ci, XUiSkin.font("title"), Vector2(x, y + fsn * 0.95), str(info.name), HORIZONTAL_ALIGNMENT_LEFT, maxf(w - tier_w - 16.0, 80.0), fsn, info.color)
+	y += fsn * 1.4
+	if bool(info.get("tianqi_rw", false)):
+		y = draw_spans(ci, [[T_SLOTS % "、".join(info.types), XUiSkin.TEXT_2]], x, y, w, fa, fa * 1.6) + 4.0
+		var lock_notice := str(info.get("lock_notice", ""))
+		if lock_notice != "":
+			y = draw_spans(ci, [[lock_notice, XUiSkin.DOWN]], x, y, w, fa, fa * 1.6) + 4.0
+	else:
+		XUiSkin.ds(ci, body, Vector2(x, y + fa * 0.9), T_SLOTS % "、".join(info.types), HORIZONTAL_ALIGNMENT_LEFT, w, fa, XUiSkin.TEXT_2)
+		y += fa * 1.8
 	if bool(info.has_tpl):
 		y = _section(ci, x, y, w, T_INLAY_PARAMS)
 		var colw := (w - 3 * 32.0) / 4.0
@@ -1836,6 +1885,12 @@ func _draw_inlay(a: Rect2) -> void:
 		for sp in info.effects:
 			y = draw_spans(ci, sp, x, y, w, efs, efs * 1.6, a.end.y - 120.0)
 		y += 8.0
+	elif bool(info.get("tianqi_rw", false)):
+		y = _section(ci, x, y, w, T_INLAY_EFFECT)
+		var efs := XUiSkin.FS_AUX_MAX
+		for sp in info.effects:
+			y = draw_spans(ci, sp, x, y, w, efs, efs * 1.65, a.end.y - 160.0) + 6.0
+		y += 4.0
 	var orbs: Array = info.orbs
 	if not orbs.is_empty():
 		y = _section(ci, x, y, w, T_INLAY_ORDER)

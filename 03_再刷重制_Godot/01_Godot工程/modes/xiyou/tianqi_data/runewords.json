@@ -84,7 +84,7 @@
       "standalone": true
     },
     "guard": {
-      "name": "掩护时承伤",
+      "name": "防御或掩护时承伤",
       "mode": "guard",
       "standalone": true
     },
@@ -109,6 +109,7 @@
       "pct": 10,
       "signature": "sunrise",
       "signature_name": "日出",
+      "signature_desc": "首回合主动普攻必中、必暴。",
       "team_unique": false
     },
     {
@@ -125,6 +126,7 @@
       "pct": 6,
       "signature": "bite",
       "signature_name": "咬住",
+      "signature_desc": "连续命中同一目标，每行动伤害 +3%（至多 5 层）；换目标清零。",
       "team_unique": false
     },
     {
@@ -141,6 +143,7 @@
       "pct": 10,
       "signature": "true_sight",
       "signature_name": "不脱靶",
+      "signature_desc": "攻击不被闪避；目标带闪避增益时伤害 +10%。",
       "team_unique": false
     },
     {
@@ -157,6 +160,7 @@
       "pct": 6,
       "signature": "bind_foot",
       "signature_name": "缚足",
+      "signature_desc": "开战使随机 1 名敌人行动速度 −15% 至战终（无法净化，首领减半）。",
       "team_unique": false
     },
     {
@@ -173,6 +177,7 @@
       "pct": 5,
       "signature": "mire",
       "signature_name": "陷泥",
+      "signature_desc": "全体技能命中使目标行动速度 −8%，持续 2 回合（刷新不叠，首领减半）。",
       "team_unique": false
     },
     {
@@ -189,6 +194,7 @@
       "pct": 10,
       "signature": "burial",
       "signature_name": "下葬",
+      "signature_desc": "击倒敌人时，使另 1 名敌人全属性 −5%，持续 3 回合（首领减半）。",
       "team_unique": false
     },
     {
@@ -205,6 +211,7 @@
       "pct": 6,
       "signature": "first_hit",
       "signature_name": "第一下",
+      "signature_desc": "每场首次受击伤害减半（不含真实伤害）。",
       "team_unique": false
     },
     {
@@ -221,6 +228,7 @@
       "pct": 6,
       "signature": "full_tp",
       "signature_name": "满仓",
+      "signature_desc": "开战获得 30 点 TP。",
       "team_unique": false
     },
     {
@@ -237,6 +245,7 @@
       "pct": 6,
       "signature": "dance_mp",
       "signature_name": "借舞回气",
+      "signature_desc": "每回合首次治疗或增益队友时，回复自身 3% 最大魔法。",
       "team_unique": false
     },
     {
@@ -253,6 +262,7 @@
       "pct": 0,
       "signature": "no_ambush",
       "signature_name": "不被偷袭",
+      "signature_desc": "全队不被偷袭；首领战首回合全队行动顺序提前。",
       "team_unique": true
     },
     {
@@ -269,6 +279,7 @@
       "pct": 0,
       "signature": "calm_mind",
       "signature_name": "心如止水",
+      "signature_desc": "免疫魅惑、混乱、愤怒；其余控制持续 −1 回合（最低 1 回合）。",
       "team_unique": false
     },
     {
@@ -285,6 +296,7 @@
       "pct": 10,
       "signature": "counter",
       "signature_name": "还手",
+      "signature_desc": "受单体攻击时 15% 概率普攻反击，反击必暴（每回合限 2 次）。",
       "team_unique": false
     },
     {
@@ -303,6 +315,7 @@
       "pct": 10,
       "signature": "oath",
       "signature_name": "起誓",
+      "signature_desc": "造成伤害时 33% 概率使自身较高攻击 +10%，持续 3 回合（刷新不叠，每次行动判定 1 次）。",
       "team_unique": false
     },
     {
@@ -321,6 +334,7 @@
       "pct": 10,
       "signature": "sunder",
       "signature_name": "碎甲",
+      "signature_desc": "命中叠碎甲，物抗 −2%/层（每次行动至多 1 层，至多 5 层），持续 3 回合（首领减半）。",
       "team_unique": false
     },
     {
@@ -339,6 +353,7 @@
       "pct": 15,
       "signature": "cripple",
       "signature_name": "致残",
+      "signature_desc": "自身施加的持续伤害令目标暴击率 −10%、行动速度 −5%（首领减半）。",
       "team_unique": false
     },
     {
@@ -357,6 +372,7 @@
       "pct": 10,
       "signature": "siphon",
       "signature_name": "夺力",
+      "signature_desc": "命中 20% 概率使目标双攻 −5%、自身双攻 +5%，持续 3 回合（不叠加，首领减半）。",
       "team_unique": false
     },
     {
@@ -375,6 +391,7 @@
       "pct": 10,
       "signature": "expose",
       "signature_name": "破绽",
+      "signature_desc": "开战标记 1 名敌人（优先首领），3 回合内全队对其暴击率 +10%。",
       "team_unique": true
     },
     {
@@ -393,6 +410,7 @@
       "pct": 8,
       "signature": "open_card",
       "signature_name": "翻开",
+      "signature_desc": "开战翻开弱点牌，3 回合内全队击中弱点伤害 +10%。",
       "team_unique": true
     },
     {
@@ -411,6 +429,7 @@
       "pct": 10,
       "signature": "aegis",
       "signature_name": "庇护",
+      "signature_desc": "治疗队友赋予 1 层庇护，下次受击伤害 −30%（不含真实伤害）。",
       "team_unique": false
     },
     {
@@ -429,6 +448,7 @@
       "pct": 10,
       "signature": "guard_soul",
       "signature_name": "守魂",
+      "signature_desc": "开战全队承伤 −8%，持续 2 回合。",
       "team_unique": true
     },
     {
@@ -447,6 +467,7 @@
       "pct": 10,
       "signature": "shield_hold",
       "signature_name": "盾碎不倒",
+      "signature_desc": "自身所给护盾被击破时，持盾者本回合承伤 −20%。",
       "team_unique": false
     },
     {
@@ -465,6 +486,7 @@
       "pct": 0,
       "signature": "stone_heart",
       "signature_name": "石化之心",
+      "signature_desc": "首回合自身承伤 −60%、造成伤害 −50%。",
       "team_unique": false
     },
     {
@@ -483,6 +505,7 @@
       "pct": 0,
       "signature": "formless",
       "signature_name": "无相",
+      "signature_desc": "被敌方单体选中的权重降为 10%（嘲讽、全体、随机照常）。",
       "team_unique": false
     },
     {
@@ -500,7 +523,8 @@
       "stat_kind": "debuff",
       "pct": 10,
       "signature": "grant_rope",
-      "signature_name": "给技能",
+      "signature_name": "捆仙",
+      "signature_desc": "获战斗技能「捆仙绳」，每场限 1 次，束缚单体敌人 1 回合（首领改为行动速度 −20%，1 回合）。",
       "team_unique": false
     },
     {
@@ -520,6 +544,7 @@
       "pct": 20,
       "signature": "draw_sword",
       "signature_name": "拔剑",
+      "signature_desc": "主动普攻改为敌方全体 1 段神圣攻击，威力 60%（反击不改）。",
       "team_unique": false
     },
     {
@@ -539,6 +564,7 @@
       "pct": 15,
       "signature": "frost_blood",
       "signature_name": "冻血",
+      "signature_desc": "命中叠冻血，行动速度 −3%/层（每次行动至多 1 层，首领减半）；满 5 层冰封 1 回合（每目标每场 1 次，首领改行动速度 −20%，2 回合）。",
       "team_unique": false
     },
     {
@@ -558,6 +584,7 @@
       "pct": 15,
       "signature": "afterglow",
       "signature_name": "余威",
+      "signature_desc": "施放天技后 3 回合，自身伤害 +10%。",
       "team_unique": false
     },
     {
@@ -577,6 +604,7 @@
       "pct": 15,
       "signature": "opening_hex",
       "signature_name": "开局诅咒",
+      "signature_desc": "开战使敌方全体全属性 −5% 至战终（无法净化，首领减半）。",
       "team_unique": true
     },
     {
@@ -596,6 +624,7 @@
       "pct": 12,
       "signature": "warcry",
       "signature_name": "呐喊",
+      "signature_desc": "开战全队暴击率 +8% 至战终。",
       "team_unique": true
     },
     {
@@ -615,6 +644,7 @@
       "pct": 15,
       "signature": "ritual",
       "signature_name": "祭礼",
+      "signature_desc": "攻击抗性目标时无视 10% 元素抗性（不穿免疫）。",
       "team_unique": false
     },
     {
@@ -634,6 +664,7 @@
       "pct": 20,
       "signature": "chain_hit",
       "signature_name": "连携",
+      "signature_desc": "本回合已有队友命中同一目标时，自身对其伤害 +10%。",
       "team_unique": false
     },
     {
@@ -653,6 +684,7 @@
       "pct": 0,
       "signature": "iron_oath",
       "signature_name": "免死",
+      "signature_desc": "每场全队共 1 次，首位倒下队友下回合以 15% 生命起身（对死期无效）。",
       "team_unique": true
     },
     {
@@ -672,6 +704,7 @@
       "pct": 15,
       "signature": "divine_heal",
       "signature_name": "神明疗愈",
+      "signature_desc": "治疗队友使其伤害 +8%，持续 3 回合（不叠加）。",
       "team_unique": false
     },
     {
@@ -691,6 +724,7 @@
       "pct": 15,
       "signature": "sanctuary",
       "signature_name": "庇护阵",
+      "signature_desc": "光环，自身存活时全队承伤 −5%。",
       "team_unique": true
     },
     {
@@ -710,6 +744,7 @@
       "pct": 0,
       "signature": "gamble",
       "signature_name": "赌一把",
+      "signature_desc": "对敌伤害招命中率 −20%，命中时伤害 +25%。",
       "team_unique": false
     },
     {
@@ -729,6 +764,7 @@
       "pct": 0,
       "signature": "wear_plate",
       "signature_name": "穿板甲",
+      "signature_desc": "可穿戴非本职业防具（布甲、轻甲、板甲、副手）。",
       "team_unique": false
     }
   ]

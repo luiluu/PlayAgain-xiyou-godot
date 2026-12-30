@@ -190,6 +190,9 @@ class PhaseValueProgram:
 						amount = -floorf(-amount * pass_mult)
 				if amount < 0.0 and effects.get("dot", false):
 					amount *= XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), _battlers[receiver], int(effects.context.get("state_id", 0)))  # T884：毒奶这类每回合掉血的脚本，施放时 10 级以上的那几级（没到级恒 1）
+					var dot_src = pctx.get("origin") if pctx.get("origin") != null else pctx.get("user")
+					if dot_src is XActor and _battlers[receiver] is XEnemy:
+						amount *= XTianqiRunewords.dot_mult(dot_src)  # T1010 P2-1：入殓师／致残之毒持续伤害数段
 				amount = XTianqiNoX6.program_hp(pctx, _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
 				amount = XTianqiSkills.state_cost(int(pctx.get("state_id", 0)), _battlers[receiver], amount)  # T908：代价扣血最低留几点（没写的状态、西游档原样）
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
@@ -947,6 +950,8 @@ static func _poison_tick(e: Dictionary, holder: XBattler, c: Dictionary, ctx: Di
 	rc.seed_result(holder, XResourceContext.empty_result())
 	var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), c.get("origin"), holder, "state:%d" % int(c.state_id))  # T889（D511）：按施加者面板算的叠毒过一次抗性
 	var raw := float(out.value) * XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), holder, int(c.state_id))  # T884：施放时 10 级以上的那几级
+	if c.get("origin") is XActor and holder is XEnemy:
+		raw *= XTianqiRunewords.dot_mult(c.get("origin"))  # T1010 P2-1：入殓师／致残之毒持续伤害数段
 	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, raw if pass_mult == 1.0 else floorf(raw * pass_mult)))  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 	var r := rc.result(holder)
 	if ctx.get("emit") is Callable and ctx.emit.is_valid():

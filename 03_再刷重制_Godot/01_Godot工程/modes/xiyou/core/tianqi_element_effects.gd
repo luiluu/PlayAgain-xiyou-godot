@@ -751,7 +751,8 @@ static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}, t
 ## capped＝raw 超过 cap 被截（每跳跟着受者最大生命走）；cap_tie＝raw 恰好等于 cap（放大与缩小血量时分支不同，审计按待判）。
 ## 审计（XTianqiHpAudit）只认这几项，不再拿历史最大生命倒推是否封顶。
 static func dot_record(t, raw_tick: float, src, elem: int) -> Dictionary:
-	raw_tick = floorf(raw_tick * XTianqiBreaker.dot_mult(src))  # T773 C2（余烬枝）：自身持续伤害 +15%，仍受每跳 5% 上限
+	var dot_pct := XTianqiBreaker.dot_bonus_pct(src) + (XTianqiRunewords.dot_bonus_pct(src) if (src is XActor and t is XEnemy) else 0.0)
+	raw_tick = floorf(raw_tick * (1.0 + dot_pct / 100.0))  # T773 C2（余烬枝）＋T1010 P2-1（符文之语持续伤害同池相加），仍受每跳 5% 上限
 	var m := float(t.mhp)
 	var cap := floorf(m * float(_rules().get("dot_tick_cap", 0.05)))
 	return {"tick": minf(raw_tick, cap), "raw": raw_tick, "cap": cap, "mhp_lock": m,
