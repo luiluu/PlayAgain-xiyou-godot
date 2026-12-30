@@ -1,0 +1,23 @@
+{
+ "sha": "c3450c45fd8f412955aac2f6efc5d8678a973671",
+ "branch": "luiluu/t978",
+ "mode": "scenes",
+ "base": "",
+ "passed": true,
+ "scenes": 2,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 52.8,
+ "testSeconds": 90,
+ "generatedRef": "refs/ci/generated/main",
+ "generatedCommit": "7f7cc73cc504821d93480d517c372a4708690bec",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52642592218",
+ "sceneNames": [
+  "xiyou_t960_gear_book_fx.tscn",
+  "xiyou_tianqi_weak_2a.tscn"
+ ],
+ "time": "2026-12-30T00:12:10+00:00"
+}
