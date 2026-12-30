@@ -32,6 +32,7 @@ func _run() -> void:
 	_qiyin_sacrifice_and_plague_relic()
 	_unfolded_horseman_still_scales()
 	_overkill_carry_war()
+	_overkill_carry_folded_enemy_cross()
 	kit.teardown()
 	XTianqiJinran.ENABLED = jinran_was
 	var passed := results.filter(func(r): return r.passed).size()
@@ -570,3 +571,68 @@ func _overkill_carry_war() -> void:
 	check("overkill_war_clash_kill_nonzero", t.is_dead() and sv3 < cur3 and hp3 > cur3 and over3 > 0.0 \
 		and absf(over3 - floorf(hp3 - cur3)) < 1.0, [over3, hp3, sv3, cur3])
 	lg.end_battle(0)
+
+
+## 10) 合批 1230d 交叉断言（T1005 × T996）：战印·溢出打折算过的怪（真实敌群 28，hp_dr=2.0）叠战争线交锋 ×1.6，
+##     交锋倍率与折血倍率各自只乘一遍：
+##     - 双折算（2.0→2.0）：溢出＝floor(实际伤害 − 剩余生命)，不二次乘交锋也不二次乘 2.0；
+##     - 折算→未折算（2.0→1.0）：溢出按 1/2 折回未折算血条，交锋仍只乘一遍；
+##     - 未折算→折算（1.0→2.0）：溢出按 2 倍对齐折算血条，交锋仍只乘一遍。
+func _overkill_carry_folded_enemy_cross() -> void:
+	var run_case := func(tag: String, t_unified: bool, t2_unified: bool, sid: int) -> void:
+		_arena(0)
+		var axe := XGear.create("weapon", 1, s)
+		s.register_gear(axe)
+		XTianqiAffixRoll.set_affixes(axe, [])
+		XTianqiQiyinEffects.mark(axe, {"kind": "weapon", "seal": "hong", "key": "dadaokuofu"})
+		_put(a, 0, axe)
+		_no += 1
+		lg = XBattleLogic.new()
+		lg.setup(28, s, XBattleRandom.create(XRandomStream.hex64(1230000 + _no)))
+		check("cross_folded_troop28_2enemies_%s" % tag, lg.enemies.size() >= 2, lg.enemies.size())
+		t = lg.enemies[0]
+		t2 = lg.enemies[1]
+		if t_unified:
+			t.set_meta(XTianqiOpeningFold.META_UNIFIED_FINAL, true)
+		if t2_unified:
+			t2.set_meta(XTianqiOpeningFold.META_UNIFIED_FINAL, true)
+		var dr_t := XTianqiOpeningFold.hp_dr_mult(t)
+		var dr_t2 := XTianqiOpeningFold.hp_dr_mult(t2)
+		var want_dr_t := 1.0 if t_unified else 2.0
+		var want_dr_t2 := 1.0 if t2_unified else 2.0
+		check("cross_folded_dr_%s" % tag, absf(dr_t - want_dr_t) < 1e-6 and absf(dr_t2 - want_dr_t2) < 1e-6, [dr_t, dr_t2])
+		s.flags.tianqi["line"] = "war"
+		var ok := XTianqiWarAlien.apply(lg, s, "omen", [
+			{"enemy": t, "tier": "qinran", "kind": "berserk"},
+			{"enemy": t2, "tier": "qinran", "kind": "berserk"},
+		])
+		check("cross_folded_war_setup_%s" % tag, ok and XTianqiWarAlien.active(lg))
+		for e in lg.enemies:
+			e.add_param(0, 1e11)
+			e.param_mark_dirty()
+			e.param_refresh()
+			e.recover_all()
+		lg.turn = 8
+		var cur := 40000.0
+		t.hp = cur
+		var nx_before := t2.hp
+		var logs := _hit(_make_skill(sid, "100000"), t, a)
+		var hit_r := {}
+		for x in logs:
+			if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), t):
+				hit_r = x
+				break
+		var sv := float(hit_r.get("state_value", 0.0))
+		var hp_dmg := float(hit_r.get("hp", 0.0))
+		var carried := nx_before - t2.hp
+		var clash := XTianqiWarAlien.clash_mult(lg)
+		var want_carried := floorf((hp_dmg - cur) * dr_t2 / dr_t)
+		check("cross_folded_clash_once_%s" % tag,
+			t.is_dead() and absf(clash - 1.6) < 1e-6 and absf(hp_dmg - floorf(sv * clash)) <= 2.0
+			and carried > 0.0 and absf(carried - want_carried) <= 1.0,
+			[carried, want_carried, hp_dmg, sv, clash, dr_t, dr_t2])
+		lg.end_battle(0)
+
+	run_case.call("both_2x", false, false, 99120)
+	run_case.call("2x_to_1x", false, true, 99121)
+	run_case.call("1x_to_2x", true, false, 99122)
