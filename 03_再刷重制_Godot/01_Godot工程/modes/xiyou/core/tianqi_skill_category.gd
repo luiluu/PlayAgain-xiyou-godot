@@ -856,6 +856,7 @@ static func compress_skill_meta(meta: Array, obj: Dictionary, actor = null) -> A
 			cost_at = mini(cost_at, int(m.get("at", 0)))
 			var cv := cdm.get_string(1).strip_edges()
 			if cv != "" and cv != "无" and cv != "0" and cv != "0回合":
+				cv = _prx("(\\d)\\s*回合").sub(cv, "$1 回合", true)  # 表头写「3回合」、说明写「3 回合」是同一条
 				var label := cv if cv.begins_with("冷却") or cv.begins_with("每场") else "冷却 " + cv
 				if not cd_parts.has(label):
 					cd_parts.append(label)
@@ -1049,7 +1050,7 @@ static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> Str
 		t = _prx("^[对向](?:自身|自己|我方全体|全体队友|队友)\\s*").sub(t, "")
 		t = _prx("^(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|奥术|空间|星象|混沌|虚空)[，,、]\\s*").sub(t, "")
 	# 去掉「按物防结算／按魔防减伤／对物防」及括号里重复的纯元素标注
-	t = _prx("[，,；;]?\\s*(?:按[物魔]防(?:结算|减伤)|对[物魔]防)").sub(t, "", true)
+	t = _prx("[，,；;]?\\s*(?:按[物魔][防抗](?:结算|减伤)|对[物魔][防抗])").sub(t, "", true)
 	t = _prx("（(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|火|冰|雷|光|暗|奥术)[，,、]?\\s*）").sub(t, "", true)
 	t = _prx("（(?:火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|火|冰|雷|光|暗|奥术)[，,]\\s*([^）]+)）").sub(t, "（$1）", true)
 	t = t.replace("（）", "").replace("()", "")
@@ -1418,7 +1419,7 @@ static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
 	var kept := []
 	for c in _split_top_level(t, "，"):
 		var x := str(c).strip_edges()
-		var m := _prx("^(?:主目标|其他敌人各|每个敌人|固定|每段分|连续攻击|随机攻击|疾刺|连射|随机)?\\s*%s\\s*(?:段|次|箭)(?:打出|群体|全体|单体|水系|水|伤害|攻击|炸弹|贯刺|剑气|物理|魔法|火焰|寒冰|雷电|自然|黑暗|神圣)*(?:[（(](.+)[）)])?$" % N).search(x)
+		var m := _prx("^(?:主目标|其他敌人各|每个敌人|全体|固定|每段分|连续攻击|随机攻击|疾刺|连射|随机)?\\s*%s\\s*(?:段|次|箭)(?:打出|群体|全体|单体|水系|水|伤害|攻击|炸弹|贯刺|剑气|物理|魔法|火焰|寒冰|雷电|自然|黑暗|神圣)*(?:[（(](.+)[）)])?$" % N).search(x)
 		if m == null:
 			kept.append(x)
 		elif m.get_string(1) != "":
@@ -1428,7 +1429,7 @@ static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
 
 static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Dictionary, hit_ctx := {}) -> Array:
 	t = _prx("^附(?=冰冷|灼伤|麻痹|眩晕|流血|中毒)").sub(t, "")  # 「附冰冷」的「附」已由名目「附加」说了
-	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("必定变成", "必定转为")
+	t = t.replace("打完给目标挂", "附加").replace("放完得", "附加").replace("施放后施加", "附加").replace("施放后得", "附加").replace("必定变成", "必定转为")
 	# 0.0 规则三：复合句自动拆行与通用精炼
 	var m_hit_add := _prx("^命中时附加「([^」]+)」(?:[（(](\\d+(?:\\.\\d+)?%)\\s*的?(?:概率|几率)[）)])?(?:[，,]\\s*(必定命中|必中))?(?:[，,]\\s*施放时消耗.*)?$").search(t)
 	if m_hit_add != null:
