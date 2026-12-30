@@ -136,6 +136,152 @@ func _scan() -> Array:
 	return keys
 
 
+## 真实技能卡：建卡面、画出来、照命中框的位置点一下，读弹出来的小窗
+func _tap(card: XSkinCard, skill: int, word: String) -> Dictionary:
+	var rec := XDB.rec("Skills", skill)
+	card.close_state_popup()
+	card.setup(XHelpCard.skin_card_data(XHelpCard.content(rec, "skill", false, 300.0), rec, null))
+	card.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for h in card.state_hits():
+		if str(h.name) == word:
+			if not card.try_tap_at((h.rect as Rect2).get_center()):
+				return {}
+			var out := {"id": card.open_state_id(), "target": card.open_state_target()}
+			for kv in card.state_popup_data().get("kv_rows", []):
+				out[str(kv.label)] = str(kv.text)
+			return out
+	return {}
+
+
+## 9. 真实技能卡点开状态小窗：自己放招换来的控制写不可净化，打给敌人的眩晕照旧写可净化
+func _test_cards() -> void:
+	XHelpCard.cost_actor = null
+	XHelpCard.scene_actor = null
+	var card := XSkinCard.new()
+	card.size = Vector2(520, 1200)
+	card.fold = false
+	add_child(card)
+	for c in [[164, "眩晕", 30], [2358, "眩晕", 234], [10006, "眩晕", 10896], [10007, "趴下", 10826], [10008, "眩晕", 10896]]:
+		var got := await _tap(card, c[0], c[1])
+		_check("card_%d" % c[0], got.get("id") == c[2] and got.get("target") == "self" and got.get("净化") == "不可净化", got)
+	for c in [449, 3926]:
+		var got := await _tap(card, c, "眩晕")
+		_check("card_foe_%d" % c, got.get("id") == 29 and got.get("target") == "enemy" and got.get("净化") == "可净化", got)
+	var def := await _tap(card, 2358, "防御")
+	_check("card_2358_guard", def.get("id") == 235 and def.get("净化", "") != "不可净化", def)
+	card.queue_free()
+	# 同一个状态 30 改成挂给目标，就不算自挂
+	var foe30: Dictionary = XDB.rec("Skills", 164).duplicate(true)
+	for ph in foe30.yepSeq:
+		for cmd in foe30.yepSeq[ph]:
+			if str(cmd[0]).to_upper() == "ADD STATE 30":
+				cmd[1] = ["target"]
+	var own_t := XTianqiStateTip.skill_state_target(XDB.rec("Skills", 164), 30)
+	var foe_t := [XTianqiStateTip.skill_state_target(foe30, 30), XTianqiStateTip.skill_state_target(foe30, 0, "命中后眩晕 1 回合")]
+	_check("card_same_state_foe", own_t == "self" and foe_t == ["enemy", "enemy"], [own_t, foe_t])
+
+
+## 10. 倒下、清状态当场把账擦掉
+func _test_ledger() -> void:
+	for how in ["death", "clear", "recover"]:
+		var env := _env(COSTS[4], false, 101310)
+		var a: XActor = env.actor
+		_cast(env, 10007)
+		var had: bool = a.self_costs.has(10826)
+		match how:
+			"death": a.add_state(1)
+			"clear": a.clear_states()
+			"recover": a.recover_all()
+		var empty: bool = a.self_costs.is_empty()
+		if how == "death":
+			a.remove_state(1)
+		_check("ledger_%s" % how, had and empty and a.self_costs.is_empty() and not a.state_ids.has(10826), [had, a.self_costs, a.state_ids])
+		env.logic.end_battle(0)
+
+
+## 11. 中了魅惑：挂给目标的控制打到自己不算代价，照旧能净化；写明挂给自己的照旧算
+func _test_charmed() -> void:
+	var env := _env([6, 1274], false, 101311)
+	var a: XActor = env.actor
+	_foe_puts(env, 9)
+	var charmed: bool = a.state_ids.has(9)
+	_cast(env, 1274)
+	var hit: bool = a.state_ids.has(126)
+	var free: bool = a.self_costs.is_empty()
+	for _i in 3:
+		XTianqiSuits.cleanse_one_debuff(env.logic, a)
+	_check("charmed_1274", charmed and hit and free and not a.state_ids.has(126), [charmed, hit, free, a.state_ids])
+	env.logic.end_battle(0)
+	env = _env(COSTS[0], false, 101312)
+	a = env.actor
+	_foe_puts(env, 9)
+	charmed = a.state_ids.has(9)
+	_cast(env, 164)
+	for _i in 3:
+		XTianqiSuits.cleanse_one_debuff(env.logic, a)
+	_check("charmed_164", charmed and a.self_costs.has(30) and a.state_ids.has(30) and not a.state_ids.has(9), [charmed, a.self_costs, a.state_ids])
+	env.logic.end_battle(0)
+
+
+func _robe(a: XActor, s: XState, base: int) -> void:
+	var g := XGear.create("armor", base, s)
+	g["instanceId"] = "t1012_robe_%d" % base
+	a.equips[a.equip_slots().find(4)] = g
+	a.refresh_passive()
+
+
+## 12. 云裳：拆神、换锦（醒／没醒／自动战斗／选单）、百厄成锦都跳过自己放招换来的控制，敌人给的照旧
+func _test_yunshang() -> void:
+	for with_foe in [false, true]:
+		var env := _env(COSTS[0], false, 101313, 174)
+		var a: XActor = env.actor
+		var foe: XBattler = env.foes[0]
+		_cast(env, 164)
+		if with_foe:
+			_foe_puts(env, 107)
+		env.logic._state_add(foe, 43)
+		var buffed: bool = foe.state_ids.has(43)
+		XYunshang._dispel(env.logic, foe)
+		_check("dispel_%s" % with_foe, buffed and not foe.state_ids.has(43) and a.state_ids.has(30) and not a.state_ids.has(107), [buffed, foe.state_ids, a.state_ids])
+		env.logic.end_battle(0)
+	for wake in [true, false]:
+		var env := _env(COSTS[0], false, 101314, 174)
+		var a: XActor = env.actor
+		var foe: XBattler = env.foes[0]
+		_robe(a, env.state, 7924)
+		_cast(env, 164)
+		var rows := XYunshang.exchange_rows(a, false).map(func(r): return int(r.id))
+		var ai := XYunshang._ai_exchange(env.logic, a, foe)
+		_foe_puts(env, 107)
+		var ai2 := XYunshang._ai_exchange(env.logic, a, foe)
+		if wake:
+			XYunshang.wake(env.logic, a)
+		var ready: bool = XYunshang.awake(a) == wake
+		XYunshang.exchange_pick = null
+		XYunshang._exchange(env.logic, a, foe)
+		_check("exchange_%s" % wake, ready and not rows.has(30) and ai[0] == 0 and ai2[0] == 107 and a.state_ids.has(30) and not a.state_ids.has(107)
+			and foe.state_ids.has(107) and not foe.state_ids.has(30), [ready, rows, ai, ai2, a.state_ids, foe.state_ids])
+		env.logic.end_battle(0)
+	# 手里硬塞一个自晕当选择，也不给敌人
+	var ep := _env(COSTS[0], false, 101315, 174)
+	_robe(ep.actor, ep.state, 7924)
+	_cast(ep, 164)
+	XYunshang.exchange_pick = [30, 0]
+	XYunshang._exchange(ep.logic, ep.actor, ep.foes[0])
+	_check("exchange_pick", ep.actor.state_ids.has(30) and not ep.foes[0].state_ids.has(30), [ep.actor.state_ids, ep.foes[0].state_ids])
+	ep.logic.end_battle(0)
+	# 百厄成锦：只收录敌人给的
+	var ec := _env(COSTS[0], false, 101316, 174)
+	_robe(ec.actor, ec.state, 7921)
+	_cast(ec, 164)
+	_foe_puts(ec, 107)
+	var got: Array = XYunshang.data(ec.actor).get("captured", []).map(func(x): return int(x.id))
+	_check("captured", got == [107] and ec.actor.state_ids.has(30), [got, ec.actor.state_ids])
+	ec.logic.end_battle(0)
+
+
 func _run() -> void:
 	preload("res://tests/xiyou_test_env.gd").isolate("xiyou_t1012_%d" % OS.get_process_id(), false)
 	XMessageBox.auto = true
@@ -275,6 +421,10 @@ func _run() -> void:
 		return ""
 	_check("tip", cln.call("self") == "不可净化" and cln.call("enemy") == "可净化", [cln.call("self"), cln.call("enemy")])
 	e8.logic.end_battle(0)
+	await _test_cards()
+	_test_ledger()
+	_test_charmed()
+	_test_yunshang()
 
 	XEnemy.force_roll = -1.0
 	print("TEST_RESULT=%s" % JSON.stringify({"name": "xiyou_t1012_self_cost", "passed": passed, "total": total}))
