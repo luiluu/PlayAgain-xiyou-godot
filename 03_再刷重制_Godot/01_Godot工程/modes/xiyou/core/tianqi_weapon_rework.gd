@@ -176,7 +176,9 @@ static func splash(logic, f: Dictionary) -> Array:
 			XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
 			var was := deriving
 			deriving = true
-			var r: Dictionary = logic.horseman_strike(u, e, f.skill, float(p[1]), false)
+			var sk: Dictionary = (f.skill as Dictionary).duplicate()
+			sk["_folded_damage"] = true
+			var r: Dictionary = logic.horseman_strike(u, e, sk, float(p[1]), false)
 			deriving = was
 			XTianqiWeakAffix.pop_kind(logic)
 			var lost := maxf(0.0, before - e.hp)

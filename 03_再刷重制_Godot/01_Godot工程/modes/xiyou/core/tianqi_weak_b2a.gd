@@ -338,10 +338,17 @@ static func _sums(logic, a) -> Dictionary:
 	return s["sum"]
 
 
-## 炸开的上限：按「物攻×cap 一段、不暴击」预演出来的数（同一条乘区链，跟记下的数同口径）
+## 炸开的上限：按「物攻×cap 一段、不暴击」预演出来的数，再按与实际出伤同口径乘后置倍率（只读不触发受击副作用）
 static func burst_cap(logic, a, t) -> float:
 	var c := _copy(XDB.rec("Skills", pi("w55", "ray")), "", {"stats": {"atk": pi("w55", "cap")}})
-	return maxf(0.0, XDamage.preview_hit(c, a, t, {"tianqi_logic": logic, "vars": logic.vars()}))
+	var v := maxf(0.0, XDamage.preview_hit(c, a, t, {"tianqi_logic": logic, "vars": logic.vars()}))
+	if v <= 0.0:
+		return 0.0
+	v = XTianqiXinmoTraits.hp_damage(logic, a, t, v)
+	v *= XTianqiWarAlien.clash_mult(logic)
+	v = XTianqiRewards.hp_damage(logic, a, t, v)
+	v = XTianqiQiyinRule.hp_damage(logic, a, t, v)
+	return floorf(v)
 
 
 class Cheng:
@@ -388,7 +395,9 @@ class Cheng:
 			if XTianqiWeakMarks.take(logic, a, "w55", t) and sum > 0.0:
 				var v := minf(floorf(sum * (100 + XTianqiWeakB2A.pi("w55", "bonus_pct")) / 100.0), XTianqiWeakB2A.burst_cap(logic, a, t))
 				logs.append(XTianqiWeakB2A._say("破伤风射线：%s 的伤口炸开！" % XTianqiWeakB2A._name(t)))
-				logs.append(logic.horseman_strike(a, t, XDB.rec("Skills", XTianqiWeakB2A.pi("w55", "ray")), v, false))
+				var sk: Dictionary = XDB.rec("Skills", XTianqiWeakB2A.pi("w55", "ray")).duplicate()
+				sk["_folded_damage"] = true
+				logs.append(logic.horseman_strike(a, t, sk, v, false))
 			if XTianqiWeakAffix.legal(logic, t) and t.is_state_affected(XTianqiWeakB2A.pi("w55", "state")):
 				XTianqiWeakMarks.put(logic, a, "w55", t, XTianqiWeakB2A.pi("w55", "turns"))
 		return logs

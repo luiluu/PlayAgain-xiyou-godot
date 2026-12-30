@@ -1233,7 +1233,7 @@ static func _derived_fixed(logic, u, t, amount: float, label := "") -> Array:
 	if amount <= 0.0 or t == null or not t.is_alive():
 		return []
 	deriving += 1
-	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}}
+	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}, "_folded_damage": true}
 	var r: Dictionary = logic.horseman_strike(u, t, sk, amount, false)
 	deriving = maxi(0, deriving - 1)
 	r["breaker_derived"] = true
