@@ -132,7 +132,7 @@ func _run() -> void:
 		["再动四阶极", X.line("reaction", 4, "perfect"), "天·〔稀有〕每回合有 15% 概率多行动一次"],
 		["战技回响四阶极", X.line("recast", 4, "perfect", {"variant": "zhan"}), "天·〔稀有〕战技回响 +15%"],
 		["全能光环四阶极", X.line("aura_versatile", 4, "perfect"), "天·全队·八项属性 +6%"],
-		["连击", X.line("combo", 4, "perfect"), "〔稀有〕攻击次数 +1"],
+		["连击", X.line("combo", 4, "perfect"), "〔稀有〕攻击速度 +100%"],
 		["暴怒四阶普通", X.line("aura_fury", 4, "normal"), "全队·暴击率 +3%，爆伤 +6%"],
 		["火焰增伤四阶极", X.line("element_damage", 4, "perfect", {"element": "fire"}), "天·火焰伤害 +22%"],
 		["避敌四阶普通", X.line("target_rate", 4, "normal", {"variant": "avoid"}), "避敌：被选为目标的概率 −10%"],

@@ -494,8 +494,8 @@ static func _read_clause(c: String, out: Dictionary) -> void:
 			_put(out.segs, _n(m.get_string(1) if m.get_string(1) != "" else m.get_string(2)))  # _seg2 有两种写法，数在第 1 或第 2 组
 
 
-const STAT_IDX := {"物理攻击": 2, "物攻": 2, "魔法攻击": 4, "魔攻": 4, "物理防御": 3, "物防": 3, "物理抗性": 3, "物抗": 3, "魔法防御": 5, "魔防": 5, "魔法抗性": 5, "魔抗": 5, "敏捷": 6, "幸运": 7, "生命上限": 0, "最大生命": 0, "魔法上限": 1, "最大MP": 1}
-const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|物理抗性|物抗|魔法防御|魔防|魔法抗性|魔抗|敏捷|幸运|生命上限|最大生命|魔法上限|最大MP|双防|双抗|双攻)"
+const STAT_IDX := {"物理攻击": 2, "物攻": 2, "魔法攻击": 4, "魔攻": 4, "物理防御": 3, "物防": 3, "物理抗性": 3, "物抗": 3, "魔法防御": 5, "魔防": 5, "魔法抗性": 5, "魔抗": 5, "敏捷": 6, "行动速度": 6, "幸运": 7, "生命上限": 0, "最大生命": 0, "魔法上限": 1, "最大MP": 1}
+const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|物理抗性|物抗|魔法防御|魔防|魔法抗性|魔抗|敏捷|行动速度|幸运|生命上限|最大生命|魔法上限|最大MP|双防|双抗|双攻)"
 static var _term := RegEx.create_from_string("(（?)(" + NAMES + "(?:[、＋]" + NAMES + ")*)(）?)(?:÷(\\d+))?\\s*(取高|各)?\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
 
 
@@ -558,7 +558,7 @@ static var _sum := RegEx.create_from_string("合计\\s*" + NAMES + "?\\s*×?\\s*
 const REST_ON := {174: 10276}
 
 
-static var _fold := RegEx.create_from_string("(物攻、魔攻各|敏捷|幸运)先乘(\\d+(?:\\.\\d+)?)")
+static var _fold := RegEx.create_from_string("(物攻、魔攻各|行动速度|幸运)先乘(\\d+(?:\\.\\d+)?)")
 
 
 ## 卡面「折算：」行（T870）：点名的属性先乘上写的倍数，后面的公式再按它算
@@ -567,7 +567,7 @@ static func _folded(card: Array, params: Array) -> Array:
 	for row in card:
 		if str(row).begins_with("折算："):
 			for m in _fold.search_all(str(row)):
-				for i in {"物攻、魔攻各": [2, 4], "敏捷": [6], "幸运": [7]}[m.get_string(1)]:
+				for i in {"物攻、魔攻各": [2, 4], "行动速度": [6], "幸运": [7]}[m.get_string(1)]:
 					out[i] = float(params[i]) * m.get_string(2).to_float()
 	return out
 

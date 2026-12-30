@@ -137,7 +137,7 @@ static func zhenqi_rows(s: XState, a: XActor) -> Array:
 	elif st.capped:
 		nxt = "\\C[17]已到瓶颈：打开菜单「真气」打赢%s，突破%s\\C[0]" % [XZhenqi.REALMS[st.realm + 1].trial, st.next]
 	else:
-		nxt = "下一境：%s（还差 %s 真气）" % [st.next, XZhenqi.group(st.need)]
+		nxt = "下一境：%s（%s %s 真气）" % [st.next, "还需" if XTianqi.active(s) else "还差", XZhenqi.group(st.need)]
 	rows.append(_line(nxt))
 	var df := XZhenqi.DAOFA.filter(func(k): return d.daofa.get(k, 0)).map(func(k): return XZhenqi.DAOFA_NAME[k])
 	rows.append(_line("道法：" + ("、".join(df) if not df.is_empty() else "未领悟") + ("　\\C[17]待选奖励 %d 项\\C[0]" % int(st.pending) if st.pending else "")))

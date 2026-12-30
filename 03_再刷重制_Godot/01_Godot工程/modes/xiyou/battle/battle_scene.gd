@@ -996,8 +996,8 @@ func _banner(text: String) -> void:
 
 
 ## YEP_BattleEngineCore displayAction：日志一行「<SIMPLE>\i[图标]名字」居中
-func _log_action(skill: Dictionary, user = null) -> void:
-	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true}]
+func _log_action(skill: Dictionary, user = null, tag := "") -> void:
+	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), ("" if tag == "" else tag + " · ") + XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true}]
 	log_canvas.queue_redraw()
 
 
@@ -1013,7 +1013,7 @@ func _paint_log(c: XMVCanvas) -> void:
 	for i in range(_log_lines.size()):
 		var y := 14.0 + dy + i * 36.0
 		c.draw_rect(Rect2(0, y, 1280, 36), Color(0, 0, 0, 64.0 / 255.0))
-		var t := XMVText.new(XMVText.convert_escapes(str(_log_lines[i].text)), 0, 0)
+		var t := XMVText.new(XMVText.convert_escapes(XStatText.show(str(_log_lines[i].text))), 0, 0)
 		var w := t.run()
 		var x := 14.0 + ((1252.0 - w) / 2.0 if _log_lines[i].simple else 0.0)
 		XMVText.paint(c, t.glyphs, x, y)
@@ -1738,6 +1738,8 @@ func _cmd_reason(opts: Array, i: int) -> void:
 	var text := ""
 	if i >= 0 and i < opts.size() and not bool(opts[i].get("enabled", true)):
 		text = str(opts[i].get("reason", ""))
+	elif i >= 0 and i < opts.size() and str(opts[i].key) == "attack":  # T979：攻击速度过 100% 时写当前打几套
+		text = "".join(PackedStringArray(XTianqiAttackLine.card_rows(_active, opts[i].preview).map(func(r): return str(r[0]))))
 	if cmd_reason_tag == null:
 		if text == "" or ui == null:
 			return
@@ -3072,7 +3074,7 @@ func _play(logs: Array) -> void:
 				acting = true
 				combo.action_started()
 				var s: XBattlerSprite = sprites[l.user]
-				_log_action(l.skill, l.user)
+				_log_action(l.skill, l.user, str(l.get("tag", "")))
 				if l.user is XActor:
 					sprites[l.user].not_acting = int(l.skill.get("id", 0)) == XBattleLogic.GUARD_SKILL  # T206：防御指令不算 acting
 					_set_active(l.user)

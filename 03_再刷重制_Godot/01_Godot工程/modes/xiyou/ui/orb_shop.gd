@@ -207,7 +207,7 @@ func identify_menu() -> void:
 			home()
 		else:
 			identify_detail(int(row.id)),
-		home, ["鉴定神秘珠", ("副本首领胜利后概率掉落；鉴定必得新宝珠（%d 类等概率，楼层决定阶位）" % cfg().families.size()) if no_legacy()
+		home, ["鉴定神秘珠", ("副本首领胜利后概率掉落；鉴定必得新宝珠（%d 类等概率，楼层决定品阶）" % cfg().families.size()) if no_legacy()
 			else "副本首领每场胜利" + pct(float(cfg().dropRate)) + "掉落；一半鉴定为原作宝珠，一半为新宝珠（楼层决定阶位）"], crumb(["鉴定神秘珠"]))
 
 
@@ -223,7 +223,7 @@ func identify_detail(id: int) -> void:
 		rows.append({"label": "背包空间不足，请先分解宝珠", "enabled": false})
 	rows.append({"label": "返回", "back": true})
 	var b := XOrbs.seal(id)
-	var info := [name_of(id), "持有 %d 枚" % count(id), "新宝珠%d类等概率，阶位：" % cfg().families.size()] if no_legacy() else [name_of(id), "持有 %d 枚" % count(id),
+	var info := [name_of(id), "持有 %d 枚" % count(id), "新宝珠%d类等概率，品阶：" % cfg().families.size()] if no_legacy() else [name_of(id), "持有 %d 枚" % count(id),
 		"原作宝珠 %s%%（%s档 %d种等概率）" % [_num(XOrbs.legacy_share()), XOrbs.LEGACY_TIER_NAME.get(str(b.get("legacy", "")), ""), XOrbs.legacy_pool(b).size()],
 		"新宝珠 %s%%（16类等概率），阶位：" % _num(100.0 - XOrbs.legacy_share())]
 	info.append_array(XOrbs.probabilities(id))
@@ -322,7 +322,7 @@ func guide() -> void:
 	var rows: Array = cfg().bands.map(func(b): return {"id": int(b.itemId), "label": "%d～%s层：%s" % [int(b.from), tier_text(int(b.to)), name_of(int(b.itemId))]})
 	choose(rows, func(row):
 		var b := XOrbs.seal(int(row.id))
-		var lines := [name_of(int(row.id)), "新宝珠阶位："]
+		var lines := [name_of(int(row.id)), "新宝珠品阶：" if no_legacy() else "新宝珠阶位："]
 		lines.append_array(XOrbs.probabilities(int(row.id)))
 		if no_legacy():
 			lines.append("新宝珠%d类等概率（本模式不产出原作宝珠）" % cfg().families.size())
@@ -350,7 +350,7 @@ func set_guide() -> void:
 	if tq_sets:
 		list_opts["card_for"] = func(_row: Dictionary) -> Dictionary:
 			return {"title": "共鸣图谱", "sections": [{"title": "说明", "kv_rows": [
-				{"label": "生效", "text": "每人同时最多生效 1 组共鸣（件数＞阶位＞图谱顺序）"},
+				{"label": "生效", "text": "每人同时最多生效 1 组共鸣（件数＞品阶＞图谱顺序）"},
 				{"label": "其他", "text": "水、风两族暂不归属共鸣"},
 			]}]}
 	choose(rows, func(row):
@@ -404,7 +404,7 @@ func set_guide() -> void:
 			choose([{"label": back_label}], func(_r): set_guide(), set_guide, lines, crumb([sets_crumb, str(st.name), "当前配装"])),
 			set_guide, detail_lines,
 			detail_opts),
-		home, (["共鸣图谱", "每人限生效 1 组共鸣（件数＞阶位＞图谱顺序）", "水、风两族暂不归属共鸣"] if tq_sets
+		home, (["共鸣图谱", "每人限生效 1 组共鸣（件数＞品阶＞图谱顺序）", "水、风两族暂不归属共鸣"] if tq_sets
 			else (["共鸣图谱" if tq else "套装图谱", "共鸣暂未生效；单颗宝珠加成照常生效"] if no_dmg
 			else ["共鸣图谱" if tq else "套装图谱", "全部伤害加成，镶嵌后实时生效"])), list_opts)
 

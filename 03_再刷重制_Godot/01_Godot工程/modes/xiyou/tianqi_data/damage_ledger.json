@@ -446,7 +446,7 @@
   },
   {
    "id": "attack_line.toji",
-   "name": "甚尔普攻多一次攻击次数改为整套伤害提高",
+   "name": "甚尔额外攻击速度转为整套伤害",
    "ref": "D494",
    "fields": ["finalMultiplier"],
    "status": "allowed",
