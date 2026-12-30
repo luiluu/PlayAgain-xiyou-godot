@@ -15,8 +15,6 @@ extends Node
 ## 我方全灭或敌人被打死就按打了几回合算（打死那回合按掉的血算，偏低，表里记 won）。
 ## 输出：每层各队伍的每回合伤害、中位数、我方全灭的队伍数，以及按目标回合（寻常 6／艰险 8／九死 10／炼狱 12／证道 15）乘出来的血量。
 
-const LEVEL_CAP := [[1, 10], [5, 15], [6, 20], [8, 25], [10, 30], [12, 33], [13, 35], [14, 38], [15, 40], [16, 43], [17, 45],
-	[18, 48], [19, 50], [21, 55], [23, 60], [25, 65], [29, 75], [31, 80], [36, 81]]
 ## 每层守层者那场的敌群号（地图事件里「战斗后变量 20 加一」的那一场；5 层取群狼森林、7 层取科维努斯镇）
 const GUARDIAN := {1: 4, 2: 5, 3: 8, 4: 22, 5: 28, 6: 39, 7: 52, 8: 53, 9: 67, 10: 69, 11: 109, 12: 110, 13: 111, 14: 118, 15: 138,
 	16: 172, 17: 173, 18: 174, 19: 333, 20: 456, 21: 457, 22: 458, 23: 459, 24: 460, 25: 461, 26: 462, 27: 463, 28: 464, 29: 465,
@@ -233,9 +231,10 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## 打第 f 层守层者时的等级上限：和游戏、战斗入口.py 共用 enemy_line.json 的 floor_by.level_floor，不另抄一份
 static func level_cap(f: int) -> int:
 	var cap := 10
-	for row in LEVEL_CAP:
+	for row in XTianqiEnemyLine.table().floor_by.level_floor:
 		if f >= int(row[0]):
 			cap = int(row[1])
 	return cap
@@ -579,7 +578,7 @@ func _run_base() -> void:
 	var m = sc.new()
 	m.foes = base_foes
 	m.turns = base_turns
-	var out: Dictionary = m.run(self, floors, difficulty, seed, sets, battles)
+	var out: Dictionary = m.run(self, floors, difficulty, seed)
 	if out_path != "":
 		var fh := FileAccess.open(out_path, FileAccess.WRITE)
 		fh.store_string(JSON.stringify(out))
