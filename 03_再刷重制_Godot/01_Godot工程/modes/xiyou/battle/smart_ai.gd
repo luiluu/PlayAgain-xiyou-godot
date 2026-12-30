@@ -1173,52 +1173,69 @@ func _establish_extra_mult(a: XBattler, rec: Dictionary) -> float:
 	return 1.0 + extra
 
 
-## T998：启封技能 yepSeq 有效分支里给自己挂无法行动状态（如 64:2358 挂 234 眩晕 2 回合 → 下回合无法行动），返回下回合起丢掉的行动回合数
+## T998/T1003：单个无法行动状态对自身造成的下回合起丢动回数（auto=2 扣掉当回合末的 1 回合；auto=1 因 fresh_self_state 跳过本行动末，直接按 turns 算）
+static func _stun_state_turns(st_id: int, resist: Array) -> int:
+	if st_id <= 1 or resist.has(st_id):
+		return 0
+	var st := XDB.rec("States", st_id)
+	if int(st.get("restriction", 0)) < 4:
+		return 0
+	var auto := int(st.get("autoRemovalTiming", 0))
+	var turns := int(st.get("maxTurns", 0))
+	if auto == 2 and turns >= 2:
+		return turns - 1
+	if auto == 1 and turns >= 1:
+		return turns
+	return 0
+
+
+## T998/T1003：启封技能 self_states／yepSeq 有效分支／CE 给自己挂无法行动状态（如 64:2358→234、6:164→30、153:10006/10008→10896、153:10007→10826、122/123:6039→1833），返回下回合起丢掉的行动回合数
 var _self_stun_cache := {}
 func _self_stun_turns(a: XBattler, rec: Dictionary) -> int:
-	if not tq_on() or is_item(rec) or a == null or not rec.get("yepSeq") is Dictionary:
+	if not tq_on() or is_item(rec) or a == null:
 		return 0
-	var key := "%d|%d|%d" % [a.get_instance_id(), int(rec.get("id", 0)), _view]
+	var sid := int(rec.get("id", 0))
+	var key := "%d|%d|%d" % [a.get_instance_id(), sid, _view]
 	if _self_stun_cache.has(key):
 		return int(_self_stun_cache[key])
-	var dry := XActionSequence.create(logic, a, rec, [])
 	var resist := a.traits_set(XBattler.TRAIT_STATE_RESIST)
 	var stun_turns := 0
-	for phase in ["whole", "target", "follow", "finish"]:
-		var stack := []
-		var active := true
-		for entry in rec.yepSeq.get(phase, []):
-			var name := str(entry[0]).strip_edges()
-			var up := name.to_upper()
-			if up.begins_with("ELSE IF ") or up == "ELSE" or up.begins_with("ELSE "):
-				if stack.is_empty():
-					continue
-				var top: Dictionary = stack.back()
-				if up.begins_with("ELSE IF "):
-					var t2 = _seq_truth(dry, name.substr(8))
-					top.truth = null if t2 == null or top.truth == null else (t2 and not top.taken)
-				else:
-					top.truth = null if top.truth == null else not top.taken
-				if top.truth == true:
-					top.taken = true
-				active = top.parent and top.truth != false
-			elif up == "END" or up == "END IF":
-				if not stack.is_empty():
-					active = stack.pop_back().parent
-			elif up.begins_with("IF "):
-				var tv = _seq_truth(dry, name.substr(3))
-				stack.append({"parent": active, "truth": tv, "taken": tv == true})
-				active = active and tv != false
-			elif active:
-				var m := _follow_state_re.search(up)
-				if m != null and entry.size() > 1 and entry[1] is Array and not entry[1].is_empty() and str(entry[1][0]).strip_edges().to_upper() == "USER":
-					for id_s in m.get_string(1).split(","):
-						var st_id := int(id_s.strip_edges())
-						if st_id <= 1 or resist.has(st_id):
-							continue
-						var st := XDB.rec("States", st_id)
-						if int(st.get("restriction", 0)) >= 4 and int(st.get("autoRemovalTiming", 0)) == 2 and int(st.get("maxTurns", 0)) >= 2:
-							stun_turns = maxi(stun_turns, int(st.get("maxTurns", 0)) - 1)
+	for ss in XTianqiSkills.spec(sid).get("self_states", []):
+		stun_turns = maxi(stun_turns, _stun_state_turns(int(ss), resist))
+	if sid == 6039:  # CE 2471 给 122/123 挂 1833 恨锁天地·己
+		stun_turns = maxi(stun_turns, _stun_state_turns(1833, resist))
+	if rec.get("yepSeq") is Dictionary:
+		var dry := XActionSequence.create(logic, a, rec, [])
+		for phase in ["whole", "target", "follow", "finish"]:
+			var stack := []
+			var active := true
+			for entry in rec.yepSeq.get(phase, []):
+				var name := str(entry[0]).strip_edges()
+				var up := name.to_upper()
+				if up.begins_with("ELSE IF ") or up == "ELSE" or up.begins_with("ELSE "):
+					if stack.is_empty():
+						continue
+					var top: Dictionary = stack.back()
+					if up.begins_with("ELSE IF "):
+						var t2 = _seq_truth(dry, name.substr(8))
+						top.truth = null if t2 == null or top.truth == null else (t2 and not top.taken)
+					else:
+						top.truth = null if top.truth == null else not top.taken
+					if top.truth == true:
+						top.taken = true
+					active = top.parent and top.truth != false
+				elif up == "END" or up == "END IF":
+					if not stack.is_empty():
+						active = stack.pop_back().parent
+				elif up.begins_with("IF "):
+					var tv = _seq_truth(dry, name.substr(3))
+					stack.append({"parent": active, "truth": tv, "taken": tv == true})
+					active = active and tv != false
+				elif active:
+					var m := _follow_state_re.search(up)
+					if m != null and entry.size() > 1 and entry[1] is Array and not entry[1].is_empty() and str(entry[1][0]).strip_edges().to_upper() == "USER":
+						for id_s in m.get_string(1).split(","):
+							stun_turns = maxi(stun_turns, _stun_state_turns(int(id_s.strip_edges()), resist))
 	_self_stun_cache[key] = stun_turns
 	return stun_turns
 
