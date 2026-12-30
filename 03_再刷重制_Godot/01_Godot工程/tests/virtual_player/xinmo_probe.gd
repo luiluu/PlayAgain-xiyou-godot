@@ -1,9 +1,8 @@
 extends Node
 ## 心魔探针（T315，D244 甲）：心魔（立境，敌群 901／770）跟同层守层者同一口径各打一遍，报胜负。不是专项（不在 tests/ 顶层，检查.sh 不跑）；单独跑：
 ##   godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/xinmo_probe.tscn -- \
-##     [--passed=5,10,15,20,25,30] [--teams=3] [--turns=40] [--seed=20261113] [--sets=20] [--battles=10] [--xinmo=off] [--no-guardian] [--out=<json>]
-## 口径（同 T314 评估、baseline_dps --shape=3s1w）：3 强 1 弱实队、按层等级、掷中位装备（c_tier.floor_gears）、本人法宝、输出职责刻印 75%、天平酒。
-## 存档照天启篇开局置 DCultyL（敌人特性 22 等 ×2，同 T314）。
+##     [--passed=5,10,15,20,25,30] [--teams=3] [--turns=40] [--seed=1] [--difficulty=jianxian] [--xinmo=off] [--no-guardian] [--out=<json>]
+## 口径（T992 起）：队伍和存档走进度标尺正式建档器（ladder_build.gd），--difficulty 选档，默认艰险＝3 强 1 弱＋强助力。T315／T320 旧数是掉落中位装备，不能直接比。
 ## 「通关 C 层」：等级、装备、法宝取 C＋1 层，变量 20＝C＋1（XZhenqi.progress_floor＝C，心魔参照第 C 层守层者）。
 ## 每队两场：心魔（打心魔的是队里第一个输出职责的人，1 号走 770）、同层守层者（第 C 层那场）；都照游戏跑敌群事件，自动战斗打到分出胜负，最多 turns 回合。
 ## --traits=on|off：开关 XTianqiXinmoTraits.ENABLED（T320 r2；默认开。off＝T315 只对齐、无特点，对照用）。每场另报：特点挂上没有（key）、播报命中条数（hits=开战/触发文字 key:次数，沾尘无触发文字，用我方减益人次/回合 debuff 代替）、
@@ -13,17 +12,16 @@ extends Node
 ## 输出每行：XINMO passed=C team=[…] who=立境人 xinmo=won/stand/turns guardian=won/turns，末尾汇总 XINMO_SUMMARY。
 
 const BD := preload("res://tests/virtual_player/baseline_dps.gd")
-const CT := preload("res://tests/virtual_player/c_tier.gd")
+const LB := preload("res://tests/virtual_player/ladder_build.gd")
 
 var passed: Array = [5, 10, 15, 20, 25, 30]
 var teams := 3
 var turns := 40
-var seed_v := 20261113
-var sets := 20
-var battles := 10
-var brand_pct := 75.0
+var seed_v := 1
+var difficulty := "jianxian"
 var guardian := true
 var out_path := ""
+var missing: Array = []
 
 
 func _ready() -> void:
@@ -38,10 +36,8 @@ func _ready() -> void:
 			turns = int(a.substr(8))
 		elif a.begins_with("--seed="):
 			seed_v = int(a.substr(7))
-		elif a.begins_with("--sets="):
-			sets = int(a.substr(7))
-		elif a.begins_with("--battles="):
-			battles = int(a.substr(10))
+		elif a.begins_with("--difficulty="):
+			difficulty = a.substr(13)
 		elif a == "--traits=off":
 			XTianqiXinmoTraits.ENABLED = false
 		elif a == "--traits=on":
@@ -57,13 +53,11 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
-func _state(team: Array, gears: Dictionary, c: int) -> XState:
-	var f := c + 1
-	var s := CT.build_state(team, gears[f], f, BD.level_cap(f), BD.fabao_cap(f), seed_v, brand_pct, true)
-	s.map_id = 4   # 大厅（闭关之所在大厅）
-	for k in range(1, 9):   # 天启篇开局照公共事件 714 置难度怪物属性（借普通＝DCultyL3，仓库倍率 ×2；c_tier.build_state 没置）
-		s.flags["DCultyL%d" % k] = k == XTianqi.legacy_of(CT.DIFFICULTY)
-	return s
+func _state(p: Dictionary, c: int, seed_val: int) -> XState:
+	var b := LB.build(c + 1, difficulty, difficulty, p.team, p.helper, seed_val)
+	missing.append_array(b.report.missing)
+	b.state.map_id = 4   # 大厅（闭关之所在大厅）
+	return b.state
 
 
 ## 打心魔的人：队里第一个输出职责（刻了印的）的人，没有就第一个
@@ -89,7 +83,7 @@ func _fight(s: XState, troop: int, who: XActor = null) -> Dictionary:
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
 	var foe: Array = logic.enemies.filter(func(e): return not e.hidden)
-	var info := {"enemy": foe.map(func(e): return e.display_name()), "hp": foe.map(func(e): return int(e.mhp)),
+	var info := {"enemy": foe.map(func(e): return e.display_name()), "eids": foe.map(func(e): return int(e.enemy_id)), "lv": s.battle_members().map(func(a): return int(a.level)), "hp": foe.map(func(e): return int(e.mhp)),
 		"def": foe.map(func(e): return [int(e.param(3)), int(e.param(5))]), "atkScale": foe.map(func(e): return e.output_scale),
 		"eva": foe.map(func(e): return snappedf(e.xparam(1), 0.01)), "hrg": foe.map(func(e): return snappedf(e.xparam(7), 0.01)),
 		"harmRe": foe.map(func(e): return (e.passive_cache().harmRe as Dictionary).values().reduce(func(m, v): return maxf(m, float(v)), 0.0)),
@@ -189,31 +183,41 @@ func _target_of(key: String) -> int:
 func _run() -> void:
 	XEnemy.force_roll = 100.0
 	XMessageBox.auto = true
-	var list := CT.pick_teams(teams, seed_v, 3, 1)
-	var floors: Array = passed.map(func(c): return int(c) + 1)
 	var rows := []
-	var sum := {"xinmo": 0, "stand": 0, "guardian": 0, "n": 0}
-	for team in list:
-		var gears := CT.floor_gears(team, floors, sets, battles, seed_v, func(x): return BD.level_cap(int(x)))
+	var list := []
+	var sum := {"xinmo": 0, "stand": 0, "guardian": 0, "lost": 0, "to": 0, "n": 0}
+	for i in teams:
+		var sd := seed_v * 1000 + i
+		var p := LB.pick_team(difficulty, sd)
+		if p.is_empty():
+			push_error("XINMO: 抽不出 %s 队" % difficulty)
+			get_tree().quit(2)
+			return
+		var team: Array = p.team
+		list.append(p)
 		for c in passed:
-			var s := _state(team, gears, int(c))
+			var s := _state(p, int(c), sd)
 			var who := trial_actor(s, team)
 			var troop := start_xinmo(s, who, int(c))
 			var xm := _fight(s, troop, who)
 			var gd := {}
 			if guardian:
-				gd = _fight(_state(team, gears, int(c)), int(XGuardianRework.TROOPS[int(c)]))
-			rows.append({"passed": c, "team": team, "who": who.actor_id, "troop": troop, "xinmo": xm, "guardian": gd})
+				gd = _fight(_state(p, int(c), sd), int(XGuardianRework.TROOPS[int(c)]))
+			rows.append({"passed": c, "floor": int(c) + 1, "diff": difficulty, "seed": seed_v, "team_idx": i, "helper": p.helper, "team": team, "who": who.actor_id, "troop": troop, "xinmo": xm, "guardian": gd})
 			sum.n += 1
 			sum.xinmo += 1 if bool(xm.won) else 0
+			sum.lost += int(bool(xm.lost))
+			sum.to += int(bool(xm.to))
 			sum.stand += 1 if bool(xm.stand) else 0
 			sum.guardian += 1 if bool(gd.get("won", false)) else 0
 			print("XINMO passed=%d team=%s who=%d troop=%d xinmo=won:%s/stand:%s/to:%s/t%d key=%s fills=%d debuff=%d hits=%s hp=%s def=%s atk=%s eva=%s hrg=%s harmRe=%s left=%d skills=%s | guardian=%s" % [int(c), str(team), who.actor_id, troop,
 				str(xm.won), str(xm.stand), str(xm.to), int(xm.turns), str(xm.key), int(xm.fills), int(xm.debuff), JSON.stringify(xm.hits), str(xm.hp), str(xm.def), str(xm.atkScale), str(xm.eva), str(xm.hrg), str(xm.harmRe), int(xm.enemyLeft), str(xm.skills),
 				("won:%s/t%d hp=%s def=%s atk=%s" % [str(gd.won), int(gd.turns), str(gd.hp), str(gd.def), str(gd.atkScale)]) if not gd.is_empty() else "-"])
 	XEnemy.force_roll = -1.0
-	print("XINMO_SUMMARY drop_xparam=%s xinmo_on=%s won=%d/%d stand=%d/%d guardian_won=%d/%d" % [str(XGuardianRework.XINMO_DROP_XPARAM), str(XGuardianRework.XINMO), int(sum.xinmo), int(sum.n), int(sum.stand), int(sum.n), int(sum.guardian), int(sum.n)])
+	print("XINMO_SUMMARY drop_xparam=%s xinmo_on=%s won=%d/%d stand=%d/%d guardian_won=%d/%d lost=%d to=%d" % [str(XGuardianRework.XINMO_DROP_XPARAM), str(XGuardianRework.XINMO), int(sum.xinmo), int(sum.n), int(sum.stand), int(sum.n), int(sum.guardian), int(sum.n), int(sum.lost), int(sum.to)])
 	if out_path != "":
 		var fh := FileAccess.open(out_path, FileAccess.WRITE)
-		fh.store_string(JSON.stringify({"xinmo": XGuardianRework.XINMO, "seed": seed_v, "teams": list, "turns": turns, "rows": rows, "summary": sum}, "\t"))
-	get_tree().quit(0)
+		fh.store_string(JSON.stringify({"xinmo": XGuardianRework.XINMO, "kit": LB.KIT, "difficulty": difficulty, "seed": seed_v, "missing": missing, "teams": list, "turns": turns, "rows": rows, "summary": sum}, "\t"))
+	for m in missing:
+		print("XINMO_ERROR missing ", m)
+	get_tree().quit(0 if missing.is_empty() else 1)

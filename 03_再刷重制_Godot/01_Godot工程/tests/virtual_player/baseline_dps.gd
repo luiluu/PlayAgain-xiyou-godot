@@ -578,7 +578,7 @@ func _run_base() -> void:
 	var m = sc.new()
 	m.foes = base_foes
 	m.turns = base_turns
-	var out: Dictionary = m.run(self, floors, difficulty, seed, sets, battles)
+	var out: Dictionary = m.run(self, floors, difficulty, seed)
 	if out_path != "":
 		var fh := FileAccess.open(out_path, FileAccess.WRITE)
 		fh.store_string(JSON.stringify(out))

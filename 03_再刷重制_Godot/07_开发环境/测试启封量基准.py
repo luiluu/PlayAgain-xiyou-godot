@@ -54,6 +54,9 @@ class MergeTests(unittest.TestCase):
     def test_kind(self):
         full = [doc(f, d, s) for f in m.ANCHORS for d in m.DIFF for s in (1, 2, 3)]
         self.assertEqual(m.merge(full)['freeze']['kind'], '实量')
+        ladder = [doc(f, d, s, kit='ladder_v0.2') for f in m.ANCHORS for d in m.DIFF for s in (1, 2, 3)]
+        self.assertEqual(m.merge(ladder)['freeze']['kind'], '实量')
+        self.assertIn('const KIT := "%s"' % m.KITS[1], (Path(__file__).resolve().parents[1] / '01_Godot工程/tests/virtual_player/ladder_build.gd').read_text(encoding='utf-8'))
         self.assertEqual(m.merge(full[1:])['freeze']['kind'], '试跑')
         self.assertEqual(m.merge([doc(f, d, s, kit='approx_c_tier') for f in m.ANCHORS for d in m.DIFF for s in (1, 2, 3)])['freeze']['kind'], '试跑')
 

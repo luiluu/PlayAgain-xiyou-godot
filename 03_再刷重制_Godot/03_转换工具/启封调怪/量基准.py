@@ -22,6 +22,9 @@ SEEDS = 3
 BIAS = 10  # 段比和本层直接量的比差超过 10 个百分点就单列
 
 
+KITS = ('snapshot', 'ladder_v0.2')  # 能拿去定数的建档：虚拟玩家存档、进度标尺正式建档器（ladder_build.gd 的 KIT）
+
+
 def geo(a, b, t):
     """两锚点之间每层乘同一个比例；有一头不是正数就改线性。返回 (值, 是否改了线性)"""
     if a > 0 and b > 0:
@@ -102,7 +105,7 @@ def merge(docs):
                 row.append(q)
                 bias += [{'floor': f, 'diff': d, 'col': col, 'seg': q, 'here': round(v)} for f, v in rs.items() if abs(v - q) > BIAS]
             diff[col][d] = row
-    freeze = {**freeze, 'kind': '实量' if full and freeze['kit'] == 'snapshot' else '试跑'}
+    freeze = {**freeze, 'kind': '实量' if full and freeze['kit'] in KITS else '试跑'}
     note = '量基准 %s：%d 格，建档 %s%s' % (freeze['kind'], len(cells), freeze['kit'], '' if freeze['kind'] == '实量' else '（没量全或建档是近似，不能拿去定数）')
     return {'_note': note, 'freeze': freeze, 'base': base, 'difficulty': diff, 'seg_bias': bias, 'notes': notes, 'raw': raw}
 
