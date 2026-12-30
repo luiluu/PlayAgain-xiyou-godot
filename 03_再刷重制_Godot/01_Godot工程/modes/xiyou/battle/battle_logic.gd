@@ -3403,9 +3403,10 @@ func qiling_strike(u: XBattler, t: XBattler, skill: Dictionary, raw: float, opts
 	var alive_before := u.is_alive()
 	var r := {"type": "hit", "user": u, "target": t, "skill": skill, "missed": false, "evaded": false, "critical": false,
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
+	var val := XTianqiQiling.settle(self, u, t, raw, opts, el, skill)
 	var prev_folded := _folded_damage
 	_folded_damage = bool(opts.get("overflow", false)) and XTianqi.active(state)
-	execute_hp_damage(u, t, XTianqiQiling.settle(self, u, t, raw, opts, el, skill), false)
+	execute_hp_damage(u, t, val, false)
 	_folded_damage = prev_folded
 	var result := _action_resources.result(t)
 	result.success = true
@@ -4423,8 +4424,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 
 func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bool, item := {}, folded := false) -> float:
 	value = XTianqiHorsemen.hp_damage(self, u, t, value)  # 天启四骑士：混子之盾累计、打混子记不服；疫病治疗 −50%
-	if not folded:
-		value = XTianqiWarAlien.hp_damage(self, u, t, value)  # 天启篇战争线异化：交锋加伤、战意记被打、战狂化形加攻
+	value = XTianqiWarAlien.hp_damage(self, u, t, value, folded)  # 天启篇战争线异化：交锋加伤（折算伤跳过倍率）、战意记被打、战狂化形加攻
 	value = XTianqiFamineAlien.hp_damage(self, u, t, value)  # 天启篇饥荒线异化：掠夺者命中夺 MP、TP
 	value = XTianqiPlagueAlien.hp_damage(self, u, t, value, item)  # 天启篇瘟疫线异化：毒腺中毒、混乱者混乱、挑衅者不服与化形群攻减半
 	value = XTianqiDeathAlien.hp_damage(self, u, t, value)  # 天启篇死亡线异化：替身被打倒时换一名我方代它倒下

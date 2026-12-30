@@ -8,6 +8,8 @@ extends "res://tests/xiyou_t931_fx.gd"
 ## 5) 橙「破伤风射线」存伤爆发（XTianqiWeakB2A w55）。
 ## 6) 器灵「溢噬」溢出伤害（qiling_strike overflow=true 不双乘；随击 overflow=false 仍正常吃一次交锋）。
 ## 7) 七印祭坛献祭、遗物混子之盾不二次乘，且非折算型 horseman_strike 照旧吃一次交锋。
+## 8) 战争线受击副作用保留（P1-1）：贯阵打中旁敌战意怪照叠 1 层、战狂化形被先手主+追加打中照涨两次攻击。
+## 9) 橙 w55 触顶（P2-1）：burst_cap 按交锋缩放，战争线触顶实打正好等于含交锋上限。
 
 const B2A := preload("res://modes/xiyou/core/tianqi_weak_b2a.gd")
 
@@ -21,6 +23,7 @@ func _run() -> void:
 	_dragon_bite_ratio(false)
 	_dragon_bite_uncapped_war()
 	_abyss_other_strike_war()
+	_war_alien_side_effects_preserved()
 	_breaker_derived_fixed_war()
 	_zixia_splash_war()
 	_cheng_w55_war()
@@ -93,9 +96,6 @@ func _dragon_bite_ratio(war: bool) -> void:
 	var r_all := sum_bite / maxf(1.0, sum_own)
 	check("bite_%s_turn8_20pct" % tag, t8_own > 0.0 and absf(r8 - 0.20) < 0.001, [t8_bite, t8_own, r8])
 	check("bite_%s_8turn_total_20pct" % tag, sum_own > 0.0 and absf(r_all - 0.20) < 0.001, [sum_bite, sum_own, r_all])
-	if war:
-		# 确认 end_turn 龙咬没向战争线 hit 表泄漏残留标记
-		check("bite_war_no_fervor_leak", (XTianqiWarAlien.fight(lg).get("hit", {}) as Dictionary).is_empty())
 	lg.end_battle(0)
 
 
@@ -151,6 +151,84 @@ func _abyss_other_strike_war() -> void:
 				main2 += float(x.get("hp", 0.0))
 	check("abyss_skewer_war_30pct", main2 > 0.0 and absf(ex2 - floorf(main2 * 30.0 / 100.0)) < 1.0, [ex2, main2])
 	lg.end_battle(0)
+
+
+## 2b) P1-1：折算伤害只跳战争线倍率，不跳战意记被打与战狂化形加攻
+func _war_alien_side_effects_preserved() -> void:
+	# (a) 贯阵 8310 打主目标 t，溅射旁敌 t2（战意怪）→ t2 战意叠 1 层，且贯阵伤害仍精确 30%
+	_arena(8310)
+	s.flags.tianqi["line"] = "war"
+	var ok_f := XTianqiWarAlien.apply(lg, s, "omen", [
+		{"enemy": t, "tier": "qinran", "kind": "berserk"},
+		{"enemy": t2, "tier": "qinran", "kind": "fervor"},
+	])
+	check("war_fervor_setup", ok_f and XTianqiWarAlien.active(lg))
+	for e in lg.enemies:
+		e.add_param(0, 1e11)
+		e.param_mark_dirty()
+		e.param_refresh()
+		e.recover_all()
+	lg.turn = 8
+	var lf := _hit(_make_skill(99111, "100000"), t, a)
+	var main_f := 0.0
+	var ex_f := 0.0
+	for x in lf:
+		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a):
+			if bool(x.get("abyss_weapon", false)) and is_same(x.get("target"), t2):
+				ex_f += float(x.get("hp", 0.0))
+			elif not bool(x.get("abyss_weapon", false)) and is_same(x.get("target"), t):
+				main_f += float(x.get("hp", 0.0))
+	var fervor_stacks := int(XTianqiWarAlien.fight(lg).units[t2].get("fervor", 0))
+	check("skewer_folded_stacks_fervor", fervor_stacks == 1 and main_f > 0.0 and absf(ex_f - floorf(main_f * 30.0 / 100.0)) < 1.0,
+		[fervor_stacks, ex_f, main_f])
+	lg.end_battle(0)
+
+	# (b) 战狂化形（huaxing berserk）被先手 8301 打中（主段＋追加）→ 攻击比仅主段多涨一次
+	var saved_troop := _troop
+	_troop = 30  # 高基础攻敌群（同 xiyou_tianqi_war._review_berserk），避免 1 层小怪单次 +5% < 1 被取整抹平
+	_arena(0)
+	s.flags.tianqi["line"] = "war"
+	var ok_b0 := XTianqiWarAlien.apply(lg, s, "omen", [{"enemy": t, "tier": "huaxing", "kind": "berserk"}])
+	check("war_berserk_base_setup", ok_b0 and XTianqiWarAlien.active(lg))
+	t.add_param(0, 1e11)
+	t.param_mark_dirty()
+	t.param_refresh()
+	t.recover_all()
+	lg.turn = 8
+	var add0_before := float(t.added_params.get(2, 0.0))
+	var atk0_before := float(t.atk)
+	_hit(_make_skill(99112, "100000"), t, a)
+	var add_gain_main_only := float(t.added_params.get(2, 0.0)) - add0_before
+	var atk_gain_main_only := float(t.atk) - atk0_before
+	lg.end_battle(0)
+
+	_arena(8301)
+	s.flags.tianqi["line"] = "war"
+	var ok_b1 := XTianqiWarAlien.apply(lg, s, "omen", [{"enemy": t, "tier": "huaxing", "kind": "berserk"}])
+	check("war_berserk_first_setup", ok_b1 and XTianqiWarAlien.active(lg))
+	t.add_param(0, 1e11)
+	t.param_mark_dirty()
+	t.param_refresh()
+	t.recover_all()
+	lg.turn = 8
+	var add1_before := float(t.added_params.get(2, 0.0))
+	var atk1_before := float(t.atk)
+	var lb1 := _hit(_make_skill(99113, "100000"), t, a)
+	var add_gain_with_folded := float(t.added_params.get(2, 0.0)) - add1_before
+	var atk_gain_with_folded := float(t.atk) - atk1_before
+	var main_b1 := 0.0
+	var ex_b1 := 0.0
+	for x in lb1:
+		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a):
+			if bool(x.get("abyss_weapon", false)):
+				ex_b1 += float(x.get("hp", 0.0))
+			else:
+				main_b1 += float(x.get("hp", 0.0))
+	check("first_strike_folded_stacks_berserk", add_gain_main_only > 0.0 and absf(add_gain_with_folded - add_gain_main_only * 2.0) < 1e-3 \
+		and atk_gain_main_only > 0.0 and atk_gain_with_folded > atk_gain_main_only and absf(ex_b1 - floorf(main_b1 * 15.0 / 100.0)) < 1.0,
+		[add_gain_main_only, add_gain_with_folded, atk_gain_main_only, atk_gain_with_folded, ex_b1, main_b1])
+	lg.end_battle(0)
+	_troop = saved_troop
 
 
 ## 3) 破印兵器 _derived_fixed：飞蝗暗镖（15%）、轰雷筒溅射（25%）在战争线第 8 回合不再双乘交锋
@@ -263,7 +341,11 @@ func _cheng_w55_war() -> void:
 	_put(a, 0, w)
 	_put(a, 1, null)
 	_battle()
-	_enable_war_clash(8)
+	_enable_war_clash(1)
+	var cap_t1 := B2A.burst_cap(lg, a, t)
+	lg.turn = 8
+	var cap_t8 := B2A.burst_cap(lg, a, t)
+	check("cheng_w55_war_cap_scales_clash", cap_t1 > 0.0 and absf(cap_t8 - floorf(cap_t1 * 1.6)) < 1.0, [cap_t1, cap_t8])
 	# 用坏死光线 2078 开伤口
 	var ray := XDB.skill_for(a, 2078).duplicate(true)
 	ray.hitType = 0
@@ -273,7 +355,7 @@ func _cheng_w55_war() -> void:
 	lg.act(a, ray, t)
 	if not XTianqiWeakMarks.has(lg, a, "w55", t):
 		XTianqiWeakMarks.put(lg, a, "w55", t, 5)
-	# 用炮火 2076 打一枪存伤（已过交锋 ×1.6）
+	# 用炮火 2076 打一枪存伤（已过交锋 ×1.6，未触顶）
 	var gun := XDB.skill_for(a, 2076).duplicate(true)
 	gun.hitType = 0
 	gun.successRate = 100
@@ -281,15 +363,32 @@ func _cheng_w55_war() -> void:
 	gun.damage.variance = 0
 	lg.act(a, gun, t)
 	var stored := float(B2A._sums(lg, a).get(t, 0.0))
-	var want := minf(floorf(stored * float(100 + B2A.pi("w55", "bonus_pct")) / 100.0), B2A.burst_cap(lg, a, t))
-	# 再次坏死光线引爆
+	var want := minf(floorf(stored * float(100 + B2A.pi("w55", "bonus_pct")) / 100.0), cap_t8)
+	# 再次坏死光线引爆（未触顶）
 	var burst_logs := lg.act(a, ray, t)
 	var ray_hits := []
 	for x in burst_logs:
 		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and is_same(x.get("target"), t):
 			ray_hits.append(float(x.get("hp", 0.0)))
 	var burst_hp := float(ray_hits[-1]) if ray_hits.size() >= 2 else 0.0
-	check("cheng_w55_war_no_double_clash", stored > 0.0 and ray_hits.size() >= 2 and absf(burst_hp - want) < 1.0, [burst_hp, want, stored, ray_hits])
+	check("cheng_w55_war_no_double_clash", stored > 0.0 and want < cap_t8 and ray_hits.size() >= 2 and absf(burst_hp - want) < 1.0,
+		[burst_hp, want, cap_t8, stored, ray_hits])
+	# P2-1 战争线触顶断言：连打炮火直到存伤 ×1.5 超过 cap_t8，再引爆应正好打出 cap_t8（含交锋 ×1.6 且不双乘）
+	if not XTianqiWeakMarks.has(lg, a, "w55", t):
+		XTianqiWeakMarks.put(lg, a, "w55", t, 5)
+	var cap_loops := 0
+	while float(B2A._sums(lg, a).get(t, 0.0)) * float(100 + B2A.pi("w55", "bonus_pct")) / 100.0 <= cap_t8 * 1.2 and cap_loops < 30:
+		lg.act(a, gun, t)
+		cap_loops += 1
+	var cap_stored := float(B2A._sums(lg, a).get(t, 0.0))
+	var cap_logs := lg.act(a, ray, t)
+	var cap_hits := []
+	for x in cap_logs:
+		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and is_same(x.get("target"), t):
+			cap_hits.append(float(x.get("hp", 0.0)))
+	var cap_burst := float(cap_hits[-1]) if cap_hits.size() >= 2 else 0.0
+	check("cheng_w55_war_cap_hit_exact", cap_stored * 1.5 > cap_t8 and cap_hits.size() >= 2 and absf(cap_burst - cap_t8) < 1.0,
+		[cap_burst, cap_t8, cap_t1, cap_stored, cap_loops])
 	lg.end_battle(0)
 
 

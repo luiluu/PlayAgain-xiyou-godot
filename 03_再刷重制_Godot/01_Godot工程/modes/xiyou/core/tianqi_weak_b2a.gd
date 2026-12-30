@@ -338,10 +338,17 @@ static func _sums(logic, a) -> Dictionary:
 	return s["sum"]
 
 
-## 炸开的上限：按「物攻×cap 一段、不暴击」预演出来的数（同一条乘区链，跟记下的数同口径）
+## 炸开的上限：按「物攻×cap 一段、不暴击」预演出来的数，再按与实际出伤同口径乘后置倍率（只读不触发受击副作用）
 static func burst_cap(logic, a, t) -> float:
 	var c := _copy(XDB.rec("Skills", pi("w55", "ray")), "", {"stats": {"atk": pi("w55", "cap")}})
-	return maxf(0.0, XDamage.preview_hit(c, a, t, {"tianqi_logic": logic, "vars": logic.vars()}))
+	var v := maxf(0.0, XDamage.preview_hit(c, a, t, {"tianqi_logic": logic, "vars": logic.vars()}))
+	if v <= 0.0:
+		return 0.0
+	v = XTianqiXinmoTraits.hp_damage(logic, a, t, v)
+	v *= XTianqiWarAlien.clash_mult(logic)
+	v = XTianqiRewards.hp_damage(logic, a, t, v)
+	v = XTianqiQiyinRule.hp_damage(logic, a, t, v)
+	return floorf(v)
 
 
 class Cheng:
