@@ -3859,7 +3859,7 @@
   "armor:3800": {"name": "威海", "desc": ["特效：六式多一段（伤害合计 +20%）"]},
   "armor:3801": {"name": "冲天", "note_remove": ["SkillPass\\d+"], "desc": ["特效：兽魂之力的减益多持续1 回合"]},
   "armor:3802": {"name": "夜晓", "note_remove": ["passiveHarmRi"], "note_sub": [["<passiveCrHarmRi:\\s*100>", "<passiveCrHarmRi:30>"]], "desc": ["特效：曼德斯爆伤 +30%"]},
-  "armor:3803": {"name": "平波", "note_remove": ["SkillPass\\d+"], "desc": ["特效：齐格鲁德击倒成长最大生命上限 +20%→+30%"]},
+  "armor:3803": {"name": "平波", "note_remove": ["SkillPass\\d+"], "desc": ["特效：齐格鲁德击倒成长生命的封顶 +20%→+30%"]},
   "armor:3804": {"name": "天衢", "note_remove": ["SkillPass\\d+"], "desc": ["特效：恶拳标记多持续1 回合"]},
   "weapon:1529": {"name": "九锡拳套", "traits_set": [{"code": 34, "dataId": 0, "value": 1}], "desc": ["特效：裟毁（攻击速度 +100%）", "特效：渡！（开局进入佛陀真身，持续2 回合）"]},
   "weapon:1546": {"name": "九锡拳套", "traits_set": [{"code": 34, "dataId": 0, "value": 1}], "desc": ["特效：裟毁（攻击速度 +100%）", "特效：渡！（开局进入佛陀真身，持续2 回合）"]},
