@@ -165,8 +165,9 @@ func _elastic(kind: String, f: int, line: String, arg: String, diff: String, fs:
 		runs.append({"k": k, "won": int(r.won), "lost": int(r.lost), "aborted": int(bool(r.aborted)), "turns": r.turns, "h": r.hp_audit.open_anchor, "curve": r.curve, "deaths": r.deaths,
 			"units": r.hp_audit.units.map(func(u): return [int(u.id), int(u.first_turn)]), "half": {AT.REPORT: 1, AT.WAIT50: 2}.get(g.verdict, 0), "phi": g.known, "bad": int(r.hp_audit.recon_bad)})
 	var sp: Dictionary = AT.eval_three_levels(recs[0].rec.hp_audit, recs[0].h, bench.target_turns, recs)
+	var zd: Dictionary = XTianqiHorsemen.data().zhengdao.get(line, {}) if f >= 35 and diff == "zhengdao" else {}
 	runs.sort_custom(func(x, y): return x.k < y.k)
-	return {"i": idx, "won": runs[1].won, "turns": runs[1].turns, "scale": scale, "runs": runs, "t538": {AT.REPORT: 1, AT.WAIT50: 2}.get(sp.gate.verdict, 3), "t538_phi": sp.gate.hi, "t538_turns": bench.target_turns}
+	return {"i": idx, "won": runs[1].won, "turns": runs[1].turns, "scale": scale, "enrage": int(zd.get("enrage", zd.get("doom_every_from", 0))), "runs": runs, "t538": {AT.REPORT: 1, AT.WAIT50: 2}.get(sp.gate.verdict, 3), "t538_phi": sp.gate.hi, "t538_turns": bench.target_turns}
 
 
 ## 分栏（杂兵～深渊、七印、龙）：照战斗入口.py 给的敌群、地图、进度开
