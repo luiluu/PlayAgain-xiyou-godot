@@ -151,6 +151,8 @@ static func program_hp(ctx: Dictionary, b, amount: float) -> float:
 	if amount == 0.0 or not b is XEnemy or not PROGRAM_ABS.has(int(ctx.get("state_id", 0))) or not scaled():
 		return amount
 	if amount > 0.0:
+		if XTianqiEnemyLine.applied(b):
+			return floorf(amount * XTianqiEnemyLine.script_heal(b, int(ctx.get("state_id", 0))))  # T993
 		return floorf(amount * heal_scale(b, true))
 	var party_side := party_actor(ctx.get("origin")) or party_actor(ctx.get("user"))
 	var f := enemy_unit() if party_side else heal_scale(b)  # T501 R2：状态脚本绝对值扣血不经 K，跟血量同缩

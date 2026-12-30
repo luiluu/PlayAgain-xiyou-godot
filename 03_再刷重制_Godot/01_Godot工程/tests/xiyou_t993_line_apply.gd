@@ -9,7 +9,7 @@ extends Node
 const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
 const R := preload("res://modes/xiyou/core/tianqi_resist.gd")
 const TestEnv := preload("res://tests/xiyou_test_env.gd")
-const TROOPS := [4, 22, 69, 174, 458, 466, 469, 10, 14, 30, 60, 115, 116, 373, 447, 661, 695, 824]
+const TROOPS := [4, 22, 52, 53, 69, 174, 458, 466, 469, 10, 14, 30, 60, 115, 116, 373, 447, 661, 695, 824]
 const DUMP_TROOPS := [4, 69, 458, 10, 14, 115, 373, 447, 661, 824]
 const LINEUP := [1, 2, 8, 9, 10]
 
@@ -271,7 +271,8 @@ func _bodies(s: XState) -> void:
 
 func _heals(s: XState) -> void:
 	# 按魔攻算的次级治疗术：回掉的比例（占最大生命）和写数前一样
-	var it := XDB.rec("Skills", 135)
+	var it := XDB.rec("Skills", 135).duplicate()
+	it["id"] = 99994  # 换个号，避开按最大生命%的底数换算（abs_rescale.json），只剩按魔攻算的那截
 	for troop in [661, 69, 458]:
 		var p := _fight(s, troop)
 		var e0: XEnemy = p.enemies[0]
@@ -283,6 +284,21 @@ func _heals(s: XState) -> void:
 		var h1: float = XDamage.calculate(it, e, e, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e, e, []).value}).value
 		_check("heal.ratio.%d" % troop, e0.mhp > 1000.0 and h0 < 0.0 and h1 < 0.0 and _near(h1 / e.mhp, h0 / e0.mhp, 0.01), [h0 / e0.mhp, h1 / e.mhp, h0, h1])
 		_check("heal.view_closed.%d" % troop, not L.legacy_view and e.param(4) == float(_row(0).mat))
+		_off()
+
+
+## 状态脚本按能力值给敌人回血的 5 条：占最大生命的比例写数前后一样
+func _script_heals(s: XState) -> void:
+	for id in [224, 260, 1006, 566, 577]:
+		var p := _fight(s, 69)
+		var e0: XEnemy = p.enemies[0]
+		var ctx := {"state_id": id, "origin": e0}
+		var h0 := XTianqiNoX6.program_hp(ctx, e0, 1e6 * (e0.mhp if id in [566, 577] else e0.mat)) / e0.mhp
+		var lg := _on_fight(s, 69)
+		var e: XEnemy = lg.enemies[0]
+		ctx.origin = e
+		var h1 := XTianqiNoX6.program_hp(ctx, e, 1e6 * (e.mhp if id in [566, 577] else e.mat)) / e.mhp
+		_check("heal.script.%d" % id, h0 > 0.0 and _near(h1, h0, 0.01), [h0, h1])
 		_off()
 
 
@@ -406,6 +422,7 @@ func _skills(s: XState) -> void:
 	var sk4013 := XDB.rec("Skills", 4013)
 	var hp0 := a.hp
 	var c1: float = XDamage.calculate(sk4013, e, a, {"critical": false, "variance": false}).value
+	_check("mech_hp.estimate", _eval(lg).raw_value(e, a, sk4013) == floorf(hp0 * 0.3), _eval(lg).raw_value(e, a, sk4013))  # 带副作用的公式估伤原来一律当 0
 	_check("mech_hp.30pct", c1 == floorf(hp0 * 0.3) and L.settled(sk4013, e), [c1, hp0])
 	a.hp = 1.0
 	_check("mech_hp.nonlethal", XDamage.calculate(sk4013, e, a, {"critical": false, "variance": false}).value == 0.0)
@@ -556,6 +573,7 @@ func _run() -> void:
 	_keep_old(s)
 	_bodies(s)
 	_heals(s)
+	_script_heals(s)
 	_skills(s)
 	_book(s)
 	_xiyou()

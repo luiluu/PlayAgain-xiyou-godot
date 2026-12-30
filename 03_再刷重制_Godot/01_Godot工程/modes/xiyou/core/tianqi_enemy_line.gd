@@ -2614,6 +2614,20 @@ static func heal_view(item: Dictionary, a, b) -> bool:
 	return XTianqiNoX6.enemy_heal(item, a, b) != 1.0
 
 
+## 状态脚本（XTianqiNoX6.PROGRAM_ABS）给写过数的敌人回血时乘的数：脚本已经读了新能力值，这里换回写数之前的比例。
+## 吞云 566、577 按生命上限算，新血自己带着比例；附骨之疽三条按魔攻算，要除掉魔攻变了多少
+static func script_heal(e: XEnemy, state_id: int) -> float:
+	if state_id in [566, 577]:
+		return XTianqiNoX6.enemy_unit() * float(e.get_meta(XTianqiNoX6.META_HP_K, 1.0))
+	if state_id in [224, 260, 1006] and e.mat > 0.0:
+		var now := e.mat
+		legacy_view = true
+		var old := e.mat
+		legacy_view = false
+		return float(e.tq_line.heal_k) * old / now
+	return float(e.tq_line.heal_k)
+
+
 ## 行动表：选招评分的改写（action_overrides）；没有改写原样返回同一个数组
 static func actions(e: XEnemy) -> Array:
 	var list: Array = e.data().get("actions", [])
