@@ -4,8 +4,13 @@
     "sv_enemies/Tianqi_Qiyin_WhiteSoul": {"kind": "single", "hideShadow": true},
     "sv_enemies/Tianqi_Horsemen_Death": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
     "sv_enemies/Tianqi_Horsemen_War": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Famine_p1": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Famine_p2": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
     "sv_enemies/Tianqi_Horsemen_Famine": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
-    "sv_enemies/Tianqi_Horsemen_Plague": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true}
+    "sv_enemies/Tianqi_Horsemen_Plague": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Plague_Brick": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Plague_Sneeze": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true},
+    "sv_enemies/Tianqi_Horsemen_Plague_Horn": {"kind": "mv_sheet", "facingRight": true, "nativePixels": true, "holdDead": true, "autoBounds": true}
   },
   "characters": {}
 }

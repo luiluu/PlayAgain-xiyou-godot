@@ -697,7 +697,8 @@ func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 	if XSkinEnemyHp.on() and not (boss_hp != null and boss_hp.is_meter(e)):  # T126 新界面小怪血条（糖果粉细条，一直显示；首领有顶上血弧不画）
 		if not v.dead:
 			var sp: XBattlerSprite = sprites[e]
-			var top_y := XSkinEnemyHp.bar_top(sp.height())
+			var mtop := XTianqiHorsemenArt.minion_hp_top(e)
+			var top_y := mtop if mtop >= 0.0 else XSkinEnemyHp.bar_top(sp.height())
 			XSkinEnemyHp.paint(c, 320.0, top_y, XSkinEnemyHp.bar_width(sp.width()),
 				v.hp / maxf(v.mhp, 1.0), g.disp / maxf(v.mhp, 1.0))
 			if show_alien:
@@ -3447,7 +3448,7 @@ static func _is_status_row(p: Dictionary) -> bool:
 ## MV Game_Battler.performDamage：敌人闪烁（requestEffect blink），角色做受伤动作
 func _perform_damage(t: XBattler) -> void:
 	if t is XEnemy:
-		if XTianqiHorsemenArt.is_animated_knight(t):
+		if XTianqiHorsemenArt.is_animated_battler(t):
 			sprites[t].set_motion("damage")
 		else:
 			sprites[t].blink()

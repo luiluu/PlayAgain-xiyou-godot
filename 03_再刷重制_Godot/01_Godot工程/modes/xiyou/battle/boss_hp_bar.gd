@@ -72,6 +72,7 @@ var _face_tex: Texture2D = null
 var _base_y := 0.0
 var _enemies: Array = []   # 开战时的敌群（同一个数组，现身／变身后再挑）
 var _shown_id := 0         # 名字、头像对应的敌人编号
+var _shown_art := ""       # 启封骑士阶段切图键（做题家一／二／三阶换头）
 var alien_box: XMVCanvas   # T781：首领血条下方的异化状态条（非异化或天启篇隐藏）
 var _alien_layout: Dictionary = {}
 var _alien_sig := ""
@@ -274,6 +275,7 @@ func _build() -> void:
 	add_child(alien_box)
 	_name_text = _enemy_name(battler)
 	_shown_id = int(battler.enemy_id)
+	_shown_art = XTianqiHorsemenArt.face_key(battler)
 	hp_red = _read(battler).mhp
 	hp_number = 0.0
 	_refresh_number()
@@ -343,6 +345,10 @@ func step() -> void:
 		var nm := _enemy_name(battler)
 		if nm != _name_text:
 			_name_text = nm
+		var art_key := XTianqiHorsemenArt.face_key(battler)
+		if art_key != _shown_art:
+			_shown_art = art_key
+			_face_tex = face_for(battler)
 	var speed := _num("流动速度", 4.0)
 	var flowing := str(params().get("生命条是否流动", "true")) == "true"
 	var period := 1392.0 / 3.0 * 2.0 if flowing else 0.0
@@ -525,6 +531,7 @@ func _refresh_all() -> void:
 	_refresh_number()
 	_name_text = _enemy_name(battler)
 	_shown_id = int(battler.enemy_id)
+	_shown_art = XTianqiHorsemenArt.face_key(battler)
 	var id := int(battler.enemy_id)
 	if is_listed(id):
 		_face_tex = face_for(battler)
@@ -534,6 +541,7 @@ func _refresh_all() -> void:
 func _refresh_identity() -> void:
 	_name_text = _enemy_name(battler)
 	_shown_id = int(battler.enemy_id)
+	_shown_art = XTianqiHorsemenArt.face_key(battler)
 	_face_tex = face_for(battler)
 
 

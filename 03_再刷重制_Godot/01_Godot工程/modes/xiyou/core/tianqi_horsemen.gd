@@ -422,6 +422,7 @@ static func _minion_rec(shell_id: int, mkey: String, key: String) -> Dictionary:
 	rec.params[0] = roundf(float(m.get("hp", 0)) * float(row.enemy_hp))
 	rec.params[3] = float(m.get("def", rec.params[3]))
 	rec.params[5] = float(m.get("mdf", rec.params[5]))
+	XTianqiHorsemenArt.dress_minion(rec, mkey)
 	return rec
 
 

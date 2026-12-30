@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
-"""天启篇四骑士 18 动作像素图集（私密设计仓）→ 游戏成品图 content/tianqi/horsemen/。
+"""天启篇四骑士与混子三小弟 18 动作像素图集（私密设计仓）→ 游戏成品图 content/tianqi/horsemen/。
 
-定稿图集（Kyo D441～D444、D543、D550，1728×1152，9 列×6 行，每格 192×192，朝右，脚底第 191 行）：
-- 死亡骑士·勇者：勇者动作/勇者_18动作图集.png → Tianqi_Horsemen_Death.png
-- 战争骑士·莉co：莉co动作/莉co_18动作图集.png → Tianqi_Horsemen_War.png
-- 饥荒骑士·小镇做题家（身体层＋法宝层）：
-  - 做题家动作/做题家_18动作身体层.png → Tianqi_Horsemen_Famine.png
-  - 做题家动作/做题家_18动作法宝层.png → Tianqi_Horsemen_Famine_treasures.png
-- 瘟疫骑士·混子：混子动作/混子_18动作图集.png → Tianqi_Horsemen_Plague.png
+定稿图集（Kyo D441～D444、D543、D550、D557）：
+- 四骑士本体 1728×1152（9 列×6 行，每格 192×192，朝右，脚底第 191 行）：
+  - 死亡骑士·勇者：勇者动作/勇者_18动作图集.png → Tianqi_Horsemen_Death.png
+  - 战争骑士·莉co：莉co动作/莉co_18动作图集.png → Tianqi_Horsemen_War.png
+  - 饥荒骑士·小镇做题家：
+    - 一阶身体层：做题家一阶动作/做题家一阶_18动作身体层.png → Tianqi_Horsemen_Famine_p1.png
+    - 二阶身体层：做题家二阶动作/做题家二阶_18动作身体层.png → Tianqi_Horsemen_Famine_p2.png
+    - 二阶法宝层：做题家二阶动作/做题家二阶_18动作法宝层.png → Tianqi_Horsemen_Famine_p2_treasures.png
+    - 三阶身体层：做题家动作/做题家_18动作身体层.png → Tianqi_Horsemen_Famine.png
+    - 三阶法宝层：做题家动作/做题家_18动作法宝层.png → Tianqi_Horsemen_Famine_treasures.png
+  - 瘟疫骑士·混子：混子动作/混子_18动作图集.png → Tianqi_Horsemen_Plague.png
+- 混子三小弟 1152×768（9 列×6 行，每格 128×128，朝右，脚底第 127 行）：
+  - 小弟A·板砖：混子小弟板砖动作/板砖_18动作图集.png → Tianqi_Horsemen_Plague_Brick.png
+  - 小弟B·喷嚏：混子小弟喷嚏动作/喷嚏_18动作图集.png → Tianqi_Horsemen_Plague_Sneeze.png
+  - 小弟C·喇叭：混子小弟喇叭动作/喇叭_18动作图集.png → Tianqi_Horsemen_Plague_Horn.png
 - 瘟疫骑士·混子「盾之真身」特效（512×512 透明）：
   新美术/TianqiPlague_v1/source/T16_plague_shield_vfx_v1_1024.png → Tianqi_Horsemen_Plague_shield.png
   （若本机无原稿且成品图已存在，则保留已有成品图）
 
 旧版单张大图与饥荒旧 4 层拆件（_sword／_dagger／_book）已退役，导出时顺带清理残余。
+导出后逐张解码 RGBA 核对与定稿逐像素一致。
 用法：python3 天启四骑士美术导出.py [--src 四骑士动作根目录] [--shield-src 盾之真身原稿]
 """
 import argparse
@@ -34,15 +43,21 @@ DEFAULT_SHIELD_SRC = os.path.join(
 )
 OUT = os.path.join(ROOT, "01_Godot工程", "content", "tianqi", "horsemen")
 
-SHEET_W = 1728
-SHEET_H = 1152
+KNIGHT_SIZE = (1728, 1152, 192)
+MINION_SIZE = (1152, 768, 128)
 
 SHEETS = [
-    ("Death", os.path.join("勇者动作", "勇者_18动作图集.png"), "Tianqi_Horsemen_Death.png"),
-    ("War", os.path.join("莉co动作", "莉co_18动作图集.png"), "Tianqi_Horsemen_War.png"),
-    ("Famine", os.path.join("做题家动作", "做题家_18动作身体层.png"), "Tianqi_Horsemen_Famine.png"),
-    ("FamineTreasures", os.path.join("做题家动作", "做题家_18动作法宝层.png"), "Tianqi_Horsemen_Famine_treasures.png"),
-    ("Plague", os.path.join("混子动作", "混子_18动作图集.png"), "Tianqi_Horsemen_Plague.png"),
+    ("Death", os.path.join("勇者动作", "勇者_18动作图集.png"), "Tianqi_Horsemen_Death.png", KNIGHT_SIZE),
+    ("War", os.path.join("莉co动作", "莉co_18动作图集.png"), "Tianqi_Horsemen_War.png", KNIGHT_SIZE),
+    ("FamineP1", os.path.join("做题家一阶动作", "做题家一阶_18动作身体层.png"), "Tianqi_Horsemen_Famine_p1.png", KNIGHT_SIZE),
+    ("FamineP2", os.path.join("做题家二阶动作", "做题家二阶_18动作身体层.png"), "Tianqi_Horsemen_Famine_p2.png", KNIGHT_SIZE),
+    ("FamineP2Treas", os.path.join("做题家二阶动作", "做题家二阶_18动作法宝层.png"), "Tianqi_Horsemen_Famine_p2_treasures.png", KNIGHT_SIZE),
+    ("Famine", os.path.join("做题家动作", "做题家_18动作身体层.png"), "Tianqi_Horsemen_Famine.png", KNIGHT_SIZE),
+    ("FamineTreasures", os.path.join("做题家动作", "做题家_18动作法宝层.png"), "Tianqi_Horsemen_Famine_treasures.png", KNIGHT_SIZE),
+    ("Plague", os.path.join("混子动作", "混子_18动作图集.png"), "Tianqi_Horsemen_Plague.png", KNIGHT_SIZE),
+    ("PlagueBrick", os.path.join("混子小弟板砖动作", "板砖_18动作图集.png"), "Tianqi_Horsemen_Plague_Brick.png", MINION_SIZE),
+    ("PlagueSneeze", os.path.join("混子小弟喷嚏动作", "喷嚏_18动作图集.png"), "Tianqi_Horsemen_Plague_Sneeze.png", MINION_SIZE),
+    ("PlagueHorn", os.path.join("混子小弟喇叭动作", "喇叭_18动作图集.png"), "Tianqi_Horsemen_Plague_Horn.png", MINION_SIZE),
 ]
 
 OBSOLETE_FILES = [
@@ -67,15 +82,27 @@ def probe_size(path):
     return w, h
 
 
+def decode_rgba(path):
+    return subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+        capture_output=True, check=True
+    ).stdout
+
+
 def export_sheets(src_root):
-    for tag, rel, dst_name in SHEETS:
+    verified = 0
+    for tag, rel, dst_name, (want_w, want_h, cell) in SHEETS:
         src = os.path.join(src_root, rel)
         w, h = probe_size(src)
-        if (w, h) != (SHEET_W, SHEET_H):
-            sys.exit(f"[{tag}] 尺寸不符：预期 {SHEET_W}x{SHEET_H}，实得 {w}x{h} ({src})")
+        if (w, h) != (want_w, want_h):
+            sys.exit(f"[{tag}] 尺寸不符：预期 {want_w}x{want_h}，实得 {w}x{h} ({src})")
         dst = os.path.join(OUT, dst_name)
         shutil.copyfile(src, dst)
-        print(f"[{tag:15s}] {dst} ({w}x{h}, 9x6x192px)")
+        if decode_rgba(src) != decode_rgba(dst):
+            sys.exit(f"[{tag}] 逐像素校验失败：{dst} 与定稿 {src} 不一致")
+        verified += 1
+        print(f"[{tag:15s}] {dst} ({w}x{h}, 9x6x{cell}px, 逐像素一致)")
+    print(f"逐像素核对：{verified}/{len(SHEETS)} 一致")
 
 
 def export_plague_shield(shield_src):
