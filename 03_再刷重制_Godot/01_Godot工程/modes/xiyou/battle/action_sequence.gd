@@ -647,8 +647,9 @@ func _modify(kind: String, name: String, list: Array, spec := "") -> void:
 			v = XTianqiAttackLine.outer_gain(_extra_at(_ti), v)  # D567：外源多打的整套回一半
 		if kind == "HP" and v < 0.0 and not percent and not is_same(t, user):  # T889（D511）：动作序列里写死扣多少血的过一次抗性（按生命比例的不过）
 			var pass_mult := XTianqiResist.mech_rate(logic, user, t, "seq:%d" % int(skill.get("id", 0)))
-			if pass_mult != 1.0:
-				v = -maxf(1.0, floorf(-v * pass_mult))
+			var dir_mult := XTianqiNoX6.actor_direct_mult(user, t) if absf(v) < 1e12 else 1.0  # T996：非即死固定扣血对齐敌人翻倍血量
+			if pass_mult * dir_mult != 1.0:
+				v = -maxf(1.0, floorf(-v * pass_mult * dir_mult))
 		if logic.end_turn_audit and percent and kind == "HP" and t is XEnemy and v != 0.0:
 			XTianqiHpAudit.note_target_dep_of(logic, t, "seq_hp_pct")
 		var got := logic.sequence_gain(t, kind, v, user, _resources if kind in ["HP", "MP"] else null)

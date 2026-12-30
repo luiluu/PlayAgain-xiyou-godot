@@ -486,7 +486,7 @@ static func global_bonuses(a: XActor) -> Array:
 			element = int(de.get_string(1))
 	var dvup: Dictionary = cache.get("skillTypeDvup", {})
 	var pct := func(v: float) -> String: return "%d%%" % int(XPower.js_round(v * 100))
-	var gaze := XTianqiBase.gaze_row()  # 天启篇期四「天启注视」：K＜1 写「伤害压制 N%」、否则「伤害 ×K」（T501 R2；总开关关着没有这一行）
+	var gaze := XTianqiBase.gaze_row()  # 「天启注视」启封已去掉（T996，K＝1 时返回空、没有这一行）；只在把 base_damage 调回 K＜1 时写「伤害压制 N%」
 	if XTianqi.active(XState.current):
 		var tq_rows := ([] if gaze.is_empty() else [gaze]) + [
 			["爆伤加成", pct.call(float(cache.get("critHarmRi", 0.0)))],

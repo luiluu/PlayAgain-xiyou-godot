@@ -45,7 +45,8 @@ func _run() -> void:
 	logic.setup(TROOP, _state(19))
 	g = _guardian(logic)
 	_check("focus_fields", g.focus_skill == sk and is_equal_approx(g.focus_scale, 2.0) and is_equal_approx(g.output_scale, 0.1), [g.focus_skill, g.focus_scale, g.output_scale])
-	_check("skill_scale", is_equal_approx(g.skill_scale({"id": sk}), 2.0) and is_equal_approx(g.skill_scale({"id": sk + 100000}), 0.1))
+	# 集火招在开场压制折算表里另有单招倍率（T996，附伤折进这一招），除掉再比
+	_check("skill_scale", is_equal_approx(g.skill_scale({"id": sk}) / XTianqiOpeningFold.out_mult(g, sk), 2.0) and is_equal_approx(g.skill_scale({"id": sk + 100000}), 0.1))
 	# 二、实算：同一招，集火与否只差倍率
 	var a: XBattler = logic.actors[0]
 	var item: Dictionary = XDB.rec("Skills", sk)
@@ -66,7 +67,7 @@ func _run() -> void:
 	var off := XBattleLogic.new()
 	off.setup(TROOP, _state(19))
 	var go := _guardian(off)
-	_check("rollback", go.focus_skill == 0 and is_equal_approx(go.skill_scale({"id": sk}), 0.1), [go.focus_skill, go.skill_scale({"id": sk})])
+	_check("rollback", go.focus_skill == 0 and is_equal_approx(go.skill_scale({"id": sk}) / XTianqiOpeningFold.out_mult(go, sk), 0.1), [go.focus_skill, go.skill_scale({"id": sk})])
 	XGuardianRework.FOCUS = true
 	# 六、T363：表里 single＝1 时，那招在守层者手里改打一人（技能数据不动）；别的招、别的敌人、回退都不改
 	var sl := XBattleLogic.new()

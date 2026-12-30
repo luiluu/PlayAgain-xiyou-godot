@@ -773,7 +773,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if id == PHANTOM:
 				rate += PHANTOM_DRAIN
 			if rate > 0.0:
-				var drain_v := XTianqiCombat.heal_amount(u, dmg * rate, "drain", logic.state)
+				var drain_v := XTianqiCombat.heal_amount(u, dmg * rate * XTianqiNoX6.actor_dmg_heal_mult(u, t), "drain", logic.state)  # T996：去天启注视折回原回复量
 				if drain_v > 0.0:
 					logic.gain_hp(u, drain_v)
 

@@ -82,6 +82,7 @@ func _run() -> void:
 	# T220（T012-c）：期四总开关、熟练度默认开了；本专项是总开关关着时写的（原版量级、K 按 1、治疗 ×5、CARDS 单独隔离卡），照原条件拨回关跑
 	XTianqiBase.PHASE4 = false
 	XTianqiSkills.MASTERY = false
+	XTianqiLedger.COMBAT_RULES = false  # T996：combat_rules.agi_rate 已清 0，本专项验 O-421 legacy_passive 回退等价
 	XTianqiSkills.reload_table()
 	XTianqiBase.clear_cache()
 	kit = Kit.new("xiyou_tianqi_no_diff_passive")
@@ -94,6 +95,7 @@ func _run() -> void:
 	_rollback_old_save()
 	await _real_opening()
 	kit.teardown()
+	XTianqiLedger.COMBAT_RULES = true
 	XTianqiNoX6.ENABLED = true
 	Engine.time_scale = 1.0
 	var passed := results.filter(func(r): return r.passed).size()

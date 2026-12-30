@@ -533,6 +533,7 @@ func _qiling() -> void:
 	var lg := _fight(s)
 	Q.start(lg)
 	var t: XEnemy = lg.enemies[0]
+	t.hp = t.mhp  # 夹具加了生命上限但当前生命没补上；T996 后夹具里（没有仓库倍率）打得更疼，第一下就会打死
 	var seen := [0, 0, 0]
 	Q.LISTENERS = [func(event: String, logic, ctx: Dictionary):
 		if event == "hit":

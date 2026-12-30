@@ -102,7 +102,7 @@ func _floors() -> void:
 		_check("t%d.mdf" % troop, int(e.param(5)) == int(want[troop]), e.param(5))
 	var nv := _guardian(467)
 	if nv != null:
-		_check("t467.atk_same", int(nv.param(2)) == 118650, nv.param(2))
+		_check("t467.atk_same", int(nv.param(2)) == 134668, nv.param(2))  # 118650 × 1.135：T996 把轮回困难的附伤折进攻击
 		_check("t467.agi_same", int(nv.param(6)) == 179300, nv.param(6))
 	var yh := _guardian(466)
 	_check("t466.def_same", yh != null and int(yh.param(3)) == 7425, yh.param(3) if yh != null else null)

@@ -162,7 +162,7 @@ func _enemy_hp() -> void:
 	var n := _both(func(): return XEnemy.new().setup(1, 3, 100.0).mhp)
 	_check("normal_hp_div6", absf(float(n[0]) * 6.0 - float(n[1])) <= 6.0, n)
 	var g := _both(func(): return _total(XGuardianRework.TROOPS[24], s))
-	_check("guardian24_hp", absf(float(g[0]) - 3000000.0 * 8 / 6.0) < 10.0 and absf(float(g[1]) - 3000000.0 * 8) < 10.0, g)
+	_check("guardian24_hp", absf(float(g[0]) - 3000000.0 * 8 * 2.0 / 6.0) < 10.0 and absf(float(g[1]) - 3000000.0 * 8 * 2.0) < 10.0, g)  # T996 E1：24 层守层者折入 1460 减伤 50%（×2）
 	var m20 := -1
 	for i in range(1, 400):
 		if not XDB.rec("MapInfos", i).is_empty() and XDungeon.map_floor(i) == 20:
@@ -176,7 +176,7 @@ func _enemy_hp() -> void:
 	var h := _both(func():
 		XTianqiSummit.prepare_hongjun(s)
 		return _total(int(XTianqiSummit.data().hongjun.troop), s))
-	_check("hongjun_hp", absf(float(h[0]) - 6110000.0 * 8 / 6.0) < 10.0 and absf(float(h[1]) - 6110000.0 * 8) < 10.0, h)
+	_check("hongjun_hp", absf(float(h[0]) - 6110000.0 * 8 * 1.9 / 6.0) < 10.0 and absf(float(h[1]) - 6110000.0 * 8 * 1.9) < 10.0, h)  # ×1.9：T996 轮回困难折血 ×2、破阵 1053 ×0.95
 	var q := _both(func():
 		XTianqiQiyinRule.prepare("bai", true)
 		return _total(int(XTianqiQiyin.seal_info("bai").troops[-1]), s))
@@ -208,7 +208,7 @@ func _enemy_heal() -> void:
 	XTianqiNoX6.GUARDIAN_HEAL = false
 	var v2 := _both(func(): return _heal_on(e, 3570))
 	XTianqiNoX6.GUARDIAN_HEAL = true
-	_check("guardian_heal_o2_off_div6", absf(float(v2[0]) - roundf(float(v2[1]) / 6.0)) <= 1.0 and v2[1] == v[1], v2)
+	_check("guardian_heal_o2_off_div6", absf(float(v2[0]) - roundf(float(v2[1]) * 2.0 / 6.0)) <= 1.0 and v2[1] == v[1], v2)  # T996：「轮回困难」减伤折成血 ×2，绝对回血同乘 2
 	var item_mhp := {"damage": {"formula": "b.mhp * 0.3", "type": 3}}
 	_check("mhp_formula_untouched", XTianqiNoX6.enemy_heal(item_mhp, e, e) == 1.0)
 	var a := s.actor(int(s.battle_slots[0]))
@@ -232,7 +232,7 @@ func _drain_direct() -> void:
 	var b := s.actor(int(s.battle_slots[1]))
 	var e := XEnemy.new().setup(1, 3, 100.0)
 	var e2 := XEnemy.new().setup(1, 3, 100.0)
-	var d := _both(func(): return [XTianqiNoX6.drain_gain(a, e, 100.0), XTianqiNoX6.drain_gain(e, a, 600.0), XTianqiNoX6.steal_mult(a),
+	var d := _both(func(): return [XTianqiNoX6.drain_gain(a, e, 100.0), XTianqiNoX6.drain_gain(e, a, 600.0), XTianqiNoX6.steal_mult(a, e),
 		XTianqiNoX6.drain_gain(e, e2, 600.0), XTianqiNoX6.drain_gain(a, b, 600.0)])
 	_check("drain_gain", d[0] == [600.0, 100.0, 6.0, 600.0, 600.0] and d[1] == [100.0, 600.0, 1.0, 600.0, 600.0], d)
 	# 返修 P2-3：普通敌人混乱／反射打普通敌人，伤害已在 finish ÷6，吸取、吸血回血不能再 ÷6（原来成了 1/36）
@@ -246,7 +246,7 @@ func _drain_direct() -> void:
 	_check("scale_direct", x[0] == [100.0, 600.0, 600.0, 1.0] and x[1] == [600.0, 600.0, 600.0, 3.0], x)
 	# YEP 吸血：一次 30% 吸血的技能，按 ×6 前的伤害回
 	var item := {"lifeSteal": {"hpRate": 0.3}, "hitType": 1}
-	var ls := _both(func(): return XLifeSteal.amount(a, item, 1000.0 * XTianqiNoX6.steal_mult(a)))
+	var ls := _both(func(): return XLifeSteal.amount(a, item, 1000.0 * XTianqiNoX6.steal_mult(a, e)))
 	_check("life_steal", ls == [1800.0, 300.0], ls)
 
 
@@ -341,7 +341,7 @@ func _xiyou() -> void:
 	var v := _both(func():
 		var enemy := XEnemy.new().setup(1, 3, 100.0)
 		return [enemy.mhp, _hit(XDB.rec("Skills", 1), a, enemy), _hit(XDB.rec("Skills", 8), a, ally), _hit(XDB.rec("Skills", 1), enemy, a),
-			XTianqiNoX6.hp_unit(), XTianqiNoX6.skip_types(), XTianqiNoX6.steal_mult(a)])
+			XTianqiNoX6.hp_unit(), XTianqiNoX6.skip_types(), XTianqiNoX6.steal_mult(a, enemy)])
 	_check("xiyou_untouched", v[0] == v[1] and float(v[0][4]) == 1.0 and (v[0][5] as Array).is_empty() and float(v[0][6]) == 1.0, v)
 
 

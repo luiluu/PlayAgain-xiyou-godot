@@ -729,7 +729,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if hit and dmg > 0.0 and not (t is XActor):
 		var ls := float(p.get("lifesteal", 0.0))
 		if ls > 0.0 and u.is_alive():
-			var heal := _seg_steal(logic, u, skill, t, dmg * XTianqiNoX6.steal_mult(u) * ls / 100.0)  # 去全队 ×6：按 ×6 前的伤害算（O-470）
+			var heal := _seg_steal(logic, u, skill, t, dmg * XTianqiNoX6.steal_mult(u, t) * ls / 100.0)  # 去全队 ×6：按 ×6 前的伤害算（O-470）
 			logic._steal_seg = {}  # 这一下的吸血到此算完
 			heal = XTianqiCombat.heal_amount(u, heal, "drain", logic.state)
 			if heal > 0.0:
