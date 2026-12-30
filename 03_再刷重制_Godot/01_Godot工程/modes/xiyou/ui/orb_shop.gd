@@ -126,7 +126,7 @@ func desc(id: int) -> Array:
 		out.append_array(cfg().items[str(id)].effects)  # 天启篇读新表（T518）
 		if not sets.is_empty():
 			out.append(("所属共鸣：" if XTianqi.active(s()) else "套装组件：") + "、".join(sets))
-		out.append("同一件装备同类新宝珠最多1颗")
+		out.append("同一件装备同类新宝珠限 1 颗")
 		return out
 	var out := []
 	var note := str(XDB.rec("Items", id).get("note", ""))
@@ -158,7 +158,7 @@ func result_page(result: Dictionary, back: Callable, path := []) -> void:
 		var fail_t := "未能完成" if XTianqi.active(s()) else "操作未完成"
 		choose([{"label": "返回"}], func(_r): back.call(), func(): back.call(), [fail_t, result.reason], crumb(path + [fail_t]).merged({"result": true}))
 		return
-	var title := "鉴定完成：%d枚神秘珠" % int(result.quantity) if result.kind == "identify" else ("兑换完成" if result.kind == "buy" else "分解完成")
+	var title := "鉴定完成：%d 枚神秘珠" % int(result.quantity) if result.kind == "identify" else ("兑换完成" if result.kind == "buy" else "分解完成")
 	var tq := XTianqi.active(s())
 	var outputs: Array = result.outputs.duplicate()
 	if tq and XTianqiOrbs.on(s()):
@@ -330,7 +330,7 @@ func guide() -> void:
 			lines.append_array(["新宝珠16类等概率；另有%s%%鉴定为原作宝珠（%s档 %d种）" % [_num(XOrbs.legacy_share()), XOrbs.LEGACY_TIER_NAME.get(str(b.get("legacy", "")), ""), XOrbs.legacy_pool(b).size()],
 				"原作宝珠：1～12层弱档，13～18层中档，19层起强档"])
 		choose([{"label": "返回分布表"}], func(_r): guide(), guide, lines, crumb(["楼层与品质分布", name_of(int(row.id))])),
-		home, ["神秘珠掉落与鉴定", "副本首领胜利后概率掉落（每场最多 1 枚）" if no_legacy() else "副本首领胜利后每场独立" + pct(float(cfg().dropRate)) + "，最多1枚", "不受掉宝率、熟练度或洪荒诅咒影响" if no_legacy() else "不受掉率、熟练度或洪荒诅咒倍率影响", "高层封印保留到鉴定时；未鉴定不能镶嵌"],
+		home, ["神秘珠掉落与鉴定", "副本首领胜利后概率掉落（每场限 1 枚）" if no_legacy() else "副本首领胜利后每场独立" + pct(float(cfg().dropRate)) + "，最多1枚", "不受掉宝率、熟练度或洪荒诅咒影响" if no_legacy() else "不受掉率、熟练度或洪荒诅咒倍率影响", "高层封印保留到鉴定时；未鉴定不能镶嵌"],
 		crumb(["楼层与品质分布"]))
 
 
@@ -350,7 +350,7 @@ func set_guide() -> void:
 	if tq_sets:
 		list_opts["card_for"] = func(_row: Dictionary) -> Dictionary:
 			return {"title": "共鸣图谱", "sections": [{"title": "说明", "kv_rows": [
-				{"label": "生效", "text": "每人同时最多生效 1 组共鸣（件数＞品阶＞图谱顺序）"},
+				{"label": "生效", "text": "每人限生效 1 组共鸣（件数＞品阶＞图谱顺序）"},
 				{"label": "其他", "text": "水、风两族暂不归属共鸣"},
 			]}]}
 	choose(rows, func(row):
@@ -437,7 +437,7 @@ func returns_menu() -> void:
 		var id := XOrbs._return_id(str(row.token))
 		var disp := (XOrbs.plain_name(id, s()) if tq else name_of(id)) if id > 0 else "待领取宝珠"
 		var room := XOrbs.free_space(s(), id) if id > 0 else 0
-		choose([{"label": "领取这一种", "claim": true}, {"label": "返回暂存列表"}], func(r):
+		choose([{"label": "领取此种", "claim": true}, {"label": "返回暂存列表"}], func(r):
 			if r.get("claim", false):
 				var n := XOrbs.claim_return(s(), str(row.token))
 				notify("已领取 %d 颗" % n if n else "背包仍满，宝珠继续保留")
@@ -455,14 +455,14 @@ func home() -> void:
 		notify("暂存宝珠已领取 %d 颗" % gained)
 	var rows := [{"label": "鉴定神秘珠", "key": "identify"}, {"label": "残片换神秘珠", "key": "buy"}, {"label": "分解宝珠", "key": "dismantle"}]
 	if pending:
-		rows.append({"label": "领取暂存宝珠（%d颗）" % pending, "key": "returns"})
+		rows.append({"label": "领取暂存宝珠（%d 颗）" % pending, "key": "returns"})
 	var tq := XTianqi.active(s())
 	rows.append_array([{"label": "楼层与品质分布", "key": "guide"}, {"label": "共鸣图谱与当前配装" if tq else "套装图谱与当前配装", "key": "sets"}, {"label": "返回", "key": "back"}])
 	var sealed := 0
 	for b in cfg().bands:
 		sealed += count(int(b.itemId))
 	var armor_names := "、".join(XOrbs.armor_family_names(cfg()))
-	var cap_line := "%s镶防具孔；全身同类、同项属性各只算最高3颗" % armor_names if no_legacy() and XTianqiOrbs.ATTR_CAP \
+	var cap_line := "%s镶防具孔；全身同类、同项属性各仅计最高 3 颗" % armor_names if no_legacy() and XTianqiOrbs.ATTR_CAP \
 		else "%s镶防具孔；全身同类只算最高3颗" % armor_names
 	var home_opts := crumb()
 	if tq:

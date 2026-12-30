@@ -1058,7 +1058,7 @@ static func _retreat(s: XState, page: int) -> Dictionary:
 	for a in members.slice(page * size, (page + 1) * size):
 		if XTianqiBrand.on(s):
 			var bp := XTianqiBrand.panel(s, a)
-			opts.append({"label": "%s %s%s" % [a.display_name(), str(bp.text), "［可打心魔］" if bool(bp.plus) else ""], "next": {"page": "actor", "id": a.actor_id}})
+			opts.append({"label": "%s %s%s" % [a.display_name(), str(bp.text), "［可战心魔］" if bool(bp.plus) else ""], "next": {"page": "actor", "id": a.actor_id}})
 			continue
 		var st := state_of(s, a)
 		var tag := "［待选奖励］" if st.pending else ("［可突破］" if st.canBreak else ("［通关%d层后突破］" % int(st.gate.required) if st.capped else ""))
@@ -1136,7 +1136,7 @@ static func _trial_end(s: XState) -> Dictionary:
 		if bool(t.get("won", false)) and XTianqiBrand.stand(a):
 			var nxt := {"page": "branch_pick", "id": a.actor_id, "r": XTianqiBrand.realm(a), "from_trial": true} if XTianqiBrandRealm.on(s) and not XTianqiBrandRealm.branches(XTianqiBrand.realm(a)).is_empty() else {"page": "actor", "id": a.actor_id}  # 立境当场选境支（T514）；不染/砥柱/迎劫选完直跳悟道法（T681）
 			return _tell(["\\C[6]%s 的烙印加深至「%s」！\\C[0]" % [a.display_name(), name]], nxt)
-		return _tell(["%s 的烙印未能加深至「%s」。" % [a.display_name(), name], "（打心魔的角色需活到战斗结束）"], {"page": "actor", "id": a.actor_id})
+		return _tell(["%s 的烙印未能加深至「%s」。" % [a.display_name(), name], "（挑战心魔的角色须存活至战终）"], {"page": "actor", "id": a.actor_id})
 	if bool(t.get("won", false)) and breakthrough(s, a):
 		return _tell(["\\C[6]%s 突破至%s！\\C[0]" % [a.display_name(), REALMS[int(t.target)].name]], {"page": "pick", "id": a.actor_id})
 	return _tell(["%s 未能突破。" % a.display_name(), "（突破的角色需活到战斗结束）"], {"page": "actor", "id": a.actor_id})
@@ -1185,9 +1185,9 @@ static func _brand_carve(s: XState, a: XActor, ok: bool) -> Dictionary:
 ## 心魔（立境）：gate 只看节点＋甲二，不看层数；对手照瓶颈之战幻化（心魔战自己的规则不在本卡）
 static func _brand_trial(s: XState, a: XActor) -> Dictionary:
 	if not XTianqiBrand.can_stand(a):
-		return _tell(["烙印还没到「%s」的极限，暂不能挑战心魔。" % XTianqiBrand.stage_name(XTianqiBrand.realm(a)) if not XTianqiBrand.at_node(a) else "未刻印到此为止，先进行「刻印」才能继续挑战心魔。"])
+		return _tell(["烙印尚未达到「%s」上限，暂不可挑战心魔。" % XTianqiBrand.stage_name(XTianqiBrand.realm(a)) if not XTianqiBrand.at_node(a) else "未刻印到此为止，先进行「刻印」才能继续挑战心魔。"])
 	if not s.battle_members().has(a):
-		return _tell(["%s 不在出战队伍中。" % a.display_name(), "请先把%s编入出战队伍再打心魔。" % a.display_name()])
+		return _tell(["%s 不在出战队伍中。" % a.display_name(), "请先把%s编入出战队伍再战心魔。" % a.display_name()])
 	var i := XTianqiBrand.realm(a) + 1
 	var ref := trial_ref(s, 1)
 	var troop := int(HEART_TROOP.get(a.actor_id, 0))

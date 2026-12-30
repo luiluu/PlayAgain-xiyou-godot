@@ -140,7 +140,7 @@ static func new_rec(table_name: String, id: int, base_table: Array) -> Dictionar
 	if table_name == "States" and id == ST_FROSTBITE:
 		if not _frost_rec.is_empty():
 			return _frost_rec
-		var desc := "回合结束受到寒冰持续伤害，敏捷 −5%"
+		var desc := "回合末受寒冰持续伤害，行动速度 −5%"
 		var note := "<BuffType:减益>\n<StateNote>\n%s\n</StateNote>" % desc
 		_frost_rec = {
 			"id": ST_FROSTBITE, "name": "冻伤", "iconIndex": 1168, "note": note,
@@ -531,13 +531,13 @@ static func refine_candidates(s: XState) -> Array:
 ## 现在能不能精铸；能＝""
 static func refine_error(s: XState, item: Dictionary) -> String:
 	if not REFINE or not on(s) or not refinable(item):
-		return "这件不能精铸"
+		return "此兵器不可精铸"
 	var r := refine_price()
 	if maxi(1, int(s.variable(20))) < int(r.min_floor):
 		return "抵达神魔之塔第 %d 层后方可精铸" % int(r.min_floor)
 	var who = wearer(s, item)
 	if who == null and not XAlienation._has(s.gear, item):
-		return "未持有这件兵器"
+		return "未持有此兵器"
 	if who != null and int(who.level) < int(r.level):
 		return "佩戴者尚未达到 %d 级，请先卸下" % int(r.level)
 	return _price_error(s, refine_cost(item))

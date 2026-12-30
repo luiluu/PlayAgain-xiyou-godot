@@ -111,13 +111,13 @@ const TQ_AFFIX_TEXT := {
 	"void": {"benefit": "自身攻击无视元素抗性、吸收与免疫", "cost": "失去元素增伤、附加状态与持续伤害；双抗与通用减伤照算"},
 	"inversebone": {"benefit": "物理技能的物攻项改按物抗 1:1 计算", "cost": "不再读取物攻；物抗不再抵御物理伤害"},
 	"swallow": {"benefit": "保留本武器并借用背包 1 件武器的特性", "cost": "不继承供体属性、成长与异化；战斗中衣物栏失效，供体占用"},
-	"faceless": {"benefit": "从已拥有角色借入最多 2 个主动技能，按自身属性结算", "cost": "替换自身主动技能，不继承来源被动、资源与额外行动"},
+	"faceless": {"benefit": "自已有角色借入主动技能（上限 2 个），按自身属性结算", "cost": "替换自身主动技能，不继承来源被动、资源与额外行动"},
 	"possession": {"benefit": "获得绑定队友的主动技能与普通被动，按自身属性与消耗结算", "cost": "绑定队友退出战斗，不提供装备与行动；自身倒下则两人退场"},
 	"scapegoat": {"benefit": "所受伤害交由绑定队友承受，按其双抗与护盾结算", "cost": "无独立生命与护盾，治疗失效；持续伤害、反噬与生命消耗由保护者承担"},
 	"sacrifice": {"benefit": "自身获得的治疗、护盾与增益转给绑定队友", "cost": "自身不获得收益；目标倒下则失效"},
-	"lifelink": {"benefit": "与 1 名队友共享合并生命，各自双抗与护盾独立结算", "cost": "全体攻击命中两人扣两次；合并生命归零则同倒，治疗仅计一次"},
-	"mimic": {"benefit": "记录敌方招式（最多 3 招），择一施放", "cost": "占用 1 个主动技能；开场为空，切换耗 1 次行动"},
-	"insulation": {"benefit": "免疫外来减益、控制与驱散", "cost": "不受外来治疗、护盾、增益、回魔、再动、觉醒与复活；自身施放的照常"},
+	"lifelink": {"benefit": "与 1 名队友共享合并生命，各自双抗与护盾独立结算", "cost": "全体攻击命中两人各计 1 次；合并生命归零同倒，治疗仅计 1 次"},
+	"mimic": {"benefit": "记录敌方招式（上限 3 招），择一施放", "cost": "占用 1 个主动技能；开场为空，切换耗 1 次行动"},
+	"insulation": {"benefit": "免疫外来减益、控制与驱散", "cost": "不受外来治疗、护盾、增益、回魔、再动、觉醒与复活（自身施放照常）"},
 }
 
 
@@ -153,7 +153,7 @@ static func tier_benefit(key: String, idx: int) -> String:
 		"dying":
 			return "致命伤害时本回合不死（每场 1 次），本回合攻击 +%s%%" % v.call("atk_rate")
 		"again":
-			return "每 %d 回合多行动 1 次" % XTianqiAlienAffix.again_every(idx)  # 和行为同一个来源（AGAIN_EVERY_V2 关掉时跟旧表）
+			return "每 %d 回合额外行动 1 次" % XTianqiAlienAffix.again_every(idx)  # 和行为同一个来源（AGAIN_EVERY_V2 关掉时跟旧表）
 		"thrift":
 			return "技能消耗 −%s%%" % v.call("cost")
 		"venom":
@@ -231,7 +231,7 @@ static func attach(s: XState, i: Dictionary, line: String, level: String, affix 
 			rng = XTianqiRandom.save_roll(s, "alien_attach|%d" % int(XAlienation.ledger(s).sequence))
 		affix = str(_pick(fam, rng))
 	elif not line_keys(line).has(affix):
-		return {"error": "这条词条不是本线的"}
+		return {"error": "此词条不属于本路线"}
 	var old := XAlienation.mark(i)
 	var plain := str(old.get("plainName", i.name)) if not old.is_empty() else str(i.name)
 	XAlienation.ledger(s).sequence = int(XAlienation.ledger(s).sequence) + 1

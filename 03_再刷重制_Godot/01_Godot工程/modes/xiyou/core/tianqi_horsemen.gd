@@ -1921,7 +1921,7 @@ static func _war_rules(logic, f: Dictionary, mode: String, turn: int, base: Dict
 		var sp := int(f.get("sparks", 0))
 		o = base.duplicate()
 		o.merge({"counter": "%d / %d" % [sp, full], "value": float(sp), "max_value": float(full), "tone": "warn" if sp >= full - 3 else "line"}, true)
-		out.append(XTianqiBattleRules.entry("horsemen:war:survival_sparks", "horsemen", "火花", "骑士与援军攒满 %d 点火花时，敌方全体立刻再动。" % full, o))
+		out.append(XTianqiBattleRules.entry("horsemen:war:survival_sparks", "horsemen", "火花", "骑士与援军积满 %d 点火花时，敌方全体再次行动 1 次。" % full, o))
 	return out
 
 
@@ -1933,7 +1933,7 @@ static func _plague_rules(logic, f: Dictionary, mode: String, turn: int, base: D
 	var o := base.duplicate()
 	o.merge({"counter": "%s%s" % [M, _pct_text(float(f.get("plague_down", 0.0)))], "tone": "warn"}, true)
 	out.append(XTianqiBattleRules.entry("horsemen:plague:plague", "horsemen", "疫病",
-		"全体染疫：每回合末失去最大生命 %s，受到治疗 %s%s，并有概率混乱；全属性初始 %s%s，每回合再降 %s（上限 %s%s）。" % [
+		"全体染疫：每回合末失去最大生命 %s，受疗 %s%s，并有概率混乱；全属性初始 %s%s，每回合再降 %s（上限 %s%s）。" % [
 			_pct_text(float(p.dot)), M, _pct_text(float(p.heal_down)), M, _pct_text(float(p.down_start)), _pct_text(float(p.down_per)), M, _pct_text(float(p.down_cap))], o))
 	# 混子之盾／嘲讽
 	o = base.duplicate()
@@ -1942,7 +1942,7 @@ static func _plague_rules(logic, f: Dictionary, mode: String, turn: int, base: D
 	var bt := int(f.get("broken_turn", -1))
 	if bt >= 0 and turn == bt + 1:
 		name = "盾碎"
-		o.merge({"counter": "可打小弟", "tone": "buff", "priority": 10}, true)
+		o.merge({"counter": "可攻小弟", "tone": "buff", "priority": 10}, true)
 		text = "护盾已碎，本回合嘲讽失效，可直接清除小弟。"
 	elif bt >= 0:
 		name = "盾碎"
@@ -1976,5 +1976,5 @@ static func _plague_rules(logic, f: Dictionary, mode: String, turn: int, base: D
 	if not parts.is_empty():
 		o["detail_extra"] = "当前「不服」：%s" % "、".join(parts)
 	out.append(XTianqiBattleRules.entry("horsemen:plague:defiance", "horsemen", "不服",
-		"攻击混子或遭小弟起哄会叠加「不服」，满 %d 层陷入混乱并随机传染 %d 层给队友。" % [int(dk.full), int(dk.pass)], o))
+		"攻击混子或遭小弟起哄会叠加「不服」，满 %d 层陷入混乱并向随机队友传染 %d 层。" % [int(dk.full), int(dk.pass)], o))
 	return out

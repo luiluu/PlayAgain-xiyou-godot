@@ -374,7 +374,7 @@ static func read(path: String) -> Dictionary:
 		else:
 			ensure_plain_dir(path.get_base_dir())
 	if not FileAccess.file_exists(path):
-		return {"status": "missing", "text": ""} if settled else {"status": "failed", "text": "", "why": "旁边留着一份，暂时归不了位"}
+		return {"status": "missing", "text": ""} if settled else {"status": "failed", "text": "", "why": "存在临时备份文件，暂无法覆写归位"}
 	var raw = _read_bytes(path)
 	if raw == null:
 		return {"status": "failed", "text": "", "why": "读不了或太大"}

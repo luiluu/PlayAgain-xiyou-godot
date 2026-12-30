@@ -2,13 +2,13 @@ class_name XYunshangShop
 extends Control
 ## 【cc·白龙_11·未经审查】云裳的天衣铺（installNativeYunshangRuntime.js 第 519～533、554 行 Scene_Yunshang；公共事件 9011 Y.openCrafting）。
 ## 只用一个居中的 XYunChoicesWindow（原版 Window_YunChoices）换着列各页，打开时光标在第一项：
-## - 首页：说明 4 行（「天衣铺　云裳 N级　进阶x/2　不朽天丝 n」、订单「制作中：名字　n/10回合」或「当前没有制作订单」、两行规则）＋
+## - 首页：说明 4 行（「天衣铺　云裳 N级　进阶x/2　不朽天丝 n」、订单「制作中：名字　n/10回合」或「暂无制作订单」、两行规则）＋
 ##   制作天衣（35 级起、没订单时能选）、领取（满 10 格能选）、角色进阶（没进阶满、等级够时能选：开进阶页，关掉回首页）、配置天衣神纹、返回；
 ##   取消＝返回。制作、领取出错时提示原因、回首页。订单与进阶在 XYunshangOrders（账本文件）。
 ##   账本不可用（文件坏了、本档的记录缺失）时首页换成兜底页（第 585 行）：「制作记录暂不可用，请恢复配套记录后重试」（灰）与返回，确定、取消都关页。
 ## - 配置天衣神纹：先选穿天衣的队员（「名字｜天衣名」），再按天衣——空袖藏星选 3 个借用技能（队员会的可借技能「主人：技能」，
 ##   说明「选择借用技能 n/3（首个为常驻）」，选过的不再列）、九曲回针选针眼、七曜流霞选 3 个元素（首个为当前元素）；
-##   别的天衣提示「这件天衣无需战前配置」。中途取消一律回首页、什么都不改。设置写进 XYunshang.setting（按天衣进存档）。
+##   别的天衣提示「此天衣无需战前配置」。中途取消一律回首页、什么都不改。设置写进 XYunshang.setting（按天衣进存档）。
 signal closed
 
 var win: XYunChoicesWindow
@@ -46,9 +46,9 @@ func home() -> void:
 	var st := XYunshang.stage(a)
 	var rule_line := XTianqiAffixText.shop_rule_line(s)
 	var tier_suffix := XTianqiAffixText.order_tier_suffix(order, s) if order != null else ""
-	var info := ["天衣铺　云裳 %d级　进阶%d/2　不朽天丝 %d" % [int(a.level), st, s.item_count(XYunshangOrders.SILK)],
-		"制作中：%s　%d/10回合%s" % [str(order.spec.name), int(order.progress), tier_suffix] if order != null else "当前没有制作订单",
-		"制作池按等级与进阶开放（35级起可制作）",
+	var info := ["天衣铺　云裳 %d 级　进阶 %d/2　不朽天丝 %d" % [int(a.level), st, s.item_count(XYunshangOrders.SILK)],
+		"制作中：%s　%d/10回合%s" % [str(order.spec.name), int(order.progress), tier_suffix] if order != null else "暂无制作订单",
+		"可制天衣随等级与进阶开放（35 级起）",
 		rule_line if rule_line != "" else "属性与词条开工时确定，领取或读档不重抽"]
 	var rows := [{"text": "制作天衣　不朽天丝×15", "run": func(): return XYunshangOrders.submit(s), "enabled": a.level >= 35 and order == null},
 		{"text": "领取已完成的天衣", "run": func(): return XYunshangOrders.claim(s), "enabled": order != null and int(order.progress) >= XYunshangOrders.PROGRESS},
@@ -106,7 +106,7 @@ func configure(a: XActor) -> void:
 	if k == 14:
 		_elements(conf, [])
 		return
-	XToast.show_text("这件天衣无需战前配置", true)
+	XToast.show_text("此天衣无需战前配置", true)
 	home()
 
 

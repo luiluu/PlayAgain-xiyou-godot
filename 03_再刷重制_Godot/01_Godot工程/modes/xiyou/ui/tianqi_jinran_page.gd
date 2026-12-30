@@ -275,8 +275,8 @@ func _wash_card() -> Dictionary:
 		"sections": [{"title": "", "rows": [_row(XTianqiJinranText.entry_desc(e, int(j.tier)), XUiSkin.TEXT)]},
 			{"title": "重洗词条", "rows": [
 				_row("%s　%d / %d%s" % [XTianqiJinran.MATERIAL_NAME, have, cost, "" if enough else "，不足"], XUiSkin.TEXT if enough else XUiSkin.DOWN),
-				_row("出现 %d 条候选，择一留下，或保留原词条" % XTianqiJinran.wash_cfg("cands", 3)),
-				_row("本轮剩余 %d 次　·　一轮之内，所有可出词条必现一次" % XTianqiJinran.round_left(s, actor_id, slot)),
+				_row("出现 %d 条候选，择一替换或保留原词条" % XTianqiJinran.wash_cfg("cands", 3)),
+				_row("本轮剩余 %d 次　·　一轮内所有可出词条必现 1 次" % XTianqiJinran.round_left(s, actor_id, slot)),
 				_row(marks_text(), XUiSkin.GOLD_LIGHT if full else XUiSkin.TEXT_2)]}],
 		"buttons": [{"id": "wash_slot", "text": "重洗", "primary": enough, "disabled": not enough}]}
 	for row in d.sections[1].rows:

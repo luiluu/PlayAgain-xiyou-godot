@@ -35,11 +35,11 @@ const PATH := "res://modes/xiyou/tianqi_data/brand.json"
 const META := "tianqi_brand"
 ## 玩家可见文字（交付单单列，合前过小A 文字审）。T140（Kyo 11-17、D174）：玩家看到的不用「境」「锚」作总称，说「加深」＋七段原名（守一～逆命）；
 ## 代码里 realm／立境 这些内部名不动。%s 依次是角色名、这一段的名字（stage_name）。
-const TEXT_BOTTLENECK := "%s 的烙印已到「%s」的极限，打赢心魔才能继续加深"
+const TEXT_BOTTLENECK := "%s 的烙印已到「%s」的极限，击败心魔后方可继续加深"
 const TEXT_NO_GAIN := "%s 的烙印已到「%s」的极限，本场未再加深。"
 const TEXT_GAIN := "烙印 %s"
 const TEXT_CARVE_WARN := ["一旦刻印，烙印只涨不降，不可逆转。", "刻印后首通守层者将加深烙印；不刻印则仅首领战受击积累烙印，上限 40%。"]
-const TEXT_RETREAT := ["\\C[6]烙印\\C[0]", "烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。", "未刻印的烙印最多加深至「铸骨」（40%），刻印后才能继续加深。"]
+const TEXT_RETREAT := ["\\C[6]烙印\\C[0]", "烙印随首领战加深；每次到达极限，击败心魔后方可继续加深。", "未刻印烙印上限为「铸骨」（40%），刻印后方可继续加深。"]
 
 ## T220（T073-e）翻开；false＝回退（关着每个入口都是「没有烙印」）
 static var ENABLED := true

@@ -104,13 +104,13 @@ static func _pos(label: String, text: String) -> String:
 
 static func _limit_line() -> String:
 	var l: Dictionary = data().get("limit", {})
-	return "每名角色：弱者最多 %d 卷，强者 %d 卷，超强者 %d 卷；已满需先以「%s」封卷（不占抽奖被动上限）" % [int(l.get(XTier.WEAK, 3)), int(l.get(XTier.STRONG, 2)), int(l.get(XTier.SUPER, 1)), forget_name()]
+	return "每名角色：弱者上限 %d 卷，强者 %d 卷，超强者 %d 卷；已满需先以「%s」封卷（不占抽奖被动上限）" % [int(l.get(XTier.WEAK, 3)), int(l.get(XTier.STRONG, 2)), int(l.get(XTier.SUPER, 1)), forget_name()]
 
 
 static func _source_line(sc: Dictionary) -> String:
 	var seg: Array = data().get("drop", {}).get("segments", [])[int(sc.segment) - 1]
 	var hi := "以上" if int(seg[1]) >= 99 else "～%d层" % int(seg[1])
-	return "炼狱、证道副本%d层%s的不朽存在通关后掉落，每个存档只掉一次" % [maxi(1, int(seg[0])), hi]
+	return "炼狱、证道副本第 %d 层%s不朽存在通关后掉落（单档限 1 次）" % [maxi(1, int(seg[0])), hi]
 
 
 ## 七卷的技能号、道具号、遗忘符：天启篇存档换成改写后的记录
@@ -163,7 +163,7 @@ static func _forget(base: Dictionary) -> Dictionary:
 	r.name = str(fg.get("name", "封卷"))
 	r.description = str(fg.get("desc", ""))
 	var note := "\n".join(["<quality:10>", "<ici:10>", "<Item 2530 Buy Price: 500>", "<CodexPowerForget>",
-		_pos("\\c[1]效果", "选择一名角色，封印一卷已学的号卷"), _pos("代价", "每次消耗1枚，号卷不返还"),
+		_pos("\\c[1]效果", "选择一名角色，封印一卷已学的号卷"), _pos("代价", "每次消耗 1 枚，号卷不返还"),
 		_pos("\\c[8]出处", "七雷所说的你要封上")])
 	r.note = note
 	r.meta = XTianqiSkills.parse_meta(note)

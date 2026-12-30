@@ -11,7 +11,7 @@
   "3": "无暴破甲与斩杀",
   "4": "元素共鸣与减益",
   "5": "普攻特化与战术回转",
-  "6": "厚血承伤与援护"
+  "6": "厚命承伤与援护"
  },
  "stages": {
   "trial": {"name": "试锋胚", "prefix": "试锋·", "level": 65, "quality": 6},
@@ -49,7 +49,7 @@
   },
   {
    "key": "lueyingren", "name": "掠影刃", "wtype": 1, "direction": 1, "base_id": 1368, "element": 1,
-   "desc": "主动攻击命中叠 1 层「急影」：每层敏捷 +3%、伤害 +4%，上限 4 层，持续至下回合末",
+   "desc": "主动攻击命中叠 1 层「急影」（上限 4 层，持续至下回合末）：每层行动速度 +3%、伤害 +4%",
    "effects": [
     {"code": "shadow_stack", "agi_pct": 3, "dmg_pct": 4, "max": 4}
    ]
@@ -70,7 +70,7 @@
   },
   {
    "key": "pocheng", "name": "破城", "wtype": 4, "direction": 2, "base_id": 1130, "element": 1,
-   "desc": "施放消耗不低于 20% 当前魔法或 35 TP 的技能时，无视目标 12% 防御（计入上限），本次伤害 +15%",
+   "desc": "施放消耗不低于 20% 当前魔法或 35 TP 技能时，无视目标 12% 双抗（计入上限），本次伤害 +15%",
    "effects": [
     {"code": "heavy_cost", "mp_pct": 20, "tp_cost": 35, "def_ignore": 12, "dmg_pct": 15}
    ]
@@ -84,14 +84,14 @@
   },
   {
    "key": "guanyue", "name": "贯岳", "wtype": 9, "direction": 2, "base_id": 1376, "element": 1,
-   "desc": "单段命中或蓄势后首次主动出手时，本次伤害 +18%，并无视目标 12% 防御（计入上限）",
+   "desc": "单段命中或蓄势后首次主动出手，本次伤害 +18%，无视目标 12% 双抗（计入上限）",
    "effects": [
     {"code": "pierce_peak", "dmg_pct": 18, "def_ignore": 12}
    ]
   },
   {
    "key": "dunfeng", "name": "钝锋", "wtype": 11, "direction": 3, "base_id": 1413, "element": 1,
-   "desc": "无法暴击，伤害攻击必定命中\n每 10% 暴击率转为 3% 伤害，上限 +25%",
+   "desc": "无法暴击，攻击必定命中\n每 10% 暴击率转为 3% 伤害（上限 +25%）",
    "effects": [
     {"code": "no_crit"},
     {"code": "sure_hit"},
@@ -100,7 +100,7 @@
   },
   {
    "key": "duanxi", "name": "断息", "wtype": 1, "direction": 3, "base_id": 1344, "element": 1,
-   "desc": "对生命低于 35% 的敌人伤害 +20%\n击倒敌人时回复 15% 最大魔法与 15 TP（每回合限 1 次）",
+   "desc": "目标生命低于 35% 时，伤害 +20%\n击倒敌人时回复 15% 最大魔法与 15 TP（每回合限 1 次）",
    "effects": [
     {"code": "execute_dmg", "below_pct": 35, "value": 20},
     {"code": "kill_restore", "mp_pct": 15, "tp": 15, "per_turn": 1}
@@ -108,7 +108,7 @@
   },
   {
    "key": "chentiejian", "name": "沉铁剑", "wtype": 2, "direction": 3, "base_id": 1415, "element": 1,
-   "desc": "无法暴击；每 10% 暴击率转为 3% 伤害，上限 +25%\n对生命低于 40% 的敌人额外无视 10% 防御（计入上限）",
+   "desc": "无法暴击；每 10% 暴击率转为 3% 伤害（上限 +25%）\n目标生命低于 40% 时，额外无视目标 10% 双抗（计入上限）",
    "effects": [
     {"code": "no_crit"},
     {"code": "crit_to_dmg", "per_crit": 10, "value": 3, "max": 25},
@@ -117,7 +117,7 @@
   },
   {
    "key": "kaitangfu", "name": "开膛斧", "wtype": 4, "direction": 3, "base_id": 1563, "element": 1,
-   "desc": "目标每损失 15% 生命，自身对其伤害 +4%，上限 +20%\n单次攻击击倒敌人后，下回合首次攻击无视目标 15% 防御（计入上限）",
+   "desc": "目标每损失 15% 生命，伤害 +4%（上限 +20%）\n单次攻击击倒敌人后，下回合首次攻击无视目标 15% 双抗（计入上限）",
    "effects": [
     {"code": "missing_hp_dmg", "step_pct": 15, "value": 4, "max": 20},
     {"code": "kill_next_def_ignore", "def_ignore": 15}
@@ -125,7 +125,7 @@
   },
   {
    "key": "yujinzhi", "name": "余烬枝", "wtype": 6, "direction": 4, "base_id": 1127, "element": 2,
-   "desc": "施加元素异常或持续伤害时，目标对应系抗性 −10%（持续 2 回合，不叠加）\n自身持续伤害 +15%",
+   "desc": "施加元素异常或持续伤害时，目标对应元素抗性 −10%（2 回合，不叠加）\n持续伤害 +15%",
    "effects": [
     {"code": "ailment_res_down", "value": 10, "turns": 2},
     {"code": "dot_dmg_bonus", "value": 15}
@@ -140,14 +140,14 @@
   },
   {
    "key": "ranshuang", "name": "燃霜", "wtype": 11, "direction": 4, "base_id": 1612, "element": 1,
-   "desc": "攻击附加火／冰双系取优判定，命中弱点系时本次伤害 +15%\n命中时 35% 概率附加 2 回合灼烧或冻伤（受目标火／冰抗性降低）",
+   "desc": "攻击按火／冰取优判定，命中弱点系时本次伤害 +15%\n命中 35% 概率附加灼烧或冻伤（2 回合，受目标火／冰抗性影响）",
    "effects": [
     {"code": "fire_ice_dual", "weak_dmg_pct": 15, "status_chance": 35, "status_turns": 2}
    ]
   },
   {
    "key": "qianzhenxia", "name": "千针匣", "wtype": 12, "direction": 4, "base_id": 1362, "element": 1,
-   "desc": "目标每有 1 种减益，对其伤害 +5%，至多 +20%\n技能命中时随机延长目标 1 个有时限的减益 1 回合（每目标每回合限 1 次）",
+   "desc": "目标每种减益，伤害 +5%（上限 +20%）\n技能命中随机延长目标 1 个限时减益 1 回合（每目标每回合限 1 次）",
    "effects": [
     {"code": "debuff_count_dmg", "per_debuff": 5, "max": 20},
     {"code": "extend_debuff", "turns": 1, "per_target_turn": 1}
@@ -163,14 +163,14 @@
   },
   {
    "key": "dianxingchong", "name": "点星铳", "wtype": 8, "direction": 5, "base_id": 1615, "element": 1,
-   "desc": "主动命中后为目标刻下「星标」（2 回合，不叠加）：全队攻击带标目标命中 +10%、暴击伤害 +15%",
+   "desc": "主动命中为目标附加「星标」（2 回合，不叠加）：全队攻击带标目标，命中 +10%、爆伤 +15%",
    "effects": [
     {"code": "star_mark", "turns": 2, "hit_pct": 10, "crit_dmg_pct": 15}
    ]
   },
   {
    "key": "wushenglu", "name": "无声录", "wtype": 10, "direction": 5, "base_id": 1411, "element": 7,
-   "desc": "处于沉默或执行普攻／防御时，为生命最低的 1 名队友回复 6% 最大生命与 8 TP\n主动普攻命中后回复自身 10% 最大魔法",
+   "desc": "沉默或普攻／防御时，为生命最低队友回复 6% 最大生命与 8 TP\n主动普攻命中，回复自身 10% 最大魔法",
    "effects": [
     {"code": "silent_aid", "hp_pct": 6, "tp": 8},
     {"code": "attack_mp_restore", "mp_pct": 10}
@@ -187,7 +187,7 @@
   },
   {
    "key": "yazhenqiang", "name": "压阵枪", "wtype": 9, "direction": 6, "base_id": 1089, "element": 1,
-   "desc": "最大生命 +10%；开战及每 3 回合开始获得 8% 最大生命护盾\n持盾时造成伤害 +12%",
+   "desc": "最大生命 +10%；开战及每 3 回合初获自身最大生命 8% 护盾\n持盾时，伤害 +12%",
    "effects": [
     {"code": "stat_rate", "param": 0, "value": 10},
     {"code": "periodic_shield", "every_turns": 3, "hp_pct": 8},
@@ -196,7 +196,7 @@
   },
   {
    "key": "chuanyunnu", "name": "穿云弩", "wtype": 7, "direction": 6, "base_id": 1408, "element": 1,
-   "desc": "受疗与护盾效果 +10%\n主动命中时附加当前护盾 25% 的稳定伤害（上限不超过自身主攻 50%）",
+   "desc": "受疗、护盾效果 +10%\n主动命中时附加当前护盾 25% 的稳定伤害（上限不超过自身主攻 50%）",
    "effects": [
     {"code": "heal_shield_taken", "value": 10},
     {"code": "shield_bonus_dmg", "shield_pct": 25, "atk_cap_pct": 50}
@@ -204,7 +204,7 @@
   },
   {
    "key": "zhenhaichu", "name": "镇海杵", "wtype": 3, "direction": 6, "base_id": 738, "element": 1,
-   "desc": "最大生命 +10%\n全队承受群体损血或机制扣血后，为全体队友施加自身 5% 最大生命护盾（每 2 回合限 1 次）",
+   "desc": "最大生命 +10%\n全队承受群体或机制生命损失后，为全队施加自身最大生命 5% 护盾（每 2 回合限 1 次）",
    "effects": [
     {"code": "stat_rate", "param": 0, "value": 10},
     {"code": "party_loss_shield", "hp_pct": 5, "cooldown": 2}
@@ -212,7 +212,7 @@
   },
   {
    "key": "tiebihuwan", "name": "铁壁护腕", "wtype": 5, "direction": 6, "base_id": 1370, "element": 1,
-   "desc": "物理防御与魔法防御 +10%\n受敌直接攻击时若生命高于 50%，自动反击造成普攻 80% 伤害并回复自身 5% 最大生命（每回合限 2 次，不触发回响）",
+   "desc": "物抗、魔抗 +10%\n生命高于 50% 时受敌直接攻击，反击造成普攻 80% 伤害并回复 5% 最大生命（每回合限 2 次，不触发回响）",
    "effects": [
     {"code": "stat_rate", "param": 3, "value": 10},
     {"code": "stat_rate", "param": 5, "value": 10},

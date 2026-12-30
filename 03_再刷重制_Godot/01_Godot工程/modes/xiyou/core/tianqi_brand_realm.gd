@@ -835,7 +835,7 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		line = XTianqiAttackLine.lianji_text(a)
 	elif tag == "daofa:fenshen":
 		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
-		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
+		line = "替身抵挡 1 次敌方单体技能（每场限 %d 次）" % cnt
 	elif tag == "daofa:lingtai":
 		var p := daofa_effective_pct(a, "lingtai", int(daofa_effect("lingtai").get("keep_tp_pct", 30)))
 		var cap := int(daofa_effect("lingtai").get("tp_cap", 50))
@@ -851,18 +851,18 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		line = "治疗效果 +%d%%" % p
 	elif tag == "daofa:jinshen":
 		var p := daofa_effective_pct(a, "jinshen", int(daofa_effect("jinshen").get("shield_in_pct", 20)))
-		line = "自身获得的护盾 +%d%%" % p
+		line = "自身所获护盾 +%d%%" % p
 	elif tag == "daofa:pojia":
 		var ef_pj := daofa_effect("pojia")
 		var p := daofa_effective_pct(a, "pojia", int(ef_pj.get("def_drop_pct", 10)))
 		var tr := int(ef_pj.get("turns", 2))
-		line = "攻击附加 %d 回合降防 %d%%（首领减半）" % [tr, p]
+		line = "攻击附加双抗 −%d%%（%d 回合，首领减半）" % [tr, p]
 	elif tag == "daofa:hufa":
 		var ef_hf := daofa_effect("hufa")
 		var p := -daofa_effective_pct(a, "hufa", int(ef_hf.get("taken_pct", -10)))
 		var thr := int(ef_hf.get("guard_hp_below_pct", 30))
 		var gcnt := int(ef_hf.get("guard_per_battle", 1))
-		line = "承伤 -%d%%，每场 %d 次替生命低于 %d%% 的队友挡下单体伤害" % [p, gcnt, thr] if gcnt > 0 else "承伤 -%d%%" % p
+		line = "承伤 −%d%%，替生命低于 %d%% 队友抵挡单体伤害（每场限 %d 次）" % [p, gcnt, thr] if gcnt > 0 else "承伤 -%d%%" % p
 	if line != "":
 		note = _daofa_desc_re.sub(note, "效果:%s size=" % line, false)
 	v.note = note

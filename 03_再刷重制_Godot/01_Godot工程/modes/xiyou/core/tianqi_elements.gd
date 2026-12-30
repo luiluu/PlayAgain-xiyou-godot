@@ -1311,7 +1311,7 @@ static func transfer_floor_line(s: XState, target_map_id: int) -> String:
 	var f := XDungeon.map_floor(target_map_id)
 	if f < 1 or f > 33:
 		return ""
-	return "第%d层元素  %s" % [f, format_profile_line(floor_deck(s, f))]
+	return "第 %d 层元素  %s" % [f, format_profile_line(floor_deck(s, f))]
 
 
 static func profile_tooltip(prof: Dictionary) -> String:
@@ -1321,13 +1321,13 @@ static func profile_tooltip(prof: Dictionary) -> String:
 	if int(prof.get("phase", 0)) > 0 and str(prof.get("source", "")) == "knight":
 		lines.append("当前阶段：第 %d 阶段" % int(prof.phase))
 	var fmt := func(arr: Array): return "、".join(arr.map(func(e): return element_name(int(e)))) if not arr.is_empty() else "无"
-	lines.append("弱点（+50%% / 转换书+25%%）：%s" % fmt.call(prof.get("weak", [])))
+	lines.append("弱点（+50%%／转换书 +25%%）：%s" % fmt.call(prof.get("weak", [])))
 	if EFFECT_RESIST:
 		lines.append("抗性（伤害、状态概率 −%d%%）：%s" % [roundi((1.0 - float(data().get("rates", {}).get("resist", 0.67))) * 100.0), fmt.call(prof.get("resist", []))])
 	else:
-		lines.append("抗性（-33%%）：%s" % fmt.call(prof.get("resist", [])))
+		lines.append("抗性（−33%%）：%s" % fmt.call(prof.get("resist", [])))
 	if EFFECT_RESIST and not ((prof.get("resist", []) as Array).is_empty() and (prof.get("immune", []) as Array).is_empty()):
-		lines.append("灼伤、冰冷、碎甲、麻痹等概率状态，触发概率随对应抗性降低。")
+		lines.append("灼烧、迟缓、碎甲、麻痹等概率状态，触发概率随对应抗性降低。")
 	lines.append("免疫（无效 0%%）：%s" % fmt.call(prof.get("immune", [])))
 	lines.append(XTianqiNature.FLOOR_HELP)  # T482：楼层免疫是伤害倍率 0，和角色属性（只挡元素效果）两回事
 	return "\n".join(lines)

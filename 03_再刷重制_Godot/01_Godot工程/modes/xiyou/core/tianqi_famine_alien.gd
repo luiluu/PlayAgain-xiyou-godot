@@ -220,7 +220,7 @@ static func ration_rate(logic) -> float:
 static func hunger_text(logic) -> String:
 	if not hungry(logic):
 		return "饥饿散去了。"
-	return "饥饿：技能消耗 ×%s，受到的回复 ×%s；不花资源的技能每次交口粮（最大 MP 的 %d%%）。" % [
+	return "饥饿：技能消耗 ×%s，受疗与回复 ×%s；零消耗技能每次交口粮（最大 MP 的 %d%%）。" % [
 		_num(cost_mult(logic)), _num(heal_mult(logic)), roundi(ration_rate(logic) * 100.0)]
 
 
@@ -536,9 +536,9 @@ static func battle_rules(logic) -> Array:
 				text = XTianqiBattleRules.tier_tail("我方 TP 获取倍率 ×%s。" % _num(tpm), idx, "回合末全队 TP %s%d。" % [M, int(ki.get("tp_drain", 10))], "每回合清空我方 TP。")
 			"overdraw":
 				var hp := _sum(logic, "overdraw", "hp_cost")
-				o["counter"] = "施技 %s%s 血" % [M, XTianqiBattleRules.pct(hp)]
+				o["counter"] = "施技 %s%s 生命" % [M, XTianqiBattleRules.pct(hp)]
 				o["tone"] = "warn"
-				text = XTianqiBattleRules.tier_tail("我方施放技能时额外失去 %s 当前生命。" % XTianqiBattleRules.pct(hp), idx, "改为按最大生命扣除。", "另扣 10% 当前 MP。")
+				text = XTianqiBattleRules.tier_tail("我方施放技能时额外失去 %s 当前生命。" % XTianqiBattleRules.pct(hp), idx, "改为按最大生命扣除。", "另耗 10% 当前 MP。")
 			"plunder":
 				var gold := 0
 				for e in f.units:

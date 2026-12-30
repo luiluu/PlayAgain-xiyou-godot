@@ -57,19 +57,19 @@
     },
     "hei": {
       "order": 3, "seal": "黑印", "name": "里·训练场「考场」", "map": 6, "pos": [21, 20, 8], "tone": [-33, -33, -33, 66],
-      "rule": "exam", "rule_name": "限时", "rule_text": "魔法、TP 不恢复；每回合全队合计只能放 5 个技能。",
+      "rule": "exam", "rule_name": "限时", "rule_text": "魔法、TP 不回复；每回合全队合计限施放 5 个技能。",
       "troops": [10, 11, 8],
       "boss": {"enemy": 8, "name": "【里】监考官", "boss_rate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}
     },
     "hui": {
       "order": 4, "seal": "灰印", "name": "里·勇者之塔「魔塔」", "map": 85, "pos": [15, 13, 8], "tone": [-11, -11, -11, 99],
-      "rule": "magic_tower", "rule_name": "魔塔", "rule_text": "没有暴击；每场战斗前三选一捡宝石，本次副本内累计。",
+      "rule": "magic_tower", "rule_name": "魔塔", "rule_text": "无法暴击；每战前 3 选 1 拾取宝石（本次副本内累计）。",
       "troops": [291, 297, 296],
       "boss": {"enemy": 335, "name": "【里】塔顶的魔王", "boss_rate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}
     },
     "xun": {
       "order": 5, "seal": "殉印", "name": "里·黑暗废墟「魂冢」", "map": 32, "pos": [31, 14, 8], "tone": [11, 11, 33, 66],
-      "rule": "sacrifice", "rule_name": "献祭", "rule_text": "每回合开始，生命最高的单位损失 10% 当前生命，它那一方本回合伤害 +10%。",
+      "rule": "sacrifice", "rule_name": "献祭", "rule_text": "回合初，生命最高单位损失 10% 当前生命，其所属一方本回合伤害 +10%。",
       "troops": [122, 123, 138],
       "boss": {"enemy": 128, "name": "【里】白衣的魂", "battler": "Tianqi_Qiyin_WhiteSoul", "boss_rate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}
     },
@@ -81,7 +81,7 @@
     },
     "mo": {
       "order": 7, "seal": "默印", "name": "祭坛深处「寂静」", "map": 54, "pos": [15, 4, 2], "tone": [-66, -66, -66, 99],
-      "rule": "silence", "rule_name": "寂静", "rule_text": "双数回合全场沉默，只能普攻、防御、用物品。",
+      "rule": "silence", "rule_name": "寂静", "rule_text": "偶数回合全场沉默，仅可普攻、防御、使用物品。",
       "troops": [216, 220, 217],
       "boss": {"enemy": 234, "name": "【里】守默者", "battler": "Tianqi_Qiyin_Silent", "boss_rate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}
     }

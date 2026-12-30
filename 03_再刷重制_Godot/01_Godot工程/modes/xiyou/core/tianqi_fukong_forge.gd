@@ -106,7 +106,7 @@ static func new_skills(a: XActor, had: Array) -> Array:
 ## 确认框（T930 第三节）：危险操作，默认停在最后一枚「取消」
 static func confirm(route: String) -> Dictionary:
 	return {"title": "为「%s」装入%s？" % [_core_name(), part_name(route)],
-		"body": "选定后不可更换。\n%s（红光）：升空俯冲，攒满龙气后一击倾泻。\n%s（异化）：施加「侵蚀」，引爆后可再次行动。\n装入后，芙空将切换为%s路线技能，法宝等级与词条保留。" \
+		"body": "选定后不可更换。\n%s（红光）：升空俯冲，积满龙气后一击倾泻。\n%s（异化）：施加「侵蚀」，引爆后可再次行动。\n装入后，芙空将切换为%s路线技能，法宝等级与词条保留。" \
 			% [part_name("red"), part_name("alien"), ROUTE_NAME[route]],
 		"buttons": ["确认", "取消"], "danger": true}
 

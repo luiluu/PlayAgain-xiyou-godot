@@ -32,7 +32,7 @@
       "passiveHarmRi",
       "ShieldEffect"
     ],
-    "aura_line": "法宝等级上限随楼层提升，可带1条法宝光环",
+    "aura_line": "法宝等级上限随楼层提升，可携 1 条法宝光环",
     "no_aura_line": "法宝等级上限随楼层提升，不可携带法宝光环",
     "items": [
       {"id": 4543, "element": 1, "effect_label": "物理伤害", "bonus_pct": 10, "main_stat": "atk", "no_aura": true, "req_level": 70, "buy_price": 300, "shop_stock": 1, "description": "系别法宝\n凝聚勇者之力的神剑，提升物理伤害。", "text_review": "pending"},
@@ -65,8 +65,8 @@
     "steady_final_pct": 8,
     "description": "神器\n凝神破虚，开战触发仙道形态，擅长精准破闪与开局爆发。",
     "state_name": "仙道·破虚",
-    "state_note": "前3回合最终伤害+20%、爆伤+25%；第4回合起转为常驻最终伤害+8%",
-    "effect_text": "开战触发仙道破虚（保留变身外观）：前3回合最终伤害+20%、爆伤+25%，第4回合起转为常驻最终伤害+8%",
+    "state_note": "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%",
+    "effect_text": "开战触发「仙道·破虚」（保留变身外观）：前 3 回合伤害 +20%、爆伤 +25%，第 4 回合起转为常驻伤害 +8%",
     "text_review": "pending"
   }
 }

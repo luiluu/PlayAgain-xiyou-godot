@@ -13,7 +13,7 @@
   "forget": {
     "_note": "权能遗忘符改名「封卷」，只在 difficulties 这几档的大厅特殊物品店上架",
     "name": "封卷",
-    "desc": "选择一名角色，封印一卷已学的号卷。每次消耗 1 枚，号卷不返还。",
+    "desc": "选择 1 名角色，封印 1 卷已习得号卷。每次消耗 1 枚，号卷不返还。",
     "difficulties": ["lianyu", "zhengdao"]
   },
   "chorus": {

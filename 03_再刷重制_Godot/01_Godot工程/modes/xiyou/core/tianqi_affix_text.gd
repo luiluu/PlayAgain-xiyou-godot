@@ -363,7 +363,7 @@ static func claim_robe_toast(item: Dictionary, s: XState) -> String:
 	if perfect_n > 0:
 		hi.append("%s词条 %d 条" % [grade_name("perfect"), perfect_n])
 	var tail := "，" + "、".join(PackedStringArray(hi)) if not hi.is_empty() else ""
-	return "获得 %s（%s·%d条随机词条%s）" % [str(item.get("name", "")), tn, (list as Array).size(), tail]
+	return "获得 %s（%s·%d 条随机词条%s）" % [str(item.get("name", "")), tn, (list as Array).size(), tail]
 
 
 static func _ici_color_css(code: int) -> String:
@@ -380,7 +380,7 @@ static func help_card_affix_rows(obj: Dictionary) -> Array:
 		return []
 	var list: Array = obj.get("tianqi_affixes", [])
 	var tn := tier_name(item_tier(obj))
-	var out := [["随机词条（%d条%s）" % [list.size(), "·" + tn if tn != "" else ""], 16, "#ffd65a", false, 0]]
+	var out := [["随机词条（%d 条%s）" % [list.size(), "·" + tn if tn != "" else ""], 16, "#ffd65a", false, 0]]
 	for a in list:
 		if not (a is Dictionary):
 			continue

@@ -91,20 +91,20 @@ const ENTRIES: Array = [
 	{
 		"kind": "armor", "id": 488, "mode": "recast", "skills": [463], "n": 1, "dmg_mult": 1.0,
 		"cast_skill_id": 452,
-		"fx": "格斗连技", "card": "「格斗连技」　升龙拳后追加释放 1 次碎骨腿",
-		"panel": "「格斗天王」　施放后追加释放 1 次碎骨腿",
+		"fx": "格斗连技", "card": "「格斗连技」　「升龙拳」后追加施放 1 次「碎骨腿」",
+		"panel": "「格斗天王」　施放后追加施放 1 次「碎骨腿」",
 		"legacy_keys": ["升龙拳"],
 	},
 	{
 		"kind": "armor", "id": 506, "mode": "apply_state", "skills": [459], "state_id": 43,
-		"fx": "猛烈震荡", "card": "「猛烈震荡」　猛击后对全体敌人施加猛击之伤（回合末伤害：自身物攻 ×7 − 目标物抗 ×2 ＋ 目标 15% 生命上限；对首领，生命部分每回合至多 5%）",
+		"fx": "猛烈震荡", "card": "「猛烈震荡」　「猛击」后对敌方全体施加「猛击之伤」（回合末伤害：自身物攻 ×7 − 目标物抗 ×2 ＋ 目标 15% 最大生命；对首领生命部分每回合上限 5%）",
 		"panel": "「猛烈之裤」　施放后对全体敌人施加猛击之伤（回合末伤害：自身物攻 ×7 − 目标物抗 ×2 ＋ 目标 15% 生命上限；对首领，生命部分每回合至多 5%）",
 		"legacy_keys": ["猛击"],
 	},
 	{
 		"kind": "weapon", "id": 196, "mode": "recast", "skills": [122], "n": 1, "dmg_mult": 1.0,
 		"cast_skill_id": 150,
-		"fx": "锋芒毕露", "card": "「锋芒毕露」　一闪后对全体敌人释放锋芒（物攻 ×1，并附回合末 3% 生命上限伤害）",
+		"fx": "锋芒毕露", "card": "「锋芒毕露」　「一闪」后对敌方全体施放「锋芒」（物攻 ×1，另附回合末 3% 最大生命伤害）",
 		"panel": "「锋芒」　施放后对全体敌人释放锋芒（物攻 ×1，并附回合末 3% 生命上限伤害）",
 		"legacy_keys": ["一闪"],
 	},
@@ -183,7 +183,7 @@ const ENTRIES: Array = [
 	{
 		"kind": "weapon", "id": 472, "mode": "recast", "skills": [2260], "n": 1, "dmg_mult": 1.0,
 		"grant_skill": 2260, "extra_chance": 0.3,
-		"fx": "乱披风斧法", "card": "「乱披风斧法」　装备可用狂风斧法（全体物攻 ×2，35 TP，3 回合冷却）；施放后必再施放 1 次，30% 概率再施放第 2 次",
+		"fx": "乱披风斧法", "card": "「乱披风斧法」　装备可用「狂风斧法」（全体物攻 ×2，35 TP，冷却 3 回合）；施放后必再施放 1 次，30% 概率再施放第 2 次",
 		"panel": "「传承:乱披风」　施放后必再施放 1 次，30% 概率再施放第 2 次",
 		"legacy_keys": ["狂风斧法", "乱披风斧法"],
 	},
@@ -505,6 +505,6 @@ static func skill_panel_rows(obj: Dictionary, actor) -> Array:
 		if has_equipped(actor, e):
 			out.append({"label": "附加", "text": str(e.panel), "color": XUiSkin.TEXT, "_kind": 2})
 	if BOMING_SKILLS.has(sid) and actor.skill_ids.has(JIUJIAN_FOLLOW_PASSIVE):
-		var txt := "「身醉心不醉／剑道魁首」　施放后追加 1 次半伤全体巨剑术" if actor.skill_ids.has(JIUJIAN_AOE_PASSIVE) else "「身醉心不醉」　施放后追加 1 次半伤巨剑术"
+		var txt := "「身醉心不醉／剑道魁首」　施放后追加 1 次「巨剑术」（全体，50% 伤害）" if actor.skill_ids.has(JIUJIAN_AOE_PASSIVE) else "「身醉心不醉」　施放后追加 1 次「巨剑术」（50% 伤害）"
 		out.append({"label": "附加", "text": txt, "color": XUiSkin.TEXT, "_kind": 2})
 	return out

@@ -4,7 +4,7 @@ extends RefCounted
 ## 只读状态，不参与结算。画面在 battle/boss_status_panel.gd。
 
 const LABELS := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
-const XPARAM := ["命中率", "闪避率", "暴击率", "暴击闪避", "魔法闪避", "魔法反射", "反击率", "生命再生", "魔法再生", "怒气再生"]
+const XPARAM := ["命中率", "闪避率", "暴击率", "暴击闪避", "魔法闪避", "魔法反射", "反击率", "生命再生", "魔法再生", "TP 回复"]
 const SPARAM := ["被锁定率", "防御效果", "恢复效果", "药理知识", "魔法消耗", "怒气充能", "物理承伤", "魔法承伤", "地形承伤", "经验获得"]
 const DEBUFF_TYPES := "^(?:减益|异常|削弱|持续伤害|debuff|毒|损伤|疾病|诅咒|暗黑|黑暗|沉默|封印|禁咒|睡眠|眩晕|麻痹|混乱|魅惑|愤怒|破甲|灼伤|冰冷|冰封撕裂)$"
 const BUFF_TYPES := "^(?:增益|强化|加成|buff|祝福|食物|合剂)$"
@@ -16,10 +16,10 @@ const ICON_DEBUFF_START := 48
 ## 【T279】战商档一句话提示；档名在 six_dim.json 的 ai_tier_names
 const TIER_HINTS := {
 	1: "全无章法，按本能随机出招",
-	2: "一半概率盯紧生命比例最低者",
-	3: "会避开免疫与重复控制，优先打弱点",
-	4: "专盯弱点与可斩杀目标，优先点治疗者",
-	5: "遇厚盾与护持会留天技，先铺垫再发力",
+	2: "50% 概率锁定生命比例最低目标",
+	3: "避开免疫与重复控制，优先攻击弱点",
+	4: "优先锁定弱点、可斩杀与治疗目标",
+	5: "遇厚盾或护持时保留天技，先铺垫再发力",
 }
 const IMMUNE_LINE := "免疫控制状态"
 
@@ -58,7 +58,7 @@ static func six_summary(b, logic = null) -> Dictionary:
 	var pct := XTianqiSixDim.resist_pct_of(six)
 	var immune := hard_immune(b)
 	var resist_line := XSkinSixDimRadar.resist_text(pct)
-	return {"six": six, "tier": tier, "tier_name": tname, "tier_line": "战商 %d 档·%s" % [tier, tname] if tname != "" else "战商 %d 档" % tier,
+	return {"six": six, "tier": tier, "tier_name": tname, "tier_line": "战商 %d 阶·%s" % [tier, tname] if tname != "" else "战商 %d 阶" % tier,
 		"wit_hint": str(TIER_HINTS.get(tier, "")), "resist_pct": pct, "resist_line": resist_line, "immune": immune,
 		"control_line": IMMUNE_LINE if immune else resist_line}
 
@@ -155,10 +155,10 @@ static func duration(turns, state: Dictionary) -> String:
 	var has_turns: bool = turns != null and is_finite(float(turns))
 	var timing := int(state.get("autoRemovalTiming", 0))
 	if int(state.get("id", 0)) != 0 and int(state.get("id", 0)) == XAlienBattle.corrosion_id():
-		return "%d回合" % maxi(1, ceili(float(turns) if has_turns else 0.0))
+		return "%d 回合" % maxi(1, ceili(float(turns) if has_turns else 0.0))
 	if timing > 0 and has_turns:
 		if float(turns) > 0.0:
-			return "%d回合" % ceili(float(turns))
+			return "%d 回合" % ceili(float(turns))
 		if float(turns) == 0.0:
 			return "行动后结束" if timing == 1 else "回合末结束"
 	if _regex("(?i)<Permanent>").search(str(state.get("note", ""))):

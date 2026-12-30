@@ -2066,7 +2066,7 @@ static func _build_skill_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 		lines.append("<%s>" % str(tg))
 	var eff := str(sp.get("effect_text", ""))
 	if eff != "":
-		lines.append("<pos=APs text=\\c[1]效果:%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
+		lines.append("<pos=APs text=\\c[1]效果：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
 	var obtain := str(sp.get("obtain_text", ""))
 	if obtain != "":
 		lines.append("<pos=APs text=\\c[1]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % obtain)
@@ -2097,9 +2097,9 @@ static func _build_item_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 	if is_banned:
 		lines.append("<pos=APs text=\\c[2]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
 	else:
-		lines.append("<pos=APs text=\\c[1]用法:使用后学会秘籍%s size=18 color=rgba(255,255,255,1) line=false align=0>" % _quote_name(sk_nm))
+		lines.append("<pos=APs text=\\c[1]用法：使用后习得秘籍%s size=18 color=rgba(255,255,255,1) line=false align=0>" % _quote_name(sk_nm))
 		if eff != "":
-			lines.append("<pos=APs text=\\c[1]效果:%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
+			lines.append("<pos=APs text=\\c[1]效果：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
 		var obtain := str(sp.get("obtain_text", ""))
 		if obtain != "":
 			lines.append("<pos=APs text=\\c[1]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % obtain)
@@ -2122,7 +2122,7 @@ static func _build_state_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 		traits.append({"code": 21, "dataId": i, "value": rate})
 	out["traits"] = traits
 	var fd := int(sp.get("final_dmg_pct", 8))
-	var sn := str(sp.get("state_note", "全属性+%d%%，伤害+%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
+	var sn := str(sp.get("state_note", "全属性 +%d%%，伤害 +%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
 	var note := "<BuffType:祝福>\n<StateNote>\n%s\n</StateNote>\n<passiveHarmRi:%d>" % [sn, fd]
 	out["note"] = note
 	out["meta"] = XTianqiSkills.parse_meta(note)
@@ -2295,7 +2295,7 @@ static func ev54_breaker_menu(s: XState) -> Array:
 		return []
 	var cands := XTianqiBreaker.upgrade_candidates(s)
 	var out := [
-		["铸造试锋胚（65级·传说）", ["craft"]],
+		["铸造试锋胚（65 级·传说）", ["craft"]],
 		["破印升阶（持有 %d 件试锋胚）" % cands.size(), ["upgrade"]],
 	]
 	if XTianqiBreaker.REFINE:
@@ -2453,11 +2453,11 @@ static func _run_ev54_breaker_craft(host, s: XState, face: String, face_idx: int
 		while true:
 			var wlabels := ws.map(func(w): return "%s（%s）" % [str(w.name), _breaker_wtype_name(int(w.wtype))])
 			wlabels.append("返回")
-			var wp: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>【%s】择一兵器铸造试锋胚（65级传说，5随机词条／1槽吸取）。" % [speaker, XTianqiBreaker.direction_name(dp + 1)]], wlabels, wlabels.size() - 1)
+			var wp: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>【%s】择一兵器铸造试锋胚（65级传说，5 条随机词条／1槽吸取）。" % [speaker, XTianqiBreaker.direction_name(dp + 1)]], wlabels, wlabels.size() - 1)
 			if wp < 0 or wp >= ws.size():
 				break
 			var w: Dictionary = ws[wp]
-			var info := "\\n<%s>试锋·%s（%s｜65级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
+			var info := "\\n<%s>试锋·%s（%s｜65 级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
 			var cf: int = await host.show_text_with_choices(face, face_idx, [info], ["确认铸造", "返回"], 1)
 			if cf == 0:
 				var res := XTianqiBreaker.craft_trial(s, str(w.key))
@@ -2487,7 +2487,7 @@ static func _run_ev54_breaker_upgrade(host, s: XState, face: String, face_idx: i
 			return
 		var it: Dictionary = cands[pick].item
 		var w := XTianqiBreaker.weapon(str(XTianqiBreaker.mark_of(it).get("key", "")))
-		var preview := "\\n<%s>【%s】→【%s】（75级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
+		var preview := "\\n<%s>【%s】→【%s】（75 级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
 		var cf: int = await host.show_text_with_choices(face, face_idx, [preview], ["确认破印升阶", "返回"], 1)
 		if cf == 0:
 			var res := XTianqiBreaker.upgrade(s, it)

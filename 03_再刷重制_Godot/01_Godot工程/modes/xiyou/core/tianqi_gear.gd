@@ -39,10 +39,10 @@ const GRANTS := {MOLEI: [[2797, 0], [6242, MOLEI_AWAKEN]], ITACHI: [[7475, 0]]}
 ## 软绑定被动在天启篇的技能视图（占位数值：Kyo 数值规则，整数、不带 4）
 const SOFT_PASSIVES := {
 	6242: {"name": "嘤雄", "skills": [3518, 4774, 4775], "rate": 100,
-		"text": "茉蕾的「一袋米扛几楼」和「一桶油喝几斤」额外增加三段伤害，伤害+%d%%",
+		"text": "茉蕾「一袋米扛几楼」「一桶油喝几斤」追加 3 段，伤害 +%d%%",
 		"desc": "嘤嘤怪的力量已经化为茉蕾自己的本事。"},
 	7475: {"name": "", "skills": [7465, 7466, 7467, 7471, 7472, 7473], "rate": 100,
-		"text": "独特技能增伤+%d%%", "desc": ""},
+		"text": "独特技能伤害 +%d%%", "desc": ""},
 }
 
 
@@ -458,7 +458,7 @@ static func crown_bonus(b: float) -> float:
 ## 说明行后缀：成长到了表上限（且楼层已放开到表上限）时「（已达上限）」；key 是 artifact_cap 里的键。
 ## 楼层夹阶（实阶高过 floor(最高层÷3)）不算「已达上限」，说明改走 floor_locked 那一行（T678 R1 P3-1）
 const CAP_TEXT := "（已达上限）"
-const FLOOR_LOCK_TEXT := "达到更高楼层可解锁生效阶数，已攒层数会保留"
+const FLOOR_LOCK_TEXT := "更高楼层解锁生效阶数，已累计层数保留"
 static func cap_note(key: String, raw: float) -> String:
 	if not cap_on():
 		return ""
@@ -1211,7 +1211,7 @@ static func _rewrite_efabao_note(src_note: String, sp: Dictionary, elem: int, pc
 		add_lines.append("<kms_shop_stock: %d, 0>" % int(sp.shop_stock))
 	var lbl := str(sp.get("effect_label", ""))
 	if lbl != "":
-		add_lines.append("<pos=APs text=\\c[1]特效：%s+%d%% size=18 color=rgba(255,255,255,1) line=false align=0>" % [lbl, pct])
+		add_lines.append("<pos=APs text=\\c[1]特效：%s +%d%% size=18 color=rgba(255,255,255,1) line=false align=0>" % [lbl, pct])
 	var no_aura := apply_c and bool(sp.get("no_aura", false))
 	var aura_line := str(ef.get("no_aura_line", "")) if no_aura else str(ef.get("aura_line", ""))
 	if aura_line != "":
@@ -1686,7 +1686,7 @@ static func _build_xiandao_armor_note(cfg: Dictionary) -> String:
 		"<quality:10>",
 		"<ici:10>",
 		"<pos=APs text=等级需求:%d size=18 color=rgba(255,255,255,1) line=false align=0>" % req,
-		"<pos=APs text=命中+%d%%、暴击+%d%% size=18 color=rgba(255,255,255,1) line=false align=0>" % [hit_p, cri_p],
+		"<pos=APs text=命中 +%d%%、暴击率 +%d%% size=18 color=rgba(255,255,255,1) line=false align=0>" % [hit_p, cri_p],
 		"<pos=APs text=\\c[1]特效：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff,
 		"<SvPngFd: 3>",
 		"<StartPushState%d: 100%%>" % XIANDAO_STATE_ID,

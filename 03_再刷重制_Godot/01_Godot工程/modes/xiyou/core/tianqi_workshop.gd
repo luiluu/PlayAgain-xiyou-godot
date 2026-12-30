@@ -673,7 +673,7 @@ static func _run_manager(host, s: XState, cur_map: int) -> void:
 	var rdy := ready_count(s)
 	var empties := empty_slots(s, cur_map).size()
 	var first_label := "一键收货（可取 %d 份）" % rdy if rdy > 0 else "查看各坊炉火"
-	var bulk_label := "一键投料（空炉 %d 座）" % empties if empties > 0 else "一键投料（没有空炉）"
+	var bulk_label := "一键投料（空炉 %d 座）" % empties if empties > 0 else "一键投料（无空炉）"
 	var opts := [
 		[first_label, ["all"]],
 		[bulk_label, ["bulk"]],
@@ -735,7 +735,7 @@ static func _run_manager_bulk(host, s: XState, cur_map: int) -> void:
 		for rk in slice:
 			var r: Dictionary = RECIPES[str(rk)]
 			var can_n := max_affordable(s, str(rk), max_cap)
-			var tail := "够 %d 份" % can_n if can_n > 0 else "料不够"
+			var tail := "可炼 %d 份" % can_n if can_n > 0 else "料不够"
 			labels.append("%s（%s，%s）" % [str(r.label), _inputs_text(r), tail])
 			actions.append(["bulk", str(rk)])
 		if keys.size() > per_page:

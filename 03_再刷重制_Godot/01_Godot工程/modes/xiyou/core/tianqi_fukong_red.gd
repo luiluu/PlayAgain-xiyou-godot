@@ -17,7 +17,7 @@ extends RefCounted
 # ---- 号段（协调 12-01 分配：红光路状态 11506～11515、隐藏技能 11551～11559；咩咩子 11520～11529／11600～11629 状态、11560～11569 技能） ----
 
 const ST_AIRBORNE := 11506      # 滞空（闪避+25%；爆伤、不被反击、受全体招−30% 在伤害钩子里）
-const ST_RED_ACTIVE := 11507    # 红光活性（速度+20%、攻击+15%、暴击率+15%、免疫属性异常；爆伤+30% 在伤害钩子里）
+const ST_RED_ACTIVE := 11507    # 红光活性（行动速度 +20%、物攻 +15%、暴击率+15%、免疫属性异常；爆伤+30% 在伤害钩子里）
 const ST_SCORCH := 11508        # 龙气焦土（敌人身上，2 回合：行动前受火焰伤害）
 const ST_OVERLOAD := 11509      # 龙气过载（自己，2 回合：下一招伤害招伤害+60%）
 const ST_FREE_ULT := 11510      # 彗星待发（不灭红光：下一次奥义·赤红彗星不要龙气、无视冷却）
@@ -145,7 +145,7 @@ static func _text(t: String) -> Dictionary:
 ## 隐藏内部技能规格（格式同 XTianqiFukong._skill_specs）
 static func hidden_specs() -> Dictionary:
 	return {
-		SK_AFTERSHOCK: ["龙气余震", true, 2, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 881, 697, ["目标：敌方全体", "伤害：火焰，攻击力60%"]],
+		SK_AFTERSHOCK: ["龙气余震", true, 2, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 881, 697, ["目标：敌方全体", "伤害：火焰，物攻 ×60%"]],
 		SK_DIVE_SPLASH: ["俯冲波及", true, 1, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 512, 697, ["目标：敌方单体", "伤害：火焰，攻击×1"]],
 		SK_SCORCH_TICK: ["龙气焦土", true, 1, 0, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击力50%"]],
 	}
@@ -523,7 +523,7 @@ static func _derived(logic, u, sid: int, target, source: String) -> Array:
 
 # ---- 免死与危机暴走 ----
 
-## 不灭红光（55 级）：每场 1 次，有龙气时受到致命伤害 → 消耗全部龙气，保留 1 点生命，进入滞空；下一发奥义免龙气、无视冷却
+## 不灭红光（55 级）：每场 1 次，持龙气受致命伤时（每场限 1 次） → 消耗全部龙气，保留 1 点生命，进入滞空；下一发奥义免龙气、无视冷却
 static func hp_damage(logic, u, t, value: float) -> float:
 	if not is_red(t) or not t.is_alive() or not _knows(t, P_IMMORTAL):
 		return value

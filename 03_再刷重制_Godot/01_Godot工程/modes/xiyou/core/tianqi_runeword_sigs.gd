@@ -259,7 +259,7 @@ static func rope_skill() -> Dictionary:
 			"id": ROPE_SKILL_ID,
 			"name": "捆仙绳",
 			"iconIndex": icon,
-			"description": "符文之语·捆仙绳：每场限1次，单体束缚目标1回合（对首领改为敏捷-20%，1回合）",
+			"description": "符文之语·捆仙绳：单体束缚目标 1 回合（对首领改为行动速度 −20%，1 回合；每场限 1 次）",
 			"stypeId": 1,
 			"scope": 1,
 			"occasion": 1,

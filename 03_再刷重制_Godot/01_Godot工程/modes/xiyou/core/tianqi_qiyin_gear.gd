@@ -40,7 +40,7 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 		return []
 	var q = obj.get("qiyin", null)
 	if q is Dictionary and "yifaruhun" in [str(q.get("weapon", "")), str(q.get("key", ""))]:
-		return ["· 一发入魂：消耗全部剩余魔法，按最大魔法每 10% 计，伤害 +5%。"]
+		return ["· 一发入魂：消耗全部剩余魔法，每消耗最大魔法 10%，伤害 +5%。"]
 	return []
 
 

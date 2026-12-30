@@ -646,7 +646,7 @@ func _difficulty_card(d: Dictionary) -> Button:
 	line.color = Color(XUiSkin.LINE, 0.42)
 	b.add_child(_at(line, Vector2(16, 244), Vector2(w - 32, 1)))
 	b.add_child(_at(_label("随机阵容", "body", XUiSkin.fs(15), XUiSkin.GOLD), Vector2(16, 254)))
-	# 每行：小字名＋一行值（值都短，不换行；名为空时单行直接显示规则句，如 super_cap=0「无法获得超强者」）；证道「超强者最多上阵」下面再加一行小注（助力位），整块不出卡底（T102 截图修：原来长值换行压到下一行、出卡底）
+	# 每行：小字名＋一行值（值都短，不换行；名为空时单行直接显示规则句，如 super_cap=0「无法获得超强者」）；证道「超强者上阵上限」下面再加一行小注（助力位），整块不出卡底（T102 截图修：原来长值换行压到下一行、出卡底）
 	var y := 280.0
 	for row in _rule_rows(d):
 		if str(row[0]).is_empty():
@@ -676,9 +676,9 @@ static func _rule_rows(d: Dictionary) -> Array:
 		if (d.get("pool", []) as Array).has(t):
 			tiers.append(t)
 	var super_cap := int(d.get("super_cap", 0))
-	var cap: Array = ["", "无法获得超强者"] if super_cap <= 0 else ["超强者最多上阵", "%d 名" % super_cap]
+	var cap: Array = ["", "无法获得超强者"] if super_cap <= 0 else ["超强者上阵上限", "%d 名" % super_cap]
 	if super_cap > 0 and XTianqi.HELPER_RULES and bool(d.get("helper_super", false)):
-		cap.append("助力位可再放 1 名超强者")
+		cap.append("助力位可另置 1 名超强者")
 	return [["能抽到", " · ".join(tiers)], cap]
 
 
@@ -778,9 +778,9 @@ func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable, on_f
 	cnt.name = "LineupCount"
 	stage.add_child(_at(cnt, Vector2(x0, 540)))
 	var rule := "%s：无法获得超强者" % str(d.get("name", "")) if super_cap <= 0 \
-		else "%s：同一场最多上阵 %d 名超强者" % [str(d.get("name", "")), super_cap]
+		else "%s：单场限上阵 %d 名超强者" % [str(d.get("name", "")), super_cap]
 	if super_cap > 0 and XTianqi.HELPER_RULES and bool(d.get("helper_super", false)):
-		rule += "；助力位可再放 1 名超强者"
+		rule += "；助力位可另置 1 名超强者"
 	var rl := _label(rule, "body", XUiSkin.fs(15), XUiSkin.TEXT_2)
 	rl.name = "LineupRule"
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

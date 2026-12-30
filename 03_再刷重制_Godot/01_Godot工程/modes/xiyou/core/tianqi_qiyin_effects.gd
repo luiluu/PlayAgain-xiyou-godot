@@ -207,9 +207,9 @@ static func gear_effects(a) -> Array:
 static var ZHIGE_T838 := true
 const ZHIGE_KEY := "zhige"
 const ZHIGE_T838_FX := {
-	"hit_count_burst": {"bonus_hits": 1, "text": "本场每累计 10 段，下次行动对敌方全体各追 1 段"},
+	"hit_count_burst": {"bonus_hits": 1, "text": "本场每累计 10 段，下次行动对敌方全体各追加 1 段"},
 	"extra_hits": null,
-	"combo_hit_ramp_pct": {"value": 1, "per_seg": true, "text": "同一次行动里每多打一段，后面的段伤害 +1%"},
+	"combo_hit_ramp_pct": {"value": 1, "per_seg": true, "text": "同次行动每多 1 段，后续段伤害 +1%"},
 }
 
 

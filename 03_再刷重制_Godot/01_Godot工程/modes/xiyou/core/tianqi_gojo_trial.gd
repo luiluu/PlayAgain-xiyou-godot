@@ -727,12 +727,12 @@ static func patch_skills(t: Array) -> void:
 			return
 	# 名字、借图标和动画的原技能（甚尔、宿傩）、范围（1 敌单体、11 自己）、伤害类型（0 无、1 伤害）、说明
 	var defs := {
-		SPEAR: ["天逆鉾", 10219, 1, 1, "强制解除术式：无下限挡不住；命中打掉1个印"],
+		SPEAR: ["天逆鉾", 10219, 1, 1, "强制解除术式：无下限挡不住；命中消除 1 层印"],
 		CLOUD: ["游云", 10216, 1, 1, "三节棍连打"],
 		SOUL: ["释魂刀", 10218, 1, 1, "斩向灵魂的一刀"],
 		DISMANTLE: ["解", 10229, 1, 1, "无形的斩击"],
 		CLEAVE: ["捌", 10230, 1, 1, "按对象的强度调整的斩击"],
-		SHRINE: ["领域展开「伏魔御厨子」", 10231, 11, 0, "展开3回合：每回合结束对%s必中斩击" % XTextFix.actor_name(XGojo.ACTOR, "五条悟")],
+		SHRINE: ["领域展开「伏魔御厨子」", 10231, 11, 0, "展开 3 回合：回合末对%s必中斩击" % XTextFix.actor_name(XGojo.ACTOR, "五条悟")],
 		SLASH: ["御厨子·斩击", 10237, 1, 1, "领域的必中斩击"],
 		FUGA: ["神灶：开", 10233, 1, 1, "领域消散后的烈焰之矢"],
 	}
@@ -772,7 +772,7 @@ static func patch_states(t: Array) -> void:
 	for id in range(FIRST_STATE, LAST_STATE + 1):
 		if not XGojo._free(t, id, "状态"):
 			return
-	var defs := {ST_SHRINE: ["伏魔御厨子", "领域展开中：每回合结束对%s必中斩击。" % XTextFix.actor_name(XGojo.ACTOR, "五条悟"), 10231], ST_CLASH: ["领域对拼", "双方领域的必中效果互相抵消。", 0]}
+	var defs := {ST_SHRINE: ["伏魔御厨子", "领域展开中：回合末对%s必中斩击。" % XTextFix.actor_name(XGojo.ACTOR, "五条悟"), 10231], ST_CLASH: ["领域对拼", "双方领域的必中效果互相抵消。", 0]}
 	for id in defs:
 		var d: Array = defs[id]
 		var r: Dictionary = (t[2640] as Dictionary).duplicate(true)  # 同 XGojo：宿傩「看破·一」，没有特性、战斗结束去掉的显示状态

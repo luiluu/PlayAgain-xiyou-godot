@@ -581,13 +581,13 @@ static func battle_rules(logic) -> Array:
 				if n <= 1:
 					o["tone"] = "warn"
 					o["priority"] = 10
-				text = XTianqiBattleRules.tier_tail("倒数归零时，立刻带走我方生命比例最低者。", idx, "敲响时我方全体生命 %s%s。" % [M, XTianqiBattleRules.pct(float(ki.get("toll_loss", 0.2)))], "当回合无法复活。")
+				text = XTianqiBattleRules.tier_tail("倒数归零时，令我方生命比例最低者立即倒下。", idx, "敲响时我方全体生命 %s%s。" % [M, XTianqiBattleRules.pct(float(ki.get("toll_loss", 0.2)))], "当回合无法复活。")
 			"captain":
 				o["counter"] = "禁逃跑"
 				o["tone"] = "warn"
 				o["priority"] = 20
 				text = XTianqiBattleRules.tier_tail("本场逃跑必定失败；我方即死免疫与保命效果有 %s 概率失效。" % XTianqiBattleRules.pct(float(ki.fail[idx])),
-					idx, "「死期」改为行动后立刻结算。", "宣判间隔 %s1 回合。" % M)
+					idx, "「死期」改为行动后立即结算。", "宣判间隔 %s1 回合。" % M)
 			"reaper":
 				if idx >= 2:
 					o["counter"] = "禁复活"

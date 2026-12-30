@@ -18,7 +18,7 @@ const ST_EROSION_2 := 11531      # 侵蚀·二
 const ST_EROSION_3 := 11532      # 侵蚀·三
 const ST_EROSION_4 := 11533      # 侵蚀·四
 const ST_EROSION_5 := 11534      # 侵蚀·五
-const ST_PULSE := 11535          # 脉动（速度+30%，持续 3 回合：进入那回合算第 1 回合）
+const ST_PULSE := 11535          # 脉动（行动速度 +30%，持续 3 回合：进入那回合算第 1 回合）
 const STATE_IDS := [ST_EROSION_1, ST_EROSION_2, ST_EROSION_3, ST_EROSION_4, ST_EROSION_5, ST_PULSE]
 const CN_NUM := ["", "一", "二", "三", "四", "五"]
 
@@ -371,7 +371,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.iconIndex = 615
 		buff_type = "祝福"
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": PULSE_AGI_RATE}]
-		desc = "速度+30%；多段招每段无视15%物抗；翼刃连刺变为5段；共生吸气给的暴击伤害加成随脉动结束。持续3回合（进入那回合算第1回合）。"
+		desc = "行动速度 +30%；多段招每段无视15%物抗；翼刃连刺变为5段；共生吸气给的暴击伤害加成随脉动结束。持续3回合（进入那回合算第1回合）。"
 	r.note = "<BuffType:%s>\n<StateNote>%s</StateNote>" % [buff_type, desc]
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	r.erase("yep")

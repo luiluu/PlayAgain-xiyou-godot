@@ -378,7 +378,7 @@ static func stat_row(k: String, v: float) -> Array:
 		"wt": return ["持械", "%s伤害 %s" % ["任意武器" if sub == "0" else str(XDB.system().weaponTypes[int(sub)]), _pct(v)]]
 		"cri": return ["暴击率", "%s %s" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, _skill(int(sub)) if sub.is_valid_int() else sub), _pct(v)]]
 		"flat": return ["承伤", "每段%s %s" % ["" if sub == "" else _element(int(sub)) + "伤害", ("−" if v >= 0.0 else "+") + _n(absf(v))]]
-		"pen": return ["破防", "无视防御 %s%%" % _n(v * 100.0) if sub == "all" else "%s伤害无视防御 %s%%" % [_element(int(sub)), _n(v * 100.0)]]
+		"pen": return ["破防", "无视双抗 %s%%" % _n(v * 100.0) if sub == "all" else "%s伤害无视双抗 %s%%" % [_element(int(sub)), _n(v * 100.0)]]
 		"use": return ["消耗", "%s −%s%%" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, sub), _n(v * 100.0)]]
 		"hits": return ["攻击速度", _pct(v)]
 		"act": return ["再动", _pct(v)]
@@ -493,7 +493,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 		if fam2 == "el":
 			merged[g] = ["增伤", "、".join(PackedStringArray(ids.map(func(e): return _element(e)))) + " " + _pct(float(g.get_slice("|", 1)) / 100.0)]
 		elif fam2 == "pen":
-			merged[g] = ["破防", "%s无视防御 %s%%" % ["" if ids.size() >= 8 else "、".join(PackedStringArray(ids.map(func(e): return _element(e)))) + "伤害", g.get_slice("|", 1)]]
+			merged[g] = ["破防", "%s无视双抗 %s%%" % ["" if ids.size() >= 8 else "、".join(PackedStringArray(ids.map(func(e): return _element(e)))) + "伤害", g.get_slice("|", 1)]]
 		else:
 			var nms := []
 			for id in ids:
@@ -700,7 +700,7 @@ static func attack_rows(note: String, actor) -> Array:
 				pct /= XTianqiNoX6.enemy_unit()
 			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
 			if XTianqiAffixBattle.WEAPON_STEAL_SKILLS.has(sid):
-				steal_txt += "，每段至多回复最大生命的 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
+				steal_txt += "，每段上限回复最大生命 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
 			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
@@ -739,7 +739,7 @@ static func rule_rows(v: Dictionary) -> Array:
 			52: at.append(str(sys.armorTypes[id]))
 			53:
 				if id > 0 and id < sys.equipTypes.size() and str(sys.equipTypes[id]) != "":
-					out.append({"label": "限制", "text": "穿着时不能更换" + str(sys.equipTypes[id]), "color": XUiSkin.TEXT})
+					out.append({"label": "限制", "text": "装备期间不可更换" + str(sys.equipTypes[id]), "color": XUiSkin.TEXT})
 			54:
 				if id > 0 and id < sys.equipTypes.size() and str(sys.equipTypes[id]) != "":
 					seal.append(str(sys.equipTypes[id]))
@@ -1213,7 +1213,7 @@ const STATE_NOTE_KEEP := {
 	10: ["受到伤害醒来"], 107: ["受到伤害醒来"], 2507: ["受到伤害醒来"], 1119: ["受到伤害小概率醒来"], 1129: ["受到伤害小概率醒来"],
 	119: ["施放后第 2 个回合额外行动 1 次"], 902: ["另回复施加者魔法攻击×10的生命（浮动±20%）"], 1038: ["封印头盔、护甲、裤子和鞋子"], 1045: ["持续5次行动"],
 	1099: ["每场一次"], 1178: ["每场一次"], 1302: ["每有一名存活队友，承伤 −4%（最多 −13%）", "抢先出手"], 1828: ["反弹受到伤害的30%（首领减半）"],
-	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%", "持续两个自然回合"], 2680: ["本回合没有剩余充能", "只能防御"],
+	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%", "持续 2 整回合"], 2680: ["本回合没有剩余充能", "只能防御"],
 	2560: ["触发一次"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
 	2771: ["与界王拳、其他形态不叠加"], 2772: ["与界王拳、其他形态不叠加"], 2773: ["与界王拳、其他形态不叠加"], 2774: ["与界王拳、其他形态不叠加", "战斗结束时倒下"],
 }
@@ -1274,7 +1274,7 @@ static func state_text(st: Dictionary, holder: XBattler = null, target := "") ->
 			return s_txt
 		if s_txt == "" or a_txt == "":
 			return s_txt if s_txt != "" else a_txt
-		return "自己 %s，队友 %s" % [s_txt, a_txt]
+		return "自身 %s，队友 %s" % [s_txt, a_txt]
 	var id0 := int(st.get("id", 0))
 	var eff_target := "" if holder != null else target
 	if not is_same(st, XDB.rec("States", id0)):  # 破甲·真气换过倍率的视图：每人不同，现算
@@ -1314,7 +1314,7 @@ static func _state_text_now(st: Dictionary, holder: XBattler, target := "") -> S
 	if enemy and not _foe_elem_live(holder, id) and _is_elem_rate_only_state(st):
 		return ""
 	if _dead_spbst(st) or not _has_complex_program(st) and not _has_script(st) and _rx(_STAT_CLAIM).search(note) != null:
-		return "没有数值效果"  # 说明写了加减属性，数据里却没有一处生效（如冰冷 IV「敏捷-15」）：照写就是假数
+		return "无数值效果"  # 说明写了加减属性，数据里却没有一处生效（如冰冷 IV「敏捷-15」）：照写就是假数
 	return _clean(note)
 
 
@@ -1374,7 +1374,7 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 		return ""
 	var id := int(st.get("id", 0))
 	if not XTianqiCombat.HEAL_REC_UNIFY and not XTianqiSkills.heal_cut_cfg(id).is_empty():
-		return "没有数值效果"
+		return "无数值效果"
 	var elem_dt := XTianqiElementEffects.state_detail(id)
 	if elem_dt != "":
 		return _clean(elem_dt)
@@ -1431,13 +1431,13 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 		if holder != null and holder.state_ids.has(id):
 			var cur := XTianqiSkills.heal_cut_pct(holder, id)
 			if int(holder.state_turns.get(id, 1)) > 1:
-				return "当前受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
+				return "当前受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
 			return "当前受疗 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, step, cap]
 		return "受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
 	if _is_erudition_1450(st):
-		return "非必中技能命中后，每有 150,000 最大魔法追加 1 段（上限 10 段），每段为该次伤害的 80%～120%"
+		return "非必中技能命中后，每有 150,000 最大魔法追加 1 段（上限 10 段），每段为此次伤害 80%～120%"
 	var segs := []
 	var sh := _state_shield_text(st)
 	if sh != "":
@@ -1464,7 +1464,7 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 						back = "，回复 %s 点生命" % _n(float(step.amount))
 					elif step.has("rate"):
 						back = "，回复 %s%% 生命" % _n(float(step.rate) * 100.0)
-			_add_new(segs, ("受到致命伤害时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受到致命伤害时立即复活") + ("一次" if one and not STATE_NOTE_KEEP.get(id, []).has("每场一次") and e.get("steps", []).any(func(x): return str(x.get("do", "")) == "remove_self" or str(x.get("do", "")) == "remove_state" and int(x.get("id", 0)) == id) else "") + back)
+			_add_new(segs, ("受致命伤时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受致命伤时立即复活") + ("一次" if one and not STATE_NOTE_KEEP.get(id, []).has("每场一次") and e.get("steps", []).any(func(x): return str(x.get("do", "")) == "remove_self" or str(x.get("do", "")) == "remove_state" and int(x.get("id", 0)) == id) else "") + back)
 		elif op == "mul" and str(e.get("phase", "")) == "confirm" and e.has("k"):
 			if not live_row.is_empty() and float(e.k) > 1.0:
 				if not live_done:
@@ -2838,7 +2838,7 @@ static func skill_pool_rows(obj: Dictionary, st: Dictionary, own: Array) -> Arra
 	var names := own.filter(func(it): return _cap_field(str(it.get("key", ""))) == "skill_pct").map(func(it): return str(it.name))
 	if names.size() < 2:
 		return []
-	return [{"label": "附加", "text": "%s合计最多 +%s%%" % ["、".join(PackedStringArray(names)), _n(cap * 100.0)], "color": XUiSkin.TEXT}]
+	return [{"label": "附加", "text": "%s合计上限 +%s%%" % ["、".join(PackedStringArray(names)), _n(cap * 100.0)], "color": XUiSkin.TEXT}]
 
 
 ## 同一句只写一遍；连着几行同名目只第一行写
