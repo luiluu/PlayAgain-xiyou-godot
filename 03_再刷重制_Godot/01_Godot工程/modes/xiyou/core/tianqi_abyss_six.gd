@@ -135,7 +135,7 @@ static func item_rec(id: int, src: Dictionary) -> Dictionary:
 		var price := int(data().price[part])
 		lines.append("<item %d Buy Price: %d>" % [int(data().price.item), price])
 		out["_tq_price_ver"] = "abyss6_%d" % price
-		var scope := ("追加段与招式增伤仅对「%s」生效，未学此招也可先修" if part == "boost" else "仅对「%s」生效，未学此招也可先修") % move
+		var scope := ("追加段与招式增伤仅对「%s」生效，未习得该技能也可先修" if part == "boost" else "仅对「%s」生效，未习得该技能也可先修") % move
 		out.description = "占 1 个秘籍格；%s。" % scope
 		help = ["用法：使用后学会被动「%s」，占 1 个秘籍格" % str(XDB.rec("Skills", int(art[part][1])).get("name", "")), "适用：" + scope,
 			"获得：人族首领「深渊秘传」（第 %d 层起）" % int(art.floor)]

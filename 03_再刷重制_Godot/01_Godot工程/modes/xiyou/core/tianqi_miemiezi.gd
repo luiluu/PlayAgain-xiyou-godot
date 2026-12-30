@@ -394,7 +394,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.iconIndex = 622
 		buff_type = "减益"
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": SOFT_DEF_RATE}, {"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": SOFT_AGI_RATE}]
-		desc = "物抗 −20%、行动速度 +30%；重新长成黑刺时结束，最多2回合。"
+		desc = "物抗 −20%、行动速度 +30%；重新长成黑刺时结束（上限 2 回合）。"
 	elif id == ST_ARMOR_BREAK:
 		r.name = "破甲"
 		r.iconIndex = 706

@@ -147,7 +147,7 @@ static func hidden_specs() -> Dictionary:
 	return {
 		SK_AFTERSHOCK: ["龙气余震", true, 2, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 881, 697, ["目标：敌方全体", "伤害：火焰，物攻 ×60%"]],
 		SK_DIVE_SPLASH: ["俯冲波及", true, 1, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 512, 697, ["目标：敌方单体", "伤害：火焰，攻击×1"]],
-		SK_SCORCH_TICK: ["龙气焦土", true, 1, 0, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击力50%"]],
+		SK_SCORCH_TICK: ["龙气焦土", true, 1, 0, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击×50%"]],
 	}
 
 

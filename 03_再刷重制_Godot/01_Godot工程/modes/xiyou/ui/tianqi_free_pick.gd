@@ -129,7 +129,7 @@ func _build() -> void:
 	var d := XTianqi.difficulty(_key)
 	var diff_name := str(d.get("name", _key))
 	var super_cap := int(d.get("super_cap", 0))
-	var rule_brief := "无法获得超强者" if super_cap <= 0 else "最多上阵 %d 名超强者%s" % [
+	var rule_brief := "无法获得超强者" if super_cap <= 0 else "限上阵 %d 名超强者%s" % [
 		super_cap, "，助力位可再放 1 名" if XTianqi.HELPER_RULES and bool(d.get("helper_super", false)) else "，助力位不可置入超强者"]
 	var title := _lbl("本机开发 · 自选启封阵容（%s · %s）" % [diff_name, rule_brief], "title", XUiSkin.fs(22), XUiSkin.GOLD)
 	_put(_box, title, Vector2(24, 14), Vector2(820, 36))

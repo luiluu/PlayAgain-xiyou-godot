@@ -975,7 +975,7 @@ func _check_review_fixes(s: XState) -> void:
 		and s10073_no_actor.contains("每段伤害随双攻、暴击率与熟练提升 · 2 段") and not s10073_no_actor.contains("随暴击率与技能熟练提升") and not s10073_no_actor.contains("×25")
 		and s10483_no_actor.contains("伤害随双攻、暴击率与剑诀进度提升") and s10483_with_actor.contains("伤害随双攻、暴击率与剑诀进度提升") and not s10483_with_actor.contains("约 双攻") and not s10483_with_actor.contains("另受剑诀进度")
 		and s10509.contains("施放「天问三誓之人剑」后进入「三教极元」：元素伤害 +10%，本场战斗内有效") and not s10509.contains("双抗 +20%") and not s10509.contains("元素伤害 +50%")
-		and s10206.contains("双抗最多按七成计算") and not s10206.contains("67%")
+		and s10206.contains("无视目标 10% 双抗（释魂刀自带 30%，不叠加）") and not s10206.contains("67%")
 		and s10069.contains("累计命中 5 段爆发一次") and s7303.contains("倒下自动施放，不耗魔法")
 		and s6027.contains("自身行动速度") and not s6027.contains("自己行动速度")
 		and s3631.contains("自身行动速度") and not s3631.contains("自己行动速度")

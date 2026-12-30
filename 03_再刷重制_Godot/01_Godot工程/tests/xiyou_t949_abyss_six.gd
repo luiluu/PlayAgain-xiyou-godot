@@ -380,7 +380,7 @@ func _texts() -> void:
 		var move := str(XDB.rec("Skills", int(WANT[f][2])).name)
 		for k in [1, 3, 5]:
 			var rec := XDB.rec("Items", int(WANT[f][k]))
-			var want: String = "第 %d 层深渊【未知存在】掉落；学会或持有后不再掉落。" % f if k == 1 else ("占 1 个秘籍格；追加段与招式增伤仅对「%s」生效，未学此招也可先修。" if k == 3 else "占 1 个秘籍格；仅对「%s」生效，未学此招也可先修。") % move
+			var want: String = "第 %d 层深渊【未知存在】掉落；学会或持有后不再掉落。" % f if k == 1 else ("占 1 个秘籍格；追加段与招式增伤仅对「%s」生效，未习得该技能也可先修。" if k == 3 else "占 1 个秘籍格；仅对「%s」生效，未习得该技能也可先修。") % move
 			var card := XSkinItemPage.card_data(rec)
 			var rows := XHelpCard.content(rec, "item", false, 300.0).map(func(r): return str(r[0]))
 			var whole := "|".join(rows)

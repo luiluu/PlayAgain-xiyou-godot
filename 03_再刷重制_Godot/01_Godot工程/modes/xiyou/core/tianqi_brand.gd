@@ -1299,7 +1299,7 @@ const TEXT_ROW := "烙印：\\C[6]「%s」\\C[0] %s%%%s　伤害 \\C[3]+%s%%\\C[
 const TEXT_HOW_END := "烙印已到尽头，不再加深"
 const TEXT_HOW_STAND := "\\C[17]已达「%s」上限：击败心魔后方可继续加深（大厅「闭关」）\\C[0]"
 const TEXT_HOW_SEALED := "\\C[17]未刻印止步于「%s」（%s%%）：刻印后方可继续加深（大厅「闭关」）\\C[0]"
-const TEXT_HOW_CARVED := "加深：首领战获胜可加深（首通守层者最多）；「%s」上限 %s%%"
+const TEXT_HOW_CARVED := "加深：首领战获胜可加深（首通守层者加深幅度最大）；「%s」上限 %s%%"
 const TEXT_HOW_UNCARVED := "加深：未刻印，仅在首领战受击时积累；「%s」上限 %s%%"
 const TEXT_COSTS := "代价：%s"
 

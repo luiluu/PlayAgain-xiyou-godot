@@ -1336,8 +1336,8 @@ static func _tidy_prose(raw: String) -> String:
 	s = _prx("(\\d+%)\\s*变成").sub(s, "$1 转为", true)
 	s = _prx("概率变成").sub(s, "概率转为", true)
 	s = _prx("^(?:施放后|使用后|命中后)?(?:回复|恢复)\\s*(\\d+(?:\\.\\d+)?)\\s*(TP|MP|HP)").sub(s, "回复 $1 $2")
-	s = _prx("当敌人生命值低于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 <$1 伤害翻倍", true)
-	s = _prx("当敌人生命值高于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 >$1 伤害翻倍", true)
+	s = _prx("当敌人生命值低于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 <$1 伤害 ×2", true)
+	s = _prx("当敌人生命值高于\\s*(\\d+%)\\s*时造成双倍伤害").sub(s, "目标生命 >$1 伤害 ×2", true)
 	s = _prx("^(?:普攻有概率改为此技能|普通攻击变为)[：:]?\\s*.*$").sub(s, "普攻替换")
 	s = _prx("^对(?:一名敌人|所有敌人|全体敌人)造成\\s*(?:[一二两三四五六七八九十\\d]+\\s*段)?(?:物理|魔法|火焰|寒冰|雷电|自然|神圣|黑暗|风|土|水|奥术)?伤害$").sub(s, "")
 	s = _prx("^此技能与(.{2})加成相关$").sub(s, "受$1加成影响")
@@ -1388,7 +1388,7 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 	# 拆「复活一名/全体友方/友军/队友并恢复 N% 最大生命」（复活通用书/角色招常见句式）→ 进复活行
 	var m_rev := _prx("^复活(?:一名|全体|所有|倒下)?(?:倒下)?(?:友方|友军|队友|同伴)[，,、并\\s]*(?:恢复|回复)\\s*(\\d+(?:\\.\\d+)?%)\\s*(?:最大生命|生命上限|生命)").search(t)
 	if m_rev != null:
-		formula_out.append({"label": "复活", "text": "回复生命上限 %s" % m_rev.get_string(1), "color": XUiSkin.TEXT})
+		formula_out.append({"label": "复活", "text": "回复最大生命 %s" % m_rev.get_string(1), "color": XUiSkin.TEXT})
 		return []
 	var clauses := _split_top_level(t, "；")
 	var out := []

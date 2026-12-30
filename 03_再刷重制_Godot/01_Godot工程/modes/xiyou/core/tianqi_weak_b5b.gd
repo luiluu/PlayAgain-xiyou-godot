@@ -88,7 +88,7 @@ static func term_info(term: String) -> Dictionary:
 			"kind": "增益",
 			"turns": "%d 回合" % turns,
 			"stack": "不叠加，再施「炎帝」刷新回合并保留血焰",
-			"effect": "「光击阵」「野火」另付 %d%% 最大生命，伤害变为 %d%% 并蓄 1 份血焰（至多 %d 份）；「裂焱」命中时引爆全部血焰并散去余烬。血焰满 %d 份或生命不足时照常施展。" % [pct, cut, cap, cap],
+			"effect": "「光击阵」「野火」另付 %d%% 最大生命，伤害变为 %d%% 并蓄 1 份血焰（上限 %d 份）；「裂焱」命中时引爆全部血焰并散去余烬。血焰满 %d 份或生命不足时照常施展。" % [pct, cut, cap, cap],
 		}
 	if term == "血焰":
 		return {

@@ -384,7 +384,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	_plunder_gold(logic, f, u, r)
 	if int(r.idx) >= 2:
 		u.shield = float(u.shield) + mp + tp
-		_say(f, "%s夺走了%s的 MP %d、TP %d，变成了自己的护盾。" % [u.display_name(), t.display_name(), int(mp), int(tp)])
+		_say(f, "%s夺走了%s的 MP %d、TP %d，化为自身护盾。" % [u.display_name(), t.display_name(), int(mp), int(tp)])
 	else:
 		_say(f, "%s夺走了%s的 MP %d、TP %d。" % [u.display_name(), t.display_name(), int(mp), int(tp)])
 	return value

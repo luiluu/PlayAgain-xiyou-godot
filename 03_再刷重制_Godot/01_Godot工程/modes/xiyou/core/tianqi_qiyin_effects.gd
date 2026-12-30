@@ -460,7 +460,7 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 	var un := _unit(logic, u)
 	un.acted = int(un.acted) + 1
 	if is_silence_skill(skill) and use_silence_all(logic, u):  # 默印 5 件附带技能
-		st.logs.append({"type": "battle_text", "text": "万籁俱寂：敌方全体沉默，我方下一回合技能不耗魔法和 TP。"})
+		st.logs.append({"type": "battle_text", "text": "万籁俱寂：敌方全体沉默，我方下回合技能不耗魔法和 TP。"})
 	if not damage:
 		return
 	if _has(logic, u, "weight_stack") and int(un.weights) > 0:
@@ -1225,7 +1225,7 @@ static func skill_usable(logic, a, skill) -> bool:
 	return not _active(logic) or int(_unit(logic, a).silence_used) < int(p.get("per_battle", 1))
 
 
-## 默印 5 件附带技能：敌方全体沉默、我方下一回合技能不耗魔法和 TP（每场 per_battle 次）。放「万籁俱寂」时 begin_action 调
+## 默印 5 件附带技能：敌方全体沉默、我方下回合技能不耗魔法和 TP（每场 per_battle 次）。放「万籁俱寂」时 begin_action 调
 static func use_silence_all(logic, u) -> bool:
 	var p := _p(logic, u, "grant_skill_silence_all")
 	if p.is_empty():

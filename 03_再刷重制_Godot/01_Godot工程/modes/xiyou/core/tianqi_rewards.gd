@@ -528,7 +528,7 @@ static func hp_damage(logic, u, t, value: float, item := {}) -> float:
 			if int(m.stacks) < int(pf.max_stacks):
 				m.stacks = int(m.stacks) + 1
 				if int(m.stacks) % int(pf.stack_step) == 0:
-					_log(logic, "%s的资历攒到 %d 层：全属性 +%s%%。" % [u.display_name(), int(m.stacks),
+					_log(logic, "%s的资历积至 %d 层：全属性 +%s%%。" % [u.display_name(), int(m.stacks),
 						_num(float(pf.stat_pct) * (int(m.stacks) / int(pf.stack_step)))])
 					u.param_refresh()
 	elif value < 0.0:
