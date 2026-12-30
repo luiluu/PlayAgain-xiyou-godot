@@ -1,10 +1,10 @@
 extends Node
-## 天启篇四骑士与混子三小弟 18 动作像素战斗图集接入专项（T967／T999，XTianqiHorsemenArt，content/tianqi/horsemen/）。
-## 一、素材与分流：四骑士 8 张 1728×1152（含做题家一二阶身体层与二阶法宝层）＋混子三小弟 3 张 1152×768＋混子盾 512×512 存在；旧拆件已清理；预载齐全。
-## 二、外观与 54 格切割：appearances.json 四骑士（含做题家 1/2/3 阶）与混子三小弟均 mv_sheet、192/128 格逐格精准、朝右、最近邻 1:1、可见高对齐。
-## 三、动作系统：四骑士 18 招＋混子三小弟 3 招（拍板砖 swing／打喷嚏 spell／起哄 skill）经真实演出全部播对，受击／濒死／异常／睡眠／倒地停末帧与重混复活恢复待机。
-## 四、阶段与全模式：35 层影子与开场生存战做题家固定一阶；36 层本体战 1→2→3 阶身体与对应法宝层同帧原子切换、物理帧换格零错帧；Boss 血条与行动条头像同步切换；混子盾与三小弟独立接入；ENABLED=false 全部回退占位。
-## 五、实机布局、同种子无感与西游零改动：1:1 尺寸、小弟比骑士矮、名牌血条影子点选互不遮挡；换图开关开／关同种子四条线战斗结果逐项一致；西游档零变动。
+## 天启篇四骑士与小怪／援军 18 动作像素战斗图集接入专项（T967／T999／T1004，XTianqiHorsemenArt，content/tianqi/horsemen/）。
+## 一、素材与分流：四骑士 8 张 1728×1152＋小怪／援军 5 张 1152×768（灯芯／塌团／板砖／喷嚏／喇叭）＋混子盾 512×512 存在；旧拆件已清理；预载齐全。
+## 二、外观与 54 格切割：appearances.json 全员均 mv_sheet、192/128 格逐格精准、朝右、最近邻 1:1、可见高对齐。
+## 三、动作系统：四骑士 18 招＋灯芯普攻 S06 thrust＋塌团被吞前 S05 evade 后缩与吞完消失＋混子三小弟 3 招经真实演出全部播对，受击／濒死／异常／睡眠／倒地停末帧与重召恢复待机。
+## 四、阶段与全模式：35 层影子与开场生存战做题家固定一阶；开场生存战小怪仍用 31／514 不换；36 层本体战 1→2→3 阶身体与对应法宝层同帧原子切换、物理帧换格零错帧；Boss 血条与行动条头像同步切换；ENABLED=false 全部回退底壳。
+## 五、实机布局、同种子无感与西游零改动：1:1 尺寸、小怪比骑士矮、名牌血条影子点选互不遮挡；换图开关开／关同种子四条线战斗结果逐项一致；西游档零变动。
 
 var results: Array = []
 const DIR := "res://content/tianqi/horsemen/"
@@ -110,7 +110,8 @@ func _files_and_preload() -> void:
 		var sz := _size(DIR + name + ".png")
 		_check("size_" + name, sz == KNIGHT_SHEET, sz)
 		_check("img_path_" + name, XDB.img_path("sv_enemies", name).ends_with(name + ".png"))
-	for name in [XTianqiHorsemenArt.PLAGUE_BRICK, XTianqiHorsemenArt.PLAGUE_SNEEZE, XTianqiHorsemenArt.PLAGUE_HORN]:
+	for name in [XTianqiHorsemenArt.WAR_WICK, XTianqiHorsemenArt.FAMINE_DOUGH,
+			XTianqiHorsemenArt.PLAGUE_BRICK, XTianqiHorsemenArt.PLAGUE_SNEEZE, XTianqiHorsemenArt.PLAGUE_HORN]:
 		var sz := _size(DIR + name + ".png")
 		_check("size_" + name, sz == MINION_SHEET, sz)
 		_check("img_path_" + name, XDB.img_path("sv_enemies", name).ends_with(name + ".png"))
@@ -119,10 +120,11 @@ func _files_and_preload() -> void:
 	for old_part in ["Tianqi_Horsemen_Famine_sword.png", "Tianqi_Horsemen_Famine_dagger.png", "Tianqi_Horsemen_Famine_book.png"]:
 		_check("obsolete_removed_" + old_part, not ResourceLoader.exists(DIR + old_part))
 	_check("img_path_unknown", XDB.img_path("sv_enemies", "Tianqi_Horsemen_Nope") == "" and XTianqiHorsemenArt.battler_path("Other") == "")
+	var want_preload := {"death": 1, "war": 2, "famine": 6, "plague": 5}
 	for line in XTianqiHorsemen.LINES:
 		XTianqiHorsemenArt.preload_line(line)
 		var paths := XTianqiHorsemenArt.preload_paths(line)
-		var want_n := 5 if line in ["famine", "plague"] else 1
+		var want_n := int(want_preload[line])
 		var all_kept := paths.size() == want_n and paths.all(func(p): return XAppearance._kept.has(str(p)))
 		_check("preload_" + line, all_kept, [paths.size(), want_n, paths])
 
@@ -186,6 +188,24 @@ func _appearances_54_cells() -> void:
 			[mlook.cell, mlook.visible_size, kn_h])
 		_check_54_cells(mlook, MINION_CELL, "minion_" + mkey)
 	lg_p.end_battle(0)
+	# 战争援军·灯芯 & 饥荒小怪·塌团：128×128×54 格，朝右原生像素，倒地停末帧，比骑士矮
+	for pair in [["war", XTianqiHorsemenArt.WAR_WICK, "wick"], ["famine", XTianqiHorsemenArt.FAMINE_DOUGH, "dough"]]:
+		var sa := _tianqi_state(pair[0])
+		XTianqiHorsemen.prepare(pair[0], sa)
+		var lga := XBattleLogic.new()
+		lga.setup(0, sa)
+		var kh := XAppearance.for_battler(lga.enemies[0]).visible_size.y
+		var ad: XEnemy = lga.enemies[1]
+		var alook := XAppearance.for_battler(ad)
+		_check("app_" + pair[2], str(ad.horseman.rec.battlerName) == pair[1]
+			and alook.kind == "frames" and alook.sideview and alook.facing_right
+			and alook.native_pixels and alook.hold_dead and alook.cell == Vector2(MINION_CELL, MINION_CELL)
+			and is_equal_approx(alook.scale, 1.0)
+			and alook.visible_size.y >= 55.0 and alook.visible_size.y < kh * 0.75
+			and alook.dead_size.x > alook.visible_size.x * 1.4,
+			[ad.horseman.rec.battlerName, alook.cell, alook.visible_size, alook.dead_size, kh])
+		_check_54_cells(alook, MINION_CELL, pair[2])
+		lga.end_battle(0)
 
 
 # ---- 三、招式映射与全动作播放 ----
@@ -343,6 +363,113 @@ func _played_actions() -> void:
 	scp.queue_free()
 	await get_tree().process_frame
 
+	# 灯芯（战争援军）：普攻走 S06 thrust、受击 S04、濒死 S14、倒地 S17 停末帧、重召恢复 walk
+	var scw := _battle("war", "body")
+	var lgw := scw.logic
+	var wick: XEnemy = lgw.enemies[1]
+	var wsp: XBattlerSprite = scw.sprites[wick]
+	var wpick := lgw.decide(wick)
+	await _observe_action(scw, wick, lgw.act(wick, wpick[0], wpick[1]), "add_attack", ["thrust"])
+	scw._perform_damage(wick)
+	_check("wick_damage_motion", wsp.motion == "damage" and not (wsp.sprite as Sprite2D).flip_h, [wsp.motion, (wsp.sprite as Sprite2D).flip_h])
+	wsp.set_motion("walk")
+	wsp.view = {"hp": 100.0, "mhp": 1000.0, "dead": false, "guarding": false, "state_motion": 0}
+	wsp.refresh_idle()
+	_check("wick_dying_motion", wsp.motion == "dying", wsp.motion)
+	wsp.view = {}
+	await wsp.collapse()
+	for _i in range(4 * XBattlerSprite.MOTION_SPEED):
+		wsp.motion_tick()
+	var wbody := wsp.sprite as Sprite2D
+	_check("wick_dead_holds_last_frame", wsp.motion == "dead" and wsp._frame == 2
+		and wbody.region_rect == Rect2(8 * MINION_CELL, 5 * MINION_CELL, MINION_CELL, MINION_CELL)
+		and wbody.modulate.a > 0.9, [wsp.motion, wsp._frame, wbody.region_rect, wbody.modulate.a])
+	wsp.appear()
+	_check("wick_respawn_returns_walk", wsp.motion == "walk" and wsp.appeared, [wsp.motion, wsp.appeared])
+	scw.queue_free()
+	await get_tree().process_frame
+
+	# 塌团（饥荒小怪）：被做题家吞食前必播 S05 evade（3 帧全播且早于扣血），第二口吞完消失（非 S17 躺尸）后再重召；
+	# 与之对比，玩家正常击倒塌团走 S04 受击、S14 濒死、S17 倒地停末帧不消失
+	var scf := _battle("famine", "body")
+	var lgf := scf.logic
+	var kn_f: XEnemy = lgf.enemies[0]
+	var dough: XEnemy = lgf.enemies[1]
+	var dsp: XBattlerSprite = scf.sprites[dough]
+	var ksp: XBattlerSprite = scf.sprites[kn_f]
+	var dbody := dsp.sprite as Sprite2D
+	# 第一口（满血 → 50%）：验证 S05 在扣血（血量视图下降）之前完整播完 3 帧
+	var d_pick1 := lgf.decide(kn_f)
+	var d_logs1 := lgf.act(kn_f, d_pick1[0], d_pick1[1])
+	var st1 := {"cells": {}, "s05_first": -1, "bite_frame": -1, "knight_frame": -1}
+	var sample_devour1 := func() -> void:
+		var fr := Engine.get_physics_frames()
+		if dsp.motion == "evade":
+			st1.cells[dbody.region_rect] = true
+			if int(st1.s05_first) < 0:
+				st1.s05_first = fr
+		if ksp.motion != "walk" and int(st1.knight_frame) < 0:
+			st1.knight_frame = fr
+		if float(scf.view_lite(dough).hp) < dough.mhp - 0.5 and int(st1.bite_frame) < 0:
+			st1.bite_frame = fr
+	get_tree().physics_frame.connect(sample_devour1)
+	await scf._play(d_logs1)
+	get_tree().physics_frame.disconnect(sample_devour1)
+	var all_s05_1 := range(3).all(func(fi): return st1.cells.has(dsp.look.frame("evade", fi).rect))
+	_check("dough_s05_before_devour_bite1", int(st1.s05_first) >= 0 and int(st1.bite_frame) > int(st1.s05_first)
+		and int(st1.knight_frame) > int(st1.s05_first) and all_s05_1 and dough.hp < dough.mhp and dough.is_alive(),
+		[st1.s05_first, st1.knight_frame, st1.bite_frame, st1.cells.size(), dough.hp, dough.mhp])
+	# 第二口（50% → 0 致死）：验证 S05 在吞食消失前播出，吞完消失（alpha==0 且影子藏，不躺尸），然后重召恢复 walk
+	var d_pick2 := lgf.decide(kn_f)
+	var d_logs2 := lgf.act(kn_f, d_pick2[0], d_pick2[1])
+	var cut := d_logs2.find_custom(func(x): return str(x.get("type", "")) == "enemy_change")
+	var pre_summon := d_logs2.slice(0, cut) if cut >= 0 else d_logs2
+	var post_summon := d_logs2.slice(cut) if cut >= 0 else []
+	var st2 := {"cells": {}, "s05_first": -1, "vanish_first": -1, "knight_frame": -1}
+	var sample_devour2 := func() -> void:
+		var fr := Engine.get_physics_frames()
+		if dsp.motion == "evade":
+			st2.cells[dbody.region_rect] = true
+			if int(st2.s05_first) < 0:
+				st2.s05_first = fr
+		if ksp.motion != "walk" and int(st2.knight_frame) < 0:
+			st2.knight_frame = fr
+		if dbody.modulate.a < 0.99 and int(st2.vanish_first) < 0:
+			st2.vanish_first = fr
+	get_tree().physics_frame.connect(sample_devour2)
+	await scf._play(pre_summon)
+	get_tree().physics_frame.disconnect(sample_devour2)
+	XTianqiHorsemenArt.update_sprite(dsp)
+	var d_gsh := dsp.get_node_or_null("horsemen_ground_shadow")
+	var all_s05_2 := range(3).all(func(fi): return st2.cells.has(dsp.look.frame("evade", fi).rect))
+	_check("dough_devour_s05_then_vanish", int(st2.s05_first) >= 0 and int(st2.vanish_first) > int(st2.s05_first)
+		and int(st2.knight_frame) > int(st2.s05_first) and int(st2.knight_frame) <= int(st2.vanish_first)
+		and all_s05_2 and dbody.modulate.a <= 0.02 and not dsp.appeared and (d_gsh == null or not d_gsh.visible),
+		[st2.s05_first, st2.knight_frame, st2.vanish_first, all_s05_2, dbody.modulate.a, dsp.appeared, d_gsh.visible if d_gsh else false])
+	await scf._play(post_summon)
+	await get_tree().create_timer(0.35).timeout
+	XTianqiHorsemenArt.update_sprite(dsp)
+	_check("dough_devour_respawn_walk", dsp.appeared and dsp.motion == "walk" and dbody.modulate.a > 0.9,
+		[dsp.appeared, dsp.motion, dbody.modulate.a])
+	# 玩家正常攻击塌团：受击 S04、濒死 S14、非吞食倒地 S17 停末帧不消失
+	scf._perform_damage(dough)
+	_check("dough_damage_motion", dsp.motion == "damage" and not dbody.flip_h, [dsp.motion, dbody.flip_h])
+	dsp.set_motion("walk")
+	dsp.view = {"hp": 100.0, "mhp": 1000.0, "dead": false, "guarding": false, "state_motion": 0}
+	dsp.refresh_idle()
+	_check("dough_dying_motion", dsp.motion == "dying", dsp.motion)
+	dsp.view = {}
+	await dsp.collapse()
+	for _i in range(4 * XBattlerSprite.MOTION_SPEED):
+		dsp.motion_tick()
+	XTianqiHorsemenArt.update_sprite(dsp)
+	_check("dough_normal_dead_holds_last_frame", dsp.motion == "dead" and dsp._frame == 2
+		and dbody.region_rect == Rect2(8 * MINION_CELL, 5 * MINION_CELL, MINION_CELL, MINION_CELL)
+		and dbody.modulate.a > 0.9 and d_gsh != null and d_gsh.visible,
+		[dsp.motion, dsp._frame, dbody.region_rect, dbody.modulate.a, d_gsh.visible if d_gsh else false])
+	scf.queue_free()
+	await get_tree().process_frame
+
 
 func _observe_action(sc: SceneProbe, u: XEnemy, logs: Array, key: String, expected: Array) -> void:
 	var sp: XBattlerSprite = sc.sprites[u]
@@ -406,16 +533,37 @@ func _horsemen_wiring_and_modes() -> void:
 				[kn.horseman.rec.battlerName, ok_famine])
 			lg.end_battle(0)
 
-	# 2. 战争援军仍用占位，不走骑士动作
-	var sw := _tianqi_state("war")
-	XTianqiHorsemen.prepare("war", sw)
-	var lg_w := XBattleLogic.new()
-	lg_w.setup(0, sw)
-	var add_w: XEnemy = lg_w.enemies[1]
-	_check("war_add_placeholder", str(add_w.horseman.rec.battlerName) != XTianqiHorsemenArt.WAR
-		and not XTianqiHorsemenArt.is_animated_battler(add_w)
-		and XTianqiHorsemenArt.action_motion(add_w, {"tianqi_horseman": "add_attack"}) == "")
-	lg_w.end_battle(0)
+	# 2. 战争援军（灯芯）与饥荒小怪（塌团）接入；开场生存战仍保留原版 31／514 不换
+	for pair in [["war", "body", XTianqiHorsemenArt.WAR_WICK, "thrust"],
+			["war", "shadow", XTianqiHorsemenArt.WAR_WICK, "thrust"],
+			["famine", "body", XTianqiHorsemenArt.FAMINE_DOUGH, ""]]:
+		var sw := _tianqi_state(pair[0])
+		XTianqiHorsemen.prepare(pair[0], sw, pair[1])
+		var lg_w := XBattleLogic.new()
+		lg_w.setup(0, sw)
+		var add_w: XEnemy = lg_w.enemies[1]
+		add_w.hidden = false
+		var mot := XTianqiHorsemenArt.action_motion(add_w, {"tianqi_horseman": "add_attack"})
+		_check("add_wired_%s_%s" % [pair[0], pair[1]], str(add_w.horseman.rec.battlerName) == pair[2]
+			and XTianqiHorsemenArt.is_animated_minion(add_w)
+			and XTianqiHorsemenArt.is_animated_battler(add_w)
+			and not XTianqiHorsemenArt.is_animated_knight(add_w)
+			and XBossHpBar.small_gauge_visible(add_w)
+			and (pair[3] == "" or mot == pair[3]),
+			[add_w.horseman.rec.battlerName, mot, XBossHpBar.small_gauge_visible(add_w)])
+		lg_w.end_battle(0)
+	# 开场生存战小怪仍借原版 31（火焰哥布林 hygbl）与 514（伐木哥布林 FaMu2），不走新图集
+	for spair in [["war", 31, "hygbl"], ["famine", 514, "FaMu2"]]:
+		var ss := _tianqi_state(spair[0])
+		XTianqiHorsemen.prepare(spair[0], ss, "survival")
+		var lg_s := XBattleLogic.new()
+		lg_s.setup(0, ss)
+		var add_s: XEnemy = lg_s.enemies[1]
+		_check("survival_add_unchanged_" + spair[0], int(add_s.enemy_id) == int(spair[1])
+			and str(add_s.horseman.rec.battlerName) == spair[2]
+			and not XTianqiHorsemenArt.is_animated_battler(add_s),
+			[add_s.enemy_id, add_s.horseman.rec.battlerName])
+		lg_s.end_battle(0)
 
 	# 3. 饥荒做题家：1 阶布袍无法宝 → 2 阶身体＋二阶短剑法宝层同帧换 → 3 阶身体＋三法宝层同帧换＋物理帧切格零错帧
 	_check("famine_stage_slot",
@@ -524,8 +672,26 @@ func _horsemen_wiring_and_modes() -> void:
 	_check("plague_dead_shield_hidden", not sh2.visible)
 	sp_p.queue_free()
 	lg_p.end_battle(0)
+	# 战争援军·灯芯 & 饥荒小怪·塌团：128×128×54 格，朝右原生像素，倒地停末帧，比骑士矮
+	for pair in [["war", XTianqiHorsemenArt.WAR_WICK, "wick"], ["famine", XTianqiHorsemenArt.FAMINE_DOUGH, "dough"]]:
+		var sa := _tianqi_state(pair[0])
+		XTianqiHorsemen.prepare(pair[0], sa)
+		var lga := XBattleLogic.new()
+		lga.setup(0, sa)
+		var kh := XAppearance.for_battler(lga.enemies[0]).visible_size.y
+		var ad: XEnemy = lga.enemies[1]
+		var alook := XAppearance.for_battler(ad)
+		_check("app_" + pair[2], str(ad.horseman.rec.battlerName) == pair[1]
+			and alook.kind == "frames" and alook.sideview and alook.facing_right
+			and alook.native_pixels and alook.hold_dead and alook.cell == Vector2(MINION_CELL, MINION_CELL)
+			and is_equal_approx(alook.scale, 1.0)
+			and alook.visible_size.y >= 55.0 and alook.visible_size.y < kh * 0.75
+			and alook.dead_size.x > alook.visible_size.x * 1.4,
+			[ad.horseman.rec.battlerName, alook.cell, alook.visible_size, alook.dead_size, kh])
+		_check_54_cells(alook, MINION_CELL, pair[2])
+		lga.end_battle(0)
 
-	# 5. 回退开关 ENABLED = false：四骑士与混子三小弟全回退占位壳
+	# 5. 回退开关 ENABLED = false：四骑士与小怪／援军全回退底壳
 	XTianqiHorsemenArt.ENABLED = false
 	for line in XTianqiHorsemen.LINES:
 		var s_off := _tianqi_state(line)
@@ -534,11 +700,11 @@ func _horsemen_wiring_and_modes() -> void:
 		lg_off.setup(0, s_off)
 		var kn_off: XEnemy = lg_off.enemies[0]
 		var extra_ok := true
-		if line == "plague":
+		if lg_off.enemies.size() > 1:
 			var m0: XEnemy = lg_off.enemies[1]
 			extra_ok = str(m0.horseman.rec.battlerName) == add_shell_name \
 				and not XTianqiHorsemenArt.is_animated_battler(m0) \
-				and XTianqiHorsemenArt.action_motion(m0, {"tianqi_horseman": "minion_brick"}) == ""
+				and XTianqiHorsemenArt.action_motion(m0, {"tianqi_horseman": "add_attack" if line == "war" else "minion_brick"}) == ""
 		_check("switch_off_" + line, str(kn_off.horseman.rec.battlerName) == shell_name
 			and not XTianqiHorsemenArt.is_animated_battler(kn_off)
 			and XTianqiHorsemenArt.action_motion(kn_off, {"tianqi_horseman": "bash"}) == "" and extra_ok)
@@ -549,7 +715,7 @@ func _horsemen_wiring_and_modes() -> void:
 # ---- 五、实机 XBattleScene 尺寸（1:1 原尺寸）、名牌血条影子与点选 ----
 
 func _battle_scene_scale_and_height() -> void:
-	for line in ["death", "war", "plague"]:
+	for line in ["death", "war", "famine", "plague"]:
 		var s := _tianqi_state(line)
 		XTianqiHorsemen.prepare(line, s, "body")
 		var sc := XBattleScene.new()
@@ -569,29 +735,31 @@ func _battle_scene_scale_and_height() -> void:
 		_check("nameplate_below_feet_" + line, XTianqiHorsemenArt.nameplate_drop(kn) > 27.0
 			and gbox.position.y > sp.position.y,
 			[gbox.position.y, sp.position.y, XTianqiHorsemenArt.nameplate_drop(kn)])
-		if line == "plague":
+		if line in ["war", "famine", "plague"]:
 			var f := XTianqiHorsemen.fight(sc.logic)
-			for i in range(3):
+			for i in range(f.adds.size()):
 				XTianqiHorsemen._summon(sc.logic, f, f.adds[i])
 				sc._set_enemy_shown(f.adds[i])
 			await get_tree().process_frame
 			var scale_ok := true
 			var layout_ok := true
-			for i in range(3):
+			for i in range(f.adds.size()):
 				var m: XEnemy = f.adds[i]
 				var msp: XBattlerSprite = sc.sprites[m]
 				var mg: Control = sc.gauges[m].box
-				scale_ok = scale_ok and is_equal_approx(msp.body_scale, 1.0) and msp.height() < sp.height()
+				var mb := msp.sprite as Sprite2D
+				scale_ok = scale_ok and is_equal_approx(msp.body_scale, 1.0) and msp.height() < sp.height() \
+					and not mb.flip_h and mb.get_node_or_null("horsemen_famine_treasures") == null
 				var name_top := mg.position.y + 4.0
 				var hp_bot := mg.position.y + XTianqiHorsemenArt.MINION_HP_TOP + XSkinEnemyHp.H + 1.0
 				var gsh := msp.get_node_or_null("horsemen_ground_shadow") as XTianqiHorsemenArt.GroundShadow
 				layout_ok = layout_ok and name_top >= msp.position.y and hp_bot <= 640.0 \
 					and gsh != null and gsh.visible and gsh.rx >= 22.0 and gsh.rx <= 50.0
-				if i < 2:
+				if line == "plague" and i < 2:
 					var next_sp: XBattlerSprite = sc.sprites[f.adds[i + 1]]
 					layout_ok = layout_ok and hp_bot <= next_sp.position.y - next_sp.height() + 1.0
-			_check("plague_minions_1x_and_shorter", scale_ok)
-			_check("plague_minions_no_overlap_ui", layout_ok)
+			_check(line + "_minions_1x_and_shorter", scale_ok)
+			_check(line + "_minions_no_overlap_ui", layout_ok)
 		sc.queue_free()
 		await get_tree().process_frame
 
@@ -635,6 +803,15 @@ func _boss_bar_faces() -> void:
 				and otb_icon.face.texture.resource_path.ends_with(exp3),
 				[head.atlas.resource_path if head else "", otb_icon.face.texture.resource_path if otb_icon.face.texture else ""])
 			otb_icon.queue_free()
+			var md := XOTBBar.Icon.new(sc.logic.enemies[1])
+			_check("otb_dough_face", md.head_rect.has_area()
+				and _covers_head(md.face.texture, md.head_rect, MINION_CELL), md.head_rect)
+			md.free()
+		elif line == "war":
+			var mw := XOTBBar.Icon.new(sc.logic.enemies[1])
+			_check("otb_wick_face", mw.head_rect.has_area()
+				and _covers_head(mw.face.texture, mw.head_rect, MINION_CELL), mw.head_rect)
+			mw.free()
 		elif line == "plague":
 			# 混子三小弟行动条头像也取自各自 128 格图集头部
 			for i in range(3):
