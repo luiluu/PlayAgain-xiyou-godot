@@ -8,6 +8,7 @@ extends Node
 ##         * w21 御风术换回其管的 4507 风旋术／10707 狂风术，w48 燃血换回 1212 炎帝→1211/1215 蓄血焰→1216 裂焱，并改用 XTianqiWeakAffix.ITEM_KEY 正确挂载；
 ## - P2-4：补齐深渊武器最坏三组合（默风之戾再动／升龙之怒集火／苍穹不灭双奶）、灾厄 +30% 放上限前后差值、小青同持 6126+6132。
 ## - 返修 2（P2-10）：默风、升龙改用炼狱档齐装，分母是同一把武器去掉特效（`same_weapon_no_effect`），超线只看特效自己；整把对白板另列 plain_ratio。
+## - 返修 3：白板留等级、品质和底子，只清特效、词条、放大（P1-11，每次先拿普通武器自查）；17 层测试场清空弱抗，发牌规则照开（P1-12）；T943 改成易伤留场的量法。
 ## 参数：
 ##   --suite=abyss28|t928|t941|t943|t946|t960|t962|special（逗号分隔，默认全部）
 ##   --seed=1 --rounds=6 --limit=0 --only=关键字（逗号分隔，仅测匹配项） --allow-pre-merge --out=<json>
@@ -45,6 +46,10 @@ const T962_LIST := [
 	["a1052_s787", ["armor:1052"], [], 787, 43, 40, true, 1.15, false],
 	["a1002_1003_s789", ["weapon:10", "armor:1002", "armor:1003"], ["weapon:10"], 789, 20, 35, true, 1.15, false],
 ]
+
+## 白板只留这两种特性：攻击属性（31）、双手占位（54）
+const PLAIN_TRAITS := [31, 54]
+const PLAIN_CHECK := "weapon:1246"
 
 var suites := ["abyss28", "t928", "t941", "t943", "t946", "t960", "t962", "special"]
 var seed_num := 1
@@ -98,9 +103,41 @@ func _plain_copy(it: Dictionary) -> Dictionary:
 	var p := it.duplicate(true)
 	p["base"] = 0
 	p["id"] = 999000 + int(it.get("id", 0)) % 90000
-	p["note"] = ""
+	# 白板＝同等级、同品质、同底子，只清特效、词条和放大（返修 3，P1-11）。等级和品质没了，八项就退回原版面板
 	p["meta"] = {}
+	if XTianqiGear.applies(it):
+		p["meta"] = {"req_level": XTianqiGear._req_text(it), "quality": str(it.meta.quality)}
+	if XTianqiGear._ov(it, "keep_params") is Array:
+		p["base"] = it.get("base", it.get("id", 0))  # 巨灵大斧敏捷 −20 是底子的一部分，按底装备号认
+	p["note"] = "\n".join(p.meta.keys().map(func(k): return "<%s:%s>" % [k, p.meta[k]]))
+	p["traits"] = (it.get("traits", []) as Array).filter(func(t): return int(t.code) in PLAIN_TRAITS)
+	p["yep"] = {}
+	p.erase("customParams")
+	if p.get("equipment") is Dictionary:
+		p.equipment.affixes = []
+		p.equipment.suits = []
 	return p
+
+
+## 拿来量的守层者（17 层、敌群 22 是 4 层）先把弱点、抗性、免疫清空（返修 3，P1-12；同 T943 的量法）：发牌规则开着，穿透换算、元素易伤这些照实战算，
+## 只是不让某一把、某一招碰巧撞上免疫或弱点。敌群 23 本来就没有弱抗
+func _neutral_foe(s: XState) -> void:
+	for fl in [4, 17]:
+		var deck := XTianqiElements.floor_deck(s, fl)
+		for k in ["weak", "resist", "immune"]:
+			deck[k].clear()
+
+
+## 白板量法自查：没有特效、词条、放大的普通武器，原样和白板要一个数都不差。不对就整份报错
+func _plain_check(kit: Kit) -> Dictionary:
+	var s := kit.new_game("jianxian", "war", 984)
+	s.map_id = 4
+	XState._become_current(s)
+	_neutral_foe(s)
+	var a := _prep_actor(s, int(s.party[0]), 50)
+	var on_v := _gear_turns_dpt(s, a, PLAIN_CHECK, 0, "0984", 20, false)
+	var plain_v := _gear_turns_dpt(s, a, PLAIN_CHECK, 0, "0984", 20, true)
+	return {"key": PLAIN_CHECK, "on": roundi(on_v), "plain": roundi(plain_v)}
 
 
 func _equip_keys(a: XActor, keys: Array, strip_fx := false) -> void:
@@ -198,9 +235,13 @@ func _hit_sum(logs: Array, a: XActor) -> float:
 
 
 ## T941 / T946 装备旧口径：每 10 回合一局（重挂开场状态、毒从零叠）、固定满级熟练度、普攻或 282 魔攻招＋回合末 DoT
-func _gear_turns_dpt(s: XState, a: XActor, key: String, cast_sid: int, sd_s: String, n_rounds: int, strip_fx := false) -> float:
+func _gear_turns_dpt(s: XState, a: XActor, key: String, cast_sid: int, sd_s: String, n_rounds: int, strip_fx := false, elem := -1) -> float:
 	_equip_keys(a, [key], strip_fx)
-	var skill: Dictionary = XDB.rec("Skills", cast_sid) if cast_sid > 0 else a.attack_skill()
+	var nuke: Dictionary = XDB.rec("Skills", cast_sid) if cast_sid > 0 else {}
+	if elem >= 0:
+		nuke = nuke.duplicate(true)
+		nuke.damage.elementId = elem
+	var skill: Dictionary = nuke if cast_sid > 0 else a.attack_skill()
 	a.mastery_levels = {int(skill.id): XTianqiSkills.mastery_cap()}
 	a.mastery_uses = {}
 	var hit := 0.0
@@ -214,12 +255,14 @@ func _gear_turns_dpt(s: XState, a: XActor, key: String, cast_sid: int, sd_s: Str
 		lg.setup(int(XGuardianRework.TROOPS[17]), s, XBattleRandom.create("0000000000%02d" % g + sd_s))
 		lg._battle_start_states()
 		var t = lg.enemies.filter(func(x): return not x.hidden)[0]
+		if elem >= 0:
+			t.added_params[7] = -1e9  # T943：敌人幸运压到最低，写着必挂的真的必挂
 		for _i in mini(10, n_rounds):
 			a.hp = a.mhp
 			a.mp = a.mmp
 			t.hp = t.mhp
 			a.cooldowns.clear()
-			var use: Dictionary = XDB.rec("Skills", cast_sid) if cast_sid > 0 else a.attack_skill()
+			var use: Dictionary = nuke if cast_sid > 0 else a.attack_skill()
 			for r in lg.act(a, use, t):
 				if r is Dictionary and r.get("type") == "hit" and r.get("target") == t:
 					hit += maxf(0.0, float(r.get("hp", 0.0)))
@@ -367,6 +410,7 @@ func _run_abyss28(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 933 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, int(s.party[0]), 75)
 		var it := T928.item_of(key)
 		var is_mat := float(it.get("params", [0, 0, 0, 0, 0])[4]) > float(it.get("params", [0, 0, 0, 0, 0])[2])
@@ -389,10 +433,8 @@ func _run_gear_peer_list(kit: Kit, suite_name: String, keys: Array, cap_line: fl
 	var s := kit.new_game("jianxian", "war", seed_base + seed_num)
 	s.map_id = 4
 	XState._become_current(s)
+	_neutral_foe(s)
 	var a := _prep_actor(s, int(s.party[0]), 40)
-	# 敌人弱点／抗性／免疫按种子发牌：发到免疫毒，毒武器就量成 0，同类中位也跟着偏。装备比装备关掉发牌，量完还原
-	var deck := XTianqiElements.DECK
-	XTianqiElements.DECK = false
 	for key in _slice(keys):
 		if not _want(str(key)):
 			continue
@@ -408,10 +450,11 @@ func _run_gear_peer_list(kit: Kit, suite_name: String, keys: Array, cap_line: fl
 		var peer_med := float(pm[0])
 		var use_peer := peer_med > 0.0
 		out.append(_row(suite_name, str(key), on_v, peer_med if use_peer else plain_v, cap_line, "peer_median" if use_peer else "plain_fallback", on_v, plain_v, {"lv": lv, "peers": int(pm[1])}))
-	XTianqiElements.DECK = deck
 	return out
 
 
+## 我方挂到敌人身上的元素易伤接上／不接（返修 3：原来每次出手前都把敌人状态清掉、改了元素的招也没用上，11 件全量成 1.0）。
+## 照 T943 的量法：每局 10 回合一直放该系单体招，挂上的易伤留着吃
 func _run_t943(kit: Kit) -> Array:
 	var out := []
 	var sd_s := "%04d" % (942 + seed_num)
@@ -423,17 +466,14 @@ func _run_t943(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 943 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, int(s.party[0]), maxi(40, T928.shelf_level(key)))
-		_equip_keys(a, [key])
-		var sk: Dictionary = XDB.rec("Skills", 282).duplicate(true)
-		sk.damage.elementId = elem
 		if not a.skill_ids.has(282):
 			a.learn_skill(282)
-		var snap := _snap(a)
 		XTianqiElements.FOE_STATE_ELEM = false
-		var off_v := _cast_avg(s, a, snap, 282, int(XGuardianRework.TROOPS[17]), "000000000000" + sd_s, false, 12)
+		var off_v := _gear_turns_dpt(s, a, key, 282, sd_s, 20, false, elem)
 		XTianqiElements.FOE_STATE_ELEM = true
-		var on_v := _cast_avg(s, a, snap, 282, int(XGuardianRework.TROOPS[17]), "000000000000" + sd_s, false, 12)
+		var on_v := _gear_turns_dpt(s, a, key, 282, sd_s, 20, false, elem)
 		out.append(_row("t943", key, on_v, off_v, 1.15, "t943_switch", on_v, off_v, {"element": elem}))
 	return out
 
@@ -457,6 +497,7 @@ func _run_book_cases(kit: Kit, suite_name: String, list: Array, seed_base: int) 
 		var s := kit.new_game("jianxian", "war", seed_base)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, aid, lv)
 		if not a.skill_ids.has(sid):
 			a.learn_skill(sid)
@@ -486,6 +527,7 @@ func _run_weak_affix_special(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 910 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, 21, 75)
 		# 配标准 75 级武器＋敏捷向常规防具以复现玛莎高敏捷/魔攻差距
 		var w_it := T928.item_of("weapon:11")
@@ -510,6 +552,7 @@ func _run_weak_affix_special(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 910 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, 48, 75)
 		var w_it := T928.item_of("weapon:11")
 		a.equips[0] = w_it
@@ -565,6 +608,7 @@ func _abyss_team(field: Array, roles: Array, wid: int, arm: String, sd: int) -> 
 	bb._cleanup_crown(crown, "")
 	bb.free()
 	XState._become_current(s)
+	_neutral_foe(s)
 	var a := s.actor(int(field[0]))
 	a.keep_unequippable = true
 	var it := T928.item_of("weapon:%d" % wid)
@@ -825,6 +869,7 @@ func _run_p2_4_extras(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 960 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, 43, 50)
 		if not a.skill_ids.has(939):
 			a.learn_skill(939)
@@ -859,6 +904,7 @@ func _run_p2_4_extras(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 962 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, 58, 75)
 		if not a.skill_ids.has(6126):
 			a.learn_skill(6126)
@@ -890,6 +936,7 @@ func _run_special(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 956 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, 3, 60)
 		var snap0 := _snap(a)
 		var off_v := _cast_avg(s, a, snap0, int(a.attack_skill().get("id", 1)), int(XGuardianRework.TROOPS[17]), sd_s, false, 16)
@@ -906,6 +953,7 @@ func _run_special(kit: Kit) -> Array:
 		var s := kit.new_game("jianxian", "war", 946 + seed_num)
 		s.map_id = 4
 		XState._become_current(s)
+		_neutral_foe(s)
 		var a := _prep_actor(s, 1, 75)
 		var sid := int(pair2[1])
 		a.learn_skill(sid)
@@ -941,6 +989,13 @@ func _run() -> void:
 		return
 
 	var rows := []
+	var check := {}
+	var doc_err := ""
+	if ["abyss28", "t928", "t941", "t946"].any(func(x): return suites.has(x)):
+		check = _plain_check(kit)
+		if int(check.on) != int(check.plain) or int(check.on) <= 0:
+			doc_err = "plain_check:%d:%d" % [int(check.on), int(check.plain)]
+			push_error("T984_D_PLAIN: 白板对自己不是 1：%s" % JSON.stringify(check))
 	if suites.has("abyss28"):
 		rows.append_array(_run_abyss28(kit))
 	if suites.has("t928"):
@@ -964,7 +1019,7 @@ func _run() -> void:
 			DirAccess.make_dir_recursive_absolute(dir)
 		var fh := FileAccess.open(out_path, FileAccess.WRITE)
 		if fh != null:
-			fh.store_string(JSON.stringify({"group": "D", "suites": suites, "seed": seed_num, "preflight": pf, "pre_merge_missing": pf.get("missing", []), "rows": rows}, " "))
+			fh.store_string(JSON.stringify({"group": "D", "suites": suites, "seed": seed_num, "preflight": pf, "pre_merge_missing": pf.get("missing", []), "plain_check": check, "err": doc_err, "rows": rows}, " "))
 			fh.close()
 	print("T984_D_DONE|seed=%d|rows=%d" % [seed_num, rows.size()])
 	get_tree().quit.call_deferred(0)

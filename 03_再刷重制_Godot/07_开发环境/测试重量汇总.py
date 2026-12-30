@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""T984 盲验 重量汇总.py：一份齐全的小数据，一次只弄坏一处，看有没有点名并退出 1。
+"""T984 盲验 重量汇总.py：一份齐全的小数据（字段表里每一种行都有），一次只弄坏一处，看有没有点名并退出 1。
+
+两部分：手写的坏法（BAD），和照 重量字段表.py 逐字段自动造的坏值（test_every_field）：缺字段、多字段、错类型、负数、零、空、NaN、无穷大、互相矛盾。
 
 数据先过一遍真的云端收数（云端量数.collect：删中文、空 rows 判失败），再包成 merged.json 喂进去，跟正式收回来的一个样。
 """
@@ -22,38 +24,71 @@ def load(name):
     return mod
 
 
-CLOUD, BENCH = load('云端量数'), load('重量台子')
-PF = {'ok': True, 'allow_pre_merge': False, 'missing': []}
+CLOUD, BENCH, SUM = load('云端量数'), load('重量台子'), load('重量汇总')
+SPEC = SUM.SPEC
+PF = {'ok': True, 'allow_pre_merge': False, 'missing': [], 'details': {'t977_speed': True, 't978_echo': True}}
 TIERS = {1: 'strong', 9: 'weak', 30: 'weak', 104: 'strong', 106: 'strong', 117: 'strong', 168: 'super', 171: 'super', 176: 'super'}
 WEAK_WAN = {9: 97, 30: 123}  # 30 贴着弱者上沿，两个种子判不准
 
 
 def bundle():
-    """{组: {种子: 文档}}，两个种子，各表都有。"""
+    """{组: {种子: 文档}}，两个种子，字段表里每一种行都有，字段一个不缺。"""
     out = {g: {} for g in 'ABCD'}
     for sd in (1, 2):
         k = 1 + 0.01 * sd
-        peak = lambda a: {'super': 300 if a != 171 else 500, 'strong': 180, 'weak': WEAK_WAN.get(a, 100)}[TIERS[a]] * 4000 * k
-        atk = {'attack_peak': 90000 * k, 'attack_speed_pct': 100.0, 'echo_phys_pct': 0.0, 'echo_magic_pct': 5.0, 'aborted': '', 'err': ''}
+        n = lambda v: round(v * k)
+        div = lambda a, b: round(a / b, 3)
+        peak = lambda a: n({'super': 300 if a != 171 else 500, 'strong': 180, 'weak': WEAK_WAN.get(a, 100)}[TIERS[a]] * 4000)
+        base = {'seed': sd, 'aborted': '', 'err': ''}
+        atk = {'attack_peak': n(90000), 'attack_speed_pct': 100.0, **base}
         head = {'seed': sd, 'preflight': PF, 'pre_merge_missing': []}
-        out['A'][sd] = {'group': 'A', **head, 'tiers': {'弱者': 1},
-                        'rows': [{'actor': a, 'tier': TIERS[a], 'name': '某人', 'seed': sd, 'peak': peak(a), 'input_skill': 1, **atk} for a in TIERS],
-                        'tanjiro_forms': [{'actor': 93, 'branch': 'sun', 'seed': sd, 'peak': 5e5 * k, **atk}],
-                        'fukong_t924': [{'actor': 181, 'form': 'fukong_base', 'arm': 'relic', 'seed': sd, 'peak': 5e5 * k, **atk}],
-                        'nanoha_2x2': [{'actor': 108, 'grow_mp': 1400, 'grow_hp': 500, 'phoenix_pct': 10, 'seed': sd, 'peak': 5e5 * k, 'aborted': '', 'err': ''}],
-                        't898_mul_skills': [{'actor': 1, 'skill': 3684, 'seed': sd, 'peak': 5e5 * k, 'aborted': '', 'err': ''}],
-                        'realm_5777': [{'actor': 117, 'seed': sd, 'off_peak': 5e5, 'on_peak': 5e5 * k, 'ratio': k, 'aborted': '', 'err': ''}]}
-        b = lambda suite, diff, case, focus, floor, dpt, **kw: {'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'seed': sd, 'won': diff == 'lianyu', 'turns': 10 + sd,
-                                                               'deaths': 0, 'focus_dpt': dpt * k, 'team_dpt': 200000 * k, 'lifesteal_per_turn': 0, 'shield_turns': 3, 'self_team_shield_turns': 4,
-                                                               'max_shield': 900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'aborted': '', 'err': '', **kw}
+        out['A'][sd] = {'group': 'A', **head, 'tiers': {'弱者': 1}, 'roster': {str(a): t for a, t in TIERS.items()},
+                        'rows': [{'actor': a, 'tier': TIERS[a], 'name': '某人', 'peak': peak(a), 'peak_single': peak(a), 'skill': 1, 'input_skill': 1, 'attack_skill': 1, 'attack_segs': 2, 'echo_phys_pct': 0.0,
+                                  'echo_magic_pct': 5.0, 'peak_with_echo': None if a == 9 else round(peak(a) * 1.05), 'segments': [peak(a)], 'segs_base': 1, 'peak_base': peak(a), 'atk': 100.0, 'mat': 50.0, 'mhp': 9e5,
+                                  'brand_mult': 1.375, 'cond_fac': 1.0, 'variance': 0, 'lottery_count': 0, 'ledger_violations': 0, 'forced': True, 'build': {'secrets': [488]}, 'lianyu': {'cast_peaks': []}, **atk} for a in TIERS],
+                        'tanjiro_forms': [{'actor': 93, 'branch': 'sun', 'peak': n(5e5), 'skill': 7110, **atk}],
+                        'fukong_t924': [{'actor': 181, 'form': 'fukong_base', 'arm': 'relic', 'peak': n(5e5), 'skill': 11502, **atk}],
+                        'nanoha_2x2': [{'actor': 108, 'grow_mp': 1400, 'grow_hp': 500, 'phoenix_pct': 10, 'peak': n(5e5), 'skill': 5706, 'mmp': 156375, 'mat': 14077, **base}],
+                        't898_mul_skills': [{'actor': 1, 'skill': 3684, 'peak': n(5e5), **base}],
+                        'realm_5777': [{'actor': 117, 'tier': 'strong', 'has_5777_natural': True, 'off_peak': 500000, 'on_peak': n(5e5), 'ratio': div(n(5e5), 500000), 'off_skill': 1, 'on_skill': 1,
+                                        'off_attack_peak': 25819, 'on_attack_peak': 34860, **base}]}
+        b = lambda suite, diff, case, focus, floor, dpt, **kw: {
+            'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'line': 'war', 'won': diff == 'lianyu', 'lost': False, 'turns': 10 + sd, 'hp0': 7344000, 'left': 0.0, 'deaths': 0,
+            'focus_dpt': n(dpt), 'team_dpt': n(200000), 'heal_per_turn': 100, 'lifesteal_per_turn': 30, 'lifesteal_raw_per_turn': 30, 'shield_turns': 3, 'self_team_shield_turns': 4, 'total_shield_turns': 9,
+            'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {'1': 9}, 'casts': {'1:1': 9}, 'ms': 900, **base, **kw}
         out['B'][sd] = {'group': 'B', **head, 'rows': [
             b('rep', 'lianyu', 'a168', 168, 28, 120000), b('rep', 'lianyu', 'a171', 171, 28, 90000 if sd == 1 else 150000), b('t945', 'jiusi', 't945_j_t0', 0, 28, 0), b('shield', 'lianyu', 'sh176', 176, 28, 50000)]
-            + [b('nanoha2x2', 'lianyu', 'n108_g1400_500_p%d' % ph, 108, 28, 110000 + ph, grow_mp=1400, grow_hp=500, phoenix_pct=ph) for ph in (10, 5)]}
-        c = lambda suite, case, ratio, **kw: {'suite': suite, 'case': case, 'seed': sd, 'ratio': ratio, 'aborted': '', 'err': '', **kw}
-        out['C'][sd] = {'group': 'C', **head, 'rows': [c('ally', 'qilin_aura', 1.05 * k), c('b3b', 'b3b_54_std', 0.9 if sd == 1 else 1.3, actor=54, metric='dpt', team_ratio=1.0, taken_ratio=0.98, trigger_count=6),
-                                                       c('b3b', 'b3b_89_std', 1.4 * k, actor=89, metric='heal', team_ratio=1.0, taken_ratio=1.0, trigger_count=9)]}
-        d = lambda suite, key, ratio: {'suite': suite, 'key': key, 'seed': sd, 'denom_mode': 'vs_best_dpt', 'on_val': 10000 * ratio, 'off_val': 10000, 'ratio': ratio, 'plain_ratio': 2.0, 'cap_line': 1.15, 'aborted': '', 'err': ''}
-        out['D'][sd] = {'group': 'D', **head, 'rows': [d('t962', 'a506_s459_1foe', 5.0 * k), d('t941', 'weapon:1539', 1.14 if sd == 1 else 1.22)]}
+            + [b('nanoha2x2', 'lianyu', 'n108_g1400_500_p%d' % ph, 108, 28, 110000 + ph * 100, grow_mp=1400, grow_hp=500, phoenix_pct=ph, phoenix_turns=10 + sd) for ph in (10, 5)]}
+        ally = lambda case, on, **kw: {'suite': 'ally', 'case': case, 'on_others_dpt': on, 'off_others_dpt': 100000, 'on_team_dpt': n(150000), 'off_team_dpt': 150000, 'ratio': div(on, 100000), 'max_acts': 1, **base, **kw}
+
+        def b3b(aid, pol, metric, on, off, **kw):
+            row = {'suite': 'b3b', 'case': 'b3b_%d_%s' % (aid, pol), 'actor': aid, 'pol': pol, 'floor': 28, 'metric': metric, 'on_dpt': 40000, 'off_dpt': 40000, 'on_heal': 9000, 'off_heal': 9000,
+                   'on_team_dpt': 90000, 'off_team_dpt': 90000, 'on_taken': 9800, 'off_taken': 10000, 'on_casts': {'1': 9}, 'off_casts': {'1': 9}, 'control_policy': False, 'struck': 31, 'controls': [2, 1], 'lifted': [0, 0],
+                   'foe_idle': 0, 'extra_turns': 0, 'trigger_count': 6, 'fired': {'x': 6}, 'team_ratio': 1.0, 'taken_ratio': 0.98, 'ms': 900, 'on_' + metric: on, 'off_' + metric: off, **base, **kw}
+            return {**row, 'ratio': div(row['on_' + metric], row['off_' + metric])}
+        out['C'][sd] = {'group': 'C', **head, 'rows': [
+            ally('nanoha_aura', n(105000), team_ratio=div(n(150000), 150000)), ally('qilin_aura', n(105000), others_mhp_ratio=1.1, ally_has_4892=True),
+            b3b(54, 'std', 'dpt', 36000 if sd == 1 else 52000, 40000), b3b(89, 'std', 'heal', n(14000), 10000), b3b(89, 'guard', 'heal', n(16000), 10000, on_dpt=0), b3b(27, 'std', 'dpt', n(44000), 40000),
+            b3b(27, 'hold', 'dpt', n(48000), 35000), b3b(39, 'none', 'dpt', 40000, 40000, control_policy=True, trigger_count=0),
+            {'suite': 'abyss6', 'case': 'a96_f15_s6187', 'actor': 96, 'floor': 15, 'own_best': 1220, 'own_skill': 8150, 'six_plain': 2370, 'six_best': 4000, 'six_skill': 6187, 'ratio': 3.279, 'plain_ratio': 1.943, **base},
+            {'suite': 'aoe3', 'case': 'aoe3_108', 'actor': 108, 'dpt_1': 50000, 'dpt_3': 90000, 'aoe_ratio': 1.8, 'ratio': 1.8, **base}]}
+
+        def d(suite, key, mode, on, off=10000, line=1.15, **kw):
+            ratio = div(on, off)
+            return {'suite': suite, 'key': key, 'denom_mode': mode, 'on_val': on, 'off_val': off, 'ratio': ratio, 'cap_line': line, 'over_line': ratio > line, 'suggest_mult': div(line, ratio) if ratio > line else 1.0,
+                    'plain_on': on, 'plain_off': 5000, 'plain_ratio': div(on, 5000), **base, **kw}
+        book = {'best_skills': {}, 'book_skills': {}}
+        out['D'][sd] = {'group': 'D', **head, 'plain_check': {'key': 'weapon:1246', 'on': 4565, 'plain': 4565}, 'rows': [
+            d('t962', 'a506_s459_1foe', 'vs_best_dpt', n(50000), skill=459, actor=20, foes=1, **book), d('t941', 'weapon:1539', 'peer_median', 11400 if sd == 1 else 12200, lv=45, peers=10),
+            d('abyss28', 'weapon:1870', 'plain_fallback', n(9000), 5000, 1.05, weapon_id=1870, mat_mode=False, peers=0), d('t943', 'weapon:1708', 't943_switch', n(10100), element=2),
+            d('special', 'pill_wandao_iv', 'pill_on_vs_off', n(11000), skill=5094), d('special', 'skill_1888_dot', 'vs_best_dpt', n(9000), skill=1888),
+            d('special', 'w21_yufeng', 'weak_affix_skill', n(10000), actor=21, affix='w21', skill=4507, agi=500, mat=700), d('special', 'w48_ranxue', 'weak_affix_cycle', n(10000), actor=48, affix='w48', detonated=2),
+            d('special', 'abyss_w3_mofeng', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1870, actor=3, skills=[1, 2], triggers=4, triggers_extra3=4, turns=12),
+            d('special', 'abyss_w3_dragon_bite', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1860, bite_to_self_ratio=0.2, bite_of_cap_base=0.2, bite_worst_no_clash=0.2, clash_max=1.3, bite_off=0,
+              mates_to_self_ratio=3.0, field=[9, 168]),
+            d('special', 'abyss_w3_aegis', 'aegis_cap_limit', 2, 2, 1.0, weapon_id=1867, aegis_saves=2, max_per_actor=1, saves_by_actor={'1': 1}, plain_off=2, plain_ratio=1.0),
+            d('special', 'calamity_cap_1foe', 'after_vs_before_cap', n(10000), skill=939, foes=1, eff_raw=2.0, cap_lim=3.0, after_mult=1.3, before_mult=1.2, cap_diff_pct=1.0),
+            d('special', 'xiaoqing_6126_1foe', 'vs_best_dpt', n(9000), actor=58, skill=6126, foes=1, passive=6132, **book)]}
     return out
 
 
@@ -62,7 +97,9 @@ def manifest(k=0.5):
     ids = {'A': ['actor:%d' % a for a in TIERS], 'A_tanjiro': ['tanjiro:sun'], 'A_fukong': ['actor:181:fukong_base:relic'], 'A_nanoha': ['nanoha:1400/500:ph10'],
            'A_t898': ['t898:1:3684'], 'A_5777': ['realm5777:117'],
            'B': ['rep|lianyu|a168@f28', 'rep|lianyu|a171@f28', 't945|jiusi|t945_j_t0@f28', 'shield|lianyu|sh176@f28', 'nanoha2x2|lianyu|n108_g1400_500_p10@f28', 'nanoha2x2|lianyu|n108_g1400_500_p5@f28'],
-           'C': ['ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std'], 'D': ['t962:a506_s459_1foe', 't941:weapon:1539']}
+           'C': ['ally:nanoha_aura', 'ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std', 'b3b:b3b_89_guard', 'b3b:b3b_27_std', 'b3b:b3b_27_hold', 'b3b:b3b_39_none', 'abyss6:a96_f15_s6187', 'aoe3:aoe3_108'],
+           'D': ['t962:a506_s459_1foe', 't941:weapon:1539', 'abyss28:weapon:1870', 't943:weapon:1708'] + ['special:' + x for x in (
+               'pill_wandao_iv', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue', 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'xiaoqing_6126_1foe')]}
     return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'base_damage': k}
 
 
@@ -108,8 +145,12 @@ def put(**kw):
     return lambda row: {**row, **kw}
 
 
-def times(field, x):
-    return lambda row: {**row, field: row[field] * x}
+PEAKS = ('peak', 'peak_single', 'peak_base', 'peak_with_echo', 'segments')
+
+
+def scale(x):
+    """整行峰值按同一倍数写错单位：行里自己不矛盾，只能靠区间认出来。"""
+    return lambda row: {**row, **{f: None if row[f] is None else [v * x for v in row[f]] if f == 'segments' else row[f] * x for f in PEAKS}}
 
 
 gone = lambda row: None
@@ -134,10 +175,10 @@ BAD = [
     ('A 峰值是字符串', 'bad_values', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), put(peak='388000'), (1,))),
     ('A 普攻字段整列没有', 'bad_values', 'attack_peak', lambda d: each(d, 'A', 'rows', any_row, lambda r: {k: v for k, v in r.items() if k != 'attack_peak'})),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),
-    ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), put(peak=300), (1,))),
-    ('A 一人小 10 倍', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), times('peak', 0.1))),
-    ('A 整组小 10 倍', 'unit_suspect_rows', 'tier:super', lambda d: each(d, 'A', 'rows', any_row, times('peak', 0.1))),
-    ('A 整组大 4 倍', 'unit_suspect_rows', 'tier:super', lambda d: each(d, 'A', 'rows', any_row, times('peak', 4))),
+    ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), scale(1 / 4000), (1,))),
+    ('A 一人小 10 倍', 'unit_suspect_rows', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), scale(0.1))),
+    ('A 整组小 10 倍', 'unit_suspect_rows', 'tier:super', lambda d: each(d, 'A', 'rows', any_row, scale(0.1))),
+    ('A 整组大 4 倍', 'unit_suspect_rows', 'tier:super', lambda d: each(d, 'A', 'rows', any_row, scale(4))),
     ('A 档位是中文，收数后没了', 'tier_problems', '168', lambda d: each(d, 'A', 'rows', actor(168), put(tier='超强者'))),
     ('A 两个种子档位不同', 'tier_problems', '168', lambda d: each(d, 'A', 'rows', actor(168), put(tier='weak'), (2,))),
     ('A 不在名单里的人', 'unknown_rows', 'actor:999', lambda d: d['A'][1]['rows'].append(dict(d['A'][1]['rows'][0], actor=999))),
@@ -147,7 +188,7 @@ BAD = [
     ('B 某人伤害全 0', 'bad_values', 'a168', lambda d: each(d, 'B', 'rows', case('a168'), put(focus_dpt=0))),
     ('B 全队伤害是 0', 'bad_values', 't945_j_t0', lambda d: each(d, 'B', 'rows', case('t945_j_t0'), put(team_dpt=0), (1,))),
     ('B 护盾专项全队没伤害', 'bad_values', 'sh176', lambda d: each(d, 'B', 'rows', case('sh176'), put(team_dpt=0))),
-    ('B 奈叶凤霞两格一样', 'nanoha_identical', '1400', lambda d: each(d, 'B', 'rows', lambda r: r['suite'] == 'nanoha2x2', put(focus_dpt=1.0, team_dpt=2.0))),
+    ('B 奈叶凤霞两格一样', 'nanoha_identical', '1400', lambda d: each(d, 'B', 'rows', lambda r: r['suite'] == 'nanoha2x2', put(focus_dpt=100000))),
     ('C 批 3B 少一人', 'missing_rows', 'b3b_54_std', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), gone)),
     ('C 倍率为空又没写报错', 'bad_values', 'b3b_54_std', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), put(ratio=None))),
     ('C 没触发', 'error_rows', 'no_trigger', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), put(ratio=None, err='b3b_no_trigger:54:std'))),
@@ -158,6 +199,26 @@ BAD = [
     ('D 倍率是无穷大', 'bad_values', 'a506', lambda d: each(d, 'D', 'rows', any_row, put(ratio=float('inf')))),
     ('没有门禁记录', 'no_preflight', '"B"', lambda d: d['B'][1].pop('preflight')),
     ('带放行参数', 'pre_merge_allowed', '"A"', lambda d: d['A'][1].update(preflight={**PF, 'allow_pre_merge': True})),
+    # 小A 返修 2 核查自造的 10 种（P1-10）
+    ('小A1 门禁没过却没写缺什么', 'preflight_failed', '"A"', lambda d: d['A'][1].update(preflight={**PF, 'ok': False})),
+    ('小A2 B 单种子本人伤害是负数', 'bad_values', 'focus_dpt', lambda d: each(d, 'B', 'rows', case('a168'), put(focus_dpt=-50000), (1,))),
+    ('小A3 B 单种子本人伤害是字符串', 'bad_values', 'focus_dpt', lambda d: each(d, 'B', 'rows', case('a168'), put(focus_dpt='bad'), (1,))),
+    ('小A4 A 攻速是 0', 'bad_values', 'attack_speed_pct', lambda d: each(d, 'A', 'rows', actor(168), put(attack_speed_pct=0.0), (1,))),
+    ('小A5 A 单行种子是字符串', 'bad_values', 'seed', lambda d: each(d, 'A', 'rows', actor(168), put(seed='1'), (1,))),
+    ('小A6 A 峰值是真假', 'bad_values', 'peak', lambda d: each(d, 'A', 'rows', actor(168), put(peak=True), (1,))),
+    ('小A7 B 吸血是负数', 'bad_values', 'lifesteal_per_turn', lambda d: each(d, 'B', 'rows', case('a168'), put(lifesteal_per_turn=-10), (1,))),
+    ('小A8 D 白板倍率是负数、倍率和两个数对不上', 'bad_values', 'plain_ratio', lambda d: each(d, 'D', 'rows', case('weapon:1539'), put(plain_ratio=-3.0, on_val=90000, off_val=10000, ratio=1.0), (1,))),
+    ('小A9 奈叶两格本人一样、只有全队差 1', 'nanoha_identical', '100000', lambda d: each(d, 'B', 'rows', lambda r: r['suite'] == 'nanoha2x2', lambda r: {**r, 'focus_dpt': 100000, 'team_dpt': 200000 + (r['phoenix_pct'] == 5)})),
+    ('小A10 C 全队倍率是负数', 'bad_values', 'team_ratio', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), put(team_ratio=-1.5), (1,))),
+    ('门禁写着过了、明细里有一项没过', 'preflight_failed', 't978_echo', lambda d: d['C'][1].update(preflight={**PF, 'details': {'t978_echo': False}})),
+    ('A 台子的全员名单和清单差一对', 'tier_problems', '141', lambda d: d['A'][1]['roster'].update({'141': d['A'][1]['roster'].pop('9')})),
+    ('A 没带全员名单', 'tier_problems', 'roster', lambda d: d['A'][2].pop('roster')),
+    ('D 白板自查没过', 'bad_values', 'plain_check', lambda d: d['D'][1].update(plain_check={'on': 4565, 'plain': 3000})),
+    ('D 没做白板自查', 'bad_values', 'plain_check', lambda d: d['D'][1].pop('plain_check')),
+    ('行的种子和整份的不一样', 'bad_values', 'seed', lambda d: d['C'][1].update(seed=2)),
+    ('D 两个种子的线不一样', 'bad_values', 'cap_line', lambda d: each(d, 'D', 'rows', case('w21_yufeng'), put(cap_line=9.0), (2,))),
+    ('整张表不是列', 'bad_values', 'rows', lambda d: d['C'][1].update(rows=5)),
+    ('表里混进一个不是行的东西', 'bad_values', '不是一行', lambda d: d['C'][1]['rows'].append(7)),
     ('前置字段缺失', 'preflight_missing', 't978_echo_split_missing', lambda d: d['A'][1].update(pre_merge_missing=['t978_echo_split_missing'])),
 ]
 
@@ -172,6 +233,125 @@ def test_bad_data():
         assert word in hits, f'{name}：{key} 里没点到 {word}：{hits[:300]}'
         assert '数据缺陷' in md
         print('PASS', name)
+
+
+def values_for(kind, rng, mark):
+    """照字段表写的规矩挑坏值，这里另写一遍，不调汇总自己的判断。返回 [(叫什么, 坏值)]"""
+    wrong = {'int': '7', 'num': '7', 'str': 7, 'bool': 1, 'dict': [], 'list': {}}[kind]
+    out = [('错类型', wrong), ('错类型', [1] if kind != 'list' else 'x')]
+    if mark != '?':
+        out.append(('空', None))
+    if kind in ('int', 'num'):
+        out += [('真假', True), ('空串', ''), ('NaN', float('nan')), ('无穷大', float('inf')), ('负无穷', float('-inf'))]
+        if rng:
+            out.append(('负数', -3))
+        if rng and rng != '>=0':
+            out.append(('零', 0))
+        if '..' in rng:
+            out.append(('过大', 999))
+        if kind == 'int':
+            out.append(('小数', 1.5))
+    if kind == 'str' and rng:
+        out += [('空串', ''), ('没听过的值', 'zzz')]
+    if kind in ('dict', 'list'):
+        out += [('里面藏着无穷大', {'x': [float('inf')]} if kind == 'dict' else [float('inf')])]
+    return out
+
+
+def judge(docs, man):
+    """不另起进程：收数 → 汇总 → 出报告。"""
+    flat = []
+    for g, by_seed in docs.items():
+        for sd, doc in by_seed.items():
+            flat.append(('%s:s%d' % (g, sd), CLOUD.clean(json.loads(json.dumps(doc)))))
+    res = SUM.aggregate(flat, [], man)
+    SUM.render_md(res)
+    return res
+
+
+def test_every_field():
+    """字段表里每一种行、每一个字段逐个弄坏：都要点到这个字段、判不通过、不崩。再把每一条「对得上」弄成矛盾。"""
+    man = json.loads(json.dumps(manifest()))
+    # 只喂被弄坏的那一组，清单也只留那一组：四组都算一遍要多花三倍时间，查到的一样多
+    clean = {g: json.dumps(v) for g, v in bundle().items()}
+    mans = {g: {**man, 'rows': {t: ids for t, ids in man['rows'].items() if SUM.TABLES[t][1] == g}} for g in clean}
+    assert all(judge({g: v}, mans[g])['ok'] for g, v in bundle().items())
+    where = {}  # (表, 哪种行) → 种子 1 里第一行的位置
+    for table, (key, group, _) in SUM.TABLES.items():
+        for i, row in enumerate(bundle()[group][1][key]):
+            where.setdefault((table, SPEC.kind_of(table, row)), (group, key, i))
+    assert set(where) == set(SPEC.SCHEMA), '小数据里缺这几种行：%s' % (set(SPEC.SCHEMA) ^ set(where))
+    n = 0
+
+    def expect(at, edit, name, words):
+        nonlocal n
+        group, key, i = where[at]
+        docs = {group: {int(sd): doc for sd, doc in json.loads(clean[group]).items()}}
+        row = docs[group][1][key][i]
+        edit(row)
+        try:
+            res = judge(docs, mans[group])
+        except Exception as e:
+            raise AssertionError('%s %s：汇总崩了 %r' % (at, name, e)) from e
+        hits = json.dumps(res['anomalies']['bad_values'], ensure_ascii=False)
+        assert not res['ok'] and any(w in hits for w in words), '%s %s：没点到，%s' % (at, name, hits[:300])
+        n += 1
+
+    for at, (schema, links) in SPEC.SCHEMA.items():
+        for field, (kind, rng, optional, mark) in SPEC.fields_of(schema).items():
+            for what, value in values_for(kind, rng, mark):
+                expect(at, lambda row: row.__setitem__(field, value), '%s %s' % (field, what), ['"field": "%s"' % field] + (['字段表里没有这种行'] if field in ('suite', 'case', 'key') else []))
+            if not optional:
+                expect(at, lambda row: row.pop(field), field + ' 没有', ['"field": "%s"' % field] + (['字段表里没有这种行'] if field in ('suite', 'case', 'key') else []))
+        expect(at, lambda row: row.__setitem__('zzz_new', 1), '多一个字段', ['zzz_new'])
+        for text, _, breaker in links:
+            expect(at, lambda row: row.update(breaker(row)), text, [text, '对不上'])
+    print('PASS 字段表自动造坏值：%d 种行、%d 处坏值，全部点名，没有崩' % (len(SPEC.SCHEMA), n))
+    return n
+
+
+def test_doc_level():
+    """整份输出那一层、作业那一层弄坏，也不许崩。"""
+    man = json.loads(json.dumps(manifest()))
+    n = 0
+    for g in 'ABCD':
+        for field in ('group', 'preflight', 'pre_merge_missing', 'seed', 'rows', 'roster', 'plain_check'):
+            for value in (None, 7, -1, 'x', [], [3], {}, {'ok': 1}, {'ok': True, 'details': 5}, True):
+                docs = bundle()
+                if field not in docs[g][1] or (field in ('pre_merge_missing',) and not value) or (field == 'seed' and value is None):
+                    continue
+                docs[g][1][field] = value
+                assert not judge(docs, man)['ok'], '%s 组 %s=%r 放行了' % (g, field, value)
+                n += 1
+    for value in (None, 5, 'x', [], {'ok': 'yes', 'result': 3}, {'ok': True, 'rc': '1', 'errors': 'x', 'result': {'a.json': [1]}}, {'ok': True, 'rc': 0, 'errors': 0, 'result': {'a.json': 'x'}}):
+        rc, res, _ = run(bundle(), lambda g, jobs: g == 'B' and jobs.update(s2=value))
+        assert rc == 1 and res['anomalies']['failed_jobs'], value
+        n += 1
+    print('PASS 整份和作业那一层弄坏 %d 处' % n)
+
+
+def test_refill_cap():
+    """P3-6：补到 30 个种子还判不准，不再出 31-31 这种命令，写明到上限。"""
+    man = json.loads(json.dumps(manifest()))
+    docs = bundle()
+    row = {(r['case']): r for r in docs['C'][1]['rows']}['b3b_54_std']
+    for sd in range(3, 31):
+        on = 20000 if sd % 2 else 60000
+        docs['C'][sd] = {**docs['C'][1], 'seed': sd, 'rows': [{**row, 'seed': sd, 'on_dpt': on, 'ratio': on / 40000}]}
+    man['rows']['C']['b3b:b3b_54_std'] = '1-30'
+    res = judge(docs, man)
+    assert res['ok'] and res['refill_capped'] == ['b3b:b3b_54_std'] and not any(' C ' in c for c in res['refill_commands']), res['refill_commands']
+    assert '已达上限' in SUM.render_md(res)
+    print('PASS 补种子到上限就停')
+
+
+def test_roster():
+    """P1-9：全员名单只有 A 组台子导出的那一份；解封的 152 在，没开放的 141 不在。"""
+    ids = BENCH.actor_tiers()
+    assert set(ids.values()) == {'super', 'strong', 'weak'} and ids[152] == 'super' and 141 not in ids
+    assert set(BENCH.build_manifest()['rows']['A']) == {'actor:%d' % a for a in ids}
+    assert '<CodexDisabledActor>' not in (HERE / '重量台子.py').read_text(encoding='utf-8')
+    print('PASS 全员名单单一来源')
 
 
 def test_jobs():
@@ -207,6 +387,9 @@ def test_clean():
     assert run(docs)[0] == 0
     # C 组进报告、带误差
     assert '| b3b | `b3b_54_std` | 伤害 | 2 | 1.1× (±' in md and '| b3b | `b3b_89_std` | 治疗 |' in md
+    by = {x['case']: x for x in res['group_c_summary']}
+    assert [c for c, x in by.items() if not x['net_gain']] == ['b3b_27_hold', 'b3b_89_guard'] and by['b3b_27_hold']['vs_std_median'] == 1.218
+    assert md.count('不套 115% 线') == 2 and '治疗上界' in md and '个人输出 0' in md
     # 判不准和补种子：A 的 30、B 的 171、C 的 54、D 的 1539
     bl = res['borderline_need_more_seeds']
     assert 30 in [x['actor'] for x in bl['group_a']] and [x['actor'] for x in bl['group_b']] == [171] and [x['actor'] for x in bl['group_c']] == [54]
@@ -220,7 +403,7 @@ def test_clean():
 def test_table_scale():
     """表里我方伤害系数翻倍、数也翻倍：区间跟着走，离群名单不变；只翻数不翻表，区间照旧点名。"""
     double = bundle()
-    each(double, 'A', 'rows', any_row, lambda row: {**row, 'peak': row['peak'] * 2, 'attack_peak': row['attack_peak'] * 2})
+    each(double, 'A', 'rows', any_row, scale(2))
     rc, res, md = run(double, k=1.0)
     assert rc == 0 and [x['actor'] for x in res['outliers_band']] == [171] and '超强者 504～696万' in md
     _, res, _ = run(double)
@@ -236,11 +419,15 @@ def test_split():
         assert longest <= BENCH.JOB_LIMIT and total == n * BENCH.COST[('A', 'roster')] and BENCH.auto_timeout(longest) >= 2 * longest
     for r in BENCH.plan_rows(BENCH.PLAN):
         assert r['longest_min'] * 60 <= BENCH.JOB_LIMIT and r['timeout'] >= 2 * r['longest_min'] * 60, r['name']
+    lanes = BENCH.LANES
+    assert sorted(x[2] for x in lanes) == sorted(r['name'] for r in BENCH.PLAN)  # 六条命令一条不漏、不重
+    for b in {x[0] for x in lanes}:
+        assert sum(max(n for bb, ln, _, n in lanes if (bb, ln) == (b, lane)) for lane in {x[1] for x in lanes if x[0] == b}) <= CLOUD.MAX_SHARDS
     man = BENCH.build_manifest()
     assert len(man['rows']['A']) == len(ids) == 156 and man['rows']['A']['actor:1'] == '1-10'
     assert sum(k.startswith('rep|') for k in man['rows']['B']) == 36 * 3 and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
     assert sum(k.startswith('abyss28:') for k in man['rows']['D']) == 28 and all(man['rows'].values())
-    assert len([k for k in man['rows']['C'] if k.startswith('abyss6:')]) == 16 and 'b3b:b3b_89_guard' in man['rows']['C'] and man['base_damage'] > 0
+    assert len([k for k in man['rows']['C'] if k.startswith('abyss6:')]) == 18 and 'b3b:b3b_89_guard' in man['rows']['C'] and man['base_damage'] > 0
     print('PASS 拆片、时限、全量清单')
 
 
@@ -250,4 +437,8 @@ if __name__ == '__main__':
     test_jobs()
     test_table_scale()
     test_split()
-    print('ALL_BLIND_TESTS_PASSED（坏数据 %d 种）' % len(BAD))
+    test_roster()
+    test_refill_cap()
+    test_doc_level()
+    auto = test_every_field()
+    print('ALL_BLIND_TESTS_PASSED（手写坏法 %d 种，照字段表自动造 %d 处）' % (len(BAD), auto))

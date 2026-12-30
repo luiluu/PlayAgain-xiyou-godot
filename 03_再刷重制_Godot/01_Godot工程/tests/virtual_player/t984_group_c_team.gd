@@ -27,11 +27,12 @@ const B3B_TRIGGER_KEYS := {
 ## 迪昂的狂乱*灭要 50 TP：两侧固定成每三回合攒够一次，前两回合放 30 TP 的乘胜追击
 ## 齐格鲁德的还手也要 50 TP：不被封技时他一路花 TP、永远攒不到，两侧固定成每三回合有一次够（T911 实战里 12 回合约还 3 次）
 const B3B_TP := {27: [20, 35, 60], 54: [30, 30, 50]}
-## 对照打法，按设计不触发：沙和尚不放护体；齐格鲁德每回合主动放愤怒连击，不留 TP 还手
-const B3B_CONTROL := ["39:none", "27:std"]
+## 对照打法，按设计不触发：沙和尚不放护体。齐格鲁德照常那格（27:std）每三回合照样还手，不算对照，没触发要报错（返修 3，P2-15）
+const B3B_CONTROL := ["39:none"]
 ## 虎姐多量一格：戴着一直防御且先手（每回合唱 5%），对不戴照常出招（每回合唱 3%）。同打法时两侧都是每回合唱一次 3%，看不出差别
 const B3B_EXTRA_POL := {89: ["guard"]}
-const ABYSS6_FIVE := [96, 177, 107, 152, 178]  # 小毒／璇／岩王爷／北凉柿子／粉红妖精
+## 深渊六式每人固定吃哪种攻击的招（返修 3，P2-14）：107、152 两种攻击几乎一样高，按配装后的面板现挑会随种子翻边。重量台子.py 的清单也读这张表
+const ABYSS6_MAIN := {96: "mat", 177: "mat", 107: "mat", 152: "mat", 178: "atk"}  # 小毒／璇／岩王爷／北凉柿子／粉红妖精
 const AOE3_REPS := [108, 168, 169, 170, 171, 172, 174, 179]
 
 var suites := ["ally", "b3b", "abyss6", "aoe3"]
@@ -240,6 +241,7 @@ class B3BLogic extends T911B.BenchLogic:
 	var heal := 0.0         # 本人的招让我方实际回上来的血
 	var taken := 0.0        # 我方被敌人打掉的血
 	var lifted := 0         # 扶起来几次
+	var extra_turns := 0    # 戴的一侧本人还排着、录像里没有的行动次数（没让他动，倍率里不含）
 	var controls := 0       # 从本人身上摘掉的控制次数
 	var _nth := {}
 	var _in_act := false
@@ -298,6 +300,8 @@ class B3BLogic extends T911B.BenchLogic:
 		return super(first_subject, turn_end)
 
 	## 出手顺序也录下来照放：谁先动、首领动几手，会被速度和多掷的随机数挤动；首领身上的定身、封技两侧都摘掉，不让本人的招改掉受击次数
+	## 回放时把录到的那一位提到队首，照样走引擎的取人（返修 3，P2-15）：余气、器灵、云裳来源、行动上限这些钩子两侧都走到。
+	## 队伍整条留着不拆，器灵要数本人后面还剩几手
 	func next_subject() -> XBattler:
 		_free(enemies)
 		var k := "%d:order" % turn
@@ -312,7 +316,10 @@ class B3BLogic extends T911B.BenchLogic:
 			_nth["order"] = int(_nth.get("order", 0)) + 1
 			for b in actors + enemies:
 				if _uid(b) == id and b.is_alive():
-					return b
+					current_order.erase(b)
+					current_order.push_front(b)
+					return super()
+		extra_turns += current_order.filter(func(b): return b is XActor and int(b.actor_id) == focus_aid).size()
 		return null
 
 	## 随机点人也录下来：队友身上状态不同，权重跟着变，现点会点到不同的人。掷还是照掷，随机数不少取
@@ -472,7 +479,7 @@ func _run_b3b(crown: String) -> Array:
 					"dpt": roundi(logic.focus_dmg / float(turns)), "team_dpt": roundi(logic.team_dmg / float(turns)),
 					"heal": roundi(logic.heal / float(turns)), "taken": roundi(logic.taken / float(turns)),
 					"turns": int(r.turns), "casts": logic.st.casts, "fired": logic.fired,
-					"struck": logic.struck_rows, "missing": logic.missing, "controls": logic.controls, "lifted": logic.lifted,
+					"struck": logic.struck_rows, "missing": logic.missing, "controls": logic.controls, "lifted": logic.lifted, "extra_turns": logic.extra_turns,
 				}
 			var fired_on: Dictionary = pair[true].fired
 			var is_control_pol := B3B_CONTROL.has("%d:%s" % [int(aid), str(pol)])
@@ -508,6 +515,7 @@ func _run_b3b(crown: String) -> Array:
 				"on_casts": pair[true].casts, "off_casts": pair[false].casts,
 				"control_policy": is_control_pol, "struck": pair[false].struck.size(), "controls": [pair[false].controls, pair[true].controls], "lifted": [pair[false].lifted, pair[true].lifted],
 				"foe_idle": int(pair[true].missing),  # 戴的一侧首领多轮到、录像里没有的空手次数；受击逐条一致就不影响倍率
+				"extra_turns": int(pair[true].extra_turns),
 				"trigger_count": trigger_count, "fired": fired_on,
 				"ratio": rate.call(metric), "team_ratio": rate.call("team_dpt"), "taken_ratio": rate.call("taken"),
 				"aborted": ab, "err": err_s, "ms": Time.get_ticks_msec() - t0,
@@ -551,12 +559,13 @@ func _run_abyss6(crown: String) -> Array:
 	var out := []
 	var arts: Array = XTianqiAbyssSix.data().get("arts", [])
 	var sd := 949 + (seed_num - 1) * 1000
-	for aid in ABYSS6_FIVE:
+	for aid in ABYSS6_MAIN:
 		for art in arts:
 			var sid := int(art.book[1])
 			var fl := int(art.floor)
 			var lv := XTianqiDrop.level_of(fl)
-			var phys: bool = XTianqiGeneralBooks.spec(sid).damage.stats.has("atk")
+			if not XTianqiGeneralBooks.spec(sid).damage.stats.has(ABYSS6_MAIN[aid]):
+				continue
 			_reset_crown_file(crown)
 			var mates := [13, 127, 96].map(func(m): return m if m != int(aid) else 12)
 			var s: XState = _build_state("B", "jiusi", {"field": [int(aid)] + mates, "roles": ["输出", "坦克", "辅助", "辅助"], "helper": 71}, fl, lv, "war", sd).state
@@ -564,8 +573,6 @@ func _run_abyss6(crown: String) -> Array:
 				s.set_battle_slot(i, 0)
 			XState._become_current(s)
 			var a: XActor = s.actor(int(aid))
-			if (a.param(2) > a.param(4)) != phys:
-				continue
 			# 自带招：只看本人已会的凡技/玄技/天技，严格排除秘籍与通用书（T949 口径）
 			var best_own := 0.0
 			var best_own_id := 0

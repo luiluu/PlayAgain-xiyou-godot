@@ -3,6 +3,7 @@ extends "res://tests/virtual_player/t867_peak_probe.gd"
 ## 复用 t867_peak_probe / t687_peak_probe / t918_wear / t760_tanjiro 口径，不改游戏逻辑。
 ## 参数：
 ##   --sub=roster|tanjiro|fukong|nanoha2x2|t898|realm5777（逗号分隔，默认 roster）
+##   --names-out=<json>（只导出全员名单和档位，不量；存成 t984_roster.json，清单和汇总都只读它）
 ##   --part=k-n（按 roster 分片） --allow-pre-merge（未合 T977/T978/T718 时允许跑基线，缺字段记 null 不按 0 算）
 ##   其余参数与 t867_peak_probe 相同（--tier=all --actors=... --seed=1 --book-build=lianyu --noisy --force-all-tiers --raw-fallback --out=...）
 
@@ -23,7 +24,11 @@ const REALM_OTHERS := [5707, 5714]
 ## 云端收数会删掉带中文的值，档位一律写英文键（返修 2，P1-6）
 const TIER_EN := {XTier.SUPER: "super", XTier.STRONG: "strong", XTier.WEAK: "weak"}
 
+## 全员名单和档位的唯一来源是下面的 _roster_tiers()：导出成这个文件给 重量台子.py 列清单；全员每条开跑前先和它逐人对，名单变了当场停，不等跑完才发现
+const ROSTER_FILE := "res://tests/virtual_player/t984_roster.json"
+
 var subs := ["roster"]
+var names_out := ""
 var allow_pre_merge := false
 var part := [0, 1]
 var seed_num := 1
@@ -50,6 +55,8 @@ func _ready() -> void:
 			allow_pre_merge = true
 		elif a.begins_with("--part="):
 			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
+		elif a.begins_with("--names-out="):
+			names_out = a.substr(12)
 		elif a.begins_with("--seed="):
 			seed_num = int(a.substr(7))
 	XTianqiLedger.CAP_NINE = false
@@ -113,6 +120,26 @@ func _roster_all() -> Array:
 				out.append(int(id))
 	out.sort()
 	return out
+
+
+## {角色号: super／strong／weak}
+func _roster_tiers() -> Dictionary:
+	var out := {}
+	for id in _roster_all():
+		out[str(id)] = TIER_EN.get(XTianqiSkills.tier_of(id, true), "")
+	return out
+
+
+func _write_json(path: String, data) -> void:
+	if path == "":
+		return
+	var dir := path.get_base_dir()
+	if dir != "":
+		DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data, " "))
+		f.close()
 
 
 func _run_tanjiro() -> Array:
@@ -290,15 +317,20 @@ func _run() -> void:
 	var probe_s := _lianyu_state(1)
 	XState._become_current(probe_s)
 	_pf_info = PF.enforce(probe_s, allow_pre_merge, "group_a")
+	var roster := _roster_tiers()
+	if names_out != "":
+		_write_json(names_out, roster)
+		print("T984_A_NAMES|%d" % roster.size())
+		get_tree().quit.call_deferred(0)
+		return
+	var stop := ""
 	if not bool(_pf_info.ok) and not allow_pre_merge:
-		if out_path != "":
-			var dir := out_path.get_base_dir()
-			if dir != "":
-				DirAccess.make_dir_recursive_absolute(dir)
-			var fh := FileAccess.open(out_path, FileAccess.WRITE)
-			if fh != null:
-				fh.store_string(JSON.stringify({"group": "A", "seed": seed_num, "preflight": _pf_info, "rows": [], "err": "preflight_failed"}, " "))
-				fh.close()
+		stop = "preflight_failed"
+	elif subs.has("roster") and JSON.parse_string(FileAccess.get_file_as_string(ROSTER_FILE)) != roster:
+		stop = "roster_changed"
+		push_error("T984_A_ROSTER: 全员名单和 t984_roster.json 对不上，先跑 重量台子.py names 重新导出、提交，再量")
+	if stop != "":
+		_write_json(out_path, {"group": "A", "seed": seed_num, "preflight": _pf_info, "rows": [], "err": stop})
 		get_tree().quit.call_deferred(2)
 		return
 	level = D271.floor_level_cap(LIANYU_FLOOR)
@@ -326,6 +358,8 @@ func _run() -> void:
 	report["subs"] = subs
 	report["preflight"] = _pf_info
 	report["pre_merge_missing"] = _pf_info.get("missing", [])
+	if subs.has("roster"):
+		report["roster"] = roster  # 汇总拿它和清单再逐人对一次
 	if subs.has("tanjiro"):
 		report["tanjiro_forms"] = _run_tanjiro()
 	if subs.has("fukong"):
@@ -336,13 +370,6 @@ func _run() -> void:
 		report["t898_mul_skills"] = _run_t898()
 	if subs.has("realm5777"):
 		report["realm_5777"] = _run_realm5777()
-	if out_path != "":
-		var dir := out_path.get_base_dir()
-		if dir != "":
-			DirAccess.make_dir_recursive_absolute(dir)
-		var f := FileAccess.open(out_path, FileAccess.WRITE)
-		if f != null:
-			f.store_string(JSON.stringify(report, " "))
-			f.close()
+	_write_json(out_path, report)
 	print("T984_A_DONE|seed=%d|rows=%d|missing=%d" % [seed_num, report.get("rows", []).size(), _pf_info.get("missing", []).size()])
 	get_tree().quit.call_deferred(0)
