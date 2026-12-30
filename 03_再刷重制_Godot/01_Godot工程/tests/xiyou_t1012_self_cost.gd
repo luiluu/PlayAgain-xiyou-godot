@@ -158,6 +158,12 @@ func _run() -> void:
 		_cast(env, row[1])
 		_foe_puts(env, 107)
 		var both: bool = a.state_ids.has(107)
+		# 挑净化对象的几处（璇、破印兵器、涤尘）不把次数浪费在代价上：只挑得到 107
+		env.logic._state_remove(a, 107)
+		var none: bool = XXuanBattle.first_cleansable(a, false) == 0 and not XTianqiBreaker._cleanseable_states(a).has(row[2]) and XTianqiWeakB3A.keeps(a, row[2])
+		a.runtime_result = XResourceContext.empty_result()
+		_foe_puts(env, 107)
+		_check("pick_%s" % tag, none and XTianqiBreaker._cleanseable_states(a).has(107) and not XTianqiWeakB3A.keeps(a, 107), [none, a.state_turns])
 		_purge_all(env)
 		_check("purge_%s" % tag, both and not a.state_ids.has(107) and int(a.state_turns.get(row[2], 0)) == row[3] + 1, [both, a.state_ids, a.state_turns])
 		_check("purge_turns_%s" % tag, _lost(env) == row[3])
@@ -187,6 +193,16 @@ func _run() -> void:
 		purge.call()
 		_check("same_state_%s" % way, one and int(a3.state_turns.get(30, 0)) == 2 and not a3.state_ids.has(107) and _lost(e3) == 1, a3.state_turns)
 		e3.logic.end_battle(0)
+
+	# 3b. 代价那一份跟着回合减：趴下 3 回合过了一回合剩 2，敌人再挂长到 5，净化后回到 2
+	e3 = _env(COSTS[4], false, 101303)
+	_cast(e3, 10007)
+	_next(e3)
+	_foe_puts(e3, 10826)
+	e3.actor.state_turns[10826] = 5
+	var cut := XTianqiSuits.cleanse_one_debuff(e3.logic, e3.actor)
+	_check("cost_ticks", cut == 10826 and int(e3.actor.state_turns.get(10826, 0)) == 2, [cut, e3.actor.state_turns])
+	e3.logic.end_battle(0)
 
 	# 4. 自晕时敌人再挂同一个状态，镇定不能借机把代价减掉
 	var e4 := _env(lb, true, 101304)
