@@ -1,18 +1,23 @@
 class_name XTianqiHorsemenArt
 extends RefCounted
-## 【小A·天启篇·未经审查】天启四骑士 18 动作像素战斗图集接入（T967，替代 T818 单张过渡图；源私密设计仓四骑士动作图集，导出 03_转换工具/天启四骑士美术导出.py）。
-## 成品图在 res://content/tianqi/horsemen/（规格 1728×1152，9 列×6 行，每格 192×192，朝右，脚底 y=191，最近邻 1:1 像素，与我方 128 格比 1.5 倍）。
-##
-## 四位骑士全员接入（本体、35 层影子、开场生存战、证道均走同一套新图）：
-## - 死亡骑士·勇者：Tianqi_Horsemen_Death.png
-## - 战争骑士·莉co：Tianqi_Horsemen_War.png
-## - 饥荒骑士·小镇做题家：身体层 Tianqi_Horsemen_Famine.png ＋ 独立法宝层 Tianqi_Horsemen_Famine_treasures.png
-##   （法宝层垫在身体层下方、同格同步切帧，仅 36 层三阶悟道显出；一二阶新站姿定稿后通过 FAMINE_STAGE_BATTLERS 替换）
-## - 瘟疫骑士·混子：Tianqi_Horsemen_Plague.png ＋ 盾之真身特效 Tianqi_Horsemen_Plague_shield.png
-##   （36 层 2 阶起开盾且未碎盾时叠在身前，位置与缩放按新 192 格尺寸重调不挡脸；混子三小弟暂维持占位）
+## 【小A·天启篇·未经审查】天启四骑士与混子三小弟 18 动作像素战斗图集接入（T967／T999；源私密设计仓四骑士动作图集，导出 03_转换工具/天启四骑士美术导出.py）。
+## 成品图在 res://content/tianqi/horsemen/：
+## - 四位骑士（1728×1152，9 列×6 行，每格 192×192，朝右，脚底 y=191，最近邻 1:1 像素）：
+##   - 死亡骑士·勇者：Tianqi_Horsemen_Death.png（随终末层数渐大，见 T997）
+##   - 战争骑士·莉co：Tianqi_Horsemen_War.png
+##   - 饥荒骑士·小镇做题家：
+##     - 一阶身体层 Tianqi_Horsemen_Famine_p1.png（无法宝层；35 层影子与开场生存战照现有规则固定按一阶显示）
+##     - 二阶身体层 Tianqi_Horsemen_Famine_p2.png ＋ 二阶法宝层 Tianqi_Horsemen_Famine_p2_treasures.png
+##     - 三阶身体层 Tianqi_Horsemen_Famine.png ＋ 三阶法宝层 Tianqi_Horsemen_Famine_treasures.png
+##     （法宝层垫在身体层下方、同格同步切帧，阶段切换时身体与法宝同一帧原子切换）
+##   - 瘟疫骑士·混子：Tianqi_Horsemen_Plague.png ＋ 盾之真身特效 Tianqi_Horsemen_Plague_shield.png
+## - 混子三个小弟（1152×768，9 列×6 行，每格 128×128，朝右，脚底 y=127，最近邻 1:1 像素，仅 36 层瘟疫本体战）：
+##   - A·板砖：Tianqi_Horsemen_Plague_Brick.png（拍板砖 → S07 swing）
+##   - B·喷嚏：Tianqi_Horsemen_Plague_Sneeze.png（打喷嚏 → S10 spell）
+##   - C·喇叭：Tianqi_Horsemen_Plague_Horn.png（起哄 → S09 skill）
 ##
 ## 只管启封档四骑士战（XTianqiHorsemen），发行构建自动换成空壳、图片位于 content/tianqi/* 排除名单内，西游档零改动。
-## 回退开关 ENABLED：false＝四骑士全部回退借 shell_enemy 占位图，法宝层与盾之真身不显示，动作／受击回退原敌人演出。
+## 回退开关 ENABLED：false＝四骑士与混子三小弟全部回退借 shell_enemy 占位图，法宝层与盾之真身不显示，动作／受击回退原敌人演出。
 
 static var ENABLED := true
 
@@ -20,19 +25,36 @@ const DIR := "res://content/tianqi/horsemen/"
 const BATTLER_PREFIX := "Tianqi_Horsemen_"
 const DEATH := "Tianqi_Horsemen_Death"
 const WAR := "Tianqi_Horsemen_War"
+const FAMINE_P1 := "Tianqi_Horsemen_Famine_p1"
+const FAMINE_P2 := "Tianqi_Horsemen_Famine_p2"
+const FAMINE_P2_TREASURES := "Tianqi_Horsemen_Famine_p2_treasures"
 const FAMINE := "Tianqi_Horsemen_Famine"
 const FAMINE_TREASURES := "Tianqi_Horsemen_Famine_treasures"
 const PLAGUE := "Tianqi_Horsemen_Plague"
 const PLAGUE_SHIELD := "Tianqi_Horsemen_Plague_shield"
+const PLAGUE_BRICK := "Tianqi_Horsemen_Plague_Brick"
+const PLAGUE_SNEEZE := "Tianqi_Horsemen_Plague_Sneeze"
+const PLAGUE_HORN := "Tianqi_Horsemen_Plague_Horn"
 
-## 做题家各阶段身体层图名替换位：一二阶新站姿定稿后填入对应图名即可自动切图，目前共用身体层 FAMINE
+## 做题家各阶段身体层图名（1 阶＝布袍散纸、2 阶＝中举纸卷、3 阶＝悟道华服）
 const FAMINE_STAGE_BATTLERS := {
-	1: FAMINE,
-	2: FAMINE,
+	1: FAMINE_P1,
+	2: FAMINE_P2,
 	3: FAMINE,
 }
+## 做题家各阶段法宝层图名（1 阶无；2 阶＝短剑层；3 阶＝三法宝层）
+const FAMINE_STAGE_TREASURES := {
+	2: FAMINE_P2_TREASURES,
+	3: FAMINE_TREASURES,
+}
+## 混子三小弟 A／B／C 图名
+const PLAGUE_MINIONS := {
+	"A": PLAGUE_BRICK,
+	"B": PLAGUE_SNEEZE,
+	"C": PLAGUE_HORN,
+}
 
-## 骑士招式键 → 18 动作名映射（与 XAppearance.MOTIONS 一一对应）
+## 骑士与混子三小弟招式键 → 18 动作名映射（与 XAppearance.MOTIONS 一一对应）
 const SKILL_MOTIONS := {
 	# 死亡骑士·勇者
 	"red": "chant",        # 红宝石（加攻蓄势）
@@ -56,6 +78,10 @@ const SKILL_MOTIONS := {
 	# 瘟疫骑士·混子
 	"bash": "thrust",      # 盾击（近身直送盾）
 	"defy_cry": "skill",   # 影子·不服来打我（挑衅压盾）
+	# 混子小弟 A／B／C（按三套图集重点出手帧对上）
+	"minion_brick": "swing",   # A·板砖：拍板砖（S07 冲步抡砖）
+	"minion_sneeze": "spell",  # B·喷嚏：打喷嚏（S10 仰头憋气喷雾）
+	"minion_cheer": "skill",   # C·喇叭：起哄（S09 抬喇叭向前喊）
 }
 
 ## 敌人身上的元数据标记（XEnemy meta）
@@ -69,9 +95,14 @@ const SHIELD_OFFSET := Vector2(76.0, -70.0)
 const SHIELD_SCALE := Vector2(0.28, 0.28)
 ## 骑士名牌相对默认脚底偏移（−27）的下移量：名牌落在脚底与地面影子正下方，不压脚和鞋
 const NAMEPLATE_DROP := 34.0
+## 混子三小弟名牌下移量与紧凑血条顶 y（画布坐标）：
+## A(335)→B(470)→C(600) 竖排间最小净空 34px，C 下到行动条小圆顶 41px；
+## drop=23 让名牌紧贴脚底之下（不压鞋），血条贴名牌下方 y=30（总占 32px），三只与行动条零互盖
+const MINION_NAMEPLATE_DROP := 23.0
+const MINION_HP_TOP := 30.0
 
 
-## 骑士脚下自适应地面影子（按图集自动量出的身宽绘制，倒地时随 S17 末帧宽度变宽，不写死单套图集像素）
+## 骑士与小弟脚下自适应地面影子（按图集自动量出的身宽绘制，倒地时随 S17 末帧宽度变宽，不写死单套图集像素）
 class GroundShadow extends Node2D:
 	var rx := 48.0
 	var ry := 12.0
@@ -97,13 +128,29 @@ class GroundShadow extends Node2D:
 		draw_colored_polygon(pts, col)
 
 
-## 做题家阶段身体层替换位查询（目标图不存在时回退 FAMINE）
+## 做题家阶段身体层图名查询（目标图不存在时回退 FAMINE）
 static func famine_battler_for_phase(phase: int) -> String:
 	var candidate := str(FAMINE_STAGE_BATTLERS.get(phase, FAMINE))
 	return candidate if battler_path(candidate) != "" else FAMINE
 
 
-## 哪条线对应哪张战斗图集（支持按阶段查询，留出做题家一二阶替换位）
+## 做题家阶段法宝层图名查询（一阶返回 ""，二阶返回短剑层，三阶返回三法宝层）
+static func famine_treasures_for_phase(phase: int) -> String:
+	var candidate := str(FAMINE_STAGE_TREASURES.get(phase, ""))
+	if candidate == "":
+		return ""
+	return candidate if battler_path(candidate) != "" else ""
+
+
+## 混子三小弟图名查询（"A"／"B"／"C"）
+static func minion_battler_for(mkey: String) -> String:
+	var candidate := str(PLAGUE_MINIONS.get(mkey, ""))
+	if candidate == "":
+		return ""
+	return candidate if battler_path(candidate) != "" else ""
+
+
+## 哪条线对应哪张战斗图集（支持按阶段查询，做题家按 1／2／3 阶取对应身体层）
 static func battler_name_for(line: String, phase := 1) -> String:
 	match line:
 		"death":
@@ -117,22 +164,32 @@ static func battler_name_for(line: String, phase := 1) -> String:
 	return ""
 
 
-## 开战前预载某条线的全部骑士贴图（通过 XAppearance.kept_load 驻留缓存，减少首帧解码卡顿）
+## 开战前预载某条线的全部贴图（含做题家各阶身体+法宝层、混子盾与三小弟；通过 XAppearance.kept_load 驻留缓存，换阶段零卡顿）
 static func preload_paths(line: String) -> Array:
 	var out := []
+	if line == "famine":
+		for phase in [1, 2, 3]:
+			var bn := famine_battler_for_phase(phase)
+			var p := battler_path(bn)
+			if p != "" and not out.has(p):
+				out.append(p)
+			var tp := battler_path(famine_treasures_for_phase(phase))
+			if tp != "" and not out.has(tp):
+				out.append(tp)
+		return out
 	var bn := battler_name_for(line)
 	if bn != "":
 		var p := battler_path(bn)
 		if p != "":
 			out.append(p)
-	if line == "famine":
-		var tp := battler_path(FAMINE_TREASURES)
-		if tp != "":
-			out.append(tp)
-	elif line == "plague":
+	if line == "plague":
 		var sp := battler_path(PLAGUE_SHIELD)
 		if sp != "":
 			out.append(sp)
+		for mkey in ["A", "B", "C"]:
+			var mp := battler_path(minion_battler_for(mkey))
+			if mp != "" and not out.has(mp):
+				out.append(mp)
 	return out
 
 
@@ -148,7 +205,7 @@ static func preload_all() -> void:
 		preload_line(line)
 
 
-## XTianqiHorsemen._knight_rec 调：换成 18 动作像素图集（去掉原版侧视图与色相偏移，并关闭非 SV 缩放呼吸以免像素抖动）
+## XTianqiHorsemen._knight_rec 调：换成 18 动作像素图集（去掉原版侧视图与色相偏移，关闭非 SV 缩放呼吸，藏小血条）
 static func dress_knight(rec: Dictionary, line: String, phase := 1) -> void:
 	if not ENABLED:
 		return
@@ -166,6 +223,21 @@ static func dress_knight(rec: Dictionary, line: String, phase := 1) -> void:
 		rec.note = (note + "\n<Hide HP Gauge>").strip_edges()
 
 
+## XTianqiHorsemen._minion_rec 调：混子三小弟换成各自 128×128 18 动作像素图集（保留小血条显示，不加 Hide HP Gauge）
+static func dress_minion(rec: Dictionary, mkey: String) -> void:
+	if not ENABLED:
+		return
+	var bn := minion_battler_for(mkey)
+	if bn == "" or XDB.img_path("sv_enemies", bn) == "":
+		return
+	rec.battlerName = bn
+	rec.battlerHue = 0
+	var meta: Dictionary = rec.get("meta", {}).duplicate()
+	meta.erase("Sideview Battler")
+	meta["No Breathing"] = true
+	rec.meta = meta
+
+
 ## 同步骑士本体的渲染元数据（开战、换阶段、碎盾／恢复嘲讽时由 XTianqiHorsemen 调）
 static func sync_fight(logic) -> void:
 	if logic == null or not XTianqiHorsemen.active(logic):
@@ -176,10 +248,10 @@ static func sync_fight(logic) -> void:
 		return
 	var line := str(f.get("line", ""))
 	var mode := str(f.get("mode", "body"))
-	var phase := int(f.get("phase", 1))
+	var phase := int(f.get("phase", 1)) if mode == "body" else 1
 	var shield_on := line == "plague" and mode == "body" \
 		and bool(f.get("shield_open", false)) and int(f.get("broken_turn", -1)) < 0
-	var famine_parts := line == "famine" and mode == "body" and (phase >= 3 or bool(f.get("broke2", false)))
+	var famine_parts := line == "famine" and mode == "body" and famine_treasures_for_phase(phase) != ""
 	sync_enemy(kn, line, famine_parts, shield_on, phase)
 
 
@@ -190,6 +262,10 @@ static func sync_enemy(e, line: String, famine_parts: bool, plague_shield: bool,
 	e.set_meta(META_PHASE, phase)
 	e.set_meta(META_FAMINE_PARTS, famine_parts)
 	e.set_meta(META_PLAGUE_SHIELD, plague_shield)
+	if ENABLED and line == "famine" and e is XEnemy and not (e as XEnemy).horseman.is_empty():
+		var want := famine_battler_for_phase(phase)
+		if want != "" and XDB.img_path("sv_enemies", want) != "":
+			(e as XEnemy).horseman.rec.battlerName = want
 
 
 ## XDB.img_path 的新美术分流：sv_enemies/Tianqi_Horsemen_*
@@ -206,26 +282,48 @@ static func _art_name(e) -> String:
 	return str((e as XEnemy).horseman.rec.get("battlerName", ""))
 
 
-## 是否是启用新 18 动作像素图集的骑士本体（西游档／关闭开关／援军小弟均返回 false）
-static func is_animated_knight(e) -> bool:
+## 是否是启用新 18 动作像素图集的四骑士成员（含四位骑士本体与混子三小弟；西游档／关闭开关／其余小怪均返回 false）
+static func is_animated_battler(e) -> bool:
 	if not ENABLED or not (e is XEnemy):
 		return false
 	var en := e as XEnemy
-	if en.horseman.is_empty() or not bool(en.horseman.get("knight", false)):
+	if en.horseman.is_empty():
 		return false
 	return _art_name(en).begins_with(BATTLER_PREFIX)
 
 
-## 骑士名牌下移量：只对启用新像素图集的骑士生效，西游档与发行空壳恒返 0.0
-static func nameplate_drop(e) -> float:
-	if not is_animated_knight(e):
+## 是否是启用新 18 动作像素图集的骑士本体（不含小弟）
+static func is_animated_knight(e) -> bool:
+	return is_animated_battler(e) and bool((e as XEnemy).horseman.get("knight", false))
+
+
+## 是否是启用新 18 动作像素图集的混子小弟
+static func is_animated_minion(e) -> bool:
+	return is_animated_battler(e) and not bool((e as XEnemy).horseman.get("knight", false))
+
+
+## 头像刷新键（非新图成员返回 ""，做题家换阶段时随图名变）
+static func face_key(e) -> String:
+	return _art_name(e) if is_animated_battler(e) else ""
+
+
+## 名牌下移量：骑士本体下移 34（乘 layout_mul 随勇者变大让开），混子三小弟下移 23；其余敌人与发行空壳恒返 0.0
+static func nameplate_drop(e, layout_mul := 1.0) -> float:
+	if not is_animated_battler(e):
 		return 0.0
-	return NAMEPLATE_DROP
+	return (NAMEPLATE_DROP if is_animated_knight(e) else MINION_NAMEPLATE_DROP) * layout_mul  # 勇者变大时影子也变大，名牌跟着让开（T997）
 
 
-## 骑士放招对应的 18 动作名；非骑士或关闭开关返回 ""（走原敌人闪白）
+## 混子三小弟小血条在名牌画布内的紧凑顶 y（非小弟与发行空壳恒返 -1.0，走原 XSkinEnemyHp.bar_top）
+static func minion_hp_top(e) -> float:
+	if not is_animated_minion(e):
+		return -1.0
+	return MINION_HP_TOP
+
+
+## 骑士与混子三小弟放招对应的 18 动作名；其余敌人或关闭开关返回 ""（走原敌人闪白）
 static func action_motion(e, skill: Dictionary) -> String:
-	if not is_animated_knight(e):
+	if not is_animated_battler(e):
 		return ""
 	var kind := str(skill.get("tianqi_horseman", ""))
 	if kind != "" and SKILL_MOTIONS.has(kind):
@@ -237,7 +335,53 @@ static func action_motion(e, skill: Dictionary) -> String:
 	return "swing"
 
 
-## XBattlerSprite._process（敌人分支）：像素最近邻锁、做题家三阶同步法宝层、混子盾之真身特效
+## XBattleLogic.view_of：勇者的终末层数记进读数，身形跟着演出变（放完「现在一切结束了」才缩回去）
+static func view_into(v: Dictionary, b) -> void:
+	if b is XEnemy and str(b.get_meta(META_LINE, "")) == "death":
+		var f := XTianqiHorsemen.fight(XTianqiHorsemen.active_logic())
+		if not f.is_empty() and is_same(f.knight, b):
+			v["finale"] = int(f.finale)
+
+
+## 勇者身形倍数（T997）：终末每层 +finale_step%，封顶 finale_cap%（horsemen.json 的 layout.death）；只是画面
+static func finale_scale(layers: int) -> float:
+	var d: Dictionary = XTianqiHorsemen.data().get("layout", {}).get("death", {})
+	return 1.0 + mini(layers * int(d.get("finale_step", 0)), int(d.get("finale_cap", 0))) / 100.0
+
+
+## 身形往目标倍数慢慢长（一层约 0.4 秒），脚底不动
+static func _sync_finale(sp, e: XEnemy) -> void:
+	var now := {}
+	if sp.view.has("finale"):
+		now = sp.view
+	else:
+		view_into(now, e)
+	if not now.has("finale"):
+		return  # 战斗已收场：停在当时的大小
+	var next: float = move_toward(sp.layout_mul, finale_scale(int(now.finale)), 0.002 * 60.0 * sp.get_process_delta_time())
+	if next != sp.layout_mul:
+		sp.rescale(next / sp.layout_mul)
+		sp._apply_smooth()
+
+
+static func _sync_treasures_frame(body: Sprite2D, layer: Sprite2D) -> void:
+	layer.region_enabled = body.region_enabled
+	layer.region_rect = body.region_rect
+	layer.offset = body.offset
+	layer.flip_h = body.flip_h
+
+
+## XBattlerSprite._show_frame 末尾调用：确保物理帧切格瞬间法宝层同帧对齐、零错帧
+static func sync_frame(sp) -> void:
+	if sp == null or not (sp.sprite is Sprite2D):
+		return
+	var body := sp.sprite as Sprite2D
+	var layer := body.get_node_or_null("horsemen_famine_treasures") as Sprite2D
+	if layer != null and layer.visible:
+		_sync_treasures_frame(body, layer)
+
+
+## XBattlerSprite._process（敌人分支）：像素最近邻锁、做题家一二三阶身体＋法宝层原子切换、混子盾之真身特效、地面影子
 static func update_sprite(sp) -> void:
 	if sp == null or not sp.battler is XEnemy or (sp.battler as XEnemy).horseman.is_empty():
 		return
@@ -255,51 +399,56 @@ static func update_sprite(sp) -> void:
 	var t := float(Time.get_ticks_msec()) * 0.001
 	var alive := e.is_alive()
 	if name.begins_with(BATTLER_PREFIX):
-		_sync_ground_shadow(sp, alive)
+		if line == "death":
+			_sync_finale(sp, e)
 		if not body.has_meta("xhorsemen_art"):
 			body.set_meta("xhorsemen_art", true)
 			body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			if body.material is ShaderMaterial:
 				(body.material as ShaderMaterial).set_shader_parameter("hue", 0.0)
 				(body.material as ShaderMaterial).set_shader_parameter("crisp", false)
-			if line == "famine" or name == FAMINE:
-				var tp := XDB.img_path("sv_enemies", FAMINE_TREASURES)
-				if tp != "":
-					var layer := Sprite2D.new()
-					layer.name = "horsemen_famine_treasures"
-					layer.texture = XAppearance.kept_load(tp)
-					layer.centered = body.centered
-					layer.region_enabled = true
-					layer.show_behind_parent = true  # 身体层盖在法宝层上，逐像素复现主图集
-					layer.use_parent_material = true
-					layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-					layer.visible = false
-					body.add_child(layer)
-		if line == "famine" or name == FAMINE:
-			# 预留一二阶新站姿切图位：若阶段图名不同则替换身体层贴图
+			if line == "famine" or name.begins_with(FAMINE):
+				var layer := Sprite2D.new()
+				layer.name = "horsemen_famine_treasures"
+				layer.centered = body.centered
+				layer.region_enabled = true
+				layer.show_behind_parent = true  # 身体层盖在法宝层上，逐像素复现二阶／三阶合成图集
+				layer.use_parent_material = true
+				layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				layer.visible = false
+				body.add_child(layer)
+		if line == "famine" or name.begins_with(FAMINE):
+			# 阶段切换时身体层与法宝层在同一帧原子替换，不闪、不错帧
 			var phase := int(e.get_meta(META_PHASE, 1))
 			var want_bn := famine_battler_for_phase(phase)
-			if want_bn != name:
-				var wp := XDB.img_path("sv_enemies", want_bn)
-				if wp != "":
-					var wtex := XAppearance.kept_load(wp) as Texture2D
-					if wtex != null:
-						e.horseman.rec.battlerName = want_bn
-						body.texture = wtex
-						if sp.look != null:
-							for m in sp.look.motions:
-								for fr in sp.look.motions[m].frames:
-									fr.tex = wtex
+			var wp := XDB.img_path("sv_enemies", want_bn)
+			if wp != "":
+				var wtex := XAppearance.kept_load(wp) as Texture2D
+				if wtex != null and body.texture != wtex:
+					e.horseman.rec.battlerName = want_bn
+					sp.look = XAppearance.for_battler(e)
+					body.texture = wtex
+					sp._apply()
+					if sp.cursor != null:
+						sp.cursor.position = Vector2(sp.body_center_x(), sp._cursor_y())
 			var show_parts := bool(e.get_meta(META_FAMINE_PARTS, false))
+			var want_tp := famine_treasures_for_phase(phase) if show_parts else ""
 			var layer := body.get_node_or_null("horsemen_famine_treasures") as Sprite2D
 			if layer != null:
-				layer.visible = show_parts
-				if show_parts:
-					layer.region_enabled = body.region_enabled
-					layer.region_rect = body.region_rect
-					layer.offset = body.offset
-					layer.flip_h = body.flip_h
-	if line == "plague":
+				if want_tp != "":
+					var tp := XDB.img_path("sv_enemies", want_tp)
+					var ttex := XAppearance.kept_load(tp) as Texture2D if tp != "" else null
+					if ttex != null:
+						if layer.texture != ttex:
+							layer.texture = ttex
+						_sync_treasures_frame(body, layer)
+						layer.visible = true
+					else:
+						layer.visible = false
+				else:
+					layer.visible = false
+		_sync_ground_shadow(sp, alive)
+	if line == "plague" and bool(e.horseman.get("knight", false)):
 		var show_shield := alive and bool(e.get_meta(META_PLAGUE_SHIELD, false))
 		var sh := sp.get_node_or_null("horsemen_plague_shield") as Sprite2D
 		if show_shield and sh == null:
@@ -334,7 +483,10 @@ static func _sync_ground_shadow(sp, alive: bool) -> void:
 	var stand_w := look.visible_size.x if (look != null and look.visible_size.x > 0.0) else 100.0
 	var is_down := (not alive) or str(sp.motion) == "dead"
 	var dead_w := look.dead_size.x if (look != null and look.dead_size.x > 0.0) else (stand_w * 1.5)
-	var rx := (clampf(maxf(dead_w * 0.48, stand_w * 0.66), 54.0, 108.0) if is_down else clampf(stand_w * 0.48, 36.0, 90.0)) * sc
+	var is_knight := is_animated_knight(sp.battler)
+	var min_stand := 36.0 if is_knight else 22.0
+	var min_dead := 54.0 if is_knight else 34.0
+	var rx := (clampf(maxf(dead_w * 0.48, stand_w * 0.66), min_dead, 108.0) if is_down else clampf(stand_w * 0.48, min_stand, 90.0)) * sc
 	var ry := rx * (0.22 if is_down else 0.25)
 	var cx: float = look.dead_cx_off * sc if is_down and look != null else sp.body_center_x()
 	gsh.position = Vector2(cx, 1.0)
