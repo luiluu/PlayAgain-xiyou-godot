@@ -433,6 +433,50 @@ func _skills(s: XState) -> void:
 	L._ovr = was
 	_real_table(lg)
 	_off()
+	_real_casts(s)
+
+
+## 仓里那张表实放三招（T994 核查点名）：恶·如来 4332、六耳猕猴 1902、圣劫使 8084，都在它们自己的敌群里
+func _real_casts(s: XState) -> void:
+	var troops := {}
+	for id in [695, 825]:
+		troops[int(XDB.rec("Troops", id).members[0].enemyId)] = id
+	for t in range(1, 2100):  # 六耳猕猴（359）第一个出场的敌群
+		if troops.has(359):
+			break
+		if XDB.rec("Troops", t).get("members", []).any(func(m): return int(m.enemyId) == 359):
+			troops[359] = t
+	var lg := _on_fight(s, troops[814])
+	var e: XEnemy = lg.enemies[0]
+	_check("real.4332.who", e.enemy_id == 814 and L.applied(e), e.enemy_id)
+	var ok := true
+	var g := {}
+	for n in 12:
+		g = _cast(lg, e, 4332, s)
+		ok = ok and g.foe == 0 and g.per.count(2) == 2 and g.per.count(1) == g.per.size() - 2
+	_check("real.4332.cast", ok and g.per.size() >= 3, g)
+	_off()
+	lg = _on_fight(s, troops[359])
+	e = lg.enemies.filter(func(x): return x.enemy_id == 359)[0]
+	for a in lg.actors:
+		a.recover_all()
+	e.tp = 0.0
+	lg.hits = []
+	var fire := XDB.rec("Skills", 1902)
+	var can: bool = lg.can_use(e, fire)
+	lg.execute(e, fire, lg.actors[0])
+	_check("real.1902.cast", can and e.tp == 0.0 and lg.hits.any(func(h): return h[1] is XActor and h[2] > 0.0), [can, e.tp, lg.hits.size()])
+	_check("real.359.rating", L.actions(e).any(func(x): return int(x.skillId) == 1902 and int(x.rating) == 3), L.actions(e))
+	_off()
+	lg = _on_fight(s, troops[935])
+	e = lg.enemies[0]
+	g = _cast(lg, e, 8084, s)
+	var hit: Array = lg.hits.filter(func(h): return h[1] is XActor)
+	var rest: Array = lg.actors.filter(func(a): return not hit.any(func(h): return h[1] == a))
+	_check("real.8084.cast", e.enemy_id == 935 and hit.size() == 1 and rest.size() == lg.actors.size() - 1 and rest.all(func(a): return absf((a.mhp - a.hp) / a.mhp - 0.1) < 0.01), [e.enemy_id, g, lg.actors.map(func(a): return [a.hp, a.mhp])])
+	var who: XActor = hit[0][1]
+	_check("real.8084.target", who.mhp - who.hp > floorf(who.mhp * 0.1) and who.mhp - who.hp <= floorf(who.mhp * 0.1) + hit[0][2] + 1.0, [who.hp, who.mhp, hit[0][2]])
+	_off()
 
 
 ## 仓里那张改招表整张读一遍：每一行都读得动；算得出的是正常数，算不出的只能是待定、保留
