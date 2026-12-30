@@ -64,7 +64,7 @@ func _run() -> void:
 		var fh := FileAccess.open(dump, FileAccess.WRITE)
 		fh.store_string(JSON.stringify(reps))
 		fh.close()
-	print("T992_LADDER %d/%d" % [ok, ok + bad])
+	print("TEST_RESULT=" + JSON.stringify({"passed": ok, "total": ok + bad}))
 	get_tree().quit(1 if bad else 0)
 
 

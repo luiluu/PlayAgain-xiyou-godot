@@ -5,6 +5,10 @@ extends Node
 
 const T438 := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
 
+## T992：T438 本场景改走正式建档器，不再用 _pick_cache。这里测的是旧配装器（继承 T438 的旧台子还在用），所以也用继承的
+class LegacyBench extends "res://tests/virtual_player/t438_d271_benchmark.gd":
+	pass
+
 var passed := 0
 var total := 0
 
@@ -81,7 +85,7 @@ func _run() -> void:
 	XEnemy.force_roll = 100.0
 	XDemonCrown.path_override = tmp_crown
 
-	var bench := T438.new()
+	var bench := LegacyBench.new()
 	bench.teams_n = 1
 	bench.max_turns = 6
 	# 显式构造含小明 99 的 B 模板队伍，不靠随机抽队碰巧抽中 99（如 T815 移出 146 导致强者池变化）
