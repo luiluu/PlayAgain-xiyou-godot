@@ -154,7 +154,7 @@ func _test_texts() -> void:
 	var off := XTianqiElements.profile_tooltip({"weak": [4], "resist": [2], "immune": []})
 	XTianqiElements.EFFECT_RESIST = true
 	_check("text_boss_tooltip", str(tips[0]).contains("抗性（伤害、状态概率 −33%）：火焰\n" + line) and str(tips[1]).contains(line) and not str(tips[2]).contains(line)
-		and off.contains("抗性（-33%）：火焰") and not off.contains(line), [tips, off])
+		and off.contains("抗性（−33%）：火焰") and not off.contains(line), [tips, off])
 	var br := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/breaker_weapons.json")
 	var af := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/affix_text.json")
 	_check("text_ranshuang_and_affix", br.contains("命中 35% 概率附加灼烧或冻伤（2 回合，受目标火／冰抗性影响）") and br.contains("\"status_chance\": 35, \"status_turns\": 2")

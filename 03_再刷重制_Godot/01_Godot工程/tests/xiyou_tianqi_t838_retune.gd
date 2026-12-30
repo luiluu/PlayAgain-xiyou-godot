@@ -128,7 +128,7 @@ func _skills() -> void:
 	_check("b.only_damage_skills", _diff(off_a, off_ab) == _sorted(B_SKILLS), _diff(off_a, off_ab))
 	_check("b.yanji_mhp_only", is_equal_approx(float(JSON.parse_string(on["5670"]).damage.stats.mhp), 0.005) and JSON.parse_string(on["5670"]).damage.stats.atk == JSON.parse_string(off_ab["5670"]).damage.stats.atk, [on["5670"].length(), off_ab["5670"].length()])
 	var zl = JSON.parse_string(on["5673"])
-	_check("b.zhongli_dmg_only", zl is Dictionary and str(zl.get("desc", "")).contains("最大生命 4%") and str(zl.get("desc", "")).contains("最大生命 2%"), zl.get("desc") if zl is Dictionary else zl)
+	_check("b.zhongli_dmg_only", zl is Dictionary and str(zl.get("desc", "")).contains("生命上限4%") and str(zl.get("desc", "")).contains("生命上限2%"), zl.get("desc") if zl is Dictionary else zl)
 	var gy_on: Dictionary = XTianqiSkills.data().get("actors", {}).get(str(GUYU), {})
 	XTianqiBase.TUNE_T838B = false
 	XTianqiSkills.reload_table()

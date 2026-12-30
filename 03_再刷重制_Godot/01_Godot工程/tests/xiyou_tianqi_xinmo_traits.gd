@@ -1005,5 +1005,5 @@ func _wiring_a2() -> void:
 			var acts := logs.filter(func(l): return str(l.get("type", "")) == "action" and str(l.get("skill", {}).get("name", "")).begins_with("影·"))
 			var cc := XTianqiXinmoTraits.fight(lg)
 			_check("wire.t5_replay_cast", acts.size() == 1, [acts.size(), lg.turn, cc.charge_turn, cc.cast_turn, lg.is_over()])
-			_check("wire.t5_charge_log", _texts(logs).any(func(x): return x.contains("蓄 3 层「影势」")), _texts(logs))
+			_check("wire.t5_charge_log", _texts(logs).any(func(x): return x.contains("蓄起 3 层「影势」")), _texts(logs))
 		lg.end_battle()

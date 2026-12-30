@@ -219,7 +219,7 @@ func _wound(s: XState, a: XActor) -> void:
 		if on:
 			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and is_equal_approx(a.mhp - a.hp, -floorf(a.mhp * a.hrg)), [a.hrg, a.hp, a.mhp])
 	_switch(true)
-	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
+	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 −40%，下回合 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
 	print("重伤 净化=", TIP.cleanse_text(XDB.rec("States", 53)), " 回合=", TIP.turns_text(XDB.rec("States", 53)))
 	_wear(a, [])
 	XStateEffects.battle_turn = 0

@@ -128,7 +128,7 @@ static func view(logic, a, skill):
 		NET:
 			v.scope = 1
 			v.note = XTianqiWeakAffix._proj_note(str(v.get("note", "")), {"header": {"对象": "单个敌人"},
-				"text": {"每个敌人每段": "每段", "×60%": "×%d%%" % _p("w78", "mpct", 250), "；本场缠意每层 +5%（最多6层）": ""}})
+				"text": {"每个敌人每段": "每段", "×60%": "×%d%%" % _p("w78", "mpct", 250), "；本场缠意每层 +5%（上限 6 层）": ""}})
 			v.meta = XTianqiSkills.parse_meta(v.note)
 		QUIET:
 			if v.get("yepSeq") is Dictionary:

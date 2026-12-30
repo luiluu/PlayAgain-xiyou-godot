@@ -393,7 +393,7 @@ func _test_full_skill_scan(a: XActor) -> void:
 	var sk1888 := XDB.rec("Skills", 1888)  # 蛊毒风暴 scope=2 敌人
 	var pd1888 := XTianqiStateTip.popup_data(181, "", XTianqiStateTip.skill_state_target(sk1888, 181))
 	_check("技能对象抽检：10549(全队双口径)/749(自身)/9943(自身)/1888(敌人)",
-		str(pd10549.effect) == "自己 六维 +40%，爆伤 +50%，队友 六维 +40%，爆伤 +100%"
+		str(pd10549.effect) == "自身 六维 +40%，爆伤 +50%，队友 六维 +40%，爆伤 +100%"
 		and str(pd749.effect) == "暴击率 +100%"
 		and not str(pd9943.effect).contains("对首领")
 		and str(pd1888.effect).contains("对首领每回合至多 5%"),

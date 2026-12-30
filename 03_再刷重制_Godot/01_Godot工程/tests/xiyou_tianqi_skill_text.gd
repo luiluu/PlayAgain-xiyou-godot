@@ -306,7 +306,7 @@ func _effects() -> void:
 	wear(h, 3, 2093)
 	rows = [["\\c[1]效果：复活友方，恢复30% 生命"]]
 	Text.scale_rows(h, XDB.rec("Skills", 2093), rows)
-	_check("revive_rows", rows == [["\\c[1]效果：复活友方，恢复45%生命"]], rows)
+	_check("revive_rows", rows == [["\\c[1]效果：复活友方，恢复45% 生命"]], rows)
 
 
 func _gear() -> void:
@@ -402,14 +402,14 @@ func _prefix() -> void:
 		for g in XTianqiSkillLevel._groups[k].values():
 			var id := int(g.root)
 			var sk := XDB.rec("Skills", id)
-			if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(id) <= 0 or not Text.effect(u, id).begins_with("消耗"):
+			if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(id) <= 0 or not Text.effect(u, id).begins_with("技能消耗"):
 				continue
 			learn(u, id, 10)
 			wear(u, 2, id)
 			var c12 := XTianqiSkillPeak.cost_rate(u, sk)
 			wear(u, 3, id)
 			said.append(id)
-			if Text.effect(u, id) != "消耗再减 10%" or not is_equal_approx(c12 - XTianqiSkillPeak.cost_rate(u, sk), 0.1):
+			if Text.effect(u, id) != "技能消耗 −10%" or not is_equal_approx(c12 - XTianqiSkillPeak.cost_rate(u, sk), 0.1):
 				wrong.append([k, id, c12])
 	_check("saving_same_as_battle", said.size() > 5 and wrong.is_empty(), [said.size(), wrong.slice(0, 8)])
 	var f := XUiSkin.font("body")
