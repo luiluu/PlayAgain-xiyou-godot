@@ -212,7 +212,7 @@ func _run() -> void:
 		and not detail_flat.contains("全部伤害") and not detail_flat.contains("×(1＋"),
 		ui_tq.detail)
 	_check("tq_ui_party_new_text",
-		str(ui_tq.party).contains("3件 %s（共鸣效果重做中）" % tq_tier5_name) and not str(ui_tq.party).contains("全部伤害×"),
+		str(ui_tq.party).contains("3 件 %s（共鸣效果重做中）" % tq_tier5_name) and not str(ui_tq.party).contains("全部伤害×"),
 		ui_tq.party)
 
 	# ---- 二、独立回退开关（TIANQI_NO_SET_DMG = false）----
@@ -234,7 +234,7 @@ func _run() -> void:
 	var ui_rb := await _collect_set_pages()
 	_check("rollback_ui_restores_legacy_text",
 		str(ui_rb.list).contains("全部伤害加成") and str(ui_rb.detail).contains("3件：全部伤害 ×(1＋10／15／25／35／50%)")
-		and str(ui_rb.party).contains("3件 %s，全部伤害×1.50" % tq_tier5_name),
+		and str(ui_rb.party).contains("3 件 %s，全部伤害×1.50" % tq_tier5_name),
 		ui_rb)
 
 	# 与 XTianqiOrbs.TABLE 独立性验证
@@ -274,7 +274,7 @@ func _run() -> void:
 		bool(ui_xy.ok) and str(ui_xy.list).contains("全部伤害加成，镶嵌后实时生效")
 		and str(ui_xy.detail).contains("2件：全部伤害 ×(1＋5／10／15／20／30%)")
 		and str(ui_xy.detail).contains("3件：全部伤害 ×(1＋10／15／25／35／50%)")
-		and str(ui_xy.party).contains("3件 归真，全部伤害×1.50"),
+		and str(ui_xy.party).contains("3 件 归真，全部伤害×1.50"),
 		ui_xy)
 
 	# 恢复全部开关与清理音频播放器
