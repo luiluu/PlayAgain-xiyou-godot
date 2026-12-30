@@ -312,19 +312,19 @@ func _verify_floor29_8111() -> void:
 	st.set_variable(842, 0)
 	L.BASE_OVERRIDE = fx
 
-	# 1. T996 新口径：1460 已拆并折进怪物属性，enemy_line.json 已清空 addon_states.1460 与 dr_states.1460；
-	#    守层者多段招（如 6101／3798）的 D437 待复量定标记仍在，且不再因 1460 产生伪附伤或 50% 免伤
+	# 1. T996＋T993 新口径：轮回困难（8111／1460）在启封整条去掉，enemy_line.json 已清空 addon_states 与 dr_states；
+	#    守层者多段招（如 6101／3798）的 D437 待复量定标记仍在，且影子里不再因 1460 产生伪附伤或 50% 免伤
 	var mech_tab: Dictionary = L.table().get("mechanics", {})
-	_check("f29.t996_1460_cleared_from_enemy_line",
-		not (mech_tab.get("addon_states", {}) as Dictionary).has("1460")
-		and not (mech_tab.get("dr_states", {}) as Dictionary).has("1460"),
+	_check("f29.1460_rows_cleared",
+		(mech_tab.get("addon_states", {}) as Dictionary).is_empty()
+		and (mech_tab.get("dr_states", {}) as Dictionary).is_empty(),
 		[mech_tab.get("addon_states"), mech_tab.get("dr_states")])
 	var on29 := _battle(st, 465, true)
 	var rep29: Dictionary = on29[1]
 	var g29: Dictionary = rep29.enemies[0]
 	var fm29 := int(g29.get("focus", {}).get("3798", 0))
 	_check("f29.d437_no_pending_kyo_proposal", not _pend_has(rep29, "待Kyo拍板") and not _pend_has(rep29, "cast_target"), rep29.get("pending"))
-	_check("f29.t996_no_1460_addon_on_3798", fm29 > 0 and not _pend_has(rep29, "同招附伤一项已 ≥40%"), [fm29, rep29.get("pending")])
+	_check("f29.t996_no_1460_addon_on_3798", fm29 > 0 and not _pend_has(rep29, "同招附伤"), [fm29, rep29.get("pending")])
 	_check("f29.d437_shadow_reports_pending_recount", _pend_has(rep29, "招 6101（D437）倍率待复量定") and _pend_has(rep29, "招 3798（D437）倍率待复量定"), rep29.get("pending"))
 	var mc8111_found := false
 	for mc in g29.get("mech_compare", []):
@@ -332,7 +332,7 @@ func _verify_floor29_8111() -> void:
 			mc8111_found = true
 	_check("f29.t996_no_1460_mech_compare_8111", not mc8111_found, g29.get("mech_compare"))
 
-	# 3. P2-1 成长招分项记账（T996 新口径：清 1460 后无 50% 免伤，不按 842 折算免伤）：
+	# 3. P2-1 成长招分项记账（T996＋T993 新口径：清 1460 后无 50% 免伤，842 开不开都是 111.0）：
 	#    6104 只加 mhp 不乘出伤！29 层 8 回合 6104 期望 0.5 次：mhp 层 +6% ＋ 回血 +5% = +11% 进耐久账；
 	#    842=0 与 842=1 均无 1460 免伤 → 100% × 1.11 = 111.0。
 	_check("f29.p21_dur_842off_with_6104_mhp_and_heal_111", _near(float(g29.get("dur", 0.0)), 111.0, 0.2), g29.get("dur"))
@@ -365,7 +365,7 @@ func _verify_floor29_8111() -> void:
 			has_off_mult_31 = true
 	_check("p21.6056_multiplies_offense_and_adds_mhp_dur", has_off_mult_31 and (tb31.lin.pool_add as Array).size() >= 2, [has_off_mult_31, tb31.lin.pool_add])
 
-	# 4. 22 层三眼娃（853=1 触发回满 +80%；T996 新口径清 1460 免伤后）：dur = 100 × (1 + (80 + 6 + 5)/100) = 191.0，mhp = round(8000 / 1.91) = 4188
+	# 4. 22 层三眼娃（853=1 触发回满 +80%；T996＋T993 清 1460 免伤后）：dur = 100 × (1 + (80 + 6 + 5)/100) = 191.0，mhp = round(8000 / 1.91) = 4188
 	st.set_variable(853, 1)
 	var on22_853 := _battle(st, 458, true)
 	st.set_variable(853, 0)

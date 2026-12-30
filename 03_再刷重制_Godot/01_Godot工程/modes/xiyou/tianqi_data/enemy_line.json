@@ -414,7 +414,7 @@
     "_note": "敌人号 → {tier, weight, hp, atk, def, mdf, phi_atk, speed}（2.5，整数%）；E1 不填，缺省权重 100、形状 100、物魔比按招式主属性数。"
   },
   "mechanics": {
-    "_note": "影子轨迹用的机制登记（只读现码已有的机制，不新加）。addon_states：上身后每命中一段附加「攻×atk%＋魔攻×mat%」真伤（随 x 线性，进直伤方程）；dr_states：受到 HP 伤害减少的整数%（进耐久修正线性项）；dot：持续伤害状态按持有者最大生命整数%（D257，D298 调低数待测，这里只读 balance_table.guardian_phase4.dot_pct 现值）。",
+    "_note": "影子轨迹用的机制登记（只读现码已有的机制，不新加）。addon_states：上身后每命中一段附加「攻×atk%＋魔攻×mat%」真伤（随 x 线性，进直伤方程）；dr_states：受到 HP 伤害减少的整数%（进耐久修正线性项）；1460（轮回困难）在启封已整条去掉（T996），两段清空；dot：持续伤害状态按持有者最大生命整数%（D257，D298 调低数待测，这里只读 balance_table.guardian_phase4.dot_pct 现值）。",
     "addon_states": {},
     "easter_egg_excluded": {
       "303": {
@@ -728,5 +728,7 @@
         }
       }
     }
-  }
+  },
+  "_targets_note": "T993 生效层（XTianqiEnemyLine.apply_battle，默认关）读的最终值：targets[难度键][层号][敌群号][\"第几只(0 起):敌人号\"] ＝ {mhp, atk, mat, def, mdf, agi（可不写）}，全部整数，队里没有超强者时的数。变身后的样子写在同一个敌群下「第几只:变身后敌人号」，不写就沿用变身前那一行。正式数由铺数的卡用工具写，这里先空着。",
+  "targets": {}
 }

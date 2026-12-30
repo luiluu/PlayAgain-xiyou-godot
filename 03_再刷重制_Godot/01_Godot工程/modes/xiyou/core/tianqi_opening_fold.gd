@@ -134,7 +134,8 @@ static func apply_troop(logic) -> void:
 
 
 static func param_mult(e: XEnemy, i: int) -> float:
-	if e == null or e.opening_fold.is_empty() or _is_unified_final(e):
+	# 统一线算敌人回血时要读写数之前的攻、魔攻（legacy_view），那时照样乘
+	if e == null or e.opening_fold.is_empty() or (_is_unified_final(e) and not (XTianqiEnemyLine.legacy_view and i != 0)):
 		return 1.0
 	if XState.current == null or not XTianqi.active(XState.current):
 		return 1.0

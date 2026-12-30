@@ -2940,6 +2940,19 @@ class EnemyLineT607Tests(unittest.TestCase):
         ok['difficulty']['floor_overrides']['29'] = {'lianyu': {'E_direct': 82000}}
         self.assertEqual(chk.enemy_line_rules(ok), [])
 
+    def test_targets(self):  # T993 生效层最终值表
+        row = {'mhp': 1000, 'atk': 10, 'mat': 10, 'def': 5, 'mdf': 5}
+        t = copy.deepcopy(self.t)
+        t['targets'] = {'jianxian': {'22': {'458': {'0:462': dict(row), '1:9': dict(row, agi=3)}}}}
+        self.assertEqual(chk.enemy_line_rules(t), [])
+        at = lambda t, k='0:462': t['targets']['jianxian']['22']['458'][k]
+        for mut in (lambda t: t['targets'].__setitem__('easy', {}), lambda t: t['targets']['jianxian'].__setitem__('37', {}),
+                    lambda t: t['targets']['jianxian']['22'].__setitem__('x', {}), lambda t: t['targets']['jianxian']['22']['458'].__setitem__('462', dict(row)),
+                    lambda t: at(t).pop('mdf'), lambda t: at(t).__setitem__('atk', 1.5), lambda t: at(t).__setitem__('mhp', 0), lambda t: at(t).__setitem__('hp', 5)):
+            bad = copy.deepcopy(t)
+            mut(bad)
+            self.assertTrue(any('targets' in x for x in chk.enemy_line_rules(bad)))
+
 
 class BossMechanicsT610Tests(unittest.TestCase):
     """T610（E4＋R1＋D436～D439 拍板）：到点秒杀警告与彩蛋、D437 撤 cast_target 调低多段、D438 轮回绝境全体大招、D439 扣最大蓝TP 20% 守卫。"""
@@ -2951,9 +2964,9 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_real_tables_pass_and_e4_entries_present(self):
         self.assertEqual(chk.enemy_line_rules(self.el), [])
         self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
-        # D437（R2 P2-5）：8111/1460 撤掉 cast_target 恢复按段，守层者多段大招保持 major 250 并标「待复量定」
-        self.assertNotIn('per', self.el['mechanics']['addon_states']['1460'])
-        self.assertEqual(self.el['mechanics']['addon_states']['1460'].get('decision_ref'), 'D437')
+        # 轮回困难 1460 在启封整条去掉（T996），两段清空；D437：守层者多段大招保持 major 250 并标「待复量定」
+        self.assertEqual(self.el['mechanics']['addon_states'], {})
+        self.assertEqual(self.el['mechanics']['dr_states'], {})
         for sid in ('6101', '771', '2353', '2654'):
             row_g = self.ovr['by_battle_grade']['guardian'][sid]
             self.assertEqual(row_g['role'], 'major')
@@ -3029,7 +3042,7 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_enemy_line_mechanics_bad_cases_blocked(self):
         # D437：再写回 cast_target 必须拦
         t1 = copy.deepcopy(self.el)
-        t1['mechanics']['addon_states']['1460']['per'] = 'cast_target'
+        t1['mechanics']['addon_states']['1460'] = {'atk': 100, 'mat': 100, 'skill': 8111, 'per': 'cast_target'}
         self.assertTrue(any('addon_states.1460' in x for x in chk.enemy_line_rules(t1)))
 
         # D436：警告回合算错、写回 repeat_every 或 trigger_turn 与敌群页不符必须拦

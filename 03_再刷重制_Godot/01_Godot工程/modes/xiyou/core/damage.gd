@@ -34,6 +34,8 @@ static func eval_formula(item: Dictionary, a: XBattler, b: XBattler, vars: Array
 	var guyu = XGuyu.formula(item, a, b, true)  # 谷雨 evalDamageFormula 包装：治疗按最大生命比例、绽放与终结按威力
 	if guyu != null:
 		return float(guyu)
+	if a is XEnemy and not a.foe_line.is_empty():
+		return float(XFormulaExecution.run_item(item, a, b, vars).value)  # T993：改招、回血都在 run_item 里分
 	var program: Dictionary = item.damage.get("formulaProgram", {})
 	if program.get("status") == "pure" and not XTianqiSkills.attack1_applies(item, a):  # T553：天启篇我方 1 号普攻走 run_item 里的物攻×1 分支（AI 估伤、预估同正式结算）
 		XAlienBattle.push_formula(item, a, b, true)  # evalDamageFormula 包装（逆骨）
@@ -535,7 +537,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		return healing
 
 	var raw := maxf(0.0, float(options.rawValue) if options.has("rawValue") else eval_formula(item, a, b, vars))
-	if kind == "settled":
+	if kind == "settled" or XTianqiEnemyLine.settled(item, a):
 		return {"value": XPower.js_round(raw), "critical": false, "breakdown": {"base": raw}, "moduleTrace": report.trace}
 	# installDamageElementRuntime：initial＝raw＋flatSkill，技能再乘熟练度 masteryDamage（mastered）；masteryRate 也乘进元素固定增伤
 	var mastery_base := raw + float(frame.flatSkill)
@@ -822,6 +824,8 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 			out = roundf(out * k)
 	if a is XEnemy and b is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5] and XTianqiNoX6.foe_on_foe(b) != 1.0:
 		out = maxf(1.0, roundf(out * XTianqiNoX6.foe_on_foe(b)))  # 去全队 ×6：敌人打敌人（混乱、魔法反射）不带 ×6，敌人血量缩了也跟着缩（O-470）
+	if a is XEnemy and not a.foe_line.is_empty():
+		out = XTianqiEnemyLine.cap_out(item, a, b, out)
 	if execute and a is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5]:
 		a.dealt += out   # 量数用：守层者打出的伤害（扣血前，不受我方剩余血量截断）
 	return out
@@ -902,6 +906,9 @@ static func apply_variance(value: float, variance: int, random: XRandomStream = 
 
 
 static func _mixed_weights(item: Dictionary, a: XBattler, b: XBattler, vars: Array) -> Array:
+	var line := XTianqiEnemyLine.mixed_weights(item, a)
+	if not line.is_empty():
+		return line
 	var base := eval_formula(item, a, b, vars)
 	var vals := []
 	for pid in [2, 4]:

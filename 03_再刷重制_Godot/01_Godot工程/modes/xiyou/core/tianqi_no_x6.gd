@@ -123,6 +123,8 @@ static func heal_scale(e, with_k := false) -> float:
 	if not e is XEnemy or not scaled():
 		return 1.0
 	var en := e as XEnemy
+	if with_k and GUARDIAN_HEAL and not en.foe_line.is_empty():
+		return float(en.foe_line.heal_k)  # T993：新血 ÷ 没缩过的原血
 	if not en.horseman.is_empty() and not en.horseman.get("rec", {}).has("_ref"):
 		return XTianqiBase.enemy_hp_mult() * XTianqiOpeningFold.warehouse_hp_mult()   # 骑士、援军、影子、七首之龙、五条悟影子：天启篇自己的数值，不跟 1/6；T501 R2 ×enemy_hp_mult；T996 E5 随血量 ÷2 同步折
 	var k := enemy_unit()
@@ -134,7 +136,7 @@ static func heal_scale(e, with_k := false) -> float:
 
 ## 敌人给敌人的技能回复（XDamage._healing）：公式读 mhp 的是按生命百分比，已经跟着血量缩了，不动
 static func enemy_heal(item: Dictionary, a, b) -> float:
-	if not a is XEnemy or not b is XEnemy:
+	if not a is XEnemy or not b is XEnemy or not XTianqiEnemyLine.formula_row(a, item).is_empty():  # T993：改写过的回复本来就按最大生命%
 		return 1.0
 	var fm := str(item.get("damage", {}).get("formula", ""))
 	if fm.contains("mhp") or fm.contains("a.hp") or fm.contains("b.hp"):  # T501 R2 小A 核：读当前生命的（如 10524 a.hp×0.2）同样已跟着血量缩，不再乘
@@ -180,6 +182,8 @@ static func program_hp(ctx: Dictionary, b, amount: float) -> float:
 	if amount == 0.0 or not b is XEnemy or not PROGRAM_ABS.has(int(ctx.get("state_id", 0))) or not scaled():
 		return amount
 	if amount > 0.0:
+		if XTianqiEnemyLine.applied(b):
+			return floorf(amount * XTianqiEnemyLine.script_heal(b, int(ctx.get("state_id", 0))))  # T993
 		return floorf(amount * heal_scale(b, true))
 	var party_side := party_actor(ctx.get("origin")) or party_actor(ctx.get("user"))
 	var f := enemy_unit() * dr(b) if party_side else heal_scale(b)  # T501 R2：状态脚本绝对值扣血不经 K，跟血量同缩

@@ -432,11 +432,11 @@ func _r1(reps: Array) -> void:
 			else:
 				ok = false
 		_check("r1.p1.%d.traj_quarter_per_kind" % troop, ok and tb.block.is_empty(), [pt, tb.block])
-	# R2（T996 新口径）：1460 已从 enemy_line.json 的 addon_states／dr_states 清空，不再重复算附伤与减伤；
-	# 同时用合成 addon 轨迹保留对 turn_burst／direct_of 按 addon_w 分回合开关附伤的检验
+	# R2（T996＋T993 新口径）：轮回困难（8111／1460）在启封整条去掉，enemy_line.json 的 addon_states／dr_states 清空，
+	# 842 开不开轨迹里都不再有 1460 附伤与减伤；同时用合成 addon 轨迹保留对 turn_burst／direct_of 按 addon_w 分回合开关附伤的检验
 	var mech_tab: Dictionary = L.table().get("mechanics", {})
-	_check("r2.t996_1460_cleared", not (mech_tab.get("addon_states", {}) as Dictionary).has("1460")
-		and not (mech_tab.get("dr_states", {}) as Dictionary).has("1460"),
+	_check("r2.no_1460_rows", (mech_tab.get("addon_states", {}) as Dictionary).is_empty()
+		and (mech_tab.get("dr_states", {}) as Dictionary).is_empty(),
 		[mech_tab.get("addon_states"), mech_tab.get("dr_states")])
 	for troop in [458, 465]:
 		var f2 := 22 if troop == 458 else 29
@@ -448,11 +448,9 @@ func _r1(reps: Array) -> void:
 		var lg0 := _setup_only(st, troop)
 		var tb0 := L.build_traj(lg0, lg0.enemies[0], 0, "guardian", f2, "jianxian", _fixture(), 8, 8000)
 		var tr1: Dictionary = tb1.traj
-		# 新口径：8111 不再对应任何 addon_states／dr_states，真实轨迹无 1460 附伤与减伤
-		var aw1: Array = tr1.get("addon_w", [])
-		var aw0: Array = tb0.traj.get("addon_w", [])
-		_check("r2.%d.842on_no_1460_addon_or_dr" % troop, aw1.is_empty() and (tr1.get("addon", {}) as Dictionary).is_empty() and (tb1.lin.get("dr", []) as Array).is_empty(), [aw1, tr1.get("addon"), tb1.lin.get("dr")])
-		_check("r2.%d.842off_no_1460_addon_or_dr" % troop, aw0.is_empty() and (tb0.traj.get("addon", {}) as Dictionary).is_empty() and (tb0.lin.get("dr", []) as Array).is_empty(), [aw0, tb0.traj.get("addon"), tb0.lin.get("dr")])
+		# 新口径：8111 不再对应任何 addon_states／dr_states，真实轨迹无 addon／addon_w 与 dr
+		_check("r2.%d.842on_no_1460_addon_or_dr" % troop, not tr1.has("addon_w") and (tr1.get("addon", {}) as Dictionary).is_empty() and (tb1.lin.get("dr", []) as Array).is_empty(), [tr1.get("addon_w"), tr1.get("addon"), tb1.lin.get("dr")])
+		_check("r2.%d.842off_no_1460_addon_or_dr" % troop, not tb0.traj.has("addon_w") and (tb0.traj.get("addon", {}) as Dictionary).is_empty() and (tb0.lin.get("dr", []) as Array).is_empty(), [tb0.traj.get("addon_w"), tb0.traj.get("addon"), tb0.lin.get("dr")])
 		# 同一 x、无机制：真实轨迹各回合已不含 1460 附伤；另用合成 addon_w=[0,0,1..1] 验证 turn_burst／direct_of 仍按回合权生效
 		var bare := tr1.duplicate(true)
 		bare.addon = {}

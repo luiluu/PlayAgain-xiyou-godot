@@ -265,6 +265,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XZhenqi.troop_setup(enemies.filter(func(e): return not e.hidden), s.difficulty, elite_roll, _rule())  # 瓶颈之战：幻化为参照守层者之力（Game_Troop.setup）
 	XGuardianRework.xinmo_setup(self, s)  # 天启篇心魔（T315）：幻化之后换成参照守层者的合成记录，按层重标血量、双防（守层者重算在上面，早于幻化，心魔战在那里跳过）
 	XTianqiMaSpar.setup_enemies(self)  # T880 马老师不会倒下
+	XTianqiEnemyLine.apply_battle(self, s)  # T993 敌人统一线生效层（默认关）：血、攻、防照表写成最终值，写过的怪跳过上面几层和下一行的找平
 	XTianqiResist.setup(self, s)  # T889 启封防御公式只看抗性：定这场算第几层、给敌人定出伤找平数（在所有重标之后）
 	XTianqiEnemyLine.shadow_of(self, s)  # 天启篇敌人统一线（T607 E1）影子模式：开关默认关；开着也只读现行数值、出新旧对照与待判，不改敌人
 	for i in range(actors.size()):
@@ -894,7 +895,7 @@ const PERCENT_FLOOR := -100.0
 ## 再按比例部分的份额合成（固定部分、TP 不变）。
 ## panel：异化缄默的面板费用（A.panelMpCost：mcr 记 1、不按缄默归零）
 func skill_cost(a: XBattler, skill: Dictionary, panel := false) -> Dictionary:
-	return XTianqiFamineAlien.cost(self, a, skill, _skill_cost_floor(a, skill, panel), panel)  # 天启篇饥荒线异化：枯竭者让我方消耗提高（最外层）
+	return XTianqiEnemyLine.cost(a, skill, XTianqiFamineAlien.cost(self, a, skill, _skill_cost_floor(a, skill, panel), panel))  # 天启篇饥荒线异化：枯竭者让我方消耗提高（最外层）；T993：启封敌人改招的消耗
 
 
 func _skill_cost_floor(a: XBattler, skill: Dictionary, panel: bool) -> Dictionary:
@@ -1181,8 +1182,11 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 		3, 4, 5, 6:
 			var out := []
 			for i in range(scope - 2):
-				if not alive(foes).is_empty():
-					out.append(_random_target(alive(foes), a, skill))
+				var pool := alive(foes)
+				if skill.has(XTianqiEnemyLine.NO_REPEAT):  # T993
+					pool = pool.filter(func(b): return not out.has(b))
+				if not pool.is_empty():
+					out.append(_random_target(pool, a, skill))
 			return out
 		7:
 			if chosen and chosen.is_alive() and friends.has(chosen):
@@ -1317,7 +1321,7 @@ func _random_target(list: Array, user: XBattler = null, skill: Dictionary = {}) 
 # ---- 敌人 AI（MV Game_Enemy.selectAllActions）----
 ## 没有可用行动（行动列表空，如木桩；或条件、canUse 全不满足）返回 {}：Game_Enemy.makeActions 不设行动，这一轮不行动（参照 attack_query_probe skip 组）。
 func enemy_action(e: XEnemy) -> Dictionary:
-	var list: Array = e.data().get("actions", []).filter(func(act): return _meets(e, act) and can_use(e, XDB.foe_skill(int(act.skillId))))
+	var list: Array = XTianqiEnemyLine.actions(e).filter(func(act): return _meets(e, act) and can_use(e, XDB.foe_skill(int(act.skillId))))
 	if list.is_empty():
 		return {}
 	var rmax := 0
@@ -2435,9 +2439,11 @@ func enemy_transform(index: int, enemy_id: int) -> Array:
 	var old_name := e.original_name()
 	e.boss_difficulty_boss = XEnemy.boss_id(enemy_id)
 	XTianqiCombat.keep_floor(e)  # T285 r2（P2-3）：守层者残血变身后暴击闪避仍按原层段（非楼层地图进战也不掉回第一档）
+	var line_growth := XTianqiEnemyLine.transform_growth(e)  # T993
 	var anchor := XGuardianRework.transform_before(e)  # T317：天启篇守层者变身按本层出伤、能力值不跳（变身前原数据 ÷ 新记录）
 	e.enemy_id = enemy_id
 	XGuardianRework.transform_after(e, anchor)
+	XTianqiEnemyLine.apply_transform(self, e, line_growth)  # T993：变身后的样子也照表写，没写沿用变身前那一行
 	XXmasTrial.after_transform(self, e)  # T843：圣诞第三档入魔的生命系数（非洪荒）
 	if not e.boss_difficulty_boss and XGuardianRework.transform_floor(e) > 0:
 		e.boss_difficulty_boss = true  # T323（T322 核查 P2-1）：天启篇守层者变身成不在首领表的号（30 层→538）仍按首领（首领规则、减益减半、击晕豁免、首领状态栏）；西游档、开关关时 transform_floor 为 0，照原版
@@ -3118,6 +3124,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		skill = act if not act.is_empty() else XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
+	skill = XTianqiEnemyLine.cast_view(u, skill)  # T993：启封敌人改招的范围；「一次施放」的账从这里起
 	var plain_id := int(skill.get("id", 0))
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
 	if primary:
@@ -3502,6 +3509,8 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 ## 不看换出来的能不能用、不递归。条件里的 Math.random() 每求值一次掷一次（rule 流 "changeto"）；
 ## 求值失败或写法不认识算假（原版 eval 抛错也算假）。参照 skill_change_to_probe。
 func change_to(u: XBattler, skill: Dictionary) -> Dictionary:
+	if XTianqiEnemyLine.side(u, skill, "ignore_change_to"):
+		return skill  # T993
 	for e in change_to_conditions(skill):
 		if _change_to_test(u, str(e[1])):
 			return XDB.rec("Items" if is_item(skill) else "Skills", int(e[0]))
@@ -4455,6 +4464,8 @@ func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bo
 		value = XYunshang.hp_damage(self, u, t, value)  # 云裳 executeHpDamage 包装：山河作骨分担、赊月偿星记债
 	var sukuna_shield := -1.0 if ql else XSukuna.strip_shield(u, t, item)  # 宿傩 executeHpDamage 包装：真伤免护盾
 	var sukuna_hp := t.hp
+	if drain and XTianqiEnemyLine.applied(u):
+		u.foe_line.drain = item  # T993：吸取回血也按这一招的上限封顶
 	var out := _execute_hp_damage(u, t, value, drain)
 	if not ql:
 		_life_steal(u, out, item, t)  # YEP_LifeSteal executeHpDamage 包装（最内层之一：在护盾账本、各 codex 包装之内）：按实际扣量吸血
@@ -4475,6 +4486,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	# 天启篇去全队 ×6（O-470）：先还原成原来的伤害（÷dealt_scale），吸血量再按攻击方自己的血量缩（heal_scale）；西游档两个都是 1
 	var steal := XLifeSteal.amount(u, item, damage / XTianqiNoX6.dealt_scale(u, t)) * XTianqiNoX6.heal_scale(u)
 	if XGuardianRework.LIFESTEAL_CAP and XTianqi.active(XState.current): steal = XGuardianRework.steal_cap(u, item, damage, steal)  # T392 守层者高倍吸血按天启篇难度封顶
+	steal = XTianqiEnemyLine.steal_limit(u, item, turn, steal)  # T993
 	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal, t)  # 名刀饮血：和词条吸血同一套效率，合占一份单段上限
 	if steal <= 0.0:
 		return
@@ -4513,7 +4525,10 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		if t.tp != tp_before:
 			XRaven.on_tp_refresh(t)  # setTp 的 refresh：消耗待刷新标记，并让前一击留下的黑暗侵蚀特性缓存生效
 	if drain:
-		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, XTianqiNoX6.drain_gain(u, t, value), "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
+		var drained := XTianqiNoX6.drain_gain(u, t, value)
+		if XTianqiEnemyLine.applied(u):
+			drained = XTianqiEnemyLine.steal_limit(u, u.foe_line.get("drain", {}), turn, drained)  # T993
+		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, drained, "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
 	return value
 
 
