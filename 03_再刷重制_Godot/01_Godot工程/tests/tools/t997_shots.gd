@@ -118,6 +118,8 @@ func _case(row: Array, size_name: String) -> void:
 		for e in lg.alive(lg.enemies):
 			sc._start_animation(int(XDB.rec("Skills", 104).get("animationId", 1)), e)
 			sc._popup(e, 12345.0, false)
+		for ac in lg.actors:
+			sc._popup(ac, 1234567.0, true)
 		await get_tree().create_timer(0.35).timeout
 	RenderingServer.force_draw(false)  # 窗口被挡住时引擎不出帧，等 frame_post_draw 会卡死
 	var img := get_viewport().get_texture().get_image()
@@ -163,6 +165,9 @@ func _measure(sc: XBattleScene, name: String, size_name: String) -> void:
 			if i != j and plates[keys[i]].intersects(bodies[keys[j]]):
 				var r: Rect2 = plates[keys[i]].intersection(bodies[keys[j]])
 				over.append("名牌%d×身体%d(%d,%d)" % [i, j, r.size.x, r.size.y])
+	var plate_right: float = plates.values().map(func(r): return r.end.x).max()
+	var menus: Array = sc.record_window_rects().map(func(r): return r.position.x)
+	print("PLATE %s %s 名牌右=%d 指令环左=%s" % [name, size_name, plate_right, roundi(menus.min()) if not menus.is_empty() else "没开"])
 	print("GAP %s %s 空隙=%d 敌右=%d 我左=%d 互盖=%s 身体=%s" % [name, size_name, left - right, right, left, over,
 		bodies.values().map(func(b): return [roundi(b.position.x), roundi(b.position.y), roundi(b.size.x), roundi(b.size.y)])])
 

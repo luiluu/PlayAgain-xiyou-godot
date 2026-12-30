@@ -433,7 +433,7 @@ def horsemen_rules(table: dict) -> list:
         if not isinstance(adds, list) or len(adds) != n:
             bad.append('layout.%s.adds 要正好 %s 个位子：%r' % (ln, n, adds))
             continue
-        for p in [row.get('knight')] + adds:
+        for p in [row.get('knight'), row.get('solo', row.get('knight'))] + adds:
             if not (isinstance(p, list) and len(p) == 2 and whole(p[0], 0, 1280) and whole(p[1], 0, 720)):
                 bad.append('layout.%s 的坐标要是画面里的整数 [x, y]：%r' % (ln, p))
     for k in ('finale_step', 'finale_cap'):

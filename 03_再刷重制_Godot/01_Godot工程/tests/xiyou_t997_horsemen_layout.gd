@@ -2,8 +2,8 @@ extends Node
 ## T997 四骑士站位专项：horsemen.json 的 layout 进战场（脚底、绘制次序、补位、默认目标）、勇者终末变大（只是画面）、战斗结果跟站位无关。
 
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
-## 普通首领战敌方最右可见像素 x 的中位数（tests/tools/t997_shots.gd --base 量 525 只单只首领），各线身体右缘不许越过
-const BOSS_RIGHT := 344.0
+## 各线身体右缘不许越过：普通首领战敌方最右可见像素中位数 344（tests/tools/t997_shots.gd --base 量 525 只单只首领）＋Kyo 看图后右移的 60
+const BOSS_RIGHT := 404.0
 var results: Array = []
 
 
@@ -72,7 +72,8 @@ func _spots(line: String, mode: String) -> void:
 	var spots: Dictionary = XTianqiHorsemen.data().layout[line]
 	var f := XTianqiHorsemen.fight(sc.logic)
 	var solo: bool = f.adds.is_empty()  # 只有骑士自己：普通首领位
-	var want := [XBattleLayout.BOSS.solo if solo else Vector2(spots.knight[0], spots.knight[1])]
+	var kp: Array = spots.get("solo", spots.knight) if solo else spots.knight
+	var want := [Vector2(kp[0], kp[1])]
 	for i in f.adds.size():
 		want.append(Vector2(spots.adds[i][0], spots.adds[i][1]))
 	var got: Array = sc.logic.enemies.map(func(e): return sc.sprites[e].home)

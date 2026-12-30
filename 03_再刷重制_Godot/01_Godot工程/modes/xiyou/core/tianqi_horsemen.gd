@@ -297,6 +297,8 @@ static func setup(logic, s: XState) -> void:
 			slots = 0 if mode == "shadow" else int(knight(line).start_adds)  # 影子没有异化追加（不吃小怪）
 		"plague":
 			slots = int(knight(line).adds.max) if mode == "body" else 0  # 混子小弟只上本体战；生存战、35 层影子不上（v0.2 第 4.4 节）
+	if slots == 0:
+		_place(kn, spots.get("solo", spots.knight))  # 场上只有骑士自己
 	var adds := []
 	var minion_keys := []
 	for i in range(slots):

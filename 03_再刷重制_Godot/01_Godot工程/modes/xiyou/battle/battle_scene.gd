@@ -592,7 +592,7 @@ func _make_enemy_sprite(e: XEnemy) -> void:
 	s.breath_speed = br.speed
 	s.breath_rx = br.rx
 	s.breath_ry = br.ry
-	s.home = XBattleLayout.enemy_home(enemy_src_home(e), _enemy_fit, solo)  # T126 站位撑开（关着＝原版坐标）
+	s.home = XBattleLayout.enemy_home(enemy_src_home(e), _enemy_fit, solo and not XTianqiHorsemen.active(logic))  # T126 站位撑开（关着＝原版坐标）；四骑士战只有一名敌人时也照站位表（T997）
 	s.position = s.home
 	s.appeared = e.is_alive()  # Sprite_Enemy.initVisibility
 	sprites[e] = s
