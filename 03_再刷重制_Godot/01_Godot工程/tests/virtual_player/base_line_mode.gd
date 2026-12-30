@@ -196,7 +196,10 @@ static func check_dummy(e, hp: float, df: int, mdf: int) -> Array:
 	var bad := []
 	if absf(float(e.mhp) - hp) > hp * 1e-6:
 		bad.append("mhp=%s" % e.mhp)
-	for p in [[2, 1], [4, 1], [3, df], [5, mdf]]:
+	for i in [2, 4]:   # 靶子的攻击只要小到打不疼人；难度倍率会把 1 取整成 4，不算错
+		if float(e.param(i)) > 10.0:
+			bad.append("param%d=%s want <=10" % [i, e.param(i)])
+	for p in [[3, df], [5, mdf]]:
 		if absf(float(e.param(p[0])) - float(p[1])) > 1.0:
 			bad.append("param%d=%s want %s" % [p[0], e.param(p[0]), p[1]])
 	for i in [1, 4, 5, 6, 7]:   # 闪避、魔闪、魔反、反击、回血

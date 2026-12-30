@@ -398,7 +398,7 @@ static func _qiyin(a: XActor, et: int, role: String, f: int, diff: String, prac:
 	if f < 32 or prac in ["xunchang", "jianxian"]:
 		return {}
 	var lv := 75 if f <= 33 else 80
-	var grades: Array = OLD._roll_normal_qiyin_grades(rng) if prac == "jiusi" else (["shangpin", "shangpin", "putong"] if prac == "lianyu" else ["ji", "ji", "ji"])
+	var grades: Array = XTianqiQiyinDrop._roll_grades(false, qs) if prac == "jiusi" else (["shangpin", "shangpin", "putong"] if prac == "lianyu" else ["ji", "ji", "ji"])
 	var part := OLD._qiyin_part_of(et)
 	if part != "":
 		if prac == "jiusi" and not et in [3, 4, 5, 7]:
