@@ -2276,6 +2276,12 @@ static func put_own_state(u, t, id: int, put: Callable) -> void:
 	_payer = prev
 
 
+## 行动序列的对象写明挂给出招者自己（USER／SUBJECT／ACTOR…）；写 TARGET 的不算，哪怕打到自己
+static func seq_names_user(spec: String) -> bool:
+	var s := spec.to_upper()
+	return s.contains("USER") or s.contains("SUBJECT") or s.contains("ACTOR")
+
+
 ## 正在挂的这个状态是不是 b 自己放招的代价
 static func paying(b, id: int) -> bool:
 	return not _payer.is_empty() and is_same(_payer[0], b) and int(_payer[1]) == id

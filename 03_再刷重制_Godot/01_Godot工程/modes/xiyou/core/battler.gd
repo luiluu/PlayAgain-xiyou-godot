@@ -600,6 +600,7 @@ func add_new_state(id: int) -> void:
 				state_ids.erase(sid)
 				state_turns.erase(sid)
 				foe_states_ours.erase(sid)  # T943
+				self_costs.erase(sid)  # T1012
 				XTianqiSkills.heal_cut_on_clear(self, sid)  # T963 返修 1：倒下清重伤加深层数
 		for pid in buffs.size():
 			if not XAlienBattle.keeps_buff(self, pid):
@@ -1379,6 +1380,7 @@ func clear_states() -> void:
 			state_ids.erase(sid)
 			state_turns.erase(sid)
 			foe_states_ours.erase(sid)  # T943
+			self_costs.erase(sid)  # T1012
 			if XTianqi.active(XState.current):
 				state_origins.erase(sid)  # T530 R3（小o P2-7）：天启篇清状态时来源一并清；R4（P2-8）西游档保留，React 热缓存要读施加者
 			XTianqiSkills.heal_cut_on_clear(self, sid)  # T963 返修 1：清状态时清重伤加深层数

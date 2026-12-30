@@ -406,6 +406,11 @@ static func transfer_debuffs() -> Array:
 	return out
 
 
+## 身上这个减益转得走、驱得掉：在名单里，且不是自己放招换来的控制（T1012）
+static func can_move_off(b, id: int, ids: Array) -> bool:
+	return ids.has(id) and not XTianqiWeakB3A.keeps(b, id)
+
+
 static func _cloud(logic) -> XActor:
 	for m in logic.actors:
 		if own(m):
@@ -928,7 +933,7 @@ static func _exchange(logic, u, t) -> void:
 		var team: Array = XTianqiBrand.filter_team(logic, u, logic.actors)  # T902 不合群：过线队友的减益不转走，夺来的增益也不给他
 		for x in team:
 			for i in x.state_ids:
-				if bad_ids.has(int(i)) and not bad.has(int(i)):
+				if can_move_off(x, int(i), bad_ids) and not bad.has(int(i)):
 					bad[int(i)] = x
 		var good := {}
 		for x in logic.alive(logic.enemies):
@@ -957,12 +962,12 @@ static func _exchange(logic, u, t) -> void:
 	var pick = exchange_pick
 	exchange_pick = null
 	if pick == null:
-		var mine_list: Array = u.state_ids.filter(func(i): return bad_ids.has(int(i)))
+		var mine_list: Array = u.state_ids.filter(func(i): return can_move_off(u, int(i), bad_ids))
 		var theirs_list: Array = t.state_ids.filter(func(i): return SHARE_BUFFS.has(int(i)))
 		pick = [int(mine_list[0]) if not mine_list.is_empty() else 0, int(theirs_list[0]) if not theirs_list.is_empty() else 0]
 	var mine := int(pick[0])
 	var theirs := int(pick[1])
-	if mine != 0 and u.state_ids.has(mine) and state_copy(logic, u, t, mine):
+	if mine != 0 and u.state_ids.has(mine) and not XTianqiWeakB3A.keeps(u, mine) and state_copy(logic, u, t, mine):
 		logic._state_remove(u, mine)
 	if theirs != 0 and t.state_ids.has(theirs) and state_copy(logic, t, u, theirs):
 		logic._state_remove(t, theirs)
@@ -984,7 +989,7 @@ static func _dispel(logic, t) -> void:
 			ranked.append(m)
 	var bad_ids := transfer_debuffs()
 	for m in ranked:
-		var bad: Array = m.state_ids.filter(func(i): return bad_ids.has(int(i)))
+		var bad: Array = m.state_ids.filter(func(i): return can_move_off(m, int(i), bad_ids))
 		if not bad.is_empty():
 			logic._state_remove(m, int(bad[0]))
 			break
@@ -1208,7 +1213,7 @@ static func state_added(a, id: int, had: bool) -> void:
 			for m in logic.actors:
 				if m != a:
 					state_copy(logic, a, m, id)
-	if d.is_empty() or int(d.key) != 1 or not transfer_debuffs().has(id):
+	if d.is_empty() or int(d.key) != 1 or not can_move_off(a, id, transfer_debuffs()):
 		return
 	var cap := 6 if awake(a) else 3
 	if (d.captured as Array).size() < cap and not (d.captured as Array).any(func(x): return int(x.id) == id):
@@ -1473,7 +1478,7 @@ static func _ai_exchange(logic, a, t) -> Array:
 	var mine := 0
 	var theirs := 0
 	for id in a.state_ids:
-		if bad.has(int(id)) and not t.state_ids.has(id) and _ai_accept(logic, t, int(id)):
+		if can_move_off(a, int(id), bad) and not t.state_ids.has(id) and _ai_accept(logic, t, int(id)):
 			mine = int(id)
 			break
 	for id in t.state_ids:
@@ -1555,7 +1560,7 @@ static func ai_profile(a, rec: Dictionary) -> Dictionary:
 				var team: Array = XTianqiBrand.filter_team(ai.logic, a, c.friends).filter(func(x): return x.is_alive())  # T902：估分跟出手一样
 				for f in team:
 					for sid in f.state_ids:
-						if ids.has(int(sid)) and (c.foes as Array).any(func(e): return not e.state_ids.has(sid) and _ai_accept(ai.logic, e, int(sid))):
+						if can_move_off(f, int(sid), ids) and (c.foes as Array).any(func(e): return not e.state_ids.has(sid) and _ai_accept(ai.logic, e, int(sid))):
 							bad[int(sid)] = true
 				for e in c.foes:
 					for sid in e.state_ids:
@@ -1651,7 +1656,7 @@ static func exchange_rows(b, enemy: bool) -> Array:
 	var bad := transfer_debuffs()
 	var out := [{"text": "不选敌方状态" if enemy else "不选自身状态", "id": 0, "enabled": true}]
 	for i in b.state_ids:
-		if bad.has(int(i)) or SHARE_BUFFS.has(int(i)):
+		if can_move_off(b, int(i), bad) or SHARE_BUFFS.has(int(i)):
 			out.append({"text": str(XDB.rec("States", int(i)).get("name", "")), "id": int(i), "enabled": true})
 	return out
 

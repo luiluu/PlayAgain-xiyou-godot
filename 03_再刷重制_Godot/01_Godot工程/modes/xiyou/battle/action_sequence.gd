@@ -341,7 +341,10 @@ func _command(name: String, args: Array) -> void:
 				if not add_open.has(t) and XTianqiBrand.helps_state(id, true):
 					continue  # T902 不合群
 				XTianqiQiling.source = user  # 法宝浸染器灵（T601）：吞咽认来路
-				XTianqiSkills.put_own_state(user, t, id, func(): logic.sequence_add_state(t, id))
+				if XTianqiSkills.seq_names_user(add_to):
+					XTianqiSkills.put_own_state(user, t, id, func(): logic.sequence_add_state(t, id))
+				else:
+					logic.sequence_add_state(t, id)  # 混乱、魅惑时 target 打到自己，不算自己放招的代价
 				XTianqiQiling.source = null
 		return
 	m = RegEx.create_from_string("^(?:REMOVE_STATE|REMOVE STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)

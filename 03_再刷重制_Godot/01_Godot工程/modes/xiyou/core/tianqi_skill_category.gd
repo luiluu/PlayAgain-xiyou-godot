@@ -2077,11 +2077,6 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 	detail_rows = detail_rows.filter(func(x): return _prx("^[^：]+：[\\d～ ]+回合$").search(str(x.get("text", ""))) == null)
 	_append_state_details(obj, detail_rows)
 	# 6. 连着几行同名目时，只第一行写名目，下面几行左边留空对齐；普通行统一补汉字与数字间半角空格；并标注各行状态对象（T957）
-	var self_names := []
-	for st_id in XTianqiSkills.spec(sid).get("self_states", []):
-		var sn := str(XDB.rec("States", int(st_id)).get("name", "")).strip_edges()
-		if sn != "" and not self_names.has(sn):
-			self_names.append(sn)
 	var prev_lbl := ""
 	for kv in kv_rows:
 		if not kv.has("spans") and not kv.get("verbatim", false):
@@ -2092,7 +2087,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		var full_lbl := lbl if lbl != "" else prev_lbl
 		if not kv.has("state_target"):
 			var kt2 := str(kv.get("text", ""))
-			var st_tgt := XTianqiStateTip.TARGET_SELF if (not self_names.is_empty() and self_names.any(func(nm): return kt2.contains(str(nm)))) else XTianqiStateTip.skill_state_target(obj, 0, kt2, full_lbl)
+			var st_tgt := XTianqiStateTip.skill_state_target(obj, 0, kt2, full_lbl)
 			if st_tgt != "":
 				kv["state_target"] = st_tgt
 		if lbl != "" and lbl == prev_lbl:
