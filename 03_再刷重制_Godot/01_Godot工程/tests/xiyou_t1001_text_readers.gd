@@ -208,3 +208,17 @@ func _all_keys() -> void:
 	var ks := Scan.keys()
 	_check("reader_keys_hit", ks.size() >= 700 and miss.all(func(k): return idle.has(k)), miss.filter(func(k): return not idle.has(k)).map(func(k): return [ks[k], k]))
 	_check("reader_idle_fresh", idle.all(func(k): return miss.has(k)), idle.filter(func(k): return not miss.has(k)))
+
+
+## 离火：接线关掉（TUNE_T941=false）时卡上不许写炎帝回魔，开着要写
+func _fire_book() -> void:
+	var was := XTianqiBase.TUNE_T941
+	var got := []
+	for on in [true, false]:
+		XTianqiBase.TUNE_T941 = on
+		XTianqiSkills.reload_table()
+		var g := XGear.template("armor", 3572)
+		got.append(JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(g, "armor", false, 4000.0), g, null)).contains("「炎帝」施放后回复"))
+	XTianqiBase.TUNE_T941 = was
+	XTianqiSkills.reload_table()
+	_check("fire_book_follows_switch", got == [true, false], got)

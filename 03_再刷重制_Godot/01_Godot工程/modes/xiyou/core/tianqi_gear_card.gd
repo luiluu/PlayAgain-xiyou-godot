@@ -2276,7 +2276,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 			if not keep.is_empty():
 				out.extra.append({"label": "普攻", "text": "，".join(PackedStringArray(keep))})
 			continue
-		if not push.is_empty() and (_rx("战斗开始|开战|开场|开始全友军|全友军减伤|任何伤害|附带|附加|施加|添加|造成伤害|命中对?敌人|命中时|进入战斗|开局|自身无法行动|提高自身|治疗时|治疗效果时|治愈效果|暴击时|暴击使|回合结束(?:后|恢复|回复)|每回合损失|每段命中追加|全队结算伤害|全属性全面提升|可以低于\\d+次|抵抗\\d+次|获得['‘「]|非必中技能|仙道模式|仙道破虚").search(inner) != null or _rx("伤害结果|结算伤害").search(inner) != null and _rx("结果 ×|造成伤害|伤害加成").search(push_txt) != null or push.any(func(r): return str(r.get("state", "")) != "" and (fx != "" and str(r.get("state", "")).begins_with(fx) or inner.contains(str(r.get("state", "")))))):
+		if not push.is_empty() and (_rx("战斗开始|开战|开场|开始全友军|全友军减伤|任何伤害|附带|附加|施加|添加|造成伤害|命中对?敌人|命中时|进入战斗|开局|自身无法行动|提高自身|治疗时|治疗效果时|治愈效果|暴击时|暴击使|回合结束(?:后|恢复|回复)|每回合损失|每段命中追加|全队结算伤害|全属性全面提升|可以低于\\d+次|抵抗\\d+次|获得['‘「]|非必中技能|仙道模式|仙道·?破虚").search(inner) != null or _rx("伤害结果|结算伤害").search(inner) != null and _rx("结果 ×|造成伤害|伤害加成").search(push_txt) != null or push.any(func(r): return str(r.get("state", "")) != "" and (fx != "" and str(r.get("state", "")).begins_with(fx) or inner.contains(str(r.get("state", "")))))):
 			var has_num := _rx("\\d").search(inner) != null
 			var part := push.filter(func(r): return not bool(r.get("exact", false)) and (not bool(r.get("whole", true)) or has_num and _rx("\\d").search(str(r.text).get_slice("　", 1)) == null))
 			if part.is_empty():
