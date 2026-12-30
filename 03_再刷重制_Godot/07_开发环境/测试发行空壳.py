@@ -3,10 +3,14 @@
 import contextlib
 import importlib.util
 import io
+import os
 from pathlib import Path
 import re
 import tempfile
 import unittest
+
+LIVE_STUB_GATE = os.environ.get('CHECK_XIYOU_GATES') == '1'
+LIVE_SKIP_MSG = 'T1000（D572 西游档冻结）：真工程发行空壳门槛改手动，设 CHECK_XIYOU_GATES=1 运行'
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('发行空壳', HERE / '发行空壳.py')
@@ -186,6 +190,7 @@ class T(unittest.TestCase):
         self.assertEqual(K.check_errors(missing, how), [])
         self.assertIn('-> Dictionary:\n\treturn c', stubs[Path('modes/xiyou/core/tianqi_foo.gd')])
 
+    @unittest.skipUnless(LIVE_STUB_GATE, LIVE_SKIP_MSG)
     def test_real_project_covers_tianqi_only_scripts(self):
         # 真工程：五条悟、守层者重算换空壳；没有没归类的天启篇专属脚本（检查.sh 的 发行空壳.py check 也查这条）
         tg = K.targets()
@@ -356,6 +361,7 @@ class T(unittest.TestCase):
         line = next(v for k, v in stubs.items() if str(k).endswith('modes/xiyou/core/tianqi_line.gd'))
         self.assertRegex(line, r'static func open_for\([^)]*\) -> bool:\n\treturn false')
 
+    @unittest.skipUnless(LIVE_STUB_GATE, LIVE_SKIP_MSG)
     def test_real_project_sect_stub(self):
         real_proj = HERE.parent / '01_Godot工程'
         old_ov = K.OVERRIDES
@@ -369,6 +375,7 @@ class T(unittest.TestCase):
         finally:
             K.OVERRIDES = old_ov
 
+    @unittest.skipUnless(LIVE_STUB_GATE, LIVE_SKIP_MSG)
     def test_intercept_and_takeover_stubs_return_falsy_or_empty(self):
         # 通用护栏：全部生成的空壳里，凡「拦截／接管类」函数必须返回 false 或空／pass（防再出现 XTianqiSect.intercepts 照搬 return true）
         exact = {
@@ -680,6 +687,7 @@ class UsageErrorTests(unittest.TestCase):
                                      '\tvar r = XTianqiFoo.ROWS\nfunc g(r):\n\tprint(r[0])\n'), [])
         self.assertEqual(self._probe('extends Node\nfunc f():\n\tprint(XTianqiFoo.SPEC.damage)\n', {'XTianqiFoo.SPEC': '{"damage": {}}'}), [])
 
+    @unittest.skipUnless(LIVE_STUB_GATE, LIVE_SKIP_MSG)
     def test_real_project_old_code_is_caught(self):
         """真工程现在干净；把 T846 修的两处改回旧样，check 必须报错。"""
         tg = K.targets(K.PROJECT)

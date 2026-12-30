@@ -59,6 +59,7 @@ func _run() -> void:
 	await _finale()
 	await _famine_treasure_clear()
 	await _full_party_art_no_overlap()
+	await _war_full_layout_clear()
 	_same_result()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -163,29 +164,31 @@ func _finale() -> void:
 	await get_tree().process_frame
 
 
-## T999 返修1：做题家二阶、三阶法宝层（尤其左侧短剑）在待机与常规招式中不与小怪 B 的身体／名牌／血条／状态图标互盖，留 ≥6 px 空隙
+## T999 返修1／T1004 塌团接入：做题家满员（3 塌团）无互盖，二／三阶左侧法宝距 B ≥6 px、三阶待机右侧法宝不压 A 身体
 func _famine_treasure_clear() -> void:
 	var sc := _battle("famine")
 	var lg := sc.logic
 	var f := XTianqiHorsemen.fight(lg)
 	var kn: XEnemy = lg.enemies[0]
 	var sp_k: XBattlerSprite = sc.sprites[kn]
+	var add_a: XEnemy = f.adds[0]
 	var add_b: XEnemy = f.adds[1]
 	var add_c: XEnemy = f.adds[2]
+	var sp_a: XBattlerSprite = sc.sprites[add_a]
 	var sp_b: XBattlerSprite = sc.sprites[add_b]
 	var sp_c: XBattlerSprite = sc.sprites[add_c]
-	_check("famine_bc_coords", sp_b.home == Vector2(134, 266) and sp_c.home == Vector2(134, 585)
-		and sp_k.home == Vector2(232, 450) and sc.sprites[f.adds[0]].home == Vector2(344, 426),
-		[sp_b.home, sp_c.home, sp_k.home, sc.sprites[f.adds[0]].home])
+	_check("famine_bc_coords", sp_b.home == Vector2(134, 250) and sp_c.home == Vector2(134, 577)
+		and sp_k.home == Vector2(232, 450) and sp_a.home == Vector2(349, 418),
+		[sp_b.home, sp_c.home, sp_k.home, sp_a.home])
 	await get_tree().process_frame
-	var gb: XMVCanvas = sc.gauges[add_b].box
-	var nw := XSkin2C.enemy_name_width(gb.text_width(add_b.display_name(), 18))
-	var b_plate := Rect2(gb.position + Vector2(320.0 - nw / 2.0, 4.0), Vector2(nw, 24.0))
-	var bw := XSkinEnemyHp.bar_width(sp_b.width())
-	var b_hp := Rect2(gb.position + Vector2(320.0 - bw / 2.0 - 1.0, XSkinEnemyHp.bar_top(sp_b.height()) - 1.0), Vector2(bw + 2.0, XSkinEnemyHp.H + 2.0))
-	var b_icon := Rect2(gb.position + XEnemyStateIcon.icon_center(nw) - Vector2(16.0, 16.0), Vector2(32.0, 32.0))
-	var b_body := XBattleScene.body_rect(sp_b)
-	_check("famine_b_on_screen", b_plate.position.x >= 6.0 and b_body.position.y >= 150.0, [b_plate, b_body])
+	var rects := {}
+	for e in lg.enemies:
+		rects[e] = _ui_rects(sc, e)
+	var b_ui: Dictionary = rects[add_b]
+	_check("famine_b_on_screen", b_ui.plate.position.x >= 6.0 and b_ui.body.position.y >= 150.0, [b_ui.plate, b_ui.body])
+	var fam_over := _find_overlaps(lg.enemies, rects, true)
+	var c_hp: Rect2 = rects[add_c].hp
+	_check("famine_full_no_overlap", fam_over.is_empty() and c_hp.end.y <= XSkinOTBBar.occupied_rect().position.y, [fam_over, c_hp])
 	for phase in [2, 3]:
 		f.seniority = 5 if phase == 2 else 10
 		XTianqiHorsemen._check_phase(lg, f)
@@ -195,6 +198,7 @@ func _famine_treasure_clear() -> void:
 		if img.is_compressed():
 			img.decompress()
 		var min_gap := 9999.0
+		var idle_r_gap := 9999.0
 		for m in ["walk", "thrust", "spell", "swing", "damage"]:
 			for fi in range(3):
 				var reg: Rect2i = Rect2i(sp_k.look.frame(m, fi).rect)
@@ -202,21 +206,31 @@ func _famine_treasure_clear() -> void:
 				var used := sub.get_used_rect()
 				if not used.has_area():
 					continue
-				# 仅核左侧法宝（x < 格中线 96），避免右侧法宝在固定不动的 A 侧混入
-				var left_w := mini(used.end.x, int(reg.size.x / 2)) - used.position.x
-				if left_w <= 0:
-					continue
-				var lsub := sub.get_region(Rect2i(used.position.x, used.position.y, left_w, used.size.y))
-				var lused := lsub.get_used_rect()
-				if not lused.has_area():
-					continue
 				var origin := sp_k.home - Vector2(reg.size.x / 2.0, reg.size.y)
-				var trect := Rect2(origin + Vector2(used.position.x + lused.position.x, used.position.y + lused.position.y), Vector2(lused.size))
-				for ur in [b_body, b_plate, b_hp, b_icon]:
-					var dx := maxf(ur.position.x - trect.end.x, maxf(0.0, trect.position.x - ur.end.x))
-					var dy := maxf(ur.position.y - trect.end.y, maxf(0.0, trect.position.y - ur.end.y))
-					min_gap = minf(min_gap, maxf(dx, dy))
+				# 左侧法宝（x < 格中线 96）校验与 B 身体／名牌／血条／状态图标的最小间隙
+				var left_w := mini(used.end.x, int(reg.size.x / 2)) - used.position.x
+				if left_w > 0:
+					var lsub := sub.get_region(Rect2i(used.position.x, used.position.y, left_w, used.size.y))
+					var lused := lsub.get_used_rect()
+					if lused.has_area():
+						var trect := Rect2(origin + Vector2(used.position.x + lused.position.x, used.position.y + lused.position.y), Vector2(lused.size))
+						for ur in [b_ui.body, b_ui.plate, b_ui.hp, b_ui.icon]:
+							var dx := maxf(ur.position.x - trect.end.x, maxf(0.0, trect.position.x - ur.end.x))
+							var dy := maxf(ur.position.y - trect.end.y, maxf(0.0, trect.position.y - ur.end.y))
+							min_gap = minf(min_gap, maxf(dx, dy))
+				# 待机帧右侧法宝（x >= 格中线 96）不得压住塌团 A 身体
+				if m == "walk":
+					var rsub := sub.get_region(Rect2i(int(reg.size.x / 2), 0, int(reg.size.x / 2), reg.size.y))
+					var rused := rsub.get_used_rect()
+					if rused.has_area():
+						var rrect := Rect2(origin + Vector2(int(reg.size.x / 2) + rused.position.x, rused.position.y), Vector2(rused.size))
+						var ab: Rect2 = rects[add_a].body
+						var dx := maxf(ab.position.x - rrect.end.x, maxf(0.0, rrect.position.x - ab.end.x))
+						var dy := maxf(ab.position.y - rrect.end.y, maxf(0.0, rrect.position.y - ab.end.y))
+						idle_r_gap = minf(idle_r_gap, maxf(dx, dy))
 		_check("famine_p%d_treasure_clear_b" % phase, min_gap >= 6.0, min_gap)
+		if phase == 3:
+			_check("famine_p3_idle_treasure_clear_a", idle_r_gap >= 3.0, idle_r_gap)
 	sc.queue_free()
 	await get_tree().process_frame
 
@@ -445,6 +459,72 @@ func _full_party_art_no_overlap() -> void:
 		_check("cross_full_click_" + tag, click_bad.is_empty(), click_bad)
 		sc.queue_free()
 		await get_tree().process_frame
+
+
+## T1004 灯芯接入：莉co 满员（5 只灯芯）对称 V 阵身体／名牌／血条零互盖、UI 控件之间零互盖、底排不压行动条小圆顶（641）
+func _war_full_layout_clear() -> void:
+	var sc := _battle("war")
+	var lg := sc.logic
+	var f := XTianqiHorsemen.fight(lg)
+	for e in f.adds:
+		if not e.is_alive() or e.hidden:
+			XTianqiHorsemen._summon(lg, f, e)
+		sc._set_enemy_shown(e)
+		sc.sprites[e].appeared = true
+	await get_tree().process_frame
+	var rects := {}
+	for e in lg.enemies:
+		rects[e] = _ui_rects(sc, e)
+	var body_ui_over := _find_overlaps(lg.enemies, rects, false)
+	var ui_ui_over := _find_ui_only_overlaps(lg.enemies, rects)
+	var e_hp: Rect2 = rects[f.adds[4]].hp
+	_check("war_full_no_overlap", body_ui_over.is_empty() and ui_ui_over.is_empty() and e_hp.end.y <= 636.0,
+		[body_ui_over, ui_ui_over, e_hp])
+	sc.queue_free()
+	await get_tree().process_frame
+
+
+func _ui_rects(sc: SceneProbe, e: XEnemy) -> Dictionary:
+	var sp: XBattlerSprite = sc.sprites[e]
+	var gb: XMVCanvas = sc.gauges[e].box
+	var nw := XSkin2C.enemy_name_width(gb.text_width(e.display_name(), 18))
+	var plate := Rect2(gb.position + Vector2(320.0 - nw / 2.0, 4.0), Vector2(nw, 24.0))
+	var hp := Rect2()
+	if XBossHpBar.small_gauge_visible(e):
+		var bw := XSkinEnemyHp.bar_width(sp.width())
+		var mtop := XTianqiHorsemenArt.minion_hp_top(e)
+		var top_y := mtop if mtop >= 0.0 else XSkinEnemyHp.bar_top(sp.height())
+		hp = Rect2(gb.position + Vector2(320.0 - bw / 2.0 - 1.0, top_y - 1.0), Vector2(bw + 2.0, XSkinEnemyHp.H + 2.0))
+	var icon := Rect2(gb.position + XEnemyStateIcon.icon_center(nw) - Vector2(16.0, 16.0), Vector2(32.0, 32.0))
+	return {"body": XBattleScene.body_rect(sp), "plate": plate, "hp": hp, "icon": icon}
+
+
+func _find_overlaps(list: Array, rects: Dictionary, include_icon: bool) -> Array:
+	var keys := ["body", "plate", "hp", "icon"] if include_icon else ["body", "plate", "hp"]
+	var bad := []
+	for i in range(list.size()):
+		for j in range(i + 1, list.size()):
+			for k1 in keys:
+				for k2 in keys:
+					var r1: Rect2 = rects[list[i]][k1]
+					var r2: Rect2 = rects[list[j]][k2]
+					if r1.has_area() and r2.has_area() and r1.intersects(r2):
+						bad.append([i, k1, j, k2, r1.intersection(r2)])
+	return bad
+
+
+func _find_ui_only_overlaps(list: Array, rects: Dictionary) -> Array:
+	var keys := ["plate", "hp", "icon"]
+	var bad := []
+	for i in range(list.size()):
+		for j in range(i + 1, list.size()):
+			for k1 in keys:
+				for k2 in keys:
+					var r1: Rect2 = rects[list[i]][k1]
+					var r2: Rect2 = rects[list[j]][k2]
+					if r1.has_area() and r2.has_area() and r1.intersects(r2):
+						bad.append([i, k1, j, k2, r1.intersection(r2)])
+	return bad
 
 
 ## 同种子打 6 回合，把站位全改掉再打一遍：每人血量与日志条数逐项相同

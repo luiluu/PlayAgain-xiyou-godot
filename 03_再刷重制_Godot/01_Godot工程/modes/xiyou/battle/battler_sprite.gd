@@ -255,7 +255,7 @@ func rescale(f: float) -> void:
 		cursor.position = Vector2(body_center_x(), _cursor_y())
 
 
-## 待机身体中心相对脚底锚点的横向偏移，供骑士与混子三小弟的光标、点选、影子共用。
+## 待机身体中心相对脚底锚点的横向偏移，供骑士与小怪／援军的光标、点选、影子共用。
 func body_center_x() -> float:
 	return look.walk_cx_off * body_scale if look != null and XTianqiHorsemenArt.is_animated_battler(battler) else 0.0
 
@@ -918,6 +918,43 @@ func collapse() -> void:
 	await _fade.finished
 
 
+## 天启篇饥荒小怪（塌团）被做题家吞食致死：停在 S05 后缩末帧，朝做题家方向收拢并淡出消失（不进 S17 倒地停尸）
+func devour_vanish(toward := Vector2.ZERO) -> void:
+	appeared = false
+	_clear_collapse_fx()
+	var prev_seq := seq_driven
+	if sv and look != null and look.frame_count("evade") > 0:
+		set_motion("evade")
+		_frame = maxi(0, look.frame_count("evade") - 1)
+		_tick = 0
+		_apply()
+		seq_driven = true
+	var pull := Vector2.ZERO
+	if toward != Vector2.ZERO:
+		var diff := toward - position
+		if diff.length() > 1.0:
+			pull = diff.normalized() * minf(28.0, diff.length() * 0.22)
+	var base_pos := Vector2(0.0, -_lift_px)
+	var fx := -1.0 if sprite.get_meta("flip", false) else 1.0
+	const FRAMES := 12
+	effect_left = maxi(effect_left, FRAMES)
+	for k in range(1, FRAMES + 1):
+		await get_tree().physics_frame
+		if not is_instance_valid(self) or appeared:
+			break
+		var p := float(k) / float(FRAMES)
+		var s := lerpf(1.0, 0.78, p)
+		sprite.position = base_pos + pull * p
+		sprite.scale = Vector2(body_scale * fx * s, body_scale * s)
+		sprite.modulate = Color(1.0, 1.0, 1.0, 1.0 - p)
+	if is_instance_valid(self):
+		sprite.position = base_pos
+		_apply_scale()
+		seq_driven = prev_seq
+		if not appeared:
+			sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+
 var _collapse_fx: XCollapseFx
 static var _vrng: RandomNumberGenerator
 
@@ -948,7 +985,7 @@ func appear() -> void:
 	if _fade and _fade.is_running():
 		_fade.custom_step(3600.0)  # 收掉还在播的倒下淡出（照样发 finished，等它的演出不会卡住）
 	_clear_collapse_fx()
-	if sv and look != null and look.hold_dead and motion == "dead":
+	if sv and look != null and look.hold_dead and motion != "walk":
 		set_motion("walk")
 	sprite.modulate = Color(1, 1, 1, 0)
 	_fade = create_tween()
