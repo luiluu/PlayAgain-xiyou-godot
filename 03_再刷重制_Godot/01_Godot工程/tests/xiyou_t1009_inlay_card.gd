@@ -343,8 +343,11 @@ func _others() -> void:
 		_check("免疫不列一长串 %d" % id, rows.any(func(t): return str(t).contains("免疫「")) and rows.all(func(t): return str(t).length() < 40), rows)
 
 
-## 看牌不进背包、不改存档、不耗随机
+## 看牌不进背包、不改存档、不耗随机；看同号的武器不会把宝珠记成没效果
 func _quiet() -> void:
+	XOrbs._parsed.erase(2951)
+	XSkinItemPage.card_data(XDB.rec("Weapons", 2951), false)
+	_check("同号武器不串宝珠", not XOrbs.parse(XDB.rec("Items", 2951)).types.is_empty())
 	a.equips.fill(null)
 	a.refresh_passive()
 	kit.save()

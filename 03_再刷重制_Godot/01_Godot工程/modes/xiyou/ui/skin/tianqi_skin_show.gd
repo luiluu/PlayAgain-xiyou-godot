@@ -160,12 +160,12 @@ const INLAY_LABEL_MAX := 6   # 名目超过这么多字就写进右边，左列�
 
 ## 镶嵌物的详情：每种部位一节，一项一行；不是镶嵌物不动 d
 static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
-	if not XUiSkin.on() or not XTianqi.active(XState.current):
+	if not XUiSkin.on() or not XTianqi.active(XState.current) or not XOrbs.is_item_rec(rec):   # 武器、防具有同号的，XOrbs.parse 按编号记，混进去会把宝珠记成没效果
 		return
 	var id := int(rec.get("id", 0))
 	var secs := []
 	var flat := false
-	if XTianqiLedger.pill_delisted(id) and not rec.has("instanceId"):   # 下架的丹药吃不了，旧效果不写
+	if XTianqiLedger.pill_delisted(id):   # 下架的丹药吃不了，旧效果不写
 		d.sections = [_kv_sec("", [_kv("效果", "已下架，无法使用")])]
 		return
 	var seal := XOrbs.seal_of(rec)
@@ -361,7 +361,7 @@ static func _rune_secs(id: int, d: Dictionary) -> Array:
 ## 药酒、食物、合剂挂的状态（效果码 21）：一个状态一节，读状态本身；有概率或挂几个状态时写明是哪个、几成
 static func item_state_secs(rec: Dictionary) -> Array:
 	var out := []
-	if not XUiSkin.on() or not XTianqi.active(XState.current):
+	if not XUiSkin.on() or not XTianqi.active(XState.current) or not XOrbs.is_item_rec(rec):
 		return out
 	var adds: Array = rec.get("effects", []).filter(func(e): return int(e.get("code", 0)) == 21 and int(e.get("dataId", 0)) > 0)
 	for e in adds:
