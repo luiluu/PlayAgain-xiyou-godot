@@ -162,7 +162,7 @@ func _enemy_hp() -> void:
 	var n := _both(func(): return XEnemy.new().setup(1, 3, 100.0).mhp)
 	_check("normal_hp_div6", absf(float(n[0]) * 6.0 - float(n[1])) <= 6.0, n)
 	var g := _both(func(): return _total(XGuardianRework.TROOPS[24], s))
-	_check("guardian24_hp", absf(float(g[0]) - 3000000.0 * 8 / 6.0) < 10.0 and absf(float(g[1]) - 3000000.0 * 8) < 10.0, g)
+	_check("guardian24_hp", absf(float(g[0]) - 3000000.0 * 8 * 2.0 / 6.0) < 10.0 and absf(float(g[1]) - 3000000.0 * 8 * 2.0) < 10.0, g)  # T996 E1：24 层守层者折入 1460 减伤 50%（×2）
 	var m20 := -1
 	for i in range(1, 400):
 		if not XDB.rec("MapInfos", i).is_empty() and XDungeon.map_floor(i) == 20:
@@ -208,7 +208,7 @@ func _enemy_heal() -> void:
 	XTianqiNoX6.GUARDIAN_HEAL = false
 	var v2 := _both(func(): return _heal_on(e, 3570))
 	XTianqiNoX6.GUARDIAN_HEAL = true
-	_check("guardian_heal_o2_off_div6", absf(float(v2[0]) - roundf(float(v2[1]) / 6.0)) <= 1.0 and v2[1] == v[1], v2)
+	_check("guardian_heal_o2_off_div6", absf(float(v2[0]) - roundf(float(v2[1]) * XTianqiOpeningFold.hp_dr_mult(e) / 6.0)) <= 1.0 and v2[1] == v[1], v2)  # T996 E1：hp_dr_mult 随 1460 拆血 ×2 同步折算
 	var item_mhp := {"damage": {"formula": "b.mhp * 0.3", "type": 3}}
 	_check("mhp_formula_untouched", XTianqiNoX6.enemy_heal(item_mhp, e, e) == 1.0)
 	var a := s.actor(int(s.battle_slots[0]))
