@@ -2940,6 +2940,19 @@ class EnemyLineT607Tests(unittest.TestCase):
         ok['difficulty']['floor_overrides']['29'] = {'lianyu': {'E_direct': 82000}}
         self.assertEqual(chk.enemy_line_rules(ok), [])
 
+    def test_targets(self):  # T993 生效层最终值表
+        row = {'mhp': 1000, 'atk': 10, 'mat': 10, 'def': 5, 'mdf': 5}
+        t = copy.deepcopy(self.t)
+        t['targets'] = {'jianxian': {'22': {'458': {'0:462': dict(row), '1:9': dict(row, agi=3)}}}}
+        self.assertEqual(chk.enemy_line_rules(t), [])
+        at = lambda t, k='0:462': t['targets']['jianxian']['22']['458'][k]
+        for mut in (lambda t: t['targets'].__setitem__('easy', {}), lambda t: t['targets']['jianxian'].__setitem__('37', {}),
+                    lambda t: t['targets']['jianxian']['22'].__setitem__('x', {}), lambda t: t['targets']['jianxian']['22']['458'].__setitem__('462', dict(row)),
+                    lambda t: at(t).pop('mdf'), lambda t: at(t).__setitem__('atk', 1.5), lambda t: at(t).__setitem__('mhp', 0), lambda t: at(t).__setitem__('hp', 5)):
+            bad = copy.deepcopy(t)
+            mut(bad)
+            self.assertTrue(any('targets' in x for x in chk.enemy_line_rules(bad)))
+
 
 class BossMechanicsT610Tests(unittest.TestCase):
     """T610（E4＋R1＋D436～D439 拍板）：到点秒杀警告与彩蛋、D437 撤 cast_target 调低多段、D438 轮回绝境全体大招、D439 扣最大蓝TP 20% 守卫。"""

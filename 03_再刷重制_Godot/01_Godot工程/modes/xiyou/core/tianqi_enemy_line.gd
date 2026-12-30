@@ -2296,7 +2296,7 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 	var was := applied(e)
 	var rate := e.hp / maxf(1.0, e.mhp)
 	var hp_abs := e.hp
-	var alien := alien_mod(logic, e)
+	var alien := alien_mod(logic, e) if logic != null else {}
 	var hp_pct := int(alien.get("hp", 100))
 	var vals := {}
 	for k in LINE_KEYS:
@@ -2373,8 +2373,9 @@ static func book_line(e: XEnemy, live = null) -> void:
 
 # ---- 改招（skill_overrides.json） ----
 
-## 这只敌人放这招用哪一行：① 敌人号＋招 ② 战斗档＋招 ③ 招默认 ④ 没有。没写过数的怪、道具、④、待定的都返回空（照原式）。
-## 命中的那一行还没定（pending、needs_base_line、倍率空着）时不往下一级找，照表里 fallback.on_pending 留原招
+## 这只敌人放这招用哪一行：① 敌人号＋招 ② 战斗档＋招 ③ 招默认 ④ 没有。没写过数的怪、道具、④、整行待定的都返回空（照原式）；
+## 命中的那一行待定时不往下一级找，照表里 fallback.on_pending 留原招。
+## 行里 pending_fields 列出的字段沿用原招（见 field），其余字段照常生效；读到就记一次
 static func skill_row(a, item: Dictionary) -> Dictionary:
 	if not a is XEnemy or a.tq_line.is_empty() or not item.has("stypeId"):
 		return {}
@@ -2383,31 +2384,38 @@ static func skill_row(a, item: Dictionary) -> Dictionary:
 	if not a.tq_line.rows.has(key):
 		a.tq_line.rows[key] = override_of(a.enemy_id, str(a.tq_line.tier), id).row
 	var row: Dictionary = a.tq_line.rows[key]
-	if row.is_empty():
-		return {}
-	if row_pending(row):
+	var whole := str(row.get("kind", "")) == "pending"
+	if whole or not row.get("pending_fields", []).is_empty():
 		pending_reads[key] = int(pending_reads.get(key, 0)) + 1
-		return {}
-	return row
+	return {} if whole else row
 
 
-static func row_pending(row: Dictionary) -> bool:
-	if bool(row.get("needs_base_line", false)):
-		return true
-	match str(row.get("kind", "pending")):
-		"direct":
-			return row.get("power_pct") == null
-		"mechanic_heal":
-			return row.get("heal", {}).get("pct") == null
-		"pending":
-			return true
-	return false
+## 取一格（path 用点连，如 "side_effects.lifesteal_cap.pct"）。没写、空着、或列在 pending_fields 里（写全路径、上级或那一格的名字都认）＝ null
+static func field(row: Dictionary, path: String) -> Variant:
+	var parts := path.split(".")
+	for f in row.get("pending_fields", []):
+		if str(f) == path or path.begins_with(str(f) + ".") or parts.has(str(f)):
+			return null
+	var v: Variant = row
+	for k in parts:
+		v = v.get(k) if v is Dictionary else null
+	return v
+
+
+const MAIN_FIELD := {"direct": "power_pct", "mechanic_hp": "hp.rate_pct", "mechanic_resource": "resource.mp_max_pct", "mechanic_heal": "heal.pct"}
+
+
+## 这招的伤害、回复公式换不换：主要那个数定了才换，返回那一行；不换（keep、没定、没有）返回空
+static func formula_row(a, item: Dictionary) -> Dictionary:
+	var row := skill_row(a, item)
+	var main := str(MAIN_FIELD.get(str(row.get("kind", "")), ""))
+	return row if main != "" and field(row, main) != null else {}
 
 
 ## 伤害公式（XFormulaExecution.run_item、XDamage.eval_formula、XBattleEval.raw_value 三处同一份）：null＝照原式。
 ## execute：正式结算，才记「一次施放对同一人」的账、才扣资源
 static func formula(item: Dictionary, a, b, execute := false, rc: XResourceContext = null) -> Variant:
-	var row := skill_row(a, item)
+	var row := formula_row(a, item)
 	if row.is_empty():
 		return null
 	match str(row.kind):
@@ -2423,9 +2431,12 @@ static func formula(item: Dictionary, a, b, execute := false, rc: XResourceConte
 				"atk_mat":
 					var phi := _phi(a)
 					base = a.atk * phi + a.mat * (1.0 - phi)
-			var seg = row.get("segments", {}).get("count")
-			# 从简：各段按实数平分，整招合计不变；要显示每段整数倍率（83／83／84）时再按段号分
-			return base * power * float(row.get("target", {}).get("group_pct", 100)) / 10000.0 / maxf(1.0, float(seg) if seg != null else 1.0)
+			# 每段＝整招倍率 ÷ 总段数；有条件多打的按条件满足时的总数除，不满足就少打几段。从简：按实数平分，要显示每段整数倍率（83／83／84）时再按段号分
+			var seg = field(row, "segments.conditional_extra_segments.max_total_count")
+			if seg == null:
+				seg = field(row, "segments.count")
+			var group = field(row, "target.group_pct")
+			return base * power * float(group if group != null else 100) / 10000.0 / maxf(1.0, float(seg if seg != null else 1))
 		"mechanic_hp":
 			var hp: Dictionary = row.hp
 			var used_key := "hp:%d" % b.get_instance_id()
@@ -2462,7 +2473,7 @@ static func _phi(a: XEnemy) -> float:
 
 ## 混合招的物理、魔法占比（XDamage._mixed_weights）；空＝照旧求导
 static func mixed_weights(item: Dictionary, a) -> Array:
-	var row := skill_row(a, item)
+	var row := formula_row(a, item)
 	if str(row.get("kind", "")) != "direct":
 		return []
 	match str(row.get("stat", "atk")):
@@ -2475,12 +2486,12 @@ static func mixed_weights(item: Dictionary, a) -> Array:
 
 ## 按生命、魔法百分比扣的招直接照数结算，不过抗性、元素、暴击、浮动
 static func settled(item: Dictionary, a) -> bool:
-	return str(skill_row(a, item).get("kind", "")) in ["mechanic_hp", "mechanic_resource"]
+	return str(formula_row(a, item).get("kind", "")) in ["mechanic_hp", "mechanic_resource"]
 
 
 ## 状态把伤害放大之后还要守住「不致死」（XDamage.finish 末尾）
 static func cap_out(item: Dictionary, a, b, out: float) -> float:
-	var row := skill_row(a, item)
+	var row := formula_row(a, item)
 	return _nonlethal(row, b, out) if str(row.get("kind", "")) == "mechanic_hp" else out
 
 
@@ -2489,38 +2500,55 @@ static func cast_view(u, skill: Dictionary) -> Dictionary:
 	if not applied(u):
 		return skill
 	u.tq_line.cast = {}
-	var t: Dictionary = skill_row(u, skill).get("target", {})
-	if str(t.get("mode", "")) != "override" or int(t.get("scope", 0)) == int(skill.get("scope", 0)):
+	var row := skill_row(u, skill)
+	var scope = field(row, "target.scope")
+	if str(field(row, "target.mode")) != "override" or scope == null or int(scope) == int(skill.get("scope", 0)):
 		return skill
 	var out := skill.duplicate()
-	out["scope"] = int(t.scope)
+	out["scope"] = int(scope)
 	return out
 
 
 static func side(a, item: Dictionary, key: String) -> bool:
-	return bool(skill_row(a, item).get("side_effects", {}).get(key, false))
+	return field(skill_row(a, item), "side_effects." + key) == true
 
 
-## 序列里写死打 enemies（敌方自己）的那一段改打谁："target"、"actors"；空＝照原样
-static func seq_enemies_as(a, item: Dictionary) -> String:
-	return str(skill_row(a, item).get("target", {}).get("seq_enemies_as", ""))
+const ENEMY_SPECS := ["ENEMIES", "EXISTING ENEMIES", "ALIVE ENEMIES"]
+
+
+## 原序列误写成对 enemies（敌方自己）的那几条改对谁：结算和动画读同一份（XActionSequence.make_targets／visual_targets）
+static func seq_spec(a, item: Dictionary, spec: String) -> String:
+	if not applied(a) or not spec.strip_edges().to_upper() in ENEMY_SPECS:
+		return spec
+	var as_who = field(skill_row(a, item), "target.seq_enemies_as")
+	return str(as_who) if as_who != null else spec
+
+
+## 改打我方全体的余波整招只打一次（4332 每选中一人就重复一遍）：true＝这次施放已经打过
+static func tail_done(a, item: Dictionary, spec: String) -> bool:
+	if seq_spec(a, item, spec) != "actors" or spec.strip_edges().to_lower() == "actors":
+		return false
+	var was: bool = a.tq_line.cast.has("tail")
+	a.tq_line.cast["tail"] = true
+	return was
 
 
 ## 序列里按目标最大生命%扣血的那一条（雷劫 8079／8080）：返回这一下扣几%；-1＝照原样，0＝这次施放已经扣过
 static func seq_hp_pct(a, item: Dictionary, t) -> int:
-	var hp: Dictionary = skill_row(a, item).get("hp", {})
-	if not bool(hp.get("once_per_cast", false)):
+	var row := skill_row(a, item)
+	var rate = field(row, "hp.rate_pct")
+	if rate == null or field(row, "hp.once_per_cast") != true:
 		return -1
 	var key := "seq:%d" % t.get_instance_id()
 	if a.tq_line.cast.has(key):
 		return 0
 	a.tq_line.cast[key] = true
-	return int(hp.rate_pct)
+	return int(rate)
 
 
-## 吸血按施放者每回合最大生命%封顶（D299）；比例没填的行本身就算没定，走不到这里
+## 吸血按施放者每回合最大生命%封顶（D299）；比例没定时照原招
 static func steal_limit(a, item: Dictionary, turn: int, amount: float) -> float:
-	var cap = skill_row(a, item).get("side_effects", {}).get("lifesteal_cap", {}).get("pct")
+	var cap = field(skill_row(a, item), "side_effects.lifesteal_cap.pct")
 	if cap == null or amount <= 0.0:
 		return amount
 	var st: Dictionary = a.tq_line.steal
@@ -2534,7 +2562,7 @@ static func steal_limit(a, item: Dictionary, turn: int, amount: float) -> float:
 
 ## 敌人回血公式读的是攻、魔攻时按旧能力值求，再由 XTianqiNoX6 乘 heal_k，回掉的比例和写数之前一样
 static func heal_view(item: Dictionary, a, b) -> bool:
-	if not applied(a) or not int(item.get("damage", {}).get("type", 0)) in [3, 4] or not skill_row(a, item).is_empty():
+	if not applied(a) or not int(item.get("damage", {}).get("type", 0)) in [3, 4] or not formula_row(a, item).is_empty():
 		return false
 	return XTianqiNoX6.enemy_heal(item, a, b) != 1.0
 
@@ -2548,11 +2576,10 @@ static func actions(e: XEnemy) -> Array:
 	var ov: Dictionary = overrides().get("action_overrides", {}).get(key, {})
 	if ov.is_empty():
 		return list
-	if bool(ov.get("needs_base_line", false)):
+	if not ov.get("pending_fields", []).is_empty():
 		pending_reads["act:" + key] = int(pending_reads.get("act:" + key, 0)) + 1
-		return list
 	if not e.tq_line.acts.has(key):
 		e.tq_line.acts[key] = list.map(func(a):
-			var r = ov.get("ratings", {}).get(str(int(a.skillId)))
+			var r = field(ov, "ratings.%d" % int(a.skillId))
 			return a.merged({"rating": int(r.new_rating)}, true) if r is Dictionary and int(r.orig_rating) == int(a.rating) else a)
 	return e.tq_line.acts[key]

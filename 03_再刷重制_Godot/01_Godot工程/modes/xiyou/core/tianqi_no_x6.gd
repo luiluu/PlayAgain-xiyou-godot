@@ -105,7 +105,7 @@ static func heal_scale(e, with_k := false) -> float:
 
 ## 敌人给敌人的技能回复（XDamage._healing）：公式读 mhp 的是按生命百分比，已经跟着血量缩了，不动
 static func enemy_heal(item: Dictionary, a, b) -> float:
-	if not a is XEnemy or not b is XEnemy or not XTianqiEnemyLine.skill_row(a, item).is_empty():  # T993：改写过的回复本来就按最大生命%
+	if not a is XEnemy or not b is XEnemy or not XTianqiEnemyLine.formula_row(a, item).is_empty():  # T993：改写过的回复本来就按最大生命%
 		return 1.0
 	var fm := str(item.get("damage", {}).get("formula", ""))
 	if fm.contains("mhp") or fm.contains("a.hp") or fm.contains("b.hp"):  # T501 R2 小A 核：读当前生命的（如 10524 a.hp×0.2）同样已跟着血量缩，不再乘

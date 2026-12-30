@@ -76,6 +76,7 @@ var drop_pager: XListPager   # T050 掉落列表的翻页件（新界面关着�
 var help_card: XHelpCard
 var skin: XSkinBookPage   # T364 新界面（关着时为 null）
 var _enemies := {}
+var _live := {}   # 战斗内：敌人号 → 场上第一只（T993 统一线的表值按这一场取）
 var _status_ops: Array = []
 var _sprite_tex: Texture2D
 var _sprite_sv := false
@@ -129,12 +130,14 @@ func setup_battle(enemies: Array) -> void:
 	for e in enemies:
 		if e.is_alive() and str(e.data().get("meta", {}).get("book", "")) != "no" and not ids.has(e.enemy_id):
 			ids.append(e.enemy_id)
+			_live[e.enemy_id] = e
 
 
 ## 目录用的 Game_Enemy(i, 0, 0)：本次打开内建一次
 func enemy(id: int) -> XEnemy:
 	if not _enemies.has(id):
 		_enemies[id] = new_enemy(id)
+		XTianqiEnemyLine.book_line(_enemies[id], _live.get(id))  # T993：启封统一线开着时显示新血、攻、防
 	return _enemies[id]
 
 

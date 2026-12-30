@@ -8371,6 +8371,28 @@ def _el_nonneg(v) -> bool:
     return type(v) is int and v >= 0
 
 
+def enemy_line_target_rules(targets) -> list:
+    """T993 生效层的最终值表：键要能对上战斗读取，五项必填，全是大于 0 的整数（敏捷可不写）。空表合法。"""
+    bad, check = _checker()
+    if not isinstance(targets, dict):
+        return ['targets 要是对象']
+    num = lambda k, hi: k.isdigit() and 1 <= int(k) <= hi
+    for dk, floors in targets.items():
+        check('targets.' + dk, dk in ENEMY_LINE_DIFFS and isinstance(floors, dict), '难度键要是 %s' % ENEMY_LINE_DIFFS)
+        for f, troops in (floors.items() if isinstance(floors, dict) else ()):
+            check('targets.%s.%s' % (dk, f), num(f, 36) and isinstance(troops, dict), '层要是 1～36')
+            for tr, rows in (troops.items() if isinstance(troops, dict) else ()):
+                check('targets.%s.%s.%s' % (dk, f, tr), num(tr, 10 ** 6) and isinstance(rows, dict), '敌群号要是正整数')
+                for k, r in (rows.items() if isinstance(rows, dict) else ()):
+                    loc = 'targets.%s.%s.%s.%s' % (dk, f, tr, k)
+                    if not re.fullmatch(r'[0-9]+:[1-9][0-9]*', k) or not isinstance(r, dict):
+                        bad.append(loc + '：键要是「第几只:敌人号」，值要是对象')
+                        continue
+                    need = {'mhp', 'atk', 'mat', 'def', 'mdf'}
+                    check(loc, need <= set(r) <= need | {'agi'} and all(type(v) is int and v > 0 for v in r.values()), '要写齐 mhp、atk、mat、def、mdf（agi 可选），都是大于 0 的整数')
+    return bad
+
+
 def enemy_line_rules(table: dict) -> list:
     """T607（E1）敌人统一线 enemy_line.json：影子模式、整数系数、难度五档与守层者目标回合一致、十档齐全、认档映射闭合、形状夹在 67～150。"""
     bad, check = _checker()
@@ -8405,6 +8427,7 @@ def enemy_line_rules(table: dict) -> list:
         check('floor_by.' + loc, t in tiers, '档位 %r 不在 tiers 里' % t)
     ex = fb.get('excluded', {}).get('troops', [])
     check('floor_by.excluded', not {str(t) for t in ex} & (set(fb.get('troops', {})) | set(fb.get('breaks', {}))), '不铺数的敌群不能同时又写死层')
+    bad += enemy_line_target_rules(table.get('targets', {}))
     pf = table.get('pilot_floors')
     check('pilot_floors', isinstance(pf, list) and pf and all(type(f) is int and 1 <= f <= 36 for f in pf), '试点层要是 1～36 的整数')
     rt = table['r_by_floor']

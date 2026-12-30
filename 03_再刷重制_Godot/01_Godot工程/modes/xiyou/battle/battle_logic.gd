@@ -4390,6 +4390,8 @@ func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bo
 		value = XYunshang.hp_damage(self, u, t, value)  # 云裳 executeHpDamage 包装：山河作骨分担、赊月偿星记债
 	var sukuna_shield := -1.0 if ql else XSukuna.strip_shield(u, t, item)  # 宿傩 executeHpDamage 包装：真伤免护盾
 	var sukuna_hp := t.hp
+	if drain and XTianqiEnemyLine.applied(u):
+		u.tq_line.drain = item  # T993：吸取回血也按这一招的上限封顶
 	var out := _execute_hp_damage(u, t, value, drain)
 	if not ql:
 		_life_steal(u, out, item, t)  # YEP_LifeSteal executeHpDamage 包装（最内层之一：在护盾账本、各 codex 包装之内）：按实际扣量吸血
@@ -4449,7 +4451,10 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		if t.tp != tp_before:
 			XRaven.on_tp_refresh(t)  # setTp 的 refresh：消耗待刷新标记，并让前一击留下的黑暗侵蚀特性缓存生效
 	if drain:
-		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, XTianqiNoX6.drain_gain(u, t, value), "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
+		var drained := XTianqiNoX6.drain_gain(u, t, value)
+		if XTianqiEnemyLine.applied(u):
+			drained = XTianqiEnemyLine.steal_limit(u, u.tq_line.get("drain", {}), turn, drained)  # T993
+		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, drained, "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
 	return value
 
 

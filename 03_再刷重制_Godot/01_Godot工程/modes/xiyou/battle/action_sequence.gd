@@ -416,9 +416,8 @@ func _change_variable(name: String) -> void:
 ## BattleManager.actionActionEffect 本体：对指定目标（缺省为当前目标）各 invoke 一次
 func _action_effect(args: Array) -> void:
 	var list := make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else targets
-	var line_as := XTianqiEnemyLine.seq_enemies_as(user, skill) if not args.is_empty() and str(args[0]).to_upper() == "ENEMIES" else ""
-	if line_as != "":  # T993：原序列误写成打敌方自己的那一段，启封改打我方
-		list = logic.alive(logic.actors) if line_as == "actors" else targets
+	if not args.is_empty() and XTianqiEnemyLine.tail_done(user, skill, str(args[0])):
+		return  # T993：改打我方全体的余波整招一次
 	if list != targets and repeat_fixed():
 		list = list.filter(func(x): return _group_once(x))
 	if XXiaoyao.run_action_effect(self, args, list):
@@ -649,7 +648,7 @@ static func js_parse_int(v: float) -> float:
 
 ## BattleManager.makeActionTargets（已移植并有规则参照的写法；其余暂为空表）
 func make_targets(spec: String) -> Array:
-	var s := spec.to_upper()
+	var s := XTianqiEnemyLine.seq_spec(user, skill, spec).to_upper()  # T993：原序列误写成打敌方自己的，启封改打我方
 	var friends := logic.actors if user is XActor else logic.enemies
 	var foes := logic.enemies if user is XActor else logic.actors
 	match s:
@@ -710,7 +709,7 @@ func _visual_entry(name: String, args: Array) -> Dictionary:
 
 ## YEP makeActionTargets 的全部写法（画面用；不改规则用的 make_targets）
 func visual_targets(spec: String) -> Array:
-	var s := spec.strip_edges().to_upper()
+	var s := XTianqiEnemyLine.seq_spec(user, skill, spec).strip_edges().to_upper()  # T993：动画跟着结算改
 	var mine: Array = logic.actors if user is XActor else logic.enemies
 	var foes: Array = logic.enemies if user is XActor else logic.actors
 	var live := func(list: Array) -> Array: return logic.alive(list)

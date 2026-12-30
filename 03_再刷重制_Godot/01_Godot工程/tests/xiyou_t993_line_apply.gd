@@ -1,0 +1,481 @@
+extends Node
+## 【cc·T993】敌人统一线「生效层」专项（默认关）
+## 1. 关着：不标记、不读表；同种子两遍一致。T993_DUMP=<文件> 时把启封、西游两档逐场逐回合的状态写出来，拿去和 main 的同一份比（逐字节）
+## 2. 开着（假表）：各类怪血、攻、魔攻、双防和表逐位相等；没有一层旧补丁再乘（逐层用 反向验证.py 改坏来证明咬得住）
+## 3. 没写进表的怪、骑士、excluded 场照旧；西游档开着也一样
+## 4. 隐藏位、变身、复活；百分比回血、按攻魔算的回血比例不变
+## 5. 改招四级优先、pending_fields、条件段均分、打自己的招改向（结算＋动画）、余波整招一次、雷劫、固定扣血、不致死、估伤同一份、选招评分
+## 6. 长期规则：闪暴反、状态抗性、自带状态、成长封顶在标记前后一样
+const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
+const R := preload("res://modes/xiyou/core/tianqi_resist.gd")
+const TestEnv := preload("res://tests/xiyou_test_env.gd")
+const TROOPS := [4, 22, 69, 174, 458, 466, 469, 10, 14, 30, 60, 115, 116, 373, 447, 661, 695, 824]
+const DUMP_TROOPS := [4, 69, 458, 10, 14, 115, 373, 447, 661, 824]
+const LINEUP := [1, 2, 8, 9, 10]
+
+var results: Array = []
+var _side := -1.0
+
+
+class Rec extends XBattleLogic:
+	var hits := []
+	func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
+		hits.append([u, t, value])
+		return super(u, t, value, drain, item)
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+func _near(a: float, b: float, eps := 1e-6) -> bool:
+	return absf(a - b) <= eps * maxf(1.0, absf(b))
+
+
+func _state(tianqi := true) -> XState:
+	var s: XState
+	if tianqi:
+		s = XTianqi.start_new_game(3, "jianxian", LINEUP)
+		XTianqi.take_pending()
+		for id in LINEUP:
+			XTianqi._joining = true
+			s.add_actor(int(id))
+			XTianqi._joining = false
+	else:
+		s = XState.new_game(3, 1, [8, 9, 10])
+	var legacy := XTianqi.legacy_of("jianxian") if tianqi else 3
+	for i in range(1, 9):
+		s.flags["DCultyL%d" % i] = i == legacy
+	s.map_id = 67 if tianqi else 4  # 牛马关，固定按 30 层算（floor_by.maps），普通敌群才有层号
+	s.random_master = "9930000000000001"
+	XState.current = s
+	for id in s.party:
+		s.actor(int(id)).change_level_mv(60)
+		s.actor(int(id)).recover_all()
+	return s
+
+
+func _fight(s: XState, troop: int, strong := -1) -> Rec:
+	XState.current = s
+	seed(993)
+	var lg := Rec.new()
+	lg.level_roll = 0.0
+	lg.setup(troop, s, XBattleRandom.create("t993"))
+	if strong >= 0:
+		for e in lg.enemies:
+			e.boss_strong_count = strong
+	return lg
+
+
+func _snap(lg) -> Array:
+	return (lg.enemies + lg.actors).map(func(b): return [range(8).map(func(i): return b.param(i)), b.hp, b.mp, b.tp, b.state_ids.duplicate()])
+
+
+func _dump() -> String:
+	var out := []
+	for tq in [true, false]:
+		for troop in DUMP_TROOPS:
+			var s := _state(tq)
+			var lg := _fight(s, troop)
+			var rows := [_snap(lg)]
+			for n in 4:
+				if lg.is_over():
+					break
+				lg.run_turn({})
+				rows.append(_snap(lg))
+			out.append([tq, troop, lg.hits.map(func(h): return h[2]), rows])
+			XZhenqi.battle = {}
+	return JSON.stringify(out, "", true, true)
+
+
+## 照这一场的怪造假表：数字各不相同，都和旧链路的数对不上。变身后的号另给一行
+func _targets(lg, s: XState) -> Dictionary:
+	var fi := L.floor_info(lg, s)
+	var rows := {}
+	for i in lg.enemies.size():
+		rows["%d:%d" % [i, lg.enemies[i].enemy_id]] = _row(i)
+	return {"jianxian": {str(fi.floor): {str(lg.troop_id): rows}}}
+
+
+func _row(i: int) -> Dictionary:
+	return {"mhp": 1234567 + i * 1001, "atk": 4321 + i * 11, "mat": 3210 + i * 7, "def": 234 + i, "mdf": 345 + i, "agi": 111 + i}
+
+
+func _tab(t: Dictionary) -> void:
+	L.table()["targets"] = t
+
+
+func _off() -> void:
+	L.APPLY_ENABLED = false
+	_tab({})
+
+
+## 开着打一场（表照这一场现造）
+func _on_fight(s: XState, troop: int) -> Rec:
+	_off()
+	_tab(_targets(_fight(s, troop), s))
+	L.APPLY_ENABLED = true
+	return _fight(s, troop)
+
+
+func _params_ok(lg, e: XEnemy, row: Dictionary) -> Array:
+	var al := L.alien_mod(lg, e)
+	var hp := float(row.mhp)
+	if int(al.get("hp", 100)) > 0:
+		hp = floorf(hp * int(al.get("hp", 100)) / 100.0)
+	var k := e.boss_attribute_rate()
+	var want := [hp, row.atk, row.def, row.mat, row.mdf, row.agi].map(func(v): return roundf(float(v) * k))
+	var got := [0, 2, 3, 4, 5, 6].map(func(i): return e.param(i))
+	return [got == want and e.hp == e.mhp, got, want, e.hp]
+
+
+func _values(s: XState) -> void:
+	var seen := {}
+	for troop in TROOPS:
+		var plain := _fight(s, troop)
+		_check("off.%d" % troop, plain.enemies.all(func(e): return e.tq_line.is_empty()) and L.last_apply.is_empty())
+		var lg := _on_fight(s, troop)
+		_check("on.%d.written" % troop, L.last_apply.get("written", []).size() == lg.enemies.size(), L.last_apply)
+		for i in lg.enemies.size():
+			var e: XEnemy = lg.enemies[i]
+			var p: XEnemy = plain.enemies[i]
+			var tag := "on.%d.%d:%d" % [troop, i, e.enemy_id]
+			seen[e.enemy_id] = true
+			var r := _params_ok(lg, e, _row(i))
+			_check(tag + ".params", r[0], r.slice(1))
+			var hr := XGuardianRework.harm_re(e, {"physical": 5e6, "magical": 5e6})
+			_check(tag + ".no_flat_reduce", hr.values().all(func(v): return v == 0.0), hr)
+			_check(tag + ".no_atk_scale", XGuardianRework.atk_scale(e) == 1.0 and e.output_scale == 1.0 and not R.needs_level(lg, e), [XGuardianRework.atk_scale(e), e.output_scale, p.output_scale])
+			_check(tag + ".focus_1", float(XGuardianRework.focus(e).get("scale", 1.0)) == 1.0)
+			# 长期规则：闪暴反、六围外的百分比、状态、状态抗性在写数前后一样
+			_check(tag + ".rules_same", range(10).all(func(k): return e.xparam(k) == p.xparam(k) and e.sparam(k) == p.sparam(k)) and e.state_ids == p.state_ids, [e.state_ids, p.state_ids])
+			# 出一手 100% 攻的招：只剩抗性
+			if troop in [69, 458, 466, 10, 373]:
+				_one_hit(lg, s, e, tag)
+		XZhenqi.battle = {}
+		_off()
+	_check("on.kinds", seen.size() >= 20, seen.size())
+
+
+func _one_hit(lg, s: XState, e: XEnemy, tag: String) -> void:
+	XAlienBattle._logic_ref = weakref(lg)
+	var a: XActor = s.actor(int(s.party[0]))
+	var sk := {"id": 99993, "scope": 1, "hitType": 0, "stypeId": 1, "mpCost": 0, "tpCost": 0, "damage": {"type": 1, "elementId": 0, "critical": false, "variance": 0, "formula": "a.atk"}, "effects": [], "note": ""}
+	var out: float = XDamage.calculate(sk, e, a, {"critical": false, "variance": false, "rawValue": e.atk}).value
+	var marked := e.tq_line
+	var base := R.base_of(R.current_floor(lg))
+	# 我方自己那边的承伤（跟谁打无关）用一只没写数、关了找平的怪量一次（出伤倍率不在这一步）
+	if _side < 0.0:
+		_off()
+		var plain := _fight(s, 10)
+		XAlienBattle._logic_ref = weakref(plain)
+		var m: XEnemy = plain.enemies[1]
+		R.FOE_LEVEL = false
+		var o: float = XDamage.calculate(sk, m, a, {"critical": false, "variance": false, "rawValue": 1e6}).value
+		R.FOE_LEVEL = true
+		_side = o / (1e6 * R.pass_rate(R.resist_of(a, 3), R.base_of(R.current_floor(plain))))
+		L.APPLY_ENABLED = true
+		XAlienBattle._logic_ref = weakref(lg)
+	var want := e.atk * R.pass_rate(R.resist_of(a, 3), base) * _side
+	_check(tag + ".hit_pure", _near(out, want, 0.002), [out, want, marked.tier, _side])
+
+
+func _keep_old(s: XState) -> void:
+	# 表里没这只：照旧
+	var plain := _snap(_fight(s, 69))
+	L.APPLY_ENABLED = true
+	var lg := _fight(s, 69)
+	_check("miss.same_as_off", _snap(lg) == plain and L.last_apply.missed == [[0, 72]], L.last_apply)
+	# 缺必填一项
+	var t := _targets(lg, s)
+	t.jianxian["10"]["69"]["0:72"].erase("mdf")
+	_tab(t)
+	_check("miss.short_row", _snap(_fight(s, 69)) == plain)
+	_off()
+	# 半写半没写：14 号敌群只写第 0 只
+	var p14 := _fight(s, 14)
+	var t14 := _targets(p14, s)
+	for f in t14.jianxian:
+		t14.jianxian[f]["14"].erase("1:14")
+		t14.jianxian[f]["14"].erase("2:14")
+	_tab(t14)
+	L.APPLY_ENABLED = true
+	var m14 := _fight(s, 14)
+	_check("mix.only_first", L.applied(m14.enemies[0]) and not L.applied(m14.enemies[1]) and _snap(m14).slice(1) == _snap(p14).slice(1))
+	_off()
+	# excluded 场（马老师切磋）
+	s.map_id = 5
+	var ma := _fight(s, 662)
+	var mt := {"jianxian": {}}
+	for f in range(1, 37):
+		mt.jianxian[str(f)] = {"662": {}}
+		for i in ma.enemies.size():
+			mt.jianxian[str(f)]["662"]["%d:%d" % [i, ma.enemies[i].enemy_id]] = _row(i)
+	_tab(mt)
+	L.APPLY_ENABLED = true
+	_check("excluded.same", _snap(_fight(s, 662)) == _snap(ma))
+	s.map_id = 67
+	_off()
+
+
+func _bodies(s: XState) -> void:
+	var lg := _on_fight(s, 824)
+	_check("hidden.all", lg.enemies.any(func(e): return e.hidden) and lg.enemies.all(func(e): return L.applied(e)))
+	# 超强者：首领每个 +20%，乘在表值外面
+	var e: XEnemy = lg.enemies[0]
+	e.boss_difficulty_boss = true
+	e.boss_strong_count = 2
+	e.param_mark_dirty()
+	_check("boss.plus20", e.param(2) == roundf(_row(0).atk * 1.4), [e.param(2), _row(0).atk])
+	# 变身：534 → 538
+	lg = _on_fight(s, 466)
+	e = lg.enemies[0]
+	e.hp = 600000.0
+	lg.enemy_transform(0, 538)
+	var r := _params_ok(lg, e, _row(0))
+	_check("form.keeps_row", e.enemy_id == 538 and r[1] == r[2] and e.hp == 600000.0, [r, e.hp])
+	_check("form.no_old", XGuardianRework.atk_scale(e) == 1.0 and not R.needs_level(lg, e))
+	var t: Dictionary = L.table().targets
+	t.jianxian["30"]["466"]["0:538"] = _row(50)
+	lg = _fight(s, 466)
+	lg.enemy_transform(0, 538)
+	r = _params_ok(lg, lg.enemies[0], _row(50))
+	_check("form.own_row", r[1] == r[2], r)
+	# 复活、强化层：同一个对象，数还是表的；强化照比例叠，降回来原样
+	e = lg.enemies[0]
+	e.buffs[2] = 1
+	e.param_cells = []
+	var up := e.param(2)
+	_check("buff.on_top", up == roundf(_row(50).atk * e.param_buff_rate(2)) and up > _row(50).atk, [up, e.param_buff_rate(2)])
+	e.buffs[2] = 0
+	e.param_cells = []
+	_check("buff.back", e.param(2) == float(_row(50).atk), e.param(2))
+	e.hp = 0.0
+	e.refresh_resources()
+	e.hp = e.mhp
+	_check("revive.same", e.mhp == float(_row(50).mhp) and L.applied(e), e.mhp)
+	# 战斗里异化再长：add_param 按原底数加，照原比例叠到表值上
+	var before := e.mhp
+	var rate0: float = e.line_chain(0)
+	e.add_param(0, e.param_base_unscaled(0))
+	e.param_cells = []
+	_check("alien.grow_ratio", _near(e.mhp / before, e.line_chain(0) / rate0, 1e-4) and e.mhp > before, [e.mhp, before])
+	_off()
+
+
+func _heals(s: XState) -> void:
+	# 按魔攻算的次级治疗术：回掉的比例（占最大生命）和写数前一样
+	var it := XDB.rec("Skills", 135)
+	for troop in [661, 69, 458]:
+		var p := _fight(s, troop)
+		var e0: XEnemy = p.enemies[0]
+		XAlienBattle._logic_ref = weakref(p)
+		var h0: float = XDamage.calculate(it, e0, e0, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e0, e0, []).value}).value
+		var lg := _on_fight(s, troop)
+		var e: XEnemy = lg.enemies[0]
+		XAlienBattle._logic_ref = weakref(lg)
+		var h1: float = XDamage.calculate(it, e, e, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e, e, []).value}).value
+		_check("heal.ratio.%d" % troop, e0.mhp > 1000.0 and h0 < 0.0 and h1 < 0.0 and _near(h1 / e.mhp, h0 / e0.mhp, 0.01), [h0 / e0.mhp, h1 / e.mhp, h0, h1])
+		_check("heal.view_closed.%d" % troop, not L.legacy_view and e.param(4) == float(_row(0).mat))
+		_off()
+
+
+func _dir(over := {}) -> Dictionary:
+	var r := {"kind": "direct", "role": "minor", "stat": "atk", "power_pct": 150, "target": {"scope": 1, "mode": "original", "group_pct": 100}, "side_effects": {"preserve_original": true}, "segments": {"mode": "equal", "count": 1}}
+	r.merge(over, true)
+	return r
+
+
+func _use(over: Dictionary) -> void:
+	var o := {"by_enemy": {}, "by_battle_grade": {}, "default": {}, "action_overrides": {}, "fallback": {"on_pending": "review_and_keep_original"}}
+	o.merge(over, true)
+	L._ovr = o
+
+
+func _cast(lg: Rec, e: XEnemy, id: int, s: XState) -> Dictionary:
+	for a in lg.actors:
+		a.recover_all()
+	lg.hits = []
+	e.mp = e.mmp
+	e.tp = 100.0
+	lg.execute(e, XDB.rec("Skills", id), lg.actors[0], true)
+	var n := {"foe": 0, "per": lg.actors.map(func(a): return lg.hits.filter(func(h): return h[1] == a).size())}
+	n.foe = lg.hits.filter(func(h): return h[1] is XEnemy).size()
+	return n
+
+
+func _eval(lg) -> XBattleEval:
+	return XBattleEval.new(lg, lg.enemies[0], lg.enemies, lg.actors)
+
+
+func _skills(s: XState) -> void:
+	var was = L._ovr
+	_use({})
+	var lg := _on_fight(s, 69)
+	var e: XEnemy = lg.enemies[0]
+	var a: XActor = lg.actors[0]
+	var sk := XDB.rec("Skills", 1)
+	# 四级优先
+	var f := func() -> Variant:
+		e.tq_line.rows = {}
+		return L.formula(sk, e, a)
+	_check("ovr.level4", f.call() == null)
+	_use({"default": {"1": _dir({"power_pct": 110})}})
+	_check("ovr.level3", _near(f.call(), e.atk * 1.1))
+	_use({"default": {"1": _dir({"power_pct": 110})}, "by_battle_grade": {"guardian": {"1": _dir({"power_pct": 120})}, "minion": {"1": _dir({"power_pct": 999})}}})
+	_check("ovr.level2", _near(f.call(), e.atk * 1.2))
+	_use({"default": {"1": _dir({"power_pct": 110})}, "by_battle_grade": {"guardian": {"1": _dir({"power_pct": 120})}}, "by_enemy": {"72": {"1": _dir({"power_pct": 130})}}})
+	_check("ovr.level1", _near(f.call(), e.atk * 1.3))
+	_check("ovr.same_estimate", _near(_eval(lg).raw_value(e, a, sk), e.atk * 1.3) and _near(XFormulaExecution.run_item(sk, e, a, []).value, e.atk * 1.3) and _near(XDamage.eval_formula(sk, e, a, []), e.atk * 1.3))
+	_check("ovr.skill_untouched", XDB.rec("Skills", 1).damage.formula == "a.atk * 4 - (0 * 2)")
+	_check("ovr.actor_never", L.formula(sk, a, e) == null)
+	# 待定：整行待定留原招、不往下落；pending_fields 只沿用列出的
+	L.pending_reads = {}
+	_use({"default": {"1": _dir()}, "by_enemy": {"72": {"1": {"kind": "pending"}}}})
+	_check("pend.row", f.call() == null and int(L.pending_reads.get("72:1", 0)) > 0, L.pending_reads)
+	_use({"default": {"1": _dir({"side_effects": {"lifesteal_cap": {"pct": null}}, "pending_fields": ["side_effects.lifesteal_cap.pct"]})}})
+	L.pending_reads = {}
+	_check("pend.field_rest_live", _near(f.call(), e.atk * 1.5) and L.steal_limit(e, sk, 1, 1e9) == 1e9 and L.pending_reads.has("72:1"))
+	_use({"default": {"1": _dir({"pending_fields": ["power_pct"], "target": {"scope": 2, "mode": "override"}})}})
+	_check("pend.power_keeps_formula", f.call() == null and int(L.cast_view(e, sk).scope) == 2)
+	_use({"default": {"1": _dir({"needs_base_line": true})}})
+	_check("pend.old_flag_ignored", _near(f.call(), e.atk * 1.5))
+	# 吸血每回合上限
+	_use({"default": {"1": _dir({"side_effects": {"lifesteal_cap": {"pct": 10}}})}})
+	e.tq_line.rows = {}
+	var cap := floorf(e.mhp * 0.1)
+	_check("steal.cap", L.steal_limit(e, sk, 5, cap * 0.75) == cap * 0.75 and _near(L.steal_limit(e, sk, 5, cap), cap * 0.25) and L.steal_limit(e, sk, 5, 9.0) == 0.0 and L.steal_limit(e, sk, 6, cap * 3) == cap)
+	# 群伤折扣、混合招、条件段按总段数均分
+	_use({"default": {"1": _dir({"target": {"scope": 2, "mode": "original", "group_pct": 60}, "segments": {"count": 1, "conditional_extra_segments": {"extra_count": 2, "max_total_count": 3}}})}})
+	_check("seg.max_total", _near(f.call(), e.atk * 1.5 * 0.6 / 3.0))
+	_use({"default": {"1": _dir({"stat": "atk_mat", "power_pct": 100})}})
+	var phi := e.atk / (e.atk + e.mat)
+	_check("mix.atk_mat", _near(f.call(), e.atk * phi + e.mat * (1.0 - phi)) and _near(XDamage._mixed_weights(sk, e, a, [])[0], phi))
+	# 斩杀线
+	_use({"default": {"1": _dir({"modifier": {"target_hp_lte_pct": 30, "power_pct": 300}})}})
+	a.hp = floorf(a.mhp * 0.2)
+	_check("mod.low_hp", _near(f.call(), e.atk * 3.0))
+	a.recover_all()
+	# 打自己的招改向：263 单体＋全体余波；4332 随机 2＋余波整招一次；2428 改打目标；动画跟着改
+	var fix := func(as_who: String, n: int) -> Dictionary: return _dir({"target": {"scope": 1, "mode": "original", "group_pct": 100, "seq_enemies_as": as_who, "mixed_tail_scope": 2}, "segments": {"count": n}})
+	_use({"default": {}})
+	e.tq_line.rows = {}
+	var raw := _cast(lg, e, 263, s)
+	_check("seq.263_orig_hits_self", raw.foe >= 1, raw)
+	_use({"default": {"263": fix.call("actors", 2), "4332": fix.call("actors", 2), "2428": fix.call("target", 1), "10015": fix.call("target", 10)}})
+	e.tq_line.rows = {}
+	var g := _cast(lg, e, 263, s)
+	_check("seq.263", g.foe == 0 and g.per.max() == 2 and g.per.min() == 1, g)
+	g = _cast(lg, e, 4332, s)
+	var alive: int = g.per.size()
+	_check("seq.4332_tail_once", g.foe == 0 and g.per.min() == 1 and g.per.reduce(func(x, y): return x + y, 0) == alive + 2, g)
+	g = _cast(lg, e, 2428, s)
+	_check("seq.2428", g.foe == 0 and g.per.reduce(func(x, y): return x + y, 0) == 3, g)
+	var sq := XActionSequence.create(lg, e, XDB.rec("Skills", 10015), [a])
+	sq.targets = [a]
+	_check("seq.anim_follows", sq.visual_targets("enemies") == [a] and sq.make_targets("enemies") == [a] and sq.visual_targets("user") == [e], sq.visual_targets("enemies"))
+	# 雷劫：每人整招只扣一次 10%；固定扣血去掉
+	_use({"default": {"8079": _dir({"stat": "mat", "power_pct": 0, "hp": {"basis": "target_max_hp", "rate_pct": 10, "scope": 2, "once_per_cast": true}}), "8081": _dir({"power_pct": 0, "side_effects": {"strip_seq_fixed_hp": true}})}})
+	e.tq_line.rows = {}
+	_cast(lg, e, 8079, s)
+	var lost: Array = lg.actors.map(func(x): return (x.mhp - x.hp) / x.mhp)
+	_check("bolt.once", lost.all(func(x): return x > 0.09 and x < 0.11), lost)
+	_cast(lg, e, 8079, s)
+	_check("bolt.again_next_cast", lg.actors.all(func(x): return (x.mhp - x.hp) / x.mhp > 0.09))
+	_cast(lg, e, 8081, s)
+	_check("strip.fixed", a.mhp - a.hp < 100.0, a.mhp - a.hp)
+	# 飞龙剑诀不变形
+	_use({"default": {"2121": _dir({"side_effects": {"ignore_change_to": true}})}})
+	e.tq_line.rows = {}
+	_check("change_to.skip", is_same(lg.change_to(e, XDB.rec("Skills", 2121)), XDB.rec("Skills", 2121)))
+	# 按当前生命%：不致死、直接照数、抽蓝抽体力
+	_use({"default": {"4013": {"kind": "mechanic_hp", "hp": {"basis": "target_current_hp", "rate_pct": 30, "cap_per_target_cast_pct": 30, "nonlethal": true}, "side_effects": {"resource_drain": {"mp_max_pct": 20, "tp_max_pct": 20}}}, "977": {"kind": "mechanic_resource", "resource": {"mp_max_pct": 20, "tp_max_pct": 0}}}})
+	e.tq_line.rows = {}
+	e.tq_line.cast = {}
+	var sk4013 := XDB.rec("Skills", 4013)
+	var hp0 := a.hp
+	var c1: float = XDamage.calculate(sk4013, e, a, {"critical": false, "variance": false}).value
+	_check("mech_hp.30pct", c1 == floorf(hp0 * 0.3) and L.settled(sk4013, e), [c1, hp0])
+	a.hp = 1.0
+	_check("mech_hp.nonlethal", XDamage.calculate(sk4013, e, a, {"critical": false, "variance": false}).value == 0.0)
+	a.recover_all()
+	_check("mech_mp.20pct", _near(L.formula(XDB.rec("Skills", 977), e, a), floorf(a.mmp * 0.2)))
+	# 选招评分
+	_use({"action_overrides": {"72": {"ratings": {"500": {"orig_rating": -1, "new_rating": 1}}}}})
+	_check("act.orig_mismatch_keeps", L.actions(e).map(func(x): return x.rating) == e.data().actions.map(func(x): return x.rating))
+	var orig := 0
+	for x in e.data().actions:
+		if int(x.skillId) == 500:
+			orig = int(x.rating)
+	e.tq_line.acts = {}
+	_use({"action_overrides": {"72": {"ratings": {"500": {"orig_rating": orig, "new_rating": 1}}}}})
+	_check("act.rating", L.actions(e).any(func(x): return int(x.skillId) == 500 and int(x.rating) == 1) and e.data().actions.all(func(x): return int(x.skillId) != 500 or int(x.rating) == orig))
+	L._ovr = was
+	_off()
+
+
+func _book(s: XState) -> void:
+	var id := 72
+	var old: float = XEnemyBookPage.new_enemy(id).mhp
+	var lg := _on_fight(s, 69)
+	var pg := XEnemyBookPage.new()
+	pg.setup_battle(lg.enemies)
+	_check("book.battle", pg.enemy(id).mhp == float(_row(0).mhp) and pg.enemy(id).atk == float(_row(0).atk), pg.enemy(id).mhp)
+	pg.free()
+	pg = XEnemyBookPage.new()
+	_check("book.hall", pg.enemy(id).mhp == float(_row(0).mhp), pg.enemy(id).mhp)
+	pg.free()
+	_off()
+	pg = XEnemyBookPage.new()
+	_check("book.off", pg.enemy(id).mhp == old)
+	pg.free()
+
+
+func _xiyou() -> void:
+	var s := _state(false)
+	var p := _snap(_fight(s, 69))
+	var t := {"": {}, "jianxian": {}}
+	for f in range(1, 37):
+		t[""][str(f)] = {"69": {"0:72": _row(0)}}
+		t.jianxian[str(f)] = {"69": {"0:72": _row(0)}}
+	_tab(t)
+	L.APPLY_ENABLED = true
+	var lg := _fight(s, 69)
+	_check("xiyou.on_same", _snap(lg) == p and not L.applied(lg.enemies[0]) and L.last_apply.is_empty())
+	_off()
+
+
+func _run() -> void:
+	TestEnv.isolate("t993_%d" % OS.get_process_id())
+	XMessageBox.auto = true
+	MVInterpreter.fixed_random = 0.5
+	XEnemy.force_roll = 100.0
+	var path := OS.get_environment("T993_DUMP")
+	if path != "":
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(_dump())
+		f.close()
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit(0)
+		return
+	_check("default_off", not L.APPLY_ENABLED and L.table().get("targets") == {})
+	var s := _state()
+	_values(s)
+	_keep_old(s)
+	_bodies(s)
+	_heals(s)
+	_skills(s)
+	_book(s)
+	_xiyou()
+	L.reload()
+	XEnemy.force_roll = -1.0
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		if not r.passed:
+			print("FAIL ", r.name, " ", str(r.detail).left(600))
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
