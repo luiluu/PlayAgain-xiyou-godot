@@ -3480,7 +3480,7 @@
         "count": 2
       },
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列第 2 段 action effect: enemies 误打敌方自己；修成 actors 改打我方全体余波（对齐 874 深海音波）并受单次封顶",
+      "live_tianqi_ref": "seed=994 实测 T447/E517 M140 启封现行：我方受击 1 次(-103)，第 2 段 action effect: enemies 命中敌方自己 1 次(-62/538血，自扣 11.5%)；启封修成 actors 改打我方全体余波（对齐 874 深海音波）并受单次封顶",
       "resolution_note": "无量梵音(263，E517 佛门大修)：第 1 段打我方单体、第 2 段原序列误写 enemies 打自己；启封设 seq_enemies_as='actors'＋mixed_tail_scope=2 修正为 1 单体+1 全体余波（主目标 2 段均分 minor 150%）"
     },
     "274": {
@@ -10856,7 +10856,7 @@
           "cap_basis": "max_total_count"
         }
       },
-      "resolution_note": "飞龙剑诀（E974 酒吞童子之影）：setup 敌恒假略过，target 固定 2 段、敏捷高于目标多砍 1 段（总 3 段）；启封敌方设 ignore_change_to=true 禁用原版 <ChangeTo[5310]> 防 100% 变形成自残的 5310，封顶按总段数 3 核算"
+      "resolution_note": "飞龙剑诀（E974 酒吞童子之影）：setup 敌恒假略过，target 固定 2 段、敏捷高于目标多砍 1 段（总 3 段）；seed=994 实测启封 skill_rework 已移除 ChangeTo（actual_skill_id=2121, actor_hits=1, enemy_hits=0），仍设 ignore_change_to=true 作敌方覆盖层双保险防变形为自残 5310，封顶按总段数 3 核算"
     },
     "2243": {
       "kind": "direct",
@@ -11046,7 +11046,7 @@
         "count": 1
       },
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列仅 action effect: enemies 全打怪物自己（E419/421 软招名单）；修成 target 按面板随机 3 目标打我方并受单次封顶",
+      "live_tianqi_ref": "seed=994 实测 T373/E419 M109 启封现行：我方受击 0 次(0血)，action effect: enemies 命中剑狼亚特自己 3 次(-4605/47216血，自扣 9.8%)；启封修成 target 按面板随机 3 目标打我方并受单次封顶",
       "resolution_note": "快剑斩(2428，E419/421 软招名单)：原序列误写 enemies 全段自残，启封设 seq_enemies_as='target' 修为随机 3 目标 1 段 direct/minor 150%"
     },
     "2429": {
@@ -11070,7 +11070,7 @@
         "count": 1
       },
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列仅 action effect: enemies 全打怪物自己（E420/421 软招名单）；修成 target 按面板单体打我方并受单次封顶",
+      "live_tianqi_ref": "seed=994 实测 T374/E420 M109 启封现行：我方受击 0 次(0血)，action effect: enemies 命中剑狼留斯自己 1 次(-2805/47216血，自扣 5.9%)；启封修成 target 按面板单体打我方并受单次封顶",
       "resolution_note": "慢剑斩(2429，E420/421 软招名单)：原序列误写 enemies 全段自残，启封设 seq_enemies_as='target' 修为单体 1 段 direct/minor 150%"
     },
     "2430": {
@@ -11134,7 +11134,7 @@
         "count": 1
       },
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列仅 action effect: enemies 全打怪物自己并冰冷自己（E422）；修成 target 按面板随机 3 目标打我方并保留 ST241 极致冰冷",
+      "live_tianqi_ref": "seed=994 实测 T376/E422 M109 启封现行：我方受击 0 次(0血)，action effect: enemies 命中狼王艾德自己 3 次(-2595/47582血，自扣 5.5%)并给自己挂 3 次 ST241 极致冰冷；启封修成 target 按面板随机 3 目标打我方并保留 ST241",
       "resolution_note": "凛冬剑斩(2432，E422 狼王艾德)：原序列误写 enemies 自残，启封设 seq_enemies_as='target' 修为随机 3 目标 1 段 direct/minor 150%，保留 ST241 极致冰冷副作用"
     },
     "2433": {
@@ -13701,7 +13701,7 @@
         "game_var_364"
       ],
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列第 2 段 action effect: enemies 误打如来分身自己；修成 actors 改打我方全体余波并受单次封顶",
+      "live_tianqi_ref": "seed=994 实测 T442/E502 M129 启封现行：我方受击 1 次(-1851)，第 2 段 action effect: enemies 命中如来分身自己 1 次(-1847/2228血，自扣 82.9%)；启封修成 actors 改打我方全体余波并受单次封顶",
       "resolution_note": "无量梵音(3967，E502 如来分身)：同 263，去 v[364]，启封设 seq_enemies_as='actors'＋mixed_tail_scope=2 修正为 1 单体+1 全体余波 minor 150%"
     },
     "3968": {
@@ -19789,7 +19789,7 @@
         "game_var_364"
       ],
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列每个随机目标后第 2 段 action effect: enemies 误打恶·如来自己；修成 actors 改打我方全体余波并受单次封顶",
+      "live_tianqi_ref": "seed=994 实测 T695/E814 M208 启封现行：我方受击 2 次(-3912)，每目标后第 2 段 action effect: enemies 命中恶·如来自己共 2 次（因神圣吸收/1亿抵抗扣 0）；启封修成 actors 改打我方全体余波并受单次封顶",
       "resolution_note": "无量梵音*恶(4332，E814 恶·如来)：随机 2 目标各 1 段＋尾段全体余波，去 v[364]，启封设 seq_enemies_as='actors'＋mixed_tail_scope=2 均分 2 段 minor 150%"
     },
     "4336": {
@@ -20798,9 +20798,7 @@
         "scope": 1,
         "mode": "original",
         "group_pct": 100,
-        "random_can_repeat": false,
-        "seq_enemies_as": "actors",
-        "mixed_tail_scope": 2
+        "random_can_repeat": false
       },
       "side_effects": {
         "preserve_original": true
@@ -20808,15 +20806,14 @@
       "telegraph": null,
       "segments": {
         "mode": "equal",
-        "count": 3
+        "count": 1
       },
       "removed_formula_inputs": [
         "fixed_base_9999",
         "game_var_376"
       ],
-      "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：启封现行序列前 2 段打我方单体、第 3 段 action effect: enemies 误打呕心肉自己（6150~6154 敌恒假）；修成 actors 改打我方全体余波并受单次封顶",
-      "resolution_note": "冰霜黑洞(6142，E980 呕心肉之影)：单体 2 段＋第 3 段余波全体，启封设 seq_enemies_as='actors'＋mixed_tail_scope=2 均分 3 段 minor 150%，去 9999 与 v[376]"
+      "live_tianqi_ref": "seed=994 实测 T846/E980 M185 启封现行：general_books.json 已对 6142 执行 drop_if＋clear_effect_args＋keep_effects(1)，实测命中我方单体 1 次(-1851)、命中敌方 0 次（不自残）",
+      "resolution_note": "冰霜黑洞(6142，E980 呕心肉之影)：启封现行经 general_books 已清 enemies 并缩为单体 1 段，实测不打己方；归 direct/minor 150% 单体 1 段，去 9999 与 v[376]"
     },
     "6186": {
       "kind": "direct",
@@ -21025,6 +21022,7 @@
         "fixed_base_8000"
       ],
       "decision_ref": "D505",
+      "live_tianqi_ref": "seed=994 实测 T823/E933 M4 启封现行：全体直伤 2 段（whole 1 + target 1）外加 target 段每目标重复执行 Hp -10%: actors；按 D505 拍板收口为整招对全队每人只扣一次 10%",
       "resolution_note": "雷霆万钧（E933 雷劫使／E934 神劫使）：whole 1 段 + target 1 段共全体 2 段雷电直伤 minor 150%（去 8000 常数）；按 2026-12-23 拍板（说明.md／traj_rows.8079）将序列 target 段重复的 Hp -10%: actors 收口为整招对全队只扣一次 10% 最大生命"
     },
     "8080": {
@@ -21053,6 +21051,7 @@
         "once_per_cast": true
       },
       "decision_ref": "D505",
+      "live_tianqi_ref": "seed=994 实测 T823/E933 M4 启封现行：actor_hits=2 且序列对 4 人重复触发 2 轮 Hp -10%（共 8 次扣血，样本 -185/-195×2）；按 D505 拍板收口为整招对每人只扣一次 10%",
       "resolution_note": "以炁化实（E933 雷劫使／E934 神劫使）：随机 2 目标各 1 段物理直伤 minor 150%；按 2026-12-23 拍板（说明.md／traj_rows.8080）将序列 target 段重复的 Hp -10%: actors 收口为整招对全队只扣一次 10% 最大生命"
     },
     "8081": {
@@ -21292,8 +21291,8 @@
         "random_mult_80"
       ],
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：E2026 菠萝包原未进覆盖表且序列 10 段全写 action effect: enemies 误打自己；补录 direct/major 250% 10 段＋seq_enemies_as='target'",
-      "resolution_note": "零时迷子(10015，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，去固定底数/熟练度/随机80倍，10 段单体物理大招 major 250%，seq_enemies_as='target'，保留 ST2513 眩晕与开场状态副作用"
+      "live_tianqi_ref": "seed=994 实测 T2028/E2026 M4 启封现行：skill_rework 未清 10015 序列 enemies，实测我方受击 0 次(0血)，命中菠萝包自己 11 次(-5288 血，自挂 ST2513 眩晕)；补录 direct/major 250% 10 段＋seq_enemies_as='target'",
+      "resolution_note": "零时迷子(10015，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，去固定底数/熟练度/随机80倍，10 段单体物理大招 major 250%，seq_enemies_as='target'，保留 ST2513 眩晕副作用"
     },
     "10016": {
       "kind": "direct",
@@ -21304,8 +21303,7 @@
         "scope": 1,
         "mode": "original",
         "group_pct": 100,
-        "random_can_repeat": false,
-        "seq_enemies_as": "target"
+        "random_can_repeat": false
       },
       "side_effects": {
         "preserve_original": true
@@ -21313,16 +21311,15 @@
       "telegraph": null,
       "segments": {
         "mode": "equal",
-        "count": 7
+        "count": 4
       },
       "removed_formula_inputs": [
         "fixed_base_10000",
         "skill_mastery",
         "random_mult_50"
       ],
-      "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：E2026 菠萝包原未进覆盖表且序列前 6 段写 action effect: enemies 误打自己、仅末段打我方；补录 direct/minor 150% 7 段＋seq_enemies_as='target'",
-      "resolution_note": "炎·乱(10016，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，去固定底数/熟练度/随机50倍，7 段单体物理小招 minor 150%，seq_enemies_as='target'"
+      "live_tianqi_ref": "seed=994 实测 T2028/E2026 M4 启封现行：skill_rework.json 已对 10016 缩为 4 段单体，实测命中我方 4 次(-1851)、命中敌方 0 次（不自残）",
+      "resolution_note": "炎·乱(10016，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，按启封现行 4 段单体火焰物理小招 minor 150%，去固定底数/熟练度/随机50倍"
     },
     "10472": {
       "kind": "direct",
@@ -21714,7 +21711,7 @@
         "target_def_sub"
       ],
       "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：22F 现行敌人无装备报错伤害 0 且序列仅 action effect: enemies 命中自己；对齐 10503/10504 改 direct/major 250%＋seq_enemies_as='target'",
+      "live_tianqi_ref": "seed=994 实测 T2022/E2020 M119 启封现行：我方受击 0 次(0血)，序列 action effect: enemies 命中虎面剑客自己 1 次并报 equipment_query_requires_actor 伤害 0；对齐 10503/10504 改 direct/major 250%＋seq_enemies_as='target'",
       "resolution_note": "红尘一步·回旋天地(10505，E2020/2021 天虎令 30%~40% 血线招)：原式无装备得 0 且序列误打自己，对齐 10503/10504 改单体 1 段 direct/major 250%，启封设 seq_enemies_as='target'"
     },
     "10514": {
@@ -22095,8 +22092,7 @@
         "scope": 1,
         "mode": "original",
         "group_pct": 100,
-        "random_can_repeat": false,
-        "seq_enemies_as": "target"
+        "random_can_repeat": false
       },
       "side_effects": {
         "preserve_original": true
@@ -22104,16 +22100,15 @@
       "telegraph": null,
       "segments": {
         "mode": "equal",
-        "count": 9
+        "count": 1
       },
       "removed_formula_inputs": [
         "fixed_base_1500000",
         "skill_mastery",
         "random_mult_180"
       ],
-      "design_change": true,
-      "live_tianqi_ref": "待本单同种子实测回填：E2026 菠萝包原未进覆盖表且序列 9 段全写 action effect: enemies 误打自己；补录 direct/major 250% 9 段＋seq_enemies_as='target'",
-      "resolution_note": "天破壤碎(10556，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，去固定底数/熟练度/随机180倍，9 段单体物理大招 major 250%，seq_enemies_as='target'，保留 ST2763 与开场状态副作用"
+      "live_tianqi_ref": "seed=994 实测 T2028/E2026 M4 启封现行：skill_rework.json 已对 10556 执行 clear_effect_args＋keep_effects(1)，实测命中我方单体 1 次(-1851)、命中敌方 0 次（不自残）",
+      "resolution_note": "天破壤碎(10556，E2026 心魔菠萝包，软招名单补录)：补进覆盖表，按启封现行 1 段单体火焰物理大招 major 250%，去固定底数/熟练度/随机180倍，保留 ST2763 副作用"
     },
     "10613": {
       "kind": "direct",

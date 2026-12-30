@@ -236,21 +236,38 @@ func _verify_overrides() -> void:
 		var rdr: Dictionary = rpur.get("resource_drain", {})
 		_check("d439.purify_%d_mp_tp_max20pct" % sid_pur, int(rdr.get("mp_max_pct", 0)) == 20 and int(rdr.get("tp_max_pct", 0)) == 20 and str(rdr.get("decision_ref", "")) == "D439", rpur)
 
-	# 5. 仍留待定的高危项（8202 崩解、瑞丁 5746、3562/3802、实测误打己方 2428/3967/4332、10505）
-	var pending_cases := [
-		[960, "boss", 8202, "target_hp_formula"],
-		[850, "boss", 5746, "missing_telegraph"],
-		[527, "guardian", 3562, "focus_sequence"],
-		[531, "guardian", 3802, "focus_sequence"],
-		[2020, "boss", 10505, "sequence_targets"],
-		[1, "boss", 2428, "sequence_targets"],
-		[1, "boss", 3967, "sequence_targets"],
-		[1, "boss", 4332, "sequence_targets"],
+	# 5. T994：全表 pending 已清零（review_queue 为空），原待定高危项均已按新口径定档
+	_check("t994.review_queue_empty", (ovr.get("review_queue", {}) as Dictionary).is_empty(), ovr.get("review_queue"))
+	_check("t994.schema_doc_and_action_overrides", ovr.get("schema_doc") is Dictionary and (ovr.get("action_overrides", {}) as Dictionary).size() >= 8, [ovr.has("schema_doc"), ovr.get("action_overrides", {}).size()])
+	var resolved_cases := [
+		[960, "boss", 8202, "direct", "minor", 1],
+		[850, "boss", 5746, "direct", "major", 3],
+		[527, "guardian", 3562, "direct", "major", 1],
+		[531, "guardian", 3802, "direct", "minor", 1],
+		[2020, "boss", 10505, "direct", "major", 1],
+		[1, "boss", 2428, "direct", "minor", 1],
+		[1, "boss", 3967, "direct", "minor", 2],
+		[1, "boss", 4332, "direct", "minor", 2],
+		[933, "boss", 8079, "direct", "minor", 2],
+		[933, "boss", 8080, "direct", "minor", 1],
+		[933, "boss", 8081, "direct", "major", 1],
+		[974, "abyss", 2121, "direct", "minor", 2],
+		[2026, "boss", 10015, "direct", "major", 10],
+		[2026, "boss", 10556, "direct", "major", 1],
+		[2026, "boss", 10016, "direct", "minor", 4],
 	]
-	for pc in pending_cases:
-		var r := L.shadow_mech_compare(int(pc[0]), str(pc[1]), int(pc[2]))
-		_check("ovr.pending_E%d_S%d_%s" % [int(pc[0]), int(pc[2]), str(pc[3])],
-			r.kind == "pending" and str(r.get("reason", "")) == str(pc[3]), r)
+	for rc in resolved_cases:
+		var r := L.shadow_mech_compare(int(rc[0]), str(rc[1]), int(rc[2]))
+		_check("t994.resolved_E%d_S%d" % [int(rc[0]), int(rc[2])],
+			r.kind == str(rc[3]) and str(r.get("role", "")) == str(rc[4]) and int(r.get("segments", 0)) == int(rc[5]), r)
+	_check("t994.lightning_8079_8080_hp_once",
+		int(ovr.default["8079"].get("hp", {}).get("rate_pct", 0)) == 10 and bool(ovr.default["8079"].get("hp", {}).get("once_per_cast", false))
+		and int(ovr.default["8080"].get("hp", {}).get("rate_pct", 0)) == 10 and bool(ovr.default["8080"].get("hp", {}).get("once_per_cast", false)),
+		[ovr.default["8079"].get("hp"), ovr.default["8080"].get("hp")])
+	_check("t994.8081_strip_and_2121_ignore_change_to",
+		bool(ovr.default["8081"].side_effects.get("strip_seq_fixed_hp", false))
+		and bool(ovr.default["2121"].side_effects.get("ignore_change_to", false)),
+		[ovr.default["8081"].side_effects, ovr.default["2121"].side_effects])
 
 	# 6. D299 吸血：表内全部带 lifesteal_cap 的覆盖行均统一 basis=caster_max_hp, window=turn, pct=null（按 D337 不估数）
 	var ls_cnt := 0
@@ -374,7 +391,7 @@ func _verify_mech_hp() -> void:
 	_check("mech_hp.p22_troop847_5557_capped_15pct", _pend_has(r847, "招 5557") and _pend_has(r847, "封顶 15%"), r847.get("pending"))
 	var r830: Dictionary = _battle(st, 830, true)[1]
 	var e960: Dictionary = r830.enemies[0]
-	_check("mech_hp.p22_troop830_8202_pending", _near(float(e960.get("mech", 0.0)), 0.0, 1e-6) and _pend_has(r830, "招 8202") and _pend_has(r830, "target_hp_formula"), [e960.get("mech"), r830.get("pending")])
+	_check("mech_hp.t994_troop830_8202_direct_design_change", _near(float(e960.get("mech", 0.0)), 0.0, 1e-6) and _pend_has(r830, "招 8202") and _pend_has(r830, "设计改动") and not _pend_has(r830, "target_hp_formula"), [e960.get("mech"), r830.get("pending")])
 	var r831: Dictionary = _battle(st, 831, true)[1]
 	var e961: Dictionary = r831.enemies[0]
 	_check("d436.troop831_8208_keep_original_hint", _near(float(e961.get("mech", 0.0)), 0.0, 1e-6) and e961.get("new") is Dictionary and _pend_has(r831, "招 8208") and _pend_has(r831, "D436") and not _pend_has(r831, "target_hp_formula"), [e961.get("mech"), r831.get("pending")])
