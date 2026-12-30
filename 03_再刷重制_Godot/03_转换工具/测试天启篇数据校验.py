@@ -3011,9 +3011,11 @@ class BossMechanicsT610Tests(unittest.TestCase):
         self.assertIn('mhp', self.el['mechanics']['growth_skills']['6056']['affects'])
         # D299 吸血留待定
         self.assertIsNone(self.el['mechanics']['lifesteal']['pct'])
-        # P2-2：5557=15%，8202 仍待定，10527 改直伤，10503/10504/8206/8207 标设计改动
+        # P2-2 + T994：5557=15%，8202 已清零改直伤 minor 并标设计改动，10527 改直伤，10503/10504/8206/8207 标设计改动
         self.assertEqual(self.ovr['default']['5557']['hp']['cap_per_target_cast_pct'], 15)
-        self.assertEqual(self.ovr['by_enemy']['960']['8202']['kind'], 'pending')
+        self.assertEqual(self.ovr['by_enemy']['960']['8202']['kind'], 'direct')
+        self.assertEqual(self.ovr['by_enemy']['960']['8202']['role'], 'minor')
+        self.assertTrue(self.ovr['by_enemy']['960']['8202'].get('design_change'))
         self.assertEqual(self.ovr['default']['10527']['kind'], 'direct')
         for sid in ('10503', '10504', '8207'):
             self.assertTrue(self.ovr['default'][sid].get('design_change'))
@@ -3105,6 +3107,90 @@ class BossMechanicsT610Tests(unittest.TestCase):
         o8['by_battle_grade']['guardian']['6101']['role'] = 'minor'
         o8['by_battle_grade']['guardian']['6101']['power_pct'] = 150
         self.assertTrue(any('by_battle_grade.guardian.6101' in x for x in chk.skill_overrides_rules(o8)))
+
+
+class SkillOverridesT994PendingZeroTests(unittest.TestCase):
+    """T994：全表 pending=0、schema_doc、雷劫 8079/8080/8081、条件段、enemies 重定向、action_overrides 与 needs_base_line 校验。"""
+
+    def setUp(self):
+        self.ovr = json.loads((chk.DATA_DIR / 'skill_overrides.json').read_text(encoding='utf-8'))
+
+    def test_real_table_zero_pending_and_reports_needs_base_line(self):
+        self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
+        self.assertEqual(self.ovr['review_queue'], {})
+        sk_n, ao_n = chk.skill_overrides_needs_base_line_counts(self.ovr)
+        self.assertGreater(sk_n, 0)
+        self.assertGreater(ao_n, 0)
+        ok, out = run(chk.check_skill_overrides, None)
+        self.assertTrue(ok, out)
+        self.assertIn('pending=0', out)
+        self.assertIn('needs_base_line=', out)
+
+    def test_any_pending_blocked(self):
+        t1 = copy.deepcopy(self.ovr)
+        t1['default']['113']['kind'] = 'pending'
+        t1['default']['113']['reason'] = 'mixed_role'
+        self.assertTrue(any('pending_zero' in x for x in chk.skill_overrides_rules(t1)))
+
+        t2 = copy.deepcopy(self.ovr)
+        t2['review_queue'] = {'mixed_role': [['default', '', 113]]}
+        self.assertTrue(any('review_queue' in x for x in chk.skill_overrides_rules(t2)))
+
+        t3 = copy.deepcopy(self.ovr)
+        t3['special_cases']['reachability']['status'] = 'pending'
+        self.assertTrue(any('special_cases.reachability' in x for x in chk.skill_overrides_rules(t3)))
+
+        t4 = copy.deepcopy(self.ovr)
+        t4['summon_samples']['war_reinforcement']['action']['kind'] = 'pending'
+        self.assertTrue(any('summon_samples' in x for x in chk.skill_overrides_rules(t4)))
+
+    def test_new_fields_and_guards_blocked(self):
+        # 雷劫 8079/8080 必须 once_per_cast=true 且 10%
+        t1 = copy.deepcopy(self.ovr)
+        t1['default']['8079']['hp']['once_per_cast'] = False
+        self.assertTrue(any('default.8079.hp' in x for x in chk.skill_overrides_rules(t1)))
+
+        t2 = copy.deepcopy(self.ovr)
+        t2['default']['8080']['hp']['rate_pct'] = 20
+        self.assertTrue(any('default.8080.hp_once' in x for x in chk.skill_overrides_rules(t2)))
+
+        # 8081 清零固定扣血、2121 禁用 ChangeTo
+        t3 = copy.deepcopy(self.ovr)
+        t3['default']['8081']['side_effects']['strip_seq_fixed_hp'] = False
+        self.assertTrue(any('default.8081.strip_seq_fixed_hp' in x for x in chk.skill_overrides_rules(t3)))
+
+        t4 = copy.deepcopy(self.ovr)
+        t4['default']['2121']['side_effects']['ignore_change_to'] = False
+        self.assertTrue(any('default.2121.ignore_change_to' in x for x in chk.skill_overrides_rules(t4)))
+
+        # conditional_extra_segments 必须满足 max_total_count == count + extra_count 且 cap_basis == max_total_count
+        t5 = copy.deepcopy(self.ovr)
+        t5['default']['754']['segments']['conditional_extra_segments']['max_total_count'] = 1
+        self.assertTrue(any('conditional_extra_segments' in x for x in chk.skill_overrides_rules(t5)))
+
+        # seq_enemies_as 必须标 design_change=true
+        t6 = copy.deepcopy(self.ovr)
+        t6['default']['2428']['design_change'] = False
+        self.assertTrue(any('seq_enemies_as' in x for x in chk.skill_overrides_rules(t6)))
+
+        # 含待重量占位数的行漏 needs_base_line 必须拦
+        t7 = copy.deepcopy(self.ovr)
+        t7['default']['915'].pop('needs_base_line', None)
+        self.assertTrue(any('default.915.needs_base_line' in x for x in chk.skill_overrides_rules(t7)))
+
+        # 常规小怪 action_overrides 超过 1 动必须拦；首领超过 2 动必须拦
+        t8 = copy.deepcopy(self.ovr)
+        t8['action_overrides']['307']['max_actions'] = 2
+        self.assertTrue(any('action_overrides.307' in x for x in chk.skill_overrides_rules(t8)))
+
+        t9 = copy.deepcopy(self.ovr)
+        t9['action_overrides']['756']['max_actions'] = 3
+        self.assertTrue(any('action_overrides.756' in x for x in chk.skill_overrides_rules(t9)))
+
+        # 缺表头 schema_doc 必须拦
+        t10 = copy.deepcopy(self.ovr)
+        t10.pop('schema_doc', None)
+        self.assertTrue(any('schema_doc' in x for x in chk.skill_overrides_rules(t10)))
 
 
 class RunewordsCheckTest(unittest.TestCase):

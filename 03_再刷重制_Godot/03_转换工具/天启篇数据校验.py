@@ -8081,12 +8081,20 @@ def skill_overrides_rules(table: dict) -> list:
         'on_miss': 'warn_and_keep_original', 'on_pending': 'review_and_keep_original',
     }, '缺行和待判须保留原式')
 
+    check('schema_doc', isinstance(table.get('schema_doc'), dict)
+          and isinstance(table['schema_doc'].get('summary'), str) and bool(table['schema_doc']['summary'].strip())
+          and isinstance(table['schema_doc'].get('lookup_order'), list) and len(table['schema_doc']['lookup_order']) == 3
+          and isinstance(table['schema_doc'].get('fields'), dict) and bool(table['schema_doc']['fields'])
+          and isinstance(table['schema_doc'].get('minimal_example'), dict) and bool(table['schema_doc']['minimal_example']),
+          '表头须含完整 schema_doc 字段说明与最小例子（T994/T993 对齐）')
+
     default = table['default']
     check('default.1', default.get('1', {}).get('role') == 'attack', '普攻缺失')
     grades = {'minion', 'uncommon', 'rare', 'elite', 'boss', 'unseen', 'abyss',
               'guardian', 'outer_boss', 'horseman'}
     power = {'attack': 100, 'minor': 150, 'major': 250, 'finisher': 400}
     review = {}
+    pending_locs = []
     for level, buckets in (
         ('by_enemy', table['by_enemy']), ('by_battle_grade', table['by_battle_grade']),
         ('default', {'': default}),
@@ -8107,8 +8115,24 @@ def skill_overrides_rules(table: dict) -> list:
                       and target['mode'] in ('original', 'override')
                       and _is_int(target['group_pct']) and target['group_pct'] == (60 if grouped else 100)
                       and target['random_can_repeat'] is (scope in (4, 5, 6)), '目标须符合档值口径')
+                if 'seq_enemies_as' in target:
+                    check(loc + '.target.seq_enemies_as',
+                          target['seq_enemies_as'] in ('target', 'actors')
+                          and row.get('design_change') is True
+                          and isinstance(row.get('live_tianqi_ref'), str) and bool(row['live_tianqi_ref'].strip()),
+                          'seq_enemies_as 只能是 target/actors，且须标 design_change=true 与 live_tianqi_ref')
+                if 'mixed_tail_scope' in target:
+                    check(loc + '.target.mixed_tail_scope',
+                          _is_int(target['mixed_tail_scope']) and target['mixed_tail_scope'] == 2,
+                          'mixed_tail_scope 须为整数 2（尾段余波全体）')
                 side = row['side_effects']
                 check(loc, side.get('preserve_original') is True, '须显式保留原副作用')
+                if 'strip_seq_fixed_hp' in side:
+                    check(loc + '.side_effects.strip_seq_fixed_hp', type(side['strip_seq_fixed_hp']) is bool,
+                          'strip_seq_fixed_hp 须为布尔')
+                if 'ignore_change_to' in side:
+                    check(loc + '.side_effects.ignore_change_to', type(side['ignore_change_to']) is bool,
+                          'ignore_change_to 须为布尔')
                 if 'lifesteal_cap' in side:
                     cap = side['lifesteal_cap']
                     amount = cap['pct']
@@ -8121,10 +8145,23 @@ def skill_overrides_rules(table: dict) -> list:
                 check(loc, kind in ('direct', 'mechanic_hp', 'mechanic_heal', 'mechanic_resource', 'keep', 'pending'), '未知行类型')
                 check(loc, segments['mode'] in ('original', 'equal')
                       and (count is None or _is_int(count) and count >= 1), '段数须为正整数或待核')
+                if 'conditional_extra_segments' in segments:
+                    ces = segments['conditional_extra_segments']
+                    ok_ces = (isinstance(ces, dict)
+                              and isinstance(ces.get('condition'), str) and bool(ces['condition'].strip())
+                              and _is_int(ces.get('extra_count')) and ces['extra_count'] >= 1
+                              and _is_int(count) and _is_int(ces.get('max_total_count'))
+                              and ces['max_total_count'] == count + ces['extra_count']
+                              and ces.get('cap_basis') == 'max_total_count')
+                    if ok_ces and 'state_id' in ces:
+                        ok_ces = _is_int(ces['state_id']) and ces['state_id'] >= 1
+                    check(loc + '.segments.conditional_extra_segments', ok_ces,
+                          '条件追加段须写明 condition、正整数 extra_count、max_total_count=count+extra_count 与 cap_basis=max_total_count')
                 if 'guardian_floor' in row:
                     check(loc, level == 'by_enemy' and _is_int(row['guardian_floor'])
                           and 1 <= row['guardian_floor'] <= 33, '守层者场合限制无效')
                 if kind == 'pending':
+                    pending_locs.append(loc)
                     review.setdefault(row['reason'], []).append([level, key, int(skill)])
                 if kind == 'direct':
                     check(loc, segments['mode'] == 'equal' and count is not None
@@ -8141,6 +8178,14 @@ def skill_overrides_rules(table: dict) -> list:
                         check(loc, _int_pct(modifier['target_hp_lte_pct'], 1, 100)
                               and _is_int(modifier['power_pct']) and modifier['power_pct'] > amount,
                               '条件倍率与含等号的血线须为整数')
+                    if 'hp' in row:
+                        dhp = row['hp']
+                        check(loc + '.hp', isinstance(dhp, dict)
+                              and dhp.get('basis') == 'target_max_hp'
+                              and _int_pct(dhp.get('rate_pct'), 1, 25)
+                              and _is_int(dhp.get('scope')) and dhp['scope'] == 2
+                              and dhp.get('once_per_cast') is True,
+                              '直伤附加 hp 块须为 target_max_hp、1~25 整数%、scope=2、once_per_cast=true')
                 if role == 'finisher':
                     cue = row['telegraph'] or {}
                     check(loc, _is_int(cue.get('lead_turns')) and cue['lead_turns'] >= 1
@@ -8194,27 +8239,111 @@ def skill_overrides_rules(table: dict) -> list:
                 if 'live_tianqi_ref' in row:
                     check(loc + '.live_tianqi_ref', isinstance(row['live_tianqi_ref'], str) and bool(row['live_tianqi_ref'].strip()),
                           'live_tianqi_ref 须为非空字符串')
+                if 'resolution_note' in row:
+                    check(loc + '.resolution_note', isinstance(row['resolution_note'], str) and bool(row['resolution_note'].strip()),
+                          'resolution_note 须为非空字符串')
                 if 'removed_formula_inputs' in row:
                     rem = row['removed_formula_inputs']
                     check(loc + '.removed_formula_inputs', isinstance(rem, list) and len(rem) >= 1
                           and all(isinstance(x, str) and x.strip() for x in rem),
                           '移除的公式输入须为非空字符串数组')
+                # T994：凡含待重量占位的招式行，须显式标 needs_base_line=true 与说明
+                has_placeholder = (
+                    (role == 'focus' and row.get('power_pct') is None)
+                    or (kind == 'mechanic_heal' and (row.get('heal') or {}).get('pct') is None)
+                    or ('lifesteal_cap' in side and side['lifesteal_cap'].get('pct') is None)
+                    or row.get('tuning_status') == '待复量定'
+                )
+                if has_placeholder:
+                    check(loc + '.needs_base_line', row.get('needs_base_line') is True
+                          and isinstance(row.get('needs_base_line_ref'), str) and bool(row['needs_base_line_ref'].strip()),
+                          '含待重量占位数的行须标 needs_base_line=true 与 needs_base_line_ref')
+                elif 'needs_base_line' in row:
+                    check(loc + '.needs_base_line', type(row['needs_base_line']) is bool
+                          and (not row['needs_base_line'] or (isinstance(row.get('needs_base_line_ref'), str) and bool(row['needs_base_line_ref'].strip()))),
+                          'needs_base_line 须为布尔且为真时附带 needs_base_line_ref')
 
+    # T994：全表 pending 必须为 0，review_queue 必须为空
+    check('pending_zero', len(pending_locs) == 0, 'T994 要求全表招式 pending 必须为 0，当前剩余 %d：%s' % (len(pending_locs), pending_locs[:10]))
     queue = table['review_queue']
-    check('review_queue', {k: sorted(v) for k, v in queue.items()} ==
+    check('review_queue', queue == {} and {k: sorted(v) for k, v in queue.items()} ==
           {k: sorted(v) for k, v in review.items()} and set(queue) <= set(table['review_reasons']),
-          '待判索引须逐行对应覆盖表')
+          '待判索引须为空且与覆盖表一致（pending 必须为 0）')
+    # special_cases 不得再留 status='pending'
+    sc = table.get('special_cases') or {}
+    for sk, sv in sc.items():
+        if isinstance(sv, dict):
+            check('special_cases.' + sk, sv.get('status') != 'pending', 'special_cases 不得留 pending')
     gojo = table['gojo_trials']
     check('gojo_trials', gojo['status'] == 'shadow_inventory_only'
           and len(gojo['skills']) == 8 and not (set(gojo['skills']) & set(default))
           and all(row.get('kind') == 'keep' for row in gojo['skills'].values()), '进阶影子八招须独立保留')
     war = table['summon_samples']['war_reinforcement']
     check('summon_samples', war['guard'] == 'XTianqi.active' and war['spawn']['damage'] is False
-          and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'pending'
-          and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账')
-    # 30～33 层守层者变身二阶段（XGuardianRework.transform_after 保留原层身份）：
-    # F30/F32/F33 集火 3798 保持 D248 7 段；F31 929/3801 依 D438 改全体大招 4 段（不再作单体集火）
+          and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'keep'
+          and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账且归 keep（第 10 档不进统一线）')
+    # T994：选招倾向覆盖表 action_overrides 校验
+    ao = table.get('action_overrides')
+    check('action_overrides', isinstance(ao, dict) and bool(ao), '缺顶层 action_overrides（软招名单选招倾向）')
+    if isinstance(ao, dict):
+        regular_tiers = {'minion', 'uncommon', 'rare'}
+        heavy_tiers = {'elite', 'boss', 'unseen', 'abyss', 'guardian', 'outer_boss'}
+        for eid, entry in ao.items():
+            aloc = f'action_overrides.{eid}'
+            if not isinstance(entry, dict):
+                check(aloc, False, '须为对象')
+                continue
+            tier = entry.get('tier')
+            max_act = entry.get('max_actions')
+            cap_limit = 1 if tier in regular_tiers else (2 if tier in heavy_tiers else 0)
+            check(aloc, re.fullmatch(r'[1-9][0-9]*', eid) is not None
+                  and isinstance(entry.get('enemy_name'), str) and bool(entry['enemy_name'].strip())
+                  and cap_limit > 0 and _is_int(max_act) and 1 <= max_act <= cap_limit,
+                  '敌人号、档位与最大行动数无效（常规小怪≤1动、精英/首领/深渊≤2动）')
+            ratings = entry.get('ratings')
+            check(aloc + '.ratings', isinstance(ratings, dict), 'ratings 须为字典')
+            if isinstance(ratings, dict):
+                for rsid, rrow in ratings.items():
+                    rloc = f'{aloc}.ratings.{rsid}'
+                    check(rloc, re.fullmatch(r'[1-9][0-9]*', rsid) is not None and isinstance(rrow, dict)
+                          and _is_int(rrow.get('orig_rating')) and 1 <= rrow['orig_rating'] <= 9
+                          and _is_int(rrow.get('new_rating')) and 1 <= rrow['new_rating'] <= 9
+                          and rrow['orig_rating'] != rrow['new_rating']
+                          and isinstance(rrow.get('reason'), str) and bool(rrow['reason'].strip()),
+                          '评分覆盖须含正整数技能号、1~9 原/新评分（不同）与非空 reason')
+            ea = entry.get('extra_actions')
+            check(aloc + '.extra_actions', ea is None or (_is_int(ea) and ea >= 0 and _is_int(max_act) and 1 + ea <= max_act),
+                  'extra_actions 须为 null 或不超过 max_actions-1 的非负整数')
+            if entry.get('needs_base_line') is True:
+                check(aloc + '.needs_base_line_ref', isinstance(entry.get('needs_base_line_ref'), str) and bool(entry['needs_base_line_ref'].strip()),
+                      'needs_base_line=true 须附带 needs_base_line_ref')
+    # T994 专项守卫：雷劫 8079/8080 一次扣 10%、8081 清零序列固定扣血、2121 禁用敌方 ChangeTo
+    for sid in ('8079', '8080'):
+        row = default.get(sid) or {}
+        dhp = row.get('hp') or {}
+        check(f'default.{sid}.hp_once', row.get('kind') == 'direct' and dhp.get('basis') == 'target_max_hp'
+              and dhp.get('rate_pct') == 10 and dhp.get('scope') == 2 and dhp.get('once_per_cast') is True,
+              f'雷劫 {sid} 须带直伤＋全队只扣一次 10% 最大生命（D505）')
+    check('default.8081.strip_seq_fixed_hp',
+          (default.get('8081') or {}).get('kind') == 'direct'
+          and (default.get('8081') or {}).get('side_effects', {}).get('strip_seq_fixed_hp') is True,
+          '8081 神之制裁须标记 strip_seq_fixed_hp=true 清零序列 9999 固定扣血')
+    check('default.2121.ignore_change_to',
+          (default.get('2121') or {}).get('kind') == 'direct'
+          and (default.get('2121') or {}).get('side_effects', {}).get('ignore_change_to') is True,
+          '2121 飞龙剑诀须标记 ignore_change_to=true 防敌方变形成 5310')
+    # T994：24 层 527/3562 与 27 层 531/3802 照 D438 改全体（不再作单体集火）
     by_enemy = table['by_enemy']
+    for eid, sid, expect_role in (('527', '3562', 'major'), ('531', '3802', 'minor')):
+        row = (by_enemy.get(eid) or {}).get(sid) or {}
+        tgt_r = row.get('target') or {}
+        seg_r = row.get('segments') or {}
+        check(f'by_enemy.{eid}.{sid}',
+              row.get('kind') == 'direct' and row.get('role') == expect_role
+              and row.get('decision_ref') == 'D438'
+              and tgt_r.get('scope') == 2 and tgt_r.get('mode') == 'override'
+              and seg_r.get('mode') == 'equal' and seg_r.get('count') == 1,
+              f'D438 守层者 {eid}/{sid} 须为全体 1 段 {expect_role}')
     for eid, sid, fl, expect_kind, expect_role, expect_reason, expect_seg_mode, expect_seg_count in (
         ('538', '3798', 30, 'direct', 'focus', None, 'equal', 7),
         ('929', '3798', 32, 'direct', 'focus', None, 'equal', 7),
@@ -8268,6 +8397,37 @@ def skill_overrides_rules(table: dict) -> list:
             f'D437 守层者多段招 {sid} 须保持 major 250 并标 tuning_status=待复量定（等 T687 复量和定 K 后量出）',
         )
     return bad
+
+
+def skill_overrides_needs_base_line_counts(table: dict) -> tuple:
+    """统计 skill_overrides.json 中标 needs_base_line=true 的条目数：(招式行数, action_overrides 数)。"""
+    sk_cnt = 0
+    for buckets in (table.get('by_enemy') or {}, table.get('by_battle_grade') or {}, {'': table.get('default') or {}}):
+        for rows in buckets.values():
+            if isinstance(rows, dict):
+                for row in rows.values():
+                    if isinstance(row, dict) and row.get('needs_base_line') is True:
+                        sk_cnt += 1
+    ao_cnt = sum(1 for v in (table.get('action_overrides') or {}).values()
+                 if isinstance(v, dict) and v.get('needs_base_line') is True)
+    return sk_cnt, ao_cnt
+
+
+def check_skill_overrides(_args) -> bool:
+    path = DATA_DIR / 'skill_overrides.json'
+    if not path.is_file():
+        print('跳过：没有 skill_overrides.json')
+        return True
+    table = json.loads(path.read_text(encoding='utf-8'))
+    bad = skill_overrides_rules(table)
+    sk_n, ao_n = skill_overrides_needs_base_line_counts(table)
+    if bad:
+        for b in bad:
+            print('  ' + b)
+        print('skill_overrides.json 规则自检：%d 项不过（needs_base_line=%d：招式 %d＋选招 %d）' % (len(bad), sk_n + ao_n, sk_n, ao_n))
+        return False
+    print('skill_overrides.json 规则自检：通过（pending=0，needs_base_line=%d：招式 %d＋选招 %d）' % (sk_n + ao_n, sk_n, ao_n))
+    return True
 
 
 # ---- 启封占位角色（事项 116，Kyo 11-29；core/tianqi_placeholders.gd XTianqiPlaceholders） ----
@@ -8858,7 +9018,7 @@ CHECKS = [
     ('seq_phase', check_seq_phase),
     ('seq_states', check_seq_states),
     ('turns_tick', check_turns_tick),
-    ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
+    ('skill_overrides', check_skill_overrides),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('resist_base', lambda _args: _run_table('resist_base.json', resist_base_rules)),
     ('damage_kinds', lambda _args: _run_table('damage_kinds.json', damage_kinds_rules)),
