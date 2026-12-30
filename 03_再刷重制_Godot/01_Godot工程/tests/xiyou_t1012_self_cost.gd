@@ -22,15 +22,20 @@ func _calm(a: XActor, s: XState) -> void:
 	a.param_mark_dirty()
 
 
-func _env(row: Array, calm: bool, seed_n: int) -> Dictionary:
+func _env(row: Array, calm: bool, seed_n: int, mate := 0) -> Dictionary:
 	var env := _setup_tq(row[0], 1, seed_n, [row[1]])
 	var a: XActor = env.actor
 	if row[0] == 6:
 		a.forget_skill(512)
 		a.refresh_passive()
-	if calm:
+	if calm or mate > 0:
 		env.logic.end_battle(0)
-		_calm(a, env.state)
+		if calm:
+			_calm(a, env.state)
+		if mate > 0:
+			_join(env.state, mate, 75)
+			env.state.party.assign([row[0], mate])
+			env.state.battle_slots.assign([row[0], mate, 0, 0])
 		var lg := XBattleLogic.new()
 		lg.setup(CT.dummy_troop(1), env.state, XBattleRandom.create("%016x" % seed_n))
 		var foe: XBattler = lg.alive(lg.enemies)[0]
@@ -244,6 +249,17 @@ func _run() -> void:
 			e8.logic._tick_states(e8.actor, t)
 	_check("no_cure", not e8.actor.state_ids.has(30) and int(e8.actor.state_turns.get(107, 0)) == 3, e8.actor.state_turns)
 	e8.logic.remove_meta(XTianqiQiyinRule.META)
+
+	# 6b. 璇的定星照旧挡敌人的硬控制，不挡自己放招的代价，也不白白耗掉
+	var e9 := _env(lb, false, 101309, 177)
+	var guard := {"until": XBinding.current_round() + 1, "numeric": false}
+	XXuanBattle.data.dingxing = {6: guard}
+	e9.logic.sequence_add_state(e9.actor, 107)
+	var star_foe: bool = not e9.actor.state_ids.has(107) and XXuanBattle.data.dingxing.is_empty()
+	XXuanBattle.data.dingxing = {6: guard}
+	_cast(e9, 164)
+	_check("dingxing", star_foe and e9.actor.state_ids.has(30) and XXuanBattle.data.dingxing.has(6), [star_foe, e9.actor.state_ids, XXuanBattle.data.dingxing])
+	e9.logic.end_battle(0)
 
 	# 7. 全库扫描：放完自己受控的招就这些，多一条就要来看是不是走了 put_own_state
 	var found := _scan()

@@ -485,7 +485,7 @@ static func _grant_dingxing(logic, u, t: XBattler) -> void:
 ## 写台词的 Game_Battler 那层走不到（xuan_battle_probe dingxing.effect_line／benched，审查 33 P3-4）。
 ## 绕开资源上下文直接加状态、又可能给角色加硬控的路径（事件更改状态 sequence_add_state、技能附加被抗性挡下、异化囚厄接收）都先问这里。
 static func blocks_state(t: XBattler, id: int) -> bool:
-	if data.is_empty() or not t is XActor or t.state_ids.has(id) or not XBinding.in_battle() or xuan() == null:
+	if data.is_empty() or not t is XActor or t.state_ids.has(id) or not XBinding.in_battle() or xuan() == null or XTianqiSkills.paying(t, id):  # T1012：自己放招的代价净化不掉，定星也不挡
 		return false
 	var guard = data.dingxing.get(int(t.actor_id))
 	if guard == null or not is_cleanse_state(XDB.rec("States", id), true) or int(guard.until) < XBinding.current_round():

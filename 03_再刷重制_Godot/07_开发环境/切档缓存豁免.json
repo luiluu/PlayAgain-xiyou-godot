@@ -465,6 +465,7 @@
     "XTianqiSkills._guard_ids": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiSkills._need_gear": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiSkills._passive_elup": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
+    "XTianqiSkills._payer": "挂一次状态期间的临时记号，挂完当场还原，不跨行动、不进存档",
     "XTianqiSkills._skills": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiSkills._states": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
     "XTianqiSkills._tier": "自带 is_same 来源表／记录引用比对，切档换表后自动失效重建",
