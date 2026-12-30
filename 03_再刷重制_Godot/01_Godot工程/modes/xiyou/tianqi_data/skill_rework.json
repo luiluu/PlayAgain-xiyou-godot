@@ -1349,6 +1349,7 @@
   "2292": {"actor": 62, "name": "大地元素知识", "kind": "被动", "desc": ["效果：暴击率 +10%"], "note_remove": ["passiveELUP04"], "note_add": "<passiveXPBST2:10%>"},
   "2294": {"actor": 62, "name": "地动", "kind": "被动", "desc": ["效果：已并入「基础土法掌握」"], "note_remove": ["passiveELUP04"]},
   "5448": {"actor": 62, "name": "群山崩殒", "kind": "被动", "desc": ["效果：「土锥术」伤害 +10%"], "note_remove": ["passiveCrHarmRi", "passiveXPBST2", "SkillPass\\d+"]},
+  "2298": {"actor": 62, "name": "魔力回旋", "kind": "被动", "desc": ["效果：伤害 +13%"], "note_remove": ["AgainUse\\w*"], "note_add": "<passiveHarmRi:13>"},
   "2299": {"actor": 62, "name": "觉醒:布兰博", "kind": "被动", "desc": ["效果：已并入其他被动"], "note_remove": ["SkillPass\\d+"]},
   "2324": {"actor": 63, "name": "圣光照耀", "kind": "常规", "damage": {"stats": {"atk": 0.5, "mat": 0.5}, "coef": 2.5}, "mp_pct": 5, "desc": ["效果：神圣属性", "伤害：（物理攻击×0.5＋魔法攻击×0.5）×2.5", "消耗：最大魔法5%"]},
   "2314": {"actor": 63, "name": "双生圣光", "kind": "常规随机", "damage": {"stats": {"atk": 0.5, "mat": 0.5}, "coef": 1.25}, "mp_pct": 5, "desc": ["效果：随机攻击2个敌人，神圣属性", "伤害：每段 （物理攻击×0.5＋魔法攻击×0.5）×1.25", "消耗：最大魔法5%"]},
