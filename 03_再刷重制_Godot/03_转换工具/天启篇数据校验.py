@@ -9373,6 +9373,8 @@ def opening_fold_table_rules(table: dict) -> list:
                 bad.append('entries[%d].parts.%s.out 越界' % (i, k))
             elif not all(isinstance(v, (int, float)) and 0 < v <= 1e6 for v in p.get('flat', {}).values()):
                 bad.append('entries[%d].parts.%s.flat 越界' % (i, k))
+            elif 'layer' in p and (k != 'A5' or p['layer'] != 1 or p.get('def', 1) <= 1):  # 双防里含一层「全属性 +1」
+                bad.append('entries[%d].parts.%s.layer 只能是 A5 且 def 大于 1 时写 1' % (i, k))
     return bad
 
 

@@ -152,7 +152,21 @@ static func param_mult(e: XEnemy, i: int) -> float:
 			var part: Dictionary = e.opening_fold[k]
 			var alt := {4: "mat", 5: "mdf"}.get(i, "") as String  # 魔攻、魔防跟物攻、物防不一样的才另写
 			m *= float(part.get(alt, part.get(field, 1.0)))
+			if field == "def" and part.has("layer") and e.buffs[i] != 0:  # T996 返修2：表里的双防是 0 层时量的，有增减层就把「+1 层」那一截按当下层数重算
+				var step := e.param_layer_step(i)
+				var keep := e.buffs[i]
+				e.buffs[i] = 0
+				m *= step / e.param_layer_step(i)
+				e.buffs[i] = keep
 	return m
+
+
+## 双防被减到负数时要乘的（XEnemy.param_unclamped）：领域的「攻防敏 +35%／+40%」原来按减完防的数加、减到负就不加，只剩「+1 层」那一截
+static func negative_mult(e: XEnemy, i: int) -> float:
+	if not i in [3, 5] or param_mult(e, i) == 1.0:
+		return 1.0
+	var a = e.opening_fold.get("A5", {})
+	return e.param_layer_step(i) if _enabled_part("A5") and a.has("layer") else 1.0
 
 
 ## 单招出伤倍率（表里 out：键 "*"＝整只，技能号＝那一招；乘在 XEnemy.skill_scale 上）。只有两种招才写：伤害是固定数、加攻击补不回附伤的；
@@ -203,6 +217,14 @@ static func hp_dr_mult(e: XEnemy) -> float:
 		if _enabled_part(str(k)):
 			m *= float((e.opening_fold[k] as Dictionary).get("hp_dr", 1.0))
 	return m
+
+
+## 折血之前这只怪的生命（读到的生命或生命上限 v ÷ 上面那个倍率；不是怪、没折的原样）。拿怪的生命当底数算伤害、而结果又不是「直接扣它自己百分之几」的地方读它：
+## - 打它的伤害公式、固定吸取底数读它的生命（原来要过减伤，现在没有减伤，照折后的血算就多一个倍率）；
+## - 它自己的生命拿去打我方（吞云 566／577 等状态脚本的 origin.mhp），或再经 heal_scale 回它自己（那里已经乘过倍率）；
+## - 拿它的生命跟别人比大小定倍率（雷道之威 2583）。
+static func unfolded_life(x, v: float) -> float:
+	return v / hp_dr_mult(x) if x is XEnemy else v
 
 
 ## 战斗事件拦截（XBattleEventRunner._execute）：返回 true 表示跳过本条指令，返回 null 表示照常执行

@@ -23,6 +23,7 @@ static func _report(item: Dictionary, execute: bool, out: Dictionary) -> Diction
 
 var _battlers := {}
 var _skill_id := 0
+var _hits := false  # 这条公式算的是打出去的 HP 伤害（类型 1、5），不是回复
 var resources: XResourceContext
 var _random: XRandomStream
 
@@ -112,6 +113,7 @@ static func _run_item(item: Dictionary, a: XBattler, b: XBattler, variables, swi
 	var vm := XFormulaExecution.new()
 	vm._battlers = {"a": first, "b": second}
 	vm._skill_id = int(item.id)
+	vm._hits = int(item.damage.type) in [1, 5] and first != second
 	vm._random = random if execute else null
 	vm.resources = resource_context if execute and resource_context != null else XResourceContext.new()
 	if not execute and resource_context != null:
@@ -170,6 +172,8 @@ func _read(node: Dictionary):
 	return _fail("unknown_read")
 
 func _property(receiver: String, name: String):
+	if _hits and receiver == "b" and name in ["hp", "mhp"]:
+		return XTianqiOpeningFold.unfolded_life(_battlers.b, float(_battlers.b.get(name)))  # T996 返修2：按目标生命算的伤害照折血前的算
 	return _battlers[receiver].get(name) if name in XFormulaContext.PROPERTIES.split(" ") else _fail("unknown_property")
 
 func _gain(receiver: String, resource: String, amount: float):

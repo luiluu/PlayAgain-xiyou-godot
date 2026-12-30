@@ -41,6 +41,10 @@ static func eval_formula(item: Dictionary, a: XBattler, b: XBattler, vars: Array
 		XAlienBattle.push_formula(item, a, b, true)  # evalDamageFormula 包装（逆骨）
 		var context := XFormulaContext.capture(a, b, vars, {}, int(item.id), program)
 		XAlienBattle.pop_formula()
+		if int(item.damage.type) in [1, 5] and a != b:
+			for k in ["hp", "mhp"]:  # T996 返修2：同 XFormulaExecution._property
+				if context.b.properties.has(k):
+					context.b.properties[k] = XTianqiOpeningFold.unfolded_life(b, float(context.b.properties[k]))
 		return XImportedBalance.formula_value(XFormulaProgram.evaluate(program, context, int(item.damage.type)).value, a, item)
 	var out := XFormulaExecution.run_item(item, a, b, vars)  # run_item 里已按导入效果平衡缩放
 	return float(out.value)

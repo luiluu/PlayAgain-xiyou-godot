@@ -23,8 +23,11 @@ func check(name: String, cond: bool, detail := "") -> void:
 func _make_tianqi_state() -> XState:
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
+	seed(4242)
+	XState.SEED_PIN.pin(4242)  # 开局会掷首领的弱点和抗性，不钉住吞云打怪那两条时红时绿
 	var s := XTianqi.start_new_game(3, "jianxian", [1, 2, 8, 9, 10])
 	XState.current = s
+	s.random_master = XRandomStream.hex64(4242)
 	var cmds := XTianqi.take_pending()
 	var filtered := []
 	for c in cmds:
@@ -193,6 +196,7 @@ func _run() -> void:
 	# 6b. 返修1：折血倍率的唯一口子、特殊场的折算行、领域漏网
 	_check_entry(s)
 	_check_rows(s)
+	_check_fix2(s)
 
 	# 7. 西游档零改动
 	var xs := _make_xiyou_state()
@@ -468,3 +472,87 @@ func _check_rows(s: XState) -> void:
 	XTianqiHorsemen.perform(ld, kn, XTianqiHorsemen._skill("holy", "圣水", 11, 0, 0.0, false), null)
 	var want_plus := float(fd.base.hp) * float(XTianqiHorsemen.knight("death").gems.holy)
 	check("DEATH_HOLY_HP", want_plus > 0.0 and absf(kn.hp - hp0 - want_plus) <= 2.0, "%s → %s，该加 %s" % [hp0, kn.hp, want_plus])
+
+
+## 扣掉 cut 倍双防（平直扣）、再加 layers 层后：[双防读数, 物抗, 法抗]
+func _cut_def(e: XEnemy, cut: float, layers := 0) -> Array:
+	var keep: Array = e.buffs.duplicate()
+	var d := []
+	for i in [3, 5]:
+		d.append(roundf((e.param_base_unscaled(i) + e.param_plus(i)) * cut))
+		e.add_param(i, -d[-1])
+		e.buffs[i] += layers
+	e.param_mark_dirty()
+	e.param_refresh()
+	var out := [e.param(3), XTianqiResist.resist_of(e, 3), XTianqiResist.resist_of(e, 5)]
+	for k in 2:
+		e.add_param([3, 5][k], d[k])
+	e.buffs.assign(keep)
+	e.param_mark_dirty()
+	e.param_refresh()
+	return out
+
+
+## 状态 sid 挂在 to 身上、来源是 src，跑一次回合末，返回 [to 的血变了多少, src 的血变了多少]
+func _regen(lg: XBattleLogic, sid: int, src: XBattler, to: XBattler) -> Array:
+	src.hp = floorf(src.mhp * 0.5)
+	to.hp = to.mhp
+	var h0 := [to.hp, src.hp]
+	to.state_ids.append(sid)
+	to.state_origins[sid] = weakref(src)
+	XActor.state_touch(sid)
+	to.param_mark_dirty()
+	var rc := lg._new_lifecycle_resources()
+	XStateEffects.run_one("regenerate", to, XDB.rec("States", sid), {"random": lg._rule(), "variables": lg.vars(), "resources": rc, "emit": func(_x): pass})
+	rc.publish()
+	to.state_ids.erase(sid)
+	to.state_origins.erase(sid)
+	XActor.state_touch(sid)
+	to.param_mark_dirty()
+	return [to.hp - h0[0], src.hp - h0[1]]
+
+
+## 返修2。期望值抄自折算前主线 6f9d4ba9b 的实跑，写死
+func _check_fix2(s: XState) -> void:
+	# 一、减防和负抗跟折算前一样（取整差 1）：[敌群, 扣 130%, 扣 200%, 两层减防]；747 折过双防和层数，599 只折 +40%，28、344 没折过
+	for row in [[747, -450, -1500, 1214], [599, -1856, -6188, 5196], [28, -54, -180, 90], [344, -834, -2776, 1388]]:
+		var lg := _start(s, row[0], 99)
+		lg.run_turn({})
+		var n := 0
+		while lg.is_event_waiting() and n < 60:
+			lg.resume_event(0, 0)
+			n += 1
+		var e: XEnemy = lg.enemies[0]
+		for k in 2:
+			var got := _cut_def(e, [1.3, 2.0][k])
+			check("FIX2_neg_%d_%d" % [row[0], k], got[0] == 0.0 and absf(got[1] - row[1 + k]) <= 1.0 and absf(got[2] - row[1 + k]) <= 1.0, str(got))
+		var weak := _cut_def(e, 0.0, -2)
+		check("FIX2_layer_%d" % row[0], absf(weak[0] - row[3]) <= 1.0 and absf(weak[1] - row[3]) <= 1.0, str(weak))
+	# 二、按生命算的。28 层守层者 28：折血前 28808，折后 57616（倍率 2）；我方生命 106904
+	var lg := _start(s, 28, 13)
+	var e: XEnemy = lg.enemies[0]
+	var a: XActor = lg.actors[0]
+	check("FIX2_28_hp", e.mhp == 57616.0 and XTianqiOpeningFold.hp_dr_mult(e) == 2.0 and a.mhp == 106904.0, "%s %s" % [e.mhp, a.mhp])
+	# 吞云 566／577（来源最大生命 1%／5%）：[挂的人掉的, 来源回的]。怪挂我方＝基线原数；怪回自己、我方打怪跟着血条 ×2（基线回 0／3、掉 3691／18458）
+	for row in [[566, e, a, -7650, 1], [577, e, a, -38251, 7], [566, a, e, -7383, 53452], [577, a, e, -36916, 53452]]:
+		var got := _regen(lg, row[0], row[1], row[2])
+		check("FIX2_tunyun_%d_%s" % [row[0], "foe" if row[1] == e else "ally"], got == [float(row[3]), float(row[4])], str(got))
+	# 固定吸取 897／963、公式读目标生命的 8208／5557、雷道之威 2583：伤害跟基线同一个数（跟普通伤害一样，血折了、数不变）
+	check("FIX2_drain", XTianqiBase.skill_abs_part(XDB.rec("Skills", 897), a, e) == 20741.0 and XTianqiBase.skill_abs_part(XDB.rec("Skills", 963), a, e) == 8354.0)
+	for row in [[8208, 44619.0], [5557, 44173.0]]:
+		var it := _raw_item()
+		it.damage = (XDB.rec("Skills", row[0]).damage as Dictionary).duplicate(true)
+		it.damage.elementId = 0
+		it.damage.variance = 0
+		it.damage.critical = false
+		e.hp = e.mhp
+		var v := float(XDamage.calculate(it, a, e, {"kind": "normal", "variance": false, "critical": false, "tianqi_logic": lg}).value)
+		check("FIX2_by_life_%d" % row[0], v == row[1], str(v))
+	a.state_ids.append(2583)
+	XActor.state_touch(2583)
+	a.effect_snapshot_valid = false
+	a.effect_lists = {}
+	a.hp = a.mhp
+	e.hp = e.mhp
+	var thunder := float(XDamage.finish({"value": 1.0e6, "critical": false}, _raw_item(), a, e, true, {}))
+	check("FIX2_2583", thunder == 25665.0, str(thunder))

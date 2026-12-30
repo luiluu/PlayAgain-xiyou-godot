@@ -818,6 +818,8 @@ static func skill_abs_part(item: Dictionary, a, b) -> float:
 	if str(e.kind) == "skill_fixed_heal" and a is XEnemy and b is XEnemy:
 		pct = minf(pct, float(ENEMY_HEAL_CAP))
 	var cap := float(b.mmp) if str(e.new.get("pct_of", "mhp")) == "mmp" else float(b.mhp)
+	if str(e.kind) == "skill_fixed_drain" and str(e.new.get("pct_of", "mhp")) == "mhp":
+		cap = XTianqiOpeningFold.unfolded_life(b, cap)  # T996 返修2：吸取要过伤害结算，照折血前的算
 	return floorf(cap * pct / 100.0)
 
 
