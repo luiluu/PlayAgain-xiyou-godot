@@ -22,6 +22,7 @@ var bot: Node                      # 虚拟玩家（拿它的随机数、日志�
 var rng: RandomNumberGenerator
 var sample_cache := {}             # 缓存键 → 量出来赢没赢
 var sample_detail := {}            # 缓存键 → 那一场的明细
+var sample_skills := {}            # 缓存键 → {actor_id: [本场真实释放的技能号…]}（快进结算同步累计技能熟练度，不凭空升级）
 var last_sample := {}              # 最近一次样本：{troop, won, turns, dealt_pct, dead}
 var early_outs := 0                # 样本提前判负的场数
 var sold := 0                      # 自动出售卖掉的装备件数
@@ -76,6 +77,18 @@ func settle(st: XState, troop: int) -> Dictionary:
 	var logic := XBattleLogic.new()
 	logic.setup(troop, st)
 	t = _tick("结算.setup", t)
+	# T995：按该敌群真实样本战里各角色实际放出的技能，走正式 XSkillMastery.record + all_actions_end 累计技能升级次数
+	var skey := _sample_key(st, troop)
+	var used_map: Dictionary = sample_skills.get(skey, {})
+	if not used_map.is_empty():
+		for a in logic.actors:
+			if not (a is XActor):
+				continue
+			for sid in used_map.get(int(a.actor_id), []):
+				var sk := XDB.rec("Skills", int(sid))
+				if not sk.is_empty():
+					XSkillMastery.record(a, sk)
+					XSkillMastery.all_actions_end(a)
 	var r := logic.rewards()
 	t = _tick("结算.rewards", t)
 	logic.grant(r)
@@ -102,6 +115,7 @@ func sample(st: XState, troop: int) -> bool:
 		a.recover_all()
 	var won := false
 	var peak := 0.0                    # 单回合最多打掉几成（回血之前量）
+	var used_skills := {}              # actor_id → [本场真实释放的技能号…]
 	var logic: XBattleLogic = VPLogic.new()   # T328：虚拟玩家的出手层（有人倒下先复活，VPLogic.REVIVE 关掉＝原自动战斗）
 	logic.setup(troop, copy)
 	logic.auto = true
@@ -119,6 +133,12 @@ func sample(st: XState, troop: int) -> bool:
 				break
 			count += 1
 			var cmd := logic.decide(u)
+			if u is XActor and cmd[0] is Dictionary and cmd[0].has("stypeId"):
+				var sid := int(cmd[0].get("id", 0))
+				if sid > 0:
+					if not used_skills.has(int(u.actor_id)):
+						used_skills[int(u.actor_id)] = []
+					(used_skills[int(u.actor_id)] as Array).append(sid)
 			logic.act(u, cmd[0], cmd[1])
 			if logic.is_over():
 				break
@@ -150,6 +170,8 @@ func sample(st: XState, troop: int) -> bool:
 		sample_losses += 1
 	sample_cache[key] = won
 	sample_detail[key] = last_sample
+	if won:
+		sample_skills[key] = used_skills
 	_note("样本 敌群 %d：%s（%d 回合，打掉 %d%%，单回合最多 %d%%，敌人每回合回血 %s，我方倒 %d）" % [troop, "赢" if won else "没打赢", int(last_sample.turns), int(last_sample.dealt_pct), int(last_sample.peak_pct), str(last_sample.regen), int(last_sample.dead)])
 	return won
 
@@ -542,3 +564,49 @@ func sell_now(st: XState) -> int:
 	var n := maxi(0, XHangUpAuto.after_battle_sell(st))
 	sold += n
 	return n
+
+
+## 深渊快进一次（T995，13 层起卡关时）：在所属深渊路线图挑打得过的深渊敌群，走正式 XAbyssMerchant 流程领战利品点；
+## 商人现身时由调用方紧接调 Growth.abyss(st) 扣点抽装。返回 {ok, map, troop, merchant, points}
+func abyss_once(st: XState, floor_no: int) -> Dictionary:
+	var out := {"ok": false, "map": 0, "troop": 0, "merchant": false, "points": 0}
+	if not XTianqiMerchant.on(st):
+		return out
+	var maps := []
+	for mid in XAbyssMerchant.LAYERS:
+		if str(XAbyssMerchant.LAYERS[mid]) == str(floor_no) and not XAbyssMerchant.is_unknown(int(mid)):
+			maps.append(int(mid))
+	maps.sort()
+	if maps.is_empty():
+		return out
+	var keep_map := int(st.map_id)
+	var keep_run = st.flags.get(XAbyssMerchant.RUN_FLAG)
+	for mid in maps:
+		var r := XAbyssMerchant.route(mid)
+		var troops: Array = r.get("troops", [])
+		for raw_t in troops:
+			var troop := int(raw_t)
+			if troop <= 0 or not sample(st, troop):
+				continue
+			st.map_id = mid
+			XAbyssMerchant.on_map_setup(st, keep_map, mid)
+			XAbyssMerchant.battle_started(st, troop)
+			settle(st, troop)
+			XAbyssMerchant.battle_ended(0)
+			await XAbyssMerchant.complete(st, null)
+			out.ok = true
+			out.map = mid
+			out.troop = troop
+			out.merchant = XAbyssMerchant.has_merchant(st)
+			var cur = XAbyssMerchant.run(st)
+			if cur is Dictionary and cur.has("identity"):
+				out.points = XAbyssMerchant.balance(st, str(cur.identity.key))
+			if out.merchant:
+				return out  # 保持当前深渊图与商人状态，交调用方立刻调 Growth.abyss(st) 后还原
+			st.map_id = keep_map
+			if keep_run != null:
+				st.flags[XAbyssMerchant.RUN_FLAG] = keep_run
+			else:
+				st.flags.erase(XAbyssMerchant.RUN_FLAG)
+			return out
+	return out

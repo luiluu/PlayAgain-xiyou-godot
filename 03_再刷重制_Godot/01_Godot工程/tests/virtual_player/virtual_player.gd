@@ -70,6 +70,17 @@ var zhenqi_enabled := true         # 大厅里有人能突破或有突破奖励�
 var zhenqi_max_trials := 2         # 同一层最多打这么多次瓶颈之战
 var orbs_enabled := true           # 大厅里把神秘珠鉴定掉、给装备的空孔镶上宝珠（同菜单「宝珠坊」和装备的镶嵌）
 var race_enabled := true           # 大厅里有进阶石就给种族祝福进阶（同菜单「种族祝福」）
+var skill_upgrade_enabled := true  # T995：技能升级（结算满次数＋使用精通书）
+var training_enabled := true       # T995：修炼（天启篇八项强化，花精魂）
+var jinran_enabled := true         # T995：法宝浸染（本命绑定/自选/升阶/铁匠升阶）
+var runewords_enabled := true      # T995：符文之语（背包符石凑齐 36 条配方镶嵌）
+var qiyin_enabled := true          # T995：七印揭印换装（31+ 层同步/兑换/解封/换装）
+var trumpet_enabled := true        # T995：号卷（互斥学号卷）
+var secrets_enabled := true        # T995：秘籍格（学秘籍/启封/满格封印换更强）
+var daofa_enabled := true          # T995：道法（七境分支＋三槽悟道法）
+var abyss_enabled := true          # T995：深渊（13+ 层卡关刷深渊首领＋深渊商人抽装）
+var growth_stats := {"skill_ups": 0, "trains": 0, "jinran_ups": 0, "rw_crafts": 0, "orb_ops": 0,
+	"qiyin_ops": 0, "trumpets": 0, "secret_ops": 0, "daofa_ops": 0, "abyss_ops": 0}
 var lottery_enabled := true        # 大厅里有抽奖券就去希禾那里「自定义单抽」全部抽掉
 var spend_enabled := true          # 大厅里逛商店：买换上能变强的装备、出战的人能学的书、加属性的丹药，买完用掉（法宝经验丹不买）
 var snapshot_dir := ""             # 给了就在每层第一次去挑战守层者之前把存档写成 floor_<层>_<种子>.json（XState.to_dict()；法宝线拿真实队伍量守层者）
@@ -1142,22 +1153,48 @@ func _sample_loss(gt: int) -> void:
 	_on_defeat()
 
 
-## 就地加刷之间的养成：只做直接调的那几样（同大厅里的换装、强化石、宝珠、种族进阶、喂法宝），走路的（逛店、进阶、抽奖）留到回大厅
+## 就地加刷之间的养成：只做直接调的那几样（含 T995 新增的修炼、浸染、符文、七印、道法、技能结算、换装等），走路的留到回大厅
 func _inline_growth(st: XState) -> void:
 	var did := []
+	if skill_upgrade_enabled:
+		var su: Array = await Growth.upgrade_skills(st, null)
+		growth_stats["skill_ups"] = int(growth_stats.skill_ups) + su.size()
+		did.append_array(su)
+	if training_enabled:
+		var tr: Array = Growth.train(st)
+		growth_stats["trains"] = int(growth_stats.trains) + tr.size()
+		did.append_array(tr)
+	if jinran_enabled:
+		var jr: Array = Growth.jinran(st)
+		growth_stats["jinran_ups"] = int(growth_stats.jinran_ups) + jr.size()
+		did.append_array(jr)
+	if qiyin_enabled:
+		var qy: Array = Growth.qiyin(st)
+		growth_stats["qiyin_ops"] = int(growth_stats.qiyin_ops) + qy.size()
+		did.append_array(qy)
 	if equip_enabled:
 		var ch: Array = Growth.equip_direct(st)
 		equip_passes += 1
 		equip_changes += ch.size()
 		did.append_array(ch)
+	if runewords_enabled:
+		var rw: Array = Growth.runewords(st)
+		growth_stats["rw_crafts"] = int(growth_stats.rw_crafts) + rw.size()
+		did.append_array(rw)
 	if upgrade_enabled:
 		var up: Array = Growth.upgrade_gear(st)
 		upgrade_uses += up.size()
 		did.append_array(up)
 	if orbs_enabled:
-		did.append_array(Growth.orbs(st))
+		var ob: Array = Growth.orbs(st)
+		growth_stats["orb_ops"] = int(growth_stats.orb_ops) + ob.size()
+		did.append_array(ob)
 	if race_enabled:
 		did.append_array(Growth.race(st))
+	if daofa_enabled:
+		var df: Array = Growth.daofa(st)
+		growth_stats["daofa_ops"] = int(growth_stats.daofa_ops) + df.size()
+		did.append_array(df)
 	if feed_enabled:
 		var fed: Array = Growth.feed_fabao(st)
 		fabao_feeds += fed.size()
@@ -1224,6 +1261,21 @@ func _ff_run(map: XMapScene, st: XState, floor: int) -> bool:
 		if base and kings >= ff_farm_kings:
 			break
 	row[key + "_dungeon"] = int(row.get(key + "_dungeon", 0)) + runs
+	# T995：13 层起卡关加刷时，尝试刷一次本层深渊首领领战利品点，商人现身立刻抽装并还原地图
+	if abyss_enabled and not base and floor >= 13:
+		var keep_map := int(st.map_id)
+		var keep_run = st.flags.get(XAbyssMerchant.RUN_FLAG)
+		var ab_res: Dictionary = await ff.abyss_once(st, floor)
+		if bool(ab_res.get("ok", false)) and bool(ab_res.get("merchant", false)):
+			var drew: Array = Growth.abyss(st)
+			growth_stats["abyss_ops"] = int(growth_stats.abyss_ops) + drew.size()
+			for line in drew:
+				_note_growth(str(line))
+			st.map_id = keep_map
+			if keep_run != null:
+				st.flags[XAbyssMerchant.RUN_FLAG] = keep_run
+			else:
+				st.flags.erase(XAbyssMerchant.RUN_FLAG)
 	if autosell_enabled:
 		ff.sell_now(st)
 	_mark("ff_done")
@@ -1494,15 +1546,49 @@ func _climb_lobby(map: XMapScene, st: XState) -> void:
 		for line in Growth.upgrade_gear(st):
 			upgrade_uses += 1
 			_note_growth(str(line))
-	# 宝珠、种族进阶：每次回大厅（打过仗之后）看一遍，有材料就用掉
+	# 宝珠、种族进阶、以及 T995 十条自动养成：每次回大厅（打过仗之后）看一遍，有材料就用掉
 	var gstamp := [int(st.variable(FLOOR_VAR)), _bcount()]
 	if gstamp != _growth_stamp:
 		_growth_stamp = gstamp
 		var did := []
+		if skill_upgrade_enabled:
+			var su: Array = await Growth.upgrade_skills(st, map.ui)
+			growth_stats["skill_ups"] = int(growth_stats.skill_ups) + su.size()
+			did.append_array(su)
+		if training_enabled:
+			var tr: Array = Growth.train(st)
+			growth_stats["trains"] = int(growth_stats.trains) + tr.size()
+			did.append_array(tr)
+		if jinran_enabled:
+			var jr: Array = Growth.jinran(st)
+			growth_stats["jinran_ups"] = int(growth_stats.jinran_ups) + jr.size()
+			did.append_array(jr)
+		if qiyin_enabled:
+			var qy: Array = Growth.qiyin(st)
+			growth_stats["qiyin_ops"] = int(growth_stats.qiyin_ops) + qy.size()
+			did.append_array(qy)
 		if orbs_enabled:
-			did.append_array(Growth.orbs(st))
+			var ob: Array = Growth.orbs(st)
+			growth_stats["orb_ops"] = int(growth_stats.orb_ops) + ob.size()
+			did.append_array(ob)
+		if runewords_enabled:
+			var rw: Array = Growth.runewords(st)
+			growth_stats["rw_crafts"] = int(growth_stats.rw_crafts) + rw.size()
+			did.append_array(rw)
 		if race_enabled:
 			did.append_array(Growth.race(st))
+		if daofa_enabled:
+			var df: Array = Growth.daofa(st)
+			growth_stats["daofa_ops"] = int(growth_stats.daofa_ops) + df.size()
+			did.append_array(df)
+		if trumpet_enabled:
+			var tp: Array = await Growth.trumpet(st, map.ui)
+			growth_stats["trumpets"] = int(growth_stats.trumpets) + tp.size()
+			did.append_array(tp)
+		if secrets_enabled:
+			var sc: Array = await Growth.secrets(st, map.ui)
+			growth_stats["secret_ops"] = int(growth_stats.secret_ops) + sc.size()
+			did.append_array(sc)
 		if feed_enabled:
 			var fed: Array = Growth.feed_fabao(st)
 			fabao_feeds += fed.size()
@@ -1511,6 +1597,7 @@ func _climb_lobby(map: XMapScene, st: XState) -> void:
 			var fm: Array = Growth.formation(st)
 			if not fm.is_empty():
 				formations += 1
+				Growth.clear_equip_cache()
 				_equip_sig = null          # 换了人：装备重新分一遍
 				_mark("formation_changed")
 			did.append_array(fm)
@@ -1684,7 +1771,7 @@ func _equip_scene(menu: Node) -> XEquipScene:
 	return null
 
 
-## 候选里哪一件最值得换上：看装备页「属性对比」会显示的那组数（装上后的八项能力对比现在的），加权算涨幅。
+## 候选里哪一件最值得换上：按智能换装综合评分（角色定位＋预览属性＋官方 XPower.equipment），不按品质硬选。
 ## 返回候选序号；都不比身上的好返回 -1。
 func _best_candidate(eq: XEquipScene) -> int:
 	var a := eq.actor()
@@ -1695,10 +1782,7 @@ func _best_candidate(eq: XEquipScene) -> int:
 		var rec: Dictionary = cands[i].rec
 		if rec.is_empty() or XEquipment.dual_blocked(a, eq._slot, rec):
 			continue
-		var t := XEquipment.preview(a, eq._slot, rec)
-		if t == null:
-			continue
-		var score: float = Growth.gain_score(a, t)
+		var score: float = Growth.smart_equip_score(XState.current, a, eq._slot, rec)
 		if score > best_score:
 			best_score = score
 			best = i
@@ -1876,7 +1960,7 @@ func _climb_floor(map: XMapScene, st: XState, floor: int) -> void:
 				# 赢了或输到放水那一次才回大厅一趟（逛店、进阶、抽奖、存档）再开画面打。原来每输一次都回大厅走一整轮，一层五六趟
 				while true:
 					await _ff_run(map, st, floor)
-					_inline_growth(st)
+					await _inline_growth(st)
 					if climb_stop != "" or int(_floor_row().get("defeats", 0)) >= cap - (1 if pass_after <= 0 else 0):
 						break
 					if ff.sample(st, gt):

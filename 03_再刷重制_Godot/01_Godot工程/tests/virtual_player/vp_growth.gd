@@ -5,15 +5,34 @@ extends RefCounted
 ## 走路、对话、战斗、换装仍由 virtual_player.gd 按键完成；抽奖是走到希禾面前选「自定义单抽」，只有数量框用 XCasinoBatch.begin 代填。
 
 
-## 宝珠坊：领暂存的神秘珠 → 把背包里的神秘珠全部鉴定 → 给出战的人身上装备的空孔镶上阶位最高的可镶宝珠
-static func orbs(st: XState) -> Array:
-	var out := []
-	if XOrbs.config().is_empty():
-		return out
-	var claimed := XOrbs.claim_drops(st)
-	if claimed > 0:
-		out.append("宝珠坊领回暂存的神秘珠 %d 枚" % claimed)
-	# 宝珠残片换神秘珠（宝珠坊「残片换神秘珠」，按已通过的层段定价）：残片够几枚换几枚，下面一起鉴定
+## 宝珠坊：领暂存和退回的宝珠 → 残片换神秘珠 → 鉴定 → 镶嵌或用高阶替换低阶（按角色定位与同族 3 颗上限） → 分解多余低阶珠再换
+static func _orb_score(a: XActor, id: int, fam_used: Dictionary) -> float:
+	var sp := XOrbs.spec(id)
+	if sp.is_empty():
+		return 0.5
+	var fi := int(sp.get("family", -1))
+	var rank := int(sp.get("rank", 1))
+	var cfg := XOrbs.config()
+	var cap := int(cfg.get("familyCap", 3))
+	if cap > 0 and int(fam_used.get(fi, 0)) >= cap:
+		return -1.0  # 同族已达全身上限，不再浪费孔位
+	var role := actor_role(a)
+	var fam: Dictionary = cfg.families[fi] if fi >= 0 and fi < (cfg.get("families", []) as Array).size() else {}
+	var key := str(fam.get("key", ""))
+	var bonus := 0.0
+	if role == "坦克":
+		if key in ["guard", "life", "mind"]:
+			bonus = 0.6
+	elif role == "辅助":
+		if key in ["heal", "mana", "speed", "life", "guard"]:
+			bonus = 0.5
+	else:
+		if key in ["edge", "fire", "ice", "earth", "lightning", "nature", "arcane", "holy", "dark", "water", "wind", "aim", "speed"]:
+			bonus = 0.5
+	return float(rank) * 10.0 + bonus
+
+
+static func _orb_identify_round(st: XState, out: Array) -> void:
 	var band_now := XOrbs.progress_band(st)
 	var price := XOrbs.pearl_price(band_now) if not band_now.is_empty() else 0
 	if price > 0:
@@ -33,25 +52,103 @@ static func orbs(st: XState) -> Array:
 				"、".join(res.outputs.map(func(o): return "%s×%d" % [XOrbs.item_name(int(o.id)), int(o.quantity)]))])
 		else:
 			out.append("鉴定 %s 没成：%s" % [XOrbs.item_name(id), str(res.get("reason", ""))])
+
+
+static func orbs(st: XState) -> Array:
+	var out := []
+	if XOrbs.config().is_empty():
+		return out
+	var claimed := XOrbs.claim_drops(st)
+	if claimed > 0:
+		out.append("宝珠坊领回暂存的神秘珠 %d 枚" % claimed)
+	var ret := XOrbs.claim_returns(st)
+	if ret > 0:
+		out.append("宝珠坊领回退回宝珠 %d 颗" % ret)
+	_orb_identify_round(st, out)
+	var min_worn_rank := 5
+	var worn_any := false
 	for a in st.battle_members():
+		var fam_used := {}
+		for eq in a.equips:
+			if not (eq is Dictionary) or eq.is_empty():
+				continue
+			for slot in XOrbs.slots(eq).size():
+				var cur := XOrbs.gem_in_slot(eq, slot)
+				if not cur.is_empty():
+					var csp := XOrbs.spec_of(cur)
+					if not csp.is_empty():
+						fam_used[int(csp.family)] = int(fam_used.get(int(csp.family), 0)) + 1
+						min_worn_rank = mini(min_worn_rank, int(csp.rank))
+						worn_any = true
 		for eq in a.equips:
 			if not (eq is Dictionary) or eq.is_empty() or XOrbs.slots(eq).is_empty():
 				continue
 			XOrbs.ensure(eq)
 			for slot in XOrbs.slots(eq).size():
-				if not XOrbs.valid_slot(eq, slot) or not XOrbs.gem_in_slot(eq, slot).is_empty():
+				if not XOrbs.valid_slot(eq, slot):
 					continue
+				var cur := XOrbs.gem_in_slot(eq, slot)
+				var cur_sp := XOrbs.spec_of(cur) if not cur.is_empty() else {}
+				var cur_rank := int(cur_sp.get("rank", 0)) if not cur.is_empty() else -1
+				var cur_fam := int(cur_sp.get("family", -1))
 				var best := {}
-				var best_rank := -1
+				var best_sc := (float(cur_rank) * 10.0 + 0.01) if cur_rank >= 0 else 0.0
 				for row in XOrbs.list(eq, slot, st):
 					if row.rec.is_empty() or not bool(row.enabled):
 						continue
-					var rank := int(XOrbs.spec(int(row.rec.id)).get("rank", 0))   # 原作宝珠没有阶位，记 0
-					if rank > best_rank:
-						best_rank = rank
+					var rid := int(row.rec.id)
+					var rsp := XOrbs.spec(rid)
+					var r_rank := int(rsp.get("rank", 0))
+					if cur_rank >= 0 and r_rank <= cur_rank:
+						continue
+					var adj_used := fam_used.duplicate()
+					if cur_fam >= 0:
+						adj_used[cur_fam] = maxi(0, int(adj_used.get(cur_fam, 0)) - 1)
+					var sc := _orb_score(a, rid, adj_used)
+					if sc > best_sc:
+						best_sc = sc
 						best = row.rec
 				if not best.is_empty() and XOrbs.apply(eq, best, slot, st) == "":
-					out.append("给 %s 的 %s 镶上 %s" % [a.display_name(), str(eq.get("name", "")), str(best.get("name", ""))])
+					if cur_fam >= 0:
+						fam_used[cur_fam] = maxi(0, int(fam_used.get(cur_fam, 0)) - 1)
+					var bsp := XOrbs.spec(int(best.id))
+					if not bsp.is_empty():
+						fam_used[int(bsp.family)] = int(fam_used.get(int(bsp.family), 0)) + 1
+						min_worn_rank = mini(min_worn_rank, int(bsp.rank))
+						worn_any = true
+					out.append("给 %s 的 %s %s %s" % [a.display_name(), str(eq.get("name", "")), "换镶" if cur_rank >= 0 else "镶上", str(best.get("name", ""))])
+	# 分解背包里多余低阶宝珠（只分低于已镶最低阶位、或同种留超 4 颗的多余件），换残片再鉴一轮
+	var band_now := XOrbs.progress_band(st)
+	var min_band_rank := 1
+	if not band_now.is_empty():
+		var ws: Array = band_now.get("weights", [])
+		for ri in ws.size():
+			if int(ws[ri]) > 0:
+				min_band_rank = ri + 1
+				break
+	var cut_rank := mini(min_worn_rank if worn_any else min_band_rank, min_band_rank)
+	var dis_cnt := 0
+	var ids := st.items.keys()
+	ids.sort()
+	for raw_id in ids:
+		var id := int(raw_id)
+		var qty := st.item_count(id)
+		if qty <= 0:
+			continue
+		var sp := XOrbs.spec(id)
+		if sp.is_empty():
+			continue
+		var r := int(sp.get("rank", 1))
+		var drop_n := qty if r < cut_rank else maxi(0, qty - 4)
+		if drop_n > 0:
+			var dr := XOrbs.dismantle(st, id, drop_n)
+			if bool(dr.get("ok", false)):
+				dis_cnt += drop_n
+	if dis_cnt > 0:
+		out.append("分解多余低阶宝珠 %d 颗" % dis_cnt)
+		_orb_identify_round(st, out)
+	if not out.is_empty():
+		clear_equip_cache()
 	return out
 
 
@@ -123,7 +220,40 @@ static func is_fabao_exp_pill(item: Dictionary) -> bool:
 static var full_score := true
 
 
-## 一个人的「出手」估值：物攻、魔攻里高的那项 ×（1＋暴击率×暴击多出来的倍数）×（1＋终伤＋天启篇词条的伤害加成）。
+## 角色职责（输出／坦克／辅助）：读天启篇名单表，无记录按输出算
+static func actor_role(a: XActor) -> String:
+	if a == null:
+		return "输出"
+	var r := str(XTianqiBase.line_data().get("actors", {}).get(str(a.actor_id), {}).get("role", ""))
+	if r in ["输出", "坦克", "辅助"]:
+		return r
+	return "输出"
+
+
+static func _role_weights(role: String) -> Array:
+	if role == "坦克":
+		return [2.2, 0.2, 0.9, 2.0, 0.9, 2.0, 0.4, 0.2]
+	if role == "辅助":
+		return [1.5, 0.5, 1.1, 1.2, 1.4, 1.2, 0.9, 0.2]
+	return [0.9, 0.2, 1.6, 0.8, 1.6, 0.8, 0.6, 0.2]
+
+
+## 按角色职责加权官方 XPower.equipment 评分（输出／生存／辅助三部分），不看装备品质
+static func _power_equip_score(rec: Dictionary, role: String) -> float:
+	if rec.is_empty():
+		return 0.0
+	var pw := XPower.equipment(rec)
+	var parts: Array = pw.get("parts", [0.0, 0.0, 0.0])
+	if parts.size() < 3:
+		return float(pw.get("total", 0.0))
+	if role == "坦克":
+		return float(parts[1]) * 1.5 + float(parts[0]) * 0.35 + float(parts[2]) * 0.4
+	if role == "辅助":
+		return float(parts[2]) * 1.4 + float(parts[1]) * 0.8 + float(parts[0]) * 0.5
+	return float(parts[0]) * 1.5 + float(parts[1]) * 0.3 + float(parts[2]) * 0.2
+
+
+## 一个人的「出手」估值：物攻、魔攻里高的那项 ×（1＋暴击率×暴击多出来的倍数）×（1＋终伤＋词条伤＋元素增幅＋符文之语＋技能等级词条）。
 ## 只用来比较同一个人换装前后，不是伤害公式。
 static func offense(a: XActor) -> float:
 	var pc: Dictionary = a.passive_cache()
@@ -137,34 +267,66 @@ static func offense(a: XActor) -> float:
 				var pool := str(XTianqiAffixTable.affix(str(k).get_slice(":", 0)).get("pool", ""))
 				if pool == "final_damage" or pool == "skill_damage":
 					dmg += float(v.p[k]) / 100.0
+				elif pool == "element":
+					dmg += float(v.p[k]) / 250.0  # 元素词条折半估算泛用收益
+		var sk_lvs := XTianqiAffixBattle.skill_levels(a)
+		if not sk_lvs.is_empty():
+			var sum_lv := 0
+			for lv in sk_lvs.values():
+				sum_lv += int(lv)
+			dmg += float(sum_lv) * 0.06  # 每级技能等级词条估 +6% 实战增伤
+	var rw := XTianqiRunewords.active_of(a)
+	if not rw.is_empty():
+		dmg += float(int(rw.get("pct", 0))) / 100.0
 	return maxf(float(a.atk), float(a.mat)) * (1.0 + clampf(float(a.cri), 0.0, 1.0) * maxf(crit_extra, 0.0)) * maxf(1.0 + dmg, 0.1)
 
 
 ## 换装前（now）后（then）的涨幅，加权相对值。full_score 关着时只比八项能力（同装备页「属性对比」）
 static func gain_score(now: XActor, then: XActor) -> float:
+	var w := _role_weights(actor_role(now)) if full_score else W8
 	var a := [now.mhp, now.mmp, now.atk, now.def, now.mat, now.mdf, now.agi, now.luk]
 	var b := [then.mhp, then.mmp, then.atk, then.def, then.mat, then.mdf, then.agi, then.luk]
 	var score := 0.0
 	for k in 8:
 		if full_score and (k == 2 or k == 4):
 			continue                     # 物攻、魔攻并进「出手」估值里算
-		score += W8[k] * (float(b[k]) - float(a[k])) / maxf(absf(float(a[k])), 1.0)
+		score += float(w[k]) * (float(b[k]) - float(a[k])) / maxf(absf(float(a[k])), 1.0)
 	if full_score:
-		score += (W8[2] + W8[4]) * (offense(then) - offense(now)) / maxf(absf(offense(now)), 1.0)
+		score += (float(w[2]) + float(w[4])) * (offense(then) - offense(now)) / maxf(absf(offense(now)), 1.0)
 	return score
 
 
-## 这件装备给谁、换到哪一格涨得最多：返回 {score, actor, slot}（没人用得上 score＝0）。算法同装备页的「属性对比」
+## 智能换装综合评分：以穿戴预览 gain_score 为主，叠加官方 XPower.equipment 角色向评分差（兼顾特殊被动/七印/特效装），不按品质硬选
+static func smart_equip_score(st: XState, a: XActor, slot: int, rec: Dictionary) -> float:
+	var cur = a.equips[slot] if slot >= 0 and slot < a.equips.size() else null
+	# 保护已绑定且穿在身上的本命法宝：绝不脱下来换成普通法宝（强化件换件由 XTianqiJinran.on_equip_changed 搬本命）
+	if cur is Dictionary and not cur.is_empty() and XTianqiJinran.is_benming(st, cur):
+		var up: Array = (XTianqiJinran.benming_row(a.actor_id).get("up", []) as Array).map(func(x): return int(x))
+		if not up.has(int(rec.get("base", 0))):
+			return -999.0
+	var t := XEquipment.preview(a, slot, rec)
+	if t == null:
+		return -999.0
+	var score := gain_score(a, t)
+	if full_score:
+		var role := actor_role(a)
+		var p_now := _power_equip_score(cur if cur is Dictionary else {}, role)
+		var p_new := _power_equip_score(rec, role)
+		score += 0.35 * (p_new - p_now) / maxf(maxf(p_now, p_new), 500.0)
+		# 七印套装/武器/神器带特殊机制（XPower 不全认），在面板不降前提下给适量机制分
+		if XTianqiQiyinEquip.is_qiyin(rec) and not (cur is Dictionary and XTianqiQiyinEquip.is_qiyin(cur)):
+			score += 0.12
+	return score
+
+
+## 这件装备给谁、换到哪一格涨得最多：返回 {score, actor, slot}（没人用得上 score＝0）。算法同装备页的「属性对比」＋智能评分
 static func gear_gain(st: XState, item: Dictionary, taken: Dictionary) -> Dictionary:
 	var best := {"score": 0.0, "actor": 0, "slot": -1}
 	for a in st.battle_members():
 		for slot in a.equip_slots().size():
 			if taken.has("%d:%d" % [a.actor_id, slot]) or not XEquipment.can_change(a, slot) or not XEquipment.fits(a, slot, item) or XEquipment.dual_blocked(a, slot, item):
 				continue
-			var t := XEquipment.preview(a, slot, item)
-			if t == null:
-				continue
-			var score := gain_score(a, t)
+			var score := smart_equip_score(st, a, slot, item)
 			# 法宝：这一格还空着就值得买（一级法宝属性不多，靠喂装备升上去）；本人专属的排在通用的前面
 			if XMagicWeapon.is_magic(item) and not (a.equips[slot] is Dictionary and not a.equips[slot].is_empty()):
 				score = maxf(score, 0.06) + (1.0 if str(item.get("note", "")).contains("req_actors") else 0.0)
@@ -455,6 +617,10 @@ static func bag_uses(st: XState, tried: Dictionary, boxes: Dictionary) -> Array:
 			continue
 		var effects: Array = item.get("effects", [])
 		var name := str(item.get("name", ""))
+		if XTianqiTrumpet.on(st) and XTianqiTrumpet.of_item(int(id)) > 0:
+			continue  # 号卷由专用 trumpet() 互斥分配，不走普通学书
+		if XTianqiSecrets.on(st) and XTianqiSecrets.item_effective(st.battle_members()[0] if not st.battle_members().is_empty() else null, item, st) >= 0:
+			continue  # 占格秘籍由专用 secrets() 管（含满格封印替换）
 		if not effects.is_empty() and effects.all(func(x): return int(x.code) == 43) and int(item.get("scope", 0)) == 7 and not name.begins_with("错误数据"):
 			var who := book_learners(st, item)
 			var order: Array = fighters_by_offense(st).map(func(a): return a.actor_id)
@@ -539,7 +705,19 @@ static func formation(st: XState) -> Array:
 		return out
 	var before: Array = st.battle_slots.duplicate()
 	var cap := XTianqi.super_cap(st)
+	var diff_key := str(st.flags.tianqi.get("difficulty", ""))
 	var fighters: Array = st.battle_members()
+	# 先校验当前上场是否已超标（例如外部或旧档塞了超强者）：踢回板凳再重排，严格守本档 super_cap
+	if cap >= 0:
+		var kept := []
+		var super_n := 0
+		for a in fighters:
+			if tier_rank(a.actor_id) == 2:
+				if super_n >= cap:
+					continue
+				super_n += 1
+			kept.append(a)
+		fighters = kept
 	var bench: Array = st.members().filter(func(a): return a != null and not fighters.has(a))
 	bench.sort_custom(func(x, y): return field_value(x) > field_value(y))
 	for cand in bench:
@@ -580,6 +758,9 @@ static func formation(st: XState) -> Array:
 	slots.append(int(rest[0].actor_id) if not rest.is_empty() else 0)
 	while slots.size() < XState.MAX_BATTLE_MEMBERS:
 		slots.append(0)
+	# 最终走游戏正式 lineup_ok 守卫：绝不写出不合规阵容
+	if diff_key != "" and not XTianqi.lineup_ok(diff_key, slots.slice(0, 5)):
+		return out
 	if slots == before:
 		return out
 	st.battle_slots = slots
@@ -599,12 +780,20 @@ static func formation(st: XState) -> Array:
 	return out
 
 
-## 通关抽角色的选项里挑哪个：候选带【档位】的挑档位最高的（同档挑第一个）；自选先挑最高的档位。不是抽角色的选项返回 -1
+## 通关抽角色的选项里挑哪个：候选带【档位】的挑合法最高档位（本档不许超强者或已达上限时不选超强者）；自选同理。不是抽角色的选项返回 -1
 static func draw_choice(choices: Array) -> int:
 	if choices.size() < 2 or not (str(choices[-1]) in ["稍后再选", "返回"]):
 		return -1
+	var allow_super := true
+	var st := XState.current
+	if st != null and XTianqi.active(st):
+		var cap := XTianqi.super_cap(st)
+		var max_sup := XTianqi.lineup_super_max(str(st.flags.tianqi.get("difficulty", "")))
+		var have_sup := st.members().filter(func(a): return tier_rank(a.actor_id) == 2).size()
+		if cap == 0 or (max_sup >= 0 and have_sup >= max_sup):
+			allow_super = false
 	var best := -1
-	var best_rank := -1
+	var best_score := -10
 	for i in choices.size() - 1:
 		var t := str(choices[i])
 		var rank := -1
@@ -616,8 +805,9 @@ static func draw_choice(choices: Array) -> int:
 					rank = int(TIER_RANK[k])
 		if rank < 0:
 			return -1
-		if rank > best_rank:
-			best_rank = rank
+		var sc := -1 if (rank == 2 and not allow_super) else rank
+		if sc > best_score:
+			best_score = sc
 			best = i
 	return best
 
@@ -675,6 +865,10 @@ static var _equip_seen := {}
 static var equip_cache := true
 
 
+static func clear_equip_cache() -> void:
+	_equip_seen.clear()
+
+
 static func _gear_key(rec: Dictionary):
 	return rec.get("instanceId", rec.get("id", 0))
 
@@ -710,10 +904,7 @@ static func equip_direct(st: XState) -> Array:
 				ids[key] = true
 				if not XEquipment.fits(a, slot, rec) or XEquipment.dual_blocked(a, slot, rec):
 					continue
-				var t := XEquipment.preview(a, slot, rec)
-				if t == null:
-					continue
-				var score: float = gain_score(a, t)
+				var score: float = smart_equip_score(st, a, slot, rec)
 				if score > best_score:
 					best_score = score
 					best = rec
@@ -781,3 +972,501 @@ static func upgrade_gear(st: XState) -> Array:
 	for k in used.keys():
 		lines.append("强化 %s ×%d" % [k, int(used[k])])
 	return lines
+
+
+# ---------------------------------------------------------------- T995 十条自动养成线（全走玩家正式接口，真扣材料）
+
+## 1. 技能升级：结算存满次数的技能升级（XTianqiSkillLevel.settle）＋使用背包里 5★ 精通书（走正式 use_item，真扣书本）
+static func upgrade_skills(st: XState, host: Node = null) -> Array:
+	var out := []
+	if st == null:
+		return out
+	# 先结算已存满的招式熟练度（抬层数后立刻进级）
+	if XTianqiSkillLevel.uses_on(st):
+		var before := {}
+		for a in st.battle_members():
+			for r in a.mastery_group.keys():
+				before["%d:%d" % [a.actor_id, int(r)]] = int(a.mastery_group[r][0])
+		XTianqiSkillLevel.settle(st)
+		for a in st.battle_members():
+			for r in a.mastery_group.keys():
+				var k := "%d:%d" % [a.actor_id, int(r)]
+				var after := int(a.mastery_group[r][0])
+				if after > int(before.get(k, 0)):
+					out.append("%s 技能 %d 结算升至 Lv.%d" % [a.display_name(), int(r), after])
+	# 背包里的 5★ 精通书（CE 升级技能星级）：有主机节点时走 XItemScene 正式使用，消耗物品
+	if host != null and XTianqiSecrets.on(st):
+		XTianqiSecrets._ensure_index()
+		var ids := st.items.keys()
+		ids.sort()
+		for raw_id in ids:
+			var iid := int(raw_id)
+			if st.item_count(iid) <= 0:
+				continue
+			var info = XTianqiSecrets._ce_item_info.get(iid)
+			if not (info is Dictionary) or int(info.get("mastery_max", 0)) <= 0:
+				continue
+			var item := XDB.rec("Items", iid)
+			for a in fighters_by_offense(st):
+				if st.item_count(iid) <= 0:
+					break
+				if not XTianqiSecrets.item_learn_reason(a, item, st).is_empty():
+					continue
+				var used := await use_item(host, st, iid, a, 1)
+				if used > 0:
+					out.append("%s 用精通书 %s×%d" % [a.display_name(), str(item.get("name", iid)), used])
+	return out
+
+
+## 2. 修炼：天启篇全队八项强化（每 3 层开 1 级，花精魂），走正式 XTraining.confirm → XTianqiMoney.train
+static func train(st: XState, reserve_ratio := 0.1) -> Array:
+	var out := []
+	if st == null or not XTianqiMoney.training_on(st) or st.battle_members().is_empty():
+		return out
+	var open_lv := XTianqiMoney.training_open(st)
+	if open_lv <= 0:
+		return out
+	var order := [2, 4, 0, 3, 5, 6, 1, 7]  # 物攻/魔攻/生命/物防/魔防/敏捷/魔法/幸运
+	var aid := int(st.battle_members()[0].actor_id)
+	var changed := true
+	var guard := 0
+	while changed and guard < 80:
+		changed = false
+		guard += 1
+		for p in order:
+			var lv := XTianqiMoney.training_level(st, p)
+			if lv >= open_lv or lv >= XTianqiMoney.training_levels():
+				continue
+			var cost := XTianqiMoney.training_price(st, lv + 1)
+			var keep := int(floorf(float(st.gold) * reserve_ratio)) if reserve_ratio > 0.0 else 0
+			if cost <= 0 or int(st.gold) - cost < keep:
+				continue
+			var msg := XTraining.confirm(st, aid, p)
+			if msg == "强化成功" or msg == "修炼成功":
+				out.append("修炼 %s Lv.%d→%d（-%d 精魂）" % [XTraining.PARAM_NAMES[p], lv, lv + 1, cost])
+				changed = true
+	return out
+
+
+## 3. 法宝浸染：绑定／自选本命 → 结算待选词条 → 花异源浸染升阶（XTianqiJinran.advance）→ 30+ 层铁匠升阶（XTianqiJinranForge.upgrade）
+static func _jinran_pick_best(cands: Array, old_entry) -> int:
+	# 0＝留旧，1..N＝新候选；优先选浓音或输出/暴击/终伤向词条
+	var opts := [old_entry] + cands
+	var best_i := 0
+	var best_sc := -1.0
+	for i in opts.size():
+		if not (opts[i] is Dictionary):
+			continue
+		var k := str(opts[i].get("key", ""))
+		var tone := str(opts[i].get("tone", ""))
+		var sc := 2.0 if tone == "nong" else 1.0
+		if k in ["lieguang", "pojun", "fenghuo", "juyi", "manying"]:
+			sc += 1.5
+		if sc > best_sc:
+			best_sc = sc
+			best_i = i
+	return best_i
+
+
+static func jinran(st: XState) -> Array:
+	var out := []
+	if st == null or not XTianqiJinran.on(st):
+		return out
+	var changed := false
+	for a in fighters_by_offense(st):
+		var aid := int(a.actor_id)
+		var bres := XTianqiJinran.ensure_bound(st, aid, false)
+		if str(bres.get("state", "")) == "pick":
+			var opts := XTianqiJinran.pick_options(st, aid)
+			if not opts.is_empty():
+				var pres := XTianqiJinran.pick(st, aid, int(opts[0]))
+				if pres.has("ok"):
+					out.append("%s 自选本命法宝 %d" % [a.display_name(), int(opts[0])])
+					changed = true
+		# 结算待选词条
+		var pend = XTianqiJinran.pending(st, aid)
+		if pend is Dictionary:
+			var idx := _jinran_pick_best(pend.get("cands", []), pend.get("old"))
+			var cres := XTianqiJinran.choose(st, aid, idx)
+			if cres.has("ok"):
+				out.append("%s 本命待选定为 %s" % [a.display_name(), str(cres.ok.get("key", ""))])
+				changed = true
+		# 铁匠升阶（30+ 层如奈叶旭日之心，材料异源够才升）
+		if XTianqiJinranForge.check(st, aid).is_empty():
+			var fres := XTianqiJinranForge.upgrade(st, aid)
+			if fres.has("ok"):
+				out.append("%s 本命铁匠升阶为 %s" % [a.display_name(), str(fres.ok.get("name", ""))])
+				changed = true
+		# 浸染升阶（每轮每名出战角色在异源够时尝试升阶，最多 4 次防无限退阶消耗）
+		var tries := 0
+		while tries < 4:
+			tries += 1
+			var pv := XTianqiJinran.preview(st, aid)
+			if pv.is_empty() or int(pv.get("tier", 4)) >= XTianqiJinran.MAX_TIER or pv.get("pending") != null:
+				break
+			var cost := int(pv.get("cost", 0))
+			if cost <= 0 or XTianqiJinran.material_count(st) < cost:
+				break
+			var ares := XTianqiJinran.advance(st, aid)
+			if ares.has("error"):
+				break
+			changed = true
+			out.append("%s 本命浸染 %s（%d→%d 阶，-%d 异源）" % [a.display_name(), "成功" if bool(ares.ok) else "失败", int(ares.from), int(ares.to), int(ares.cost)])
+			if ares.get("pending") is Dictionary:
+				var pidx := _jinran_pick_best(ares.pending.get("cands", []), ares.pending.get("old"))
+				XTianqiJinran.choose(st, aid, pidx)
+			if not bool(ares.ok):
+				break
+	if changed:
+		clear_equip_cache()
+	return out
+
+
+## 4. 符文之语：给身上尚无有效符文之语的武器／防具，预检背包符石与升级槽全齐后，逐颗走 XGearUpgrade.apply 合成天启 36 条有效配方
+static func runewords(st: XState) -> Array:
+	var out := []
+	if st == null or not XTianqiRunewords.on(st):
+		return out
+	var changed := false
+	for a in fighters_by_offense(st):
+		if not XTianqiRunewords.active_of(a, st).is_empty():
+			continue  # 一人只生效一条，已有有效符文之语就不再做
+		var role := actor_role(a)
+		var crafted := false
+		for slot in a.equips.size():
+			if crafted:
+				break
+			var eq = a.equips[slot]
+			if not (eq is Dictionary) or eq.is_empty() or not (eq.get("runewords", []) as Array).is_empty():
+				continue
+			var slots_left := int(eq.get("upgradeSlots", 6))
+			if slots_left < 3:
+				continue
+			var cands := XTianqiRunewords.recipes_for(eq, st).filter(func(r): return bool(r.get("_rw_active", false)))
+			if cands.is_empty():
+				continue
+			# 按档位高优先、角色定位契合排序
+			cands.sort_custom(func(x, y):
+				var sx := int(x.get("tier", 1)) * 100 + int(x.get("pct", 0))
+				var sy := int(y.get("tier", 1)) * 100 + int(y.get("pct", 0))
+				if role == "坦克" and str(x.get("stat_kind", "")) == "guard":
+					sx += 40
+				if role == "坦克" and str(y.get("stat_kind", "")) == "guard":
+					sy += 40
+				if role == "辅助" and str(x.get("stat_kind", "")) == "heal":
+					sx += 40
+				if role == "辅助" and str(y.get("stat_kind", "")) == "heal":
+					sy += 40
+				return sx > sy)
+			for rec in cands:
+				var mats: Array = (rec.get("materials", []) as Array).map(func(v): return int(v))
+				if mats.is_empty() or mats.size() > slots_left:
+					continue
+				# 汇总需求数量，避免重复符石误判
+				var need := {}
+				for mid in mats:
+					need[mid] = int(need.get(mid, 0)) + 1
+				var ok := true
+				for mid in need:
+					if st.item_count(int(mid)) < int(need[mid]):
+						ok = false
+						break
+					var irec := XDB.rec("Items", int(mid))
+					if XGearUpgrade.reason(eq, irec, st.item_count(int(mid))) != "":
+						ok = false
+						break
+				if not ok:
+					continue
+				# 确认镶完后立刻结算（不被更长配方挂起）；若会挂起且孔位还有余，先跳过改选不挂起的，实在没有再镶
+				var sim: Dictionary = (eq as Dictionary).duplicate(true)
+				sim["upgradeSlots"] = slots_left - mats.size()
+				var hist: Array = sim.get("upgrades", []).map(func(u): return int(u.item)) + mats
+				if XRunewords.PENDING_V062 and XTianqiRunewords.can_grow(sim, hist, hist.size() - mats.size(), mats.size(), true):
+					continue
+				for mid in mats:
+					XGearUpgrade.apply(st, eq, int(mid))
+				if not XTianqiRunewords.recipe_of_gear(eq).is_empty():
+					# 从简：规避游戏本体 tianqi_runewords.gd:316 直接写 a.zhenqi 跳过 XZhenqi.data 导致 choose_daofa 缺 daofa 键报错，待本体修完后可删
+					XZhenqi.data(a)
+					XTianqiRunewords.set_active_slot(a, slot)
+					out.append("%s 的 %s 镶成符文之语「%s」（-%d 符石）" % [a.display_name(), str(eq.get("baseName", eq.get("name", ""))), str(rec.get("name", "")), mats.size()])
+					crafted = true
+					changed = true
+					break
+	if changed:
+		clear_equip_cache()
+	return out
+
+
+## 6. 七印揭印换装：31+ 层同步首杀与印钥 → 印屑够时兑换封件 → 全部解封进背包 → 领神器 → 智能评分换装
+static func qiyin(st: XState) -> Array:
+	var out := []
+	if st == null or not XTianqiQiyin.allowed(st):
+		return out
+	var seals := XTianqiQiyin.unlocked_seals(st)
+	if seals.is_empty():
+		return out
+	var changed := false
+	var notes := XTianqiQiyin.sync(st)
+	if not notes.is_empty():
+		out.append("七印祭坛同步首杀/印钥 %d 项" % notes.size())
+		changed = true
+	# 印屑够时兑换封件（优先换套装件，再换武器；每次最多换 3 件）
+	var ex_cfg: Dictionary = XTianqiQiyinDrop.data().get("exchange", {})
+	var set_cost := int(ex_cfg.get("set", 0))
+	var wpn_cost := int(ex_cfg.get("weapon", 0))
+	var ex_guard := 0
+	while ex_guard < 3 and set_cost > 0 and XTianqiQiyin.shards(st) >= set_cost:
+		ex_guard += 1
+		var seal := str(seals[(ex_guard - 1) % seals.size()])
+		var kind := XTianqiQiyinDrop.KIND_WEAPON if (wpn_cost > 0 and ex_guard == 1 and XTianqiQiyin.shards(st) >= wpn_cost and XTianqiQiyinEquip.in_bag(st, "weapon").is_empty()) else XTianqiQiyinDrop.KIND_SET
+		var r := XTianqiQiyinEquip.exchange(st, kind, seal, XTianqiQiyin._rng(st))
+		if not bool(r.get("ok", false)):
+			break
+		out.append("七印印屑兑换 %s（-%d 印屑）" % [XTianqiQiyin.sealed_label(r.item), int(r.cost)])
+		changed = true
+	# 把印库中所有未解封件解封生成装备进背包
+	var bag: Array = XTianqiQiyin.progress(st).bag
+	var rev_cnt := 0
+	for i in bag.size():
+		if not bool(bag[i].get("revealed", false)):
+			XTianqiQiyin.reveal(st, i)
+			rev_cnt += 1
+	if rev_cnt > 0:
+		out.append("七印解封 %d 件装备" % rev_cnt)
+		changed = true
+	var arts := XTianqiQiyin.claim(st)
+	if not arts.is_empty():
+		out.append("七印领取神器 %d 件" % arts.size())
+		changed = true
+	if changed:
+		clear_equip_cache()
+		out.append_array(equip_direct(st))
+	return out
+
+
+## 7. 号卷：背包里有号卷时，按「全队不重复学同一卷＋角色档位上限」挑出战成员，走正式 use_item 学习并扣物品
+static func trumpet(st: XState, host: Node) -> Array:
+	var out := []
+	if st == null or host == null or not XTianqiTrumpet.on(st):
+		return out
+	var team: Array = st.battle_members()
+	if team.is_empty():
+		return out
+	for sc in XTianqiTrumpet.scrolls():
+		var n := int(sc.n)
+		var iid := int(sc.item)
+		var sid := int(sc.skill)
+		if st.item_count(iid) <= 0:
+			continue
+		# 已有人学过这一卷：为了凑七号齐鸣，全队不重复学同一卷
+		if team.any(func(a): return XTianqiTrumpet.has(a, n)):
+			continue
+		var best: XActor = null
+		var best_room := -1
+		for a in team:
+			if not XPowerBooks.can_learn(a, sid):
+				continue
+			var room := XPowerBooks.limit(a) - XPowerBooks.learned(a).size()
+			if room > best_room:
+				best_room = room
+				best = a
+		if best == null:
+			continue
+		var used := await use_item(host, st, iid, best, 1)
+		if used > 0:
+			out.append("%s 学会号卷「%s」（-1 卷）" % [best.display_name(), str(sc.name)])
+	return out
+
+
+## 8. 秘籍格：有空位先启封已封秘籍 → 背包占格秘籍按价值学习；满格且背包新书更强且精魂够封印费时，先 XTianqiSecrets.seal 封印最弱的再学
+static func _secret_skill_score(sid: int) -> float:
+	XTianqiSecrets._ensure_index()
+	var sp = XTianqiSecrets._gongfa_by_skill.get(sid)
+	if sp is Dictionary:
+		return float(int(sp.get("tier", 1))) * 30.0 + float(int(sp.get("damage_pct", 0))) + 10.0
+	var sk := XDB.rec("Skills", sid)
+	return float(int(sk.get("meta", {}).get("quality", 1))) * 5.0 + (20.0 if XTianqiSecrets.is_conversion_skill(sid) else 0.0)
+
+
+static func secrets(st: XState, host: Node) -> Array:
+	var out := []
+	if st == null or host == null or not XTianqiSecrets.on(st):
+		return out
+	XTianqiSecrets._ensure_index()
+	var team := fighters_by_offense(st)
+	# (1) 有空位时优先启封已封秘籍
+	for a in team:
+		var cap := XTianqiSecrets.limit(a, st)
+		while XTianqiSecrets.used_slots(a, st) < cap:
+			var sealed := XTianqiSecrets.sealed_ids(a, st)
+			if sealed.is_empty():
+				break
+			sealed.sort_custom(func(x, y): return _secret_skill_score(int(x)) > _secret_skill_score(int(y)))
+			var ures := XTianqiSecrets.unseal(st, a, int(sealed[0]))
+			if not bool(ures.get("ok", false)):
+				break
+			out.append("%s 启封秘籍 %s" % [a.display_name(), str(XDB.rec("Skills", int(sealed[0])).get("name", sealed[0]))])
+	# (2) 扫背包里占格的直接技能书（code 43）
+	var books := []
+	var ids := st.items.keys()
+	ids.sort()
+	for raw_id in ids:
+		var iid := int(raw_id)
+		if st.item_count(iid) <= 0:
+			continue
+		var item := XDB.rec("Items", iid)
+		if item.is_empty() or not [0, 2].has(int(item.get("occasion", 0))):
+			continue
+		if XTianqiTrumpet.of_item(iid) > 0:
+			continue
+		var sids := []
+		for e in item.get("effects", []):
+			if int(e.get("code", 0)) == 43 and XTianqiSecrets.occupies_slot(int(e.get("dataId", 0))):
+				sids.append(int(e.get("dataId", 0)))
+		if sids.size() != 1:
+			continue
+		var sid := int(sids[0])
+		books.append({"id": iid, "sid": sid, "item": item, "score": _secret_skill_score(sid)})
+	books.sort_custom(func(x, y): return float(x.score) > float(y.score))
+	for bk in books:
+		var iid := int(bk.id)
+		var item: Dictionary = bk.item
+		for a in team:
+			if st.item_count(iid) <= 0:
+				break
+			var reason := XTianqiSecrets.item_learn_reason(a, item, st)
+			if reason == "":
+				var used := await use_item(host, st, iid, a, 1)
+				if used > 0:
+					out.append("%s 习得秘籍「%s」（格 %d/%d）" % [a.display_name(), str(item.get("name", iid)), XTianqiSecrets.used_slots(a, st), XTianqiSecrets.limit(a, st)])
+			elif reason.contains("须先封印"):
+				# 满格：找身上已生效的最弱占格秘籍，若新书明显更强且精魂够封印费则先封印再学
+				var act := XTianqiSecrets.active_ids(a, st)
+				if act.is_empty():
+					continue
+				act.sort_custom(func(x, y): return _secret_skill_score(int(x)) < _secret_skill_score(int(y)))
+				var weak_sid := int(act[0])
+				if float(bk.score) <= _secret_skill_score(weak_sid) + 5.0:
+					continue
+				var cost := XTianqiSecrets.seal_cost(st, a)
+				if int(st.gold) < cost:
+					continue
+				var sres := XTianqiSecrets.seal(st, a, weak_sid)
+				if bool(sres.get("ok", false)):
+					out.append("%s 封印旧秘籍 %d（-%d 精魂）" % [a.display_name(), weak_sid, int(sres.get("cost", 0))])
+					if XTianqiSecrets.item_learn_reason(a, item, st) == "":
+						var used2 := await use_item(host, st, iid, a, 1)
+						if used2 > 0:
+							out.append("%s 习得更强秘籍「%s」" % [a.display_name(), str(item.get("name", iid))])
+	return out
+
+
+## 9. 道法（天启篇烙印七境分支＋三槽悟道法，走 XTianqiBrandRealm.choose / daofa_roll / choose_daofa）
+static func _pick_branch_key(a: XActor, r: int) -> String:
+	var list := XTianqiBrandRealm.branches(r)
+	if list.is_empty():
+		return ""
+	var role := actor_role(a)
+	var prefer: Array = ["buyi", "dingxing", "yingfeng", "jingu", "huilan", "dichen"] if role in ["坦克", "辅助"] else ["jiehuo", "huaren", "fenggu", "wentian", "kaiyin", "jieyin", "nilin", "jisha"]
+	for k in prefer:
+		for b in list:
+			if str(b.get("key", "")) == k:
+				return k
+	return str(list[0].get("key", ""))
+
+
+static func _pick_daofa_key(a: XActor, choices: Array) -> String:
+	var role := actor_role(a)
+	var prefer: Array = ["hufa", "jinshen", "huichun", "fenshen", "lingtai", "pojia", "benming", "linggen", "lianji"] if role in ["坦克", "辅助"] else ["pojia", "benming", "lianji", "linggen", "lingtai", "hufa", "fenshen", "jinshen", "huichun"]
+	for k in prefer:
+		if choices.has(k):
+			return k
+	return str(choices[0]) if not choices.is_empty() else ""
+
+
+static func daofa(st: XState) -> Array:
+	var out := []
+	if st == null or not XTianqiBrandRealm.on(st):
+		return out
+	for a in st.battle_members():
+		var realm := XTianqiBrand.realm(a)
+		for r in range(1, realm + 1):
+			if XTianqiBrandRealm.picked(a, r):
+				continue
+			var bkey := _pick_branch_key(a, r)
+			if bkey != "" and XTianqiBrandRealm.choose(st, a, r, bkey) == "":
+				out.append("%s 选择 %s 分支「%s」" % [a.display_name(), XTianqiBrand.stage_name(r), bkey])
+		if XTianqiBrandRealm.daofa_on(st):
+			for slot_r in XTianqiBrandRealm.pending_daofa_slots(a, st):
+				var roll := XTianqiBrandRealm.daofa_roll(st, a, int(slot_r))
+				var choices: Array = roll.get("choices", [])
+				if choices.is_empty():
+					continue
+				var dkey := _pick_daofa_key(a, choices)
+				var spec_val := 0
+				var dmode := ""
+				if dkey == "benming" or dkey == "linggen":
+					var known := XZhenqi.known_specs(st, dkey)
+					if dkey == "benming":
+						for eq in a.equip_list():
+							if str(eq.get("kind", "")) == "weapon" and known.has(int(eq.get("wtypeId", 0))):
+								spec_val = int(eq.get("wtypeId", 0))
+								dmode = "choose"
+								break
+					if dmode == "":
+						dmode = "random"
+						spec_val = int(roll.get("random_spec", {}).get(dkey, 0))
+				if XTianqiBrandRealm.choose_daofa(st, a, int(slot_r), dkey, spec_val, dmode) == "":
+					out.append("%s 领悟道法「%s」" % [a.display_name(), str(XZhenqi.DAOFA_NAME.get(dkey, dkey))])
+	return out
+
+
+## 10. 深渊：深渊商人现身且本层战利品点足够时，走正式 XTianqiMerchant.draw 抽珍藏／寻宝并换装
+static func abyss(st: XState) -> Array:
+	var out := []
+	if st == null or not XTianqiMerchant.on(st) or not XAbyssMerchant.has_merchant(st):
+		return out
+	var cur = XAbyssMerchant.run(st)
+	if cur == null or not cur.has("identity"):
+		return out
+	var key := str(cur.identity.key)
+	var limit := int(XAbyssMerchant.config().get("visitLimit", 3))
+	var groups := ["武器", "防具", "饰品"]
+	var changed := false
+	while int(cur.used) < limit:
+		var bal := XAbyssMerchant.balance(st, key)
+		var drew := false
+		# 优先尝试「珍藏」（60 点，选非稀有传说词条）
+		for g in groups:
+			var choices := XTianqiMerchant.collection_choices(st, g).filter(func(c): return not bool(c.get("rare", false)) and int(c.get("cost", 999)) <= bal)
+			if choices.is_empty():
+				continue
+			var pick: Dictionary = choices[0]
+			var res = XTianqiMerchant.draw(st, "collection", g, str(pick.key))
+			if res is Dictionary:
+				out.append("深渊商人珍藏 %s：%s（-%d 点）" % [g, str(res.get("name", "")), int(pick.cost)])
+				drew = true
+				changed = true
+				break
+		if drew:
+			continue
+		# 再尝试「寻宝」（10 点）
+		var tcost := XTianqiMerchant.cost("treasure")
+		if tcost <= 0 or bal < tcost:
+			break
+		for g in groups:
+			if XTianqiMerchant.bodies(st, g, "treasure").is_empty():
+				continue
+			var res = XTianqiMerchant.draw(st, "treasure", g)
+			if res is Dictionary:
+				out.append("深渊商人寻宝 %s：%s（-%d 点）" % [g, str(res.get("name", "")), tcost])
+				drew = true
+				changed = true
+				break
+		if not drew:
+			break
+	if changed:
+		clear_equip_cache()
+		out.append_array(equip_direct(st))
+	return out

@@ -16,7 +16,8 @@ const SAVE_IGNORE := ["playSeconds", "saveCount", "lotteryRandom", "mapEvents", 
 ## 断点种类的编号（云端结果只带编号）
 const KINDS := ["卡死", "卡住", "走不动", "报错", "落点", "走不到", "层数", "剧情", "没给", "重复给", "存档", "存读不一致", "必胜没赢", "必输没输", "加成没减净"]
 const OPEN_TICKS := 2000              # 这么多步还没进大厅：开局画面来回兜圈子，看门狗认不出来
-const FLOOR_MINUTES := 25.0           # 同一层走这么久还没过去：记「走不动」收工
+const FLOOR_MINUTES := 25.0           # 必胜同一层走这么久还没过去：记「走不动」收工
+const REAL_FLOOR_MINUTES := 15.0      # 真打同一层防死循环上限（分钟）；到上限照实记过不去收工
 
 var line := ""
 var must_win := true
@@ -65,13 +66,17 @@ class ErrorLog extends Logger:
 func setup_walk(key: String, win: bool, lose: Array) -> void:
 	line = key
 	must_win = win
-	lose_at = lose
+	lose_at = lose if win else lose.filter(func(x): return str(x).strip_edges() != "")
 	mode = "climb"
-	stalemate_turns = 150              # 走线要把整场打完；生存战、换阶段都比 40 回合长
+	stalemate_turns = 150 if win else 60  # 必胜要把整场打完；真打 60 回合分不出胜负判僵局认输去加刷
 	if must_win:
 		for sw in ["equip_enabled", "farm_enabled", "zhenqi_enabled", "orbs_enabled", "race_enabled", "lottery_enabled", "spend_enabled",
-				"fabao_enabled", "feed_enabled", "bag_enabled", "upgrade_enabled", "advance_enabled", "fragments_enabled", "guard_shop_enabled", "blood_enabled", "brand_enabled"]:
+				"fabao_enabled", "feed_enabled", "bag_enabled", "upgrade_enabled", "advance_enabled", "fragments_enabled", "guard_shop_enabled",
+				"blood_enabled", "brand_enabled", "skill_upgrade_enabled", "training_enabled", "jinran_enabled", "runewords_enabled",
+				"qiyin_enabled", "trumpet_enabled", "secrets_enabled", "daofa_enabled", "abyss_enabled"]:
 			set(sw, false)
+	else:
+		pass_after = 0                    # 真打严禁放水
 	_welfare = WELFARE + WELFARE
 
 
@@ -114,14 +119,169 @@ func _gains(before: Dictionary, st: XState) -> Dictionary:
 	return out
 
 
+## 纯 ASCII 练度快照（供云端无损收回，避免 clean() 删中文键/值）
+func _build_snapshot(st: XState) -> Dictionary:
+	if st == null:
+		return {}
+	var team: Array = st.battle_members()
+	var lvs: Array = team.map(func(a): return int(a.level))
+	var lv_sum := 0
+	var lv_min := 999
+	var lv_max := 0
+	var atk_sum := 0.0
+	var hp_sum := 0.0
+	var sk_sum := 0.0
+	var sk_cnt := 0
+	var jinran_max := 0
+	var rw_cnt := 0
+	var orb_cnt := 0
+	var qiyin_cnt := 0
+	var trumpet_cnt := 0
+	var secret_cnt := 0
+	var daofa_cnt := 0
+	var supers := 0
+	for a in team:
+		var lv := int(a.level)
+		lv_sum += lv
+		lv_min = mini(lv_min, lv)
+		lv_max = maxi(lv_max, lv)
+		atk_sum += maxf(float(a.atk), float(a.mat))
+		hp_sum += float(a.mhp)
+		if Growth.tier_rank(a.actor_id) == 2:
+			supers += 1
+		if XTianqiSkillLevel.groups_on(st):
+			for r in a.mastery_group.values():
+				if r is Array and r.size() >= 1:
+					sk_sum += float(int(r[0]))
+					sk_cnt += 1
+		var jit = XTianqiJinran.bound_item(st, a.actor_id)
+		if jit is Dictionary:
+			jinran_max = maxi(jinran_max, int(XTianqiJinran.state_of(jit).get("tier", 1)))
+		if not XTianqiRunewords.active_of(a, st).is_empty():
+			rw_cnt += 1
+		for eq in a.equips:
+			if not (eq is Dictionary) or eq.is_empty():
+				continue
+			if XTianqiQiyinEquip.is_qiyin(eq):
+				qiyin_cnt += 1
+			for slot in XOrbs.slots(eq).size():
+				if not XOrbs.gem_in_slot(eq, slot).is_empty():
+					orb_cnt += 1
+		trumpet_cnt += XTianqiTrumpet.learned(a).size()
+		secret_cnt += XTianqiSecrets.used_slots(a, st)
+		daofa_cnt += XTianqiBrandRealm.daofa_learned_count(a, st)
+	var train_lv := 0
+	if XTianqiMoney.training_on(st):
+		for p in 8:
+			train_lv += XTianqiMoney.training_level(st, p)
+	var abyss_cnt := 0
+	for eq in XTianqi.all_gear(st):
+		if eq is Dictionary and bool(eq.get("_codexMerchant29", false)):
+			abyss_cnt += 1
+	var helper = st.helper()
+	var helper_super := 1 if (helper != null and Growth.tier_rank(helper.actor_id) == 2) else 0
+	var n := maxi(1, team.size())
+	return {
+		"lv_avg": snappedf(float(lv_sum) / float(n), 0.1),
+		"lv_min": 0 if team.is_empty() else lv_min,
+		"lv_max": lv_max,
+		"levels": lvs,
+		"party": st.battle_slots.slice(0, 5),
+		"supers": supers,
+		"helper_super": helper_super,
+		"atk_avg": roundi(atk_sum / float(n)),
+		"hp_avg": roundi(hp_sum / float(n)),
+		"skill_lv": snappedf(sk_sum / float(maxi(1, sk_cnt)), 0.1) if sk_cnt > 0 else 0.0,
+		"train_lv": train_lv,
+		"jinran_tier": jinran_max,
+		"rw_cnt": rw_cnt,
+		"orb_cnt": orb_cnt,
+		"qiyin_cnt": qiyin_cnt,
+		"trumpet_cnt": trumpet_cnt,
+		"secret_cnt": secret_cnt,
+		"daofa_cnt": daofa_cnt,
+		"abyss_cnt": abyss_cnt,
+		"gold": int(st.gold),
+	}
+
+
+func _classify_block(why: String) -> Array:
+	# 返回 [end_code, outcome, block_code]（全纯 ASCII）
+	if why == "过层" or why == "通关":
+		return ["cleared", "win", ""]
+	if why == "读档退回":
+		return ["reloaded", "reloaded", ""]
+	if why == "时间用完":
+		return ["timeout", "timeout", "time_limit"]
+	if aborted != "":
+		if aborted.contains("同一句对话"):
+			return ["aborted", "abort", "msg_loop"]
+		return ["aborted", "abort", "watchdog_abort"]
+	if why.contains("打不过"):
+		return ["blocked", "blocked", "guardian_defeat_cap"]
+	if why.contains("找不到守层者"):
+		return ["blocked", "blocked", "guardian_not_found"]
+	if why.contains("走不动") or why.contains("真打超时"):
+		return ["blocked", "blocked", "floor_timeout"]
+	if why.contains("开不了局"):
+		return ["blocked", "blocked", "open_timeout"]
+	if why.contains("塔门连着"):
+		return ["blocked", "blocked", "door_idle"]
+	return ["stopped", "stop", "stopped"]
+
+
 func _close_row(why: String) -> void:
 	if _row.is_empty():
 		return
 	var st := XState.current
+	var cls := _classify_block(why)
 	_row["end"] = why
+	_row["end_code"] = str(cls[0])
+	_row["outcome"] = str(cls[1])
+	_row["block_code"] = str(cls[2])
 	_row["sec"] = snappedf((Time.get_ticks_msec() - int(_row.msec)) / 1000.0, 0.1)
 	_row["stuck"] = stuck_log.size() - int(_row.stuck0)
 	_row["issues"] = issues.filter(func(x): return int(x.floor) == int(_row.floor)).size()
+	# 真打汇总：回合、重打次数、样本战果、当时练度（纯 ASCII）
+	var frow := _floor_row() if not floor_log.is_empty() and int(floor_log[-1].floor) == int(_row.floor) else {}
+	var retries := int(frow.get("defeats", 0))
+	var sample_losses := int(frow.get("sample_defeats", 0))
+	var grind_n := int(frow.get("grind_battles", 0))
+	var dungeon_n := int(frow.get("dungeon_kills", 0))
+	var turns_win := 0
+	var turns_last := 0
+	var last_troop := 0
+	for b in _row.get("battles", []):
+		if b is Dictionary:
+			turns_last = int(b.get("turn", 0))
+			last_troop = int(b.get("troop", 0))
+			if int(b.get("result", -1)) == 0 and not bool(b.get("lose", false)):
+				turns_win = turns_last
+	var sf: Array = frow.get("sample_fights", [])
+	var dealt_pct := -1
+	var peak_pct := -1
+	if not sf.is_empty() and sf[-1] is Dictionary:
+		var last_s: Dictionary = sf[-1]
+		if turns_last == 0:
+			turns_last = int(last_s.get("turns", 0))
+		if last_troop == 0:
+			last_troop = int(last_s.get("troop", 0))
+		dealt_pct = int(last_s.get("dealt_pct", -1))
+		peak_pct = int(last_s.get("peak_pct", -1))
+	elif not battles.is_empty():
+		var lb: Dictionary = battles[-1]
+		if int(lb.get("floor", -1)) == int(_row.floor) and lb.has("hp0"):
+			dealt_pct = roundi(100.0 * (1.0 - float(lb.get("hp", lb.hp0)) / maxf(1.0, float(lb.hp0))))
+	_row["turns_win"] = turns_win
+	_row["turns_last"] = turns_last
+	_row["retries"] = retries
+	_row["sample_losses"] = sample_losses
+	_row["grind"] = grind_n
+	_row["dungeon"] = dungeon_n
+	_row["last_troop"] = last_troop
+	_row["dealt_pct"] = dealt_pct
+	_row["peak_pct"] = peak_pct
+	_row["build"] = _build_snapshot(st)
 	if st != null and _row_state.has("bag"):
 		_row["items"] = _gains(_row_state.bag, st)
 		_row["gold"] = int(st.gold) - int(_row_state.gold)
@@ -205,9 +365,12 @@ func _note_screen(obs: Dictionary) -> void:
 	if rows.is_empty() and _row.is_empty() and ticks > OPEN_TICKS and climb_stop == "":
 		_issue("走不动", "走了 %d 步还没开成局，停在 %s" % [OPEN_TICKS, obs.screen], str(obs.screen))
 		climb_stop = "开不了局"
-	if not _row.is_empty() and must_win and Time.get_ticks_msec() - int(_row.msec) > FLOOR_MINUTES * 60000.0:
-		_issue("走不动", "同一层走了 %d 分钟还没过去" % int(FLOOR_MINUTES))
-		climb_stop = "第 %d 层走不动" % _floor
+	if not _row.is_empty() and Time.get_ticks_msec() - int(_row.msec) > (FLOOR_MINUTES if must_win else REAL_FLOOR_MINUTES) * 60000.0:
+		if must_win:
+			_issue("走不动", "同一层走了 %d 分钟还没过去" % int(FLOOR_MINUTES))
+			climb_stop = "第 %d 层走不动" % _floor
+		else:
+			climb_stop = "第 %d 层真打超时（超过 %d 分钟）" % [_floor, int(REAL_FLOOR_MINUTES)]
 
 
 func _check_landing(map: XMapScene) -> void:
@@ -504,18 +667,40 @@ func _end_help(result: int, b: XBattleScene, rec: Dictionary) -> void:
 
 
 func _on_defeat() -> void:
-	if must_win or _losing or not _lost.is_empty():
-		defeats += 1                      # 走线只看打输后能不能回来，不练级
+	if must_win or _losing:
+		defeats += 1                      # 必胜模式或故意打输只看能不能回来，不练级
 		_floor_row()["defeats"] = int(_floor_row().get("defeats", 0)) + 1
 		return
 	super()
 
 
 func report() -> Dictionary:
-	_close_row(climb_stop if climb_stop != "" else aborted if aborted != "" else "收工")
+	var stop_why := climb_stop if climb_stop != "" else aborted if aborted != "" else "收工"
+	if _row.is_empty() and rows.is_empty():
+		_row = {"line": line, "floor": maxi(0, _floor), "msec": _t0, "stuck0": 0, "battles": [], "errors": 0, "saves": 0, "maps": []}
+	_close_row(stop_why)
 	for key in lose_at:
 		if not _lost.has(str(key)):
 			print("WALK_NOTE=没打到故意输的地方 %s" % str(key))
 	var rep := super()
-	rep["walk"] = {"line": line, "must_win": must_win, "rows": rows, "issues": issues, "saves": saves_checked, "lost": _lost, "cleared": milestones.has("line_cleared")}
+	var cleared_floor := 0
+	for r in rows:
+		if str(r.get("outcome", "")) == "win":
+			cleared_floor = maxi(cleared_floor, int(r.get("floor", 0)))
+	if milestones.has("line_cleared"):
+		cleared_floor = maxi(cleared_floor, 36)
+	var stop_cls := _classify_block("通关" if milestones.has("line_cleared") else stop_why)
+	var gstats := growth_stats.duplicate()
+	gstats["equip_changes"] = equip_changes
+	gstats["upgrades"] = upgrade_uses
+	gstats["fabao_feeds"] = fabao_feeds
+	gstats["advances"] = advances
+	gstats["formations"] = formations
+	rep["walk"] = {
+		"line": line, "must_win": must_win, "real": not must_win,
+		"cleared_floor": cleared_floor, "stop_code": str(stop_cls[0]), "block_code": str(stop_cls[2]),
+		"sec": snappedf(float(Time.get_ticks_msec() - _t0) / 1000.0, 0.1),
+		"growth_stats": gstats,
+		"rows": rows, "issues": issues, "saves": saves_checked, "lost": _lost, "cleared": milestones.has("line_cleared"),
+	}
 	return rep
