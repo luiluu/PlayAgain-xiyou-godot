@@ -27,12 +27,7 @@ func _ready() -> void:
 
 
 static func switches(on: bool) -> void:
-	AL.LIANJI = on
 	AL.ZHIHU = on
-	AL.DISCOUNT = on
-	AL.TOJI_WHOLE = on
-	AL.OWN_CAP = on
-	AL.BOOK_DISCOUNT = on
 	AL.BLADE_RAIN = on
 	AL.MASTERY_CLAMP = on
 	AL.REDIRECT = on

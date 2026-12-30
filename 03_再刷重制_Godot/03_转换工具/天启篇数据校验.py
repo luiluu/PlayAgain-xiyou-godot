@@ -799,9 +799,7 @@ class AffixText:
             if k in a:
                 f['cap'] = num_text(a[k])
         if key == 'lifesteal':
-            dl = _load_opt('damage_ledger.json') or {}
-            cast_cap = dl.get('split_caps', {}).get('affix_defaults', {}).get('lifesteal_per_cast_pct', 20)
-            f['cast_cap'] = num_text(cast_cap)
+            f['later'] = '25'  # T978：同 XTianqiAffixBattle.STEAL_EFF.later
         if 'rate' in a.get('condition', {}):
             f['rate'] = num_text(a['condition']['rate'])
         if 'turns' in a:
@@ -951,7 +949,9 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
     ls_dt = x.detail('lifesteal', 4, 'perfect')
-    check('吸血写出每段 10% 与单次施放合计 20% 上限', '每段至多回复最大生命的 10%' in ls_dt and '单次施放合计至多回复最大生命的 20%' in ls_dt, ls_dt)
+    check('吸血写出每段 10% 上限、后续段 25%、群体三分之一（T978）', all(w in ls_dt for w in ('至多回复最大生命的 10%', '普攻首段全额', '按 25%', '群体再按三分之一')), ls_dt)
+    for v, w in (('zhan', '战技回响'), ('mo', '魔法回响')):  # T978：再释放拆成两种回响
+        check('回响短行 ' + w, x.line('recast', 4, 'perfect', {'variant': v}).endswith(w + ' +15%'), x.line('recast', 4, 'perfect', {'variant': v}))
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
     check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
@@ -1523,8 +1523,12 @@ def skill_rework_rules(table: dict) -> list:
     al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
     pos = lambda v, hi: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi
     if al is not None:
-        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
-            bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
+        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('ramp_max_pct'), 100)):
+            bad.append('attack_line 的 lianji_pct 要 1～200、ramp_max_pct 要 1～100 的整数')
+        pool = al.get('gear_pool')  # T977 装备池优先级表
+        if not isinstance(pool, list) or not all(isinstance(g, list) and len(g) == 2 and pos(g[1], 200) for g in pool) \
+                or sorted(g[0] for g in pool) != ['bone', 'combo', 'seal', 'trait', 'zhanfeng', 'zhihu']:
+            bad.append('attack_line/gear_pool（T977）要 [[来源, 1～200 整数], …]，trait、combo、zhihu、bone、zhanfeng、seal 各一条：%r' % (pool,))
         rp = al.get('replace', {})
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
@@ -4523,7 +4527,7 @@ def ledger_phase4_rules(table: dict, balance: dict = None) -> list:
                 bad.append('split_caps.def_ignore 无视防御合计上限须为 40%%/杰作 45%%（21②）：%s' % di)
         ad = sc.get('affix_def', {})
         if isinstance(ad, dict):
-            if ad.get('damage_reduction_pct') != 25 or ad.get('element_resist_pct') != 40 or ad.get('hrg_pct') != 15 or ad.get('lifesteal_per_cast_pct') != 20 or ad.get('offense_uncapped') is not True:
+            if ad.get('damage_reduction_pct') != 25 or ad.get('element_resist_pct') != 40 or ad.get('hrg_pct') != 15 or 'lifesteal_per_cast_pct' in ad or ad.get('offense_uncapped') is not True:
                 bad.append('split_caps.affix_def 数值须对齐 v0.16 六.4／九.8：%s' % ad)
         imm = sc.get('immunity_fold', {})
         if isinstance(imm, dict):
@@ -8069,9 +8073,65 @@ def actor_names_leftover_rules(table: dict, rework) -> list:
     return bad
 
 
-def skill_overrides_rules(table: dict) -> list:
-    """E3 影子表字段和查找键。战斗层的判档与生效守卫由 E1 接线。"""
+_SKILL_OVR_DB_CACHE = {}
+
+
+def _skill_ovr_load_db(db_dir: Path | None):
+    """按需加载 Skills.json、Enemies.json 与 enemy_line.json 认档规则（云端无生成库时返回 None）。"""
+    d = db_dir or DB_DIR
+    key = str(d)
+    if key in _SKILL_OVR_DB_CACHE:
+        return _SKILL_OVR_DB_CACHE[key]
+    sk_p, en_p = d / 'Skills.json', d / 'Enemies.json'
+    skills = json.loads(sk_p.read_text(encoding='utf-8')) if sk_p.is_file() else None
+    enemies = json.loads(en_p.read_text(encoding='utf-8')) if en_p.is_file() else None
+    el_p = DATA_DIR / 'enemy_line.json'
+    el = json.loads(el_p.read_text(encoding='utf-8')) if el_p.is_file() else None
+    _SKILL_OVR_DB_CACHE[key] = (skills, enemies, el)
+    return _SKILL_OVR_DB_CACHE[key]
+
+
+def _enemy_tier_from_name(name: str, el: dict | None) -> str:
+    """按 enemy_line.json prefixes/priority 认档（与 XTianqiEnemyLine.tier_of_name 同口径）。"""
+    if not isinstance(el, dict):
+        return ''
+    pre = el.get('prefixes') or {}
+    pri = el.get('priority') or []
+    best = ''
+    for tag in re.findall(r'【([^】]+)】', name):
+        t = pre.get(tag)
+        if not t:
+            continue
+        if not best or (t in pri and best in pri and pri.index(t) < pri.index(best)):
+            best = t
+    return best or 'minion'
+
+
+def skill_overrides_pending_field_counts(table: dict) -> tuple:
+    """统计 skill_overrides.json 中带 pending_fields 的行数及各字段条数：(行数, {字段名: 条数})。"""
+    row_cnt = 0
+    by_field = {}
+    for buckets in (table.get('by_enemy') or {}, table.get('by_battle_grade') or {}, {'': table.get('default') or {}}):
+        for rows in buckets.values():
+            if isinstance(rows, dict):
+                for row in rows.values():
+                    if isinstance(row, dict) and isinstance(row.get('pending_fields'), list) and row['pending_fields']:
+                        row_cnt += 1
+                        for f in row['pending_fields']:
+                            by_field[f] = by_field.get(f, 0) + 1
+    return row_cnt, by_field
+
+
+def skill_overrides_rules(table: dict, db_dir: Path | None = None) -> list:
+    """E3 影子表字段和查找键。战斗层的判档与生效守卫由 E1/T993 接线。"""
     bad, check = _checker()
+    top_allow = {
+        'version', 'mode', 'scope', 'fallback', 'source', 'schema_doc', 'action_overrides',
+        'by_enemy', 'by_battle_grade', 'default', 'review_reasons', 'review_queue',
+        'special_cases', 'gojo_trials', 'summon_samples',
+    }
+    extra_top = set(table) - top_allow
+    check('top_keys', not extra_top, '顶层存在未知字段：%s' % sorted(extra_top))
     check('version', type(table.get('version')) is int and table['version'] == 1, '须为 1')
     check('mode', table.get('mode') == 'shadow', 'E3 只认影子')
     check('scope', table.get('scope') == {
@@ -8081,12 +8141,61 @@ def skill_overrides_rules(table: dict) -> list:
         'on_miss': 'warn_and_keep_original', 'on_pending': 'review_and_keep_original',
     }, '缺行和待判须保留原式')
 
+    sdoc = table.get('schema_doc')
+    pf_rule_text = 'pending_fields 里列的字段沿用原招，其余字段照常生效，并计数'
+    check('schema_doc', isinstance(sdoc, dict)
+          and isinstance(sdoc.get('summary'), str) and bool(sdoc['summary'].strip())
+          and isinstance(sdoc.get('lookup_order'), list) and len(sdoc['lookup_order']) == 3
+          and sdoc.get('pending_fields_rule') == pf_rule_text
+          and isinstance(sdoc.get('fields'), dict) and pf_rule_text in str(sdoc['fields'].get('pending_fields', ''))
+          and isinstance(sdoc.get('minimal_example'), dict) and bool(sdoc['minimal_example']),
+          '表头须含完整 schema_doc 字段说明、pending_fields 统一读法与最小例子（T994/T993 对齐）')
+
+    skills_db, enemies_db, el_tbl = _skill_ovr_load_db(db_dir)
     default = table['default']
     check('default.1', default.get('1', {}).get('role') == 'attack', '普攻缺失')
     grades = {'minion', 'uncommon', 'rare', 'elite', 'boss', 'unseen', 'abyss',
               'guardian', 'outer_boss', 'horseman'}
     power = {'attack': 100, 'minor': 150, 'major': 250, 'finisher': 400}
+
+    # 白名单键集合（防止字段名拼错或回流已废除的 needs_base_line）
+    row_allow = {
+        'kind', 'role', 'stat', 'power_pct', 'target', 'side_effects', 'telegraph', 'segments',
+        'modifier', 'hp', 'heal', 'resource', 'removed_formula_inputs', 'decision_ref',
+        'design_change', 'live_tianqi_ref', 'resolution_note', 'guardian_floor', 'focus_ref',
+        'tuning_status', 'tuning_note', 'enrage_warning', 'reason', 'pending_fields', 'cost_override',
+    }
+    tgt_allow = {'scope', 'mode', 'group_pct', 'random_can_repeat', 'seq_enemies_as',
+                 'mixed_tail_scope', 'mixed_tail_once_per_cast'}
+    seg_allow = {'mode', 'count', 'conditional_extra_segments'}
+    ces_allow = {'condition', 'state_id', 'extra_count', 'max_total_count', 'cap_basis', 'per_segment_basis'}
+    ces_cond_allow = {'target_has_state', 'target_agi_lt_user'}
+    side_allow = {'preserve_original', 'lifesteal_cap', 'dot', 'resource_drain',
+                  'resource_drain_review', 'instant_death_review', 'strip_seq_fixed_hp', 'ignore_change_to'}
+    hp_direct_allow = {'basis', 'rate_pct', 'scope', 'once_per_cast'}
+    hp_mech_allow = {'basis', 'rate_pct', 'cap_per_target_cast_pct', 'nonlethal', 'route'}
+    cost_allow = {'mp', 'tp'}
+    pf_allow = {'power_pct', 'heal.pct', 'side_effects.lifesteal_cap.pct'}
+
+    # T994 实测核定的 8 个自伤重定向招白名单（非白名单招不得乱标 seq_enemies_as）
+    seq_enemies_exact = {
+        '263': 'actors', '3967': 'actors', '4332': 'actors',
+        '2428': 'target', '2429': 'target', '2432': 'target',
+        '10505': 'target', '10015': 'target',
+    }
+    # T994 核定的 6 个余波招（均为 1 主段 + 1 全体余波 = 2 段，余波整招只打一次）
+    tail_aoe_skills = ('263', '874', '3967', '4034', '4186', '4332')
+    # T994 核定的 5 个条件追加段招：(condition, state_id, base_count, extra_count, max_total_count)
+    cond_seg_exact = {
+        '754': ('target_has_state', 20, 1, 2, 3),
+        '756': ('target_has_state', 20, 1, 2, 3),
+        '758': ('target_has_state', 20, 1, 2, 3),
+        '760': ('target_has_state', 20, 1, 2, 3),
+        '2121': ('target_agi_lt_user', None, 2, 1, 3),
+    }
+
     review = {}
+    pending_locs = []
     for level, buckets in (
         ('by_enemy', table['by_enemy']), ('by_battle_grade', table['by_battle_grade']),
         ('default', {'': default}),
@@ -8100,31 +8209,98 @@ def skill_overrides_rules(table: dict) -> list:
                 loc = '.'.join(filter(None, (level, key, skill)))
                 check(loc, re.fullmatch(r'[1-9][0-9]*', skill) is not None and skill in default,
                       '招式键须为清单内的正整数串')
+                extra_rk = set(row) - row_allow
+                check(loc + '.keys', not extra_rk, '招式行含未知/已废除字段：%s' % sorted(extra_rk))
+
                 target = row['target']
+                extra_tk = set(target) - tgt_allow
+                check(loc + '.target.keys', not extra_tk, 'target 含未知字段：%s' % sorted(extra_tk))
                 scope = target['scope']
                 grouped = scope in (2, 4, 5, 6)
+                t_mode = target['mode']
+                rcr = target['random_can_repeat']
+                rcr_ok = (rcr is (scope in (4, 5, 6))) if t_mode == 'original' else (
+                    type(rcr) is bool and (not rcr or scope in (4, 5, 6))
+                )
                 check(loc, _is_int(scope) and 0 <= scope <= 11
-                      and target['mode'] in ('original', 'override')
+                      and t_mode in ('original', 'override')
                       and _is_int(target['group_pct']) and target['group_pct'] == (60 if grouped else 100)
-                      and target['random_can_repeat'] is (scope in (4, 5, 6)), '目标须符合档值口径')
+                      and rcr_ok, '目标须符合档值口径')
+                if t_mode == 'original' and isinstance(skills_db, list):
+                    sid_i = int(skill)
+                    if 0 <= sid_i < len(skills_db) and isinstance(skills_db[sid_i], dict):
+                        db_scope = skills_db[sid_i].get('scope')
+                        check(loc + '.target.db_scope', scope == db_scope,
+                              f'mode=original 时 target.scope={scope} 与 Skills.json scope={db_scope} 不符')
+                if 'seq_enemies_as' in target:
+                    check(loc + '.target.seq_enemies_as',
+                          target['seq_enemies_as'] in ('target', 'actors')
+                          and row.get('design_change') is True
+                          and isinstance(row.get('live_tianqi_ref'), str) and bool(row['live_tianqi_ref'].strip()),
+                          'seq_enemies_as 只能是 target/actors，且须标 design_change=true 与 live_tianqi_ref')
+                    check(loc + '.target.seq_enemies_as_allowlist',
+                          skill in seq_enemies_exact and target['seq_enemies_as'] == seq_enemies_exact[skill],
+                          f'招 {skill} 不在实测自伤重定向白名单或方向不符（只允许已实测确实打自己的 8 招）')
+                if 'mixed_tail_scope' in target:
+                    check(loc + '.target.mixed_tail_scope',
+                          _is_int(target['mixed_tail_scope']) and target['mixed_tail_scope'] == 2
+                          and target.get('mixed_tail_once_per_cast') is True,
+                          'mixed_tail_scope 须为整数 2 且配 mixed_tail_once_per_cast=true（余波整招只打一次）')
+                elif 'mixed_tail_once_per_cast' in target:
+                    check(loc + '.target.mixed_tail_once_per_cast', False,
+                          'mixed_tail_once_per_cast 只能与 mixed_tail_scope=2 同用')
+
                 side = row['side_effects']
+                extra_sk = set(side) - side_allow
+                check(loc + '.side_effects.keys', not extra_sk, 'side_effects 含未知字段：%s' % sorted(extra_sk))
                 check(loc, side.get('preserve_original') is True, '须显式保留原副作用')
+                if 'strip_seq_fixed_hp' in side:
+                    check(loc + '.side_effects.strip_seq_fixed_hp', type(side['strip_seq_fixed_hp']) is bool,
+                          'strip_seq_fixed_hp 须为布尔')
+                if 'ignore_change_to' in side:
+                    check(loc + '.side_effects.ignore_change_to', type(side['ignore_change_to']) is bool,
+                          'ignore_change_to 须为布尔')
                 if 'lifesteal_cap' in side:
                     cap = side['lifesteal_cap']
                     amount = cap['pct']
                     check(loc, cap['basis'] == 'caster_max_hp' and cap['window'] == 'turn'
                           and (amount is None or _int_pct(amount, 0, 100)), '吸血须按每回合最大生命百分比')
+
                 segments = row['segments']
+                extra_segk = set(segments) - seg_allow
+                check(loc + '.segments.keys', not extra_segk, 'segments 含未知字段：%s' % sorted(extra_segk))
                 count = segments['count']
                 kind = row['kind']
                 role = row.get('role')
                 check(loc, kind in ('direct', 'mechanic_hp', 'mechanic_heal', 'mechanic_resource', 'keep', 'pending'), '未知行类型')
                 check(loc, segments['mode'] in ('original', 'equal')
                       and (count is None or _is_int(count) and count >= 1), '段数须为正整数或待核')
+                if 'conditional_extra_segments' in segments:
+                    ces = segments['conditional_extra_segments']
+                    ok_ces = (isinstance(ces, dict)
+                              and not (set(ces) - ces_allow)
+                              and ces.get('condition') in ces_cond_allow
+                              and _is_int(ces.get('extra_count')) and ces['extra_count'] >= 1
+                              and _is_int(count) and _is_int(ces.get('max_total_count'))
+                              and ces['max_total_count'] == count + ces['extra_count']
+                              and ces.get('cap_basis') == 'max_total_count'
+                              and ces.get('per_segment_basis') == 'max_total_count')
+                    if ok_ces and ces.get('condition') == 'target_has_state':
+                        ok_ces = _is_int(ces.get('state_id')) and ces['state_id'] >= 1
+                    elif ok_ces and 'state_id' in ces:
+                        ok_ces = _is_int(ces['state_id']) and ces['state_id'] >= 1
+                    check(loc + '.segments.conditional_extra_segments', ok_ces,
+                          '条件追加段须在已知条件白名单内、正整数 extra_count、max_total_count=count+extra_count 且 cap_basis/per_segment_basis=max_total_count')
+                if 'cost_override' in row:
+                    co = row['cost_override']
+                    ok_co = (isinstance(co, dict) and bool(co) and not (set(co) - cost_allow)
+                             and all(_is_int(v) and 0 <= v <= 9999 for v in co.values()))
+                    check(loc + '.cost_override', ok_co, 'cost_override 须为含 mp/tp 非负整数的非空对象')
                 if 'guardian_floor' in row:
                     check(loc, level == 'by_enemy' and _is_int(row['guardian_floor'])
                           and 1 <= row['guardian_floor'] <= 33, '守层者场合限制无效')
                 if kind == 'pending':
+                    pending_locs.append(loc)
                     review.setdefault(row['reason'], []).append([level, key, int(skill)])
                 if kind == 'direct':
                     check(loc, segments['mode'] == 'equal' and count is not None
@@ -8141,6 +8317,15 @@ def skill_overrides_rules(table: dict) -> list:
                         check(loc, _int_pct(modifier['target_hp_lte_pct'], 1, 100)
                               and _is_int(modifier['power_pct']) and modifier['power_pct'] > amount,
                               '条件倍率与含等号的血线须为整数')
+                    if 'hp' in row:
+                        dhp = row['hp']
+                        check(loc + '.hp', isinstance(dhp, dict)
+                              and not (set(dhp) - hp_direct_allow)
+                              and dhp.get('basis') == 'target_max_hp'
+                              and _int_pct(dhp.get('rate_pct'), 1, 25)
+                              and _is_int(dhp.get('scope')) and dhp['scope'] == 2
+                              and dhp.get('once_per_cast') is True,
+                              '直伤附加 hp 块须为 target_max_hp、1~25 整数%、scope=2、once_per_cast=true')
                 if role == 'finisher':
                     cue = row['telegraph'] or {}
                     check(loc, _is_int(cue.get('lead_turns')) and cue['lead_turns'] >= 1
@@ -8151,7 +8336,8 @@ def skill_overrides_rules(table: dict) -> list:
                 if kind == 'mechanic_hp':
                     hp = row['hp']
                     current = hp['basis'] == 'target_current_hp'
-                    check(loc, hp['basis'] in ('target_current_hp', 'target_max_hp')
+                    check(loc, not (set(hp) - hp_mech_allow)
+                          and hp['basis'] in ('target_current_hp', 'target_max_hp')
                           and _int_pct(hp['cap_per_target_cast_pct'], 1, 50 if current else 25)
                           and _int_pct(hp['rate_pct'], 1, hp['cap_per_target_cast_pct'])
                           and hp['nonlethal'] is current and hp['route'] == 'original',
@@ -8194,27 +8380,199 @@ def skill_overrides_rules(table: dict) -> list:
                 if 'live_tianqi_ref' in row:
                     check(loc + '.live_tianqi_ref', isinstance(row['live_tianqi_ref'], str) and bool(row['live_tianqi_ref'].strip()),
                           'live_tianqi_ref 须为非空字符串')
+                if 'resolution_note' in row:
+                    check(loc + '.resolution_note', isinstance(row['resolution_note'], str) and bool(row['resolution_note'].strip()),
+                          'resolution_note 须为非空字符串')
                 if 'removed_formula_inputs' in row:
                     rem = row['removed_formula_inputs']
                     check(loc + '.removed_formula_inputs', isinstance(rem, list) and len(rem) >= 1
                           and all(isinstance(x, str) and x.strip() for x in rem),
                           '移除的公式输入须为非空字符串数组')
 
+                # T994 返修1（P1-2）：pending_fields 必须与该行实际缺数（值为 null）的字段精确一致，空的不写
+                expected_pf = set()
+                if kind == 'direct' and row.get('power_pct') is None:
+                    expected_pf.add('power_pct')
+                if kind == 'mechanic_heal' and (row.get('heal') or {}).get('pct') is None:
+                    expected_pf.add('heal.pct')
+                if 'lifesteal_cap' in side and side['lifesteal_cap'].get('pct') is None:
+                    expected_pf.add('side_effects.lifesteal_cap.pct')
+                if expected_pf:
+                    pf_val = row.get('pending_fields')
+                    check(loc + '.pending_fields',
+                          isinstance(pf_val, list) and len(pf_val) == len(set(pf_val))
+                          and set(pf_val) <= pf_allow and set(pf_val) == expected_pf,
+                          f'pending_fields 须精确等于缺数字段 {sorted(expected_pf)}，当前为 {pf_val!r}')
+                else:
+                    check(loc + '.pending_fields', 'pending_fields' not in row,
+                          f'无缺数字段的已定招不得写 pending_fields（当前为 {row.get("pending_fields")!r}）')
+
+    # T994：全表 pending 必须为 0，review_queue 必须为空
+    check('pending_zero', len(pending_locs) == 0, 'T994 要求全表招式 pending 必须为 0，当前剩余 %d：%s' % (len(pending_locs), pending_locs[:10]))
     queue = table['review_queue']
-    check('review_queue', {k: sorted(v) for k, v in queue.items()} ==
+    check('review_queue', queue == {} and {k: sorted(v) for k, v in queue.items()} ==
           {k: sorted(v) for k, v in review.items()} and set(queue) <= set(table['review_reasons']),
-          '待判索引须逐行对应覆盖表')
+          '待判索引须为空且与覆盖表一致（pending 必须为 0）')
+    # special_cases 不得再留 status='pending'
+    sc = table.get('special_cases') or {}
+    for sk, sv in sc.items():
+        if isinstance(sv, dict):
+            check('special_cases.' + sk, sv.get('status') != 'pending', 'special_cases 不得留 pending')
     gojo = table['gojo_trials']
     check('gojo_trials', gojo['status'] == 'shadow_inventory_only'
           and len(gojo['skills']) == 8 and not (set(gojo['skills']) & set(default))
           and all(row.get('kind') == 'keep' for row in gojo['skills'].values()), '进阶影子八招须独立保留')
     war = table['summon_samples']['war_reinforcement']
     check('summon_samples', war['guard'] == 'XTianqi.active' and war['spawn']['damage'] is False
-          and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'pending'
-          and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账')
-    # 30～33 层守层者变身二阶段（XGuardianRework.transform_after 保留原层身份）：
-    # F30/F32/F33 集火 3798 保持 D248 7 段；F31 929/3801 依 D438 改全体大招 4 段（不再作单体集火）
+          and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'keep'
+          and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账且归 keep（第 10 档不进统一线）')
+
+    # T994：选招倾向覆盖表 action_overrides 校验（含 Enemies.json 真实技能/原评分/认档交叉核对）
+    ao = table.get('action_overrides')
+    check('action_overrides', isinstance(ao, dict) and bool(ao), '缺顶层 action_overrides（软招名单选招倾向）')
+    if isinstance(ao, dict):
+        regular_tiers = {'minion', 'uncommon', 'rare'}
+        heavy_tiers = {'elite', 'boss', 'unseen', 'abyss', 'guardian', 'outer_boss'}
+        ao_allow = {'enemy_name', 'tier', 'max_actions', 'ratings', 'extra_actions', 'extra_actions_note'}
+        rat_allow = {'orig_rating', 'new_rating', 'reason'}
+        for eid, entry in ao.items():
+            aloc = f'action_overrides.{eid}'
+            if not isinstance(entry, dict):
+                check(aloc, False, '须为对象')
+                continue
+            extra_ak = set(entry) - ao_allow
+            check(aloc + '.keys', not extra_ak, 'action_overrides 条目含未知/已废除字段：%s' % sorted(extra_ak))
+            tier = entry.get('tier')
+            max_act = entry.get('max_actions')
+            cap_limit = 1 if tier in regular_tiers else (2 if tier in heavy_tiers else 0)
+            check(aloc, re.fullmatch(r'[1-9][0-9]*', eid) is not None
+                  and isinstance(entry.get('enemy_name'), str) and bool(entry['enemy_name'].strip())
+                  and cap_limit > 0 and _is_int(max_act) and 1 <= max_act <= cap_limit,
+                  '敌人号、档位与最大行动数无效（常规小怪≤1动、精英/首领/深渊≤2动）')
+            db_enemy = None
+            if isinstance(enemies_db, list) and re.fullmatch(r'[1-9][0-9]*', eid):
+                ei = int(eid)
+                if 0 <= ei < len(enemies_db) and isinstance(enemies_db[ei], dict):
+                    db_enemy = enemies_db[ei]
+                check(aloc + '.db_enemy', db_enemy is not None, f'Enemies.json 不存在敌人 {eid}')
+                if db_enemy is not None:
+                    check(aloc + '.db_name', entry.get('enemy_name') == db_enemy.get('name'),
+                          f'enemy_name 与 Enemies.json 不符：{entry.get("enemy_name")!r} != {db_enemy.get("name")!r}')
+                    db_tier = _enemy_tier_from_name(str(db_enemy.get('name', '')), el_tbl)
+                    if db_tier:
+                        check(aloc + '.db_tier', tier == db_tier,
+                              f'tier={tier} 与怪物名「{db_enemy.get("name")}」认档 {db_tier} 不符（不得篡改档位绕过行动数上限）')
+            ratings = entry.get('ratings')
+            check(aloc + '.ratings', isinstance(ratings, dict) and bool(ratings),
+                  'ratings 须为非空字典（无评分改动的怪不进 action_overrides）')
+            if isinstance(ratings, dict):
+                db_act_ratings = {}
+                if db_enemy is not None:
+                    for act in db_enemy.get('actions') or []:
+                        db_act_ratings.setdefault(str(act.get('skillId')), set()).add(act.get('rating'))
+                for rsid, rrow in ratings.items():
+                    rloc = f'{aloc}.ratings.{rsid}'
+                    ok_r = (re.fullmatch(r'[1-9][0-9]*', rsid) is not None and isinstance(rrow, dict)
+                            and not (set(rrow) - rat_allow)
+                            and _is_int(rrow.get('orig_rating')) and 1 <= rrow['orig_rating'] <= 9
+                            and _is_int(rrow.get('new_rating')) and 1 <= rrow['new_rating'] <= 9
+                            and rrow['orig_rating'] != rrow['new_rating']
+                            and isinstance(rrow.get('reason'), str) and bool(rrow['reason'].strip()))
+                    check(rloc, ok_r, '评分覆盖须含正整数技能号、1~9 原/新评分（不同）与非空 reason')
+                    if db_enemy is not None:
+                        check(rloc + '.db_action', rsid in db_act_ratings,
+                              f'E{eid} 行动表不含技能 {rsid}')
+                        if rsid in db_act_ratings:
+                            check(rloc + '.db_orig_rating', rrow.get('orig_rating') in db_act_ratings[rsid],
+                                  f'E{eid} 技能 {rsid} orig_rating={rrow.get("orig_rating")} 与 Enemies.json 实际评分 {sorted(db_act_ratings[rsid])} 不符')
+            ea = entry.get('extra_actions')
+            check(aloc + '.extra_actions', ea is None or (_is_int(ea) and ea >= 0 and _is_int(max_act) and 1 + ea <= max_act),
+                  'extra_actions 须为 null 或不超过 max_actions-1 的非负整数')
+            if 'extra_actions_note' in entry:
+                check(aloc + '.extra_actions_note', isinstance(entry['extra_actions_note'], str) and bool(entry['extra_actions_note'].strip()),
+                      'extra_actions_note 须为非空字符串')
+
+    # T994 专项守卫：关键招式不得缺行、8 自伤重定向、6 余波（含 4332 独占口径）、5 条件追加段、雷劫 4 招、六耳猕猴喷火不耗 TP
+    required_default = (
+        set(seq_enemies_exact) | set(tail_aoe_skills) | set(cond_seg_exact)
+        | {'8079', '8080', '8081', '8084', '10556', '10015', '10016', '5746', '8202', '8206', '3562', '3802', '10613', '10614'}
+    )
+    for sid in sorted(required_default, key=int):
+        check(f'default.{sid}.required', sid in default, f'T994 关键招式 default.{sid} 缺失')
+
+    for sid, expect_dir in seq_enemies_exact.items():
+        row = default.get(sid) or {}
+        check(f'default.{sid}.seq_enemies_as_guard',
+              (row.get('target') or {}).get('seq_enemies_as') == expect_dir and row.get('design_change') is True,
+              f'自伤招 default.{sid} 须保留 seq_enemies_as={expect_dir!r} 与 design_change=true')
+
+    for sid in tail_aoe_skills:
+        row = default.get(sid) or {}
+        tgt_r = row.get('target') or {}
+        seg_r = row.get('segments') or {}
+        check(f'default.{sid}.tail_guard',
+              tgt_r.get('mixed_tail_scope') == 2 and tgt_r.get('mixed_tail_once_per_cast') is True
+              and seg_r.get('mode') == 'equal' and seg_r.get('count') == 2,
+              f'余波招 default.{sid} 须保持 mixed_tail_scope=2、mixed_tail_once_per_cast=true 且 segments.count=2')
+    r4332 = default.get('4332') or {}
+    t4332 = r4332.get('target') or {}
+    check('default.4332.no_repeat_tail_once',
+          t4332.get('scope') == 4 and t4332.get('mode') == 'override'
+          and t4332.get('random_can_repeat') is False
+          and t4332.get('mixed_tail_scope') == 2 and t4332.get('mixed_tail_once_per_cast') is True
+          and (r4332.get('segments') or {}).get('count') == 2,
+          '4332 恶·如来须为随机不重复选 2 人（random_can_repeat=false）、余波整招只打一次、segments.count=2')
+
+    for sid, (expect_cond, expect_stid, expect_base, expect_extra, expect_max) in cond_seg_exact.items():
+        row = default.get(sid) or {}
+        seg_r = row.get('segments') or {}
+        ces = seg_r.get('conditional_extra_segments') or {}
+        check(f'default.{sid}.conditional_guard',
+              seg_r.get('count') == expect_base
+              and ces.get('condition') == expect_cond
+              and (expect_stid is None or ces.get('state_id') == expect_stid)
+              and ces.get('extra_count') == expect_extra
+              and ces.get('max_total_count') == expect_max
+              and ces.get('cap_basis') == 'max_total_count'
+              and ces.get('per_segment_basis') == 'max_total_count',
+              f'条件追加段招 default.{sid} 须保留 {expect_cond}/{expect_base}+{expect_extra}={expect_max} 与 max_total_count 口径')
+
+    # 雷劫 8079/8080/8084 一次扣 10%、8081/8084 清零序列固定扣血、2121 禁用敌方 ChangeTo
+    for sid, expect_seg in (('8079', 2), ('8080', 1), ('8084', 1)):
+        row = default.get(sid) or {}
+        dhp = row.get('hp') or {}
+        check(f'default.{sid}.hp_once', row.get('kind') == 'direct'
+              and (row.get('segments') or {}).get('count') == expect_seg
+              and dhp.get('basis') == 'target_max_hp'
+              and dhp.get('rate_pct') == 10 and dhp.get('scope') == 2 and dhp.get('once_per_cast') is True,
+              f'雷劫 {sid} 须带直伤（{expect_seg} 段）＋全队只扣一次 10% 最大生命（说明.md:114）')
+    for sid in ('8081', '8084'):
+        check(f'default.{sid}.strip_seq_fixed_hp',
+              (default.get(sid) or {}).get('kind') == 'direct'
+              and (default.get(sid) or {}).get('side_effects', {}).get('strip_seq_fixed_hp') is True,
+              f'{sid} 须标记 strip_seq_fixed_hp=true 清零序列固定扣血')
+    check('default.2121.ignore_change_to',
+          (default.get('2121') or {}).get('kind') == 'direct'
+          and (default.get('2121') or {}).get('side_effects', {}).get('ignore_change_to') is True,
+          '2121 飞龙剑诀须标记 ignore_change_to=true 防敌方变形成 5310')
+
+    # P2-2：六耳猕猴 E359 喷火(1902) 在启封里不再耗 TP
     by_enemy = table['by_enemy']
+    r359_1902 = (by_enemy.get('359') or {}).get('1902') or {}
+    check('by_enemy.359.1902.tp_free',
+          r359_1902.get('kind') == 'direct' and (r359_1902.get('cost_override') or {}).get('tp') == 0,
+          '六耳猕猴 E359 喷火(1902) 须在 by_enemy.359.1902 设 cost_override.tp=0（不改公共行 default.1902）')
+    # T994：24 层 527/3562 与 27 层 531/3802 照 D438 改全体（不再作单体集火）
+    for eid, sid, expect_role in (('527', '3562', 'major'), ('531', '3802', 'minor')):
+        row = (by_enemy.get(eid) or {}).get(sid) or {}
+        tgt_r = row.get('target') or {}
+        seg_r = row.get('segments') or {}
+        check(f'by_enemy.{eid}.{sid}',
+              row.get('kind') == 'direct' and row.get('role') == expect_role
+              and row.get('decision_ref') == 'D438'
+              and tgt_r.get('scope') == 2 and tgt_r.get('mode') == 'override'
+              and seg_r.get('mode') == 'equal' and seg_r.get('count') == 1,
+              f'D438 守层者 {eid}/{sid} 须为全体 1 段 {expect_role}')
     for eid, sid, fl, expect_kind, expect_role, expect_reason, expect_seg_mode, expect_seg_count in (
         ('538', '3798', 30, 'direct', 'focus', None, 'equal', 7),
         ('929', '3798', 32, 'direct', 'focus', None, 'equal', 7),
@@ -8268,6 +8626,24 @@ def skill_overrides_rules(table: dict) -> list:
             f'D437 守层者多段招 {sid} 须保持 major 250 并标 tuning_status=待复量定（等 T687 复量和定 K 后量出）',
         )
     return bad
+
+
+def check_skill_overrides(_args) -> bool:
+    path = DATA_DIR / 'skill_overrides.json'
+    if not path.is_file():
+        print('跳过：没有 skill_overrides.json')
+        return True
+    table = json.loads(path.read_text(encoding='utf-8'))
+    bad = skill_overrides_rules(table)
+    row_n, by_f = skill_overrides_pending_field_counts(table)
+    detail = '，'.join(f'{k}={by_f[k]}' for k in sorted(by_f))
+    if bad:
+        for b in bad:
+            print('  ' + b)
+        print('skill_overrides.json 规则自检：%d 项不过（pending_fields 行=%d：%s）' % (len(bad), row_n, detail))
+        return False
+    print('skill_overrides.json 规则自检：通过（pending=0，pending_fields 行=%d：%s）' % (row_n, detail))
+    return True
 
 
 # ---- 启封占位角色（事项 116，Kyo 11-29；core/tianqi_placeholders.gd XTianqiPlaceholders） ----
@@ -8858,7 +9234,7 @@ CHECKS = [
     ('seq_phase', check_seq_phase),
     ('seq_states', check_seq_states),
     ('turns_tick', check_turns_tick),
-    ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
+    ('skill_overrides', check_skill_overrides),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('resist_base', lambda _args: _run_table('resist_base.json', resist_base_rules)),
     ('damage_kinds', lambda _args: _run_table('damage_kinds.json', damage_kinds_rules)),

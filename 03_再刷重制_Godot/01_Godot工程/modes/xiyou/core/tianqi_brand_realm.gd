@@ -43,7 +43,6 @@ static var LIANJI_INDEPENDENT_T791 := true
 static var YINGYUAN_ONCE_T791 := true
 
 static var _boss_re_c: RegEx
-static var _lianji_depth := 0
 static var _daofa_strip_re1: RegEx
 static var _daofa_strip_re2: RegEx
 static var _daofa_strip_atkst_re: RegEx
@@ -833,10 +832,7 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		return v
 	var line := ""
 	if tag == "daofa:lianji":
-		var ef_lj := daofa_effect("lianji")
-		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
-		var hits := int(ef_lj.get("extra_hits", 1))
-		line = XTianqiAttackLine.lianji_text(a) if XTianqiAttackLine.LIANJI else "普攻 %d%% 概率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 概率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
+		line = XTianqiAttackLine.lianji_text(a)
 	elif tag == "daofa:fenshen":
 		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
 		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
@@ -998,54 +994,6 @@ static func hufa_guard_for(logic, u, skill: Dictionary, t):
 			c[DAOFA_HUFA][m] = int(c[DAOFA_HUFA].get(m, 0)) + 1
 			return m
 	return t
-
-
-## 3C 道法·连击（暂定数）：普攻 chance_pct%（真形前 50%、问天 +30%）追加 extra_hits 击；T791 起独立判定、不占多动预算（LIANJI_INDEPENDENT_T791 关则仍受 take_extra 约束）
-static func lianji_followup(logic, u, skill, target) -> Array:
-	if XTianqiAttackLine.LIANJI:
-		return []  # T863：连击改成普攻攻击次数 +1（XTianqiAttackLine）
-	if logic == null or not daofa_on(logic.state) or _lianji_depth > 0:
-		return []
-	if not (u is XActor) or not u.is_alive() or logic.is_over() or not (skill is Dictionary) or skill.is_empty() or XBattleLogic.is_item(skill):
-		return []
-	if not u.is_attack(skill) or not has_tianqi_daofa(u, "lianji", logic.state):
-		return []
-	var ef := daofa_effect("lianji")
-	var hits := int(ef.get("extra_hits", 1))
-	if hits <= 0:
-		return []
-	var pct := daofa_effective_pct(u, "lianji", int(ef.get("chance_pct", 25)), logic.state)
-	if pct <= 0 or logic._float("tianqi_daofa_lianji") * 100.0 >= float(pct):
-		return []
-	if not LIANJI_INDEPENDENT_T791 and not XTianqiLedger.take_extra(logic, u, "daofa.lianji", true):
-		return []
-	var t = target if (target is XEnemy and target.is_alive() and not target.hidden) else null
-	if t == null:
-		for e in logic.enemies:
-			if e.is_alive() and not e.hidden:
-				t = e
-				break
-	if t == null:
-		return []
-	_lianji_depth += 1
-	var atk: Dictionary = u.attack_skill()
-	var logs := [{"type": "action", "user": u, "skill": atk, "views": logic.views()}]
-	for _hi in range(hits):
-		if not u.is_alive() or logic.is_over():
-			break
-		if t == null or not t.is_alive() or t.hidden:
-			t = null
-			for e in logic.enemies:
-				if e.is_alive() and not e.hidden:
-					t = e
-					break
-		if t == null:
-			break
-		var r: Dictionary = logic.apply(u, atk, t)
-		r["daofa_lianji"] = true
-		logs.append_array(logic.mark_views([r]))
-	_lianji_depth -= 1
-	return logs
 
 
 ## 3C 道法·灵台（暂定数）：战斗结束按比例（真形前 15%、全额 30%、问天 39%）保留当前 TP（上限 50）带入下一场
@@ -1279,7 +1227,7 @@ static func daofa_pick_page(s: XState, a: XActor, slot_r: int) -> Dictionary:
 		var ks := str(k)
 		var def := daofa_def(ks)
 		var nxt := {"page": "daofa_spec_tq", "id": a.actor_id, "r": slot_r, "k": ks, "p": 0} if (ks == "benming" or ks == "linggen") else {"page": "daofa_set_tq", "id": a.actor_id, "r": slot_r, "k": ks, "v": 0, "m": ""}
-		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), XTianqiAttackLine.LIANJI_DESC if ks == "lianji" and XTianqiAttackLine.LIANJI else str(def.get("desc", ""))], "next": nxt})
+		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), XTianqiAttackLine.LIANJI_DESC if ks == "lianji" else str(def.get("desc", ""))], "next": nxt})
 	opts.append({"label": "稍后再选", "next": {"page": "actor", "id": a.actor_id}})
 	return {"lines": ["\\C[6]%s\\C[0]「%s」悟道法（%d 选 1，选定后不可重选）" % [a.display_name(), XTianqiBrand.stage_name(slot_r), (roll.get("choices", []) as Array).size()],
 		"本次候选已锁定，返回或读档不变。"], "options": opts}

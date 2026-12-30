@@ -42,6 +42,8 @@ static func apply(s: XState, gear: Dictionary, item_id: int) -> bool:
 
 static func apply_effects(gear: Dictionary, item: Dictionary, randomize := true, owner: XState = null) -> void:
 	var data := rule(item)
+	var st := owner if owner != null else XState.current
+	var locked := XTianqi.active(st) and XItemMarks.is_locked(st, gear)
 	gear.upgradeSlots = int(gear.get("upgradeSlots",6)) - int(data.cost)
 	gear.originalUpgradeSlots = int(gear.get("originalUpgradeSlots",6))
 	gear.boostCount = int(gear.get("boostCount",0)) + int(data.boost)
@@ -85,3 +87,5 @@ static func apply_effects(gear: Dictionary, item: Dictionary, randomize := true,
 	XRunewords.check(gear)
 	var name := str(gear.get("runewordName",""))+str(gear.get("baseName",gear.name))
 	gear.name = name + (" (+%d)" % int(gear.boostCount) if int(gear.boostCount) > 0 else "")
+	if locked and not XItemMarks.is_locked(st, gear):
+		XItemMarks.toggle_lock(st, gear)  # T988 启封：上面按本名重写名字会把「[锁定]」写没；西游档照原版

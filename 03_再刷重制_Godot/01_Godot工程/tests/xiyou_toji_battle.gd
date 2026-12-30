@@ -412,7 +412,7 @@ func _local_switch_return() -> void:
 	check("local_return.rollback", int(ai._choose().get("skill", {}).get("id", 0)) == back)
 	XSmartAI.TOJI_SWITCH_HYSTERESIS = true
 	logic.state.flags.tianqi = {"rules": 1}
-	check("local_return.tianqi", int(ai._choose().get("skill", {}).get("id", 0)) == back)
+	check("local_return.tianqi", int(ai._choose().get("skill", {}).get("id", 0)) == attack)  # T990：启封同步启用防回切滞回，不再空转切回 back
 	logic.state.flags.erase("tianqi")
 	ai.back_score = 150.0
 	check("local_return.strong", int(ai._choose().get("skill", {}).get("id", 0)) == back)

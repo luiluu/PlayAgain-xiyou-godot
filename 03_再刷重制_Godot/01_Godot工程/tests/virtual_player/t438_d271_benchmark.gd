@@ -661,7 +661,12 @@ static func _changes_dummy_defense(item: Dictionary) -> bool:
 
 
 static func _pick_db_item(a: XActor, et: int, role: String, w: Dictionary, min_req: int, max_req: int, min_grade: int, max_grade: int, inst_id: String, neutral_dummy := false) -> Dictionary:
+	var wt_counts := _skill_wtype_counts(a) if et == 1 else {}
 	var key := _pick_cache_key(a, et, role, w, min_req, max_req, min_grade, max_grade, neutral_dummy)
+	if not wt_counts.is_empty():
+		var wkeys := wt_counts.keys()
+		wkeys.sort()
+		key += "|wt:" + ",".join(wkeys.map(func(k): return "%d=%d" % [int(k), int(wt_counts[k])]))
 	if _pick_cache.has(key):
 		var cached_id := int(_pick_cache[key])
 		if cached_id <= 0:
@@ -671,6 +676,7 @@ static func _pick_db_item(a: XActor, et: int, role: String, w: Dictionary, min_r
 		return it
 	var best_id := 0
 	var best_score := -1.0
+	var best_wt_cnt := -1
 	for row in _db_items(et):
 		var req := int(row.req)
 		var g := int(row.grade)
@@ -684,7 +690,9 @@ static func _pick_db_item(a: XActor, et: int, role: String, w: Dictionary, min_r
 			continue
 		var p := XTianqiGear.effective_params(item)
 		var score := _role_gear_score(p, role, w, et) + float(req) * 2.0 + float(g) * 50.0
-		if score > best_score:
+		var wt_cnt := int(wt_counts.get(int(rec.get("wtypeId", 0)), 0)) if not wt_counts.is_empty() else 0
+		if wt_cnt > best_wt_cnt or (wt_cnt == best_wt_cnt and score > best_score):
+			best_wt_cnt = wt_cnt
 			best_score = score
 			best_id = int(rec.id)
 	_pick_cache[key] = best_id
@@ -705,9 +713,29 @@ static func _role_gear_score(p: Array, role: String, w: Dictionary, et: int) -> 
 	return K._wscore(p, w) + float(p[0]) * 0.05 + (float(p[3]) + float(p[5])) * 0.2
 
 
+## T990：统计角色可用伤害技（含职业特性 TRAIT_SKILL_ADD 赐予技能）对各合法武器类型的需求数（只读）；用于挑武器时优先满足主力技能，默认已达最高覆盖者保持原样
+static func _skill_wtype_counts(a: XActor) -> Dictionary:
+	var wtypes := a.traits_set(51)
+	var counts := {}
+	for rec in a.skills():
+		if rec.is_empty() or not int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
+			continue
+		var w1 := int(rec.get("requiredWtypeId1", 0))
+		var w2 := int(rec.get("requiredWtypeId2", 0))
+		if w1 <= 0 and w2 <= 0:
+			continue
+		var seen := {}
+		for wt in [w1, w2]:
+			if wt > 0 and wtypes.has(wt) and not seen.has(wt):
+				seen[wt] = true
+				counts[wt] = int(counts.get(wt, 0)) + 1
+	return counts
+
+
 static func _make_legal_qiyin_weapon(a: XActor, seal_prefer: String, lv: int, true_seal: bool, grades: Array, diff: String, qstream: XRandomStream, inst_id: String, preferred_weapon := "") -> Dictionary:
 	var wtypes := a.traits_set(51)
 	var chosen_name := ""
+	var chosen_wtype := -1
 	var chosen_seal := seal_prefer
 	var physical := a.param(2) >= a.param(4)
 	var magic_keys := ["staff", "book"]
@@ -718,16 +746,32 @@ static func _make_legal_qiyin_weapon(a: XActor, seal_prefer: String, lv: int, tr
 		if preferred_weapon != "":
 			if k == preferred_weapon:
 				chosen_name = str(t.name)
+				chosen_wtype = int(t.get("wtype_id", -1))
 				break
 			continue
 		if (not physical and magic_keys.has(k)) or (physical and not magic_keys.has(k)):
 			chosen_name = str(t.name)
+			chosen_wtype = int(t.get("wtype_id", -1))
 			break
 	if chosen_name == "" and preferred_weapon == "":
 		for t in XTianqiQiyinGear.weapon_types():
 			if wtypes.has(int(t.get("wtype_id", -1))):
 				chosen_name = str(t.name)
+				chosen_wtype = int(t.get("wtype_id", -1))
 				break
+	if preferred_weapon == "" and chosen_name != "":
+		var wt_counts := _skill_wtype_counts(a)
+		if not wt_counts.is_empty():
+			var best_cnt := int(wt_counts.get(chosen_wtype, 0))
+			for t in XTianqiQiyinGear.weapon_types():
+				var tid := int(t.get("wtype_id", -1))
+				if not wtypes.has(tid):
+					continue
+				var cnt := int(wt_counts.get(tid, 0))
+				if cnt > best_cnt:
+					best_cnt = cnt
+					chosen_name = str(t.name)
+					chosen_wtype = tid
 	if chosen_name == "":
 		return {}
 	if preferred_weapon != "":

@@ -268,7 +268,7 @@ def check_affix_table(data: dict, r: Report) -> None:
     got_tags = {tg: [a["key"] for a in aff if a["tag"] == tg and a["layer"] != "aura"] for tg in ("atk", "def")}
     r.check("攻、守标签对设计稿第 4～6 节（含 T826 recast 归攻）", got_tags == expect_tags, got_tags)
     expect_weights = {"combo": 0.3, "reaction": 0.03, "recast": 0.04}
-    r.check("稀有词条：连击 0.3、再动 0.03、再释放 0.04（T826 方案乙）",
+    r.check("稀有词条：连击 0.3、再动 0.03、回响两种合计 0.04（T826 方案乙，T978 拆两种不加权重）",
             sorted(a["key"] for a in aff if a.get("rare")) == ["combo", "reaction", "recast"]
             and all(abs(a["weight"] - expect_weights.get(a["key"], 1)) < EPS for a in aff))
 
@@ -282,10 +282,11 @@ def check_affix_table(data: dict, r: Report) -> None:
             row("reaction") == [5, 10, 15] and t.value("reaction", 3, "normal") is None
             and t.affixes["reaction"].get("slots") == ["necklace", "ring"]
             and t.affixes["reaction"].get("min_quality") == "shenhua")
-    r.check("再释放仅四阶神话 5/10/15、三阶不出（T826 方案乙）",
+    r.check("回响仅四阶神话 5/10/15、三阶不出（T826 方案乙）",
             row("recast") == [5, 10, 15] and t.value("recast", 3, "normal") is None
             and t.affixes["recast"].get("slots") == ["weapon", "offhand"]
             and t.affixes["recast"].get("min_quality") == "shenhua")
+    r.check("回响两种随机一种（T978）", [v["key"] for v in t.affixes["recast"].get("variants", [])] == ["zhan", "mo"])
     r.check("全能光环四阶 3/5/6", row("aura_versatile") == [3, 5, 6], row("aura_versatile"))
     r.check("暴怒四阶暴击 3/5/6、爆伤 6/10/12", row("aura_fury") == [3, 5, 6]
             and [t.secondary_value("aura_fury", 4, g) for g in GRADES] == [6, 10, 12])

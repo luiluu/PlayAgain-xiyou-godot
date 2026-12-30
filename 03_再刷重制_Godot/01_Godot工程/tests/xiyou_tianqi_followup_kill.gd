@@ -128,8 +128,8 @@ func _affix(a: XActor, affixes: Array) -> void:
 	a.param_refresh()
 
 
-func _x(key: String, tier := 4, grade := "normal") -> Dictionary:
-	return {"key": key, "tier": tier, "grade": grade, "extra": {}}
+func _x(key: String, tier := 4, grade := "normal", extra := {}) -> Dictionary:
+	return {"key": key, "tier": tier, "grade": grade, "extra": extra}
 
 
 func _setup(marks: Array, affixes: Array, troop := 2) -> Array:
@@ -169,7 +169,7 @@ func _recast(on: bool, uncap := false) -> Dictionary:
 	XTianqiQiyinEffects.FOLLOW_KILLS = on
 	var rc := []
 	for i in 17:
-		rc.append(_x("recast", 4, "perfect"))
+		rc.append(_x("recast", 4, "perfect", {"variant": "zhan"}))
 	rc.append(_x("harvest"))
 	var lu := _setup(_gear_set("hong", 5), rc)
 	var lg: XBattleLogic = lu[0]
@@ -368,7 +368,7 @@ func _qiyin_off_harvest() -> void:
 	XTianqiQiyinEffects.ENABLED = false
 	var rc := []
 	for i in 17:
-		rc.append(_x("recast", 4, "perfect"))
+		rc.append(_x("recast", 4, "perfect", {"variant": "zhan"}))
 	rc.append(_x("harvest"))
 	var lu := _setup(_gear_set("hong", 5), rc)
 	var lg: XBattleLogic = lu[0]
