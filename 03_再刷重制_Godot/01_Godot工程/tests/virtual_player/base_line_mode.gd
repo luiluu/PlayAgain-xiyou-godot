@@ -3,7 +3,7 @@ extends RefCounted
 ## 只由 baseline_dps.gd 的 --base 调用；不给 --base 这里一行都不跑，原来的量法不变。只量、不改任何数据。
 ##   … res://tests/virtual_player/baseline_dps.tscn -- --base --floors=22 --difficulty=jianxian --seed=1 --out=<json> [--foes=1-5] [--turns=N]
 ##
-## 标准靶：n 只同一种普通敌人（只会普攻、无闪避、无回血、无被动、元素 1 倍），生命钉到不会被一下打穿，攻压到 1，双防按本队主攻 A 和本层目标通过率 r(f) 钉。
+## 标准靶：n 只同一种普通敌人（只会普攻、无闪避、无回血、无被动、元素 1 倍，承伤只带游戏给全部敌人的仓库倍率，写进 freeze.foe_take），生命钉到不会被一下打穿，攻压到 1，双防按本队主攻 A 和本层目标通过率 r(f) 钉。
 ##   开打前逐项断言，不合格直接报错退出，不出数。我方减防之类照常生效（只在开战前钉一次）。
 ## 每回合两边生命补满；每次行动前靶子再补满。单体招一律打 1 号靶。目标回合数＝本档回合数（--turns 可改）。
 ## 只计直伤：每次行动前后靶子掉的血；回合开始／回合末的持续伤害单列 dot，不算进 H；读靶子生命的那部分，同一随机种子换一倍血再打一遍，
@@ -202,8 +202,8 @@ static func check_dummy(e, hp: float, df: int, mdf: int) -> Array:
 	for i in [1, 4, 5, 6, 7]:   # 闪避、魔闪、魔反、反击、回血
 		if absf(float(e.xparam(i))) > 1e-9:
 			bad.append("xparam%d=%s" % [i, e.xparam(i)])
-	for i in [6, 7]:   # 物理／魔法承伤率
-		if absf(float(e.sparam(i)) - 1.0) > 1e-9:
+	for i in [6, 7]:   # 物理／魔法承伤率：启封全部敌人都带开局难度的仓库倍率（现为 2 倍承伤），靶子照游戏一样带着，H 才对得上真怪掉血；除此以外不许有别的
+		if absf(float(e.sparam(i)) - e.warehouse_rate()) > 1e-9:
 			bad.append("sparam%d=%s" % [i, e.sparam(i)])
 	for el in range(1, 16):
 		if absf(float(e.element_rate(el)) - 1.0) > 1e-9:
@@ -336,7 +336,7 @@ func freeze(kit: String) -> Dictionary:
 				off["%s.%s" % [p.get_file().get_basename(), m.get_string(1)]] = v
 	for p in _files("res://modes/xiyou/tianqi_data", ".json"):
 		data.update((p + FileAccess.get_file_as_string(p)).to_utf8_buffer())
-	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit,
+	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "foe_take": float(str(XDB.plugin("Star_Warehouse").get("DCL%d" % XTianqi.NUMERIC_LEGACY, "1"))),
 		"code_md5": code.finish().hex_encode(), "data_md5": data.finish().hex_encode(), "switches_off_default": off, "rules": XTianqi.RULES_VERSION, "pool_hp": POOL_HP}
 
 
