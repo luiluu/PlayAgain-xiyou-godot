@@ -2799,6 +2799,16 @@ func open_inlay_book() -> void:
 	hud.visible = true
 
 
+## 宝珠坊（CodexOrbs.open()，T1011）：世界之眼／21 层神秘使者直接打开现成宝珠坊，关闭后回到地图
+func open_orb_shop() -> void:
+	hud.visible = false
+	var page := XOrbShop.new()
+	_add_scene_page(page)
+	await page.closed
+	page.queue_free()
+	hud.visible = true
+
+
 ## 深渊／不朽商人：CodexAbyssMerchant.openCurrent → SceneManager.push(Scene_Merchant29)，关闭后回到地图（事件等它关掉，见 XAbyssMerchant）
 func open_merchant29() -> void:
 	hud.visible = false

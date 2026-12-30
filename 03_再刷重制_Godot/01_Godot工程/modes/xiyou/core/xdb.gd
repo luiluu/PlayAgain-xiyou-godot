@@ -252,6 +252,8 @@ static func rec(name: String, id: int) -> Dictionary:
 	if id <= 0 or id >= t.size() or t[id] == null:
 		return {}
 	var out: Dictionary = t[id]
+	if name == "Armors" and XTianqiGear.touches_accessory_atype(id):
+		out = XTianqiGear.accessory_atype_rec(id, out)  # T1011 返修 1：3696/3751/3770 原为宝物类(6)，启封改为饰品类(5)
 	if name == "Actors" and XTianqiFukong.touches_actor(id):
 		out = XTianqiFukong.actor_rec(id, out)  # 天启篇芙空／咩咩子角色记录（T647，仅天启篇）
 	if name == "Actors" and XTianqiReid.touches_actor(id):

@@ -214,6 +214,28 @@ static func deleted_armor(id: int) -> bool:
 	return not r.is_empty() and not ORDER.has(int(r.get("etypeId", 0)))
 
 
+## T1011 返修 1（P2-1）：3 件在启封保留栏位（戒指 10／腰带 8）但原表防具类型仍为 6（宝物）的装备，
+## 启封下统一改为 5（饰品），令栏位、穿戴、镶嵌（护甲片／符石／神文）、掉落详情与图鉴一致；西游档或 CLEAN_DELETED=false 原样。
+const TREASURE_TO_ACCESSORY := [3696, 3751, 3770]
+static var _acc_fix_cache := {}
+
+
+static func touches_accessory_atype(id: int) -> bool:
+	return CLEAN_DELETED and TREASURE_TO_ACCESSORY.has(id) and on()
+
+
+static func accessory_atype_rec(id: int, base: Dictionary) -> Dictionary:
+	if not touches_accessory_atype(id) or base.is_empty():
+		return base
+	var hit = _acc_fix_cache.get(id)
+	if hit is Array and is_same(hit[0], base):
+		return hit[1]
+	var out: Dictionary = base.duplicate(false)
+	out["atypeId"] = 5
+	_acc_fix_cache[id] = [base, out]
+	return out
+
+
 ## Scene_Shop.prepare 外层（XShopStock.prepare_policy 调）：商品表去掉删除栏位的防具。商品 [种类 0 物品／1 武器／2 防具, 编号, 价格类型, 价格]
 static func shop_goods(goods: Array) -> Array:
 	if not CLEAN_DELETED or not on():

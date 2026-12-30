@@ -750,6 +750,10 @@ static func _statements(js: String, interp) -> Array:
 		if st == "SceneManager.push(Scene_EquipInlayBook)" and interp.host.has_method("open_inlay_book"):
 			await interp.host.open_inlay_book()
 			continue
+		# 宝珠坊（T1011）：世界之眼 Map095 EV2／21 层 Map117 EV4 神秘使者直开现成宝珠坊
+		if st == "CodexOrbs.open()" and interp.host.has_method("open_orb_shop"):
+			await interp.host.open_orb_shop()
+			continue
 		# 角色仓库（Star_ActorWarehouse，见 XActorWarehouse）：方桌大厅仓库管理员 Map4 EV8「角色仓库」
 		if st == "SceneManager.push(Star_Scene_ActorWarehouse)" and interp.host.has_method("open_actor_warehouse"):
 			await interp.host.open_actor_warehouse()

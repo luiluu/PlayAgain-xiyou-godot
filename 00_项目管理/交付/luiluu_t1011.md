@@ -1,73 +1,78 @@
 # 交付：luiluu/t1011
 
-- 车道／工作者：T1011 旧宝珠下架商店＋漏改的五组技能补齐／小A（gemini-4-neon-high）
+- 车道／工作者：T1011 旧宝珠下架商店＋漏改的五组技能补齐（含返修 1）／小A（gemini-4-neon-high）
 - 状态：可合并
 
 ## 变更记录草稿
 
-## 2026-12-30 【小A·T1011·未经审查】启封商店下架旧宝珠与宝物专用精华液、补齐漏改套装被动与同级比值专项（dev.待定）
+## 2026-12-30 【小A·T1011·未经审查】启封旧宝珠与宝物精华液全途径封堵、七处商店改造、三件装备改饰品类与漏改技能补齐（dev.待定）
 
-- **旧宝珠与已删宝物栏精华液商店下架（全途径核查与双层封堵）**：
-  - `modes/xiyou/core/tianqi_orbs.gd`：新增 `DEAD_UPGRADES := [270, 271, 272, 273, 455]` 与 `shop_goods(goods)`（`if not on(): return goods` 守卫，西游档与 `TABLE = false` 原样返回），在启封商店商品表中过滤全部 91 颗原作旧宝珠（含 5 张深渊地图 `758/759` 与 `Map095`/`Map117` 的 `441～451`）以及天启篇已删宝物栏（`armorTypes=[6]`）不可镶嵌的 5 种宝物专用精华液（`270～273` 初～特级精华液、`455` 神圣精华液，原仍在 `Map004 EV2`、`Map096 EV1`、`Map116 EV3` 出售，下架后三店其余强化石仍在售且不为空）。
-  - `modes/xiyou/core/shop_stock.gd`：`prepare_policy(goods)` 接入 `XTianqiOrbs.shop_goods(out)`。
-  - `modes/xiyou/map/map_scene.gd`、`tests/virtual_player/vp_shopper.gd`：`open_shop` 在 `prepare_policy` 前先按原始货单判 `XItemMarks.shop_orb_only(goods)`，确保 7 处纯旧宝珠商店（`Map095 EV2`、`Map117 EV4` 及 `Map110/113/141/167/168` 的 `758/759` 分支；全库 0 家地图商店有新宝珠定价口径，按派单空着并列于报告）继续触发 `XItemMarks.ORB_SHOP_TEXT` 提示并关闭，不进入空店界面。
-  - 核查全地图 `126` 事件、公共事件、宝箱、任务奖励、当铺变身卡、敌人掉落、制作配方与神秘珠鉴定：全部 91 颗旧宝珠与不可用旧镶嵌物在启封均已封堵。
+- **旧宝珠与宝物精华液全途径封堵（含返修 1 P1-1）**：
+  - `modes/xiyou/core/tianqi_orbs.gd`：新增 `DEAD_UPGRADES := [270, 271, 272, 273, 455]` 与 `shop_goods(goods)`，接入 `modes/xiyou/core/shop_stock.gd:prepare_policy`，在启封商店过滤 91 颗原作旧宝珠与 5 种宝物专用精华液（`Map004 EV2`、`Map096 EV1`、`Map116 EV3` 下架精华液后其余强化石仍在售且不为空）；西游档与 `TABLE = false` 原样。
+  - `modes/xiyou/core/tianqi_orbs.gd`、`modes/xiyou/core/treasure_map.gd`：新增 `TREASURE_SWAP` 与 `XTianqiOrbs.treasure_item_id(s, id)` 接入 `_dig`，封堵藏宝图（Spots 1～69）挖出旧宝珠 `56/57` 与精华液 `270～273`：
+    - `56/57` → `3027 神秘珠·尘封`（1～6 层最低档神秘珠，与原初级宝珠同档等价，原 2/44 份额 1:1 保留）；
+    - `270/271/272`（1000/3000/10000 金）→ 同档同价 `266/267/268`（轻/中/重型护甲片）；`273`（20000 金）→ 同档同价可用 `261 古磨刀石`（原版 `269 古代护甲片` 备注 `<Upgrade ArmorEffect>` 缺空格致不可镶嵌）；`455` 兜底 → `454 神圣护甲片`。
+  - 倒查全库 `modes/xiyou/` 全部 82 处 `gain_item(` 入口，确认商店、藏宝图、地图 `126`（78 处转宝珠残片）、敌人掉落（`dropItems`＋`_extra_drops` 共 3 条：`E34→56`、`E35→57`、`E535→2052` 全滤）、制作配方（63 条全拦）、神秘珠鉴定（`legacyShare=0`）及其他全部系统均无旧宝珠与宝物精华液漏网。
+- **七处清空旧宝珠商店改造（返修 1 第 4 条）**：
+  - `modes/xiyou/core/tianqi_orbs.gd:patch_map`、`modes/xiyou/map/map_scene.gd:open_orb_shop`、`modes/xiyou/map/mv_script.gd`：
+    - 世界之眼 `Map095 EV2`、21 层 `Map117 EV4` 神秘使者：对话改一句书面短句（「宝珠已改由副本产出，此处不再出售。要鉴定神秘珠或兑换残片，可直接进宝珠坊。」），选「购买物品」后走 `CodexOrbs.open()` 直接打开现成 `XOrbShop`。
+    - 深渊 5 图（`Map110 EV7`、`Map113 EV8`、`Map141 EV7`、`Map167 EV7`、`Map168 EV8`）克苏鲁的化身：商店 `758 → 756`（诺登的旧约被动书）、`759 → 760`（努茨的祝福被动书），沿用 23 层同名商人现成价格（58 不朽灵魂）。
+  - `modes/xiyou/map/map_scene.gd`、`tests/virtual_player/vp_shopper.gd`：`open_shop` 先按原货单判 `shop_orb_only`，兜底其余纯旧宝珠货单不进空店。
+- **三件原宝物类装备启封改为饰品类（返修 1 P2-1）**：
+  - `modes/xiyou/core/tianqi_gear.gd`、`modes/xiyou/core/xdb.gd`：核实 `3696 总兵官印`、`3751 奥数璀璨腰带`、`3770 北斗神拳腰带` 均在启封可掉可穿且全职业对饰品（5）与宝物（6）权限完全一致；通过 `XTianqiGear.accessory_atype_rec` 在 `XDB.rec("Armors", id)` 将三件在启封统一改为 `atypeId = 5`（饰品），令栏位、穿戴、镶嵌（可镶护甲片/符石/神文，不吃精华液）、掉落详情与图鉴同步一致；西游档与 `CLEAN_DELETED = false` 保持原 `6`。
 - **漏改技能补齐与全库引用核实**：
-  - `modes/xiyou/tianqi_data/skill_rework.json`：补入 4 条原 T564 漏网套装被动（均 `actor_only: true`，对应套装 14/23/188 已由 `XTianqiSuits` 模板接管不受连带，且精确扫描确认当铺变身卡 `I2495～I2520` 并未引用 `S585`，系 T1010 粗搜误中买价标签）：
-    - `S576`（套装:高阶火焰(3)）：`passiveELUP02` 45% → 10%（对齐 `S577～S584`）。
-    - `S585`（套装:圣殿骑士(3)）：`passiveELUP01..09` 全系 25% → 10%（对齐 `S816/945/946/1739`）。
-    - `S3869`（套装:无双战魂(3)）：`ConsumeReduceZj` 35% → 10%。
-    - `S3870`（套装:无双战魂(5)）：`SkillTypesDvupA/B/C` 35% → 10%、`ConsumeReduceZj` 15% → 5%（与 `S3869` 合计 −15%），并清除 `<pos>` 残留的「战技再次释放+10%」。
-  - 核实 `S2668`（诺登的旧约）与 `S2669`（努茨的祝福）已在 `modes/xiyou/tianqi_data/general_books.json`（C4 模板）重标生效为 +12%（非原版 50%，与全档 +10% 比值 1.2× ≤ 1.5×，且 `xiyou_tianqi_t939` 断言 +12%、`天启篇数据校验.py` 禁两表重叠），保持 +12% 不动并在专项写死验证。
-  - 列出两招叠加偏高的四颗旧宝珠（`I2030` 黑色厄运、`I2031` 魔法水晶、`I2001` 秘术绸缎、`I2043` 绮丽秘术）：启封均不可得，按派单不改。
-- **专项与旧测适配**：
-  - 新增 `tests/xiyou_t1011_legacy_orbs_and_skills.gd/.tscn`（52/52）：校验启封全途径 0 旧宝珠与 0 已删宝物精华液、五组技能实效与西游档/模板隔离、同级有效数值 `max/min <= 1.5` 通用红线。
-  - 适配过时断言：`tests/xiyou_t549_gear_skills.gd:321`（`actor_only` 470 → 474，实跑 2522/2522 全过）；`tests/xiyou_t868_judgment.gd:480`（`no_visible_empty_vendor` 跳过已由 `XItemMarks.shop_orb_only` 弹提示关闭的纯宝珠商店，实跑 74/74 全过）。
-- **全员重量（`main` `948f8a6a2`）影响**：0 格受影响，无需补量（详细清单见 `/Users/kyo/orca/workspaces/t1011_交接/T1011_报告.md`）。
-- 玩家可见：启封档强化商店（方桌大厅、强化研究所、20 层喜乐天）不再上架已删宝物栏无法镶嵌的 5 种精华液；纯旧宝珠商店稳定弹宝珠坊提示并关闭；`S576/S585/S3869/S3870` 被动说明与实效同步至启封口径。（文字为小A 按既有同类被动格式编写，待 cc 核代码与文字）
+  - `modes/xiyou/tianqi_data/skill_rework.json`：补入 4 条原 T564 漏网套装被动（均 `actor_only: true`，14/23/188 号套装由 `XTianqiSuits` 模板接管不受连带，核查已证实当铺变身卡不引用 `S585`）：`S576`（火焰 45%→10%）、`S585`（全系 25%→10%）、`S3869`（战技消耗 −35%→−10%）、`S3870`（技能伤 35%→10%、战技消耗 −15%→−5%，清残留再释放文案）。
+  - `S2668`/`S2669` 核查已证实由 `general_books.json` 重标为 +12%，保持不动；四颗双招叠加偏高旧宝珠（`2030/2031/2001/2043`）启封不可得，不改。
+- **专项与旧测适配（含返修 1 P2-2、P3-1/2/3）**：
+  - `tests/xiyou_t1011_legacy_orbs_and_skills.gd/.tscn`（77/77）：含 21 种藏宝图×300 次＝6300 次实挖 0 漏与替换产出验证、三件装备改饰品类与镶嵌验证、63 条制作配方按 `result.type/id` 真学会拦截验证、7 处商店改造与实走 `MVInterpreter`/`open_shop` 验证、敌人 `dropItems+_extra_drops` 全 3 条拦截验证、全系组 9 系 45 项 `max/min <= 1.5` 通用红线。
+  - 适配旧测：`tests/xiyou_t549_gear_skills.gd:321`（`actor_only` 470 → 474，2522/2522）；`tests/xiyou_t868_judgment.gd:480`（跳过 `shop_orb_only` 商店，74/74）。
+- **全员重量（`main` `948f8a6a2`）影响**：0 格受影响，无需补量（详见 `/Users/kyo/orca/workspaces/t1011_交接/T1011_报告.md`）。
+- 玩家可见：启封档强化商店不再上架宝物精华液；世界之眼与 21 层神秘使者改对话并直开宝珠坊；深渊五图克苏鲁的化身改为出售诺登的旧约／努茨的祝福被动书（58 不朽灵魂）；藏宝图不再出旧宝珠与精华液，改为同档神秘珠·尘封或护甲片／古磨刀石；总兵官印、奥数璀璨腰带、北斗神拳腰带改显示并按饰品类镶嵌。（文字均由小A 书面短句定稿，待 cc 复核）
 
 ## 交接板
 
-- 下一步：cc 核查本单后随 `luiluu/t1010` 一并合批；提醒复核或合批 T1010 时在 `07_开发环境/发行空壳特例.json` 补 `"XTianqiRunewords.unlock_floor": "0"`（上游 T1010 遗留，非本单文件范围）。
-- 用户试玩说明：启封档方桌大厅、强化研究所与 20 层强化商店不再出售无栏位可镶的宝物精华液；纯旧宝珠商店均会弹宝珠坊提示并关闭，不进空店。
-- 需要用户决定：无（7 处纯旧宝珠商店无现成新宝珠定价口径，已按派单空着并列于 `/Users/kyo/orca/workspaces/t1011_交接/T1011_报告.md` 备查）。
+- 下一步：cc 复核本单（返修 1）后随 `luiluu/t1010` 一并合批；另提醒上游 T1010 的 `XTianqiRunewords.unlock_floor` 需在 `07_开发环境/发行空壳特例.json` 补 `"0"`。
+- 用户试玩说明：启封档与世界之眼／21 层神秘使者对话选购买可直接打开宝珠坊；深渊五图克苏鲁的化身随机分支可买诺登的旧约／努茨的祝福被动书；藏宝图与商店不再出现旧宝珠及无用精华液；总兵官印、奥数璀璨腰带、北斗神拳腰带可直接镶嵌护甲片、符石与神文。
+- 需要用户决定：无。
 
 ## 进度账
 
-- 无变化（属启封既有宝珠／技能／商店口径补漏）。
+- 无变化（属启封既有宝珠／商店／技能口径补漏与返修）。
 
 ## 可优化（流程／工具／效率）
 
-- 建议：为 `luiluu/t1010` 新增的 `XTianqiRunewords.unlock_floor` 补 `"XTianqiRunewords.unlock_floor": "0"` 到 `07_开发环境/发行空壳特例.json`（本单跑 `发行空壳.py check` 发现该上游遗留；本单新增的 `XTianqiOrbs.shop_goods` 已自动通过空壳检查）。
+- 建议 1：原版 `I269 古代护甲片` 备注 `<Upgrade ArmorEffect>` 缺空格致 `upgrade=null`（不可镶嵌），本单藏宝图 `273` 已避开它换 `261 古磨刀石`；后续可评估是否统一修复 `I269`。
+- 建议 2：为上游 `luiluu/t1010` 新增的 `XTianqiRunewords.unlock_floor` 补 `"XTianqiRunewords.unlock_floor": "0"` 进 `07_开发环境/发行空壳特例.json`（本单新增 4 个函数均已通过发行空壳检查）。
 
 ## 动了的共用函数和开关
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XShopStock.prepare_policy` | 24 处（`git grep -nE '[^[:alnum:]_]prepare_policy[[:space:]]*\(' -- '*.gd'`，不含自身定义与本单新测） | 调用方 24 处逐处结论：`map_scene.gd:2622` 与 `vp_shopper.gd:53`（已在调用前先判 `shop_orb_only`，纯宝珠店稳定弹提示关闭）；`xiyou_shop_stock.gd:49,284,291,304,307,309,312`（西游档 56/56 全过）；`xiyou_t762_suit_end.gd:100,105,109`（34/34 全过）；`xiyou_t868_judgment.gd:482,515`（已适配跳过 `shop_orb_only` 商店，74/74 全过）；`xiyou_tianqi_gear2.gd:104,109,315`（52/52 全过）；`xiyou_tianqi_orbs.gd:369,509,512`（94/94 全过）；`xiyou_tianqi_gongfa_shop.gd:492,519,538` 与 `xiyou_tianqi_t790_fabao_xiandao.gd:126`（分别测功法店与法宝 28，不含旧宝珠与 270～273/455，不受影响）。 |
-| `XMapScene.open_shop` | 6 处（`git grep -nE '[^[:alnum:]_]open_shop[[:space:]]*\(' -- '*.gd'` 中调宿主 `open_shop` 的调用点，不含各测试本地 stub 与 `xiyou_ui_skin_shop.gd` 辅助函数） | 调用方 6 处逐处结论：`mv_interpreter.gd:392`（事件 302 进店，纯宝珠店先判 `orb_only` 弹提示关闭，混卖精华液店滤除 270～273/455 后照常开店）；`tianqi_secrets.gd:2369`、`tianqi_sect.gd:259`、`tianqi_trim.gd:160`（天启自建商店，不含旧宝珠与宝物精华液，不受影响）；`xiyou_flow.gd:284`、`xiyou_shop_exit_menu.gd:84`（西游档商品 1/2，不受影响）。 |
+| `XShopStock.prepare_policy` | 24 处（`git grep -nE '[^[:alnum:]_]prepare_policy[[:space:]]*\(' -- '*.gd'`，不含自身定义与本单新测） | 调用方 24 处逐处结论：`map_scene.gd:2622` 与 `vp_shopper.gd:53`（调用前已先判 `shop_orb_only`）；`xiyou_shop_stock.gd` 7 处（56/56 全过）；`xiyou_t762_suit_end.gd` 3 处（34/34 全过）；`xiyou_t868_judgment.gd` 2 处（已适配，74/74 全过）；`xiyou_tianqi_gear2.gd` 3 处（52/52 全过）；`xiyou_tianqi_orbs.gd` 3 处（94/94 全过）；`xiyou_tianqi_gongfa_shop.gd` 3 处与 `xiyou_tianqi_t790_fabao_xiandao.gd:126`（不含旧宝珠与精华液，不受影响）。 |
+| `XMapScene.open_shop` | 6 处（`git grep -nE '[^[:alnum:]_]open_shop[[:space:]]*\(' -- '*.gd'` 中宿主调用点，不含测试 stub 与 `xiyou_ui_skin_shop.gd` 辅助函数） | 调用方 6 处逐处结论：`mv_interpreter.gd:392`（事件 302 进店，纯宝珠店弹提示关店，混卖精华液店滤除后正常开店）；`tianqi_secrets.gd:2369`、`tianqi_sect.gd:259`、`tianqi_trim.gd:160`（不含旧宝珠与精华液）；`xiyou_flow.gd:284`、`xiyou_shop_exit_menu.gd:84`（西游档商品 1/2，不受影响）。 |
+| `XTianqiOrbs.patch_map` | 1 处（`git grep -nE 'XTianqiOrbs\.patch_map' -- '*.gd'`） | 调用方 1 处逐处结论：`core/xdb.gd:411`（读图缓存补丁，新增仅在 `on()` 为真时改 `Map095 EV2`/`Map117 EV4` 与深渊 5 图，西游档与 `TABLE=false` 零改动；`xiyou_t1011_legacy_orbs_and_skills` 与 `xiyou_tianqi_orbs` 全过）。 |
+| `XTreasureMap._dig` | 2 处（内部调用：`treasure_map.gd:116` 与 `treasure_map.gd:153`） | 调用方 2 处逐处结论：原生与 v029 藏宝图挖宝入口，仅在启封档把选出的旧宝珠/精华液换为同档可用物，西游档与 `TABLE=false` 原样；`xiyou_t1011_legacy_orbs_and_skills`（6300 次实挖）、`xiyou_tianqi_t688`（232/232）、`xiyou_treasure_map`（35/35）、`xiyou_treasure_batch`（41/41）、`xiyou_common_scripts`（472/472）全过。 |
+| `XDB.rec` | 全库通用读表入口（仅在 `name == "Armors"` 且 `id in [3696, 3751, 3770]` 且启封 `CLEAN_DELETED && on()` 时改 `atypeId: 6 → 5`） | 调用方影响结论：仅 3696/3751/3770 三件在启封档下 `atypeId` 由 6 变 5，全职业穿戴权限相同且基础属性/特效不变，镶嵌与掉落详情/图鉴自动对齐；其余记录与西游档零改动；`xiyou_t1011_legacy_orbs_and_skills`（77/77）与 `xiyou_tianqi_gear2`（52/52）全过。 |
 
 ## 验证
 
 - **本机单 Godot 串行专项与相关回归（重量在跑，严格单槽、`--audio-driver Dummy`）**：
-  - `tests/xiyou_t1011_legacy_orbs_and_skills.tscn`：52/52 通过
-  - `tests/xiyou_tianqi_orbs.tscn`：94/94 通过
-  - `tests/xiyou_t549_gear_skills.tscn`：2522/2522 通过（已更新 `actor_only` 470 → 474）
-  - `tests/xiyou_t564_gear_passives.tscn`：91/91 通过
-  - `tests/xiyou_t979_words.tscn`：157/157 通过
-  - `tests/xiyou_tianqi_t939.tscn`：130/130 通过
-  - `tests/xiyou_tianqi_suit_template.tscn`：75/75 通过
-  - `tests/xiyou_t868_judgment.tscn`：74/74 通过（已适配跳过纯宝珠商店）
-  - `tests/xiyou_shop_stock.tscn`：56/56 通过
-  - `tests/xiyou_shop_buy.tscn`：8479/8479 通过
-  - `tests/xiyou_tianqi_gear2.tscn`：52/52 通过
-  - `tests/xiyou_t762_suit_end.tscn`：34/34 通过
+  - `tests/xiyou_t1011_legacy_orbs_and_skills.tscn`：77/77 通过（返修 1 实跑，含 6300 次实挖藏宝图）
+  - `tests/xiyou_tianqi_orbs.tscn`：94/94 通过（返修 1 实跑）
+  - `tests/xiyou_tianqi_t688.tscn`：232/232 通过（返修 1 实跑）
+  - `tests/xiyou_treasure_map.tscn`：35/35 通过（返修 1 实跑）
+  - `tests/xiyou_treasure_batch.tscn`：41/41 通过（返修 1 实跑）
+  - `tests/xiyou_common_scripts.tscn`：472/472 通过（返修 1 实跑）
+  - `tests/xiyou_t868_judgment.tscn`：74/74 通过（返修 1 实跑）
+  - `tests/xiyou_tianqi_gear2.tscn`：52/52 通过（返修 1 实跑）
+  - `tests/xiyou_shop_stock.tscn`：56/56 通过（返修 1 实跑）
+  - `tests/xiyou_shop_buy.tscn`：8479/8479 通过（返修 1 实跑）
+  - （初版已过且返修 1 未改动其对应数据：`xiyou_t549_gear_skills` 2522/2522、`xiyou_t564_gear_passives` 91/91、`xiyou_t979_words` 157/157、`xiyou_tianqi_t939` 130/130、`xiyou_tianqi_suit_template` 75/75、`xiyou_t762_suit_end` 34/34）
 - **静态与工具检查**：
-  - `03_转换工具/天启篇数据校验.py`：全部通过
   - `07_开发环境/启封用词扫描.py`：命中 15 处，未豁免 0 处，问题 0 个
   - `07_开发环境/语法检查.py`：1840 个 `.gd`，0 个问题
   - `07_开发环境/测试发行空壳.py`：34 tests OK（skipped=4）
-  - `07_开发环境/发行空壳.py check`：本单新增 `XTianqiOrbs.shop_goods` 通过（报 1 项上游 `luiluu/t1010` 遗留 `XTianqiRunewords.unlock_floor`，见可优化节）
+  - `07_开发环境/发行空壳.py check`：本单全部新增函数通过（仅报上游 T1010 遗留 `XTianqiRunewords.unlock_floor`）
 
 ## 云端
 
@@ -76,4 +81,5 @@
 ## 本分支提交
 
 - `1cccb96bc` T1011：启封商店下架旧宝珠与已删宝物精华液＋补齐四条漏改套装技能
-- 本交付单提交（见最新 HEAD）
+- `29488881e` T1011：补齐交付单 luiluu_t1011.md
+- 返修 1 提交（见最新 HEAD）
