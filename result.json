@@ -1,0 +1,22 @@
+{
+ "sha": "dcb6c7759acafb8a4adec808862cefe51a62b5a8",
+ "branch": "ci/batch/qifeng-1230b",
+ "mode": "affected",
+ "base": "ef12eced78af6924ee322746c3e2663342a50953",
+ "passed": true,
+ "scenes": 1,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 158.7,
+ "testSeconds": 156,
+ "generatedRef": "refs/ci/generated/batch/qifeng-1230b",
+ "generatedCommit": "18ceeed0131a92f1a97b6feda5afb24adb13d384",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/52765727609",
+ "sceneNames": [
+  "xiyou_tianqi_attack_gear.tscn"
+ ],
+ "time": "2026-12-30T14:11:23+00:00"
+}
