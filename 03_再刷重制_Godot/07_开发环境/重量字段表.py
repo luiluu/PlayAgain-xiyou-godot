@@ -18,7 +18,7 @@ PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  #
 ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str'}
 TIER = 'str=super|strong|weak'
 
-PANEL = {'atk': 'num>0', 'mat': 'num>0'}  # 量的时候本人的物攻、魔攻：重量汇总.py 拿峰值跟它比，认单位写没写错
+PANEL = {'atk': 'num>=0', 'mat': 'num>=0'}  # 量的时候本人的物攻、魔攻（171 甚尔魔攻就是 0）：重量汇总.py 拿峰值跟它比，认单位写没写错
 
 A_ROSTER = {
     **ROW, 'actor': 'int>0', 'tier': TIER, 'peak': 'num>0', 'skill': 'int>0', 'input_skill': 'int>0',
@@ -27,6 +27,9 @@ A_ROSTER = {
     '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
     '~variance': 'num>=0', '~lottery_count': 'int>=0', '~ledger_violations': 'int>=0', '~forced': 'bool', '~raw_fallback': 'bool', '~build': 'dict', '~lianyu': 'dict',
     '~name': 'str', '~skill_name': 'str', '~input_name': 'str', '~battle_tier': 'str',
+    # 176 屠苏、177 璇走编组量法，181 芙空、182 咩咩子走处决配对，多带这些
+    '~bind_mode': 'str', '~bind_probe': 'dict', '~weapon_phase': 'str', '~shadows': 'int>=0', '~tail': 'list', '~tail_dropped': 'list', '~tail_suspect': 'list',
+    '~cri': 'num>=0', '~form': 'str', '~forms': 'dict', '~main_segments': 'list>=0', '~finish_segments': 'list>=0', '~peak_execute_only': 'num>=0',
 }
 A_WEAR = {**ROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'attack_peak': 'num>0', 'attack_speed_pct': 'num>0!', **PANEL}
 GROW = {'grow_mp': 'int>0', 'grow_hp': 'int>0', 'phoenix_pct': 'int=5|10'}

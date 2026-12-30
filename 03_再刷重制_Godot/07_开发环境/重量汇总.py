@@ -41,7 +41,7 @@ def bands_of(manifest):
     return {t: (lo * k, hi * k) for t, (lo, hi) in T867_BANDS_PER_K.items()}
 
 
-# 「单位写错」不看离档位多远（真有很弱的人），看行里自己的依据：峰值 ÷ 本人物攻魔攻里高的那个。**RANGE**
+# 「单位写错」不看离档位多远（真有很弱的人），看行里自己的依据：峰值 ÷ 本人物攻魔攻里高的那个。全员 156 人和五张专项表实测 1.1～227，
 # 写成万或多乘 4000，比值一定掉出 0.1～1000。全员表另核「峰值＝各段之和」（重量字段表.py）。同一人两个种子差 6 倍以上也算写错。
 # 几个种子、各段一起少写一个零的，和真弱分不开：不判失败，第四节顶上和结尾点名
 UNIT_PANEL = (0.1, 1000.0)
@@ -397,7 +397,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         for r in tables[name]:
             for field in ('peak', 'off_peak', 'on_peak'):
                 if field in r:
-                    by_id[(TABLES[name][2](r), field)].append((r[field], r[field] / max(r['atk'], r['mat'])))
+                    by_id[(TABLES[name][2](r), field)].append((r[field], r[field] / max(r['atk'], r['mat'], 1)))
         for (rid, field), pairs in by_id.items():
             vals, per_panel = [v for v, _ in pairs], [round(x, 5) for _, x in pairs]
             if min(per_panel) < UNIT_PANEL[0] or max(per_panel) > UNIT_PANEL[1] or max(vals) / min(vals) > UNIT_X_SEEDS:

@@ -63,27 +63,26 @@ func _ready() -> void:
 	super._ready()
 
 
-## 没点名武器的人按本人最强那招吃物攻还是魔攻选武器（返修 5）。父类按穿装备前的物攻、魔攻哪个高选，云霄、小毒、诸葛孔明这些吃魔攻的都拿了剑，峰值少一半左右
+## 伤害招只吃魔攻的人发法杖／书，只吃物攻的发物攻武器（返修 5）。父类按穿装备前的物攻、魔攻哪个高选，云霄、小毒、诸葛孔明这些吃魔攻的都拿了剑，峰值少两成到六成。
+## 两种招都有的人照父类挑：小明、甘雨换成法杖反而低；只有 85 号实测拿法杖更高，点名。
 func _weapon_for(a: XActor) -> String:
-	var picked := super._weapon_for(a)
-	if LIANYU_WEAPONS.has(int(a.actor_id)):
+	var id := int(a.actor_id)
+	var picked := "staff" if id == 85 else super._weapon_for(a)
+	if LIANYU_WEAPONS.has(id):
 		return picked
-	var best := -1.0
-	var lean := 0.0  # 正的吃魔攻，负的吃物攻；main_weights 只看已学会的招，玉面狐狸这种战斗里才换出来的看不到，所以直接扫改写表
-	var table: Dictionary = XTianqiSkills.data().get("skills", {})
-	for k in table:
-		var sp = table[k]
-		if sp is Dictionary and int(sp.get("actor", -1)) == int(a.actor_id) and sp.get("damage") is Dictionary and not sp.has("heal"):
-			var v := eff_full(int(a.actor_id), int(k), a)
-			if v > best:
-				best = v
-				var w: Dictionary = sp.damage.get("stats", {})
-				lean = float(w.get("mat", 0.0)) - float(w.get("atk", 0.0))
-	if lean == 0.0 or (lean > 0.0) == (picked in ["staff", "book"]):
+	var mat := false
+	var atk := false
+	for sp in XTianqiSkills.data().get("skills", {}).values():
+		if sp is Dictionary and int(sp.get("actor", -1)) == id and sp.get("damage") is Dictionary and not sp.has("heal"):
+			var w: Dictionary = sp.damage.get("stats", {})
+			var lean := float(w.get("mat", 0.0)) - float(w.get("atk", 0.0))
+			mat = mat or lean > 0.0
+			atk = atk or lean < 0.0
+	if mat == atk or mat == (picked in ["staff", "book"]):
 		return picked
 	var wtypes := a.traits_set(51)
 	for t in XTianqiQiyinGear.weapon_types():
-		if wtypes.has(int(t.get("wtype_id", -1))) and (lean > 0.0) == (str(t.key) in ["staff", "book"]):
+		if wtypes.has(int(t.get("wtype_id", -1))) and mat == (str(t.key) in ["staff", "book"]):
 			return str(t.key)
 	return picked
 
@@ -129,13 +128,18 @@ func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
 	var extra := _measure_attack_and_echo(s, a)
 	_extra_by_actor[id] = extra
 	if not best.is_empty():
-		for k in extra:
-			best[k] = extra[k]
-		var sk_rec := XDB.rec("Skills", int(best.get("input_skill", best.get("skill", 0))))
-		var kind := PF.echo_kind_of(sk_rec)
-		var ep = extra.echo_phys_pct if kind == "zhan" else (extra.echo_magic_pct if kind == "mo" else null)
-		best["peak_with_echo"] = roundi(float(best.get("peak", 0)) * (1.0 + float(ep) / 100.0)) if ep != null else null
+		_add_extra(best, extra)
 	return best
+
+
+## 普攻、攻速、回响并进这一行，再算带回响的峰值。atk、mat 行里已有就留着：那是出招当时的
+func _add_extra(row: Dictionary, extra: Dictionary) -> void:
+	for k in extra:
+		if not (k in ["atk", "mat"] and row.has(k)):
+			row[k] = extra[k]
+	var kind := PF.echo_kind_of(XDB.rec("Skills", int(row.get("input_skill", row.get("skill", 0)))))
+	var ep = extra.echo_phys_pct if kind == "zhan" else (extra.echo_magic_pct if kind == "mo" else null)
+	row["peak_with_echo"] = roundi(float(row.get("peak", 0)) * (1.0 + float(ep) / 100.0)) if ep != null else null
 
 
 func _roster_all() -> Array:
@@ -371,9 +375,10 @@ func _run() -> void:
 		super._run()
 		for row in report.get("rows", []):
 			var id := int(row.get("actor", 0))
-			if _extra_by_actor.has(id):
-				for k in _extra_by_actor[id]:
-					row[k] = _extra_by_actor[id][k]
+			if not _extra_by_actor.has(id):  # 屠苏、璇走编组量法，不经过 _measure_lianyu：普攻和回响单人另量（返修 5，原来这两人缺五个字段，正式汇总必退 1）
+				var solo := _lianyu_state(id)
+				_extra_by_actor[id] = _measure_attack_and_echo(solo, solo.actor(id))
+			_add_extra(row, _extra_by_actor[id])
 			row["seed"] = seed_num
 			row["tier"] = TIER_EN.get(XTianqiSkills.tier_of(id, true), "")
 			row["aborted"] = ""
