@@ -41,11 +41,15 @@ def bands_of(manifest):
     return {t: (lo * k, hi * k) for t, (lo, hi) in T867_BANDS_PER_K.items()}
 
 
-# 「单位写错」的判法。真有很弱的人（实测 44 号约 8 万，不到弱者下沿的六分之一），所以单人少写一个零和真弱分不开，不能判失败，只进离群名单；
-# 离弱者下沿、超强者上沿 30 倍以外（写成万、多乘多除 4000 都在外面），或同一人两个种子差 6 倍以上，才算写错
-UNIT_X_ONE = 30.0
+# 「单位写错」不看离档位多远（真有很弱的人），看行里自己的依据：峰值 ÷ 本人物攻魔攻里高的那个。**RANGE**
+# 写成万或多乘 4000，比值一定掉出 0.1～1000。全员表另核「峰值＝各段之和」（重量字段表.py）。同一人两个种子差 6 倍以上也算写错。
+# 几个种子、各段一起少写一个零的，和真弱分不开：不判失败，第四节顶上和结尾点名
+UNIT_PANEL = (0.1, 1000.0)
 UNIT_X_SEEDS = 6.0
 UNIT_X_TIER = (6.0, 3.0)  # 整档中位：低于下沿的六分之一、高于上沿 3 倍。实际偏低的人多，往下放宽些
+UNIT_TIER_MIN = 3  # 这一档不到 3 个人时中位就是某个人，不判
+LOW_BAND = 1 / 3  # 极低：不到本档下沿三分之一，或不到同档中位四分之一
+LOW_REL = 0.25
 CLEAR_PCT = 0.10  # 倍率要分得清 10%：误差半宽大于均值的一成就算判不准
 REFILL_MAX = 30  # 单项最多补到多少个种子
 
@@ -320,6 +324,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         if r.get('actor') is not None:
             by_actor[int(r['actor'])].append(r)
 
+    support = set(manifest['support'])  # 纯奶、纯辅：单列，不进直伤档位的中位、判线、判不准
     actors_summary = {}
     tier_peaks = collections.defaultdict(list)
     tier_atk_peaks = collections.defaultdict(list)
@@ -338,13 +343,14 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         pk_err = err_half_95(peaks)
         atk_med = median_or_none(atk_peaks)
         atk_err = err_half_95(atk_peaks)
-        if pk_med is not None:
+        if pk_med is not None and aid not in support:
             tier_peaks[tier].append(pk_med)
-        if atk_med is not None:
+        if atk_med is not None and aid not in support:
             tier_atk_peaks[tier].append(atk_med)
         actors_summary[str(aid)] = {
             'actor': aid,
             'tier': tier,
+            'support': aid in support,
             'n_seeds': len(rs),
             'seeds': [r.get('seed') for r in rs],
             'peak_median': pk_med,
@@ -385,27 +391,29 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     wk_m = tier_medians['weak']['peak_median']
     super_to_weak = round(sup_m / wk_m, 3) if (sup_m and wk_m and wk_m > 0) else None
 
-    # 单位像不像写错（判法见 UNIT_X_ONE）
-    lo_w, hi_w = bands['weak'][0] / UNIT_X_ONE, bands['super'][1] * UNIT_X_ONE
+    # 单位像不像写错（判法见 UNIT_PANEL）。拿面板比，纯奶纯辅也不会误报，一样核
     for name in ('A', 'A_tanjiro', 'A_fukong', 'A_nanoha', 'A_t898', 'A_5777'):
         by_id = collections.defaultdict(list)
         for r in tables[name]:
             for field in ('peak', 'off_peak', 'on_peak'):
                 if field in r:
-                    by_id[(TABLES[name][2](r), field)].append(r[field])
-        for (rid, field), vals in by_id.items():
-            if to_wan(min(vals)) < lo_w or to_wan(max(vals)) > hi_w or max(vals) / min(vals) > UNIT_X_SEEDS:
-                anomalies['unit_suspect_rows'].append({'table': name, 'id': rid, 'field': field, 'peak_seeds': vals, 'ok_wan': [round(lo_w, 2), round(hi_w, 2)], 'detail': '离全部档位 30 倍以外，或种子之间差出 6 倍以上，像是单位写错'})
+                    by_id[(TABLES[name][2](r), field)].append((r[field], r[field] / max(r['atk'], r['mat'])))
+        for (rid, field), pairs in by_id.items():
+            vals, per_panel = [v for v, _ in pairs], [round(x, 5) for _, x in pairs]
+            if min(per_panel) < UNIT_PANEL[0] or max(per_panel) > UNIT_PANEL[1] or max(vals) / min(vals) > UNIT_X_SEEDS:
+                anomalies['unit_suspect_rows'].append({'table': name, 'id': rid, 'field': field, 'peak_seeds': vals, 'per_panel': per_panel, 'ok_per_panel': list(UNIT_PANEL), 'detail': '峰值和本人面板不成比例，或种子之间差出 6 倍以上，像是单位写错'})
     for t in ('super', 'strong', 'weak'):  # 整档一起小／大一个数量级，单人那关可能都压线过
         lo_w, hi_w = bands[t]
         wan = tier_medians[t]['peak_wan']
-        if wan is not None and not lo_w / UNIT_X_TIER[0] <= wan <= hi_w * UNIT_X_TIER[1]:
+        if tier_medians[t]['n'] >= UNIT_TIER_MIN and not lo_w / UNIT_X_TIER[0] <= wan <= hi_w * UNIT_X_TIER[1]:
             anomalies['unit_suspect_rows'].append({'id': f'tier:{t}', 'peak_wan': wan, 'band_wan': [lo_w, hi_w], 'detail': '整档中位低于 T867 下沿的六分之一或高于上沿 3 倍，像是单位写错'})
 
     # 两种离群判法都出（P3-3）+ 边界模糊名单（派单第 6 条）
     outliers_relative = []
     outliers_band = []
     borderline_a = []
+    very_low = []
+    support_rows = []
     for aid_s, info in actors_summary.items():
         t = info['tier']
         tmed = tier_medians.get(t, {}).get('peak_median')
@@ -414,6 +422,14 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         pk_err = info['peak_err_95']
         wan_err = info['peak_wan_err_95']
         lo_w, hi_w = bands[t]
+        if info['support']:
+            b_rs = [r for r in group_b_rows if r['focus'] == info['actor']]
+            support_rows.append({'actor': info['actor'], 'tier': t, 'peak_wan': pk_wan, 'attack_peak_wan': info['attack_peak_wan'], 'b_rows': len(b_rs), 'contaminated': info['contaminated'],
+                                 **{k: median_or_none([r[k] for r in b_rs]) for k in ('heal_per_turn', 'max_shield', 'self_team_shield_turns', 'team_dpt')}})
+            continue
+        if pk_wan is not None and (pk_wan < lo_w * LOW_BAND or (tmed and pk < tmed * LOW_REL)):
+            very_low.append({'actor': info['actor'], 'tier': t, 'peak_wan': pk_wan, 'peak_seeds': info['peak_seeds'], 'best_skill': info['best_skill'],
+                             'x_band_low': round(pk_wan / lo_w, 2), 'x_tier_median': round(pk / tmed, 2) if tmed else None, 'contaminated': info['contaminated']})
         if tmed and tmed > 0 and pk is not None:
             ratio = round(pk / tmed, 3)
             info['ratio_to_tier'] = ratio
@@ -455,6 +471,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     outliers_relative.sort(key=lambda x: -x['ratio'])
     outliers_band.sort(key=lambda x: -x['peak_wan'])
     borderline_a.sort(key=lambda x: x['actor'])
+    very_low.sort(key=lambda x: x['x_band_low'])
 
     # 单列重点角色表（P3-1）
     spotlight_rows = []
@@ -705,6 +722,8 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         'anomalies': anomalies,
         'tier_medians': tier_medians,
         'super_to_weak_ratio': super_to_weak,
+        'very_low': very_low,
+        'support_actors': support_rows,
         'outliers': outliers_relative,
         'outliers_relative': outliers_relative,
         'outliers_band': outliers_band,
@@ -725,6 +744,12 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         'for_t594_six_dim': for_t594,
         'for_t608_foe_tune': for_t608,
     }
+
+
+def low_line(s):
+    """报告结尾和终端结尾都用这一句。"""
+    return '极低、疑似少写零待核对 %d 人：' % len(s['very_low']) + ('、'.join('%d（%s，%s 万，本档下沿的 %s 倍、同档中位的 %s 倍）' % (
+        x['actor'], TIER_LABEL[x['tier']], x['peak_wan'], x['x_band_low'], x['x_tier_median']) for x in s['very_low']) or '无')
 
 
 def render_md(s):
@@ -774,6 +799,16 @@ def render_md(s):
 
     lines.append('## 四、离群名单（两种判法都出：T867 三档区间 + 同档中位 0.65×～1.35×）')
     lines.append('')
+    lines.append('### 4.0 极低／疑似少写零待核对（低于本档下沿三分之一，或低于同档中位 0.25×；从低到高）')
+    lines.append('')
+    if not s['very_low']:
+        lines.append('- 无。')
+    else:
+        lines.append('| 角色ID | 档位 | 等效万 | ÷本档下沿 | ÷同档中位 | 最高那招 | 逐种子(原始) | 异常标记 |')
+        lines.append('|---:|---|---:|---:|---:|---:|---|---|')
+        for o in s['very_low']:
+            lines.append(f"| **{o['actor']}** | {TIER_LABEL[o['tier']]} | {o['peak_wan']}万 | {o['x_band_low']}× | {o['x_tier_median']}× | {o['best_skill']} | `{o['peak_seeds']}` | {'有缺陷' if o['contaminated'] else '正常'} |")
+    lines.append('')
     lines.append('### 4.1 按 T867 三档区间（' + ' / '.join('%s %.0f～%.0f万' % (TIER_LABEL[t], *s['tier_medians'][t]['t867_band_wan']) for t in ('super', 'strong', 'weak')) + '）')
     if not s['outliers_band']:
         lines.append('- 无越界角色。')
@@ -791,6 +826,18 @@ def render_md(s):
         lines.append('|---:|---|---:|---:|---:|---|---|')
         for o in s['outliers_relative']:
             lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {fmt_val_err(o['peak_wan'], o['peak_wan_err_95'], '万')} | {o['tier_median_wan']}万 | {o['ratio']}× | {o['side']} | {'有缺陷' if o['contaminated'] else '正常'} |")
+    lines.append('')
+
+    lines.append('### 4.3 无直伤技（纯奶、纯辅；不进档位中位、不判线、不判离群，看治疗护盾）')
+    lines.append('')
+    if not s['support_actors']:
+        lines.append('- 这批没有。')
+    else:
+        lines.append('| 角色ID | 档位 | 单招等效万 | 普攻等效万 | 首领实战场次 | 每回合治疗 | 自己盾峰值 | 全队有自己盾回合 | 全队每回合伤害 |')
+        lines.append('|---:|---|---:|---:|---:|---:|---:|---:|---:|')
+        for o in s['support_actors']:
+            cell = lambda k: '没量' if o[k] is None else o[k]
+            lines.append(f"| {o['actor']} | {TIER_LABEL[o['tier']]} | {o['peak_wan']}万 | {o['attack_peak_wan']}万 | {o['b_rows']} | {cell('heal_per_turn')} | {cell('max_shield')} | {cell('self_team_shield_turns')} | {cell('team_dpt')} |")
     lines.append('')
 
     lines.append('## 五、首领实战分格汇总（组 B：按 难度＋专项＋楼层 分格，供 T608 调怪）')
@@ -865,7 +912,7 @@ def render_md(s):
             lines.append(f'- `{cmd}`')
         if s['refill_capped']:
             lines.append(f"- 已达上限（{REFILL_MAX} 个种子）不再补，照现有误差读：" + '、'.join(s['refill_capped']))
-    lines.append('')
+    lines += ['', '## 九、结尾点名', '', '- ' + low_line(s), '']
     return '\n'.join(lines) + '\n'
 
 
@@ -900,8 +947,8 @@ def main(argv=None):
         an = summary['anomalies']
         counts_s = ' '.join(f'{k}={len(v)}' for k, v in an.items() if v)
         print(f'[重量汇总] 发现缺陷：{counts_s}', file=sys.stderr)
-        return 1
-    return 0
+    print('[重量汇总] ' + low_line(summary))
+    return 0 if summary['ok'] else 1
 
 
 if __name__ == '__main__':

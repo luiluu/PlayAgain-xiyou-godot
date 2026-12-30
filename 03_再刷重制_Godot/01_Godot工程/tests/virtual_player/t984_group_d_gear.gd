@@ -737,7 +737,7 @@ func _abyss_dragon() -> Dictionary:
 		var bite := 0.0
 		var mates := 0.0
 		var base := 0.0  # 龙咬封顶认的底数：她本回合对这个目标的直接伤害
-		var worst := 0.0  # 逐回合：龙咬 ÷ 底数 ÷ 交锋加伤，封顶 20% 验这个
+		var worst := 0.0  # 逐回合：龙咬 ÷ 底数，封顶 20% 验这个。T1005 之后龙咬不再二次吃交锋加伤，不许再除掉那一层
 		var clash_max := 1.0
 		var on_field: Array = lg.actors.map(func(m): return int(m.actor_id))
 		for _rd in turns:
@@ -766,20 +766,19 @@ func _abyss_dragon() -> Dictionary:
 					base += float(dealt[x])
 				else:
 					mates += float(dealt[x])
-			var clash := XTianqiWarAlien.clash_mult(lg)
-			clash_max = maxf(clash_max, clash)
+			clash_max = maxf(clash_max, XTianqiWarAlien.clash_mult(lg))
 			var bite_before := bite
 			for r in lg.end_turn():
 				if r is Dictionary and str(r.get("type", "")) == "hit" and r.get("target") is XEnemy and is_same(r.get("user", a), a):
 					bite += maxf(0.0, float(r.get("hp", 0.0)))
-			worst = maxf(worst, (bite - bite_before) / maxf(1.0, float(dealt.get(a, 0.0))) / clash)
+			worst = maxf(worst, (bite - bite_before) / maxf(1.0, float(dealt.get(a, 0.0))))
 		lg.end_battle(1)
 		XEnemy.measure_hp_mult = 1.0
 		info[arm] = {"own": own, "bite": bite, "mates": mates, "base": base, "worst": worst, "clash": clash_max, "field": on_field}
 		return (own + bite) / float(turns))
 	var on: Dictionary = info.on
 	var bite_pct := snappedf(float(on.bite) / maxf(1.0, float(on.own)), 0.001)
-	var bite_of_base := snappedf(float(on.bite) / maxf(1.0, float(on.base)), 0.001)  # 战争线交锋加伤在底数里乘过一次、打出去又乘一次，所以会高过 20%
+	var bite_of_base := snappedf(float(on.bite) / maxf(1.0, float(on.base)), 0.001)
 	var err := ""
 	if on.field != ids:
 		err = "dragon_field:%s" % "-".join(on.field.map(func(x): return str(x)))
@@ -788,7 +787,7 @@ func _abyss_dragon() -> Dictionary:
 	elif float(on.worst) > 0.2005:
 		err = "dragon_over_limit:%s" % str(snappedf(float(on.worst), 0.001))
 	return _row("special", "abyss_w3_dragon_bite", float(res.on), float(res.off), 1.25, "same_weapon_no_effect", float(res.on), float(res.plain), {
-		"weapon_id": 1860, "bite_to_self_ratio": bite_pct, "bite_of_cap_base": bite_of_base, "bite_worst_no_clash": snappedf(float(on.worst), 0.001), "clash_max": snappedf(float(on.clash), 0.01), "bite_off": roundi(float(info.off.bite)),
+		"weapon_id": 1860, "bite_to_self_ratio": bite_pct, "bite_of_cap_base": bite_of_base, "bite_worst": snappedf(float(on.worst), 0.001), "clash_max": snappedf(float(on.clash), 0.01), "bite_off": roundi(float(info.off.bite)),
 		"mates_to_self_ratio": snappedf(float(on.mates) / maxf(1.0, float(on.own)), 0.01), "field": on.field, "err": err})
 
 

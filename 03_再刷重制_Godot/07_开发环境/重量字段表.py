@@ -18,15 +18,17 @@ PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  #
 ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str'}
 TIER = 'str=super|strong|weak'
 
+PANEL = {'atk': 'num>0', 'mat': 'num>0'}  # 量的时候本人的物攻、魔攻：重量汇总.py 拿峰值跟它比，认单位写没写错
+
 A_ROSTER = {
     **ROW, 'actor': 'int>0', 'tier': TIER, 'peak': 'num>0', 'skill': 'int>0', 'input_skill': 'int>0',
-    'attack_skill': 'int>0', 'attack_peak': 'num>0', 'attack_segs': 'int>0', 'attack_speed_pct': 'num>0!', 'echo_phys_pct': 'num>=0!', 'echo_magic_pct': 'num>=0!', 'peak_with_echo': 'num>0?',
+    'attack_skill': 'int>0', 'attack_peak': 'num>0', 'attack_segs': 'int>0', 'attack_speed_pct': 'num>0!', 'echo_phys_pct': 'num>=0!', 'echo_magic_pct': 'num>=0!', 'peak_with_echo': 'num>0?', **PANEL,
     # 下面是父类台子带出来的，汇总不拿来算；没有伤害改写招的人（93、117）走另一条路，可能缺几个
-    '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~atk': 'num>=0', '~mat': 'num>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
+    '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
     '~variance': 'num>=0', '~lottery_count': 'int>=0', '~ledger_violations': 'int>=0', '~forced': 'bool', '~raw_fallback': 'bool', '~build': 'dict', '~lianyu': 'dict',
     '~name': 'str', '~skill_name': 'str', '~input_name': 'str', '~battle_tier': 'str',
 }
-A_WEAR = {**ROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'attack_peak': 'num>0', 'attack_speed_pct': 'num>0!'}
+A_WEAR = {**ROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'attack_peak': 'num>0', 'attack_speed_pct': 'num>0!', **PANEL}
 GROW = {'grow_mp': 'int>0', 'grow_hp': 'int>0', 'phoenix_pct': 'int=5|10'}
 B_ROW = {
     **ROW, 'suite': 'str=rep|t945|shield|nanoha2x2', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
@@ -64,6 +66,7 @@ def same_text(field, build):
 A_LINKS = [
     ('带回响的峰值＝峰值 ×（1＋战技或魔法回响）', lambda r: r['peak_with_echo'] is None or r['echo_phys_pct'] is None or r['echo_magic_pct'] is None or any(
         abs(r['peak_with_echo'] - r['peak'] * (1 + r[k] / 100)) <= 1 + r['peak'] * 1e-4 for k in ('echo_phys_pct', 'echo_magic_pct')), lambda r: {'peak_with_echo': r['peak'] * 3}),
+    ('峰值＝各段之和', lambda r: 'segments' not in r or abs(r['peak'] - sum(r['segments'])) <= 1 + len(r['segments']), lambda r: {'segments': [r['peak'] / 10]}),
     ('单段不高于整招', lambda r: 'peak_single' not in r or r['peak_single'] <= r['peak'] + 1, lambda r: {'peak_single': r['peak'] * 2}),
 ]
 
@@ -77,12 +80,13 @@ B_LINKS = [
     ('不会又赢又输', lambda r: not (r['won'] and r['lost']), lambda r: {'won': True, 'lost': True}),
     ('赢了首领就没剩血', lambda r: not r['won'] or r['left'] == 0, lambda r: {'won': True, 'lost': False, 'left': 0.8}),
     # 不和 max_total_shield 比：那是本人身上的，max_shield 连给队友套的也算，辅助可以更高
-    ('自己的盾不高于各来源最大盾之和', lambda r: r['max_shield'] <= sum(x['max'] for x in r['shield_sources'].values()) + 1 + len(r['shield_sources']), lambda r: {'max_shield': r['max_shield'] + 3100}),
+    # 装备盾（来源以 abyss. 开头）不算自己的盾，同台子的 _is_self_skill_shield
+    ('自己的盾不高于各来源最大盾之和', lambda r: r['max_shield'] <= sum(x['max'] for k, x in r['shield_sources'].items() if not k.startswith('abyss.')) + 1 + len(r['shield_sources']), lambda r: {'max_shield': r['max_shield'] + 3100}),
     ('本人伤害不超过全队', lambda r: r['focus_dpt'] <= r['team_dpt'] + 1, lambda r: {'focus_dpt': r['team_dpt'] * 2}),
     ('条目名和本人对得上', _case_focus, lambda r: {'focus': r['focus'] + 1}),
     ('两种写法的吸血一样', lambda r: r['lifesteal_per_turn'] in (None, r['lifesteal_raw_per_turn']), lambda r: {'lifesteal_raw_per_turn': r['lifesteal_raw_per_turn'] + 7}),
     ('本人有自己盾的回合 ≤ 全队有的回合 ≤ 总回合', lambda r: r['shield_turns'] <= r['self_team_shield_turns'] <= r['turns'] + 1, lambda r: {'shield_turns': r['turns'] + 5}),
-    ('有自己盾就有盾量', lambda r: r['shield_turns'] == 0 or r['max_shield'] > 0, lambda r: {'shield_turns': 1, 'self_team_shield_turns': 1, 'max_shield': 0}),
+    ('有自己盾的回合才有盾量，有盾量就有回合', lambda r: (r['shield_turns'] > 0 or r['self_team_shield_turns'] > 0) == (r['max_shield'] > 0), lambda r: {'shield_turns': 1, 'self_team_shield_turns': 1, 'max_shield': 0}),
 ]
 NANOHA_LINKS = B_LINKS + [
     ('条目名和成长、凤霞对得上', lambda r: r['case'] == 'n108_g%d_%d_p%d' % (r['grow_mp'], r['grow_hp'], r['phoenix_pct']), lambda r: {'grow_hp': r['grow_hp'] + 1}),
@@ -119,17 +123,17 @@ AEGIS_LINKS = D_LINKS + [
     ('倍率用的就是救的次数', lambda r: r['on_val'] == r['aegis_saves'], lambda r: {'on_val': r['aegis_saves'] - 1, 'ratio': round((r['aegis_saves'] - 1) / r['off_val'], 3)}),
 ]
 MOFENG_LINKS = D_LINKS + [('默风每 3 回合最多触发 1 次', lambda r: max(r['triggers'], r['triggers_extra3']) <= r['turns'] // 3, lambda r: {'triggers_extra3': r['turns']})]
-DRAGON_LINKS = D_LINKS + [('扣掉交锋加伤，龙咬不超过本人伤害两成', lambda r: r['bite_worst_no_clash'] <= 0.2005, lambda r: {'bite_worst_no_clash': 0.26})]
+DRAGON_LINKS = D_LINKS + [('每回合龙咬不超过本人那回合伤害两成（交锋加伤不许再乘一次，T1005）', lambda r: r['bite_worst'] <= 0.2005, lambda r: {'bite_worst': 0.26})]
 
 # (哪张表, 哪一种行) → (字段, 要对得上的)。哪一种行由 kind_of 按 suite、case、key 认
 SCHEMA = {
     ('A', ''): (A_ROSTER, A_LINKS),
     ('A_tanjiro', ''): ({**A_WEAR, 'branch': 'str=sun|water'}, []),
     ('A_fukong', ''): ({**A_WEAR, 'form': 'str', 'arm': 'str=relic|plain|generic|none'}, []),
-    ('A_nanoha', ''): ({**ROW, **GROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'mmp': 'num>0', 'mat': 'num>0'}, []),
-    ('A_t898', ''): ({**ROW, 'actor': 'int>0', 'skill': 'int>0', 'peak': 'num>0'}, []),
+    ('A_nanoha', ''): ({**ROW, **GROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'mmp': 'num>0', **PANEL}, []),
+    ('A_t898', ''): ({**ROW, 'actor': 'int>0', 'skill': 'int>0', 'peak': 'num>0', **PANEL}, []),
     ('A_5777', ''): ({**ROW, 'actor': 'int>0', 'tier': TIER, 'has_5777_natural': 'bool', 'off_peak': 'num>0', 'on_peak': 'num>0', 'ratio': 'num>0', 'off_skill': 'int>0', 'on_skill': 'int>0',
-                      'off_attack_peak': 'num>0', 'on_attack_peak': 'num>0'}, REALM_LINKS),
+                      'off_attack_peak': 'num>0', 'on_attack_peak': 'num>0', **PANEL}, REALM_LINKS),
     ('B', ''): (B_ROW, B_LINKS),
     ('B', 'nanoha2x2'): ({**B_ROW, **GROW, 'phoenix_turns': 'int>=0'}, NANOHA_LINKS),
     ('C', 'nanoha_aura'): ({**C_ALLY, 'team_ratio': 'num>0'}, ALLY_LINKS + [divides('team_ratio', 'on_team_dpt', 'off_team_dpt')]),
@@ -148,7 +152,7 @@ SCHEMA = {
     ('D', 'w21_yufeng'): ({**D_SPECIAL, 'actor': 'int>0', 'affix': 'str', 'skill': 'int>0', 'agi': 'num>0', 'mat': 'num>0'}, D_LINKS),
     ('D', 'w48_ranxue'): ({**D_SPECIAL, 'actor': 'int>0', 'affix': 'str', 'detonated': 'int>0'}, D_LINKS),
     ('D', 'abyss_w3_mofeng'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'actor': 'int>0', 'skills': 'list', 'triggers': 'int>0', 'triggers_extra3': 'int>0', 'turns': 'int>0'}, MOFENG_LINKS),
-    ('D', 'abyss_w3_dragon_bite'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'bite_to_self_ratio': 'num>0', 'bite_of_cap_base': 'num>0', 'bite_worst_no_clash': 'num>0', 'clash_max': 'num>0', 'bite_off': 'num>=0',
+    ('D', 'abyss_w3_dragon_bite'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'bite_to_self_ratio': 'num>0', 'bite_of_cap_base': 'num>0', 'bite_worst': 'num>0', 'clash_max': 'num>0', 'bite_off': 'num>=0',
                                       'mates_to_self_ratio': 'num>=0', 'field': 'list>=0'}, DRAGON_LINKS),
     ('D', 'abyss_w3_aegis'): ({**D_SPECIAL, 'weapon_id': 'int>0', 'aegis_saves': 'int>0', 'max_per_actor': 'int>0', 'saves_by_actor': 'dict>=0'}, AEGIS_LINKS),
     ('D', 'calamity'): ({**D_SPECIAL, 'skill': 'int>0', 'foes': 'int=1|3', 'eff_raw': 'num>0', 'cap_lim': 'num>=0', 'after_mult': 'num>0', 'before_mult': 'num>0', 'cap_diff_pct': 'num'}, D_LINKS),

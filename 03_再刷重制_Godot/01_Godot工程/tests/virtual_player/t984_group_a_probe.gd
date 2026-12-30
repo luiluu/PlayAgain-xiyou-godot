@@ -63,6 +63,31 @@ func _ready() -> void:
 	super._ready()
 
 
+## 没点名武器的人按本人最强那招吃物攻还是魔攻选武器（返修 5）。父类按穿装备前的物攻、魔攻哪个高选，云霄、小毒、诸葛孔明这些吃魔攻的都拿了剑，峰值少一半左右
+func _weapon_for(a: XActor) -> String:
+	var picked := super._weapon_for(a)
+	if LIANYU_WEAPONS.has(int(a.actor_id)):
+		return picked
+	var best := -1.0
+	var lean := 0.0  # 正的吃魔攻，负的吃物攻；main_weights 只看已学会的招，玉面狐狸这种战斗里才换出来的看不到，所以直接扫改写表
+	var table: Dictionary = XTianqiSkills.data().get("skills", {})
+	for k in table:
+		var sp = table[k]
+		if sp is Dictionary and int(sp.get("actor", -1)) == int(a.actor_id) and sp.get("damage") is Dictionary and not sp.has("heal"):
+			var v := eff_full(int(a.actor_id), int(k), a)
+			if v > best:
+				best = v
+				var w: Dictionary = sp.damage.get("stats", {})
+				lean = float(w.get("mat", 0.0)) - float(w.get("atk", 0.0))
+	if lean == 0.0 or (lean > 0.0) == (picked in ["staff", "book"]):
+		return picked
+	var wtypes := a.traits_set(51)
+	for t in XTianqiQiyinGear.weapon_types():
+		if wtypes.has(int(t.get("wtype_id", -1))) and (lean > 0.0) == (str(t.key) in ["staff", "book"]):
+			return str(t.key)
+	return picked
+
+
 ## 补测主动普攻整套（吃 T977 攻速整套＋尾击；必暴单次施放，不取 20 次最大）与回响字段读取（读不到写 null，绝不按 0 算）
 func _measure_attack_and_echo(s: XState, a: XActor) -> Dictionary:
 	var id := int(a.actor_id)
@@ -94,6 +119,7 @@ func _measure_attack_and_echo(s: XState, a: XActor) -> Dictionary:
 		"attack_speed_pct": spd,
 		"echo_phys_pct": echo.phys,
 		"echo_magic_pct": echo.magic,
+		"atk": a.atk, "mat": a.mat,
 	}
 
 
@@ -165,7 +191,7 @@ func _run_tanjiro() -> Array:
 				if best.is_empty() or int(row.peak) > int(best.peak):
 					best = row
 		var extra := _measure_attack_and_echo(s, a)
-		out.append({"actor": 93, "branch": br, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "aborted": "", "err": ""})
+		out.append({"actor": 93, "branch": br, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "", "err": ""})
 	return out
 
 
@@ -191,8 +217,8 @@ func _run_fukong() -> Array:
 							var r := _sample_fukong_pair(snap, id, form, sk, 20261117 + id + seed_off + n)
 							if not r.is_empty() and (best.is_empty() or int(r.peak) > int(best.peak)):
 								best = r
-				var extra := _measure_attack_and_echo(t, t.actor(id)) if ok else {"attack_peak": 0, "attack_speed_pct": null}
-				out.append({"actor": id, "form": form, "arm": arm, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "aborted": "" if ok else "wear_failed", "err": "" if ok else "wear_failed"})
+				var extra := _measure_attack_and_echo(t, t.actor(id)) if ok else {"attack_peak": 0, "attack_speed_pct": null, "atk": 0, "mat": 0}
+				out.append({"actor": id, "form": form, "arm": arm, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "" if ok else "wear_failed", "err": "" if ok else "wear_failed"})
 		XState._become_current(s)
 	return out
 
@@ -220,7 +246,7 @@ func _run_nanoha2x2() -> Array:
 			_force_nanoha_phoenix = true
 			var best := _measure_lianyu(s, a, XTier.SUPER)
 			_force_nanoha_phoenix = false
-			out.append({"actor": 108, "grow_mp": grow[0], "grow_hp": grow[1], "phoenix_pct": roundi(ph * 100.0), "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "mmp": roundi(a.mmp), "mat": roundi(a.param(4)), "aborted": "", "err": ""})
+			out.append({"actor": 108, "grow_mp": grow[0], "grow_hp": grow[1], "phoenix_pct": roundi(ph * 100.0), "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "mmp": roundi(a.mmp), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""})
 	nflat["0"] = saved_hp
 	nflat["1"] = saved_mp
 	XNanoha.PHOENIX_RATE = saved_ph
@@ -258,9 +284,9 @@ func _run_t898() -> Array:
 				if best.is_empty() or int(row.peak) > int(best.peak):
 					best = row
 			if not best.is_empty():
-				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": int(best.peak), "aborted": "", "err": ""})
+				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": int(best.peak), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""})
 			else:
-				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": 0, "aborted": "", "err": "no_cast_peak"})
+				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": 0, "atk": a.atk, "mat": a.mat, "aborted": "", "err": "no_cast_peak"})
 	return out
 
 
@@ -294,6 +320,7 @@ func _run_realm5777() -> Array:
 				"peak": int(best.get("peak", 0)),
 				"skill": int(best.get("input_skill", 0)),
 				"attack_peak": int(best.get("attack_peak", 0)),
+				"atk": a.atk, "mat": a.mat,
 			}
 		var on_pk := float(pair_res[true].peak)
 		var off_pk := float(pair_res[false].peak)
@@ -303,6 +330,7 @@ func _run_realm5777() -> Array:
 			"ratio": snappedf(on_pk / maxf(1.0, off_pk), 0.001),
 			"off_skill": int(pair_res[false].skill), "on_skill": int(pair_res[true].skill),
 			"off_attack_peak": int(pair_res[false].attack_peak), "on_attack_peak": int(pair_res[true].attack_peak),
+			"atk": pair_res[false].atk, "mat": pair_res[false].mat,
 			"aborted": "", "err": "",
 		})
 	XTianqiBase.REALM_OFF = saved_off

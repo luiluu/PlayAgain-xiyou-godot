@@ -109,6 +109,25 @@ def actor_tiers():
     return {int(k): v for k, v in sorted(json.loads(ROSTER.read_text(encoding='utf-8')).items(), key=lambda x: int(x[0]))}
 
 
+def support_actors():
+    """纯奶、纯辅：职业表里没有直伤技，本人改写表里治疗招也不比伤害招少。单招峰值说明不了他们强不强，汇总里单列、不参与直伤档位判线。
+    只看职业表不够：炭治郎、诛仙、孔明等 11 人职业表也是空的，直伤招全在改写表里，照样是输出。"""
+    db = lambda name: json.loads((PROJECT / 'modes/xiyou/generated/db' / (name + '.json')).read_text(encoding='utf-8'))
+    actors, classes, skills = db('Actors'), db('Classes'), db('Skills')
+    own = [v for v in data_json('skill_rework.json')['skills'].values() if isinstance(v, dict)]
+    row = lambda table, i: table.get(str(i)) if isinstance(table, dict) else table[i] if i < len(table) else None
+    hits = lambda sk: sk is not None and sk['scope'] in range(1, 7) and sk['damage']['type'] in (1, 5)
+    out = []
+    for aid in actor_tiers():
+        rec = row(actors, aid)
+        if not rec or any(hits(row(skills, x['skillId'])) for x in row(classes, rec['classId'])['learnings']):  # 180～183 是新角色，不在原版表里，都是输出
+            continue
+        mine = [v for v in own if v.get('actor') == aid]
+        if sum('heal' in v for v in mine) >= sum(('damage' in v or 'variants' in v) and 'heal' not in v for v in mine):
+            out.append(aid)
+    return out
+
+
 def adopt_names(fresh):
     """新导出的名单先验再换上：空的、档位不认识的不要（刚合并完第一次起 Godot，脚本缓存没建好时会导出 0 人）。换上时报谁进谁出。"""
     try:
@@ -195,7 +214,7 @@ def build_manifest(runs=None):
             for i in ids:
                 rows.setdefault(table, {})[i] = run['seeds']
     rules = data_json('balance_table.json')['combat_rules']
-    return {'rows': rows, 'tiers': actor_tiers(), 'base_damage': float(rules['base_damage'])}
+    return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'base_damage': float(rules['base_damage'])}
 
 
 # ---------- 拆片和时限 ----------
@@ -264,7 +283,8 @@ def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extr
     lines.append('| 合计 | | | %d | | | %.1f 小时 | %s |' % (sum(r['jobs'] for r in rows), sum(r['machine_min'] for r in rows) / 60, '见下' if runs is PLAN else ''))
     by = {r['name']: r for r in rows}
     if runs is PLAN:
-        lines += ['', '两路错峰（同一批两路一起跑，片数相加不超过 12；一批两路都收完再开下一批）：', '']
+        lines += ['', '**以 1230d（含 T996、T1005）进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
+                  '', '两路错峰（同一批两路一起跑，片数相加不超过 12；一批两路都收完再开下一批）：', '']
         total = 0
         for batch in sorted({x[0] for x in LANES}):
             lanes = {}

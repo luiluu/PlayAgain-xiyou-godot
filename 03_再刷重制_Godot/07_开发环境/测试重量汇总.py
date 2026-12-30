@@ -42,18 +42,19 @@ def bundle():
         div = lambda a, b: round(a / b, 3)
         peak = lambda a: n({'super': 300 if a != 171 else 500, 'strong': 180, 'weak': WEAK_WAN.get(a, 100)}[TIERS[a]] * 4000)
         base = {'seed': sd, 'aborted': '', 'err': ''}
-        atk = {'attack_peak': n(90000), 'attack_speed_pct': 100.0, **base}
+        panel = {'atk': 9000.0, 'mat': 3000.0}
+        atk = {'attack_peak': n(90000), 'attack_speed_pct': 100.0, **panel, **base}
         head = {'seed': sd, 'preflight': PF, 'pre_merge_missing': []}
         out['A'][sd] = {'group': 'A', **head, 'tiers': {'弱者': 1}, 'roster': {str(a): t for a, t in TIERS.items()},
                         'rows': [{'actor': a, 'tier': TIERS[a], 'name': '某人', 'peak': peak(a), 'peak_single': peak(a), 'skill': 1, 'input_skill': 1, 'attack_skill': 1, 'attack_segs': 2, 'echo_phys_pct': 0.0,
-                                  'echo_magic_pct': 5.0, 'peak_with_echo': None if a == 9 else round(peak(a) * 1.05), 'segments': [peak(a)], 'segs_base': 1, 'peak_base': peak(a), 'atk': 100.0, 'mat': 50.0, 'mhp': 9e5,
+                                  'echo_magic_pct': 5.0, 'peak_with_echo': None if a == 9 else round(peak(a) * 1.05), 'segments': [peak(a)], 'segs_base': 1, 'peak_base': peak(a), 'mhp': 9e5,
                                   'brand_mult': 1.375, 'cond_fac': 1.0, 'variance': 0, 'lottery_count': 0, 'ledger_violations': 0, 'forced': True, 'build': {'secrets': [488]}, 'lianyu': {'cast_peaks': []}, **atk} for a in TIERS],
                         'tanjiro_forms': [{'actor': 93, 'branch': 'sun', 'peak': n(5e5), 'skill': 7110, **atk}],
                         'fukong_t924': [{'actor': 181, 'form': 'fukong_base', 'arm': 'relic', 'peak': n(5e5), 'skill': 11502, **atk}],
-                        'nanoha_2x2': [{'actor': 108, 'grow_mp': 1400, 'grow_hp': 500, 'phoenix_pct': 10, 'peak': n(5e5), 'skill': 5706, 'mmp': 156375, 'mat': 14077, **base}],
-                        't898_mul_skills': [{'actor': 1, 'skill': 3684, 'peak': n(5e5), **base}],
+                        'nanoha_2x2': [{'actor': 108, 'grow_mp': 1400, 'grow_hp': 500, 'phoenix_pct': 10, 'peak': n(5e5), 'skill': 5706, 'mmp': 156375, 'atk': 5757.0, 'mat': 14077.0, **base}],
+                        't898_mul_skills': [{'actor': 1, 'skill': 3684, 'peak': n(5e5), **panel, **base}],
                         'realm_5777': [{'actor': 117, 'tier': 'strong', 'has_5777_natural': True, 'off_peak': 500000, 'on_peak': n(5e5), 'ratio': div(n(5e5), 500000), 'off_skill': 1, 'on_skill': 1,
-                                        'off_attack_peak': 25819, 'on_attack_peak': 34860, **base}]}
+                                        'off_attack_peak': 25819, 'on_attack_peak': 34860, **panel, **base}]}
         b = lambda suite, diff, case, focus, floor, dpt, **kw: {
             'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'line': 'war', 'won': diff == 'lianyu', 'lost': False, 'turns': 10 + sd, 'hp0': 7344000, 'left': 0.0, 'deaths': 0,
             'focus_dpt': n(dpt), 'team_dpt': n(200000), 'heal_per_turn': 100, 'lifesteal_per_turn': 30, 'lifesteal_raw_per_turn': 30, 'shield_turns': 3, 'self_team_shield_turns': 4, 'total_shield_turns': 9,
@@ -86,7 +87,7 @@ def bundle():
             d('special', 'pill_wandao_iv', 'pill_on_vs_off', n(11000), skill=5094), d('special', 'skill_1888_dot', 'vs_best_dpt', n(9000), skill=1888),
             d('special', 'w21_yufeng', 'weak_affix_skill', n(10000), actor=21, affix='w21', skill=4507, agi=500, mat=700), d('special', 'w48_ranxue', 'weak_affix_cycle', n(10000), actor=48, affix='w48', detonated=2),
             d('special', 'abyss_w3_mofeng', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1870, actor=3, skills=[1, 2], triggers=4, triggers_extra3=4, turns=12),
-            d('special', 'abyss_w3_dragon_bite', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1860, bite_to_self_ratio=0.2, bite_of_cap_base=0.2, bite_worst_no_clash=0.2, clash_max=1.3, bite_off=0,
+            d('special', 'abyss_w3_dragon_bite', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1860, bite_to_self_ratio=0.2, bite_of_cap_base=0.2, bite_worst=0.2, clash_max=1.3, bite_off=0,
               mates_to_self_ratio=3.0, field=[9, 168]),
             d('special', 'abyss_w3_aegis', 'aegis_cap_limit', 2, 2, 1.0, weapon_id=1867, aegis_saves=2, max_per_actor=1, saves_by_actor={'1': 1, '120': 1}, plain_off=2, plain_ratio=1.0),
             d('special', 'calamity_cap_1foe', 'after_vs_before_cap', n(10000), skill=939, foes=1, eff_raw=2.0, cap_lim=3.0, after_mult=1.3, before_mult=1.2, cap_diff_pct=1.0),
@@ -102,7 +103,7 @@ def manifest(k=0.5):
            'C': ['ally:nanoha_aura', 'ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std', 'b3b:b3b_89_guard', 'b3b:b3b_27_std', 'b3b:b3b_27_hold', 'b3b:b3b_39_none', 'abyss6:a96_f15_s6187', 'aoe3:aoe3_108'],
            'D': ['t962:a506_s459_1foe', 't941:weapon:1539', 'abyss28:weapon:1870', 't943:weapon:1708'] + ['special:' + x for x in (
                'pill_wandao_iv', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue', 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'xiaoqing_6126_1foe')]}
-    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'base_damage': k}
+    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'support': [], 'base_damage': k}
 
 
 def run(docs, jobs_edit=None, drop=(), extra=(), k=0.5):
@@ -227,6 +228,10 @@ BAD = [
     ('小A12 5777 档位和名单不一样', 'tier_problems', '117', lambda d: each(d, 'A', 'realm_5777', any_row, put(tier='weak'))),
     ('小A13 赢了首领还剩八成血', 'bad_values', '赢了首领', lambda d: each(d, 'B', 'rows', case('a168'), put(left=0.8), (1,))),
     ('小A14 自己的盾比合计还高', 'bad_values', '自己的盾', lambda d: each(d, 'B', 'rows', case('a168'), put(max_shield=5000), (1,))),
+    ('小A20 只有装备盾却算成自己的盾', 'bad_values', '有盾量就有回合', lambda d: each(d, 'B', 'rows', case('a168'), put(shield_sources={'abyss.aegis': {'turns': 9, 'max': 3000}}, shield_turns=0, self_team_shield_turns=0, max_shield=3000), (1,))),
+    ('装备盾加进了自己盾的量', 'bad_values', '各来源最大盾', lambda d: each(d, 'B', 'rows', case('a168'), put(shield_sources={'tusu.body': {'turns': 3, 'max': 900}, 'abyss.aegis': {'turns': 9, 'max': 3000}}, max_shield=3900), (1,))),
+    ('A 只有总峰值少写一个零', 'bad_values', '各段之和', lambda d: each(d, 'A', 'rows', actor(9), lambda r: {**r, 'peak': r['peak'] / 10, 'peak_single': r['peak'] / 10, 'peak_with_echo': r['peak'] / 10})),
+    ('A 单段写成等效万、峰值没动', 'bad_values', '各段之和', lambda d: each(d, 'A', 'rows', actor(9), lambda r: {**r, 'segments': [v / 4000 for v in r['segments']]})),
     ('小A15 三个队友比全队还高', 'bad_values', '三个队友', lambda d: each(d, 'C', 'rows', case('nanoha_aura'), put(on_others_dpt=200000, off_others_dpt=100000, ratio=2.0), (1,))),
     ('小A16 迪昂写成看治疗', 'bad_values', '只有虎姐', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), put(metric='heal', ratio=1.0))),
     ('小A17 炭治郎峰值写成万', 'unit_suspect_rows', 'tanjiro:sun', lambda d: each(d, 'A', 'tanjiro_forms', any_row, put(peak=125))),
@@ -513,6 +518,50 @@ def test_table_scale():
     print('PASS 系数改了区间跟着走、真弱的人只进离群名单')
 
 
+def test_low_and_support():
+    """返修 5。P1-14：16 号实测 4422（1.11 万）是真弱，不判失败；P2-18：两个种子一起小 10 倍，第四节顶上、报告结尾、终端结尾都点名；纯奶纯辅单列。"""
+    word = lambda a: '极低、疑似少写零待核对 1 人：%d（' % a
+    for x in (4422 / 4000 / 97, 0.1):  # 9 号原来 97 万
+        docs = bundle()
+        each(docs, 'A', 'rows', actor(9), scale(x))
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(out):
+            td = Path(tmp)
+            (td / 'plan.json').write_text(json.dumps(manifest()))
+            files = []
+            for g, by_seed in docs.items():
+                files.append(str(td / (g + '.json')))
+                Path(files[-1]).write_text(json.dumps({'name': g, 'jobs': {'s%d' % sd: {'seed': sd, 'ok': True, 'rc': 0, 'errors': 0, 'result': {'s%d.json' % sd: CLOUD.clean(doc)}} for sd, doc in by_seed.items()}}))
+            rc = SUM.main(['--plan', str(td / 'plan.json'), '--out-md', str(td / 'o.md'), '--out-json', str(td / 'o.json'), *files])
+            md, res = (td / 'o.md').read_text(), json.loads((td / 'o.json').read_text())
+        assert rc == 0, {k: v for k, v in res['anomalies'].items() if v}
+        assert word(9) in md.rstrip().splitlines()[-1] and word(9) in out.getvalue().rstrip().splitlines()[-1], (x, out.getvalue())
+        assert md.index('| **9** |') < md.index('### 4.1')
+        assert [o['actor'] for o in res['very_low']] == [9]
+    # 只补一两个人时，整档中位就是这个人，不许拿来判单位
+    man = json.loads(json.dumps(manifest()))
+    docs = {'A': {sd: {**doc, 'rows': [r for r in doc['rows'] if r['actor'] == 9]} for sd, doc in bundle()['A'].items()}}
+    man['rows'] = {t: ids for t, ids in man['rows'].items() if t.startswith('A')}
+    man['rows']['A'] = {'actor:9': '1-2'}
+    each(docs, 'A', 'rows', actor(9), scale(0.0114))
+    assert judge(docs, man)['ok']
+    # 纯奶纯辅：不进中位、判线、离群、极低、判不准，单列；单位真写错照样认得出
+    man = json.loads(json.dumps({**manifest(), 'support': [30, 168]}))
+    docs = bundle()
+    each(docs, 'A', 'rows', lambda r: r['actor'] in (30, 168), scale(0.02))
+    res = judge(docs, man)
+    md = SUM.render_md(res)
+    assert res['ok'] and res['tier_medians']['super']['n'] == 2 and res['tier_medians']['weak']['n'] == 1
+    listed = [x['actor'] for k in ('very_low', 'outliers_band', 'outliers_relative') for x in res[k]] + [x['actor'] for x in res['borderline_need_more_seeds']['group_a']]
+    assert not {30, 168} & set(listed), listed
+    by = {x['actor']: x for x in res['support_actors']}
+    assert sorted(by) == [30, 168] and by[30]['b_rows'] == 0 and by[30]['heal_per_turn'] is None and by[168]['max_shield'] == 900 and '| 30 | 弱者 |' in md.split('### 4.3')[1] and '没量' in md
+    each(docs, 'A', 'rows', actor(30), scale(1 / 4000))
+    assert any(x['id'] == 'actor:30' for x in judge(docs, man)['anomalies']['unit_suspect_rows'])
+    assert BENCH.build_manifest()['support'] == [16, 31, 34, 40, 44, 56, 81, 117]  # 93、162、71 职业表也是空的，但改写表里全是直伤招
+    print('PASS 真弱不报错、少写零点名、纯奶纯辅单列')
+
+
 def test_split():
     """拆片：43 人判不准的补种子不会挤进一条，时限不少于本机两倍。"""
     ids = list(BENCH.actor_tiers())
@@ -538,6 +587,7 @@ if __name__ == '__main__':
     test_bad_data()
     test_jobs()
     test_table_scale()
+    test_low_and_support()
     test_split()
     test_roster()
     test_refill_cap()
