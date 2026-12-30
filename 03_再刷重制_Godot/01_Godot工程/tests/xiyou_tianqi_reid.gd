@@ -507,7 +507,7 @@ func _recast_end() -> void:
 	var dealt := 0.0
 	for e in l.enemies:
 		dealt += e.mhp - e.hp
-	var drain_want := dealt * 0.3  # 小怪没折血，回血不打折
+	var drain_want := dealt * 0.3 * 0.5  # 夹具拿掉了开局指令，没有「怪承伤减半」，T996 的 K 0.5→1.0 在这里没人抵消，打出的伤害是真局的 2 倍，回血按真局的量算
 	check("recast_drain", acts.size() == 1 and _types(logs, "hit").size() == 2 and near(a.hp - 1.0, drain_want, 0.001), [acts.size(), a.hp, drain_want])
 	check("recast_one_step", XTianqiReid.current_id(a) == 11704 and int(XTianqiReid.data(a).steps) == 1, XTianqiReid.wheel(a))
 	for n in [1, 0]:

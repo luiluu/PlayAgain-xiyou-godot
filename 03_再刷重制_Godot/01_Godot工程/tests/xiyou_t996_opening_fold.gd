@@ -378,6 +378,7 @@ func _check_entry(s: XState) -> void:
 		o.steal = XTianqiNoX6.steal_mult(a, e) * hp  # 打掉同样几成血回多少
 		o.drain = hp / XTianqiNoX6.dealt_scale(a, e)
 		o.dealt_heal = XTianqiNoX6.actor_dmg_heal_mult(a, e) * hp
+		o.dot_mixed = XExtDot.expected_tick(lg, a, e, 43) / hp  # 猛击之伤：15% 生命＋物攻×7，生命那份跟血条、面板那份乘
 		o.foe_heal = XTianqiNoX6.heal_scale(e) / hp * 1.0e6
 		# 正常结算（折之前「轮回困难」还要在挨打时减半，所以打出的占比该是一半）
 		for row in [["hit", "normal", a], ["true", "true", a], ["foe", "normal", e], ["foe_true", "true", e]]:
@@ -406,12 +407,23 @@ func _check_entry(s: XState) -> void:
 	XTianqiNoX6.GAZE_FOLD_EQUIV = true
 	check("ENTRY_ally_half", absf(float(hurt.value) / float(raw.value) - 0.5) < 0.001, "%s/%s" % [hurt.value, raw.value])
 	# 护盾：怪的盾按自己生命百分比给，跟着血条走；我方打盾、打血同一个数
-	var lg3 := _start(s, 4, 5)
-	var e3: XEnemy = lg3.enemies[0]
-	e3.shield = floorf(e3.mhp * 0.1)
-	var before := e3.hp + e3.shield
-	lg3.execute_hp_damage(lg3.actors[0], e3, floorf(e3.mhp * 0.2), false, _raw_item())
-	check("ENTRY_shield_plain", absf(before - e3.hp - e3.shield - floorf(e3.mhp * 0.2)) <= 1.0 and e3.shield == 0.0, "%s %s" % [e3.hp, e3.shield])
+	var lost := []
+	for part in [0.0, 0.5]:
+		var lg3 := _start(s, 4, 5)
+		var e3: XEnemy = lg3.enemies[0]
+		e3.add_param(0, 1.0e7)
+		e3.param_refresh()
+		e3.hp = e3.mhp
+		check("ENTRY_shield_big_hp", e3.mhp > 1.0e6, str(e3.mhp))
+		e3.shield = floorf(e3.mhp * part)
+		var before := e3.hp + e3.shield
+		var atk: Dictionary = (XDB.rec("Skills", 1) as Dictionary).duplicate(true)
+		atk.hitType = 0  # 必中
+		atk.damage.variance = 0
+		atk.damage.critical = false
+		lg3.apply(lg3.actors[0], atk, e3)
+		lost.append(before - e3.hp - e3.shield)
+	check("ENTRY_shield_plain", float(lost[0]) > 0.0 and absf(float(lost[0]) - float(lost[1])) <= 1.0, str(lost))
 
 
 func _check_rows(s: XState) -> void:
@@ -424,9 +436,9 @@ func _check_rows(s: XState) -> void:
 	for tid in [22, 451, 2010]:
 		check("ROW_none_%d" % tid, _start(s, tid, 99).enemies[0].opening_fold.is_empty())
 	var r599 := _probe_troop(s, 599, 179)
-	check("A5_599_no_domain", not (r599.e_states as Array).has(686) and not (r599.e_states as Array).has(1104), str(r599.e_states))
+	check("A5_599_no_domain", not (r599.e_states as Array).has(686) and not (r599.e_states as Array).has(1104) and not (r599.a_states as Array).has(698), str([r599.e_states, r599.a_states]))
 	var r739 := _probe_troop(s, 739, 186)
-	check("A5_739_no_domain", not (r739.e_states as Array).has(691) and not (r739.e_states as Array).has(1103), str(r739.e_states))
+	check("A5_739_no_domain", not (r739.e_states as Array).has(691) and not (r739.e_states as Array).has(1103) and not (r739.a_states as Array).has(696), str([r739.e_states, r739.a_states]))
 	for row in [[747, 9038], [766, 9039]]:
 		var ex: Array = _start(s, row[0], 46).enemies.filter(func(x): return int(x.enemy_id) == int(row[1]))
 		check("ROW_helper_%d" % row[0], not ex.is_empty() and XTianqiOpeningFold.param_mult(ex[0], 3) > 1.6, str(row))
@@ -443,3 +455,16 @@ func _check_rows(s: XState) -> void:
 	var rz := XDamage.finish({"value": 0.0, "critical": false}, sk, e2020, l2022.actors[0])
 	var kz: float = e2020.skill_scale(sk)
 	check("FLAT_2022_finish", rz >= 12150.0 * kz * 0.5 and rz > 0.0, "%s %s" % [rz, kz])
+	# 死亡骑士「圣水」：骑士血条拆 E5 前后没变（×40% ×2 ＝ ×80% ×1），加的血也不能变：上限 +3%、当前生命加原表数的 3%，不许再减半
+	s.flags.tianqi["line"] = "death"
+	XTianqiHorsemen.prepare("death", s, "body")
+	s.map_id = 158
+	var ld := XBattleLogic.new()
+	ld.setup(30, s, XBattleRandom.create("0000000000000e60"))
+	var kn: XEnemy = ld.enemies[0]
+	var fd := XTianqiHorsemen.fight(ld)
+	kn.hp = floorf(kn.mhp * 0.5)
+	var hp0: float = kn.hp
+	XTianqiHorsemen.perform(ld, kn, XTianqiHorsemen._skill("holy", "圣水", 11, 0, 0.0, false), null)
+	var want_plus := float(fd.base.hp) * float(XTianqiHorsemen.knight("death").gems.holy)
+	check("DEATH_HOLY_HP", want_plus > 0.0 and absf(kn.hp - hp0 - want_plus) <= 2.0, "%s → %s，该加 %s" % [hp0, kn.hp, want_plus])

@@ -1158,7 +1158,7 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 			else:
 				var plus := float(f.base.hp) * float(g.holy)
 				u.add_param(0, plus)
-				u.hp += plus * XTianqiOpeningFold.warehouse_hp_mult()
+				u.hp += plus
 			fresh_param(u)
 			f.gems = int(f.gems) + 1
 			f.unique = int(f.unique) + 1

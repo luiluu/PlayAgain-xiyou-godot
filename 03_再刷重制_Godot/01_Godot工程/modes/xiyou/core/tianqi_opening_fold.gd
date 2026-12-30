@@ -19,7 +19,7 @@ static var E4_ETERNAL_OFF := true
 static var E5_NO_WAREHOUSE := true
 
 const A5_DOMAIN_EVENTS := [1396, 1397, 1398, 1399, 1400, 1404]
-const A5_FAVOR_SKILLS := [3789, 3794]  # 天道*祝福（686＋1104）、天道*眷顾（691＋1103）：599 蛮荒圣人、739 嘤族之光绕开公共事件直接放
+const A5_FAVOR_SKILLS := [3789, 3794, 3778, 3795]  # 天道*祝福（686＋1104）、天道*眷顾（691＋1103）、压我方的天道*终焉（698）、天道*灭绝（696）：599 蛮荒圣人、739 嘤族之光绕开公共事件直接放
 const A5_DOMAIN_SKILLS := [6067, 6068, 6069, 6070, 6071]
 const A3_REVELATION_SKILLS := [3812, 3813, 3814]
 const A3_REVELATION_STATES := [692, 693]

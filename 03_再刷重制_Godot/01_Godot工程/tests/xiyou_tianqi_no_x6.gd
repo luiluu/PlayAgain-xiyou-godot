@@ -176,7 +176,7 @@ func _enemy_hp() -> void:
 	var h := _both(func():
 		XTianqiSummit.prepare_hongjun(s)
 		return _total(int(XTianqiSummit.data().hongjun.troop), s))
-	_check("hongjun_hp", absf(float(h[0]) - 6110000.0 * 8 / 6.0) < 10.0 and absf(float(h[1]) - 6110000.0 * 8) < 10.0, h)
+	_check("hongjun_hp", absf(float(h[0]) - 6110000.0 * 8 * 1.9 / 6.0) < 10.0 and absf(float(h[1]) - 6110000.0 * 8 * 1.9) < 10.0, h)  # ×1.9：T996 轮回困难折血 ×2、破阵 1053 ×0.95
 	var q := _both(func():
 		XTianqiQiyinRule.prepare("bai", true)
 		return _total(int(XTianqiQiyin.seal_info("bai").troops[-1]), s))

@@ -360,7 +360,10 @@ func _hongjun_battle() -> void:
 	_check("hongjun_name", e.display_name().contains("鸿钧") and not e.display_name().contains("鸿蒙") and p0.display_name().contains("鸿蒙老祖"),
 		[e.display_name(), p0.display_name()])
 	_check("hongjun_hp", is_equal_approx(e.mhp / p0.mhp, 2.0) and is_equal_approx(e.hp, e.mhp), [e.mhp, p0.mhp])
-	_check("hongjun_atk", is_equal_approx(float(e.atk) / float(p0.atk), 1.5), [e.atk, p0.atk])
+	# T996：两只各有各的附伤折攻系数，先除掉再比 1.5 倍（系数对不对由 xiyou_t996_opening_fold 看）
+	var fa := float(e.atk) / XTianqiOpeningFold.param_mult(e, 2)
+	var fb := float(p0.atk) / XTianqiOpeningFold.param_mult(p0, 2)
+	_check("hongjun_atk", absf(fa / fb - 1.5) < 0.0001, [e.atk, p0.atk, fa, fb])
 	_check("hongjun_no_borrowed_drops", e.data().dropItems.is_empty() and not p0.data().dropItems.is_empty())
 	_check("hongjun_pending_used", XTianqiSummit.pending() == "")
 	XGuardianRework.HP = true
