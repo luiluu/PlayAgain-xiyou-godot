@@ -44,11 +44,7 @@
   "why": "状态名的认词表，画出来过 XStatText（T979）"
  },
  "modes/xiyou/ui/skin/stat_text.gd::show::攻击次数": {
-  "count": 2,
-  "why": "改名规则里的旧词一侧（T979）"
- },
- "modes/xiyou/ui/skin/stat_text.gd::show::最大法力": {
   "count": 1,
-  "why": "改名规则里的旧词一侧（T979）"
+  "why": "先看有没有旧词要换（T979）"
  }
 }

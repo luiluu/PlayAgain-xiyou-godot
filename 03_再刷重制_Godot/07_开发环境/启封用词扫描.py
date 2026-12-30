@@ -50,7 +50,7 @@ TQ_RULES = [
     ('最大法力', re.compile(r'最大法力')),
 ]
 TQ_SKIP_KEYS = {'note_sub', 'note_remove', 'subs'}  # 拿原版备注做替换的原句
-TQ_PATH_RE = re.compile(r'(?:^|/)(?:tianqi[^/]*\.gd|skin/[^/]*\.gd)$')
+TQ_PATH_RE = re.compile(r'(?:^|/)(?:tianqi[^/]*\.gd|skin/(?!stat_words)[^/]*\.gd)$')  # stat_words.gd 是换词表，左边就是旧词
 
 FUNC_RE = re.compile(r'^\s*(?:static\s+)?func\s+(\w+)\s*\(')
 STR_RE = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"')

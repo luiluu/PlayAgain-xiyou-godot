@@ -13,7 +13,7 @@ extends Control
 
 ## 顶点顺序：自正上方起顺时针，同 XTianqiSixDim.DIMS
 const DIMS := ["output", "survive", "speed", "wit", "resolve", "support"]
-const DIM_NAMES := {"output": "输出", "survive": "生存", "speed": "行动速度", "wit": "战商", "resolve": "韧性", "support": "辅助"}
+const DIM_NAMES := {"output": "输出", "survive": "生存", "speed": "速度", "wit": "战商", "resolve": "韧性", "support": "辅助"}
 ## 一句话说明（定稿 1.1 的玩家可见文字）
 const DIM_HINTS := {
 	"output": "杀伤与爆发能力（不区分物理与魔法）",
@@ -168,7 +168,7 @@ static func paint(ci: CanvasItem, center: Vector2, r: float, s: Dictionary, o :=
 			var nw := font.get_string_size(name_s + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var lw := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs + 2).x
 			var tw := nw + lw
-			var x := anchor.x - tw / 2.0 + (0.0 if is_zero_approx(v.x) else signf(v.x)) * tw / 2.0   # 四个字的「行动速度」按 v.x 摆会压到网线
+			var x := anchor.x - tw / 2.0 + v.x * tw / 2.0
 			var y := anchor.y + fs * 0.36 + v.y * (fs * 0.7)
 			XUiSkin.ds(ci, font, Vector2(x, y), name_s + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dim)
 			XUiSkin.ds(ci, font, Vector2(x + nw, y), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs + 2, lc)

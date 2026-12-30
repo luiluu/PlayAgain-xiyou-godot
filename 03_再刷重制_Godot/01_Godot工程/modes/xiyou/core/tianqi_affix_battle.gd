@@ -963,7 +963,7 @@ static func end_action(logic, u, skill) -> Array:
 					}
 				st.depth = int(st.depth) + 1
 				if uncap:
-					logs.append_array(_tagged(replay_skill(logic, u, rf_skill, rf_plan), "装备特效"))
+					logs.append_array(_tagged(replay_skill(logic, u, rf_skill, rf_plan), "特效"))
 				else:
 					for t in rf_plan.get("targets", []):
 						if t.is_alive():

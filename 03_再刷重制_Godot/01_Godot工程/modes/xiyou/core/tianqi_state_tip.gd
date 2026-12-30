@@ -101,7 +101,7 @@ static func _register_state(st_id: int, priority: bool) -> void:
 	var st := XDB.rec("States", st_id)
 	if st.is_empty():
 		return
-	var nm := str(st.get("name", "")).strip_edges()
+	var nm := XStatText.show(str(st.get("name", "")).strip_edges())
 	if nm.length() < 2 or nm.is_valid_int() or _STOP_NAMES.has(nm):
 		return
 	if nm.contains("战斗形象") or nm.contains("战斗换图") or nm.contains("视觉辅助"):
@@ -210,7 +210,7 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 		if id >= TERM_BASE:
 			continue
 		var st := XDB.rec("States", id)
-		var nm := str(st.get("name", "")).strip_edges()
+		var nm := XStatText.show(str(st.get("name", "")).strip_edges())   # 找的是改过名的字（T979）
 		if nm.length() < 2 or nm.is_valid_int() or effect_text(st) == "":
 			continue
 		var fam := _state_family(nm)

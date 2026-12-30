@@ -71,8 +71,13 @@ func _attack_button() -> Node:
 
 ## 自动打，等真的掷中回响、日志写出来那一刻
 func _log() -> Node:
-	for m: XActor in XState.current.members():   # 几率加到 35%，少等几回合
-		m.skill_ids.append_array([4924, 5506, 4597])
+	for m: XActor in XState.current.members():   # 几率叠满，第一招就回响
+		var many := []
+		for k in ["zhan", "mo"]:
+			for i in 7:
+				many.append({"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": k}})
+		XTianqiAffixRoll.set_affixes(m.equips[0], many)
+		m.param_mark_dirty()
 		m.refresh_passive()
 		m.read_touch()
 	var b := await _fight()
@@ -84,20 +89,16 @@ func _log() -> Node:
 	b.logic.auto = true
 	b._picked.emit("auto")
 	Engine.time_scale = 6.0
-	var told := []
 	var till := Time.get_ticks_msec() + 55000
 	while Time.get_ticks_msec() < till:
 		await get_tree().process_frame
-		if not b._log_lines.is_empty() and (told.is_empty() or told.back() != str(b._log_lines[0].text)):
-			told.append(str(b._log_lines[0].text))
 		for m in b.logic.actors:   # 蓝、气一直满着，才会每回合放技能
 			m.mp = m.mmp
 			m.tp = 200.0
 		if b._log_lines.any(func(l): return str(l.text).contains("回响 · ")):
 			Engine.time_scale = 1.0
-			print("LOG ", b._log_lines)
 			return b
-	print("MISS 没等到回响 ", b.logic.turn, told, b.logic.actors.map(func(m): return XTianqiEcho.chance(m, "zhan")))
+	print("MISS 没等到回响 ", b.logic.turn, b.logic.actors.map(func(m): return XTianqiEcho.chance(m, "zhan")))
 	Engine.time_scale = 1.0
 	return b
 

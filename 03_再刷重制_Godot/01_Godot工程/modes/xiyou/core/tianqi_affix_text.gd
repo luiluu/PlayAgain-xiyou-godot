@@ -228,6 +228,8 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 ## 去掉 detail 开头与短行重复的前缀，避免 Y 展开出现「伤害 +15%：伤害 +15%，与……相加」（P3-4）
 static func _rule_tail(short_body: String, dt: String) -> String:
 	var s := dt.strip_edges().trim_suffix("。")
+	if s.ends_with("随机其一"):   # 回响：已经掷出来了，不再写怎么来的（T979）
+		s = s.get_slice("。获得时", 0)
 	if short_body != "" and s.begins_with(short_body):
 		s = s.substr(short_body.length()).strip_edges()
 		for sep in ["，", "：", "；", ":"]:
@@ -241,7 +243,7 @@ static func _rule_tail(short_body: String, dt: String) -> String:
 		if p >= 0 and s.ends_with("）"):
 			return s.substr(p + 1, s.length() - p - 2)
 		return s
-	# 回响（recast）：短行就是「战技回响 +X%」，前面那句已由上面按前缀去掉，这里去掉「物理／魔法伤害技能放完后，按同类合计概率」
+	# 回响（recast）：短行就是「战技回响 +X%」，前面那句已由上面按前缀去掉，这里去掉「物理／魔法伤害技施放后，按同类合计概率」
 	var idx := s.find("免费全额再施放")
 	if idx > 0:
 		return s.substr(idx)

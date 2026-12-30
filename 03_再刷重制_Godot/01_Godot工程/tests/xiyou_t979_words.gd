@@ -3,7 +3,7 @@ extends Node
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const B := preload("res://modes/xiyou/core/tianqi_breaker_weapons.gd")
 ## 名字、形容词里原有的字，留着
-const KEEP := ["敏捷护盾光环", "轻盈敏捷"]
+const KEEP := ["轻盈敏捷"]
 var _pass := 0
 var _total := 0
 
@@ -44,25 +44,27 @@ func _run() -> void:
 
 
 func _words() -> void:
-	for p in [["敏捷 +5%", "行动速度 +5%"], ["速度 ＋1000", "行动速度 +1000"], ["淬元丹·敏捷", "淬元丹·行动速度"], ["终极敏捷", "终极行动速度"],
-			["通体碧绿,虽是大剑却轻盈敏捷", "通体碧绿,虽是大剑却轻盈敏捷"], ["敏捷护盾光环", "敏捷护盾光环"], ["出手速度快", "出手速度快"], ["行动速度 +5%", "行动速度 +5%"],
+	for p in [["敏捷 +5%", "行动速度 +5%"], ["速度 ＋1000", "行动速度 +1000"], ["淬元丹·敏捷", "淬元丹·行动速度"],
+			["通体碧绿,虽是大剑却轻盈敏捷", "通体碧绿,虽是大剑却轻盈敏捷"], ["敏捷护盾光环", "迅捷护盾光环"], ["终极敏捷", "终极迅捷"], ["终极再放", "终极回响"], ["狂风法杖敏捷", "狂风迅捷"], ["风怒 30% 再次释放", "风怒 30% 概率再施放 1 次"], ["冰冷II(使敌人减少7点敏捷，持续3回合)", "冰冷 II（目标行动速度 −7，持续 3 回合）"], ["出手速度快", "出手速度快"], ["行动速度 +5%", "行动速度 +5%"],
 			["攻击次数+1", "攻击速度 +100%"], ["普通攻击次数 +3", "攻击速度 +100%"], ["攻击次数：3", "段数：3"], ["攻击速度 +50%", "攻击速度 +50%"],
-			["你的魔法有5%的几率再次释放", "魔法回响 +5%"], ["你的战技有 10% 概率再次释放", "战技回响 +10%"], ["所有技能有 10% 概率再次释放", "战技回响、魔法回响各 +10%"],
-			["再释放 +5%", "战技回响、魔法回响各 +5%"], ["再动，再释放 +9%", "再动、战技回响、魔法回响各 +9%"], ["独特技能有 20% 概率再次释放", "独特技能有 20% 概率再施放一次"],
-			["如果该技能击杀敌人则再次释放", "此技能击倒敌人后再施放一次"], ["若该技能击杀敌人，则再次释放", "此技能击倒敌人后再施放一次"], ["有 20% 概率再次释放该技能", "20% 概率再施放一次"],
-			["乌鸦坐飞机·再释放", "乌鸦坐飞机·再施放"], ["最大法力+3%", "最大魔法+3%"], ["物攻＋50%", "物攻+50%"], ["8 段合计 320%＋320%", "8 段合计 320%＋320%"]]:
+			["你的魔法有5%的几率再次释放", "魔法回响 +5%"], ["你的战技有 10% 概率再次释放", "战技回响 +10%"], ["所有技能有 10% 概率再次释放", "战技、魔法回响 +10%"],
+			["再释放 +5%", "战技、魔法回响 +5%"], ["再动，再释放 +9%", "再动 +9%，战技、魔法回响 +9%"], ["独特技能有 20% 概率再次释放", "独特技能 20% 概率再施放 1 次"],
+			["如果该技能击杀敌人则再次释放", "此技能击倒敌人后再施放 1 次"], ["若该技能击杀敌人，则再次释放", "此技能击倒敌人后再施放 1 次"], ["有 20% 概率再次释放该技能", "20% 概率再施放 1 次"],
+			["乌鸦坐飞机·再释放", "乌鸦坐飞机·再施放"], ["最大法力+3%", "最大魔法 +3%"], ["物攻＋50%", "物攻+50%"], ["8 段合计 320%＋320%", "8 段合计 320%＋320%"]]:
 		_check("show " + p[0], XStatText.show(p[0]) == p[1], XStatText.show(p[0]))
 		_check("again " + p[0], XStatText.show(p[1]) == p[1], XStatText.show(p[1]))
 	for w in ["攻击速度", "战技回响", "魔法回响", "行动速度"]:
 		_check("color " + w, XStatText.color_of(w) != null)
 	_check("color_same", XStatText.color_of("行动速度") == XStatText.color_of("敏捷") and XStatText.color_of("攻击速度") != XStatText.color_of("行动速度"))
+	var hit := XTianqiStateTip.find_spans(XStatText.show("目标附加「敏捷降低（残废）」"), [75])   # 改了名的状态照样点得开
+	_check("state_tip", hit.size() == 1 and int(hit[0].state_id) == 75, hit)
 	_check("alias", XStatText.new_words("攻速").has("攻击速度") and XStatText.new_words("再释放").has("再施放") and XStatText.old_word("行动速度") == "敏捷")
-	_check("radar", XSkinSixDimRadar.DIM_NAMES.speed == "行动速度")
+	_check("radar", XSkinSixDimRadar.DIM_NAMES.speed == "速度")
 
 
 ## 整库的名字、说明、卡面行，画出来不剩旧词
 func _corpus() -> void:
-	var old := RegEx.create_from_string("敏捷|再次?释放|攻击次数|攻速|最大法力")
+	var old := RegEx.create_from_string("敏捷|再次?(?:释放|放)|攻击次数|攻速|最大法力")
 	var aps := RegEx.create_from_string("<pos=APs text=(.*?) size=")
 	var bad := []
 	var n := 0
@@ -124,7 +126,7 @@ func _cards(s: XState) -> void:
 	XTianqiAffixRoll.set_affixes(it, [{"key": "combo", "tier": 4, "grade": "perfect", "extra": {}},
 		{"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "mo"}}])
 	var rules := XTianqiAffixText.detail_rule_rows(it).filter(func(t): return str(t).contains("回响"))
-	_check("rule_merged", rules.size() == 1 and str(rules[0]).count("二选一") == 1 and str(rules[0]).contains("战技回响 +") and str(rules[0]).contains("魔法回响 +"), rules)
+	_check("rule_merged", rules.size() == 1 and str(rules[0]).count("不推进冷却") == 1 and not str(rules[0]).contains("获得时") and str(rules[0]).contains("战技回响 +") and str(rules[0]).contains("魔法回响 +"), rules)
 	var sk := a.attack_skill()
 	_check("plain_no_row", XTianqiAttackLine.card_rows(a, sk).is_empty())
 	a.keep_unequippable = true

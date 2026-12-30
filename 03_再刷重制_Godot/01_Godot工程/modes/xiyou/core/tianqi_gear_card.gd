@@ -1769,10 +1769,8 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 		have = maxi(have, count)
 		var head := "%s　%d/%d" % [nm, count, mem.size()] if actor is XActor else "%s　共 %d 件" % [nm, mem.size()]
 		out.append({"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]})
-		if actor is XActor:  # 仓库、图鉴这类没有「谁在穿」的地方：不写还差哪几件
-			var left := mem.filter(func(x): return not worn.has(x.name) and x.name != own)
-			if not left.is_empty():
-				out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return x.name))), "color": XUiSkin.TEXT_2})
+		if actor is XActor:  # 仓库、图鉴这类没有「谁在穿」的地方不列
+			out.append(_parts_row("组件", mem.map(func(x): return [str(x.name), worn.has(x.name) or x.name == own])))
 		var tt := _template_suit_tiers(obj, actor, sid, count) if XTianqiSuits.TEMPLATE else []
 		if not tt.is_empty():
 			tpl_tiers.append_array(tt)
@@ -1859,7 +1857,17 @@ static func qiyin_rows(obj: Dictionary) -> Array:
 	return out
 
 
-## 七印套装：名字　已穿／共几件（看着的这件也算）、还差哪几件、各档效果，没到的压暗
+## 套装有哪几件：list ＝ [[名, 穿着没有], …]，已穿亮字、没穿灰字（T979，小A 审字）
+static func _parts_row(label: String, list: Array) -> Dictionary:
+	var spans := []
+	for x in list:
+		if not spans.is_empty():
+			spans.append(["、", XUiSkin.TEXT_3])
+		spans.append([x[0], XUiSkin.TEXT if x[1] else XUiSkin.TEXT_3])
+	return {"label": label, "text": "".join(PackedStringArray(spans.map(func(q): return q[0]))), "color": XUiSkin.TEXT, "spans": spans}
+
+
+## 七印套装：名字　已穿／共几件（看着的这件也算）、各部位、各档效果，没到的压暗
 static func qiyin_suit_rows(obj: Dictionary, actor) -> Array:
 	var m := XTianqiQiyinEffects.mark_of(obj)
 	if str(m.get("kind", "")) != "set":
@@ -1876,9 +1884,8 @@ static func qiyin_suit_rows(obj: Dictionary, actor) -> Array:
 	var nm := str(st.get("name", ""))
 	var head := "%s　%d/%d" % [nm, have.size(), pieces.size()] if actor is XActor else "%s　共 %d 件" % [nm, pieces.size()]
 	var out := [{"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]}]
-	var left := pieces.filter(func(x): return not have.has(str(x.part)))
-	if actor is XActor and not left.is_empty():
-		out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return str(x.name).trim_prefix(nm + "·")))), "color": XUiSkin.TEXT_2})
+	if actor is XActor:
+		out.append(_parts_row("部位", pieces.map(func(x): return [str(x.name).trim_prefix(nm + "·"), have.has(str(x.part))])))
 	for b in st.get("bonuses", []):
 		out.append({"label": "%d 件" % int(b.count), "text": _fx(b.get("effects", [])), "color": XUiSkin.TEXT, "need": int(b.count), "dim": actor is XActor and int(b.count) > have.size()})
 	return out

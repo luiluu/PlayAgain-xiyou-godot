@@ -249,10 +249,10 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	if v <= UNIT:
 		return []
 	var per := set_hits(a, skill)
-	var text := "普攻 %d 套" % (v / UNIT) + ("（每套 %d 段）" % per if per > 1 else "")
+	var text := "普攻 %d 套" % (v / UNIT) + ("（每套 %d 段）" % per if per > 1 else " ")
 	if v % UNIT > 0:
-		text += " + 1 套（%d%% 伤害）" % roundi(float(v % UNIT) / 100.0)
-	return [XTianqiSkillText._row(text)]
+		text += "+ 1 套（%d%% 伤害）" % roundi(float(v % UNIT) / 100.0)
+	return [XTianqiSkillText._row(text.strip_edges())]
 
 
 ## 正在结算的这一下是不是尾击（XBattleLogic.apply 从头到尾有效）

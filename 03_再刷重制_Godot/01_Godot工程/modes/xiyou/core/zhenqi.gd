@@ -1089,7 +1089,7 @@ static func _actor_page(s: XState, a: XActor) -> Dictionary:
 	if st.next == null:
 		lines.append("已至最高境界")
 	elif not st.capped:
-		lines.append("距%s还差 %d 真气" % [st.next, st.need])
+		lines.append("距%s%s %d 真气" % [st.next, "还需" if XTianqi.active(s) else "还差", st.need])
 	elif st.canBreak:
 		lines.append("已到瓶颈，可挑战「%s」突破%s" % [REALMS[st.realm + 1].trial, st.next])
 	else:

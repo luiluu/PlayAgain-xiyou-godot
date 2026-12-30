@@ -23,7 +23,7 @@
    "judgment": "「判决」：伤害＝自己最大生命的 max_hp_pct%，不吃增伤、无视防御；trigger＝on_hit 被攻击时反击／on_attack 每次攻击追加",
    "element_dmg_pct": "元素伤害 +value%",
    "element_switch_stack": "接连用不同系的技能，每换一系伤害 +per_stack_pct%，最多 max_stacks 层",
-   "skill_double_cast": "每 every_turns 回合，下个技能再施放一次",
+   "skill_double_cast": "每 every_turns 回合，下个技能再施放 1 次",
    "heal_shield_pct": "治疗量、护盾量 +value%",
    "support_ally_dmg_taken_pct": "给队友加增益或治疗时，对方受到的伤害 +value%（负数＝少受），turns 回合",
    "grant_skill_silence_all": "附带技能，每场 per_battle 次：敌方全体沉默 silence_turns 回合，我方全体下 free_turns 回合技能不耗魔法和 TP",
@@ -580,7 +580,7 @@
       {
        "code": "skill_double_cast",
        "every_turns": 3,
-       "text": "每 3 回合，下个技能再施放一次"
+       "text": "每 3 回合，下个技能再施放 1 次"
       }
      ]
     }
