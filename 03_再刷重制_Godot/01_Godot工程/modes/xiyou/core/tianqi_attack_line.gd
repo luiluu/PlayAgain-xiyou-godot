@@ -242,6 +242,8 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	if not on() or not a is XActor or not skill.has("stypeId"):
 		return []
 	if not a.is_attack(skill):
+		if not XTianqiAffixBattle.can_recast_skill(null, a, skill):  # 每场一次之类不回响的招，写了就是骗人
+			return []
 		var kind := XTianqiEcho.kind_of(skill)
 		var echo := XTianqiEcho.chance(a, kind)
 		return [XTianqiSkillText._row("%s %d%%" % [XTianqiEcho.name_of(kind), roundi(echo)])] if echo > 0.0 else []

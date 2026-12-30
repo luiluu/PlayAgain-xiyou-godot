@@ -737,7 +737,7 @@ static func end_action(logic, u, skill) -> Array:
 	var empty_cast: bool = plan.has("kamado") and (plan.kamado as Dictionary).is_empty()
 	if bool(f.double) and u.is_alive() and not empty_cast and XTianqiLedger.take_extra(logic, u, "qiyin.double", true):
 		if not plan.is_empty():
-			logs.append_array(XTianqiAffixBattle._tagged(XTianqiAffixBattle.replay_skill(logic, u, plan.skill, plan), "装备特效"))
+			logs.append_array(XTianqiAffixBattle._tagged(XTianqiAffixBattle.replay_skill(logic, u, plan.skill, plan), "特效"))
 		else:
 			for t in f.targets:
 				if t.is_alive():
