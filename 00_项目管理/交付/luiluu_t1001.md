@@ -60,6 +60,7 @@
 - `tianqi_skills`、`tianqi_t838_retune`、`tianqi_weak_1a`、`yunshang_shop`：断言还认旧句，换成新句，没有放宽。
 - `tianqi_skill_category`、`tianqi_state_text`：抓到状态详情里不许出现「倍率」，改文字为「招式伤害提升」。
 - 另有 8 场的旧断言在跑之前先搜出来换掉（t962_fix1、card_cast、gear_card、skill_uses、stat_text、t566、t644、t949）。
+- 合入主干 948f8a6a2（合批 1230e）后重跑 13 场，全部通过；冲突只有 `t955_debuff_terms` 一行断言（数字取主干 225%，句子取本单）。其余场次是合主干前跑的，没有重跑。
 - 技能面板已重导，硬校验 0 处违规；天启篇数据校验、启封用词扫描、语法检查全部通过。
 
 **云端**：返修 2 未推云端，留给合批；上轮 8bca726b1 七组 144 场全绿。
