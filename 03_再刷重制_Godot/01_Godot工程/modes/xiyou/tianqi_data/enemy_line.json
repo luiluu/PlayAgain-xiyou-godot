@@ -415,15 +415,7 @@
   },
   "mechanics": {
     "_note": "影子轨迹用的机制登记（只读现码已有的机制，不新加）。addon_states：上身后每命中一段附加「攻×atk%＋魔攻×mat%」真伤（随 x 线性，进直伤方程）；dr_states：受到 HP 伤害减少的整数%（进耐久修正线性项）；dot：持续伤害状态按持有者最大生命整数%（D257，D298 调低数待测，这里只读 balance_table.guardian_phase4.dot_pct 现值）。",
-    "addon_states": {
-      "1460": {
-        "atk": 100,
-        "mat": 100,
-        "skill": 8111,
-        "decision_ref": "D437",
-        "note": "D437（Kyo 12-16 事项 73）：轮回困难附伤不改，撤掉 cast_target 新机制提案，恢复原样按每命中一段触发；多段招在覆盖表标「待复量定」，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看）"
-      }
-    },
+    "addon_states": {},
     "easter_egg_excluded": {
       "303": {
         "name": "秃头男",
@@ -502,9 +494,7 @@
         "note": "Map043 剧情必败战（可败，第 10 回合 P5 全队挂死亡推进死神觉醒剧情），不加秒杀警告"
       }
     },
-    "dr_states": {
-      "1460": 50
-    },
+    "dr_states": {},
     "lifesteal": {
       "basis": "max_hp_per_turn",
       "ref": "D299",

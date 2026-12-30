@@ -432,7 +432,12 @@ func _r1(reps: Array) -> void:
 			else:
 				ok = false
 		_check("r1.p1.%d.traj_quarter_per_kind" % troop, ok and tb.block.is_empty(), [pt, tb.block])
-	# R2：842＝1 时首回合不放 8111，附伤（1460）第 3 回合周期页才上身；首回合整回合只计常规招，第 3 回合起含附伤
+	# R2（T996 新口径）：1460 已从 enemy_line.json 的 addon_states／dr_states 清空，不再重复算附伤与减伤；
+	# 同时用合成 addon 轨迹保留对 turn_burst／direct_of 按 addon_w 分回合开关附伤的检验
+	var mech_tab: Dictionary = L.table().get("mechanics", {})
+	_check("r2.t996_1460_cleared", not (mech_tab.get("addon_states", {}) as Dictionary).has("1460")
+		and not (mech_tab.get("dr_states", {}) as Dictionary).has("1460"),
+		[mech_tab.get("addon_states"), mech_tab.get("dr_states")])
 	for troop in [458, 465]:
 		var f2 := 22 if troop == 458 else 29
 		st.set_variable(842, 1)
@@ -443,20 +448,27 @@ func _r1(reps: Array) -> void:
 		var lg0 := _setup_only(st, troop)
 		var tb0 := L.build_traj(lg0, lg0.enemies[0], 0, "guardian", f2, "jianxian", _fixture(), 8, 8000)
 		var tr1: Dictionary = tb1.traj
-		# 8111 本身不是直伤招、不进 uses；它的施放回合只体现在 addon_w（1460 上身概率）
-		var aw: Array = tr1.get("addon_w", [])
-		_check("r2.%d.842on_8111_from_turn3" % troop, aw.size() == 8 and _near(aw[0], 0.0, 1e-9) and _near(aw[1], 0.0, 1e-9) and _near(aw[2], 1.0, 1e-9) and _near(aw[7], 1.0, 1e-9), aw)
-		_check("r2.%d.842off_8111_turn1" % troop, _near((tb0.traj.get("addon_w", []) as Array)[0], 1.0, 1e-9), tb0.traj.get("addon_w"))
-		# 同一 x、无机制：去掉附伤的轨迹首回合应完全一样（不含 8111 附伤），第 3 回合起要多出附伤
+		# 新口径：8111 不再对应任何 addon_states／dr_states，真实轨迹无 1460 附伤与减伤
+		var aw1: Array = tr1.get("addon_w", [])
+		var aw0: Array = tb0.traj.get("addon_w", [])
+		_check("r2.%d.842on_no_1460_addon_or_dr" % troop, aw1.is_empty() and (tr1.get("addon", {}) as Dictionary).is_empty() and (tb1.lin.get("dr", []) as Array).is_empty(), [aw1, tr1.get("addon"), tb1.lin.get("dr")])
+		_check("r2.%d.842off_no_1460_addon_or_dr" % troop, aw0.is_empty() and (tb0.traj.get("addon", {}) as Dictionary).is_empty() and (tb0.lin.get("dr", []) as Array).is_empty(), [aw0, tb0.traj.get("addon"), tb0.lin.get("dr")])
+		# 同一 x、无机制：真实轨迹各回合已不含 1460 附伤；另用合成 addon_w=[0,0,1..1] 验证 turn_burst／direct_of 仍按回合权生效
 		var bare := tr1.duplicate(true)
 		bare.addon = {}
 		var x := 89
 		var on1 := L.turn_burst(tr1, x, [], 40000.0)
 		var off1 := L.turn_burst(bare, x, [], 40000.0)
-		_check("r2.%d.turn1_no_addon" % troop, _near(float(on1.per_turn[0]), float(off1.per_turn[0]), 1e-6) and float(on1.per_turn[0]) > 0.0, [on1.per_turn, off1.per_turn])
-		_check("r2.%d.turn3_has_addon" % troop, float(on1.per_turn[2]) > float(off1.per_turn[2]) + 1.0, [on1.per_turn[2], off1.per_turn[2]])
-		# 首回合直伤（平均直伤里首回合那份）也不含附伤：只留首回合时 direct_of 与去附伤一致
-		var one := tr1.duplicate(true)
+		_check("r2.%d.real_traj_no_1460_addon" % troop, _near(float(on1.per_turn[0]), float(off1.per_turn[0]), 1e-6)
+			and _near(float(on1.per_turn[2]), float(off1.per_turn[2]), 1e-6) and float(on1.per_turn[0]) > 0.0, [on1.per_turn, off1.per_turn])
+		var syn := tr1.duplicate(true)
+		syn.addon = {"atk": 100, "mat": 100}
+		syn.addon_w = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+		var syn_b := L.turn_burst(syn, x, [], 40000.0)
+		_check("r2.%d.syn_addon_turn1_off_turn3_on" % troop, _near(float(syn_b.per_turn[0]), float(off1.per_turn[0]), 1e-6)
+			and float(syn_b.per_turn[2]) > float(off1.per_turn[2]) + 1.0, [syn_b.per_turn, off1.per_turn])
+		# 首回合直伤（平均直伤里首回合那份）不含第 3 回合起生效的附伤：只留首回合时 direct_of 与去附伤一致
+		var one := syn.duplicate(true)
 		for u in one.uses:
 			var pt0: Array = (u.per_turn as Array).duplicate()
 			for t in range(1, pt0.size()):
