@@ -260,6 +260,7 @@ want tools && { if python3 "$ENV_DIR/测试记录工具.py" >/dev/null 2>&1; the
 want tools && { if python3 "$ENV_DIR/测试云端量数.py" >/dev/null 2>&1; then ok "云端量数（分片、逐位比、只补跑）"; else bad "云端量数回归失败，单跑 07_开发环境/测试云端量数.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试启封数值对账.py" >/dev/null 2>&1; then ok "启封数值对账漏项一节（各查各的表、未豁免数）"; else bad "启封数值对账回归失败，单跑 07_开发环境/测试启封数值对账.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试启封量基准.py" >/dev/null 2>&1; then ok "启封量基准合成（段内插值、难度比、混批拦截）"; else bad "启封量基准回归失败，单跑 07_开发环境/测试启封量基准.py 看详情"; fi; }
+want tools && { if python3 "$ENV_DIR/测试调怪验场.py" >/dev/null 2>&1; then ok "调怪验场判线（五档过线、各条报警、缺数不出结论）"; else bad "调怪验场回归失败，单跑 07_开发环境/测试调怪验场.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试云端准备.py" && python3 "$ENV_DIR/测试推送重试.py"; then ok "云端导入失败保护、推送重试"; else bad "云端导入保护回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发布补丁.py"; then ok "发布补丁工具（清单、签名、两次提交）"; else bad "发布补丁工具回归失败，单跑 07_开发环境/测试发布补丁.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试生成更新清单.py"; then ok "生成更新清单工具（比对、基线、签名）"; else bad "生成更新清单工具回归失败，单跑 07_开发环境/测试生成更新清单.py 看详情"; fi; }
