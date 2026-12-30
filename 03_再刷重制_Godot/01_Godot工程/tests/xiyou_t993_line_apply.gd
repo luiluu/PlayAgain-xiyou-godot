@@ -37,6 +37,7 @@ func _near(a: float, b: float, eps := 1e-6) -> bool:
 
 
 func _state(tianqi := true) -> XState:
+	XState.SEED_PIN.pin(993)  # 新局的存档种子（元素牌组、掉落都从它派生）钉住
 	var s: XState
 	if tianqi:
 		s = XTianqi.start_new_game(3, "jianxian", LINEUP)
@@ -80,9 +81,10 @@ func _dump() -> String:
 	for tq in [true, false]:
 		for troop in DUMP_TROOPS:
 			var s := _state(tq)
+			s.map_id = 4
 			var lg := _fight(s, troop)
 			var rows := [_snap(lg)]
-			for n in 4:
+			for n in 8:
 				if lg.is_over():
 					break
 				lg.run_turn({})
