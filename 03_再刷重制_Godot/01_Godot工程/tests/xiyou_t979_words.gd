@@ -39,6 +39,7 @@ func _run() -> void:
 	_caps()
 	_echo(s)
 	_cards(s)
+	await _horsemen_ui_no_old_words()
 	XUiSkin.FORCE = false
 	print("xiyou_t979_words %d/%d" % [_pass, _total])
 	print("TEST_RESULT=" + JSON.stringify({"passed": _pass, "total": _total}))
@@ -171,3 +172,139 @@ func _cards(s: XState) -> void:
 	var shown := JSON.stringify(XHelpCard.skin_card_data(XHelpCard.content(hit, "skill", false, 300.0), hit))
 	_check("echo_row_card", shown.contains("战技回响"), shown)
 	XHelpCard.cost_actor = null
+
+
+## 合批 1230b 交叉断言（T979 × T997／T999）：四骑士战里的名牌、规则条、状态说明画出来无旧词
+func _horsemen_ui_no_old_words() -> void:
+	var old_re := RegEx.create_from_string("敏捷|再次?(?:释放|放)|攻击次数|攻速|最大法力|物防|魔防|双防(?!御)|物理防御|魔法防御|防御力|(?<!元素)异常状态|异常抵抗|异常抗性|异常或减益|减益或异常|属性异常|诅咒类异常|无异常|当前没有异常|(?:驱散|清除|解除)[^。\\n；;，,]{0,12}减益|可(?:驱散|清除|解除)减益|负面状态|不可驱散")
+	var lineup := XTier.ids(XTier.WEAK).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 4)
+	var bad := []
+	var plate_n := 0
+	var rule_n := 0
+	var status_n := 0
+	var check_text := func(tag: String, raw: String, pass_show: bool) -> void:
+		if raw == "":
+			return
+		var shown := XStatText.show(raw) if pass_show else raw
+		for k in KEEP:
+			shown = shown.replace(k, "")
+		var m := old_re.search(shown)
+		if m != null:
+			bad.append("%s [%s] %s" % [tag, m.get_string(0), shown.left(80)])
+	var cases := []
+	for line in XTianqiHorsemen.LINES:
+		for mode in XTianqiHorsemen.MODES:
+			cases.append([line, mode, "jianxian"])
+		cases.append([line, "body", "zhengdao"])
+	for c in cases:
+		var line: String = c[0]
+		var mode: String = c[1]
+		var diff: String = c[2]
+		var st := XTianqi.start_new_game(3, diff, lineup)
+		XTianqi.take_pending()
+		for id in lineup:
+			XTianqi._joining = true
+			st.add_actor(int(id))
+			XTianqi._joining = false
+		st.map_id = 4
+		st.set_variable(20, 36)
+		st.flags.tianqi["line"] = line
+		XState.current = st
+		XTianqiHorsemen.prepare(line, st, mode)
+		var sc := XBattleScene.new()
+		sc.fade_in = false
+		sc.setup(1, false, true, {})
+		add_child(sc)
+		await get_tree().process_frame
+		var lg := sc.logic
+		var f := XTianqiHorsemen.fight(lg)
+		var kn: XEnemy = lg.enemies[0]
+		# 推到各阶段与典型分支（终末、骑士队长、满层配方、三阶百亿剑雨、瘟疫开盾与碎盾、混子三小弟出场）
+		if mode == "body":
+			if line == "death":
+				f.phase = 3
+				f.finale = 3
+				f.captain = true
+				f.sword_target = lg.actors[0]
+				XTianqiHorsemen.mark_of(lg, lg.actors[0]).doom = true
+			elif line == "war":
+				f.layer = 5
+				f.sparks = 15
+				for e in f.adds:
+					if not e.is_alive() or e.hidden:
+						XTianqiHorsemen._summon(lg, f, e)
+			elif line == "famine":
+				f.phase = 3
+				f.seniority = 10
+				f.broke2 = true
+			elif line == "plague":
+				f.phase = 3
+				f.shield_open = true
+				f.shield_acc = kn.mhp * 0.1
+				XTianqiHorsemen.mark_of(lg, lg.actors[0]).defiance = 4
+				for e in f.adds:
+					if not e.is_alive() or e.hidden:
+						XTianqiHorsemen._summon(lg, f, e)
+			XTianqiHorsemenArt.sync_fight(lg)
+		# 1. 名牌：所有敌人（骑士本体、援军、混子三小弟）与顶部首领血条名
+		for e in lg.enemies:
+			plate_n += 1
+			check_text.call("plate_%s_%s_%s" % [line, mode, e.display_name()], e.display_name(), true)
+			check_text.call("boss_clean_%s_%s" % [line, mode], XBossStatus.clean(e.display_name()), true)
+		if sc.boss_hp != null:
+			plate_n += 1
+			check_text.call("bosshp_name_%s_%s" % [line, mode], sc.boss_hp._name_text, true)
+		# 2. 规则条：来源标签＋所有规则项（含瘟疫碎盾分支）
+		var rule_passes := [false, true] if (line == "plague" and mode == "body") else [false]
+		for broken in rule_passes:
+			if broken:
+				f.broken_turn = lg.turn
+			check_text.call("rule_src_%s_%s_%s" % [line, mode, diff], XTianqiBattleRules.source_label(lg), true)
+			var rules := XTianqiBattleRules.collect(lg)
+			_check("horsemen_rules_nonempty_%s_%s_%s%s" % [line, mode, diff, "_broken" if broken else ""], not rules.is_empty())
+			for r in rules:
+				rule_n += 1
+				for k in ["name", "summary", "counter", "badge", "detail_extra"]:
+					check_text.call("rule_%s_%s_%s_%s" % [line, mode, str(r.get("id", "")), k], str(r.get(k, "")), true)
+			if broken:
+				f.broken_turn = -1
+		# 3. 状态说明：挂代表性状态与属性升降，核首领状态条目、六维摘要、折叠胶囊、tooltip
+		kn.buffs[6] = -2
+		kn.buff_turns[6] = 3
+		kn.buffs[3] = -1
+		kn.buff_turns[3] = 2
+		kn.add_state(75)
+		kn.add_state(2050)
+		var entries := XBossStatus.entries(kn)
+		var got_agi_rename := false
+		var got_def_rename := false
+		for row in entries:
+			status_n += 1
+			var nm := XStatText.show(str(row.get("name", "")))
+			if nm == "行动速度弱化":
+				got_agi_rename = true
+			if nm == "物抗弱化":
+				got_def_rename = true
+			for k in ["name", "description", "stack", "turns"]:
+				check_text.call("status_%s_%s_%s_%s" % [line, mode, str(row.get("id", "")), k], str(row.get(k, "")), true)
+		_check("horsemen_status_buff_renamed_%s_%s_%s" % [line, mode, diff], got_agi_rename and got_def_rename, [got_agi_rename, got_def_rename])
+		var six := XBossStatus.six_summary(kn, lg)
+		for k in ["tier_line", "wit_hint", "resist_line", "control_line"]:
+			if six.has(k):
+				status_n += 1
+				check_text.call("six_%s_%s_%s" % [line, mode, k], str(six.get(k, "")), true)
+		if sc.boss_panel != null:
+			sc.boss_panel.battler = kn
+			sc.boss_panel.refresh(true)
+			if sc.boss_panel is XSkinBossStatus:
+				var sbp := sc.boss_panel as XSkinBossStatus
+				for cap in sbp.capsules():
+					status_n += 1
+					check_text.call("boss_cap_%s_%s_%s" % [line, mode, str(cap.get("kind", ""))], str(cap.get("text", "")), true)
+				if sbp.bar != null and sbp.bar.tooltip_text != "":
+					status_n += 1
+					check_text.call("boss_tip_%s_%s" % [line, mode], sbp.bar.tooltip_text, false)
+		sc.queue_free()
+		await get_tree().process_frame
+	_check("horsemen_ui_scanned_enough", plate_n >= 40 and rule_n >= 30 and status_n >= 100, [plate_n, rule_n, status_n])
+	_check("horsemen_ui_no_old_words", bad.is_empty(), "%d 处 %s" % [bad.size(), bad.slice(0, 12)])

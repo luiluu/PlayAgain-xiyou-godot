@@ -1161,6 +1161,8 @@ static func choose_daofa(s: XState, a: XActor, slot_r: int, key: String, spec_va
 		return "道法技能缺失。"
 	XZhenqi.learn_key(a, sk_key)
 	var d := XZhenqi.data(a)
+	if not d.get("daofa") is Dictionary:
+		d.daofa = {}
 	d.daofa[key] = 1
 	if not d.get("daofaStages") is Dictionary:
 		d.daofaStages = {}

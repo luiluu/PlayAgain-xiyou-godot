@@ -223,8 +223,7 @@ static func gain(s: XState, a, _source: String, amount: float, floor_now := -1, 
 	var nv := mini(cur + roundi(amount * scale()), cap_now(s, a, floor_now, cleared36))
 	if nv <= cur:
 		return 0
-	_ensure_keys(a)
-	(a as XActor).zhenqi["brand"] = nv
+	_ensure_keys(a)["brand"] = nv
 	if can_stand(a):
 		_toast(TEXT_BOTTLENECK % [a.display_name(), stage_name(realm(a))])
 	return nv - cur
@@ -234,8 +233,7 @@ static func gain(s: XState, a, _source: String, amount: float, floor_now := -1, 
 static func carve(a) -> bool:
 	if not a is XActor or carved(a):
 		return false
-	XZhenqi.data(a)["brand_carved"] = 1
-	_ensure_keys(a)
+	_ensure_keys(a)["brand_carved"] = 1
 	return true
 
 
@@ -243,17 +241,17 @@ static func carve(a) -> bool:
 static func stand(a) -> bool:
 	if not can_stand(a):
 		return false
-	_ensure_keys(a)
-	a.zhenqi["brand_realm"] = realm(a) + 1
+	_ensure_keys(a)["brand_realm"] = realm(a) + 1
 	a.param_mark_dirty()  # 境底、境支跟着立到的段走（T514 核 P3-2）
 	return true
 
 
-static func _ensure_keys(a: XActor) -> void:
+static func _ensure_keys(a: XActor) -> Dictionary:
 	var d := XZhenqi.data(a)
 	for k in ["brand", "brand_carved", "brand_realm"]:
 		if not d.has(k):
 			d[k] = 0
+	return d
 
 
 # ---- 认这一场（稿第五节第 4 条）----
