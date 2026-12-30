@@ -462,7 +462,7 @@ func _chihu() -> void:
 	var dealt := 0.0
 	for r in _hit_rows(logs, a, e):
 		dealt += float(r.hp)
-	var want := minf(dealt * 0.1, a.mhp * 0.2)
+	var want := minf(dealt * XTianqiNoX6.actor_dmg_heal_mult(a) * 0.1, a.mhp * 0.2)
 	_check("w97_heal", dealt > 0.0 and absf(a.hp - 1.0 - want) <= maxf(2.0, want * 0.01), [a.hp, want, dealt, a.mhp])
 	XTianqiWeakAffix.root_begin(lg, a, XDB.rec("Skills", 7057))
 	XTianqiWeakAffix.root_skill(lg, XDB.rec("Skills", 7057))
@@ -520,7 +520,7 @@ func _change() -> void:
 	var dealt := 0.0
 	for r in _hit_rows(logs, a):
 		dealt += float(r.hp)
-	var want := minf(dealt * 0.05, a.mhp * 0.2) / 3.0
+	var want := minf(dealt * XTianqiNoX6.actor_dmg_heal_mult(a) * 0.05, a.mhp * 0.2) / 3.0
 	_check("w156_new_heal", dealt > 0.0 and lg.actors.all(func(x): return absf(minf(want * x.rec, x.mhp - 1.0) - (x.hp - 1.0)) <= maxf(2.0, want * 0.01)), [want, lg.actors.map(func(x): return x.hp)])
 	_recast_gear(a)
 	lg.recast = true

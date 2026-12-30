@@ -395,7 +395,7 @@ class Chihu:
 			7057:
 				if not bool(f.get("w97", false)):
 					return []
-				var v := minf(XTianqiWeakC2B._dealt(f) * XTianqiWeakC2B._p("w97", "heal_pct", 10) / 100.0, float(u.mhp) * XTianqiWeakC2B._p("w97", "cap_pct", 20) / 100.0)
+				var v := minf(XTianqiWeakC2B._dealt(f) * XTianqiNoX6.actor_dmg_heal_mult(u) * XTianqiWeakC2B._p("w97", "heal_pct", 10) / 100.0, float(u.mhp) * XTianqiWeakC2B._p("w97", "cap_pct", 20) / 100.0)  # T996：去天启注视折回原回复量
 				# T963 P2-1：赤狐「赤狐真体」是吸取伤害回血，不吃受疗；关总开关退回旧写法
 				var raw := XTianqiCombat.heal_amount(u, floorf(v), "drain", logic.state) if XTianqiCombat.HEAL_REC_UNIFY else floorf(v * u.rec)
 				var got := XTianqiWeakB2.heal_once(logic, u, u, raw)
@@ -428,7 +428,7 @@ class Change:
 		var u = f.get("user")
 		if not bool(f.get("w156_new", false)) or not XTianqiWeakC2B.wears(logic, u, "w156"):
 			return []
-		var v := minf(XTianqiWeakC2B._dealt(f) * XTianqiWeakC2B._p("w156", "heal_pct", 5) / 100.0, float(u.mhp) * XTianqiWeakC2B._p("w156", "cap_pct", 20) / 100.0)
+		var v := minf(XTianqiWeakC2B._dealt(f) * XTianqiNoX6.actor_dmg_heal_mult(u) * XTianqiWeakC2B._p("w156", "heal_pct", 5) / 100.0, float(u.mhp) * XTianqiWeakC2B._p("w156", "cap_pct", 20) / 100.0)  # T996：去天启注视折回原回复量
 		var list: Array = logic.actors.filter(func(x): return XTianqiWeakAffix.legal(logic, x))
 		var got := 0
 		for x in list:

@@ -123,7 +123,7 @@ func _direct_loss(s: XState, lg, a: XActor, e: XEnemy, base: float) -> void:
 		e.param_cells = []
 		e.hp = e.mhp
 		var rows: Array = lg._lotus_strike(a, sk, [ally], {ally: ally.mhp - 200.0})
-		loss.append([rows[0].hp, floorf(100.0 * lg._lotus_rate(a, sk, e, int(sk.damage.elementId)) * R.pass_rate(R.resist_of(e, 5), base))])
+		loss.append([rows[0].hp, floorf(100.0 * lg._lotus_rate(a, sk, e, int(sk.damage.elementId)) * R.pass_rate(R.resist_of(e, 5), base) * XTianqiNoX6.actor_direct_mult(a, e))])
 		e.add_param(5, -plus)
 		e.param_cells = []
 	e.hp = e.mhp

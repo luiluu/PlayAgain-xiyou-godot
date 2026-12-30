@@ -128,7 +128,8 @@ static func damage_mult(a, b) -> float:
 	var s := XState.current
 	if not on(s):
 		return 1.0
-	return float(dealt_parts(a, s).mult) * float(taken_parts(b, s).mult) * XTianqiHorsemen.taken_mult(b)  # 天启四骑士：混子减伤、嘲讽削伤
+	var ff := XTianqiNoX6.actor_dmg_heal_mult(a) if (a is XActor and b is XActor) else 1.0  # T996：混乱/误伤我方时我方血量没翻倍，折回原倍率
+	return float(dealt_parts(a, s).mult) * float(taken_parts(b, s).mult) * XTianqiHorsemen.taken_mult(b) * ff  # 天启四骑士：混子减伤、嘲讽削伤
 
 
 # ---- 敌人暴击闪避（T285，D237 丙：首领暴击闪避评估 v0.2 第二节丙、第五节草稿卡） ----

@@ -707,8 +707,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				row.merge(XTianqiLedger.pools(frame, oe, bonus / em if em != 0.0 else 0.0, normal_mult, crit, tianqi, race.multiplier, independent, suit_mult, rw_mult, rw_guard))
 				if bool(def_info.get("active", false)):
 					row["defIgnore"] = def_info
-				if XTianqiBase.on():  # 期四「天启注视」单列一行：只记 K 本身（已含在 tier 那一格的 damage_mult 里，不再乘）
-					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base(), "desc": XTianqiBase.GAZE_DESC}
+				if XTianqiBase.on() and not XTianqiBase.gaze_row().is_empty():  # T996：base_damage=1.0 时不再在伤害明细写「天启注视」行；仅回退 K!=1 时保留
+					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base()}
 			if best.is_empty() or value > best.value:
 				best = row
 				if ctx_tq and XTianqiBreaker.on():

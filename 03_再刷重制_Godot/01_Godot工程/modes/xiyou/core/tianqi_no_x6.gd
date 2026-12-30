@@ -20,6 +20,9 @@ extends RefCounted
 static var ENABLED := true
 ## O-469：守层者等按绝对值重标血量的敌人，回血跟着血量缩放比同比缩（Kyo 11-14 协调批，默认开）
 static var GUARDIAN_HEAL := true
+## T996（D569）：去天启注视（base_damage 0.5→1.0、enemy_hp_pct 40→80）后，对未走 steal_mult 的我方按伤害回血折回原回复量，
+## 以及未跟 K／enemy_hp_pct 翻倍的我方对敌绝对/面板直伤同比翻倍，保持胜负与回复等价。false＝回退不折；西游档恒 1
+static var GAZE_FOLD_EQUIV := true
 
 ## 敌人记下的守层者重算血量缩放比（XGuardianRework._scale_hp 累乘）
 const META_HP_K := "xgr_hp_k"
@@ -159,7 +162,12 @@ static func program_hp(ctx: Dictionary, b, amount: float) -> float:
 ## gaze：期四 K「天启注视」（基础数值重构 v0.4 第三节第 2 条）——按我方属性／绝对值算的直接扣血也乘 K；
 ## 反弹敌人伤害那一处（tianqi_skills 反伤）是「敌人的攻击」，传 false 不乘。总开关关着 k_for 恒 1，和原来逐字节相同
 static func scale_direct(u, t, value: float, gaze := true) -> float:
-	if value <= 0.0 or not t is XEnemy or not party_actor(u):
+	if value <= 0.0 or not t is XEnemy:
+		return value
+	if not party_actor(u):
+		if u is XEnemy and GAZE_FOLD_EQUIV and XTianqiBase.on():  # T996：敌人对敌人（如 1460 附伤）对齐敌人翻倍血量
+			var ke := XTianqiBase.k_base()
+			return maxf(1.0, floorf(value * ke / 0.5)) if ke > 0.5 else value
 		return value
 	var v := value
 	# 乘 K 的（gaze）只缩 1/6：K 1.25→0.5 已经带了 ×0.4；不乘 K 的（反弹敌人的攻击）跟敌人血量同缩 enemy_unit（T501 R2）
@@ -170,3 +178,19 @@ static func scale_direct(u, t, value: float, gaze := true) -> float:
 	if k != 1.0:
 		v = maxf(1.0, floorf(v * k))
 	return v
+
+
+## T996：未经 steal_mult 的我方对敌伤害回血折算（原口径 K=0.5，K=1.0 时折 ×0.5，回复不翻倍）
+static func actor_dmg_heal_mult(u, t = null) -> float:
+	if not GAZE_FOLD_EQUIV or not XTianqiBase.on() or not (u is XActor) or (t != null and not (t is XEnemy)):
+		return 1.0
+	var k := XTianqiBase.k_base()
+	return 0.5 / k if k > 0.5 else 1.0
+
+
+## T996：未经 XDamage／scale_direct 的我方对敌固定/面板直伤折算（原口径 K=0.5、敌人血量 40%，K=1.0 时 ×2 对齐敌人翻倍血量）
+static func actor_direct_mult(u, t) -> float:
+	if not GAZE_FOLD_EQUIV or not XTianqiBase.on() or not (u is XActor) or not (t is XEnemy):
+		return 1.0
+	var k := XTianqiBase.k_base()
+	return k / 0.5 if k > 0.5 else 1.0
