@@ -5,6 +5,8 @@ extends Node
 ##   up 上沿｜lo 下沿（队不变、换低一档练度）｜w4 四弱者｜ca 30 层的队打 31 层守层者（层写 31）｜en 骑士狂暴（敌人血放大到打不死，看第几回合全灭）
 ##   co 分栏：线那一段写 敌群.地图.进度（特殊战写 敌群.地图.进度.印记.是否首领 或 敌群.地图.进度.dragon）
 ## --trial：这一条里第一场掉血报「待判」的，同队同种子换两三档敌人血重打（T538 三档试测），拆出跟着血变的比例，写进那一行的 trial
+## --elastic：不判这一格，改量「血量弹性」：同队同种子把敌人开场血乘 0.8、1、1.25 各打一遍，每场交每回合的 [我方行动数, 净掉血, 其中回血, 在场敌人编号]，
+##   弹性和区间由 调怪验场.py 算。5 回合内就打完的先把血每次放大一倍，直到打得满 5 回合（scale），免得一两回合打完量不准
 ## 同一难度、同一种子、同一序号，up 和 lo 是同一支队。
 
 const LB := preload("res://tests/virtual_player/ladder_build.gd")
@@ -18,6 +20,8 @@ var n := 10
 var seed_v := 1
 var out_path := ""
 var trial := false
+var elastic := false
+var scale := 1.0   # 这一条里头一场定下的放大倍数，后面几场照用
 var crown := ""
 var bench: Node   # 借 t438 的打法（守层者、鸿钧、骑士的开战准备和四栏掉血记账）
 
@@ -34,6 +38,8 @@ func _ready() -> void:
 			seed_v = int(a.substr(7))
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
+		elif a == "--elastic":
+			elastic = true
 		elif a == "--trial":
 			trial = true
 	_run.call_deferred()
@@ -99,6 +105,8 @@ func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Arr
 	bench.max_turns = target * 3   # 4.2：超时上限＝目标回合 × 3，到了算负、单列
 	bench.target_turns = target
 	var fs := sd * 100 + f
+	if elastic:
+		return _elastic(kind, f, line, arg, diff, fs, make, idx, errors)
 	var enr := 0
 	var r := {}
 	match kind:
@@ -132,6 +140,33 @@ func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Arr
 		"pend": pend.map(func(e): return [str(e.key), snappedf(float(e.loss) / maxf(1.0, float(r.hp_audit.get("open_anchor", 1.0))), 0.0001)]),
 		"phi": g.get("known", 0.0), "audit_bad": int(r.hp_audit.get("recon_bad", 0)),
 		"fallback": rep.fallback, "empty": rep.empty, "scrolls": rep.scrolls, "enrage": enr}
+
+
+func _elastic(kind: String, f: int, line: String, arg: String, diff: String, fs: int, make: Callable, idx: int, errors: Array) -> Dictionary:
+	bench.curve_on = true
+	var runs := []
+	var recs := []   # 同样三档再用 T538 的拆法拆一遍，拆得开的格两种量法互相对
+	var tiers := [1.0, 0.8, 1.25]
+	while not tiers.is_empty():
+		var k: float = tiers.pop_front()
+		var s: XState = make.call().state
+		XEnemy.measure_hp_mult = scale * k
+		var r: Dictionary = _column(s, arg.split("."), diff, fs) if kind == "co" else bench._fight_floor(s, f, line, fs)
+		XEnemy.measure_hp_mult = 1.0
+		if r.has("error"):
+			errors.append("prepare_failed")
+			return {}
+		if k == 1.0 and int(r.won) and r.turns < 5 and scale < 1e6:
+			scale *= 2.0
+			tiers = [1.0, 0.8, 1.25]
+			continue
+		recs.append({"h": float(r.hp_audit.open_anchor), "rec": r})
+		var g: Dictionary = r.hp_audit.gate
+		runs.append({"k": k, "won": int(r.won), "lost": int(r.lost), "aborted": int(bool(r.aborted)), "turns": r.turns, "h": r.hp_audit.open_anchor, "curve": r.curve, "deaths": r.deaths,
+			"units": r.hp_audit.units.map(func(u): return [int(u.id), int(u.first_turn)]), "half": {AT.REPORT: 1, AT.WAIT50: 2}.get(g.verdict, 0), "phi": g.known, "bad": int(r.hp_audit.recon_bad)})
+	var sp: Dictionary = AT.eval_three_levels(recs[0].rec.hp_audit, recs[0].h, bench.target_turns, recs)
+	runs.sort_custom(func(x, y): return x.k < y.k)
+	return {"i": idx, "won": runs[1].won, "turns": runs[1].turns, "scale": scale, "runs": runs, "t538": {AT.REPORT: 1, AT.WAIT50: 2}.get(sp.gate.verdict, 3), "t538_phi": sp.gate.hi, "t538_turns": bench.target_turns}
 
 
 ## 分栏（杂兵～深渊、七印、龙）：照战斗入口.py 给的敌群、地图、进度开

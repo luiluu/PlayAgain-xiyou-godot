@@ -49,6 +49,7 @@ var verbose := false
 var hp_audit := false  # T538
 var hp_trial := false  # T538：三档试测（带 --hp-audit 才有意义）
 var target_turns := -1  # T538 P2-4：显式指定本档目标回合（--target-turns=N；未指定时回落 base.turns）
+var curve_on := false  # T992：每回合多记一行 [我方行动数, 净掉血, 其中回血, 回合末在场敌人编号]，量血量弹性用
 var _audit_turns := -1  # T538：试测那几档只数目标回合内的实扣（不改 _fight_floor 签名，子类 t533／t534 覆写它）
 
 static var _db_cache := {}
@@ -1333,9 +1334,12 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		party_hp0 += float(a.mhp)
 
 	var done := 0
+	var curve := []
+	var seen_rows: int = 0
 	for _r in max_turns:
 		if logic.is_over():
 			break
+		var acts := 0
 		logic.start_turn()
 		logic.take_turn_start_logs()
 		var count := 0
@@ -1350,6 +1354,7 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			if u == null:
 				break
 			count += 1
+			acts += int(u is XActor)
 			var cmd := [null, null] if run_events and logic.take_cleared(u) else logic.decide(u)
 			logic.act(u, cmd[0], cmd[1])
 			if logic.is_over():
@@ -1359,6 +1364,15 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			if run_events:
 				_drain(logic, logic.troop_events(null, true))
 		done += 1
+		if curve_on and logic.hp_audit != null:
+			var rs: Array = logic.hp_audit.rows
+			var lost_hp := 0.0
+			var heal := 0.0
+			for i in range(seen_rows, rs.size()):
+				lost_hp += float(rs[i].loss)
+				heal -= minf(0.0, float(rs[i].loss))
+			seen_rows = rs.size()
+			curve.append([acts, lost_hp, heal, logic.enemies.filter(func(e): return e.is_alive() and not bool(e.hidden)).map(func(e): return int(e.enemy_id))])
 		if logic.is_over():
 			break
 
@@ -1393,6 +1407,7 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		"enemy_hp_left_pct": snappedf(enemy_hp_left / maxf(1.0, enemy_hp0), 0.001),
 		"party_hp0": roundi(party_hp0),
 		"alien": alien,
+		"curve": curve,
 	}
 
 
