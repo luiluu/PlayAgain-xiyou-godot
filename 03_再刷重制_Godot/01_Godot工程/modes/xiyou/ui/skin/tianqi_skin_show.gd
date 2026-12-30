@@ -149,6 +149,209 @@ static func _drop_quality_rows(d: Dictionary) -> void:
 	d.sections = (d.get("sections", []) as Array).filter(func(sec): return not sec.has("rows") or not (sec.rows as Array).is_empty())
 
 
+## ---- T1009：宝珠、符石一类镶嵌物，以及挂状态的药酒 ----
+## 数不另抄：宝珠按 XOrbs.install_to_slot 真镶到一件空白装备上再读（启封新表、<继承词缀> 给的被动都在里面），
+## 符石读强化同一份规则（XGearUpgrade.rule、XTianqiRunewords.skip_stone_effects），能力写成行走装备卡（XTianqiGearCard.stat_rows）。
+## 原版备注里的「镶嵌效果」是旧数（陨落星写 155%，启封实给 12%），一律不读。
+
+const INLAY_LABEL_MAX := 6   # 名目超过这么多字就写进右边，左列不撑宽
+
+
+## 镶嵌物的详情：每种部位一节，一项一行；不是镶嵌物不动 d
+static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
+	if not XUiSkin.on() or not XTianqi.active(XState.current):
+		return
+	var id := int(rec.get("id", 0))
+	var secs := []
+	var flat := false
+	if XTianqiRunewords.skip_stone_effects(id):
+		_rune_stone(id, d)
+		return
+	for type in XOrbs.parse(rec).types:
+		var got := _orb_rows(rec, str(type))
+		flat = flat or bool(got.flat)
+		secs.append(_kv_sec("镶武器孔" if str(type) == XOrbs.WEAPON_TYPE else "镶防具孔", got.rows))
+	var rule := XGearUpgrade.rule(rec)
+	for kind in ["weapon", "armor"]:
+		var got := _stone_rows(rule.get(kind, []))
+		if got.rows.is_empty():
+			continue
+		flat = flat or bool(got.flat)
+		secs.append(_kv_sec("镶%s" % _part_names(rule, kind), got.rows))
+	if secs.is_empty():
+		if not rule.is_empty():
+			d.sections.append(_kv_sec("", [_kv("效果", "无法镶嵌")]))
+		return
+	var orb := XOrbs.spec_of(rec)
+	var tail := []
+	if not orb.is_empty() and XTianqiOrbs.on():
+		d.desc = str(d.desc).get_slice("\n", 0)   # 原来逐行写在说明里的属性、共鸣已经排成行
+		var cfg := XOrbs.config()
+		var sets: Array = cfg.families[int(orb.family)].get("sets", []).map(func(i): return str(cfg.sets[int(i)].name))
+		if not sets.is_empty():
+			tail.append(_kv("共鸣", "、".join(PackedStringArray(sets))))
+			tail.append(_kv("", "全身集齐 2／3 种组件触发，详见宝珠坊「共鸣图谱」"))
+		tail.append(_kv("上限", XTianqiOrbs.CAP_TEXT if XTianqiOrbs.ATTR_CAP else XTianqiOrbs.CAP_TEXT_OLD))
+	if flat:
+		tail.append(_kv("说明", XTianqiGemPower.NOTE))
+	if not tail.is_empty():
+		secs.append(_kv_sec("", tail))
+	d.sections.append_array(secs)
+	d["fold"] = true
+
+
+static func _kv_sec(title: String, rows: Array) -> Dictionary:
+	return {"title": title, "size": XUiSkin.FS_AUX_MAX, "tag": "inlay", "kv_rows": rows}
+
+
+static func _kv(label: String, text: String) -> Dictionary:
+	return {"label": label, "head": label, "text": text, "color": XUiSkin.TEXT}
+
+
+## 能力表 → 行。能写成「名目　数」的名目在左、数在右同色；名目太长的（几系并写）照装备卡的短名目
+static func _ability_rows(cap: Dictionary) -> Array:
+	var out := []
+	for r in XTianqiGearCard.stat_rows(cap):
+		var it := XTianqiGearCard.num_item(r)
+		if it.is_empty() or str(it.name).length() > INLAY_LABEL_MAX:
+			var txt := str(r.text)
+			if not it.is_empty():
+				out.append(_kv(str(r.label), "%s %s" % [it.name, it.num]).merged({"spans": it.spans + [[" " + str(it.num), it.spans[-1][1]]]}))
+				continue
+			out.append(_kv(str(r.label), txt))
+			continue
+		var col: Color = it.spans[0][1]
+		out.append(_kv(str(it.name), str(it.num)).merged({"label_color": col, "color": col, "spans": [[str(it.num), col]]}, true))
+	return out
+
+
+## 固定加的八项：写光耀 100% 的值（同图鉴），镶到低级装备上的实际值看镶嵌页
+static func _flat_rows(base: Array) -> Array:
+	var out := []
+	for i in XTianqiGemPower.touched(base):
+		var v := XTianqiGemPower.full_value(float(base[i]), i) if XTianqiBase.on() else float(base[i])
+		var nm: String = XTianqiGearCard.PARAM[i]
+		var col: Color = XTianqiGearCard.name_spans(nm)[0][1]
+		var num := XTianqiGemPower._num(v).replace("-", "−")
+		out.append(_kv(nm, num).merged({"label_color": col, "color": col, "spans": [[num, col]]}, true))
+	return out
+
+
+static func _orb_rows(rec: Dictionary, type: String) -> Dictionary:
+	var gear := {"kind": "weapon" if type == XOrbs.WEAPON_TYPE else "armor", "id": 0, "base": 0, "name": "", "note": "", "meta": {}, "traits": [], "yep": {},
+		"params": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "augmentSlots": [type], "augmentSlotItems": [XOrbs.NONE]}
+	XOrbs.install_to_slot(gear, rec, 0)
+	var rows := _flat_rows(gear.params)
+	var flat := not rows.is_empty()
+	rows.append_array(_ability_rows(XTianqiGearCard.stats(gear).cap))
+	rows.append_array(_granted_rows(str(gear.note)))
+	return {"rows": rows, "flat": flat}
+
+
+## 宝珠给的被动（<ShareLearnSkill>）：几个被动的同一项加在一起写；状态、免疫、必中另起行；主动招写「习得」
+static func _granted_rows(note: String) -> Array:
+	var sum := {}
+	var extra := []
+	for id in XSkillShare._ids(XSkillShare._learn_re, note):
+		var sk := XDB.rec("Skills", id)
+		var raw := XTianqiGearCard._collect(sk)
+		for k in raw:
+			var v := XTianqiGearCard.capped(sk, k, float(raw[k]))
+			sum[k] = v if not sum.has(k) else float(sum[k]) * v if XTianqiGearCard._is_rate(k) else float(sum[k]) + v
+		var push := XTianqiGearCard.push_rows(str(sk.get("note", "")))
+		for r in push:
+			extra.append(_kv(str(r.label), str(r.text)))
+		var said := XInlayBook.pos_texts(str(sk.get("note", ""))).filter(func(t): return str(t).contains("效果")).map(func(t): return XTianqiGearCard._clean(str(t).replace("\\c[1]", "").trim_prefix("效果").trim_prefix("：").trim_prefix(":")))
+		if raw.is_empty() and push.is_empty():
+			if int(sk.get("occasion", 0)) != 3 and int(sk.get("scope", 0)) > 0:
+				extra.append(_kv("习得", "「%s」" % str(sk.get("name", ""))))
+			else:
+				for t in said:
+					extra.append(_kv("效果", str(t)))
+			continue
+		for t in said:   # 没有数的两种：必定命中、免疫
+			for c in str(t).split("，", false):
+				if not raw.keys().any(func(k): return str(k).begins_with("imm:")) and (c.begins_with("免疫") or c.ends_with("必定命中")):
+					extra.append(_kv("效果", c))
+	return _ability_rows(sum) + extra
+
+
+## 强化规则的一侧（武器或防具）→ 行
+static func _stone_rows(effects: Array) -> Dictionary:
+	var base := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var cap := {}
+	var tail := []
+	for e in effects:
+		var v := float(e.get("value", 0))
+		match str(e.get("op", "")):
+			"param":
+				if bool(e.get("random", false)):   # 掷法见 XGearUpgrade.apply_effects：−n ～ n+1
+					tail.append(_kv(XTianqiGearCard.PARAM[int(e.param)], "随机 −%d～+%d" % [int(v), int(v) + 1]))
+				else:
+					base[int(e.param)] += v
+			"element": cap["el:%d" % int(e.element)] = minf(v, _enhance_cap())
+			"xparam": cap["x%d" % int(e.param)] = v
+			"slots": tail.append(_kv("强化插槽", "%+d" % int(v)))
+	var rows := _flat_rows(base)
+	return {"rows": rows + _ability_rows(cap) + tail, "flat": not rows.is_empty()}
+
+
+static func _enhance_cap() -> float:
+	var c := XTianqiLedger.split_cap_line("enhance", "element_pct") if XTianqiLedger.split_caps_on() else -1.0
+	return c if c >= 0.0 else INF
+
+
+static func _part_names(rule: Dictionary, kind: String) -> String:
+	var ids: Array = rule.get(kind + "Types", []).map(func(v): return int(v))
+	if kind == "weapon" and ids.size() >= 12:
+		return "武器"
+	var names: Array = XDB.system().get(kind + "Types", [])
+	ids.sort()
+	return "、".join(PackedStringArray(ids.map(func(i): return str(names[i]))))
+
+
+## 符石 280～305：启封里单镶不加属性，只当符文之语的材料。牌上写能组成哪几条，配方顺序放「完整规则」
+static func _rune_stone(id: int, d: Dictionary) -> void:
+	d.desc = "符石"
+	var rows := [_kv("用途", "符文之语材料，单独镶嵌不加属性")]
+	var detail := []
+	for slot in [["weapon", "武器"], ["armor", "防具"]]:
+		var names := []
+		for r in XTianqiRunewords.all_recipes():
+			var mats: Array = (r.materials as Array).map(func(m): return int(m))
+			if str(r.slot) != slot[0] or not mats.has(id):
+				continue
+			names.append(str(r.name))
+			var order := " → ".join(PackedStringArray(mats.map(func(m): return str(XDB.rec("Items", m).get("name", "")).get_slice(":", 1))))
+			detail.append(_kv(str(r.name), "%s，第 %d 层起；%s" % [slot[1], XTianqiRunewords.unlock_floor(int(r.tier)), order]))
+		if not names.is_empty():
+			rows.append(_kv(slot[1], "、".join(PackedStringArray(names))))
+	d.sections.append(_kv_sec("", rows))
+	if not detail.is_empty():
+		d["detail_sections"] = [_kv_sec("镶嵌顺序（从左到右）", detail)]
+	d["fold"] = true
+
+
+## 药酒、食物、合剂挂的状态（效果码 21）：状态实际给什么，读状态本身
+static func item_state_rows(rec: Dictionary) -> Array:
+	var out := []
+	if not XUiSkin.on() or not XTianqi.active(XState.current):
+		return out
+	for e in rec.get("effects", []):
+		if int(e.get("code", 0)) != 21 or int(e.get("dataId", 0)) <= 0:
+			continue
+		var st := XDB.rec("States", int(e.dataId))
+		var fx := XTianqiGearCard.state_effect(st, true)
+		if fx == "":
+			continue
+		for t in fx.split("，", false):
+			out.append(_kv("状态" if out.is_empty() else "", t))
+		var turns := XTianqiStateTip.turns_text(st)
+		if turns != "":
+			out.append(_kv("持续", turns))
+	return out
+
+
 ## 第几卷号卷（不是号卷返回 0）
 static func trumpet_no(rec: Dictionary) -> int:
 	if not XTianqiTrumpet.on() or str(rec.get("kind", "")) not in ["", "item"] or rec.has("wtypeId") or rec.has("atypeId"):

@@ -462,6 +462,10 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 	# T956：走公共事件的非 code 43 秘籍（心法、元素转换书、小药丸、精通、前置技能书等 87 件）复用同一套技能面板与折叠展开
 	if BOOK_DEFER_TARGETS and learn_ids.is_empty() and XTianqi.active(s):
 		XTianqiSkinShow.dress_ce_book_card(rec, d)
+	XTianqiSkinShow.dress_inlay_card(rec, d)   # T1009：宝珠、符石一类镶嵌物按部位写实际效果
+	var st_rows := XTianqiSkinShow.item_state_rows(rec)   # T1009：药酒挂的状态给什么
+	if not st_rows.is_empty():
+		d.sections.append({"title": "", "kv_rows": st_rows})
 	XTianqiSkinShow.dress_card(rec, d)   # 天启篇号卷（3A，#82）：效果、代价、获得、限制
 	return d
 
