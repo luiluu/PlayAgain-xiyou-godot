@@ -136,7 +136,7 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 	if shelf(shelf_key).is_empty() or (shelf_key == "collection" and affix == ""):
 		return "货架无效。"
 	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
-		return "深渊商人不出「再动」「再释放」词条。"
+		return "深渊商人不出「再动」「战技回响」「魔法回响」词条。"
 	var wk := weak_key(affix)
 	var key := str(cur.identity.key)
 	var price := cost(shelf_key, affix)

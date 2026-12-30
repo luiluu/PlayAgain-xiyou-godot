@@ -615,12 +615,12 @@ func _hit_sources() -> void:
 	var a := s.actor(int(s.party[0]))
 	a.equips[0] = XGear.template("weapon", 6)
 	_refresh(a)
-	var plain := a.attack_times_add()
+	var plain := XTianqiAttackLine.gear_pct(a)
 	a.equips[0] = XGear.template("weapon", 2005)
 	_refresh(a)
-	var excl := a.attack_times_add()
+	var excl := XTianqiAttackLine.gear_pct(a)
 	XTianqiBase.PHASE4 = false
-	_check("source_runtime", is_equal_approx(plain, 0.0) and is_equal_approx(excl, 1.0), [plain, excl])
+	_check("source_runtime", plain == 0 and excl == 100, [plain, excl])
 
 
 # ---- 五（T137）：黑闪天启篇 ----

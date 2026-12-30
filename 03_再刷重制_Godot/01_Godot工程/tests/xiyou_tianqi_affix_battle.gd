@@ -160,10 +160,10 @@ func _panel() -> void:
 	_check("atk_panel_up", a.atk > atk0, [atk0, a.atk])
 	_check("cri_points", _near(a.cri - cri0, 0.05), [cri0, a.cri])
 	_check("target_rate_draw", _near(a.sparam(0), tgr0 * 1.1), [tgr0, a.sparam(0)])
-	var base_add := a.attack_times_add()
+	var base_add := XTianqiAttackLine.gear_pct(a)
 	_strip(a)
 	_fresh(lg)
-	_check("combo_once", _near(base_add - a.attack_times_add(), 1.0), [base_add, a.attack_times_add()])
+	_check("combo_once", base_add == 100 and XTianqiAttackLine.gear_pct(a) == 0, [base_add, XTianqiAttackLine.gear_pct(a)])
 	_wear(a, [_x("reaction", 4, "perfect")])
 	_fresh(lg)
 	_check("reaction_rate", a.action_plus_set().has(0.15), a.action_plus_set())
@@ -271,6 +271,7 @@ func _actions() -> void:
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1000.0})
 	_check("lifesteal", _near(a.hp, 1.0 + floorf(minf(60.0 * XTianqiNoX6.steal_mult(a), a.mhp * 0.1))), [a.hp, a.mhp, XTianqiNoX6.steal_mult(a)])  # T220 R1（小A P2-2）：照 harvest_once 乘 steal_mult（原来 1 级生命不到 600 碰巧过）
 	a.hp = 1.0
+	XTianqiAffixBattle._store(lg).act.stole = {}  # 又当第一段
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
 	_check("lifesteal_cap", _near(a.hp, 1.0 + floorf(a.mhp * 0.1)), [a.hp, a.mhp])
 	a.hp = a.mhp
@@ -296,7 +297,7 @@ func _actions() -> void:
 	e.add_state(1)
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 10.0})
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 10.0})
-	_check("harvest_once", _near(a.hp, 1.0 + floorf(a.mhp * 0.09) + 2.0 * floorf(minf(0.6 * XTianqiNoX6.steal_mult(a), a.mhp * 0.1))) and _near(a.mp, floorf(a.mmp * 0.09)), [a.hp, a.mp, a.mhp, a.mmp])
+	_check("harvest_once", _near(a.hp, 1.0 + floorf(a.mhp * 0.09) + floorf(0.6 * XTianqiNoX6.steal_mult(a)) + floorf(0.6 * XTianqiNoX6.steal_mult(a) * 0.25)) and _near(a.mp, floorf(a.mmp * 0.09)), [a.hp, a.mp, a.mhp, a.mmp])
 	XTianqiAffixBattle.end_action(lg, a, sk)
 	# 回春：治疗溢出转护盾，上限目标最大生命 10%
 	var h: XActor = lg.actors[1]
@@ -346,13 +347,13 @@ func _actions() -> void:
 	var u: XActor = lg2.actors[0]
 	var rc := []
 	for i in 7:
-		rc.append(_x("recast", 4, "perfect"))  # 7×15＝105%
+		rc.append(_x("recast", 4, "perfect", {"variant": "zhan"}))  # 7×15＝105%
 	_wear(u, rc)
 	_fresh(lg2)
-	_check("recast_uncapped", _near(float(XTianqiAffixBattle.personal(u).get("recast", 0.0)), 105.0), XTianqiAffixBattle.personal(u).get("recast"))
+	_check("recast_uncapped", _near(float(XTianqiAffixBattle.personal(u).get("recast:zhan", 0.0)), 105.0), XTianqiAffixBattle.personal(u).get("recast:zhan"))
 	XTianqiLedger.UNCAP_ACTIONS = false
 	_fresh(lg2)
-	_check("recast_capped_20", _near(float(XTianqiAffixBattle.personal(u).get("recast", 0.0)), 20.0), XTianqiAffixBattle.personal(u).get("recast"))
+	_check("recast_capped_20", _near(float(XTianqiAffixBattle.personal(u).get("recast:zhan", 0.0)), 20.0), XTianqiAffixBattle.personal(u).get("recast:zhan"))
 	XTianqiLedger.UNCAP_ACTIONS = true
 	_fresh(lg2)
 	var real := _damage_skill()
@@ -400,7 +401,7 @@ func _start_rewards() -> void:
 	var eg := 5.0 + (10.0 if helper != null else 0.0)
 	_check("exp_gold_party_sum", int(out.exp) == int(floorf(1000.0 * (1.0 + eg / 100.0))) and int(out.gold) == int(out.exp), out)
 	# 实跑几回合不报错
-	_wear(a, [_x("reaction", 4, "perfect"), _x("combo"), _x("lifesteal"), _x("expose"), _x("recast", 4, "perfect")], 3)
+	_wear(a, [_x("reaction", 4, "perfect"), _x("combo"), _x("lifesteal"), _x("expose"), _x("recast", 4, "perfect", {"variant": "zhan"})], 3)
 	_fresh(lg)
 	var t0 := lg.turn
 	for k in 3:

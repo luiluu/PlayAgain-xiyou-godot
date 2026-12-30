@@ -111,7 +111,7 @@ static func available_for(affix_key: String, tier: int, slot_key := "", quality_
 	return true
 
 
-## T826（D463）：是否是再动／再释放两种极端稀有词条（重铸、武器吸取、深渊商人禁用）
+## T826（D463）：是否是再动、回响（战技／魔法两种变体）这两条极端稀有词条（重铸、武器吸取、深渊商人禁用）
 static func is_action_rare(key: String) -> bool:
 	return key == "reaction" or key == "recast"
 

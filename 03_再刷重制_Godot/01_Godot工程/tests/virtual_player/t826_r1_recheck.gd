@@ -58,7 +58,7 @@ func _setup_state(ids: Array, roles: Array, helper: int, floor_num: int, lv: int
 				if slot in ["weapon", "offhand"] and e.get("qiyin") is Dictionary:
 					var lines: Array = e.qiyin.get("affixes", [])
 					assert(not lines.is_empty())
-					lines[0] = {"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}
+					lines[0] = {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}
 					XTianqiQiyinEquip.describe(e)
 				elif slot in ["weapon", "offhand", "necklace", "ring"] and XTianqiAffixRoll.quality_key(e) == "shenhua":
 					kept.append({"key": "recast" if slot in ["weapon", "offhand"] else "reaction", "tier": 4, "grade": "perfect", "extra": {}})
