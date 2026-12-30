@@ -811,7 +811,9 @@ func tq_hits(a: XBattler, rec: Dictionary) -> float:
 	var tp := XToji.ai_profile(a, rec)
 	if tp.has("hits") and XToji.MAIN.find(id) in [0, 2]:  # T644：释魂刀同游云，按 XToji 记的段数（天启篇 2）
 		return float(tp.hits)
-	var n := XRaven.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, 1))
+	var has_seq := XActionSequence.has_sequence(rec)
+	var base_rep := 1 if has_seq else maxi(1, int(rec.get("repeats", 1)))  # T998：对齐 XBattleLogic.execute，无序列技能读 skill.repeats（如 182 咩咩子 2/4/5/6 段）
+	var n := XRaven.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, base_rep))
 	if XYomiJingliu._j_action(a, rec):
 		n = int(XYomiJingliu.J_REPEATS[id])
 	elif XYomiJingliu._yomi_action(a, rec):
@@ -821,6 +823,8 @@ func tq_hits(a: XBattler, rec: Dictionary) -> float:
 		n = 5 + (1 if XLiuying.learned(a, XLiuying.XING_HE) else 0) if id == XLiuying.TIANHUO else 9  # 同 XLiuying.repeats 天启篇一支
 	if XTianqiQiyinEffects._active(logic) and a is XActor and XTianqiQiyinEffects._is_damage(rec) and int(logic.get_meta("xqiyin").get("depth", 0)) == 0:
 		n += XTianqiLedger.seal_hits(a, rec, int(XTianqiQiyinEffects._p(logic, a, "extra_hits").get("value", 0)))  # 同 XTianqiQiyinEffects.repeats，但不记 act.planned
+	if not has_seq:
+		n = XTianqiFukong.repeats(a, rec, n)
 	return XTianqiAttackLine.effective(logic, a, rec, float(maxi(1, n))) * seq_hits(a, rec)  # T863：多打的几下按比例折
 
 
@@ -1073,37 +1077,149 @@ func seq_all_ratio(a: XBattler, rec: Dictionary) -> float:
 	return ratio
 
 
-## T990：启封多段技能自身附加状态（code=21）在首段挂上后，后续段触发本招 target_state_any 条件增伤（如 93 炭治郎 7103 阳华突）
+## T990/T998：启封多段技能首段挂状态后的后段增伤（target_state_any、101 琼霄 5576/5577 戮仙印记 1067 ×4、pushStates/effects 属性易伤如赤珠指环 797）
 func _self_cond_rate(a: XBattler, t: XBattler, rec: Dictionary, repeats: float) -> float:
-	if not tq_on() or is_item(rec) or repeats <= 1.0 or t == null:
+	if not tq_on() or is_item(rec) or t == null:
 		return 1.0
-	var sp := XTianqiSkills.spec(int(rec.get("id", 0)))
-	var conds: Array = sp.get("damage", {}).get("conds", [])
-	if conds.is_empty():
-		return 1.0
+	var total_mult := 1.0
+	var sid_rec := int(rec.get("id", 0))
+	# T998：101 琼霄 5576/5577 戮仙印记 1067 增伤（battle_logic.gd:4203：命中带 1067 目标 ×MARK_FACTOR）
+	if XStateEffects.FIX_MARK_5576 and (sid_rec == 5576 or sid_rec == 5577):
+		if t.is_state_affected(1067):
+			total_mult *= XStateEffects.MARK_FACTOR
+		elif repeats > 1.0:
+			var p1067 := clampf(logic.state_rate(t, 1067), 0.0, 1.0)
+			if p1067 > 0.0:
+				var acc := 0.0
+				var n_rep := maxi(1, roundi(repeats))
+				for k in n_rep:
+					acc += 1.0 + (1.0 - pow(1.0 - p1067, float(k))) * (XStateEffects.MARK_FACTOR - 1.0)
+				total_mult *= acc / float(n_rep)
 	var add_states := {}
 	for e in rec.get("effects", []):
 		if int(e.get("code", 0)) == 21 and int(e.get("dataId", 0)) > 0 and float(e.get("value1", 0.0)) > 0.0:
 			var sid := int(e.dataId)
 			add_states[sid] = maxf(float(add_states.get(sid, 0.0)), float(e.value1))
+	if a is XActor:
+		for ps in (a as XActor).passive_cache().get("pushStates", []):
+			var sid := int(ps.get("stateId", 0))
+			var pv := float(ps.get("probability", 0.0)) / 100.0
+			if sid > 0 and pv > 0.0:
+				add_states[sid] = maxf(float(add_states.get(sid, 0.0)), pv)
 	if add_states.is_empty():
-		return 1.0
-	var total_mult := 1.0
-	for c in conds:
-		if not c is Dictionary or str(c.get("if", "")) != "target_state_any":
-			continue
-		var states: Array = c.get("states", [])
-		if states.any(func(x): return t.state_ids.has(int(x))):
-			continue
-		var prob := 0.0
-		for st_raw in states:
-			var st := int(st_raw)
-			if add_states.has(st):
-				prob = maxf(prob, clampf(float(add_states[st]) * logic.state_rate(t, st), 0.0, 1.0))
-		var m := float(c.get("mult", 1.0))
-		if prob > 0.0 and m > 1.0:
-			total_mult *= (1.0 + (repeats - 1.0) * (1.0 + prob * (m - 1.0))) / repeats
+		return total_mult
+	if repeats > 1.0:
+		var sp := XTianqiSkills.spec(sid_rec)
+		var conds: Array = sp.get("damage", {}).get("conds", [])
+		for c in conds:
+			if not c is Dictionary or str(c.get("if", "")) != "target_state_any":
+				continue
+			var states: Array = c.get("states", [])
+			if states.any(func(x): return t.state_ids.has(int(x))):
+				continue
+			var prob := 0.0
+			for st_raw in states:
+				var st := int(st_raw)
+				if add_states.has(st):
+					prob = maxf(prob, clampf(float(add_states[st]) * logic.state_rate(t, st), 0.0, 1.0))
+			var m := float(c.get("mult", 1.0))
+			if prob > 0.0 and m > 1.0:
+				total_mult *= (1.0 + (repeats - 1.0) * (1.0 + prob * (m - 1.0))) / repeats
+	# T998：多段／随机多段首段挂上带属性承伤倍率 >1 的状态（如 4288 赤珠指环 797 火承伤 ×1.3），后续打到同一目标的段吃该倍率
+	var rand_n := num_targets(rec) if for_random(rec) else 0
+	if repeats > 1.0 or rand_n > 1:
+		var elems := XDamage.action_elements(rec, a)
+		if not elems.is_empty():
+			var n_foes := maxi(1, logic.alive(logic.enemies).size()) if rand_n > 1 else 1
+			var hits_n := maxi(1, roundi(repeats)) * (rand_n if rand_n > 1 else 1)
+			for st_id in add_states:
+				var sid := int(st_id)
+				if t.state_ids.has(sid):
+					continue
+				var st_rec := XDB.rec("States", sid)
+				if st_rec.is_empty():
+					continue
+				var boost := 1.0
+				for tr in st_rec.get("traits", []):
+					if int(tr.get("code", 0)) == XBattler.TRAIT_ELEMENT_RATE and elems.has(int(tr.get("dataId", 0))):
+						boost = maxf(boost, float(tr.get("value", 1.0)))
+				if boost <= 1.0:
+					continue
+				var prob := clampf(float(add_states[st_id]) * logic.state_rate(t, sid), 0.0, 1.0)
+				if prob <= 0.0:
+					continue
+				var per_hit_p := prob / float(n_foes)
+				var acc := 0.0
+				for k in hits_n:
+					acc += 1.0 + (1.0 - pow(1.0 - per_hit_p, float(k))) * (boost - 1.0)
+				total_mult *= acc / float(hits_n)
 	return total_mult
+
+
+## T998：启封 establish 阶段按本次 HP 伤害追加扣血的状态倍率（92 八重樱 7005→1299 额外等额一段；徐凤年 2530~2537 / 1407 hit_extra_pct）
+func _establish_extra_mult(a: XBattler, rec: Dictionary) -> float:
+	if not tq_on() or a == null or not int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
+		return 1.0
+	var extra := 0.0
+	for sid in a.state_ids:
+		var id := int(sid)
+		if id == 1299:
+			extra += 1.0
+		elif XTianqiSkills.HIT_EXTRA_ON:
+			var st_sp: Dictionary = XTianqiSkills.data().get("states", {}).get(str(id), {})
+			if st_sp.has("hit_extra_pct"):
+				extra += float(st_sp.hit_extra_pct) / 100.0
+	return 1.0 + extra
+
+
+## T998：启封技能 yepSeq 有效分支里给自己挂无法行动状态（如 64:2358 挂 234 眩晕 2 回合 → 下回合无法行动），返回下回合起丢掉的行动回合数
+var _self_stun_cache := {}
+func _self_stun_turns(a: XBattler, rec: Dictionary) -> int:
+	if not tq_on() or is_item(rec) or a == null or not rec.get("yepSeq") is Dictionary:
+		return 0
+	var key := "%d|%d|%d" % [a.get_instance_id(), int(rec.get("id", 0)), _view]
+	if _self_stun_cache.has(key):
+		return int(_self_stun_cache[key])
+	var dry := XActionSequence.create(logic, a, rec, [])
+	var resist := a.traits_set(XBattler.TRAIT_STATE_RESIST)
+	var stun_turns := 0
+	for phase in ["whole", "target", "follow", "finish"]:
+		var stack := []
+		var active := true
+		for entry in rec.yepSeq.get(phase, []):
+			var name := str(entry[0]).strip_edges()
+			var up := name.to_upper()
+			if up.begins_with("ELSE IF ") or up == "ELSE" or up.begins_with("ELSE "):
+				if stack.is_empty():
+					continue
+				var top: Dictionary = stack.back()
+				if up.begins_with("ELSE IF "):
+					var t2 = _seq_truth(dry, name.substr(8))
+					top.truth = null if t2 == null or top.truth == null else (t2 and not top.taken)
+				else:
+					top.truth = null if top.truth == null else not top.taken
+				if top.truth == true:
+					top.taken = true
+				active = top.parent and top.truth != false
+			elif up == "END" or up == "END IF":
+				if not stack.is_empty():
+					active = stack.pop_back().parent
+			elif up.begins_with("IF "):
+				var tv = _seq_truth(dry, name.substr(3))
+				stack.append({"parent": active, "truth": tv, "taken": tv == true})
+				active = active and tv != false
+			elif active:
+				var m := _follow_state_re.search(up)
+				if m != null and entry.size() > 1 and entry[1] is Array and not entry[1].is_empty() and str(entry[1][0]).strip_edges().to_upper() == "USER":
+					for id_s in m.get_string(1).split(","):
+						var st_id := int(id_s.strip_edges())
+						if st_id <= 1 or resist.has(st_id):
+							continue
+						var st := XDB.rec("States", st_id)
+						if int(st.get("restriction", 0)) >= 4 and int(st.get("autoRemovalTiming", 0)) == 2 and int(st.get("maxTurns", 0)) >= 2:
+							stun_turns = maxi(stun_turns, int(st.get("maxTurns", 0)) - 1)
+	_self_stun_cache[key] = stun_turns
+	return stun_turns
 
 
 ## T990：启封刘备 543 三英合击（CE 92：在场存活的刘备 634／关羽 633／张飞 632 各出一击）
@@ -1136,7 +1252,7 @@ func expected_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 			var cat_reps := XCat.ai_hits(logic, a, t, rec)
 			if cat_reps > 0.0:
 				reps = cat_reps
-			v = eval_core().expected_damage(a, t, rec, float(parts.raw), reps) * _temp_rate(a, rec, reps, t) * XYunshang.mountain_bank_mult(a, rec) * _self_cond_rate(a, t, rec, reps)
+			v = eval_core().expected_damage(a, t, rec, float(parts.raw), reps) * _temp_rate(a, rec, reps, t) * XYunshang.mountain_bank_mult(a, rec) * _self_cond_rate(a, t, rec, reps) * _establish_extra_mult(a, rec)
 		if v > 0.0:
 			v += gear_add(a, t, t, rec, true)
 		_damage_cache[key] = v
@@ -1309,31 +1425,147 @@ func _jingliu_gap_splash(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	return 0.0
 
 
+## T998（P2-1）：启封镜流 10192 寒川映月主目标 7 段后对全体活敌（含主目标）各追一段 2.0 系数（同 yomi_jingliu.gd:193-194, 647-652）
+func _jingliu_all_ratio(a: XBattler, rec: Dictionary) -> float:
+	if not tq_on() or is_item(rec):
+		return 0.0
+	if int(rec.get("id", 0)) == 10192 and XYomiJingliu._j_action(a, rec):
+		var per := float(XTianqiSkills.spec(10192).get("damage", {}).get("coef", 1.0))
+		return (2.0 / maxf(0.01, per)) / maxf(1.0, tq_hits(a, rec))
+	return 0.0
+
+
+## T998：咩咩子派生技能单段只读预览（不写入 _hit_cache，避免不同 ignore/coef 串缓存）
+func _miemiezi_preview_hit(sub_rec: Dictionary, o: XBattler, coef: float, ignore: float) -> float:
+	var prev_d := XTianqiMiemiezi._derived
+	var prev_in := XTianqiMiemiezi._in_derived
+	XTianqiMiemiezi._derived = {"coef": coef, "ignore": ignore, "kind": "ai_preview"}
+	XTianqiMiemiezi._in_derived = true
+	var raw := XTianqiMiemiezi.formula(actor, o, sub_rec)
+	var opt := {"critical": false, "vars": eval_core().vars(), "rawValue": maxf(0.0, raw), "battleRound": maxi(1, logic.turn), "tianqi_logic": logic}
+	var detail := XDamage.preview_detail(sub_rec, actor, o, opt)
+	var normal := float(detail.value)
+	var val := 0.0
+	if is_finite(normal) and normal > 0.0:
+		var p := clampf(logic.item_cri(actor, sub_rec, o), 0.0, 1.0) if bool(sub_rec.get("damage", {}).get("critical", false)) else 0.0
+		var hit := logic.item_hit(actor, sub_rec, o) * (1.0 - logic.item_eva(actor, sub_rec, o))
+		val = normal * (1.0 - p + p * maxf(1.0, float(detail.criticalIf))) * hit * _establish_extra_mult(actor, sub_rec)
+	XTianqiMiemiezi._derived = prev_d
+	XTianqiMiemiezi._in_derived = prev_in
+	return val
+
+
+## T998：启封 skill_rework.json follow 链（如 47 酒剑仙 1200→1205→1206）与 182 咩咩子收尾派生的目标级追加伤害
+var _in_extra_est := false
+func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictionary:
+	var out := {}
+	if not tq_on() or is_item(rec) or _in_extra_est or foes.is_empty() or not (actor is XActor):
+		return out
+	_in_extra_est = true
+	if XTianqiMiemiezi.own(actor):
+		var mm_add := XTianqiMiemiezi.ai_derived(logic, actor, rec, main, foes, Callable(self, "_miemiezi_preview_hit"))
+		for o in mm_add:
+			out[o] = float(out.get(o, 0.0)) + float(mm_add[o])
+	var xtqs = logic.get_meta("xtqs", {})
+	var follow_used := xtqs is Dictionary and int(xtqs.get("used", {}).get(actor, -1)) == int(logic.turn)
+	if not follow_used and int(rec.get("damage", {}).get("type", 0)) in [1, 5]:
+		var cands := XTianqiSkills._follow_of(actor, rec)
+		cands = XTianqiWeakB1B.drop_follow(logic, actor, rec, XTianqiWeakStock.mask(logic, actor, cands))
+		cands = XTianqiWeakB3B.follow(logic, actor, rec, cands)
+		cands = XTianqiWeakB5A.follow(logic, actor, rec, cands)
+		cands = cands.filter(func(c): return not XTianqiWeakC2B.drops_follow(logic, actor, c[0]))
+		var rem := 1.0
+		for c in cands:
+			var rate := clampf(float(c[1]), 0.0, 1.0)
+			var prob := rem * rate
+			rem *= (1.0 - rate)
+			if prob <= 0.0:
+				continue
+			var cast: Dictionary = XTianqiWeakB2A.follow_form(logic, actor, c[0])
+			var scale := float(c[2])
+			_accum_follow_cast(out, cast, main, foes, prob * scale)
+			for cid in (c[4] if c.size() > 4 else []):
+				var link := XDB.rec("Skills", int(cid))
+				if not link.is_empty():
+					_accum_follow_cast(out, link, main, foes, prob * scale, true)
+			var then: Dictionary = c[3] if c.size() > 3 and c[3] is Dictionary else {}
+			if not then.is_empty() and not bool(then.get("on_kill", false)) and (not then.has("need_skill") or XTianqiSkills.owns(actor, then.need_skill)):
+				var t_rate := clampf(float(then.get("rate", 0.0)), 0.0, 1.0)
+				var nxt := XDB.rec("Skills", int(then.get("cast", 0)))
+				if t_rate > 0.0 and not nxt.is_empty():
+					_accum_follow_cast(out, nxt, main, foes, prob * t_rate)
+	_in_extra_est = false
+	return out
+
+
+func _accum_follow_cast(out: Dictionary, cast: Dictionary, main: XBattler, foes: Array, weight: float, force_all := false) -> void:
+	if cast.is_empty() or weight <= 0.0 or not int(cast.get("damage", {}).get("type", 0)) in [1, 5] or not for_opponent(cast):
+		return
+	var sc := 2 if force_all else scope_of(cast)
+	if sc == 2:
+		if XTianqiSkills.splits(cast):
+			var best_t: XBattler = main if main != null and foes.has(main) else foes[0]
+			var best_gain := -INF
+			for o in foes:
+				var full := expected_damage(actor, o, cast)
+				var g := full * (1.0 - XTianqiSkills.sub_ratio(actor, o, cast))
+				if g > best_gain:
+					best_gain = g
+					best_t = o
+			for o in foes:
+				var ratio := 1.0 if is_same(o, best_t) else XTianqiSkills.sub_ratio(actor, o, cast)
+				out[o] = float(out.get(o, 0.0)) + expected_damage(actor, o, cast) * ratio * weight
+		else:
+			for o in foes:
+				out[o] = float(out.get(o, 0.0)) + expected_damage(actor, o, cast) * weight
+	elif sc in [3, 4, 5, 6]:
+		var mult := float(num_targets(cast)) / float(foes.size()) * weight
+		for o in foes:
+			out[o] = float(out.get(o, 0.0)) + expected_damage(actor, o, cast) * mult
+	else:
+		var tgt: XBattler = main if main != null and foes.has(main) else foes[0]
+		out[tgt] = float(out.get(tgt, 0.0)) + expected_damage(actor, tgt, cast) * weight
+
+
 func total_damage(rec: Dictionary, foes: Array, dir := {}) -> float:
 	var d: Dictionary = rec if dir.is_empty() else dir
 	if foes.is_empty() or not for_opponent(d):
 		return 0.0
 	var vals := foes.map(func(t): return expected_damage(actor, t, rec))
 	if for_random(d):
-		return float(vals.reduce(func(x, y): return x + y, 0.0)) / foes.size() * num_targets(d)
+		var rsum := float(vals.reduce(func(x, y): return x + y, 0.0)) / foes.size() * num_targets(d)
+		for ex in _tq_extra_per_foe(rec, foes[0], foes).values():
+			rsum += float(ex)
+		return rsum
 	var seq_r := 0.0 if for_all(d) else seq_all_ratio(actor, rec)
+	var j_all := _jingliu_all_ratio(actor, rec)
 	if not for_all(d) and seq_r < 1.0:
 		var totals := vals.duplicate()
 		for i in foes.size():
 			totals[i] += gear_spill(foes[i], rec, foes)
-			var jsp := maxf(_jingliu_gap_splash(actor, foes[i], rec), seq_r)
+			if j_all > 0.0:
+				totals[i] += float(vals[i]) * j_all
+			var jsp := maxf(_jingliu_gap_splash(actor, foes[i], rec), maxf(j_all, seq_r))
 			if jsp > 0.0:
 				for j in foes.size():
 					if j != i:
 						totals[i] += float(vals[j]) * jsp
+			for ex in _tq_extra_per_foe(rec, foes[i], foes).values():
+				totals[i] += float(ex)
 		return totals.max()
 	var total := 0.0
 	var gain := 0.0
+	var main_best: XBattler = foes[0]
 	for i in foes.size():
 		var part := float(vals[i]) * (XTianqiSkills.sub_ratio(actor, foes[i], rec) if XTianqiSkills.splits(rec) else 1.0)
 		total += part
-		gain = maxf(gain, float(vals[i]) - part)
-	return total + gain
+		if float(vals[i]) - part > gain:
+			gain = float(vals[i]) - part
+			main_best = foes[i]
+	var out_sum := total + gain
+	for ex in _tq_extra_per_foe(rec, main_best, foes).values():
+		out_sum += float(ex)
+	return out_sum
 
 
 func cost_multiplier(rec: Dictionary, item: bool) -> float:
@@ -1406,17 +1638,24 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			score += float(p.targetUtility.call(t, ctx, self))  # 档案的目标收益（云裳御风、换锦、赠行、储行、敕衣点神）
 		if for_opponent(d) and dmg_type in [1, 5]:
 			hit_damage = expected_damage(actor, t, rec)
-			hit_score = damage_utility(t, hit_damage, ctx.foes, ctx)
+			var j_all := _jingliu_all_ratio(actor, rec)
+			var tq_ex := {} if (for_all(d) or for_random(d) or seq_all) else _tq_extra_per_foe(rec, t, ctx.foes)
+			var main_dmg := hit_damage * (1.0 + j_all) + float(tq_ex.get(t, 0.0))
+			hit_score = damage_utility(t, main_dmg, ctx.foes, ctx)
 			score += hit_score
 			if not for_all(d) and not for_random(d) and not _gear_plan(actor, rec).is_empty():  # T962：装备特效溅到别的敌人身上的，逐个计收益
 				for o in ctx.foes:
 					if o != t:
 						score += damage_utility(o, gear_add(actor, t, o, rec, true), ctx.foes, ctx)
-			var eff_splash := maxf(splash, maxf(_jingliu_gap_splash(actor, t, rec), 0.0 if seq_all else seq_r))
+			var eff_splash := maxf(splash, maxf(_jingliu_gap_splash(actor, t, rec), maxf(j_all, 0.0 if seq_all else seq_r)))
 			if eff_splash > 0.0 and not for_all(d) and not seq_all:
 				for o in ctx.foes:
 					if o != t:
 						score += damage_utility(o, expected_damage(actor, o, rec) * eff_splash, ctx.foes, ctx)
+			if not tq_ex.is_empty():
+				for o in ctx.foes:
+					if o != t and float(tq_ex.get(o, 0.0)) > 0.0:
+						score += damage_utility(o, float(tq_ex[o]), ctx.foes, ctx)
 		elif for_opponent(d) and tq_on() and TQ_ENTRY_SKILLS.has(int(rec.get("id", 0))):
 			hit_damage = tq_entry_damage(t, rec)  # 命运之手这类纯公共事件入口：按六选一的平均估（最小可用，卡 2 再统一）
 			hit_score = damage_utility(t, hit_damage, ctx.foes, ctx)
@@ -1465,6 +1704,10 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			if r.hitDamage > 0.0:
 				weighted += damage_utility(targets[i], r.hitDamage * n * w, ctx.foes, ctx)
 		score = weighted * 0.9
+	if not item and for_opponent(d) and dmg_type in [1, 5] and (for_all(d) or for_random(d) or seq_all):
+		var ex_all := _tq_extra_per_foe(rec, main_pick if main_pick != null else ctx.foes[0], ctx.foes)
+		for o in ex_all:
+			score += damage_utility(o, float(ex_all[o]), ctx.foes, ctx)
 	if p.has("ongoingSkill") and not ctx.get("noSetup", false):
 		var ongoing := XDB.rec("Skills", int(p.ongoingSkill))
 		for t in (ctx.foes if not ongoing.is_empty() else []):
@@ -1472,6 +1715,13 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	if not ctx.get("noSetup", false):
 		score += _xiyou_heal_ce_bonus(rec, item, ctx, d)
 	score *= cost_multiplier(rec, item)
+	var self_stun := 0 if item else _self_stun_turns(actor, rec)
+	if self_stun > 0 and for_opponent(d) and not ctx.foes.is_empty():
+		var foe_hp := 0.0
+		for o in ctx.foes:
+			foe_hp += float(o.hp) + shield_points(o)
+		if total_damage(rec, ctx.foes, d) < foe_hp:
+			score /= float(1 + self_stun)
 	if p.get("holdInLongFight", false) and ctx.longFight and not ctx.urgent:
 		score = 0.0
 	if not item and not ctx.longFight and has_cooldown(rec):

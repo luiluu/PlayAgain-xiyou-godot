@@ -3380,7 +3380,7 @@
   "228": {"name": "安抚圣光", "turns": 1, "auto": 2},
   "905": {"name": "垂恤", "traits": [{"code": 22, "dataId": 2, "value": -0.2}], "turns": 1},
   "906": {"name": "垂恤", "traits": [{"code": 22, "dataId": 2, "value": 0.1}], "turns": 2},
-  "234": {"name": "眩晕（上古攻伐术）", "turns": 1},
+  "234": {"name": "眩晕（上古攻伐术）", "turns": 2, "_note": "T998：autoRemovalTiming=2 在当回合末扣 1，turns=1 会导致 64:2358 挂上后当回合末即解除、下回合从不眩晕；照原版 States.json 与配对防御 235 保持 turns=2，使下 1 回合正常眩晕并在该回合末解除"},
   "948": {"name": "破阵——逐春风", "note_sub": [["(?i)<G_ShuXing>.*?</G_ShuXing>", ""]], "note_remove": ["Permanent", "passiveHarmRe\\d+"], "traits": [{"code": 21, "dataId": 3, "value": 1.1}, {"code": 21, "dataId": 5, "value": 1.1}], "turns": 3, "auto": 2, "state_note": "双抗 +10%"},
   "949": {"name": "破阵——萧索意", "note_sub": [["(?i)<G_ShuXing>.*?</G_ShuXing>", ""]], "note_remove": ["Permanent"], "traits": [{"code": 21, "dataId": 3, "value": 0.9}, {"code": 21, "dataId": 5, "value": 0.9}], "turns": 3, "auto": 2, "state_note": "双抗 −10%"},
   "233": {"state_kind": "异常", "name": "猎人印记", "traits": [{"code": 11, "dataId": 1, "value": 1.1}, {"code": 11, "dataId": 2, "value": 1.1}, {"code": 11, "dataId": 3, "value": 1.1}, {"code": 11, "dataId": 4, "value": 1.1}, {"code": 11, "dataId": 5, "value": 1.1}, {"code": 11, "dataId": 6, "value": 1.1}, {"code": 11, "dataId": 7, "value": 1.1}, {"code": 11, "dataId": 8, "value": 1.1}, {"code": 11, "dataId": 9, "value": 1.1}], "turns": 3, "auto": 2, "state_note": "所受伤害 +10%"},
