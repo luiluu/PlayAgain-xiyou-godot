@@ -154,6 +154,7 @@ static func _drop_quality_rows(d: Dictionary) -> void:
 ## 符石读强化同一份规则（XGearUpgrade.rule、XTianqiRunewords.skip_stone_effects），能力写成行走装备卡（XTianqiGearCard.stat_rows）。
 ## 原版备注里的「镶嵌效果」是旧数（陨落星写 155%，启封实给 12%），一律不读。
 
+const INLAY_PART_MAX := 8
 const INLAY_LABEL_MAX := 6   # 名目超过这么多字就写进右边，左列不撑宽
 
 
@@ -164,8 +165,18 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 	var id := int(rec.get("id", 0))
 	var secs := []
 	var flat := false
+	if XTianqiLedger.pill_delisted(id) and not rec.has("instanceId"):   # 下架的丹药吃不了，旧效果不写
+		d.sections = [_kv_sec("", [_kv("效果", "已下架，无法使用")])]
+		return
+	var seal := XOrbs.seal_of(rec)
+	if not seal.is_empty() and XTianqiOrbs.on():
+		d.sections.append(_kv_sec("鉴定可得品阶", _seal_rows(seal)))
+		return
 	if XTianqiRunewords.skip_stone_effects(id):
-		_rune_stone(id, d)
+		d.desc = "符石"
+		d.sections.append(_kv_sec("", [_kv("用途", "单镶无效果，按序镶嵌组成符文之语")]))
+		d.sections.append_array(_rune_secs(id, d))
+		d["fold"] = true
 		return
 	for type in XOrbs.parse(rec).types:
 		var got := _orb_rows(rec, str(type))
@@ -177,7 +188,11 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 		if got.rows.is_empty():
 			continue
 		flat = flat or bool(got.flat)
-		secs.append(_kv_sec("镶%s" % _part_names(rule, kind), got.rows))
+		var parts := _part_names(rule, kind)
+		if parts.length() > INLAY_PART_MAX:   # 标题只有一行，部位多了会被裁掉
+			secs.append(_kv_sec("镶防具", [_kv("部位", parts)] + got.rows))
+		else:
+			secs.append(_kv_sec("镶" + parts, got.rows))
 	if secs.is_empty():
 		if not rule.is_empty():
 			d.sections.append(_kv_sec("", [_kv("效果", "无法镶嵌")]))
@@ -185,7 +200,7 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 	var orb := XOrbs.spec_of(rec)
 	var tail := []
 	if not orb.is_empty() and XTianqiOrbs.on():
-		d.desc = str(d.desc).get_slice("\n", 0)   # 原来逐行写在说明里的属性、共鸣已经排成行
+		d.desc = str(d.desc).get_slice("\n", 0).get_slice("（镶", 0)   # 原来逐行写在说明里的部位、属性、共鸣已经排成行
 		var cfg := XOrbs.config()
 		var sets: Array = cfg.families[int(orb.family)].get("sets", []).map(func(i): return str(cfg.sets[int(i)].name))
 		if not sets.is_empty():
@@ -196,6 +211,7 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 		tail.append(_kv("说明", XTianqiGemPower.NOTE))
 	if not tail.is_empty():
 		secs.append(_kv_sec("", tail))
+	secs.append_array(_rune_secs(id, d))   # 神文单镶有属性，同时也是符文之语的材料
 	d.sections.append_array(secs)
 	d["fold"] = true
 
@@ -291,7 +307,7 @@ static func _stone_rows(effects: Array) -> Dictionary:
 					base[int(e.param)] += v
 			"element": cap["el:%d" % int(e.element)] = minf(v, _enhance_cap())
 			"xparam": cap["x%d" % int(e.param)] = v
-			"slots": tail.append(_kv("强化插槽", "%+d" % int(v)))
+			"slots": tail.append(_kv("强化插槽", ("%+d" % int(v)).replace("-", "−")))
 	var rows := _flat_rows(base)
 	return {"rows": rows + _ability_rows(cap) + tail, "flat": not rows.is_empty()}
 
@@ -310,11 +326,22 @@ static func _part_names(rule: Dictionary, kind: String) -> String:
 	return "、".join(PackedStringArray(ids.map(func(i): return str(names[i]))))
 
 
-## 符石 280～305：启封里单镶不加属性，只当符文之语的材料。牌上写能组成哪几条，配方顺序放「完整规则」
-static func _rune_stone(id: int, d: Dictionary) -> void:
-	d.desc = "符石"
-	var rows := [_kv("用途", "符文之语材料，单独镶嵌不加属性")]
+## 神秘珠：各品阶的鉴定概率，和宝珠坊读同一份层段表（XOrbs.probabilities）
+static func _seal_rows(seal: Dictionary) -> Array:
+	var out := []
+	for i in seal.weights.size():
+		if int(seal.weights[i]) != 0:
+			var col := XOrbs.tier_color(i + 1)
+			out.append(_kv(XOrbs.tier_name(i + 1), "%d%%" % int(seal.weights[i])).merged({"label_color": col, "color": col}, true))
+	return out
+
+
+## 这颗材料能组成哪几条符文之语；配方顺序放进 d 的「完整规则」。不是材料返回空
+static func _rune_secs(id: int, d: Dictionary) -> Array:
+	var rows := []
 	var detail := []
+	if not XTianqiRunewords.on():
+		return rows
 	for slot in [["weapon", "武器"], ["armor", "防具"]]:
 		var names := []
 		for r in XTianqiRunewords.all_recipes():
@@ -326,30 +353,42 @@ static func _rune_stone(id: int, d: Dictionary) -> void:
 			detail.append(_kv(str(r.name), "%s，第 %d 层起；%s" % [slot[1], XTianqiRunewords.unlock_floor(int(r.tier)), order]))
 		if not names.is_empty():
 			rows.append(_kv(slot[1], "、".join(PackedStringArray(names))))
-	d.sections.append(_kv_sec("", rows))
 	if not detail.is_empty():
 		d["detail_sections"] = [_kv_sec("镶嵌顺序（从左到右）", detail)]
-	d["fold"] = true
+	return [] if rows.is_empty() else [_kv_sec("可组成的符文之语", rows)]
 
 
-## 药酒、食物、合剂挂的状态（效果码 21）：状态实际给什么，读状态本身
-static func item_state_rows(rec: Dictionary) -> Array:
+## 药酒、食物、合剂挂的状态（效果码 21）：一个状态一节，读状态本身；有概率或挂几个状态时写明是哪个、几成
+static func item_state_secs(rec: Dictionary) -> Array:
 	var out := []
 	if not XUiSkin.on() or not XTianqi.active(XState.current):
 		return out
-	for e in rec.get("effects", []):
-		if int(e.get("code", 0)) != 21 or int(e.get("dataId", 0)) <= 0:
-			continue
+	var adds: Array = rec.get("effects", []).filter(func(e): return int(e.get("code", 0)) == 21 and int(e.get("dataId", 0)) > 0)
+	for e in adds:
 		var st := XDB.rec("States", int(e.dataId))
-		var fx := XTianqiGearCard.state_effect(st, true)
+		var fx := "使用后倒下" if int(e.dataId) == 1 else XTianqiGearCard.state_effect(st, true)
 		if fx == "":
 			continue
-		for t in fx.split("，", false):
-			out.append(_kv("状态" if out.is_empty() else "", t))
+		var rows := []
+		for t in _short_immune(fx.split("，", false)):
+			rows.append(_kv("状态" if rows.is_empty() else "", t))
 		var turns := XTianqiStateTip.turns_text(st)
-		if turns != "":
-			out.append(_kv("持续", turns))
+		if turns != "" and int(e.dataId) != 1:
+			rows.append(_kv("持续", turns))
+		var pct := roundi(float(e.get("value1", 1.0)) * 100.0)
+		var title := "%s（%d%% 概率）" % [st.name, pct] if pct < 100 else str(st.name) if adds.size() > 1 else ""
+		out.append(_kv_sec(title, rows))
 	return out
+
+
+## 「免疫西瓜、椰子、……」一串同类状态名：三个以上只写头两个和总数
+static func _short_immune(parts: Array) -> Array:
+	return parts.map(func(p):
+		if not str(p).begins_with("免疫"):
+			return p
+		var names := str(p).trim_prefix("免疫").split("、", false)
+		var said := "".join(Array(names).slice(0, 2).map(func(n): return "「%s」" % n))
+		return "免疫%s" % said + ("等 %d 种状态" % names.size() if names.size() > 2 else ""))
 
 
 ## 第几卷号卷（不是号卷返回 0）

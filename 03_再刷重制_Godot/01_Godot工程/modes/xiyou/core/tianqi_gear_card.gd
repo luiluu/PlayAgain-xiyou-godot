@@ -904,7 +904,7 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 			if _is_erudition_1450(st):
 				t = ("%d%% 概率" % pct if pct < 100 else "") + who + "「智识」，整场战斗：" + eff
 			else:
-				var nm_show := "" if nm.is_valid_int() else "「%s」" % nm
+				var nm_show := "" if nm.is_valid_int() or sid_int == 524 else "「%s」" % nm  # 524 叫「套装6攻击次数+1」，是做数据时的叫法
 				t = ("%d%% 概率" % pct if pct < 100 else "") + who + ("附加" if lbl != "开场" and nm_show != "" else "") + nm_show
 				if eff != "" and eff != nm:
 					t += ("　" if nm_show != "" else "：") + eff
