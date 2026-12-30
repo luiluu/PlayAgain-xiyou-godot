@@ -159,7 +159,7 @@ def judge(rows, limit=None):
         if sum(g[key] for g in got_) * 3 > len(got_):
             return {**out, 'why': key}
     if abs(bend) > LINE and blo * bhi > 0:
-        return {**out, 'why': 'bend'}      # 两段弹性差得多：中间有门槛
+        return {**out, 'more': True, 'why': 'bend'}   # 两段弹性差得多：中间有门槛；种子少时也可能碰巧，先加种子
     a, b = side(lo, hi), side(alo, ahi)
     if a == 0 or b == 0:
         return {**out, 'more': True, 'why': 'straddle'}

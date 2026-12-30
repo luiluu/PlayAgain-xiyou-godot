@@ -405,11 +405,11 @@ def finish(name):
 
 # ---------- 血量弹性 ----------
 
-PER_JOB = 2   # 一条作业量 2 个种子（6 场），离云端时限的一半（4500 秒）还远
+PARTS = 2   # 每批每个验场种子量 2 个；一条作业只量 1 个，34 层实测最长 2913 秒，两个就过云端时限的一半（4500 秒）
 
 
 def elastic(a):
-    """一批一批补：每批给还没定论的格加 6 个种子（验场种子头三个 × 每条 2 个），第几批写在格名最后一段，借的就是分片那套编号"""
+    """一批一批补：每批给还没定论的格加 6 个种子（验场种子头三个 × 2），第几个写在格名最后一段，借的就是分片那套编号"""
     d = cloud.state_dir(a.name)
     spec, freeze = json.loads((d / 'plan.json').read_text()), None
     raw = {}
@@ -423,7 +423,7 @@ def elastic(a):
         if not todo:
             break
         name, seeds = '%s-el%d' % (a.name, look + 1), spec['seeds'][:3]
-        jobs = cloud.make_jobs(seeds, ['cell=' + ','.join('%s_%d' % (cell_key(r), look) for r in todo)], ['--cell={cell}', '--n=%d' % PER_JOB, '--elastic'])
+        jobs = cloud.make_jobs(seeds, ['cell=' + ','.join('%s_%d' % (cell_key(r), look * PARTS + i) for r in todo for i in range(PARTS))], ['--cell={cell}', '--n=1', '--elastic'])
         e = cloud.state_dir(name)
         print('第 %d 批：%d 格，%d 条任务' % (look + 1, len(todo), len(jobs)))
         if not (e / 'merged.json').exists():
@@ -435,7 +435,7 @@ def elastic(a):
                     return rc
         for v in json.loads((e / 'merged.json').read_text())['jobs'].values():
             doc = next(iter(v['result'].values()), None) if v.get('ok') else None
-            if not doc or doc['errors'] or len(doc['rows']) != PER_JOB or doc['freeze'] != freeze:
+            if not doc or doc['errors'] or len(doc['rows']) != 1 or doc['freeze'] != freeze:
                 print('坏数或混版本：种子 %d %s' % (v['seed'], v['each']['cell']))
                 return 2
             raw.setdefault(doc['cell'].rsplit('_', 1)[0], []).extend(doc['rows'])
