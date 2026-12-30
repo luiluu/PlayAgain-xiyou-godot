@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """并行运行 Godot 测试场景（检查.sh 调用；也可单独用来跑几个专项）。
 
-用法：并行测试.py <godot> <工程目录> [--jobs N] [--full] [--names-file 文件] [场景全名或「前缀*」 ...]（不带 * 的名字只按全名选，XIYOU_BARE_PREFIX=1 回到按前缀）
+用法：并行测试.py <godot> <工程目录> [--jobs N] [--full] [--include-xiyou | --xiyou-only] [--names-file 文件] [场景全名或「前缀*」 ...]（不带 * 的名字只按全名选，XIYOU_BARE_PREFIX=1 回到按前缀）
+- T1000（D572 西游档冻结）：不指定场景跑默认整轮时，自动跳过 西游专用测试.json 所列西游独有/原版批量对照/逐字节锁场景，只跑启封＋共用整套；
+  手动入口：--include-xiyou（或 XIYOU_INCLUDE_LEGACY_TESTS=1）跑全部场景；--xiyou-only 只跑西游专用场景；显式点名场景照旧直接跑。
 - 每个测试一个独立的临时 HOME，因此 user://（存档、配置）互不干扰，也不会读写本机真实的用户数据目录。
 - 导入（--import）由调用方先单独做一次；这里只读工程缓存。例外：工程里有 class_name 不在导入缓存里（车道新加脚本后直接跑）时先导入一次。
 - 每个测试用 -s 挂 tests/test_main_loop.gd（哪吒_10）：场景加载前把神秘生物刷新的真实时钟固定到窗口外，免得整点／半点偶发。
@@ -661,6 +663,16 @@ def git_head(project: str) -> str:
 
 PREFIX_HINT = int(os.environ.get('XIYOU_PREFIX_HINT', '20'))  # 一个名字前缀匹配超过这么多场景时提示
 PREFIX_STOP = int(os.environ.get('XIYOU_PREFIX_STOP', '40'))  # 不带 * 的前缀扩出超过这么多场景就停下（白龙_8，tools27）；0 不停
+LEGACY_XIYOU_LIST = Path(__file__).resolve().parent / '西游专用测试.json'
+
+
+def legacy_xiyou_scenes(path: Path = LEGACY_XIYOU_LIST) -> set:
+    """西游专用测试清单（T1000，D572）：返回默认移出整套的场景名集合；文件不存在时返回空集合。"""
+    if not path.is_file():
+        return set()
+    data = json.loads(path.read_text(encoding='utf-8'))
+    rows = data.get('scenes') if isinstance(data, dict) else None
+    return set(rows.keys()) if isinstance(rows, dict) else set()
 
 
 def main() -> int:
@@ -670,6 +682,8 @@ def main() -> int:
     ap.add_argument('--jobs', type=int, default=None)
     ap.add_argument('--full', action='store_true', help='不沿用上轮结果，整轮重跑（也可 CHECK_FULL=1）')
     ap.add_argument('--reuse', action='store_true', help='指定场景时也按工程指纹沿用上轮通过结果（检查.sh 选测用）')
+    ap.add_argument('--include-xiyou', action='store_true', help='整轮包含西游专用测试（也可 XIYOU_INCLUDE_LEGACY_TESTS=1）')
+    ap.add_argument('--xiyou-only', action='store_true', help='手动入口：只跑 西游专用测试.json 里的西游专用场景')
     ap.add_argument('--log-dir', type=Path, default=Path(os.environ['CHECK_LOG_DIR']) if os.environ.get('CHECK_LOG_DIR') else None,
                     help='每个场景的完整输出写到这里；不给时用 04_验证/本地结果/并行测试/<时间戳>/')
     ap.add_argument('--quiet', action='store_true', help='不打通过行，只打失败、偶发、提示、心跳与汇总')
@@ -691,6 +705,16 @@ def main() -> int:
         ap.error('--jobs 必须大于 0')
     limit = global_limit()
     scenes = sorted(p.name for p in (Path(a.project) / 'tests').glob('*.tscn'))
+    if not a.names:
+        legacy = legacy_xiyou_scenes()
+        if a.xiyou_only:
+            scenes = [s for s in scenes if s in legacy]
+            print('  · 手动入口（--xiyou-only）：只跑 %d 个西游专用场景' % len(scenes))
+        elif legacy and not a.include_xiyou and os.environ.get('XIYOU_INCLUDE_LEGACY_TESTS') != '1':
+            skipped = [s for s in scenes if s in legacy]
+            scenes = [s for s in scenes if s not in legacy]
+            if skipped:
+                print('  · 默认启封＋共用整套（%d 个场景，跳过 %d 个西游专用场景；全跑加 --include-xiyou，只跑西游加 --xiyou-only）' % (len(scenes), len(skipped)))
     if a.names:
         # 名字默认只按全名匹配（tools38，白龙_8：xiyou_battle、xiyou_rules 这类短名按前缀会一下排进 9／23 个场景）；
         # 要前缀就显式写「前缀*」。回退：XIYOU_BARE_PREFIX=1 回到不带 * 也按前缀（再按下面的 PREFIX_STOP 把关）。
