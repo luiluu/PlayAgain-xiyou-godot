@@ -69,11 +69,11 @@ PLAN = [
 LANES = [(1, 1, 't890-a-roster', 8), (1, 2, 't890-d', 4), (1, 2, 't890-a-special', 4),
          (2, 1, 't890-b-rep', 7), (2, 2, 't890-c', 5),
          (3, 1, 't890-b-extra', 12)]
-# 短彩排：六条命令一条不少，名单和行号照真实清单，各挑最短的几条、1 个种子
+# 短彩排：六条命令一条不少，名单和行号照真实清单（全员那片含 152 徐凤年），各挑最短的几条、1 个种子
 SMOKE = [
-    {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'actors': [1, 9, 152, 168], 'seeds': '1'},
+    {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'part': '11-39', 'seeds': '1'},
     {'group': 'A', 'name': 't984-re-a-special', 'subs': ['fukong', 'realm5777', 't898'], 'seeds': '1'},
-    {'group': 'B', 'name': 't984-re-b-rep', 'subs': ['rep'], 'actors': [168], 'floors': [28], 'seeds': '1'},
+    {'group': 'B', 'name': 't984-re-b-rep', 'subs': ['rep'], 'part': '17-36', 'floors': [28], 'seeds': '1'},
     {'group': 'B', 'name': 't984-re-b-extra', 'subs': ['nanoha2x2'], 'seeds': '1'},
     {'group': 'C', 'name': 't984-re-c', 'subs': ['ally', 'abyss6'], 'seeds': '1'},
     {'group': 'D', 'name': 't984-re-d', 'subs': ['t941', 't943', 't946'], 'seeds': '1'},
@@ -117,20 +117,16 @@ def abyss6_cases():
 
 
 def run_actors(run):
-    if run.get('actors'):
-        return list(run['actors'])
-    if run['subs'] == ['roster']:
-        return list(actor_tiers())
-    if run['subs'] == ['rep']:
-        return gd_const('t984_group_b_boss.gd', 'REP_ACTORS')
-    return []
+    ids = list(run.get('actors') or (actor_tiers() if run['subs'] == ['roster'] else gd_const('t984_group_b_boss.gd', 'REP_ACTORS') if run['subs'] == ['rep'] else []))
+    k, n = (int(x) for x in run.get('part', '0-1').split('-'))
+    return ids[k::n]  # 同台子的分法：排第 i 个的归 i % n 那一片
 
 
 def expected_rows(run):
     """这一条命令每个种子该出哪些行：{表名: [行号]}。行号写法与 重量汇总.py 的 TABLES 一致。"""
     out = {}
     add = lambda table, ids: out.setdefault(table, []).extend(ids)
-    g, ids = run['group'], run.get('actors') or []
+    g, ids = run['group'], run_actors(run)
     for sub in run['subs']:
         if (g, sub) == ('A', 'roster'):
             add('A', ['actor:%d' % i for i in run_actors({'subs': ['roster'], 'actors': ids})])
@@ -217,6 +213,8 @@ def cloud_command(run, extra=''):
     cmd = 'python3 %s %s --cloud --name %s %s %s --seeds %s' % (TOOL_REL, run['group'], run['name'], flag, ','.join(run['subs']), run['seeds'])
     if run.get('actors'):
         cmd += ' --actors ' + ','.join(str(a) for a in run['actors'])
+    if run.get('part'):
+        cmd += ' --part ' + run['part']
     if run.get('floors'):
         cmd += ' --floors ' + ','.join(str(f) for f in run['floors'])
     if shards_of(run['name']) != 12:
@@ -280,7 +278,9 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
             args.append('--actors=' + a.actors)
         if a.hits > 0:
             args.append('--hits=' + str(a.hits))
-        if a.parts > 1 and a.cloud:
+        if a.part:
+            args.append('--part=' + a.part)
+        elif a.parts > 1 and a.cloud:
             args.append('--part={part}')
         args.append('--seed=' + seed_placeholder)
         args.append('--out=' + out_placeholder)
@@ -291,7 +291,9 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
             args.append('--actors=' + a.actors)
         if a.floors:
             args.append('--floors=' + a.floors)
-        if a.parts > 1 and a.cloud:
+        if a.part:
+            args.append('--part=' + a.part)
+        elif a.parts > 1 and a.cloud:
             args.append('--part={part}')
         args.append('--max-turns=' + str(a.max_turns))
         args.append('--seed=' + seed_placeholder)
@@ -317,7 +319,9 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
     elif group == 'AUDIT':
         if a.actors:
             args.append('--actors=' + a.actors)
-        if a.parts > 1 and a.cloud:
+        if a.part:
+            args.append('--part=' + a.part)
+        elif a.parts > 1 and a.cloud:
             args.append('--part={part}')
         args.append('--foes=' + a.foes)
         args.append('--turns=' + str(a.turns))
@@ -373,7 +377,7 @@ def run_cloud(group, a):
         if not subs or any((group, s) not in COST for s in subs):
             raise SystemExit('组 %s 的子集写错或没写：%s（可用：%s）' % (group, ','.join(subs), ' '.join(s for g, s in COST if g == group)))
         ids = [int(x) for x in a.actors.split(',') if x]
-        parts, longest, _ = split_plan(group, subs, ids or run_actors({'group': group, 'subs': subs}))
+        parts, longest, _ = split_plan(group, subs, ids or run_actors({'group': group, 'subs': subs, **({'part': a.part} if a.part else {})}))
         a.parts = a.parts or parts
         a.timeout = a.timeout or auto_timeout(longest)
     a.parts = a.parts or 1
@@ -422,6 +426,7 @@ def main(argv=None):
         p.add_argument('--seeds', default='1', help='种子范围，如 1 或 1-10')
         p.add_argument('--shards', type=int, default=12, help='云端分片数（≤12）')
         p.add_argument('--parts', type=int, default=0, help='按人拆成几片（默认按本机实测时长自动拆，单条约不超过 17 分钟）')
+        p.add_argument('--part', default='', help='只跑其中一片，如 0-11（彩排和单独补一片用）')
         p.add_argument('--actors', default='', help='逗号分隔角色 ID')
         p.add_argument('--sub', default='roster' if g == 'A' else '', help='组 A 子项：roster,tanjiro,fukong,nanoha2x2,t898,realm5777')
         p.add_argument('--suite', default='', help='组 B/C/D 子集')
