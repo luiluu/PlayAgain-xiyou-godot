@@ -40,6 +40,9 @@
    - `tianqi_enemy_line.gd` 的 `_write` 里 `raw_hp` 会减半。目标生命已按承伤 2→1 同步 ÷2 就不用动，否则要 ÷2（两边行号不同，按函数名找）。
    - `apply_battle` 要和本单 `apply_troop` 对一下先后：统一线标记得先写上，本表才会跳过。
 3. 与 T992：`tests/virtual_player/base_line_mode.gd` 只有注释「现为 2 倍承伤」要改成 1 倍。
+4. 并最新主线会有两处冲突（本分支只并到 `6f9d4ba9b`）：
+   - `tianqi_horsemen.gd` 随从六围：防、魔防两行留本单乘 `fw` 的写法，主线新加的 `XTianqiHorsemenArt.dress_minion(rec, mkey)` 也要留。
+   - `tianqi_hall_text.gd` 改版向导：用主线的新句子，去掉里面「战斗中行动速度×0.8」（A2：从没生效过）。
 
 ## 四、开关
 
