@@ -160,9 +160,7 @@ static func apply(logic, s: XState, key: String, list: Array) -> bool:
 static func _borrow_stats(e, from: int) -> bool:
 	if from <= 0 or XDB.rec("Enemies", from).is_empty():
 		return false
-	var ref: Array = XDB.rec("Enemies", from).params
-	for i in range(8):
-		e.add_param(i, float(ref[i]) - e.param_base_unscaled(i))
+	e.swap_params(XDB.rec("Enemies", from).params)
 	e.hp = e.mhp
 	e.mp = e.mmp
 	return true
@@ -359,7 +357,7 @@ static func _scan_deaths(logic) -> void:
 		for a in fresh:
 			var up := float(info.up[idx])
 			for i in [2, 3, 4, 5]:
-				e.add_param(i, float(base[i]) * up)
+				e.add_param(i, float(base[i]) * up, up)
 			e.hp = minf(float(e.mhp), float(e.hp) + XTianqiCombat.heal_amount(e, floorf(float(e.mhp) * float(info.heal[idx])), "kill", logic.state))
 			e.refresh_resources()
 			_say(f, "%s收走了%s：属性 +%d%%，生命回复了。" % [e.display_name(), a.display_name(), roundi(up * 100.0)])

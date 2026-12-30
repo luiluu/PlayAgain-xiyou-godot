@@ -2251,7 +2251,7 @@ static func report_markdown(reps: Array) -> String:
 ## 表：targets[难度键][层号][敌群号]["第几只(0 起):敌人号"] ＝ {mhp, atk, mat, def, mdf, agi（可不写）}，整数，队里没有超强者时的数。
 ## 变身后的样子也在同一个敌群下写一行「第几只:变身后敌人号」；没写就沿用变身前那一行（同一份预算，T317）。
 ## 随机异化不进表：血开场照 alien_mod 的整数% 乘进写入值（D297 十.8）；攻、防、速是四线异化自己加减的那部分按比例叠在写入值上
-## （挑衅者、号令官、战狂、收尸人），收回多少就回去多少，不并进 foe_line.base。
+## （挑衅者、号令官、战狂、收尸人），收回多少就回去多少。比例由 XEnemy.add_param 当场按那时的底数记（added_rate），这里不再回头找底数。
 
 static var APPLY_ENABLED := false     # 生效层总开关（默认关；关时不读 targets、不标记任何怪）
 static var last_apply := {}           # 最近一场写数的结果：{floor, difficulty, written: [...], missed: [...]}
@@ -2294,24 +2294,13 @@ static func apply_battle(logic, s: XState) -> void:
 		last_apply.written.append([i, e.enemy_id])
 
 
-## BattleLogic.enemy_transform 换号之前、之后各调一次。没有新一行时沿用变身前那一行；原来没写、新号有一行的照样写
-static func transform_growth(logic, e: XEnemy) -> Array:
-	if applied(e):
-		return range(8).map(func(i): return line_growth(e, i))
-	if not apply_on(logic.state):
-		return []
-	var raw := _plain_base(logic, e)
-	# 还没写过的：血的异化倍率写数时才乘，这里不带
-	return range(8).map(func(i): return (e.param_base_unscaled(i) + e.param_plus(i)) / float(raw[i]) if i != 0 and float(raw[i]) > 0.0 else 1.0)
+## BattleLogic.enemy_transform 换号之前、之后各调一次。没有新一行时沿用变身前那一行；原来没写、新号有一行的照样写。
+## 换号前血在战斗里又长了几倍，要带过去；攻防速的比例记在 XEnemy.added_rate，不随换号变
+static func transform_growth(e: XEnemy) -> float:
+	return line_growth(e, 0) if applied(e) else 1.0
 
 
-## 开场异化加减之前的原始能力值；死亡线借了别的怪的数值，就按借来的
-static func _plain_base(logic, e: XEnemy) -> Array:
-	var u: Dictionary = XTianqiDeathAlien.unit(logic, e) if logic != null and XTianqiDeathAlien.active(logic) else {}
-	return u.base if u.has("base") else range(8).map(func(i): return e.param_base_unscaled(i))
-
-
-static func apply_transform(logic, e: XEnemy, growth: Array) -> void:
+static func apply_transform(logic, e: XEnemy, growth: float) -> void:
 	if not apply_on(logic.state) or not logic.has_meta("tq_enemy_line"):
 		return
 	var fi: Dictionary = logic.get_meta("tq_enemy_line")
@@ -2340,7 +2329,7 @@ static func target_row(dkey: String, f: int, troop: int, idx: int, enemy_id: int
 	return row
 
 
-static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, growth := []) -> void:
+static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, growth := 1.0) -> void:
 	var was := applied(e)
 	var rate := e.hp / maxf(1.0, e.mhp)
 	var hp_abs := e.hp
@@ -2353,22 +2342,14 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 	if hp_pct > 0 and hp_pct != 100:
 		vals[0] = maxf(1.0, floorf(vals[0] * hp_pct / 100.0))
 	e.foe_line = {}
-	var base := []
-	var own := []
-	if form:  # 换了号：把攻防的加减换成新号底数的同一比例，之后号令官倒下、收尸人再涨都按新号的底数算，不留零头
-		for i in range(1, 8):
-			e.added_params[i] = e.param_base_unscaled(i) * ((float(growth[i]) if i < growth.size() else 1.0) - 1.0)
-		if str(alien.get("line", "")) == "death":
-			XTianqiDeathAlien.unit(logic, e)["base"] = range(8).map(func(i): return e.param_base_unscaled(i))
-	var raw := _plain_base(logic, e)
-	for i in 8:
-		var g := float(growth[i]) if i < growth.size() and float(growth[i]) > 0.0 else 1.0
-		base.append(e.line_chain(0) / g if i == 0 else float(raw[i]) * float(e._rates[i]))
-		own.append(_own_rate(e, i))
+	if form:
+		e.drop_swap()
+	var hp0: float = e.line_chain(0) / (growth if growth > 0.0 else 1.0)
+	var own := range(8).map(func(i): return _own_rate(e, i))
 	# 敌人按绝对值算的回血：新血 ÷ 没缩过的原血（T991 1.2 第 2 层），回掉的比例和原来一样
 	var shrink := XTianqiNoX6.hp_unit() * float(e.get_meta(XTianqiNoX6.META_HP_K, 1.0))
-	var raw_hp: float = float(base[0]) * float(own[0]) * e.warehouse_rate() / shrink if shrink > 0.0 else 0.0
-	e.foe_line = {"src": row, "vals": vals, "tier": tier, "base": base, "own": own, "heal_k": float(vals[0]) / raw_hp if raw_hp > 0.0 else 1.0,
+	var raw_hp: float = hp0 * float(own[0]) * e.warehouse_rate() / shrink if shrink > 0.0 else 0.0
+	e.foe_line = {"src": row, "vals": vals, "tier": tier, "hp0": hp0, "own": own, "heal_k": float(vals[0]) / raw_hp if raw_hp > 0.0 else 1.0,
 		"rows": {}, "acts": {}, "cast": {}, "steal": {"turn": -1, "used": 0.0}}
 	e.refresh_passive()  # 出伤倍率、伤害抵抗跟着标记换
 	e.param_mark_dirty()
@@ -2388,10 +2369,12 @@ static func _own_rate(e: XEnemy, i: int) -> float:
 	return r
 
 
-## 写数之后旧链路（难度倍率＋加值）又变了多少倍：战斗里才长的异化层数、加减能力值照原来的比例叠；没变正好是 1
+## 叠在写入值上的倍数，没加减过正好是 1。血：写数之后旧链路又长了多少倍（开场异化已乘进写入值）；其余：从开场起加减了几成
 static func line_growth(e: XEnemy, i: int) -> float:
-	var b := float(e.foe_line.base[i])
-	return e.line_chain(i) / b if b > 0.0 else 1.0
+	if i != 0:
+		return 1.0 + float(e.added_rate.get(i, 0.0))
+	var b := float(e.foe_line.hp0)
+	return e.line_chain(0) / b if b > 0.0 else 1.0
 
 
 static func line_has(e: XEnemy, i: int) -> bool:
@@ -2419,6 +2402,7 @@ static func book_line(e: XEnemy, live = null) -> void:
 			for i in live.foe_line.vals:
 				e.foe_line.vals[i] = float(live.foe_line.vals[i]) * line_growth(live, i)
 			e.param_mark_dirty()
+			e.param_refresh()
 			e.hp = e.mhp
 		return
 	var row := {}

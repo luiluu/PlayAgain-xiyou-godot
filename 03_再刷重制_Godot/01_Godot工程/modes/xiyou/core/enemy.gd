@@ -556,9 +556,37 @@ var added_params := {}
 func param_plus(i: int) -> float:
 	return super.param_plus(i) + float(added_params.get(i, 0.0))
 
-func add_param(i: int, value: float) -> void:
+## 【T993】每次加减占「当时底数」的比例累在这里（敌人统一线把它叠在写入值上，见 XTianqiEnemyLine.line_growth）；之后换号、换记录都不用再折算
+var added_rate := {}
+## 【T993】借了别的怪的数值：和自己原数据差多少（已含在 added_params 里）。这是换底数，不算加减
+var swapped := []
+
+## rate：这次加减是几成，不写就按当时的底数除出来（value 按别的底数算的要写，如收尸人按开场记下的那份）
+func add_param(i: int, value: float, rate := NAN) -> void:
 	added_params[i] = float(added_params.get(i, 0.0)) + value
+	if is_nan(rate):
+		var b := plain_base(i)
+		rate = value / b if b > 0.0 else 0.0
+	added_rate[i] = float(added_rate.get(i, 0.0)) + rate
 	param_mark_dirty()
+
+## 这只怪实际用的底数：自己的原数据；借了数的按借来的
+func plain_base(i: int) -> float:
+	return param_base_unscaled(i) + (float(swapped[i]) if not swapped.is_empty() else 0.0)
+
+## 能力值换成另一份原数值（死亡线 stats_from）
+func swap_params(ref: Array) -> void:
+	var d := range(8).map(func(i): return float(ref[i]) - plain_base(i))
+	for i in 8:
+		added_params[i] = float(added_params.get(i, 0.0)) + d[i]
+	swapped = d if swapped.is_empty() else range(8).map(func(i): return swapped[i] + d[i])
+	param_mark_dirty()
+
+## 写过数的怪换了号：借来的数不跟过去
+func drop_swap() -> void:
+	for i in swapped.size():
+		added_params[i] = float(added_params[i]) - float(swapped[i])
+	swapped = []
 
 
 func skills() -> Array:

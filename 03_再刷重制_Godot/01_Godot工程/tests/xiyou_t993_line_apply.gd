@@ -531,6 +531,17 @@ func _book(s: XState) -> void:
 	var lg := _on_fight(s, 69)
 	var pg := XEnemyBookPage.new()
 	pg.setup_battle(lg.enemies)
+	var c := XEnemyBookPage.new_enemy(id)
+	c.param_cache_on = true
+	lg.enemies[0].add_param(2, lg.enemies[0].plain_base(2))
+	L.book_line(c, lg.enemies[0])
+	_check("book.cached", c.param(2) == float(_row(0).atk) * 2.0 and c.hp == c.mhp, c.param(2))
+	lg.enemies[0].add_param(2, -lg.enemies[0].plain_base(2))
+	var twin := XEnemyBookPage.new_enemy(id)
+	var two := XEnemyBookPage.new()
+	two.setup_battle([lg.enemies[0], twin])
+	_check("book.twin_first", two._live[id] == lg.enemies[0] and two.ids == [id])
+	two.free()
 	_check("book.battle", pg.enemy(id).mhp == float(_row(0).mhp) and pg.enemy(id).atk == float(_row(0).atk), pg.enemy(id).mhp)
 	pg.free()
 	pg = XEnemyBookPage.new()
@@ -692,6 +703,110 @@ func _alien_more(s: XState) -> void:
 	_off()
 
 
+## 死亡线真实开场（prepare 之后走 BattleLogic.setup）：敌群 291 三只都借 31 号的数值，只有第 0 只异化
+func _omen(s: XState, rows := {}) -> Rec:
+	_off()
+	s.flags.tianqi["line"] = "death"
+	XTianqiDeathAlien.prepare("omen", s)
+	var t := _targets(_fight(s, 291), s)
+	if not rows.is_empty():
+		for f in t.jianxian:
+			t.jianxian[f]["291"] = rows
+	_tab(t)
+	L.APPLY_ENABLED = true
+	XTianqiDeathAlien.prepare("omen", s)
+	var lg := _fight(s, 291)
+	for e in lg.enemies:
+		e.boss_strong_count = 0
+	return lg
+
+
+func _omen_ok(tag: String, lg: Rec, rate := [1.25, 1.0, 1.0]) -> void:
+	_check(tag + ".borrowed", lg.enemies.size() == 3 and XTianqiDeathAlien.is_alien(lg, lg.enemies[0]) and lg.enemies.all(func(e): return e.plain_base(2) == 80.0 and e.param_base_unscaled(2) == 355.0))
+	for i in 3:
+		var e: XEnemy = lg.enemies[i]
+		var want := _times(_row(i), [rate[i], 1.0, 1.0, 1.0, 1.0, 1.0])
+		_check("%s.%d" % [tag, i], L.applied(e) and _same(_six(e), want) and e.hp == e.mhp, [_six(e), want])
+
+
+func _borrowed(s: XState) -> void:
+	_omen_ok("omen", _omen(s))
+	# 变身：沿用原行；另有一行；头一次变没有表、再变才有
+	var lg := _omen(s)
+	lg.enemy_transform(1, 54)
+	var e: XEnemy = lg.enemies[1]
+	_check("omen.form.keep", _same(_six(e), _times(_row(1), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])) and e.plain_base(2) == e.param_base_unscaled(2) and e.foe_line.heal_k > 0.0 and e.line_chain(0) > 0.0, [_six(e), e.foe_line.heal_k, e.line_chain(0)])
+	lg = _omen(s, {"1:54": _row(7), "2:55": _row(8)})
+	_check("omen.form.unwritten", not L.applied(lg.enemies[1]) and lg.enemies[1].param_base_unscaled(2) == 355.0)
+	lg.enemy_transform(1, 54)
+	_check("omen.form.own", L.applied(lg.enemies[1]) and _same(_six(lg.enemies[1]), _times(_row(7), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])), _six(lg.enemies[1]))
+	lg.enemy_transform(2, 53)
+	_check("omen.form.twice_off", not L.applied(lg.enemies[2]))
+	lg.enemy_transform(2, 55)
+	_check("omen.form.twice", L.applied(lg.enemies[2]) and _same(_six(lg.enemies[2]), _times(_row(8), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])), _six(lg.enemies[2]))
+	# 存读后再开同一场
+	var back := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	XState.current = back
+	_check("omen.reload.state", XTianqi.active(back) and L._dkey(back) == "jianxian")
+	_omen_ok("omen.reload", _omen(back))
+	XState.current = s
+	# 号令官在：没写过的同伴连变两次才有表，比例不歪、收得回；隐藏的后来才出现也一样
+	_off()
+	s.flags.tianqi["line"] = ""
+	lg = _fight(s, ALIEN_TROOP)
+	var fi := str(L.floor_info(lg, s).floor)
+	s.flags.tianqi["line"] = "war"
+	XTianqiWarAlien.apply(lg, s, "t993", [{"enemy": lg.enemies[0], "tier": "zhongyan", "kind": "commander"}])
+	_tab({"jianxian": {fi: {str(ALIEN_TROOP): {"1:538": _row(1)}}}})
+	L.APPLY_ENABLED = true
+	L.apply_battle(lg, s)
+	lg.enemy_transform(1, 54)
+	lg.enemy_transform(1, 538)
+	_commander_ends("late.twice", lg, lg.enemies[1], _row(1))
+	_off()
+	s.flags.tianqi["line"] = ""
+	lg = _fight(s, 824)
+	var t := _targets(lg, s)
+	s.flags.tianqi["line"] = "war"
+	XTianqiWarAlien.apply(lg, s, "t993", [{"enemy": lg.enemies[0], "tier": "zhongyan", "kind": "commander"}])
+	_tab(t)
+	L.APPLY_ENABLED = true
+	L.apply_battle(lg, s)
+	var hid := range(lg.enemies.size()).filter(func(i): return lg.enemies[i].hidden)
+	lg.enemy_appear(hid[0])
+	XTianqiWarAlien._apply_commander(lg, XTianqiWarAlien.fight(lg))
+	_commander_ends("late.appear", lg, lg.enemies[hid[0]], _row(hid[0]))
+	# 异化之后、写数之前整份记录又换掉（七印、心魔那种合成记录）：比例照异化时的算
+	_off()
+	s.flags.tianqi["line"] = ""
+	lg = _fight(s, ALIEN_TROOP)
+	t = _targets(lg, s)
+	s.flags.tianqi["line"] = "war"
+	XTianqiWarAlien.apply(lg, s, "t993", [{"enemy": lg.enemies[0], "tier": "zhongyan", "kind": "commander"}])
+	var rec: Dictionary = lg.enemies[1].data().duplicate(true)
+	rec.params = rec.params.map(func(v): return v * 3)
+	rec["_ref"] = "qiyin"
+	lg.enemies[1].horseman = {"rec": rec, "knight": false}
+	_tab(t)
+	L.APPLY_ENABLED = true
+	L.apply_battle(lg, s)
+	_commander_ends("late.rec", lg, lg.enemies[1], _row(1))
+	s.flags.tianqi["line"] = ""
+	_off()
+
+
+## 终焉号令官在场 +50%，倒下后正好回到写入值
+func _commander_ends(tag: String, lg: Rec, mate: XEnemy, row: Dictionary) -> void:
+	for e in lg.enemies:
+		e.boss_strong_count = 0
+	var on := _six(mate)
+	lg.enemies[0].hp = 0.0
+	lg.enemies[0].refresh_resources()
+	XTianqiWarAlien._apply_commander(lg, XTianqiWarAlien.fight(lg))
+	var off := _six(mate)
+	_check(tag, L.applied(mate) and _same(on, _times(row, [1.0, 1.5, 1.5, 1.5, 1.5, 1.5])) and _same(off, _times(row, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])), [on, off, row])
+
+
 ## 同一次施放多次选中同一个人：血、蓝、体力都按整招一次；换一次施放重新算
 func _once(s: XState) -> void:
 	var lg := _on_fight(s, 69)
@@ -768,6 +883,7 @@ func _run() -> void:
 	_book(s)
 	_aliens(s)
 	_alien_more(s)
+	_borrowed(s)
 	_once(s)
 	_xiyou()
 	L.reload()
