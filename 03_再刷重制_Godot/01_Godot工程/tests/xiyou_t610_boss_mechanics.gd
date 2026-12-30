@@ -429,7 +429,70 @@ func _verify_mech_hp() -> void:
 
 
 # ---------------- 四、开关关零变化 ＆ 西游档零改动 ----------------
-func _verify_isolation() -> void:
+func _cast_snapshot(tianqi: bool, troop: int, skill_id: int, enabled: bool, clear_ovr: bool) -> String:
+	var was_jinran := XTianqiJinran.ENABLED
+	XTianqiJinran.ENABLED = false
+	seed(994)
+	var st := _state(tianqi)
+	st.set_variable(20, 28)
+	st.orb_seed = 994
+	st.random_master = "0000000000000994"
+	st.battle_serial = 0
+	if tianqi and st.flags.get("tianqi") is Dictionary:
+		st.flags.tianqi.erase("elements")
+	var was_seg := XTianqiSegAlien.ENABLED
+	var was_rift := XRiftAlien.ENABLED
+	XTianqiSegAlien.ENABLED = false
+	XRiftAlien.ENABLED = false
+	L.ENABLED = enabled
+	L.PILOT_ONLY = false
+	L.last_report = {}
+	if clear_ovr:
+		L._ovr = {}
+	else:
+		L.reload()
+	seed(994)
+	var lg := XBattleLogic.new()
+	lg.level_roll = 0.0
+	lg.setup(troop, st, XBattleRandom.create("0000000000000994"))
+	lg.start_turn()
+	lg.take_turn_start_logs()
+	for a in lg.actors:
+		a.add_param(0, 500000.0)
+		a.param_mark_dirty()
+		a.param_refresh()
+		a.recover_all()
+		a.hp = a.mhp
+		a.mp = a.mmp
+		a.tp = 50.0
+	var sk := XDB.rec("Skills", skill_id)
+	var caster: XEnemy = lg.enemies[0]
+	caster.mp = caster.mmp
+	caster.tp = 100.0
+	var logs := lg.act(caster, sk, lg.actors[0])
+	var hits := []
+	for x in logs:
+		if x is Dictionary and str(x.get("type", "")) == "hit":
+			var t = x.get("target")
+			hits.append([t is XActor, int(t.actor_id) if t is XActor else int(t.enemy_id), snappedf(float(x.get("hp", 0.0)), 0.01), snappedf(float(x.get("mp", 0.0)), 0.01), snappedf(float(x.get("tp", 0.0)), 0.01)])
+	var actors_st := []
+	for a in lg.actors:
+		actors_st.append([a.actor_id, snappedf(a.hp, 0.01), snappedf(a.mp, 0.01), snappedf(a.tp, 0.01), a.state_ids.duplicate()])
+	var enemies_st := []
+	for e in lg.enemies:
+		enemies_st.append([e.enemy_id, snappedf(e.hp, 0.01), snappedf(e.mp, 0.01), snappedf(e.tp, 0.01), e.state_ids.duplicate()])
+	lg.end_battle(0)
+	L.ENABLED = false
+	L.PILOT_ONLY = true
+	L.reload()
+	XTianqiSegAlien.ENABLED = was_seg
+	XRiftAlien.ENABLED = was_rift
+	XTianqiJinran.ENABLED = was_jinran
+	return JSON.stringify({"hits": hits, "actors": actors_st, "enemies": enemies_st})
+
+
+func _verify_isolation(default_enabled: bool) -> void:
+	_check("iso.t994_default_disabled", not default_enabled, default_enabled)
 	var fx := {}
 	for f in range(1, 37):
 		fx[str(f)] = {"jianxian": _fixture()}
@@ -458,6 +521,19 @@ func _verify_isolation() -> void:
 	L.BASE_OVERRIDE = {}
 	XRiftAlien.ENABLED = was_rift
 
+	# 合批 1230a 交叉断言 ③：改招表默认不生效，启封与西游同种子实打 T994 改招表代表技能逐字节零差
+	for c in [[823, 8079], [825, 8084], [695, 4332], [447, 263], [830, 8202]]:
+		var tq_def := _cast_snapshot(true, int(c[0]), int(c[1]), false, false)
+		var tq_no_ovr := _cast_snapshot(true, int(c[0]), int(c[1]), false, true)
+		var tq_shadow := _cast_snapshot(true, int(c[0]), int(c[1]), true, false)
+		_check("iso.t994_tianqi_cast_T%d_S%d_zero_diff" % [int(c[0]), int(c[1])],
+			tq_def == tq_no_ovr and tq_def == tq_shadow, [tq_def.left(180), tq_no_ovr.left(180), tq_shadow.left(180)])
+		var xy_def := _cast_snapshot(false, int(c[0]), int(c[1]), false, false)
+		var xy_no_ovr := _cast_snapshot(false, int(c[0]), int(c[1]), false, true)
+		var xy_shadow := _cast_snapshot(false, int(c[0]), int(c[1]), true, false)
+		_check("iso.t994_xiyou_cast_T%d_S%d_zero_diff" % [int(c[0]), int(c[1])],
+			xy_def == xy_no_ovr and xy_def == xy_shadow, [xy_def.left(180), xy_no_ovr.left(180), xy_shadow.left(180)])
+
 
 func _run() -> void:
 	XMessageBox.auto = true
@@ -467,7 +543,7 @@ func _run() -> void:
 	_verify_overrides()
 	_verify_floor29_8111()
 	_verify_mech_hp()
-	_verify_isolation()
+	_verify_isolation(bool(was[0]))
 	L.ENABLED = was[0]
 	L.PILOT_ONLY = was[1]
 	XEnemy.force_roll = -1.0
