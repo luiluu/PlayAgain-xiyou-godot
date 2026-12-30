@@ -209,7 +209,62 @@ func _chk_xufeng_sync_gear() -> bool:
 	return not XXufeng.sync_gear_for_state(_tq, w76)
 
 
+func _chk_achievement_xmas_reward() -> bool:
+	var s := _make_tianqi(20)
+	XAchievement.reward(150, s)
+	XState.current = _tq
+	return XXmasAchievements.is_xmas_ach(150) and not XAchievement.party_has(s, 150)
+
+
+func _chk_affix_absorb_stocking() -> bool:
+	var s := _make_tianqi(20)
+	var tsock := {"kind": "armor", "base": XXmas.ARMOR_STOCKING, "id": XXmas.ARMOR_STOCKING, "instanceId": "iso:tq-sock"}
+	s.gear.append(tsock)
+	var ok := XAffixAbsorb.is_stocking(tsock) and XAffixAbsorb.capacity(tsock, s) == 0 \
+		and not XAffixAbsorb.can_absorb(tsock, s) \
+		and not XAffixAbsorb.targets(s).any(func(t): return is_same(t, tsock))
+	XState.current = _tq
+	return ok
+
+
+func _chk_test_mode_xmas_date() -> bool:
+	var dir := "user://test_xiyou_isolation"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var uf := FileAccess.open(dir.path_join("test_mode_unlock"), FileAccess.WRITE)
+	if uf != null:
+		uf.store_string("1")
+		uf.close()
+	var s := _make_tianqi(20)
+	s.map_id = 4
+	XTestMode._on_loaded_from = "<unloaded>"
+	XTestMode._on = false
+	XTestMode.reset_xmas_date_cache()
+	XTestMode.set_enabled(true)
+	var res := XTestMode.set_xmas_date(s, "start")
+	XTestMode.set_enabled(false)
+	XTestMode.reset_xmas_date_cache()
+	XXmas.NOW_OVERRIDE = ""
+	XState.current = _tq
+	return not bool(res.get("ok", false))
+
+
 func _run() -> void:
+	# 隔离本机设置与存档目录（P2-2：不套临时 HOME 直接用 godot 跑时也不碰本机真实 options.json）
+	var iso_dir := "user://test_xiyou_isolation"
+	DirAccess.make_dir_recursive_absolute(iso_dir)
+	var prev_cfg_path := XConfig.path_override
+	var prev_save_dir := XSave.dir_override
+	var prev_tm_unlock := XTestMode.unlock_override
+	var prev_tm_state := XTestMode.state_override
+	var prev_tm_xmas := XTestMode.xmas_date_override
+	XConfig.path_override = iso_dir.path_join("options.json")
+	XSave.dir_override = iso_dir.path_join("saves")
+	XTestMode.unlock_override = iso_dir.path_join("test_mode_unlock")
+	XTestMode.state_override = iso_dir.path_join("test_mode_state")
+	XTestMode.xmas_date_override = iso_dir.path_join("test_mode_xmas_date")
+	if FileAccess.file_exists(XConfig.path_override):
+		DirAccess.remove_absolute(XConfig.path_override)
+	XConfig._loaded_path = "<unloaded>"
 	# 先验证未记 rift4 时的启封 backfill_from_save 守卫（再补记 rift1..4 测其余四阶守卫）
 	for k in ["rift1", "rift2", "rift3"]:
 		if not XConfig.whisper_seen(k):
@@ -311,6 +366,9 @@ func _run() -> void:
 		["honghuang_monument.is_xiyou", func(): return not XHonghuangMonument.is_xiyou_save(_tq)],
 		["xmas.is_xiyou_save", func(): return not XXmas.is_xiyou_save(_tq)],
 		["xmas_rewards.xiyou_ok", func(): return not XXmasRewards._xiyou_ok(_tq)],
+		["achievement.xmas_reward", _chk_achievement_xmas_reward],
+		["affix_absorb.stocking_mode", _chk_affix_absorb_stocking],
+		["test_mode.set_xmas_date", _chk_test_mode_xmas_date],
 		["xiyou_number.large", func(): return XXiyouNumber.large(1e9) == ""],
 		["xiyou_number.display_int", func(): return XXiyouNumber.display_int(1e20) != 1e20],
 		["elemental_king.extra_element", _chk_elemental_king_extra_element],
@@ -362,6 +420,12 @@ func _run() -> void:
 	XStateEffects.FIX_MYSTERY_1446_1448 = saved["se_my"]
 	XRaven.MP_TUNE_T775 = saved["rv_mp"]
 	XYomiJingliu.NO_COUNTER_T775 = saved["ym_nc"]
+	XConfig.path_override = prev_cfg_path
+	XConfig._loaded_path = "<unloaded>"
+	XSave.dir_override = prev_save_dir
+	XTestMode.unlock_override = prev_tm_unlock
+	XTestMode.state_override = prev_tm_state
+	XTestMode.xmas_date_override = prev_tm_xmas
 	XState.current = null
 	print("TEST_RESULT=" + JSON.stringify({"passed": _passed, "total": _total}))
 	get_tree().quit.call_deferred(0 if _passed == _total else 1)

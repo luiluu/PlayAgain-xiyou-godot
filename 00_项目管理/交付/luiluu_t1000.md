@@ -328,19 +328,20 @@
 - `00_项目管理/规则/车道须知.md`、`00_项目管理/规则/进度审查与验证.md`、`00_项目管理/规则/多会话并行.md`：更新默认整套为 925 场（西游专用 153 场移至手动入口 `--xiyou-only` / `--include-xiyou` / `ci-xiyou/`），标明 `发行空壳.py check` 与 MV 探针/原版对照均已改为手动门槛（`--xiyou-gates` / `--oracle`）。
 - `xiyou-design-docs/协作交接/公共规矩_v1.md`（私密仓）：如需同步第 2 条西游冻结与默认整套口径，由协调统一改并升版本号。
 
-## 核查返修记录（对照 T1000_核查.md：P1-1、P2-1、P3-1、P3-2、P3-4）
+## 核查返修记录（对照 T1000_核查.md：P1-1、P1-2、P2-1、P2-2、P3-1、P3-2、P3-4）
 
 - 已核对远端最新 `github/main`（`6f9d4ba9b`）已在本分支祖先链中；P3-3 接受不改；云端整套按协调派单留给合批一起跑（已附前序 925 场全绿 run `52734049736`，本轮新增 1 场启封隔离专项后默认整套为 **926 场**，全库 1,079 场，西游专用清单仍 **153 场**）。
-- **P1-1（表驱动启封隔离专项）**：新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_xiyou_isolation.tscn`（及 `.gd`、`.gd.uid`），留在默认整套、原 153 场西游专用测试照旧留在手动入口；文件头已注明「等启封拆成单独的包，西游代码整个去掉后，本场可以一起删」。本机单跑约 **10 秒**，基线 **`48/48` 全绿且 0 SCRIPT ERROR**。
-- **P2-1**：`03_再刷重制_Godot/07_开发环境/检查.sh` 已将 `补跑事件状态探针.py` 与 `事件空绿扫描.py --check` 挪回默认执行，并把 `事件空绿扫描.py --check` 改为在 `guards`/`tools`/`content` 段开头后台并行启动、段末 `wait` 汇合，与其余静态/工具回归重叠执行省墙钟耗时。
+- **P1-1 ＋ P1-2（表驱动启封隔离专项）**：新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_xiyou_isolation.tscn`（及 `.gd`、`.gd.uid`），留在默认整套、原 153 场西游专用测试照旧留在手动入口；文件头已注明「等启封拆成单独的包，西游代码整个去掉后，本场可以一起删」。二轮返修补齐 P1-2 三条圣诞调用处守卫（`core/achievement.gd:157`、`core/affix_absorb.gd:75`、`core/test_mode.gd:470`），本机单跑约 **11 秒**，基线 **`51/51` 全绿且 0 SCRIPT ERROR**，**50/50 独立生产门控逐一去掉全部实测必红**。
+- **P2-2（配置与存档目录隔离 + 本机真实设置只读核查）**：专项开头已设 `XConfig.path_override`、`XSave.dir_override` 与 `XTestMode.*_override` 至 `user://test_xiyou_isolation/` 并在结束时还原，直接用 godot 跑也不会写本机真实设置。另只读核查了 Kyo 本机真实设置文件，均未被本次测试触碰：`KYO/再刷重制_开发/modes/xiyou/options.json`（mtime `2026-12-29 07:56:19`）、`KYO/再刷重制/modes/xiyou/options.json`（mtime `2026-12-21 16:12:41`）、`KYO/再刷天启篇_启封/modes/xiyou/options.json`（不存在）；之前本机实跑均套用了临时 `HOME`。
+- **P2-1**：`03_再刷重制_Godot/07_开发环境/检查.sh` 已将 `补跑事件状态探针.py` 与 `事件空绿扫描.py --check` 挪回默认执行，并把 `事件空绿扫描.py --check` 改为在 `guards`/`tools`/`content` 段开头后台并行启动、段末 `wait` 汇合。
 - **P3-1**：`并行测试.py` 与 `检查.sh --affected` 在传入点名名单同时带 `--include-xiyou` / `--xiyou-only` 时，明确打印「对点名名单不起作用」提示。
 - **P3-2**：`并行测试.py` 与 `云端选测.py` 新增 `validate_legacy_xiyou_scenes`，清单里若写错场景名直接报错退出。
 - **P3-4**：`检查.sh` 已将耗时 <1 秒的 `共性参照验收.py` 放回默认（`want content`）。
-- **本轮复测**：`工具回归.py` **29/29 全部通过（189 秒，退出码 0）**；`LegacyXiyouManifestTests` **3/3 通过**；`tests/xiyou_tianqi_xiyou_isolation.tscn` 基线 **48/48 通过**；`git diff -- 03_再刷重制_Godot/01_Godot工程/modes/` 为空。
+- **复测**：`工具回归.py` **29/29 全部通过（189 秒，退出码 0）**；`LegacyXiyouManifestTests` **3/3 通过**；`tests/xiyou_tianqi_xiyou_isolation.tscn` 基线 **51/51 通过（11.1 秒，0 SCRIPT ERROR）**；`git diff -- 03_再刷重制_Godot/01_Godot工程/modes/` 为空。
 
-### P1-1 门控逐一去掉必红验证表（共 47 处生产门控，47/47 实测必红）
+### P1-1 ＋ P1-2 门控逐一去掉必红验证表（共 50 处独立生产门控，50/50 实测必红）
 
-注：`core/xmas_rewards.gd:122`（`XXmasRewards._xiyou_ok`）为双层门控（`XXmas.is_xiyou_save(s) and not XTianqi.active(s)`），专项已含 `xmas_rewards.xiyou_ok` 断言，主入口由 `core/xmas.gd:272` 守卫（共 48 条断言覆盖 47 处独立生产门控）。
+注：`core/xmas_rewards.gd:122`（`XXmasRewards._xiyou_ok`）为双层门控（`XXmas.is_xiyou_save(s) and not XTianqi.active(s)`），专项已含 `xmas_rewards.xiyou_ok` 断言，主入口由 `core/xmas.gd:272` 守卫（共 51 条断言覆盖 50 处独立生产门控）。
 
 | # | 专项断言 ID | 去掉的生产门控（`01_Godot工程/`） | 去掉后退出码 | 专项结果 | 抓到的失败项 | 用时 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -391,14 +392,16 @@
 | 45 | `xufeng.after_load` | `modes/xiyou/core/xufeng.gd:355` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xufeng.after_load` | 9.9s |
 | 46 | `xufeng.sync_gear` | `modes/xiyou/core/xufeng.gd:401` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xufeng.sync_gear` | 9.4s |
 | 47 | `lobby_corruption.stage4` | `modes/xiyou/map/lobby_corruption.gd:468` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `lobby_corruption.stage4` | 9.8s |
+| 48 | `achievement.xmas_reward` | `modes/xiyou/core/achievement.gd:157` | `1` | `TEST_RESULT={"passed":50,"total":51}` | `achievement.xmas_reward` | 11.7s |
+| 49 | `affix_absorb.stocking_mode` | `modes/xiyou/core/affix_absorb.gd:75` | `1` | `TEST_RESULT={"passed":50,"total":51}` | `affix_absorb.stocking_mode` | 11.3s |
+| 50 | `test_mode.set_xmas_date` | `modes/xiyou/core/test_mode.gd:470` | `1` | `TEST_RESULT={"passed":50,"total":51}` | `test_mode.set_xmas_date` | 11.0s |
 
-### P1-1 核查「没核」段落中确认无启封门控／无启封断言的场次清单
+### P1-1 核查「没核」段落中确认无启封门控／无启封断言的场次清单（已重开逐场核对，共 10 场）
 
-已逐场扫描 `tests/*.gd` 与对应生产脚本，以下 13 场无任何启封存档门控断言（无需收入隔离专项）：
+已重新打开逐行核对以下 10 场 `tests/*.gd`，确认均无任何启封存档门控断言（原误列的 `xiyou_xmas_achievements`、`xiyou_xmas_absorb`、`xiyou_xmas_t808` 三场已按 P1-2 补入隔离专项并实测必红）：
 
-- 漩涡动画与纯西游剧情 6 场：`xiyou_rift4_anim_fx.tscn`、`xiyou_rift3_anim.tscn`、`xiyou_rift3_anim_player.tscn`、`xiyou_rift3_anim_fx.tscn`、`xiyou_rift2_canglong.tscn`（仅调 `XGojo.patch_*` 做数据准备，无启封门控断言）、`xiyou_rift3_xufeng.tscn`。
-- 洪荒其余 4 场：`xiyou_honghuang_curse.tscn`、`xiyou_honghuang_curse_battle.tscn`、`xiyou_honghuang_reward.tscn`、`xiyou_empress_draw.tscn`（均无启封门控断言；洪荒称号与洪荒碑的门控已收入 `honghuang_titles.on` 与 `honghuang_monument.is_xiyou`）。
-- 圣诞其余 3 场：`xiyou_xmas_achievements.tscn`、`xiyou_xmas_t808.tscn`、`xiyou_xmas_absorb.tscn`（仅调 `XTextFix.sync_mode()` 清缓存；圣诞核心与奖励门控已收入 `xmas.is_xiyou_save` 与 `xmas_rewards.xiyou_ok`）。
+- 漩涡动画与纯西游剧情 6 场：`xiyou_rift4_anim_fx.tscn`（0 处）、`xiyou_rift3_anim.tscn`（0 处）、`xiyou_rift3_anim_player.tscn`（0 处）、`xiyou_rift3_anim_fx.tscn`（0 处）、`xiyou_rift2_canglong.tscn`（仅调 `XGojo.patch_*` 做静态数据准备，无启封门控断言）、`xiyou_rift3_xufeng.tscn`（0 处）。
+- 洪荒其余 4 场：`xiyou_honghuang_curse.tscn`（仅过滤未开放占位角色，无启封门控断言）、`xiyou_honghuang_curse_battle.tscn`（0 处）、`xiyou_honghuang_reward.tscn`（仅过滤未开放占位角色，无启封门控断言）、`xiyou_empress_draw.tscn`（0 处）。（洪荒称号与洪荒碑的门控已收入 `honghuang_titles.on` 与 `honghuang_monument.is_xiyou`。）
 
 ## 交接板
 
@@ -424,4 +427,5 @@
 - `9306b079c` WIP：留底分支记录、西游专用测试清单与检查/门禁/选测/云端脚本改动落盘。
 - `85a6878fc` 接续：按复审回收 47 场共用/启封相关测试，补齐 `测试选测.py` / `测试交付自检.py` 单测并跑通工具回归。
 - `b58309aff` 定稿交付单 `00_项目管理/交付/luiluu_t1000.md`
-- 本提交：返修：对照 T1000_核查.md 修完 P1-1（新增 48 项表驱动启封隔离专项并实测 47 处门控必红）、P2-1（事件空绿并行挪回默认、补跑探针挪回默认）、P3-1、P3-2、P3-4（状态改为 `可合并`，补齐云端 925 场全绿对比、三处共用代码破坏验证与完整逐场列表）。
+- `6f4f906d6` 一轮返修：补 48 项表驱动启封隔离专项（47 门控必红）、挪回事件空绿并行与补跑探针及共性验收、补 P3-1/P3-2
+- 本提交：二轮收口（P1-2＋P2-2）：启封隔离专项补齐 3 条圣诞调用处守卫（51 项/50 门控必红）、加 `XConfig.path_override` / `XSave.dir_override` / `XTestMode.*_override` 隔离，更正 10 场无启封断言清单并记录本机真实设置未改动核查结论（状态改为 `可合并`，补齐云端 925 场全绿对比、三处共用代码破坏验证与完整逐场列表）。
