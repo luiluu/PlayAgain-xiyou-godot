@@ -10,6 +10,7 @@ const CASES := [
 	["战争_满员", "war", "body", 5], ["战争_剩两只", "war", "body", 2],
 	["饥荒_满员", "famine", "body", 3], ["饥荒_吞掉一只", "famine", "body", 2],
 	["瘟疫_满员", "plague", "body", 3], ["瘟疫_开盾", "plague", "body", 3], ["饥荒_三阶", "famine", "body", 3],
+	["受击_战争", "war", "body", 5], ["受击_死亡", "death", "body", 5],
 	["战争_生存战", "war", "survival", 5], ["饥荒_生存战", "famine", "survival", 3], ["战争_影子", "war", "shadow", 5], ["饥荒_影子", "famine", "shadow", 0],
 	["瘟疫_影子", "plague", "shadow", 0]]
 var out_dir := ""
@@ -113,6 +114,11 @@ func _case(row: Array, size_name: String) -> void:
 		sc.gauges[e].name_timer = 99.0
 	await get_tree().create_timer(2.6).timeout
 	_measure(sc, row[0], size_name)
+	if str(row[0]).begins_with("受击"):  # 全体招打中每一只：动画、伤害数字要落在各自身上
+		for e in lg.alive(lg.enemies):
+			sc._start_animation(int(XDB.rec("Skills", 104).get("animationId", 1)), e)
+			sc._popup(e, 12345.0, false)
+		await get_tree().create_timer(0.35).timeout
 	RenderingServer.force_draw(false)  # 窗口被挡住时引擎不出帧，等 frame_post_draw 会卡死
 	var img := get_viewport().get_texture().get_image()
 	if img.get_height() > 720:

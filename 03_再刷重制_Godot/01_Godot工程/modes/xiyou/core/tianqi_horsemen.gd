@@ -340,6 +340,13 @@ static func _place(e: XEnemy, p: Array) -> void:
 	e.set_meta("y", float(p[1]) - floorf((XBattleScene.BOX.y - 624.0) / 2.0))
 
 
+## 援军、小怪的放大倍数 k 按 layout.add_cap 封顶（h＝原图显示高，不缩小）；别的敌人原样
+static func add_factor(logic, e, h: float, k: float) -> float:
+	if not is_add(logic, e) or h <= 0.0:
+		return k
+	return clampf(float(data().layout.add_cap) / h, 1.0, k)
+
+
 static func _avg_agi(list: Array) -> float:
 	var sum := 0.0
 	for a in list:

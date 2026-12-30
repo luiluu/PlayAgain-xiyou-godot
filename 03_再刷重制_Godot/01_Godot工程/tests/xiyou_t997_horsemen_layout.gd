@@ -81,6 +81,11 @@ func _spots(line: String, mode: String) -> void:
 		var sp: XBattlerSprite = sc.sprites[e]
 		return sp.home.x + sp.body_center_x() + sp.width() / 2.0 > BOSS_RIGHT + 6.0)  # 图宽含几像素透明边
 	_check("gap_" + tag, far.is_empty(), far.map(func(e): return [sc.sprites[e].home, sc.sprites[e].width()]))
+	sc._target_pool = sc.logic.enemies
+	var missed := sc.logic.enemies.filter(func(e):
+		var sp: XBattlerSprite = sc.sprites[e]
+		return not is_same(sc._nearest_target(sc._origin + sp.home + Vector2(sp.body_center_x(), -sp.height() / 2.0)), e))
+	_check("click_hits_self_" + tag, missed.is_empty(), missed.size())
 	var order: Array = sc.logic.enemies.duplicate()
 	order.sort_custom(func(a, b): return sc.sprites[a].get_index() < sc.sprites[b].get_index())
 	var ys := order.map(func(e): return sc.sprites[e].home.y)

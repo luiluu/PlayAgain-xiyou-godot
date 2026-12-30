@@ -586,10 +586,7 @@ func _make_enemy_sprite(e: XEnemy) -> void:
 	s.setup(e, ELITE_SCALE if e.elite else 1.0)
 	var solo := layout_solo()
 	if not (s.look != null and s.look.native_pixels):
-		var k := XBattleLayout.enemy_factor(s.height(), solo)
-		if XTianqiHorsemen.is_add(logic, e):  # T997
-			k = clampf(float(XTianqiHorsemen.data().layout.add_cap) / s.height(), 1.0, k)
-		s.rescale(k)
+		s.rescale(XTianqiHorsemen.add_factor(logic, e, s.height(), XBattleLayout.enemy_factor(s.height(), solo)))
 	var br := XSvEnemy.breathing(e)  # 呼吸只给该给的敌人：非 SV 默认呼吸，SV 默认不呼吸；周期读备注（见 XSvEnemy）
 	s.breathing = br.on
 	s.breath_speed = br.speed
