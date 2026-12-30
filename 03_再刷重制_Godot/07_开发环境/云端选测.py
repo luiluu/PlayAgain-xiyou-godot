@@ -52,9 +52,9 @@ RESULT_PREFIX = 'refs/ci/results/'
 VERIFYING_MODES = ('affected', 'full', 'all')  # 只有这些结果算「该提交已验证」；scenes、xiyou_only 不冒充整轮通过（tools60，T1000）
 
 
-def legacy_xiyou_scenes(path=LEGACY_XIYOU_LIST):
-    """西游专用测试清单（T1000，D572）：默认移出整套与选测的场景集合；设 XIYOU_INCLUDE_LEGACY_TESTS=1 返回空集合。"""
-    if os.environ.get('XIYOU_INCLUDE_LEGACY_TESTS') == '1' or not Path(path).is_file():
+def legacy_xiyou_scenes(path=LEGACY_XIYOU_LIST, respect_env=True):
+    """西游专用测试清单（T1000，D572）：默认移出整套与选测的场景集合；respect_env=True 且设 XIYOU_INCLUDE_LEGACY_TESTS=1 时返回空集合。"""
+    if (respect_env and os.environ.get('XIYOU_INCLUDE_LEGACY_TESTS') == '1') or not Path(path).is_file():
         return set()
     data = json.loads(Path(path).read_text(encoding='utf-8'))
     rows = data.get('scenes') if isinstance(data, dict) else None
@@ -794,6 +794,7 @@ def cmd_plan(a):
     project = ROOT / PROJECT_REL
     all_scenes = sorted(p.name for p in (project / 'tests').glob('*.tscn'))
     legacy = legacy_xiyou_scenes()
+    legacy_raw = legacy_xiyou_scenes(respect_env=False)
     default_full_scenes = [s for s in all_scenes if s not in legacy]
     done = ls_remote('origin', RESULT_PREFIX + sha + '/all', RESULT_PREFIX + sha + '/full', RESULT_PREFIX + sha + '/affected', RESULT_PREFIX + sha + '/xiyou_only')
     covered = [] if a.scenes else [r for r in done if (
@@ -819,7 +820,7 @@ def cmd_plan(a):
         scenes, base = all_scenes, ''
         reasons = ['手动全部整轮（含 %d 个西游专用场景）' % len(legacy & set(all_scenes))]
     elif mode == 'xiyou_only':
-        scenes, base = [s for s in all_scenes if s in legacy], ''
+        scenes, base = [s for s in all_scenes if s in legacy_raw], ''
         reasons = ['手动西游专用测试（%d 个场景）' % len(scenes)]
     elif mode == 'full':
         scenes, base = default_full_scenes, ''
@@ -889,9 +890,10 @@ def cmd_estimate(a):
     project = ROOT / PROJECT_REL
     all_scenes = sorted(p.name for p in (project / 'tests').glob('*.tscn'))
     legacy = legacy_xiyou_scenes()
+    legacy_raw = legacy_xiyou_scenes(respect_env=False)
     default_full_scenes = [s for s in all_scenes if s not in legacy]
     if getattr(a, 'xiyou_only', False):
-        scenes, why = [s for s in all_scenes if s in legacy], '西游专用测试（手动）'
+        scenes, why = [s for s in all_scenes if s in legacy_raw], '西游专用测试（手动）'
     elif a.full and getattr(a, 'include_xiyou', False):
         scenes, why = all_scenes, '全部整轮（含西游专用）'
     elif a.full:

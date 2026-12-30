@@ -21,7 +21,7 @@
     },
     "xiyou_affix_rate.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "西游 v0.62 路线/洪荒诅咒词条概率浮动对照（core/affix_rate.gd:137 启封隐藏且走 XTianqiAffixRoll）"
     },
     "xiyou_baby_all_actors.tscn": {
       "category": "西游独有玩法",
@@ -29,7 +29,7 @@
     },
     "xiyou_battle_pixel.tscn": {
       "category": "原版批量对照",
-      "reason": "原版 RPGMV 旧窗口逐像素/窗口矩形位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
+      "reason": "原版 RPGMV 旧战斗窗口逐像素位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
     },
     "xiyou_bulk_pills.tscn": {
       "category": "西游独有玩法",
@@ -37,59 +37,31 @@
     },
     "xiyou_caocao_tianhu_states.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T491 纯西游曹操106/天虎1341状态移植（core/state_effects.gd:956 _caocao_tianhu_active 硬门控 not XTianqi.active）"
     },
     "xiyou_challenge_passives.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_character_gear_help.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游双持专武限制与专武说明卡（启封 T771 已撤专武，由 xiyou_t771_weapon_rework 覆盖）"
-    },
-    "xiyou_cover_interp.tscn": {
-      "category": "原版批量对照",
-      "reason": "仅测 xiyou_event_compare --coverage 的事件对照统计辅助"
-    },
-    "xiyou_designation_plate.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版 RPGMV 旧窗口逐像素/窗口矩形位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
+      "reason": "西游困难/地狱/天灾挑战被动 2872～2897 层门对照（启封由 XTianqiNoDiffPassive 剥除难度被动）"
     },
     "xiyou_difficulty_actor.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_difficulty_enemy.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "西游灭世/洪荒/混沌 7～9 难度角色侧原版事件对照（启封不走 7～9 难度事件）"
     },
     "xiyou_difficulty_inherit.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "西游入队难度被动继承对拍（启封由 XTianqiNoDiffPassive.filter_profile_skills 剥除三个难度被动）"
     },
     "xiyou_difficulty_inherit_battle.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "西游开战难度被动继承对拍（启封由 XTianqiNoDiffPassive 剥除难度被动）"
     },
     "xiyou_difficulty_inherit_load.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_difficulty_notice.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "西游读档难度被动继承对拍（启封由 XTianqiNoDiffPassive.sync_after_load 剥除难度被动）"
     },
     "xiyou_difficulty_source.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_difficulty_troop.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_dual_exclusive.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游双持专武限制与专武说明卡（启封 T771 已撤专武，由 xiyou_t771_weapon_rework 覆盖）"
+      "reason": "西游难度继承找替代角色顺序（启封由 XTianqiNoDiffPassive 剥除难度被动）"
     },
     "xiyou_elemental_king.tscn": {
       "category": "西游独有玩法",
@@ -97,35 +69,15 @@
     },
     "xiyou_empress_draw.tscn": {
       "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
-    },
-    "xiyou_enemy_warehouse.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_event_compare.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全切片地图事件逐条对照 generated/oracle/events.json 与 event_states.json（共用地图事件解释器由 xiyou_map_dispatch／xiyou_common_scripts／xiyou_cond111／xiyou_interp_review／xiyou_script*／xiyou_dungeon／xiyou_floor_* 覆盖）"
-    },
-    "xiyou_event_compare_b.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全切片地图事件逐条对照 generated/oracle/events.json 与 event_states.json（共用地图事件解释器由 xiyou_map_dispatch／xiyou_common_scripts／xiyou_cond111／xiyou_interp_review／xiyou_script*／xiyou_dungeon／xiyou_floor_* 覆盖）"
-    },
-    "xiyou_event_compare_c.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全切片地图事件逐条对照 generated/oracle/events.json 与 event_states.json（共用地图事件解释器由 xiyou_map_dispatch／xiyou_common_scripts／xiyou_cond111／xiyou_interp_review／xiyou_script*／xiyou_dungeon／xiyou_floor_* 覆盖）"
-    },
-    "xiyou_event_compare_d.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全切片地图事件逐条对照 generated/oracle/events.json 与 event_states.json（共用地图事件解释器由 xiyou_map_dispatch／xiyou_common_scripts／xiyou_cond111／xiyou_interp_review／xiyou_script*／xiyou_dungeon／xiyou_floor_* 覆盖）"
+      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与女帝抽取（启封无洪荒难度；通用兑换码 xiyou_t786_redeem_code 已留回默认整套）"
     },
     "xiyou_fabao_99_scale.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "纯西游法宝 99→888 折算与 >99 老档迁移（core/magic_weapon.gd:106 scale_active 硬门控 not XTianqi.active；启封共用的 LEVEL_99/FLOOR_CAP/level_cap 由保留场 xiyou_fabao_rework/xiyou_magic_weapon_level/xiyou_tianqi_phase4/xiyou_tianqi_summit 覆盖）"
     },
     "xiyou_fabao_card_t588.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T588/T595 纯西游法宝说明卡文字改造（仅西游档生效，天启篇卡面零改动）"
     },
     "xiyou_fest_lobby.tscn": {
       "category": "西游独有玩法",
@@ -143,41 +95,33 @@
       "category": "西游独有玩法",
       "reason": "T970 1.5 节西游开局/宝宝/教派/轮回分支及启封不可达地图（Map055/221/224 与 2302/2303/2307 教派页）"
     },
-    "xiyou_floor_inherit.tscn": {
-      "category": "西游独有玩法",
-      "reason": "T970 1.5 节西游开局/宝宝/教派/轮回分支及启封不可达地图（Map055/221/224 与 2302/2303/2307 教派页）"
-    },
     "xiyou_floor_reach224.tscn": {
       "category": "西游独有玩法",
       "reason": "T970 1.5 节西游开局/宝宝/教派/轮回分支及启封不可达地图（Map055/221/224 与 2302/2303/2307 教派页）"
     },
     "xiyou_hangup_heartsteel.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
-    },
-    "xiyou_hit_warehouse.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "纯西游挂机叠钢模式（core/hang_up.gd:67 heartsteel_mode_available 硬门控 not XTianqi.active，启封不可达；启封设置页可见性由保留场 xiyou_hangup_options 覆盖）"
     },
     "xiyou_honghuang_curse.tscn": {
       "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
+      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与女帝抽取（启封无洪荒难度；通用兑换码 xiyou_t786_redeem_code 已留回默认整套）"
     },
     "xiyou_honghuang_curse_battle.tscn": {
       "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
+      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与女帝抽取（启封无洪荒难度；通用兑换码 xiyou_t786_redeem_code 已留回默认整套）"
     },
     "xiyou_honghuang_monument.tscn": {
       "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
+      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与女帝抽取（启封无洪荒难度；通用兑换码 xiyou_t786_redeem_code 已留回默认整套）"
     },
     "xiyou_honghuang_reward.tscn": {
       "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
+      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与女帝抽取（启封无洪荒难度；通用兑换码 xiyou_t786_redeem_code 已留回默认整套）"
     },
     "xiyou_honghuang_titles.tscn": {
       "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
+      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与女帝抽取（启封无洪荒难度；通用兑换码 xiyou_t786_redeem_code 已留回默认整套）"
     },
     "xiyou_lobby_corruption.tscn": {
       "category": "西游独有玩法",
@@ -213,11 +157,7 @@
     },
     "xiyou_power.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游旧战力评分与战力条显示（启封已隐藏战力显示；注：xiyou_status_power_panel 因覆盖 clone_battler 预览链路留在默认整套）"
-    },
-    "xiyou_power_hidden.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游旧战力评分与战力条显示（启封已隐藏战力显示；注：xiyou_status_power_panel 因覆盖 clone_battler 预览链路留在默认整套）"
+      "reason": "西游旧战力评分公式与原版 power.json 逐例对照（启封已隐藏战力显示；隐藏扫描 xiyou_power_hidden 与 clone_battler 预览 xiyou_status_power_panel 均留在默认整套）"
     },
     "xiyou_reincarnation_entry.tscn": {
       "category": "西游独有玩法",
@@ -277,359 +217,283 @@
     },
     "xiyou_rules.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1b.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1c.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1d.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1e.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1f.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1g.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d1h.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2b.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2c.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2d.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2e.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2f.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2g.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d2h.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3b.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3c.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3d.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3e.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3f.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3g.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3h.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3i.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3j.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3k.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3l.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3m.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3n.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3o.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
-    },
-    "xiyou_rules_d3p.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4b.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4c.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4d.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4e.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4f.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4g.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d4h.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5b.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5c.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5d.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5e.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5f.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5g.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d5h.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6b.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6c.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6d.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6e.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6f.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6g.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6h.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6i.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6j.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6k.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6l.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6m.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6n.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6o.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_rules_d6p.tscn": {
       "category": "原版批量对照",
-      "reason": "西游六难度（1～6）全量角色/敌群能力值与伤害逐条对照原版 MV 参照 generated/oracle/slice_d<N>.json"
+      "reason": "西游其余五难度（d1/d2/d4/d5/d6）原版 MV 参照重复对拍（共用伤害公式已留难度3普通整组16场 xiyou_rules_d3* 覆盖全部162角色/632敌群/968技能/252529行及3被动+3开战状态）"
     },
     "xiyou_smart_ai.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_b.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_c.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_d.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_e.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_f.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_g.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_h.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_i.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_j.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_k.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_l.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_m.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_n.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_o.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_smart_ai_p.tscn": {
       "category": "原版批量对照",
-      "reason": "西游原版智能 AI（Codex_SmartBattleAI）全量逐例对照 generated/oracle/smart_ai.json（启封 AI 由 xiyou_tianqi_smart_ai*／xiyou_t990_smart_ai_est 覆盖）"
-    },
-    "xiyou_smart_ai_profile.tscn": {
-      "category": "原版批量对照",
-      "reason": "西游原版插件写死 5 人智能 AI 配置逐例对照 tests/fixtures/smart_ai_profile_oracle.json"
+      "reason": "西游原版智能 AI（1/8/9/10 切片）16 场批量对拍 smart_ai.json（启封走 o_tianqi_smart_ai/预览底座由 xiyou_tianqi_smart_ai*/xiyou_t990_smart_ai_est/xiyou_smart_ai_revive/xiyou_smart_ai_profile 覆盖）"
     },
     "xiyou_status_power.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游旧战力评分与战力条显示（启封已隐藏战力显示；注：xiyou_status_power_panel 因覆盖 clone_battler 预览链路留在默认整套）"
-    },
-    "xiyou_super_acquire.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_super_deploy.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
+      "reason": "西游旧状态页战力条与换装战力提示框逐像素对照（启封已隐藏战力显示；隐藏扫描 xiyou_power_hidden 留在默认整套）"
     },
     "xiyou_system_evidence.tscn": {
       "category": "原版批量对照",
-      "reason": "原版 RPGMV 旧窗口逐像素/窗口矩形位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
+      "reason": "原版 RPGMV 旧系统页（含宠物/法宝）成对截图与窗口矩形对照（启封走新界面皮肤 xiyou_ui_skin*）"
     },
     "xiyou_t463_t465.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T463/T465 纯西游真气×天道加成与琴里/非天削弱（仅西游档生效，天启篇零改动）"
     },
     "xiyou_t563_hunyuan.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T563 纯西游马宝国混元大成反伤调整（仅西游档生效，天启篇同名被动零改动）"
     },
     "xiyou_t624_kotori.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T624 纯西游五河琴里火力与专武调平（仅西游档生效，天启篇零改动）"
     },
     "xiyou_t683_abyss_drop_lock.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T683 纯西游深渊附加掉落 drop_lock（启封深渊 2903/3062 drop_lock 已实核由 xiyou_tianqi_t685_abyss_drop_lock 完整覆盖）"
     },
     "xiyou_t702_qilinxing.tscn": {
       "category": "西游独有玩法",
@@ -641,15 +505,15 @@
     },
     "xiyou_t714_amulets.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T714 纯西游智识护符1450/构史1446修复（core/state_effects.gd:961,965 硬门控 not XTianqi.active）"
     },
     "xiyou_t731_hubris_shadow.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T731 纯西游狂妄影子保扬名开关 SHADOW_KEEP_XIYOU（启封 SHADOW_KEEP 已实核由 xiyou_t678_growth_artifacts:429-436 覆盖）"
     },
     "xiyou_t745_crown.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T745 纯西游头顶外部账本与孤儿迁移（启封头顶不走外部账本，已实核由 xiyou_t901_tianqi_crown 完整覆盖）"
     },
     "xiyou_t757_forge_books.tscn": {
       "category": "西游独有玩法",
@@ -657,15 +521,11 @@
     },
     "xiyou_t775_yomi_raven.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
+      "reason": "T775 纯西游黄泉免反击与渡鸦蓝耗封顶（仅西游档生效，天启篇零变化）"
     },
     "xiyou_t781_alien_bar.tscn": {
       "category": "西游独有玩法",
       "reason": "T970 1.1 节纯西游时空漩涡 2～4 阶、漫画过场与西游漩涡异化怪（rift*.gd 硬门控 not XTianqi.active）"
-    },
-    "xiyou_t786_redeem_code.tscn": {
-      "category": "西游独有玩法",
-      "reason": "T970 1.1 节纯西游洪荒难度、洪荒碑、洪荒称号与通用兑换码（启封无洪荒难度与兑换码入口）"
     },
     "xiyou_t787_flee_spirit.tscn": {
       "category": "西游独有玩法",
@@ -675,37 +535,9 @@
       "category": "西游独有玩法",
       "reason": "T970 1.1 节纯西游大数显示模块（xiyou_number.gd，启封 tianqi=true 时 large() 恒空）"
     },
-    "xiyou_troop_events.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
-    "xiyou_troop_events_b.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
-    "xiyou_troop_events_c.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
-    "xiyou_troop_events_d.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
-    "xiyou_troop_events_half.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
-    "xiyou_troop_events_sce.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
-    "xiyou_troop_events_sce_b.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版全敌群事件逐条对照 generated/oracle/troop_events.json（共用战斗事件解释器由 xiyou_battle_events／xiyou_battle_common_events*／xiyou_troop_condition／xiyou_battle_bgm 覆盖）"
-    },
     "xiyou_ui_pixel.tscn": {
       "category": "原版批量对照",
-      "reason": "原版 RPGMV 旧窗口逐像素/窗口矩形位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
+      "reason": "原版 RPGMV 旧菜单/商店等窗口逐像素位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
     },
     "xiyou_variants.tscn": {
       "category": "西游独有玩法",
@@ -717,11 +549,7 @@
     },
     "xiyou_weak_challenge.tscn": {
       "category": "西游独有玩法",
-      "reason": "西游原版 1～9 难度、难度继承、挑战被动、仓库难度倍率、5 人超强者限制与西游难度词条概率（启封走五档 XTianqiBalance／XTianqiCombat／XTianqiNoDiffPassive）"
-    },
-    "xiyou_window_rects.tscn": {
-      "category": "原版批量对照",
-      "reason": "原版 RPGMV 旧窗口逐像素/窗口矩形位图对照（启封走新界面皮肤 xiyou_ui_skin*）"
+      "reason": "西游弱者挑战一期（XWeakChallenge 技能 10357 与 Map157 混沌终战对照；启封弱者通关由 xiyou_tianqi_weak_clear 覆盖）"
     },
     "xiyou_xmas_absorb.tscn": {
       "category": "西游独有玩法",
@@ -789,23 +617,7 @@
     },
     "xiyou_yunxiao_heal.tscn": {
       "category": "西游独有玩法",
-      "reason": "纯西游档专属平衡/系统专项（仅在西游档生效、天启篇另有独立实现或零改动；如启封头顶由 xiyou_t901_tianqi_crown、启封深渊 drop_lock 由 xiyou_tianqi_t685_abyss_drop_lock 覆盖）"
-    },
-    "xiyou_zhenqi.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版真气路线/突破/道法与教派替身守层者（启封走 XTianqiBrandRealm 与 XTianqiTrim）"
-    },
-    "xiyou_zhenqi_break.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版真气路线/突破/道法与教派替身守层者（启封走 XTianqiBrandRealm 与 XTianqiTrim）"
-    },
-    "xiyou_zhenqi_daofa.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版真气路线/突破/道法与教派替身守层者（启封走 XTianqiBrandRealm 与 XTianqiTrim）"
-    },
-    "xiyou_zhenqi_standin.tscn": {
-      "category": "西游独有玩法",
-      "reason": "西游原版真气路线/突破/道法与教派替身守层者（启封走 XTianqiBrandRealm 与 XTianqiTrim）"
+      "reason": "T506 纯西游智能 AI 治疗+追击放行（battle/smart_ai.gd:307,396,419 硬门控 XTianqi.active 时跳过）"
     }
   },
   "borderlineKept": {
@@ -839,5 +651,54 @@
     "xiyou_ui_skin_card_p.tscn": "测启封新皮肤图鉴三本，留着",
     "xiyou_vegeta_tune.tscn": "测 XVegetaTune 状态效果与读表机制，拿不准留着",
     "xiyou_warehouse_crown.tscn": "同时测西游档与启封档魔冠存取仓库（双方各走真写盘读档），留着"
+  },
+  "auditRestored": {
+    "xiyou_character_gear_help.tscn": "核对发现 ui/help_card.gd:201,315 与 core/toji.gd:267 仍在启封调 XCharacterHelp 与 XGarou.relic_help_lines，放回默认整套",
+    "xiyou_cover_interp.tscn": "配合保留的 xiyou_event_compare 一起留在默认整套（12.8s）",
+    "xiyou_designation_plate.tscn": "XDesignationPlate 启封地图头顶名牌与存读/选线流光共用，仅11.3s，放回默认整套",
+    "xiyou_difficulty_enemy.tscn": "测 XEnemy.difficulty_rates（tianqi_combat.gd:57直调）与敌人基础属性/掉率，仅13.8s，放回默认整套",
+    "xiyou_difficulty_notice.tscn": "XDifficultyNotice 启封直接展示五档档名（core/difficulty_notice.gd:79），仅10.8s，放回默认整套",
+    "xiyou_difficulty_troop.tscn": "测 XBattleLogic.setup / XEnemy.setup / difficulty_rates（tianqi_combat.gd:57直调）与首领霸体，仅15.0s，放回默认整套",
+    "xiyou_dual_exclusive.tscn": "核对发现 core/tianqi_jinran_forge.gd:61 仍调用 XEquipment.dual_blocked，xiyou_t771_weapon_rework 未覆盖它，放回默认整套",
+    "xiyou_enemy_warehouse.tscn": "测 XEnemy.warehouse_rate()（core/enemy.gd 多处及 XTianqi.opening_commands 置 DCultyL1=true 均走），仅13.1s，放回默认整套",
+    "xiyou_event_compare.tscn": "启封共用同一批1～36层地图与公共事件，4场按序号取余分片不可拆层，全留默认整套",
+    "xiyou_event_compare_b.tscn": "启封共用同一批1～36层地图与公共事件，4场按序号取余分片不可拆层，全留默认整套",
+    "xiyou_event_compare_c.tscn": "启封共用同一批1～36层地图与公共事件，4场按序号取余分片不可拆层，全留默认整套",
+    "xiyou_event_compare_d.tscn": "启封共用同一批1～36层地图与公共事件，4场按序号取余分片不可拆层，全留默认整套",
+    "xiyou_floor_inherit.tscn": "core/tianqi_sect.gd:759 在启封默认开放15/20/25层传承人（Map032/116/147），放回默认整套",
+    "xiyou_hit_warehouse.tscn": "测 itemHit/itemEva/itemCri 钳制与命中闪避暴击底子，仅14.4s，放回默认整套",
+    "xiyou_power_hidden.tscn": "测 XPower.SHOW_POWER_UI=false 全页隐藏「战力」且无空条，启封共用且无其他全页扫描场，放回默认整套",
+    "xiyou_rules_d3.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3b.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3c.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3d.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3e.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3f.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3g.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3h.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3i.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3j.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3k.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3l.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3m.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3n.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3o.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_rules_d3p.tscn": "保留难度3（普通，XTianqi.NUMERIC_LEGACY=3）整组16场锁共用伤害公式（覆盖全部162角色/632敌群/968技能/252529伤害行及最多3被动+3开战状态）",
+    "xiyou_smart_ai_profile.tscn": "核对发现 battle/smart_ai_profiles.gd:67,88,160 仍在启封中运行（T990/T889），仅19.0s，放回默认整套",
+    "xiyou_super_acquire.tscn": "启封走 XItemMarks.can_acquire_item / recruit_actor_id（号角禁用/丹药下架），仅12.2s，放回默认整套",
+    "xiyou_super_deploy.tscn": "启封共用 XItemMarks.can_deploy / enforce_party / 整队页，仅11.0s，放回默认整套",
+    "xiyou_t786_redeem_code.tscn": "启封方桌执事卡勒斯有「输入兑换码」、里德走兑换码，放回默认整套",
+    "xiyou_troop_events.tscn": "启封共用同一批1～36层敌群事件，全留默认整套",
+    "xiyou_troop_events_b.tscn": "启封共用同一批1～36层敌群事件，全留默认整套",
+    "xiyou_troop_events_c.tscn": "启封共用同一批1～36层敌群事件，全留默认整套",
+    "xiyou_troop_events_d.tscn": "启封共用同一批1～36层敌群事件，全留默认整套",
+    "xiyou_troop_events_half.tscn": "启封共用同一批敌群事件且锁随机选招敌群严格状态分支，留默认整套",
+    "xiyou_troop_events_sce.tscn": "覆盖381条战斗技能公共事件 skillCE 且仅36.9s，留默认整套",
+    "xiyou_troop_events_sce_b.tscn": "覆盖381条战斗技能公共事件 skillCE 且仅35.7s，留默认整套",
+    "xiyou_window_rects.tscn": "测九页 XMVWindow 窗口布局回归，启封部分弹窗共用且仅14.8s，放回默认整套",
+    "xiyou_zhenqi.tscn": "启封12个模块依赖 XZhenqi 底层表/接口，无启封专场逐条顶上且仅21.6s，放回默认整套",
+    "xiyou_zhenqi_break.tscn": "启封共用 XZhenqi 闭关/试炼底层，无启封专场逐条顶上且仅19.7s，放回默认整套",
+    "xiyou_zhenqi_daofa.tscn": "启封仍用真气数据与道法运行时钩子，无启封专场逐条顶上且仅15.0s，放回默认整套",
+    "xiyou_zhenqi_standin.tscn": "启封多个模块读 XZhenqi.STAND_IN_GUARDIANS 且仅11.5s，放回默认整套"
   }
 }

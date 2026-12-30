@@ -512,6 +512,23 @@ class GateTests(Fixture):
             self.assertEqual(gates.shell_check(None, d), (True, ''))
         self.assertIsNone(gates.shell_check(None, '/nonexistent-dir')[0])
 
+    def test_shell_check_manual_gate_in_gates(self):
+        """T1000（D572）：发行空壳 check 默认改手动跳过；设 XIYOU_RELEASE_STUB_GATE=1 才按退出码拦阻。"""
+        gates = pre.gates_mod
+        wt = self.lane('cc/stubgate', files={str(merge.PROJECT / 'modes/xiyou/core/stub_probe.gd'): 'extends Node\n'},
+                       extra='\n- 没跑云端：单测\n')
+        tool = wt / '03_再刷重制_Godot/07_开发环境'
+        tool.mkdir(parents=True, exist_ok=True)
+        (tool / '发行空壳.py').write_text('import sys\nsys.exit(1)\n')
+        sheet = (wt / '00_项目管理/交付/cc_stubgate.md').read_text()
+        fork = self.g('merge-base', 'main', 'cc/stubgate')
+        with mock.patch.dict(os.environ, {'XIYOU_RELEASE_STUB_GATE': ''}):
+            probs, _ = gates.gates(self.root, fork, 'cc/stubgate', sheet, wt=wt)
+            self.assertFalse(any('发行空壳' in p for p in probs), probs)
+        with mock.patch.dict(os.environ, {'XIYOU_RELEASE_STUB_GATE': '1'}):
+            probs, _ = gates.gates(self.root, fork, 'cc/stubgate', sheet, wt=wt)
+            self.assertTrue(any('发行空壳' in p for p in probs), probs)
+
 
 class BoardTests(Fixture):
     NOW = 1_800_100_000
