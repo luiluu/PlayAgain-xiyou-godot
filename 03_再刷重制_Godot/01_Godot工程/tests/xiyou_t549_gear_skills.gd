@@ -264,7 +264,7 @@ func _test_skill_pass() -> void:
 	for c in cases:
 		check("t549.skillpass.tq.%s%d.%d" % [c[0], c[1], c[2]], _skill_pass_of(c[0], c[1], c[2]).replace(" ", "") == c[3], _skill_pass_of(c[0], c[1], c[2]))
 	var note := str(XTianqiGear.stat_list([XGear.template("weapon", 1371)])[0].get("note", ""))
-	check("t549.1371.card_no_false_claim", not note.contains("伤害提高65%") and note.contains("一段寒冰伤害"), note.left(300))
+	check("t549.1371.card_no_false_claim", not note.contains("伤害提高65%") and note.contains("1 段寒冰伤害"), note.left(300))
 	XState.current = h._make_xiyou([3])
 	for c in cases:
 		check("t549.skillpass.xiyou.%s%d.%d" % [c[0], c[1], c[2]], _skill_pass_of(c[0], c[1], c[2]).replace(" ", "") == c[4], _skill_pass_of(c[0], c[1], c[2]))

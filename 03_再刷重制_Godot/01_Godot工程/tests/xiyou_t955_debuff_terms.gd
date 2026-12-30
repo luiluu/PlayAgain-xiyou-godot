@@ -59,7 +59,7 @@ func _run() -> void:
 	var fk_red := str(XDB.rec("Skills", XTianqiFukong.FK_RED_ACTIVITY).get("note", ""))
 	var fk_roar := str(XDB.rec("Skills", XTianqiFukong.MM_DRAGON_ROAR).get("note", ""))
 	_check("skill_fukong_elem_abnormal", fk_red.contains("免疫元素异常") and not fk_red.contains("属性异常"), fk_red)
-	_check("skill_miemiezi_cleanse", fk_roar.contains("净化自身减益") and not fk_roar.contains("负面状态"), fk_roar)
+	_check("skill_miemiezi_cleanse", fk_roar.contains("净化自身减益") and not fk_roar.contains("负面"), fk_roar)
 
 	# ---- 2. 场景二：装备卡（≥3 处 ＋ 名刀 饮血 20% 封顶与回退开关） ----
 	var aw6 := str(XTianqiAbyssWeapons.data().get("weapons", [])[6].get("effect_text", ""))
@@ -70,11 +70,11 @@ func _run() -> void:
 	_check("gear_abyss6_unified", aw6.contains("1 种减益") and not aw6.contains("异常或减益"), aw6)
 	_check("gear_breaker19_cleanse", bw19.contains("净化自身或随机 1 名队友 1 个减益") and not bw19.contains("驱散"), bw19)
 	_check("gear_suit181_unified", str(st181.get("3", "")).contains("免疫诅咒减益") and str(st181.get("5", "")).contains("净化目标 1 个减益"), st181)
-	_check("gear_qiyin_bai_code_scope", qg_bai.contains("能力减益或七印减益"), qg_bai)
+	_check("gear_qiyin_bai_code_scope", qg_bai.contains("每种属性或七印减益"), qg_bai)
 
 	var w466_rows := XTianqiGearCard.attack_rows(str(XDB.rec("Weapons", 466).get("note", "")), a0)
 	var w466_txt := "\n".join(w466_rows.map(func(r): return str(r.get("text", ""))))
-	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 450% 生命，每段至多回复最大生命的 10%（与词条吸血共用上限）"), w466_txt)
+	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 450% 生命，每段上限回复最大生命 10%（与词条吸血共用上限）"), w466_txt)
 
 	# ---- 3. 场景三：词条（≥3 处 ＋ 吸血短行不加括号、详情/Y展开两层封顶与回退开关） ----
 	var sr_line := XTianqiAffixText.line("state_resist", 4, "perfect")
@@ -83,20 +83,20 @@ func _run() -> void:
 	var ls_line := XTianqiAffixText.body("lifesteal", 4, "perfect")
 	var ls_detail := XTianqiAffixText.detail("lifesteal", 4, "perfect")
 	_check("affix_lifesteal_short_no_paren", ls_line == "造成伤害的 6% 回复生命" and not ls_line.contains("（") and not ls_line.contains("("), ls_line)
-	_check("affix_lifesteal_detail_two_caps", ls_detail.contains("至多回复最大生命的 10%") and ls_detail.contains("普攻首段全额，多段后续、回响、反击与追击按 25%"), ls_detail)
+	_check("affix_lifesteal_detail_two_caps", ls_detail.contains("每段上限最大生命 10%") and ls_detail.contains("普攻首段全额，多段后续、回响、反击与追击按 25%"), ls_detail)
 	var mock_gear := {"id": 1, "tianqi_affixes": [{"key": "lifesteal", "tier": 4, "grade": "perfect"}]}
 	var y_rows := XTianqiAffixText.detail_rule_rows(mock_gear)
 	var y_txt := "\n".join(y_rows)
-	_check("affix_lifesteal_y_expand", y_txt.contains("至多回复最大生命的 10%") and y_txt.contains("普攻首段全额，多段后续、回响、反击与追击按 25%"), y_txt)
+	_check("affix_lifesteal_y_expand", y_txt.contains("每段上限最大生命 10%") and y_txt.contains("普攻首段全额，多段后续、回响、反击与追击按 25%"), y_txt)
 
 	var orb8 := str(XTianqiOrbSets.SETS[8].get("effect_tpl", ""))
 	var dichen := str(XTianqiBrand.data().get("realm", {}).get("branches", [])[0].get("list", [])[0].get("link", ""))
-	_check("affix_orb_and_brand", orb8.contains("减益抗性") and dichen.contains("净化自身 1 个减益"), [orb8, dichen])
+	_check("affix_orb_and_brand", orb8.contains("减益抵抗") and dichen.contains("净化自身 1 个减益"), [orb8, dichen])
 
 	# ---- 4. 场景四：状态弹窗与状态栏（减益页签、常驻负面归常驻＋负面色＋不可净化） ----
 	_check("status_tabs_tianqi", XPartyStatusPanel.tabs_for() == ["减益", "增益", "常驻", "全部"], XPartyStatusPanel.tabs_for())
 	var holy_dt := XTianqiElementEffects.state_detail(XTianqiElementEffects.ST_HOLY)
-	_check("popup_holy_detail", holy_dt.contains("可净化的减益") and not holy_dt.contains("负面状态"), holy_dt)
+	_check("popup_holy_detail", holy_dt.contains("可净化减益") and not holy_dt.contains("负面状态"), holy_dt)
 
 	a0.state_ids = [4, XTianqiElementEffects.ST_BURN, XTianqiElementEffects.ST_SHATTER, XTianqiElementEffects.ST_HOLY, 401, 583]
 	a0.state_turns = {4: 2, XTianqiElementEffects.ST_BURN: 3, XTianqiElementEffects.ST_SHATTER: 2, XTianqiElementEffects.ST_HOLY: 2}
@@ -141,7 +141,7 @@ func _run() -> void:
 	# ---- 6. 场景六：帮助／三法宝进化（启封转换，西游不变） ----
 	var xuan_spec: Dictionary = XThreeGrowth.SPECS[4048]
 	var tq_lines := "\n".join(XThreeGrowth.relic_lines(xuan_spec, true, 36))
-	_check("help_three_growth_tq", tq_lines.contains("额外净化一个减益") and not tq_lines.contains("负面状态"), tq_lines)
+	_check("help_three_growth_tq", tq_lines.contains("额外净化 1 个减益") and not tq_lines.contains("负面状态"), tq_lines)
 
 	# ---- 7. 全库减益页签净化审计：0 个常驻负面混入减益页签；标「不可净化」的精确等于写死 18 个，46 个套装净化逐个真调 cleanse_one_debuff 可去掉 ----
 	const EXPECTED_UNPURGABLE_DEBUFFS := [28, 53, 106, 108, 135, 243, 347, 365, 460, 702, 786, 833, 1400, 1423, 2627, 2628, 2629, 2787]

@@ -151,7 +151,7 @@ static func tier_benefit(key: String, idx: int) -> String:
 	var v := func(field: String) -> String: return String.num(XTianqiAlienAffix.value(key, field, idx), 0)
 	match key:
 		"dying":
-			return "致命伤害时本回合不死（每场 1 次），本回合攻击 +%s%%" % v.call("atk_rate")
+			return "受致命伤时本回合不倒，本回合攻击 +%s%%（每场限 1 次）" % v.call("atk_rate")
 		"again":
 			return "每 %d 回合额外行动 1 次" % XTianqiAlienAffix.again_every(idx)  # 和行为同一个来源（AGAIN_EVERY_V2 关掉时跟旧表）
 		"thrift":

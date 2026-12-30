@@ -231,11 +231,11 @@ func _advance() -> void:
 		var m: XActor = page.members[i]
 		var it: Dictionary = sk.roster.items[i]
 		names_ok = names_ok and str(it.text) == m.display_name() and str(it.sub) == "Lv %d" % m.level and it.icon is Texture2D
-		var want := "已到顶" if XAdvance.row(s, m.actor_id) == null else "进阶 %d / %d" % [XAdvance.rank(s, m.actor_id), XAdvance.max_text(s, m.actor_id)]
+		var want := "已达最高品阶" if XAdvance.row(s, m.actor_id) == null else "进阶 %d / %d" % [XAdvance.rank(s, m.actor_id), XAdvance.max_text(s, m.actor_id)]
 		right_ok = right_ok and str(it.right2) == want
 	check("adv_roster_names", names_ok, sk.roster.items.map(func(x): return [x.text, x.sub]))
 	check("adv_roster_rank", right_ok, sk.roster.items.map(func(x): return x.right2))
-	check("adv_roster_top_gray", str(sk.roster.items[2].right2) == "已到顶" and sk.roster.items[2].right2_color == XUiSkin.TEXT_3)
+	check("adv_roster_top_gray", str(sk.roster.items[2].right2) == "已达最高品阶" and sk.roster.items[2].right2_color == XUiSkin.TEXT_3)
 	check("adv_no_tp_or_bars", not sk.roster.items[0].has("_hp"))   # 5AB-6：菜单名单不显示 TP（本页名单也不画量条）
 	# 旧状态窗每一项（名字、等级、进阶次数、最大进阶次数、八项、需求物品与 xN、等级需求、金钱、进化技能／已满）新页都取得到
 	for i in 4:

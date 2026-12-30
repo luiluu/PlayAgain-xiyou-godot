@@ -249,7 +249,7 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 	for id in [115, 285, 854, 963]:
 		_check("%d 减伤写出来" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)).contains("承伤 −") and C.state_effect(XDB.rec("States", id)).contains("承伤 −"), XTianqiStateTip.effect_text(XDB.rec("States", id)))
 	# 脚本里才有的条件照留
-	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下次攻击：伤害 +30%"]]:
+	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于 50% 时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下次攻击：伤害 +30%"]]:
 		_check("%d 条件没丢" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
 	# 装备卡：开关一关整张退回旧数
 	var row := func() -> String: return "".join(C.push_rows("<PushState0769:100%>").map(func(r): return str(r.text)))

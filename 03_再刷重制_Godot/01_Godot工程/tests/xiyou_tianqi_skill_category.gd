@@ -608,7 +608,7 @@ func _check_text_sync(s: XState) -> void:
 		e504 == "下次凡技或普攻伤害 +40%"
 		and not e504.contains("余势")
 		and e161 == "仅余一敌时伤害 +10%"
-		and e102 == "每次施放伤害 +2%，上限 +10%"
+		and e102 == "每次施放伤害 +2%（上限 +10%）"
 		and XHelpCard.section_title("formula") == "伤害",
 		[e504, e161, e102, XHelpCard.section_title("formula")])
 	XTianqiSkillLevel.ENABLED = was_lv
@@ -667,7 +667,7 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 	var s8029: Array = kv_str.call(c8029.sections[0].kv_rows)
 	_check("step4_yinyang_exact",
 		str(c8029.category_tag.line) == "凡技 · 单体 · 魔法 · 雷电"
-		and s8029 == ["消耗|最大魔法 5%", "等级|3 / 13　　熟练 2 / 6", "极限|每次施放伤害 +2%，上限 +10%", "伤害|魔攻 ×3.27",
+		and s8029 == ["消耗|最大魔法 5%", "等级|3 / 13　　熟练 2 / 6", "极限|每次施放伤害 +2%（上限 +10%）", "伤害|魔攻 ×3.27",
 			"附加|阴阳五雷　3 回合", "|阳五雷蚀　50%　3 回合", "|阴五雷蚀　50%　3 回合", "|回复 40 TP"],
 		[c8029.category_tag.line, s8029])
 	# 4. 19 个「原 mixed、实为单抗性」技能标签核对
@@ -977,9 +977,9 @@ func _check_review_fixes(s: XState) -> void:
 		and s10509.contains("施放「天问三誓之人剑」后进入「三教极元」：元素伤害 +10%，本场战斗内有效") and not s10509.contains("双抗 +20%") and not s10509.contains("元素伤害 +50%")
 		and s10206.contains("双抗最多按七成计算") and not s10206.contains("67%")
 		and s10069.contains("累计命中 5 段爆发一次") and s7303.contains("倒下自动施放，不耗魔法")
-		and s6027.contains("自身敏捷") and not s6027.contains("自己敏捷")
-		and s3631.contains("自身敏捷") and not s3631.contains("自己敏捷")
-		and s4748.contains("自身敏捷") and not s4748.contains("自己敏捷")
+		and s6027.contains("自身行动速度") and not s6027.contains("自己行动速度")
+		and s3631.contains("自身行动速度") and not s3631.contains("自己行动速度")
+		and s4748.contains("自身行动速度") and not s4748.contains("自己行动速度")
 		and fk_nick == "银翼天空霸主" and mm_nick == "无尽噬龙暴君",
 		{"7495": s7495, "7496": s7496, "7498": s7498, "7501": s7501, "4813": s4813, "4816": s4816, "7854": s7854_no_actor, "10483": s10483_with_actor, "10509": s10509, "6027": s6027, "3631": s3631, "4748": s4748})
 	# T898续＋复核 P3-4／P3-7：风味句进淡色背景行不在附加、超赛1-4完整说明合为一节且「超赛1」不插空格整段可点、风遁 agi<=luk 改低伤短句、动态约数随角色属性更新、启封状态页收口（西游档一字不动）
@@ -1492,7 +1492,7 @@ func _check_t898_tail2(s: XState) -> void:
 	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
 	var word_ok := mult_leak.is_empty() \
 		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
-		and e53 == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
+		and e53 == "受疗 −40%，下回合 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
 		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
 		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
 	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})

@@ -123,8 +123,8 @@ func _ai() -> void:
 func _card_text() -> void:
 	var rec := XDB.rec("Skills", SKILL)
 	var c := XHelpCard.plain("\n".join(XHelpCard.content(rec, "skill").map(func(r): return str(r[0]))))
-	_check("card.text", c.contains("放完生命降到 1 点，所受伤害 +50%，持续 2 回合") and not c.contains("极脆"), c)
-	_check("state.text", str(XDB.rec("States", STATE).note).contains("所受伤害 +50%"))
+	_check("card.text", c.contains("施放后生命降至 1 点，承伤 +50%（2 回合）") and not c.contains("极脆"), c)
+	_check("state.text", str(XDB.rec("States", STATE).note).contains("承伤 +50%"))
 
 
 func _xiyou() -> void:

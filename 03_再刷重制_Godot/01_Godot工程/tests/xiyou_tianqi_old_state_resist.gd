@@ -157,8 +157,8 @@ func _test_texts() -> void:
 		and off.contains("抗性（-33%）：火焰") and not off.contains(line), [tips, off])
 	var br := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/breaker_weapons.json")
 	var af := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/affix_text.json")
-	_check("text_ranshuang_and_affix", br.contains("命中时 35% 概率附加 2 回合灼烧或冻伤（受目标火／冰抗性降低）") and br.contains("\"status_chance\": 35, \"status_turns\": 2")
-		and af.contains("对应元素状态的触发概率同样降低"))
+	_check("text_ranshuang_and_affix", br.contains("命中 35% 概率附加灼烧或冻伤（2 回合，受目标火／冰抗性影响）") and br.contains("\"status_chance\": 35, \"status_turns\": 2")
+		and af.contains("对应元素异常触发概率同步降低"))
 
 
 ## 元素抗性词条说明写了「触发概率同样降低」：穿上雷抗 40% 的件，敌人挂麻痹的通过率 ×0.6，别系不动

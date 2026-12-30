@@ -272,7 +272,7 @@ func _aliens() -> void:
 	# 终焉传染者：句子不出「全部 个」
 	var ct := _alien_fight("plague", ["contagion"], "zhongyan")
 	var cs := str(_by_id(_collect_pure(ct))["alien:plague:contagion"].summary)
-	_check("contagion_finale_text", cs.begins_with("每回合末将身上全部减益传染给队友。"), cs)
+	_check("contagion_finale_text", cs.begins_with("每回合末将全部减益传染给队友。"), cs)
 	ct.end_battle(2)
 	# 战争·交锋：第 3 回合起伤害 +10%
 	var wl := _alien_fight("war", ["berserk"])

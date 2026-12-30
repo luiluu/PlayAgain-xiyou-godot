@@ -480,7 +480,7 @@ func _test_5_help_and_forge() -> void:
 		and hrows.any(func(x): return str(x) == "伤害：随常态最大生命提高")
 		and hub_rows.any(func(x): return str(x) == "效果：物理伤害无视目标10%物抗（混合招只算物理部分）")
 		and atx_rows.any(func(x): return str(x) == "效果：物理伤害无视目标15%物抗（混合招只算物理部分）")
-		and atx_rows.any(func(x): return str(x).contains("4个完整回合"))
+		and atx_rows.any(func(x): return str(x).contains("4 整回合"))
 		and not f_lev.any(func(x): return str(x).contains("基础生命额外"))
 		and f_lev.has("最大生命×1.6")
 		and not f_atx.any(func(x): return str(x).contains("基础物理攻击额外"))
@@ -516,7 +516,7 @@ func _test_5_help_and_forge() -> void:
 	s.set_variable(20, 30)
 	var r15_top := XGrowthHelp.heart_rows(h15)
 	_check("t5_floor_lock_vs_table_cap",
-		not str(r15_low[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_low[1]).contains("达到更高楼层")
+		not str(r15_low[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_low[1]).contains("更高楼层解锁")
 		and str(r15_top[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_top[1]).contains("已达上限")
 		and not XTianqiGear.floor_locked("heartsteel_stage", 15),
 		[r15_low.slice(0, 2), r15_top.slice(0, 2)])
@@ -656,6 +656,6 @@ func _test_7_help_rewrite_idempotent() -> void:
 		and x_idmg.size() == 1 and str(x_idmg[0]).begins_with("伤害：[700＋")
 		and x_tpierce == ["效果：物防穿透18%"] and x_ipierce == ["效果：物防穿透18%"]
 		and x_iprog.size() == 2 and x_iprog.all(func(x): return str(x).contains("升阶还需"))
-		and not all_x.any(func(x): return str(x).contains("随常态") or str(x).contains("无视目标") or str(x).contains("达到更高楼层")),
+		and not all_x.any(func(x): return str(x).contains("随常态") or str(x).contains("无视目标") or str(x).contains("更高楼层解锁")),
 		[x_tdmg, x_tpierce, x_idmg, x_iprog, x_ipierce])
 	XDB._tables.erase("Armors")  # 别把天启篇 describe 过的表留给后面的用例

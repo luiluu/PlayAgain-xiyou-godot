@@ -856,13 +856,13 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		var ef_pj := daofa_effect("pojia")
 		var p := daofa_effective_pct(a, "pojia", int(ef_pj.get("def_drop_pct", 10)))
 		var tr := int(ef_pj.get("turns", 2))
-		line = "攻击附加双抗 −%d%%（%d 回合，首领减半）" % [tr, p]
+		line = "攻击附加双抗 −%d%%（%d 回合，首领减半）" % [p, tr]
 	elif tag == "daofa:hufa":
 		var ef_hf := daofa_effect("hufa")
 		var p := -daofa_effective_pct(a, "hufa", int(ef_hf.get("taken_pct", -10)))
 		var thr := int(ef_hf.get("guard_hp_below_pct", 30))
 		var gcnt := int(ef_hf.get("guard_per_battle", 1))
-		line = "承伤 −%d%%，替生命低于 %d%% 队友抵挡单体伤害（每场限 %d 次）" % [p, gcnt, thr] if gcnt > 0 else "承伤 -%d%%" % p
+		line = "承伤 −%d%%，替生命低于 %d%% 队友抵挡单体伤害（每场限 %d 次）" % [p, thr, gcnt] if gcnt > 0 else "承伤 −%d%%" % p
 	if line != "":
 		note = _daofa_desc_re.sub(note, "效果:%s size=" % line, false)
 	v.note = note

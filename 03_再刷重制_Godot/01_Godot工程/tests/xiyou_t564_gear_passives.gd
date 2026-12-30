@@ -217,7 +217,7 @@ func _test_auras_passives_actives() -> void:
 	var sk4887 := XDB.rec("Skills", 4887)
 	check("t564.aura4887_regen6", str(sk4887.note).contains("<passiveXPBST7:6%>") and str(sk4887.note).contains("<passiveXPBST8:6%>"), sk4887.note)
 	var sk4867 := XDB.rec("Skills", 4867)
-	check("t564.aura4867_wufang_mofang", str(sk4867.note).contains("物防、魔防 +10%") and str(sk4867.note).contains("<passivePBST3:10%>") and str(sk4867.note).contains("<passivePBST5:10%>"), sk4867.note)
+	check("t564.aura4867_wufang_mofang", str(sk4867.note).contains("物抗、魔抗 +10%") and str(sk4867.note).contains("<passivePBST3:10%>") and str(sk4867.note).contains("<passivePBST5:10%>"), sk4867.note)
 	var sk3894 := XDB.rec("Skills", 3894)
 	check("t564.aura3894_no_again", not str(sk3894.note).contains("AgainUse") and str(sk3894.note).contains("<ConsumeReduceAll:5%>"), sk3894.note)
 	var sk3868 := XDB.rec("Skills", 3868)

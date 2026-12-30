@@ -128,7 +128,7 @@ func _skills() -> void:
 	_check("b.only_damage_skills", _diff(off_a, off_ab) == _sorted(B_SKILLS), _diff(off_a, off_ab))
 	_check("b.yanji_mhp_only", is_equal_approx(float(JSON.parse_string(on["5670"]).damage.stats.mhp), 0.005) and JSON.parse_string(on["5670"]).damage.stats.atk == JSON.parse_string(off_ab["5670"]).damage.stats.atk, [on["5670"].length(), off_ab["5670"].length()])
 	var zl = JSON.parse_string(on["5673"])
-	_check("b.zhongli_dmg_only", zl is Dictionary and str(zl.get("desc", "")).contains("生命上限4%") and str(zl.get("desc", "")).contains("生命上限2%"), zl.get("desc") if zl is Dictionary else zl)
+	_check("b.zhongli_dmg_only", zl is Dictionary and str(zl.get("desc", "")).contains("最大生命 4%") and str(zl.get("desc", "")).contains("最大生命 2%"), zl.get("desc") if zl is Dictionary else zl)
 	var gy_on: Dictionary = XTianqiSkills.data().get("actors", {}).get(str(GUYU), {})
 	XTianqiBase.TUNE_T838B = false
 	XTianqiSkills.reload_table()
@@ -218,7 +218,7 @@ func _zhige() -> void:
 	XTianqiQiyinEffects.ZHIGE_T838 = true
 	var ref_on := XTianqiQiyinEquip.refresh_zhige(s)
 	_check("zhige.engraved", int(borrowed.get("hit_count_burst", {}).get("bonus_hits", -1)) == 1 and int(borrowed_off.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5)
-	_check("zhige.engraved_card", e_on.contains("各追 1 段") and e_off.contains("各追 5 段") and ref_off >= 1 and ref_on >= 1 and str(b.equips[0].description) == e_on, [e_on, e_off])
+	_check("zhige.engraved_card", e_on.contains("各追加 1 段") and e_off.contains("各追加 5 段") and ref_off >= 1 and ref_on >= 1 and str(b.equips[0].description) == e_on, [e_on, e_off])
 	_wear(b, {"kind": "weapon", "seal": "mo", "key": "buliwenzi", "unique": "dadaokuofu"})
 	XTianqiQiyinEquip.describe(b.equips[0])
 	var other_on := [XTianqiQiyinEffects.gear_effects(b), str(b.equips[0].description)]
@@ -234,7 +234,7 @@ func _zhige() -> void:
 	var d_off := str(a.equips[0].description)
 	XTianqiQiyinEffects.ZHIGE_T838 = true
 	_check("zhige.off", int(fa2.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5 and fa2.has("extra_hits") and int(fa2.combo_hit_ramp_pct.value) == 5, fa2.keys())
-	_check("zhige.card", d_on.contains("各追 1 段") and d_on.contains("+1%") and not d_on.contains("攻击速度 +100%") and d_off.contains("攻击速度 +100%"), [d_on, d_off])
+	_check("zhige.card", d_on.contains("各追加 1 段") and d_on.contains("+1%") and not d_on.contains("攻击速度 +100%") and d_off.contains("攻击速度 +100%"), [d_on, d_off])
 	# 读档重写：关掉开关后存档里的说明按旧文重写，再开回来又回新文；幂等
 	XTianqiQiyinEquip.describe(a.equips[0])  # 先回到新文
 	s.gear.append(a.equips[0].duplicate(true))
@@ -243,7 +243,7 @@ func _zhige() -> void:
 	XTianqiQiyinEffects.ZHIGE_T838 = true
 	var n_on := XTianqiQiyinEquip.refresh_zhige(s)
 	var n_again := XTianqiQiyinEquip.refresh_zhige(s)
-	_check("zhige.refresh", n_off >= 1 and n_on >= 1 and n_again == 0 and str(s.gear[-1].description).contains("各追 1 段"), [n_off, n_on, n_again])
+	_check("zhige.refresh", n_off >= 1 and n_on >= 1 and n_again == 0 and str(s.gear[-1].description).contains("各追加 1 段"), [n_off, n_on, n_again])
 
 
 func _wear(a: XActor, m: Dictionary) -> void:
@@ -390,7 +390,7 @@ func _warehouses() -> void:
 		XTianqiQiyinEffects.ZHIGE_T838 = true
 		return out
 	var fresh := func(l: Array) -> Array:
-		return [str(l[0].description).contains("攻击速度 +50%"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各追 1 段"), str(l[3].description).contains("各追 1 段")]
+		return [str(l[0].description).contains("攻击速度 +50%"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各追加 1 段"), str(l[3].description).contains("各追加 1 段")]
 	var old: Array = mk.call()
 	_check("wh.old_text", fresh.call(old) == [true, false, false, false], old.map(func(x): return x.description))
 	XWarehouse.create(s, "<仓库:999>")

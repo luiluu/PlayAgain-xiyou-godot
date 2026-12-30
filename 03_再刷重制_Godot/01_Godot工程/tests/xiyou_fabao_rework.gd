@@ -322,7 +322,7 @@ func feed() -> void:
 	s.set_variable(20, 30)
 	fabao.level = 30.0
 	fabao.exp = 0.0
-	check("feed.gate_low", XFabaoFeed.reason(s, fabao, s.gear[0]).begins_with("品质不够"), XFabaoFeed.reason(s, fabao, s.gear[0]))
+	check("feed.gate_low", XFabaoFeed.reason(s, fabao, s.gear[0]).begins_with("品质不足"), XFabaoFeed.reason(s, fabao, s.gear[0]))
 	var g := _bag(s, good, 1)
 	check("feed.gate_ok", XFabaoFeed.reason(s, fabao, g[0]) == "")
 	# 锁定的不喂

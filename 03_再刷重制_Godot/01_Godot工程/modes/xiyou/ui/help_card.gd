@@ -932,7 +932,7 @@ static func _apply_fabao_scale_rows(obj: Dictionary, rows: Array) -> void:
 			if has_level_row:
 				level_end = kept.size()  # 加成行跟在经验行后面
 			continue
-		if FABAO_BRIEF_T588 and p.begins_with("进化：") and not XThreeGrowth.spec_of(obj).is_empty() and p.contains("级时进化为"):
+		if FABAO_BRIEF_T588 and p.begins_with("进化：") and not XThreeGrowth.spec_of(obj).is_empty() and RegEx.create_from_string("级(?:时)?进化为").search(p) != null:
 			var nr := r.duplicate()
 			nr[0] = str(r[0]).replace("，获得", "，每级成长翻倍，并获得")  # 只改显示，不改实例备注（核查 P3-1）
 			kept.append(nr)

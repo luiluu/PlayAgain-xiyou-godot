@@ -575,7 +575,7 @@ func _gear() -> void:
 		XTianqiGearCard.SKILL_POOL_NOTE = false
 		var off: String = txt.call()
 		XTianqiGearCard.SKILL_POOL_NOTE = true
-		_check("%s %d 写了合计封顶" % r, card.contains("合计最多 +12%") and not off.contains("合计最多"), [card, off])
+		_check("%s %d 写了合计封顶" % r, card.contains("合计上限 +12%") and not off.contains("合计上限"), [card, off])
 
 
 ## 换刃：给自己挂 → 这次收尾还在 → 防御不耗 → 打出一招必暴 → 没了

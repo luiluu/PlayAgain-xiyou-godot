@@ -92,7 +92,7 @@ func _run() -> void:
 		{"desc": sp.get("desc"), "note": note})
 	var help_rows := XHelpCard.content(rec)
 	var help_text := "\n".join(help_rows.map(func(r): return str(r[0])))
-	_check("card_help_rendered", help_text.contains("黑龙形态下，目标每带一种物防崩解、魔防崩解、敏捷下降，你对它的伤害 +5%（最多 +15%）")
+	_check("card_help_rendered", help_text.contains("黑龙形态下，目标每带 1 种物抗崩解、魔抗崩解、行动速度下降，伤害 +5%（上限 +15%）")
 		and not help_text.contains("准备回合减至1回合") and not help_text.contains("黑龙专属攻击伤害×2"),
 		help_text)
 
@@ -264,7 +264,7 @@ func _run() -> void:
 	var xnb := XNumberBoost.damage_ops(XDB.rec("Skills", 10148), xm, xe)
 	_check("xiyou_zero_change", not XTianqiSkills.cards_on()
 		and XMira.tq_ops(XDB.rec("Skills", 10148), xm, xe).is_empty()
-		and xnote.contains("黑龙专属攻击伤害×2") and not xnote.contains("物防崩解")
+		and xnote.contains("黑龙专属攻击伤害×2") and not xnote.contains("物抗崩解")
 		and is_equal_approx(_mul_product(xnb, "settlementMultiplier"), 2.0),
 		{"cards_on": XTianqiSkills.cards_on(), "tq_ops": XMira.tq_ops(XDB.rec("Skills", 10148), xm, xe), "xnb": xnb, "xnote": xnote})
 	xlg.end_battle(0)

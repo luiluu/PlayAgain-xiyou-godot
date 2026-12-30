@@ -105,7 +105,7 @@ func _table() -> void:
 	_check("table.done", range(1, 7).all(func(i): return XTianqiXinmoTraits.trait_key(i) != ""))
 	var p: Dictionary = XTianqiXinmoTraits.row(3).get("params", {})
 	_check("table.niliu_params", int(p.get("high_hp_heal_pct", 0)) == 50 and int(p.get("low_hp_heal_pct", 0)) == 115 and int(p.get("wash_hp_pct", 0)) == 60 and int(p.get("max_surge_pct", 0)) == 20, p)
-	_check("table.niliu_desc_r3", str(XTianqiXinmoTraits.row(3).get("desc", "")).contains("已有「虚不受补」不重复减"))
+	_check("table.niliu_desc_r3", str(XTianqiXinmoTraits.row(3).get("desc", "")).contains("与「虚不受补」不叠乘"))
 
 
 func _mount() -> void:
@@ -123,7 +123,7 @@ func _mount() -> void:
 	_check("mount.xiyou", XTianqiXinmoTraits.fight(lx).is_empty() and not XGuardianRework.xinmo_on(lx))
 	var s := _state(10)
 	var l1 := XTianqiXinmoTraits.trial_line(s, 1)
-	_check("trial_line.t1", l1.contains("【沾尘】") and l1.contains("身上减益达到 2 项时"), l1)
+	_check("trial_line.t1", l1.contains("【沾尘】") and l1.contains("减益达 2 项时"), l1)
 	_check("trial_line.t3", XTianqiXinmoTraits.trial_line(s, 3).contains("【逆流】"))
 	_check("trial_line.t4_6", XTianqiXinmoTraits.trial_line(s, 4).contains("【盗形】") and XTianqiXinmoTraits.trial_line(s, 5).contains("【影劫】") and XTianqiXinmoTraits.trial_line(s, 6).contains("【同堕】"))
 	_check("trial_line.xiyou_empty", XTianqiXinmoTraits.trial_line(_state(10, false), 1) == "")
@@ -1005,5 +1005,5 @@ func _wiring_a2() -> void:
 			var acts := logs.filter(func(l): return str(l.get("type", "")) == "action" and str(l.get("skill", {}).get("name", "")).begins_with("影·"))
 			var cc := XTianqiXinmoTraits.fight(lg)
 			_check("wire.t5_replay_cast", acts.size() == 1, [acts.size(), lg.turn, cc.charge_turn, cc.cast_turn, lg.is_over()])
-			_check("wire.t5_charge_log", _texts(logs).any(func(x): return x.contains("蓄起 3 层「影势」")), _texts(logs))
+			_check("wire.t5_charge_log", _texts(logs).any(func(x): return x.contains("蓄 3 层「影势」")), _texts(logs))
 		lg.end_battle()

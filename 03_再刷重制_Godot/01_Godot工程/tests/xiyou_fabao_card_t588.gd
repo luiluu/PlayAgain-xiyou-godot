@@ -90,7 +90,7 @@ func _test_lines() -> void:
 		var lines := _plain(rows)
 		var at := lines.find("法宝等级：5/12")
 		check("zx.level_once", at >= 0 and _count(lines, "法宝等级：") == 1, lines)
-		check("zx.no_bonus_row", _count(lines, "法宝加成") == 0 and _count(lines, "全属性+") == 0, lines)
+		check("zx.no_bonus_row", _count(lines, "法宝加成") == 0 and _count(lines, "全属性+") + _count(lines, "全属性 +") == 0, lines)
 		check("zx.no_full_info", _no_full_info(lines), lines)
 		var green: Array = rows.filter(func(r): return XHelpCard.plain(str(r[0])).contains("法宝等级："))
 		check("zx.level_green", green.size() == 1 and str(green[0][2]) == XHelpCard.FABAO_LEVEL_COLOR, green)
@@ -258,7 +258,7 @@ func _test_reinforced_once() -> void:
 	check("reinforced.has_flat", flat.any(func(v): return float(v) != 0.0), flat)
 	for rows in _views(zx):
 		var lines := _plain(rows)
-		check("reinforced.no_bonus_row", _count(lines, "法宝加成") == 0 and _count(lines, "全属性+") == 0 and _count(lines, "法宝等级：30/39") == 1, lines)
+		check("reinforced.no_bonus_row", _count(lines, "法宝加成") == 0 and _count(lines, "全属性+") + _count(lines, "全属性 +") == 0 and _count(lines, "法宝等级：30/39") == 1, lines)
 		for i in 8:
 			var sum := float(flat[i]) + roundf(XActor.magic_param(zx, i))
 			var value := "%s：%d" % [str(names[i]), int(sum)]

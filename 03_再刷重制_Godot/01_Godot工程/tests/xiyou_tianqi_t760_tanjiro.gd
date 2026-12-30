@@ -217,7 +217,7 @@ func _test_1b_r1_physical_mode_and_hide() -> void:
 		var w: Array = calc.get("breakdown", {}).get("weights", [])
 		if int(r.get("hitType", 0)) != 1 or w.size() != 2 or not is_equal_approx(float(w[0]), 1.0) or not is_equal_approx(float(w[1]), 0.0):
 			bad_mode.append([sid, r.get("hitType"), w])
-		if not str(r.get("note", "")).contains("按物防减伤"):
+		if not str(r.get("note", "")).contains("按物抗减伤"):
 			bad_text.append(sid)
 	var hidden_5 := [7118, 7121, 7127, 7128, 7130]
 	var listed_ids := lg.battle_skills(a).map(func(x): return int(x.get("id", 0)))

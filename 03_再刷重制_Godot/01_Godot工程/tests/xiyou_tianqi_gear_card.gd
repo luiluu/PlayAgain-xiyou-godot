@@ -605,7 +605,7 @@ func _t938_review_fixes(_s: XState) -> void:
 	_check("T943 暗影之击卡面写出暗影印记的承伤", w1063.contains("「暗影印记」：黑暗承伤 +20%，整场战斗"), w1063)
 	# P2-12＋T955：W:466 名刀 饮血按启封实际吸血倍率写 450%，并标每段至多回复最大生命的 10%
 	var w466: String = flat_txt.call("weapon", 466)
-	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命，每段至多回复最大生命的 10%（与词条吸血共用上限）") and w466.count("至多回复") == 1 and not w466.contains("30%"), w466)
+	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命，每段上限回复最大生命 10%（与词条吸血共用上限）") and w466.count("上限回复") == 1 and not w466.contains("30%"), w466)
 	# P3-7＋T944：凡真受首领每回合 5% 封顶的敌方持续扣血均统一写「（对首领每回合至多 5%）」，不叠两遍、不留旧句「首领最多」；自身扣血不误加（A:4328 敌我全体合为单行并保留封顶注记）
 	var bad_37 := []
 	for pair in [
@@ -857,7 +857,7 @@ func _card(s: XState) -> void:
 	_check("词条按天玄凡排，同成色照原次序", af.map(func(q): return str(q.key)) == ["mhp", "mdf", "hrg", "reaction", "mmp", "luk", "cri"], af.map(func(q): return q.key))
 	_check("小方块写成色字", af.map(func(q): return str(q.tag)) == ["天", "玄", "玄", "玄", "凡", "凡", "凡"])
 	_check("数字提前，没写号的补加号", str(af[2].num).begins_with("+") and str(af[2].name) == "每回合回复最大生命", af[2])
-	_check("没有数字打头的照原句", str(af[3].num) == "" and str(af[3].name).contains("每回合有") and str(af[3].name).contains("概率多行动一次"), af[3])
+	_check("没有数字打头的照原句", str(af[3].num) == "" and str(af[3].name).contains("每回合") and str(af[3].name).contains("概率额外行动 1 次"), af[3])
 	_check("卡上不再写成色前缀", af.all(func(q): return not str(q.name).contains("玄·") and not str(q.name).contains("天·")))
 	_check("词条的暴击率和固有同名", str(af[6].name) == "暴击率", af[6].name)
 	var tip: Dictionary = af[0].tip

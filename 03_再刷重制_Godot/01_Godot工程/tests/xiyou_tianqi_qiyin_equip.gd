@@ -203,9 +203,9 @@ func _make_weapons() -> void:
 	_check("weapon_params_x11", w.params == row.params.map(func(v): return roundi(float(v) * 1.1)), w.params)
 	var sc := XTianqiQiyinGear.school("hong")
 	var desc := str(w.description)
-	_check("weapon_desc_mark", desc.contains("后面的段伤害 +1%") and not desc.contains("攻击次数 +1")
+	_check("weapon_desc_mark", desc.contains("后续段伤害 +1%") and not desc.contains("攻击次数 +1")
 		and desc.contains(str(sc.true_extra[0].text)), desc)
-	_check("weapon_desc_unique", desc.contains("对敌方全体各追 1 段"), desc)
+	_check("weapon_desc_unique", desc.contains("对敌方全体各追加 1 段"), desc)
 	_check("weapon_true_name", str(w.name).begins_with("【真印】") and str(w.name).contains("止戈"), w.name)
 	var keys: Array = XTianqiQiyinEffects.mark_of(w).affixes.map(func(x): return str(x.key))
 	_check("weapon_affix_group", keys.size() == 3 and keys.all(func(k): return XTianqiAffixTable.candidates(str(XTianqiAffixTable.affix(k).layer), "bingqi").has(k)), keys)
@@ -362,7 +362,7 @@ func _forge_menu() -> void:
 	var h := FakeHost.new()
 	h.answers = [1, 0, 0]  # 分解 → 第一件 → 确认；然后返回
 	await XTianqiQiyinEquip.run_forge(h, s)
-	_check("forge_dismantle", XTianqiQiyin.shards(s) == 2 and XTianqiQiyinEquip.in_bag(s).is_empty() and _has(h, "得到印屑 2"), [XTianqiQiyin.shards(s), h.said])
+	_check("forge_dismantle", XTianqiQiyin.shards(s) == 2 and XTianqiQiyinEquip.in_bag(s).is_empty() and _has(h, "获得印屑 ×2"), [XTianqiQiyin.shards(s), h.said])
 	p.shards = 20
 	var n0: int = p.bag.size()
 	var h2 := FakeHost.new()

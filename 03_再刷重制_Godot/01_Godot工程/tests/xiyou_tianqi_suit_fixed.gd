@@ -569,7 +569,7 @@ func _run() -> void:
 	var r4514: Array = inst_rows.call("armor", 4514)
 	var four_ok := r2664.has("特效：天界之石(所有伤害+11%)") and r2984.has("特效：战争之旅(所有伤害+11%)") \
 		and r4110.any(func(t): return str(t).strip_edges() == "特效：全属性伤害+16%，爆伤+35%") \
-		and r4514.any(func(t): return str(t).contains("小毒承受伤害")) and not r4514.any(func(t): return str(t).contains("物品掉落率 +"))
+		and r4514.any(func(t): return str(t).contains("小毒承伤")) and not r4514.any(func(t): return str(t).contains("物品掉落率 +"))
 	# 反证：不传视图链时这四件的旧掉率行认不出（R2 的漏点）
 	var raw_miss := 0
 	for gid in [2664, 2984, 4110, 4514]:

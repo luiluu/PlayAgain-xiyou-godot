@@ -1438,8 +1438,8 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 			var cur := XTianqiSkills.heal_cut_pct(holder, id)
 			if int(holder.state_turns.get(id, 1)) > 1:
 				return "当前受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, maxi(0, cur - decay), step, cap]
-			return "当前受疗 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [cur, step, cap]
-		return "受疗 −%d%%，下一回合 −%d%%；再次受到重伤时刷新并加重 %d%%，最多 −%d%%；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
+			return "当前受疗 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [cur, step, cap]
+		return "受疗 −%d%%，下回合 −%d%%；再次受重伤刷新并加重 %d%%（上限 −%d%%）；吸血不受影响" % [base, maxi(0, base - decay), step, cap]
 	if XTianqiGear.touches_xiandao_state(id):
 		return _clean(str(XTianqiGear._xiandao_cfg().get("state_note", "前 3 回合伤害 +20%、爆伤 +25%；第 4 回合起转为常驻伤害 +8%")))
 	if _is_erudition_1450(st):
@@ -2266,7 +2266,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
 					continue
-				if has_steal and _rx("吸取.*生命|至多回复最大生命").search(c) != null:
+				if has_steal and _rx("吸取.*生命|(?:至多|上限)回复最大生命").search(c) != null:
 					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|行动速度|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
