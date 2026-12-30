@@ -67,6 +67,7 @@
   "XTianqiOpeningFold.hp_dr_mult": "1.0",
   "XTianqiOpeningFold.out_mult": "1.0",
   "XTianqiOpeningFold.flat_add": "0.0",
+  "XTianqiOpeningFold.unfolded_life": "v",
   "XTianqiOpeningFold.intercept": "null",
   "XTianqiOpeningFold.no_warehouse": "false",
   "XTianqiOpeningFold.folded_warehouse_rate": "1.0",
