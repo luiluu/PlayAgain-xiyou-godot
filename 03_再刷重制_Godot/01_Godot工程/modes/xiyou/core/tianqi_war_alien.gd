@@ -351,7 +351,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	if not r.is_empty() and u is XActor:
 		if str(r.kind) == "fervor":
 			f.hit[t] = true
-		elif str(r.kind) == "berserk" and int(r.idx) >= 2:
+		elif str(r.kind) == "berserk" and int(r.idx) >= 2 and not XTianqiAttackLine.is_tail(logic):
 			t.add_param(2, t.param_base_unscaled(2) * float(kind_info("berserk").rage_per_hit))
 	return value
 

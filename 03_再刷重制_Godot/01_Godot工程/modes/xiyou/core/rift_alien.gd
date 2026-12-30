@@ -415,7 +415,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 		return value
 	var f := fight(logic)
 	var tr: Dictionary = f.units.get(t, {})
-	if not tr.is_empty() and str(tr.kind) == "berserk" and int(tr.idx) >= 2 and t.is_alive():
+	if not tr.is_empty() and str(tr.kind) == "berserk" and int(tr.idx) >= 2 and t.is_alive() and not XTianqiAttackLine.is_tail(logic):
 		t.add_param(2, t.param_base_unscaled(2) * float(kind_info("berserk").rage_per_hit))
 	var ur: Dictionary = f.units.get(u, {})
 	if not ur.is_empty() and str(ur.kind) == "gland" and t is XActor and logic.actors.has(t) and u.is_alive():

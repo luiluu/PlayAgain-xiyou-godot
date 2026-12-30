@@ -434,6 +434,8 @@ static func _set_heart(logic, a, n: int) -> void:
 ## 被动来源同 dsPassiveSkill：装备＋技能＋状态的备注元数据。每一剑段按这个次数重复（_strike 的 segmentRepeat），不重复整个连携。
 static func native_repeats(logic, a, item: Dictionary) -> int:
 	var n := float(item.get("repeats", 1))
+	if XTianqiLedger.active():
+		return maxi(1, floori(n))  # T977：启封剑技不吃攻击次数，再释放只在行动收尾掷一次（XTianqiAffixBattle.end_action）
 	if a.is_attack(item):  # isAttack：看此刻的 attackSkillId
 		n += a.attack_times_add()
 	var p := XBattleLogic.passive_again(a, item, a.equip_list())  # 天启篇九线来源停用（总账期三补）在里面：符文之语等九线装备、套装状态、秘籍书上的 atkk 与再释放 AgainUse 不算

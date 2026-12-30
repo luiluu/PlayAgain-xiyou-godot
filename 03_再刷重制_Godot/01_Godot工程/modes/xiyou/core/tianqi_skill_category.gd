@@ -2500,6 +2500,7 @@ static func real_hits(obj: Dictionary, actor = null) -> int:
 ## 主目标、其余各打几段 {main, rest}：数行动序列里必定执行的 ACTION EFFECT，TARGET 段只算主目标、整队段两边都算；
 ## 没有序列按 repeats。模块自己把合计分到各段的按 cap_hits。条件段按条件不成立数（传 actor 且启封装备配技生效时，已穿戴装备的条件段实时计入）；另指目标的数不准，返回空
 static func _hits_of(obj: Dictionary, actor = null) -> Dictionary:
+	obj = XRaven.project(actor, obj)  # 冥羽连葬：神话形态中 3 段，和实战、估伤同一个数
 	var fixed := _panel_hits(int(obj.get("id", 0)))
 	if fixed.has("main"):
 		return {"main": int(fixed.main), "rest": int(fixed.get("rest", 0)), "split": bool(fixed.get("split", false)), "rest_rate": int(fixed.get("rest_rate", 0))}

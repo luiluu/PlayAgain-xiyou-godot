@@ -1,6 +1,6 @@
 extends Node
-## T838 R1（复核 P2-3）斩风「多打的这一下伤害减半」真打专项：同一个随机种子，开关开、关各打一场，逐段比「开÷关」。
-## 每个目标自己多打的那一段是 0.5，其余段是 1；段数、命中、随机流收尾状态两边必须一样。
+## T977 尾击真打专项（原 T838 斩风半伤）：斩风给的点数设成 25 和 50，同一个随机种子各打一场，逐段比「25÷50」。
+## 每个目标最后那一套尾击是 0.5，其余段是 1；段数、命中、随机流收尾状态两边必须一样。
 ## 覆盖：普攻的普通路／动作序列路、两个目标、前面目标先倒、落空、整招重放、招式自带多段、连击已占满、别的武器、
 ## 甚尔四把咒具（含溅射、武器库追击）、渡鸦冥羽、云裳双针并行。
 
@@ -82,7 +82,7 @@ func _side(id: int, key: String, affixes: Array) -> XState:
 func _shot(id: int, key: String, affixes: Array, half: bool, sd: int, run: Callable, weak_first := false) -> Array:
 	var s := _side(id, key, affixes)
 	XState.current = s
-	XTianqiBreaker.ZHANFENG_HALF_HIT = half
+	XTianqiAttackLine._d().gear_pool[4][1] = 25 if half else 50
 	var a: XActor = s.actor(id)
 	for m in s.members():
 		m.recover_all()
@@ -103,7 +103,7 @@ func _shot(id: int, key: String, affixes: Array, half: bool, sd: int, run: Calla
 	var logs: Array = run.call(lg, a)
 	var hits := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and x.get("target") is XEnemy) \
 		.map(func(h): return [int(h.skill.get("id", 0)), lg.enemies.find(h.target), float(h.hp), bool(h.missed) or bool(h.evaded)])
-	XTianqiBreaker.ZHANFENG_HALF_HIT = true
+	XTianqiAttackLine._d().gear_pool[4][1] = 50
 	return [hits, lg._rule()._rng.state]
 
 
@@ -119,7 +119,7 @@ func _ratio(id: int, key: String, affixes: Array, sd: int, run: Callable, weak_f
 		var q: Array = y[0][i]
 		if p[0] != q[0] or p[1] != q[1] or p[3] != q[3]:
 			return []
-		out.append([p[0], p[1], -1.0 if p[3] or q[2] <= 0.0 else snappedf(p[2] / q[2], 0.01)])
+		out.append([p[0], p[1], -1.0 if p[3] or q[2] <= 0.0 else snappedf(p[2] / q[2], 0.01 if id != XToji.ACTOR else 0.001)])
 	return out
 
 
@@ -165,20 +165,19 @@ func _half_real() -> void:
 		_check("half.%s.combo_already_adds" % tag, combo.size() == 4 and combo.all(func(r): return r[2] == 1.0), combo)
 		var other := _ratio(w, "dunfeng", [_e("combo")], 15, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]))
 		_check("half.%s.other_weapon" % tag, other.size() == 4 and other.all(func(r): return r[2] == 1.0), other)
-		# 再释放：整招重放一遍，多打的那段照样半伤、本来就有的那段全伤；直接补一下（词条再释放）没有多打的段，全伤
+		# 强制的普攻（怒击）、直接补一下只打一份，没有尾击
 		var replay := _ratio(w, "zhanfeng", [], 16, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]) + lg.execute(a, _atk(a, 2, seq), lg.enemies[0], true) + [lg.apply(a, _atk(a, 1, seq), lg.enemies[0])])
-		_check("half.%s.replay" % tag, _on(replay, 0) == [1.0, 0.5, 1.0, 0.5, 1.0] and _on(replay, 1) == [1.0, 0.5, 1.0, 0.5], replay)
-	# 招式自己多一段（再释放加在同一串里）：只有斩风那一段半伤
+		_check("half.%s.replay" % tag, _on(replay, 0) == [1.0, 0.5, 1.0, 1.0] and _on(replay, 1) == [1.0, 0.5, 1.0], replay)
+	# 招内自带两段：尾击也是整套两段
 	var three := _ratio(w, "zhanfeng", [], 17, func(lg, a): return lg.act(a, _atk(a, 2, false, 2), lg.enemies[0]))
-	_check("half.three_segments", _on(three, 0) == [1.0, 1.0, 0.5] and _on(three, 1) == [1.0, 1.0, 0.5], three)
+	_check("half.three_segments", _on(three, 0) == [1.0, 1.0, 0.5, 0.5] and _on(three, 1) == [1.0, 1.0, 0.5, 0.5], three)
 	# 不算攻击次数的技能不减
 	var skill := _ratio(w, "zhanfeng", [], 18, func(lg, a):
 		var sk := _atk(a, 2, false, 2)
 		sk.id = 98838
 		return lg.act(a, sk, lg.enemies[0]))
 	_check("half.skill_untouched", skill.size() == 4 and skill.all(func(r): return r[2] == 1.0), skill)
-	# 甚尔四把咒具：多打的末段半伤（不管是不是当前形态的普攻）；释魂刀段数固定不减；万里锁溅射、武器库追击不减
-	XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害；这里测关掉以后逐段半伤
+	# 甚尔四把咒具：没有尾击，攻速只提高整套伤害（25 点和 50 点差 1.25%，只在当前形态的普攻上）
 	for i in 4:
 		var id: int = XToji.MAIN[i]
 		var seen := 0
@@ -187,17 +186,13 @@ func _half_real() -> void:
 			var rows := _ratio(XToji.ACTOR, "zhanfeng", [], sd, func(lg, a): return lg.act(a, XDB.rec("Skills", id), lg.enemies[0]))
 			var v := _on(rows, 0, id)
 			var rest := rows.filter(func(r): return r[1] != 0 or r[0] != id)
-			var want := []
-			for k in v.size():
-				want.append(0.5 if i != 2 and k == v.size() - 1 else 1.0)
 			seen += v.size()
-			if v.size() < 2 or v != want or not rest.all(func(r): return r[2] in [1.0, -1.0]):
+			if v.is_empty() or not v.all(func(x): return x > 0.97 and x < 1.0 if i == 0 else x == 1.0) or not rest.all(func(r): return r[2] == -1.0 or r[2] > 0.97 and r[2] <= 1.0):
 				bad.append([sd, rows])
 		_check("half.toji.%d" % id, bad.is_empty() and seen > 0, bad.slice(0, 2))
 		var tc := _ratio(XToji.ACTOR, "zhanfeng", [_e("combo")], 37, func(lg, a): return lg.act(a, XDB.rec("Skills", id), lg.enemies[0]))
 		_check("half.toji_combo.%d" % id, not tc.is_empty() and tc.all(func(r): return r[2] in [1.0, -1.0]), tc)
-	XTianqiAttackLine.TOJI_WHOLE = true
-	# 渡鸦冥羽吃攻次，每轮 2 段，多打的一轮两段都减（开关两边前面打出的伤害不同，渡鸦这几段的比值会差几个百分点，来源没细查）；云裳双针并行整串翻倍，多打的是后两段
+	# 渡鸦冥羽是技能，不吃攻速；云裳双针并行整串翻倍，多打的是后两段
 	var feather := _ratio(XRaven.ACTOR, "zhanfeng", [], 40, func(lg, a): return lg.act(a, XDB.rec("Skills", XRaven.FEATHER), lg.enemies[0]))
 	var fv := _on(feather, 0, XRaven.FEATHER)
 	var needles := _ratio(XYunshang.ACTOR, "zhanfeng", [], 41, func(lg, a):
@@ -205,4 +200,4 @@ func _half_real() -> void:
 			a.skill_ids.append(XYunshang.DOUBLE)
 		return lg.act(a, _atk(a, 2, false), lg.enemies[0]))
 	_check("half.yunshang_double", _on(needles, 1) == [1.0, 1.0, 0.5, 0.5], needles)
-	_check("half.raven_feather", fv.size() == 4 and fv.slice(0, 2) == [1.0, 1.0] and fv.slice(2).all(func(x): return absf(x - 0.5) < 0.04), feather)
+	_check("half.raven_feather", fv == [1.0, 1.0], feather)

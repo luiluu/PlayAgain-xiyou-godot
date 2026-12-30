@@ -799,9 +799,7 @@ class AffixText:
             if k in a:
                 f['cap'] = num_text(a[k])
         if key == 'lifesteal':
-            dl = _load_opt('damage_ledger.json') or {}
-            cast_cap = dl.get('split_caps', {}).get('affix_defaults', {}).get('lifesteal_per_cast_pct', 20)
-            f['cast_cap'] = num_text(cast_cap)
+            f['later'] = '25'  # T978：同 XTianqiAffixBattle.STEAL_EFF.later
         if 'rate' in a.get('condition', {}):
             f['rate'] = num_text(a['condition']['rate'])
         if 'turns' in a:
@@ -951,7 +949,9 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
         check('抽查 ' + name, got == exp, '%s ≠ %s' % (got, exp))
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
     ls_dt = x.detail('lifesteal', 4, 'perfect')
-    check('吸血写出每段 10% 与单次施放合计 20% 上限', '每段至多回复最大生命的 10%' in ls_dt and '单次施放合计至多回复最大生命的 20%' in ls_dt, ls_dt)
+    check('吸血写出每段 10% 上限、后续段 25%、群体三分之一（T978）', all(w in ls_dt for w in ('至多回复最大生命的 10%', '普攻首段全额', '按 25%', '群体再按三分之一')), ls_dt)
+    for v, w in (('zhan', '战技回响'), ('mo', '魔法回响')):  # T978：再释放拆成两种回响
+        check('回响短行 ' + w, x.line('recast', 4, 'perfect', {'variant': v}).endswith(w + ' +15%'), x.line('recast', 4, 'perfect', {'variant': v}))
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
     check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
@@ -1523,8 +1523,12 @@ def skill_rework_rules(table: dict) -> list:
     al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
     pos = lambda v, hi: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi
     if al is not None:
-        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
-            bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
+        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('ramp_max_pct'), 100)):
+            bad.append('attack_line 的 lianji_pct 要 1～200、ramp_max_pct 要 1～100 的整数')
+        pool = al.get('gear_pool')  # T977 装备池优先级表
+        if not isinstance(pool, list) or not all(isinstance(g, list) and len(g) == 2 and pos(g[1], 200) for g in pool) \
+                or sorted(g[0] for g in pool) != ['bone', 'combo', 'seal', 'trait', 'zhanfeng', 'zhihu']:
+            bad.append('attack_line/gear_pool（T977）要 [[来源, 1～200 整数], …]，trait、combo、zhihu、bone、zhanfeng、seal 各一条：%r' % (pool,))
         rp = al.get('replace', {})
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
@@ -4523,7 +4527,7 @@ def ledger_phase4_rules(table: dict, balance: dict = None) -> list:
                 bad.append('split_caps.def_ignore 无视防御合计上限须为 40%%/杰作 45%%（21②）：%s' % di)
         ad = sc.get('affix_def', {})
         if isinstance(ad, dict):
-            if ad.get('damage_reduction_pct') != 25 or ad.get('element_resist_pct') != 40 or ad.get('hrg_pct') != 15 or ad.get('lifesteal_per_cast_pct') != 20 or ad.get('offense_uncapped') is not True:
+            if ad.get('damage_reduction_pct') != 25 or ad.get('element_resist_pct') != 40 or ad.get('hrg_pct') != 15 or 'lifesteal_per_cast_pct' in ad or ad.get('offense_uncapped') is not True:
                 bad.append('split_caps.affix_def 数值须对齐 v0.16 六.4／九.8：%s' % ad)
         imm = sc.get('immunity_fold', {})
         if isinstance(imm, dict):

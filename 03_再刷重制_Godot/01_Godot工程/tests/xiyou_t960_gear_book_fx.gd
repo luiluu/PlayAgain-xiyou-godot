@@ -274,8 +274,8 @@ func _run() -> void:
 	_check("673+1024 双持流沙冲锋 5 段／狂怒冲锋 10 段", r_ch1.hits == 5 and r_ch2.hits == 10, [r_ch1.hits, r_ch2.hits])
 
 	# 5. 再次释放＋连击＋再释放词条同戴：防无限循环与一回合段数上限
-	var full_recast := [{"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {}}]
-	# 5a) 483 + 484 + 3664 + 必触发再释放词条放 282：282 原版描述含「召唤」不吃词条概率再释放，上限 2 轮 14 段（主放 7 + 483 再放 7）
+	var full_recast := [{"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {"variant": "zhan"}}, {"key": "recast", "tier": 4, "grade": "perfect", "value": 100, "extra": {"variant": "mo"}}]
+	# 5a) 483 + 484 + 3664 + 必触发再释放词条放 282：主放 7 + 483 再放 7 + 词条回响 7，3 轮 21 段（T978 返修 1：说明里有「召唤」二字不再误拦）
 	_equip_only(a, ["weapon:673", "armor:483", "armor:484", "armor:3664"])
 	for eq in a.equips:
 		if eq is Dictionary:
@@ -284,8 +284,8 @@ func _run() -> void:
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap1 := _cast_once(s, a, 282, "0000000000009601")
-	_check("483+484+3664+必触发再释放词条 282 上限 2 轮 14 段（无熔断循环）",
-		r_cap1.actions == 2 and r_cap1.recasts == 1 and r_cap1.hits == 14 and (r_cap1.cb_log as Array).is_empty(),
+	_check("483+484+3664+必触发再释放词条 282 上限 3 轮 21 段（无熔断循环）",
+		r_cap1.actions == 3 and r_cap1.recasts == 2 and r_cap1.hits == 21 and (r_cap1.cb_log as Array).is_empty(),
 		{"acts": r_cap1.actions, "rc": r_cap1.recasts, "hits": r_cap1.hits, "cb": r_cap1.cb_log})
 	# 5b) 1100 + 1578 + 必触发再释放词条放 939：主放 3 + 1100 再放 3 (+30%) + 词条再放 3 (原伤) = 9 段（3 轮）
 	_equip_only(a, ["weapon:1100", "armor:1578"])
@@ -323,7 +323,7 @@ func _run() -> void:
 	_check("491+必触发再释放词条 448 打 2 轮 4 段且 State 39 清干净",
 		r_cap4.actions == 2 and r_cap4.hits == 4 and not bool(r_cap4.state39),
 		{"acts": r_cap4.actions, "hits": r_cap4.hits, "s39": r_cap4.state39})
-	# 5e) 483 + 484 + 3664 + 七印红印连击（seal=hong, extra_hits +1）+ 再释放词条放 282：每轮 2×7=14 段，2 轮共 28 段
+	# 5e) 483 + 484 + 3664 + 七印红印连击（seal=hong, extra_hits +1）+ 再释放词条放 282：T977 起红印不给技能加段，每轮 7 段，3 轮共 21 段
 	_equip_only(a, ["weapon:673", "armor:483", "armor:484", "armor:3664"])
 	var w_qiyin: Dictionary = a.equips[0]
 	w_qiyin["tianqi_affixes"] = full_recast.duplicate(true)
@@ -331,10 +331,10 @@ func _run() -> void:
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap5 := _cast_once(s, a, 282, "0000000000009605")
-	_check("483+484+3664+红印连击+再释放词条 282 上限 2 轮 28 段（无熔断循环）",
-		r_cap5.actions == 2 and r_cap5.recasts == 1 and r_cap5.hits == 28 and (r_cap5.cb_log as Array).is_empty(),
+	_check("483+484+3664+红印连击+再释放词条 282 上限 3 轮 21 段（无熔断循环）",
+		r_cap5.actions == 3 and r_cap5.recasts == 2 and r_cap5.hits == 21 and (r_cap5.cb_log as Array).is_empty(),
 		{"acts": r_cap5.actions, "rc": r_cap5.recasts, "hits": r_cap5.hits, "alive": r_cap5.alive, "blog": r_cap5.b_log})
-	# 5f) 1100 + 1578 + 七印红印连击（extra_hits +1）+ 再释放词条放 939：每轮 2×3=6 段，3 轮共 18 段
+	# 5f) 1100 + 1578 + 七印红印连击（extra_hits +1）+ 再释放词条放 939：每轮 3 段，3 轮共 9 段
 	_equip_only(a, ["weapon:1100", "armor:1578"])
 	var w_qiyin2: Dictionary = a.equips[0]
 	w_qiyin2["tianqi_affixes"] = full_recast.duplicate(true)
@@ -342,8 +342,8 @@ func _run() -> void:
 	a.param_mark_dirty()
 	a.refresh_passive()
 	var r_cap6 := _cast_once(s, a, 939, "0000000000009606")
-	_check("1100+1578+红印连击+再释放词条 939 上限 3 轮 18 段（无熔断循环）",
-		r_cap6.actions == 3 and r_cap6.recasts == 2 and r_cap6.hits == 18 and (r_cap6.cb_log as Array).is_empty(),
+	_check("1100+1578+红印连击+再释放词条 939 上限 3 轮 9 段（无熔断循环）",
+		r_cap6.actions == 3 and r_cap6.recasts == 2 and r_cap6.hits == 9 and (r_cap6.cb_log as Array).is_empty(),
 		{"acts": r_cap6.actions, "rc": r_cap6.recasts, "hits": r_cap6.hits, "alive": r_cap6.alive, "blog": r_cap6.b_log})
 
 	# 6. 五处同数（装备卡、掉落详情、技能面板、自动战斗估伤、实战）

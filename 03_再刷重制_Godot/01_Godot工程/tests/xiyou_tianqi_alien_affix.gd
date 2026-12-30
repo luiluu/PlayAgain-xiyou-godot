@@ -165,6 +165,10 @@ func _venom() -> void:
 	e.remove_state(POISON)
 	XTianqiAffixBattle.after_apply(lg, a, skill, e, {"hp": 0.0, "missed": true})
 	_check("venom_miss", not e.state_ids.has(POISON), e.state_ids)
+	lg._extra_hit = {"u": a, "t": e, "id": 1, "rate": 0.5}
+	XTianqiAffixBattle.after_apply(lg, a, skill, e, {"hp": 10.0})
+	lg._extra_hit = {}
+	_check("venom_tail", not e.state_ids.has(POISON), e.state_ids)  # T977：尾击不带毒
 	a.remove_state(POISON)
 	XTianqiAlienAffix.end_turn(lg)
 	_check("venom_self_renew", a.state_ids.has(POISON) or a.is_dead(), a.state_ids)

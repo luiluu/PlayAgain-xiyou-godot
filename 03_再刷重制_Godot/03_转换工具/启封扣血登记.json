@@ -652,13 +652,21 @@
     "qiyin:star"
    ]
   },
-  "core/tianqi_qiyin_effects.gd::after_apply": {
+  "core/tianqi_qiyin_effects.gd::_per_hit": {
    "kind": "按面板",
-   "n": 4,
+   "n": 2,
    "why": "自己算数直接扣，过一次抗性",
    "mechs": [
     "qiyin:judgment",
     "qiyin:execute"
+   ]
+  },
+  "core/tianqi_qiyin_effects.gd::after_apply": {
+   "kind": "按面板",
+   "n": 2,
+   "why": "自己算数直接扣，过一次抗性",
+   "mechs": [
+    "qiyin:judgment"
    ]
   },
   "core/tianqi_qiyin_effects.gd::begin_action": {

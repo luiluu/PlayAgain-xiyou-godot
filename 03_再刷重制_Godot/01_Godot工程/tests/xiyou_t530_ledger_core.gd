@@ -2,7 +2,7 @@ extends Node
 ## 【小A·T530】天启篇总账改造核心（预算稿 v0.16 五／六.2～4／九.1·7甲·8·9甲·19·21②／附表一二四＋D290＋T529 核 P2-1）：
 ## 1. 九线分池（旧顶 CAP_NINE 由 T687 拆，默认关）＋老装备按来源重建（宝珠／符文之语／强化／法宝／固定残余）＋系别法宝拆记
 ## 2. 词条减伤 −25%／回复 15%／抗性 −40%／再释 20% 先封再并套、回复套只算一套（5%）、守套 −15%（两套 −19%）不折、
-##    自带回 ≤10%、吸血单次施放 20%、随机词条进攻面例外不封（九.8）
+##    自带回 ≤10%、吸血每段 10%×效率、随机词条进攻面例外不封（九.8）
 ## 3. 4 件整系免疫武器（94/2021/2022/2023）折 −30%、固定抗性每系 −30%、限时无敌保留、双系抗并各自一系取大
 ## 4. 旧百分比穿透 4:1 转无视防御 ≤15%（仅牌局开打敌）、无视防御合计上限 40%（杰作无我 45%，含狂妄穿透 21②，不截角色技能自带无视防）、
 ##    固定穿透改文案（help_card／guide）、首领机制免伤不吃穿透（附表二 6 情形＋四格＋西游档）
@@ -238,7 +238,7 @@ func _test_2_affix_caps_and_suits() -> void:
 				_x("damage_reduction", 4, "perfect"),
 				_x("element_resist", 4, "perfect", {"element": "fire"}),
 				_x("hrg", 4, "perfect"),
-				_x("recast", 4, "perfect"),
+				_x("recast", 4, "perfect", {"variant": "zhan"}),
 				_x("skill_damage", 4, "perfect"),
 				_x("element_damage", 4, "perfect", {"element": "fire"}),
 			]})
@@ -252,8 +252,8 @@ func _test_2_affix_caps_and_suits() -> void:
 	XTianqiLedger.UNCAP_ACTIONS = false
 	var p_rc_cap := XTianqiAffixBattle.personal_parts(a)
 	XTianqiLedger.UNCAP_ACTIONS = prev_u_rc
-	_check("t2_affix_recast_cap_20", _near(float(p_rc_cap.p.get("recast", 0.0)), 20.0) and _near(float(p_only.p.get("recast", 0.0)), 120.0),
-		[p_rc_cap.p.get("recast"), p_only.p.get("recast")])
+	_check("t2_affix_recast_cap_20", _near(float(p_rc_cap.p.get("recast:zhan", 0.0)), 20.0) and _near(float(p_only.p.get("recast:zhan", 0.0)), 120.0),
+		[p_rc_cap.p.get("recast:zhan"), p_only.p.get("recast:zhan")])
 	# 进攻面例外（九.8）：8 条四阶极品 skill_damage (8×10=80%) 与 element_damage:fire (8×11=88%) 不封顶
 	var sd_one := float(XTianqiAffixTable.value("skill_damage", 4, "perfect"))
 	var ed_one := float(XTianqiAffixTable.value("element_damage", 4, "perfect"))
@@ -298,7 +298,7 @@ func _test_2_affix_caps_and_suits() -> void:
 		_near(float(p_2reg.suit_hrg), 5.0) and _near(float(p_2reg.p.get("hrg", 0.0)), 20.0),
 		{"affix": p_2reg.affix_hrg, "suit": p_2reg.suit_hrg, "total": p_2reg.p.get("hrg")})
 	XTianqiSuits.reload_template({})
-	# 2b. 吸血单次施放 20%（跨段／跨目标累计封顶；新一次施放重新计 20%）
+	# 2b. 吸血每段单独算（T978）：单体技能第一段 10%，后面的段 25%，不另设整次上限；新一次施放第一段重新全额
 	var ls_eq := {"kind": "weapon", "id": 99120, "wtypeId": 1, "etypeId": 1, "params": [0, 0, 100, 0, 0, 0, 0, 0],
 		"traits": [], "note": "", "meta": {}, "tianqi_affixes": [_x("lifesteal", 4, "perfect")]}
 	_put_equips(a, [ls_eq])
@@ -307,7 +307,7 @@ func _test_2_affix_caps_and_suits() -> void:
 	var sk := _skill(99532, 2, 2, "10000")
 	XTianqiAffixBattle.begin_action(lg, a, sk)
 	var hit_cap := floorf(a.mhp * 0.10)
-	var cast_cap := floorf(a.mhp * 0.20)
+	var later := floorf(a.mhp * 0.025)
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
 	var hp1 := a.hp
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
@@ -322,12 +322,12 @@ func _test_2_affix_caps_and_suits() -> void:
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
 	var hp4 := a.hp
 	XTianqiAffixBattle.end_action(lg, a, sk)
-	_check("t2_lifesteal_per_cast_20",
+	_check("t2_lifesteal_per_seg",
 		_near(hp1 - 1.0, hit_cap)
-		and _near(hp3 - 1.0, cast_cap)
-		and _near(hp3b, hp3)
-		and _near(hp4 - hp3, hit_cap),
-		{"mhp": a.mhp, "hit_cap": hit_cap, "cast_cap": cast_cap, "hps": [hp1, hp2, hp3, hp3b, hp4]})
+		and _near(hp3 - hp1, later * 2.0)
+		and _near(hp3b - hp3, later)
+		and _near(hp4 - hp3b, hit_cap),
+		{"mhp": a.mhp, "hit_cap": hit_cap, "later": later, "hps": [hp1, hp2, hp3, hp3b, hp4]})
 	lg.end_battle(0)
 
 
@@ -704,7 +704,7 @@ func _test_6_combos_1_3_4_5() -> void:
 	# === 搭配 4：双动多段加斩杀（再释放 20%＋回合预算 1 次＋再动＋连击＋免费行动） ===
 	var items_c4 := [{"kind": "weapon", "id": 99650, "wtypeId": 1, "etypeId": 1, "params": [0, 0, 200, 0, 0, 0, 0, 0],
 		"traits": [], "note": "", "meta": {},
-		"tianqi_affixes": [_x("recast", 4, "perfect"), _x("recast", 4, "perfect"), _x("recast", 4, "perfect"), _x("recast", 4, "perfect"),
+		"tianqi_affixes": [_x("recast", 4, "perfect", {"variant": "zhan"}), _x("recast", 4, "perfect", {"variant": "zhan"}), _x("recast", 4, "perfect", {"variant": "zhan"}), _x("recast", 4, "perfect", {"variant": "zhan"}),
 			_x("reaction", 4, "perfect"), _x("combo", 4, "perfect"), _x("lifesteal", 4, "perfect")]}]
 	_put_equips(a, items_c4)
 	XTianqiAffixBattle.start(lg)
@@ -715,7 +715,7 @@ func _test_6_combos_1_3_4_5() -> void:
 	# T826（D463）：回退（UNCAP_ACTIONS=false）保留 20% 封顶与每回合 1 次预算；开启时拆封顶并按单次出手 5 次熔断
 	var prev_u_c4 := XTianqiLedger.UNCAP_ACTIONS
 	XTianqiLedger.UNCAP_ACTIONS = false
-	var c4_recast_pct := float(XTianqiAffixBattle.personal(a).get("recast", 0.0))
+	var c4_recast_pct := float(XTianqiAffixBattle.personal(a).get("recast:zhan", 0.0))
 	var c4_extra1 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
 	var c4_extra2 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
 	XTianqiLedger.UNCAP_ACTIONS = prev_u_c4
@@ -743,7 +743,7 @@ func _test_6_combos_1_3_4_5() -> void:
 		_x("final_damage"), _x("final_damage"), _x("crit_damage"), _x("crit_damage")]
 	var dual2 := [_x("skill_damage"), _x("skill_damage"), _x("skill_damage"), _x("skill_damage"),
 		_x("crit_damage"), _x("crit_damage"), _x("crit_damage"), _x("crit_damage")]
-	var swap_rc := opt.slice(0, 6) + [_x("recast"), _x("lifesteal")]
+	var swap_rc := opt.slice(0, 6) + [_x("recast", 4, "perfect", {"variant": "zhan"}), _x("lifesteal")]
 	var c5_ok := true
 	for cev in [0.0, 0.20, 0.40]:
 		var v_opt: float = eval_build.call(opt, cev)
@@ -881,7 +881,7 @@ func _test_9_self_cap_t528() -> void:
 	_check("t9_self_cap_crit_50_skill_30", _near(float(out.get("crit", 0.0)), 0.20) and _near(float(out.get("skill", 0.0)), 0.15), out)
 
 
-# ---- 10. T530 R2（核查 P1-2）：技能追加施放也走吸血单次 20% 预算（跨段、跨目标），新的一次施放另起 ----
+# ---- 10. T530 R2（核查 P1-2）：技能追加施放的吸血一律按后续段 25%（T978） ----
 func _test_10_follow_cast_lifesteal() -> void:
 	var lg := _logic(true)
 	var a: XActor = lg.actors[0]
@@ -894,7 +894,7 @@ func _test_10_follow_cast_lifesteal() -> void:
 	for i in 5:
 		foes.append(XEnemy.new().setup(1, 3, 100.0))
 	var sk := _skill(99903, 2, 2, "10000")
-	var cast_cap := floorf(a.mhp * 0.20)
+	var later := floorf(a.mhp * 0.025)
 	# 主施放：打 1 段吸到 10%
 	a.hp = 1.0
 	XTianqiAffixBattle.begin_action(lg, a, sk)
@@ -919,9 +919,9 @@ func _test_10_follow_cast_lifesteal() -> void:
 	var hp_next := a.hp
 	fs.depth = int(fs.depth) - 1
 	var hit_cap := floorf(a.mhp * 0.10)
-	_check("t10_follow_cast_lifesteal_capped_20",
-		_near(hp_main - 1.0, hit_cap) and _near(hp_follow - 1.0, cast_cap) and _near(hp_next - 1.0, hit_cap),
-		{"mhp": a.mhp, "main": hp_main, "follow": hp_follow, "next": hp_next, "cast_cap": cast_cap})
+	_check("t10_follow_cast_lifesteal_quarter",
+		_near(hp_main - 1.0, hit_cap) and _near(hp_follow - 1.0, later * 10.0) and _near(hp_next - 1.0, later),
+		{"mhp": a.mhp, "main": hp_main, "follow": hp_follow, "next": hp_next, "later": later})
 	lg.end_battle(0)
 
 
