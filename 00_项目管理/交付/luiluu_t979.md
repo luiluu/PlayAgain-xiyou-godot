@@ -49,8 +49,14 @@
 | `XStatText.show` | 34 处（`grep -rn "XStatText.show(" 03_再刷重制_Godot/01_Godot工程/modes --include='*.gd'`） | 全是画字、折行前的一道，西游档原样返回；结果反复调用不变，整库句子逐条验过 |
 | `XGearQuery.matches` | 1 处 | 检索框；多认旧词和简称，原来搜得到的照样搜得到 |
 | `XBattleScene._log_action` | 2 处 | 加了带默认值的来路参数，不传和原来一样 |
-| `XTianqiStateTip.find_spans` | 3 处 | 只把状态名先过一遍改名再找，没改名的状态结果不变 |
-| `XTianqiAffixText._rule_tail` | 2 处 | 只有写着「随机其一」的回响词条去掉末尾那句，别的词条不变 |
+| `XTianqiStateTip.find_spans` | 2 处 | 只把状态名先过一遍改名再找，没改名的状态结果不变 |
+| `XTianqiAffixText._rule_tail` | 1 处 | 只有写着「随机其一」的回响词条去掉末尾那句，别的词条不变 |
+| `XGearQuery.kinds` | 25 处（`grep -rn "kinds(" …/modes`，含同名的别的函数） | 只把「回响」多认成行动类，原有的词分类不变 |
+| `XSequencePlayer.create` | 1 处 | 多记一个来路字，动作没有来路时是空，画法和原来一样 |
+| `XTianqiAffixBattle.end_action`、`XTianqiQiyinEffects.end_action` | 结算流程里照旧调用 | 只给再放那一次的第一条记录写来路，次数、伤害不动；`xiyou_tianqi_card_cast` 实放对账通过 |
+| `XPower._traits` | 同文件内 | 只有启封的标签文字变，数值不变 |
+
+自检粗数里的 `XTianqiEcho.chance`、`speed_text`、`_play` 的结算没改（`_play` 只在写招名那一行多传来路，另两个是后面加了新函数），调用处不受影响。
 
 ## 文字
 
