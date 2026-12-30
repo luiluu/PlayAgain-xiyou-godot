@@ -735,7 +735,7 @@ static func _run_manager_bulk(host, s: XState, cur_map: int) -> void:
 		for rk in slice:
 			var r: Dictionary = RECIPES[str(rk)]
 			var can_n := max_affordable(s, str(rk), max_cap)
-			var tail := "可炼 %d 份" % can_n if can_n > 0 else "料不够"
+			var tail := "可炼 %d 份" % can_n if can_n > 0 else "材料不足"
 			labels.append("%s（%s，%s）" % [str(r.label), _inputs_text(r), tail])
 			actions.append(["bulk", str(rk)])
 		if keys.size() > per_page:
@@ -745,7 +745,7 @@ static func _run_manager_bulk(host, s: XState, cur_map: int) -> void:
 			else:
 				labels.append("上一页")
 				actions.append(["page", 0])
-		labels.append("算了")
+		labels.append("返回")
 		actions.append([])
 		var pick: int = await host.show_text_with_choices(
 			"", 0,
@@ -774,7 +774,7 @@ static func _run_manager_bulk(host, s: XState, cur_map: int) -> void:
 				]
 			])
 		elif str(res.get("reason", "")) == "short":
-			await host.show_text("", 0, ["\\n<%s>材料不够：%s。" % [MANAGER_NAME, "；".join(res.missing)]])
+			await host.show_text("", 0, ["\\n<%s>材料不足：%s。" % [MANAGER_NAME, "；".join(res.missing)]])
 		elif str(res.get("reason", "")) == "no_empty":
 			await host.show_text("", 0, ["\\n<%s>九座炉子都占着，等空出来再投料吧。" % MANAGER_NAME])
 		return
@@ -857,11 +857,11 @@ static func _pick_batch_and_start(host, s: XState, map_id: int, slot: int, title
 	var avail := max_affordable(s, rk)
 	if avail <= 0:
 		var chk := can_start(s, map_id, slot, rk, 1)
-		await host.show_text("", 0, ["\\n<%s>材料不够：%s。" % [title, "；".join(chk.get("missing", []))]])
+		await host.show_text("", 0, ["\\n<%s>材料不足：%s。" % [title, "；".join(chk.get("missing", []))]])
 		return false
 	var dur := int(r.duration)
 	var out_cnt := int(r.output.count)
-	var opt5 := "投 5 份（约 %s）" % _fmt_time(5 * dur) if avail >= 5 else "投 5 份（料不够）"
+	var opt5 := "投 5 份（约 %s）" % _fmt_time(5 * dur) if avail >= 5 else "投 5 份（材料不足）"
 	var labels := [
 		"投 1 份（约 %s）" % _fmt_time(dur),
 		opt5,
@@ -889,7 +889,7 @@ static func _pick_batch_and_start(host, s: XState, map_id: int, slot: int, title
 				]
 			])
 	elif str(res.get("reason", "")) == "short":
-		await host.show_text("", 0, ["\\n<%s>材料不够：%s。" % [title, "；".join(res.missing)]])
+		await host.show_text("", 0, ["\\n<%s>材料不足：%s。" % [title, "；".join(res.missing)]])
 	return false
 
 
@@ -903,7 +903,7 @@ static func _run_active_slot(host, s: XState, map_id: int, slot: int, title: Str
 		var pick: int = await host.show_text_with_choices(
 			"", 0,
 			["\\n<%s>%d 份「%s」（共 %d 件）全部炼好了。" % [title, rdy, out_name, rdy * out_cnt]],
-			["开炉收货", "先留着"], 1
+			["开炉收货", "暂存炉中"], 1
 		)
 		if pick == 0:
 			await _do_collect_msg(host, s, map_id, slot, title)

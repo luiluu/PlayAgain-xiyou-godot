@@ -153,7 +153,7 @@
   {
    "key": "element_damage",
    "line": "{element}伤害 +{v}%",
-   "detail": "{element}伤害 +{v}%，同系相加；不带穿透。获得时从{elements}里随机定一系。"
+   "detail": "{element}伤害 +{v}%，同系相加；不带穿透。获得时自{elements}随机其一。"
   },
   {
    "key": "lifesteal",
@@ -162,7 +162,7 @@
   },
   {
    "key": "damage_reduction",
-   "line": "减伤 +{v}%",
+   "line": "承伤 −{v}%",
    "detail": "承伤 −{v}%。"
   },
   {
@@ -188,7 +188,7 @@
   {
    "key": "target_rate",
    "line": "{variant}：被选为目标的概率 {sign}{v}%",
-   "detail": "{variant}：被敌人选为目标的概率 {sign}{v}%。获得时{variants}两种随机一种。"
+   "detail": "{variant}：被敌人选为目标的概率 {sign}{v}%。获得时{variants}随机其一。"
   },
   {
    "key": "skill_cost",
@@ -208,12 +208,12 @@
   {
    "key": "drop_rate",
    "line": "掉落率 +{v}%",
-   "detail": "掉落率 +{v}%。全队相加，助力位身上的也算。"
+   "detail": "掉落率 +{v}%。全队相加（含助力位）。"
   },
   {
    "key": "exp_gold",
    "line": "经验、精魂 +{v}%",
-   "detail": "战斗获得的经验、精魂 +{v}%。全队相加，助力位身上的也算。"
+   "detail": "战斗获得的经验、精魂 +{v}%。全队相加（含助力位）。"
   },
   {
    "key": "initial_tp",
@@ -273,7 +273,7 @@
   {
    "key": "combo",
    "line": "攻击速度 +{v}00%",
-   "detail": "攻击速度 +{v}00%：仅对主动普攻、替换普攻生效；固定值，不分品阶、无成色；装备来源至多 +100%。"
+   "detail": "攻击速度 +{v}00%：仅对主动普攻、替换普攻生效；固定值，不分品阶、无成色；装备来源上限 +100%。"
   },
   {
    "key": "reaction",
@@ -323,15 +323,15 @@
   {
    "key": "aura_versatile",
    "line": "八项属性 +{v}%",
-   "detail": "全队最大生命、最大魔法、物攻、物抗、魔攻、魔抗、敏捷、幸运 +{v}%。"
+   "detail": "全队最大生命、最大魔法、物攻、物抗、魔攻、魔抗、行动速度、幸运 +{v}%。"
   }
  ],
  "skill_level": {
   "_note": "T873 技能等级词条（默认关）。{who} 角色名、{skill} 招名、{top} 最高等级。unlearned 只在显示时补，不写死进装备。",
   "key": "skill_level",
   "line": "{who}·{skill} 等级 +{v}",
-  "unlearned": "（学会后生效）",
-  "detail": "仅{who}的此技能生效，最高 {top} 级；未习得暂不生效，他人穿戴无效。",
+  "unlearned": "（习得后生效）",
+  "detail": "仅{who}此技能生效（上限 {top} 级）；未习得暂不生效，他人装备无效。",
   "any_who": "队中随机角色",
   "any_skill": "某技能"
  }

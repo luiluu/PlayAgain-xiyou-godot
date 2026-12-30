@@ -136,7 +136,7 @@ func _cards(s: XState) -> void:
 	a.read_touch()
 	var pct := roundi(XTianqiAttackLine.speed(a, sk) / 100.0)
 	var row := XTianqiAttackLine.card_rows(a, sk)
-	_check("attack_row", pct == 200 and row.size() == 1 and str(row[0][0]) == "普攻 2 套", [pct, row])
+	_check("attack_row", pct == 200 and row.size() == 1 and str(row[0][0]) == "普攻 2 次", [pct, row])
 	var hit: Dictionary = {}
 	for id in range(1, 400):
 		if hit.is_empty() and XTianqiEcho.kind_of(XDB.rec("Skills", id)) == "zhan" and not a.is_attack(XDB.rec("Skills", id)):

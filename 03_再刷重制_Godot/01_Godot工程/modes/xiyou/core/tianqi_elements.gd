@@ -1302,7 +1302,7 @@ static func hud_floor_line(s: XState) -> String:
 	var f := XDungeon.map_floor(s.map_id)
 	if f < 1 or f > 33:
 		return ""
-	return "  %d层%s" % [f, format_profile_line(floor_deck(s, f))]
+	return "  %d 层%s" % [f, format_profile_line(floor_deck(s, f))]
 
 
 static func transfer_floor_line(s: XState, target_map_id: int) -> String:

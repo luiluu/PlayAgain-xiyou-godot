@@ -365,7 +365,7 @@ static func stat_row(k: String, v: float) -> Array:
 		return ["特性", "×" + _n(v)]
 	var sub := k.get_slice(":", 1) if k.contains(":") else ""
 	match k.get_slice(":", 0):
-		"tpmax": return ["怒气", "TP 上限 " + _signed(v)]
+		"tpmax": return ["TP", "TP 上限 " + _signed(v)]
 		"eln": return ["治疗", "每次 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
 		"rate": return ["承伤", "%s %s" % ["所有元素" if sub == "all" else "所有伤害" if sub == "dmg" else _element(int(sub)), _pct(v - 1.0)]]
 		"imm": return ["免疫", str(XDB.rec("States", int(sub)).get("name", ""))]
@@ -890,7 +890,7 @@ static func push_rows(note: String, traits: Array = []) -> Array:
 					if who == "自身":
 						lbl = "暴击"
 					else:  # 挂钩在目标身上：要目标自己暴击才触发，状态也落在目标自己身上（XStateEffects 的 establish 只跑攻击者自己的状态）
-						who = "目标下次暴击时，给它自己"
+						who = "目标下次暴击时自身"
 						is_self = false
 						to_enemy = true
 			var eff := state_effect(st, is_self, to_enemy)
@@ -1109,23 +1109,23 @@ static func _state_dot_text(st: Dictionary, boss_cap := false, who := false) -> 
 		var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
 		if who and dot_e.get("new", {}).has("base"):  # 只有打头的底数换成百分比，后面照公式
 			var rest := _dot_who(_rx("^\\s*[\\d.]+").sub(expr, "", false))
-			return "每回合受到生命上限 %d%%%s 持续伤害%s" % [pct, " " + rest if rest != "" else "", cap_suffix]
+			return "回合末受最大生命 %d%%%s 持续伤害%s" % [pct, " " + rest if rest != "" else "", cap_suffix]
 		if dot_e.get("new", {}).has("base") and m_mat != null:
-			return "每回合受到生命上限 %d%% + 魔攻 ×%s 持续伤害%s" % [pct, m_mat.get_string(1), cap_suffix]
+			return "回合末受最大生命 %d%% + 魔攻 ×%s 持续伤害%s" % [pct, m_mat.get_string(1), cap_suffix]
 		if pct > 0:
-			return "每回合受到生命上限 %d%% 持续伤害%s" % [pct, cap_suffix]
+			return "回合末受最大生命 %d%% 持续伤害%s" % [pct, cap_suffix]
 	var m_bmhp := _rx("(?i)^b\\.mhp\\s*\\*\\s*(\\d+(?:\\.\\d+)?)$").search(expr)
 	if m_bmhp != null:
-		return "每回合受到最大生命 %s%% 持续伤害%s" % [_n(float(m_bmhp.get_string(1)) * 100.0), cap_suffix]
+		return "回合末受最大生命 %s%% 持续伤害%s" % [_n(float(m_bmhp.get_string(1)) * 100.0), cap_suffix]
 	var m_amhp := _rx("(?i)^a\\.mhp\\s*\\*\\s*(\\d+(?:\\.\\d+)?)$").search(expr) if who else null
 	if m_amhp != null:
-		return "每回合受到施加者最大生命 %s%% 持续伤害%s" % [_n(float(m_amhp.get_string(1)) * 100.0), cap_suffix]
+		return "回合末受施加者最大生命 %s%% 持续伤害%s" % [_n(float(m_amhp.get_string(1)) * 100.0), cap_suffix]
 	var body := _dot_who(expr) if who else _humanize_state_formula(expr)
 	if body == "":
 		return ""
 	if body.contains("−") or body.contains("("):
-		return "每回合受到「%s」持续伤害%s" % [body, cap_suffix]
-	return "每回合受到%s持续伤害%s" % [" %s " % body if _rx("^[\\x{4e00}-\\x{9fff}]").search(body) == null else body + " ", cap_suffix]
+		return "回合末受「%s」持续伤害%s" % [body, cap_suffix]
+	return "回合末受%s持续伤害%s" % [" %s " % body if _rx("^[\\x{4e00}-\\x{9fff}]").search(body) == null else body + " ", cap_suffix]
 
 
 static func _dot_who(expr: String) -> String:
@@ -1210,15 +1210,18 @@ static func _fmt_param_group(vals: Dictionary, is_pct: bool) -> Array:
 static var STATE_FX_ONE := true
 ## 说明里的这几句实算读不出（脚本、条件、次数），实战确有，原样补在后面：状态号 → 正则（写哪段取哪段）
 const STATE_NOTE_KEEP := {
-	10: ["受到伤害醒来"], 107: ["受到伤害醒来"], 2507: ["受到伤害醒来"], 1119: ["受到伤害小概率醒来"], 1129: ["受到伤害小概率醒来"],
-	119: ["施放后第 2 个回合额外行动 1 次"], 902: ["另回复施加者魔法攻击×10的生命（浮动±20%）"], 1038: ["封印头盔、护甲、裤子和鞋子"], 1045: ["持续5次行动"],
-	1099: ["每场一次"], 1178: ["每场一次"], 1302: ["每有一名存活队友，承伤 −4%（最多 −13%）", "抢先出手"], 1828: ["反弹受到伤害的30%（首领减半）"],
-	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%", "持续 2 整回合"], 2680: ["本回合没有剩余充能", "只能防御"],
-	2560: ["触发一次"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于一半时伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
+	10: ["受到伤害醒来|受击解除"], 107: ["受到伤害醒来|受击解除"], 2507: ["受到伤害醒来|受击解除"], 1119: ["受到伤害小概率醒来"], 1129: ["受到伤害小概率醒来"],
+	119: ["施放后第 2 (?:个)?回合额外行动 1 次"], 902: ["另回复施加者(?:魔法攻击×10的生命|魔攻 ×10 生命)（浮动 ?±20%）"], 1038: ["封印头盔、护甲、裤子和鞋子"], 1045: ["持续 ?5 ?次行动"],
+	1099: ["每场一次|每场限 1 次"], 1178: ["每场一次|每场限 1 次"], 1302: ["每(?:有一)?名存活队友，承伤 −4%（(?:最多|上限) −13%）", "抢先出手"], 1828: ["反弹(?:受到伤害的30%|所受伤害 30%)（首领减半）"],
+	2567: ["与超级赛亚人形态不叠加"], 2652: ["每个自然回合结束损失最大生命2%|每整回合末损失最大生命 2%", "持续 2 整回合"], 2680: ["本回合没有剩余充能", "只能防御"],
+	2560: ["触发一次"], 10837: ["下次行动后解除"], 2681: ["敌方无法命中"], 2697: ["敌方无法命中"], 2719: ["生命低于(?:一半| 50%) 时，?伤害 \\+30%"], 2733: ["与地、天不叠"], 2770: ["与超级赛亚人形态不叠加"],
 	2771: ["与界王拳、其他形态不叠加"], 2772: ["与界王拳、其他形态不叠加"], 2773: ["与界王拳、其他形态不叠加"], 2774: ["与界王拳、其他形态不叠加", "战斗结束时倒下"],
 }
 ## 只管下一次的：实算写不出「下次」，加在最前面
-const STATE_LEAD := {230: "下次出手：", 973: "下一击：", 10813: "下一击：", 2721: "下一招："}
+const STATE_LEAD := {230: "下次出手：", 973: "下次攻击：", 10813: "下次攻击：", 2721: "下次技能："}
+## 原版备注里截出来的分句，画出来换成现在的写法（T1001；匹配仍认原句）
+const STATE_NOTE_SAY := {"受到伤害醒来": "受击解除", "施放后第 2 个回合": "施放后第 2 回合", "魔法攻击×10的生命（浮动±20%）": "魔攻 ×10 生命（浮动 ±20%）", "持续5次行动": "持续 5 次行动",
+	"每场一次": "每场限 1 次", "每有一名存活队友": "每名存活队友", "（最多 −13%）": "（上限 −13%）", "反弹受到伤害的30%": "反弹所受伤害 30%", "每个自然回合结束损失最大生命2%": "每整回合末损失最大生命 2%", "生命低于一半时伤害": "生命低于 50% 时，伤害"}
 
 
 ## 状态备注上的 <passiveSPBST6/7: −N%>（大海庇护 115、寒霜屏障 285、秋蝉识名 854、真言护盾 963、打不倒我 1021 的减伤）：
@@ -1391,7 +1394,10 @@ static func state_effect(st: Dictionary, self_cap := false, to_enemy := false, h
 	for pat in STATE_NOTE_KEEP.get(id, []):
 		var m := _rx(str(pat)).search(raw)
 		if m != null:
-			out += "，" + _clean(m.get_string())
+			var said := m.get_string()
+			for k in STATE_NOTE_SAY:
+				said = said.replace(k, STATE_NOTE_SAY[k])
+			out += "，" + _clean(said)
 	return str(STATE_LEAD.get(id, "")) + _boss_cap_note(st, out, boss_cap)
 
 
@@ -1464,7 +1470,7 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 						back = "，回复 %s 点生命" % _n(float(step.amount))
 					elif step.has("rate"):
 						back = "，回复 %s%% 生命" % _n(float(step.rate) * 100.0)
-			_add_new(segs, ("受致命伤时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受致命伤时立即复活") + ("一次" if one and not STATE_NOTE_KEEP.get(id, []).has("每场一次") and e.get("steps", []).any(func(x): return str(x.get("do", "")) == "remove_self" or str(x.get("do", "")) == "remove_state" and int(x.get("id", 0)) == id) else "") + back)
+			_add_new(segs, ("受致命伤时 %s%% 概率复活" % _n(below * 100.0) if below > 0.0 and below < 1.0 else "受致命伤时立即复活") + ("（限 1 次）" if one and not STATE_NOTE_KEEP.get(id, []).any(func(p): return str(p).contains("每场")) and e.get("steps", []).any(func(x): return str(x.get("do", "")) == "remove_self" or str(x.get("do", "")) == "remove_state" and int(x.get("id", 0)) == id) else "") + back)
 		elif op == "mul" and str(e.get("phase", "")) == "confirm" and e.has("k"):
 			if not live_row.is_empty() and float(e.k) > 1.0:
 				if not live_done:
@@ -1672,7 +1678,7 @@ static func _template_suit_effect(spec: Dictionary, step: int, tier: int) -> Str
 			var eid := XTianqiAffixBattle.element_id(str(spec.get("element", "")))
 			var en := XTianqiElements.element_name(eid)
 			return "%s伤害 +%s%%" % [en, n] if en != "" else "元素伤害 +%s%%" % n
-		"def_reduce": return "受到伤害 −%s%%" % n
+		"def_reduce": return "承伤 −%s%%" % n
 		"def_hp": return "最大生命 +%s%%" % n
 		"func_cost": return "技能消耗 −%s%%" % n
 		"func_regen": return "每回合回复生命 +%s%%" % n
@@ -2656,7 +2662,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 			var s := str(l)
 			if s.begins_with("特效："):
 				return false
-			if abyss.has("damage_reduction_pct") and s.begins_with("所受伤害"):
+			if abyss.has("damage_reduction_pct") and s.begins_with("承伤 −"):
 				return false
 			if int(abyss.get("attack_times", 0)) > 0 and s.begins_with("攻击速度"):
 				return false
@@ -2706,7 +2712,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var fixed := fixed_fx(obj)
 		own.append_array(fixed.nums)
 		if not abyss.is_empty() and abyss.has("damage_reduction_pct"):
-			own.append({"num": "−%d%%" % int(abyss.damage_reduction_pct), "name": "所受伤害", "spans": name_spans("所受伤害"), "key": "abyss_dr", "group": GROUPS[1]})
+			own.append({"num": "−%d%%" % int(abyss.damage_reduction_pct), "name": "承伤", "spans": name_spans("承伤"), "key": "abyss_dr", "group": GROUPS[1]})
 		var grow := growth_rows(obj)
 		var p := parse(src, lines, st, note, push, not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty(), (sks.raw as Dictionary).merged(both.raw, true), fixed.texts, not grow.is_empty(), bool(sks.when), dead_push)
 		kv.append_array(atk)

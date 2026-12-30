@@ -187,9 +187,9 @@ func _hints() -> void:
 		return
 	match tpl.focus:
 		"card":
-			tpl.set_hint_list([["←→", "换按钮"], ["确定", "按下"], ["取消", "回列表"]])
+			tpl.set_hint_list([["←→", "切换按钮"], ["确定", "确认"], ["取消", "回列表"]])
 		_:
-			tpl.set_hint_list([["↑↓", "换人" if mode == "team" else "换一条"], ["确定", "选择"], ["取消", "离开" if mode == "team" else "返回"]])
+			tpl.set_hint_list([["↑↓", "切换角色" if mode == "team" else "切换词条"], ["确定", "选择"], ["取消", "离开" if mode == "team" else "返回"]])
 
 
 # ---- 右牌 ----

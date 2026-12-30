@@ -391,15 +391,15 @@ func set_guide() -> void:
 					if tq_sets:
 						var chosen := XTianqiOrbSets.active_of(m, s())
 						if not chosen.is_empty() and int(chosen.index) == int(row.index):
-							status = "%d件 %s（当前生效：%s）" % [int(chosen.pieces), str(chosen.tier), str(chosen.effect)]
+							status = "%d 件 %s（当前生效：%s）" % [int(chosen.pieces), str(chosen.tier), str(chosen.effect)]
 						elif not chosen.is_empty():
-							status = "%d件 %s（未生效，当前生效：%s %d件 %s）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], str(chosen.name), int(chosen.pieces), str(chosen.tier)]
+							status = "%d 件 %s（未生效，当前生效：%s %d 件 %s）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], str(chosen.name), int(chosen.pieces), str(chosen.tier)]
 						else:
-							status = "%d件 %s" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]]
+							status = "%d 件 %s" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]]
 					elif no_dmg:
-						status = "%d件 %s（共鸣效果重做中）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]]
+						status = "%d 件 %s（共鸣效果重做中）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]]
 					else:
-						status = "%d件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0]
+						status = "%d 件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0]
 				lines.append(m.display_name() + "：" + status)
 			choose([{"label": back_label}], func(_r): set_guide(), set_guide, lines, crumb([sets_crumb, str(st.name), "当前配装"])),
 			set_guide, detail_lines,

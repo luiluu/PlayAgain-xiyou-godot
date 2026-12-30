@@ -2141,7 +2141,7 @@ static func _tidy_rows(rows: Array, dmg_txt: String, has_once: bool) -> Array:
 		if t == "" or seen.has(t):
 			continue
 		seen[t] = true
-		if t in ["随机倍率", "半伤"] and (dmg_txt.contains("浮动") or all.has("已按半伤计") or all.has("已按半伤算")):
+		if t in ["随机倍率", "半伤"] and (dmg_txt.contains("浮动") or all.has("已按半伤计") or all.has("已按半伤算") or all.has("已按50%折算")):
 			continue
 		if _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(t) != null and (has_once or all.slice(0, i).any(func(x): return _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(x) != null)):
 			continue

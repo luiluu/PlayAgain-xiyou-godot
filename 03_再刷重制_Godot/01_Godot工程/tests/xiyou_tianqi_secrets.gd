@@ -3,7 +3,7 @@ extends Node
 ## 1) 弱 6 / 强 4 / 超 3 格数上限、占格与豁免判定（功法/通用被动 code 43+44/元素转换/深渊六式 vs 号卷/抽奖被动/主动/血脉/变身/自带）；
 ## 2) 元素转换书首次占 1 格、已学转换书原地替换；
 ## 3) 满格拦截（不消耗物品、弹提示）＋花场钱封印（不退书、腾格、被动与总账 bySource 立即失效）＋启封；
-## 4) 老存档超格迁移（不没收、超出进已封、一次免费自选生效格）＋ flags.tianqi.secrets 真实写盘读档往返与幂等；
+## 4) 老存档超格迁移（不没收、超出进已封）＋ flags.tianqi.secrets 真实写盘读档往返与幂等；
 ## 5) 新旧两套皮肤技能页 UI 展示与封印交互（--out=<目录> 非 headless 时拍 16:9／20:9 截图）；
 ## 6) ENABLED = false 完整回退到旧临时截断；西游档零字段、零变化。
 
@@ -244,7 +244,7 @@ func _test_intercept_and_seal() -> void:
 	var harm_before := float(sup.passive_cache().get("globalHarmRi", 0.0))
 	_check("before_seal_in_by_source", by_before.get("books", {}).get("globalHarmRi", {}).has(book0_key), by_before.get("books", {}).get("globalHarmRi", {}))
 	# 精魂不足被拒
-	var cost := XTianqiSecrets.seal_cost(s, sup)
+	var cost := XTianqiSecrets.seal_cost(s)
 	_check("seal_cost_positive", cost > 0 and cost == XTianqiMoney.price(s, 5.0), cost)
 	s.gold = cost - 1
 	var fail_res := XTianqiSecrets.seal(s, sup, book0_sid)
@@ -307,46 +307,13 @@ func _test_save_and_migration() -> void:
 	_check("legacy_not_confiscated", books.all(func(b): return msup.skill_ids.has(int(b[1]))))
 	_check("legacy_active_clamped_3", XTianqiSecrets.used_slots(msup, migrated) == 3, XTianqiSecrets.used_slots(msup, migrated))
 	_check("legacy_overflow_2_sealed", XTianqiSecrets.sealed_ids(msup, migrated).size() == 2, XTianqiSecrets.sealed_ids(msup, migrated))
-	_check("legacy_free_pick_granted", XTianqiSecrets.has_free_pick(msup, migrated))
-	# 免费自选：免费封印（0 精魂）＋启封另一本＋完成自选后恢复收费
-	migrated.gold = 0
-	var act0 := XTianqiSecrets.active_ids(msup, migrated)[0]
-	var seal0 := XTianqiSecrets.sealed_ids(msup, migrated)[0]
-	var fr := XTianqiSecrets.seal(migrated, msup, act0)
-	_check("legacy_free_seal_zero_cost", bool(fr.get("ok", false)) and int(fr.get("cost", -1)) == 0 and migrated.gold == 0)
-	var ur := XTianqiSecrets.unseal(migrated, msup, seal0)
-	_check("legacy_free_unseal_ok", bool(ur.get("ok", false)) and XTianqiSecrets.used_slots(msup, migrated) == 3)
-	XTianqiSecrets.finish_free_pick(migrated, msup)
-	_check("legacy_finish_free_restores_cost", not XTianqiSecrets.has_free_pick(msup, migrated) and XTianqiSecrets.seal_cost(migrated, msup) > 0)
+	# T1001：超格收进已封后不给免费封印期（启封没有旧存档）
+	_check("legacy_seal_still_costs", XTianqiSecrets.seal_cost(migrated) > 0)
 	# 再次读档幂等
 	kit.save()
 	var m2 := kit.reload()
 	var msup2 := m2.actor(lsup.actor_id)
-	_check("legacy_reload_idempotent", XTianqiSecrets.active_ids(msup2, m2) == XTianqiSecrets.active_ids(msup, migrated) and XTianqiSecrets.sealed_ids(msup2, m2) == XTianqiSecrets.sealed_ids(msup, migrated) and not XTianqiSecrets.has_free_pick(msup2, m2))
-	# P2-1：二次超格读档不再重复赠送 free_pick（migrated 只给一次）
-	XTianqiSecrets.ENABLED = false
-	var extra_book: Array = _pick_gongfa_items(6)[5]
-	msup2.learn_skill(int(extra_book[1]))
-	XTianqiSecrets.ENABLED = true
-	kit.save()
-	var m3 := kit.reload()
-	var msup3 := m3.actor(lsup.actor_id)
-	_check("p2_1_second_overflow_no_repeat_free_pick", XTianqiSecrets.used_slots(msup3, m3) == 3 and not XTianqiSecrets.has_free_pick(msup3, m3), [XTianqiSecrets.used_slots(msup3, m3), XTianqiSecrets.has_free_pick(msup3, m3)])
-	# P2-1：进入下一场战斗自动结束免费封印期
-	var bs := Kit.new_game()
-	var bsup := _find_actor_by_tier(bs, XTier.SUPER)
-	bs.party = [bsup.actor_id]
-	bs.battle_slots = [bsup.actor_id]
-	XTianqiSecrets.ENABLED = false
-	for i in range(5):
-		bsup.learn_skill(int(books[i][1]))
-	XTianqiSecrets.ENABLED = true
-	XTianqiSecrets.migrate_after_load(bs)
-	var before_battle_free := XTianqiSecrets.has_free_pick(bsup, bs)
-	var blogic := XBattleLogic.new()
-	blogic.setup(1, bs)
-	_check("p2_1_free_pick_auto_ends_on_battle_start", before_battle_free and not XTianqiSecrets.has_free_pick(bsup, bs) and XTianqiSecrets.seal_cost(bs, bsup) > 0)
-
+	_check("legacy_reload_idempotent", XTianqiSecrets.active_ids(msup2, m2) == XTianqiSecrets.active_ids(msup, migrated) and XTianqiSecrets.sealed_ids(msup2, m2) == XTianqiSecrets.sealed_ids(msup, migrated))
 	# 4d) 西游档：零字段、零拦截、读写往返零变化
 	var xiyou := XState.new_game(1, 1, [])
 	XState.current = xiyou
@@ -429,28 +396,26 @@ func _test_ui_both_skins() -> void:
 	_check("new_skin_built", page1.skin != null)
 	_check("new_skin_gongfa_tab", _open_gongfa_tab(page1))
 	await _frames(3)
-	_check("new_skin_list_title_has_slots", page1.skin.list_title.contains("秘籍格 3 / 3") and page1.skin.list_title.contains("已封 2") and page1.skin.list_title.contains("旧档补偿：免费封印中"), page1.skin.list_title)
+	_check("new_skin_list_title_has_slots", page1.skin.list_title.contains("秘籍格 3 / 3") and page1.skin.list_title.contains("已封 2") and not page1.skin.list_title.contains("免费"), page1.skin.list_title)
 	_check("new_skin_entries_include_sealed", page1.entries().size() >= 5 and page1.entries().any(func(sk): return XTianqiSecrets.is_entry_sealed(sk)), page1.entries().size())
-	_check("new_skin_card_has_seal_btn", page1.skin._card_actions.size() >= 2 and str(page1.skin._card_actions[0].get("action", "")) == "seal" and str(page1.skin._card_actions[1].get("text", "")) == "结束免费期", page1.skin._card_actions)
+	_check("new_skin_card_has_seal_btn", page1.skin._card_actions.size() == 1 and str(page1.skin._card_actions[0].get("action", "")) == "seal", page1.skin._card_actions)
 	# 文字审 P3：新皮肤列表行尾不塞长原因挤名字，改为底栏提示；徽标新旧统一「占格/已封」
 	var first_row: Dictionary = page1.skin.list.items[0] if not page1.skin.list.items.is_empty() else {}
 	var meta_act := XTianqiSecrets.ui_row_meta(a1, page1.entries()[0], d1.state)
-	_check("text_review_badge_and_no_row_squeeze", str(meta_act.get("badge", "")) == "占格" and str(meta_act.get("old_badge", "")) == "[占格]" and not first_row.has("reason") and XTianqiSecrets.ui_accept_hint(a1, page1.current(), d1.state) == "免费封印", [meta_act, first_row])
+	_check("text_review_badge_and_no_row_squeeze", str(meta_act.get("badge", "")) == "占格" and str(meta_act.get("old_badge", "")) == "[占格]" and not first_row.has("reason") and XTianqiSecrets.ui_accept_hint(a1, page1.current(), d1.state) == "封印", [meta_act, first_row])
 	await _shots_pair("new_skin_secrets_list")
-	# 打开封印确认弹窗（免费补偿）
+	# 打开封印确认弹窗
 	page1.ok()
 	await _frames(3)
-	_check("new_skin_confirm_open", page1.mode == "secret_confirm" and page1.skin.confirm_dlg != null and str(page1.secret_spec.get("body", "")).contains("旧存档") and str(page1.secret_spec.get("body", "")).contains("结束免费期"))
+	_check("new_skin_confirm_open", page1.mode == "secret_confirm" and page1.skin.confirm_dlg != null and str(page1.secret_spec.get("body", "")).contains("需花费"))
 	await _shots_pair("new_skin_secrets_confirm")
-	# 确认免费封印
+	# 确认封印
 	page1.confirm_secret_choice(0)
 	await _frames(2)
 	_check("new_skin_sealed_via_ui", XTianqiSecrets.used_slots(a1, d1.state) == 2 and page1.mode == "list")
-	# P2-1：改完离开技能页后自动结束免费封印期
 	page1.cancel()
 	page1.cancel()
 	await _frames(2)
-	_check("p2_1_free_pick_auto_ends_on_skill_page_close", not XTianqiSecrets.has_free_pick(a1, d1.state) and XTianqiSecrets.seal_cost(d1.state, a1) > 0)
 	page1.queue_free()
 	await _frames(3)
 	await _clear_toasts()
@@ -459,7 +424,6 @@ func _test_ui_both_skins() -> void:
 	XUiSkin.ENABLED = false
 	var d2 := _setup_ui_state()
 	var a2: XActor = d2.actor
-	XTianqiSecrets.finish_free_pick(d2.state, a2)  # 旧皮肤展示花钱封印
 	var page2 := XSkillScene.new()
 	add_child(page2)
 	await _frames(3)
@@ -685,17 +649,12 @@ func _test_t473_runtime_tier_and_migration() -> void:
 		and XTianqiSecrets.active_ids(r_l2, loaded).size() == 4 \
 		and XTianqiSecrets.sealed_ids(r_l2, loaded).size() == 2 \
 		and XTianqiSecrets.active_ids(r_l22, loaded).size() == 4 \
-		and XTianqiSecrets.sealed_ids(r_l22, loaded).size() == 2 \
-		and XTianqiSecrets.has_free_pick(r_l95, loaded) \
-		and XTianqiSecrets.has_free_pick(r_l2, loaded) \
-		and XTianqiSecrets.has_free_pick(r_l22, loaded)
-	# 结束免费期后二次读档幂等：不丢书、不重复赠免费期
-	XTianqiSecrets.finish_free_pick(loaded, r_l95)
+		and XTianqiSecrets.sealed_ids(r_l22, loaded).size() == 2
+	# 二次读档幂等：不丢书
 	var loaded2 := XState.from_dict(loaded.to_dict())
 	XState.current = loaded2
 	var idempotent := XTianqiSecrets.active_ids(loaded2.actor(95), loaded2).size() == 3 \
-		and XTianqiSecrets.sealed_ids(loaded2.actor(95), loaded2).size() == 1 \
-		and not XTianqiSecrets.has_free_pick(loaded2.actor(95), loaded2)
+		and XTianqiSecrets.sealed_ids(loaded2.actor(95), loaded2).size() == 1
 	_check("t473_legacy_overflow_95_2_22_no_loss", all_kept and slots_clamped and idempotent, {
 		"all_kept": all_kept, "slots_clamped": slots_clamped, "idempotent": idempotent,
 		"act95": XTianqiSecrets.active_ids(r_l95, loaded).size(),
@@ -804,14 +763,11 @@ func _test_t475_difficulty_secret_cap() -> void:
 		and XTianqiSecrets.active_ids(lsu, low_s).size() == 3 and XTianqiSecrets.sealed_ids(lsu, low_s).size() == 3
 	var sealed_inactive := XTianqiSecrets.sealed_ids(lsu, low_s).all(func(sid):
 		return not lsu.skills().any(func(sk): return int(sk.get("id", 0)) == sid))
-	var free_granted := XTianqiSecrets.has_free_pick(lw, low_s) and XTianqiSecrets.has_free_pick(lst, low_s) and XTianqiSecrets.has_free_pick(lsu, low_s)
-	# 结束免费期再存读档幂等；若再切回炼狱（超强 5 格），已封的书仍在且可免费启封至 5 格
-	XTianqiSecrets.finish_free_pick(low_s, lsu)
+	# 再存读档幂等；若再切回炼狱（超强 5 格），已封的书仍在且可启封至 5 格
 	var low_rt := kit.roundtrip()
 	var lsu_rt := low_rt.actor(hsu.actor_id)
 	var rt_idempotent := XTianqiSecrets.active_ids(lsu_rt, low_rt).size() == 3 \
-		and XTianqiSecrets.sealed_ids(lsu_rt, low_rt).size() == 3 \
-		and not XTianqiSecrets.has_free_pick(lsu_rt, low_rt)
+		and XTianqiSecrets.sealed_ids(lsu_rt, low_rt).size() == 3
 	low_rt.flags.tianqi["difficulty"] = "lianyu"
 	var unseal_sids := XTianqiSecrets.sealed_ids(lsu_rt, low_rt)
 	var u1 := XTianqiSecrets.unseal(low_rt, lsu_rt, unseal_sids[0])
@@ -826,8 +782,8 @@ func _test_t475_difficulty_secret_cap() -> void:
 		and XTianqiSecrets.sealed_ids(lsu_rt, low_rt).size() == 2 \
 		and bsu.all(func(id): return lsu_rt.skill_ids.has(id))
 	_check("t475_downgrade_overflow_seal_and_migration",
-		no_loss and clamped_643 and sealed_inactive and free_granted and rt_idempotent and back_high_ok and runtime_clamp_ok,
-		{"no_loss": no_loss, "clamped": clamped_643, "sealed_inactive": sealed_inactive, "free": free_granted,
+		no_loss and clamped_643 and sealed_inactive and rt_idempotent and back_high_ok and runtime_clamp_ok,
+		{"no_loss": no_loss, "clamped": clamped_643, "sealed_inactive": sealed_inactive, 
 		 "rt_idem": rt_idempotent, "back_high": back_high_ok, "rt_clamp": runtime_clamp_ok})
 
 	# 11c) 功法页 UI 显示当前难度格数，满格提示文案随之对（炼狱超强 5 格 + 证道弱者 9 格）

@@ -52,7 +52,7 @@ const SHOP_ITEMS := [
 	{"key": "weapon:4101", "kind": "weapon", "base": XXmas.WEAPON_TREE, "name": "天灾圣诞树",
 		"slot": "武器", "etype": 1, "req_level": 70, "quality": 8, "price": 300, "limit": 1,
 		"art": "icon_calamity_tree.png",
-		"desc": "70 级不朽武器。挂灯满三盏引爆全体自然／寒冰伤害，并将穿戴者伤害与其余装备属性增伤同化为自然／寒冰（不可与圣诞老人的礼物袋同时装备）。"},
+		"desc": "70 级不朽武器。挂灯满三盏引爆全体自然／寒冰伤害，并将穿戴者伤害与其余装备属性增伤同化为自然／寒冰（不可与「圣诞老人的礼物袋」同时装备）。"},
 	{"key": "weapon:4102", "kind": "weapon", "base": XXmas.WEAPON_GIFT_BAG, "name": "圣诞老人的礼物袋",
 		"slot": "武器", "etype": 1, "req_level": 50, "quality": 6, "price": 120, "limit": 1,
 		"art": "icon_santa_sack.png",
@@ -92,11 +92,11 @@ const SHOP_ITEMS := [
 	{"key": "armor:8209", "kind": "armor", "base": XXmas.ARMOR_GINGERBREAD, "name": "姜饼人",
 		"slot": "灵兽", "etype": 18, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "icon_gingerbread_companion.png",
-		"desc": "50 级传说灵兽。回合结束时随机为一名受伤队员回复生命；穿戴者倒下后下回合以 30% 生命复活（每场战斗一次）。"},
+		"desc": "50 级传说灵兽。回合末随机为 1 名受伤队友回复生命；倒下后下回合以 30% 生命复活（每场限 1 次）。"},
 	{"key": "armor:8210", "kind": "armor", "base": XXmas.ARMOR_HOLLY_CROWN, "name": "枯冬青花冠",
 		"slot": "护符", "etype": 11, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "icon_withered_holly_crown.png",
-		"desc": "50 级传说护符。生命越低，攻击越高。"},
+		"desc": "50 级传说护符。按自身已损生命比例提升攻击。"},
 ]
 
 ## 特别礼物与合成产物元数据（供回退实例化与美术接口定位）
@@ -104,7 +104,7 @@ const SPECIAL_GEAR_META := {
 	"armor:8215": {"kind": "armor", "base": XXmas.ARMOR_MOUNT_SPIRIT, "name": "圣冬雪夜灵影",
 		"slot": "坐骑", "etype": 16, "atype": 11, "req_level": 0, "quality": 15,
 		"art": "icon_winter_night_spirit.png",
-		"desc": "神话坐骑。由圣诞老人的雪橇与圣冬麋鹿王合成，必带三条不重复随机混沌神话特效；穿戴者必定先手，每回合我方全队先于敌方行动。"},
+		"desc": "神话坐骑。由圣诞老人的雪橇与圣冬麋鹿王合成，必带 3 条不重复混沌神话特效；自身必定先手，每回合我方全队先于敌方行动。"},
 	"armor:8216": {"kind": "armor", "base": XXmas.ARMOR_STOCKING, "name": "圣诞老人的红袜子",
 		"slot": "神武", "etype": 17, "atype": 12, "req_level": 0, "quality": 8,
 		"art": "icon_santa_stocking.png",

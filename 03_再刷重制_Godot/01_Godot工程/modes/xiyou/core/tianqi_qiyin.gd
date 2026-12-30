@@ -379,7 +379,7 @@ static func _ask_offering(host, s: XState, key: String):
 	var can_shards := shards(s) >= cost
 	if not can_shards and weapons.is_empty() and kept == "":
 		return {}
-	var opts := ["不献"]
+	var opts := ["不献祭"]
 	if can_shards:
 		opts.append("献祭印屑 %d，指定首件部位" % cost)
 	if not weapons.is_empty():

@@ -134,21 +134,21 @@ static func effect(a, skill_id: int) -> String:
 		"opener":
 			return "首段伤害 +%s" % _pct(c.opener)
 		"practice":
-			return "每次施放伤害 +%s，上限 +%s" % [_pct(c.practice.step), _pct(c.practice.cap)]
+			return "每次施放伤害 +%s（上限 +%s）" % [_pct(c.practice.step), _pct(c.practice.cap)]
 		"overheal":
-			return "溢出治疗转护盾，上限生命 %s" % _pct(c.overheal_shield)
+			return "治疗溢出转为护盾（上限最大生命 %s）" % _pct(c.overheal_shield)
 		"extend":
-			return "增益多持续 %d 回合" % int(c.extend_turns)
+			return "增益持续 +%d 回合" % int(c.extend_turns)
 		"shield_turns":
-			return "护盾多持续 %d 回合" % int(c.shield.turns)
+			return "护盾持续 +%d 回合" % int(c.shield.turns)
 		"shield_amount":
-			return "护盾量再 +%s" % _pct(c.shield.top)
+			return "护盾量 +%s" % _pct(c.shield.top)
 		"pairs":
 			return "额外计入 %d 对，不超原上限" % int(c.pairs[str(skill_id)])
 		"cooldown":
 			return "冷却缩短 %d 回合" % int(c.cooldown[str(skill_id)])
 	var save := XTianqiSkillPeak.top_saving(a, XDB.rec("Skills", skill_id))
-	return "消耗再减 %s" % _pct(save) if save > 0.0 else ""
+	return "技能消耗 −%s" % _pct(save) if save > 0.0 else ""
 
 
 # ---- 到了 13 级：技能名前的「极限·」（只在显示时加，数据里的名字不动） ----

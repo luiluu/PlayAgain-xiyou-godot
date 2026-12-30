@@ -5,7 +5,7 @@ extends RefCounted
 
 const LABELS := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
 const XPARAM := ["命中率", "闪避率", "暴击率", "暴击闪避", "魔法闪避", "魔法反射", "反击率", "生命再生", "魔法再生", "TP 回复"]
-const SPARAM := ["被锁定率", "防御效果", "恢复效果", "药理知识", "魔法消耗", "怒气充能", "物理承伤", "魔法承伤", "地形承伤", "经验获得"]
+const SPARAM := ["被锁定率", "防御效果", "受疗效果", "药理知识", "魔法消耗", "TP 获取", "物理承伤", "魔法承伤", "地形承伤", "经验获得"]
 const DEBUFF_TYPES := "^(?:减益|异常|削弱|持续伤害|debuff|毒|损伤|疾病|诅咒|暗黑|黑暗|沉默|封印|禁咒|睡眠|眩晕|麻痹|混乱|魅惑|愤怒|破甲|灼伤|冰冷|冰封撕裂)$"
 const BUFF_TYPES := "^(?:增益|强化|加成|buff|祝福|食物|合剂)$"
 const DEBUFF_NAMES := "(诅咒|中毒|剧毒|疾病|睡眠|失明|封印|沉默|眩晕|麻痹|破甲|碎甲|冰冷|致残|灼伤|流血|气伤|虚弱|减益)"
@@ -207,7 +207,7 @@ static func entries(b) -> Array:
 		var turns: int = b.buff_turns[i]
 		var icon := (ICON_BUFF_START + (level - 1) * 8 + i) if level > 0 else (ICON_DEBUFF_START + (-level - 1) * 8 + i)
 		rows.append({"id": "buff%d" % i, "kind": "Buff" if level > 0 else "Debuff", "name": LABELS[i] + ("强化" if level > 0 else "弱化"),
-			"icon": icon, "stack": "%d层" % absi(level), "turns": duration(turns, {"autoRemovalTiming": 2}),
+			"icon": icon, "stack": "%d 层" % absi(level), "turns": duration(turns, {"autoRemovalTiming": 2}),
 			"remaining": float(turns), "description": LABELS[i] + percent(b.param_buff_rate(i) - 1.0)})
 	rows.sort_custom(_before)
 	return rows

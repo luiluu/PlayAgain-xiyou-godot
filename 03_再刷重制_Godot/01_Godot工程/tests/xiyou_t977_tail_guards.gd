@@ -452,4 +452,4 @@ func _text() -> void:
 	_dress(s, a, "")
 	var bare := L.speed_text(a)
 	_dress(s, a, "zhihu", ["lianji"])
-	_check("text.toji", bare == "100%" and L.speed_text(a) == "100%（整套伤害 +10%）", [bare, L.speed_text(a)])
+	_check("text.toji", bare == "100%" and L.speed_text(a) == "100%（伤害 +10%）", [bare, L.speed_text(a)])

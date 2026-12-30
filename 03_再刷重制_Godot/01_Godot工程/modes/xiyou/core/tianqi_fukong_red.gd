@@ -190,7 +190,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		ST_AIRBORNE:
 			r.name = "滞空"
 			r.iconIndex = 622
-			desc = "闪避+25%、暴击伤害+30%，不被反击，受全体招伤害−30%；放出高空俯冲爆破或被控制时结束。"
+			desc = "闪避+25%、暴击伤害+30%，不被反击，群体技能承伤 −30%；施放「高空俯冲爆破」或受控时结束。"
 			r.traits = [{"code": XBattler.TRAIT_XPARAM, "dataId": 1, "value": AIR_EVA}]
 		ST_RED_ACTIVE:
 			r.name = "红光活性"

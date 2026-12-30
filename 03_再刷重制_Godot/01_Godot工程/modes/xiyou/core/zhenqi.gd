@@ -1136,7 +1136,7 @@ static func _trial_end(s: XState) -> Dictionary:
 		if bool(t.get("won", false)) and XTianqiBrand.stand(a):
 			var nxt := {"page": "branch_pick", "id": a.actor_id, "r": XTianqiBrand.realm(a), "from_trial": true} if XTianqiBrandRealm.on(s) and not XTianqiBrandRealm.branches(XTianqiBrand.realm(a)).is_empty() else {"page": "actor", "id": a.actor_id}  # 立境当场选境支（T514）；不染/砥柱/迎劫选完直跳悟道法（T681）
 			return _tell(["\\C[6]%s 的烙印加深至「%s」！\\C[0]" % [a.display_name(), name]], nxt)
-		return _tell(["%s 的烙印未能加深至「%s」。" % [a.display_name(), name], "（挑战心魔的角色须存活至战终）"], {"page": "actor", "id": a.actor_id})
+		return _tell(["%s 的烙印未能加深至「%s」。" % [a.display_name(), name], "（挑战心魔的角色须存活到战斗结束）"], {"page": "actor", "id": a.actor_id})
 	if bool(t.get("won", false)) and breakthrough(s, a):
 		return _tell(["\\C[6]%s 突破至%s！\\C[0]" % [a.display_name(), REALMS[int(t.target)].name]], {"page": "pick", "id": a.actor_id})
 	return _tell(["%s 未能突破。" % a.display_name(), "（突破的角色需活到战斗结束）"], {"page": "actor", "id": a.actor_id})
@@ -1177,7 +1177,7 @@ static func _brand_carve(s: XState, a: XActor, ok: bool) -> Dictionary:
 		return _actor_page(s, a)
 	if not ok:
 		return _ask(["\\C[6]%s\\C[0] 刻印" % a.display_name()] + XTianqiBrand.TEXT_CARVE_WARN,
-			[{"label": "刻印", "next": {"page": "carve", "id": a.actor_id, "ok": true}}, {"label": "再想想", "next": {"page": "actor", "id": a.actor_id}}])
+			[{"label": "刻印", "next": {"page": "carve", "id": a.actor_id, "ok": true}}, {"label": "返回", "next": {"page": "actor", "id": a.actor_id}}])
 	XTianqiBrand.carve(a)
 	return _tell(["\\C[6]%s 刻下了烙印。\\C[0]" % a.display_name()], {"page": "actor", "id": a.actor_id})
 

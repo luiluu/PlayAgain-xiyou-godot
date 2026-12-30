@@ -576,8 +576,8 @@ static func mark_text() -> String:
 
 static func _humanize_formula(expr: String) -> String:
 	var s := expr.replace(" ", "")
-	s = s.replace("a.atk", "物攻").replace("a.mat", "魔攻").replace("a.def", "物防").replace("a.mdf", "魔防")
-	s = s.replace("a.agi", "敏捷").replace("a.luk", "幸运").replace("a.mhp", "生命上限").replace("b.mhp", "目标生命上限")
+	s = s.replace("a.atk", "物攻").replace("a.mat", "魔攻").replace("a.def", "物抗").replace("a.mdf", "魔抗")
+	s = s.replace("a.agi", "行动速度").replace("a.luk", "幸运").replace("a.mhp", "最大生命").replace("b.mhp", "目标最大生命")
 	s = s.replace("*", " ×").replace("+", " ＋ ")
 	return s
 
@@ -585,7 +585,7 @@ static func _humanize_formula(expr: String) -> String:
 ## D514／D515 清洗状态说明：统一简称，数字与单位间留空，去多余空白
 static func _clean_state_text(raw: String) -> String:
 	var t := raw.strip_edges()
-	t = t.replace("物理攻击", "物攻").replace("魔法攻击", "魔攻").replace("物理防御", "物防").replace("魔法防御", "魔防")
+	t = t.replace("物理攻击", "物攻").replace("魔法攻击", "魔攻").replace("物理防御", "物抗").replace("魔法防御", "魔抗")
 	t = _rx("(\\d)\\s*(回合|层|点|次)").sub(t, "$1 $2", true)
 	t = _rx("\\s{2,}").sub(t, " ", true).strip_edges()
 	return t

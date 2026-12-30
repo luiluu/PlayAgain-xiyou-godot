@@ -245,7 +245,7 @@ func _paint_status(c: XMVCanvas) -> void:
 	var c2 := w / 2.0 + pad / 2.0
 	var cw := w / 2.0 - pad
 	var y := 0.0
-	for t in [a.display_name(), "等级:%d" % a.level, "进阶次数:%d" % XAdvance.rank(s, a.actor_id), "最大进阶次数:%d" % XAdvance.max_text(s, a.actor_id)]:
+	for t in [a.display_name(), "等级：%d" % a.level, "进阶次数：%d" % XAdvance.rank(s, a.actor_id), "最大进阶次数：%d" % XAdvance.max_text(s, a.actor_id)]:
 		c.text(t, c2 / 3.0, y, cw)
 		y += LH
 	# 三列：标签 x、行；值在「标签＋两空格」之后
@@ -269,14 +269,14 @@ func _paint_status(c: XMVCanvas) -> void:
 		c.text("已达最大进阶次数", 0, y, cw)
 		return
 	var top_y := y
-	c.text("进阶需求:", 0, y, cw)
+	c.text("进阶需求：", 0, y, cw)
 	y += LH
 	for p in r.items:
 		var item := XDB.rec("Items", int(p[0]))
 		_item_name(c, item, 0, y, cw)
 		c.text("x%d" % int(p[1]), XActorBook.js_width(str(item.get("name", "")) + "      ", XUI.FONT_SIZE), y, cw)
 		y += LH
-	c.text("等级:%d" % int(r.level), 0, y, cw)
+	c.text("等级：%d" % int(r.level), 0, y, cw)
 	y += LH
 	_currency(c, int(r.gold), 0, y, cw * 2)
 	if XTianqiGojoTrial.applies(s, a):
@@ -651,9 +651,9 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---- T307 卡 O：天启篇新界面（版型二名单页）----
 ## 玩家可见新字（待小A 审）
 const T_TITLE := "进阶"
-const T_TOP := "已到顶"
-const T_NOW := "现在的能力"
-const T_LEARN := "进阶后学会"
+const T_TOP := "已达上限"
+const T_NOW := "当前属性"
+const T_LEARN := "进阶习得"
 const T_REQ := "要求"
 const T_LACK := "缺少："
 const T_TRIAL_BTN := "挑战试炼"
@@ -717,7 +717,7 @@ func _skin_yun_choose(i: int) -> void:
 		return
 	if not bool(yun_rows[r].get("enabled", true)):
 		XSound.system(3)
-		XToast.show_text("已锁定的天衣不能用于进阶，请先解锁", true)
+		XToast.show_text("已锁定天衣不可用于进阶，请先解锁", true)
 		return
 	XSound.system(1)
 	_yun_pick(current_actor(), _yun_chosen + [yun_rows[r].item])
@@ -824,7 +824,7 @@ func _skin_sync() -> void:
 		"bottom":
 			h = [["确定", skin_button_text()], ["取消", "返回"]]
 		"yun":
-			h = [["确定", "选这件"], ["取消", "返回"]]
+			h = [["确定", "选择此件"], ["取消", "返回"]]
 		"confirm":
 			h = [["← / →", "切换"], ["确定", "选择"], ["取消", "返回"]]
 	skin.set_hint_list(h)
@@ -881,7 +881,7 @@ func skin_card() -> Dictionary:
 			var locked := bool(yun_rows[r_idx].get("locked", false))
 			var rd := XSkinItemPage.card_data(rec)
 			var need := XYunshangOrders.needed(current_actor()) if current_actor() != null else 0
-			rd.buttons = [{"text": "已锁定，不可消耗" if locked else "选这件（%d/%d）" % [_yun_chosen.size(), need], "primary": true, "disabled": locked}]
+			rd.buttons = [{"text": "已锁定，不可消耗" if locked else "选择此件（%d/%d）" % [_yun_chosen.size(), need], "primary": true, "disabled": locked}]
 			return rd
 	var a := current_actor()
 	if a == null:
