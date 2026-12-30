@@ -109,6 +109,22 @@ def actor_tiers():
     return {int(k): v for k, v in sorted(json.loads(ROSTER.read_text(encoding='utf-8')).items(), key=lambda x: int(x[0]))}
 
 
+def adopt_names(fresh):
+    """新导出的名单先验再换上：空的、档位不认识的不要（刚合并完第一次起 Godot，脚本缓存没建好时会导出 0 人）。换上时报谁进谁出。"""
+    try:
+        new = json.loads(Path(fresh).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        new = None
+    if not isinstance(new, dict) or not new or not all(k.isdigit() and v in ('super', 'strong', 'weak') for k, v in new.items()):
+        print('[重量台子] 导出的名单是空的或档位不对，没有换掉原来的。刚合并过的话再跑一次 names', flush=True)
+        return 1
+    old = json.loads(ROSTER.read_text(encoding='utf-8')) if ROSTER.is_file() else {}
+    diff = sorted((k for k in old.keys() | new.keys() if old.get(k) != new.get(k)), key=int)
+    ROSTER.write_bytes(Path(fresh).read_bytes())
+    print('[重量台子] 全员 %d 人 -> %s；和原来%s' % (len(new), ROSTER.name, '一样' if not diff else '不同：' + '，'.join('%s %s→%s' % (k, old.get(k, '无'), new.get(k, '无')) for k in diff)), flush=True)
+    return 0
+
+
 def abyss6_cases():
     """深渊六式：每人固定吃哪种攻击写在 C 组台子的 ABYSS6_MAIN，招和楼层读数据表。"""
     skills = data_json('general_books.json')['skills']
@@ -456,9 +472,11 @@ def main(argv=None):
         print(md)
         return 0
     if a.cmd == 'names':
-        rc = run_watched(godot_command('A', TIMEOUT_MIN) + ['--names-out=' + str(ROSTER)])
-        print('[重量台子] 全员 %d 人 -> %s' % (len(actor_tiers()), ROSTER.relative_to(ROOT)), flush=True)
-        return rc
+        OUT_ROOT.mkdir(parents=True, exist_ok=True)
+        fresh = OUT_ROOT / 'names_new.json'
+        fresh.unlink(missing_ok=True)
+        rc = run_watched(godot_command('A', TIMEOUT_MIN) + ['--names-out=' + str(fresh)])
+        return rc or adopt_names(fresh)
     return run_local(a.cmd, a) if a.local else run_cloud(a.cmd, a)
 
 

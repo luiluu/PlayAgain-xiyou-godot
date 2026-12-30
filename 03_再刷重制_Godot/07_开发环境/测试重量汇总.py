@@ -351,7 +351,22 @@ def test_roster():
     assert set(ids.values()) == {'super', 'strong', 'weak'} and ids[152] == 'super' and 141 not in ids
     assert set(BENCH.build_manifest()['rows']['A']) == {'actor:%d' % a for a in ids}
     assert '<CodexDisabledActor>' not in (HERE / '重量台子.py').read_text(encoding='utf-8')
-    print('PASS 全员名单单一来源')
+    keep = BENCH.ROSTER
+    with tempfile.TemporaryDirectory() as tmp:  # 空名单、坏档位不许盖掉好的；正常的才换上
+        BENCH.ROSTER = Path(tmp) / 'roster.json'
+        good = keep.read_text(encoding='utf-8')
+        BENCH.ROSTER.write_text(good, encoding='utf-8')
+        fresh = Path(tmp) / 'new.json'
+        try:
+            assert BENCH.adopt_names(fresh) == 1  # 没导出来
+            for bad in ('{}', '[]', '', '{"1": ""}', '{"1": "weak", "x": "weak"}'):
+                fresh.write_text(bad, encoding='utf-8')
+                assert BENCH.adopt_names(fresh) == 1 and BENCH.ROSTER.read_text(encoding='utf-8') == good, bad
+            fresh.write_text('{"1": "weak"}', encoding='utf-8')
+            assert BENCH.adopt_names(fresh) == 0 and BENCH.actor_tiers() == {1: 'weak'}
+        finally:
+            BENCH.ROSTER = keep
+    print('PASS 全员名单单一来源、空名单不盖掉好的')
 
 
 def test_jobs():
