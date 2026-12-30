@@ -12,7 +12,8 @@
   调怪验场.py report <名>   只重出表
 
 缩小范围：--floors 22,31-33  --diffs xunchang,jianxian  --kinds up,lo,w4,ca,co,en  --seeds 1-3  --n 每条场数  --parts 证道下沿分片数
-过线标准照 核查报告/T991_调怪前清账.md 第四节。返回码：0 出齐且全过线，1 出齐但有不过线或报警，2 缺数或坏数（不出结论），124 还在跑。
+过线标准照 核查报告/T991_调怪前清账.md 第四节。返回码：0 出齐且全过线，1 出齐但有不过线或报警，2 缺数或坏数（不出结论），124 还在跑，
+4 加了 --allow-bleed 的对照报告（只标「对照」，不判过没过线）。云端量数.py 自己的返回码照原样带出，其中 3 是本机和云端对不上。
 """
 import argparse
 import csv
@@ -267,7 +268,7 @@ def judge(cells):
         bad = line_fails(c, s)
         split = {k: v for k, v in ((k, line_fails(c, x, False)) for k, x in per.items()) if v}
         if split and not bad:
-            say('seed_split', '合起来过线，种子 %s 单独不过：%s' % ('、'.join(map(str, split)), '；'.join(split[min(split)])))
+            say('seed_split', '合起来达标，种子 %s 单独不过：%s' % ('、'.join(map(str, split)), '；'.join(split[min(split)])))
         need = MIN_LOW_ZD if c['kind'] == 'lo' and c['diff'] == 'zhengdao' and c['f'] >= LOW_FROM else MIN_N[c['kind']]
         short = s['n'] < need or len(per) < 3
         hp = hp_state(s)
@@ -324,13 +325,16 @@ def judge_xinmo(rows):
 
 # ---------- 收数 ----------
 
+CONTROL = 4   # 对照报告的返回码；0～3、124 都有别的意思
+
+
 def bleed_error(freeze, rows, allow=False):
-    """--bleed 是对照用的假掉血：freeze 和每一行都得写着 0 才算正式的数；没写的不知道带没带，也不收。allow＝对照用途，放行不为 0 的"""
-    got = ([freeze.get('bleed')] if freeze is not None else []) + [r.get('bleed') for r in rows]
-    if None in got:
-        return '没写 bleed，分不清是不是对照数，要重量'
+    """--bleed 是对照用的假掉血：freeze 和每一行都得写着数字 0 才算正式的数。allow＝对照用途，只放行不为 0 的；没写的、不是有限数字的一律当坏数"""
+    got = [x.get('bleed') if isinstance(x, dict) else None for x in [freeze, *rows]]
+    if any(type(b) not in (int, float) or not abs(b) < math.inf for b in got):
+        return 'bleed 没写或不是正常数字，分不清是不是对照数，要重量'
     on = sorted({b for b in got if b != 0})
-    return '' if allow or not on else '带着 --bleed=%s，是对照数，不能进正式汇总（对照用途加 --allow-bleed）' % '、'.join('%g' % b for b in on)
+    return '' if allow or not on else '带着 --bleed=%s，是对照数，不能进正式汇总（对照用途加 --allow-bleed）' % '、'.join(map(str, on))
 
 
 def same_freeze(a, b, allow=False):
@@ -363,7 +367,7 @@ def gather(merged, spec, allow_bleed=False):
                 if d.get('cell') != c['cell'] or d.get('seed') != sd:
                     errors.append(tag + '：结果里写的是 %s 种子 %s' % (d.get('cell'), d.get('seed')))
                     continue
-                bad = bleed_error(d['freeze'], d['rows'], allow_bleed)
+                bad = bleed_error(d.get('freeze'), d['rows'], allow_bleed)
                 if bad:
                     errors.append(tag + '：' + bad)
                     continue
@@ -378,15 +382,15 @@ def gather(merged, spec, allow_bleed=False):
 def report(spec, merged, elastic=None, allow_bleed=False):
     got, freeze, errors = gather(merged, spec, allow_bleed)
     for k, rs in (elastic or {}).items():
-        bad = bleed_error(None, rs, allow_bleed)
+        bad = bleed_error({'bleed': 0}, rs, allow_bleed)   # 弹性那份只存了行，freeze 的数存的时候已经并进行里
         if bad:
             errors.append('血量弹性 %s：%s' % (k, bad))
     out = ['# 调怪验场 %s（%s）' % (spec['name'], spec['mode']), '']
     if errors:
         out += ['**缺数或坏数 %d 条，不出结论。**' % len(errors), ''] + ['- ' + e for e in errors[:40]]
-        return '\n'.join(out) + '\n', {'errors': errors}, 2
-    if any(r.get('bleed') for rs in [*got.values(), *(elastic or {}).values()] for r in rs):
-        out += ['**对照用：有的场次带 --bleed 假掉血，结论不作验收。**', '']
+        return '\n'.join(out) + '\n', {'errors': errors, 'bleed': allow_bleed}, 2
+    if allow_bleed:
+        out += ['**对照用（--allow-bleed）：场次可能带假掉血，结论不作验收。**', '']
     if spec['mode'] == 'xinmo':
         rows, alarms = judge_xinmo([r for v in got.values() for r in v])
         out += ['| 通关层 | 场数 | 心魔胜率 | 守层者胜率 | 胜率差 | 输率 | 超时率 |', '|---:|---:|---:|---:|---:|---:|---:|']
@@ -402,9 +406,13 @@ def report(spec, merged, elastic=None, allow_bleed=False):
         for k, e in judge_elastic(cells, elastic or {}).items():
             cells[k]['elastic'] = e
         rows, alarms = judge(list(cells.values()))
+        if allow_bleed:
+            for r in rows:
+                r['verdict'] = '对照'
         failed = [r for r in rows if r['verdict'] not in ('过线', '观测')]
         wait = sum(r['verdict'] == '待判' for r in rows)
         out += ['版本：建档 %s，我方伤害系数 %s，敌人生命系数 %s，代码 %s，数据 %s' % (freeze['kit'], freeze['K'], freeze['enemy_hp_pct'], freeze['code_md5'][:8], freeze['data_md5'][:8]),
+                '共 %d 格，全部标「对照」，不判线；报警 %d 条。' % (len(rows), len(alarms)) if allow_bleed else
                 '共 %d 格：过线 %d，没过 %d，待判 %d，只观测 %d；报警 %d 条。' % (len(rows), sum(r['verdict'] == '过线' for r in rows), len(failed) - wait, wait, sum(r['verdict'] == '观测' for r in rows), len(alarms)), '',
                 '| 格 | 场数 | 胜率 | 胜场中位回合 | 逐种子（胜率/回合） | 超时 | 3 回合内全灭 | 跟血走的掉血 | 结论 | 哪里没过 |', '|---|---:|---:|---:|---|---:|---:|---|---|---|']
         for r in rows:
@@ -413,7 +421,7 @@ def report(spec, merged, elastic=None, allow_bleed=False):
             out.append('| %s | %d | %.0f%%%s | %s | %s | %d | %d | %s | %s | %s |' % (r['where'] + (' `%s`' % r['key'] if r.get('key') else ''), s['n'], s['win'], ub, t(s['turns']),
                        '、'.join('%s: %.0f%%/%s' % (k, v['win'], t(v['turns'])) for k, v in r['per'].items()), s['timeout'], s['instant'], hp_text(s), r['verdict'], '；'.join(r['bad'])))
     out += ['', '## 报警', ''] + (['- **%s**：%s（%s）' % (a['where'], a['text'], a['code']) for a in alarms] or ['无'])
-    return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': []}, 1 if failed or alarms else 0
+    return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': [], 'bleed': allow_bleed}, CONTROL if allow_bleed else 1 if failed or alarms else 0
 
 
 def finish(name, allow_bleed=False):
@@ -459,16 +467,14 @@ def elastic(a):
                     return rc
         for v in json.loads((e / 'merged.json').read_text())['jobs'].values():
             doc = next(iter(v['result'].values()), None) if v.get('ok') else None
-            if not doc or doc['errors'] or len(doc['rows']) != 1 or not same_freeze(doc['freeze'], freeze, a.allow_bleed):
-                bad = '坏数或混版本'
+            if not doc or doc['errors'] or len(doc['rows']) != 1:
+                bad = '坏数'
             else:
-                bad = ''
-            if doc and doc['rows']:
-                bad = bleed_error(doc['freeze'], doc['rows'], a.allow_bleed) or bad
+                bad = bleed_error(doc.get('freeze'), doc['rows'], a.allow_bleed) or ('' if same_freeze(doc['freeze'], freeze, a.allow_bleed) else '混版本')
             if bad:
                 print('%s：种子 %d %s' % (bad, v['seed'], v['each']['cell']))
                 return 2
-            raw.setdefault(doc['cell'].rsplit('_', 1)[0], []).extend(doc['rows'])
+            raw.setdefault(doc['cell'].rsplit('_', 1)[0], []).extend(dict(r, bleed=r['bleed'] or doc['freeze']['bleed']) for r in doc['rows'])
         (d / 'elastic.json').write_text(json.dumps(raw))
     return finish(a.name, a.allow_bleed)
 
@@ -516,7 +522,7 @@ def make_spec(a):
     return spec, SCENE, jobs, sum(spec['n'][c['kind']] for c in cells) * len(spec['seeds'])
 
 
-BLEED_HELP = '对照用：放行带 --bleed 假掉血的数，报告标明不作验收'
+BLEED_HELP = '对照用：放行带 --bleed 假掉血的数，报告只标「对照」，返回码 4'
 
 
 def main(argv=None):

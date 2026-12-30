@@ -204,16 +204,36 @@ class GatherTests(unittest.TestCase):
             self.assertEqual(rc, 2, edit.__name__)
             self.assertIn('bleed', text)
             self.assertNotIn('过线', text)
-        text, _, rc = m.report(self.spec, self.merged(both), allow_bleed=True)
-        self.assertEqual(rc, 0, text)
-        self.assertIn('不作验收', text)
-        self.assertNotIn('不作验收', m.report(self.spec, self.merged(), allow_bleed=True)[0])
-        self.assertEqual(m.report(self.spec, self.merged(old), allow_bleed=True)[2], 2)
+        for edit in (both, one, head, None):   # 只有 freeze 不为 0、甚至全是 0，加了开关就都是对照
+            text, data, rc = m.report(self.spec, self.merged(edit), allow_bleed=True)
+            self.assertEqual((rc, data['bleed'], {r['verdict'] for r in data['rows']}), (m.CONTROL, True, {'对照'}))
+            self.assertIn('不作验收', text)
+            self.assertNotIn('过线', text + json.dumps(data, ensure_ascii=False))
+        self.assertFalse(m.report(self.spec, self.merged())[1]['bleed'])
         raw = {'up_22_jianxian_-': [{'bleed': 0.0}, {'bleed': 0.13}]}
         self.assertEqual(m.report(self.spec, self.merged(), raw)[2], 2)
 
+    def test_bleed_must_be_a_finite_number(self):
+        """小A P1-4 的坏例：字符串、布尔、空、NaN、无穷、缺字段，写在 freeze 或行里，放不放行都返回 2、不抛异常"""
+        gone = object()
+        for bad in ('0.13', '0', '', True, False, None, [], {}, float('nan'), float('inf'), -float('inf'), gone):
+            for spot in (lambda d: d['freeze'], lambda d: d['rows'][3]):
+                def edit(d):
+                    spot(d).pop('bleed')
+                    if bad is not gone:
+                        spot(d)['bleed'] = bad
+                    d['rows'][5]['bleed'] = 0.13   # 跟正常数字混在一起
+                for allow in (False, True):
+                    text, data, rc = m.report(self.spec, self.merged(edit), allow_bleed=allow)
+                    self.assertEqual((rc, 'rows' in data), (2, False), (bad, allow))
+                    self.assertIn('bleed', text)
+            row = {} if bad is gone else {'bleed': bad}
+            for allow in (False, True):
+                self.assertEqual(m.report(self.spec, self.merged(), {'up_22_jianxian_-': [{'bleed': 0.13}, row]}, allow)[2], 2, bad)
+        self.assertEqual(m.report(self.spec, self.merged(lambda d: d.pop('freeze')), allow_bleed=True)[2], 2)
+
     def test_elastic_command_refuses_bleed(self):
-        """走真的 elastic 命令：补量那批里有一条带假掉血，返回 2，也不写进 elastic.json"""
+        """走真的 elastic 命令：补量那批里有一条带假掉血（只写在 freeze、只写在行里、坏类型），返回 2，也不写进 elastic.json；放行收下的，事后不加开关照样拦"""
         s = importlib.util.spec_from_file_location('sim', Path(__file__).resolve().parent / '测试血量弹性.py')
         sim = importlib.util.module_from_spec(s)
         s.loader.exec_module(sim)
@@ -222,8 +242,9 @@ class GatherTests(unittest.TestCase):
             if j['each']['cell'] == self.cells[0]['cell']:
                 next(iter(j['result'].values()))['rows'][0]['half'] = 2
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m.cloud, 'state_dir', lambda name: Path(tmp) / name):
-            for on, args, want in ((0.13, [], 2), (0.0, [], 0), (0.13, ['--allow-bleed'], 0)):
-                name = 'b%d%d' % (on > 0, len(args))
+            for i, (head, row, args, want) in enumerate(((0.13, 0.0, [], 2), (0.0, 0.13, [], 2), (0.0, 0.0, [], 0), ('0.13', 0.0, [], 2), (0.0, False, ['--allow-bleed'], 2),
+                                                         (0.13, 0.0, ['--allow-bleed'], m.CONTROL), (0.0, 0.13, ['--allow-bleed'], m.CONTROL))):
+                name = 'b%d' % i
                 d = Path(tmp) / name
                 d.mkdir()
                 (d / 'plan.json').write_text(json.dumps(self.spec))
@@ -232,15 +253,18 @@ class GatherTests(unittest.TestCase):
                 def fake(jobs, scene, nm):
                     out = {}
                     for i, (j, r) in enumerate(zip(jobs, sim.rows(len(jobs), const=sim.flat(30)))):
-                        b = on if i == 1 else 0.0
-                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=b), 'errors': [], 'rows': [dict(r, bleed=b)]}
+                        h, b = (head, row) if i == 1 else (0.0, 0.0)
+                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=h), 'errors': [], 'rows': [dict(r, bleed=b)]}
                         out[j['id']] = {'seed': j['seed'], 'each': j['each'], 'ok': True, 'result': {'x.json': doc}}
                     (Path(tmp) / nm).mkdir()
                     (Path(tmp) / nm / 'merged.json').write_text(json.dumps({'jobs': out}))
                 with mock.patch.object(m, 'run_local', fake), contextlib.redirect_stdout(io.StringIO()) as said:
                     self.assertEqual(m.main(['elastic', name, '--local'] + args), want)
-                self.assertEqual((d / 'elastic.json').exists(), want == 0)
-                self.assertEqual('bleed' in said.getvalue(), on > 0)
+                self.assertEqual((d / 'elastic.json').exists(), want != 2)
+                self.assertEqual('bleed' in said.getvalue(), want != 0)
+                if want == m.CONTROL:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(m.main(['report', name]), 2)
 
 
 class ElasticWiring(unittest.TestCase):
