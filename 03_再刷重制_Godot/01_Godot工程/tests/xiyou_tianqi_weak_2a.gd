@@ -509,18 +509,12 @@ func _w66() -> void:
 	for x in e:
 		for sid in [10852, 10944, 100, 274, 2042, 2043]:
 			lg._state_remove(x, sid)
-	# 再次释放：重放电球，不再传。T826 的 can_recast_skill 见说明里有「召唤」就排除，电球术的说明正好写着「召唤雷之元素」，
-	# 现在放不出第二遍；这里先钉住现状，再临时换掉说明，把重放那条路真跑一遍
+	# 回响：重放电球，不再传。说明里有「召唤雷之元素」，带伤害的招不因这两个字被拦（T978 返修 1）
 	_recast_gear(a)
 	lg.recast = true
 	var rec := XDB.rec("Skills", 4508)
-	_check("w66_recast_blocked_now", not XTianqiAffixBattle.can_recast_skill(lg, a, rec))
-	var old_desc = rec.description
-	rec.description = ""
-	XTianqiWeakAffix._views.clear()
+	_check("w66_recast_ok", XTianqiAffixBattle.can_recast_skill(lg, a, rec))
 	var sp := _split(_act(lg, a, 4508, e[1]), a, 4508)
-	rec.description = old_desc
-	XTianqiWeakAffix._views.clear()
 	var both := _idx(lg, sp[0] + sp[1])
 	_check("w66_recast", not sp[1].is_empty() and both.count(1) == 6 and both.count(0) == 1 and both.count(2) == 1 and sp[1].filter(func(x): return is_same(x.target, e[1])).all(func(x): return absf(_coef(a, x, "mat") - 0.9 * w) < 0.01), [_idx(lg, sp[0]), _idx(lg, sp[1])])
 	lg.recast = false

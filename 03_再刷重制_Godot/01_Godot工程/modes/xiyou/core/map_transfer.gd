@@ -185,7 +185,7 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 			fails = XTianqiDrop.signature_fails(s, "%d:%d:%d" % [int(enemy.get("id", 0)), kind, int(d.dataId)])
 		out.append({"type": TYPES[kind], "kind": kind, "id": show_id, "rate": rate, "raw_rate": minf(raw_pct, 100.0), "item": item, "order": out.size(), "fails": fails})
 	for r in XTianqiDrop.troop_rows(s, int(enemy.get("id", -1))):  # T834：按敌群每场掷一次的绝世、神话收藏、极光剑一
-		out.append({"type": TYPES[r.kind], "kind": r.kind, "id": r.id, "rate": XPower.js_round(float(r.chance) * 100000.0) / 1000.0, "raw_rate": minf(float(r.chance) * 100.0, 100.0), "item": XDB.rec(TABLES[r.kind], r.id), "order": out.size(), "fails": r.fails})
+		out.append({"type": TYPES[r.kind], "kind": r.kind, "id": r.id, "rate": XPower.js_round(float(r.chance) * 100000.0) / 1000.0, "raw_rate": minf(float(r.chance) * 100.0, 100.0), "item": XDB.rec(TABLES[r.kind], r.id), "order": out.size(), "fails": r.fails, "once": r.get("once", false)})
 	out.sort_custom(func(a, b):
 		var qa := quality(a.item)
 		var qb := quality(b.item)
@@ -196,6 +196,8 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 ## T959 P2-2：启封传送列表与详情面板共用掉率格式化（大于 0 但两位小数舍成 0.00% 时写「<0.01%」）
 static func format_drop_rate(d: Dictionary) -> String:
 	var rate := float(d.get("rate", 0.0))
+	if d.get("once", false):
+		return "首胜必得" if rate > 0.0 else "已领取"  # D568：每档只给一次的
 	var raw := float(d.get("raw_rate", rate))
 	if raw > 0.0 and rate < 0.005:
 		return "<0.01%"

@@ -23,7 +23,7 @@ const NAMES := {
 	"双攻": ["p2", "p4"], "双防": ["p3", "p5"], "双抗": ["p3", "p5"], "所有属性": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"], "全属性": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"],
 	"受到攻击率": ["s0"], "受到攻击概率": ["s0"], "受击率": ["s0"], "治疗值": ["eln:10"], "受到的回复效果": ["s2"], "受治疗效果": ["s2"], "魔法消耗率": ["s4"],
 	"能量获取率": ["s5"], "TP获取率": ["s5"], "能量补充率": ["s5"], "回复效果": ["s2"], "经验获取率": ["s9"], "能量恢复率": ["x9"], "TP恢复率": ["x9"], "最大能量值": ["tpmax"], "能量上限": ["tpmax"], "TP上限": ["tpmax"],
-	"魔法反击率": ["x6"], "全反击": ["x6"], "再动": ["act"], "攻击次数": ["hits"], "再释放": ["again"], "魔法再释放": ["again"], "战技再释放": ["again"], "技能再次释放": ["again"],
+	"魔法反击率": ["x6"], "全反击": ["x6"], "再动": ["act"], "攻击次数": ["hits"], "再释放": ["again"], "魔法再释放": ["again"], "战技再释放": ["again"], "技能再次释放": ["again"], "战技回响": ["again"], "魔法回响": ["again"],
 }
 ## 装备上写了也不生效的（九线停用：再动、攻击次数、再释放），能力读不到就不写
 const DEAD := ["act", "hits", "again"]
@@ -163,7 +163,7 @@ static func _collect(v: Dictionary) -> Dictionary:
 			21: add.call("p%d" % id, x - 1.0)
 			22: add.call("x%d" % id, x)
 			23: raw["s%d" % id] = float(raw.get("s%d" % id, 1.0)) * x
-			33: add.call("spd", x)
+			33: pass  # T977：原版攻击速度没人读，启封不显示
 			11:
 				if st_elem_add:  # 启封我方状态元素承伤相加，不是相乘（XTianqiLedger.actor_element_rate）
 					raw["rate:%d" % id] = float(raw.get("rate:%d" % id, 1.0)) + (x - 1.0)
@@ -685,10 +685,6 @@ static func _add_id(a: Array, v: int) -> void:
 # 换普攻、挂状态、套装
 # ======================================================================
 
-## 开关（T955 拍板 4）：true＝名刀 饮血等受 20% 单次施放封顶的替换普攻吸血在装备卡补写「单次施放至多回复最大生命的 20%」；false＝回退不补
-static var WEAPON_STEAL_CAP_TEXT := true
-
-
 ## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的按启封实际吸血倍率算）
 static func attack_rows(note: String, actor) -> Array:
 	var out := []
@@ -702,9 +698,8 @@ static func attack_rows(note: String, actor) -> Array:
 			if XTianqiNoX6.scaled() and XTianqiNoX6.enemy_unit() > 0.0:  # 同 battle_logic._life_steal / XTianqiNoX6.steal_mult
 				pct /= XTianqiNoX6.enemy_unit()
 			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
-			if WEAPON_STEAL_CAP_TEXT and XTianqiAffixBattle.WEAPON_STEAL_CAP and XTianqiAffixBattle.CAPS_V16 and XTianqiAffixBattle.CAPPED_STEAL_SKILLS.has(sid):
-				var cap_pct := int(roundf(XTianqiLedger.split_cap_affix("lifesteal_per_cast_pct", 20.0)))
-				steal_txt += "，单次施放至多回复最大生命的 %d%%" % cap_pct
+			if XTianqiAffixBattle.WEAPON_STEAL_SKILLS.has(sid):
+				steal_txt += "，每段至多回复最大生命的 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
 			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
@@ -2255,7 +2250,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
 					continue
-				if has_steal and _rx("吸取.*生命").search(c) != null:
+				if has_steal and _rx("吸取.*生命|至多回复最大生命").search(c) != null:
 					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:

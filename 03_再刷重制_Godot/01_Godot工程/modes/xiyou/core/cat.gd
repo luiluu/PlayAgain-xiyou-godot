@@ -434,6 +434,8 @@ static func _set_heart(logic, a, n: int) -> void:
 ## 被动来源同 dsPassiveSkill：装备＋技能＋状态的备注元数据。每一剑段按这个次数重复（_strike 的 segmentRepeat），不重复整个连携。
 static func native_repeats(logic, a, item: Dictionary) -> int:
 	var n := float(item.get("repeats", 1))
+	if XTianqiLedger.active():
+		return maxi(1, floori(n))  # T977：启封剑技不吃攻击次数，再释放只在行动收尾掷一次（XTianqiAffixBattle.end_action）
 	if a.is_attack(item):  # isAttack：看此刻的 attackSkillId
 		n += a.attack_times_add()
 	var p := XBattleLogic.passive_again(a, item, a.equip_list())  # 天启篇九线来源停用（总账期三补）在里面：符文之语等九线装备、套装状态、秘籍书上的 atkk 与再释放 AgainUse 不算
@@ -773,3 +775,58 @@ static func extra_actions(b) -> int:
 ## Game_BattlerBase.canUse 包装：178 在队时号角 2899 不能用
 static func horn_blocked(s: XState, item: Dictionary) -> bool:
 	return s != null and XBattleLogic.is_item(item) and int(item.get("id", 0)) == HORN and s.party.has(ACTOR)
+
+
+## T990：启封剑技（CAT BEGIN）等效段数（只读，照 _build TQ_PHASE + _complete_phase 0.3× 连携阶段折算，不写状态）；非启封或非剑技返回 0.0
+static func _tq_phase_total(k: String, h: int, speed: int, sc: bool) -> float:
+	if not TQ_PHASE.has(k):
+		return 0.0
+	var base: int = TQ_PHASE[k][0]
+	var total: float = TQ_PHASE[k][1]
+	var n := base
+	if k == "slash":
+		n = 1 + (1 if h >= 1 else 0)
+	elif k == "cross":
+		n = 2 + (2 if h >= 2 else 0)
+	elif k == "flurry":
+		n = 4 + (2 if h >= 3 else 0) + speed + (2 if sc else 0)
+	return total + 0.5 * float(maxi(0, n - base))
+
+
+static func ai_hits(logic, a, t, rec: Dictionary) -> float:
+	if not _tq() or not own(a) or XBattleLogic.is_item(rec):
+		return 0.0
+	var id := int(rec.get("id", 0))
+	if not ACTIVE.has(id):
+		return 0.0
+	var k := _key(rec)
+	var h := heart_of(logic, a) if logic != null and learned(a, SKILL_HEART) else 0
+	var sc := logic != null and t != null and mark(logic, a, t, "scar")
+	var rd := logic != null and t != null and mark(logic, a, t, "read")
+	var speed := 0
+	if t != null:
+		speed = 2 if float(a.agi) >= float(t.agi) * 1.5 else (1 if float(a.agi) > float(t.agi) else 0)
+	var main_total := 0.0
+	var unit := 1.0
+	if k == "holy":
+		var echoes := (2 if sc else 0) + (h if advanced(a) else 0)
+		main_total = 9.0 + float(echoes) * 1.0
+		unit = 9.0
+	elif TQ_PHASE.has(k):
+		main_total = _tq_phase_total(k, h, speed, sc)
+		unit = float(TQ_PHASE[k][1]) / float(TQ_PHASE[k][0])
+	else:
+		return 0.0
+	var chain_key := ""
+	if k == "slash":
+		chain_key = "cross"
+	elif k == "cross" and rd:
+		chain_key = "flurry"
+	elif k == "flurry" and sc:
+		chain_key = "slash"
+	elif k == "holy" and (sc or rd):
+		chain_key = "slash"
+	var chain_total := 0.0
+	if chain_key != "" and learned(a, IDS[chain_key]):
+		chain_total = 0.3 * _tq_phase_total(chain_key, h, 0, sc)  # _build 连携阶段 chain=true：speed=0、倍率 ×0.3
+	return (main_total + chain_total) / maxf(0.01, unit)

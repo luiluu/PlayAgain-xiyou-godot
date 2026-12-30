@@ -410,6 +410,7 @@ static func run_compact_phase(seq: XActionSequence, phase: String, list: Array) 
 static func _emit_chunked_effects(seq: XActionSequence, runs: Array, mult: int, is_target_phase: bool, yields_after: Array) -> void:
 	var logic := seq.logic
 	var u := seq.user
+	seq.pass_mult = mult
 	if not _is_xiyou(logic):
 		var first_chunk := true
 		for ri in runs.size():
@@ -557,6 +558,7 @@ static func _run_step_hits(seq: XActionSequence, t0: XBattler, count: int, start
 	if not tq_active and LIGHT_EXTRA and not st_meta.is_empty():
 		st_meta["light_fallback"] = true
 	var y_len := yields_after.size()
+	var per_set := XTianqiAttackLine.set_len(u, skill)
 	for i in count:
 		var has_more_hits := (i + 1 < count) or has_more_after_run
 		var is_last_for_target := (not force_compact_last) and (i == count - 1)
@@ -573,7 +575,15 @@ static func _run_step_hits(seq: XActionSequence, t0: XBattler, count: int, start
 			if t.is_dead():
 				skipped = true
 		if not skipped:
-			var got: Array = logic.mark_views(logic._invoke(u, skill, t))
+			var at := (start_pass_idx + i) / seq.pass_mult  # T977：这一段是第几份，外源份、尾击照逐段那条路标
+			var rate := seq._extra_at(at)
+			logic._extra_seg = int(skill.get("id", 0)) if rate > 0.0 else 0
+			logic._extra_rate = rate
+			logic._seg_set = seq._set_of(at, per_set)
+			var got: Array = logic.mark_views(logic._invoke(u, skill, t).filter(func(x): return not (x is Dictionary and x.has("tail_void"))))
+			logic._extra_seg = 0
+			logic._extra_rate = 1.0
+			logic._seg_set = 0
 			for x in got:
 				if x is Dictionary and x.get("type") == "hit":
 					_apply_popup_cap_to_hit(logic, x.target, x)

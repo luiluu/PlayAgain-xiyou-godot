@@ -148,12 +148,9 @@ func _numbers() -> void:
 	var base := XBattleLogic.attack_repeats(a, sk, 1)
 	_dress(s, a, "", ["lianji"])
 	_check("num.lianji_one", XBattleLogic.attack_repeats(a, sk, 1) == base + 1 and a.attack_times_add() == float(base - 1), [base, XBattleLogic.attack_repeats(a, sk, 1), a.attack_times_add()])
-	_check("num.lianji_rate_full", L.plan(null, a, sk, base + 1).tail == [1.0], L.plan(null, a, sk, base + 1))
-	L.LIANJI = false
-	_check("num.lianji_switch_off", XBattleLogic.attack_repeats(a, sk, 1) == base and L.plan(null, a, sk, base).tail.is_empty())
-	L.LIANJI = true
+	_check("num.lianji_rate_full", L.plan(a, sk, 1).tail == [1.0] and L.plan(a, sk, 1).rest == 0, L.plan(a, sk, 1))
 	_dress(s, a, "", ["lianji"], 3)
-	_check("num.lianji_half_before_realm4", L.plan(null, a, sk, base + 1).tail == [0.5], L.plan(null, a, sk, base + 1))
+	_check("num.lianji_half_before_realm4", L.plan(a, sk, 1).tail == [0.5] and L.plan(a, sk, 1).rest == 1, L.plan(a, sk, 1))
 	_dress(s, a, "zhihu")
 	_check("num.zhihu_one", XBattleLogic.attack_repeats(a, sk, 1) == base + 1 and a.attack_times_add() == float(base - 1))
 	L.ZHIHU = false
@@ -162,10 +159,9 @@ func _numbers() -> void:
 	_dress(s, a, "zhihu", [], 4, [{"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}])
 	_check("num.zhihu_shares_gear_slot", XBattleLogic.attack_repeats(a, sk, 1) == base + 1, XBattleLogic.attack_repeats(a, sk, 1))
 	_dress(s, a, "zhihu", ["lianji"])
-	_check("num.both", XBattleLogic.attack_repeats(a, sk, 1) == base + 2 and L.plan(null, a, sk, base + 2).tail == [1.0, 1.0])
+	_check("num.both", XBattleLogic.attack_repeats(a, sk, 1) == base + 2 and L.plan(a, sk, 1).tail == [1.0, 1.0])
 	_check("num.skill_not_touched", XBattleLogic.attack_repeats(a, XDB.rec("Skills", 311), 1) == 1)
 	# 自带封顶
-	var own := a.attack_times_add()
 	var row: Dictionary = {"code": 34, "dataId": 0, "value": 3.0}
 	var st := XDB.rec("States", 1642)
 	var keep: Array = st.traits
@@ -174,42 +170,31 @@ func _numbers() -> void:
 	a.param_mark_dirty()
 	a.read_touch()
 	var capped := a.attack_times_add()
-	L.OWN_CAP = false
-	var free := a.attack_times_add()
-	L.OWN_CAP = true
 	row.value = -9.0
 	a.read_touch()
 	var neg := a.attack_times_add()
 	st.traits = keep
 	a.state_ids.erase(1642)
 	a.read_touch()
-	_check("num.own_cap", capped == 1.0 and free == own + 3.0 and neg == 0.0, [own, capped, free, neg])
+	_check("num.own_cap", capped == 1.0 and neg == 0.0, [capped, neg])
 	# 名单折扣
-	for p in [[106, 0.05], [45, 0.1], [70, 0.2], [182, 0.3], [109, 0.43], [159, 0.65], [13, 0.7], [181, 0.75], [60, 0.75], [90, 0.75], [54, 0.8], [104, 1.0], [4, 1.0]]:
+	for p in [[106, 5], [45, 10], [70, 20], [182, 30], [109, 43], [159, 65], [13, 70], [181, 75], [60, 75], [90, 75], [54, 80], [104, 100], [4, 100]]:
 		var x := _state(int(p[0])).actor(int(p[0]))
 		XState.current = _state(int(p[0]))
-		_check("num.rate.%d" % p[0], is_equal_approx(L.rate_of(x, {"id": 1}), float(p[1])), L.rate_of(x, {"id": 1}))
-	var zz: XActor = _state(45).actor(45)
-	XState.current = _state(45)
-	L.DISCOUNT = false
-	_check("num.discount_switch_off", L.rate_of(zz, {"id": 1}) == 1.0)
-	L.DISCOUNT = true
+		_check("num.rate.%d" % p[0], L.disc_pct(x, {"id": 1}) == int(p[1]), L.disc_pct(x, {"id": 1}))
 	var lb: XActor = _state(6).actor(6)
 	XState.current = _state(6)
-	_check("num.book_lvbu", L.rate_of(lb, {"id": 3521}) == 1.0 and is_equal_approx(L.rate_of(lb, {"id": 3931}), 0.1), [L.rate_of(lb, {"id": 3521}), L.rate_of(lb, {"id": 3931})])
+	_check("num.book_lvbu", L.disc_pct(lb, {"id": 3521}) == 100 and L.disc_pct(lb, {"id": 3931}) == 10, [L.disc_pct(lb, {"id": 3521}), L.disc_pct(lb, {"id": 3931})])
 	XState.current = s
-	_check("num.book", [3930, 3931, 6170, 6181, 3521, 4769, 4771, 4782].all(func(k): return is_equal_approx(L.rate_of(a, {"id": k}), 0.1)))
-	_check("num.replace_by_skill", is_equal_approx(L.rate_of(a, {"id": 7313}), 0.1) and is_equal_approx(L.rate_of(a, {"id": 3649}), 0.5) and is_equal_approx(L.rate_of(a, {"id": 3889}), 0.4) and is_equal_approx(L.rate_of(a, {"id": 7508}), 0.25) and L.rate_of(a, {"id": 1969}) == 1.0)
+	_check("num.book", [3930, 3931, 6170, 6181, 3521, 4769, 4771, 4782].all(func(k): return L.disc_pct(a, {"id": k}) == 10))
+	_check("num.replace_by_skill", [7313, 3649, 3889, 7508, 1969].map(func(k): return L.disc_pct(a, {"id": k})) == [10, 50, 40, 25, 100])
 	var worn = a.equips[0]
-	for p in [[1709, 0.1], [1707, 0.1], [1612, 0.5]]:
+	for p in [[1709, 10], [1707, 10], [1612, 50]]:
 		a.equips[0] = XGear.create("weapon", int(p[0]), s)
 		a.param_mark_dirty()
-		_check("num.replace_weapon.%d" % p[0], a.attack_skill_id() > 1 and is_equal_approx(L.rate_of(a, a.attack_skill()), float(p[1])), [a.attack_skill_id(), L.rate_of(a, a.attack_skill())])
+		_check("num.replace_weapon.%d" % p[0], a.attack_skill_id() > 1 and L.disc_pct(a, a.attack_skill()) == int(p[1]), [a.attack_skill_id(), L.disc_pct(a, a.attack_skill())])
 	a.equips[0] = worn
 	a.param_mark_dirty()
-	L.BOOK_DISCOUNT = false
-	_check("num.book_switch_off", L.rate_of(a, {"id": 3931}) == 1.0)
-	L.BOOK_DISCOUNT = true
 
 
 # ---- 真打逐段比 ----
@@ -239,19 +224,19 @@ func _segments() -> void:
 		L._d()["lianji_pct"] = 100
 		_check("seg.%s.lianji_count" % tag, half.size() == full.size() and full.size() == _shot(id, "", [], 4, 21, seq).size() + 1, [half, full])
 		_check("seg.%s.lianji_last_half" % tag, not half.is_empty() and absf(half[-1][1] / full[-1][1] - 0.5) < 0.01 and half[0][1] == full[0][1], [half, full])
-	# 椰羊：每多一下 5%
+	# 椰羊：外源 200 点打 5 折扣＝10% 尾击；同种子把折扣改成 50（整 100 点）比逐段
 	var on := _shot(106, "zhihu", ["lianji"], 4, 22)
-	L.DISCOUNT = false
+	L._d().actors["106"].extra_pct = 50
 	var off := _shot(106, "zhihu", ["lianji"], 4, 22)
-	L.DISCOUNT = true
+	L._d().actors["106"].extra_pct = 5
 	var r := []
 	for i in on.size():
 		r.append(snappedf(on[i][1] / maxf(1.0, off[i][1]), 0.01))
-	_check("seg.106.discount", on.size() == off.size() and on.size() >= 3 and r.slice(-2).all(func(x): return x > 0.03 and x < 0.07), [on, off, r])
+	_check("seg.106.discount", on.size() == off.size() and on.size() >= 2 and r[-1] > 0.07 and r[-1] < 0.13 and r[0] == 1.0, [on, off, r])
 
 
 func _cap4() -> void:
-	# 渡鸦、椰羊、诛仙、五条悟、小猫剑圣＋云裳：全都带上，单次普攻每个目标不超过 4 下
+	# 渡鸦、椰羊、诛仙、五条悟、小猫剑圣＋云裳：全都带上，套数和 speed 对得上，云裳双针每套 2 段
 	var seen := {}
 	for id in [XRaven.ACTOR, 106, 162, 180, XCat.ACTOR, XYunshang.ACTOR, _weak()[0]]:
 		var s := _state(id)
@@ -263,11 +248,11 @@ func _cap4() -> void:
 		_dress(s, a, "zhihu", ["lianji"])
 		var lg := _fight(s, 31)
 		var sk := a.attack_skill()
-		var times := XYunshang.repeats(a, sk, XRaven.repeats(a, sk, XBattleLogic.attack_repeats(a, sk, 1)))
-		var p := L.plan(lg, a, sk, times)
+		var times := XBattleLogic.attack_repeats(a, sk, 1)
+		var p := L.plan(a, sk, times)
 		var logs := lg.act(a, _plain(a), lg.enemies[0])
 		seen[id] = [int(sk.id), n0, times, p, _hits(lg, a, logs, int(sk.id)).size()]
-		_check("cap4.%d" % id, int(p.times) <= 4 and int(p.times) >= mini(4, n0 + 2), seen[id])
+		_check("cap4.%d" % id, int(p.times) == ceili(L.speed(a, sk) / 10000.0) * L.set_len(a, sk), seen[id])
 	print("CASES=%s" % JSON.stringify(seen))
 
 
@@ -285,7 +270,7 @@ func _toji() -> void:
 			var lg := _fight(s, 41)
 			a.state_ids.assign(a.state_ids.filter(func(x): return not XActor.TOJI_SHAPES.has(x)) + [XActor.TOJI_SHAPES[i]])
 			a.read_touch()
-			var m := L.toji_mult(lg, a, XDB.rec("Skills", id))
+			var m := L.toji_mult(a)
 			rows.append([a.attack_skill_id(), m, _hits(lg, a, lg.act(a, XDB.rec("Skills", id), lg.enemies[0]), id).filter(func(h): return h[0] == 0).size()])
 		L.ZHIHU = true
 		gains.append(snappedf(rows[1][1] / rows[0][1], 0.0001))
@@ -301,24 +286,15 @@ func _toji() -> void:
 	var y: Array = hit.call(100)
 	L._d().actors["171"].extra_pct = 5
 	_check("toji.damage_multiplied", x.size() == y.size() and not x.is_empty() and absf(y[0][1] / x[0][1] - 2.0 / 1.05) < 0.01, [x, y])
-	L.TOJI_WHOLE = false
-	var lg2 := _fight(s, 42)
-	var z := _hits(lg2, a, lg2.act(a, a.attack_skill(), lg2.enemies[0]), a.attack_skill_id())
-	L.TOJI_WHOLE = true
-	_check("toji.switch_off_adds_segment", z.size() == x.size() + 1, [x.size(), z.size()])
 
 
 func _raven() -> void:
 	var s := _state(XRaven.ACTOR)
 	var a: XActor = s.actor(XRaven.ACTOR)
 	var run := func(lian: bool) -> Array:
-		L.LIANJI = lian
-		L.ZHIHU = lian
-		_dress(s, a, "zhihu", ["lianji"])
+		_dress(s, a, "zhihu", ["lianji"] if lian else [], 4, [{"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}] if lian else [])
 		var lg := _fight(s, 51)
 		var out := _hits(lg, a, lg.act(a, XDB.rec("Skills", XRaven.FEATHER), lg.enemies[0]), XRaven.FEATHER)
-		L.LIANJI = true
-		L.ZHIHU = true
 		return out
 	run.call(true)  # 先空打一场，理由同 _segments
 	var x: Array = run.call(true)
@@ -400,6 +376,7 @@ func _blade() -> void:
 	var s := _state(45)
 	var a: XActor = s.actor(45)
 	_dress(s, a, "", ["lianji"])
+	L._d().actors["45"].extra_pct = 100  # 让外源那一份是整套：尾击本来就不跑命中后的状态，看不出开关
 	var run := func(on: bool) -> Array:
 		L.BLADE_RAIN = on
 		var lg := _fight(s, 81)
@@ -414,6 +391,7 @@ func _blade() -> void:
 		return [n[0], hits.size()]
 	var off: Array = run.call(false)
 	var on: Array = run.call(true)
+	L._d().actors["45"].extra_pct = 10
 	_check("blade.skip_extra_hit", off[1] == on[1] and off[0] > 0 and on[0] * off[1] == off[0] * (off[1] - 1), [on, off])
 
 
@@ -705,7 +683,7 @@ func _xueyue() -> void:
 		a.param_mark_dirty()
 		var lg := _fight(s, 95)
 		var sk := a.attack_skill()
-		var tail: Array = L.plan(lg, a, sk, XBattleLogic.attack_repeats(a, sk, 1)).tail
+		var tail: Array = L.plan(a, sk, 1).tail
 		return [int(sk.id), tail, _hits(lg, a, lg.act(a, _plain(a), lg.enemies[0]), 995).size()]
 	var part: Array = wear.call([1568, 1569])
 	var full: Array = wear.call([1568, 1569, 1570])
@@ -768,7 +746,7 @@ func _friendly() -> void:
 		a.equips[0] = XGear.create("weapon", wid, s)
 		a.param_mark_dirty()
 		var sk := a.attack_skill()
-		_check("friendly.%d" % wid, int(sk.id) > 1 and int(sk.scope) >= 7 and not L.lianji_adds(a, sk) and XBattleLogic.attack_repeats(a, sk, 1) == 1 + int(a.attack_times_add()), [sk.id, sk.scope, XBattleLogic.attack_repeats(a, sk, 1)])
+		_check("friendly.%d" % wid, int(sk.id) > 1 and int(sk.scope) >= 7 and L.speed(a, sk) == L.UNIT and XBattleLogic.attack_repeats(a, sk, 1) == 1, [sk.id, sk.scope, XBattleLogic.attack_repeats(a, sk, 1)])
 
 
 # ---- 小A 复核三条 P2 ----
@@ -891,10 +869,10 @@ func _thrusts() -> void:
 			a.read_touch()
 		var sk := _plain(a)
 		var h := _hits(lg, a, lg.act(a, sk, lg.enemies[0]), id).filter(func(x): return x[0] == 0)
-		var e := L.effective(lg, a, sk, float(XBattleLogic.attack_repeats(a, sk, 1)))
+		var e := L.effective(a, sk, 1.0)
 		return [h, e, a.attack_skill_id(), XTianqiFukongAlien.is_pulse(a)]
 	shot.call("", [], false)
-	var disc := L.rate_of(a, {"id": id})
+	var disc := L.disc_pct(a, {"id": id}) / 100.0
 	var own := maxi(0, floori(a.attack_times_add()))  # 自带攻次也是多打整套
 	for pulse in [false, true]:
 		var tag := "pulse" if pulse else "normal"
@@ -907,10 +885,6 @@ func _thrusts() -> void:
 		_check("p2.thrusts.%s_counts" % tag, got.all(func(x): return x[2] == id and x[3] == pulse) and counts == [base, base + set_n, base + set_n, base + 2 * set_n], [counts, own, a.mhp, a.state_ids])
 		var est := got.map(func(x): return snappedf(x[1], 0.001))
 		_check("p2.thrusts.%s_estimate" % tag, est == [base, base + set_n * disc, base + set_n * disc, base + 2 * set_n * disc].map(func(v): return snappedf(float(v), 0.001)), [est, disc])
-	L.WHOLE_SET = false
-	var off := [shot.call("zhihu", ["lianji"], false)[0].size(), shot.call("zhihu", ["lianji"], true)[0].size()]
-	L.WHOLE_SET = true
-	_check("p2.thrusts.switch_off", off == [4, 5], off)
 	XState.current = s
 	XTianqiFukong.set_fukong_route(a, "base")
 	XTianqiPlaceholders.unlock_override = {}
@@ -924,5 +898,5 @@ func _west() -> void:
 	XZhenqi.data(a).daofa["lianji"] = 1
 	a.refresh_passive()
 	var sk := a.attack_skill()
-	_check("west.untouched", not L.on() and L.attack_add(a, sk) == a.attack_times_add() and L.plan(null, a, sk, 3) == {"times": 3, "tail": []} \
-		and L.damage_ops(sk, a, null).is_empty() and L.mastery(sk, a, 1.0, 9.0) == 9.0 and L.effective(null, a, sk, 3.0) == 3.0)
+	_check("west.untouched", not L.on() and L.attack_add(a, sk) == a.attack_times_add() and L.plan(a, sk, 3) == {"times": 3, "tail": [], "rest": 0} \
+		and L.damage_ops(sk, a, null).is_empty() and L.mastery(sk, a, 1.0, 9.0) == 9.0 and L.effective(a, sk, 3.0) == 3.0)
