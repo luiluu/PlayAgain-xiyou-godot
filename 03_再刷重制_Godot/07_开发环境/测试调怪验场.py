@@ -3,6 +3,7 @@
 import argparse
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -170,6 +171,7 @@ class GatherTests(unittest.TestCase):
         self.assertEqual(m.cloud.clean(doc), doc)
         src = (m.ROOT / '01_Godot工程/tests/virtual_player/tune_field.gd').read_text(encoding='utf-8')
         body = src[src.index('	return {"i": idx'):src.index('## 分栏（杂兵')]
+        body = re.sub('#.*', '', body)  # 注释不进输出
         self.assertIsNone(m.cloud.CJK.search(body))
 
     def test_bad_data_gives_no_verdict(self):

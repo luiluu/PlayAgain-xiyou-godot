@@ -6,6 +6,7 @@
   调怪验场.py run knights --name t014-a           35、36 层四骑士（上沿、下沿、全弱者证道、狂暴）
   调怪验场.py run xinmo  --name t334-a            心魔 6 段三列
   调怪验场.py wait <名>   接着等；没出齐的用 云端量数.py rerun <名> 补，再 wait
+  调怪验场.py elastic <名>  出过表以后，掉血还「待判」的格补量血量弹性（血量弹性.py）：每格 6 个种子，区间跨着 0.5 再加到 12、18；没跑完就重跑同一条
   调怪验场.py plan <模式> …   只列场次，不跑
   调怪验场.py local <模式> --name x …   本机一条一条跑（冒烟用，超过十场请上云端）
   调怪验场.py report <名>   只重出表
@@ -35,6 +36,7 @@ def load_mod(name, path):
 
 
 cloud = load_mod('cloud_bench', HERE / '云端量数.py')
+ela = load_mod('elastic', HERE / '血量弹性.py')
 
 DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
 CN = dict(zip(DIFF, ['寻常', '艰险', '九死', '炼狱', '证道']))
@@ -49,7 +51,7 @@ MIN_N = {'up': 30, 'lo': 30, 'w4': 30, 'ca': 30, 'co': 30, 'en': 1}
 MIN_LOW_ZD = 300
 TIERS = {'杂兵': 2, '罕见': 3, '稀有': (1, 3), '精英': (2, 4), '首领': (2, 4), '前所未见': (3, 5), '深渊': (4, 6), '天外首领': None}  # 单个数＝最多几回合清完（九成场次）；两个数＝胜场中位的范围；天外首领只观测
 TIER_ORDER = list(TIERS)
-TRIAL_TIERS = TIER_ORDER[TIER_ORDER.index('首领'):]  # 掉血拆不清时补三档血试测的分栏档位；杂兵到精英不补，照写待判
+TRIAL_TIERS = TIER_ORDER[TIER_ORDER.index('首领'):]  # 掉血拆不清时补三档血试测的分栏档位；杂兵到精英直接量血量弹性
 SCENE = 'tests/virtual_player/tune_field.tscn'
 XSCENE = 'tests/virtual_player/xinmo_probe.tscn'
 
@@ -196,16 +198,52 @@ def line_fails(c, s, whole=True):
 
 
 def hp_state(s):
-    """掉血过半这条线：0 没过半，1 过半，2 待判。单场就能定的照单场；待判的看这一格补的三档试测，没试测或试测也拆不开就还是待判"""
+    """掉血过半这条线：0 没过半，1 过半，2 待判。单场就能定的照单场；待判的先看三档试测，试测拆不开再看血量弹性，都没有就还是待判"""
     got = [v for v, _ in s['trial']]
     if s['half'] or 1 in got:
         return 1
-    return 2 if s['pending'] and (not got or 2 in got) else 0
+    if not s['pending'] or got and 2 not in got:
+        return 0
+    return {1: 1, 3: 0}.get((s.get('elastic') or {}).get('verdict'), 2)
+
+
+def el_text(e):
+    num = '' if e['eps'] is None else '弹性 %.2f（%s）' % (e['eps'], '种子太少，没有区间' if math.isinf(e['lo']) else '%.2f～%.2f' % (e['lo'], e['hi']))
+    return num + ('，' if num and e['why'] else '') + ela.WHY.get(e['why'], '') + ('，跟同类格合并看' if e.get('pooled') else '') + '，%d 个种子' % e['n']
 
 
 def hp_text(s):
     phi = [p for v, p in s['trial'] if v in (1, 3)]
-    return '试测 %.0f%%' % (100 * max(phi)) if phi else ['没过半', '过半', '待判'][hp_state(s)]
+    if phi:
+        return '试测 %.0f%%' % (100 * max(phi))
+    if s['pending'] and s.get('elastic'):
+        return ['没过半', '过半', '待判'][hp_state(s)] + '：' + el_text(s['elastic'])
+    return ['没过半', '过半', '待判'][hp_state(s)]
+
+
+def cell_key(c):
+    return '%s_%d_%s_%s' % (c['kind'], c['f'], c['diff'], c['line'])
+
+
+def judge_elastic(cells, raw):
+    """raw：{格: [tune_field --elastic 的行]}。同一批场里三档试测拆得开的种子顺便对一下说法；杂兵到精英自己定不下来的，跟同层同档的五个难度合起来看"""
+    out, pool = {}, defaultdict(list)
+    for k, c in cells.items():
+        rs = raw.get(cell_key(c))
+        if rs:
+            out[k] = ela.judge(rs)
+            if c.get('tier') in TIER_ORDER and c['tier'] not in TRIAL_TIERS:
+                pool[c['f'], c['tier']] += [(k, rs)]
+    for group in pool.values():
+        if len(group) > 1 and any(out[k]['why'] in ('straddle', 'seeds', 'short') for k, _ in group):
+            e = ela.judge([r for _, rs in group for r in rs])
+            for k, _ in group:
+                if out[k]['why'] in ('straddle', 'seeds', 'short') and e['verdict'] != 2:
+                    out[k] = {**e, 'pooled': True}
+    for k in out:
+        said = {r.get('t538', 2) for r in raw[cell_key(cells[k])]} - {2}
+        out[k]['conflict'] = out[k]['verdict'] != 2 and bool(said - {out[k]['verdict']})
+    return out
 
 
 def judge(cells):
@@ -213,7 +251,7 @@ def judge(cells):
     out, alarms = [], []
     for c in cells:
         rows = [r for s in sorted(c['seeds']) for r in c['seeds'][s]]
-        s = summary(rows)
+        s = {**summary(rows), 'elastic': c.get('elastic')}
         per = {k: summary(v) for k, v in sorted(c['seeds'].items())}
         where = '%d 层 %s %s%s%s' % (c['f'], CN[c['diff']], KIND[c['kind']], ' ' + c['tier'] if c.get('tier') else '', ' ' + c['line'] if c['line'] in LINES else '')
         say = lambda code, text: alarms.append({'code': code, 'where': where, 'text': text})
@@ -225,9 +263,11 @@ def judge(cells):
         short = s['n'] < need or len(per) < 3
         hp = hp_state(s)
         if hp == 1:
-            say('hp_half', '%d/%d 场里跟着血量走的掉血超过一半%s' % (s['half'], s['n'], ''.join('，试测拆出 %.0f%%' % (100 * p) for v, p in s['trial'] if v == 1)))
+            say('hp_half', '%d/%d 场里跟着血量走的掉血超过一半%s' % (s['half'], s['n'], ''.join('，试测拆出 %.0f%%' % (100 * p) for v, p in s['trial'] if v == 1) + ('，' + el_text(s['elastic']) if s['elastic'] else '')))
         if hp == 2:
-            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判（%s）' % (s['pending'], s['n'], ('补过试测，还是拆不开：' + '、'.join(s['why'][:3]) if s['trial'] else '没补试测') + '；拆不清的入口实扣最多占开场血 %.0f%%，只供参考' % (100 * s['pend'])))
+            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判（%s）' % (s['pending'], s['n'], ('补过试测，还是拆不开：' + '、'.join(s['why'][:3]) if s['trial'] else '没补试测') + ('；' + el_text(s['elastic']) if s['elastic'] else '；还没量血量弹性') + '；拆不清的入口实扣最多占开场血 %.0f%%，只供参考' % (100 * s['pend'])))
+        if s['elastic'] and s['elastic'].get('conflict'):
+            say('elastic_conflict', '血量弹性和三档试测说法相反：%s' % el_text(s['elastic']))
         if s['instant'] and c['kind'] in ('up', 'ca', 'co'):
             say('instant_kill', '%d 场 3 回合内全灭' % s['instant'])
         if s['aborted']:
@@ -241,7 +281,7 @@ def judge(cells):
                     break
         observe = c['kind'] in ('w4', 'en') or c['kind'] == 'lo' and c['f'] < LOW_FROM or c.get('tier') == '天外首领'
         verdict = ('待判' if hp == 2 else '观测') if observe else '场数不够' if short else '不过线' if bad else '待判' if hp == 2 else '种子分歧' if split else '过线'
-        out.append({**{k: v for k, v in c.items() if k != 'seeds'}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'verdict': verdict})
+        out.append({**{k: v for k, v in c.items() if k not in ('seeds', 'elastic')}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'verdict': verdict})
     at = {(c['kind'], c['f'], c['diff'], c['line']): c for c in out if c['kind'] != 'co'}
     for (kind, f, d, line), c in at.items():
         up = at.get(('up', f, d, line))
@@ -308,7 +348,7 @@ def gather(merged, spec):
     return got, freeze, errors
 
 
-def report(spec, merged):
+def report(spec, merged, elastic=None):
     got, freeze, errors = gather(merged, spec)
     out = ['# 调怪验场 %s（%s）' % (spec['name'], spec['mode']), '']
     if errors:
@@ -326,6 +366,8 @@ def report(spec, merged):
             x = cells.setdefault(k, {**{a: b for a, b in c.items() if a != 'cell'}, 'seeds': defaultdict(list)})
             for sd in spec['seeds']:
                 x['seeds'][sd] += got[sd, c['cell']]
+        for k, e in judge_elastic(cells, elastic or {}).items():
+            cells[k]['elastic'] = e
         rows, alarms = judge(list(cells.values()))
         failed = [r for r in rows if r['verdict'] not in ('过线', '观测')]
         wait = sum(r['verdict'] == '待判' for r in rows)
@@ -343,7 +385,8 @@ def report(spec, merged):
 
 def finish(name):
     d = cloud.state_dir(name)
-    text, data, rc = report(json.loads((d / 'plan.json').read_text()), json.loads((d / 'merged.json').read_text()))
+    raw = json.loads((d / 'elastic.json').read_text()) if (d / 'elastic.json').exists() else {}
+    text, data, rc = report(json.loads((d / 'plan.json').read_text()), json.loads((d / 'merged.json').read_text()), raw)
     (d / 'report.md').write_text(text)
     (d / 'report.json').write_text(json.dumps(data, ensure_ascii=False, indent=1))
     print(text)
@@ -351,7 +394,65 @@ def finish(name):
     return rc
 
 
+# ---------- 血量弹性 ----------
+
+PER_JOB = 2   # 一条作业量 2 个种子（6 场），离云端时限的一半（4500 秒）还远
+
+
+def elastic(a):
+    """一批一批补：每批给还没定论的格加 6 个种子（验场种子头三个 × 每条 2 个），第几批写在格名最后一段，借的就是分片那套编号"""
+    d = cloud.state_dir(a.name)
+    spec, freeze = json.loads((d / 'plan.json').read_text()), None
+    raw = {}
+    for look in range(len(ela.LOOKS)):
+        text, data, rc = report(spec, json.loads((d / 'merged.json').read_text()), raw)
+        if rc == 2:
+            print(text)
+            return 2
+        freeze = data['freeze']
+        todo = [r for r in data['rows'] if hp_state(r['sum']) == 2 and (not r['sum']['elastic'] or r['sum']['elastic']['more'])]
+        if not todo:
+            break
+        name, seeds = '%s-el%d' % (a.name, look + 1), spec['seeds'][:3]
+        jobs = cloud.make_jobs(seeds, ['cell=' + ','.join('%s_%d' % (cell_key(r), look) for r in todo)], ['--cell={cell}', '--n=%d' % PER_JOB, '--elastic'])
+        e = cloud.state_dir(name)
+        print('第 %d 批：%d 格，%d 条任务' % (look + 1, len(todo), len(jobs)))
+        if not (e / 'merged.json').exists():
+            if a.local:
+                run_local(jobs, SCENE, name)
+            else:
+                rc = cloud.main(['wait', name, '--wait', str(a.wait)]) if (e / 'state.json').exists() else run_cloud(jobs, SCENE, name, seeds, a)
+                if rc != 0:
+                    return rc
+        for v in json.loads((e / 'merged.json').read_text())['jobs'].values():
+            doc = next(iter(v['result'].values()), None) if v.get('ok') else None
+            if not doc or doc['errors'] or len(doc['rows']) != PER_JOB or doc['freeze'] != freeze:
+                print('坏数或混版本：种子 %d %s' % (v['seed'], v['each']['cell']))
+                return 2
+            raw.setdefault(doc['cell'].rsplit('_', 1)[0], []).extend(doc['rows'])
+        (d / 'elastic.json').write_text(json.dumps(raw))
+    return finish(a.name)
+
+
 # ---------- 命令 ----------
+
+def run_local(jobs, scene, name):
+    d = cloud.state_dir(name)
+    d.mkdir(parents=True, exist_ok=True)
+    wrap = lambda cmd: [sys.executable, str(HERE / '占槽.py'), '--label', name, '--'] + cmd
+    done = cloud.run_jobs(jobs, 'res://' + scene, str(HERE / 'godot'), d / 'local', 1, 9000, wrap)  # 门禁豁免：run_jobs 里已带 --audio-driver Dummy
+    (d / 'merged.json').write_text(json.dumps({'jobs': {j['id']: {'seed': j['seed'], 'each': j['each'], **done[j['id']]} for j in jobs}}, ensure_ascii=False))
+
+
+def run_cloud(jobs, scene, name, seeds, a):
+    # 任务表自己排，其余全走 云端量数.py：推分支、先跑两条跟本机逐位对、收数、删分支和附件
+    make = cloud.make_jobs
+    cloud.make_jobs = lambda *_: jobs
+    try:
+        return cloud.main(['run', scene, '--name', name, '--seeds', ','.join(map(str, seeds)), '--shards', str(a.shards), '--wait', str(a.wait)] + (['--no-check'] if a.no_check else []))
+    finally:
+        cloud.make_jobs = make
+
 
 def make_spec(a):
     spec = {'mode': a.mode, 'name': getattr(a, 'name', '-'), 'seeds': cloud.parse_seeds(a.seeds)}
@@ -397,7 +498,15 @@ def main(argv=None):
         p = sub.add_parser(cmd)
         p.add_argument('name')
         p.add_argument('--wait', type=int, default=540)
+    p = sub.add_parser('elastic')
+    p.add_argument('name')
+    p.add_argument('--shards', type=int, default=12)
+    p.add_argument('--wait', type=int, default=540)
+    p.add_argument('--no-check', action='store_true')
+    p.add_argument('--local', action='store_true', help='本机一条一条跑')
     a = ap.parse_args(argv)
+    if a.cmd == 'elastic':
+        return elastic(a)
     if a.cmd == 'report':
         return finish(a.name)
     if a.cmd == 'wait':
@@ -415,17 +524,9 @@ def main(argv=None):
     if a.cmd == 'local':
         d.mkdir(parents=True)
         (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
-        wrap = lambda cmd: [sys.executable, str(HERE / '占槽.py'), '--label', a.name, '--'] + cmd
-        done = cloud.run_jobs(jobs, 'res://' + scene, str(HERE / 'godot'), d / 'local', 1, 9000, wrap)  # 门禁豁免：run_jobs 里已带 --audio-driver Dummy
-        (d / 'merged.json').write_text(json.dumps({'jobs': {j['id']: {'seed': j['seed'], 'each': j['each'], **done[j['id']]} for j in jobs}}, ensure_ascii=False))
+        run_local(jobs, scene, a.name)
         return finish(a.name)
-    # 任务表自己排（两种场数），其余全走 云端量数.py：推分支、先跑两条跟本机逐位对、收数、删分支和附件
-    make = cloud.make_jobs
-    cloud.make_jobs = lambda *_: jobs
-    try:
-        rc = cloud.main(['run', scene, '--name', a.name, '--seeds', a.seeds, '--shards', str(a.shards), '--wait', str(a.wait)] + (['--no-check'] if a.no_check else []))
-    finally:
-        cloud.make_jobs = make
+    rc = run_cloud(jobs, scene, a.name, spec['seeds'], a)
     if d.is_dir() and (d / 'state.json').exists():
         (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
     return finish(a.name) if rc in (0, 1) else rc

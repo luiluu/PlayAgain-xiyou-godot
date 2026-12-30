@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""血量弹性.py 的回归：拿已知答案的假战斗喂它。不起 Godot。"""
+import importlib.util
+import math
+import random
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location('elastic', Path(__file__).resolve().parent / '血量弹性.py')
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+
+
+def fight(k, rng, const, prop=0.0, h=1000.0, noise=0.3, enemies=1, turns=60, heal=None, ids=None, party=4, shield=0.0, current=0.0):
+    """const(行动序号) 直伤；prop 每次行动按开场血扣；current 按当前血扣；shield 每次固定免伤；enemies 只怪时前半程打得到更多只"""
+    left = total = h * k
+    curve, n, i = [], 0, 0
+    while left > 0 and i < turns:
+        acts, loss, up = 0, 0.0, 0.0
+        for _ in range(party):
+            acts, n = acts + 1, n + 1
+            alive = max(1, -(-left * enemies // total))
+            d = max(0.0, (const(n) * alive + prop * total + current * left) * rng.uniform(1 - noise, 1 + noise) - shield)
+            d = min(d, left)
+            left, loss = left - d, loss + d
+            if left <= 0:
+                break
+        if left > 0 and heal:
+            up = min(heal(i, total, rng), total - left)
+            left += up
+        i += 1
+        curve.append([acts, loss - up, up, ids(i, left / total) if ids else [1] * math.ceil(left * enemies / total)])
+    return {'k': k, 'h': total, 'won': int(left <= 0), 'turns': i, 'units': [[1, 0]] * enemies, 'curve': curve}
+
+
+def rows(n, seed=1, scale=1.0, enrage=0, **kw):
+    rng = random.Random(seed)
+    return [{'scale': scale, 'enrage': enrage, 'runs': [fight(k, rng, **kw) for k in m.KS]} for _ in range(n)]
+
+
+def flat(d):
+    return lambda n: d
+
+
+class ElasticTests(unittest.TestCase):
+    def test_direct_only_is_one(self):
+        r = m.judge(rows(6, const=flat(30)))
+        self.assertEqual(r['verdict'], 3)
+        self.assertAlmostEqual(r['eps'], 1.0, delta=0.12)
+
+    def test_elasticity_is_one_minus_share(self):
+        for share in (0.3, 0.7):
+            r = m.judge(rows(60, const=flat(30 * (1 - share)), prop=0.03 * share))
+            self.assertAlmostEqual(r['eps'], 1 - share, delta=0.06, msg=share)
+        self.assertEqual(m.judge(rows(18, const=flat(9), prop=0.021))['verdict'], 1)
+
+    def test_near_line_asks_for_more_then_pending(self):
+        r = m.judge(rows(6, const=flat(15), prop=0.015))
+        self.assertEqual((r['verdict'], r['why'], r['more']), (2, 'straddle', True))
+
+    def test_wrong_side_is_rare(self):
+        """真值离线 0.1（份额 40%、60%），看三次，判反的不到 5%"""
+        bad = 0
+        for i in range(120):
+            for share, wrong in ((0.4, 1), (0.6, 3)):
+                all_ = rows(18, seed=i * 2 + (share > 0.5), const=flat(30 * (1 - share)), prop=0.03 * share)
+                bad += any(m.judge(all_[:n])['verdict'] == wrong for n in m.LOOKS)
+        self.assertLessEqual(bad, 12)
+
+    def test_fixed_reduction_counts_as_direct_loss(self):
+        """小A P2-23、小o P2-17 的例子：比例招扣固定免伤，按实扣估会漏报；弹性看得出来"""
+        r = m.judge(rows(18, const=flat(5), prop=0.045, shield=20))
+        self.assertEqual(r['verdict'], 1)
+
+    def test_growing_damage_not_called_over_half(self):
+        r = m.judge(rows(18, const=lambda n: 0.35 * n ** 1.6))
+        self.assertLess(r['eps'], 0.5)          # 全是直伤，原始弹性却低于 0.5
+        self.assertEqual((r['verdict'], r['why']), (2, 'shape'))
+        self.assertGreater(r['adj'], 0.8)
+
+    def test_burst_does_not_hide_share(self):
+        r = m.judge(rows(18, const=lambda n: 80 if n <= 4 else 3, prop=0.02))
+        self.assertNotEqual(r['verdict'], 3)
+
+    def test_many_enemies_still_direct(self):
+        for d, k in ((14, 3), (10, 5)):
+            self.assertEqual(m.judge(rows(12, const=flat(d), enemies=k))['verdict'], 3)
+        self.assertNotEqual(m.judge(rows(18, const=flat(4), prop=0.03, enemies=3))['verdict'], 3)
+
+    def test_short_fight_not_judged(self):
+        self.assertEqual(m.judge(rows(6, const=flat(150)))['why'], 'short')
+
+    def test_scaled_up_only_clears(self):
+        self.assertEqual(m.judge(rows(6, scale=8.0, const=flat(30)))['verdict'], 3)
+        self.assertEqual(m.judge(rows(18, scale=8.0, const=flat(8), prop=0.022))['why'], 'scaled')
+        self.assertEqual(m.judge(rows(18, scale=8.0, const=flat(45), heal=lambda i, t, g: 0.06 * t))['verdict'], 3)  # 直伤全是常数，回血再多也没过半
+        self.assertEqual(m.judge(rows(18, scale=8.0, const=flat(20), prop=0.03, heal=lambda i, t, g: 0.08 * t))['why'], 'scaled_heal')
+
+    def test_boss_heals_more_than_it_takes(self):
+        self.assertEqual(m.judge(rows(6, const=flat(20), heal=lambda i, t, g: 0.1 * t))['why'], 'stuck')
+
+    def test_phase_and_enrage(self):
+        turn9 = lambda i, left: [2] if i >= 9 else [1]
+        self.assertEqual(m.judge(rows(6, const=flat(30), ids=turn9))['why'], 'phase')
+        half = lambda i, left: [2] if left < 0.5 else [1]   # 按血线转的三档都会转，不算
+        self.assertEqual(m.judge(rows(6, const=flat(20), ids=half))['verdict'], 3)
+        self.assertEqual(m.judge(rows(6, enrage=9, const=flat(30)))['why'], 'enrage')
+
+    def test_fixed_turn_wall(self):
+        """第 8 回合起怪几乎打不动：只有血厚的档撞上，前后两段弹性差很多"""
+        r = m.judge(rows(18, const=lambda n: 32 if n <= 32 else 2, noise=0.05))
+        self.assertEqual(r['verdict'], 2)
+
+    def test_not_killed_uses_part_of_blood(self):
+        r = m.judge(rows(6, const=flat(14), turns=16))
+        self.assertEqual((r['verdict'], r['x'] < 1), (3, True))
+
+
+if __name__ == '__main__':
+    unittest.main()
