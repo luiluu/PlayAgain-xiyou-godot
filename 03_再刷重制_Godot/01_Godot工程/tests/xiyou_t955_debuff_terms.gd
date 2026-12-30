@@ -74,7 +74,8 @@ func _run() -> void:
 
 	var w466_rows := XTianqiGearCard.attack_rows(str(XDB.rec("Weapons", 466).get("note", "")), a0)
 	var w466_txt := "\n".join(w466_rows.map(func(r): return str(r.get("text", ""))))
-	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 450% 生命，每段至多回复最大生命的 10%（与词条吸血共用上限）"), w466_txt)
+	# T996 新口径：enemy_hp_pct 40%→80%，180%÷0.8＝225%（旧口径 180%÷0.4＝450%）
+	_check("gear_w466_cap", w466_txt.contains("吸取造成伤害的 225% 生命，每段至多回复最大生命的 10%（与词条吸血共用上限）"), w466_txt)
 
 	# ---- 3. 场景三：词条（≥3 处 ＋ 吸血短行不加括号、详情/Y展开两层封顶与回退开关） ----
 	var sr_line := XTianqiAffixText.line("state_resist", 4, "perfect")
