@@ -1,0 +1,401 @@
+extends "res://tests/virtual_player/t867_peak_probe.gd"
+## 【小A·T984】全员重量 · 组 A 台子（全员单招峰值＋主动普攻整套＋T924 芙空咩咩子＋炭治郎双呼＋奈叶 2×2＋T898 属性乘属性＋半步圣人 5777）。
+## 复用 t867_peak_probe / t687_peak_probe / t918_wear / t760_tanjiro 口径，不改游戏逻辑。
+## 参数：
+##   --sub=roster|tanjiro|fukong|nanoha2x2|t898|realm5777（逗号分隔，默认 roster）
+##   --names-out=<json>（只导出全员名单和档位，不量；存成 t984_roster.json，清单和汇总都只读它）
+##   --part=k-n（按 roster 分片） --allow-pre-merge（未合 T977/T978/T718 时允许跑基线，缺字段记 null 不按 0 算）
+##   其余参数与 t867_peak_probe 相同（--tier=all --actors=... --seed=1 --book-build=lianyu --noisy --force-all-tiers --raw-fallback --out=...）
+
+const PF := preload("res://tests/virtual_player/t984_preflight.gd")
+const WEAR := preload("res://tests/virtual_player/t918_wear.gd")
+const SUN_SKILLS := [7113, 7097, 7098, 7099, 7100, 7101, 7102, 7103, 7104, 7105, 7106, 7107, 7108, 7110]
+const WATER_SKILLS := [7112, 7115, 7116, 7117, 7118, 7119, 7120, 7121, 7122, 7123, 7124, 7125, 7126, 7127, 7128, 7129]
+## T898 属性乘属性 14 个直接出伤招：每招由会这招的角色放（5692 小魔炮为奈叶六选一入口技，实伤落在 5703/5704/5705）
+const T898_PLAYABLE_MUL := [
+	[3684, 1], [3688, 1], [3689, 1], [3695, 1], [3696, 1],
+	[5703, 108], [5704, 108], [5705, 108],
+	[5724, 127], [5758, 115], [5888, 88], [5889, 88], [5890, 88], [7007, 92],
+]
+## 半步圣人 5777 三位持有者（117 绯红蔷薇、127 小铃兰、128 张楚岚）
+const REALM_5777_ACTORS := [117, 127, 128]
+## REALM_OFF 是 8 条境界被动的总开关；这三人还会 5707 圣者境界、5714 雷劫淬炼，单看 5777 要两侧都去掉（返修 2，P2-9）
+const REALM_OTHERS := [5707, 5714]
+## 云端收数会删掉带中文的值，档位一律写英文键（返修 2，P1-6）
+const TIER_EN := {XTier.SUPER: "super", XTier.STRONG: "strong", XTier.WEAK: "weak"}
+
+## 全员名单和档位的唯一来源是下面的 _roster_tiers()：导出成这个文件给 重量台子.py 列清单；全员每条开跑前先和它逐人对，名单变了当场停，不等跑完才发现
+const ROSTER_FILE := "res://tests/virtual_player/t984_roster.json"
+
+var subs := ["roster"]
+var names_out := ""
+var allow_pre_merge := false
+var part := [0, 1]
+var seed_num := 1
+var _pf_info := {}
+var _extra_by_actor := {}  # actor_id -> {attack_skill, attack_peak, attack_segs, attack_speed_pct, echo_phys_pct, echo_magic_pct}
+var _force_nanoha_phoenix := false
+
+
+func _lianyu_battle(s: XState, a: XActor, battle_seed: int) -> XBattleLogic:
+	var lg := super._lianyu_battle(s, a, battle_seed)
+	if _force_nanoha_phoenix and int(a.actor_id) == 108:
+		a.add_state(XNanoha.PHOENIX)
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.mp = a.mmp
+	return lg
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sub="):
+			subs = Array(a.substr(6).split(",", false))
+		elif a == "--allow-pre-merge":
+			allow_pre_merge = true
+		elif a.begins_with("--part="):
+			part = Array(a.substr(7).split("-")).map(func(x): return int(x))
+		elif a.begins_with("--names-out="):
+			names_out = a.substr(12)
+		elif a.begins_with("--seed="):
+			seed_num = int(a.substr(7))
+	XTianqiLedger.CAP_NINE = false
+	super._ready()
+
+
+## 伤害招只吃魔攻的人发法杖／书，只吃物攻的发物攻武器（返修 5）。父类按穿装备前的物攻、魔攻哪个高选，云霄、小毒、诸葛孔明这些吃魔攻的都拿了剑，峰值少两成到六成。
+## 两种招都有的人照父类挑：小明、甘雨换成法杖反而低；只有 85 号实测拿法杖更高，点名。
+func _weapon_for(a: XActor) -> String:
+	var id := int(a.actor_id)
+	var picked := "staff" if id == 85 else super._weapon_for(a)
+	if LIANYU_WEAPONS.has(id):
+		return picked
+	var lean: int = D271.attack_lean(id)
+	var mat := lean > 0
+	if lean == 0 or mat == (picked in ["staff", "book"]):
+		return picked
+	var wtypes := a.traits_set(51)
+	for t in XTianqiQiyinGear.weapon_types():
+		if wtypes.has(int(t.get("wtype_id", -1))) and mat == (str(t.key) in ["staff", "book"]):
+			return str(t.key)
+	return picked
+
+
+## 补测主动普攻整套（吃 T977 攻速整套＋尾击；必暴单次施放，不取 20 次最大）与回响字段读取（读不到写 null，绝不按 0 算）
+func _measure_attack_and_echo(s: XState, a: XActor) -> Dictionary:
+	var id := int(a.actor_id)
+	var snap := s.to_dict().duplicate(true)
+	var s2 := XState.from_dict(snap)
+	XState._become_current(s2)
+	var u := s2.actor(id)
+	var battle_seed := 20261229 + id + seed_off
+	var lg := _lianyu_battle(s2, u, battle_seed)
+	var e = lg.enemies[0]
+	e.hp = e.mhp
+	var atk_sk: Dictionary = u.attack_skill()
+	var spd = PF.read_attack_speed_pct(u, atk_sk)
+	var echo := PF.read_echo_pct(u)
+	XStateEffects.clear_queues()
+	XStateEffects.force_critical = true
+	var segs := []
+	_hits_skill(lg.act(u, atk_sk, e), e, segs)
+	XStateEffects.force_critical = false
+	lg.end_battle()
+	XState._become_current(s)
+	var total := 0.0
+	for x in segs:
+		total += float(x[1])
+	return {
+		"attack_skill": int(atk_sk.get("id", 1)),
+		"attack_peak": roundi(total),
+		"attack_segs": segs.size(),
+		"attack_speed_pct": spd,
+		"echo_phys_pct": echo.phys,
+		"echo_magic_pct": echo.magic,
+		"atk": a.atk, "mat": a.mat,
+	}
+
+
+func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
+	var best := super._measure_lianyu(s, a, tier)
+	var id := int(a.actor_id)
+	var extra := _measure_attack_and_echo(s, a)
+	_extra_by_actor[id] = extra
+	if not best.is_empty():
+		_add_extra(best, extra)
+	return best
+
+
+## 普攻、攻速、回响并进这一行，再算带回响的峰值。atk、mat 行里已有就留着：那是出招当时的
+func _add_extra(row: Dictionary, extra: Dictionary) -> void:
+	for k in extra:
+		if not (k in ["atk", "mat"] and row.has(k)):
+			row[k] = extra[k]
+	var kind := PF.echo_kind_of(XDB.rec("Skills", int(row.get("input_skill", row.get("skill", 0)))))
+	var ep = extra.echo_phys_pct if kind == "zhan" else (extra.echo_magic_pct if kind == "mo" else null)
+	row["peak_with_echo"] = roundi(float(row.get("peak", 0)) * (1.0 + float(ep) / 100.0)) if ep != null else null
+
+
+func _roster_all() -> Array:
+	var out := []
+	for tier in [XTier.WEAK, XTier.STRONG, XTier.SUPER]:
+		for id in XTianqiSkills.ids(tier, true):
+			if not XTianqi._disabled(int(id)) and not out.has(int(id)):
+				out.append(int(id))
+	out.sort()
+	return out
+
+
+## {角色号: super／strong／weak}
+func _roster_tiers() -> Dictionary:
+	var out := {}
+	for id in _roster_all():
+		out[str(id)] = TIER_EN.get(XTianqiSkills.tier_of(id, true), "")
+	return out
+
+
+func _write_json(path: String, data) -> void:
+	if path == "":
+		return
+	var dir := path.get_base_dir()
+	if dir != "":
+		DirAccess.make_dir_recursive_absolute(dir)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data, " "))
+		f.close()
+
+
+func _run_tanjiro() -> Array:
+	var out := []
+	for br in ["sun", "water"]:
+		var s := _lianyu_state(93)
+		var a := s.actor(93)
+		var allow: Array = SUN_SKILLS if br == "sun" else WATER_SKILLS
+		for sid in allow:
+			if not a.skill_ids.has(int(sid)):
+				a.learn_skill(int(sid))
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.recover_all()
+		var snap := s.to_dict().duplicate(true)
+		var bseed := 20261117 + 93 + seed_off
+		var best := {}
+		for sid in allow:
+			var sk := XDB.rec("Skills", int(sid))
+			if sk.is_empty() or not XSmartAI.for_opponent(sk) or not int(sk.get("damage", {}).get("type", 0)) in [1, 5]:
+				continue
+			for row in _lianyu_cast_peaks(snap, 93, sk, bseed, false).values():
+				if best.is_empty() or int(row.peak) > int(best.peak):
+					best = row
+		var extra := _measure_attack_and_echo(s, a)
+		out.append({"actor": 93, "branch": br, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "", "err": ""})
+	return out
+
+
+func _run_fukong() -> Array:
+	var out := []
+	var arms := ["relic", "plain", "generic", "none"]
+	for id in [181, 182]:
+		var s := _lianyu_state(id)
+		var base := s.to_dict().duplicate(true)
+		for form in WEAR.FORMS[id]:
+			for arm in arms:
+				var t := XState.from_dict(base.duplicate(true))
+				XState._become_current(t)
+				var ok := WEAR.apply(t, id, form, arm)
+				var snap := t.to_dict().duplicate(true)
+				var best := {}
+				if ok:
+					for sid in XTianqiFukong.active_skill_ids(t.actor(id)):
+						var sk := XDB.rec("Skills", int(sid))
+						if sk.is_empty() or int(sk.get("damage", {}).get("type", 0)) != 1:
+							continue
+						for n in mini(3, hits):
+							var r := _sample_fukong_pair(snap, id, form, sk, 20261117 + id + seed_off + n)
+							if not r.is_empty() and (best.is_empty() or int(r.peak) > int(best.peak)):
+								best = r
+				var extra := _measure_attack_and_echo(t, t.actor(id)) if ok else {"attack_peak": 0, "attack_speed_pct": null, "atk": 0, "mat": 0}
+				out.append({"actor": id, "form": form, "arm": arm, "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "attack_peak": extra.attack_peak, "attack_speed_pct": extra.attack_speed_pct, "atk": extra.atk, "mat": extra.mat, "aborted": "" if ok else "wear_failed", "err": "" if ok else "wear_failed"})
+		XState._become_current(s)
+	return out
+
+
+func _run_nanoha2x2() -> Array:
+	var out := []
+	var gdata: Dictionary = XTianqiGrowth.data()
+	var nflat: Dictionary = gdata.actors.nanoha.flat
+	var saved_hp = nflat["0"]
+	var saved_mp = nflat["1"]
+	var saved_ph := XNanoha.PHOENIX_RATE
+	for grow in [[1400, 500], [900, 300]]:
+		for ph in [0.10, 0.05]:
+			nflat["1"] = grow[0]
+			nflat["0"] = grow[1]
+			XNanoha.PHOENIX_RATE = ph
+			var s := _lianyu_state(108)
+			XState._become_current(s)
+			var a := s.actor(108)
+			_set_layers(s, a, 24)
+			a.add_state(XNanoha.PHOENIX)
+			a.param_mark_dirty()
+			a.refresh_passive()
+			a.recover_all()
+			_force_nanoha_phoenix = true
+			var best := _measure_lianyu(s, a, XTier.SUPER)
+			_force_nanoha_phoenix = false
+			out.append({"actor": 108, "grow_mp": grow[0], "grow_hp": grow[1], "phoenix_pct": roundi(ph * 100.0), "seed": seed_num, "peak": int(best.get("peak", 0)), "skill": int(best.get("input_skill", 0)), "mmp": roundi(a.mmp), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""})
+	nflat["0"] = saved_hp
+	nflat["1"] = saved_mp
+	XNanoha.PHOENIX_RATE = saved_ph
+	return out
+
+
+func _run_t898() -> Array:
+	# 玩家可学（通用书／专属招）里原公式含属性×属性的 15 招，全部由会这招的角色本人施放（P2-5）
+	var out := []
+	var by_actor := {}
+	for pair in T898_PLAYABLE_MUL:
+		var sid := int(pair[0])
+		var aid := int(pair[1])
+		if not by_actor.has(aid):
+			by_actor[aid] = []
+		by_actor[aid].append(sid)
+	var bseed := 20261229 + seed_off
+	for aid in by_actor:
+		var s := _lianyu_state(int(aid))
+		XState._become_current(s)
+		var a := s.actor(int(aid))
+		if int(aid) == 108:
+			_set_layers(s, a, 24)
+		for sid in by_actor[aid]:
+			if not a.skill_ids.has(int(sid)):
+				a.learn_skill(int(sid))
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.recover_all()
+		var snap := s.to_dict().duplicate(true)
+		for sid in by_actor[aid]:
+			var sk := XDB.rec("Skills", int(sid))
+			var best := {}
+			for row in _lianyu_cast_peaks(snap, int(aid), sk, bseed + int(aid), false).values():
+				if best.is_empty() or int(row.peak) > int(best.peak):
+					best = row
+			if not best.is_empty():
+				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": int(best.peak), "atk": a.atk, "mat": a.mat, "aborted": "", "err": ""})
+			else:
+				out.append({"actor": int(aid), "skill": int(sid), "seed": seed_num, "peak": 0, "atk": a.atk, "mat": a.mat, "aborted": "", "err": "no_cast_peak"})
+	return out
+
+
+## 半步圣人 5777 装和不装同种子配对对照（P2-4）：对 117/127/128，分别在 REALM_OFF=true（现状拦截）与 false（生效原效果）下量峰值
+func _run_realm5777() -> Array:
+	var out := []
+	var saved_off := XTianqiBase.REALM_OFF
+	for aid in REALM_5777_ACTORS:
+		var tier := XTianqiSkills.tier_of(int(aid), true)
+		var pair_res := {}
+		var has_natural := false
+		for on in [false, true]:
+			XTianqiBase.REALM_OFF = not on
+			XTianqiBase._realm_recs.clear()
+			XActor.skills_touch()
+			var s := _lianyu_state(int(aid))
+			XState._become_current(s)
+			var a := s.actor(int(aid))
+			if not on:
+				has_natural = a.skill_ids.has(5777)
+			if not a.skill_ids.has(5777):
+				a.learn_skill(5777)
+			for other in REALM_OTHERS:
+				if a.skill_ids.has(other):
+					a.forget_skill(other)
+			a.param_mark_dirty()
+			a.refresh_passive()
+			a.recover_all()
+			var best := _measure_lianyu(s, a, tier)
+			pair_res[on] = {
+				"peak": int(best.get("peak", 0)),
+				"skill": int(best.get("input_skill", 0)),
+				"attack_peak": int(best.get("attack_peak", 0)),
+				"atk": a.atk, "mat": a.mat,
+			}
+		var on_pk := float(pair_res[true].peak)
+		var off_pk := float(pair_res[false].peak)
+		out.append({
+			"actor": int(aid), "tier": TIER_EN.get(tier, ""), "seed": seed_num, "has_5777_natural": has_natural,
+			"off_peak": roundi(off_pk), "on_peak": roundi(on_pk),
+			"ratio": snappedf(on_pk / maxf(1.0, off_pk), 0.001),
+			"off_skill": int(pair_res[false].skill), "on_skill": int(pair_res[true].skill),
+			"off_attack_peak": int(pair_res[false].attack_peak), "on_attack_peak": int(pair_res[true].attack_peak),
+			"atk": pair_res[false].atk, "mat": pair_res[false].mat,
+			"aborted": "", "err": "",
+		})
+	XTianqiBase.REALM_OFF = saved_off
+	XTianqiBase._realm_recs.clear()
+	XActor.skills_touch()
+	return out
+
+
+func _run() -> void:
+	XGojo.unlock_override = 1
+	XTianqiPlaceholders.unlock_override = {181: true, 182: true, 183: true}
+	var probe_s := _lianyu_state(1)
+	XState._become_current(probe_s)
+	_pf_info = PF.enforce(probe_s, allow_pre_merge, "group_a")
+	var roster := _roster_tiers()
+	if names_out != "":
+		_write_json(names_out, roster)
+		print("T984_A_NAMES|%d" % roster.size())
+		get_tree().quit.call_deferred(0)
+		return
+	var stop := ""
+	if not bool(_pf_info.ok) and not allow_pre_merge:
+		stop = "preflight_failed"
+	elif subs.has("roster") and JSON.parse_string(FileAccess.get_file_as_string(ROSTER_FILE)) != roster:
+		stop = "roster_changed"
+		push_error("T984_A_ROSTER: 全员名单和 t984_roster.json 对不上，先跑 重量台子.py names 重新导出、提交，再量")
+	if stop != "":
+		_write_json(out_path, {"group": "A", "seed": seed_num, "preflight": _pf_info, "rows": [], "err": stop})
+		get_tree().quit.call_deferred(2)
+		return
+	level = D271.floor_level_cap(LIANYU_FLOOR)
+	gear_level = level - 1
+	fabao_level = FABAO
+	brand_pct = 75.0
+	if subs.has("roster"):
+		var pool: Array = only if not only.is_empty() else _roster_all()  # 点了名也照样切片：补种子一次几十人会拆成几条，不切就每条都全量重跑（返修 4）
+		only = range(pool.size()).filter(func(i): return i % int(part[1]) == int(part[0])).map(func(i): return pool[i])
+		super._run()
+		for row in report.get("rows", []):
+			var id := int(row.get("actor", 0))
+			if not _extra_by_actor.has(id):  # 屠苏、璇走编组量法，不经过 _measure_lianyu：普攻和回响单人另量（返修 5，原来这两人缺五个字段，正式汇总必退 1）
+				var solo := _lianyu_state(id)
+				_extra_by_actor[id] = _measure_attack_and_echo(solo, solo.actor(id))
+			_add_extra(row, _extra_by_actor[id])
+			row["seed"] = seed_num
+			row["tier"] = TIER_EN.get(XTianqiSkills.tier_of(id, true), "")
+			row["aborted"] = ""
+			row["err"] = ""
+	else:
+		report = {}  # 不写空的 rows：云端收数见到空 rows 就判这条没出结果（返修 2，P1-7）
+	report["group"] = "A"
+	report["seed"] = seed_num
+	report["subs"] = subs
+	report["preflight"] = _pf_info
+	report["pre_merge_missing"] = _pf_info.get("missing", [])
+	if subs.has("roster"):
+		report["roster"] = roster  # 汇总拿它和清单再逐人对一次
+	if subs.has("tanjiro"):
+		report["tanjiro_forms"] = _run_tanjiro()
+	if subs.has("fukong"):
+		report["fukong_t924"] = _run_fukong()
+	if subs.has("nanoha2x2"):
+		report["nanoha_2x2"] = _run_nanoha2x2()
+	if subs.has("t898"):
+		report["t898_mul_skills"] = _run_t898()
+	if subs.has("realm5777"):
+		report["realm_5777"] = _run_realm5777()
+	_write_json(out_path, report)
+	print("T984_A_DONE|seed=%d|rows=%d|missing=%d" % [seed_num, report.get("rows", []).size(), _pf_info.get("missing", []).size()])
+	get_tree().quit.call_deferred(0)

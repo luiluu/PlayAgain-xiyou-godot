@@ -256,6 +256,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiMoney.battle_setup(self, s)  # 天启篇天平「麦」：本层每场开战全队回满
 	XTianqiQiyinRule.setup(self, s)  # 天启篇七印祭坛里副本（prepare 过才开）：重标能力值、本印规则
 	XGuardianRework.setup(self, s)  # 守层者重算（O-402）：天启篇守层者、鸿钧、七印里副本的血量按层重标（在重标能力值之后）
+	XTianqiOpeningFold.apply_troop(self)  # T996（D569）：启封去开场压制类 buff 后按折算表叠进敌人属性（西游档／豁免敌群／统一线最终值跳过）
 	XTianqiQiyinDragonRun.setup_rules(self)  # 天启篇七首之龙：七段揭印的规则记录（在里副本规则之后，免得被它清掉）
 	XTianqiBrand.battle_setup(self, s)  # 天启篇烙印（开关关着只清标记）：认特殊战／首领战、合成战斗键、档位、生熟（整场不变）
 	XEnemyBook.bind_battle(s, enemies)
@@ -263,6 +264,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XZhenqi.troop_setup(enemies.filter(func(e): return not e.hidden), s.difficulty, elite_roll, _rule())  # 瓶颈之战：幻化为参照守层者之力（Game_Troop.setup）
 	XGuardianRework.xinmo_setup(self, s)  # 天启篇心魔（T315）：幻化之后换成参照守层者的合成记录，按层重标血量、双防（守层者重算在上面，早于幻化，心魔战在那里跳过）
 	XTianqiMaSpar.setup_enemies(self)  # T880 马老师不会倒下
+	XTianqiEnemyLine.apply_battle(self, s)  # T993 敌人统一线生效层（默认关）：血、攻、防照表写成最终值，写过的怪跳过上面几层和下一行的找平
 	XTianqiResist.setup(self, s)  # T889 启封防御公式只看抗性：定这场算第几层、给敌人定出伤找平数（在所有重标之后）
 	XTianqiEnemyLine.shadow_of(self, s)  # 天启篇敌人统一线（T607 E1）影子模式：开关默认关；开着也只读现行数值、出新旧对照与待判，不改敌人
 	for i in range(actors.size()):
@@ -892,7 +894,7 @@ const PERCENT_FLOOR := -100.0
 ## 再按比例部分的份额合成（固定部分、TP 不变）。
 ## panel：异化缄默的面板费用（A.panelMpCost：mcr 记 1、不按缄默归零）
 func skill_cost(a: XBattler, skill: Dictionary, panel := false) -> Dictionary:
-	return XTianqiFamineAlien.cost(self, a, skill, _skill_cost_floor(a, skill, panel), panel)  # 天启篇饥荒线异化：枯竭者让我方消耗提高（最外层）
+	return XTianqiEnemyLine.cost(a, skill, XTianqiFamineAlien.cost(self, a, skill, _skill_cost_floor(a, skill, panel), panel))  # 天启篇饥荒线异化：枯竭者让我方消耗提高（最外层）；T993：启封敌人改招的消耗
 
 
 func _skill_cost_floor(a: XBattler, skill: Dictionary, panel: bool) -> Dictionary:
@@ -1179,8 +1181,11 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 		3, 4, 5, 6:
 			var out := []
 			for i in range(scope - 2):
-				if not alive(foes).is_empty():
-					out.append(_random_target(alive(foes), a, skill))
+				var pool := alive(foes)
+				if skill.has(XTianqiEnemyLine.NO_REPEAT):  # T993
+					pool = pool.filter(func(b): return not out.has(b))
+				if not pool.is_empty():
+					out.append(_random_target(pool, a, skill))
 			return out
 		7:
 			if chosen and chosen.is_alive() and friends.has(chosen):
@@ -1315,7 +1320,7 @@ func _random_target(list: Array, user: XBattler = null, skill: Dictionary = {}) 
 # ---- 敌人 AI（MV Game_Enemy.selectAllActions）----
 ## 没有可用行动（行动列表空，如木桩；或条件、canUse 全不满足）返回 {}：Game_Enemy.makeActions 不设行动，这一轮不行动（参照 attack_query_probe skip 组）。
 func enemy_action(e: XEnemy) -> Dictionary:
-	var list: Array = e.data().get("actions", []).filter(func(act): return _meets(e, act) and can_use(e, XDB.foe_skill(int(act.skillId))))
+	var list: Array = XTianqiEnemyLine.actions(e).filter(func(act): return _meets(e, act) and can_use(e, XDB.foe_skill(int(act.skillId))))
 	if list.is_empty():
 		return {}
 	var rmax := 0
@@ -2433,9 +2438,11 @@ func enemy_transform(index: int, enemy_id: int) -> Array:
 	var old_name := e.original_name()
 	e.boss_difficulty_boss = XEnemy.boss_id(enemy_id)
 	XTianqiCombat.keep_floor(e)  # T285 r2（P2-3）：守层者残血变身后暴击闪避仍按原层段（非楼层地图进战也不掉回第一档）
+	var line_growth := XTianqiEnemyLine.transform_growth(e)  # T993
 	var anchor := XGuardianRework.transform_before(e)  # T317：天启篇守层者变身按本层出伤、能力值不跳（变身前原数据 ÷ 新记录）
 	e.enemy_id = enemy_id
 	XGuardianRework.transform_after(e, anchor)
+	XTianqiEnemyLine.apply_transform(self, e, line_growth)  # T993：变身后的样子也照表写，没写沿用变身前那一行
 	XXmasTrial.after_transform(self, e)  # T843：圣诞第三档入魔的生命系数（非洪荒）
 	if not e.boss_difficulty_boss and XGuardianRework.transform_floor(e) > 0:
 		e.boss_difficulty_boss = true  # T323（T322 核查 P2-1）：天启篇守层者变身成不在首领表的号（30 层→538）仍按首领（首领规则、减益减半、击晕豁免、首领状态栏）；西游档、开关关时 transform_floor 为 0，照原版
@@ -3116,6 +3123,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		skill = act if not act.is_empty() else XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
+	skill = XTianqiEnemyLine.cast_view(u, skill)  # T993：启封敌人改招的范围；「一次施放」的账从这里起
 	var plain_id := int(skill.get("id", 0))
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
 	if primary:
@@ -3332,6 +3340,7 @@ const _HORSEMAN_DERIVED_KINDS := ["follow"]
 var _horseman_root_kind := ""
 var _horseman_direct := false
 var _aizen_direct := false
+var _folded_damage := false  # T1005（启封）：从已打出伤害折算的追加／溅射／存伤爆发，跳过 execute_hp_damage 里的二次增减伤
 
 
 func _is_horseman_direct(u: XBattler, skill: Dictionary) -> bool:
@@ -3362,7 +3371,10 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	var prev_hm := _horseman_direct
 	var hm_direct := _is_horseman_direct(u, skill)
 	_horseman_direct = hm_direct
+	var prev_folded := _folded_damage
+	_folded_damage = bool(skill.get("_folded_damage", false)) and XTianqi.active(state)
 	execute_hp_damage(u, t, value, false)
+	_folded_damage = prev_folded
 	_horseman_direct = prev_hm
 	var result := _action_resources.result(t)
 	result.success = true
@@ -3398,7 +3410,11 @@ func qiling_strike(u: XBattler, t: XBattler, skill: Dictionary, raw: float, opts
 	var alive_before := u.is_alive()
 	var r := {"type": "hit", "user": u, "target": t, "skill": skill, "missed": false, "evaded": false, "critical": false,
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
-	execute_hp_damage(u, t, XTianqiQiling.settle(self, u, t, raw, opts, el, skill), false)
+	var val := XTianqiQiling.settle(self, u, t, raw, opts, el, skill)
+	var prev_folded := _folded_damage
+	_folded_damage = bool(opts.get("overflow", false)) and XTianqi.active(state)
+	execute_hp_damage(u, t, val, false)
+	_folded_damage = prev_folded
 	var result := _action_resources.result(t)
 	result.success = true
 	r.result = result.duplicate(true)
@@ -3466,7 +3482,7 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 			_action_resources.boss_output = previous.boss_output
 		_action_resources.boss_output.enter_action(u, e)
 		_action_resources.labels = {u: "a", e: "b"}
-		var value := floorf(base * _lotus_rate(u, skill, e, element) * XTianqiResist.mech_rate(self, u, e, "lotus:7303"))  # T889（D511）：按回复量算的，不是从已减过的伤害折的，过一次魔抗
+		var value := floorf(base * _lotus_rate(u, skill, e, element) * XTianqiResist.mech_rate(self, u, e, "lotus:7303") * XTianqiNoX6.actor_direct_mult(u, e))  # T889（D511）：按回复量算的过一次魔抗；T996：去天启注视同比对齐敌人血量
 		var r := {"type": "hit", "user": u, "target": e, "skill": skill, "missed": false, "evaded": false, "critical": false,
 			"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false, "lotus": true}
 		execute_hp_damage(u, e, value, false)
@@ -3492,6 +3508,8 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 ## 不看换出来的能不能用、不递归。条件里的 Math.random() 每求值一次掷一次（rule 流 "changeto"）；
 ## 求值失败或写法不认识算假（原版 eval 抛错也算假）。参照 skill_change_to_probe。
 func change_to(u: XBattler, skill: Dictionary) -> Dictionary:
+	if XTianqiEnemyLine.side(u, skill, "ignore_change_to"):
+		return skill  # T993
 	for e in change_to_conditions(skill):
 		if _change_to_test(u, str(e[1])):
 			return XDB.rec("Items" if is_item(skill) else "Skills", int(e[0]))
@@ -4373,10 +4391,13 @@ static func _boss_output_value(u: XBattler, t: XBattler, value: float) -> float:
 ## Game_Action.executeHpDamage（类型 1／3／5），外层到内层：Boss输出→导入平衡→真气（护法减伤、元婴护体，只在战斗中）→ ShieldSystem 护盾吸收、
 ## 击穿后减半 → 吸取取 min(目标 HP) → 扣血；正伤害 onDamage 按扣量充 TP；吸取再给行动者回血。返回实际扣量。
 func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
+	var folded := _folded_damage
+	_folded_damage = false
 	var ql := XTianqiQiling.striking  # 法宝浸染器灵（T599）：器灵这一下跳过只跟出手者有关的几层（专属模块记账、无视护盾、吸血），目标侧、场地规则照过
 	var abyss_seg := XTianqiAbyssWeapons.seg_begin(self, item)  # T931：是不是主段自己那一下（引出的附伤不带招）
 	value = XTusu.book_heal(value)  # 止戈环 executeHpDamage 包装（最外层）：开刃·书的护持治疗 ×hemingRate
-	value = XTianqiXinmoTraits.hp_damage(self, u, t, value, item)  # 天启篇心魔特点（T318）：心魔打我方的整数倍率（在下面各保命之前）
+	if not folded:
+		value = XTianqiXinmoTraits.hp_damage(self, u, t, value, item)  # 天启篇心魔特点（T318）：心魔打我方的整数倍率（在下面各保命之前）
 	value = XTianqiBrandRealm.big_hit(self, t, value)  # 天启篇迎劫境底（T514）：一下超过最大生命一半的部分少受三成（削减在保命之前）
 	value = XTianqiRunewordSigs.hp_damage(self, u, t, value, item)  # T680（2L 铜墙铁壁首次减半／2M 天使庇护下次 -30%，在保命之前）
 	value = XTianqiAbyssWeapons.hp_value(self, u, t, value)  # T932 蝎螯、戾波、默风、拔枪过热（在各保命之前）
@@ -4391,7 +4412,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	var fk_shield = null if ql else XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
 	var prev_aizen_direct := _aizen_direct
 	_aizen_direct = not ql and (not item.is_empty() or _horseman_direct)
-	var out := _execute_hp_damage_ledger(u, t, value, drain, item)
+	var out := _execute_hp_damage_ledger(u, t, value, drain, item, folded)
 	_aizen_direct = prev_aizen_direct
 	XTianqiMaSpar.hit(u, t, out)  # T880 切磋：按打出的数记、马上回满（挂在后续各挂钩之前，斩杀、首领分段看到的是满血）
 	if not ql:
@@ -4410,15 +4431,16 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	return out
 
 
-func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
+func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bool, item := {}, folded := false) -> float:
 	value = XTianqiHorsemen.hp_damage(self, u, t, value)  # 天启四骑士：混子之盾累计、打混子记不服；疫病治疗 −50%
-	value = XTianqiWarAlien.hp_damage(self, u, t, value)  # 天启篇战争线异化：交锋加伤、战意记被打、战狂化形加攻
+	value = XTianqiWarAlien.hp_damage(self, u, t, value, folded)  # 天启篇战争线异化：交锋加伤（折算伤跳过倍率）、战意记被打、战狂化形加攻
 	value = XTianqiFamineAlien.hp_damage(self, u, t, value)  # 天启篇饥荒线异化：掠夺者命中夺 MP、TP
 	value = XTianqiPlagueAlien.hp_damage(self, u, t, value, item)  # 天启篇瘟疫线异化：毒腺中毒、混乱者混乱、挑衅者不服与化形群攻减半
 	value = XTianqiDeathAlien.hp_damage(self, u, t, value)  # 天启篇死亡线异化：替身被打倒时换一名我方代它倒下
 	value = XRiftAlien.hp_damage(self, u, t, value)  # 漩涡阶段异化：化形战狂受伤叠攻、毒腺命中附加中毒
-	value = XTianqiRewards.hp_damage(self, u, t, value, item)  # 天启篇奖励：遗物的受伤、出伤、回复与资历
-	value = XTianqiQiyinRule.hp_damage(self, u, t, value)  # 七印祭坛：杀声、献祭、魔塔宝石
+	if not folded:
+		value = XTianqiRewards.hp_damage(self, u, t, value, item)  # 天启篇奖励：遗物的受伤、出伤、回复与资历
+		value = XTianqiQiyinRule.hp_damage(self, u, t, value)  # 七印祭坛：杀声、献祭、魔塔宝石
 	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：单下上限在场地放大之后、段底锁和护盾之前
 	value = XTianqiQiyinDragonRun.hp_damage(self, t, value)  # 七首之龙：一次行动最多打到本段底
 	value = XGuyu.hp_damage(t, value)  # 护盾账本 executeHpDamage 包装（最外层）：账本先吸收；谷雨记本回合我方受伤（受伤压力）
@@ -4441,6 +4463,8 @@ func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bo
 		value = XYunshang.hp_damage(self, u, t, value)  # 云裳 executeHpDamage 包装：山河作骨分担、赊月偿星记债
 	var sukuna_shield := -1.0 if ql else XSukuna.strip_shield(u, t, item)  # 宿傩 executeHpDamage 包装：真伤免护盾
 	var sukuna_hp := t.hp
+	if drain and XTianqiEnemyLine.applied(u):
+		u.foe_line.drain = item  # T993：吸取回血也按这一招的上限封顶
 	var out := _execute_hp_damage(u, t, value, drain)
 	if not ql:
 		_life_steal(u, out, item, t)  # YEP_LifeSteal executeHpDamage 包装（最内层之一：在护盾账本、各 codex 包装之内）：按实际扣量吸血
@@ -4461,6 +4485,7 @@ func _life_steal(u: XBattler, damage: float, item: Dictionary, t: XBattler = nul
 	# 天启篇去全队 ×6（O-470）：先还原成原来的伤害（÷dealt_scale），吸血量再按攻击方自己的血量缩（heal_scale）；西游档两个都是 1
 	var steal := XLifeSteal.amount(u, item, damage / XTianqiNoX6.dealt_scale(u, t)) * XTianqiNoX6.heal_scale(u)
 	if XGuardianRework.LIFESTEAL_CAP and XTianqi.active(XState.current): steal = XGuardianRework.steal_cap(u, item, damage, steal)  # T392 守层者高倍吸血按天启篇难度封顶
+	steal = XTianqiEnemyLine.steal_limit(u, item, turn, steal)  # T993
 	steal = XTianqiAffixBattle.weapon_steal(self, u, item, steal, t)  # 名刀饮血：和词条吸血同一套效率，合占一份单段上限
 	if steal <= 0.0:
 		return
@@ -4499,7 +4524,10 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		if t.tp != tp_before:
 			XRaven.on_tp_refresh(t)  # setTp 的 refresh：消耗待刷新标记，并让前一击留下的黑暗侵蚀特性缓存生效
 	if drain:
-		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, XTianqiNoX6.drain_gain(u, t, value), "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
+		var drained := XTianqiNoX6.drain_gain(u, t, value)
+		if XTianqiEnemyLine.applied(u):
+			drained = XTianqiEnemyLine.steal_limit(u, u.foe_line.get("drain", {}), turn, drained)  # T993
+		_action_resources.gain(u, "hp", XTianqiCombat.heal_amount(u, drained, "drain", state))  # 天启篇去全队 ×6（O-470）：吸取回血我方按 ×6 前算、敌人跟血量同缩
 	return value
 
 

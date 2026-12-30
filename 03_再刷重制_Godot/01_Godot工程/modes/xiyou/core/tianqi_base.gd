@@ -26,9 +26,8 @@ extends RefCounted
 const LINE_PATH := "res://modes/xiyou/tianqi_data/base_line.json"
 const ABS_PATH := "res://modes/xiyou/tianqi_data/abs_rescale.json"
 const STATS := ["mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk"]
-## 面板、伤害详情里 K 那一行（D140、D146 已定，照抄；不出现烙印的数）
+## 面板、伤害详情里 K 那一行（T996：base_damage=1.0 时隐藏，仅回退 K!=1 时显示）
 const GAZE_NAME := "天启注视"
-const GAZE_DESC := "全员常驻、无法解除；烙印越深，受此注视的压制越轻。"
 
 ## 总开关（暂名，稿第七节第 2 条）。只在代码里改；T220（T012-c）翻成 true，false＝回退到期四前。
 static var PHASE4 := true
@@ -573,11 +572,13 @@ static func k_for(a, s = null) -> float:
 	return k_base(s) * k_actor_mult(a, s)
 
 
-## 面板一行：[名字, 「伤害压制 N%」（K＜1，T501 R2 Kyo「注视必须是压制」）或「伤害 ×K」]；关着为空。只显示表里的 K 本身（不含烙印口子）
+## 面板一行：base_damage=1.0 或关着时返回空数组（T996 去掉天启注视行，不留空行）；仅回退到 K!=1 时显示
 static func gaze_row(s = null) -> Array:
 	if not on(s):
 		return []
 	var k := k_base(s)
+	if is_equal_approx(k, 1.0):
+		return []
 	if k < 1.0:
 		return [GAZE_NAME, "伤害压制 %d%%" % int(roundf((1.0 - k) * 100.0))]
 	return [GAZE_NAME, "伤害 ×" + _k_text(k)]
@@ -818,6 +819,8 @@ static func skill_abs_part(item: Dictionary, a, b) -> float:
 	if str(e.kind) == "skill_fixed_heal" and a is XEnemy and b is XEnemy:
 		pct = minf(pct, float(ENEMY_HEAL_CAP))
 	var cap := float(b.mmp) if str(e.new.get("pct_of", "mhp")) == "mmp" else float(b.mhp)
+	if str(e.kind) == "skill_fixed_drain" and str(e.new.get("pct_of", "mhp")) == "mhp":
+		cap = XTianqiOpeningFold.unfolded_life(b, cap)  # T996 返修2：吸取要过伤害结算，照折血前的算
 	return floorf(cap * pct / 100.0)
 
 

@@ -1150,8 +1150,9 @@ static func _brand_page(s: XState, a: XActor) -> Dictionary:
 	var bp := XTianqiBrand.panel(s, a)
 	var realms: Array = XTianqiBrand.data().get("nodes", {}).get("realms", [])
 	var r := XTianqiBrand.realm(a)
+	var bonus := roundi((XTianqiBrand.mult(a, s) - 1.0) * 100.0 + 0.000001)
 	var lines := ["\\C[6]%s\\C[0]：烙印「%s」%s" % [a.display_name(), str(realms[r]) if r < realms.size() else "", "" if XTianqiBrand.carved(a) else "（未刻印）"],
-		"%s %s" % [XTianqiBrand.bar_text(s, a), str(bp.text)]]
+		"%s %s　伤害 \\C[3]+%d%%\\C[0]" % [XTianqiBrand.bar_text(s, a), str(bp.text), bonus]]
 	var gz := XTianqiBase.gaze_row(s)
 	if not gz.is_empty():
 		lines.append("%s　%s" % [str(gz[0]), str(gz[1])])

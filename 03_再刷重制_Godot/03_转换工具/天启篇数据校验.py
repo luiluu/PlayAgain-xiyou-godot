@@ -4571,13 +4571,13 @@ def combat_rules_phase4_rules(table: dict) -> list:
     bad = []
     cr = table.get('combat_rules', {})
     k = cr.get('base_damage')
-    # T501 R2（Kyo 11-25「注视必须是压制，K 要小于 1」）：K 在 0.05～1（不含 1）；附则 E 按整数百分比写（D200 先例，0.5＝50%）
-    if (not isinstance(k, (int, float)) or isinstance(k, bool) or not 0.05 <= float(k) < 1.0
+    # T996（D569）：去掉天启注视压制，base_damage 改为 1.0（允许 0.05～1.0 含 1.0，整数百分比）；enemy_hp_pct 80
+    if (not isinstance(k, (int, float)) or isinstance(k, bool) or not 0.05 <= float(k) <= 1.0
             or abs(float(k) * 100 - round(float(k) * 100)) > 1e-9):
-        bad.append('combat_rules.base_damage（K）要在 0.05～1（不含 1，注视是压制）、写整数百分比（如 0.5＝50%%）：%s' % k)
+        bad.append('combat_rules.base_damage（K）要在 0.05～1.0（含 1.0）、写整数百分比（如 1.0＝100%%）：%s' % k)
     hp = cr.get('enemy_hp_pct', 100)
     if not isinstance(hp, int) or isinstance(hp, bool) or not 10 <= hp <= 100:
-        bad.append('combat_rules.enemy_hp_pct（天启篇敌人生命统一折算）要是 10～100 的整数百分比（T501 R2 定 40）：%s' % hp)
+        bad.append('combat_rules.enemy_hp_pct（天启篇敌人生命统一折算）要是 10～100 的整数百分比（T996 定 80）：%s' % hp)
     u = cr.get('boss_hp_temp_unit')
     if not isinstance(u, dict) or set(u) != {'crit', 'no_crit'}:
         bad.append('combat_rules.boss_hp_temp_unit 要是 {crit, no_crit} 两个数')
@@ -8768,6 +8768,28 @@ def _el_nonneg(v) -> bool:
     return type(v) is int and v >= 0
 
 
+def enemy_line_target_rules(targets) -> list:
+    """T993 生效层的最终值表：键要能对上战斗读取，五项必填，全是大于 0 的整数（敏捷可不写）。空表合法。"""
+    bad, check = _checker()
+    if not isinstance(targets, dict):
+        return ['targets 要是对象']
+    num = lambda k, hi: k.isdigit() and 1 <= int(k) <= hi
+    for dk, floors in targets.items():
+        check('targets.' + dk, dk in ENEMY_LINE_DIFFS and isinstance(floors, dict), '难度键要是 %s' % ENEMY_LINE_DIFFS)
+        for f, troops in (floors.items() if isinstance(floors, dict) else ()):
+            check('targets.%s.%s' % (dk, f), num(f, 36) and isinstance(troops, dict), '层要是 1～36')
+            for tr, rows in (troops.items() if isinstance(troops, dict) else ()):
+                check('targets.%s.%s.%s' % (dk, f, tr), num(tr, 10 ** 6) and isinstance(rows, dict), '敌群号要是正整数')
+                for k, r in (rows.items() if isinstance(rows, dict) else ()):
+                    loc = 'targets.%s.%s.%s.%s' % (dk, f, tr, k)
+                    if not re.fullmatch(r'[0-9]+:[1-9][0-9]*', k) or not isinstance(r, dict):
+                        bad.append(loc + '：键要是「第几只:敌人号」，值要是对象')
+                        continue
+                    need = {'mhp', 'atk', 'mat', 'def', 'mdf'}
+                    check(loc, need <= set(r) <= need | {'agi'} and all(type(v) is int and v > 0 for v in r.values()), '要写齐 mhp、atk、mat、def、mdf（agi 可选），都是大于 0 的整数')
+    return bad
+
+
 def enemy_line_rules(table: dict) -> list:
     """T607（E1）敌人统一线 enemy_line.json：影子模式、整数系数、难度五档与守层者目标回合一致、十档齐全、认档映射闭合、形状夹在 67～150。"""
     bad, check = _checker()
@@ -8802,6 +8824,7 @@ def enemy_line_rules(table: dict) -> list:
         check('floor_by.' + loc, t in tiers, '档位 %r 不在 tiers 里' % t)
     ex = fb.get('excluded', {}).get('troops', [])
     check('floor_by.excluded', not {str(t) for t in ex} & (set(fb.get('troops', {})) | set(fb.get('breaks', {}))), '不铺数的敌群不能同时又写死层')
+    bad += enemy_line_target_rules(table.get('targets', {}))
     pf = table.get('pilot_floors')
     check('pilot_floors', isinstance(pf, list) and pf and all(type(f) is int and 1 <= f <= 36 for f in pf), '试点层要是 1～36 的整数')
     rt = table['r_by_floor']
@@ -9304,7 +9327,55 @@ CHECKS = [
                                              + actor_names_leftover_rules(t, _load_opt('skill_rework.json')))),
     ('placeholders', check_placeholders),
     ('boss_list', check_boss_list),
+    ('opening_fold_table', lambda _args: _run_table('opening_fold_table.json', opening_fold_table_rules)),
 ]
+
+
+def opening_fold_table_rules(table: dict) -> list:
+    bad = []
+    if not isinstance(table.get('entries'), list) or not table['entries']:
+        return ['entries 必须是非空数组']
+    if not isinstance(table.get('unified_line_rule'), str) or '1460' not in table['unified_line_rule']:
+        bad.append('unified_line_rule 必须写明敌人统一线不许再乘本表且不许再算 1460')
+    exempt = set(table.get('exempt_troops', []))
+    if not ({270, 826} <= exempt):
+        bad.append('exempt_troops 必须包含 270（秃头男）与 826（木桩）')
+    seen = set()
+    for i, row in enumerate(table['entries']):
+        if not isinstance(row, dict):
+            bad.append('entries[%d] 不是对象' % i)
+            continue
+        tid, eid = row.get('troop_id'), row.get('enemy_id')
+        if not isinstance(tid, int) or not isinstance(eid, int) or tid <= 0 or eid <= 0:
+            bad.append('entries[%d] troop_id/enemy_id 须为正整数' % i)
+            continue
+        if tid in exempt:
+            bad.append('entries[%d] 含豁免敌群 %d' % (i, tid))
+        if row.get('ref', 'qiyin') not in ('qiyin', 'hongjun'):  # 同一敌群的特殊场：七印里副本、34 层鸿钧（XTianqiOpeningFold.row_key）
+            bad.append('entries[%d].ref 只认 qiyin、hongjun' % i)
+        key = (tid, eid, row.get('ref', ''))
+        if key in seen:
+            bad.append('entries[%d] 重复 (%d,%d)' % (i, tid, eid))
+        seen.add(key)
+        for f in ('hp_mult', 'atk_mult', 'def_mult', 'agi_mult'):
+            v = row.get(f)
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0 or v > 20:
+                bad.append('entries[%d].%s 越界：%r' % (i, f, v))
+        if not isinstance(row.get('sources'), list) or not row['sources']:
+            bad.append('entries[%d].sources 必须非空' % i)
+        if not isinstance(row.get('parts'), dict) or not row['parts']:
+            bad.append('entries[%d].parts 必须非空' % i)
+            continue
+        for k, p in row['parts'].items():  # hp_dr＝打怪各入口统一读的折血倍率，缺了会按 1 算、吸血直伤全错
+            if not isinstance(p, dict) or not isinstance(p.get('hp_dr'), (int, float)) or p['hp_dr'] < 1:
+                bad.append('entries[%d].parts.%s 缺 hp_dr 或小于 1' % (i, k))
+            elif not all(isinstance(v, (int, float)) and 0 < v <= 200 for v in p.get('out', {}).values()):
+                bad.append('entries[%d].parts.%s.out 越界' % (i, k))
+            elif not all(isinstance(v, (int, float)) and 0 < v <= 1e6 for v in p.get('flat', {}).values()):
+                bad.append('entries[%d].parts.%s.flat 越界' % (i, k))
+            elif 'layer' in p and (k != 'A5' or p['layer'] != 1 or p.get('def', 1) <= 1):  # 双防里含一层「全属性 +1」
+                bad.append('entries[%d].parts.%s.layer 只能是 A5 且 def 大于 1 时写 1' % (i, k))
+    return bad
 
 
 def main(argv=None) -> int:

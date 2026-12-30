@@ -433,7 +433,7 @@ static func _step(u, skipped: bool, logs: Array) -> void:
 
 static func after_apply(u, skill: Dictionary, r: Dictionary) -> void:
 	if own(u) and _d.has(u) and int(skill.get("id", 0)) == HUNGRY and skill.has("stypeId") and float(r.get("hp", 0.0)) > 0.0:
-		_d[u].drain = float(_d[u].drain) + float(r.hp)
+		_d[u].drain = float(_d[u].drain) + float(r.hp) * XTianqiNoX6.actor_dmg_heal_mult(u, r.get("target"))  # T996：去天启注视折回原回复量
 
 
 ## 主行动收尾（一次行动只来一次，再释放、派生不走这里）

@@ -802,7 +802,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if knows(u, MM_KING_BERSERK):
 				rate += BERSERK_DRAIN * float(mini(BERSERK_CAP, field_lacer_total(logic)))
 			if rate > 0.0 and u.is_alive():
-				var heal := XTianqiCombat.heal_amount(u, dmg * rate, "drain", logic.state)
+				var heal := XTianqiCombat.heal_amount(u, dmg * rate * XTianqiNoX6.actor_dmg_heal_mult(u, t), "drain", logic.state)  # T996：去天启注视折回原回复量
 				if heal > 0.0:
 					logic.gain_hp(u, heal)
 		if t.is_dead() or bool(r.get("died", false)) or float(t.hp) <= 0.0:

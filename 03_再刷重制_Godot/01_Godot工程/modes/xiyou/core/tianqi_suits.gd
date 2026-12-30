@@ -1035,7 +1035,7 @@ static func _apply_chiyou_reflect(logic, st: Dictionary, u, dt: XActor, hp_dealt
 		return
 	var raw_ref := floorf(hp_dealt * float(rpct) / 100.0)
 	var cap_ref := floorf(float(dt.mhp) * float(cap_pct) / 100.0)
-	var ref := minf(raw_ref, cap_ref)
+	var ref := floorf(minf(raw_ref, cap_ref) * XTianqiOpeningFold.hp_dr_mult(u)) if u is XEnemy else minf(raw_ref, cap_ref)  # T996：反伤不走 React，跟怪血同缩
 	if ref <= 0.0:
 		return
 	rec.count = int(rec.count) + 1

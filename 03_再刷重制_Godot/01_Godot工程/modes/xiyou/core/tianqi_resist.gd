@@ -292,7 +292,7 @@ static func rates(b: XBattler, keep_p: float, keep_m: float, base: float) -> Arr
 
 ## 这只怪要不要找平：总开关开着、是敌人、没按新公式铺过数（foe_set）
 static func needs_level(logic, a) -> bool:
-	if not FOE_LEVEL or not a is XEnemy:
+	if not FOE_LEVEL or not a is XEnemy or XTianqiEnemyLine.applied(a):  # T993：按新表写过数的怪免找平
 		return false
 	var fl = data().get("foe_set", {}).get(str(int((a as XEnemy).enemy_id)))
 	if not fl is Array:

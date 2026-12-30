@@ -1233,7 +1233,7 @@ static func _derived_fixed(logic, u, t, amount: float, label := "") -> Array:
 	if amount <= 0.0 or t == null or not t.is_alive():
 		return []
 	deriving += 1
-	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}}
+	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}, "_folded_damage": true}
 	var r: Dictionary = logic.horseman_strike(u, t, sk, amount, false)
 	deriving = maxi(0, deriving - 1)
 	r["breaker_derived"] = true
@@ -1948,7 +1948,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			f.shield_bonus_done = true
 			var cap_atk := floorf(maxf(float(u.atk), float(u.mat)) * float(sb.atk_cap_pct) / 100.0)
 			var raw_add := minf(floorf(float(u.shield) * float(sb.shield_pct) / 100.0), cap_atk)
-			var k_mult := XTianqiCombat.damage_mult(u, t)
+			var k_mult := XTianqiCombat.damage_mult(u, t) * XTianqiNoX6.k_direct_mult(t)
 			var final_add := floorf(raw_add * k_mult * XTianqiResist.mech_rate(logic, u, t, "breaker:shield_bonus"))  # T889（D511）：按护盾和攻击算的过抗性
 			if raw_add > 0.0:
 				final_add = maxf(1.0, final_add)

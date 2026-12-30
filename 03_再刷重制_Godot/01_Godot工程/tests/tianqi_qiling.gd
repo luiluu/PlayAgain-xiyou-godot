@@ -606,17 +606,27 @@ func _r1_cap() -> void:
 	ld.end_battle(0)
 
 
-## 一块场地：低于上限的照乘；封顶的一下真扣＝上限，命中记录、记账同数
+## 一块场地：非溢出器灵（随击等）低于上限时场地照乘（实际扣血 > settle 净值）；溢出型器灵（溢噬，T1005）不二次乘场地（实际扣血 == raw）；两者封顶的一下真扣都＝上限，命中记录、记账同数
 func _cap_case(name: String, lg: XBattleLogic, a: XActor, e: XEnemy, cap: float) -> void:
 	e.hp = e.mhp
 	var raw := floorf(cap * 0.2)
+	var snap := _snap(a)
+	var el := Q.element_of(lg, e, snap.elements)
+	var base_plain := Q.settle(lg, a, e, raw, {"snap": snap}, el, Q.item(int(el.element)))
 	var h := e.hp
-	Q.strike(lg, a, e, raw, {"overflow": true, "snap": _snap(a)})
-	var up := h - e.hp
+	Q.strike(lg, a, e, raw, {"snap": snap})
+	var up_plain := h - e.hp
+	e.hp = e.mhp
+	h = e.hp
+	Q.strike(lg, a, e, raw, {"overflow": true, "snap": snap})
+	var up_over := h - e.hp
 	var book0 := float(Q.report(lg)[a.actor_id].qiling)
 	h = e.hp
-	var r := Q.strike(lg, a, e, 1e15, {"overflow": true, "snap": _snap(a)})
-	_check(name, up > raw and h - e.hp == cap and float(r.hp) == cap and float(r.record_hp) == cap and float(Q.report(lg)[a.actor_id].qiling) - book0 == cap, [raw, up, h - e.hp, r.hp, cap])
+	var r := Q.strike(lg, a, e, 1e15, {"overflow": true, "snap": snap})
+	var book1 := float(Q.report(lg)[a.actor_id].qiling)
+	h = e.hp
+	var r_plain := Q.strike(lg, a, e, 1e15, {"snap": snap})
+	_check(name, base_plain > 0.0 and up_plain > base_plain and absf(up_over - raw) <= 1.0 and float(r.hp) == cap and float(r.record_hp) == cap and book1 - book0 == cap and h - e.hp == cap and float(r_plain.hp) == cap, [raw, base_plain, up_plain, up_over, r.hp, r_plain.hp, cap])
 
 
 ## 真行动用的序列招：库里带 IMMORTAL 的单体序列招，改成必中、小伤害

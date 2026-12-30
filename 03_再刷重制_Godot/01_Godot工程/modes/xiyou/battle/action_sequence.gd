@@ -423,6 +423,8 @@ func _change_variable(name: String) -> void:
 ## BattleManager.actionActionEffect 本体：对指定目标（缺省为当前目标）各 invoke 一次
 func _action_effect(args: Array) -> void:
 	var list := make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else targets
+	if not args.is_empty() and XTianqiEnemyLine.tail_done(user, skill, str(args[0])):
+		return  # T993：改打我方全体的余波整招一次
 	if list != targets and repeat_fixed():
 		list = list.filter(func(x): return _group_once(x))
 	if XXiaoyao.run_action_effect(self, args, list):
@@ -641,14 +643,21 @@ func _modify(kind: String, name: String, list: Array, spec := "") -> void:
 			continue  # T826：再释放不二次扣除施法者自身 HP／MP／TP
 		if percent and change < 0.0 and kind == "HP" and XTianqiSkills.boss_pct_immune(user, t, int(skill.get("id", 0))):
 			continue  # 天启篇：卡里按目标生命比例扣血的招对首领无效（曹操枭雄霸气、希格雯心意注射）
+		if kind == "HP" and change < 0.0 and not is_same(t, user):  # T993：雷劫每人每次施放只扣一次；写死扣血的那条去掉
+			var line_pct := XTianqiEnemyLine.seq_hp_pct(user, skill, t) if percent else -1
+			if line_pct == 0 or (not percent and XTianqiEnemyLine.side(user, skill, "strip_seq_fixed_hp")):
+				continue
+			if line_pct > 0:
+				change = -float(line_pct)
 		var base: float = t.mhp if kind == "HP" else (t.mmp if kind == "MP" else t.max_tp())
 		var v := js_parse_int(base * change * 0.01 if percent else change)
 		if _phase == "target" and v > 0.0 and kind != "HP":
 			v = XTianqiAttackLine.outer_gain(_extra_at(_ti), v)  # D567：外源多打的整套回一半
 		if kind == "HP" and v < 0.0 and not percent and not is_same(t, user):  # T889（D511）：动作序列里写死扣多少血的过一次抗性（按生命比例的不过）
 			var pass_mult := XTianqiResist.mech_rate(logic, user, t, "seq:%d" % int(skill.get("id", 0)))
-			if pass_mult != 1.0:
-				v = -maxf(1.0, floorf(-v * pass_mult))
+			var dir_mult := XTianqiNoX6.actor_direct_mult(user, t) if absf(v) < 1e12 else 1.0  # T996：非即死固定扣血对齐敌人翻倍血量
+			if pass_mult * dir_mult != 1.0:
+				v = -maxf(1.0, floorf(-v * pass_mult * dir_mult))
 		if logic.end_turn_audit and percent and kind == "HP" and t is XEnemy and v != 0.0:
 			XTianqiHpAudit.note_target_dep_of(logic, t, "seq_hp_pct")
 		var got := logic.sequence_gain(t, kind, v, user, _resources if kind in ["HP", "MP"] else null)
@@ -672,7 +681,7 @@ static func js_parse_int(v: float) -> float:
 
 ## BattleManager.makeActionTargets（已移植并有规则参照的写法；其余暂为空表）
 func make_targets(spec: String) -> Array:
-	var s := spec.to_upper()
+	var s := XTianqiEnemyLine.seq_spec(user, skill, spec).to_upper()  # T993：原序列误写成打敌方自己的，启封改打我方
 	var friends := logic.actors if user is XActor else logic.enemies
 	var foes := logic.enemies if user is XActor else logic.actors
 	match s:
@@ -733,7 +742,7 @@ func _visual_entry(name: String, args: Array) -> Dictionary:
 
 ## YEP makeActionTargets 的全部写法（画面用；不改规则用的 make_targets）
 func visual_targets(spec: String) -> Array:
-	var s := spec.strip_edges().to_upper()
+	var s := XTianqiEnemyLine.seq_spec(user, skill, spec).strip_edges().to_upper()  # T993：动画跟着结算改
 	var mine: Array = logic.actors if user is XActor else logic.enemies
 	var foes: Array = logic.enemies if user is XActor else logic.actors
 	var live := func(list: Array) -> Array: return logic.alive(list)

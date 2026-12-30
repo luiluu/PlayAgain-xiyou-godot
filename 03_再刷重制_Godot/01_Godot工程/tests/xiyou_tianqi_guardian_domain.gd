@@ -97,17 +97,19 @@ func _f13() -> void:
 	_check("f13.domain_off", XGuardianRework.domain_off(lg))
 	_check("f13.no_696", not _party(lg, 696))
 	_check("f13.no_foe_buffs", not _foe(lg, 691) and not _foe(lg, 1103), [_foe(lg, 691), _foe(lg, 1103)])
-	_check("f13.hard_kept", _foe(lg, 1460) or _party(lg, 1460), [_foe(lg, 1460), _party(lg, 1460)])
+	_check("f13.hard_gone", not _foe(lg, 1460) and not _party(lg, 1460), [_foe(lg, 1460), _party(lg, 1460)])
 	XGuardianRework.DOMAIN_OFF = false
+	XTianqiOpeningFold.A5_DOMAIN_OFF = false  # T996：启封全场关领域是另一个开关，看原版领域两个都要关
 	var lg0 := _battle(111)
 	_check("f13.rollback_696", not XGuardianRework.domain_off(lg0) and _party(lg0, 696) and _foe(lg0, 691), [_party(lg0, 696), _foe(lg0, 691)])
 	XGuardianRework.DOMAIN_OFF = true
+	XTianqiOpeningFold.A5_DOMAIN_OFF = true
 
 
 func _f20() -> void:
 	var lg := _battle(456)
 	_check("f20.no_698", not _party(lg, 698) and not _foe(lg, 686) and not _foe(lg, 1104), [_party(lg, 698), _foe(lg, 686), _foe(lg, 1104)])
-	_check("f20.hard_kept", _foe(lg, 1460) or _party(lg, 1460))
+	_check("f20.hard_gone", not _foe(lg, 1460) and not _party(lg, 1460), [_foe(lg, 1460), _party(lg, 1460)])  # T996（E1）：轮回困难折进属性，不再挂
 	var paid := _battle(456, true)
 	_check("f20.paid_no_695", not _party(paid, 695) and not _foe(paid, 691), [_party(paid, 695), _foe(paid, 691)])
 	# 残血页：守层者血 ≤20%＋变量 853＝1 → 原版对话后 1399 回满再开天道领域；关着只回满
@@ -120,9 +122,11 @@ func _f20() -> void:
 	_check("f20.low_hp_refill_kept", e0.hp > floorf(e0.mhp * 0.15) * 2.0, [e0.hp, e0.mhp])
 	_check("f20.low_hp_no_698", not _party(lg, 698) and not _foe(lg, 686), [_party(lg, 698), _foe(lg, 686)])
 	XGuardianRework.DOMAIN_OFF = false
+	XTianqiOpeningFold.A5_DOMAIN_OFF = false  # T996：启封全场关领域是另一个开关，看原版领域两个都要关
 	var lg0 := _battle(456)
 	_check("f20.rollback_698", _party(lg0, 698) and _foe(lg0, 686), [_party(lg0, 698), _foe(lg0, 686)])
 	XGuardianRework.DOMAIN_OFF = true
+	XTianqiOpeningFold.A5_DOMAIN_OFF = true
 
 
 func _f31() -> void:
@@ -130,9 +134,11 @@ func _f31() -> void:
 	_check("f31.no_overlord", not _party(lg, 1106) and not _foe(lg, 1110) and not _foe(lg, 1108), [_party(lg, 1106), _foe(lg, 1110), _foe(lg, 1108)])
 	_check("f31.phase_kept", _foe(lg, 1050), _foe(lg, 1050))
 	XGuardianRework.DOMAIN_OFF = false
+	XTianqiOpeningFold.A5_DOMAIN_OFF = false  # T996：启封全场关领域是另一个开关，看原版领域两个都要关
 	var lg0 := _battle(467)
 	_check("f31.rollback_1106", _party(lg0, 1106) and _foe(lg0, 1110), [_party(lg0, 1106), _foe(lg0, 1110)])
 	XGuardianRework.DOMAIN_OFF = true
+	XTianqiOpeningFold.A5_DOMAIN_OFF = true
 
 
 func _xiyou() -> void:

@@ -23,6 +23,7 @@ static func _report(item: Dictionary, execute: bool, out: Dictionary) -> Diction
 
 var _battlers := {}
 var _skill_id := 0
+var _hits := false  # 这条公式算的是打出去的 HP 伤害（类型 1、5），不是回复
 var resources: XResourceContext
 var _random: XRandomStream
 
@@ -32,11 +33,19 @@ static func run_item(item: Dictionary, a: XBattler, b: XBattler, variables, swit
 	var guyu = XGuyu.formula(item, a, b, true)  # 谷雨 evalDamageFormula 包装（异化之外）：治疗按最大生命比例、绽放与终结按威力
 	if guyu != null:
 		return {"available": true, "value": float(guyu), "diagnostic": "", "effectJournal": [], "results": {}, "executed": execute}
+	var line = XTianqiEnemyLine.formula(item, a, b, execute, resource_context)  # T993：启封敌人改招（没改写为 null）
+	if line != null:
+		return {"available": true, "value": float(line), "diagnostic": "", "effectJournal": [], "results": {}, "executed": execute}
+	var old_view := XTianqiEnemyLine.heal_view(item, a, b)
+	if old_view:
+		XTianqiEnemyLine.legacy_view = true
 	XAlienBattle.push_formula(item, a, b, true)
 	XHubris.push_formula(item, a, b)  # 狂妄 evalDamageFormula 包装：物理（类型 1／5）公式里目标物防打折
 	var out := _run_item(item, a, b, variables, switches, execute, random, resource_context, want_after)
 	XHubris.pop_formula()
 	XAlienBattle.pop_formula()
+	if old_view:
+		XTianqiEnemyLine.legacy_view = false
 	return out
 
 
@@ -104,6 +113,7 @@ static func _run_item(item: Dictionary, a: XBattler, b: XBattler, variables, swi
 	var vm := XFormulaExecution.new()
 	vm._battlers = {"a": first, "b": second}
 	vm._skill_id = int(item.id)
+	vm._hits = int(item.damage.type) in [1, 5] and first != second
 	vm._random = random if execute else null
 	vm.resources = resource_context if execute and resource_context != null else XResourceContext.new()
 	if not execute and resource_context != null:
@@ -162,6 +172,8 @@ func _read(node: Dictionary):
 	return _fail("unknown_read")
 
 func _property(receiver: String, name: String):
+	if _hits and receiver == "b" and name in ["hp", "mhp"]:
+		return XTianqiOpeningFold.unfolded_life(_battlers.b, float(_battlers.b.get(name)))  # T996 返修2：按目标生命算的伤害照折血前的算
 	return _battlers[receiver].get(name) if name in XFormulaContext.PROPERTIES.split(" ") else _fail("unknown_property")
 
 func _gain(receiver: String, resource: String, amount: float):
@@ -169,8 +181,9 @@ func _gain(receiver: String, resource: String, amount: float):
 		return UNDEFINED
 	if resource == "hp" and amount < 0.0 and receiver == "b":  # T889（D511）：公式里顺手扣的固定数（净化之雷 3000）过一次抗性
 		var pass_mult := XTianqiResist.mech_rate(XAlienBattle.active_logic(), _battlers.a, _battlers.b, "skill:%d" % _skill_id)
-		if pass_mult != 1.0:
-			amount = -floorf(-amount * pass_mult)
+		var dir_mult := XTianqiNoX6.actor_direct_mult(_battlers.a, _battlers.b) if absf(amount) < 1e12 else 1.0  # T996：非即死固定扣血对齐敌人翻倍血量
+		if pass_mult * dir_mult != 1.0:
+			amount = -floorf(-amount * pass_mult * dir_mult)
 	resources.gain(_battlers[receiver], resource, amount)
 	if not resources.error.is_empty():
 		return _fail(resources.error)

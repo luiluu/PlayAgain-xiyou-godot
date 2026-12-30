@@ -732,12 +732,26 @@ static func _skill_wtype_counts(a: XActor) -> Dictionary:
 	return counts
 
 
+## 本人伤害招（改写表）只吃魔攻返回 1、只吃物攻返回 -1；两种都有或都没有返回 0，由调用方按面板挑。挑武器类别用（T984 返修 6，组 A 峰值台子共用）
+static func attack_lean(aid: int) -> int:
+	var mat := false
+	var atk := false
+	for sp in XTianqiSkills.data().get("skills", {}).values():
+		if sp is Dictionary and int(sp.get("actor", -1)) == aid and sp.get("damage") is Dictionary and not sp.has("heal"):
+			var w: Dictionary = sp.damage.get("stats", {})
+			var lean := float(w.get("mat", 0.0)) - float(w.get("atk", 0.0))
+			mat = mat or lean > 0.0
+			atk = atk or lean < 0.0
+	return int(mat) - int(atk)
+
+
 static func _make_legal_qiyin_weapon(a: XActor, seal_prefer: String, lv: int, true_seal: bool, grades: Array, diff: String, qstream: XRandomStream, inst_id: String, preferred_weapon := "") -> Dictionary:
 	var wtypes := a.traits_set(51)
 	var chosen_name := ""
 	var chosen_wtype := -1
 	var chosen_seal := seal_prefer
-	var physical := a.param(2) >= a.param(4)
+	var lean := attack_lean(int(a.actor_id))
+	var physical := lean < 0 if lean != 0 else a.param(2) >= a.param(4)
 	var magic_keys := ["staff", "book"]
 	for t in XTianqiQiyinGear.weapon_types():
 		if not wtypes.has(int(t.get("wtype_id", -1))):

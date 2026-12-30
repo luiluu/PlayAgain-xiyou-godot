@@ -1002,7 +1002,9 @@ static func tick_dot(logic, b, logs: Array) -> void:
 		var lost: float = before - b.hp
 		logs.append({"type": "regen", "target": b, "hp": lost, "views": logic.views([b])})
 		if key == "parasite" and lost > 0.0:
-			_parasite_heal(logic, d.get("src"), lost, logs)
+			var p_heal := floorf(lost * XTianqiNoX6.actor_dmg_heal_mult(d.get("src"), b))  # T996：我方寄生敌人时去天启注视折回原回复量
+			if p_heal > 0.0:
+				_parasite_heal(logic, d.get("src"), p_heal, logs)
 		if b.is_dead():
 			logic._die(b)
 			logs.append({"type": "collapse", "target": b, "views": logic.views([b])})

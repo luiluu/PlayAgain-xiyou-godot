@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1120",
-  "sequence": 1120,
-  "next": "dev.1121",
-  "nextSequence": 1121,
+  "current": "dev.1121",
+  "sequence": 1121,
+  "next": "dev.1122",
+  "nextSequence": 1122,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "合批 1230c：T1003（含 T998）大招自晕与选招缓存提速、T1004 灯芯与塌团接入、T1000 西游专用测试移出与启封隔离专项、刷新云端测试耗时表",
+  "currentChange": "合批 1230d：T1005 折算伤害去二次乘区与战印溢出按实际伤害结算、T996（含返修2）开场压制折进怪物属性并清 1460 段、T993 敌人统一线生效层（默认关）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }

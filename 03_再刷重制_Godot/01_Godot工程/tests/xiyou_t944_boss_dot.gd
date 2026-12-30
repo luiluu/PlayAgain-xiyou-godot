@@ -241,12 +241,13 @@ func _mixed() -> void:
 			if sid != 43:  # 面板是 0：只剩生命那一份，到顶
 				var lone: float = _capped_off(func(): return _tick(lg, e))
 				_check(name + ".life_only", lone > 0.0 and is_equal_approx(_tick(lg, e), minf(lone, _budget(e))), [_tick(lg, e), lone, _budget(e)])
-			big[0] = float(e.mhp) * 0.1
+			big[0] = float(e.mhp) * 0.03  # 别一跳打死：打死会清状态，后一跳就没得比
 			var on := _tick(lg, e)
 			var off = _capped_off(func(): return _tick(lg, e))
 			var life := floorf(float(e.mhp) * 0.15)
 			var full: float = maxf(0.0, life + big[0] * 7.0 - float(e.def) * 2.0) if sid == 43 else life + big[0] * (2.0 if sid == 643 else 5.0)
-			var share := life / full
+			var m := XTianqiNoX6.actor_direct_mult(a, e)  # T996：只有面板那一份跟怪折过的血量走
+			var share := life / (life + (full - life) * m)
 			var want: float = off - maxf(0.0, ceilf(off * share - 1e-6) - _budget(e))
 			hit += int(on < off and on > _budget(e))
 			_check(name + ".only_life_part_capped", on > 0.0 and absf(on - want) <= maxf(1.0, want * 1e-6), [on, want, off, share, _budget(e)])

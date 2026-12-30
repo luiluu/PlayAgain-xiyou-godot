@@ -88,7 +88,7 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 	if kind == "tianqi":  # 天启篇技能重构的层数持续伤害（曹操霸道真气）
 		value = XTianqiSkills.dot_value(a, b, d) * XTianqiSkillPeak.dot_mult(logic, b, id, bool(d.get("healing", false)))  # T884：施放时 10 级以上的那几级
 		if not bool(d.get("healing", false)):
-			value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)  # T889（D511）：按面板算的持续伤害过一次物抗／魔抗
+			value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id) * XTianqiNoX6.actor_direct_mult(a, b)  # T889 过抗性；T996 去天启注视对齐敌人血量
 	elif kind == "damagedot":
 		# 2038：施加者是角色→原版取全局泄漏值，起点 0＝什么也不做；否则读持有者的 damagedot（Apply Effect 写入 state_data._damagedot，
 		# 见 state_effects 2038 apply；敌人持有者 hasSkill 报错没写＝原版 value 是 undefined，gainHp(NaN) 对敌人什么也没改，只多一个 0 的弹字，这里不弹）
@@ -114,6 +114,11 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 			value *= XTianqiSkillPeak.dot_mult(logic, b, id, bool(d.get("healing", false)))  # T884：只跟按施加者能力算的
 		if not bool(d.get("healing", false)):
 			value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)  # T889（D511）：公式读施加者面板的过一次抗性（下一行换成本层生命比例的整个改写，不受影响）
+			if _reads_origin(program):  # T996：按施加者面板算的那一份对齐敌人血量；按持有者生命算的那一份跟着血条走，不乘
+				var fold := _panel_fold(a, b, id, program, context, float(out.value))
+				value *= fold[0]
+				if budgeted:
+					life = fold[1]
 		value = XGuardianRework.dot_pct(id, value, a, b)  # T402（D257）：守层者本身挂的、表里单列的层（22 层三眼娃毒、出血）改按本层比例
 	value = XTianqiTrumpet.dot_value(a, value)  # 天启篇号卷三号：自己上的持续伤害、持续回复 +33%
 	var healing := bool(d.healing)
@@ -164,6 +169,11 @@ static func expected_tick(logic: XBattleLogic, a: XBattler, b: XBattler, id: int
 	if _reads_origin(program):
 		value *= XTianqiSkillPeak.dot_mult(logic, b, id, false)
 	value *= XTianqiResist.mech_rate(logic, a, b, "state:%d" % id)
+	if _reads_origin(program):
+		var fold := _panel_fold(a, b, id, program, context, float(out.value))
+		value *= fold[0]
+		if budget >= 0.0:
+			life = fold[1]
 	value = XTianqiTrumpet.dot_value(a, XGuardianRework.dot_pct(id, value, a, b))
 	var element := int(d.get("element", 0))
 	if element != 0:
@@ -171,6 +181,16 @@ static func expected_tick(logic: XBattleLogic, a: XBattler, b: XBattler, id: int
 	if life > 0.0:
 		value -= maxf(0.0, value * life - budget)
 	return maxf(0.0, value)
+
+
+## T996：[整条要乘的, 乘完以后按持有者生命算的那一份占几成]。只有施加者面板那一份吃 actor_direct_mult（猛击之伤：15% 生命不动，物攻×7 乘）
+static func _panel_fold(a: XBattler, b: XBattler, id: int, program: Dictionary, context: Dictionary, raw: float) -> Array:
+	var share := life_share(id, program, context, raw, is_same(a, b))
+	var m := XTianqiNoX6.actor_direct_mult(a, b)
+	if m == 1.0:
+		return [1.0, share]
+	var all := share + (1.0 - share) * m
+	return [all, share / all if all > 0.0 else share]
 
 
 ## T944（D273）：一条持续伤害里「底数含持有者生命」的那一份占多少（0～1）。不点名状态号，从换算表和公式认：
