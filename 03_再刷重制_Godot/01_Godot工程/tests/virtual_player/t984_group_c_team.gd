@@ -29,6 +29,8 @@ const B3B_TRIGGER_KEYS := {
 const B3B_TP := {27: [20, 35, 60], 54: [30, 30, 50]}
 ## 对照打法，按设计不触发：沙和尚不放护体；齐格鲁德每回合主动放愤怒连击，不留 TP 还手
 const B3B_CONTROL := ["39:none", "27:std"]
+## 虎姐多量一格：戴着一直防御且先手（每回合唱 5%），对不戴照常出招（每回合唱 3%）。同打法时两侧都是每回合唱一次 3%，看不出差别
+const B3B_EXTRA_POL := {89: ["guard"]}
 const ABYSS6_FIVE := [96, 177, 107, 152, 178]  # 小毒／璇／岩王爷／北凉柿子／粉红妖精
 const AOE3_REPS := [108, 168, 169, 170, 171, 172, 174, 179]
 
@@ -220,24 +222,27 @@ func _run_ally(crown: String) -> Array:
 ## - 不戴那侧照首领自己的 AI 出招并逐次录下来（回合、第几次、哪一招、点了谁）；戴的那侧照录像放，首领不重新选招；
 ## - 每次行动开头按「种子＋回合＋谁＋第几次」重开随机流，一侧多掷一次不会带歪后面；
 ## - 本人身上的封技、封魔、放逐、魅惑这类控制，首领一挂上就摘掉（两侧都摘），倍率里不再混「封没封到」；
-## - 每回合开头我方回满，首领血量按回合表走，三名队友固定普攻，满 12 回合收场；快被打死的先回满再挨，不会少人；
+## - 每回合开头我方回满，首领血量按回合表走，三名队友固定普攻，满 12 回合收场；快被打死的先抬血再挨，被即死的当场扶起来，不会少人；
 ## - 两侧「第几回合被谁用哪一招打中了谁」逐条比，不一样就报 b3b_unpaired，不出倍率。
 class B3BLogic extends T911B.BenchLogic:
 	## 28 层守层者本身不带 w9 管的三种控制、也不带 w54 接的普通减益：到点由首领对一名队友追加一次状态招，走完整 act 链路。
 	## 放在回合结算之后（碎甲只挂 1 回合，放前面当场就散了）。[状态号, 几回合一次, 从第几回合起]
 	var inject: Array = []
 	var start_hp := 1.0     # 每回合开头我方血量占比：量治疗的压到一半，奶满了不会少算
+	var go_first := false   # 本人每回合先动（虎姐防御那格：先摆好姿态再挨打）
 	var tape := {}          # "回合:敌人序号:第几次" → [招, 目标序号]
 	var replay := false
-	var missing := 0        # 照录像放时对不上号的次数
+	var missing := 0        # 首领轮到了、录像里却没有这一手：让它空手过
 	var base_seed := 0
 	var tp_table: Array = []  # 本人每回合开头的 TP；空＝不管
 	var keep: Array = []    # 摘控制时放过的状态（迪昂接来的减益）
 	var struck_rows: Array = []
 	var heal := 0.0         # 本人的招让我方实际回上来的血
 	var taken := 0.0        # 我方被敌人打掉的血
+	var lifted := 0         # 扶起来几次
 	var controls := 0       # 从本人身上摘掉的控制次数
 	var _nth := {}
+	var _in_act := false
 	var _foe_act := ""      # 首领自己那一下正在打的招（反击、派生不算受击）
 
 	func _uid(u: XBattler) -> String:
@@ -260,10 +265,15 @@ class B3BLogic extends T911B.BenchLogic:
 				e.hp = maxf(1.0, floorf(float(e.mhp) * (1.0 - 0.04 * turn)))
 		_reseed("start")
 		super()
+		if go_first and not replay:
+			var me: Array = current_order.filter(func(b): return b is XActor and int(b.actor_id) == focus_aid)
+			current_order = me + current_order.filter(func(b): return not me.has(b))
 
 	func decide(u) -> Array:
 		if u is XEnemy:
-			var k := "%d:%s:%d" % [turn, _uid(u), int(_nth.get(_uid(u), 0))]
+			var n := int(_nth.get("pick" + _uid(u), 0))
+			_nth["pick" + _uid(u)] = n + 1
+			var k := "%d:%s:%d" % [turn, _uid(u), n]
 			if replay:
 				if not tape.has(k):
 					missing += 1
@@ -271,37 +281,101 @@ class B3BLogic extends T911B.BenchLogic:
 				return [tape[k][0], actors[int(tape[k][1])] if int(tape[k][1]) >= 0 else null]
 			_reseed("pick|" + k)
 			var dec: Array = super(u)
-			if dec[0] is Dictionary and dec[1] == null and int(dec[0].get("scope", 0)) == 1:
-				dec = [dec[0], _random_target(alive(actors), u, dec[0])]  # 单体招当场点好人，两侧都打这个人（队友身上状态不同，现点会点到不同的人）
 			tape[k] = [dec[0], actors.find(dec[1])]
 			return dec
 		if int(u.actor_id) == focus_aid:
+			if pol == "guard":
+				st.casts["guard"] = int(st.casts.get("guard", 0)) + 1
+				return [XDB.rec("Skills", GUARD_SKILL), u]
 			return P3B.pick(self, u, pol, st)
 		return [u.attack_skill(), alive(enemies)[0]]
 
-	func act(u: XBattler, skill, target) -> Array:
+	## 敌群事件在出手之外掷「天道」哪一招，也按回合重开，不然本人多一次命中就换成另一招
+	func troop_events(first_subject: XBattler = null, turn_end := false) -> Array:
+		var n := int(_nth.get("events", 0))
+		_nth["events"] = n + 1
+		_reseed("events|%d" % n)
+		return super(first_subject, turn_end)
+
+	## 出手顺序也录下来照放：谁先动、首领动几手，会被速度和多掷的随机数挤动；首领身上的定身、封技两侧都摘掉，不让本人的招改掉受击次数
+	func next_subject() -> XBattler:
+		_free(enemies)
+		var k := "%d:order" % turn
+		if not replay:
+			var got: XBattler = super()
+			if got != null:
+				tape[k] = tape.get(k, []) + [_uid(got)]
+			return got
+		var order: Array = tape.get(k, [])
+		while int(_nth.get("order", 0)) < order.size():
+			var id: String = order[int(_nth.get("order", 0))]
+			_nth["order"] = int(_nth.get("order", 0)) + 1
+			for b in actors + enemies:
+				if _uid(b) == id and b.is_alive():
+					return b
+		return null
+
+	## 随机点人也录下来：队友身上状态不同，权重跟着变，现点会点到不同的人。掷还是照掷，随机数不少取
+	func _random_target(list: Array, user: XBattler = null, skill: Dictionary = {}) -> XBattler:
+		var got := super(list, user, skill)
+		if not user is XEnemy:
+			return got
+		var n := int(_nth.get("aim" + _uid(user), 0))
+		_nth["aim" + _uid(user)] = n + 1
+		var k := "%d:%s:aim%d" % [turn, _uid(user), n]
+		if not replay:
+			tape[k] = actors.find(got)
+		elif tape.has(k) and int(tape[k]) >= 0 and list.has(actors[int(tape[k])]):
+			return actors[int(tape[k])]
+		return got
+
+	## 一次行动：重开随机流，记着首领正在打哪一招；打完摘控制。嵌在里面的强制行动不再单开
+	func _begin(u: XBattler, skill) -> bool:
+		if _in_act:
+			return false
 		var id := _uid(u)
 		_nth[id] = int(_nth.get(id, 0)) + 1
 		_reseed("act|%s|%d" % [id, int(_nth[id])])
 		_foe_act = str(int(skill.id)) if u is XEnemy and skill is Dictionary else ""
-		var logs: Array = super(u, skill, target)
+		_in_act = true
+		return true
+
+	func _finish(u: XBattler) -> void:
+		_in_act = false
 		_foe_act = ""
 		if u is XEnemy:
 			_free_focus()
+
+	func act(u: XBattler, skill, target) -> Array:
+		var root := _begin(u, skill)
+		var logs: Array = super(u, skill, target)
+		if root:
+			_finish(u)
 		return logs
 
-	## 首领挂在本人身上的控制：不能动、不听使唤、封技能类、封某一招
+	## 事件里强制的那一根不走 act，战报也不从那里回来（逆鳞的还手原来就漏在这里）
+	func _forced_run(u: XBattler, skill: Dictionary, target: XBattler, first_subject: XBattler) -> Array:
+		var root := _begin(u, skill)
+		var logs: Array = super(u, skill, target, first_subject)
+		if root:
+			_finish(u)
+			note(logs)
+		return logs
+
 	func _free_focus() -> void:
-		for a in actors:
-			if int(a.actor_id) != focus_aid:
-				continue
+		_free(actors.filter(func(a): return int(a.actor_id) == focus_aid))
+
+	## 摘控制：不能动、不听使唤、封技能类、封某一招（首领挂在本人身上的、我方挂在首领身上的都用它）
+	func _free(list: Array) -> void:
+		for a in list:
 			for id in a.state_ids.duplicate():
 				if keep.has(int(id)):
 					continue
 				var rec := XDB.rec("States", int(id))
 				if int(id) != 1 and (int(rec.get("restriction", 0)) > 0 or (rec.get("traits", []) as Array).any(func(t): return int(t.code) in [XBattler.TRAIT_STYPE_SEAL, XBattler.TRAIT_SKILL_SEAL])):
 					a.remove_state(int(id))
-					controls += 1
+					if a is XActor:
+						controls += 1
 
 	## 战报可能套几层数组，逐层看（原来只看最外一层，漏记过一次还手）
 	func note(logs: Array) -> Array:
@@ -318,6 +392,7 @@ class B3BLogic extends T911B.BenchLogic:
 			struck_rows.append("%d:%s:%d:%d" % [turn, _uid(u), int(skill.get("id", 0)), int(t.actor_id)])
 		if u is XActor and int(u.actor_id) == focus_aid and t is XActor:
 			heal += maxf(0.0, float(t.hp) - before)
+		_raise()
 		return res
 
 	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
@@ -329,9 +404,18 @@ class B3BLogic extends T911B.BenchLogic:
 			taken += maxf(0.0, before - maxf(0.0, float(t.hp)))
 		return res
 
+	## 被首领一招带走（即死、斩杀不走扣血那条路）的当场扶起来：少一个人，后面点谁就全错开了
+	func _raise() -> void:
+		for a in actors:
+			if a.is_dead():
+				a.remove_state(1)
+				a.hp = floorf(float(a.mhp) * 0.5)
+				lifted += 1
+
 	func end_turn() -> Array:
 		_reseed("end")
 		var logs: Array = super()
+		_raise()
 		_free_focus()
 		if not inject.is_empty() and turn >= int(inject[2]) and (turn - int(inject[2])) % int(inject[1]) == 0:
 			var foes: Array = alive(enemies)
@@ -355,7 +439,7 @@ func _run_b3b(crown: String) -> Array:
 	max_turns = 12
 	var fl := 28
 	for aid in list:
-		for pol in P3B.KITS_B[int(aid)].on:
+		for pol in P3B.KITS_B[int(aid)].on + B3B_EXTRA_POL.get(int(aid), []):
 			var t0 := Time.get_ticks_msec()
 			var pair := {}
 			var ab := ""
@@ -369,8 +453,9 @@ func _run_b3b(crown: String) -> Array:
 						P3B.dress(a, on, "book")
 				var logic := B3BLogic.new()
 				logic.focus_aid = int(aid)
-				logic.pol = str(pol)
+				logic.pol = "std" if not on and str(pol) == "guard" else str(pol)
 				logic.inject = {9: [9, 2, 2], 54: [12, 3, 2]}.get(int(aid), [])
+				logic.go_first = str(pol) == "guard"
 				logic.start_hp = 0.5 if int(aid) == 89 else 1.0
 				logic.keep = XTianqiWeakB3B._p("w54").get("states", []).map(func(x): return int(x)) if int(aid) == 54 else []
 				logic.tp_table = B3B_TP.get(int(aid), [])
@@ -387,7 +472,7 @@ func _run_b3b(crown: String) -> Array:
 					"dpt": roundi(logic.focus_dmg / float(turns)), "team_dpt": roundi(logic.team_dmg / float(turns)),
 					"heal": roundi(logic.heal / float(turns)), "taken": roundi(logic.taken / float(turns)),
 					"turns": int(r.turns), "casts": logic.st.casts, "fired": logic.fired,
-					"struck": logic.struck_rows, "missing": logic.missing, "controls": logic.controls,
+					"struck": logic.struck_rows, "missing": logic.missing, "controls": logic.controls, "lifted": logic.lifted,
 				}
 			var fired_on: Dictionary = pair[true].fired
 			var is_control_pol := B3B_CONTROL.has("%d:%s" % [int(aid), str(pol)])
@@ -401,7 +486,7 @@ func _run_b3b(crown: String) -> Array:
 			if not is_control_pol:
 				triggered = B3B_TRIGGER_KEYS[int(aid)].all(func(group): return group.any(func(tk): return int(fired_on.get(tk, 0)) > 0))
 			var err_s := ""
-			if int(pair[true].turns) != int(pair[false].turns) or int(pair[true].missing) > 0 or pair[true].struck != pair[false].struck:
+			if int(pair[true].turns) != int(pair[false].turns) or pair[true].struck != pair[false].struck:
 				err_s = "b3b_unpaired:%d:%s" % [int(aid), str(pol)]
 			elif not triggered:
 				err_s = "b3b_no_trigger:%d:%s" % [int(aid), str(pol)]
@@ -421,7 +506,8 @@ func _run_b3b(crown: String) -> Array:
 				"on_heal": pair[true].heal, "off_heal": pair[false].heal,
 				"on_taken": pair[true].taken, "off_taken": pair[false].taken,
 				"on_casts": pair[true].casts, "off_casts": pair[false].casts,
-				"control_policy": is_control_pol, "struck": pair[false].struck.size(), "controls": [pair[false].controls, pair[true].controls],
+				"control_policy": is_control_pol, "struck": pair[false].struck.size(), "controls": [pair[false].controls, pair[true].controls], "lifted": [pair[false].lifted, pair[true].lifted],
+				"foe_idle": int(pair[true].missing),  # 戴的一侧首领多轮到、录像里没有的空手次数；受击逐条一致就不影响倍率
 				"trigger_count": trigger_count, "fired": fired_on,
 				"ratio": rate.call(metric), "team_ratio": rate.call("team_dpt"), "taken_ratio": rate.call("taken"),
 				"aborted": ab, "err": err_s, "ms": Time.get_ticks_msec() - t0,

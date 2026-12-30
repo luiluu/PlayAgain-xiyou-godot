@@ -12,7 +12,9 @@ import argparse
 import ast
 import json
 import math
+import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -42,31 +44,31 @@ D_SUITES = ['abyss28', 't928', 't941', 't943', 't946', 't960', 't962', 'special'
 # 本机单开 1 个 Godot 量出来的秒数（2026-12-30，种子 1）。roster、rep 是每个人的，其余是整个子集一条。
 # 拆片和时限都从这里算：单条本机不超过 JOB_LIMIT，时限留本机的 TIMEOUT_X 倍。改了台子的回合数、人数要重量一次。
 COST = {
-    ('A', 'roster'): 48, ('A', 'tanjiro'): 60, ('A', 'fukong'): 120, ('A', 'nanoha2x2'): 200, ('A', 't898'): 60, ('A', 'realm5777'): 160,
-    ('B', 'rep'): 214, ('B', 't945'): 600, ('B', 'shield'): 430, ('B', 'nanoha2x2'): 420,
-    ('C', 'ally'): 90, ('C', 'b3b'): 330, ('C', 'abyss6'): 60, ('C', 'aoe3'): 200,
-    ('D', 'abyss28'): 200, ('D', 't928'): 60, ('D', 't941'): 60, ('D', 't943'): 60, ('D', 't946'): 60, ('D', 't960'): 60, ('D', 't962'): 60, ('D', 'special'): 120,
+    ('A', 'roster'): 48, ('A', 'tanjiro'): 146, ('A', 'fukong'): 107, ('A', 'nanoha2x2'): 275, ('A', 't898'): 97, ('A', 'realm5777'): 117,
+    ('B', 'rep'): 214, ('B', 't945'): 447, ('B', 'shield'): 281, ('B', 'nanoha2x2'): 446,
+    ('C', 'ally'): 90, ('C', 'b3b'): 600, ('C', 'abyss6'): 60, ('C', 'aoe3'): 250,
+    ('D', 'abyss28'): 155, ('D', 't928'): 76, ('D', 't941'): 79, ('D', 't943'): 20, ('D', 't946'): 33, ('D', 't960'): 40, ('D', 't962'): 41, ('D', 'special'): 161,
 }
 JOB_LIMIT = 900
 TIMEOUT_X = 4
 TIMEOUT_MIN = 1200
 TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
 
-# 「一趟量完」六条：每条一个云端量数名
+# 「一趟量完」六条：每条一个云端量数名。C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
 PLAN = [
     {'group': 'A', 'name': 't890-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
     {'group': 'A', 'name': 't890-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
     {'group': 'B', 'name': 't890-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '36 名代表人 × 28／31／36 层首领实战、吸血、分源护盾'},
     {'group': 'B', 'name': 't890-b-extra', 'subs': B_EXTRA, 'seeds': '1-5', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
-    {'group': 'C', 'name': 't890-c', 'subs': C_SUITES, 'seeds': '1-5', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
+    {'group': 'C', 'name': 't890-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
     {'group': 'D', 'name': 't890-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
 ]
 # 走通用的小份：每组最短的一条、1 个种子（A 组多带一条 2 人的全员峰值，档位那条路要走到）
 SMOKE = [
     {'group': 'A', 'name': 't984-smoke-a', 'subs': ['roster', 't898'], 'actors': [1, 168], 'seeds': '1'},
-    {'group': 'B', 'name': 't984-smoke-b', 'subs': ['rep'], 'actors': [168], 'floors': [36], 'seeds': '1'},
+    {'group': 'B', 'name': 't984-smoke-b', 'subs': ['nanoha2x2'], 'seeds': '1'},
     {'group': 'C', 'name': 't984-smoke-c', 'subs': ['abyss6'], 'seeds': '1'},
-    {'group': 'D', 'name': 't984-smoke-d', 'subs': ['t946'], 'seeds': '1'},
+    {'group': 'D', 'name': 't984-smoke-d', 'subs': ['t943'], 'seeds': '1'},
 ]
 TOOL_REL = '03_再刷重制_Godot/07_开发环境/重量台子.py'
 SUM_REL = '03_再刷重制_Godot/07_开发环境/重量汇总.py'
@@ -74,7 +76,10 @@ B_FLOORS = {'rep': [28, 31, 36], 'shield': [28, 31, 36], 'nanoha2x2': [28, 31]}
 SPECIAL_KEYS = ['pill_wandao_iv', 'pill_yaoyao_iv', 'skill_3684_dot', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue',
                 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'calamity_cap_3foe',
                 'xiaoqing_6126_1foe', 'xiaoqing_6126_3foe']
-ABYSS6_CASES = []
+# 深渊六式：每人按楼层配对的六式，台子现挑，名单照种子 1、2 实测（两个种子同一份）
+ABYSS6_CASES = ['a96_f15_s6187', 'a96_f20_s6188', 'a96_f22_s6189', 'a96_f26_s6191', 'a177_f15_s6187', 'a177_f20_s6188', 'a177_f22_s6189',
+                'a177_f26_s6191', 'a107_f15_s6187', 'a107_f20_s6188', 'a107_f22_s6189', 'a152_f15_s6187', 'a152_f20_s6188', 'a152_f22_s6189',
+                'a178_f13_s6186', 'a178_f24_s6190']
 
 
 def gd_const(script, name):
@@ -147,7 +152,7 @@ def expected_rows(run):
         elif sub == 'ally':
             add('C', ['ally:nanoha_aura', 'ally:qilin_aura'])
         elif sub == 'b3b':
-            kits = {9: ['std'], 27: ['std', 'hold'], 35: ['std'], 39: ['std', 'none'], 54: ['std'], 89: ['std']}
+            kits = {9: ['std'], 27: ['std', 'hold'], 35: ['std'], 39: ['std', 'none'], 54: ['std'], 89: ['std', 'guard']}
             add('C', ['b3b:b3b_%d_%s' % (a, p) for a in ids or kits for p in kits[a]])
         elif sub == 'abyss6':
             add('C', ['abyss6:' + c for c in ABYSS6_CASES])
@@ -174,7 +179,8 @@ def build_manifest(runs=None):
         for table, ids in expected_rows(run).items():
             for i in ids:
                 rows.setdefault(table, {})[i] = run['seeds']
-    return {'rows': rows, 'tiers': actor_tiers()}
+    rules = json.loads((PROJECT / 'modes/xiyou/tianqi_data/balance_table.json').read_text(encoding='utf-8'))['combat_rules']
+    return {'rows': rows, 'tiers': actor_tiers(), 'base_damage': float(rules['base_damage'])}
 
 
 # ---------- 拆片和时限 ----------
@@ -297,6 +303,24 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
     return args
 
 
+def run_watched(cmd):
+    """边跑边转输出；台子脚本编译不过时 Godot 不会自己退，会空占着槽到时限，见到就收掉自己起的这一组进程，返回 3。"""
+    p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True)
+    broken = False
+    try:
+        for line in p.stdout:
+            print(line, end='', flush=True)
+            if not broken and re.search(r'Failed to load script "res://tests/virtual_player/t984_', line):
+                broken = True
+                print('[重量台子] 台子脚本编译不过，停下', flush=True)
+                os.killpg(p.pid, signal.SIGTERM)
+    except BaseException:
+        os.killpg(p.pid, signal.SIGTERM)
+        raise
+    rc = p.wait()
+    return 3 if broken else rc
+
+
 def run_local(group, a):
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     seed_val = str(a.seeds).split(',')[0].split('-')[0]
@@ -310,7 +334,7 @@ def run_local(group, a):
         'res://' + SCENES[group], '--',
     ] + probe_args
     print('[重量台子] local:', ' '.join(cmd), flush=True)
-    rc = subprocess.call(cmd, cwd=ROOT)
+    rc = run_watched(cmd)
     if rc == 0:
         print(f'[重量台子] 完成 -> {out_file}', flush=True)
     return rc

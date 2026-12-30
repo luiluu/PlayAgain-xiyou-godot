@@ -390,6 +390,9 @@ func _run_gear_peer_list(kit: Kit, suite_name: String, keys: Array, cap_line: fl
 	s.map_id = 4
 	XState._become_current(s)
 	var a := _prep_actor(s, int(s.party[0]), 40)
+	# 敌人弱点／抗性／免疫按种子发牌：发到免疫毒，毒武器就量成 0，同类中位也跟着偏。装备比装备关掉发牌，量完还原
+	var deck := XTianqiElements.DECK
+	XTianqiElements.DECK = false
 	for key in _slice(keys):
 		if not _want(str(key)):
 			continue
@@ -405,6 +408,7 @@ func _run_gear_peer_list(kit: Kit, suite_name: String, keys: Array, cap_line: fl
 		var peer_med := float(pm[0])
 		var use_peer := peer_med > 0.0
 		out.append(_row(suite_name, str(key), on_v, peer_med if use_peer else plain_v, cap_line, "peer_median" if use_peer else "plain_fallback", on_v, plain_v, {"lv": lv, "peers": int(pm[1])}))
+	XTianqiElements.DECK = deck
 	return out
 
 
@@ -680,6 +684,9 @@ func _abyss_dragon() -> Dictionary:
 		var own := 0.0
 		var bite := 0.0
 		var mates := 0.0
+		var base := 0.0  # 龙咬封顶认的底数：她本回合对这个目标的直接伤害
+		var worst := 0.0  # 逐回合：龙咬 ÷ 底数 ÷ 交锋加伤，封顶 20% 验这个
+		var clash_max := 1.0
 		var on_field: Array = lg.actors.map(func(m): return int(m.actor_id))
 		for _rd in turns:
 			for m in lg.actors:
@@ -703,26 +710,33 @@ func _abyss_dragon() -> Dictionary:
 					own += h
 			var dealt: Dictionary = XTianqiAbyssWeapons._st(lg).get("dealt", {}).get(t, {})
 			for x in dealt:
-				if not is_same(x, a):
+				if is_same(x, a):
+					base += float(dealt[x])
+				else:
 					mates += float(dealt[x])
+			var clash := XTianqiWarAlien.clash_mult(lg)
+			clash_max = maxf(clash_max, clash)
+			var bite_before := bite
 			for r in lg.end_turn():
 				if r is Dictionary and str(r.get("type", "")) == "hit" and r.get("target") is XEnemy and is_same(r.get("user", a), a):
 					bite += maxf(0.0, float(r.get("hp", 0.0)))
+			worst = maxf(worst, (bite - bite_before) / maxf(1.0, float(dealt.get(a, 0.0))) / clash)
 		lg.end_battle(1)
 		XEnemy.measure_hp_mult = 1.0
-		info[arm] = {"own": own, "bite": bite, "mates": mates, "field": on_field}
+		info[arm] = {"own": own, "bite": bite, "mates": mates, "base": base, "worst": worst, "clash": clash_max, "field": on_field}
 		return (own + bite) / float(turns))
 	var on: Dictionary = info.on
 	var bite_pct := snappedf(float(on.bite) / maxf(1.0, float(on.own)), 0.001)
+	var bite_of_base := snappedf(float(on.bite) / maxf(1.0, float(on.base)), 0.001)  # 战争线交锋加伤在底数里乘过一次、打出去又乘一次，所以会高过 20%
 	var err := ""
 	if on.field != ids:
 		err = "dragon_field:%s" % "-".join(on.field.map(func(x): return str(x)))
 	elif float(on.bite) <= 0.0:
 		err = "dragon_no_bite"
-	elif bite_pct > 0.2:
-		err = "dragon_over_limit:%s" % str(bite_pct)
+	elif float(on.worst) > 0.2005:
+		err = "dragon_over_limit:%s" % str(snappedf(float(on.worst), 0.001))
 	return _row("special", "abyss_w3_dragon_bite", float(res.on), float(res.off), 1.25, "same_weapon_no_effect", float(res.on), float(res.plain), {
-		"weapon_id": 1860, "bite_to_self_ratio": bite_pct, "bite_off": roundi(float(info.off.bite)),
+		"weapon_id": 1860, "bite_to_self_ratio": bite_pct, "bite_of_cap_base": bite_of_base, "bite_worst_no_clash": snappedf(float(on.worst), 0.001), "clash_max": snappedf(float(on.clash), 0.01), "bite_off": roundi(float(info.off.bite)),
 		"mates_to_self_ratio": snappedf(float(on.mates) / maxf(1.0, float(on.own)), 0.01), "field": on.field, "err": err})
 
 

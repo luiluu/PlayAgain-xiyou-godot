@@ -57,16 +57,16 @@ def bundle():
     return out
 
 
-def manifest():
+def manifest(k=0.5):
     """这份小数据该有哪些行：行号照汇总自己的写法另手写一遍，不从数据里反推。"""
     ids = {'A': ['actor:%d' % a for a in TIERS], 'A_tanjiro': ['tanjiro:sun'], 'A_fukong': ['actor:181:fukong_base:relic'], 'A_nanoha': ['nanoha:1400/500:ph10'],
            'A_t898': ['t898:1:3684'], 'A_5777': ['realm5777:117'],
            'B': ['rep|lianyu|a168@f28', 'rep|lianyu|a171@f28', 't945|jiusi|t945_j_t0@f28', 'shield|lianyu|sh176@f28', 'nanoha2x2|lianyu|n108_g1400_500_p10@f28', 'nanoha2x2|lianyu|n108_g1400_500_p5@f28'],
            'C': ['ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std'], 'D': ['t962:a506_s459_1foe', 't941:weapon:1539']}
-    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS}
+    return {'rows': {t: {i: '1-2' for i in v} for t, v in ids.items()}, 'tiers': TIERS, 'base_damage': k}
 
 
-def run(docs, jobs_edit=None, drop=(), extra=()):
+def run(docs, jobs_edit=None, drop=(), extra=(), k=0.5):
     with tempfile.TemporaryDirectory() as tmp:
         td, files = Path(tmp), []
         for g, by_seed in docs.items():
@@ -81,7 +81,7 @@ def run(docs, jobs_edit=None, drop=(), extra=()):
                 jobs_edit(g, jobs)
             files.append(td / ('merged_%s.json' % g))
             files[-1].write_text(json.dumps({'name': 't-' + g.lower(), 'jobs': jobs}))
-        (td / 'plan.json').write_text(json.dumps(manifest()))
+        (td / 'plan.json').write_text(json.dumps(manifest(k)))
         p = subprocess.run([sys.executable, str(HERE / '重量汇总.py'), '--plan', str(td / 'plan.json'), '--out-md', str(td / 'o.md'), '--out-json', str(td / 'o.json'), *extra, *map(str, files)], capture_output=True, text=True)
         assert (td / 'o.json').is_file(), '脚本崩了：' + p.stderr[-600:]
         return p.returncode, json.loads((td / 'o.json').read_text()), (td / 'o.md').read_text()
@@ -146,6 +146,7 @@ BAD = [
     ('B 中止', 'aborted_rows', 'a168', lambda d: each(d, 'B', 'rows', case('a168'), put(aborted='turn_cap'), (1,))),
     ('B 某人伤害全 0', 'bad_values', 'a168', lambda d: each(d, 'B', 'rows', case('a168'), put(focus_dpt=0))),
     ('B 全队伤害是 0', 'bad_values', 't945_j_t0', lambda d: each(d, 'B', 'rows', case('t945_j_t0'), put(team_dpt=0), (1,))),
+    ('B 护盾专项全队没伤害', 'bad_values', 'sh176', lambda d: each(d, 'B', 'rows', case('sh176'), put(team_dpt=0))),
     ('B 奈叶凤霞两格一样', 'nanoha_identical', '1400', lambda d: each(d, 'B', 'rows', lambda r: r['suite'] == 'nanoha2x2', put(focus_dpt=1.0, team_dpt=2.0))),
     ('C 批 3B 少一人', 'missing_rows', 'b3b_54_std', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), gone)),
     ('C 倍率为空又没写报错', 'bad_values', 'b3b_54_std', lambda d: each(d, 'C', 'rows', case('b3b_54_std'), put(ratio=None))),
@@ -201,6 +202,9 @@ def test_clean():
     cells = res['for_t608_foe_tune']['boss_by_cell']
     assert cells['rep|lianyu|28']['win_rate'] == 1.0 and cells['t945|jiusi|28']['win_rate'] == 0.0
     assert res['for_t594_six_dim']['176']['boss_dpt_median'] is None and res['shield_special'][0]['actor'] == 176  # 护盾专项不混进代表人
+    docs = bundle()  # 护盾专项的人整场只上盾：本人伤害 0 不算坏数据
+    each(docs, 'B', 'rows', case('sh176'), put(focus_dpt=0))
+    assert run(docs)[0] == 0
     # C 组进报告、带误差
     assert '| b3b | `b3b_54_std` | 伤害 | 2 | 1.1× (±' in md and '| b3b | `b3b_89_std` | 治疗 |' in md
     # 判不准和补种子：A 的 30、B 的 171、C 的 54、D 的 1539
@@ -211,6 +215,17 @@ def test_clean():
     assert len(cmds) == 4 and len({c.split('--name ')[1].split()[0] for c in cmds}) == 4
     assert '--suite rep --actors 171 --floors 28 --seeds 3-30' in cmds[1] and '--suite b3b --actors 54 --seeds 3-26' in cmds[2]
     print('PASS 齐全的数据：退出 0，档位、离群、分格、C 组表、判不准、补种子')
+
+
+def test_table_scale():
+    """表里我方伤害系数翻倍、数也翻倍：区间跟着走，离群名单不变；只翻数不翻表，区间照旧点名。"""
+    double = bundle()
+    each(double, 'A', 'rows', any_row, lambda row: {**row, 'peak': row['peak'] * 2, 'attack_peak': row['attack_peak'] * 2})
+    rc, res, md = run(double, k=1.0)
+    assert rc == 0 and [x['actor'] for x in res['outliers_band']] == [171] and '超强者 504～696万' in md
+    _, res, _ = run(double)
+    assert len(res['outliers_band']) > 5
+    print('PASS 系数改了区间跟着走')
 
 
 def test_split():
@@ -225,6 +240,7 @@ def test_split():
     assert len(man['rows']['A']) == len(ids) == 156 and man['rows']['A']['actor:1'] == '1-10'
     assert sum(k.startswith('rep|') for k in man['rows']['B']) == 36 * 3 and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
     assert sum(k.startswith('abyss28:') for k in man['rows']['D']) == 28 and all(man['rows'].values())
+    assert len([k for k in man['rows']['C'] if k.startswith('abyss6:')]) == 16 and 'b3b:b3b_89_guard' in man['rows']['C'] and man['base_damage'] > 0
     print('PASS 拆片、时限、全量清单')
 
 
@@ -232,5 +248,6 @@ if __name__ == '__main__':
     test_clean()
     test_bad_data()
     test_jobs()
+    test_table_scale()
     test_split()
     print('ALL_BLIND_TESTS_PASSED（坏数据 %d 种）' % len(BAD))

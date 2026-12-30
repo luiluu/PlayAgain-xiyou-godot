@@ -24,12 +24,19 @@ TIER_LABEL = {'super': '超强者', 'strong': '强者', 'weak': '弱者'}
 EQUIV_WAN_DIV = 4000.0
 OUTLIER_HI = 1.35
 OUTLIER_LO = 0.65
-# T867 / D148 三档等效万区间（原始数 ÷ 4000）
-T867_BANDS_WAN = {
-    'super': (252.0, 348.0),
-    'strong': (149.0, 225.0),
-    'weak': (75.0, 125.0),
+# T867 / D148 三档等效万区间（原始数 ÷ 4000），除掉了当时表里的我方伤害系数；用的时候乘清单带来的那一版系数，表改了区间跟着走
+T867_BANDS_PER_K = {
+    'super': (504.0, 696.0),
+    'strong': (298.0, 450.0),
+    'weak': (150.0, 250.0),
 }
+
+
+def bands_of(manifest):
+    k = float(manifest['base_damage'])  # balance_table.json combat_rules.base_damage
+    return {t: (lo * k, hi * k) for t, (lo, hi) in T867_BANDS_PER_K.items()}
+
+
 UNIT_X = 6.0  # 单人峰值超出本档区间 6 倍以外，或同一人两个种子差 6 倍以上，按单位写错点名
 CLEAR_PCT = 0.10  # 倍率要分得清 10%：误差半宽大于均值的一成就算判不准
 REFILL_MAX = 30  # 单项最多补到多少个种子
@@ -245,8 +252,9 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 anomalies['unknown_rows'].append({'table': name, 'id': rid, 'detail': '清单里没有这一行'})
         if name == 'B':  # 单场打不出伤害可能是真的，整条一个种子都没有就不是
             for rid, by_seed in got.items():
-                if all(int(x.get('focus') or 0) > 0 and not (is_num(x.get('focus_dpt')) and x['focus_dpt'] > 0) for x in by_seed.values()):
-                    anomalies['bad_values'].append({'table': name, 'id': rid, 'field': 'focus_dpt', 'value': '所有种子都是 0 或没有'})
+                field = 'team_dpt' if rid.startswith('shield|') else 'focus_dpt'  # 护盾专项的人可以整场只上盾，看全队
+                if all(int(x.get('focus') or 0) > 0 and not (is_num(x.get(field)) and x[field] > 0) for x in by_seed.values()):
+                    anomalies['bad_values'].append({'table': name, 'id': rid, 'field': field, 'value': '所有种子都是 0 或没有'})
                     contaminated.add((name, rid))
     group_a_rows, group_a_tanjiro, group_a_fukong, group_a_nanoha, group_a_t898, group_a_realm5777, group_b_rows, group_c_rows, group_d_rows = tables.values()
 
@@ -261,6 +269,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
 
     # 4. 档位以角色名单为准；台子写的英文档位要对得上
     tiers = {int(k): v for k, v in manifest['tiers'].items()}
+    bands = bands_of(manifest)
     for row in group_a_rows:
         said, real = row.get('tier'), tiers.get(int(row.get('actor') or 0))
         if real is None or said != real:
@@ -323,7 +332,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     for t in ('super', 'strong', 'weak'):
         tmed = median_or_none(tier_peaks[t])
         terr = err_half_95(tier_peaks[t])
-        lo_w, hi_w = T867_BANDS_WAN[t]
+        lo_w, hi_w = bands[t]
         tier_medians[t] = {
             'n': len(tier_peaks[t]),
             'peak_median': tmed,
@@ -340,7 +349,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
 
     # 单位：和本档 T867 区间比，差出 UNIT_X 倍；同一人种子之间也不该差这么多
     for info in actors_summary.values():
-        lo_w, hi_w = T867_BANDS_WAN[info['tier']]
+        lo_w, hi_w = bands[info['tier']]
         wan = info['peak_wan']
         if wan is None:
             continue
@@ -351,7 +360,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
                 'detail': '离本档区间或种子之间差出 6 倍以上，像是单位写错',
             })
     for t in ('super', 'strong', 'weak'):  # 整档一起小／大一个数量级，单人那关可能都压线过
-        lo_w, hi_w = T867_BANDS_WAN[t]
+        lo_w, hi_w = bands[t]
         wan = tier_medians[t]['peak_wan']
         if wan is not None and not lo_w / 3 <= wan <= hi_w * 3:
             anomalies['unit_suspect_rows'].append({'id': f'tier:{t}', 'peak_wan': wan, 'band_wan': [lo_w, hi_w], 'detail': '整档中位离 T867 区间 3 倍以上，像是单位写错'})
@@ -367,7 +376,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
         pk_wan = info['peak_wan']
         pk_err = info['peak_err_95']
         wan_err = info['peak_wan_err_95']
-        lo_w, hi_w = T867_BANDS_WAN[t]
+        lo_w, hi_w = bands[t]
         if tmed and tmed > 0 and pk is not None:
             ratio = round(pk / tmed, 3)
             info['ratio_to_tier'] = ratio
@@ -709,7 +718,7 @@ def render_md(s):
 
     lines.append('## 四、离群名单（两种判法都出：T867 三档区间 + 同档中位 0.65×～1.35×）')
     lines.append('')
-    lines.append('### 4.1 按 T867 三档区间（超 252～348万 / 强 149～225万 / 弱 75～125万）')
+    lines.append('### 4.1 按 T867 三档区间（' + ' / '.join('%s %.0f～%.0f万' % (TIER_LABEL[t], *s['tier_medians'][t]['t867_band_wan']) for t in ('super', 'strong', 'weak')) + '）')
     if not s['outliers_band']:
         lines.append('- 无越界角色。')
     else:
