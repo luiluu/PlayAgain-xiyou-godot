@@ -316,10 +316,12 @@ func _debuff_rate() -> void:
 		ai._choose(false, false, true)
 		_check("rate.ready_%d_%d" % [id, foes], bool(ai.context.get("bigReady", false)) and lg.enemies.size() == foes, lg.enemies.size())
 		return ai.debuff_rate_of(ai.valued(XDB.rec("Skills", skill), false), ai.context, ai.directed(XDB.rec("Skills", skill), false))
-	for r in [[101, 5577], [123, 6031]]:
+	# T998 修准 101 琼霄 5577 双蛟逐月 1067 ×4 后，单体估伤已高于 10733（实打 10690 vs 4996），1 敌也不应打折；改用 32 号 1698 挫志怒吼（全体减益 vs 6913 单体大招）验 3 敌 1.0 / 1 敌 0.5
+	for r in [[32, 1698], [123, 6031]]:
 		var many: float = rate.call(r[0], 3, r[1])
 		var one: float = rate.call(r[0], 1, r[1])
 		_check("rate.group_%d" % r[0], many == 1.0 and one == XBattleEval.TQ_DEBUFF_READY, [many, one])
+	_check("rate.group_101_5577_strong", rate.call(101, 1, 5577) == 1.0, rate.call(101, 1, 5577))
 	var tang: float = rate.call(105, 1, 7023)
 	_check("rate.support", tang == 1.0, tang)
 	var lg := _logic([131, 1, 100, 31])
