@@ -252,6 +252,8 @@ static func _collect(v: Dictionary) -> Dictionary:
 
 ## 单件最多能算到多少：额度从总账封顶表读，一件就超的写封顶值
 static func capped(item: Dictionary, key: String, v: float) -> float:
+	if key == "hits":  # 攻击速度：装备合起来、自带合起来各最多 +100%（XTianqiAttackLine.gear_pct、XTianqiLedger.own_attack_times）
+		return minf(v, 1.0)
 	if key.begins_with("pen:"):  # 旧的无视抗性在启封折成无视防御
 		var cfg := XTianqiLedger.def_ignore_cfg()
 		return minf(v / float(cfg.ratio), float(cfg.pen_cap))
@@ -1544,6 +1546,8 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 		if skip_enemy_elem and str(k).begins_with("rate:"):
 			continue  # P2-11：实战不读（FOE_STATE_ELEM 关，或不是我方挂的）时，敌人状态的元素承伤不写
 		var cv := _capped_state(st, k, float(raw[k]), self_cap)
+		if k == "hits" and not to_enemy:
+			cv = minf(cv, 1.0)  # 自带合起来最多 +100%；敌人不封
 		if absf(cv - (1.0 if _is_rate(k) else 0.0)) > 1e-9:
 			cap[k] = cv
 	# 合并状态内常见同值组：全闪避(x1/x3/x4)、双攻(p2/p4)、双抗(p3/p5)、回生/回魔/回气转自然语

@@ -1862,7 +1862,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 		for idx_f in range(before_n, kv_rows.size()):
 			formula_indices.append(idx_f)
 	for r in XTianqiAttackLine.card_rows(actor, obj):  # T979：普攻打几套；技能的回响几率
-		kv_rows.append({"label": "回响" if str(r[0]).contains("回响") else "普攻", "text": str(r[0]), "color": XUiSkin.TEXT})
+		kv_rows.append({"label": "回响" if str(r[0]).contains("回响") else "普攻", "text": str(r[0]).trim_prefix("普攻 "), "color": XUiSkin.TEXT})
 	# 4. 条件／附加／治疗／复活（从旧 effect 桶拆出来，彻底消灭「效果」）
 	var cond_rows := cond_info
 	var attach_rows := []

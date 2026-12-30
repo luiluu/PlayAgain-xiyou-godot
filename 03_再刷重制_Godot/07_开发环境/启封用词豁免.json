@@ -22,5 +22,33 @@
  "modes/xiyou/battle/boss_status_panel.gd::_paint_detail::无异常": {
   "count": 1,
   "why": "西游档首领状态详情空态保留原文（与上条同一行「当前没有异常状态」）；启封档走「当前没有减益」分支"
+ },
+ "modes/xiyou/core/tianqi_gear_card.gd::(顶层)::攻速": {
+  "count": 1,
+  "why": "认原版说明句用的名目表键，不是画出来的字（T979）"
+ },
+ "modes/xiyou/core/tianqi_gear_card.gd::(顶层)::攻击次数": {
+  "count": 1,
+  "why": "认原版说明句用的名目表键，不是画出来的字（T979）"
+ },
+ "modes/xiyou/core/tianqi_gear_card.gd::(顶层)::再释放": {
+  "count": 4,
+  "why": "认原版说明句用的名目表键，不是画出来的字（T979）"
+ },
+ "modes/xiyou/core/tianqi_skill_category.gd::build_skill_card::攻击次数": {
+  "count": 1,
+  "why": "认原版卡面行名用，画出来写「段数」（T979）"
+ },
+ "modes/xiyou/core/tianqi_state_tip.gd::(顶层)::再释放": {
+  "count": 1,
+  "why": "状态名的认词表，画出来过 XStatText（T979）"
+ },
+ "modes/xiyou/ui/skin/stat_text.gd::show::攻击次数": {
+  "count": 2,
+  "why": "改名规则里的旧词一侧（T979）"
+ },
+ "modes/xiyou/ui/skin/stat_text.gd::show::最大法力": {
+  "count": 1,
+  "why": "改名规则里的旧词一侧（T979）"
  }
 }

@@ -71,6 +71,7 @@ func _run() -> void:
 func _rest(s: XState, west: bool) -> void:
 	for st in XDB.table("States"):
 		if st is Dictionary and str(st.get("name", "")) != "":
+			st = XDB.rec("States", int(st.id))
 			_put("States:%d:name" % int(st.id), str(st.name))
 			_put("States:%d:desc" % int(st.id), XPartyStatusPanel.description(st))
 			if not west:

@@ -114,7 +114,7 @@ var _obj := {}
 ## skill_copy：人物图鉴技能详情（Codex_ActorBookSkillDetails）传的是技能的浅拷贝，DataManager.isSkill 为假——
 ## installDamageElementRuntime 只删备注里的「伤害属性」行，不插技能的伤害属性
 static func content(obj: Dictionary, kind := "", skill_copy := false, width := -1.0) -> Array:
-	var rows := _content(obj, kind, skill_copy)
+	var rows := XTianqiEcho.real_rows(obj, _content(obj, kind, skill_copy))
 	if LAYOUT_V043 and not rows.is_empty():
 		rows = panel_view(obj, rows, width if width > 0 else note_width(obj) - PAD * 2)
 	if not rows.is_empty():

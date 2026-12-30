@@ -185,7 +185,8 @@ static func matches(item: Dictionary, f: Dictionary) -> bool:
 	if str(f.term) != "" and not r.rows.any(func(row): return row.key == str(f.term)):
 		return false
 	for w in _rx("\\s+").sub(alias(str(f.query)), " ", true).split(" ", false):
-		if not str(r.search).contains(w) and not str(r.search).contains(XStatText.old_word(w)) and not XStatText.show(str(r.search)).contains(w):   # T888：搜新称呼「物抗」照样找得到
+		var shown := XStatText.show(str(r.search))
+		if not str(r.search).contains(w) and not str(r.search).contains(XStatText.old_word(w)) and not XStatText.new_words(w).any(func(n): return shown.contains(n)):   # T888：搜新称呼「物抗」照样找得到
 			return false
 	return true
 

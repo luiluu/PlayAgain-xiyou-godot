@@ -44,3 +44,39 @@ static func chance(a, kind: String) -> float:
 	if kind == "":
 		return 0.0
 	return XTianqiAffixBattle.affix_pct(a, "recast:" + kind) + float(XTianqiSkills.again_use(a, {"stypeId": 1 if kind == "zhan" else 2}))
+
+
+## 说明卡（T979）：没改写过的招，原版备注里的通用回响几率启封不算（again_sources 只认改写表），那半句不写；整行只剩抬头就去掉
+static func real_rows(skill: Dictionary, rows: Array) -> Array:
+	var id := int(skill.get("id", 0))
+	if not XTianqi.active(XState.current) or not skill.has("stypeId") or XTianqiSkills.spec(id).has("desc") and id != RAVEN_SEA:
+		return rows
+	if _claim == null:
+		_claim = RegEx.create_from_string("[，,；]?(?:战技回响、魔法回响各|战技回响|魔法回响)\\s*[+＋]\\s*[\\d.]+\\s*%(?:（追加一次命中[^）]*）)?")
+	var out := []
+	for r in rows:
+		if id == LIANJI:
+			var l: Array = (r as Array).duplicate()
+			l[0] = _lianji.sub(str(r[0]), XTianqiAttackLine.LIANJI_DESC)
+			out.append(l)
+			continue
+		var t := XStatText.show(str(r[0]))
+		if not t.contains("回响") or id == RAVEN_SEA and not t.contains("追加一次命中"):
+			out.append(r)
+			continue
+		var cut := _lead.sub(_claim.sub(_act.sub(t, "再动 $1", true), "", true), "$1", true)
+		if cut == t:
+			out.append(r)
+		elif RegEx.create_from_string("(?:效果|特效|特质|天赋)?[：:]\\s*$").search(cut) == null:
+			var n: Array = (r as Array).duplicate()
+			n[0] = cut
+			out.append(n)
+	return out
+
+
+const LIANJI := 10396      # 道法·连击：境界不同给的不同，原版那行只写 +1
+static var _lianji := RegEx.create_from_string("(?:普通)?攻击次数\\s*[+＋]\\s*1")
+const RAVEN_SEA := 10137   # 魂海刻度：改写成 +5%，原版那行 +15% 还留在备注里
+static var _claim: RegEx
+static var _act := RegEx.create_from_string("再动、战技回响、魔法回响各\\s*([+＋]\\s*[\\d.]+\\s*%)")
+static var _lead := RegEx.create_from_string("([：:(（])[，,；]")   # 去掉的是第一项时，留下的逗号

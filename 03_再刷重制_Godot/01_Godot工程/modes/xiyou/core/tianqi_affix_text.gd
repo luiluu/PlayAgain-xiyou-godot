@@ -198,6 +198,7 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 	if not XTianqi.active(XState.current) or obj.is_empty():
 		return []
 	var out := []
+	var told := {}  # 规则正文 → [行号, 名目]：正文一样的（战技回响、魔法回响）合成一行
 	for a in XTianqiWeaponAbsorb.entries(obj):
 		if not (a is Dictionary):
 			continue
@@ -215,6 +216,11 @@ static func detail_rule_rows(obj: Dictionary) -> Array:
 			var el_txt := entry_line(a, t, false)
 			var body_txt := body(k, t, g, extra)
 			var tail := _rule_tail(body_txt, dt)
+			if tail != "" and told.has(tail):
+				told[tail][1] += "、" + el_txt.get_slice("〕", el_txt.get_slice_count("〕") - 1)
+				out[told[tail][0]] = "· %s（%s）" % [told[tail][1], tail]
+				continue
+			told[tail] = [out.size(), el_txt]
 			out.append("· %s（%s）" % [el_txt, tail] if tail != "" else "· %s" % el_txt)
 	return out
 

@@ -249,9 +249,9 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	if v <= UNIT:
 		return []
 	var per := set_hits(a, skill)
-	var text := ("每套 %d 段，" % per if per > 1 else "") + "当前打 %d 套" % (v / UNIT)
+	var text := "普攻 %d 套" % (v / UNIT) + ("（每套 %d 段）" % per if per > 1 else "")
 	if v % UNIT > 0:
-		text += "，再打一套 %d%% 伤害" % roundi(float(v % UNIT) / 100.0)
+		text += " + 1 套（%d%% 伤害）" % roundi(float(v % UNIT) / 100.0)
 	return [XTianqiSkillText._row(text)]
 
 
@@ -554,8 +554,8 @@ static func pojia_rule(logic) -> bool:
 
 # ---- 说明 ----
 
-const ZHIHU_DESC := ["主动普攻视为凡技，吃技能与凡技伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
-	"主动普攻视为凡技（吃技能与凡技伤害加成），攻击速度 +100%；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%，至多 +20%（每次出手限 1 次）"]
+const ZHIHU_DESC := ["主动普攻视为凡技，受技能与凡技伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
+	"主动普攻视为凡技（受技能与凡技伤害加成），攻击速度 +100%；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%，至多 +20%（每次出手限 1 次）"]
 
 
 ## 道法「连击」选择时的说明（没定到人）
