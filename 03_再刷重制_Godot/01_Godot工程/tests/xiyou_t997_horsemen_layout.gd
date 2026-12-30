@@ -58,6 +58,7 @@ func _run() -> void:
 	await _default_target()
 	await _finale()
 	await _famine_treasure_clear()
+	await _full_party_art_no_overlap()
 	_same_result()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -218,6 +219,232 @@ func _famine_treasure_clear() -> void:
 		_check("famine_p%d_treasure_clear_b" % phase, min_gap >= 6.0, min_gap)
 	sc.queue_free()
 	await get_tree().process_frame
+
+
+## 提取单个精灵可见图层列表：每项 {img, region: Rect2i, dst: Rect2, flip_h: bool}（画面坐标）
+func _sprite_layers(sp: XBattlerSprite, include_extras := true) -> Array:
+	var out := []
+	var body := sp.sprite as Sprite2D
+	var bimg := body.texture.get_image()
+	if bimg.is_compressed():
+		bimg.decompress()
+	var breg := Rect2i(body.region_rect) if body.region_enabled else Rect2i(Vector2i.ZERO, bimg.get_size())
+	var bo := body.offset - (Vector2(breg.size) / 2.0 if body.centered else Vector2.ZERO)
+	out.append({"img": bimg, "region": breg, "dst": Rect2(sp.position + bo * body.scale.abs(), Vector2(breg.size) * body.scale.abs()), "flip_h": body.flip_h})
+	if include_extras:
+		for extra in [sp.get_node_or_null("horsemen_plague_shield"), body.get_node_or_null("horsemen_famine_treasures")]:
+			if extra != null and extra.visible:
+				var t := extra as Sprite2D
+				var eimg := t.texture.get_image()
+				if eimg.is_compressed():
+					eimg.decompress()
+				var ereg := Rect2i(t.region_rect) if t.region_enabled else Rect2i(Vector2i.ZERO, eimg.get_size())
+				var eo := t.offset - (Vector2(ereg.size) / 2.0 if t.centered else Vector2.ZERO)
+				out.append({"img": eimg, "region": ereg, "dst": Rect2(sp.position + t.position + eo * t.scale.abs(), Vector2(ereg.size) * t.scale.abs()), "flip_h": t.flip_h})
+	return out
+
+
+func _layer_alpha_at(layer: Dictionary, screen_pt: Vector2) -> float:
+	var dst: Rect2 = layer.dst
+	if not dst.has_point(screen_pt):
+		return 0.0
+	var reg: Rect2i = layer.region
+	var u := (screen_pt.x - dst.position.x) / maxf(dst.size.x, 0.001)
+	var v := (screen_pt.y - dst.position.y) / maxf(dst.size.y, 0.001)
+	if bool(layer.flip_h):
+		u = 1.0 - u
+	var px := clampi(reg.position.x + floori(u * reg.size.x), reg.position.x, reg.end.x - 1)
+	var py := clampi(reg.position.y + floori(v * reg.size.y), reg.position.y, reg.end.y - 1)
+	return (layer.img as Image).get_pixel(px, py).a
+
+
+func _layers_bounds(layers: Array) -> Rect2:
+	var out := Rect2()
+	for layer in layers:
+		var img: Image = layer.img
+		var reg: Rect2i = layer.region
+		var used := Rect2(img.get_region(reg).get_used_rect())
+		if not used.has_area():
+			continue
+		if bool(layer.flip_h):
+			used.position.x = reg.size.x - used.end.x
+		var dst: Rect2 = layer.dst
+		var sx := dst.size.x / maxf(float(reg.size.x), 1.0)
+		var sy := dst.size.y / maxf(float(reg.size.y), 1.0)
+		var r := Rect2(dst.position + Vector2(used.position.x * sx, used.position.y * sy), Vector2(used.size.x * sx, used.size.y * sy))
+		out = r if not out.has_area() else out.merge(r)
+	return out
+
+
+## 逐像素统计两组图层在画面上的真实不透明像素重叠数（alpha > 0.1）
+func _pixel_overlap(layers_a: Array, layers_b: Array) -> int:
+	var cnt := 0
+	for la in layers_a:
+		for lb in layers_b:
+			var inter: Rect2 = (la.dst as Rect2).intersection(lb.dst as Rect2)
+			if not inter.has_area():
+				continue
+			var x0 := floori(inter.position.x)
+			var y0 := floori(inter.position.y)
+			var x1 := ceili(inter.end.x)
+			var y1 := ceili(inter.end.y)
+			for y in range(y0, y1):
+				for x in range(x0, x1):
+					var pt := Vector2(x + 0.5, y + 0.5)
+					if _layer_alpha_at(la, pt) > 0.1 and _layer_alpha_at(lb, pt) > 0.1:
+						cnt += 1
+	return cnt
+
+
+func _rect_layer_overlap(rect: Rect2, layers: Array) -> int:
+	var cnt := 0
+	for layer in layers:
+		var inter := rect.intersection(layer.dst as Rect2)
+		if not inter.has_area():
+			continue
+		var x0 := floori(inter.position.x)
+		var y0 := floori(inter.position.y)
+		var x1 := ceili(inter.end.x)
+		var y1 := ceili(inter.end.y)
+		for y in range(y0, y1):
+			for x in range(x0, x1):
+				if _layer_alpha_at(layer, Vector2(x + 0.5, y + 0.5)) > 0.1:
+					cnt += 1
+	return cnt
+
+
+## 合批 1230b 交叉断言（T997 × T999）：四条线站位与新图合在一起，满员（含终末 5 层、5 援军、做题家 1/2/3 阶法宝、混子开盾＋三小弟）无互盖
+func _full_party_art_no_overlap() -> void:
+	XTianqiHorsemenArt.ENABLED = true
+	var cases := [
+		["death_0", "death", 0, false, 1],
+		["death_5", "death", 5, false, 1],
+		["war_full", "war", 0, false, 1],
+		["famine_p1_full", "famine", 0, false, 1],
+		["famine_p2_full", "famine", 0, false, 2],
+		["famine_p3_full", "famine", 0, false, 3],
+		["plague_full_shield", "plague", 0, true, 2],
+	]
+	for row in cases:
+		var tag: String = row[0]
+		var line: String = row[1]
+		var finale_n: int = row[2]
+		var shield_on: bool = row[3]
+		var phase: int = row[4]
+		var sc := _battle(line, "body")
+		var lg := sc.logic
+		var f := XTianqiHorsemen.fight(lg)
+		var kn: XEnemy = lg.enemies[0]
+		for e in f.adds:
+			if not e.is_alive() or e.hidden:
+				XTianqiHorsemen._summon(lg, f, e)
+			sc._set_enemy_shown(e)
+			sc.sprites[e].appeared = true
+		if line == "death":
+			f.finale = finale_n
+		elif line == "famine":
+			f.seniority = 0 if phase == 1 else (5 if phase == 2 else 10)
+			XTianqiHorsemen._check_phase(lg, f)
+		elif line == "plague" and shield_on:
+			f.phase = 2
+			f.shield_open = true
+			f.broken_turn = -1
+		XTianqiHorsemenArt.sync_fight(lg)
+		for e in lg.enemies:
+			XTianqiHorsemenArt.update_sprite(sc.sprites[e])
+		if line == "death" and finale_n > 0:
+			await get_tree().create_timer(2.5).timeout
+		else:
+			await get_tree().process_frame
+			await get_tree().process_frame
+		# 1. 新图接入确认
+		var art_ok := XTianqiHorsemenArt.is_animated_knight(kn)
+		if line == "plague":
+			var sh := sc.sprites[kn].get_node_or_null("horsemen_plague_shield") as Sprite2D
+			art_ok = art_ok and sh != null and sh.visible and f.adds.size() == 3 and f.adds.all(func(m): return XTianqiHorsemenArt.is_animated_minion(m))
+		elif line == "famine" and phase >= 2:
+			var tl := (sc.sprites[kn].sprite as Sprite2D).get_node_or_null("horsemen_famine_treasures") as Sprite2D
+			art_ok = art_ok and tl != null and tl.visible
+		_check("cross_art_active_" + tag, art_ok)
+		# 2. 提取敌方全体像素图层、实像素包围盒、独立名牌框与独立小血条框，以及我方最左实像素
+		var enemies: Array = lg.enemies.filter(func(e): return not e.hidden and e.is_alive())
+		var all_layers := []
+		var plates := []
+		var hp_bars := []
+		var ui_oob := []
+		var party_left := 1e9
+		for a in lg.actors:
+			party_left = minf(party_left, _layers_bounds(_sprite_layers(sc.sprites[a], false)).position.x)
+		for e in enemies:
+			var sp: XBattlerSprite = sc.sprites[e]
+			var layers := _sprite_layers(sp, true)
+			all_layers.append(layers)
+			var b := _layers_bounds(layers)
+			var gbox: XMVCanvas = sc.gauges[e].box
+			var nw := XSkin2C.enemy_name_width(gbox.text_width(e.display_name(), 18))
+			var pr := Rect2(gbox.position + Vector2(320.0 - nw / 2.0, 4.0), Vector2(nw, 24.0))
+			plates.append(pr)
+			var hr := Rect2()
+			if XBossHpBar.small_gauge_visible(e) and XSkinEnemyHp.on() and not (sc.boss_hp != null and sc.boss_hp.is_meter(e)):
+				var mtop := XTianqiHorsemenArt.minion_hp_top(e)
+				var top_y := mtop if mtop >= 0.0 else XSkinEnemyHp.bar_top(sp.height())
+				var bw := XSkinEnemyHp.bar_width(sp.width())
+				hr = Rect2(gbox.position + Vector2(320.0 - bw / 2.0 - 1.0, top_y - 1.0), Vector2(bw + 2.0, XSkinEnemyHp.H + 2.0))
+			hp_bars.append(hr)
+			if b.position.x < 0.0 or b.position.y < 0.0 or b.end.x >= party_left:
+				ui_oob.append("body_%s(%s)" % [e.display_name(), b])
+			if pr.position.x < 0.0 or pr.position.y < 0.0 or pr.end.x > 1280.0 or pr.end.y > 640.0:
+				ui_oob.append("plate_%s(%s)" % [e.display_name(), pr])
+			if hr.has_area() and (hr.position.x < 0.0 or hr.position.y < 0.0 or hr.end.x > 1280.0 or hr.end.y > 640.0):
+				ui_oob.append("hp_%s(%s)" % [e.display_name(), hr])
+		var body_px_over := []
+		var ui_over := []
+		var new_art_ui_body_over := []
+		for i in enemies.size():
+			for j in enemies.size():
+				if i < j:
+					var px := _pixel_overlap(all_layers[i], all_layers[j])
+					if px > 0:
+						body_px_over.append("%d×%d(%dpx)" % [i, j, px])
+					if plates[i].intersects(plates[j]):
+						ui_over.append("plate%d×plate%d" % [i, j])
+					if hp_bars[i].has_area() and hp_bars[j].has_area() and hp_bars[i].intersects(hp_bars[j]):
+						ui_over.append("hp%d×hp%d" % [i, j])
+				if hp_bars[j].has_area() and plates[i].intersects(hp_bars[j]):
+					ui_over.append("plate%d×hp%d" % [i, j])
+			# 新图成员（四骑士本体＋混子三小弟）名牌／血条不得压住自身像素；全员新图线（death／plague）任意 UI 不得压住任何敌人实像素
+			if XTianqiHorsemenArt.is_animated_battler(enemies[i]):
+				var self_p := _rect_layer_overlap(plates[i], all_layers[i])
+				if self_p > 0:
+					new_art_ui_body_over.append("self_plate%d(%dpx)" % [i, self_p])
+				if hp_bars[i].has_area():
+					var self_h := _rect_layer_overlap(hp_bars[i], all_layers[i])
+					if self_h > 0:
+						new_art_ui_body_over.append("self_hp%d(%dpx)" % [i, self_h])
+			if line in ["death", "plague"]:
+				for j in enemies.size():
+					var pb := _rect_layer_overlap(plates[i], all_layers[j])
+					if pb > 0:
+						new_art_ui_body_over.append("plate%d×body%d(%dpx)" % [i, j, pb])
+					if hp_bars[i].has_area():
+						var hb := _rect_layer_overlap(hp_bars[i], all_layers[j])
+						if hb > 0:
+							new_art_ui_body_over.append("hp%d×body%d(%dpx)" % [i, j, hb])
+		_check("cross_in_bounds_" + tag, ui_oob.is_empty(), ui_oob)
+		_check("cross_bodies_pixel_no_overlap_" + tag, body_px_over.is_empty(), body_px_over)
+		_check("cross_ui_no_overlap_" + tag, ui_over.is_empty(), ui_over)
+		_check("cross_art_ui_body_no_overlap_" + tag, new_art_ui_body_over.is_empty(), new_art_ui_body_over)
+		# 3. 满员点击每个敌人身体中心都能精准点中本人
+		sc._target_pool = enemies
+		var click_bad := []
+		for e in enemies:
+			var sp: XBattlerSprite = sc.sprites[e]
+			var hit = sc._nearest_target(sc._origin + sp.home + Vector2(sp.body_center_x(), -sp.height() / 2.0))
+			if not is_same(hit, e):
+				click_bad.append(e.display_name())
+		_check("cross_full_click_" + tag, click_bad.is_empty(), click_bad)
+		sc.queue_free()
+		await get_tree().process_frame
 
 
 ## 同种子打 6 回合，把站位全改掉再打一遍：每人血量与日志条数逐项相同
