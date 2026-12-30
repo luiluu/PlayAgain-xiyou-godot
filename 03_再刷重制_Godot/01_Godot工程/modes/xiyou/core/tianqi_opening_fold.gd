@@ -16,6 +16,7 @@ static var A4_MIASMA_OFF := true
 static var E2_POZHEN_NORMAL_OFF := true
 static var E3_POZHEN_SHELL_OFF := true
 static var E4_ETERNAL_OFF := true
+static var E5_NO_WAREHOUSE := true
 
 const A5_DOMAIN_EVENTS := [1396, 1397, 1398, 1399, 1400, 1404]
 const A5_DOMAIN_SKILLS := [6067, 6068, 6069, 6070, 6071]
@@ -74,6 +75,32 @@ static func _is_unified_final(e: XEnemy) -> bool:
 
 static func a5_domain_off(logic) -> bool:
 	return A5_DOMAIN_OFF and logic != null and logic.state != null and XTianqi.active(logic.state) and not EXEMPT_TROOPS.has(int(logic.troop_id))
+
+
+## T996 E5：启封拆掉仓库难度倍率 DCultyL3 ×2（双承伤 2→1、受疗/正再生回到 1 倍、六围 ×2 写入最终值、最大生命同步 ÷2）。西游档恒 false
+static func no_warehouse(s = null) -> bool:
+	if not E5_NO_WAREHOUSE:
+		return false
+	if s == null:
+		s = XState.current
+	return s != null and XTianqi.active(s)
+
+
+## 启封拆仓库倍率前原本吃到的 Star_Warehouse 倍率（开局 DCultyL3 为 2.0）；供六围写入最终值用，关开关或西游档恒 1.0
+static func folded_warehouse_rate(s = null) -> float:
+	if not no_warehouse(s):
+		return 1.0
+	var st: XState = s if s != null else XState.current
+	for k in range(1, 6):
+		if bool(st.flags.get("DCultyL%d" % k, false)):
+			return float(str(XDB.plugin("Star_Warehouse").get("DCL%d" % k, "1")))
+	return 1.0
+
+
+## 启封拆仓库倍率后，敌人最大生命相对原含仓库 ×2 口径的缩放（0.5）；关开关或西游档恒 1.0
+static func warehouse_hp_mult(s = null) -> float:
+	var w := folded_warehouse_rate(s)
+	return 1.0 / w if w > 0.0 else 1.0
 
 
 static func apply_troop(logic) -> void:

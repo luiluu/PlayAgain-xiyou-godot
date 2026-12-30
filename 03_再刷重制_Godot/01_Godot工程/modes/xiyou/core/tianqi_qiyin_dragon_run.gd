@@ -402,8 +402,9 @@ static func setup(logic, s: XState) -> void:
 	for i in 8:
 		var v := float(ref[i]) * (float(rate[i]) if i < rate.size() else 1.0) if ref.size() >= 8 else float(rec.params[i])
 		params.append(roundf(v))
-	# 生命：先除掉难度倍率 _rates（里面已经乘了本档敌人血量），换上之后再按实际量的校一次
-	params[0] = maxf(1.0, roundf(float(fd.max_hp) / maxf(0.0001, float(e._rates[0]))))
+	# 生命：先除掉难度倍率 _rates（里面已经乘了本档敌人血量），换上之后再按实际量的校一次；T996 E5：随双承伤 2→1 同步 ÷2
+	var target_hp := float(fd.max_hp) * XTianqiOpeningFold.warehouse_hp_mult(s)
+	params[0] = maxf(1.0, roundf(target_hp / maxf(0.0001, float(e._rates[0]))))
 	rec.params = params
 	rec.name = str(info.get("name", "七首之龙"))
 	rec["_ref"] = "dragon"  # 守层者重算（XGuardianRework）：按鸿蒙老祖重标的，出伤跟 33 层一档
@@ -420,9 +421,9 @@ static func setup(logic, s: XState) -> void:
 	e.horseman = {"rec": rec, "knight": false}
 	e.refresh_passive()
 	e.recover_all()
-	# 借来的普拉顿身上还有能力值比率等特性：按量出来的最大生命再校一次，最后正好是本档的 max_hp
-	if e.mhp_raw() > 0.0 and absf(e.mhp_raw() - float(fd.max_hp)) > 1.0:
-		params[0] = roundf(float(params[0]) * float(fd.max_hp) / e.mhp_raw())  # T501 R2：读折算前的生命，表里的 max_hp 再统一 ×40%
+	# 借来的普拉顿身上还有能力值比率等特性：按量出来的最大生命再校一次，最后正好是本档的目标生命
+	if e.mhp_raw() > 0.0 and absf(e.mhp_raw() - target_hp) > 1.0:
+		params[0] = roundf(float(params[0]) * target_hp / e.mhp_raw())  # T501 R2：读折算前的生命，再统一 ×enemy_hp_pct；T996 E5：target_hp 已含 ÷2
 		rec.params = params
 		e.param_mark_dirty()
 		e.refresh_passive()

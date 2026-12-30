@@ -987,7 +987,7 @@ func _test_regen_end_heals() -> void:
 	s6.flags["DCultyL3"] = true
 	var lg6 := _logic(s6)
 	var kn: XEnemy = lg6.enemies[0]
-	_check("zd_dcultyl3_warehouse_2", is_equal_approx(kn.warehouse_rate(), 2.0) and is_equal_approx(kn.rec, 2.0), [kn.warehouse_rate(), kn.rec])
+	_check("zd_dcultyl3_warehouse_1", is_equal_approx(kn.warehouse_rate(), 1.0) and is_equal_approx(kn.rec, 1.0), [kn.warehouse_rate(), kn.rec])
 	for pair_k in [["war", 0.015], ["death", 0.02]]:
 		var kline: String = str(pair_k[0])
 		var want_r: float = float(pair_k[1])

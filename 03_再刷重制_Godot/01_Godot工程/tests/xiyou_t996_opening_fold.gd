@@ -102,14 +102,17 @@ func _run() -> void:
 	check("A1_enemy_hp_80", XTianqiBase.enemy_hp_pct(s) == 80, str(XTianqiBase.enemy_hp_pct(s)))
 	check("A1_gaze_row_empty", XTianqiBase.gaze_row(s).is_empty(), str(XTianqiBase.gaze_row(s)))
 	check("A2_agi_rate_zero", is_equal_approx(XTianqiCombat.combat_rule("agi_rate", -1.0), 0.0))
-	# GAZE_FOLD_EQUIV 回退开关检查
+	# GAZE_FOLD_EQUIV 与 E5_NO_WAREHOUSE 联动检查
 	var dummy_a := s.actor(1)
 	var dummy_e := XEnemy.new()
 	dummy_e.setup(1, 3, 100.0)
+	check("A1_E5_net_on", is_equal_approx(XTianqiNoX6.actor_dmg_heal_mult(dummy_a, dummy_e), 1.0) and is_equal_approx(XTianqiNoX6.actor_dmg_heal_mult(dummy_a, dummy_a), 0.5) and is_equal_approx(XTianqiNoX6.actor_direct_mult(dummy_a, dummy_e), 1.0))
+	XTianqiOpeningFold.E5_NO_WAREHOUSE = false
 	check("A1_gaze_fold_on", is_equal_approx(XTianqiNoX6.actor_dmg_heal_mult(dummy_a, dummy_e), 0.5) and is_equal_approx(XTianqiNoX6.actor_direct_mult(dummy_a, dummy_e), 2.0))
 	XTianqiNoX6.GAZE_FOLD_EQUIV = false
 	check("A1_gaze_fold_off", is_equal_approx(XTianqiNoX6.actor_dmg_heal_mult(dummy_a, dummy_e), 1.0) and is_equal_approx(XTianqiNoX6.actor_direct_mult(dummy_a, dummy_e), 1.0))
 	XTianqiNoX6.GAZE_FOLD_EQUIV = true
+	XTianqiOpeningFold.E5_NO_WAREHOUSE = true
 
 	# 2. E1 / A5 / A3 / A4 / E2 / E3 / E4 启封实跑断言
 	var r668 := _probe_troop(s, 668, 4)
@@ -184,7 +187,10 @@ func _run() -> void:
 	e_test.set_meta(XTianqiOpeningFold.META_UNIFIED_FINAL, true)
 	check("UNIFIED_SKIP", is_equal_approx(XTianqiOpeningFold.param_mult(e_test, 0), 1.0) and is_equal_approx(XTianqiOpeningFold.hp_dr_mult(e_test), 1.0))
 
-	# 6. 西游档零改动
+	# 6. E5 拆启封仓库难度倍率 DCultyL3 ×2（普通怪/守层者/骑士/五条悟影子/心魔/七印/七首之龙）
+	_check_e5(s)
+
+	# 7. 西游档零改动
 	var xs := _make_xiyou_state()
 	var xr454 := _probe_troop(xs, 454, 152)
 	check("XIYOU_454_keep_692", (xr454.a_states as Array).has(692), str(xr454.a_states))
@@ -192,6 +198,129 @@ func _run() -> void:
 	var xr794 := _probe_troop(xs, 794, 55)
 	check("XIYOU_794_keep_1115", (xr794.e_states as Array).has(1115), str(xr794.e_states))
 	check("XIYOU_794_keep_1106", (xr794.a_states as Array).has(1106), str(xr794.a_states))
+	var xe := XEnemy.new()
+	xe.setup(1, 3, 100.0)
+	check("XIYOU_warehouse_keep_2", is_equal_approx(xe.warehouse_rate(), 2.0) and is_equal_approx(xe.pdr, 2.0) and is_equal_approx(xe.mdr, 2.0) and is_equal_approx(xe.rec, 2.0), "w=%s pdr=%s rec=%s" % [xe.warehouse_rate(), xe.pdr, xe.rec])
 
 	print("T996_OPENING_FOLD|%d/%d" % [passed, passed + failed])
 	get_tree().quit(0 if failed == 0 else 1)
+
+
+func _snap_enemy(e: XEnemy) -> Dictionary:
+	return {
+		"w": e.warehouse_rate(), "pdr": e.pdr, "mdr": e.mdr, "rec": e.rec,
+		"mhp": int(e.mhp), "p": range(2, 8).map(func(i): return int(e.param(i))),
+	}
+
+
+func _check_e5_pair(label: String, build: Callable) -> void:
+	XTianqiOpeningFold.E5_NO_WAREHOUSE = false
+	var off: Dictionary = build.call()
+	XTianqiOpeningFold.E5_NO_WAREHOUSE = true
+	var on: Dictionary = build.call()
+	var hp_ratio := float(on.mhp) / maxf(1.0, float(off.mhp))
+	var six_ok := true
+	for i in range(6):
+		if abs(int(on.p[i]) - int(off.p[i])) > 2:
+			six_ok = false
+	check("E5_%s_rates" % label, is_equal_approx(float(on.w), 1.0) and is_equal_approx(float(on.pdr), 1.0) and is_equal_approx(float(on.mdr), 1.0) and is_equal_approx(float(on.rec), 1.0) and is_equal_approx(float(off.w), 2.0), "on=%s off=%s" % [str(on), str(off)])
+	check("E5_%s_hp_half" % label, absf(hp_ratio - 0.5) < 0.005 or abs(int(on.mhp) * 2 - int(off.mhp)) <= 2, "on=%d off=%d ratio=%.5f" % [on.mhp, off.mhp, hp_ratio])
+	check("E5_%s_six_same" % label, six_ok, "on=%s off=%s" % [str(on.p), str(off.p)])
+	if on.has("is_xinmo"):
+		check("E5_%s_real_xinmo" % label, bool(on.is_xinmo) and bool(off.is_xinmo))
+	if on.has("is_dragon"):
+		check("E5_%s_real_dragon" % label, bool(on.is_dragon) and bool(off.is_dragon))
+
+
+func _check_e5(s: XState) -> void:
+	XState.current = s
+	# 普通楼层小怪（1F）
+	_check_e5_pair("mob_f1", func():
+		s.map_id = 5
+		var lg := XBattleLogic.new()
+		lg.setup(1, s, XBattleRandom.create("0000000000000e51"))
+		return _snap_enemy(lg.enemies[0]))
+	# 守层者（20F、31F、17F妖精公主）
+	_check_e5_pair("guard_f20", func():
+		s.map_id = 116
+		var lg := XBattleLogic.new()
+		lg.setup(456, s, XBattleRandom.create("0000000000000e52"))
+		return _snap_enemy(lg.enemies[0]))
+	_check_e5_pair("guard_f31", func():
+		s.map_id = 155
+		var lg := XBattleLogic.new()
+		lg.setup(467, s, XBattleRandom.create("0000000000000e53"))
+		return _snap_enemy(lg.enemies[0]))
+	# 四骑士（战争）
+	_check_e5_pair("horseman_war", func():
+		s.map_id = 158
+		s.flags.tianqi["line"] = "war"
+		XTianqiHorsemen.prepare("war", s, "body")
+		var lg := XBattleLogic.new()
+		lg.setup(30, s, XBattleRandom.create("0000000000000e54"))
+		return _snap_enemy(lg.enemies[0]))
+	# 五条悟试炼影子
+	_check_e5_pair("gojo_shadow", func():
+		var gs := XState.new()
+		gs.flags["tianqi"] = s.flags["tianqi"].duplicate(true)
+		gs.flags["DCultyL3"] = true
+		gs.difficulty = 3
+		gs.party.assign([180])
+		gs.battle_slots = [180, 0, 0, 0, 0]
+		gs.actor(180).change_level(80)
+		gs.actor(180).recover_all()
+		XState.current = gs
+		XTianqiGojoTrial.prepare(1)
+		var lg := XBattleLogic.new()
+		lg.setup(30, gs, XBattleRandom.create("0000000000000e55"))
+		var out := _snap_enemy(lg.enemies[0])
+		XState.current = s
+		return out)
+	# 心魔（对齐 20 层守层者石日天 enemy_id=523）
+	_check_e5_pair("xinmo_f20", func():
+		s.map_id = 4
+		XZhenqi.pending_trial = {"troopId": 901, "target": 4, "ref": {"enemyId": 523, "floor": 20, "scale": 1.0}}
+		var lg := XBattleLogic.new()
+		lg.setup(901, s, XBattleRandom.create("0000000000000e56"))
+		var out := _snap_enemy(lg.enemies[0])
+		out["is_xinmo"] = XGuardianRework.xinmo_floor(lg.enemies[0]) == 20
+		XZhenqi.battle = {}
+		return out)
+	# 七印里副本（白印 Boss）
+	_check_e5_pair("qiyin_white", func():
+		s.map_id = 157
+		XTianqiQiyinRule.prepare("white", true, {})
+		var lg := XBattleLogic.new()
+		lg.setup(469, s, XBattleRandom.create("0000000000000e57"))
+		return _snap_enemy(lg.enemies[0]))
+	# 七首之龙（七印，借普拉顿 troop 221）
+	_check_e5_pair("qiyin_dragon", func():
+		s.map_id = 157
+		XTianqiQiyinDragonRun.prepare("jianxian")
+		var lg := XBattleLogic.new()
+		lg.setup(221, s, XBattleRandom.create("0000000000000e59"))
+		var out := _snap_enemy(lg.enemies[0])
+		out["is_dragon"] = XTianqiQiyinDragonRun.active(lg)
+		return out)
+	# 34 层鸿钧
+	_check_e5_pair("hongjun_f34", func():
+		s.map_id = 158
+		s.flags.tianqi["line"] = "war"
+		XTianqiSummit.prepare_hongjun(s)
+		var lg := XBattleLogic.new()
+		lg.setup(469, s, XBattleRandom.create("0000000000000e5a"))
+		return _snap_enemy(lg.enemies[0]))
+	# 17 层妖精公主治愈之歌（906）从 14% 回血：E5=false 回到 ~96%，E5=true 回到 ~54-56%
+	var fairy_heal := func(e5_on: bool) -> float:
+		XTianqiOpeningFold.E5_NO_WAREHOUSE = e5_on
+		s.map_id = 91
+		var lg := XBattleLogic.new()
+		lg.setup(173, s, XBattleRandom.create("0000000000000e58"))
+		var fp: XEnemy = lg.enemies[0]
+		fp.hp = floorf(fp.mhp * 0.14)
+		var sk := XDB.rec("Skills", 906)
+		lg.apply(fp, sk, fp)
+		return fp.hp / maxf(1.0, fp.mhp)
+	var fp_before: float = fairy_heal.call(false)
+	var fp_after: float = fairy_heal.call(true)
+	check("E5_fairy_17f_heal_song", fp_before > 0.90 and fp_after > 0.50 and fp_after < 0.62, "before=%.4f after=%.4f" % [fp_before, fp_after])

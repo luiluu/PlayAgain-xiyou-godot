@@ -316,6 +316,8 @@ func warehouse_rate() -> float:
 func _warehouse_rate(s: XState) -> float:
 	if has_meta("fest_road"):
 		return 1.0  # 冠军庆典·冠军之路的敌人只吃本档难度倍率，不读存档的 DCultyL（XFestRoad.battle_setup 标记；co 核查 P2）
+	if XTianqiOpeningFold.no_warehouse(s):
+		return 1.0  # T996 E5：启封拆掉仓库难度倍率 ×2（双承伤 2→1、受疗/正再生回 1 倍、六围 ×2 写入最终值、血量 ÷2）；西游档不变
 	if s == null:
 		return 1.0
 	for k in range(1, 6):
