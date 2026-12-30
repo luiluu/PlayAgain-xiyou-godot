@@ -212,20 +212,6 @@ static func active_line(logic) -> String:
 	return ""
 
 
-## 这一场的异化是按段异化抽的（不是开场、使徒等本线预设）
-static func segment_fight(logic) -> bool:
-	match active_line(logic):
-		"war":
-			return str(XTianqiWarAlien.fight(logic).get("preset", "")) == "segment"
-		"famine":
-			return str(XTianqiFamineAlien.fight(logic).get("preset", "")) == "segment"
-		"plague":
-			return str(XTianqiPlagueAlien.fight(logic).get("preset", "")) == "segment"
-		"death":
-			return str(XTianqiDeathAlien.fight(logic).get("preset", "")) == "segment"
-	return false
-
-
 ## XTianqiBattleRules.collect：转给这一场异化的线模块（零逻辑修改、零随机数）
 static func battle_rules(logic) -> Array:
 	match active_line(logic):

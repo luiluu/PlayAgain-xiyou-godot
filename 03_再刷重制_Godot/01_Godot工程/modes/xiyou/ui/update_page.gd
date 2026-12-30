@@ -394,7 +394,10 @@ func _check() -> void:
 		return
 	if r.get("revoked", false):  # 现在用的这一版被撤回了：退回上一份，下次启动生效
 		var back := XUpdateInstall.rollback(false, "已撤回")
-		_notice += "当前版本已被撤回，重启后回到%s。\n" % _rollback_target_text(back)
+		if XUpdateInstall.rollback_failed:
+			_notice += "当前版本已被撤回，但没能退回（无法写入存储空间）。请清理空间后重试或重开游戏。\n"
+		else:
+			_notice += "当前版本已被撤回，重启后回到%s。\n" % _rollback_target_text(back)
 	show_result(r)
 
 
@@ -882,7 +885,7 @@ func _install(result: Dictionary) -> void:
 		show_result({"state": READY, "version": result.get("version", "")})
 	else:
 		show_result({"state": FAILED, "version": result.get("version", ""), "source": result,
-			"message": "已取消。" if path == "" and installer._cancelled else ("存档备份或登记没成功。" if path != "" else "网络不通或文件不对。")})
+			"message": "已取消。" if path == "" and installer._cancelled else ("存档备份或登记没成功。" if path != "" else ("写入失败，请检查剩余存储空间。" if installer.write_failed else "网络不通或文件不对。"))})
 
 
 func _on_progress(done: int, total: int) -> void:
@@ -905,6 +908,12 @@ func _on_rollback() -> void:
 			get_tree().create_timer(ROLLBACK_RESET_SEC, true, false, true).timeout.connect(func(): _rollback_reset(gen))
 		return
 	XUpdateInstall.rollback(true)
+	if XUpdateInstall.rollback_failed:
+		_rollback_armed = false
+		if skin:
+			_style_rollback(false)
+		_rollback.text = "退回失败，点击重试"
+		return
 	_rollback.visible = false
 	show_result({"state": ROLLED})
 

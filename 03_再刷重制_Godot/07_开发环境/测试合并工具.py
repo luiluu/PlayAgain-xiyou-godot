@@ -1105,6 +1105,26 @@ with p.global_slot(state, limit, weight, priority=p.slot_priority('.')):
         self.assertEqual(out.strip(), 'OUT:done')  # 心跳不混进捕获的命令输出
         self.assertIn('等槽：godot --import', ''.join(lines))
 
+    def test_slot_cli_isolates_temp_home_by_default_and_supports_real_home(self):
+        env = dict(os.environ, XIYOU_TEST_STATE_DIR=str(self.state), CHECK_GLOBAL_JOBS='1')
+        env.pop('XIYOU_SLOT_REAL_HOME', None)
+        real_home = env.get('HOME', '')
+        cli = [sys.executable, str(HERE / '占槽.py')]
+        # 1) 默认换临时 HOME 且退出后自动清理
+        r_tmp = subprocess.run(cli + ['--', 'sh', '-c', 'printf "%s" "$HOME"'], env=env, capture_output=True, text=True)
+        self.assertEqual(r_tmp.returncode, 0)
+        self.assertNotEqual(r_tmp.stdout, real_home)
+        self.assertIn('xiyou_slot_home_', r_tmp.stdout)
+        self.assertFalse(Path(r_tmp.stdout).exists())
+        # 2) --real-home 保留真实 HOME
+        r_real = subprocess.run(cli + ['--real-home', '--', 'sh', '-c', 'printf "%s" "$HOME"'], env=env, capture_output=True, text=True)
+        self.assertEqual(r_real.returncode, 0)
+        self.assertEqual(r_real.stdout, real_home)
+        # 3) 含 --import 参数默认保真 HOME（兼容 检查.sh / 新建工作树.sh）
+        r_imp = subprocess.run(cli + ['--', 'sh', '-c', 'printf "%s" "$HOME"', '--import'], env=env, capture_output=True, text=True)
+        self.assertEqual(r_imp.returncode, 0)
+        self.assertEqual(r_imp.stdout, real_home)
+
 
 
 class AcceptanceDraftTests(unittest.TestCase):

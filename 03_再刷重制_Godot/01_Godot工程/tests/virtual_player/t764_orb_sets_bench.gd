@@ -14,12 +14,12 @@ extends "res://tests/virtual_player/t674_orb_sets_ablation.gd"
 ## 不是专项（不在 tests/ 顶层，检查.sh 不跑）；单独跑必带 --audio-driver Dummy。
 
 const T764_LOADOUT := {
-	"fenlei": {"name": "焚雷", "wpn": [2956, 2971, 3026], "arm": []},
-	"mifeng": {"name": "秘锋", "wpn": [2981, 2951, 3026], "arm": []},
-	"jianpo": {"name": "剑魄", "wpn": [2951, 3021], "arm": [3001]},
-	"yinglie": {"name": "影猎", "wpn": [3021, 2991], "arm": [3016]},
-	"kunyue": {"name": "坤岳", "wpn": [2966], "arm": [3001, 3006]},
-	"chunsheng": {"name": "春生", "wpn": [2976, 2996], "arm": [3006]},
+	"fenlei": {"index": 0, "wpn": [2956, 2971, 3026], "arm": []},
+	"mifeng": {"index": 1, "wpn": [2981, 2951, 3026], "arm": []},
+	"jianpo": {"index": 5, "wpn": [2951, 3021], "arm": [3001]},
+	"yinglie": {"index": 6, "wpn": [3021, 2991], "arm": [3016]},
+	"kunyue": {"index": 3, "wpn": [2966], "arm": [3001, 3006]},
+	"chunsheng": {"index": 4, "wpn": [2976, 2996], "arm": [3006]},
 }
 
 var _cur_loadout := "mixed"
@@ -93,7 +93,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		orb_evidence.append({
 			"actor_id": int(a.actor_id),
 			"name": a.display_name(),
-			"target_set": str(spec.name),
+			"target_set": XTianqiOrbSets.orb_set_name(int(spec.index)),
 			"placed_wpn": w_placed,
 			"placed_arm": a_placed,
 			"active_set": str(chosen.get("name", "")),

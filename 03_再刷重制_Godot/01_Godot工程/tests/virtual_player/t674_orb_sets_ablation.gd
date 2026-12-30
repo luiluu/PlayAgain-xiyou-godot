@@ -22,10 +22,10 @@ extends "res://tests/virtual_player/t680_runeword_ablation.gd"
 ## 不是专项（不在 tests/ 顶层，检查.sh 不跑）；单独跑必带 --audio-driver Dummy。
 
 const ORB_SETS_LOADOUT := {
-	"kunyue": {"name": "坤岳", "wpn": [2966], "arm": [3001, 3006]},          # 厚土 + 玄甲 + 长生
-	"chunsheng": {"name": "春生", "wpn": [2976, 2996], "arm": [3006]},       # 青木 + 春泽 + 长生
-	"jianpo": {"name": "剑魄", "wpn": [2951, 3021], "arm": [3001]},          # 锋刃 + 鹰眼 + 玄甲
-	"fenlei": {"name": "焚雷", "wpn": [2956, 2971, 3026], "arm": []},        # 烈焰 + 雷霆 + 灵慧
+	"kunyue": {"index": 3, "wpn": [2966], "arm": [3001, 3006]},          # 黑岩 + 重铠 + 心脉
+	"chunsheng": {"index": 4, "wpn": [2976, 2996], "arm": [3006]},       # 古藤 + 慈悲露 + 心脉
+	"jianpo": {"index": 5, "wpn": [2951, 3021], "arm": [3001]},          # 斩铁 + 猎瞳 + 重铠
+	"fenlei": {"index": 0, "wpn": [2956, 2971, 3026], "arm": []},        # 炼狱火 + 疾雷 + 棱镜
 }
 
 var _seed_only := -1
@@ -130,7 +130,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		var gset := XOrbs.general_set(a.equips)
 		var om := XDamage.orb_set_multiplier(sk1, a)
 		mult_sum += om
-		var matched := active.filter(func(x): return str(x.name) == str(spec.name))
+		var matched := active.filter(func(x): return int(x.index) == int(spec.index))
 		var pieces := int(matched[0].pieces) if not matched.is_empty() else 0
 		var rank := int(matched[0].rank) if not matched.is_empty() else 0
 		var gen := int(matched[0].general) if not matched.is_empty() else 0
@@ -139,7 +139,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		orb_evidence.append({
 			"actor_id": int(a.actor_id),
 			"name": a.display_name(),
-			"target_set": str(spec.name),
+			"target_set": XTianqiOrbSets.orb_set_name(int(spec.index)),
 			"placed_wpn": w_placed,
 			"placed_arm": a_placed,
 			"pieces": pieces,

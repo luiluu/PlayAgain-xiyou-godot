@@ -127,9 +127,16 @@ static func socket_rows(e: Dictionary, actor = null) -> Array:
 	var out := [[XGearSearch.star_name(e), ROW_SIZE, STAR_COLOR, false, 0]]
 	var slots: Array = e.get("augmentSlots", [])
 	out.append(["宝珠插槽：%d个" % slots.size(), ROW_SIZE, "#ffffff", false, 0])
+	var tq := XTianqiOrbs.on()
 	for n in slots.size():
 		var gem := XOrbs.gem_in_slot(e, n)
-		out.append(["%d．%s：%s" % [n + 1, str(slots[n]), str(gem.get("name", "")) if not gem.is_empty() else "空槽"], ROW_SIZE, "#ffffff", false, 0])
+		var slot_lbl := str(slots[n]).replace("宝珠", "孔") if tq else str(slots[n])
+		var col := "#ffffff"
+		if tq and not gem.is_empty():
+			var oc := XOrbs.orb_name_color(gem)
+			if oc.a > 0.0:
+				col = "#" + oc.to_html(false)
+		out.append(["%d．%s：%s" % [n + 1, slot_lbl, str(gem.get("name", "")) if not gem.is_empty() else "空槽"], ROW_SIZE, col, false, 0])
 		out.append_array(XTianqiGemPower.orb_slot_lines(e, n, ROW_SIZE))
 		out.append_array(XTianqiOrbs.slot_lines(e, n, ROW_SIZE, XTianqiGemPower.LINE_COLOR))  # T518 宝珠新表效果
 	out.append_array(XTianqiOrbSets.socket_summary_rows(e, actor, ROW_SIZE))  # T764：当前生效宝珠共鸣（西游档／关开关为空）

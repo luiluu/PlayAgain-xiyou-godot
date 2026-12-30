@@ -40,9 +40,18 @@ func check(name: String, ok: bool, detail = null) -> bool:
 	return ok
 
 
+func _clean_global_vars() -> void:
+	for fname in ["global.json", "global.ksv", "global_tianqi.json", "global_tianqi.ksv", ".sealed_v1"]:
+		var p := XSave.dir().path_join(fname)
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	XGlobalVars.reset_cache()
+
+
 func _run() -> void:
 	XSave.dir_override = "user://test_xiyou_lobby_shops"
 	XConfig.path_override = XSave.dir().path_join("options.json")
+	_clean_global_vars()
 	var oracle = JSON.parse_string(FileAccess.get_file_as_string(ORACLE))
 	if not check("oracle_loaded", oracle is Dictionary and oracle.has("cases")):
 		_finish()
@@ -115,6 +124,7 @@ func _run_case(c: Dictionary, st: Dictionary, host: LobbyHost) -> Array:
 
 
 func _finish() -> void:
+	_clean_global_vars()
 	DirAccess.remove_absolute(XConfig.path_override)
 	DirAccess.remove_absolute(XSave.dir())
 	var passed := results.filter(func(r): return r.passed).size()

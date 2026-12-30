@@ -198,11 +198,6 @@ static func rift(host) -> void:
 	await _close(ov)
 
 
-## 战斗里断一首：报音效（藏头在 XTianqiQiyinArt.update_sprite）
-static func dragon_cut_se() -> String:
-	return str(_sec("dragon_cut").get("se", ""))
-
-
 # ---- 内部 ----
 
 static func _true_seal(host, ov) -> void:

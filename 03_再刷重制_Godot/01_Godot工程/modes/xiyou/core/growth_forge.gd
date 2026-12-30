@@ -237,7 +237,7 @@ static func detail_lines(id: int, source) -> Array:
 	var p_to := roundi(XTianqiGear.hubris_pierce(true, 0.27) * 100.0)
 	var atk_str := "扬名时物理攻击×" + help_number(1.2 + XTianqiGear.hubris_step() * XTianqiGear.hubris_stage(XHeartsteel.stage_of(XHubris.growth(source))))
 	if XTianqiGear.cap_on():
-		return ["品质、词条、盛名与强化进度完整保留", "物理命中的伤害招式无视目标%d%%物防" % p_to, atk_str, "扬名持续4个完整回合"]  # 只写成品自身数值（T678 R1 P3-1）
+		return ["品质、词条、盛名与强化进度完整保留", "物理伤害无视目标%d%%物抗（混合招只算物理部分）" % p_to, atk_str, "扬名持续4个完整回合"]  # T986：只写成品自身数值，西游档原文不动
 	return ["品质、词条、盛名与强化进度完整保留", "基础物理攻击额外＋500", "物理防御穿透由%d%%提高至%d%%" % [p_from, p_to], atk_str, "扬名持续4个完整回合"]
 
 ## forgeHelpText：帮助窗两行

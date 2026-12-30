@@ -26,10 +26,10 @@ const ELEM_PAIRS_T694 := {
 	6: [177, 222], 7: [178, 207], 8: [179, 209], 9: [180, 36],
 }
 const ORB_LOADOUT := {
-	"kunyue": {"name": "坤岳", "wpn": [2966], "arm": [3001, 3006]},
-	"chunsheng": {"name": "春生", "wpn": [2976, 2996], "arm": [3006]},
-	"jianpo": {"name": "剑魄", "wpn": [2951, 3021], "arm": [3001]},
-	"fenlei": {"name": "焚雷", "wpn": [2956, 2971, 3026], "arm": []},
+	"kunyue": {"index": 3, "wpn": [2966], "arm": [3001, 3006]},
+	"chunsheng": {"index": 4, "wpn": [2976, 2996], "arm": [3006]},
+	"jianpo": {"index": 5, "wpn": [2951, 3021], "arm": [3001]},
+	"fenlei": {"index": 0, "wpn": [2956, 2971, 3026], "arm": []},
 }
 const JINRAN_MIXED := [
 	["suiji", "suihen", "manying"], ["suiji", "yishi", "wuding"],

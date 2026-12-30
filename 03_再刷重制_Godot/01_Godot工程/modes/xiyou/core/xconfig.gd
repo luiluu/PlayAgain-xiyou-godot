@@ -68,6 +68,8 @@ static func ensure_loaded() -> void:
 	_values = DEFAULTS.duplicate(true)  # 正式版 applyData({}) 的实际默认值（含后续插件覆盖）
 	_values[XScreenScale.KEY] = XScreenScale.default_on()
 	_map_xy_configured = false
+	if p != "":
+		XSafeFile.settle(p)
 	if p != "" and FileAccess.file_exists(p):
 		var data = JSON.parse_string(FileAccess.get_file_as_string(p))
 		if data is Dictionary:
@@ -526,6 +528,10 @@ static func import_values(values: Dictionary) -> bool:
 	return true
 
 
+## 测试用：非负时只写入前 N 字节，模拟打得开但满盘写不进（0 字节或半截）
+static var write_limit_for_tests := -1
+
+
 static func _write() -> bool:
 	XStarWarehouse.flush_pending()  # 星级仓库照原版落盘时机时（o_save_now 关）随配置一起写
 	var p := path()
@@ -533,10 +539,8 @@ static func _write() -> bool:
 		return true
 	if DirAccess.make_dir_recursive_absolute(p.get_base_dir()) != OK:
 		return false
-	var f := FileAccess.open(p, FileAccess.WRITE)
-	if f == null:
+	var bytes := JSON.stringify(_values).to_utf8_buffer()
+	if not XSafeFile.write(p, bytes, XSafeFile.json_state, write_limit_for_tests):
+		push_warning("XConfig: 写入设置失败，原设置没动：%s" % p)
 		return false
-	f.store_string(JSON.stringify(_values))
-	var ok := f.get_error() == OK
-	f.close()
-	return ok
+	return true

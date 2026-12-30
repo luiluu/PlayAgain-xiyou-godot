@@ -184,10 +184,14 @@ static func backup_path() -> String:
 
 ## 内存里的备份（配置只在内存时用，如截图模式）
 static var _mem_backup := ""
+## 测试用：非负时备份只写入前 N 字节，模拟打得开但满盘写不进（0 字节或半截）
+static var write_limit_for_tests := -1
 
 
 static func has_backup() -> bool:
 	var b := backup_path()
+	if b != "":
+		XSafeFile.settle(b)
 	return FileAccess.file_exists(b) if b != "" else _mem_backup != ""
 
 
@@ -199,14 +203,18 @@ static func apply(text: String) -> Dictionary:
 	var backup := export_text()
 	var b := backup_path()
 	if b != "":
-		DirAccess.make_dir_recursive_absolute(b.get_base_dir())  # 全新安装时配置目录还没建
-		var f := FileAccess.open(b, FileAccess.WRITE)
-		if f == null:
+		var dir_err := DirAccess.make_dir_recursive_absolute(b.get_base_dir())  # 全新安装时配置目录还没建
+		if dir_err != OK:
+			push_warning("XConfigTransfer: 创建备份目录失败：%s（err=%d）" % [b.get_base_dir(), dir_err])
 			r["ok"] = false
 			r["error"] = "无法备份当前设置，没有导入。"
 			return r
-		f.store_string(backup)
-		f.close()
+		var bytes := backup.to_utf8_buffer()
+		if not XSafeFile.write(b, bytes, XSafeFile.json_state, write_limit_for_tests):
+			push_warning("XConfigTransfer: 备份当前设置写入校验或替换失败：%s" % b)
+			r["ok"] = false
+			r["error"] = "无法备份当前设置，没有导入。"
+			return r
 	else:
 		_mem_backup = backup
 	if not XConfig.import_values(r["values"]):
@@ -220,12 +228,12 @@ static func apply(text: String) -> Dictionary:
 ## 撤回上次导入：换回导入前的设置（只动设置项）。成功后删掉备份。
 static func undo() -> bool:
 	var b := backup_path()
-	var text := _mem_backup if b == "" else (FileAccess.get_file_as_string(b) if FileAccess.file_exists(b) else "")
+	var text := _mem_backup if b == "" else (FileAccess.get_file_as_string(b) if has_backup() else "")
 	var r := preview(text)
 	if not r["ok"] or not XConfig.import_values(r["values"]):
 		return false
 	if b != "":
-		DirAccess.remove_absolute(b)
+		XSafeFile.remove(b)
 	_mem_backup = ""
 	after_change()
 	return true
@@ -263,12 +271,18 @@ static func file_supported() -> bool:
 
 ## 导出到文件：放进系统「下载」文件夹（同反馈存档包，XFeedback.export_dir）；返回完整路径，失败返回 ""
 static func export_file(text: String = export_text()) -> String:
-	var out := XFeedback.export_dir().path_join("再刷一把配置_%s.txt" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"))
+	var out := XFeedback.export_dir().path_join(ReleaseEntry.file_name() + ("_" if ReleaseEntry.is_qifeng() else "") + "配置_%s.txt" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"))
+	var bytes := text.to_utf8_buffer()
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	if f == null:
+		push_warning("XConfigTransfer: 导出配置文件失败（无法打开）：%s（err=%d）" % [out, FileAccess.get_open_error()])
 		return ""
-	f.store_string(text)
+	f.store_buffer(bytes)
 	f.close()
+	if FileAccess.get_file_as_bytes(out) != bytes:
+		DirAccess.remove_absolute(out)
+		push_warning("XConfigTransfer: 导出配置文件写入校验失败：%s" % out)
+		return ""
 	return out
 
 

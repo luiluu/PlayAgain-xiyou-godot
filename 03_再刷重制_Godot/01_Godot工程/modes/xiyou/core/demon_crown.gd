@@ -261,7 +261,7 @@ static func load_ledger():
 	if p == _loaded_path and _ledger != null:
 		return _ledger
 	var next_l = {"version": 1, "profiles": {}, "legacy": {}}
-	if FileAccess.file_exists(p):
+	if not XSaveSeal.missing(p):
 		var r := XSaveSeal.read(p)  # 封存（D28）：校验失败不读、不覆盖（save_ledger 也拒写）
 		if str(r.status) == "failed":
 			return _fail("\"头顶\"成长记录" + XSaveSeal.FAIL_TEXT)
@@ -1423,4 +1423,4 @@ static func restore_ledger(undo: Dictionary) -> bool:
 		return save_ledger(undo.ledger)
 	forget_ledger()
 	var p := path()
-	return not FileAccess.file_exists(p) or DirAccess.remove_absolute(p) == OK
+	return not FileAccess.file_exists(p) or XSafeFile.remove(p)
