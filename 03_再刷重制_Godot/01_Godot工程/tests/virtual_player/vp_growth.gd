@@ -945,6 +945,14 @@ static func _worn(st: XState) -> Array:
 	return out
 
 
+## 装备稳定身份键（T995 返修2 P2-3）：绝不用装备字典本身当键（强化会改字典内容导致哈希变化），改按实例号记
+static func _gear_reserve_key(eq: Dictionary) -> String:
+	var iid := str(eq.get("instanceId", ""))
+	if iid != "":
+		return iid
+	return "%s:%d:%s" % [str(eq.get("kind", "")), int(eq.get("baseId", eq.get("id", 0))), str(eq.get("baseName", eq.get("name", "")))]
+
+
 ## 符文之语留孔（T995 P2-3）：天启篇下，为每位尚无有效符文之语的出战成员，挑身上 1 件可用武器／防具保留空孔（6～15 层留 3 孔，16+ 层原 ≥5 孔留 5 孔）
 static func _runeword_slot_reserves(st: XState) -> Dictionary:
 	var res := {}
@@ -973,7 +981,7 @@ static func _runeword_slot_reserves(st: XState) -> Dictionary:
 				best = eq
 		if not best.is_empty():
 			var want := 5 if (fl >= 16 and int(best.get("originalUpgradeSlots", 6)) >= 5 and int(best.get("upgradeSlots", 6)) >= 5) else 3
-			res[best] = want
+			res[_gear_reserve_key(best)] = want
 	return res
 
 
@@ -998,7 +1006,7 @@ static func upgrade_room(st: XState, item: Dictionary) -> int:
 	var n := 0
 	for g in _worn(st):
 		if XGearUpgrade.reason(g, item, 1) == "":
-			var avail := maxi(0, int(g.get("upgradeSlots", 6)) - int(reserves.get(g, 0)))
+			var avail := maxi(0, int(g.get("upgradeSlots", 6)) - int(reserves.get(_gear_reserve_key(g), 0)))
 			n += avail / cost
 	return n
 
@@ -1017,7 +1025,7 @@ static func upgrade_gear(st: XState) -> Array:
 			continue
 		var cost := maxi(1, int(XGearUpgrade.rule(item).get("cost", 1)))
 		for g in _worn(st):
-			var keep := int(reserves.get(g, 0))
+			var keep := int(reserves.get(_gear_reserve_key(g), 0))
 			while st.item_count(int(id)) > 0 and int(g.get("upgradeSlots", 6)) - cost >= keep and XGearUpgrade.reason(g, item, st.item_count(int(id))) == "":
 				if not XGearUpgrade.apply(st, g, int(id)):
 					break

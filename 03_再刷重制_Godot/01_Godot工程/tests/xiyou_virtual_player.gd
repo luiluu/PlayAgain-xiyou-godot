@@ -503,6 +503,36 @@ func _check_t995_growth_and_rules() -> void:
 		and not tr_p12.is_empty() and p12_r3 == 2 and p12_c3 == 1 and not p12_cached3,
 		[p12_w1, p12_r1, p12_c1, p12_cached1, p12_r2, p12_c2, p12_cached2, tr_p12.size(), p12_r3, p12_c3, p12_cached3])
 
+	# 13b. T995 返修2 P3-5：试打缓存键认出「同门数换一门道法」和「镶入藏气宝珠」
+	var a_p35: XActor = s_p12.battle_members()[0]
+	var z_p35 := XZhenqi.data(a_p35)
+	z_p35["daofa"] = {"lianji": 1}
+	var k_df1: String = ff_p12._sample_key(s_p12, 173)
+	z_p35["daofa"] = {"hufa": 1}
+	var k_df2: String = ff_p12._sample_key(s_p12, 173)
+	var cangqi_id := 3007  # 藏气 1 阶宝珠（静态攻防不变，专测缓存键经 XOrbs.gem_in_slot 识别）
+	var cangqi_ok := not XOrbs.spec(cangqi_id).is_empty()
+	var orb_p35: Dictionary = {}
+	for eq_c in a_p35.equips:
+		if eq_c is Dictionary and not eq_c.is_empty() and str(eq_c.get("kind", "")) in ["weapon", "armor"]:
+			orb_p35 = eq_c
+			break
+	if orb_p35.is_empty():
+		orb_p35 = XGear.template("weapon", fit_wid)
+		orb_p35["instanceId"] = "xg:t995_p35_orb"
+		s_p12.gear.append(orb_p35)
+		XEquipment.change(s_p12, a_p35, 0, orb_p35)
+	orb_p35["augmentSlots"] = [XOrbs.slot_of(cangqi_id) if cangqi_id > 0 else XOrbs.WEAPON_TYPE]
+	orb_p35["augmentSlotEnable"] = [true]
+	orb_p35["augmentSlotItems"] = [XOrbs.NONE]
+	var k_orb0: String = ff_p12._sample_key(s_p12, 173)
+	if cangqi_id > 0:
+		XOrbs.install_to_slot(orb_p35, XDB.rec("Items", cangqi_id), 0)
+	var k_orb1: String = ff_p12._sample_key(s_p12, 173)
+	_check("t995_sample_key_daofa_swap_and_cangqi_orb",
+		k_df1 != k_df2 and cangqi_ok and k_orb0 != k_orb1,
+		[k_df1 != k_df2, cangqi_id, cangqi_ok, k_orb0 != k_orb1])
+
 	# 14. T995 P2-3：强化石跳过符石并为符文之语留孔——满包普通强化石＋符石先跑 upgrade_gear，再跑 runewords 必真做成一条
 	s.set_variable(20, 10)
 	var a_p23: XActor = s.battle_members()[0]
@@ -542,6 +572,44 @@ func _check_t995_growth_and_rules() -> void:
 	_check("t995_upgrade_reserves_runeword_slots_and_stones",
 		slots_after_up == 3 and stones_kept and not rw_p23_log.is_empty() and rw_p23_active == 3,
 		[slots_after_up, stones_kept, rw_p23_log, rw_p23_active])
+
+	# 14b. T995 返修2 P2-3：两种普通强化石（258+259）与三种普通强化石（258+259+260）连续强化时，预留孔绝不失效填满（去掉实例号键修复必红）
+	for st_id in [258, 259, 260]:
+		s.gain_item(st_id, -s.item_count(st_id))
+	# 两种石头（10 层 6 孔武器，应留 3 孔）
+	s.set_variable(20, 10)
+	var eq_2st := XGear.template("weapon", fit_wid_p23)
+	eq_2st["instanceId"] = "xg:t995_p23_2stones"
+	eq_2st["upgradeSlots"] = 6
+	eq_2st["originalUpgradeSlots"] = 6
+	eq_2st["upgrades"] = []
+	eq_2st["runewords"] = []
+	s.gear.append(eq_2st)
+	XEquipment.change(s, a_p23, 0, eq_2st)
+	s.gain_item(258, 6)
+	s.gain_item(259, 6)
+	VP_GROWTH.upgrade_gear(s)
+	var slots_2st := int(eq_2st.get("upgradeSlots", -1))
+	_check("t995_upgrade_reserves_two_stones", slots_2st == 3, [slots_2st])
+
+	# 三种石头（16 层 6 孔武器，原 ≥5 孔应留 5 孔）
+	for st_id in [258, 259, 260]:
+		s.gain_item(st_id, -s.item_count(st_id))
+	s.set_variable(20, 16)
+	var eq_3st := XGear.template("weapon", fit_wid_p23)
+	eq_3st["instanceId"] = "xg:t995_p23_3stones"
+	eq_3st["upgradeSlots"] = 6
+	eq_3st["originalUpgradeSlots"] = 6
+	eq_3st["upgrades"] = []
+	eq_3st["runewords"] = []
+	s.gear.append(eq_3st)
+	XEquipment.change(s, a_p23, 0, eq_3st)
+	s.gain_item(258, 6)
+	s.gain_item(259, 6)
+	s.gain_item(260, 6)
+	VP_GROWTH.upgrade_gear(s)
+	var slots_3st := int(eq_3st.get("upgradeSlots", -1))
+	_check("t995_upgrade_reserves_three_stones", slots_3st == 5, [slots_3st])
 
 	# 15. T995 P3-2：深渊门入口条件检查——未开 13 层副本首领开关（64/65）时不进深渊，开后才开放
 	var FF_CLS := preload("res://tests/virtual_player/vp_fastforward.gd")

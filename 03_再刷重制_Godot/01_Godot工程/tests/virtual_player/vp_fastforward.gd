@@ -224,9 +224,10 @@ func _sample_key(st: XState, troop: int) -> String:
 		for eq in a.equips:
 			if eq is Dictionary and not eq.is_empty():
 				var orb_ids := []
-				for o in XOrbs.slots(eq):
-					if o is Dictionary and not o.is_empty():
-						orb_ids.append(str(int(o.get("id", 0))))
+				var os_cnt := XOrbs.slots(eq).size()
+				for si in os_cnt:
+					var gem: Dictionary = XOrbs.gem_in_slot(eq, si)
+					orb_ids.append(str(int(gem.get("id", 0))) if not gem.is_empty() else "0")
 				var jr: Dictionary = XTianqiJinran.state_of(eq) if XTianqiJinran.on(st) else {}
 				eq_sig.append("%s:%d:%d:%s:%d" % [
 					str(eq.get("instanceId", eq.get("baseId", ""))),
@@ -244,12 +245,31 @@ func _sample_key(st: XState, troop: int) -> String:
 			if v is Array and not v.is_empty():
 				sk_sum += int(v[0])
 		var zq: Dictionary = a.zhenqi if a.zhenqi is Dictionary else {}
-		parts.append("%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:[%s]" % [
+		var df_keys := []
+		if zq.get("daofa") is Dictionary:
+			var dfd: Dictionary = zq.daofa
+			for dk in dfd.keys():
+				if int(dfd[dk]) != 0:
+					df_keys.append(str(dk))
+			df_keys.sort()
+		var sp_keys := []
+		if zq.get("spec") is Dictionary:
+			var spd: Dictionary = zq.spec
+			for sk in spd.keys():
+				sp_keys.append("%s=%d" % [str(sk), int(spd[sk])])
+			sp_keys.sort()
+		var bb_keys := []
+		if zq.get(XTianqiBrandRealm.KEY) is Dictionary:
+			var bbd: Dictionary = zq[XTianqiBrandRealm.KEY]
+			for bk in bbd.keys():
+				bb_keys.append("%s=%s" % [str(bk), str(bbd[bk])])
+			bb_keys.sort()
+		parts.append("%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%s:%s:%s:%d:%d:%d:[%s]" % [
 			a.actor_id, a.level,
 			int(a.mhp), int(a.atk), int(a.mat), int(a.def), int(a.mdf), int(a.agi),
 			sk_sum,
 			int(zq.get("realm", 0)), int(zq.get("brand_realm", 0)),
-			(zq.get("daofa", {}) as Dictionary).size() if zq.get("daofa") is Dictionary else 0,
+			"+".join(df_keys), "+".join(sp_keys), "+".join(bb_keys),
 			int(zq.get(XTianqiRunewords.ZHENQI_SLOT_KEY, -1)),
 			XTianqiSecrets.used_slots(a, st),
 			XTianqiTrumpet.learned(a).size(),
