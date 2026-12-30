@@ -17,6 +17,7 @@ const Z := preload("res://tests/lib/zh_fwd.gd")
 ## - p8.lose.sell／.base：领取后穿上卸下（不记）、商店卖出（XItemMarks.sell，记移除）／按底子扣（s.gain_gear 负数，不记），再读领取前的档；
 ##   重制另比存进方桌仓库（XWarehouse.deposit＝原版 loseItem，同卖出）与星级仓库（直接改 _armors，同按底子扣）。
 ##   O-696（T616）：方桌仓库默认不再记移除（存仓库不是失去，同按底子扣）——「warehouse」关掉 WAREHOUSE_KEEP 照原版比卖出，「warehouse_keep」开着比按底子扣。
+const RW := preload("res://tests/lib/reword.gd")
 const FIXTURE := "res://tests/fixtures/yunshang_oracle.json"
 var checks := 0
 var failures: Array = []
@@ -71,6 +72,30 @@ func page(shop: XYunshangShop):
 	return {"info": w.info.map(func(t): return str(t)), "rows": w.entries.map(func(e): return [str(e.text), bool(e.get("enabled", true))])}
 
 
+## 参照是原版的字；T1001 改过说法的几句先换成新写法再逐字比（只认整句，数字原样带过去，别的字一个不放过）
+const REWORDED := [
+	["^天衣铺　云裳 (\\d+)级　进阶(\\d)/2　不朽天丝 (\\d+)$", "天衣铺　云裳 $1 级　进阶 $2/2　不朽天丝 $3"],
+	["(制作中：[^\\n]*\\d+/\\d+)回合", "$1 回合"],
+	["^当前没有制作订单$", "暂无制作订单"],
+	["^制作池按等级与进阶开放（35级起可制作）$", "可制天衣随等级与进阶开放（35 级起）"],
+	["^35级才能解锁首批制作池$", "35 级解锁首批天衣制作"],
+	["^需要15份不朽天丝$", "不朽天丝不足（需 15）"],
+	["^已完成两次进阶$", "已达进阶上限"],
+	["^等级不足：需要(\\d+)级$", "等级不足（需 $1 级）"],
+	["^人道意志碎片不足：需要(\\d+)份$", "人道意志碎片不足（需 $1）"],
+	["^等级不足或已完成两次进阶$", "等级不足或已达进阶上限"],
+	["^云裳完成第(\\d+)次进阶$", "云裳完成第 $1 次进阶"],
+	["^这件天衣无需战前配置$", "此天衣无需战前配置"],
+	["^已锁定的天衣不能用于进阶，请先解锁$", "已锁定天衣不可用于进阶，请先解锁"],
+	["^衣服-布\n以双防蓄势，分担伤害并反击。$", "衣服-布\n以双抗蓄势，分担伤害并反击。"],
+	["^\\\\c\\[1\\]特效（常驻）：山河击MP99，以888\\.88×有效双防攻击；守势反击一次，基础伤害50%$", "\\c[1]特效（常驻）：「山河击」（99 MP）：以有效双抗 ×888.88 攻击；守势反击 1 次（50% 基础伤害）"],
+	["^\\\\c\\[1\\]特效（唤醒）：全队合计分担队友伤害33%；蓄势最多最大生命300%；下次山河击附加蓄势×188\\.88$", "\\c[1]特效（唤醒）：全队合计分担队友 33% 伤害；蓄势上限最大生命 300%；下次「山河击」附加蓄势 ×188.88"],
+	["^\\\\c\\[1\\]特效（常驻）：战前选3种合法非物理元素，战斗中每回合选其一，替换原伤害元素组$", "\\c[1]特效（常驻）：战前选 3 种非物理元素，战斗中每回合择其一替换原攻击元素"],
+	["^\\\\c\\[1\\]特效（唤醒）：3元素各按100%基础伤害独立结算；状态与资源一次；不重复展开派生伤害$", "\\c[1]特效（唤醒）：3 种元素各按 100% 基础伤害独立结算（状态与资源仅计 1 次，不重复触发派生伤害）"],
+]
+
+
+
 ## 比一页
 func same_page(tag: String, got, want) -> void:
 	if want == null or got == null:
@@ -107,7 +132,7 @@ func _run() -> void:
 	XStarWarehouse.path_override = XSave.dir().path_join("star_warehouse.json")
 	DirAccess.remove_absolute(XStarWarehouse.path_override)
 	XGear.force_roll = 0.5
-	var ref = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
+	var ref = RW.fwd(JSON.parse_string(FileAccess.get_file_as_string(FIXTURE)), REWORDED)
 	for c in ref.cases:
 		cases[str(c.id)] = c.observed
 	var want := {}
@@ -211,7 +236,7 @@ func _run() -> void:
 	await pick(3)
 	await pick(2)
 	at.call("plain")
-	check("plain.toast", XToast.shown.has("这件天衣无需战前配置"), XToast.shown)
+	check("plain.toast", XToast.shown.has("此天衣无需战前配置"), XToast.shown)
 	same_setting("plain", XYunshang.setting(nine), want.plain.setting)
 	await pick(3)
 	await press("ui_cancel")

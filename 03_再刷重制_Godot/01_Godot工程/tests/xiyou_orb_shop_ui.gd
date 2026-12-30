@@ -1,5 +1,8 @@
 extends Node
 const Z := preload("res://tests/lib/zh_fwd.gd")
+const RW := preload("res://tests/lib/reword.gd")
+const REWORDED := [["^同一件装备同类新宝珠最多1颗$", "同一件装备同类新宝珠限 1 颗"], ["^鉴定完成：(\\d+)枚神秘珠$", "鉴定完成：$1 枚神秘珠"],
+	["^领取暂存宝珠（(\\d+)颗）$", "领取暂存宝珠（$1 颗）"], ["^领取这一种$", "领取此种"]]  # T1001 改过的说法
 ## 宝珠坊界面（XOrbShop＋XChoiceWindow）：按正式 orb_shop_probe.cjs 记录的 7 条点选路线（行文点选）逐页比对说明与选项、
 ## 提示、结束时的背包与随机流序号；窗口几何与 ui_reference 读数（tests/fixtures/orb_shop_ui_oracle.json）比对；
 ## 主菜单「宝珠坊」可选并能打开。窗口模式加 -- --out=<目录> 存对照截图。
@@ -98,7 +101,7 @@ const STEPS := {
 	"identify-result-detail": ["鉴定神秘珠", "神秘珠·太初 ×2", "鉴定 1 枚", "确认鉴定 1 枚", "!first"],
 	"buy": ["残片换神秘珠", "兑换 1 枚（33 残片）", "确认兑换 1 枚", "<", "兑换 2 枚（66 残片）", "取消", "返回"],
 	"dismantle": ["分解宝珠", "宝珠·锋刃·归真 ×6", "分解 5 颗 → 155 残片", "确认分解 5 颗", "<", "宝珠:黑荆棘 ×2", "分解 2 颗 → 6 残片", "取消", "返回", "<", "<"],
-	"returns": ["领取暂存宝珠（2颗）", "宝珠·锋刃·凝砂 ×2", "领取这一种", "再次领取", "返回宝珠坊", "返回"],
+	"returns": ["领取暂存宝珠（2 颗）", "宝珠·锋刃·凝砂 ×2", "领取此种", "再次领取", "返回宝珠坊", "返回"],
 	"home-inbox": ["返回"],
 }
 
@@ -144,7 +147,7 @@ func _flow(p: Dictionary) -> void:
 		elif not _pick(shop, step):
 			missing = step
 			break
-	var want: Array = p.screens.filter(func(x): return not x.has("popped"))
+	var want: Array = RW.fwd(p.screens, REWORDED).filter(func(x): return not x.has("popped"))
 	var popped: bool = p.screens.any(func(x): return x.has("popped"))
 	var bad := []
 	for i in range(maxi(want.size(), shop.log.size())):

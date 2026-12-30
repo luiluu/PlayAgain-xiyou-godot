@@ -451,7 +451,7 @@ func _paint_detail(c: XMVCanvas) -> void:
 		_paint_selected(c, picked)
 		return
 	if list.is_empty():
-		var tip := ("当前没有减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "当前没有异常状态") if filter == "Debuff" else ("当前没有增益状态" if filter == "Buff" else "当前没有状态")
+		var tip := ("暂无减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "当前没有异常状态") if filter == "Debuff" else ("暂无增益" if filter == "Buff" else "暂无状态")
 		c.text(tip, 16, BODY_Y + 28.0, w - 32.0, "center", MUTED, 16, 28)
 	var start := page * page_size()
 	for i in page_size():

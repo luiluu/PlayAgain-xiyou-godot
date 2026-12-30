@@ -827,7 +827,7 @@ static func _death_turn_start(logic, f: Dictionary, turn: int) -> void:
 			var t = live[live.size() - 1] if bool(zd.get("doom_from_last", false)) else live[logic._int(0, live.size() - 1, "horseman_doom")]
 			f.doom_last = turn
 			if XTianqiRewards.doom_spared(logic, t, str(f.mode) != "survival"):  # 天启篇奖励：净印·长明（终焉无效：本体、影子）
-				_say(f, "死期落在%s身上，被净印挡下，只损失了一半生命。" % t.display_name())
+				_say(f, "死期落在%s身上，被净印挡下，只损失了 50% 生命。" % t.display_name())
 			else:
 				_mark(f, t).doom = true
 				_say(f, "死期：%s会在本回合结束时死去。" % t.display_name())
@@ -994,7 +994,7 @@ static func _shield_hit(f: Dictionary, value: float, turn: int) -> void:
 		f.shield_acc = 0.0
 		f.broken_turn = turn
 		XTianqiHorsemenArt.sync_enemy(f.knight, "plague", false, false)
-		_say(f, "混子之盾碎了！下一回合他挡不住身后的小弟。")
+		_say(f, "混子之盾碎了！下回合他挡不住身后的小弟。")
 
 
 # ---- 骑士出手 ----
@@ -1759,7 +1759,7 @@ static func _flush_params(logic) -> void:
 
 const WAR_FORMULAS := ["", "连珠爆竹", "碎甲弹片", "莉co特调", "引信已燃", "满天星火", "炮火连天"]
 ## 配方每层的一句效果（小A T386 核查报告文字复审定稿）
-const WAR_FORMULA_BRIEF := ["", "多段爆竹轰击", "雷火弹附加碎甲，削减我方最大生命", "雷火弹伤害与暴击提升", "「漫天烟火」伤害提升", "「漫天烟火」段数翻倍",
+const WAR_FORMULA_BRIEF := ["", "多段爆竹轰击", "雷火弹附加碎甲，削减我方最大生命", "雷火弹伤害与暴击提升", "「漫天烟火」伤害提升", "「漫天烟火」段数 ×2",
 	"每次行动火花 +3，援军伤害提升"]
 
 
@@ -1820,7 +1820,7 @@ static func battle_rules(logic) -> Array:
 					var rem := (every - turn % every) % every
 					o.merge({"badge": "百亿剑雨", "tone": "warn", "detail_extra": "每 %d 回合施放「百亿剑雨」（%s）" % [every, XTianqiBattleRules.countdown_text(rem)]}, true)
 				out.append(XTianqiBattleRules.entry("horsemen:famine:seniority", "horsemen", "资历",
-					"每层技能伤害 +3%；满 5 层翻倍至 +6% 并解锁「破产一剑」；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
+					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
 			if not f.adds.is_empty():
 				var n := 0
 				for e in f.adds:
@@ -1848,7 +1848,7 @@ static func _death_rules(logic, f: Dictionary, mode: String, turn: int, zd: bool
 		o = base.duplicate()
 		o.merge({"counter": "禁复活", "tone": "warn", "badge": "终焉"}, true)
 		out.append(XTianqiBattleRules.entry("horsemen:death:shadow_no_revive", "horsemen", "死之终焉",
-			"本场倒下的我方无法复活；单数回合施放 %d 段「神圣剑」，双数回合点名「死期」。" % int(data().shadow.holy_sword_hits), o))
+			"本场倒下的我方无法复活；奇数回合施放 %d 段「神圣剑」，偶数回合点名「死期」。" % int(data().shadow.holy_sword_hits), o))
 		return out
 	# 死期：照 _death_turn_start 的间隔算下一次（只读）
 	var interval := int(k.doom.phase_interval) if int(f.phase) >= 3 else int(k.doom.interval)
@@ -1940,7 +1940,7 @@ static func _war_rules(logic, f: Dictionary, mode: String, turn: int, base: Dict
 		var sp := int(f.get("sparks", 0))
 		o = base.duplicate()
 		o.merge({"counter": "%d / %d" % [sp, full], "value": float(sp), "max_value": float(full), "tone": "warn" if sp >= full - 3 else "line"}, true)
-		out.append(XTianqiBattleRules.entry("horsemen:war:survival_sparks", "horsemen", "火花", "骑士与援军攒满 %d 点火花时，敌方全体立刻再动。" % full, o))
+		out.append(XTianqiBattleRules.entry("horsemen:war:survival_sparks", "horsemen", "火花", "骑士与援军积满 %d 点火花时，敌方全体再次行动 1 次。" % full, o))
 	return out
 
 
@@ -1952,7 +1952,7 @@ static func _plague_rules(logic, f: Dictionary, mode: String, turn: int, base: D
 	var o := base.duplicate()
 	o.merge({"counter": "%s%s" % [M, _pct_text(float(f.get("plague_down", 0.0)))], "tone": "warn"}, true)
 	out.append(XTianqiBattleRules.entry("horsemen:plague:plague", "horsemen", "疫病",
-		"全体染疫：每回合末失去最大生命 %s，受到治疗 %s%s，并有概率混乱；全属性初始 %s%s，每回合再降 %s（上限 %s%s）。" % [
+		"全体染疫：每回合末失去最大生命 %s，受疗 %s%s，并有概率混乱；全属性初始 %s%s，每回合再降 %s（上限 %s%s）。" % [
 			_pct_text(float(p.dot)), M, _pct_text(float(p.heal_down)), M, _pct_text(float(p.down_start)), _pct_text(float(p.down_per)), M, _pct_text(float(p.down_cap))], o))
 	# 混子之盾／嘲讽
 	o = base.duplicate()
@@ -1961,7 +1961,7 @@ static func _plague_rules(logic, f: Dictionary, mode: String, turn: int, base: D
 	var bt := int(f.get("broken_turn", -1))
 	if bt >= 0 and turn == bt + 1:
 		name = "盾碎"
-		o.merge({"counter": "可打小弟", "tone": "buff", "priority": 10}, true)
+		o.merge({"counter": "可攻小弟", "tone": "buff", "priority": 10}, true)
 		text = "护盾已碎，本回合嘲讽失效，可直接清除小弟。"
 	elif bt >= 0:
 		name = "盾碎"
@@ -1995,5 +1995,5 @@ static func _plague_rules(logic, f: Dictionary, mode: String, turn: int, base: D
 	if not parts.is_empty():
 		o["detail_extra"] = "当前「不服」：%s" % "、".join(parts)
 	out.append(XTianqiBattleRules.entry("horsemen:plague:defiance", "horsemen", "不服",
-		"攻击混子或遭小弟起哄会叠加「不服」，满 %d 层陷入混乱并随机传染 %d 层给队友。" % [int(dk.full), int(dk.pass)], o))
+		"攻击混子或遭小弟起哄会叠加「不服」，满 %d 层陷入混乱并向随机队友传染 %d 层。" % [int(dk.full), int(dk.pass)], o))
 	return out

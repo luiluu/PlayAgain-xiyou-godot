@@ -317,12 +317,12 @@ func feed() -> void:
 	var r := XFabaoFeed.feed(s, fabao, bag)
 	check("feed.to_cap", int(r.to) == 12 and r.capped and int(r.used) == 49 and s.gear.size() == 11, [r.used, r.to, s.gear.size()])
 	check("feed.preview_matches", int(pv.used) == int(r.used))
-	check("feed.full_reason", XFabaoFeed.reason(s, fabao, s.gear[0]) == "法宝已到本层上限")
+	check("feed.full_reason", XFabaoFeed.reason(s, fabao, s.gear[0]) == "法宝已达本层上限")
 	# 门槛：法宝 30 级（上限放到 99）时普通装备不能喂，精良能
 	s.set_variable(20, 30)
 	fabao.level = 30.0
 	fabao.exp = 0.0
-	check("feed.gate_low", XFabaoFeed.reason(s, fabao, s.gear[0]).begins_with("品质不够"), XFabaoFeed.reason(s, fabao, s.gear[0]))
+	check("feed.gate_low", XFabaoFeed.reason(s, fabao, s.gear[0]).begins_with("品质不足"), XFabaoFeed.reason(s, fabao, s.gear[0]))
 	var g := _bag(s, good, 1)
 	check("feed.gate_ok", XFabaoFeed.reason(s, fabao, g[0]) == "")
 	# 锁定的不喂
@@ -333,7 +333,7 @@ func feed() -> void:
 	var loose := XGear.create("armor", good)
 	s.register_gear(loose)
 	s.lose_gear(loose, false)   # 有实例号、但不在背包里
-	check("feed.not_in_bag", XFabaoFeed.reason(s, fabao, loose) == "不在背包里", [XFabaoFeed.reason(s, fabao, loose), loose.has("instanceId")])
+	check("feed.not_in_bag", XFabaoFeed.reason(s, fabao, loose) == "不在背包中", [XFabaoFeed.reason(s, fabao, loose), loose.has("instanceId")])
 	# 法宝不能喂法宝
 	var other := _bag(s, 3557, 1)
 	check("feed.no_fabao", XFabaoFeed.reason(s, fabao, other[0]) == "无法喂入")

@@ -103,7 +103,7 @@ static func on() -> bool:
 
 ## 画出来的字：旧称呼换成新称呼。反复调用结果不变
 static func show(s: String) -> String:
-	if not (s.contains("防") or s.contains("敏捷") or s.contains("速度") or s.contains("释放") or s.contains("攻击次数") or s.contains("法力") or s.contains("＋") or s.contains("击杀") or s.contains("每回合") or s.contains("再放") or s.contains("再施放") or s.contains("回响")) or not on():
+	if not (s.contains("防") or s.contains("敏捷") or s.contains("速度") or s.contains("释放") or s.contains("攻击次数") or s.contains("法力") or s.contains("＋") or s.contains("击杀") or s.contains("每回合") or s.contains("再放") or s.contains("再施放") or s.contains("回响") or ["最多", "你有", "你可以", "你只能", "你的", "这次伤害", "自己", "每目标", "第一次", "系数", "攒满"].any(func(w): return s.contains(w))) or not on():
 		return s
 	if _show_cache.has(s):
 		return _show_cache[s]

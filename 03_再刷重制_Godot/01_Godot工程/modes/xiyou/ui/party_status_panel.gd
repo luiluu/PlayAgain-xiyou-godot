@@ -19,9 +19,9 @@ const TABS_TIANQI := ["减益", "增益", "常驻", "全部"]
 
 static func tabs_for() -> Array:
 	return TABS_TIANQI if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else TABS
-const XPARAMS := ["命中率", "闪避率", "暴击率", "暴击闪避", "魔法闪避", "魔法反射", "反击率", "生命再生", "魔法再生", "怒气再生"]
-const SPARAM23 := ["受击概率", "防御效果", "治疗效果", "药品效果", "魔法消耗", "怒气获得", "物理承伤", "魔法承伤", "地形承伤", "经验获得"]
-const FLAG62 := ["自动战斗", "防御姿态：按当前防御效果减轻伤害", "代替濒死队友承受攻击", "保留怒气"]
+const XPARAMS := ["命中率", "闪避率", "暴击率", "暴击闪避", "魔法闪避", "魔法反射", "反击率", "生命再生", "魔法再生", "TP 回复"]
+const SPARAM23 := ["受击概率", "防御效果", "治疗效果", "药品效果", "魔法消耗", "TP 获取", "物理承伤", "魔法承伤", "地形承伤", "经验获得"]
+const FLAG62 := ["自动战斗", "防御姿态：按当前防御效果减轻伤害", "代替濒死队友承受攻击", "战后保留 TP"]
 const RESTRICT := ["", "只能攻击敌方", "不分敌我攻击", "会攻击队友", "无法行动"]
 const BAD := Color("ff8f86")
 
@@ -157,7 +157,7 @@ func _render_cards() -> void:
 	var blocks := []
 	var list := filtered()
 	if list.is_empty():
-		blocks.append(spaced(text_block("没有%s状态符合当前条件。" % ("" if tab == "全部" else tab), 15, MUTED, 24.0, w - 40), 20, 20, w))
+		blocks.append(spaced(text_block("暂无符合条件的%s状态。" % ("" if tab == "全部" else tab), 15, MUTED, 24.0, w - 40), 20, 20, w))
 	for r in list:
 		var meta: String = "%s · %s" % [r.kind, r.duration] + (" · %d层" % r.stack if int(r.stack) > 1 else "")
 		var card := card_block([[str(r.name), 15, TEXT, 24.0, true], [meta, 13, MUTED, 20.8], [str(r.description), 15, TEXT, 24.0]], w)
@@ -203,13 +203,13 @@ static func rows_for(b: XBattler) -> Array:
 		var turns = b.state_turns.get(id)
 		var duration := ""
 		if id == XAlienBattle.corrosion_id():
-			duration = "%d回合" % maxi(1, ceili(float(turns) if turns != null else 0.0))
+			duration = "%d 回合" % maxi(1, ceili(float(turns) if turns != null else 0.0))
 		elif passive:
 			duration = "被动常驻"
 		elif str(st.get("note", "")).to_lower().contains("<permanent>"):
 			duration = "常驻"
 		elif int(st.get("autoRemovalTiming", 0)) > 0:
-			duration = ("%d回合" % ceili(float(turns))) if turns != null and float(turns) > 0 else "本回合"
+			duration = ("%d 回合" % ceili(float(turns))) if turns != null and float(turns) > 0 else "本回合"
 		else:
 			duration = "本场战斗" if bool(st.get("removeAtBattleEnd", false)) else "持续生效"
 		out.append({"id": id, "name": str(st.get("name", "")), "icon": int(st.get("iconIndex", 0)),
@@ -223,7 +223,7 @@ static func rows_for(b: XBattler) -> Array:
 		var pname: String = XSideStatus.PARAM_NAMES[i]
 		var bad_k := "减益" if (XTianqi.active(XState.current) and XSideStatus.TIANQI_DEBUFF_TAB) else "异常"
 		out.append({"id": "buff%d" % i, "name": pname + ("强化" if lv > 0 else "弱化"), "icon": XEnemyStateIcon.buff_icon(lv, i),
-			"kind": "增益" if lv > 0 else bad_k, "negative": lv < 0, "stack": absi(lv), "duration": "%d回合" % maxi(0, int(b.buff_turns[i])),
+			"kind": "增益" if lv > 0 else bad_k, "negative": lv < 0, "stack": absi(lv), "duration": "%d 回合" % maxi(0, int(b.buff_turns[i])),
 			"description": pname + pct(b.param_buff_rate(i) - 1.0)})
 	out.append_array(XTianqiWeakB5B.status_rows(b))  # T910：启封莉娜「燃血」余烬／血焰（不占主界面状态栏条，西游档恒空）
 	return XZhCollate.stable_sort(out, func(x, y):
@@ -248,7 +248,7 @@ static func description(st: Dictionary, holder: XBattler = null) -> String:
 	if t != "":
 		return t
 	if int(st.get("id", 0)) == 1:
-		return "HP归零，无法行动；复活后解除。"
+		return "生命归零，无法行动；复活后解除。"
 	var r := int(st.get("restriction", 0))
 	if r > 0:
 		return RESTRICT[r] if r < RESTRICT.size() and RESTRICT[r] != "" else "行动受到限制"

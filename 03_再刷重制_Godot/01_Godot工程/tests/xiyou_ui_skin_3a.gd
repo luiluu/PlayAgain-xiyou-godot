@@ -468,7 +468,7 @@ func _trumpet() -> void:
 		for r in sec.get("rows", []):
 			texts.append(str(r.text))
 	check("trumpet_sweet_bitter", texts.any(func(t): return t.contains(str(XTianqiTrumpet.scroll(1).sweet))) and texts.any(func(t): return t.contains(str(XTianqiTrumpet.scroll(1).bitter))), texts)
-	check("trumpet_limit_line", texts.any(func(t): return t.contains("弱者最多")), texts)
+	check("trumpet_limit_line", texts.any(func(t): return t.contains("弱者上限")), texts)
 	check("trumpet_no_quality_row", not texts.any(func(t): return t.begins_with("品质：")), texts)
 	check("trumpet_no_dup_intro", not texts.any(func(t): return t.begins_with("天启号卷")), texts)
 	check("trumpet_no_dup_lore", not texts.any(func(t): return t.ends_with(str(XTianqiTrumpet.scroll(1).lore))), texts)

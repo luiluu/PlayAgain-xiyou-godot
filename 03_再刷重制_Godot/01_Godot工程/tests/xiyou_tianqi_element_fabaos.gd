@@ -168,9 +168,9 @@ func _records_12() -> void:
 		str(r4548.get("description", "")).contains("蕴含草木生机的灵剑，提升自然伤害。")
 		and str(r8101.get("description", "")).contains("凝聚沧澜之水的灵剑，提升水伤害。")
 		and str(r8102.get("description", "")).contains("驾驭青岚罡风的灵剑，提升风伤害。")
-		and str(r8101.get("note", "")).contains("特效：水伤害+10%") and not str(r8101.get("note", "")).contains("水属性伤害")
-		and str(r8102.get("note", "")).contains("特效：风伤害+10%") and not str(r8102.get("note", "")).contains("风属性伤害")
-		and str(r4548.get("note", "")).contains("法宝等级上限随楼层提升，可带1条法宝光环"),
+		and str(r8101.get("note", "")).contains("特效：水伤害 +10%") and not str(r8101.get("note", "")).contains("水属性伤害")
+		and str(r8102.get("note", "")).contains("特效：风伤害 +10%") and not str(r8102.get("note", "")).contains("风属性伤害")
+		and str(r4548.get("note", "")).contains("法宝等级上限随楼层提升，可携 1 条法宝光环"),
 		[r4548.get("description"), r8101.get("description"), r8102.get("description")])
 	var all_desc_ok := want_ids.all(func(nid): return str(XDB.rec("Armors", int(nid)).get("description", "")).strip_edges() != "")
 	_check("efabao_12_all_have_desc", all_desc_ok)
@@ -310,7 +310,7 @@ func _legacy_instance_view() -> void:
 	_check("old_inst_help_card_4548",
 		h4548.contains("森罗灵剑") and not h4548.contains("御风灵剑")
 		and h4548.contains("蕴含草木生机的灵剑，提升自然伤害。")
-		and h4548.contains("自然伤害+10%") and h4548.contains("法宝等级上限随楼层提升，可带1条法宝光环")
+		and h4548.contains("自然伤害 +10%") and h4548.contains("法宝等级上限随楼层提升，可携 1 条法宝光环")
 		and not h4548.contains("*135%") and not h4548.contains("+300%") and not h4548.contains("再动"),
 		h4548)
 	var a: XActor = s.actor(s.party[0])
@@ -381,8 +381,8 @@ func _save_load_legacy_sync() -> void:
 			and (b48.get("traits", []) as Array).is_empty()
 			and b48_desc.contains("蕴含草木生机的灵剑，提升自然伤害。")
 			and (aura_line_before == "" or b48_desc.contains(aura_line_before))
-			and b48_note.contains("特效：自然伤害+10%")
-			and b48_note.contains("法宝等级上限随楼层提升，可带1条法宝光环")
+			and b48_note.contains("特效：自然伤害 +10%")
+			and b48_note.contains("法宝等级上限随楼层提升，可携 1 条法宝光环")
 			and not b48_note.contains("*135%") and not b48_note.contains("+300%")
 			and _near(float(b48.get("yep", {}).get("elementAmplify", {}).get("6", 0.0)), 0.10),
 			[b48.get("name"), b48.get("baseName"), b48.get("traits"), b48_desc, b48.get("yep")])
@@ -395,7 +395,7 @@ func _save_load_legacy_sync() -> void:
 			and _near(la.param_rate(2), 1.0)
 			and _near(float(la.passive_cache().get("globalHarmRi", 0.0)), 0.0)
 			and h43.contains("凝聚勇者之力的神剑，提升物理伤害。")
-			and h43.contains("物理伤害+10%")
+			and h43.contains("物理伤害 +10%")
 			and not h43.contains("*135%") and not h43.contains("+500%") and not h43.contains("再动"),
 			[leq.get("traits"), leq.get("yep"), la.param_rate(2), h43])
 		var lwh: Dictionary = loaded.warehouses.get("w1", {}).get("items", {}).get("armor", [{}])[0]

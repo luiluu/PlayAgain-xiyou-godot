@@ -563,7 +563,7 @@ func _text() -> void:
 	a.forget_skill(504)
 	var it := _gear(s, "weapon", _find("weapon", 5, 4, "weapon"), [_entry(2, 504)])
 	_check("saved_text_plain", str(it.description).contains(line) and not str(it.description).contains("学会"), it.description)
-	_check("card_says_unlearned", XTianqiAffixText.desc_base_of(it).contains(line + "（学会后生效）"))
+	_check("card_says_unlearned", XTianqiAffixText.desc_base_of(it).contains(line + "（习得后生效）"))
 	a.learn_skill(504)
 	_check("card_after_learning", XTianqiAffixText.desc_base_of(it) == str(it.description))
 	var full := XTianqiAffixText.detail("skill_level", 4, "normal", {"actor": 2, "skill": 504})

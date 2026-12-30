@@ -205,16 +205,16 @@ func _title_pages() -> void:
 							diff_no_min_weak = false
 			# T433：super_cap=0（寻常／艰险）写「无法获得超强者」，不出现「0 名」；九死／炼狱／证道原句不变
 			var cap := int(full.get("super_cap", 0))
-			var want_row: Array = ["", "无法获得超强者"] if cap <= 0 else ["超强者最多上阵", "%d 名" % cap]
+			var want_row: Array = ["", "无法获得超强者"] if cap <= 0 else ["超强者上阵上限", "%d 名" % cap]
 			if cap > 0 and XTianqi.HELPER_RULES and bool(full.get("helper_super", false)):
-				want_row.append("助力位可再放 1 名超强者")
+				want_row.append("助力位可另置 1 名超强者")
 			var row_ok: bool = rows.size() == 2 and rows[1] == want_row
 			var card_ok := false
 			if cap <= 0:
-				card_ok = texts.has("无法获得超强者") and not texts.any(func(t): return t.contains("0 名") or t.contains("超强者最多上阵"))
+				card_ok = texts.has("无法获得超强者") and not texts.any(func(t): return t.contains("0 名") or t.contains("超强者上阵上限"))
 			else:
-				card_ok = texts.has("超强者最多上阵") and texts.has("%d 名" % cap) and not texts.has("无法获得超强者") \
-					and (not (XTianqi.HELPER_RULES and bool(full.get("helper_super", false))) or texts.has("助力位可再放 1 名超强者"))
+				card_ok = texts.has("超强者上阵上限") and texts.has("%d 名" % cap) and not texts.has("无法获得超强者") \
+					and (not (XTianqi.HELPER_RULES and bool(full.get("helper_super", false))) or texts.has("助力位可另置 1 名超强者"))
 			if not (row_ok and card_ok):
 				diff_super_bad[d.key] = {"rows": rows, "texts": texts}
 		_check("page_difficulty_no_min_weak_d265", diff_no_min_weak)
@@ -236,15 +236,15 @@ func _title_pages() -> void:
 	if skin:
 		# D265：阵容页规则句去掉「至少 N 名弱者」，保留超强者上限说明
 		var rl = _find(entry, "LineupRule")
-		_check("page_lineup_rule_no_min_weak_d265", rl is Label and rl.text.contains("最多上阵 2 名超强者") and not rl.text.contains("弱者") and not rl.text.contains("至少"),
+		_check("page_lineup_rule_no_min_weak_d265", rl is Label and rl.text.contains("限上阵 2 名超强者") and not rl.text.contains("弱者") and not rl.text.contains("至少"),
 			rl.text if rl is Label else null)
 		# T433：五档阵容页规则句——寻常／艰险写「无法获得超强者」（不含「0 名」），九死／炼狱／证道原句不变
 		var want_rules := {
 			"xunchang": "寻常：无法获得超强者",
 			"jianxian": "艰险：无法获得超强者",
-			"jiusi": "九死：同一场最多上阵 1 名超强者",
-			"lianyu": "炼狱：同一场最多上阵 2 名超强者",
-			"zhengdao": "证道：同一场最多上阵 2 名超强者" + ("；助力位可再放 1 名超强者" if XTianqi.HELPER_RULES else ""),
+			"jiusi": "九死：单场限上阵 1 名超强者",
+			"lianyu": "炼狱：单场限上阵 2 名超强者",
+			"zhengdao": "证道：单场限上阵 2 名超强者" + ("；助力位可另置 1 名超强者" if XTianqi.HELPER_RULES else ""),
 		}
 		var rule_bad := {}
 		for k in want_rules:
@@ -308,9 +308,9 @@ func _title_pages() -> void:
 		var want_old_titles := {
 			"xunchang": "随机阵容 · 寻常（无法获得超强者）",
 			"jianxian": "随机阵容 · 艰险（无法获得超强者）",
-			"jiusi": "随机阵容 · 九死（同一场最多上阵 1 名超强者）",
-			"lianyu": "随机阵容 · 炼狱（同一场最多上阵 2 名超强者）",
-			"zhengdao": "随机阵容 · 证道（同一场最多上阵 2 名超强者" + ("，助力位可再放 1 名" if XTianqi.HELPER_RULES else "") + "）",
+			"jiusi": "随机阵容 · 九死（单场限上阵 1 名超强者）",
+			"lianyu": "随机阵容 · 炼狱（单场限上阵 2 名超强者）",
+			"zhengdao": "随机阵容 · 证道（单场限上阵 2 名超强者" + ("，助力位可再放 1 名" if XTianqi.HELPER_RULES else "") + "）",
 		}
 		var old_title_bad := {}
 		for k in want_old_titles:

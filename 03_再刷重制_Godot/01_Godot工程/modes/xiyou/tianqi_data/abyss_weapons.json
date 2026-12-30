@@ -23,7 +23,7 @@
    "crit_dmg_pct": 16,
    "shelf": 184,
    "effect_name": "先手",
-   "effect_text": "命中本回合尚未行动的敌人时，追加 15% 伤害，每回合 1 次",
+   "effect_text": "命中本回合未行动敌人，追加 15% 伤害（每回合限 1 次）",
    "effect": {
     "code": "first_strike",
     "pct": 15
@@ -45,7 +45,7 @@
    "crit_dmg_pct": 16,
    "shelf": 184,
    "effect_name": "镜返",
-   "effect_text": "每受敌人直接命中 1 次，下次出手追加 6% 伤害，至多 18%",
+   "effect_text": "每受敌直接命中 1 次，下次出手追加 6% 伤害（上限 18%）",
    "effect": {
     "code": "mirror",
     "pct": 6,
@@ -89,7 +89,7 @@
    "crit_dmg_pct": 16,
    "shelf": 184,
    "effect_name": "裂垒",
-   "effect_text": "伤害技无视敌人 20% 物抗与魔抗，对护盾伤害 +50%",
+   "effect_text": "伤害技无视目标 20% 双抗，对护盾伤害 +50%",
    "effect": {
     "code": "rampart",
     "def_ignore": 20,
@@ -111,7 +111,7 @@
    "heal_pct": 18,
    "shelf": 184,
    "effect_name": "三祷",
-   "effect_text": "每第 3 次施放治疗技时，再为全队回复本次治疗量的 30%",
+   "effect_text": "每第 3 次施放治疗技，全队额外回复本次治疗量 30%",
    "effect": {
     "code": "third_prayer",
     "every": 3,
@@ -132,7 +132,7 @@
    "damage_reduction_pct": 5,
    "shelf": 184,
    "effect_name": "铁卫",
-   "effect_text": "防御时，为生命最低的队友施加自身最大生命 8% 的护盾，持续 2 回合；每 2 回合 1 次",
+   "effect_text": "防御时，为生命最低队友施加自身最大生命 8% 护盾（2 回合，每 2 回合限 1 次）",
    "effect": {
     "code": "iron_guard",
     "hp_pct": 8,
@@ -156,7 +156,7 @@
    "skill_pct": 10,
    "shelf": 184,
    "effect_name": "录罪",
-   "effect_text": "每令敌人新受 1 种减益，追加 8% 伤害，每次出手至多 16%",
+   "effect_text": "每令目标新增 1 种减益，追加 8% 伤害（每次出手上限 16%）",
    "effect": {
     "code": "record",
     "pct": 8,
@@ -201,7 +201,7 @@
    "crit_dmg_pct": 16,
    "shelf": 223,
    "effect_name": "落雷",
-   "effect_text": "每第 3 次施放伤害技时，对全体敌人追加 25% 伤害",
+   "effect_text": "每第 3 次施放伤害技，对敌方全体追加 25% 伤害",
    "effect": {
     "code": "thunderfall",
     "every": 3,
@@ -224,7 +224,7 @@
    "crit_dmg_pct": 16,
    "shelf": 223,
    "effect_name": "贯阵",
-   "effect_text": "单体伤害技贯穿至另 1 名敌人，造成 30% 伤害；仅剩 1 名敌人时，改为对其追加 9% 伤害",
+   "effect_text": "单体伤害技贯穿另 1 名敌人（30% 伤害）；仅余 1 敌时改为追加 9% 伤害",
    "effect": {
     "code": "skewer",
     "pct": 30,
@@ -270,7 +270,7 @@
    "crit_dmg_pct": 16,
    "shelf": 223,
    "effect_name": "终葬",
-   "effect_text": "所有队友均已行动后出手时，追加 15% 伤害，每回合 1 次",
+   "effect_text": "队友均已行动后出手，追加 15% 伤害（每回合限 1 次）",
    "effect": {
     "code": "last_rite",
     "pct": 15
@@ -340,7 +340,7 @@
    "crit_dmg_pct": 14,
    "attack_element": 2,
    "effect_name": "灼瞳",
-   "effect_text": "锁定首个命中的敌人，令其灼烧；目标每有 1 种减益，无视其 6% 物抗与魔抗，至多 18%",
+   "effect_text": "锁定首个命中目标并附加灼烧；目标每种减益，无视 6% 双抗（上限 18%）",
    "effect": {
     "code": "scorch_eye",
     "pct": 6,
@@ -364,7 +364,7 @@
    "skill_pct": 12,
    "crit_dmg_pct": 16,
    "effect_name": "拔枪",
-   "effect_text": "玄技、天技追加 30% 伤害，随后枪管过热 2 回合，期间玄技、天技伤害 −10%；放凡技或普攻立即冷却",
+   "effect_text": "玄技、天技追加 30% 伤害，随后过热 2 回合（期间玄技、天技伤害 −10%）；施放凡技或普攻即刻冷却",
    "effect": {
     "code": "quick_draw",
     "pct": 30,
@@ -389,7 +389,7 @@
    "hit_crit_pct": 40,
    "crit_dmg_pct": 18,
    "effect_name": "怒龙之咬",
-   "effect_text": "咬住命中的敌人，回合结束时追加其本回合所受队友伤害的 5%，至多为你对其伤害的 20%",
+   "effect_text": "标记命中目标，回合末追加其本回合所受队友伤害 5%（上限为自身对其伤害 20%）",
    "effect": {
     "code": "dragon_bite",
     "pct": 5,
@@ -442,7 +442,7 @@
    "hit_crit_pct": 40,
    "crit_dmg_pct": 16,
    "effect_name": "蝎螯",
-   "effect_text": "钳住直接命中你的敌人 2 回合（至多 2 名），其对队友伤害 −8%；攻击被钳目标追加 22% 伤害，每回合 1 次",
+   "effect_text": "钳制直接命中自身的敌人（2 回合，上限 2 名），其对队友伤害 −8%；攻击被钳目标追加 22% 伤害（每回合限 1 次）",
    "effect": {
     "code": "scorpion",
     "turns": 2,
@@ -468,7 +468,7 @@
    "hit_crit_pct": 40,
    "skill_pct": 8,
    "effect_name": "粉碎",
-   "effect_text": "每回合首次出手命中叠 1 层（至多 3 层），每层无视敌人 10% 物抗与魔抗，自身物抗、魔抗 −10%；防御时清空",
+   "effect_text": "每回合首次命中叠 1 层（上限 3 层）：每层无视目标 10% 双抗，自身双抗 −10%；防御清空",
    "effect": {
     "code": "shatter",
     "max": 3,
@@ -492,7 +492,7 @@
    "hit_crit_pct": 40,
    "crit_dmg_pct": 14,
    "effect_name": "圣芒",
-   "effect_text": "施放或受到治疗技时获 1 缕圣芒（每回合至多 2，上限 3）；下次伤害技耗尽圣芒，每缕追加 10% 伤害",
+   "effect_text": "施放或受治疗技获 1 缕「圣芒」（每回合限 2 缕，上限 3 缕）；下次伤害技耗尽层数，每缕追加 10% 伤害",
    "effect": {
     "code": "halo",
     "per_turn": 2,
@@ -517,7 +517,7 @@
    "hit_crit_pct": 40,
    "skill_pct": 12,
    "effect_name": "戾波",
-   "effect_text": "伤害技第 3 次命中同一敌人时，追加 45% 伤害并眩晕 1 回合；对首领改为使其下次出手伤害 −15%",
+   "effect_text": "伤害技第 3 次命中同一敌人，追加 45% 伤害并眩晕 1 回合（对首领改为下次出手伤害 −15%）",
    "effect": {
     "code": "dread_wave",
     "every": 3,
@@ -541,7 +541,7 @@
    "heal_pct": 20,
    "damage_reduction_pct": 8,
    "effect_name": "护佑",
-   "effect_text": "治疗技护佑 1 名队友 2 回合，受致命伤时不倒并回复 25% 最大生命；每人每场 1 次，全队每场 2 次",
+   "effect_text": "治疗技护佑 1 名队友（2 回合）：受致命伤时不倒并回复 25% 最大生命（每人每场限 1 次，全队每场限 2 次）",
    "effect": {
     "code": "aegis",
     "turns": 2,
@@ -566,7 +566,7 @@
    "hit_crit_pct": 40,
    "skill_pct": 8,
    "effect_name": "余火",
-   "effect_text": "伤害技命中令敌人灼烧；若目标已处于灼烧，则燃尽余火追加 35% 伤害，同一敌人每 2 回合 1 次",
+   "effect_text": "伤害技命中附加灼烧；目标已灼烧时燃尽余火追加 35% 伤害（每目标每 2 回合限 1 次）",
    "effect": {
     "code": "ember",
     "pct": 35,
@@ -590,7 +590,7 @@
    "hit_crit_pct": 40,
    "crit_dmg_pct": 18,
    "effect_name": "焚魂",
-   "effect_text": "攻击使敌人生命降至 75%、50%、25% 以下时，追加 45% 伤害；每道血线 1 次，每回合 1 次",
+   "effect_text": "攻击使目标生命降至 75%／50%／25% 以下，追加 45% 伤害（每道阈值限 1 次，每回合限 1 次）",
    "effect": {
     "code": "soul_burn",
     "step": 25,
@@ -614,7 +614,7 @@
    "hit_crit_pct": 40,
    "skill_pct": 12,
    "effect_name": "默风",
-   "effect_text": "每回合首次出手与上次不同招式时积 1 缕风；满 3 缕再次行动 1 次，期间伤害与治疗 −50%，不可施放天技",
+   "effect_text": "每回合首次出手与上次不同招，积 1 缕「默风」；满 3 缕再次行动 1 次（期间伤害、治疗 −50%，不可施放天技）",
    "effect": {
     "code": "silent_wind",
     "need": 3,
@@ -638,7 +638,7 @@
    "crit_dmg_pct": 18,
    "shelf": 211,
    "effect_name": "压浪",
-   "effect_text": "出手前每持有 10 TP，伤害技追加 2% 伤害，至多 20%",
+   "effect_text": "出手前每持有 10 TP，伤害技追加 2% 伤害（上限 20%）",
    "effect": {
     "code": "tide",
     "tp": 10,
@@ -663,7 +663,7 @@
    "skill_pct": 8,
    "shelf": 210,
    "effect_name": "候雷",
-   "effect_text": "每有 1 个技能处于冷却，伤害技追加 7% 伤害，至多 21%",
+   "effect_text": "每有 1 个冷却中技能，伤害技追加 7% 伤害（上限 21%）",
    "effect": {
     "code": "await_thunder",
     "pct": 7,

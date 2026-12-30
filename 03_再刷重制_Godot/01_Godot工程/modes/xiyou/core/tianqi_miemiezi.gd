@@ -51,7 +51,7 @@ const HIDDEN_SKILLS := [SK_THORN, SK_BLEED, SK_DETONATE]
 const ST_WHITE_1 := 11520      # 11520～11523 白刺·一～四
 const ST_BLACK := 11524        # 黑刺
 const ST_SOFT := 11525         # 软化
-const ST_ARMOR_BREAK := 11526  # 破甲（物防−20%，2 回合）
+const ST_ARMOR_BREAK := 11526  # 破甲（物抗 −20%，2 回合）
 const ST_COWER := 11527        # 畏缩（攻击−15%，2 回合）
 const ST_FIELD := 11528        # 尖刺领域（咩咩子身上显示，2 回合）
 const ST_ROAR_KING := 11529    # 棘王咆哮（免疫控制、伤害 20% 回复生命，2 回合）
@@ -115,7 +115,7 @@ const ROAR_DRAIN := 0.20
 const COWER_RATE := 0.85
 const DIVE_HEAL_PER := 0.02
 const DIVE_HEAL_CAP := 0.30
-const COEF_COUNTER := 0.6          # 剥落反击：每次攻击力 60%，每回合最多 2 次合计 1.2（含档 3.0 ≤ 3.0，守追击上限）
+const COEF_COUNTER := 0.6          # 剥落反击：每次攻击力 60%，（每回合限 2 次）合计 1.2（含档 3.0 ≤ 3.0，守追击上限）
 const COUNTER_PER_TURN := 2
 const BERSERK_CAP := 15
 const BERSERK_CDMG := 0.02
@@ -388,13 +388,13 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.name = "黑刺"
 		r.iconIndex = 881
 		r.traits = [{"code": XBattler.TRAIT_XPARAM, "dataId": 2, "value": BLACK_CRI}]
-		desc = "棘刺5层：暴击率+50%、暴击伤害+100%，无视25%物抗；单次受伤超最大生命30%碎1层。"
+		desc = "棘刺5层：暴击率+50%、暴击伤害+100%，无视25%物抗；单次承伤超最大生命 30% 时碎裂 1 层。"
 	elif id == ST_SOFT:
 		r.name = "软化"
 		r.iconIndex = 622
 		buff_type = "减益"
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": SOFT_DEF_RATE}, {"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": SOFT_AGI_RATE}]
-		desc = "物防−20%、速度+30%；重新长成黑刺时结束，最多2回合。"
+		desc = "物抗 −20%、行动速度 +30%；重新长成黑刺时结束（上限 2 回合）。"
 	elif id == ST_ARMOR_BREAK:
 		r.name = "破甲"
 		r.iconIndex = 706
@@ -403,7 +403,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.minTurns = 2
 		r.maxTurns = 2
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": ARMOR_BREAK_RATE}]
-		desc = "物防−20%，持续2回合。"
+		desc = "物抗 −20%，持续2回合。"
 	elif id == ST_COWER:
 		r.name = "畏缩"
 		r.iconIndex = 706

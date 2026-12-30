@@ -51,7 +51,7 @@ const CAP := 2
 const QIYIN_MIN := 2
 const QIYIN_TOP := 5
 ## 装备页说明牌上的提示（小A 文字审 T513 方案 A；玩家可见，待小A 复核）
-const TEXT_CROWDED := "本套未生效（每人最多同时生效两套，件数多的优先）"
+const TEXT_CROWDED := "本套未生效（每人限同时生效 2 套，件数多的优先）"
 
 
 static func on(a) -> bool:

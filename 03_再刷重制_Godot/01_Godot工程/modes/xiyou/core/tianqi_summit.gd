@@ -179,7 +179,7 @@ static func no_encounter(s: XState, map_id: int) -> bool:
 ## 地图名：正在跑 34～36 层时用新层名（借来的图原名是「决战：天外天」「33层 清净天」）
 static func map_name(s: XState, map_id: int, original: String) -> String:
 	if _at > 0 and allowed(s) and int(floor_info(_at).get("map", -1)) == map_id:
-		return "%d层 %s" % [_at, str(floor_info(_at).get("name", ""))]
+		return "%d 层 %s" % [_at, str(floor_info(_at).get("name", ""))]
 	return original
 
 
@@ -376,10 +376,10 @@ static func _fight_rechallenge(host, s: XState, n: int, line: String) -> void:
 static func _rechallenge_label(s: XState, n: int) -> String:
 	match n:
 		34:
-			return "挑战34层守层者 鸿钧"
+			return "挑战第 34 层守层者 鸿钧"
 		35:
-			return "挑战35层 天启的影子"
-	return "挑战36层 %s骑士" % str(XTianqi.line_info(XTianqi.line_of(s)).get("name", ""))
+			return "挑战第 35 层 天启的影子"
+	return "挑战第 36 层 %s骑士" % str(XTianqi.line_info(XTianqi.line_of(s)).get("name", ""))
 
 
 # ---- 34 层鸿钧（BattleLogic.setup 挂钩） ----

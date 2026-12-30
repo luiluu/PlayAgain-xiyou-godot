@@ -490,7 +490,7 @@ static func view(logic, a, skill):
 		v.yepEffects = int(v.yepEffects) + 2  # 智能选招按三段估
 	v.note = XTianqiWeakAffix._proj_note(str(v.get("note", "")), {"header": {"对象": "单个敌人"}, "text": {"物理攻击×2（合计6）": "物理攻击×%d%%" % pct}})
 	v.note = str(v.note).replace("随机攻击三次，之后追加天崩击", {"blade": "三段专攻主目标", "long": "三段分袭 3 名敌人，人数不足时余段归主目标",
-		"heavy": "三段专攻主目标，每段物抗 −5%（至多 −15%，2 回合）"}[m])
+		"heavy": "三段专攻主目标，每段物抗 −5%（上限 −15%，2 回合）"}[m])
 	v.meta = XTianqiSkills.parse_meta(v.note)
 	_views[m] = [skill, pct, v]
 	return v

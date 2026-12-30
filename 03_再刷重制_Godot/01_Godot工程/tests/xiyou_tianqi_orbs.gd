@@ -679,7 +679,9 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 		and el_cols.get("大地") == Color(XHelpCard.ELEMENT_COLORS[4])
 		and el_cols.get("神圣伤害") == Color(XHelpCard.ELEMENT_COLORS[8]), [span_bad, el_cols])
 	_check("t966_card_attr_one_per_line",
-		str(cd_r5.desc).contains("\n物理伤害+10%\n物理攻击+6%\n") and not str(cd_r5.desc).contains("；"), cd_r5.desc)
+		str(cd_r5.desc) == "物理输出" and cd_r5.sections[0].title == "镶武器孔"
+		and cd_r5.sections[0].kv_rows.map(func(r): return [r.label, r.text]) == [["物理伤害", "+10%"], ["物攻", "+6%"]],
+		[cd_r5.desc, cd_r5.sections])   # T1009：属性从说明里挪到「镶武器孔」一节，一项一行
 	_check("t966_plain_names_confirm_and_sell",
 		XOrbs.plain_name(2966, s) == "黑岩（神耀）" and XOrbs.plain_name(3031, s) == "神秘珠·原初"
 		and dis_confirm_body.contains("斩铁（神耀）") and dis_confirm_body.contains("分解 1 颗 → 宝珠残片 +31"),

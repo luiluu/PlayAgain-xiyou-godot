@@ -11,13 +11,13 @@
     "sources": {"opening": 1, "apostle10": 2, "apostle20": 3, "apostle30": 3},
     "lines": {
       "death": {"name": "净印·长明", "values": [11, 22, 33],
-        "text": "被挂死期时有 %d%% 概率改为损失 50%% 当前生命；对终焉无效。", "half_hp": 0.5},
+        "text": "受「死期」点名时，%d%% 概率改为损失 50%% 当前生命（对终焉无效）", "half_hp": 0.5},
       "war": {"name": "净印·止戈", "values": [11, 22, 33],
-        "text": "敌方火花每次增加时有 %d%% 概率不加（多件同时佩戴不叠加，只取上场队员里最高的一件）。"},
+        "text": "敌方每次增加火花时，%d%% 概率不增加（全队仅取最高，不叠加）"},
       "famine": {"name": "净印·存粮", "values": [10, 15, 20],
-        "text": "「饥饿」让技能消耗变多、受到的回复变少的幅度各减轻 %d%%。"},
+        "text": "「饥饿」引发的技能消耗增加与受疗降低幅度各减轻 %d%%"},
       "plague": {"name": "净印·清心", "values": [2, 2, 1],
-        "text": "病弱每个减益降的属性从 3%% 降到 %d%%。"}
+        "text": "「病弱」每项减益属性降幅由 3%% 降至 %d%%"}
     }
   },
   "relic": {
@@ -29,22 +29,22 @@
       "death": {"name": "替身的钥匙串",
         "full": {"extra_attack_chance": 100, "crit_mult": 0.0},
         "half": {"extra_attack_chance": 50, "crit_mult": 0.5},
-        "text": "每回合第一次放技能后，追加一次普攻（%d%% 概率）。代价：暴击率 ×%s。",
+        "text": "每回合首次施放技能后，%d%% 概率追加 1 次普攻。代价：暴击率 ×%s",
         "desc": "「魔塔是没有暴击的。」"},
       "war": {"name": "最后一枚雷火弹",
         "full": {"spark_full": 10, "bomb_coef": 1.5, "dmg_taken_pct": 15},
         "half": {"spark_full": 10, "bomb_coef": 0.75, "dmg_taken_pct": 8},
-        "text": "每次行动积 1 点火花，满 %d 点对敌方全体火焰轰炸一次（佩戴者普攻伤害的 %s 倍）。代价：承伤 +%d%%。",
+        "text": "每次行动积 1 点火花，满 %d 点对敌方全体火焰轰炸 1 次（造成自身普攻 ×%s 伤害）。代价：承伤 +%d%%",
         "desc": "莉co没扔出去的那一枚。"},
       "famine": {"name": "没写完的卷子",
         "full": {"stack_step": 10, "stat_pct": 3, "max_stacks": 30, "heal_taken_pct": 33},
         "half": {"stack_step": 10, "stat_pct": 1.5, "max_stacks": 30, "heal_taken_pct": 16},
-        "text": "每用技能击倒 1 个敌人攒 1 层资历，每 %d 层全属性 +%s%%（本场，最多 %d 层）。代价：受到的回复 −%d%%。",
+        "text": "技能每击倒 1 名敌人获 1 层「资历」，每 %d 层全属性 +%s%%（本场生效，上限 %d 层）。代价：受疗与回复 −%d%%",
         "desc": "最后一道大题空着。"},
       "plague": {"name": "混子之盾（碎）",
         "full": {"taunt_turns": 1, "def_pct": 33, "dmg_dealt_pct": 22},
         "half": {"taunt_turns": 1, "def_pct": 16, "dmg_dealt_pct": 11},
-        "text": "开场嘲讽 %d 回合（敌人只打你），双抗 +%d%%。代价：自身伤害 −%d%%。",
+        "text": "开战嘲讽敌方 %d 回合，双抗 +%d%%。代价：伤害 −%d%%",
         "desc": "盾碎了，混子还在。"}
     }
   },

@@ -231,11 +231,11 @@ func _advance() -> void:
 		var m: XActor = page.members[i]
 		var it: Dictionary = sk.roster.items[i]
 		names_ok = names_ok and str(it.text) == m.display_name() and str(it.sub) == "Lv %d" % m.level and it.icon is Texture2D
-		var want := "已到顶" if XAdvance.row(s, m.actor_id) == null else "进阶 %d / %d" % [XAdvance.rank(s, m.actor_id), XAdvance.max_text(s, m.actor_id)]
+		var want := "已达上限" if XAdvance.row(s, m.actor_id) == null else "进阶 %d / %d" % [XAdvance.rank(s, m.actor_id), XAdvance.max_text(s, m.actor_id)]
 		right_ok = right_ok and str(it.right2) == want
 	check("adv_roster_names", names_ok, sk.roster.items.map(func(x): return [x.text, x.sub]))
 	check("adv_roster_rank", right_ok, sk.roster.items.map(func(x): return x.right2))
-	check("adv_roster_top_gray", str(sk.roster.items[2].right2) == "已到顶" and sk.roster.items[2].right2_color == XUiSkin.TEXT_3)
+	check("adv_roster_top_gray", str(sk.roster.items[2].right2) == "已达上限" and sk.roster.items[2].right2_color == XUiSkin.TEXT_3)
 	check("adv_no_tp_or_bars", not sk.roster.items[0].has("_hp"))   # 5AB-6：菜单名单不显示 TP（本页名单也不画量条）
 	# 旧状态窗每一项（名字、等级、进阶次数、最大进阶次数、八项、需求物品与 xN、等级需求、金钱、进化技能／已满）新页都取得到
 	for i in 4:
@@ -248,9 +248,9 @@ func _advance() -> void:
 		var old: Array = olds[i]
 		var tag := "adv%d_" % i
 		check(tag + "name", old.has(a.display_name()) and cd.name == a.display_name() and card.title == a.display_name())
-		check(tag + "level", old.has("等级:%d" % a.level) and int(cd.level) == a.level)
-		check(tag + "rank", old.has("进阶次数:%d" % XAdvance.rank(s, a.actor_id)) and int(cd.rank) == XAdvance.rank(s, a.actor_id))
-		check(tag + "max", old.has("最大进阶次数:%d" % XAdvance.max_text(s, a.actor_id)) and int(cd.max) == XAdvance.max_text(s, a.actor_id))
+		check(tag + "level", old.has("等级：%d" % a.level) and int(cd.level) == a.level)
+		check(tag + "rank", old.has("进阶次数：%d" % XAdvance.rank(s, a.actor_id)) and int(cd.rank) == XAdvance.rank(s, a.actor_id))
+		check(tag + "max", old.has("最大进阶次数：%d" % XAdvance.max_text(s, a.actor_id)) and int(cd.max) == XAdvance.max_text(s, a.actor_id))
 		var pv := []
 		for k in 8:
 			pv.append(roundi(a.param(k)))
@@ -265,7 +265,7 @@ func _advance() -> void:
 			var nm := str(XDB.rec("Items", int(p[0])).get("name", ""))
 			item_ok = item_ok and old.has(nm) and old.has("x%d" % int(p[1])) and any_has(ct, nm) and any_has(ct, "/ %s" % XMenu._group(int(p[1])))
 		check(tag + "items", item_ok, [r.items, ct])
-		check(tag + "need_level", old.has("等级:%d" % int(r.level)) and ct.has("Lv %d / %d" % [a.level, int(r.level)]), ct)
+		check(tag + "need_level", old.has("等级：%d" % int(r.level)) and ct.has("Lv %d / %d" % [a.level, int(r.level)]), ct)
 		check(tag + "gold", any_has(old, str(int(r.gold))) and any_has(ct, XMenu._group(int(r.gold))), [old, ct])
 		var learn_ok: bool = cd.learn == ints(r.learn)
 		for id in r.learn:

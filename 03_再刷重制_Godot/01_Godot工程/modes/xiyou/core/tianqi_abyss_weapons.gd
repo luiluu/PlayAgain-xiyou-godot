@@ -191,7 +191,7 @@ static func card_lines(w: Dictionary) -> Array:
 	if w.has("mhp_pct"):
 		out.append("最大生命 +%d%%" % int(w.mhp_pct))
 	if w.has("damage_reduction_pct"):
-		out.append("所受伤害 −%d%%" % int(w.damage_reduction_pct))
+		out.append("承伤 −%d%%" % int(w.damage_reduction_pct))
 	if w.has("heal_pct"):
 		out.append("治疗 +%d%%" % int(w.heal_pct))
 	if w.has("skill_pct"):
@@ -223,7 +223,7 @@ static func fx(a, code: String) -> Dictionary:
 	return f if str(f.get("code", "")) == code else {}
 
 
-## XTianqiAffixBattle.personal_parts：卡面「所受伤害 −N%」，和词条减伤相乘后一起封顶。不分主副手，同别的普通加成
+## XTianqiAffixBattle.personal_parts：卡面「承伤 −N%」，和词条减伤相乘后一起封顶。不分主副手，同别的普通加成
 static func damage_taken_rate(a) -> float:
 	if not (a is XActor) or not on():
 		return 1.0

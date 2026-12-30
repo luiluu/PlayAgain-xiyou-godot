@@ -5,7 +5,7 @@ extends RefCounted
 ## 宝石那一行写自己的光耀度和实际加成（实际值＝基础值×换算比＝光耀 100% 的值×光耀度），图鉴数字是光耀 100% 时的效果。只做显示：不新增数值、不改任何战斗结果（那 5 件超 80 级特例除外，见交付单）。
 ## 只认期四总开关 XTianqiBase.PHASE4 且这件装备读表（XTianqiGear.applies）；否则每个函数都返回空，界面逐字节回原样。
 const NAME := "光耀"
-const NOTE := "数字为光耀100%；低级装备光耀不足"
+const NOTE := "以上为 80 级满光耀值；低级装备按等级折算"
 const PREVIEW_HEAD := "镶嵌效果："
 const LINE_COLOR := "#cfe8ff"
 

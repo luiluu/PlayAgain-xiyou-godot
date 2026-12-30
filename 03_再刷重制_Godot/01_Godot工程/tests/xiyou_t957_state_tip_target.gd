@@ -393,10 +393,10 @@ func _test_full_skill_scan(a: XActor) -> void:
 	var sk1888 := XDB.rec("Skills", 1888)  # 蛊毒风暴 scope=2 敌人
 	var pd1888 := XTianqiStateTip.popup_data(181, "", XTianqiStateTip.skill_state_target(sk1888, 181))
 	_check("技能对象抽检：10549(全队双口径)/749(自身)/9943(自身)/1888(敌人)",
-		str(pd10549.effect) == "自己 六维 +40%，爆伤 +50%，队友 六维 +40%，爆伤 +100%"
+		str(pd10549.effect) == "自身 六维 +40%，爆伤 +50%，队友 六维 +40%，爆伤 +100%"
 		and str(pd749.effect) == "暴击率 +100%"
 		and not str(pd9943.effect).contains("对首领")
-		and str(pd1888.effect).contains("对首领每回合至多 5%"),
+		and str(pd1888.effect).contains("对首领每回合上限 5%"),
 		{"10549": pd10549.effect, "749": pd749.effect, "9943": pd9943.effect, "1888": pd1888.effect})
 
 
@@ -474,7 +474,7 @@ func _test_p21_party_dual(lg: XBattleLogic, a: XActor, mate: XActor, foe: XEnemy
 		var txt_m := C.state_text(st, mate)
 		var tgt := XTianqiStateTip.skill_state_target(sk, st_id)
 		var pop := str(XTianqiStateTip.popup_data(st_id, "", tgt).get("effect", ""))
-		var want_pop := "自己 %s，队友 %s" % [txt_a, txt_m]
+		var want_pop := "自身 %s，队友 %s" % [txt_a, txt_m]
 		var ra_p := _hit_elem(lg, a, foe, 1, false) / base_a_p
 		var ra_c := _hit_elem(lg, a, foe, 1, true) / base_a_c
 		var rm_p := _hit_elem(lg, mate, foe, 1, false) / base_m_p
@@ -534,7 +534,7 @@ func _test_p22_counter_attacker_target() -> void:
 		bad_e.is_empty() and bad_ne.is_empty()
 		and pop_cri == "暴击率提高到上限"
 		and pop_harm == "伤害 +50%"
-		and pop_dot.contains("对首领每回合至多 5%"),
+		and pop_dot.contains("对首领每回合上限 5%"),
 		{"bad_e": bad_e, "bad_ne": bad_ne, "cri": pop_cri, "harm": pop_harm, "dot": pop_dot})
 
 
@@ -624,7 +624,7 @@ func _test_p31_real_cast_by_scope(s: XState, _a: XActor, _mate: XActor) -> void:
 				continue
 			var real_self := C.state_text(st, caster)
 			var real_ally := C.state_text(st, buddy)
-			var want_pop := real_self if real_self == real_ally else "自己 %s，队友 %s" % [real_self, real_ally]
+			var want_pop := real_self if real_self == real_ally else "自身 %s，队友 %s" % [real_self, real_ally]
 			if pop != want_pop:
 				bad.append([sc, sk_id, st_id, "party_mismatch", pop, want_pop])
 	for b in lg.actors:

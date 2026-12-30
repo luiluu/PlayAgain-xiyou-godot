@@ -27,82 +27,82 @@ const SETS := [
 	{
 		"index": 0, "key": "fenlei", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "造成火焰或雷电伤害时，额外附带这次伤害%s%%的另一系伤害（火附雷、雷附火）",
+		"effect_tpl": "造成火焰或雷电伤害时，追加此次伤害 %s%% 另一系伤害（火附雷、雷附火）",
 		"two_text": "火焰、雷电伤害附带另一系伤害 3/5/6/8/10%",
-		"three_text": "附伤提高到 6/8/10/12/15%",
-		"rule_text": "每人只生效一套；附伤不暴击、不触发元素效果、不二次附伤",
+		"three_text": "追加伤害提升至 6/8/10/12/15%",
+		"rule_text": "每人限生效 1 组共鸣；追加伤害不可暴击、不触发元素效果、不二次追加",
 	},
 	{
 		"index": 1, "key": "mifeng", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "造成物理或奥术伤害时，无视目标%s%%的物理防御和魔法防御",
-		"two_text": "物理、奥术伤害无视双防 3/5/6/8/10%",
-		"three_text": "无视双防提高到 6/8/10/12/15%",
-		"rule_text": "每人只生效一套；计入无视防御总上限",
+		"effect_tpl": "造成物理或奥术伤害时，无视目标 %s%% 双抗",
+		"two_text": "物理、奥术伤害无视双抗 3/5/6/8/10%",
+		"three_text": "无视双抗提升至 6/8/10/12/15%",
+		"rule_text": "每人限生效 1 组共鸣；计入无视双抗总上限",
 	},
 	{
 		"index": 2, "key": "hanyuan", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
-		"effect_tpl": "造成寒冰伤害或受到攻击时，使目标物攻、魔攻和敏捷降低%s%%，持续2回合（首领减半）",
-		"two_text": "寒冰伤害或受击降目标双攻、敏捷 2/3/5/6/8%（2 回合）",
-		"three_text": "降幅提高到 5/6/8/10/12%",
-		"rule_text": "每人只生效一套；首领减半，刷新不叠、持续伤不触发受击",
+		"effect_tpl": "造成寒冰伤害或受到攻击时，目标双攻、行动速度 −%s%%（2 回合，首领减半）",
+		"two_text": "寒冰伤害或受击降目标双攻、行动速度 2/3/5/6/8%（2 回合）",
+		"three_text": "降幅提升至 5/6/8/10/12%",
+		"rule_text": "每人限生效 1 组共鸣；首领减半，刷新不叠加，持续伤害不触发受击",
 	},
 	{
 		"index": 3, "key": "kunyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [5, 6, 8, 10, 12],
-		"effect_tpl": "开战及之后每2回合开始时，获得自身最大生命%s%%的护盾（不叠加，取较高值）",
-		"two_text": "每 2 回合获得护盾：最大生命 3/5/6/8/10%",
-		"three_text": "护盾提高到 5/6/8/10/12%",
-		"rule_text": "每人只生效一套，护盾不叠加、取高",
+		"effect_tpl": "开战及每 2 回合初获自身最大生命 %s%% 护盾（不叠加，取较高值）",
+		"two_text": "每 2 回合获护盾：最大生命 3/5/6/8/10%",
+		"three_text": "护盾提升至 5/6/8/10/12%",
+		"rule_text": "每人限生效 1 组共鸣；护盾不叠加，取较高值",
 	},
 	{
 		"index": 4, "key": "chunsheng", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [3, 5, 6, 8, 10],
-		"effect_tpl": "使用自然或治疗技能时，额外为生命比例最低的队友回复已损失生命的%s%%（每回合最多一次）",
-		"two_text": "自然或治疗技为血比最低队友回已损生命 2/3/5/6/8%",
-		"three_text": "回复提高到 3/5/6/8/10%",
-		"rule_text": "每人只生效一套；每回合限 1 次，不超生命上限",
+		"effect_tpl": "施放自然或治疗技时，额外为生命比例最低队友回复已损生命 %s%%（每回合限 1 次）",
+		"two_text": "自然或治疗技为生命比例最低队友回复已损生命 2/3/5/6/8%",
+		"three_text": "回复提升至 3/5/6/8/10%",
+		"rule_text": "每人限生效 1 组共鸣；每回合限 1 次，不超过最大生命",
 	},
 	{
 		"index": 5, "key": "jianpo", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "受击后，下次物理攻击暴击率与爆伤各提高 %s%%",
-		"two_text": "受击后下次物理攻暴击率与爆伤各 +3/5/6/8/10%",
-		"three_text": "加成提高到 6/8/10/12/15%",
-		"rule_text": "每人只生效一套；不叠加、攻后消耗，持续伤不触发受击",
+		"effect_tpl": "受击后，下次物理攻击暴击率、爆伤 +%s%%",
+		"two_text": "受击后下次物理攻击暴击率、爆伤 +3/5/6/8/10%",
+		"three_text": "加成提升至 6/8/10/12/15%",
+		"rule_text": "每人限生效 1 组共鸣；不叠加、攻后消耗，持续伤害不触发受击",
 	},
 	{
 		"index": 6, "key": "yinglie", "is_dmg": true,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "攻击本回合未行动的敌人时，附带此次伤害 %s%% 的黑暗伤害",
-		"two_text": "攻本回合未行动敌附带黑暗伤害 3/5/6/8/10%",
-		"three_text": "附伤提高到 6/8/10/12/15%",
-		"rule_text": "每人只生效一套；附伤不暴击、不触发元素效果、不二次附伤",
+		"effect_tpl": "攻击本回合未行动目标，追加此次伤害 %s%% 黑暗伤害",
+		"two_text": "命中本回合未行动目标，追加黑暗伤害 3/5/6/8/10%",
+		"three_text": "追加伤害提升至 6/8/10/12/15%",
+		"rule_text": "每人限生效 1 组共鸣；追加伤害不可暴击、不触发元素效果、不二次追加",
 	},
 	{
 		"index": 7, "key": "leiming", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
-		"effect_tpl": "造成雷电伤害或打出暴击时，震慑敌方全体，使其命中率降低%s%%，持续2回合（首领减半）",
-		"two_text": "雷电伤害或暴击使敌方全体命中降 2/3/5/6/8%（2 回合）",
-		"three_text": "降幅提高到 5/6/8/10/12%",
-		"rule_text": "每人只生效一套；首领减半，刷新不叠加",
+		"effect_tpl": "造成雷电伤害或暴击时，敌方全体命中率 −%s%%（2 回合，首领减半）",
+		"two_text": "雷电伤害或暴击令敌方全体命中率 −2/3/5/6/8%（2 回合）",
+		"three_text": "降幅提升至 5/6/8/10/12%",
+		"rule_text": "每人限生效 1 组共鸣；首领减半，刷新不叠加",
 	},
 	{
 		"index": 8, "key": "yaoyue", "is_dmg": false,
 		"two": [3, 5, 6, 8, 10], "three": [6, 8, 10, 12, 15],
-		"effect_tpl": "造成物理、大地或神圣伤害时，自身双抗与减益抗性 +%s%%，持续 2 回合",
-		"two_text": "物理、大地、神圣伤害使自身双防与减益抗性 +3/5/6/8/10%（2 回合）",
-		"three_text": "加成提高到 6/8/10/12/15%",
-		"rule_text": "每人只生效一套；刷新不叠加",
+		"effect_tpl": "造成物理、大地或神圣伤害时，自身双抗、减益抵抗 +%s%%（2 回合）",
+		"two_text": "物理、大地、神圣伤害令自身双抗、减益抵抗 +3/5/6/8/10%（2 回合）",
+		"three_text": "加成提升至 6/8/10/12/15%",
+		"rule_text": "每人限生效 1 组共鸣；刷新不叠加",
 	},
 	{
 		"index": 9, "key": "yexing", "is_dmg": false,
 		"two": [2, 3, 5, 6, 8], "three": [5, 6, 8, 10, 12],
-		"effect_tpl": "行动后双闪避 +%s%%，至下次行动前",
-		"two_text": "行动后物理与魔法闪避各 +2/3/5/6/8%",
-		"three_text": "闪避提高到 5/6/8/10/12%",
-		"rule_text": "每人只生效一套；持续至下次行动前，被控不刷新",
+		"effect_tpl": "行动后物理、魔法闪避 +%s%%（持续至下次行动前）",
+		"two_text": "行动后物理、魔法闪避 +2/3/5/6/8%",
+		"three_text": "闪避提升至 5/6/8/10/12%",
+		"rule_text": "每人限生效 1 组共鸣；持续至下次行动前，受控不刷新",
 	},
 ]
 
@@ -301,7 +301,7 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 		if not has_orb:
 			return []
 		return [
-			["宝珠共鸣：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0],
+			["宝珠共鸣：%s（%d 件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0],
 			[str(act.effect), size, "#e6e6e6", false, 0],
 		]
 	# 宝珠物品卡：所属共鸣已写在宝珠自己的说明里（XTianqiOrbs），这里只补角色当前生效的共鸣
@@ -311,7 +311,7 @@ static func card_rows(obj: Dictionary, actor = null, size := 18) -> Array:
 	if actor is XActor:
 		var act := active_of(actor)
 		if not act.is_empty():
-			out.append(["当前生效：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0])
+			out.append(["当前生效：%s（%d 件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0])
 	return out
 
 
@@ -326,7 +326,7 @@ static func socket_summary_rows(e: Dictionary, actor = null, size := 20) -> Arra
 	if act.is_empty():
 		return []
 	return [
-		["当前宝珠共鸣：%s（%d件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0],
+		["当前宝珠共鸣：%s（%d 件·%s）" % [str(act.name), int(act.pieces), str(act.tier)], size, CARD_COLOR, false, 0],
 		["　　" + str(act.effect), size, "#e6e6e6", false, 0],
 	]
 

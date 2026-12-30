@@ -156,7 +156,7 @@ func _cards(s: XState) -> void:
 	a.read_touch()
 	var pct := roundi(XTianqiAttackLine.speed(a, sk) / 100.0)
 	var row := XTianqiAttackLine.card_rows(a, sk)
-	_check("attack_row", pct == 200 and row.size() == 1 and str(row[0][0]) == "普攻 2 套", [pct, row])
+	_check("attack_row", pct == 200 and row.size() == 1 and str(row[0][0]) == "普攻 2 次", [pct, row])
 	var hit: Dictionary = {}
 	for id in range(1, 400):
 		if hit.is_empty() and XTianqiEcho.kind_of(XDB.rec("Skills", id)) == "zhan" and not a.is_attack(XDB.rec("Skills", id)):
@@ -370,7 +370,7 @@ func _t1003_cards_no_old_words(s: XState) -> void:
 	_check("t1003_cards_scanned", scanned_skills == skill_ids.size() and scanned_states == state_ids.size(), [scanned_skills, scanned_states])
 	_check("t1003_cards_no_old_words", bad.is_empty(), "%d 处 %s" % [bad.size(), bad.slice(0, 12)])
 	_check("t1003_10006_new_word", str(card_texts.get(10006, "")).contains("自身眩晕 1 回合"), str(card_texts.get(10006, "")))
-	_check("t1003_10007_t979_kept", str(card_texts.get(10007, "")).contains("受最高的元素加成") and not str(card_texts.get(10007, "")).contains("吃最高"), str(card_texts.get(10007, "")))
+	_check("t1003_10007_t979_kept", str(card_texts.get(10007, "")).contains("取最高元素加成") and not str(card_texts.get(10007, "")).contains("吃最高"), str(card_texts.get(10007, "")))
 	_check("t1003_10008_new_word", str(card_texts.get(10008, "")).contains("自身眩晕 1 回合"), str(card_texts.get(10008, "")))
 	_check("t1003_10456_cost_2pct", str(card_texts.get(10456, "")).contains("2%") and not str(card_texts.get(10456, "")).contains("2.5%"), str(card_texts.get(10456, "")))
 	_check("t1003_10896_name", str(XDB.rec("States", 10896).get("name", "")) == "眩晕（爆裂火球）", str(XDB.rec("States", 10896).get("name", "")))

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent / '01_Godot工程' / 'modes' / 'xi
 DATA = ROOT / 'tianqi_data'
 DB = ROOT / 'generated' / 'db'
 GROUP = 'remaining_books'
-STAT_NAMES = ('最大生命', '最大魔法', '物理攻击', '物理防御', '魔法攻击', '魔法防御', '敏捷', '幸运')
+STAT_NAMES = ('最大生命', '最大魔法', '物理攻击', '物理抗性', '魔法攻击', '魔法抗性', '行动速度', '幸运')  # T1001：与定稿用词一致
 XPARAM_NAMES = ('命中率', '物理闪避率', '暴击率', '被暴击率', '魔法闪避率', '反射率',
                 '反击率', '生命回复率', '魔法回复率', 'TP 回复率')
 TAG = re.compile(r'<([A-Za-z][\w ]*?)(?:\s*:\s*([^<>\n]+))?>')

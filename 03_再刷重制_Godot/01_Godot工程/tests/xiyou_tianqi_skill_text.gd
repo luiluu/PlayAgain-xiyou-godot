@@ -232,13 +232,13 @@ func _same_as_battle() -> void:
 func _scale() -> void:
 	var cases := [
 		["伤害：魔法攻击×9", 1.3, "伤害：魔法攻击×11.7"],
-		["伤害：每段 （物攻×0.35＋生命上限×1.25%＋双防各×0.225）×0.83（合计5.0）", 2.0, "伤害：每段 （物攻×0.35＋生命上限×1.25%＋双防各×0.225）×1.66（合计10）"],
+		["伤害：每段 （物攻×0.35＋生命上限×1.25%＋双抗各×0.225）×0.83（合计5.0）", 2.0, "伤害：每段 （物攻×0.35＋生命上限×1.25%＋双抗各×0.225）×1.66（合计10）"],
 		["伤害：每个敌人 (物理攻击×0.5＋魔法攻击×0.5)×6.0×1.5×1.2", 1.5, "伤害：每个敌人 (物理攻击×0.5＋魔法攻击×0.5)×9×1.5×1.2"],
-		["伤害：每段 （物理攻击＋幸运）÷2×1，按物防结算", 1.3, "伤害：每段 （物理攻击＋幸运）÷2×1.3，按物防结算"],
+		["伤害：每段 （物理攻击＋幸运）÷2×1，按物抗结算", 1.3, "伤害：每段 （物理攻击＋幸运）÷2×1.3，按物抗结算"],
 		["伤害：魔法攻击×3.6，第二下×0～7.2", 1.5, "伤害：魔法攻击×5.4，第二下×0～10.8"],
-		["伤害：每段 物理攻击×1（火焰，五段合计×5，灼伤目标合计×7，按物防减伤）", 1.3, "伤害：每段 物理攻击×1.3（火焰，五段合计×6.5，灼伤目标合计×9.1，按物防减伤）"],
+		["伤害：每段 物理攻击×1（火焰，五段合计×5，灼伤目标合计×7，按物抗减伤）", 1.3, "伤害：每段 物理攻击×1.3（火焰，五段合计×6.5，灼伤目标合计×9.1，按物抗减伤）"],
 		["伤害：每个敌人 魔法攻击×1.8／3.6／6.0（按1～3对）", 1.5, "伤害：每个敌人 魔法攻击×2.7／5.4／9（按1～3对）"],
-		["伤害：物理攻击×1.5＋双防各×0.8；滑稽值每点 +1%，最多 +20%", 1.5, "伤害：物理攻击×2.25＋双防各×1.2；滑稽值每点 +1%，最多 +20%"],
+		["伤害：物理攻击×1.5＋双抗各×0.8；滑稽值每点 +1%，上限 +20%", 1.5, "伤害：物理攻击×2.25＋双抗各×1.2；滑稽值每点 +1%，上限 +20%"],
 		["伤害：物理攻击×2；冰冻目标伤害×1.2", 1.5, "伤害：物理攻击×3；冰冻目标伤害×1.2"],
 	]
 	for i in cases.size():
@@ -287,8 +287,8 @@ func _table() -> void:
 func _effects() -> void:
 	var s := state(30)
 	var want := {[2, 504]: "下次凡技或普攻伤害 +40%", [4, 3517]: "下次凡技或普攻伤害 +80%", [2, 161]: "仅余一敌时伤害 +10%",
-		[3, 312]: "首段伤害 +30%", [2, 102]: "每次施放伤害 +2%，上限 +10%",
-		[56, 2089]: "溢出治疗转护盾，上限生命 8%", [56, 2095]: "增益多持续 1 回合", [2, 313]: ""}
+		[3, 312]: "首段伤害 +30%", [2, 102]: "每次施放伤害 +2%（上限 +10%）",
+		[56, 2089]: "治疗溢出转为护盾（上限最大生命 8%）", [56, 2095]: "增益持续 +1 回合", [2, 313]: ""}
 	for k in want:
 		var got := Text.effect(s.actor(k[0]), k[1])
 		_check("effect_%d" % k[1], got == want[k], got)
@@ -299,14 +299,14 @@ func _effects() -> void:
 	var h := s.actor(56)
 	learn(h, 2089, 10)
 	wear(h, 3, 2089)
-	var rows := [["\\c[1]治疗：每人生命上限10%"], ["\\c[1]消耗：最大魔法10%"]]
+	var rows := [["\\c[1]治疗：每人最大生命10%"], ["\\c[1]消耗：最大魔法10%"]]
 	Text.scale_rows(h, XDB.rec("Skills", 2089), rows)
-	_check("heal_rows", rows == [["\\c[1]治疗：每人生命上限11.5%"], ["\\c[1]消耗：最大魔法8%"]], rows)
+	_check("heal_rows", rows == [["\\c[1]治疗：每人最大生命11.5%"], ["\\c[1]消耗：最大魔法8%"]], rows)
 	learn(h, 2093, 10)
 	wear(h, 3, 2093)
-	rows = [["\\c[1]效果：复活友方，恢复30%生命"]]
+	rows = [["\\c[1]效果：复活友方，恢复30% 生命"]]
 	Text.scale_rows(h, XDB.rec("Skills", 2093), rows)
-	_check("revive_rows", rows == [["\\c[1]效果：复活友方，恢复45%生命"]], rows)
+	_check("revive_rows", rows == [["\\c[1]效果：复活友方，恢复45% 生命"]], rows)
 
 
 func _gear() -> void:
@@ -402,14 +402,14 @@ func _prefix() -> void:
 		for g in XTianqiSkillLevel._groups[k].values():
 			var id := int(g.root)
 			var sk := XDB.rec("Skills", id)
-			if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(id) <= 0 or not Text.effect(u, id).begins_with("消耗"):
+			if bool(g.get("only_sub", false)) or g.has("source") or XSkillMastery.note_max(id) <= 0 or not Text.effect(u, id).begins_with("技能消耗"):
 				continue
 			learn(u, id, 10)
 			wear(u, 2, id)
 			var c12 := XTianqiSkillPeak.cost_rate(u, sk)
 			wear(u, 3, id)
 			said.append(id)
-			if Text.effect(u, id) != "消耗再减 10%" or not is_equal_approx(c12 - XTianqiSkillPeak.cost_rate(u, sk), 0.1):
+			if Text.effect(u, id) != "技能消耗 −10%" or not is_equal_approx(c12 - XTianqiSkillPeak.cost_rate(u, sk), 0.1):
 				wrong.append([k, id, c12])
 	_check("saving_same_as_battle", said.size() > 5 and wrong.is_empty(), [said.size(), wrong.slice(0, 8)])
 	var f := XUiSkin.font("body")

@@ -588,7 +588,7 @@ static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 	if _bound_source(s, actor_id) != null or _has_wh_receipt(s, actor_id):
 		return {"error": "已有本命"}
 	if item.get(FIELD) is Dictionary:
-		return {"error": "这件已浸染过"}
+		return {"error": "此法宝已浸染"}
 	var iid := str(item.get("instanceId", ""))
 	if iid == "":
 		return {"error": "不可浸染"}
@@ -615,7 +615,7 @@ static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionar
 	var bound_used: bool = b is Dictionary and b.get("bound") is Dictionary and (b.bound as Dictionary).values().any(func(v): return str(v) == iid)
 	if iid == "" or is_same(old, new_item) or iid == str(old.get("instanceId", "")) \
 			or new_item.get(FIELD) is Dictionary or is_benming(s, new_item) or bound_used:
-		return {"error": "新件不对"}
+		return {"error": "目标法宝不符"}
 	new_item[FIELD] = old[FIELD]
 	old.erase(FIELD)
 	var d := book(s)
@@ -664,7 +664,7 @@ static func _check_common(s: XState, actor_id: int) -> Variant:
 		return {"error": "无本命法宝"}
 	var j := _norm(it[FIELD])
 	if j.pending != null:
-		return {"error": "先选完待选的词条"}
+		return {"error": "请先处理待选词条"}
 	return it
 
 
@@ -676,7 +676,7 @@ static func advance(s: XState, actor_id: int) -> Dictionary:
 	var j: Dictionary = it[FIELD]
 	var tier := int(j.tier)
 	if tier >= MAX_TIER:
-		return {"error": "已到顶阶"}
+		return {"error": "已达最高品阶"}
 	var to := tier + 1
 	var cost := step_cost(to)
 	if material_id() <= 0 or material_count(s) < cost:

@@ -98,13 +98,13 @@ static func tips(s: XState, a: XActor, c: Dictionary) -> Array:
 		if st.canBreak:
 			out.append("\\C[17]真气已到%s大圆满：打开菜单「真气」挑战%s，突破%s。" % [XZhenqi.REALMS[st.realm].name, XZhenqi.REALMS[st.realm + 1].trial, st.next])
 	if c.now.cri < 1:
-		out.append("\\C[2]暴击率只有 %s（难度扣了 %s）：学暴击率被动，或换带暴击率的装备。" % [pct(c.now.cri), pct(-c.diff.cri)])
+		out.append("\\C[2]暴击率仅 %s（难度削减 %s）：习得暴击率被动或更换暴击装备。" % [pct(c.now.cri), pct(-c.diff.cri)])
 	if 1.5 + c.now.crit <= 1:
-		out.append("\\C[2]爆伤被扣到底，暴击只有 ×1：%s。" % ("从装备、词条、秘境被动书与种族祝福补充爆伤" if tq else "学爆伤被动（爆伤书、天赋、境界奖励）"))
+		out.append("\\C[2]爆伤降至下限（暴击 ×1）：%s。" % ("从装备、词条、秘境被动书与种族祝福补充爆伤" if tq else "学爆伤被动（爆伤书、天赋、境界奖励）"))
 	if c.now.hit < 1:
-		out.append("\\C[2]命中只有 %s：带命中或暴击率的被动（命中书已改为暴击率）。" % pct(c.now.hit))
+		out.append("\\C[2]命中仅 %s：佩戴命中或暴击率被动（命中书已改为暴击率）。" % pct(c.now.hit))
 	if c.diff.atk < 0.5 or c.diff.mat < 0.5:
-		out.append("\\C[2]难度把攻击压到 %s：%s。" % [XZhenqi.mult(maxf(c.diff.atk, c.diff.mat)), "从装备、词条、秘境被动书与种族祝福提升" if tq else "学属性%被动、吃淬元丹"])
+		out.append("\\C[2]难度削减攻击至 %s：%s。" % [XZhenqi.mult(maxf(c.diff.atk, c.diff.mat)), "从装备、词条、秘境被动书与种族祝福提升" if tq else "学属性%被动、吃淬元丹"])
 	if out.is_empty():
 		out.append("\\C[3]各项门槛都已越过：现在主要看伤害量（%s）和首领机制。" % ("装备、词条、结算类被动" if tq else "真气、装备、结算类被动"))
 	return out
@@ -133,15 +133,15 @@ static func zhenqi_rows(s: XState, a: XActor) -> Array:
 	if st.next == null:
 		nxt = "已至道祖，之后每 10 万真气一重。"
 	elif st.capped and not st.canBreak:
-		nxt = "需通关第%d层后突破（已通关%d层）" % [int(st.gate.required), int(st.gate.passed)]
+		nxt = "需通关第 %d 层后突破（已通关 %d 层）" % [int(st.gate.required), int(st.gate.passed)]
 	elif st.capped:
-		nxt = "\\C[17]已到瓶颈：打开菜单「真气」打赢%s，突破%s\\C[0]" % [XZhenqi.REALMS[st.realm + 1].trial, st.next]
+		nxt = "\\C[17]已到瓶颈：打开菜单「真气」击败%s，突破%s\\C[0]" % [XZhenqi.REALMS[st.realm + 1].trial, st.next]
 	else:
 		nxt = "下一境：%s（%s %s 真气）" % [st.next, "还需" if XTianqi.active(s) else "还差", XZhenqi.group(st.need)]
 	rows.append(_line(nxt))
 	var df := XZhenqi.DAOFA.filter(func(k): return d.daofa.get(k, 0)).map(func(k): return XZhenqi.DAOFA_NAME[k])
 	rows.append(_line("道法：" + ("、".join(df) if not df.is_empty() else "未领悟") + ("　\\C[17]待选奖励 %d 项\\C[0]" % int(st.pending) if st.pending else "")))
-	rows.append(_line("来源：守层者（每层一次）、副本首领与神兵试炼（可反复刷）、超出上限的再动（每场最多 10）。层数和难度越高越多。"))
+	rows.append(_line("来源：守层者（每层一次）、副本首领与神兵试炼（可反复刷）、超出上限的再动（每场上限 10）。层数和难度越高越多。"))
 	return rows
 
 
@@ -305,7 +305,7 @@ static func challenge(c: Dictionary) -> String:
 static func panel_rows(s: XState, a: XActor) -> Array:
 	var c := compare(a)
 	var ctx := context(s)
-	var rows := [_head("%s·第%d层" % [ctx.route.name, ctx.floor]), _line("挑战评估：" + challenge(c))]
+	var rows := [_head("%s·第 %d 层" % [ctx.route.name, ctx.floor]), _line("挑战评估：" + challenge(c))]
 	if not _tianqi_status_on(s):
 		var st := XZhenqi.state_of(s, a)
 		var shown_rate := XZhenqi.display_rate(s, a)
@@ -315,7 +315,7 @@ static func panel_rows(s: XState, a: XActor) -> Array:
 		elif st.capped and st.canBreak:
 			rows.append(_line("突破条件：挑战「%s」（菜单「真气」）" % XZhenqi.REALMS[st.realm + 1].trial))
 		elif st.capped:
-			rows.append(_line("突破条件：通关第%d层（已通关%d层）" % [int(st.gate.required), int(st.gate.passed)]))
+			rows.append(_line("突破条件：通关第 %d 层（已通关 %d 层）" % [int(st.gate.required), int(st.gate.passed)]))
 		else:
 			rows.append(_line("下一境所需真气：%s点" % big_panel(st.need)))
 		if st.pending:
@@ -361,7 +361,7 @@ static func detail_rows(s: XState, a: XActor) -> Array:
 		var zq_line := "真气：伤害 " + dmg_pct(XZhenqi.display_rate(s, a))
 		if XZhenqi.APPLY_TO_DAMAGE and ctx_z.comp > 1.0001:
 			var eff := XZhenqi.combined_mult(a, ctx_z.route.key, ctx_z.floor, s)
-			zq_line = "真气与天道（%s·第%d层）：伤害 %s" % [ctx_z.route.name, ctx_z.floor, dmg_pct(eff)]
+			zq_line = "真气与天道（%s·第 %d 层）：伤害 %s" % [ctx_z.route.name, ctx_z.floor, dmg_pct(eff)]
 		rows = [_head("真气"), _line("境界：%s　真气：%s点" % [st.name, big_panel(st.qi)]), _line(zq_line)]
 		var df := XZhenqi.DAOFA.filter(func(k): return d.daofa.get(k, 0)).map(func(k): return XZhenqi.DAOFA_NAME[k])
 		rows.append(_line("道法：" + ("、".join(df) if not df.is_empty() else "未领悟")))
@@ -380,7 +380,7 @@ static func detail_rows(s: XState, a: XActor) -> Array:
 			rows.append({"type": "blank"})
 	var c := compare(a)
 	var ctx := context(s)
-	rows.append(_head("难度对照　%s·第%d层" % [ctx.route.name, ctx.floor]))
+	rows.append(_head("难度对照　%s·第 %d 层" % [ctx.route.name, ctx.floor]))
 	rows.append(_cols(["项目", "难度影响", "不含难度", "实际"], true))
 	rows.append(_cols(["暴击率", dmg_pct(_ratio(c.base.cri, c.now.cri)), stat_pct(c.base.cri), stat_pct(c.now.cri)], false, c.now.cri < 1))
 	var bm: float = 1.5 + c.base.crit
@@ -556,8 +556,8 @@ static func advice_texts(s: XState) -> Array:
 	var out := []
 	var tq := _tianqi_advice_on(s)
 	if tq:
-		var p1 := "\\C[6]修行建议\\C[0]　难度：%s，已通过第%d层，" % [XZhenqi.route(s).name, f]
-		p1 += "守层者已全部通过，可继续推进34～36层或挑战副本首领获取养成材料与专属掉落。" if f >= 33 else "下一个守层者在第%d层（每层只能打一次；每通关 5 层高塔可抽取一位新伙伴）。" % (f + 1)
+		var p1 := "\\C[6]修行建议\\C[0]　难度：%s，已通过第 %d 层，" % [XZhenqi.route(s).name, f]
+		p1 += "守层者已全部通过，可继续推进34～36层或挑战副本首领获取养成材料与专属掉落。" if f >= 33 else "下一个守层者在第 %d 层（每层只能打一次；每通关 5 层高塔可抽取一位新伙伴）。" % (f + 1)
 		out.append(p1)
 		if not seg.is_empty():
 			out.append("\\C[4]%s\\C[0]可反复刷：%s。胜利给抽奖券（另加 层数÷3 张）；同一副本首领打满 1／10／50 次另给 10／30／100 张券，10 次后专属书掉率 ×2、50 次后 ×3；胜利后概率掉落未鉴定神秘珠（宝珠坊鉴定，高层品质更好）。" % [str(seg.title).replace("神魔之塔", "高塔"), _boss_summary(seg, 5)])
@@ -573,8 +573,8 @@ static func advice_texts(s: XState) -> Array:
 				pend.append(a.display_name())
 			elif st.canBreak:
 				cap.append(a.display_name() + "→" + str(st.next))
-		var p1 := "\\C[6]修行建议\\C[0]　路线：%s，已通过第%d层，" % [XZhenqi.route(s).name, f]
-		p1 += "守层者已全部通过，真气主要靠副本首领、神兵试炼和溢出再动。" if f >= 33 else "下一个守层者在第%d层（每层只能打一次，首通给大量真气）。" % (f + 1)
+		var p1 := "\\C[6]修行建议\\C[0]　路线：%s，已通过第 %d 层，" % [XZhenqi.route(s).name, f]
+		p1 += "守层者已全部通过，真气主要靠副本首领、神兵试炼和溢出再动。" if f >= 33 else "下一个守层者在第 %d 层（每层只能打一次，首通给大量真气）。" % (f + 1)
 		if not pend.is_empty():
 			p1 += "\\C[2]待选奖励\\C[0]：" + "、".join(pend.slice(0, 6)) + (" 等" if pend.size() > 6 else "") + "——打开菜单「真气」补选。"
 		if not cap.is_empty():

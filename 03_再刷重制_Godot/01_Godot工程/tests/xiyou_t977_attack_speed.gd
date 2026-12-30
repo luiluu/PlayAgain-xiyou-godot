@@ -204,7 +204,7 @@ func _fixed_ones() -> void:
 	a.equips[0] = w
 	a.refresh_passive()
 	a.param_mark_dirty()
-	_check("dawn.panel", L.speed_text(a) == "固定 1 套（破晓）" and L.speed(a, a.attack_skill()) == L.UNIT, L.speed_text(a))
+	_check("dawn.panel", L.speed_text(a) == "固定 1 次（破晓）" and L.speed(a, a.attack_skill()) == L.UNIT, L.speed_text(a))
 	var lg := _fight(s, 51)
 	var hits := _hits(lg, a, lg.act(a, a.attack_skill(), lg.enemies[0]), a.attack_skill_id())
 	_check("dawn.one_each", hits.size() == lg.enemies.size() and L.speed(a, a.attack_skill()) == L.UNIT, hits)

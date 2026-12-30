@@ -86,7 +86,7 @@ func _check_two_axes() -> void:
 		uniq_b[b] = true
 	_check("eight_unique_badges", uniq_b.size() == 8 and not badges.has(""), badges)
 	var want_tips := {
-		"basic": "无消耗，积攒 TP",
+		"basic": "无消耗，回复 TP",
 		"fanji": "低消耗，冷却 2 回合以内",
 		"xuanji": "中消耗，或冷却 3～4 回合",
 		"tianji": "高消耗或长冷却，每场限次",
@@ -608,7 +608,7 @@ func _check_text_sync(s: XState) -> void:
 		e504 == "下次凡技或普攻伤害 +40%"
 		and not e504.contains("余势")
 		and e161 == "仅余一敌时伤害 +10%"
-		and e102 == "每次施放伤害 +2%，上限 +10%"
+		and e102 == "每次施放伤害 +2%（上限 +10%）"
 		and XHelpCard.section_title("formula") == "伤害",
 		[e504, e161, e102, XHelpCard.section_title("formula")])
 	XTianqiSkillLevel.ENABLED = was_lv
@@ -667,7 +667,7 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 	var s8029: Array = kv_str.call(c8029.sections[0].kv_rows)
 	_check("step4_yinyang_exact",
 		str(c8029.category_tag.line) == "凡技 · 单体 · 魔法 · 雷电"
-		and s8029 == ["消耗|最大魔法 5%", "等级|3 / 13　　熟练 2 / 6", "极限|每次施放伤害 +2%，上限 +10%", "伤害|魔攻 ×3.27",
+		and s8029 == ["消耗|最大魔法 5%", "等级|3 / 13　　熟练 2 / 6", "极限|每次施放伤害 +2%（上限 +10%）", "伤害|魔攻 ×3.27",
 			"附加|阴阳五雷　3 回合", "|阳五雷蚀　50%　3 回合", "|阴五雷蚀　50%　3 回合", "|回复 40 TP"],
 		[c8029.category_tag.line, s8029])
 	# 4. 19 个「原 mixed、实为单抗性」技能标签核对
@@ -754,7 +754,7 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 				if lbl == "伤害" and (txt.contains("×") or txt.contains("%") or RegEx.create_from_string("\\d").search(txt) != null):
 					has_dmg_val = true
 		var cd_m := re_cd.search(" | ".join(PackedStringArray(parts)))
-		var cd_shown := int(cd_m.get_string(1)) if cd_m != null else XTianqiSkillCategory.ONCE_COOLDOWN if parts.any(func(x): return str(x).begins_with("消耗:") and str(x).contains("每场一次")) else 0
+		var cd_shown := int(cd_m.get_string(1)) if cd_m != null else XTianqiSkillCategory.ONCE_COOLDOWN if parts.any(func(x): return str(x).begins_with("消耗:") and str(x).contains("每场限 1 次")) else 0
 		var cd_probe := XBattler.new()
 		cd_probe.pay_cooldown(rec)
 		if cd_probe.cooldown_left(int(sid)) != cd_shown and int(sid) != 10440:  # 哈基米至圣斩的冷却由小猫剑自己记（满层剑心少 1 回合），卡上单独一行
@@ -961,7 +961,7 @@ func _check_review_fixes(s: XState) -> void:
 	var fk_nick := str(XDB.rec("Actors", 181).get("nickname", ""))
 	var mm_nick := str(XDB.rec("Actors", 182).get("nickname", ""))
 	_check("t898_sweep_fixes_and_titles",
-		s7495.contains("敏捷 +10%") and not s7495.contains("120%")
+		s7495.contains("行动速度 +10%") and not s7495.contains("120%")
 		and s7496.contains("物攻 +10%") and not s7496.contains("120%")
 		and s7498.contains("双抗 +10%") and not s7498.contains("120%")
 		and s7501.contains("暴击伤害 +30%") and not s7501.contains("200%")
@@ -975,11 +975,11 @@ func _check_review_fixes(s: XState) -> void:
 		and s10073_no_actor.contains("每段伤害随双攻、暴击率与熟练提升 · 2 段") and not s10073_no_actor.contains("随暴击率与技能熟练提升") and not s10073_no_actor.contains("×25")
 		and s10483_no_actor.contains("伤害随双攻、暴击率与剑诀进度提升") and s10483_with_actor.contains("伤害随双攻、暴击率与剑诀进度提升") and not s10483_with_actor.contains("约 双攻") and not s10483_with_actor.contains("另受剑诀进度")
 		and s10509.contains("施放「天问三誓之人剑」后进入「三教极元」：元素伤害 +10%，本场战斗内有效") and not s10509.contains("双抗 +20%") and not s10509.contains("元素伤害 +50%")
-		and s10206.contains("双抗最多按七成计算") and not s10206.contains("67%")
+		and s10206.contains("无视目标 10% 双抗（释魂刀自带 30%，不叠加）") and not s10206.contains("67%")
 		and s10069.contains("累计命中 5 段爆发一次") and s7303.contains("倒下自动施放，不耗魔法")
-		and s6027.contains("自身敏捷") and not s6027.contains("自己敏捷")
-		and s3631.contains("自身敏捷") and not s3631.contains("自己敏捷")
-		and s4748.contains("自身敏捷") and not s4748.contains("自己敏捷")
+		and s6027.contains("自身行动速度") and not s6027.contains("自己行动速度")
+		and s3631.contains("自身行动速度") and not s3631.contains("自己行动速度")
+		and s4748.contains("自身行动速度") and not s4748.contains("自己行动速度")
 		and fk_nick == "银翼天空霸主" and mm_nick == "无尽噬龙暴君",
 		{"7495": s7495, "7496": s7496, "7498": s7498, "7501": s7501, "4813": s4813, "4816": s4816, "7854": s7854_no_actor, "10483": s10483_with_actor, "10509": s10509, "6027": s6027, "3631": s3631, "4748": s4748})
 	# T898续＋复核 P3-4／P3-7：风味句进淡色背景行不在附加、超赛1-4完整说明合为一节且「超赛1」不插空格整段可点、风遁 agi<=luk 改低伤短句、动态约数随角色属性更新、启封状态页收口（西游档一字不动）
@@ -1035,17 +1035,17 @@ func _check_review_fixes(s: XState) -> void:
 		and tq_p1_txts.has("魔法类消耗") and not tq_p1_txts.has("魔法消耗") and p1_mp_dim
 		and has_dim_zero and has_dim_100,
 		{"txts": tq_txts.slice(0, 30), "p1": tq_p1_txts, "dim0": has_dim_zero, "dim100": has_dim_100, "p1_mp_dim": p1_mp_dim})
-	# T944 状态弹窗：真受首领每回合 5% 封顶的持续扣血写「对首领每回合至多 5%」且不叠两遍；自损／面板型／元素灼烧不误加
+	# T944 状态弹窗：真受首领每回合 5% 封顶的持续扣血写「对首领每回合上限 5%」且不叠两遍；自损／面板型／元素灼烧不误加
 	var tip_cap_ok := []
 	for sid in [164, 54, 243, 35, 95, 522, 21, 19, 248, 253, 613, 824]:
 		var pd := XTianqiStateTip.popup_data(sid)
 		var eff := str(pd.get("effect", ""))
-		if eff.count("对首领每回合至多 5%") != 1 or eff.contains("首领最多"):
+		if eff.count("对首领每回合上限 5%") != 1 or eff.contains("首领最多"):
 			tip_cap_ok.append([sid, eff])
 	for sid in [481, 2567, 487, 10801]:  # 内裤自损、界王拳自损、骨毒按施加者生命、元素灼烧不封顶
 		var pd2 := XTianqiStateTip.popup_data(sid)
 		var eff2 := str(pd2.get("effect", ""))
-		if eff2.contains("对首领每回合至多") or eff2.contains("首领最多"):
+		if eff2.contains("对首领每回合上限") or eff2.contains("首领最多"):
 			tip_cap_ok.append(["should_not_cap", sid, eff2])
 	var h732 := XTianqiStateTip.extract_hints(XDB.rec("Weapons", 732))
 	_check("t944_state_tip_boss_dot_cap", tip_cap_ok.is_empty() and h732.has(54), {"bad": tip_cap_ok, "h732": h732})
@@ -1089,7 +1089,7 @@ func _check_round4(s: XState) -> void:
 				out.append(str(k.text))
 		return out
 	var k5737: Array = kv.call(5737)
-	_check("r4_once_written_once", "\n".join(k5737).count("每场一次") == 1, k5737)
+	_check("r4_once_written_once", "\n".join(k5737).count("每场限 1 次") == 1, k5737)
 	var k222: Array = kv.call(222)
 	_check("r4_no_crit_written_once", k222.filter(func(t): return t.contains("暴击")) == ["不可暴击"] and not "".join(k222).contains("纯粹伤害"), k222)
 	var bad := []
@@ -1491,13 +1491,13 @@ func _check_t898_tail2(s: XState) -> void:
 	var e1083 := str(XTianqiStateTip.popup_data(1083).get("effect", ""))
 	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
 	var word_ok := mult_leak.is_empty() \
-		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
-		and e53 == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
+		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合上限 5%") \
+		and e53 == "受疗 −40%，下回合 −30%；再次受重伤刷新并加重 10%（上限 −60%）；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
 		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
 		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
 	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})
 	# 3. 折行前上色：W:732 含「邪毒入体」和「最大生命 29%」时，按字符在「最大生命」与「29%」间断开，两段均保留生命红而非白色
-	var sample := "目标附加「邪毒入体」　每回合受到最大生命 29% 持续伤害（对首领每回合至多 5%），受疗 ×0.8，整场战斗"
+	var sample := "目标附加「邪毒入体」　每回合受到最大生命 29% 持续伤害（对首领每回合上限 5%），受疗 ×0.8，整场战斗"
 	var st_sp := XTianqiStateTip.find_spans(sample, [54])
 	var col_sp := XSkinCard._build_state_color_spans(sample, XUiSkin.TEXT, st_sp)
 	var hp_col: Color = XStatText.COLORS["hp"]

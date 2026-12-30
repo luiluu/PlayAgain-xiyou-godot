@@ -4,6 +4,9 @@ extends Node
 ##   从原版运行时原样取 stateDescription／visibleState 算出）；
 ## - 行内容：类别、时长（回合／本回合／常驻／被动常驻／本场战斗／持续生效）、层数、强弱化行；排序同状态格；
 ## - 面板：标题、四个页签的计数、默认「全部」、切页签、搜索、异常卡红边、关闭。
+const RW := preload("res://tests/lib/reword.gd")
+## T1001：怒气统一叫 TP
+const NEW_WORDS := [["怒气再生", "TP 回复"], ["怒气获得倍率", "TP 获取倍率"]]
 var passed := 0
 var total := 0
 
@@ -37,7 +40,7 @@ func _oracle() -> void:
 		var st := XDB.rec("States", int(k))
 		if st.is_empty():
 			continue
-		var want: Array = ref.states[k]
+		var want: Array = RW.fwd(ref.states[k], NEW_WORDS)
 		if XSideStatus.visible_state(st) != bool(want[0]):
 			vis_diff.append([k, want[0]])
 		if bool(want[0]) and XPartyStatusPanel.description(st) != str(want[1]):
@@ -66,16 +69,16 @@ func _panel() -> void:
 	var names: Array = rows.map(func(r): return r.name)
 	check("rows_order", names.slice(0, 2) == ["敏捷弱化", str(XDB.rec("States", 995).name)] and names.has("物攻强化"), names)
 	var buff: Dictionary = rows.filter(func(r): return r.name == "物攻强化")[0]
-	check("buff_row", buff.kind == "增益" and buff.stack == 2 and buff.duration == "3回合" and buff.description == "物攻" + XPartyStatusPanel.pct(a.param_buff_rate(2) - 1.0), buff)
+	check("buff_row", buff.kind == "增益" and buff.stack == 2 and buff.duration == "3 回合" and buff.description == "物攻" + XPartyStatusPanel.pct(a.param_buff_rate(2) - 1.0), buff)
 	var deb: Dictionary = rows[0]
-	check("debuff_row", deb.kind == "异常" and deb.stack == 1 and deb.duration == "1回合", deb)
+	check("debuff_row", deb.kind == "异常" and deb.stack == 1 and deb.duration == "1 回合", deb)
 	check("pct_js", XPartyStatusPanel.pct(0.5) == "+50%" and XPartyStatusPanel.pct(-0.25) == "-25%" and XPartyStatusPanel.pct(0.1234) == "+12.3%" and XPartyStatusPanel.pct(0.0) == "0%")
 	for r in rows:
 		if r.id is int:
 			var st := XDB.rec("States", r.id)
 			var want := "常驻" if str(st.get("note", "")).to_lower().contains("<permanent>") else ("本场战斗" if bool(st.get("removeAtBattleEnd", false)) else "持续生效")
 			if int(st.get("autoRemovalTiming", 0)) > 0:
-				want = "%d回合" % ceili(float(a.state_turns[r.id])) if float(a.state_turns.get(r.id, 0)) > 0 else "本回合"
+				want = "%d 回合" % ceili(float(a.state_turns[r.id])) if float(a.state_turns.get(r.id, 0)) > 0 else "本回合"
 			check("duration_%d" % r.id, r.duration == want, [r.duration, want])
 	# 面板
 	var root := Control.new()
@@ -108,7 +111,7 @@ func _panel() -> void:
 	check("search", p.filtered().all(func(r): return XGearQuery.alias(r.name + " " + r.description).contains("敏捷")) and _cards(p) == p.filtered().size() and _cards(p) >= 1, _cards(p))
 	p._search.text_changed.emit("不存在的字")
 	await get_tree().process_frame
-	check("search_empty", _texts(p).has("没有状态符合当前条件。"))
+	check("search_empty", _texts(p).has("暂无符合条件的状态。"))
 	var closed := [false]
 	p.closed.connect(func(): closed[0] = true)
 	p.close()

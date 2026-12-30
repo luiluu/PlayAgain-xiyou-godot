@@ -192,10 +192,10 @@ func _run() -> void:
 	XEquipment.change(sg, ga, _slot_of(ga, mask), null)  # 脱下放进背包，才轮得到喂入判断
 	var pre := XFabaoFeed.feed(sg, fb, [mask], null, true)
 	var real := XFabaoFeed.feed(sg, fb, [mask], sg.actor(nogift), false)
-	_check("mv_gojo_no_feed", XFabaoFeed.reason(sg, fb, mask) == "本命不能喂入" and int(pre.used) == 0 and int(real.used) == 0
+	_check("mv_gojo_no_feed", XFabaoFeed.reason(sg, fb, mask) == "本命法宝不可喂入" and int(pre.used) == 0 and int(real.used) == 0
 		and sg.gear.any(func(e): return is_same(e, mask)), [XFabaoFeed.reason(sg, fb, mask), pre.used, real.used])
 	J.ENABLED = false
-	_check("mv_gojo_feed_off", XFabaoFeed.reason(sg, fb, mask) != "本命不能喂入", XFabaoFeed.reason(sg, fb, mask))
+	_check("mv_gojo_feed_off", XFabaoFeed.reason(sg, fb, mask) != "本命法宝不可喂入", XFabaoFeed.reason(sg, fb, mask))
 	J.ENABLED = true
 
 	# 旧档：开关关着入队（没绑），摆成已穿／未穿／多件／无实例，开开关读档迁移

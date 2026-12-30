@@ -97,7 +97,7 @@ func _records() -> void:
 		var gc := XTianqiGearCard.build(it)
 		var gc_rows := JSON.stringify(gc.rows)
 		var gc_nums := JSON.stringify(gc.nums)
-		var dr_ok: bool = (not w.has("damage_reduction_pct")) or (gc_nums.contains("所受伤害") and gc_nums.contains("−%d%%" % int(w.damage_reduction_pct)))
+		var dr_ok: bool = (not w.has("damage_reduction_pct")) or (gc_nums.contains("承伤") and gc_nums.contains("−%d%%" % int(w.damage_reduction_pct)))
 		var at_ok: bool = int(w.get("attack_times", 0)) <= 0 or gc_rows.contains("攻击速度 +50%")
 		check("card_v2.%s" % n, gc_rows.contains("「%s」" % str(w.effect_name)) and gc_rows.contains(str(w.effect_text)) and dr_ok and at_ok, [gc.nums, gc.rows])
 	# 封副手的都写「(双手)」，不封的都不写

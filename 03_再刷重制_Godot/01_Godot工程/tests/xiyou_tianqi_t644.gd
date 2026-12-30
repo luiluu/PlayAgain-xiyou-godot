@@ -94,7 +94,7 @@ func _run() -> void:
 	e.hp = e.mhp
 	_check("j9_execute_double", full > 0.0 and is_equal_approx(exe, full * 2.0), [full, exe])
 	var desc9 := _note(9995)
-	_check("j9_card", desc9.contains("物理攻击×75%") and desc9.contains("冷却：6回合") and not desc9.contains("只能用一次") and not desc9.contains("不能动"), desc9)
+	_check("j9_card", desc9.contains("物理攻击×75%") and desc9.contains("冷却：6 回合") and not desc9.contains("每场限 1 次") and not desc9.contains("无法行动"), desc9)
 	xu.recover_all()
 	var logs9: Array = lg.act(xu, j9, e)
 	var hits9 := logs9.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e))
@@ -125,7 +125,7 @@ func _run() -> void:
 	var want_s := (3.0 * toji.atk + 0.01 * toji.mhp) / toji.atk
 	_check("shihun_coef", absf(_ratio(toji, e, 10218) - want_s) < 1e-6, [_ratio(toji, e, 10218), want_s])
 	var nshk := _note(10218)
-	_check("shihun_card", nshk.contains("攻击次数：2") and nshk.contains("冷却：3回合") and nshk.contains("每段 物理攻击×3＋生命上限×1%"), nshk)
+	_check("shihun_card", nshk.contains("攻击次数：2") and nshk.contains("冷却：3 回合") and nshk.contains("每段 物理攻击×3＋生命上限×1%"), nshk)
 	toji.recover_all()
 	var logs_s: Array = lg.act(toji, shk, e)
 	var hits_s := logs_s.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e) and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10218)
@@ -152,11 +152,11 @@ func _run() -> void:
 	e = st[3]
 	var hr := XDB.rec("Skills", 10151)
 	var nhr := str(hr.get("note", ""))
-	_check("mira_no_warmup", not hr.get("meta", {}).has("Warmup") and nhr.contains("准备时间：每次1回合") and not nhr.contains("准备时间：2回合") and nhr.contains("攻击次数：4") and XTianqiSkills.spec(10151).get("prep", {}).get("cast") != null, hr.get("meta", {}).get("Warmup"))
+	_check("mira_no_warmup", not hr.get("meta", {}).has("Warmup") and nhr.contains("准备时间：每次1 回合") and not nhr.contains("准备时间：2回合") and nhr.contains("攻击次数：4") and XTianqiSkills.spec(10151).get("prep", {}).get("cast") != null, hr.get("meta", {}).get("Warmup"))
 	_check("mira_4hits", int(hr.get("yepEffects", 0)) == 4, hr.get("yepEffects"))
 	var want_m := (3.0 * mira.atk + 1.0 * mira.mat) / mira.atk
 	_check("mira_coef", absf(_ratio(mira, e, 10151) - want_m) < 1e-6, [_ratio(mira, e, 10151), want_m])
-	_check("mira_card", nhr.contains("每次施放前先准备1回合") and not nhr.contains("+50%"), nhr)
+	_check("mira_card", nhr.contains("每次施放前须准备 1 回合") and not nhr.contains("+50%"), nhr)
 	# 真回合入口：变黑龙、学会黑日焚界，开战预热没有
 	XState.current.actor_advance[MIRA] = 3  # 三阶才能变黑龙（XMira.dragon 要 rank≥3＋10161）
 	for sk in [10151, 10161]:
@@ -249,7 +249,7 @@ func _run() -> void:
 	var atk1q := XDB.rec("Skills", 1)
 	var got_q := XTianqiSkills.attack1_formula(quan, e, atk1q) / maxf(1e-9, _unit(quan, e, 1))
 	_check("others_attack1_x1", is_equal_approx(got_q, 1.0) and XTianqiSkills.attack1_spec(quan) == XTianqiSkills.ATTACK1_SPEC, got_q)
-	_check("quan_card", _note(9934).contains("每拳 物理攻击×2") and not _note(9934).contains("生命上限"), _note(9934))
+	_check("quan_card", _note(9934).contains("每拳 物理攻击×2") and not _note(9934).contains("最大生命"), _note(9934))
 	lg.end_battle(0)
 
 	# 五、回退

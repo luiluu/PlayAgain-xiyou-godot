@@ -147,7 +147,7 @@ func _table() -> void:
 	_check("table_cards", WHO.keys().all(func(k): return str(ents[k].card) != "" and not str(ents[k].card).contains("\\")))
 	_check("table_line_78", W.NETS.all(func(i): return str(ents.w78.proj[str(i)].line).contains("×%d%%" % int(ents.w78.b1c.mpct))))
 	_check("table_line_80", str(ents.w80.proj["4450"].line).contains("+%d%%" % int(ents.w80.b1c.loan_pct)) and str(ents.w80.card).contains("+%d%%" % int(ents.w80.b1c.taken_pct)))
-	_check("table_line_37", str(ents.w37.card).contains("%d 点" % int(ents.w37.b1c.give_cap)))
+	_check("table_line_37", str(ents.w37.card).contains("上限 %d TP" % int(ents.w37.b1c.give_cap)))
 
 
 # ---- 四人都要过的：关着和没戴逐位相同、别人戴、总开关、西游档、存读档 ----
@@ -359,7 +359,7 @@ func _w37() -> void:
 	var native := _f(a, e0, sk)
 	_on("w37")
 	_check("w37_tp_half", absf(mid / base - 1.09) < 0.005 and absf(full / base - 1.15) < 0.005 and absf(native / base - 1.3) < 0.005, [mid / base, full / base, native / base])
-	_check("w37_text", str(XTianqiWeakAffix.skill_view(sk, a).note).contains("最多 +15%"))
+	_check("w37_text", str(XTianqiWeakAffix.skill_view(sk, a).note).contains("上限 +15%"))
 	# 放完：TP 清零，一半成余气
 	var logs := _go(lg, a, 1098, null, [], 80.0)
 	_check("w37_store", a.tp == 0.0 and W.spare(lg, a) == 40 and XTianqiWeakAffix.badges(lg, a) == ["余气 40"] and _has_text(logs, "余气 40"), [a.tp, W.spare(lg, a), _texts(logs)])
@@ -434,7 +434,7 @@ func _w78() -> void:
 	_check("w78_five_native", e.all(func(t): return _seg(logs, a, 3743, t) == 3) and W.layers(a) == 6, [e.map(func(t): return _seg(logs, a, 3743, t)), W.layers(a)])
 	# 满层：列表里就是单体
 	var sk := _view(lg, a, 3743)
-	_check("w78_view", int(sk.scope) == 1 and str(sk.note).contains("×250%") and str(sk.note).contains("单个敌人") and not str(sk.note).contains("每个敌人每段") and int(XDB.rec("Skills", 3743).scope) == 2, sk.note)
+	_check("w78_view", int(sk.scope) == 1 and str(sk.note).contains("×250%") and str(sk.note).contains("单个敌人") and not str(sk.note).contains("每个敌人每段") and not str(sk.note).contains("缠意每层") and int(XDB.rec("Skills", 3743).scope) == 2, sk.note)
 	_check("w78_view_list", lg.battle_skills(a).any(func(x): return int(x.id) == 3743 and int(x.scope) == 1))
 	_check("w78_coef", absf(_f(a, e[0], sk) / (a.mat * XTianqiSkills.level_scale(a)) - 2.5) < 0.01, _f(a, e[0], sk) / a.mat)
 	var t1 = e[e.size() - 1]

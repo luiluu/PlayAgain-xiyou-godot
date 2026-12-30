@@ -112,7 +112,7 @@ func _run() -> void:
 		and not t4578.contains("赤雨连势") and not t4578.contains("77%"),
 		t4578)
 	_check("tq_armor_4579_clean",
-		t4579.contains("队友被眼罩师祖扣的血，回合结束时还回一半")
+		t4579.contains("队友被眼罩师祖扣除的生命，回合末返还 50%")
 		and not t4579.contains("所有寒冰伤害") and not t4579.contains("本人主动技能伤害"),
 		t4579)
 

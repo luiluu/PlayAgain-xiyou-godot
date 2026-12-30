@@ -379,9 +379,9 @@ static func _ask_offering(host, s: XState, key: String):
 	var can_shards := shards(s) >= cost
 	if not can_shards and weapons.is_empty() and kept == "":
 		return {}
-	var opts := ["不献"]
+	var opts := ["不献祭"]
 	if can_shards:
-		opts.append("献 %d 个印屑，指定第一件的部位" % cost)
+		opts.append("献祭印屑 %d，指定首件部位" % cost)
 	if not weapons.is_empty():
 		opts.append("献祭本印毕业武器（本次毕业武器概率 ×2，必为同类型）")
 	elif kept != "":
@@ -398,7 +398,7 @@ static func _ask_offering(host, s: XState, key: String):
 			return null
 		var labels: Array = weapons.map(func(w): return str(w.name))
 		labels.append("返回")
-		var w: int = await host.show_text_with_choices("", 0, ["献祭哪把？（不可恢复）"], labels, labels.size() - 1)
+		var w: int = await host.show_text_with_choices("", 0, ["选择献祭武器（不可恢复）"], labels, labels.size() - 1)
 		if w < 0 or w >= weapons.size():
 			return null
 		return XTianqiQiyinEquip.weapon_offering(weapons[w])

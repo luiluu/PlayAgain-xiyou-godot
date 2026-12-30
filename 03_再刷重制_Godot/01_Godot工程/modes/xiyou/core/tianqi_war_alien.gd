@@ -133,10 +133,10 @@ static func apply(logic, s: XState, key: String, list: Array) -> bool:
 	var names := PackedStringArray()
 	for e in f.units:
 		names.append("%s（%s·%s）" % [e.original_name(), str(tier_info(str(f.units[e].tier)).name), str(kind_info(str(f.units[e].kind)).name)])
-	_say(f, "战场上燃起了火花：%s。异化怪每行动一次攒一点火花，满 %d 点全体再动。" % ["、".join(names), spark_full(logic)])
+	_say(f, "战场上燃起了火花：%s。异化怪每次行动积 1 点火花，满 %d 点全体再次行动 1 次。" % ["、".join(names), spark_full(logic)])
 	for e in f.units:
 		if str(f.units[e].kind) == "fervor":
-			_say(f, "战意：每被攻击一次叠一层，满 %d 层立刻再动。" % int(kind_info("fervor").full[int(f.units[e].idx)]))
+			_say(f, "战意：每被攻击一次叠一层，满 %d 层再次行动 1 次。" % int(kind_info("fervor").full[int(f.units[e].idx)]))
 			break
 	return true
 
@@ -251,7 +251,7 @@ static func after_action(logic, u) -> Array:
 		if int(r.fervor) >= need:
 			r.fervor = 0
 			again.append(e)
-			_say(f, "%s战意满了：立刻再动！" % e.display_name())
+			_say(f, "%s战意满了：再次行动！" % e.display_name())
 			if int(r.idx) >= 2:
 				_cleanse_one(logic, f, e)  # 战意化形：再动时清掉自己一个减益
 			if int(r.idx) >= 3:
@@ -400,7 +400,7 @@ static func battle_rules(logic) -> Array:
 				if best[1] - best[0] <= 1:
 					o["tone"] = "warn"
 					o["priority"] = 10
-				text = XTianqiBattleRules.tier_tail("每次受击叠 1 层「战意」，满 %d 层立刻再动。" % best[1], idx, "再动时净化 1 个减益。", "再动伤害 ×2。")
+				text = XTianqiBattleRules.tier_tail("每次受击叠 1 层「战意」，满 %d 层再次行动 1 次。" % best[1], idx, "再动时净化 1 个减益。", "再动伤害 ×2。")
 			"commander":
 				o["counter"] = "敌方 +%s" % XTianqiBattleRules.pct(float(ki.buff[idx]))
 				text = XTianqiBattleRules.tier_tail("在场时敌方全体属性 +%s，每回合额外行动 %d 次。" % [XTianqiBattleRules.pct(float(ki.buff[idx])), int(ki.extra[idx])],
@@ -410,7 +410,7 @@ static func battle_rules(logic) -> Array:
 			"pyro":
 				var n := int(data().sparks.per_action) + int(ki.get("spark_extra", 1))
 				o["counter"] = "火花 +%d" % n
-				text = XTianqiBattleRules.tier_tail("每次行动额外积攒 %d 点火花。" % n, idx, "满火花时额外再动。", "满火花时触发全体轰炸。")
+				text = XTianqiBattleRules.tier_tail("每次行动额外积蓄 %d 点火花。" % n, idx, "满火花时额外再动。", "满火花时触发全体轰炸。")
 				if idx >= 3:
 					o["tone"] = "warn"
 		out.append(XTianqiBattleRules.entry("alien:war:" + str(kind), "alien", str(ki.get("name", kind)), text, o))

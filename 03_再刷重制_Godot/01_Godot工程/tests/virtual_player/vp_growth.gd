@@ -1409,7 +1409,7 @@ static func secrets(st: XState, host: Node) -> Array:
 				var weak_sid := int(act[0])
 				if float(bk.score) <= _secret_skill_score(weak_sid) + 5.0:
 					continue
-				var cost := XTianqiSecrets.seal_cost(st, a)
+				var cost := XTianqiSecrets.seal_cost(st)
 				if int(st.gold) < cost:
 					continue
 				var sres := XTianqiSecrets.seal(st, a, weak_sid)

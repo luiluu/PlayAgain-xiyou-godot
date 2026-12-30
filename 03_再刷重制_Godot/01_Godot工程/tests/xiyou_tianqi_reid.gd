@@ -729,7 +729,7 @@ func _sword_fabao() -> void:
 	if not other is Dictionary:
 		check("fb_other", false, s.party)
 		return
-	check("fb_not_food", XFabaoFeed.reason(s, other, sw) == "本命不能喂入" and int(XFabaoFeed.feed(s, other, [sw], null, true).used) == 0, XFabaoFeed.reason(s, other, sw))
+	check("fb_not_food", XFabaoFeed.reason(s, other, sw) == "本命法宝不可喂入" and int(XFabaoFeed.feed(s, other, [sw], null, true).used) == 0, XFabaoFeed.reason(s, other, sw))
 	check("fb_not_sold", J.is_benming(s, sw) and XSafeSell.reason(s, sw) == "本命" and not XItemMarks.can_sell(sw), XSafeSell.reason(s, sw))
 	XEquipment.change(s, a, slot, sw)
 	# 读档两次：等级、经验都在，只有一件；队里重新入队也不多给

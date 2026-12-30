@@ -88,8 +88,8 @@ static func suit_lines(suit_id: int) -> Array:
 		return []
 	return [
 		{"req": 2, "text": "普通掉落率 +%d%%（仅出战角色生效，不含活动坐骑）" % roundi(float(DROP_BONUS[2]) * 100.0)},
-		{"req": 4, "text": "全属性 +%d%%；普通掉落率提升至 +%d%%；击败首领额外判定一次掉落（不含活动坐骑）" % [roundi((PARAM_RATE_4 - 1.0) * 100.0), roundi(float(DROP_BONUS[4]) * 100.0)]},
-		{"req": 6, "text": "全属性额外 +%d%%；掉落装备有 %d%% 几率品质提升一档（最高至不朽）" % [roundi((PARAM_RATE_6 - 1.0) * 100.0), roundi(UPLIFT_CHANCE * 100.0)]},
+		{"req": 4, "text": "全属性 +%d%%；普通掉落率提升至 +%d%%；击败首领额外判定 1 次掉落（不含活动坐骑）" % [roundi((PARAM_RATE_4 - 1.0) * 100.0), roundi(float(DROP_BONUS[4]) * 100.0)]},
+		{"req": 6, "text": "全属性额外 +%d%%；掉落装备 %d%% 概率品质提升 1 阶（上限不朽）" % [roundi((PARAM_RATE_6 - 1.0) * 100.0), roundi(UPLIFT_CHANCE * 100.0)]},
 	]
 
 
@@ -110,7 +110,7 @@ static func suit_note_view(obj: Dictionary) -> Dictionary:
 	var rows := suit_lines(SUIT_ID)
 	rows.reverse()  # APs 每条插在同一位置（后插的在前），倒着追加，显示才是 2→4→6 件
 	for row in rows:
-		lines.append("<pos=APs text=\\c[3]套装：%s（%d件）%s size=18 color=rgba(255,255,255,1) line=false align=0>" % [SUIT_NAME, int(row.req), str(row.text)])
+		lines.append("<pos=APs text=\\c[3]套装：%s（%d 件）%s size=18 color=rgba(255,255,255,1) line=false align=0>" % [SUIT_NAME, int(row.req), str(row.text)])
 	var o := obj.duplicate()
 	o["note"] = "\n".join(lines)
 	return o
@@ -307,7 +307,7 @@ static func commit(logic, r: Dictionary) -> void:
 	var wine := int(m.wine)
 	if wine > 0:
 		XXmas.add_wine(s, wine)
-		logic.victory_texts.append("获得%s×%d" % [XXmas.CURRENCY_NAME, wine])
+		logic.victory_texts.append("获得 %s ×%d" % [XXmas.CURRENCY_NAME, wine])
 	var kept := {}  # 结算里还在的坐骑项（被别处清掉的不发）
 	for d in r.get("drops", []):
 		if d is Dictionary and bool(d.get("xmas_mount", false)):

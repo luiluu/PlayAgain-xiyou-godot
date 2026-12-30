@@ -557,10 +557,10 @@ static func acquisition_notice() -> void:
 
 ## ---- 出战限制（D.enforceParty／canDeploy，参照 mv_oracle/super_deploy_probe.cjs） ----
 const DEPLOY_NOTICE := "超强者仅限地狱及以上难度出战，已移至替补。"
-const TIANQI_DEPLOY_NOTICE := "本难度同一场最多上阵 %d 名超强者，多的已移出出战栏。"
+const TIANQI_DEPLOY_NOTICE := "本难度单场限上阵 %d 名超强者，多的已移出出战栏。"
 ## D57／D77（XTianqi.HELPER_RULES）：助力位不许放超强者的档清出助力位；证道上场多出的超强者挪进助力位
 const TIANQI_HELPER_NOTICE := "本难度助力位不能放超强者，已移出出战栏。"
-const TIANQI_TO_HELPER_NOTICE := "本难度同一场最多上阵 %d 名超强者，多的已移至助力位。"
+const TIANQI_TO_HELPER_NOTICE := "本难度单场限上阵 %d 名超强者，多的已移至助力位。"
 ## deploymentNotice：清出过超强者的那份 XState（只在内存，不进存档）；回地图／开整队页时弹一次
 static var _deploy_notice: WeakRef = null
 ## 那次清理要弹的话（HELPER_RULES 下按清理种类拼好；空＝照旧按难度选一句）

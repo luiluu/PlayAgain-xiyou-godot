@@ -619,7 +619,7 @@ func _reward_doors(tag: String, s: XState) -> void:
 	for e in list:
 		var n := "%s_%s" % [tag, e.name]
 		var here := func(): return s.gear.any(func(g): return is_same(g, e))
-		_check("feed_line_" + n, XFabaoFeed.reason(s, fabao, e) == "任务奖励不能喂入", XFabaoFeed.reason(s, fabao, e))
+		_check("feed_line_" + n, XFabaoFeed.reason(s, fabao, e) == "任务奖励不可喂入", XFabaoFeed.reason(s, fabao, e))
 		_check("feed_" + n, XFabaoFeed.feed(s, fabao, [e]).used == 0 and here.call())
 		_check("feed_list_" + n, not range(XFabaoFeed.GRADE_EXP.size()).any(func(g): return XFabaoFeed.eligible(s, fabao, g).any(func(x): return is_same(x, e))))
 		if not here.call():

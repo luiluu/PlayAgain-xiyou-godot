@@ -50,7 +50,7 @@ class TermScanTests(unittest.TestCase):
             self.assertIn((2, rule), got, code)
 
     def test_t979_old_terms_only_in_tianqi_files(self):
-        for word, rule in [('攻击次数 +1', '攻击次数'), ('技能再次释放 +5%', '再释放'), ('再释放', '再释放'), ('攻速 +10%', '攻速'), ('最大法力 +5%', '最大法力')]:
+        for word, rule in [('攻击次数 +1', '攻击次数'), ('技能再次释放 +5%', '再释放'), ('再释放', '再释放'), ('攻速 +10%', '攻速'), ('最大法力 +5%', '最大法力'), ('每多打一套', '多打一套'), ('给技能', '给技能'), ('至多 +5%', '至多'), ('至多 −15%', '至多'), ('立刻再动', '立刻再动'), ('不吃增伤', '不吃增伤'), ('存活至战终', '存活至'), ('对它伤害', '对它'), ('回蓝', '回蓝'), ('被盯上', '盯上')]:
             code = f'func f():\n\tvar s := "{word}"\n'
             self.assertIn((2, rule), scan_gd(code, 'modes/xiyou/core/tianqi_sample.gd'), word)
             self.assertIn((2, rule), scan_gd(code, 'modes/xiyou/ui/skin/sample.gd'), word)

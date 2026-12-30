@@ -969,13 +969,13 @@ static func _pick_free(host, s: XState, tiers: Array, head: String) -> int:
 		var have := tiers.filter(func(t): return not draw_pool(s, [t]).is_empty())
 		var opts := have.duplicate()
 		opts.append("稍后再选")
-		var t: int = await host.show_text_with_choices("", 0, _line(head + "这一次你可以自己挑。"), opts, opts.size() - 1)
+		var t: int = await host.show_text_with_choices("", 0, _line(head + "本次可自选 1 名伙伴。"), opts, opts.size() - 1)
 		if t < 0 or t >= have.size():
 			return 0
 		var pool := draw_pool(s, [have[t]])
 		var names := pool.map(func(id): return _actor_label(int(id)))
 		names.append("返回")
-		var i: int = await host.show_text_with_choices("", 0, _line("想要哪一位？"), names, names.size() - 1)
+		var i: int = await host.show_text_with_choices("", 0, _line("选择伙伴"), names, names.size() - 1)
 		if i >= 0 and i < pool.size():
 			return int(pool[i])
 	return 0
@@ -994,10 +994,10 @@ const LINE_FLOOR := 5
 ## 四条线（骑士与原身 Kyo 已定；卡面文字原照设计稿 v0.4 第 2.2 节，Kyo 11-13 改写：本线特点＋传闻（骑士来历，取四线设计稿第 4 节各线一句话）；test 键沿用，内容是传闻）
 const LINES := [
 	{"key": "war", "name": "战争", "knight": "莉co", "pick": "「烟火大会，开始啦！」",
-		"change": "「火花」异化怪每次行动积攒火花，积满时全体再动一轮。", "test": "她把战场当成烟火大会。\n一旦点燃，便不再停歇。",
+		"change": "「火花」异化怪每次行动积蓄火花，积满时全体再动一轮。", "test": "她把战场当成烟火大会。\n一旦点燃，便不再停歇。",
 		"guide": "这个……会让敌人一直动。很吵。"},
 	{"key": "death", "name": "死亡", "knight": "勇者", "pick": "「现在一切结束了。」",
-		"change": "「死期」每回合宣判一人，回合结束时，此人必死。", "test": "做了十几年替身，仍未转正。\n如今，他来收尾。",
+		"change": "「死期」每回合宣判一人，回合末此人必死。", "test": "做了十几年替身，仍未转正。\n如今，他来收尾。",
 		"guide": "这个……会有人突然死掉。你看得见是谁。"},
 	{"key": "plague", "name": "瘟疫", "knight": "混子", "pick": "「不服来打我。」",
 		"change": "「病灶」我方不断染上减益，越积越虚弱，积满时爆发。", "test": "他最爱说「不服来打我」。\n后来，这句话成了一种病。",

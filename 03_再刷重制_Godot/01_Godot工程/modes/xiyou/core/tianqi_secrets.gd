@@ -11,7 +11,7 @@ extends RefCounted
 ##   角色自带/职业/进阶被动、27 本 Boss 血脉（D274④）、58 张外观变身卡（6801~6858）、种族技能、万灵增元丹被动。
 ## - 元素转换书：首次学占 1 格；当前生效格里已有另一门转换书时原地替换，不要求先空出新格。
 ## - 花场钱封印：腾出 1 格、不退书、被动立即失效（_skill_records 滤掉已封，不删 skill_ids）；封印记录在 flags.tianqi.secrets。
-## - 老存档迁移／换低难度超量封印：读档后（或调 enforce_caps）若某角色生效占格秘籍超出当前难度上限，不没收，超出部分自动移入已封并授予该角色首次免费自选生效格（free_pick）。
+## - 老存档迁移／换低难度超量封印：读档后（或调 enforce_caps）若某角色生效占格秘籍超出当前难度上限，不没收，超出部分自动移入已封。
 ## - 回退开关：ENABLED = false 完整回退到旧临时截断；DIFFICULTY_BONUS = false 回退到固定 6/4/3；西游档（XTianqi.active == false）零变化、零存档字段。
 ##
 ## 玩家可见文字（待小A/cc Sonnet 审）全部集中在本模块 ui_* / learn_reason / seal / unseal 中，
@@ -669,7 +669,7 @@ static func fill(d: Dictionary) -> void:
 	for k in actors.keys():
 		var row = actors[k]
 		if not (row is Dictionary):
-			actors[k] = {"sealed": [], "free_pick": false, "migrated": false}
+			actors[k] = {"sealed": []}
 			continue
 		var clean: Array[int] = []
 		for sid in _sealed_values(row.get("sealed", [])):
@@ -678,8 +678,6 @@ static func fill(d: Dictionary) -> void:
 				clean.append(id)
 		clean.sort()
 		row["sealed"] = clean
-		row["free_pick"] = bool(row.get("free_pick", false))
-		row["migrated"] = bool(row.get("migrated", false))
 		if row.has("xinfa"):
 			var xf_raw = row.get("xinfa")
 			var xf_clean := {}
@@ -759,7 +757,7 @@ static func _write_actor(s: XState, actor_id: int) -> Dictionary:
 	var actors: Dictionary = sec["actors"]
 	var key := str(actor_id)
 	if not (actors.get(key) is Dictionary):
-		actors[key] = {"sealed": [], "free_pick": false, "migrated": false}
+		actors[key] = {"sealed": []}
 	# T956 返修 4（P3-5）：写之前把脏封印表规整成干净数组（不是数组＝空表）
 	actors[key]["sealed"] = _sealed_values(actors[key].get("sealed", []))
 	return actors[key]
@@ -834,15 +832,6 @@ static func used_slots(a, s: XState = null) -> int:
 	if not on(s):
 		return 0
 	return active_ids(a, s).size()
-
-
-static func has_free_pick(a, s: XState = null) -> bool:
-	if not on(s) or not (a is XActor):
-		return false
-	if s == null:
-		s = XState.current
-	var row := _peek_actor(s, a.actor_id)
-	return bool(row.get("free_pick", false)) and not sealed_ids(a, s).is_empty()
 
 
 ## 当前生效格里已装备的元素转换书技能 ID（没有为 0）
@@ -1063,15 +1052,13 @@ static func item_effective(a, item: Dictionary, s: XState = null) -> int:
 	return 1 if item_learn_reason(a, item, s).is_empty() else 0
 
 
-# ---- 封印、启封与免费自选 ----
+# ---- 封印、启封 ----
 
-static func seal_cost(s: XState, a = null) -> int:
+static func seal_cost(s: XState) -> int:
 	if not on(s):
 		return 0
 	if s == null:
 		s = XState.current
-	if a is XActor and has_free_pick(a, s):
-		return 0
 	var rules: Dictionary = data().get("rules", {})
 	var units := float(rules.get("seal_field_units", 5))
 	if XTianqiMoney.on(s):
@@ -1088,7 +1075,7 @@ static func seal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 		return {"ok": false, "reason": "非秘籍技能"}
 	if is_sealed(a, skill_id, s):
 		return {"ok": false, "reason": "已封印"}
-	var cost := seal_cost(s, a)
+	var cost := seal_cost(s)
 	if cost > 0 and s.gold < cost:
 		return {"ok": false, "reason": "精魂不足（需 %s）" % XMenu._group(cost), "cost": cost}
 	if cost > 0:
@@ -1099,7 +1086,7 @@ static func seal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 		arr.append(skill_id)
 		arr.sort()
 	_refresh_actor(a)
-	return {"ok": true, "cost": cost, "free": cost == 0}
+	return {"ok": true, "cost": cost}
 
 
 static func unseal(s: XState, a: XActor, skill_id: int) -> Dictionary:
@@ -1142,38 +1129,6 @@ static func unseal(s: XState, a: XActor, skill_id: int) -> Dictionary:
 	return {"ok": true, "replaced": replaced if replaced > 0 else replaced_lower}
 
 
-static func finish_free_pick(s: XState, a: XActor) -> void:
-	if not on(s) or a == null:
-		return
-	if s == null:
-		s = XState.current
-	var sec = XTianqiSave.peek(s, SECTION)
-	if not (sec is Dictionary):
-		return
-	var actors = sec.get("actors")
-	if not (actors is Dictionary):
-		return
-	var row = actors.get(str(a.actor_id))
-	if row is Dictionary:
-		row["free_pick"] = false
-
-
-## 进入战斗时自动结束全员旧存档免费封印期（不能囤着跨场永久免单；T446 P2-1）
-static func on_battle_start(s: XState) -> void:
-	if not on(s) or s == null:
-		return
-	var sec = XTianqiSave.peek(s, SECTION)
-	if not (sec is Dictionary):
-		return
-	var actors = sec.get("actors")
-	if not (actors is Dictionary):
-		return
-	for k in actors.keys():
-		var row = actors[k]
-		if row is Dictionary and bool(row.get("free_pick", false)):
-			row["free_pick"] = false
-
-
 static func _refresh_actor(a: XActor) -> void:
 	a.read_touch()
 	a.param_mark_dirty()
@@ -1181,7 +1136,7 @@ static func _refresh_actor(a: XActor) -> void:
 	a.refresh_resources()
 
 
-## 按当前存档格数上限收敛全员超格秘籍（老存档迁移与换到低难度共用：不没收、多出的自动进已封，首次迁移授予免费封印期）
+## 按当前存档格数上限收敛全员超格秘籍（不没收、多出的自动进已封）
 static func enforce_caps(s: XState) -> void:
 	if not on(s) or s == null:
 		return
@@ -1201,10 +1156,6 @@ static func enforce_caps(s: XState) -> void:
 			if not sealed.has(sid):
 				sealed.append(sid)
 		sealed.sort()
-		# 首次迁移才授予免费封印期，避免后续再次超格或反复读档重复赠送（T446 P2-1）
-		if not bool(row.get("migrated", false)):
-			row["migrated"] = true
-			row["free_pick"] = true
 		_refresh_actor(a)
 
 
@@ -1236,7 +1187,7 @@ static func migrate_after_load(s: XState) -> void:
 		for a in s.actors.values():
 			if a is XActor:
 				_dedup_actor_schools(a, s)
-	# 2) 检查每名角色是否超格（老存档迁移或换低难度均走同一套超量封印，不丢书）
+	# 2) 检查每名角色是否超格（超出的收进已封，不丢书）
 	enforce_caps(s)
 
 
@@ -1278,7 +1229,7 @@ static func is_entry_manageable(a: XActor, sk: Dictionary, s: XState = null) -> 
 	return sid > 0 and a.skill_ids.has(sid) and occupies_slot(sid)
 
 
-## 状态栏／列表顶标题用的秘籍格概要（如「秘籍格 3 / 6」「秘籍格 5 / 5（炼狱 +2，已封 1）」或「秘籍格 3 / 3（已封 2） · 旧档补偿：免费封印中」）
+## 状态栏／列表顶标题用的秘籍格概要（如「秘籍格 3 / 6」「秘籍格 5 / 5（炼狱 +2，已封 1）」或「秘籍格 3 / 3（已封 2）」）
 static func ui_slot_text(a: XActor, s: XState = null) -> String:
 	if not on(s) or a == null:
 		return ""
@@ -1287,9 +1238,8 @@ static func ui_slot_text(a: XActor, s: XState = null) -> String:
 	var used := used_slots(a, s)
 	var cap := limit(a, s)
 	var sn := sealed_ids(a, s).size()
-	var free := has_free_pick(a, s)
 	var bonus := difficulty_bonus(s)
-	var dname := difficulty_name(s) if (bonus > 0 and not free) else ""
+	var dname := difficulty_name(s) if bonus > 0 else ""
 	var base := "秘籍格 %d / %d" % [used, cap]
 	var notes: Array[String] = []
 	if bonus > 0 and dname != "":
@@ -1298,8 +1248,6 @@ static func ui_slot_text(a: XActor, s: XState = null) -> String:
 		notes.append("已封 %d" % sn)
 	if not notes.is_empty():
 		base += "（%s）" % "，".join(notes)
-	if free:
-		base += " · 旧档补偿：免费封印中"
 	return base
 
 
@@ -1335,7 +1283,7 @@ static func ui_accept_hint(a: XActor, sk: Dictionary, s: XState = null) -> Strin
 		return ""
 	if is_entry_sealed(sk):
 		return "启封"
-	return "免费封印" if has_free_pick(a, s) else "封印"
+	return "封印"
 
 
 ## 详情牌按钮与副标题补充（供新皮肤 skin_skill_page.gd 用）
@@ -1344,7 +1292,6 @@ static func ui_card_actions(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 		return {}
 	if s == null:
 		s = XState.current
-	var free := has_free_pick(a, s)
 	var btns: Array = []
 	var tag := ""
 	if is_entry_sealed(sk):
@@ -1353,19 +1300,14 @@ static func ui_card_actions(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 		tag = "秘籍格 %d / %d" % [used_slots(a, s), limit(a, s)]
 		btns.append({"text": "启封秘籍", "action": "unseal", "disabled": not can_up})
 	else:
-		var cost := seal_cost(s, a)
+		var cost := seal_cost(s)
 		var bonus := difficulty_bonus(s)
 		var dname := difficulty_name(s) if bonus > 0 else ""
 		if bonus > 0 and dname != "":
 			tag = "秘籍格 %d / %d（%s +%d）" % [used_slots(a, s), limit(a, s), dname, bonus]
 		else:
 			tag = "秘籍格 %d / %d" % [used_slots(a, s), limit(a, s)]
-		if cost == 0:
-			btns.append({"text": "免费封印", "action": "seal", "disabled": false})
-		else:
-			btns.append({"text": "封印（%s 精魂）" % XMenu._group(cost), "action": "seal", "disabled": s.gold < cost})
-	if free:
-		btns.append({"text": "结束免费期", "action": "finish_free", "disabled": false})
+		btns.append({"text": "封印（%s 精魂）" % XMenu._group(cost), "action": "seal", "disabled": s.gold < cost})
 	return {"tag": tag, "buttons": btns}
 
 
@@ -1382,7 +1324,6 @@ static func ui_confirm_spec(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 	var nm := str(sk.get("name", ""))
 	var qnm := _quote_name(nm)
 	var sid := int(sk.get("id", 0))
-	var free := has_free_pick(a, s)
 	if is_entry_sealed(sk):
 		var old_conv := active_conversion_id(a, s) if is_conversion_skill(sid) else 0
 		var body := ""
@@ -1396,21 +1337,12 @@ static func ui_confirm_spec(s: XState, a: XActor, sk: Dictionary) -> Dictionary:
 		else:
 			body = "占 1 秘籍格（%d / %d），即刻生效。" % [used_slots(a, s), limit(a, s)]
 		var buttons: Array = [{"text": "确认启封", "disabled": not can_up, "action": "unseal"}]
-		if free:
-			buttons.append({"text": "结束免费期", "disabled": false, "action": "finish_free"})
 		buttons.append({"text": "取消", "disabled": false, "action": "cancel"})
 		return {"title": "启封%s？" % qnm, "body": body, "danger": false, "buttons": buttons, "skill_id": sid}
-	var cost := seal_cost(s, a)
-	var body2 := ""
-	var can_seal := true
-	if cost == 0:
-		body2 = "旧存档超格补偿期间本次封印不收费。封印后被动立即失效，腾出 1 个秘籍格（书本不退还，可在已封列表重新启封）。点「结束免费期」、改完离开技能页或进入下一场战斗后免费期自动结束，之后封印要花精魂。"
-	else:
-		can_seal = s.gold >= cost
-		body2 = "封印后被动立即失效，腾出 1 个秘籍格，书本不退还。需花费 %s 精魂（当前 %s）。" % [XMenu._group(cost), XMenu._group(s.gold)]
+	var cost := seal_cost(s)
+	var can_seal := s.gold >= cost
+	var body2 := "封印后被动立即失效，腾出 1 个秘籍格，书本不退还。需花费 %s 精魂（当前 %s）。" % [XMenu._group(cost), XMenu._group(s.gold)]
 	var buttons2: Array = [{"text": "确认封印", "disabled": not can_seal, "action": "seal"}]
-	if free:
-		buttons2.append({"text": "结束免费期", "disabled": false, "action": "finish_free"})
 	buttons2.append({"text": "取消", "disabled": false, "action": "cancel"})
 	return {"title": "封印%s？" % qnm, "body": body2, "danger": true, "buttons": buttons2, "skill_id": sid}
 
@@ -1431,28 +1363,19 @@ static func ui_action_toast(action: String, sk_name: String, res: Dictionary) ->
 	var qnm := _quote_name(sk_name)
 	match action:
 		"seal":
-			if bool(res.get("free", false)):
-				return "已免费封印%s，腾出 1 个秘籍格" % qnm
 			return "已封印%s（消耗 %s 精魂），腾出 1 个秘籍格" % [qnm, XMenu._group(int(res.get("cost", 0)))]
 		"unseal":
 			return "已启封%s，被动已生效" % qnm
-		"finish_free":
-			return "已结束旧存档免费封印期，后续封印将收取精魂"
 	return ""
 
 
-## 技能页执行封印／启封／完成自选（含音效与提示，成功返回 true；关着或西游档恒返回 false）
+## 技能页执行封印／启封（含音效与提示，成功返回 true；关着或西游档恒返回 false）
 static func ui_exec_action(s: XState, a: XActor, action: String, skill_id: int) -> bool:
 	if not on(s):
 		return false
 	if s == null:
 		s = XState.current
 	var sk_name := str(XDB.rec("Skills", skill_id).get("name", "")) if skill_id > 0 else ""
-	if action == "finish_free":
-		finish_free_pick(s, a)
-		XSound.system(1)
-		XToast.show_text(ui_action_toast("finish_free", sk_name, {"ok": true}), true)
-		return true
 	var res := seal(s, a, skill_id) if action == "seal" else unseal(s, a, skill_id)
 	if not bool(res.get("ok", false)):
 		XSound.system(3)
@@ -2066,7 +1989,7 @@ static func _build_skill_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 		lines.append("<%s>" % str(tg))
 	var eff := str(sp.get("effect_text", ""))
 	if eff != "":
-		lines.append("<pos=APs text=\\c[1]效果:%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
+		lines.append("<pos=APs text=\\c[1]效果：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
 	var obtain := str(sp.get("obtain_text", ""))
 	if obtain != "":
 		lines.append("<pos=APs text=\\c[1]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % obtain)
@@ -2097,9 +2020,9 @@ static func _build_item_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 	if is_banned:
 		lines.append("<pos=APs text=\\c[2]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
 	else:
-		lines.append("<pos=APs text=\\c[1]用法:使用后学会秘籍%s size=18 color=rgba(255,255,255,1) line=false align=0>" % _quote_name(sk_nm))
+		lines.append("<pos=APs text=\\c[1]用法：使用后习得秘籍%s size=18 color=rgba(255,255,255,1) line=false align=0>" % _quote_name(sk_nm))
 		if eff != "":
-			lines.append("<pos=APs text=\\c[1]效果:%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
+			lines.append("<pos=APs text=\\c[1]效果：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff)
 		var obtain := str(sp.get("obtain_text", ""))
 		if obtain != "":
 			lines.append("<pos=APs text=\\c[1]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % obtain)
@@ -2122,7 +2045,7 @@ static func _build_state_view(base: Dictionary, sp: Dictionary) -> Dictionary:
 		traits.append({"code": 21, "dataId": i, "value": rate})
 	out["traits"] = traits
 	var fd := int(sp.get("final_dmg_pct", 8))
-	var sn := str(sp.get("state_note", "全属性+%d%%，伤害+%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
+	var sn := str(sp.get("state_note", "全属性 +%d%%，伤害 +%d%%" % [int(sp.get("stat_rate_pct", 5)), fd]))
 	var note := "<BuffType:祝福>\n<StateNote>\n%s\n</StateNote>\n<passiveHarmRi:%d>" % [sn, fd]
 	out["note"] = note
 	out["meta"] = XTianqiSkills.parse_meta(note)
@@ -2295,7 +2218,7 @@ static func ev54_breaker_menu(s: XState) -> Array:
 		return []
 	var cands := XTianqiBreaker.upgrade_candidates(s)
 	var out := [
-		["铸造试锋胚（65级·传说）", ["craft"]],
+		["铸造试锋胚（65 级·传说）", ["craft"]],
 		["破印升阶（持有 %d 件试锋胚）" % cands.size(), ["upgrade"]],
 	]
 	if XTianqiBreaker.REFINE:
@@ -2453,11 +2376,11 @@ static func _run_ev54_breaker_craft(host, s: XState, face: String, face_idx: int
 		while true:
 			var wlabels := ws.map(func(w): return "%s（%s）" % [str(w.name), _breaker_wtype_name(int(w.wtype))])
 			wlabels.append("返回")
-			var wp: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>【%s】择一兵器铸造试锋胚（65级传说，5随机词条／1槽吸取）。" % [speaker, XTianqiBreaker.direction_name(dp + 1)]], wlabels, wlabels.size() - 1)
+			var wp: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>【%s】择一兵器铸造试锋胚（65级传说，5 条随机词条／1槽吸取）。" % [speaker, XTianqiBreaker.direction_name(dp + 1)]], wlabels, wlabels.size() - 1)
 			if wp < 0 or wp >= ws.size():
 				break
 			var w: Dictionary = ws[wp]
-			var info := "\\n<%s>试锋·%s（%s｜65级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
+			var info := "\\n<%s>试锋·%s（%s｜65 级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
 			var cf: int = await host.show_text_with_choices(face, face_idx, [info], ["确认铸造", "返回"], 1)
 			if cf == 0:
 				var res := XTianqiBreaker.craft_trial(s, str(w.key))
@@ -2487,7 +2410,7 @@ static func _run_ev54_breaker_upgrade(host, s: XState, face: String, face_idx: i
 			return
 		var it: Dictionary = cands[pick].item
 		var w := XTianqiBreaker.weapon(str(XTianqiBreaker.mark_of(it).get("key", "")))
-		var preview := "\\n<%s>【%s】→【%s】（75级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
+		var preview := "\\n<%s>【%s】→【%s】（75 级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
 		var cf: int = await host.show_text_with_choices(face, face_idx, [preview], ["确认破印升阶", "返回"], 1)
 		if cf == 0:
 			var res := XTianqiBreaker.upgrade(s, it)

@@ -504,8 +504,8 @@ func _test_5_help_and_forge() -> void:
 		and not XTianqiGear.floor_locked("heartsteel_stage", 0)
 		and XTianqiGear.floor_locked("heartsteel_stage", 1)
 		and not str(r0[0]).contains(XTianqiGear.CAP_TEXT) and str(r0[1]).contains("升阶还需")
-		and not str(r1[0]).contains(XTianqiGear.CAP_TEXT) and str(r1[1]) == "进度：达到更高楼层可解锁生效阶数，已攒层数会保留"
-		and not str(rb1[0]).contains(XTianqiGear.CAP_TEXT) and str(rb1[1]) == "进度：达到更高楼层可解锁生效阶数，已攒层数会保留"
+		and not str(r1[0]).contains(XTianqiGear.CAP_TEXT) and str(r1[1]) == "进度：更高楼层解锁生效阶数，已累计层数保留"
+		and not str(rb1[0]).contains(XTianqiGear.CAP_TEXT) and str(rb1[1]) == "进度：更高楼层解锁生效阶数，已累计层数保留"
 		and not (r1 + rb1).any(func(x): return str(x).contains("已达上限")),
 		[r0.slice(0, 2), r1.slice(0, 2), rb1.slice(0, 2)])
 	# 表上限 10 阶且楼层放开（30 层）才写「已达上限」；15 层只放开 5 阶时 15 阶也是楼层夹阶
@@ -516,7 +516,7 @@ func _test_5_help_and_forge() -> void:
 	s.set_variable(20, 30)
 	var r15_top := XGrowthHelp.heart_rows(h15)
 	_check("t5_floor_lock_vs_table_cap",
-		not str(r15_low[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_low[1]).contains("达到更高楼层")
+		not str(r15_low[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_low[1]).contains("更高楼层解锁")
 		and str(r15_top[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_top[1]).contains("已达上限")
 		and not XTianqiGear.floor_locked("heartsteel_stage", 15),
 		[r15_low.slice(0, 2), r15_top.slice(0, 2)])
@@ -656,6 +656,6 @@ func _test_7_help_rewrite_idempotent() -> void:
 		and x_idmg.size() == 1 and str(x_idmg[0]).begins_with("伤害：[700＋")
 		and x_tpierce == ["效果：物防穿透18%"] and x_ipierce == ["效果：物防穿透18%"]
 		and x_iprog.size() == 2 and x_iprog.all(func(x): return str(x).contains("升阶还需"))
-		and not all_x.any(func(x): return str(x).contains("随常态") or str(x).contains("无视目标") or str(x).contains("达到更高楼层")),
+		and not all_x.any(func(x): return str(x).contains("随常态") or str(x).contains("无视目标") or str(x).contains("更高楼层解锁")),
 		[x_tdmg, x_tpierce, x_idmg, x_iprog, x_ipierce])
 	XDB._tables.erase("Armors")  # 别把天启篇 describe 过的表留给后面的用例

@@ -30,14 +30,14 @@
    "plague_stack": "命中叠「疫」：每次命中 per_hit 层，每回合受到攻击者物攻 atk_pct% 的伤害，最多 max_stacks 层，持续 turns 回合",
    "plague_can_crit": "「疫」层伤害可以暴击",
    "extra_hits": "普攻攻击速度 +value×100%",
-   "combo_hit_ramp_pct": "普攻每多打一套，后续伤害 +value%",
+   "combo_hit_ramp_pct": "普攻每多 1 次，后续伤害 +value%",
    "overflow_hits_redirect": "击倒敌人时，把这次行动剩下的段转给另一个敌人",
    "single_action_dmg_pct": "本回合只出手一次时，这一次伤害 +value%",
    "ignore_def_pct": "这一击无视目标 value% 的防御",
    "execute_ramp": "目标每损失 per_lost_pct% 生命，对它伤害 +value%",
    "judgment_mult_high_hp": "自己生命高于 above_pct% 时，判决伤害 ×mult",
    "star_fall": "技能命中后 chance_pct% 几率落一颗星：对敌方全体造成这次伤害 dmg_pct% 的随机元素伤害",
-   "star_fall_weakness": "落星必定打中目标的弱点系",
+   "star_fall_weakness": "「落星」必按目标弱点系结算",
    "normal_attack_as_skill": "普攻视为凡技，受技能与凡技伤害加成",
    "normal_attack_heal_lowest": "普攻后给生命最低的队友回复这次伤害 heal_pct% 的生命",
    "silenced_normal_attack_dmg_pct": "被沉默时普攻伤害 +value%",
@@ -65,7 +65,7 @@
    "heal_taken_pct": "受到的治疗 +value%（负数＝减少）",
    "dmg_taken_pct": "受到的伤害 +value%",
    "skill_cost_mult": "技能消耗 ×mult",
-   "no_revive": "佩戴者不能被复活",
+   "no_revive": "无法被复活",
    "reveal_self": "揭开的规则佩戴者自己也受（其余队友不受；XTianqiQiyinRule，开关 SCROLL_COST）"
   }
  },
@@ -205,7 +205,7 @@
       {
        "code": "dot_dealt_pct",
        "value": 20,
-       "text": "自己施加的持续伤害 +20%"
+       "text": "持续伤害 +20%"
       }
      ]
     },
@@ -216,7 +216,7 @@
        "code": "dmg_per_target_debuff_pct",
        "value": 5,
        "max": 30,
-       "text": "目标每有 1 种能力减益或七印减益（疫、降抗、少动），对其伤害 +5%，至多 +30%"
+       "text": "目标每种属性或七印减益，伤害 +5%（上限 +30%）"
       }
      ]
     },
@@ -226,7 +226,7 @@
       {
        "code": "dot_extra_tick",
        "times": 1,
-       "text": "回合末，自身施加的持续伤害追加结算 1 次"
+       "text": "回合末，自身持续伤害额外结算 1 次"
       }
      ]
     }
@@ -285,7 +285,7 @@
        "code": "kill_stack_dmg_pct",
        "value": 5,
        "max_stacks": 6,
-       "text": "每击倒一个敌人，本场伤害 +5%，最多 6 层"
+       "text": "每击倒 1 名敌人，本场伤害 +5%（上限 6 层）"
       }
      ]
     },
@@ -295,7 +295,7 @@
       {
        "code": "kill_extra_action",
        "per_turn": 1,
-       "text": "每回合第一次击倒敌人后，立刻再行动一次"
+       "text": "每回合首次击倒敌人，再次行动 1 次"
       }
      ]
     }
@@ -356,7 +356,7 @@
        "on_guard": 2,
        "max_stacks": 5,
        "per_stack_pct": 15,
-       "text": "每回合开始得 1 层「砝码」（防御再得 2 层），最多 5 层；放伤害技消耗全部「砝码」，每层伤害 +15%"
+       "text": "回合初获 1 层「砝码」，防御另获 2 层（上限 5 层）；施放伤害技消耗全部层数，每层伤害 +15%"
       }
      ]
     },
@@ -367,7 +367,7 @@
        "code": "weight_full_crit",
        "stacks": 5,
        "crit_dmg_pct": 50,
-       "text": "一次用掉 5 层时必定暴击，暴击伤害 +50%"
+       "text": "消耗满 5 层「砝码」时必定暴击，爆伤 +50%"
       }
      ]
     }
@@ -416,7 +416,7 @@
        "code": "low_hp_target_dmg_pct",
        "below_pct": 50,
        "value": 15,
-       "text": "对生命低于 50% 的敌人伤害 +15%"
+       "text": "目标生命低于 50% 时，伤害 +15%"
       }
      ]
     },
@@ -426,7 +426,7 @@
       {
        "code": "low_self_hp_dmg_pct",
        "max": 30,
-       "text": "自身生命越低伤害越高（上限 +30%）"
+       "text": "按自身已损生命比例增伤（上限 +30%）"
       }
      ]
     },
@@ -442,7 +442,7 @@
        "except": [
         "doom"
        ],
-       "text": "受到致命伤害时不死，留 1 点生命，之后 2 回合伤害 +50%，每场 1 次（对死期无效）"
+       "text": "受致命伤时保留 1 点生命，随后 2 回合伤害 +50%（每场限 1 次，对「死期」无效）"
       }
      ]
     }
@@ -500,7 +500,7 @@
       {
        "code": "guard_lowest_ally",
        "share_pct": 50,
-       "text": "替生命最低的队友承受一半伤害"
+       "text": "替生命最低队友分担 50% 伤害"
       }
      ]
     },
@@ -511,7 +511,7 @@
        "code": "judgment",
        "trigger": "on_hit",
        "max_hp_pct": 5,
-       "text": "被攻击时反击 1 次「判决」：伤害＝自身最大生命 5%，不吃增伤、无视双抗"
+       "text": "受击反击「判决」：造成自身最大生命 5% 伤害（不受增伤影响，无视双抗）"
       }
      ]
     }
@@ -570,7 +570,7 @@
        "code": "element_switch_stack",
        "per_stack_pct": 10,
        "max_stacks": 3,
-       "text": "接连用不同系的技能，每换一系伤害 +10%，最多 3 层"
+       "text": "连续施放不同元素技能，每换 1 系，元素伤害 +10%（上限 3 层）"
       }
      ]
     },
@@ -580,7 +580,7 @@
       {
        "code": "skill_double_cast",
        "every_turns": 3,
-       "text": "每 3 回合，下个技能再施放 1 次"
+       "text": "每 3 回合，下次技能再施放 1 次"
       }
      ]
     }
@@ -639,7 +639,7 @@
        "code": "support_ally_dmg_taken_pct",
        "value": -10,
        "turns": 1,
-       "text": "给队友加增益或治疗时，对方受到的伤害 −10%，1 回合"
+       "text": "对队友施加增益或治疗，目标承伤 −10%（1 回合）"
       }
      ]
     },
@@ -651,7 +651,7 @@
        "per_battle": 1,
        "silence_turns": 1,
        "free_turns": 1,
-       "text": "附带技能，每场 1 次：敌方全体沉默 1 回合，我方全体下一回合技能不耗魔法和 TP"
+       "text": "附带技能「万籁俱寂」（每场限 1 次）：敌方全体沉默 1 回合，我方全体下回合技能不耗 MP 与 TP"
       }
      ]
     }
@@ -748,13 +748,13 @@
      "atk_pct": 10,
      "max_stacks": 10,
      "turns": 3,
-     "text": "每次命中叠 1 层「疫」：每回合受到攻击者物攻 10% 的伤害，最多 10 层，3 回合"
+     "text": "命中叠 1 层「疫」（上限 10 层，3 回合）：每回合受施加者物攻 10% 伤害"
     }
    ],
    "true_extra": [
     {
      "code": "plague_can_crit",
-     "text": "「疫」层可以暴击"
+     "text": "「疫」可暴击"
     }
    ]
   },
@@ -773,13 +773,13 @@
     {
      "code": "combo_hit_ramp_pct",
      "value": 5,
-     "text": "普攻每多打一套，后续伤害 +5%（至多 +15%，仅对普攻生效）"
+     "text": "普攻每多 1 次，后续普攻伤害 +5%（上限 +15%）"
     }
    ],
    "true_extra": [
     {
      "code": "overflow_hits_redirect",
-     "text": "击倒敌人时把剩下的段转给另一个敌人"
+     "text": "击倒敌人时，剩余段数转攻其他敌人"
     }
    ]
   },
@@ -793,14 +793,14 @@
     {
      "code": "single_action_dmg_pct",
      "value": 50,
-     "text": "本回合只出手一次时，这一次伤害 +50%"
+     "text": "本回合仅出手 1 次时，此次伤害 +50%"
     }
    ],
    "true_extra": [
     {
      "code": "ignore_def_pct",
      "value": 33,
-     "text": "此击无视 33% 双抗"
+     "text": "该次攻击无视目标 33% 双抗"
     }
    ]
   },
@@ -815,14 +815,14 @@
      "code": "execute_ramp",
      "per_lost_pct": 10,
      "value": 3,
-     "text": "目标每损失 10% 生命，对它伤害 +3%"
+     "text": "目标每损失 10% 生命，伤害 +3%"
     }
    ],
    "true_extra": [
     {
      "code": "kill_extra_action",
      "per_turn": 1,
-     "text": "击倒敌人后立刻再行动一次，每回合 1 次"
+     "text": "击倒敌人后再次行动 1 次（每回合限 1 次）"
     }
    ]
   },
@@ -837,7 +837,7 @@
      "code": "judgment",
      "trigger": "on_attack",
      "max_hp_pct": 5,
-     "text": "每次攻击追加一次判决，伤害＝自己最大生命的 5%"
+     "text": "攻击追加 1 次「判决」：造成自身最大生命 5% 伤害"
     }
    ],
    "true_extra": [
@@ -845,7 +845,7 @@
      "code": "judgment_mult_high_hp",
      "above_pct": 70,
      "mult": 2,
-     "text": "自己生命高于 70% 时，判决翻倍"
+     "text": "自身生命高于 70% 时，「判决」伤害 ×2"
     }
    ]
   },
@@ -860,13 +860,13 @@
      "code": "star_fall",
      "chance_pct": 33,
      "dmg_pct": 33,
-     "text": "技能命中后 33% 概率落一颗星：对敌方全体造成这次伤害 33% 的随机元素伤害"
+     "text": "技能命中 33% 概率降下「落星」：对敌方全体造成本次伤害 33% 随机元素伤害"
     }
    ],
    "true_extra": [
     {
      "code": "star_fall_weakness",
-     "text": "落星必定打中目标的弱点系"
+     "text": "「落星」必按目标弱点系结算"
     }
    ]
   },
@@ -881,14 +881,14 @@
     {
      "code": "normal_attack_heal_lowest",
      "heal_pct": 10,
-     "text": "普攻后给生命最低的队友回复这次伤害 10% 的生命"
+     "text": "普攻后，为生命最低队友回复本次伤害 10% 生命"
     }
    ],
    "true_extra": [
     {
      "code": "silenced_normal_attack_dmg_pct",
      "value": 50,
-     "text": "被沉默时普攻伤害 +50%"
+     "text": "沉默时，普攻伤害 +50%"
     }
    ]
   }
@@ -904,7 +904,7 @@
      "code": "plague_pierce",
      "at_stacks": 10,
      "carry_pct": 50,
-     "text": "目标「疫」满 10 层时贯穿至下一敌，传递半数层数"
+     "text": "目标「疫」满 10 层时，向另 1 名敌人传递 50% 层数"
     }
    ]
   },
@@ -917,12 +917,12 @@
     {
      "code": "plague_spread",
      "per_turn": 1,
-     "text": "每回合结束时，目标身上的「疫」给旁边的敌人各传 1 层"
+     "text": "回合末，目标的「疫」向相邻敌人各传 1 层"
     },
     {
      "code": "full_plague_heal_taken_pct",
      "value": -50,
-     "text": "满层的目标受到的治疗 −50%"
+     "text": "满层目标受疗 −50%"
     }
    ]
   },
@@ -936,7 +936,7 @@
      "code": "hit_count_burst",
      "every_hits": 10,
      "bonus_hits": 5,
-     "text": "本场每累计 10 段，下次行动对敌方全体各追 5 段"
+     "text": "本场每累计 10 段，下次行动对敌方全体各追加 5 段"
     }
    ]
   },
@@ -949,11 +949,11 @@
     {
      "code": "last_hit_mult",
      "mult": 2,
-     "text": "每次行动的最后一段伤害翻倍"
+     "text": "每次行动末段伤害 ×2"
     },
     {
      "code": "overkill_carry",
-     "text": "击倒时溢出伤害转给下一个敌人"
+     "text": "击倒敌人时，溢出伤害转至另 1 名敌人"
     }
    ]
   },
@@ -967,7 +967,7 @@
      "code": "mp_dump",
      "per_mp_pct": 10,
      "dmg_pct": 5,
-     "text": "耗尽魔法，每 10% 伤害 +5%"
+     "text": "消耗全部剩余魔法，每消耗最大魔法 10%，伤害 +5%"
     }
    ]
   },
@@ -980,14 +980,14 @@
     {
      "code": "idle_charge",
      "dmg_pct": 50,
-     "text": "上一回合没出手（防御）时，这一击再 +50%"
+     "text": "上回合未出手（防御）时，本次伤害 +50%"
     },
     {
      "code": "target_lose_action",
      "condition": "idle_charge",
      "count": 1,
      "per_target_per_battle": 1,
-     "text": "并让目标下一回合少动 1 次（每个目标每场 1 次）"
+     "text": "并令目标下回合少行动 1 次（每目标每场限 1 次）"
     }
    ]
   },
@@ -1001,7 +1001,7 @@
      "code": "kill_chain_slash",
      "dmg_pct": 50,
      "chain": true,
-     "text": "击倒后再斩一敌（伤害 50%），可连斩"
+     "text": "击倒敌人后追斩另 1 名敌人（50% 伤害），可连斩"
     }
    ]
   },
@@ -1015,7 +1015,7 @@
      "code": "ally_followup_execute",
      "below_pct": 33,
      "per_turn": 2,
-     "text": "队友攻击后目标生命低于 33% 时自动追一刀，每回合最多 2 次"
+     "text": "队友攻击后，目标生命低于 33% 时自动追击 1 次（每回合限 2 次）"
     }
    ]
   },
@@ -1029,7 +1029,7 @@
      "code": "judgment_lost_hp_ramp",
      "per_lost_pct": 10,
      "add_max_hp_pct": 1,
-     "text": "自己每损失 10% 生命，判决再加最大生命的 1%"
+     "text": "自身每损失 10% 生命，「判决」附加自身最大生命 1% 伤害"
     }
    ]
   },
@@ -1043,7 +1043,7 @@
      "code": "sacrifice_hp",
      "hp_pct": 10,
      "judgment_mult": 2,
-     "text": "攻击时可献祭 10% 当前生命：本次判决 ×2，生命最低的队友得等量护盾"
+     "text": "自身生命高于 50% 时，攻击献祭 10% 当前生命：本次「判决」伤害 ×2，生命最低队友获等量护盾"
     }
    ]
   },
@@ -1057,7 +1057,7 @@
      "code": "star_moon",
      "every_stars": 3,
      "mult": 3,
-     "text": "每落 3 颗星，下一颗换成「陨月」，伤害三倍"
+     "text": "每降下 3 次「落星」，下次改为「陨月」（伤害 ×3）"
     }
    ]
   },
@@ -1072,7 +1072,7 @@
      "kinds": 3,
      "value": -33,
      "turns": 2,
-     "text": "落星按系记页，集齐 3 系：敌方全体元素抗性 −33%（2 回合），清页"
+     "text": "「落星」按元素记页，集齐 3 系清页并令敌方全体元素抗性 −33%（2 回合）"
     }
    ]
   },
@@ -1085,7 +1085,7 @@
     {
      "code": "random_unique",
      "pool": "other_weapons",
-     "text": "揭开时，从另外 12 把毕业武器的独有效果中随机刻上一条"
+     "text": "解封时，随机刻印其余 12 把毕业武器独有效果其一"
     }
    ],
    "type_random": true
@@ -1104,14 +1104,14 @@
      "code": "single_skill_repeat",
      "chance_pct": 33,
      "dmg_pct": 50,
-     "text": "单体伤害技能 33% 概率再射一次（伤害 50%）"
+     "text": "单体伤害技 33% 概率再施放 1 次（50% 伤害）"
     }
    ],
    "costs": [
     {
      "code": "heal_taken_pct",
      "value": -33,
-     "text": "受到的治疗 −33%"
+     "text": "受疗 −33%"
     }
    ]
   },
@@ -1122,14 +1122,14 @@
     {
      "code": "kill_extra_action",
      "per_turn": 1,
-     "text": "击倒敌人后立刻再动一次，每回合 1 次"
+     "text": "击倒敌人后再次行动 1 次（每回合限 1 次）"
     }
    ],
    "costs": [
     {
      "code": "dmg_taken_pct",
      "value": 15,
-     "text": "受到的伤害 +15%"
+     "text": "承伤 +15%"
     }
    ]
   },
@@ -1147,7 +1147,7 @@
     {
      "code": "skill_cost_mult",
      "mult": 2,
-     "text": "技能消耗翻倍"
+     "text": "技能消耗 ×2"
     }
    ]
   },
@@ -1158,19 +1158,19 @@
     {
      "code": "execute_normal",
      "below_pct": 15,
-     "text": "对生命低于 15% 的普通敌人直接处决"
+     "text": "普通敌人生命低于 15% 时直接处决"
     },
     {
      "code": "boss_low_hp_dmg_pct",
      "below_pct": 33,
      "value": 33,
-     "text": "对生命低于 33% 的首领伤害 +33%"
+     "text": "首领生命低于 33% 时，伤害 +33%"
     }
    ],
    "costs": [
     {
      "code": "no_revive",
-     "text": "佩戴者不能被复活"
+     "text": "无法被复活"
     }
    ]
   },
@@ -1182,14 +1182,14 @@
      "code": "reveal_rift_rule",
      "count": 1,
      "target": "enemy",
-     "text": "战斗开始时从七个里副本的规则里随机揭一条，对敌方生效；有天启四骑士或 34～36 层首领的战斗不揭"
+     "text": "开战随机揭示 1 条七印里副本规则并对敌方生效（天启四骑士与 34～36 层首领战无效）"
     }
    ],
    "costs": [
     {
      "code": "reveal_self",
      "count": 1,
-     "text": "揭开的规则对佩戴者同样生效"
+     "text": "所揭规则对自身同样生效"
     }
    ]
   }

@@ -651,7 +651,7 @@ static func say(text: String) -> Dictionary:
 ## 伤害（stat_swap、proj_mult）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
 
 const VIEW_MARK := "_tq_weak_proj"
-const STAT_NAMES := {"atk": "物理攻击", "def": "物理防御", "mat": "魔法攻击", "mdf": "魔法防御", "agi": "敏捷", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
+const STAT_NAMES := {"atk": "物理攻击", "def": "物理抗性", "mat": "魔法攻击", "mdf": "魔法抗性", "agi": "行动速度", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
 static var _views := {}  # 技能号 → [原记录, 签名, 投影后的记录]
 
 

@@ -129,7 +129,7 @@ func _run() -> void:
 	for c in [
 		["物攻四阶极", X.line("atk", 4, "perfect"), "天·物攻 +8%"],
 		["终伤四阶上品", X.line("final_damage", 4, "fine"), "玄·伤害 +12%"],
-		["再动四阶极", X.line("reaction", 4, "perfect"), "天·〔稀有〕每回合有 15% 概率多行动一次"],
+		["再动四阶极", X.line("reaction", 4, "perfect"), "天·〔稀有〕每回合 15% 概率额外行动 1 次"],
 		["战技回响四阶极", X.line("recast", 4, "perfect", {"variant": "zhan"}), "天·〔稀有〕战技回响 +15%"],
 		["全能光环四阶极", X.line("aura_versatile", 4, "perfect"), "天·全队·八项属性 +6%"],
 		["连击", X.line("combo", 4, "perfect"), "〔稀有〕攻击速度 +100%"],
@@ -141,9 +141,9 @@ func _run() -> void:
 		_check("抽查 " + c[0], c[1] == c[2], [c[1], c[2]])
 	_check("技能消耗写出 −50% 上限", "−50%" in X.detail("skill_cost", 4, "perfect"), X.detail("skill_cost", 4, "perfect"))
 	var ls_dt := X.detail("lifesteal", 4, "perfect")
-	_check("吸血写出每段 10% 上限、后续段 25%、群体三分之一", "至多回复最大生命的 10%" in ls_dt and "按 25%" in ls_dt and "群体再按三分之一" in ls_dt, ls_dt)
+	_check("吸血写出每段 10% 上限、后续段 25%、群体三分之一", "每段上限最大生命 10%" in ls_dt and "按 25%" in ls_dt and "群体再按 1/3" in ls_dt, ls_dt)
 	var ex_d := X.detail("expose", 4, "normal")
-	_check("破绽写出持续 2 回合、同一目标只有一层", "持续 2 回合" in ex_d and "只有一层" in ex_d, ex_d)
+	_check("破绽写出持续 2 回合、同一目标只有一层", "（2 回合）" in ex_d and "上限 1 层" in ex_d, ex_d)
 	_check("光环说明写出同名全队只生效最高", "同名光环全队只生效最高一条" in X.detail("aura_guard", 2, "normal"))
 	var er := X.detail("element_resist", 3, "fine")
 	_check("元素说明写全九系", td.get("elements", []).all(func(e): return str(e.name) in er), er)

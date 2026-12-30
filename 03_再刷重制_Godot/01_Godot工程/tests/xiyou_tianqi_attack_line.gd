@@ -423,7 +423,7 @@ func _desc() -> void:
 	_check("desc.lianji", L.lianji_text(a) == "攻击速度 +100%", L.lianji_text(a))
 	var t: XActor = _state(XToji.ACTOR).actor(XToji.ACTOR)
 	_dress(_state(XToji.ACTOR), t, "", ["lianji"])
-	_check("desc.lianji_toji", L.lianji_text(t).contains("整套伤害 +5%"), L.lianji_text(t))
+	_check("desc.lianji_toji", L.lianji_text(t).contains("攻击速度转为伤害 +5%"), L.lianji_text(t))
 	XState.current = s
 
 

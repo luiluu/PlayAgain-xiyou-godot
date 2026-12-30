@@ -299,7 +299,7 @@ static func frail_rate(logic, a) -> float:
 static func focus_text(logic) -> String:
 	if not sick(logic):
 		return "瘟疫散去了。"
-	return "病灶 %d／%d：我方每个减益让八项属性 −%d%%（最多 −%d%%）。" % [int(fight(logic).layers), _focus_full(logic),
+	return "病灶 %d／%d：我方每带 1 个减益，八项属性 −%d%%（上限 −%d%%）。" % [int(fight(logic).layers), _focus_full(logic),
 		roundi(float(data().frail.per) * 100.0), roundi(float(data().frail.cap_end if finale(logic) else data().frail.cap) * 100.0)]
 
 
@@ -591,7 +591,7 @@ static func battle_rules(logic) -> Array:
 				if idx >= 3:
 					o["counter"] = "中毒禁疗"
 					o["tone"] = "warn"
-				text = XTianqiBattleRules.tier_tail("攻击使目标「中毒」，每回合失去最大生命 %s。" % p, idx, "最高叠至 %d 层。" % int(ki.get("stack_max", 3)), "「中毒」期间无法受到治疗。")
+				text = XTianqiBattleRules.tier_tail("攻击使目标「中毒」，每回合失去最大生命 %s。" % p, idx, "最高叠至 %d 层。" % int(ki.get("stack_max", 3)), "「中毒」期间无法受疗。")
 			"chaos":
 				var p := XTianqiBattleRules.pct(float(ki.chance[idx]))
 				o["counter"] = "%s 混乱" % p
@@ -599,16 +599,16 @@ static func battle_rules(logic) -> Array:
 			"taunt":
 				o["counter"] = "全体挑衅" if idx >= 3 else "单体挑衅"
 				o["tone"] = "warn"
-				text = XTianqiBattleRules.tier_tail("强制单体挑衅，攻击它时附加「不服」。", idx, "我方群攻伤害减半。", "改为全体挑衅，附加「混乱」。")
+				text = XTianqiBattleRules.tier_tail("强制单体挑衅，攻击该敌时附加「不服」。", idx, "我方群攻伤害减半。", "改为全体挑衅，附加「混乱」。")
 			"contagion":
 				var n := int(ki.copies[idx])
 				o["counter"] = "回合末传 %d 个" % n if n < 99 else "回合末全传"
-				text = XTianqiBattleRules.tier_tail("每回合末将身上%s减益传染给队友。" % (" %d 个" % n if n < 99 else "全部"), idx, "传染后持续 +1 回合。", "每回合传染 2 次。")
+				text = XTianqiBattleRules.tier_tail("每回合末将%s减益传染给队友。" % (" %d 个" % n if n < 99 else "全部"), idx, "传染后持续 +1 回合。", "每回合传染 2 次。")
 			"source":
 				var ext := int(ki.extend[idx])
 				o["counter"] = "延长 %d 回合" % ext
 				if idx >= 3:
 					o["tone"] = "warn"
-				text = XTianqiBattleRules.tier_tail("延长我方减益 %d 回合，并使净化有概率失败。" % ext, idx, "净化成功时反染给队友。", "减益免疫失效。")
+				text = XTianqiBattleRules.tier_tail("延长我方减益 %d 回合，并使净化有概率失败。" % ext, idx, "净化成功时转染队友。", "减益免疫失效。")
 		out.append(XTianqiBattleRules.entry("alien:plague:" + str(kind), "alien", str(ki.get("name", kind)), text, o))
 	return out

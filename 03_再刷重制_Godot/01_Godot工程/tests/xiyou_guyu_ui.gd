@@ -8,6 +8,9 @@ extends Node
 ## （TRANSFER_HELP_NEAR 关掉时照原版从上一张卡的位置修正）、选自己蜂鸣留下、选 1 号按所选方向比例转移、行动后设回给出 50%；
 ## 侧栏状态字、谷雨待机定在第 0 帧、归根反馈记录与 48 帧画面。只在内存，不写存档。窗口模式加 -- --out=<目录> 截图。
 const ORACLE := "oracle/guyu_ui.json"
+const RW := preload("res://tests/lib/reword.gd")
+const REWORDED := [["^进化：谷雨60级时进化为万象长春盏，", "进化：谷雨 60 级进化为「万象长春盏」，"],
+	["本场谷雨第一次以骨生花复活时，谷雨与储备比例最低的一名队友各获得谷雨基础最大生命(\\d+)%的生命储备", "本场谷雨首次以「骨生花」复活时，谷雨与储备比例最低队友各获谷雨基础最大生命 $1% 生命储备"]]  # T1001 改过的说法
 const DIFFICULTY := 2
 var results := []
 var out_dir := ""
@@ -192,7 +195,7 @@ func _window(c: Dictionary) -> void:
 	var parent := Control.new()
 	add_child(parent)
 	for lv in [5, 35]:
-		var want: Dictionary = c.observed["lv%d" % lv]
+		var want: Dictionary = RW.fwd(c.observed["lv%d" % lv], REWORDED)
 		var logic := _battle(lv, 0)
 		var g: XActor = logic.state.actor(XGuyu.ACTOR)
 		logic.act(g, XDB.rec("Skills", 10288), g)
@@ -242,7 +245,7 @@ func _relic(c: Dictionary) -> void:
 		var note := str(e.note)
 		var got := {"name": e.name, "description": e.description, "aps": aps.search_all(note).map(func(m): return m.get_string(1)),
 			"perLevel": tags.search_all(note).map(func(m): return m.get_string()), "quality": q.search_all(note).map(func(m): return m.get_string())}
-		var want: Dictionary = c.observed["lv%d" % lv]
+		var want: Dictionary = RW.fwd(c.observed["lv%d" % lv], REWORDED)
 		for k in want:
 			check("relic.lv%d.%s" % [lv, k], got[k] == want[k], [got[k], want[k]])
 	# 说明卡：实例显示改写后的条目（逆序插在 APs 位置）；数据库原件不改

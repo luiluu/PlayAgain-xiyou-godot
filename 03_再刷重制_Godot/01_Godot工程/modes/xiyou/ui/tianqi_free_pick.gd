@@ -129,8 +129,8 @@ func _build() -> void:
 	var d := XTianqi.difficulty(_key)
 	var diff_name := str(d.get("name", _key))
 	var super_cap := int(d.get("super_cap", 0))
-	var rule_brief := "无法获得超强者" if super_cap <= 0 else "最多上阵 %d 名超强者%s" % [
-		super_cap, "，助力位可再放 1 名" if XTianqi.HELPER_RULES and bool(d.get("helper_super", false)) else "，助力位不可放超强者"]
+	var rule_brief := "无法获得超强者" if super_cap <= 0 else "限上阵 %d 名超强者%s" % [
+		super_cap, "，助力位可再放 1 名" if XTianqi.HELPER_RULES and bool(d.get("helper_super", false)) else "，助力位不可置入超强者"]
 	var title := _lbl("本机开发 · 自选启封阵容（%s · %s）" % [diff_name, rule_brief], "title", XUiSkin.fs(22), XUiSkin.GOLD)
 	_put(_box, title, Vector2(24, 14), Vector2(820, 36))
 	var dev_note := _lbl("本机测试", "body", XUiSkin.fs(14), XUiSkin.TEXT_2)
@@ -534,9 +534,9 @@ func _refresh_status() -> void:
 	if cap <= 0 and n_super > 0:
 		_status_lbl.text = "%s不可选超强者（当前 %d 名），请更换角色。" % [str(d.get("name", "")), n_super]
 	elif front > cap:
-		_status_lbl.text = "%s上场前 4 位最多 %d 名超强者（当前 %d 名），请调整阵容。" % [str(d.get("name", "")), cap, front]
+		_status_lbl.text = "%s出战前 4 位限上阵 %d 名超强者（当前 %d 名），请调整阵容。" % [str(d.get("name", "")), cap, front]
 	elif helper_super and not XTianqi.helper_super_key(_key):
-		_status_lbl.text = "%s助力位不可放超强者，请换到前 4 位或更换非超强者。" % str(d.get("name", ""))
+		_status_lbl.text = "%s助力位不可置入超强者，请换到前 4 位或更换非超强者。" % str(d.get("name", ""))
 	else:
 		_status_lbl.text = "选满 5 名不同角色"
 

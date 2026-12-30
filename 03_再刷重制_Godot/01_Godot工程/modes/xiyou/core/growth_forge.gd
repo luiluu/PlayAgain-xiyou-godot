@@ -229,7 +229,7 @@ static func detail_lines(id: int, source) -> Array:
 			return ["选择一件心之钢，含已装备的实例", "品质、词条与心钢层数完整继承"]
 		var hp_str := "最大生命×" + help_number(1.1 + XTianqiGear.heart_step() * XHeartsteel.eff_stage(source))
 		if XTianqiGear.cap_on():
-			return ["品质、词条、心钢与强化进度完整保留", "回合结束回复5%最大生命", damage_text(preview(id, source)), hp_str]
+			return ["品质、词条、心钢与强化进度完整保留", "回合末回复 5% 最大生命", damage_text(preview(id, source)), hp_str]
 		return ["品质、词条、心钢与强化进度完整保留", "基础生命额外＋10000，双防各＋300", "回合结束回复5%最大生命", damage_text(preview(id, source)), hp_str]
 	if not (source is Dictionary) or source.is_empty():
 		return ["选择一件狂妄，含已装备的实例", "品质、词条与盛名层数完整继承"]
@@ -237,7 +237,7 @@ static func detail_lines(id: int, source) -> Array:
 	var p_to := roundi(XTianqiGear.hubris_pierce(true, 0.27) * 100.0)
 	var atk_str := "扬名时物理攻击×" + help_number(1.2 + XTianqiGear.hubris_step() * XTianqiGear.hubris_stage(XHeartsteel.stage_of(XHubris.growth(source))))
 	if XTianqiGear.cap_on():
-		return ["品质、词条、盛名与强化进度完整保留", "物理伤害无视目标%d%%物抗（混合招只算物理部分）" % p_to, atk_str, "扬名持续4个完整回合"]  # T986：只写成品自身数值，西游档原文不动
+		return ["品质、词条、盛名与强化进度完整保留", "物理伤害无视目标%d%%物抗（混合招只算物理部分）" % p_to, atk_str, "「扬名」持续 4 整回合"]  # T986：只写成品自身数值，西游档原文不动
 	return ["品质、词条、盛名与强化进度完整保留", "基础物理攻击额外＋500", "物理防御穿透由%d%%提高至%d%%" % [p_from, p_to], atk_str, "扬名持续4个完整回合"]
 
 ## forgeHelpText：帮助窗两行

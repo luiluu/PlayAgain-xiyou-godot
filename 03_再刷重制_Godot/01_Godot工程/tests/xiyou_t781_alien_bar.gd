@@ -168,7 +168,7 @@ func _test_text_matches_json_and_rules() -> void:
 				"berserk":
 					var m := float(ki.mult[idx])
 					var hp_tot := hp * m
-					var ok_b := eff.contains("全属性×%s（生命合计×%s）" % [XRiftAlien._fmt_num(m), XRiftAlien._fmt_num(hp_tot)])
+					var ok_b := eff.contains("全属性 ×%s（生命合计 ×%s）" % [XRiftAlien._fmt_num(m), XRiftAlien._fmt_num(hp_tot)])
 					if idx >= 2:
 						ok_b = ok_b and eff.contains("每次受伤物攻 +" + XRiftAlien._fmt_pct(float(ki.rage_per_hit))) and joined.contains("永久 +" + XRiftAlien._fmt_pct(float(ki.rage_per_hit)))
 					else:
@@ -176,7 +176,7 @@ func _test_text_matches_json_and_rules() -> void:
 					check("eff_berserk_%s" % tier, ok_b, eff)
 				"lean":
 					var hd := float(ki.heal_down[idx])
-					var ok_l := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("生命／法力回复 −" + XRiftAlien._fmt_pct(hd)) and joined.contains("荒年者倒下后解除")
+					var ok_l := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("生命／魔法回复 −" + XRiftAlien._fmt_pct(hd)) and joined.contains("荒年者倒下后解除")
 					ok_l = ok_l and (eff.contains("，回合末再生失效") == (idx >= 2))
 					check("eff_lean_%s" % tier, ok_l, [eff, det])
 				"gland":
@@ -216,7 +216,7 @@ func _test_text_matches_json_and_rules() -> void:
 	var eb: XEnemy = lb.enemies[0]
 	var st_b := XRiftAlien.enemy_status(eb, lb)
 	check("runtime_berserk_matches_text", absf(eb.mhp / base_mhp - 6.0) < 0.02 and absf(eb.atk / base_atk - 3.0) < 0.02
-		and str(st_b.effect).contains("全属性×3（生命合计×6）"), [eb.mhp / base_mhp, st_b.effect])
+		and str(st_b.effect).contains("全属性 ×3（生命合计 ×6）"), [eb.mhp / base_mhp, st_b.effect])
 	lb.end_battle(0)
 
 	# 化形·荒年者：实际回复 50%、再生 0
@@ -246,7 +246,7 @@ func _test_dynamic_json_not_hardcoded() -> void:
 	var eb := XRiftAlien.effect_text("huaxing", "berserk")
 	var el := XRiftAlien.effect_text("shigu", "lean")
 	var ek := XRiftAlien.effect_text("qinran", "knell")
-	check("dynamic_json_berserk", eb.contains("全属性×3.5（生命合计×7）") and eb.contains("物攻 +7%"), eb)
+	check("dynamic_json_berserk", eb.contains("全属性 ×3.5（生命合计 ×7）") and eb.contains("物攻 +7%"), eb)
 	check("dynamic_json_lean", el.contains("−35%"), el)
 	check("dynamic_json_knell", ek.contains("每 6 回合末"), ek)
 	d.kinds.berserk.mult[2] = old_mult
@@ -278,7 +278,7 @@ func _test_layout_narrow_fallback() -> void:
 	var gland_no_orphan: bool = not bool(gland_lay.get("truncated", true)) and gland_lay.lines.all(func(ln): return str(ln).length() >= 4)
 	check("boss_gland_no_orphan_wrap", gland_no_orphan, gland_lay)
 	# P2-1：真减号 −50% 折行时不能把符号与数字劈开
-	var minus_wrapped := XRiftAlienStatusUI.wrap_lines("在场时我方生命／法力回复 −50%，回合末再生失效", 180.0, 13)
+	var minus_wrapped := XRiftAlienStatusUI.wrap_lines("在场时我方生命／魔法回复 −50%，回合末再生失效", 180.0, 13)
 	check("wrap_keeps_true_minus_intact", minus_wrapped.any(func(ln): return str(ln).contains("−50%")), minus_wrapped)
 
 
@@ -294,7 +294,7 @@ func _test_battle_logs_and_rollback() -> void:
 	var logs := XRiftAlien.take_logs(lg)
 	var texts := logs.map(func(x): return str(x.get("text", "")))
 	check("start_log_has_name_and_effect", texts.any(func(t): return t.contains("漩涡的颜色渗进了") and t.contains("化形·战狂"))
-		and texts.any(func(t): return t.contains("化形·战狂效果：") and t.contains("全属性×3")), texts)
+		and texts.any(func(t): return t.contains("化形·战狂效果：") and t.contains("全属性 ×3")), texts)
 	lg.end_battle(0)
 
 	# 回退开关关：不补效果句、enemy_status 返回空

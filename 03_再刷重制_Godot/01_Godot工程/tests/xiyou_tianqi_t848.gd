@@ -146,7 +146,7 @@ func _records() -> void:
 			var active := int(r.occasion) == 1
 			_check("rec.menu.%d" % id, active != note.contains("<Hide in Battle>") and (int(r.stypeId) in [1, 2]) == active, [active, r.stypeId])
 			if active and int(r.damage.type) == 1:
-				_check("rec.hit.%d" % id, int(r.hitType) in [1, 2] and note.contains("按%s结算" % ("物防" if int(r.hitType) == 1 else "魔防")), r.hitType)
+				_check("rec.hit.%d" % id, int(r.hitType) in [1, 2] and note.contains("按%s结算" % ("物抗" if int(r.hitType) == 1 else "魔抗")), r.hitType)
 
 
 func _locks() -> void:
@@ -357,10 +357,10 @@ func _review1() -> void:
 		a.tp = 0.0
 		lg.act(a, r, lg.enemies[0] if XSmartAI.for_opponent(r) else a)
 		_check("tp_act.%d" % id, a.tp == 40.0, a.tp)
-		_check("tp_act.card.%d" % id, str(r.note).contains("回复40TP"), r.note)
+		_check("tp_act.card.%d" % id, str(r.note).contains("回复 40 TP"), r.note)
 		lg.end_battle()
 	for id in [8041, 8042, 8043, 8044, 8045, 8036, 8047, 8048, 8049]:
-		_check("burst.%d" % id, int(XDB.rec("Skills", id).tpCost) == 50 and str(XDB.rec("Skills", id).note).contains("冷却时间:4回合") and str(XDB.rec("Skills", id).note).contains("回复20TP"), XDB.rec("Skills", id).tpCost)
+		_check("burst.%d" % id, int(XDB.rec("Skills", id).tpCost) == 50 and str(XDB.rec("Skills", id).note).contains("冷却时间:4回合") and str(XDB.rec("Skills", id).note).contains("回复 20 TP"), XDB.rec("Skills", id).tpCost)
 	# 混搭：九派前世今生全会，主派取最高一段
 	var halo := [1360, 1375, 10854, 1356, 1370, 1358, 1359, 1365, 1368, 1355, 1357, 1389]
 	for row in [[[8011, 8029, 8038, 8047, 8056], [1356, 1370]], [[8019, 8022, 8031, 8045, 8059], [1359, 1365]], [[8016, 8027, 8039, 8048], [1358]], [[8011, 8021, 8031, 8049, 8052], []]]:
@@ -377,7 +377,7 @@ func _review1() -> void:
 	var za: XActor = zen.actors[0]
 	_check("zen.on", za.state_ids.has(10854) and is_equal_approx(za.trg, 0.1), [za.state_ids, za.trg])
 	_check("zen.self_only", not zen.actors.slice(1).any(func(x): return x.state_ids.has(10854)))
-	_check("zen.card", str(XDB.rec("Skills", 8031).note).contains("每回合回复10TP"), XDB.rec("Skills", 8031).note)
+	_check("zen.card", str(XDB.rec("Skills", 8031).note).contains("每回合回复10 TP"), XDB.rec("Skills", 8031).note)
 	za.tp = 0.0
 	zen._regenerate(za, [])
 	_check("zen.tp", za.tp == 10.0, za.tp)

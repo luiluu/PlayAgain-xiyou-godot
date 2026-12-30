@@ -217,7 +217,7 @@ func orb_tree_mismatch(tree: XSkinMenuTreePage) -> String:
 		return "" if tree.card.title == "宝珠坊" and home == ["库存", "武器", "防具", "上限"] else "宝珠坊说明卡"
 	if tree.crumb == ["宝珠坊", "共鸣图谱"]:
 		var guide := rows.map(func(r): return [r.label, r.text])
-		var expected := [["生效", "每人同时最多生效 1 组共鸣（件数＞品阶＞图谱顺序）"], ["其他", "水、风两族暂不归属共鸣"]]
+		var expected := [["生效", "每人限生效 1 组共鸣（件数＞品阶＞图谱顺序）"], ["其他", "水、风两族暂不归属共鸣"]]
 		return "" if tree.card.title == "共鸣图谱" and guide == expected else "共鸣图谱总览卡"
 	var shown := rows.map(func(r): return "%s：%s" % [r.label, r.text])
 	return "" if tree.card.title == tree.info[0] and shown == tree.info.slice(1) else "共鸣详情卡"
@@ -403,8 +403,8 @@ func _orb() -> void:
 	var set_text := set_rows.map(func(r): return [r.label, r.text])
 	check("orb_set_page", t.crumb == ["宝珠坊", "共鸣图谱", "雷火裁决"] and t.card.title == "宝珠共鸣：雷火裁决"
 		and set_text == [["组件", "炼狱火、疾雷、棱镜"], ["两件", "火焰、雷电伤害附带另一系伤害 3/5/6/8/10%"],
-			["三件", "附伤提高到 6/8/10/12/15%"], ["品阶", "裂纹 / 粗粝 / 明净 / 无瑕 / 神耀，按组件中最低一颗"],
-			["规则", "每人只生效一套；附伤不暴击、不触发元素效果、不二次附伤"]], [t.crumb, set_text])
+			["三件", "追加伤害提升至 6/8/10/12/15%"], ["品阶", "裂纹 / 粗粝 / 明净 / 无瑕 / 神耀，按组件中最低一颗"],
+			["规则", "每人限生效 1 组共鸣；追加伤害不可暴击、不触发元素效果、不二次追加"]], [t.crumb, set_text])
 	await shots("orb_set_detail")
 	# 鼠标：右键＝取消
 	var rc := InputEventMouseButton.new()

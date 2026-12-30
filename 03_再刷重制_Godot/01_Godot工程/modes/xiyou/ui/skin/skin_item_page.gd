@@ -51,7 +51,7 @@ func _ready() -> void:
 			var mr := menu.cell_rect(i)
 			var mg := Rect2(menu.get_global_transform() * mr.position, mr.size) if menu.is_inside_tree() else mr
 			scene._click_ok()
-			if scene._mode == "actor" and BOOK_DEFER_TARGETS and _is_book(scene._item):
+			if scene._mode == "actor" and BOOK_DEFER_TARGETS and _defers(scene._item):
 				targets.arm_click_guard(0.35, mg.grow(8.0)))
 	targets.index_changed.connect(func(i):
 		if not _syncing and scene._mode == "actor":
@@ -321,7 +321,7 @@ func _sync_card(mode: String) -> void:
 		d.buttons = [{"text": "使用", "primary": true}]
 	set_card(d)
 	var learn := _is_book(rec)
-	var defer := BOOK_DEFER_TARGETS and learn
+	var defer := BOOK_DEFER_TARGETS and _defers(rec)
 	var friend := usable and (mode == "actor" if defer else mode in ["list", "actor"])   # 操作菜单开着时牌底让给菜单；学习类物品点「使用」后才展开选角色栏
 	if friend:
 		show_targets(target_rows(rec), mode == "actor", mode == "actor" and int(rec.get("scope", 0)) in [8, 10], sc._actor if mode == "actor" else -1)
@@ -462,6 +462,11 @@ static func card_data(rec: Dictionary, show_count := true, viewer = null) -> Dic
 	# T956：走公共事件的非 code 43 秘籍（心法、元素转换书、小药丸、精通、前置技能书等 87 件）复用同一套技能面板与折叠展开
 	if BOOK_DEFER_TARGETS and learn_ids.is_empty() and XTianqi.active(s):
 		XTianqiSkinShow.dress_ce_book_card(rec, d)
+	XTianqiSkinShow.dress_inlay_card(rec, d)   # T1009：宝珠、符石一类镶嵌物按部位写实际效果
+	var st_secs := XTianqiSkinShow.item_state_secs(rec)   # T1009：药酒挂的状态给什么
+	if not st_secs.is_empty():
+		d.sections.append_array(st_secs)
+		d["fold"] = true
 	XTianqiSkinShow.dress_card(rec, d)   # 天启篇号卷（3A，#82）：效果、代价、获得、限制
 	return d
 
@@ -524,6 +529,11 @@ static func _is_book(rec: Dictionary) -> bool:
 	return _learns(rec) or (XTianqi.active(XState.current) and XTianqiSkinShow.is_ce_book(rec))
 
 
+## 牌上字多、选角色栏要等点了「使用」才展开的：学习类，和写了效果的药酒、漆油（T1009，不然效果被名单盖住）
+static func _defers(rec: Dictionary) -> bool:
+	return _is_book(rec) or not XTianqiSkinShow.item_state_secs(rec).is_empty() or (XTianqi.active(XState.current) and not XGearUpgrade.rule(rec).is_empty())
+
+
 ## T954 P3-4：书牌不带角色时按数据库与备注补齐技能消耗（含比例耗蓝如 <MP Cost: 5%> →「最大魔法 5%」）
 static func _skill_cost_text(sk: Dictionary) -> String:
 	var nc := XBattleLogic.note_costs(sk)
@@ -539,7 +549,7 @@ static func _skill_cost_text(sk: Dictionary) -> String:
 	if tp_flat > 0:
 		parts.append("%d TP" % tp_flat)
 	if tp_per > 0.0:
-		parts.append("最大怒气 %s%%" % _trim_num(tp_per * 100.0))
+		parts.append("最大 TP %s%%" % _trim_num(tp_per * 100.0))
 	var hp_flat := int(nc.get("hpCost", 0))
 	var hp_per := float(nc.get("hpCostPer", 0.0))
 	if hp_flat > 0:
@@ -769,7 +779,7 @@ func _on_card_button(_i: int) -> void:
 		if scene._mode == "action":
 			scene._act = 0
 			scene._ok()
-		if scene._mode == "actor" and BOOK_DEFER_TARGETS and _is_book(scene._item):
+		if scene._mode == "actor" and BOOK_DEFER_TARGETS and _defers(scene._item):
 			targets.arm_click_guard(0.35, btn_global.grow(8.0))
 
 
@@ -785,7 +795,7 @@ func _on_gui(event: InputEvent) -> void:
 
 ## 用掉了返回 true
 func input(event: InputEvent) -> bool:
-	if card != null and card.expanded and BOOK_DEFER_TARGETS and _is_book(scene._current()):
+	if card != null and card.expanded and BOOK_DEFER_TARGETS and _defers(scene._current()):
 		return true
 	var sc := scene
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X and sc._mode in ["category", "list"]:

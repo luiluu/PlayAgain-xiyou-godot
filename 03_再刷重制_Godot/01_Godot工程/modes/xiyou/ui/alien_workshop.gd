@@ -53,7 +53,7 @@ static var list_indent_quirk := false
 ## 优化 O-089：true（默认）打开／重画后焦点放在第一个按钮（不画框，方向键可直接走）；false 照原版不聚焦任何按钮（键盘先按 Tab）
 static var focus_first := true
 const PARAM_NAMES := ["生命", "法力", "物攻", "物防", "魔攻", "魔防", "速度", "幸运"]
-const TQ_PARAM_NAMES := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
+const TQ_PARAM_NAMES := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "行动速度", "幸运"]
 
 ## 选中的异化装备 uid：原版是工坊模块的变量，关掉再开、读档后都还记着（uid 对上才生效）
 static var selected := ""
@@ -232,7 +232,7 @@ func build() -> Array:
 	var tq_on := XTianqiAlienGear.on(st)
 	var picked = all.filter(func(e): return str(XAlienation.mark(e).uid) == selected)
 	var item = picked[0] if not picked.is_empty() else (all[0] if not all.is_empty() else null)
-	var note_txt := "普通装备不能使用异化石。每名角色最多穿戴一件异化装备；需配置的词条请先配置再穿戴。"
+	var note_txt := "普通装备不可使用异化石；每人限装备 1 件异化装备，需配置词条请先配置。"
 	if tq:
 		note_txt = "每人限穿 1 件异化装备。" + ("\n需配置的词条，配置后方可穿戴。" if item != null and XAlienation.needs_configuration(item) else "")
 	pane.append(el("p", note_txt, "alien-note"))
@@ -834,7 +834,7 @@ func _config_section(st: XState, item: Dictionary) -> Dictionary:
 			"mimic":
 				fields.append(_select_node("替换原生技能", _own_options(actor), cfg_vals.get("replace"), "replace"))
 				fields.append(btn("保存配置", _save_config.bind(item)))
-				fields.append(el("p", "每场重新记录，最多 3 招，仿形槽 1 格。" if tq else "每场战斗重新观察敌人；最多记录3项，只有一个仿形槽。"))
+				fields.append(el("p", "每场重新记录（上限 3 招，仿形槽 1 格）。" if tq else "每场战斗重新观察敌人；最多记录3项，只有一个仿形槽。"))
 			_:
 				for n in 2:
 					var row: Dictionary = cfg_vals.rows[n]

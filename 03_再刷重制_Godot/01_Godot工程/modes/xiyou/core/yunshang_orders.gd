@@ -774,9 +774,9 @@ static func submit(s: XState) -> String:
 	if p.order != null:
 		return "请先完成并领取当前订单"
 	if list.is_empty():
-		return "35级才能解锁首批制作池"
+		return "35 级解锁首批天衣制作"
 	if s.item_count(SILK) < COST:
-		return "需要15份不朽天丝"
+		return "不朽天丝不足（需 15）"
 	var is_local := _tq_local(s)
 	var order_seq := maxi(0, int(p.get("orderSeq", 0)))
 	var robe_roll := 0.0
@@ -1016,12 +1016,12 @@ static func advanceable_owned(s: XState) -> Array:
 static func requirements(s: XState, a: XActor) -> String:
 	var st := XYunshang.stage(a)
 	if st >= ADVANCE.size():
-		return "已完成两次进阶"
+		return "已达进阶上限"
 	var req: Dictionary = ADVANCE[st]
 	if a.level < int(req.level):
-		return "等级不足：需要%d级" % int(req.level)
+		return "等级不足（需 %d 级）" % int(req.level)
 	if s.item_count(SHARD) < int(req.shards):
-		return "人道意志碎片不足：需要%d份" % int(req.shards)
+		return "人道意志碎片不足（需 %d）" % int(req.shards)
 	if advanceable_owned(s).size() < int(req.robes):
 		if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and owned(s).size() >= int(req.robes):
 			return "可用天衣不足：需要%d件（已锁定天衣须先解锁）" % int(req.robes)
@@ -1042,7 +1042,7 @@ static func advance(s: XState, selected: Array) -> String:
 	var a := s.actor(XYunshang.ACTOR)
 	var st := XYunshang.stage(a)
 	if st >= ADVANCE.size() or a.level < int(ADVANCE[st].level):
-		return "等级不足或已完成两次进阶"
+		return "等级不足或已达进阶上限"
 	var req: Dictionary = ADVANCE[st]
 	if selected.size() != int(req.robes):
 		return "天衣数量不符"
@@ -1050,7 +1050,7 @@ static func advance(s: XState, selected: Array) -> String:
 	var seen := []
 	for i in selected:
 		if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and XAlienation.locked(i):
-			return "已锁定的天衣不能用于进阶，请先解锁"
+			return "已锁定天衣不可用于进阶，请先解锁"
 		if not allowed.any(func(e): return is_same(e, i)) or seen.any(func(e): return is_same(e, i)):
 			return "请选择背包中的不同天衣，已装备天衣须先卸下"
 		seen.append(i)
@@ -1080,5 +1080,5 @@ static func advance(s: XState, selected: Array) -> String:
 	_remove_targets = []
 	if not ok:
 		return error
-	XToast.show_text("云裳完成第%d次进阶" % (st + 1), true)
+	XToast.show_text("云裳完成第 %d 次进阶" % (st + 1), true)
 	return ""

@@ -148,17 +148,17 @@ func _test_table_complete() -> void:
 
 ## 首领状态窗、燃霜、元素抗性词条的说明
 func _test_texts() -> void:
-	var line := "灼伤、冰冷、碎甲、麻痹等概率状态，触发概率随对应抗性降低。"
+	var line := "灼烧、迟缓、碎甲、麻痹等概率状态，触发概率随对应抗性降低。"
 	var tips := [[[2], []], [[], [3]], [[], []]].map(func(x): return XTianqiElements.profile_tooltip({"weak": [4], "resist": x[0], "immune": x[1]}))
 	XTianqiElements.EFFECT_RESIST = false
 	var off := XTianqiElements.profile_tooltip({"weak": [4], "resist": [2], "immune": []})
 	XTianqiElements.EFFECT_RESIST = true
 	_check("text_boss_tooltip", str(tips[0]).contains("抗性（伤害、状态概率 −33%）：火焰\n" + line) and str(tips[1]).contains(line) and not str(tips[2]).contains(line)
-		and off.contains("抗性（-33%）：火焰") and not off.contains(line), [tips, off])
+		and off.contains("抗性（−33%）：火焰") and not off.contains(line), [tips, off])
 	var br := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/breaker_weapons.json")
 	var af := FileAccess.get_file_as_string("res://modes/xiyou/tianqi_data/affix_text.json")
-	_check("text_ranshuang_and_affix", br.contains("命中时 35% 概率附加 2 回合灼烧或冻伤（受目标火／冰抗性降低）") and br.contains("\"status_chance\": 35, \"status_turns\": 2")
-		and af.contains("对应元素状态的触发概率同样降低"))
+	_check("text_ranshuang_and_affix", br.contains("命中 35% 概率附加灼烧或冻伤（2 回合，受目标火／冰抗性影响）") and br.contains("\"status_chance\": 35, \"status_turns\": 2")
+		and af.contains("对应元素异常触发概率同步降低"))
 
 
 ## 元素抗性词条说明写了「触发概率同样降低」：穿上雷抗 40% 的件，敌人挂麻痹的通过率 ×0.6，别系不动

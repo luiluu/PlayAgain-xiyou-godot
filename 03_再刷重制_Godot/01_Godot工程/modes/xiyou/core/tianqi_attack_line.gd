@@ -231,9 +231,9 @@ static func speed_text(a) -> String:
 	var sk: Dictionary = a.attack_skill()
 	if XToji.own(a) and XToji.is_main(int(sk.get("id", 0))):
 		var up := (toji_mult(a) - 1.0) * 100.0
-		return "100%" if is_zero_approx(up) else "100%%（整套伤害 +%s%%）" % _num(up)
+		return "100%" if is_zero_approx(up) else "100%%（伤害 +%s%%）" % _num(up)
 	if dawned(a, sk):
-		return "固定 1 套（破晓）"
+		return "固定 1 次（破晓）"
 	return "%d%%" % roundi(float(speed(a, sk)) / 100.0)
 
 
@@ -251,10 +251,10 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	if v <= UNIT:
 		return []
 	var per := set_hits(a, skill)
-	var text := "普攻 %d 套" % (v / UNIT) + ("（每套 %d 段）" % per if per > 1 else " ")
-	if v % UNIT > 0:
-		text += "+ 1 套（%d%% 伤害）" % roundi(float(v % UNIT) / 100.0)
-	return [XTianqiSkillText._row(text.strip_edges())]
+	var text := "普攻 %d 次" % ceili(float(v) / UNIT) + ("（每次 %d 段）" % per if per > 1 else "")
+	if v % UNIT > 0:  # 零头那一次按比例出伤（plan().tail，必定打出）
+		text += "，末次伤害 %d%%" % roundi(float(v % UNIT) / 100.0)
+	return [XTianqiSkillText._row(text)]
 
 
 ## 正在结算的这一下是不是尾击（XBattleLogic.apply 从头到尾有效）
@@ -557,7 +557,7 @@ static func pojia_rule(logic) -> bool:
 # ---- 说明 ----
 
 const ZHIHU_DESC := ["主动普攻视为凡技，受技能与凡技伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
-	"主动普攻视为凡技（受技能与凡技伤害加成），攻击速度 +100%；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%，至多 +20%（每次出手限 1 次）"]
+	"主动普攻视为凡技（受技能与凡技伤害加成），攻击速度 +100%；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%（上限 +20%，每次出手限 1 次）"]
 
 
 ## 道法「连击」选择时的说明（没定到人）
@@ -568,7 +568,7 @@ const LIANJI_DESC := "攻击速度 +50%，真形起 +100%"
 static func lianji_text(a) -> String:
 	var pct := lianji_pct(a)
 	if XToji.own(a):
-		return "攻击速度转为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
+		return "攻击速度转为伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
 	var now := replaced_id(a)
 	if on() and _d().get("one_share", []).any(func(x): return int(x) == now):
 		return "手中武器的普攻不受攻击速度影响"

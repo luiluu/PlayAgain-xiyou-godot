@@ -2,16 +2,16 @@ extends Node
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 ## T199（T187 验收 5 遗留；T187 文案草稿，小A R1 P3-2）：归池增伤的说明文字接线，只在天启篇存档套用。
 ## 一、rules.json tianqi_note_by_id：表名→记录号→[[原文, 改成]]，天启篇备注恰好等于「西游档备注把原文换成改成」，西游档逐字不变。
-## 二、写法：半角带前导空格「伤害加成 +20%」；秘籍格带「（秘籍格每本伤害加成最多 +8%）」，九线带「（装备、套装、种族、宝珠的伤害加成合计最多 +35%）」，角色桶不带；数＝damage_ledger.json 池表的 add。
+## 二、写法：半角带前导空格「伤害加成 +20%」；秘籍格带「（秘籍格每本上限 +8%）」，九线带「（装备、套装、种族、宝珠的伤害加成合计上限 +35%）」，角色桶不带；数＝damage_ledger.json 池表的 add。
 ## 三、States 1168 名字；DICT 开关关了回原貌；西游档↔天启篇切档不串。
 ## 四、171 武器库·万里锁 10223 卡面去掉失效的「（万里锁的一半）」（T191 取整后万里锁×1，这张 60% 不是一半；系数不动）。
 
 const RULES := "res://modes/xiyou/text_fix/rules.json"
-const SUF_SECRET := "（秘籍格每本伤害加成最多 +8%）"
-const SUF_NINE := "（装备、套装、种族、宝珠的伤害加成合计最多 +35%）"
+const SUF_SECRET := "（秘籍格每本上限 +8%）"
+const SUF_NINE := "（装备、套装、种族、宝珠的伤害加成合计上限 +35%）"
 ## 单条 add 已超桶上限的（R1 小A P1-1）：直接写实效上限＋「本条已达上限」
-const OVER_SECRET := "（秘籍格每本伤害加成最多 +8%，本条已达上限）"
-const OVER_NINE := "（装备、套装、种族、宝珠合计最多 +35%，本条已达上限）"
+const OVER_SECRET := "（秘籍格每本上限 +8%，本条已达上限）"
+const OVER_NINE := "（装备、套装、种族、宝珠合计上限 +35%，本条已达上限）"
 
 var results: Array = []
 var by_id := {}
@@ -95,7 +95,7 @@ func _run() -> void:
 
 	# 写法：半角带前导空格，没有全角＋，每条原文在备注里恰好一处
 	bad = []
-	var re := RegEx.create_from_string("^伤害加成 \\+\\d+%(（[^）]*）|，最终结算受伤 −26%)?$")
+	var re := RegEx.create_from_string("^(?:伤害加成 \\+\\d+%(?:（[^）]*）)?|伤害 \\+13%，承伤 −26%)$")
 	for en in ents:
 		for p in en[2]:
 			if re.search(str(p[1])) == null or str(p[1]).contains("＋") or plain[[en[0], en[1]]].count(p[0]) != 1:
@@ -170,7 +170,7 @@ func _run() -> void:
 			bad.append([id, n])
 	_check("sup_lines", bad.is_empty(), bad)
 	var n7316 := str(_t("Skills", 7316).note)
-	_check("crystal_note_fallback", n7316.contains("伤害加成 +13%，最终结算受伤 −26%") and not n7316.contains("提高13%的最终结算伤害"), n7316)
+	_check("crystal_note_fallback", n7316.contains("伤害 +13%，承伤 −26%") and not n7316.contains("提高13%的最终结算伤害"), n7316)
 	_check("crystal_card", XTianqiSkills.spec(7316).desc == ["效果：处于「始源之律者」状态时，普通攻击变为「星海圆舞曲」，伤害加成 +13%，承伤 −13%"], XTianqiSkills.spec(7316).desc)
 	_check("sword9_untouched", not by_id.States.has("2539") and not by_id.Skills.has("9998"))
 	# 四、10223 卡面（T643 调至 30%，关 TUNE_T643 回 60%）

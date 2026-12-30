@@ -400,7 +400,7 @@ const TARGET_PARTY := "party"
 const TARGET_ENEMY := "enemy"
 
 
-## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合至多 5%」）
+## 仅挂给我方自身作为代价／增益的负再生状态（不挂给首领，状态弹窗不附「对首领每回合上限 5%」）
 const SELF_ONLY_DOT_STATES := {
 	476: true, 480: true, 481: true, 637: true, 667: true, 737: true,
 	810: true, 823: true, 1838: true, 2014: true, 2019: true, 2020: true,
@@ -541,9 +541,9 @@ static func effect_text(st: Dictionary, target := "") -> String:
 			var pct := int(roundf(float(dot_e.get("new", {}).get("pct", 0))))
 			var m_mat := _rx("(?i)a\\.mat\\s*\\*\\s*(\\d+(?:\\.\\d+)?)").search(expr)
 			if dot_e.get("new", {}).has("base") and m_mat != null:
-				parts.append("每回合受到生命上限 %d%% ＋ 魔攻 ×%s 持续伤害" % [pct, m_mat.get_string(1)])
+				parts.append("回合末受最大生命 %d%% ＋ 魔攻 ×%s 持续伤害" % [pct, m_mat.get_string(1)])
 			elif pct > 0:
-				parts.append("每回合受到生命上限 %d%% 持续伤害" % pct)
+				parts.append("回合末受最大生命 %d%% 持续伤害" % pct)
 		else:
 			parts.append("每回合受到持续伤害（%s）" % _humanize_formula(expr))
 	# 3d. <Regen Formula: ...>
@@ -558,14 +558,14 @@ static func effect_text(st: Dictionary, target := "") -> String:
 			if mm != null:
 				var dp := int(roundf((float(mm.get_string(1)) - 1.0) * 100.0))
 				if dp != 0:
-					parts.append("造成伤害 %s%d%%" % ["+" if dp > 0 else "−", absi(dp)])
+					parts.append("伤害 %s%d%%" % ["+" if dp > 0 else "−", absi(dp)])
 		var m_rc := _rx("(?is)<Custom React Effect>(.*?)</Custom React Effect>").search(note)
 		if m_rc != null:
 			var mr := _rx("value\\s*\\*=\\s*1\\s*-\\s*(\\d+(?:\\.\\d+)?)").search(m_rc.get_string(1))
 			if mr != null:
 				var rp := int(roundf(float(mr.get_string(1)) * 100.0))
 				if rp > 0:
-					parts.append("受到生命伤害 −%d%%" % rp)
+					parts.append("承伤 −%d%%" % rp)
 	return _clean_state_text("；".join(PackedStringArray(parts)))
 
 
@@ -576,8 +576,8 @@ static func mark_text() -> String:
 
 static func _humanize_formula(expr: String) -> String:
 	var s := expr.replace(" ", "")
-	s = s.replace("a.atk", "物攻").replace("a.mat", "魔攻").replace("a.def", "物防").replace("a.mdf", "魔防")
-	s = s.replace("a.agi", "敏捷").replace("a.luk", "幸运").replace("a.mhp", "生命上限").replace("b.mhp", "目标生命上限")
+	s = s.replace("a.atk", "物攻").replace("a.mat", "魔攻").replace("a.def", "物抗").replace("a.mdf", "魔抗")
+	s = s.replace("a.agi", "行动速度").replace("a.luk", "幸运").replace("a.mhp", "最大生命").replace("b.mhp", "目标最大生命")
 	s = s.replace("*", " ×").replace("+", " ＋ ")
 	return s
 
@@ -585,7 +585,7 @@ static func _humanize_formula(expr: String) -> String:
 ## D514／D515 清洗状态说明：统一简称，数字与单位间留空，去多余空白
 static func _clean_state_text(raw: String) -> String:
 	var t := raw.strip_edges()
-	t = t.replace("物理攻击", "物攻").replace("魔法攻击", "魔攻").replace("物理防御", "物防").replace("魔法防御", "魔防")
+	t = t.replace("物理攻击", "物攻").replace("魔法攻击", "魔攻").replace("物理防御", "物抗").replace("魔法防御", "魔抗")
 	t = _rx("(\\d)\\s*(回合|层|点|次)").sub(t, "$1 $2", true)
 	t = _rx("\\s{2,}").sub(t, " ", true).strip_edges()
 	return t
@@ -601,12 +601,12 @@ static func turns_text(st: Dictionary) -> String:
 	if note.to_lower().contains("<permanent>"):
 		return "常驻"
 	if XTianqi.active(XState.current) and XTianqiSkills.next_strike_of(int(st.get("id", 0))) != "" and int(st.get("autoRemovalTiming", 0)) == 0:
-		return "打出下一击为止"  # T952
+		return "持续至下次攻击后"  # T952
 	var auto := int(st.get("autoRemovalTiming", 0))
 	var min_t := int(st.get("minTurns", 0))
 	var max_t := int(st.get("maxTurns", 0))
 	if auto > 0 and max_t > 0:
-		return "%d 回合" % min_t if min_t == max_t else "%d~%d 回合" % [min_t, max_t]
+		return "%d 回合" % min_t if min_t == max_t else "%d～%d 回合" % [min_t, max_t]
 	if bool(st.get("removeAtBattleEnd", false)):
 		return "本场战斗"
 	return ""

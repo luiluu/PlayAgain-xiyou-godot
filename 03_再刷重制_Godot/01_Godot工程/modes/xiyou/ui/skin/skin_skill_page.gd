@@ -417,11 +417,6 @@ func _on_card_button(i: int) -> void:
 	if i < 0 or i >= _card_actions.size():
 		return
 	var act := str(_card_actions[i].get("action", ""))
-	if act == "finish_free":
-		if XTianqiSecrets.ui_exec_action(XState.current, scene.actor(), "finish_free", 0):
-			scene._free_pick_touched.erase(scene.actor().actor_id)
-			scene._refresh()
-		return
 	if act in ["seal", "unseal"]:
 		scene.open_secret_confirm()
 

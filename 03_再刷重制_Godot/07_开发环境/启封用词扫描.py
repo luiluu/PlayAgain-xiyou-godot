@@ -48,8 +48,18 @@ TQ_RULES = [
     ('再释放', re.compile(r'再次?释放')),
     ('攻速', re.compile(r'攻速')),
     ('最大法力', re.compile(r'最大法力')),
+    # T1001：定稿停用的口语写法，只收启封里没有正当用处的词
+    ('多打一套', re.compile(r'多打一[套段下]')),
+    ('给技能', re.compile(r'给技能')),
+    ('至多', re.compile(r'至多\s*[+＋\-−]')),
+    ('立刻再动', re.compile(r'立刻再(?:行动|动)')),
+    ('不吃增伤', re.compile(r'不吃增伤')),
+    ('存活至', re.compile(r'存活至')),
+    ('对它', re.compile(r'对它(?!们)')),
+    ('回蓝', re.compile(r'回蓝')),
+    ('盯上', re.compile(r'盯[上紧]')),
 ]
-TQ_SKIP_KEYS = {'note_sub', 'note_remove', 'subs'}  # 拿原版备注做替换的原句
+TQ_SKIP_KEYS = {'note_sub', 'note_remove', 'subs', '_war_note'}  # 拿原版备注做替换的原句
 TQ_PATH_RE = re.compile(r'(?:^|/)(?:tianqi[^/]*\.gd|skin/(?!stat_words)[^/]*\.gd)$')  # stat_words.gd 是换词表，左边就是旧词
 
 FUNC_RE = re.compile(r'^\s*(?:static\s+)?func\s+(\w+)\s*\(')

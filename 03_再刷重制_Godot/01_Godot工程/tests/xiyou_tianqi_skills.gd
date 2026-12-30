@@ -884,7 +884,7 @@ func _p6() -> void:
 	# 新招、补学、状态
 	_check("p6_new_skills", str(XDB.rec("Skills", 10737).name) == "剑*狂千年·一线" and int(XDB.rec("Skills", 10737).scope) == 1 and str(XDB.rec("Skills", 10753).name) == "万剑归宗·三段")
 	_check("p6_learn", (XTianqiSkills.data().learn.get("165", []) as Array).size() == 2 and (XTianqiSkills.data().learn.get("156", []) as Array).size() == 2)
-	_check("p6_states", str(XDB.rec("States", 10826).name) == "趴下" and is_equal_approx(float(XTianqiSkills._states[2550].get("reflect", 0.0)), 0.3))
+	_check("p6_states", str(XDB.rec("States", 10826).name) == "眩晕（真·爆裂魔法）" and is_equal_approx(float(XTianqiSkills._states[2550].get("reflect", 0.0)), 0.3))
 	lg.end_battle(0)
 
 
@@ -1227,7 +1227,7 @@ func _p7() -> void:
 	var gy_card_on: bool = XTianqiSkills.cards_on() and gy_cards.all(func(id): return XTianqiSkills.has(id) and not XTianqiSkills.spec(id).has("damage")) \
 		and gy_note.call(10288).contains("×18%") and gy_note.call(10288).contains("最大魔法6%") and not gy_note.call(10288).contains("419MP") and not gy_note.call(10288).contains("治疗比例40%") \
 		and gy_note.call(10292).contains("×93%") and not gy_note.call(10292).contains("伤害系数50") and gy_note.call(10293).contains("333%（戴百谷生400%）") and not gy_note.call(10293).contains("无上限") \
-		and gy_note.call(10294).contains("每场战斗一次") and gy_note.call(10289).contains("2个回合") and gy_note.call(10288).contains("<GuyuSkill:heal>") and gy_note.call(10288).contains("目标：我方全体")
+		and gy_note.call(10294).contains("每场限 1 次") and gy_note.call(10289).contains("2个回合") and gy_note.call(10288).contains("<GuyuSkill:heal>") and gy_note.call(10288).contains("目标：我方全体")
 	var gy_on := XGuyu.tq_cap_rate(gy9)
 	var gy_pct_on := [XGuyu.tq_pct("heal_pct", 10.0), XGuyu.tq_pct("finish_pct", 100.0), str(XTianqiSkills.data().get("gear", {}).get("armor:7912", {}).get("desc", [""])[0])]
 	XTianqiBase.TUNE_D209 = false
@@ -1349,7 +1349,7 @@ func _p7() -> void:
 		not gr_text.contains("合计120%") and not gr_text.contains("锁定倍率") and not gr_text.contains("段数：1") and not gr_text.contains("攻击次数")
 		and gr_text.contains("60级起装备止戈环时分三段") and gr_text.contains("物理攻击×23") and gr_text.contains("物理攻击×11") and gr_text.contains("对锁定目标伤害提高10%")
 		and not lg_text.contains("多命中一次") and not lg_text.contains("命中后降低目标物防、魔防")
-		and lg_text.contains("主动施放打两段") and lg_text.contains("魔法攻击×6＋生命上限×1%") and lg_text.contains("每个星影再打两段") and lg_text.contains("提高20%") and lg_text.contains("最多提高60%") and lg_text.contains("每次命中降低目标物防和魔防，持续2回合"),
+		and lg_text.contains("主动施放打两段") and lg_text.contains("魔法攻击×6＋生命上限×1%") and lg_text.contains("每个星影再打两段") and lg_text.contains("提高20%") and lg_text.contains("上限 60%") and lg_text.contains("每次命中降低目标物抗和魔抗，持续2 回合"),
 		{"guanri": gr_text, "lengguang": lg_text})
 	XTianqiBase.TUNE_T645 = true
 	XTianqiSkills.reload_table()

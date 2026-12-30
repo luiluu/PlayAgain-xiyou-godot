@@ -923,7 +923,7 @@
    "name": "减伤",
    "layer": "special",
    "tag": "def",
-   "effect": "受到的伤害 −%",
+   "effect": "承伤 −%",
    "values": [
     1,
     2,

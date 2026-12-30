@@ -220,7 +220,7 @@ static func ration_rate(logic) -> float:
 static func hunger_text(logic) -> String:
 	if not hungry(logic):
 		return "饥饿散去了。"
-	return "饥饿：技能消耗 ×%s，受到的回复 ×%s；不花资源的技能每次交口粮（最大 MP 的 %d%%）。" % [
+	return "饥饿：技能消耗 ×%s，受疗与回复 ×%s；零消耗技能每次交口粮（最大 MP 的 %d%%）。" % [
 		_num(cost_mult(logic)), _num(heal_mult(logic)), roundi(ration_rate(logic) * 100.0)]
 
 
@@ -384,7 +384,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	_plunder_gold(logic, f, u, r)
 	if int(r.idx) >= 2:
 		u.shield = float(u.shield) + mp + tp
-		_say(f, "%s夺走了%s的 MP %d、TP %d，变成了自己的护盾。" % [u.display_name(), t.display_name(), int(mp), int(tp)])
+		_say(f, "%s夺走了%s的 MP %d、TP %d，化为自身护盾。" % [u.display_name(), t.display_name(), int(mp), int(tp)])
 	else:
 		_say(f, "%s夺走了%s的 MP %d、TP %d。" % [u.display_name(), t.display_name(), int(mp), int(tp)])
 	return value
@@ -408,7 +408,7 @@ static func _plunder_gold(logic, f: Dictionary, u, r: Dictionary) -> void:
 	s.gain_gold(-n)
 	f.gold_taken = taken + n
 	r.gold = int(r.get("gold", 0)) + n
-	_say(f, "%s顺手摸走了 %d 精魂。打倒它就能拿回来。" % [u.display_name(), n])
+	_say(f, "%s顺手摸走了 %d 精魂。击倒后可取回。" % [u.display_name(), n])
 
 
 ## 打倒的掠夺者：它摸走的金钱全额还回来
@@ -536,9 +536,9 @@ static func battle_rules(logic) -> Array:
 				text = XTianqiBattleRules.tier_tail("我方 TP 获取倍率 ×%s。" % _num(tpm), idx, "回合末全队 TP %s%d。" % [M, int(ki.get("tp_drain", 10))], "每回合清空我方 TP。")
 			"overdraw":
 				var hp := _sum(logic, "overdraw", "hp_cost")
-				o["counter"] = "施技 %s%s 血" % [M, XTianqiBattleRules.pct(hp)]
+				o["counter"] = "施技 %s%s 生命" % [M, XTianqiBattleRules.pct(hp)]
 				o["tone"] = "warn"
-				text = XTianqiBattleRules.tier_tail("我方施放技能时额外失去 %s 当前生命。" % XTianqiBattleRules.pct(hp), idx, "改为按最大生命扣除。", "另扣 10% 当前 MP。")
+				text = XTianqiBattleRules.tier_tail("我方施放技能时额外失去 %s 当前生命。" % XTianqiBattleRules.pct(hp), idx, "改为按最大生命扣除。", "另耗 10% 当前 MP。")
 			"plunder":
 				var gold := 0
 				for e in f.units:
