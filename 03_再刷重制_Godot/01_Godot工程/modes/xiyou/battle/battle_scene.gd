@@ -3082,6 +3082,12 @@ func _play(logs: Array) -> void:
 				if XTianqiFukongUltFx.ult_action(logic, l):
 					await _fukong_ult_fx(l, _raven_hits)
 					started = Engine.get_physics_frames()
+				var devour_prey: XBattlerSprite = null
+				if i < logs.size() and str(logs[i].get("type", "")) == "regen" and bool(logs[i].get("horsemen_devour", false)):
+					var dt = logs[i].get("target")
+					if XTianqiHorsemenArt.is_animated_minion(dt) and sprites.has(dt):
+						devour_prey = sprites[dt]
+						devour_prey.set_motion("evade")
 				await _wait_frames(ACT_MOTION_FRAMES)
 				var hit_wait := ACT_HIT_FRAMES
 				if l.user is XActor:
@@ -3093,6 +3099,9 @@ func _play(logs: Array) -> void:
 						if int(l.skill.get("hits", 1)) == 0:
 							# 宝石、蓄势等无命中停顿，先播过三格再刷新待机或接追加。
 							hit_wait = 3 * XBattlerSprite.MOTION_SPEED
+						elif devour_prey != null:
+							# 塌团 S05 第 0/1/2 格共 18 帧：前已等 12 帧，再等 5 帧让 S05 末帧清晰呈现并与做题家动作对齐
+							hit_wait = XBattlerSprite.MOTION_SPEED - 1
 					else:
 						# MV Game_Enemy.performAction：白色闪一下
 						s.flash(Color(1, 1, 1))
@@ -3154,12 +3163,19 @@ func _play(logs: Array) -> void:
 					_perform_damage(l.target)
 					_raven_fx(str(l.raven), l.target)
 			"collapse":
-				# 行动序列 IMMORTAL 解除时 HP 为 0 的倒下
+				# 行动序列 IMMORTAL 解除时 HP 为 0 的倒下；饥荒塌团被做题家吞食致死则对上动作后吞完消失
 				var cs: XBattlerSprite = sprites[l.target]
 				if gauges.has(l.target):
 					gauges[l.target].box.visible = false
 					gauges[l.target].timer = 0.0
-				await cs.collapse()
+				if bool(l.get("horsemen_devour", false)) and XTianqiHorsemenArt.is_animated_minion(l.target):
+					var toward := Vector2.ZERO
+					var dev = l.get("devourer")
+					if dev != null and sprites.has(dev):
+						toward = sprites[dev].position
+					await cs.devour_vanish(toward)
+				else:
+					await cs.collapse()
 				if l.target is XEnemy:
 					_enemy_collapsed(l.target)
 			"guyu_visual":
