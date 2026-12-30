@@ -562,9 +562,21 @@ static func item_view(id: int, rec: Dictionary) -> Dictionary:
 
 
 # ---- 原作旧宝珠不再掉 ----
+## T1011：天启篇已删宝物栏位（armorTypes=[6]），5 种宝物专用精华液（初级～神圣）商店一并下架
+const DEAD_UPGRADES := [270, 271, 272, 273, 455]
+
+
 static func legacy(id: int) -> bool:
 	var raw = XDB.table("CodexOrbs")
 	return raw is Dictionary and raw.get("legacyRefund", {}).has(str(id))
+
+
+## T1011：商店商品表去掉 91 颗原作旧宝珠（含深渊 758/759、神秘使者 441～451）与已删宝物栏专用精华液（270～273、455）。
+## 西游档或 TABLE=false 原样返回；纯旧宝珠商店由调用方先判 XItemMarks.shop_orb_only(raw) 弹提示关闭，不进空店。
+static func shop_goods(goods: Array) -> Array:
+	if not on():
+		return goods
+	return goods.filter(func(g): return not (int(g[0]) == 0 and (legacy(int(g[1])) or DEAD_UPGRADES.has(int(g[1])))))
 
 
 ## 怪物掉落行（battle_logic.drop_chances 末尾）：天启篇去掉旧宝珠那几行

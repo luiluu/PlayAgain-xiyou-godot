@@ -477,6 +477,8 @@ func _books() -> void:
 	var sold := {}
 	var emptied := {}
 	for i in src.shops.size():
+		if XItemMarks.shop_orb_only(src.shops[i]):
+			continue  # 纯宝珠商店由 map_scene.open_shop 弹 ORB_SHOP_TEXT 关闭，不进空店（T1011 起 prepare_policy 同步滤旧宝珠）
 		var left := XShopStock.prepare_policy(src.shops[i])
 		if left.is_empty():
 			emptied[src.where[i]] = true

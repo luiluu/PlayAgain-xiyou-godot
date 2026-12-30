@@ -2616,11 +2616,13 @@ func scene_page_open() -> bool:
 
 
 func open_shop(goods: Array, purchase_only: bool) -> void:
+	# T1011：先按原货单判「纯宝珠商店」（prepare_policy 内 XTianqiOrbs.shop_goods 会滤空旧宝珠）
+	var orb_only := XItemMarks.shop_orb_only(goods)
 	# KMS_ShopInventory 在 Scene_Shop.prepare 补货并取走 apply 的库存组（先于宝珠商店的 start 关店）
 	goods = XShopStock.prepare_policy(goods)   # v0.41 外层：被动书加价、库存外观（见 XShopStock.policy）
 	var stock_group := XShopStock.open(XState.current)
-	# 宝珠运行时：只卖宝珠的商店（如二十一层神秘使者）一打开就提示并关闭（Scene_Shop.start → popScene）
-	if XItemMarks.shop_orb_only(goods):
+	# 宝珠运行时：只卖宝珠的商店（如二十一层神秘使者、深渊 758/759 分支）一打开就提示并关闭（Scene_Shop.start → popScene）
+	if orb_only or XItemMarks.shop_orb_only(goods):
 		toast(XItemMarks.ORB_SHOP_TEXT)
 		XShopStock.close_policy()
 		return

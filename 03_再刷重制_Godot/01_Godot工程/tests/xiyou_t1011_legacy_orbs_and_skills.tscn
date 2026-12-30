@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/xiyou_t1011_legacy_orbs_and_skills.gd" id="1"]
+
+[node name="XiyouT1011LegacyOrbsAndSkills" type="Node"]
+script = ExtResource("1")
