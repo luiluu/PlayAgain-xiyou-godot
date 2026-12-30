@@ -272,7 +272,7 @@ func _advance() -> void:
 			learn_ok = learn_ok and old.has(str(XDB.rec("Skills", int(id)).get("name", "")))
 		check(tag + "learn", learn_ok, [cd.learn, r.learn])
 		var lack := XAdvance.missing(s, a)
-		check(tag + "lack_always_shown", lack.is_empty() or ct.has("还差：" + "、".join(lack)), [lack, ct])
+		check(tag + "lack_always_shown", lack.is_empty() or ct.has("缺少：" + "、".join(lack)), [lack, ct])
 		check(tag + "button", str(card.buttons[0].text) == "进阶" and bool(card.buttons[0].disabled) == not lack.is_empty())
 		check(tag + "checks_marks", (card.sections[0].lines as Array).all(func(ln): return str(ln.left).begins_with("✓ ") or str(ln.left).begins_with("✗ ")))
 	await shots("adv_lacking")
@@ -296,7 +296,7 @@ func _advance() -> void:
 	s.gold = int(r0.gold) + 5
 	page._refresh()
 	await frames()
-	check("adv_ready_button", not bool(page.skin_card().buttons[0].disabled) and not any_has(card_texts(page.skin_card()), "还差："))
+	check("adv_ready_button", not bool(page.skin_card().buttons[0].disabled) and not any_has(card_texts(page.skin_card()), "缺少："))
 	await shots("adv_ready")
 	act(page, "ui_accept")
 	act(page, "ui_accept")
@@ -552,12 +552,12 @@ func _advance_garou() -> void:
 	var ct := card_texts(page.skin_card())
 	var unit := str(XDB.system().get("currencyUnit", ""))
 	check("garou_lines", ct.has("✓ 等级") and ct.has("Lv 20 / 20") and ct.has("✗ 累计突破") and ct.has("10 / 33") and not ct.has("✗ " + unit) and not ct.has("✓ " + unit), ct)
-	check("garou_lack_reason", ct.has("还差：" + XGarou.reason(s, a)) and bool(page.skin_card().buttons[0].disabled), ct)
+	check("garou_lack_reason", ct.has("缺少：" + XGarou.reason(s, a)) and bool(page.skin_card().buttons[0].disabled), ct)
 	await shots("adv_garou_lacking")
 	s.garou["breakthroughs"] = 33
 	page._refresh()
 	var c2 := page.skin_card()
-	check("garou_ready_no_gold", not bool(c2.buttons[0].disabled) and not any_has(card_texts(c2), "还差："), card_texts(c2))
+	check("garou_ready_no_gold", not bool(c2.buttons[0].disabled) and not any_has(card_texts(c2), "缺少："), card_texts(c2))
 	# T311：reason 通过、表里条件（等级／物品）不够时，新页照原版也挡（原版 reason 后仍走 Star_ActorAdvanced 查表）。表是临时改的，测完还原
 	var grow: Dictionary = {}
 	for r in XAdvance.rows():
@@ -569,7 +569,7 @@ func _advance_garou() -> void:
 	grow.items = [[1, 1]]
 	page._refresh()
 	var c3 := page.skin_card()
-	check("garou_table_blocks", XGarou.reason(s, a) == "" and bool(c3.buttons[0].disabled) and any_has(card_texts(c3), "还差："), card_texts(c3))
+	check("garou_table_blocks", XGarou.reason(s, a) == "" and bool(c3.buttons[0].disabled) and any_has(card_texts(c3), "缺少："), card_texts(c3))
 	grow.level = saved_level
 	grow.items = saved_items
 	page._refresh()

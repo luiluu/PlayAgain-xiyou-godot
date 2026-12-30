@@ -519,19 +519,19 @@ func _draw_body() -> void:
 			var base_col: Color = row_colors(r)[1]
 			var row_target := str(r.get("state_target", ""))
 			var row_hints: Array = ([int(r.sid)] + _state_hints) if int(r.get("sid", 0)) > 0 else _state_hints
-			var st_spans := XTianqiStateTip.find_spans(text, row_hints) if scan_st and not dim and not bool(r.get("flavor", false)) else []
+			var st_spans := XTianqiStateTip.find_spans(text, row_hints) if scan_st and not dim and not bool(r.get("flavor", false)) and not r.has("spans") else []
 			var lx := _label_w(r)
 			if lx > 0.0:  # T907：左边两字名目，右边的字整体右移
 				if str(r.label) != "" and y + lh >= 0 and y <= body.size.y:
 					XUiSkin.ds(body, font, Vector2(0, y + fs * 1.15), str(r.label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, row_colors(r)[0])
 				body.draw_set_transform(Vector2(lx, 0))
 			var p := _para(text, w - lx, fs)
-			var st_color_spans := XSkinCard._build_state_color_spans(text, base_col, st_spans) if not st_spans.is_empty() else []
+			var st_color_spans: Array = XSkinCard._build_state_color_spans(text, base_col, st_spans) if not st_spans.is_empty() else (r.get("spans", []) if lx > 0.0 else [])   # T979：套装各件已穿亮、没穿灰
 			for li in p.size():
 				if y + lh >= 0 and y <= body.size.y:
 					var rg := p[li]
 					var by := y + fs * 1.15
-					if st_spans.is_empty():
+					if st_color_spans.is_empty():
 						if not XStatText.paint(body, font, Vector2(0, by), text, rg.x, rg.y, fs, XUiSkin.paint_color(base_col), XUiSkin.outline_size(), XUiSkin.outline_color()):
 							XUiSkin.ds(body, font, Vector2(0, by), text.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, base_col)
 					else:

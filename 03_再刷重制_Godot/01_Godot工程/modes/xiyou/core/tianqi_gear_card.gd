@@ -7,13 +7,13 @@ class_name XTianqiGearCard
 static var ENABLED := true
 
 const XP := {0: "命中", 1: "闪避", 2: "暴击率", 3: "暴击闪避", 4: "魔闪", 5: "反射", 6: "反击", 7: "回生", 8: "回魔", 9: "TP 回复"}
-const PARAM := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "敏捷", "幸运"]
+const PARAM := ["生命", "魔法", "物攻", "物抗", "魔攻", "魔抗", "行动速度", "幸运"]
 ## 说明里的叫法 → 能力键（stats 的键）；按长的先认
 const NAMES := {
 	"暴击闪避率": ["x3"], "暴击闪避": ["x3"], "爆闪": ["x3"], "暴闪": ["x3"], "魔法闪避率": ["x4"], "魔法闪避": ["x4"], "魔闪": ["x4"],
 	"魔法反射率": ["x5"], "魔法反射": ["x5"], "魔法反击": ["x5"], "所有闪避率": ["x1", "x3", "x4"], "所有闪避": ["x1", "x3", "x4"], "全闪避": ["x1", "x3", "x4"],
 	"反击率": ["x6"], "反击": ["x6"], "暴击概率": ["x2"], "暴击几率": ["x2"], "暴击率": ["x2"], "暴击": ["x2"], "命中率": ["x0"], "命中": ["x0"], "闪避率": ["x1"], "闪避": ["x1"],
-	"攻击速度": ["spd"], "攻速": ["spd"], "爆伤": ["crit"], "暴击伤害": ["crit"], "暴伤": ["crit"], "爆击伤害": ["crit"],
+	"攻击速度": ["hits"], "攻速": ["hits"], "爆伤": ["crit"], "暴击伤害": ["crit"], "暴伤": ["crit"], "爆击伤害": ["crit"],
 	"伤害": ["bonus"], "伤害加成": ["bonus"], "所有伤害": ["bonus"], "终伤": ["bonus"], "最终伤害": ["bonus"], "造成伤害": ["bonus"], "造成的伤害": ["bonus"],
 	"全伤": ["el"], "全属性伤害": ["el"], "全属性伤": ["el"], "全元素伤": ["el"], "全元素伤害": ["el"], "所有元素伤害": ["el"], "所有元素伤": ["el"], "所有属性伤害": ["el"],
 	"最大生命值": ["p0"], "最大生命": ["p0"], "生命上限": ["p0"], "生命值": ["p0"], "生命": ["p0"], "最大魔法值": ["p1"], "最大魔法": ["p1"], "魔法上限": ["p1"], "魔法值": ["p1"], "魔法": ["p1"],
@@ -23,7 +23,7 @@ const NAMES := {
 	"双攻": ["p2", "p4"], "双防": ["p3", "p5"], "双抗": ["p3", "p5"], "所有属性": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"], "全属性": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"],
 	"受到攻击率": ["s0"], "受到攻击概率": ["s0"], "受击率": ["s0"], "治疗值": ["eln:10"], "受到的回复效果": ["s2"], "受治疗效果": ["s2"], "魔法消耗率": ["s4"],
 	"能量获取率": ["s5"], "TP获取率": ["s5"], "能量补充率": ["s5"], "回复效果": ["s2"], "经验获取率": ["s9"], "能量恢复率": ["x9"], "TP恢复率": ["x9"], "最大能量值": ["tpmax"], "能量上限": ["tpmax"], "TP上限": ["tpmax"],
-	"魔法反击率": ["x6"], "全反击": ["x6"], "再动": ["act"], "攻击次数": ["hits"], "再释放": ["again"], "魔法再释放": ["again"], "战技再释放": ["again"], "技能再次释放": ["again"], "战技回响": ["again"], "魔法回响": ["again"],
+	"魔法反击率": ["x6"], "全反击": ["x6"], "再动": ["act"], "行动速度": ["p6"], "攻击次数": ["hits"], "再释放": ["again"], "魔法再释放": ["again"], "战技再释放": ["again"], "技能再次释放": ["again"], "战技回响": ["again"], "魔法回响": ["again"],
 }
 ## 装备上写了也不生效的（九线停用：再动、攻击次数、再释放），能力读不到就不写
 const DEAD := ["act", "hits", "again"]
@@ -252,6 +252,8 @@ static func _collect(v: Dictionary) -> Dictionary:
 
 ## 单件最多能算到多少：额度从总账封顶表读，一件就超的写封顶值
 static func capped(item: Dictionary, key: String, v: float) -> float:
+	if key == "hits":  # 攻击速度：装备合起来、自带合起来各最多 +100%（XTianqiAttackLine.gear_pct、XTianqiLedger.own_attack_times）
+		return minf(v, 1.0)
 	if key.begins_with("pen:"):  # 旧的无视抗性在启封折成无视防御
 		var cfg := XTianqiLedger.def_ignore_cfg()
 		return minf(v / float(cfg.ratio), float(cfg.pen_cap))
@@ -363,7 +365,6 @@ static func stat_row(k: String, v: float) -> Array:
 		return ["特性", "×" + _n(v)]
 	var sub := k.get_slice(":", 1) if k.contains(":") else ""
 	match k.get_slice(":", 0):
-		"spd": return ["攻速", _signed(v)]
 		"tpmax": return ["怒气", "TP 上限 " + _signed(v)]
 		"eln": return ["治疗", "每次 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
 		"rate": return ["承伤", "%s %s" % ["所有元素" if sub == "all" else "所有伤害" if sub == "dmg" else _element(int(sub)), _pct(v - 1.0)]]
@@ -379,7 +380,7 @@ static func stat_row(k: String, v: float) -> Array:
 		"flat": return ["承伤", "每段%s %s" % ["" if sub == "" else _element(int(sub)) + "伤害", ("−" if v >= 0.0 else "+") + _n(absf(v))]]
 		"pen": return ["破防", "无视防御 %s%%" % _n(v * 100.0) if sub == "all" else "%s伤害无视防御 %s%%" % [_element(int(sub)), _n(v * 100.0)]]
 		"use": return ["消耗", "%s −%s%%" % [{"All": "全部技能", "Mf": "魔法", "Zj": "战技"}.get(sub, sub), _n(v * 100.0)]]
-		"hits": return ["连击", "+%s" % _n(v)]
+		"hits": return ["攻击速度", _pct(v)]
 		"act": return ["再动", _pct(v)]
 		"preempt": return ["先制", _pct(v)]
 		"drop": return ["掉落", "物品掉落率 " + _pct(v)]
@@ -496,7 +497,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 		else:
 			var nms := []
 			for id in ids:
-				var nm := _rx("·再释放").sub(_skill(id), "")
+				var nm := _rx("·再(?:释|施)放").sub(_skill(id), "")
 				if nm != "" and not nms.has(nm):
 					nms.append(nm)
 			if nms.is_empty():
@@ -542,7 +543,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 
 ## 名目的颜色：T888 的属性色（XStatText），表里没有的几样借同类的，不另起颜色
 const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "暴击闪避": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "TP 回复": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
-	"魔耗": "mp", "充能": "tp", "攻速": "agi", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "除物理外全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen"}
+	"魔耗": "mp", "充能": "tp", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "除物理外全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen"}
 
 
 ## 名目 → [[字, 颜色]…]：整个名目是一项就一种颜色；「火焰、寒冰伤害」各系各色；句子里只染属性词
@@ -1545,6 +1546,8 @@ static func _state_calc(st: Dictionary, self_cap: bool, to_enemy: bool, holder: 
 		if skip_enemy_elem and str(k).begins_with("rate:"):
 			continue  # P2-11：实战不读（FOE_STATE_ELEM 关，或不是我方挂的）时，敌人状态的元素承伤不写
 		var cv := _capped_state(st, k, float(raw[k]), self_cap)
+		if k == "hits" and not to_enemy:
+			cv = minf(cv, 1.0)  # 自带合起来最多 +100%；敌人不封
 		if absf(cv - (1.0 if _is_rate(k) else 0.0)) > 1e-9:
 			cap[k] = cv
 	# 合并状态内常见同值组：全闪避(x1/x3/x4)、双攻(p2/p4)、双抗(p3/p5)、回生/回魔/回气转自然语
@@ -1766,10 +1769,8 @@ static func suit_rows(obj: Dictionary, actor, lines: Array) -> Array:
 		have = maxi(have, count)
 		var head := "%s　%d/%d" % [nm, count, mem.size()] if actor is XActor else "%s　共 %d 件" % [nm, mem.size()]
 		out.append({"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]})
-		if actor is XActor:  # 仓库、图鉴这类没有「谁在穿」的地方：不写还差哪几件
-			var left := mem.filter(func(x): return not worn.has(x.name) and x.name != own)
-			if not left.is_empty():
-				out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return x.name))), "color": XUiSkin.TEXT_2})
+		if actor is XActor:  # 仓库、图鉴这类没有「谁在穿」的地方不列
+			out.append(_parts_row("组件", mem.map(func(x): return [str(x.name), worn.has(x.name) or x.name == own])))
 		var tt := _template_suit_tiers(obj, actor, sid, count) if XTianqiSuits.TEMPLATE else []
 		if not tt.is_empty():
 			tpl_tiers.append_array(tt)
@@ -1856,7 +1857,17 @@ static func qiyin_rows(obj: Dictionary) -> Array:
 	return out
 
 
-## 七印套装：名字　已穿／共几件（看着的这件也算）、还差哪几件、各档效果，没到的压暗
+## 套装有哪几件：list ＝ [[名, 穿着没有], …]，已穿亮字、没穿灰字（T979，小A 审字）
+static func _parts_row(label: String, list: Array) -> Dictionary:
+	var spans := []
+	for x in list:
+		if not spans.is_empty():
+			spans.append(["、", XUiSkin.TEXT_3])
+		spans.append([x[0], XUiSkin.TEXT if x[1] else XUiSkin.TEXT_3])
+	return {"label": label, "text": "".join(PackedStringArray(spans.map(func(q): return q[0]))), "color": XUiSkin.TEXT, "spans": spans}
+
+
+## 七印套装：名字　已穿／共几件（看着的这件也算）、各部位、各档效果，没到的压暗
 static func qiyin_suit_rows(obj: Dictionary, actor) -> Array:
 	var m := XTianqiQiyinEffects.mark_of(obj)
 	if str(m.get("kind", "")) != "set":
@@ -1873,9 +1884,8 @@ static func qiyin_suit_rows(obj: Dictionary, actor) -> Array:
 	var nm := str(st.get("name", ""))
 	var head := "%s　%d/%d" % [nm, have.size(), pieces.size()] if actor is XActor else "%s　共 %d 件" % [nm, pieces.size()]
 	var out := [{"label": "", "wide": true, "text": head, "color": XUiSkin.GOLD_LIGHT, "spans": [[head, XUiSkin.GOLD_LIGHT]]}]
-	var left := pieces.filter(func(x): return not have.has(str(x.part)))
-	if actor is XActor and not left.is_empty():
-		out.append({"label": "还差", "text": "、".join(PackedStringArray(left.map(func(x): return str(x.name).trim_prefix(nm + "·")))), "color": XUiSkin.TEXT_2})
+	if actor is XActor:
+		out.append(_parts_row("部位", pieces.map(func(x): return [str(x.name).trim_prefix(nm + "·"), have.has(str(x.part))])))
 	for b in st.get("bonuses", []):
 		out.append({"label": "%d 件" % int(b.count), "text": _fx(b.get("effects", [])), "color": XUiSkin.TEXT, "need": int(b.count), "dim": actor is XActor and int(b.count) > have.size()})
 	return out
@@ -2004,7 +2014,7 @@ static func _keys_of(clause: String, st: Dictionary, note: String) -> Array:
 
 ## 话题 → 对应能力键的开头（空＝启封停用）。原版同一件事写法太杂，凡是能力数据已经写成行的话题，原文都不再照抄
 const _TOPIC := [
-	["再次行动|再动|再次释放|再释放|攻击次数|连击[：:]|多一次行动", []],
+	["再次行动|再动|再次释放|再释放|攻击次数|攻击速度|连击[：:]|多一次行动", []],
 	["承伤每段|受到的?.{0,8}伤害|受伤害|免伤|减伤", ["flat", "rate", "s6", "s7"]],
 	["免疫", ["imm"]],
 	["装备武器时|武器伤", ["wt", "bonus"]],
@@ -2100,7 +2110,7 @@ const CODE_FX := {
 	"weapon": [1926, 1927],
 }
 const CODE_FX_T941_ARMOR := [3572, 3668, 3673]
-const CODE_FX_RX := "多一段|再次释放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标|炎帝放完回复|生命之水全体那一次|沙和尚被打时"
+const CODE_FX_RX := "多一段|再次释放|再施放|额外造成一次|额外释放一次|伤害次数|第三箭|袭杀|前 ?2 ?回合|反弹|被攻击的目标|治疗效果 ?[+]|捆住的目标|炎帝放完回复|生命之水全体那一次|沙和尚被打时"
 
 
 static func code_fx(obj: Dictionary) -> bool:
@@ -2648,7 +2658,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 				return false
 			if abyss.has("damage_reduction_pct") and s.begins_with("所受伤害"):
 				return false
-			if int(abyss.get("attack_times", 0)) > 0 and s.begins_with("攻击次数"):
+			if int(abyss.get("attack_times", 0)) > 0 and s.begins_with("攻击速度"):
 				return false
 			return true)
 	var mount := XTianqiGear.plain_mount(obj)
@@ -2701,7 +2711,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 		var p := parse(src, lines, st, note, push, not atk.is_empty(), sks.keys, XTianqiGear.effective_params(obj), not sks.rows.is_empty(), (sks.raw as Dictionary).merged(both.raw, true), fixed.texts, not grow.is_empty(), bool(sks.when), dead_push)
 		kv.append_array(atk)
 		if not abyss.is_empty() and int(abyss.get("attack_times", 0)) > 0:
-			kv.append({"label": "普攻", "text": "攻击次数 +%d（额外一击伤害 50%%）" % int(abyss.attack_times), "color": XUiSkin.TEXT})
+			kv.append({"label": "普攻", "text": "攻击速度 +50%", "color": XUiSkin.TEXT})
 		kv.append_array(p.extra.filter(func(e): return e.label == "普攻"))
 		p.extra = p.extra.filter(func(e): return e.label != "普攻")
 		var learnt := "".join(PackedStringArray(sks.rows.map(func(r): return str(r.text))))

@@ -41,6 +41,17 @@ RULES = [
     ('不可驱散', re.compile(r'不可驱散')),
 ]
 
+# T979：启封自己写的字里不再出现的旧词（敏捷由 XStatText 画字时换，数据里照旧，由专项 xiyou_t979_words 查画出来的字）。
+# 只扫启封数据和 tianqi*、skin 下的脚本：别处的源句两档共用，西游档照原文
+TQ_RULES = [
+    ('攻击次数', re.compile(r'攻击次数')),
+    ('再释放', re.compile(r'再次?释放')),
+    ('攻速', re.compile(r'攻速')),
+    ('最大法力', re.compile(r'最大法力')),
+]
+TQ_SKIP_KEYS = {'note_sub', 'note_remove', 'subs'}  # 拿原版备注做替换的原句
+TQ_PATH_RE = re.compile(r'(?:^|/)(?:tianqi[^/]*\.gd|skin/(?!stat_words)[^/]*\.gd)$')  # stat_words.gd 是换词表，左边就是旧词
+
 FUNC_RE = re.compile(r'^\s*(?:static\s+)?func\s+(\w+)\s*\(')
 STR_RE = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"')
 
@@ -87,7 +98,7 @@ def _scan_json_file(p: Path, root: Path, hits: list) -> None:
                 walk(v, trail + [str(idx)])
         elif isinstance(obj, str):
             loc = '.'.join(trail[:3]) if trail else '(root)'
-            for name, rx in RULES:
+            for name, rx in RULES + ([] if TQ_SKIP_KEYS & set(trail) else TQ_RULES):
                 for _ in rx.finditer(obj):
                     hits.append({
                         'key': f'{rel}::{loc}::{name}',
@@ -116,7 +127,7 @@ def _scan_gd_file(p: Path, root: Path, hits: list) -> None:
             s = sm.group(1)
             if _is_regex_pattern(s):
                 continue
-            for name, rx in RULES:
+            for name, rx in RULES + (TQ_RULES if TQ_PATH_RE.search(rel) and '(?' not in s and '|' not in s and '\\\\s' not in s else []):
                 for _ in rx.finditer(s):
                     hits.append({
                         'key': f'{rel}::{func}::{name}',
@@ -180,7 +191,7 @@ def main() -> int:
             print('✗ ' + e)
         print(f'启封用词扫描：命中 {len(hits)} 处，未豁免 {len(bad)} 处，豁免 {len(allow)} 条、问题 {len(errs)} 个')
         if bad:
-            print('请按《启封_减益与异常用词方案》改用「减益／净化／元素异常」；确属西游档或特例的写进 07_开发环境/启封用词豁免.json 并写理由')
+            print('请按《启封用词表》改：减益／净化／元素异常；行动速度、攻击速度、战技回响／魔法回响、再施放；确属西游档或特例的写进 07_开发环境/启封用词豁免.json 并写理由')
     return 1 if bad or errs else 0
 
 

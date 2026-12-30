@@ -717,6 +717,7 @@ func _view_now(b: XBattler) -> Dictionary:
 		"guarding": b.is_guard(), "state_motion": b.state_motion_index(), "can_move": can_move(b), "cell_rows": XSideStatus.cell_rows(b), "shield": b.shield, "look": XAppearance.battler_key(b),
 		"guyu_shield": XGuyu.shield_of(b), "guyu_text": XGuyu.status_text(b),
 		"domain": XBattleIndicators.domain_shown(b), "flash_awake": XBattleIndicators.outline_shown(b)}  # look：换装卡换图；guyu_*：谷雨花荫与侧栏状态字；domain／flash_awake：领域法阵与黑闪描边（画面用）；state_motion：待机状态动作（T210）
+	XTianqiHorsemenArt.view_into(v, b)  # 天启四骑士·勇者（T997）：终末层数（身形变大跟着演出走），别人不加键
 	XTianqiReid.view_into(v, b)  # 天启篇轮回者·里德（T925）：神环要的轮盘，别人不加键
 	return v
 

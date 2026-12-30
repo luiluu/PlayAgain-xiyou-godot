@@ -22,6 +22,7 @@ func _run() -> void:
 	_test_shen_gongbao()
 	_test_rollback_after_reforge()
 	_test_liuying_card()
+	_test_brambo()
 	var passed := 0
 	for r in results:
 		if r.passed:
@@ -153,7 +154,10 @@ func _test_zhen_full_cast() -> void:
 	for c in [[162, 10456, 1, [9]], [162, 10458, 1, [9]], [97, 7057, 1, [2]], [179, XLiuying.TIANHUO, 3, [5, 5, 5]]]:
 		var k := _open(int(c[0]), int(c[2]), "zhen")
 		var armed := bool(Q._unit(k.L, k.a).double_armed)
-		var t := _tally(k.L.act(k.a, _find_skill(k.a, int(c[1])), k.es[0]), k.a, k.es)
+		var logs: Array = k.L.act(k.a, _find_skill(k.a, int(c[1])), k.es[0])
+		var t := _tally(logs, k.a, k.es)
+		var tags := logs.filter(func(x): return x is Dictionary and x.has("tag")).map(func(x): return x.tag)
+		_check("zhen_%d_tag" % c[1], tags == ["特效"], tags)  # T979：战斗记录写「特效 · 招名」
 		_check("zhen_%d_same_segments" % c[1], armed and t.hits == [c[3], c[3]], [armed, t])
 		_close(k)
 	# 震印和词条同一次行动都触发：两次再放都是整招
@@ -250,7 +254,7 @@ func _test_shen_gongbao() -> void:
 		_check("sgb_%d_no_recast" % id, bool(XTianqiSkills.spec(id).get("no_recast", false)) and recasts == 0 and pal.is_alive()
 			and absf(pal.hp / hp0 - (1.0 - cut)) < 0.05 and not XTianqiAffixBattle.can_recast_skill(k.L, k.a, sk), [recasts, pal.hp / hp0])
 		_check("sgb_%d_keeps_zhen_ready" % id, bool(Q._unit(k.L, k.a).double_armed))
-		_check("sgb_%d_text" % id, (XTianqiSkills.spec(id).get("desc", []) as Array).has("效果：不会再次释放"))
+		_check("sgb_%d_text" % id, (XTianqiSkills.spec(id).get("desc", []) as Array).has("效果：不触发回响"))
 		_close(k)
 
 
@@ -293,3 +297,28 @@ func _test_liuying_card() -> void:
 	_xy_state([179, 2, 3, 4])
 	var old := JSON.stringify(XHelpCard._content(XDB.rec("Skills", XLiuying.TIANHUO), "skill"))
 	_check("liuying_card_xiyou_unchanged", old.contains("20%概率再释放一次（不再消耗）") and old.contains("3888") and not old.contains("习得过载"), old.left(1500))
+
+
+## T979 返修：布兰博「魔力回旋」去掉再释放时漏了换伤，补伤害 +13%；同一招有它没它各打一次
+func _test_brambo() -> void:
+	var dmg := []
+	for with in [true, false]:
+		var k := _open(62, 1, "none")
+		if with:
+			_check("brambo_learned", k.a.skill_ids.has(2298), k.a.skill_ids)
+			_check("brambo_no_echo", XTianqiEcho.chance(k.a, "mo") == 0.0 and XTianqiEcho.chance(k.a, "zhan") == 0.0)
+			_check("brambo_card", JSON.stringify(XHelpCard.content(XDB.rec("Skills", 2298), "skill")).contains("伤害 +13%"))
+		else:
+			k.a.skill_ids.erase(2298)
+			k.a.param_mark_dirty()
+			k.a.refresh_passive()
+			k.a.read_touch()
+		var sk: Dictionary = _find_skill(k.a, 4506).duplicate(true)
+		sk.damage.variance = 0
+		var sum := 0.0
+		for lg in k.L.act(k.a, sk, k.es[0]):
+			if lg is Dictionary and str(lg.get("type", "")) == "hit" and is_same(lg.get("user"), k.a):
+				sum += float(lg.hp)
+		dmg.append(sum)
+		_close(k)
+	_check("brambo_harm_13", dmg[1] > 0.0 and absf(dmg[0] / dmg[1] - 1.13) < 0.005, dmg)

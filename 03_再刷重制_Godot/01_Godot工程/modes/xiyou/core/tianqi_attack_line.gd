@@ -8,7 +8,7 @@ extends RefCounted
 ## 比例一律用万分点整数（UNIT＝100%），只在界面上取整。
 
 const UNIT := 10000
-## 赤铜指虎「攻击次数 +1」和「热手」
+## 赤铜指虎「攻击速度 +100%」和「热手」
 static var ZHIHU := true
 ## 东方教主「千刃乱雨」（状态 1642）不随多打的那几下触发
 static var BLADE_RAIN := true
@@ -235,6 +235,26 @@ static func speed_text(a) -> String:
 	if dawned(a, sk):
 		return "固定 1 套（破晓）"
 	return "%d%%" % roundi(float(speed(a, sk)) / 100.0)
+
+
+## 说明卡：普攻写当前打几套，别的招写对口回响的几率；没有加成就不写（T979）
+static func card_rows(a, skill: Dictionary) -> Array:
+	if not on() or not a is XActor or not skill.has("stypeId"):
+		return []
+	if not a.is_attack(skill):
+		if not XTianqiAffixBattle.can_recast_skill(null, a, skill):  # 每场一次之类不回响的招，写了就是骗人
+			return []
+		var kind := XTianqiEcho.kind_of(skill)
+		var echo := XTianqiEcho.chance(a, kind)
+		return [XTianqiSkillText._row("%s %d%%" % [XTianqiEcho.name_of(kind), roundi(echo)])] if echo > 0.0 else []
+	var v := speed(a, skill)
+	if v <= UNIT:
+		return []
+	var per := set_hits(a, skill)
+	var text := "普攻 %d 套" % (v / UNIT) + ("（每套 %d 段）" % per if per > 1 else " ")
+	if v % UNIT > 0:
+		text += "+ 1 套（%d%% 伤害）" % roundi(float(v % UNIT) / 100.0)
+	return [XTianqiSkillText._row(text.strip_edges())]
 
 
 ## 正在结算的这一下是不是尾击（XBattleLogic.apply 从头到尾有效）
@@ -536,23 +556,23 @@ static func pojia_rule(logic) -> bool:
 
 # ---- 说明 ----
 
-const ZHIHU_DESC := ["主动普攻视为凡技，吃技能与凡技伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
-	"主动普攻视为凡技（吃技能与凡技伤害加成），攻击次数 +1；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%，至多 +20%（每次出手限 1 次）"]
+const ZHIHU_DESC := ["主动普攻视为凡技，受技能与凡技伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
+	"主动普攻视为凡技（受技能与凡技伤害加成），攻击速度 +100%；命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）\n热手：主动普攻命中后，本场普攻的物理、魔法伤害 +5%，至多 +20%（每次出手限 1 次）"]
 
 
 ## 道法「连击」选择时的说明（没定到人）
-const LIANJI_DESC := "主动普攻的攻击次数 +1；多出的一击真形前造成 50% 伤害，真形起 100%"
+const LIANJI_DESC := "攻击速度 +50%，真形起 +100%"
 
 
 ## 道法「连击」这个人现在的说明
 static func lianji_text(a) -> String:
 	var pct := lianji_pct(a)
 	if XToji.own(a):
-		return "主动普攻的攻击次数 +1，改为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
+		return "攻击速度转为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
 	var now := replaced_id(a)
 	if on() and _d().get("one_share", []).any(func(x): return int(x) == now):
-		return "主动普攻的攻击次数 +1；手中这件的普攻一次只给一份，不加次数"
-	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct * disc_pct(a, {"id": now})) / 100.0)
+		return "手中武器的普攻不受攻击速度影响"
+	return "攻击速度 +%s%%" % _num(float(pct * disc_pct(a, {"id": now})) / 100.0)
 
 
 ## 现在生效的普攻技能号，和 a.attack_skill_id() 同一个优先序、命中第一个就停。

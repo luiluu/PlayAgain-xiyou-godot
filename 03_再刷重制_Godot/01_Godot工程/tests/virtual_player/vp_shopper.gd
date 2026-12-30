@@ -8,7 +8,7 @@ const Growth := preload("res://tests/virtual_player/vp_growth.gd")
 const EventCompare := preload("res://tests/xiyou_event_compare.gd")
 const FastForward := preload("res://tests/virtual_player/vp_fastforward.gd")
 const FABAO_POINTS := 213          # 法宝积分变量
-const WORDS := ["购买", "兑换", "功法", "神武", "法宝", "索要礼物"]
+const WORDS := ["购买", "兑换", "功法", "神武", "法宝", "索要礼物", "深渊", "秘传"]
 
 var visits := 0                    # 跑了几位 NPC
 var shops := 0                     # 开了几家店

@@ -15,7 +15,7 @@ const _STOP_NAMES := {
 	"异常": true, "减益": true, "常驻": true, "强化": true, "弱化": true, "封印": true,
 	"冷却": true, "消耗": true, "效果": true, "附加": true, "等级": true, "极限": true,
 	"追击": true, "普通": true, "全体": true, "单体": true, "随机": true, "自身": true,
-	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "无法战斗": true, "阵亡": true,
+	"燃烧": true, "破甲": true, "必中": true, "再次释放": true, "再施放": true, "行动速度": true, "无法战斗": true, "阵亡": true,
 }
 
 ## 状态名按状态类别着淡色（下划细虚线与弹窗标题共用）
@@ -101,7 +101,7 @@ static func _register_state(st_id: int, priority: bool) -> void:
 	var st := XDB.rec("States", st_id)
 	if st.is_empty():
 		return
-	var nm := str(st.get("name", "")).strip_edges()
+	var nm := XStatText.show(str(st.get("name", "")).strip_edges())
 	if nm.length() < 2 or nm.is_valid_int() or _STOP_NAMES.has(nm):
 		return
 	if nm.contains("战斗形象") or nm.contains("战斗换图") or nm.contains("视觉辅助"):
@@ -210,7 +210,7 @@ static func find_spans(text: String, hints: Array = []) -> Array:
 		if id >= TERM_BASE:
 			continue
 		var st := XDB.rec("States", id)
-		var nm := str(st.get("name", "")).strip_edges()
+		var nm := XStatText.show(str(st.get("name", "")).strip_edges())   # 找的是改过名的字（T979）
 		if nm.length() < 2 or nm.is_valid_int() or effect_text(st) == "":
 			continue
 		var fam := _state_family(nm)

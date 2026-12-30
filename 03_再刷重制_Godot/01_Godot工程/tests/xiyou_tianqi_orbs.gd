@@ -495,7 +495,7 @@ func _check_t966_naming(s: XState, a: XActor) -> void:
 		var b_row: Dictionary = cfg.bands[bi]
 		for r in range((b_row.weights as Array).size()):
 			var w := int(b_row.weights[r])
-			if w > 0 and not note.contains("text=%s品质概率：%d%% size=" % [exp_tiers[r], w]):
+			if w > 0 and not note.contains("text=品阶概率：%s %d%% size=" % [exp_tiers[r], w]):
 				band_bad.append(["weight", id, r, w])
 		ui_corpus.append(str(rec.get("name", "")))
 		ui_corpus.append(desc)

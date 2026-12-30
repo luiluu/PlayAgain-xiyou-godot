@@ -381,11 +381,11 @@ func _test_advance_page() -> void:
 	var s := _state(20, false)
 	var c := _card(s)
 	var txt := JSON.stringify(c[0])
-	check("guide_text", txt.contains("前往兑换大厅炼器师处为「天赫龙核」升阶") and txt.contains("还差：等级20/35、坠星火或黑脉翼骨") and not txt.contains("已达最大"), c[0])
+	check("guide_text", txt.contains("前往兑换大厅炼器师处为「天赫龙核」升阶") and txt.contains("缺少：等级20/35、坠星火或黑脉翼骨") and not txt.contains("已达最大"), c[0])
 	check("guide_no_button", bool(c[0].buttons[0].disabled) and c[3] == "list" and int(c[1].rank) == 0 and int(c[1].max) == 1, [c[0].buttons, c[3]])
 	s = _state()
 	txt = JSON.stringify(_card(s)[0])
-	check("guide_ready", txt.contains("✓ 等级") and txt.contains("✓ 坠星火") and not txt.contains("还差"), txt)
+	check("guide_ready", txt.contains("✓ 等级") and txt.contains("✓ 坠星火") and not txt.contains("缺少"), txt)
 	for route in ["red", "alien"]:
 		var t := _state()
 		G.upgrade(t, route)

@@ -168,6 +168,463 @@ func _check_guard_regressions() -> void:
 	b.free()
 
 
+## T995 验收断言：10 条自动养成线（真升上去了、材料真少了、材料不够不升）＋智能换装不看品质＋阵容按难度合法不塞超强者
+func _check_t995_growth_and_rules() -> void:
+	var prev_state := XState.current
+	var host := Control.new()
+	get_tree().root.add_child(host)
+	var lineup := [1, 2, 4, 5, 3]  # 狗逍遥/绿司机/窃格瓦拉·周/小痔/艾坤（寻常合法：无超强者）
+	var s := XTianqi.start_new_game(3, "xunchang", lineup)
+	XTianqi.take_pending()
+	for id in lineup:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	s.map_id = XTianqi.HALL_MAP
+	s.flags.tianqi["line"] = "famine"
+	XState._become_current(s)
+	var a1: XActor = s.actor(1)
+	a1.change_level(80)
+	for m in s.battle_members():
+		m.change_level(80)
+	VP_GROWTH.clear_equip_cache()
+
+	# 1. 技能升级：真实释放满次升级 + 5★ 精通书消耗升级（无书不升）
+	s.set_variable(20, 6)  # 6 层上限 5 级
+	var sk_id := 101  # 狗逍遥御剑术
+	if not a1.skill_ids.has(sk_id):
+		a1.learn_skill(sk_id)
+	var lv0 := XSkillMastery.level(a1, sk_id)
+	var need := XTianqiSkillLevel.need(lv0 + 1)
+	var sk_rec := XDB.rec("Skills", sk_id)
+	for _i in maxi(0, need - 1):
+		XSkillMastery.record(a1, sk_rec)
+		XSkillMastery.all_actions_end(a1)
+	var lv_before_full := XSkillMastery.level(a1, sk_id)
+	XSkillMastery.record(a1, sk_rec)
+	XSkillMastery.all_actions_end(a1)
+	var lv_after_full := XSkillMastery.level(a1, sk_id)
+	# 精通书（1876 弹幕射击精通）：无书不升，有 1 本时消耗 1 本
+	var mbook := 1876
+	s.gain_item(mbook, -s.item_count(mbook))
+	var su_empty: Array = await VP_GROWTH.upgrade_skills(s, host)
+	s.gain_item(mbook, 1)
+	var mb0 := s.item_count(mbook)
+	var su_used: Array = await VP_GROWTH.upgrade_skills(s, host)
+	_check("t995_skill_upgrade",
+		lv_before_full == lv0 and lv_after_full == lv0 + 1 and su_empty.is_empty() and s.item_count(mbook) == mb0 - 1 and not su_used.is_empty(),
+		[lv0, lv_before_full, lv_after_full, mb0, s.item_count(mbook), su_used])
+
+	# 2. 修炼：精魂不够不升，给足精魂后真升上去且精魂真扣
+	s.set_variable(20, 6)  # 每 3 层开 1 级 → 开到 2 级
+	s.gold = 0
+	var tr_poor: Array = VP_GROWTH.train(s, 0.0)
+	var tlv_poor := XTianqiMoney.training_level(s, 2)
+	var tcost := XTianqiMoney.training_price(s, 1)
+	s.gold = tcost + 50
+	var g0_tr := int(s.gold)
+	var tr_ok: Array = VP_GROWTH.train(s, 0.0)
+	_check("t995_training",
+		tr_poor.is_empty() and tlv_poor == 0 and XTianqiMoney.training_level(s, 2) >= 1 and int(s.gold) == g0_tr - tcost and not tr_ok.is_empty(),
+		[tlv_poor, XTianqiMoney.training_level(s, 2), g0_tr, int(s.gold), tcost, tr_ok])
+
+	# 3. 法宝浸染：异源不够不升，给足异源后出战主力本命品阶真升且异源真扣
+	var lead: XActor = VP_GROWTH.fighters_by_offense(s)[0]
+	var lid := int(lead.actor_id)
+	XTianqiJinran.ensure_bound(s, lid, true)
+	var jitem = XTianqiJinran.bound_item(s, lid)
+	var jmat := XTianqiJinran.material_id()
+	s.gain_item(jmat, -s.item_count(jmat))
+	var jtier0 := int(XTianqiJinran.state_of(jitem).get("tier", 1))
+	var jr_poor: Array = VP_GROWTH.jinran(s)
+	var jtier_poor := int(XTianqiJinran.state_of(jitem).get("tier", 1))
+	var jcost := XTianqiJinran.step_cost(2)
+	s.gain_item(jmat, jcost)
+	var jmat0 := s.item_count(jmat)
+	XTianqiJinran.ok_tape = [0]
+	var jr_ok: Array = VP_GROWTH.jinran(s)
+	XTianqiJinran.ok_tape = []
+	var jtier_after := int(XTianqiJinran.state_of(jitem).get("tier", 1))
+	_check("t995_jinran",
+		jitem != null and jmat > 0 and jtier_poor == jtier0 and jtier_after == jtier0 + 1 and s.item_count(jmat) == jmat0 - jcost and not jr_ok.is_empty(),
+		[lid, jtier0, jtier_poor, jtier_after, jmat0, s.item_count(jmat), jcost, jr_poor, jr_ok])
+
+	# 4. 符文之语：缺符石不动，凑齐 3 颗 300 号符石（曜日）真做成且符石真少 3 颗
+	s.set_variable(20, 6)
+	var rw_wpn := XGear.create("weapon", 1, s)
+	rw_wpn["upgradeSlots"] = 3
+	rw_wpn["originalUpgradeSlots"] = 3
+	s.gear.append(rw_wpn)
+	XEquipment.change(s, a1, 0, rw_wpn)
+	s.gain_item(300, -s.item_count(300))
+	s.gain_item(300, 2)
+	var rw_short: Array = VP_GROWTH.runewords(s)
+	var st_short := s.item_count(300)
+	s.gain_item(300, 1)  # 补齐第 3 颗
+	var rw_ok: Array = VP_GROWTH.runewords(s)
+	_check("t995_runewords",
+		rw_short.is_empty() and st_short == 2 and not XTianqiRunewords.active_of(a1, s).is_empty() and s.item_count(300) == 0 and not rw_ok.is_empty(),
+		[st_short, s.item_count(300), XTianqiRunewords.active_of(a1, s).get("name", ""), rw_ok])
+
+	# 5. 宝珠：无材料不镶；给神秘珠＋高阶珠后真升阶替换、神秘珠与背包宝珠真少
+	var orb_eq: Dictionary = a1.equips[0]
+	orb_eq["augmentSlots"] = [XOrbs.WEAPON_TYPE]
+	orb_eq["augmentSlotEnable"] = [true]
+	orb_eq["augmentSlotItems"] = [XOrbs.NONE]
+	var fam0_ids: Array = XOrbs.config().families[0].ids
+	var gem_r1 := int(fam0_ids[0])
+	var gem_r3 := int(fam0_ids[2])
+	var pearl_id := int(XOrbs.config().bands[0].itemId)
+	for gid in [gem_r1, gem_r3, pearl_id]:
+		s.gain_item(gid, -s.item_count(gid))
+	var ob_empty: Array = VP_GROWTH.orbs(s)
+	var slot_empty := XOrbs.gem_in_slot(orb_eq, 0).is_empty()
+	s.gain_item(gem_r1, 1)
+	VP_GROWTH.orbs(s)
+	var rank_after_r1 := int(XOrbs.spec_of(XOrbs.gem_in_slot(orb_eq, 0)).get("rank", 0))
+	s.gain_item(gem_r3, 1)
+	s.gain_item(pearl_id, 1)
+	var p0 := s.item_count(pearl_id)
+	var g3_0 := s.item_count(gem_r3)
+	var ob_up: Array = VP_GROWTH.orbs(s)
+	var rank_after_r3 := int(XOrbs.spec_of(XOrbs.gem_in_slot(orb_eq, 0)).get("rank", 0))
+	_check("t995_orbs",
+		ob_empty.is_empty() and slot_empty and rank_after_r1 == 1 and rank_after_r3 == 3 and s.item_count(pearl_id) < p0 and s.item_count(gem_r3) < g3_0 and not ob_up.is_empty(),
+		[slot_empty, rank_after_r1, rank_after_r3, p0, s.item_count(pearl_id), g3_0, s.item_count(gem_r3)])
+
+	# 6. 七印揭印换装：32 层无印屑无封件不动；给足印屑后真扣印屑、真解封并经智能换装穿上
+	s.set_variable(20, 32)
+	XTianqiQiyin.sync(s)
+	XTianqiQiyin.progress(s).bag.clear()
+	XTianqiQiyin.progress(s).shards = 0
+	var qy_empty: Array = VP_GROWTH.qiyin(s)
+	var worn_before := XTianqiQiyinEquip.worn(s).size()
+	var set_cost := int(XTianqiQiyinDrop.data().get("exchange", {}).get("set", 10))
+	XTianqiQiyin.progress(s).shards = set_cost
+	var qy_ok: Array = VP_GROWTH.qiyin(s)
+	var worn_after := XTianqiQiyinEquip.worn(s).size()
+	_check("t995_qiyin",
+		qy_empty.is_empty() and XTianqiQiyin.shards(s) == 0 and worn_after > worn_before and not qy_ok.is_empty(),
+		[set_cost, XTianqiQiyin.shards(s), worn_before, worn_after, qy_ok])
+
+	# 7. 号卷：无卷不学；有初号卷（1654）时真学会且物品真减 1，第 2 张不重复学
+	var t_item := 1654
+	s.gain_item(t_item, -s.item_count(t_item))
+	var tp_empty: Array = await VP_GROWTH.trumpet(s, host)
+	s.gain_item(t_item, 2)
+	var tp_ok: Array = await VP_GROWTH.trumpet(s, host)
+	var learned_t1 := s.battle_members().filter(func(m): return XTianqiTrumpet.has(m, 1)).size()
+	_check("t995_trumpet",
+		tp_empty.is_empty() and learned_t1 == 1 and s.item_count(t_item) == 1 and not tp_ok.is_empty(),
+		[learned_t1, s.item_count(t_item), tp_ok])
+
+	# 8. 秘籍格：有空位真学入并扣书；满格钱不够不封不学，给足精魂先封印（精魂真少）再学更强新书
+	var s_low_item := 2231  # 《玄天功》入门 (tier 1, skill 7136)
+	var s_high_item := 0
+	var s_high_sid := 0
+	XTianqiSecrets._ensure_index()
+	for sid in XTianqiSecrets._gongfa_by_skill:
+		var sp: Dictionary = XTianqiSecrets._gongfa_by_skill[sid]
+		if not bool(sp.get("banned", false)) and int(sp.get("only_actor", 0)) == 0 and int(sp.get("tier", 0)) >= 3 and str(sp.get("school", "")) != "xuantian" and int(sp.get("item", 0)) > 0:
+			s_high_item = int(sp.item)
+			s_high_sid = int(sid)
+			break
+	var used0 := 0
+	for m in s.battle_members():
+		used0 += XTianqiSecrets.used_slots(m, s)
+	s.gain_item(s_low_item, 1)
+	var sc_ok1: Array = await VP_GROWTH.secrets(s, host)
+	var used1 := 0
+	for m in s.battle_members():
+		used1 += XTianqiSecrets.used_slots(m, s)
+	# 填满所有出战角色的剩余秘籍格，验证满格封印换书
+	for m in s.battle_members():
+		var cap_m := XTianqiSecrets.limit(m, s)
+		for sid in XTianqiSecrets._gongfa_by_skill:
+			var sp: Dictionary = XTianqiSecrets._gongfa_by_skill[sid]
+			if XTianqiSecrets.used_slots(m, s) >= cap_m:
+				break
+			if not bool(sp.get("banned", false)) and int(sp.get("only_actor", 0)) == 0 and int(sp.get("tier", 0)) == 1 and str(sp.get("school", "")) != "xuantian" and int(sid) != s_high_sid and not m.skill_ids.has(int(sid)):
+				m.learn_skill(int(sid))
+	s.gold = 0
+	s.gain_item(s_high_item, 1)
+	var sc_poor: Array = await VP_GROWTH.secrets(s, host)
+	var sealed_poor := 0
+	for m in s.battle_members():
+		sealed_poor += XTianqiSecrets.sealed_ids(m, s).size()
+	var scost := XTianqiSecrets.seal_cost(s, lead)
+	s.gold = scost + 100
+	var g0_sc := int(s.gold)
+	var sc_swap: Array = await VP_GROWTH.secrets(s, host)
+	var sealed_after := 0
+	var has_high := false
+	for m in s.battle_members():
+		sealed_after += XTianqiSecrets.sealed_ids(m, s).size()
+		if m.skill_ids.has(s_high_sid):
+			has_high = true
+	_check("t995_secrets",
+		used1 == used0 + 1 and s.item_count(s_low_item) == 0 and s_high_item > 0
+		and sealed_poor == 0 and sealed_after >= 1
+		and has_high and s.item_count(s_high_item) == 0 and int(s.gold) == g0_sc - scost,
+		[used0, used1, sealed_poor, sealed_after, has_high, s.item_count(s_high_item), g0_sc, int(s.gold), scost, sc_ok1, sc_poor, sc_swap])
+
+	# 9. 道法：未立境不悟；立境到不染(1)后领悟道法（待悟槽 1→0、道法 0→1），且大厅改选境支真扣精魂（钱不够不改）
+	var df_none: Array = VP_GROWTH.daofa(s)
+	var df_cnt0 := XTianqiBrandRealm.daofa_learned_count(a1, s)
+	XTianqiBrand.carve(a1)
+	XZhenqi.data(a1)["brand_realm"] = 1
+	var pend0 := XTianqiBrandRealm.pending_daofa_slots(a1, s).size()
+	var df_ok: Array = VP_GROWTH.daofa(s)
+	var df_cnt1 := XTianqiBrandRealm.daofa_learned_count(a1, s)
+	var pend1 := XTianqiBrandRealm.pending_daofa_slots(a1, s).size()
+	# 改选境支扣精魂
+	var cur_bkey := str(XTianqiBrandRealm.branch_of(a1, 1).get("key", ""))
+	var alt_bkey := ""
+	for b in XTianqiBrandRealm.branches(1):
+		if str(b.get("key", "")) != cur_bkey:
+			alt_bkey = str(b.get("key", ""))
+			break
+	var bprice := XTianqiBrandRealm.price(s, a1, 1)
+	s.gold = 0
+	var sw_poor := XTianqiBrandRealm.choose(s, a1, 1, alt_bkey)
+	s.gold = bprice + 10
+	var sw_ok := XTianqiBrandRealm.choose(s, a1, 1, alt_bkey)
+	_check("t995_daofa",
+		df_none.is_empty() and df_cnt0 == 0 and pend0 == 1 and df_cnt1 == 1 and pend1 == 0
+		and not df_ok.is_empty() and sw_poor != "" and sw_ok == "" and int(s.gold) == 10 and str(XTianqiBrandRealm.branch_of(a1, 1).get("key", "")) == alt_bkey,
+		[df_cnt0, pend0, df_cnt1, pend1, bprice, sw_poor, sw_ok, int(s.gold)])
+
+	# 10. 深渊：深渊商人现身时战利品点不够不抽；给足 20 点真抽出装备且战利品点真扣 10 点
+	var ab_map := 37  # 13 层深渊图
+	s.map_id = ab_map
+	XAbyssMerchant.on_map_setup(s, XTianqi.HALL_MAP, ab_map)
+	var ab_run: Dictionary = XAbyssMerchant.run(s)
+	var ab_key := XAbyssMerchant.layer_key(ab_map)
+	ab_run["claimed"] = true
+	ab_run["appeared"] = true
+	ab_run["identity"] = {"key": ab_key, "kind": "深渊商人", "map": ab_map, "high": false}
+	ab_run["pool"] = (XAbyssMerchant.route(ab_map).get("pool", []) as Array).duplicate(true)
+	XAbyssMerchant.ledger(s).balances[ab_key] = 0
+	var gear0_ab := XTianqi.all_gear(s).size()
+	var ab_poor: Array = VP_GROWTH.abyss(s)
+	XAbyssMerchant.ledger(s).balances[ab_key] = 10  # 寻宝 10 点
+	var ab_ok: Array = VP_GROWTH.abyss(s)
+	var gear1_ab := XTianqi.all_gear(s).size()
+	var bal_after := XAbyssMerchant.balance(s, ab_key)
+	_check("t995_abyss",
+		ab_poor.is_empty() and gear1_ab == gear0_ab + 1 and bal_after == 0 and not ab_ok.is_empty(),
+		[gear0_ab, gear1_ab, bal_after, ab_ok])
+
+	# 11. 换装按智能评分，不盲目看品质：高品质低属性白板 vs 低品质高属性高评分，必选低品质高评分那件
+	s.map_id = XTianqi.HALL_MAP
+	var fit_wid := 1
+	for wr in XDB.table("Weapons"):
+		if wr is Dictionary and int(wr.get("id", 0)) > 0:
+			var cand := XGear.template("weapon", int(wr.id))
+			if XEquipment.fits(a1, 0, cand) and not XEquipment.is_exclusive(cand):
+				fit_wid = int(wr.id)
+				break
+	var hi_q := XGear.template("weapon", fit_wid)
+	hi_q["instanceId"] = "xg:t995_hiq"
+	hi_q["name"] = "神话低攻测试剑"
+	hi_q["params"] = [0, 0, 10, 0, 0, 0, 0, 0]
+	hi_q["traits"] = []
+	hi_q["meta"] = {"quality": "12"}
+	var lo_q := XGear.template("weapon", fit_wid)
+	lo_q["instanceId"] = "xg:t995_loq"
+	lo_q["name"] = "普通高攻测试剑"
+	lo_q["params"] = [0, 0, 900, 0, 0, 0, 0, 0]
+	lo_q["traits"] = [{"code": 22.0, "dataId": 2.0, "value": 0.25}]
+	lo_q["meta"] = {"quality": "0"}
+	XEquipment.change(s, a1, 0, null)
+	s.gear = [hi_q, lo_q]
+	VP_GROWTH.clear_equip_cache()
+	VP_GROWTH.equip_direct(s)
+	var worn_id := str(a1.equips[0].get("instanceId", "")) if a1.equips[0] is Dictionary else ""
+	_check("t995_smart_equip_not_quality", worn_id == "xg:t995_loq", [fit_wid, worn_id, XQuality.grade(hi_q), XQuality.grade(lo_q)])
+
+	# 12. 阵容按难度合法，不塞超强者（寻常 super_cap=0：即使强塞超强者入队/上场位，整队必踢出并合法；抽角色不选超强者）
+	var super_id := 0
+	for sid_sup in XTianqi.pool("zhengdao")[XTier.SUPER]:
+		if not s.party.has(int(sid_sup)):
+			super_id = int(sid_sup)
+			break
+	if super_id > 0:
+		XTianqi._joining = true
+		s.add_actor(super_id)
+		XTianqi._joining = false
+		s.actor(super_id).change_level(99)
+		s.battle_slots[0] = super_id  # 强行塞进上场位，测整队能否合法剔出
+	VP_GROWTH.formation(s)
+	var front_supers := s.battle_members().filter(func(m): return VP_GROWTH.tier_rank(m.actor_id) == 2).size()
+	var helper_is_super := s.helper() != null and VP_GROWTH.tier_rank(s.helper().actor_id) == 2
+	var ok_lineup := XTianqi.lineup_ok("xunchang", s.battle_slots.slice(0, 5))
+	var draw_pick := VP_GROWTH.draw_choice(["某超强【超强者】", "某强者【强者】", "稍后再选"])
+	_check("t995_legal_lineup_no_super",
+		super_id > 0 and front_supers == 0 and not helper_is_super and ok_lineup and draw_pick == 1,
+		[super_id, s.battle_slots.slice(0, 5), front_supers, helper_is_super, ok_lineup, draw_pick])
+
+	# 13. T995 P1-2：试打缓存反映真实强弱——输后未变强命中缓存，不改等级和装备件数仅修炼/强化变强后必重新真打
+	var s_p12 := XTianqi.start_new_game(3, "xunchang", lineup)
+	XTianqi.take_pending()
+	for id_p12 in lineup:
+		XTianqi._joining = true
+		s_p12.add_actor(int(id_p12))
+		XTianqi._joining = false
+	s_p12.map_id = XTianqi.HALL_MAP
+	s_p12.flags.tianqi["line"] = "famine"
+	XState._become_current(s_p12)
+	s_p12.set_variable(20, 17)
+	for m_p12 in s_p12.battle_members():
+		m_p12.change_level(10)
+		m_p12.param_refresh()
+	var ff_p12 := preload("res://tests/virtual_player/vp_fastforward.gd").new(null, RandomNumberGenerator.new())
+	var p12_w1 := ff_p12.sample(s_p12, 173)
+	var p12_r1 := ff_p12.sample_real_runs
+	var p12_c1 := ff_p12.sample_cache_hits
+	var p12_cached1 := bool(ff_p12.last_sample.get("cached", true))
+	var p12_has_turn_peak := ff_p12.last_sample.has("turn_peak_pct") and ff_p12.last_sample.has("peak_pct")
+	# 未变强再问：应命中缓存
+	ff_p12.sample(s_p12, 173)
+	var p12_r2 := ff_p12.sample_real_runs
+	var p12_c2 := ff_p12.sample_cache_hits
+	var p12_cached2 := bool(ff_p12.last_sample.get("cached", false))
+	# 不改等级与装备件数，仅给修炼升级：必须重打，real_runs + 1、cached == false
+	s_p12.gold = 999999
+	var tr_p12: Array = VP_GROWTH.train(s_p12)
+	ff_p12.sample(s_p12, 173)
+	var p12_r3 := ff_p12.sample_real_runs
+	var p12_c3 := ff_p12.sample_cache_hits
+	var p12_cached3 := bool(ff_p12.last_sample.get("cached", true))
+	XState._become_current(s)
+	_check("t995_sample_cache_invalidates_on_growth",
+		not p12_w1 and p12_r1 == 1 and p12_c1 == 0 and not p12_cached1 and p12_has_turn_peak
+		and p12_r2 == 1 and p12_c2 == 1 and p12_cached2
+		and not tr_p12.is_empty() and p12_r3 == 2 and p12_c3 == 1 and not p12_cached3,
+		[p12_w1, p12_r1, p12_c1, p12_cached1, p12_r2, p12_c2, p12_cached2, tr_p12.size(), p12_r3, p12_c3, p12_cached3])
+
+	# 13b. T995 返修2 P3-5：试打缓存键认出「同门数换一门道法」和「镶入藏气宝珠」
+	var a_p35: XActor = s_p12.battle_members()[0]
+	var z_p35 := XZhenqi.data(a_p35)
+	z_p35["daofa"] = {"lianji": 1}
+	var k_df1: String = ff_p12._sample_key(s_p12, 173)
+	z_p35["daofa"] = {"hufa": 1}
+	var k_df2: String = ff_p12._sample_key(s_p12, 173)
+	var cangqi_id := 3007  # 藏气 1 阶宝珠（静态攻防不变，专测缓存键经 XOrbs.gem_in_slot 识别）
+	var cangqi_ok := not XOrbs.spec(cangqi_id).is_empty()
+	var orb_p35: Dictionary = {}
+	for eq_c in a_p35.equips:
+		if eq_c is Dictionary and not eq_c.is_empty() and str(eq_c.get("kind", "")) in ["weapon", "armor"]:
+			orb_p35 = eq_c
+			break
+	if orb_p35.is_empty():
+		orb_p35 = XGear.template("weapon", fit_wid)
+		orb_p35["instanceId"] = "xg:t995_p35_orb"
+		s_p12.gear.append(orb_p35)
+		XEquipment.change(s_p12, a_p35, 0, orb_p35)
+	orb_p35["augmentSlots"] = [XOrbs.slot_of(cangqi_id) if cangqi_id > 0 else XOrbs.WEAPON_TYPE]
+	orb_p35["augmentSlotEnable"] = [true]
+	orb_p35["augmentSlotItems"] = [XOrbs.NONE]
+	var k_orb0: String = ff_p12._sample_key(s_p12, 173)
+	if cangqi_id > 0:
+		XOrbs.install_to_slot(orb_p35, XDB.rec("Items", cangqi_id), 0)
+	var k_orb1: String = ff_p12._sample_key(s_p12, 173)
+	_check("t995_sample_key_daofa_swap_and_cangqi_orb",
+		k_df1 != k_df2 and cangqi_ok and k_orb0 != k_orb1,
+		[k_df1 != k_df2, cangqi_id, cangqi_ok, k_orb0 != k_orb1])
+
+	# 14. T995 P2-3：强化石跳过符石并为符文之语留孔——满包普通强化石＋符石先跑 upgrade_gear，再跑 runewords 必真做成一条
+	s.set_variable(20, 10)
+	var a_p23: XActor = s.battle_members()[0]
+	var fit_wid_p23 := 1
+	for wr in XDB.table("Weapons"):
+		if wr is Dictionary and int(wr.get("id", 0)) > 0:
+			var cand := XGear.template("weapon", int(wr.id))
+			if XEquipment.fits(a_p23, 0, cand) and not XEquipment.is_exclusive(cand):
+				fit_wid_p23 = int(wr.id)
+				break
+	var rw_eq_p23 := XGear.template("weapon", fit_wid_p23)
+	rw_eq_p23["instanceId"] = "xg:t995_p23_rw"
+	rw_eq_p23["upgradeSlots"] = 6
+	rw_eq_p23["originalUpgradeSlots"] = 6
+	rw_eq_p23["upgrades"] = []
+	rw_eq_p23["runewords"] = []
+	for m_clr in s.battle_members():
+		for sl_clr in m_clr.equips.size():
+			if m_clr.equips[sl_clr] is Dictionary:
+				m_clr.equips[sl_clr] = null
+	s.gear.append(rw_eq_p23)
+	XEquipment.change(s, a_p23, 0, rw_eq_p23)
+	var rec_p23: Dictionary = XTianqiRunewords.recipe_by_id(3)  # 3 致密（tier 1，3 颗符石，6 层起）
+	var mats_p23: Array = rec_p23.get("materials", [])
+	for mid in mats_p23:
+		s.gain_item(int(mid), 1)
+	var plain_stone := 258  # 劣质磨刀石（非符石强化石）
+	s.gain_item(plain_stone, 10)
+	VP_GROWTH.upgrade_gear(s)
+	var slots_after_up := int(rw_eq_p23.get("upgradeSlots", 0))
+	var stones_kept := true
+	for mid in mats_p23:
+		if s.item_count(int(mid)) < 1:
+			stones_kept = false
+	var rw_p23_log: Array = VP_GROWTH.runewords(s)
+	var rw_p23_active := int(XTianqiRunewords.active_of(a_p23, s).get("id", 0))
+	_check("t995_upgrade_reserves_runeword_slots_and_stones",
+		slots_after_up == 3 and stones_kept and not rw_p23_log.is_empty() and rw_p23_active == 3,
+		[slots_after_up, stones_kept, rw_p23_log, rw_p23_active])
+
+	# 14b. T995 返修2 P2-3：两种普通强化石（258+259）与三种普通强化石（258+259+260）连续强化时，预留孔绝不失效填满（去掉实例号键修复必红）
+	for st_id in [258, 259, 260]:
+		s.gain_item(st_id, -s.item_count(st_id))
+	# 两种石头（10 层 6 孔武器，应留 3 孔）
+	s.set_variable(20, 10)
+	var eq_2st := XGear.template("weapon", fit_wid_p23)
+	eq_2st["instanceId"] = "xg:t995_p23_2stones"
+	eq_2st["upgradeSlots"] = 6
+	eq_2st["originalUpgradeSlots"] = 6
+	eq_2st["upgrades"] = []
+	eq_2st["runewords"] = []
+	s.gear.append(eq_2st)
+	XEquipment.change(s, a_p23, 0, eq_2st)
+	s.gain_item(258, 6)
+	s.gain_item(259, 6)
+	VP_GROWTH.upgrade_gear(s)
+	var slots_2st := int(eq_2st.get("upgradeSlots", -1))
+	_check("t995_upgrade_reserves_two_stones", slots_2st == 3, [slots_2st])
+
+	# 三种石头（16 层 6 孔武器，原 ≥5 孔应留 5 孔）
+	for st_id in [258, 259, 260]:
+		s.gain_item(st_id, -s.item_count(st_id))
+	s.set_variable(20, 16)
+	var eq_3st := XGear.template("weapon", fit_wid_p23)
+	eq_3st["instanceId"] = "xg:t995_p23_3stones"
+	eq_3st["upgradeSlots"] = 6
+	eq_3st["originalUpgradeSlots"] = 6
+	eq_3st["upgrades"] = []
+	eq_3st["runewords"] = []
+	s.gear.append(eq_3st)
+	XEquipment.change(s, a_p23, 0, eq_3st)
+	s.gain_item(258, 6)
+	s.gain_item(259, 6)
+	s.gain_item(260, 6)
+	VP_GROWTH.upgrade_gear(s)
+	var slots_3st := int(eq_3st.get("upgradeSlots", -1))
+	_check("t995_upgrade_reserves_three_stones", slots_3st == 5, [slots_3st])
+
+	# 15. T995 P3-2：深渊门入口条件检查——未开 13 层副本首领开关（64/65）时不进深渊，开后才开放
+	var FF_CLS := preload("res://tests/virtual_player/vp_fastforward.gd")
+	s.set_switch(64, false)
+	s.set_switch(65, false)
+	var door_closed := not FF_CLS.abyss_door_open(s, 37)
+	s.set_switch(64, true)
+	var door_opened := FF_CLS.abyss_door_open(s, 37)
+	_check("t995_abyss_door_check", door_closed and door_opened, [door_closed, door_opened])
+
+	host.queue_free()
+	XState._become_current(prev_state)
+	VP_GROWTH.clear_equip_cache()
+
+
 ## 走线自己的判法（T988 返修）：停机的那层要有断点；福利漏发、只重复给精魂或积分都要报
 func _check_walk_rules() -> void:
 	for stop in ["第 1 层找不到守层者（地图 5 一带逛了三轮）", "时间用完", "通关"]:
@@ -410,8 +867,27 @@ func _run() -> void:
 	var walk_json := _arg("--vp-walk-json")
 	if walk_json != "":
 		var wf := FileAccess.open(walk_json, FileAccess.WRITE)
-		wf.store_string(JSON.stringify({"line": walk_line, "difficulty": rep.difficulty_key if rep.difficulty_key != "" else bot.want_difficulty, "seed": bot.rng_seed, "floor": rep.floor,
-			"rows": rep.walk.rows, "issues": rep.walk.issues, "saves": rep.walk.saves, "lost": rep.walk.lost, "cleared": rep.walk.cleared, "stop": rep.climb_stop + rep.aborted}))
+		var wk: Dictionary = rep.walk
+		wf.store_string(JSON.stringify({
+			"line": walk_line,
+			"difficulty": rep.difficulty_key if rep.difficulty_key != "" else bot.want_difficulty,
+			"seed": bot.rng_seed,
+			"real": bool(wk.get("real", false)),
+			"floor": rep.floor,
+			"cleared_floor": int(wk.get("cleared_floor", 0)),
+			"stop_code": str(wk.get("stop_code", "")),
+			"block_code": str(wk.get("block_code", "")),
+			"sec": float(wk.get("sec", 0.0)),
+			"sample_real_runs": int(wk.get("sample_real_runs", 0)),
+			"sample_cache_hits": int(wk.get("sample_cache_hits", 0)),
+			"growth_stats": wk.get("growth_stats", {}),
+			"rows": wk.rows,
+			"issues": wk.issues,
+			"saves": wk.saves,
+			"lost": wk.lost,
+			"cleared": wk.cleared,
+			"stop": rep.climb_stop + rep.aborted,
+		}))
 		wf.close()
 	if walk_line != "":
 		_check("walk_line_cleared", rep.walk.cleared, rep.climb_stop)
@@ -422,6 +898,7 @@ func _run() -> void:
 		_check_walk_rules()
 		if not climb:
 			await _check_walk_f20_cross()
+		await _check_t995_growth_and_rules()
 	# 报告：给了 --vp-out 就写文件；摘要总是打印
 	if bot.out_dir != "":
 		var f := FileAccess.open(bot.out_dir.path_join("report.json"), FileAccess.WRITE)
