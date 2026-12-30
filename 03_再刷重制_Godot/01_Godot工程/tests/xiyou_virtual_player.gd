@@ -352,7 +352,7 @@ func _check_t995_growth_and_rules() -> void:
 	var sealed_poor := 0
 	for m in s.battle_members():
 		sealed_poor += XTianqiSecrets.sealed_ids(m, s).size()
-	var scost := XTianqiSecrets.seal_cost(s, lead)
+	var scost := XTianqiSecrets.seal_cost(s)
 	s.gold = scost + 100
 	var g0_sc := int(s.gold)
 	var sc_swap: Array = await VP_GROWTH.secrets(s, host)
