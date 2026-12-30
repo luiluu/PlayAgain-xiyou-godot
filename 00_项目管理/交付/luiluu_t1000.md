@@ -328,6 +328,78 @@
 - `00_项目管理/规则/车道须知.md`、`00_项目管理/规则/进度审查与验证.md`、`00_项目管理/规则/多会话并行.md`：更新默认整套为 925 场（西游专用 153 场移至手动入口 `--xiyou-only` / `--include-xiyou` / `ci-xiyou/`），标明 `发行空壳.py check` 与 MV 探针/原版对照均已改为手动门槛（`--xiyou-gates` / `--oracle`）。
 - `xiyou-design-docs/协作交接/公共规矩_v1.md`（私密仓）：如需同步第 2 条西游冻结与默认整套口径，由协调统一改并升版本号。
 
+## 核查返修记录（对照 T1000_核查.md：P1-1、P2-1、P3-1、P3-2、P3-4）
+
+- 已核对远端最新 `github/main`（`6f9d4ba9b`）已在本分支祖先链中；P3-3 接受不改；云端整套按协调派单留给合批一起跑（已附前序 925 场全绿 run `52734049736`，本轮新增 1 场启封隔离专项后默认整套为 **926 场**，全库 1,079 场，西游专用清单仍 **153 场**）。
+- **P1-1（表驱动启封隔离专项）**：新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_xiyou_isolation.tscn`（及 `.gd`、`.gd.uid`），留在默认整套、原 153 场西游专用测试照旧留在手动入口；文件头已注明「等启封拆成单独的包，西游代码整个去掉后，本场可以一起删」。本机单跑约 **10 秒**，基线 **`48/48` 全绿且 0 SCRIPT ERROR**。
+- **P2-1**：`03_再刷重制_Godot/07_开发环境/检查.sh` 已将 `补跑事件状态探针.py` 与 `事件空绿扫描.py --check` 挪回默认执行，并把 `事件空绿扫描.py --check` 改为在 `guards`/`tools`/`content` 段开头后台并行启动、段末 `wait` 汇合，与其余静态/工具回归重叠执行省墙钟耗时。
+- **P3-1**：`并行测试.py` 与 `检查.sh --affected` 在传入点名名单同时带 `--include-xiyou` / `--xiyou-only` 时，明确打印「对点名名单不起作用」提示。
+- **P3-2**：`并行测试.py` 与 `云端选测.py` 新增 `validate_legacy_xiyou_scenes`，清单里若写错场景名直接报错退出。
+- **P3-4**：`检查.sh` 已将耗时 <1 秒的 `共性参照验收.py` 放回默认（`want content`）。
+- **本轮复测**：`工具回归.py` **29/29 全部通过（189 秒，退出码 0）**；`LegacyXiyouManifestTests` **3/3 通过**；`tests/xiyou_tianqi_xiyou_isolation.tscn` 基线 **48/48 通过**；`git diff -- 03_再刷重制_Godot/01_Godot工程/modes/` 为空。
+
+### P1-1 门控逐一去掉必红验证表（共 47 处生产门控，47/47 实测必红）
+
+注：`core/xmas_rewards.gd:122`（`XXmasRewards._xiyou_ok`）为双层门控（`XXmas.is_xiyou_save(s) and not XTianqi.active(s)`），专项已含 `xmas_rewards.xiyou_ok` 断言，主入口由 `core/xmas.gd:272` 守卫（共 48 条断言覆盖 47 处独立生产门控）。
+
+| # | 专项断言 ID | 去掉的生产门控（`01_Godot工程/`） | 去掉后退出码 | 专项结果 | 抓到的失败项 | 用时 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `rift_alien.on` | `modes/xiyou/core/rift_alien.gd:96` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rift_alien.on` | 10.2s |
+| 2 | `state_effects.caocao_tianhu` | `modes/xiyou/core/state_effects.gd:956` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `state_effects.caocao_tianhu` | 10.0s |
+| 3 | `state_effects.erudition_1450` | `modes/xiyou/core/state_effects.gd:961` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `state_effects.erudition_1450` | 10.5s |
+| 4 | `state_effects.mystery_1446` | `modes/xiyou/core/state_effects.gd:965` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `state_effects.mystery_1446` | 10.1s |
+| 5 | `raven.xiyou_mp_tune` | `modes/xiyou/core/raven.gd:85` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `raven.xiyou_mp_tune` | 10.0s |
+| 6 | `yomi.no_counter` | `modes/xiyou/core/yomi_jingliu.gd:286` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `yomi.no_counter` | 10.4s |
+| 7 | `xiyou_nerf.save_on` | `modes/xiyou/core/xiyou_nerf.gd:81` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xiyou_nerf.save_on` | 10.1s |
+| 8 | `xiyou_nerf.battle_setup` | `modes/xiyou/core/xiyou_nerf.gd:225` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xiyou_nerf.battle_setup` | 10.3s |
+| 9 | `xiyou_nerf.after_load` | `modes/xiyou/core/xiyou_nerf.gd:371` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xiyou_nerf.after_load` | 10.4s |
+| 10 | `xiyou_nerf.sync_gear` | `modes/xiyou/core/xiyou_nerf.gd:395` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xiyou_nerf.sync_gear` | 10.3s |
+| 11 | `hang_up.heartsteel_avail` | `modes/xiyou/core/hang_up.gd:67` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `hang_up.heartsteel_avail` | 10.2s |
+| 12 | `rimuru.save_on` | `modes/xiyou/core/rimuru.gd:214` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rimuru.save_on` | 10.4s |
+| 13 | `zhenqi.combined_mult` | `modes/xiyou/core/zhenqi.gd:304` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `zhenqi.combined_mult` | 10.3s |
+| 14 | `zhenqi.effective_rate` | `modes/xiyou/core/zhenqi.gd:313` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `zhenqi.effective_rate` | 9.6s |
+| 15 | `zhenqi.display_rate` | `modes/xiyou/core/zhenqi.gd:320` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `zhenqi.display_rate` | 9.5s |
+| 16 | `zhenqi.damage_mult` | `modes/xiyou/core/zhenqi.gd:338` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `zhenqi.damage_mult` | 9.3s |
+| 17 | `magic_weapon.scale_active` | `modes/xiyou/core/magic_weapon.gd:106` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `magic_weapon.scale_active` | 9.3s |
+| 18 | `help_card.fabao_feed_row` | `modes/xiyou/ui/help_card.gd:869` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `help_card.fabao_feed_row` | 9.6s |
+| 19 | `help_card.legacy_note_fix` | `modes/xiyou/ui/help_card.gd:1026` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `help_card.legacy_note_fix` | 9.5s |
+| 20 | `rift4_anim.guard` | `modes/xiyou/ui/rift4_anim.gd:487` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rift4_anim.guard` | 9.2s |
+| 21 | `rift.xiyou_mode` | `modes/xiyou/core/rift.gd:96` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rift.xiyou_mode` | 10.0s |
+| 22 | `rift.patch_map_stage4` | `modes/xiyou/core/rift.gd:239` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rift.patch_map_stage4` | 9.7s |
+| 23 | `rift_alien.enemy_status` | `modes/xiyou/core/rift_alien.gd:776` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rift_alien.enemy_status` | 9.7s |
+| 24 | `rift.backfill_from_save` | `modes/xiyou/core/rift.gd:152` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `rift.backfill_from_save` | 10.1s |
+| 25 | `lobby_corruption.stage3` | `modes/xiyou/map/lobby_corruption.gd:462` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `lobby_corruption.stage3` | 9.7s |
+| 26 | `honghuang_titles.on` | `modes/xiyou/core/honghuang_titles.gd:106` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `honghuang_titles.on` | 9.8s |
+| 27 | `honghuang_monument.is_xiyou` | `modes/xiyou/core/honghuang_monument.gd:39` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `honghuang_monument.is_xiyou` | 9.6s |
+| 28 | `xmas.is_xiyou_save` | `modes/xiyou/core/xmas.gd:272` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xmas.is_xiyou_save` | 9.6s |
+| 29 | `xiyou_number.large` | `modes/xiyou/ui/xiyou_number.gd:12` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xiyou_number.large` | 9.4s |
+| 30 | `xiyou_number.display_int` | `modes/xiyou/ui/xiyou_number.gd:58` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xiyou_number.display_int` | 9.9s |
+| 31 | `elemental_king.extra_element` | `modes/xiyou/core/elemental_king.gd:218` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `elemental_king.extra_element` | 9.7s |
+| 32 | `elemental_king.battle_drops` | `modes/xiyou/core/elemental_king.gd:265` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `elemental_king.battle_drops` | 9.6s |
+| 33 | `demon_crown.xiyou_fix` | `modes/xiyou/core/demon_crown.gd:534` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `demon_crown.xiyou_fix` | 9.7s |
+| 34 | `demon_crown.pity_on` | `modes/xiyou/core/demon_crown.gd:845` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `demon_crown.pity_on` | 10.0s |
+| 35 | `forge_books.save_on` | `modes/xiyou/core/xiyou_forge_books.gd:37` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `forge_books.save_on` | 9.7s |
+| 36 | `forge_books.on_new_game` | `modes/xiyou/core/xiyou_forge_books.gd:133` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `forge_books.on_new_game` | 9.5s |
+| 37 | `forge_books.on_learn_recipe` | `modes/xiyou/core/xiyou_forge_books.gd:140` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `forge_books.on_learn_recipe` | 9.6s |
+| 38 | `forge_books.after_load` | `modes/xiyou/core/xiyou_forge_books.gd:152` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `forge_books.after_load` | 10.0s |
+| 39 | `qilinxing.save_on` | `modes/xiyou/core/qilinxing.gd:96` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `qilinxing.save_on` | 9.9s |
+| 40 | `qilinxing.on_new_game` | `modes/xiyou/core/qilinxing.gd:775` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `qilinxing.on_new_game` | 9.7s |
+| 41 | `qilinxing.backfill` | `modes/xiyou/core/qilinxing.gd:781` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `qilinxing.backfill` | 9.9s |
+| 42 | `qilinxing.sync_gear` | `modes/xiyou/core/qilinxing.gd:934` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `qilinxing.sync_gear` | 9.9s |
+| 43 | `flee_spirit.is_xiyou` | `modes/xiyou/core/flee_spirit.gd:89` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `flee_spirit.is_xiyou` | 10.0s |
+| 44 | `xufeng.save_on` | `modes/xiyou/core/xufeng.gd:169` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xufeng.save_on` | 9.9s |
+| 45 | `xufeng.after_load` | `modes/xiyou/core/xufeng.gd:355` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xufeng.after_load` | 9.9s |
+| 46 | `xufeng.sync_gear` | `modes/xiyou/core/xufeng.gd:401` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `xufeng.sync_gear` | 9.4s |
+| 47 | `lobby_corruption.stage4` | `modes/xiyou/map/lobby_corruption.gd:468` | `1` | `TEST_RESULT={"passed":47,"total":48}` | `lobby_corruption.stage4` | 9.8s |
+
+### P1-1 核查「没核」段落中确认无启封门控／无启封断言的场次清单
+
+已逐场扫描 `tests/*.gd` 与对应生产脚本，以下 13 场无任何启封存档门控断言（无需收入隔离专项）：
+
+- 漩涡动画与纯西游剧情 6 场：`xiyou_rift4_anim_fx.tscn`、`xiyou_rift3_anim.tscn`、`xiyou_rift3_anim_player.tscn`、`xiyou_rift3_anim_fx.tscn`、`xiyou_rift2_canglong.tscn`（仅调 `XGojo.patch_*` 做数据准备，无启封门控断言）、`xiyou_rift3_xufeng.tscn`。
+- 洪荒其余 4 场：`xiyou_honghuang_curse.tscn`、`xiyou_honghuang_curse_battle.tscn`、`xiyou_honghuang_reward.tscn`、`xiyou_empress_draw.tscn`（均无启封门控断言；洪荒称号与洪荒碑的门控已收入 `honghuang_titles.on` 与 `honghuang_monument.is_xiyou`）。
+- 圣诞其余 3 场：`xiyou_xmas_achievements.tscn`、`xiyou_xmas_t808.tscn`、`xiyou_xmas_absorb.tscn`（仅调 `XTextFix.sync_mode()` 清缓存；圣诞核心与奖励门控已收入 `xmas.is_xiyou_save` 与 `xmas_rewards.xiyou_ok`）。
+
 ## 交接板
 
 - 下一步：合入后按上述清单同步规则文件；后续 T971 拆西游代码与素材时可直接复用 `03_再刷重制_Godot/07_开发环境/西游专用测试.json` 作为对照清单，同时可按需刷新 `云端测试耗时.json` 让 925 场铺满 16 分片进一步压低墙钟耗时。
@@ -351,4 +423,5 @@
 
 - `9306b079c` WIP：留底分支记录、西游专用测试清单与检查/门禁/选测/云端脚本改动落盘。
 - `85a6878fc` 接续：按复审回收 47 场共用/启封相关测试，补齐 `测试选测.py` / `测试交付自检.py` 单测并跑通工具回归。
-- 本提交：定稿交付单 `00_项目管理/交付/luiluu_t1000.md`（状态改为 `可合并`，补齐云端 925 场全绿对比、三处共用代码破坏验证与完整逐场列表）。
+- `b58309aff` 定稿交付单 `00_项目管理/交付/luiluu_t1000.md`
+- 本提交：返修：对照 T1000_核查.md 修完 P1-1（新增 48 项表驱动启封隔离专项并实测 47 处门控必红）、P2-1（事件空绿并行挪回默认、补跑探针挪回默认）、P3-1、P3-2、P3-4（状态改为 `可合并`，补齐云端 925 场全绿对比、三处共用代码破坏验证与完整逐场列表）。

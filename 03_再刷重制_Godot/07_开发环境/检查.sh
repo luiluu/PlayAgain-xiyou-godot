@@ -2,7 +2,7 @@
 # 共用提交前检查：Claude 与 Codex 每次提交前都跑这一条。
 # 用法：03_再刷重制_Godot/07_开发环境/检查.sh [--oracle] [--xiyou-gates] [--include-xiyou | --xiyou-only] [--full] [--affected <基准提交> [--cloud]]
 #   在 worktree（多会话车道）里也可运行：测试自动只并行 2 个；交付单／开发编号占位检查只在主工作区做
-#   --oracle  手动开启原版 MV 参照相关检查（boot_check、验证西游来源、探针登记检查、补跑事件状态探针、共性参照验收、事件空绿扫描；T1000 D572 起默认改手动）
+#   --oracle  手动开启原版 MV 参照相关检查（boot_check、验证西游来源、探针登记检查；T1000 D572 起默认改手动）
 #   --xiyou-gates  手动开启西游发行空壳门槛（发行空壳.py check，也可 CHECK_XIYOU_GATES=1；T1000 D572 起默认改手动）
 #   --include-xiyou  整轮 Godot 测试包含 西游专用测试.json 里的西游专用场景（默认跳过）
 #   --xiyou-only     手动入口：只跑 西游专用测试.json 里的西游专用场景
@@ -148,9 +148,10 @@ if (( FAIL && ! KEEP_GOING )); then
   exit 1
 fi
 
-# event_states.json 仅给 xiyou_event_compare 与事件空绿扫描用：T1000（D572）起改到 --oracle 下手动补量
-if (( ORACLE )); then
-  python3 "$ENV_DIR/补跑事件状态探针.py" || FAIL=1
+# event_states.json 是同步才生成的产物，新工作树／没同步过的 main 里没有：先补量（缺失才跑，约 10 秒），免得默认整套的 xiyou_event_compare 与事件空绿扫描撞缺文件（审查 41 P2-1；T1000 P2-1 保留默认）
+python3 "$ENV_DIR/补跑事件状态探针.py" || FAIL=1
+if [[ -n $AFFECTED ]] && (( INCLUDE_XIYOU || XIYOU_ONLY )); then
+  print "  · 提示：--affected 按改动选测传点名名单，--include-xiyou / --xiyou-only 对点名名单不起作用（全量请去掉 --affected，或设 XIYOU_INCLUDE_LEGACY_TESTS=1）"
 fi
 print "== Godot 测试"
 (( SEL_FULL )) || TEST_ARGS+=(--reuse)
@@ -254,6 +255,13 @@ rm -f "$failed_file"
 fi
 
 print "== 参照工具访问守卫"
+# 事件对照空绿（八戒 events2，约 4 分钟）：xiyou_event_compare 留在默认整套，空绿扫描照常默认跑，并与下方 guards/tools/content 并行执行（T1000 P2-1）
+eg_pid=0; eg_log=""
+if want content; then
+  eg_log=$(mktemp -t xiyou_empty_green)
+  python3 "$ROOT/03_再刷重制_Godot/03_转换工具/事件空绿扫描.py" --check >"$eg_log" 2>&1 &
+  eg_pid=$!
+fi
 want guards && { if node "$ROOT/03_再刷重制_Godot/03_转换工具/mv_oracle/guard_check.cjs"; then ok "MV 文件守卫"; else bad "MV 文件守卫"; fi; }
 want guards && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/ui_reference/guard_check.py"; then ok "界面参照服务守卫"; else bad "界面参照服务守卫"; fi; }
 want tools && { if python3 "$ENV_DIR/测试工作树清理.py" >/dev/null; then ok "工作树清理保护"; else bad "工作树清理保护"; fi; }
@@ -268,10 +276,8 @@ want guards && { if python3 "$ENV_DIR/切档缓存登记.py"; then ok "modes/xiy
 want guards && { if python3 "$ENV_DIR/首领判定扫描.py" >/dev/null; then ok "启封首领判定只走统一函数"; else bad "有地方自己判首领（或白名单过期）：跑 07_开发环境/首领判定扫描.py 看清单，改用 XTianqiCombat.boss_or"; fi; }
 want guards && { if python3 "$ENV_DIR/启封用词扫描.py" >/dev/null; then ok "启封用词统一（减益／净化／元素异常）"; else bad "启封玩家可见文字出现旧词（或豁免表过期）：跑 07_开发环境/启封用词扫描.py 看清单"; fi; }
 want tools && { if python3 "$ENV_DIR/测试共性验收.py"; then ok "共性参照对照工具保护"; else bad "共性验收工具回归失败"; fi; }
-# 共性参照完整性（仅校验 generated/oracle/ 原版参照）：T1000（D572）起改到 --oracle 手动运行
-if (( ORACLE )) && want content; then
-  if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/共性参照验收.py"; then ok "共性参照完整性（尚非Godot实现验收）"; else bad "共性参照缺失或异常"; fi
-fi
+# 共性参照完整性（默认场 xiyou_rules_d3 / event_compare / troop_events / zhenqi 仍依赖 generated/oracle/，耗时 <1 秒，T1000 P3-4 保留默认）
+want content && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/共性参照验收.py"; then ok "共性参照完整性（尚非Godot实现验收）"; else bad "共性参照缺失或异常"; fi; }
 want tools && { if python3 "$ENV_DIR/测试反向验证.py" >/dev/null 2>&1 && python3 "$ENV_DIR/测试合并工具.py"; then ok "新增用例、进度账与合并保护"; else bad "合并工具回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试公式程序.py"; then ok "结构化公式编译边界"; else bad "公式编译边界失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试天启篇存档登记.py" >/dev/null 2>&1; then ok "天启篇存档登记检查"; else bad "天启篇存档登记检查回归失败，单跑 07_开发环境/测试天启篇存档登记.py 看详情"; fi; }
@@ -331,9 +337,11 @@ want tools && { es_log=$(mktemp -t es_probe_test); if python3 "$ENV_DIR/测试�
 # 内容覆盖（沙僧协助计划第 8 项）：缺素材／无效引用／未翻译不得出现基线外的新问题；修好或接受后 --update-baseline
 want content && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/内容覆盖检查.py" --check; then ok "内容覆盖（无基线外新问题）"; else bad "内容覆盖出现新问题，见 04_验证/本地结果/内容覆盖/报告.json"; fi; }
 
-# 事件对照空绿（八戒 events2，仅服务 xiyou_event_compare 原版事件对照）：T1000（D572）起改到 --oracle 手动运行
-if (( ORACLE )) && want content; then
-  if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/事件空绿扫描.py" --check; then ok "事件对照空绿（无基线外新增，变体与产物对得上）"; else bad "事件对照空绿检查失败，单跑 03_转换工具/事件空绿扫描.py --check 看详情"; fi
+# 汇合并行启动的事件对照空绿扫描结果（T1000 P2-1）
+if (( eg_pid )); then
+  if wait "$eg_pid"; then ok "事件对照空绿（无基线外新增，变体与产物对得上）"
+  else cat "$eg_log"; bad "事件对照空绿检查失败，单跑 03_转换工具/事件空绿扫描.py --check 看详情"; fi
+  rm -f "$eg_log"
 fi
 
 if (( ORACLE )); then

@@ -675,6 +675,13 @@ def legacy_xiyou_scenes(path: Path = LEGACY_XIYOU_LIST) -> set:
     return set(rows.keys()) if isinstance(rows, dict) else set()
 
 
+def validate_legacy_xiyou_scenes(legacy: set, all_scenes, path: Path = LEGACY_XIYOU_LIST) -> None:
+    """T1000 P3-2：清单里出现 tests/*.tscn 中不存在的名字时直接报错，不静默忽略。"""
+    unknown = sorted(legacy - set(all_scenes))
+    if unknown:
+        raise ValueError('%s 包含不存在的场景（%d 个）：%s' % (path.name, len(unknown), '、'.join(unknown[:10])))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('godot')
@@ -705,8 +712,16 @@ def main() -> int:
         ap.error('--jobs 必须大于 0')
     limit = global_limit()
     scenes = sorted(p.name for p in (Path(a.project) / 'tests').glob('*.tscn'))
+    legacy = legacy_xiyou_scenes()
+    if legacy:
+        try:
+            validate_legacy_xiyou_scenes(legacy, scenes)
+        except ValueError as e:
+            print('错误：%s' % e, file=sys.stderr)
+            return 1
+    if a.names and (a.include_xiyou or a.xiyou_only):
+        print('  · 提示：已指定场景名单，--include-xiyou / --xiyou-only 对点名名单不起作用')
     if not a.names:
-        legacy = legacy_xiyou_scenes()
         if a.xiyou_only:
             scenes = [s for s in scenes if s in legacy]
             print('  · 手动入口（--xiyou-only）：只跑 %d 个西游专用场景' % len(scenes))

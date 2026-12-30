@@ -59,6 +59,13 @@ def legacy_xiyou_scenes(path=LEGACY_XIYOU_LIST, respect_env=True):
     data = json.loads(Path(path).read_text(encoding='utf-8'))
     rows = data.get('scenes') if isinstance(data, dict) else None
     return set(rows.keys()) if isinstance(rows, dict) else set()
+
+
+def validate_legacy_xiyou_scenes(legacy, all_scenes, path=LEGACY_XIYOU_LIST):
+    """T1000 P3-2：清单里出现 tests/*.tscn 中不存在的名字时直接报错，不静默忽略。"""
+    unknown = sorted(set(legacy) - set(all_scenes))
+    if unknown:
+        raise SystemExit('错误：%s 包含不存在的场景（%d 个）：%s' % (Path(path).name, len(unknown), '、'.join(unknown[:10])))
 BOT = {'GIT_AUTHOR_NAME': 'xiyou-ci', 'GIT_AUTHOR_EMAIL': 'xiyou-ci@localhost',
        'GIT_COMMITTER_NAME': 'xiyou-ci', 'GIT_COMMITTER_EMAIL': 'xiyou-ci@localhost'}
 TEST_TIMEOUT = 1200  # 云端单核比 Mac 慢，xiyou_rules 在 Mac 并行时已近 390 秒；本机 并行测试.py 仍是 600
@@ -795,6 +802,8 @@ def cmd_plan(a):
     all_scenes = sorted(p.name for p in (project / 'tests').glob('*.tscn'))
     legacy = legacy_xiyou_scenes()
     legacy_raw = legacy_xiyou_scenes(respect_env=False)
+    if legacy_raw:
+        validate_legacy_xiyou_scenes(legacy_raw, all_scenes)
     default_full_scenes = [s for s in all_scenes if s not in legacy]
     done = ls_remote('origin', RESULT_PREFIX + sha + '/all', RESULT_PREFIX + sha + '/full', RESULT_PREFIX + sha + '/affected', RESULT_PREFIX + sha + '/xiyou_only')
     covered = [] if a.scenes else [r for r in done if (
@@ -891,6 +900,8 @@ def cmd_estimate(a):
     all_scenes = sorted(p.name for p in (project / 'tests').glob('*.tscn'))
     legacy = legacy_xiyou_scenes()
     legacy_raw = legacy_xiyou_scenes(respect_env=False)
+    if legacy_raw:
+        validate_legacy_xiyou_scenes(legacy_raw, all_scenes)
     default_full_scenes = [s for s in all_scenes if s not in legacy]
     if getattr(a, 'xiyou_only', False):
         scenes, why = [s for s in all_scenes if s in legacy_raw], '西游专用测试（手动）'

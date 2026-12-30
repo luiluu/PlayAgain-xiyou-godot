@@ -1692,14 +1692,22 @@ class CheckerTests(Fixture):
         self.assertEqual(next(l for l in ran if l.startswith('并行测试.py')).split()[1:], [str(self.godot), str(self.root / PROJECT)])
 
     def test_default_skips_manual_xiyou_and_oracle_gates(self):
-        """T1000（D572）：默认 检查.sh 跳过原版参照与西游发行空壳门槛，启封与共用门槛照跑。"""
+        """T1000（D572 + P2-1 + P3-4）：默认 检查.sh 跳过发行空壳与原版 MV 探针启动/同源门槛，启封、事件对照空绿、补跑状态探针与共性参照验收照跑。"""
         rc, out, ran = self.check()
         self.assertEqual(rc, 0, out)
         names = set(self.names(ran))
-        for skipped in ('发行空壳.py', '探针登记检查.py', '补跑事件状态探针.py', '共性参照验收.py', '事件空绿扫描.py', '验证西游来源.py', 'boot_check.cjs'):
+        for skipped in ('发行空壳.py', '探针登记检查.py', '验证西游来源.py', 'boot_check.cjs'):
             self.assertNotIn(skipped, names)
-        for kept in ('天启篇存档登记.py', '随机守卫.py', '切档缓存登记.py', '测试导出过滤.py', '测试发行预设排除检查.py', '内容覆盖检查.py', '并行测试.py'):
+        for kept in ('天启篇存档登记.py', '随机守卫.py', '切档缓存登记.py', '测试导出过滤.py', '测试发行预设排除检查.py',
+                     '内容覆盖检查.py', '补跑事件状态探针.py', '共性参照验收.py', '事件空绿扫描.py', '并行测试.py'):
             self.assertIn(kept, names)
+
+    def test_affected_with_xiyou_flags_warns_noop(self):
+        """T1000 P3-1：--affected 配合 --xiyou-only / --include-xiyou 时打印点名名单不起作用提示。"""
+        self.put(UI / 'shop.gd', 'class_name XShopScene\n# p3-1\n')
+        rc, out, _ = self.check('--affected', self.base, '--xiyou-only')
+        self.assertEqual(rc, 0, out)
+        self.assertIn('对点名名单不起作用', out)
 
     def test_xiyou_test_flags_forwarded_to_runner_and_cloud(self):
         """T1000：--include-xiyou / --xiyou-only 透传给 并行测试.py 与 云端选测.py。"""
@@ -1914,7 +1922,7 @@ class LegacyXiyouManifestTests(Fixture):
             'xiyou_troop_events.tscn', 'xiyou_zhenqi.tscn', 'xiyou_zhenqi_break.tscn',
             'xiyou_zhenqi_daofa.tscn', 'xiyou_floor_inherit.tscn', 'xiyou_difficulty_troop.tscn',
             'xiyou_super_acquire.tscn', 'xiyou_super_deploy.tscn', 'xiyou_dual_exclusive.tscn',
-            'xiyou_character_gear_help.tscn',
+            'xiyou_character_gear_help.tscn', 'xiyou_tianqi_xiyou_isolation.tscn',
         ):
             self.assertIn(must_keep, real_tests)
             self.assertNotIn(must_keep, moved)
@@ -1959,6 +1967,13 @@ class LegacyXiyouManifestTests(Fixture):
         with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': '1'}):
             self.assertEqual(cld_mod.legacy_xiyou_scenes(), set())
             self.assertEqual(cld_mod.legacy_xiyou_scenes(respect_env=False), expected)
+        # T1000 P3-2：清单里写错名字时 并行测试.py 与 云端选测.py 直接报错
+        with self.assertRaises(ValueError) as cm1:
+            par_mod.validate_legacy_xiyou_scenes({'nonexistent_scene.tscn'}, ['xiyou_shop.tscn'])
+        self.assertIn('nonexistent_scene.tscn', str(cm1.exception))
+        with self.assertRaises(SystemExit) as cm2:
+            cld_mod.validate_legacy_xiyou_scenes({'nonexistent_scene.tscn'}, ['xiyou_shop.tscn'])
+        self.assertIn('nonexistent_scene.tscn', str(cm2.exception))
 
 
 class RobustRmtreeTests(unittest.TestCase):
