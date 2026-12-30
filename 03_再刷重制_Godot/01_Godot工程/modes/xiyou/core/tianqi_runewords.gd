@@ -20,7 +20,7 @@ static var WIRE_DEBUFF_SHIELD := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
 const ZHENQI_SLOT_KEY := "runeword_slot"
-const BOOK_NOTE := "每人同时仅生效一条符文之语，取最靠前栏位；符石单独镶嵌不加属性。"
+const BOOK_NOTE := "每人同时仅生效一条符文之语，取最靠前栏位；符石单镶无属性；神文单镶自带属性。"
 
 static var _data := {}
 static var _load_failed := false

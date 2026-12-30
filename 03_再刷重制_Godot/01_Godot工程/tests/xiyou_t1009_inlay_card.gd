@@ -48,7 +48,7 @@ func _gear(kind: String, type: int) -> Dictionary:
 			if not r is Dictionary or str(r.get("name", "")) == "" or int(r.get("wtypeId" if kind == "weapon" else "atypeId", 0)) != type:
 				continue
 			var g := XGear.create(kind, int(r.id), s)
-			if g.is_empty() or not XTianqiGear.applies(g) or not best.is_empty() and XTianqiGear._level(g) <= XTianqiGear._level(best):
+			if g.is_empty() or int(g.get("wtypeId" if kind == "weapon" else "atypeId", 0)) != type or not XTianqiGear.applies(g) or not best.is_empty() and XTianqiGear._level(g) <= XTianqiGear._level(best):
 				continue
 			best = g
 			if XTianqiGear._level(g) >= 80:
@@ -156,10 +156,13 @@ func _same(tag: String, rows: Array, got: Dictionary, lines: Array, g: Dictionar
 		elif str(k)[0] == "f":
 			var i := int(str(k).substr(1))
 			var pw := XTianqiGemPower.power_of(g, i)
+			var gb := XTianqiGear.gem_base(g)
+			var exact_full := XTianqiGemPower.full_value(float(gb[i]), i)
+			var exact_delta := exact_full * pw
 			var row := card.filter(func(t): return str(t).begins_with(P[i] + "|"))
 			var num := float(str(row[0]).get_slice("|", 1).replace("−", "-")) if row.size() == 1 else NAN
-			_check(tag + " 面板 " + P[i], absf(num * pw - float(got[k])) <= 1.0, [row, pw, got[k]])
-			flat.append(["光耀%d%%" % roundi(pw * 100.0), num * pw])
+			_check(tag + " 面板 " + P[i], num == float(roundi(exact_full)) and absf(exact_delta - float(got[k])) <= 1.0, [row, exact_full, pw, got[k]])
+			flat.append(["光耀%d%%" % roundi(pw * 100.0), exact_delta])
 		else:
 			cap[k] = got[k]
 	var ok := lines.slice(1).size() == flat.size()
@@ -232,11 +235,13 @@ func _orbs() -> void:
 func _stones() -> void:
 	var n := 0
 	for rec0 in XDB.table("Items"):
-		if not rec0 is Dictionary or XGearUpgrade.rule(rec0).is_empty():
+		if not rec0 is Dictionary:
 			continue
 		var rec := XDB.rec("Items", int(rec0.id))
+		if XTianqiOrbs.DEAD_UPGRADES.has(int(rec.id)):
+			continue
 		var rule := XGearUpgrade.rule(rec)
-		if not rule.get("issues", []).is_empty():
+		if rule.is_empty() or not rule.get("issues", []).is_empty():
 			continue
 		var d := XSkinItemPage.card_data(rec, false)
 		for kind in ["weapon", "armor"]:
@@ -367,6 +372,10 @@ func _others() -> void:
 		var rows := _t(_rows(XSkinItemPage.card_data(XDB.rec("Items", id), false)))
 		var want := XOrbs.probabilities(id).map(func(t): return str(t).replace(" ", "|"))
 		_check("神秘珠 %d" % id, rows == want and not rows.is_empty(), [rows, want])
+	for id in XTianqiOrbs.DEAD_UPGRADES:
+		var d := XSkinItemPage.card_data(XDB.rec("Items", int(id)), false)
+		_check("下架精华液 %d" % int(id), _t(_rows(d)) == ["效果|已下架，无法使用"] and d.sections.size() == 1, d.sections)
+		_check("下架精华液 %d 不算镶嵌物" % int(id), str(d.desc) == "" and not ["fold", "state_hints", "category_tag", "detail_sections"].any(func(k): return d.has(k)), d.desc)
 	for r in XTianqiLedger.PILL_RANGES:
 		for id in range(int(r[0]), int(r[1]) + 1):
 			var d := XSkinItemPage.card_data(XDB.rec("Items", id), false)

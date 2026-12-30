@@ -695,14 +695,14 @@ func _parse_stat_values(text: String) -> Dictionary:
 			out["p:2"] = val
 		elif p.contains("魔法攻击") or p.contains("魔攻") or p.contains("法攻"):
 			out["p:4"] = val
-		elif p.contains("双防"):
+		elif p.contains("双防") or p.contains("双抗"):
 			out["p:3"] = val
 			out["p:5"] = val
-		elif p.contains("物理防御") or p.contains("物防"):
+		elif p.contains("物理防御") or p.contains("物防") or p.contains("物抗"):
 			out["p:3"] = val
-		elif p.contains("魔法防御") or p.contains("魔防"):
+		elif p.contains("魔法防御") or p.contains("魔防") or p.contains("魔抗"):
 			out["p:5"] = val
-		elif p.contains("敏捷"):
+		elif p.contains("敏捷") or p.contains("行动速度"):
 			out["p:6"] = val
 		elif p.contains("幸运"):
 			out["p:7"] = val

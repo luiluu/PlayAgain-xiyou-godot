@@ -165,9 +165,9 @@ static func dress_inlay_card(rec: Dictionary, d: Dictionary) -> void:
 	var id := int(rec.get("id", 0))
 	var secs := []
 	var flat := false
-	if XTianqiLedger.pill_delisted(id):   # 下架的丹药吃不了，旧效果不写
+	if XTianqiLedger.pill_delisted(id) or (XTianqiOrbs.on() and XTianqiOrbs.DEAD_UPGRADES.has(id)):   # 下架的丹药与宝物精华液吃不了／镶不上，旧效果不写
 		d.sections = [_kv_sec("", [_kv("效果", "已下架，无法使用")])]
-		d.desc = str(d.desc).get_slice("\n", 0)
+		d.desc = "" if XTianqiOrbs.DEAD_UPGRADES.has(id) else str(d.desc).get_slice("\n", 0)
 		for k in ["fold", "state_hints", "category_tag", "detail_sections"]:
 			d.erase(k)
 		return

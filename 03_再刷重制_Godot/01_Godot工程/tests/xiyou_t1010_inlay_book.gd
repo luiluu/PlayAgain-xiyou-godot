@@ -298,10 +298,12 @@ func _run() -> void:
 	da.change_level(60)
 	var w_slot := da.equip_slots().find(1)
 	var g_bare := _find_weapon(dot_s, 2)
-	var g_burial := _find_weapon(dot_s, 2)
+	var g_burial := g_bare.duplicate(true)
+	g_burial["instanceId"] = str(g_bare.get("instanceId", "t1010")) + "_burial"
 	for m in (XTianqiRunewords.recipe_by_id(13).materials as Array):
 		XGearUpgrade.apply_effects(g_burial, XDB.rec("Items", int(m)), false, dot_s)
-	var g_cripple := _find_weapon(dot_s, 2)
+	var g_cripple := g_bare.duplicate(true)
+	g_cripple["instanceId"] = str(g_bare.get("instanceId", "t1010")) + "_cripple"
 	for m in (XTianqiRunewords.recipe_by_id(54).materials as Array):
 		XGearUpgrade.apply_effects(g_cripple, XDB.rec("Items", int(m)), false, dot_s)
 	var dot_e := XEnemy.new().setup(1, 60, 1000000.0)
@@ -383,8 +385,10 @@ func _run() -> void:
 			da.equips[si] = qe
 			q_placed += 1
 	var g_bai_bare := g_bare.duplicate(true)
+	g_bai_bare["instanceId"] = str(g_bare.get("instanceId", "t1010")) + "_bai_bare"
 	XTianqiQiyinEffects.mark(g_bai_bare, {"kind": "weapon", "seal": "bai", "wtype": "hidden"})
 	var g_bai_crip := g_cripple.duplicate(true)
+	g_bai_crip["instanceId"] = str(g_cripple.get("instanceId", "t1010")) + "_bai_crip"
 	XTianqiQiyinEffects.mark(g_bai_crip, {"kind": "weapon", "seal": "bai", "wtype": "hidden"})
 	da.equips[w_slot] = g_bai_bare
 	da.refresh_passive()
