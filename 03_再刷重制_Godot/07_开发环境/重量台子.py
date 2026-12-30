@@ -41,15 +41,15 @@ B_EXTRA = ['t945', 'shield', 'nanoha2x2']
 C_SUITES = ['ally', 'b3b', 'abyss6', 'aoe3']
 D_SUITES = ['abyss28', 't928', 't941', 't943', 't946', 't960', 't962', 'special']
 
-# 本机单开 1 个 Godot 量出来的秒数（2026-12-30，种子 1）。roster、rep 是每个人的，其余是整个子集一条。
+# 本机墙钟秒数（2026-12-30，种子 1；含启动，当时机器上还有别的车道在跑，偏保守）。roster、rep 是每个人的，其余是整个子集一条。
 # 拆片和时限都从这里算：单条本机不超过 JOB_LIMIT，时限留本机的 TIMEOUT_X 倍。改了台子的回合数、人数要重量一次。
 COST = {
-    ('A', 'roster'): 48, ('A', 'tanjiro'): 146, ('A', 'fukong'): 107, ('A', 'nanoha2x2'): 275, ('A', 't898'): 97, ('A', 'realm5777'): 117,
-    ('B', 'rep'): 214, ('B', 't945'): 447, ('B', 'shield'): 281, ('B', 'nanoha2x2'): 446,
-    ('C', 'ally'): 90, ('C', 'b3b'): 600, ('C', 'abyss6'): 60, ('C', 'aoe3'): 250,
-    ('D', 'abyss28'): 155, ('D', 't928'): 76, ('D', 't941'): 79, ('D', 't943'): 20, ('D', 't946'): 33, ('D', 't960'): 40, ('D', 't962'): 41, ('D', 'special'): 161,
+    ('A', 'roster'): 65, ('A', 'tanjiro'): 217, ('A', 'fukong'): 136, ('A', 'nanoha2x2'): 347, ('A', 't898'): 196, ('A', 'realm5777'): 159,
+    ('B', 'rep'): 214, ('B', 't945'): 880, ('B', 'shield'): 957, ('B', 'nanoha2x2'): 859,
+    ('C', 'ally'): 172, ('C', 'b3b'): 696, ('C', 'abyss6'): 201, ('C', 'aoe3'): 278,
+    ('D', 'abyss28'): 272, ('D', 't928'): 191, ('D', 't941'): 107, ('D', 't943'): 150, ('D', 't946'): 75, ('D', 't960'): 128, ('D', 't962'): 142, ('D', 'special'): 302,
 }
-JOB_LIMIT = 900
+JOB_LIMIT = 1000
 TIMEOUT_X = 4
 TIMEOUT_MIN = 1200
 TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
@@ -190,7 +190,7 @@ def split_plan(group, subs, actors):
     costs = [COST[(group, s)] for s in subs]
     if subs in (['roster'], ['rep']):
         n = len(actors)
-        parts = max(1, math.ceil(n * costs[0] / JOB_LIMIT))
+        parts = max(1, math.ceil(n / (JOB_LIMIT // costs[0])))
         return parts, math.ceil(n / parts) * costs[0], n * costs[0]
     if subs[0] in ('roster', 'rep'):
         costs[0] *= max(1, len(actors))
@@ -228,7 +228,7 @@ def plan_rows(runs):
     return out
 
 
-CLOUD_X = 3.0
+CLOUD_X = 1.3
 
 
 def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extra=''):
@@ -373,7 +373,7 @@ def run_cloud(group, a):
     cmd += ['--'] + probe_args
     print('[重量台子] cloud:', ' '.join(cmd), flush=True)
     rc = subprocess.call(cmd, cwd=ROOT)
-    tip = {124: '还没跑完，接着收：python3 %s wait %s', 1: '有作业没出结果，只补那几条：python3 %s rerun %s', 3: '云端和本机逐位对不上，先查原因：python3 %s wait %s'}.get(rc)
+    tip = {124: '还没跑完，接着收：python3 %s wait %s', 1: '有作业没出结果，只补那几条：python3 %s rerun %s', 2: '看上面的报错；连不上 GitHub、没推上去的，用：python3 %s rerun %s', 3: '云端和本机逐位对不上，先查原因：python3 %s wait %s'}.get(rc)
     if tip:
         print('[重量台子] ' + tip % (CLOUD.relative_to(ROOT), a.name), flush=True)
     return rc
@@ -396,7 +396,7 @@ def main(argv=None):
         p.add_argument('--name', default='', help='云端任务名（仅 --cloud）')
         p.add_argument('--seeds', default='1', help='种子范围，如 1 或 1-10')
         p.add_argument('--shards', type=int, default=12, help='云端分片数（≤12）')
-        p.add_argument('--parts', type=int, default=0, help='按人拆成几片（默认按本机实测时长自动拆，单条不超过 15 分钟）')
+        p.add_argument('--parts', type=int, default=0, help='按人拆成几片（默认按本机实测时长自动拆，单条约不超过 17 分钟）')
         p.add_argument('--actors', default='', help='逗号分隔角色 ID')
         p.add_argument('--sub', default='roster' if g == 'A' else '', help='组 A 子项：roster,tanjiro,fukong,nanoha2x2,t898,realm5777')
         p.add_argument('--suite', default='', help='组 B/C/D 子集')
