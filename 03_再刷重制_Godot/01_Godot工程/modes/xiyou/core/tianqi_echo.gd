@@ -64,7 +64,7 @@ static func real_rows(skill: Dictionary, rows: Array) -> Array:
 		if not t.contains("回响") or id == RAVEN_SEA and not t.contains("追加 1 次命中"):
 			out.append(r)
 			continue
-		var cut := _lead.sub(_claim.sub(t, "", true), "$1", true)
+		var cut := _empty.sub(_lead.sub(_claim.sub(t, "", true), "$1", true), "", true)
 		if cut == t:
 			out.append(r)
 		elif RegEx.create_from_string("(?:效果|特效|特质|天赋)?[：:]\\s*$").search(cut) == null:
@@ -79,3 +79,4 @@ static var _lianji := RegEx.create_from_string("(?:普通)?攻击次数\\s*[+＋
 const RAVEN_SEA := 10137   # 魂海刻度：改写成 +5%，原版那行 +15% 还留在备注里
 static var _claim: RegEx
 static var _lead := RegEx.create_from_string("([：:(（])[，,；]")   # 去掉的是第一项时，留下的逗号
+static var _empty := RegEx.create_from_string("[（(]\\s*[）)]\\s*")   # 括号里只有回响时，留下的空括号

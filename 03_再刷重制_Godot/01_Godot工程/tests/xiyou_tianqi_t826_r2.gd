@@ -153,7 +153,10 @@ func _test_zhen_full_cast() -> void:
 	for c in [[162, 10456, 1, [9]], [162, 10458, 1, [9]], [97, 7057, 1, [2]], [179, XLiuying.TIANHUO, 3, [5, 5, 5]]]:
 		var k := _open(int(c[0]), int(c[2]), "zhen")
 		var armed := bool(Q._unit(k.L, k.a).double_armed)
-		var t := _tally(k.L.act(k.a, _find_skill(k.a, int(c[1])), k.es[0]), k.a, k.es)
+		var logs: Array = k.L.act(k.a, _find_skill(k.a, int(c[1])), k.es[0])
+		var t := _tally(logs, k.a, k.es)
+		var tags := logs.filter(func(x): return x is Dictionary and x.has("tag")).map(func(x): return x.tag)
+		_check("zhen_%d_tag" % c[1], tags == ["特效"], tags)  # T979：战斗记录写「特效 · 招名」
 		_check("zhen_%d_same_segments" % c[1], armed and t.hits == [c[3], c[3]], [armed, t])
 		_close(k)
 	# 震印和词条同一次行动都触发：两次再放都是整招
