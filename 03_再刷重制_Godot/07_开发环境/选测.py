@@ -138,6 +138,18 @@ def load_sample(path=TABLE):
     return sample if sample.get('enabled') else None
 
 
+def legacy_xiyou_scenes(root, table=TABLE):
+    """西游专用测试清单（T1000，D572）：取 root 下的 07_开发环境/西游专用测试.json；不存在或 XIYOU_INCLUDE_LEGACY_TESTS=1 返回空集合。"""
+    if os.environ.get('XIYOU_INCLUDE_LEGACY_TESTS') == '1':
+        return set()
+    p = Path(root) / '03_再刷重制_Godot/07_开发环境/西游专用测试.json'
+    if not p.is_file():
+        return set()
+    data = json.loads(p.read_text(encoding='utf-8'))
+    rows = data.get('scenes') if isinstance(data, dict) else None
+    return set(rows.keys()) if isinstance(rows, dict) else set()
+
+
 def sample_chunks(all_scenes, sample):
     """[(族名, [段…]), …]：每族按名字排序、每 chunk 个一组；段数不是 chunk 整数倍的族不抽样（不出现在结果里）。"""
     out = []
@@ -706,9 +718,25 @@ def select(root, base, table=TABLE, head=None, sample=True):
             scenes.update(picked)
             pinned.update(picked)
             reasons.append((hit[0], 'contentEscapes（改动内容触发）', ce.get('说明', ''), sorted(picked), False))
-    if not full and tests.scenes and scenes >= set(tests.scenes):
-        full = True  # 选中了全部场景：按整轮跑，才能沿用上轮通过结果
-        reasons.append(('（全部场景）', '选中了全部 %d 个场景，按整轮跑' % len(tests.scenes), '', [], True))
+    legacy = legacy_xiyou_scenes(root, table)
+    if legacy:
+        # 仅留「本分支直接改了的测试文件自己对应的西游专用场景」，其余西游专用场景默认不随选测带出（T1000）
+        edited_legacy = set()
+        for f in files:
+            key = f[:-4] if f.endswith('.uid') else f
+            if key.startswith(str(TESTS) + '/') and key.endswith(('.gd', '.tscn')):
+                edited_legacy.update(s for s in tests.users(Path(key).name) if s in legacy)
+        drop = legacy - edited_legacy
+        if drop:
+            dropped_count = len(scenes & drop)
+            scenes -= drop
+            pinned -= drop
+            if dropped_count:
+                reasons.append(('（西游专用过滤）', '跳过 %d 个西游专用场景（XIYOU_INCLUDE_LEGACY_TESTS=1 恢复）' % dropped_count, '', [], False))
+    active_scenes = [s for s in tests.scenes if s not in legacy]
+    if not full and active_scenes and scenes >= set(active_scenes):
+        full = True  # 选中了全部默认场景：按整轮跑，才能沿用上轮通过结果
+        reasons.append(('（全部场景）', '选中了全部 %d 个场景，按整轮跑' % len(active_scenes), '', [], True))
     sampled = []
     if sample_cfg and not full:
         seed = sample_seed(root, head)

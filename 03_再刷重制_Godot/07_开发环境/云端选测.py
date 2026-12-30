@@ -44,11 +44,28 @@ ROOT = HERE.parent.parent
 PROJECT_REL = '03_再刷重制_Godot/01_Godot工程'
 GENERATED_REL = PROJECT_REL + '/modes/xiyou/generated'
 SEED = HERE / '云端测试耗时.json'
+LEGACY_XIYOU_LIST = HERE / '西游专用测试.json'
 CHUNK = 45 * 1024 * 1024  # GitHub 单个对象上限 100 MB，超过 50 MB 会警告
 PART = '.ci-part-'  # 大文件分段名：<文件名>.ci-part-000、-001 …
 GEN_PREFIX = 'refs/ci/generated/'
 RESULT_PREFIX = 'refs/ci/results/'
-VERIFYING_MODES = ('affected', 'full')  # 只有这两种结果算「该提交已验证」；scenes 只是重跑了几个场景（tools60，审查 37 P2-2）
+VERIFYING_MODES = ('affected', 'full', 'all')  # 只有这些结果算「该提交已验证」；scenes、xiyou_only 不冒充整轮通过（tools60，T1000）
+
+
+def legacy_xiyou_scenes(path=LEGACY_XIYOU_LIST, respect_env=True):
+    """西游专用测试清单（T1000，D572）：默认移出整套与选测的场景集合；respect_env=True 且设 XIYOU_INCLUDE_LEGACY_TESTS=1 时返回空集合。"""
+    if (respect_env and os.environ.get('XIYOU_INCLUDE_LEGACY_TESTS') == '1') or not Path(path).is_file():
+        return set()
+    data = json.loads(Path(path).read_text(encoding='utf-8'))
+    rows = data.get('scenes') if isinstance(data, dict) else None
+    return set(rows.keys()) if isinstance(rows, dict) else set()
+
+
+def validate_legacy_xiyou_scenes(legacy, all_scenes, path=LEGACY_XIYOU_LIST):
+    """T1000 P3-2：清单里出现 tests/*.tscn 中不存在的名字时直接报错，不静默忽略。"""
+    unknown = sorted(set(legacy) - set(all_scenes))
+    if unknown:
+        raise SystemExit('错误：%s 包含不存在的场景（%d 个）：%s' % (Path(path).name, len(unknown), '、'.join(unknown[:10])))
 BOT = {'GIT_AUTHOR_NAME': 'xiyou-ci', 'GIT_AUTHOR_EMAIL': 'xiyou-ci@localhost',
        'GIT_COMMITTER_NAME': 'xiyou-ci', 'GIT_COMMITTER_EMAIL': 'xiyou-ci@localhost'}
 TEST_TIMEOUT = 1200  # 云端单核比 Mac 慢，xiyou_rules 在 Mac 并行时已近 390 秒；本机 并行测试.py 仍是 600
@@ -375,10 +392,10 @@ def verified_base(url, bare, limit=300):
     return verified_base_info(url, bare, limit)[0]
 
 
-def print_estimate(base, full):
+def print_estimate(base, full, include_xiyou=False, xiyou_only=False):
     """推送前打印预计用多少分钟额度（不拦，只让人心里有数）；算不出来不影响推送。"""
     try:
-        a = argparse.Namespace(base=base, full=full, jobs=2, target=600, max_shards=16)
+        a = argparse.Namespace(base=base, full=full, include_xiyou=include_xiyou, xiyou_only=xiyou_only, jobs=2, target=600, max_shards=16)
         cmd_estimate(a)
     except Exception as e:  # noqa: BLE001 估算失败不挡推送
         log('预计分钟数算不出来：%s' % e)
@@ -390,12 +407,22 @@ def cmd_run(a):
         a.branch = branch
         cmd_upload(a)
     remote = remote_name()
-    target = ('ci-full/' if a.full else 'ci/') + branch
+    xiyou_only = getattr(a, 'xiyou_only', False)
+    include_xiyou = getattr(a, 'include_xiyou', False)
+    if xiyou_only:
+        prefix, wait_mode, label = 'ci-xiyou/', 'xiyou_only', '，西游专用测试（手动）'
+    elif a.full and include_xiyou:
+        prefix, wait_mode, label = 'ci-all/', 'all', '，全部（含西游专用）'
+    elif a.full:
+        prefix, wait_mode, label = 'ci-full/', 'full', '，启封＋共用整轮'
+    else:
+        prefix, wait_mode, label = 'ci/', 'affected', ''
+    target = prefix + branch
     head = git('rev-parse', a.commit) if a.commit else git('rev-parse', 'HEAD')
     if not a.commit and git('status', '--porcelain', '--untracked-files=no'):
         log('注意：工作区有未提交改动，云端只测已提交的 HEAD（检查.sh --cloud 会自动做临时快照提交，直接用 --commit）')
     base = ''
-    if not a.full:
+    if wait_mode == 'affected':
         url = git('remote', 'get-url', remote)
         base, why = (a.base, '指定') if a.base else verified_base_info(url, cache_repo())
         base = base or ''
@@ -403,16 +430,16 @@ def cmd_run(a):
             log('选测基准：%s（%s）' % (base[:10], why))
             # 基准提交已在 GitHub 上（它有云端结果）；先推基准ref，计划步骤据它取 refs/ci/base/<HEAD>
             git_push('push', '--force', '--no-verify', remote, '%s:%s%s' % (base, BASE_PREFIX, head), env={'GIT_TERMINAL_PROMPT': '0'})
-    if a.skip and not a.full:
+    if a.skip and wait_mode == 'affected':
         blob = git('hash-object', '-w', '--stdin', input=json.dumps(sorted(a.skip.split()), ensure_ascii=False) + '\n')
         tree = git('mktree', input='100644 blob %s\tskip.json\n' % blob)
         commit = git('commit-tree', tree, input='ci skip %s\n' % head, env=BOT)
         git_push('push', '--force', '--no-verify', remote, '%s:%s%s' % (commit, SKIP_PREFIX, head), env={'GIT_TERMINAL_PROMPT': '0'})
         log('沿用车道结果：%d 个场景不在云端重跑' % len(a.skip.split()))
-    print_estimate(base or None, a.full)
+    print_estimate(base or None, a.full, include_xiyou=include_xiyou, xiyou_only=xiyou_only)
     git_push('push', '--force', '--no-verify', remote, head + ':refs/heads/' + target, env={'GIT_TERMINAL_PROMPT': '0'})
-    print('已推送 %s → %s，云端开始选测（基准 %s%s）' % (head[:10], target, base[:10] if base else 'GitHub main 的分叉点', '，整轮' if a.full else ''))
-    print('等结果：python3 %s wait %s%s' % (Path(__file__).relative_to(ROOT), head, ' --mode full' if a.full else ''))
+    print('已推送 %s → %s，云端开始选测（基准 %s%s）' % (head[:10], target, base[:10] if base else 'GitHub main 的分叉点', label))
+    print('等结果：python3 %s wait %s%s' % (Path(__file__).relative_to(ROOT), head, '' if wait_mode == 'affected' else ' --mode ' + wait_mode))
     return 0
 
 
@@ -553,8 +580,8 @@ def cmd_wait(a):
     sha = git('rev-parse', a.commit or 'HEAD')
     bare, remote = cache_repo(), remote_name()
     url = git('remote', 'get-url', remote)
-    # 选测扩成整轮时（改了共用文件、或基准落后很多）结果写在 /full：整轮覆盖选测，等选测的也认它
-    modes = ['affected', 'full'] if a.mode in (None, 'affected') else [a.mode]
+    # 选测扩成整轮时（改了共用文件、或基准落后很多）结果写在 /full：整轮（及 all）覆盖选测，等选测的也认它
+    modes = ['affected', 'full', 'all'] if a.mode in (None, 'affected') else (['full', 'all'] if a.mode == 'full' else [a.mode])
     refs = [RESULT_PREFIX + sha + '/' + m for m in modes]
     deadline = time.time() + a.timeout
     finished_seen = 0
@@ -677,7 +704,7 @@ def generated_ref(branch):
     if os.environ.get('XIYOU_CI_GENERATED'):  # 指定某份快照（refs/ci/generated/… 或提交号），试跑与对照用
         want = os.environ['XIYOU_CI_GENERATED']
         return want, ls_remote('origin', want).get(want, want)
-    src = re.sub(r'^ci(-full)?/', '', branch)
+    src = re.sub(r'^ci(-full|-xiyou|-all)?/', '', branch)
     found = ls_remote('origin', GEN_PREFIX + src, GEN_PREFIX + 'main')
     for ref in (GEN_PREFIX + src, GEN_PREFIX + 'main'):
         if ref in found:
@@ -770,11 +797,21 @@ def requested_scenes(spec, all_scenes):
 def cmd_plan(a):
     sha = git('rev-parse', 'HEAD')
     branch = a.branch
-    mode = a.mode or ('full' if branch.startswith('ci-full/') else 'affected')
+    mode = a.mode or ('all' if branch.startswith('ci-all/') else 'xiyou_only' if branch.startswith('ci-xiyou/') else 'full' if branch.startswith('ci-full/') else 'affected')
     project = ROOT / PROJECT_REL
     all_scenes = sorted(p.name for p in (project / 'tests').glob('*.tscn'))
-    done = ls_remote('origin', RESULT_PREFIX + sha + '/full', RESULT_PREFIX + sha + '/affected')
-    covered = [] if a.scenes else [r for r in done if mode == 'affected' or r.endswith('/full')]
+    legacy = legacy_xiyou_scenes()
+    legacy_raw = legacy_xiyou_scenes(respect_env=False)
+    if legacy_raw:
+        validate_legacy_xiyou_scenes(legacy_raw, all_scenes)
+    default_full_scenes = [s for s in all_scenes if s not in legacy]
+    done = ls_remote('origin', RESULT_PREFIX + sha + '/all', RESULT_PREFIX + sha + '/full', RESULT_PREFIX + sha + '/affected', RESULT_PREFIX + sha + '/xiyou_only')
+    covered = [] if a.scenes else [r for r in done if (
+        (mode == 'affected' and r.endswith(('/affected', '/full', '/all'))) or
+        (mode == 'full' and r.endswith(('/full', '/all'))) or
+        (mode == 'all' and r.endswith('/all')) or
+        (mode == 'xiyou_only' and r.endswith(('/xiyou_only', '/all')))
+    )]
     if covered and not a.force:
         # 只在结果是通过时跳过：总装先推 ci/main 测过、通过后再推 main，main 不用再测一遍
         git('fetch', '-q', '--no-tags', 'origin', '+%s:refs/xiyou-ci/result' % covered[0], check=False)
@@ -788,8 +825,16 @@ def cmd_plan(a):
         scenes, base = requested_scenes(a.scenes, all_scenes), ''
         mode = 'scenes'  # 结果写到 refs/ci/results/<提交>/scenes，不冒充选测或整轮通过
         reasons = ['手动指定 %d 个场景' % len(scenes)]
-    elif mode == 'full':
+    elif mode == 'all':
         scenes, base = all_scenes, ''
+        reasons = ['手动全部整轮（含 %d 个西游专用场景）' % len(legacy & set(all_scenes))]
+    elif mode == 'xiyou_only':
+        scenes, base = [s for s in all_scenes if s in legacy_raw], ''
+        reasons = ['手动西游专用测试（%d 个场景）' % len(scenes)]
+    elif mode == 'full':
+        scenes, base = default_full_scenes, ''
+        if legacy:
+            reasons = ['启封＋共用整轮（默认跳过 %d 个西游专用场景）' % (len(all_scenes) - len(scenes))]
     else:
         base = a.base
         pinned = ls_remote('origin', BASE_PREFIX + sha).get(BASE_PREFIX + sha)
@@ -800,7 +845,7 @@ def cmd_plan(a):
         selector = load_module('selector', HERE / '选测.py')
         sel = selector.select(ROOT, base, head=sha)  # 带 head：只算已提交的差异，不把工作区未跟踪文件（缓存的 .ci-timings）当改动（tools60）
         base = sel['base']
-        scenes = all_scenes if sel['full'] else sel['scenes']
+        scenes = default_full_scenes if sel['full'] else sel['scenes']
         if sel['full']:
             mode = 'full'
         reasons = ['%s → %s' % (p, why) for p, why, _, _, _ in sel['reasons']]
@@ -819,7 +864,7 @@ def cmd_plan(a):
             'generatedRef': ref, 'generatedCommit': gen, 'estimatedSeconds': round(sum(est.values())),
             'shards': [{'shard': i + 1, 'scenes': s, 'estimatedSeconds': round(sum(est[x] for x in s) / a.jobs)} for i, s in enumerate(shards)]}
     Path(a.out).write_text(json.dumps(plan, ensure_ascii=False, indent=1) + '\n')
-    lines = ['## 云端选测计划', '', '- 提交 `%s`（%s），%s' % (sha[:10], branch, {'full': '整轮', 'scenes': '指定场景'}.get(mode, '选测，基准 ' + base)),
+    lines = ['## 云端选测计划', '', '- 提交 `%s`（%s），%s' % (sha[:10], branch, {'full': '启封＋共用整轮', 'all': '全部整轮（含西游专用）', 'xiyou_only': '西游专用测试（手动）', 'scenes': '指定场景'}.get(mode, '选测，基准 ' + base)),
              '- 场景 %d 个，分 %d 片，预计用 %d 分钟额度' % (len(scenes), len(shards), billable_minutes(shards, est, a.jobs)),
              '- 产物快照 `%s` %s' % (ref or '（不用）', gen[:10])]
     if reasons:
@@ -853,11 +898,20 @@ def cmd_estimate(a):
     """不推送，只在本机算一次：按 选测.py 会选哪些场景、分几片、大约用多少分钟额度和多久跑完。"""
     project = ROOT / PROJECT_REL
     all_scenes = sorted(p.name for p in (project / 'tests').glob('*.tscn'))
-    if a.full:
-        scenes, why = all_scenes, '整轮'
+    legacy = legacy_xiyou_scenes()
+    legacy_raw = legacy_xiyou_scenes(respect_env=False)
+    if legacy_raw:
+        validate_legacy_xiyou_scenes(legacy_raw, all_scenes)
+    default_full_scenes = [s for s in all_scenes if s not in legacy]
+    if getattr(a, 'xiyou_only', False):
+        scenes, why = [s for s in all_scenes if s in legacy_raw], '西游专用测试（手动）'
+    elif a.full and getattr(a, 'include_xiyou', False):
+        scenes, why = all_scenes, '全部整轮（含西游专用）'
+    elif a.full:
+        scenes, why = default_full_scenes, '启封＋共用整轮'
     else:
         sel = load_module('selector', HERE / '选测.py').select(ROOT, a.base or remote_name() + '/main')
-        scenes, why = (all_scenes, '选测结论是整轮') if sel['full'] else (sel['scenes'], '选测，基准 ' + sel['base'])
+        scenes, why = (default_full_scenes, '选测结论是整轮（启封＋共用）') if sel['full'] else (sel['scenes'], '选测，基准 ' + sel['base'])
     est = estimates(scenes, None)
     shards = partition(scenes, est, a.jobs, a.target, a.max_shards)
     longest = max([sum(est[x] for x in s) / a.jobs for s in shards] or [0])
@@ -926,7 +980,7 @@ def cmd_report(a):
            'sceneNames': plan.get('scenes', []),  # 合并沿用车道结果用（沿用车道.py，tools43）
            'time': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}
     head = '✓ 云端选测通过' if passed else '✗ 云端选测有失败'
-    how = {'full': '整轮', 'scenes': '指定场景'}.get(res['mode'], '选测（基准 %s）' % res['base'])
+    how = {'full': '启封＋共用整轮', 'all': '全部整轮（含西游专用）', 'xiyou_only': '西游专用测试（手动）', 'scenes': '指定场景'}.get(res['mode'], '选测（基准 %s）' % res['base'])
     lines = ['## %s' % head, '', '- 提交 %s（%s），%s，%d 个场景、%d 片，最长一片 %.1f 分钟' % (
         sha[:10], res['branch'], how, res['scenes'], res['shards'], res['longestShardSeconds'] / 60)]
     if failed:
@@ -957,6 +1011,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('upload'); p.add_argument('--branch')
     p = sub.add_parser('run'); p.add_argument('--branch'); p.add_argument('--full', action='store_true')
+    p.add_argument('--include-xiyou', action='store_true', help='与 --full 同用：推 ci-all/<分支>，跑全部场景（含西游专用）')
+    p.add_argument('--xiyou-only', action='store_true', help='手动入口：推 ci-xiyou/<分支>，只跑西游专用测试')
     p.add_argument('--base', help='选测基准提交；默认取 HEAD 的祖先里最近一个云端已通过的，没有就用 GitHub main 的分叉点')
     p.add_argument('--no-upload', action='store_true', help='不传产物（用 GitHub 上已有的本分支或 main 的快照）')
     p.add_argument('--commit', help='推这个提交而不是 HEAD（检查.sh --cloud 把工作区未提交改动做成临时快照提交，BK）')
@@ -964,12 +1020,13 @@ def main(argv=None):
     p = sub.add_parser('adopt'); p.add_argument('snapshot'); p.add_argument('commit', nargs='?', default='HEAD')
     p = sub.add_parser('trust'); p.add_argument('commit'); p.add_argument('--reason', required=True)
     p = sub.add_parser('estimate'); p.add_argument('--base', help='默认 <GitHub 远端>/main'); p.add_argument('--full', action='store_true')
+    p.add_argument('--include-xiyou', action='store_true'); p.add_argument('--xiyou-only', action='store_true')
     p.add_argument('--jobs', type=int, default=2); p.add_argument('--target', type=int, default=600); p.add_argument('--max-shards', type=int, default=16)
-    p = sub.add_parser('wait'); p.add_argument('commit', nargs='?'); p.add_argument('--mode', choices=['affected', 'full'])
+    p = sub.add_parser('wait'); p.add_argument('commit', nargs='?'); p.add_argument('--mode', choices=['affected', 'full', 'xiyou_only', 'all'])
     p.add_argument('--timeout', type=int, default=3600); p.add_argument('--interval', type=int, default=30)
     sub.add_parser('godot')
     p = sub.add_parser('fetch'); p.add_argument('--ref', required=True)
-    p = sub.add_parser('plan'); p.add_argument('--branch', required=True); p.add_argument('--mode', choices=['affected', 'full', ''])
+    p = sub.add_parser('plan'); p.add_argument('--branch', required=True); p.add_argument('--mode', choices=['affected', 'full', 'xiyou_only', 'all', ''])
     p.add_argument('--base', default='origin/main'); p.add_argument('--force', action='store_true')
     p.add_argument('--scenes', default='', help='只跑这些场景（空格分隔），不按选测')
     p.add_argument('--timings'); p.add_argument('--jobs', type=int, default=2); p.add_argument('--target', type=int, default=600)
