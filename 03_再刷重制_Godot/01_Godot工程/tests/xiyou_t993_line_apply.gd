@@ -272,17 +272,17 @@ func _bodies(s: XState) -> void:
 func _heals(s: XState) -> void:
 	# 按魔攻算的次级治疗术：回掉的比例（占最大生命）和写数前一样
 	var it := XDB.rec("Skills", 135).duplicate()
-	it["id"] = 99994  # 换个号，避开按最大生命%的底数换算（abs_rescale.json），只剩按魔攻算的那截
+	it["id"] = 99994  # 换个号，避开按最大生命%的底数换算（abs_rescale.json），只剩按魔攻算的那截；底数放大 1e15 倍免得取整成 1 点
 	for troop in [661, 69, 458]:
 		var p := _fight(s, troop)
 		var e0: XEnemy = p.enemies[0]
 		XAlienBattle._logic_ref = weakref(p)
-		var h0: float = XDamage.calculate(it, e0, e0, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e0, e0, []).value}).value
+		var h0: float = XDamage.calculate(it, e0, e0, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e0, e0, []).value * 1e15}).value
 		var lg := _on_fight(s, troop)
 		var e: XEnemy = lg.enemies[0]
 		XAlienBattle._logic_ref = weakref(lg)
-		var h1: float = XDamage.calculate(it, e, e, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e, e, []).value}).value
-		_check("heal.ratio.%d" % troop, e0.mhp > 1000.0 and h0 < 0.0 and h1 < 0.0 and _near(h1 / e.mhp, h0 / e0.mhp, 0.01), [h0 / e0.mhp, h1 / e.mhp, h0, h1])
+		var h1: float = XDamage.calculate(it, e, e, {"critical": false, "variance": false, "rawValue": XFormulaExecution.run_item(it, e, e, []).value * 1e15}).value
+		_check("heal.ratio.%d" % troop, e0.mhp > 1000.0 and h0 < 0.0 and h1 < 0.0 and absf(h1 / e.mhp / (h0 / e0.mhp) - 1.0) < 0.01, [h0 / e0.mhp, h1 / e.mhp, h0, h1])
 		_check("heal.view_closed.%d" % troop, not L.legacy_view and e.param(4) == float(_row(0).mat))
 		_off()
 
@@ -298,7 +298,7 @@ func _script_heals(s: XState) -> void:
 		var e: XEnemy = lg.enemies[0]
 		ctx.origin = e
 		var h1 := XTianqiNoX6.program_hp(ctx, e, 1e6 * (e.mhp if id in [566, 577] else e.mat)) / e.mhp
-		_check("heal.script.%d" % id, h0 > 0.0 and _near(h1, h0, 0.01), [h0, h1])
+		_check("heal.script.%d" % id, h0 > 0.0 and absf(h1 / h0 - 1.0) < 0.01, [h0, h1])
 		_off()
 
 
