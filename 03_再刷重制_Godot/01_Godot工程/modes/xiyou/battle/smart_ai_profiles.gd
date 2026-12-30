@@ -157,7 +157,7 @@ static func repeats(a, rec: Dictionary, base: int) -> int:
 	if XBattleLogic.is_item(rec):
 		return base
 	var id := int(rec.get("id", 0))
-	if XRaven.own(a) and id == XRaven.FEATHER:
+	if XRaven.own(a) and id == XRaven.FEATHER and not XTianqiLedger.active():  # 同 XRaven.repeats
 		base += maxi(0, floori(a.attack_times_add()))
 	if XYomiJingliu._j_action(a, rec):
 		return int(XYomiJingliu.J_REPEATS[id])

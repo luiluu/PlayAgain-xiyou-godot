@@ -387,7 +387,7 @@ def main(argv=None):
         d.mkdir(parents=True)
         (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
         wrap = lambda cmd: [sys.executable, str(HERE / '占槽.py'), '--label', a.name, '--'] + cmd
-        done = cloud.run_jobs(jobs, 'res://' + scene, str(HERE / 'godot'), d / 'local', 1, 9000, wrap)
+        done = cloud.run_jobs(jobs, 'res://' + scene, str(HERE / 'godot'), d / 'local', 1, 9000, wrap)  # 门禁豁免：run_jobs 里已带 --audio-driver Dummy
         (d / 'merged.json').write_text(json.dumps({'jobs': {j['id']: {'seed': j['seed'], 'each': j['each'], **done[j['id']]} for j in jobs}}, ensure_ascii=False))
         return finish(a.name)
     # 任务表自己排（两种场数），其余全走 云端量数.py：推分支、先跑两条跟本机逐位对、收数、删分支和附件

@@ -12,13 +12,12 @@ static func apply(mode: String) -> void:
 			XTianqiGear.ARMOR_FINAL = false
 		"weapon":
 			XTianqiLedger.EQUIP_ELEM_CAP = false
-			XTianqiBreaker.ZHANFENG_HALF_HIT = false
 			XTianqiBreaker.DUNFENG_CRIT_CAP = false
 			XTianqiQiyinEffects.ZHIGE_T838 = false
 		"w_zhige":  # 收武器拆成单件
 			XTianqiQiyinEffects.ZHIGE_T838 = false
-		"w_zhanfeng":
-			XTianqiBreaker.ZHANFENG_HALF_HIT = false
+		"w_zhanfeng":  # T977：斩风半份写死在装备池表里，没有开关了
+			pass
 		"w_other":
 			XTianqiLedger.EQUIP_ELEM_CAP = false
 			XTianqiBreaker.DUNFENG_CRIT_CAP = false

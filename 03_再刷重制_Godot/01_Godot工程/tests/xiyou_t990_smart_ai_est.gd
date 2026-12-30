@@ -13,6 +13,17 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const CT := preload("res://tests/virtual_player/c_tier.gd")
 const Bench := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
 
+
+class EchoDiceLogic extends XBattleLogic:
+	var echo_roll := 0.99
+	var echo_rolls := 0
+	func _float(reason: String) -> float:
+		var v := super(reason)
+		if reason == "tianqi_affix_recast":
+			echo_rolls += 1
+			return echo_roll
+		return v
+
 var passed := 0
 var total := 0
 
@@ -351,6 +362,203 @@ func _run() -> void:
 		a162t.refresh_passive()
 	_check("7c_bench_trait_skill_add_wtype_ok", XHangUpAuto.wtype_ok(a13t, XDB.rec("Skills", 72)) and XHangUpAuto.wtype_ok(a162t, XDB.rec("Skills", 10462)), "w13=%s w162=%s" % [str(w13.get("wtypeId", 0)), str(w162.get("wtypeId", 0))])
 
+	# ---- 8. 合批 1230a 交叉断言 ①（T977/T978 × T990）：普攻多打、回响与自动战斗估分实打一致 ----
+	var w_ids := XTier.ids(XTier.WEAK).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id))
+	var wid := int(w_ids[0])
+	var s8: XState = Kit.new_game("lianyu", "war")
+	XState._become_current(s8)
+	var a8 := _join(s8, wid, 75)
+	s8.actor_advance[wid] = 3
+	s8.party.assign([wid])
+	s8.battle_slots.assign([wid, 0, 0, 0])
+	a8.learn_skill(311)
+	var combo_aff := {"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}
+	var echo_aff := {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": "zhan"}}
+	var w8 := XTianqiBreaker.make("dunfeng", "seal", s8)
+	s8.register_gear(w8)
+	XTianqiAffixRoll.set_affixes(w8, [combo_aff, echo_aff])
+	a8.equips[0] = w8
+	var zd8 := XZhenqi.data(a8)
+	zd8["brand_realm"] = 3
+	zd8["brand"] = XTianqiBrand.node_of(3)
+	zd8["brand_carved"] = 1
+	zd8.erase(XTianqiBrandRealm.KEY)
+	zd8.daofa = {"lianji": 1}
+	zd8.daofaStages = {"lianji": 1}
+	zd8.spec = {}
+	XZhenqi.learn_key(a8, "daofa:lianji")
+	XZhenqi.refresh_rewards(a8)
+	a8.param_mark_dirty()
+	a8.refresh_passive()
+	a8.read_touch()
+	# 8a: 普攻 250%（2 整套 + 0.5 尾击）＋身带战技回响词条（强行 echo_roll=0.0）：普攻不触发回响，估分与实打总伤一致
+	var lg8a := EchoDiceLogic.new()
+	lg8a.echo_roll = 0.0
+	lg8a.setup(CT.dummy_troop(1), s8, XBattleRandom.create("0000000000001230"))
+	var foe8a: XEnemy = lg8a.alive(lg8a.enemies)[0]
+	foe8a.add_param(0, 5e7 - float(foe8a.param(0)))
+	foe8a.add_param(3, 1500.0 - float(foe8a.param(3)))
+	foe8a.add_param(5, 1500.0 - float(foe8a.param(5)))
+	foe8a.param_mark_dirty()
+	foe8a.param_refresh()
+	foe8a.hp = foe8a.mhp
+	lg8a.start_turn()
+	lg8a.take_turn_start_logs()
+	a8.recover_all()
+	a8.hp = a8.mhp
+	a8.mp = a8.mmp
+	a8.tp = 100.0
+	var atk8 := a8.attack_skill().duplicate(true)
+	atk8.damage.variance = 0
+	atk8.damage.critical = false
+	atk8.hitType = 0
+	atk8.successRate = 100
+	var spd8 := XTianqiAttackLine.speed(a8, atk8)
+	var ai8a := XSmartAI.new(lg8a, a8)
+	var est_atk_echo := ai8a.expected_damage(a8, foe8a, atk8)
+	var hp8a0 := float(foe8a.hp)
+	var logs8a := lg8a.act(a8, atk8, foe8a)
+	var real_atk := hp8a0 - float(foe8a.hp)
+	var echoes8a := logs8a.filter(func(x): return x is Dictionary and bool(x.get("recast", false))).size()
+	var hits8a := logs8a.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), foe8a)).size()
+	var err8a := absf(est_atk_echo - real_atk) / maxf(1.0, real_atk)
+	# 摘掉回响词条后普攻估分不变
+	XTianqiAffixRoll.set_affixes(w8, [combo_aff])
+	a8.refresh_passive()
+	var est_atk_no_echo := XSmartAI.new(lg8a, a8).expected_damage(a8, foe8a, atk8)
+	XTianqiAffixRoll.set_affixes(w8, [combo_aff, echo_aff])
+	a8.refresh_passive()
+	_check("8a_cross_attack_250_with_echo_est_matches_real",
+		spd8 == 25000 and hits8a == 3 and echoes8a == 0 and lg8a.echo_rolls == 0
+		and err8a < 0.02 and absf(est_atk_echo - est_atk_no_echo) <= 1.0,
+		"spd=%d hits=%d echoes=%d rolls=%d est=%.1f est0=%.1f real=%.1f err=%.3f" % [spd8, hits8a, echoes8a, lg8a.echo_rolls, est_atk_echo, est_atk_no_echo, real_atk, err8a])
+	lg8a.end_battle(0)
+
+	# 8b: 同角色同装备（250% 攻速＋战技回响）放战技 311：不吃攻速，未回响时估分＝实打，触发回响时实打＝2×估分
+	var sk311 := XDB.rec("Skills", 311).duplicate(true)
+	sk311.damage.variance = 0
+	sk311.damage.critical = false
+	sk311.hitType = 1
+	sk311.successRate = 1000
+	var run_311 := func(eroll: float) -> Dictionary:
+		var lg := EchoDiceLogic.new()
+		lg.echo_roll = eroll
+		lg.setup(CT.dummy_troop(1), s8, XBattleRandom.create("0000000000001231"))
+		var foe: XEnemy = lg.alive(lg.enemies)[0]
+		foe.add_param(0, 5e7 - float(foe.param(0)))
+		foe.add_param(3, 1500.0 - float(foe.param(3)))
+		foe.add_param(5, 1500.0 - float(foe.param(5)))
+		foe.param_mark_dirty()
+		foe.param_refresh()
+		foe.hp = foe.mhp
+		lg.start_turn()
+		lg.take_turn_start_logs()
+		a8.recover_all()
+		a8.hp = a8.mhp
+		a8.mp = a8.mmp
+		a8.tp = 100.0
+		var est := XSmartAI.new(lg, a8).expected_damage(a8, foe, sk311)
+		var hp_b0 := float(foe.hp)
+		var logs := lg.act(a8, sk311, foe)
+		var real := hp_b0 - float(foe.hp)
+		var echoes := logs.filter(func(x): return x is Dictionary and bool(x.get("recast", false))).size()
+		lg.end_battle(0)
+		return {"est": est, "real": real, "echoes": echoes, "rolls": lg.echo_rolls}
+	var r311_miss: Dictionary = run_311.call(0.99)
+	var r311_hit: Dictionary = run_311.call(0.0)
+	var err8b_miss := absf(float(r311_miss.est) - float(r311_miss.real)) / maxf(1.0, float(r311_miss.real))
+	var err8b_hit := absf(float(r311_hit.est) * 2.0 - float(r311_hit.real)) / maxf(1.0, float(r311_hit.real))
+	_check("8b_cross_war_skill_with_speed_and_echo",
+		int(r311_miss.rolls) == 1 and int(r311_miss.echoes) == 0 and err8b_miss < 0.02
+		and int(r311_hit.rolls) == 1 and int(r311_hit.echoes) == 1 and err8b_hit < 0.02,
+		"miss=%s hit=%s" % [str(r311_miss), str(r311_hit)])
+
+	# 8c: T977/T978 × T990 重叠角色：甚尔带外源攻速（整套伤害提高）估分与实打一致；哈基米 10439 触发战技回响实打翻倍且不吃攻速加段
+	var env8t := _setup_tq_fight([171], 1, 5e7, "0000000000001232")
+	var lg8t: XBattleLogic = env8t.logic
+	var a171c: XActor = lg8t.actors[0]
+	var sk_toji := a171c.attack_skill().duplicate(true)
+	sk_toji.damage.variance = 0
+	sk_toji.damage.critical = false
+	var est_toji0 := XSmartAI.new(lg8t, a171c).expected_damage(a171c, env8t.foes[0], sk_toji)
+	var zt := XZhenqi.data(a171c)
+	zt["brand_realm"] = 4
+	zt["brand"] = XTianqiBrand.node_of(4)
+	zt["brand_carved"] = 1
+	zt.erase(XTianqiBrandRealm.KEY)
+	zt.daofa = {"lianji": 1}
+	zt.daofaStages = {"lianji": 1}
+	zt.spec = {}
+	XZhenqi.learn_key(a171c, "daofa:lianji")
+	XZhenqi.refresh_rewards(a171c)
+	var wt := XTianqiBreaker.make("zhihu", "seal", env8t.state)
+	env8t.state.register_gear(wt)
+	a171c.equips[0] = wt
+	a171c.param_mark_dirty()
+	a171c.refresh_passive()
+	a171c.read_touch()
+	var tm := XTianqiAttackLine.toji_mult(a171c)
+	var est_toji1 := XSmartAI.new(lg8t, a171c).expected_damage(a171c, env8t.foes[0], sk_toji)
+	var hp_t0 := float(env8t.foes[0].hp)
+	lg8t.act(a171c, sk_toji, env8t.foes[0])
+	var real_toji := hp_t0 - float(env8t.foes[0].hp)
+	var err_toji := absf(est_toji1 - real_toji) / maxf(1.0, real_toji)
+	_check("8c_cross_toji_speed_mult_est_matches_real",
+		tm > 1.05 and est_toji1 > est_toji0 * 1.05 and err_toji < 0.05,
+		"tm=%.4f est0=%.0f est1=%.0f real=%.0f err=%.3f" % [tm, est_toji0, est_toji1, real_toji, err_toji])
+	lg8t.end_battle(0)
+
+	var s8c: XState = Kit.new_game("lianyu", "war")
+	XState._become_current(s8c)
+	var a178c := _join(s8c, 178, 75)
+	s8c.actor_advance[178] = 3
+	s8c.party.assign([178])
+	s8c.battle_slots.assign([178, 0, 0, 0])
+	a178c.learn_skill(10439)
+	a178c.add_param(6, 5000.0)
+	var wc := XTianqiBreaker.make("dunfeng", "seal", s8c)
+	s8c.register_gear(wc)
+	XTianqiAffixRoll.set_affixes(wc, [combo_aff, echo_aff])
+	a178c.equips[0] = wc
+	a178c.param_mark_dirty()
+	a178c.refresh_passive()
+	a178c.read_touch()
+	var sk_cat := XDB.rec("Skills", 10439).duplicate(true)
+	sk_cat.damage.variance = 0
+	sk_cat.damage.critical = false
+	var run_cat := func(eroll: float) -> Dictionary:
+		var lg := EchoDiceLogic.new()
+		lg.echo_roll = eroll
+		lg.setup(CT.dummy_troop(1), s8c, XBattleRandom.create("0000000000001233"))
+		var foe: XEnemy = lg.alive(lg.enemies)[0]
+		foe.add_param(0, 5e7 - float(foe.param(0)))
+		foe.add_param(3, 1500.0 - float(foe.param(3)))
+		foe.add_param(5, 1500.0 - float(foe.param(5)))
+		foe.param_mark_dirty()
+		foe.param_refresh()
+		foe.hp = foe.mhp
+		lg.start_turn()
+		lg.take_turn_start_logs()
+		a178c.recover_all()
+		a178c.hp = a178c.mhp
+		a178c.mp = a178c.mmp
+		a178c.tp = 100.0
+		var est := XSmartAI.new(lg, a178c).expected_damage(a178c, foe, sk_cat)
+		var hp_c0 := float(foe.hp)
+		var logs := lg.act(a178c, sk_cat, foe)
+		var real := hp_c0 - float(foe.hp)
+		var echoes := logs.filter(func(x): return x is Dictionary and bool(x.get("recast", false))).size()
+		lg.end_battle(0)
+		return {"est": est, "real": real, "echoes": echoes}
+	var rc_miss: Dictionary = run_cat.call(0.99)
+	var rc_hit: Dictionary = run_cat.call(0.0)
+	_check("8d_cross_cat_10439_echo_doubles_and_matches_est",
+		int(rc_miss.echoes) == 0 and int(rc_hit.echoes) == 1
+		and float(rc_miss.est) > float(rc_miss.real) * 0.75
+		and absf(float(rc_hit.real) - float(rc_miss.real) * 2.0) / maxf(1.0, float(rc_hit.real)) < 0.05,
+		"miss=%s hit=%s" % [str(rc_miss), str(rc_hit)])
+
 	XEnemy.force_roll = -1.0
 	print("T990_SMART_AI_EST: %d/%d" % [passed, total])
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)

@@ -822,7 +822,7 @@ static func _skills_switches() -> int:
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
 			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED,
-			XTianqiAttackLine.LIANJI, XTianqiAttackLine.DISCOUNT, XTianqiAttackLine.BOOK_DISCOUNT, XTianqiAttackLine.TOJI_WHOLE, ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
+			ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
 		bits = bits * 2 + (1 if v else 0)
 	return bits
 
@@ -1518,8 +1518,8 @@ static var _command_text_line := RegEx.create_from_string("(?i)<(COMMAND NAME|CO
 ## 道法（XZhenqi）：连击普攻次数＋1、分神必定再动＋1
 ## 天启篇九线来源停用（XTianqiLedger.NINE_OFF，总账期三补）：九线装备／套装状态／宝珠的特性 34、61，秘籍书与套装技能的 passiveAPLUS，道法连击、分神都不算
 func attack_times_add() -> float:
-	if XTianqiLedger.equip_hits_on():  # T773：启封装备攻次（连击词条、破印兵器、装备特性 34）汇总封顶
-		return XTianqiLedger.attack_times(self)
+	if XTianqiLedger.active():
+		return float(XTianqiLedger.own_attack_times(self))  # T977：启封只剩自带的；道法、装备给的攻击速度在 XTianqiAttackLine.speed 里算
 	var nine := XTianqiLedger.nine_off(self)
 	var tq := XTianqi.active(XState.current)
 	var base := XTianqiLedger.nine_attack_times(self) if nine else super.attack_times_add()

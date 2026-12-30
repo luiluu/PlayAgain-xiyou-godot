@@ -22,7 +22,6 @@ func _check(name: String, ok: bool, detail = null) -> void:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261209)
-	XTianqiAttackLine.LIANJI = false  # T863 起连击改成普攻攻击次数 +1（xiyou_tianqi_attack_line 测）；这里测关掉以后的几率追加
 	XTianqiBase.clear_cache()
 	XTianqiBrand.clear_cache()
 	XTianqiBrandRealm.ENABLED = true
@@ -265,41 +264,6 @@ func _test_daofa_nine_effects() -> void:
 	var r_fs1 := logic.apply(foe, single_atk, ally)
 	var r_fs2 := logic.apply(foe, single_atk, ally)
 	_check("daofa.fenshen_block_once", bool(r_fs1.get("fenshen_blocked", false)) and bool(r_fs1.evaded) and not bool(r_fs2.get("fenshen_blocked", false)), [r_fs1.get("fenshen_blocked"), r_fs2.get("fenshen_blocked")])
-	# 8) 连击（T791 独立判定）：不占「每回合最多多动 1 次」预算，预算用光后仍能连击，连击后预算仍在
-	_setr(a, 6)
-	a.zhenqi.daofa.clear()
-	a.zhenqi.daofaStages = {}
-	_grant_daofa(a, "lianji", 3)
-	_pick_all(a, {6: "wentian"})
-	var triggered := 0
-	var hits_one := false
-	var budget_after := false
-	for t_idx in range(1, 60):
-		logic.turn = t_idx
-		var llogs := XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe)
-		if not llogs.is_empty():
-			triggered += 1
-			hits_one = llogs.filter(func(x): return x is Dictionary and bool(x.get("daofa_lianji", false))).size() == 1  # 单次行动最多 1 下
-			budget_after = XTianqiLedger.take_extra(logic, a, "test.after_lianji", true)  # 连击没吃预算：再动、再释放仍拿得到
-			break
-	_check("daofa.lianji_independent_budget", triggered == 1 and hits_one and budget_after, [triggered, hits_one, budget_after])
-	logic.turn = 70
-	_check("daofa.lianji_budget_taken_extra_ok", XTianqiLedger.take_extra(logic, a, "test.first", true))
-	var after_budget := 0
-	for _i in range(80):  # 预算已被占满后仍能连击
-		if not XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe).is_empty():
-			after_budget += 1
-	_check("daofa.lianji_after_budget_used", after_budget > 0, after_budget)
-	# 反向：开关关掉回到原样，预算用光后一次也出不了
-	XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 = false
-	logic.turn = 71
-	XTianqiLedger.take_extra(logic, a, "test.first", true)
-	var off_triggered := 0
-	for _i in range(80):
-		if not XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe).is_empty():
-			off_triggered += 1
-	XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 = true
-	_check("daofa.lianji_switch_off_blocked", off_triggered == 0, off_triggered)
 	# 9) 灵台：战后保留 30%（问天 39%）TP、上限 50，带入下一场
 	_setr(a, 6)
 	a.zhenqi.daofa.clear()
@@ -613,27 +577,6 @@ func _test_p2_1_table_driven() -> void:
 	var f0 := logic_fs0.apply(logic_fs0.enemies[0], single_atk, ally)
 	_check("p2_1.fenshen_per_battle_0", not bool(f0.get("fenshen_blocked", false)))
 
-	# 3) 连击 extra_hits：改表 2（配 100% 几率稳触发）-> 单次追加 2 击；改表 0 -> 不触发
-	a.zhenqi.daofa.clear()
-	a.zhenqi.daofaStages = {}
-	_grant_daofa(a, "lianji", 1)
-	_set_daofa_table_field("lianji", "chance_pct", 100)
-	_set_daofa_table_field("lianji", "extra_hits", 2)
-	var logic_lj := XBattleLogic.new()
-	logic_lj.setup(1, s)
-	var foe_lj: XEnemy = logic_lj.enemies[0]
-	foe_lj.mhp = 500000.0
-	foe_lj.hp = 500000.0
-	logic_lj.turn = 1
-	var llogs2 := XTianqiBrandRealm.lianji_followup(logic_lj, a, a.attack_skill(), foe_lj)
-	var hit_cnt := llogs2.filter(func(x): return x is Dictionary and bool(x.get("daofa_lianji", false))).size()
-	var lj_view := XZhenqi.skill_view(XDB.rec("Skills", XZhenqi.skill_key("daofa:lianji")), a)
-	_check("p2_1.lianji_extra_hits_2", hit_cnt == 2 and str(lj_view.note).contains("追加 2 击"), [hit_cnt, lj_view.note])
-	_set_daofa_table_field("lianji", "extra_hits", 0)
-	logic_lj.turn = 2
-	var llogs0 := XTianqiBrandRealm.lianji_followup(logic_lj, a, a.attack_skill(), foe_lj)
-	_check("p2_1.lianji_extra_hits_0", llogs0.is_empty(), llogs0.size())
-
 	# 4) 破甲 turns：改表 4 -> 挂 2705 持续 4 回合且视图写 4 回合；改表 0 -> 不挂状态
 	a.zhenqi.daofa.clear()
 	a.zhenqi.daofaStages = {}
@@ -734,38 +677,14 @@ func _test_p2_3_switch_matrix() -> void:
 	_check("p2_3.xiyou_legacy_lianji_fenshen_intact", is_equal_approx(ax.attack_times_add(), 1.0) and ax.action_plus_set().has(1.0), [ax.attack_times_add(), ax.action_plus_set()])
 
 
-## T681 R1 P3 顺手修验证：P3-2 连击跳过隐身敌、P3-3 敌人反应盾不吃我方回澜、P3-7 老档第 4 道法破甲剥标签
+## T681 R1 P3 顺手修验证：P3-3 敌人反应盾不吃我方回澜、P3-7 老档第 4 道法破甲剥标签
 func _test_p3_fixes() -> void:
 	var s := _state(true)
 	var a: XActor = s.actors[XIAOYAO]
 	_setr(a, 6)
 	_pick_all(a, {3: "huilan", 6: "nilin"})
-	# P3-2：连击换目标排除隐身敌人
-	a.zhenqi.daofa.clear()
-	a.zhenqi.daofaStages = {}
-	_grant_daofa(a, "lianji", 1)
-	_set_daofa_table_field("lianji", "chance_pct", 100)
-	var logic := XBattleLogic.new()
-	logic.setup(1, s)
-	var e_hid := XEnemy.new().setup(1, 0, 100.0)
-	e_hid.hidden = true
-	var e_vis := XEnemy.new().setup(1, 0, 100.0)
-	e_vis.mhp = 500000.0
-	e_vis.hp = 500000.0
-	var e_dead := XEnemy.new().setup(1, 0, 100.0)
-	e_dead.hp = 0.0
-	e_dead.state_ids = [1]
-	logic.enemies = [e_hid, e_vis]
-	logic.turn = 1
-	var llogs := XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), e_dead)
-	var hits := llogs.filter(func(x): return x is Dictionary and bool(x.get("daofa_lianji", false)))
-	_check("p3_2.lianji_skips_hidden_enemy", hits.size() == 1 and is_same(hits[0].get("target"), e_vis), hits)
-	logic.enemies = [e_hid]
-	logic.turn = 2
-	_check("p3_2.lianji_no_visible_enemy", XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), e_dead).is_empty())
-	XTianqiBrand.clear_cache()
-
 	# P3-3：我方带回澜的人行动期间，敌人给自己上盾不吃 +6%
+	var e_vis := XEnemy.new().setup(1, 0, 100.0)
 	e_vis.shield = 0.0
 	XImportedBalance.set_acting(a)
 	e_vis.add_shield(1000.0)

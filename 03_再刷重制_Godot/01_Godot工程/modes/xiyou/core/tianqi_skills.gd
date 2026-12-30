@@ -2005,12 +2005,13 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 	# 记进来会让追加释放（克洛什精准击中 189／190）在主目标倒下后追打派生打到的旁人
 	if not f.is_empty() and is_same(f.u, u) and not f.targets.has(t) and (not MAIN_TARGETS_ONLY or (skill is Dictionary and int(skill.get("id", 0)) == int(f.skill.get("id", 0)) and not XTianqiQiyinEffects.in_derived(logic))):
 		f.targets.append(t)
-	if not f.is_empty() and is_same(f.u, u) and bool(r.get("critical", false)):
+	var tail := XTianqiAttackLine.is_tail(logic)  # T977：尾击只认击倒
+	if not tail and not f.is_empty() and is_same(f.u, u) and bool(r.get("critical", false)):
 		f.crit = true  # 这次行动打出过暴击（charge.gain_crit）
 	# T264：公共事件强制放的技能（命运之手 1213 → 6863／6864）不走 end_action，技能行带 self_states_on_hit 的在命中时给自己挂（只天启篇、只带这个标记的行）。
 	# T268（T264 核 P2-1）：每次行动只挂一次（三段不再挂三遍）；end_action 跳过带这个标记的行，普通行动放出来也不会再挂第二遍
 	var own := not f.is_empty() and is_same(f.u, u) and skill is Dictionary and int(skill.get("id", 0)) == int(f.skill.get("id", 0))
-	if cards_on() and u is XActor and skill is Dictionary and u.is_alive():
+	if not tail and cards_on() and u is XActor and skill is Dictionary and u.is_alive():
 		var ssp := spec(int(skill.get("id", 0)))
 		if bool(ssp.get("self_states_on_hit", false)) and not (own and bool(f.get("self_on_hit_done", false))):
 			if own:
@@ -2031,6 +2032,8 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 				logic.sequence_add_state(u, int(pk.self))
 	_kill_grow(logic, u, skill, t)
 	_kill_tp(logic, u, skill, t, f)
+	if tail:
+		return
 	_on_hit(logic, u, skill, t, f)
 	if own and cards_on() and not XTianqiQiyinEffects.in_derived(logic):
 		XTianqiWeaponRework.note_splash(u, skill, t, r, f)  # T771 紫霞剑气溅射

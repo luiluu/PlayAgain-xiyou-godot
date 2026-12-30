@@ -166,7 +166,7 @@ static func formula(logic, u, skill: Dictionary, t, value: float) -> float:
 	var can_roll := true
 	if int(u.actor_id) == XSukuna.ACTOR:
 		can_roll = int(skill.get("id", 0)) == 10238 or XSukuna.part == "impact"
-	if bool(c.eligible) and can_roll and not bool(c.attempted) and t is XEnemy and t.is_alive() and t == c.target:
+	if bool(c.eligible) and can_roll and not bool(c.attempted) and not XTianqiAttackLine.is_tail(logic) and t is XEnemy and t.is_alive() and t == c.target:
 		c.attempted = true
 		c.candidate_hit = int(c.hits)
 		var rate := float(c.probability) * (1.0 - clampf(float(t.cev), 0.0, 1.0))
