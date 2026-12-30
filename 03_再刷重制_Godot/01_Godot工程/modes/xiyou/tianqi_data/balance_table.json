@@ -36,9 +36,9 @@
   ]
  },
  "combat_rules": {
-  "_note": "天启篇常驻战斗规则（伤害加成总账 v0.4 第四节第 2 条第 4 款、第五节第 1 条，期二挪进来，数不变；XTianqiCombat.combat_rule，开关 XTianqiLedger.COMBAT_RULES）：crit_add＝暴击率 +50 个百分点（原天道诅咒 passiveXPBST2，算④暴击池的基础暴击率，测算 10%→60%）；agi_rate＝战斗中敏捷能力倍率加算 −0.2（原状态 995 特性 21 ×0.8）。legacy_passive 里同名两项只留给回退开关。",
+  "_note": "天启篇常驻战斗规则（XTianqiCombat.combat_rule，开关 XTianqiLedger.COMBAT_RULES）：crit_add＝暴击率 +50 个百分点（原天道诅咒 passiveXPBST2）；agi_rate＝0.0（T996 清理原 −0.2 残留，启封实机本未生效，敌人敏捷不动）。legacy_passive 里同名两项只留给回退开关。",
   "crit_add": 0.5,
-  "agi_rate": -0.2,
+  "agi_rate": 0.0,
   "base_damage": 1.0,
   "enemy_hp_pct": 80,
   "boss_hp_temp_unit": {"crit": 100, "no_crit": 100},
