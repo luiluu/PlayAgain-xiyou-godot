@@ -34,11 +34,17 @@ static func eval_formula(item: Dictionary, a: XBattler, b: XBattler, vars: Array
 	var guyu = XGuyu.formula(item, a, b, true)  # 谷雨 evalDamageFormula 包装：治疗按最大生命比例、绽放与终结按威力
 	if guyu != null:
 		return float(guyu)
+	if a is XEnemy and not a.foe_line.is_empty():
+		return float(XFormulaExecution.run_item(item, a, b, vars).value)  # T993：改招、回血都在 run_item 里分
 	var program: Dictionary = item.damage.get("formulaProgram", {})
 	if program.get("status") == "pure" and not XTianqiSkills.attack1_applies(item, a):  # T553：天启篇我方 1 号普攻走 run_item 里的物攻×1 分支（AI 估伤、预估同正式结算）
 		XAlienBattle.push_formula(item, a, b, true)  # evalDamageFormula 包装（逆骨）
 		var context := XFormulaContext.capture(a, b, vars, {}, int(item.id), program)
 		XAlienBattle.pop_formula()
+		if int(item.damage.type) in [1, 5] and a != b:
+			for k in ["hp", "mhp"]:  # T996 返修2：同 XFormulaExecution._property
+				if context.b.properties.has(k):
+					context.b.properties[k] = XTianqiOpeningFold.unfolded_life(b, float(context.b.properties[k]))
 		return XImportedBalance.formula_value(XFormulaProgram.evaluate(program, context, int(item.damage.type)).value, a, item)
 	var out := XFormulaExecution.run_item(item, a, b, vars)  # run_item 里已按导入效果平衡缩放
 	return float(out.value)
@@ -535,7 +541,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		return healing
 
 	var raw := maxf(0.0, float(options.rawValue) if options.has("rawValue") else eval_formula(item, a, b, vars))
-	if kind == "settled":
+	if kind == "settled" or XTianqiEnemyLine.settled(item, a):
 		return {"value": XPower.js_round(raw), "critical": false, "breakdown": {"base": raw}, "moduleTrace": report.trace}
 	# installDamageElementRuntime：initial＝raw＋flatSkill，技能再乘熟练度 masteryDamage（mastered）；masteryRate 也乘进元素固定增伤
 	var mastery_base := raw + float(frame.flatSkill)
@@ -614,6 +620,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
 	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
+	if ctx_tq and dmg_type in [1, 5] and b is XEnemy:  # T996：真实伤害、怪打怪跟别的伤害不一样，怪双承伤 2→1 之后单独折
+		tianqi *= XTianqiNoX6.incoming_fix(a, kind != "true" and (physical or magical or (kinds_on and not options.has("mode"))))
 	if ctx_tq and dmg_type in [1, 5]:
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
@@ -707,8 +715,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				row.merge(XTianqiLedger.pools(frame, oe, bonus / em if em != 0.0 else 0.0, normal_mult, crit, tianqi, race.multiplier, independent, suit_mult, rw_mult, rw_guard))
 				if bool(def_info.get("active", false)):
 					row["defIgnore"] = def_info
-				if XTianqiBase.on():  # 期四「天启注视」单列一行：只记 K 本身（已含在 tier 那一格的 damage_mult 里，不再乘）
-					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base(), "desc": XTianqiBase.GAZE_DESC}
+				if XTianqiBase.on() and not XTianqiBase.gaze_row().is_empty():  # T996：base_damage=1.0 时不再在伤害明细写「天启注视」行；仅回退 K!=1 时保留
+					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base()}
 			if best.is_empty() or value > best.value:
 				best = row
 				if ctx_tq and XTianqiBreaker.on():
@@ -811,13 +819,17 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 	if execute and ctx.has("after_confirm"):
 		ctx.after_confirm.call()
 	var out := apply_state_effects(mitigated, item, a, b, [], "react", execute, bool(res.get("critical", false)), ctx)
+	if a is XEnemy and not (b is XEnemy) and not absorbed and int(item.damage.type) in [1, 5]:
+		out += XTianqiOpeningFold.flat_add(a, int(item.get("id", 0)))  # T996：直伤恒为 0、原来只靠减益附伤打人的招（西游档恒 0）
 	# 敌人出伤倍率（XEnemy.output_scale；守层者按楼层重算攻击用，默认 1 不动）：只乘对我方的 HP 伤害／吸取
 	if a is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5]:
 		var k: float = a.skill_scale(item)  # T239（D248 C）：守层者集火招单独倍率，其余同 output_scale
 		if k != 1.0:
 			out = roundf(out * k)
-	if a is XEnemy and b is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5] and XTianqiNoX6.heal_scale(b) != 1.0:
-		out = maxf(1.0, roundf(out * XTianqiNoX6.heal_scale(b)))  # 去全队 ×6：敌人打敌人（混乱、魔法反射）不带 ×6，敌人血量缩了也跟着缩（O-470）
+	if a is XEnemy and b is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5] and XTianqiNoX6.foe_on_foe(b) != 1.0:
+		out = maxf(1.0, roundf(out * XTianqiNoX6.foe_on_foe(b)))  # 去全队 ×6：敌人打敌人（混乱、魔法反射）不带 ×6，敌人血量缩了也跟着缩（O-470）
+	if a is XEnemy and not a.foe_line.is_empty():
+		out = XTianqiEnemyLine.cap_out(item, a, b, out)
 	if execute and a is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5]:
 		a.dealt += out   # 量数用：守层者打出的伤害（扣血前，不受我方剩余血量截断）
 	return out
@@ -898,6 +910,9 @@ static func apply_variance(value: float, variance: int, random: XRandomStream = 
 
 
 static func _mixed_weights(item: Dictionary, a: XBattler, b: XBattler, vars: Array) -> Array:
+	var line := XTianqiEnemyLine.mixed_weights(item, a)
+	if not line.is_empty():
+		return line
 	var base := eval_formula(item, a, b, vars)
 	var vals := []
 	for pid in [2, 4]:

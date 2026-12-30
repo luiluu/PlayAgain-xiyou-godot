@@ -59,6 +59,10 @@ static func enemy_rates(difficulty: int, s = null) -> Array:
 	out[0] = float(out[0]) * float(r.enemy_hp) * float(dt.get("enemy_hp", 1.0)) * XTianqiNoX6.hp_unit(s)  # 去全队 ×6：敌人生命同缩 1/6（O-470）
 	out[2] = float(out[2]) * float(r.enemy_atk) * float(dt.get("enemy_atk", 1.0))
 	out[4] = float(out[4]) * float(r.enemy_atk) * float(dt.get("enemy_atk", 1.0))
+	var fw := XTianqiOpeningFold.folded_warehouse_rate(s)
+	if fw != 1.0:  # T996 E5：六围（及 MP）把原仓库倍率 ×2 直接写入最终值，不再现场乘；生命不乘（随双承伤 2→1 同步 ÷2）
+		for i in range(1, 8):
+			out[i] = float(out[i]) * fw
 	return out
 
 
@@ -128,7 +132,8 @@ static func damage_mult(a, b) -> float:
 	var s := XState.current
 	if not on(s):
 		return 1.0
-	return float(dealt_parts(a, s).mult) * float(taken_parts(b, s).mult) * XTianqiHorsemen.taken_mult(b)  # 天启四骑士：混子减伤、嘲讽削伤
+	var ff := XTianqiNoX6.actor_dmg_heal_mult(a, b) if (a is XActor and b is XActor) else 1.0  # T996：混乱/误伤我方时我方血量没翻倍，折回原倍率
+	return float(dealt_parts(a, s).mult) * float(taken_parts(b, s).mult) * XTianqiHorsemen.taken_mult(b) * ff  # 天启四骑士：混子减伤、嘲讽削伤
 
 
 # ---- 敌人暴击闪避（T285，D237 丙：首领暴击闪避评估 v0.2 第二节丙、第五节草稿卡） ----

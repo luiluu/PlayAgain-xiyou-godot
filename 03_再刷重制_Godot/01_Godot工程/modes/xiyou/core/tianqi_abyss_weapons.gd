@@ -1097,7 +1097,7 @@ static func _next_enemy(logic, t):
 static func _strike(logic, u, t, amount: float, label: String) -> Array:
 	XTianqiBreaker.deriving += 1
 	XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
-	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}}
+	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}, "_folded_damage": true}
 	var r: Dictionary = logic.horseman_strike(u, t, sk, amount, false)
 	XTianqiWeakAffix.pop_kind(logic)
 	XTianqiBreaker.deriving -= 1

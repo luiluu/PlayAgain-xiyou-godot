@@ -2,7 +2,7 @@
 """交付自检的内容门禁（T403，Kyo 11-22 事项 32 答「6 条全做」；依据 T400 返工复盘第二、三节）。被 交付自检.py 引用，不单独跑。
 
 每项都只看「分支相对 main 分叉点」的改动和已提交的交付单，不改任何文件：
-  ① 发行空壳 check（本工作树里才跑；改了 01_Godot工程 的 .gd 才查）：不过就要补 发行空壳特例.json
+  ① 发行空壳 check（T1000 D572 起改手动：仅设 XIYOU_RELEASE_STUB_GATE=1 时启用；脚本与特例表留给 T971）
   ② 交付单要有云端 run 链接或「没跑云端」（改了工程 .gd 才要）；交付单里列的截图文件都在分支里；
      新增／改动的启动脚本（.sh/.py/.yml 里的 godot 命令行）要带 --audio-driver Dummy
   ③ 新增测试行里不准有 or true、assert(true) 一类恒真断言；文件名带 20x9／16x9 的截图核实际宽高比；同一目录里新增的截图 MD5 不能相同
@@ -10,6 +10,7 @@
 误伤处理：不想让某一行被查，在那一行末尾写「门禁豁免」四个字（注释里写，要写理由）；整项都不适用就在交付单里写明原因。
 """
 import hashlib
+import os
 from pathlib import Path
 import re
 import struct
@@ -256,11 +257,11 @@ def caller_notes(root, fork, target, files, sheet_text):
 
 
 def gates(root, fork, target, sheet_text, wt=None):
-    """返回 (问题列表, 提示列表)。wt 给了（本工作树）才跑发行空壳 check。"""
+    """返回 (问题列表, 提示列表)。发行空壳 check 自 T1000（D572）起改手动：设 XIYOU_RELEASE_STUB_GATE=1 且给出 wt 才跑。"""
     problems, hints = [], []
     files = changed(root, fork, target)
     engine_gd = any(f.startswith(ENGINE) and f.endswith('.gd') for f in files)
-    if engine_gd:
+    if engine_gd and os.environ.get('XIYOU_RELEASE_STUB_GATE') == '1':
         if wt:
             ok, msg = shell_check(root, wt)
             if ok is False:

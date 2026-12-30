@@ -424,13 +424,13 @@ func _guardian_old_tables() -> void:
 	check("guardian.o-off", e2.output_scale == 1.0 and float(e2.passive_cache().harmRe.get(1, 0.0)) == 50000000.0, [e2.output_scale, e2.passive_cache().harmRe])
 	XGuardianRework.ATK = true
 	XGuardianRework.RESIST = true
-	# 34 层鸿钧、七印里副本（按鸿蒙老祖重标）各按自己那一档；骑士不归这里
+	# 34 层鸿钧（T996 折算 E1×2.0、E2×0.95＝×1.9）、七印里副本（E1×2.0）与 24 层守层者（E1×2.0）各按自己那一档；骑士不归这里
 	s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "jianxian", "line": "war"}
 	XTianqiSummit.prepare_hongjun(s)
 	var hl := XBattleLogic.new()
 	hl.setup(int(XTianqiSummit.data().hongjun.troop), s)
 	var hj: Array = hl.enemies.filter(func(x): return not x.horseman.is_empty())
-	check("guardian.hongjun_hp", absf(hl.enemies.reduce(func(t, x): return t + x.mhp, 0.0) - 6110000.0 * 8 * XTianqiNoX6.hp_unit()) < 10.0, hl.enemies.map(func(x): return x.mhp))
+	check("guardian.hongjun_hp", absf(hl.enemies.reduce(func(t, x): return t + x.mhp, 0.0) - 6110000.0 * 8 * XTianqiNoX6.hp_unit() * 1.9) < 10.0, hl.enemies.map(func(x): return x.mhp))
 	check("guardian.hongjun", hj.size() == 1 and is_equal_approx(hj[0].output_scale, XGuardianRework.HONGJUN_SCALE), hl.enemies.map(func(x): return x.output_scale))
 	XTianqiQiyinRule.prepare("bai", true)
 	var ql := XBattleLogic.new()
@@ -438,17 +438,17 @@ func _guardian_old_tables() -> void:
 	check("guardian.qiyin_ref", not ql.enemies.is_empty() and ql.enemies.all(func(x): return is_equal_approx(x.output_scale, XGuardianRework.REF_SCALE)),
 		ql.enemies.map(func(x): return x.output_scale))
 	var boss_hp: float = ql.enemies.reduce(func(t, x): return maxf(t, x.mhp), 0.0)
-	check("guardian.qiyin_hp", boss_hp > 0.0 and boss_hp < 5690000.0 * 8 * XTianqiNoX6.hp_unit(), boss_hp)
+	check("guardian.qiyin_hp", boss_hp > 5690000.0 * 8 * XTianqiNoX6.hp_unit() and boss_hp < 5690000.0 * 8 * XTianqiNoX6.hp_unit() * 2.0, boss_hp)
 	var gl := XBattleLogic.new()
 	gl.setup(XGuardianRework.TROOPS[24], s)
-	check("guardian.hp", absf(gl.enemies.reduce(func(t, x): return t + x.mhp, 0.0) - 3000000.0 * 8 * XTianqiNoX6.hp_unit()) < 10.0 and gl.enemies.all(func(x): return x.hp == x.mhp),
+	check("guardian.hp", absf(gl.enemies.reduce(func(t, x): return t + x.mhp, 0.0) - 3000000.0 * 8 * XTianqiNoX6.hp_unit() * 2.0) < 10.0 and gl.enemies.all(func(x): return x.hp == x.mhp),
 		gl.enemies.map(func(x): return [x.hp, x.mhp]))
-	# T501 R2（小A 核 P2-2）：enemy_hp_pct=40 时层总血重标读折算前生命（mhp_raw），结果正好是目标的 40%（读 mhp 会把 40% 约掉）
+	# T501 R2（小A 核 P2-2）：enemy_hp_pct=40 时层总血重标读折算前生命（mhp_raw），结果正好是折后目标的 40%（读 mhp 会把 40% 约掉）
 	XTianqiBalance.data().combat_rules["enemy_hp_pct"] = 40
 	var gl40 := XBattleLogic.new()
 	gl40.setup(XGuardianRework.TROOPS[24], s)
 	var t40: float = gl40.enemies.reduce(func(t, x): return t + x.mhp, 0.0)
-	check("guardian.hp_pct40", absf(t40 - 3000000.0 * 8 * XTianqiNoX6.hp_unit() * 0.4) <= float(gl40.enemies.size()) + 10.0, [t40, gl40.enemies.size()])
+	check("guardian.hp_pct40", absf(t40 - 3000000.0 * 8 * XTianqiNoX6.hp_unit() * 0.4 * 2.0) <= float(gl40.enemies.size()) + 10.0, [t40, gl40.enemies.size()])
 	XTianqiBalance.data().combat_rules["enemy_hp_pct"] = 100
 	XGuardianRework.HP = false
 	var gl2 := XBattleLogic.new()

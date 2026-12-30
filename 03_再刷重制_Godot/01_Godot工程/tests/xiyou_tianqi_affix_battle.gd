@@ -269,7 +269,7 @@ func _actions() -> void:
 	var sk := _hit()
 	XTianqiAffixBattle.begin_action(lg, a, sk)
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1000.0})
-	_check("lifesteal", _near(a.hp, 1.0 + floorf(minf(60.0 * XTianqiNoX6.steal_mult(a), a.mhp * 0.1))), [a.hp, a.mhp, XTianqiNoX6.steal_mult(a)])  # T220 R1（小A P2-2）：照 harvest_once 乘 steal_mult（原来 1 级生命不到 600 碰巧过）
+	_check("lifesteal", _near(a.hp, 1.0 + floorf(minf(60.0 * XTianqiNoX6.steal_mult(a, e), a.mhp * 0.1))), [a.hp, a.mhp, XTianqiNoX6.steal_mult(a, e)])  # T220 R1（小A P2-2）：照 harvest_once 乘 steal_mult（原来 1 级生命不到 600 碰巧过）
 	a.hp = 1.0
 	XTianqiAffixBattle._store(lg).act.stole = {}  # 又当第一段
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 1.0e9})
@@ -297,7 +297,7 @@ func _actions() -> void:
 	e.add_state(1)
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 10.0})
 	XTianqiAffixBattle.after_apply(lg, a, sk, e, {"hp": 10.0})
-	_check("harvest_once", _near(a.hp, 1.0 + floorf(a.mhp * 0.09) + floorf(0.6 * XTianqiNoX6.steal_mult(a)) + floorf(0.6 * XTianqiNoX6.steal_mult(a) * 0.25)) and _near(a.mp, floorf(a.mmp * 0.09)), [a.hp, a.mp, a.mhp, a.mmp])
+	_check("harvest_once", _near(a.hp, 1.0 + floorf(a.mhp * 0.09) + floorf(0.6 * XTianqiNoX6.steal_mult(a, e)) + floorf(0.6 * XTianqiNoX6.steal_mult(a, e) * 0.25)) and _near(a.mp, floorf(a.mmp * 0.09)), [a.hp, a.mp, a.mhp, a.mmp])
 	XTianqiAffixBattle.end_action(lg, a, sk)
 	# 回春：治疗溢出转护盾，上限目标最大生命 10%
 	var h: XActor = lg.actors[1]

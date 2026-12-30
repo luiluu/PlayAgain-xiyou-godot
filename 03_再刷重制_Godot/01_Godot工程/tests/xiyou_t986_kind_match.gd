@@ -130,7 +130,7 @@ func _test_1_orb_sets() -> void:
 		and not jp_mix_phys and not jp_mag_atk_phys and not jp_mag0_phys,
 		[jp_s1_phys, jp_s1_cri, jp_s1_cdmg, jp_mix_phys, jp_mag_atk_phys, jp_mag0_phys])
 
-	# 1b) 秘锋：剑一拿到 15% 无视防御（伤害从 3809375 → 4118243），无属性魔法／混合拿不到
+	# 1b) 秘锋：剑一拿到 15% 无视防御（伤害从 7618750 → 8236486；T996 起 K 0.5→1.0，这份夹具没有「怪承伤减半」，是原来的 2 倍），无属性魔法／混合拿不到
 	st.actor_set[a152] = {"key": "mifeng", "pct": 15, "pieces": 3}
 	st.actor_set[a33] = {"key": "mifeng", "pct": 15, "pieces": 3}
 	var mf_s1_rate := XTianqiOrbSets.def_ignore_rate(a152, 0, sk_s1, {"tianqi_logic": lg})
@@ -138,7 +138,7 @@ func _test_1_orb_sets() -> void:
 	var mf_mix_rate := XTianqiOrbSets.def_ignore_rate(a152, 0, sk_mix0, {"tianqi_logic": lg})
 	var mf_mag0_rate := XTianqiOrbSets.def_ignore_rate(a33, 0, sk_mag0, {"tianqi_logic": lg})
 	_check("t1_orb_mifeng_s1_yes_mix_mag_no",
-		_near(mf_s1_rate, 0.15) and mf_s1_dmg == 4118243
+		_near(mf_s1_rate, 0.15) and mf_s1_dmg == 8236486
 		and _near(mf_mix_rate, 0.0) and _near(mf_mag0_rate, 0.0),
 		[mf_s1_rate, mf_s1_dmg, mf_mix_rate, mf_mag0_rate])
 

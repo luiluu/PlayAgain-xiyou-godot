@@ -168,7 +168,7 @@ func _floors() -> void:
 		_check("f%d.found" % f, e != null)
 		if e == null:
 			continue
-		_check("f%d.warehouse2" % f, e.warehouse_rate() == 2.0, e.warehouse_rate())
+		_check("f%d.warehouse1" % f, e.warehouse_rate() == 1.0, e.warehouse_rate())
 		var raw: float = float(e.xparam_parts(3)[0])  # 数据库原底子（不含 ×2）
 		var raws := []
 		for i in [1, 2, 4]:
@@ -284,9 +284,9 @@ func _switches() -> void:
 	XTianqiCombat.SUBTRACTIVE_CEV = true
 	_add(e, 1596)
 	XTianqiCombat.ENEMY_XPARAM_CAP = false
-	_check("cap_off.warehouse2", e.warehouse_rate() == 2.0, e.warehouse_rate())
+	_check("cap_off.warehouse1", e.warehouse_rate() == 1.0, e.warehouse_rate())
 	var base: float = e.xparam_parts(3)[0]
-	_check("cap_off.debuff_x2", _near(e.cev, (base - 0.1) * 2.0), [e.cev, base])  # 回退：底子、减益一起 ×2
+	_check("cap_off.debuff_x1", _near(e.cev, base - 0.1), [e.cev, base])  # T996 E5：启封拆仓库倍率后不再 ×2
 	XTianqiCombat.ENEMY_XPARAM_CAP = true
 	_check("cap_on.debuff_x1", _near(e.cev, 0.30), e.cev)
 
@@ -336,7 +336,7 @@ func _low_floors() -> void:
 	var spot := {8: 0.05, 10: 0.10, 15: 0.15}
 	for f in spot:
 		var e: XEnemy = _guardian(f)[1]
-		_check("low.f%d.raw" % f, e != null and e.warehouse_rate() == 2.0 and _near(e.cev, spot[f]), e.cev if e != null else null)
+		_check("low.f%d.raw" % f, e != null and e.warehouse_rate() == 1.0 and _near(e.cev, spot[f]), e.cev if e != null else null)
 	var e16: XEnemy = _guardian(16, true, "jianxian")[1]
 	_check("low.f16.jianxian", e16 != null and _near(e16.cev, 0.20), e16.cev if e16 != null else null)
 
@@ -351,7 +351,7 @@ func _zero_impact() -> void:
 		var off := e.eva
 		XTianqiCombat.ENEMY_XPARAM_CAP = true
 		print("T285 f1 eva on=%s off=%s" % [on, off])
-		_check("zero.f1.eva_neg", on == off and on < 0.0 and _near(on, float(e.xparam_parts(1)[0]) * 2.0), [on, off])
+		_check("zero.f1.eva_neg", on == off and on < 0.0 and _near(on, float(e.xparam_parts(1)[0]) * e.warehouse_rate()), [on, off])
 	for f in [20, 34]:
 		var g: XEnemy = _guardian(f)[1]
 		if g == null:
@@ -363,7 +363,7 @@ func _zero_impact() -> void:
 		var off2 := [g.xparam(1), g.xparam(2), g.xparam(4)]
 		XTianqiCombat.ENEMY_XPARAM_CAP = true
 		_check("zero.f%d.zijin_eva_mev" % f, on2 == off2, [on2, off2])
-		_check("zero.f%d.zijin_x2" % f, _near(float(on2[0]), (float(g.xparam_parts(1)[0]) - 0.1) * 2.0), on2)
+		_check("zero.f%d.zijin_x1" % f, _near(float(on2[0]), (float(g.xparam_parts(1)[0]) - 0.1) * 1.0), on2)
 
 
 ## r2 P2-3：守层者残血变身后在非楼层地图仍按原层段；P3-1 负暴击不倒推
@@ -455,7 +455,7 @@ func _d242() -> void:
 		XTianqiCombat.ENEMY_XPARAM_CAP = false
 		var off := [e.eva, e.cri, e.mev]
 		XTianqiCombat.ENEMY_XPARAM_CAP = true
-		_check("d242.f30.%s.switch_off_x2" % diff, _near(off[0], raw[0] * 2.0) and _near(off[1], raw[1] * 2.0) and _near(off[2], raw[2] * 2.0), off)
+		_check("d242.f30.%s.switch_off_x1" % diff, _near(off[0], raw[0]) and _near(off[1], raw[1]) and _near(off[2], raw[2]), off)
 	# 10 层守层者暴击原值 15% 低于上限：照原值、不 ×2
 	var e10: XEnemy = _guardian(10)[1]
 	if e10 != null:
@@ -475,7 +475,7 @@ func _d242() -> void:
 		var rc := float(e30.xparam_parts(2)[0])
 		var c_off := e30.cri
 		t.cri = keep
-		_check("d242.table_minus1_x2", _near(c_off, rc * 2.0) and _near(e30.cri, 0.5), [c_off, rc, e30.cri])
+		_check("d242.table_minus1_x1", _near(c_off, rc) and _near(e30.cri, 0.5), [c_off, rc, e30.cri])
 	# 小怪敌群（20 层喜乐天吉吉战士 476、25 层古树守护者 501）：同样封顶
 	for troop in [476, 501]:
 		var s := _state(true, "jianxian")

@@ -1,29 +1,21 @@
 #!/usr/bin/env python3
-"""T984 全员重量统一入口（A/B/C/D 四组每组一条命令，支持本机小份验通与云端全量分片）。
+"""T984 全员重量统一入口：A 峰值、B 首领实战、C 队伍与专属、D 装备特效，每组走云端或本机跑一小份。
 
-用法：
-  # 查看「一趟量完」作业清单与分片表（可导出 md/json）
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py plan [--out-md 路径] [--out-json 路径]
+  重量台子.py plan [--out-json 清单]            六条云端命令、作业数、时限，和给 重量汇总.py --plan 用的核对清单
+  重量台子.py plan --smoke                     走通用的小份：六条命令各挑最短的几条、1 个种子
+  重量台子.py names                            让 A 组台子重新导出全员名单和档位（角色开放、档位改了才要跑，占 1 个 Godot 槽）
+  重量台子.py A --cloud --name <名> --sub roster --seeds 1-10
+  重量台子.py B --local --seeds 1 --suite rep --actors 168 --floors 28
 
-  # 本机跑一小份验通（自动走 占槽.py + alarm + --audio-driver Dummy）
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py A --local --seeds 1 --actors 1,168 --allow-pre-merge
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py B --local --seeds 1 --actors 168 --floors 28 --allow-pre-merge
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py C --local --seeds 1 --suite ally,aoe3 --actors 168 --allow-pre-merge
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py D --local --seeds 1 --suite abyss28,t960 --limit 2 --allow-pre-merge
-
-  # 云端跑全量（自动调 云端量数.py，收完删 ci-bench 分支和附件，日志只写编号和数字）
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py A --cloud --name t890-a
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py B --cloud --name t890-b
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py C --cloud --name t890-c
-  python3 03_再刷重制_Godot/07_开发环境/重量台子.py D --cloud --name t890-d
-
-注意：
-  - 默认严格模式要求 T977（攻击速度）、T978（回响/吸血/红印/冥羽）、T718（狂妄物理穿透）全部合入，
-    读不到新字段时明确报错退出（码 2），绝不悄悄按 0 算。
-  - 在 main 基线上做单种子验通时，显式传 --allow-pre-merge，缺失字段记为 null 并在 pre_merge_missing 点名。
+拆片和单条时限按 COST 里的本机实测秒数自动算。云端返回 124＝还没跑完，用 云端量数.py wait <名> 接着收；返回 1＝有作业没出结果，用 rerun <名> 补。
 """
 import argparse
+import ast
 import json
+import math
+import os
+import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -44,111 +36,272 @@ SCENES = {
     'AUDIT': 'tests/virtual_player/t984_auto_cast_audit.tscn',
 }
 
-# 「一趟量完」作业清单与分片规划（依据 T867 云端实测与 T983 第五节）
-FULL_PLAN = [
-    {
-        'group': 'A',
-        'sub': 'roster',
-        'desc': '155人单招峰值＋主动普攻整套＋回响读取（10种子×13片）',
-        'scene': SCENES['A'],
-        'seeds': '1-10',
-        'shards': 12,
-        'jobs': 130,
-        'est_machine_min': 1040,
-        'est_wall_min_12shards': 45,
-        'output': '04_验证/本地结果/云端量数/t890-a-roster/merged.json',
-        'cmd_cloud': 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py A --cloud --name t890-a-roster --sub roster --seeds 1-10 --parts 13 --shards 12',
-    },
-    {
-        'group': 'A',
-        'sub': 'special_a',
-        'desc': '炭治郎双呼＋芙空/咩咩子T924(t918_wear)＋奈叶2×2＋T898属性乘属性（10种子）',
-        'scene': SCENES['A'],
-        'seeds': '1-10',
-        'shards': 10,
-        'jobs': 10,
-        'est_machine_min': 90,
-        'est_wall_min_12shards': 10,
-        'output': '04_验证/本地结果/云端量数/t890-a-special/merged.json',
-        'cmd_cloud': 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py A --cloud --name t890-a-special --sub tanjiro,fukong,nanoha2x2,t898 --seeds 1-10 --shards 10',
-    },
-    {
-        'group': 'B',
-        'sub': 'rep',
-        'desc': '36代表人×28/31/36层首领实战(25回合)＋吸血统计（5种子×6片）',
-        'scene': SCENES['B'],
-        'seeds': '1-5',
-        'shards': 12,
-        'jobs': 30,
-        'est_machine_min': 540,
-        'est_wall_min_12shards': 25,
-        'output': '04_验证/本地结果/云端量数/t890-b-rep/merged.json',
-        'cmd_cloud': 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py B --cloud --name t890-b-rep --suite rep --seeds 1-5 --parts 6 --shards 12',
-    },
-    {
-        'group': 'B',
-        'sub': 't945_shield_t878',
-        'desc': 'T945九死20/28＋26层银角＋36层四骑士＋屠苏璇13级护盾＋酒剑仙金狐（5种子×3子集）',
-        'scene': SCENES['B'],
-        'seeds': '1-5',
-        'shards': 12,
-        'jobs': 15,
-        'est_machine_min': 240,
-        'est_wall_min_12shards': 15,
-        'output': '04_验证/本地结果/云端量数/t890-b-extra/merged.json',
-        'cmd_cloud': 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py B --cloud --name t890-b-extra --suite t945,shield,t878 --seeds 1-5 --shards 12',
-    },
-    {
-        'group': 'C',
-        'sub': 'all',
-        'desc': '白色恶魔/御天光环组队台＋批3B六人(含迪昂/虎姐)＋深渊六式5人＋三敌代表（5种子×4子集）',
-        'scene': SCENES['C'],
-        'seeds': '1-5',
-        'shards': 12,
-        'jobs': 20,
-        'est_machine_min': 220,
-        'est_wall_min_12shards': 12,
-        'output': '04_验证/本地结果/云端量数/t890-c/merged.json',
-        'cmd_cloud': 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py C --cloud --name t890-c --suite ally,b3b,abyss6,aoe3 --seeds 1-5 --shards 12',
-    },
-    {
-        'group': 'D',
-        'sub': 'all',
-        'desc': '深渊武器28把(T933)＋T928/941/943/946/960/962超线件＋御风术/燃血/药丸/3684/1888（3种子×8子集）',
-        'scene': SCENES['D'],
-        'seeds': '1-3',
-        'shards': 12,
-        'jobs': 24,
-        'est_machine_min': 180,
-        'est_wall_min_12shards': 10,
-        'output': '04_验证/本地结果/云端量数/t890-d/merged.json',
-        'cmd_cloud': 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py D --cloud --name t890-d --suite abyss28,t928,t941,t943,t946,t960,t962,special --seeds 1-3 --shards 12',
-    },
+VP = PROJECT / 'tests/virtual_player'
+ROSTER = VP / 't984_roster.json'  # A 组台子导出的 {角色号: 档位}，全员名单只有这一个来源
+A_SUBS = ['tanjiro', 'fukong', 'nanoha2x2', 't898', 'realm5777']
+B_EXTRA = ['t945', 'shield', 'nanoha2x2']
+C_SUITES = ['ally', 'b3b', 'abyss6', 'aoe3']
+D_SUITES = ['abyss28', 't928', 't941', 't943', 't946', 't960', 't962', 'special']
+
+# 本机墙钟秒数（2026-12-30，种子 1；含启动，当时机器上还有别的车道在跑，偏保守）。roster、rep 是每个人的，其余是整个子集一条。
+# 拆片和时限都从这里算：单条本机不超过 JOB_LIMIT，时限留本机的 TIMEOUT_X 倍。改了台子的回合数、人数要重量一次。
+COST = {
+    ('A', 'roster'): 65, ('A', 'tanjiro'): 217, ('A', 'fukong'): 136, ('A', 'nanoha2x2'): 347, ('A', 't898'): 196, ('A', 'realm5777'): 159,
+    ('B', 'rep'): 214, ('B', 't945'): 880, ('B', 'shield'): 957, ('B', 'nanoha2x2'): 859,
+    ('C', 'ally'): 172, ('C', 'b3b'): 696, ('C', 'abyss6'): 201, ('C', 'aoe3'): 278,
+    ('D', 'abyss28'): 272, ('D', 't928'): 191, ('D', 't941'): 107, ('D', 't943'): 150, ('D', 't946'): 75, ('D', 't960'): 128, ('D', 't962'): 142, ('D', 'special'): 302,
+}
+JOB_LIMIT = 1000
+TIMEOUT_X = 4
+TIMEOUT_MIN = 1200
+TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
+
+# 「一趟量完」六条：每条一个云端量数名。C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
+PLAN = [
+    {'group': 'A', 'name': 't890-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
+    {'group': 'A', 'name': 't890-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
+    {'group': 'B', 'name': 't890-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
+    {'group': 'B', 'name': 't890-b-extra', 'subs': B_EXTRA, 'seeds': '1-5', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
+    {'group': 'C', 'name': 't890-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
+    {'group': 'D', 'name': 't890-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
 ]
+# 两路错峰：(第几批, 第几路, 命令名, 片数)。同一批两路片数相加不超过 云端量数.py 的 12 片；同一路里按写的先后接着跑
+LANES = [(1, 1, 't890-a-roster', 8), (1, 2, 't890-d', 4), (1, 2, 't890-a-special', 4),
+         (2, 1, 't890-b-rep', 7), (2, 2, 't890-c', 5),
+         (3, 1, 't890-b-extra', 12)]
+# 短彩排：六条命令一条不少，名单和行号照真实清单（全员那片含 152 徐凤年），各挑最短的几条、1 个种子
+SMOKE = [
+    {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'part': '11-39', 'seeds': '1'},
+    {'group': 'A', 'name': 't984-re-a-special', 'subs': ['fukong', 'realm5777', 't898'], 'seeds': '1'},
+    {'group': 'B', 'name': 't984-re-b-rep', 'subs': ['rep'], 'part': '17-36', 'floors': [28], 'seeds': '1'},
+    {'group': 'B', 'name': 't984-re-b-extra', 'subs': ['nanoha2x2'], 'seeds': '1'},
+    {'group': 'C', 'name': 't984-re-c', 'subs': ['ally', 'abyss6'], 'seeds': '1'},
+    {'group': 'D', 'name': 't984-re-d', 'subs': ['t941', 't943', 't946'], 'seeds': '1'},
+]
+TOOL_REL = '03_再刷重制_Godot/07_开发环境/重量台子.py'
+SUM_REL = '03_再刷重制_Godot/07_开发环境/重量汇总.py'
+B_FLOORS = {'rep': [28, 31, 36], 'shield': [28, 31, 36], 'nanoha2x2': [28, 31]}
+SPECIAL_KEYS = ['pill_wandao_iv', 'pill_yaoyao_iv', 'skill_3684_dot', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue',
+                'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'calamity_cap_3foe',
+                'xiaoqing_6126_1foe', 'xiaoqing_6126_3foe']
+
+def gd_const(script, name):
+    """读台子脚本里的 const 数组／字典：清单跟台子永远同一份，不另抄。"""
+    text = (VP / script).read_text(encoding='utf-8')
+    at = re.search(r'^const %s := ' % name, text, re.M).end()
+    lines, depth = [], 0
+    for line in text[at:].splitlines():
+        line = re.sub(r'\s+#.*$', '', line)
+        lines.append(line)
+        depth += sum(line.count(c) for c in '[{') - sum(line.count(c) for c in ']}')
+        if depth == 0:
+            break
+    body = '\n'.join(lines)
+    return ast.literal_eval(re.sub(r'\btrue\b', 'True', re.sub(r'\bfalse\b', 'False', body)))
 
 
-def render_plan_md():
-    total_jobs = sum(r['jobs'] for r in FULL_PLAN)
-    total_machine = sum(r['est_machine_min'] for r in FULL_PLAN)
-    total_wall = sum(r['est_wall_min_12shards'] for r in FULL_PLAN)
-    lines = [
-        '# T984 / T890 全员重量「一趟量完」作业清单与分片表',
-        '',
-        '| 组 | 子项 | 覆盖内容 | 种子 | 作业条数 | 分片数 | 预计机时(分) | 预计墙钟(分,12片) | 输出文件 |',
-        '|---|---|---|---|---:|---:|---:|---:|---|',
-    ]
-    for r in FULL_PLAN:
-        lines.append(f"| {r['group']} | `{r['sub']}` | {r['desc']} | `{r['seeds']}` | {r['jobs']} | {r['shards']} | {r['est_machine_min']} | {r['est_wall_min_12shards']} | `{r['output']}` |")
-    lines.append(f'| **合计** | — | **全 4 组完整覆盖精简 8 条验收** | — | **{total_jobs}** | **≤12** | **{total_machine}** | **约 {total_wall} 分（~{total_wall/60:.1f} 小时）** | 汇总输入目录 |')
-    lines.append('')
-    lines.append('## 每组一键云端全量命令（合入 T977/T978/T718 后直接跑，无需 --allow-pre-merge）')
-    lines.append('')
-    for r in FULL_PLAN:
-        lines.append(f"- **组 {r['group']} (`{r['sub']}`)**: `{r['cmd_cloud']}`")
-    lines.append('')
-    lines.append('## 汇总命令')
-    lines.append('')
-    lines.append('- `python3 03_再刷重制_Godot/07_开发环境/重量汇总.py --expect-a-seeds 1-10 --expect-b-seeds 1-5 --expect-c-seeds 1-5 --expect-d-seeds 1-3 --out-md 04_验证/本地结果/t984/汇总.md --out-json 04_验证/本地结果/t984/汇总.json 04_验证/本地结果/云端量数/t890-*/merged.json`')
+def data_json(name):
+    return json.loads((PROJECT / 'modes/xiyou/tianqi_data' / name).read_text(encoding='utf-8'))
+
+
+def actor_tiers():
+    """全员名单和档位：{角色号: super／strong／weak}。只读 A 组台子导出的那一份，这里不另写过滤规则；过没过期由台子开跑前自己核。"""
+    return {int(k): v for k, v in sorted(json.loads(ROSTER.read_text(encoding='utf-8')).items(), key=lambda x: int(x[0]))}
+
+
+def support_actors():
+    """纯奶、纯辅：职业表里没有直伤技，本人改写表里治疗招也不比伤害招少。单招峰值说明不了他们强不强，汇总里单列、不参与直伤档位判线。
+    只看职业表不够：炭治郎、诛仙、孔明等 11 人职业表也是空的，直伤招全在改写表里，照样是输出。"""
+    db = lambda name: json.loads((PROJECT / 'modes/xiyou/generated/db' / (name + '.json')).read_text(encoding='utf-8'))
+    actors, classes, skills = db('Actors'), db('Classes'), db('Skills')
+    own = [v for v in data_json('skill_rework.json')['skills'].values() if isinstance(v, dict)]
+    row = lambda table, i: table.get(str(i)) if isinstance(table, dict) else table[i] if i < len(table) else None
+    hits = lambda sk: sk is not None and sk['scope'] in range(1, 7) and sk['damage']['type'] in (1, 5)
+    out = []
+    for aid in actor_tiers():
+        rec = row(actors, aid)
+        if not rec or any(hits(row(skills, x['skillId'])) for x in row(classes, rec['classId'])['learnings']):  # 180～183 是新角色，不在原版表里，都是输出
+            continue
+        mine = [v for v in own if v.get('actor') == aid]
+        if sum('heal' in v for v in mine) >= sum(('damage' in v or 'variants' in v) and 'heal' not in v for v in mine):
+            out.append(aid)
+    return out
+
+
+def adopt_names(fresh):
+    """新导出的名单先验再换上：空的、档位不认识的不要（刚合并完第一次起 Godot，脚本缓存没建好时会导出 0 人）。换上时报谁进谁出。"""
+    try:
+        new = json.loads(Path(fresh).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        new = None
+    if not isinstance(new, dict) or not new or not all(k.isdigit() and v in ('super', 'strong', 'weak') for k, v in new.items()):
+        print('[重量台子] 导出的名单是空的或档位不对，没有换掉原来的。刚合并过的话再跑一次 names', flush=True)
+        return 1
+    old = json.loads(ROSTER.read_text(encoding='utf-8')) if ROSTER.is_file() else {}
+    diff = sorted((k for k in old.keys() | new.keys() if old.get(k) != new.get(k)), key=int)
+    ROSTER.write_bytes(Path(fresh).read_bytes())
+    print('[重量台子] 全员 %d 人 -> %s；和原来%s' % (len(new), ROSTER.name, '一样' if not diff else '不同：' + '，'.join('%s %s→%s' % (k, old.get(k, '无'), new.get(k, '无')) for k in diff)), flush=True)
+    return 0
+
+
+def abyss6_cases():
+    """深渊六式：每人固定吃哪种攻击写在 C 组台子的 ABYSS6_MAIN，招和楼层读数据表。"""
+    skills = data_json('general_books.json')['skills']
+    return ['a%d_f%d_s%d' % (aid, art['floor'], art['book'][1]) for aid, main in gd_const('t984_group_c_team.gd', 'ABYSS6_MAIN').items()
+            for art in data_json('abyss_six.json')['arts'] if main in skills[str(art['book'][1])]['damage']['stats']]
+
+
+def run_actors(run):
+    ids = list(run.get('actors') or (actor_tiers() if run['subs'] == ['roster'] else gd_const('t984_group_b_boss.gd', 'REP_ACTORS') if run['subs'] == ['rep'] else []))
+    k, n = (int(x) for x in run.get('part', '0-1').split('-'))
+    return ids[k::n]  # 同台子的分法：排第 i 个的归 i % n 那一片
+
+
+def expected_rows(run):
+    """这一条命令每个种子该出哪些行：{表名: [行号]}。行号写法与 重量汇总.py 的 TABLES 一致。"""
+    out = {}
+    add = lambda table, ids: out.setdefault(table, []).extend(ids)
+    g, ids = run['group'], run_actors(run)
+    for sub in run['subs']:
+        if (g, sub) == ('A', 'roster'):
+            add('A', ['actor:%d' % i for i in run_actors({'subs': ['roster'], 'actors': ids})])
+        elif sub == 'tanjiro':
+            add('A_tanjiro', ['tanjiro:sun', 'tanjiro:water'])
+        elif sub == 'fukong':
+            for aid, forms in gd_const('t918_wear.gd', 'FORMS').items():
+                add('A_fukong', ['actor:%d:%s:%s' % (aid, f, arm) for f in forms for arm in ('relic', 'plain', 'generic', 'none')])
+        elif (g, sub) == ('A', 'nanoha2x2'):
+            add('A_nanoha', ['nanoha:%s:ph%d' % (grow, ph) for grow in ('1400/500', '900/300') for ph in (10, 5)])
+        elif sub == 't898':
+            add('A_t898', ['t898:%d:%d' % (a, s) for s, a in gd_const('t984_group_a_probe.gd', 'T898_PLAYABLE_MUL')])
+        elif sub == 'realm5777':
+            add('A_5777', ['realm5777:%d' % a for a in gd_const('t984_group_a_probe.gd', 'REALM_5777_ACTORS')])
+        elif sub == 't945':
+            add('B', ['t945|%s|t945_%s_t%d@f%d' % (diff, diff[0], t, f) for t in range(3) for diff, fs in (('jiusi', (20, 28)), ('lianyu', (26, 36))) for f in fs])
+        elif g == 'B':
+            floors = run.get('floors') or B_FLOORS[sub]
+            cases = {'rep': ['a%d' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'shield': ['sh%d' % a for a in ids or (176, 177)],
+                     'nanoha2x2': ['n108_g%s_p%d' % (grow, ph) for grow in ('1400_500', '900_300') for ph in (10, 5)]}[sub]
+            add('B', ['%s|lianyu|%s@f%d' % (sub, c, f) for c in cases for f in floors])
+        elif sub == 'ally':
+            add('C', ['ally:nanoha_aura', 'ally:qilin_aura'])
+        elif sub == 'b3b':
+            kits = {9: ['std'], 27: ['std', 'hold'], 35: ['std'], 39: ['std', 'none'], 54: ['std'], 89: ['std', 'guard']}
+            add('C', ['b3b:b3b_%d_%s' % (a, p) for a in ids or kits for p in kits[a]])
+        elif sub == 'abyss6':
+            add('C', ['abyss6:' + c for c in abyss6_cases()])
+        elif sub == 'aoe3':
+            add('C', ['aoe3:aoe3_%d' % a for a in ids or gd_const('t984_group_c_team.gd', 'AOE3_REPS')])
+        else:
+            keys = {'abyss28': lambda: ['weapon:%d' % w['id'] for w in data_json('abyss_weapons.json')['weapons']],
+                    't943': lambda: [x[0] for x in gd_const('t984_group_d_gear.gd', 'T943_LIST')],
+                    'special': lambda: SPECIAL_KEYS}.get(sub)
+            if keys:
+                keys = keys()
+            elif sub in ('t960', 't962'):
+                keys = ['%s_%s' % (x[0], n) for x in gd_const('t984_group_d_gear.gd', sub.upper() + '_LIST') for n in ('1foe', '3foe')]
+            else:
+                keys = gd_const('t984_group_d_gear.gd', sub.upper() + '_LIST')
+            add('D', ['%s:%s' % (sub, k) for k in keys])
+    return out
+
+
+def build_manifest(runs=None):
+    """核对清单：每张表、每一行该有哪些种子，加全员档位。"""
+    rows = {}
+    for run in runs or PLAN:
+        for table, ids in expected_rows(run).items():
+            for i in ids:
+                rows.setdefault(table, {})[i] = run['seeds']
+    rules = data_json('balance_table.json')['combat_rules']
+    return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'base_damage': float(rules['base_damage'])}
+
+
+# ---------- 拆片和时限 ----------
+
+def split_plan(group, subs, actors):
+    """返回 (片数, 最长一条本机秒数, 一个种子的本机总秒数)。按人量的子集超过 JOB_LIMIT 就按人拆，别的一个子集一条。"""
+    costs = [COST[(group, s)] for s in subs]
+    if subs in (['roster'], ['rep']):
+        n = len(actors)
+        parts = max(1, math.ceil(n / (JOB_LIMIT // costs[0])))
+        return parts, math.ceil(n / parts) * costs[0], n * costs[0]
+    if subs[0] in ('roster', 'rep'):
+        costs[0] *= max(1, len(actors))
+    return 1, max(costs), sum(costs)
+
+
+def auto_timeout(longest):
+    return min(TIMEOUT_MAX, max(TIMEOUT_MIN, TIMEOUT_X * longest))
+
+
+def seed_count(text):
+    return sum(int(p.partition('-')[2] or p.partition('-')[0]) - int(p.partition('-')[0]) + 1 for p in str(text).split(','))
+
+
+def shards_of(name):
+    return next((n for _, _, x, n in LANES if x == name), 12)
+
+
+def cloud_command(run, extra=''):
+    flag = '--sub' if run['group'] == 'A' else '--suite'
+    cmd = 'python3 %s %s --cloud --name %s %s %s --seeds %s' % (TOOL_REL, run['group'], run['name'], flag, ','.join(run['subs']), run['seeds'])
+    if run.get('actors'):
+        cmd += ' --actors ' + ','.join(str(a) for a in run['actors'])
+    if run.get('part'):
+        cmd += ' --part ' + run['part']
+    if run.get('floors'):
+        cmd += ' --floors ' + ','.join(str(f) for f in run['floors'])
+    if shards_of(run['name']) != 12:
+        cmd += ' --shards %d' % shards_of(run['name'])
+    return cmd + extra
+
+
+def plan_rows(runs):
+    out = []
+    for r in runs:
+        parts, longest, total = split_plan(r['group'], r['subs'], run_actors(r))
+        seeds = seed_count(r['seeds'])
+        jobs = seeds * (parts if parts > 1 else len(r['subs']))
+        machine = total * seeds / 60
+        # 云端：每片同时 3 条；CLOUD_X＝云端单条是本机的几倍（实测）。最长的一条是下限；另加头两条在云端和本机各跑一遍的对照
+        check = (CLOUD_X + 2) * longest / 60 + 10
+        wall = max(machine * CLOUD_X / min(3 * shards_of(r['name']), jobs), longest * CLOUD_X / 60) + check
+        out.append({**r, 'jobs': jobs, 'longest_min': longest / 60, 'machine_min': machine, 'wall_min': wall, 'check_min': check, 'timeout': auto_timeout(longest)})
+    return out
+
+
+CLOUD_X = 1.3
+
+
+def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extra=''):
+    rows = plan_rows(runs)
+    lines = ['| 组 | 量什么 | 种子 | 作业 | 本机最长一条 | 单条时限 | 本机总机时 | 云端墙钟（估） |', '|---|---|---|---:|---:|---:|---:|---:|']
+    for r in rows:
+        lines.append('| %s `%s` | %s | %s | %d | %.0f 分 | %.0f 分 | %.1f 小时 | 约 %.0f 分 |' % (
+            r['group'], r['name'], r.get('desc', '、'.join(r['subs'])), r['seeds'], r['jobs'], r['longest_min'], r['timeout'] / 60, r['machine_min'] / 60, r['wall_min']))
+    lines.append('| 合计 | | | %d | | | %.1f 小时 | %s |' % (sum(r['jobs'] for r in rows), sum(r['machine_min'] for r in rows) / 60, '见下' if runs is PLAN else ''))
+    by = {r['name']: r for r in rows}
+    if runs is PLAN:
+        lines += ['', '**以 1230d（含 T996、T1005）进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
+                  '', '两路错峰（同一批两路一起跑，片数相加不超过 12；一批两路都收完再开下一批）：', '']
+        total = 0
+        for batch in sorted({x[0] for x in LANES}):
+            lanes = {}
+            for b, lane, name, _ in LANES:
+                if b == batch:
+                    lanes.setdefault(lane, []).append(name)
+            mins = max(sum(by[n]['wall_min'] for n in names) + (by[lanes[1][0]]['check_min'] if lane > 1 else 0) for lane, names in lanes.items())  # 第 2 路等第 1 路本机对照完才发
+            total += mins
+            lines += ['第 %d 批，约 %.0f 分钟：' % (batch, mins), '']
+            for lane, names in sorted(lanes.items()):
+                lines += ['第 %d 路：' % lane, '', '```sh'] + [cloud_command(by[n], ' --wait 20000' + extra) for n in names] + ['```', '']
+        lines += ['合计约 %.1f 小时。' % (total / 60), '', '收完汇总：', '', '```sh']
+    else:
+        lines += ['', '```sh'] + [cloud_command(r, extra) for r in rows]
+    lines += ['python3 %s plan%s --out-json %s' % (TOOL_REL, ' --smoke' if runs is SMOKE else '', plan_json),
+              'python3 %s --plan %s --out-md 04_验证/本地结果/t984/汇总.md --out-json 04_验证/本地结果/t984/汇总.json %s' % (
+                  SUM_REL, plan_json, ' '.join('04_验证/本地结果/云端量数/%s/merged.json' % r['name'] for r in rows)), '```']
     return '\n'.join(lines) + '\n'
 
 
@@ -157,12 +310,14 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
     if group == 'A':
         args += ['--tier=all', '--book-build=lianyu', '--noisy', '--force-all-tiers', '--raw-fallback']
         if a.sub:
-            args.append('--sub=' + a.sub)
+            args.append('--sub={sub}' if (',' in a.sub and a.cloud) else '--sub=' + a.sub)
         if a.actors:
             args.append('--actors=' + a.actors)
         if a.hits > 0:
             args.append('--hits=' + str(a.hits))
-        if a.parts > 1 and a.cloud:
+        if a.part:
+            args.append('--part=' + a.part)
+        elif a.parts > 1 and a.cloud:
             args.append('--part={part}')
         args.append('--seed=' + seed_placeholder)
         args.append('--out=' + out_placeholder)
@@ -171,11 +326,11 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
             args.append('--suite={suite}' if (',' in a.suite and a.cloud) else '--suite=' + a.suite)
         if a.actors:
             args.append('--actors=' + a.actors)
-        if a.hits > 0:
-            args.append('--hits=' + str(a.hits))
         if a.floors:
             args.append('--floors=' + a.floors)
-        if a.parts > 1 and a.cloud:
+        if a.part:
+            args.append('--part=' + a.part)
+        elif a.parts > 1 and a.cloud:
             args.append('--part={part}')
         args.append('--max-turns=' + str(a.max_turns))
         args.append('--seed=' + seed_placeholder)
@@ -185,8 +340,6 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
             args.append('--suite={suite}' if (',' in a.suite and a.cloud) else '--suite=' + a.suite)
         if a.actors:
             args.append('--actors=' + a.actors)
-        if a.hits > 0:
-            args.append('--hits=' + str(a.hits))
         args.append('--turns=' + str(a.turns))
         args.append('--seed=' + seed_placeholder)
         args.append('--out=' + out_placeholder)
@@ -195,15 +348,17 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
             args.append('--suite={suite}' if (',' in a.suite and a.cloud) else '--suite=' + a.suite)
         if a.limit > 0:
             args.append('--limit=' + str(a.limit))
+        if a.only:
+            args.append('--only=' + a.only)
         args.append('--rounds=' + str(a.rounds))
         args.append('--seed=' + seed_placeholder)
         args.append('--out=' + out_placeholder)
     elif group == 'AUDIT':
         if a.actors:
             args.append('--actors=' + a.actors)
-        if a.hits > 0:
-            args.append('--hits=' + str(a.hits))
-        if a.parts > 1 and a.cloud:
+        if a.part:
+            args.append('--part=' + a.part)
+        elif a.parts > 1 and a.cloud:
             args.append('--part={part}')
         args.append('--foes=' + a.foes)
         args.append('--turns=' + str(a.turns))
@@ -214,20 +369,37 @@ def build_probe_args(group, a, out_placeholder, seed_placeholder):
     return args
 
 
+def run_watched(cmd):
+    """边跑边转输出；台子脚本编译不过时 Godot 不会自己退，会空占着槽到时限，见到就收掉自己起的这一组进程，返回 3。"""
+    p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', start_new_session=True)
+    broken = False
+    try:
+        for line in p.stdout:
+            print(line, end='', flush=True)
+            if not broken and re.search(r'Failed to load script "res://tests/virtual_player/t984_', line):
+                broken = True
+                print('[重量台子] 台子脚本编译不过，停下', flush=True)
+                os.killpg(p.pid, signal.SIGTERM)
+    except BaseException:
+        os.killpg(p.pid, signal.SIGTERM)
+        raise
+    rc = p.wait()
+    return 3 if broken else rc
+
+
+def godot_command(group, timeout):
+    return [sys.executable, str(SLOT), '--label', f'T984_{group}', '--', 'perl', '-e', f'alarm {timeout}; exec @ARGV', '--',
+            str(GODOT), '--headless', '--audio-driver', 'Dummy', '--path', str(PROJECT), '-s', 'res://tests/test_main_loop.gd', 'res://' + SCENES[group], '--']
+
+
 def run_local(group, a):
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     seed_val = str(a.seeds).split(',')[0].split('-')[0]
     out_file = Path(a.out).resolve() if a.out else (OUT_ROOT / f'local_{group.lower()}_s{seed_val}.json').resolve()
     probe_args = build_probe_args(group, a, str(out_file), seed_val)
-    cmd = [
-        sys.executable, str(SLOT), '--label', f'T984_{group}', '--',
-        'perl', '-e', f'alarm {a.timeout}; exec @ARGV', '--',
-        str(GODOT), '--headless', '--audio-driver', 'Dummy',
-        '--path', str(PROJECT), '-s', 'res://tests/test_main_loop.gd',
-        'res://' + SCENES[group], '--',
-    ] + probe_args
+    cmd = godot_command(group, a.timeout or TIMEOUT_MAX) + probe_args
     print('[重量台子] local:', ' '.join(cmd), flush=True)
-    rc = subprocess.call(cmd, cwd=ROOT)
+    rc = run_watched(cmd)
     if rc == 0:
         print(f'[重量台子] 完成 -> {out_file}', flush=True)
     return rc
@@ -236,6 +408,19 @@ def run_local(group, a):
 def run_cloud(group, a):
     if not a.name:
         raise SystemExit('--cloud 必须提供 --name（只用小写字母、数字、横线）')
+    key = 'sub' if group == 'A' else 'suite'
+    subs = [x for x in getattr(a, key).split(',') if x]
+    if group != 'AUDIT':
+        if not subs or any((group, s) not in COST for s in subs):
+            raise SystemExit('组 %s 的子集写错或没写：%s（可用：%s）' % (group, ','.join(subs), ' '.join(s for g, s in COST if g == group)))
+        ids = [int(x) for x in a.actors.split(',') if x]
+        parts, longest, total = split_plan(group, subs, run_actors({'group': group, 'subs': subs, 'actors': ids, **({'part': a.part} if a.part else {})}))
+        if a.part:
+            longest = total  # 点了片就是一条跑完，时限按整条给
+        a.parts = 1 if a.part else a.parts or parts  # 自己点了哪一片就只跑那一片；再拆会出几条一模一样的作业
+        a.timeout = a.timeout or auto_timeout(longest)
+    a.parts = a.parts or 1
+    a.timeout = a.timeout or TIMEOUT_MIN
     probe_args = build_probe_args(group, a, '{OUT}.json', '{SEED}')
     cmd = [
         sys.executable, str(CLOUD), 'run', SCENES[group],
@@ -248,21 +433,28 @@ def run_cloud(group, a):
     if a.parts > 1:
         parts_val = ','.join(f'{i}-{a.parts}' for i in range(a.parts))
         cmd += ['--each', f'part={parts_val}']
-    if group in ('B', 'C', 'D') and a.suite and ',' in a.suite:
-        cmd += ['--each', f'suite={a.suite}']
+    if len(subs) > 1:
+        cmd += ['--each', '%s=%s' % (key, ','.join(subs))]
     for add_p in a.add:
         cmd += ['--add', add_p]
     cmd += ['--'] + probe_args
     print('[重量台子] cloud:', ' '.join(cmd), flush=True)
-    return subprocess.call(cmd, cwd=ROOT)
+    rc = subprocess.call(cmd, cwd=ROOT)
+    tip = {124: '还没跑完，接着收：python3 %s wait %s', 1: '有作业没出结果，只补那几条：python3 %s rerun %s', 2: '看上面的报错；连不上 GitHub、没推上去的，用：python3 %s rerun %s', 3: '云端和本机逐位对不上，先查原因：python3 %s wait %s'}.get(rc)
+    if tip:
+        print('[重量台子] ' + tip % (CLOUD.relative_to(ROOT), a.name), flush=True)
+    return rc
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
-    pl = sub.add_parser('plan', help='打印或导出「一趟量完」作业清单与分片表')
+    pl = sub.add_parser('plan', help='打印或导出「一趟量完」作业清单、分片表与预期核对清单')
     pl.add_argument('--out-md', default='')
     pl.add_argument('--out-json', default='')
+    pl.add_argument('--smoke', action='store_true', help='只列走通用的小份（每组最短一条、1 个种子）')
+    pl.add_argument('--allow-pre-merge', action='store_true', help='命令里带上放行参数（只用来走通）')
+    sub.add_parser('names', help='让 A 组台子重新导出全员名单和档位')
 
     for g in ('A', 'B', 'C', 'D', 'AUDIT'):
         p = sub.add_parser(g, help=f'运行组 {g} 台子')
@@ -272,18 +464,20 @@ def main(argv=None):
         p.add_argument('--name', default='', help='云端任务名（仅 --cloud）')
         p.add_argument('--seeds', default='1', help='种子范围，如 1 或 1-10')
         p.add_argument('--shards', type=int, default=12, help='云端分片数（≤12）')
-        p.add_argument('--parts', type=int, default=1, help='角色分片数（>1 时自动生成 --each part=0-N,...）')
+        p.add_argument('--parts', type=int, default=0, help='按人拆成几片（默认按本机实测时长自动拆，单条约不超过 17 分钟）')
+        p.add_argument('--part', default='', help='只跑其中一片，如 0-11（彩排和单独补一片用）')
         p.add_argument('--actors', default='', help='逗号分隔角色 ID')
-        p.add_argument('--sub', default='roster' if g == 'A' else '', help='组 A 子项：roster,tanjiro,fukong,nanoha2x2,t898')
+        p.add_argument('--sub', default='roster' if g == 'A' else '', help='组 A 子项：roster,tanjiro,fukong,nanoha2x2,t898,realm5777')
         p.add_argument('--suite', default='', help='组 B/C/D 子集')
-        p.add_argument('--floors', default='28,31,36', help='组 B 楼层')
+        p.add_argument('--floors', default='', help='组 B 楼层（默认各子集自己的：代表人、护盾 28,31,36，奈叶 28,31）')
         p.add_argument('--foes', default='1,3', help='AUDIT 敌人数')
         p.add_argument('--max-turns', type=int, default=25, help='组 B 最大回合数')
         p.add_argument('--turns', type=int, default=8, help='组 C / AUDIT 回合数')
         p.add_argument('--rounds', type=int, default=6, help='组 D 采样回合数')
         p.add_argument('--limit', type=int, default=0, help='组 D 每子集条数上限（0=全量）')
+        p.add_argument('--only', default='', help='组 D 仅测匹配关键字（逗号分隔，供边界补种子用）')
         p.add_argument('--hits', type=int, default=0, help='组 A 单招采样次数（0=默认20）')
-        p.add_argument('--timeout', type=int, default=900, help='单条超时秒数')
+        p.add_argument('--timeout', type=int, default=0, help='单条时限秒数（默认按本机实测时长的 4 倍，不少于 20 分钟）')
         p.add_argument('--wait', type=int, default=540, help='云端前台等待秒数')
         p.add_argument('--no-check', action='store_true', help='云端跳过本机逐位比')
         p.add_argument('--add', action='append', default=[], help='云端附加未提交文件')
@@ -292,15 +486,20 @@ def main(argv=None):
 
     a = ap.parse_args(argv)
     if a.cmd == 'plan':
-        md = render_plan_md()
-        if a.out_md:
-            Path(a.out_md).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.out_md).write_text(md, encoding='utf-8')
-        if a.out_json:
-            Path(a.out_json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.out_json).write_text(json.dumps({'plan': FULL_PLAN}, ensure_ascii=False, indent=2), encoding='utf-8')
+        runs = SMOKE if a.smoke else PLAN
+        md = render_plan_md(runs, a.out_json or '04_验证/本地结果/t984/plan.json', ' --allow-pre-merge' if a.allow_pre_merge else '')
+        for path, text in ((a.out_md, md), (a.out_json, json.dumps(build_manifest(runs), ensure_ascii=False, indent=1))):
+            if path:
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                Path(path).write_text(text, encoding='utf-8')
         print(md)
         return 0
+    if a.cmd == 'names':
+        OUT_ROOT.mkdir(parents=True, exist_ok=True)
+        fresh = OUT_ROOT / 'names_new.json'
+        fresh.unlink(missing_ok=True)
+        rc = run_watched(godot_command('A', TIMEOUT_MIN) + ['--names-out=' + str(fresh)])
+        return rc or adopt_names(fresh)
     return run_local(a.cmd, a) if a.local else run_cloud(a.cmd, a)
 
 

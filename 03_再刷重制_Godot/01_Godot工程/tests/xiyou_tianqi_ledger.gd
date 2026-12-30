@@ -777,10 +777,10 @@ func _p2_items() -> void:
 	var tags_off := p.battle_start_state_tags().filter(func(t): return int(t[1]) == 1287)
 	XTianqiLedger.NO_PILL_PASSIVES = true
 	_check("p2_pill_passive_skipped", tags_on.is_empty() and tags_off.size() == 1, [tags_on, tags_off])
-	# 8. 暴击 ＋50%、敏捷 ×0.8：读 combat_rules（改表就跟着变），关开关回到 legacy_passive，两处数一样
+	# 8. 暴击 ＋50%、T996 敏捷清 0：读 combat_rules（改表就跟着变），关开关回到 legacy_passive（保留 -0.2 回退）
 	var rules: Dictionary = XTianqiBalance.data().combat_rules
 	var legacy: Dictionary = XTianqiBalance.data().legacy_passive
-	_check("p2_combat_rules_same_numbers", float(rules.crit_add) == float(legacy.crit_add) and float(rules.agi_rate) == float(legacy.agi_rate) and float(rules.crit_add) == 0.5)
+	_check("p2_combat_rules_same_numbers", float(rules.crit_add) == float(legacy.crit_add) and float(rules.agi_rate) == 0.0 and float(legacy.agi_rate) == -0.2 and float(rules.crit_add) == 0.5)
 	rules.crit_add = 0.4
 	var c_rules := XTianqiNoDiffPassive.xparam_add(a, XTianqiNoDiffPassive.CRIT)
 	XTianqiLedger.COMBAT_RULES = false

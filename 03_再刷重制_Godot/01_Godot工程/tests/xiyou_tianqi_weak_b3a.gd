@@ -311,6 +311,10 @@ func _jienuo() -> void:
 	var hp: float = a.hp
 	_tick(lg)
 	XTianqiWeakAffix.turn_end(lg)
+	# T998：234（autoRemovalTiming=2）维持 turns=2，当回合末留 1 回合（次日眩晕且继续引敌），下一回合末才解除并触发回血
+	_check("w64_stun_next_turn", a.state_ids.has(234) and not lg.can_move(a) and _hit_by(lg, e, lg.actors[0]) == 64, [a.state_ids, a.state_turns])
+	_tick(lg)
+	XTianqiWeakAffix.turn_end(lg)
 	var tl := B3A.take_logs(lg)
 	_check("w64_rise", _near(a.hp - hp, a.mhp * 0.3) and _texts(tl).contains("领袖精神") and B3A.take_logs(lg).is_empty(), [(a.hp - hp) / a.mhp, a.state_ids])
 	_check("w64_after", _hit_by(lg, e, lg.actors[0]) == 1 and XTianqiWeakAffix.badges(lg, a).is_empty())

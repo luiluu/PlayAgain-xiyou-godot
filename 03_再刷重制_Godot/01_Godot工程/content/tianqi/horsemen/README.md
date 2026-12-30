@@ -1,8 +1,8 @@
 # 天启篇四骑士战斗美术
 
-已全员接入 Kyo 定稿的四骑士与混子三小弟 18 动作像素战斗图集（T967／T999；口径见 D441～D444、D543、D550、D557）。源文件在私密设计仓 `重制设定/角色美术重制/四骑士/`（只读，原稿不进游戏仓），这里只放游戏真正读的成品图。重出：`python3 03_再刷重制_Godot/03_转换工具/天启四骑士美术导出.py`（脚本内置 RGBA 逐像素校验，然后跑一次 `godot --headless --audio-driver Dummy --import`）。
+已全员接入 Kyo 定稿的四骑士与援军／小怪 18 动作像素战斗图集（T967／T999／T1004；口径见 D441～D444、D543、D550、D557、D574）。源文件在私密设计仓 `重制设定/角色美术重制/四骑士/`（只读，原稿不进游戏仓），这里只放游戏真正读的成品图。重出：`python3 03_再刷重制_Godot/03_转换工具/天启四骑士美术导出.py`（脚本内置 RGBA 逐像素校验，然后跑一次 `godot --headless --audio-driver Dummy --import`）。
 
-接入代码：`modes/xiyou/core/tianqi_horsemen_art.gd`（`XTianqiHorsemenArt`）与 `modes/xiyou/appearances.json`，回退开关 `XTianqiHorsemenArt.ENABLED = false`。西游档零改动，资源位于 `content/tianqi/*`（发行构建 DENY 排除）。
+接入代码：`modes/xiyou/core/tianqi_horsemen_art.gd`（`XTianqiHorsemenArt`）与 `modes/xiyou/appearances.json`，回退开关 `XTianqiHorsemenArt.ENABLED = false`。西游档零改动，资源位于 `content/tianqi/*`（发行构建 DENY 排除）。开场生存战的援军／小怪仍沿用原版 31（火焰哥布林）／514（伐木哥布林），不走本表。
 
 | 文件 | 来源与规格 | 尺寸 | 处理与显示口径 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -15,6 +15,8 @@
 | `Tianqi_Horsemen_Famine_treasures.png` | 饥荒骑士·小镇做题家三阶法宝层（`做题家动作/做题家_18动作法宝层.png`） | 1728×1152（9×6，192×192/格） | 垫在三阶身体层后（`show_behind_parent=true`），同格同步切帧 | 饥荒骑士三阶悟道三法宝同步动效层 |
 | `Tianqi_Horsemen_Plague.png` | 瘟疫骑士·混子 18 动作像素图集（`混子动作/混子_18动作图集.png`） | 1728×1152（9×6，192×192/格） | 朝右、脚底 y=191、最近邻 1:1 像素 | 瘟疫骑士本体／影子／生存战／证道 |
 | `Tianqi_Horsemen_Plague_shield.png` | 瘟疫骑士·混子「盾之真身」独立特效层（T16 v1） | 512×512 透明 | 预乘 Lanczos ×0.5；叠在混子身前不挡脸 | 36 层混子 2 阶起开盾，碎盾隐、恢复嘲讽重现 |
+| `Tianqi_Horsemen_War_Wick.png` | 战争援军·灯芯 18 动作像素图集（`援军与小怪站姿/灯芯与塌团完整动作/灯芯_18动作图集.png`） | 1152×768（9×6，128×128/格） | 朝右、脚底 y=127、最近邻 1:1 像素；普攻→S06 `thrust`，受击 S04、濒死 S14、倒地 S17 停末帧 | 战争本体战／35 层影子援军（兵临的援军） |
+| `Tianqi_Horsemen_Famine_Dough.png` | 饥荒小怪·塌团 18 动作像素图集（`援军与小怪站姿/灯芯与塌团完整动作/塌团_18动作图集.png`） | 1152×768（9×6，128×128/格） | 朝右、脚底 y=127、最近邻 1:1 像素；被做题家吞食前→S05 `evade` 后缩、吞完消失；被玩家击倒→S17 停末帧 | 36 层饥荒本体战小怪（饿出来的小怪） |
 | `Tianqi_Horsemen_Plague_Brick.png` | 混子小弟A·板砖 18 动作像素图集（`混子小弟板砖动作/板砖_18动作图集.png`） | 1152×768（9×6，128×128/格） | 朝右、脚底 y=127、最近邻 1:1 像素；拍板砖→S07 `swing` | 36 层瘟疫本体战小弟 A |
 | `Tianqi_Horsemen_Plague_Sneeze.png` | 混子小弟B·喷嚏 18 动作像素图集（`混子小弟喷嚏动作/喷嚏_18动作图集.png`） | 1152×768（9×6，128×128/格） | 朝右、脚底 y=127、最近邻 1:1 像素；打喷嚏→S10 `spell` | 36 层瘟疫本体战小弟 B |
 | `Tianqi_Horsemen_Plague_Horn.png` | 混子小弟C·喇叭 18 动作像素图集（`混子小弟喇叭动作/喇叭_18动作图集.png`） | 1152×768（9×6，128×128/格） | 朝右、脚底 y=127、最近邻 1:1 像素；起哄→S09 `skill` | 36 层瘟疫本体战小弟 C |

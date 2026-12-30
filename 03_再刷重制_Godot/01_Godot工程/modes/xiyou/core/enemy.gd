@@ -26,6 +26,8 @@ var output_scale := 1.0
 ## T239 第 6 轮（D248 C）：守层者的集火招（技能号）和它单独的出伤倍率；0＝没有，那招也照 output_scale（XGuardianRework.focus）
 var focus_skill := 0
 var focus_scale := 1.0
+## T993 敌人统一线生效层的单怪标记（XTianqiEnemyLine._write）：空＝没按新表写过数，走旧链路
+var foe_line := {}
 var focus_single := false   # T363：集火招在这名守层者手里只打一人（XGuardianRework.single_action）
 ## 量数用：这个敌人打出的 HP 伤害累计（XDamage.finish 记，扣血前的值）
 var dealt := 0.0
@@ -133,6 +135,7 @@ func recover_all() -> void:
 
 ## roll < 0 时按几率随机决定神话；测试可传 0（必为神话，除非 NoElite）或 100（必不是）。
 func setup(id: int, difficulty: int, roll := -1.0, random: XRandomStream = null, strong_count := -1) -> XEnemy:
+	foe_line = {}
 	boss_strong_count = strong_count if strong_count >= 0 else (deployed_strong_count(XState.current.battle_members(), XState.current) if XState.current != null else 0)
 	boss_difficulty_boss = boss_id(id)
 	boss_hyper_armor = false
@@ -197,6 +200,7 @@ var horseman := {}
 ## 骑士、援军开战：外观借 shell_id，能力值、名字照 rec；不是神话、不算首领难度（不吃霸体）、难度倍率不再乘（rec 里已按本档算好）
 func setup_horseman(shell_id: int, rec: Dictionary, is_knight := false) -> XEnemy:
 	horseman = {"rec": rec, "knight": is_knight}
+	foe_line = {}
 	enemy_id = shell_id
 	boss_strong_count = 0
 	boss_difficulty_boss = false
@@ -251,6 +255,8 @@ var zq_trial_loot := false
 var zq_weapon_trial := false
 ## 异化敌人（XAlienBattle，原版 _alienEnemy）：{variant, boss, shieldGranted, mirrorRound, mirrorCharged, plagueRound, drainRound}
 var alien := {}
+## T996（D569）：启封开场压制 buff 折算表分量（西游档恒空；敌人统一线写过最终值的跳过）
+var opening_fold := {}
 
 ## EliteEnemy 的 paramBase（不含难度倍率 Vitsuno paramRate）
 func param_base_raw(i: int) -> float:
@@ -279,9 +285,14 @@ static var measure_hp_mult := 1.0
 
 func param(i: int) -> float:
 	if i == 0:
-		var v := XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		var v := _param_raw(i) if XTianqiEnemyLine.line_has(self, i) else XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		var fm0 := XTianqiOpeningFold.param_mult(self, 0)
+		if fm0 != 1.0:
+			v = maxf(1.0, floorf(v * fm0))
 		return v if measure_hp_mult == 1.0 else roundf(v * measure_hp_mult)
-	return _param_raw(i)
+	var raw := _param_raw(i)
+	var fm := XTianqiOpeningFold.param_mult(self, i)
+	return raw if fm == 1.0 or raw <= 0.0 else maxf(1.0, roundf(raw * fm))  # T996 返修2：减到 0 的留 0，XTianqiResist.resist_of 才会去问负了多少
 
 
 ## T501 R2：敌人生命统一折算之前的最大生命。按绝对目标值重标血量（目标÷当前 mhp）的地方读它，免得把 40% 又约回去
@@ -296,8 +307,9 @@ func _param_raw(i: int) -> float:
 	var dragon := XCat.dragon_param(self, i)  # 小猫试炼巨龙 param 最外层包装：数据库原值
 	if not is_nan(dragon):
 		return XHubris.formula_param(self, i, dragon)
-	var native := cached_param(i, param_now) if param_cache_on else param_now(i)
-	native = XYomiJingliu.enemy_param(self, i, roundf(native * warehouse_rate()))  # 镜流裂隙演化（在仓库倍率之外、首领倍率之内）
+	var line := XTianqiEnemyLine.line_has(self, i)
+	var native := cached_param(i, param_now) if param_cache_on and not (XTianqiEnemyLine.legacy_view and not foe_line.is_empty()) else param_now(i)
+	native = XYomiJingliu.enemy_param(self, i, native if line else roundf(native * warehouse_rate()))  # 镜流裂隙演化（在仓库倍率之外、首领倍率之内）
 	return XHubris.formula_param(self, i, XAlienBattle.hp_param(self, i, roundf(native * boss_attribute_rate())))  # 狂妄 evalDamageFormula 包装（最外层）：公式里物防按穿透打折
 
 ## Star_Warehouse 的难度怪物属性：$gameParty.DCultyL1～5（公共事件 714 按难度开关置位，标志存在 XState.flags）从小到大取第一个为真的，
@@ -309,6 +321,8 @@ func warehouse_rate() -> float:
 func _warehouse_rate(s: XState) -> float:
 	if has_meta("fest_road"):
 		return 1.0  # 冠军庆典·冠军之路的敌人只吃本档难度倍率，不读存档的 DCultyL（XFestRoad.battle_setup 标记；co 核查 P2）
+	if XTianqiOpeningFold.no_warehouse(s):
+		return 1.0  # T996 E5：启封拆掉仓库难度倍率 ×2（双承伤 2→1、受疗/正再生回 1 倍、六围 ×2 写入最终值、血量 ÷2）；西游档不变
 	if s == null:
 		return 1.0
 	for k in range(1, 6):
@@ -492,22 +506,40 @@ func cap_neg_hrg(eff_neg: float, b_rec: float) -> float:
 		return cap / b_rec
 	return eff_neg
 
+## 旧链路里不含状态、强化的那一截（统一线拿它看写数之后又长了多少）
+func line_chain(i: int) -> float:
+	return (param_base_unscaled(i) + param_plus(i)) * float(_rates[i])
+
+
 func param_now(i: int) -> float:
+	if XTianqiEnemyLine.line_has(self, i):
+		return roundf(clampf(XTianqiEnemyLine.line_value(self, i), param_min(i), param_max(i)))
 	var v0 := param_base_unscaled(i) + param_plus(i)
 	var v := v0 * ((param_rate(i) * float(_rates[i])) * param_buff_rate(i))
 	v += param_state(i, v, v0 * float(_rates[i]))
 	return roundf(clampf(v, param_min(i), param_max(i)))
 
 func param_unclamped(i: int) -> float:
+	if XTianqiEnemyLine.line_has(self, i):
+		return roundf(roundf(XTianqiEnemyLine.line_value(self, i)) * boss_attribute_rate())
 	var v0 := param_base_unscaled(i) + param_plus(i)
 	var v := v0 * (param_rate(i) * float(_rates[i])) * param_buff_rate(i)
-	return roundf(roundf(roundf(v + param_state(i, v, v0 * float(_rates[i]))) * warehouse_rate()) * boss_attribute_rate())  # 和 _param_raw 同样乘仓库、首领倍率，正负抗跨 0 点不跳
+	return roundf(roundf(roundf(roundf(v + param_state(i, v, v0 * float(_rates[i]))) * warehouse_rate()) * boss_attribute_rate()) * XTianqiOpeningFold.negative_mult(self, i))  # 和 _param_raw 同样乘仓库、首领倍率，正负抗跨 0 点不跳
 
 ## 守层者成长招削弱（XGuardianRework.GROWTH_NERF）：正向强化每层 +12%、最多 3 层；负向、别的敌人照原版
 func param_buff_rate(i: int) -> float:
 	if buffs[i] > 0 and XGuardianRework.growth_on(self):
 		return buffs[i] * XGuardianRework.GROWTH_LAYER_PCT / 100.0 + 1.0
 	return super.param_buff_rate(i)
+
+## T996 返修2：第 i 项从现在的层数再加一层，强化率变成几倍（拆掉的领域原来给怪「全属性 +1」，层数是加起来算的）
+func param_layer_step(i: int) -> float:
+	var now := param_buff_rate(i)
+	var keep := buffs[i]
+	buffs[i] = mini(keep + 1, buff_limit(i, true))
+	var up := param_buff_rate(i)
+	buffs[i] = keep
+	return up / now if now > 0.0 else 1.0
 
 func buff_limit(pid: int, positive: bool) -> int:
 	var v := super.buff_limit(pid, positive)
@@ -542,9 +574,37 @@ var added_params := {}
 func param_plus(i: int) -> float:
 	return super.param_plus(i) + float(added_params.get(i, 0.0))
 
-func add_param(i: int, value: float) -> void:
+## 【T993】每次加减占「当时底数」的比例累在这里（敌人统一线把它叠在写入值上，见 XTianqiEnemyLine.line_growth）；之后换号、换记录都不用再折算
+var added_rate := {}
+## 【T993】借了别的怪的数值：和自己原数据差多少（已含在 added_params 里）。这是换底数，不算加减
+var swapped := []
+
+## rate：这次加减是几成，不写就按当时的底数除出来（value 按别的底数算的要写，如收尸人按开场记下的那份）
+func add_param(i: int, value: float, rate := NAN) -> void:
 	added_params[i] = float(added_params.get(i, 0.0)) + value
+	if is_nan(rate):
+		var b := plain_base(i)
+		rate = value / b if b > 0.0 else 0.0
+	added_rate[i] = float(added_rate.get(i, 0.0)) + rate
 	param_mark_dirty()
+
+## 这只怪实际用的底数：自己的原数据；借了数的按借来的
+func plain_base(i: int) -> float:
+	return param_base_unscaled(i) + (float(swapped[i]) if not swapped.is_empty() else 0.0)
+
+## 能力值换成另一份原数值（死亡线 stats_from）
+func swap_params(ref: Array) -> void:
+	var d := range(8).map(func(i): return float(ref[i]) - plain_base(i))
+	for i in 8:
+		added_params[i] = float(added_params.get(i, 0.0)) + d[i]
+	swapped = d if swapped.is_empty() else range(8).map(func(i): return swapped[i] + d[i])
+	param_mark_dirty()
+
+## 写过数的怪换了号：借来的数不跟过去
+func drop_swap() -> void:
+	for i in swapped.size():
+		added_params[i] = float(added_params[i]) - float(swapped[i])
+	swapped = []
 
 
 func skills() -> Array:
@@ -627,4 +687,5 @@ static func _standalone_random() -> XRandomStream:
 
 ## 这一招对我方 HP 伤害／吸取最后乘的倍率：集火招乘 focus_scale，其余乘 output_scale（XDamage.finish）
 func skill_scale(item: Dictionary) -> float:
-	return focus_scale if focus_skill > 0 and int(item.get("id", 0)) == focus_skill else output_scale
+	var k := focus_scale if focus_skill > 0 and int(item.get("id", 0)) == focus_skill else output_scale
+	return k * XTianqiOpeningFold.out_mult(self, int(item.get("id", 0)))  # T996：开场压制折算里要单独折的招（西游档恒 1）

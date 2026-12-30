@@ -1683,13 +1683,55 @@ class CheckerTests(Fixture):
         self.assertIn('跳过导入与测试', out)
 
     def test_default_runs_everything(self):
-        rc, out, ran = self.check('--oracle', '--release-keys')  # 发行包按键冒烟默认不跑，这里打开让每个检查脚本都被调用到
+        rc, out, ran = self.check('--oracle', '--release-keys', '--xiyou-gates')  # 发行包按键冒烟、原版参照与西游空壳门槛默认改手动，这里打开让每个检查脚本都被调用到
         self.assertEqual(rc, 0, out)
         self.assertIn('全部通过', out)
         # 期望名单也从 检查.sh 解析（tools65）：新加的检查脚本不用改这里
         expected = set(STUB_ENV) | {Path(n).name for n in STUB_TOOLS} | {'godot', 'guard_check.cjs', 'boot_check.cjs'}
         self.assertEqual(self.names(ran), sorted(expected))
         self.assertEqual(next(l for l in ran if l.startswith('并行测试.py')).split()[1:], [str(self.godot), str(self.root / PROJECT)])
+
+    def test_default_skips_manual_xiyou_and_oracle_gates(self):
+        """T1000（D572 + P2-1 + P3-4）：默认 检查.sh 跳过发行空壳与原版 MV 探针启动/同源门槛，启封、事件对照空绿、补跑状态探针与共性参照验收照跑。"""
+        rc, out, ran = self.check()
+        self.assertEqual(rc, 0, out)
+        names = set(self.names(ran))
+        for skipped in ('发行空壳.py', '探针登记检查.py', '验证西游来源.py', 'boot_check.cjs'):
+            self.assertNotIn(skipped, names)
+        for kept in ('天启篇存档登记.py', '随机守卫.py', '切档缓存登记.py', '测试导出过滤.py', '测试发行预设排除检查.py',
+                     '内容覆盖检查.py', '补跑事件状态探针.py', '共性参照验收.py', '事件空绿扫描.py', '并行测试.py'):
+            self.assertIn(kept, names)
+
+    def test_affected_with_xiyou_flags_warns_noop(self):
+        """T1000 P3-1：--affected 配合 --xiyou-only / --include-xiyou 时打印点名名单不起作用提示。"""
+        self.put(UI / 'shop.gd', 'class_name XShopScene\n# p3-1\n')
+        rc, out, _ = self.check('--affected', self.base, '--xiyou-only')
+        self.assertEqual(rc, 0, out)
+        self.assertIn('对点名名单不起作用', out)
+
+    def test_xiyou_test_flags_forwarded_to_runner_and_cloud(self):
+        """T1000：--include-xiyou / --xiyou-only 透传给 并行测试.py 与 云端选测.py。"""
+        rc, out, ran = self.check('--include-xiyou')
+        self.assertEqual(rc, 0, out)
+        self.assertIn('--include-xiyou', next(l for l in ran if l.startswith('并行测试.py')).split())
+        rc, out, ran = self.check('--xiyou-only')
+        self.assertEqual(rc, 0, out)
+        self.assertIn('--xiyou-only', next(l for l in ran if l.startswith('并行测试.py')).split())
+        stub = self.root / 'cloud_stub.py'
+        stub.write_text('import sys\nopen(%r, "a").write("cloud " + " ".join(sys.argv[1:]) + "\\n")\n' % str(self.calls))
+        with open(self.root / '.git/info/exclude', 'a') as f:
+            f.write('cloud_stub.py\ncalls\n')
+        self.env = dict(self.env, XIYOU_CLOUD_SCRIPT=str(stub), CHECK_CLOUD_NO_UPLOAD='1')
+        rc, out, ran = self.check('--cloud', '--include-xiyou')
+        self.assertEqual(rc, 0, out)
+        cloud = [l for l in ran if l.startswith('cloud')]
+        self.assertEqual(cloud[0], 'cloud run --full --include-xiyou --no-upload')
+        self.assertRegex(cloud[1], r'^cloud wait [0-9a-f]{40} --mode all --timeout 2700$')
+        rc, out, ran = self.check('--cloud', '--xiyou-only')
+        self.assertEqual(rc, 0, out)
+        cloud = [l for l in ran if l.startswith('cloud')]
+        self.assertEqual(cloud[0], 'cloud run --xiyou-only --no-upload')
+        self.assertRegex(cloud[1], r'^cloud wait [0-9a-f]{40} --mode xiyou_only --timeout 2700$')
 
     def test_new_check_added_to_checker_is_auto_stubbed(self):
         """车道往 检查.sh 里加一条新检查（tools65 起不用改替身名单）：按改后的 检查.sh 重新解析替身，整条检查仍然通过且新脚本被调用到。"""
@@ -1858,6 +1900,109 @@ class CheckerTests(Fixture):
         self.assertEqual(rc, 2)
         self.assertEqual(ran, [])
 
+
+
+class LegacyXiyouManifestTests(Fixture):
+    def test_real_manifest_integrity(self):
+        """真实仓 西游专用测试.json 校验：全存在、零天启场、暂留/恢复集与移出集不相交。"""
+        manifest = json.loads((HERE / '西游专用测试.json').read_text(encoding='utf-8'))
+        real_tests = {p.name for p in (HERE.parent / '01_Godot工程/tests').glob('*.tscn')}
+        moved = manifest['scenes']
+        self.assertGreater(len(moved), 0)
+        for name, info in moved.items():
+            self.assertIn(name, real_tests, f'清单里不存在的场景：{name}')
+            self.assertNotIn('tianqi', name, f'启封场景不得进西游专用清单：{name}')
+            self.assertTrue(info.get('category') and info.get('reason'), name)
+        for section in ('borderlineKept', 'auditRestored'):
+            for name in manifest.get(section, {}):
+                self.assertIn(name, real_tests, f'{section} 里不存在的场景：{name}')
+                self.assertNotIn(name, moved, f'{section} 与 scenes 重叠：{name}')
+        for must_keep in (
+            'xiyou_t786_redeem_code.tscn', 'xiyou_rules_d3.tscn', 'xiyou_event_compare.tscn',
+            'xiyou_troop_events.tscn', 'xiyou_zhenqi.tscn', 'xiyou_zhenqi_break.tscn',
+            'xiyou_zhenqi_daofa.tscn', 'xiyou_floor_inherit.tscn', 'xiyou_difficulty_troop.tscn',
+            'xiyou_super_acquire.tscn', 'xiyou_super_deploy.tscn', 'xiyou_dual_exclusive.tscn',
+            'xiyou_character_gear_help.tscn', 'xiyou_tianqi_xiyou_isolation.tscn',
+        ):
+            self.assertIn(must_keep, real_tests)
+            self.assertNotIn(must_keep, moved)
+
+    def test_batch_1230c_new_scenes_in_default_full(self):
+        """合批 1230c 交叉断言（T1000 × T1003/T998/T1004）：新增与本批重点测试场都在默认整套里，未被西游移出名单误伤。"""
+        real_tests = sorted(p.name for p in (HERE.parent / '01_Godot工程/tests').glob('*.tscn'))
+        sp_par = importlib.util.spec_from_file_location('par_mod_1230c', HERE / '并行测试.py')
+        par_mod = importlib.util.module_from_spec(sp_par)
+        sp_par.loader.exec_module(par_mod)
+        sp_cld = importlib.util.spec_from_file_location('cld_mod_1230c', HERE / '云端选测.py')
+        cld_mod = importlib.util.module_from_spec(sp_cld)
+        sp_cld.loader.exec_module(cld_mod)
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': ''}):
+            par_legacy = par_mod.legacy_xiyou_scenes()
+            cld_legacy = cld_mod.legacy_xiyou_scenes()
+        self.assertEqual(par_legacy, cld_legacy)
+        par_default = [s for s in real_tests if s not in par_legacy]
+        cld_default = [s for s in real_tests if s not in cld_legacy]
+        self.assertEqual(par_default, cld_default)
+        must_in_default = (
+            'xiyou_t1003_self_stun_and_cache.tscn',
+            'xiyou_t998_smart_ai_fix.tscn',
+            'xiyou_tianqi_horsemen_art.tscn',
+            'xiyou_t997_horsemen_layout.tscn',
+            'xiyou_tianqi_xiyou_isolation.tscn',
+        )
+        for name in must_in_default:
+            self.assertIn(name, real_tests, f'缺少测试场景：{name}')
+            self.assertNotIn(name, par_legacy, f'误入西游专用移出清单：{name}')
+            self.assertIn(name, par_default, f'不在本机默认整套：{name}')
+            self.assertIn(name, cld_default, f'不在云端默认整套：{name}')
+
+    def test_selector_filters_legacy_unless_edited_or_env(self):
+        """选测.py 默认跳过 西游专用测试.json，但直接改动该测试或设 XIYOU_INCLUDE_LEGACY_TESTS=1 时保留。"""
+        legacy_doc = {'scenes': {
+            'xiyou_rules.tscn': {'category': '原版批量对照', 'reason': '测试'},
+            'xiyou_rules_d1b.tscn': {'category': '原版批量对照', 'reason': '测试'},
+            'xiyou_rules_d2.tscn': {'category': '原版批量对照', 'reason': '测试'},
+        }}
+        self.put(ENV / '西游专用测试.json', json.dumps(legacy_doc, ensure_ascii=False) + '\n')
+        self.commit('add legacy list')
+        base = self.g('rev-parse', 'HEAD')
+        self.put(CORE / 'battler.gd', 'class_name XBattler\n# touch\n')
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': ''}):
+            plan = sel.select(self.root, base)
+        self.assertIn('xiyou_battle.tscn', plan['scenes'])
+        self.assertNotIn('xiyou_rules.tscn', plan['scenes'])
+        self.assertNotIn('xiyou_rules_d1b.tscn', plan['scenes'])
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': '1'}):
+            plan_inc = sel.select(self.root, base)
+        self.assertIn('xiyou_rules.tscn', plan_inc['scenes'])
+        # 直接改西游专用测试文件本身时保留
+        self.put(TESTS / 'xiyou_rules.gd', 'XBattler\n# edit\n')
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': ''}):
+            plan_edit = sel.select(self.root, base)
+        self.assertIn('xiyou_rules.tscn', plan_edit['scenes'])
+
+    def test_parallel_and_cloud_legacy_helpers(self):
+        manifest = json.loads((HERE / '西游专用测试.json').read_text(encoding='utf-8'))
+        expected = set(manifest['scenes'].keys())
+        sp_par = importlib.util.spec_from_file_location('par_mod', HERE / '并行测试.py')
+        par_mod = importlib.util.module_from_spec(sp_par)
+        sp_par.loader.exec_module(par_mod)
+        self.assertEqual(par_mod.legacy_xiyou_scenes(), expected)
+        sp_cld = importlib.util.spec_from_file_location('cld_mod', HERE / '云端选测.py')
+        cld_mod = importlib.util.module_from_spec(sp_cld)
+        sp_cld.loader.exec_module(cld_mod)
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': ''}):
+            self.assertEqual(cld_mod.legacy_xiyou_scenes(), expected)
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': '1'}):
+            self.assertEqual(cld_mod.legacy_xiyou_scenes(), set())
+            self.assertEqual(cld_mod.legacy_xiyou_scenes(respect_env=False), expected)
+        # T1000 P3-2：清单里写错名字时 并行测试.py 与 云端选测.py 直接报错
+        with self.assertRaises(ValueError) as cm1:
+            par_mod.validate_legacy_xiyou_scenes({'nonexistent_scene.tscn'}, ['xiyou_shop.tscn'])
+        self.assertIn('nonexistent_scene.tscn', str(cm1.exception))
+        with self.assertRaises(SystemExit) as cm2:
+            cld_mod.validate_legacy_xiyou_scenes({'nonexistent_scene.tscn'}, ['xiyou_shop.tscn'])
+        self.assertIn('nonexistent_scene.tscn', str(cm2.exception))
 
 
 class RobustRmtreeTests(unittest.TestCase):

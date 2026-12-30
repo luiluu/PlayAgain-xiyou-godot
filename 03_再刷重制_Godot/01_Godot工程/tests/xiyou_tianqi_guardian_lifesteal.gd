@@ -31,8 +31,8 @@ func _run() -> void:
 	for key in XTianqiBalance.difficulty_keys():
 		var st := _tianqi(key)
 		var r := _gain(st, item)
-		var hm := XTianqiBase.enemy_hp_mult(st)  # T501 R2 小A 核 P2-1：封顶跟守层者血量同缩（开着 0.4）
-		_check("cap_" + key, r.size() == 2 and is_equal_approx(r[0], floorf(DMG * int(pct.get(key, 0)) / 100.0 * hm)) and r[0] < r[1] and is_equal_approx(hm, 0.4), [r, hm])
+		var hm := XTianqiBase.enemy_hp_mult(st)  # T501 R2 小A 核 P2-1：封顶跟守层者血量同缩（真局 0.4：80% × 怪承伤减半的 0.5；这份夹具拿掉了开局指令，只有 0.8）；T996：19 层守层者「轮回困难」折成血 ×2，封顶同乘 2
+		_check("cap_" + key, r.size() == 2 and is_equal_approx(r[0], floorf(DMG * int(pct.get(key, 0)) / 100.0 * hm * 2.0)) and r[0] < r[1] and is_equal_approx(hm, 0.8), [r, hm])
 	# 二、没列的招、我方角色
 	var other := item.duplicate(true)
 	other["id"] = 999991

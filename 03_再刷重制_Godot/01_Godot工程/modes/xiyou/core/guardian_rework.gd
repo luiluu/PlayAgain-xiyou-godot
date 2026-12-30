@@ -183,6 +183,11 @@ static func floor_of(enemy_id: int) -> int:
 
 ## XEnemy.refresh_passive 末尾调：守层者的元素固定减伤
 static func harm_re(e: XEnemy, table: Dictionary) -> Dictionary:
+	if not e.foe_line.is_empty() and not table.is_empty():  # T993：按新表写过数的怪没有固定减伤（折在血里，T538）
+		var none := {}
+		for k in table:
+			none[k] = 0.0
+		return none
 	var f := _floor(e)
 	if f == 0 or table.is_empty():
 		return table
@@ -202,6 +207,8 @@ static func harm_re(e: XEnemy, table: Dictionary) -> Dictionary:
 
 ## XEnemy.setup 末尾调：守层者的出伤倍率（不是守层者、没开、不是天启篇存档为 1）
 static func atk_scale(e: XEnemy) -> float:
+	if not e.foe_line.is_empty():
+		return 1.0  # T993：攻已是最终值
 	var rec: Dictionary = e.horseman.get("rec", {}) if not bool(e.horseman.get("knight", false)) else {}
 	var f := _floor(e) if e.horseman.is_empty() else 0
 	var ref := rec.has("_ref")
@@ -240,7 +247,7 @@ static func focus(e: XEnemy) -> Dictionary:
 	var row = t.get(str(f), {}) if t is Dictionary else {}
 	if not row is Dictionary or int(row.get("skill", 0)) <= 0 or float(row.get("scale", 0.0)) <= 0.0:
 		return {}
-	return {"skill": int(row.skill), "scale": float(row.scale), "single": FOCUS_SINGLE and int(row.get("single", 0)) == 1}
+	return {"skill": int(row.skill), "scale": float(row.scale) if e.foe_line.is_empty() else 1.0, "single": FOCUS_SINGLE and int(row.get("single", 0)) == 1}
 
 
 ## T363：BattleLogic.decide 敌人选好招之后调。这名守层者的集火招标了 single 时，把这一次行动的技能换成只打一人的副本
@@ -369,7 +376,7 @@ static func setup(logic, s: XState) -> void:
 		total += e.mhp_raw()  # T501 R2：读折算前的生命，重标后再统一 ×40%（读 mhp 会把 40% 约掉）
 	if total <= 0.0:
 		return
-	var k := hp_base(f) * turns(s) / total * float(hp_pct(f)) / 100.0   # T406：按层单列的整数百分比（表里没写＝100）
+	var k := hp_base(f) * turns(s) * XTianqiOpeningFold.warehouse_hp_mult(s) / total * float(hp_pct(f)) / 100.0   # T406：按层单列的整数百分比；T996 E5：随双承伤 2→1 同步 ÷2
 	for e in logic.enemies:
 		_scale_hp(e, k)
 
@@ -706,7 +713,7 @@ static func xinmo_setup(logic, s: XState) -> void:
 		if not HP:
 			e.recover_all()
 		elif xinmo_floor(e) > 0 and e.mhp_raw() > 0.0:  # T501 R2 小A 核 P3-1：判正和除数用同一个值
-			_scale_hp(e, xinmo_hp(f, gid, s) / e.mhp_raw())  # T501 R2：同上，读折算前
+			_scale_hp(e, xinmo_hp(f, gid, s) * XTianqiOpeningFold.warehouse_hp_mult(s) / e.mhp_raw())  # T501 R2：同上；T996 E5：随双承伤 2→1 同步 ÷2
 	xinmo_traits(logic, s)  # HP 开关关着也调（T315 r2 P2-1）
 
 
@@ -790,7 +797,7 @@ static func steal_cap(u, item: Dictionary, damage: float, steal: float) -> float
 	var pct = (row.get("pct", {}) as Dictionary).get(key)
 	if pct == null:
 		return steal
-	return minf(steal, floorf(maxf(0.0, damage) * int(pct) / 100.0 * XTianqiBase.enemy_hp_mult()))  # T501 R2 小A 核 P2-1：封顶按敌人打我方的伤害（没缩）算，守层者血量 ×40% 后封顶也 ×40%，占血条比例不变
+	return minf(steal, floorf(maxf(0.0, damage) * int(pct) / 100.0 * XTianqiBase.enemy_hp_mult() * XTianqiOpeningFold.warehouse_hp_mult() * XTianqiOpeningFold.hp_dr_mult(e)))  # T501 R2 小A 核 P2-1：封顶按敌人打我方的伤害（没缩）算，守层者血量 ×40% 后封顶也 ×40%，占血条比例不变
 
 
 ## T402（D257，Kyo 11-22）：守层者挂的常数持续伤害按层单列比例。表 balance_table.guardian_phase4.dot_pct ＝ {"层号": {"状态号": 整数%}}：

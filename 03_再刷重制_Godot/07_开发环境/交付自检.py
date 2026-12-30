@@ -479,7 +479,7 @@ def render(result, out=sys.stdout):
         w('  开发编号：' + ('合并时递增（改了游戏内容）' if result['gameplay'] else '不递增（只改文档、工具或测试）'))
     w('结论：' + ('先改完上面的问题、提交后重跑本工具，再报可合并' if result['problems'] else '可以交付'))
     if not result['problems']:
-        w('  发回执前：交付单＋本自检退出码 0＋发行空壳 check 退出码 0 三样齐；云端选测用 gh run watch <id> 前台等到结束再发，不凭后台通知')
+        w('  发回执前：交付单＋本自检退出码 0 齐备；云端选测用 gh run watch <id> 前台等到结束再发，不凭后台通知（发行空壳 check 自 D572 起改手动）')
 
 
 def main(argv=None):

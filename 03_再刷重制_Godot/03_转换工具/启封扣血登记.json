@@ -1,6 +1,11 @@
 {
  "_note": "T889 返工：启封档伤害只有物理、魔法、真实三种，不走 XDamage 自己扣血的最容易漏掉抗性。这里登记 modes/xiyou 下每个会让生命变少的函数（文件::函数，n＝里面几处）。kind 见 天启篇数据校验.py 的 HP_LOSS_KINDS；归「按面板」的函数里必须乘 XTianqiResist.mech_rate 或 strike_rate；mechs 是 damage_kinds.json 里对应的键（冒号结尾＝这一类）。新写一处没登记，检查.sh 会报。",
  "sites": {
+  "core/tianqi_enemy_line.gd::_write": {
+   "kind": "不是伤害",
+   "n": 2,
+   "why": "T993 开战、变身把最大生命写成表值后重设当前生命（开战按原比例、变身留绝对血量），不是打出来的伤害"
+  },
   "battle/action_sequence.gd::_modify": {
    "kind": "按面板",
    "n": 1,

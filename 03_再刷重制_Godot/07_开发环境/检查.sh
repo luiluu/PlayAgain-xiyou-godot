@@ -1,8 +1,11 @@
 #!/bin/zsh
 # 共用提交前检查：Claude 与 Codex 每次提交前都跑这一条。
-# 用法：03_再刷重制_Godot/07_开发环境/检查.sh [--oracle] [--full] [--affected <基准提交> [--cloud]]
+# 用法：03_再刷重制_Godot/07_开发环境/检查.sh [--oracle] [--xiyou-gates] [--include-xiyou | --xiyou-only] [--full] [--affected <基准提交> [--cloud]]
 #   在 worktree（多会话车道）里也可运行：测试自动只并行 2 个；交付单／开发编号占位检查只在主工作区做
-#   --oracle  另外启动 MV 参照引擎做一次启动检查（约 5 秒）
+#   --oracle  手动开启原版 MV 参照相关检查（boot_check、验证西游来源、探针登记检查；T1000 D572 起默认改手动）
+#   --xiyou-gates  手动开启西游发行空壳门槛（发行空壳.py check，也可 CHECK_XIYOU_GATES=1；T1000 D572 起默认改手动）
+#   --include-xiyou  整轮 Godot 测试包含 西游专用测试.json 里的西游专用场景（默认跳过）
+#   --xiyou-only     手动入口：只跑 西游专用测试.json 里的西游专用场景
 #   --release-keys  另外导出「macOS 发行」包、在包里按确认／取消键冒烟（发行入口冒烟.py --keys，约 3～5 分钟；也可 CHECK_RELEASE_KEYS=1）。
 #             默认不跑；手动单跑：python3 03_再刷重制_Godot/07_开发环境/发行入口冒烟.py --keys
 #   --full    Godot 测试整轮重跑，不沿用上轮通过结果（也可 CHECK_FULL=1；沿用条件见 并行测试.py 文件头）
@@ -33,17 +36,21 @@ PROJECT=$ROOT/03_再刷重制_Godot/01_Godot工程
 GODOT=${GODOT:-$ENV_DIR/godot}   # 云端等没有本机 Godot.app 时用环境变量指定（见 云端测试.md）
 FAIL=0
 RELEASE_KEYS=${CHECK_RELEASE_KEYS:-0}
-ORACLE=0; TEST_ARGS=(); AFFECTED=; KEEP_GOING=0; CLOUD=0
+XIYOU_GATES=${CHECK_XIYOU_GATES:-0}
+ORACLE=0; TEST_ARGS=(); AFFECTED=; KEEP_GOING=0; CLOUD=0; INCLUDE_XIYOU=0; XIYOU_ONLY=0
 CLOUD_SCRIPT=${XIYOU_CLOUD_SCRIPT:-$ENV_DIR/云端选测.py}
 while (( $# )); do
   case $1 in
     --oracle) ORACLE=1 ;;
     --release-keys) RELEASE_KEYS=1 ;;
+    --xiyou-gates) XIYOU_GATES=1 ;;
+    --include-xiyou) INCLUDE_XIYOU=1; TEST_ARGS+=(--include-xiyou) ;;
+    --xiyou-only) XIYOU_ONLY=1; TEST_ARGS+=(--xiyou-only) ;;
     --full) TEST_ARGS+=(--full) ;;
     --keep-going) KEEP_GOING=1 ;;
     --cloud) CLOUD=1 ;;
     --affected) (( $# >= 2 )) || { print -r -- "--affected 要跟基准提交"; exit 2; }; AFFECTED=$2; shift ;;
-    *) print -r -- "未知参数：$1（只认 --oracle、--release-keys、--full、--keep-going、--affected <基准>、--cloud）"; exit 2 ;;
+    *) print -r -- "未知参数：$1（只认 --oracle、--release-keys、--xiyou-gates、--include-xiyou、--xiyou-only、--full、--keep-going、--affected <基准>、--cloud）"; exit 2 ;;
   esac
   shift
 done
@@ -127,8 +134,10 @@ PY
 (( FAIL )) && FAIL_ITEMS+=("文档与登记（见上方 == 文档与登记 段）")
 # 优化开关的回退支有没有测试设过回退值（tools26，75% 审查 G3）：只警告不挡，已知缺口在 回退开关豁免.json
 python3 "$ENV_DIR/回退开关覆盖.py" || true
-# mv_oracle 探针都要在 PROBES 里或有夹具（tools31；新探针忘了登记就没人跑）
-if ! python3 "$ENV_DIR/探针登记检查.py"; then FAIL=1; FAIL_ITEMS+=("探针登记（见上方 ✗）"); fi
+# mv_oracle 探针登记检查（tools31）：T1000（D572 西游档冻结）起改到 --oracle 手动运行
+if (( ORACLE )); then
+  if ! python3 "$ENV_DIR/探针登记检查.py"; then FAIL=1; FAIL_ITEMS+=("探针登记（见上方 ✗）"); fi
+fi
 # 天启篇存档字段都要在存档门面 XTianqiSave 登记（cc/save-rng-facade；新字段绕过门面就报）
 if ! python3 "$ENV_DIR/天启篇存档登记.py"; then FAIL=1; FAIL_ITEMS+=("天启篇存档登记（见上方 ✗）"); fi
 # 天启篇脚本不许用全局随机（cc/save-rng-facade R1；读档后不该变的随机走 XTianqiRandom）
@@ -139,8 +148,11 @@ if (( FAIL && ! KEEP_GOING )); then
   exit 1
 fi
 
-# event_states.json 是同步才生成的产物，新工作树／没同步过的 main 里没有：先补量（缺失才跑，约 10 秒），免得对照专项与空绿扫描撞缺文件（审查 41 P2-1）
+# event_states.json 是同步才生成的产物，新工作树／没同步过的 main 里没有：先补量（缺失才跑，约 10 秒），免得默认整套的 xiyou_event_compare 与事件空绿扫描撞缺文件（审查 41 P2-1；T1000 P2-1 保留默认）
 python3 "$ENV_DIR/补跑事件状态探针.py" || FAIL=1
+if [[ -n $AFFECTED ]] && (( INCLUDE_XIYOU || XIYOU_ONLY )); then
+  print "  · 提示：--affected 按改动选测传点名名单，--include-xiyou / --xiyou-only 对点名名单不起作用（全量请去掉 --affected，或设 XIYOU_INCLUDE_LEGACY_TESTS=1）"
+fi
 print "== Godot 测试"
 (( SEL_FULL )) || TEST_ARGS+=(--reuse)
 CLOUD_FALLBACK=0
@@ -165,7 +177,13 @@ elif (( CLOUD )); then
   print "  （--cloud：选中的 ${#SEL_SCENES} 个场景交给云端，本机不跑 Godot；云端只测已提交的提交，未提交改动自动做成临时快照提交）"
   cloud_head=$(git -C "$ROOT" rev-parse HEAD)
   cloud_run=(python3 "$CLOUD_SCRIPT" run); cloud_mode=affected
-  (( CLOUD_FULL )) && { cloud_run+=(--full); cloud_mode=full; print "  （--cloud 整轮：全部 Godot 场景交给云端 ci-full/<分支>）"; }
+  if (( XIYOU_ONLY )); then
+    cloud_run+=(--xiyou-only); cloud_mode=xiyou_only; print "  （--cloud --xiyou-only：西游专用场景交给云端 ci-xiyou/<分支>）"
+  elif (( CLOUD_FULL )); then
+    cloud_run+=(--full); cloud_mode=full
+    if (( INCLUDE_XIYOU )); then cloud_run+=(--include-xiyou); cloud_mode=all; print "  （--cloud --include-xiyou 整轮：全部 Godot 场景含西游专用交给云端 ci-all/<分支>）"
+    else print "  （--cloud 整轮：启封＋共用 Godot 场景交给云端 ci-full/<分支>）"; fi
+  fi
   # 补跑事件状态探针.py 重量了 event_states.json 会留标记：产物变了，不管合并工具怎么设 CHECK_CLOUD_NO_UPLOAD 都要重传（BK2）
   upload_mark="$(git -C "$ROOT" rev-parse --path-format=absolute --git-dir)/xiyou_cloud_upload_needed"
   if [[ -e $upload_mark ]]; then print "  （--cloud：转换产物比云端新（补跑过事件状态探针），重传产物）"
@@ -237,17 +255,28 @@ rm -f "$failed_file"
 fi
 
 print "== 参照工具访问守卫"
+# 事件对照空绿（八戒 events2，约 4 分钟）：xiyou_event_compare 留在默认整套，空绿扫描照常默认跑，并与下方 guards/tools/content 并行执行（T1000 P2-1）
+eg_pid=0; eg_log=""
+if want content; then
+  eg_log=$(mktemp -t xiyou_empty_green)
+  python3 "$ROOT/03_再刷重制_Godot/03_转换工具/事件空绿扫描.py" --check >"$eg_log" 2>&1 &
+  eg_pid=$!
+fi
 want guards && { if node "$ROOT/03_再刷重制_Godot/03_转换工具/mv_oracle/guard_check.cjs"; then ok "MV 文件守卫"; else bad "MV 文件守卫"; fi; }
 want guards && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/ui_reference/guard_check.py"; then ok "界面参照服务守卫"; else bad "界面参照服务守卫"; fi; }
 want tools && { if python3 "$ENV_DIR/测试工作树清理.py" >/dev/null; then ok "工作树清理保护"; else bad "工作树清理保护"; fi; }
 want tools && { if python3 "$ENV_DIR/测试参照批次.py" >/dev/null 2>&1; then ok "车道参照与切片同批提示"; else bad "参照批次工具回归失败，单跑 07_开发环境/测试参照批次.py 看详情"; fi; }
 want guards && { if python3 "$ENV_DIR/测试导出过滤.py"; then ok "导出包排除测试与参照数据"; else bad "导出过滤没挡住测试或参照数据"; fi; }
-want guards && { if python3 "$ENV_DIR/发行空壳.py" check >/dev/null; then ok "发行空壳覆盖西游代码用到的天启篇成员"; else bad "发行空壳缺成员：跑 07_开发环境/发行空壳.py check，照真脚本发行时的行为补 发行空壳特例.json"; fi; }
+# 发行空壳 check（西游包隐藏天启脚本门槛）：T1000（D572 西游档冻结）起改手动（--xiyou-gates 或 CHECK_XIYOU_GATES=1），脚本与特例表保留给 T971
+if (( XIYOU_GATES )) && want guards; then
+  if python3 "$ENV_DIR/发行空壳.py" check >/dev/null; then ok "发行空壳覆盖西游代码用到的天启篇成员"; else bad "发行空壳缺成员：跑 07_开发环境/发行空壳.py check，照真脚本发行时的行为补 发行空壳特例.json"; fi
+fi
 want guards && { if python3 "$ENV_DIR/切场景后调用扫描.py" --check; then ok "切场景后不再取视口／场景树（发行版空指针闪退同类）"; else bad "有切场景后还取视口／场景树的写法（发行版会闪退），见上方清单；确认安全的行尾写「# 离树后安全：理由」"; fi; }
 want guards && { if python3 "$ENV_DIR/切档缓存登记.py"; then ok "modes/xiyou 静态缓存已纳入切档清理或豁免表（T948）"; else bad "有未登记的静态缓存，见上方 ✗（在 XState.reset_save_caches 清掉或写进 切档缓存豁免.json）"; fi; }
 want guards && { if python3 "$ENV_DIR/首领判定扫描.py" >/dev/null; then ok "启封首领判定只走统一函数"; else bad "有地方自己判首领（或白名单过期）：跑 07_开发环境/首领判定扫描.py 看清单，改用 XTianqiCombat.boss_or"; fi; }
 want guards && { if python3 "$ENV_DIR/启封用词扫描.py" >/dev/null; then ok "启封用词统一（减益／净化／元素异常）"; else bad "启封玩家可见文字出现旧词（或豁免表过期）：跑 07_开发环境/启封用词扫描.py 看清单"; fi; }
 want tools && { if python3 "$ENV_DIR/测试共性验收.py"; then ok "共性参照对照工具保护"; else bad "共性验收工具回归失败"; fi; }
+# 共性参照完整性（默认场 xiyou_rules_d3 / event_compare / troop_events / zhenqi 仍依赖 generated/oracle/，耗时 <1 秒，T1000 P3-4 保留默认）
 want content && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/共性参照验收.py"; then ok "共性参照完整性（尚非Godot实现验收）"; else bad "共性参照缺失或异常"; fi; }
 want tools && { if python3 "$ENV_DIR/测试反向验证.py" >/dev/null 2>&1 && python3 "$ENV_DIR/测试合并工具.py"; then ok "新增用例、进度账与合并保护"; else bad "合并工具回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试公式程序.py"; then ok "结构化公式编译边界"; else bad "公式编译边界失败"; fi; }
@@ -310,8 +339,12 @@ want tools && { es_log=$(mktemp -t es_probe_test); if python3 "$ENV_DIR/测试�
 # 内容覆盖（沙僧协助计划第 8 项）：缺素材／无效引用／未翻译不得出现基线外的新问题；修好或接受后 --update-baseline
 want content && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/内容覆盖检查.py" --check; then ok "内容覆盖（无基线外新问题）"; else bad "内容覆盖出现新问题，见 04_验证/本地结果/内容覆盖/报告.json"; fi; }
 
-# 事件对照空绿（八戒 events2）：参照在新游戏里走不到效果分支的用例不得比基线多；有状态变体（event_presets.json）要对得上量出来的产物
-want content && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/事件空绿扫描.py" --check; then ok "事件对照空绿（无基线外新增，变体与产物对得上）"; else bad "事件对照空绿检查失败，单跑 03_转换工具/事件空绿扫描.py --check 看详情"; fi; }
+# 汇合并行启动的事件对照空绿扫描结果（T1000 P2-1）
+if (( eg_pid )); then
+  if wait "$eg_pid"; then ok "事件对照空绿（无基线外新增，变体与产物对得上）"
+  else cat "$eg_log"; bad "事件对照空绿检查失败，单跑 03_转换工具/事件空绿扫描.py --check 看详情"; fi
+  rm -f "$eg_log"
+fi
 
 if (( ORACLE )); then
   print "== MV 参照引擎"

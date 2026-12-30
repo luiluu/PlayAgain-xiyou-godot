@@ -316,6 +316,8 @@ class PhaseValueProgram:
 		return UNDEFINED
 
 	func _property(receiver: String, name: String):
+		if effects.is_empty() and _tag.begins_with("confirm:") and name in ["hp", "mhp"]:
+			return XTianqiOpeningFold.unfolded_life(_battlers[receiver], float(_battlers[receiver].get(name)))  # T996 返修2：只改伤害数的程序（雷道之威 2583 比双方生命）
 		return _battlers[receiver].get(name) if name in XFormulaContext.PROPERTIES.split(" ") else _fail("unknown_property")
 
 	func _read(node: Dictionary):
@@ -588,6 +590,8 @@ static func _effect_program(e: Dictionary, phase: String, _state_id: int, holder
 			extra[name] = c.origin.element_rate(int(name.substr(14)))
 		elif name.begins_with("o_"):
 			extra[name] = float(c.origin.get(name.substr(2)))
+			if name in ["o_hp", "o_mhp"]:
+				extra[name] = XTianqiOpeningFold.unfolded_life(c.origin, extra[name])  # T996 返修2：吞云 566／577 等拿来源的生命当底数
 		elif name == "se_state_id":
 			extra[name] = float(_state_id)
 		elif name == "se_attack":

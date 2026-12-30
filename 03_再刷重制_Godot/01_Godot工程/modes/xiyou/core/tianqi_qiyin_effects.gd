@@ -624,12 +624,12 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if not heal.is_empty() and u.is_attack(skill) and hp_dmg > 0.0:
 		var low = _lowest(logic.actors)
 		if low != null:
-			var heal_v := XTianqiCombat.heal_amount(low, floorf(hp_dmg * XTianqiNoX6.steal_mult(u) * float(heal.heal_pct) / 100.0 * heal_mult(logic, u, low)), "ally_heal", logic.state)  # 去全队 ×6：按 ×6 前的伤害回（O-470）；T963：吃受疗
+			var heal_v := XTianqiCombat.heal_amount(low, floorf(hp_dmg * XTianqiNoX6.steal_mult(u, t) * float(heal.heal_pct) / 100.0 * heal_mult(logic, u, low)), "ally_heal", logic.state)  # 去全队 ×6：按 ×6 前的伤害回（O-470）；T963：吃受疗
 			if heal_v > 0.0:
 				logic.gain_hp(low, heal_v)
 	if t.is_dead() and not f.killed.has(t):
 		f.killed.append(t)
-		f.overflow = maxf(0.0, float(r.get("state_value", 0.0)) - float(f.get("cur_hp", 0.0)))
+		f.overflow = maxf(0.0, hp_dmg - float(f.get("cur_hp", 0.0)))
 	elif SEQ_KILLS and t.immortal and t.hp <= 0.0 and float(f.get("cur_hp", 0.0)) > 0.0 and not f.killed.has(t):
 		# T232：动作序列挂着 IMMORTAL，这一击打到 0 血也不倒（序列收尾解除时才倒）：先记待定击倒与这一击的溢出，end_action 再认。
 		# 只认「这一击之前还有血」的那一击（同一目标后面的段打在 0 血上不改溢出）；中途被救回再打到 0 的，按最后一次算
@@ -638,7 +638,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		pend.append(t)
 		f.pending = pend
 		var over: Dictionary = f.get("pending_over", {})
-		over[t] = [maxf(0.0, float(r.get("state_value", 0.0)) - float(f.cur_hp)), int(t.immortal_rescues)]  # 溢出＋记下时的救回次数（R1 P3-1）
+		over[t] = [maxf(0.0, hp_dmg - float(f.cur_hp)), int(t.immortal_rescues)]  # 溢出＋记下时的救回次数（R1 P3-1）
 		f.pending_over = over
 
 
@@ -713,7 +713,7 @@ static func end_action(logic, u, skill) -> Array:
 		if _has(logic, u, "overkill_carry") and float(f.get("overflow", 0.0)) > 0.0:
 			var nx = _next_enemy(logic, f.killed[-1])
 			if nx != null:
-				_lose_hp(logic, nx, floorf(float(f.overflow)), st.logs)
+				_lose_hp(logic, nx, floorf(float(f.overflow) * XTianqiNoX6.dr(nx) / XTianqiNoX6.dr(f.killed[-1])), st.logs)  # T996：两只怪折血倍率不同时按血条比例带过去
 		logs.append_array(_chain_slash(logic, u))
 	# 攒段横扫
 	if int(un.burst) > 0 and _has(logic, u, "hit_count_burst") and u.is_alive() and XTianqiLedger.take_derived(logic, u, "qiyin.hit_count_burst"):

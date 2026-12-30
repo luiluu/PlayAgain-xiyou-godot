@@ -338,15 +338,16 @@ static func clash_mult(logic) -> float:
 	return 1.0 + minf(float(c.cap), float(c.per_turn) * maxf(0.0, float(n)))
 
 
-## BattleLogic.execute_hp_damage：交锋加伤；战意记被打；战狂化形受伤加攻
-static func hp_damage(logic, u, t, value: float) -> float:
+## BattleLogic.execute_hp_damage：交锋加伤；战意记被打；战狂化形受伤加攻（folded=true 只跳倍率，保留战意／战狂受击结算）
+static func hp_damage(logic, u, t, value: float, folded := false) -> float:
 	if not active(logic) or value <= 0.0:
 		return value
 	var f := fight(logic)
-	value *= clash_mult(logic)
-	var ru: Dictionary = f.units.get(u, {})
-	if int(ru.get("boost", 0)) > 0 and t is XActor:
-		value *= float(kind_info("fervor").get("finale_mult", 2.0))  # 战意终焉：满层那次再动伤害加倍
+	if not folded:
+		value *= clash_mult(logic)
+		var ru: Dictionary = f.units.get(u, {})
+		if int(ru.get("boost", 0)) > 0 and t is XActor:
+			value *= float(kind_info("fervor").get("finale_mult", 2.0))  # 战意终焉：满层那次再动伤害加倍
 	var r: Dictionary = f.units.get(t, {})
 	if not r.is_empty() and u is XActor:
 		if str(r.kind) == "fervor":
