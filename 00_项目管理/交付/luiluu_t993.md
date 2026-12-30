@@ -2,7 +2,7 @@
 
 - 车道／工作者：T993 敌人统一线生效层／cc（claude-opus-5-6＋medium）
 - 状态：可合并
-- 基线：main dev.1117（729a94240），已并入 luiluu/t994（e3642b77e，协调通知已核、可并）。合批时 T994 要在本分支之前或一起进
+- 基线：main dev.1118（6f9d4ba9b，T994 已在里面），没有并 T996
 
 ## 返修2（小A 窄核新增的 P1-3、P3-2）
 
@@ -130,11 +130,11 @@
 
 | 项 | 结果 |
 | --- | --- |
-| 关着时和 main 逐字节比 | 返修2 的游戏代码 523938d2a 对 main 729a94240（之后只改了发行空壳登记和本交付单）：启封、西游各 10 个敌群，四线异化各一场带变身，加真实 omen（291）、spread（294）开场，共 26 场、519 段伤害。两份 sha256 都是 `e6845ff1…`，一致 |
+| 关着时和 main 逐字节比 | 返修2 的游戏代码 523938d2a 对 main 729a94240（之后只改了发行空壳登记和本交付单）：启封、西游各 10 个敌群，四线异化各一场带变身，加真实 omen（291）、spread（294）开场，共 26 场、519 段伤害。两份 sha256 都是 `e6845ff1…`，一致。并入 dev.1118 后（fc4bbd872）对新 main 6f9d4ba9b 又比了一遍，同样 26 场，sha256 相同 |
 | 专项 `xiyou_t993_line_apply` | 638/638（返修1 时 618）。omen 用真实 `prepare` 开场：三只逐位对、两只同伴各变身一次、连变两次、存档转 JSON 再读回后重开。20 个敌群、20 种以上的怪，血、攻、魔攻、双防、敏捷和假表逐位相等；出一手只剩抗性 |
 | 真表实放三招 | 4332 连放 12 次，每次都是两人各 2 段、其余 1 段、不打自己；六耳猕猴 0 体力能喷火；8084 每人扣 10% 最大生命，目标另吃一段直伤 |
 | 整张改招表通读 | 超过 800 行，算得出的都是正常数，算不出的只有待定和保留 |
-| 相关专项 | 返修2 后本机单槽 19 场全过：四线异化（war、famine、famine_reaper、plague、plague_cap、death、seg_alien）、rift_alien、horsemen_battle、param_states、t935、weak_c2b、enemy_book、transform_params、boss_lifecycle、t607、t889、no_x6、t993。返修1 跑过、这次没重跑：enemy_cev、boss_neg_hrg_cap、t944 两场、t986、guardian_hp_pct |
+| 相关专项 | 返修2 后本机单槽 19 场全过：四线异化（war、famine、famine_reaper、plague、plague_cap、death、seg_alien）、rift_alien、horsemen_battle、param_states、t935、weak_c2b、enemy_book、transform_params、boss_lifecycle、t607、t889、no_x6、t993。并入 dev.1118 后又跑 7 场全过：death、war、enemy_book、t607、t610、t978、t990，专项也重跑了。返修1 跑过、这次没重跑：enemy_cev、boss_neg_hrg_cap、t944 两场、t986、guardian_hp_pct |
 | 逐层反例 | 原单 22 条，返修1 12 条，返修2 6 条（其中一条就是退回返修1 的分母，omen 立刻变红），每条改坏一处再跑专项，全部咬住。原单头一遍有 4 条、返修2 头一遍有 2 条没咬住，是断言太松，补了断言后重跑咬住。写数和 `XTianqiResist.setup` 的先后改了也不影响结果（找平是用到时才看标记），所以不算反例 |
 | 语法、空壳、切档缓存、数据校验 | 返修后重跑：语法 1810 个脚本 0 问题；`发行空壳.py check` 0；切档缓存登记通过；天启篇数据校验全部通过；发行空壳、存档登记、切档缓存三个工具自己的单测都过。校验单测 342 条是返修前跑的，返修没动校验和表 |
 | 云端选测 | 没跑云端：没推，改到 `battle_logic.gd`、`damage.gd`、`enemy.gd`，选测远超 60 场，留给合批 |
@@ -168,6 +168,7 @@
 
 ## 本分支提交
 
+- fc4bbd872 T993 并入 main dev.1118，解 battle_logic 两处同位加行（施放入口、吸血封顶，两边的行都留）
 - 523938d2a T993 返修2：补血量倍数、图鉴缓存两条断言
 - 184dc8e4c T993 返修2：加减比例由怪自己当场记，借数、变身、换记录不再回头找底数
 - b26cff280 T993 返修1：四线异化叠在写入值上、资源整招扣一次、战斗图鉴照场上那只
