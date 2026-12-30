@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""调怪验场.py 的回归：每条过线标准和报警拿假数据喂出来，缺数坏数不许出结论。假数据都先过云端收数那道清洗。不联网、不起 Godot。"""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location('tune', Path(__file__).resolve().parent / '调怪验场.py')
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+FREEZE = {'kit': 'ladder_v0.2', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32}
+
+
+def rows(n, wins, turns=10, **over):
+    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, **over} for i in range(n)]
+
+
+def cell(kind, f, diff, seeds, line='-', **kw):
+    return dict(kind=kind, f=f, diff=diff, line=line, seeds={i + 1: r for i, r in enumerate(seeds)}, **kw)
+
+
+def codes(cells):
+    out, alarms = m.judge(cells)
+    return [c['verdict'] for c in out], [a['code'] for a in alarms]
+
+
+class JudgeTests(unittest.TestCase):
+    def test_upper_line(self):
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 8)] * 3)]), (['过线'], []))
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 8, 8)] * 3)])[0], ['不过线'])
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 11)] * 3)])[0], ['不过线'])
+        self.assertEqual(codes([cell('up', 36, 'zhengdao', [rows(10, 8, 16)] * 3, 'war')])[0], ['不过线'])
+        self.assertEqual(codes([cell('up', 34, 'zhengdao', [rows(10, 8, 16)] * 3)])[0], ['过线'])
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 8)] * 2)])[0], ['场数不够'])
+
+    def test_turns_only_from_wins(self):
+        rs = rows(10, 9, 8)
+        rs[-1]['turns'] = 24
+        self.assertEqual(m.summary(rs)['turns'], 8)
+
+    def test_seed_split(self):
+        got = codes([cell('up', 22, 'jianxian', [rows(10, 10, 8), rows(10, 10, 8), rows(10, 7, 8)])])
+        self.assertEqual(got, (['种子分歧'], ['seed_split']))
+
+    def test_lower_uses_upper_bound(self):
+        self.assertAlmostEqual(m.upper95(0, 300), 100 * (1 - 0.05 ** (1 / 300)), places=6)
+        self.assertAlmostEqual(m.upper95(75, 300), 29.46, delta=0.1)
+        self.assertEqual(codes([cell('lo', 22, 'zhengdao', [rows(100, 25)] * 3)])[0], ['过线'])
+        out, _ = m.judge([cell('lo', 22, 'zhengdao', [rows(100, 28)] * 3)])
+        self.assertEqual(out[0]['verdict'], '不过线')  # 点估计 28% 看着过，上界过了 30%
+        self.assertIn('上界', out[0]['bad'][0])
+        self.assertEqual(codes([cell('lo', 22, 'zhengdao', [rows(10, 0)] * 3)])[0], ['场数不够'])
+        self.assertEqual(codes([cell('lo', 22, 'jiusi', [rows(10, 6)] * 3)])[0], ['不过线'])
+        self.assertEqual(codes([cell('lo', 11, 'jiusi', [rows(10, 10)] * 3)])[0], ['观测'])
+
+    def test_weak4(self):
+        weak, up = cell('w4', 22, 'jianxian', [rows(10, 4, 8)] * 3), cell('up', 22, 'jianxian', [rows(10, 9, 8)] * 3)
+        self.assertEqual(codes([weak, up])[1], ['weak4_low'])
+        self.assertEqual(codes([cell('w4', 22, 'jianxian', [rows(10, 10, 8)] * 3), up])[1], ['weak4_beats'])
+        self.assertEqual(codes([cell('w4', 22, 'jiusi', [rows(10, 1, 8)] * 3)])[1], [])
+
+    def test_hp_half(self):
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 8, half=1)] * 3)])[1], ['hp_half'])
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [rows(10, 9, 8, half=2)] * 3)])[1], ['hp_pending'])
+
+    def test_aborted_removed_instant_kept(self):
+        a = rows(10, 9, 8)
+        a[-1]['aborted'] = 1
+        s = m.summary(a)
+        self.assertEqual((s['n'], s['win'], s['aborted']), (9, 100.0, 1))
+        self.assertEqual(codes([cell('up', 22, 'jianxian', [a] * 4)])[1], ['aborted'])
+        self.assertEqual(m.summary(rows(10, 5, 2))['instant'], 5)
+        self.assertEqual(m.summary(rows(10, 5, 2))['n'], 10)
+
+    def test_carry_and_columns(self):
+        self.assertEqual(codes([cell('ca', 31, 'zhengdao', [rows(10, 4, 19)] * 3)])[0], ['过线'])
+        self.assertEqual(codes([cell('ca', 31, 'zhengdao', [rows(10, 3, 19)] * 3)])[0], ['不过线'])
+        self.assertEqual(codes([cell('co', 22, 'jiusi', [rows(10, 10, 2)] * 3, tier='杂兵')])[0], ['过线'])
+        self.assertEqual(codes([cell('co', 22, 'jiusi', [rows(10, 10, 3)] * 3, tier='杂兵')])[0], ['不过线'])
+        self.assertEqual(codes([cell('co', 22, 'jiusi', [rows(10, 10, 5)] * 3, tier='首领')])[0], ['不过线'])
+        self.assertEqual(codes([cell('co', 22, 'jiusi', [rows(10, 0, 5)] * 3, tier='深渊')])[0], ['不过线'])
+        self.assertEqual(codes([cell('co', 36, 'jiusi', [rows(10, 0, 5)] * 3, tier='天外首领')])[0], ['观测'])
+
+    def test_cliff_and_enrage(self):
+        up = lambda f, w: cell('up', f, 'zhengdao', [rows(10, w, 15)] * 3)
+        self.assertEqual(codes([up(18, 10), up(19, 8)])[1], ['cliff'])
+        self.assertEqual(codes([up(18, 9), up(19, 8)])[1], [])
+        self.assertEqual(codes([cell('en', 36, 'zhengdao', [rows(3, 0, 18, enrage=16)] * 3, 'war')])[1], [])
+        self.assertEqual(codes([cell('en', 36, 'zhengdao', [rows(3, 0, 28, enrage=16)] * 3, 'war')])[1], ['enrage'])
+
+    def test_xinmo(self):
+        def r(c, win, guard, to=False):
+            return {'passed': c, 'xinmo': {'won': win, 'lost': not win and not to, 'to': to}, 'guardian': {'won': guard}}
+        out, alarms = m.judge_xinmo([r(5, True, True), r(5, False, True), r(10, True, True), r(10, False, False, True)])
+        self.assertEqual([(x['gap'], x['lost'], x['timeout']) for x in out], [(-50, 50, 0), (0, 0, 50)])
+        self.assertEqual([a['code'] for a in alarms], ['xinmo_order'])
+
+
+class GatherTests(unittest.TestCase):
+    def setUp(self):
+        self.cells = [c for c in m.plan('pilot', [22], ['jianxian'], ['up', 'w4'])]
+        self.spec = json.loads(json.dumps({'mode': 'pilot', 'name': 'x', 'seeds': [1, 2, 3], 'cells': self.cells, 'n': dict.fromkeys(m.KIND, 10)}))
+
+    def merged(self, edit=None):
+        jobs = {}
+        for i, c in enumerate(self.cells):
+            for sd in (1, 2, 3):
+                doc = {'cell': c['cell'], 'seed': sd, 'freeze': dict(FREEZE), 'errors': [], 'rows': rows(10, 9, 8)}
+                if edit and i == 0 and sd == 2:
+                    edit(doc)
+                with tempfile.TemporaryDirectory() as tmp:  # 走真的收数：写成附件再收回来
+                    jid = 's%de%d' % (sd, i)
+                    (Path(tmp) / (jid + '.json')).write_text(json.dumps(doc, ensure_ascii=False))
+                    jobs[jid] = {'seed': sd, 'each': {'cell': c['cell']}, **m.cloud.collect(tmp, jid, 0, '', 1)}
+        return {'jobs': jobs}
+
+    def test_clean_run(self):
+        text, data, rc = m.report(self.spec, self.merged())
+        self.assertEqual(rc, 0, text)
+        self.assertEqual(data['rows'][0]['diff'], 'jianxian')
+
+    def test_real_row_survives_cleaning(self):
+        doc = {'cell': 'co_22_jianxian_485.119.22_0', 'rows': rows(1, 1)}
+        self.assertEqual(m.cloud.clean(doc), doc)
+        src = (m.ROOT / '01_Godot工程/tests/virtual_player/tune_field.gd').read_text(encoding='utf-8')
+        body = src[src.index('	return {"i": idx'):src.index('## 分栏（杂兵')]
+        self.assertIsNone(m.cloud.CJK.search(body))
+
+    def test_bad_data_gives_no_verdict(self):
+        def drop(d): d['rows'] = []
+        def short(d): d['rows'] = d['rows'][:7]
+        def err(d): d['errors'] = ['missing:rune:1']
+        def mix(d): d['freeze']['K'] = 1
+        def wrong(d): d['cell'] = 'up_22_jiusi_-_0'
+        for edit in (drop, short, err, mix, wrong):
+            text, data, rc = m.report(self.spec, self.merged(edit))
+            self.assertEqual(rc, 2, edit.__name__)
+            self.assertNotIn('过线', text)
+        lost = self.merged()
+        lost['jobs'].popitem()
+        self.assertEqual(m.report(self.spec, lost)[2], 2)
+
+
+class PlanTests(unittest.TestCase):
+    def test_counts(self):
+        up = lambda mode: sum(c['kind'] == 'up' for c in m.plan(mode, kinds=['up'])) * 30
+        self.assertEqual((up('pilot'), up('matrix'), up('knights')), (300, 2100, 1200))
+        lo = [c for c in m.plan('pilot', [22], kinds=['lo']) if c['diff'] == 'zhengdao']
+        self.assertEqual(len(lo) * 10 * 3, 300)
+        cells = [c['cell'] for mode in ('pilot', 'matrix', 'knights') for c in m.plan(mode)]
+        self.assertEqual(len(cells), len(set(cells)))
+        self.assertFalse(any(',' in c or m.cloud.CJK.search(c) for c in cells))
+
+
+if __name__ == '__main__':
+    unittest.main()

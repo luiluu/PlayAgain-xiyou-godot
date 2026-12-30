@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""调怪验场（T992）：一条命令按进度标尺五档验怪，云端分片打、收数、判线、报警、出表。只管启封。
+
+  调怪验场.py run pilot  --name e5-pilot          22、29 层全套（上沿、下沿、四弱者、分栏）
+  调怪验场.py run matrix --name e6-a --floors 1-12  代表层矩阵（不含 22、29；30 层的队打 31 层自动带上）
+  调怪验场.py run knights --name t014-a           35、36 层四骑士（上沿、下沿、全弱者证道、狂暴）
+  调怪验场.py run xinmo  --name t334-a            心魔 6 段三列
+  调怪验场.py wait <名>   接着等；没出齐的用 云端量数.py rerun <名> 补，再 wait
+  调怪验场.py plan <模式> …   只列场次，不跑
+  调怪验场.py local <模式> --name x …   本机一条一条跑（冒烟用，超过十场请上云端）
+  调怪验场.py report <名>   只重出表
+
+缩小范围：--floors 22,31-33  --diffs xunchang,jianxian  --kinds up,lo,w4,ca,co,en  --seeds 1-3  --n 每条场数  --parts 证道下沿分片数
+过线标准照 核查报告/T991_调怪前清账.md 第四节。返回码：0 出齐且全过线，1 出齐但有不过线或报警，2 缺数或坏数（不出结论），124 还在跑。
+"""
+import argparse
+import csv
+import importlib.util
+import json
+import math
+import statistics as stat
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+
+
+def load_mod(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+cloud = load_mod('cloud_bench', HERE / '云端量数.py')
+
+DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
+CN = dict(zip(DIFF, ['寻常', '艰险', '九死', '炼狱', '证道']))
+LINES = ['war', 'famine', 'plague', 'death']
+KIND = {'up': '上沿', 'lo': '下沿', 'w4': '四弱者', 'ca': '30 层队打 31 层', 'co': '分栏', 'en': '狂暴'}
+WIN = dict(zip(DIFF, [95, 90, 85, 80, 70]))      # 上沿胜率 %
+TURN = dict(zip(DIFF, [6, 8, 10, 12, 15]))       # 目标回合
+MATRIX = [1, 5, 6, 11, 12, 18, 19, 25, 26, 30, 31, 32, 33, 34]  # 量基准的锚点层去掉 22、29（归 pilot）和 35、36（归 knights）
+XINMO = [5, 10, 15, 20, 25, 30]
+LOW_FROM = 12                                    # 1～11 层的下沿只观测
+MIN_N = {'up': 30, 'lo': 30, 'w4': 30, 'ca': 30, 'co': 30, 'en': 1}
+MIN_LOW_ZD = 300
+TIERS = {'杂兵': 2, '罕见': 3, '稀有': (1, 3), '精英': (2, 4), '首领': (2, 4), '前所未见': (3, 5), '深渊': (4, 6), '天外首领': None}  # 单个数＝最多几回合清完（九成场次）；两个数＝胜场中位的范围；天外首领只观测
+TIER_ORDER = list(TIERS)
+SCENE = 'tests/virtual_player/tune_field.tscn'
+XSCENE = 'tests/virtual_player/xinmo_probe.tscn'
+
+
+# ---------- 场次 ----------
+
+def floors_of(text):
+    return sorted(cloud.parse_seeds(text))
+
+
+def columns(floor):
+    """这一层每一档挑一场：同档里一场总血居中的那场。返回 [(档位, 敌群.地图.进度[...], 键)]"""
+    entry = load_mod('entry', ROOT / '03_转换工具/启封调怪/战斗入口.py').Entry()
+    jobs = {j['key']: j for j in entry.jobs()}
+    fights = {}
+    with open(ROOT / '00_设计/启封调怪/战斗清单_现值.csv', encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            j = jobs.get(r['战斗'])
+            sp = (j or {}).get('special', {}).get('kind')
+            if not j or int(r['层']) != floor or r['档位'] not in TIERS or r['类别'] in ('木桩', '大厅', '守层者') or sp not in (None, 'qiyin', 'dragon'):
+                continue
+            old = fights.get(r['战斗'])
+            tier = r['档位'] if old is None or TIER_ORDER.index(r['档位']) > TIER_ORDER.index(old[0]) else old[0]  # 一场混几档按最高那档
+            fights[r['战斗']] = (tier, float(r['一场总血·艰险（含援军、变身、回满）'] or 0))
+    by = defaultdict(list)
+    for key, (tier, hp) in fights.items():
+        by[tier].append((hp, key))
+    out = []
+    for tier in TIER_ORDER:
+        if tier in by:
+            key = sorted(by[tier])[(len(by[tier]) - 1) // 2][1]
+            j = jobs[key]
+            sp = j.get('special', {})
+            arg = '%d.%d.%d' % (j['troop'], j['map'], max(j['prog'], floor))  # 没层号的图入口写的进度偏低，按真打到这层的人算
+            if sp.get('kind') == 'qiyin':
+                arg += '.%s.%d' % (sp['seal'], sp['boss'])
+            elif sp.get('kind') == 'dragon':
+                arg += '.dragon'
+            out.append((tier, arg, key))
+    return out
+
+
+def plan(mode, floors=None, diffs=None, kinds=None, parts=10):
+    """[{cell, kind, f, diff, line, tier?, key?}]；同一格的几个分片除 cell 外都一样"""
+    diffs, out = diffs or DIFF, []
+    want = lambda k: not kinds or k in kinds
+
+    def add(kind, f, d, line='-', part=1, **kw):
+        if want(kind) and d in diffs:
+            out.extend(dict(cell='_'.join([kind, str(f), d, line, str(p)]), kind=kind, f=f, diff=d, line=line, **kw) for p in range(part))
+    if mode == 'knights':
+        for f in floors or [35, 36]:
+            for line in LINES:
+                for d in DIFF:
+                    add('up', f, d, line)
+                if f == 36:
+                    for d in DIFF[2:]:
+                        add('lo', f, d, line, parts if d == 'zhengdao' else 1)
+                    add('w4', f, 'zhengdao', line)
+                    add('en', f, 'zhengdao', line)
+        return out
+    for f in floors or {'pilot': [22, 29], 'matrix': MATRIX}[mode]:
+        for d in DIFF:
+            add('up', f, d)
+            add('w4', f, d)
+            if f == 31:
+                add('ca', f, d)
+        for d in DIFF[2:]:
+            add('lo', f, d, part=parts if d == 'zhengdao' and f >= LOW_FROM else 1)
+        if want('co'):
+            for tier, arg, key in columns(f):
+                for d in DIFF:
+                    add('co', f, d, arg, tier=tier, key=key)
+    return out
+
+
+# ---------- 统计 ----------
+
+def upper95(wins, n):
+    """Clopper-Pearson 单侧 95% 置信上界（%）"""
+    if n == 0 or wins >= n:
+        return 100.0
+    lo, hi = wins / n, 1.0
+    for _ in range(60):
+        p = (lo + hi) / 2
+        cdf = sum(math.exp(math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1) + k * math.log(p) + (n - k) * math.log1p(-p)) for k in range(wins + 1))
+        lo, hi = (p, hi) if cdf > 0.05 else (lo, p)
+    return hi * 100
+
+
+def summary(rows):
+    """只剔事件中止场；超时算负、单列；回合取胜场中位数；3 回合内就全灭的单列不剔"""
+    live = [r for r in rows if not r['aborted']]
+    won = [r['turns'] for r in live if r['won']]
+    n = len(live)
+    return {'n': n, 'wins': len(won), 'win': 100 * len(won) / n if n else 0.0, 'turns': stat.median(won) if won else None,
+            'all_turns': won, 'aborted': len(rows) - n, 'timeout': sum(r['timeout'] for r in live),
+            'instant': sum(not r['won'] and r['turns'] <= 3 for r in live), 'half': sum(r['half'] == 1 for r in live), 'pending': sum(r['half'] == 2 for r in live)}
+
+
+def turn_range(diff, f):
+    if diff == 'xunchang':
+        return 0, 8
+    if diff == 'zhengdao' and f >= 36:
+        return 10, 15
+    return TURN[diff] - 2, TURN[diff] + 2
+
+
+def line_fails(c, s, whole=True):
+    """这一格（或它的一个种子）哪几条没过线。whole=False 是单看一个种子：下沿用点估计，场数不够算上界"""
+    kind, d, f, bad = c['kind'], c['diff'], c['f'], []
+    if kind in ('up', 'ca'):
+        need = WIN[d] / 2 if kind == 'ca' else WIN[d]
+        lo, hi = (0, TURN[d] + 4) if kind == 'ca' else turn_range(d, f)
+        if s['win'] < need:
+            bad.append('胜率 %.0f%%，要 ≥%g%%' % (s['win'], need))
+        if s['turns'] is not None and not lo <= s['turns'] <= hi:
+            bad.append('胜场中位 %g 回合，要 %d～%d' % (s['turns'], lo, hi))
+    elif kind == 'lo' and f >= LOW_FROM:
+        if d == 'zhengdao':
+            v = upper95(s['wins'], s['n']) if whole else s['win']
+            if v > 30:
+                bad.append('低一档胜率%s %.1f%%，要 ≤30%%' % (' 95% 上界' if whole else '', v))
+        elif s['win'] > 50:
+            bad.append('低一档胜率 %.0f%%，要 ≤50%%' % s['win'])
+    elif kind == 'co':
+        top = TIERS[c['tier']]
+        if isinstance(top, int):
+            pct = 100 * sum(t <= top for t in s['all_turns']) / s['n'] if s['n'] else 0
+            if pct < 90:
+                bad.append('%d 回合内清完只有 %.0f%%，要 ≥90%%' % (top, pct))
+        elif top and s['turns'] is None:
+            bad.append('一场没赢')
+        elif top and not top[0] <= s['turns'] <= top[1]:
+            bad.append('胜场中位 %g 回合，要 %d～%d' % (s['turns'], *top))
+    return bad
+
+
+def judge(cells):
+    """cells：[{kind,f,diff,line,tier?,key?, seeds:{种子:[行]}}] → (每格结论, 报警)。报警 [{code, where, text}]"""
+    out, alarms = [], []
+    for c in cells:
+        rows = [r for s in sorted(c['seeds']) for r in c['seeds'][s]]
+        s = summary(rows)
+        per = {k: summary(v) for k, v in sorted(c['seeds'].items())}
+        where = '%d 层 %s %s%s%s' % (c['f'], CN[c['diff']], KIND[c['kind']], ' ' + c['tier'] if c.get('tier') else '', ' ' + c['line'] if c['line'] in LINES else '')
+        say = lambda code, text: alarms.append({'code': code, 'where': where, 'text': text})
+        bad = line_fails(c, s)
+        split = {k: v for k, v in ((k, line_fails(c, x, False)) for k, x in per.items()) if v}
+        if split and not bad:
+            say('seed_split', '合起来过线，种子 %s 单独不过：%s' % ('、'.join(map(str, split)), '；'.join(split[min(split)])))
+        need = MIN_LOW_ZD if c['kind'] == 'lo' and c['diff'] == 'zhengdao' and c['f'] >= LOW_FROM else MIN_N[c['kind']]
+        short = s['n'] < need or len(per) < 3
+        if s['half']:
+            say('hp_half', '%d/%d 场里跟着血量走的掉血超过一半' % (s['half'], s['n']))
+        if s['pending']:
+            say('hp_pending', '%d/%d 场的掉血拆不清，50%% 待判' % (s['pending'], s['n']))
+        if s['aborted']:
+            say('aborted', '%d 场被事件中止，已剔掉' % s['aborted'])
+        if c['kind'] == 'w4' and c['diff'] in ('xunchang', 'jianxian') and c['f'] < 35 and s['win'] < 50:
+            say('weak4_low', '四弱者胜率 %.0f%%，低于 50%%' % s['win'])
+        if c['kind'] == 'en':
+            for r in rows:
+                if not r['lost'] or r['turns'] > r['enrage'] + 10:
+                    say('enrage', '第 %d 回合狂暴，打到 %d 回合%s' % (r['enrage'], r['turns'], '才全灭' if r['lost'] else '还没全灭'))
+                    break
+        observe = c['kind'] in ('w4', 'en') or c['kind'] == 'lo' and c['f'] < LOW_FROM or c.get('tier') == '天外首领'
+        verdict = '观测' if observe else '场数不够' if short else '不过线' if bad else '种子分歧' if split else '过线'
+        out.append({**{k: v for k, v in c.items() if k != 'seeds'}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'verdict': verdict})
+    at = {(c['kind'], c['f'], c['diff'], c['line']): c for c in out if c['kind'] != 'co'}
+    for (kind, f, d, line), c in at.items():
+        up = at.get(('up', f, d, line))
+        if kind == 'w4' and up and c['sum']['win'] > up['sum']['win']:
+            alarms.append({'code': 'weak4_beats', 'where': c['where'], 'text': '四弱者 %.0f%% 反超同档模板 %.0f%%' % (c['sum']['win'], up['sum']['win'])})
+    for d in DIFF:
+        for line in ['-'] + LINES:
+            fs = sorted(f for k, f, dd, ln in at if k == 'up' and dd == d and ln == line)
+            for a, b in zip(fs, fs[1:]):
+                x, y = at['up', a, d, line]['sum']['win'], at['up', b, d, line]['sum']['win']
+                if abs(x - y) > 10:
+                    alarms.append({'code': 'cliff', 'where': '%s %d→%d 层' % (CN[d], a, b), 'text': '上沿胜率 %.0f%%→%.0f%%，差超过 10 点' % (x, y)})
+    return out, alarms
+
+
+def judge_xinmo(rows):
+    """心魔 6 段三列：胜率差（心魔 − 同层守层者）、输率、超时率。D245：越往后越难，胜率差该一段比一段低"""
+    out, alarms, last = [], [], None
+    for c in sorted({r['passed'] for r in rows}):
+        rs = [r for r in rows if r['passed'] == c]
+        pct = lambda f: 100 * sum(map(f, rs)) / len(rs)
+        x = {'passed': c, 'n': len(rs), 'win': pct(lambda r: r['xinmo']['won']), 'guard': pct(lambda r: r['guardian']['won']),
+             'lost': pct(lambda r: r['xinmo']['lost']), 'timeout': pct(lambda r: r['xinmo']['to'])}
+        x['gap'] = x['win'] - x['guard']
+        if last and x['gap'] > last['gap']:
+            alarms.append({'code': 'xinmo_order', 'where': '心魔 %d→%d 层' % (last['passed'], c), 'text': '胜率差 %+.0f→%+.0f，后段反而更轻' % (last['gap'], x['gap'])})
+        out.append(x)
+        last = x
+    return out, alarms
+
+
+# ---------- 收数 ----------
+
+def gather(merged, spec):
+    """按场次表逐条核对收回来的数；缺条、坏条、场数不对、混版本都记进 errors，有 errors 就不出结论"""
+    errors, freeze, got = [], None, {}
+    by_job = {(v['seed'], v['each']['cell' if spec['mode'] != 'xinmo' else 'passed']): v for v in merged['jobs'].values()}
+    cells = spec['cells'] if spec['mode'] != 'xinmo' else [{'cell': str(c)} for c in spec['passed']]
+    for c in cells:
+        for sd in spec['seeds']:
+            tag = '种子 %d %s' % (sd, c['cell'])
+            v = by_job.get((sd, c['cell']))
+            docs = list(v['result'].values()) if v and v.get('ok') else []
+            if len(docs) != 1:
+                errors.append(tag + '：没出结果')
+                continue
+            d = docs[0]
+            want = spec['n'].get(c.get('kind'), 0) if spec['mode'] != 'xinmo' else spec['teams']
+            if len(d.get('rows', [])) != want:
+                errors.append(tag + '：%d 场，应有 %d 场' % (len(d.get('rows', [])), want))
+                continue
+            if d.get('errors') or d.get('missing'):
+                errors.append(tag + '：量的时候报错 %s' % (d.get('errors') or d['missing'])[:2])
+                continue
+            if spec['mode'] != 'xinmo':
+                if d.get('cell') != c['cell'] or d.get('seed') != sd:
+                    errors.append(tag + '：结果里写的是 %s 种子 %s' % (d.get('cell'), d.get('seed')))
+                    continue
+                if freeze not in (None, d['freeze']):
+                    errors.append(tag + '：代码或数据版本跟别的条不一样')
+                    continue
+                freeze = d['freeze']
+            got[sd, c['cell']] = d['rows']
+    return got, freeze, errors
+
+
+def report(spec, merged):
+    got, freeze, errors = gather(merged, spec)
+    out = ['# 调怪验场 %s（%s）' % (spec['name'], spec['mode']), '']
+    if errors:
+        out += ['**缺数或坏数 %d 条，不出结论。**' % len(errors), ''] + ['- ' + e for e in errors[:40]]
+        return '\n'.join(out) + '\n', {'errors': errors}, 2
+    if spec['mode'] == 'xinmo':
+        rows, alarms = judge_xinmo([r for v in got.values() for r in v])
+        out += ['| 通关层 | 场数 | 心魔胜率 | 守层者胜率 | 胜率差 | 输率 | 超时率 |', '|---:|---:|---:|---:|---:|---:|---:|']
+        out += ['| %d | %d | %.0f%% | %.0f%% | %+.0f | %.0f%% | %.0f%% |' % (r['passed'], r['n'], r['win'], r['guard'], r['gap'], r['lost'], r['timeout']) for r in rows]
+        failed = []
+    else:
+        cells = {}
+        for c in spec['cells']:
+            k = (c['kind'], c['f'], c['diff'], c['line'])
+            x = cells.setdefault(k, {**{a: b for a, b in c.items() if a != 'cell'}, 'seeds': defaultdict(list)})
+            for sd in spec['seeds']:
+                x['seeds'][sd] += got[sd, c['cell']]
+        rows, alarms = judge(list(cells.values()))
+        failed = [r for r in rows if r['verdict'] in ('不过线', '种子分歧', '场数不够')]
+        out += ['版本：建档 %s，我方伤害系数 %s，敌人生命系数 %s，代码 %s，数据 %s' % (freeze['kit'], freeze['K'], freeze['enemy_hp_pct'], freeze['code_md5'][:8], freeze['data_md5'][:8]),
+                '共 %d 格：过线 %d，没过 %d，只观测 %d；报警 %d 条。' % (len(rows), sum(r['verdict'] == '过线' for r in rows), len(failed), sum(r['verdict'] == '观测' for r in rows), len(alarms)), '',
+                '| 格 | 场数 | 胜率 | 胜场中位回合 | 逐种子（胜率/回合） | 超时 | 3 回合内全灭 | 结论 | 哪里没过 |', '|---|---:|---:|---:|---|---:|---:|---|---|']
+        for r in rows:
+            s, t = r['sum'], lambda v: '—' if v is None else '%g' % v
+            ub = '（95%% 上界 %.1f%%）' % upper95(s['wins'], s['n']) if r['kind'] == 'lo' and r['diff'] == 'zhengdao' else ''
+            out.append('| %s | %d | %.0f%%%s | %s | %s | %d | %d | %s | %s |' % (r['where'] + (' `%s`' % r['key'] if r.get('key') else ''), s['n'], s['win'], ub, t(s['turns']),
+                       '、'.join('%s: %.0f%%/%s' % (k, v['win'], t(v['turns'])) for k, v in r['per'].items()), s['timeout'], s['instant'], r['verdict'], '；'.join(r['bad'])))
+    out += ['', '## 报警', ''] + (['- **%s**：%s（%s）' % (a['where'], a['text'], a['code']) for a in alarms] or ['无'])
+    return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': []}, 1 if failed or alarms else 0
+
+
+def finish(name):
+    d = cloud.state_dir(name)
+    text, data, rc = report(json.loads((d / 'plan.json').read_text()), json.loads((d / 'merged.json').read_text()))
+    (d / 'report.md').write_text(text)
+    (d / 'report.json').write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    print(text)
+    print('写好 %s（.md、.json）' % (d / 'report'))
+    return rc
+
+
+# ---------- 命令 ----------
+
+def make_spec(a):
+    spec = {'mode': a.mode, 'name': getattr(a, 'name', '-'), 'seeds': cloud.parse_seeds(a.seeds)}
+    if a.mode == 'xinmo':
+        spec.update(passed=floors_of(a.floors) if a.floors else XINMO, teams=a.n or 3, diff=(a.diffs or 'jianxian'))
+        jobs = cloud.make_jobs(spec['seeds'], ['passed=' + ','.join(map(str, spec['passed']))],
+                               ['--passed={passed}', '--difficulty=' + spec['diff'], '--teams=%d' % spec['teams']])
+        return spec, XSCENE, jobs, len(jobs) * spec['teams'] * 2
+    cells = plan(a.mode, floors_of(a.floors) if a.floors else None, a.diffs.split(',') if a.diffs else None, a.kinds.split(',') if a.kinds else None, a.parts)
+    if not cells:
+        raise SystemExit('这个范围里一格都没有')
+    spec.update(cells=cells, n={k: a.n or (3 if k == 'en' else 10) for k in KIND})
+    jobs = []
+    for kind_n in sorted(set(spec['n'].values())):   # 场数写在参数里，按场数分两批排任务
+        cs = [c['cell'] for c in cells if spec['n'][c['kind']] == kind_n]
+        if cs:
+            jobs += [dict(j, id=j['id'] + 'n%d' % kind_n) for j in cloud.make_jobs(spec['seeds'], ['cell=' + ','.join(cs)], ['--cell={cell}', '--n=%d' % kind_n])]
+    return spec, SCENE, jobs, sum(spec['n'][c['kind']] for c in cells) * len(spec['seeds'])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    for cmd in ('run', 'local', 'plan'):
+        p = sub.add_parser(cmd)
+        p.add_argument('mode', choices=['pilot', 'matrix', 'knights', 'xinmo'])
+        if cmd != 'plan':
+            p.add_argument('--name', required=True)
+        p.add_argument('--floors', help='22,31-33；xinmo 模式是已通关层')
+        p.add_argument('--diffs')
+        p.add_argument('--kinds')
+        p.add_argument('--seeds', default='1-3')
+        p.add_argument('--n', type=int, help='每条几场（默认 10，狂暴 3；xinmo 是几支队，默认 3）')
+        p.add_argument('--parts', type=int, default=10, help='证道下沿每个种子分几条')
+        p.add_argument('--shards', type=int, default=12)
+        p.add_argument('--wait', type=int, default=540)
+        p.add_argument('--no-check', action='store_true', help='跳过本机对照（同一版本刚对过时）')
+    for cmd in ('wait', 'report'):
+        p = sub.add_parser(cmd)
+        p.add_argument('name')
+        p.add_argument('--wait', type=int, default=540)
+    a = ap.parse_args(argv)
+    if a.cmd == 'report':
+        return finish(a.name)
+    if a.cmd == 'wait':
+        rc = cloud.main(['wait', a.name, '--wait', str(a.wait)])
+        return finish(a.name) if rc in (0, 1) else rc
+    spec, scene, jobs, fights = make_spec(a)
+    print('%s：%d 条任务，%d 场' % (a.mode, len(jobs), fights))
+    if a.cmd == 'plan':
+        for c in spec.get('cells', [{'cell': 'xinmo_%d' % c} for c in spec.get('passed', [])]):
+            print(' ', c['cell'], c.get('tier', ''), c.get('key', ''))
+        return 0
+    d = cloud.state_dir(a.name)
+    if (d / 'state.json').exists() or (d / 'plan.json').exists():
+        raise SystemExit('%s 已经有了：接着等用 wait，重新量换个 --name' % a.name)
+    if a.cmd == 'local':
+        d.mkdir(parents=True)
+        (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
+        wrap = lambda cmd: [sys.executable, str(HERE / '占槽.py'), '--label', a.name, '--'] + cmd
+        done = cloud.run_jobs(jobs, 'res://' + scene, str(HERE / 'godot'), d / 'local', 1, 9000, wrap)
+        (d / 'merged.json').write_text(json.dumps({'jobs': {j['id']: {'seed': j['seed'], 'each': j['each'], **done[j['id']]} for j in jobs}}, ensure_ascii=False))
+        return finish(a.name)
+    # 任务表自己排（两种场数），其余全走 云端量数.py：推分支、先跑两条跟本机逐位对、收数、删分支和附件
+    make = cloud.make_jobs
+    cloud.make_jobs = lambda *_: jobs
+    try:
+        rc = cloud.main(['run', scene, '--name', a.name, '--seeds', a.seeds, '--shards', str(a.shards), '--wait', str(a.wait)] + (['--no-check'] if a.no_check else []))
+    finally:
+        cloud.make_jobs = make
+    if d.is_dir() and (d / 'state.json').exists():
+        (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
+    return finish(a.name) if rc in (0, 1) else rc
+
+
+if __name__ == '__main__':
+    sys.exit(main())

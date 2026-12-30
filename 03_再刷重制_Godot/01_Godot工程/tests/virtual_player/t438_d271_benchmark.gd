@@ -14,7 +14,10 @@ extends Node
 ## - C（炼狱 lianyu）：2 超强 2 强＋同级毕业装（养成 ~80%，100% req_level≥70，成套七印神话＋上品 2 槽优选词条＋熟练度80%＋秘籍80%＋种族5阶＋输出烙印75%）
 ## - D（证道 zhengdao）：2 超强 2 强＋助力超强拉满（95%+ 养成与优化词条，同级真印七印全套＋全 4 阶极品职责优选词条＋熟练度100%＋秘籍号卷满＋种族7阶＋输出烙印100%）
 ##
-## 成长神器对照（--artifact，对应 tianqi_data/gear_table.json artifact_cap：心钢10阶／狂妄10阶／头顶+300%）：
+## T992 起：直接跑本场景（t438_d271_benchmark.tscn）时，队伍和存档走进度标尺正式建档器（ladder_build.gd），模板 X＝寻常、A＝艰险 3 强 1 弱、B、C、D 同上档名，
+## 31 层不发七印神话，成长神器按标尺发（所以不能再给 --artifact）。下面那套配装只留给继承它的子类台子（旧数都按它量的）。
+##
+## 成长神器对照（--artifact，只有子类台子能用，对应 tianqi_data/gear_table.json artifact_cap：上限都读表）：
 ## - none：无成长神器基线（栏位 17 留空）
 ## - mid：三神器按职责中度刷高（1物理主C杰作无我6阶［若法系则头顶+150%］、另1输出头顶+150%、坦辅杰作利维坦6阶）
 ## - cap：三神器按职责刷满上限（1物理主C杰作无我10阶［若法系则头顶+300%］、另1输出头顶+300%、坦辅杰作利维坦10阶）
@@ -108,6 +111,7 @@ static func floor_level_cap(f: int) -> int:
 
 static func template_diff(tpl: String) -> String:
 	match tpl:
+		"X": return "xunchang"
 		"A": return "jianxian"
 		"B": return "jiusi"
 		"C": return "lianyu"
@@ -124,7 +128,27 @@ static func template_label(tpl: String) -> String:
 	return tpl
 
 
+## 本场景自己跑才用正式建档器；子类沿用旧配装，免得改动它们已经核过的数。只能 load：建档器 preload 了本文件
+func _ladder() -> GDScript:
+	return load("res://tests/virtual_player/ladder_build.gd") if (get_script() as Script).resource_path == "res://tests/virtual_player/t438_d271_benchmark.gd" else null
+
+
+func _ladder_teams(tpl: String, diff: String) -> Array:
+	var LB := _ladder()
+	var out := []
+	for i in teams_n:
+		var p: Dictionary = LB.pick_team(diff, base_seed + _tpl_offset(tpl) + i)
+		if p.is_empty():
+			return []
+		out.append({"field": p.team, "helper": p.helper, "roles": p.team.map(func(id): return TB.role_of(int(id)))})
+	return out
+
+
 func _run() -> void:
+	if _ladder() != null and artifact_mode != "none":
+		push_error("T438: 正式建档器按标尺发成长神器，不收 --artifact")
+		get_tree().quit(2)
+		return
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	# 魔冠账本定向到临时文件，严禁读写玩家真实存档目录
@@ -137,7 +161,7 @@ func _run() -> void:
 	for tpl in template_keys:
 		var diff := force_diff if force_diff != "" else template_diff(str(tpl))
 		var t_p0 := Time.get_ticks_msec()
-		var team_list := _pick_template_teams(str(tpl))
+		var team_list := _pick_template_teams(str(tpl)) if _ladder() == null else _ladder_teams(str(tpl), diff)
 		if verbose:
 			print("  [TIME] pick_teams=%dms" % [Time.get_ticks_msec() - t_p0])
 		if team_list.is_empty():
@@ -147,7 +171,7 @@ func _run() -> void:
 			return
 		var tpl_out := {
 			"template": str(tpl),
-			"label": template_label(str(tpl)),
+			"label": template_label(str(tpl)) if _ladder() == null else str(tpl),
 			"difficulty": diff,
 			"artifact_mode": artifact_mode,
 			"teams": team_list,
@@ -155,10 +179,10 @@ func _run() -> void:
 			"gear_summary": {},
 		}
 		print("=== T438 TEMPLATE %s (%s) diff=%s artifact=%s teams=%d ===" % [
-			str(tpl), template_label(str(tpl)), diff, artifact_mode, team_list.size()])
+			str(tpl), str(tpl_out.label), diff, artifact_mode, team_list.size()])
 		for f in floors:
 			var fi := int(f)
-			var lv := floor_level_cap(fi)
+			var lv: int = floor_level_cap(fi) if _ladder() == null else _ladder().cap_level(fi)
 			if fi <= 34:
 				var cases := []
 				var gear_samples := []
@@ -257,6 +281,7 @@ func _run() -> void:
 		"base_seed": base_seed,
 		"force_diff": force_diff,
 		"artifact_mode": artifact_mode,
+		"kit": _ladder().KIT if _ladder() != null else "t438_legacy",
 		"artifact_cap_table": XTianqiGear.table().get("artifact_cap", {}),
 		"seconds": (Time.get_ticks_msec() - t0) / 1000.0,
 		"templates": results,
@@ -483,6 +508,18 @@ static func _pick_one(list: Array, used: Dictionary, rng: RandomNumberGenerator)
 # ---- 2. 状态、严格 req_level 装备、神器成长构造 ----
 
 func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
+	var LB := _ladder()
+	if LB != null:
+		var b: Dictionary = LB.build(f, diff, diff, tinfo.field, int(tinfo.helper), sd, ln)
+		for m in b.report.missing:
+			push_error("T438: 建档缺 " + str(m))
+		var rows := []
+		for a in b.state.battle_members():
+			for it in a.equips:
+				if it is Dictionary and not it.is_empty() and not int(it.get("etypeId", 0)) in [13, 16, 17]:
+					rows.append({"req_level": int(str(it.get("meta", {}).get("req_level", "0")).strip_edges()), "grade": XQuality.grade(it),
+						"qiyin": it.has("qiyin"), "true_seal": bool(it.get("qiyin", {}).get("true_seal", false))})
+		return {"state": b.state, "gear_stats": _summarize_gear_rows(rows), "artifacts": b.report.actors.filter(func(r): return int(r.crown) > 0).map(func(r): return "crown:%d" % int(r.crown))}
 	return _build_d271_state(tpl, diff, tinfo, f, lv, ln, sd, {})
 
 
@@ -1082,9 +1119,9 @@ func _equip_fabao_mount_artifact(s: XState, a: XActor, tpl: String, role: String
 	if aslot < 0 or artifact_mode == "none" or (is_helper and tpl != "D"):
 		return ""
 	var cap_tbl: Dictionary = XTianqiGear.table().get("artifact_cap", {})
-	var cap_hs := int(cap_tbl.get("heartsteel_stage", 10))
-	var cap_hb := int(cap_tbl.get("hubris_stage", 10))
-	var cap_cr := float(cap_tbl.get("crown_bonus_pct", 300))
+	var cap_hs := int(cap_tbl.heartsteel_stage)
+	var cap_hb := int(cap_tbl.hubris_stage)
+	var cap_cr := float(cap_tbl.crown_bonus_pct)   # 表里没有就报错，不回退旧的 300
 
 	var stage_hs := 6 if artifact_mode in ["mid", "hh_mid"] else cap_hs
 	var stage_hb := 6 if artifact_mode in ["mid", "hh_mid"] else cap_hb
@@ -1274,6 +1311,11 @@ func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLog
 			return {"error": "prepare body 失败: " + ln, "won": false, "turns": 0, "deaths": 4, "falls_total": 0}
 		troop = int(XTianqiLine.data(ln).shell_troop)
 
+	return _fight_troop(s, troop, run_events, logic)
+
+
+## 开一场打到分出胜负（最多 max_turns 回合），调用前 seed 和特殊战的 prepare 都做好
+func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) -> Dictionary:
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
 	logic.end_turn_audit = hp_audit  # T538：四栏逐只记账（默认关）

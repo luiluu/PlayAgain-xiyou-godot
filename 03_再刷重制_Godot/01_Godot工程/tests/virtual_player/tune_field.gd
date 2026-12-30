@@ -1,0 +1,128 @@
+extends Node
+## 【cc·T992】调怪验场：一格（--cell）打 n 场，只出数字和英文键（云端收数会丢掉带中文的键和值）。由 07_开发环境/调怪验场.py 派，判线和报警都在那边。
+##   … res://tests/virtual_player/tune_field.tscn -- --cell=up_22_jianxian_-_0 --n=10 --seed=1 --out=<json>
+## cell＝种类_层_难度_线_分片：
+##   up 上沿｜lo 下沿（队不变、换低一档练度）｜w4 四弱者｜ca 30 层的队打 31 层守层者（层写 31）｜en 骑士狂暴（敌人血放大到打不死，看第几回合全灭）
+##   co 分栏：线那一段写 敌群.地图.进度（特殊战写 敌群.地图.进度.印记.是否首领 或 敌群.地图.进度.dragon）
+## 同一难度、同一种子、同一序号，up 和 lo 是同一支队。
+
+const LB := preload("res://tests/virtual_player/ladder_build.gd")
+const T438 := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
+const BL := preload("res://tests/virtual_player/base_line_mode.gd")
+const AT := preload("res://tests/virtual_player/t538_anchor_tools.gd")
+const LINES := ["war", "famine", "death", "plague"]
+
+var cell := ""
+var n := 10
+var seed_v := 1
+var out_path := ""
+var bench: Node   # 借 t438 的打法（守层者、鸿钧、骑士的开战准备和四栏掉血记账）
+
+
+func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "tune_field"):
+		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cell="):
+			cell = a.substr(7)
+		elif a.begins_with("--n="):
+			n = int(a.substr(4))
+		elif a.begins_with("--seed="):
+			seed_v = int(a.substr(7))
+		elif a.begins_with("--out="):
+			out_path = a.substr(6)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	XEnemy.force_roll = 100.0   # 守层者不按神话掷
+	var crown := OS.get_cache_dir().path_join("tune_crown_%d.json" % OS.get_process_id())
+	var prev := XDemonCrown.path_override
+	XDemonCrown.path_override = crown
+	bench = T438.new()
+	bench.hp_audit = true
+	var p := cell.split("_")
+	var kind := p[0]
+	var f := int(p[1])
+	var diff := p[2]
+	var rows := []
+	var errors := []
+	for i in n:
+		var idx := int(p[4]) * n + i
+		T438._reset_crown_file(crown)
+		var r := _one(kind, f, diff, p[3], idx, errors)
+		if r.is_empty():
+			break
+		rows.append(r)
+		print("TUNE %s seed=%d i=%d won=%d turns=%d" % [cell, seed_v, idx, r.won, r.turns])
+	T438._cleanup_crown(crown, prev)
+	XEnemy.force_roll = -1.0
+	bench.free()
+	var fh := FileAccess.open(out_path, FileAccess.WRITE)
+	fh.store_string(JSON.stringify({"cell": cell, "seed": seed_v, "n": n, "freeze": BL.new().freeze(LB.KIT), "rows": rows, "errors": errors}))
+	fh.close()
+	for e in errors:
+		print("TUNE_ERROR ", e)
+	print("TUNE_DONE")
+	get_tree().quit(0 if errors.is_empty() and rows.size() == n else 1)
+
+
+func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Array) -> Dictionary:
+	var sd := seed_v * 1000 + idx
+	var t := LB.pick_team(diff, sd, kind == "w4")
+	if t.is_empty():
+		errors.append("no_team")
+		return {}
+	var line: String = arg if LINES.has(arg) else LINES[idx % 4]
+	var b := LB.build(30 if kind == "ca" else f, diff, LB.lower(diff) if kind == "lo" else diff, t.team, t.helper, sd * 100 + f, line)
+	var s: XState = b.state
+	var rep: Dictionary = b.report
+	for m in rep.missing:
+		errors.append("missing:" + str(m))
+	if f == 31:   # D291：承接层不发七印、神话
+		for a in rep.actors:
+			if a.qiyin > 0 or a.myth > 0:
+				errors.append("f31_myth:%d" % a.id)
+	if kind == "ca":
+		s.set_variable(20, 31)
+	var target := LB.target_turns(diff)
+	bench.max_turns = target * 3   # 4.2：超时上限＝目标回合 × 3，到了算负、单列
+	bench.target_turns = target
+	var fs := sd * 100 + f
+	var enr := 0
+	var r := {}
+	match kind:
+		"co":
+			r = _column(s, arg.split("."), diff, fs)
+		"en":
+			var rule: Dictionary = XTianqiHorsemen.data().zhengdao[line]
+			enr = int(rule.get("enrage", rule.get("doom_every_from", 0)))   # 勇者没有狂暴，看死期每回合点名那一回合
+			bench.max_turns = enr + 12
+			XEnemy.measure_hp_mult = 1000.0
+			r = bench._fight_floor(s, f, line, fs)
+			XEnemy.measure_hp_mult = 1.0
+		_:
+			r = bench._fight_floor(s, f, line, fs)
+	if r.has("error"):
+		errors.append("prepare_failed")
+		return {}
+	var g: Dictionary = r.hp_audit.get("gate", {})
+	return {"i": idx, "team": t.team, "helper": t.helper, "line": line, "won": int(r.won), "lost": int(r.lost), "timeout": int(r.timeout), "aborted": int(bool(r.aborted)),
+		"turns": r.turns, "deaths": r.deaths, "falls": r.falls_total, "ehp": r.enemy_hp0, "left": r.enemy_hp_left_pct, "php": r.party_hp0,
+		"half": {AT.REPORT: 1, AT.WAIT50: 2}.get(g.get("verdict", ""), 0), "phi": g.get("known", 0.0), "audit_bad": int(r.hp_audit.get("recon_bad", 0)),
+		"fallback": rep.fallback, "empty": rep.empty, "scrolls": rep.scrolls, "enrage": enr}
+
+
+## 分栏（杂兵～深渊、七印、龙）：照战斗入口.py 给的敌群、地图、进度开
+func _column(s: XState, a: PackedStringArray, diff: String, fs: int) -> Dictionary:
+	XState._become_current(s)
+	s.map_id = int(a[1])
+	s.set_variable(20, int(a[2]))
+	seed(fs + 55555)
+	if a.size() > 4:
+		if not XTianqiQiyinRule.prepare(a[3], a[4] == "1", {}):
+			return {"error": "qiyin"}
+	elif a.size() > 3:
+		XTianqiQiyinDragonRun.prepare(diff)
+	return bench._fight_troop(s, int(a[0]), true, T438.VPLogic.new())
