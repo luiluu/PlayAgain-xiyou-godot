@@ -64,8 +64,11 @@ func _ready() -> void:
 
 
 # ---- 数据 ----
-## Scene_EquipInlayBook.create 的 _WIdlist／_AIdlist：按配方编号，有武器／防具模板的分别列入
+## Scene_EquipInlayBook.create 的 _WIdlist／_AIdlist：按配方编号，有武器／防具模板的分别列入；
+## 启封档直接读 XTianqiRunewords.book_recipes()（36 条实际生效配方，不另抄表）
 static func recipes() -> Array:
+	if XTianqiRunewords.on():
+		return XTianqiRunewords.book_recipes()
 	var out := [[], []]
 	for r in XDB.table("Runewords"):
 		if not r is Dictionary:
@@ -136,6 +139,8 @@ static func status_ops(r: Dictionary, kind: int) -> Array:
 	var ops := []
 	if r.is_empty():
 		return ops
+	if XTianqiRunewords.on() and bool(r.get("_rw_active", false)):
+		return _tianqi_status_ops(r, kind)
 	var weapon := kind == 0
 	var tpl_id := int(r.get("weapon" if weapon else "armor", 0))
 	var x := 0.0
@@ -202,6 +207,55 @@ static func status_ops(r: Dictionary, kind: int) -> Array:
 		nx += COL2 / 2.0
 	if XTianqiBase.on():   # T164 光耀度（D190b）：数字是光耀 100% 时的效果，只加一行说明；期四关着不画
 		ops.append(["t", XTianqiGemPower.NOTE, x, LH * 18, 600.0, LH, "left", 20, XUI.DIM])
+	return ops
+
+
+## 启封档镶嵌图鉴状态窗（T1010）：直接读 XTianqiRunewords 真源（档位、效果、部位、顺序、生效规则），不画原版八项固定属性
+static func _tianqi_status_ops(r: Dictionary, kind: int) -> Array:
+	var ops := []
+	var head := "武器" if kind == 0 else "防具"
+	var x := 0.0
+	var y := 0.0
+	ops.append(_t(XTianqiRunewords.tier_label(r), x, y, CW, XUI.SYSTEM))
+	y += LH
+	ops.append(_t(head + "镶嵌效果:", x, y, COLW))
+	y += LH
+	var lh_ex := XUI.FONT_SIZE + 8.0
+	for text in XTianqiRunewords.effect_lines(r):
+		var line_ops := text_ex_ops("  " + str(text), x, y)
+		ops += line_ops
+		var max_y := y
+		for o in line_ops:
+			max_y = maxf(max_y, float(o[3]))
+		y = max_y + lh_ex
+	y = maxf(y + LH * 0.5, LH * 9.0)
+	ops.append(_t("需求" + head + "镶嵌类型:", x, y, COLW))
+	y += LH
+	var nx := _w("  ") + x
+	for n in XTianqiRunewords.slot_types(r):
+		var s := str(n)
+		var sw := _w(s + "  ")
+		if nx > _w("  ") + x and nx + sw > CW:
+			nx = _w("  ") + x
+			y += LH
+		ops.append(_t(s, nx, y, COLW))
+		nx += sw
+	y += LH * 2.0
+	var mats: Array = r.get("materials", [])
+	if not mats.is_empty():
+		ops.append(_t("镶嵌顺序（从左到右）：", x, y, COLW))
+		y += LH
+	nx = _w("  ") + x
+	for i in mats.size():
+		if i == 4 or i == 8 or i == 12:
+			nx -= COL2 / 2.0 * 4.0
+			y += LH
+		var item := XDB.rec("Items", int(mats[i]))
+		if not item.is_empty():
+			ops.append(["i", int(item.get("iconIndex", 0)), nx + 2.0, y + 2.0])
+			ops.append(_t(str(item.get("name", "")), nx + 36.0, y, COLW - 36.0, XQuality.list_color(item)))
+		nx += COL2 / 2.0
+	ops.append(["t", XTianqiRunewords.BOOK_NOTE, x, LH * 18, CW, LH, "left", 20, XUI.DIM])
 	return ops
 
 

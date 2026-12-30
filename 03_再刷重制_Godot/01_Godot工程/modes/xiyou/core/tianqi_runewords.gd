@@ -20,6 +20,7 @@ static var WIRE_DEBUFF_SHIELD := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
 const ZHENQI_SLOT_KEY := "runeword_slot"
+const BOOK_NOTE := "每人同时仅生效一条符文之语，默认取靠前栏位；符石单独镶嵌不加属性。"
 
 static var _data := {}
 static var _load_failed := false
@@ -134,6 +135,74 @@ static func recipe_by_name(name: String) -> Dictionary:
 static func all_recipes() -> Array:
 	table()
 	return (_by_slot["weapon"] as Array) + (_by_slot["armor"] as Array)
+
+
+## 镶嵌图鉴用（T1010）：直接读启封实际生效的 36 条配方（[武器 21 条, 防具 15 条]），不另抄表
+static func book_recipes() -> Array:
+	if not on():
+		return [[], []]
+	table()
+	return [(_by_slot["weapon"] as Array).duplicate(), (_by_slot["armor"] as Array).duplicate()]
+
+
+## 镶嵌图鉴用：可镶嵌部位文字（与 _valid_gear_for_slot 同一真源：武器不限小类，防具读 armor_etypes）
+static func slot_types(rec: Dictionary) -> Array:
+	if not on():
+		return []
+	table()
+	if str(rec.get("slot", "")) == "weapon":
+		return ["任意武器"]
+	var names: Array = XDB.system().get("equipTypes", [])
+	var out := []
+	for et in _armor_etypes:
+		if et >= 0 and et < names.size() and str(names[et]) != "":
+			out.append(str(names[et]))
+	return out
+
+
+## 镶嵌图鉴用：档位与颗数标签（与 tiers 配置同一真源）
+static func tier_label(rec: Dictionary) -> String:
+	if not on():
+		return ""
+	var tr := int(rec.get("tier", 1))
+	return "第 %d 层起 · %d 颗" % [unlock_floor(tr), (rec.get("materials", []) as Array).size()]
+
+
+## 镶嵌图鉴用：数段文字（与 attack_mult／heal_mult／guard_mult／shield_mult／debuff_rate_add 同一真源）
+static func stat_line(rec: Dictionary) -> String:
+	if not on():
+		return ""
+	var sk := str(rec.get("stat_kind", "none"))
+	var pct := int(rec.get("pct", 0))
+	if sk == "" or sk == "none" or pct <= 0:
+		return ""
+	var kdef = table().get("stat_kinds", {}).get(sk, {})
+	var mode := str(kdef.get("mode", "")) if kdef is Dictionary else ""
+	var nm := stat_kind_name(sk)
+	if nm == "":
+		return ""
+	if mode == "guard":
+		return "%s −%d%%" % [nm, pct]
+	if mode == "damage":
+		return ("%s +%d%%" if nm.ends_with("伤害") else "%s伤害 +%d%%") % [nm, pct]
+	return "%s +%d%%" % [nm, pct]
+
+
+## 镶嵌图鉴用：完整效果行（数段＋招牌＋全队同名不叠）
+static func effect_lines(rec: Dictionary) -> Array:
+	if not on():
+		return []
+	var out := []
+	var sl := stat_line(rec)
+	if sl != "":
+		out.append(sl)
+	var sname := str(rec.get("signature_name", ""))
+	var sdesc := str(rec.get("signature_desc", ""))
+	if sname != "" or sdesc != "":
+		out.append("招牌·%s：%s" % [sname, sdesc] if sname != "" else sdesc)
+	if bool(rec.get("team_unique", false)):
+		out.append("全队同名不叠。")
+	return out
 
 
 static func unlock_floor(tier: int) -> int:

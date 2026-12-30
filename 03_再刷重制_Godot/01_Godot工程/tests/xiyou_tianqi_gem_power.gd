@@ -86,7 +86,10 @@ func _run() -> void:
 	var detail_off := XHelpCard.detail_rows(g, 300.0)
 	var socket_off := XGearDetail.socket_rows(g)
 	_check("off_gem_base_zero", XTianqiGear.gem_base(g) == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var saved_rw_0 := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
 	var book_off := XInlayBook.status_ops(XInlayBook.recipes()[0][0], 0)
+	XTianqiRunewords.ENABLED = saved_rw_0
 	_check("off_book_no_note", not JSON.stringify(book_off).contains("光耀"))
 
 	# ---- 开着 ----
@@ -218,8 +221,12 @@ func _run() -> void:
 	var rw_gems := XTianqiGemPower.gems(rwg)
 	var rw_lines := XTianqiGemPower.gem_lines(rwg, rw_base, "符文之语")
 	_check("runeword_gem_row", rw_gems.any(func(x): return x.name == "符文之语") and not rw_lines.is_empty() and str(rw_lines[0]).begins_with("符文之语"), [rw_gems, rw_lines])
+	# 启封符文之语开启时（T1010）：图鉴读 36 条启封配方，无原版八项固定属性，不画光耀说明行、画启封生效规则
 	XTianqiRunewords.ENABLED = saved_rw_on
-	# 镶嵌图鉴：只多一行说明
+	var tq_book := XInlayBook.status_ops(XInlayBook.recipes()[0][0], 0)
+	_check("tq_book_uses_rw_note_no_gem_power", JSON.stringify(tq_book).contains(XTianqiRunewords.BOOK_NOTE) and not JSON.stringify(tq_book).contains("光耀"))
+	# 镶嵌图鉴（原版符文之语路径，关 2K 开关）：只多一行光耀说明、八项按 80 级换算比显示
+	XTianqiRunewords.ENABLED = false
 	var rec: Dictionary = XInlayBook.recipes()[0][0]
 	var book_on := XInlayBook.status_ops(rec, 0)
 	_check("book_note_added", book_on.size() == book_off.size() + 1 and JSON.stringify(book_on).contains(XTianqiGemPower.NOTE))
@@ -231,6 +238,7 @@ func _run() -> void:
 	XTianqiGear.CAP_80 = false
 	_check("book_numbers_cap_off_same", JSON.stringify(XInlayBook.status_ops(rec, 0).slice(0, book_off.size())) == JSON.stringify(book_off))
 	XTianqiGear.CAP_80 = true
+	XTianqiRunewords.ENABLED = saved_rw_on
 	# D190：光耀度口径——80 级＝100%、超 80 不超 100%、0 级约 23～32%
 	var lv := none.duplicate(true)
 	lv["instanceId"] = "t164_lv"

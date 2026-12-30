@@ -7882,6 +7882,8 @@ def runewords_rules(t: dict, rw_db: list = None) -> list:
         check(f'{p}.signature 唯一非空串', isinstance(sig, str) and sig != '' and sig not in seen_sig, sig)
         if isinstance(sig, str):
             seen_sig.add(sig)
+        check(f'{p}.signature_name 非空串', isinstance(r.get('signature_name'), str) and r.get('signature_name') != '', r.get('signature_name'))
+        check(f'{p}.signature_desc 非空串', isinstance(r.get('signature_desc'), str) and r.get('signature_desc') != '', r.get('signature_desc'))
         check(f'{p}.tier 为 1/2/3', _is_int(tr) and tr in (1, 2, 3), tr)
         if _is_int(tr) and tr in tier_cnt:
             tier_cnt[tr] += 1
