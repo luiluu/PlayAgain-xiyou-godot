@@ -251,6 +251,8 @@ var zq_trial_loot := false
 var zq_weapon_trial := false
 ## 异化敌人（XAlienBattle，原版 _alienEnemy）：{variant, boss, shieldGranted, mirrorRound, mirrorCharged, plagueRound, drainRound}
 var alien := {}
+## T996（D569）：启封开场压制 buff 折算表分量（西游档恒空；敌人统一线写过最终值的跳过）
+var opening_fold := {}
 
 ## EliteEnemy 的 paramBase（不含难度倍率 Vitsuno paramRate）
 func param_base_raw(i: int) -> float:
@@ -280,8 +282,13 @@ static var measure_hp_mult := 1.0
 func param(i: int) -> float:
 	if i == 0:
 		var v := XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		var fm0 := XTianqiOpeningFold.param_mult(self, 0)
+		if fm0 != 1.0:
+			v = maxf(1.0, floorf(v * fm0))
 		return v if measure_hp_mult == 1.0 else roundf(v * measure_hp_mult)
-	return _param_raw(i)
+	var raw := _param_raw(i)
+	var fm := XTianqiOpeningFold.param_mult(self, i)
+	return raw if fm == 1.0 else maxf(1.0, roundf(raw * fm))
 
 
 ## T501 R2：敌人生命统一折算之前的最大生命。按绝对目标值重标血量（目标÷当前 mhp）的地方读它，免得把 40% 又约回去

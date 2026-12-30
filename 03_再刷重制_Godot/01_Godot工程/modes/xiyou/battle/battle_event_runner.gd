@@ -46,6 +46,10 @@ func _execute(c: Dictionary):
 		var r = _domain_off(c)
 		if r != null:
 			return r
+	if logic != null:
+		var fold_r = XTianqiOpeningFold.intercept(logic, c)
+		if fold_r != null:
+			return fold_r
 	if COVER == null:
 		return super._execute(c)
 	var where := _cover_where()

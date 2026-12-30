@@ -8907,7 +8907,43 @@ CHECKS = [
                                              + actor_names_leftover_rules(t, _load_opt('skill_rework.json')))),
     ('placeholders', check_placeholders),
     ('boss_list', check_boss_list),
+    ('opening_fold_table', lambda _args: _run_table('opening_fold_table.json', opening_fold_table_rules)),
 ]
+
+
+def opening_fold_table_rules(table: dict) -> list:
+    bad = []
+    if not isinstance(table.get('entries'), list) or not table['entries']:
+        return ['entries 必须是非空数组']
+    if not isinstance(table.get('unified_line_rule'), str) or '1460' not in table['unified_line_rule']:
+        bad.append('unified_line_rule 必须写明敌人统一线不许再乘本表且不许再算 1460')
+    exempt = set(table.get('exempt_troops', []))
+    if not ({270, 826} <= exempt):
+        bad.append('exempt_troops 必须包含 270（秃头男）与 826（木桩）')
+    seen = set()
+    for i, row in enumerate(table['entries']):
+        if not isinstance(row, dict):
+            bad.append('entries[%d] 不是对象' % i)
+            continue
+        tid, eid = row.get('troop_id'), row.get('enemy_id')
+        if not isinstance(tid, int) or not isinstance(eid, int) or tid <= 0 or eid <= 0:
+            bad.append('entries[%d] troop_id/enemy_id 须为正整数' % i)
+            continue
+        if tid in exempt:
+            bad.append('entries[%d] 含豁免敌群 %d' % (i, tid))
+        key = (tid, eid)
+        if key in seen:
+            bad.append('entries[%d] 重复 (%d,%d)' % (i, tid, eid))
+        seen.add(key)
+        for f in ('hp_mult', 'atk_mult', 'def_mult', 'agi_mult'):
+            v = row.get(f)
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0 or v > 10:
+                bad.append('entries[%d].%s 越界：%r' % (i, f, v))
+        if not isinstance(row.get('sources'), list) or not row['sources']:
+            bad.append('entries[%d].sources 必须非空' % i)
+        if not isinstance(row.get('parts'), dict) or not row['parts']:
+            bad.append('entries[%d].parts 必须非空' % i)
+    return bad
 
 
 def main(argv=None) -> int:

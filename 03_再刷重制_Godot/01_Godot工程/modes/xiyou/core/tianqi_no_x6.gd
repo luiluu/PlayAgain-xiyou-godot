@@ -101,6 +101,7 @@ static func heal_scale(e, with_k := false) -> float:
 	var k := enemy_unit()
 	if with_k and GUARDIAN_HEAL:
 		k *= float(en.get_meta(META_HP_K, 1.0))
+	k *= XTianqiOpeningFold.hp_dr_mult(en)  # T996：减伤状态拆成敌人翻倍生命后，绝对回血按血条比例同缩
 	return k
 
 

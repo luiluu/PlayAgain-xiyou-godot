@@ -257,6 +257,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiMoney.battle_setup(self, s)  # 天启篇天平「麦」：本层每场开战全队回满
 	XTianqiQiyinRule.setup(self, s)  # 天启篇七印祭坛里副本（prepare 过才开）：重标能力值、本印规则
 	XGuardianRework.setup(self, s)  # 守层者重算（O-402）：天启篇守层者、鸿钧、七印里副本的血量按层重标（在重标能力值之后）
+	XTianqiOpeningFold.apply_troop(self)  # T996（D569）：启封去开场压制类 buff 后按折算表叠进敌人属性（西游档／豁免敌群／统一线最终值跳过）
 	XTianqiQiyinDragonRun.setup_rules(self)  # 天启篇七首之龙：七段揭印的规则记录（在里副本规则之后，免得被它清掉）
 	XTianqiBrand.battle_setup(self, s)  # 天启篇烙印（开关关着只清标记）：认特殊战／首领战、合成战斗键、档位、生熟（整场不变）
 	XEnemyBook.bind_battle(s, enemies)

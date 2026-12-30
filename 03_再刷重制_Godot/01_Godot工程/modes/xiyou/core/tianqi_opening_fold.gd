@@ -1,0 +1,108 @@
+class_name XTianqiOpeningFold
+extends RefCounted
+## 【小A·T996】启封去掉开场压制类 buff，折进怪物属性（D569）。
+## 只对天启篇（XTianqi.active）生效，西游档零改动；270 秃头男（D436）与 826 木桩豁免。
+## 敌人统一线（T994）写过最终值的怪（meta tq_enemy_line_final）不许再乘本表，也不再按 dr_states/addon_states 算 1460。
+
+const PATH := "res://modes/xiyou/tianqi_data/opening_fold_table.json"
+const EXEMPT_TROOPS := [270, 826]
+const META_UNIFIED_FINAL := "tq_enemy_line_final"
+
+## 独立可回退开关（一类一个开关；false＝回退为原版开场 buff 且不乘折算表）
+static var E1_1460_OFF := true
+
+static var _cache: Dictionary = {}
+static var _by_key: Dictionary = {}
+
+
+static func clear_cache() -> void:
+	_cache.clear()
+	_by_key.clear()
+
+
+static func data() -> Dictionary:
+	if _cache.is_empty():
+		if XDataFile.missing(PATH):
+			return {}
+		var f := FileAccess.open(PATH, FileAccess.READ)
+		if f == null:
+			push_error("XTianqiOpeningFold: 读不到 " + PATH)
+			return {}
+		var parsed = JSON.parse_string(f.get_as_text())
+		if parsed is Dictionary:
+			_cache = parsed
+			for row in _cache.get("entries", []):
+				if row is Dictionary:
+					_by_key["%d:%d" % [int(row.get("troop_id", 0)), int(row.get("enemy_id", 0))]] = row
+	return _cache
+
+
+static func _enabled_part(key: String) -> bool:
+	match key:
+		"E1": return E1_1460_OFF
+	return false
+
+
+static func apply_troop(logic) -> void:
+	if logic == null or logic.state == null or not XTianqi.active(logic.state):
+		return
+	var tid := int(logic.troop_id)
+	if EXEMPT_TROOPS.has(tid):
+		return
+	data()
+	for e in logic.enemies:
+		if not (e is XEnemy) or not e.horseman.is_empty() or e.has_meta(META_UNIFIED_FINAL):
+			continue
+		var row = _by_key.get("%d:%d" % [tid, int(e.enemy_id)])
+		if row is Dictionary and row.get("parts") is Dictionary:
+			e.opening_fold = (row.parts as Dictionary).duplicate(true)
+			e.param_mark_dirty()
+			e.recover_all()
+
+
+static func param_mult(e: XEnemy, i: int) -> float:
+	if e == null or e.opening_fold.is_empty() or e.has_meta(META_UNIFIED_FINAL):
+		return 1.0
+	if XState.current == null or not XTianqi.active(XState.current):
+		return 1.0
+	var field := ""
+	match i:
+		0: field = "hp"
+		2, 4: field = "atk"
+		3, 5: field = "def"
+		6: field = "agi"
+		_: return 1.0
+	var m := 1.0
+	for k in e.opening_fold:
+		if _enabled_part(str(k)):
+			m *= float((e.opening_fold[k] as Dictionary).get(field, 1.0))
+	return m
+
+
+## 仅因减伤状态拆除而折进生命的倍率（供敌人绝对回血按血条比例同缩，不含进攻/增伤折算）
+static func hp_dr_mult(e: XEnemy) -> float:
+	if e == null or e.opening_fold.is_empty() or e.has_meta(META_UNIFIED_FINAL):
+		return 1.0
+	if XState.current == null or not XTianqi.active(XState.current):
+		return 1.0
+	var m := 1.0
+	for k in e.opening_fold:
+		if _enabled_part(str(k)):
+			m *= float((e.opening_fold[k] as Dictionary).get("hp_dr", 1.0))
+	return m
+
+
+## 战斗事件拦截（XBattleEventRunner._execute）：返回 true 表示跳过本条指令，返回 null 表示照常执行
+static func intercept(logic, c: Dictionary):
+	if logic == null or logic.state == null or not XTianqi.active(logic.state):
+		return null
+	if EXEMPT_TROOPS.has(int(logic.troop_id)):
+		return null
+	var code := int(c.get("code", 0))
+	var p: Array = c.get("parameters", [])
+	if E1_1460_OFF:
+		if code == 339 and p.size() >= 3 and int(p[0]) == 0 and int(p[2]) == 8111:
+			return true
+		if code == 333 and p.size() >= 3 and int(p[1]) == 0 and int(p[2]) == 1460:
+			return true
+	return null
