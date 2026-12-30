@@ -104,9 +104,11 @@ def _real_reason(r):
     if int(r.get('last_troop', 0)) > 0:
         parts.append('敌群%d' % int(r['last_troop']))
     if int(r.get('dealt_pct', -1)) >= 0:
-        parts.append('打掉%d%%' % int(r['dealt_pct']))
+        parts.append('回合末净打掉%d%%' % int(r['dealt_pct']))
     if int(r.get('peak_pct', -1)) >= 0:
-        parts.append('峰值%d%%' % int(r['peak_pct']))
+        parts.append('累计最多%d%%' % int(r['peak_pct']))
+    if int(r.get('turn_peak_pct', -1)) >= 0:
+        parts.append('单回合最多%d%%' % int(r['turn_peak_pct']))
     return '%s（%s）' % (base, '，'.join(parts)) if parts else base
 
 
@@ -116,14 +118,15 @@ def table_real(walks):
         cap = SUPER_CAPS.get(diff, 99)
         head = '%s·%s（种子 %s，真打）' % (LINES.get(w.get('line', ''), w.get('line', '')), LEVELS.get(diff, diff), w.get('seed', '?'))
         print('### ' + head)
-        print('| 层 | 胜负 | 回合（胜／末） | 重打（刷级／副本） | 当时练度 | 卡住／未过原因 |')
+        print('| 层 | 胜负 | 回合（胜／末） | 重打（真打/缓存｜刷级/副本） | 当时练度 | 卡住／未过原因 |')
         print('| --- | --- | --- | --- | --- | --- |')
         illegal_rows = []
         for r in w.get('rows', []):
             oc = str(r.get('outcome', 'stop'))
             tw, tl = int(r.get('turns_win', 0)), int(r.get('turns_last', 0))
             t_str = '%s／%s' % (str(tw) if tw > 0 else '—', str(tl) if tl > 0 else '—')
-            retry_str = '%d 次（刷%d／副%d）' % (int(r.get('retries', 0)), int(r.get('grind', 0)), int(r.get('dungeon', 0)))
+            sr, sc = int(r.get('sample_real', 0)), int(r.get('sample_cached', 0))
+            retry_str = '%d 次（真%d/缓%d｜刷%d/副%d）' % (int(r.get('retries', 0)), sr, sc, int(r.get('grind', 0)), int(r.get('dungeon', 0)))
             b = r.get('build', {}) or {}
             if int(b.get('supers', 0)) > cap or (diff != 'zhengdao' and int(b.get('helper_super', 0)) > 0):
                 illegal_rows.append(int(r.get('floor', 0)))
@@ -135,13 +138,15 @@ def table_real(walks):
             '是' if w.get('cleared') else '否',
             BLOCK_CN.get(str(w.get('block_code', '')), str(w.get('stop_code', '')) or '—'),
             float(w.get('sec', 0.0))))
+        print('- 试打统计：真打 %d 次，读缓存 %d 次' % (int(w.get('sample_real_runs', 0)), int(w.get('sample_cache_hits', 0))))
         print('- 阵容合法性（本档超强上限 %d）：%s' % (cap, '全部合法' if not illegal_rows else '违规层 %s' % illegal_rows))
         if gs:
-            print('- 养成动作：换装%d 强化%d 技%d 修%d 浸%d 符%d 珠%d 印%d 卷%d 秘%d 道%d 渊%d 喂%d 进%d 整%d' % (
+            print('- 养成动作：换装%d 强化%d 技%d 修%d 浸%d 符%d 珠%d 印%d 卷%d 秘%d 道%d 渊刷%d/渊抽%d 喂%d 进%d 整%d' % (
                 int(gs.get('equip_changes', 0)), int(gs.get('upgrades', 0)), int(gs.get('skill_ups', 0)),
                 int(gs.get('trains', 0)), int(gs.get('jinran_ups', 0)), int(gs.get('rw_crafts', 0)),
                 int(gs.get('orb_ops', 0)), int(gs.get('qiyin_ops', 0)), int(gs.get('trumpets', 0)),
-                int(gs.get('secret_ops', 0)), int(gs.get('daofa_ops', 0)), int(gs.get('abyss_ops', 0)),
+                int(gs.get('secret_ops', 0)), int(gs.get('daofa_ops', 0)),
+                int(gs.get('abyss_runs', 0)), int(gs.get('abyss_ops', 0)),
                 int(gs.get('fabao_feeds', 0)), int(gs.get('advances', 0)), int(gs.get('formations', 0))))
         for i in w.get('issues', []):
             print('- 第 %d 层【%s】%s（地图 %s）' % (int(i['floor']), KINDS[int(i['code'])], i.get('what') or i.get('ref'), i.get('map')))
@@ -174,8 +179,8 @@ def verify_clean(files):
     spec = importlib.util.spec_from_file_location('cloud_bench', HERE / '云端量数.py')
     cb = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cb)
-    req_top = ['line', 'difficulty', 'seed', 'real', 'floor', 'cleared_floor', 'stop_code', 'block_code', 'sec', 'growth_stats', 'rows', 'issues', 'cleared']
-    req_row = ['floor', 'end_code', 'outcome', 'block_code', 'turns_win', 'turns_last', 'retries', 'grind', 'dungeon', 'build']
+    req_top = ['line', 'difficulty', 'seed', 'real', 'floor', 'cleared_floor', 'stop_code', 'block_code', 'sec', 'sample_real_runs', 'sample_cache_hits', 'growth_stats', 'rows', 'issues', 'cleared']
+    req_row = ['floor', 'end_code', 'outcome', 'block_code', 'turns_win', 'turns_last', 'retries', 'sample_real', 'sample_cached', 'grind', 'dungeon', 'build']
     bad = 0
     for fp in files:
         p = Path(fp)

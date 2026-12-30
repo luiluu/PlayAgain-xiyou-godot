@@ -464,6 +464,94 @@ func _check_t995_growth_and_rules() -> void:
 		super_id > 0 and front_supers == 0 and not helper_is_super and ok_lineup and draw_pick == 1,
 		[super_id, s.battle_slots.slice(0, 5), front_supers, helper_is_super, ok_lineup, draw_pick])
 
+	# 13. T995 P1-2：试打缓存反映真实强弱——输后未变强命中缓存，不改等级和装备件数仅修炼/强化变强后必重新真打
+	var s_p12 := XTianqi.start_new_game(3, "xunchang", lineup)
+	XTianqi.take_pending()
+	for id_p12 in lineup:
+		XTianqi._joining = true
+		s_p12.add_actor(int(id_p12))
+		XTianqi._joining = false
+	s_p12.map_id = XTianqi.HALL_MAP
+	s_p12.flags.tianqi["line"] = "famine"
+	XState._become_current(s_p12)
+	s_p12.set_variable(20, 17)
+	for m_p12 in s_p12.battle_members():
+		m_p12.change_level(10)
+		m_p12.param_refresh()
+	var ff_p12 := preload("res://tests/virtual_player/vp_fastforward.gd").new(null, RandomNumberGenerator.new())
+	var p12_w1 := ff_p12.sample(s_p12, 173)
+	var p12_r1 := ff_p12.sample_real_runs
+	var p12_c1 := ff_p12.sample_cache_hits
+	var p12_cached1 := bool(ff_p12.last_sample.get("cached", true))
+	var p12_has_turn_peak := ff_p12.last_sample.has("turn_peak_pct") and ff_p12.last_sample.has("peak_pct")
+	# 未变强再问：应命中缓存
+	ff_p12.sample(s_p12, 173)
+	var p12_r2 := ff_p12.sample_real_runs
+	var p12_c2 := ff_p12.sample_cache_hits
+	var p12_cached2 := bool(ff_p12.last_sample.get("cached", false))
+	# 不改等级与装备件数，仅给修炼升级：必须重打，real_runs + 1、cached == false
+	s_p12.gold = 999999
+	var tr_p12: Array = VP_GROWTH.train(s_p12)
+	ff_p12.sample(s_p12, 173)
+	var p12_r3 := ff_p12.sample_real_runs
+	var p12_c3 := ff_p12.sample_cache_hits
+	var p12_cached3 := bool(ff_p12.last_sample.get("cached", true))
+	XState._become_current(s)
+	_check("t995_sample_cache_invalidates_on_growth",
+		not p12_w1 and p12_r1 == 1 and p12_c1 == 0 and not p12_cached1 and p12_has_turn_peak
+		and p12_r2 == 1 and p12_c2 == 1 and p12_cached2
+		and not tr_p12.is_empty() and p12_r3 == 2 and p12_c3 == 1 and not p12_cached3,
+		[p12_w1, p12_r1, p12_c1, p12_cached1, p12_r2, p12_c2, p12_cached2, tr_p12.size(), p12_r3, p12_c3, p12_cached3])
+
+	# 14. T995 P2-3：强化石跳过符石并为符文之语留孔——满包普通强化石＋符石先跑 upgrade_gear，再跑 runewords 必真做成一条
+	s.set_variable(20, 10)
+	var a_p23: XActor = s.battle_members()[0]
+	var fit_wid_p23 := 1
+	for wr in XDB.table("Weapons"):
+		if wr is Dictionary and int(wr.get("id", 0)) > 0:
+			var cand := XGear.template("weapon", int(wr.id))
+			if XEquipment.fits(a_p23, 0, cand) and not XEquipment.is_exclusive(cand):
+				fit_wid_p23 = int(wr.id)
+				break
+	var rw_eq_p23 := XGear.template("weapon", fit_wid_p23)
+	rw_eq_p23["instanceId"] = "xg:t995_p23_rw"
+	rw_eq_p23["upgradeSlots"] = 6
+	rw_eq_p23["originalUpgradeSlots"] = 6
+	rw_eq_p23["upgrades"] = []
+	rw_eq_p23["runewords"] = []
+	for m_clr in s.battle_members():
+		for sl_clr in m_clr.equips.size():
+			if m_clr.equips[sl_clr] is Dictionary:
+				m_clr.equips[sl_clr] = null
+	s.gear.append(rw_eq_p23)
+	XEquipment.change(s, a_p23, 0, rw_eq_p23)
+	var rec_p23: Dictionary = XTianqiRunewords.recipe_by_id(3)  # 3 致密（tier 1，3 颗符石，6 层起）
+	var mats_p23: Array = rec_p23.get("materials", [])
+	for mid in mats_p23:
+		s.gain_item(int(mid), 1)
+	var plain_stone := 258  # 劣质磨刀石（非符石强化石）
+	s.gain_item(plain_stone, 10)
+	VP_GROWTH.upgrade_gear(s)
+	var slots_after_up := int(rw_eq_p23.get("upgradeSlots", 0))
+	var stones_kept := true
+	for mid in mats_p23:
+		if s.item_count(int(mid)) < 1:
+			stones_kept = false
+	var rw_p23_log: Array = VP_GROWTH.runewords(s)
+	var rw_p23_active := int(XTianqiRunewords.active_of(a_p23, s).get("id", 0))
+	_check("t995_upgrade_reserves_runeword_slots_and_stones",
+		slots_after_up == 3 and stones_kept and not rw_p23_log.is_empty() and rw_p23_active == 3,
+		[slots_after_up, stones_kept, rw_p23_log, rw_p23_active])
+
+	# 15. T995 P3-2：深渊门入口条件检查——未开 13 层副本首领开关（64/65）时不进深渊，开后才开放
+	var FF_CLS := preload("res://tests/virtual_player/vp_fastforward.gd")
+	s.set_switch(64, false)
+	s.set_switch(65, false)
+	var door_closed := not FF_CLS.abyss_door_open(s, 37)
+	s.set_switch(64, true)
+	var door_opened := FF_CLS.abyss_door_open(s, 37)
+	_check("t995_abyss_door_check", door_closed and door_opened, [door_closed, door_opened])
+
 	host.queue_free()
 	XState._become_current(prev_state)
 	VP_GROWTH.clear_equip_cache()
@@ -629,6 +717,8 @@ func _run() -> void:
 			"stop_code": str(wk.get("stop_code", "")),
 			"block_code": str(wk.get("block_code", "")),
 			"sec": float(wk.get("sec", 0.0)),
+			"sample_real_runs": int(wk.get("sample_real_runs", 0)),
+			"sample_cache_hits": int(wk.get("sample_cache_hits", 0)),
 			"growth_stats": wk.get("growth_stats", {}),
 			"rows": wk.rows,
 			"issues": wk.issues,

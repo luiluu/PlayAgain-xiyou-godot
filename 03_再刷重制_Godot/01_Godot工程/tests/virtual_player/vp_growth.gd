@@ -945,26 +945,80 @@ static func _worn(st: XState) -> Array:
 	return out
 
 
-## 这种强化石还能往身上装备里用几块（每件按剩的升级槽÷每块的花费算）
+## 符文之语留孔（T995 P2-3）：天启篇下，为每位尚无有效符文之语的出战成员，挑身上 1 件可用武器／防具保留空孔（6～15 层留 3 孔，16+ 层原 ≥5 孔留 5 孔）
+static func _runeword_slot_reserves(st: XState) -> Dictionary:
+	var res := {}
+	if st == null or not XTianqiRunewords.on(st):
+		return res
+	var fl := int(st.variable(20))
+	for a in st.battle_members():
+		if not XTianqiRunewords.active_of(a, st).is_empty():
+			continue
+		var best: Dictionary = {}
+		var best_score := -1
+		for slot in a.equips.size():
+			var eq = a.equips[slot]
+			if not (eq is Dictionary) or eq.is_empty():
+				continue
+			if not (str(eq.get("kind", "")) in ["weapon", "armor"]):
+				continue
+			if not (eq.get("runewords", []) as Array).is_empty():
+				continue
+			var left := int(eq.get("upgradeSlots", 6))
+			if left < 3:
+				continue
+			var sc := left * 10 + (50 if str(eq.get("kind", "")) == "weapon" else 0)
+			if sc > best_score:
+				best_score = sc
+				best = eq
+		if not best.is_empty():
+			var want := 5 if (fl >= 16 and int(best.get("originalUpgradeSlots", 6)) >= 5 and int(best.get("upgradeSlots", 6)) >= 5) else 3
+			res[best] = want
+	return res
+
+
+static var _rw_mat_ids := {}
+
+static func _is_rw_material(item_id: int) -> bool:
+	if XTianqiRunewords.is_rune_stone(item_id):
+		return true
+	if _rw_mat_ids.is_empty():
+		for rec in XTianqiRunewords.all_recipes():
+			for mid in rec.get("materials", []):
+				_rw_mat_ids[int(mid)] = true
+	return _rw_mat_ids.has(item_id)
+
+
+## 这种强化石还能往身上装备里用几块（每件按剩的升级槽÷每块的花费算；天启篇符石／配方材料留给符文之语，且不占预留孔）
 static func upgrade_room(st: XState, item: Dictionary) -> int:
+	if XTianqiRunewords.on(st) and _is_rw_material(int(item.get("id", 0))):
+		return 0
 	var cost := maxi(1, int(XGearUpgrade.rule(item).get("cost", 1)))
+	var reserves := _runeword_slot_reserves(st)
 	var n := 0
 	for g in _worn(st):
 		if XGearUpgrade.reason(g, item, 1) == "":
-			n += int(g.get("upgradeSlots", 6)) / cost
+			var avail := maxi(0, int(g.get("upgradeSlots", 6)) - int(reserves.get(g, 0)))
+			n += avail / cost
 	return n
 
 
-## 背包里的强化石全用到身上装备的空升级槽里（同物品页「升级」：XGearUpgrade.apply 判条件、扣材料）。返回给报告的文字
+## 背包里的强化石用到身上装备的空升级槽里（T995 P2-3：天启篇跳过符文之语配方材料并为符文之语留孔）。返回给报告的文字
 static func upgrade_gear(st: XState) -> Array:
 	var lines := []
 	var used := {}
+	var tq_rw := XTianqiRunewords.on(st)
+	var reserves := _runeword_slot_reserves(st)
 	for id in st.items.keys():
+		if tq_rw and _is_rw_material(int(id)):
+			continue
 		var item := XDB.rec("Items", int(id))
 		if item.is_empty() or not is_upgrade_stone(item):
 			continue
+		var cost := maxi(1, int(XGearUpgrade.rule(item).get("cost", 1)))
 		for g in _worn(st):
-			while st.item_count(int(id)) > 0 and XGearUpgrade.reason(g, item, st.item_count(int(id))) == "":
+			var keep := int(reserves.get(g, 0))
+			while st.item_count(int(id)) > 0 and int(g.get("upgradeSlots", 6)) - cost >= keep and XGearUpgrade.reason(g, item, st.item_count(int(id))) == "":
 				if not XGearUpgrade.apply(st, g, int(id)):
 					break
 				var k := "%s→%s" % [str(item.get("name", id)), str(g.get("name", ""))]
@@ -1239,7 +1293,7 @@ static func qiyin(st: XState) -> Array:
 		changed = true
 	if changed:
 		clear_equip_cache()
-		out.append_array(equip_direct(st))
+		equip_direct(st)
 	return out
 
 
@@ -1466,5 +1520,5 @@ static func abyss(st: XState) -> Array:
 			break
 	if changed:
 		clear_equip_cache()
-		out.append_array(equip_direct(st))
+		equip_direct(st)
 	return out

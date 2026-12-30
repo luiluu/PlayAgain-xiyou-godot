@@ -883,7 +883,7 @@ func _run() -> void:
 	# 7) T995：新角色（空 zhenqi）先切符文槽、再选道法，不崩、数据完整，存读一次也对
 	XState.current = s
 	actor.zhenqi = {}
-	actor.equips[w_slot] = g_deb
+	actor.equips[w_slot] = g_staff
 	actor.equips[a_slot] = g_sh
 	var set_fresh_ok := XTianqiRunewords.set_active_slot(actor, a_slot)
 	var z_after_slot: Dictionary = actor.zhenqi.duplicate(true)
@@ -920,6 +920,45 @@ func _run() -> void:
 	_check("t995_xiyou_zhenqi_slot_zero_change",
 		x_slot_rej and not xa_back.zhenqi.has(XTianqiRunewords.ZHENQI_SLOT_KEY) and JSON.stringify(xa_back.zhenqi) == x_zq_before,
 		[x_slot_rej, x_zq_before, JSON.stringify(xa_back.zhenqi)])
+
+	# 9) T995 P1-1：runeword_slot 五种坏值（null、数组、字典、越界、字符串）整档必可读，坏值丢弃或退回默认槽，绝不拒读
+	XState.current = s
+	s.set_variable(20, 26)
+	XTianqiRunewords.set_active_slot(actor, a_slot)
+	var base_raw: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	var bad_cases := [
+		{"name": "null", "val": null, "drop": true},
+		{"name": "arr_empty", "val": [], "drop": true},
+		{"name": "arr_num", "val": [2], "drop": true},
+		{"name": "dict_empty", "val": {}, "drop": true},
+		{"name": "dict_kv", "val": {"a": 1}, "drop": true},
+		{"name": "str_num", "val": "2", "drop": true},
+		{"name": "str_bad", "val": "bad", "drop": true},
+		{"name": "oob_hi", "val": 999, "drop": false},
+		{"name": "oob_lo", "val": -5, "drop": false},
+	]
+	var bad_fails := []
+	for bc in bad_cases:
+		var cand: Dictionary = base_raw.duplicate(true)
+		var patched := false
+		var acts = cand.get("actors", {})
+		var akey := str(actor.actor_id)
+		if acts is Dictionary and acts.has(akey) and acts[akey] is Dictionary:
+			var row: Dictionary = acts[akey]
+			if not (row.get("zhenqi") is Dictionary):
+				row["zhenqi"] = XZhenqi.default_data()
+			row["zhenqi"][XTianqiRunewords.ZHENQI_SLOT_KEY] = bc.val
+			patched = true
+		var valid_ok := XSave.valid_data(cand)
+		var sb := XState.from_dict(cand)
+		XState.current = sb
+		var ab := sb.actor(actor.actor_id)
+		var dropped_ok := (not ab.zhenqi.has(XTianqiRunewords.ZHENQI_SLOT_KEY)) if bool(bc.drop) else true
+		var fallback_slot := XTianqiRunewords.active_slot(ab, sb)
+		var expected_default := mini(w_slot, a_slot)
+		if not (patched and valid_ok and dropped_ok and fallback_slot == expected_default):
+			bad_fails.append({"case": bc.name, "patched": patched, "valid": valid_ok, "dropped": dropped_ok, "slot": fallback_slot, "want": expected_default, "zq": ab.zhenqi.get(XTianqiRunewords.ZHENQI_SLOT_KEY, "<absent>")})
+	_check("t995_runeword_slot_bad_values_readable", bad_fails.is_empty(), bad_fails)
 
 	# 恢复全局
 	XTianqiRunewords.ENABLED = saved_en

@@ -77,7 +77,18 @@ func setup_walk(key: String, win: bool, lose: Array) -> void:
 			set(sw, false)
 	else:
 		pass_after = 0                    # 真打严禁放水
+		climb_max_defeats = 5             # 真打单层试打上限（5 次真打＋4 轮渐进加刷，到上限照实记过不去）
 	_welfare = WELFARE + WELFARE
+
+
+func _retry_timed_out() -> bool:
+	if super._retry_timed_out():
+		return true
+	if not must_win and not _row.is_empty():
+		var lim := int(REAL_FLOOR_MINUTES * 60000.0)
+		if Time.get_ticks_msec() - int(_row.get("msec", _t0)) >= lim:
+			return true
+	return false
 
 
 func _ready() -> void:
@@ -242,24 +253,32 @@ func _close_row(why: String) -> void:
 	_row["sec"] = snappedf((Time.get_ticks_msec() - int(_row.msec)) / 1000.0, 0.1)
 	_row["stuck"] = stuck_log.size() - int(_row.stuck0)
 	_row["issues"] = issues.filter(func(x): return int(x.floor) == int(_row.floor)).size()
-	# 真打汇总：回合、重打次数、样本战果、当时练度（纯 ASCII）
+	# 真打汇总：回合、重打次数、试打真打/缓存计数、样本战果、当时练度（纯 ASCII；T995 P1-2/P2-2/P3-1）
 	var frow := _floor_row() if not floor_log.is_empty() and int(floor_log[-1].floor) == int(_row.floor) else {}
 	var retries := int(frow.get("defeats", 0))
 	var sample_losses := int(frow.get("sample_defeats", 0))
+	var sample_real := int(frow.get("sample_real", 0))
+	var sample_cached := int(frow.get("sample_cached", 0))
 	var grind_n := int(frow.get("grind_battles", 0))
 	var dungeon_n := int(frow.get("dungeon_kills", 0))
 	var turns_win := 0
 	var turns_last := 0
 	var last_troop := 0
+	var trial_troops := [901, 823, 770]  # 心魔／天劫：不算守层者战（P3-1）
 	for b in _row.get("battles", []):
-		if b is Dictionary:
-			turns_last = int(b.get("turn", 0))
-			last_troop = int(b.get("troop", 0))
-			if str(cls[1]) == "win" and int(b.get("result", -1)) == 0 and not bool(b.get("lose", false)):
-				turns_win = turns_last
+		if not (b is Dictionary):
+			continue
+		var bt := int(b.get("troop", 0))
+		if str(cls[1]) != "win" and trial_troops.has(bt):
+			continue
+		turns_last = int(b.get("turn", 0))
+		last_troop = bt
+		if str(cls[1]) == "win" and int(b.get("result", -1)) == 0 and not bool(b.get("lose", false)):
+			turns_win = turns_last
 	var sf: Array = frow.get("sample_fights", [])
 	var dealt_pct := -1
 	var peak_pct := -1
+	var turn_peak_pct := -1
 	if not sf.is_empty() and sf[-1] is Dictionary:
 		var last_s: Dictionary = sf[-1]
 		if str(cls[1]) != "win" or turns_last == 0:
@@ -267,19 +286,24 @@ func _close_row(why: String) -> void:
 			last_troop = int(last_s.get("troop", 0))
 		dealt_pct = int(last_s.get("dealt_pct", -1))
 		peak_pct = int(last_s.get("peak_pct", -1))
+		turn_peak_pct = int(last_s.get("turn_peak_pct", -1))
 	elif not battles.is_empty():
 		var lb: Dictionary = battles[-1]
-		if int(lb.get("floor", -1)) == int(_row.floor) and lb.has("hp0"):
+		var lbt := int(lb.get("troop", 0))
+		if int(lb.get("floor", -1)) == int(_row.floor) and lb.has("hp0") and (str(cls[1]) == "win" or not trial_troops.has(lbt)):
 			dealt_pct = roundi(100.0 * (1.0 - float(lb.get("hp", lb.hp0)) / maxf(1.0, float(lb.hp0))))
 	_row["turns_win"] = turns_win
 	_row["turns_last"] = turns_last
 	_row["retries"] = retries
 	_row["sample_losses"] = sample_losses
+	_row["sample_real"] = sample_real
+	_row["sample_cached"] = sample_cached
 	_row["grind"] = grind_n
 	_row["dungeon"] = dungeon_n
 	_row["last_troop"] = last_troop
 	_row["dealt_pct"] = dealt_pct
 	_row["peak_pct"] = peak_pct
+	_row["turn_peak_pct"] = turn_peak_pct
 	_row["build"] = _build_snapshot(st)
 	if st != null and _row_state.has("bag"):
 		_row["items"] = _gains(_row_state.bag, st)
@@ -699,6 +723,8 @@ func report() -> Dictionary:
 		"line": line, "must_win": must_win, "real": not must_win,
 		"cleared_floor": cleared_floor, "stop_code": str(stop_cls[0]), "block_code": str(stop_cls[2]),
 		"sec": snappedf(float(Time.get_ticks_msec() - _t0) / 1000.0, 0.1),
+		"sample_real_runs": ff.sample_real_runs if ff != null else 0,
+		"sample_cache_hits": ff.sample_cache_hits if ff != null else 0,
 		"growth_stats": gstats,
 		"rows": rows, "issues": issues, "saves": saves_checked, "lost": _lost, "cleared": milestones.has("line_cleared"),
 	}
