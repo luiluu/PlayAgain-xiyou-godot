@@ -5,12 +5,14 @@ extends Node
 ## 3. 没写进表的怪、骑士、excluded 场照旧；西游档开着也一样
 ## 4. 隐藏位、变身、复活；百分比回血、按攻魔算的回血比例不变
 ## 5. 改招四级优先、pending_fields、条件段均分、打自己的招改向（结算＋动画）、余波整招一次、雷劫、固定扣血、不致死、估伤同一份、选招评分
+## 7. 返修1：四线异化逐种（打出三列：写入值、异化后、解除后）、资源整招扣一次、战斗图鉴照场上那只
 ## 6. 长期规则：闪暴反、状态抗性、自带状态、成长封顶在标记前后一样
 const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
 const R := preload("res://modes/xiyou/core/tianqi_resist.gd")
 const TestEnv := preload("res://tests/xiyou_test_env.gd")
 const TROOPS := [4, 22, 52, 53, 69, 174, 458, 466, 469, 10, 14, 30, 60, 115, 116, 373, 447, 661, 695, 824]
 const DUMP_TROOPS := [4, 69, 458, 10, 14, 115, 373, 447, 661, 824]
+const ALIEN_TROOP := 24  # 普通敌群、三只不同的怪
 const LINEUP := [1, 2, 8, 9, 10]
 
 var results: Array = []
@@ -540,6 +542,194 @@ func _book(s: XState) -> void:
 	pg.free()
 
 
+## 四线每一种异化：第 0 只异化、第 1 只同伴照常。写入值＝表；异化后＝异化自己的比例叠在表上；解除后＝异化怪倒下，同伴回到表值
+func _aliens(s: XState) -> void:
+	var lines := {"war": [XTianqiWarAlien, XTianqiWarLine], "famine": [XTianqiFamineAlien, XTianqiFamineLine], "plague": [XTianqiPlagueAlien, XTianqiPlagueLine], "death": [XTianqiDeathAlien, XTianqiDeathLine]}
+	for ln in lines:
+		var mod = lines[ln][0]
+		for kind in mod.data().kinds:
+			for tier in mod.data().tiers:
+				_alien_one(s, ln, mod, str(kind), str(tier))
+
+
+## 六围按 [血, 攻, 防, 魔攻, 魔防, 敏]
+func _six(e: XEnemy) -> Array:
+	e.param_mark_dirty()
+	e.param_refresh()  # 开战后能力值有缓存，等 refresh 才换
+	return [0, 2, 3, 4, 5, 6].map(func(i): return e.param(i))
+
+
+func _times(row: Dictionary, k: Array) -> Array:
+	var v := [row.mhp, row.atk, row.def, row.mat, row.mdf, row.agi]
+	return range(6).map(func(i): return floorf(v[i] * k[i]) if i == 0 else roundf(v[i] * k[i]))
+
+
+func _same(got: Array, want: Array) -> bool:
+	return range(got.size()).all(func(i): return absf(got[i] - want[i]) <= 1.0)
+
+
+## 按开场的真顺序装：异化模块先改 param_plus，再写数
+func _alien_fight(s: XState, mod, kind: String, tier: String, from := 0) -> Rec:
+	_off()
+	s.flags.tianqi["line"] = ""  # 建队时不选线，免得按段异化自己先抽一只
+	var lg := _fight(s, ALIEN_TROOP)
+	for e in lg.enemies:
+		e.boss_strong_count = 0
+	var t := _targets(lg, s)
+	s.flags.tianqi["line"] = {XTianqiWarAlien: "war", XTianqiFamineAlien: "famine", XTianqiPlagueAlien: "plague", XTianqiDeathAlien: "death"}[mod]
+	if from > 0:
+		mod.apply(lg, s, "t993", [{"enemy": lg.enemies[0], "tier": tier, "kind": kind, "stats_from": from}])
+	else:
+		mod.apply(lg, s, "t993", [{"enemy": lg.enemies[0], "tier": tier, "kind": kind}])
+	_tab(t)
+	L.APPLY_ENABLED = true
+	L.apply_battle(lg, s)
+	return lg
+
+
+func _alien_one(s: XState, ln: String, mod, kind: String, tier: String) -> void:
+	var lg := _alien_fight(s, mod, kind, tier)
+	var tag := "alien.%s.%s.%s" % [ln, kind, tier]
+	var e: XEnemy = lg.enemies[0]
+	var mate: XEnemy = lg.enemies[1]
+	if not mod.is_alien(lg, e) or not L.applied(e) or not L.applied(mate):
+		_check(tag, false, "没异化或没写上")
+		return
+	var ti: Dictionary = mod.tier_info(tier)
+	var ki: Dictionary = mod.kind_info(kind)
+	var idx := int(ti.idx)
+	var k := [float(ti.hp), 1.0, 1.0, 1.0, 1.0, 1.0]
+	var mk := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	match kind:
+		"berserk":
+			k = k.map(func(v): return v * float(ki.mult[idx]))
+			k[0] = roundi(k[0] * 100.0) / 100.0  # 血的异化倍率按整数%（alien_mod）：侵染 1.25×1.5 ＝ 188%
+		"commander":
+			mk = [1.0] + range(5).map(func(_i): return 1.0 + float(ki.buff[idx]))
+			k = [k[0]] + mk.slice(1)
+		"taunt":
+			k = [k[0], 1.0 - float(ki.self_atk_down), 1.0 + float(ki.def_up[idx]), 1.0 - float(ki.self_atk_down), 1.0 + float(ki.def_up[idx]), 1.0]
+	var on := _six(e)
+	var mate_on := _six(mate)
+	_check(tag + ".on", _same(on, _times(_row(0), k)) and e.hp == e.mhp, [on, _times(_row(0), k)])
+	_check(tag + ".mate_on", _same(mate_on, _times(_row(1), mk)), [mate_on, _times(_row(1), mk)])
+	# 战斗图鉴：和场上那只一样
+	var pg := XEnemyBookPage.new()
+	pg.setup_battle([e])
+	_check(tag + ".book", _six(pg.enemy(e.enemy_id)) == on, [_six(pg.enemy(e.enemy_id)), on])
+	pg.free()
+	if kind == "berserk":  # 化形起每挨一下 +5% 表攻
+		var a0 := on[1] as float
+		mod.hp_damage(lg, lg.actors[0], e, 100.0)
+		var step := float(_row(0).atk) * float(ki.rage_per_hit) if idx >= 2 else 0.0
+		_check(tag + ".rage", absf(_six(e)[1] - a0 - step) <= 1.0, [a0, _six(e)[1], step])
+	if kind == "reaper":  # 每倒一个我方，攻防 +up 表值
+		lg.actors[0].hp = 0.0
+		lg.actors[0].refresh_resources()
+		mod._scan_deaths(lg)
+		var up := 1.0 + float(ki.up[idx])
+		_check(tag + ".reap", _same(_six(e), _times(_row(0), [k[0], up, up, up, up, 1.0])), _six(e))
+		lg.actors[0].recover_all()
+	e.hp = 0.0
+	e.refresh_resources()
+	if ln == "war":
+		mod._apply_commander(lg, mod.fight(lg))
+	var after := _six(mate)
+	_check(tag + ".mate_off", _same(after, _times(_row(1), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])), after)
+	print("T993_ALIEN|%s|%s|%s|%s|%s|%s|%s|%s" % [ln, ki.name, ti.name, _times(_row(0), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]), on, _times(_row(1), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]), mate_on, after])
+	_off()
+
+
+func _alien_more(s: XState) -> void:
+	# 死亡线借别的怪的数值：写入值照表，不按借来的比例歪
+	var lg := _alien_fight(s, XTianqiDeathAlien, "double", "shigu", 72)
+	_check("alien.borrow", _same(_six(lg.enemies[0]), _times(_row(0), [1.5, 1.0, 1.0, 1.0, 1.0, 1.0])), _six(lg.enemies[0]))
+	# 号令官在时同伴变身，再倒下：比例跟过去，收回后正好是表值；换过号以后收尸人照新号的底数涨
+	lg = _alien_fight(s, XTianqiWarAlien, "commander", "zhongyan")
+	var mate: XEnemy = lg.enemies[1]
+	lg.enemy_transform(1, 538)
+	var on := _six(mate)
+	lg.enemies[0].hp = 0.0
+	lg.enemies[0].refresh_resources()
+	XTianqiWarAlien._apply_commander(lg, XTianqiWarAlien.fight(lg))
+	_check("alien.form.commander", _same(on, _times(_row(1), [1.0, 1.5, 1.5, 1.5, 1.5, 1.5])) and _same(_six(mate), _times(_row(1), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])), [on, _six(mate)])
+	# 变身前没写、变身后有一行：异化的加减照样叠、照样收得回
+	_off()
+	s.flags.tianqi["line"] = ""
+	lg = _fight(s, ALIEN_TROOP)
+	s.flags.tianqi["line"] = "war"
+	var fi := str(L.floor_info(lg, s).floor)
+	XTianqiWarAlien.apply(lg, s, "t993", [{"enemy": lg.enemies[0], "tier": "zhongyan", "kind": "commander"}])
+	_tab({"jianxian": {fi: {str(ALIEN_TROOP): {"1:538": _row(1)}}}})
+	L.APPLY_ENABLED = true
+	L.apply_battle(lg, s)
+	mate = lg.enemies[1]
+	mate.boss_strong_count = 0
+	lg.enemy_transform(1, 538)
+	on = _six(mate)
+	lg.enemies[0].hp = 0.0
+	lg.enemies[0].refresh_resources()
+	XTianqiWarAlien._apply_commander(lg, XTianqiWarAlien.fight(lg))
+	_check("alien.form.first_row", L.applied(mate) and mate.hp == mate.mhp and _same(on, _times(_row(1), [1.0, 1.5, 1.5, 1.5, 1.5, 1.5])) and _same(_six(mate), _times(_row(1), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])), [on, _six(mate)])
+	lg = _alien_fight(s, XTianqiDeathAlien, "reaper", "zhongyan")
+	lg.enemy_transform(0, 538)
+	lg.actors[0].hp = 0.0
+	lg.actors[0].refresh_resources()
+	XTianqiDeathAlien._scan_deaths(lg)
+	lg.enemies[0].boss_strong_count = 0
+	_check("alien.form.reaper", _same(_six(lg.enemies[0]).slice(1), _times(_row(0), [3.0, 1.5, 1.5, 1.5, 1.5, 1.0]).slice(1)), _six(lg.enemies[0]))
+	lg.actors[0].recover_all()
+	s.flags.tianqi["line"] = ""
+	# 守层者变成不在首领表的号（534→538）：图鉴照样带超强者 +20%
+	lg = _on_fight(s, 466)
+	var e: XEnemy = lg.enemies[0]
+	e.boss_strong_count = 2
+	lg.enemy_transform(0, 538)
+	var pg := XEnemyBookPage.new()
+	pg.setup_battle(lg.enemies)
+	_check("book.form_boss", e.boss_difficulty_boss and e.mhp > float(_row(0).mhp) * 1.39 and _six(pg.enemy(538)) == _six(e), [_six(pg.enemy(538)), _six(e)])
+	pg.free()
+	_off()
+
+
+## 同一次施放多次选中同一个人：血、蓝、体力都按整招一次；换一次施放重新算
+func _once(s: XState) -> void:
+	var lg := _on_fight(s, 69)
+	var e: XEnemy = lg.enemies[0]
+	var a: XActor = lg.actors[0]
+	for id in [857, 4013, 5557, 10542, 10543, 10550, 500, 550, 853, 977, 4012, 4152]:
+		var sk := XDB.rec("Skills", id)
+		var row := L.skill_row(e, sk)
+		var res: bool = str(row.kind) == "mechanic_resource"
+		var dr: Dictionary = row.get("side_effects", {}).get("resource_drain", {})
+		var ok := true
+		var seen := []
+		for cast in 2:
+			lg.actors.map(func(x): x.recover_all())
+			a.tp = a.max_tp()
+			L.cast_view(e, sk)
+			var rc := XResourceContext.new()
+			var v := [L.formula(sk, e, a), L.formula(sk, e, a, true, rc), L.formula(sk, e, a, true, rc), L.formula(sk, e, a, true, rc)]
+			var want := floorf(a.mmp * row.resource.mp_max_pct / 100.0) if res else floorf(a.mhp * row.hp.rate_pct / 100.0)
+			ok = ok and v == [want, want, 0.0, 0.0] and a.mp == a.mmp - floorf(a.mmp * float(dr.get("mp_max_pct", 0)) / 100.0) and a.tp == a.max_tp() - floorf(a.max_tp() * float(dr.get("tp_max_pct", 0)) / 100.0)
+			seen.append([v, a.mp, a.mmp, a.tp, a.max_tp()])
+		_check("once.%d" % id, ok, seen)
+	# 实放：4012、4013 随机 3 下可重复，放到有人连中为止，每人最多扣一次
+	for id in [857, 4012, 4013]:
+		var twice := 0
+		var bad := []
+		for n in 30:
+			e.foe_line.cast = {}
+			var g := _cast(lg, e, id, s)
+			for i in lg.actors.size():
+				var x: XActor = lg.actors[i]
+				twice += int(int(g.per[i]) > 1)
+				if x.mp < x.mmp - floorf(x.mmp * 0.2) - 1.0 or (id != 4012 and x.hp < x.mhp - floorf(x.mhp * 0.3) - 1.0):
+					bad.append([n, i, g.per[i], x.mp, x.mmp, x.hp, x.mhp])
+		_check("once.cast.%d" % id, bad.is_empty() and (twice > 0 or id == 4012), [twice, bad.slice(0, 4)])
+	_off()
+
+
 func _xiyou() -> void:
 	var s := _state(false)
 	var p := _snap(_fight(s, 69))
@@ -576,6 +766,9 @@ func _run() -> void:
 	_script_heals(s)
 	_skills(s)
 	_book(s)
+	_aliens(s)
+	_alien_more(s)
+	_once(s)
 	_xiyou()
 	L.reload()
 	XEnemy.force_roll = -1.0

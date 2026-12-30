@@ -2250,7 +2250,8 @@ static func report_markdown(reps: Array) -> String:
 ## 长期规则照走：成长、变身身份、清双闪、关领域、负再生封顶、闪暴反上限、首领每个上阵超强者 +20% 与双数回合霸体、骑士元素。
 ## 表：targets[难度键][层号][敌群号]["第几只(0 起):敌人号"] ＝ {mhp, atk, mat, def, mdf, agi（可不写）}，整数，队里没有超强者时的数。
 ## 变身后的样子也在同一个敌群下写一行「第几只:变身后敌人号」；没写就沿用变身前那一行（同一份预算，T317）。
-## 随机异化不进表：开场照 alien_mod 的整数% 再乘一次血，出伤 100（D297 十.8）；异化在战斗里再长的那部分照旧叠。
+## 随机异化不进表：血开场照 alien_mod 的整数% 乘进写入值（D297 十.8）；攻、防、速是四线异化自己加减的那部分按比例叠在写入值上
+## （挑衅者、号令官、战狂、收尸人），收回多少就回去多少，不并进 foe_line.base。
 
 static var APPLY_ENABLED := false     # 生效层总开关（默认关；关时不读 targets、不标记任何怪）
 static var last_apply := {}           # 最近一场写数的结果：{floor, difficulty, written: [...], missed: [...]}
@@ -2294,8 +2295,20 @@ static func apply_battle(logic, s: XState) -> void:
 
 
 ## BattleLogic.enemy_transform 换号之前、之后各调一次。没有新一行时沿用变身前那一行；原来没写、新号有一行的照样写
-static func transform_growth(e: XEnemy) -> Array:
-	return range(8).map(func(i): return line_growth(e, i)) if applied(e) else []
+static func transform_growth(logic, e: XEnemy) -> Array:
+	if applied(e):
+		return range(8).map(func(i): return line_growth(e, i))
+	if not apply_on(logic.state):
+		return []
+	var raw := _plain_base(logic, e)
+	# 还没写过的：血的异化倍率写数时才乘，这里不带
+	return range(8).map(func(i): return (e.param_base_unscaled(i) + e.param_plus(i)) / float(raw[i]) if i != 0 and float(raw[i]) > 0.0 else 1.0)
+
+
+## 开场异化加减之前的原始能力值；死亡线借了别的怪的数值，就按借来的
+static func _plain_base(logic, e: XEnemy) -> Array:
+	var u: Dictionary = XTianqiDeathAlien.unit(logic, e) if logic != null and XTianqiDeathAlien.active(logic) else {}
+	return u.base if u.has("base") else range(8).map(func(i): return e.param_base_unscaled(i))
 
 
 static func apply_transform(logic, e: XEnemy, growth: Array) -> void:
@@ -2342,9 +2355,15 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 	e.foe_line = {}
 	var base := []
 	var own := []
+	if form:  # 换了号：把攻防的加减换成新号底数的同一比例，之后号令官倒下、收尸人再涨都按新号的底数算，不留零头
+		for i in range(1, 8):
+			e.added_params[i] = e.param_base_unscaled(i) * ((float(growth[i]) if i < growth.size() else 1.0) - 1.0)
+		if str(alien.get("line", "")) == "death":
+			XTianqiDeathAlien.unit(logic, e)["base"] = range(8).map(func(i): return e.param_base_unscaled(i))
+	var raw := _plain_base(logic, e)
 	for i in 8:
 		var g := float(growth[i]) if i < growth.size() and float(growth[i]) > 0.0 else 1.0
-		base.append(e.line_chain(i) / g)
+		base.append(e.line_chain(0) / g if i == 0 else float(raw[i]) * float(e._rates[i]))
 		own.append(_own_rate(e, i))
 	# 敌人按绝对值算的回血：新血 ÷ 没缩过的原血（T991 1.2 第 2 层），回掉的比例和原来一样
 	var shrink := XTianqiNoX6.hp_unit() * float(e.get_meta(XTianqiNoX6.META_HP_K, 1.0))
@@ -2353,6 +2372,7 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 		"rows": {}, "acts": {}, "cast": {}, "steal": {"turn": -1, "used": 0.0}}
 	e.refresh_passive()  # 出伤倍率、伤害抵抗跟着标记换
 	e.param_mark_dirty()
+	e.param_refresh()  # 战斗中写的（变身后才有表）：能力值缓存当场换，下面按新上限定血
 	if form and was:
 		e.hp = minf(hp_abs, e.mhp)  # 变身按原版留绝对血量
 	else:
@@ -2386,24 +2406,32 @@ static func line_value(e: XEnemy, i: int) -> float:
 	return v + e.param_state(i, v, v0)
 
 
-## 图鉴：战斗里看的是场上那只的表值；大厅目录没有「这一场」，取这只怪在本档表里最低层那一行
+## 图鉴：战斗里照场上那只（异化、号令官、变身都算进去，状态和强化层不算）；大厅目录没有「这一场」，取这只怪在本档表里最低层那一行
 static func book_line(e: XEnemy, live = null) -> void:
 	var s := XState.current
 	if not apply_on(s):
 		return
-	var row: Dictionary = live.foe_line.src if live != null and applied(live) else {}
-	if live == null:
-		var floors: Dictionary = table().get("targets", {}).get(_dkey(s), {})
-		var keys := floors.keys()
-		keys.sort_custom(func(a, b): return int(a) < int(b))
-		for f in keys:
-			for troop in floors[f]:
-				for k in floors[f][troop]:
-					if row.is_empty() and str(k).get_slice(":", 1) == str(e.enemy_id):
-						row = floors[f][troop][k]
-	if row.is_empty():
+	if live != null:
+		if applied(live):
+			e.boss_difficulty_boss = live.boss_difficulty_boss
+			e.boss_strong_count = live.boss_strong_count
+			_write(null, e, live.foe_line.src, str(live.foe_line.tier), false)
+			for i in live.foe_line.vals:
+				e.foe_line.vals[i] = float(live.foe_line.vals[i]) * line_growth(live, i)
+			e.param_mark_dirty()
+			e.hp = e.mhp
 		return
-	_write(null, e, row, "minion", false)
+	var row := {}
+	var floors: Dictionary = table().get("targets", {}).get(_dkey(s), {})
+	var keys := floors.keys()
+	keys.sort_custom(func(a, b): return int(a) < int(b))
+	for f in keys:
+		for troop in floors[f]:
+			for k in floors[f][troop]:
+				if row.is_empty() and str(k).get_slice(":", 1) == str(e.enemy_id):
+					row = floors[f][troop][k]
+	if not row.is_empty():
+		_write(null, e, row, "minion", false)
 
 
 # ---- 改招（skill_overrides.json） ----
@@ -2480,13 +2508,25 @@ static func formula(item: Dictionary, a, b, execute := false, rc: XResourceConte
 			var v := floorf((b.hp if str(hp.basis) == "target_current_hp" else b.mhp) * pct / 100.0)
 			if execute:
 				a.foe_line.cast[used_key] = float(a.foe_line.cast.get(used_key, 0.0)) + pct
-				_drain(row.get("side_effects", {}).get("resource_drain", {}), b, rc)
+				if _first(a, b, "drain"):
+					_drain(row.get("side_effects", {}).get("resource_drain", {}), b, rc)
 			return _nonlethal(row, b, v)
 		"mechanic_resource":
+			if execute and not _first(a, b, "mp"):
+				return 0.0  # 4012 随机可重复：整招对同一人只扣一次（D439）
 			return floorf(b.mmp * float(row.resource.get("mp_max_pct", 0)) / 100.0)  # 六招都是扣魔（伤害类型 6），体力都写 0
 		"mechanic_heal":
 			return -floorf(a.mhp * float(row.heal.pct) / 100.0)
 	return null
+
+
+## 这次施放里头一回对这个人结算这一项（记一次）
+static func _first(a: XEnemy, b, what: String) -> bool:
+	var key := "%s:%d" % [what, b.get_instance_id()]
+	if a.foe_line.cast.has(key):
+		return false
+	a.foe_line.cast[key] = true
+	return true
 
 
 static func _drain(rd: Dictionary, b, rc: XResourceContext) -> void:
