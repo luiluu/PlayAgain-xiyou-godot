@@ -25,7 +25,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_kinds_of, _echo_sources, _echo_cast, _roll_variant, _steal_cases, _steal_merge, _red_skill, _feather, _feather_myth, _best_gear, _bone_hands, _swap_gear, _xiangyun]:
+	for f in [_kinds_of, _echo_sources, _echo_cast, _roll_variant, _steal_cases, _steal_merge, _red_skill, _feather, _feather_myth, _best_gear, _bone_hands, _swap_gear, _xiangyun, _domain]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			f.call()
 	XState.current = null
@@ -369,7 +369,7 @@ func _swap_gear() -> void:
 		_check("swap.%d" % id, got == [[100, true], [50, false], [50, false], [100, true]], got)
 
 
-## 斧头帮主心法「万象灰烬」：学到的那版「金箍」祥云换成战技回响 +10%，卡面、状态页、结算同一个数
+## 斧头帮主心法「万象灰烬」：学到的那版「金箍」祥云原来三项留着，另加战技回响 +10%，卡面、状态页、结算同一个数
 func _xiangyun() -> void:
 	var a := _actor()
 	var s: XState = XState.current
@@ -383,9 +383,35 @@ func _xiangyun() -> void:
 	a.forget_skill(4924)
 	a.refresh_passive()
 	_check("xiangyun.chance", base == [0.0, 0.0] and now == [10.0, 0.0] and page == [["战技回响", "10%"]], [base, now, page])
-	_check("xiangyun.card", card.contains("祥云（战技回响 +10%）") and card.contains("「祥云」变为战技回响 +10%"), card)
+	_check("xiangyun.card", card.contains("祥云（物攻 +5%，暴击伤害 +12%，伤害 +7%，战技回响 +10%）") and card.contains("「祥云」额外获得战技回响 +10%"), card)
 	var c := _cast(311, 0, 0, 0.099, 4924)
 	_check("xiangyun.cast", c.echoes == 1 and c.rolls == 1 and _cast(311, 0, 0, 0.101, 4924).echoes == 0, c)
+
+
+## 开领域、收领域的招不回响：再放会多砍一轮，或者（神灶）空放一遍。回响必中时放一次，不掷也不再放；同一个人的普通斩击照样回响
+func _domain() -> void:
+	XGojo.unlock_override = 1
+	for c in [[10231, XSukuna.ACTOR, false], [10233, XSukuna.ACTOR, false], [10642, XGojo.ACTOR, false], [8048, 99, false], [10230, XSukuna.ACTOR, true]]:
+		var s := _state(c[1])
+		XState.current = s
+		var a: XActor = s.actor(c[1])
+		_dress(s, a, "dunfeng", [], 4, ["zhan", "mo"].map(func(v): return {"key": "recast", "tier": 4, "grade": "perfect", "extra": {"variant": v}}))
+		var lg := Dice.new()
+		lg.setup(_troop, s, XBattleRandom.create(XRandomStream.hex64(7)))
+		for e in lg.enemies:
+			e.add_param(0, 1e12)
+			e.param_mark_dirty()
+			e.recover_all()
+			e.hp = e.mhp
+		lg.turn = 1
+		XAlienBattle.start(lg)
+		a.recover_all()
+		a.tp = a.max_tp()
+		var logs := lg.act(a, XDB.rec("Skills", c[0]), lg.enemies[0])
+		var n := logs.filter(func(x): return x is Dictionary and bool(x.get("recast", false))).size()
+		var cast := logs.any(func(x): return x is Dictionary and x.get("type") == "action")  # 真放出来了才算数
+		_check("domain.%d" % c[0], cast and (n == 1 and lg.rolls == 1) if c[2] else (n == 0 and lg.rolls == 0), [cast, n, lg.rolls, _hits(lg, a, logs, c[0]).size(), logs.map(func(x): return x.get("type") if x is Dictionary else null)])
+	XGojo.unlock_override = -1
 
 
 ## 两件同戴取高的那份（逐对）；杀戮之骨按当下实际值：平时五成、第 3 回合全额
