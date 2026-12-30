@@ -1186,8 +1186,6 @@ static func runewords(st: XState) -> Array:
 				for mid in mats:
 					XGearUpgrade.apply(st, eq, int(mid))
 				if not XTianqiRunewords.recipe_of_gear(eq).is_empty():
-					# 从简：规避游戏本体 tianqi_runewords.gd:316 直接写 a.zhenqi 跳过 XZhenqi.data 导致 choose_daofa 缺 daofa 键报错，待本体修完后可删
-					XZhenqi.data(a)
 					XTianqiRunewords.set_active_slot(a, slot)
 					out.append("%s 的 %s 镶成符文之语「%s」（-%d 符石）" % [a.display_name(), str(eq.get("baseName", eq.get("name", ""))), str(rec.get("name", "")), mats.size()])
 					crafted = true

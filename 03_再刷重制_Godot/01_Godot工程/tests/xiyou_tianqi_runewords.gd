@@ -880,6 +880,47 @@ func _run() -> void:
 	_check("t720_xiyou_zero_change", absf(XTianqiRunewords.battle_shield_mult(xa) - 1.0) < 1e-6 and absf(XTianqiRunewords.battle_debuff_rate_add(xa, t720_sk21)) < 1e-6 and x_hits_on == x_hits_off and xa.shield == 0.0,
 		[x_hits_on, x_hits_off, xa.shield])
 
+	# 7) T995：新角色（空 zhenqi）先切符文槽、再选道法，不崩、数据完整，存读一次也对
+	XState.current = s
+	actor.zhenqi = {}
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = g_sh
+	var set_fresh_ok := XTianqiRunewords.set_active_slot(actor, a_slot)
+	var z_after_slot: Dictionary = actor.zhenqi.duplicate(true)
+	var keys_ok_slot := z_after_slot.has_all(["qi", "firsts", "realm", "pending", "daofa", "spec", XTianqiRunewords.ZHENQI_SLOT_KEY]) and int(z_after_slot.get(XTianqiRunewords.ZHENQI_SLOT_KEY, -1)) == a_slot
+	XTianqiBrand.carve(actor)
+	XZhenqi.data(actor)["brand_realm"] = 1
+	var df_roll := XTianqiBrandRealm.daofa_roll(s, actor, 1)
+	var df_choices: Array = df_roll.get("choices", [])
+	var pick_df := str(df_choices[0]) if not df_choices.is_empty() else ""
+	var df_err := XTianqiBrandRealm.choose_daofa(s, actor, 1, pick_df, 0, "random") if pick_df != "" else "no_roll"
+	var raw_tq: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	var s_back := XState.from_dict(raw_tq)
+	XState.current = s_back
+	var a_back := s_back.actor(actor.actor_id)
+	var keys_ok_back := a_back.zhenqi.has_all(["qi", "firsts", "realm", "pending", "daofa", "spec", XTianqiRunewords.ZHENQI_SLOT_KEY])
+	_check("t995_fresh_actor_slot_then_daofa_and_save",
+		set_fresh_ok and keys_ok_slot and df_err == "" and pick_df != ""
+		and XTianqiBrandRealm.active_daofas(actor, s).has(pick_df)
+		and keys_ok_back
+		and XTianqiRunewords.active_slot(a_back, s_back) == a_slot
+		and int(a_back.zhenqi.get(XTianqiRunewords.ZHENQI_SLOT_KEY, -1)) == a_slot
+		and XTianqiBrandRealm.active_daofas(a_back, s_back).has(pick_df),
+		[set_fresh_ok, z_after_slot, pick_df, df_err, a_back.zhenqi, XTianqiRunewords.active_slot(a_back, s_back)])
+
+	# 8) T995：西游档零差（空 zhenqi 切槽拒绝且保持空；已有 zhenqi 存读后逐字节一致、不带 runeword_slot）
+	XState.current = xs
+	xa.zhenqi = {}
+	var x_slot_rej := not XTianqiRunewords.set_active_slot(xa, xa_w) and xa.zhenqi.is_empty()
+	xa.zhenqi = XZhenqi.from_save({"qi": 123, "realm": 2, "firsts": {"normal:1": 1}, "pending": [1], "daofa": {"hufa": 1}, "spec": {}})
+	var x_zq_before := JSON.stringify(xa.zhenqi)
+	var xs_raw: Dictionary = JSON.parse_string(JSON.stringify(xs.to_dict()))
+	var xs_back := XState.from_dict(xs_raw)
+	var xa_back := xs_back.actor(xa.actor_id)
+	_check("t995_xiyou_zhenqi_slot_zero_change",
+		x_slot_rej and not xa_back.zhenqi.has(XTianqiRunewords.ZHENQI_SLOT_KEY) and JSON.stringify(xa_back.zhenqi) == x_zq_before,
+		[x_slot_rej, x_zq_before, JSON.stringify(xa_back.zhenqi)])
+
 	# 恢复全局
 	XTianqiRunewords.ENABLED = saved_en
 	XTianqiRunewords.STANDALONE = saved_sa

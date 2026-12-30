@@ -289,19 +289,20 @@ static func equipped_runewords(a) -> Array:
 
 
 ## 选条接口（装备页 UI 后续接）：指定角色生效哪个装备栏的符文之语；slot_idx < 0 表示恢复默认（最靠前一条）
-static func set_active_slot(a, slot_idx: int) -> bool:
-	if not (a is XActor):
+static func set_active_slot(a, slot_idx: int, s: XState = null) -> bool:
+	if not on(s) or not (a is XActor):
 		return false
 	var actor := a as XActor
 	if slot_idx < 0:
-		actor.zhenqi.erase(ZHENQI_SLOT_KEY)
+		if not actor.zhenqi.is_empty():
+			actor.zhenqi.erase(ZHENQI_SLOT_KEY)
 		actor.refresh_passive()
 		return true
 	if slot_idx >= actor.equips.size() or not (actor.equips[slot_idx] is Dictionary):
 		return false
 	if recipe_of_gear(actor.equips[slot_idx]).is_empty():
 		return false
-	actor.zhenqi[ZHENQI_SLOT_KEY] = slot_idx
+	XZhenqi.data(actor)[ZHENQI_SLOT_KEY] = slot_idx
 	actor.refresh_passive()
 	return true
 
