@@ -791,7 +791,9 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 		if not formula_safe(str(dmg.get("formula", "0"))):
 			return {}
 		value = _tq_preview(a, t, rec)
-	var repeats := XTianqiAttackLine.effective(a, rec, float(XBattleLogic.attack_repeats(a, rec, 1))) if tq_rec else float(XSmartAIProfiles.repeats(a, rec, XYunshang.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, 1))))  # action.numRepeats：普攻（isAttack，看 attackSkillId）时加追加次数；云裳双针 ×2；黄泉、流萤、渡鸦的段数包装
+	var repeats := float(XBattleLogic.attack_repeats(a, rec, 1)) if tq_rec else float(XSmartAIProfiles.repeats(a, rec, XYunshang.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, 1))))  # action.numRepeats：普攻（isAttack，看 attackSkillId）时加追加次数；云裳双针 ×2；黄泉、流萤、渡鸦的段数包装
+	if tq_on():
+		repeats = XTianqiAttackLine.effective(a, rec, repeats)  # T977/合批1230a：启封普通普攻（tq_rec=false）同样按攻速折尾击，免 attack_repeats 向上取整高估
 	if p.has("hits") and o_profile_hits:
 		repeats = float(p.hits)
 	else:
