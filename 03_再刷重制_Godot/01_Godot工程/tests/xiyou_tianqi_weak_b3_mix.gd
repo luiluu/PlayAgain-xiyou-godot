@@ -66,11 +66,12 @@ func _turn_end() -> void:
 	_tough(lg)
 	lg.start_turn()
 	_act(lg, sha, 1112)
-	lg.end_turn()
-	lg.start_turn()
+	# T998：234 修复为 turns=2（与沙盾同跨两个回合末），同回合施放 2358 使盾散与眩晕醒落在同一个回合末
 	jie.hp = floorf(jie.mhp * 0.5)
 	_act(lg, jie, 2358, lg.enemies[0])
-	_check("mix_waiting", bool(_st(lg, jie, "w64").get("wait", false)) and jie.state_ids.has(234) and _shields(lg) == 4, [jie.state_ids, _shields(lg)])
+	lg.end_turn()
+	lg.start_turn()
+	_check("mix_waiting", bool(_st(lg, jie, "w64").get("wait", false)) and jie.state_ids.has(234) and not lg.can_move(jie) and _shields(lg) == 4, [jie.state_ids, _shields(lg)])
 	var hp: float = jie.hp
 	var logs: Array = lg.end_turn()
 	_check("mix_dance", _shields(lg) == 0 and _user_acts(logs, sha, 1114) == 1 and _texts(logs).contains("补放「流沙乱舞」"), _texts(logs))

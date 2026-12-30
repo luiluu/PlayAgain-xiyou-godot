@@ -1435,24 +1435,16 @@ func _jingliu_all_ratio(a: XBattler, rec: Dictionary) -> float:
 	return 0.0
 
 
-## T998：咩咩子派生技能单段只读预览（不写入 _hit_cache，避免不同 ignore/coef 串缓存）
-func _miemiezi_preview_hit(sub_rec: Dictionary, o: XBattler, coef: float, ignore: float) -> float:
-	var prev_d := XTianqiMiemiezi._derived
-	var prev_in := XTianqiMiemiezi._in_derived
-	XTianqiMiemiezi._derived = {"coef": coef, "ignore": ignore, "kind": "ai_preview"}
-	XTianqiMiemiezi._in_derived = true
-	var raw := XTianqiMiemiezi.formula(actor, o, sub_rec)
+## T998：派生技能单段只读预览（不写入 _hit_cache，避免不同 ignore/coef 串缓存）
+func _preview_raw_hit(sub_rec: Dictionary, o: XBattler, raw: float) -> float:
 	var opt := {"critical": false, "vars": eval_core().vars(), "rawValue": maxf(0.0, raw), "battleRound": maxi(1, logic.turn), "tianqi_logic": logic}
 	var detail := XDamage.preview_detail(sub_rec, actor, o, opt)
 	var normal := float(detail.value)
-	var val := 0.0
-	if is_finite(normal) and normal > 0.0:
-		var p := clampf(logic.item_cri(actor, sub_rec, o), 0.0, 1.0) if bool(sub_rec.get("damage", {}).get("critical", false)) else 0.0
-		var hit := logic.item_hit(actor, sub_rec, o) * (1.0 - logic.item_eva(actor, sub_rec, o))
-		val = normal * (1.0 - p + p * maxf(1.0, float(detail.criticalIf))) * hit * _establish_extra_mult(actor, sub_rec)
-	XTianqiMiemiezi._derived = prev_d
-	XTianqiMiemiezi._in_derived = prev_in
-	return val
+	if not is_finite(normal) or normal <= 0.0:
+		return 0.0
+	var p := clampf(logic.item_cri(actor, sub_rec, o), 0.0, 1.0) if bool(sub_rec.get("damage", {}).get("critical", false)) else 0.0
+	var hit := logic.item_hit(actor, sub_rec, o) * (1.0 - logic.item_eva(actor, sub_rec, o))
+	return normal * (1.0 - p + p * maxf(1.0, float(detail.criticalIf))) * hit * _establish_extra_mult(actor, sub_rec)
 
 
 ## T998：启封 skill_rework.json follow 链（如 47 酒剑仙 1200→1205→1206）与 182 咩咩子收尾派生的目标级追加伤害
@@ -1463,7 +1455,7 @@ func _tq_extra_per_foe(rec: Dictionary, main: XBattler, foes: Array) -> Dictiona
 		return out
 	_in_extra_est = true
 	if XTianqiMiemiezi.own(actor):
-		var mm_add := XTianqiMiemiezi.ai_derived(logic, actor, rec, main, foes, Callable(self, "_miemiezi_preview_hit"))
+		var mm_add := XTianqiMiemiezi.ai_derived(logic, actor, rec, main, foes, Callable(self, "_preview_raw_hit"))
 		for o in mm_add:
 			out[o] = float(out.get(o, 0.0)) + float(mm_add[o])
 	var xtqs = logic.get_meta("xtqs", {})

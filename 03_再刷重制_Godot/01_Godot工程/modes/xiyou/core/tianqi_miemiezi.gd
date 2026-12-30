@@ -1088,7 +1088,7 @@ static func keeps_own_target(a, skill: Dictionary) -> bool:
 
 
 ## T998：只读估算咩咩子主动招收尾派生伤害（溅射／裂伤引爆／飞射黑刺／连斩剥落飞刺），供 XSmartAI 对齐实伤；绝不写战斗状态。
-## eval_hit(sub_rec, target, coef, ignore) -> float 返回单段期望伤害（调用方在 _derived 临时上下文内做只读预览）。
+## eval_hit(sub_rec, target, raw) -> float 返回单段期望伤害（在 _derived 临时只读上下文内预览）。
 static func ai_derived(logic, a, rec: Dictionary, main, foes: Array, eval_hit: Callable) -> Dictionary:
 	var out := {}
 	if foes.is_empty() or not own(a) or not _on(logic.state if logic != null else null) or XBattleLogic.is_item(rec):
@@ -1097,6 +1097,16 @@ static func ai_derived(logic, a, rec: Dictionary, main, foes: Array, eval_hit: C
 	var king := is_king(a)
 	var sk_thorn := XDB.rec("Skills", SK_THORN)
 	var sk_det := XDB.rec("Skills", SK_DETONATE)
+	var hit_one := func(sub_rec: Dictionary, o, coef: float, ignore: float) -> float:
+		var prev_d := _derived
+		var prev_in := _in_derived
+		_derived = {"coef": coef, "ignore": ignore, "kind": "ai_preview"}
+		_in_derived = true
+		var raw := formula(a, o, sub_rec)
+		var v := float(eval_hit.call(sub_rec, o, raw))
+		_derived = prev_d
+		_in_derived = prev_in
+		return v
 	match id:
 		MM_FLYING_SPIKE, MM_KING_SPIKE:
 			if sk_thorn.is_empty():
@@ -1106,23 +1116,23 @@ static func ai_derived(logic, a, rec: Dictionary, main, foes: Array, eval_hit: C
 				return out
 			var share := minf(1.0, float(SPLASH_COUNT) / float(others.size()))
 			for o in others:
-				out[o] = float(out.get(o, 0.0)) + float(eval_hit.call(sk_thorn, o, COEF_SPLASH, 0.0)) * share
+				out[o] = float(out.get(o, 0.0)) + float(hit_one.call(sk_thorn, o, COEF_SPLASH, 0.0)) * share
 		MM_KING_CHARGE:
 			if king and main != null and not sk_det.is_empty():
 				var n := mini(2, lacer(main) + 1)
-				out[main] = float(out.get(main, 0.0)) + float(eval_hit.call(sk_det, main, LACER_COEF * float(n), 0.0))
+				out[main] = float(out.get(main, 0.0)) + float(hit_one.call(sk_det, main, LACER_COEF * float(n), 0.0))
 		MM_RUINER_DIVE, MM_KING_DIVE:
 			var dm := dive_mult()
 			if not sk_thorn.is_empty():
 				var each := float(BLACK_THORN_COUNT) / float(foes.size())
 				for o in foes:
-					out[o] = float(out.get(o, 0.0)) + float(eval_hit.call(sk_thorn, o, COEF_BLACK_THORN * dm, 0.0)) * each
+					out[o] = float(out.get(o, 0.0)) + float(hit_one.call(sk_thorn, o, COEF_BLACK_THORN * dm, 0.0)) * each
 			if id == MM_KING_DIVE and king and not sk_det.is_empty():
 				for o in foes:
 					var n := mini(LACER_MAX, lacer(o) + 1)
-					out[o] = float(out.get(o, 0.0)) + float(eval_hit.call(sk_det, o, LACER_COEF * float(n) * dm, 0.0))
+					out[o] = float(out.get(o, 0.0)) + float(hit_one.call(sk_det, o, LACER_COEF * float(n) * dm, 0.0))
 		MM_KING_SLASH:
 			if king and not sk_thorn.is_empty():
 				for o in foes:
-					out[o] = float(out.get(o, 0.0)) + float(eval_hit.call(sk_thorn, o, COEF_STRIP_THORN, STRIP_IGNORE_DEF))
+					out[o] = float(out.get(o, 0.0)) + float(hit_one.call(sk_thorn, o, COEF_STRIP_THORN, STRIP_IGNORE_DEF))
 	return out
