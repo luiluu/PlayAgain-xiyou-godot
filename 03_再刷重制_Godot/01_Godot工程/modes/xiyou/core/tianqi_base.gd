@@ -245,9 +245,9 @@ static func fold_rates(stats: Dictionary, max_of := []) -> Dictionary:
 const _FOLD_NAME_KEY := {
 	"物理攻击": "atk", "物攻": "atk", "魔法攻击": "mat", "魔攻": "mat",
 	"物理防御": "def", "物防": "def", "魔法防御": "mdf", "魔防": "mdf",
-	"敏捷": "agi", "幸运": "luk", "生命上限": "mhp", "最大生命": "mhp", "魔法上限": "mmp", "最大MP": "mmp",
+	"敏捷": "agi", "行动速度": "agi", "幸运": "luk", "生命上限": "mhp", "最大生命": "mhp", "魔法上限": "mmp", "最大MP": "mmp",
 }
-const _FOLD_NPAT := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|魔法防御|魔防|敏捷|幸运|生命上限|最大生命|魔法上限|最大MP)"
+const _FOLD_NPAT := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|魔法防御|魔防|敏捷|行动速度|幸运|生命上限|最大生命|魔法上限|最大MP)"
 
 
 static func _fold_fmt(v: float) -> String:
@@ -304,7 +304,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 		var c_luk := M * (sw_luk / s_tot) * float(rates.get("luk", 1.0))
 		old_sum += M / (100.0 if suf == "%" else 1.0)
 		new_sum += (c_pair * 2.0 + c_def * 2.0 + c_agi + c_luk) / (100.0 if suf == "%" else 1.0)
-		var rep := "双攻各×%s%s＋双防各×%s%s＋敏捷×%s%s＋幸运×%s%s" % [
+		var rep := "双攻各×%s%s＋双防各×%s%s＋行动速度×%s%s＋幸运×%s%s" % [
 			_fold_fmt(c_pair), suf, _fold_fmt(c_def), suf, _fold_fmt(c_agi), suf, _fold_fmt(c_luk), suf]
 		out = out.substr(0, ma.get_start()) + rep + out.substr(ma.get_end())
 		changed = true
@@ -466,7 +466,7 @@ static func fold_dot_note(sn: String, stat_key: String) -> String:
 	if not STAT_FOLD or not PHASE4 or not (stat_key in ["agi", "luk"]):
 		return sn
 	var r := fold_rate(stat_key)
-	var nm := "敏捷" if stat_key == "agi" else "幸运"
+	var nm := "(?:敏捷|行动速度)" if stat_key == "agi" else "幸运"
 	var re := RegEx.create_from_string("(" + nm + "×)(\\d+(?:\\.\\d+)?)(%?)")
 	var m := re.search(sn)
 	if m == null:
