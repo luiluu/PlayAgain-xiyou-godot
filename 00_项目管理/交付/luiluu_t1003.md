@@ -46,6 +46,8 @@
 | `XSmartAI._jingliu_gap_splash` | 4 处（`git grep -nE '[^[:alnum:]_]_jingliu_gap_splash[[:space:]]*\(' -- '*.gd'`） | 仅 `smart_ai.gd` 内部（`total_damage`、`score_candidate`、`_clears_all_foes`）调用；只读且受 `tq_on()` 守卫，保持原逻辑。 |
 | `XSmartAI._self_stun_turns` | 8 处（`git grep -nE '[^[:alnum:]_]_self_stun_turns[[:space:]]*\(' -- '*.gd'`） | 仅 `smart_ai.gd` 内部及 T1003 专项调用；扩展识别 `self_states`（`10006/10007/10008`）、CE `6039→1833` 与 `autoRemovalTiming==1/2` 丢动数，照旧受 `tq_on()` 与免疫抗性检查守卫。 |
 | `XSmartAI._tq_extra_per_foe` | 11 处（`git grep -nE '[^[:alnum:]_]_tq_extra_per_foe[[:space:]]*\(' -- '*.gd'`） | 仅 `smart_ai.gd` 内部及 T1003 专项调用；新增 `_tq_extra_cache`（按行动者＋招＋主目标＋活敌集合＋视图）与 `_tq_follow_cache`，所有调用方均为只读遍历，返回值与原实现逐位一致。 |
+| `XSmartAI.seq_all_ratio` | 3 处（`git grep -nE '[^[:alnum:]_]seq_all_ratio[[:space:]]*\(' -- '*.gd'`） | 仅 `smart_ai.gd` 内部 `total_damage`/`score_candidate` 调用；未改自身行为（仅 T998 在同文件上下文紧邻改动），受 `tq_on()` 守卫。 |
+| `XTianqiMiemiezi.keeps_own_target` | 3 处（`git grep -nE '[^[:alnum:]_]keeps_own_target[[:space:]]*\(' -- '*.gd'`） | 全在 `tianqi_miemiezi.gd` 与 `battle_logic.gd`；未改自身实现（仅 T998 在同文件新增只读 `ai_derived`），`xiyou_t998_smart_ai_fix` 33/33 全过。 |
 
 ---
 
