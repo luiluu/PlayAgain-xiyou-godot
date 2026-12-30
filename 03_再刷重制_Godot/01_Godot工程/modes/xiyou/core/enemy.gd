@@ -27,7 +27,7 @@ var output_scale := 1.0
 var focus_skill := 0
 var focus_scale := 1.0
 ## T993 敌人统一线生效层的单怪标记（XTianqiEnemyLine._write）：空＝没按新表写过数，走旧链路
-var tq_line := {}
+var foe_line := {}
 var focus_single := false   # T363：集火招在这名守层者手里只打一人（XGuardianRework.single_action）
 ## 量数用：这个敌人打出的 HP 伤害累计（XDamage.finish 记，扣血前的值）
 var dealt := 0.0
@@ -135,7 +135,7 @@ func recover_all() -> void:
 
 ## roll < 0 时按几率随机决定神话；测试可传 0（必为神话，除非 NoElite）或 100（必不是）。
 func setup(id: int, difficulty: int, roll := -1.0, random: XRandomStream = null, strong_count := -1) -> XEnemy:
-	tq_line = {}
+	foe_line = {}
 	boss_strong_count = strong_count if strong_count >= 0 else (deployed_strong_count(XState.current.battle_members(), XState.current) if XState.current != null else 0)
 	boss_difficulty_boss = boss_id(id)
 	boss_hyper_armor = false
@@ -200,7 +200,7 @@ var horseman := {}
 ## 骑士、援军开战：外观借 shell_id，能力值、名字照 rec；不是神话、不算首领难度（不吃霸体）、难度倍率不再乘（rec 里已按本档算好）
 func setup_horseman(shell_id: int, rec: Dictionary, is_knight := false) -> XEnemy:
 	horseman = {"rec": rec, "knight": is_knight}
-	tq_line = {}
+	foe_line = {}
 	enemy_id = shell_id
 	boss_strong_count = 0
 	boss_difficulty_boss = false
@@ -301,7 +301,7 @@ func _param_raw(i: int) -> float:
 	if not is_nan(dragon):
 		return XHubris.formula_param(self, i, dragon)
 	var line := XTianqiEnemyLine.line_has(self, i)
-	var native := cached_param(i, param_now) if param_cache_on and not (XTianqiEnemyLine.legacy_view and not tq_line.is_empty()) else param_now(i)
+	var native := cached_param(i, param_now) if param_cache_on and not (XTianqiEnemyLine.legacy_view and not foe_line.is_empty()) else param_now(i)
 	native = XYomiJingliu.enemy_param(self, i, native if line else roundf(native * warehouse_rate()))  # 镜流裂隙演化（在仓库倍率之外、首领倍率之内）
 	return XHubris.formula_param(self, i, XAlienBattle.hp_param(self, i, roundf(native * boss_attribute_rate())))  # 狂妄 evalDamageFormula 包装（最外层）：公式里物防按穿透打折
 

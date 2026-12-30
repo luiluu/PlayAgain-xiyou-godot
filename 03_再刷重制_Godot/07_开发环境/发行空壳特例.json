@@ -203,8 +203,6 @@
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
     "XTianqiEnemyLine.transform_growth": "T993：enemy_transform 里只原样交给 apply_transform，空壳里什么都不做；真脚本对没标记的怪也是 []",
-    "XTianqiEnemyLine.formula": "T993：null＝照原式；真脚本在西游档恒 null（没有怪带标记）",
-    "XTianqiEnemyLine.mixed_weights": "T993：[]＝照旧求导；真脚本在西游档恒 []",
     "XTianqiGearBookFx.equip_granted_skills": "T962：XActor._skill_ids_now 追加启封装备临时给技能（如 472 乱披风→2260 狂风斧法），西游档恒返回 [] 不增任何技能",
     "XTianqiSkills.next_begin": "T952 下一击的行动帧，返回值只原样交给同一次行动的 next_end；空壳里 next_end 什么都不做，西游档真脚本给的也是 {}",
     "XTianqiPlaceholders.silhouette_lines": "T922：actor_book.gd、skin_book_page.gd 都先判 XTianqiPlaceholders.book_silhouette()，空壳恒 false，走不到",

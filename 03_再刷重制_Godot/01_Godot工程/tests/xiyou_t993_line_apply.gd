@@ -139,7 +139,7 @@ func _values(s: XState) -> void:
 	var seen := {}
 	for troop in TROOPS:
 		var plain := _fight(s, troop)
-		_check("off.%d" % troop, plain.enemies.all(func(e): return e.tq_line.is_empty()) and L.last_apply.is_empty())
+		_check("off.%d" % troop, plain.enemies.all(func(e): return e.foe_line.is_empty()) and L.last_apply.is_empty())
 		var lg := _on_fight(s, troop)
 		_check("on.%d.written" % troop, L.last_apply.get("written", []).size() == lg.enemies.size(), L.last_apply)
 		for i in lg.enemies.size():
@@ -168,7 +168,7 @@ func _one_hit(lg, s: XState, e: XEnemy, tag: String) -> void:
 	var a: XActor = s.actor(int(s.party[0]))
 	var sk := {"id": 99993, "scope": 1, "hitType": 0, "stypeId": 1, "mpCost": 0, "tpCost": 0, "damage": {"type": 1, "elementId": 0, "critical": false, "variance": 0, "formula": "a.atk"}, "effects": [], "note": ""}
 	var out: float = XDamage.calculate(sk, e, a, {"critical": false, "variance": false, "rawValue": e.atk}).value
-	var marked := e.tq_line
+	var marked := e.foe_line
 	var base := R.base_of(R.current_floor(lg))
 	# 我方自己那边的承伤（跟谁打无关）用一只没写数、关了找平的怪量一次（出伤倍率不在这一步）
 	if _side < 0.0:
@@ -339,7 +339,7 @@ func _skills(s: XState) -> void:
 	var sk := XDB.rec("Skills", 1)
 	# 四级优先
 	var f := func() -> Variant:
-		e.tq_line.rows = {}
+		e.foe_line.rows = {}
 		return L.formula(sk, e, a)
 	_check("ovr.level4", f.call() == null)
 	_use({"default": {"1": _dir({"power_pct": 110})}})
@@ -364,7 +364,7 @@ func _skills(s: XState) -> void:
 	_check("pend.old_flag_ignored", _near(f.call(), e.atk * 1.5))
 	# 吸血每回合上限
 	_use({"default": {"1": _dir({"side_effects": {"lifesteal_cap": {"pct": 10}}})}})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	var cap := floorf(e.mhp * 0.1)
 	_check("steal.cap", L.steal_limit(e, sk, 5, cap * 0.75) == cap * 0.75 and _near(L.steal_limit(e, sk, 5, cap), cap * 0.25) and L.steal_limit(e, sk, 5, 9.0) == 0.0 and L.steal_limit(e, sk, 6, cap * 3) == cap)
 	# 群伤折扣、混合招、条件段按总段数均分
@@ -381,11 +381,11 @@ func _skills(s: XState) -> void:
 	# 打自己的招改向：263 单体＋全体余波；4332 随机 2＋余波整招一次；2428 改打目标；动画跟着改
 	var fix := func(as_who: String, n: int) -> Dictionary: return _dir({"target": {"scope": 1, "mode": "original", "group_pct": 100, "seq_enemies_as": as_who, "mixed_tail_scope": 2, "mixed_tail_once_per_cast": true}, "segments": {"count": n}})
 	_use({"default": {}})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	var raw := _cast(lg, e, 263, s)
 	_check("seq.263_orig_hits_self", raw.foe >= 1, raw)
 	_use({"default": {"263": fix.call("actors", 2), "4332": _dir({"target": {"scope": 4, "mode": "override", "group_pct": 60, "random_can_repeat": false, "seq_enemies_as": "actors", "mixed_tail_once_per_cast": true}, "segments": {"count": 2}}), "2428": fix.call("target", 1), "10015": fix.call("target", 10)}})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	var g := _cast(lg, e, 263, s)
 	_check("seq.263", g.foe == 0 and g.per.max() == 2 and g.per.min() == 1, g)
 	g = _cast(lg, e, 4332, s)
@@ -403,7 +403,7 @@ func _skills(s: XState) -> void:
 	_check("seq.anim_follows", sq.visual_targets("enemies") == [a] and sq.make_targets("enemies") == [a] and sq.visual_targets("user") == [e], sq.visual_targets("enemies"))
 	# 雷劫：每人整招只扣一次 10%；固定扣血去掉
 	_use({"default": {"8079": _dir({"stat": "mat", "power_pct": 0, "hp": {"basis": "target_max_hp", "rate_pct": 10, "scope": 2, "once_per_cast": true}}), "8081": _dir({"power_pct": 0, "side_effects": {"strip_seq_fixed_hp": true}})}})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	_cast(lg, e, 8079, s)
 	var lost: Array = lg.actors.map(func(x): return (x.mhp - x.hp) / x.mhp)
 	_check("bolt.once", lost.all(func(x): return x > 0.09 and x < 0.11), lost)
@@ -413,12 +413,12 @@ func _skills(s: XState) -> void:
 	_check("strip.fixed", a.mhp - a.hp < 100.0, a.mhp - a.hp)
 	# 飞龙剑诀不变形
 	_use({"default": {"2121": _dir({"side_effects": {"ignore_change_to": true}})}})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	_check("change_to.skip", is_same(lg.change_to(e, XDB.rec("Skills", 2121)), XDB.rec("Skills", 2121)))
 	# 按当前生命%：不致死、直接照数、抽蓝抽体力
 	_use({"default": {"4013": {"kind": "mechanic_hp", "hp": {"basis": "target_current_hp", "rate_pct": 30, "cap_per_target_cast_pct": 30, "nonlethal": true}, "side_effects": {"resource_drain": {"mp_max_pct": 20, "tp_max_pct": 20}}}, "977": {"kind": "mechanic_resource", "resource": {"mp_max_pct": 20, "tp_max_pct": 0}}}})
-	e.tq_line.rows = {}
-	e.tq_line.cast = {}
+	e.foe_line.rows = {}
+	e.foe_line.cast = {}
 	var sk4013 := XDB.rec("Skills", 4013)
 	var hp0 := a.hp
 	var c1: float = XDamage.calculate(sk4013, e, a, {"critical": false, "variance": false}).value
@@ -431,11 +431,11 @@ func _skills(s: XState) -> void:
 	# 消耗改写：喷火要 20 点体力，改成 0 以后没体力也能放、放完不扣
 	var fire := XDB.rec("Skills", 1902)
 	_use({})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	e.tp = 0.0
 	var before_cost: Dictionary = lg.skill_cost(e, fire)
 	_use({"by_enemy": {"72": {"1902": _dir({"cost_override": {"tp": 0}})}}})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	_check("cost.override", int(before_cost.tp) == 20 and int(lg.skill_cost(e, fire).tp) == 0 and lg.skill_cost(e, fire).mp == before_cost.mp and lg.can_use(e, fire), [before_cost, lg.skill_cost(e, fire)])
 	# 选招评分
 	_use({"action_overrides": {"72": {"ratings": {"500": {"orig_rating": -1, "new_rating": 1}}}}})
@@ -444,7 +444,7 @@ func _skills(s: XState) -> void:
 	for x in e.data().actions:
 		if int(x.skillId) == 500:
 			orig = int(x.rating)
-	e.tq_line.acts = {}
+	e.foe_line.acts = {}
 	_use({"action_overrides": {"72": {"ratings": {"500": {"orig_rating": orig, "new_rating": 1}}}}})
 	_check("act.rating", L.actions(e).any(func(x): return int(x.skillId) == 500 and int(x.rating) == 1) and e.data().actions.all(func(x): return int(x.skillId) != 500 or int(x.rating) == orig))
 	L._ovr = was
@@ -511,15 +511,15 @@ func _real_table(lg) -> void:
 			if not row is Dictionary or sk.is_empty():
 				continue
 			n += 1
-			e.tq_line.rows = {"%d:%d" % [e.enemy_id, int(id)]: row}
-			e.tq_line.cast = {}
+			e.foe_line.rows = {"%d:%d" % [e.enemy_id, int(id)]: row}
+			e.foe_line.cast = {}
 			var v = L.formula(sk, e, a)
 			var must: bool = str(row.kind) != "keep" and str(row.kind) != "pending" and L.field(row, L.MAIN_FIELD[row.kind]) != null
 			if (v != null) != must or (v != null and (is_nan(v) or is_inf(v))):
 				bad.append([id, v])
 			L.cast_view(e, sk)
 			L.cost(e, sk, {"mp": 0, "tp": 0})
-	e.tq_line.rows = {}
+	e.foe_line.rows = {}
 	_check("real_table", n > 800 and bad.is_empty(), [n, bad.slice(0, 8)])
 
 

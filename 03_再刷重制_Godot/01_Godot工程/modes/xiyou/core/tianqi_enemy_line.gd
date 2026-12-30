@@ -2245,7 +2245,7 @@ static func report_markdown(reps: Array) -> String:
 	return "\n".join(lines)
 
 # ======================= 生效层（T993，默认关） =======================
-## 按 enemy_line.json 的 targets 把血、攻、防直接写成最终值（不当底数塞进旧链路），写过的怪带上 XEnemy.tq_line 这个单怪标记：
+## 按 enemy_line.json 的 targets 把血、攻、防直接写成最终值（不当底数塞进旧链路），写过的怪带上 XEnemy.foe_line 这个单怪标记：
 ## 难度×副本×去×6、守层者重算、统一 ×N%、按段异化加血、出伤找平（XTianqiResist.FOE_LEVEL）都跳过它；没写的怪照旧。
 ## 长期规则照走：成长、变身身份、清双闪、关领域、负再生封顶、闪暴反上限、首领每个上阵超强者 +20% 与双数回合霸体、骑士元素。
 ## 表：targets[难度键][层号][敌群号]["第几只(0 起):敌人号"] ＝ {mhp, atk, mat, def, mdf, agi（可不写）}，整数，队里没有超强者时的数。
@@ -2265,7 +2265,7 @@ static func apply_on(s) -> bool:
 
 
 static func applied(e) -> bool:
-	return e is XEnemy and not (e as XEnemy).tq_line.is_empty()
+	return e is XEnemy and not (e as XEnemy).foe_line.is_empty()
 
 
 ## BattleLogic.setup：所有旧重标之后、XTianqiResist.setup 之前。隐藏的（援军、召唤位）一起写
@@ -2306,8 +2306,8 @@ static func apply_transform(logic, e: XEnemy, growth: Array) -> void:
 	if row.is_empty():
 		if not applied(e):
 			return
-		row = e.tq_line.src
-	var tier := str(e.tq_line.tier) if applied(e) else str(tier_of(e, fi, [-1]).tier)
+		row = e.foe_line.src
+	var tier := str(e.foe_line.tier) if applied(e) else str(tier_of(e, fi, [-1]).tier)
 	_write(logic, e, row, tier, true, growth)
 
 
@@ -2339,7 +2339,7 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 			vals[int(LINE_KEYS[k])] = float(row[k])
 	if hp_pct > 0 and hp_pct != 100:
 		vals[0] = maxf(1.0, floorf(vals[0] * hp_pct / 100.0))
-	e.tq_line = {}
+	e.foe_line = {}
 	var base := []
 	var own := []
 	for i in 8:
@@ -2349,7 +2349,7 @@ static func _write(logic, e: XEnemy, row: Dictionary, tier: String, form: bool, 
 	# 敌人按绝对值算的回血：新血 ÷ 没缩过的原血（T991 1.2 第 2 层），回掉的比例和原来一样
 	var shrink := XTianqiNoX6.hp_unit() * float(e.get_meta(XTianqiNoX6.META_HP_K, 1.0))
 	var raw_hp: float = float(base[0]) * float(own[0]) * e.warehouse_rate() / shrink if shrink > 0.0 else 0.0
-	e.tq_line = {"src": row, "vals": vals, "tier": tier, "base": base, "own": own, "heal_k": float(vals[0]) / raw_hp if raw_hp > 0.0 else 1.0,
+	e.foe_line = {"src": row, "vals": vals, "tier": tier, "base": base, "own": own, "heal_k": float(vals[0]) / raw_hp if raw_hp > 0.0 else 1.0,
 		"rows": {}, "acts": {}, "cast": {}, "steal": {"turn": -1, "used": 0.0}}
 	e.refresh_passive()  # 出伤倍率、伤害抵抗跟着标记换
 	e.param_mark_dirty()
@@ -2370,18 +2370,18 @@ static func _own_rate(e: XEnemy, i: int) -> float:
 
 ## 写数之后旧链路（难度倍率＋加值）又变了多少倍：战斗里才长的异化层数、加减能力值照原来的比例叠；没变正好是 1
 static func line_growth(e: XEnemy, i: int) -> float:
-	var b := float(e.tq_line.base[i])
+	var b := float(e.foe_line.base[i])
 	return e.line_chain(i) / b if b > 0.0 else 1.0
 
 
 static func line_has(e: XEnemy, i: int) -> bool:
-	return not e.tq_line.is_empty() and e.tq_line.vals.has(i) and not (legacy_view and i != 0)
+	return not e.foe_line.is_empty() and e.foe_line.vals.has(i) and not (legacy_view and i != 0)
 
 
 ## XEnemy.param_now／param_unclamped 用：表值 × 战斗里的变化（状态、强化层、加值）
 static func line_value(e: XEnemy, i: int) -> float:
-	var v0 := float(e.tq_line.vals[i]) * line_growth(e, i)
-	var own := float(e.tq_line.own[i])
+	var v0 := float(e.foe_line.vals[i]) * line_growth(e, i)
+	var own := float(e.foe_line.own[i])
 	var v := v0 * ((e.param_rate(i) / own if own != 0.0 else e.param_rate(i)) * e.param_buff_rate(i))
 	return v + e.param_state(i, v, v0)
 
@@ -2391,7 +2391,7 @@ static func book_line(e: XEnemy, live = null) -> void:
 	var s := XState.current
 	if not apply_on(s):
 		return
-	var row: Dictionary = live.tq_line.src if live != null and applied(live) else {}
+	var row: Dictionary = live.foe_line.src if live != null and applied(live) else {}
 	if live == null:
 		var floors: Dictionary = table().get("targets", {}).get(_dkey(s), {})
 		var keys := floors.keys()
@@ -2412,13 +2412,13 @@ static func book_line(e: XEnemy, live = null) -> void:
 ## 命中的那一行待定时不往下一级找，照表里 fallback.on_pending 留原招。
 ## 行里 pending_fields 列出的字段沿用原招（见 field），其余字段照常生效；读到就记一次
 static func skill_row(a, item: Dictionary) -> Dictionary:
-	if not a is XEnemy or a.tq_line.is_empty() or not item.has("stypeId"):
+	if not a is XEnemy or a.foe_line.is_empty() or not item.has("stypeId"):
 		return {}
 	var id := int(item.get("id", 0))
 	var key := "%d:%d" % [a.enemy_id, id]
-	if not a.tq_line.rows.has(key):
-		a.tq_line.rows[key] = override_of(a.enemy_id, str(a.tq_line.tier), id).row
-	var row: Dictionary = a.tq_line.rows[key]
+	if not a.foe_line.rows.has(key):
+		a.foe_line.rows[key] = override_of(a.enemy_id, str(a.foe_line.tier), id).row
+	var row: Dictionary = a.foe_line.rows[key]
 	var whole := str(row.get("kind", "")) == "pending"
 	if whole or not row.get("pending_fields", []).is_empty():
 		pending_reads[key] = int(pending_reads.get(key, 0)) + 1
@@ -2475,11 +2475,11 @@ static func formula(item: Dictionary, a, b, execute := false, rc: XResourceConte
 		"mechanic_hp":
 			var hp: Dictionary = row.hp
 			var used_key := "hp:%d" % b.get_instance_id()
-			var left := float(hp.get("cap_per_target_cast_pct", hp.rate_pct)) - float(a.tq_line.cast.get(used_key, 0.0))
+			var left := float(hp.get("cap_per_target_cast_pct", hp.rate_pct)) - float(a.foe_line.cast.get(used_key, 0.0))
 			var pct := clampf(float(hp.rate_pct), 0.0, maxf(0.0, left))
 			var v := floorf((b.hp if str(hp.basis) == "target_current_hp" else b.mhp) * pct / 100.0)
 			if execute:
-				a.tq_line.cast[used_key] = float(a.tq_line.cast.get(used_key, 0.0)) + pct
+				a.foe_line.cast[used_key] = float(a.foe_line.cast.get(used_key, 0.0)) + pct
 				_drain(row.get("side_effects", {}).get("resource_drain", {}), b, rc)
 			return _nonlethal(row, b, v)
 		"mechanic_resource":
@@ -2502,8 +2502,8 @@ static func _nonlethal(row: Dictionary, b, v: float) -> float:
 
 ## 物魔双吃的招：物攻占几成。表里攻＝总量×占比、魔攻＝总量×（1－占比），由两个数反推
 static func _phi(a: XEnemy) -> float:
-	var x := float(a.tq_line.vals[2]) + float(a.tq_line.vals[4])
-	return float(a.tq_line.vals[2]) / x if x > 0.0 else 0.5
+	var x := float(a.foe_line.vals[2]) + float(a.foe_line.vals[4])
+	return float(a.foe_line.vals[2]) / x if x > 0.0 else 0.5
 
 
 ## 混合招的物理、魔法占比（XDamage._mixed_weights）；空＝照旧求导
@@ -2534,7 +2534,7 @@ static func cap_out(item: Dictionary, a, b, out: float) -> float:
 static func cast_view(u, skill: Dictionary) -> Dictionary:
 	if not applied(u):
 		return skill
-	u.tq_line.cast = {}
+	u.foe_line.cast = {}
 	var row := skill_row(u, skill)
 	var scope = field(row, "target.scope")
 	if str(field(row, "target.mode")) != "override" or scope == null:
@@ -2575,8 +2575,8 @@ static func seq_spec(a, item: Dictionary, spec: String) -> String:
 static func tail_done(a, item: Dictionary, spec: String) -> bool:
 	if not applied(a) or seq_spec(a, item, spec).to_lower() != "actors" or field(skill_row(a, item), "target.mixed_tail_once_per_cast") != true:
 		return false
-	var was: bool = a.tq_line.cast.has("tail")
-	a.tq_line.cast["tail"] = true
+	var was: bool = a.foe_line.cast.has("tail")
+	a.foe_line.cast["tail"] = true
 	return was
 
 
@@ -2587,9 +2587,9 @@ static func seq_hp_pct(a, item: Dictionary, t) -> int:
 	if rate == null or field(row, "hp.once_per_cast") != true:
 		return -1
 	var key := "seq:%d" % t.get_instance_id()
-	if a.tq_line.cast.has(key):
+	if a.foe_line.cast.has(key):
 		return 0
-	a.tq_line.cast[key] = true
+	a.foe_line.cast[key] = true
 	return int(rate)
 
 
@@ -2598,7 +2598,7 @@ static func steal_limit(a, item: Dictionary, turn: int, amount: float) -> float:
 	var cap = field(skill_row(a, item), "side_effects.lifesteal_cap.pct")
 	if cap == null or amount <= 0.0:
 		return amount
-	var st: Dictionary = a.tq_line.steal
+	var st: Dictionary = a.foe_line.steal
 	if int(st.turn) != turn:
 		st.turn = turn
 		st.used = 0.0
@@ -2624,14 +2624,14 @@ static func script_heal(e: XEnemy, state_id: int) -> float:
 		legacy_view = true
 		var old := e.mat
 		legacy_view = false
-		return float(e.tq_line.heal_k) * old / now
-	return float(e.tq_line.heal_k)
+		return float(e.foe_line.heal_k) * old / now
+	return float(e.foe_line.heal_k)
 
 
 ## 行动表：选招评分的改写（action_overrides）；没有改写原样返回同一个数组
 static func actions(e: XEnemy) -> Array:
 	var list: Array = e.data().get("actions", [])
-	if e.tq_line.is_empty():
+	if e.foe_line.is_empty():
 		return list
 	var key := str(e.enemy_id)
 	var ov: Dictionary = overrides().get("action_overrides", {}).get(key, {})
@@ -2639,8 +2639,8 @@ static func actions(e: XEnemy) -> Array:
 		return list
 	if not ov.get("pending_fields", []).is_empty():
 		pending_reads["act:" + key] = int(pending_reads.get("act:" + key, 0)) + 1
-	if not e.tq_line.acts.has(key):
-		e.tq_line.acts[key] = list.map(func(a):
+	if not e.foe_line.acts.has(key):
+		e.foe_line.acts[key] = list.map(func(a):
 			var r = field(ov, "ratings.%d" % int(a.skillId))
 			return a.merged({"rating": int(r.new_rating)}, true) if r is Dictionary and int(r.orig_rating) == int(a.rating) else a)
-	return e.tq_line.acts[key]
+	return e.foe_line.acts[key]

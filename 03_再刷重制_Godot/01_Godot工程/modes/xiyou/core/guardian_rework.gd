@@ -183,7 +183,7 @@ static func floor_of(enemy_id: int) -> int:
 
 ## XEnemy.refresh_passive 末尾调：守层者的元素固定减伤
 static func harm_re(e: XEnemy, table: Dictionary) -> Dictionary:
-	if not e.tq_line.is_empty() and not table.is_empty():  # T993：按新表写过数的怪没有固定减伤（折在血里，T538）
+	if not e.foe_line.is_empty() and not table.is_empty():  # T993：按新表写过数的怪没有固定减伤（折在血里，T538）
 		var none := {}
 		for k in table:
 			none[k] = 0.0
@@ -207,7 +207,7 @@ static func harm_re(e: XEnemy, table: Dictionary) -> Dictionary:
 
 ## XEnemy.setup 末尾调：守层者的出伤倍率（不是守层者、没开、不是天启篇存档为 1）
 static func atk_scale(e: XEnemy) -> float:
-	if not e.tq_line.is_empty():
+	if not e.foe_line.is_empty():
 		return 1.0  # T993：攻已是最终值
 	var rec: Dictionary = e.horseman.get("rec", {}) if not bool(e.horseman.get("knight", false)) else {}
 	var f := _floor(e) if e.horseman.is_empty() else 0
@@ -247,7 +247,7 @@ static func focus(e: XEnemy) -> Dictionary:
 	var row = t.get(str(f), {}) if t is Dictionary else {}
 	if not row is Dictionary or int(row.get("skill", 0)) <= 0 or float(row.get("scale", 0.0)) <= 0.0:
 		return {}
-	return {"skill": int(row.skill), "scale": float(row.scale) if e.tq_line.is_empty() else 1.0, "single": FOCUS_SINGLE and int(row.get("single", 0)) == 1}
+	return {"skill": int(row.skill), "scale": float(row.scale) if e.foe_line.is_empty() else 1.0, "single": FOCUS_SINGLE and int(row.get("single", 0)) == 1}
 
 
 ## T363：BattleLogic.decide 敌人选好招之后调。这名守层者的集火招标了 single 时，把这一次行动的技能换成只打一人的副本

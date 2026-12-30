@@ -34,7 +34,7 @@ static func eval_formula(item: Dictionary, a: XBattler, b: XBattler, vars: Array
 	var guyu = XGuyu.formula(item, a, b, true)  # 谷雨 evalDamageFormula 包装：治疗按最大生命比例、绽放与终结按威力
 	if guyu != null:
 		return float(guyu)
-	if a is XEnemy and not a.tq_line.is_empty():
+	if a is XEnemy and not a.foe_line.is_empty():
 		return float(XFormulaExecution.run_item(item, a, b, vars).value)  # T993：改招、回血都在 run_item 里分
 	var program: Dictionary = item.damage.get("formulaProgram", {})
 	if program.get("status") == "pure" and not XTianqiSkills.attack1_applies(item, a):  # T553：天启篇我方 1 号普攻走 run_item 里的物攻×1 分支（AI 估伤、预估同正式结算）
@@ -820,7 +820,7 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 			out = roundf(out * k)
 	if a is XEnemy and b is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5] and XTianqiNoX6.heal_scale(b) != 1.0:
 		out = maxf(1.0, roundf(out * XTianqiNoX6.heal_scale(b)))  # 去全队 ×6：敌人打敌人（混乱、魔法反射）不带 ×6，敌人血量缩了也跟着缩（O-470）
-	if a is XEnemy and not a.tq_line.is_empty():
+	if a is XEnemy and not a.foe_line.is_empty():
 		out = XTianqiEnemyLine.cap_out(item, a, b, out)
 	if execute and a is XEnemy and out > 0.0 and int(item.damage.type) in [1, 5]:
 		a.dealt += out   # 量数用：守层者打出的伤害（扣血前，不受我方剩余血量截断）

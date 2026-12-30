@@ -93,8 +93,8 @@ static func heal_scale(e, with_k := false) -> float:
 	if not e is XEnemy or not scaled():
 		return 1.0
 	var en := e as XEnemy
-	if with_k and GUARDIAN_HEAL and not en.tq_line.is_empty():
-		return float(en.tq_line.heal_k)  # T993：新血 ÷ 没缩过的原血
+	if with_k and GUARDIAN_HEAL and not en.foe_line.is_empty():
+		return float(en.foe_line.heal_k)  # T993：新血 ÷ 没缩过的原血
 	if not en.horseman.is_empty() and not en.horseman.get("rec", {}).has("_ref"):
 		return XTianqiBase.enemy_hp_mult()   # 骑士、援军、影子、七首之龙、五条悟影子：天启篇自己的数值，不跟 1/6；T501 R2 血量统一 ×0.4，绝对值回血跟着 ×0.4
 	var k := enemy_unit()
