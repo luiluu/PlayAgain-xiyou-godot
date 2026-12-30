@@ -1927,6 +1927,35 @@ class LegacyXiyouManifestTests(Fixture):
             self.assertIn(must_keep, real_tests)
             self.assertNotIn(must_keep, moved)
 
+    def test_batch_1230c_new_scenes_in_default_full(self):
+        """合批 1230c 交叉断言（T1000 × T1003/T998/T1004）：新增与本批重点测试场都在默认整套里，未被西游移出名单误伤。"""
+        real_tests = sorted(p.name for p in (HERE.parent / '01_Godot工程/tests').glob('*.tscn'))
+        sp_par = importlib.util.spec_from_file_location('par_mod_1230c', HERE / '并行测试.py')
+        par_mod = importlib.util.module_from_spec(sp_par)
+        sp_par.loader.exec_module(par_mod)
+        sp_cld = importlib.util.spec_from_file_location('cld_mod_1230c', HERE / '云端选测.py')
+        cld_mod = importlib.util.module_from_spec(sp_cld)
+        sp_cld.loader.exec_module(cld_mod)
+        with mock.patch.dict(os.environ, {'XIYOU_INCLUDE_LEGACY_TESTS': ''}):
+            par_legacy = par_mod.legacy_xiyou_scenes()
+            cld_legacy = cld_mod.legacy_xiyou_scenes()
+        self.assertEqual(par_legacy, cld_legacy)
+        par_default = [s for s in real_tests if s not in par_legacy]
+        cld_default = [s for s in real_tests if s not in cld_legacy]
+        self.assertEqual(par_default, cld_default)
+        must_in_default = (
+            'xiyou_t1003_self_stun_and_cache.tscn',
+            'xiyou_t998_smart_ai_fix.tscn',
+            'xiyou_tianqi_horsemen_art.tscn',
+            'xiyou_t997_horsemen_layout.tscn',
+            'xiyou_tianqi_xiyou_isolation.tscn',
+        )
+        for name in must_in_default:
+            self.assertIn(name, real_tests, f'缺少测试场景：{name}')
+            self.assertNotIn(name, par_legacy, f'误入西游专用移出清单：{name}')
+            self.assertIn(name, par_default, f'不在本机默认整套：{name}')
+            self.assertIn(name, cld_default, f'不在云端默认整套：{name}')
+
     def test_selector_filters_legacy_unless_edited_or_env(self):
         """选测.py 默认跳过 西游专用测试.json，但直接改动该测试或设 XIYOU_INCLUDE_LEGACY_TESTS=1 时保留。"""
         legacy_doc = {'scenes': {
