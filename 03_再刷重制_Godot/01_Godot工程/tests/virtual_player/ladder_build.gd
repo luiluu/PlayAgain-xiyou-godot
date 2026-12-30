@@ -342,7 +342,7 @@ static func pool_of(grade: int, et: int) -> Array:
 	return _pools[key]
 
 
-## 标尺 4.2 的四步回退：窗口空→本品质最高的；整栏空→高档按门槛档、再往低一档；都没有→留空。返回 [物品, 回退了没有]
+## 标尺 4.2 的四步回退：窗口空→本品质最高的；整栏空→高档按门槛档、再往低一档，低档也没有的拿门槛档；都没有→留空。返回 [物品, 回退了没有]
 static func pick_gear(a: XActor, et: int, role: String, f: int, prac: String) -> Array:
 	var want := gear_want(f, prac, et)
 	var gl := gear_level(f)
@@ -351,7 +351,11 @@ static func pick_gear(a: XActor, et: int, role: String, f: int, prac: String) ->
 	var key := "%d|%d|%d|%d|%s|%s|%s|%s" % [f, a.actor_id, et, a.level, prac, OLD._weights_key(w), OLD._equip_capability_key(a, et), JSON.stringify(wt)]
 	if not _picks.has(key):
 		var got := []
-		for g in range(mini(int(want[0]), 5), -1, -1):
+		var order := range(mini(int(want[0]), 5), -1, -1)
+		var gate := XTianqiDrop.gate_grade(mini(f, 30)) if f <= 31 else 5
+		if not order.has(gate):   # 寻常混低一档的戒指：低档池里还没有这一栏，就拿门槛档，不空着
+			order.append(gate)
+		for g in order:
 			var rows := []
 			for r in pool_of(g, et):
 				if int(r[2]) > gl:

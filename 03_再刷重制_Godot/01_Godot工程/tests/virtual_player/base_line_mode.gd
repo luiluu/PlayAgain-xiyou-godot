@@ -202,7 +202,7 @@ static func check_dummy(e, hp: float, df: int, mdf: int) -> Array:
 	for i in [1, 4, 5, 6, 7]:   # 闪避、魔闪、魔反、反击、回血
 		if absf(float(e.xparam(i))) > 1e-9:
 			bad.append("xparam%d=%s" % [i, e.xparam(i)])
-	for i in [6, 7]:   # 物理／魔法承伤率：启封全部敌人都带开局难度的仓库倍率（现为 2 倍承伤），靶子照游戏一样带着，H 才对得上真怪掉血；除此以外不许有别的
+	for i in [6, 7]:   # 物理／魔法承伤率：靶子带不带仓库倍率照游戏一样带着，H 才对得上真怪掉血；除此以外不许有别的
 		if absf(float(e.sparam(i)) - e.warehouse_rate()) > 1e-9:
 			bad.append("sparam%d=%s" % [i, e.sparam(i)])
 	for el in range(1, 16):
@@ -315,6 +315,11 @@ static func _lost(foe: Array) -> float:
 
 # ---------------- 冻结点 ----------------
 
+## 普通敌人身上实际的承伤倍率。现场建一只来读，不抄倍率表：T996 拆掉仓库倍率以后这里自己变 1
+static func foe_take() -> float:
+	return float(XEnemy.new().setup(dummy_enemy(), XState.current.difficulty, 100.0).sparam(6))
+
+
 ## 换了任何一项就算新一批，不和旧批混（设计稿 2.2 末条）
 func freeze(kit: String) -> Dictionary:
 	var code := HashingContext.new()
@@ -336,7 +341,7 @@ func freeze(kit: String) -> Dictionary:
 				off["%s.%s" % [p.get_file().get_basename(), m.get_string(1)]] = v
 	for p in _files("res://modes/xiyou/tianqi_data", ".json"):
 		data.update((p + FileAccess.get_file_as_string(p)).to_utf8_buffer())
-	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "foe_take": float(str(XDB.plugin("Star_Warehouse").get("DCL%d" % XTianqi.NUMERIC_LEGACY, "1"))),
+	return {"tool": VERSION, "K": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"), "ladder": LADDER, "kit": kit, "foe_take": foe_take(),
 		"code_md5": code.finish().hex_encode(), "data_md5": data.finish().hex_encode(), "switches_off_default": off, "rules": XTianqi.RULES_VERSION, "pool_hp": POOL_HP}
 
 
