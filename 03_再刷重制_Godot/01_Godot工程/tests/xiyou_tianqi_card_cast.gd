@@ -577,7 +577,7 @@ static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
 	var out := {}
 	params = _folded(card, params)
 	for i in range(1, card.size()):
-		var ln := str(card[i]).replace("（满级；1 级一半）", "")
+		var ln := str(card[i]).replace("（满级；1 级为 50%）", "")
 		if not (ln.begins_with("伤害：") or (ln.begins_with("效果") and RegEx.create_from_string("造成" + NAMES).search(ln) != null)):
 			continue
 		for c in ln.split("；"):

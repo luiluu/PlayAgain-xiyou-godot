@@ -369,7 +369,7 @@ func _illya(s: XState) -> void:
 	for sec in XHelpCard.skin_card_data(XHelpCard.content(wing, "armor"), wing).sections:
 		for row in sec.get("kv_rows", []):
 			wing_bag += str(row.text) + "\n"
-	var want_wing_txt := "「元素集齐」每层伤害改为 +5%，最多仍为 +20%"
+	var want_wing_txt := "「元素集齐」每层伤害改为 +5%，上限仍为 +20%"
 	_check("精灵之翼展开页读到新句且无五种元素旧句", wing_bag.contains(want_wing_txt) and not wing_bag.contains("五种元素"), wing_bag)
 
 

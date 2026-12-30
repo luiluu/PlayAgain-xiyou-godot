@@ -1349,7 +1349,7 @@ func _p7() -> void:
 		not gr_text.contains("合计120%") and not gr_text.contains("锁定倍率") and not gr_text.contains("段数：1") and not gr_text.contains("攻击次数")
 		and gr_text.contains("60级起装备止戈环时分三段") and gr_text.contains("物理攻击×23") and gr_text.contains("物理攻击×11") and gr_text.contains("对锁定目标伤害提高10%")
 		and not lg_text.contains("多命中一次") and not lg_text.contains("命中后降低目标物防、魔防")
-		and lg_text.contains("主动施放打两段") and lg_text.contains("魔法攻击×6＋生命上限×1%") and lg_text.contains("每个星影再打两段") and lg_text.contains("提高20%") and lg_text.contains("最多提高60%") and lg_text.contains("每次命中降低目标物抗和魔抗，持续2 回合"),
+		and lg_text.contains("主动施放打两段") and lg_text.contains("魔法攻击×6＋生命上限×1%") and lg_text.contains("每个星影再打两段") and lg_text.contains("提高20%") and lg_text.contains("上限 60%") and lg_text.contains("每次命中降低目标物抗和魔抗，持续2 回合"),
 		{"guanri": gr_text, "lengguang": lg_text})
 	XTianqiBase.TUNE_T645 = true
 	XTianqiSkills.reload_table()
