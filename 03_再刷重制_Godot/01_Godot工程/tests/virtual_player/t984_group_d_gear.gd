@@ -7,6 +7,7 @@ extends Node
 ##         * T928/T941/T946：on_val ÷ peer_median（与同层等级差 ≤5、同栏位同类型的启封掉落池装备中位数比，同 t941/t946）
 ##         * w21 御风术换回其管的 4507 风旋术／10707 狂风术，w48 燃血换回 1212 炎帝→1211/1215 蓄血焰→1216 裂焱，并改用 XTianqiWeakAffix.ITEM_KEY 正确挂载；
 ## - P2-4：补齐深渊武器最坏三组合（默风之戾再动／升龙之怒集火／苍穹不灭双奶）、灾厄 +30% 放上限前后差值、小青同持 6126+6132。
+## - 返修 2（P2-10）：默风、升龙改用炼狱档齐装，分母是同一把武器去掉特效（`same_weapon_no_effect`），超线只看特效自己；整把对白板另列 plain_ratio。
 ## 参数：
 ##   --suite=abyss28|t928|t941|t943|t946|t960|t962|special（逗号分隔，默认全部）
 ##   --seed=1 --rounds=6 --limit=0 --only=关键字（逗号分隔，仅测匹配项） --allow-pre-merge --out=<json>
@@ -16,6 +17,7 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const T928 := preload("res://tests/tools/t928_gear_measure.gd")
 const K := preload("res://tests/virtual_player/k_calibrate.gd")
 const CT := preload("res://tests/virtual_player/c_tier.gd")
+const BB := preload("res://tests/virtual_player/t867_boss_bench.gd")
 
 const T928_LIST := ["weapon:1154", "weapon:1155", "weapon:1504", "weapon:1507", "weapon:1510", "weapon:1521", "weapon:1523", "weapon:1077", "weapon:1146"]
 const T941_LIST := ["weapon:1539", "weapon:1826", "armor:4369", "armor:3681", "weapon:1847", "weapon:1504", "weapon:1760"]
@@ -549,144 +551,191 @@ func _run_weak_affix_special(kit: Kit) -> Array:
 	return out
 
 
+## 深渊最坏组合的队伍：炼狱档 C 模板、31 层等级、配齐装（同 B 组首领台）。超强者上场上限 2 个，队伍里多了会被清走，所以这里核一遍
+func _abyss_team(field: Array, roles: Array, wid: int, arm: String, sd: int) -> XState:
+	var crown := OS.get_cache_dir().path_join("t984_d_crown_%d.json" % OS.get_process_id())
+	XDemonCrown.path_override = crown
+	var bb = BB.new()
+	bb._reset_crown_file(crown)
+	var s: XState = bb._build_state("C", "lianyu", {"field": field, "roles": roles, "helper": 6}, 31, bb.floor_level_cap(31), "war", sd).state
+	bb._cleanup_crown(crown, "")
+	bb.free()
+	XState._become_current(s)
+	var a := s.actor(int(field[0]))
+	a.keep_unequippable = true
+	var it := T928.item_of("weapon:%d" % wid)
+	a.equips[0] = _plain_copy(it) if arm == "plain" else it
+	for m in s.members():
+		m.param_mark_dirty()
+		m.refresh_passive()
+		m.recover_all()
+	return s
+
+
+## 三种拿法各跑一遍：off＝同一把、底子和普通加成都在，只把特效那一栏清空（只改本进程内存）；on＝原样；plain＝整把对白板（只供参考，不判线）
+func _abyss_arms(wid: int, fn: Callable) -> Dictionary:
+	var row: Dictionary = XTianqiAbyssWeapons.row(wid)
+	var saved: Dictionary = row.effect
+	var res := {}
+	for arm in ["off", "on", "plain"]:
+		row.effect = saved if arm == "on" else {}
+		res[arm] = fn.call(arm)
+	row.effect = saved
+	return res
+
+
+func _abyss_foe(s: XState, sd: int) -> XBattleLogic:
+	XEnemy.measure_hp_mult = 1000.0
+	var lg := XBattleLogic.new()
+	lg.setup(22, s, XBattleRandom.create(XRandomStream.hex64(sd)))
+	lg._battle_start_states()
+	for e in lg.enemies:
+		e.param_mark_dirty()
+		e.param_refresh()
+		e.hp = e.mhp
+	return lg
+
+
+## 默风之戾：每回合换着放本人最疼的两招，三缕就多动一次；冷却、消耗不拦（只会更有利）。12 回合，设计上限每 3 回合 1 次。
+## 另跑一遍「每回合硬多动 3 次」（代替再动词条堆满），只验积风还是每回合只认首次出手，不进倍率
+func _abyss_mofeng() -> Dictionary:
+	var aid := 3
+	var sd := 20261229 + seed_num
+	var turns := 12
+	var ranked := []
+	var trig := {}
+	var one := func(arm: String, extra := 0) -> float:
+		var s := _abyss_team([aid, 102, 13, 120], ["输出", "坦克", "辅助", "辅助"], 1870, arm, sd)
+		var a: XActor = s.actor(aid)
+		if ranked.is_empty():
+			var snap := _snap(a)
+			for sk in a.skills():
+				if XSmartAI.for_opponent(sk) and int(sk.get("damage", {}).get("type", 0)) in [1, 5] and XBattleLogic.wtype_ok(a, sk):
+					ranked.append([_cast_avg(s, a, snap, int(sk.id), 22, XRandomStream.hex64(sd), false, 4), int(sk.id), XTianqiSkillCategory.tier_of(a, int(sk.id)) == "tianji"])
+			ranked.sort_custom(func(x, y): return x[0] > y[0])
+			s = _abyss_team([aid, 102, 13, 120], ["输出", "坦克", "辅助", "辅助"], 1870, arm, sd)
+			a = s.actor(aid)
+		var lg := _abyss_foe(s, sd)
+		var t = lg.enemies.filter(func(x): return not x.hidden)[0]
+		var total := 0.0
+		var n_trig := 0
+		for rd in turns:
+			for m in lg.actors:
+				m.hp = m.mhp
+				m.mp = m.mmp
+				m.tp = 100.0
+				m.cooldowns.clear()
+				m.warmups.clear()
+			t.hp = t.mhp
+			lg.start_turn()
+			var nth := 0
+			for _st in 40:
+				var u = lg.next_subject()
+				if u == null:
+					break
+				if not is_same(u, a):
+					if u is XActor:
+						lg.act(u, XDB.rec("Skills", 2), u)
+					continue
+				var un: Dictionary = XTianqiAbyssWeapons._unit(XTianqiAbyssWeapons._st(lg), a)
+				var hush := int(un.silent_turn) == int(lg.turn)
+				if hush:
+					n_trig += 1
+				var usable: Array = ranked.filter(func(r): return not hush or not bool(r[2]))
+				var pick: Array = usable[0] if hush or nth > 0 else usable[rd % mini(2, usable.size())]
+				total += _hit_sum(lg.act(a, XDB.rec("Skills", int(pick[1])), t), a)
+				if not hush:
+					nth += 1
+					if nth <= extra:
+						lg.current_order.push_front(a)
+			lg.end_turn()
+		lg.end_battle(1)
+		XEnemy.measure_hp_mult = 1.0
+		trig["%s%d" % [arm, extra]] = n_trig
+		return total / float(turns)
+	var res := _abyss_arms(1870, func(arm): return one.call(arm))
+	one.call("on", 3)
+	var err := ""
+	if ranked.size() < 2:
+		err = "mofeng_skills:%d" % ranked.size()
+	elif int(trig.on0) == 0:
+		err = "mofeng_no_trigger"
+	elif maxi(int(trig.on0), int(trig.on3)) > turns / 3:
+		err = "mofeng_over_limit:%d:%d" % [int(trig.on0), int(trig.on3)]
+	return _row("special", "abyss_w3_mofeng", float(res.on), float(res.off), 1.25, "same_weapon_no_effect", float(res.on), float(res.plain), {
+		"weapon_id": 1870, "actor": aid, "skills": ranked.slice(0, 2).map(func(r): return int(r[1])), "triggers": int(trig.on0), "triggers_extra3": int(trig.on3), "turns": turns, "err": err})
+
+
+## 升龙之怒：弱者 9 罗琳拿弓，两名超强者（炼狱上限）168、171 加强者 170 全打同一个目标。只算她自己打的加龙咬补的
+func _abyss_dragon() -> Dictionary:
+	var ids := [9, 168, 171, 170]
+	var sd := 20261229 + seed_num
+	var turns := 8
+	var info := {}
+	var res := _abyss_arms(1860, func(arm: String) -> float:
+		var s := _abyss_team(ids, ["输出", "输出", "输出", "输出"], 1860, arm, sd)
+		var lg := _abyss_foe(s, sd)
+		var a: XActor = s.actor(9)
+		var t = lg.enemies.filter(func(x): return not x.hidden)[0]
+		var own := 0.0
+		var bite := 0.0
+		var mates := 0.0
+		var on_field: Array = lg.actors.map(func(m): return int(m.actor_id))
+		for _rd in turns:
+			for m in lg.actors:
+				m.hp = m.mhp
+				m.mp = m.mmp
+				m.tp = 100.0
+			t.hp = t.mhp
+			lg.start_turn()
+			for _st in 40:
+				var u = lg.next_subject()
+				if u == null:
+					break
+				if not u is XActor:
+					continue
+				var pick: Array = lg.decide(u) if not lg.brand_forced(u).is_empty() else lg.auto_battle_action(u)
+				var sk = pick[0]
+				if not sk is Dictionary or not XSmartAI.for_opponent(sk):
+					sk = u.attack_skill()
+				var h := _hit_sum(lg.act(u, sk, t), u)
+				if is_same(u, a):
+					own += h
+			var dealt: Dictionary = XTianqiAbyssWeapons._st(lg).get("dealt", {}).get(t, {})
+			for x in dealt:
+				if not is_same(x, a):
+					mates += float(dealt[x])
+			for r in lg.end_turn():
+				if r is Dictionary and str(r.get("type", "")) == "hit" and r.get("target") is XEnemy and is_same(r.get("user", a), a):
+					bite += maxf(0.0, float(r.get("hp", 0.0)))
+		lg.end_battle(1)
+		XEnemy.measure_hp_mult = 1.0
+		info[arm] = {"own": own, "bite": bite, "mates": mates, "field": on_field}
+		return (own + bite) / float(turns))
+	var on: Dictionary = info.on
+	var bite_pct := snappedf(float(on.bite) / maxf(1.0, float(on.own)), 0.001)
+	var err := ""
+	if on.field != ids:
+		err = "dragon_field:%s" % "-".join(on.field.map(func(x): return str(x)))
+	elif float(on.bite) <= 0.0:
+		err = "dragon_no_bite"
+	elif bite_pct > 0.2:
+		err = "dragon_over_limit:%s" % str(bite_pct)
+	return _row("special", "abyss_w3_dragon_bite", float(res.on), float(res.off), 1.25, "same_weapon_no_effect", float(res.on), float(res.plain), {
+		"weapon_id": 1860, "bite_to_self_ratio": bite_pct, "bite_off": roundi(float(info.off.bite)),
+		"mates_to_self_ratio": snappedf(float(on.mates) / maxf(1.0, float(on.own)), 0.01), "field": on.field, "err": err})
+
+
 ## P2-4 补漏：深渊武器最坏三组合（默风之戾／升龙之怒／苍穹不灭）＋灾厄上限前后差值＋小青双持 6126+6132
 func _run_p2_4_extras(kit: Kit) -> Array:
 	var out := []
 	var sd_s := "000000000000%04d" % (984 + seed_num)
 
-	# 1) 深渊武器最坏组合 A：默风之戾（weapon:1870）＋多再动词条，6 回合轮换不同招，验默风 3 回合限 1 次与提升比
+	# 1)、2) 默风之戾、升龙之怒：炼狱档配齐装，和「同一把去掉特效」比
 	if _want("abyss_w3_mofeng"):
-		var s := kit.new_game("jianxian", "war", 933 + seed_num)
-		s.map_id = 4
-		XState._become_current(s)
-		var a := _prep_actor(s, 3, 75)
-		var w_on := T928.item_of("weapon:1870")
-		var w_off := _plain_copy(w_on)
-		# 配 2 条高再动词条模拟最坏情况（验证仍受每回合仅首出手积风、3 回合 1 次限制）
-		var extra_aff := [{"key": "extra_action", "tier": 4, "grade": "perfect", "extra": {}}]
-		XTianqiAffixRoll.set_affixes(w_on, extra_aff)
-		XTianqiAffixRoll.set_affixes(w_off, extra_aff)
-		var pool_sids := []
-		for sk in a.skills():
-			if int(sk.get("damage", {}).get("type", 0)) in [1, 5] and XSmartAI.for_opponent(sk):
-				pool_sids.append(int(sk.id))
-			if pool_sids.size() >= 3:
-				break
-		if pool_sids.is_empty():
-			pool_sids = [1]
-		var pair := {}
-		var max_turn_acts := 0
-		var mofeng_triggers := 0
-		for on in [false, true]:
-			a.equips[0] = w_on if on else w_off
-			a.param_mark_dirty()
-			a.refresh_passive()
-			a.recover_all()
-			XEnemy.measure_hp_mult = 1000.0
-			var lg := XBattleLogic.new()
-			lg.setup(22, s, XBattleRandom.create(sd_s))
-			lg._battle_start_states()
-			var t = lg.enemies.filter(func(x): return not x.hidden)[0]
-			var total := 0.0
-			for rd in 6:
-				a.hp = a.mhp
-				a.mp = a.mmp
-				a.tp = 100.0
-				a.cooldowns.clear()
-				t.hp = t.mhp
-				lg.start_turn()
-				var acts_in_turn := 0
-				for _st in 10:
-					var u = lg.next_subject()
-					if u == null:
-						break
-					if u is XActor:
-						acts_in_turn += 1
-						var sid := int(pool_sids[(rd + acts_in_turn) % pool_sids.size()])
-						var sk := XDB.rec("Skills", sid)
-						if not lg.can_use(a, sk):
-							sk = a.attack_skill()
-						var logs := lg.act(a, sk, t)
-						total += _hit_sum(logs, a)
-						if on:
-							for r in logs:
-								if r is Dictionary and str(r.get("type", "")) == "battle_text" and str(r.get("text", "")).contains("默风"):
-									mofeng_triggers += 1
-				if on:
-					max_turn_acts = maxi(max_turn_acts, acts_in_turn)
-				lg.end_turn()
-			lg.end_battle(1)
-			XEnemy.measure_hp_mult = 1.0
-			pair[on] = total / 6.0
-		out.append(_row("special", "abyss_w3_mofeng", float(pair[true]), float(pair[false]), 1.25, "abyss_worst3", float(pair[true]), float(pair[false]), {"weapon_id": 1870, "max_turn_acts": max_turn_acts, "mofeng_triggers": mofeng_triggers}))
-
-	# 2) 深渊武器最坏组合 B：升龙之怒（weapon:1860），弱者（9 罗琳）持弓＋3 超强者（168/170/171）集火，验龙咬封顶 ≤ 本人伤害 20%
+		out.append(_abyss_mofeng())
 	if _want("abyss_w3_dragon_bite"):
-		var s := kit.new_game("jianxian", "war", 933 + seed_num)
-		s.map_id = 4
-		XState._become_current(s)
-		var team_ids := [9, 168, 170, 171]
-		for tid in team_ids:
-			if not s.actors.has(tid):
-				XTianqi._joining = true
-				s.add_actor(tid)
-				XTianqi._joining = false
-			var m := s.actor(tid)
-			m.keep_unequippable = true
-			m.change_level(75)
-			if tid != 9:
-				# 给 3 名超强者配 75 级武器拉满集火输出，逼出升龙之怒 20% 封顶线
-				m.equips[0] = T928.item_of("weapon:1862")
-		s.battle_slots.assign(team_ids)
-		s.party.assign(team_ids)
-		var a9 := s.actor(9)
-		var w_on := T928.item_of("weapon:1860")
-		var w_off := _plain_copy(w_on)
-		var pair := {}
-		var bite_dmg := 0.0
-		var self_dmg := 0.0
-		for on in [false, true]:
-			a9.equips[0] = w_on if on else w_off
-			for tid in team_ids:
-				s.actor(tid).param_mark_dirty()
-				s.actor(tid).refresh_passive()
-				s.actor(tid).recover_all()
-			XEnemy.measure_hp_mult = 1000.0
-			var lg := XBattleLogic.new()
-			lg.setup(22, s, XBattleRandom.create(sd_s))
-			lg._battle_start_states()
-			var t = lg.enemies.filter(func(x): return not x.hidden)[0]
-			var a9_total := 0.0
-			for _rd in 4:
-				t.hp = t.mhp
-				lg.start_turn()
-				for m in lg.actors:
-					m.hp = m.mhp
-					m.mp = m.mmp
-					m.tp = 100.0
-					m.cooldowns.clear()
-					var pick: Dictionary = XSmartAI.choose(lg, m, false, false)
-					var sk: Dictionary = pick.get("skill", m.attack_skill())
-					if not XSmartAI.for_opponent(sk):
-						sk = m.attack_skill()
-					var logs := lg.act(m, sk, t)
-					if int(m.actor_id) == 9:
-						var h := _hit_sum(logs, m)
-						a9_total += h
-						if on:
-							self_dmg += h
-				var elogs := lg.end_turn()
-				if on:
-					for r in elogs:
-						if r is Dictionary and str(r.get("type", "")) == "hit" and r.get("target") is XEnemy:
-							var bh := maxf(0.0, float(r.get("hp", 0.0)))
-							a9_total += bh
-							bite_dmg += bh
-			lg.end_battle(1)
-			XEnemy.measure_hp_mult = 1.0
-			pair[on] = a9_total / 4.0
-		var bite_pct := snappedf(bite_dmg / maxf(1.0, self_dmg), 0.001)
-		out.append(_row("special", "abyss_w3_dragon_bite", float(pair[true]), float(pair[false]), 1.25, "abyss_worst3", float(pair[true]), float(pair[false]), {"weapon_id": 1860, "bite_to_self_ratio": bite_pct, "bite_dmg": roundi(bite_dmg), "self_dmg": roundi(self_dmg)}))
+		out.append(_abyss_dragon())
 
 	# 3) 深渊武器最坏组合 C：苍穹不灭（weapon:1867），双奶（120 希格雯＋100 奶妈）同持，反复致命伤验全队护佑免死总次数 ≤ 2、单人 ≤ 1
 	if _want("abyss_w3_aegis"):
@@ -702,9 +751,7 @@ func _run_p2_4_extras(kit: Kit) -> Array:
 			var m := s.actor(tid)
 			m.keep_unequippable = true
 			m.change_level(75)
-			if tid != 9:
-				# 给 3 名超强者配 75 级武器拉满集火输出，逼出升龙之怒 20% 封顶线
-				m.equips[0] = T928.item_of("weapon:1862")
+			m.equips[0] = T928.item_of("weapon:1862")
 		s.battle_slots.assign(team_ids)
 		s.party.assign(team_ids)
 		s.actor(120).equips[0] = T928.item_of("weapon:1867")

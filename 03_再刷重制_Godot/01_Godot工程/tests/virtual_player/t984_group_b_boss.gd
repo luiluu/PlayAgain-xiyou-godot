@@ -39,13 +39,21 @@ class BossBench extends Bench:
 	var shield_sources := {}         # source -> {"turns": int, "max": int}
 	var back := 0.0
 	var focus_actor: XActor = null
+	var phoenix := false     # 奈叶 2×2：开战就挂凤霞姿态（智能选招不会主动放 5689，不挂的话 10%／5% 两格逐位相同）
+	var phoenix_turns := 0   # 回合开始时姿态还在身上的回合数，要等于总回合数
 
 	func _is_self_skill_shield(row: Dictionary) -> bool:
 		var src := str(row.get("source", ""))
 		return int(row.get("owner", 0)) == focus and not src.begins_with("abyss.") and float(row.get("amount", 0.0)) > 0.0
 
 	func start_turn() -> void:
+		if phoenix and turn == 0:
+			focus_actor.add_state(XNanoha.PHOENIX)
+			focus_actor.param_mark_dirty()
+			focus_actor.refresh_passive()
 		super()
+		if phoenix and (focus_actor.is_dead() or focus_actor.state_ids.has(XNanoha.PHOENIX)):
+			phoenix_turns += 1
 		if focus_actor != null and focus_actor.is_alive():
 			var tot := XBattleEval.shield_points(focus_actor, true)
 			if tot > 0.0:
@@ -233,6 +241,7 @@ func _run() -> void:
 				L.focus = int(c.focus)
 				if int(c.focus) > 0:
 					L.focus_actor = s.actor(int(c.focus))
+				L.phoenix = c.has("nanoha_grow")
 				var r := _fight_d271_floor(s, int(fl), ln, bs, L)
 				var turns := maxi(1, int(r.turns))
 				L.mark()
@@ -260,6 +269,9 @@ func _run() -> void:
 					row["grow_mp"] = int(c.nanoha_grow[0])
 					row["grow_hp"] = int(c.nanoha_grow[1])
 					row["phoenix_pct"] = int(c.nanoha_ph)
+					row["phoenix_turns"] = L.phoenix_turns
+					if L.phoenix_turns < int(r.turns):
+						row.err = "phoenix_dropped:%d/%d" % [L.phoenix_turns, int(r.turns)]
 				rows.append(row)
 				print("T984_B|%s|f=%d|s=%d|won=%s|t=%d|fdpt=%d|tdpt=%d|self_sh=%d|team_sh=%d|ab=%s" % [c.case, int(fl), int(sd), str(row.won), row.turns, row.focus_dpt, row.team_dpt, row.shield_turns, row.self_team_shield_turns, row.aborted])
 	nflat["0"] = saved_nhp

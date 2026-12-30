@@ -1,30 +1,18 @@
 #!/usr/bin/env python3
-"""T984 / T890 全员重量汇总脚本（返修 1）：读取 A/B/C/D 四组输出，按作业清单逐格严格核对并产出 汇总.md 与 汇总.json。
+"""T984 / T890 全员重量汇总：读 A/B/C/D 四组输出（本机单文件或云端 merged.json），逐行对清单，出 汇总.md 与 汇总.json。
 
-核心约束（P1-5 / P2-2 / P2-3 / P3-1 / P3-2 / P3-3 / 派单第 6 条）：
-1. 绝不放过任何数据缺口，全部点名并返回退出码 1：
-   - 缺种子（覆盖 A 全员、炭治郎双呼、芙空、奈叶 2×2、T898、5777、B、C、D）
-   - 缺预期角色（默认带全员名单，可经 --plan / --expect-actors 覆盖）
-   - 重复作业 / 同实体同种子喂两遍
-   - 单位写错（如把原始数写成等效万 250，落入异常低量级或与同档中位差 ≥100 倍）
-   - 峰值全 0 或单行 peak <= 0
-   - 整组缺失或整组空表（按作业清单或 --expect-groups 逐组核对）
-   - 首领某一层/某一项整格缺失（按 difficulty + suite + floor 逐格核对）
-   - 云端作业失败或成功但行数为 0
-   - 中止场（aborted）、脚本报错（err）
-   - D 组缺失 ratio 字段（绝不按 0 倍算没超线）
-   - 带 --allow-pre-merge 放行参数或 pre_merge_missing 非空的结果（默认严格拒收、退出非 0）
-2. 口径输出：
-   - 组 A 同时输出原始数与「等效万」（÷4000），同时输出 T867/D148 三档区间（超 252～348 万、强 149～225 万、弱 75～125 万）
-     与同档中位 0.65×～1.35× 两种离群判法；单独输出重点角色单列表（含 30 西凉女帝、104 天虎令、106 甘雨、吃生命 4 人、5777 3 人等）。
-   - 组 B 按「难度＋专项＋楼层」分格供 T608 调怪直读；T594 代表人汇总剔除护盾专项，护盾专项单列。
-   - 每个数旁边写误差（95% 半宽 1.96×SE；单种子标 None 并附参考离散）；同种子配对算配对比率与误差；
-     自动列出「离线或离档在误差以内、判不准」的名单，并生成只给这些项补种子的 重量台子.py 命令。
+核对：清单来自 重量台子.py（--plan，不给就用内置的全量清单），写到「哪张表、哪一行、哪几个种子」。下面任何一样都点名并退出 1，不默默剔除：
+  作业失败或 0 行、整条或个别种子没交、重复喂入、中止、报错、没有门禁记录、带放行参数或缺前置字段、
+  数值不是有限正数（NaN、负、0、字符串、缺字段）、整条伤害全是 0、单位差一个数量级、档位读不到／打架／和名单不符、奈叶凤霞两格逐位相同。
+输出：
+  组 A 原始数与等效万（÷4000），T867 三档区间和同档中位 0.65～1.35 倍两种离群；组 B 按「子集＋难度＋楼层」分格（T608），护盾专项单列、不混进 T594；
+  组 C 同种子配对倍率；组 D 判超线只看旧口径，整把对白板只作参考。每个数带 95% 误差半宽；判不准的列名单，并给只补这些项的命令。
 """
 import argparse
 import collections
 import json
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -32,8 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-TIER_LABEL = {'super': '超强者', 'strong': '强者', 'weak': '弱者', '超强者': '超强者', '强者': '强者', '弱者': '弱者'}
-TIER_NORM = {'super': 'super', 'strong': 'strong', 'weak': 'weak', '超强者': 'super', '强者': 'strong', '弱者': 'weak'}
+TIER_LABEL = {'super': '超强者', 'strong': '强者', 'weak': '弱者'}
 EQUIV_WAN_DIV = 4000.0
 OUTLIER_HI = 1.35
 OUTLIER_LO = 0.65
@@ -43,7 +30,9 @@ T867_BANDS_WAN = {
     'strong': (149.0, 225.0),
     'weak': (75.0, 125.0),
 }
-UNIT_MIN_RAW_PEAK = 5000.0  # 正常炼狱原始单招峰值在数万～数百万量级，低于 5000 视为单位写错（如误写等效万）
+UNIT_X = 6.0  # 单人峰值超出本档区间 6 倍以外，或同一人两个种子差 6 倍以上，按单位写错点名
+CLEAR_PCT = 0.10  # 倍率要分得清 10%：误差半宽大于均值的一成就算判不准
+REFILL_MAX = 30  # 单项最多补到多少个种子
 
 # T983 清账重点单列角色（含 P3-1 补齐：30 西凉女帝、104 天虎令、106 甘雨、吃生命 4 人、5777 三人等）
 SPOTLIGHT_ACTORS = {
@@ -55,19 +44,33 @@ SPOTLIGHT_ACTORS = {
 }
 
 
+def _nanoha(r):
+    return f"nanoha:{r.get('grow_mp')}/{r.get('grow_hp')}:ph{r.get('phoenix_pct')}"
+
+
+# 表名：(文档里的键, 组, 行号写法, 必须是有限正数的字段, 合并 T977/T978 后必须有数的字段)
+TABLES = {
+    'A': ('rows', 'A', lambda r: f"actor:{r.get('actor')}", ('peak', 'attack_peak'), ('attack_speed_pct', 'echo_phys_pct', 'echo_magic_pct')),
+    'A_tanjiro': ('tanjiro_forms', 'A', lambda r: f"tanjiro:{r.get('branch')}", ('peak', 'attack_peak'), ('attack_speed_pct',)),
+    'A_fukong': ('fukong_t924', 'A', lambda r: f"actor:{r.get('actor')}:{r.get('form')}:{r.get('arm')}", ('peak', 'attack_peak'), ('attack_speed_pct',)),
+    'A_nanoha': ('nanoha_2x2', 'A', _nanoha, ('peak',), ()),
+    'A_t898': ('t898_mul_skills', 'A', lambda r: f"t898:{r.get('actor')}:{r.get('skill')}", ('peak',), ()),
+    'A_5777': ('realm_5777', 'A', lambda r: f"realm5777:{r.get('actor')}", ('off_peak', 'on_peak', 'ratio'), ()),
+    'B': ('rows', 'B', lambda r: f"{r.get('suite')}|{r.get('diff')}|{r.get('case')}@f{r.get('floor')}", ('turns', 'team_dpt'), ('lifesteal_per_turn',)),
+    'C': ('rows', 'C', lambda r: f"{r.get('suite')}:{r.get('case')}", ('ratio',), ()),
+    'D': ('rows', 'D', lambda r: f"{r.get('suite')}:{r.get('key')}", ('ratio', 'on_val', 'off_val'), ()),
+}
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
 def parse_seeds(spec):
-    if not spec:
-        return []
     out = []
     for part in str(spec).split(','):
-        part = part.strip()
-        if not part:
-            continue
-        if '-' in part:
-            lo, hi = part.split('-', 1)
-            out.extend(range(int(lo), int(hi) + 1))
-        else:
-            out.append(int(part))
+        lo, _, hi = part.strip().partition('-')
+        out.extend(range(int(lo), int(hi or lo) + 1))
     return sorted(set(out))
 
 
@@ -78,7 +81,7 @@ def to_wan(v):
 
 
 def median_or_none(vals):
-    clean = [float(v) for v in vals if v is not None]
+    clean = [float(v) for v in vals if is_num(v)]
     if not clean:
         return None
     return round(statistics.median(clean), 3)
@@ -86,7 +89,7 @@ def median_or_none(vals):
 
 def err_half_95(vals):
     """样本均值的 95% 置信半宽（1.96 * s / sqrt(n)）；n < 2 返回 None。"""
-    clean = [float(v) for v in vals if v is not None]
+    clean = [float(v) for v in vals if is_num(v)]
     n = len(clean)
     if n < 2:
         return None
@@ -103,10 +106,7 @@ def fmt_val_err(val, err, unit=''):
 
 
 def doc_row_count(doc):
-    total = len(doc.get('rows', []) or [])
-    for k in ('tanjiro_forms', 'fukong_t924', 'nanoha_2x2', 't898_mul_skills', 'realm_5777'):
-        total += len(doc.get(k, []) or [])
-    return total
+    return sum(len(doc.get(k) or []) for k in {spec[0] for spec in TABLES.values()})
 
 
 def unwrap_inputs(paths):
@@ -161,229 +161,111 @@ def unwrap_inputs(paths):
     return docs, job_anomalies
 
 
-def aggregate(
-    docs,
-    job_anomalies,
-    expect_seeds,
-    expect_actors=None,
-    expect_groups=None,
-    expect_a_subs=None,
-    expect_b_cells=None,
-    expect_c_suites=None,
-    expect_d_suites=None,
-    allow_pre_merge_preview=False,
-):
+def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False):
     anomalies = {
         'failed_jobs': [x for x in job_anomalies if x.get('kind') not in ('empty_job', 'duplicate_job')],
         'empty_jobs': [x for x in job_anomalies if x.get('kind') == 'empty_job'],
         'duplicate_rows': [x for x in job_anomalies if x.get('kind') == 'duplicate_job'],
-        'missing_groups': [],
-        'missing_cells': [],
-        'missing_seeds': [],
-        'missing_actors': [],
-        'aborted_rows': [],
-        'error_rows': [],
-        'zero_peak_rows': [],
-        'unit_suspect_rows': [],
-        'missing_ratio_rows': [],
-        'preflight_missing': [],
-        'pre_merge_allowed': [],
+        'missing_rows': [], 'missing_seeds': [], 'unknown_rows': [], 'aborted_rows': [], 'error_rows': [],
+        'bad_values': [], 'unit_suspect_rows': [], 'tier_problems': [], 'nanoha_identical': [],
+        'no_preflight': [], 'preflight_missing': [], 'pre_merge_allowed': [],
     }
+    tables = {k: [] for k in TABLES}
     pf_seen = set()
 
-    group_a_rows = []
-    group_a_tanjiro = []
-    group_a_fukong = []
-    group_a_nanoha = []
-    group_a_t898 = []
-    group_a_realm5777 = []
-    group_b_rows = []
-    group_c_rows = []
-    group_d_rows = []
-    seen_groups = set()
-
+    # 1. 收行、门禁记录
     for src, doc in docs:
         grp = str(doc.get('group', '')).upper()
-        if not grp and 'rows' in doc and 'tiers' in doc:
-            grp = 'A'
-        if grp:
-            seen_groups.add(grp)
-        pf = doc.get('preflight') if isinstance(doc.get('preflight'), dict) else {}
-        if bool(pf.get('allow_pre_merge', False)):
-            anomalies['pre_merge_allowed'].append({'group': grp, 'source': src, 'detail': '结果带 --allow-pre-merge 放行参数，不得作为正式汇总通过'})
-        for m in doc.get('pre_merge_missing', []) or []:
-            key = (grp, str(m))
-            if key not in pf_seen:
-                pf_seen.add(key)
+        if grp not in 'ABCD' or not grp:
+            anomalies['unknown_rows'].append({'source': src, 'detail': f'认不出是哪一组：group={doc.get("group")!r}'})
+            continue
+        pf = doc.get('preflight')
+        if not isinstance(pf, dict) or 'ok' not in pf:
+            anomalies['no_preflight'].append({'group': grp, 'source': src})
+            pf = {}
+        if pf.get('allow_pre_merge'):
+            anomalies['pre_merge_allowed'].append({'group': grp, 'source': src, 'detail': '带 --allow-pre-merge 量的，不算正式数'})
+        for m in doc.get('pre_merge_missing') or pf.get('missing') or []:
+            if (grp, str(m)) not in pf_seen:
+                pf_seen.add((grp, str(m)))
                 anomalies['preflight_missing'].append({'group': grp, 'code': str(m), 'source': src})
         if doc.get('err'):
-            anomalies['error_rows'].append({'group': grp, 'source': src, 'id': 'doc', 'seed': doc.get('seed'), 'err': str(doc.get('err'))})
+            anomalies['error_rows'].append({'table': grp, 'source': src, 'id': 'doc', 'seed': doc.get('seed'), 'err': str(doc['err'])})
+        for name, spec in TABLES.items():
+            if spec[1] == grp:
+                for row in doc.get(spec[0]) or []:
+                    tables[name].append(dict(row, seed=row.get('seed', doc.get('seed')), _source=src))
 
-        rows = doc.get('rows', []) or []
-        if grp == 'A':
-            doc_seed = doc.get('seed')
-            for r in rows:
-                row = dict(r)
-                if 'seed' not in row and doc_seed is not None:
-                    row['seed'] = doc_seed
-                row['_source'] = src
-                group_a_rows.append(row)
-            for r in doc.get('tanjiro_forms', []) or []:
-                group_a_tanjiro.append(dict(r, _source=src))
-            for r in doc.get('fukong_t924', []) or []:
-                group_a_fukong.append(dict(r, _source=src))
-            for r in doc.get('nanoha_2x2', []) or []:
-                group_a_nanoha.append(dict(r, _source=src))
-            for r in doc.get('t898_mul_skills', []) or []:
-                group_a_t898.append(dict(r, _source=src))
-            for r in doc.get('realm_5777', []) or []:
-                group_a_realm5777.append(dict(r, _source=src))
-        elif grp == 'B':
-            for r in rows:
-                group_b_rows.append(dict(r, _source=src))
-        elif grp == 'C':
-            for r in rows:
-                group_c_rows.append(dict(r, _source=src))
-        elif grp == 'D':
-            for r in rows:
-                group_d_rows.append(dict(r, _source=src))
+    # 2. 逐行：重复、中止、报错、坏数值；再对清单
+    contaminated = set()
+    for name, rows in tables.items():
+        id_fn, must, late = TABLES[name][2:]
+        got = collections.defaultdict(dict)
+        for row in rows:
+            rid, sd = id_fn(row), row.get('seed')
+            where = {'table': name, 'id': rid, 'seed': sd, 'source': row['_source']}
+            bad = False
+            if sd in got[rid]:
+                anomalies['duplicate_rows'].append({**where, 'first_source': got[rid][sd]['_source']})
+                bad = True
+            got[rid][sd] = row
+            if row.get('aborted') not in ('', None, False):
+                anomalies['aborted_rows'].append({**where, 'aborted': str(row['aborted'])})
+                bad = True
+            if row.get('err') not in ('', None, False):
+                anomalies['error_rows'].append({**where, 'err': str(row['err'])})
+                bad = True
+            for k, v in list(row.items()):
+                if isinstance(v, float) and not math.isfinite(v):
+                    row[k] = None
+                    if k not in must:
+                        anomalies['bad_values'].append({**where, 'field': k, 'value': str(v)})
+                        bad = True
+            for k in must:
+                if not is_num(row.get(k)) or row[k] <= 0:
+                    anomalies['bad_values'].append({**where, 'field': k, 'value': str(row.get(k, '没有这个字段'))})
+                    row[k] = None
+                    bad = True
+            for k in late if not allow_pre_merge_preview else ():
+                if not is_num(row.get(k)) or row[k] < 0:
+                    anomalies['bad_values'].append({**where, 'field': k, 'value': str(row.get(k, '没有这个字段'))})
+                    row[k] = None
+                    bad = True
+            if bad:
+                contaminated.add((name, rid))
+        want = manifest['rows'].get(name, {})
+        for rid, seeds in want.items():
+            miss = sorted(set(parse_seeds(seeds)) - set(got.get(rid, {})))
+            if rid not in got:
+                anomalies['missing_rows'].append({'table': name, 'id': rid, 'seeds': seeds})
+            elif miss:
+                anomalies['missing_seeds'].append({'table': name, 'id': rid, 'got': sorted(got[rid]), 'missing': miss})
+        for rid in got:
+            if rid not in want:
+                anomalies['unknown_rows'].append({'table': name, 'id': rid, 'detail': '清单里没有这一行'})
+        if name == 'B':  # 单场打不出伤害可能是真的，整条一个种子都没有就不是
+            for rid, by_seed in got.items():
+                if all(int(x.get('focus') or 0) > 0 and not (is_num(x.get('focus_dpt')) and x['focus_dpt'] > 0) for x in by_seed.values()):
+                    anomalies['bad_values'].append({'table': name, 'id': rid, 'field': 'focus_dpt', 'value': '所有种子都是 0 或没有'})
+                    contaminated.add((name, rid))
+    group_a_rows, group_a_tanjiro, group_a_fukong, group_a_nanoha, group_a_t898, group_a_realm5777, group_b_rows, group_c_rows, group_d_rows = tables.values()
 
-    # 1. 检查整组缺失或整组空表
-    group_counts = {
-        'A': len(group_a_rows) + len(group_a_tanjiro) + len(group_a_fukong) + len(group_a_nanoha) + len(group_a_t898) + len(group_a_realm5777),
-        'B': len(group_b_rows),
-        'C': len(group_c_rows),
-        'D': len(group_d_rows),
-    }
-    if expect_groups:
-        for g in expect_groups:
-            gu = str(g).upper()
-            if gu not in seen_groups:
-                anomalies['missing_groups'].append({'group': gu, 'detail': f'整组 {gu} 未提交'})
-            elif group_counts.get(gu, 0) == 0:
-                anomalies['missing_groups'].append({'group': gu, 'detail': f'组 {gu} 为空表（0 行）'})
-            elif gu == 'A' and len(group_a_rows) == 0:
-                anomalies['missing_groups'].append({'group': 'A', 'detail': '组 A 全员主表 rows 为空（0 行）'})
+    # 3. 奈叶首领实战：同成长、同层、同种子，凤霞 10% 和 5% 一个数都不差＝姿态没生效
+    cells = collections.defaultdict(dict)
+    for row in group_b_rows:
+        if row.get('suite') == 'nanoha2x2':
+            cells[(row.get('grow_mp'), row.get('floor'), row.get('seed'))][row.get('phoenix_pct')] = (row.get('focus_dpt'), row.get('team_dpt'))
+    for k, v in cells.items():
+        if len(v) > 1 and len(set(v.values())) == 1:
+            anomalies['nanoha_identical'].append({'grow_mp': k[0], 'floor': k[1], 'seed': k[2], 'value': v[min(v)]})
 
-    # 检查组 A 专项子表缺失
-    a_sub_map = {
-        'tanjiro_forms': group_a_tanjiro,
-        'fukong_t924': group_a_fukong,
-        'nanoha_2x2': group_a_nanoha,
-        't898_mul_skills': group_a_t898,
-        'realm_5777': group_a_realm5777,
-    }
-    if expect_a_subs:
-        for subk in expect_a_subs:
-            if not a_sub_map.get(subk):
-                anomalies['missing_cells'].append({'group': 'A', 'cell': subk, 'detail': f'组 A 子表 {subk} 缺失或为空'})
-
-    # 2. 扫描所有子表的中止场、脚本报错与重复行（同一实体同种子喂两遍）
-    def scan_rows(grp, rows, id_fn):
-        contaminated = set()
-        seen_pair = {}
-        for r in rows:
-            rid = id_fn(r)
-            sd = r.get('seed')
-            pair = (rid, sd)
-            if pair in seen_pair:
-                anomalies['duplicate_rows'].append({
-                    'kind': 'duplicate_row', 'group': grp, 'id': rid, 'seed': sd,
-                    'first_source': seen_pair[pair], 'second_source': r.get('_source', ''),
-                    'detail': f'组 {grp} {rid} 种子 {sd} 重复喂入（{seen_pair[pair]} 与 {r.get("_source", "")}）',
-                })
-                contaminated.add(rid)
-            else:
-                seen_pair[pair] = r.get('_source', '')
-            ab = r.get('aborted', '')
-            if ab not in ('', None, False):
-                anomalies['aborted_rows'].append({'group': grp, 'id': rid, 'seed': sd, 'aborted': str(ab), 'source': r.get('_source', '')})
-                contaminated.add(rid)
-            err = r.get('err', '')
-            if err not in ('', None, False):
-                anomalies['error_rows'].append({'group': grp, 'id': rid, 'seed': sd, 'err': str(err), 'source': r.get('_source', '')})
-                contaminated.add(rid)
-        return contaminated
-
-    contam_a = scan_rows('A', group_a_rows, lambda r: f"actor:{r.get('actor')}")
-    scan_rows('A_tanjiro', group_a_tanjiro, lambda r: f"tanjiro:{r.get('branch')}")
-    scan_rows('A_fukong', group_a_fukong, lambda r: f"actor:{r.get('actor')}:{r.get('form')}:{r.get('arm')}")
-    scan_rows('A_nanoha', group_a_nanoha, lambda r: f"nanoha:{r.get('grow_mp')}/{r.get('grow_hp')}:ph{r.get('phoenix_pct')}")
-    scan_rows('A_t898', group_a_t898, lambda r: f"t898:{r.get('actor', '')}:{r.get('skill')}")
-    scan_rows('A_5777', group_a_realm5777, lambda r: f"realm5777:{r.get('actor')}")
-    contam_b = scan_rows('B', group_b_rows, lambda r: f"{r.get('suite', 'rep')}|{r.get('diff', 'lianyu')}|{r.get('case')}@f{r.get('floor')}")
-    scan_rows('C', group_c_rows, lambda r: f"{r.get('suite')}:{r.get('case', r.get('actor', ''))}")
-    scan_rows('D', group_d_rows, lambda r: f"{r.get('suite')}:{r.get('key')}")
-
-    # 3. 检查缺种子（全部子表逐实体核对）
-    def check_seeds(grp, rows, key_fn, expected):
-        if not expected:
-            return
-        by_key = collections.defaultdict(set)
-        for r in rows:
-            if r.get('seed') is not None:
-                by_key[key_fn(r)].add(int(r['seed']))
-        if not by_key:
-            return
-        exp_set = set(expected)
-        for k in sorted(by_key):
-            miss = sorted(exp_set - by_key[k])
-            if miss:
-                anomalies['missing_seeds'].append({'group': grp, 'id': k, 'got': sorted(by_key[k]), 'missing': miss})
-
-    check_seeds('A', group_a_rows, lambda r: f"actor:{r.get('actor')}", expect_seeds.get('A', []))
-    check_seeds('A_tanjiro', group_a_tanjiro, lambda r: f"tanjiro:{r.get('branch')}", expect_seeds.get('A', []))
-    check_seeds('A_fukong', group_a_fukong, lambda r: f"actor:{r.get('actor')}:{r.get('form')}:{r.get('arm')}", expect_seeds.get('A', []))
-    check_seeds('A_nanoha', group_a_nanoha, lambda r: f"nanoha:{r.get('grow_mp')}/{r.get('grow_hp')}:ph{r.get('phoenix_pct')}", expect_seeds.get('A', []))
-    check_seeds('A_t898', group_a_t898, lambda r: f"t898:{r.get('actor', '')}:{r.get('skill')}", expect_seeds.get('A', []))
-    check_seeds('A_5777', group_a_realm5777, lambda r: f"realm5777:{r.get('actor')}", expect_seeds.get('A', []))
-    check_seeds('B', group_b_rows, lambda r: f"{r.get('suite', 'rep')}|{r.get('diff', 'lianyu')}|{r.get('case')}@f{r.get('floor')}", expect_seeds.get('B', []))
-    check_seeds('C', group_c_rows, lambda r: f"{r.get('suite')}:{r.get('case', r.get('actor', ''))}", expect_seeds.get('C', []))
-    check_seeds('D', group_d_rows, lambda r: f"{r.get('suite')}:{r.get('key')}", expect_seeds.get('D', []))
-
-    # 4. 检查缺角色与 B/C/D 整格缺失
-    seen_a_actors = {int(r['actor']) for r in group_a_rows if r.get('actor') is not None}
-    if expect_actors:
-        for aid in sorted(set(expect_actors) - seen_a_actors):
-            anomalies['missing_actors'].append({'group': 'A', 'actor': aid})
-
-    seen_b_cells = {f"{r.get('suite', 'rep')}|{r.get('diff', 'lianyu')}|{int(r.get('floor', 0) or 0)}" for r in group_b_rows}
-    if expect_b_cells:
-        for cell in expect_b_cells:
-            if cell not in seen_b_cells:
-                anomalies['missing_cells'].append({'group': 'B', 'cell': cell, 'detail': f'组 B 首领格 {cell} 整格缺失'})
-
-    seen_c_suites = {str(r.get('suite', '')) for r in group_c_rows}
-    if expect_c_suites:
-        for cs in expect_c_suites:
-            if cs not in seen_c_suites:
-                anomalies['missing_cells'].append({'group': 'C', 'cell': cs, 'detail': f'组 C 子集 {cs} 整格缺失'})
-
-    seen_d_suites = {str(r.get('suite', '')) for r in group_d_rows}
-    if expect_d_suites:
-        for ds in expect_d_suites:
-            if ds not in seen_d_suites:
-                anomalies['missing_cells'].append({'group': 'D', 'cell': ds, 'detail': f'组 D 子集 {ds} 整格缺失'})
-
-    # 5. 检查 A 组全 0 峰值与单位疑似写错（例如写成等效万 250）
-    for r in group_a_rows:
-        pk = r.get('peak')
-        if pk is None or float(pk) <= 0.0:
-            anomalies['zero_peak_rows'].append({'group': 'A', 'id': f"actor:{r.get('actor')}", 'seed': r.get('seed'), 'peak': pk, 'source': r.get('_source', '')})
-        elif float(pk) < UNIT_MIN_RAW_PEAK:
-            anomalies['unit_suspect_rows'].append({
-                'group': 'A', 'id': f"actor:{r.get('actor')}", 'seed': r.get('seed'), 'peak': pk,
-                'source': r.get('_source', ''),
-                'detail': f'原始峰值 {pk} < {int(UNIT_MIN_RAW_PEAK)}，疑似把原始数写成了等效万等错误单位',
-            })
-
-    # 6. 检查 D 组缺失倍率字段（绝不按 0 倍算没超线）
-    for r in group_d_rows:
-        if 'ratio' not in r or r.get('ratio') is None or not isinstance(r.get('ratio'), (int, float)):
-            anomalies['missing_ratio_rows'].append({
-                'group': 'D', 'id': f"{r.get('suite')}:{r.get('key')}", 'seed': r.get('seed'),
-                'source': r.get('_source', ''), 'detail': 'D 组行缺失数值型 ratio 字段，禁止按 0 倍算没超线',
-            })
+    # 4. 档位以角色名单为准；台子写的英文档位要对得上
+    tiers = {int(k): v for k, v in manifest['tiers'].items()}
+    for row in group_a_rows:
+        said, real = row.get('tier'), tiers.get(int(row.get('actor') or 0))
+        if real is None or said != real:
+            anomalies['tier_problems'].append({'actor': row.get('actor'), 'seed': row.get('seed'), 'row_tier': said, 'list_tier': real, 'source': row['_source']})
+            contaminated.add(('A', TABLES['A'][2](row)))
 
     # 7. 组 A 汇总：每人逐种子、误差半宽、原始数＋等效万、三档中位、两种离群判法
     by_actor = collections.defaultdict(list)
@@ -396,8 +278,10 @@ def aggregate(
     tier_atk_peaks = collections.defaultdict(list)
     for aid in sorted(by_actor):
         rs = sorted(by_actor[aid], key=lambda x: int(x.get('seed', 0) or 0))
-        tier = TIER_NORM.get(str(rs[0].get('tier', 'weak')), 'weak')
-        peaks = [float(r.get('peak', 0)) for r in rs]
+        tier = tiers.get(aid)
+        if tier is None:  # 名单里没有：上面已点名，不猜档位
+            continue
+        peaks = [float(r['peak']) for r in rs if r['peak'] is not None]
         atk_peaks = [r.get('attack_peak') for r in rs if r.get('attack_peak') is not None]
         spd_vals = [r.get('attack_speed_pct') for r in rs if r.get('attack_speed_pct') is not None]
         ep_vals = [r.get('echo_phys_pct') for r in rs if r.get('echo_phys_pct') is not None]
@@ -432,7 +316,7 @@ def aggregate(
             'echo_magic_pct': median_or_none(em_vals),
             'peak_with_echo_median': median_or_none(pwe_vals),
             'peak_with_echo_wan': to_wan(median_or_none(pwe_vals)),
-            'contaminated': f'actor:{aid}' in contam_a,
+            'contaminated': ('A', f'actor:{aid}') in contaminated,
         }
 
     tier_medians = {}
@@ -454,16 +338,23 @@ def aggregate(
     wk_m = tier_medians['weak']['peak_median']
     super_to_weak = round(sup_m / wk_m, 3) if (sup_m and wk_m and wk_m > 0) else None
 
-    # 补充跨同档中位 100 倍单位错查（防有超高/超低单位混入）
-    for aid_s, info in actors_summary.items():
-        tmed = tier_medians.get(info['tier'], {}).get('peak_median')
-        if tmed and tmed >= UNIT_MIN_RAW_PEAK and info['peak_median'] is not None and info['peak_median'] > 0:
-            if tmed / info['peak_median'] >= 100.0 or info['peak_median'] / tmed >= 100.0:
-                if not any(x['id'] == f"actor:{info['actor']}" for x in anomalies['unit_suspect_rows']):
-                    anomalies['unit_suspect_rows'].append({
-                        'group': 'A', 'id': f"actor:{info['actor']}", 'seed': info['seeds'], 'peak': info['peak_median'],
-                        'detail': f"峰值 {info['peak_median']} 与同档中位 {tmed} 相差 ≥100 倍，疑似单位错误",
-                    })
+    # 单位：和本档 T867 区间比，差出 UNIT_X 倍；同一人种子之间也不该差这么多
+    for info in actors_summary.values():
+        lo_w, hi_w = T867_BANDS_WAN[info['tier']]
+        wan = info['peak_wan']
+        if wan is None:
+            continue
+        spread = info['peak_max'] / info['peak_min']
+        if wan < lo_w / UNIT_X or wan > hi_w * UNIT_X or spread > UNIT_X:
+            anomalies['unit_suspect_rows'].append({
+                'id': f"actor:{info['actor']}", 'peak_seeds': info['peak_seeds'], 'peak_wan': wan, 'band_wan': [lo_w, hi_w],
+                'detail': '离本档区间或种子之间差出 6 倍以上，像是单位写错',
+            })
+    for t in ('super', 'strong', 'weak'):  # 整档一起小／大一个数量级，单人那关可能都压线过
+        lo_w, hi_w = T867_BANDS_WAN[t]
+        wan = tier_medians[t]['peak_wan']
+        if wan is not None and not lo_w / 3 <= wan <= hi_w * 3:
+            anomalies['unit_suspect_rows'].append({'id': f'tier:{t}', 'peak_wan': wan, 'band_wan': [lo_w, hi_w], 'detail': '整档中位离 T867 区间 3 倍以上，像是单位写错'})
 
     # 两种离群判法都出（P3-3）+ 边界模糊名单（派单第 6 条）
     outliers_relative = []
@@ -601,8 +492,8 @@ def aggregate(
     over_line_ledger = []
     borderline_d = []
     for (st, key), rs in sorted(by_gear.items()):
-        ratios = [float(r['ratio']) for r in rs if isinstance(r.get('ratio'), (int, float))]
-        plain_ratios = [float(r['plain_ratio']) for r in rs if isinstance(r.get('plain_ratio'), (int, float))]
+        ratios = [float(r['ratio']) for r in rs if is_num(r.get('ratio'))]
+        plain_ratios = [float(r['plain_ratio']) for r in rs if is_num(r.get('plain_ratio'))]
         cap_line = float(rs[0].get('cap_line', 1.15))
         rmed = median_or_none(ratios)
         rerr = err_half_95(ratios)
@@ -635,7 +526,7 @@ def aggregate(
         by_c[(str(r.get('suite', '')), str(r.get('case', r.get('actor', ''))))].append(r)
     group_c_summary = []
     for (st, ck), rs in sorted(by_c.items()):
-        ratios = [float(r['ratio']) for r in rs if isinstance(r.get('ratio'), (int, float))]
+        ratios = [float(r['ratio']) for r in rs if is_num(r.get('ratio'))]
         group_c_summary.append({
             'suite': st, 'case': ck, 'n_seeds': len(rs),
             'ratio_median': median_or_none(ratios), 'ratio_err_95': err_half_95(ratios),
@@ -643,21 +534,57 @@ def aggregate(
             'contaminated': any(r.get('aborted', '') not in ('', None, False) or r.get('err', '') not in ('', None, False) for r in rs),
         })
 
-    # 11. 补种子命令（只给离线或离档在误差内判不准的项补种子）
+        group_c_summary[-1].update({k: median_or_none([r.get(k) for r in rs]) for k in ('team_ratio', 'taken_ratio')},
+                                   metric=str(rs[0].get('metric', 'dpt')), triggers_median=median_or_none([r.get('trigger_count') for r in rs]))
+
+    # 11. 判不准的：组 B 看本人（没有本人就看全队）每回合伤害，组 C 看倍率，误差半宽超过一成就要补；需要的总种子数按这批的离散算
+    def unclear(vals):
+        vals = [float(v) for v in vals if is_num(v)]
+        if len(vals) < 2 or statistics.mean(vals) <= 0:
+            return None
+        rel = 1.96 * statistics.stdev(vals) / statistics.mean(vals)
+        return None if rel / math.sqrt(len(vals)) <= CLEAR_PCT else {
+            'n_seeds': len(vals), 'err_pct': round(100 * rel / math.sqrt(len(vals)), 1), 'need_seeds': min(REFILL_MAX, math.ceil((rel / CLEAR_PCT) ** 2))}
+
+    borderline_c, borderline_b = [], []
+    for (st, ck), rs in sorted(by_c.items()):
+        u = unclear([r.get('ratio') for r in rs])
+        if u:
+            borderline_c.append({'suite': st, 'case': ck, 'actor': rs[0].get('actor'), **u})
+    by_b = collections.defaultdict(list)
+    for r in group_b_rows:
+        by_b[TABLES['B'][2](r)].append(r)
+    for rid, rs in sorted(by_b.items()):
+        k = 'focus_dpt' if int(rs[0].get('focus') or 0) > 0 else 'team_dpt'
+        u = unclear([r.get(k) for r in rs])
+        if u:
+            borderline_b.append({'suite': rs[0].get('suite'), 'id': rid, 'actor': int(rs[0].get('focus') or 0), 'floor': rs[0].get('floor'), **u})
+
+    # 补种子命令：拆片、时限由 重量台子.py 按人数自动算；名字带起始种子，补第二轮不撞名
+    tool = 'python3 03_再刷重制_Godot/07_开发环境/重量台子.py'
+    top = lambda rows: max([int(r['seed']) for r in rows if r.get('seed') is not None], default=0)
+    csv = lambda xs: ','.join(str(x) for x in sorted(set(xs)))
     refill_commands = []
     if borderline_a:
-        a_ids = ','.join(str(x['actor']) for x in borderline_a)
-        max_sd_a = max((int(s) for r in group_a_rows if r.get('seed') is not None for s in [r['seed']]), default=10)
-        refill_commands.append(
-            f'python3 03_再刷重制_Godot/07_开发环境/重量台子.py A --cloud --name t890-a-refill --sub roster --actors {a_ids} --seeds {max_sd_a + 1}-{max_sd_a + 20} --shards 12'
-        )
+        s0 = top(group_a_rows) + 1
+        refill_commands.append(f"{tool} A --cloud --name t890-a-refill-s{s0} --sub roster --actors {csv(x['actor'] for x in borderline_a)} --seeds {s0}-{s0 + 19}")
+    for suite in sorted({x['suite'] for x in borderline_b}):
+        xs = [x for x in borderline_b if x['suite'] == suite]
+        s0 = top([r for r in group_b_rows if r.get('suite') == suite]) + 1
+        s1 = max(max(x['need_seeds'] for x in xs), s0)
+        who = f" --actors {csv(x['actor'] for x in xs)}" if suite in ('rep', 'shield') else ''
+        fl = f" --floors {csv(x['floor'] for x in xs)}" if suite != 't945' else ''
+        refill_commands.append(f"{tool} B --cloud --name t890-b-refill-{suite}-s{s0} --suite {suite}{who}{fl} --seeds {s0}-{s1}")
+    for suite in sorted({x['suite'] for x in borderline_c}):
+        xs = [x for x in borderline_c if x['suite'] == suite]
+        s0 = top([r for r in group_c_rows if r.get('suite') == suite]) + 1
+        s1 = max(max(x['need_seeds'] for x in xs), s0)
+        who = f" --actors {csv(x['actor'] for x in xs)}" if suite in ('b3b', 'aoe3') else ''
+        refill_commands.append(f"{tool} C --cloud --name t890-c-refill-{suite}-s{s0} --suite {suite}{who} --seeds {s0}-{s1}")
     if borderline_d:
-        d_suites = ','.join(sorted({x['suite'] for x in borderline_d}))
-        d_keys = ','.join(sorted({x['key'].replace('_1foe', '').replace('_3foe', '') for x in borderline_d}))
-        max_sd_d = max((int(r['seed']) for r in group_d_rows if r.get('seed') is not None), default=3)
-        refill_commands.append(
-            f'python3 03_再刷重制_Godot/07_开发环境/重量台子.py D --cloud --name t890-d-refill --suite {d_suites} --only {d_keys} --seeds {max_sd_d + 1}-{max_sd_d + 10} --shards 8'
-        )
+        s0 = top(group_d_rows) + 1
+        refill_commands.append(f"{tool} D --cloud --name t890-d-refill-s{s0} --suite {csv(x['suite'] for x in borderline_d)} "
+                               f"--only {csv(re.sub('_[13]foe$', '', x['key']) for x in borderline_d)} --seeds {s0}-{s0 + 9}")
 
     # 12. 给 T594（六维打分，仅代表人 rep，不含护盾专项）和 T608（调怪，按难度＋专项＋楼层分格）直读字段
     for_t594 = {}
@@ -688,7 +615,7 @@ def aggregate(
             'lifesteal_per_turn_median': median_or_none([r.get('lifesteal_per_turn') for r in b_rs]),
             'self_shield_turns_median': median_or_none([r.get('shield_turns') for r in b_rs]),
             'max_shield_median': median_or_none([r.get('max_shield') for r in b_rs]),
-            'contaminated': bool(a_info.get('contaminated', False)) or any(f"rep|{r.get('diff', 'lianyu')}|{r.get('case')}@f{r.get('floor')}" in contam_b for r in b_rs),
+            'contaminated': bool(a_info.get('contaminated', False)) or any(('B', TABLES['B'][2](r)) in contaminated for r in b_rs),
         }
 
     for_t608 = {
@@ -699,14 +626,7 @@ def aggregate(
         'pre_merge_missing': [x['code'] for x in anomalies['preflight_missing']],
     }
 
-    blocking_keys = [
-        'failed_jobs', 'empty_jobs', 'duplicate_rows', 'missing_groups', 'missing_cells',
-        'missing_seeds', 'missing_actors', 'aborted_rows', 'error_rows',
-        'zero_peak_rows', 'unit_suspect_rows', 'missing_ratio_rows',
-    ]
-    if not allow_pre_merge_preview:
-        blocking_keys += ['preflight_missing', 'pre_merge_allowed']
-    has_defect = any(bool(anomalies[k]) for k in blocking_keys)
+    has_defect = any(v for k, v in anomalies.items() if not (allow_pre_merge_preview and k in ('preflight_missing', 'pre_merge_allowed')))
 
     return {
         'ok': not has_defect,
@@ -735,7 +655,7 @@ def aggregate(
         'shield_special': shield_special_summary,
         'group_c_summary': group_c_summary,
         'group_c_rows': group_c_rows,
-        'borderline_need_more_seeds': {'group_a': borderline_a, 'group_d': borderline_d},
+        'borderline_need_more_seeds': {'group_a': borderline_a, 'group_b': borderline_b, 'group_c': borderline_c, 'group_d': borderline_d},
         'refill_commands': refill_commands,
         'for_t594_six_dim': for_t594,
         'for_t608_foe_tune': for_t608,
@@ -754,11 +674,9 @@ def render_md(s):
     lines.append('')
     any_issue = False
     for label, key in [
-        ('失败作业', 'failed_jobs'), ('空行作业', 'empty_jobs'), ('重复作业/重复行', 'duplicate_rows'),
-        ('整组缺失/空表', 'missing_groups'), ('整格缺失', 'missing_cells'), ('缺种子', 'missing_seeds'),
-        ('缺角色', 'missing_actors'), ('中止场', 'aborted_rows'), ('脚本报错', 'error_rows'),
-        ('零峰值', 'zero_peak_rows'), ('单位疑似错误', 'unit_suspect_rows'), ('缺倍率字段', 'missing_ratio_rows'),
-        ('带放行参数', 'pre_merge_allowed'), ('前置字段缺失', 'preflight_missing'),
+        ('作业失败', 'failed_jobs'), ('作业 0 行', 'empty_jobs'), ('重复喂入', 'duplicate_rows'), ('整条没交', 'missing_rows'), ('缺种子', 'missing_seeds'),
+        ('清单外', 'unknown_rows'), ('中止', 'aborted_rows'), ('报错', 'error_rows'), ('坏数值', 'bad_values'), ('单位像写错', 'unit_suspect_rows'),
+        ('档位不对', 'tier_problems'), ('奈叶两格相同', 'nanoha_identical'), ('没有门禁记录', 'no_preflight'), ('带放行参数', 'pre_merge_allowed'), ('前置字段缺失', 'preflight_missing'),
     ]:
         for item in an[key]:
             any_issue = True
@@ -831,7 +749,20 @@ def render_md(s):
             lines.append(f"| {r['actor']} | {r['floor']} | {r['n']} | {r['turns_median']} | {r['self_shield_turns_median']} | {r['self_team_shield_turns_median']} | {r['max_self_shield_median']} | `{','.join(r['shield_sources'])}` |")
         lines.append('')
 
-    lines.append('## 六、武器／装备／书特效超线总账（组 D，双分母输出，判超线与压回仅按旧口径）')
+    lines.append('## 六、队伍增益、批 3B 专属、深渊六式、三敌（组 C，同种子配对）')
+    lines.append('')
+    if not s['group_c_summary']:
+        lines.append('- 暂无组 C 数据。')
+    else:
+        lines.append('| 子集 | 条目 | 看什么 | 种子 | 倍率中位(±误差) | 全队伤害 | 我方受伤 | 触发中位 | 逐种子 | 异常标记 |')
+        lines.append('|---|---|---|---:|---:|---:|---:|---:|---|---|')
+        dash = lambda v, u='': '—' if v is None else f'{v}{u}'
+        for r in s['group_c_summary']:
+            lines.append(f"| {r['suite']} | `{r['case']}` | {'治疗' if r['metric'] == 'heal' else '伤害'} | {r['n_seeds']} | {fmt_val_err(r['ratio_median'], r['ratio_err_95'], '×')} | "
+                         f"{dash(r['team_ratio'], '×')} | {dash(r['taken_ratio'], '×')} | {dash(r['triggers_median'])} | `{r['ratio_seeds']}` | {'有缺陷' if r['contaminated'] else '正常'} |")
+    lines.append('')
+
+    lines.append('## 七、武器／装备／书特效超线总账（组 D，双分母输出，判超线与压回仅按旧口径）')
     lines.append('')
     if not s['over_line_ledger']:
         lines.append('- 暂无组 D 数据。')
@@ -842,15 +773,21 @@ def render_md(s):
             lines.append(f"| {r['suite']} | `{r['key']}` | {r['denom_mode']} | {r['n_seeds']} | {fmt_val_err(r['ratio_median'], r['ratio_err_95'], '×')} | {r['plain_ratio_median']}× | {r['cap_line']}× | {'超线' if r['over_line'] else '正常'} | {r['suggest_mult']}× | `{r['ratio_seeds']}` |")
     lines.append('')
 
-    lines.append('## 七、离线或离档在误差以内、判不准名单与补种子命令')
+    lines.append('## 八、判不准名单与补种子命令')
     lines.append('')
     ba = s['borderline_need_more_seeds']['group_a']
+    bb = s['borderline_need_more_seeds']['group_b']
+    bc = s['borderline_need_more_seeds']['group_c']
     bd = s['borderline_need_more_seeds']['group_d']
-    if not ba and not bd:
+    if not (ba or bb or bc or bd):
         lines.append('- 当前无边界模糊项。')
     else:
         if ba:
             lines.append(f"- 组 A 判不准（{len(ba)} 人）：" + '、'.join(f"{x['actor']}({x['peak_wan']}±{x['err_wan']}万,{x['reason']})" for x in ba))
+        if bb:
+            lines.append(f"- 组 B 误差超过一成（{len(bb)} 格）：" + '、'.join(f"{x['id']}(±{x['err_pct']}%，要 {x['need_seeds']} 个种子)" for x in bb))
+        if bc:
+            lines.append(f"- 组 C 误差超过一成（{len(bc)} 项）：" + '、'.join(f"{x['suite']}:{x['case']}(±{x['err_pct']}%，要 {x['need_seeds']} 个种子)" for x in bc))
         if bd:
             lines.append(f"- 组 D 判不准（{len(bd)} 项）：" + '、'.join(f"{x['suite']}:{x['key']}({x['ratio_median']}±{x['err']}× vs {x['cap_line']}×)" for x in bd))
         lines.append('')
@@ -864,79 +801,20 @@ def render_md(s):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('files', nargs='+', help='组 A/B/C/D 的 JSON 或云端 merged.json')
-    ap.add_argument('--plan', default='', help='由 重量台子.py plan --out-json 导出的作业核对清单')
-    ap.add_argument('--expect-groups', default='', help='期望到齐的组（如 A,B,C,D；默认若无 --plan 仍按 A,B,C,D，或用 --groups-present 放宽）')
-    ap.add_argument('--expect-seeds', default='', help='通用期望种子范围')
-    ap.add_argument('--expect-a-seeds', default='')
-    ap.add_argument('--expect-b-seeds', default='')
-    ap.add_argument('--expect-c-seeds', default='')
-    ap.add_argument('--expect-d-seeds', default='')
-    ap.add_argument('--expect-actors', default='', help='期望组 A 角色 ID 逗号列表（默认从全员名单读取；传 none 跳过）')
-    ap.add_argument('--expect-b-cells', default='', help='期望组 B 格（逗号分隔 suite|diff|floor；传 none 跳过）')
-    ap.add_argument('--expect-c-suites', default='', help='期望组 C 子集（传 none 跳过）')
-    ap.add_argument('--expect-d-suites', default='', help='期望组 D 子集（传 none 跳过）')
-    ap.add_argument('--expect-a-subs', default='', help='期望组 A 专项子表（传 none 跳过）')
-    ap.add_argument('--allow-pre-merge-preview', action='store_true', help='仅限基线排查预览：不把 pre_merge_allowed/preflight_missing 判为非 0')
+    ap.add_argument('--plan', default='', help='重量台子.py plan --out-json 导出的核对清单（不给就按内置全量清单核）')
+    ap.add_argument('--allow-pre-merge-preview', action='store_true', help='只用来走通：放过「带放行参数」和前置字段缺失')
     ap.add_argument('--out-md', default='')
     ap.add_argument('--out-json', default='')
     a = ap.parse_args(argv)
 
-    manifest = {}
     if a.plan:
         manifest = json.loads(Path(a.plan).read_text(encoding='utf-8'))
     else:
-        try:
-            import 重量台子 as bench_mod
-            manifest = bench_mod.build_manifest()
-        except Exception:
-            manifest = {}
-
-    common = parse_seeds(a.expect_seeds)
-    m_seeds = manifest.get('expected_seeds', {})
-    expect_seeds = {
-        'A': parse_seeds(a.expect_a_seeds) or common or (parse_seeds(m_seeds.get('A', '')) if a.plan else []),
-        'B': parse_seeds(a.expect_b_seeds) or common or (parse_seeds(m_seeds.get('B', '')) if a.plan else []),
-        'C': parse_seeds(a.expect_c_seeds) or common or (parse_seeds(m_seeds.get('C', '')) if a.plan else []),
-        'D': parse_seeds(a.expect_d_seeds) or common or (parse_seeds(m_seeds.get('D', '')) if a.plan else []),
-    }
-
-    if a.expect_groups.lower() == 'none':
-        expect_groups = []
-    elif a.expect_groups:
-        expect_groups = [x.strip().upper() for x in a.expect_groups.split(',') if x.strip()]
-    else:
-        expect_groups = manifest.get('expected_groups', ['A', 'B', 'C', 'D'])
-
-    if a.expect_actors.lower() == 'none':
-        expect_actors = None
-    elif a.expect_actors:
-        expect_actors = [int(x) for x in a.expect_actors.split(',') if x.strip()]
-    else:
-        expect_actors = manifest.get('expected_actors') or None
-
-    def resolve_list(arg_val, m_key):
-        if arg_val.lower() == 'none':
-            return []
-        if arg_val:
-            return [x.strip() for x in arg_val.split(',') if x.strip()]
-        return manifest.get(m_key, []) if (a.plan or not a.expect_groups) else []
-
-    expect_a_subs = resolve_list(a.expect_a_subs, 'expected_a_subs')
-    expect_b_cells = resolve_list(a.expect_b_cells, 'expected_b_cells')
-    expect_c_suites = resolve_list(a.expect_c_suites, 'expected_c_suites')
-    expect_d_suites = resolve_list(a.expect_d_suites, 'expected_d_suites')
+        import 重量台子
+        manifest = 重量台子.build_manifest()
 
     docs, job_anomalies = unwrap_inputs(a.files)
-    summary = aggregate(
-        docs, job_anomalies, expect_seeds,
-        expect_actors=expect_actors,
-        expect_groups=expect_groups,
-        expect_a_subs=expect_a_subs,
-        expect_b_cells=expect_b_cells,
-        expect_c_suites=expect_c_suites,
-        expect_d_suites=expect_d_suites,
-        allow_pre_merge_preview=a.allow_pre_merge_preview,
-    )
+    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview)
     md = render_md(summary)
 
     if a.out_md:

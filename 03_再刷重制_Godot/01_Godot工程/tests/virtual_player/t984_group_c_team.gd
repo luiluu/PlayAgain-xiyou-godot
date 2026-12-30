@@ -1,6 +1,7 @@
 extends "res://tests/virtual_player/t867_boss_bench.gd"
 ## 【小A·T984】全员重量 · 组 C 台子（队友增益与御天光环同种子配对＋批 3B 六人接 t911_weak_boss_bench＋T949 深渊六式 5 人对照＋三敌群攻代表）。
 ## 改动说明（返修 1）：
+## - 返修 2（P2-8）：批 3B 改成两侧同一份首领录像、同一份受击和控制，只差专属本身，见 B3BLogic 上面的说明；
 ## - P1-3：批 3B 六人（9/27/35/39/54/89，迪昂=54）直接复用 t911_weak_boss_bench.gd 的 BenchLogic、28 层九死 B 模板与 t911_policy 固定打法；
 ##         每件专属必须先证明专属触发次数 > 0 才出倍率，未触发报错（ratio=null, err=b3b_no_trigger），绝不写成 1.000；
 ## - P2-6：ally 只比另外三人伤害（同种子配对），御天光环由 142 天海麒麟星穿 A134 并验证 4892 生效；
@@ -14,15 +15,20 @@ const T911B := preload("res://tests/virtual_player/t911_weak_boss_bench.gd")
 const T949 := preload("res://tests/virtual_player/t949_measure.gd")
 
 const B3B_ACTORS := [9, 27, 35, 39, 54, 89]
-## 每位批 3B 角色的专属实触发战报键（来自 T911B.WORDS），至少触发 1 次才允许出倍率
+## 每位批 3B 角色的专属实触发战报键（来自 T911B.WORDS）：每组至少触发过一个，缺一组就不出倍率
 const B3B_TRIGGER_KEYS := {
-	9: ["bear", "crush"],
-	27: ["rage"],
-	35: ["give", "repay"],
-	39: ["counter", "late"],
-	54: ["take", "shatter"],
-	89: ["song"],
+	9: [["bear"], ["crush"]],
+	27: [["rage"]],
+	35: [["give"], ["repay"]],
+	39: [["counter", "late"]],
+	54: [["take"], ["shatter"]],
+	89: [["song"]],
 }
+## 迪昂的狂乱*灭要 50 TP：两侧固定成每三回合攒够一次，前两回合放 30 TP 的乘胜追击
+## 齐格鲁德的还手也要 50 TP：不被封技时他一路花 TP、永远攒不到，两侧固定成每三回合有一次够（T911 实战里 12 回合约还 3 次）
+const B3B_TP := {27: [20, 35, 60], 54: [30, 30, 50]}
+## 对照打法，按设计不触发：沙和尚不放护体；齐格鲁德每回合主动放愤怒连击，不留 TP 还手
+const B3B_CONTROL := ["39:none", "27:std"]
 const ABYSS6_FIVE := [96, 177, 107, 152, 178]  # 小毒／璇／岩王爷／北凉柿子／粉红妖精
 const AOE3_REPS := [108, 168, 169, 170, 171, 172, 174, 179]
 
@@ -210,46 +216,153 @@ func _run_ally(crown: String) -> Array:
 	return out
 
 
+## 批 3B：量「这件专属本身给了多少」（返修 2，P2-8）。戴／不戴两侧除了专属，别的都摆成一样：
+## - 不戴那侧照首领自己的 AI 出招并逐次录下来（回合、第几次、哪一招、点了谁）；戴的那侧照录像放，首领不重新选招；
+## - 每次行动开头按「种子＋回合＋谁＋第几次」重开随机流，一侧多掷一次不会带歪后面；
+## - 本人身上的封技、封魔、放逐、魅惑这类控制，首领一挂上就摘掉（两侧都摘），倍率里不再混「封没封到」；
+## - 每回合开头我方回满，首领血量按回合表走，三名队友固定普攻，满 12 回合收场；快被打死的先回满再挨，不会少人；
+## - 两侧「第几回合被谁用哪一招打中了谁」逐条比，不一样就报 b3b_unpaired，不出倍率。
 class B3BLogic extends T911B.BenchLogic:
-	## 28 层守层者本身不含 w9 控制（7/8/9）和 w54 减益（12/13/14 等），在戴/不戴两侧对称由首领在奇数回合对非焦点队友追加 1 次状态招，
-	## 走完整 lg.act 链路真实触发罗琳代受控制（bear/crush）与迪昂接过减益（take/shatter）。
-	var inject_state_id := 0
+	## 28 层守层者本身不带 w9 管的三种控制、也不带 w54 接的普通减益：到点由首领对一名队友追加一次状态招，走完整 act 链路。
+	## 放在回合结算之后（碎甲只挂 1 回合，放前面当场就散了）。[状态号, 几回合一次, 从第几回合起]
+	var inject: Array = []
+	var start_hp := 1.0     # 每回合开头我方血量占比：量治疗的压到一半，奶满了不会少算
+	var tape := {}          # "回合:敌人序号:第几次" → [招, 目标序号]
+	var replay := false
+	var missing := 0        # 照录像放时对不上号的次数
+	var base_seed := 0
+	var tp_table: Array = []  # 本人每回合开头的 TP；空＝不管
+	var keep: Array = []    # 摘控制时放过的状态（迪昂接来的减益）
+	var struck_rows: Array = []
+	var heal := 0.0         # 本人的招让我方实际回上来的血
+	var taken := 0.0        # 我方被敌人打掉的血
+	var controls := 0       # 从本人身上摘掉的控制次数
+	var _nth := {}
+	var _foe_act := ""      # 首领自己那一下正在打的招（反击、派生不算受击）
+
+	func _uid(u: XBattler) -> String:
+		return "a%d" % int(u.actor_id) if u is XActor else "e%d" % enemies.find(u)
+
+	func _reseed(tag: String) -> void:
+		var h := XRandomStream.derive(XRandomStream.hex64(base_seed), "b3b|%d|%s" % [turn, tag])
+		random.rule = XRandomStream.create(h, "rule")
+		seed(XRandomStream.parse64(h))
+
+	func start_turn() -> void:
+		_nth.clear()
+		for a in actors:
+			a.hp = floorf(float(a.mhp) * start_hp)
+			a.mp = a.mmp
+			if int(a.actor_id) == focus_aid and not tp_table.is_empty():
+				a.tp = float(tp_table[turn % tp_table.size()])
+		for e in enemies:
+			if e.is_alive():
+				e.hp = maxf(1.0, floorf(float(e.mhp) * (1.0 - 0.04 * turn)))
+		_reseed("start")
+		super()
+
+	func decide(u) -> Array:
+		if u is XEnemy:
+			var k := "%d:%s:%d" % [turn, _uid(u), int(_nth.get(_uid(u), 0))]
+			if replay:
+				if not tape.has(k):
+					missing += 1
+					return [null, null]
+				return [tape[k][0], actors[int(tape[k][1])] if int(tape[k][1]) >= 0 else null]
+			_reseed("pick|" + k)
+			var dec: Array = super(u)
+			if dec[0] is Dictionary and dec[1] == null and int(dec[0].get("scope", 0)) == 1:
+				dec = [dec[0], _random_target(alive(actors), u, dec[0])]  # 单体招当场点好人，两侧都打这个人（队友身上状态不同，现点会点到不同的人）
+			tape[k] = [dec[0], actors.find(dec[1])]
+			return dec
+		if int(u.actor_id) == focus_aid:
+			return P3B.pick(self, u, pol, st)
+		return [u.attack_skill(), alive(enemies)[0]]
+
+	func act(u: XBattler, skill, target) -> Array:
+		var id := _uid(u)
+		_nth[id] = int(_nth.get(id, 0)) + 1
+		_reseed("act|%s|%d" % [id, int(_nth[id])])
+		_foe_act = str(int(skill.id)) if u is XEnemy and skill is Dictionary else ""
+		var logs: Array = super(u, skill, target)
+		_foe_act = ""
+		if u is XEnemy:
+			_free_focus()
+		return logs
+
+	## 首领挂在本人身上的控制：不能动、不听使唤、封技能类、封某一招
+	func _free_focus() -> void:
+		for a in actors:
+			if int(a.actor_id) != focus_aid:
+				continue
+			for id in a.state_ids.duplicate():
+				if keep.has(int(id)):
+					continue
+				var rec := XDB.rec("States", int(id))
+				if int(id) != 1 and (int(rec.get("restriction", 0)) > 0 or (rec.get("traits", []) as Array).any(func(t): return int(t.code) in [XBattler.TRAIT_STYPE_SEAL, XBattler.TRAIT_SKILL_SEAL])):
+					a.remove_state(int(id))
+					controls += 1
+
+	## 战报可能套几层数组，逐层看（原来只看最外一层，漏记过一次还手）
+	func note(logs: Array) -> Array:
+		for l in logs:
+			if l is Array:
+				note(l)
+		super(logs.filter(func(l): return l is Dictionary))
+		return logs
+
+	func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+		var before := float(t.hp)
+		var res := super(u, skill, t)
+		if u is XEnemy and t is XActor and str(int(skill.get("id", 0))) == _foe_act and int(skill.get("damage", {}).get("type", 0)) in [1, 5]:
+			struck_rows.append("%d:%s:%d:%d" % [turn, _uid(u), int(skill.get("id", 0)), int(t.actor_id)])
+		if u is XActor and int(u.actor_id) == focus_aid and t is XActor:
+			heal += maxf(0.0, float(t.hp) - before)
+		return res
+
+	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
+		if u is XEnemy and t is XActor and value >= float(t.hp):
+			t.hp = minf(float(t.mhp), value + floorf(float(t.mhp) * 0.5))
+		var before := float(t.hp)
+		var res := super(u, t, value, drain)
+		if u is XEnemy and t is XActor:
+			taken += maxf(0.0, before - maxf(0.0, float(t.hp)))
+		return res
 
 	func end_turn() -> Array:
-		var extra_logs := []
-		if inject_state_id > 0 and int(st.turn) % 2 == 0:
+		_reseed("end")
+		var logs: Array = super()
+		_free_focus()
+		if not inject.is_empty() and turn >= int(inject[2]) and (turn - int(inject[2])) % int(inject[1]) == 0:
 			var foes: Array = alive(enemies)
 			var mates: Array = alive(actors).filter(func(m): return int(m.actor_id) != focus_aid)
 			if not foes.is_empty() and not mates.is_empty():
-				var sk := {
-					"id": 99000 + inject_state_id, "name": "首领施加状态", "stypeId": 1, "scope": 1,
+				logs += act(foes[0], {
+					"id": 99000 + int(inject[0]), "name": "首领施加状态", "stypeId": 1, "scope": 1,
 					"hitType": 0, "successRate": 100, "repeats": 1, "mpCost": 0, "tpCost": 0, "tpGain": 0,
 					"damage": {"type": 0, "elementId": 0, "formula": "0", "variance": 0, "critical": false},
-					"effects": [{"code": 21, "dataId": inject_state_id, "value1": 1.0, "value2": 0.0}],
+					"effects": [{"code": 21, "dataId": int(inject[0]), "value1": 1.0, "value2": 0.0}],
 					"note": "", "meta": {},
-				}
-				extra_logs = note(act(foes[0], sk, mates[0]))
-		return extra_logs + super()
+				}, mates[turn % mates.size()])
+		return logs
 
 
-## 批 3B 六人（9 罗琳、27 齐格鲁德、35 摇光、39 沙和尚、54 迪昂、89 虎姐）接 T911 首领台与固定打法（P1-3）
+## 批 3B 六人（9 罗琳、27 齐格鲁德、35 摇光、39 沙和尚、54 迪昂、89 虎姐）：28 层九死 B 模板、t911_policy 固定打法
 func _run_b3b(crown: String) -> Array:
 	var out := []
 	var list: Array = B3B_ACTORS.filter(func(x): return actors_arg.has(int(x))) if not actors_arg.is_empty() else B3B_ACTORS.duplicate()
-	if list.is_empty():
-		list = B3B_ACTORS.duplicate()
 	var saved_max_turns := max_turns
 	max_turns = 12
 	var fl := 28
 	for aid in list:
-		var pols: Array = P3B.KITS_B[int(aid)].on
-		for pol in pols:
+		for pol in P3B.KITS_B[int(aid)].on:
+			var t0 := Time.get_ticks_msec()
 			var pair := {}
-			var fired_on := {}
 			var ab := ""
+			var tape := {}
+			var bs := 20261222 + fl * 100 + seed_num
 			for on in [false, true]:
 				_reset_crown_file(crown)
-				var bs := 20261222 + fl * 100 + seed_num
 				var built := _build_state("B", "jiusi", {"field": [int(aid)] + T911B.MATES, "roles": T911B.ROLES, "helper": 71}, fl, 75, "war", bs)
 				for a in built.state.battle_members():
 					if int(a.actor_id) == int(aid):
@@ -257,7 +370,13 @@ func _run_b3b(crown: String) -> Array:
 				var logic := B3BLogic.new()
 				logic.focus_aid = int(aid)
 				logic.pol = str(pol)
-				logic.inject_state_id = 9 if int(aid) == 9 else (12 if int(aid) == 54 else 0)
+				logic.inject = {9: [9, 2, 2], 54: [12, 3, 2]}.get(int(aid), [])
+				logic.start_hp = 0.5 if int(aid) == 89 else 1.0
+				logic.keep = XTianqiWeakB3B._p("w54").get("states", []).map(func(x): return int(x)) if int(aid) == 54 else []
+				logic.tp_table = B3B_TP.get(int(aid), [])
+				logic.base_seed = bs
+				logic.replay = on
+				logic.tape = tape
 				var r := _fight_d271_floor(built.state, fl, "war", bs, logic)
 				var turns := maxi(1, int(r.turns))
 				var ab_raw = r.get("aborted", "")
@@ -265,34 +384,49 @@ func _run_b3b(crown: String) -> Array:
 				if ab == "" and ab_s != "":
 					ab = ab_s
 				pair[on] = {
-					"dpt": roundi(logic.focus_dmg / float(turns)),
-					"team_dpt": roundi(logic.team_dmg / float(turns)),
-					"won": bool(r.won), "turns": int(r.turns), "deaths": int(r.deaths),
-					"casts": logic.st.casts, "fired": logic.fired,
+					"dpt": roundi(logic.focus_dmg / float(turns)), "team_dpt": roundi(logic.team_dmg / float(turns)),
+					"heal": roundi(logic.heal / float(turns)), "taken": roundi(logic.taken / float(turns)),
+					"turns": int(r.turns), "casts": logic.st.casts, "fired": logic.fired,
+					"struck": logic.struck_rows, "missing": logic.missing, "controls": logic.controls,
 				}
-				if on:
-					fired_on = logic.fired
+			var fired_on: Dictionary = pair[true].fired
+			var is_control_pol := B3B_CONTROL.has("%d:%s" % [int(aid), str(pol)])
+			var triggered := is_control_pol
 			var trigger_count := 0
-			for tk in B3B_TRIGGER_KEYS.get(int(aid), []):
-				trigger_count += int(fired_on.get(tk, 0))
-			var is_control_pol := int(aid) == 39 and str(pol) == "none"  # 39 不放护体对照组按设计不触发破盾
-			var triggered := trigger_count > 0 or is_control_pol
-			var ratio = snappedf(float(pair[true].dpt) / maxf(1.0, float(pair[false].dpt)), 0.001) if triggered else null
-			var team_ratio = snappedf(float(pair[true].team_dpt) / maxf(1.0, float(pair[false].team_dpt)), 0.001) if triggered else null
-			var err_s := "" if triggered else "b3b_no_trigger:%d:%s" % [int(aid), str(pol)]
-			if not triggered:
-				push_error("T984_C_B3B_NO_TRIGGER|actor=%d|pol=%s|seed=%d|fired=%s" % [int(aid), str(pol), seed_num, JSON.stringify(fired_on)])
+			for group in B3B_TRIGGER_KEYS[int(aid)]:  # 每组里至少一个键触发过
+				var n := 0
+				for tk in group:
+					n += int(fired_on.get(tk, 0))
+				trigger_count += n
+			if not is_control_pol:
+				triggered = B3B_TRIGGER_KEYS[int(aid)].all(func(group): return group.any(func(tk): return int(fired_on.get(tk, 0)) > 0))
+			var err_s := ""
+			if int(pair[true].turns) != int(pair[false].turns) or int(pair[true].missing) > 0 or pair[true].struck != pair[false].struck:
+				err_s = "b3b_unpaired:%d:%s" % [int(aid), str(pol)]
+			elif not triggered:
+				err_s = "b3b_no_trigger:%d:%s" % [int(aid), str(pol)]
+			if err_s != "":
+				var x: Array = pair[false].struck
+				var y: Array = pair[true].struck
+				var at := range(mini(x.size(), y.size())).filter(func(i): return x[i] != y[i])
+				push_error("T984_C_B3B|%s|seed=%d|missing=%d|rows=%d/%d|diff=%s|fired=%s" % [err_s, seed_num, int(pair[true].missing), x.size(), y.size(),
+					str([x.slice(at[0], at[0] + 4), y.slice(at[0], at[0] + 4)]) if not at.is_empty() else "-", JSON.stringify(fired_on)])
+			var metric := "heal" if int(aid) == 89 else "dpt"  # 虎姐的专属给的是治疗
+			var rate := func(k: String): return snappedf(float(pair[true][k]) / maxf(1.0, float(pair[false][k])), 0.001) if err_s == "" else null
 			out.append({
 				"suite": "b3b", "case": "b3b_%d_%s" % [int(aid), str(pol)],
-				"actor": int(aid), "pol": str(pol), "floor": fl, "seed": seed_num,
+				"actor": int(aid), "pol": str(pol), "floor": fl, "seed": seed_num, "metric": metric,
 				"on_dpt": pair[true].dpt, "off_dpt": pair[false].dpt,
 				"on_team_dpt": pair[true].team_dpt, "off_team_dpt": pair[false].team_dpt,
-				"on_won": pair[true].won, "off_won": pair[false].won,
-				"control_policy": is_control_pol,
+				"on_heal": pair[true].heal, "off_heal": pair[false].heal,
+				"on_taken": pair[true].taken, "off_taken": pair[false].taken,
+				"on_casts": pair[true].casts, "off_casts": pair[false].casts,
+				"control_policy": is_control_pol, "struck": pair[false].struck.size(), "controls": [pair[false].controls, pair[true].controls],
 				"trigger_count": trigger_count, "fired": fired_on,
-				"ratio": ratio, "team_ratio": team_ratio,
-				"aborted": ab, "err": err_s,
+				"ratio": rate.call(metric), "team_ratio": rate.call("team_dpt"), "taken_ratio": rate.call("taken"),
+				"aborted": ab, "err": err_s, "ms": Time.get_ticks_msec() - t0,
 			})
+			print("T984_C_B3B|%d|%s|s=%d|ratio=%s|fired=%s|err=%s" % [int(aid), str(pol), seed_num, str(out[-1].ratio), JSON.stringify(fired_on), err_s])
 	max_turns = saved_max_turns
 	return out
 

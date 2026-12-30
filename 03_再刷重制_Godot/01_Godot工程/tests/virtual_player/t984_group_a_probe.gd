@@ -18,6 +18,10 @@ const T898_PLAYABLE_MUL := [
 ]
 ## 半步圣人 5777 三位持有者（117 绯红蔷薇、127 小铃兰、128 张楚岚）
 const REALM_5777_ACTORS := [117, 127, 128]
+## REALM_OFF 是 8 条境界被动的总开关；这三人还会 5707 圣者境界、5714 雷劫淬炼，单看 5777 要两侧都去掉（返修 2，P2-9）
+const REALM_OTHERS := [5707, 5714]
+## 云端收数会删掉带中文的值，档位一律写英文键（返修 2，P1-6）
+const TIER_EN := {XTier.SUPER: "super", XTier.STRONG: "strong", XTier.WEAK: "weak"}
 
 var subs := ["roster"]
 var allow_pre_merge := false
@@ -252,6 +256,9 @@ func _run_realm5777() -> Array:
 				has_natural = a.skill_ids.has(5777)
 			if not a.skill_ids.has(5777):
 				a.learn_skill(5777)
+			for other in REALM_OTHERS:
+				if a.skill_ids.has(other):
+					a.forget_skill(other)
 			a.param_mark_dirty()
 			a.refresh_passive()
 			a.recover_all()
@@ -264,7 +271,7 @@ func _run_realm5777() -> Array:
 		var on_pk := float(pair_res[true].peak)
 		var off_pk := float(pair_res[false].peak)
 		out.append({
-			"actor": int(aid), "tier": tier, "seed": seed_num, "has_5777_natural": has_natural,
+			"actor": int(aid), "tier": TIER_EN.get(tier, ""), "seed": seed_num, "has_5777_natural": has_natural,
 			"off_peak": roundi(off_pk), "on_peak": roundi(on_pk),
 			"ratio": snappedf(on_pk / maxf(1.0, off_pk), 0.001),
 			"off_skill": int(pair_res[false].skill), "on_skill": int(pair_res[true].skill),
@@ -309,10 +316,11 @@ func _run() -> void:
 				for k in _extra_by_actor[id]:
 					row[k] = _extra_by_actor[id][k]
 			row["seed"] = seed_num
+			row["tier"] = TIER_EN.get(XTianqiSkills.tier_of(id, true), "")
 			row["aborted"] = ""
 			row["err"] = ""
 	else:
-		report = {"rows": [], "tiers": {}}
+		report = {}  # 不写空的 rows：云端收数见到空 rows 就判这条没出结果（返修 2，P1-7）
 	report["group"] = "A"
 	report["seed"] = seed_num
 	report["subs"] = subs
