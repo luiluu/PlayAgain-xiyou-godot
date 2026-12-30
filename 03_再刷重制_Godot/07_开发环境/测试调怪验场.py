@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """调怪验场.py 的回归：每条过线标准和报警拿假数据喂出来，缺数坏数不许出结论。假数据都先过云端收数那道清洗。不联网、不起 Godot。"""
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('tune', Path(__file__).resolve().parent / '调怪验场.py')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-FREEZE = {'kit': 'ladder_v0.2', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32}
+FREEZE = {'kit': 'ladder_v0.2', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32, 'bleed': 0.0}
 
 
 def rows(n, wins, turns=10, **over):
-    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, **over} for i in range(n)]
+    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, **over} for i in range(n)]
 
 
 def cell(kind, f, diff, seeds, line='-', **kw):
@@ -67,6 +70,7 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(codes([up(half=1)]), (['不过线'], ['hp_half']))
         self.assertEqual(codes([up(half=2)]), (['待判'], ['hp_pending']))
         self.assertEqual(codes([cell('lo', 11, 'jiusi', [rows(10, 10, half=2)] * 3)]), (['待判'], ['hp_pending']))
+        self.assertEqual(codes([cell('lo', 11, 'jiusi', [rows(10, 10, half=1)] * 3)]), (['不过线'], ['hp_half']))  # 只观测的格，掉血确认过半也不能写观测
 
     def test_hp_trial_settles_pending(self):
         def tried(v, phi):
@@ -110,6 +114,7 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(codes([cell('co', 22, 'jiusi', [rows(10, 10, 5)] * 3, tier='首领')])[0], ['不过线'])
         self.assertEqual(codes([cell('co', 22, 'jiusi', [rows(10, 0, 5)] * 3, tier='深渊')])[0], ['不过线'])
         self.assertEqual(codes([cell('co', 36, 'jiusi', [rows(10, 0, 5)] * 3, tier='天外首领')])[0], ['观测'])
+        self.assertEqual(codes([cell('co', 36, 'jiusi', [rows(10, 0, 2)] * 3, tier='天外首领')]), (['观测'], []))
 
     def test_cliff_and_enrage(self):
         up = lambda f, w: cell('up', f, 'zhengdao', [rows(10, w, 15)] * 3)
@@ -187,6 +192,55 @@ class GatherTests(unittest.TestCase):
         lost = self.merged()
         lost['jobs'].popitem()
         self.assertEqual(m.report(self.spec, lost)[2], 2)
+
+    def test_bleed_never_enters_real_report(self):
+        """对照用的假掉血混进来：一条、只写在行里、旧数没写，都不出结论；弹性那份同样拦；显式放行才出，并标明"""
+        def both(d): d['freeze']['bleed'] = 0.13; [r.update(bleed=0.13) for r in d['rows']]
+        def one(d): d['rows'][3]['bleed'] = 0.13
+        def head(d): d['freeze']['bleed'] = 0.13
+        def old(d): del d['freeze']['bleed']
+        for edit in (both, one, head, old):
+            text, _, rc = m.report(self.spec, self.merged(edit))
+            self.assertEqual(rc, 2, edit.__name__)
+            self.assertIn('bleed', text)
+            self.assertNotIn('过线', text)
+        text, _, rc = m.report(self.spec, self.merged(both), allow_bleed=True)
+        self.assertEqual(rc, 0, text)
+        self.assertIn('不作验收', text)
+        self.assertNotIn('不作验收', m.report(self.spec, self.merged(), allow_bleed=True)[0])
+        self.assertEqual(m.report(self.spec, self.merged(old), allow_bleed=True)[2], 2)
+        raw = {'up_22_jianxian_-': [{'bleed': 0.0}, {'bleed': 0.13}]}
+        self.assertEqual(m.report(self.spec, self.merged(), raw)[2], 2)
+
+    def test_elastic_command_refuses_bleed(self):
+        """走真的 elastic 命令：补量那批里有一条带假掉血，返回 2，也不写进 elastic.json"""
+        s = importlib.util.spec_from_file_location('sim', Path(__file__).resolve().parent / '测试血量弹性.py')
+        sim = importlib.util.module_from_spec(s)
+        s.loader.exec_module(sim)
+        run = self.merged()
+        for j in run['jobs'].values():
+            if j['each']['cell'] == self.cells[0]['cell']:
+                next(iter(j['result'].values()))['rows'][0]['half'] = 2
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m.cloud, 'state_dir', lambda name: Path(tmp) / name):
+            for on, args, want in ((0.13, [], 2), (0.0, [], 0), (0.13, ['--allow-bleed'], 0)):
+                name = 'b%d%d' % (on > 0, len(args))
+                d = Path(tmp) / name
+                d.mkdir()
+                (d / 'plan.json').write_text(json.dumps(self.spec))
+                (d / 'merged.json').write_text(json.dumps(run))
+
+                def fake(jobs, scene, nm):
+                    out = {}
+                    for i, (j, r) in enumerate(zip(jobs, sim.rows(len(jobs), const=sim.flat(30)))):
+                        b = on if i == 1 else 0.0
+                        doc = {'cell': j['each']['cell'], 'seed': j['seed'], 'freeze': dict(FREEZE, bleed=b), 'errors': [], 'rows': [dict(r, bleed=b)]}
+                        out[j['id']] = {'seed': j['seed'], 'each': j['each'], 'ok': True, 'result': {'x.json': doc}}
+                    (Path(tmp) / nm).mkdir()
+                    (Path(tmp) / nm / 'merged.json').write_text(json.dumps({'jobs': out}))
+                with mock.patch.object(m, 'run_local', fake), contextlib.redirect_stdout(io.StringIO()) as said:
+                    self.assertEqual(m.main(['elastic', name, '--local'] + args), want)
+                self.assertEqual((d / 'elastic.json').exists(), want == 0)
+                self.assertEqual('bleed' in said.getvalue(), on > 0)
 
 
 class ElasticWiring(unittest.TestCase):

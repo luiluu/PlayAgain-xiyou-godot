@@ -73,6 +73,19 @@ class ElasticTests(unittest.TestCase):
         r = m.judge(rows(18, const=flat(5), prop=0.045, shield=20))
         self.assertEqual(r['verdict'], 1)
 
+    def test_current_hp_loss(self):
+        """按当前血扣（P3-3）：连续算 弹性 ＝ (1 − e^−x) ÷ x，x ＝ 扣率 × 行动数。实扣占到一半（x≈1.256）时原始弹性还在 0.5 以上，靠曲线形状拦住，不许说没过半"""
+        def case(x, n):
+            q, acts = x / 48, 48
+            return m.judge(rows(n, const=flat(1000 * q / (math.exp(q * acts) - 1)), current=q))
+        for x in (0.3, 1.256, 2.5):
+            self.assertAlmostEqual(case(x, 60)['eps'], (1 - math.exp(-x)) / x, delta=0.06, msg=x)
+        self.assertEqual(case(0.3, 18)['verdict'], 3)
+        half = case(1.256, 18)
+        self.assertGreater(half['eps'], 0.5)
+        self.assertNotEqual(half['verdict'], 3)
+        self.assertEqual(case(2.5, 18)['verdict'], 1)
+
     def test_growing_damage_not_called_over_half(self):
         r = m.judge(rows(18, const=lambda n: 0.35 * n ** 1.6))
         self.assertLess(r['eps'], 0.5)          # 全是直伤，原始弹性却低于 0.5

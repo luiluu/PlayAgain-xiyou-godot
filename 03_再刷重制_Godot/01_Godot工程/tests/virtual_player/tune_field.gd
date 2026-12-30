@@ -7,7 +7,8 @@ extends Node
 ## --trial：这一条里第一场掉血报「待判」的，同队同种子换两三档敌人血重打（T538 三档试测），拆出跟着血变的比例，写进那一行的 trial
 ## --elastic：不判这一格，改量「血量弹性」：同队同种子把敌人开场血乘 0.8、1、1.25 各打一遍，每场交每回合的 [我方行动数, 净掉血, 其中回血, 在场敌人编号]，
 ##   弹性和区间由 调怪验场.py 算。三档以外先试打几场，把血调到差不多目标回合打死（scale），原因见 _elastic
-## --bleed=<比例>：只跟 --elastic 一起、对照用：每回合末再按敌人最大生命扣这么多，两种量法都该看得出来
+## --bleed=<比例>：只跟 --elastic 一起、对照用：每回合末再按敌人最大生命扣这么多，两种量法都该看得出来。
+##   照实写进 freeze 和每一行，调怪验场.py 收到不为 0 的就报错；没带 --elastic 却带了它，直接报错不打
 ## 同一难度、同一种子、同一序号，up 和 lo 是同一支队。
 
 const LB := preload("res://tests/virtual_player/ladder_build.gd")
@@ -63,19 +64,25 @@ func _run() -> void:
 	var diff := p[2]
 	var rows := []
 	var errors := []
+	if bleed != 0.0 and not elastic:
+		errors.append("bleed_without_elastic")
+		n = 0
 	for i in n:
 		var idx := int(p[4]) * n + i
 		T438._reset_crown_file(crown)
 		var r := _one(kind, f, diff, p[3], idx, errors)
 		if r.is_empty():
 			break
+		r["bleed"] = bleed
 		rows.append(r)
 		print("TUNE %s seed=%d i=%d won=%d turns=%d" % [cell, seed_v, idx, r.won, r.turns])
 	T438._cleanup_crown(crown, prev)
 	XEnemy.force_roll = -1.0
 	bench.free()
+	var freeze: Dictionary = BL.new().freeze(LB.KIT)
+	freeze["bleed"] = bleed
 	var fh := FileAccess.open(out_path, FileAccess.WRITE)
-	fh.store_string(JSON.stringify({"cell": cell, "seed": seed_v, "n": n, "freeze": BL.new().freeze(LB.KIT), "rows": rows, "errors": errors}))
+	fh.store_string(JSON.stringify({"cell": cell, "seed": seed_v, "n": n, "freeze": freeze, "rows": rows, "errors": errors}))
 	fh.close()
 	for e in errors:
 		print("TUNE_ERROR ", e)
