@@ -427,6 +427,7 @@ func regen_rates(drop := 0.0) -> Array:
 			else:
 				pos += v
 		if neg < 0.0:
+			neg += _runeword_dot_neg_bonus(drop)
 			var b_rec := super.sparam(2)
 			var eff_neg := cap_neg_hrg(neg - drop, b_rec)
 			var w := warehouse_rate()
@@ -457,10 +458,15 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 	for st in states():
 		if st is Dictionary:
 			var skip_neg := false
+			var src = XImportedBalance.origin(self, int(st.get("id", 0)))
 			if drop != 0.0:
-				var src = XImportedBalance.origin(self, int(st.get("id", 0)))
 				skip_neg = src != null and XAlienBattle.has(src, "prayer")
-			_collect.call("state:%d" % int(st.get("id", 0)), st, skip_neg)
+			var key := "state:%d" % int(st.get("id", 0))
+			_collect.call(key, st, skip_neg)
+			if not skip_neg and src is XActor and neg_rates.has(key):
+				var rw_pct := XTianqiRunewords.dot_bonus_pct(src)
+				if rw_pct > 0.0:
+					neg_rates[key] = float(neg_rates[key]) * (1.0 + rw_pct / 100.0)
 	for st in floor_states():
 		if st is Dictionary:
 			_collect.call("state:%d" % int(st.get("id", 0)), st, false)
@@ -480,12 +486,40 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 			neg += v
 		else:
 			pos += v
+	if neg < 0.0:
+		neg += _runeword_dot_neg_bonus(drop)
 	var w := warehouse_rate()
 	var pos_rec := XTianqiCombat.rec_value(self, base_sparam_rec()) if XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on() else 1.0
 	out.pos = pos * w * w * pos_rec
 	out.neg_raw = neg - drop
 	out.neg_eff = cap_neg_hrg(neg - drop, float(rr[1]))
 	return out
+
+
+## T1010 P2-1：入殓师／致残之毒「持续伤害 +N%」对本敌身上由我方施加的负 HP 再生状态（中毒／灼伤／湮灭等）的增量（负数），在 cap_neg_hrg 前累加
+func _runeword_dot_neg_bonus(drop := 0.0) -> float:
+	if not XTianqiRunewords.STANDALONE or not XTianqiRunewords.on():
+		return 0.0
+	var extra := 0.0
+	for st in states():
+		if not (st is Dictionary):
+			continue
+		var sid := int(st.get("id", 0))
+		var src = XImportedBalance.origin(self, sid)
+		if not (src is XActor):
+			continue
+		if drop != 0.0 and XAlienBattle.has(src, "prayer"):
+			continue
+		var rw_pct := XTianqiRunewords.dot_bonus_pct(src)
+		if rw_pct <= 0.0:
+			continue
+		var s_neg := 0.0
+		for t in st.get("traits", []):
+			if int(t.code) == TRAIT_XPARAM and int(t.dataId) == 7 and float(t.value) < 0.0:
+				s_neg += float(t.value)
+		if s_neg < 0.0:
+			extra += s_neg * (rw_pct / 100.0)
+	return extra
 
 
 ## T405（D273）＋T456：按守层者／首领负再生上限夹住负再生率，先扣掉本回合 XExtDot 已用预算，确保 eff_neg × b_rec ≥ 剩余上限（合计最多扣 cap% 最大生命，不吃正再生）。

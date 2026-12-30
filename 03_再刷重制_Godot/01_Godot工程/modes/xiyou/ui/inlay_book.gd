@@ -216,8 +216,15 @@ static func _tianqi_status_ops(r: Dictionary, kind: int) -> Array:
 	var head := "武器" if kind == 0 else "防具"
 	var x := 0.0
 	var y := 0.0
-	ops.append(_t(XTianqiRunewords.tier_label(r), x, y, CW, XUI.SYSTEM))
+	var tier := int(r.get("tier", 1))
+	var fl := XTianqiRunewords.unlock_floor(tier)
+	var unlocked := XTianqiRunewords.tier_unlocked(tier)
+	var tline := XTianqiRunewords.tier_label(r) if unlocked else ("第 %d 层解锁 · %d 颗" % [fl, (r.get("materials", []) as Array).size()])
+	ops.append(_t(tline, x, y, CW, XUI.SYSTEM if unlocked else XUI.text_color(10)))
 	y += LH
+	if not unlocked:
+		ops.append(_t("未解锁：到达第 %d 层后镶嵌才生效。" % fl, x, y, CW, XUI.text_color(10)))
+		y += LH
 	ops.append(_t(head + "镶嵌效果:", x, y, COLW))
 	y += LH
 	var lh_ex := XUI.FONT_SIZE + 8.0
@@ -270,7 +277,15 @@ func _paint_index(c: XMVCanvas) -> void:
 	if index >= top and index < top + index_rows():
 		c.cursor(Rect2(0, (index - top) * LH, c.size.x, LH), mode == "index")
 	for i in range(top, mini(top + index_rows(), list.size())):
-		c.text(str(list[i].get("name", "")), 6, (i - top) * LH, ROW_W)
+		var rec: Dictionary = list[i]
+		var y := (i - top) * LH
+		if XTianqiRunewords.on() and bool(rec.get("_rw_active", false)):
+			var tier := int(rec.get("tier", 1))
+			if not XTianqiRunewords.tier_unlocked(tier):
+				c.text(str(rec.get("name", "")), 6, y, ROW_W, "left", XUI.DIM)
+				c.text("第 %d 层解锁" % XTianqiRunewords.unlock_floor(tier), 6, y, ROW_W, "right", XUI.text_color(10), 20)
+				continue
+		c.text(str(rec.get("name", "")), 6, y, ROW_W)
 
 
 func _paint_status(c: XMVCanvas) -> void:

@@ -84,7 +84,7 @@
       "standalone": true
     },
     "guard": {
-      "name": "掩护时承伤",
+      "name": "防御或掩护时承伤",
       "mode": "guard",
       "standalone": true
     },
@@ -315,7 +315,7 @@
       "pct": 10,
       "signature": "oath",
       "signature_name": "起誓",
-      "signature_desc": "造成伤害时 33% 概率使自身较高攻击 +10%，持续 3 回合（刷新不叠）。",
+      "signature_desc": "造成伤害时 33% 概率使自身较高攻击 +10%，持续 3 回合（刷新不叠，每次行动判定 1 次）。",
       "team_unique": false
     },
     {
@@ -334,7 +334,7 @@
       "pct": 10,
       "signature": "sunder",
       "signature_name": "碎甲",
-      "signature_desc": "命中叠碎甲，物抗 −2%/层（至多 5 层），持续 3 回合（首领减半）。",
+      "signature_desc": "命中叠碎甲，物抗 −2%/层（每次行动至多 1 层，至多 5 层），持续 3 回合（首领减半）。",
       "team_unique": false
     },
     {
@@ -372,7 +372,7 @@
       "pct": 10,
       "signature": "siphon",
       "signature_name": "夺力",
-      "signature_desc": "命中 20% 概率吸取目标 5% 双攻，持续 3 回合（不叠加，首领减半）。",
+      "signature_desc": "命中 20% 概率使目标双攻 −5%、自身双攻 +5%，持续 3 回合（不叠加，首领减半）。",
       "team_unique": false
     },
     {
@@ -523,8 +523,8 @@
       "stat_kind": "debuff",
       "pct": 10,
       "signature": "grant_rope",
-      "signature_name": "给技能",
-      "signature_desc": "获战斗技能「捆仙绳」，每场限 1 次，束缚单体敌人 1 回合（首领改为行动速度 −20%）。",
+      "signature_name": "捆仙",
+      "signature_desc": "获战斗技能「捆仙绳」，每场限 1 次，束缚单体敌人 1 回合（首领改为行动速度 −20%，1 回合）。",
       "team_unique": false
     },
     {
@@ -564,7 +564,7 @@
       "pct": 15,
       "signature": "frost_blood",
       "signature_name": "冻血",
-      "signature_desc": "命中叠冻血，行动速度 −3%/层（首领减半）；满 5 层冰封 1 回合（每目标每场 1 次，首领改行动速度 −20%，2 回合）。",
+      "signature_desc": "命中叠冻血，行动速度 −3%/层（每次行动至多 1 层，首领减半）；满 5 层冰封 1 回合（每目标每场 1 次，首领改行动速度 −20%，2 回合）。",
       "team_unique": false
     },
     {

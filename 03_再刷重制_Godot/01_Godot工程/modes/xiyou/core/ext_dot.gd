@@ -122,6 +122,8 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		value = XGuardianRework.dot_pct(id, value, a, b)  # T402（D257）：守层者本身挂的、表里单列的层（22 层三眼娃毒、出血）改按本层比例
 	value = XTianqiTrumpet.dot_value(a, value)  # 天启篇号卷三号：自己上的持续伤害、持续回复 +33%
 	var healing := bool(d.healing)
+	if not healing and a is XActor and b is XEnemy:
+		value *= XTianqiRunewords.dot_mult(a)  # T1010 P2-1：入殓师／致残之毒「持续伤害 +N%」作用于持续伤害每跳（仍受下方首领 5% 预算封顶）
 	value = value if healing else -value
 	var variance := int(d.get("variance", 20))
 	if variance != 0:
@@ -175,6 +177,8 @@ static func expected_tick(logic: XBattleLogic, a: XBattler, b: XBattler, id: int
 		if budget >= 0.0:
 			life = fold[1]
 	value = XTianqiTrumpet.dot_value(a, XGuardianRework.dot_pct(id, value, a, b))
+	if a is XActor and b is XEnemy:
+		value *= XTianqiRunewords.dot_mult(a)
 	var element := int(d.get("element", 0))
 	if element != 0:
 		value *= b.element_rate(element)

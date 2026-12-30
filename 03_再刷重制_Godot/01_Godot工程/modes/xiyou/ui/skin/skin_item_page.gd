@@ -774,6 +774,8 @@ func _on_card_button(_i: int) -> void:
 
 
 func _on_gui(event: InputEvent) -> void:
+	if scene._upgrade_confirm != null and is_instance_valid(scene._upgrade_confirm):
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		scene._cancel()
 		accept_event()

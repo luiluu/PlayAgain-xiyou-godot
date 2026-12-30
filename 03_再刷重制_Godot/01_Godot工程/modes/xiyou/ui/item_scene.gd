@@ -73,6 +73,7 @@ var orb_search: XTextPrompt
 var orb_query := ""
 var power_page: XPowerForget
 var gear_detail: XGearDetail
+var _upgrade_confirm: XSkinConfirm
 static var DETAIL_V043 := true
 ## O-382（同 XGearQuery.PRESORT_KEYS，玩家反馈 v0.01.07 物品页护甲卡）：物品页一次刷新要取六七遍列表（行数、详情、说明卡、状态、
 ## 列表、信息窗、工具条件数），武器／护甲每遍都筛选排序全部装备。开着：武器、护甲两类按（存档、分类、筛选条件、排序设置、
@@ -698,6 +699,10 @@ static func _current_max(c: XMVCanvas, label: String, cur: float, mx: float, x: 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		_touched = false
+	if _upgrade_confirm != null and is_instance_valid(_upgrade_confirm):
+		if _upgrade_confirm.handle_input(event):
+			XKeyMap.handled(self)
+		return
 	if search_panel != null or orb_search != null or power_page != null:
 		return
 	if not _treasure.is_empty():
@@ -870,11 +875,14 @@ func _ok_inner() -> void:
 					_mode = "list"
 		"upgrade":
 			var rec := _material()
-			if rec.is_empty() or not XGearUpgrade.apply(XState.current, _item, int(rec.id)):
+			if rec.is_empty() or not XState.current.owns_gear(_item) or XGearUpgrade.reason(_item, rec, XState.current.item_count(int(rec.id))) != "":
 				XSound.system(3)
 				return
-			XSound.system(1)
-			_up_index = clampi(_up_index, 0, maxi(0, materials().size() - 1))
+			var locked_rw := XTianqiRunewords.locked_recipe_if_inlay(_item, int(rec.id), XState.current)
+			if not locked_rw.is_empty():
+				_open_locked_rw_confirm(rec, locked_rw)
+				return
+			_apply_upgrade(rec)
 		"augment":
 			var row := _augment_row()
 			if row.is_empty() or not row.enabled:
@@ -889,6 +897,47 @@ func _ok_inner() -> void:
 			_close_augment()
 		"actor":
 			_use()
+
+
+## T1010 P2-2：执行符文／强化材料镶嵌（扣材料与插槽并刷新列表）
+func _apply_upgrade(rec: Dictionary) -> void:
+	if rec.is_empty() or not XGearUpgrade.apply(XState.current, _item, int(rec.id)):
+		XSound.system(3)
+		return
+	XSound.system(1)
+	_up_index = clampi(_up_index, 0, maxi(0, materials().size() - 1))
+
+
+## T1010 P2-2：镶嵌凑成当前层数尚未解锁的启封符文之语时，扣材料前复用现成统一确认弹窗 XSkinConfirm 提示
+func _open_locked_rw_confirm(rec: Dictionary, locked_rw: Dictionary) -> void:
+	if _upgrade_confirm != null and is_instance_valid(_upgrade_confirm):
+		_upgrade_confirm.close()
+	var fl := XTianqiRunewords.unlock_floor(int(locked_rw.get("tier", 1)))
+	var cur := XTianqiRunewords.top_floor(XState.current)
+	var rw_name := str(locked_rw.get("name", ""))
+	XSound.system(3)
+	_upgrade_confirm = XSkinConfirm.open(self, {
+		"title": "符文之语尚未解锁",
+		"body": "「%s」第 %d 层解锁（当前第 %d 层）。\n现在镶嵌不会触发该符文之语，材料与插槽仍会消耗，达到层数后也不会自动补成。仍要继续镶嵌吗？" % [rw_name, fl, cur],
+		"buttons": ["仍要镶嵌", "取消"],
+		"danger": true,
+	})
+	_upgrade_confirm.chosen.connect(func(i: int):
+		var d := _upgrade_confirm
+		_upgrade_confirm = null
+		if d != null and is_instance_valid(d):
+			d.close()
+		if i == 0:
+			_apply_upgrade(rec)
+			_refresh()
+		else:
+			XSound.system(2))
+	_upgrade_confirm.cancelled.connect(func():
+		var d := _upgrade_confirm
+		_upgrade_confirm = null
+		if d != null and is_instance_valid(d):
+			d.close()
+		XSound.system(2))
 
 
 ## onActionAugment：孔已失效时（孔位变化）提示并留在操作菜单
@@ -1394,6 +1443,8 @@ func _paint_notice() -> void:
 
 # ---- 鼠标：先选中再点确定；右键取消；滚轮滚动 ----
 func _gui_input(event: InputEvent) -> void:
+	if _upgrade_confirm != null and is_instance_valid(_upgrade_confirm):
+		return
 	if search_panel != null or orb_search != null or power_page != null:
 		return
 	if _bulk.is_empty() and not _bulk_busy and gear_shown() and gear_detail.mouse(event):

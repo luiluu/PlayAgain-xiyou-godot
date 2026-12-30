@@ -20,7 +20,7 @@ static var WIRE_DEBUFF_SHIELD := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
 const ZHENQI_SLOT_KEY := "runeword_slot"
-const BOOK_NOTE := "每人同时仅生效一条符文之语，默认取靠前栏位；符石单独镶嵌不加属性。"
+const BOOK_NOTE := "每人同时仅生效一条符文之语，取最靠前栏位；符石单独镶嵌不加属性。"
 
 static var _data := {}
 static var _load_failed := false
@@ -221,6 +221,35 @@ static func top_floor(s: XState = null) -> int:
 
 static func tier_unlocked(tier: int, s: XState = null) -> bool:
 	return top_floor(s) >= unlock_floor(tier)
+
+
+## 镶嵌预检（T1010 P2-2）：向 gear 镶入 item_id 后，若恰好凑成一条当前最高到达层尚未解锁的 36 条启封符文之语
+## （装备尚无符文之语、部位符合、层数未达 unlock_floor、且结尾拼出该配方），返回该配方字典；否则返回 {}。
+static func locked_recipe_if_inlay(gear: Dictionary, item_id: int, s: XState = null) -> Dictionary:
+	if not on(s) or gear.is_empty() or item_id <= 0:
+		return {}
+	if not (gear.get("runewords", []) as Array).is_empty():
+		return {}
+	var kind := str(gear.get("kind", ""))
+	if not (kind in ["weapon", "armor"]) or not _valid_gear_for_slot(gear, kind):
+		return {}
+	table()
+	var mats: Array = (gear.get("upgrades", []) as Array).map(func(u): return int(u.get("item", 0)) if u is Dictionary else 0)
+	mats.append(item_id)
+	var cur_floor := top_floor(s)
+	var best := {}
+	for r in _by_slot[kind]:
+		var tr := int(r.get("tier", 1))
+		if cur_floor >= unlock_floor(tr):
+			continue
+		var ids: Array = r.get("materials", [])
+		if ids.is_empty() or ids.size() > mats.size():
+			continue
+		if mats.slice(mats.size() - ids.size()) != ids:
+			continue
+		if best.is_empty() or ids.size() > (best.get("materials", []) as Array).size():
+			best = r
+	return best
 
 
 static func _valid_gear_for_slot(gear: Dictionary, slot: String) -> bool:
@@ -567,12 +596,35 @@ static func attack_mult(a, b, item: Dictionary) -> float:
 	if pct <= 0:
 		return 1.0
 	var sk := str(rec.get("stat_kind", ""))
+	# T1010 P2-1：持续伤害数段（入殓师 +10%／致残之毒 +15%）作用于持续伤害每一跳（dot_bonus_pct／dot_mult），
+	# 不乘直击，避免直击与由直击派生的元素灼烧／寄生／冻伤重复乘算。
+	if sk == "dot":
+		return 1.0
 	var kdef = table().get("stat_kinds", {}).get(sk, {})
 	if not (kdef is Dictionary) or str(kdef.get("mode", "")) != "damage":
 		return 1.0
 	if not matches_skill(sk, item, a):
 		return 1.0
 	return 1.0 + float(pct) / 100.0
+
+
+## T1010 P2-1：持续伤害数段加成百分点（入殓师 +10、致残之毒 +15，含 3C 劫印放大）；
+## 与七印白印 dot_dealt_pct、破局武器余烬枝 dot_bonus_pct 同池相加；西游档／关开关恒返回 0.0（发行空壳照首句生成 return 0.0）。
+static func dot_bonus_pct(a) -> float:
+	if not STANDALONE or not on() or not (a is XActor):
+		return 0.0
+	var rec := active_of(a)
+	if rec.is_empty() or str(rec.get("stat_kind", "")) != "dot":
+		return 0.0
+	return float(maxi(0, _effective_pct(a, rec)))
+
+
+## T1010 P2-1：持续伤害每跳独立倍率（XExtDot／XStateEffects／负再生持续伤害用）；西游档／关开关恒返回 1.0（发行空壳照首句生成 return 1.0）。
+static func dot_mult(a) -> float:
+	if not STANDALONE or not on() or not (a is XActor):
+		return 1.0
+	var pct := dot_bonus_pct(a)
+	return 1.0 + pct / 100.0 if pct > 0.0 else 1.0
 
 
 ## XDamage._healing 用：治疗量数段独立相乘；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。

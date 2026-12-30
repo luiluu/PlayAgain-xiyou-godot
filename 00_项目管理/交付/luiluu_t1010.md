@@ -13,8 +13,14 @@
   - `modes/xiyou/core/tianqi_runewords.gd`：新增 `book_recipes()`、`slot_types(rec)`、`tier_label(rec)`、`stat_line(rec)`、`effect_lines(rec)` 与 `BOOK_NOTE`（均带 `if not on():` 守卫以通过发行空壳校验），作为图鉴唯一真源，不另抄表。
   - `modes/xiyou/ui/inlay_book.gd`：`recipes()` 在 `XTianqiRunewords.on()` 时返回 `XTianqiRunewords.book_recipes()`（武器 21 条、防具 15 条）；`status_ops()` 在启封配方下走 `_tianqi_status_ops()`，按真源输出解锁层数与颗数、数段＋招牌＋全队同名不叠、可镶部位（任意武器或 `armor_etypes` 9 部位）、材料顺序与启封底注（不画无意义的 8 项 0 属性与光耀度底注）。
   - `modes/xiyou/ui/skin/skin_book_page.gd`：`inlay_row()`、`inlay_info()`、`_draw_inlay()` 接入启封配方展示（首颗材料图标、三档品质色、行尾解锁层数、右上档位与颗数、自动折行部位行、效果分色渲染、材料顺序与启封底注）。
+- **返修 1（照核查报告 `T1010_核查.md` 全部改齐）**：
+  - **P2-1（持续伤害真吃加成、只乘一次、同池相加，保留文字）**：核查私密设计仓 `重制设定/天启篇_原版养成线重做方案_v0.2.md`（第三节第 2 条十门表「缠蚀｜自己挂上去的持续伤害（中毒、灼烧、流血这一类）｜伤害 +10／+15／+20%」，并明言与七印白印 2 件「持续伤害 +20%」为同一种加成、同池相加）及 `v0.3.md`（第三节第 2 条数段照 v0.2 口径，#6 入殓师「持续伤害 +10%」、#15 致残之毒「持续伤害 +15%」，分工段重申与白印同池相加）、`待Kyo拍板_归档.json` `D290`（仅改为独立乘算、未改作用于持续伤害本身之原意），确认原意即加强持续伤害每一跳而非直击。故保留「持续伤害 +10%／+15%」文字，并将 `XTianqiRunewords.attack_mult` 对 `stat_kind == "dot"` 返回 `1.0`（直击不乘，彻底杜绝直击与其派生的元素灼烧／寄生／冻伤双重乘算），新增 `XTianqiRunewords.dot_bonus_pct(a)`／`dot_mult(a)` 接入全部持续伤害跳伤路径：`XExtDot._one`／`expected_tick`、`XStateEffects._gain(dot)`／`_poison_tick`、`XTianqiElementEffects.dot_record`（与余烬枝同池相加，仍受 5% 上限）、`XTianqiBreaker._apply_fire_or_ice`（冻伤与余烬枝同池相加，仍受 5% 上限）、`XTianqiQiyinEffects.plague_tick`（与白印 `dot_dealt_pct`、余烬枝同池相加）、`XEnemy.regen_rates`／`regen_audit_parts`（我方施加的中毒／灼伤／湮灭等负 HP 再生持续伤害，在 `cap_neg_hrg` 前累加，不破首领 5% 封顶）。
+  - **P2-2（未解锁灰显标层＋镶嵌前确认提示）**：`skin_book_page.gd`（`inlay_row`／`inlay_info`／`_draw_inlay`）与 `inlay_book.gd`（`_paint_index`／`_tianqi_status_ops`）用现成 `XTianqiRunewords.tier_unlocked` 判定：未解锁仍列全 36 条，行灰显并标警示色「第 N 层解锁」，详情写「未解锁：到达第 N 层后镶嵌才生效。」；`XTianqiRunewords.locked_recipe_if_inlay` 预检镶嵌结果，`item_scene.gd`（与 `skin_item_page.gd` 同步拦截）在凑成未解锁启封配方、扣材料前复用现成统一确认弹窗 `XSkinConfirm`（危险橙边、默认光标停「取消」），取消不扣材料与孔位，确认才继续镶嵌。
+  - **P2-3（捆仙绳首领减速切实影响下回合出手顺序）**：`tianqi_runeword_sigs.gd` 在捆仙绳命中首领施加 `rope_boss_slow[t] = 1`（行动速度 −20%，照现有上限不加数）后，调用 `_reposition_next_order_slow` 按降速后速度比例重排 `logic.next_order`（不耗 RNG、不越过已有置顶顺序），使下一回合 `current_order` 切实后移；本回合末 `rope_boss_slow` 到期清零，再下一回合恢复原速与原序，严格按卡面 1 回合走。
+  - **P3-1～P3-6**：`runewords.json` 补齐 162 捆仙绳招牌名「捆仙」与「首领改为行动速度 −20%，1 回合」（同步 `rope_skill().description` 去旧词「敏捷」对齐 T1001）、83 起誓补「每次行动判定 1 次」、65 碎甲与 119 冻血补「每次行动至多 1 层」、`stat_kinds.guard` 改为「防御或掩护时承伤」、125 夺力改为「使目标双攻 −5%、自身双攻 +5%」；`tianqi_runewords.gd` `BOOK_NOTE` 去掉「默认」改为「取最靠前栏位」；P3-6 四件特例装备按核查建议只登记不改：`A4541 花与鸟之矢`（副手 `etypeId=2, atypeId=13`）、`A3751 奥数璀璨腰带`（腰带 `etypeId=8, atypeId=6`）、`A3770 北斗神拳腰带`（腰带 `etypeId=8, atypeId=6`）、`A3696 总兵官印`（戒指 `etypeId=10, atypeId=6`），因防具类型不在符石 `armorTypes` 列表内而无法镶符石。
+- **对全员重量（主线 `948f8a6a2`）的影响**：**0 格受影响**。已核 `tests/virtual_player/t984_group_{a_probe,b_boss,c_team,d_gear}.gd`、`t984_auto_cast_audit.gd`、`t867_boss_bench.gd`、`t867_peak_probe.gd`、`t438_d271_benchmark.gd` 及 `07_开发环境/重量台子.py`：全员重量 A／B／C／D 全部台子均未穿戴任何符文之语（连旧 T687/T856/T883 配装也仅选 `187/169/163/100/15/119`，未选 `13 入殓师`、`54 致残之毒`、`162 捆仙绳`），故 P2-1 与 P2-3 两处战斗结算修正不影响全员重量的任何一格。
 - **专项与旧测适配**：
-  - 新增 `tests/xiyou_t1010_inlay_book.gd/.tscn`（13/13）：校验 36 条集合唯一真源、逐条从图鉴实际显示的部位与材料名顺序真实镶嵌（36/36 全成）、多武器小类与非防具栏位边界、1 层可见全 36 条、西游档与开关回退原版、无禁词、16:9 与 20:9 双屏截图。
+  - `tests/xiyou_t1010_inlay_book.gd/.tscn`（扩至 18/18）：在原 36 条真镶／双屏截图基础上，补齐 P2-1 写死数（直击 `attack_mult==1.0`、XExtDot 骨毒 1.10/1.15、元素灼烧 1000→1100/1150 及与余烬枝同池相加 1300、白印疫同池相加 1.35/1.20、中毒负再生 −0.10→−0.115 与首领 5% 封顶）、P2-2 1/10 层灰显与「第 N 层解锁」及 5/6 层 `XItemScene` 真确认框流程（取消不扣、确认才扣、6 层直成）、P2-3 首领 4100→3280 下一回合出手顺序真实后移且第 3 回合恢复、P3-1～P3-5 文案写死断言。
   - 适配过时断言 `tests/xiyou_tianqi_gem_power.gd`（60/60）：原版图鉴光耀度底注与 80 级换算比断言归入 `XTianqiRunewords.ENABLED = false` 回退路径；启封默认开启下明确断言图鉴画 `XTianqiRunewords.BOOK_NOTE`、不画「光耀」。
 - **任务 2 调查（只查不改）**：查明 `I2005 宝珠:高阶火焰` +45%（同级其余八系 +10%）是 T515 首批 5 套模板（含 14 号高阶火焰 `S576`、23 号所有伤害板甲 `S585`、188 号战魂 `S3869/3870`）导致 T564 批 3 跳过 `suit_template_replaced` 套装技能且未扫旧宝珠 `<ShareLearnSkill>` 所致，拍板与归档均未定过保留。同类全库扫描见下方专节与独立报告 `/Users/kyo/orca/workspaces/t1010_交接/T1010_核查与调查报告.md`。
 - 玩家可见：启封档打开镶嵌图鉴，现直接列出全部 36 条启封符文之语（武器 21 种、防具 15 种）的解锁层数、可镶部位、实际数段与招牌效果、正确符石／神文镶嵌顺序及生效规则。（文字已由小A 书面短句定稿，待 cc 核代码与文字）
@@ -41,25 +47,31 @@
 | `XSkinBookPage.inlay_row` | 1 处（`git grep -nE '[^[:alnum:]_]inlay_row[[:space:]]*\(' -- '*.gd'`，不含自身定义） | 调用方 1 处逐处结论：`skin_book_page.gd:416`（`_sync_inlay` 填左目录行，启封行带首颗材料图标、档位品质色与解锁层数右标，西游档原样）。 |
 | `XInlayBook.recipes` | 6 处（`git grep -nE '[^[:alnum:]_]recipes[[:space:]]*\(' -- '*.gd' \| grep -E 'inlay_book\|XInlayBook'`，不含自身定义与本单新测） | 调用方 6 处逐处结论：`inlay_book.gd:51`（页面初始化，实测过）；`tests/xiyou_inlay_book.gd:136`（西游档，19/19 全过）；`tests/xiyou_tianqi_gem_power.gd:91,119,226,230`（已更新区分原版回退与启封态，60/60 全过）。 |
 | `XInlayBook.status_ops` | 10 处（`git grep -nE 'XInlayBook\.status_ops[[:space:]]*\(' -- '*.gd'` 加 `inlay_book.gd:304`，不含自身定义与本单新测） | 调用方 10 处逐处结论：`inlay_book.gd:304`（旧画布选中刷新）；`tests/xiyou_inlay_book.gd:145`（西游档 19/19 全过）；`tests/xiyou_ui_skin_card_p.gd:562`（105/105 全过）；`tests/xiyou_tianqi_gem_power.gd:91,119,226,231,239,318,328`（60/60 全过）。 |
+| `XTianqiRunewords.attack_mult` | 6 处（`git grep -nE 'XTianqiRunewords\.attack_mult[[:space:]]*\(' -- '*.gd'`，不含自身定义与本单新测） | 调用方 6 处逐处结论：`core/damage.gd:698`（战斗直击伤害计算，`stat_kind=="dot"` 改为返回 1.0 不再乘直击）；`tests/xiyou_tianqi_runewords.gd:145,338,492`（49/49 全过）；`tests/xiyou_tianqi_t681_3c.gd:458,460`（测 single 冻血，不受影响）。 |
+| `XTianqiElementEffects.dot_record` | 13 处（`git grep -nE '[^[:alnum:]_]dot_record[[:space:]]*\(' -- '*.gd'`，不含自身定义与本单新测） | 调用方 13 处逐处结论：`tianqi_element_effects.gd:745`（灼烧／寄生挂状态，实跑 `xiyou_tianqi_element_effects` 101/101 全过）；`tianqi_breaker_weapons.gd:2129`（余烬枝／燃霜火分支，实跑 `xiyou_tianqi_breaker_c2` 117/117 全过）；`tests/xiyou_t538_hp_audit.gd`（9 处，无 dot 符文时增量 0）；`tests/xiyou_t944_boss_dot.gd:284`（无 dot 符文时增量 0）；`tests/xiyou_tianqi_breaker_c2.gd:359`（117/117 全过）。 |
+| `XTianqiQiyinEffects.plague_tick` | 1 处（`git grep -nE '[^[:alnum:]_]plague_tick[[:space:]]*\(' -- '*.gd'`，不含自身定义与本单新测） | 调用方 1 处逐处结论：`tianqi_qiyin_effects.gd:396`（白印疫回合末跳伤，与白印／余烬枝同池相加，实跑 `xiyou_tianqi_qiyin_effects` 71/71 全过）。 |
+| `XEnemy.regen_rates` | 12 处（`git grep -nE '[^[:alnum:]_]regen_rates[[:space:]]*\(' -- '*.gd'`，不含自身定义与本单新测） | 调用方 12 处逐处结论：`battle_logic.gd:4998`（回合末再生结算，未穿 dot 符文时增量为 0、首领仍受 5% 封顶）；`enemy.gd:446`（`regen_audit_parts` 同步适配）；`tests/xiyou_guardian_burn_regen.gd`（4 处）、`tests/xiyou_tianqi_extdot_cap.gd`（3 处）、`tests/xiyou_tianqi_heal_rec.gd`（2 处）、`tests/xiyou_tianqi_state_text.gd`（1 处），均不穿 dot 符文，零改动。 |
 
 ## 验证
 
-- **本机单 Godot 串行专项（重量在跑，严格单槽、`--audio-driver Dummy`）**：
-  - `tests/xiyou_t1010_inlay_book.tscn`：13/13 通过（含 36 条按图鉴真实镶嵌 36/36 全成、双屏 800×450 与 1000×450 截图保存与尺寸断言）
-  - `tests/xiyou_inlay_book.tscn`：19/19 通过（西游档原版 100% 回归）
-  - `tests/xiyou_ui_skin_card_p.tscn`：105/105 通过（含全部 36 条 `_inlay_reachable` 可达性核对）
-  - `tests/xiyou_ui_skin_offshot.tscn`：94/94 通过
-  - `tests/xiyou_tianqi_gem_power.tscn`：60/60 通过（已更新过时断言，不放宽成新旧都认）
-  - `tests/xiyou_list_pager.tscn`：151/151 通过
+- **返修 1 本机单 Godot 串行专项（重量在跑，严格单槽、`--audio-driver Dummy`）**：
+  - `tests/xiyou_t1010_inlay_book.tscn`：18/18 通过（36 条真镶＋P2-1 持续伤害写死数＋P2-2 未解锁灰显与真确认框＋P2-3 捆仙绳首领下回合顺序＋P3-1～P3-5 文案写死）
   - `tests/xiyou_tianqi_runewords.tscn`：49/49 通过
   - `tests/xiyou_tianqi_runeword_sigs.tscn`：48/48 通过
-  - `tests/xiyou_tianqi_t939.tscn`：130/130 通过
+  - `tests/xiyou_ui_skin_card_p.tscn`：105/105 通过
+  - `tests/xiyou_tianqi_gem_power.tscn`：60/60 通过
+  - `tests/xiyou_inlay_book.tscn`：19/19 通过
+  - `tests/xiyou_tianqi_element_effects.tscn`：101/101 通过
+  - `tests/xiyou_tianqi_qiyin_effects.tscn`：71/71 通过
+  - `tests/xiyou_tianqi_breaker_c2.tscn`：117/117 通过
+  - `tests/xiyou_dot.tscn`：2259/2259 通过
+  - `tests/xiyou_gear_ui.tscn`：50/50 通过
+  - `tests/xiyou_state_effects.tscn`：32816/32816 通过
 - **静态与工具检查**：
   - `07_开发环境/语法检查.py`：1839 个 `.gd`，0 问题
-  - `03_转换工具/天启篇数据校验.py`：全部通过（含 `runewords.json` 新字段校验）
+  - `03_转换工具/天启篇数据校验.py`：全部通过
   - `07_开发环境/启封用词扫描.py`：未豁免 0 处，问题 0 个
   - `07_开发环境/测试发行空壳.py`：34 tests OK（skipped=4）
-  - `07_开发环境/工具回归.py`：除初跑发行空壳 1 项外其余 28/28 全过，补 `if not on():` 守卫后单跑 `测试发行空壳.py` 34/34 OK。
 - **截图自检**：
   - `/Users/kyo/orca/workspaces/t1010_交接/inlay_book_16x9.png`（800×450，武器页签「战争呐喊」：6 颗顺序、数段＋招牌＋全队同名不叠、档位、底注清晰无裁切）
   - `/Users/kyo/orca/workspaces/t1010_交接/inlay_book_20x9.png`（1000×450，防具页签「庇护者」：9 部位、6 颗顺序、数段＋招牌＋全队同名不叠、底注清晰无溢出）
@@ -79,4 +91,5 @@
 ## 本分支提交
 
 - `6eb435b61` T1010：启封镶嵌图鉴直读符文之语真源（36条配方/部位/效果）与真镶专项
-- 本交付单提交（见最新 HEAD）
+- `51e86fdaf` T1010：补齐交付单 luiluu_t1010.md
+- 返修 1 提交（见最新 HEAD，只往前追加不改写历史）
