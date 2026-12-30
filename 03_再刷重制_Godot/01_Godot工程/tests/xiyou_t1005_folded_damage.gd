@@ -10,6 +10,7 @@ extends "res://tests/xiyou_t931_fx.gd"
 ## 7) 七印祭坛献祭、遗物混子之盾不二次乘，且非折算型 horseman_strike 照旧吃一次交锋。
 ## 8) 战争线受击副作用保留（P1-1）：贯阵打中旁敌战意怪照叠 1 层、战狂化形被先手主+追加打中照涨两次攻击。
 ## 9) 橙 w55 触顶（P2-1）：burst_cap 按交锋缩放，战争线触顶实打正好等于含交锋上限。
+## 10) 战印·溢出（overkill_carry）：无交锋与原一致；有交锋等于「实际伤害 − 剩余生命」；靠交锋才打死时溢出 > 0。
 
 const B2A := preload("res://modes/xiyou/core/tianqi_weak_b2a.gd")
 
@@ -30,6 +31,7 @@ func _run() -> void:
 	_qiling_yishi_vs_suiji_war()
 	_qiyin_sacrifice_and_plague_relic()
 	_unfolded_horseman_still_scales()
+	_overkill_carry_war()
 	kit.teardown()
 	XTianqiJinran.ENABLED = jinran_was
 	var passed := results.filter(func(r): return r.passed).size()
@@ -487,4 +489,84 @@ func _unfolded_horseman_still_scales() -> void:
 	var sk := {"id": 0, "name": "plain_strike", "animationId": 0, "damage": {"type": 1, "elementId": 0}}
 	var r := lg.horseman_strike(a, t, sk, 10000.0, false)
 	check("unfolded_horseman_scales_once", absf(float(r.get("hp", 0.0)) - 16000.0) < 1.0, r.get("hp", 0.0))
+	lg.end_battle(0)
+
+
+## 9) 战印·溢出（overkill_carry）：按目标实际吃到的伤害算溢出（含交锋）
+func _overkill_carry_war() -> void:
+	# 构造一把带大刀阔斧（战印·溢出）标记的无词条武器
+	var setup_axe := func(war: bool) -> void:
+		_arena(0)
+		var axe := XGear.create("weapon", 1, s)
+		s.register_gear(axe)
+		XTianqiAffixRoll.set_affixes(axe, [])
+		XTianqiQiyinEffects.mark(axe, {"kind": "weapon", "seal": "hong", "key": "dadaokuofu"})
+		_put(a, 0, axe)
+		_battle()
+		if war:
+			s.flags.tianqi["line"] = "war"
+			var ok := XTianqiWarAlien.apply(lg, s, "omen", [
+				{"enemy": t, "tier": "qinran", "kind": "berserk"},
+				{"enemy": t2, "tier": "qinran", "kind": "berserk"},
+			])
+			check("overkill_war_setup_%d" % _no, ok and XTianqiWarAlien.active(lg))
+			for e in lg.enemies:
+				e.add_param(0, 1e11)
+				e.param_mark_dirty()
+				e.param_refresh()
+				e.recover_all()
+			lg.turn = 8
+
+	# (1) 无交锋：溢出与原口径一致（实际伤害 == state_value，溢出 == 实际伤害 - 剩余生命）
+	setup_axe.call(false)
+	var cur1 := 40000.0
+	t.hp = cur1
+	var nx1_before := t2.hp
+	var l1 := _hit(_make_skill(99114, "100000"), t, a)
+	var h1 := {}
+	for x in l1:
+		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), t):
+			h1 = x
+			break
+	var sv1 := float(h1.get("state_value", 0.0))
+	var hp1 := float(h1.get("hp", 0.0))
+	var over1 := nx1_before - t2.hp
+	check("overkill_no_clash_same", t.is_dead() and sv1 > cur1 and absf(hp1 - sv1) < 1.0 \
+		and absf(over1 - floorf(hp1 - cur1)) < 1.0, [over1, hp1, sv1, cur1])
+	lg.end_battle(0)
+
+	# (2) 有交锋（战争线第 8 回合 ×1.6）：溢出等于「实际伤害 - 剩余生命」，高于交锋前口径
+	setup_axe.call(true)
+	var cur2 := 40000.0
+	t.hp = cur2
+	var nx2_before := t2.hp
+	var l2 := _hit(_make_skill(99115, "100000"), t, a)
+	var h2 := {}
+	for x in l2:
+		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), t):
+			h2 = x
+			break
+	var sv2 := float(h2.get("state_value", 0.0))
+	var hp2 := float(h2.get("hp", 0.0))
+	var over2 := nx2_before - t2.hp
+	check("overkill_war_clash_actual", t.is_dead() and hp2 > sv2 * 1.5 and absf(over2 - floorf(hp2 - cur2)) < 1.0 \
+		and over2 > floorf(sv2 - cur2) + 1.0, [over2, hp2, sv2, cur2])
+	lg.end_battle(0)
+
+	# (3) 靠交锋才打死（state_value < 剩余生命 < 实际伤害）：溢出 > 0 且等于「实际伤害 - 剩余生命」
+	setup_axe.call(true)
+	var cur3 := floorf(sv2 * 1.25)
+	t.hp = cur3
+	var nx3_before := t2.hp
+	var l3 := _hit(_make_skill(99116, "100000"), t, a)
+	var h3 := {}
+	for x in l3:
+		if x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), t):
+			h3 = x
+			break
+	var sv3 := float(h3.get("state_value", 0.0))
+	var hp3 := float(h3.get("hp", 0.0))
+	var over3 := nx3_before - t2.hp
+	check("overkill_war_clash_kill_nonzero", t.is_dead() and sv3 < cur3 and hp3 > cur3 and over3 > 0.0 \
+		and absf(over3 - floorf(hp3 - cur3)) < 1.0, [over3, hp3, sv3, cur3])
 	lg.end_battle(0)
