@@ -534,9 +534,13 @@ func _book(s: XState) -> void:
 	var c := XEnemyBookPage.new_enemy(id)
 	c.param_cache_on = true
 	lg.enemies[0].add_param(2, lg.enemies[0].plain_base(2))
+	lg.enemies[0].add_param(0, lg.enemies[0].plain_base(0))
+	lg.enemies[0].param_refresh()
 	L.book_line(c, lg.enemies[0])
-	_check("book.cached", c.param(2) == float(_row(0).atk) * 2.0 and c.hp == c.mhp, c.param(2))
+	_check("book.cached", c.param(2) == float(_row(0).atk) * 2.0 and c.mhp == lg.enemies[0].mhp and c.mhp > float(_row(0).mhp) * 1.5 and c.hp == c.mhp, [c.param(2), c.mhp, lg.enemies[0].mhp])
 	lg.enemies[0].add_param(2, -lg.enemies[0].plain_base(2))
+	lg.enemies[0].add_param(0, -lg.enemies[0].plain_base(0))
+	lg.enemies[0].param_refresh()
 	var twin := XEnemyBookPage.new_enemy(id)
 	var two := XEnemyBookPage.new()
 	two.setup_battle([lg.enemies[0], twin])
@@ -736,6 +740,12 @@ func _borrowed(s: XState) -> void:
 	lg.enemy_transform(1, 54)
 	var e: XEnemy = lg.enemies[1]
 	_check("omen.form.keep", _same(_six(e), _times(_row(1), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])) and e.plain_base(2) == e.param_base_unscaled(2) and e.foe_line.heal_k > 0.0 and e.line_chain(0) > 0.0, [_six(e), e.foe_line.heal_k, e.line_chain(0)])
+	# 战斗里血长过一倍再变身：倍数带过去
+	lg = _omen(s)
+	e = lg.enemies[1]
+	e.add_param(0, e.plain_base(0))
+	lg.enemy_transform(1, 54)
+	_check("omen.form.hp_growth", _same(_six(e), _times(_row(1), [2.0, 1.0, 1.0, 1.0, 1.0, 1.0])), _six(e))
 	lg = _omen(s, {"1:54": _row(7), "2:55": _row(8)})
 	_check("omen.form.unwritten", not L.applied(lg.enemies[1]) and lg.enemies[1].param_base_unscaled(2) == 355.0)
 	lg.enemy_transform(1, 54)
