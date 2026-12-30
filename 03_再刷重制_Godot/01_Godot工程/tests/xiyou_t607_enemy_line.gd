@@ -644,6 +644,39 @@ func _t879() -> void:
 	for m in fx.team:
 		e_tot += float(m.mhp)
 	_check("t879.823_hp_pct_once", _near(tb8.mech, e_tot * 0.1 * 6.0 / 8.0, 1.0), [tb8.mech, e_tot])
+	# T994 返修1（P2-1／P1-1／P2-3）：验证生成器读 conditional_extra_segments（总段数反解）、mixed_tail_scope（余波份额）与 8084 圣之制裁
+	# T825（E935 圣劫使 8084）：E935 固定 2 动（code=61 +1），每动全队只扣一次 10% → 每回合机制扣血 2×10%×e_tot（非原版 20%×2）
+	var lg825 := _setup_only(st, 825)
+	var tb825 := L.build_traj(lg825, lg825.enemies[0], 0, "boss", 34, "jianxian", fx, 8, 3000)
+	_check("t994.825_8084_hp_once_10pct", tb825.unresolved.is_empty() and _near(tb825.mech, e_tot * 0.2, 1.0) and tb825.traj.skills.has("8084"), [tb825.unresolved, tb825.mech, tb825.traj.skills.keys()])
+	# T695（E814 恶·如来 4332）：随机 2 人不重复 + 全体余波只打一次 → 4 人队每人 sel=0.75，conc=1，segments=2
+	var lg695 := _setup_only(st, 695)
+	var tb695 := L.build_traj(lg695, lg695.enemies[0], 0, "boss", 28, "jianxian", fx, 8, 8000)
+	var u4332: Array = (tb695.traj.uses as Array).filter(func(u): return str(u.skill) == "4332")
+	_check("t994.4332_tail_sel_075_conc_1", not u4332.is_empty() and _near(float(u4332[0].sel[0]), 0.75, 1e-6)
+		and int(tb695.traj.skills["4332"].conc) == 1 and int(tb695.traj.skills["4332"].segments) == 2, [u4332, tb695.traj.skills.get("4332")])
+	# T447（E517 佛门大修 263）：单体 + 全体余波只打一次 → 4 人队每人 sel=0.625，conc=1，segments=2
+	var lg447 := _setup_only(st, 447)
+	var tb447 := L.build_traj(lg447, lg447.enemies[0], 0, "elite", 18, "jianxian", fx, 8, 8000)
+	var u263: Array = (tb447.traj.uses as Array).filter(func(u): return str(u.skill) == "263")
+	_check("t994.263_tail_sel_0625_conc_1", not u263.is_empty() and _near(float(u263[0].sel[0]), 0.625, 1e-6)
+		and int(tb447.traj.skills["263"].conc) == 1 and int(tb447.traj.skills["263"].segments) == 2, [u263, tb447.traj.skills.get("263")])
+	# 验证 mixed_tail_scope 真实影响反解攻击力（有余波 sel=0.625 比仅单体 sel=0.25 期望直伤高 2.5 倍 → 反解 x 显著更低）
+	var t_tail: Dictionary = tb447.traj.duplicate(true)
+	var t_notail: Dictionary = tb447.traj.duplicate(true)
+	for uu in t_notail.uses:
+		if str(uu.skill) == "263":
+			uu.sel = [0.25, 0.25, 0.25, 0.25]
+	var x_tail := int(L.solve_x(t_tail, 2000.0, 1).x)
+	var x_notail := int(L.solve_x(t_notail, 2000.0, 1).x)
+	_check("t994.263_tail_lowers_solved_x", x_tail > 0 and x_notail > x_tail, [x_tail, x_notail])
+	# T840（E974 酒吞童子之影 2121）与条件段 754（E115）：conditional_extra_segments 按 max_total_count=3 计入 segments
+	var lg840 := _setup_only(st, 840)
+	var tb840 := L.build_traj(lg840, lg840.enemies[0], 0, "abyss", 30, "jianxian", fx, 8, 8000)
+	_check("t994.2121_cond_max_total_3", tb840.traj.skills.has("2121") and int(tb840.traj.skills["2121"].segments) == 3, tb840.traj.skills.get("2121"))
+	var lg112 := _setup_only(st, 112)
+	var tb112 := L.build_traj(lg112, lg112.enemies[0], 0, "minion", 10, "jianxian", fx, 8, 8000)
+	_check("t994.754_cond_max_total_3", tb112.traj.skills.has("754") and int(tb112.traj.skills["754"].segments) == 3, tb112.traj.skills.get("754"))
 	XZhenqi.battle = {}
 
 
@@ -663,6 +696,8 @@ func _floor_by() -> void:
 		_check("t879.floor.%d@%d %s" % [int(q[0]), int(q[1]), q[5]], int(fi.floor) == int(q[2]) and str(fi.tier) == str(q[3]) and str(fi.src) == str(q[4]) and str(fi.excluded) == "", fi)
 	# 骑士线剧情战：死亡线两场单独写层，不跟勇者之塔变 16；别的线照地图。同一个敌群平常打还是 16
 	var lw = st.flags.tianqi.get("line", "")
+	var seg_was := XTianqiSegAlien.ENABLED
+	XTianqiSegAlien.ENABLED = false  # 隔离按段异化随机（orb_seed 不定），此处只验骑士线预设异化与楼层归属
 	for q in [["death", "omen", 291, 82, 5, "preset"], ["death", "spread", 294, 84, 5, "preset"], ["death", "", 291, 82, 16, "map"], ["war", "omen", 30, 13, 6, "map_name"], ["plague", "spread", 248, 61, 7, "map_name"]]:
 		st.random_master = "6070000000000001"
 		st.battle_serial = 0
@@ -673,6 +708,7 @@ func _floor_by() -> void:
 		var lp := _setup_only(st, int(q[2]))
 		var fp := L.floor_info(lp, st)
 		_check("t879.floor.line_%s_%s" % [q[0], q[1]], lp.has_meta(L.LINE_ALIEN[q[0]]) == (q[1] != "") and int(fp.floor) == int(q[4]) and str(fp.src) == str(q[5]), [lp.has_meta(L.LINE_ALIEN[q[0]]), fp])
+	XTianqiSegAlien.ENABLED = seg_was
 	st.flags.tianqi["line"] = lw
 	# 七印第三场借的是守层者的敌群号，层照揭印层、首领用天外首领；七印书卷只借规则，层不变
 	st.map_id = 54

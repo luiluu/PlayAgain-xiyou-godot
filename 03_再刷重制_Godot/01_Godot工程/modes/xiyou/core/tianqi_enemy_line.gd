@@ -1949,6 +1949,15 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		var scope := int(row.get("target", {}).get("scope", sk_rec.get("scope", 1)))
 		var gp := int(row.get("target", {}).get("group_pct", 100))
 		var rep_ok := bool(row.get("target", {}).get("random_can_repeat", false))
+		var tail_scope := int(row.get("target", {}).get("mixed_tail_scope", 0))
+		var tail_once := bool(row.get("target", {}).get("mixed_tail_once_per_cast", true))
+		var seg_d: Dictionary = row.get("segments", {})
+		var seg = seg_d.get("count", null)
+		# T994 返修1（P2-1）：条件追加段按总段数 max_total_count 计（每段＝倍率÷总段数，条件不满足少打几段，永不超单次封顶）
+		var ces = seg_d.get("conditional_extra_segments", null)
+		var eff_seg := int(seg) if seg != null else 1
+		if ces is Dictionary and int(ces.get("max_total_count", 0)) > eff_seg:
+			eff_seg = int(ces.get("max_total_count", eff_seg))
 		var sel: Array = []
 		var conc := 1
 		match scope:
@@ -1956,10 +1965,20 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			2: for i in nt: sel.append(1.0)
 			3, 4, 5, 6:
 				var kk := scope - 2
-				for i in nt: sel.append(float(kk) / float(nt))
+				var eff_k := float(kk) if rep_ok else minf(float(kk), float(nt))
+				for i in nt: sel.append(eff_k / float(nt))
 				conc = kk if rep_ok else 1
 			_:
 				continue
+		# T994 返修1（P2-1／P1-1）：尾段全体余波（mixed_tail_scope==2，余波整招只打一次）并入每人期望份额 sel；
+		# 被选中主目标吃满 eff_seg 段（1.0 整招），未选中者吃 1 段余波（1/eff_seg 整招），单人集中仍最多 1 整招（conc=1）
+		if tail_scope == 2 and eff_seg >= 2:
+			var main_w := float(eff_seg - 1)
+			var tail_w := 1.0 if tail_once else (float(scope - 2) if scope in [3, 4, 5, 6] else 1.0)
+			for i in nt:
+				sel[i] = (float(sel[i]) * main_w + tail_w) / float(eff_seg)
+			if not rep_ok and tail_once:
+				conc = 1
 		var focus := str(row.get("role", "")) == "focus"
 		var power := 0 if focus else roundi(float(row.get("power_pct", 0) if row.get("power_pct") != null else 0) * float(gp) / 100.0)
 		var hit_type := int(sk_rec.get("hitType", 1))
@@ -1967,9 +1986,8 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		if stat != "atk" and stat != "mat" and stat != "atk_mat":
 			flags.append("招 %d 主属性 %s 不是攻／魔攻，按攻" % [sid, stat])
 			stat = "atk"
-		var seg = row.get("segments", {}).get("count", null)
 		var res_t := XTianqiResist.type_of(sk_rec)
-		traj.skills[k] = {"power": power, "stat": stat, "res": res_t if res_t != "" else ("magical" if stat == "mat" else "physical"), "hit": ["certain", "phys", "mag"][clampi(hit_type, 0, 2)], "segments": int(seg) if seg != null else 1, "focus": focus, "conc": conc}
+		traj.skills[k] = {"power": power, "stat": stat, "res": res_t if res_t != "" else ("magical" if stat == "mat" else "physical"), "hit": ["certain", "phys", "mag"][clampi(hit_type, 0, 2)], "segments": eff_seg, "focus": focus, "conc": conc}
 		if seg == null:
 			flags.append("招 %d 段数按原序列未定，按 1 段" % sid)
 		var use_row := {"skill": k, "per_turn": pt, "sel": sel}
@@ -2121,8 +2139,12 @@ static func shadow_mech_compare(enemy_id: int, tier: String, skill_id: int) -> D
 		out["power_pct"] = row.get("power_pct", null)
 		out["stat"] = str(row.get("stat", ""))
 		out["segments"] = row.get("segments", {}).get("count", null)
+		if row.get("segments", {}).has("conditional_extra_segments"):
+			out["conditional_extra_segments"] = row.segments.conditional_extra_segments
 		if row.has("modifier"):
 			out["modifier"] = row.modifier
+		if row.has("hp"):
+			out["hp"] = row.hp
 		if row.has("removed_formula_inputs"):
 			out["removed_formula_inputs"] = row.removed_formula_inputs
 	elif kind == "mechanic_hp":
@@ -2139,6 +2161,19 @@ static func shadow_mech_compare(enemy_id: int, tier: String, skill_id: int) -> D
 		out["reason"] = str(row.get("reason", ""))
 		if row.has("enrage_warning"):
 			out["enrage_warning"] = row.enrage_warning
+	if row.has("pending_fields"):
+		out["pending_fields"] = row.pending_fields
+	if row.has("cost_override"):
+		out["cost_override"] = row.cost_override
+	var tgt_d: Dictionary = row.get("target", {})
+	if tgt_d.has("mixed_tail_scope"):
+		out["mixed_tail_scope"] = int(tgt_d.mixed_tail_scope)
+	if tgt_d.has("mixed_tail_once_per_cast"):
+		out["mixed_tail_once_per_cast"] = bool(tgt_d.mixed_tail_once_per_cast)
+	if tgt_d.has("random_can_repeat"):
+		out["random_can_repeat"] = bool(tgt_d.random_can_repeat)
+	if tgt_d.has("seq_enemies_as"):
+		out["seq_enemies_as"] = str(tgt_d.seq_enemies_as)
 	if row.has("decision_ref"):
 		out["decision_ref"] = str(row.get("decision_ref", ""))
 	if row.has("tuning_status"):
