@@ -1076,7 +1076,7 @@ static func clean_formula_text(raw: String, cat_tag := {}, hit_ctx := {}) -> Str
 		t = t.left(m_each.get_start()) + " ＋ ".join(PackedStringArray(parts)) + t.substr(m_each.get_end())
 	# 规范乘号与加号留空
 	t = _prx("([\\x{4e00}-\\x{9fff}\\)）])\\s*×\\s*(\\d)").sub(t, "$1 ×$2", true)
-	t = _prx("\\s*[＋+]\\s*(?=物攻|魔攻|物防|魔防|敏捷|幸运|生命|魔法|最大|双防|双攻|全属性)").sub(t, " ＋ ", true)
+	t = _prx("\\s*[＋+]\\s*(?=物攻|魔攻|物防|魔防|敏捷|行动速度|幸运|生命|魔法|最大|双防|双攻|全属性)").sub(t, " ＋ ", true)
 	t = _norm_mult_and_ratio(t)
 	t = _space_cjk_num(t)
 	return t.strip_edges()
@@ -1356,7 +1356,7 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 	if t.begins_with("怪物难度：") or t.begins_with("怪物难度:"):
 		return []
 	# 0a. 拆通用书「[随机]攻击 N 次，[每段]造成<属性>的 M 倍/% 伤害[。其余规则]」→ 进伤害行（修 P1-1 47 招无倍率）
-	var m_cb_multi := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(?:随机)?(?:连续)?(?:攻击|打击|斩击)\\s*([一二两三四五六七八九十\\d]+)\\s*次[，,、 ]*(?:每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
+	var m_cb_multi := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(?:随机)?(?:连续)?(?:攻击|打击|斩击)\\s*([一二两三四五六七八九十\\d]+)\\s*次[，,、 ]*(?:每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|行动速度|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
 	if m_cb_multi != null:
 		var hn := _cn_to_int(m_cb_multi.get_string(1))
 		var snm := m_cb_multi.get_string(2).replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
@@ -1372,7 +1372,7 @@ static func _parse_attach_line(raw: String, detail_rows: Array, cat_tag: Diction
 			return []
 		t = rest_m
 	# 0b. 拆「[对...][每段]造成<属性>的 N 倍/% 伤害[。其余规则]」→ 进伤害行
-	var m_cb := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
+	var m_cb := _prx("^(?:对(?:全体敌人|一名敌人|敌方全体|敌方单体|随机敌人|目标))?(每段)?造成(物理攻击力?|魔法攻击力?|物攻|魔攻|敏捷|行动速度|幸运)的\\s*(\\d+(?:\\.\\d+)?)\\s*(倍|%)\\s*伤害(?:[。，,；;]\\s*(.*))?$").search(t)
 	if m_cb != null:
 		var pre_s := "每段 " if m_cb.get_string(1) != "" else ""
 		var snm := m_cb.get_string(2).replace("物理攻击力", "物攻").replace("物理攻击", "物攻").replace("魔法攻击力", "魔攻").replace("魔法攻击", "魔攻")
@@ -1674,7 +1674,7 @@ static func _parse_attach_clause(t: String, detail_rows: Array, cat_tag: Diction
 		if all_ok and not out.is_empty():
 			return out
 	# 4. 「[给目标上/获得]状态名（具体数值，[持续]N回合）」型（全库 120+ 招标准写法，如「破胆（物攻、敏捷 −10%，持续3回合）」）
-	var m_st_paren := _prx("^(?:给目标上|使目标获得|为目标施加|获得|施加|附加)?「?([^（(，,；;：:「」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|物攻|魔攻|物防|魔防|敏捷|幸运|命中|闪避|暴击|伤害|治疗|无法)[^）)]*)[）)]$").search(t)
+	var m_st_paren := _prx("^(?:给目标上|使目标获得|为目标施加|获得|施加|附加)?「?([^（(，,；;：:「」]{2,12})」?[（(]([^）)]*(?:持续\\s*\\d+|\\d+\\s*回合|每回合|全属性|双攻|双防|物攻|魔攻|物防|魔防|敏捷|行动速度|幸运|命中|闪避|暴击|伤害|治疗|无法)[^）)]*)[）)]$").search(t)
 	if m_st_paren != null:
 		var nm := m_st_paren.get_string(1).strip_edges()
 		if not nm.contains("的") and not nm.contains("时") and not nm.contains("后") and not nm.contains("段"):
@@ -1802,7 +1802,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			extra_info.append(k + (" " + _fmt_cost_part(v) if v != "" else ""))
 	var cd_real := real_cooldown(obj) if REAL_DAMAGE else 0
 	if cd_real > 0:  # 冷却照实际生效的写；旧说明多半没提，提了的也常是原版的数
-		cost_val = _prx("　?(?:冷却 [^　]*回合|每场一次)").sub(cost_val, "", true).strip_edges()
+		cost_val = _prx("　?(?:冷却 [^　]*回合|每场(?:限 1 次|一次))").sub(cost_val, "", true).strip_edges()
 		if cd_real >= ONCE_COOLDOWN:
 			cost_val += ("　" if cost_val != "" else "") + "每场一次"
 			cd_val = ""
@@ -2027,7 +2027,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 			continue
 		attach_rows.append({"label": "附加", "text": str(ex), "color": XUiSkin.TEXT_2, "_kind": 2})
 	# 状态行靠前（必挂 100% 在前、概率状态次之、其它附带规则在后），保持同组内原有顺序
-	var has_once := cost_val.contains("每场一次") or cd_val.contains("每场一次")
+	var has_once := ["每场一次", "每场限 1 次"].any(func(x): return cost_val.contains(x) or cd_val.contains(x))
 	var sorted_attach := []
 	for k_ord in ([-1] if fukong else [0, 1, 2]):  # 芙空／咩咩子照卡面先后（发生顺序）
 		for item in attach_rows:
@@ -2035,7 +2035,7 @@ static func build_skill_card(card: Dictionary, buckets: Dictionary, obj: Diction
 				var it_txt := str(item.get("text", "")).strip_edges()
 				if it_txt == "":
 					continue
-				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(it_txt) != null:
+				if has_once and _prx("^每场(?:战斗)?(?:只能用|限用?|限)? ?(?:一次|1 ?次)$").search(it_txt) != null:
 					continue
 				if has_main_rest and it_txt == "施放时选一名敌人作主目标":
 					continue
@@ -2143,7 +2143,7 @@ static func _tidy_rows(rows: Array, dmg_txt: String, has_once: bool) -> Array:
 		seen[t] = true
 		if t in ["随机倍率", "半伤"] and (dmg_txt.contains("浮动") or all.has("已按半伤计") or all.has("已按半伤算") or all.has("已按50%折算")):
 			continue
-		if _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(t) != null and (has_once or all.slice(0, i).any(func(x): return _prx("^每场(?:战斗)?(?:只能用|限用?|限)?一次$").search(x) != null)):
+		if _prx("^每场(?:战斗)?(?:只能用|限用?|限)? ?(?:一次|1 ?次)$").search(t) != null and (has_once or all.slice(0, i).any(func(x): return _prx("^每场(?:战斗)?(?:只能用|限用?|限)? ?(?:一次|1 ?次)$").search(x) != null)):
 			continue
 		if _prx("^(?:此|该)技能(?:属于|为)[\\d\\-～~]+级?技能$").search(t) != null:
 			continue

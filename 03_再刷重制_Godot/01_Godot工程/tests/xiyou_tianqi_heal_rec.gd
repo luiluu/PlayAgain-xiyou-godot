@@ -1772,7 +1772,7 @@ func _test_state53_wording() -> void:
 	var a: XActor = lg.actors[0]
 	var st53 := XDB.rec("States", 53)
 	var txt := TIP.effect_text(st53)
-	_check("state53_wording_exact", txt == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响" and not txt.contains("归零"), txt)
+	_check("state53_wording_exact", txt == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响" and not txt.contains("归零"), txt)
 	_clear_states(a)
 	XStateEffects.battle_turn = 1
 	a.add_state(53)
@@ -1783,7 +1783,7 @@ func _test_state53_wording() -> void:
 	a.add_state(53)
 	var t50 := XTianqiGearCard.state_text(st53, a)
 	_check("state53_live_holder_wording",
-		t40 == "当前受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响"
+		t40 == "当前受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响"
 		and t30 == "当前受疗 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响"
 		and t50 == "当前受疗 −50%，下一回合 −40%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响",
 		[t40, t30, t50])
@@ -1791,7 +1791,7 @@ func _test_state53_wording() -> void:
 	var off53 := XDB.rec("States", 53)
 	var off_static := TIP.effect_text(off53)
 	var off_held := XTianqiGearCard.state_text(off53, a)
-	_check("state53_wording_off", off_static == "没有数值效果" and off_held == off_static and XTianqiSkills.heal_cut_pct(a, 53) == 0, [off_static, off_held])
+	_check("state53_wording_off", off_static == "无数值效果" and off_held == off_static and XTianqiSkills.heal_cut_pct(a, 53) == 0, [off_static, off_held])
 	XTianqiCombat.HEAL_REC_UNIFY = true
 	_check("state53_wording_after_toggle", TIP.effect_text(XDB.rec("States", 53)) == txt, TIP.effect_text(XDB.rec("States", 53)))
 	_clear_states(a)

@@ -127,7 +127,7 @@ func _test_tianqi_lindong_169() -> void:
 	var has_rem_23 := effs.any(func(e): return int(e.get("code", -1)) == 22 and int(e.get("dataId", -1)) == 23)
 	check("tq.s169.effects_add_23_no_remove", has_add_23 and not has_rem_23, effs)
 	check("tq.s169.tags_debuff", XTianqiSkills.spec(169).get("tags", []) == ["减益"], XTianqiSkills.spec(169).get("tags"))
-	check("tq.s169.card_text_intact", str(sk169.get("note", "")).contains("效果：随机两个敌人；冰冷（敏捷 −10%）"), str(sk169.get("note", "")))
+	check("tq.s169.card_text_intact", str(sk169.get("note", "")).contains("效果：随机两个敌人；冰冷（行动速度 −10%）"), str(sk169.get("note", "")))
 
 	XTianqiBase.TUNE_D200 = false
 	XTianqiSkills.reload_table()

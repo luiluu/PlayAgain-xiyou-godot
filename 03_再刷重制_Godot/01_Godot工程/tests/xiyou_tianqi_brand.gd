@@ -442,7 +442,7 @@ func _p24_climb() -> void:
 		if f % 5 == 0:
 			ends[f] = XTianqiBrand.value(a)
 			if f <= 30:
-				hl[f] = bool(XTianqiBrand.panel(s, a).highlight) and XTianqiBrand.toasts.any(func(t): return str(t).contains("的极限，打赢心魔才能继续加深"))
+				hl[f] = bool(XTianqiBrand.panel(s, a).highlight) and XTianqiBrand.toasts.any(func(t): return str(t).contains("的极限，击败心魔后方可继续加深"))
 		for x in [a, h]:
 			if x != null and XTianqiBrand.can_stand(x):
 				XTianqiBrand.stand(x)
@@ -553,7 +553,7 @@ func _t140_spread() -> void:
 		lp.setup(tid, s2)
 		_check("t144.plain_%d_none" % tid, str(XTianqiBrand.fight(lp).get("kind", "")) == "none", XTianqiBrand.fight(lp))
 		lp.end_battle()
-	_check("t144.retreat_text", XTianqiBrand.TEXT_RETREAT[1] == "烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。", XTianqiBrand.TEXT_RETREAT[1])
+	_check("t144.retreat_text", XTianqiBrand.TEXT_RETREAT[1] == "烙印随首领战加深；每次到达极限，击败心魔后方可继续加深。", XTianqiBrand.TEXT_RETREAT[1])
 
 
 # ---- T140：玩家可见文字（闭关页头、角色页、心魔门槛、心魔开打、打完、提示）不用「境」「锚」，说「加深」＋段名 ----
@@ -568,7 +568,7 @@ func _t140_text() -> void:
 		said.append(str(o.label))
 	var page := XZhenqi.menu(s, {"page": "actor", "id": a.actor_id})
 	said.append_array(page.lines)
-	_check("t140.page_stage", " ".join(page.lines).contains("烙印「铸骨」") and " ".join(page.lines).contains("%s 的烙印已到「铸骨」的极限，打赢心魔才能继续加深" % a.display_name()), page.lines)
+	_check("t140.page_stage", " ".join(page.lines).contains("烙印「铸骨」") and " ".join(page.lines).contains("%s 的烙印已到「铸骨」的极限，击败心魔后方可继续加深" % a.display_name()), page.lines)
 	var tr := XZhenqi.menu(s, {"page": "trial", "id": a.actor_id})
 	said.append_array(tr.lines)
 	_check("t140.trial_line", " ".join(tr.lines).contains("烙印才能加深至「砥柱」"), tr.lines)
@@ -594,7 +594,7 @@ func _t140_text() -> void:
 	XTianqiSave.section(s, "brand").firsts = {"guardian:5": 1}  # 层线到 10%，才涨得到守一的头
 	XTianqiBrand.gain(s, a, "test", 1.0)
 	said.append_array(XTianqiBrand.toasts)
-	_check("t140.toast_stage", XTianqiBrand.toasts.any(func(x): return str(x) == "%s 的烙印已到「守一」的极限，打赢心魔才能继续加深" % a.display_name()), XTianqiBrand.toasts)
+	_check("t140.toast_stage", XTianqiBrand.toasts.any(func(x): return str(x) == "%s 的烙印已到「守一」的极限，击败心魔后方可继续加深" % a.display_name()), XTianqiBrand.toasts)
 	var bad := said.filter(func(x): return str(x).contains("境") or str(x).contains("锚") or str(x).contains("瓶颈"))
 	_check("t140.no_jing_anchor", bad.is_empty() and said.size() >= 10, [bad, said.size()])
 	# 文件里定死的几句也一并扫（含没走到的分支）

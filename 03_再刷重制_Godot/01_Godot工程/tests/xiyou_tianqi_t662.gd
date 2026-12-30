@@ -411,9 +411,9 @@ func _test_crisis_free_mp_and_pdef_only() -> void:
 	check("r1_card_texts_exact",
 			d_dive.contains("条件：滞空｜目标：敌方单体，波及其余敌人")
 			and d_flash.contains("条件：龙气≥1｜目标：敌方全体｜冷却：3回合")
-			and d_flash.contains("伤害：火焰，每层龙气打1段，每段攻击×1，无视护盾与25%防御")
+			and d_flash.contains("伤害：火焰，每层龙气造成 1 段（物攻 ×1），无视护盾与目标 25% 双抗")
 			and d_ult.contains("条件：龙气·三｜目标：敌方全体｜冷却：5回合")
-			and d_ult.contains("消耗全部龙气，放完进入滞空")
+			and d_ult.contains("消耗全部龙气，施放后进入滞空")
 			and d_kfrenzy.contains("同时追击「金刚飞刺砸」（物攻 ×1，溅射另 2 敌各 ×0.1）；连斩冷却 −1 回合")
 			and d_qiact.contains("物抗−20%"),
 			[d_dive, d_flash, d_ult, d_kfrenzy, d_qiact])

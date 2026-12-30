@@ -823,7 +823,7 @@ func _test_p2_auto_spend_and_legendary_guard() -> void:
 	if fabao_id > 0:
 		var fb := XGear.create("armor", fabao_id, s)
 		s.register_gear(fb, "p2|fb")
-		feed_blocked = XFabaoFeed.reason(s, fb, trial_exc) == "带专属词条，不能喂入" \
+		feed_blocked = XFabaoFeed.reason(s, fb, trial_exc) == "含专属词条，不可喂入" \
 			and not XFabaoFeed.eligible(s, fb, 4).any(func(x): return is_same(x, trial_exc))
 	var up_trial := XTianqiBreaker.upgrade(s, trial_exc)
 	var up_ok := up_trial.has("ok") and XTianqiWeakAffix.item_key(trial_exc) == "w21" \

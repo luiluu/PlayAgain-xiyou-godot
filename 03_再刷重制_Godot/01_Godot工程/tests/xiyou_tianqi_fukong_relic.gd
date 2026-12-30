@@ -173,7 +173,7 @@ func _test_bind() -> void:
 	var skull: Dictionary = J.bound_item(s, 182)
 	core.level = 1
 	skull.level = 1
-	check("bind_no_feed", XFabaoFeed.reason(s, core, skull) == "本命不能喂入" and XFabaoFeed.reason(s, skull, core) == "本命不能喂入", XFabaoFeed.reason(s, core, skull))
+	check("bind_no_feed", XFabaoFeed.reason(s, core, skull) == "本命法宝不可喂入" and XFabaoFeed.reason(s, skull, core) == "本命法宝不可喂入", XFabaoFeed.reason(s, core, skull))
 	s.gain_gear("armor", 2, 1)
 	var food: Dictionary = s.gear[s.gear.size() - 1]
 	var fed := XFabaoFeed.feed(s, core, [food], s.actor(181))

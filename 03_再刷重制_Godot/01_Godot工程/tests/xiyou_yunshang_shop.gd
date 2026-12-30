@@ -211,7 +211,7 @@ func _run() -> void:
 	await pick(3)
 	await pick(2)
 	at.call("plain")
-	check("plain.toast", XToast.shown.has("这件天衣无需战前配置"), XToast.shown)
+	check("plain.toast", XToast.shown.has("此天衣无需战前配置"), XToast.shown)
 	same_setting("plain", XYunshang.setting(nine), want.plain.setting)
 	await pick(3)
 	await press("ui_cancel")

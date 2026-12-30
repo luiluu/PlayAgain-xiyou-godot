@@ -205,16 +205,16 @@ func _title_pages() -> void:
 							diff_no_min_weak = false
 			# T433：super_cap=0（寻常／艰险）写「无法获得超强者」，不出现「0 名」；九死／炼狱／证道原句不变
 			var cap := int(full.get("super_cap", 0))
-			var want_row: Array = ["", "无法获得超强者"] if cap <= 0 else ["超强者最多上阵", "%d 名" % cap]
+			var want_row: Array = ["", "无法获得超强者"] if cap <= 0 else ["超强者上阵上限", "%d 名" % cap]
 			if cap > 0 and XTianqi.HELPER_RULES and bool(full.get("helper_super", false)):
-				want_row.append("助力位可再放 1 名超强者")
+				want_row.append("助力位可另置 1 名超强者")
 			var row_ok: bool = rows.size() == 2 and rows[1] == want_row
 			var card_ok := false
 			if cap <= 0:
-				card_ok = texts.has("无法获得超强者") and not texts.any(func(t): return t.contains("0 名") or t.contains("超强者最多上阵"))
+				card_ok = texts.has("无法获得超强者") and not texts.any(func(t): return t.contains("0 名") or t.contains("超强者上阵上限"))
 			else:
-				card_ok = texts.has("超强者最多上阵") and texts.has("%d 名" % cap) and not texts.has("无法获得超强者") \
-					and (not (XTianqi.HELPER_RULES and bool(full.get("helper_super", false))) or texts.has("助力位可再放 1 名超强者"))
+				card_ok = texts.has("超强者上阵上限") and texts.has("%d 名" % cap) and not texts.has("无法获得超强者") \
+					and (not (XTianqi.HELPER_RULES and bool(full.get("helper_super", false))) or texts.has("助力位可另置 1 名超强者"))
 			if not (row_ok and card_ok):
 				diff_super_bad[d.key] = {"rows": rows, "texts": texts}
 		_check("page_difficulty_no_min_weak_d265", diff_no_min_weak)
@@ -244,7 +244,7 @@ func _title_pages() -> void:
 			"jianxian": "艰险：无法获得超强者",
 			"jiusi": "九死：同一场最多上阵 1 名超强者",
 			"lianyu": "炼狱：同一场最多上阵 2 名超强者",
-			"zhengdao": "证道：同一场最多上阵 2 名超强者" + ("；助力位可再放 1 名超强者" if XTianqi.HELPER_RULES else ""),
+			"zhengdao": "证道：同一场最多上阵 2 名超强者" + ("；助力位可另置 1 名超强者" if XTianqi.HELPER_RULES else ""),
 		}
 		var rule_bad := {}
 		for k in want_rules:

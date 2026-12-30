@@ -1321,7 +1321,7 @@ static func _state_text_now(st: Dictionary, holder: XBattler, target := "") -> S
 	return _clean(note)
 
 
-const _STAT_CLAIM := "(?i)(?:物攻|魔攻|双攻|物防|魔防|双防|物抗|魔抗|双抗|敏捷|幸运|属性|最大生命值|最大魔法值|\\b(?:atk|def|mat|mdf|agi|luk|mhp|mmp)\\b)[^，；。]{0,8}\\d|回合结束时(?:造成|扣除)"
+const _STAT_CLAIM := "(?i)(?:物攻|魔攻|双攻|物防|魔防|双防|物抗|魔抗|双抗|敏捷|行动速度|幸运|属性|最大生命值|最大魔法值|\\b(?:atk|def|mat|mdf|agi|luk|mhp|mmp)\\b)[^，；。]{0,8}\\d|回合结束时(?:造成|扣除)"
 
 
 static func _has_script(st: Dictionary) -> bool:
@@ -2097,7 +2097,7 @@ static func nums_match(c: String, keys: Array, st: Dictionary, raw: Dictionary) 
 
 
 ## 只有名目和数的句子，没有别的意思
-const PURE_RX := "^(?!命中双|暴击敏捷|所有人)(?:物品掉落率?|治疗值|造成|所有|全系|全|物理|魔法|最终|最|终|爆伤|暴击率?|命中率?|闪避率?|全闪避|伤害|伤|双攻|双抗|幸运|敏捷|生命|[、和的 ])+(?:[+−×]|(?<=治疗值 ))\\s*\\d+(?:\\.\\d+)?%?(?:～\\d+%)?(?:[（(][^）)]*[）)])?$"
+const PURE_RX := "^(?!命中双|暴击敏捷|所有人)(?:物品掉落率?|治疗值|造成|所有|全系|全|物理|魔法|最终|最|终|爆伤|暴击率?|命中率?|闪避率?|全闪避|伤害|伤|双攻|双抗|幸运|敏捷|行动速度|生命|[、和的 ])+(?:[+−×]|(?<=治疗值 ))\\s*\\d+(?:\\.\\d+)?%?(?:～\\d+%)?(?:[（(][^）)]*[）)])?$"
 
 
 static func _note(kind: String, c: String, keys := []) -> void:
@@ -2269,7 +2269,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if has_steal and _rx("吸取.*生命|至多回复最大生命").search(c) != null:
 					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
 					continue
-				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
+				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|行动速度|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
 				else:
 					_note("attack", c)
@@ -2315,7 +2315,7 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if dp_enemy_elem and _rx("受到的.*伤害|伤害(?:提高|增加|降低|减少|\\*|[×xX+−-])|直到回合结束|持续|\\d+\\s*回合|附带|附加|施加|造成.*(?:效果|伤害)|命中|被攻击的目标|不可被清除|逆伤|神圣击破|赤珠|八千梦|天破|龙虎|痛苦加深|太虚|佛光|蔑视|斩魄|云势").search(c) != null:
 					_note("none", c, ["enemy_elem_rate"])
 					continue
-				if _rx("附带|附加|施加|添加|造成.*伤害|虚弱剧毒|冰冷|减速|敏捷|全属性|所有属性|物攻|魔攻|物抗|魔抗|双攻|双抗|护甲|持续\\s*\\d+(?:[~～-]\\d+)?\\s*回合|使目标|使敌|进入战斗|开局|开场|冲锋|大鹏|火目|陨星|斩魄|魔拥|音晨|畏手畏脚|戒尘|飞龙|断愁").search(c) != null:
+				if _rx("附带|附加|施加|添加|造成.*伤害|虚弱剧毒|冰冷|减速|敏捷|行动速度|全属性|所有属性|物攻|魔攻|物抗|魔抗|双攻|双抗|护甲|持续\\s*\\d+(?:[~～-]\\d+)?\\s*回合|使目标|使敌|进入战斗|开局|开场|冲锋|大鹏|火目|陨星|斩魄|魔拥|音晨|畏手畏脚|戒尘|飞龙|断愁").search(c) != null:
 					_note("none", c, ["empty_or_missing_state"])
 					continue
 				keep_dp.append(c)

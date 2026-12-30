@@ -86,7 +86,7 @@ func _check_two_axes() -> void:
 		uniq_b[b] = true
 	_check("eight_unique_badges", uniq_b.size() == 8 and not badges.has(""), badges)
 	var want_tips := {
-		"basic": "无消耗，积攒 TP",
+		"basic": "无消耗，回复 TP",
 		"fanji": "低消耗，冷却 2 回合以内",
 		"xuanji": "中消耗，或冷却 3～4 回合",
 		"tianji": "高消耗或长冷却，每场限次",
@@ -754,7 +754,7 @@ func _check_step4_panel_and_full_scan(s: XState) -> void:
 				if lbl == "伤害" and (txt.contains("×") or txt.contains("%") or RegEx.create_from_string("\\d").search(txt) != null):
 					has_dmg_val = true
 		var cd_m := re_cd.search(" | ".join(PackedStringArray(parts)))
-		var cd_shown := int(cd_m.get_string(1)) if cd_m != null else XTianqiSkillCategory.ONCE_COOLDOWN if parts.any(func(x): return str(x).begins_with("消耗:") and str(x).contains("每场一次")) else 0
+		var cd_shown := int(cd_m.get_string(1)) if cd_m != null else XTianqiSkillCategory.ONCE_COOLDOWN if parts.any(func(x): return str(x).begins_with("消耗:") and str(x).contains("每场限 1 次")) else 0
 		var cd_probe := XBattler.new()
 		cd_probe.pay_cooldown(rec)
 		if cd_probe.cooldown_left(int(sid)) != cd_shown and int(sid) != 10440:  # 哈基米至圣斩的冷却由小猫剑自己记（满层剑心少 1 回合），卡上单独一行
@@ -961,7 +961,7 @@ func _check_review_fixes(s: XState) -> void:
 	var fk_nick := str(XDB.rec("Actors", 181).get("nickname", ""))
 	var mm_nick := str(XDB.rec("Actors", 182).get("nickname", ""))
 	_check("t898_sweep_fixes_and_titles",
-		s7495.contains("敏捷 +10%") and not s7495.contains("120%")
+		s7495.contains("行动速度 +10%") and not s7495.contains("120%")
 		and s7496.contains("物攻 +10%") and not s7496.contains("120%")
 		and s7498.contains("双抗 +10%") and not s7498.contains("120%")
 		and s7501.contains("暴击伤害 +30%") and not s7501.contains("200%")
@@ -1089,7 +1089,7 @@ func _check_round4(s: XState) -> void:
 				out.append(str(k.text))
 		return out
 	var k5737: Array = kv.call(5737)
-	_check("r4_once_written_once", "\n".join(k5737).count("每场一次") == 1, k5737)
+	_check("r4_once_written_once", "\n".join(k5737).count("每场限 1 次") == 1, k5737)
 	var k222: Array = kv.call(222)
 	_check("r4_no_crit_written_once", k222.filter(func(t): return t.contains("暴击")) == ["不可暴击"] and not "".join(k222).contains("纯粹伤害"), k222)
 	var bad := []
@@ -1492,7 +1492,7 @@ func _check_t898_tail2(s: XState) -> void:
 	var e1385 := str(XTianqiStateTip.popup_data(1385).get("effect", ""))
 	var word_ok := mult_leak.is_empty() \
 		and e54.contains("受疗 ×0.8") and not e54.contains("治疗效果倍率") and e54.contains("对首领每回合至多 5%") \
-		and e53 == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
+		and e53 == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响" and e543 == "魔耗 ×3" and e405 == "所有元素承伤 +80%" \
 		and e1083.contains("仇恨 ×10") and e1083.contains("免疫死亡") \
 		and e1385.contains("药剂回复 ×0") and e1385.contains("充能 ×0") and not e1385.contains("生命再生-1000%")
 	_check("t898_tail2_popup_wording_unified", word_ok, {"mult_leak": mult_leak.slice(0, 5), "e54": e54, "e53": e53, "e543": e543, "e405": e405})

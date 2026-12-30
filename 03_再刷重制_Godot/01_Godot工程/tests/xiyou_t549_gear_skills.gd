@@ -460,7 +460,7 @@ func _test_cards() -> void:
 	XState.current = h._make_tianqi([3, 1, 2, 4], 25)
 	var bad := ["标准线", "折算", "物攻×1", "各×", "命中后，"]
 	var re_num := {}
-	var stat_name := {"atk": "物理攻击", "mat": "魔法攻击", "agi": "敏捷", "luk": "幸运"}
+	var stat_name := {"atk": "物理攻击", "mat": "魔法攻击", "agi": "行动速度", "luk": "幸运"}
 	for k in stat_name:
 		re_num[k] = RegEx.create_from_string("%s×(\\d+(?:\\.\\d+)?)%%" % stat_name[k])
 	var n_num := 0
@@ -506,7 +506,7 @@ func _test_cards() -> void:
 	for sid in [2802, 2806]:  # T874：霸王丸系连斩由普攻变出，仍算普攻
 		check("t549.card.%d.unleash_wording" % sid, str(XTianqiSkills.spec(sid).desc[0]).begins_with("效果：由普通攻击变出，仍算普通攻击"), XTianqiSkills.spec(sid).desc)
 	check("t549.card.3913.hp", str(XTianqiSkills.spec(3913).desc).contains("自身最大生命的 12%"), XTianqiSkills.spec(3913).desc)
-	check("t549.card.3549.dual", str(XTianqiSkills.spec(3549).desc).contains("每段物理攻击×25%＋敏捷×25%，6 段合计物理攻击×150%＋敏捷×150%"), XTianqiSkills.spec(3549).desc)
+	check("t549.card.3549.dual", str(XTianqiSkills.spec(3549).desc).contains("每段物理攻击×25%＋行动速度×25%，6 段合计物理攻击×150%＋行动速度×150%"), XTianqiSkills.spec(3549).desc)
 	# 装备面板：skill_rework.gear 里 R1 的行，替换串都进了视图备注
 	var n_gear := 0
 	for key in XTianqiSkills.data().get("gear", {}):

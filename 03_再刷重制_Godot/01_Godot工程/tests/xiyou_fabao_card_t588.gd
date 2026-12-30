@@ -287,7 +287,7 @@ func _test_evolve_and_over_cap() -> void:
 	for id in XThreeGrowth.SPECS:
 		var spec: Dictionary = XThreeGrowth.SPECS[id]
 		var item := _gear("armor", int(id), 5)
-		var want := "进化：%s60级时进化为%s，每级成长翻倍，并%s" % [spec.who, spec.name, spec.hint]
+		var want := "进化：%s 60 级进化为「%s」，每级成长翻倍，并%s" % [spec.who, spec.name, spec.hint]
 		for rows in _views(item):
 			var lines := _plain(rows)
 			check("evolve.%d" % id, _count(lines, want) == 1 and _count(lines, "每级成长翻倍") == 1, lines)

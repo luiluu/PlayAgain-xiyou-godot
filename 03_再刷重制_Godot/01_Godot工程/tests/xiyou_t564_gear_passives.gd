@@ -192,7 +192,7 @@ func _test_high_risk_states() -> void:
 		var v := float(st.traits[0].value) if not st.traits.is_empty() else 0.0
 		check("t564.state%d_110_3t" % stid, absf(v - 1.1) < 0.001 and int(st.maxTurns) == 3, [v, st.maxTurns])
 	var st599 := XDB.rec("States", 599)
-	check("t564.state599_def_mdf_10", str(st599.note).contains("物防、魔防 −10%") and not str(st599.note).contains("-350"), st599.note)
+	check("t564.state599_def_mdf_10", str(st599.note).contains("物抗、魔抗 −10%") and not str(st599.note).contains("-350"), st599.note)
 	var st71 := XDB.rec("States", 71)
 	var st78 := XDB.rec("States", 78)
 	check("t564.state71_mat10", st71.traits.size() == 1 and absf(float(st71.traits[0].value) - 1.1) < 0.001, st71.traits)

@@ -148,7 +148,7 @@ func _test_table_complete() -> void:
 
 ## 首领状态窗、燃霜、元素抗性词条的说明
 func _test_texts() -> void:
-	var line := "灼伤、冰冷、碎甲、麻痹等概率状态，触发概率随对应抗性降低。"
+	var line := "灼烧、迟缓、碎甲、麻痹等概率状态，触发概率随对应抗性降低。"
 	var tips := [[[2], []], [[], [3]], [[], []]].map(func(x): return XTianqiElements.profile_tooltip({"weak": [4], "resist": x[0], "immune": x[1]}))
 	XTianqiElements.EFFECT_RESIST = false
 	var off := XTianqiElements.profile_tooltip({"weak": [4], "resist": [2], "immune": []})

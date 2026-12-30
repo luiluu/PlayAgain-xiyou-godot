@@ -645,7 +645,7 @@ func _run() -> void:
 	_check("ui_orb_shop_10sets_and_party",
 		ok_sets and ok_fl and ok_fl_party
 		and list_txt.contains("每人限生效 1 组共鸣（件数＞品阶＞图谱顺序）")
-		and fl_detail.contains("两件：火焰、雷电伤害附带另一系伤害 3/5/6/8/10%") and fl_detail.contains("三件：附伤提高到 6/8/10/12/15%")
+		and fl_detail.contains("两件：火焰、雷电伤害附带另一系伤害 3/5/6/8/10%") and fl_detail.contains("三件：追加伤害提升至 6/8/10/12/15%")
 		and fl_party.contains("3件 %s（当前生效：" % t5_name),
 		[list_txt, fl_detail, fl_party])
 

@@ -581,10 +581,10 @@ func _run() -> void:
 
 	# 4j. T717 返修 R3（P3-2）＋T721（D310／D315）：#25／#55 不写状态原值；#24 饮魔实装后改写实际效果；
 	# #135 黄金腰包按 D315 撤回自身减益（param_state 实测八项全 0、699／700 不上身），D316 改为掉率／金钱各 +5%；战斗类成员旧备注改写照旧。
-	var want_desc_24 := "击杀敌人时恢复10%最大魔法，每次行动最多触发1次"
+	var want_desc_24 := "击倒敌人回复 10% 最大魔法（每次行动限 1 次）"
 	var want_desc_135 := "物品掉落率+5%，精魂掉落率+5%"
-	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
-		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
+	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普攻命中追加雷电伤害（受目标雷电抗性影响）" \
+		and XTianqiSuitFixed.combat_desc(55) == "物理普攻命中追加自然伤害（受目标自然抗性影响）" \
 		and XTianqiSuitFixed.combat_desc(135) == "" and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
 		and XTianqiSuitFixed.combat_desc(192) == "开战 TP +200" and XTianqiSuitFixed.combat_desc(193) == "开战 TP +200"
 	_equip_records(a, [_db_gear("armor", 2543)])
@@ -598,13 +598,13 @@ func _run() -> void:
 	var fx_rows := {}
 	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
 		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
-	var fx_ok: bool = fx_rows[487].has("特效：缝合(造成的生命伤害+5%)") and not fx_rows[487].any(func(t): return str(t).contains("暴击伤害+5%")) \
+	var fx_ok: bool = fx_rows[487].has("特效：缝合(伤害 +5%)") and not fx_rows[487].any(func(t): return str(t).contains("暴击伤害+5%")) \
 		and fx_rows[1662].has("特效：开战 TP +200") and not fx_rows[1662].any(func(t): return str(t).contains("+75")) \
 		and fx_rows[1662].any(func(t): return str(t).contains("暴击降低目标50W的物抗")) \
 		and fx_rows[4094].any(func(t): return str(t).strip_edges() == "特效：回合结束时恢复 25% 魔法与 25 TP") \
 		and fx_rows[4094].any(func(t): return str(t).contains("技能消耗-50%")) \
-		and fx_rows[637].has("特效：雷鸣符文附魔(物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化)") \
-		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文附魔(物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化)")) \
+		and fx_rows[637].has("特效：雷鸣符文附魔(物理普攻命中追加雷电伤害（受目标雷电抗性影响）)") \
+		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文附魔(物理普攻命中追加自然伤害（受目标自然抗性影响）)")) \
 		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文能量(自然伤害+8%)")) \
 		and not (fx_rows[637] + fx_rows[1558]).any(func(t): return str(t).contains("1250") or str(t).contains("5250") or str(t).contains("真实")) \
 		and fx_rows[4127].any(func(t): return str(t).contains("开局恢复200能量")) \

@@ -237,9 +237,9 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 		got.append_array(XBossStatus.entries(foe).map(func(r): return r.description))
 		_check("抽查 %d 五处一样" % id, got.size() == 4 and got.all(func(t): return t == got[0]) and XSideStatus.visible_state(st), got)
 	_wear(a, [])
-	_check("67 号停滞写 −5%", XTianqiStateTip.effect_text(XDB.rec("States", 67)) == "敏捷 −5%，暴击率 −20%" and str(XTianqiSkills.data().states["67"].state_note).contains("敏捷 −5%"), XTianqiStateTip.effect_text(XDB.rec("States", 67)))
+	_check("67 号停滞写 −5%", XTianqiStateTip.effect_text(XDB.rec("States", 67)) == "行动速度 −5%，暴击率 −20%" and str(XTianqiSkills.data().states["67"].state_note).contains("敏捷 −5%"), XTianqiStateTip.effect_text(XDB.rec("States", 67)))
 	# T952：原来写了没生效的六个都接上了；1320 查不到原版要给什么，照写没有
-	for r in [[25, "敏捷 −5%"], [103, "敏捷 −22%"], [178, "六维 −5%"], [227, "敏捷 −5%"], [241, "敏捷 −11%"], [834, "物攻"], [1320, "没有数值效果"]]:
+	for r in [[25, "敏捷 −5%"], [103, "敏捷 −22%"], [178, "六维 −5%"], [227, "敏捷 −5%"], [241, "敏捷 −11%"], [834, "物攻"], [1320, "无数值效果"]]:
 		_check("%d 接上后写实数" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
 	# 状态上的 passiveSPBST 减伤：结算读不读跟 XTianqiGearCard.STATE_SPBST_LIVE 一致（T952 起读）
 	_wear(a, [])
@@ -249,7 +249,7 @@ func _picks(a: XActor, foe: XEnemy) -> void:
 	for id in [115, 285, 854, 963]:
 		_check("%d 减伤写出来" % id, XTianqiStateTip.effect_text(XDB.rec("States", id)).contains("承伤 −") and C.state_effect(XDB.rec("States", id)).contains("承伤 −"), XTianqiStateTip.effect_text(XDB.rec("States", id)))
 	# 脚本里才有的条件照留
-	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下一招：伤害 +30%"]]:
+	for r in [[902, "魔攻 ×10"], [1302, "最多 −13%"], [1828, "反弹"], [2719, "生命低于一半时"], [2774, "战斗结束时倒下"], [114, "回复生命 30%"], [2721, "下次攻击：伤害 +30%"]]:
 		_check("%d 条件没丢" % r[0], XTianqiStateTip.effect_text(XDB.rec("States", r[0])).contains(r[1]), XTianqiStateTip.effect_text(XDB.rec("States", r[0])))
 	# 装备卡：开关一关整张退回旧数
 	var row := func() -> String: return "".join(C.push_rows("<PushState0769:100%>").map(func(r): return str(r.text)))
@@ -405,7 +405,7 @@ func _merged(s: XState, a: XActor) -> void:
 		e.hp = e.mhp
 		var before := float(e.hp)
 		XExtDot.tick(lg, e, [])
-		print("蛊毒 %s 扣了生命上限的 %.3f" % [pair[0], (before - float(e.hp)) / float(e.mhp)])
+		print("蛊毒 %s 扣了最大生命的 %.3f" % [pair[0], (before - float(e.hp)) / float(e.mhp)])
 	# P3-15：扣满血的首领照样只扣 5%，说明带上；P3-10：封顶那句紧跟在扣血后面
 	_wear(foe, [1705])
 	foe.hp = foe.mhp

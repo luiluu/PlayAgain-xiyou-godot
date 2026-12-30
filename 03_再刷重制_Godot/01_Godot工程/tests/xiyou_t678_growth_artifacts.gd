@@ -504,8 +504,8 @@ func _test_5_help_and_forge() -> void:
 		and not XTianqiGear.floor_locked("heartsteel_stage", 0)
 		and XTianqiGear.floor_locked("heartsteel_stage", 1)
 		and not str(r0[0]).contains(XTianqiGear.CAP_TEXT) and str(r0[1]).contains("升阶还需")
-		and not str(r1[0]).contains(XTianqiGear.CAP_TEXT) and str(r1[1]) == "进度：达到更高楼层可解锁生效阶数，已攒层数会保留"
-		and not str(rb1[0]).contains(XTianqiGear.CAP_TEXT) and str(rb1[1]) == "进度：达到更高楼层可解锁生效阶数，已攒层数会保留"
+		and not str(r1[0]).contains(XTianqiGear.CAP_TEXT) and str(r1[1]) == "进度：更高楼层解锁生效阶数，已累计层数保留"
+		and not str(rb1[0]).contains(XTianqiGear.CAP_TEXT) and str(rb1[1]) == "进度：更高楼层解锁生效阶数，已累计层数保留"
 		and not (r1 + rb1).any(func(x): return str(x).contains("已达上限")),
 		[r0.slice(0, 2), r1.slice(0, 2), rb1.slice(0, 2)])
 	# 表上限 10 阶且楼层放开（30 层）才写「已达上限」；15 层只放开 5 阶时 15 阶也是楼层夹阶

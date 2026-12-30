@@ -416,7 +416,7 @@ static var _each := RegEx.create_from_string("(?:各|每次|每道)\\s*(?:斩)?"
 static var _others := RegEx.create_from_string("其他敌人各\\s*" + NUM + "\\s*段")
 static var _cond := RegEx.create_from_string("再释放|再放|追加|额外|另外|随后|之后|觉醒|习得|学会|学了|若|时|几率|概率|多[一两]段|每多|强化后|进阶|级起|时分|满(?!载)|达到|\\+\\d段")
 static var _plain := RegEx.create_from_string("平时")
-static var _paren := RegEx.create_from_string("（[^（）]*(?:级|学会|习得|概率|时|最多|强化|增至|之后)[^（）]*）")
+static var _paren := RegEx.create_from_string("（[^（）]*(?:级|学会|习得|概率|时|最多|上限|强化|增至|之后)[^（）]*）")
 static var _target := RegEx.create_from_string("^(?:伤害属性.*?|.*\\s)?目标[：:](.*?)(?=命中[：:]|暴击[：:]|伤害[：:]|消耗[：:]|$)")
 
 

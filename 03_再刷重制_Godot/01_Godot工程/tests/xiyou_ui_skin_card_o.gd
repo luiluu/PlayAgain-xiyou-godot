@@ -248,9 +248,9 @@ func _advance() -> void:
 		var old: Array = olds[i]
 		var tag := "adv%d_" % i
 		check(tag + "name", old.has(a.display_name()) and cd.name == a.display_name() and card.title == a.display_name())
-		check(tag + "level", old.has("等级:%d" % a.level) and int(cd.level) == a.level)
-		check(tag + "rank", old.has("进阶次数:%d" % XAdvance.rank(s, a.actor_id)) and int(cd.rank) == XAdvance.rank(s, a.actor_id))
-		check(tag + "max", old.has("最大进阶次数:%d" % XAdvance.max_text(s, a.actor_id)) and int(cd.max) == XAdvance.max_text(s, a.actor_id))
+		check(tag + "level", old.has("等级：%d" % a.level) and int(cd.level) == a.level)
+		check(tag + "rank", old.has("进阶次数：%d" % XAdvance.rank(s, a.actor_id)) and int(cd.rank) == XAdvance.rank(s, a.actor_id))
+		check(tag + "max", old.has("最大进阶次数：%d" % XAdvance.max_text(s, a.actor_id)) and int(cd.max) == XAdvance.max_text(s, a.actor_id))
 		var pv := []
 		for k in 8:
 			pv.append(roundi(a.param(k)))
@@ -265,7 +265,7 @@ func _advance() -> void:
 			var nm := str(XDB.rec("Items", int(p[0])).get("name", ""))
 			item_ok = item_ok and old.has(nm) and old.has("x%d" % int(p[1])) and any_has(ct, nm) and any_has(ct, "/ %s" % XMenu._group(int(p[1])))
 		check(tag + "items", item_ok, [r.items, ct])
-		check(tag + "need_level", old.has("等级:%d" % int(r.level)) and ct.has("Lv %d / %d" % [a.level, int(r.level)]), ct)
+		check(tag + "need_level", old.has("等级：%d" % int(r.level)) and ct.has("Lv %d / %d" % [a.level, int(r.level)]), ct)
 		check(tag + "gold", any_has(old, str(int(r.gold))) and any_has(ct, XMenu._group(int(r.gold))), [old, ct])
 		var learn_ok: bool = cd.learn == ints(r.learn)
 		for id in r.learn:

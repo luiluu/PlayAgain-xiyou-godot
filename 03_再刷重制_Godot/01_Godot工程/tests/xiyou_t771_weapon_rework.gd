@@ -763,7 +763,7 @@ func _r1_text() -> void:
 	var d = XTianqiSkills.data()
 	for id in ["2774", "2399"]:
 		var desc := "\n".join(d.skills[id].get("desc", [])) if d.skills.has(id) else ""
-		check("r1t_%s_splash_text" % id, desc.contains("第三段命中后") and not desc.contains("必中"), desc)
+		check("r1t_%s_splash_text" % id, desc.contains("第 3 段命中后") and not desc.contains("必中"), desc)
 		check("r1t_%s_phys_hit" % id, int(d.skills[id].get("hit_type", 0)) == 1 and not bool(d.skills[id].get("certain_hit", false)), d.skills[id])
 
 

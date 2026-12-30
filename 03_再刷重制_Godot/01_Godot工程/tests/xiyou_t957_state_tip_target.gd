@@ -474,7 +474,7 @@ func _test_p21_party_dual(lg: XBattleLogic, a: XActor, mate: XActor, foe: XEnemy
 		var txt_m := C.state_text(st, mate)
 		var tgt := XTianqiStateTip.skill_state_target(sk, st_id)
 		var pop := str(XTianqiStateTip.popup_data(st_id, "", tgt).get("effect", ""))
-		var want_pop := "自己 %s，队友 %s" % [txt_a, txt_m]
+		var want_pop := "自身 %s，队友 %s" % [txt_a, txt_m]
 		var ra_p := _hit_elem(lg, a, foe, 1, false) / base_a_p
 		var ra_c := _hit_elem(lg, a, foe, 1, true) / base_a_c
 		var rm_p := _hit_elem(lg, mate, foe, 1, false) / base_m_p
@@ -624,7 +624,7 @@ func _test_p31_real_cast_by_scope(s: XState, _a: XActor, _mate: XActor) -> void:
 				continue
 			var real_self := C.state_text(st, caster)
 			var real_ally := C.state_text(st, buddy)
-			var want_pop := real_self if real_self == real_ally else "自己 %s，队友 %s" % [real_self, real_ally]
+			var want_pop := real_self if real_self == real_ally else "自身 %s，队友 %s" % [real_self, real_ally]
 			if pop != want_pop:
 				bad.append([sc, sk_id, st_id, "party_mismatch", pop, want_pop])
 	for b in lg.actors:

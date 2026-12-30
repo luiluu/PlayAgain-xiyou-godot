@@ -170,7 +170,7 @@ func _run() -> void:
 			bad.append([id, n])
 	_check("sup_lines", bad.is_empty(), bad)
 	var n7316 := str(_t("Skills", 7316).note)
-	_check("crystal_note_fallback", n7316.contains("伤害加成 +13%，最终结算受伤 −26%") and not n7316.contains("提高13%的最终结算伤害"), n7316)
+	_check("crystal_note_fallback", n7316.contains("伤害 +13%，承伤 −26%") and not n7316.contains("提高13%的最终结算伤害"), n7316)
 	_check("crystal_card", XTianqiSkills.spec(7316).desc == ["效果：处于「始源之律者」状态时，普通攻击变为「星海圆舞曲」，伤害加成 +13%，承伤 −13%"], XTianqiSkills.spec(7316).desc)
 	_check("sword9_untouched", not by_id.States.has("2539") and not by_id.Skills.has("9998"))
 	# 四、10223 卡面（T643 调至 30%，关 TUNE_T643 回 60%）

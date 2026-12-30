@@ -9,7 +9,7 @@ extends Node
 
 const T541 = preload("res://tests/xiyou_t541_equip_skills.gd")
 const MIRA := 168
-const EXPECTED_DESC := "效果：黑龙形态下，目标每带一种物防崩解、魔防崩解、敏捷下降，你对它的伤害 +5%（最多 +15%）"
+const EXPECTED_DESC := "效果：黑龙形态下，目标每带 1 种物抗崩解、魔抗崩解、行动速度下降，伤害 +5%（上限 +15%）"
 var results: Array = []
 var _h
 

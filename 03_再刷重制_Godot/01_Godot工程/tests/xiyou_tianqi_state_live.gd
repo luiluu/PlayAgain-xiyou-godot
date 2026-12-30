@@ -219,7 +219,7 @@ func _wound(s: XState, a: XActor) -> void:
 		if on:
 			_check("重伤挡回复、不挡持续扣血", a.hrg < 0.0 and is_equal_approx(a.mhp - a.hp, -floorf(a.mhp * a.hrg)), [a.hrg, a.hp, a.mhp])
 	_switch(true)
-	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，最多 −60%；吸血不受影响", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
+	_check("重伤说明与能不能净化", TIP.effect_text(XDB.rec("States", 53)) == "受疗 −40%，下一回合 −30%；再次受到重伤时刷新并加重 10%，上限 −60%；吸血不受影响", [TIP.effect_text(XDB.rec("States", 53)), TIP.cleanse_text(XDB.rec("States", 53)), TIP.turns_text(XDB.rec("States", 53))])
 	print("重伤 净化=", TIP.cleanse_text(XDB.rec("States", 53)), " 回合=", TIP.turns_text(XDB.rec("States", 53)))
 	_wear(a, [])
 	XStateEffects.battle_turn = 0
@@ -533,11 +533,11 @@ func _dot(s: XState, a: XActor) -> void:
 
 func _text() -> void:
 	var t := func(id: int) -> String: return TIP.effect_text(XDB.rec("States", id))
-	_check("1320 没有数值效果", t.call(1320) == "没有数值效果", t.call(1320))
+	_check("1320 无数值效果", t.call(1320) == "无数值效果", t.call(1320))
 	_check("1664 三项都写", t.call(1664).contains("六维 −30%") and t.call(1664).contains("命中 −10%") and t.call(1664).contains("伤害 −10%"), t.call(1664))
 	_check("1228 写翻倍", t.call(1228) == "无法行动，所有伤害承伤 +100%" and str(XTianqiSkills.data().states["1228"].state_note).contains("×2"), t.call(1228))
 	for id in [973, 10813]:
-		_check("%d 写下一击必暴、打出为止" % id, t.call(id) == "下一击必定暴击" and TIP.turns_text(XDB.rec("States", id)) == "打出下一击为止", [t.call(id), TIP.turns_text(XDB.rec("States", id))])
+		_check("%d 写下一击必暴、打出为止" % id, t.call(id) == "下一击必定暴击" and TIP.turns_text(XDB.rec("States", id)) == "持续至下次攻击后", [t.call(id), TIP.turns_text(XDB.rec("States", id))])
 
 
 func _gear_bad() -> Array:
