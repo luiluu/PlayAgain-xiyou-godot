@@ -1,6 +1,6 @@
 extends Node
 ## 工具（不是专项）：T997 四骑士站位截图与量数（最小空隙、名牌血条互盖、各敌人可见框）。要真窗口：
-##   占槽.py --label T997 -- 07_开发环境/godot --audio-driver Dummy --path 01_Godot工程 res://tests/tools/t997_shots.tscn -- --out=<目录> [--base]
+##   占槽.py --label T997 -- 07_开发环境/godot --audio-driver Dummy --path 01_Godot工程 res://tests/tools/t997_shots.tscn -- --out=<目录> [--base] [--quick 只拍 1280×720] [--only=瘟疫]
 ## --base：另量所有「单只首领」敌群站在首领位时离我方的空隙（对照基准）
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const SIZES := [["1280x720", 1280, 720], ["1600x720", 1600, 720], ["2400x1080", 2400, 1080]]
@@ -13,6 +13,7 @@ const CASES := [
 	["战争_生存战", "war", "survival", 5], ["饥荒_生存战", "famine", "survival", 3], ["战争_影子", "war", "shadow", 5], ["饥荒_影子", "famine", "shadow", 0],
 	["瘟疫_影子", "plague", "shadow", 0]]
 var out_dir := ""
+var only := ""
 var _bounds := {}
 
 
@@ -20,6 +21,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		if arg.begins_with("--only="):
+			only = arg.substr(7)
 	_run.call_deferred()
 
 
@@ -110,7 +113,7 @@ func _case(row: Array, size_name: String) -> void:
 		sc.gauges[e].name_timer = 99.0
 	await get_tree().create_timer(2.6).timeout
 	_measure(sc, row[0], size_name)
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)  # 窗口被挡住时引擎不出帧，等 frame_post_draw 会卡死
 	var img := get_viewport().get_texture().get_image()
 	if img.get_height() > 720:
 		img.resize(roundi(img.get_width() * 720.0 / img.get_height()), 720, Image.INTERPOLATE_LANCZOS)
@@ -204,6 +207,8 @@ func _run() -> void:
 			continue
 		await _win(z[1], z[2])
 		for row in CASES:
+			if only != "" and not str(row[0]).begins_with(only):
+				continue
 			await _case(row, z[0])
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 	get_tree().quit.call_deferred(0)

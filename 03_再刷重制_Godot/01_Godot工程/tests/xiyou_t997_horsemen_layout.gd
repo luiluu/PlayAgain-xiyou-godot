@@ -95,7 +95,6 @@ func _spots(line: String, mode: String) -> void:
 func _refill() -> void:
 	var sc := _battle("war")
 	var lg := sc.logic
-	XTianqiHorsemen.start(lg)
 	var f := XTianqiHorsemen.fight(lg)
 	_check("first_wave_front", range(5).map(func(i): return f.adds[i].is_alive() and not f.adds[i].hidden) == [true, true, true, false, false])
 	var homes: Array = f.adds.map(func(e): return sc.sprites[e].home)
@@ -116,7 +115,6 @@ func _refill() -> void:
 func _default_target() -> void:
 	for line in ["war", "famine", "plague"]:
 		var sc := _battle(line)
-		XTianqiHorsemen.start(sc.logic)
 		sc._active = sc.logic.actors[0]
 		sc._pick_target(XDB.rec("Skills", 1), sc.logic.actors[0])
 		await get_tree().process_frame
@@ -161,16 +159,22 @@ func _finale() -> void:
 func _same_result() -> void:
 	for line in XTianqiHorsemen.LINES:
 		var runs := []
-		for shift in [0, 137]:
+		var start := _state(line)  # 新档自带的装备是随机掷的：同一份存档读三次
+		var base := start.to_dict()
+		for moved in [false, false, true]:
 			XTianqiHorsemen.reload_table()
 			var spots: Dictionary = XTianqiHorsemen.data().layout[line]
-			for p in [spots.knight] + spots.adds:
-				p[0] = 500 - p[0] + shift
-				p[1] = p[1] + shift
+			for p in ([spots.knight] + spots.adds) if moved else []:
+				p[0] = 500 - p[0]
+				p[1] = p[1] + 90
 			seed(20261230)
-			XTianqiHorsemen.prepare(line, _state(line))
+			var s := XState.from_dict(base.duplicate(true))
+			s.random_master = XRandomStream.hex64(20261230)  # 随机流不进存档，每次读完再钉
+			s.orb_seed = 7319
+			XState.current = s
+			XTianqiHorsemen.prepare(line, s)
 			var lg := XBattleLogic.new()
-			lg.setup(0, XState.current)
+			lg.setup(0, s)
 			var trace := []
 			for t in 6:
 				var acts := {}
@@ -180,5 +184,16 @@ func _same_result() -> void:
 				trace.append([logs.size(), (lg.actors + lg.enemies).map(func(b): return [b.hp, b.mp, b.tp, b.state_ids.duplicate()])])
 			lg.end_battle(0)
 			runs.append(trace)
-		_check("same_result_" + line, runs[0] == runs[1])
+		_check("same_seed_repeats_" + line, runs[0] == runs[1], _first_diff(runs[0], runs[1]))
+		_check("same_result_" + line, runs[0] == runs[2], _first_diff(runs[0], runs[2]))
 	XTianqiHorsemen.reload_table()
+
+
+func _first_diff(a: Array, b: Array) -> Array:
+	for t in a.size():
+		if a[t] != b[t]:
+			for i in a[t][1].size():
+				if a[t][1][i] != b[t][1][i]:
+					return [t, i, a[t][0], b[t][0], a[t][1][i], b[t][1][i]]
+			return [t, a[t][0], b[t][0]]
+	return []
