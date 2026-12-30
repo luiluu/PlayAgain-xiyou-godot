@@ -1423,7 +1423,7 @@ static func _drop_seg_talk(t: String, hit_ctx: Dictionary) -> String:
 		if m == null:
 			kept.append(x)
 		elif m.get_string(1) != "":
-			kept.append("已按半伤计" if m.get_string(1) == "半伤" else m.get_string(1))
+			kept.append("已按 50% 计" if m.get_string(1) == "半伤" else m.get_string(1))
 	return "，".join(PackedStringArray(kept))
 
 

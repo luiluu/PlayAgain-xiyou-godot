@@ -150,7 +150,7 @@ func _skills() -> void:
 	_check("a.cards_follow", str(XTianqiSkills.spec(10008).desc).contains("魔法攻击×2") and str(XTianqiSkills.spec(5625).desc).contains("生命上限×7%")
 		and str(XTianqiSkills.spec(5421).desc).contains("物理攻击×70%") and str(XTianqiSkills.spec(6913).desc).contains("物理攻击×2.5")
 		and str(XTianqiSkills.spec(3517).desc).contains("物理攻击×2.4") and str(XTianqiSkills.spec(10006).desc).contains("魔法攻击×3")
-		and str(XTianqiSkills.spec(10007).desc).contains("魔法攻击×2.5") and str(XTianqiSkills.spec(5670).desc).contains("生命上限1%") and str(XTianqiSkills.spec(10292).desc).contains("×3%"), [XTianqiSkills.spec(10008).desc, XTianqiSkills.spec(10292).desc])
+		and str(XTianqiSkills.spec(10007).desc).contains("魔法攻击×2.5") and str(XTianqiSkills.spec(5670).desc).contains("最大生命 1%") and str(XTianqiSkills.spec(10292).desc).contains("×3%"), [XTianqiSkills.spec(10008).desc, XTianqiSkills.spec(10292).desc])
 
 
 func _sorted(a: Array) -> Array:

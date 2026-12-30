@@ -408,7 +408,7 @@ static func _plunder_gold(logic, f: Dictionary, u, r: Dictionary) -> void:
 	s.gain_gold(-n)
 	f.gold_taken = taken + n
 	r.gold = int(r.get("gold", 0)) + n
-	_say(f, "%s顺手摸走了 %d 精魂。打倒它就能拿回来。" % [u.display_name(), n])
+	_say(f, "%s顺手摸走了 %d 精魂。击倒后可取回。" % [u.display_name(), n])
 
 
 ## 打倒的掠夺者：它摸走的金钱全额还回来

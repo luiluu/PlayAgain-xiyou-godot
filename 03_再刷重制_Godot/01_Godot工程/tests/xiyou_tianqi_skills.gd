@@ -1227,7 +1227,7 @@ func _p7() -> void:
 	var gy_card_on: bool = XTianqiSkills.cards_on() and gy_cards.all(func(id): return XTianqiSkills.has(id) and not XTianqiSkills.spec(id).has("damage")) \
 		and gy_note.call(10288).contains("×18%") and gy_note.call(10288).contains("最大魔法6%") and not gy_note.call(10288).contains("419MP") and not gy_note.call(10288).contains("治疗比例40%") \
 		and gy_note.call(10292).contains("×93%") and not gy_note.call(10292).contains("伤害系数50") and gy_note.call(10293).contains("333%（戴百谷生400%）") and not gy_note.call(10293).contains("无上限") \
-		and gy_note.call(10294).contains("每场战斗一次") and gy_note.call(10289).contains("2个回合") and gy_note.call(10288).contains("<GuyuSkill:heal>") and gy_note.call(10288).contains("目标：我方全体")
+		and gy_note.call(10294).contains("每场限 1 次") and gy_note.call(10289).contains("2个回合") and gy_note.call(10288).contains("<GuyuSkill:heal>") and gy_note.call(10288).contains("目标：我方全体")
 	var gy_on := XGuyu.tq_cap_rate(gy9)
 	var gy_pct_on := [XGuyu.tq_pct("heal_pct", 10.0), XGuyu.tq_pct("finish_pct", 100.0), str(XTianqiSkills.data().get("gear", {}).get("armor:7912", {}).get("desc", [""])[0])]
 	XTianqiBase.TUNE_D209 = false

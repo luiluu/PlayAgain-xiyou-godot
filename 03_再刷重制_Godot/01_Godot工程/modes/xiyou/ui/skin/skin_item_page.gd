@@ -539,7 +539,7 @@ static func _skill_cost_text(sk: Dictionary) -> String:
 	if tp_flat > 0:
 		parts.append("%d TP" % tp_flat)
 	if tp_per > 0.0:
-		parts.append("最大怒气 %s%%" % _trim_num(tp_per * 100.0))
+		parts.append("最大 TP %s%%" % _trim_num(tp_per * 100.0))
 	var hp_flat := int(nc.get("hpCost", 0))
 	var hp_per := float(nc.get("hpCostPer", 0.0))
 	if hp_flat > 0:

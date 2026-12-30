@@ -155,7 +155,7 @@ func _table() -> void:
 	var ents: Dictionary = XTianqiWeakAffix.data().entries
 	_check("table_default_on", KEYS.all(func(k): return bool(ents[k].enabled) == (k != "w48")))
 	_check("table_names", KEYS.map(func(k): return ents[k].name) == ["真·悔过书", "吐纳太刀术", "芝士雪豹", "土钉", "蓄星·塞西莉", "蓄星·智甚"])
-	_check("table_line_61", str(ents.w61.proj["5522"].line).contains("回复 %d 点 TP" % int(ents.w61.stock.over_tp)))
+	_check("table_line_61", str(ents.w61.proj["5522"].line).contains("回复 %d TP" % int(ents.w61.stock.over_tp)))
 	_check("table_line_34", str(ents.w34.proj["1017"].line).contains("×%d%%" % int(ents.w34.stock.main_mpct)) and str(ents.w34.proj["1017"].line).contains("×%d%%" % int(ents.w34.stock.side_mpct)))
 	_check("table_line_62", str(ents.w62.proj["10715"].line).contains("×%d%%" % int(ents.w62.stock.mpct)) and str(ents.w62.proj["4506"].line) != "")
 	_check("table_line_73", str(ents.w73.proj["2731"].line).contains("×%d%%" % int(ents.w73.stock.one_mpct)) and str(ents.w73.proj["2729"].line).contains("×%d%%" % int(ents.w73.stock.all_mpct)) and str(ents.w73.proj["2735"].line).contains("×%d%%" % int(ents.w73.stock.all_mpct)))

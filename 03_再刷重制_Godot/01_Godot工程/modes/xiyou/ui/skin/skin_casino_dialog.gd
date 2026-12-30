@@ -1,10 +1,10 @@
 class_name XSkinCasinoDialog
 extends XSkinConfirm
 ## 【cc·天启篇·未经审查】T365 卡 Q：赌场数量框新画法（T254 3.19；弹窗）。是统一确认弹窗（XSkinConfirm：整屏压暗 66%、居中面板、标题、说明、一排钮）加一块中间区：
-## 两行（持有奖券、最多能抽）、数量选择小件（XSkinStepper，不弹键盘）、状态行（够用绿／不够橙）、抽取进行态的 8px 金色进度条。
+## 两行（持有奖券、可抽）、数量选择小件（XSkinStepper，不弹键盘）、状态行（够用绿／不够橙）、抽取进行态的 8px 金色进度条。
 ## 抽取规则、积分门槛、停止流程、结果消息全部还是 XCasinoBatch 原来的代码；XCasinoDialog 在新界面开着时把 drawing_started／stopping／set_status 交过来。
 ## 旧页 → 新页（T254 3.19 对应表）：
-## - 标题、说明 → 同。「抽数（持有 N 张券，最多 N 抽）」→ 两行「持有奖券 N 张」「最多能抽 N 抽」（20 连抽写「最多能抽 N 次（20 连）」）。
+## - 标题、说明 → 同。「抽数（持有 N 张券，最多 N 抽）」→ 两行「持有奖券 N 张」「可抽 N 抽」（20 连抽写「最多能抽 N 次（20 连）」）。
 ## - 数字输入框＋「MAX」→ 数量选择（「最多」一下到顶，点中间的数字弹键盘手输，按住连加）。
 ## - 状态行「共 N 抽，消耗 N 张券；积分门槛 …」→ 同一句，够用绿、不够橙。
 ## - 「取消」「开始抽取」，回车确定、Esc 取消 → 两枚按钮，默认亮「开始抽取」；键照旧（回车＝开始抽取，Esc＝取消）。
@@ -16,8 +16,8 @@ extends XSkinConfirm
 static var ENABLED := true
 ## 玩家可见文字（待小A 审）
 const T_STOCK := "持有奖券 %d 张"
-const T_MAX_SINGLE := "最多能抽 %d 抽"
-const T_MAX_TWENTY := "最多能抽 %d 次（20 连）"
+const T_MAX_SINGLE := "可抽 %d 抽"
+const T_MAX_TWENTY := "可抽 %d 次（20 连）"
 const T_CANCEL := "取消"
 const T_START := "开始抽取"
 const T_STOP := "停止后续抽取"
@@ -109,7 +109,7 @@ func place_stepper() -> void:
 
 # ---- 数据（照旧 XCasinoDialog）----
 
-## 现在最多能抽几次；同时刷新两行、数量选择的范围
+## 现在可抽几次；同时刷新两行、数量选择的范围
 func refresh_limit() -> int:
 	var n := XCasinoBatch.maximum(XState.current, session.mode)
 	stepper.set_range(1, maxi(n, 1), stepper.value)

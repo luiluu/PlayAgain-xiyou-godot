@@ -548,7 +548,7 @@ func _casino() -> void:
 	await frames(3)
 	var sk := dlg.skin
 	check("cs.gate.tianqi_builds", sk != null and dlg.input == null and sk.title == "自定义单抽")
-	check("cs.rows_single", sk.stock_text() == "持有奖券 37 张" and sk.max_text() == "最多能抽 37 抽", [sk.stock_text(), sk.max_text()])
+	check("cs.rows_single", sk.stock_text() == "持有奖券 37 张" and sk.max_text() == "可抽 37 抽", [sk.stock_text(), sk.max_text()])
 	check("cs.stepper_range", sk.stepper.min_value == 1 and sk.stepper.max_value == 37 and sk.stepper.value == 1 and sk.stepper.enabled)
 	check("cs.status_preview", sk.status_text == "共 1 抽，消耗 1 张券；积分门槛 -30000。" and not sk.status_bad, sk.status_text)
 	check("cs.default_focus_start", sk.index == 1 and sk.buttons.map(func(b): return b.text) == ["取消", "开始抽取"], [sk.index, sk.buttons])
@@ -592,7 +592,7 @@ func _casino() -> void:
 	dlg = _casino_open("twenty", 65)
 	await frames(3)
 	sk = dlg.skin
-	check("cs.rows_twenty", sk.stock_text() == "持有奖券 65 张" and sk.max_text() == "最多能抽 3 次（20 连）", [sk.stock_text(), sk.max_text()])
+	check("cs.rows_twenty", sk.stock_text() == "持有奖券 65 张" and sk.max_text() == "可抽 3 次（20 连）", [sk.stock_text(), sk.max_text()])
 	check("cs.twenty_status", sk.status_text == "共 20 抽，消耗 20 张券；积分门槛 -200000。", sk.status_text)
 	check("cs.twenty_body", sk.body.begins_with("券 20／次，连抽 20 回"))
 	await shots("casino_twenty")
