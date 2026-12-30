@@ -104,4 +104,17 @@ func _check(b: Dictionary, f: int, d: String, prac: String) -> void:
 		_c(r.orbs == LB.take(r.orb_cap, prac, f), "%s 宝珠 %d/%d" % [at, r.orbs, r.orb_cap])
 		_c(r.crown in [0, int(XTianqiGear.table().artifact_cap.crown_bonus_pct)], at + " 魔冠读表")
 		_c(r.skill_lv >= mini(XTianqiSkillLevel.cap(s), LB.take(XTianqiSkillLevel.cap(s), prac, f)), at + " 技能等级")
+	# 量基准每打一遍都从存档字典复制一份：存读一次，能力值和招式等级不许变
+	var back := XState.from_dict(s.to_dict().duplicate(true))
+	XState._become_current(back)
+	for i in 4:
+		var x: XActor = s.battle_members()[i]
+		var y: XActor = back.battle_members()[i]
+		y.recover_all()
+		var pa := range(8).map(func(k): return roundi(y.param(k)))
+		XState._become_current(s)
+		_c(pa == range(8).map(func(k): return roundi(x.param(k))), "%s #%d 存读后能力值不变" % [tag, x.actor_id])
+		_c(LB.skill_list(x) == LB.skill_list(y), "%s #%d 存读后招式不变" % [tag, x.actor_id])
+		XState._become_current(back)
+	XState._become_current(s)
 	_c(rep.training == LB.take(mini(10, f / 3), prac, f), tag + " 修炼")
