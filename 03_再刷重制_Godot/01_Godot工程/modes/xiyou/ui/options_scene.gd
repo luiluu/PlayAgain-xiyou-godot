@@ -12,6 +12,7 @@ extends Control
 ##   队列跟随：变量 24 为 0 时 ON；切换写变量 24（开 0、关 1）并显示/隐藏跟随（重制版只能在游戏中打开设置，不会是「进入游戏」）。
 ##   角色换装（XCostumes）：状态「打开」，确定不播音直接打开 XCostumesScene，左右无作用（战斗外观的接入见 XCostumes）。
 ##   屏蔽掉落：状态恒空白，确定无音效直接打开 XPingbiScene，左右只改无作用的 pingbiDrop（值变了播光标音）。
+##     标题上还没读档时状态是「进入游戏」，确定蜂鸣、不打开（T851）。
 ##   灰显（不显示状态，确定时蜂鸣）的只剩三项：测试模式、GM 工具（本机有解锁文件时可点，见 XTestMode），待提交反馈（要原版服务器，未移植）。
 ## - 上下键：按住连续移动、首按可首尾循环，换行播光标音；取消（Esc/右键）播取消音返回主菜单。
 
@@ -195,6 +196,8 @@ func status_text(i: int) -> String:
 		return "科学计数法" if XConfig.flag(symbol) else "中文单位"
 	if symbol == CONFIG_OPTION[1]:
 		return "打开"
+	if symbol == "pingbiDrop" and XState.current == null:
+		return "进入游戏"  # 标题上没读档：屏蔽记在存档里，没档可改（同「角色换装」，T851）
 	match _group(symbol):
 		"flag":
 			return "ON" if XConfig.flag(symbol) else "OFF"
@@ -332,7 +335,10 @@ func ok() -> void:
 			XSound.system(1)
 			_open_hang_up()
 		"pingbiDrop":
-			_open_page(XPingbiScene.new())
+			if XState.current != null:
+				_open_page(XPingbiScene.new())
+			else:
+				XSound.system(3)  # 没读档时子页要读存档的屏蔽表，发行版会直接闪退（T851）
 		"codexFollow":
 			_set_follow(not _follow_on())
 		"codexUiSkin":
