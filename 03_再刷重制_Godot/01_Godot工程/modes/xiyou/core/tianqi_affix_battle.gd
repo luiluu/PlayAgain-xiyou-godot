@@ -963,7 +963,7 @@ static func end_action(logic, u, skill) -> Array:
 					}
 				st.depth = int(st.depth) + 1
 				if uncap:
-					logs.append_array(replay_skill(logic, u, rf_skill, rf_plan))
+					logs.append_array(_tagged(replay_skill(logic, u, rf_skill, rf_plan), "特效"))
 				else:
 					for t in rf_plan.get("targets", []):
 						if t.is_alive():
@@ -985,7 +985,7 @@ static func end_action(logic, u, skill) -> Array:
 		return logs
 	st.depth = int(st.depth) + 1
 	if uncap:
-		logs.append_array(replay_skill(logic, u, cast_skill, cast))
+		logs.append_array(_tagged(replay_skill(logic, u, cast_skill, cast), XTianqiEcho.name_of(XTianqiEcho.kind_of(cast_skill))))
 	else:
 		for t in f.targets:
 			if t.is_alive():
@@ -994,6 +994,13 @@ static func end_action(logic, u, skill) -> Array:
 				logs.append_array(logic.mark_views([logic.apply(u, cast_skill, t)]))  # 打完当场取画面快照（评审 v0.1 第 8 条）
 				XTianqiQiyinEffects.fu_note(logic, u, before)
 	st.depth = int(st.depth) - 1
+	return logs
+
+
+## 再放那一次在战斗记录里标明来路：「战技回响 · 招名」（T979，只影响显示）
+static func _tagged(logs: Array, tag: String) -> Array:
+	if not logs.is_empty() and str(logs[0].get("type", "")) == "action":
+		logs[0]["tag"] = tag
 	return logs
 
 

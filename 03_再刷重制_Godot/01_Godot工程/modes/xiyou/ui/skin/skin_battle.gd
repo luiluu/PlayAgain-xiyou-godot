@@ -309,7 +309,7 @@ static func target_hint(scene: XBattleScene, b, skill: Dictionary, group: Array)
 	if group.size() > 1:
 		sub = "%s · %d 个" % [scope, group.size()] if scope != "" else "%d 个" % group.size()
 	scene.ui.move_child(hint, -1)
-	hint.show_for(name, sub, scene._origin + s.position, s.height(), b is XEnemy)
+	hint.show_for(name, sub, scene._origin + s.position + Vector2(s.body_center_x(), 0.0), s.height(), b is XEnemy)
 
 
 ## ---- 2B：右侧队伍条、行动顺序、首领血弧与状态、我方状态详情 ----

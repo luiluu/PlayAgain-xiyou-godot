@@ -1,16 +1,17 @@
 extends Node
-## 天启篇四骑士 18 动作像素战斗图集接入专项（T967，XTianqiHorsemenArt，content/tianqi/horsemen/）。
-## 一、素材与分流：四骑士 5 张 1728×1152 图集＋混子盾之真身 512×512 存在；旧单张拆件已清理；XDB.img_path 与预载正确。
-## 二、外观与 54 格切割：appearances.json 四骑士均 mv_sheet、192×192×54 格逐格精准、朝右不翻转、最近邻 1:1 像素、可见高对齐。
-## 三、动作系统：SKILL_MOTIONS 覆盖全部 18 招；近身／投射／施法／技能／防御／道具／受击／回避／濒死／异常／睡眠／倒地播对，dead 停末帧。
-## 四、全模式同图与阶段特效：本体／影子／生存战／证道同图、援军与小弟仍占位；做题家一二阶藏法宝层、三阶显且同帧同步并垫在身下、留阶段替换位；
-##     混子 1 阶无盾、2 阶开盾、碎盾隐、恢复嘲讽重现、倒地隐；关开关 ENABLED=false 全部回退借壳。
-## 五、实机战场合一与西游零改动：XBattleScene 内缩放恒 1.0（solo 与非 solo 一致）、高度光标对齐；西游档普通敌人零变动；选线立绘可读。
+## 天启篇四骑士与混子三小弟 18 动作像素战斗图集接入专项（T967／T999，XTianqiHorsemenArt，content/tianqi/horsemen/）。
+## 一、素材与分流：四骑士 8 张 1728×1152（含做题家一二阶身体层与二阶法宝层）＋混子三小弟 3 张 1152×768＋混子盾 512×512 存在；旧拆件已清理；预载齐全。
+## 二、外观与 54 格切割：appearances.json 四骑士（含做题家 1/2/3 阶）与混子三小弟均 mv_sheet、192/128 格逐格精准、朝右、最近邻 1:1、可见高对齐。
+## 三、动作系统：四骑士 18 招＋混子三小弟 3 招（拍板砖 swing／打喷嚏 spell／起哄 skill）经真实演出全部播对，受击／濒死／异常／睡眠／倒地停末帧与重混复活恢复待机。
+## 四、阶段与全模式：35 层影子与开场生存战做题家固定一阶；36 层本体战 1→2→3 阶身体与对应法宝层同帧原子切换、物理帧换格零错帧；Boss 血条与行动条头像同步切换；混子盾与三小弟独立接入；ENABLED=false 全部回退占位。
+## 五、实机布局、同种子无感与西游零改动：1:1 尺寸、小弟比骑士矮、名牌血条影子点选互不遮挡；换图开关开／关同种子四条线战斗结果逐项一致；西游档零变动。
 
 var results: Array = []
 const DIR := "res://content/tianqi/horsemen/"
-const SHEET_SIZE := Vector2(1728, 1152)
+const KNIGHT_SHEET := Vector2(1728, 1152)
+const MINION_SHEET := Vector2(1152, 768)
 const CELL := 192.0
+const MINION_CELL := 128.0
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 
 
@@ -88,6 +89,7 @@ func _run() -> void:
 	await _battle_scene_scale_and_height()
 	await _boss_bar_faces()
 	await _shifted_sheet()
+	_same_battle_result_with_or_without_art()
 	await _xiyou_untouched()
 	_portraits()
 	XTianqiHorsemenArt.ENABLED = true
@@ -102,26 +104,46 @@ func _run() -> void:
 # ---- 一、素材、旧图清理、XDB 分流与预载 ----
 
 func _files_and_preload() -> void:
-	for name in [XTianqiHorsemenArt.DEATH, XTianqiHorsemenArt.WAR, XTianqiHorsemenArt.FAMINE,
-			XTianqiHorsemenArt.FAMINE_TREASURES, XTianqiHorsemenArt.PLAGUE]:
+	for name in [XTianqiHorsemenArt.DEATH, XTianqiHorsemenArt.WAR,
+			XTianqiHorsemenArt.FAMINE_P1, XTianqiHorsemenArt.FAMINE_P2, XTianqiHorsemenArt.FAMINE_P2_TREASURES,
+			XTianqiHorsemenArt.FAMINE, XTianqiHorsemenArt.FAMINE_TREASURES, XTianqiHorsemenArt.PLAGUE]:
 		var sz := _size(DIR + name + ".png")
-		_check("size_" + name, sz == SHEET_SIZE, sz)
+		_check("size_" + name, sz == KNIGHT_SHEET, sz)
+		_check("img_path_" + name, XDB.img_path("sv_enemies", name).ends_with(name + ".png"))
+	for name in [XTianqiHorsemenArt.PLAGUE_BRICK, XTianqiHorsemenArt.PLAGUE_SNEEZE, XTianqiHorsemenArt.PLAGUE_HORN]:
+		var sz := _size(DIR + name + ".png")
+		_check("size_" + name, sz == MINION_SHEET, sz)
 		_check("img_path_" + name, XDB.img_path("sv_enemies", name).ends_with(name + ".png"))
 	_check("size_Plague_shield", _size(DIR + XTianqiHorsemenArt.PLAGUE_SHIELD + ".png") == Vector2(512, 512),
 		_size(DIR + XTianqiHorsemenArt.PLAGUE_SHIELD + ".png"))
-	# 旧单张拆件已彻底清理
 	for old_part in ["Tianqi_Horsemen_Famine_sword.png", "Tianqi_Horsemen_Famine_dagger.png", "Tianqi_Horsemen_Famine_book.png"]:
 		_check("obsolete_removed_" + old_part, not ResourceLoader.exists(DIR + old_part))
 	_check("img_path_unknown", XDB.img_path("sv_enemies", "Tianqi_Horsemen_Nope") == "" and XTianqiHorsemenArt.battler_path("Other") == "")
-	# 预载缓存检查
 	for line in XTianqiHorsemen.LINES:
 		XTianqiHorsemenArt.preload_line(line)
 		var paths := XTianqiHorsemenArt.preload_paths(line)
-		var all_kept := not paths.is_empty() and paths.all(func(p): return XAppearance._kept.has(str(p)))
-		_check("preload_" + line, all_kept, paths)
+		var want_n := 5 if line in ["famine", "plague"] else 1
+		var all_kept := paths.size() == want_n and paths.all(func(p): return XAppearance._kept.has(str(p)))
+		_check("preload_" + line, all_kept, [paths.size(), want_n, paths])
 
 
-# ---- 二、外观登记与 54 格切割 ----
+# ---- 二、外观登记与 54 格切割（骑士 192 格 + 做题家 1/2/3 阶 + 混子三小弟 128 格） ----
+
+func _check_54_cells(look: XAppearance, cell_sz: float, tag: String) -> void:
+	var bad_cells := []
+	for i in range(XAppearance.MOTIONS.size()):
+		var m: String = XAppearance.MOTIONS[i]
+		var base_col := floori(i / 6.0) * 3
+		var row := i % 6
+		for p in range(3):
+			var fr := look.frame(m, p)
+			var want := Rect2((base_col + p) * cell_sz, row * cell_sz, cell_sz, cell_sz)
+			if fr.is_empty() or fr.get("rect", Rect2()) != want:
+				bad_cells.append([m, p, fr.get("rect", Rect2()), want])
+	_check("cells_54_" + tag, bad_cells.is_empty(), bad_cells.slice(0, 4))
+	_check("dead_hold_" + tag, look.frame_count("dead") == 3 and not look.is_loop("dead"),
+		[look.frame_count("dead"), look.is_loop("dead")])
+
 
 func _appearances_54_cells() -> void:
 	for line in XTianqiHorsemen.LINES:
@@ -138,22 +160,32 @@ func _appearances_54_cells() -> void:
 			and look.visible_size.y >= 140.0 and look.visible_size.y <= CELL
 			and look.dead_size.x > look.visible_size.x * 1.35,
 			[look.kind, look.sideview, look.facing_right, look.native_pixels, look.hold_dead, look.cell, look.visible_size, look.dead_size])
-		# 核对 18 动作 × 3 帧 = 54 格坐标完全正确
-		var bad_cells := []
-		for i in range(XAppearance.MOTIONS.size()):
-			var m: String = XAppearance.MOTIONS[i]
-			var base_col := floori(i / 6.0) * 3
-			var row := i % 6
-			for p in range(3):
-				var fr := look.frame(m, p)
-				var want := Rect2((base_col + p) * CELL, row * CELL, CELL, CELL)
-				if fr.is_empty() or fr.get("rect", Rect2()) != want:
-					bad_cells.append([m, p, fr.get("rect", Rect2()), want])
-		_check("cells_54_" + line, bad_cells.is_empty(), bad_cells.slice(0, 4))
-		# dead 为单向 3 帧不循环
-		_check("dead_hold_" + line, look.frame_count("dead") == 3 and not look.is_loop("dead"),
-			[look.frame_count("dead"), look.is_loop("dead")])
+		_check_54_cells(look, CELL, line)
 		lg.end_battle(0)
+	# 做题家二阶、三阶身体层独立检查
+	for bn in [XTianqiHorsemenArt.FAMINE_P2, XTianqiHorsemenArt.FAMINE]:
+		var flook := XAppearance.for_image("sv_enemies/" + bn)
+		_check("app_flags_" + bn, flook.sideview and flook.facing_right and flook.native_pixels
+			and flook.hold_dead and flook.cell == Vector2(CELL, CELL) and flook.visible_size.y >= 150.0,
+			[flook.cell, flook.visible_size])
+		_check_54_cells(flook, CELL, bn)
+	# 混子三个小弟：128×128×54 格，比骑士矮
+	var spg := _tianqi_state("plague")
+	XTianqiHorsemen.prepare("plague", spg)
+	var lg_p := XBattleLogic.new()
+	lg_p.setup(0, spg)
+	var kn_h := XAppearance.for_battler(lg_p.enemies[0]).visible_size.y
+	for i in range(3):
+		var m: XEnemy = lg_p.enemies[i + 1]
+		var mkey: String = ["A", "B", "C"][i]
+		var mlook := XAppearance.for_battler(m)
+		_check("app_minion_" + mkey, mlook.kind == "frames" and mlook.sideview and mlook.facing_right
+			and mlook.native_pixels and mlook.hold_dead and mlook.cell == Vector2(MINION_CELL, MINION_CELL)
+			and is_equal_approx(mlook.scale, 1.0)
+			and mlook.visible_size.y >= 65.0 and mlook.visible_size.y < kn_h * 0.75,
+			[mlook.cell, mlook.visible_size, kn_h])
+		_check_54_cells(mlook, MINION_CELL, "minion_" + mkey)
+	lg_p.end_battle(0)
 
 
 # ---- 三、招式映射与全动作播放 ----
@@ -178,7 +210,6 @@ func _sprite_motions() -> void:
 	_check("ground_shadow_standing", gsh != null and gsh.visible and stand_rx >= 36.0 and stand_rx <= 90.0,
 		[gsh != null, gsh.visible if gsh else false, stand_rx])
 	_check("sprite_no_breathing_meta", not XSvEnemy.breathing(kn).on)
-	# 非循环出手动作（swing）播 3 帧后自动回到待机 walk
 	sp.set_motion("swing")
 	_check("motion_swing_rect0", body.region_rect == Rect2(3 * CELL, 1 * CELL, CELL, CELL), body.region_rect)
 	for _i in range(XBattlerSprite.MOTION_SPEED):
@@ -188,35 +219,29 @@ func _sprite_motions() -> void:
 		sp.motion_tick()
 	_check("motion_swing_returns_walk", sp.motion == "walk", sp.motion)
 
-	# 受击 damage 播完回待机
 	sp.set_motion("damage")
 	_check("motion_damage_rect0", body.region_rect == Rect2(0, 4 * CELL, CELL, CELL), body.region_rect)
 	for _i in range(3 * XBattlerSprite.MOTION_SPEED):
 		sp.motion_tick()
 	_check("motion_damage_returns_walk", sp.motion == "walk", sp.motion)
 
-	# 濒死（HP < 25%）
 	sp.view = {"hp": 100.0, "mhp": 1000.0, "dead": false, "guarding": false, "state_motion": 0}
 	sp.refresh_idle()
 	_check("idle_dying", sp.motion == "dying" and body.region_rect == Rect2(6 * CELL, 2 * CELL, CELL, CELL), [sp.motion, body.region_rect])
 
-	# 防御（优先于濒死）
 	sp.view.guarding = true
 	sp.refresh_idle()
 	_check("idle_guard", sp.motion == "guard" and body.region_rect == Rect2(0, 3 * CELL, CELL, CELL), [sp.motion, body.region_rect])
 
-	# 异常（state_motion == 1）
 	sp.view.guarding = false
 	sp.view.state_motion = 1
 	sp.refresh_idle()
 	_check("idle_abnormal", sp.motion == "abnormal" and body.region_rect == Rect2(6 * CELL, 3 * CELL, CELL, CELL), [sp.motion, body.region_rect])
 
-	# 睡眠（state_motion == 2）
 	sp.view.state_motion = 2
 	sp.refresh_idle()
 	_check("idle_sleep", sp.motion == "sleep" and body.region_rect == Rect2(6 * CELL, 4 * CELL, CELL, CELL), [sp.motion, body.region_rect])
 
-	# 倒地：播完 3 帧停在末帧（第 2 帧），collapse 不隐身碎裂
 	sp.view.dead = true
 	sp.view.state_motion = 3
 	sp.refresh_idle()
@@ -249,7 +274,6 @@ func _played_actions() -> void:
 	var death := XTianqiHorsemen.knight("death")
 	var war := XTianqiHorsemen.knight("war")
 	var famine := XTianqiHorsemen.knight("famine")
-	# [回合、触发条件、出招键、应播动作]。主招由 decide 选，追加只允许由 act 结算产生。
 	var cases := [
 		["death", "body", [
 			[1, {}, "red", ["chant", "thrust"]],
@@ -291,10 +315,37 @@ func _played_actions() -> void:
 			await _observe_action(sc, kn, lg.act(kn, pick[0], pick[1]), row[2], row[3])
 		sc.queue_free()
 		await get_tree().process_frame
+	# 混子三小弟的招式动作演出（板砖 swing、喷嚏 spell、喇叭 skill）+ 受击 damage + 倒地与重混复活
+	var scp := _battle("plague", "body")
+	var lgp := scp.logic
+	var fp := XTianqiHorsemen.fight(lgp)
+	var minion_cases := [
+		[1, "minion_brick", ["swing"]],
+		[2, "minion_sneeze", ["spell"]],
+		[3, "minion_cheer", ["skill"]],
+	]
+	for row in minion_cases:
+		var me: XEnemy = lgp.enemies[row[0]]
+		XTianqiHorsemen._summon(lgp, fp, me)
+		scp._set_enemy_shown(me)
+		scp.sprites[me].appeared = true
+		var pick := lgp.decide(me)
+		await _observe_action(scp, me, lgp.act(me, pick[0], pick[1]), row[1], row[2])
+	# 小弟受击走 damage、倒地停末帧、重混 appear 恢复 walk 待机
+	var ma: XEnemy = lgp.enemies[1]
+	var msp: XBattlerSprite = scp.sprites[ma]
+	scp._perform_damage(ma)
+	_check("minion_damage_motion", msp.motion == "damage", msp.motion)
+	await msp.collapse()
+	_check("minion_dead_hold", msp.motion == "dead" and not msp.appeared, [msp.motion, msp.appeared])
+	msp.appear()
+	_check("minion_respawn_returns_walk", msp.motion == "walk" and msp.appeared, [msp.motion, msp.appeared])
+	scp.queue_free()
+	await get_tree().process_frame
 
 
-func _observe_action(sc: SceneProbe, kn: XEnemy, logs: Array, key: String, expected: Array) -> void:
-	var sp: XBattlerSprite = sc.sprites[kn]
+func _observe_action(sc: SceneProbe, u: XEnemy, logs: Array, key: String, expected: Array) -> void:
+	var sp: XBattlerSprite = sc.sprites[u]
 	var body := sp.sprite as Sprite2D
 	var observed := []
 	var cells := {}
@@ -307,8 +358,8 @@ func _observe_action(sc: SceneProbe, kn: XEnemy, logs: Array, key: String, expec
 		if not cells.has(m):
 			cells[m] = {}
 		cells[m][body.region_rect] = true
-	var actions := logs.filter(func(log): return log.type == "action" and log.user == kn)
-	var follow_hits := logs.filter(func(log): return log.type == "hit" and log.user == kn and log.skill.get("tianqi_horseman") == "follow")
+	var actions := logs.filter(func(log): return log.type == "action" and log.user == u)
+	var follow_hits := logs.filter(func(log): return log.type == "hit" and log.user == u and log.skill.get("tianqi_horseman") == "follow")
 	sc.follow_hit_motions.clear()
 	get_tree().physics_frame.connect(sample)
 	await sc._play(logs)
@@ -325,41 +376,55 @@ func _observe_action(sc: SceneProbe, kn: XEnemy, logs: Array, key: String, expec
 		[actions.map(func(log): return log.skill.tianqi_horseman), observed, cells, sc.follow_hit_motions.duplicate(), sp.motion])
 
 
-# ---- 四、全模式同图、做题家双层同步与替换位、混子盾之真身、开关回退 ----
+# ---- 四、全模式同图、做题家一二三阶双层原子切换、混子盾与三小弟、开关回退 ----
 
 func _horsemen_wiring_and_modes() -> void:
 	var shell_id := int(XTianqiHorsemen.data().shell_enemy.knight)
 	var shell_name := str(XDB.rec("Enemies", shell_id).battlerName)
+	var add_shell_id := int(XTianqiHorsemen.data().shell_enemy.add)
+	var add_shell_name := str(XDB.rec("Enemies", add_shell_id).battlerName)
 
-	# 1. 四骑士在 body／shadow／survival／zhengdao 下全走同一套新图
+	# 1. 四骑士在 body／shadow／survival／zhengdao 下开场均为一阶新图（做题家影子与生存战固定一阶、无法宝层）
 	for line in XTianqiHorsemen.LINES:
-		var want := XTianqiHorsemenArt.battler_name_for(line)
+		var want := XTianqiHorsemenArt.battler_name_for(line, 1)
 		for pair in [["body", "jianxian"], ["shadow", "jianxian"], ["survival", "jianxian"], ["body", "zhengdao"]]:
 			var st := _tianqi_state(line, pair[1])
 			XTianqiHorsemen.prepare(line, st, pair[0])
 			var lg := XBattleLogic.new()
 			lg.setup(0, st)
 			var kn: XEnemy = lg.enemies[0]
+			var ok_famine := true
+			if line == "famine" and pair[0] != "body":
+				# 35 层影子与生存战：即便强加资历也不切阶、不显法宝层
+				XTianqiHorsemen.fight(lg).seniority = 15
+				XTianqiHorsemen._check_phase(lg, XTianqiHorsemen.fight(lg))
+				ok_famine = int(kn.get_meta(XTianqiHorsemenArt.META_PHASE, 0)) == 1 \
+					and not bool(kn.get_meta(XTianqiHorsemenArt.META_FAMINE_PARTS, true)) \
+					and str(kn.horseman.rec.battlerName) == XTianqiHorsemenArt.FAMINE_P1
 			_check("mode_%s_%s_%s" % [line, pair[0], pair[1]],
-				str(kn.horseman.rec.battlerName) == want and XTianqiHorsemenArt.is_animated_knight(kn),
-				kn.horseman.rec.battlerName)
+				str(kn.horseman.rec.battlerName) == want and XTianqiHorsemenArt.is_animated_knight(kn) and ok_famine,
+				[kn.horseman.rec.battlerName, ok_famine])
 			lg.end_battle(0)
 
-	# 2. 战争援军与混子小弟仍用占位，不走骑士动作
+	# 2. 战争援军仍用占位，不走骑士动作
 	var sw := _tianqi_state("war")
 	XTianqiHorsemen.prepare("war", sw)
 	var lg_w := XBattleLogic.new()
 	lg_w.setup(0, sw)
 	var add_w: XEnemy = lg_w.enemies[1]
 	_check("war_add_placeholder", str(add_w.horseman.rec.battlerName) != XTianqiHorsemenArt.WAR
-		and not XTianqiHorsemenArt.is_animated_knight(add_w)
+		and not XTianqiHorsemenArt.is_animated_battler(add_w)
 		and XTianqiHorsemenArt.action_motion(add_w, {"tianqi_horseman": "add_attack"}) == "")
 	lg_w.end_battle(0)
 
-	# 3. 饥荒做题家：一二阶只显身体层，三阶显法宝层（垫在身体层后、最近邻、同帧同步）；预留阶段替换位
-	_check("famine_stage_slot", XTianqiHorsemenArt.famine_battler_for_phase(1) == XTianqiHorsemenArt.FAMINE
-		and XTianqiHorsemenArt.famine_battler_for_phase(2) == XTianqiHorsemenArt.FAMINE
-		and XTianqiHorsemenArt.famine_battler_for_phase(3) == XTianqiHorsemenArt.FAMINE)
+	# 3. 饥荒做题家：1 阶布袍无法宝 → 2 阶身体＋二阶短剑法宝层同帧换 → 3 阶身体＋三法宝层同帧换＋物理帧切格零错帧
+	_check("famine_stage_slot",
+		XTianqiHorsemenArt.famine_battler_for_phase(1) == XTianqiHorsemenArt.FAMINE_P1
+		and XTianqiHorsemenArt.famine_battler_for_phase(2) == XTianqiHorsemenArt.FAMINE_P2
+		and XTianqiHorsemenArt.famine_battler_for_phase(3) == XTianqiHorsemenArt.FAMINE
+		and XTianqiHorsemenArt.famine_treasures_for_phase(1) == ""
+		and XTianqiHorsemenArt.famine_treasures_for_phase(2) == XTianqiHorsemenArt.FAMINE_P2_TREASURES
+		and XTianqiHorsemenArt.famine_treasures_for_phase(3) == XTianqiHorsemenArt.FAMINE_TREASURES)
 	var sf := _tianqi_state("famine")
 	XTianqiHorsemen.prepare("famine", sf)
 	var lg_f := XBattleLogic.new()
@@ -369,36 +434,69 @@ func _horsemen_wiring_and_modes() -> void:
 	await get_tree().process_frame
 	var body_f := sp_f.sprite as Sprite2D
 	var layer := body_f.get_node_or_null("horsemen_famine_treasures") as Sprite2D
-	_check("famine_p1_treasures_hidden", layer != null and not layer.visible and layer.show_behind_parent)
-	# 升到 2 阶（资历 5）：仍隐藏法宝层
+	_check("famine_p1_body_no_treasures", body_f.texture.resource_path.ends_with(XTianqiHorsemenArt.FAMINE_P1 + ".png")
+		and layer != null and not layer.visible and layer.show_behind_parent)
+
+	# 升到 2 阶（资历 5）：同帧切换身体到 p2 且显出 p2_treasures，保留当前动作帧不闪不错帧
+	sp_f.set_motion("swing")
+	for _i in range(XBattlerSprite.MOTION_SPEED):
+		sp_f.motion_tick()
+	var frame_before_p2 := sp_f._frame
 	XTianqiHorsemen.fight(lg_f).seniority = 5
 	XTianqiHorsemen.after_action(lg_f, lg_f.actors[0])
-	await get_tree().process_frame
-	_check("famine_p2_treasures_hidden", int(XTianqiHorsemen.fight(lg_f).phase) == 2 and not layer.visible)
-	# 升到 3 阶悟道（资历 10）：显现法宝层并与身体层逐格同步
+	XTianqiHorsemenArt.update_sprite(sp_f)  # 单次同步即刻原子生效，不靠跨帧
+	_check("famine_p2_atomic_swap", int(XTianqiHorsemen.fight(lg_f).phase) == 2
+		and body_f.texture.resource_path.ends_with(XTianqiHorsemenArt.FAMINE_P2 + ".png")
+		and layer.visible and layer.texture != null
+		and layer.texture.resource_path.ends_with(XTianqiHorsemenArt.FAMINE_P2_TREASURES + ".png")
+		and layer.region_rect == body_f.region_rect and layer.offset == body_f.offset
+		and sp_f.motion == "swing" and sp_f._frame == frame_before_p2,
+		[body_f.texture.resource_path, layer.visible, layer.texture.resource_path if layer.texture else "", layer.region_rect, body_f.region_rect])
+	# 物理帧切格后立即（未进 _process）法宝层就已同步到新格，零错帧
+	for _i in range(XBattlerSprite.MOTION_SPEED):
+		sp_f.motion_tick()
+	_check("famine_p2_sync_frame_immediate", layer.region_rect == body_f.region_rect
+		and layer.region_rect == Rect2(5 * CELL, 1 * CELL, CELL, CELL),
+		[layer.region_rect, body_f.region_rect])
+
+	# 升到 3 阶悟道（资历 10）：同帧切换到三阶身体＋三法宝层
 	XTianqiHorsemen.fight(lg_f).seniority = 10
 	XTianqiHorsemen.after_action(lg_f, lg_f.actors[0])
 	sp_f.set_motion("skill")
 	for _i in range(XBattlerSprite.MOTION_SPEED):
 		sp_f.motion_tick()
-	await get_tree().process_frame
-	_check("famine_p3_treasures_synced", layer.visible and layer.texture != null
+	XTianqiHorsemenArt.update_sprite(sp_f)
+	_check("famine_p3_atomic_swap", body_f.texture.resource_path.ends_with(XTianqiHorsemenArt.FAMINE + ".png")
+		and layer.visible and layer.texture != null
+		and layer.texture.resource_path.ends_with(XTianqiHorsemenArt.FAMINE_TREASURES + ".png")
 		and layer.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
 		and layer.region_rect == body_f.region_rect and layer.offset == body_f.offset
 		and layer.region_rect == Rect2(4 * CELL, 3 * CELL, CELL, CELL),
-		[layer.visible, layer.region_rect, body_f.region_rect])
+		[body_f.texture.resource_path, layer.visible, layer.texture.resource_path if layer.texture else "", layer.region_rect, body_f.region_rect])
 	sp_f.queue_free()
 	lg_f.end_battle(0)
 
-	# 4. 瘟疫混子：本体新图、小弟占位；1 阶无盾、2 阶开盾、碎盾隐、恢复嘲讽重现、倒地隐
+	# 4. 瘟疫混子与三个小弟：本体＋三小弟全用新图；1 阶无盾、2 阶开盾、碎盾隐、恢复嘲讽重现、倒地隐；小弟无盾、保留小血条
 	var spg := _tianqi_state("plague")
 	XTianqiHorsemen.prepare("plague", spg)
 	var lg_p := XBattleLogic.new()
 	lg_p.setup(0, spg)
 	var kn_p: XEnemy = lg_p.enemies[0]
-	var min_p: XEnemy = lg_p.enemies[1]
-	_check("plague_new_art_minion_shell", str(kn_p.horseman.rec.battlerName) == XTianqiHorsemenArt.PLAGUE
-		and not XTianqiHorsemenArt.is_animated_knight(min_p))
+	var want_minions: Array[String] = [XTianqiHorsemenArt.PLAGUE_BRICK, XTianqiHorsemenArt.PLAGUE_SNEEZE, XTianqiHorsemenArt.PLAGUE_HORN]
+	var got_minions := []
+	var minions_ok := true
+	for i in range(3):
+		var mi: XEnemy = lg_p.enemies[i + 1]
+		got_minions.append(str(mi.horseman.rec.battlerName))
+		mi.hidden = false
+		minions_ok = minions_ok and str(mi.horseman.rec.battlerName) == want_minions[i] \
+			and XTianqiHorsemenArt.is_animated_minion(mi) \
+			and XTianqiHorsemenArt.is_animated_battler(mi) \
+			and not XTianqiHorsemenArt.is_animated_knight(mi) \
+			and XBossHpBar.small_gauge_visible(mi)
+		mi.hidden = true
+	_check("plague_new_art_and_minions", str(kn_p.horseman.rec.battlerName) == XTianqiHorsemenArt.PLAGUE and minions_ok,
+		[kn_p.horseman.rec.battlerName, got_minions])
 	var sp_p := _make_sprite(kn_p)
 	await get_tree().process_frame
 	var sh1 := sp_p.get_node_or_null("horsemen_plague_shield") as Sprite2D
@@ -427,7 +525,7 @@ func _horsemen_wiring_and_modes() -> void:
 	sp_p.queue_free()
 	lg_p.end_battle(0)
 
-	# 5. 回退开关 ENABLED = false：四骑士全回退借壳且无动画／特效
+	# 5. 回退开关 ENABLED = false：四骑士与混子三小弟全回退占位壳
 	XTianqiHorsemenArt.ENABLED = false
 	for line in XTianqiHorsemen.LINES:
 		var s_off := _tianqi_state(line)
@@ -435,17 +533,23 @@ func _horsemen_wiring_and_modes() -> void:
 		var lg_off := XBattleLogic.new()
 		lg_off.setup(0, s_off)
 		var kn_off: XEnemy = lg_off.enemies[0]
+		var extra_ok := true
+		if line == "plague":
+			var m0: XEnemy = lg_off.enemies[1]
+			extra_ok = str(m0.horseman.rec.battlerName) == add_shell_name \
+				and not XTianqiHorsemenArt.is_animated_battler(m0) \
+				and XTianqiHorsemenArt.action_motion(m0, {"tianqi_horseman": "minion_brick"}) == ""
 		_check("switch_off_" + line, str(kn_off.horseman.rec.battlerName) == shell_name
-			and not XTianqiHorsemenArt.is_animated_knight(kn_off)
-			and XTianqiHorsemenArt.action_motion(kn_off, {"tianqi_horseman": "bash"}) == "")
+			and not XTianqiHorsemenArt.is_animated_battler(kn_off)
+			and XTianqiHorsemenArt.action_motion(kn_off, {"tianqi_horseman": "bash"}) == "" and extra_ok)
 		lg_off.end_battle(0)
 	XTianqiHorsemenArt.ENABLED = true
 
 
-# ---- 五、实机 XBattleScene 尺寸（solo 与非 solo 一致）、高度与光标对齐 ----
+# ---- 五、实机 XBattleScene 尺寸（1:1 原尺寸）、名牌血条影子与点选 ----
 
 func _battle_scene_scale_and_height() -> void:
-	for line in ["death", "war"]:  # death 为 solo=true，war 为 solo=false
+	for line in ["death", "war", "plague"]:
 		var s := _tianqi_state(line)
 		XTianqiHorsemen.prepare(line, s, "body")
 		var sc := XBattleScene.new()
@@ -460,41 +564,91 @@ func _battle_scene_scale_and_height() -> void:
 			and is_equal_approx(body.offset.y, -CELL / 2.0)
 			and (sp.cursor == null or is_equal_approx(sp.cursor.position.y, -sp.height())),
 			[sp.body_scale, body.offset.y, sp.height(), sp.cursor.position.y if sp.cursor else 0.0])
-		# 名牌位于脚底以下，不压脚和鞋
 		await get_tree().process_frame
 		var gbox: Control = sc.gauges[kn].box
 		_check("nameplate_below_feet_" + line, XTianqiHorsemenArt.nameplate_drop(kn) > 27.0
 			and gbox.position.y > sp.position.y,
 			[gbox.position.y, sp.position.y, XTianqiHorsemenArt.nameplate_drop(kn)])
+		if line == "plague":
+			var f := XTianqiHorsemen.fight(sc.logic)
+			for i in range(3):
+				XTianqiHorsemen._summon(sc.logic, f, f.adds[i])
+				sc._set_enemy_shown(f.adds[i])
+			await get_tree().process_frame
+			var scale_ok := true
+			var layout_ok := true
+			for i in range(3):
+				var m: XEnemy = f.adds[i]
+				var msp: XBattlerSprite = sc.sprites[m]
+				var mg: Control = sc.gauges[m].box
+				scale_ok = scale_ok and is_equal_approx(msp.body_scale, 1.0) and msp.height() < sp.height()
+				var name_top := mg.position.y + 4.0
+				var hp_bot := mg.position.y + XTianqiHorsemenArt.MINION_HP_TOP + XSkinEnemyHp.H + 1.0
+				var gsh := msp.get_node_or_null("horsemen_ground_shadow") as XTianqiHorsemenArt.GroundShadow
+				layout_ok = layout_ok and name_top >= msp.position.y and hp_bot <= 640.0 \
+					and gsh != null and gsh.visible and gsh.rx >= 22.0 and gsh.rx <= 50.0
+				if i < 2:
+					var next_sp: XBattlerSprite = sc.sprites[f.adds[i + 1]]
+					layout_ok = layout_ok and hp_bot <= next_sp.position.y - next_sp.height() + 1.0
+			_check("plague_minions_1x_and_shorter", scale_ok)
+			_check("plague_minions_no_overlap_ui", layout_ok)
 		sc.queue_free()
 		await get_tree().process_frame
 
 
-# ---- 血条头像：四骑士都取自本人图集，做题家换阶段不闪回旧脸 ----
+# ---- 血条与行动条头像：四骑士与混子三小弟均取自本人图集，做题家换阶段同步换头 ----
 
 func _boss_bar_faces() -> void:
 	for line in XTianqiHorsemen.LINES:
 		var sc := _battle(line)
 		var kn: XEnemy = sc.logic.enemies[0]
-		var expected := XTianqiHorsemenArt.battler_name_for(line) + ".png"
+		var expected := XTianqiHorsemenArt.battler_name_for(line, 1) + ".png"
 		var head := sc.boss_hp._face_tex as AtlasTexture
 		_check("boss_face_own_" + line, head != null and head.atlas.resource_path.ends_with(expected)
-			and _covers_head(head.atlas, head.region), head.region if head else Rect2())
-		_check_otb_face(kn, head, line)
+			and _covers_head(head.atlas, head.region, CELL), head.region if head else Rect2())
+		_check_otb_face(kn, head, line, CELL)
 		if line == "famine":
+			var otb_icon := XOTBBar.Icon.new(kn)
+			add_child(otb_icon)
+			# 切二阶 → Boss 血条头像与 OTB 头像同步换成 p2
+			XTianqiHorsemen.fight(sc.logic).seniority = 5
+			await sc._play(sc.logic.act(sc.logic.actors[0], XDB.rec("Skills", XBattleLogic.GUARD_SKILL), null))
+			await get_tree().physics_frame
+			await get_tree().process_frame
+			head = sc.boss_hp._face_tex as AtlasTexture
+			var exp2 := XTianqiHorsemenArt.FAMINE_P2 + ".png"
+			_check("boss_face_after_phase2", int(XTianqiHorsemen.fight(sc.logic).phase) == 2
+				and head != null and head.atlas.resource_path.ends_with(exp2)
+				and _covers_head(head.atlas, head.region, CELL)
+				and otb_icon.face.texture.resource_path.ends_with(exp2),
+				[head.atlas.resource_path if head else "", otb_icon.face.texture.resource_path if otb_icon.face.texture else ""])
+			# 切三阶 → Boss 血条头像与 OTB 头像同步换成三阶
 			XTianqiHorsemen.fight(sc.logic).seniority = 10
 			await sc._play(sc.logic.act(sc.logic.actors[0], XDB.rec("Skills", XBattleLogic.GUARD_SKILL), null))
 			await get_tree().physics_frame
+			await get_tree().process_frame
 			head = sc.boss_hp._face_tex as AtlasTexture
-			_check("boss_face_after_phase", int(XTianqiHorsemen.fight(sc.logic).phase) == 3
-				and head != null and head.atlas.resource_path.ends_with(expected)
-				and _covers_head(head.atlas, head.region), head.region if head else Rect2())
+			var exp3 := XTianqiHorsemenArt.FAMINE + ".png"
+			_check("boss_face_after_phase3", int(XTianqiHorsemen.fight(sc.logic).phase) == 3
+				and head != null and head.atlas.resource_path.ends_with(exp3)
+				and _covers_head(head.atlas, head.region, CELL)
+				and otb_icon.face.texture.resource_path.ends_with(exp3),
+				[head.atlas.resource_path if head else "", otb_icon.face.texture.resource_path if otb_icon.face.texture else ""])
+			otb_icon.queue_free()
+		elif line == "plague":
+			# 混子三小弟行动条头像也取自各自 128 格图集头部
+			for i in range(3):
+				var mi: XEnemy = sc.logic.enemies[i + 1]
+				var mic := XOTBBar.Icon.new(mi)
+				_check("otb_minion_face_" + str(i), mic.head_rect.has_area()
+					and _covers_head(mic.face.texture, mic.head_rect, MINION_CELL), mic.head_rect)
+				mic.free()
 		sc.queue_free()
 		await get_tree().process_frame
 
 
-func _covers_head(tex: Texture2D, region: Rect2) -> bool:
-	var cell := Rect2i(0, 0, int(CELL), int(CELL))
+func _covers_head(tex: Texture2D, region: Rect2, cell_sz := CELL) -> bool:
+	var cell := Rect2i(0, 0, int(cell_sz), int(cell_sz))
 	if not region.has_area() or not Rect2(cell).encloses(region):
 		return false
 	var idle := tex.get_image()
@@ -508,18 +662,17 @@ func _covers_head(tex: Texture2D, region: Rect2) -> bool:
 	return pixels.has_area() and region.encloses(Rect2(pixels))
 
 
-func _check_otb_face(kn: XEnemy, head: AtlasTexture, label: String) -> void:
+func _check_otb_face(kn: XEnemy, head: AtlasTexture, label: String, cell_sz := CELL) -> void:
 	var icon := XOTBBar.Icon.new(kn)
 	_check("otb_face_own_" + label, head != null and icon.face.texture == head.atlas
-		and icon.head_rect == head.region and _covers_head(icon.face.texture, icon.head_rect), icon.head_rect)
+		and icon.head_rect == head.region and _covers_head(icon.face.texture, icon.head_rect, cell_sz), icon.head_rect)
 	icon.free()
 
 
 func _shifted_sheet() -> void:
-	# 同样的 54 格，以战争图集的资源键加载合成像素。每格的头、身、脚都偏在右侧。
 	var path := DIR + XTianqiHorsemenArt.WAR + ".png"
 	var saved: Texture2D = XAppearance.kept_load(path)
-	var img := Image.create_empty(int(SHEET_SIZE.x), int(SHEET_SIZE.y), false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(int(KNIGHT_SHEET.x), int(KNIGHT_SHEET.y), false, Image.FORMAT_RGBA8)
 	var head := Rect2i(172, 101, 16, 22)
 	var body := Rect2i(166, 123, 24, 69)
 	for y in range(6):
@@ -534,8 +687,8 @@ func _shifted_sheet() -> void:
 	var sp: XBattlerSprite = sc.sprites[kn]
 	var face := sc.boss_hp._face_tex as AtlasTexture
 	_check("shifted_boss_face", face != null and face.atlas == texture and face.region.encloses(Rect2(head))
-		and _covers_head(texture, face.region), face.region if face else Rect2())
-	_check_otb_face(kn, face, "shifted")
+		and _covers_head(texture, face.region, CELL), face.region if face else Rect2())
+	_check_otb_face(kn, face, "shifted", CELL)
 	sc._target_mode = "enemy"
 	sc._target_pool = [kn]
 	sp.selected = true
@@ -548,7 +701,6 @@ func _shifted_sheet() -> void:
 	var expected := Rect2(sp.position + bounds.position - Vector2(CELL / 2.0, CELL), bounds.size)
 	var rect := XBattleScene.body_rect(sp)
 	_check("shifted_body_rect", rect.size == expected.size and rect.position.distance_to(expected.position) <= 0.5, rect)
-	# 点身体右侧的脚底，距旧中心超过点选半径。
 	_check("shifted_point_hit", sc._nearest_target(pos - Vector2(0, 1)) == kn)
 	_check("shifted_cursor", sp.cursor != null and sp.cursor.visible
 		and absf(sp.cursor.position.x - foot.x) <= 0.5 and sp.cursor.position.y == -bounds.size.y,
@@ -562,7 +714,45 @@ func _shifted_sheet() -> void:
 	XAppearance._kept[path] = saved
 
 
-# ---- 六、西游档零改动 ----
+# ---- 六、换图不影响战斗：同种子前后结果逐项一致 ----
+
+func _same_battle_result_with_or_without_art() -> void:
+	for line in XTianqiHorsemen.LINES:
+		var base := _tianqi_state(line).to_dict()
+		var runs := []
+		for art_on in [false, true]:
+			XTianqiHorsemenArt.ENABLED = art_on
+			seed(20261230)
+			var s := XState.from_dict(base.duplicate(true))
+			s.random_master = XRandomStream.hex64(20261230)
+			s.orb_seed = 7319
+			XState.current = s
+			XTianqiHorsemen.prepare(line, s)
+			var lg := XBattleLogic.new()
+			lg.setup(0, s)
+			var f := XTianqiHorsemen.fight(lg)
+			if line == "plague":
+				# 压到二阶确保混子三小弟也实际出场并出手
+				f.knight.hp = floorf(f.knight.mhp * 0.60)
+				f.knight.refresh_resources()
+			var trace := []
+			for t in 6:
+				if line == "famine" and t == 2:
+					f.seniority = 5
+				elif line == "famine" and t == 4:
+					f.seniority = 10
+				var acts := {}
+				for a in lg.actors:
+					acts[a] = [XDB.rec("Skills", 1), lg.enemies[0]]
+				var logs := lg.run_turn(acts)
+				trace.append([logs.size(), (lg.actors + lg.enemies).map(func(b): return [b.hp, b.mp, b.tp, b.state_ids.duplicate()])])
+			lg.end_battle(0)
+			runs.append(trace)
+		_check("same_seed_art_toggle_" + line, runs[0] == runs[1])
+	XTianqiHorsemenArt.ENABLED = true
+
+
+# ---- 七、西游档零改动 ----
 
 func _xiyou_untouched() -> void:
 	var s := _xiyou_state()
@@ -574,15 +764,18 @@ func _xiyou_untouched() -> void:
 	var body := sp.sprite as Sprite2D
 	_check("xiyou_no_horsemen_art", not body.has_meta("xhorsemen_art")
 		and not XTianqiHorsemenArt.is_animated_knight(e)
+		and not XTianqiHorsemenArt.is_animated_minion(e)
+		and not XTianqiHorsemenArt.is_animated_battler(e)
+		and XTianqiHorsemenArt.face_key(e) == ""
 		and XTianqiHorsemenArt.action_motion(e, {"id": 1}) == ""
 		and is_equal_approx(XTianqiHorsemenArt.nameplate_drop(e), 0.0)
+		and is_equal_approx(XTianqiHorsemenArt.minion_hp_top(e), -1.0)
 		and sp.get_node_or_null("horsemen_ground_shadow") == null
 		and body.get_node_or_null("horsemen_famine_treasures") == null
 		and not XBossHpBar.face_for(e) is AtlasTexture
 		and sp.get_node_or_null("horsemen_plague_shield") == null)
 	sp.queue_free()
 	lg.end_battle(0)
-	# 智甚变身使用另一张 192 格侧视图，行动条仍应缩放整格。
 	var transformed := XEnemy.new().setup(891, 3, 100.0)
 	var icon := XOTBBar.Icon.new(transformed)
 	_check("xiyou_192_otb_whole_cell", icon.face.region_enabled and icon.face.region_rect.size == Vector2(CELL, CELL)
@@ -590,7 +783,7 @@ func _xiyou_untouched() -> void:
 	icon.free()
 
 
-# ---- 七、选线立绘复核 ----
+# ---- 八、选线立绘复核 ----
 
 func _portraits() -> void:
 	var bad := []

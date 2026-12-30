@@ -21,6 +21,7 @@ const ANIM_NEXT_DELAY := 3         # LogAnime NextDelay 12 ÷ 4
 var scene: XBattleScene
 var user: XBattler
 var skill: Dictionary
+var tag := ""   # 回响、特效再放的来路，写在招名前面（T979）
 var entries: Array = []
 var pos := 0
 var phase := "phaseChange"
@@ -54,6 +55,7 @@ static func create(s: XBattleScene, action: Dictionary, list: Array) -> XSequenc
 	p.scene = s
 	p.user = action.user
 	p.skill = action.skill
+	p.tag = str(action.get("tag", ""))
 	p.entries = list
 	return p
 
@@ -450,7 +452,7 @@ func _log_update() -> void:
 	match m[0]:
 		"addText":
 			lines += 1
-			scene._log_action(m[1], m[2])
+			scene._log_action(m[1], m[2], tag)
 			wait_count = MESSAGE_SPEED
 		"pushBaseLine":
 			base_lines.append(lines)

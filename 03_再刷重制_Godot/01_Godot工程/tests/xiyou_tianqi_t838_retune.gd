@@ -273,7 +273,7 @@ func _breaker() -> void:
 	_check("dunfeng.cap", on == 15 and off == 25, [on, off])
 	_check("dunfeng.card", str(dun.get("description", "")).contains("上限 +15%"), dun.get("description"))
 	var zf := XTianqiBreaker.make("zhanfeng", str(XTianqiBreaker.stage_of(dun)), s)
-	_check("zhanfeng.card", str(zf.get("description", "")).contains("多打的这一下伤害减半"), zf.get("description"))
+	_check("zhanfeng.card", str(zf.get("description", "")).contains("攻击速度 +50%"), zf.get("description"))
 	s.gear.append(zf)
 	XTianqiBreaker.DUNFENG_CRIT_CAP = false
 	var n_off := XTianqiBreaker.refresh_desc(s)
@@ -281,7 +281,7 @@ func _breaker() -> void:
 	XTianqiBreaker.DUNFENG_CRIT_CAP = true
 	var n_on := XTianqiBreaker.refresh_desc(s)
 	var n_again := XTianqiBreaker.refresh_desc(s)
-	_check("breaker.refresh", n_off >= 1 and n_on >= 1 and n_again == 0 and old_desc.contains("减半") and str(zf.description).contains("减半"), [n_off, n_on, n_again])
+	_check("breaker.refresh", n_off >= 1 and n_on >= 1 and n_again == 0 and old_desc.contains("攻击速度 +50%") and str(zf.description).contains("攻击速度 +50%"), [n_off, n_on, n_again])
 	# 沉铁剑等别的破印兵器同名效果不动
 	var others := []
 	for w in XTianqiBreaker.all_weapons():
@@ -371,7 +371,7 @@ func _craft_preview() -> void:
 		h.picks = [d - 1, XTianqiBreaker.weapons_by_direction(d).find_custom(func(x): return str(x.key) == key), 1, -1, -1, -1]
 		XTianqiSecrets._run_ev54_breaker_craft(h, s, "", 0, "测试")
 		got[key] = "".join(h.asked)
-	_check("craft.preview", str(got.zhanfeng).contains("减半") and str(got.dunfeng).contains("上限 +15%") and not str(got.dunfeng).contains("上限 +25%"), got)
+	_check("craft.preview", str(got.zhanfeng).contains("攻击速度 +50%") and str(got.dunfeng).contains("上限 +15%") and not str(got.dunfeng).contains("上限 +25%"), got)
 
 
 ## P3-1：普通仓库、星级仓库里的旧说明也刷新；P3-3：切档清芙空／咩咩子缓存
@@ -390,7 +390,7 @@ func _warehouses() -> void:
 		XTianqiQiyinEffects.ZHIGE_T838 = true
 		return out
 	var fresh := func(l: Array) -> Array:
-		return [str(l[0].description).contains("减半"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各追 1 段"), str(l[3].description).contains("各追 1 段")]
+		return [str(l[0].description).contains("攻击速度 +50%"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各追 1 段"), str(l[3].description).contains("各追 1 段")]
 	var old: Array = mk.call()
 	_check("wh.old_text", fresh.call(old) == [true, false, false, false], old.map(func(x): return x.description))
 	XWarehouse.create(s, "<仓库:999>")

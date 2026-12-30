@@ -49,6 +49,7 @@ class Icon extends Node2D:
 	var base_scale := 1.0
 	var face: Sprite2D
 	var head_rect := Rect2()
+	var _face_key := ""
 	var _t := 0.0
 	## 新界面 2B：换画法（XSkinOTBBar 设，painter.call(self) 代替菱形和头像缩放）；空＝原版
 	var painter: Callable
@@ -58,26 +59,7 @@ class Icon extends Node2D:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		face = Sprite2D.new()
 		add_child(face)
-		# 头像取外观的待机第一帧（MV 侧视图左上一格；单图整张；场景外观用登记的 portrait）
-		var look := XAppearance.for_battler(b)
-		var flip := b is XEnemy and look.sideview and not look.facing_right
-		var tex := look.portrait_tex
-		if tex == null:
-			return
-		face.texture = tex
-		if XTianqiHorsemenArt.is_animated_knight(b):
-			head_rect = look.head_rect
-		var w := float(tex.get_width())
-		var h := float(tex.get_height())
-		if look.portrait_rect.has_area():
-			w = look.portrait_rect.size.x
-			h = look.portrait_rect.size.y
-			face.region_enabled = true
-			face.region_rect = look.portrait_rect
-		face.flip_h = flip
-		var larger := maxf(w, h)
-		base_scale = LH / larger if larger > LH else 1.0
-		face.scale = Vector2.ONE * base_scale
+		_refresh_face()
 		if b is XEnemy and (b as XEnemy).elite:
 			var mat := ShaderMaterial.new()
 			var sh := Shader.new()
@@ -86,10 +68,37 @@ class Icon extends Node2D:
 			mat.set_shader_parameter("hue", (b as XEnemy).elite_hue)
 			face.material = mat
 
+	func _refresh_face() -> void:
+		_face_key = XTianqiHorsemenArt.face_key(battler)
+		# 头像取外观的待机第一帧（MV 侧视图左上一格；单图整张；场景外观用登记的 portrait）
+		var look := XAppearance.for_battler(battler)
+		var flip := battler is XEnemy and look.sideview and not look.facing_right
+		var tex := look.portrait_tex
+		if tex == null:
+			return
+		face.texture = tex
+		head_rect = look.head_rect if XTianqiHorsemenArt.is_animated_battler(battler) else Rect2()
+		var w := float(tex.get_width())
+		var h := float(tex.get_height())
+		if look.portrait_rect.has_area():
+			w = look.portrait_rect.size.x
+			h = look.portrait_rect.size.y
+			face.region_enabled = true
+			face.region_rect = look.portrait_rect
+		else:
+			face.region_enabled = false
+		face.flip_h = flip
+		var larger := maxf(w, h)
+		base_scale = LH / larger if larger > LH else 1.0
+		face.scale = Vector2.ONE * base_scale
+
 	func large_scale() -> float:
 		return minf(1.0, 2.0 * base_scale)
 
 	func _process(delta: float) -> void:
+		var fk := XTianqiHorsemenArt.face_key(battler)
+		if fk != _face_key:
+			_refresh_face()
 		if painter.is_valid():
 			_t += delta
 			queue_redraw()

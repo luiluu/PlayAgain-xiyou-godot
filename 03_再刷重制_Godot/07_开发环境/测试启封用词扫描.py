@@ -49,6 +49,16 @@ class TermScanTests(unittest.TestCase):
             got = scan_gd(f'func f():\n\t{code}\n')
             self.assertIn((2, rule), got, code)
 
+    def test_t979_old_terms_only_in_tianqi_files(self):
+        for word, rule in [('攻击次数 +1', '攻击次数'), ('技能再次释放 +5%', '再释放'), ('再释放', '再释放'), ('攻速 +10%', '攻速'), ('最大法力 +5%', '最大法力')]:
+            code = f'func f():\n\tvar s := "{word}"\n'
+            self.assertIn((2, rule), scan_gd(code, 'modes/xiyou/core/tianqi_sample.gd'), word)
+            self.assertIn((2, rule), scan_gd(code, 'modes/xiyou/ui/skin/sample.gd'), word)
+            self.assertEqual([], scan_gd(code), word)  # 两档共用的脚本照原文
+            self.assertIn(('skills.1.desc', rule), scan_json({'skills': {'1': {'desc': word}}}), word)
+            self.assertEqual([], scan_json({'skills': {'1': {'note_sub': [[word, '']]}}}), word)
+        self.assertEqual([], scan_json({'skills': {'1': {'desc': '攻击速度 +100%，战技回响 +5%，再施放一次，行动速度 +3%'}}}))
+
     def test_allows_element_abnormal_and_clean_terms(self):
         ok_lines = [
             'var s := "免疫元素异常"',

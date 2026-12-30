@@ -255,9 +255,9 @@ func rescale(f: float) -> void:
 		cursor.position = Vector2(body_center_x(), _cursor_y())
 
 
-## 待机身体中心相对脚底锚点的横向偏移，供骑士光标、点选、影子共用。
+## 待机身体中心相对脚底锚点的横向偏移，供骑士与混子三小弟的光标、点选、影子共用。
 func body_center_x() -> float:
-	return look.walk_cx_off * body_scale if look != null and XTianqiHorsemenArt.is_animated_knight(battler) else 0.0
+	return look.walk_cx_off * body_scale if look != null and XTianqiHorsemenArt.is_animated_battler(battler) else 0.0
 
 
 ## 选择光标在头顶：侧视图按一格高（原版不乘缩放），T126 放大后跟着乘 layout_mul（height() 已含放大）
@@ -633,6 +633,8 @@ func _show_frame(f: Dictionary) -> void:
 	if weapon and _profile.get("multi", false):
 		weapon.visible = false
 	_place_body()
+	if battler is XEnemy:
+		XTianqiHorsemenArt.sync_frame(self)
 
 
 var _frame_h := 0.0
@@ -649,7 +651,7 @@ func _apply_smooth() -> void:
 		return
 	if _profile.get("native_pixels", false) or (look != null and look.native_pixels):
 		body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_apply_crisp(false)  # 保持原生像素边界，不套可选柔边着色器。
+		_apply_crisp(battler is XEnemy and not is_equal_approx(layout_mul, 1.0))  # 保持原生像素边界，不套可选柔边着色器；勇者终末变大（非整数倍，T997）才套
 		return
 	# T174：统一大小时按实际倍数判（大画布逐帧图缩到 <1 照旧平滑；64 格 1.6、大格 1 倍照最近邻），小A 核 P2-1
 	var smooth := SV_NORM_SMOOTH and not _profile.is_empty() and (_prof_scale() if _fixed > 0.0 else float(_profile.scale)) * fd < 1.0
@@ -946,6 +948,8 @@ func appear() -> void:
 	if _fade and _fade.is_running():
 		_fade.custom_step(3600.0)  # 收掉还在播的倒下淡出（照样发 finished，等它的演出不会卡住）
 	_clear_collapse_fx()
+	if sv and look != null and look.hold_dead and motion == "dead":
+		set_motion("walk")
 	sprite.modulate = Color(1, 1, 1, 0)
 	_fade = create_tween()
 	_fade.tween_property(sprite, "modulate", Color.WHITE, 16 / 60.0)
