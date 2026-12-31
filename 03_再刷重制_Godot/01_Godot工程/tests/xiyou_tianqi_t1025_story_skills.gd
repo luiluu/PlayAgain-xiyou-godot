@@ -13,6 +13,7 @@ func _run() -> void:
 	await _ichigo()
 	_load_and_swap()
 	_linked()
+	_grown()
 	await _kakashi()
 	_notes()
 	_xiyou()
@@ -72,6 +73,19 @@ func _load_and_swap() -> void:
 	s.set_battle_slot(2, 148)
 	XPartySkills.finish(s)
 	_check("swap_learned", _all_there(s) and not s.actor(1).skill_ids.has(10528), s.actor(103).skill_ids)
+
+
+## 练成后段忘掉的前段不补回来（维利挥拳）
+func _grown() -> void:
+	var s := _state([22])
+	var a: XActor = s.actor(22)
+	_check("grown_first", a.skill_ids.has(3768), a.skill_ids)
+	a.learn_skill(3769)
+	a.forget_skill(3768)
+	a.learn_skill(3780)
+	XPartySkills.finish(s)
+	var t := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	_check("grown_not_back", a.skill_ids.has(3769) and not a.skill_ids.has(3768) and not t.actor(22).skill_ids.has(3768), a.skill_ids)
 
 
 ## 同一套补学的另外两人：触发技能学会当场就有
