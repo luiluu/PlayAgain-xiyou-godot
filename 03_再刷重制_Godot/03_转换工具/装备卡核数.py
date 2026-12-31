@@ -215,6 +215,114 @@ def panel():
     return out
 
 
+# T1032：启封拿得到、装得上的装备，卡面特效行写了下面四类数，数值区就要有对应项。
+CLAIMS = {
+    "承伤固定值": (r"受到的.{0,8}伤害.{0,2}[-−]\s*\d+(?![\d%])", "承伤"),
+    "爆伤": (r"(爆伤|暴击伤害)[^，,、；]{0,3}[+＋]\s*\d+", "爆伤"),
+    "伤害百分比": (r"(?<!爆)(?<!暴击)伤害?\s*[+＋]\s*\d+(\.\d+)?%", "伤害"),
+    "治疗值": (r"治疗值\s*[+＋]\s*\d+", "每次治疗"),
+}
+# 有意不给数的：键 → (类别, 原因)。登记了却已经对上、或已经拿不到，也算错（名单别越攒越旧）
+CLAIM_EXEMPT = {
+    ("A:3746", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("A:3750", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("A:3824", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("A:4524", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("A:77", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:1045", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:1108", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:1927", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:67", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:68", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:69", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:70", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("W:72", "伤害百分比"): ("招式效果", "改招式的段数或伤害，不是常驻数值"),
+    ("A:96", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:4564", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:4565", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:4991", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:4993", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:4999", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:584", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("W:1063", "伤害百分比"): ("触发效果", "有条件才生效或挂在目标身上，不进数值区；T1032 没逐件实战验"),
+    ("A:2941", "爆伤"): ("触发效果", "靠状态生效，不进数值区；T1032 没逐件实战验"),
+    ("A:2941", "伤害百分比"): ("触发效果", "靠状态生效，不进数值区；T1032 没逐件实战验"),
+    ("A:5198", "爆伤"): ("触发效果", "靠状态生效，不进数值区；T1032 没逐件实战验"),
+    ("A:5198", "伤害百分比"): ("触发效果", "靠状态生效，不进数值区；T1032 没逐件实战验"),
+    ("W:1713", "爆伤"): ("触发效果", "开战给全队状态，不进数值区；T1032 没逐件实战验"),
+    ("A:4116", "爆伤"): ("待定", "「茁壮」状态原版数据里没有；原样留着，并进新特效那张设计卡定"),
+    ("A:3995", "治疗值"): ("待定", "治疗结算不读固定治疗值；这件还没补标签，T1034 接结算时一起看"),
+    ("A:3996", "治疗值"): ("待定", "治疗结算不读固定治疗值；这件还没补标签，T1034 接结算时一起看"),
+    ("A:3998", "治疗值"): ("待定", "治疗结算不读固定治疗值；这件还没补标签，T1034 接结算时一起看"),
+    ("W:1058", "治疗值"): ("待定", "治疗结算不读固定治疗值；这件还没补标签，T1034 接结算时一起看"),
+}
+# 启封开着的栏位（core/tianqi_gear.gd 的 ORDER）：宝物、护符、灵兽等删掉的栏位装不上
+SLOTS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16, 17}
+
+# 卡面有数但启封装不上（栏位删了），不进上面的核对；哪天装得上了要回来补
+UNEQUIPPABLE = {"A:4130": "共工印", "A:4971": "同谐的众音", "A:4973": "存护的坚墙"}
+
+def obtainable():
+    """敌人掉落、事件和商店、深渊商人货单里出现过的装备键"""
+    got = set()
+    for e in json.loads((DB / "Enemies.json").read_text(encoding="utf8")):
+        if not e:
+            continue
+        for x in e.get("dropItems", []):
+            if x.get("kind") in (2, 3) and x.get("denominator", 0) > 0:
+                got.add(("W" if x["kind"] == 2 else "A") + ":%d" % int(x["dataId"]))
+        m = re.search(r"(?is)<Enemy Drops>(.*?)</Enemy Drops>", e.get("note", ""))
+        for x in re.finditer(r"(?i)(Weapon|Armor)\s+(\d+):\s*([\d.]+)%", m.group(1) if m else ""):
+            if float(x.group(3)) > 0:
+                got.add(x.group(1)[0].upper() + ":" + x.group(2))
+
+    def walk(o):
+        if isinstance(o, dict):
+            c, p = o.get("code"), o.get("parameters")
+            if isinstance(p, list) and c is not None:
+                c = int(c)
+                if c in (127, 128) and len(p) > 1 and int(p[1]) == 0:
+                    got.add(("W" if c == 127 else "A") + ":%d" % int(p[0]))
+                if c in (302, 605) and len(p) > 1 and int(p[0]) in (1, 2):
+                    got.add(("W" if int(p[0]) == 1 else "A") + ":%d" % int(p[1]))
+            if o.get("db") in ("Weapons", "Armors") and "id" in o:
+                got.add(("W" if o["db"] == "Weapons" else "A") + ":%d" % int(o["id"]))
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    for f in sorted(DB.parent.rglob("*.json")):
+        if re.fullmatch(r"(CommonEvents|Troops|[Mm]ap\d+|CodexMerchants)\.json", f.name):
+            walk(json.loads(f.read_text(encoding="utf8")))
+    return got
+
+
+def claims(d):
+    bad, hit, checked = [], set(), 0
+    got = obtainable()
+    for k, v in d.items():
+        if not v.get("card") or k not in got or int(v.get("etype", 0)) not in SLOTS:
+            continue
+        checked += 1
+        lines = [re.sub(r"\\[a-z]+\[[^\]]*\]", "", r[1]) for r in v["rows"]]
+        labels = [b for _, b in v["card"]["nums"]]
+        for kind, (pat, label) in CLAIMS.items():
+            said = [l for l in lines if "特效" in l and re.search(pat, l)]
+            if not said or any(label in b for b in labels):
+                continue
+            if (k, kind) in CLAIM_EXEMPT:
+                hit.add((k, kind))
+                continue
+            bad.append("%s %s：卡面写了%s，数值区没有（%s）" % (k, v["name"], kind, said[0]))
+    bad += ["登记启封装不上的现在装得上了：%s %s" % q for q in UNEQUIPPABLE.items()
+            if q[0] in d and int(d[q[0]].get("etype", 0)) in SLOTS]
+    bad += ["豁免登记过期：%s %s" % q for q in CLAIM_EXEMPT if q not in hit]
+    print("卡面承诺核对 %d 件（拿得到、装得上），豁免 %d 项，启封装不上 %d 件" % (checked, len(hit), len(UNEQUIPPABLE)))
+    return bad
+
+
 def main():
     d = json.loads(Path(sys.argv[1]).read_text(encoding="utf8"))
     ELEMENTS.update(enumerate(json.loads((DB / "System.json").read_text(encoding="utf8"))["elements"]))
@@ -258,6 +366,7 @@ def main():
     if "--list" in sys.argv:
         for k, nm, m in lost:
             print("  %s\t%s\t%s\t%s" % (k, nm, {"none": "数据里没有", "dead": "启封停用"}[m[0]], m[1]))
+    bad += claims(d)
     for b in bad:
         print("✗", b)
     dirs = [a[6:] for a in sys.argv[2:] if a.startswith("--out=")]

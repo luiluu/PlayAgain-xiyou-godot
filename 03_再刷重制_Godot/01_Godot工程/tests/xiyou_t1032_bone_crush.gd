@@ -94,6 +94,55 @@ func _total(s: XState, n: int, high: bool, no_armor: bool) -> float:
 	return sum
 
 
+## 交单前挑错（附则 G）：夹别的动作、打倒目标、两条爆伤同时在
+func _edges(s: XState) -> void:
+	s.party.clear()
+	s.battle_slots.clear()
+	s.add_actor(4)
+	var a: XActor = s.actor(4)
+	a.change_level(18)
+	var logic := XBattleLogic.new()
+	logic.setup(3, s, XBattleRandom.create("0000000000001032"))
+	a.equips[0] = XGear.template("weapon", 426)
+	var recast := func(logs: Array) -> bool:
+		return logs.any(func(l): return str(l.get("type", "")) == "action" and bool(l.get("recast", false)))
+	var guard := 0  # 防御夹在中间不触发
+	for i in 60:
+		if recast.call(logic.act(a, XDB.rec("Skills", 2), a)):
+			guard += 1
+	_check("edge.guard", guard == 0, guard)
+	var fired := 0  # 普攻打倒最后一只之后不追加，也不报错
+	for i in 40:
+		for k in logic.enemies.size():
+			logic.enemies[k].remove_state(1)
+			if k > 0:
+				logic.enemies[k].add_state(1)
+		logic.enemies[0].hp = 1
+		if recast.call(logic.act(a, XDB.rec("Skills", 1), logic.enemies[0])):
+			fired += 1
+	_check("edge.kill_last", fired == 0 and logic.alive(logic.enemies).is_empty(), [fired, logic.alive(logic.enemies).size()])
+	var crit := func(ids: Array) -> float:  # ids: [kind, id]
+		for k in a.equips.size():
+			a.equips[k] = null
+		for x in ids:
+			var it := XGear.template(x[0], x[1])
+			a.equips[a.equip_slots().find(int(it.etypeId))] = it
+		a.refresh_passive()
+		return float(a.passive_cache().critHarmRi)
+	var one: float = crit.call([["weapon", 1739]])
+	var two: float = crit.call([["weapon", 1739], ["armor", 3925]])
+	# 两条装备爆伤同时在：固定词条合计封 20%，第二条不再加伤害
+	var rate := func(ids: Array) -> float:
+		crit.call(ids)
+		return float(XDamage.calculate(XDB.rec("Skills", 1), a, logic.enemies[0], {"variance": false, "critical": true, "vars": logic.vars(), "battleRound": 1, "tianqi_logic": logic}).get("value")) / float(a.atk)
+	var r1: float = rate.call([["armor", 3925]])
+	var r2: float = rate.call([["armor", 3925], ["armor", 4336]])
+	_check("edge.crit_cap", two > one and absf(r2 - r1) < 0.01, [one, two, r1, r2])
+	# 腰带与圆盾的固定减伤相加
+	crit.call([["armor", 1085], ["armor", 1094]])
+	_check("edge.flat_sum", is_equal_approx(float(a.passive_cache().harmRe.get(1, 0.0)), 900.0), a.passive_cache().harmRe)
+
+
 ## 协调定的 4 件数据：卡面数值和实战读数，开关各自回退
 func _data(s: XState) -> void:
 	var has := func(i: int, name: String, num: String) -> bool:
@@ -101,6 +150,35 @@ func _data(s: XState) -> void:
 	var shown := func(i: int) -> Array: return XTianqiGearCard.build(XGear.template("armor", i)).nums.map(func(n): return [n.num, n.name])
 	_check("data.833.card", has.call(833, "神圣伤害", "+2%"), shown.call(833))
 	_check("data.4381.card", has.call(4381, "物理伤害", "+2%"), shown.call(4381))
+	# 附录里「真漏了」的 18 件：数值区有对应项、卡面写折算后的数；关掉 T1032 就没有（挡住条目误落到别的调整层）
+	var fill := [["armor", 1763], ["armor", 3925], ["armor", 3932], ["armor", 3942], ["armor", 3949], ["armor", 3956], ["armor", 3963], ["armor", 3970], ["armor", 3977], ["armor", 4097],
+		["weapon", 1429], ["weapon", 1683], ["weapon", 1739], ["weapon", 1855], ["weapon", 1893], ["weapon", 1086]]
+	var card := func(x: Array) -> Dictionary: return XTianqiGearCard.build(XGear.template(x[0], x[1]))
+	var num := func(x: Array) -> Array: return card.call(x).nums.map(func(n): return "%s%s" % [n.num, n.name])
+	var text := func(x: Array) -> String: return "\n".join(card.call(x).rows.map(func(r): return str(r.text)))
+	for on in [true, false]:
+		XTianqiBase.TUNE_T1032 = on
+		XTianqiSkills.reload_table()
+		for x in fill:
+			var want := "+10%伤害" if x[1] == 1086 else "+20%爆伤"
+			_check("fill.%s.%d.%s" % [x[0], x[1], on], num.call(x).has(want) == on, num.call(x))
+	XTianqiBase.TUNE_T1032 = true
+	XTianqiSkills.reload_table()
+	for x in fill:
+		var t: String = text.call(x)
+		_check("fill.text.%d" % x[1], RegEx.create_from_string("(爆伤|暴击伤害)\\+(30|40|70|75|300)%").search(t) == null, t)
+	# 治疗值两本：卡面写得出数（结算要等 T1034）；关掉 T1032 就没有
+	for on in [true, false]:
+		XTianqiBase.TUNE_T1032 = on
+		XTianqiSkills.reload_table()
+		for x in [[1832, "+750每次治疗"], [2675, "+1,250每次治疗"]]:
+			_check("fill.heal.%d.%s" % [x[0], on], num.call(["armor", x[0]]).has(x[1]) == on, num.call(["armor", x[0]]))
+	XTianqiBase.TUNE_T1032 = true
+	XTianqiSkills.reload_table()
+	_check("fill.1683.harm", num.call(["weapon", 1683]).has("+10%伤害"), num.call(["weapon", 1683]))
+	_check("fill.4336.no_field", not str(text.call(["armor", 4336])).contains("邪光领域"), text.call(["armor", 4336]))
+	for i in [4472, 4483, 4473, 4486, 7998]:
+		_check("mount.no_amp_text.%d" % i, RegEx.create_from_string("(全属性|混沌)伤害\\+").search(text.call(["armor", i])) == null, text.call(["armor", i]))
 	_check("data.1094.card", has.call(1094, "每段承伤", "−600"), shown.call(1094))
 	_check("data.4336.card", has.call(4336, "爆伤", ""), shown.call(4336))
 	print("CHECK data card4336=", shown.call(4336))
@@ -193,6 +271,7 @@ func _ready() -> void:
 	var bare := _run(s, 100, false, false, false)
 	_check("bare.none", bare.procs == 0 and bare.states == 0, [bare.procs, bare.states])
 
+	_edges(s)
 	_data(s)
 
 	XTianqiGearBookFx.BONE_CRUSH = false
