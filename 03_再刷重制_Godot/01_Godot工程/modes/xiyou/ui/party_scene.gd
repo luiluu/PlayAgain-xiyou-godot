@@ -135,8 +135,8 @@ func _paint_slots(c: XMVCanvas) -> void:
 				c.draw_texture(tex, Vector2(inner.size.x - tex.get_width(), 0))
 	var s_cur := XState.current
 	if XTianqiElements.deck_on(s_cur):
-		var fl := XDungeon.map_floor(s_cur.map_id)
-		if fl >= 1 and fl <= 33:
+		var fl := XTianqiElements.shown_floor(s_cur.map_id)
+		if fl >= 1:
 			var prof := XTianqiElements.floor_deck(s_cur, fl)
 			var cov := XTianqiElements.party_coverage(s_cur, prof)
 			var w_tx := "可击弱点：" + ("、".join((cov.weak_hits as Array).map(func(e): return XTianqiElements.element_name(int(e)))) if not cov.weak_hits.is_empty() else "无")

@@ -77,6 +77,43 @@ static func floor_info(n: int) -> Dictionary:
 	return v if v is Dictionary else {}
 
 
+# ---- 正在跑哪一层（T1016） ----
+
+## 记下正在跑 34～36 的哪一层，0＝没在跑。run_floor、_home 调；量数台子也用这一句（同时把 s.map_id 设成 floor_info(n).map）
+static func enter(n: int) -> void:
+	_at = n
+
+
+## 切档、读档、回标题（XTianqiSave.reset_save_caches）：正在跑的层、下一场的标记、上一场的记录全清，不带进别的存档
+static func reset() -> void:
+	enter(0)
+	_pending = ""
+	_rechallenge = 0
+	_last = ""
+
+
+## 34～36 层和开场生存战借的图按第几层算（XDungeon.map_floor、XZhenqi.map_floor 先问这里，别处不要另判）。
+## 借来的图名不作数：Map158 沿地图树会认成 20 层，Map157 会认成 33 层。
+## 正在跑的那一层；开场没打完时的 158＝生存战那一层；158 上两样都不是给 0（认不出，调用处按修行进度）；-1＝不归这里管，照地图认
+static func floor_on(map_id: int) -> int:
+	var s := XState.current
+	if not allowed(s):
+		return -1
+	if _at > 0 and int(floor_info(_at).get("map", -1)) == map_id:
+		return _at
+	if map_id != int(floor_info(top()).get("map", -1)):
+		return -1
+	return 0 if XTianqiLine.opening_done(XTianqi.line_of(s), s) else XTianqiResist.horseman_floor("survival")
+
+
+## 这一场是鸿钧、天启的影子、骑士决战、生存战时按第几层算（XTianqiEnemyLine.fight_begin 调，早于 setup 取走 _pending）；不是给 0。
+## 大厅再挑战人在 Map004，只能从这一场是谁认层
+static func battle_floor(logic, s: XState) -> int:
+	if _pending == "hongjun" and allowed(s):
+		return from_floor()
+	return XTianqiResist.horseman_floor(XTianqiHorsemen.mode_of(logic)) if XTianqiHorsemen.active(logic) else 0
+
+
 ## 本档 34 层鸿钧打过了
 static func hongjun_beaten(s: XState) -> bool:
 	return bool(progress(s).get("hongjun", false))
@@ -228,7 +265,7 @@ static func run_floor(host, s: XState, n: int) -> int:
 	if info.is_empty():
 		return -1
 	var p: Array = info.get("pos", [0, 0, 0])
-	_at = n
+	enter(n)
 	await host.transfer(int(info.map), int(p[0]), int(p[1]), int(p[2]))
 	s.screen.start_tint(info.get("tone", [0, 0, 0, 0]), 0)
 	await say(host, "arrive%d" % n)
@@ -312,7 +349,7 @@ static func _advance(s: XState, n: int) -> void:
 
 
 static func _home(host, s: XState) -> void:
-	_at = 0
+	enter(0)
 	s.screen.start_tint([0, 0, 0, 0], 0)
 	await host.transfer(XTianqi.HALL_MAP, XTianqi.HALL_POS.x, XTianqi.HALL_POS.y, XTianqi.HALL_POS.z)
 
