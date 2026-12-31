@@ -455,6 +455,8 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 			var mx := re_x.search(out)
 			if mx != null:
 				out = out.substr(0, mx.get_start()) + "×" + _fold_fmt(mx.get_string(1).to_float() * (s_fold / s_raw)) + out.substr(mx.get_end())
+	if changed:  # 折算过的项拼出来不带空格，同一行里没折算的项跟着去掉「×」前的空格
+		out = out.replace(" ×", "×")
 	return out
 
 
