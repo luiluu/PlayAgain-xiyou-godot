@@ -917,6 +917,10 @@ static func super_strong(a) -> bool:
 	return a is XActor and XItemMarks._super_in(XState.current, int(a.actor_id))  # T147：天启篇读天启档位表
 
 
+## T1018 回退：false 照原版（下回合首领霸体就换盾，换了没有切回来的规则）
+static var TQ_BACK_TO_ARMS := true
+
+
 ## T.autoAction：武具态按规则易武（两人以上低于 40%、或下回合 Boss 霸体→盾；敌人 3 个以上→剑；只剩一个 Boss 且持剑→锤），
 ## 否则当前武相的支援有用就放，不然待命；人形时化武给默认宿主（上次武相维持得住）。返回 [技能, 目标]，空＝不管
 static func auto_action(logic, a) -> Array:
@@ -937,6 +941,9 @@ static func auto_action(logic, a) -> Array:
 			want = "sword"
 		elif foes.size() == 1 and cur == "sword" and XTianqiCombat.boss_or(foes[0], foes[0].boss_difficulty_boss):
 			want = "hammer"
+		if TQ_BACK_TO_ARMS and _tq():  # T1018：启封里盾只在两人以上低血时用，其余单个敌人持锤、多个持剑，每回合放支援，不守在盾里防御
+			var arm := "shield" if hurt >= 2 else ("sword" if foes.size() >= 2 else "hammer")
+			want = arm if cur != arm else null
 		if want != null:
 			return [XDB.rec("Skills", skill_id("yiwu." + str(want))), null]
 		var s := support_skill(a)

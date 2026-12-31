@@ -2071,6 +2071,10 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		var guard := XDB.rec("Skills", XBattleLogic.GUARD_SKILL)
 		if can_use(guard):
 			best = {"skill": guard, "target": actor}
+	if not dry and not cannon_only and not best.is_empty():  # T1018：启封里再往后看几动（攒大招、凑条件），更划算就换
+		var plan := XTianqiAutoPlan.pick(self, best)
+		if not plan.is_empty():
+			best = plan
 	if not dry and best.get("prepare", Callable()).is_valid():
 		XActor.read_touch()  # 记下选中的候选是写入：前后都作废（CHOOSE_WINDOW）
 		best.prepare.call()
