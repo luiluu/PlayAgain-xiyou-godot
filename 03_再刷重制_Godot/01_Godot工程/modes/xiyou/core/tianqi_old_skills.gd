@@ -49,9 +49,10 @@ const ZHANG_LAYER_VAR := 1204
 const ZHANG_HIT_VAR := 1205
 const ZHANG := 86
 const ZHANG_GOD := 5870
-const ZHANG_HITS := 8
+const ZHANG_FULL := 8   # 事件里写死的满数
+static var ZHANG_HITS := 4   # 几次伤害替他出手一次、每回合最多几次；改了要一起改 5870 的卡面
 static var ZHANG_COUNT := true
-static var ZHANG_CAP := 1
+static var ZHANG_CAP := 3
 const CE_SHENNONG := 2500
 
 const TIANHU := 104
@@ -177,8 +178,8 @@ static func _zhang_cast(list: Array) -> Array:
 
 
 ## 太极进攻（敌人身上的状态 2009）每受一次伤害预约一次 1607。预约只有一格：几次伤害只算到一次，还会顶掉刚放的招自己带的事件
-## （太极拳的再施放和太极之力、队友带事件的招）。启封改成：没学会陆地神仙的不预约；学会的按真实次数数，满 8 次替他出手一次，
-## 每回合最多一次，出手当回合剩下的伤害不记
+## （太极拳的再施放和太极之力、队友带事件的招）。启封改成：没学会陆地神仙的不预约；学会的按真实次数数，满 ZHANG_HITS 次替他出手一次，
+## 每回合最多 ZHANG_CAP 次，用满以后当回合剩下的伤害不记；一招打出再多次也只触发一次，多的不留；没满的次数带到下一回合
 static func zhang_reserves(logic, ids: Array) -> Array:
 	if not ZHANG_COUNT or not ids.has(CE_ZHANG_CAST) or not on():
 		return ids
@@ -192,7 +193,7 @@ static func zhang_reserves(logic, ids: Array) -> Array:
 	if int(done[1]) >= ZHANG_CAP:
 		return out
 	var n: float = logic.state.variable(ZHANG_HIT_VAR) + ids.count(CE_ZHANG_CAST)
-	logic.state.set_variable(ZHANG_HIT_VAR, minf(n, ZHANG_HITS - 1))   # 事件自己还会加 1，正好到 8
+	logic.state.set_variable(ZHANG_HIT_VAR, n if n < ZHANG_HITS else ZHANG_FULL - 1)   # 事件自己还会加 1，正好到满数、清零
 	if n >= ZHANG_HITS:
 		logic.set_meta("zhang_done", [done[0], int(done[1]) + 1])
 		XBattleCommonEvent.reserve_after(logic, CE_ZHANG_CAST)

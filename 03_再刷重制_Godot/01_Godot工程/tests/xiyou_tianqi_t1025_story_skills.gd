@@ -21,6 +21,7 @@ func _run() -> void:
 	await _shennong()
 	await _zhang()
 	_zhang_fight()
+	_zhang_count()
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -269,6 +270,7 @@ func _zhang() -> void:
 		_check("zhang_at_%d" % row[0], a.skill_ids.has(5870) == row[1] and a.skill_ids.has(5856) != row[1] and (int(s.variable(1201)) == 77) != row[1], [a.skill_ids, s.variable(1201)])
 	var text := str(_nested(1600))
 	_check("zhang_choice", text.contains("1.2 万") and not text.contains("一万以上"))
+	_check("zhang_god_card", ["不能再主动出手", "每造成 4 次伤害", "一招最多触发一次", "每回合最多三次", "+20%"].all(func(t): return str(XDB.rec("Skills", 5870).note).contains(t)), XDB.rec("Skills", 5870).note)
 	_check("zhang_card", str(XDB.rec("Skills", 5856).note).contains("1.2 万") and not str(XDB.rec("Skills", 5856).note).contains("15000"))
 
 
@@ -303,7 +305,40 @@ func _zhang_logic(form: int, god: bool) -> XBattleLogic:
 	return lg
 
 
-## 陆地神仙：自己不动；队友真实打满 8 次替他出手一次（带再施放），两种形态都算，每回合最多一次；没学会时照常放、再施放和太极之力都在
+## 陆地神仙的计数：多段、群攻按真打中的次数算；防御不算；没满的次数带到下一回合、下一场；太极进攻已经挂上之后的持续掉血不算
+func _zhang_count() -> void:
+	var lg := _zhang_logic(5859, true)
+	var m: XActor = lg.state.actor(1)
+	var e: XEnemy = lg.enemies[0]
+	var v := func() -> int: return int(lg.state.variable(1205))
+	var n0: int = v.call()
+	_hit(lg, m, 2, e)
+	_check("count_guard", v.call() == n0, [n0, v.call()])
+	_hit(lg, m, 1, e)
+	_check("count_one", v.call() == n0 + 1, [n0, v.call()])
+	e.hp -= 1000   # 持续掉血、骑士直接扣血都是这样改血，不走受伤
+	_check("count_direct_loss", v.call() == n0 + 1, v.call())
+	lg.end_turn()
+	lg.start_turn()
+	lg.run_events()
+	_check("count_keeps", v.call() == n0 + 1, v.call())
+	lg.state.set_variable(1205, 0)
+	var seen := _hit(lg, m, 5860, e)
+	_check("count_multi_hit", seen.count([86, 5860]) == 1 and v.call() == 0, [seen, v.call()])   # 借他的招打四段；借来的招自己带一次再施放，只数替他出手的 5860
+	lg.turn += 1
+	lg.state.set_variable(1205, 0)
+	seen = _hit(lg, m, 5862, e)
+	_check("count_group", lg.enemies.size() == 3 and seen.count([86, 5860]) == 1 and v.call() == 0, [seen, v.call(), lg.enemies.size()])   # 三个敌人各四段＝12 次，一招还是只触发一次
+	lg.state.set_variable(1205, 3)
+	var next := XBattleLogic.new()
+	next.setup(2, lg.state, XBattleRandom.create("0000000000001026"))
+	next.run_events()
+	next.start_turn()
+	seen = _hit(next, m, 1, next.enemies[0])
+	_check("count_next_battle", seen.filter(func(x): return x[0] == 86).size() == 2, [seen, v.call()])
+
+
+## 陆地神仙：自己不动；队友真实打满 4 次替他出手一次（带再施放），两种形态都算，每回合最多三次；没学会时照常放、再施放和太极之力都在
 func _zhang_fight() -> void:
 	for f in [[5859, 5860, 5868], [5861, 5862, 5869]]:
 		var lg := _zhang_logic(f[0], true)
@@ -312,22 +347,22 @@ func _zhang_fight() -> void:
 		var e: XEnemy = lg.enemies[0]
 		_check("god_%d_still" % f[0], not z.can_move() and e.state_ids.has(2004) and is_equal_approx(e.element_rate(1), 1.2), [z.state_ids, e.state_ids, e.element_rate(1)])
 		var seen := []
-		for n in 7:
+		for n in 3:
 			seen.append_array(_hit(lg, m, 1, e))
-		_check("god_%d_seven" % f[0], not seen.any(func(x): return x[0] == 86), seen)
+		_check("god_%d_third_hit" % f[0], not seen.any(func(x): return x[0] == 86), seen)
 		var def0 := e.param(3)
 		seen = _hit(lg, m, 1, e)
-		_check("god_%d_eighth" % f[0], seen.filter(func(x): return x[0] == 86) == [[86, f[1]], [86, f[2]]], seen)
+		_check("god_%d_fourth_hit" % f[0], seen.filter(func(x): return x[0] == 86) == [[86, f[1]], [86, f[2]]], seen)
 		_check("god_%d_def_cut" % f[0], e.state_ids.has(2003) and absf(e.param(3) / def0 - 0.97) < 0.001 and absf(e.param(5) / e.param(3) - 1.0) < 0.05, [def0, e.param(3)])
 		seen = []
-		for n in 10:
+		for n in 18:
 			seen.append_array(_hit(lg, m, 1, e))
-		_check("god_%d_once_a_turn" % f[0], not seen.any(func(x): return x[0] == 86), seen)
+		_check("god_%d_three_a_turn" % f[0], seen.filter(func(x): return x[0] == 86).size() == 4 and seen.slice(-10).all(func(x): return x[0] == 1), seen)   # 连前面那次共三次，每次两招
 		lg.turn += 1
 		seen = []
-		for n in 8:
+		for n in 4:
 			seen.append_array(_hit(lg, m, 1, e))
-		_check("god_%d_next_turn" % f[0], seen.filter(func(x): return x[0] == 86).size() == 2 and seen.size() == 10, seen)
+		_check("god_%d_next_turn" % f[0], seen.filter(func(x): return x[0] == 86).size() == 2 and seen.size() == 6, seen)
 		var gone := def0
 		e.remove_state(2003)
 		_check("god_%d_def_back" % f[0], e.param(3) == gone, [gone, e.param(3)])   # 原版按当时层数加回去，越打敌人越硬

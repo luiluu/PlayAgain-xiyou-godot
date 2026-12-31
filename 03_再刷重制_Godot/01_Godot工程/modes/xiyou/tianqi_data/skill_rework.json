@@ -1773,7 +1773,7 @@
   "5864": {"actor": 86, "name": "少林绝技", "kind": "被动", "desc": ["效果：全属性伤害 +20%"], "note_remove": ["passivePBST\\d", "SkillTypesDvup\\w+"], "note_add": "<passiveELUP01:20%><passiveELUP02:20%><passiveELUP03:20%><passiveELUP04:20%><passiveELUP05:20%><passiveELUP06:20%><passiveELUP07:20%><passiveELUP08:20%><passiveELUP09:20%>"},
   "5865": {"actor": 86, "name": "甲子荡魔", "kind": "被动", "desc": ["效果：暴击伤害 +30%"], "note_remove": ["passivePBST\\d", "passiveCrHarmRi"], "note_add": "<passiveCrHarmRi:30>"},
   "5856": {"actor": 86, "name": "三丰突破", "kind": "被动", "note_sub": [["<pos=APs[^>]*>\\n?", ""]], "desc": ["效果：在菜单里使用，物理攻击达到 1.2 万时突破，学会「陆地神仙」，得到专属法宝「太极图」", "效果：不到 1.2 万要先打赢一场加战才能学会，没有太极图；输了可以再来"]},
-  "5870": {"actor": 86, "name": "陆地神仙*三丰", "kind": "被动", "note_sub": [["<pos=APs[^>]*>\\n?", ""]], "desc": ["效果：敌方全体所有元素承伤 +20%，整场战斗", "效果：自己不再主动出手；全队每造成 8 次伤害，自动放一次太极拳或太极剑（看当前形态），每回合最多一次"]},
+  "5870": {"actor": 86, "name": "陆地神仙*三丰", "kind": "被动", "note_sub": [["<pos=APs[^>]*>\\n?", ""]], "desc": ["效果：自己不能再主动出手；改为全队每造成 4 次伤害，自动放一次太极拳或太极剑（看当前形态），一招最多触发一次，每回合最多三次", "效果：敌方全体所有元素承伤 +20%，整场战斗"]},
   "5866": {"actor": 86, "name": "以武入道", "kind": "被动", "desc": ["效果：承伤 −10%", "效果：太极拳、太极剑四段"], "note_remove": ["passiveHarmRi"], "note_add": "<passiveSPBST6:-10%><passiveSPBST7:-10%>", "note_sub": [["<Custom Parameters>.*?</Custom Parameters>", ""]]},
   "5867": {"actor": 86, "name": "超凡入圣", "kind": "被动", "desc": ["效果：「太极拳」「太极剑」再施放 1 次"], "note_remove": ["SkillPass\\d+"]},
   "5872": {"actor": 86, "name": "太极之道", "kind": "被动", "desc": [], "note_remove": ["SkillPass\\d+"], "_hidden_desc": ["效果:太极之道（满层追加暂未实装）"]},
