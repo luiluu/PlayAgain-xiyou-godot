@@ -183,6 +183,18 @@ static func map_name(s: XState, map_id: int, original: String) -> String:
 	return original
 
 
+# ---- 36 层路上的本线骑士（T1015） ----
+
+## 地图上该不该站骑士：[线, [x, y, 朝向]]；不该站给 []。全从存档推出（35 层打完、本线骑士还没倒、人在 36 层图），
+## 不是地图事件：不挡路、不进寻路、不另存档。天外天生存战也借这张图，但那时变量 20 远不到 36
+static func knight_spot(s: XState, map_id: int) -> Array:
+	if not allowed(s) or map_id != int(floor_info(top()).get("map", -1)) or int(s.variable(FLOOR_VAR)) < top() or top_cleared(s):
+		return []
+	var key := XTianqi.line_of(s)
+	var pos: Array = floor_info(top()).get("knight", [])
+	return [key, pos] if pos.size() == 3 and line_module(key) != null else []
+
+
 # ---- 门 ----
 
 ## 大厅的门，变量 20 ≥ 34：问去不去，去就跑这一层
@@ -225,6 +237,8 @@ static func run_floor(host, s: XState, n: int) -> int:
 				r = await _run_line(host, s, "run_final")
 		if r == 0:
 			_advance(s, n)
+			if host.has_method("sync_tianqi_knight"):
+				host.sync_tianqi_knight()  # 打赢了，路上的骑士撤掉
 			if n == top():
 				await _honghuang(host, s)
 		elif r > 0:
