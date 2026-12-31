@@ -3,6 +3,7 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ## --mode=luck  每层守层者和我方四人的幸运、两个方向的几率倍数、首领自带的抗性免疫
 ## --mode=scan  启封角色招、敌人招里往对面挂状态／能力下降的效果逐条列出（几率、命中类型、对面是谁）
 ## --mode=cast  --skills=号:角色,…：把这一招真打在 --floors 各层守层者身上，记挂上了什么、几回合；必中，附加骰子压在 0.999999（必定的才挂得上）和 0 各一次
+## --mode=audit --pairs=<json>：[[招号,角色号],…]，每人在 --floors 各开一场，同一只首领上逐招打：改前（骰子 0）、改后（骰子两头），记结算当下挂没挂上、行动收尾后还剩几回合
 ## 用法：godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/t1020_debuff_probe.tscn -- --mode=luck --out=<json>
 
 const TEAM := [100, 119, 25, 127]
@@ -13,6 +14,18 @@ var pairs: Array = []
 
 class CastLogic extends VPLogic:
 	var roll := -1.0
+	var tried := {}  # audit：这一招往盯着的首领身上试过哪些效果
+	var foe: XBattler = null
+	func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> void:
+		if t == foe and int(eff.code) in [21, 32]:
+			var k := "%d:%d" % [int(eff.code), int(eff.dataId)]
+			var alive: bool = t.is_alive()
+			var before: Array = t.state_ids.duplicate()
+			super(u, t, eff, r)
+			# 结算当下就看：行动收尾首领「战」的异化可能再净化掉一个
+			tried[k] = "死" if not alive else ("挂" if t.state_ids.has(int(eff.dataId)) or (int(eff.code) == 32 and t.buffs[int(eff.dataId)] < 0) else "没挂:" + ",".join(t.state_ids.filter(func(x): return not before.has(x)).map(func(x): return str(x))))
+			return
+		super(u, t, eff, r)
 	func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 		return 1.0 if roll >= 0.0 else super(u, skill, t)
 	func item_eva(u: XBattler, skill: Dictionary, t: XBattler) -> float:
@@ -33,6 +46,8 @@ func _ready() -> void:
 			mode = a.substr(7)
 		elif a.begins_with("--floors="):
 			floors = Array(a.substr(9).split(",")).map(func(x): return int(x))
+		elif a.begins_with("--pairs="):
+			pairs = JSON.parse_string(FileAccess.get_file_as_string(a.substr(8)))
 		elif a.begins_with("--skills="):
 			pairs = Array(a.substr(9).split(",")).map(func(x): return [int(x.get_slice(":", 0)), int(x.get_slice(":", 1))])
 	_run.call_deferred()
@@ -57,7 +72,7 @@ func _run() -> void:
 	var prev_crown := XDemonCrown.path_override
 	XDemonCrown.path_override = tmp_crown
 	_reset_crown_file(tmp_crown)
-	var out = {"luck": _luck, "scan": _scan, "cast": _cast}[mode].call()
+	var out = {"luck": _luck, "scan": _scan, "cast": _cast, "audit": _audit}[mode].call()
 	_cleanup_crown(tmp_crown, prev_crown)
 	if out_path != "":
 		var fh := FileAccess.open(out_path, FileAccess.WRITE)
@@ -157,4 +172,66 @@ func _cast() -> Array:
 						bd.append([i, t.buffs[i], t.buff_turns[i]])
 				rows.append({"skill": p[0], "actor": p[1], "floor": f, "roll": roll, "boss": t.enemy_id, "alive": t.is_alive(), "states": got, "buffs": bd})
 				print("T1020 ", JSON.stringify(rows[-1]))
+	return rows
+
+
+func _audit() -> Array:
+	var rows := []
+	var by := {}
+	for p in pairs:
+		by.get_or_add(int(p[1]), []).append(int(p[0]))
+	for f in floors:
+		for aid in by:
+			var team := [aid] + [13, 96, 12].filter(func(x): return x != aid)
+			while team.size() < 4:
+				team.append(100)
+			var lg := CastLogic.new()
+			_begin(f, team, lg)
+			var u: XActor = lg.actors[0]
+			var t: XEnemy = lg.enemies.filter(func(e): return not e.hidden and XTianqiCombat.is_boss(e))[0]
+			lg.foe = t
+			lg.start_turn()
+			lg.take_turn_start_logs()
+			var base: Array = t.state_ids.duplicate()
+			for sid in by[aid]:
+				var row := {"skill": sid, "actor": aid, "floor": f, "boss": t.enemy_id, "expect": []}
+				for ef in _effects(XDB.rec("Skills", sid)):
+					if ef.id > 0 or ef.code == 32:
+						ef.immune = ef.code == 21 and (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(ef.id) or lg.state_rate(t, ef.id) <= 0.0)
+						ef.timing = int(XDB.rec("States", ef.id).get("autoRemovalTiming", 0)) if ef.code == 21 else 1
+						if ef.code == 21 and ef.v1 < 1.0:
+							ef.through = XTianqiElementEffects.old_state_through(lg, u, t, XDB.rec("Skills", sid), ef.id)  # 写明几率的旧状态另看该系抗性（T891）
+						row.expect.append(ef)
+				for luck in [false, true]:
+					for roll in ([0.999999, 0.0] if luck else [0.0]):  # 改前只看最有利的骰子
+						for m in lg.actors:
+							if m.is_dead():
+								m.remove_state(1)
+							m.hp = m.mhp
+							m.mp = m.mmp
+							m.tp = m.max_tp()
+						for x in t.state_ids.duplicate():
+							if not base.has(x):
+								t.remove_state(x)
+						for i in 8:
+							t.buffs[i] = 0
+							t.buff_turns[i] = 0
+						t.hp = t.mhp
+						XTianqiCombat.DEBUFF_LUCK = luck
+						lg.roll = roll
+						lg.tried = {}
+						var had: Array = t.state_ids.duplicate()
+						lg.act(u, XDB.rec("Skills", sid), t)
+						lg.roll = -1.0
+						var got := {}
+						for x in t.state_ids:
+							if not base.has(x):
+								got[str(x)] = int(t.state_turns.get(x, -1))
+						for i in 8:
+							if t.buffs[i] < 0:
+								got["b%d" % i] = t.buff_turns[i]
+						row["%s_%s" % ["new" if luck else "old", "hi" if roll > 0.5 else "lo"]] = {"tried": lg.tried, "got": got, "alive": t.is_alive(), "had": had, "lost": base.filter(func(x): return not t.state_ids.has(x))}
+				rows.append(row)
+			print("T1020_AUDIT %d %d" % [f, aid])
+	XTianqiCombat.DEBUFF_LUCK = true
 	return rows
