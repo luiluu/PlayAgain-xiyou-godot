@@ -38,7 +38,7 @@
 
 ## 测试
 
-本机，逐个跑、临时 HOME：`xiyou_tianqi_exchange_text` 1/1（103 处）、`t907_gear_dump` 1/1（3445 件）、`xiyou_tianqi_pool_text` 28/28、`xiyou_tianqi_gear_card` 140/140、`xiyou_t955_debuff_terms` 37/37、`xiyou_t549_gear_skills` 2522/2522、`xiyou_t956_ce_book_bag` 80/80、`xiyou_t978_echo_steal` 78/78、`xiyou_tianqi_sect_bing` 34/34、`xiyou_life_steal` 341/341；语法检查 0 问题；`天启篇数据校验.py` 全部通过。
+本机，逐个跑、临时 HOME：`xiyou_tianqi_exchange_text` 1/1（103 处）、`t907_gear_dump` 1/1（3445 件）、`xiyou_tianqi_pool_text` 28/28、`xiyou_tianqi_gear_card` 140/140、`xiyou_t955_debuff_terms` 37/37、`xiyou_t549_gear_skills` 2522/2522、`xiyou_t956_ce_book_bag` 80/80、`xiyou_t978_echo_steal` 78/78、`xiyou_tianqi_sect_bing` 34/34、`xiyou_life_steal` 341/341、`xiyou_text_fix` 103/103；语法检查 0 问题；`天启篇数据校验.py` 全部通过。
 
 改过的旧断言（只认新写法）：`xiyou_tianqi_gear_card` 名刀饮血吸血、`xiyou_t955_debuff_terms` `gear_w466_cap`（原来两处分别断言 450% 和 225%）、`xiyou_tianqi_pool_text` `tq_notes_exact`（816、818 的数量）。
 
@@ -65,6 +65,8 @@
 | --- | --- | --- |
 | `XTextFix` 逐条套用处的 `_fix_price_text` | 启封下按备注实收价改兑换道具的说明和备注 | 只改道具；西游档不变 |
 | `XTianqiGearCard.attack_rows` | 换普攻招式带吸血的只写「吸血」 | 目前只有名刀饮血 |
+
+调用方逐处结论：`attack_rows` 2 处（装备卡 `build` 内 1 处，照旧只接返回的行；`xiyou_t955_debuff_terms` 1 处，断言已跟上）。`patch_table` 4 处（`text_fix.gd` 里 2 处是读表入口，`tests/tools/text_fix_dump.gd`、`xiyou_text_fix` 各 1 处），签名和西游档行为都没变。自检按整条分支提示的其余几个函数是 T1023 的改动，见 `luiluu_t1023.md`。
 
 ## 可优化（流程／工具／效率）
 
