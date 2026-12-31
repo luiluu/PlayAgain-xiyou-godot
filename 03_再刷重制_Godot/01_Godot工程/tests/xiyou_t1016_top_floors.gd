@@ -3,7 +3,8 @@ extends Node
 ## 一、四个场合走真流程（run_floor、_run_rift），开战那一刻真的 setup 一场，每个取层入口都断言。
 ## 二、大厅再挑战：人在 Map004，这一场仍按 34／35／36 层。
 ## 三、1～33 层抽 5 层：开着和关掉（XTianqiSummit.ENABLED）逐项一样。
-## 四、大厅买的天平进 34～36 层还在；跑完、换存档不留层号；西游档照旧认图名。
+## 四、21～33 层逐层：守层者本人（化形、终焉）结算读到的弱、抗、免等于本层牌组；同层的稀有异化怪仍只有免疫。
+## 五、大厅买的天平进 34～36 层还在；跑完、换存档不留层号；西游档照旧认图名。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const LINES := ["war", "death", "famine", "plague"]
@@ -85,6 +86,7 @@ func _run() -> void:
 			await _again(line, n)
 		await _survival(line)
 	_low()
+	_guardians()
 	_scale()
 	_edges()
 	kit.teardown()
@@ -179,6 +181,56 @@ func _low() -> void:
 		XTianqiSummit.ENABLED = true
 		_check("low.%d.same" % f, JSON.stringify(out[0]) == JSON.stringify(out[1]), out)
 		_check("low.%d.floor" % f, int(out[0].map_floor) == f and int(out[0].seg) == f and int(out[0].resist) == f, out[0])
+
+
+## 本层的图（借图名的不算）
+func _map_of(f: int) -> int:
+	for i in XDB.table("MapInfos").size():
+		if XTianqiEnemyLine.fixed_floor(i) == 0 and XDungeon.parse_floor(str(XDB.rec("MapInfos", i).get("name", ""))) == f:
+			return i
+	return 0
+
+
+func _guardians() -> void:
+	var rare_id := 0
+	for r in XDB.table("Enemies"):
+		if r is Dictionary and XTianqiSegAlien.class_of(str(r.get("name", ""))) == "rare":
+			rare_id = int(r.id)
+			break
+	for f in range(21, 34):
+		var s := _state("war", f)
+		s.map_id = _map_of(f)
+		XTianqiElements.ensure_deck(s, 1016)
+		var logic := XBattleLogic.new()
+		logic.setup(int(XGuardianRework.TROOPS[f]), s, XBattleRandom.create(XRandomStream.hex64(1016)))
+		var deck: Dictionary = XTianqiElements.floor_deck(s, f)
+		var units := XTianqiAlienGear.alien_units(logic)
+		_check("guard.%d.alien" % f, units.size() == 1 and units[0].level == ("huaxing" if f <= 30 else "zhongyan") and XGuardianRework.floor_of(units[0].enemy.enemy_id) == f, units.map(func(u): return [u.level, u.enemy.enemy_id]))
+		if units.is_empty():
+			continue
+		var g: XEnemy = units[0].enemy
+		_same_deck("guard.%d" % f, g, logic, s, deck.weak, deck.resist, deck.immune)
+		# 同一场里换成稀有怪当异化怪：只继承免疫
+		var rare := XEnemy.new()
+		rare.setup(rare_id, 3)
+		var meta: Dictionary = logic.get_meta(XTianqiWarAlien.META)
+		meta.units[rare] = {"tier": units[0].level}
+		_same_deck("rare.%d" % f, rare, logic, s, [], [], deck.immune)
+		meta.units.erase(rare)
+		logic.end_battle(2)
+
+
+## 档案和逐系结算倍率都要对上
+func _same_deck(tag: String, e: XEnemy, logic, s: XState, weak: Array, resist: Array, immune: Array) -> void:
+	var p := XTianqiElements.enemy_profile(e, logic, s)
+	_check(tag + ".profile", p.weak == weak and p.resist == resist and p.immune == immune, [p, weak, resist, immune])
+	var bad := []
+	for ei in XTianqiElements.BASE_ELEMENTS:
+		var want := "immune" if immune.has(ei) else ("weak" if weak.has(ei) else ("resist" if resist.has(ei) else "neutral"))
+		var got: Dictionary = XTianqiElements.element_rate_for(e, int(ei), false, logic, {}, s)
+		if got.kind != want:
+			bad.append([ei, got, want])
+	_check(tag + ".rates", bad.is_empty(), bad)
 
 
 func _scale() -> void:

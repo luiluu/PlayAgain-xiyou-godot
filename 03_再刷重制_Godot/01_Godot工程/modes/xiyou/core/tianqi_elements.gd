@@ -533,14 +533,7 @@ static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 		hd["source"] = "hongjun"
 		hd["phase"] = 1
 		return hd
-	# 2) 化形/终焉级异化怪：只继承当前楼层「免疫」
-	if logic != null:
-		for row in XTianqiAlienGear.alien_units(logic):
-			if is_same(row.get("enemy"), enemy) and str(row.get("level", "")) in ["huaxing", "zhongyan"]:
-				var af := _active_floor(logic, s)
-				var fd := floor_deck(s, af)
-				return {"weak": [], "resist": [], "immune": fd.immune.duplicate(), "source": "alien", "floor": af, "phase": 0}
-	# 3) 天启四骑士（35 层影子 vs 36 层本体）
+	# 2) 天启四骑士（35 层影子 vs 36 层本体）
 	if bool(enemy.horseman.get("knight", false)):
 		var hf: Dictionary = logic.get_meta(XTianqiHorsemen.META, {}) if logic != null else {}
 		if str(hf.get("mode", "")) == "shadow":
@@ -555,7 +548,7 @@ static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 		kd["source"] = "knight"
 		kd["phase"] = phase
 		return kd
-	# 4) 1~33 层守层者（T322：残血变身后照本层守层者那副，XGuardianRework.transform_floor）
+	# 3) 1~33 层守层者本人，化形、终焉了也照本层整副（元素 v0.7 第 4.4 节，T1016；T322：残血变身后照本层守层者那副，XGuardianRework.transform_floor）
 	var gfloor := XGuardianRework.floor_of(enemy.enemy_id)
 	if gfloor <= 0:
 		gfloor = XGuardianRework.transform_floor(enemy)
@@ -564,6 +557,13 @@ static func enemy_profile(e, logic = null, s = null) -> Dictionary:
 	if gfloor >= 1 and gfloor <= 33:
 		var fd2 := floor_deck(s, gfloor)
 		return {"weak": fd2.weak.duplicate(), "resist": fd2.resist.duplicate(), "immune": fd2.immune.duplicate(), "source": "guardian", "floor": gfloor, "phase": 0}
+	# 4) 其余化形/终焉级异化怪：只继承当前楼层「免疫」
+	if logic != null:
+		for row in XTianqiAlienGear.alien_units(logic):
+			if is_same(row.get("enemy"), enemy) and str(row.get("level", "")) in ["huaxing", "zhongyan"]:
+				var af := _active_floor(logic, s)
+				var fd := floor_deck(s, af)
+				return {"weak": [], "resist": [], "immune": fd.immune.duplicate(), "source": "alien", "floor": af, "phase": 0}
 	# 5) 里副本 / 塔外首领（只含 Boss 本体；七印精英等普通怪走常规无弱抗免）
 	var rec_dict: Dictionary = enemy.horseman.get("rec", {})
 	var ref_kind := str(rec_dict.get("_ref", ""))
