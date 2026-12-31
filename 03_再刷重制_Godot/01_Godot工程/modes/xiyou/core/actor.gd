@@ -1962,6 +1962,9 @@ func refresh_passive() -> void:
 	_passive_pending = false
 	_refresh_passive_now()
 
+## T1018 回退：false＝后读到的属性转换盖掉先读到的（原样）
+static var BOOK_ELEMENT_FIRST := true
+
 func _refresh_passive_now() -> void:
 	var c := {"harmRe": {}, "penetrateFixed": {}, "penetratePercent": {}, "skillPass": {}, "skillTypeDvup": {},
 		"SkETypeHarmRi": {}, "globalHarmRi": 0.0, "critHarmRi": 0.0, "itemRateUp": 0.0,
@@ -1973,6 +1976,7 @@ func _refresh_passive_now() -> void:
 	if PASSIVE_SKIP_EMPTY_STATE and not XTianqi.active(XState.current) and not XTianqiLedger.bucketing():
 		st_list = st_list.filter(func(st): return _state_has_passive(st))
 	var objs := stat_equips() + skills() + st_list
+	var by_book := false
 	# O-396：装备、技能、状态的备注与标签和上次一模一样时，直接用上次算好的表（给副本）。
 	# 备注逐段全文比对，标签表比哈希（标签是从备注解析出来的；就地改过的装备哈希会变）。
 	var sig_notes := []
@@ -2046,8 +2050,12 @@ func _refresh_passive_now() -> void:
 					if one.strip_edges().is_valid_int():
 						c.certainHit.bySkill[int(one.strip_edges())] = true
 		# dsPassiveSkill <DamageElements: N>：覆盖所有伤害技能的属性（摇光的圣光体：任何伤害都转神圣）；后读到的覆盖先读到的
+		# T1018：启封里学了元素转换书的以书为准，圣光体、星鹫赤羽、阿莫斯之弓这类自带的转换盖不掉它
 		if meta.has("DamageElements") and str(meta.DamageElements).strip_edges().is_valid_int():
-			c.damageElement = int(str(meta.DamageElements).strip_edges())
+			var from_book: bool = BOOK_ELEMENT_FIRST and o.has("stypeId") and XTianqiElements.CONVERSION_SKILLS.has(int(o.get("id", 0))) and XTianqiSkills.cards_on()
+			if from_book or not by_book:
+				c.damageElement = int(str(meta.DamageElements).strip_edges())
+			by_book = by_book or from_book
 		if meta.has("passiveIRUP"):
 			c.itemRateUp += _num(meta.passiveIRUP)
 		# 伤害／治疗时挂状态（dsPassiveSkill 7～9 节）：状态号 parseInt、% 可省、概率只认整数（<PushsubState0742: 0.2%> 认不出）

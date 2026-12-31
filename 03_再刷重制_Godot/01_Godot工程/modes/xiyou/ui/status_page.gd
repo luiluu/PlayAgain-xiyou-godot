@@ -484,6 +484,8 @@ static func global_bonuses(a: XActor) -> Array:
 		var de := RegEx.create_from_string("<DamageElements:\\s*(\\d+)>").search(note)
 		if de:
 			element = int(de.get_string(1))
+	if XTianqiSkills.cards_on():
+		element = int(cache.get("damageElement", 0))  # T1018：和结算读同一个（学了转换书以书为准）
 	var dvup: Dictionary = cache.get("skillTypeDvup", {})
 	var pct := func(v: float) -> String: return "%d%%" % int(XPower.js_round(v * 100))
 	var gaze := XTianqiBase.gaze_row()  # 「天启注视」启封已去掉（T996，K＝1 时返回空、没有这一行）；只在把 base_damage 调回 K＜1 时写「伤害压制 N%」
