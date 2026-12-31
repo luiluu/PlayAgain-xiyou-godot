@@ -1,5 +1,6 @@
 extends Node
-## 工具（不是专项）：T907 启封全部武器、防具的卡面与实际能力导出（给 07_开发环境 的卡面核数脚本用）。
+## T907 启封全部武器、防具的卡面与实际能力导出；T1024 起兼做守门：导出后跑 装备卡核数.py，有对不上的就失败。
+## 豁免一条条写在 03_转换工具/装备卡反查_人工判定.json（带原因）。
 ## 用法：godot --headless --audio-driver Dummy --path 01_Godot工程 res://tests/t907_gear_dump.tscn -- --out=<json>
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 
@@ -60,7 +61,14 @@ func _run() -> void:
 				"card": {} if card.is_empty() else {"cells": card.cells, "nums": card.nums.map(func(q): return [q.num, q.name]), "affix": card.affix.map(func(q): return [q.num, q.name]), "suits": card.suits.map(func(q): return [q.head, q.text]), "rows": card.rows.map(func(q): return [q.head, q.text]), "desc": card.desc, "sub": card.sub, "detail": card.detail}}
 	FileAccess.open(out, FileAccess.WRITE).store_string(JSON.stringify(all))
 	print("DUMP ", all.size())
-	var ok := all.size() > 0
+	# T1024 守门：导出完直接核卡面与实际能力（装备卡核数.py 连带 装备卡反查.py），对不上判失败
+	var log := []
+	var script := ProjectSettings.globalize_path("res://").path_join("../03_转换工具/装备卡核数.py")
+	var rc := OS.execute("python3", [script, ProjectSettings.globalize_path(out)], log, true)
+	for line in str(log[0] if not log.is_empty() else "").split("\n"):
+		if line.begins_with("✗") or line.begins_with("GEAR") or line.begins_with("反查"):
+			print(line)
+	var ok := all.size() > 0 and rc == 0
 	kit.teardown()
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1 if ok else 0, "total": 1, "count": all.size()}))
 	get_tree().quit.call_deferred(0 if ok else 1)

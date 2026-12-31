@@ -689,21 +689,16 @@ static func _add_id(a: Array, v: int) -> void:
 # 换普攻、挂状态、套装
 # ======================================================================
 
-## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的按启封实际吸血倍率算）
+## 这件把普攻换成哪一招：读那一招的范围、实际倍率和段数（带 <HP Life Steal> 的只写「吸血」和单段上限：实回多少随怪的折血倍数变，写不出一个对所有怪都对的百分比，T1024）
 static func attack_rows(note: String, actor) -> Array:
 	var out := []
 	for m in _rx("<Replace Attack:\\s*(\\d+)>").search_all(note):
 		var sid := int(m.get_string(1))
 		out.append({"label": "普攻", "text": skill_line(sid, actor), "color": XUiSkin.TEXT})
-		var sk := XDB.rec("Skills", sid)
-		var ms := _rx("(?i)<HP Life Steal:\\s*([\\d.]+)%>").search(str(sk.get("note", "")))
-		if ms != null:
-			var pct := float(ms.get_string(1))
-			if XTianqiNoX6.scaled() and XTianqiNoX6.enemy_unit() > 0.0:  # 同 battle_logic._life_steal / XTianqiNoX6.steal_mult
-				pct /= XTianqiNoX6.enemy_unit()
-			var steal_txt := "吸取造成伤害的 %s%% 生命" % _n(pct)
+		if _rx("(?i)<HP Life Steal:").search(str(XDB.rec("Skills", sid).get("note", ""))) != null:
+			var steal_txt := "吸血"
 			if XTianqiAffixBattle.WEAPON_STEAL_SKILLS.has(sid):
-				steal_txt += "，每段回复上限为最大生命 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
+				steal_txt += "，每段最多回复最大生命 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
 			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
@@ -2271,8 +2266,8 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
 					continue
-				if has_steal and _rx("吸取.*生命|回复上限为最大生命").search(c) != null:
-					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
+				if has_steal and _rx("^吸血$|吸取.*生命|最多回复最大生命|回复上限为最大生命").search(c) != null:
+					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|行动速度|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
@@ -2774,6 +2769,15 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 				detail.append(str(r).trim_prefix("· "))
 		for r in XTianqiQiyinGear.detail_rule_rows(obj):
 			detail.append(str(r).trim_prefix("· "))
+	if mount and XTianqiBase.TUNE_T1023:  # T1023：坐骑教的招卡上也写名字（普通坐骑不走上面的 skill_rows）
+		var taught := []
+		for m in _rx("<Share(?:Learn)?Skill:(\\d+)>").search_all(note):
+			_add_id(taught, int(m.get_string(1)))
+		for t in obj.get("traits", []):
+			if int(t.get("code", 0)) == 43:
+				_add_id(taught, int(t.dataId))
+		if not taught.is_empty():
+			kv.append({"label": "习得", "text": "、".join(PackedStringArray(taught.map(func(id): return "「%s」" % XDB.rec("Skills", id).name))), "color": XUiSkin.TEXT})
 	kv = _tidy(kv)
 	for q in kv + suits:
 		if not q.has("state_target"):

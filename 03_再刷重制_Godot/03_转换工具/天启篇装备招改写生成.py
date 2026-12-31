@@ -235,7 +235,7 @@ def extras(sk, row, states):
         out.append(f'每段命中回复 {tg} TP')
     note = sk['note']
     for m in re.finditer(r'(?i)<HP Life Steal:\s*(\d+)%>', note):
-        out.append(f'吸取造成伤害 {m.group(1)}% 的生命')
+        out.append('吸血')  # 实回多少随怪的折血倍数变，不写百分比（T1024）
     for m in re.finditer(r'(?i)<HP Cost:\s*(\d+)(%?)>', note):
         out.append(f'施放时消耗自身最大生命的 {m.group(1)}%' if m.group(2) else f'施放时消耗 {m.group(1)} 生命')
     for m in re.finditer(r'(?i)<Item (\d+) Cost:\s*(\d+)>', note):
