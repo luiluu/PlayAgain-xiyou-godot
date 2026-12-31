@@ -335,9 +335,12 @@ static func _cut(env: Dictionary, cds: Array, by: int) -> Array:
 static func _walk_book(env: Dictionary, cds: Array, tp: float, n: int, st) -> float:
 	if n <= 0:
 		return 0.0
-	var key := [int(tp), n, cds, st]
-	if env.memo.has(key):
-		return env.memo[key]
+	var key := int(tp) * 16 + n
+	for x in cds:
+		key = key * 16 + mini(x, n)
+	var memo: Dictionary = env.memo.get_or_add(st, {})  # 每种账各记一本，键同 _walk
+	if memo.has(key):
+		return memo[key]
 	var best := 0.0
 	for i in env.opts.size():
 		var o: Dictionary = env.opts[i]
@@ -346,7 +349,7 @@ static func _walk_book(env: Dictionary, cds: Array, tp: float, n: int, st) -> fl
 		var s := XTianqiRelicFx.ai_step(env.kind, st, env.acts[i])
 		if s[1] <= tp:
 			best = maxf(best, o.d + KEEP * _walk_book(env, _cut(env, _after(env.opts, cds, i), s[3]), _tp_after(env, tp, s[1], o.g + s[2]), n - 1, s[0]))
-	env.memo[key] = best
+	memo[key] = best
 	return best
 
 

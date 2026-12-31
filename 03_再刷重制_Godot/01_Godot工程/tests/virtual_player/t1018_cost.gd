@@ -29,7 +29,12 @@ func _run() -> void:
 			var got := {}
 			for i in n + 1:
 				for on in [false, true]:
-					XTianqiAutoPlan.ON = on
+					if "--vs=t1037" in OS.get_cmdline_user_args():  # 两边都攒大招，只切换 T1037 加的
+						XTianqiRelicFx.AI = on
+						XTianqiAutoPlan.AIMED = on
+						XTianqiAutoPlan.AID = on
+					else:
+						XTianqiAutoPlan.ON = on
 					var t0 := Time.get_ticks_usec()
 					var r := XSmartAI.choose(env.logic, env.actor, false, false)
 					if i > 0:  # 第一次要读表，不算

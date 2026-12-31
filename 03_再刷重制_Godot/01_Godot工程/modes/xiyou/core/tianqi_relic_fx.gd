@@ -799,10 +799,16 @@ static func ai_book(logic, a) -> Array:
 		148:
 			return ["fang", int(f.get("fang", 0))]
 		122:
-			return ["kinds", {"free": bool(f.get("blade_free", false)), "seen": (f.get("blades", []) as Array).duplicate()}]
+			return ["kinds", [0] if bool(f.get("blade_free", false)) else _sorted(f.get("blades", []))]  # 放过哪几招，不分先后；[0]＝下一刀免费
 		149:
 			return ["swap", {"last": int(f.get("spell", 0)), "n": int(f.get("spells", 0))}]
 	return []
+
+
+static func _sorted(list: Array) -> Array:
+	var out := list.map(func(x): return int(x))
+	out.sort()
+	return out
 
 
 ## 账还没用掉时，这一招不靠法宝要花多少 TP（狂龙、许可证减掉的加回来）
@@ -833,12 +839,13 @@ static func ai_step(kind: String, st, o: Dictionary) -> Array:
 				return [0, maxf(0.0, o.c - int(st) * FANG_CUT), 0, 0]
 			return [mini(int(st) + 1, FANG_MAX) if o.id == MOON_FANG else st, o.c, 0, 0]
 		"kinds":
-			if st.free:
-				return [{"free": false, "seen": []}, 0.0, 0, 0] if o.big else [st, o.c, 0, 0]
+			if st == [0]:
+				return [[], 0.0, 0, 0] if o.big else [st, o.c, 0, 0]
 			if not o.deal or o.atk:
 				return [st, o.c, 0, 0]
-			var seen: Array = [o.id] if st.seen.has(o.id) else st.seen + [o.id]
-			return [{"free": seen.size() >= BLADE_KINDS, "seen": seen}, o.c, 0, 0]
+			if st.has(o.id):
+				return [[o.id], o.c, 0, 0]
+			return [[0] if st.size() + 1 >= BLADE_KINDS else _sorted(st + [o.id]), o.c, 0, 0]
 		"swap":
 			if not SPELLS.has(o.id) or st.last == o.id:
 				return [st, o.c, 0, 0]
@@ -854,7 +861,7 @@ static func ai_soon(book: Array, rec: Dictionary, a, cost: float, far: int) -> f
 	var id := int(rec.get("id", 0))
 	if book[0] == "fang" and BANKAI.has(id):
 		return maxf(0.0, cost - mini(far, FANG_MAX - int(book[1])) * FANG_CUT)
-	if book[0] == "kinds" and ai_big(a, rec) and BLADE_KINDS - book[1].seen.size() <= far:
+	if book[0] == "kinds" and ai_big(a, rec) and (book[1] == [0] or BLADE_KINDS - book[1].size() <= far):
 		return 0.0
 	return cost
 
