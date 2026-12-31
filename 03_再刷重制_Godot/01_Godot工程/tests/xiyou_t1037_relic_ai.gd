@@ -1,7 +1,7 @@
 extends "res://tests/xiyou_t1028_relic_fx.gd"
 ## T1037 自动战斗跟上专属法宝（XTianqiRelicFx.ai_*、XSmartAI、XTianqiAutoPlan）。台子沿用 T1028。
 ## 伤害：同一招估多少、真打多少（平均 REPS 次，连同队友法宝补的那一下）；TP、冷却：往后排几动的账和真放一遍逐招对；移时、逐浪：该放才放。
-## 只跑其中几件：-- --only=82,101；0＝开关、西游档、异常值
+## 只跑其中几件：-- --only=82,101；0＝开关、异常值；1＝回 TP 按打中几个人算、换招算上减益
 
 const REPS := 24
 const LINE := 0.15
@@ -17,7 +17,7 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = Array(a.trim_prefix("--only=").split(",")).map(func(x): return int(x))
 	XTianqiSkills.reload_table()
-	for id in [101, 104, 96, 127, 109, 122, 148, 149, 82, 0]:
+	for id in [101, 104, 96, 127, 109, 122, 148, 149, 82, 0, 1]:
 		if only.is_empty() or only.has(id):
 			call("_a%d" % id)
 			Fx.AI = true
@@ -274,3 +274,41 @@ func _a0() -> void:
 	var a = l2.state.actor(82)
 	a.hp = a.mhp * 0.2
 	_check("change_fixed", int(l2.change_to_fixed(a, _sk(4938)).id) == 4941 and int(XSmartAI.new(l2, a).valued(_sk(4938), false).id) == 4941)
+
+
+## 回 TP：各种范围的招真放一遍对数；减益：打分报得出占几成，已经挂着就不再给，关掉开关照旧只比伤害
+func _a1() -> void:
+	var lg := _fight(101, "bare")
+	var u = lg.state.actor(101)
+	var bad := []
+	var low := 0
+	for sid in [1199, 321, 322, 3190, 3713, 1189, 504, 7487, 5576, 5600]:  # 随机 3／2／4 个、全体、单体里带全体段、普通单体、tp_once 之类
+		for k in [1, 3]:
+			for e in lg.enemies:
+				e.state_ids.clear()
+				e.hp = e.mhp if lg.enemies.find(e) < k else 0.0
+				if e.hp <= 0.0:
+					e.add_state(1)
+			u.cooldowns.clear()
+			u.mp = u.mmp
+			u.tp = 0.0
+			lg.turn += 1
+			var ai := XSmartAI.new(lg, u)
+			var est := XTianqiAutoPlan._gain(ai, _sk(sid))
+			XTianqiAutoPlan.AIMED = false
+			low += int(XTianqiAutoPlan._gain(ai, _sk(sid)) < est)
+			XTianqiAutoPlan.AIMED = true
+			lg.act(u, _sk(sid), lg.enemies[0])
+			if absf(est - u.tp) > 0.5:
+				bad.append([sid, k, est, u.tp])
+	_check("aimed_tp", bad.is_empty() and low >= 12, [low, bad])
+	var l2 := _fight(101, "bare", [], BOSS_TROOP)
+	var a = l2.state.actor(101)
+	var aid := func(sid: int) -> float:
+		var ai := XSmartAI.new(l2, a)
+		ai._choose(false, false, true)
+		return float(ai.score_candidate(ai.valued(_sk(sid), false), false, ai.context, ai.directed(_sk(sid), false)).aid)
+	var v := [aid.call(80), aid.call(321), aid.call(1)]
+	_act(l2, a, 80, l2.enemies[0])
+	v.append(aid.call(80) if l2.enemies[0].is_state_affected(32) else -1.0)
+	_check("debuff_aid", v[0] > 0.0 and v[0] <= 3.0 and v[1] == 0.0 and v[2] == 0.0 and v[3] < v[0], v)

@@ -2,6 +2,7 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 ## 【cc·T1018】攒大招前后对照：同一队、同一种子，只切换被量那个人的规则（队友两边都用新规则），只读量数。
 ## 先跑新规则；整场一次都没换过招就不再跑旧的（两边必然一样）。坦克、辅助不进规划，不跑。
 ##   --cost=12 只量前 12 回合本人每次出手的单次选招耗时（攒／不攒各选 7 遍取中位；要单独跑）
+##   --vs=t1037 两边都攒大招，只切换 T1037 的两条小规则（回 TP 按打中几个人算、换招算上减益），两边都跑满
 ##   --by-skill 逐招对账：估伤和实打差多少
 ##   --part=k-n 按人分片  --actors=1,95  --floors=12,21,28,36  --seed=3（或 --seeds=1-5）  --out=<json>
 ## 结果 rows：{a, f, s, sw 换招次数, n 出手次数, us 单次选招最久微秒, new: [个人每回合, 队伍每回合, 回合], old: 同}
@@ -9,6 +10,7 @@ extends "res://tests/virtual_player/t984_group_b_boss.gd"
 
 class ABLogic extends BossBench:
 	var on := true
+	static var small := "--vs=t1037" in OS.get_cmdline_user_args()
 	var sw := 0
 	var acts_n := 0
 	var us := 0
@@ -38,7 +40,11 @@ class ABLogic extends BossBench:
 			for v in t:
 				t[v].sort()
 			cost_ms.append([t[false][3] / 1000.0, t[true][3] / 1000.0])
-		XTianqiAutoPlan.ON = on
+		if small:
+			XTianqiAutoPlan.AIMED = on
+			XTianqiAutoPlan.AID = on
+		else:
+			XTianqiAutoPlan.ON = on
 		var was := XTianqiAutoPlan.swapped
 		var t0 := Time.get_ticks_usec()
 		var out: Array = super(u)
@@ -56,6 +62,8 @@ class ABLogic extends BossBench:
 		acts_n += 1
 		sw += XTianqiAutoPlan.swapped - was
 		XTianqiAutoPlan.ON = true
+		XTianqiAutoPlan.AIMED = true
+		XTianqiAutoPlan.AID = true
 		return out
 
 	func settle() -> void:
@@ -92,7 +100,7 @@ func _run() -> void:
 				var row := {"a": int(c.focus), "f": int(fl), "s": int(sd), "ms": 0}
 				var t0 := Time.get_ticks_msec()
 				for on in [true, false]:
-					if not on and (row.sw == 0 or cost_n > 0):
+					if not on and (row.sw == 0 and not ABLogic.small or cost_n > 0):
 						row["old"] = row.new
 						break
 					_reset_crown_file(crown)

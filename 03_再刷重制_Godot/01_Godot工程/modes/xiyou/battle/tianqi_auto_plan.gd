@@ -7,6 +7,8 @@ extends RefCounted
 ## 只在启封（XSmartAI.tq_on）；手动操作不经过这里。回退：ON = false
 
 static var ON := true
+static var AIMED := true  # 回 TP 按打中几个人算（T1037）；false＝只按段数
+static var AID := true  # 换招时算上减益（T1037）；false＝只比伤害
 static var swapped := 0     # 换过几次招（只给测试和量数台子看）
 const HORIZON := 6        # 最多往后看几动
 const KEEP := 0.9         # 每往后一动打的折：TP 会被首领抽走、下一动可能被封，越远越不作数
@@ -130,12 +132,23 @@ static func _tp(ai: XSmartAI, rec: Dictionary) -> float:
 	return ai.tp_costs[int(rec.id)]
 
 
-## 放一次这招回多少 TP（每段各回一次，加上放完固定回的；tp_once 的整招只回一次）
+## 一段打几个人（T1037）：每打中一个回一次 TP。随机目标按抽几个，全体按还站着几个，单体招里带全体段的按比例
+static func _aimed(ai: XSmartAI, rec: Dictionary) -> float:
+	if not AIMED:
+		return 1.0
+	var d := ai.directed(rec, false)
+	if XSmartAI.for_random(d):
+		return maxf(1.0, XSmartAI.num_targets(d))
+	var foes: int = ai.logic.alive(ai.logic.enemies).size() if XSmartAI.for_opponent(d) else 1
+	return maxf(1.0, foes if XSmartAI.for_all(d) else 1.0 + ai.seq_all_ratio(ai.actor, rec) * (foes - 1))
+
+
+## 放一次这招回多少 TP（每段每打中一个人各回一次，加上放完固定回的；tp_once 的整招只回一次）
 static func _gain(ai: XSmartAI, rec: Dictionary) -> float:
 	var sp := XTianqiSkills.spec(int(rec.id))
 	var one := floorf(float(rec.get("tpGain", 0)) * ai.actor.tcr)
 	if one != 0.0 and not bool(sp.get("tp_once", false)):
-		one *= maxf(1.0, ai.tq_hits(ai.actor, rec))
+		one *= maxf(1.0, ai.tq_hits(ai.actor, rec)) * _aimed(ai, rec)
 	return one + float(sp.get("tp_act", 0))
 
 
@@ -185,7 +198,7 @@ static func _wait(cost: float, tp: float, net: float) -> int:
 # ---- 通用：往后排几动 ----
 
 static func _row(ai: XSmartAI, rec: Dictionary, d: float) -> Dictionary:
-	return {"rec": rec, "id": int(rec.id), "d": d, "c": _tp(ai, rec), "g": _gain(ai, rec), "cd": ai.actor.cooldown_left(int(rec.id)), "turns": _turns(ai.actor, rec)}
+	return {"rec": rec, "id": int(rec.id), "d": d, "aid": 0.0, "c": _tp(ai, rec), "g": _gain(ai, rec), "cd": ai.actor.cooldown_left(int(rec.id)), "turns": _turns(ai.actor, rec)}
 
 
 ## 现在放不了的招估多少伤：[招, 伤害]。这场里放得了的时候打过分、或者前几动估过的，按普攻伤害的变化折算；没估过的、最旧的一动只重估 FRESH 个
@@ -243,13 +256,15 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 	if known.is_empty() and (paid or ready.size() < 2):
 		return {}
 	var all := ready.values().map(func(o): return _row(ai, o.rec, now if int(o.rec.id) == int(skill.id) else _est(ai, o.rec, foes)))
+	for o in all:  # T1037：这一动顺手挂的减益折成伤害（打分里减益占几成，就按几成折），只算现在这一动：挂上以后同一个减益不再给分
+		o.aid = o.d * float(ready[o.id].r.get("aid", 0.0)) if AID else 0.0
 	all.append_array(known.map(func(w): return _row(ai, w[0], w[1])))
 	all.sort_custom(func(x, y): return x.d > y.d)
 	var opts := all.filter(func(o): return o.id == int(skill.id) or o.id == free.id)
 	for o in all:
 		if opts.size() >= MAX_OPTS:
 			break
-		if not opts.has(o) and not opts.any(func(k): return k.d >= o.d and k.c <= o.c and k.g >= o.g and k.cd <= o.cd and k.turns <= o.turns):
+		if not opts.has(o) and not opts.any(func(k): return k.d >= o.d and k.d + k.aid >= o.d + o.aid and k.c <= o.c and k.g >= o.g and k.cd <= o.cd and k.turns <= o.turns):
 			opts.append(o)
 	var cds := opts.map(func(o): return o.cd)
 	var acts := [] if book.is_empty() else opts.map(func(o): return _act_row(ai, o.rec))
@@ -261,7 +276,7 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 		var o: Dictionary = opts[i]
 		if not ready.has(o.id):
 			continue
-		var v: float = o.d
+		var v: float = o.d + o.aid
 		if env.kind == "":
 			v += KEEP * _walk(env, _after(opts, cds, i), _tp_next(env, tp0, o), n - 1)
 		else:
