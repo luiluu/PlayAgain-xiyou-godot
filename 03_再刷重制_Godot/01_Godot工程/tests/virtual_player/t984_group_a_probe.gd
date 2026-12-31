@@ -158,34 +158,121 @@ func _sample_lianyu(snapshot: Dictionary, id: int, sk: Dictionary, sample_seed: 
 var _can := false   # 刚才那次采样真的出手了没有（_cast_whole 里置真）
 
 
-## 屠苏、璇、芙空、咩咩子各有自己的量法，摆好形态再放，当作自然放得出来
+## 屠苏、璇、芙空、咩咩子各有自己的量法，形态和资源是直接摆上去的：算硬放，只进理论上限（返修3）
 func _sample_tusu_duo(snapshot: Dictionary, sk: Dictionary, sample_seed: int, mode: String, w: String) -> Dictionary:
-	return _note(sk, super._sample_tusu_duo(snapshot, sk, sample_seed, mode, w), false)
+	return _note(sk, super._sample_tusu_duo(snapshot, sk, sample_seed, mode, w), true)
 
 
 func _sample_xuan_liexing(snapshot: Dictionary, sk: Dictionary, sample_seed: int) -> Dictionary:
-	return _note(sk, super._sample_xuan_liexing(snapshot, sk, sample_seed), false)
+	return _note(sk, super._sample_xuan_liexing(snapshot, sk, sample_seed), true)
 
 
 func _sample_fukong_pair(snapshot: Dictionary, id: int, form: String, sk: Dictionary, sample_seed: int) -> Dictionary:
-	return _note(sk, super._sample_fukong_pair(snapshot, id, form, sk, sample_seed), false)
+	return _note(sk, super._sample_fukong_pair(snapshot, id, form, sk, sample_seed), true)
 
 
-const FORMS := [XTusu.ACTOR, XXuanBattle.XUAN, XTianqiFukong.ACTOR_FUKONG, XTianqiFukong.ACTOR_MIEMIEZI]
+const FORMS := [XTusu.ACTOR, XXuanBattle.XUAN, XTianqiFukong.ACTOR_FUKONG, XTianqiFukong.ACTOR_MIEMIEZI, XGuyu.ACTOR]
+## 要先摆形态的人怎么自己走过去：一回合一招，招名写模块里的键，后面是对谁放（host＝编组里的宿主，self＝自己）。空的＝开场直接放。谷雨三次治疗攒满储备再开花
+const WALKS := {
+	XTusu.ACTOR: [[], [["huawu.sword", "host"]], [["huawu.hammer", "host"]]],
+	XXuanBattle.XUAN: [[], [["jixing", "host"]], [["jixing", "host"], ["liexing", "self"]]],
+	XGuyu.ACTOR: [[], [["open", "self"]], [["heal", "self"], ["heal", "self"], ["heal", "self"], ["open", "self"]]],
+}
+
+
+static func _walk_id(id: int, key: String) -> int:
+	return int(XGuyu.SKILL.get(key, 0)) if id == XGuyu.ACTOR else XTusuXuan.skill_id(id, key)
+
+
+const WALK_WAIT := 6   # 走完了招还在冷却、预热，最多再等几回合
+
+
+## 真走一遍：每一招都要他自己学会了、当时点得出来，照正式战斗付代价、过回合；走不到就空着。不补蓝、不摆状态、不替宿主放招（那是宿主的伤害）
+func _sample_walk(snapshot: Dictionary, id: int, sk: Dictionary, sample_seed: int, steps: Array) -> Dictionary:
+	var s := XState.from_dict(snapshot.duplicate(true))
+	XState._become_current(s)
+	var logic := _lianyu_battle_group(s, sample_seed)
+	var a := s.actor(id)
+	var e = logic.enemies[0]
+	var ok := true
+	if not steps.is_empty():
+		logic.start_turn()
+	for st in steps:
+		var pre := XDB.rec("Skills", _walk_id(id, st[0]))
+		ok = ok and a.skill_ids.has(int(pre.get("id", 0))) and _wait_ready(logic, a, pre)
+		if ok:
+			logic.act(a, pre, s.actor(BIND_HOST_ID) if st[1] == "host" else a)
+			logic.end_turn()
+			logic.start_turn()
+	var row := {}
+	if ok and a.skill_ids.has(int(sk.id)) and (logic.can_use(a, sk) if steps.is_empty() else _wait_ready(logic, a, sk)):
+		e.hp = e.mhp * _target_hp_rate(a, sk)
+		var stats := {"atk": a.atk, "mat": a.mat, "mhp": a.mhp}
+		var whole := _cast_whole(logic, a, sk, e, {}, true)
+		if not whole.segs.is_empty():
+			var total: float = whole.segs.reduce(func(x, y): return x + float(y), 0.0)
+			row = {"actor": id, "input_skill": int(sk.id), "input_name": str(sk.name), "skill": int(sk.id), "skill_name": str(sk.name),
+				"segments": whole.segs, "peak": roundi(total), "peak_single": roundi(float(whole.segs.max())), "variance": int(sk.get("damage", {}).get("variance", 0)),
+				"walk": steps.map(func(x): return _walk_id(id, x[0])), "whole": whole.whole}.merged(stats)
+	logic.end_battle()
+	return row
+
+
+func _wait_ready(logic, a: XActor, sk: Dictionary) -> bool:
+	for _i in WALK_WAIT:
+		if logic.can_use(a, sk) and logic.can_move(a):
+			return true
+		logic.end_turn()
+		logic.start_turn()
+	return false
+
+
+## 摆形态的人自己放得出来的招：每招挑平均最高的一种走法，这种走法的全部采样进 _log[0]
+func _form_peaks(a: XActor) -> Array:
+	var id := int(a.actor_id)
+	var s := XState.current
+	var snapshot := s.to_dict().duplicate(true)
+	var bseed := 20261117 + id + seed_off
+	var out := []
+	for sid in a.skill_ids.duplicate():
+		var sk := XDB.rec("Skills", int(sid))
+		if sk.is_empty() or int(sk.get("damage", {}).get("type", 0)) != 1 or not XSmartAI.for_opponent(sk):
+			continue
+		var best := {}
+		var most := -1.0
+		for steps in WALKS.get(id, [[]]):
+			var got := []
+			for n in hits:
+				var r := {}
+				if WALKS.has(id):
+					r = _sample_walk(snapshot, id, sk, bseed + n, steps)
+				else:
+					fukong_natural = true
+					r = super._sample_fukong_pair(snapshot, id, XTianqiFukong.form_of(a), sk, bseed + n)
+					fukong_natural = false
+				if not r.is_empty():
+					got.append(r)
+			var each := got.map(func(r): return int(r.get("whole", r.peak)))
+			var mean: float = each.reduce(func(x, y): return x + y, 0.0) / maxf(1.0, each.size())
+			if not got.is_empty() and mean > most:
+				most = mean
+				best = got.reduce(func(m, r): return r if int(r.peak) > int(m.peak) else m)
+				_log[0][int(sid)] = each
+		if not best.is_empty():
+			out.append(best)
+		XState._become_current(s)
+	return out
 
 
 ## 基线＝学会了、这套配装自己放得出来的招里最高的；不管学没学、放不放得出硬量的那些另记「理论上限」（cap_*），不进判线。
-## base_from：natural 自然出招｜form 摆好形态或资源再放（屠苏、璇、芙空、咩咩子、谷雨的储备终结；招要学会了，形态要是他现在这条路线的）｜none 一招都放不出：没有基线，不拿硬放的顶替，汇总写「无可用基线」
+## base_from：natural 开场就放得出｜form 自己一招招走到形态再放（walk 写先放了哪几招，屠苏、璇、谷雨有）｜none 一招都放不出：没有基线，不拿硬放的顶替，汇总写「无可用基线」
+## 硬放的（forced_main：直接摆状态、列星、开刃、龙气，谷雨白送六十次治疗攒满的储备终结）一律只进上限（返修3，小o P2-2）
 func _base_and_cap(row: Dictionary, a: XActor) -> void:
 	var ly: Dictionary = row.get("lianyu", {"cast_peaks": [], "forced_main": []})   # 没有这一栏＝一招伤害招都没有，退回去硬量的普攻（117）
-	var all: Array = ly.cast_peaks + ly.forced_main
-	var pool: Array = ly.cast_peaks + ly.forced_main.filter(func(r): return str(r.get("input_name", "")) == "储备终结")
-	var from := "natural"
 	if int(a.actor_id) in FORMS:
-		pool = all.filter(func(r): return a.skill_ids.has(int(r.input_skill)) and str(r.get("form", "")) in ["", XTianqiFukong.form_of(a)])
-		from = "form"
-	elif pool.size() > ly.cast_peaks.size():
-		from = "form"
+		ly.cast_peaks = _form_peaks(a)
+	var pool: Array = ly.cast_peaks
+	var all: Array = pool + ly.forced_main
 	var top := func(m, r): return r if m.is_empty() or int(r.peak) > int(m.peak) else m
 	var cap: Dictionary = all.reduce(top, {})
 	if cap.is_empty():
@@ -200,14 +287,17 @@ func _base_and_cap(row: Dictionary, a: XActor) -> void:
 		row.merge({"base_from": "none", "whole_by": {}, "whole_wins": {}}, true)
 		return
 	var base: Dictionary = pool.reduce(top, {})
-	for k in cap:
-		row.erase(k)
+	for r in all:   # 原来那行可能是硬放的，它的栏一个不留（177 硬放和走到的一样高时，留过 forced）
+		for k in r:
+			row.erase(k)
 	row.merge(base, true)
 	var sid := int(row.input_skill)
 	ly["mastery"] = XSkillMastery.level(a, sid)
 	ly["mastery_cap"] = XSkillMastery.max_level(sid)
 	ly["skill_learned"] = a.skill_ids.has(sid)
-	row["base_from"] = from
+	row["base_from"] = "natural" if row.get("walk", []).is_empty() else "form"
+	if row.base_from == "natural":
+		row.erase("walk")
 	_whole_put(row, pool.map(func(r): return int(r.input_skill)), _log[0])
 
 
@@ -215,7 +305,7 @@ func _base_and_cap(row: Dictionary, a: XActor) -> void:
 static func _whole_put(row: Dictionary, ids: Array, book: Dictionary) -> void:
 	var by := {}
 	for sid in ids:
-		by[str(sid)] = book.get(int(sid), [int(row.peak)] if int(sid) == int(row.input_skill) else [])   # 谷雨的储备终结没有逐次样本，就那一个数
+		by[str(sid)] = book.get(int(sid), [int(row.peak)] if int(sid) == int(row.input_skill) else [])
 	var mean := func(v: Array) -> float: return 0.0 if v.is_empty() else v.reduce(func(x, y): return x + y, 0) / float(v.size())
 	var win := str(row.input_skill)
 	var wins := {}

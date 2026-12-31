@@ -7,6 +7,8 @@ extends RefCounted
 ##   boss       每只敌人：can 本该行动几次（轮到的＋被控得排不进、被剔出的）、act 自己真出手几次、lost 被控没轮到几次、on {减益: 那几次里有几次在身上}、main 是不是首领（召唤出来的、陪打的写 false，统计首领时不算它们）、
 ##              forced 场上事件强制它放成了几次（另记，不进 can／act）、fail 强制了但没放成、took 其中顶掉它自己那一格的（那一格也不进 can）、fon 强制那几次出手前身上的减益。减益一律在出手前看
 ##              覆盖率＝on ÷ can，别拿 put 里的命中次数当覆盖
+##              开战和新敌人一出现就登记（T1017 返修3）：首领一次没动就倒下也在，can 写 0
+##   mob_only   这场从头到尾没有首领（纯杂兵）。写了真，汇总才拿全体敌人当首领那几栏；没写却找不到首领＝坏数
 ##   put        我方往敌人身上挂：add 新挂上、again 刷新、immune 挡掉（抗性、霸体、首领减半规则）、miss 没掷中（技能效果掷的；装备命中时挂的没掷中看不见）、gone 没到期就没了、out 到期、dead 随倒下没了
 ##   seal       每个角色，每回合各最多记一次：turns 开始时活着的回合、stuck 整回合没出手的、down 出手前倒下的、mute 出手时有招被封的、self 没出手的回合里自己放招付的控制（T1012 自晕）还在身上的、cut 没轮到就打完了的（最后一回合）
 ## 从简：直接写状态表、不经战斗逻辑 _state_add 的即死认不出来源，落在 q；要拆准得在战斗逻辑里打标。
@@ -70,6 +72,8 @@ func _see() -> void:
 	for e in L.enemies:
 		if not _on.has(e):
 			_on[e] = _debuffs(e)
+		if _hp.has(e):
+			_boss(e)
 
 
 ## 这只敌人身上我方挂的减益 → 剩余回合。状态只认战斗逻辑自己记的「我方挂的」（T943）
@@ -349,7 +353,7 @@ func done() -> Dictionary:
 	if _open:
 		_settle(true)
 	_take("o", [])
-	var out := {"kills": kills, "boss": boss, "put": put, "seal": seal, "acts": seq}
+	var out := {"kills": kills, "boss": boss, "mob_only": not boss.values().any(func(r): return r.main), "put": put, "seal": seal, "acts": seq}
 	for side in [["foe", foe, true], ["ours", ours, false]]:
 		var bal := 0.0
 		for b in _hp:

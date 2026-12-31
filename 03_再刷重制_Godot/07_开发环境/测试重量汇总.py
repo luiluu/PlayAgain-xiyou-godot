@@ -43,7 +43,7 @@ def whole(pk, avg=1.0, high=1.0, sid=1):
 def split(won=True, can=10, on=6):
     side = lambda n, i, e: {'n': n, 'i': i, 'e': e, 's': 0, 'o': 0, 'g': 0, 'q': 0, 'bal': 0}
     return {'foe': side(6000000, 0, 1344000), 'ours': side(300000, 100000, 0), 'kills': [[9, 80, '168', 3333, '0:532', 'n']] if won else [], 'acts': 80,
-            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'forced': 4, 'fail': 1, 'took': 1, 'main': True, 'on': {'22': on, 'b3': 2}, 'fon': {'22': 1}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
+            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'forced': 4, 'fail': 1, 'took': 1, 'main': True, 'on': {'22': on, 'b3': 2}, 'fon': {'22': 1}}}, 'mob_only': False, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
             'seal': {'168': {'turns': 9, 'stuck': 2, 'down': 0, 'cut': 0, 'mute': 1, 'self': 0}}}
 
 
@@ -449,6 +449,21 @@ def test_t1017_counterexamples():
         bad = split()
         edit(bad)
         assert SPEC.split_problem(bad), bad
+    # 返修3 P2-4：首领一次没动就倒、从敌先动过，首领照样在账上；没有首领又没写明纯杂兵＝坏数，不许拿从敌顶
+    idle = {'can': 0, 'act': 0, 'lost': 0, 'forced': 0, 'fail': 0, 'took': 0, 'main': True, 'on': {}, 'fon': {}}
+    add = {**idle, 'can': 1, 'act': 1, 'main': False}
+    early = {**split(), 'boss': {'0:532': dict(idle), '1:900': dict(add)}}
+    x = SPEC.pool_split([{'split': early}], 168)
+    assert not SPEC.split_problem(early) and (x['boss_can'], x['boss_act'], x['add_kills'], x['mob_only'], x['cover']) == (0, 0, {}, 0, {}) and x['kills'] == {'168/3333/n': 1}, x
+    lone = {**split(), 'boss': {'1:900': dict(add)}}
+    assert '对不上' in SPEC.split_problem(lone) and '行动账里没有它' in SPEC.split_problem({**early, 'boss': {'2:533': dict(idle)}})
+    mobs = {**split(), 'boss': {'0:532': dict(add)}, 'mob_only': True}
+    x = SPEC.pool_split([{'split': mobs}, {'split': early}], 168)
+    assert not SPEC.split_problem(mobs) and (x['mob_only'], x['boss_act']) == (1, 1), x
+    # 返修3 P2-2：硬放的不管标成自然还是形态都不收；形态要写明先放了哪几招；绑定队只剩上限照收
+    ok_form = {**bundle()['A'][1]['rows'][0], 'base_from': 'form', 'walk': [10333, 10336]}
+    why = lambda row: ''.join(str(x[1]) for x in SPEC.check_row('A', row))
+    assert why(ok_form) == '' and '硬放' in why({**ok_form, 'forced': True}) and '硬放' in why({**ok_form, 'base_from': 'natural', 'walk': [1], 'forced': True}) and '先放了哪几招' in why({k: v for k, v in ok_form.items() if k != 'walk'})
     # 符文：关着那几场他没打出伤害，除不出倍率，写明有效几对，不许当 0 或崩
     for seeds, n in (((1,), 1), ((1, 2), 0)):
         docs = bundle()
@@ -580,6 +595,34 @@ def test_plan_commands():
             assert '没有开跑' in str(e), e
         else:
             raise AssertionError('对不上还是开跑了：' + why)
+    # 返修3 P3-4：第二段只从选单取：删项、换人后命令、分批、清单一起变；没选的开不了跑
+    keep = [list(x) for x in (BENCH.PLAN, BENCH.OTHERS, BENCH.LANES)]
+    try:
+        BENCH.pick_stage2({'t1017-a8': {'actors': [1, 2]}, 't1017-stun': {}})
+        runs = [r for r in BENCH.PLAN if r['stage'] == 2]
+        md, man = BENCH.render_plan_md(runs, stage=2), BENCH.build_manifest([r for r in BENCH.PLAN if r['name'] in BENCH.WITH[2]] + runs)
+        assert [r['name'] for r in runs] == ['t1017-a8', 't1017-stun'] and '--name t1017-a8 --sub roster --seeds 11-30 --actors 1,2' in md and '--name t1017-b-extra' not in md and '--name t1017-rw-core' not in md
+        assert man['rows']['A']['actor:1'] == '1-10,11-30' and man['rows']['A']['actor:175'] == '1-10' and set(man['rows']) == {'A', 'B'} and len(man['rows']['B']) == 10, sorted(man['rows'])
+        for argv in (['A', '--cloud', '--name', 't1017-a-special', '--sub', 'fukong'], ['A', '--cloud', '--name', 't1017-a8', '--sub', 'roster', '--seeds', '11-30', '--actors', '175']):
+            try:
+                BENCH.main(argv)
+            except SystemExit as e:
+                assert '没有开跑' in str(e), e
+            else:
+                raise AssertionError('没选的开跑了')
+        BENCH.PLAN[:], BENCH.OTHERS[:], BENCH.LANES[:] = keep
+        BENCH.pick_stage2({'t1017-stun': {}, 't1017-rw-core': {}})
+        assert '--name t1017-stun' in BENCH.render_plan_md([r for r in BENCH.PLAN if r['stage'] == 2], stage=2)   # 第一路没选，第二路照样排
+        for bad in ({}, {'t1017-a9': {}}, {'t1017-stun': {'actors': [1]}}, {'t1017-a8': {'actors': [99999]}}):
+            BENCH.PLAN[:], BENCH.OTHERS[:], BENCH.LANES[:] = keep
+            try:
+                BENCH.pick_stage2(bad)
+            except SystemExit:
+                continue
+            raise AssertionError('选单写错没拦：%s' % bad)
+    finally:
+        BENCH.PLAN[:], BENCH.OTHERS[:], BENCH.LANES[:] = keep
+        BENCH.STAGE2_OFF.clear()
     print('PASS 计划命令对账 %d 条，漏传楼层／少人／少种子都拦住' % len(BENCH.PLAN + BENCH.SMOKE))
 
 
@@ -888,7 +931,23 @@ def test_split():
     print('PASS 拆片、时限、全量清单')
 
 
+def test_kit_rank():
+    """返修3 P3-3：渡鸦四阶带着神话余响要点名（职业表写的 1 级不算数），五阶照收；换掉的招过了那一阶还带着也点名。"""
+    kit = load('配装反查')
+    said = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for who, rank, sid in ((167, 4, 10170), (167, 5, 10170), (167, 3, 10125), (167, 2, 10125)):
+            f = Path(tmp) / 'k.jsonl'
+            f.write_text(json.dumps({'id': who, 'b': 'B28', 'lv': 70, 'rank': rank, 'skills': [sid], 'shared': []}), encoding='utf-8')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                kit.main([f])
+            said[rank, sid] = [ln for ln in out.getvalue().splitlines() if ln.startswith('多给|%d ' % who) and '|%d ' % sid in ln]
+    assert said[4, 10170] and '第 5 阶' in said[4, 10170][0] and said[2, 10125] and not said[5, 10170] and not said[3, 10125], said
+    print('PASS 反查按进阶门槛点名')
+
+
 if __name__ == '__main__':
+    test_kit_rank()
     test_clean()
     test_t1017_counterexamples()
     test_bad_data()

@@ -14,8 +14,8 @@ const L := preload("res://modes/xiyou/core/tianqi_fukong_relic.gd")
 const ROLES := ["输出", "坦克", "辅助", "均衡"]
 const OPEN_EXTRA := [180, 181, 182, 183]   # 要解锁的人，解锁了也得能量
 
-## 过了这一层才有的剧情招：角色 → [[层, 学会的招, 忘掉的招, 要先会的招]]（层＝变量 20 至少多少，即前一层已经打过）。
-## 第四格：狗逍遥的心法邪练（公共事件 1053）要拿第四阶进阶给的 3632 去换，3520 是同一阶给的、换完还在，认它；没进到第四阶就没有
+## 过了这一层才有的剧情招：角色 → [[层, 学会的招, 忘掉的招, 换完的旁证]]（层＝变量 20 至少多少，即前一层已经打过）。
+## 有第四格的是拿旧招换的（_swapped）：没换之前看旧招真在不在身上；换完旧招没了，看新招在、旁证也在。狗逍遥的心法邪练（公共事件 1053）拿第四阶给的 3632 去换，旁证 3520 是同一阶给的、换完还在
 const STORY := {
 	1: [[10, [4752], [3632], [3520]], [26, [6214], []]], 7: [[26, [6215], []]],
 	12: [[8, [2839, 2840], [318]]],
@@ -118,12 +118,18 @@ static func _join_bad(s: XState, a: XActor, w: Dictionary) -> Array:
 	return bad
 
 
+## 拿旧招换新招的那一格成不成立：换之前要旧招全在身上，只有旁证不算；换完要新招和旁证都在
+static func _swapped(r: Array, has: Array) -> bool:
+	var all := func(ids): return ids.all(func(x): return has.has(x))
+	return all.call(r[2]) or all.call(r[1]) and all.call(r[3])
+
+
 ## 这个人在这一层、这个养成比例该有的：{learn, forget, vars, items}。has＝他现在会的招，认要先会的那一格
 static func want(id: int, f: int, lv: int, pct: int, has: Array) -> Dictionary:
 	var learn := []
 	var forget := []
 	var vars := {}
-	for r in STORY.get(id, []).filter(func(r): return f >= int(r[0]) and (r.size() < 4 or r[3].all(func(x): return has.has(x)))) + BY_LEVEL.get(id, []).filter(func(r): return lv >= int(r[0])):
+	for r in STORY.get(id, []).filter(func(r): return f >= int(r[0]) and (r.size() < 4 or _swapped(r, has))) + BY_LEVEL.get(id, []).filter(func(r): return lv >= int(r[0])):
 		forget.append_array(r[2])
 		learn = learn.filter(func(x): return not (r[2] as Array).has(x))
 		learn.append_array(r[1])

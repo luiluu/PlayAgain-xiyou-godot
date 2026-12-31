@@ -6,7 +6,7 @@
 两个方向都查：
 - 多给：台子给了，但这一层、这个等级还拿不到（来源在后面的楼层、等级不够、哪里都没有来源）；
 - 漏给：过了的楼层里只要这个人就能学的招，台子没给（后来被换掉的不算）；入队那段给的招也算。
-进阶给的招按这个人实际进了几阶核（导出里的 rank）；事件里写着「会了甲才给乙」的，甲要在身上，或者甲本来就是这几阶里给过、又被这个事件换掉的。
+进阶给的招按这个人实际进了几阶核（导出里的 rank）；招的备注写着几级、几阶才准用的（CodexUnlock…），以备注为准，职业表写 1 级也不算数；事件里写着「会了甲才给乙」的，甲要在身上，或者甲本来就是这几阶里给过、又被这个事件换掉的。
 查不死的（只在代码里给、公共事件里给）单列出来给人看，不算错。退出码：有没解释的多给或漏给＝1。
 """
 import collections
@@ -110,7 +110,8 @@ def tables():
     worn |= {int(x) for x in re.findall(r'\b\d{4,5}\b', (G / 'tianqi_data/secret_books.json').read_text(encoding='utf-8'))}   # 心法秘籍
     worn |= {int(x) for x in re.findall(r'"LeadSkiId":"(\d+)"', ''.join(map(str, load(DB / 'Plugins.json')['Star_LeadActor'].values())))}   # 领袖技
     worn |= {int(x) for n in ('Weapons', 'Armors') for r in load(DB / (n + '.json')) if r for x in re.findall(r'<ShareLearnSkill:(\d+)>', r['note'])}   # 穿上就共享的
-    ranked = {i for i, s in enumerate(load(DB / 'Skills.json')) if s and '<CodexUnlockRank:' in s['note']}   # 还要进阶次数，养成比例没到就是没有
+    note = lambda s, k, no: int((re.findall(r'<CodexUnlock%s:\s*(\d+)>' % k, s['note']) or [no])[0])
+    ranked = {i: (note(s, 'Level', 1), note(s, 'Rank', 0), note(s, 'MaxRank', 99)) for i, s in enumerate(load(DB / 'Skills.json')) if s and '<CodexUnlockRank:' in s['note']}   # 招 → (等级, 最少几阶, 最多几阶)；养成比例没到就是没有
     return level, rise, gone, ev, books | worn, code, names, after, ranked, gate, entry
 
 
@@ -150,6 +151,10 @@ def main(paths):
                 over[(a, sid, '前置的 %d 没学' % after[(a, sid)])].append(f)
                 continue
             up = rise[a].get(sid, (999, 99))
+            need = ranked.get(sid)
+            if need and not (need[0] <= lv and need[1] <= r['rank'] <= need[2]):
+                over[(a, sid, '备注写着 %d 级、第 %d 阶才有%s，他 %d 级、%d 阶' % (need[0], need[1], '（过了第 %d 阶就换掉）' % need[2] if need[2] < 99 else '', lv, r['rank']))].append(f)
+                continue
             if up[0] <= lv and up[1] > r['rank'] and level[a].get(sid, 999) > lv and not src and sid not in books:
                 over[(a, sid, '要进到第 %d 阶，只进了 %d 阶' % (up[1], r['rank']))].append(f)
                 continue

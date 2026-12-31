@@ -28,7 +28,7 @@ A_ROSTER = {
     **ROW, 'actor': 'int>0', 'tier': TIER, 'peak': 'num>0?', 'skill': 'int>0?', 'input_skill': 'int>0?',
     'attack_skill': 'int>0', 'attack_peak': 'num>0', 'attack_segs': 'int>0', 'attack_speed_pct': 'num>0!', 'echo_phys_pct': 'num>=0!', 'echo_magic_pct': 'num>=0!', 'peak_with_echo': 'num>0?', **PANEL,
     # 下面是父类台子带出来的，汇总不拿来算；没有伤害改写招的人（93、117）走另一条路，可能缺几个
-    'base_from': 'str=natural|form|none', 'cap_peak': 'num>0', 'cap_skill': 'int>0', 'cap_learned': 'bool',   # peak＝基线（学会了、自己放得出来的招）；none＝一招都放不出，基线几栏全空；cap_*＝不管学没学、放不放得出硬量的理论上限，不进判线
+    'base_from': 'str=natural|form|none', 'cap_peak': 'num>0', 'cap_skill': 'int>0', 'cap_learned': 'bool',   # peak＝基线（学会了、自己放得出来的招：natural 开场就放得出，form 自己一招招走到形态再放）；none＝一招都放不出，基线几栏全空；cap_*＝不管学没学、放不放得出硬量的理论上限，不进判线
     # 整次：一次出手连同自动追加的招。选定 whole_skill 这一招，whole_by 存各招每次采样的数，均值、最高都从选定那招的样本来
     'whole_skill': 'int>0?', '~whole_name': 'str', 'whole_avg': 'num>0?', 'whole_max': 'num>0?', 'whole_by': 'dict>=0', 'whole_wins': 'dict>=0',
     '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
@@ -37,6 +37,7 @@ A_ROSTER = {
     # 176 屠苏、177 璇走编组量法，181 芙空、182 咩咩子走处决配对，多带这些
     '~bind_mode': 'str', '~bind_probe': 'dict', '~weapon_phase': 'str', '~shadows': 'int>=0', '~tail': 'list', '~tail_dropped': 'list', '~tail_suspect': 'list',
     '~cri': 'num>=0', '~form': 'str', '~forms': 'dict', '~main_segments': 'list>=0', '~finish_segments': 'list>=0', '~peak_execute_only': 'num>=0',
+    '~walk': 'list',   # 摆形态的人：量之前真的一招一招放了哪几招
 }
 A_WEAR = {**ROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'attack_peak': 'num>0', 'attack_speed_pct': 'num>0!', **PANEL}
 GROW = {'grow_mp': 'int>0', 'grow_hp': 'int>0', 'phoenix_pct': 'int=5|10'}
@@ -107,7 +108,8 @@ A_LINKS = [_with_base(x) for x in [
     ('单段不高于整招', lambda r: 'peak_single' not in r or r['peak_single'] <= r['peak'] + 1, lambda r: {'peak_single': r['peak'] * 2}),
 ]] + [
     ('没有基线就几栏全空，有基线就一栏不缺', lambda r: 'base_from' not in r or all((r[k] is None) == no_base(r) for k in BASE_COLS), lambda r: {'base_from': 'natural' if no_base(r) else 'none'}),
-    ('自然出招的基线不许是硬放出来的', lambda r: r.get('base_from') != 'natural' or not r.get('forced'), lambda r: {'base_from': 'natural', 'forced': True}),
+    ('基线不许是硬放出来的，自然、形态都一样', lambda r: r.get('base_from') not in ('natural', 'form') or not r.get('forced'), lambda r: {'base_from': 'form', 'forced': True, 'walk': [1]}),
+    ('走到形态才放的要写明先放了哪几招，别的不写', lambda r: 'base_from' not in r or (r['base_from'] == 'form') == bool(r.get('walk')), lambda r: {'base_from': 'natural'} if r['base_from'] == 'form' else {'walk': [1]}),
 ]
 
 
@@ -134,6 +136,11 @@ def split_problem(sp):
                 return '倒下那行写坏了：%s' % k
         if not sp['boss']:
             return '没有敌人的行动账'
+        if sp['mob_only'] is not (not any(b['main'] is True for b in sp['boss'].values())):
+            return '有没有首领和 mob_only 对不上'
+        lost = [k[4] for k in sp['kills'] if ':' in str(k[4]) and k[4] not in sp['boss']]
+        if lost:
+            return '敌人 %s 倒下了，行动账里没有它' % lost[0]
         for k, b in sp['boss'].items():
             if b['forced'] < 0 or not 0 <= b['act'] + b['lost'] <= b['can'] or any(not 0 < n <= b['can'] for n in b['on'].values()):
                 return '敌人 %s：出手、被控、在身上的次数超过该行动的次数' % k
@@ -151,14 +158,14 @@ def split_problem(sp):
 
 
 def pool_split(rs, focus=0):
-    """几场的分账合起来：次数相加再除，不拿每场的比例平均。首领那几栏只算首领自己（main），召唤出来、陪打的不混进来；一只都没标首领的（杂兵那类场）才全算。
+    """几场的分账合起来：次数相加再除，不拿每场的比例平均。首领那几栏只算首领自己（main），召唤出来、陪打的不混进来；写明 mob_only（从头到尾没有首领的纯杂兵场）的才全算，那几场数进 mob_only。
     减益覆盖的分母是首领本该行动的次数（被控得没轮到也算），命中次数只在 put 里。suspect＝疑似即死占敌人掉血的比例：已经算在普通、回合末里，只提示，不许拿它去扣"""
     rs = [r['split'] for r in rs if r.get('split')]
     if not rs:
         return None
     foe = {k: sum(x['foe'][k] for x in rs) for k in ('n', 'i', 'e', 's', 'o')}
     ours = {k: sum(x['ours'][k] for x in rs) for k in ('n', 'i', 'e', 's', 'o')}
-    mains = [{k: b for k, b in x['boss'].items() if b['main']} or x['boss'] for x in rs]
+    mains = [{k: b for k, b in x['boss'].items() if b['main'] or x['mob_only']} for x in rs]
     col = lambda k: sum(b[k] for x in mains for b in x.values())
     can, forced = col('can'), col('forced')
     on, fon, put = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
@@ -173,7 +180,7 @@ def pool_split(rs, focus=0):
         seal.update(x['seal'].get(str(focus), {}))
     share = lambda d: {k: round(v / max(1, sum(d.values())), 4) for k, v in d.items()}
     dead = lambda ok: dict(collections.Counter(f"{k[2]}/{k[3]}/{k[5]}" for x, m in zip(rs, mains) for k in x['kills'] if ok(str(k[4]), m)).most_common())
-    return {'n': len(rs), 'foe_loss': share(foe), 'our_loss': share(ours), 'suspect': round(sum(x['foe']['q'] for x in rs) / max(1, sum(foe.values())), 4),
+    return {'n': len(rs), 'mob_only': sum(x['mob_only'] for x in rs), 'foe_loss': share(foe), 'our_loss': share(ours), 'suspect': round(sum(x['foe']['q'] for x in rs) / max(1, sum(foe.values())), 4),
             'kills': dead(lambda who, m: who in m), 'add_kills': dead(lambda who, m: ':' in who and who not in m), 'our_falls': dead(lambda who, m: ':' not in who),
             'boss_can': can, 'boss_act': col('act'), 'boss_lost': col('lost'), 'boss_forced': forced, 'boss_forced_fail': col('fail'), 'boss_forced_took': col('took'),
             'cover': {k: round(v / can, 4) for k, v in on.most_common()} if can else {}, 'forced_cover': {k: round(v / forced, 4) for k, v in fon.most_common()} if forced else {},
@@ -182,6 +189,7 @@ def pool_split(rs, focus=0):
 
 B_LINKS = [
     ('分账自己对得上', lambda r: 'split' not in r or not split_problem(r['split']), lambda r: {'split': {**r['split'], 'foe': {**r['split']['foe'], 'bal': 10 ** 15}}}),
+    ('首领实战的分账里得有首领', lambda r: 'split' not in r or not r['split']['mob_only'], lambda r: {'split': {**r['split'], 'mob_only': True, 'boss': {k: {**b, 'main': False} for k, b in r['split']['boss'].items()}}}),
     ('赢了就有敌人倒下的账', lambda r: 'split' not in r or not r['won'] or any(':' in str(k[4]) for k in r['split']['kills']), lambda r: {'won': True, 'lost': False, 'left': 0, 'split': {**r['split'], 'kills': []}}),
     ('不会又赢又输', lambda r: not (r['won'] and r['lost']), lambda r: {'won': True, 'lost': True}),
     ('赢了首领就没剩血', lambda r: not r['won'] or r['left'] == 0, lambda r: {'won': True, 'lost': False, 'left': 0.8}),

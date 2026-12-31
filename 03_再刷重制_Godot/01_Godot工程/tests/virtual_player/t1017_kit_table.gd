@@ -92,4 +92,9 @@ func _neg() -> int:
 		var hit := NEED.last_errors.any(func(x): return str(x).begins_with(c[2]))
 		print("NEG|%d|%s|%s|%s" % [c[0], c[2], "抓到" if hit else "漏了", NEED.last_errors])
 		missed += 0 if hit else 1
+	# 狗逍遥拿 3632 换 4752（返修3，小o P3-2）：[身上的招, 给不给]。只有旁证 3520 不算
+	for x in [[[3520], false], [[3520, 3632], true], [[3520, 4752], true], [[4752], false], [[], false]]:
+		var give: bool = NEED.want(1, 28, 70, 80, x[0]).learn.has(4752)
+		print("NEG|换招|身上 %s|%s" % [x[0], "抓到" if give == x[1] else "漏了"])
+		missed += int(give != x[1])
 	return missed

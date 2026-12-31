@@ -70,12 +70,14 @@ PLAN = [
     {'stage': 1, 'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-12', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾、分账'},
     {'stage': 1, 'group': 'C', 'name': 't1017-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
     {'stage': 1, 'group': 'D', 'name': 't1017-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
-    {'stage': 2, 'group': 'A', 'name': 't1017-a8', 'subs': ['roster'], 'actors': [175, 95, 92, 67, 83, 5, 156, 49], 'seeds': '11-30', 'desc': '贴着线、10 个种子分不清的 8 人加量，接全员那条的种子（名单照第一段的结果换）'},
+    {'stage': 2, 'group': 'A', 'name': 't1017-a8', 'subs': ['roster'], 'actors': [175, 95, 92, 67, 83, 5, 156, 49], 'seeds': '11-30', 'desc': '贴着线、10 个种子分不清的人加量，接全员那条的种子'},
     {'stage': 2, 'group': 'B', 'name': 't1017-stun', 'subs': ['rep'], 'actors': STUN, 'floors': [28, 36], 'seeds': '1-12', 'desc': '会自晕的 5 人首领实战，看分账里没出手的回合'},
     {'stage': 2, 'group': 'A', 'name': 't1017-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
     {'stage': 2, 'group': 'B', 'name': 't1017-b-extra', 'subs': B_EXTRA, 'seeds': '1-12', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
     {'stage': 3, 'group': 'B', 'name': 't1017-rune', 'subs': ['rune'], 'floors': [28], 'seeds': '1-12', 'desc': '36 条符文之语逐条开关配对，28 层首领实战'},
 ]
+# 第二段跑哪几项、哪些人，只在「重量第二段.json」这一处选：删掉一条就不跑，t1017-a8 的 actors 是加量的人（会自晕的五人是固定名单，不在这里换）。计划、分批、核对清单、开跑前的对账全从它来（返修3，小o P3-4）
+PICK = Path(__file__).resolve().parent / '重量第二段.json'
 # 不归这份台子收表的四条：各有自己的收表命令。args 从仓根起跑；jobs 是照种子和格子该有的作业数，出计划时真拆一遍命令来对
 _RW = 'run tests/virtual_player/%s.tscn --name %s --seeds 20261123 --each f=28,31,36 --each t=%s --each m=%s --shards 12 --wait 20000 -- --ladder --templates={t} --floors={f} --teams=4 --seeds=1,2,3 --%s={m} --out={OUT}.json'
 OTHERS = [
@@ -93,6 +95,23 @@ STAGES = {1: '第一段（调怪前必须）', 2: '第二段（看完第一段�
 LANES = [(1, 1, 1, 't1017-base', 12), (1, 2, 1, 't1017-heart', 12), (1, 3, 1, 't1017-b-rep', 7), (1, 3, 2, 't1017-c', 5), (1, 4, 1, 't1017-a-roster', 8), (1, 4, 2, 't1017-d', 4),
          (2, 1, 1, 't1017-a8', 8), (2, 1, 2, 't1017-stun', 4), (2, 2, 1, 't1017-a-special', 12), (2, 3, 1, 't1017-b-extra', 12), (2, 4, 1, 't1017-rw-core', 12),
          (3, 1, 1, 't1017-rune', 12), (3, 2, 1, 't1017-rw-sig', 12)]
+
+
+def pick_stage2(picked):
+    """照选单裁 PLAN、OTHERS、LANES（原地改）。写错名字、换人换错地方当场停。"""
+    names = {r['name'] for r in PLAN + OTHERS if r['stage'] == 2}
+    bad = [n for n in picked if n not in names] + ['%s 不能换人' % n for n, x in picked.items() if set(x) - ({'actors'} if n == 't1017-a8' else set())]
+    bad += ['%s 的人写错了' % n for n, x in picked.items() if 'actors' in x and (not x['actors'] or len(set(x['actors'])) < len(x['actors']) or not set(x['actors']) <= set(actor_tiers()))]
+    if bad or not picked:
+        raise SystemExit('[重量台子] 重量第二段.json 写错了：' + ('、'.join(bad) or '一项都没选'))
+    drop = names - set(picked)
+    PLAN[:] = [{**r, **picked.get(r['name'], {})} for r in PLAN if r['name'] not in drop]
+    OTHERS[:] = [r for r in OTHERS if r['name'] not in drop]
+    LANES[:] = [x for x in LANES if x[3] not in drop]
+    STAGE2_OFF.update(drop)
+
+
+STAGE2_OFF = set()   # 第二段没选上的：拿它的名字开跑要拦
 # 短彩排：六条命令一条不少，名单和行号照真实清单（全员那片含 152 徐凤年），各挑最短的几条、1 个种子
 SMOKE = [
     {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'part': '11-39', 'seeds': '1'},
@@ -431,6 +450,9 @@ def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extr
     rows = plan_rows(runs)
     others = [o for o in OTHERS if o['stage'] == stage]
     lines = ['# %s' % STAGES[stage], ''] if stage else []
+    if stage == 2:
+        lines += ['跑哪几项、加量哪些人都照 `03_再刷重制_Godot/07_开发环境/重量第二段.json`。看完第一段先改它并提交，再重出这份计划；下面的命令和收表清单都跟着它变。', '']
+        lines += ['- `%s`：%s' % (r['name'], '、'.join(map(str, r['actors']))) for r in runs if 'actors' in r] + ['- 没选：%s' % ('、'.join('`%s`' % n for n in sorted(STAGE2_OFF)) or '无'), '']
     lines += ['| 组 | 量什么 | 种子 | 作业 | 本机最长一条 | 单条时限 | 本机总机时 | 云端墙钟（估） |', '|---|---|---|---:|---:|---:|---:|---:|']
     for r in rows:
         lines.append('| %s `%s` | %s | %s | %d | %.0f 分 | %.0f 分 | %.1f 小时 | 约 %.0f 分 |' % (
@@ -453,7 +475,7 @@ def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extr
             if b == batch:
                 lanes.setdefault(lane, []).append(name)
         cost = lambda n, i: more[n]['min'][i] if n in more else by[n]['wall_min']
-        mins = [max(sum(cost(n, i) for n in names) + (by[lanes[1][0]]['check_min'] if lane > 1 else 0) for lane, names in lanes.items()) for i in (0, 1)]  # 第 2 路等第 1 路本机对照完才发
+        mins = [max(sum(cost(n, i) for n in names) + (by[lanes[1][0]]['check_min'] if lane > 1 and 1 in lanes else 0) for lane, names in lanes.items()) for i in (0, 1)]  # 第 2 路等第 1 路本机对照完才发
         low, high = low + mins[0], high + mins[1]
         lines += ['第 %d 批，约 %s 分钟：' % (batch, span((round(mins[0]), round(mins[1])))), '']
         for lane, names in sorted(lanes.items()):
@@ -583,6 +605,8 @@ def run_cloud(group, a):
         a.timeout = a.timeout or auto_timeout(longest)
     a.parts = a.parts or 1
     a.timeout = a.timeout or TIMEOUT_MIN
+    if a.name in STAGE2_OFF:
+        raise SystemExit('[重量台子] %s 没选进第二段（重量第二段.json），没有开跑：先加进去再重出计划' % a.name)
     plan = next((r for r in PLAN + SMOKE if r['name'] == a.name), None)
     if plan:   # 用了计划里的名字就要跟收表要的一样多，多跑少跑都不开
         cmd = shlex.join(['python3', TOOL_REL] + a.argv)
@@ -653,6 +677,9 @@ def make_parser():
         p.add_argument('--allow-pre-merge', action='store_true', help='允许在 T977/T978/T718 合入前验通（缺字段标 null）')
         p.add_argument('--out', default='', help='本机输出路径')
     return ap
+
+
+pick_stage2(json.loads(PICK.read_text(encoding='utf-8')))
 
 
 def main(argv=None):

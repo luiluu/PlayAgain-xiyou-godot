@@ -403,7 +403,7 @@ def gather(merged, spec, allow_bleed=False):
                     continue
                 freeze = d['freeze']
                 co = c.get('kind') == 'co'   # 分栏有自己点名的图、进度另定；别的格都是首次到这一层的队打守层者或骑士
-                off = stand_error(d['rows'], c['f'], given=co, squad='field' if co else 'first', boss=not co) or next(('分账' + w for w in (SPEC.split_problem(r.get('split')) for r in d['rows']) if w), '')
+                off = stand_error(d['rows'], c['f'], given=co, squad='field' if co else 'first', boss=not co) or next(('分账' + w for w in (SPEC.split_problem(r.get('split')) or ('里没有首领' if not co and r['split']['mob_only'] else '') for r in d['rows']) if w), '')
                 if off:
                     errors.append(tag + '：' + off)
                     continue
@@ -613,16 +613,20 @@ def main(argv=None):
             print(' ', c['cell'], c.get('tier', ''), c.get('key', ''))
         return 0
     d = cloud.state_dir(a.name)
-    if (d / 'state.json').exists() or (d / 'plan.json').exists():
+    if any((d / x).exists() for x in ('state.json', 'merged.json', 'local')):
         raise SystemExit('%s 已经有了：接着等用 wait，重新量换个 --name' % a.name)
     if a.cmd == 'local':
         d.mkdir(parents=True)
         (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
         run_local(jobs, scene, a.name)
         return finish(a.name)
-    rc = run_cloud(jobs, scene, a.name, spec['seeds'], a)
-    if d.is_dir() and (d / 'state.json').exists():
-        (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'plan.json').write_text(json.dumps(spec, ensure_ascii=False))   # 发出去之前就写好：发完本机断了，也能照它收表
+    try:
+        rc = run_cloud(jobs, scene, a.name, spec['seeds'], a)
+    finally:
+        if not (d / 'state.json').exists():   # 没发出去（工作树不干净、撞名）：撤掉，同一个名字还能再开
+            (d / 'plan.json').unlink()
     return finish(a.name) if rc in (0, 1) else rc
 
 

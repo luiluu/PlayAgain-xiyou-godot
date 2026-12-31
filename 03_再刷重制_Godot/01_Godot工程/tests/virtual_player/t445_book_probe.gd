@@ -1292,6 +1292,9 @@ func _prime_fukong_form(logic: XBattleLogic, a: XActor, e, form: String, sk: Dic
 	a.param_refresh()
 
 
+var fukong_natural := false   # 真：不预置龙气、棘、侵蚀，开场点不出来的就不量（T1017 返修3，A 组基线用）
+
+
 func _sample_fukong_pair(snapshot: Dictionary, id: int, form: String, sk: Dictionary, sample_seed: int) -> Dictionary:
 	var s := XState.from_dict(snapshot.duplicate(true))
 	XState._become_current(s)
@@ -1308,7 +1311,11 @@ func _sample_fukong_pair(snapshot: Dictionary, id: int, form: String, sk: Dictio
 	var logic := _lianyu_battle(s, a, sample_seed)
 	var e = logic.enemies[0]
 	e.hp = e.mhp * _target_hp_rate(a, sk)
-	_prime_fukong_form(logic, a, e, form, sk)
+	if not fukong_natural:
+		_prime_fukong_form(logic, a, e, form, sk)
+	elif not logic.can_use(a, sk):
+		logic.end_battle()
+		return {}
 	var stats := {"atk": a.atk, "mat": a.mat, "mhp": a.mhp, "cri": a.cri}
 	XStateEffects.force_critical = true
 	var logs: Array = logic.execute(a, sk, e, true)
@@ -1338,7 +1345,7 @@ func _sample_fukong_pair(snapshot: Dictionary, id: int, form: String, sk: Dictio
 		"peak_single": roundi(float(all_segs.max())),
 		"variance": int(sk.get("damage", {}).get("variance", 0)),
 		"atk": stats.atk, "mat": stats.mat, "mhp": stats.mhp, "cri": snappedf(float(stats.cri), 0.001),
-		"forced": true,
+		"forced": not fukong_natural,
 	}
 
 

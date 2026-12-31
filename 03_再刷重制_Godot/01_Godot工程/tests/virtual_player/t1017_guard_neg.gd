@@ -4,6 +4,7 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 
 
 var wrong_troop := false
+const MOB := 1   # 随便一只小怪
 
 
 func _open(f: int, spoil: Callable) -> XBattleLogic:
@@ -108,4 +109,60 @@ func _ledger() -> int:
 	var seal: Dictionary = sp.done().seal
 	var ok: bool = seal[str(u.actor_id)].mute == 1 and seal[str(u.actor_id)].turns == 1 and seal[str(lg.actors[1].actor_id)].cut == 1 and seal[str(lg.actors[1].actor_id)].stuck == 0
 	print("NEG|多动只记一次被封、终战补收|%s|%s" % ["CAUGHT" if ok else "MISSED", seal])
-	return bad + int(not ok)
+	return bad + int(not ok) + _who()
+
+
+func _add(lg: XBattleLogic, id: int) -> XEnemy:
+	var e: XEnemy = XEnemy.new().setup(id, lg.state.difficulty)
+	lg.enemies.append(e)
+	return e
+
+
+func _fell(sp, e: XEnemy) -> void:
+	e.hp = 0.0
+	e.state_ids.append(1)
+	sp._take("n", [], "168", 3333)
+
+
+## 敌人身份（返修3，小o P2-4）：开场和新敌人一出现就登记，首领一次没动就倒也在账上，从敌先动不许顶成首领
+func _who() -> int:
+	var bad := 0
+	var say := func(what: String, ok: bool, d: Dictionary) -> int:
+		print("NEG|%s|%s|%s mob_only=%s" % [what, "CAUGHT" if ok else "MISSED", d.boss, d.mob_only])
+		return int(not ok)
+	var hit := [XDB.rec("Skills", 1), null]
+	for add_first in [false, true]:   # 首领没出手先倒；从敌先动、首领再倒
+		var lg := _open(28, func(_s): pass)
+		var boss: XEnemy = lg.enemies.filter(func(x): return not x.hidden)[0]
+		var add := _add(lg, MOB)
+		var sp = Split.new(lg)
+		if add_first:
+			sp.before(add, hit)
+			sp.after(add, hit, [])
+		_fell(sp, boss)
+		var d: Dictionary = sp.done()
+		var b: Dictionary = d.boss.get(sp.key(boss), {})
+		var a: Dictionary = d.boss.get(sp.key(add), {})
+		bad += say.call("从敌先动、首领没动就倒" if add_first else "首领没动就倒", b.get("main") == true and b.can == 0 and a.get("main") == false and a.act == int(add_first) and not d.mob_only and d.kills.size() == 1 and d.kills[0][4] == sp.key(boss), d)
+	var lg := _open(28, func(_s): pass)   # 两名首领一先一后倒，中间第二名动过一次
+	var one: XEnemy = lg.enemies.filter(func(x): return not x.hidden)[0]
+	var two := _add(lg, one.enemy_id)
+	var sp = Split.new(lg)
+	_fell(sp, one)
+	sp.before(two, hit)
+	sp.after(two, hit, [])
+	_fell(sp, two)
+	var d: Dictionary = sp.done()
+	bad += say.call("两名首领一先一后倒", [one, two].all(func(e): return d.boss[sp.key(e)].main) and d.boss[sp.key(one)].can == 0 and d.boss[sp.key(two)].act == 1 and d.kills.map(func(k): return k[4]) == [sp.key(one), sp.key(two)], d)
+	lg = _open(28, func(_s): pass)   # 首领倒下后才召出援军，援军一次没动
+	one = lg.enemies.filter(func(x): return not x.hidden)[0]
+	sp = Split.new(lg)
+	_fell(sp, one)
+	var late := _add(lg, MOB)
+	d = sp.done()
+	bad += say.call("首领倒下后才召出援军", d.boss[sp.key(one)].main and d.boss.has(sp.key(late)) and not d.boss[sp.key(late)].main and d.boss[sp.key(late)].can == 0 and not d.mob_only, d)
+	lg = _open(28, func(_s): pass)   # 纯杂兵：没有首领，写明
+	lg.enemies.clear()
+	_add(lg, MOB)
+	d = Split.new(lg).done()
+	return bad + say.call("纯杂兵写明没有首领", d.mob_only and d.boss.size() == 1, d)

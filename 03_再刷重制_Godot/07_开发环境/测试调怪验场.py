@@ -27,7 +27,7 @@ STAND = stand(22)
 
 
 LOSS = {'n': 900, 'i': 100, 'e': 0, 's': 0, 'o': 0, 'g': 0, 'q': 0, 'bal': 0}
-SPLIT = {'foe': LOSS, 'ours': LOSS, 'kills': [[9, 80, '168', 3333, '0:532', 'n']], 'acts': 80, 'boss': {'0:532': {'can': 10, 'act': 9, 'lost': 1, 'forced': 0, 'fail': 0, 'took': 0, 'main': True, 'on': {'22': 6}, 'fon': {}}}, 'put': {}, 'seal': {}}
+SPLIT = {'foe': LOSS, 'ours': LOSS, 'kills': [[9, 80, '168', 3333, '0:532', 'n']], 'acts': 80, 'boss': {'0:532': {'can': 10, 'act': 9, 'lost': 1, 'forced': 0, 'fail': 0, 'took': 0, 'main': True, 'on': {'22': 6}, 'fon': {}}}, 'mob_only': False, 'put': {}, 'seal': {}}
 
 
 def rows(n, wins, turns=10, **over):
@@ -238,12 +238,36 @@ class GatherTests(unittest.TestCase):
         def named(d): d['rows'][3]['stand'].update(map=9999, given=True)
         def free(d): d['rows'][3]['stand']['supply'] = 'free'
         def nosplit(d): d['rows'][3].pop('split')
+        def mobsplit(d): d['rows'][3]['split'] = {**SPLIT, 'mob_only': True, 'boss': {k: {**b, 'main': False} for k, b in SPLIT['boss'].items()}}
         def badsplit(d): d['rows'][3]['split'] = {**SPLIT, 'boss': {}}
-        for edit, word in ((other, '该站 119 号图'), (resist, '抗性按 21 层算'), (named, '不该自己点名图'), (cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在'), (free, '无限补给'), (nosplit, '分账'), (badsplit, '没有敌人的行动账')):
+        for edit, word in ((other, '该站 119 号图'), (resist, '抗性按 21 层算'), (named, '不该自己点名图'), (cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在'), (free, '无限补给'), (nosplit, '分账'), (badsplit, '没有敌人的行动账'), (mobsplit, '里没有首领')):
             text, _, rc = m.report(self.spec, self.merged(edit))
             self.assertEqual(rc, 2, edit.__name__)
             self.assertIn(word, text)
             self.assertNotIn('过线', text)
+
+    def test_plan_before_send(self):
+        """返修3 P3-5：发出去之前 plan.json 就写好。发完本机硬断，收回来照样出报告；没发出去的不留东西，同名还能再开"""
+        class Cut(BaseException):
+            pass
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m.cloud, 'state_dir', lambda name: Path(tmp) / name):
+            d = Path(tmp) / 'h'
+            argv = ['run', 'xinmo', '--name', 'h', '--seeds', '1', '--n', '2']
+            def refused(*_): raise SystemExit('工作树不干净')
+            with mock.patch.object(m, 'run_cloud', refused), self.assertRaises(SystemExit):
+                m.main(argv)
+            self.assertEqual(list(d.iterdir()), [])
+            def sent(*_):
+                self.assertEqual(json.loads((d / 'plan.json').read_text())['teams'], 2)   # 发的那一刻已经在了
+                (d / 'state.json').write_text('{}')
+                raise Cut()
+            with mock.patch.object(m, 'run_cloud', sent), self.assertRaises(Cut):
+                m.main(argv)
+            (d / 'merged.json').write_text(json.dumps({'jobs': {}}))
+            self.assertEqual(m.main(['report', 'h']), 2)   # 一条没收回：点名缺哪些，不是 FileNotFoundError
+            self.assertIn('缺', (d / 'report.md').read_text())
+            with self.assertRaises(SystemExit):
+                m.main(argv)   # 发过的不许同名重开
 
     def test_xinmo_stand(self):
         """心魔在大厅打，守层者站通关层那张图，两场都算通关的那一层、都是进度多一层的队；六档都要过；行里写的层、种子、难度、队号要跟作业一样"""

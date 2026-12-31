@@ -260,7 +260,7 @@ def at_median(rs, key, high=False):
 
 
 ROLE_MIN = 3   # 同档同定位至少几个人才比中位；正好这么多的标小样本
-BASE_FROM = {'natural': '自然出招', 'form': '摆好形态', 'none': '无可用基线'}
+BASE_FROM = {'natural': '自然出招', 'form': '走到形态再放', 'none': '无可用基线'}
 
 
 def pool_whole(rs):
