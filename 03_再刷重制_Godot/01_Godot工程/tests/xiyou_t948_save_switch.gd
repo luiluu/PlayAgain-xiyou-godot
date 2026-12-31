@@ -611,6 +611,9 @@ func _test_all_listed_statics_reset() -> void:
 	XTianqiQiyinRule._pending = {"sentinel": true}
 	XTianqiQiyinDragonRun._pending = {"sentinel": true}
 	XTianqiSummit._pending = "x"
+	XTianqiSummit._at = 35
+	XTianqiSummit._rechallenge = 35
+	XTianqiSummit._last = "hongjun"
 	XTianqiUnlock.fight = {"sentinel": true}
 	XTianqiZhengdaoWipe._pending = {"sentinel": true}
 	XTianqiWeakClear._tracking = true
@@ -697,7 +700,7 @@ func _test_all_listed_statics_reset() -> void:
 	_check("reset_tq_horsemen_pending", XTianqiHorsemen._pending == "" and XTianqiHorsemen._pending_mode == "body")
 	_check("reset_tq_line_aliens_pending", XTianqiWarAlien._pending == "" and XTianqiFamineAlien._pending == "" and XTianqiPlagueAlien._pending == "" and XTianqiDeathAlien._pending == "")
 	_check("reset_tq_qiyin_pending", XTianqiQiyinRule._pending.is_empty() and XTianqiQiyinDragonRun._pending.is_empty())
-	_check("reset_tq_summit_pending", XTianqiSummit._pending == "")
+	_check("reset_tq_summit_pending", [XTianqiSummit._pending, XTianqiSummit._at, XTianqiSummit._rechallenge, XTianqiSummit._last] == ["", 0, 0, ""])
 	_check("reset_tq_unlock_fight", XTianqiUnlock.fight.is_empty())
 	_check("reset_tq_zhengdao_wipe_pending", XTianqiZhengdaoWipe._pending.is_empty())
 	_check("reset_tq_weak_clear", not XTianqiWeakClear._tracking and XTianqiWeakClear._seen.is_empty() and XTianqiWeakClear._state == null)

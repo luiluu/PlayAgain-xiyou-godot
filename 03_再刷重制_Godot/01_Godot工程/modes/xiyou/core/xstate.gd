@@ -1122,8 +1122,9 @@ static func _is_num(v) -> bool:
 	return v is int or v is float
 
 
-static func _abort_load(prior: XState) -> XState:
+static func _abort_load(prior: XState, at: int) -> XState:
 	_become_current(prior)
+	XTianqiSummit.enter(at)  # 退回原来那份，正在跑的 34～36 层也退回（T1016）
 	return null
 
 
@@ -1131,6 +1132,7 @@ static func from_dict(d: Dictionary) -> XState:
 	# dev.099 once persisted strict engine-specific RNG state. Ignore that obsolete
 	# field even across engine upgrades; fresh runtime streams start lazily.
 	var prior := current
+	var at := XTianqiSummit._at
 	if not _is_num(d.get("difficulty")) or not (d.get("actors") is Dictionary):
 		return null
 	var s := XState.new()
@@ -1146,11 +1148,11 @@ static func from_dict(d: Dictionary) -> XState:
 			continue  # 核查 P1-1（R2）：角色恢复、装备登记前就排除应丢弃的占位行（开着且隐藏／关了占位）
 		var raw_row = d.actors[id_s]
 		if not (raw_row is Dictionary):
-			return _abort_load(prior)
+			return _abort_load(prior, at)
 		var row: Dictionary = raw_row
 		if not (_is_num(row.get("level")) and _is_num(row.get("exp")) and _is_num(row.get("hp")) and _is_num(row.get("mp"))
 				and row.get("skills") is Array and row.get("equips") is Array and row.get("states") is Array):
-			return _abort_load(prior)
+			return _abort_load(prior, at)
 		var x2 := XActor.new().setup(int(id_s))
 		if row.has("classId") and not XDB.rec("Classes", int(row.classId)).is_empty():
 			x2.class_id = int(row.classId)
@@ -1191,7 +1193,7 @@ static func from_dict(d: Dictionary) -> XState:
 			XTianqiSkillLevel.from_save(x2, row.masteryGroups)
 		s.actors[int(id_s)] = x2
 	if not (d.get("party") is Array and _is_num(d.get("gold")) and d.get("items") is Dictionary and d.get("gear") is Array):
-		return _abort_load(prior)
+		return _abort_load(prior, at)
 	s.party.assign(d.party.map(func(v): return int(v)))
 	# 旧档没有出战栏位：按队伍前 5 人（toInitializeBattleMembers）
 	s.battle_slots = Array(d.get("battleSlots", [])).map(func(v): return int(v))
@@ -1213,11 +1215,11 @@ static func from_dict(d: Dictionary) -> XState:
 	for a in s.actors.values():
 		for e in a.raw_equip_list():
 			if not (e is Dictionary and e.has("kind") and e.has("base")):
-				return _abort_load(prior)
+				return _abort_load(prior, at)
 			s.register_gear(e)
 	for e in s.gear:
 		if not (e is Dictionary and e.has("kind") and e.has("base")):
-			return _abort_load(prior)
+			return _abort_load(prior, at)
 		s.register_gear(e)
 	s.warehouses = XWarehouse.from_save(s, d.get("phwarehouse", {}))
 	s.saved_actors = XActorWarehouse.from_save(d.get("saveactors", []))
@@ -1237,9 +1239,9 @@ static func from_dict(d: Dictionary) -> XState:
 	XTusu.clear(s)  # 屠苏 extractSaveContents 包装：清全队持武状态与本场数据
 	for a in s.actors.values():a.refresh_passive()
 	if not (d.get("switches") is Dictionary and d.get("variables") is Dictionary and d.get("selfSwitches") is Dictionary):
-		return _abort_load(prior)
+		return _abort_load(prior, at)
 	if not (_is_num(d.get("mapId")) and _is_num(d.get("x")) and _is_num(d.get("y")) and _is_num(d.get("direction")) and _is_num(d.get("steps")) and _is_num(d.get("playSeconds"))):
-		return _abort_load(prior)
+		return _abort_load(prior, at)
 	for k in d.switches:
 		s.switches[int(k)] = bool(d.switches[k])
 	for k in d.variables:
@@ -1267,10 +1269,10 @@ static func from_dict(d: Dictionary) -> XState:
 	s.designation = {"name": str(dg.name), "icon": int(dg.icon), "color": str(dg.color)} if dg is Dictionary and dg.has("name") else {}
 	var raw_ops = d.get("actorOps", [])
 	if not (raw_ops is Array):
-		return _abort_load(prior)
+		return _abort_load(prior, at)
 	for op in raw_ops:
 		if not (op is Dictionary and op.has("op") and op.has("skill")):
-			return _abort_load(prior)
+			return _abort_load(prior, at)
 		var one := {"op": str(op.op), "skill": int(op.skill), "ids": op.get("ids", []).map(func(v): return int(v)),
 			"exclude": op.get("exclude", []).map(func(v): return int(v)), "named": bool(op.get("named", false))}
 		if op.has("from"):   # 只有 replace 带 from；别的操作不加键，存读档往返保持逐字相同

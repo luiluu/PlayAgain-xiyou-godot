@@ -629,6 +629,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		tianqi *= XTianqiWeakB2A.out_mult(item, b)  # T882（弱者专属词条 橙的炮火八成、鼬的双龙主次；没换形态恒 1）
 		tianqi *= XTianqiWeakB1C.taken_mult(b)  # T857（弱者专属词条 白起）：每欠 1 点杀气受到的伤害 +5%（没欠、西游档恒 1）
 		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
+		tianqi *= XTianqiRelicFx.taken_mult(b, a, item)  # T1022：专属法宝减伤（余读、电磁障、五绝护体、生门；没有恒 1）
 		tianqi *= XTianqiSkills.state_taken_mult(b)  # T881：状态行 taken_pct（诛仙舍身剑·燃血 +50%；没挂恒 1）
 	var tq_elem := tq_deck and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a, options)

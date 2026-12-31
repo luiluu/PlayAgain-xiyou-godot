@@ -549,6 +549,10 @@ def summit_rules(table: dict) -> list:
     for n, f in table.get('floors', {}).items():
         if f.get('boss') not in ('hongjun', 'shadow', 'final') or len(f.get('pos', [])) != 3 or len(f.get('tone', [])) != 4:
             bad.append('%s 层数据不全：%s' % (n, f))
+    knight = table.get('floors', {}).get(str(top), {}).get('knight')  # T1015：36 层路上的本线骑士 [x, y, 朝向]
+    if not (isinstance(knight, list) and len(knight) == 3 and all(type(v) is int and v >= 0 for v in knight)
+            and knight[2] in (2, 4, 6, 8)):
+        bad.append('%s 层 knight 要是 [x, y, 朝向 2/4/6/8] 三个整数：%r' % (top, knight))
     if len(table.get('hongjun', {}).get('rate', [])) != 8:
         bad.append('鸿钧 rate 要 8 项')
     miss = [k for k in SUMMIT_SCENES if not table.get('scenes', {}).get(k)]
@@ -1382,7 +1386,7 @@ REWORK_FIELDS = {
         'hit_type', 'hp_equalize', 'hp_free_with', 'kill_grow', 'kill_tp', 'kind', 'mode', 'mp', 'mp_back', 'mp_drain', 'mp_pct', 'name', 'nanoha',
         'need_var', 'no_recast', 'note_add', 'note_remove', 'note_sub', 'pierce', 'prep', 'repeats', 'scope', 'seg_elements_of', 'self_heal',
         'self_hp_to', 'self_mp', 'self_states', 'self_states_on_hit', 'seq', 'setup_seq', 'shield', 'tags', 'terminal', 'terminal_hits', 'tp',
-        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'var_add', 'variance', 'variants',
+        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'tp_once', 'var_add', 'variance', 'variants',
     )),
     'states': frozenset((
         'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',
@@ -2800,7 +2804,7 @@ ACTOR_REF_LITERALS = {
         'skills/7095/name': '头柱',
         **{'%sskills/%d/desc/1' % (pre, sid): '椰羊' for pre in ('', 'tune/D200/') for sid in range(7222, 7227)},
         'skills/7235/name': '椰羊', 'gear/armor:4554/name': '椰羊', 'gear/armor:4554/desc/0': '椰羊',
-        'skills/9967/name': '钢琴卡', 'states/1539/name': '不摇碧莲',
+        'skills/9967/name': '钢琴卡', 'tune/T1022/gear/armor:138/desc/0': '钢琴卡', 'states/1539/name': '不摇碧莲',
     },
     'actor_notes.json': {
         'actors/96/story': '人鱼歌姬', 'actors/120/story': '护士长', 'actors/142/story': '半边天', 'actors/154/story': '菠萝包',
@@ -3251,7 +3255,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'attach_t1021', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3265,7 +3269,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 if 'rows' in v and not (isinstance(v['rows'], list) and v['rows'] and all(
                         isinstance(r, dict) and set(r) == {'label', 'text'} and len(r['label']) == 2 and r['text'] for r in v['rows'])):
                     bad_pov.append((k, 'rows', '每行要有两字名目和正文'))
-                for lst_k in ('attach', 'cond'):
+                for lst_k in ('attach', 'attach_t1021', 'cond'):
                     for line in v.get(lst_k, []):
                         if not isinstance(line, str) or len(line) > 30:
                             bad_pov.append((k, lst_k, line))

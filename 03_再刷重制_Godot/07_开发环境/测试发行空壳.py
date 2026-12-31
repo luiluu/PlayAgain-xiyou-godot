@@ -420,6 +420,11 @@ class T(unittest.TestCase):
                          'XTianqiSummit.run_event', 'XTianqiMoney.intercepts', 'XTianqiQiyin.intercepts', 'XTianqiTrim.intercepts'):
             self.assertIn(expected, checked)
 
+    def test_top_floor_stub_keeps_map_names(self):
+        # T1016：XDungeon.map_floor／XZhenqi.map_floor 先问它，-1 才照地图名认层；空壳给成 int 默认的 0，发行版西游每张图都没有层号
+        import json
+        self.assertEqual(json.loads((HERE / '发行空壳特例.json').read_text(encoding='utf-8'))['XTianqiSummit.floor_on'], '-1')
+
     def test_empty_container_return_needs_override_or_allow(self):
         # T149：被西游代码调用、空壳按类型返回 []／{}／""／null 的函数（T104 effective_params、T148 create_gear 就这样漏的）：
         # check 要求写特例或进「已确认空值安全」；没人调用的不管；返回数字／布尔的不归这条

@@ -792,12 +792,21 @@ static func fixed_floor(map_id: int) -> int:
 
 ## 正在打的这一场单独定的层 {map, floor}；空＝跟地图
 static var _fight := {}
+## 刚打完的那一场单独定的层（fight_end 留下，下一场开战清掉）：全灭画面在收场之后才画，问它（XSkin2C.gameover_summary）
+static var _last_fight := {}
 
 
 ## BattleLogic.setup 里（各线预设异化认完之后、按段异化之前）：固定层表的图上，D505／D506 另定了层的场次记下那一层
 static func fight_begin(logic, s: XState) -> void:
 	_fight = {}
-	if s == null or not XTianqi.active(s) or fixed_floor(int(s.map_id)) <= 0:
+	_last_fight = {}
+	if s == null or not XTianqi.active(s):
+		return
+	var top := XTianqiSummit.battle_floor(logic, s)  # T1016：鸿钧、影子、决战、生存战按这一场是谁定层，不看人在哪张图
+	if top > 0:
+		_fight = {"map": int(s.map_id), "floor": top}
+		return
+	if fixed_floor(int(s.map_id)) <= 0:
 		return
 	var fi := floor_info(logic, s)
 	if str(fi.src) in ["troop", "level", "trial", "preset", "seal", "xinmo"] and int(fi.floor) > 0:
@@ -805,7 +814,14 @@ static func fight_begin(logic, s: XState) -> void:
 
 
 static func fight_end() -> void:
+	if not _fight.is_empty():  # 收场可能跑两遍，第二遍不冲掉
+		_last_fight = _fight
 	_fight = {}
+
+
+## 刚打完的那一场单独定的层；没单独定、人换了图给 0
+static func last_floor(map_id: int) -> int:
+	return int(_last_fight.floor) if not _last_fight.is_empty() and int(_last_fight.map) == map_id else 0
 
 
 static func fight_floor(map_id: int) -> int:

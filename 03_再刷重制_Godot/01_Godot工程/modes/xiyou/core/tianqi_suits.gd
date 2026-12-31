@@ -823,8 +823,13 @@ static func cleanseable_debuff(id: int) -> bool:
 
 
 ## 清掉一个可清减益，返回状态号；没有可清的返回 0。异化疫囊、囚厄锁着的移不掉，跳过它试下一个（T912：原来照样返回它的号，「一直清到没有」会卡死，套装的次数也白扣）
-static func cleanse_one_debuff(logic, target: XActor) -> int:
-	for sid in target.state_ids.duplicate():
+## longest：先清剩余回合最长的（不会自己到期的算最长），一样长先清状态号小的（T1028 清愈灵微）
+static func cleanse_one_debuff(logic, target: XActor, longest := false) -> int:
+	var ids: Array = target.state_ids.duplicate()
+	if longest:
+		var left := func(x) -> int: return int(target.state_turns.get(int(x), 0)) if int(XDB.rec("States", int(x)).get("autoRemovalTiming", 0)) > 0 else 9999
+		ids.sort_custom(func(x, y): return left.call(x) > left.call(y) if left.call(x) != left.call(y) else int(x) < int(y))
+	for sid in ids:
 		var id := int(sid)
 		if not cleanseable_debuff(id) or XTianqiWeakB3A.keeps(target, id):  # T905：替身的转化不洗
 			continue

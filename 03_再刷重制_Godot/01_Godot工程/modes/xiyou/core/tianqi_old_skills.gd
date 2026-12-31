@@ -39,6 +39,7 @@ const TIANHU_ROLL_VAR := 1166  # 领悟的掷点，从这一条起都是领悟
 ## T899：事件号 → 要删的命令 [代码, 状态号（−1＝这个代码全删）]。随 XTianqiBase.TUNE_T899 开关
 ## 236 青龙乱舞永久加物攻（击杀 +1% 已由 kill_grow 做）；334 真气珠多回的 20 TP；1084 给敌人减伤的 851；
 ## 1619／1622 全队「易碎」2027、「我跟你没完」2032；9039 除魔值永久加八维（老档已加的不回收，点数照涨）
+const CE_TIDE := 1222  # 朵莉亚逐浪的公共事件
 const DROP := {236: [[317, -1]], 334: [[326, -1]], 1084: [[333, 851]], 1619: [[313, 2027], [313, 2032]], 1622: [[313, 2032]], 9039: [[317, -1]]}
 
 const ITACHI := 91
@@ -89,6 +90,7 @@ static func edit(id: int, list: Array) -> Array:
 		return _itachi(list)
 	if id == CE_XIAOQING:
 		return _xiaoqing(list)
+	list = XTianqiRelicFx.sword_edit(id, list)  # T1028 烽舞
 	if CE_WUJI.has(id):
 		return _without_kill_growth(list)
 	if id == CE_TIANHU_FOE:
@@ -97,9 +99,24 @@ static func edit(id: int, list: Array) -> Array:
 		return [_cmd(0, 0)]
 	if CE_TIANHU_CHAIN.has(id):
 		return _tianhu_chain(list)
+	if id == CE_TIDE and XTianqiBase.TUNE_T1021:
+		return _tide(list)
 	if DROP.has(id) and XTianqiBase.TUNE_T899:
 		return list.filter(func(c): return not DROP[id].any(func(d): return _drops(c, d)))
 	return list
+
+
+## T1021 朵莉亚「逐浪」：原事件先放欢歌·再施放、后开泳池，这一首吃不到刚开的泳池翻倍。只把两条强制行动对调，次数不变
+static func _tide(list: Array) -> Array:
+	var out := list.duplicate()
+	var at := {}
+	for i in out.size():
+		if int(out[i].code) == 339:
+			at[int(out[i].parameters[2])] = i
+	if at.has(8151) and at.has(8153) and at[8151] < at[8153]:
+		out[at[8151]] = list[at[8153]]
+		out[at[8153]] = list[at[8151]]
+	return out
 
 
 ## 冉冉纤尘：只改「掷点 ≤ 90」那一条判断的变量和线，其余照旧

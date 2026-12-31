@@ -1145,7 +1145,9 @@ static func gameover_summary(s: XState, troop_id: int) -> Array:
 	if not GAMEOVER_SUMMARY or s == null:
 		return []
 	var parts := []
-	var fl := XDungeon.boss_floor(s.map_id)
+	var fl := XTianqiEnemyLine.last_floor(s.map_id)  # 收场已清掉本场的层：大厅再挑战 34～36 层、另定层的场次问刚打完那一场（T1016）
+	if fl <= 0:
+		fl = XDungeon.boss_floor(s.map_id)
 	if fl > 0:
 		parts.append("第 %d 层" % fl)
 	var diff := XTianqiTrim.difficulty_name(s)

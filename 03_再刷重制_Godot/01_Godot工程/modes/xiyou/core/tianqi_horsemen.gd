@@ -1520,7 +1520,7 @@ static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool)
 		base *= float(elem_calib_pct(f)) / 100.0
 	var hp_before: float = float(t.hp) if t is XActor else 0.0
 	var hit: Dictionary = logic.horseman_strike(u, t, skill, base, critical, cast_of(skill))
-	if t is XActor and (float(t.hp) < hp_before or t.is_dead()):
+	if t is XActor and (float(t.hp) < hp_before or t.is_dead() or float(hit.hp_loss) >= hp_before):  # T1028：倒下又被不死之躯救起的也算受过伤
 		f["no_damage"] = false
 	return hit
 

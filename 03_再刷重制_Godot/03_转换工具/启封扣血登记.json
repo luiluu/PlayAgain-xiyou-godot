@@ -715,6 +715,11 @@
    "n": 1,
    "why": "转世站起设成 30% 最大生命"
   },
+  "core/tianqi_relic_fx.gd::flush": {
+   "kind": "不是伤害",
+   "n": 1,
+   "why": "专属法宝复活：站起设成 30% 最大生命"
+  },
   "core/tianqi_rewards.gd::after_action": {
    "kind": "正式结算",
    "n": 2,

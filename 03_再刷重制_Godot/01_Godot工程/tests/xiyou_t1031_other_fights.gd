@@ -52,22 +52,25 @@ func _probe(name: String, prep: Callable) -> void:
 		for _n in 4:
 			if lg.is_over():
 				break
-			for a in lg.actors:
-				if i == 1 and not a.state_ids.has(IMMUNE):
-					_with(a, IMMUNE, true)
 			lg.start_turn()
 			for e in lg.alive(lg.enemies):
+				for a in lg.actors:  # 每次出手前补上：前一个敌人可能把它洗掉
+					if i == 1 and not a.state_ids.has(IMMUNE):
+						_with(a, IMMUNE, true)
 				var d := lg.decide(e)
 				if d.is_empty() or d[0] == null or (d[0] as Dictionary).is_empty():
 					continue
 				var hp0 := lg.actors.map(func(a): return float(a.hp))
-				lg.act(e, d[0], d[1])
+				var rows := lg.act(e, d[0], d[1])
 				var n := 0.0
+				for r in rows:  # 终焉烟火按每人生命扣 5%：机制伤害，本来就不看减伤，不算绕过
+					if r is Dictionary and str(r.get("type", "")) == "regen":
+						n -= float(r.get("hp", 0.0))
 				for k in mini(hp0.size(), lg.actors.size()):
 					n += maxf(0.0, hp0[k] - float(lg.actors[k].hp))
 				lost[i] += n
 				if i == 1 and n > 0.0:
-					by["%s %s" % [d[0].get("id", 0), d[0].get("name", "")]] = roundi(n)
+					by["%s %s" % [d[0].get("id", 0), d[0].get("name", "")]] = [roundi(n), lg.actors.map(func(a): return a.state_ids.has(IMMUNE))]
 			lg.end_turn()
 		lg.end_battle(0)
 	_check("immune_" + name, float(lost[0]) > 0.0 and float(lost[1]) == 0.0, [lost, by])

@@ -1,7 +1,7 @@
 extends "res://tests/xiyou_t1020_debuff_luck.gd"
 ## T1031：四骑士打人，扣血之前的减伤、免伤、反射、反击、反弹跟普通首领同一套。
 ## 一、没有减伤的人挨打，数和改之前的公式一样。二、名单里每个受击脚本、防御、受伤率：骑士打的折扣＝普通首领打的折扣。
-## 三、反击、反射、反弹各真打；生存战锁血不被反弹打穿。四、识破、破产压反击。五、西游档没有骑士。
+## 三、反击、反射、反弹各真打；生存战锁血不被反弹打穿。四、识破、破产压反击；反弹、反击、反射时不死之躯仍只触发一次（跟 T1028 接在同一处）。五、西游档没有骑士。
 
 const TROOP := 1
 # 名单里的 1394 蛤蟆神功不比：反弹量按双方双防之差算，对谁都不一样；启封里 8035 已不挂它（skill_rework 改成真反击）
@@ -13,6 +13,7 @@ func _run() -> void:
 	_same_as_before()
 	_compare()
 	_counter_reflect()
+	_undying_once()
 	_marks()
 	_same_move()
 	_real_turns()
@@ -212,6 +213,39 @@ func _counter_reflect() -> void:
 					_check("bounce_%s_%d" % [line, x], lost > 0.0 and lost <= float(r.hp), [lost, r.hp, r.state_value, t.state_ids, t.shield])
 				_with(t, x, false)
 				kn.hp = kn.mhp
+			lg.end_battle(0)
+
+
+## 不死之躯（1580 伊莉雅、2554 琴里）遇上打得死人的一下：带反弹时跑一次、站起来、骑士也吃到反弹；
+## 反击、反射掉的那下没挨到，不跑，状态留着，下一下真挨到才用掉；用掉以后再挨一下就倒，不再跑
+func _undying_once() -> void:
+	for line in ["war", "death", "famine", "plague"]:
+		for sid in [1580, 2554]:
+			var lg := _knight(line)
+			_roll(lg, 0.001)
+			var kn = XTianqiHorsemen.fight(lg).knight
+			var t = lg.actors[0]
+			_with(t, 1828, true)
+			_with(t, sid, true)
+			var runs := [0]
+			XStateEffects.observer = func(phase, id, holder, _c):
+				if phase == "respond" and id == sid and is_same(holder, t):
+					runs[0] += 1
+			var out := []
+			for row in [["counter", 6, false], ["reflect", 5, true], ["hit", 0, false], ["dead", 0, false]]:
+				if int(row[1]) > 0:
+					_trait(t, row[1], 1.0)
+				if t.is_alive():
+					t.hp = t.mhp
+				kn.hp = kn.mhp
+				XTianqiHorsemen._hit(lg, kn, t, _skill(row[2]), 1e7, false)
+				if int(row[1]) > 0:
+					_untrait(t)
+				out.append([row[0], runs[0], t.is_alive(), t.state_ids.has(sid), kn.hp < kn.mhp, t.immortal])
+			XStateEffects.observer = Callable()
+			var ok: bool = out[0].slice(1, 4) == [0, true, true] and out[1].slice(1, 5) == [0, true, true, true] \
+				and out[2].slice(1, 5) == [1, true, false, true] and out[3].slice(1, 3) == [1, false] and out.all(func(r): return not r[5])
+			_check("undying_once_%s_%d" % [line, sid], ok, out)
 			lg.end_battle(0)
 
 

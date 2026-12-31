@@ -40,6 +40,7 @@ class BossBench extends Bench:
 	var shield_sources := {}         # source -> {"turns": int, "max": int}
 	var back := 0.0
 	var focus_actor: XActor = null
+	var sealed := {}         # 本人被封的回合：被控跳过，或身上有封住技能类别的状态（梦魇、沉默），T1028
 	var phoenix := false     # 奈叶 2×2：开战就挂凤霞姿态（智能选招不会主动放 5689，不挂的话 10%／5% 两格逐位相同）
 	var phoenix_turns := 0   # 回合开始时姿态还在身上的回合数，要等于总回合数
 
@@ -98,7 +99,10 @@ class BossBench extends Bench:
 		var enemy_hp0 := float(u.hp) if u is XEnemy else 0.0
 		var self_hp0 := float(u.hp) if (u is XActor and int(u.actor_id) == focus) else 0.0
 		var is_offense := skill is Dictionary and XSmartAI.for_opponent(skill) and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
+		var mute: bool = u is XActor and int(u.actor_id) == focus and u.state_ids.any(func(x): return XDB.rec("States", int(x)).get("traits", []).any(func(t): return int(t.code) == 42))
 		var logs: Array = super(u, skill, target)
+		if u is XActor and int(u.actor_id) == focus and (mute or logs.any(func(x): return x is Dictionary and str(x.get("type", "")) == "skip")):
+			sealed[turn] = true
 		if u is XEnemy:
 			back += maxf(0.0, enemy_hp0 - maxf(0.0, float(u.hp)))
 		if u is XActor and int(u.actor_id) == focus and is_offense:
@@ -263,7 +267,7 @@ func _run() -> void:
 					"self_team_shield_turns": L.self_team_shield_turns,
 					"total_shield_turns": L.total_shield_turns, "native_shield_turns": L.native_shield_turns,
 					"max_total_shield": roundi(L.max_shield), "shield_sources": L.shield_sources,
-					"back": roundi(L.back), "acts": L.acts, "casts": L.casts,
+					"back": roundi(L.back), "sealed": L.sealed.size(), "acts": L.acts, "casts": L.casts,
 					"ms": Time.get_ticks_msec() - t0,
 				}
 				if c.has("nanoha_grow"):

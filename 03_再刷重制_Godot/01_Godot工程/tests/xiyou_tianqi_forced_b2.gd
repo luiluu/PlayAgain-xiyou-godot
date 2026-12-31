@@ -145,11 +145,11 @@ func _run() -> void:
 	for sid in COPY_IDS:
 		var cd: Dictionary = XTianqiSkills.spec(sid).get("damage", {})
 		var sd: Dictionary = XTianqiSkills.spec(SRC[sid]).get("damage", {})
-		var cs := 0.0
+		var cs := 1.0 if cd.has("max_of") else 0.0  # max_of 记权重 1（同 天启篇数据校验 skill_weight；T1021 起 5140 物攻、魔攻取高）
 		for k in cd.get("stats", {}):
 			cs += float(cd.stats[k])
 		cs *= float(cd.get("coef", 1))
-		var ss := 0.0
+		var ss := 1.0 if sd.has("max_of") else 0.0
 		for k in sd.get("stats", {}):
 			ss += float(sd.stats[k])
 		ss *= float(sd.get("coef", 1))
