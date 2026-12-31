@@ -237,7 +237,10 @@ func _recasts(logs: Array) -> Array:  # 追加那几下的命中记录
 		if str(logs[i].get("type", "")) == "action" and bool(logs[i].get("recast", false)):
 			at = i
 			break
-	return [] if at < 0 else logs.slice(at).filter(func(l): return str(l.get("type", "")) == "hit")
+	if at < 0:
+		return []
+	var sid := int(logs[at].skill.id)  # 只数追加那一招自己的命中：器灵词条之类的附带伤害记成技能 0，不算
+	return logs.slice(at).filter(func(l): return str(l.get("type", "")) == "hit" and l.get("skill") is Dictionary and int(l.skill.id) == sid)
 
 
 func _with_trait(e: XEnemy, code: int, id: int, value: float, body: Callable) -> void:
@@ -451,6 +454,10 @@ func _mid(x: Array) -> float:
 
 
 func _ready() -> void:
+	_main.call_deferred()  # 加伙伴会弹提示条，要等场景进树
+
+
+func _main() -> void:
 	var kit := Kit.new("xiyou_t1032_bone_crush")
 	var s: XState = Kit.new_game()
 	XState.current = s
