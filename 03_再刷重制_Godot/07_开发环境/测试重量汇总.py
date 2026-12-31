@@ -43,7 +43,7 @@ def whole(pk, avg=1.0, high=1.0, sid=1):
 def split(won=True, can=10, on=6):
     side = lambda n, i, e: {'n': n, 'i': i, 'e': e, 's': 0, 'o': 0, 'g': 0, 'bal': 0}
     return {'foe': side(6000000, 0, 1344000), 'ours': side(300000, 100000, 0), 'kills': [[9, 80, '168', 3333, '0:532', 'n']] if won else [], 'acts': 80,
-            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'on': {'22': on, 'b3': 2}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
+            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'on': {'22': on, 'b3': 2}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'luck': 0, 'gone': 1, 'out': 1, 'dead': 0}},
             'seal': {'168': {'turns': 9, 'stuck': 2, 'down': 0, 'mute': 1, 'self': 0}}}
 
 
@@ -75,7 +75,8 @@ def bundle():
             'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {str(focus or 1): 9}, 'casts': {'1:1': 9}, 'ms': 900, 'split': split(diff == 'lianyu', 10 * sd, 6 if sd == 1 else 3), **base, **kw}
         out['B'][sd] = {'group': 'B', **head, 'rows': [
             b('rep', 'lianyu', 'a168', 168, 28, 120000), b('rep', 'lianyu', 'a171', 171, 28, 90000 if sd == 1 else 150000), b('t945', 'jiusi', 't945_j_t0', 0, 28, 0), b('shield', 'lianyu', 'sh176', 176, 28, 50000)]
-            + [b('nanoha2x2', 'lianyu', 'n108_g1400_500_p%d' % ph, 108, 28, 110000 + ph * 100, grow_mp=1400, grow_hp=500, phoenix_pct=ph, phoenix_turns=10 + sd) for ph in (10, 5)]}
+            + [b('nanoha2x2', 'lianyu', 'n108_g1400_500_p%d' % ph, 108, 28, 110000 + ph * 100, grow_mp=1400, grow_hp=500, phoenix_pct=ph, phoenix_turns=10 + sd) for ph in (10, 5)]
+            + [b('rune', 'lianyu', 'a168_rw3_%s' % w, 168, 28, 110000 if w == 'on' else 100000, rune=3, rune_on=w == 'on', rune_active=3 if w == 'on' else 0, rune_casts=5, rune_fired={'bite': 4}) for w in ('on', 'off')]}
         ally = lambda case, on, **kw: {'suite': 'ally', 'case': case, 'on_others_dpt': on, 'off_others_dpt': 100000, 'on_team_dpt': n(150000), 'off_team_dpt': 150000, 'ratio': div(on, 100000), 'max_acts': 1, **base, **kw}
 
         def b3b(aid, pol, metric, on, off, **kw):
@@ -140,7 +141,7 @@ def manifest(k=0.5):
     """这份小数据该有哪些行：行号照汇总自己的写法另手写一遍，不从数据里反推。"""
     ids = {'A': ['actor:%d' % a for a in TIERS], 'A_tanjiro': ['tanjiro:sun'], 'A_fukong': ['actor:181:fukong_base:relic'], 'A_nanoha': ['nanoha:1400/500:ph10'],
            'A_t898': ['t898:1:3684'], 'A_5777': ['realm5777:117'],
-           'B': ['rep|lianyu|a168@f28', 'rep|lianyu|a171@f28', 't945|jiusi|t945_j_t0@f28', 'shield|lianyu|sh176@f28', 'nanoha2x2|lianyu|n108_g1400_500_p10@f28', 'nanoha2x2|lianyu|n108_g1400_500_p5@f28'],
+           'B': ['rep|lianyu|a168@f28', 'rep|lianyu|a171@f28', 't945|jiusi|t945_j_t0@f28', 'shield|lianyu|sh176@f28', 'nanoha2x2|lianyu|n108_g1400_500_p10@f28', 'nanoha2x2|lianyu|n108_g1400_500_p5@f28', 'rune|lianyu|a168_rw3_on@f28', 'rune|lianyu|a168_rw3_off@f28'],
            'C': ['ally:nanoha_aura', 'ally:qilin_aura', 'b3b:b3b_54_std', 'b3b:b3b_89_std', 'b3b:b3b_89_guard', 'b3b:b3b_27_std', 'b3b:b3b_27_hold', 'b3b:b3b_39_none', 'abyss6:a96_f15_s6187', 'aoe3:aoe3_108'],
            'D': ['t962:a506_s459_1foe', 't941:weapon:1539', 'abyss28:weapon:1870', 't943:weapon:1708'] + ['special:' + x for x in (
                'pill_wandao_iv', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue', 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'xiaoqing_6126_1foe')]}
@@ -765,10 +766,9 @@ def test_low_and_support():
     assert mix['ok'] and [o['whole_skill'] for o in mix['whole_cast']] == [7] and [(o['actor']) for o in mix['cap_rows']] == [9] and mix['tier_medians'] == plain['tier_medians'], (mix['anomalies']['bad_values'], mix['whole_cast'])
     # 符文之语配对：同种子开÷关；这类招一次没放就标没用上，不拿比值当强弱
     docs = bundle()
-    rune = lambda i, on, dpt, n: {**docs['B'][1]['rows'][0], 'suite': 'rune', 'case': 'a168_rw%d_%s' % (i, 'on' if on else 'off'), 'focus_dpt': dpt, 'rune': i, 'rune_on': on, 'rune_active': i if on else 0, 'rune_casts': n, 'rune_fired': {}}
-    docs['B'][1]['rows'] += [rune(3, True, 110000, 5), rune(3, False, 100000, 5), rune(17, True, 90000, 0), rune(17, False, 90000, 0)]
+    docs['B'][1]['rows'] += [{**docs['B'][1]['rows'][0], 'suite': 'rune', 'case': 'a168_rw17_%s' % w, 'focus_dpt': 90000, 'rune': 17, 'rune_on': w == 'on', 'rune_active': 17 if w == 'on' else 0, 'rune_casts': 0, 'rune_fired': {}} for w in ('on', 'off')]
     man = manifest()
-    man['rows']['B'].update({'rune|lianyu|a168_rw%d_%s@f28' % (i, w): '1' for i in (3, 17) for w in ('on', 'off')})
+    man['rows']['B'].update({'rune|lianyu|a168_rw%d_%s@f28' % (i, w): '1' for i in (17,) for w in ('on', 'off')})
     res = judge(docs, man)
     assert res['ok'] and [(x['rune'], x['ratio'], x['used']) for x in res['rune_pairs']] == [(3, 1.1, True), (17, 1.0, False)] and '没用上' in SUM.render_md(res), (res['anomalies'], res['rune_pairs'])
     # 分账：几场的次数相加再除，分母是首领本该行动的次数；命中次数不当覆盖

@@ -532,7 +532,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         wan_err = info['peak_wan_err_95']
         lo_w, hi_w = bands[t]
         if info['support']:
-            b_rs = [r for r in group_b_rows if r['focus'] == info['actor']]
+            b_rs = [r for r in group_b_rows if r['focus'] == info['actor'] and r['suite'] not in ('rune', 'grad')]   # 符文之语配对两边都摘了别人的、毕业队是另一档进度，不混
             support_rows.append({'actor': info['actor'], 'tier': t, 'peak_wan': pk_wan, 'attack_peak_wan': info['attack_peak_wan'], 'b_rows': len(b_rs), 'contaminated': info['contaminated'],
                                  'win_rate': round(sum(r['won'] for r in b_rs) / len(b_rs), 3) if b_rs else None,
                                  'mates_ratio': median_or_none([round(mates_dpt(r) / mates_base[r['floor']], 3) for r in b_rs if mates_base.get(r['floor'])]),
@@ -782,7 +782,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         if u and not wrong_scene('C', rs[0]):
             borderline_c.append({'suite': st, 'case': ck, 'actor': rs[0].get('actor'), **u})
     by_b = collections.defaultdict(list)
-    for r in group_b_rows:
+    for r in (x for x in group_b_rows if x['suite'] != 'rune'):   # 符文之语看配对倍率，不按单边判准不准
         by_b[TABLES['B'][2](r)].append(r)
     for rid, rs in sorted(by_b.items()):
         focus = int(rs[0].get('focus') or 0)
@@ -1076,15 +1076,15 @@ def render_md(s):
     if cells:
         nm = lambda k: PARAM_DOWN[int(k[1:])] if k[0] == 'b' else db_name('States', int(k)) or k
         pct = lambda v: f'{v * 100:.1f}%'
-        lines += ['### 5.0 分账', '', '首领出手＝真出手的次数÷本该行动的次数（被控得没轮到也算本该行动）。减益在场的分母也是它。即死是按战报认的，拿不准的看 split 原行。', '',
-                  '| 专项 | 人／队 | 楼层 | 场次 | 敌人掉血 普通／即死／回合末 | 首领出手 | 本人没出手的回合 | 减益在场（前五） | 挂上／刷新／挡掉／没掷中／被清／到期 |', '|---|---|---:|---:|---|---:|---:|---|---|']
+        lines += ['### 5.0 分账', '', '首领出手＝真出手的次数÷本该行动的次数（被控得没轮到也算本该行动）。减益在场的分母也是它。即死是按战报认的，拿不准的看 split 原行。运气比首领低 1000 以上时，带命中类型的减益几率直接是零，单列一格。', '',
+                  '| 专项 | 人／队 | 楼层 | 场次 | 敌人掉血 普通／即死／回合末 | 首领出手 | 本人没出手的回合 | 减益在场（前五） | 挂上／刷新／挡掉／没掷中／运气压成零／被清／到期 |', '|---|---|---:|---:|---|---:|---:|---|---|']
         for cell, x in cells.items():
             su, who, fl = cell.split('|')
             f, tot = x['foe_loss'], collections.Counter()
             for v in x['put'].values():
                 tot.update(v)
             lines.append(f"| {su} | {who} | {fl} | {x['n']} | {pct(f['n'])}／{pct(f['i'])}／{pct(f['e'])} | {x['boss_act']}/{x['boss_can']} | {x['seal'].get('stuck', 0)}/{x['seal'].get('turns', 0)} | "
-                         + '、'.join(f'{nm(k)} {pct(v)}' for k, v in list(x['cover'].items())[:5]) + ' | ' + '／'.join(str(tot[k]) for k in ('add', 'again', 'immune', 'miss', 'gone', 'out')) + ' |')
+                         + '、'.join(f'{nm(k)} {pct(v)}' for k, v in list(x['cover'].items())[:5]) + ' | ' + '／'.join(str(tot[k]) for k in ('add', 'again', 'immune', 'miss', 'luck', 'gone', 'out')) + ' |')
         lines.append('')
     if s['rune_pairs']:
         lines += ['### 5.0.1 符文之语逐条开关（同种子配对）', '', '| 编号 | 持有人 | 楼层 | 对数 | 本人伤害 开÷关(±筛查半宽) | 全队伤害 开÷关 | 回合差 | 胜场 开／关 | 对应的招放了几次 | 招牌触发 |', '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']

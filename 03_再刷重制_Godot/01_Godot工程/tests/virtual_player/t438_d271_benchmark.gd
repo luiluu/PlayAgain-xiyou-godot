@@ -1340,6 +1340,19 @@ func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLog
 	return _fight_troop(s, troop, run_events, logic)
 
 
+## 全队摘光符文之语：正式建档器自己会配一条，要量「有没有这一条」的台子先摘再镶
+static func strip_runes(s: XState) -> void:
+	for m in s.battle_members():
+		for eq in m.equips:
+			if eq is Dictionary:
+				eq.erase("runewords")
+				eq.erase("runewordName")
+				eq.erase("_rw_clean")
+		m.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+		m.param_mark_dirty()
+		m.refresh_passive()
+
+
 ## 开一场打到分出胜负（最多 max_turns 回合），调用前 seed 和特殊战的 prepare 都做好
 func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) -> Dictionary:
 	RF.arm(s)
@@ -1370,6 +1383,8 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		if logic.is_over():
 			break
 		var acts := 0
+		if book != null:
+			book.phase = ""
 		logic.start_turn()
 		var start_logs: Array = logic.take_turn_start_logs()
 		if book != null:
@@ -1396,6 +1411,8 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			if logic.is_over():
 				break
 		if not logic.is_over():
+			if book != null:
+				book.phase = ""
 			var end_logs := logic.end_turn()
 			if book != null:
 				book.turn_ended(end_logs)

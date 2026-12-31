@@ -24,7 +24,7 @@ const T945_TEAMS := [
 ]
 
 ## 符文之语逐条配对（suite=rune）：每条一位用得上的持有人（按旧量 t890-b-rep 里谁最常放这类招挑的），同一份建档打两场，只差他身上这一条；全队别的符文之语两边都摘掉
-const RUNE_HOLDER := {"basic": 171, "single": 169, "aoe": 54, "normal": 93, "ult": 170, "followup": 88, "dot": 93, "debuff": 168, "heal": 44, "shield": 107, "guard": 107, "none": 168}
+const RUNE_HOLDER := {"basic": 99, "single": 171, "aoe": 18, "normal": 93, "ult": 170, "followup": 88, "dot": 93, "debuff": 168, "heal": 44, "shield": 107, "guard": 107, "none": 168}
 const RUNE_HOLDER_BY_ID := {79: 107, 106: 44}   # 警觉、丹书铁券看全队，放坦克、奶身上
 
 var runes_arg := []
@@ -108,6 +108,8 @@ class BossBench extends Bench:
 		super(outcome)
 
 	func act(u: XBattler, skill, target) -> Array:
+		if Split.log_on and rune_kind != "" and u == focus_actor and skill is Dictionary:
+			print("SPLIT_RUNE|%s|%s|tier=%s|role=%s|scope=%s|hit=%s" % [rune_kind, skill.get("id"), XTianqiSkillCategory.tier_of(u, int(skill.get("id", 0))), XTianqiSkillCategory.role_of(u, int(skill.get("id", 0))), XTianqiSkillCategory.actual_scope(skill, u), XTianqiRunewords.matches_skill(rune_kind, skill, u)])
 		if rune_kind != "" and u == focus_actor and skill is Dictionary and XTianqiRunewords.matches_skill(rune_kind, skill, u):
 			rune_casts += 1
 		var enemy_hp0 := float(u.hp) if u is XEnemy else 0.0
@@ -158,13 +160,7 @@ func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int,
 
 ## 全队先摘光符文之语，再给本人镶这一条（0＝不镶）
 func _inlay(s: XState, a: XActor, id: int) -> void:
-	for m in s.battle_members():
-		for eq in m.equips:
-			if eq is Dictionary:
-				eq.erase("runewords")
-				eq.erase("runewordName")
-				eq.erase("_rw_clean")
-		m.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	strip_runes(s)
 	if id > 0:
 		var rec := XTianqiRunewords.recipe_by_id(id)
 		for eq in a.equips:

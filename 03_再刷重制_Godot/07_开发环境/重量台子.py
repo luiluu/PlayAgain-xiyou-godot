@@ -299,7 +299,7 @@ def render_plan_md(runs, plan_json='04_验证/本地结果/t984/plan.json', extr
     lines.append('| 合计 | | | %d | | | %.1f 小时 | %s |' % (sum(r['jobs'] for r in rows), sum(r['machine_min'] for r in rows) / 60, '见下' if runs is PLAN else ''))
     by = {r['name']: r for r in rows}
     if runs is PLAN:
-        lines += ['', '**以 T1016、T1017、T1018、T1020 都进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
+        lines += ['', '**以 T1016、T1017、T1018、T1020、T1021、T1023、T1025 都进主线后的提交为准。** 先把工作树更新到那个提交再跑；更早的提交上量的数作废，不和之后的混着汇总。',
                   '', '两路错峰（同一批两路一起跑，片数相加不超过 12；一批两路都收完再开下一批）：', '']
         total = 0
         for batch in sorted({x[0] for x in LANES}):

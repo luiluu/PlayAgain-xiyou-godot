@@ -102,7 +102,7 @@ def _case_focus(r):
 
 
 LOSS = ('n', 'i', 'e', 's', 'o', 'g')
-PUT = ('add', 'again', 'immune', 'miss', 'gone', 'out', 'dead')
+PUT = ('add', 'again', 'immune', 'miss', 'luck', 'gone', 'out', 'dead')
 
 
 def split_problem(sp):

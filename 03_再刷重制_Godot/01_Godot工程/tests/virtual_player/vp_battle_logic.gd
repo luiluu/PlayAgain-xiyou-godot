@@ -199,3 +199,21 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 	if split != null:
 		split.debuffed(t, pid, had, ok)
 	return ok
+
+
+## 分账：敌群事件强制出的招单独收一段（首领的定时大招走这里，不经 decide）
+func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_subject: XBattler) -> Array:
+	if split == null or split.phase != "ev":
+		return super(u, skill, target, first_subject)
+	split.forced_before()
+	split.phase = ""
+	var out := super(u, skill, target, first_subject)
+	split.phase = "ev"
+	split.forced_after(u, int(skill.get("id", 0)), out, u == first_subject)
+	return out
+
+
+func _float(reason: String) -> float:
+	if split != null and reason == "add_state":
+		split.rolled()
+	return super(reason)

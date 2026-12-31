@@ -194,6 +194,8 @@ func _pick_slot_rw(a: XActor, slot_idx: int) -> int:
 
 func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	XState._become_current(s)
+	if use_ladder:
+		strip_runes(s)
 	var members := s.battle_members()
 	for idx in members.size():
 		var a: XActor = members[idx]

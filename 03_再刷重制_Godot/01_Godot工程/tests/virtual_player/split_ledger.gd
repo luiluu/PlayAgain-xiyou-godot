@@ -1,17 +1,19 @@
 extends RefCounted
 ## 【cc·T1017 返修1】一场战斗的分账。只看不改：前后各拍一次血量和状态来比，不取随机数。`t438._fight_troop` 在 split_on 时建，结果进 r.split。
 ## 键一律英文和数字（云端收数会丢中文键）。敌人键＝"序号:敌人号"，角色键＝角色号，状态键＝状态号，能力下降＝"b能力号"。
-##   foe／ours  掉血：n 行动里打的、i 即死、e 回合末、s 回合开始、o 别的（敌群事件、夹血）；g 回上来的血；bal 应为 0（开场血−掉＋回−现在的血）
+##   foe／ours  掉血：n 行动里打的、i 即死、e 回合末、s 回合开始、o 别的（敌群事件直接改血、夹血；事件强制出的招算 n）；g 回上来的血；bal 应为 0（开场血−掉＋回−现在的血）
 ##   kills      每个倒下只记一行 [回合, 行动序号, 来源, 招号, 倒下的人, 类别 n/i/e/s/o]
-##   boss       每只敌人：can 本该行动几次（轮到的＋被控得排不进、被剔出的）、act 真出手几次、lost 被控没轮到几次、on {减益: 那几次里有几次在身上}
+##   boss       每只敌人：can 本该行动几次（轮到的＋被控得排不进、被剔出的）、act 真出手几次（敌群事件强制出的招也算，顶掉的那一格不重复记）、lost 被控没轮到几次、on {减益: 那几次里有几次在身上}
 ##              覆盖率＝on ÷ can，别拿 put 里的命中次数当覆盖
-##   put        我方往敌人身上挂：add 新挂上、again 刷新、immune 挡掉（抗性、霸体、首领减半规则）、miss 没掷中、gone 没到期就没了、out 到期、dead 随倒下没了
+##   put        我方往敌人身上挂：add 新挂上、again 刷新、immune 挡掉（抗性、霸体、首领减半规则）、miss 没掷中、luck 运气比对方低 1000 以上几率压成 0、gone 没到期就没了、out 到期、dead 随倒下没了
 ##   seal       每个角色：turns 开始时活着的回合、stuck 整回合没出手的、down 出手前倒下的、mute 出手时有招被封的、self 没出手的回合里自己放招付的控制（T1012 自晕）还在身上的
 ## 从简：即死＝倒下那一下战报里的数字解释不到一半掉血，或单下 ≥1e12（工程里即死固定扣血的写法）；哪天即死也弹正常数字了，再改成在战斗逻辑里打标。
 ## 从简：同一次行动里挂上又没了的减益看不见；要逐次看时在 _state_remove 也挂一笔。
 
 const DEAD := 1
 const INST := 1e12
+
+static var log_on := OS.get_cmdline_user_args().has("--split-log")   # 逐笔打印，查账用
 
 var L: XBattleLogic
 var foe := {"n": 0.0, "i": 0.0, "e": 0.0, "s": 0.0, "o": 0.0, "g": 0.0}
@@ -25,10 +27,14 @@ var _hp := {}       # 战斗者 → 上一拍的血
 var _hp0 := {}      # 战斗者 → 头一次见到的血
 var _on := {}       # 敌人 → {减益: 剩余回合}
 var _left := {}     # 敌人 → 本回合还排着几次
+var phase := ""      # "ev"＝正在走敌群事件，这时的强制行动单独收一段；别处的强制行动（追击、反击）归外面那次行动
+var _forced := {}   # 敌人 → 事件强制出过、还没销掉的那一格
 var _done := {}     # 角色 → 本回合出过手
 var _start := {}    # 角色（回合开始活着的）→ 那时身上有没有自己付的控制
 var _user = null    # 正在出手的我方；null＝不在我方行动里
 var _tried := {}    # 本次行动里已经记过的 [敌人, 减益]
+var _guess := {}    # 本次行动里先按没挂上记的那一类
+var _asked := []     # 最近一次问的有效度 [目标, 状态, 有效度]
 var _seal0 := {}    # 角色 → 开战时就封着的
 
 
@@ -113,6 +119,8 @@ func _take(cls: String, logs: Array, src := "", skill := 0) -> void:
 			kills.append([int(L.turn), seq, src if src != "" else _why(b, cls), skill, key(b), c])
 		if d > 0.0:
 			side[c] += d
+		if log_on and d != 0.0:
+			print("SPLIT|t%d|#%d|%s|%s|%s|%d|%s" % [L.turn, seq, c, src, key(b), roundi(d), skill])
 	for e in L.enemies:
 		var now := _debuffs(e)
 		for id in _on.get(e, {}):
@@ -142,7 +150,7 @@ func _why(b, cls: String) -> String:
 func _put(id, what: String) -> void:
 	var k := str(id)
 	if not put.has(k):
-		put[k] = {"add": 0, "again": 0, "immune": 0, "miss": 0, "gone": 0, "out": 0, "dead": 0}
+		put[k] = {"add": 0, "again": 0, "immune": 0, "miss": 0, "luck": 0, "gone": 0, "out": 0, "dead": 0}
 	put[k][what] += 1
 
 
@@ -150,6 +158,8 @@ func _put(id, what: String) -> void:
 
 func turn_started(logs: Array) -> void:
 	_take("s", logs)
+	phase = "ev"
+	_forced = {}
 	_done = {}
 	_start = {}
 	_left = {}
@@ -177,14 +187,21 @@ func _point(e, what: String) -> void:
 
 func before(u, cmd: Array) -> void:
 	_take("o", [])
+	phase = ""
 	seq += 1
+	if log_on:
+		print("SPLIT_ACT|t%d|#%d|%s|%s|move=%s|states=%s" % [L.turn, seq, key(u), cmd[0].get("id") if cmd[0] is Dictionary else cmd[0], u.can_move(), u.state_ids])
 	var real: bool = cmd[0] is Dictionary and not cmd[0].is_empty() and u.is_alive() and u.can_move()
 	if u is XEnemy:
 		_left[u] = maxi(0, int(_left.get(u, 0)) - 1)
-		_point(u, "act" if real else "")
+		if cmd[0] == null and int(_forced.get(u, 0)) > 0:
+			_forced[u] -= 1  # 这一格被事件强制的招顶掉了，出手时已经记过
+		else:
+			_point(u, "act" if real else "")
 		return
 	_user = u
 	_tried = {}
+	_guess = {}
 	if real:
 		_done[u] = true
 		if _sealed(u) > int(_seal0.get(u, 0)):
@@ -194,12 +211,29 @@ func before(u, cmd: Array) -> void:
 func after(u, cmd: Array, logs: Array) -> void:
 	_take("n", logs, key(u), int(cmd[0].get("id", 0)) if cmd[0] is Dictionary else 0)
 	_user = null
+	phase = "ev"
 	for e in _left:
 		var now := L.current_order.count(e)
 		if e.is_alive():
 			for _i in maxi(0, int(_left[e]) - now):
 				_point(e, "lost")
 		_left[e] = now
+
+
+## 敌群事件强制出招（VPLogic._forced_run_body 转进来）：前后各收一次，算这位出手
+func forced_before() -> void:
+	_take("o", [])
+	seq += 1
+
+
+func forced_after(u, skill: int, logs: Array, cleared: bool) -> void:
+	if log_on:
+		print("SPLIT_FORCED|t%d|#%d|%s|%d|cleared=%s" % [L.turn, seq, key(u), skill, cleared])
+	_take("n", logs, key(u), skill)
+	if u is XEnemy:
+		_point(u, "act")
+		if cleared:
+			_forced[u] = 1
 
 
 func events(logs: Array) -> void:
@@ -214,6 +248,7 @@ func turn_ended(logs: Array) -> void:
 			if _start[a] and not a.is_dead():
 				_seal(a, "self")
 	_take("e", logs)
+	phase = "ev"
 
 
 func _seal(a, what: String) -> void:
@@ -225,13 +260,27 @@ func _seal(a, what: String) -> void:
 
 # ---------------- VPLogic 里转进来的：我方行动里往敌人身上挂 ----------------
 
-## 掷之前问到的有效度：0 或带抗性就是挡掉
+## 掷之前问到的有效度，先记着；选招估值也会问，紧接着真掷了才算试过一次（rolled）
 func rate(b, id: int, r: float) -> void:
+	_asked = [b, id, r]
+
+
+func rolled() -> void:
+	if _asked.is_empty():
+		return
+	var b = _asked[0]
+	var id: int = _asked[1]
+	var r: float = _asked[2]
+	_asked = []
 	if _user == null or not (b is XEnemy) or id == DEAD or _tried.has([b, str(id)]):
 		return
+	if log_on:
+		print("SPLIT_RATE|t%d|#%d|%d|%s|resist=%s" % [L.turn, seq, id, r, b.traits_set(XBattler.TRAIT_STATE_RESIST).has(id)])
 	var no: bool = r <= 0.0 or b.traits_set(XBattler.TRAIT_STATE_RESIST).has(id)
 	_tried[[b, str(id)]] = true
-	_put(id, "immune" if no else "miss")  # 掷中了由 added 改回来
+	var what := "immune" if no else "luck" if XBattleLogic._luk_rate(_user, b) <= 0.0 else "miss"
+	_guess[[b, str(id)]] = what
+	_put(id, what)  # 挂上了由 added 改回来（必中招不看运气）
 
 
 func added(b, id: int, had: bool) -> void:
@@ -239,8 +288,9 @@ func added(b, id: int, had: bool) -> void:
 		return
 	var swap := XTianqiSkills.boss_add(b, id)  # 首领上换成另一个状态
 	var real := swap if swap > 0 else id
-	if _tried.has([b, str(id)]) and put.has(str(id)) and int(put[str(id)].miss) > 0:
-		put[str(id)].miss -= 1
+	if _guess.has([b, str(id)]):
+		put[str(id)][_guess[[b, str(id)]]] -= 1
+		_guess.erase([b, str(id)])
 	_tried[[b, str(id)]] = true
 	_tried[[b, str(real)]] = true
 	if b.state_ids.has(real):

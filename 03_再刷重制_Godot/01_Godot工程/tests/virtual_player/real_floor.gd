@@ -134,7 +134,8 @@ static func check(logic, s: XState) -> Array:
 	if not goods:
 		want.call("goods", r.goods, [])
 	else:
-		want.call("goods", r.goods, ["wine", "oil", "wheat"].filter(func(g): return (s.flags.get(KEY_GOODS, []) as Array).has(g)) if XDungeon.map_floor(int(s.map_id)) == f else [])
+		var shop := XDungeon.map_floor(int(s.map_id))   # 货只在买的那层图里管用：守层者那张图要认得是这一层；点名的图（七印借 7 层的图）认得是哪层都行，认不出的买不了
+		want.call("goods", r.goods, ["wine", "oil", "wheat"].filter(func(g): return (s.flags.get(KEY_GOODS, []) as Array).has(g)) if shop == f or shop > 0 and bool(s.flags.get(KEY_GIVEN, false)) else [])
 	bad.append_array(_alien_bad(logic, s, pf))
 	bad.append_array(_deck_bad(logic, s, f))
 	for e in logic.enemies:
