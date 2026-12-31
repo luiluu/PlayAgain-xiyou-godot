@@ -100,11 +100,10 @@ func _run() -> void:
 			var bad: Array = mine.bad
 			mine.erase("bad")
 			var diff := mine.keys().filter(func(k): return str(mine[k]) != str(game[k]))
-			var pend := RF.PENDING.has(int(f)) and bad.size() == 1 and str(bad[0]).begins_with("pending")   # 数还没定的层只标待定，别的项照比
-			var ok := diff.is_empty() and (bad.is_empty() or pend)
+			var ok := diff.is_empty() and bad.is_empty()
 			wrong += int(not ok)
-			rows.append({"floor": int(f), "line": ln, "ok": ok, "pending": pend, "diff": diff, "bad": bad, "bench": mine, "game": game})
-			print("RFT|%d|%s|%s|%s|%s|%s" % [f, ln, "PENDING" if ok and pend else "OK" if ok else "BAD", str(diff), str(bad), JSON.stringify(mine)])
+			rows.append({"floor": int(f), "line": ln, "ok": ok, "diff": diff, "bad": bad, "bench": mine, "game": game})
+			print("RFT|%d|%s|%s|%s|%s|%s" % [f, ln, "OK" if ok else "BAD", str(diff), str(bad), JSON.stringify(mine)])
 	if tout != "":
 		var fh := FileAccess.open(tout, FileAccess.WRITE)
 		fh.store_string(JSON.stringify({"mode": tmode, "diff": dkey, "rows": rows}, " "))

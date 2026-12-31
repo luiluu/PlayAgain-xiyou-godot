@@ -10,8 +10,6 @@ const MAPS := {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17
 const HALL := 4
 
 
-## 数没定、先不许量的层：34 层鸿钧的免疫元素还没定（T1016）
-const PENDING := [34]
 ## 天平货算不算（协调 2026-12-31 定）：定怪的数（验场、elastic、量基准、T438、心魔）照真实生效；人和人比的重量台子写 false，一律不算，和旧数同口径
 static var goods := true
 ## 只给测试台：true＝自检不对只记进 last_errors、不停进程
@@ -95,8 +93,6 @@ static func check(logic, s: XState) -> Array:
 	var want := func(k: String, got, exp) -> void:
 		if str(got) != str(exp):
 			bad.append("%s=%s want %s" % [k, got, exp])
-	if PENDING.has(f):
-		bad.append("pending：%d 层的数还没定" % f)
 	var pf := place(logic, s, f)
 	want.call("floor", r.floor, pf)
 	want.call("boss", r.boss, pf)
@@ -168,7 +164,8 @@ static func guard(logic, s: XState) -> void:
 		return
 	last_errors = check(logic, s)
 	var r := facts(logic, s)
-	_row = {"f": int(s.flags.get(KEY, 0)), "place": r.floor, "map": r.map, "resist": r.resist, "alien": r.alien, "grow": r.grow, "goods": ("on" if not r.goods.is_empty() else "none") if goods else "off"}
+	_row = {"f": int(s.flags.get(KEY, 0)), "place": r.floor, "map": r.map, "resist": r.resist, "alien": r.alien, "grow": r.grow, "goods": ("on" if not r.goods.is_empty() else "none") if goods else "off",
+		"lead": load("res://tests/virtual_player/kit_need.gd").lead_of(s)}
 	if last_errors.is_empty() or soft:
 		return
 	printerr("REAL_FLOOR_ERROR 要的层=%s 敌群=%d %s 实际=%s" % [s.flags.get(KEY, "没写"), int(logic.troop_id), " | ".join(last_errors), JSON.stringify(r)])
@@ -184,6 +181,7 @@ static func open_dummy(logic, troop: int, s: XState, rng) -> void:
 	guard(logic, s)
 
 
-## 写进结果行的一栏：最近一场实际站的层、图、抗性层、异化、成长、货（on 生效／none 这里买不了或模板没写／off 本台不算）
+## 写进结果行的一栏：最近一场实际站的层、图、抗性层、异化、成长、货（on 生效／none 这里买不了或模板没写／off 本台不算）、
+## 领袖技（on 第一位带全队的领袖技／none 第一位没有领袖技／off 单人台不算）
 static func row() -> Dictionary:
 	return {"stand": _row.duplicate(true)}

@@ -70,6 +70,7 @@ func _neg() -> int:
 		[174, func(_s, a): a.equips[a.equip_slots().find(4)] = null, "robe:174"], [96, func(_s, a): a.equips[a.equip_slots().find(13)] = null, "fabao:96"],
 		[22, func(s, _a): s.set_variable(316, 0), "var:22:316"], [12, func(_s, a): a.learn_skill(318), "old_skill:12:318"],
 		[3, func(s, _a): s.party_skills = {}, "share"],
+		[2, func(s, _a): XLeadActor.refresh(s, XPartySkills.records(s)), "lead"],   # 2 号有领袖技，单人台不许带
 		[1, func(_s, _a): XTianqiBase.line_data().placeholders.erase("182"), "role:182"],   # 改的是全局表，放最后
 	]
 	var missed := 0

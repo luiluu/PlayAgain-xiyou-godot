@@ -11,6 +11,8 @@ extends RefCounted
 ##   CE1406／1407 天虎令「冉冉纤尘」（7502）的接招（T896）：原版写 90%，而且第一段掷进变量 1169、判的却是 1168，等于必接；
 ##   主招每回合都打成三招。启封压到 20%，判的就是刚掷的那个数
 ##   DROP（T899）：公共事件里设计稿已去掉的旧增益，逐条命令删，其余照跑
+##   CE1617／1618 西西卡进阶三、四拷贝（T1025）：最大魔法门槛 5 万、8 万是原版面板的数，启封普通配装 55 级约 3.9 万、60 级约 4.5 万，
+##   按同样留一成余量的难度改成 3.5 万、4 万，提示里的数跟着改；50 级、60 级的限制在 CE1627，不动
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
@@ -30,6 +32,9 @@ const CE_TIANHU_FOE_CHAIN := 9023
 const CE_TIANHU_CHAIN := [1406, 1407]
 const TIANHU_CHAIN_VAR := 1169
 const TIANHU_CHAIN_RATE := 20
+
+## 事件号 → [原门槛, 启封门槛, 原提示里的数, 启封提示里的数]
+const COPY_MP := {1617: [50000, 35000, "5万", "3.5万"], 1618: [80000, 40000, "8万", "4万"]}
 
 const TIANHU := 104
 const TIANHU_WRONG := 93  # 原版抄错的角色号
@@ -97,9 +102,23 @@ static func edit(id: int, list: Array) -> Array:
 		return [_cmd(0, 0)]
 	if CE_TIANHU_CHAIN.has(id):
 		return _tianhu_chain(list)
+	if COPY_MP.has(id):
+		return _copy_mp(list, COPY_MP[id])
 	if DROP.has(id) and XTianqiBase.TUNE_T899:
 		return list.filter(func(c): return not DROP[id].any(func(d): return _drops(c, d)))
 	return list
+
+
+## 西西卡高阶拷贝：换掉最大魔法那条判断的数和提示里的数，其余照旧
+static func _copy_mp(list: Array, row: Array) -> Array:
+	var out := list.duplicate(true)
+	for c in out:
+		var p: Array = c.get("parameters", [])
+		if int(c.code) == 111 and int(p[0]) == 1 and int(p[2]) == 0 and int(p[3]) == int(row[0]):
+			p[3] = row[1]
+		elif int(c.code) == 401:
+			p[0] = str(p[0]).replace("需求" + row[2], "需求" + row[3])
+	return out
 
 
 ## 冉冉纤尘：只改「掷点 ≤ 90」那一条判断的变量和线，其余照旧

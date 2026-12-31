@@ -424,7 +424,7 @@ func _execute(c: Dictionary):
 			else:
 				var ce := XDB.rec("CommonEvents", ce_id)
 				if not ce.is_empty() and _depth < 30:
-					var run_list := XTianqiCountFix.event_list(state(), ce_id, ce.get("list", []))  # T847：启封按背包实有数重读持有数
+					var run_list := XTianqiCountFix.event_list(state(), ce_id, XTianqiOldSkills.edit(ce_id, ce.get("list", [])))  # T847：启封按背包实有数重读持有数；T1025：事件里再调的公共事件也用老招改写后的指令
 					_child = _make_child(XTianqiDrop.boss_event_list(state(), ce_id, run_list))  # T830-C5：启封档的副本首领附加
 					_child._depth = _depth + 1
 					_child.common_id = ce_id

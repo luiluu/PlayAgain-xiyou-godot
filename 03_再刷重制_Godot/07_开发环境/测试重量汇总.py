@@ -180,6 +180,7 @@ BAD = [
     ('B 站错一层', 'bad_values', '实际站在 27 层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 27, 'map': 119, 'goods': 'off'}), (1,))),
     ('B 没有地图', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 0, 'goods': 'off'}), (1,))),
     ('B 天平货口径混了', 'bad_values', '天平货口径是 on', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 119, 'goods': 'on'}), (1,))),
+    ('B 领袖技口径写错', 'bad_values', '领袖技口径写的是', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 119, 'goods': 'off', 'lead': 'yes'}), (1,))),
     ('B 旧站法的对照数', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'legacy': True}), (1,))),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),
     ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), scale(1 / 4000), (1,))),

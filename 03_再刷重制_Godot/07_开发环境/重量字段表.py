@@ -249,6 +249,8 @@ def stand_problem(row, goods):
         return '行里写 %s 层，实际站在 %s 层' % (row['floor'], st['f'])
     if st.get('goods') not in {'off': ('off',), 'on': ('on', 'none')}[goods]:
         return '天平货口径是 %s，这份汇总要 %s，不能混' % (st.get('goods'), goods)
+    if st.get('lead', 'off') not in ('on', 'none', 'off'):  # 领袖技：单人台 off，组队台照第一位；T1025 之前的行没有这一栏
+        return '领袖技口径写的是 %s' % st['lead']
     return ''
 
 
