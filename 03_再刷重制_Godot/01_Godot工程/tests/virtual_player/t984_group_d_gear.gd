@@ -1029,6 +1029,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	RF.goods = false
+	RF.neutral = true
 	XTianqiSegAlien.ENABLED = RF.legacy   # 装备对照拿守层者当中性靶（弱抗免也清空了），不带异化的机制、减伤；自检按「不该有异化」核
 	var kit := Kit.new("t984_d_%d" % OS.get_process_id())
 	var probe_s := kit.new_game()

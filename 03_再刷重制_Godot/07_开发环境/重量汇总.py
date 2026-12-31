@@ -223,7 +223,7 @@ def load_immune(path):
     return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else {}
 
 
-def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immune_facts=None):
+def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immune_facts=None, old_stand=False):
     immune_facts = load_immune(IMMUNE_FILE) if immune_facts is None else immune_facts
     immune_rows = []  # 首领正好免疫本人全部出招属性：戴不戴都是 0，不可比，单列不进中位
     anomalies = {
@@ -296,7 +296,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             where = {'table': name, 'id': rid, 'seed': sd if SPEC.is_num(sd) else str(sd), 'source': row['_source']}
             blocked = SPEC.immune_zero(row, immune_facts) if name == 'C' else []
             # 真免疫的行只放过「0÷0」这一处，别的字段照旧核
-            problems = SPEC.check_row(name, {**row, 'on_dpt': 1, 'off_dpt': 1, 'ratio': 1.0} if blocked else row, allow_pre_merge_preview)
+            problems = SPEC.check_row(name, {**row, 'on_dpt': 1, 'off_dpt': 1, 'ratio': 1.0} if blocked else row, allow_pre_merge_preview, old_stand)
             for field, value in problems:
                 anomalies['bad_values'].append({**where, 'field': field, 'value': value})
             seed_ok = isinstance(sd, int) and not isinstance(sd, bool) and sd > 0
@@ -1071,6 +1071,7 @@ def main(argv=None):
     ap.add_argument('--plan', default='', help='重量台子.py plan --out-json 导出的核对清单（不给就按内置全量清单核）')
     ap.add_argument('--allow-pre-merge-preview', action='store_true', help='只用来走通：放过「带放行参数」和前置字段缺失')
     ap.add_argument('--immune', default=str(IMMUNE_FILE), help='批 3B 首领免疫表（t984_immune_export.tscn 导出）')
+    ap.add_argument('--old-stand', action='store_true', help='只收 T1017 之前、没写站位的旧表：单独出一份标明旧站位的报告；新表一律不许混进来，反过来也一样')
     ap.add_argument('--out-md', default='')
     ap.add_argument('--out-json', default='')
     a = ap.parse_args(argv)
@@ -1082,7 +1083,7 @@ def main(argv=None):
         manifest = 重量台子.build_manifest()
 
     docs, job_anomalies = unwrap_inputs(a.files)
-    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview, load_immune(a.immune))
+    summary = aggregate(docs, job_anomalies, manifest, a.allow_pre_merge_preview, load_immune(a.immune), a.old_stand)
     md = render_md(summary)
 
     if a.out_md:

@@ -338,10 +338,10 @@ def bleed_error(freeze, rows, allow=False):
     return '' if allow or not on else '带着 --bleed=%s，是对照数，不能进正式汇总（对照用途加 --allow-bleed）' % '、'.join(map(str, on))
 
 
-def stand_error(rows, floor):
+def stand_error(rows, floor, **kw):
     """每场实际站的层、天平货口径（real_floor.gd 写在行里）：层要是这一格的，货要照真实生效。返回第一条毛病"""
     for r in rows:
-        why = SPEC.stand_problem(r, 'on')
+        why = SPEC.stand_problem(r, 'on', **kw)
         if not why and r['stand']['f'] != floor:
             why = '这一格是 %s 层，实际站在 %s 层' % (floor, r['stand']['f'])
         if why:
@@ -387,12 +387,12 @@ def gather(merged, spec, allow_bleed=False):
                     errors.append(tag + '：代码或数据版本跟别的条不一样')
                     continue
                 freeze = d['freeze']
-                off = stand_error(d['rows'], c['f'])
+                off = stand_error(d['rows'], c['f'], given=c.get('kind') == 'co')
                 if off:
                     errors.append(tag + '：' + off)
                     continue
-            else:   # 心魔在大厅打、站第 c＋1 层，陪练的守层者站第 c 层那张图
-                off = next((w for r in d['rows'] for part, up in (('xinmo', 1), ('guardian', 0)) for w in [stand_error([{'stand': r[part].get('real')}], int(c['cell']) + up)] if w), '')
+            else:   # 通过 c 层之后打的心魔照第 c 层算，在大厅打；陪练的守层者站第 c 层那张图。两场同一层，和 xinmo_probe.gd 一致
+                off = next((w for r in d['rows'] for part, hall in (('xinmo', True), ('guardian', False)) for w in [stand_error([{'stand': r[part].get('real')}], int(c['cell']), hall=hall)] if w), '')
                 if off:
                     errors.append(tag + '：' + off)
                     continue

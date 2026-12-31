@@ -16,7 +16,7 @@ import statistics
 CAP_EPS = 0.0005  # 倍率留三位：正好压在线上（1.150）不因浮点尾差算超线，和 t984_group_d_gear.gd 的 _row 同一个数
 PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  # 门禁明细必须有的几项，同 t984_preflight.gd
 
-ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str', '~stand': 'dict'}  # stand＝实际站的层、图、货（real_floor.gd，T1017）；T1017 之前量的行没有
+ROW = {'seed': 'int>0', 'aborted': 'str', 'err': 'str', '~stand': 'dict'}  # stand＝实际站的层、图、货（real_floor.gd，T1017）；T1017 之前量的行没有，只能用 --old-stand 单独收
 TIER = 'str=super|strong|weak'
 
 PANEL = {'atk': 'num>=0', 'mat': 'num>=0'}  # 量的时候本人的物攻、魔攻（171 甚尔魔攻就是 0）：重量汇总.py 拿峰值跟它比，认单位写没写错
@@ -240,11 +240,34 @@ def value_ok(v, kind, rng, mark, preview=False):
     return not rng or v in rng[1:].split('|')
 
 
-def stand_problem(row, goods):
-    """站位那一栏对不对：站的层要等于行里的层，货的口径要和这份汇总一样。goods：'off'＝人和人比（重量台子）一律不算货，'on'＝定怪的数照真实算（那张图买不了的写 none）。空＝没问题"""
+# 每层守层者那场在哪张图。和台子的 real_floor.gd 各写一份，互相对得上才算数
+STAND_MAP = {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 23, 13: 29, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116, 21: 117, 22: 119,
+             23: 118, 24: 120, 25: 147, 26: 155, 27: 182, 28: 145, 29: 144, 30: 146, 31: 148, 32: 156, 33: 157, 34: 158, 35: 157, 36: 158}
+HALL = 4
+
+
+def stand_problem(row, goods, given=False, hall=False):
+    """站位那一栏对不对：层、图、抗性按哪层算、货的口径，一项都不能缺、都要对得上。goods：'off'＝人和人比（重量台子）一律不算货，'on'＝定怪的数照真实算（那张图买不了的写 none）。
+    given＝这种行可以自己点名图（深渊、七印），别的行必须站守层者那张；hall＝心魔，站大厅。空＝没问题"""
     st = row.get('stand')
     if not isinstance(st, dict) or not is_num(st.get('f')) or not st.get('map'):
         return '没写站在哪层哪张图'
+    f = st['f']
+    gone = [k for k in ('place', 'resist', 'alien', 'grow', 'given') if k not in st]
+    if gone:
+        return '站位缺了 %s' % '、'.join(gone)
+    if hall:
+        if st['map'] != HALL:
+            return '心魔该在大厅打，实际在 %s 号图' % st['map']
+    elif st['given'] is True:
+        if not given:
+            return '这种行不该自己点名图（%s 号图）' % st['map']
+    elif st['map'] != STAND_MAP.get(f):
+        return '%s 层该站 %s 号图，实际 %s 号' % (f, STAND_MAP.get(f), st['map'])
+    if st['given'] is not True and (st['place'] != f or st['resist'] != f):
+        return '要的是 %s 层，图按 %s 层算、抗性按 %s 层算' % (f, st['place'], st['resist'])
+    if not isinstance(st['alien'], list) or not isinstance(st['grow'], bool):
+        return '异化、成长那两栏写坏了'
     if 'floor' in row and row['floor'] != st['f']:
         return '行里写 %s 层，实际站在 %s 层' % (row['floor'], st['f'])
     if st.get('goods') not in {'off': ('off',), 'on': ('on', 'none')}[goods]:
@@ -271,7 +294,7 @@ def immune_zero(row, facts):
     return list(immune) if immune and hits and all(es and set(es) <= set(immune) for es in hits) else []
 
 
-def check_row(table, row, preview=False):
+def check_row(table, row, preview=False, old=False):
     """返回 [(字段, 值或哪里不对)]，空＝没问题。"""
     if (table, kind_of(table, row)) not in SCHEMA:
         return [('suite', '字段表里没有这种行：%s' % (kind_of(table, row) or row.get('suite')))]
@@ -280,8 +303,13 @@ def check_row(table, row, preview=False):
     bad = [(k, '没有这个字段') for k, spec in fields.items() if k not in row and not spec[2]]
     bad += [(k, '字段表里没有这一项') for k in row if k not in fields and not k.startswith('_')]
     bad += [(k, repr(row[k])[:80]) for k, (kind, rng, _, mark) in fields.items() if k in row and not value_ok(row[k], kind, rng, mark, preview)]
-    if 'stand' in row and isinstance(row['stand'], dict) and finite(row['stand']):
-        why = stand_problem(row, 'off')
+    if old and 'stand' in row:
+        bad.append(('stand', '新站法的行混进了旧表'))
+    if not old and (not isinstance(row.get('stand'), dict) or finite(row['stand'])):
+        why = '' if row.get('err') and 'stand' not in row else stand_problem(row, 'off', table == 'D' or row.get('suite') == 'abyss6')
+        want = {'A': 36, 'ally': 31, 'aoe3': 31}.get(table if table[0] == 'A' else row.get('suite') if table == 'C' else '')   # 行里没有 floor 这一栏的，该站哪层是定死的
+        if not why and want and 'floor' not in row and row['stand']['f'] != want:
+            why = '该站 %s 层，实际站在 %s 层' % (want, row['stand']['f'])
         if not why and table == 'A' and row['stand'].get('lead', 'off') != 'off':
             why = 'A 组是单人台，领袖技没关（写的是 %s）' % row['stand']['lead']
         bad += [('stand', why)] if why else []

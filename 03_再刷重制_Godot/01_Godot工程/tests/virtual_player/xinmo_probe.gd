@@ -208,7 +208,7 @@ func _run() -> void:
 			var gd := {}
 			if guardian:
 				gd = _fight(_state(p, int(c), sd, false), int(XGuardianRework.TROOPS[int(c)]))
-			rows.append({"passed": c, "floor": int(c) + 1, "diff": difficulty, "seed": seed_v, "team_idx": i, "helper": p.helper, "team": team, "who": who.actor_id, "troop": troop, "xinmo": xm, "guardian": gd})
+			rows.append({"passed": c, "floor": int(c), "diff": difficulty, "seed": seed_v, "team_idx": i, "helper": p.helper, "team": team, "who": who.actor_id, "troop": troop, "xinmo": xm, "guardian": gd})
 			sum.n += 1
 			sum.xinmo += 1 if bool(xm.won) else 0
 			sum.lost += int(bool(xm.lost))

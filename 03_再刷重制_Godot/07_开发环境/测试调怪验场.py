@@ -17,7 +17,12 @@ spec.loader.exec_module(m)
 FREEZE = {'kit': 'ladder_v0.3', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 32, 'data_md5': 'b' * 32, 'bleed': 0.0}
 
 
-STAND = {'f': 22, 'place': 22, 'map': 101, 'goods': 'on'}   # 站在 22 层自己那张图、天平货照真实生效
+def stand(f, **kw):
+    """站在这一层守层者那张图、天平货照真实生效"""
+    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, **kw}
+
+
+STAND = stand(22)
 
 
 def rows(n, wins, turns=10, **over):
@@ -219,25 +224,31 @@ class GatherTests(unittest.TestCase):
     def test_wrong_stand_gives_no_verdict(self):
         """站错层、没写站位、天平货口径混了、旧站法：一条就不出结论"""
         def cut(d): d['rows'][3].pop('stand')
-        def floor(d): d['rows'][3]['stand']['f'] = 21
+        def floor(d): d['rows'][3]['stand'] = stand(21)
         def nomap(d): d['rows'][3]['stand']['map'] = 0
         def goods(d): d['rows'][3]['stand']['goods'] = 'off'
         def legacy(d): d['rows'][3]['stand'] = {'legacy': True}
-        for edit, word in ((cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在')):
+        def other(d): d['rows'][3]['stand']['map'] = 9999
+        def resist(d): d['rows'][3]['stand']['resist'] = 21
+        def named(d): d['rows'][3]['stand'].update(map=9999, given=True)
+        for edit, word in ((other, '该站 119 号图'), (resist, '抗性按 21 层算'), (named, '不该自己点名图'), (cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在')):
             text, _, rc = m.report(self.spec, self.merged(edit))
             self.assertEqual(rc, 2, edit.__name__)
             self.assertIn(word, text)
             self.assertNotIn('过线', text)
 
     def test_xinmo_stand(self):
-        """心魔站大厅、层是通关层＋1；守层者站通关层那张图"""
+        """心魔在大厅打，守层者站通关层那张图，两场都算通关的那一层；六档都要过"""
         spec = {'mode': 'xinmo', 'name': 'x', 'seeds': [1], 'passed': [5], 'teams': 1, 'n': {}}
-        def run(a, b):
-            row = {'passed': 5, 'xinmo': {'won': True, 'lost': False, 'to': False, 'real': {'f': a, 'map': 4, 'goods': 'none'}}, 'guardian': {'won': True, 'real': {'f': b, 'map': 14, 'goods': 'on'}}}
-            return m.gather({'jobs': {'a': {'seed': 1, 'each': {'passed': '5'}, 'ok': True, 'result': {'x': {'rows': [row], 'missing': []}}}}}, spec)[2]
-        self.assertEqual(run(6, 5), [])
-        self.assertTrue(run(5, 5))
-        self.assertTrue(run(6, 4))
+        def run(a, b, c=5, hall=4):
+            spec['passed'] = [c]
+            row = {'passed': c, 'xinmo': {'won': True, 'lost': False, 'to': False, 'real': stand(a, map=hall, given=True, goods='none')}, 'guardian': {'won': True, 'real': stand(b)}}
+            return m.gather({'jobs': {'a': {'seed': 1, 'each': {'passed': str(c)}, 'ok': True, 'result': {'x': {'rows': [row], 'missing': []}}}}}, spec)[2]
+        for c in (5, 10, 15, 20, 25, 30):
+            self.assertEqual(run(c, c, c), [])
+            self.assertTrue(run(c + 1, c, c))
+            self.assertTrue(run(c, c - 1, c))
+        self.assertTrue(run(5, 5, 5, 10))
 
     def test_bleed_must_be_a_finite_number(self):
         """小A P1-4 的坏例：字符串、布尔、空、NaN、无穷、缺字段，写在 freeze 或行里，放不放行都返回 2、不抛异常"""

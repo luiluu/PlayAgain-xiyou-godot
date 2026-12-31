@@ -92,7 +92,33 @@ def bundle():
             d('special', 'abyss_w3_aegis', 'aegis_cap_limit', 2, 2, 1.0, weapon_id=1867, aegis_saves=2, max_per_actor=1, saves_by_actor={'1': 1, '120': 1}, plain_off=2, plain_ratio=1.0),
             d('special', 'calamity_cap_1foe', 'after_vs_before_cap', n(10000), skill=939, foes=1, eff_raw=2.0, cap_lim=3.0, after_mult=1.3, before_mult=1.2, cap_diff_pct=1.0),
             d('special', 'xiaoqing_6126_1foe', 'vs_best_dpt', n(9000), actor=58, skill=6126, foes=1, passive=6132, **book)]}
-    return out
+    return stood(out)
+
+
+def stand(f, **kw):
+    return {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', **kw}
+
+
+def stood(docs):
+    """每一行补上站位：A 站 36 层单人，光环、三敌站 31 层，其余照行里写的层。"""
+    for g, by_seed in docs.items():
+        for doc in by_seed.values():
+            for v in doc.values():
+                for row in v if isinstance(v, list) else []:
+                    if isinstance(row, dict) and 'seed' in row:
+                        row['stand'] = stand(36, lead='off') if g == 'A' else stand(row.get('floor') or 31)
+    return docs
+
+
+def bare(docs):
+    """旧表的样子：没有站位。"""
+    for by_seed in docs.values():
+        for doc in by_seed.values():
+            for v in doc.values():
+                for row in v if isinstance(v, list) else []:
+                    if isinstance(row, dict):
+                        row.pop('stand', None)
+    return docs
 
 
 def manifest(k=0.5):
@@ -177,11 +203,18 @@ BAD = [
     ('A 峰值是 NaN', 'bad_values', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), put(peak=float('nan')), (1,))),
     ('A 峰值是字符串', 'bad_values', 'actor:9', lambda d: each(d, 'A', 'rows', actor(9), put(peak='388000'), (1,))),
     ('A 普攻字段整列没有', 'bad_values', 'attack_peak', lambda d: each(d, 'A', 'rows', any_row, lambda r: {k: v for k, v in r.items() if k != 'attack_peak'})),
-    ('B 站错一层', 'bad_values', '实际站在 27 层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 27, 'map': 119, 'goods': 'off'}), (1,))),
-    ('B 没有地图', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 0, 'goods': 'off'}), (1,))),
-    ('B 天平货口径混了', 'bad_values', '天平货口径是 on', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 119, 'goods': 'on'}), (1,))),
-    ('B 领袖技口径写错', 'bad_values', '领袖技口径写的是', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'f': 28, 'map': 119, 'goods': 'off', 'lead': 'yes'}), (1,))),
-    ('A 单人台没关领袖技', 'bad_values', 'A 组是单人台', lambda d: each(d, 'A', 'rows', actor(9), put(stand={'f': 36, 'map': 160, 'goods': 'off', 'lead': 'on'}), (1,))),
+    ('B 站错一层', 'bad_values', '实际站在 27 层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(27)), (1,))),
+    ('B 没有地图', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, map=0)), (1,))),
+    ('B 天平货口径混了', 'bad_values', '天平货口径是 on', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, goods='on')), (1,))),
+    ('B 领袖技口径写错', 'bad_values', '领袖技口径写的是', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lead='yes')), (1,))),
+    ('A 单人台没关领袖技', 'bad_values', 'A 组是单人台', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36)), (1,))),
+    ('A 删掉站位', 'bad_values', '没写站在哪层', lambda d: each(d, 'A', 'rows', actor(9), lambda r: {k: v for k, v in r.items() if k != 'stand'}, (1,))),
+    ('A 图不存在', 'bad_values', '36 层该站 158 号图', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, map=9999, lead='off')), (1,))),
+    ('A 站在别的层', 'bad_values', '实际站在 31 层', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(31, lead='off')), (1,))),
+    ('A 抗性按别的层', 'bad_values', '抗性按 30 层算', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, resist=30, lead='off')), (1,))),
+    ('B 点名别的图', 'bad_values', '不该自己点名图', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, map=9999, given=True)), (1,))),
+    ('B 异化没写', 'bad_values', '站位缺了 alien', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={k: v for k, v in stand(28).items() if k != 'alien'}), (1,))),
+    ('C 光环站错层', 'bad_values', '实际站在 28 层', lambda d: each(d, 'C', 'rows', case('nanoha_aura'), put(stand=stand(28)), (1,))),
     ('B 旧站法的对照数', 'bad_values', '没写站在哪层', lambda d: each(d, 'B', 'rows', case('a168'), put(stand={'legacy': True}), (1,))),
     ('A 回响是 null', 'bad_values', 'echo_phys_pct', lambda d: each(d, 'A', 'rows', actor(9), put(echo_phys_pct=None))),
     ('A 单行写成等效万', 'unit_suspect_rows', 'actor:168', lambda d: each(d, 'A', 'rows', actor(168), scale(1 / 4000), (1,))),
@@ -330,15 +363,16 @@ def test_peers():
 def test_wrong_scene():
     """T1017 之前站错层的行：不进 T608、T594、辅助表；带 stand 的新行照用。碰线分里外；越线证据稳不稳。"""
     man = json.loads(json.dumps(manifest()))
-    docs = bundle()
-    res = judge(docs, man)
+    docs = bare(bundle())
+    res = judge(docs, man, True)
+    assert not judge(docs, man)['ok'] and not judge(bundle(), man, True)['ok']   # 新旧表谁也不许混进谁
     t = res['for_t608_foe_tune']
     assert res['ok'] and 'nanoha2x2|lianyu|28' not in t['boss_by_cell'] and res['for_t594_six_dim'].get('108', {}).get('boss_dpt_median') is None
     assert {(x['table'], x['suite'], x['floor'], x['rows']) for x in t['excluded']} == {('B', 'nanoha2x2', 28, 4), ('C', 'ally', 31, 4), ('C', 'aoe3', 31, 2)}
     assert t['boss_by_line'] and sum(x['n'] for k, x in t['boss_by_line'].items() if k.startswith('rep|')) == t['boss_by_cell']['rep|lianyu|28']['n']
     each(docs, 'B', 'rows', case('a168'), put(floor=31))
     man['rows']['B'] = {k.replace('a168@f28', 'a168@f31'): v for k, v in man['rows']['B'].items()}
-    res = judge(docs, man)
+    res = judge(docs, man, True)
     assert 'rep|lianyu|31' not in res['for_t608_foe_tune']['boss_by_cell'] and res['for_t594_six_dim']['168']['boss_dpt_median'] is None and '站错了层' in SUM.render_md(res)
     row = {'suite': 'rep', 'focus': 168, 'floor': 31}
     assert SUM.wrong_scene('B', row) and not SUM.wrong_scene('B', {**row, 'stand': {'f': 31}}) and not SUM.wrong_scene('B', {**row, 'floor': 28}) and SUM.wrong_scene('B', {**row, 'floor': 28, 'focus': 167})
@@ -386,13 +420,13 @@ def values_for(kind, rng, mark):
     return out
 
 
-def judge(docs, man):
+def judge(docs, man, old=False):
     """不另起进程：收数 → 汇总 → 出报告。"""
     flat = []
     for g, by_seed in docs.items():
         for sd, doc in by_seed.items():
             flat.append(('%s:s%d' % (g, sd), CLOUD.clean(json.loads(json.dumps(doc)))))
-    res = SUM.aggregate(flat, [], man)
+    res = SUM.aggregate(flat, [], man, old_stand=old)
     SUM.render_md(res)
     return res
 

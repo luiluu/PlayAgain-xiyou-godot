@@ -4,6 +4,10 @@ extends RefCounted
 ## 以前台子开战时地图是 0，层号落到「变量 20 减 1」，普遍少一层；天平买的货只在买的那层的地图里生效，也从来没起作用。
 
 const KEY := "real_floor"
+const KEY_MAP := "real_floor_map"   # 建档时要站的图、模板买了哪些货：开战后拿它们比，中途被改掉、清掉都算错
+const KEY_GOODS := "real_floor_goods"
+const KEY_LINE := "real_floor_line"
+const KEY_GIVEN := "real_floor_given"   # 图是台子点名给的（深渊、七印、大厅闭关），不是这一层守层者那张
 ## 1～33 层守层者那场所在的地图，照事件里真开战的那张（03_转换工具/启封调怪/战斗入口.py 列的；测试台按它核对）
 const MAPS := {1: 5, 2: 3, 3: 6, 4: 7, 5: 10, 6: 13, 7: 61, 8: 12, 9: 15, 10: 17, 11: 20, 12: 23, 13: 29, 14: 30, 15: 32, 16: 33, 17: 45, 18: 46, 19: 47, 20: 116,
 	21: 117, 22: 119, 23: 118, 24: 120, 25: 147, 26: 155, 27: 182, 28: 145, 29: 144, 30: 146, 31: 148, 32: 156, 33: 157}
@@ -12,6 +16,8 @@ const HALL := 4
 
 ## 天平货算不算（协调 2026-12-31 定）：定怪的数（验场、elastic、量基准、T438、心魔）照真实生效；人和人比的重量台子写 false，一律不算，和旧数同口径
 static var goods := true
+## 装备对照拿守层者当中性靶：异化、弱抗免都是台子有意关掉的，只有它写 true
+static var neutral := false
 ## 只给测试台：true＝自检不对只记进 last_errors、不停进程
 static var soft := false
 static var last_errors := []
@@ -35,16 +41,21 @@ static func enter(s: XState, f: int, progress := 0, map := 0) -> void:
 		return
 	s.map_id = map if map > 0 else map_of(f)
 	s.set_variable(20, progress if progress > 0 else f)
+	s.flags[KEY_MAP] = int(s.map_id)
+	s.flags[KEY_GOODS] = []
+	s.flags[KEY_GIVEN] = map > 0
 	s.flags[KEY] = f   # 写在存档里，复制存档（to_dict／from_dict）也带着
 	summit_enter(f if map == 0 else 0)
 	if not s.flags.get("tianqi") is Dictionary:
 		return
 	if f >= 34 and XTianqi.line_of(s) == "":
 		s.flags.tianqi["line"] = "war"   # 真玩家走到 34 层以上一定选过线；没有线游戏不认这几层的入口
+	s.flags[KEY_LINE] = XTianqi.line_of(s)
 	var sc = XTianqiMoney.money(s).get("scale")
 	if sc is Dictionary:
 		if goods:
 			sc["floor"] = XTianqiMoney.scale_floor_now(s)   # 模板写了买货：就当在站的这一层买的
+			s.flags[KEY_GOODS] = (sc.get("goods", []) as Array).duplicate()
 		else:
 			XTianqiMoney.money(s).erase("scale")
 
@@ -83,7 +94,7 @@ static func facts(logic, s: XState) -> Dictionary:
 		"deck": deck, "grow": XTianqiGrowth.floor_ok(s, logic), "goods": ["wine", "oil", "wheat"].filter(func(g): return XTianqiMoney.has_good(s, g))}
 
 
-## 实际值和这一层该有的逐项比，返回不对的（空＝全对）。该有的只从「第 f 层」和数据表算，不从地图、进度反推
+## 实际值和这一层该有的逐项比，返回不对的（空＝全对）。该有的只从要的层、线、敌群和数据表算；游戏开关关了、记录被清了，该有的不会跟着变没
 static func check(logic, s: XState) -> Array:
 	if not s.flags.has(KEY):
 		return ["no_floor：建档没调 RF.enter"]
@@ -93,6 +104,11 @@ static func check(logic, s: XState) -> Array:
 	var want := func(k: String, got, exp) -> void:
 		if str(got) != str(exp):
 			bad.append("%s=%s want %s" % [k, got, exp])
+	want.call("map", r.map, int(s.flags.get(KEY_MAP, 0)))
+	if s.flags.get("tianqi") is Dictionary:
+		want.call("line", XTianqi.line_of(s), str(s.flags.get(KEY_LINE, "没写")))
+	if int(r.map) != HALL and int(s.flags.get(KEY_MAP, 0)) <= 0:
+		bad.append("map=0")
 	var pf := place(logic, s, f)
 	want.call("floor", r.floor, pf)
 	want.call("boss", r.boss, pf)
@@ -103,9 +119,10 @@ static func check(logic, s: XState) -> Array:
 	want.call("grow", r.grow, _grow_want(s, pf, logic))
 	if not goods:
 		want.call("goods", r.goods, [])
-	elif XTianqiMoney.money(s).get("scale") is Dictionary:
-		want.call("goods", r.goods, (XTianqiMoney.money(s).scale.goods as Array) if XDungeon.map_floor(int(s.map_id)) == f else [])
+	else:
+		want.call("goods", r.goods, ["wine", "oil", "wheat"].filter(func(g): return (s.flags.get(KEY_GOODS, []) as Array).has(g)) if XDungeon.map_floor(int(s.map_id)) == f else [])
 	bad.append_array(_alien_bad(logic, s, pf))
+	bad.append_array(_deck_bad(logic, s, f))
 	for e in logic.enemies:
 		if e.hidden:
 			continue
@@ -117,6 +134,43 @@ static func check(logic, s: XState) -> Array:
 			want.call("immune%d" % e.enemy_id, p.immune, d.immune)
 			if not (p.weak as Array).is_empty() or not (p.resist as Array).is_empty():   # 异化的守层者留不留弱抗由游戏定（T1016 在改），留了就得是这一层的牌
 				want.call("deck%d" % e.enemy_id, [p.weak, p.resist], [d.weak, d.resist])
+	return bad
+
+
+## 这个敌群按层该发哪一种牌（空＝不是守层那场，只看首领有没有牌）
+static func deck_kind(troop: int, s: XState, f: int) -> String:
+	if int(XGuardianRework.TROOPS.get(f, 0)) == troop:
+		return "guardian"
+	if f == 34 and troop == int(XTianqiSummit.data().hongjun.troop):
+		return "hongjun"
+	if f >= 35 and troop == int(XTianqiLine.data(XTianqi.line_of(s)).get("shell_troop", -1)):
+		return "yingzi" if f == 35 else "knight"
+	return ""
+
+
+## 该有牌的有没有、是不是 2 弱 2 抗 1 免且互不重复（34 层鸿钧照 T1016 定稿）。守层者低层本来就少几项，只要求和这一层的牌一样（下面比）
+static func _deck_bad(logic, s: XState, f: int) -> Array:
+	if neutral:
+		return []
+	var bad := []
+	var kind := deck_kind(int(logic.troop_id), s, f)
+	var seen := []
+	for e in logic.enemies:
+		if e.hidden:
+			continue
+		var p: Dictionary = XTianqiElements.enemy_profile(e, logic, s)
+		var src := str(p.source)
+		seen.append(src)
+		if src == "" and (XEnemy.boss_id(e.enemy_id) or XGuardianRework.floor_of(e.enemy_id) > 0 and e.horseman.is_empty()):
+			bad.append("deck%d=none want boss" % e.enemy_id)
+		if src in ["hongjun", "yingzi", "knight", "dungeon_boss"]:
+			var all: Array = p.weak + p.resist + p.immune
+			if [p.weak.size(), p.resist.size(), p.immune.size()] != [2, 2, 1] or all.any(func(x): return all.count(x) > 1 or int(x) <= 0):
+				bad.append("deck%d=%s want 2/2/1" % [e.enemy_id, [p.weak, p.resist, p.immune]])
+		elif src == "guardian" and (p.weak as Array).is_empty():
+			bad.append("deck%d=empty want guardian" % e.enemy_id)
+	if kind != "" and not seen.has(kind):
+		bad.append("deck=%s want %s" % [seen, kind])
 	return bad
 
 
@@ -136,7 +190,7 @@ static func _grow_want(s: XState, f: int, logic) -> bool:
 static func _alien_bad(logic, s: XState, f: int) -> Array:
 	var A := XTianqiSegAlien
 	var got: Array = XTianqiAlienGear.alien_units(logic)
-	if XTianqiHorsemen.active(logic) or f <= 5 or not A.ENABLED or not A.allowed(s):
+	if XTianqiHorsemen.active(logic) or f <= 5 or neutral or XTianqiLine.current(s) == "":
 		return [] if got.is_empty() else ["alien=%d want none" % got.size()]
 	for ln in XTianqiEnemyLine.LINE_ALIEN.values():
 		if logic.has_meta(ln) and str(logic.get_meta(ln).get("preset", "")) != "":
@@ -164,7 +218,7 @@ static func guard(logic, s: XState) -> void:
 		return
 	last_errors = check(logic, s)
 	var r := facts(logic, s)
-	_row = {"f": int(s.flags.get(KEY, 0)), "place": r.floor, "map": r.map, "resist": r.resist, "alien": r.alien, "grow": r.grow, "goods": ("on" if not r.goods.is_empty() else "none") if goods else "off",
+	_row = {"f": int(s.flags.get(KEY, 0)), "place": r.floor, "map": r.map, "given": bool(s.flags.get(KEY_GIVEN, false)), "resist": r.resist, "alien": r.alien, "grow": r.grow, "goods": ("on" if not r.goods.is_empty() else "none") if goods else "off",
 		"lead": load("res://tests/virtual_player/kit_need.gd").lead_of(s)}
 	if last_errors.is_empty() or soft:
 		return
