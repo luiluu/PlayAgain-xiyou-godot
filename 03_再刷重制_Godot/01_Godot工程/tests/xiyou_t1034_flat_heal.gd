@@ -106,6 +106,28 @@ func _run() -> void:
 		var nums: Array = XTianqiGearCard.build(_gear(x[0], x[1])).nums.map(func(m): return str(m.num) + str(m.name))
 		_check("card.%s.%d" % [x[0], x[1]], nums.has("+%s每次主动治疗" % XTianqiGearCard.group_nums(str(x[2]))), nums)
 
+	# 全部装备：实战读到的固定治疗值＝卡面写的（启封改写掉的，如三件「心澜」，两边都没有）
+	var wearer: XActor = _arena({}).actors[0]
+	var off := []
+	var seen := 0
+	for t in [["weapon", "Weapons"], ["armor", "Armors"]]:
+		for r in XDB.table(t[1]):
+			if not r is Dictionary or str(r.get("name", "")) == "" or not str(r.get("note", "")).contains("治疗"):
+				continue
+			var it := _gear(t[0], int(r.id))
+			wearer.equips[0] = it
+			wearer.param_mark_dirty()
+			wearer.refresh_passive()
+			var n := XDamage._sum_yep(wearer, "elementAmplifyN", 10, XDamage._yep_objects(wearer))
+			var shown := 0.0
+			for m in XTianqiGearCard.build(it).nums:
+				if str(m.name) == "每次主动治疗":
+					shown = float(str(m.num).replace(",", ""))
+			seen += int(n > 0.0)
+			if n != shown:
+				off.append([t[0], int(r.id), r.name, n, shown])
+	_check("card_equals_battle", seen > 40 and off.is_empty(), [seen, off])
+
 	# 减疗
 	var wound := func(logic): logic.actors[1].add_state(53)
 	var w := _diff(book, single, wound)
