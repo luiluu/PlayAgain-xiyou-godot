@@ -2,6 +2,7 @@ extends "res://tests/xiyou_tianqi_t850_old_skills.gd"
 ## T1025 启封补招专项：103 九尾模式＋大玉螺旋丸（55 级）、148 卍解-真月牙天冲（会半完全状态就补学）、
 ## 88 进阶三、四拷贝的最大魔法门槛（3.5 万、4 万，嵌套调用也认）；西游档照旧；181、182 图鉴备注读得到
 
+const SHENNONG := [10113, 10579, 10580, 10581, 10582, 10583, 10585, 10586, 10587, 10588, 10589, 10591]   # 神农琉璃功入门～大圆满
 const COPIES := [5892, 5907, 5914, 5925, 5923]
 
 
@@ -16,6 +17,10 @@ func _run() -> void:
 	_grown()
 	await _kakashi()
 	_notes()
+	_duqiong()
+	await _shennong()
+	await _zhang()
+	_zhang_fight()
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -178,6 +183,167 @@ func _notes() -> void:
 	XTianqiPlaceholders.unlock_override = was
 
 
+## 菜单里翻到这个技能、按下去；返回 [翻到的技能号, 预约的公共事件]
+func _menu_use(s: XState, id: int) -> Array:
+	var sc := XSkillScene.new()
+	add_child(sc)
+	sc.actor_index = 0
+	sc.mode = "list"
+	var type := int(XDB.rec("Skills", id).stypeId)
+	sc.type_index = sc.types().find(type)
+	var list: Array = sc.entries()
+	for i in list.size():
+		if int(list[i].id) == id:
+			sc.index = i
+	s.clear_common_event()
+	var cur: Dictionary = sc.current()
+	var ok := sc.usable(cur)
+	if ok:
+		sc.use_skill()
+	sc.queue_free()
+	return [int(cur.get("id", 0)), s.peek_common_event(), ok]
+
+
+## 十三娘独穹 I～V：战斗技能列表按类别翻，每一级都翻得到、放得出
+func _duqiong() -> void:
+	for id in [3743, 3744, 3745, 3746, 3747]:
+		var lg := _logic([78], {78: [id]})
+		var a: XActor = lg.state.actor(78)
+		a.mp = a.mmp
+		var types := a.all_traits().filter(func(t): return int(t.code) == 41).map(func(t): return int(t.dataId))
+		var rows: Array = lg.battle_skills(a).filter(func(x): return int(x.id) == id)
+		_check("duqiong_%d_listed" % id, rows.size() == 1 and int(rows[0].stypeId) == 2 and types.has(2) and lg.can_use(a, rows[0]), [rows.map(func(r): return r.stypeId), types])
+
+
+## 半边天：圆满在菜单里点得开，碎片够就升大圆满、旧层忘掉、只扣一次；差一点不升不扣；九层一次够两层也对
+func _shennong() -> void:
+	for row in [[14999, 10589, 14999], [15000, 10591, 0], [15029, 10591, 29]]:
+		var s := _state([142])
+		var a: XActor = s.actor(142)
+		for i in SHENNONG:
+			a.forget_skill(i)
+		a.learn_skill(10589)
+		s.set_variable(206, row[0])
+		var used := _menu_use(s, 10589)
+		_check("shennong_click_%d" % row[0], used == [10589, 2500, true], used)
+		await _ce(2500)
+		_check("shennong_up_%d" % row[0], a.skill_ids.has(row[1]) and a.skill_ids.has(10589) != a.skill_ids.has(10591) and int(s.variable(206)) == row[2], [a.skill_ids, s.variable(206)])
+	var s := _state([142])
+	var a: XActor = s.actor(142)
+	for i in SHENNONG:
+		a.forget_skill(i)
+	a.learn_skill(10588)
+	s.set_variable(206, 3000)
+	await _ce(2500)
+	_check("shennong_9_to_10", a.skill_ids.has(10589) and a.skill_ids.has(10590) and not a.skill_ids.has(10588) and int(s.variable(206)) == 0, [a.skill_ids, s.variable(206)])
+	_check("shennong_last_text", not str(XDB.rec("Skills", 10591).note).contains("继续强化") and str(XDB.rec("Skills", 10589).note).contains("继续强化"))
+
+
+func _set_atk(a: XActor, v: int) -> void:
+	for i in 60:
+		var d := float(v) - a.param(2)
+		if is_zero_approx(d):
+			return
+		a.add_param(2, d if absf(d) < 2.0 else d * 0.7)
+		a.param_mark_dirty()
+
+
+## 张三丰突破：菜单点开；11999 走加战、12000 直接学会并得太极图；卡面和选项写的是新数
+func _zhang() -> void:
+	for row in [[11999, false], [12000, true]]:
+		var s := _state([86])
+		var a: XActor = s.actor(86)
+		a.forget_skill(5870)
+		a.learn_skill(5856)
+		_set_atk(a, row[0])
+		_check("zhang_click_%d" % row[0], int(a.param(2)) == row[0] and _menu_use(s, 5856) == [5856, 1600, true], a.param(2))
+		var list: Array = XTianqiOldSkills.edit(1600, XDB.rec("CommonEvents", 1600).list)
+		var from := list.find_custom(func(c): return int(c.code) == 301)
+		var to := list.find_custom(func(c): return int(c.code) == 604)
+		s.set_variable(1201, 0)
+		list = list.slice(0, from) + [{"code": 122, "indent": list[from].indent, "parameters": [1201, 1201, 0, 0, 77]}] + list.slice(to + 1)   # 加战换成记一笔
+		var h := Host.new()
+		add_child(h)
+		await MVInterpreter.new(h, 0, 0, list.filter(func(c): return KEEP_CODES.has(int(c.code)))).run()
+		h.queue_free()
+		_check("zhang_at_%d" % row[0], a.skill_ids.has(5870) == row[1] and a.skill_ids.has(5856) != row[1] and (int(s.variable(1201)) == 77) != row[1], [a.skill_ids, s.variable(1201)])
+	var text := str(_nested(1600))
+	_check("zhang_choice", text.contains("1.2 万") and not text.contains("一万以上"))
+	_check("zhang_card", str(XDB.rec("Skills", 5856).note).contains("1.2 万") and not str(XDB.rec("Skills", 5856).note).contains("15000"))
+
+
+## 打一下（真走行动和行动后的事件），返回这一下里 [出手人, 招号]
+func _hit(lg: XBattleLogic, u: XBattler, sk: int, e: XEnemy) -> Array:
+	u.mp = u.mmp
+	e.hp = e.mhp
+	var logs := lg.act(u, XDB.rec("Skills", sk), e)
+	logs.append_array(lg.run_events())
+	return logs.filter(func(l): return l is Dictionary and l.get("type") == "action" and l.get("user") is XActor).map(func(l): return [int(l.user.actor_id), int(l.skill.id)])
+
+
+func _zhang_logic(form: int, god: bool) -> XBattleLogic:
+	var s := _state([86, 1, 2])
+	var a: XActor = s.actor(86)
+	for i in [5859, 5861, 5870]:
+		a.forget_skill(i)
+	a.learn_skill(form)
+	if god:
+		a.learn_skill(5870)
+	a.refresh_passive()
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000001025"))
+	for e in lg.enemies:
+		e.added_params[0] = 1e15
+		e.added_params[3] = 10000.0
+		e.added_params[5] = 10000.0
+		e.param_mark_dirty()
+		e.hp = e.mhp
+	lg.run_events()
+	lg.start_turn()
+	return lg
+
+
+## 陆地神仙：自己不动；队友真实打满 8 次替他出手一次（带再施放），两种形态都算，每回合最多一次；没学会时照常放、再施放和太极之力都在
+func _zhang_fight() -> void:
+	for f in [[5859, 5860, 5868], [5861, 5862, 5869]]:
+		var lg := _zhang_logic(f[0], true)
+		var z: XActor = lg.state.actor(86)
+		var m: XActor = lg.state.actor(1)
+		var e: XEnemy = lg.enemies[0]
+		_check("god_%d_still" % f[0], not z.can_move() and e.state_ids.has(2004) and is_equal_approx(e.element_rate(1), 1.2), [z.state_ids, e.state_ids, e.element_rate(1)])
+		var seen := []
+		for n in 7:
+			seen.append_array(_hit(lg, m, 1, e))
+		_check("god_%d_seven" % f[0], not seen.any(func(x): return x[0] == 86), seen)
+		var def0 := e.param(3)
+		seen = _hit(lg, m, 1, e)
+		_check("god_%d_eighth" % f[0], seen.filter(func(x): return x[0] == 86) == [[86, f[1]], [86, f[2]]], seen)
+		_check("god_%d_def_cut" % f[0], e.state_ids.has(2003) and absf(e.param(3) / def0 - 0.97) < 0.001 and absf(e.param(5) / e.param(3) - 1.0) < 0.05, [def0, e.param(3)])
+		seen = []
+		for n in 10:
+			seen.append_array(_hit(lg, m, 1, e))
+		_check("god_%d_once_a_turn" % f[0], not seen.any(func(x): return x[0] == 86), seen)
+		lg.turn += 1
+		seen = []
+		for n in 8:
+			seen.append_array(_hit(lg, m, 1, e))
+		_check("god_%d_next_turn" % f[0], seen.filter(func(x): return x[0] == 86).size() == 2 and seen.size() == 10, seen)
+		var gone := def0
+		e.remove_state(2003)
+		_check("god_%d_def_back" % f[0], e.param(3) == gone, [gone, e.param(3)])   # 原版按当时层数加回去，越打敌人越硬
+		z.hp = 0
+		z.add_state(1)
+		lg.turn += 1
+		seen = []
+		for n in 9:
+			seen.append_array(_hit(lg, m, 1, e))
+		_check("god_%d_dead" % f[0], not seen.any(func(x): return x[0] == 86), seen)
+		lg = _zhang_logic(f[0], false)
+		z = lg.state.actor(86)
+		seen = _hit(lg, z, f[1], lg.enemies[0])
+		_check("plain_%d_recast" % f[0], z.can_move() and seen == [[86, f[1]], [86, f[2]]] and int(lg.state.variable(1204)) == 1, [seen, lg.state.variable(1204)])
+
+
 func _xiyou() -> void:
 	var s := XState.new_game(3, 88, [103, 148])
 	XState._become_current(s)
@@ -191,5 +357,7 @@ func _xiyou() -> void:
 	var t := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
 	_check("xiyou_148_same", t.actor(148).skill_ids.has(10537) and not t.actor(148).skill_ids.has(10528) and not s.actor(148).skill_ids.has(10528) and not t.actor(103).skill_ids.has(7088), t.actor(148).skill_ids)
 	_check("xiyou_menu_same", int(XDB.rec("Skills", 5883).occasion) == 1)
+	_check("xiyou_1231d_same", int(XDB.rec("Skills", 3745).stypeId) == 0 and str(XDB.rec("Skills", 5856).note).contains("15000") and str(_nested(1600)).contains("15000") and (XDB.rec("States", 2003).traits as Array).is_empty()
+		and str(XTianqiOldSkills.edit(1607, XDB.rec("CommonEvents", 1607).list)) == str(XDB.rec("CommonEvents", 1607).list) and XTianqiOldSkills.zhang_reserves(null, [1607, 1607]) == [1607, 1607])
 	_check("xiyou_learn_same", not s.actor(103).skill_ids.has(7088) and not XTianqiSkills.cards_on(), s.actor(103).skill_ids)
 	_check("xiyou_copy_same", _mp_line(_nested(1617)) == 50000 and _mp_line(_nested(1618)) == 80000, [_mp_line(_nested(1617)), _mp_line(_nested(1618))])

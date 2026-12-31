@@ -51,6 +51,7 @@ const ZHANG := 86
 const ZHANG_GOD := 5870
 const ZHANG_HITS := 8
 static var ZHANG_COUNT := true
+static var ZHANG_CAP := 1
 const CE_SHENNONG := 2500
 
 const TIANHU := 104
@@ -183,12 +184,17 @@ static func zhang_reserves(logic, ids: Array) -> Array:
 		return ids
 	var out := ids.filter(func(i): return i != CE_ZHANG_CAST)
 	var a: XActor = logic.state.actor(ZHANG)
-	if a == null or not logic.actors.has(a) or a.is_dead() or not a.skill_ids.has(ZHANG_GOD) or int(logic.get_meta("zhang_turn", -1)) == int(logic.turn):
+	if a == null or not logic.actors.has(a) or a.is_dead() or not a.skill_ids.has(ZHANG_GOD) or is_same(XStateEffects.reserve_hand(CE_ZHANG_CAST), a):
+		return out   # 他自己打的不算队友的
+	var done: Array = logic.get_meta("zhang_done", [-1, 0])   # [回合, 这回合替他出手几次]
+	if int(done[0]) != int(logic.turn):
+		done = [int(logic.turn), 0]
+	if int(done[1]) >= ZHANG_CAP:
 		return out
 	var n: float = logic.state.variable(ZHANG_HIT_VAR) + ids.count(CE_ZHANG_CAST)
 	logic.state.set_variable(ZHANG_HIT_VAR, minf(n, ZHANG_HITS - 1))   # 事件自己还会加 1，正好到 8
 	if n >= ZHANG_HITS:
-		logic.set_meta("zhang_turn", int(logic.turn))
+		logic.set_meta("zhang_done", [done[0], int(done[1]) + 1])
 		XBattleCommonEvent.reserve_after(logic, CE_ZHANG_CAST)
 	return out
 

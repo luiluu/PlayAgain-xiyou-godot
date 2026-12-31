@@ -50,6 +50,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mode="):
 			modes = {"on": [true], "off": [false]}.get(a.substr(7), [true, false])
+		if a.begins_with("--cap="):
+			XTianqiOldSkills.ZHANG_CAP = int(a.substr(6))
 		if a == "--count=old":
 			XTianqiOldSkills.ZHANG_COUNT = false
 	logging = OS.get_cmdline_user_args().has("--log")
