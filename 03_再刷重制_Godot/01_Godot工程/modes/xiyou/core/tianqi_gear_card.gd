@@ -2124,7 +2124,9 @@ static func code_fx(obj: Dictionary) -> bool:
 	var base := int(obj.get("base", obj.get("id", 0)))
 	if CODE_FX[kind].has(base):
 		return true
-	return kind == "armor" and XTianqiBase.TUNE_T941 and CODE_FX_T941_ARMOR.has(base)
+	if kind == "armor" and XTianqiBase.TUNE_T941 and CODE_FX_T941_ARMOR.has(base):
+		return true
+	return kind == "armor" and XTianqiRelicFx.on() and (base == XTianqiRelicFx.HANNYA or XTianqiRelicFx.RELIC.values().has(base))
 
 
 ## 说明行里的注释括号，只有这几种可以去掉；别的括号一律跟主干一起留着（「剑诀多一段（+20%）」不能只剩「+20%」）
@@ -2137,7 +2139,7 @@ const NOTE_BRACKETS := [
 ## 括号前面是一句话（不是特效名）：带数、带动词
 const STATEMENT_RX := "\\d|多.段|翻倍|有效|每[层级次]|承受|可以|不会|随.*提[升高]|伤害.*[+−-]"
 ## 打头的条件：后面几句都挂在它下面，要留一起留，不能拆开单删
-const COND_RX := "^(?:本场每|每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
+const COND_RX := "^(?:本场每|每(?!段|级|回合)|当|若|如果|装备.{0,4}武器时|普攻|.{0,8}(?<!同)时(?!间)|.{0,28}(?<!同)时$|.{0,10}后$|进入战斗|战斗开始|开局|开场|.{0,8}(?:低于|高于|不足)|.{0,6}(?:几率|概率)(?:获得|使|为|让|对))"
 
 
 ## 说明行 → {extra: 附加行, suits: 套装原句, owner: 专属, growth: 成长}。raw 是没封顶的能力数，fixed 是单件固定特效的句子

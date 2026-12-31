@@ -463,5 +463,9 @@
   "XTianqiAffixText.grade_fill": "0.0",
   "XTianqiRunewords.top_floor": "1",
   "XTianqiRunewords.unlock_floor": "6",
-  "XTianqiWeakB3A.keeps": "false"
+  "XTianqiWeakB3A.keeps": "false",
+  "XTianqiLedger.split_cap_line": "fallback",
+  "XTianqiLedger.panel_crit_cut": "0.0",
+  "XTianqiCombat.flat_heal": "0.0",
+  "XTianqiCombat.flat_heal_total": "0.0"
 }

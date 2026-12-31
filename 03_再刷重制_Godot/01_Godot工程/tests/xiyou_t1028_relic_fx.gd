@@ -506,6 +506,85 @@ func _cards() -> void:
 	for st in [Fx.ST_SEASON, Fx.ST_STAR]:
 		var r := XDB.rec("States", st)
 		_check("state_%d" % st, str(r.name) != "" and str(r.note).contains(str(XTianqiSkills.data().states[str(st)].state_note)) and bool(r.removeAtBattleEnd), [r.name, r.iconIndex])
+	# 全 34 件 T1022 实装专属法宝实机卡面逐件核对（含日轮刀 4528、般若 3834、止戈环 4047 未进化与 60 级进化双态；第 35 件存护的坚墙 4973 启封不装）
+	var s_card := _state([13, 82, 176])
+	var gear_map: Dictionary = XTianqiSkills.data().tune.T1022.gear
+	var card_text := func(it: Dictionary) -> String:
+		return JSON.stringify(XTianqiGearCard.build(it))
+	var card_bad := []
+	var probes := {
+		4528: "交替施放「日之呼吸」与「水之呼吸」主动伤害技能时，此技能伤害 +15%",
+		4526: "下次「灵狐之箭」必定暴击",
+		4567: "施放「弹跳水疗法·治」后",
+		3638: "按目标实际扣除生命的 50% 为其施加护盾",
+		4556: "全队额外获得自身最大生命 8% 护盾并回复 5 TP",
+		4568: "按实际扣除生命的 50% 获得护盾",
+		4570: "对击破者反击 1 次「基础重鼓」",
+		123: "获得最大生命 12% 的护盾",
+		1905: "下次受击承伤 −25%",
+		4518: "闪避攻击时回复 15 TP",
+		4522: "受致命伤时保留 1 点生命",
+		4559: "我方全队此次承伤 −15%",
+		4527: "闪避下次非必中单体攻击",
+		4571: "所受单体直接伤害的 30% 转由",
+		4576: "所受单体伤害 −15%",
+		119: "下次受敌方攻击承伤 −40%",
+		120: "耗尽全部火力值复活并回复最大生命 30%",
+		125: "本场首次倒下时复活并回复最大生命 30%",
+		3832: "回复 1 份「凝神」与 10 TP",
+		3639: "战斗中习得「移时」：切换至下一季节直至回合末",
+		4573: "第 3 次起额外回复 20 TP",
+		4575: "下次 50 TP 以上的刀招不消耗 TP",
+		139: "TP 消耗 −10（上限 −30",
+		138: "剩余冷却 −1 回合",
+		4047: "武具态下，每回合首次「易武」不消耗行动（武相仍于下回合切换）",
+		4515: "不再扣除队友生命，改为仅扣除",
+		4558: "开启的「泳池」持续回合 +1",
+		3834: "「泳池」期间，队友主动施放寒冰技能后，追加 1 次「欢歌·再施放」（每回合限 1 次，不触发其他追加）",
+		4560: "追加 1 次「双蛟逐月」",
+		3550: "依次追加「红尘一步·红尘轮回」与「红尘一步·回旋天地」",
+		4561: "暴击率 +50%（持续 2 回合",
+		4566: "全队回复 5 TP",
+		4562: "追加 1 次「全力以赴」",
+		4569: "额外为每名队友清除 1 个剩余回合最长的可净化减益",
+	}
+	for gk in gear_map:
+		var aid := int(str(gk).get_slice(":", 1))
+		var txt: String = card_text.call(XGear.template("armor", aid))
+		var want_s: String = str(probes.get(aid, ""))
+		if want_s == "" or not txt.contains(want_s):
+			card_bad.append([aid, want_s, txt.left(260)])
+	# 止戈环 4047：60 级进化成「太初五兵环」后同样保留 T1022 易武特效
+	s_card.actor(176).change_level(60)
+	var evo_txt: String = card_text.call(XGear.template("armor", 4047))
+	if not evo_txt.contains(probes[4047]) or not evo_txt.contains("剑气纵横"):
+		card_bad.append(["4047_evolved", evo_txt.left(260)])
+	_check("all_34_real_cards", gear_map.size() == 34 and probes.size() == 34 and card_bad.is_empty(), card_bad)
+	# 关 TUNE_T1022 后日轮刀、般若、止戈环实机卡面干净回退
+	_sw(false)
+	var off_bad := []
+	for aid in [4528, 3834, 4047]:
+		var txt_off: String = card_text.call(XGear.template("armor", aid))
+		if txt_off.contains(probes[aid]):
+			off_bad.append([aid, txt_off.left(200)])
+	_sw(true)
+	_check("real_cards_t1022_off", off_bad.is_empty(), off_bad)
+	# 11715「移时」进 82 号分组后：等级分类、两轴类别、技能卡片正常，且不会进技能等级随机词条池
+	var a82 := s_card.actor(82)
+	var sk11715 := XDB.rec("Skills", 11715)
+	XHelpCard.cost_actor = a82
+	var sk_card := XHelpCard.skin_card_data(XHelpCard.content(sk11715, "skill", false, 300.0), sk11715, a82)
+	XHelpCard.cost_actor = null
+	var tag11715 := XTianqiSkillCategory.tag_parts(a82, sk11715)
+	var p82 := XTianqiSkillAffix.pool(82).map(func(r): return int(r[0]))
+	_check("shift_11715_level_cat_affix",
+		XTianqiSkillLevel.type_of(a82, 11715) == "功能"
+		and XTianqiSkillCategory.tier_of(a82, 11715) == "fanji"
+		and XTianqiSkillCategory.role_of(a82, 11715) == "support"
+		and str(tag11715.get("line", "")) == "凡技 · 辅助 · 自身"
+		and JSON.stringify(sk_card).contains("切换至下一季节")
+		and not p82.has(11715),
+		[XTianqiSkillLevel.type_of(a82, 11715), XTianqiSkillCategory.tier_of(a82, 11715), XTianqiSkillCategory.role_of(a82, 11715), tag11715.get("line", ""), p82])
 
 
 func _fresh() -> void:

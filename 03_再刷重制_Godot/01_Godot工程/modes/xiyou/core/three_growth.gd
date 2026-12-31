@@ -76,7 +76,9 @@ static func sync_item(e: Dictionary) -> Array:
 	if spec.is_empty() or str(e.get("kind", "armor")) != "armor":
 		return []
 	var evolved := _evolved(e, spec)
-	var sig := SIGNATURE + ("evolved" if evolved else "base")
+	var base_id := int(e.get("base", e.get("id", 0)))
+	var t1022 := XTianqi.active(XState.current) and XTianqiBase.TUNE_T1022
+	var sig := SIGNATURE + ("evolved" if evolved else "base") + ("-t1022" if t1022 else "")
 	if str(e.get("_codex60Signature", "")) == sig and e.has("paramPlusPerLevel"):
 		return e.paramPlusPerLevel
 	var unit := 36 if evolved else 18
@@ -91,7 +93,7 @@ static func sync_item(e: Dictionary) -> Array:
 	e["name"] = now
 	e["baseItemName"] = name
 	e["paramPlusPerLevel"] = per
-	e["note"] = relic_note(str(e.get("note", "")), spec, evolved, unit)
+	e["note"] = relic_note(str(e.get("note", "")), spec, evolved, unit, base_id)
 	e["description"] = "法宝\n" + str(spec.desc[1 if evolved else 0])
 	e["_codex60Signature"] = sig
 	if evolved:
@@ -114,13 +116,13 @@ static func view(obj: Dictionary) -> Dictionary:
 
 
 ## R.syncItem 的备注改写：去掉 APs 行、每级成长、GuyuHealStrength、品质标签，补品质 9、每级成长，再倒序写 relicLines
-static func relic_note(note: String, spec: Dictionary, evolved: bool, unit: int) -> String:
+static func relic_note(note: String, spec: Dictionary, evolved: bool, unit: int, base_id := 0) -> String:
 	var out := RegEx.create_from_string("\\n?<pos=APs [^>]*>").sub(note, "", true)
 	out = RegEx.create_from_string("\\n?<(?:\\w+ Param \\+\\d+ per Level|GuyuHealStrength[^>]*|quality:\\d+|ici:\\d+)>").sub(out, "", true)
 	out += "\n<quality:9>\n<ici:9>\n"
 	for i in 8:
 		out += "<%s Param +%d per Level>\n" % [PARAM_TAGS[i], unit * (2 if (spec.extra as Array).has(i) else 1)]
-	var lines := relic_lines(spec, evolved, unit)
+	var lines := relic_lines(spec, evolved, unit, base_id)
 	lines.reverse()
 	for t in lines:
 		out += "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>\n" % t
@@ -128,7 +130,7 @@ static func relic_note(note: String, spec: Dictionary, evolved: bool, unit: int)
 
 
 ## relicLines（显示顺序）
-static func relic_lines(spec: Dictionary, evolved: bool, unit: int) -> Array:
+static func relic_lines(spec: Dictionary, evolved: bool, unit: int, base_id := 0) -> Array:
 	var rows := ["\\c[2]专属：" + str(spec.who), "等级需求：1"]
 	if not evolved:
 		rows.append("进化：%s 60 级进化为「%s」，%s" % [spec.who, spec.name, spec.hint])
@@ -148,6 +150,12 @@ static func relic_lines(spec: Dictionary, evolved: bool, unit: int) -> Array:
 			if tq:
 				s = s.replace("可净化的负面状态", "减益")
 			rows.append("\\c[1]特效：" + s)
+	if base_id > 0 and XTianqi.active(XState.current) and XTianqiBase.TUNE_T1022:
+		var t1022_gear = XTianqiSkills.data().get("tune", {}).get("T1022", {}).get("gear", {})
+		var patch = t1022_gear.get("armor:%d" % base_id, {}) if t1022_gear is Dictionary else {}
+		if patch is Dictionary:
+			for d in patch.get("desc", []):
+				rows.append("\\c[1]" + str(d))
 	for pr in PAIRS:
 		rows.append("\\c[1]法宝每级：" + "　".join(PackedStringArray(pr.map(func(i): return "%s＋%d" % [PN[i], unit * (2 if (spec.extra as Array).has(i) else 1)]))))
 	return rows

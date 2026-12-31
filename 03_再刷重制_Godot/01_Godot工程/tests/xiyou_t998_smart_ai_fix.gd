@@ -61,6 +61,7 @@ func _build_tq_snap(aid: int, skills: Array, mm_form := "", extra_armor := 0, ex
 		var sl := a.equip_slots().find(et)
 		if sl >= 0:
 			a.equips[sl] = ar
+	# 101 琼霄戴着专属法宝金蛟剪量：T1037 起自动战斗会估追加的双蛟逐月
 	if extra_mhp > 0.0:
 		a.add_param(0, extra_mhp)
 	a.param_mark_dirty()

@@ -1378,7 +1378,7 @@ def super_roster_rules(table: dict, six: dict) -> list:
 
 # T952 返修 1：skill_rework.json 每一行认得的字段（都有代码读）。新字段先接上读的地方再加进来；说明写成下划线开头
 REWORK_FIELDS = {
-    'skills': frozenset((
+    'ai_casts', 'skills': frozenset((
         'actor', 'actor_only', 'ally_state', 'boss', 'cast_grow', 'cast_pick', 'certain_hit', 'consume', 'consume_keep_with', 'consume_self',
         'cooldown', 'cooldown_share', 'counter', 'counter_next', 'crit_add', 'crit_if', 'critical', 'damage', 'desc', 'dmg_type', 'effects',
         'effects_add', 'effects_remove', 'element', 'end_states', 'extend_self', 'fields', 'finish_seq', 'foe_drain', 'foe_states', 'follow',
