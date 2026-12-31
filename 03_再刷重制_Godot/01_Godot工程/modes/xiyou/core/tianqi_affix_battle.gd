@@ -925,6 +925,8 @@ static func end_action(logic, u, skill) -> Array:
 						logic.sequence_add_state(foe, st_id)
 					XImportedBalance.set_acting(prev_acting)
 				continue
+			if rf.has("chance") and logic._float("tq_gear_follow") >= float(rf.chance):  # T1032 碎骨：几率追加
+				continue
 			var rf_skill := XTianqiGearBookFx.recast_skill(rf, cast_skill)
 			if rf_skill.is_empty():
 				continue
@@ -972,6 +974,13 @@ static func end_action(logic, u, skill) -> Array:
 							logs.append_array(logic.mark_views([logic.apply(u, rf_skill, t)]))
 							XTianqiQiyinEffects.fu_note(logic, u, before_rf)
 				st.depth = int(st.depth) - 1
+				if rf.has("then_state"):  # T1032：追加完给打到的目标挂状态，按元素抗性判定；首领回合减半由状态那一层管
+					var prev = XImportedBalance.acting_battler()
+					XImportedBalance.set_acting(u)
+					for t in rf_plan.get("targets", []):
+						if t.is_alive() and XTianqiElementEffects.old_state_lands(logic, u, t, rf_skill, int(rf.then_state)):
+							logic.sequence_add_state(t, int(rf.then_state))
+					XImportedBalance.set_acting(prev)
 	if not u.is_alive() or u.is_attack(cast_skill):
 		return logs
 	if uncap and not can_recast_skill(logic, u, cast_skill):

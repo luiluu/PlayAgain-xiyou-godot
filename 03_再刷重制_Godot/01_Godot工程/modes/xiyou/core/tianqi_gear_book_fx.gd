@@ -6,8 +6,17 @@ extends RefCounted
 ## - 回退：ENABLED = false 即刻回退（_recs 与 XActor 技能缓存均纳入 ENABLED 位，无需手清缓存）。
 
 static var ENABLED := true
+## T1032：武器 426 碎骨巨棒的「碎骨」（普通攻击后几率追加一击并挂碎甲）。回退：BONE_CRUSH = false（卡面同时不写这一行）
+static var BONE_CRUSH := true
 
 const ENTRIES: Array = [
+	# ---- T1032：普通攻击后的追加（mode＝follow；chance 触发几率，cast_skill_id 放哪一招，dmg_mult 倍率，then_state 追加后挂的状态） ----
+	{
+		"kind": "weapon", "id": 426, "mode": "follow", "skills": [], "n": 1, "chance": 0.4,
+		"cast_skill_id": 1, "dmg_mult": 0.25, "then_state": 12,
+		"fx": "碎骨", "card": "「碎骨」　普通攻击后 40% 追加一击（物理攻击×25%），并附加「碎甲」（物理抗性 −10%，3 回合；按目标地系抗性判定，首领身上减为 2 回合）",
+		"legacy_keys": ["特效:碎骨", "特效：碎骨"],
+	},
 	# ---- T960 第一批（15 件生效装备） ----
 	{
 		"kind": "armor", "id": 480, "mode": "hits", "skills": [117, 453], "n": 1,
@@ -240,9 +249,13 @@ static func entry_for(kind: String, base_id: int) -> Dictionary:
 	if not on():
 		return {}
 	for e in ENTRIES:
-		if _entry_matches_id(e, kind, base_id):
+		if _entry_matches_id(e, kind, base_id) and _live(e):
 			return e
 	return {}
+
+
+static func _live(e: Dictionary) -> bool:
+	return str(e.mode) != "follow" or BONE_CRUSH
 
 
 static func has_gear(kind: String, base_id: int) -> bool:
@@ -282,7 +295,7 @@ static func is_legacy_line(obj: Dictionary, text: String) -> bool:
 		return false
 	var k := _obj_key(obj)
 	for e in ENTRIES:
-		if _entry_matches_id(e, str(k[0]), int(k[1])):
+		if _entry_matches_id(e, str(k[0]), int(k[1])) and _live(e):
 			return _matches_legacy(e.legacy_keys, text)
 	for u in UNLEARNABLE:
 		if str(u.kind) == k[0] and int(u.id) == int(k[1]):
@@ -352,7 +365,10 @@ static func recasts_for(u, skill: Dictionary) -> Array:
 	var out := []
 	for e in ENTRIES:
 		var m := str(e.mode)
-		if (m != "recast" and m != "apply_state") or not (e.skills as Array).has(sid):
+		if m == "follow":
+			if not _live(e) or not u.is_attack(skill):
+				continue
+		elif (m != "recast" and m != "apply_state") or not (e.skills as Array).has(sid):
 			continue
 		if has_equipped(u, e):
 			out.append(e)
@@ -421,7 +437,7 @@ static func ai_plan(a, rec: Dictionary) -> Dictionary:
 			continue
 		var sub := recast_skill(rf, rec)
 		if not sub.is_empty():
-			subs.append({"rec": sub, "times": maxi(1, int(rf.get("n", 1))) + float(rf.get("extra_chance", 0.0)),
+			subs.append({"rec": sub, "times": (maxi(1, int(rf.get("n", 1))) + float(rf.get("extra_chance", 0.0))) * float(rf.get("chance", 1.0)),
 				"same": int(rf.get("cast_skill_id", 0)) <= 0 and int(rf.get("scope_override", 0)) <= 0, "crit_hp": float(rf.get("crit_hp_below", 0.0))})
 	var sid := int(rec.get("id", 0))
 	for e in ENTRIES:
