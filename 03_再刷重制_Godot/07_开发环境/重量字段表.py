@@ -11,6 +11,7 @@
 """
 import math
 import re
+import statistics
 
 CAP_EPS = 0.0005  # 倍率留三位：正好压在线上（1.150）不因浮点尾差算超线，和 t984_group_d_gear.gd 的 _row 同一个数
 PREFLIGHT_KEYS = ('t977_speed', 't978_echo', 't978_lifesteal', 't718_hubris')  # 门禁明细必须有的几项，同 t984_preflight.gd
@@ -45,7 +46,8 @@ D_ROW = {
     **ROW, 'key': 'str', 'denom_mode': 'str', 'on_val': 'num>0', 'off_val': 'num>0', 'ratio': 'num>0', 'cap_line': 'num>0', 'over_line': 'bool', 'suggest_mult': 'num>0',
     'plain_on': 'num>0', 'plain_off': 'num>0', 'plain_ratio': 'num>0',
 }
-D_PEER = {**D_ROW, 'denom_mode': 'str=peer_median|plain_fallback', 'lv': 'int>0', 'peers': 'int>=0'}
+# 没有同类（no_peer）时分母、倍率是 null。peer_vals＝{同类件: 每回合伤害}，main＝主攻哪种：T890 返修 1 之前量的行没有这两栏，汇总按「旧分母，待重算」处理，不判超线
+D_PEER = {**D_ROW, 'denom_mode': 'str=peer_median|no_peer', 'off_val': 'num>0?', 'ratio': 'num>0?', 'lv': 'int>0', 'peers': 'int>=0', '~peer_vals': 'dict>=0', '~main': 'str=atk|mat|both|none'}
 D_BOOK = {**D_ROW, 'denom_mode': 'str=vs_best_dpt', 'skill': 'int>0', 'actor': 'int>0', 'foes': 'int=1|3', 'best_skills': 'dict>=0', 'book_skills': 'dict>=0'}
 D_SPECIAL = {**D_ROW, 'suite': 'str=special'}
 
@@ -110,9 +112,19 @@ D_LINKS = [
     ('超没超线照倍率和线算', lambda r: r['over_line'] == (r['ratio'] > r['cap_line'] + CAP_EPS), lambda r: {'over_line': not r['over_line']}),
     ('建议压回＝线÷倍率，没超线是 1', lambda r: abs(r['suggest_mult'] - (r['cap_line'] / r['ratio'] if r['over_line'] else 1.0)) <= 0.0011, lambda r: {'suggest_mult': r['suggest_mult'] + 0.3}),
 ]
-PEER_LINKS = D_LINKS + [
-    ('分母是同类中位就要有同类', lambda r: r['denom_mode'] != 'peer_median' or r['peers'] > 0, lambda r: {'denom_mode': 'peer_median', 'peers': 0}),
-    ('没有同类才拿白板当分母', lambda r: r['denom_mode'] != 'plain_fallback' or r['off_val'] == r['plain_off'], lambda r: {'denom_mode': 'plain_fallback', 'plain_off': r['off_val'] * 2, 'plain_ratio': r['plain_on'] / r['off_val'] / 2}),
+
+
+def _with_peer(link):  # 没有同类的行没有倍率，这几条不适用
+    text, ok, breaker = link
+    return text, lambda r: r['denom_mode'] == 'no_peer' or ok(r), breaker
+
+
+PEER_LINKS = [_with_peer(x) for x in D_LINKS[:1] + D_LINKS[2:]] + D_LINKS[1:2] + [
+    ('分母是同类中位就要有同类，没有同类就标 no_peer', lambda r: (r['denom_mode'] == 'peer_median') == (r['peers'] > 0), lambda r: {'peers': 0 if r['peers'] else 3}),
+    ('没有同类就没有分母、倍率，也不判超线', lambda r: (r['ratio'] is None and r['off_val'] is None and not r['over_line'] and r['suggest_mult'] == 1) if r['denom_mode'] == 'no_peer' else (is_num(r['ratio']) and is_num(r['off_val'])),
+     lambda r: {'ratio': None} if r['denom_mode'] == 'peer_median' else {'ratio': 1.0}),
+    ('分母＝每件同类的中位（双数取中间两件平均）', lambda r: ('main' not in r and 'peer_vals' not in r) or ('main' in r and len(r['peer_vals']) == r['peers'] and all(is_num(v) and v > 0 for v in r['peer_vals'].values()) and (
+        not r['peers'] or abs(statistics.median(r['peer_vals'].values()) - r['off_val']) <= 0.01)), lambda r: {'peer_vals': {**r.get('peer_vals', {}), 'weapon:999999': 999999999}}),
 ]
 REALM_LINKS = [divides('ratio', 'on_peak', 'off_peak')]
 SIX_LINKS = [divides('ratio', 'six_best', 'own_best'), divides('plain_ratio', 'six_plain', 'own_best'), same_text('case', lambda r: 'a%d_f%d_s%d' % (r['actor'], r['floor'], r['six_skill']))]
@@ -226,12 +238,14 @@ def value_ok(v, kind, rng, mark, preview=False):
 
 
 def immune_zero(row, facts):
-    """批 3B 戴和不戴都是 0，而且这个种子的首领确实免疫本人这场放出来的每一招伤害：返回免疫的属性；别的一律返回空，照旧报坏值。
+    """批 3B 戴和不戴都是 0，两边都真出过招（次数是正整数）、没有中止，而且这个种子的首领确实免疫本人这场放出来的每一招伤害：返回免疫的属性；别的一律返回空，照旧报坏值。
     facts＝t984_b3b_immune.json（t984_immune_export.gd 从游戏代码重新算的，不是从这一行推的）；表里查不到的招、没有属性的招都不放行。"""
     try:
-        if row['suite'] != 'b3b' or row['metric'] != 'dpt' or row['err'] or row['floor'] != facts['floor']:
+        if row['suite'] != 'b3b' or row['metric'] != 'dpt' or row['err'] or row['aborted'] or row['floor'] != facts['floor']:
             return []
         if any(is_num(row[k]) is False or row[k] != 0 for k in ('on_dpt', 'off_dpt', 'ratio')):
+            return []
+        if any(not isinstance(row[k], dict) or not row[k] or not all(value_ok(n, 'int', '>0', '') for n in row[k].values()) for k in ('on_casts', 'off_casts')):
             return []
         immune, by_skill = facts['immune'][str(row['seed'])], facts['elements'][str(row['actor'])]
         hits = [by_skill[k] for k in set(row['on_casts']) | set(row['off_casts'])]

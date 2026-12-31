@@ -82,8 +82,8 @@ def bundle():
                     'plain_on': on, 'plain_off': 5000, 'plain_ratio': div(on, 5000), **base, **kw}
         book = {'best_skills': {}, 'book_skills': {}}
         out['D'][sd] = {'group': 'D', **head, 'plain_check': {'key': 'weapon:1246', 'on': 4565, 'plain': 4565}, 'rows': [
-            d('t962', 'a506_s459_1foe', 'vs_best_dpt', n(50000), skill=459, actor=20, foes=1, **book), d('t941', 'weapon:1539', 'peer_median', 11400 if sd == 1 else 12200, lv=45, peers=10),
-            d('abyss28', 'weapon:1870', 'plain_fallback', n(9000), 5000, 1.05, weapon_id=1870, mat_mode=False, peers=0), d('t943', 'weapon:1708', 't943_switch', n(10100), element=2),
+            d('t962', 'a506_s459_1foe', 'vs_best_dpt', n(50000), skill=459, actor=20, foes=1, **book), d('t941', 'weapon:1539', 'peer_median', 11400 if sd == 1 else 12200, lv=45, peers=2, main='atk', peer_vals={'weapon:1': 9000, 'weapon:2': 11000}),
+            d('abyss28', 'weapon:1870', 'peer_median', n(9000), 10000, 1.05, weapon_id=1870, mat_mode=False, peers=3, main='atk', peer_vals={'weapon:1': 9000, 'weapon:2': 10000, 'weapon:3': 11000}), d('t943', 'weapon:1708', 't943_switch', n(10100), element=2),
             d('special', 'pill_wandao_iv', 'pill_on_vs_off', n(11000), skill=5094), d('special', 'skill_1888_dot', 'vs_best_dpt', n(9000), skill=1888),
             d('special', 'w21_yufeng', 'weak_affix_skill', n(10000), actor=21, affix='w21', skill=4507, agi=500, mat=700), d('special', 'w48_ranxue', 'weak_affix_cycle', n(10000), actor=48, affix='w48', detonated=2),
             d('special', 'abyss_w3_mofeng', 'same_weapon_no_effect', n(9000), line=1.25, weapon_id=1870, actor=3, skills=[1, 2], triggers=4, triggers_extra3=4, turns=12),
@@ -267,11 +267,80 @@ def test_immune_zero():
         ('一招都没放', facts, put(on_casts={}, off_casts={}), 1),
         ('楼层对不上', {**facts, 'floor': 31}, lambda row: row, 1),
         ('真免疫但别的字段坏了', facts, put(team_ratio=-1.5), 1),
+        ('戴的那侧没有出招记录', facts, put(on_casts={}), 1),
+        ('不戴那侧没有出招记录', facts, put(off_casts={}), 1),
+        ('次数都是 0', facts, put(on_casts={'7001': 0}, off_casts={'7001': 0}), 1),
+        ('只有一招次数是 0', facts, put(off_casts={'7001': 4, '7002': 0}), 1),
+        ('次数是半次', facts, put(on_casts={'7001': 0.5}), 1),
+        ('次数是真假', facts, put(on_casts={'7001': True}), 1),
+        ('次数是负的', facts, put(on_casts={'7001': -1}), 1),
+        ('混进一招首领不免疫的', {**facts, 'elements': {'54': {'7001': [8], '7002': [5]}}}, lambda row: row, 1),
+        ('一招有两种属性、只免疫一种', {**facts, 'elements': {'54': {'7001': [8], '7002': [8, 5]}}}, lambda row: row, 1),
     ]
     for name, f, fn, sd in bad:
         rc, res, _ = go(f, fn, sd)
         assert rc == 1 and not res['immune_rows'] and 'b3b_54_std' in json.dumps(res['anomalies']['bad_values']), name + '：放行了'
-    print('PASS 属性全免疫单列，%d 种像免疫的坏行照报' % len(bad))
+    docs = bundle()  # 中止的场不算免疫。收数那一步会把整条作业判失败，这里直接喂汇总，看汇总自己拦不拦
+    each(docs, 'C', 'rows', case('b3b_54_std'), lambda row: {**zero(row), 'aborted': '超时'}, (1,))
+    only_c = {**json.loads(json.dumps(manifest())), 'rows': {'C': manifest()['rows']['C']}}
+    res = SUM.aggregate([('C:s%d' % sd, doc) for sd, doc in docs['C'].items()], [], only_c, immune_facts=facts)
+    assert not res['ok'] and not res['immune_rows'] and res['anomalies']['aborted_rows'] and res['anomalies']['bad_values'], '中止的行当成免疫放行了'
+    # 种子全被剔光：一个有效数都没有，不许当成量过
+    docs = bundle()
+    each(docs, 'C', 'rows', case('b3b_54_std'), zero)
+    both = {**facts, 'immune': {'1': [8], '2': [8]}}
+    res = SUM.aggregate([('C:s%d' % sd, CLOUD.clean(doc)) for sd, doc in docs['C'].items()], [], only_c, immune_facts=both)
+    assert len(res['immune_rows']) == 2 and not res['ok'] and '剔光' in json.dumps(res['anomalies']['bad_values'], ensure_ascii=False)
+    print('PASS 属性全免疫单列，%d 种像免疫的坏行照报，全剔光不算量过' % (len(bad) + 1))
+
+
+def test_peers():
+    """比同类：双数取中间两件平均、每件都存；没有同类不可比；老行没存同类的数，标待重算，都不判超线。"""
+    ledger = lambda docs: {x['key']: x for x in judge(docs, json.loads(json.dumps(manifest())))['over_line_ledger']}
+    x = ledger(bundle())['weapon:1539']
+    assert x['peer_basis'] == 'peer' and x['over_line'] and x['over_by'] == round(x['ratio_median'] / 1.15 - 1, 3) and x['peer_vals'][1] == {'weapon:1': 9000, 'weapon:2': 11000}
+    docs = bundle()  # 旧台子取靠上那件（11000）当中位：点出来
+    each(docs, 'D', 'rows', case('weapon:1539'), lambda r: {**r, 'off_val': 11000, 'ratio': round(r['on_val'] / 11000, 3), 'over_line': False, 'suggest_mult': 1.0})
+    assert '分母＝每件同类的中位' in json.dumps(judge(docs, json.loads(json.dumps(manifest())))['anomalies']['bad_values'], ensure_ascii=False)
+    none = put(denom_mode='no_peer', peers=0, peer_vals={}, off_val=None, ratio=None, over_line=False, suggest_mult=1.0)
+    docs = bundle()
+    each(docs, 'D', 'rows', case('weapon:1539'), none)
+    res = judge(docs, json.loads(json.dumps(manifest())))
+    x = next(r for r in res['over_line_ledger'] if r['key'] == 'weapon:1539')
+    assert res['ok'] and x['over_line'] is None and x['peer_basis'] == 'none' and '没有同类，不可比' in SUM.render_md(res)
+    for name, fn in (('没同类却写了倍率', put(ratio=1.2)), ('没同类却判了超线', put(over_line=True)), ('没同类却说有 3 件', put(peers=3)), ('没写主攻', lambda r: {k: v for k, v in r.items() if k != 'main'})):
+        docs = bundle()
+        each(docs, 'D', 'rows', case('weapon:1539'), lambda r: fn(none(r)))
+        assert not judge(docs, json.loads(json.dumps(manifest())))['ok'], name
+    docs = bundle()
+    each(docs, 'D', 'rows', case('weapon:1539'), lambda r: {k: v for k, v in r.items() if k not in ('main', 'peer_vals')})
+    res = judge(docs, json.loads(json.dumps(manifest())))
+    x = next(r for r in res['over_line_ledger'] if r['key'] == 'weapon:1539')
+    assert res['ok'] and x['over_line'] is None and x['peer_basis'] == 'stale' and '旧分母，待重算' in SUM.render_md(res)
+    assert not any(b['key'] == 'weapon:1539' for b in res['borderline_need_more_seeds']['group_d'])
+    print('PASS 同类中位、没有同类、旧分母')
+
+
+def test_wrong_scene():
+    """T1017 之前站错层的行：不进 T608、T594、辅助表；带 stand 的新行照用。碰线分里外；越线证据稳不稳。"""
+    man = json.loads(json.dumps(manifest()))
+    docs = bundle()
+    res = judge(docs, man)
+    t = res['for_t608_foe_tune']
+    assert res['ok'] and 'nanoha2x2|lianyu|28' not in t['boss_by_cell'] and res['for_t594_six_dim'].get('108', {}).get('boss_dpt_median') is None
+    assert {(x['table'], x['suite'], x['floor'], x['rows']) for x in t['excluded']} == {('B', 'nanoha2x2', 28, 4), ('C', 'ally', 31, 4), ('C', 'aoe3', 31, 2)}
+    assert t['boss_by_line'] and sum(x['n'] for k, x in t['boss_by_line'].items() if k.startswith('rep|')) == t['boss_by_cell']['rep|lianyu|28']['n']
+    each(docs, 'B', 'rows', case('a168'), put(floor=31))
+    man['rows']['B'] = {k.replace('a168@f28', 'a168@f31'): v for k, v in man['rows']['B'].items()}
+    res = judge(docs, man)
+    assert 'rep|lianyu|31' not in res['for_t608_foe_tune']['boss_by_cell'] and res['for_t594_six_dim']['168']['boss_dpt_median'] is None and '站错了层' in SUM.render_md(res)
+    row = {'suite': 'rep', 'focus': 168, 'floor': 31}
+    assert SUM.wrong_scene('B', row) and not SUM.wrong_scene('B', {**row, 'stand': {'f': 31}}) and not SUM.wrong_scene('B', {**row, 'floor': 28}) and SUM.wrong_scene('B', {**row, 'floor': 28, 'focus': 167})
+    assert not SUM.wrong_scene('B', {**row, 'floor': 36, 'focus': 167})
+    assert SUM.median_range(range(1, 11)) == (2, 9, 0.9785) and SUM.median_range([1, 2, 3]) is None
+    side = {x['actor']: x['side'] for x in judge(bundle(), json.loads(json.dumps(manifest())))['borderline_need_more_seeds']['group_a']}
+    assert set(side.values()) <= {'in', 'out'} and side
+    print('PASS 站错层的行剔干净、碰线分里外、中位区间')
 
 
 def test_bad_data():
@@ -413,7 +482,7 @@ def test_line_edge():
     man = json.loads(json.dumps(manifest()))
     for ratio, over in ((1.15, False), (1.1500000000000001, False), (1.1500000000000004, False), (1.151, True)):
         docs = bundle()
-        each(docs, 'D', 'rows', case('weapon:1539'), put(on_val=round(ratio * 100000), off_val=100000, ratio=ratio, over_line=over, suggest_mult=round(1.15 / ratio, 3) if over else 1.0,
+        each(docs, 'D', 'rows', case('weapon:1539'), put(peer_vals={'weapon:1': 90000, 'weapon:2': 110000}, on_val=round(ratio * 100000), off_val=100000, ratio=ratio, over_line=over, suggest_mult=round(1.15 / ratio, 3) if over else 1.0,
                                                        plain_on=round(ratio * 100000), plain_off=50000, plain_ratio=round(ratio * 2, 3)))
         res = judge(docs, man)
         assert res['ok'], (ratio, res['anomalies']['bad_values'])
@@ -629,6 +698,8 @@ if __name__ == '__main__':
     test_clean()
     test_bad_data()
     test_immune_zero()
+    test_peers()
+    test_wrong_scene()
     test_jobs()
     test_table_scale()
     test_low_and_support()
