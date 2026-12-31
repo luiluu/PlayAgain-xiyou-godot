@@ -1945,7 +1945,6 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XMira.liberate(self, u, skill)  # 米拉 endAction 包装（原 endAction 之后）：解放·黑龙
 		XNanoha.finish(self, u)  # 奈叶 endAction 包装（原 endAction 之后，米拉、渡鸦、镜流、甚尔在里层）：队友击杀给奈叶永久生命／魔法
 		logs.append_array(mark_views(XGuyu.after_action(self, u, skill)))  # 谷雨 endAction 包装（原 endAction 之后）afterAction：花期里队友用技能后绽放
-	logs.append_array(XTianqiHorsemen.after_action(self, u))  # 天启四骑士：打混子记不服、号令、阶段
 	logs.append_array(XTianqiWarAlien.after_action(self, u))  # 天启篇战争线异化：火花、战意满了立刻再动，号令官倒下
 	logs.append_array(XTianqiFamineAlien.take_logs(self))  # 天启篇饥荒线异化：口粮、透支、掠夺的日志
 	logs.append_array(XTianqiAlienAffix.take_logs(self))  # 天启篇新异化词条：临终
@@ -1961,6 +1960,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
 	logs.append_array(XTianqiElementEffects.act_end(self, u, not skipped))  # 天启篇元素效果（T480）：零散段补掷、记完成的行动
+	logs.append_array(XTianqiHorsemen.after_action(self, u))  # 天启四骑士：反击、追击、反弹都打完才收：打混子记不服、号令、倒下、转阶段（T1031）
 	XTianqiSuitFixed.end_action(self, u)  # T721：#24 饮魔整次行动收尾（确认剩余待定击杀并弹出外层帧）
 	XTianqiQiling.act_close(self, logs)  # 法宝浸染器灵（T599 R1）：没走 _die 的倒下补发、剩下没插进去的记录并进来
 	XFleeSpirit.check_after_step(self)
@@ -2118,6 +2118,7 @@ func _end_turn_body() -> Array:
 	logs.append_array(XXmasMountBattle.turn_end(self))  # T802 圣诞G：礼物雨（排在回合末各人状态递减之后，两回合是整两回合）
 	XXmasStockingBattle.turn_end(self)  # T802：平安夜先手只管标记的那一回合
 	logs.append_array(XXmasMountBattle.take_logs(self))
+	logs.append_array(XTianqiHorsemen.settle(self))  # 天启四骑士：回合末各种持续掉血都跑完再收倒下、转阶段（T1031）
 	_sync_orders(before, false)
 	resolve_collapses()
 	if aud:
@@ -2312,6 +2313,7 @@ func _drive_events_body() -> Array:
 		_take_state_reserves()
 		for p in XStateEffects.take_forces():
 			logs.append_array(_force_action(p, _check.get("first")))  # queueForceAction：预约事件优先，跑 339（倒下了就不行动）
+		logs.append_array(XTianqiHorsemen.settle(self))  # 天启四骑士：强制行动、公共事件里打掉的血也在这里收（T1031）
 		if _runner == null: _runner = XBattleCommonEvent.take(self)  # setupBattleEvent：预约的公共事件（技能／物品效果 44）先于敌群页
 		if _runner == null:
 			if is_over() or int(_check.guard) > pages.size():

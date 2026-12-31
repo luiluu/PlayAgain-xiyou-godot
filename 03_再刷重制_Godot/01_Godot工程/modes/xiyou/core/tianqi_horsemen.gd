@@ -743,7 +743,6 @@ static func end_turn(logic) -> Array:
 		f.finale = mini(int(knight("death").finale.full), int(f.finale) + 1)
 		_say(f, "终末 %d／%d。" % [int(f.finale), int(knight("death").finale.full)])
 	_zd_regen(logic, f, logs)
-	_check_kills(logic, f)
 	_refresh_hp_snap(logic, f, true)
 	if str(f.mode) == "survival" and not bool(f.survived) and int(logic.turn) >= int(data().survival.survive_turns) and not _alive_actors(logic).is_empty():
 		_survive(logic, f)
@@ -1591,7 +1590,18 @@ static func _check_kills(logic, f: Dictionary) -> void:
 				f.queue.append({"type": "collapse", "target": e, "views": logic.views([e])})
 
 
-## 我方一次行动结束（BattleLogic.act 末尾）：打过混子的人 +1 不服；援军倒下的号令
+## 骑士这边掉完血统一收一次：倒下（援军号令、小怪散去）和转阶段。重复调不会多算（f.down、f.phase、f.layer 都只进不退）。
+## 只有三处调：一次行动里所有反击、追击都打完（after_action）；公共事件与强制行动每停一次（BattleLogic._drive_events_body）；回合末持续掉血都跑完（BattleLogic.end_turn）
+static func settle(logic) -> Array:
+	if not active(logic):
+		return []
+	var f := fight(logic)
+	_check_kills(logic, f)
+	_check_phase(logic, f)
+	return take_logs(logic)
+
+
+## 一次行动结束（BattleLogic.act 末尾，反击都打完之后）：打过混子的人 +1 不服，再统一收倒下和转阶段
 static func after_action(logic, u) -> Array:
 	if not active(logic):
 		return []
@@ -1599,8 +1609,7 @@ static func after_action(logic, u) -> Array:
 	if str(f.line) == "plague" and u is XActor and bool(f.get("hit_knight", {}).get(u, false)):
 		f.hit_knight.erase(u)
 		_defiance(logic, f, u, int(knight("plague").defiance.get("per_add", 1)))
-	_check_kills(logic, f)
-	_check_phase(logic, f)
+	var logs := settle(logic)
 	var enemy_loss := (u is XEnemy) or bool(f.get("enemy_hit_pending", false))
 	f["enemy_hit_pending"] = false
 	_refresh_hp_snap(logic, f, enemy_loss)
@@ -1612,7 +1621,8 @@ static func after_action(logic, u) -> Array:
 			for i in range(again.size() - 1, -1, -1):
 				logic.current_order.push_front(again[i])
 			_say(f, "火花满了：敌方全体再动！")
-	return take_logs(logic)
+	logs.append_array(take_logs(logic))
+	return logs
 
 
 # ---- 挂钩（战斗外、别的模块里调） ----
@@ -1857,7 +1867,7 @@ static func battle_rules(logic) -> Array:
 			o = base.duplicate()
 			o.merge({"counter": "2 回合", "priority": 30}, true)
 			out.append(XTianqiBattleRules.entry("horsemen:famine:seen", "horsemen", "识破",
-				"被「题海战术」「上岸剑法」打中后，2 回合内防御 −22%，按概率触发的反击概率 −33%。挨打必定还手的反击、反弹和魔法反射不受影响。", o))
+				"被「题海战术」「上岸剑法」命中后，2 回合内物防 −22%，概率反击触发率 −33%（必定反击、反弹与魔法反射不受影响）。", o))
 			if mode == "body":
 				var k := knight("famine")
 				var sen := int(f.get("seniority", 0))
@@ -1868,7 +1878,7 @@ static func battle_rules(logic) -> Array:
 					var rem := (every - turn % every) % every
 					o.merge({"badge": "百亿剑雨", "tone": "warn", "detail_extra": "每 %d 回合施放「百亿剑雨」（%s）" % [every, XTianqiBattleRules.countdown_text(rem)]}, true)
 				out.append(XTianqiBattleRules.entry("horsemen:famine:seniority", "horsemen", "资历",
-					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」（挨这一剑时双防 −66%、不能反击，反弹和魔法反射不受影响）；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
+					"每层技能伤害 +3%；满 5 层升至 +6% 并解锁「破产一剑」（受击时双防 −66% 且无法反击，反弹与魔法反射不受影响）；满 10 层全属性 +33% 并领悟「百亿剑雨」。", o))
 			if not f.adds.is_empty():
 				var n := 0
 				for e in f.adds:

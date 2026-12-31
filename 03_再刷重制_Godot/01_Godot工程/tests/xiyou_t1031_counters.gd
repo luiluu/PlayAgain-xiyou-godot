@@ -1,5 +1,5 @@
 extends "res://tests/xiyou_t1031_knight_hit.gd"
-## T1031 返修 1：每个「挨打后打回去」的入口各真打一遍四骑士的招（lg.act ＋公共事件收尾），看收尾后的骑士血量。
+## T1031 返修 1、2：每个「挨打后打回去」的入口各真打一遍四骑士的招（lg.act ＋公共事件收尾），看收尾后的骑士血量。
 ## 破产一剑：一个都不许还手，次数也不扣（接着挨一记普通招照样还）。识破：只压写了几率的（反击几率 ×0.67），必定还手的照还。
 ## 口径和来源表：04_验证/T1028_骑士受击脚本.md 第六节。
 
@@ -15,6 +15,9 @@ func _run() -> void:
 	for e in _entries():
 		if only == "" or only.contains(e.name):
 			_entry(e)
+			_settle_entry(e)
+	if only == "" or only.contains("收口"):
+		_settle_kinds()
 	if only == "":
 		_edges()
 	for r in log_rows:
@@ -64,6 +67,9 @@ func _entries() -> Array:
 		{"name": "反扑", "who": [39, 1, 2], "learn": [1108, 1112], "hit": 1, "set": func(lg, a):
 			_seal(a, "w39")
 			lg.act(a, XDB.rec("Skills", 1112), a), "next": 2},
+		{"name": "危机暴走", "who": [181, 1, 2], "level": 55, "set": func(_lg, a):
+			XTianqiFukong.set_fukong_route(a, "red")
+			a.hp = ceilf(a.mhp * XTianqiFukongRed.CRISIS_HP_RATE)},
 	]
 
 
@@ -162,17 +168,21 @@ func _case(e: Dictionary, roll: float, line := "famine") -> Dictionary:
 
 
 ## 骑士真出一招、公共事件收完，返回骑士掉了多少血
-func _blow(c: Dictionary, kind: String, e: Dictionary) -> float:
+func _blow(c: Dictionary, kind: String, e: Dictionary, hp := Callable(), out := []) -> float:
 	var lg: XBattleLogic = c.lg
 	var kn = XTianqiHorsemen.fight(lg).knight
 	var t = lg.actors[int(e.get("hit", 0))]
 	kn.hp = kn.mhp
+	if hp.is_valid():
+		hp.call(kn)
+	var full: float = kn.hp
 	var sk := XTianqiHorsemen._skill(kind, "试", 1, 1, 1000000.0 if e.get("kill", false) else float(e.get("coef", 1.0)), kind == "bankrupt", 0)
 	var rows := lg.act(kn, sk, null if e.get("free", false) else t)  # free：不点名，让引导、代接照走
 	rows.append_array(lg.run_events(kn))
+	out.append_array(rows)
 	if OS.has_environment("T1031_LOG") and OS.get_environment("T1031_LOG").contains(e.name):
-		print(kind, " ", kn.mhp - kn.hp, " ", rows.map(func(x): return [x.get("type"), x.get("hp"), x.get("text"), x.skill.name if x.get("skill") is Dictionary else "", x.get("missed"), x.get("evaded")]))
-	return kn.mhp - kn.hp
+		print(kind, " ", full - kn.hp, " ", rows.map(func(x): return [x.get("type"), x.get("hp"), x.get("text"), x.skill.name if x.get("skill") is Dictionary else "", x.get("missed"), x.get("evaded")]))
+	return full - kn.hp
 
 
 func _gear(lg: XBattleLogic, a: XActor, kind: String, base: int) -> void:
@@ -274,3 +284,91 @@ func _edges() -> void:
 		XStateEffects._counter_turn.clear()
 	_check("识破只管 2 回合", got == [false, false, true], got)
 	print("COUNTER 识破之后三回合还手：", got)
+
+
+# ---- 返修 2：骑士掉完血统一收一次（转阶段、倒下） ----
+
+## 每个反击入口：把瘟疫本体打过 66% 线当场开盾；把 1 血的饥荒本体打倒，小怪一起散、战斗当场结束；都只收一遍
+func _settle_entry(e: Dictionary) -> void:
+	var roll := float(e.get("rate", 0.5))
+	var c := _case(e, roll, "plague")
+	var f := XTianqiHorsemen.fight(c.lg)
+	_blow(c, "bash", e, func(kn): kn.hp = floorf(kn.mhp * 0.66) + 10.0)
+	_check("%s 打过 66%% 线当场转阶段" % e.name, int(f.phase) == 2 and f.shield_open, [f.phase, f.knight.hp / f.knight.mhp])
+	c = _case(e, roll)
+	f = XTianqiHorsemen.fight(c.lg)
+	var before: int = c.lg.alive(f.adds).size()
+	var rows := []
+	_blow(c, "bash", e, func(kn): kn.hp = 1.0, rows)
+	_check("%s 打倒本体当场结束" % e.name, before > 0 and c.lg.is_won() and c.lg.is_over() and c.lg.alive(f.adds).is_empty(), [before, f.knight.hp, c.lg.alive(f.adds).size()])
+	_check("%s 小怪只散一遍" % e.name, _falls(rows, f.adds) == before, [_falls(rows, f.adds), before])
+
+
+func _falls(rows: Array, who: Array) -> int:
+	return rows.filter(func(x): return x.get("type") == "collapse" and who.any(func(b): return is_same(b, x.target))).size()
+
+
+## 主动打、反弹、反击、持续伤害、强制行动，各把本体打过线、打倒，援军打倒；五条路收出来的结果要一模一样
+func _settle_kinds() -> void:
+	var deal := {
+		"主动打": func(lg, a, t): return lg.act(a, XDB.rec("Skills", 1), t),
+		"反弹": func(lg, a, t):
+			_with(a, 1828, true)
+			return lg.act(t, XTianqiHorsemen._skill("bash", "试", 1, 1, 1.0, false, 0), a),
+		"反击": func(lg, a, t):
+			_cnt(a, 1.0)
+			return lg.act(t, XTianqiHorsemen._skill("bash", "试", 1, 1, 1.0, false, 0), a),
+		"持续伤害": func(lg, a, t):  # 白印兵器的「疫」：回合末真扣血，能打死
+			a.equips[0] = {"kind": "weapon", "name": "测试", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 1}
+			XTianqiQiyinEffects.mark(a.equips[0], {"kind": "weapon", "seal": "bai", "wtype": "hidden"})
+			a.refresh_passive()
+			a.param_mark_dirty()
+			XTianqiQiyinEffects._unit(lg, t).merge({"plague": 5, "plague_turns": 3, "plague_src": a}, true)
+			return lg.end_turn(),
+		"强制行动": func(lg, a, t):
+			XStateEffects.queue_force_quiet(a, 1, lg.enemies.find(t))
+			return lg.run_events(),
+	}
+	var ends := {}
+	for kind in deal:
+		var e := {"name": kind, "who": [1, 2, 3]}
+		# 三条看血量的线过第一条线（饥荒看资历，不看血）
+		for line in ["plague", "death", "war"]:
+			var c := _case(e, 0.001, line)
+			var f := XTianqiHorsemen.fight(c.lg)
+			f.knight.hp = floorf(f.knight.mhp * 0.66) + 10.0
+			deal[kind].call(c.lg, c.a, f.knight)
+			var once := [f.phase, f.get("layer"), f.get("sparks"), f.knight.param(2), f.knight.param(3)]
+			XTianqiHorsemen.settle(c.lg)
+			_check("收口 %s %s 转阶段" % [kind, line], int(f.phase) == 2 and (line != "death" or f.captain) and (line != "war" or int(f.layer) == 3), once)
+			_check("收口 %s %s 再收一次不变" % [kind, line], once == [f.phase, f.get("layer"), f.get("sparks"), f.knight.param(2), f.knight.param(3)], once)
+		# 打倒战争本体：援军跟着散，奖励跟主动打一样
+		var c := _case(e, 0.001, "war")
+		var f := XTianqiHorsemen.fight(c.lg)
+		var adds: int = c.lg.alive(f.adds).size()
+		f.knight.hp = 1.0
+		var rows: Array = deal[kind].call(c.lg, c.a, f.knight)
+		var got := JSON.stringify(c.lg.rewards())
+		rows.append_array(XTianqiHorsemen.settle(c.lg))
+		_check("收口 %s 打倒本体当场结束" % kind, adds > 0 and c.lg.is_over() and c.lg.is_won() and c.lg.alive(f.adds).is_empty(), [adds, f.knight.hp])
+		_check("收口 %s 援军只散一遍、奖励不变" % kind, _falls(rows, f.adds) == adds and got == JSON.stringify(c.lg.rewards()), [_falls(rows, f.adds), adds])
+		ends[kind] = got
+		# 打倒一个援军：登记、火花只加一次
+		c = _case(e, 0.001, "war")
+		f = XTianqiHorsemen.fight(c.lg)
+		var add = c.lg.alive(f.adds)[0]
+		var n := int(f.sparks)
+		f.knight.hp = f.knight.mhp
+		add.hp = 1.0
+		deal[kind].call(c.lg, c.a, add)
+		XTianqiHorsemen.settle(c.lg)
+		_check("收口 %s 援军倒下登记、火花只加一次" % kind, f.down.has(add) and int(f.sparks) == n + int(XTianqiHorsemen.knight("war").sparks.rally), [add.hp, n, f.sparks])
+	_check("收口 五条路奖励一样", ends.values().all(func(v): return v == ends["主动打"]), ends)
+	# 危机暴走被破产压住：她没再挨打，别人行动完不会自己冒出来；再挨一下才放
+	var e: Dictionary = _entries()[-1]
+	var c := _case(e, 0.5)
+	_blow(c, "bankrupt", e)
+	XTianqiHorsemen._mark(XTianqiHorsemen.fight(c.lg), c.a).erase("bankrupt")
+	c.lg.act(c.lg.actors[1], XDB.rec("Skills", 2), c.lg.actors[1])
+	_check("危机暴走 被破产后别人行动完不补放", not XTianqiFukongRed.crisis_used(c.a))
+	_check("危机暴走 再挨打才放", _blow(c, "bash", e) > 0.0 and XTianqiFukongRed.crisis_used(c.a))
