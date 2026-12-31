@@ -286,7 +286,7 @@ func _run() -> void:
 	_check("group.each_full", g == [N, N, N], g)
 	var fo := _diff(book, single, Callable(), 1, 1123)  # 学了「生命之泉」后跟着再放的那次全体治疗，也算一次
 	_check("follow.each_full", fo == [N, N, N], fo)
-	for x in [["armor", 1832, 750], ["armor", 2675, 1250], ["armor", 3995, 1000], ["armor", 3996, 1000], ["armor", 3998, 1500], ["weapon", 1058, 750], ["weapon", 1118, 1750]]:
+	for x in [["armor", 1832, 750], ["armor", 2675, 1250], ["armor", 3995, 1000], ["armor", 3996, 1000], ["armor", 3998, 1500], ["weapon", 1058, 750], ["weapon", 1118, 1750], ["weapon", 1681, 4500]]:
 		var d := _diff(_gear(x[0], x[1]), single)
 		_check("gear.%s.%d" % [x[0], x[1]], d == [float(x[2])], d)
 		var nums: Array = XTianqiGearCard.build(_gear(x[0], x[1])).nums.map(func(m): return str(m.num) + str(m.name))
