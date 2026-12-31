@@ -36,6 +36,7 @@
 
 - **P3-7**：状态页「爆伤加成」改写封顶后的数，直接用战斗那套封顶去扣（`XTianqiLedger.panel_crit_cut`）。例：角色自带 20%，穿一件 +20% 写 40%，穿两件仍写 40%（之前写 60%）。西游档不变。
 - **P3-6**：`fix1.hit_ally` 改成真挂魅惑（状态 9），60 下全打在队友身上，碎骨触发 0 次。
+- 顺带修了 `xiyou_t1032_bone_crush` 自己的两个毛病（只改测试）：①场景没进树就加伙伴，提示条报错，用 `并行测试.py` 跑会判失败——T1032 是单独跑的所以没发现，**不带这笔、单合 T1032 时这一场会红**；②数追加命中时把器灵词条的附带伤害也数进去，偶尔报「单体打到 2 个」。
 - 同一页的「伤害加成」也是直接相加的数，跟爆伤是同一个毛病；这次只说改爆伤，没动，要改的话一行就行。
 
 ## 调用处结论
@@ -53,7 +54,7 @@
 - `t907_gear_dump`＋`装备卡核数.py`：通过，核 2401 件，豁免 39 项，装不上 3 件。
 - 全部 3445 件导出跟 0b3adc182 逐件比：**关开关 0 件不同，开着正好这 11 件变**。
 - 天启篇数据校验 0；测试天启篇数据校验.py 346 个全过；测试装备卡核数.py 6/6；导出技能面板 --check 0 处违规（只有表头指纹变）。
-- 相关回归：@@REG@@
+- 相关回归：用 `并行测试.py` 跑 20 场，全过：上面三场，加 xiyou_t1021_wiring、xiyou_t1030_sukuna_refine 97、xiyou_t549_gear_skills 2522、xiyou_t928_gear 380、xiyou_t960_gear_book_fx 46、xiyou_t962_fix1 57、xiyou_t962_gear_book_fx 37、xiyou_t978_echo_steal 78、xiyou_tianqi_affix_battle 91、xiyou_tianqi_gear 36、xiyou_tianqi_gear_card 140、xiyou_tianqi_ledger 86、xiyou_tianqi_phase4 185、xiyou_tianqi_pool_text 28、xiyou_tianqi_t532_elem_final 14、xiyou_tianqi_t826_r2 102、xiyou_tianqi_t826_uncap 66。
 - 跟 `luiluu/t1034`（b315e8d22）在临时副本里合起来跑过：没有文本冲突；t1034_flat_heal 40/40、t1035 129/129、t907_gear_dump 通过；桃木宝仗单体、三人群疗每个目标都正好多 4500（单体 16160 → 20660）。
 
 ## 附则 G
