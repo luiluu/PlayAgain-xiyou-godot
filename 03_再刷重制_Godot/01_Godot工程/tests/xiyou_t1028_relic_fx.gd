@@ -4,7 +4,8 @@ extends "res://tests/xiyou_t1027_relic_fx.gd"
 ## 只跑其中几件：-- --only=74,122；0＝卡面、换场、自动、西游档；1＝回响
 
 func _run() -> void:
-	WHO = {74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047}
+	WHO = {74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047,
+		85: 4515, 96: 4558, 101: 4560, 104: 3550, 115: 4561, 119: 4566, 127: 4562, 130: 4569}
 	XMessageBox.auto = true
 	var kit := Kit.new("xiyou_t1028_relic_fx")
 	seed(20261231)
@@ -215,6 +216,205 @@ func _t176() -> void:
 		return out, func(a, b): return a[0] and b[0] and a[1] == [true, 1, "bow", false, false] and a[3] == [true, 1, "shield", false, false] and a[2] == 0 and b[1][1] == 0 and b[1][0] and b[1][3])
 
 
+# ---- E 类 ----
+
+## 记录里某一招放了几次
+func _cast_n(logs: Array, sid: int) -> int:
+	return logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "action" and int(x.get("skill", {}).get("id", 0)) == sid).size()
+
+
+## 某一招每段打掉多少（平均）
+func _each(logs: Array, sid: int, t) -> float:
+	var h := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and int(x.get("skill", {}).get("id", 0)) == sid and is_same(x.get("target"), t)).map(func(x): return float(x.get("hp", 0.0)))
+	return h.reduce(func(a, b): return a + b, 0.0) / maxf(1.0, h.size())
+
+
+## 朵莉亚有两件，都摘
+func _strip(a: XActor) -> void:
+	super(a)
+	if int(a.actor_id) == 96:
+		for i in a.equips.size():
+			if a.equips[i] is Dictionary and str(a.equips[i].get("kind", "")) == "armor" and int(a.equips[i].get("base", 0)) in [4558, 3834]:
+				a.equips[i] = null
+		a.refresh_passive()
+		a.param_mark_dirty()
+
+
+func _t85() -> void:
+	_four("85_core", 85, [], func(lg):
+		var u = lg.state.actor(85)
+		var m = lg.state.actor(13)
+		if not u.is_state_affected(1306):
+			u.add_state(1306)
+		var out := []
+		for r in [0.5, 0.0]:  # 半血；只剩 1 点
+			u.hp = maxf(1.0, floorf(u.mhp * r))
+			m.hp = floorf(m.mhp * 0.5)
+			var was := [float(u.hp), float(m.hp)]
+			var cut := [0.0, 0.0]
+			for row in lg.end_turn():
+				if row is Dictionary and int(row.get("state", 0)) == 1306:
+					cut[0 if is_same(row.get("target"), u) else 1] += 1.0
+			out.append([snappedf((was[0] - u.hp) / was[0], 0.001), snappedf((was[1] - m.hp) / was[0], 0.001), u.hp >= 1.0, cut])
+		return out, func(a, b): return b[0][1] > 0.03 and a[0][1] <= 0.0 and _near(a[0][0] - b[0][0], 0.05, 0.0) == true and absf(a[0][0] - b[0][0] - 0.05) < 0.003 and a[1][2] and b[1][2])
+
+
+func _t96() -> void:
+	_four("96_pool", 96, [8152], func(lg):
+		var u = lg.state.actor(96)
+		var out := []
+		for i in 2:
+			_act(lg, u, 8152)
+			out.append(lg.actors.map(func(x): return int(x.state_turns.get(1121, 0))))
+		return out, func(a, b): return b == [[3, 3], [3, 3]] and a == [[4, 4], [4, 4]])
+	WHO[96] = 3834
+	for troop in [2, BOSS_TROOP]:
+		_four("96_song_%d" % troop, 96, [8150, 8152], func(lg):
+			var u = lg.state.actor(96)
+			var m = lg.state.actor(149)
+			var e = lg.enemies[0]
+			var out := [_cast_n(_act(lg, m, 9954, e), 8151)]  # 没有泳池
+			u.add_state(1121)
+			out.append(_cast_n(_act(lg, m, 9961, e), 8151))  # 火招
+			out.append(_cast_n(_act(lg, m, 1, e), 8151))  # 普攻
+			out.append(_cast_n(_act(lg, m, 9954, e), 8151))
+			out.append(_cast_n(_act(lg, m, 9954, e), 8151))  # 同回合第二次
+			out.append(_cast_n(_act(lg, u, 8150, e), 8151))  # 自己放的不算（欢歌本来就带一次）
+			lg.turn += 1
+			out.append(_cast_n(_act(lg, m, 9954, e), 8151))
+			return out, func(a, b): return a.slice(0, 3) == [0, 0, 0] and a[3] == 1 and a[4] == 0 and a[5] == b[5] and a[6] == 1 and b[3] == 0 and b[6] == 0, troop, [149])
+	WHO[96] = 4558
+
+
+func _t101() -> void:
+	for troop in [2, BOSS_TROOP]:
+		_four("101_twin_%d" % troop, 101, [5576, 5577, 5579], func(lg):
+			var u = lg.state.actor(101)
+			var e = lg.enemies[0]
+			Dice.crit = 0.0
+			lg.turn = 5
+			var out := [_cast_n(_act(lg, u, 5576, e), 5577)]
+			Dice.crit = 1.0
+			for t in [5, 5, 7, 8]:
+				lg.turn = t
+				out.append(_cast_n(_act(lg, u, 5576, e), 5577))
+			Dice.crit = -1.0
+			return out, func(a, b): return a == [0, 1, 0, 0, 1] and b == [0, 0, 0, 0, 0], troop)
+
+
+func _t104() -> void:
+	for sid in [7485, 7508]:
+		for troop in [2, BOSS_TROOP]:
+			_four("104_chain_%d_%d" % [sid, troop], 104, [7485, 7508], func(lg):
+				var u = lg.state.actor(104)
+				var e = lg.enemies[0]
+				Dice.crit = 0.0
+				var out := []
+				for v in [9, 10]:
+					lg.state.set_variable(1165, v)
+					var logs := _act(lg, u, sid, e)
+					out.append([_cast_n(logs, 7486), _cast_n(logs, 7487), int(lg.state.variable(1165)), snappedf(_each(logs, 7486, e) / maxf(1.0, _each(logs, sid, e)), 0.01)])
+				Dice.crit = -1.0
+				return out, func(a, b): return a[0] == b[0] and a[0][0] == 0 and a[0][2] > 9 and a[1].slice(0, 3) == [1, 1, 5] and absf(a[1][3] - 0.5) < 0.05 and b[1][0] == 0 and b[1][2] > 10, troop)
+
+
+func _t115() -> void:
+	_four("115_star", 115, [5757, 5758], func(lg):
+		var u = lg.state.actor(115)
+		var e = lg.enemies[0]
+		var o = lg.enemies[1]
+		var rate := func(t): return snappedf(lg.item_cri_raw(u, _sk(5757), t), 0.001)
+		var base := [rate.call(e), rate.call(o)]
+		lg.turn = 5
+		_act(lg, u, 5758, e)
+		var out := [snappedf(rate.call(e) - base[0], 0.001), snappedf(rate.call(o) - base[1], 0.001), int(u.state_turns.get(Fx.ST_STAR, 0))]
+		_act(lg, u, 5757, o)
+		out.append(u.is_state_affected(Fx.ST_STAR))
+		_act(lg, u, 5757, e)
+		out.append(u.is_state_affected(Fx.ST_STAR))
+		for t in [8, 9]:
+			lg.turn = t
+			_act(lg, u, 5758, e)
+			out.append(u.is_state_affected(Fx.ST_STAR))
+		return out, func(a, b): return a == [0.5, 0.0, 2, true, false, false, true] and b == [0.0, 0.0, 0, false, false, false, false])
+	_four("115_boss", 115, [5757, 5758], func(lg):
+		var u = lg.state.actor(115)
+		var was: float = lg.item_cri_raw(u, _sk(5757), lg.enemies[0])
+		_act(lg, u, 5758, lg.enemies[0])
+		return snappedf(lg.item_cri_raw(u, _sk(5757), lg.enemies[0]) - was, 0.001), func(a, b): return a == 0.5 and b == 0.0, BOSS_TROOP)
+
+
+func _t119() -> void:
+	for troop in [2, BOSS_TROOP]:
+		_four("119_tp_%d" % troop, 119, [], func(lg):
+			var u = lg.state.actor(119)
+			var m = lg.state.actor(13)
+			var out := []
+			var hit := func(t, scope: int) -> void:
+				m.tp = 0.0
+				_foe(lg, 500.0, t, scope, 1, 3)
+				out.append(snappedf(m.tp, 0.1))
+			lg.turn = 5
+			hit.call(u, 1)
+			u.shield = 1e9  # 只掉护盾
+			hit.call(u, 1)
+			hit.call(u, 1)  # 本回合第三次
+			lg.turn = 6
+			hit.call(m, 1)  # 打的不是她
+			hit.call(u, 2)
+			return out, func(a, b): return range(5).map(func(i): return snappedf(a[i] - b[i], 1.0)) == [5.0, 5.0, 0.0, 0.0, 5.0], troop)
+	var lg := _fight(119, "on")
+	Fx.after_hp(lg, lg.enemies[0], lg.state.actor(119), 100.0, 0.0, false)
+	_check("119_burn_no", not Fx.fx(lg).has("anon"))
+
+
+func _t127() -> void:
+	for troop in [2, BOSS_TROOP]:
+		_four("127_all_in_%d" % troop, 127, [5724, 5725, 5735], func(lg):
+			var u = lg.state.actor(127)
+			var m = lg.state.actor(13)
+			var e = lg.enemies[0]
+			var one := func(who, sid: int) -> int:
+				return _cast_n(_act(lg, who, sid, e), 5725)
+			var out := [one.call(m, 1)]
+			if not e.state_ids.has(1527):
+				e.state_ids.append(1527)
+			e.state_turns[1527] = 1
+			u.tp = 0.0
+			var logs := _act(lg, m, 1, e)
+			out.append_array([_cast_n(logs, 5725), _cast_n(logs, 5735), u.tp, e.state_turns.get(1527, 0), one.call(m, 1)])
+			lg.turn += 1
+			out.append(one.call(u, 5724))
+			out.append(one.call(m, 1))
+			return out, func(a, b): return a == [0, 1, 0, 0.0, 1, 0, 1, 1] and b == [0, 0, 0, 0.0, 1, 0, 1, 0], troop)  # 第 7 个是她自己放狐火本来就带的那一次
+
+
+## 三个可净化、2 种回合以上、不封行动的减益
+func _debuffs() -> Array:
+	var ids := []
+	for i in range(2, 2000):
+		if XTianqiSuits.cleanseable_debuff(i) and int(XDB.rec("States", i).get("autoRemovalTiming", 0)) == 2 and int(XDB.rec("States", i).get("restriction", 0)) == 0:
+			ids.append(i)
+		if ids.size() >= 3:
+			break
+	return ids
+
+
+func _t130() -> void:
+	var ids := _debuffs()
+	_four("130_clean", 130, [5658], func(lg):
+		var u = lg.state.actor(130)
+		var m = lg.state.actor(13)
+		for x in [u, m]:
+			for i in 3:
+				x.add_state(ids[i])
+				x.state_turns[ids[i]] = [2, 5, 5][i]
+		var had := [u, m].map(func(x): return ids.filter(func(i): return x.is_state_affected(i)).size())
+		_act(lg, u, 5658)
+		return [had, [u, m].map(func(x): return ids.filter(func(i): return x.is_state_affected(i)))],
+		func(a, b): return a[0] == [3, 3] and b[1] == [ids, ids] and a[1] == [ids, [ids[0], ids[2]]])
+
+
 func _cards() -> void:
 	for on in [true, false]:
 		_sw(on)
@@ -227,7 +427,7 @@ func _cards() -> void:
 				bad.append([id, note.right(200)])
 		_check("cards_%s" % on, bad.is_empty(), bad)
 	_sw(true)
-	for st in [Fx.ST_SEASON]:
+	for st in [Fx.ST_SEASON, Fx.ST_STAR]:
 		var r := XDB.rec("States", st)
 		_check("state_%d" % st, str(r.name) != "" and str(r.note).contains(str(XTianqiSkills.data().states[str(st)].state_note)) and bool(r.removeAtBattleEnd), [r.name, r.iconIndex])
 
@@ -273,4 +473,54 @@ func _echo() -> void:
 	_four("echo_149", 149, [9954, 9956, 9959, 9961], func(lg):
 		var n: int = _echo_cast(lg, 149, 9954)[0] + _echo_cast(lg, 149, 9961)[0]
 		return [n, int(Fx.fx(lg).get("spells", 0))], func(a, b): return a == [2, 2] and b == [2, 0])
+	Dice.crit = 1.0
+	_four("echo_101", 101, [5576, 5577, 5579], func(lg):
+		var u = lg.state.actor(101)
+		_echo_on(u)
+		var logs := _act(lg, u, 5576, lg.enemies[0])
+		return [_cast_n(logs, 5576), _cast_n(logs, 5577)], func(a, b): return a[1] == 1 and b[1] == 0 and a[0] == b[0])
+	Dice.crit = -1.0
+	_four("echo_104", 104, [7485], func(lg):
+		var u = lg.state.actor(104)
+		_echo_on(u)
+		lg.state.set_variable(1165, 10)
+		var logs := _act(lg, u, 7485, lg.enemies[0])
+		return [_cast_n(logs, 7486), _cast_n(logs, 7487), int(lg.state.variable(1165))], func(a, b): return a == [1, 1, 5] and b[0] == 0)
+	_four("echo_127", 127, [5725], func(lg):
+		var u = lg.state.actor(127)
+		var m = lg.state.actor(13)
+		var e = lg.enemies[0]
+		_echo_on(u)
+		_echo_on(m)
+		e.state_ids.append(1527)
+		e.state_turns[1527] = 2
+		return _cast_n(_act(lg, m, 1, e), 5725), func(a, b): return a == 1 and b == 0)
+	_four("echo_96", 96, [], func(lg):
+		lg.state.actor(96).add_state(1121)
+		_echo_on(lg.state.actor(149))
+		var logs := _act(lg, lg.state.actor(149), 9954, lg.enemies[0])
+		return [_cast_n(logs, 9954), _cast_n(logs, 8151)], func(a, b): return a == [2, 0] and b == [2, 0], 2, [149])  # 戴的是奇迹朵朵：不跟唱
+	WHO[96] = 3834
+	_four("echo_96_song", 96, [], func(lg):
+		lg.state.actor(96).add_state(1121)
+		_echo_on(lg.state.actor(149))
+		var logs := _act(lg, lg.state.actor(149), 9954, lg.enemies[0])
+		return [_cast_n(logs, 9954), _cast_n(logs, 8151)], func(a, b): return a == [2, 1] and b == [2, 0], 2, [149])
+	WHO[96] = 4558
+	_four("echo_115", 115, [5757, 5758], func(lg):
+		var u = lg.state.actor(115)
+		_echo_on(u)
+		_act(lg, u, 5758, lg.enemies[0])
+		var had: bool = u.is_state_affected(Fx.ST_STAR)
+		var logs := _act(lg, u, 5757, lg.enemies[0])
+		return [had, _cast_n(logs, 5757), u.is_state_affected(Fx.ST_STAR)], func(a, b): return a[0] and not b[0] and a[1] == b[1] and not a[2])
+	var ids := _debuffs()
+	_four("echo_130", 130, [5658], func(lg):
+		var u = lg.state.actor(130)
+		var m = lg.state.actor(13)
+		_echo_on(u)
+		for x in ids:
+			m.add_state(x)
+		var logs := _act(lg, u, 5658)
+		return [_cast_n(logs, 5658), ids.filter(func(i): return m.is_state_affected(i)).size()], func(a, b): return a[1] == 2 and b[1] == 3)
 	Dice.echo = false

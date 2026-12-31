@@ -58,11 +58,14 @@ func _wear(s: XState, a: XActor, base: int) -> void:
 ## 回响掷骰由这里定：echo 开着必中，关着必不中
 class Dice extends XBattleLogic:
 	static var echo := false
+	static var crit := -1.0   # ≥0＝每一下的暴击率就是它（T1028）
 	var seen := []   # 每一下打出去时，出手的人身上还挂着哪些加成
 	func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		if u is XActor:
 			seen.append([int(skill.get("id", 0)), [Fx.ST_SUN, Fx.ST_CARE].filter(func(x): return u.is_state_affected(x))])
 		return super(u, skill, t)
+	func item_cri(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
+		return super(u, skill, dt) if crit < 0.0 else crit
 	func _float(reason: String) -> float:
 		var v := super(reason)
 		return (0.0 if echo else 1.0) if reason == "tianqi_affix_recast" else v

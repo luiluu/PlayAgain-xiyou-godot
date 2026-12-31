@@ -12,7 +12,9 @@ extends RefCounted
 const RELIC := {93: 4528, 98: 4526, 120: 4567,
 	81: 3638, 117: 4556, 129: 4568, 131: 4570, 162: 123,
 	88: 1905, 92: 4518, 95: 4522, 100: 4559, 103: 4527, 107: 4571, 123: 4576, 158: 119, 159: 120, 164: 125,
-	74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047}
+	74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047,
+	85: 4515, 96: 4558, 101: 4560, 104: 3550, 115: 4561, 119: 4566, 127: 4562, 130: 4569}
+const HANNYA := 3834  # 朵莉亚的第二件：般若
 
 # 挂的状态（skill_rework.json 的 states／new_states）
 const ST_SUN := 11721      # 日息：刚放过日之呼吸，下一招水之呼吸 +15%
@@ -24,6 +26,7 @@ const ST_SAKURA := 11726   # 樱闪：闪避 +10%，闪避回 TP
 const ST_FLASH := 11727    # 飞雷印：闪避下次非必中单体攻击
 const ST_COIL := 11728     # 电磁障：下次受敌方攻击 −40%
 const ST_SEASON := 11729   # 移时：本回合「落尘定相笑」按换过的季节放
+const ST_STAR := 11730     # 星锤印：对记住的那个目标，下次「丢你」暴击率 +50%
 const ST_LIFE_GATE := 10816  # 生门（云霄挂给敌人）
 const ST_FIVE := 1828        # 五绝护体
 const ST_UNDYING := 2554     # 不死之躯（琴里不灭之躯开战给的）
@@ -92,14 +95,42 @@ const SPELLS := [9954, 9955, 9956, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 996
 const SPELL_ULT := [9959, 9960]          # 混沌陨石、阳炎冲击
 const SPELL_NEED := 3
 
+# E 类
+const CORE := 1306                       # 爱莉「崩坏能」
+const CORE_PCT := 10
+const POOL := 1121                       # 泳池
+const TIDE_AGAIN := 8153                 # 逐浪·再施放
+const SONG_AGAIN := 8151                 # 欢歌·再施放
+const ICE := 3
+const SCISSOR := 5576                    # 金蛟剪·断魂
+const TWIN := 5577                       # 双蛟逐月
+const SCISSOR_CRITS := 3
+const SCISSOR_GAP := 3
+const FIRE_STEP := [7485, 7508]          # 红尘一步·烽火无尽
+const FIRE_CHAIN := [7486, 7487]         # 红尘轮回、回旋天地
+const VAR_SWORD := 1165                  # 剑思
+const SWORD_FULL := 10
+const SWORD_LEFT := 5
+const SWORD_CE := [1406, 1408]           # 烽火无尽的公共事件：加剑思、参悟、冉冉纤尘
+const METEOR := 5758                     # 流星锤
+const THROW := 5757                      # 丢你
+const STAR_CRI := 0.5
+const STAR_GAP := 4
+const ANON_TP := 5
+const ANON_MAX := 2                      # 每回合最多几次
+const FOX := 1527                        # 狐火
+const ALL_IN := 5725                     # 全力以赴
+const CALM_SONG := 5658                  # 和声安抚
+const HALF := 50                         # 追加的那一招只打一半
+
 
 static func on(s = null) -> bool:
 	return XTianqiBase.TUNE_T1022 and XTianqiSkills.cards_flag() and XTianqiSkills.cards_on() and XTianqi.active(s if s != null else XState.current)
 
 
 ## 本人身上穿着自己那件专属法宝
-static func worn(u, actor: int) -> bool:
-	return u is XActor and int(u.actor_id) == actor and on() and XTianqiSkills.owns(u, "armor:%d" % int(RELIC[actor]))
+static func worn(u, actor: int, base := 0) -> bool:
+	return u is XActor and int(u.actor_id) == actor and on() and XTianqiSkills.owns(u, "armor:%d" % (base if base > 0 else int(RELIC[actor])))
 
 
 ## 本场的次数、冷却
@@ -113,7 +144,8 @@ static func fx(logic) -> Dictionary:
 static func begin(logic, u, skill: Dictionary, primary: bool) -> void:
 	if not primary or not on(logic.state):
 		return
-	fx(logic).act = {"u": u, "skill": skill, "calm": _has(u, CALM)}
+	fx(logic).erase("sword_hold")
+	fx(logic).act = {"u": u, "skill": skill, "calm": _has(u, CALM), "sword": float(logic.state.variable(VAR_SWORD)) >= SWORD_FULL}
 
 
 ## 每 gap 回合限 1 次：到点了就记下这一次
@@ -151,6 +183,11 @@ static func act_end(logic, u, skill) -> Array:
 	if u is XActor and u.is_alive() and skill is Dictionary and not XBattleLogic.is_item(skill):
 		_cast_done(logic, u, int(skill.get("id", 0)), logs)
 		_cast_done_d(logic, u, act if not act.is_empty() and is_same(act.u, u) else {"u": u, "skill": skill}, logs)
+		if not act.is_empty() and is_same(act.u, u):
+			_cast_done_e(logic, u, act, logs)
+	if u is XActor and not act.is_empty() and is_same(act.u, u):
+		_mates(logic, u, act, logs)
+	_anon(logic)
 	_drum(logic, logs)
 	settle(logic)
 	logs.append_array(flush(logic))
@@ -251,6 +288,8 @@ static func paid_hp(u, skill: Dictionary, lost: float) -> void:
 static func after_hp(logic, u, t, value: float, shield_before: float, direct: bool) -> void:
 	if value <= 0.0 or not (t is XActor) or not (u is XEnemy) or not on(logic.state):
 		return
+	if direct and worn(t, 119):
+		fx(logic).anon = t
 	if direct and (_has(t, ST_READ) or _has(t, ST_COIL)):
 		_mark(logic, "hit", t)
 	if shield_before > 0.0 and float(t.shield) <= 0.0 and worn(t, 131):
@@ -317,6 +356,8 @@ static func dodges(logic, u, skill: Dictionary, t) -> bool:
 ## 赤染樱：樱闪期间躲开一次攻击回 TP，每回合 1 次。本作的闪避并进了命中率，敌人没打中就算闪开
 static func after_apply(logic, u, t, r: Dictionary) -> void:
 	_note_hit(logic, u, t, r)
+	if int(r.get("skill", {}).get("id", 0)) == TIDE_AGAIN and _has(t, POOL) and worn(u, 96):  # 再放一次状态会先重置回合，不会越叠越长
+		t.state_turns[POOL] = int(t.state_turns.get(POOL, 0)) + 1
 	if not (t is XActor) or not (u is XEnemy):
 		return
 	if int(t.actor_id) == 159:
@@ -434,12 +475,18 @@ static func _note_hit(logic, u, t, r: Dictionary) -> void:
 	if not logic.has_meta("relic_fx"):
 		return
 	var act: Dictionary = fx(logic).get("act", {})
-	if act.is_empty() or not is_same(act.u, u) or bool(r.get("missed", false)) or bool(r.get("evaded", false)) \
-			or int(r.get("skill", {}).get("id", 0)) != int(act.skill.get("id", 0)) or XTianqiSuits._is_non_direct_context(logic) or XTianqiAttackLine.is_tail(logic):
+	if act.is_empty() or not is_same(act.u, u) or int(r.get("skill", {}).get("id", 0)) != int(act.skill.get("id", 0)) or XTianqiSuits._is_non_direct_context(logic) or XTianqiAttackLine.is_tail(logic):
 		return
 	if not act.has("hit"):
-		act.hit = {}
+		act.merge({"aim": {}, "hit": {}, "crit": {}, "fox": []})
+	act.aim[t] = true
+	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
+		return
 	act.hit[t] = true
+	if bool(r.get("critical", false)):
+		act.crit[t] = int(act.crit.get(t, 0)) + 1
+	if _has(t, FOX) and not act.fox.has(t):
+		act.fox.append(t)
 
 
 # ---- D 类：省耗、回能、不占行动 ----
@@ -548,3 +595,106 @@ static func turn_end(logic) -> void:
 		for a in logic.actors:
 			_drop(logic, a, ST_SEASON)
 	settle(logic)
+
+
+# ---- E 类：追加、队友行动后、受击、回合末 ----
+
+## 追加放一招：照原生追加的写法（XTianqiSkills._cast），不带公共事件，不再引出回响和别的追加。bare＝也不回 TP、不挂状态
+static func _extra(logic, u, id: int, targets: Array, pct: int, logs: Array, bare := false) -> void:
+	targets = targets.filter(func(t): return t.is_alive())
+	if targets.is_empty() or not u.is_alive() or logic.is_over():
+		return
+	var cast := XTianqiWeakAffix.skill_view(XDB.rec("Skills", id), u).duplicate()
+	cast.effects = [] if bare else cast.effects.filter(func(e): return int(e.code) != 44)
+	if bare:
+		cast.tpGain = 0
+	var st := XTianqiSkills._fstore(logic)
+	var prev := XTianqiSkills.follow_scale
+	st.depth = int(st.depth) + 1
+	XTianqiSkills.follow_scale = pct / 100.0
+	logs.append_array(XTianqiSkills._cast(logic, u, cast, targets))
+	XTianqiSkills.follow_scale = prev
+	st.depth = int(st.depth) - 1
+
+
+static func _cast_done_e(logic, u, act: Dictionary, logs: Array) -> void:
+	var id := int(act.skill.get("id", 0))
+	var f := fx(logic)
+	match int(u.actor_id):
+		101:
+			if id == SCISSOR and (act.get("crit", {}) as Dictionary).values().any(func(n): return n >= SCISSOR_CRITS) and not logic.alive(logic.enemies).is_empty() \
+					and worn(u, 101) and _once(logic, "scissor_turn", SCISSOR_GAP):
+				_extra(logic, u, TWIN, logic.alive(logic.enemies), HALF, logs)
+		104:
+			if FIRE_STEP.has(id) and bool(act.get("sword", false)) and worn(u, 104):
+				var main: Array = (act.get("aim", {}) as Dictionary).keys().filter(func(t): return t.is_alive())
+				if main.is_empty():
+					main = logic.alive(logic.enemies)
+				_extra(logic, u, FIRE_CHAIN[0], main.slice(0, 1), HALF, logs)
+				_extra(logic, u, FIRE_CHAIN[1], logic.alive(logic.enemies), HALF, logs)
+				logic.state.set_variable(VAR_SWORD, SWORD_LEFT)
+				f.sword_hold = true
+		115:
+			if id == METEOR and worn(u, 115):
+				var hit: Array = (act.get("hit", {}) as Dictionary).keys().filter(func(t): return t.is_alive())
+				if not hit.is_empty() and _once(logic, "star_turn", STAR_GAP):
+					f.star = hit[0]
+					logic._state_add(u, ST_STAR)
+			elif id == THROW and _has(u, ST_STAR) and (act.get("aim", {}) as Dictionary).has(f.get("star")):
+				_drop(logic, u, ST_STAR)
+		130:
+			if id == CALM_SONG and worn(u, 130):
+				for t in XTianqiBrand.filter_team(logic, u, logic.alive(logic.actors)):
+					if not is_same(t, u):
+						XTianqiSuits.cleanse_one_debuff(logic, t, true)
+
+
+## 队友主动出手结算完：般若跟唱、小铃兰补一招。两条互不引出
+static func _mates(logic, u, act: Dictionary, logs: Array) -> void:
+	for m in logic.actors:
+		if is_same(m, u) or not (m is XActor) or not m.is_alive() or not logic.can_move(m):
+			continue
+		match int(m.actor_id):
+			96:
+				if _has(m, POOL) and _deals(act.skill) and not u.is_attack(act.skill) and XDamage.action_elements(act.skill, u).has(ICE) \
+						and worn(m, 96, HANNYA) and _once(logic, "song_turn", 1):
+					_extra(logic, m, SONG_AGAIN, logic.alive(logic.enemies), 100, logs)
+			127:
+				var fox: Array = act.get("fox", []).filter(func(t): return t.is_alive())
+				if not fox.is_empty() and worn(m, 127) and _once(logic, "fox_turn", 1):
+					_extra(logic, m, ALL_IN, fox.slice(0, 1), HALF, logs, true)
+
+
+## 青芜鸣弦：敌方一次行动打完，她掉过生命或护盾就全队回 TP
+static func _anon(logic) -> void:
+	var f := fx(logic)
+	var a = f.get("anon")
+	f.erase("anon")
+	if a == null or not a.is_alive():
+		return
+	var n: Array = f.get("anon_n", [-1, 0])
+	n = [int(logic.turn), int(n[1]) + 1 if int(n[0]) == int(logic.turn) else 1]
+	f.anon_n = n
+	if n[1] <= ANON_MAX:
+		for t in logic.alive(logic.actors):
+			_tp(logic, t, ANON_TP)
+
+
+## 星锤印：只对记住的那个目标（XBattleLogic.item_cri_raw）
+static func cri_bonus(logic, u, skill: Dictionary, t) -> float:
+	return STAR_CRI if int(skill.get("id", 0)) == THROW and _has(u, ST_STAR) and is_same(fx(logic).get("star"), t) and worn(u, 115) else 0.0
+
+
+## 水晶花：崩坏能只扣爱莉自己当前生命的 10%（XStateEffects 状态脚本扣血处，最低留 1 点在 state_cost）
+static func core_cost(id: int, u, b, amount: float) -> float:
+	if id != CORE or amount >= 0.0 or not worn(u, 85):
+		return amount
+	return -ceilf(float(b.hp) * CORE_PCT / 100.0) if is_same(u, b) else 0.0
+
+
+## 满 10 点放的烽火无尽：随后的公共事件不再加剑思（XTianqiOldSkills.edit）
+static func sword_edit(id: int, list: Array) -> Array:
+	var logic = XAlienBattle.active_logic()
+	if not SWORD_CE.has(id) or logic == null or not logic.has_meta("relic_fx") or not bool(fx(logic).get("sword_hold", false)):
+		return list
+	return list.filter(func(c): return not (int(c.code) == 122 and int(c.parameters[0]) == VAR_SWORD) and not (int(c.code) == 355 and str(c.parameters[0]).contains("当前剑思")))
