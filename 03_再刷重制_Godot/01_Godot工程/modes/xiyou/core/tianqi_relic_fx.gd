@@ -366,8 +366,7 @@ static func after_apply(logic, u, t, r: Dictionary) -> void:
 	_note_hit(logic, u, t, r)
 	if int(r.get("skill", {}).get("id", 0)) == TIDE_AGAIN and _has(t, POOL) and worn(u, 96):  # 再放一次状态会先重置回合，不会越叠越长
 		t.state_turns[POOL] = int(t.state_turns.get(POOL, 0)) + 1
-	if t is XActor and int(t.actor_id) == 159:
-		_note_undying(logic, t)  # 不管谁打的：混乱的队友、自己也会触发「不死之躯」
+	note_undying(logic, t)  # 不管谁打的：混乱的队友、自己也会触发「不死之躯」
 	if not (t is XActor) or not (u is XEnemy):
 		return
 	if (bool(r.get("missed", false)) or bool(r.get("evaded", false))) and _has(t, ST_SAKURA) and worn(t, 92) and int(fx(logic).get("dodge_turn", -1)) != int(logic.turn):
@@ -436,8 +435,8 @@ static func scarf(logic, t, loss: float) -> float:
 
 
 ## 琴里：学了不灭之躯、活着、身上却没有「不死之躯」了＝那一次已经用掉
-static func _note_undying(logic, a) -> void:
-	if a.is_alive() and not _has(a, ST_UNDYING) and a.skill_ids.has(UNDYING):
+static func note_undying(logic, a) -> void:
+	if a is XActor and int(a.actor_id) == 159 and a.is_alive() and not _has(a, ST_UNDYING) and a.skill_ids.has(UNDYING):
 		fx(logic).undying_used = true
 
 

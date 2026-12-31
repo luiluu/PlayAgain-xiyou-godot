@@ -3392,24 +3392,36 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	_horseman_skill = skill
 	var prev_folded := _folded_damage
 	_folded_damage = bool(skill.get("_folded_damage", false)) and XTianqi.active(state)
+	# T1028：主招打完也跑挨打方「受击后」的状态脚本（不死之躯等），跟普通首领的 _establish 一样；机制追加的 follow、元素免疫的 0 伤害不跑。
+	# 普通首领的动作序列里人要到收尾才倒，这里也先撑着，跑完脚本再判倒下；没有这类状态的人原样
+	var respond := hm_direct and value != 0.0 and t is XActor and XTianqi.active(state) and not t.effect_states("respond", false).is_empty()
+	var was_immortal := t.immortal
+	if respond:
+		t.immortal = true
 	execute_hp_damage(u, t, value, false)
 	_folded_damage = prev_folded
 	_horseman_direct = prev_hm
 	_horseman_skill = prev_hm_skill
 	var result := _action_resources.result(t)
 	result.success = true
-	r.result = result.duplicate(true)
 	r.hp = result.hpDamage
 	r.hp_loss = maxf(0.0, hp_before - t.hp)  # T778 R4（P1-2）：记录主伤段实际净 HP 损失（过护盾/蓝染且不含残血溢出，保留 r.hp/shown 原显示口径）
 	r.record_hp = floorf(maxf(0.0, float(r.hp)))
+	if respond:
+		r.state_value = value
+		XStateEffects.run("respond", t, _state_context(u, skill, t, r))
+		t.immortal = was_immortal
+		_action_resources.refresh(t)
+	r.result = result.duplicate(true)
 	r.popupQueue = XResourceContext.popup_queue(result)
-	r.shown = {"hp": result.hpDamage, "mp": result.mpDamage, "tp": result.tpDamage}
+	r.shown = {"hp": r.hp, "mp": result.mpDamage, "tp": result.tpDamage}
 	_action_resources.publish()
 	_action_resources.boss_output.leave_action()
 	_action_resources = previous
 	if t.hp <= 0.0 and t.is_dead():
 		_die(t)
 		r.died = true
+	XTianqiRelicFx.note_undying(self, t)
 	XTianqiSuits.after_horseman_strike(self, u, skill, t, r, hm_direct)  # T778 R3（P1-2）：四骑士主技能直伤补齐不死蚩尤 6 件反伤挂点（机制追加段 follow 不触发）
 	XTianqiAbyssWeapons.horseman_hit(self, u, t, hm_direct)  # T931 镜返：四骑士主技能也算直接命中
 	r.views = views([t, u])

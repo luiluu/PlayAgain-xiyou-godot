@@ -1,7 +1,7 @@
 extends "res://tests/xiyou_t1027_relic_fx.gd"
 ## T1028 专属法宝特效第二批 D＋E 16 件（XTianqiRelicFx、tune.T1022）。台子沿用第一批：每件都跑戴着、不戴、别人穿、关开关四种；
 ## 另有首领、回响、换一场不残留、存读档、自动打一场、西游档原样、卡面。
-## 只跑其中几件：-- --only=74,122；0＝卡面、换场、自动、西游档；1＝回响
+## 只跑其中几件：-- --only=74,122；0＝卡面、换场、自动、西游档；1＝回响；2＝四骑士受击后的状态脚本
 
 func _run() -> void:
 	WHO = {74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047,
@@ -25,6 +25,8 @@ func _run() -> void:
 		_raw()
 	if only.is_empty() or only.has(1):
 		_echo()
+	if only.is_empty() or only.has(2):
+		_knights()
 	_sw(true)
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -526,3 +528,118 @@ func _echo() -> void:
 		var logs := _act(lg, u, 5658)
 		return [_cast_n(logs, 5658), ids.filter(func(i): return m.is_state_affected(i)).size()], func(a, b): return a[1] == 2 and b[1] == 3)
 	Dice.echo = false
+
+
+# ---- 四骑士打人也跑挨打方「受击后」的状态脚本（甲类） ----
+
+const KNIGHT_CAST := {"death": ["holy_sword", 1, 3], "war": ["crackle", 1, 3], "famine": ["landing", 1, 1], "plague": ["bash", 1, 1]}
+
+
+## 真的四骑士战：本人＋曹操那位队友，血给足
+func _knight_fight(line: String, id: int, learn := [], line_up := [], relic := 0) -> XBattleLogic:
+	var s: XState = _logic([id, 13] + line_up, {id: learn}).state
+	XState.current = s
+	var me := s.actor(id)
+	for i in me.equips.size():  # 自带的本命法宝先摘下
+		if me.equips[i] is Dictionary and Fx.RELIC.values().has(int(me.equips[i].get("base", 0))):
+			me.equips[i] = null
+	me.refresh_passive()
+	if relic > 0:
+		_wear(s, me, relic)
+	XTianqiHorsemen.prepare(line, s)
+	var lg := Dice.new()
+	lg.setup(0, s, XBattleRandom.create("0000000000000850"))
+	lg.actors = ([id, 13] + line_up).map(func(x): return s.actor(int(x)))
+	for a in lg.actors:  # 不用 recover_all：开战时真挂上的「不死之躯」要留着
+		a.add_param(0, 1000000.0)
+		a.refresh_resources()
+		a.hp = a.mhp
+	return lg
+
+
+## 骑士真放一招。big＝打得死人
+func _kcast(lg: XBattleLogic, kind: String, t, big := true, hits := 1, scope := 1) -> Array:
+	var kn = lg.enemies[0]
+	if big:
+		kn.add_param(2, 1e9)
+		kn.add_param(4, 1e9)
+	var logs := lg.act(kn, XTianqiHorsemen._skill(kind, kind, scope, hits, 1.0, kind == "crackle"), t)
+	if big:
+		kn.add_param(2, -1e9)
+		kn.add_param(4, -1e9)
+	return logs
+
+
+func _knights() -> void:
+	# 琴里、伊莉雅的「不死之躯」（胡桃是停用角色）：四条线各打一次，跟普通首领站起来的血一样；第二次就倒下
+	for row in [[159, 10052, 2554], [124, 5825, 1580]]:
+		var id: int = row[0]
+		var base := _fight(id, "bare", [row[1]], BOSS_TROOP)
+		var b := base.state.actor(id)
+		for x in [1667, 1668]:  # 伊莉雅还有一条「扣血前留 1 点」（react，归 T1031），两边都先拿掉
+			base._state_remove(b, x, true)
+		if not b.is_state_affected(row[2]):
+			base._state_add(b, row[2])
+		b.refresh_resources()
+		_foe(base, 1e9, b)
+		var want := [b.is_alive(), snappedf(b.hp / b.mhp, 0.01), b.is_state_affected(row[2])]
+		var got := {}
+		for line in KNIGHT_CAST:
+			var lg := _knight_fight(line, id, [row[1]])
+			var u := lg.state.actor(id)
+			for x in [1667, 1668]:
+				lg._state_remove(u, x, true)
+			u.refresh_resources()
+			var had: bool = u.is_state_affected(row[2])  # 开战就带着，不是测试挂的
+			if line == "death":
+				XTianqiHorsemen.fight(lg).mode = "shadow"  # 神圣剑后面的追加普攻另验，这里不让它掺进来
+			var runs := [0]
+			XStateEffects.observer = func(phase, sid, holder, _c):
+				if phase == "respond" and sid == row[2] and is_same(holder, u):
+					runs[0] += 1
+			var logs := _kcast(lg, KNIGHT_CAST[line][0], u)
+			XStateEffects.observer = Callable()
+			var hits := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), u) and str(x.skill.get("tianqi_horseman", "")) == KNIGHT_CAST[line][0]).size()
+			var one := [u.is_alive(), snappedf(u.hp / u.mhp, 0.01), u.is_state_affected(row[2])]
+			var harmed: bool = not bool(XTianqiHorsemen.fight(lg).get("no_damage", true))
+			if id == 159:
+				lg.state.set_variable(1510, 0)
+			if u.is_alive():
+				_kcast(lg, KNIGHT_CAST[line][0], u)
+			got[line] = [one, runs[0], hits, harmed, u.is_alive(), had]
+		_check("knight_undying_%d" % id, want[0] and got.values().all(func(g): return g[0] == want and g[1] == 1 and g[2] == 1 and g[3] and not g[4] and g[5]), [want, got])
+	# 琴里：不死之躯用掉后再倒，火力值复活接得上；没戴法宝就倒
+	var fire := []
+	for on in [true, false]:
+		var lg := _knight_fight("plague", 159, [10052], [], 120 if on else 0)
+		var u := lg.state.actor(159)
+		lg.state.set_variable(1510, 600)
+		var out := []
+		for i in 3:
+			if u.is_alive():
+				_kcast(lg, "bash", u)
+			out.append([u.is_alive(), int(lg.state.variable(1510))])
+		fire.append(out)
+	_check("knight_159_fire", fire == [[[true, 600], [true, 0], [false, 0]], [[true, 600], [false, 600], [false, 600]]], fire)
+	# 机制追加的普攻不跑；普通首领、骑士打没有这些状态的人不变
+	var lf := _knight_fight("death", 124, [5825])
+	var f := lf.state.actor(124)
+	for x in [1667, 1668]:
+		lf._state_remove(f, x, true)
+	lf.horseman_strike(lf.enemies[0], f, XTianqiHorsemen._skill("follow", "追加普攻", 1, 1, 1.0, false), 1e9, false)
+	_check("knight_follow_no", f.is_dead() and f.hp == 0.0, [f.hp, f.state_ids])
+	# 存护的坚墙：戴的人倒下后，跟普通首领一个结果
+	var wall := []
+	for k in [true, false]:
+		var lw: XBattleLogic = _knight_fight("plague", 13, [], [14]) if k else _fight(13, "bare", [], BOSS_TROOP, [14])
+		var w := lw.state.actor(13)
+		var m := lw.state.actor(14)
+		lw._state_add(w, 1452)
+		for x in [w, m]:
+			lw._state_add(x, 1451)
+		if k:
+			_kcast(lw, "bash", w)
+		else:
+			_foe(lw, 1e9, w)
+		wall.append([w.is_dead(), m.is_state_affected(1451)])
+	_check("knight_wall_same_as_boss", wall[0] == wall[1] and wall[0][0], wall)
