@@ -2094,7 +2094,7 @@ static func boss_rule(e, id: int):
 		var need = data().get("actors", {}).get(str(int(u.actor_id)), {}).get("boss_control", "") if u is XActor else ""
 		return "ceil" if need != "" and owns(u, need) else "half"  # 角色行 boss_control：带着这件时控制按向上取整减半（唐三昊天锤：1 回合的也有效）
 	var dot = st.get("dot")
-	if XBossStatus.kind_of(st) == "Debuff" or (dot is Dictionary and not bool(dot.get("healing", false))):  # 持续伤害（卡里的 dot 状态没有减益标记）
+	if (XSideStatus.debuff_tab(st) if XSideStatus.unified() else XBossStatus.kind_of(st) == "Debuff") or (dot is Dictionary and not bool(dot.get("healing", false))):  # 持续伤害（卡里的 dot 状态没有减益标记）
 		return "ceil"
 	return ""
 
@@ -2329,6 +2329,7 @@ static func clear_self_costs(logic) -> void:
 ## 加深层数和「本回合已加重」两个记号进 FIGHT_MARKS，到期、净化、倒下、清状态、开战、战后都清。
 const WOUND_STACK_META := "xtq_wound_stack"
 const WOUND_TURN_META := "xtq_wound_turn"
+const WOUND_FULL_META := "xtq_wound_full"  # 这次挂上实际给了几回合（首领减半后比表里少，T1020 返修 1）；没记的按表
 
 
 static func heal_cut_cfg(id: int) -> Dictionary:
@@ -2359,6 +2360,10 @@ static func heal_cut_on_add(b, id: int, fresh: bool) -> void:
 		turns[id] = turn
 	b.set_meta(WOUND_STACK_META, stacks)
 	b.set_meta(WOUND_TURN_META, turns)
+	if b is XEnemy:
+		var full: Dictionary = b.get_meta(WOUND_FULL_META, {})
+		full[id] = int(b.state_turns.get(id, 1))
+		b.set_meta(WOUND_FULL_META, full)
 	XActor.read_touch()
 
 
@@ -2404,6 +2409,8 @@ static func heal_cut_pct(b, id: int) -> int:
 	var stack := maxi(0, int(stacks.get(id, 0)))
 	var peak := mini(cap, base + stack * step)
 	var max_t := maxi(1, int(XDB.rec("States", id).get("maxTurns", 2)))
+	if b.has_meta(WOUND_FULL_META):
+		max_t = maxi(1, int((b.get_meta(WOUND_FULL_META) as Dictionary).get(id, max_t)))
 	var cur_t := int(b.state_turns.get(id, max_t))
 	var elapsed := maxi(0, max_t - cur_t)
 	return clampi(peak - elapsed * decay, 0, cap)
@@ -3383,7 +3390,7 @@ static func _deals_damage(logic, skill) -> bool:
 ## 本场标记（牛马之魂反击后加成）：开战（start_turns）和战斗结束（XBattleLogic.end_battle）清
 const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn"]
 ## 只在开战、战斗结束清的（换下换上不清）：重伤加深层数与本回合已加重记号、挂状态流水号
-const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, PUT_META]
+const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, WOUND_FULL_META, PUT_META]
 
 
 ## 开战（XBattleLogic._start_battle_effects）和战斗结束：全队（含助力位、替补）和敌人一起清

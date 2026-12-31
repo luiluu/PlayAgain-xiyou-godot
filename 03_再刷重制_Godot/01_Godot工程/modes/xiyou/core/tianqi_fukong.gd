@@ -1200,6 +1200,8 @@ static func _is_negative_state(id: int) -> bool:
 	var st := XDB.rec("States", id)
 	if st.is_empty():
 		return false
+	if XSideStatus.unified():
+		return XSideStatus.debuff_tab(st)  # T1020 返修 1：启封统一分类
 	if int(st.get("restriction", 0)) >= 1:
 		return true
 	var bt := str(st.get("meta", {}).get("BuffType", "")).strip_edges()

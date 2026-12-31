@@ -811,6 +811,8 @@ static func _is_non_direct_context(logic) -> bool:
 static func cleanseable_debuff(id: int) -> bool:
 	if id <= 1:
 		return false
+	if XSideStatus.unified():
+		return XSideStatus.debuff_tab(XDB.rec("States", id))  # T1020 返修 1：与界面「减益」页签同一份
 	if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)):
 		return false
 	var st := XDB.rec("States", id)
