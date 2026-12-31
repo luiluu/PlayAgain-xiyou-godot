@@ -155,9 +155,8 @@ func _run() -> void:
 				logic._regenerate(a, [])
 				r.append(a.hp)
 			elif case == "drain":
-				var bite: Dictionary = XDB.table("Skills").filter(func(k): return k is Dictionary and int(k.get("damage", {}).get("type", 0)) == 5 and int(k.get("scope", 0)) == 2)[0]
-				for i in 6:
-					logic.act(a, XDB.rec("Skills", int(bite.id)), logic.enemies[0])
+				logic._action_resources = logic._new_lifecycle_resources()
+				logic.execute_hp_damage(a, logic.enemies[0], 1000.0, true)
 				r.append(a.hp)
 			else:
 				b.hp = 0
@@ -201,6 +200,21 @@ func _run() -> void:
 	XState.current = west
 	s = west
 	_check("west.same", _diff(_gear("weapon", 1118), single) == [0.0], _diff(_gear("weapon", 1118), single))
+	var arena := _arena(_gear("weapon", 1118))
+	var bad := []
+	var n := 0
+	for r in XDB.table("Skills") + XDB.table("Items"):  # 全部治疗招：开关两边逐位相同
+		if not r is Dictionary or not r.get("damage") is Dictionary or int(r.damage.type) != 3:
+			continue
+		n += 1
+		var v := []
+		for on in [true, false]:
+			XTianqiCombat.FLAT_HEAL = on
+			v.append(XDamage.calculate(r, arena.actors[0], arena.actors[1], {"variance": false, "vars": arena.vars(), "tianqi_logic": arena, "rawValue": -1234.5}).value)
+		if v[0] != v[1]:
+			bad.append(int(r.id))
+	XTianqiCombat.FLAT_HEAL = true
+	_check("west.all_heals", n > 100 and bad.is_empty(), [n, bad])
 	kit.teardown()
 	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1034_flat_heal", "passed": passed, "total": checks}))
 	get_tree().quit.call_deferred(0 if passed == checks else 1)
