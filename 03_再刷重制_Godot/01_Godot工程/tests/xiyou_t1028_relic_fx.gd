@@ -621,13 +621,34 @@ func _knights() -> void:
 			out.append([u.is_alive(), int(lg.state.variable(1510))])
 		fire.append(out)
 	_check("knight_159_fire", fire == [[[true, 600], [true, 0], [false, 0]], [[true, 600], [false, 600], [false, 600]]], fire)
-	# 机制追加的普攻不跑；普通首领、骑士打没有这些状态的人不变
-	var lf := _knight_fight("death", 124, [5825])
-	var f := lf.state.actor(124)
-	for x in [1667, 1668]:
-		lf._state_remove(f, x, true)
-	lf.horseman_strike(lf.enemies[0], f, XTianqiHorsemen._skill("follow", "追加普攻", 1, 1, 1.0, false), 1e9, false)
-	_check("knight_follow_no", f.is_dead() and f.hp == 0.0, [f.hp, f.state_ids])
+	# 追加的普攻打倒人：普通首领的强制追加（_force_action）会跑这段脚本，骑士的追加普攻也跑，各跑一遍；第二下就倒
+	var follows := []
+	for k in [true, false]:
+		var lf: XBattleLogic = _knight_fight("death", 124, [5825]) if k else _fight(124, "bare", [5825], BOSS_TROOP)
+		var f := lf.state.actor(124)
+		for x in [1667, 1668]:
+			lf._state_remove(f, x, true)
+		if not f.is_state_affected(1580):
+			lf._state_add(f, 1580)
+		f.refresh_resources()
+		var runs := [0]
+		XStateEffects.observer = func(phase, sid, holder, _c):
+			if phase == "respond" and sid == 1580 and is_same(holder, f):
+				runs[0] += 1
+		var out := []
+		for i in 2:
+			if k:
+				lf.horseman_strike(lf.enemies[0], f, XTianqiHorsemen._skill("follow", "追加普攻", 1, 1, 1.0, false), 1e9, false)
+			else:
+				lf.enemies[0].add_param(2, 1e9)
+				for n in 20:  # 普攻会打空，打空就再来
+					if lf._force_action([0, 0, 1, lf.actors.find(f)], null).any(func(x): return str(x.get("type", "")) == "hit" and not x.missed and not x.evaded):
+						break
+				lf.enemies[0].add_param(2, -1e9)
+			out.append([f.is_alive(), snappedf(f.hp / f.mhp, 0.01), f.is_state_affected(1580), runs[0]])
+		XStateEffects.observer = Callable()
+		follows.append(out)
+	_check("knight_follow_same_as_boss", follows[0] == follows[1] and follows[0][0][0] and not follows[0][0][2] and follows[0][0][3] == 1 and not follows[0][1][0], follows)
 	# 存护的坚墙：戴的人倒下后，跟普通首领一个结果
 	var wall := []
 	for k in [true, false]:
@@ -643,3 +664,5 @@ func _knights() -> void:
 			_foe(lw, 1e9, w)
 		wall.append([w.is_dead(), m.is_state_affected(1451)])
 	_check("knight_wall_same_as_boss", wall[0] == wall[1] and wall[0][0], wall)
+	# 启封拿不到也穿不上这件（护符栏没有，发的时候换成别的），所以那段脚本不在启封里改
+	_check("wall_not_in_tianqi", not XTianqiGear.allows(XDB.rec("Armors", 4973)) and XTianqiSlotSwap.swap(_fight(13, "bare", [], BOSS_TROOP).state, 4973).size() == 3, XDB.rec("Armors", 4973).get("etypeId"))
