@@ -2416,6 +2416,11 @@ static func heal_cut_pct(b, id: int) -> int:
 	return clampi(peak - elapsed * decay, 0, cap)
 
 
+## 这份重伤挂上时就只给了 1 回合（首领减半）：回合末必掉，不会跨回合加深
+static func heal_cut_one_turn(b, id: int) -> bool:
+	return b != null and b.has_meta(WOUND_FULL_META) and int((b.get_meta(WOUND_FULL_META) as Dictionary).get(id, 0)) == 1
+
+
 ## 身上所有 heal_cut 状态的末段受疗乘区（乘在受疗装之后）
 static func heal_cut_mult(b) -> float:
 	if b == null or not XTianqiCombat.HEAL_REC_UNIFY or not XTianqiCombat.on():

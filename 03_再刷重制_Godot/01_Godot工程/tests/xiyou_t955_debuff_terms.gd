@@ -145,8 +145,8 @@ func _run() -> void:
 	_check("help_three_growth_tq", tq_lines.contains("额外净化 1 个减益") and not tq_lines.contains("负面状态"), tq_lines)
 
 	# ---- 7. 全库减益页签净化审计：0 个常驻负面混入减益页签；标「不可净化」的精确等于写死 18 个，46 个套装净化逐个真调 cleanse_one_debuff 可去掉 ----
-	# T1020 返修 1：减益页签＝能净化，一条不差。原来 18 个「页签里却洗不掉」的，14 个改成能洗；剩下 4 个（自己付的代价 833／1400／1423、写明不可驱散的 2787）归常驻
-	const UNCLEARABLE := [833, 1400, 1423, 2787]
+	# T1020 返修 1：减益页签＝能净化，一条不差。原来 18 个「页签里却洗不掉」的，14 个改成能洗；自己付的代价和写明不可驱散的归常驻（XSideStatus.UNCLEARABLE）
+	const UNCLEARABLE := XSideStatus.UNCLEARABLE
 	var tbl = XDB.table("States")
 	var debuff_ids := []
 	var debuff_perm_leak := []
@@ -195,7 +195,7 @@ func _run() -> void:
 	tip_unpurgable.sort()
 	meta_unpurgable.sort()
 
-	# 页签里的减益逐个真进战斗调一次 XTianqiSuits.cleanse_one_debuff，必须能去掉；4 个例外必须去不掉
+	# 页签里的减益逐个真进战斗调一次 XTianqiSuits.cleanse_one_debuff，必须能去掉；例外必须去不掉
 	var s_lg := XTianqi.start_new_game(0, "plague", [1, 2, 3, 4])
 	XTianqi.take_pending()
 	XTianqi._joining = true
@@ -234,7 +234,7 @@ func _run() -> void:
 	_check("debuff_tab_meta_all_purgable", meta_unpurgable.is_empty(), meta_unpurgable)
 	_check("debuff_tab_two_cleanses_same", suit_only_ids.is_empty(), suit_only_ids)
 	_check("debuff_tab_real_cleanse", suit_cleanse_fail.is_empty(), suit_cleanse_fail)
-	_check("debuff_tab_unclearable_4_not_cleansed", unpurgable_cleanse_fail.is_empty(), unpurgable_cleanse_fail)
+	_check("debuff_tab_unclearable_not_cleansed", unpurgable_cleanse_fail.is_empty(), unpurgable_cleanse_fail)
 
 	# ---- 8. 西游档零差异对照 ----
 	var xy := XState.new_game(3, 1, [8])
