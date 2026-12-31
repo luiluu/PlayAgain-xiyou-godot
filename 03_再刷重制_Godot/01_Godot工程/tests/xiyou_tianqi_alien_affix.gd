@@ -147,9 +147,9 @@ func _thrift() -> void:
 	var c := XTianqiAffixBattle.cost(a, skill, {"mp": 30, "tp": 30})
 	_check("thrift_cost", int(c.mp) == 20 and int(c.tp) == 20, c)
 	var ops := XTianqiAffixBattle.damage_ops({"damage": {"type": 3, "elementId": 0}}, a, a)
-	_check("thrift_heal", ops.any(func(o): return o.field == "healingMultiplier" and is_equal_approx(float(o.value), 0.67)), ops)
+	_check("thrift_heal", ops.any(func(o): return o.field == "healingTaken" and is_equal_approx(float(o.value), 0.67)), ops)
 	var other: XActor = lg.actors[1]
-	_check("thrift_others", XTianqiAffixBattle.damage_ops({"damage": {"type": 3, "elementId": 0}}, a, other).filter(func(o): return o.field == "healingMultiplier").is_empty())
+	_check("thrift_others", XTianqiAffixBattle.damage_ops({"damage": {"type": 3, "elementId": 0}}, a, other).filter(func(o): return o.field == "healingTaken").is_empty())
 	lg.end_battle(1)
 
 
@@ -238,7 +238,7 @@ func _tiers() -> void:
 		var c := XTianqiAffixBattle.cost(b, XDB.rec("Skills", 10), {"mp": 100, "tp": 100})
 		_check("tier_thrift_" + lv, int(c.mp) == 100 - int(w[1]), c)
 		var heal := XTianqiAffixBattle.damage_ops({"damage": {"type": 3, "elementId": 0}}, b, b)
-		_check("tier_thrift_cost_same_" + lv, heal.any(func(o): return o.field == "healingMultiplier" and is_equal_approx(float(o.value), 0.67)))
+		_check("tier_thrift_cost_same_" + lv, heal.any(func(o): return o.field == "healingTaken" and is_equal_approx(float(o.value), 0.67)))
 		lg2.end_battle(1)
 		var s3 := _state()
 		var d := _wear(s3, "war", "again", lv)

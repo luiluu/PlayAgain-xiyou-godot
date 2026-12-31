@@ -1627,6 +1627,13 @@ static func equip_element_panel_cut(a, cache: Dictionary) -> Dictionary:
 	return cut
 
 
+## 状态页「爆伤加成」要扣掉的超额（T1032 核查 P3-7）：直接走战斗那套封顶，各线、秘籍、角色自带都算；爆伤的额度不分招，拿普通攻击去问就行。
+## 某一招、某一次行动才有的加成不在常驻读数里，这里也不算
+static func panel_crit_cut(a, cache: Dictionary) -> float:
+	var frame := {"normalAdd": 0.0, "finalAdd": 0.0, "criticalAdd": 0.0, "elementAdd": {}}
+	return float(apply_nine_cap(XDB.rec("Skills", 1), a, frame, cache, {}).get("crit", 0.0))
+
+
 ## 一本书各池封到 ＋8% 后的量
 static func _book_capped(share: Dictionary, per: float) -> Dictionary:
 	var elem := {}

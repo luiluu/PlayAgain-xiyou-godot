@@ -115,12 +115,15 @@ func _paint_now(c: XMVCanvas) -> void:
 	# 名字＋Lv 行
 	var name_col := XUiSkin.TEXT_3 if dead else (XUiSkin.DOWN if float(v.hp) < float(v.mhp) / 4.0 else XUiSkin.TEXT)
 	var nm := actor.display_name()
-	var name_w := maxf(sx - x - 6, 20)
+	var shield := shield_part()
+	# T1028：有盾时先给「盾 数字」留够位置，名字长就让它截（原来是名字先占满，盾数被截成「盾 3…」）
+	var keep := body.get_string_size(shield, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX).x + 10.0 if shield != "" else 0.0
+	var name_w := maxf(sx - x - 6 - keep, 20)
 	nm = XSkinOTBBar.fit(body, nm, name_w, 18)
 	var y1 := 6 + 18.0
 	XUiSkin.ds(c, body, Vector2(x, y1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, name_col)
 	var nw := body.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	var info := info_text()
+	var info := info_fit(body, sx - 6 - (x + nw + 8))
 	var ix := x + nw + 8
 	if ix < sx - 12:
 		info = XSkinOTBBar.fit(body, info, sx - 6 - ix, XUiSkin.FS_AUX)
@@ -173,21 +176,31 @@ func title_text() -> String:
 
 ## Lv 行：「Lv 等级 · 职业」，有护盾加「盾 数值」，谷雨在队加状态字
 func info_text() -> String:
+	return " · ".join(_info_parts().filter(func(p): return p != ""))
+
+
+## [等级, 称号, 职业, 护盾, 谷雨字]，没有的是空串
+func _info_parts() -> Array:
+	return ["Lv %d" % actor.level, title_text(), str(actor.class_data().get("name", "")), shield_part(), str(_v().get("guyu_text", ""))]
+
+
+func shield_part() -> String:
 	var v := _v()
-	var parts := ["Lv %d" % actor.level]
-	var title := title_text()
-	if title != "":
-		parts.append(title)
-	var cls := str(actor.class_data().get("name", ""))
-	if cls != "":
-		parts.append(cls)
 	var s := float(v.get("shield", 0.0)) + float(v.get("guyu_shield", 0.0))
-	if s > 0.0:
-		parts.append("盾 " + shield_text(s))
-	var g := str(v.get("guyu_text", ""))
-	if g != "":
-		parts.append(g)
-	return " · ".join(parts)
+	return "盾 " + shield_text(s) if s > 0.0 else ""
+
+
+## 这一行放得下的样子：有盾时放不下就依次去掉职业、称号、谷雨字、等级，护盾数字留到最后（T1028）；没盾照旧从尾巴截
+func info_fit(font: Font, w: float) -> String:
+	var parts := _info_parts()
+	var text := info_text()
+	if parts[3] != "":
+		for i in [2, 1, 4, 0]:
+			if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX).x <= w:
+				return text
+			parts[i] = ""
+			text = " · ".join(parts.filter(func(p): return p != ""))
+	return text
 
 
 ## 护盾：血条上从现血量到血量＋护盾叠一段浅蓝（折算同原版 shield_segment：按 max(上限, 血＋盾)）

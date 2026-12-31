@@ -54,8 +54,8 @@ class RecLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 		return calc
 
 	## 骑士／影子／援军／小怪（XTianqiHorsemen._strike）：T692 补元素后按 skill.damage.elementId 记入对应系（未带元素或关开关仍记 "h0"）
-	func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
-		if u is XEnemy and t is XActor and value > 0.0:
+	func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool, cast := {}) -> Dictionary:
+		if cast.is_empty() and u is XEnemy and t is XActor and value > 0.0:  # 带 cast 的走下面 _damage_value 记（T1031）
 			var elem := int(skill.get("damage", {}).get("elementId", 0)) if XTianqiHorsemen.SKILL_ELEMENTS else 0
 			if elem > 0:
 				var ek := str(elem)
@@ -66,7 +66,7 @@ class RecLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 				taken["h0"] = float(taken.get("h0", 0.0)) + value
 				taken_raw["h0"] = float(taken_raw.get("h0", 0.0)) + value
 			hits += 1
-		return super(u, t, skill, value, critical)
+		return super(u, t, skill, value, critical, cast)
 
 	func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, push := false) -> float:
 		_last_row = {}

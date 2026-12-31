@@ -373,6 +373,25 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 	return false
 
 
+## T1034：装备的「每次主动治疗 +N」（<Element Amplify 10: +N>）接进启封治疗结算；false＝退回不读。只管启封，西游档恒不读（原版现行版本也不读）。
+static var FLAT_HEAL := true
+
+
+## 这一招每次给每个目标加的固定治疗值（正数；不加时 0），还没乘目标受疗。口径照旧插件 YEP_ElementCore：每段、每个目标各一整份。
+## 只认我方对队友或自己放的治疗招；道具、能复活的招（去得掉阵亡，或只对阵亡队友）一律不加。
+## 它是这次治疗的一部分：结算处乘跟主治疗量同一个受疗倍率；施法者的治疗加成、浮动不放大它。
+static func flat_heal(item: Dictionary, a, s) -> float:
+	if item.has("itypeId") or not XBattleEval.for_friend(item) or XBattleEval.for_dead_friend(item) \
+			or item.get("effects", []).any(func(e): return int(e.code) == 22 and int(e.dataId) == 1):
+		return 0.0
+	return flat_heal_total(a, s)
+
+
+## 身上装备「每次主动治疗 +N」的合计（状态页也读这个）
+static func flat_heal_total(a, s) -> float:
+	return maxf(0.0, XDamage._sum_yep(a, "elementAmplifyN", 10, XDamage._yep_objects(a))) if FLAT_HEAL and a is XActor and on(s) else 0.0
+
+
 ## T952 返修 1＋T963 返修 1：启封里灼烧、中毒这类持续扣血一律按 1 倍算，跟受疗高低脱开（首领每回合 5% 上限用同一个数）。
 ## 关 HEAL_REC_UNIFY 退回 T952 写法（仅 rec <= 0 按 1 倍）；关 TUNE_T952 或西游档恒原样返回。
 static func loss_rec(rec: float) -> float:

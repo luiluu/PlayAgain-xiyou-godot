@@ -62,9 +62,10 @@ func _tide_order() -> void:
 ## 注：T1020 已令启封同阵营幸运倍数恒 1；此处单测 T1021 把 hitType 改 0 的回退对照，临时关 DEBUFF_LUCK 还原原版高幸运差阻断
 func _ally_hit() -> void:
 	var prev_luck := XTianqiCombat.DEBUFF_LUCK
-	XTianqiCombat.DEBUFF_LUCK = false
 	for row in [[96, 8155, 1124], [96, 4442, 704]]:
-		for on in [false, true]:
+		for pair in [[false, false], [false, true], [true, true]]:  # [减益幸运开关, T1021 开关]；末一组是默认配置
+			XTianqiCombat.DEBUFF_LUCK = pair[0]
+			var on: bool = pair[1]
 			_sw(on)
 			var lg := _logic([row[0], 13], {row[0]: [row[1]]})
 			var u := lg.state.actor(row[0])
@@ -76,7 +77,7 @@ func _ally_hit() -> void:
 				u.mp = u.mmp
 				lg.execute(u, XDB.rec("Skills", row[1]), t, true)
 				got += int(t.is_state_affected(row[2]))
-			_check("ally_%d_%s" % [row[1], on], got == (12 if on else 0), got)
+			_check("ally_%d_%s%s" % [row[1], on, "_default" if pair[0] else ""], got == (12 if on else 0), got)
 	XTianqiCombat.DEBUFF_LUCK = prev_luck
 
 
@@ -209,6 +210,11 @@ func _cards() -> void:
 		for id in [2864, 5848, 10753]:
 			var card := _panel(id)
 			_check("panel_tp_%d_%s" % [id, on], card.contains("每次出手命中后回复 10 TP（限 1 次）") == on, card)
+		if on:  # 合批 1231c 核查 P3-3：两张带折算倍数的卡钉住折算值
+			var n5848 := str(XDB.rec("Skills", 5848).note)
+			_check("card_fold_5848", n5848.contains("伤害：物理攻击×48%＋魔法攻击×48%＋物理抗性×15%＋魔法抗性×15%＋行动速度×36%＋幸运×49.5%"), n5848)
+			var n10753 := str(XDB.rec("Skills", 10753).note)
+			_check("card_fold_10753", n10753.contains("伤害：每个敌人每段 物理攻击×17%＋行动速度×40.8%"), n10753)
 		var pup := _panel(5139)
 		_check("panel_5139_%s" % on, pup.contains("自然伤害 +10%") == on, pup)
 		_check("card_shaman_%s" % on, [227, 5134, 5135, 5136, 5137, 5138, 5139, 5140, 5896].all(func(i): return str(XDB.rec("Skills", i).note).contains("取高") == on))

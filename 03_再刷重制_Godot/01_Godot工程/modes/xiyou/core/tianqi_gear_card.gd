@@ -369,7 +369,7 @@ static func stat_row(k: String, v: float) -> Array:
 	var sub := k.get_slice(":", 1) if k.contains(":") else ""
 	match k.get_slice(":", 0):
 		"tpmax": return ["TP", "TP 上限 " + _signed(v)]
-		"eln": return ["治疗", "每次 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
+		"eln": return ["治疗", "每次主动 " + _signed(v)] if _element(int(sub)) == "治疗" else ["增伤", "每段%s伤害 %s" % [_element(int(sub)), _signed(v)]]
 		"rate": return ["承伤", "%s %s" % ["所有元素" if sub == "all" else "所有伤害" if sub == "dmg" else _element(int(sub)), _pct(v - 1.0)]]
 		"imm": return ["免疫", str(XDB.rec("States", int(sub)).get("name", ""))]
 		"bonus": return ["增伤", "伤害 " + _pct(v)]
@@ -545,7 +545,7 @@ static func stat_rows(cap: Dictionary) -> Array:
 
 
 ## 名目的颜色：T888 的属性色（XStatText），表里没有的几样借同类的，不另起颜色
-const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "暴击闪避": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "TP 回复": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次治疗": "heal",
+const _HUE := {"反击": "cdm", "魔闪": "eva", "避暴": "eva", "暴击闪避": "eva", "反射": "eva", "回生": "hp", "回魔": "mp", "回气": "tp", "TP 回复": "tp", "承伤": "res", "每段承伤": "res", "减伤": "res", "所受伤害": "res", "受疗": "heal", "治疗": "heal", "每次主动治疗": "heal",
 	"魔耗": "mp", "充能": "tp", "先制": "agi", "TP 上限": "tp", "全系伤害": "atk", "除物理外全系伤害": "atk", "所有伤害": "atk", "伤害": "atk", "双抗": "def", "无视防御": "pen", "无视双抗": "pen"}
 
 

@@ -241,14 +241,14 @@ func _battle() -> void:
 	e.hp = e.mhp * 0.5
 	_check("hail.aoe", _near(_op(XTianqiTrumpet.damage_ops(_skill(2), a, e), "finalAdd"), 0.2))
 	_check("hail.single", _near(_op(XTianqiTrumpet.damage_ops(_skill(1), a, e), "finalAdd"), -0.1))
-	_check("hail.ally_heal_none", _op(XTianqiTrumpet.damage_ops(_skill(8, 3), a, b), "healingMultiplier") == null)
+	_check("hail.ally_heal_none", _op(XTianqiTrumpet.damage_ops(_skill(8, 3), a, b), "healingTaken") == null)
 	# 二号
 	e.hp = floorf(e.mhp * 0.2)
 	_check("blood.low", _near(_op(XTianqiTrumpet.damage_ops(_skill(2), a, e), "finalAdd"), 0.7))
 	e.hp = e.mhp
 	_check("blood.high", _near(_op(XTianqiTrumpet.damage_ops(_skill(2), a, e), "finalAdd"), 0.1))
 	# 三号：受治疗、持续效果
-	_check("worm.heal", _near(_op(XTianqiTrumpet.damage_ops(_skill(7, 3), b, a), "healingMultiplier"), 0.8))
+	_check("worm.heal", _near(_op(XTianqiTrumpet.damage_ops(_skill(7, 3), b, a), "healingTaken"), 0.8))
 	_check("worm.dot", _near(XTianqiTrumpet.dot_value(a, 100.0), 133.0))
 	_check("worm.dot_other", _near(XTianqiTrumpet.dot_value(b, 100.0), 100.0))
 	var harm := -1

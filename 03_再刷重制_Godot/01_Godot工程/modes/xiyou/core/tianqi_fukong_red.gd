@@ -587,7 +587,14 @@ static func _crisis(logic, a) -> Array:
 	if not _knows(a, P_CRISIS):
 		return []
 	var d := _d(a)
-	if bool(d.crisis_used) or float(a.hp) >= float(a.mhp) * CRISIS_HP_RATE:
+	if bool(d.crisis_used):
+		return []
+	if float(a.hp) >= float(a.mhp) * CRISIS_HP_RATE:
+		d.erase("crisis_hold")
+		return []
+	# T1031：挨打打回去的算反击，被破产那一下不放、也不算用掉；要再掉血才放，不会拖到下一个人行动完自己冒出来
+	if XTianqiHorsemen.counter_mult(logic, a) <= 0.0 or float(a.hp) >= float(d.get("crisis_hold", INF)):
+		d["crisis_hold"] = float(a.hp)
 		return []
 	d.crisis_used = true
 	var logs := [_text("%s陷入危机，红光暴走！" % a.display_name())]

@@ -1401,7 +1401,10 @@ func healing_amount(t: XBattler, rec: Dictionary, item: bool, mp: bool) -> float
 		amount = safe_damage(actor, t, healer) * _rec_factor(t, healer) / float(prayer_targets(rec))
 	for e in rec.get("effects", []):
 		if int(e.code) == (12 if mp else 11):
-			amount += (mx * float(e.value1) + float(e.value2)) * maxf(0.0, t.rec) * (maxf(0.0, actor.pha) if item else 1.0)
+			var base := mx * float(e.value1) + float(e.value2)
+			if not mp and base > 0.0 and amount <= 0.0:
+				base += XTianqiCombat.flat_heal(rec, actor, logic.state)  # T1034：同 _apply_effect，一招只加一次
+			amount += base * maxf(0.0, t.rec) * (maxf(0.0, actor.pha) if item else 1.0)
 	return maxf(0.0, amount)
 
 

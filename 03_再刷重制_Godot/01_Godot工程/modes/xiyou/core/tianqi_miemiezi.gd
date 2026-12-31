@@ -823,7 +823,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if int(d.counters_turn) != turn:
 				d.counters_turn = turn
 				d.counters_n = 0
-			if int(d.counters_n) < COUNTER_PER_TURN:
+			if int(d.counters_n) < COUNTER_PER_TURN and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 				d.counters_n = int(d.counters_n) + 1
 				_pending.append({"kind": "counter", "user": t, "target": u})
 		t.param_mark_dirty()
@@ -859,7 +859,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 		var total := float(t.hp) + float(t.shield) + XGuyu.shield_of(t)
 		if value >= total:
 			d.apex_used = true
-			if u != null and not is_same(u, t) and u.is_alive() and not u.is_actor():
+			if u != null and not is_same(u, t) and u.is_alive() and not u.is_actor() and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 				_pending.append({"kind": "apex", "user": t, "target": u})
 			else:
 				_pending.append({"kind": "apex", "user": t, "target": null})

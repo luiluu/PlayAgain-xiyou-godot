@@ -9,7 +9,7 @@ static func descriptor() -> Dictionary:
 	return {"id": "actor-modules", "version": "1", "capabilities": ["damage.actor_modules"],
 		"contexts": ["facts"], "hooks": [{"point": "damage.before", "order": 3, "reads": ["facts.actorModules"],
 			"writes": ["mode", "kind", "elements", "physicalDefenseRate", "physicalIncomingPierce", "resistancePierce", "magicalDefenseRate", "elementAdd", "normalAdd", "finalAdd", "finalMultiplier", "skillMultiplier",
-				"settlementMultiplier", "criticalAdd", "incomingMultiplier", "categoryMax", "healingMultiplier"], "handler": build}]}
+				"settlementMultiplier", "criticalAdd", "incomingMultiplier", "categoryMax", "healingMultiplier", "healingTaken"], "handler": build}]}
 
 
 ## 15 个专属模块钩子的总账来源名（XTianqiLedger，damage_ledger.json 的 module.* 行），和 capture 里的调用一一对应、次序相同

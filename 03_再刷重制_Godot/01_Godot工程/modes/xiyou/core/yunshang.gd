@@ -1280,7 +1280,8 @@ static func after_hp(logic, u, t, value: float, item: Dictionary, hp_before := I
 		frame.total = float(frame.total) + minf(hp_before, maxf(0.0, value))
 		(frame.hits as Array).append({"target": t, "value": value, "critical": bool(logic._action_resources.result(t).get("critical", false))})
 	var d := data(t)
-	if int(d.get("key", -1)) == 0 and int(d.guard_until) >= round and int(d.guard_until) > 0 and derived_frame.is_empty() and u is XEnemy and value > 0.0:
+	if int(d.get("key", -1)) == 0 and int(d.guard_until) >= round and int(d.guard_until) > 0 and derived_frame.is_empty() and u is XEnemy and value > 0.0 \
+			and XTianqiHorsemen.counter_mult(logic, t) > 0.0:
 		d.guard_until = 0
 		pending.append_array(derived(logic, t, u, MOUNTAIN, {"rate": 0.5}))
 

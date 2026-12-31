@@ -951,7 +951,7 @@ static func auto_action(logic, a) -> Array:
 				return allies.filter(func(x): return not XBinding.untargetable(x) and (x.hp + XSmartAI.shield_points(x)) / maxf(1.0, x.mhp) < line).size()
 			var arm := "shield" if low.call(AI_HURT) >= 2 or (cur == "shield" and (low.call(AI_HURT) >= 1 or low.call(AI_HEALED) >= 2)) else ("sword" if foes.size() >= 2 else "hammer")
 			want = arm if cur != arm and logic.can_use(a, XDB.rec("Skills", skill_id("yiwu." + arm))) else null
-		if want != null:
+		if want != null and not XTianqiRelicFx.yiwu_done(logic, a):  # T1028
 			return [XDB.rec("Skills", skill_id("yiwu." + str(want))), null]
 		var s := support_skill(a)
 		var key := key_of(s) if not s.is_empty() else ""
@@ -1231,7 +1231,7 @@ static func meets(a, skill: Dictionary) -> bool:
 		if key.begins_with("yiwu."):
 			var d = data(a)
 			var cur = (d.reserve if d.reserve != null else d.weapon) if d != null else null
-			return bound and key.substr(5) != cur
+			return bound and key.substr(5) != cur and not XTianqiRelicFx.yiwu_done(XAlienBattle.active_logic(), a)  # T1028 止戈环：同一回合不能再易武
 		if key.begins_with("huawu."):
 			return not bound
 		if key.begins_with("support."):
