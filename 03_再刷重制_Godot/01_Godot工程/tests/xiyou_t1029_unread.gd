@@ -1,6 +1,6 @@
 extends "res://tests/xiyou_tianqi_weak_b3b.gd"
 ## 【cc·T1029·未经审查】卡面写了、原来没人读的：按类型净化（<Remove BuffType>）、按类型免疫（<ImmunityBuff>）、迪昂击倒后再放一次、
-## 虎姐整回合没挨打回合末补唱、31 层伪死亡 1705 复活时一起解除
+## 虎姐整回合没唱过回合末补唱
 
 const PLAIN := 1580  # 随便一个没有类型的状态，对照用
 
@@ -112,12 +112,12 @@ func _encore() -> void:
 		_next_turn(lg)
 		logs = XTianqiWeakB3B.take_logs(lg)
 		_check("encore_hit_%s" % on, _user_acts(logs, a, 5930) == 0, _acts(logs))
-		# 挨打时被沉默没唱成，回合末不补；没挨打但被沉默，也不唱
+		# 挨打时被沉默没唱成，回合末能唱了就补；回合末还沉默着，不唱
 		a.add_state(6)
 		_foe_act(lg, lg.enemies[0], a)
 		a.remove_state(6)
 		_next_turn(lg)
-		_check("encore_struck_mute_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == 0)
+		_check("encore_struck_mute_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == (1 if on else 0))
 		a.add_state(6)
 		_next_turn(lg)
 		_check("encore_mute_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == 0)
@@ -129,6 +129,12 @@ func _encore() -> void:
 		_check("encore_over_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == 0)
 		lg.end_battle(0)
 	XTianqiWeakB3B.ENCORE = true
+	# 5929 卡面照启封实际写（3% 生命、伤害 +5%），原版的数不再出现；回退开关关掉回原文
+	for on in [true, false]:
+		_switch(on)
+		var v := str(XDB.rec("Skills", 5929).get("note", ""))
+		_check("card5929_%s" % on, v.contains("为队友回复 3% 最大生命") == on and v.contains("全队伤害 +5%") == on and v.contains("5点特技值") != on, v)
+	_switch(true)
 
 
 func _run() -> void:

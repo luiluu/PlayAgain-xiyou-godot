@@ -12,7 +12,7 @@ var pol_arg := ""  # --pol=：两边都用这种打法
 
 
 ## 战报里的话 → 记录用的键（云端结果只留编号、数字和英文键）
-const WORDS := {"承受「": "bear", "必定碎甲": "crush", "还以颜色": "rage", "将护盾交予": "give", "护盾击破": "repay", "沙和尚 反扑": "counter", "补放「流沙乱舞」": "late", "接过": "take", "震碎": "shatter", "即兴开唱": "song"}
+const WORDS := {"承受「": "bear", "必定碎甲": "crush", "还以颜色": "rage", "将护盾交予": "give", "护盾击破": "repay", "沙和尚 反扑": "counter", "补放「流沙乱舞」": "late", "接过": "take", "震碎": "shatter", "即兴开唱": "song", "压轴开唱": "encore"}
 
 
 class BenchLogic extends VPLogic:
@@ -51,7 +51,15 @@ class BenchLogic extends VPLogic:
 			if not XTianqiWeakB3B.can_sing(self, t):
 				fired["struck_mute"] = int(fired.get("struck_mute", 0)) + 1
 		var had: Array = t.state_ids.duplicate()
+		var hp0 := float(t.hp)
 		var res := super(u, skill, t)
+		if int(skill.get("id", 0)) == 5930 and not XBattleLogic.is_item(skill):  # T1029：说唱实回的生命占上限百分比，全队累计
+			fired["song_n"] = int(fired.get("song_n", 0)) + 1  # 唱到几人次
+			fired["song_heal"] = snappedf(float(fired.get("song_heal", 0.0)) + maxf(0.0, float(t.hp) - hp0) / t.mhp * 100.0, 0.1)
+			var dose := snappedf(absf(XTianqiSkills._formula(u, t, skill)) / t.mhp * 100.0, 0.1)  # 唱出的量：结算公式算出的每人次回复占上限 %，溢出也算
+			fired["song_dose"] = float(fired.get("song_dose", 0.0)) + dose
+			var k := "song_t%d" % turn
+			fired[k] = fired.get(k, []) + [[int(t.actor_id), dose]]
 		if u is XEnemy and t is XActor:  # 敌人给我方新挂上的状态号
 			for id in t.state_ids:
 				if not had.has(id):

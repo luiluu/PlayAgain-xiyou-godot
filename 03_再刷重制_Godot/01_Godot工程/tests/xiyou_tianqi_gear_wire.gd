@@ -106,7 +106,7 @@ func _notes(a: XActor) -> void:
 		var g := XGear.template(r[0].get_slice(":", 0), int(r[0].get_slice(":", 1)))
 		_check("去说明 " + r[0], str(XTianqiSkills.gear_view(g).note).length() > 50 and not str(XTianqiSkills.gear_view(g).note).contains(r[1]), XTianqiSkills.gear_view(g).note)
 	# 停产专武：蓝字特效行逐条对死（圣*银河钉锤只剩月痕一条，去掉后没有特效行；等级、暴击这些白字行还在）
-	for r in [["weapon:1527", ["特效：净世（神霄净世诀多一段）"]], ["weapon:1544", ["特效：净世（神霄净世诀多一段）"]], ["weapon:1692", []], ["weapon:2021", ["特效：魔道之弓（所有伤害替换为寒冰）"]]]:
+	for r in [["weapon:1527", ["特效：净世（神霄净世诀多一段）"]], ["weapon:1544", ["特效：净世（神霄净世诀多一段）"]], ["weapon:1692", []], ["weapon:2021", ["特效：魔道之弓（所有伤害替换为寒冰）", "特效：学了元素转换的书，所有攻击和技能伤害以书上的属性为准"]]]:
 		var n := str(XTianqiSkills.gear_view(XGear.template(r[0].get_slice(":", 0), int(r[0].get_slice(":", 1)))).note)
 		var lines := []
 		for m in RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\](.*?) size=").search_all(n):
