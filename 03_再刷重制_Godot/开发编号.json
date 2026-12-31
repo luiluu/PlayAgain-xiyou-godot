@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1122",
-  "sequence": 1122,
-  "next": "dev.1123",
-  "nextSequence": 1123,
+  "current": "dev.1123",
+  "sequence": 1123,
+  "next": "dev.1124",
+  "nextSequence": 1124,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "合批 1231a：T1010 符文之语图鉴直读真源、T1011＋T1013 旧宝珠下架与强化石修补、T1001＋T1008＋T1009 文字清理与道具／宝珠效果说明、T992 调怪梯子与验场工具、T1012 自身招式眩晕不可解除，及祭坛分流／格式转义／目标标签修复",
+  "currentChange": "合批 1231b：T1015 四骑士行走图接进第 36 层、T1016 34～36 层层号统一入口与首领弱抗、T1014 技能书精魂掉落率文字、T890 重量汇总与免疫／主攻／错层校验工具",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
