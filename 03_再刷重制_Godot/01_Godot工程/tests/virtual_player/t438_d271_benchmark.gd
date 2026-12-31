@@ -49,6 +49,8 @@ var artifact_mode := "none"
 var out_path := ""
 var verbose := false
 var hp_audit := false  # T538
+const Split := preload("res://tests/virtual_player/split_ledger.gd")
+var split_on := false  # T1017 返修1：分账，结果多一栏 split
 var hp_trial := false  # T538：三档试测（带 --hp-audit 才有意义）
 var target_turns := -1  # T538 P2-4：显式指定本档目标回合（--target-turns=N；未指定时回落 base.turns）
 var curve_on := false  # T992：每回合多记一行 [我方行动数, 净掉血, 其中回血, 回合末在场敌人编号]，量血量弹性用
@@ -129,7 +131,7 @@ static func template_label(tpl: String) -> String:
 
 
 var grad := false   # 毕业队回头打：照 36 层毕业装建档，站到要打的那层
-var use_ladder := false   # 重量台子 B、C 组写 true：首次到层的队也走正式建档器
+var use_ladder := OS.get_cmdline_user_args().has("--ladder")   # 重量台子 B、C 组写 true：首次到层的队也走正式建档器
 ## 本场景自己跑、use_ladder 的才用正式建档器；别的子类沿用旧配装，免得改动它们已经核过的数。只能 load：建档器 preload 了本文件
 func _ladder() -> GDScript:
 	return load("res://tests/virtual_player/ladder_build.gd") if use_ladder or (get_script() as Script).resource_path == "res://tests/virtual_player/t438_d271_benchmark.gd" else null
@@ -1348,6 +1350,9 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 	if run_events:
 		_drain(logic, logic.troop_events())
 
+	var book = Split.new(logic) if split_on else null
+	if book != null:
+		logic.split = book
 	var enemy_hp0 := 0.0
 	var opening_enemies := []
 	for e in logic.enemies:
@@ -1366,7 +1371,9 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			break
 		var acts := 0
 		logic.start_turn()
-		logic.take_turn_start_logs()
+		var start_logs: Array = logic.take_turn_start_logs()
+		if book != null:
+			book.turn_started(start_logs)
 		var count := 0
 		var turn_first := true
 		while count < 120:
@@ -1381,11 +1388,17 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 			count += 1
 			acts += int(u is XActor)
 			var cmd := [null, null] if run_events and logic.take_cleared(u) else logic.decide(u)
-			logic.act(u, cmd[0], cmd[1])
+			if book != null:
+				book.before(u, cmd)
+			var act_logs := logic.act(u, cmd[0], cmd[1])
+			if book != null:
+				book.after(u, cmd, act_logs)
 			if logic.is_over():
 				break
 		if not logic.is_over():
-			logic.end_turn()
+			var end_logs := logic.end_turn()
+			if book != null:
+				book.turn_ended(end_logs)
 			if run_events:
 				_drain(logic, logic.troop_events(null, true))
 		if bleed > 0.0 and logic.hp_audit != null and not logic.is_over():
@@ -1420,10 +1433,13 @@ func _fight_troop(s: XState, troop: int, run_events: bool, logic: XBattleLogic) 
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
 	var alien := _alien_desc(logic)
+	var split: Dictionary = book.done() if book != null else {}
+	logic.split = null
 	var audit := _hp_audit_digest(logic, done, _audit_turns if _audit_turns > 0 else target_turns) if hp_audit and logic.hp_audit != null else {}
 	logic.end_battle(0 if won else 2)
 	return {
 		"hp_audit": audit,
+		"split": split,
 		"aborted": logic.aborted,
 		"opening_enemies": opening_enemies,
 		"won": won,

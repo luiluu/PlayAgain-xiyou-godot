@@ -292,7 +292,7 @@ def judge(cells):
                     break
         observe = c['kind'] in ('w4', 'en') or c['kind'] == 'lo' and c['f'] < LOW_FROM or c.get('tier') == '天外首领'
         verdict = {1: '不过线', 2: '待判'}.get(hp, '观测') if observe else '场数不够' if short else '不过线' if bad else '待判' if hp == 2 else '种子分歧' if split else '过线'
-        out.append({**{k: v for k, v in c.items() if k not in ('seeds', 'elastic')}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'verdict': verdict})
+        out.append({**{k: v for k, v in c.items() if k not in ('seeds', 'elastic')}, 'where': where, 'sum': s, 'per': per, 'bad': bad, 'split': split, 'ledger': SPEC.pool_split(rows), 'verdict': verdict})
     at = {(c['kind'], c['f'], c['diff'], c['line']): c for c in out if c['kind'] != 'co'}
     for (kind, f, d, line), c in at.items():
         up = at.get(('up', f, d, line))
@@ -387,7 +387,7 @@ def gather(merged, spec, allow_bleed=False):
                     errors.append(tag + '：代码或数据版本跟别的条不一样')
                     continue
                 freeze = d['freeze']
-                off = stand_error(d['rows'], c['f'], given=c.get('kind') == 'co')
+                off = stand_error(d['rows'], c['f'], given=c.get('kind') == 'co') or next(('分账' + w for w in (SPEC.split_problem(r.get('split')) for r in d['rows']) if w), '')
                 if off:
                     errors.append(tag + '：' + off)
                     continue
@@ -441,6 +441,13 @@ def report(spec, merged, elastic=None, allow_bleed=False):
             ub = '（95%% 上界 %.1f%%）' % upper95(s['wins'], s['n']) if r['kind'] == 'lo' and r['diff'] == 'zhengdao' else ''
             out.append('| %s | %d | %.0f%%%s | %s | %s | %d | %d | %s | %s | %s |' % (r['where'] + (' `%s`' % r['key'] if r.get('key') else ''), s['n'], s['win'], ub, t(s['turns']),
                        '、'.join('%s: %.0f%%/%s' % (k, v['win'], t(v['turns'])) for k, v in r['per'].items()), s['timeout'], s['instant'], hp_text(s), r['verdict'], '；'.join(r['bad'])))
+    led = [c for c in rows if c.get('ledger')]
+    if led:
+        pct = lambda v: '%.0f%%' % (v * 100)
+        out += ['', '## 分账', '', '首领出手＝真出手÷本该行动（被控得没轮到也算本该行动）；减益在场的分母也是它。逐招逐状态看 json 里的 ledger。', '',
+                '| 格 | 敌人掉血 普通／即死／回合末 | 我方掉血 普通／即死／回合末 | 首领出手 | 在场最久的减益 |', '|---|---|---|---:|---|']
+        out += ['| %s | %s | %s | %d/%d | %s |' % (c['where'], '／'.join(pct(c['ledger']['foe_loss'][k]) for k in 'nie'), '／'.join(pct(c['ledger']['our_loss'][k]) for k in 'nie'),
+                c['ledger']['boss_act'], c['ledger']['boss_can'], '、'.join('%s %s' % (k, pct(v)) for k, v in list(c['ledger']['cover'].items())[:4])) for c in led]
     out += ['', '## 报警', ''] + (['- **%s**：%s（%s）' % (a['where'], a['text'], a['code']) for a in alarms] or ['无'])
     return '\n'.join(out) + '\n', {'rows': rows, 'alarms': alarms, 'freeze': freeze, 'errors': [], 'bleed': allow_bleed}, CONTROL if allow_bleed else 1 if failed or alarms else 0
 

@@ -19,14 +19,18 @@ FREEZE = {'kit': 'ladder_v0.3', 'K': 0.5, 'enemy_hp_pct': 40, 'code_md5': 'a' * 
 
 def stand(f, **kw):
     """站在这一层守层者那张图、天平货照真实生效"""
-    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': m.SPEC.level_cap(f), 'gear_lv': 1, 'prog': f, 'squad': 'first', **kw}
+    return {'f': f, 'place': f, 'map': m.SPEC.STAND_MAP[f], 'resist': f, 'alien': [], 'grow': True, 'goods': 'on', 'given': False, 'lv': m.SPEC.level_cap(f), 'gear_lv': 1, 'prog': f, 'squad': 'first', 'supply': 'none', **kw}
 
 
 STAND = stand(22)
 
 
+LOSS = {'n': 900, 'i': 100, 'e': 0, 's': 0, 'o': 0, 'g': 0, 'bal': 0}
+SPLIT = {'foe': LOSS, 'ours': LOSS, 'kills': [[9, 80, '168', 3333, '0:532', 'n']], 'acts': 80, 'boss': {'0:532': {'can': 10, 'act': 9, 'lost': 1, 'on': {'22': 6}}}, 'put': {}, 'seal': {}}
+
+
 def rows(n, wins, turns=10, **over):
-    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, 'stand': dict(STAND), **over} for i in range(n)]
+    return [{'won': int(i < wins), 'lost': int(i >= wins), 'timeout': 0, 'aborted': 0, 'turns': turns, 'half': 0, 'enrage': 0, 'bleed': 0.0, 'stand': dict(STAND), 'split': SPLIT, **over} for i in range(n)]
 
 
 def cell(kind, f, diff, seeds, line='-', **kw):
@@ -231,7 +235,10 @@ class GatherTests(unittest.TestCase):
         def other(d): d['rows'][3]['stand']['map'] = 9999
         def resist(d): d['rows'][3]['stand']['resist'] = 21
         def named(d): d['rows'][3]['stand'].update(map=9999, given=True)
-        for edit, word in ((other, '该站 119 号图'), (resist, '抗性按 21 层算'), (named, '不该自己点名图'), (cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在')):
+        def free(d): d['rows'][3]['stand']['supply'] = 'free'
+        def nosplit(d): d['rows'][3].pop('split')
+        def badsplit(d): d['rows'][3]['split'] = {**SPLIT, 'boss': {}}
+        for edit, word in ((other, '该站 119 号图'), (resist, '抗性按 21 层算'), (named, '不该自己点名图'), (cut, '没写站在'), (floor, '实际站在 21 层'), (nomap, '没写站在'), (goods, '天平货口径'), (legacy, '没写站在'), (free, '无限补给'), (nosplit, '分账'), (badsplit, '没有敌人的行动账')):
             text, _, rc = m.report(self.spec, self.merged(edit))
             self.assertEqual(rc, 2, edit.__name__)
             self.assertIn(word, text)

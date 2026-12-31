@@ -17,6 +17,9 @@ extends XBattleLogic
 ## 总开关：关掉＝虚拟玩家照旧用游戏原自动战斗（改前口径）
 static var REVIVE := true
 
+## T1017 返修1：分账（split_ledger.gd）。空着＝不记；下面几个转手只在记账时多记一笔，不改结果、不取随机数
+var split = null
+
 var revive_casts := 0
 var revive_items := 0
 var falls := {}
@@ -174,3 +177,25 @@ func _skill_reviver_waiting(me: XActor) -> bool:
 		if revive_skills(b).any(func(s): return legal_revive(ai, s, false)):
 			return true
 	return false
+
+
+func state_rate(b: XBattler, id: int) -> float:
+	var r := super(b, id)
+	if split != null:
+		split.rate(b, id, r)
+	return r
+
+
+func _state_add(b: XBattler, id: int) -> void:
+	var had: bool = split != null and b.state_ids.has(id)
+	super(b, id)
+	if split != null:
+		split.added(b, id, had)
+
+
+func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}) -> bool:
+	var had: bool = split != null and int(t.buffs[pid]) < 0
+	var ok := super(u, t, pid, turns, item)
+	if split != null:
+		split.debuffed(t, pid, had, ok)
+	return ok

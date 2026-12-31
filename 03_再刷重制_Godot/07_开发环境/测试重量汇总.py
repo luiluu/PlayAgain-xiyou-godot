@@ -33,6 +33,20 @@ TIERS = {1: 'strong', 9: 'weak', 30: 'weak', 104: 'strong', 106: 'strong', 117: 
 WEAK_WAN = {9: 97, 30: 123}  # 30 贴着弱者上沿，两个种子判不准
 
 
+def whole(pk, avg=1.0, high=1.0, sid=1):
+    """整次两栏和理论上限：选定的那招采两次，均值、最高、赢家次数都从这两次来"""
+    top, low = pk * high, pk * (2 * avg - high)
+    return {'base_from': 'natural', 'cap_peak': pk, 'cap_skill': 1, 'cap_learned': True, 'whole_skill': sid, 'whole_name': '某招', 'whole_avg': (top + low) / 2, 'whole_max': top,
+            'whole_by': {str(sid): [low, top]}, 'whole_wins': {str(sid): 2}}
+
+
+def split(won=True, can=10, on=6):
+    side = lambda n, i, e: {'n': n, 'i': i, 'e': e, 's': 0, 'o': 0, 'g': 0, 'bal': 0}
+    return {'foe': side(6000000, 0, 1344000), 'ours': side(300000, 100000, 0), 'kills': [[9, 80, '168', 3333, '0:532', 'n']] if won else [], 'acts': 80,
+            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'on': {'22': on, 'b3': 2}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
+            'seal': {'168': {'turns': 9, 'stuck': 2, 'down': 0, 'mute': 1, 'self': 0}}}
+
+
 def bundle():
     """{组: {种子: 文档}}，两个种子，字段表里每一种行都有，字段一个不缺。"""
     out = {g: {} for g in 'ABCD'}
@@ -48,7 +62,7 @@ def bundle():
         out['A'][sd] = {'group': 'A', **head, 'tiers': {'弱者': 1}, 'roster': {str(a): t for a, t in TIERS.items()},
                         'rows': [{'actor': a, 'tier': TIERS[a], 'name': '某人', 'peak': peak(a), 'peak_single': peak(a), 'skill': 1, 'input_skill': 1, 'attack_skill': 1, 'attack_segs': 2, 'echo_phys_pct': 0.0,
                                   'echo_magic_pct': 5.0, 'peak_with_echo': None if a == 9 else round(peak(a) * 1.05), 'segments': [peak(a)], 'segs_base': 1, 'peak_base': peak(a), 'mhp': 9e5,
-                                  'brand_mult': 1.375, 'cond_fac': 1.0, 'variance': 0, 'lottery_count': 0, 'ledger_violations': 0, 'forced': True, 'build': {'secrets': [488]}, 'lianyu': {'cast_peaks': []}, **atk} for a in TIERS],
+                                  'brand_mult': 1.375, 'cond_fac': 1.0, 'variance': 0, 'lottery_count': 0, 'ledger_violations': 0, 'forced': True, 'build': {'secrets': [488]}, 'lianyu': {'cast_peaks': []}, **whole(peak(a)), **atk} for a in TIERS],
                         'tanjiro_forms': [{'actor': 93, 'branch': 'sun', 'peak': n(5e5), 'skill': 7110, **atk}],
                         'fukong_t924': [{'actor': 181, 'form': 'fukong_base', 'arm': 'relic', 'peak': n(5e5), 'skill': 11502, **atk}],
                         'nanoha_2x2': [{'actor': 108, 'grow_mp': 1400, 'grow_hp': 500, 'phoenix_pct': 10, 'peak': n(5e5), 'skill': 5706, 'mmp': 156375, 'atk': 5757.0, 'mat': 14077.0, **base}],
@@ -58,7 +72,7 @@ def bundle():
         b = lambda suite, diff, case, focus, floor, dpt, **kw: {
             'suite': suite, 'diff': diff, 'case': case, 'focus': focus, 'floor': floor, 'line': 'war', 'won': diff == 'lianyu', 'lost': False, 'turns': 10 + sd, 'hp0': 7344000, 'left': 0.0, 'deaths': 0,
             'focus_dpt': n(dpt), 'team_dpt': n(200000), 'heal_per_turn': 100, 'lifesteal_per_turn': 30, 'lifesteal_raw_per_turn': 30, 'shield_turns': 3, 'self_team_shield_turns': 4, 'total_shield_turns': 9,
-            'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {str(focus or 1): 9}, 'casts': {'1:1': 9}, 'ms': 900, **base, **kw}
+            'native_shield_turns': 8, 'max_shield': 900, 'max_total_shield': 1900, 'shield_sources': {'tusu.body': {'turns': 3, 'max': 900}}, 'back': 0, 'acts': {str(focus or 1): 9}, 'casts': {'1:1': 9}, 'ms': 900, 'split': split(diff == 'lianyu', 10 * sd, 6 if sd == 1 else 3), **base, **kw}
         out['B'][sd] = {'group': 'B', **head, 'rows': [
             b('rep', 'lianyu', 'a168', 168, 28, 120000), b('rep', 'lianyu', 'a171', 171, 28, 90000 if sd == 1 else 150000), b('t945', 'jiusi', 't945_j_t0', 0, 28, 0), b('shield', 'lianyu', 'sh176', 176, 28, 50000)]
             + [b('nanoha2x2', 'lianyu', 'n108_g1400_500_p%d' % ph, 108, 28, 110000 + ph * 100, grow_mp=1400, grow_hp=500, phoenix_pct=ph, phoenix_turns=10 + sd) for ph in (10, 5)]}
@@ -96,7 +110,7 @@ def bundle():
 
 
 def stand(f, **kw):
-    return {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', 'lv': SPEC.level_cap(f), 'gear_lv': SPEC.level_cap(f), 'prog': f, 'squad': 'first', **kw}
+    return {'f': f, 'place': f, 'map': SPEC.STAND_MAP[f], 'resist': f, 'alien': [[1, 'zhongyan']], 'grow': True, 'goods': 'off', 'given': False, 'lead': 'on', 'lv': SPEC.level_cap(f), 'gear_lv': SPEC.level_cap(f), 'prog': f, 'squad': 'first', 'supply': 'none', **kw}
 
 
 def stood(docs):
@@ -117,7 +131,8 @@ def bare(docs):
             for v in doc.values():
                 for row in v if isinstance(v, list) else []:
                     if isinstance(row, dict):
-                        row.pop('stand', None)
+                        for k in ('stand', 'split', *SPEC.A_NEW):
+                            row.pop(k, None)
     return docs
 
 
@@ -179,7 +194,8 @@ PEAKS = ('peak', 'peak_single', 'peak_base', 'peak_with_echo', 'segments')
 
 def scale(x):
     """整行峰值按同一倍数写错单位：行里自己不矛盾，只能靠区间认出来。"""
-    return lambda row: {**row, **{f: None if row[f] is None else [v * x for v in row[f]] if f == 'segments' else row[f] * x for f in PEAKS}}
+    more = lambda row: {'cap_peak': row['cap_peak'] * x, 'whole_avg': row['whole_avg'] * x, 'whole_max': row['whole_max'] * x, 'whole_by': {k: [v * x for v in y] for k, y in row['whole_by'].items()}} if 'whole_by' in row else {}
+    return lambda row: {**row, **more(row), **{f: None if row[f] is None else [v * x for v in row[f]] if f == 'segments' else row[f] * x for f in PEAKS}}
 
 
 gone = lambda row: None
@@ -208,6 +224,10 @@ BAD = [
     ('B 天平货口径混了', 'bad_values', '天平货口径是 on', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, goods='on')), (1,))),
     ('B 领袖技口径写错', 'bad_values', '领袖技口径写的是', lambda d: each(d, 'B', 'rows', case('a168'), put(stand=stand(28, lead='yes')), (1,))),
     ('A 单人台没关领袖技', 'bad_values', 'A 组是单人台', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36)), (1,))),
+    ('无限补给混进基线', 'bad_values', '无限补给', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {**r, 'stand': {**r['stand'], 'supply': 'free'}}, (1,))),
+    ('B 没有分账', 'bad_values', 'split', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {k: v for k, v in r.items() if k != 'split'}, (1,))),
+    ('分账掉血加不起来', 'bad_values', '分账自己对得上', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {**r, 'split': {**r['split'], 'foe': {**r['split']['foe'], 'bal': 5000}}}, (1,))),
+    ('减益在场次数超过首领该行动的次数', 'bad_values', '分账自己对得上', lambda d: each(d, 'B', 'rows', case('a168'), lambda r: {**r, 'split': split(True, 5, 6)}, (1,))),
     ('A 删掉站位', 'bad_values', '没写站在哪层', lambda d: each(d, 'A', 'rows', actor(9), lambda r: {k: v for k, v in r.items() if k != 'stand'}, (1,))),
     ('A 图不存在', 'bad_values', '36 层该站 158 号图', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(36, map=9999, lead='off')), (1,))),
     ('A 站在别的层', 'bad_values', '实际站在 31 层', lambda d: each(d, 'A', 'rows', actor(9), put(stand=stand(31, lead='off')), (1,))),
@@ -719,22 +739,42 @@ def test_low_and_support():
     each(docs, 'A', 'rows', lambda r: r['actor'] in (104, 106, 117), scale(0.35))
     low = lambda x: {o['actor'] for k in ('very_low', 'outliers_band', 'outliers_relative') for o in x[k] if o.get('side', 'low') == 'low'} & {1, 104, 106, 117}
     res = judge(docs, man)
-    assert res['ok'] and not low(res) and not res['role_low'] and not res['role_alone'], (low(res), res['role_low'])
+    assert res['ok'] and not low(res) and not res['role_low'] and [o['actor'] for o in res['role_few']] != [1], (low(res), res['role_low'])
     each(docs, 'A', 'rows', actor(1), scale(0.8))
     res = judge(docs, man)
     assert [(o['actor'], o['n_role']) for o in res['role_low']] == [(1, 4)] and not low(res) and '| 1 | 强者 | 辅助 |' in SUM.render_md(res)
     alone = judge(docs, {**man, 'roles': {**man['roles'], 1: '坦克'}})  # 同档只有他一个坦克：没人可比，点名，不当没事
-    assert alone['role_alone'] == [1] and '同档同定位只有本人' in SUM.render_md(alone)
+    assert [(o['actor'], o['n_role']) for o in alone['role_few'] if o['role'] == '坦克'] == [(1, 1)] and '不足 3 人' in SUM.render_md(alone)
+    pair = judge(docs, {**man, 'roles': {**man['roles'], 1: '坦克', 104: '坦克'}})   # 两个人也不判；三个人判，但标小样本
+    assert {o['actor'] for o in pair['role_few'] if o['role'] == '坦克'} == {1, 104} and not pair['role_low']
+    trio = judge(docs, {**man, 'roles': {**man['roles'], 117: '输出'}})
+    assert [(o['actor'], o['small']) for o in trio['role_low']] == [(1, True)] and '（小样本）' in SUM.render_md(trio)
     man['roles'] = {a: '输出' for a in TIERS}
     res = judge(docs, man)
     assert low(res) == {1, 104, 106, 117} and not res['role_low']
     # T1017：整次期望、最高两栏，不影响判线
     docs = bundle()
     plain = judge(docs, manifest())
-    each(docs, 'A', 'rows', actor(9), lambda r: {**r, 'whole_avg': r['peak'] * 1.2, 'whole_avg_skill': 7, 'whole_max': r['peak'] * 2, 'whole_max_skill': 8})
+    each(docs, 'A', 'rows', actor(9), lambda r: {**r, **whole(r['peak'], 1.2, 2, 7)})
     res = judge(docs, manifest())
-    assert res['ok'] and [(o['actor'], o['x_avg'], o['whole_avg_skill']) for o in res['whole_cast']] == [(9, 1.2, 7)] and not plain['whole_cast']
+    assert res['ok'] and [(o['actor'], o['x_avg'], o['whole_skill'], o['whole_wins']) for o in res['whole_cast']] == [(9, 1.2, 7, {'7': 2})] and not plain['whole_cast']
     assert all(res[k] == plain[k] for k in ('very_low', 'role_low', 'outliers_band', 'outliers_relative', 'tier_medians'))
+    # 两个种子各自赢的招不一样：合起来选平均最高的那招，数和招名都出自它；理论上限只另列，不进判线
+    each(docs, 'A', 'rows', actor(9), lambda r: {**r, **whole(r['peak'], 1.5, 1.5, 8), 'whole_by': {'7': [r['peak'] * 1.4] * 2, '8': [r['peak'] * 1.5] * 2}, 'whole_wins': {'8': 2}, 'cap_peak': r['peak'] * 9, 'cap_skill': 99, 'cap_learned': False}, (2,))
+    mix = judge(docs, manifest())
+    assert mix['ok'] and [o['whole_skill'] for o in mix['whole_cast']] == [7] and [(o['actor']) for o in mix['cap_rows']] == [9] and mix['tier_medians'] == plain['tier_medians'], (mix['anomalies']['bad_values'], mix['whole_cast'])
+    # 符文之语配对：同种子开÷关；这类招一次没放就标没用上，不拿比值当强弱
+    docs = bundle()
+    rune = lambda i, on, dpt, n: {**docs['B'][1]['rows'][0], 'suite': 'rune', 'case': 'a168_rw%d_%s' % (i, 'on' if on else 'off'), 'focus_dpt': dpt, 'rune': i, 'rune_on': on, 'rune_active': i if on else 0, 'rune_casts': n, 'rune_fired': {}}
+    docs['B'][1]['rows'] += [rune(3, True, 110000, 5), rune(3, False, 100000, 5), rune(17, True, 90000, 0), rune(17, False, 90000, 0)]
+    man = manifest()
+    man['rows']['B'].update({'rune|lianyu|a168_rw%d_%s@f28' % (i, w): '1' for i in (3, 17) for w in ('on', 'off')})
+    res = judge(docs, man)
+    assert res['ok'] and [(x['rune'], x['ratio'], x['used']) for x in res['rune_pairs']] == [(3, 1.1, True), (17, 1.0, False)] and '没用上' in SUM.render_md(res), (res['anomalies'], res['rune_pairs'])
+    # 分账：几场的次数相加再除，分母是首领本该行动的次数；命中次数不当覆盖
+    x = plain['for_t608_foe_tune']['split_by_focus']['rep|168|28']
+    assert x['boss_can'] == 30 and x['cover'] == {'22': round(9 / 30, 4), 'b3': round(4 / 30, 4)} and x['put']['22']['add'] == 4 and x['seal'] == {'turns': 18, 'stuck': 4, 'down': 0, 'mute': 2, 'self': 0} and x['kills'] == {'168/3333/n': 2}
+    assert '### 5.0 分账' in SUM.render_md(plain)
     assert BENCH.build_manifest()['support'] == [16, 31, 34, 40, 44, 56, 81, 117]  # 93、162、71 职业表也是空的，但改写表里全是直伤招
     print('PASS 真弱不报错、少写零点名、纯奶纯辅单列')
 
@@ -753,7 +793,7 @@ def test_split():
         assert sum(max(n for bb, ln, _, n in lanes if (bb, ln) == (b, lane)) for lane in {x[1] for x in lanes if x[0] == b}) <= CLOUD.MAX_SHARDS
     man = BENCH.build_manifest()
     assert len(man['rows']['A']) == len(ids) == 156 and man['rows']['A']['actor:1'] == '1-10'
-    assert sum(k.startswith('rep|') for k in man['rows']['B']) == 44 * 3 and all('rep|lianyu|a%d@f28' % a in man['rows']['B'] for a in man['support']) and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
+    assert sum(k.startswith('rep|') for k in man['rows']['B']) == 44 * 3 + 5 * 2 and man['rows']['A']['actor:175'] == '1-10,11-30' and sum(k.startswith('rune|') for k in man['rows']['B']) == 36 * 2 and all('rep|lianyu|a%d@f28' % a in man['rows']['B'] for a in man['support']) and sum(k.startswith('t945|') for k in man['rows']['B']) == 12
     assert sum(k.startswith('abyss28:') for k in man['rows']['D']) == 28 and all(man['rows'].values())
     assert len([k for k in man['rows']['C'] if k.startswith('abyss6:')]) == 18 and 'b3b:b3b_89_guard' in man['rows']['C'] and man['base_damage'] > 0
     print('PASS 拆片、时限、全量清单')

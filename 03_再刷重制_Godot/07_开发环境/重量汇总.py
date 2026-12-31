@@ -11,6 +11,7 @@
 """
 import argparse
 import collections
+import functools
 import json
 import math
 import re
@@ -26,6 +27,8 @@ from 重量字段表 import is_num
 
 TIER_LABEL = {'super': '超强者', 'strong': '强者', 'weak': '弱者'}
 EQUIV_WAN_DIV = 4000.0
+DB = HERE.parent / '01_Godot工程/modes/xiyou/generated/db'   # 只拿名字，没有也能出报告
+PARAM_DOWN = ('生命降', '魔法降', '物攻降', '物防降', '魔攻降', '魔防降', '敏捷降', '幸运降')
 IMMUNE_FILE = Path(__file__).resolve().parent.parent / '01_Godot工程/tests/virtual_player/t984_b3b_immune.json'  # t984_immune_export.tscn 导出
 OUTLIER_HI = 1.35
 OUTLIER_LO = 0.65
@@ -223,6 +226,17 @@ def load_immune(path):
     return json.loads(Path(path).read_text(encoding='utf-8')) if Path(path).is_file() else {}
 
 
+@functools.lru_cache(None)
+def _db(table):
+    p = DB / (table + '.json')
+    return json.loads(p.read_text(encoding='utf-8')) if p.exists() else []
+
+
+def db_name(table, i):
+    rows = _db(table)
+    return (rows[i] or {}).get('name', '') if 0 <= i < len(rows) else ''
+
+
 ROLE_MIN = 3   # 同档同定位至少几个人才比中位；正好这么多的标小样本
 BASE_FROM = {'natural': '自然出招', 'form': '摆好形态', 'learned': '开场放不出，硬量已学的招'}
 
@@ -240,7 +254,7 @@ def pool_whole(rs):
     full = {k: v for k, v in by.items() if sum(k in r['whole_by'] and bool(r['whole_by'][k]) for r in rs) == len(rs)} or by   # 只在个别种子里量到的招不和全种子的比
     win = max(full, key=lambda k: statistics.mean(full[k]))
     return {'whole_avg': statistics.mean(by[win]), 'whole_max': max(by[win]), 'whole_skill': int(win), 'whole_n': len(by[win]),
-            'whole_name': next((r['whole_name'] for r in rs if r['whole_skill'] == int(win)), ''),
+            'whole_name': db_name('Skills', int(win)),   # 行里的名字过云端会被滤掉，照选定的招号从数据取
             'whole_wins': dict(collections.Counter(str(r['whole_skill']) for r in rs).most_common())}
 
 
@@ -649,6 +663,27 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
             'aborted_count': sum(1 for r in rs if r.get('aborted', '') not in ('', None, False)),
         }
 
+    split_by = collections.defaultdict(list)
+    for r in group_b_rows:
+        split_by[(r['suite'], r['focus'] if r['focus'] > 0 else r['case'], r['floor'])].append(r)
+    split_cells = {'%s|%s|%s' % k: v for k, v in ((k, SPEC.pool_split(rs, k[1])) for k, rs in sorted(split_by.items(), key=str)) if v}
+
+    # 符文之语逐条：同种子开÷关，逐对算倍率再取中位；胜负、回合一起列
+    rune_by = collections.defaultdict(dict)
+    for r in group_b_rows:
+        if r['suite'] == 'rune':
+            rune_by[r['rune'], r['floor']][r['seed'], r['rune_on']] = r
+    rune_pairs = []
+    for (rid, fl), got in sorted(rune_by.items()):
+        both = [(got[sd, True], got[sd, False]) for sd, on in sorted(got) if on and (sd, False) in got]
+        if both:
+            rs = lambda k: [a[k] / b[k] for a, b in both if b[k] > 0]
+            ons = [a for a, _ in both]
+            rune_pairs.append({'rune': rid, 'floor': fl, 'actor': ons[0]['focus'], 'n': len(both), 'ratio': round(statistics.median(rs('focus_dpt') or [0]), 3), 'ratio_err_95': err_half_95(rs('focus_dpt')),
+                               'team_ratio': round(statistics.median(rs('team_dpt') or [0]), 3), 'turns': round(statistics.median(a['turns'] - b['turns'] for a, b in both), 1), 'wins': [sum(a['won'] for a in ons), sum(b['won'] for _, b in both)],
+                               'casts': sum(a['rune_casts'] for a in ons), 'fired': dict(sum((collections.Counter(a['rune_fired']) for a in ons), collections.Counter())),
+                               'used': any(a['rune_casts'] or a['rune_fired'] for a in ons)})
+
     # 护盾专项单独汇总（P2-1 / P2-3）
     shield_by_key = collections.defaultdict(list)
     for r in shield_rows:
@@ -839,6 +874,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         'tier_medians': tier_medians,
         'super_to_weak_ratio': super_to_weak,
         'boss_by_cell': boss_cell_summary,
+        'split_by_focus': split_cells,
         't945_count': len(t945_rows),
         'pre_merge_missing': [x['code'] for x in anomalies['preflight_missing']],
     }
@@ -865,6 +901,7 @@ def aggregate(docs, job_anomalies, manifest, allow_pre_merge_preview=False, immu
         'role_few': sorted(({'actor': i['actor'], 'tier': i['tier'], 'role': i['role'], 'peak_wan': i['peak_wan'], 'n_role': len(role_peaks[(i['tier'], i['role'])])} for i in actors_summary.values()
                             if 0 < len(role_peaks.get((i['tier'], i['role']), [])) < ROLE_MIN and not i['support']), key=lambda x: x['actor']),
         'whole_cast': whole_rows,
+        'rune_pairs': rune_pairs,
         'cap_rows': cap_rows,
         'support_actors': support_rows,
         'outliers': outliers_relative,
@@ -1034,6 +1071,26 @@ def render_md(s):
 
     if s['wrong_scene_rows']:
         lines.append('**下面这些行站错了层，没进上面任何一格，也不进 T608、T594**（要修好台子补量）：' + '；'.join(f"{x['table']} 组 {x['suite']} {x['floor']} 层 {x['rows']} 行（{x['why']}）" for x in s['for_t608_foe_tune']['excluded']))
+        lines.append('')
+    cells = s['for_t608_foe_tune']['split_by_focus']
+    if cells:
+        nm = lambda k: PARAM_DOWN[int(k[1:])] if k[0] == 'b' else db_name('States', int(k)) or k
+        pct = lambda v: f'{v * 100:.1f}%'
+        lines += ['### 5.0 分账', '', '首领出手＝真出手的次数÷本该行动的次数（被控得没轮到也算本该行动）。减益在场的分母也是它。即死是按战报认的，拿不准的看 split 原行。', '',
+                  '| 专项 | 人／队 | 楼层 | 场次 | 敌人掉血 普通／即死／回合末 | 首领出手 | 本人没出手的回合 | 减益在场（前五） | 挂上／刷新／挡掉／没掷中／被清／到期 |', '|---|---|---:|---:|---|---:|---:|---|---|']
+        for cell, x in cells.items():
+            su, who, fl = cell.split('|')
+            f, tot = x['foe_loss'], collections.Counter()
+            for v in x['put'].values():
+                tot.update(v)
+            lines.append(f"| {su} | {who} | {fl} | {x['n']} | {pct(f['n'])}／{pct(f['i'])}／{pct(f['e'])} | {x['boss_act']}/{x['boss_can']} | {x['seal'].get('stuck', 0)}/{x['seal'].get('turns', 0)} | "
+                         + '、'.join(f'{nm(k)} {pct(v)}' for k, v in list(x['cover'].items())[:5]) + ' | ' + '／'.join(str(tot[k]) for k in ('add', 'again', 'immune', 'miss', 'gone', 'out')) + ' |')
+        lines.append('')
+    if s['rune_pairs']:
+        lines += ['### 5.0.1 符文之语逐条开关（同种子配对）', '', '| 编号 | 持有人 | 楼层 | 对数 | 本人伤害 开÷关(±筛查半宽) | 全队伤害 开÷关 | 回合差 | 胜场 开／关 | 对应的招放了几次 | 招牌触发 |', '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|']
+        for x in s['rune_pairs']:
+            lines.append(f"| {x['rune']} | {x['actor']} | {x['floor']} | {x['n']} | {fmt_val_err(x['ratio'], x['ratio_err_95'])} | {x['team_ratio']} | {x['turns']} | {x['wins'][0]}／{x['wins'][1]} | {x['casts']} | "
+                         + (json.dumps(x['fired'], ensure_ascii=False) if x['fired'] else '—' if x['used'] else '没用上，比值不算数') + ' |')
         lines.append('')
     if s['shield_special']:
         lines.append('### 5.1 屠苏／璇 13 级护盾专项（独立列出，不混入 T594 代表人）')

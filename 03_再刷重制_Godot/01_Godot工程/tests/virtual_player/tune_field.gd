@@ -59,6 +59,7 @@ func _run() -> void:
 	XDemonCrown.path_override = crown
 	bench = T438.new()
 	bench.hp_audit = true
+	bench.split_on = true
 	var p := cell.split("_")
 	var kind := p[0]
 	var f := int(p[1])
@@ -145,7 +146,7 @@ func _one(kind: String, f: int, diff: String, arg: String, idx: int, errors: Arr
 		tr = bench._hp_trial(func(): return make.call().state, f, line, fs, r, (func(): return _column(make.call().state, arg.split("."), diff, fs)) if kind == "co" else Callable())
 	# 狂暴格把血放大了一千倍，掉血比例没意义，half 一律记 0
 	return {"i": idx, "team": t.team, "helper": t.helper, "line": line, "won": int(r.won), "lost": int(r.lost), "timeout": int(r.timeout), "aborted": int(bool(r.aborted)),
-		"turns": r.turns, "deaths": r.deaths, "falls": r.falls_total, "ehp": r.enemy_hp0, "left": r.enemy_hp_left_pct, "php": r.party_hp0,
+		"turns": r.turns, "deaths": r.deaths, "falls": r.falls_total, "ehp": r.enemy_hp0, "left": r.enemy_hp_left_pct, "php": r.party_hp0, "split": r.split,
 		"half": 0 if kind == "en" else {AT.REPORT: 1, AT.WAIT50: 2}.get(g.get("verdict", ""), 0),
 		"trial": 0 if tr.is_empty() else {AT.REPORT: 1, AT.WAIT50: 2}.get(tr.gate.verdict, 3), "trial_phi": tr.get("gate", {}).get("hi"), "trial_turns": tr.get("turns_by_level", []),
 		"trial_why": tr.get("entries", []).filter(func(e): return not bool(e.split.ok)).map(func(e): return "%s %s" % [e.entry, e.split.reason]),

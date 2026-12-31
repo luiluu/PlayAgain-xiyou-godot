@@ -47,7 +47,7 @@ D_SUITES = ['abyss28', 't928', 't941', 't943', 't946', 't960', 't962', 'special'
 # 拆片和时限都从这里算：单条本机不超过 JOB_LIMIT，时限留本机的 TIMEOUT_X 倍。改了台子的回合数、人数要重量一次。
 COST = {
     ('A', 'roster'): 65, ('A', 'tanjiro'): 217, ('A', 'fukong'): 136, ('A', 'nanoha2x2'): 347, ('A', 't898'): 196, ('A', 'realm5777'): 159,
-    ('B', 'rep'): 214, ('B', 'grad'): 214, ('B', 't945'): 880, ('B', 'shield'): 957, ('B', 'nanoha2x2'): 859,
+    ('B', 'rep'): 214, ('B', 'grad'): 214, ('B', 't945'): 880, ('B', 'shield'): 957, ('B', 'nanoha2x2'): 859, ('B', 'rune'): 116,
     ('C', 'ally'): 172, ('C', 'b3b'): 696, ('C', 'abyss6'): 201, ('C', 'aoe3'): 278,
     ('D', 'abyss28'): 272, ('D', 't928'): 191, ('D', 't941'): 107, ('D', 't943'): 150, ('D', 't946'): 75, ('D', 't960'): 128, ('D', 't962'): 142, ('D', 'special'): 302,
 }
@@ -56,19 +56,24 @@ TIMEOUT_X = 4
 TIMEOUT_MIN = 1200
 TIMEOUT_MAX = 20000  # 云端单片最长 350 分钟
 
-# 「一趟量完」六条：每条一个云端量数名。C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
+# 「一趟量完」九条：每条一个云端量数名。首领实战（B 组）给 12 个种子：单种子能差一半，至少要 10 个；战线按种子轮，12 个正好四条线各 3 个。A 组量的是单招峰值、D 组是定靶循环，不受整场胜负拖累，种子少些够用。C 组 20 个种子：虎姐「返场」逐种子离散约 19%，按 6 个种子的实测要 14 个才分得清 10%，别的几格 2 个就够
 PLAN = [
     {'group': 'A', 'name': 't1017-a-roster', 'subs': ['roster'], 'seeds': '1-10', 'desc': '全员单招峰值、主动普攻整套、战技／魔法回响'},
     {'group': 'A', 'name': 't1017-a-special', 'subs': A_SUBS, 'seeds': '1-10', 'desc': '炭治郎双呼、芙空咩咩子 T924、奈叶 2×2 峰值、T898 属性乘属性、5777 装／不装'},
-    {'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-5', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
-    {'group': 'B', 'name': 't1017-b-extra', 'subs': B_EXTRA, 'seeds': '1-5', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
+    {'group': 'B', 'name': 't1017-b-rep', 'subs': ['rep'], 'seeds': '1-12', 'desc': '44 名代表人（36 名直伤＋8 名纯奶纯辅）× 28／31／36 层首领实战、吸血、分源护盾'},
+    {'group': 'B', 'name': 't1017-b-extra', 'subs': B_EXTRA, 'seeds': '1-12', 'desc': 'T945 九死 20／28＋炼狱 26／36 三队、屠苏璇 13 级护盾、奈叶 2×2 首领实战'},
     {'group': 'C', 'name': 't1017-c', 'subs': C_SUITES, 'seeds': '1-20', 'desc': '队友增益、批 3B 六人、深渊六式 5 人、三敌代表 8 人'},
     {'group': 'D', 'name': 't1017-d', 'subs': D_SUITES, 'seeds': '1-3', 'desc': '深渊武器 28 把、最坏三组合、T928～T962 特效、灾厄上限前后、小青双持、药丸、御风术、燃血'},
+    {'group': 'B', 'name': 't1017-rune', 'subs': ['rune'], 'seeds': '1-12', 'desc': '36 条符文之语逐条开关配对，28 层首领实战'},
+    {'group': 'A', 'name': 't1017-a8', 'subs': ['roster'], 'actors': [175, 95, 92, 67, 83, 5, 156, 49], 'seeds': '11-30', 'desc': '贴着线、10 个种子分不清的 8 人加量，接全员那条的种子'},
+    {'group': 'B', 'name': 't1017-stun', 'subs': ['rep'], 'actors': [6, 64, 122, 123, 153], 'floors': [28, 36], 'seeds': '1-12', 'desc': '会自晕的 5 人首领实战，看分账里没出手的回合'},
 ]
 # 两路错峰：(第几批, 第几路, 命令名, 片数)。同一批两路片数相加不超过 云端量数.py 的 12 片；同一路里按写的先后接着跑
 LANES = [(1, 1, 't1017-a-roster', 8), (1, 2, 't1017-d', 4), (1, 2, 't1017-a-special', 4),
          (2, 1, 't1017-b-rep', 7), (2, 2, 't1017-c', 5),
-         (3, 1, 't1017-b-extra', 12)]
+         (3, 1, 't1017-b-extra', 12),
+         (4, 1, 't1017-rune', 12),
+         (5, 1, 't1017-a8', 8), (5, 2, 't1017-stun', 4)]
 # 短彩排：六条命令一条不少，名单和行号照真实清单（全员那片含 152 徐凤年），各挑最短的几条、1 个种子
 SMOKE = [
     {'group': 'A', 'name': 't984-re-a-roster', 'subs': ['roster'], 'part': '11-39', 'seeds': '1'},
@@ -80,7 +85,8 @@ SMOKE = [
 ]
 TOOL_REL = '03_再刷重制_Godot/07_开发环境/重量台子.py'
 SUM_REL = '03_再刷重制_Godot/07_开发环境/重量汇总.py'
-B_FLOORS = {'rep': [28, 31, 36], 'grad': [28, 31], 'shield': [28, 31, 36], 'nanoha2x2': [28, 31]}
+B_FLOORS = {'rep': [28, 31, 36], 'grad': [28, 31], 'shield': [28, 31, 36], 'nanoha2x2': [28, 31], 'rune': [28]}
+RUNE_HOLDER, RUNE_HOLDER_BY_ID = 'RUNE_HOLDER', 'RUNE_HOLDER_BY_ID'   # 台子里的两张表：每类招谁来拿
 SPECIAL_KEYS = ['pill_wandao_iv', 'pill_yaoyao_iv', 'skill_3684_dot', 'skill_1888_dot', 'w21_yufeng', 'w48_ranxue',
                 'abyss_w3_mofeng', 'abyss_w3_dragon_bite', 'abyss_w3_aegis', 'calamity_cap_1foe', 'calamity_cap_3foe',
                 'xiaoqing_6126_1foe', 'xiaoqing_6126_3foe']
@@ -159,7 +165,7 @@ def abyss6_cases():
 
 
 def run_actors(run):
-    ids = list(run.get('actors') or (actor_tiers() if run['subs'] == ['roster'] else gd_const('t984_group_b_boss.gd', 'REP_ACTORS') if run['subs'] in (['rep'], ['grad']) else []))
+    ids = list(run.get('actors') or (actor_tiers() if run['subs'] == ['roster'] else gd_const('t984_group_b_boss.gd', 'REP_ACTORS') if run['subs'] in (['rep'], ['grad']) else [r['id'] for r in data_json('runewords.json')['recipes']] if run['subs'] == ['rune'] else []))
     k, n = (int(x) for x in run.get('part', '0-1').split('-'))
     return ids[k::n]  # 同台子的分法：排第 i 个的归 i % n 那一片
 
@@ -187,7 +193,9 @@ def expected_rows(run):
             add('B', ['t945|%s|t945_%s_t%d@f%d' % (diff, diff[0], t, f) for t in range(3) for diff, fs in (('jiusi', (20, 28)), ('lianyu', (26, 36))) for f in fs])
         elif g == 'B':
             floors = run.get('floors') or B_FLOORS[sub]
-            cases = {'rep': ['a%d' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'grad': ['a%d_grad' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'shield': ['sh%d' % a for a in ids or (176, 177)],
+            holder = gd_const('t984_group_b_boss.gd', RUNE_HOLDER), gd_const('t984_group_b_boss.gd', RUNE_HOLDER_BY_ID)
+            cases = {'rune': ['a%d_rw%d_%s' % (holder[1].get(r['id'], holder[0][r['stat_kind']]), r['id'], w) for r in data_json('runewords.json')['recipes'] if r['id'] in ids for w in ('on', 'off')] if sub == 'rune' else [],
+                     'rep': ['a%d' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'grad': ['a%d_grad' % a for a in run_actors({'subs': ['rep'], 'actors': ids})], 'shield': ['sh%d' % a for a in ids or (176, 177)],
                      'nanoha2x2': ['n108_g%s_p%d' % (grow, ph) for grow in ('1400_500', '900_300') for ph in (10, 5)]}[sub]
             add('B', ['%s|lianyu|%s@f%d' % (sub, c, f) for c in cases for f in floors])
         elif sub == 'ally':
@@ -219,7 +227,8 @@ def build_manifest(runs=None):
     for run in runs or PLAN:
         for table, ids in expected_rows(run).items():
             for i in ids:
-                rows.setdefault(table, {})[i] = run['seeds']
+                at = rows.setdefault(table, {})
+                at[i] = at[i] + ',' + run['seeds'] if i in at else run['seeds']   # 加量那几条接着同一行的种子往后排
     rules = data_json('balance_table.json')['combat_rules']
     return {'rows': rows, 'tiers': actor_tiers(), 'support': support_actors(), 'roles': actor_roles(), 'base_damage': float(rules['base_damage'])}
 
@@ -229,11 +238,11 @@ def build_manifest(runs=None):
 def split_plan(group, subs, actors):
     """返回 (片数, 最长一条本机秒数, 一个种子的本机总秒数)。按人量的子集超过 JOB_LIMIT 就按人拆，别的一个子集一条。"""
     costs = [COST[(group, s)] for s in subs]
-    if subs in (['roster'], ['rep'], ['grad']):
+    if subs in (['roster'], ['rep'], ['grad'], ['rune']):
         n = len(actors)
         parts = max(1, math.ceil(n / (JOB_LIMIT // costs[0])))
         return parts, math.ceil(n / parts) * costs[0], n * costs[0]
-    if subs[0] in ('roster', 'rep', 'grad'):
+    if subs[0] in ('roster', 'rep', 'grad', 'rune'):
         costs[0] *= max(1, len(actors))
     return 1, max(costs), sum(costs)
 

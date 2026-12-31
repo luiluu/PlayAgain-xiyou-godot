@@ -9,6 +9,7 @@
   范围  >0｜>=0｜1..36（含两头）｜=甲|乙（只能是这几个）
   记号  开头 ~ ＝可以没有这个字段；结尾 ? ＝可以是 null；结尾 ! ＝只有走通预览（--allow-pre-merge-preview）才可以是 null
 """
+import collections
 import json
 import math
 import re
@@ -29,7 +30,7 @@ A_ROSTER = {
     # 下面是父类台子带出来的，汇总不拿来算；没有伤害改写招的人（93、117）走另一条路，可能缺几个
     'base_from': 'str=natural|form|learned', 'cap_peak': 'num>0', 'cap_skill': 'int>0', 'cap_learned': 'bool',   # peak＝基线（学会了、自己放得出来的招）；cap_*＝不管学没学、放不放得出硬量的理论上限，不进判线
     # 整次：一次出手连同自动追加的招。选定 whole_skill 这一招，whole_by 存各招每次采样的数，均值、最高都从选定那招的样本来
-    'whole_skill': 'int>0', 'whole_name': 'str', 'whole_avg': 'num>0', 'whole_max': 'num>0', 'whole_by': 'dict>=0', 'whole_wins': 'dict>=0',
+    'whole_skill': 'int>0', '~whole_name': 'str', 'whole_avg': 'num>0', 'whole_max': 'num>0', 'whole_by': 'dict>=0', 'whole_wins': 'dict>=0',
     '~peak_base': 'num>=0', '~peak_single': 'num>0', '~segments': 'list', '~segs_base': 'int>=0', '~mhp': 'num>0', '~brand_mult': 'num>0', '~cond_fac': 'num>0',
     '~variance': 'num>=0', '~lottery_count': 'int>=0', '~ledger_violations': 'int>=0', '~forced': 'bool', '~raw_fallback': 'bool', '~build': 'dict', '~lianyu': 'dict',
     '~name': 'str', '~skill_name': 'str', '~input_name': 'str', '~battle_tier': 'str',
@@ -40,10 +41,11 @@ A_ROSTER = {
 A_WEAR = {**ROW, 'actor': 'int>0', 'peak': 'num>0', 'skill': 'int>0', 'attack_peak': 'num>0', 'attack_speed_pct': 'num>0!', **PANEL}
 GROW = {'grow_mp': 'int>0', 'grow_hp': 'int>0', 'phoenix_pct': 'int=5|10'}
 B_ROW = {
-    **ROW, 'suite': 'str=rep|grad|t945|shield|nanoha2x2', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
+    **ROW, 'suite': 'str=rep|grad|t945|shield|nanoha2x2|rune', 'case': 'str', 'focus': 'int>=0', 'diff': 'str=jiusi|lianyu', 'floor': 'int1..36', 'line': 'str=war|famine|death|plague',
     'won': 'bool', 'lost': 'bool', 'turns': 'int>0', 'hp0': 'num>0', 'left': 'num>=0', 'deaths': 'int>=0', 'focus_dpt': 'num>=0', 'team_dpt': 'num>0', 'heal_per_turn': 'num>=0',
     'lifesteal_per_turn': 'num>=0!', 'lifesteal_raw_per_turn': 'num>=0', 'max_shield': 'num>=0', 'max_total_shield': 'num>=0', 'shield_turns': 'int>=0', 'self_team_shield_turns': 'int>=0',
     'total_shield_turns': 'int>=0', 'native_shield_turns': 'int>=0', 'shield_sources': 'dict>=0', 'back': 'num>=0', 'acts': 'dict>=0', 'casts': 'dict>=0', 'ms': 'num>=0',
+    'split': 'dict',   # 分账（split_ledger.gd，T1017 返修 1 起有）：掉血分三种、谁带走的、首领真出手几次、减益那几次里有几次在身上、本人被封几回合
 }
 C_ROW = {**ROW, 'case': 'str', 'ratio': 'num>0'}
 C_ALLY = {**C_ROW, 'suite': 'str=ally', 'on_others_dpt': 'num>0', 'off_others_dpt': 'num>0', 'on_team_dpt': 'num>0', 'off_team_dpt': 'num>0', 'max_acts': 'int>0'}
@@ -99,7 +101,66 @@ def _case_focus(r):
     return r['focus'] == (int(m.group(1)) if m else 0)
 
 
+LOSS = ('n', 'i', 'e', 's', 'o', 'g')
+PUT = ('add', 'again', 'immune', 'miss', 'gone', 'out', 'dead')
+
+
+def split_problem(sp):
+    """一场的分账自己对不对得上（B 组和调怪验场共用）。空＝没问题"""
+    try:
+        for side in ('foe', 'ours'):
+            x = sp[side]
+            if not all(is_num(x[k]) and x[k] >= 0 for k in LOSS):
+                return '%s 掉血有负数或缺栏' % side
+            if abs(x['bal']) > 8 + max(x[k] for k in LOSS) * 1e-9:
+                return '%s 掉血加起来差 %s' % (side, x['bal'])
+        for k in sp['kills']:
+            if len(k) != 6 or k[5] not in ('n', 'i', 'e', 's', 'o') or not k[2]:
+                return '倒下那行写坏了：%s' % k
+        if not sp['boss']:
+            return '没有敌人的行动账'
+        for k, b in sp['boss'].items():
+            if not 0 <= b['act'] + b['lost'] <= b['can'] or any(not 0 < n <= b['can'] for n in b['on'].values()):
+                return '敌人 %s：出手、被控、在身上的次数超过该行动的次数' % k
+        for k, x in sp['put'].items():
+            if set(x) != set(PUT) or any(n < 0 for n in x.values()):
+                return '减益 %s 的账写坏了' % k
+        for k, x in sp['seal'].items():
+            if x['stuck'] + x['down'] > x['turns']:
+                return '角色 %s：没出手的回合比活着的还多' % k
+    except (KeyError, TypeError, AttributeError) as e:
+        return '缺 %s' % e
+    return ''
+
+
+def pool_split(rs, focus=0):
+    """几场的分账合起来：次数相加再除，不拿每场的比例平均。减益覆盖的分母是首领本该行动的次数（被控得没轮到也算），命中次数只在 put 里"""
+    rs = [r['split'] for r in rs if r.get('split')]
+    if not rs:
+        return None
+    foe = {k: sum(x['foe'][k] for x in rs) for k in ('n', 'i', 'e', 's', 'o')}
+    ours = {k: sum(x['ours'][k] for x in rs) for k in ('n', 'i', 'e', 's', 'o')}
+    can = sum(b['can'] for x in rs for b in x['boss'].values())
+    on, put = collections.Counter(), collections.defaultdict(collections.Counter)
+    for x in rs:
+        for b in x['boss'].values():
+            on.update(b['on'])
+        for k, v in x['put'].items():
+            put[k].update(v)
+    seal = collections.Counter()
+    for x in rs:
+        seal.update(x['seal'].get(str(focus), {}))
+    share = lambda d: {k: round(v / max(1, sum(d.values())), 4) for k, v in d.items()}
+    return {'n': len(rs), 'foe_loss': share(foe), 'our_loss': share(ours),
+            'kills': dict(collections.Counter(f"{k[2]}/{k[3]}/{k[5]}" for x in rs for k in x['kills'] if ':' in str(k[4])).most_common()),
+            'our_falls': dict(collections.Counter(f"{k[2]}/{k[3]}/{k[5]}" for x in rs for k in x['kills'] if ':' not in str(k[4])).most_common()),
+            'boss_can': can, 'boss_act': sum(b['act'] for x in rs for b in x['boss'].values()), 'boss_lost': sum(b['lost'] for x in rs for b in x['boss'].values()),
+            'cover': {k: round(v / can, 4) for k, v in on.most_common()} if can else {}, 'put': {k: dict(v) for k, v in sorted(put.items())}, 'seal': dict(seal)}
+
+
 B_LINKS = [
+    ('分账自己对得上', lambda r: 'split' not in r or not split_problem(r['split']), lambda r: {'split': {**r['split'], 'foe': {**r['split']['foe'], 'bal': 10 ** 15}}}),
+    ('赢了就有敌人倒下的账', lambda r: 'split' not in r or not r['won'] or any(':' in str(k[4]) for k in r['split']['kills']), lambda r: {'won': True, 'lost': False, 'left': 0, 'split': {**r['split'], 'kills': []}}),
     ('不会又赢又输', lambda r: not (r['won'] and r['lost']), lambda r: {'won': True, 'lost': True}),
     ('赢了首领就没剩血', lambda r: not r['won'] or r['left'] == 0, lambda r: {'won': True, 'lost': False, 'left': 0.8}),
     # 不和 max_total_shield 比：那是本人身上的，max_shield 连给队友套的也算，辅助可以更高
@@ -114,6 +175,10 @@ B_LINKS = [
 NANOHA_LINKS = B_LINKS + [
     ('条目名和成长、凤霞对得上', lambda r: r['case'] == 'n108_g%d_%d_p%d' % (r['grow_mp'], r['grow_hp'], r['phoenix_pct']), lambda r: {'grow_hp': r['grow_hp'] + 1}),
     ('凤霞姿态整场都在', lambda r: r['phoenix_turns'] >= r['turns'], lambda r: {'phoenix_turns': r['turns'] - 1}),
+]
+RUNE_LINKS = B_LINKS + [
+    ('开的那场真生效、关的那场身上没有', lambda r: r['rune_active'] == (r['rune'] if r['rune_on'] else 0), lambda r: {'rune_active': 0 if r['rune_on'] else r['rune']}),
+    ('条目名和符文之语、开关对得上', lambda r: r['case'] == 'a%d_rw%d_%s' % (r['focus'], r['rune'], 'on' if r['rune_on'] else 'off'), lambda r: {'rune': r['rune'] + 1000}),
 ]
 B3B_LINKS = [
     ('只有虎姐看治疗，别人看伤害', lambda r: (r['actor'] == 89) == (r['metric'] == 'heal'), lambda r: {'metric': 'dpt' if r['metric'] == 'heal' else 'heal', 'ratio': round(
@@ -169,6 +234,7 @@ SCHEMA = {
                       'off_attack_peak': 'num>0', 'on_attack_peak': 'num>0', **PANEL}, REALM_LINKS),
     ('B', ''): (B_ROW, B_LINKS),
     ('B', 'nanoha2x2'): ({**B_ROW, **GROW, 'phoenix_turns': 'int>=0'}, NANOHA_LINKS),
+    ('B', 'rune'): ({**B_ROW, 'rune': 'int>0', 'rune_on': 'bool', 'rune_active': 'int>=0', 'rune_casts': 'int>=0', 'rune_fired': 'dict>=0'}, RUNE_LINKS),
     ('C', 'nanoha_aura'): ({**C_ALLY, 'team_ratio': 'num>0'}, ALLY_LINKS + [divides('team_ratio', 'on_team_dpt', 'off_team_dpt')]),
     ('C', 'qilin_aura'): ({**C_ALLY, 'others_mhp_ratio': 'num>0', 'ally_has_4892': 'bool'}, ALLY_LINKS + [('队友真的拿到光环', lambda r: r['ally_has_4892'], lambda r: {'ally_has_4892': False})]),
     ('C', 'b3b'): ({**C_ROW, 'suite': 'str=b3b', 'actor': 'int>0', 'pol': 'str', 'floor': 'int1..36', 'metric': 'str=dpt|heal', 'on_dpt': 'num>=0', 'off_dpt': 'num>=0', 'on_team_dpt': 'num>0', 'off_team_dpt': 'num>0',
@@ -198,7 +264,7 @@ SAME = {'A': ('tier',), 'A_5777': ('tier', 'has_5777_natural'), 'B': ('focus',),
 def kind_of(table, row):
     suite, name = str(row.get('suite', '')), str(row.get('case') or row.get('key') or '')
     if table == 'B':
-        return 'nanoha2x2' if suite == 'nanoha2x2' else ''
+        return suite if suite in ('nanoha2x2', 'rune') else ''
     if table == 'C':
         return name if suite == 'ally' else suite
     if table == 'D':
@@ -274,7 +340,7 @@ def stand_problem(row, goods, given=False, hall=False, squad='first', fixed=Fals
     if not isinstance(st, dict) or not is_num(st.get('f')) or not st.get('map'):
         return '没写站在哪层哪张图'
     f = st['f']
-    gone = [k for k in ('place', 'resist', 'alien', 'grow', 'given', 'lv', 'gear_lv', 'prog', 'squad') if k not in st]
+    gone = [k for k in ('place', 'resist', 'alien', 'grow', 'given', 'lv', 'gear_lv', 'prog', 'squad', 'supply') if k not in st]
     if gone:
         return '站位缺了 %s' % '、'.join(gone)
     if hall:
@@ -298,6 +364,8 @@ def stand_problem(row, goods, given=False, hall=False, squad='first', fixed=Fals
             return '等级 %s、装备 %s 超过进度 %s 层的上限 %s' % (st['lv'], st['gear_lv'], st['prog'], level_cap(st['prog']))
     if st.get('goods') not in {'off': ('off',), 'on': ('on', 'none')}[goods]:
         return '天平货口径是 %s，这份汇总要 %s，不能混' % (st.get('goods'), goods)
+    if st['supply'] != 'none':
+        return '消耗品口径是「无限补给」，那一栏单独看，不和基线混收'
     if st.get('lead', 'off') not in ('on', 'none', 'off'):  # 领袖技：单人台 off，组队台照第一位；T1025 之前的行没有这一栏
         return '领袖技口径写的是 %s' % st['lead']
     return ''
@@ -327,7 +395,8 @@ def check_row(table, row, preview=False, old=False):
     schema, links = SCHEMA[(table, kind_of(table, row))]
     fields = fields_of(schema)
     legacy_a = old and table == 'A'
-    bad = [(k, '没有这个字段') for k, spec in fields.items() if k not in row and not spec[2] and not (legacy_a and k in A_NEW)]
+    legacy = A_NEW if legacy_a else ('split',) if old and table == 'B' else ()
+    bad = [(k, '没有这个字段') for k, spec in fields.items() if k not in row and not spec[2] and k not in legacy]
     bad += [(k, '字段表里没有这一项') for k in row if k not in fields and not k.startswith('_') and not (legacy_a and k in A_OLD)]
     bad += [(k, repr(row[k])[:80]) for k, (kind, rng, _, mark) in fields.items() if k in row and not value_ok(row[k], kind, rng, mark, preview)]
     if old and 'stand' in row:
