@@ -50,7 +50,7 @@ const COIN := 10750                      # 超电磁炮·硬币
 const HORSE := 6037                      # 怒马凌关
 const UNDYING := 10052                   # 不灭之躯
 const VAR_FIRE := 1510                   # 琴里火力值
-const FORMS := [[10565, 2773], [10564, 2772], [10563, 2771]]  # 超赛3、2、1：[招, 状态]
+const FORMS := [[10566, 2773], [10565, 2773], [10564, 2772], [10563, 2771]]  # [招, 复活后的状态]。学会超蓝（10566）时前三招已忘掉，照超赛3；不进超蓝
 const FORM_STATES := [2567, 2770, 2771, 2772, 2773, 2774]     # 界王拳两档、超赛三档、超蓝
 
 const READ_MP_PCT := 10
@@ -170,14 +170,22 @@ static func _drop(logic, b, id: int) -> void:
 		logic._state_remove(b, id, true)
 
 
+## 轮到自己、出手之前（XBattleLogic._act_body，被控跳过也算）：上一次行动留下的「1 回合」到此为止。
+## 不用状态自带的行动计数：复制招、公共事件放的招也会减它
+static func turn_begin(logic, u) -> void:
+	if not (u is XActor) or not on(logic.state):
+		return
+	_drop(logic, u, ST_READ)
+	_drop(logic, u, ST_SAKURA)
+	if int(u.actor_id) == 88:
+		fx(logic).erase("leiqie")
+
+
 ## 一次行动全部结算完（XBattleLogic._act_body 末尾）。skill＝主招；没放成（被控、被跳过）为 null
 static func act_end(logic, u, skill) -> Array:
 	var logs := []
 	if not on(logic.state):
 		return logs
-	if u is XActor:  # 「1 回合」的两种撑到自己下一次行动。不用状态自带的行动计数：复制招、公共事件放的招也会减它
-		_drop(logic, u, ST_READ)
-		_drop(logic, u, ST_SAKURA)
 	var act: Dictionary = fx(logic).get("act", {})
 	fx(logic).erase("act")
 	if u is XActor and u.is_alive() and skill is Dictionary and not XBattleLogic.is_item(skill):
@@ -358,10 +366,10 @@ static func after_apply(logic, u, t, r: Dictionary) -> void:
 	_note_hit(logic, u, t, r)
 	if int(r.get("skill", {}).get("id", 0)) == TIDE_AGAIN and _has(t, POOL) and worn(u, 96):  # 再放一次状态会先重置回合，不会越叠越长
 		t.state_turns[POOL] = int(t.state_turns.get(POOL, 0)) + 1
+	if t is XActor and int(t.actor_id) == 159:
+		_note_undying(logic, t)  # 不管谁打的：混乱的队友、自己也会触发「不死之躯」
 	if not (t is XActor) or not (u is XEnemy):
 		return
-	if int(t.actor_id) == 159:
-		_note_undying(logic, t)
 	if (bool(r.get("missed", false)) or bool(r.get("evaded", false))) and _has(t, ST_SAKURA) and worn(t, 92) and int(fx(logic).get("dodge_turn", -1)) != int(logic.turn):
 		fx(logic).dodge_turn = int(logic.turn)
 		_tp(logic, t, DODGE_TP)
@@ -398,23 +406,32 @@ static func share(logic, u, t, value: float, item: Dictionary, direct: bool) -> 
 			if logic.alive(logic.actors).any(func(x): return not is_same(x, z) and _rate(x) < _rate(t)):
 				return value  # 有别的队友比他更残
 			var take := minf(floorf(value * SHARE_PCT / 100.0), float(z.shield))
-			z.absorb_shield(take)
+			z.shield = float(z.shield) - take  # 转来的不算钟离挨打：不触发他自己的护盾击破
+			XTianqiRunewordSigs.on_native_shield_revoked(z, take, float(z.shield))
 			return value - take
 	return value
 
 
-## 红色围巾：别的免死都没拦下，才用她这条。留 1 点，这次攻击后面的段不再掉血
-static func hp_damage(logic, t, value: float) -> float:
-	if value <= 0.0 or not (t is XActor) or int(t.actor_id) != 95 or not t.is_alive():
-		return value
-	var f := fx(logic)
-	if (f.get("immune", {}) as Dictionary).has(t):
-		return 0.0
-	if value < float(t.hp) + float(t.shield) or bool(f.get("scarf", false)) or not worn(t, 95) or XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic):
-		return value
-	f.scarf = true
+## 红色围巾（三笠）：这次攻击已经免死过，后面的段不再掉血，也不再耗别的免死（XBattleLogic.execute_hp_damage，各免死之前问）
+static func immune(logic, t) -> bool:
+	return t is XActor and int(t.actor_id) == 95 and logic.has_meta("relic_fx") and (fx(logic).get("immune", {}) as Dictionary).has(t)
+
+
+## 别的免死替她挡下了这一击：一次攻击只用一条，围巾留着，这次攻击后面的段照样不掉血
+static func saved(logic, t) -> void:
+	if t is XActor and int(t.actor_id) == 95 and t.is_alive() and on(logic.state) and not bool(fx(logic).get("scarf", false)) and worn(t, 95):
+		_mark(logic, "immune", t)
+
+
+## 围巾自己：护盾、击穿减半、别的免死都算完，真要掉的血够打倒才触发，留 1 点（XBattleLogic._execute_hp_damage 扣血前）
+static func scarf(logic, t, loss: float) -> float:
+	if loss <= 0.0 or not (t is XActor) or int(t.actor_id) != 95 or not t.is_alive() or loss < float(t.hp) or not on(logic.state):
+		return loss
+	if bool(fx(logic).get("scarf", false)) or not worn(t, 95) or XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic) \
+			or t.traits_set(XBattler.TRAIT_STATE_RESIST).has(1):  # 本来就不会倒的不触发
+		return loss
+	fx(logic).scarf = true
 	_mark(logic, "immune", t)
-	t.absorb_shield(float(t.shield))
 	return maxf(0.0, float(t.hp) - 1.0)
 
 

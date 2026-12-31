@@ -366,6 +366,8 @@ func _t119() -> void:
 	var lg := _fight(119, "on")
 	Fx.after_hp(lg, lg.enemies[0], lg.state.actor(119), 100.0, 0.0, false)
 	_check("119_burn_no", not Fx.fx(lg).has("anon"))
+	_knight(lg, lg.state.actor(119), 100.0)  # 四骑士打的也算挨打
+	_check("119_knight", Fx.fx(lg).has("anon"))
 
 
 func _t127() -> void:

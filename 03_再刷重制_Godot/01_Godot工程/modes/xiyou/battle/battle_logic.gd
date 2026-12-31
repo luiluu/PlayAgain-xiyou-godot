@@ -1807,6 +1807,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		logs.append_array(XTianqiFukong.before_action(self, u))  # T649（5.3 挂点 7 统一入口，协调定顺序）：先尖刺领域 +1 裂伤，再裂伤流血，最后芙空焦土／侵蚀掉血；被控跳过的不吃
 		if u.is_dead() or is_over():
 			skill = null  # 行动前掉血致死：这次没有行动（started 假），照常走完末尾收尾（_sync_orders 等）
+	XTianqiRelicFx.turn_begin(self, u)  # T1022：「1 回合」的专属法宝状态到自己下次行动前
 	XTianqiOrbSets.begin_turn_act(self, u)  # T764（夜行）：轮到自己行动前清除上回合闪避增益（含被控跳过）
 	if not skipped:
 		XTianqiXinmoTraits.mirror_note(self, u, skill)  # 天启篇心魔特点【影劫】（T323）：判完能不能行动再记挑战者的招，被控跳过的不记
@@ -3354,6 +3355,7 @@ func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int,
 const _HORSEMAN_DERIVED_KINDS := ["follow"]
 var _horseman_root_kind := ""
 var _horseman_direct := false
+var _horseman_skill := {}  # 正在打的那一招（execute_hp_damage 里 item 是空的，要认单体、群体时看它；T1027）
 var _aizen_direct := false
 var _folded_damage := false  # T1005（启封）：从已打出伤害折算的追加／溅射／存伤爆发，跳过 execute_hp_damage 里的二次增减伤
 
@@ -3386,11 +3388,14 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	var prev_hm := _horseman_direct
 	var hm_direct := _is_horseman_direct(u, skill)
 	_horseman_direct = hm_direct
+	var prev_hm_skill := _horseman_skill
+	_horseman_skill = skill
 	var prev_folded := _folded_damage
 	_folded_damage = bool(skill.get("_folded_damage", false)) and XTianqi.active(state)
 	execute_hp_damage(u, t, value, false)
 	_folded_damage = prev_folded
 	_horseman_direct = prev_hm
+	_horseman_skill = prev_hm_skill
 	var result := _action_resources.result(t)
 	result.success = true
 	r.result = result.duplicate(true)
@@ -4430,12 +4435,16 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiAbyssWeapons.hp_value(self, u, t, value)  # T932 蝎螯、戾波、默风、拔枪过热（在各保命之前）
 	value = XTianqiQiyinEffects.guard_share(self, t, value)  # 天启篇七印装备：殉印 3 件替挡一半
 	value = XTianqiQiling.incoming(self, u, t, value)  # 法宝浸染器灵（T599）：殉印替伤 → 挡灾 → 护盾、免死
-	value = XTianqiRelicFx.share(self, u, t, value, item, not ql)  # T1022 贯虹之槊：挡灾之后按余伤转给钟离的盾
+	value = XTianqiRelicFx.share(self, u, t, value, _horseman_skill if item.is_empty() and _horseman_direct else item, not ql)  # T1022 贯虹之槊：挡灾之后按余伤转给钟离的盾
+	if value > 0.0 and XTianqiRelicFx.immune(self, t):
+		value = 0.0  # T1022 红色围巾：这次攻击已经免死过
+	var before_saves := value
 	value = XTianqiQiyinEffects.cheat_death(self, t, value)  # 天启篇七印装备：灰印 5 件免死
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
 	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
-	value = XTianqiRelicFx.hp_damage(self, t, value)  # T1022 红色围巾：免死里排最后
+	if value < before_saves:
+		XTianqiRelicFx.saved(self, t)  # T1022 红色围巾：一次攻击只用一条免死，她自己那条在 _execute_hp_damage 里排最后
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
 	var relic_shield := t.shield  # T1022 震岳擂魂：打之前的护盾
@@ -4544,7 +4553,16 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 	if kept != loss:
 		loss = kept
 		value = kept  # 没打出来的部分不算进扣量、吸血
-	_action_resources.gain(t, "hp", -XXmasStockingBattle.lethal_guard(self, t, loss))  # T802 圣诞G 平安夜：护盾、真气、蛮骨之后真要打到 0 才挡（留 1 点）
+		XTianqiRelicFx.saved(self, t)
+	kept = XXmasStockingBattle.lethal_guard(self, t, loss)  # T802 圣诞G 平安夜：护盾、真气、蛮骨之后真要打到 0 才挡（留 1 点）
+	if kept != loss:
+		loss = kept
+		XTianqiRelicFx.saved(self, t)
+	kept = XTianqiRelicFx.scarf(self, t, loss)  # T1022 红色围巾：免死里排最后
+	if kept != loss:
+		loss = kept
+		value = kept
+	_action_resources.gain(t, "hp", -loss)
 	XXmasStockingBattle.after_guard(self)  # T802：挡下后全队回 50%、99 级记下回合先手
 	if (value != 0.0) if STALE_REFRESH_POINTS else (t.hp != hp_was):
 		stale_refreshed(t)  # setHp 请求值与当前不同就 refresh（蛮骨限额在比较之后）：之前陈旧的状态从这一击之后生效（本击伤害已算完）

@@ -62,7 +62,7 @@ class Dice extends XBattleLogic:
 	var seen := []   # 每一下打出去时，出手的人身上还挂着哪些加成
 	func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		if u is XActor:
-			seen.append([int(skill.get("id", 0)), [Fx.ST_SUN, Fx.ST_CARE].filter(func(x): return u.is_state_affected(x))])
+			seen.append([int(skill.get("id", 0)), [Fx.ST_SUN, Fx.ST_CARE, Fx.ST_READ, Fx.ST_SAKURA].filter(func(x): return u.is_state_affected(x))])
 		return super(u, skill, t)
 	func item_cri(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 		return super(u, skill, dt) if crit < 0.0 else crit
@@ -257,15 +257,24 @@ func _t117() -> void:
 	var once: float = u.shield
 	_act(lg, u, 6259)
 	_check("117_once_a_turn", u.shield == once and _near(once, floorf(u.mhp * 0.08), 0.01), [once, u.shield, u.mhp])
-	# 长战斗里最多堆多厚：每回合都放、没人挨打
+	# 长战斗里最多堆多厚：照真实冷却有得放就放、没人挨打
+	lg = _fight(117, "on", Fx.DOMAINS)
+	u = lg.state.actor(117)
+	var casts := 0
 	var peak := 0.0
 	for i in 40:
-		lg.turn += 1
-		_act(lg, u, Fx.DOMAINS[i % 3])
-		peak = maxf(peak, lg.state.actor(13).shield / lg.state.actor(13).mhp)
+		lg.start_turn()
+		u.mp = u.mmp
+		u.tp = 100.0
+		for sid in Fx.DOMAINS:
+			if int(u.cooldowns.get(sid, 0)) <= 0:
+				lg.act(u, _sk(sid), null)
+				casts += 1
+				break
+		peak = maxf(peak, lg.state.actor(13).shield / u.mhp)
 		for a in lg.actors:
 			a.decay_shield()
-	_check("117_peak_report", true, {"队友护盾最厚占自身生命": snappedf(peak, 0.001), "占绯红": snappedf(lg.state.actor(13).shield / u.mhp, 0.001)})
+	_check("117_peak_report", casts < 40 and peak > 0.0, {"40 回合放了": casts, "队友护盾最厚占绯红生命": snappedf(peak, 0.001)})
 
 
 func _t129() -> void:
@@ -336,6 +345,7 @@ func _t88() -> void:
 			n += int(u.is_state_affected(Fx.ST_READ))
 		return n, func(a, b): return a > 0 and b == 0)
 	_cut("88_cut", 88, Fx.ST_READ, 0.75)
+	_one_turn("88", 88, Fx.ST_READ)
 
 
 ## 减伤状态：戴着才减；三段都减、打完解除；没打中不解除；反弹灼伤不解除
@@ -377,6 +387,23 @@ func _t92() -> void:
 	_check("92_tp_once", one > 0.0 and u.tp == one and u.is_state_affected(Fx.ST_SAKURA), [one, u.tp])
 	_act(lg, u, 1, lg.enemies[0])
 	_check("92_until_next_act", not u.is_state_affected(Fx.ST_SAKURA), u.state_ids)
+	_one_turn("92", 92, Fx.ST_SAKURA)
+
+
+## 「1 回合」：自己下次行动出手时已经没了；被控跳过那次也算
+func _one_turn(name: String, id: int, st: int) -> void:
+	var lg := _fight(id, "on")
+	var u := lg.state.actor(id)
+	lg._state_add(u, st)
+	(lg as Dice).seen.clear()
+	_act(lg, u, 1, lg.enemies[0])
+	var during: Array = (lg as Dice).seen.map(func(x): return x[1])
+	lg._state_add(u, st)
+	Fx.fx(lg).leiqie = true
+	lg._state_add(u, 10)
+	var stunned := not lg.can_move(u)
+	lg.act(u, _sk(1), lg.enemies[0])
+	_check(name + "_gone_before_act", not during.is_empty() and during.all(func(x): return x.is_empty()) and stunned and not u.is_state_affected(st) and (id != 88 or not Fx.fx(lg).has("leiqie")), [during, stunned, u.state_ids])
 
 
 func _down(lg: XBattleLogic) -> void:
@@ -400,6 +427,45 @@ func _t95() -> void:
 	var one := [u.is_alive(), u.hp, u.shield]
 	_foe(lg, 1e9, u)
 	_check("95_shield_then_once", one == [true, 1.0, 0.0] and u.is_dead(), [one, u.hp])
+	# 一次攻击只用一条：号卷四号先挡，后面几段不掉血，围巾留到下一次攻击
+	lg = _fight(95, "on")
+	u = lg.state.actor(95)
+	_down(lg)
+	XTianqiTrumpet._store(lg).holders[4] = [u]
+	var two := []
+	for i in 3:
+		_foe(lg, 1e9, u, 1, 1, 3)
+		two.append([u.is_alive(), u.hp, int(XTianqiTrumpet._unit(lg, u).saves), bool(Fx.fx(lg).get("scarf", false))])
+	_check("95_one_save_per_attack", two == [[true, 1.0, 1, false], [true, 1.0, 1, true], [false, 0.0, 1, true]], two)
+	# 有盾：打得死才触发，打不死的跟没戴一样（击穿护盾后剩下的伤害减半）
+	var with := _fight(95, "on")
+	var bare := _fight(95, "bare")
+	var bad := []
+	var kinds := {}
+	for v in range(400, 6000, 100):
+		var got := []
+		for x in [bare, with]:
+			var m = x.state.actor(95)
+			lg = x
+			m.state_ids.erase(1)
+			m.hp = 1000.0
+			m.shield = 500.0
+			x.set_meta("relic_fx", {})
+			_knight(x, m, float(v))
+			got.append(m.hp)
+		var lethal: bool = got[0] <= 0.0
+		kinds[lethal] = int(kinds.get(lethal, 0)) + 1
+		if got[1] != (1.0 if lethal else got[0]) or bool(Fx.fx(with).get("scarf", false)) != lethal:
+			bad.append([v, got])
+	_check("95_only_when_lethal", bad.is_empty() and kinds.size() == 2, [kinds, bad])
+
+
+## 四骑士的一段：主招直伤，scope 1 单体、2 全体；derived＝机制追加的
+func _knight(lg: XBattleLogic, t, v: float, scope := 1, derived := false) -> void:
+	var sk := XTianqiHorsemen._skill("bash", "盾击", scope, 1, 1.0, false)
+	if derived:
+		sk["tianqi_horseman_derived"] = true
+	lg.horseman_strike(lg.enemies[0], t, sk, v, false)
 
 
 func _t100() -> void:
@@ -468,6 +534,15 @@ func _t107() -> void:
 	z.shield = 3.0
 	_foe(lg, 1000.0, lg.state.actor(13))
 	_check("107_thin", z.shield == 0.0 and z.hp == z.mhp, [z.shield, z.hp, z.mhp])
+	# 四骑士：单体直伤照样替，全体和机制追加的不替
+	_four("107_knight", 107, [], func(lg):
+		var me = lg.state.actor(107)
+		var out := []
+		for k in [[1, false], [2, false], [1, true]]:
+			me.shield = 100000.0
+			_knight(lg, lg.state.actor(13), 1000.0, k[0], k[1])
+			out.append(100000.0 - float(me.shield))
+		return out, func(a, b): return a[0] > 0.0 and a[1] == 0.0 and a[2] == 0.0 and b == [0.0, 0.0, 0.0])
 
 
 func _t123() -> void:
@@ -510,6 +585,19 @@ func _t159() -> void:
 	_foe(lg, 1e9, u)
 	_foe(lg, 1e9, u)
 	_check("159_need_500", u.is_dead(), lg.state.variable(1510))
+	# 「不死之躯」被自己人打掉，之后倒在敌人手里
+	_four("159_ally_hit", 159, [10052], func(lg):
+		var me = lg.state.actor(159)
+		lg.state.set_variable(1510, 600)
+		if not me.is_state_affected(Fx.ST_UNDYING):
+			lg._state_add(me, Fx.ST_UNDYING)
+		var mate = lg.state.actor(13)
+		mate.add_param(2, 1e9)
+		lg.act(mate, _blow(7), me)
+		mate.add_param(2, -1e9)
+		var one: bool = me.is_alive() and not me.is_state_affected(Fx.ST_UNDYING)
+		_foe(lg, 1e9, me)
+		return [one, me.is_alive()], func(a, b): return a == [true, true] and b == [true, false])
 
 
 func _t164() -> void:
@@ -526,6 +614,11 @@ func _t164() -> void:
 	for sid in [10563, 10564, 10565]:
 		lg.state.actor(164).skill_ids.erase(sid)
 	_check("164_no_form", f.call(lg) == [true, 0.3, [], false])
+	# 学会超蓝时前三招已经忘掉：按超赛3站起来
+	lg = _fight(164, "on", [10566])
+	for sid in [10563, 10564, 10565]:
+		lg.state.actor(164).skill_ids.erase(sid)
+	_check("164_blue_only", f.call(lg) == [true, 0.3, [2773], false])
 	# 全队只剩他：不判全灭
 	var lg2 := _fight(164, "on")
 	lg2.state.actor(13).hp = 0.0
