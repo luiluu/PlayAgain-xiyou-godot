@@ -295,11 +295,23 @@ func _fix1(s: XState) -> void:
 		tusu.hp = tusu.mhp
 		tusu.add_state(2681)
 	_check("fix1.self_attack", got[0] > 40 and got[1] == 0 and not tusu.is_state_affected(12), got)
+	# 真挂上魅惑（状态 9，必打己方）：60 下都得打在屠苏身上
+	logic.actors = [tusu, pal]
+	tusu.remove_state(2681)
+	var ally := 0
 	for i in 60:
-		tusu.hp = tusu.mhp
-		pal.hp = pal.mhp
-		got[2] += _recasts(logic.act(pal, XDB.rec("Skills", 1), tusu)).size()
-	_check("fix1.hit_ally", got[2] == 0 and not tusu.is_state_affected(12), got)
+		_fresh(logic)
+		for u in [tusu, pal]:
+			u.hp = u.mhp
+		if not pal.is_state_affected(9):
+			pal.add_state(9)
+		var logs := logic.act(pal, XDB.rec("Skills", pal.attack_skill_id()), logic.enemies[0])
+		var hit := logs.filter(func(l): return str(l.get("type", "")) in ["hit", "miss", "evade"])
+		ally += int(not hit.is_empty() and hit.all(func(l): return is_same(l.target, tusu)))
+		got[2] += _recasts(logs).size()
+	_check("fix1.hit_ally", ally == 60 and got[2] == 0 and not tusu.is_state_affected(12) and not logic.enemies.any(func(e): return e.is_state_affected(12)), [ally, got])
+	print("CHECK fix1 魅惑打队友=", ally, "/60 触发=", got[2])
+	pal.remove_state(9)
 	# P1-2 多目标普攻（酒神 剑去，随机 3 名）：一次只追一击、只有一个敌人挂碎甲，优先主目标
 	logic = _arena(s, 4)
 	var a: XActor = s.actor(4)
@@ -480,6 +492,22 @@ func _ready() -> void:
 	s.party.clear()
 	s.battle_slots.clear()
 	s.add_actor(4)
+	# 两件 +20% 爆伤同穿：状态页「爆伤加成」写封顶后的 20%，不写相加的 40%
+	var sa: XActor = s.actor(4)
+	var crit_shown := func(ids: Array) -> Array:
+		for k in sa.equips.size():
+			sa.equips[k] = null
+		for i in ids:
+			var it := XGear.template("armor", i)
+			sa.equips[sa.equip_slots().find(int(it.etypeId))] = it
+		sa.refresh_passive()
+		return [XStatusPage.global_bonuses(sa).filter(func(r): return str(r[0]) == "爆伤加成")[0][1], roundi(float(sa.passive_cache().critHarmRi) * 100.0)]
+	var none: Array = crit_shown.call([])
+	var one: Array = crit_shown.call([3925])
+	var two: Array = crit_shown.call([3925, 1763])
+	_check("status.crit_real", one[0] == "%d%%" % (none[1] + 20) and two[0] == one[0] and two[1] == none[1] + 40, [none, one, two])
+	print("CHECK status 爆伤加成 不穿、一件、两件 [页面, 相加]=", none, one, two)
+	crit_shown.call([])
 	_check("status.crit_cap", XStatusPage.page_ops(s.actor(4), 1, 612.0).filter(func(o): return str(o[0]) == "text" and str(o[1]) == "装备固有爆伤合计上限 +20%").size() == 1)
 
 	XTianqiGearBookFx.BONE_CRUSH = false
