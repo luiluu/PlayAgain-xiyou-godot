@@ -4603,8 +4603,51 @@ def combat_rules_phase4_rules(table: dict) -> list:
     return bad
 
 
+LUCK_BASELINE = PROJECT.parent / '00_设计' / '启封调怪' / '基准线_试算.json'
+
+
+def luck_anchors(baseline: dict) -> list:
+    """T1020 返修 1：基准线表各层 L → 运行时锚点 [[层, 幸运], …]：L 变了的那一层记一次。五档难度的 L 要一致（运行时不分难度）"""
+    out = []
+    for f in sorted(baseline['base'], key=int):
+        ls = {row['L'] for row in baseline['base'][f].values()}
+        if len(ls) != 1:
+            raise ValueError('基准线第 %s 层各难度的 L 不一致：%s' % (f, sorted(ls)))
+        v = ls.pop()
+        if not out or out[-1][1] != v:
+            out.append([int(f), v])
+    return out
+
+
+def debuff_luck_source_rules(table: dict, baseline: dict) -> list:
+    """运行时的标准幸运要和基准线表一致；摆幅锁 25（设计值，要改先改规则）"""
+    dl = table.get('combat_rules', {}).get('debuff_luck', {})
+    bad = []
+    try:
+        want = luck_anchors(baseline)
+    except (KeyError, TypeError, ValueError) as e:
+        return ['基准线表取不出标准幸运：%s' % e]
+    if dl.get('std') != want:
+        bad.append('combat_rules.debuff_luck.std 和 00_设计/启封调怪/基准线_试算.json 不一致，跑「天启篇数据校验.py --sync-luck」同步：现在 %r，应为 %r' % (dl.get('std'), want))
+    if dl.get('swing_pct') != 25:
+        bad.append('combat_rules.debuff_luck.swing_pct 定为 25（倍数 0.75～1.25）：%r' % (dl.get('swing_pct'),))
+    return bad
+
+
+def sync_luck() -> None:
+    """只换 balance_table.json 里 debuff_luck.std 那一段，别的字节不动"""
+    p = PROJECT / 'modes' / 'xiyou' / 'tianqi_data' / 'balance_table.json'
+    text = p.read_text(encoding='utf-8')
+    std = json.dumps(luck_anchors(json.loads(LUCK_BASELINE.read_text(encoding='utf-8'))))
+    new, n = re.subn(r'("debuff_luck": \{.*?"std": )\[\[.*?\]\]', lambda m: m.group(1) + std, text, count=1, flags=re.S)
+    if n != 1:
+        raise SystemExit('balance_table.json 里找不到 debuff_luck.std')
+    p.write_text(new, encoding='utf-8')
+    print('标准幸运%s：%s' % ('没变' if new == text else '已同步', std))
+
+
 def check_combat_rules_phase4(_args) -> bool:
-    return _run_table('balance_table.json', combat_rules_phase4_rules)
+    return _run_table('balance_table.json', lambda t: combat_rules_phase4_rules(t) + debuff_luck_source_rules(t, json.loads(LUCK_BASELINE.read_text(encoding='utf-8'))))
 
 
 def _int_pct(v, lo=-1, hi=100) -> bool:
@@ -9393,7 +9436,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='天启篇数据表校验')
     ap.add_argument('--params', help='设计仓库的 重制设定/数值测算/参数.json；不给就跳过和参数的对照')
     ap.add_argument('--affix-text', help='换一份 affix_text.json 检查（反向验证用）；不给就查工程里那份')
+    ap.add_argument('--sync-luck', action='store_true', help='按基准线表重写 balance_table.json 的标准幸运锚点，然后退出（T1020）')
     args = ap.parse_args(argv)
+    if args.sync_luck:
+        sync_luck()
+        return 0
     ok = True
     for name, fn in CHECKS:
         ok = fn(args) and ok

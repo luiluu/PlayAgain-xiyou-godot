@@ -733,6 +733,17 @@ class GuardianPhase4Rules(unittest.TestCase):
         self.assertEqual(chk.combat_rules_phase4_rules(base), [])
         for bad_l in (None, {'swing_pct': 2.5, 'std': [[1, 1]]}, {'swing_pct': 25, 'std': []}, {'swing_pct': 25, 'std': [[5, 9], [1, 9]]}, {'swing_pct': 25, 'std': [[1, 0]]}):  # T1020
             self.assertTrue(chk.combat_rules_phase4_rules({'combat_rules': dict(base['combat_rules'], debuff_luck=bad_l)}), repr(bad_l))
+        # T1020 返修 1：标准幸运跟着基准线表走，表变了没同步、摆幅被改、难度之间不一致都报错
+        line = {'base': {str(f): {d: {'L': v} for d in 'ab'} for f, v in ((1, 231), (2, 231), (5, 359), (30, 2995))}}
+        ok = {'combat_rules': {'debuff_luck': {'swing_pct': 25, 'std': [[1, 231], [5, 359], [30, 2995]]}}}
+        self.assertEqual(chk.debuff_luck_source_rules(ok, line), [])
+        moved = json.loads(json.dumps(line)); moved['base']['5'] = {d: {'L': 360} for d in 'ab'}
+        split = json.loads(json.dumps(line)); split['base']['5']['b']['L'] = 1
+        swing = json.loads(json.dumps(ok)); swing['combat_rules']['debuff_luck']['swing_pct'] = 26
+        for t, b in ((ok, moved), (ok, split), (ok, {}), (swing, line)):
+            self.assertTrue(chk.debuff_luck_source_rules(t, b))
+        self.assertEqual(chk.debuff_luck_source_rules(json.loads((chk.PROJECT / 'modes/xiyou/tianqi_data/balance_table.json').read_text(encoding='utf-8')),
+                                                      json.loads(chk.LUCK_BASELINE.read_text(encoding='utf-8'))), [])
         # T996（D569）：K 写整数百分比、0.05～1.0（含 1.0）；enemy_hp_pct 10～100 整数
         for ok_k in (0.13, 0.5, 0.99, 1, 1.0):
             self.assertEqual(chk.combat_rules_phase4_rules({'combat_rules': dict(base['combat_rules'], base_damage=ok_k)}), [], repr(ok_k))
