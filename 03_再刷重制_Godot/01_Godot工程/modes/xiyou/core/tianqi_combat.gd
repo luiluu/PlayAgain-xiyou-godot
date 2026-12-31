@@ -373,6 +373,33 @@ static func state_boss_dot_capped(st: Dictionary) -> bool:
 	return false
 
 
+## T1034：装备的「每次主动治疗 +N」（<Element Amplify 10: +N>）接进启封治疗结算；false＝退回不读。只管启封，西游档恒不读（原版现行版本也不读）。
+static var FLAT_HEAL := true
+
+
+## 这一招给 b 加的固定治疗值（正数；不加时 0）。口径照旧插件 YEP_ElementCore：每段、每个目标各一整份，不吃治疗加成和浮动。
+## 只认我方放的 HP 回复招（道具不算）；目标受疗合计低于 100% 时按比例减，高于 100% 不放大。
+## 骑士战疫病、盛宴代价这类在扣血回血那一步整笔乘的，这里不重复算。
+static func flat_heal(item: Dictionary, a, b, s) -> float:
+	if not FLAT_HEAL or not a is XActor or item.has("itypeId") or int(item.get("damage", {}).get("type", 0)) != 3 or not on(s):
+		return 0.0
+	var n := XDamage._sum_yep(a, "elementAmplifyN", 10, XDamage._yep_objects(a))
+	return n * minf(1.0, _heal_taken(item, a, b)) if n > 0.0 else 0.0
+
+
+## 目标受疗合计：受疗率（含重伤）× 七印代价与满疫 × 三号卷 × 词条受疗 × 异化「节俭」
+static func _heal_taken(item: Dictionary, a, b) -> float:
+	var m := maxf(0.0, float(b.rec))
+	var logic = XAlienBattle.active_logic()
+	if XTianqiQiyinEffects._active(logic):
+		m *= XTianqiQiyinEffects.heal_taken_mult(logic, b)
+	if b is XActor and XTianqiAffixBattle._active(logic):
+		m *= 1.0 + XTianqiAffixBattle._pv(b, "heal_received") / 100.0
+	for op in XTianqiTrumpet.damage_ops(item, a, b) + XTianqiAlienAffix.damage_ops(item, a, b):  # 这两处对治疗只给目标的受疗倍率
+		m *= float(op.value)
+	return maxf(0.0, m)
+
+
 ## T952 返修 1＋T963 返修 1：启封里灼烧、中毒这类持续扣血一律按 1 倍算，跟受疗高低脱开（首领每回合 5% 上限用同一个数）。
 ## 关 HEAL_REC_UNIFY 退回 T952 写法（仅 rec <= 0 按 1 倍）；关 TUNE_T952 或西游档恒原样返回。
 static func loss_rec(rec: float) -> float:

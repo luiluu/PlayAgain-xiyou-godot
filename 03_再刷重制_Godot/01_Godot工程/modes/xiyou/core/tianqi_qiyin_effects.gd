@@ -1073,6 +1073,12 @@ static func heal_mult(logic, a, b) -> float:
 	var m := 1.0
 	if a is XActor:
 		m *= 1.0 + float(_p(logic, a, "heal_shield_pct").get("value", 0)) / 100.0
+	return maxf(0.0, m * heal_taken_mult(logic, b))
+
+
+## heal_mult 里目标那一半（受到的治疗）：弓与冠代价、病从口入满疫
+static func heal_taken_mult(logic, b) -> float:
+	var m := 1.0
 	if b is XActor:
 		m *= 1.0 + float(_p(logic, b, "heal_taken_pct").get("value", 0)) / 100.0
 	if b is XEnemy and int(_unit(logic, b).plague) > 0:

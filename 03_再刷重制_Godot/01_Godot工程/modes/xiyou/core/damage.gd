@@ -893,6 +893,10 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 	var rounded := XPower.js_round(minf(0.0, value))
 	if int(item.damage.type) == 3 and value < 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(_context_save(options)):
 		rounded = minf(-1.0, rounded)
+	if value < 0.0:
+		var flat := XTianqiCombat.flat_heal(item, a, b, _context_save(options))  # T1034：装备「每次主动治疗 +N」，浮动与取整之后加（西游档恒 0）
+		rounded -= floorf(flat + 1e-9)
+		value -= flat
 	return {"value": rounded, "settled": value, "critical": false, "breakdown": {"base": base, "elementMultiplier": mult}}  # Math.round
 
 

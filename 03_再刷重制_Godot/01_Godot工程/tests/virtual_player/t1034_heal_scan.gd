@@ -12,6 +12,7 @@ func _ready() -> void:
 func _run() -> void:
 	preload("res://tests/xiyou_test_env.gd").isolate("t1034_scan_%d" % OS.get_process_id(), false)
 	XMessageBox.auto = true
+	XTianqiCombat.FLAT_HEAL = false  # 分母不含固定值
 	var built := LB.build(28, "lianyu", "lianyu", [124, 20, 39, 117], 10, 1034)
 	for t in ["Weapons", "Armors", "States", "Skills", "Actors", "Classes", "Enemies"]:
 		for r in XDB.table(t):
@@ -39,8 +40,12 @@ func _run() -> void:
 					if TB.role_of(int(id)) == "辅助":
 						ids.append(int(id))
 	print("SUPPORT2|", ids)
-	for f in [1, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 31, 33, 35]:
-		for i in range(0, ids.size(), 4):
+	var seen := {}
+	for f in range(1, 37):  # 每个装备等级档只取第一层
+		if seen.has(LB.gear_level(f)):
+			continue
+		seen[LB.gear_level(f)] = true
+		for i in range(0, ids.size(), 4):  # 四人一队，只为一次建四个人的档
 			var team: Array = ids.slice(i, i + 4)
 			var b := LB.build(f, "lianyu", "lianyu", team, 0, 1034)
 			var s: XState = b.state

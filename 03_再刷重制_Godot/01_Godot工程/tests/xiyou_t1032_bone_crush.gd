@@ -167,11 +167,11 @@ func _data(s: XState) -> void:
 	for x in fill:
 		var t: String = text.call(x)
 		_check("fill.text.%d" % x[1], RegEx.create_from_string("(爆伤|暴击伤害)\\+(30|40|70|75|300)%").search(t) == null, t)
-	# 治疗值两本：卡面写得出数（结算要等 T1034）；关掉 T1032 就没有
+	# 治疗值两本：卡面写得出数（结算见 xiyou_t1034_flat_heal）；关掉 T1032 就没有
 	for on in [true, false]:
 		XTianqiBase.TUNE_T1032 = on
 		XTianqiSkills.reload_table()
-		for x in [[1832, "+750每次治疗"], [2675, "+1,250每次治疗"]]:
+		for x in [[1832, "+750每次主动治疗"], [2675, "+1,250每次主动治疗"]]:
 			_check("fill.heal.%d.%s" % [x[0], on], num.call(["armor", x[0]]).has(x[1]) == on, num.call(["armor", x[0]]))
 	XTianqiBase.TUNE_T1032 = true
 	XTianqiSkills.reload_table()
