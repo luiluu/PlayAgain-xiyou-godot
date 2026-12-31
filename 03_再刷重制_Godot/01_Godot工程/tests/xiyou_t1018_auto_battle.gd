@@ -6,7 +6,7 @@ const NEVER := {
 	1: "战斗不能，靠复活",
 	1705: "伪死亡：31 层怨之脑和即死一起挂（D436 保留原机制）",
 }
-const ATTACK_SWAPPED := {6: 3521, 13: 2864, 40: 3222, 45: 6161, 54: 10710, 60: 3896, 69: 10718, 70: 2774, 74: 10719, 76: 10720, 87: 5848, 89: 5928, 90: 7451,
+const ATTACK_SWAPPED := {6: 3521, 13: 2864, 40: 3222, 30: 598, 43: 3702, 45: 6161, 54: 10710, 60: 3896, 69: 10718, 70: 2774, 74: 10719, 76: 10720, 87: 5848, 89: 5928, 90: 7451,
 	106: 7222, 109: 5762, 154: 10556, 165: 10753, 172: 10238, 180: 10634, 181: 11501, 182: 11531}
 
 
@@ -48,30 +48,118 @@ func _test_plan() -> void:
 		_check("not_damage_%d" % id, XTianqiAutoPlan.pick(ai, {"skill": XDB.rec("Skills", id), "target": env.actor}).is_empty())
 	env.logic.end_battle(0)
 
-	# 名单里排除的人（28 层对照变差的）照原来的选
-	for id in XTianqiAutoPlan.SKIP:
-		env = _setup_tq(id, 1, 11, [], true, 5e8)
-		for tp in [16.0, 40.0]:
-			env.actor.tp = tp
-			p = _old_new(env)
-			_check("skip_same_%d_%d" % [id, int(tp)], p[0] == p[1] and p[0] > 0, p)
-		env.logic.end_battle(0)
-
 	# 五条悟：两对印、上一术式是赫 → 茈·放；没印时先放最大出力攒印
 	XGojo.unlock_override = 1
 	env = _setup_tq(180, 1, 11, [10634, 10635, 10636, 10638, 10639, 10640, 10641], false, 5e8)
 	env.actor.cooldowns[XGojo.DOMAIN] = 6.0
 	p = _old_new(env)
-	_check("gojo_marks", p[1] == XGojo.RED_MAX, p)
-	XGojo.add_marks(env.logic, env.actor, 2, 2)
+	_check("gojo_marks", p[1] == XGojo.BLUE_MAX, p)  # 单个敌人先苍后赫，「放」才接得上
+	XGojo.add_marks(env.logic, env.actor, 3, 3)
 	XGojo.temp(env.actor).last = "red"
+	env.actor.cooldowns[XGojo.BLUE_MAX] = 3.0
+	env.actor.cooldowns[XGojo.RED_MAX] = 3.0
 	p = _old_new(env)
 	_check("gojo_purple", p[1] == XGojo.PURPLE_OUT, p)
 	env.logic.end_battle(0)
+	# 逐回合放：单个敌人只出「放」，多个只出「收」；没有最大出力时苍、赫交替，照样出茈
+	for foes in [1, 3]:
+		for maxed in [true, false]:
+			env = _setup_tq(180, foes, 11, [10634, 10635, 10636, 10640, 10641, 10643] + ([10638, 10639] if maxed else []), false, 5e8)
+			var seq := _play(env, 12)
+			var right: int = XGojo.PURPLE_OUT if foes == 1 else XGojo.PURPLE_IN
+			var wrong: int = XGojo.PURPLE_IN if foes == 1 else XGojo.PURPLE_OUT
+			var again := range(1, seq.size()).any(func(i): return seq[i] == seq[i - 1] and seq[i] in [XGojo.BLUE, XGojo.RED])
+			_check("gojo_seq_%d_%s" % [foes, maxed], seq.has(right) and not seq.has(wrong) and not again, seq)
+			env.logic.end_battle(0)
 	XGojo.unlock_override = -1
 
 
-## 残血局面：28 个辅助、10 个坦克带着 60 TP，队友剩三成血，选的招和没有攒大招时一样；队友满血但自己原来要放的是治疗、护盾、增益，也一样
+## 逐回合自动出手，只推进和选招有关的（TP、冷却、苍赫印、敌人血），不走结算。drain：每回合被抽走多少 TP；hit：每回合敌人掉多少血
+func _play(env: Dictionary, n: int, drain := 0.0, hit := 0.0) -> Array:
+	var lg: XBattleLogic = env.logic
+	var a: XActor = env.actor
+	var out := []
+	for i in n:
+		var r := XSmartAI.choose(lg, a, false, false)
+		var sk: Dictionary = r.get("skill", {})
+		out.append(int(sk.get("id", 0)))
+		var ai := XSmartAI.new(lg, a)
+		var tp: float = a.tp - float(lg.skill_cost(a, sk).tp) + XTianqiAutoPlan._gain(ai, sk) - drain
+		XGojo.begin(lg, a, sk)
+		a.pay_cooldown(sk)
+		XGojo.finish(lg, a, sk)
+		a.tp = clampf(tp, 0.0, a.max_tp())
+		a.mp = a.mmp
+		for e in lg.alive(lg.enemies):
+			e.hp = maxf(1.0, e.hp - hit)
+		lg.turn += 1
+		a.update_cooldowns()
+	return out
+
+
+## 攒得到才攒：被抽 TP 时不死等；这场快打完不铺垫；大招下回合冷却好就留着 TP
+func _test_limits() -> void:
+	var sk := [7113, 7097, 7102, 7110]
+	var env := _setup_tq(93, 1, 11, sk, false, 5e8)
+	env.actor.tp = 20.0
+	var free := _play(env, 10)
+	env.logic.end_battle(0)
+	env = _setup_tq(93, 1, 11, sk, false, 5e8)
+	env.actor.tp = 20.0
+	var gain := XTianqiAutoPlan._gain(XSmartAI.new(env.logic, env.actor), XDB.rec("Skills", 7097))
+	var dry := _play(env, 10, gain)
+	_check("save_then_big", free.has(7110), free)
+	_check("drained_not_stuck", dry.count(7102) >= 1, [gain, dry])
+	env.logic.end_battle(0)
+	# 敌人剩的血只够再打两动：照原来的选
+	env = _setup_tq(93, 1, 11, sk, false, 5e8)
+	env.actor.tp = 20.0
+	var ai := XSmartAI.new(env.logic, env.actor)
+	ai._choose(false, false, true)
+	env.foes[0].hp = XTianqiAutoPlan._est(ai, XDB.rec("Skills", 7102), env.foes) * 2.5
+	var p := _old_new(env)
+	_check("short_same", p[0] == p[1], p)
+	# 队伍打得快：本人看还要很多动，全队每回合掉的血算下来只剩两动
+	env.foes[0].hp = 4e8
+	env.logic.auto_seen.clear()
+	_play(env, 2, 0.0, 1.5e8)
+	env.actor.tp = 20.0
+	p = _old_new(env)
+	_check("team_short_same", p[0] == p[1], [p, env.foes[0].hp])
+	env.logic.end_battle(0)
+	# 大招还差一回合冷却、TP 正好够：不把 TP 花在小招上
+	env = _setup_tq(93, 1, 11, sk, false, 5e8)
+	env.actor.tp = 50.0
+	env.actor.cooldowns[7110] = 1.0
+	p = _old_new(env)
+	_check("keep_tp_for_next", p == [7102, 7097], p)
+	# 试算不留痕：冷却、TP、标记都没变
+	_check("no_side_effect", env.actor.tp == 50.0 and env.actor.cooldowns == {7110: 1.0} and not env.logic.plan_full, [env.actor.tp, env.actor.cooldowns])
+	env.logic.end_battle(0)
+	# 米拉：被抽到攒不出解放时不一直普攻
+	env = _setup_tq(168, 1, 11, [], true, 5e8)
+	env.actor.tp = 20.0
+	var seq := _play(env, 8, 60.0)
+	_check("mira_not_stuck", seq.slice(2).any(func(x): return x != env.actor.attack_skill_id()), seq)
+	env.logic.end_battle(0)
+	# 一次出手只回一次 TP 的招，多段也只算一次
+	var id := 10753
+	env = _setup_tq(165, 1, 11, [id], false, 5e8)
+	ai = XSmartAI.new(env.logic, env.actor)
+	var sp: Dictionary = XTianqiSkills._skills[id] if XTianqiSkills._skills.has(id) else {}
+	var had := sp.has("tp_once")
+	var rec: Dictionary = XDB.rec("Skills", id).duplicate()
+	rec.tpGain = 10
+	var many := XTianqiAutoPlan._gain(ai, rec)
+	sp.tp_once = true
+	var once := XTianqiAutoPlan._gain(ai, rec)
+	if not had:
+		sp.erase("tp_once")
+	_check("tp_once", once == floorf(10.0 * env.actor.tcr) and (had or many > once), [many, once])
+	env.logic.end_battle(0)
+
+
+## 28 个辅助、10 个坦克带着 60 TP，不管队友剩三成血还是满血，选的招都和没有攒大招时一样
 func _test_rescue() -> void:
 	XGojo.unlock_override = 1
 	var bad := {}
@@ -106,7 +194,7 @@ func _test_rescue() -> void:
 			var rec := XDB.rec("Skills", p[0])
 			var helps := not int(rec.get("damage", {}).get("type", 0)) in [1, 5]
 			saved += int(helps)
-			if p[0] != p[1] and (hp < 0.5 or helps):
+			if p[0] != p[1]:
 				bad["%d@%s" % [id, hp]] = p
 		lg.end_battle(0)
 	_check("rescue_same", bad.is_empty() and seen == 76 and saved > 10, [bad, seen, saved])
@@ -149,7 +237,51 @@ func _test_tusu() -> void:
 		t.hp = t.mhp * 0.3
 		env.state.actor(13).hp = env.state.actor(13).mhp * 0.3
 		now = XTusu.auto_action(lg, t)
-		_check("tusu_shield_when_hurt", int(now[0].id) != XTusu.skill_id("yiwu.hammer"), now[0].id)
+		_check("tusu_stays_until_healed", int(now[0].id) != XTusu.skill_id("yiwu.hammer"), now[0].id)  # 已经持盾，还有一人低血：不换回去
+		d.weapon = "hammer"
+		now = XTusu.auto_action(lg, t)
+		_check("tusu_self_not_counted", int(now[0].id) != XTusu.skill_id("yiwu.shield"), now[0].id)  # 化成武器的自己打不到，不算一个
+	lg.end_battle(0)
+
+
+## 两名队友血量在 38%～42% 来回：换一次盾就守着放支援；护盾算血；都回到 55% 以上才换回锤
+func _test_tusu_edge() -> void:
+	var env := _setup_tq(176, 1, 11, [])
+	env.logic.end_battle(0)
+	for id in [13, 95]:
+		_join(env.state, id, 75)
+	env.state.party.assign([176, 13, 95])
+	env.state.battle_slots.assign([176, 13, 95, 0])
+	var lg := XBattleLogic.new()
+	lg.setup(CT.dummy_troop(1), env.state, XBattleRandom.create("%016x" % 5))
+	lg.start_turn()
+	lg.take_turn_start_logs()
+	var t: XActor = env.state.actor(176)
+	var mates := [env.state.actor(13), env.state.actor(95)]
+	for m in [t] + mates:
+		m.recover_all()
+	var bind := XTusu.auto_action(lg, t)
+	lg.act(t, bind[0], bind[1])
+	_drain_ce(lg)
+	var d = XTusu.data(t)
+	d.weapon = "hammer"
+	d.reserve = null
+	var seq := []
+	for r in [0.38, 0.42, 0.38, 0.42, 0.38, 0.42, 0.6]:
+		for m in mates:
+			m.hp = m.mhp * r
+		var got := XTusu.auto_action(lg, t)
+		var key := XTusu.key_of(got[0])
+		seq.append(key)
+		if key.begins_with("yiwu."):
+			d.weapon = key.substr(5)
+	_check("tusu_no_flip", seq[0] == "yiwu.shield" and seq.slice(1, 6).all(func(k): return not k.begins_with("yiwu.")) and seq[6] == "yiwu.sword", seq)  # 木桩不止一个敌人，换回的是剑
+	for m in mates:
+		m.hp = m.mhp * 0.38
+		m.shield = m.mhp
+	d.weapon = "hammer"
+	var got := XTusu.auto_action(lg, t)
+	_check("tusu_counts_shield", XTusu.key_of(got[0]) != "yiwu.shield", XTusu.key_of(got[0]))
 	lg.end_battle(0)
 
 
@@ -161,6 +293,11 @@ func _test_book() -> void:
 	_check("no_book_holy", int(a.passive_cache().damageElement) == 8, a.passive_cache().damageElement)
 	for book in [5071, 11201]:
 		a.learn_skill(book)
+		XActor.BOOK_ELEMENT_FIRST = false
+		a._pm_base = {}
+		a.refresh_passive()
+		var before := int(a.passive_cache().damageElement)  # 不用缓存、照原来「后读到的盖先读到的」算出来的
+		XActor.BOOK_ELEMENT_FIRST = true
 		a.refresh_passive()
 		var want := int(str(XDB.rec("Skills", book).meta.DamageElements).strip_edges())
 		_check("book_first_%d" % book, int(a.passive_cache().damageElement) == want, [a.passive_cache().damageElement, want])
@@ -169,7 +306,7 @@ func _test_book() -> void:
 			_check("book_%d_skill_%d" % [book, sid], es.has(want) and not es.has(8), es)
 		XActor.BOOK_ELEMENT_FIRST = false
 		a.refresh_passive()
-		_check("book_rollback_%d" % book, int(a.passive_cache().damageElement) in [8, want])
+		_check("book_rollback_%d" % book, int(a.passive_cache().damageElement) == before, [a.passive_cache().damageElement, before])
 		XActor.BOOK_ELEMENT_FIRST = true
 		a.forget_skill(book)
 		a.refresh_passive()
@@ -187,7 +324,7 @@ func _test_book() -> void:
 		_check("bow_keeps_own_bonus_%d" % bow[0], XDamage.original_elements(sk, a, opt) == before and before.has(3), before)
 		env.logic.end_battle(0)
 	for id in [1052, 7236, 7237]:
-		_check("card_%d" % id, "以书上的属性为准" in str(XTianqiSkills.spec(id).get("desc", [])), XTianqiSkills.spec(id).get("desc", []))
+		_check("card_%d" % id, "以书上属性为准" in str(XTianqiSkills.spec(id).get("desc", [])), XTianqiSkills.spec(id).get("desc", []))
 
 
 ## 挂上后过几个回合末才掉；重复挂刷新不叠加
@@ -282,8 +419,10 @@ func _run() -> void:
 	XEnemy.force_roll = 100.0
 	XTianqiPlaceholders.unlock_override = {181: true, 182: true}
 	_test_plan()
+	_test_limits()
 	_test_rescue()
 	_test_tusu()
+	_test_tusu_edge()
 	_test_book()
 	_test_expire()
 	_test_never_scan()

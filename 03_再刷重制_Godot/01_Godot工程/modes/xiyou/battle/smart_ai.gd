@@ -78,8 +78,10 @@ var logic: XBattleLogic
 var actor: XActor
 var context := {}
 var _damage_cache := {}
+var _hits_cache := {}
 var _view := 0  # 铺垫后的角色视图序号（原版每个视图是新对象，伤害缓存各记各的）；0＝本人
 var _views := 0
+var scored := []  # 这次选招打过分的候选 [{c, r}]，攒大招（XTianqiAutoPlan）直接取用
 var _allow_items := true  # 本次选招放不放背包消耗品（_choose 记下，T703 试算下一动照用）
 
 
@@ -809,6 +811,13 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 ## 普攻按攻击速度折（XTianqiAttackLine.effective），再 × 行动序列 ACTION EFFECT 条数（seq_hits）；甚尔游云收成单目标、按 XToji 记的段数（5＋追加＋觉醒）。
 ## 不调会写状态的 begin_action（XYomiJingliu／XLiuying／XTianqiQiyinEffects.repeats 都记行动帧）；被动再释放（AgainUse）是概率，不算
 func tq_hits(a: XBattler, rec: Dictionary) -> float:
+	var key := "%d|%d|%f|%f|%f|%d" % [a.get_instance_id(), int(rec.get("id", 0)), a.hp, a.mp, a.tp, _view]  # T1018：一次选招里同一招要问很多遍，和估伤缓存同一套键
+	if not _hits_cache.has(key):
+		_hits_cache[key] = _tq_hits(a, rec)
+	return _hits_cache[key]
+
+
+func _tq_hits(a: XBattler, rec: Dictionary) -> float:
 	rec = XRaven.project(a, rec)
 	var id := int(rec.get("id", 0))
 	var tp := XToji.ai_profile(a, rec)
@@ -2027,7 +2036,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		return_skill = XToji.SWITCH[logic.toji_previous_shape]
 	var w48_hold := XTianqiWeakB5B.ai_hold(logic, actor, candidates, bool(context.longFight), self)  # T910：莉娜「燃血」按先裂焱→炎帝→凡技蓄焰→裂焱引爆选招（含收尾与 30% 血线保护）
 	var w48_has_alt := not w48_hold.is_empty() and candidates.any(func(c): return not c.item and not w48_hold.has(int(c.rec.id)) and int(c.rec.id) != int(attack.id))
-	var scored := []
+	scored = []
 	var best_revive := 0.0
 	for c in candidates:
 		var r := score_candidate(c.eval, c.item, context, c.dir)
@@ -2072,9 +2081,11 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 		if can_use(guard):
 			best = {"skill": guard, "target": actor}
 	if not dry and not cannon_only and not best.is_empty():  # T1018：启封里再往后看几动（攒大招、凑条件），更划算就换
+		XTianqiAutoPlan.watch(self)
 		var plan := XTianqiAutoPlan.pick(self, best)
 		if not plan.is_empty():
 			best = plan
+		XTianqiAutoPlan.chosen(self, best.get("skill"))
 	if not dry and best.get("prepare", Callable()).is_valid():
 		XActor.read_touch()  # 记下选中的候选是写入：前后都作废（CHOOSE_WINDOW）
 		best.prepare.call()

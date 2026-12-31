@@ -964,6 +964,11 @@ func pay_hp(u: XBattler, skill: Dictionary) -> void:
 	if not XAlienBattle.pay_hp(self, u, cost):
 		u.hp -= cost
 
+## T1018：自动战斗往后排几动时问「TP 攒满、冷却好了能不能放」，只在 XTianqiAutoPlan 问的那一下开
+var plan_full := false
+## T1018：自动战斗最近几回合的 TP 进出和敌人总血 {XActor: {turn, tp, net, foe_sum, leak, drop}}
+var auto_seen := {}
+
 func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if skill.is_empty():
 		return false
@@ -977,7 +982,7 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if XTianqiQiyinEffects.silenced(self, a) and not a.is_attack(skill) and int(skill.id) != GUARD_SKILL:
 		return false  # 天启篇默印 5 件：沉默中只能普攻、防御、用物品
 	# 云裳九曲回针 meetsSkillConditions：醒着的针眼每回合一次不看冷却（原版临时把冷却设 0 再判，预热照判）
-	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
+	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not plan_full and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
 		return false
 	if XTianqiAbyssWeapons.blocks(self, a, skill):  # T932 默风再动那次不能放天技
 		return false
@@ -1061,7 +1066,7 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 func can_pay_mp_tp(a: XBattler, skill: Dictionary) -> bool:
 	var c := skill_cost(a, skill)
 	var mp = XAlienBattle.glutton_mp(a)  # 异化饕餮 canPaySkillCost：MP 费用看饥饿储备
-	return (a.mp if mp == null else float(mp)) >= c.mp and a.tp >= c.tp
+	return (a.mp if mp == null else float(mp)) >= c.mp and (a.tp >= c.tp or (plan_full and c.tp <= a.max_tp()))
 
 ## Game_Actor.isSkillWtypeOk：技能没有武器类型要求，或装着其中一种（敌人恒真）。
 ## isWtypeEquipped 经 dsPassiveSkill 改写：被动 <SkETypeAll: t> 装着任一列出类型的武器时全部类型都算装着；

@@ -1937,6 +1937,7 @@ var _pm_base := {}
 var _pm_notes: Array = []
 var _pm_meta := PackedInt64Array()
 var _pm_fix := true
+var _pm_book := []  # T1018：建表时「转换书优先」开没开、是不是启封
 
 ## T774（奈叶进阶开场卡，仅西游档生效）：不带任何被动备注或被动 meta 的状态（如领域 1792～1799、1769～1778 等）
 ## 对 _refresh_passive_now 基础表贡献恒为 0，在 PASSIVE_MEMO 中跳过以免每次加减状态整表重扫。false 回退。
@@ -2012,7 +2013,7 @@ func _refresh_passive_now() -> void:
 			# R2：账本逐孔行记装备实例／底板／栏位，同底板同镶嵌的两件换装也要失效
 			sig_meta.append(hash([o.get("yep", {}), o.get("upgrades", []), o.get("instanceId", ""), o.get("base", o.get("id", 0)), o.get("etypeId", 0)]))
 		sig_meta.append(XTianqiLedger.state_origin_sig(self).hash())  # T530 P2-6：状态施加者变了不能用旧分桶
-		if not _pm_base.is_empty() and _pm_fix == FIX_CRIT_PUSH and _pm_meta == sig_meta and _pm_notes == sig_notes and _pm_base.has("bySource") == XTianqiLedger.bucketing():
+		if not _pm_base.is_empty() and _pm_fix == FIX_CRIT_PUSH and _pm_book == [BOOK_ELEMENT_FIRST, XTianqiSkills.cards_on()] and _pm_meta == sig_meta and _pm_notes == sig_notes and _pm_base.has("bySource") == XTianqiLedger.bucketing():
 			var memo: Dictionary = _pm_base.duplicate(true)
 			if READ_VERIFY:
 				PASSIVE_MEMO = false
@@ -2119,6 +2120,7 @@ func _refresh_passive_now() -> void:
 		_pm_notes = sig_notes
 		_pm_meta = sig_meta
 		_pm_fix = FIX_CRIT_PUSH
+		_pm_book = [BOOK_ELEMENT_FIRST, XTianqiSkills.cards_on()]
 	XActorModules.passive_cache(self, c)  # 专属角色模块的 initPassiveCache 包装（渡鸦魂海刻度的暴伤／终伤池）
 	_passive_cache = c
 	_passive_states_sig = _passive_states_signature()
