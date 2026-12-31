@@ -228,6 +228,7 @@
 | `XTusu.auto_action` | 17 处（`git grep -nE '[^[:alnum:]_]auto_action[[:space:]]*\(' -- '*.gd'`） | 17 处：启封才走新规则；其余是同名函数和测试 |
 | `XTianqiSkills.end_action`、`_follow_of` | 164、12 处（`git grep -nE '[^[:alnum:]_](end_action\|_follow_of)[[:space:]]*\(' -- '*.gd'`） | 176 处：没写 `on_kill` 的追加招走原来的路；`_follow_of` 末尾多一项，读的人只取前几项 |
 | `XTianqiSkills.data`、`reload_table` | 1963、435 处（`git grep -nE '[^[:alnum:]_](data\|reload_table)[[:space:]]*\(' -- '*.gd'`） | 2398 处：叠加名单末尾多 T1018、T1029；重载时多清一份缓存。返回结构不变 |
+| `XActor.refresh_passive`、`XTianqiWeakAffix.turn_begin` | 自检粗数 1203、39 处（`git grep -nE '[^[:alnum:]_](refresh_passive\|turn_begin)[[:space:]]*\(' -- '*.gd'`） | 自检粗数的 1242 处：两个函数体都没动，只是新代码紧挨着它们，调用处不受影响 |
 | `status_page.global_bonuses` | 6 处（`git grep -nE '[^[:alnum:]_]global_bonuses[[:space:]]*\(' -- '*.gd'`） | 6 处：启封里「属性」一项改读结算用的同一个值 |
 
 回退开关：`XTianqiAutoPlan.ON`（攒大招）、`XTusu.TQ_BACK_TO_ARMS`（屠苏）、`XActor.BOOK_ELEMENT_FIRST`（转换书）、`XActor.SEALED_ATTACK_BACK`（普攻退回）、`XTianqiBase.TUNE_T1018`、`XTianqiBase.TUNE_T1029`（改完要 `XTianqiSkills.reload_table()`）、`XTianqiWeakB3B.ENCORE`（补唱）。
