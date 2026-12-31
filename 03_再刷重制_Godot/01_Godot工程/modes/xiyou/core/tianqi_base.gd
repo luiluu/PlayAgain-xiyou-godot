@@ -91,7 +91,7 @@ static var TUNE_T1021 := true
 static var TUNE_T1023 := true
 ## T1030（tune.T1030）：术式精研三本每本让宿傩攻击招伤害 +5%（原版抬的术式威力启封不读），空间斩、次元斩卡面照实际写。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T1030 := true
-## T1032：重装骑士腰带承伤 −600、邪光猪爆伤 +50% 补标签。回退：false＋XTianqiSkills.reload_table()
+## T1032：卡面写了数、实战没有的装备补标签（承伤、爆伤、伤害、治疗值、两件元素伤），坐骑删元素伤害句；数值和卡面一起退。回退：false＋XTianqiSkills.reload_table()
 static var TUNE_T1032 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
