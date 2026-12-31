@@ -3366,7 +3366,7 @@ func _is_horseman_direct(u: XBattler, skill: Dictionary) -> bool:
 
 
 ## 天启四骑士（XTianqiHorsemen.perform）的一段伤害：照一株莲的做法直接走 executeHpDamage（过护盾、护盾账本），记一条命中
-func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
+func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool, cast := {}) -> Dictionary:
 	var previous := _action_resources
 	_action_resources = _new_lifecycle_resources()
 	if previous != null:
@@ -3376,6 +3376,9 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	var r := {"type": "hit", "user": u, "target": t, "skill": skill, "missed": false, "evaded": false, "critical": critical,
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
 	_action_resources.result(t).critical = critical
+	var u_alive := u.is_alive()
+	if not cast.is_empty():
+		value = _cast_value(u, t, cast, value, critical, r)
 	var hp_before := t.hp
 	var prev_hm := _horseman_direct
 	var hm_direct := _is_horseman_direct(u, skill)
@@ -3393,18 +3396,37 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	r.record_hp = floorf(maxf(0.0, float(r.hp)))
 	r.popupQueue = XResourceContext.popup_queue(result)
 	r.shown = {"hp": result.hpDamage, "mp": result.mpDamage, "tp": result.tpDamage}
+	if not cast.is_empty() and u != t:
+		r.user_popups = XResourceContext.popup_queue(_action_resources.result(u))  # 受击脚本的反弹
 	_action_resources.publish()
 	_action_resources.boss_output.leave_action()
 	_action_resources = previous
 	if t.hp <= 0.0 and t.is_dead():
 		_die(t)
 		r.died = true
+	if not cast.is_empty() and u != t:
+		XTianqiSkills._reflect(u, t, r)
+		r.user_died = u_alive and u.is_dead()
+		if r.user_died:
+			_die(u)
 	XTianqiSuits.after_horseman_strike(self, u, skill, t, r, hm_direct)  # T778 R3（P1-2）：四骑士主技能直伤补齐不死蚩尤 6 件反伤挂点（机制追加段 follow 不触发）
 	XTianqiAbyssWeapons.horseman_hit(self, u, t, hm_direct)  # T931 镜返：四骑士主技能也算直接命中
 	r.views = views([t, u])
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：四骑士主动技的直接命中也发同一个通知（v0.3.1 第二节第 2 条）
 	XTianqiBrandRealm.after_hit(self)  # 天启篇逆命境底（T514 核 P1-1）
 	return r
+
+
+## T1031：不经 apply 的敌人直伤（四骑士、五条悟试炼的领域斩击）扣血前的那段，跟普通首领同一条：
+## 乘区（XDamage.calculate）→ 出手方脚本 → 固定减伤 → 挨打方脚本。raw＝公式值
+func _cast_value(u: XBattler, t: XBattler, cast: Dictionary, raw: float, critical: bool, r: Dictionary) -> float:
+	cast["_raw"] = raw
+	var prev_record := _damage_record
+	_damage_record = r
+	var value := _damage_value(u, cast, t, critical, true)
+	_damage_record = prev_record
+	r.state_value = value
+	return value
 
 
 ## 法宝浸染器灵的一下（XTianqiQiling.strike 调，T599）：照 horseman_strike 的做法直接走 executeHpDamage，量由 XTianqiQiling.settle 算。
@@ -3688,7 +3710,7 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		var race_prev = XRaceBattle.derived_begin(self)  # 种族：反射是独立数值来源，不是原行动
 		XBlackFlash.nested += 1  # 黑闪 invokeMagicReflection 包装
 		XTianqiWeakAffix.push_kind(self, XTianqiWeakAffix.COUNTER)  # 天启篇弱者专属词条：原生反射（反射按此刻的目标判，被引导时就是引导者）
-		var rs := XSukuna.apply(self, u, skill, u) if XSukuna.wraps(u, skill) else [apply(u, skill, u)]  # 宿傩 Game_Action.apply 包装
+		var rs := [skill._hm_strike.call(u)] if skill.has("_hm_strike") else XSukuna.apply(self, u, skill, u) if XSukuna.wraps(u, skill) else [apply(u, skill, u)]  # 宿傩 Game_Action.apply 包装
 		XTianqiWeakAffix.pop_kind(self)
 		XBlackFlash.nested -= 1
 		XRaceBattle.derived_end(self, race_prev)
@@ -3712,6 +3734,8 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		var cut := XTianqiWeakB3A.still_cut(self, t) + XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「半人马竞技场」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
 			cnt = clampf(t.xparam(6) - cut, 0.0, 1.0)  # 在未夹的 xparam(6) 上先扣再夹：别的来源叠到 100% 以上时扣完仍可能满（先夹再扣会少算）
+	var hm_cnt := XTianqiHorsemen.counter_mult(self, t)  # T1031：识破、破产
+	cnt *= hm_cnt
 	if cnt > 0.0 and XTianqiSkills.counter_rule(t) != null:
 		return XTianqiSkills.invoke_counter(self, u, skill, t, cnt)  # 天启篇技能重构的原生反击（布兰德瓦登）：挨打后半伤凌空斩、同一次敌人行动最多反一次
 	if _float("counter") < cnt:
@@ -3729,6 +3753,8 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		XTianqiCombat.mark_enemy_countered(self, u, t)
 		return _counter_attack(u, t)
 	var rw_hit := _invoke_normal(u, skill, t)
+	if hm_cnt <= 0.0:
+		return rw_hit
 	rw_hit.append_array(XTianqiRunewordSigs.after_single_hit_counter(self, u, skill, t))  # T680（2O 怒击）：挨单体攻击后 15% 单段必暴普攻反击（每行动 1 次、每回合 2 次）
 	rw_hit.append_array(XTianqiSkills.gear_counter(self, u, t, rw_hit))  # T941（含责）：挨打后按装备的几率反击
 	return rw_hit
@@ -3773,6 +3799,9 @@ func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Arra
 
 ## invokeNormalAction：掩护后正常生效；_last_receiver 记实际挨打的（v0.35 敌人反击判 receiver === target）
 func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
+	if skill.has("_hm_strike"):  # T1031：四骑士的一段，数由骑士自己的结算出
+		_last_receiver = t
+		return [skill._hm_strike.call(t)] + XToji.reflect(self, t)
 	var tt := substitute_for(skill, t)
 	if is_same(tt, t):
 		tt = XTianqiBrandRealm.hufa_guard_for(self, u, skill, t)  # T681（3C 道法护法）：每场 1 次替残血队友挡下敌方单体伤害（西游档／关开关恒原目标）
@@ -4015,6 +4044,9 @@ static var FORMULA_NO_AFTER := true
 
 ## evalDamageFormula(target)：执行公式（实战路径），再经黑闪包装（觉醒 ×1.2、判黑闪）
 func _formula_raw(u: XBattler, skill: Dictionary, t: XBattler) -> float:
+	if skill.has("_raw"):
+		_formula_outcome = {"value": skill._raw}
+		return float(skill._raw)  # T1031：_cast_value 自己带来的公式值
 	_formula_outcome = XFormulaExecution.run_item(skill, u, t, vars(), state.switches if state != null else {}, true, _rule(), _action_resources, not FORMULA_NO_AFTER)  # T813：after 快照战斗不读
 	_formula_outcome.value = XBlackFlash.formula(self, u, skill, t, float(_formula_outcome.value))
 	return float(_formula_outcome.value)

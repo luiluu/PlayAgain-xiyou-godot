@@ -195,6 +195,8 @@ class PhaseValueProgram:
 						amount *= XTianqiRunewords.dot_mult(dot_src)  # T1010 P2-1：入殓师／致残之毒持续伤害数段
 				amount = XTianqiNoX6.program_hp(pctx, _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
 				amount = XTianqiSkills.state_cost(int(pctx.get("state_id", 0)), _battlers[receiver], amount)  # T908：代价扣血最低留几点（没写的状态、西游档原样）
+				if amount < 0.0 and str(pctx.get("phase", "")) == "react":
+					amount = -XTianqiHorsemen.extra_loss(XAlienBattle.active_logic(), _battlers[receiver], -amount)  # T1031：受击脚本反弹给骑士：生存战锁血、混子之盾累计
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
 		return UNDEFINED
 
