@@ -249,6 +249,7 @@ static func _run_steps(host, s: XState, key: String, steps: Array) -> bool:
 
 ## 最后一节「天外裂」：天外天生存战，输赢剧情都往下走；打完回大厅，6 层的门开
 static func _run_rift(host, s: XState, key: String) -> bool:
+	XTianqiSummit.enter(0)  # 借的是 36 层那张图，上一个存档跑到一半的层号不能留到这里
 	await go(host, key, "tianwai", "tianwai")
 	await say(host, key, "rift_before")
 	var won := false

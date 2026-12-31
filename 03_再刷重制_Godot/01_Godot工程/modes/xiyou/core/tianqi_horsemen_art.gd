@@ -65,6 +65,18 @@ const MINION_BATTLERS := {
 	"famine": FAMINE_DOUGH,
 }
 
+## T1015：四位骑士的地图行走图（单人 $ 图 144×192，3 列×4 行、48 格，行序下左右上，中列停步；源私密设计仓换皮成图）。
+## 只在 36 层决战路上摆本线那一位（XTianqiSummit.knight_spot＋XMapScene.sync_tianqi_knight；Kyo 12-31 定，大厅／35 层／开场天外天都不放）。
+## 发行空壳两个函数都给 ""、图也不进包（content/tianqi/* 排除）
+const WALK_DIR := "res://content/tianqi/horsemen_walk/"
+const WALK_PREFIX := "$Tianqi_Horsemen_"
+const WALK_NAMES := {
+	"death": "$Tianqi_Horsemen_Death_Walk",
+	"war": "$Tianqi_Horsemen_War_Walk",
+	"famine": "$Tianqi_Horsemen_Famine_Walk",
+	"plague": "$Tianqi_Horsemen_Plague_Walk",
+}
+
 ## 骑士与混子三小弟招式键 → 18 动作名映射（与 XAppearance.MOTIONS 一一对应）
 const SKILL_MOTIONS := {
 	# 死亡骑士·勇者
@@ -286,6 +298,22 @@ static func sync_enemy(e, line: String, famine_parts: bool, plague_shield: bool,
 		var want := famine_battler_for_phase(phase)
 		if want != "" and XDB.img_path("sv_enemies", want) != "":
 			(e as XEnemy).horseman.rec.battlerName = want
+
+
+## 按线（XTianqiHorsemen.LINES）取行走图名；关开关或缺图给 ""
+static func walk_name(line: String) -> String:
+	if not ENABLED or not WALK_NAMES.has(line):
+		return ""
+	var name: String = WALK_NAMES[line]
+	return name if walk_path(name) != "" else ""
+
+
+## XDB.img_path("characters", name) 问这里；不是这四张图返回 ""
+static func walk_path(name: String) -> String:
+	if not name.begins_with(WALK_PREFIX):
+		return ""
+	var p := WALK_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
 
 
 ## XDB.img_path 的新美术分流：sv_enemies/Tianqi_Horsemen_*

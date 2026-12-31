@@ -204,7 +204,11 @@ static func battle_finished(troop: int, result: int, map_id: int) -> void:
 
 ## installNativeHonghuangRuntime.mapFloor：沿地图树往上找名字里的「N层」或「十二层」。
 ## 启封先查固定层表（XTianqiEnemyLine.fixed_floor，D509，T928）：沿树找不到层号的图、名字里的「一层」不是塔层的勇者之塔都按表
+## 34～36 层和开场生存战借的图不看名字，只认正在跑的那一层（XTianqiSummit.floor_on，T1016）
 static func map_floor(map_id: int) -> int:
+	var run := XTianqiSummit.floor_on(map_id)
+	if run >= 0:
+		return run
 	var fixed := XTianqiEnemyLine.fixed_floor(map_id)
 	if fixed > 0:
 		return fixed

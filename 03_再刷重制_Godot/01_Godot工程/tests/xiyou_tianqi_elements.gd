@@ -320,10 +320,15 @@ func _test_fixed_and_alien() -> void:
 	var lg_al := XBattleLogic.new()
 	lg_al.setup(int(XGuardianRework.TROOPS[10]), s)
 	var f10 := XTianqiElements.floor_deck(s, 10)
-	var alien := _enemy_floor(10)
-	lg_al.set_meta(XTianqiPlagueAlien.META, {"units": {alien: {"tier": "huaxing"}}})
+	var alien := XEnemy.new()  # 普通怪（不是守层者）
+	alien.setup(3, 3)
+	var guard10 := _enemy_floor(10)
+	lg_al.set_meta(XTianqiPlagueAlien.META, {"units": {alien: {"tier": "huaxing"}, guard10: {"tier": "huaxing"}}})
 	var ap := XTianqiElements.enemy_profile(alien, lg_al, s)
 	_check("alien_huaxing_only_immune", ap.source == "alien" and ap.weak.is_empty() and ap.resist.is_empty() and JSON.stringify(ap.immune) == JSON.stringify(f10.immune), [ap, f10])
+	# T1016：守层者本人化形后仍是首领，保留本层整副弱、抗、免（元素 v0.7 第 4.4 节）
+	var gp := XTianqiElements.enemy_profile(guard10, lg_al, s)
+	_check("alien_guardian_keeps_deck", gp.source == "guardian" and gp.weak == f10.weak and gp.resist == f10.resist and gp.immune == f10.immune, [gp, f10])
 
 
 func _test_rates_and_popup() -> void:

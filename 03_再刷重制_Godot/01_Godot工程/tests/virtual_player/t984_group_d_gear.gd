@@ -9,6 +9,7 @@ extends Node
 ## - P2-4：补齐深渊武器最坏三组合（默风之戾再动／升龙之怒集火／苍穹不灭双奶）、灾厄 +30% 放上限前后差值、小青同持 6126+6132。
 ## - 返修 2（P2-10）：默风、升龙改用炼狱档齐装，分母是同一把武器去掉特效（`same_weapon_no_effect`），超线只看特效自己；整把对白板另列 plain_ratio。
 ## - 返修 3：白板留等级、品质和底子，只清特效、词条、放大（P1-11，每次先拿普通武器自查）；17 层测试场清空弱抗，发牌规则照开（P1-12）；T943 改成易伤留场的量法。
+## - T890 返修 1：比同类只认主攻一致的件，双数取中间两件平均，每件的数写进 peer_vals；一件都没有就标 no_peer 不出倍率。plain_ratio 是「整套附加对白板」，不是特效净增。
 ## 参数：
 ##   --suite=abyss28|t928|t941|t943|t946|t960|t962|special（逗号分隔，默认全部）
 ##   --seed=1 --rounds=6 --limit=0 --only=关键字（逗号分隔，仅测匹配项） --allow-pre-merge --out=<json>
@@ -402,8 +403,21 @@ func _slice(arr: Array) -> Array:
 	return arr.slice(0, limit) if limit > 0 and arr.size() > limit else arr
 
 
-func _peer_median(s: XState, a: XActor, k: String, lv: int, cast_sid: int, sd_s: String) -> Array:
+## 主加哪种攻击：atk 物攻｜mat 魔攻｜both 两样一样多｜none 都没有。按战斗里真正吃到的八项判（精铸旧兵、七印这些原版八项不作数）
+func _main_atk(it: Dictionary) -> String:
+	var p := XTianqiGear.effective_params(it)
+	var atk := float(p[2])
+	var mat := float(p[4])
+	if atk <= 0.0 and mat <= 0.0:
+		return "none"
+	return "both" if is_equal_approx(atk, mat) else ("atk" if atk > mat else "mat")
+
+
+## 同类＝同栏位、武器同种类、等级差 5 以内、主攻一致（T890 返修 1：以前物攻、魔攻、双攻混在一起，法系武器的分母被压低）。
+## 返回 {件: 每回合伤害}，一件都没有就是空表
+func _peer_vals(s: XState, a: XActor, k: String, lv: int, cast_sid: int, sd_s: String) -> Dictionary:
 	var me := T928.item_of(k)
+	var main := _main_atk(me)
 	var pool := XTianqiGear.drop_pool()
 	var peers_of := []
 	for r in pool:
@@ -411,19 +425,31 @@ func _peer_median(s: XState, a: XActor, k: String, lv: int, cast_sid: int, sd_s:
 		if o == k or not k.begins_with(o.get_slice(":", 0)):
 			continue
 		var it := T928.item_of(o)
-		if int(it.etypeId) == int(me.etypeId) and absi(T928.shelf_level(o) - lv) <= 5 and (not k.begins_with("weapon") or int(it.wtypeId) == int(me.wtypeId)):
+		if int(it.etypeId) == int(me.etypeId) and absi(T928.shelf_level(o) - lv) <= 5 and (not k.begins_with("weapon") or int(it.wtypeId) == int(me.wtypeId)) and _main_atk(it) == main:
 			peers_of.append(o)
 	while peers_of.size() > 11:
 		peers_of = range(0, peers_of.size(), 2).map(func(i): return peers_of[i])
-	var vals := []
+	var vals := {}
 	for o in peers_of:
 		var mk := "%s/%d/%d/%s" % [o, lv, cast_sid, sd_s]
 		if not _peer_memo.has(mk):
 			_peer_memo[mk] = _gear_turns_dpt(s, a, o, cast_sid, sd_s, 20, false)
-		vals.append(float(_peer_memo[mk]))
-	vals.sort()
-	var med := float(vals[vals.size() / 2]) if not vals.is_empty() else 0.0
-	return [med, vals.size()]
+		vals[o] = roundi(float(_peer_memo[mk]))
+	return vals
+
+
+## 比同类的一行：分母＝同类中位（双数件取中间两件的平均），每件的数都写进行里；没有同类就不出倍率，标 no_peer
+func _peer_row(suite_name: String, key: String, on_v: float, plain_v: float, cap_line: float, vals: Dictionary, extra: Dictionary) -> Dictionary:
+	var v := vals.values()
+	v.sort()
+	var n := v.size()
+	var med := (float(v[(n - 1) / 2]) + float(v[n / 2])) / 2.0 if n > 0 else 0.0
+	var r := _row(suite_name, key, on_v, med, cap_line, "peer_median" if n > 0 else "no_peer", on_v, plain_v,
+		extra.merged({"peers": n, "peer_vals": vals, "main": _main_atk(T928.item_of(key))}))
+	r["off_val"] = med
+	if n == 0:
+		r.merge({"off_val": null, "ratio": null, "over_line": false, "suggest_mult": 1.0}, true)
+	return r
 
 
 func _run_abyss28(kit: Kit) -> Array:
@@ -441,17 +467,13 @@ func _run_abyss28(kit: Kit) -> Array:
 		XState._become_current(s)
 		_neutral_foe(s)
 		var a := _prep_actor(s, int(s.party[0]), 75)
-		var it := T928.item_of(key)
-		var is_mat := float(it.get("params", [0, 0, 0, 0, 0])[4]) > float(it.get("params", [0, 0, 0, 0, 0])[2])
+		var is_mat := _main_atk(T928.item_of(key)) == "mat"
 		var cast_sid := 282 if is_mat else 0
 		if is_mat and not a.skill_ids.has(282):
 			a.learn_skill(282)
 		var on_v := _gear_turns_dpt(s, a, key, cast_sid, sd_s, maxi(20, rounds * 3), false)
 		var plain_v := _gear_turns_dpt(s, a, key, cast_sid, sd_s, maxi(20, rounds * 3), true)
-		var pm := _peer_median(s, a, key, 75, cast_sid, sd_s)
-		var peer_med := float(pm[0])
-		var use_peer := peer_med > 0.0
-		out.append(_row("abyss28", key, on_v, peer_med if use_peer else plain_v, 1.05, "peer_median" if use_peer else "plain_fallback", on_v, plain_v, {"weapon_id": wid, "mat_mode": is_mat, "peers": int(pm[1])}))
+		out.append(_peer_row("abyss28", key, on_v, plain_v, 1.05, _peer_vals(s, a, key, 75, cast_sid, sd_s), {"weapon_id": wid, "mat_mode": is_mat}))
 	return out
 
 
@@ -469,16 +491,12 @@ func _run_gear_peer_list(kit: Kit, suite_name: String, keys: Array, cap_line: fl
 			continue
 		var lv := maxi(1, T928.shelf_level(str(key)))
 		a.change_level(lv)
-		var it := T928.item_of(str(key))
-		var cast_sid := 282 if (float(it.get("params", [0, 0, 0, 0, 0])[2]) <= 0.0 and float(it.get("params", [0, 0, 0, 0, 0])[4]) > 0.0) else 0
+		var cast_sid := 282 if _main_atk(T928.item_of(str(key))) == "mat" else 0
 		if cast_sid > 0 and not a.skill_ids.has(cast_sid):
 			a.learn_skill(cast_sid)
 		var on_v := _gear_turns_dpt(s, a, str(key), cast_sid, sd_s, 30, false)
 		var plain_v := _gear_turns_dpt(s, a, str(key), cast_sid, sd_s, 30, true)
-		var pm := _peer_median(s, a, str(key), lv, cast_sid, sd_s)
-		var peer_med := float(pm[0])
-		var use_peer := peer_med > 0.0
-		out.append(_row(suite_name, str(key), on_v, peer_med if use_peer else plain_v, cap_line, "peer_median" if use_peer else "plain_fallback", on_v, plain_v, {"lv": lv, "peers": int(pm[1])}))
+		out.append(_peer_row(suite_name, str(key), on_v, plain_v, cap_line, _peer_vals(s, a, str(key), lv, cast_sid, sd_s), {"lv": lv}))
 	return out
 
 

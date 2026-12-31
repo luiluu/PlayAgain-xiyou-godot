@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1121",
-  "sequence": 1121,
-  "next": "dev.1122",
-  "nextSequence": 1122,
+  "current": "dev.1123",
+  "sequence": 1123,
+  "next": "dev.1124",
+  "nextSequence": 1124,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "合批 1230d：T1005 折算伤害去二次乘区与战印溢出按实际伤害结算、T996（含返修2）开场压制折进怪物属性并清 1460 段、T993 敌人统一线生效层（默认关）",
+  "currentChange": "合批 1231b：T1015 四骑士行走图接进第 36 层、T1016 34～36 层层号统一入口与首领弱抗、T1014 技能书精魂掉落率文字、T890 重量汇总与免疫／主攻／错层校验工具",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
