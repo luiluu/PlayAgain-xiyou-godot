@@ -1382,7 +1382,7 @@ REWORK_FIELDS = {
         'hit_type', 'hp_equalize', 'hp_free_with', 'kill_grow', 'kill_tp', 'kind', 'mode', 'mp', 'mp_back', 'mp_drain', 'mp_pct', 'name', 'nanoha',
         'need_var', 'no_recast', 'note_add', 'note_remove', 'note_sub', 'pierce', 'prep', 'repeats', 'scope', 'seg_elements_of', 'self_heal',
         'self_hp_to', 'self_mp', 'self_states', 'self_states_on_hit', 'seq', 'setup_seq', 'shield', 'tags', 'terminal', 'terminal_hits', 'tp',
-        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'var_add', 'variance', 'variants',
+        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'tp_once', 'var_add', 'variance', 'variants',
     )),
     'states': frozenset((
         'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',

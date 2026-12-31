@@ -310,6 +310,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 	if sp.has("tp_gain"):
 		r.tpGain = int(sp.tp_gain)
 		note = RegEx.create_from_string("(?i)<TP COST:[^>]*>").sub(note, "", true)
+	if bool(sp.get("tp_once", false)):
+		r.tpOnce = true  # T1021：tpGain 一次出手只回一次（BattleLogic._user_tp_gain）
 	if sp.has("mp_pct"):
 		r.mpCost = 0
 		note = RegEx.create_from_string("(?i)<MP COST:[^>]*>").sub(note, "", true)

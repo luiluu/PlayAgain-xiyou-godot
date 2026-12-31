@@ -1755,6 +1755,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	var before := _movable_snapshot()
 	if is_over() or u.is_dead():
 		return logs
+	if _exec_depth == 0:
+		_tp_once.clear()
 	XTianqiLedger.begin_action(self, u)  # T826：新主行动清零单次出手内再释放熔断计数
 	XTianqiAffixBattle.reset_recast_plan(self)
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
@@ -3642,6 +3644,7 @@ var _steal_seg := {}  # T978：正在结算的这一下的吸血效率和已用�
 var _seg_set := 0  # T977：正在打第几套（0 起），红印按套涨伤
 var _exec_forcing := false  # T863：正在跑的 execute 是不是强制行动（怒击之类的普攻不吃连击、指虎）
 var _extra_hit := {}
+var _tp_once := {}  # T1021：上一次 act() 起已经按 tpOnce 回过 TP 的人
 
 
 func is_substituting(b: XBattler) -> bool:
@@ -4378,6 +4381,10 @@ func _user_tp_gain(u: XBattler, skill: Dictionary) -> void:
 	var gain := 0.0 if _gear_seg_user != null and is_same(u, _gear_seg_user) else floorf(float(skill.get("tpGain", 0)) * u.tcr)  # T928：装备追加的段数不额外回 TP
 	if not _extra_hit.is_empty() and is_same(u, _extra_hit.u):
 		gain = XTianqiAttackLine.outer_gain(float(_extra_hit.rate), gain)  # D567：外源多打的整套回一半，尾击不回
+	if gain > 0.0 and bool(skill.get("tpOnce", false)):  # T1021：连击、追加、再放都算同一次出手
+		if _tp_once.has(u):
+			gain = 0.0
+		_tp_once[u] = true
 	resources.silent_gain(u, "tp", XTianqiFamineAlien.tp_gain(self, u, gain))  # 天启篇饥荒线：熬夜者
 	_finish_lifecycle_operation(resources, u)
 

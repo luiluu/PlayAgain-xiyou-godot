@@ -101,9 +101,10 @@ func _ally_scan() -> void:
 func _shaman() -> void:
 	for on in [false, true]:
 		_sw(on)
-		for id in [227, 5135, 5136, 5137, 5138, 5140]:
-			var lg := _logic([25, 13], {25: [id]})
-			var u := lg.state.actor(25)
+		for id in [227, 5135, 5136, 5137, 5138, 5140, 5896]:
+			var who := 88 if id == 5896 else 25  # 5896＝西西卡复制版苍龙
+			var lg := _logic([who, 13], {who: [id]})
+			var u := lg.state.actor(who)
 			u.add_param(2, 1000000.0)
 			var e = lg.enemies[0]
 			var coef := float(XTianqiSkills.spec(id).damage.coef)
@@ -115,32 +116,61 @@ func _shaman() -> void:
 			_check("shaman_%d_%s" % [id, on], (u.atk > u.mat * 20) and near > 0.0 and (by_atk < by_mat * 0.1) and (v > u.mat * coef * 10.0) == on, [v, u.atk, u.mat, by_atk, by_mat])
 
 
-## T771 强制换上的三招普攻：主动出手一次只回 10 TP（多段、连击两套都是 10）；强制出手（再放、追加走的那条路）不回
+## T771 强制换上的三招普攻：回 TP 跟「攻击」一样（打空不回、乘 TP 回复率、强制出手也算），只多一条：一次出手只回一次
 func _liu() -> void:
 	for row in [[13, 2864], [87, 5848], [165, 10753]]:
 		for on in [false, true]:
 			_sw(on)
 			var seg := {}
+			var traits: Array = XDB.rec("Classes", int(XDB.rec("Actors", row[0]).classId)).traits
+			traits.append({"code": 23, "dataId": 5, "value": 1.5})  # TP 回复率
 			for combo in [false, true]:
-				var traits: Array = XDB.rec("Classes", row[0]).traits
 				if combo:
 					traits.append({"code": 34, "dataId": 0, "value": 1})
-				var lg := _logic([row[0], 25])
+				var lg := _liu_logic(row[0])
 				var u := lg.state.actor(row[0])
-				for e in lg.enemies:
-					e.measure_hp_mult = 1e6
-				u.tp = 0.0
+				var want := floorf(10.0 * u.tcr) if on else 0.0
 				var atk := u.attack_skill_id()
 				var logs := lg.act(u, u.attack_skill(), lg.enemies[0])
 				seg[combo] = _hits(logs, row[1])
-				_check("tp_%d_%s_%s" % [row[1], combo, on], atk == row[1] and is_equal_approx(u.tp, 10.0 if on else 0.0), [atk, u.tp, seg[combo]])
-				u.tp = 0.0
+				_check("tp_%d_%s_%s" % [row[1], combo, on], atk == row[1] and u.tcr > 1.4 and is_equal_approx(u.tp, want), [atk, u.tp, u.tcr, seg[combo]])
+				# 同一次出手里追加、再放：不再回
 				lg._force_action([1, row[0], row[1], -2], null)
-				_check("tp_forced_%d_%s_%s" % [row[1], combo, on], u.tp == 0.0, u.tp)
+				_check("tp_follow_%d_%s_%s" % [row[1], combo, on], is_equal_approx(u.tp, want), [u.tp, want])
+				# 单独一次强制出手（反击之类）：跟「攻击」一样会回，也只回一次
+				lg = _liu_logic(row[0])
+				u = lg.state.actor(row[0])
+				lg._force_action([1, row[0], row[1], -2], null)
+				_check("tp_forced_%d_%s_%s" % [row[1], combo, on], is_equal_approx(u.tp, want), [u.tp, want])
 				if combo:
 					traits.pop_back()
-			# 万剑归宗·三段打全体，不吃连击多打的那一套；另两招连击要真的多打，才算量到了「两套也只回一次」
-			_check("tp_combo_hits_%d_%s" % [row[1], on], seg[false] > 0 and (seg[true] == seg[false] if row[1] == 10753 else seg[true] > seg[false]), seg)
+			# 连击要真的多打，才算量到了「两套也只回一次」
+			_check("tp_combo_hits_%d_%s" % [row[1], on], seg[false] > 0 and seg[true] > seg[false], seg)
+			# 打空：和「攻击」一样不回
+			var lg := _liu_logic(row[0])
+			var u := lg.state.actor(row[0])
+			var rec: Dictionary = u.attack_skill()
+			var was := [rec.hitType, rec.successRate]
+			rec.hitType = 1
+			rec.successRate = 0
+			lg.act(u, rec, lg.enemies[0])
+			_check("tp_miss_%d_%s" % [row[1], on], u.tp == 0.0, u.tp)
+			rec.hitType = was[0]
+			rec.successRate = was[1]
+			# 对照「攻击」本身
+			lg = _liu_logic(row[0])
+			u = lg.state.actor(row[0])
+			lg.act(u, XDB.rec("Skills", 1), lg.enemies[0])
+			_check("tp_attack_ref_%d_%s" % [row[1], on], is_equal_approx(u.tp, floorf(10.0 * u.tcr)), [u.tp, u.tcr])
+			traits.pop_back()
+
+
+func _liu_logic(actor: int) -> XBattleLogic:
+	var lg := _logic([actor, 25])
+	for e in lg.enemies:
+		e.measure_hp_mult = 1e6
+	lg.state.actor(actor).tp = 0.0
+	return lg
 
 
 func _soyo() -> void:
@@ -164,7 +194,7 @@ func _cards() -> void:
 		var mask := str(XTianqiSkills.gear_view(XGear.template("armor", 3834)).get("note", ""))
 		_check("card_mask_%s" % on, mask.contains("专属:人鱼歌姬") == on and mask.contains("专属:半边天") != on, mask)
 		_check("card_tide_%s" % on, str(XDB.rec("Skills", 8152).note).contains("欢歌·再施放") == on)
-		_check("card_shaman_%s" % on, [227, 5134, 5135, 5136, 5137, 5138, 5139, 5140].all(func(i): return str(XDB.rec("Skills", i).note).contains("取高") == on))
+		_check("card_shaman_%s" % on, [227, 5134, 5135, 5136, 5137, 5138, 5139, 5140, 5896].all(func(i): return str(XDB.rec("Skills", i).note).contains("取高") == on))
 
 
 func _raw() -> void:
