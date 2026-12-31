@@ -117,6 +117,9 @@
 | `XTianqiSkills.data` | 函数名太常见，按名粗数上千处；实际调用方都经它读改写表（`git grep -n "XTianqiSkills.data()" -- '*.gd'`） | 只在覆盖层名单末尾加了一层 T1021，返回结构不变；开关关掉时跳过这一层 |
 | `BattleLogic._user_tp_gain` | 2 处（`git grep -n "_user_tp_gain(u" -- "*.gd"`：防御支、命中支） | 只对带 `tpOnce` 的记录去重（只有 2864、5848、10753，启封才会建出这个字段），别的招原样 |
 | `BattleLogic._act_body` | `act()` 一处 | 只多清一次 `_tp_once` |
+| `BattleLogic._start_turn_body` | 2 处（`start_turn` 的审计开、关两支，`battle_logic.gd:1596、1600`） | 两支都只是开头多清一次 `_tp_once` |
+| `BattleLogic.end_turn` | 3 处实际调用（`battle_logic.gd:2201` 整回合流程、`battle_scene.gd:1298` 画面、`battle_replay.gd:151` 回放） | 3 处都只多清一次 `_tp_once`，返回值和结算顺序不变 |
+| `XTianqiSkillCategory.build_skill_card` | 1 处（`help_card.gd:2066`） | 只有带 `attach_t1021` 的 8152 走新分支，别的覆写照旧 |
 | `XTianqiBase.TUNE_T1021` | 新开关，读 2 处（`git grep -n TUNE_T1021 -- '*.gd' ':!*/tests/*'`） | 2 处：读覆盖层、公共事件对调 |
 
 ## 验证
@@ -137,5 +140,5 @@
 - P3-3：回合开始、回合末清「一次出手」标记，专项加了跨回合一条。第 ② 点（攻击速度大于 100% 且第一套全打空时只回一半）按报告留底，没改。
 - `xiyou_xufeng_t586` 旧断言改成「1 回合」，69/69；上面「验证」节里那条红到此消掉。
 - 专项加面板层断言，116/116；`全技能面板导出.tsv` 已重导；数据校验和它的单测全过；相关 11 场串行全过。
-- 实机图两张（1280×720，技能卡控件实渲染，本机忽略目录）：`03_再刷重制_Godot/04_验证/本地结果/t1021/shots/逐浪8152.png`、`顾应剑法2864.png`。
+- 实机图两张（1280×720，技能卡控件实渲染，随分支提交）：`03_再刷重制_Godot/04_验证/T1021/逐浪8152.png`、`03_再刷重制_Godot/04_验证/T1021/顾应剑法2864.png`。
 - 调用方补充：`BattleLogic._start_turn_body`、`end_turn` 只多清一次 `_tp_once`；面板生成处（`tianqi_skill_category.gd`）只有带 `attach_t1021` 的 8152 走新分支。
