@@ -597,11 +597,9 @@ func _setup_tianqi_look() -> void:
 	XTianqiLook.apply_floor_tint(self, XState.current, map_id)
 
 
-## T1015：36 层决战路上的本线骑士小人（该不该站见 XTianqiSummit.knight_spot）；换图和打赢后各调一次
+## T1015：36 层决战路上的本线骑士小人（该不该站见 XTianqiSummit.knight_spot）；换图时调
 func sync_tianqi_knight() -> void:
-	if tianqi_knight != null and is_instance_valid(tianqi_knight):
-		tianqi_knight.queue_free()
-	tianqi_knight = null
+	_drop_tianqi_knight()
 	var spot := XTianqiSummit.knight_spot(XState.current, map_id)
 	if spot.is_empty():
 		return
@@ -614,6 +612,16 @@ func sync_tianqi_knight() -> void:
 	tianqi_knight.set_image(art, 0)
 	tianqi_knight.set_direction(int(spot[1][2]))
 	tianqi_knight.locate(int(spot[1][0]), int(spot[1][1]))
+
+
+## 先隐藏、移出场景树再释放，撤掉的当帧就看不见
+func _drop_tianqi_knight() -> void:
+	if tianqi_knight != null and is_instance_valid(tianqi_knight):
+		tianqi_knight.visible = false
+		if tianqi_knight.get_parent() != null:
+			tianqi_knight.get_parent().remove_child(tianqi_knight)
+		tianqi_knight.queue_free()
+	tianqi_knight = null
 
 
 ## 天启篇选线的四张竖卡（XTianqi.run_line_choice 调；返回 0～3，「再想想」-1）
@@ -2264,6 +2272,8 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 		take_battle_me(battle)
 		_replay_map_audio())
 	var result: int = await battle.finished
+	if result == 0:
+		_drop_tianqi_knight()  # T1015：打赢了，还盖着战斗画面时就撤掉路上的骑士，回地图后的台词、结算时平台是空的
 	last_battle_game_over = battle.logic.game_over
 	last_battle_escaped = battle.logic.escaped and not battle.logic.game_over
 	if last_battle_game_over and XSkin2C.gameover_on() and DisplayServer.get_name() != "headless":

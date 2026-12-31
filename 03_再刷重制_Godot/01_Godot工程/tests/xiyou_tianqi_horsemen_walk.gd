@@ -23,6 +23,22 @@ func check(label: String, ok: bool, detail = null) -> void:
 
 
 func _run() -> void:
+	var out_dir := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out_dir = arg.substr(6)
+	if out_dir != "" and DisplayServer.get_name() != "headless":
+		# 带窗口只截图（断言无头跑；两样叠在一起超过单场时限）
+		await _shots(out_dir)
+		await _shots36(out_dir)
+		await _shots_after(out_dir)
+	else:
+		await _checks()
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
+	get_tree().quit.call_deferred(0 if passed == total else 1)
+
+
+func _checks() -> void:
 	var seen := {}
 	for line in LINES:
 		var name := XTianqiHorsemenArt.walk_name(line)
@@ -51,21 +67,11 @@ func _run() -> void:
 		var p := XDB.img_path("characters", n)
 		check("xiyou." + n, p != "" and not p.contains("content/tianqi"), p)
 	await _floor36()
-	var out_dir := ""
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--out="):
-			out_dir = arg.substr(6)
-	if out_dir != "" and DisplayServer.get_name() != "headless":
-		await _shots(out_dir)
-		await _shots36(out_dir)
-	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
-	get_tree().quit.call_deferred(0 if passed == total else 1)
 
 
 ## run_floor 的地图替身：只记换图和撤骑士，开战结果照给
 class FakeHost extends RefCounted:
 	var result := 0
-	var synced := 0
 	func show_text(_f: String, _i: int, _lines: Array) -> void:
 		pass
 	func show_text_with_choices(_f: String, _i: int, _lines: Array, _options: Array, _cancel: int) -> int:
@@ -76,8 +82,6 @@ class FakeHost extends RefCounted:
 		XTianqiHorsemen._pending = ""
 		XTianqiHorsemen._pending_mode = "body"
 		return result
-	func sync_tianqi_knight() -> void:
-		synced += 1
 
 
 ## 启封档、选了 line、开场打完、变量 20 = floor_n
@@ -147,7 +151,31 @@ func _floor36() -> void:
 		var loaded := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
 		check(line + ".spot_after_load", XTianqiSummit.knight_spot(loaded, map_id) == [line, info.knight])
 		XState.current = s  # from_dict 会把当前档换成读出来的那份
-		# 打赢撤掉、再进不出现
+		# 守卫：正在跑别的层借这张图、开场没打完、没选线、难度重开的新档
+		XTianqiSummit._at = 34
+		check(line + ".no_spot_while_34", XTianqiSummit.knight_spot(s, map_id).is_empty())
+		XTianqiSummit._at = 36
+		check(line + ".spot_while_36", not XTianqiSummit.knight_spot(s, map_id).is_empty())
+		XTianqiSummit._at = 0
+		var open_stage: int = XTianqiLine.progress(line, s)["stage"]
+		XTianqiLine.progress(line, s)["stage"] = 1
+		check(line + ".no_spot_in_opening", XTianqiSummit.knight_spot(s, map_id).is_empty())
+		XTianqiLine.progress(line, s)["stage"] = open_stage
+		s.flags.tianqi.erase("line")
+		check(line + ".no_spot_without_line", XTianqiSummit.knight_spot(s, map_id).is_empty())
+		s.flags.tianqi["line"] = line
+		var fresh := XTianqi.start_new_game(3, "lianyu", XTier.ids(XTier.WEAK).filter(
+			func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 3))
+		XTianqi.take_pending()
+		check(line + ".no_spot_new_difficulty", XTianqiSummit.knight_spot(fresh, map_id).is_empty())
+		XState.current = s
+		# 打输（战败码 2）还在；打赢当帧、回地图淡入之前就撤掉
+		var before := map.tianqi_knight
+		await _fight_on_map(map, 2)
+		check(line + ".stays_after_lose", map.tianqi_knight == before and before.visible and before.get_parent() == map.chars)
+		var won := await _fight_on_map(map, 0)
+		check(line + ".hidden_on_win", won == [true, true], won)
+		check(line + ".gone_before_dialog", map.tianqi_knight == null)
 		XTianqiSummit.progress(s)["cleared"] = true
 		map.sync_tianqi_knight()
 		check(line + ".gone_after_win", map.tianqi_knight == null and XTianqiSummit.knight_spot(s, map_id).is_empty(),
@@ -156,13 +184,14 @@ func _floor36() -> void:
 			XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict()))), map_id).is_empty())
 		await _close(map)
 		# 决战流程四条线：打输了还在、打赢了撤（逃跑不允许，和输同一条路）
-		for result in [1, 0]:
+		for result in [2, 0]:
 			s = _state36(line)
 			var host := FakeHost.new()
 			host.result = result
 			var r: int = await XTianqiSummit.run_floor(host, s, 36)
-			check("%s.final_%d" % [line, result], r == result and host.synced == (1 if result == 0 else 0)
-				and XTianqiSummit.knight_spot(s, map_id).is_empty() == (result == 0), [r, host.synced])
+			check("%s.final_%d" % [line, result], r == result
+				and XTianqiSummit.knight_spot(s, map_id).is_empty() == (result == 0), r)
+	_hud(map_id)
 	var x := XState.new_game(3, 1, [8, 9, 10])
 	x.set_variable(20, 36)
 	check("xiyou.no_knight", XTianqiSummit.knight_spot(x, map_id).is_empty())
@@ -180,6 +209,51 @@ func _settle(map: XMapScene) -> void:
 			break
 
 
+## 在地图上开一场，战斗一建好直接按 result 收场。返回 [收场当帧骑士已不在树上, 打完仍没有骑士]
+func _fight_on_map(map: XMapScene, result: int) -> Array:
+	var knight := map.tianqi_knight
+	var done := [false]
+	XMessageBox.auto = true
+	var fight := func():
+		await map.start_battle(int(XTianqiSummit.data().shell_troop), false, true)
+		done[0] = true
+	fight.call()
+	var battle: XBattleScene = null
+	for i in 900:
+		await get_tree().process_frame
+		var found := map.ui.get_children().filter(func(n): return n is XBattleScene)
+		if not found.is_empty():
+			battle = found[0]
+			break
+	var hidden := false
+	if battle != null:
+		battle.finished.emit(result)
+		hidden = not knight.is_inside_tree() and not knight.visible  # 同一帧，回地图之前
+	for i in 1800:
+		await get_tree().process_frame
+		if done[0]:
+			break
+	XMessageBox.auto = false
+	return [hidden and done[0], map.tianqi_knight == null]
+
+
+## 右上角层数：34／35／36 写实际层、不带 20／33 层的元素；开场天外天不写；西游档不变
+func _hud(map_id: int) -> void:
+	var s := _state36("war")
+	s.map_id = map_id
+	check("hud.opening_tianwai", XTianqiElements.hud_floor_line(s) == "", XTianqiElements.hud_floor_line(s))
+	for n in [34, 35, 36]:
+		XTianqiSummit._at = n
+		s.map_id = int(XTianqiSummit.floor_info(n).map)
+		check("hud.floor_%d" % n, XTianqiElements.hud_floor_line(s) == "  %d层" % n, XTianqiElements.hud_floor_line(s))
+	XTianqiSummit._at = 0
+	s.map_id = int(XTianqiSummit.floor_info(35).map)  # 157 平时就是 33 层
+	check("hud.floor_33_unchanged", XTianqiElements.hud_floor_line(s).begins_with("  33层"), XTianqiElements.hud_floor_line(s))
+	var x := XState.new_game(3, 1, [8, 9, 10])
+	x.map_id = map_id
+	check("hud.xiyou_untouched", XTianqiSummit.hud_floor(x) == -1 and XTianqiElements.hud_floor_line(x) == "")
+
+
 ## 36 层实机：走到现有传送点，骑士在前面，放决战前本线那句话
 func _shots36(out_dir: String) -> void:
 	var info := XTianqiSummit.floor_info(36)
@@ -193,6 +267,47 @@ func _shots36(out_dir: String) -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out_dir.path_join("36层_%s.png" % line))
+		await _close(map)
+
+
+## 走真实流程 run_floor(36)，战斗直接按赢／输收场，停在收场后第一句话上截图
+func _shots_after(out_dir: String) -> void:
+	var info := XTianqiSummit.floor_info(36)
+	for row in [[0, "赢后对话"], [2, "输后对话"]]:
+		var s := _state36("war")
+		XMessageBox.auto = true  # 从进图起一直自动翻，进图自己弹的提示不挡流程
+		var map := await _open_map(s, int(XTianqiSummit.floor_info(35).map), int(XTianqiSummit.floor_info(35).pos[0]), int(XTianqiSummit.floor_info(35).pos[1]))  # 不从大厅起：大厅会自己放漩涡过场
+		for i in 900:
+			await get_tree().process_frame
+		XMessageBox.auto_answers = [0]
+		var run := func(): await XTianqiSummit.run_floor(map, s, 36)
+		run.call()
+		var battle: XBattleScene = null
+		for i in 1800:
+			await get_tree().process_frame
+			var found := map.ui.get_children().filter(func(n): return n is XBattleScene)
+			if not found.is_empty():
+				battle = found[0]
+				break
+		XMessageBox.auto = false
+		check("shot.battle_%d" % int(row[0]), battle != null and map.map_id == int(info.map),
+			[battle != null, map.map_id, XTianqiSummit._at, map.message._busy, map.busy, XTianqiHorsemen.pending()])
+		if battle != null:
+			battle.finished.emit(int(row[0]))
+			for i in 1800:  # 等回到地图、第一句话出来（胜利过场放完）
+				await get_tree().process_frame
+				if not is_instance_valid(battle) and map.message._busy:
+					break
+			for i in 240:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out_dir.path_join("36层_%s.png" % row[1]))
+		XMessageBox.auto = true
+		for i in 1800:
+			await get_tree().process_frame
+			if XTianqiSummit._at == 0 and not map.busy:
+				break
+		XMessageBox.auto = false
 		await _close(map)
 
 

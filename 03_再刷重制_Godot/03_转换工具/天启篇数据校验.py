@@ -549,6 +549,10 @@ def summit_rules(table: dict) -> list:
     for n, f in table.get('floors', {}).items():
         if f.get('boss') not in ('hongjun', 'shadow', 'final') or len(f.get('pos', [])) != 3 or len(f.get('tone', [])) != 4:
             bad.append('%s 层数据不全：%s' % (n, f))
+    knight = table.get('floors', {}).get(str(top), {}).get('knight')  # T1015：36 层路上的本线骑士 [x, y, 朝向]
+    if not (isinstance(knight, list) and len(knight) == 3 and all(type(v) is int and v >= 0 for v in knight)
+            and knight[2] in (2, 4, 6, 8)):
+        bad.append('%s 层 knight 要是 [x, y, 朝向 2/4/6/8] 三个整数：%r' % (top, knight))
     if len(table.get('hongjun', {}).get('rate', [])) != 8:
         bad.append('鸿钧 rate 要 8 项')
     miss = [k for k in SUMMIT_SCENES if not table.get('scenes', {}).get(k)]

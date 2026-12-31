@@ -150,7 +150,11 @@ def export_walks(src_root):
             sys.exit("行走图尺寸不是 144x192：" + src)
         dst = os.path.join(WALK_OUT, f"$Tianqi_Horsemen_{en}_Walk.png")
         shutil.copyfile(src, dst)
-        print(f"[Walk {en}] {dst}")
+        with open(src, "rb") as a, open(dst, "rb") as b:
+            if a.read() != b.read():
+                sys.exit(f"[Walk {en}] 逐字节校验失败：{dst} 与定稿 {src} 不一致")
+        print(f"[Walk {en}] {dst}（逐字节一致）")
+    print(f"行走图：{len(WALKS)} 张 → {WALK_OUT}")
 
 
 def cleanup_obsolete():

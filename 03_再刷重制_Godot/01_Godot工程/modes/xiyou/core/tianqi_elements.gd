@@ -1299,7 +1299,11 @@ static func skill_badge(a: XActor, skill: Dictionary, enemies: Array, logic = nu
 static func hud_floor_line(s: XState) -> String:
 	if s == null or not deck_on(s):
 		return ""
-	var f := XDungeon.map_floor(s.map_id)
+	var f := XTianqiSummit.hud_floor(s)  # T1015：34～36 层借图（158 会被认成 20 层、157 认成 33 层）
+	if f > 33:
+		return "  %d层" % f  # 34～36 层没有层元素牌组，只写层号
+	if f < 0:
+		f = XDungeon.map_floor(s.map_id)
 	if f < 1 or f > 33:
 		return ""
 	return "  %d层%s" % [f, format_profile_line(floor_deck(s, f))]

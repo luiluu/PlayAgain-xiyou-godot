@@ -191,8 +191,20 @@ static func knight_spot(s: XState, map_id: int) -> Array:
 	if not allowed(s) or map_id != int(floor_info(top()).get("map", -1)) or int(s.variable(FLOOR_VAR)) < top() or top_cleared(s):
 		return []
 	var key := XTianqi.line_of(s)
+	if (_at > 0 and _at != top()) or not XTianqiLine.opening_done(key, s):  # 正在跑别的层借这张图、本线开场没打完
+		return []
 	var pos: Array = floor_info(top()).get("knight", [])
 	return [key, pos] if pos.size() == 3 and line_module(key) != null else []
+
+
+## 右上角层数（XTianqiElements.hud_floor_line 问）：34～36 层借的图，沿地图树认出的层号不对。
+## 返回正在跑的那一层；158 上没在跑层（开场天外天生存战、读档停在这张图）给 0＝不显示；-1＝不归这里管
+static func hud_floor(s: XState) -> int:
+	if not XTianqi.active(s):
+		return -1
+	if _at > 0 and allowed(s) and int(floor_info(_at).get("map", -1)) == s.map_id:
+		return _at
+	return 0 if s.map_id == int(floor_info(top()).get("map", -1)) else -1
 
 
 # ---- 门 ----
@@ -237,8 +249,6 @@ static func run_floor(host, s: XState, n: int) -> int:
 				r = await _run_line(host, s, "run_final")
 		if r == 0:
 			_advance(s, n)
-			if host.has_method("sync_tianqi_knight"):
-				host.sync_tianqi_knight()  # 打赢了，路上的骑士撤掉
 			if n == top():
 				await _honghuang(host, s)
 		elif r > 0:
