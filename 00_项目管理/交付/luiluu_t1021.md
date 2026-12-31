@@ -107,6 +107,7 @@
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XTianqiOldSkills.edit` | 2 处（`git grep -n 'XTianqiOldSkills.edit(' -- '*.gd'`，地图公共事件、战斗公共事件） | 2 处都只多了公共事件 1222 的两条对调，`on()` 之外（西游档）原样返回，别的事件号不受影响 |
+| `XTianqiSkills.data` | 函数名太常见，按名粗数上千处；实际调用方都经它读改写表（`git grep -n "XTianqiSkills.data()" -- '*.gd'`） | 只在覆盖层名单末尾加了一层 T1021，返回结构不变；开关关掉时跳过这一层 |
 | `XTianqiBase.TUNE_T1021` | 新开关，读 2 处（`git grep -n TUNE_T1021 -- '*.gd' ':!*/tests/*'`） | 2 处：读覆盖层、公共事件对调 |
 
 ## 验证
