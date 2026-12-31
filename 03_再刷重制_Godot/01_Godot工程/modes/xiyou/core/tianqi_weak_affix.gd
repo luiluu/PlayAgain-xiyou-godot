@@ -471,6 +471,16 @@ static func turn_begin(logic) -> void:
 			h.turn_begin(logic)
 
 
+## BattleLogic.end_turn 里状态减回合之前（T1029）：还占本回合那一次的收尾，只有虎姐补唱用
+static func turn_last(logic) -> void:
+	if not _active(logic):
+		return
+	for k in _live_keys(logic):
+		var h = _handlers.get(k)
+		if h != null and h.has_method("turn_last"):
+			h.turn_last(logic)
+
+
 ## BattleLogic.end_turn：自然回合结束——次数清零，「到本自然回合结束」的标签（受邀）摘掉
 static func turn_end(logic) -> void:
 	if not _active(logic):
@@ -478,10 +488,6 @@ static func turn_end(logic) -> void:
 	var st := _store(logic)
 	for l in _settle_fallen(logic, st):  # 回合末持续伤害打倒的
 		XTianqiWeakB2._queue(logic, l)
-	for k in _live_keys(logic):
-		var h = _handlers.get(k)
-		if h != null and h.has_method("turn_last"):
-			h.turn_last(logic)  # 次数清零之前：还占本回合那一次（虎姐补唱，T1029）
 	st.turn_used.clear()
 	st.marks.clear()
 	for k in _live_keys(logic):

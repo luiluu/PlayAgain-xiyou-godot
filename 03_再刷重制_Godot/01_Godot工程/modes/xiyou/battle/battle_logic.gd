@@ -2038,6 +2038,8 @@ func _end_turn_body() -> Array:
 	logs.append_array(XPetCapture.end_turn(self))  # Star_PetSystem 的 endTurn 包装：第 5 回合可捕捉的敌人逃跑
 	if aud:
 		ahp = _audit_step("pre_other", ahp)
+	XTianqiWeakAffix.turn_last(self)  # T1029：虎姐补唱。在状态减回合之前：这回合被控、被沉默到最后的唱不了，唱出来的增益和受击时唱的一样长
+	logs.append_array(XTianqiWeakB3B.take_logs(self))
 	for b in actors + enemies:
 		turn_end_battler(b, logs)
 	if aud:

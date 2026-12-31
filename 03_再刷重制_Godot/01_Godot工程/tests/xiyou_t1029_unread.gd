@@ -46,6 +46,18 @@ func _cleanse() -> void:
 	_put(m, [35])
 	var rec := XDB.rec("Skills", 2318)
 	_check("cleansable", XTianqiBuffType.cleansable(rec, m).has(35), XTianqiBuffType.cleansable(rec, m))
+	# 状态栏写着不可净化的常驻、标错类型的增益（生门 1062、辅助专精 1524）：不洗；只剩洗不掉的，自动战斗不给分
+	var keep := [1053, 583, 2003, 1062, 1524]
+	m.remove_state(8)
+	m.self_costs.erase(8)
+	_put(m, keep + [35])
+	_act(lg, r[1], 2318, m)
+	_check("cleanse_keeps_mech", _left(m, keep + [35]) == keep, _left(m, keep + [35]))
+	_put(m, [8])
+	m.self_costs[8] = 3
+	_check("cleansable_none", XTianqiBuffType.cleansable(rec, m).is_empty(), XTianqiBuffType.cleansable(rec, m))
+	for id in [1062, 1524]:
+		_check("type_fixed_%d" % id, XTianqiBuffType.type_of(id) == "祝福", XTianqiBuffType.type_of(id))
 	# 敌人用同一招不变
 	var e: XEnemy = lg.enemies[0]
 	_put(e, [35])
@@ -63,6 +75,8 @@ func _immune() -> void:
 			var a: XActor = r[1]
 			for id in row[2]:
 				a.remove_state(id)
+			lg._state_add(a, 1062)  # 队友给的增益，原版类型误标成诅咒：照样挂得上
+			_check("immune_keeps_buff_%d_%s" % [row[1], on], a.state_ids.has(1062))
 			_foe_act(lg, lg.enemies[0], a, row[2] + [row[3]])
 			_check("immune_%d_%s" % [row[1], on], _left(a, row[2]).size() == (0 if on else row[2].size()) and a.state_ids.has(row[3]), _left(a, row[2] + [row[3]]))
 			lg.end_battle(0)
@@ -92,48 +106,64 @@ func _dion_again() -> void:
 	_switch(true)
 
 
+## 真走一遍回合末和下回合开始，返回回合末的战报
+func _end(lg) -> Array:
+	var logs: Array = lg.end_turn()
+	lg.start_turn()
+	return logs
+
+
 func _encore() -> void:
 	for on in [true, false]:
 		XTianqiWeakB3B.ENCORE = on
+		var ended := []
 		var r := _setup(89, [5929, 5935], "w89")
 		var lg = r[0]
 		var a: XActor = r[1]
 		var m: XActor = r[2][0]
-		_next_turn(lg)
-		XTianqiWeakB3B.take_logs(lg)
+		_end(lg)
 		# 没挨打：回合末唱一次
 		m.hp = m.mhp * 0.5
-		_next_turn(lg)
-		var logs: Array = XTianqiWeakB3B.take_logs(lg)
+		var logs := _end(lg)
 		var pct: float = (m.hp / m.mhp - 0.5) * 100.0
 		_check("encore_%s" % on, _user_acts(logs, a, 5930) == (1 if on else 0) and absf(pct - (3.0 if on else 0.0)) < 0.2, [pct, _acts(logs)])
+		var left_encore := int(m.state_turns.get(2018, 0))
 		# 挨过打唱过了：回合末不再唱
+		for x in lg.actors:
+			x.remove_state(2018)
 		_foe_act(lg, lg.enemies[0], a)
-		_next_turn(lg)
-		logs = XTianqiWeakB3B.take_logs(lg)
+		ended = _end(lg)
+		_check("encore_buff_same_%s" % on, int(m.state_turns.get(2018, 0)) == left_encore or not on, [m.state_turns.get(2018, 0), left_encore])  # 补唱给的增益和受击时唱的剩一样长
+		logs = ended
 		_check("encore_hit_%s" % on, _user_acts(logs, a, 5930) == 0, _acts(logs))
 		# 挨打时被沉默没唱成，回合末能唱了就补；回合末还沉默着，不唱
 		a.add_state(6)
 		_foe_act(lg, lg.enemies[0], a)
 		a.remove_state(6)
-		_next_turn(lg)
-		_check("encore_struck_mute_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == (1 if on else 0))
+		ended = _end(lg)
+		_check("encore_struck_mute_%s" % on, _user_acts(ended, a, 5930) == (1 if on else 0))
+		# 只有 1 回合的麻痹、梦魇的最后 1 回合：到这回合末才到期，整回合唱不了就不补
+		for st in [274, 272]:
+			a.add_state(st)
+			a.state_turns[st] = 1
+			ended = _end(lg)
+			_check("encore_last_turn_%d_%s" % [st, on], not a.state_ids.has(st) and _user_acts(ended, a, 5930) == 0, a.state_ids)
 		a.add_state(6)
-		_next_turn(lg)
-		_check("encore_mute_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == 0)
+		ended = _end(lg)
+		_check("encore_mute_%s" % on, _user_acts(ended, a, 5930) == 0)
 		a.remove_state(6)
 		# 敌人都倒了不唱
 		for e in lg.enemies:
 			_fell(lg, e)
-		_next_turn(lg)
-		_check("encore_over_%s" % on, _user_acts(XTianqiWeakB3B.take_logs(lg), a, 5930) == 0)
+		ended = _end(lg)
+		_check("encore_over_%s" % on, _user_acts(ended, a, 5930) == 0)
 		lg.end_battle(0)
 	XTianqiWeakB3B.ENCORE = true
 	# 5929 卡面照启封实际写（3% 生命、伤害 +5%），原版的数不再出现；回退开关关掉回原文
 	for on in [true, false]:
 		_switch(on)
 		var v := str(XDB.rec("Skills", 5929).get("note", ""))
-		_check("card5929_%s" % on, v.contains("为队友回复 3% 最大生命") == on and v.contains("全队伤害 +5%") == on and v.contains("5点特技值") != on, v)
+		_check("card5929_%s" % on, v.contains("为全队回复 3% 最大生命") == on and v.contains("全队伤害 +5%") == on and v.contains("5点特技值") != on, v)
 	_switch(true)
 
 
