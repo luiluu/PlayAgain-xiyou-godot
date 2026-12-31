@@ -92,7 +92,7 @@
 | `XTextFix` 逐条套用处的 `_fix_price_text` | 启封下按备注实收价改兑换道具的说明和备注 | 只改道具；西游档不变 |
 | `XTianqiGearCard.attack_rows` | 换普攻招式带吸血的只写「吸血」 | 目前只有名刀饮血 |
 
-调用方逐处结论：`attack_rows` 2 处（装备卡 `build` 内 1 处，照旧只接返回的行；`xiyou_t955_debuff_terms` 1 处，断言已跟上）。`patch_table` 4 处（`text_fix.gd` 里 2 处是读表入口，`tests/tools/text_fix_dump.gd`、`xiyou_text_fix` 各 1 处），签名和西游档行为都没变。自检按整条分支提示的其余几个函数是 T1023 的改动，见 `luiluu_t1023.md`。
+调用方逐处结论：返修改了装备卡解析里普攻特效句的去重（只多滤掉切出来的单独「吸血」两字，全库只有名刀饮血走到；装备卡导出 3445 件核对通过，解析函数的调用方式和返回结构没变）；`text_fix` 只扩了量词。`attack_rows` 2 处（装备卡 `build` 内 1 处，照旧只接返回的行；`xiyou_t955_debuff_terms` 1 处，断言已跟上）。`patch_table` 4 处（`text_fix.gd` 里 2 处是读表入口，`tests/tools/text_fix_dump.gd`、`xiyou_text_fix` 各 1 处），签名和西游档行为都没变。自检按整条分支提示的其余几个函数是 T1023 的改动，见 `luiluu_t1023.md`。
 
 ## 可优化（流程／工具／效率）
 
