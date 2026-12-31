@@ -312,7 +312,7 @@ func _run_knight_case(line: String, mode: String, action: String) -> bool:
 	match action:
 		"strike_hurt":
 			a.shield = 0.0
-			XTianqiHorsemen._strike(logic, kn, a, {"id": 1, "name": "test", "magical": false, "damage": {"elementId": 0}}, 5000.0, false)
+			XTianqiHorsemen._strike(logic, kn, a, XTianqiHorsemen._skill("bash", "test", 1, 1, 1.0, false), 5000.0, false)
 			kn.hp = 0.0
 			logic._die(kn)
 		"dot_hurt":
@@ -322,7 +322,7 @@ func _run_knight_case(line: String, mode: String, action: String) -> bool:
 			logic._die(kn)
 		"shield_block":
 			a.shield = 999999.0
-			XTianqiHorsemen._strike(logic, kn, a, {"id": 1, "name": "test", "magical": false, "damage": {"elementId": 0}}, 500.0, false)
+			XTianqiHorsemen._strike(logic, kn, a, XTianqiHorsemen._skill("bash", "test", 1, 1, 1.0, false), 500.0, false)
 			kn.hp = 0.0
 			logic._die(kn)
 		"clean_win":

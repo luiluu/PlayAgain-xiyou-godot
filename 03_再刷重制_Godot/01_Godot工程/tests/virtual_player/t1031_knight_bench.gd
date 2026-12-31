@@ -66,7 +66,7 @@ func _run() -> void:
 				var r := _fight_d271_floor(built.state, 36, ln, s0, logic)
 				var turns := maxi(1, int(r.turns))
 				rows.append({"line": ln, "team": team, "seed": sd, "won": bool(r.won), "turns": turns, "taken": roundi(logic.taken), "per_turn": roundi(logic.taken / turns), "knight_self": roundi(logic.self_loss),
-					"dmg": roundi(logic.team_dmg), "falls": int(r.falls_total), "hits": logic.hits, "by": logic.by, "ms": Time.get_ticks_msec() - t0})
+					"dmg": roundi(logic.team_dmg), "falls": int(r.falls_total), "deaths": int(r.deaths), "hits": logic.hits, "by": logic.by, "ms": Time.get_ticks_msec() - t0})
 				print("T1031 " + JSON.stringify(rows[-1]))
 	_cleanup_crown(tmp_crown, prev_crown)
 	if out_path != "":
