@@ -991,6 +991,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	# 云裳九曲回针 meetsSkillConditions：醒着的针眼每回合一次不看冷却（原版临时把冷却设 0 再判，预热照判）
 	if (a.cooldown_left(int(skill.id)) if not XYunshang.eye_bypass(a, skill) else ceili(float(a.warmups.get(int(skill.id), 0)))) > 0 and not XTianqiWeakC2B.no_cooldown(self, a, skill):  # T883：孙悟空有队友在时元气弹不看冷却（独自一人时留下的当回合作废）
 		return false
+	if XTianqiRelicFx.shift_done(self, skill):  # T1028 移时：每回合 1 次
+		return false
 	if XTianqiAbyssWeapons.blocks(self, a, skill):  # T932 默风再动那次不能放天技
 		return false
 	if not XCat.legal(self, a, skill):  # 小猫剑圣的剑技／试炼条件、178 没持剑不能用物理技能

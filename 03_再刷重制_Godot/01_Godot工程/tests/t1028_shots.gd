@@ -54,7 +54,7 @@ func _run() -> void:
 	for a in lg.actors:
 		a.hp = a.mhp
 		a.shield = 3510.0
-		for st in [11721, 11724, 11723, 11726].slice(0, 4 if a.actor_id != 13 else 1):  # 状态格越多，名字那一行越窄
+		for st in [11721, 11722, 11724, 11723, 11726].slice(0, 5 if a.actor_id != 13 else 1):  # 状态格越多，名字那一行越窄
 			lg._state_add(a, st)
 	sc.show_views(lg.views())
 	await _frames(20)
@@ -67,6 +67,15 @@ func _run() -> void:
 		await _frames(20)
 		print("PANEL ", sc.status_panel != null)
 		await _shot("3_状态详情_%d" % id)
+		if id == 115 and sc.status_panel != null:  # 下一条：水息
+			for down in [true, false]:
+				var ev := InputEventKey.new()
+				ev.keycode = KEY_DOWN
+				ev.physical_keycode = KEY_DOWN
+				ev.pressed = down
+				Input.parse_input_event(ev)
+				await _frames(10)
+			await _shot("4_状态详情_水息")
 		if sc.status_panel != null:
 			sc.status_panel.close()
 		await _frames()

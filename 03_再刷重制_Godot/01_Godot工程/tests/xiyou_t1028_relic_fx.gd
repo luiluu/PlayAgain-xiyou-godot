@@ -100,6 +100,7 @@ func _t82() -> void:
 			u.cooldowns.clear()
 			lg.current_order.clear()
 			lg.act(u, _sk(11715), u)
+			u.cooldowns.clear()  # 冷却被别的效果刷掉，这回合也不能再放
 			next.append([seen.call(r), lg.current_order.count(u), lg.can_use(u, _sk(11715)), u.is_state_affected(Fx.ST_SEASON)])
 		u.hp = u.mhp
 		var cast: Array = lg.act(u, _sk(4938), lg.enemies[0]).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "action").map(func(x): return int(x.skill.id))
@@ -188,6 +189,19 @@ func _t149() -> void:
 	var learn := [9954, 9956, 9957, 9959, 9960, 9961, 9964, 9965, 9966, 9967]
 	for troop in [2, BOSS_TROOP]:
 		_four("149_three_%d" % troop, 149, learn, f.call([9954, 9961]), func(a, b): return b == [3, 6] and a == [2, 5], troop)
+	# 单放同一种法术，中间夹普攻、防御，都不算换（核查 P1-1 的那串出招）；最后换一种，也才第 2 次
+	_four("149_between", 149, learn, func(lg):
+		var u = lg.state.actor(149)
+		var out := []
+		for sid in [9954, 1, 9954, 2, 9954, 1, 9954, 9956]:
+			u.cooldowns.clear()
+			u.cooldowns[9959] = 3.0
+			u.cooldowns[9960] = 6.0
+			u.mp = u.mmp
+			u.tp = 100.0
+			lg.act(u, _sk(sid), lg.enemies[0])
+			out.append([u.cooldown_left(9959), u.cooldown_left(9960)])
+		return out, func(a, b): return a == b and a.all(func(x): return x == [3, 6]))
 	_four("149_same", 149, learn, f.call([9954, 9954]), func(a, b): return a == b)
 	_four("149_card", 149, learn, f.call([9967]), func(a, b): return a == b)  # 钢琴卡只算起手 1 次，加上飓风才 2 次
 	_four("149_card3", 149, learn, f.call([9967, 9954]), func(a, b): return b == [3, 6] and a == [2, 5])
@@ -261,6 +275,32 @@ func _t85() -> void:
 		return out, func(a, b): return b[0][1] > 0.03 and a[0][1] <= 0.0 and _near(a[0][0] - b[0][0], 0.05, 0.0) == true and absf(a[0][0] - b[0][0] - 0.05) < 0.003 and a[1][2] and b[1][2])
 
 
+	# 自扣是代价：扣穿自己的护盾（原生盾、期限盾各一次）不算「被打破」，坚不可摧不触发；不戴时照原样触发。戴着被敌人打穿照样触发
+	for kind in ["native", "ledger"]:
+		_four("85_shield_%s" % kind, 85, [], func(lg):
+			var u = lg.state.actor(85)
+			var Sig := XTianqiRunewordSigs
+			Sig._store(lg).actor_sig[u] = "shield_hold"
+			if not u.is_state_affected(1306):
+				u.add_state(1306)
+			var give := func() -> void:
+				if kind == "native":
+					u.add_shield(500.0)
+					Sig.on_shield_granted(u, u)
+				else:
+					XShieldLedger.grant(u, "t1028", 500.0, 9.0, 85)
+			var broke := func() -> int: return int(Sig.stats(lg).get("shield_hold", 0))
+			give.call()
+			var was: float = u.hp
+			lg.end_turn()
+			var n: int = broke.call()
+			var out := [n, u.hp < was, float(u.shield) + XShieldLedger.amount(u)]
+			lg.start_turn()
+			give.call()
+			_foe(lg, 1e5, u)
+			return out + [broke.call() - n], func(a, b): return a == [0, true, 0.0, 1] and b == [1, true, 0.0, 1])
+
+
 func _t96() -> void:
 	_four("96_pool", 96, [8152], func(lg):
 		var u = lg.state.actor(96)
@@ -270,6 +310,13 @@ func _t96() -> void:
 			out.append(lg.actors.map(func(x): return int(x.state_turns.get(1121, 0))))
 		return out, func(a, b): return b == [[3, 3], [3, 3]] and a == [[4, 4], [4, 4]])
 	WHO[96] = 3834
+	# 不造成伤害的寒冰招不算
+	_four("96_no_damage", 96, [8150, 8152], func(lg):
+		var m = lg.state.actor(13)
+		for a in lg.actors:
+			lg._state_add(a, 1121)
+		return [_cast_n(lg.act(m, _plain(3), lg.enemies[0]), 8151), _cast_n(lg.act(m, _plain(3, 1), lg.enemies[0]), 8151)],
+		func(a, b): return a == [0, 1] and b == [0, 0])
 	for troop in [2, BOSS_TROOP]:
 		_four("96_song_%d" % troop, 96, [8150, 8152], func(lg):
 			var u = lg.state.actor(96)
@@ -339,6 +386,12 @@ func _t115() -> void:
 			_act(lg, u, 5758, e)
 			out.append(u.is_state_affected(Fx.ST_STAR))
 		return out, func(a, b): return a == [0.5, 0.0, 2, true, false, false, true] and b == [0.0, 0.0, 0, false, false, false, false])
+	_four("115_miss", 115, [5757, 5758], func(lg):  # 流星锤打空：不挂星锤印
+		var u = lg.state.actor(115)
+		var k := _sk(5758).duplicate(true)
+		k.successRate = 0
+		lg.act(u, k, lg.enemies[0])
+		return u.is_state_affected(Fx.ST_STAR), func(a, b): return not a and not b)
 	_four("115_boss", 115, [5757, 5758], func(lg):
 		var u = lg.state.actor(115)
 		var was: float = lg.item_cri_raw(u, _sk(5757), lg.enemies[0])
@@ -372,7 +425,26 @@ func _t119() -> void:
 	_check("119_knight", Fx.fx(lg).has("anon"))
 
 
+## 必中、单体的一招（借「三魔术」的壳，不带公共事件）；kind 0＝不造成伤害
+func _plain(elem := 0, kind := 0) -> Dictionary:
+	var k: Dictionary = _sk(206).duplicate(true)
+	k.effects = []
+	k.hitType = 0
+	k.mpCost = 0
+	k.damage.type = kind
+	k.damage.elementId = elem
+	return k
+
+
 func _t127() -> void:
+	# 打出伤害的招才算：纯减益、功能招打中带狐火的目标不追加，也不占这回合的一次
+	_four("127_no_damage", 127, [5724, 5725, 5735], func(lg):
+		var m = lg.state.actor(13)
+		var e = lg.enemies[0]
+		e.state_ids.append(1527)
+		e.state_turns[1527] = 9
+		return [_cast_n(lg.act(m, _plain(), e), 5725), _cast_n(lg.act(m, _plain(0, 1), e), 5725)],
+		func(a, b): return a == [0, 1] and b == [0, 0])
 	for troop in [2, BOSS_TROOP]:
 		_four("127_all_in_%d" % troop, 127, [5724, 5725, 5735], func(lg):
 			var u = lg.state.actor(127)

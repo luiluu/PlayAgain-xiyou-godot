@@ -14,6 +14,7 @@ const RELIC := {93: 4528, 98: 4526, 120: 4567,
 	88: 1905, 92: 4518, 95: 4522, 100: 4559, 103: 4527, 107: 4571, 123: 4576, 158: 119, 159: 120, 164: 125,
 	74: 3832, 82: 3639, 109: 4573, 122: 4575, 148: 139, 149: 138, 176: 4047,
 	85: 4515, 96: 4558, 101: 4560, 104: 3550, 115: 4561, 119: 4566, 127: 4562, 130: 4569}
+static var quiet_shield := false  # 正在自扣，护盾击破不算
 const HANNYA := 3834  # 朵莉亚的第二件：般若
 
 # 挂的状态（skill_rework.json 的 states／new_states）
@@ -501,7 +502,7 @@ static func _note_hit(logic, u, t, r: Dictionary) -> void:
 	act.hit[t] = true
 	if bool(r.get("critical", false)):
 		act.crit[t] = int(act.crit.get(t, 0)) + 1
-	if _has(t, FOX) and not act.fox.has(t):
+	if _has(t, FOX) and not act.fox.has(t) and _deals(act.skill):  # 纯减益、功能招不算
 		act.fox.append(t)
 
 
@@ -521,7 +522,7 @@ static func _cast_done_d(logic, u, act: Dictionary, logs: Array) -> void:
 					logic._state_add(u, CALM)
 				_tp(logic, u, POOL_TP)
 		82:
-			if id == SHIFT and worn(u, 82):
+			if id == SHIFT and worn(u, 82) and _once(logic, "shift_turn", 1):
 				_shift(logic, u, logs)
 		109:
 			if id == ELBOW and worn(u, 109):
@@ -547,7 +548,9 @@ static func _cast_done_d(logic, u, act: Dictionary, logs: Array) -> void:
 			elif id == MOON_FANG and worn(u, 148):
 				f.fang = mini(int(f.get("fang", 0)) + 1, FANG_MAX)
 		149:
-			if SPELLS.has(id) and int(f.get("spell", 0)) != id and worn(u, 149):
+			if not SPELLS.has(id):  # 普攻、防御、别的招不改「上一招」
+				return
+			if int(f.get("spell", 0)) != id and worn(u, 149):
 				f.spells = int(f.get("spells", 0)) + 1
 				if f.spells >= SPELL_NEED:
 					f.spells = 0
@@ -587,6 +590,11 @@ static func cost(logic, a, skill: Dictionary, c: Dictionary) -> Dictionary:
 ## 止戈环：这回合已经白换过一次，不能再易武（XTusu.meets、auto_action）
 static func yiwu_done(logic, a) -> bool:
 	return logic != null and logic.has_meta("relic_fx") and int(fx(logic).get("yiwu_turn", -1)) == int(logic.turn) and worn(a, 176)
+
+
+## 移时：这回合换过一次就不能再放，冷却被别的效果刷掉也一样（XBattleLogic.can_use）
+static func shift_done(logic, skill: Dictionary) -> bool:
+	return int(skill.get("id", 0)) == SHIFT and logic.has_meta("relic_fx") and int(fx(logic).get("shift_turn", -1)) == int(logic.turn)
 
 
 static func _shift(logic, u, logs: Array) -> void:
@@ -706,6 +714,11 @@ static func core_cost(id: int, u, b, amount: float) -> float:
 	if id != CORE or amount >= 0.0 or not worn(u, 85):
 		return amount
 	return -ceilf(float(b.hp) * CORE_PCT / 100.0) if is_same(u, b) else 0.0
+
+
+## 上面这笔自扣算代价、不算挨打：扣掉护盾时只减盾，不触发护盾击破（XStateEffects 扣血前后开关，XTianqiRunewordSigs 两处击破钩子问）
+static func self_cost(id: int, u, b) -> bool:
+	return id == CORE and is_same(u, b) and worn(u, 85)
 
 
 ## 满 10 点放的烽火无尽：随后的公共事件不再加剑思（XTianqiOldSkills.edit）

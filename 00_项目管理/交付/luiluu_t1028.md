@@ -7,6 +7,26 @@
 - 回退：`XTianqiBase.TUNE_T1022 = false`＋`XTianqiSkills.reload_table()`（两批的机制和卡面一起关；队伍栏护盾那处是界面修正，不跟这个开关）
 - 设计稿：私密仓 `重制设定/启封_专属法宝特效_设计_v0.2.md`
 
+## 零、T1028 返修 1
+
+| 条 | 改成什么 | 证据（专项用例；旧代码跑会红） |
+|---|---|---|
+| P1-1 祈求者 | 只在放法术时更新「上一招」。单放同一种、中间夹普攻或防御，不算换 | `149_between`：报告里那串出招再加长，冷却一直不动 |
+| P2-1 小铃兰 | 只有打出伤害的招打中带「狐火」的目标才追加；纯减益、功能招不算，也不占这回合的一次 | `127_no_damage` |
+| P2-2 爱莉 | 自扣扣穿自己的护盾（原生盾、期限盾都算）只减盾，不触发「坚不可摧」；被敌人打穿照样触发 | `85_shield_native`、`85_shield_ledger` |
+| P2-3 日息、水息 | 按报告定稿句改；实机图里没有误标色，只在逗号处换行，词没有拆开 | `04_验证/T1028/3_状态详情_115.jpg`、`4_状态详情_水息.jpg` |
+| P3-1 移时 | 加每回合一次的锁；冷却被别的效果刷掉，这回合也不能再放 | `82_shift`（先清冷却再问能不能放） |
+| P3-2 试合表 | 按最新分支头重查，见第六节 | — |
+
+同类自查，「打中才触发」的另外四件：
+
+- 蕾姆：要「流星锤」真的打中才挂「星锤印」，打空不挂（新用例 `115_miss`）。
+- 琼霄：只数「断魂」打中并暴击的段，打空、不暴击都不算。
+- 朵莉亚「般若」：本来就只认造成伤害的寒冰招，不造成伤害的不跟唱（新用例 `96_no_damage`）。卡面写的是「主动施放寒冰技能后」，打空也算，没改。
+- 天虎令：卡面写的是「主动施放时」，放出来就算，打空也追加，没改；触发招只有「烽火无尽」，是伤害招。
+
+牢大、天虎令偏高的数值按协调定的不动，原因写在第四节。
+
 ## 一、T1027 返修 1（3a9a77584）
 
 | 条 | 改成什么 | 证据（专项用例） |
@@ -100,9 +120,9 @@
 
 **结论（只报数，数值没改；真超 115% 等全员重量再收）**
 
-- **两件比设计估的高，要在全员重量里重点看：**
-  - 天虎令「烽舞」：单敌本人约 +21%～24%，全队 +16%；三敌本人中位 +28%，但三敌那组随机很大。设计推演是 +7%～8%。自动战斗几乎只放「烽火无尽」（10 场 180 多次），剑思反复攒满，追加比推演的次数多（这句是按出招次数推的，没逐次数触发）。
-  - 牢大「肘击」：本人约 +35%，全队 +16%～19%。设计估 +5%～8%。多出来的 TP 换成了「暴怒肘击」：10 场里从 28 次涨到 52 次，防御从 56 次降到 41 次。
+- **两件比设计估的高。核查已查清是机制本身的节奏，代码、计数、台子都没错；数值不动，等全员重量：**
+  - 天虎令「烽舞」：单敌本人约 +21%～24%，全队 +16%；三敌本人中位 +28%，但三敌那组随机很大。设计推演是 +7%～8%。**原因：推演按每放一次「烽火无尽」加 1 点剑思算，实战学满「剑饮空月」后每次加 5 点。**触发后降到 5 点，再放一次就又满，变成每 2 回合触发一次；25 回合触发 11 次，推演只算了 3 次。
+  - 牢大「肘击」：本人约 +35%，全队 +16%～19%。设计手估 +5%～8%。**原因：连到第 3 次以后，每次「无情铁肘」回 30 TP，是原来 10 点的 3 倍，而「暴怒肘击」不打断连击。**「暴怒肘击」要 50 TP，伤害约是铁肘的 4 倍；原来 6 回合放一次，现在约 2.7 回合一次。10 场里从 28 次涨到 52 次。
 - 琼霄「金蛟剪」：单敌约 +14%、三敌约 +10%，她一次都没被封，这两个数比较稳。
 - 狂刀、祈求者、一护：中位约 +5%。均值更高是个别种子不戴时被封得久，不能当涨幅用。一护自动战斗 10 场只放出过 1 次卍解大招，少花 TP 这半截在自动里基本用不上。
 - 蕾姆：中位 −1.3%，看不出变强。降的两个种子（8、10）里，种子 10 戴上时多被封 10 回合；种子 8 反而少被封，是别的随机，没查到具体原因。「丢你蕾姆」10 场只放 19 → 23 次，+50% 暴击摊不出来。
@@ -147,8 +167,9 @@
 
 | 分支 | 撞的文件 | 怎么合 |
 |---|---|---|
-| T1018 `c13f31feb`、T1029 `e4c19fbd4` | `tianqi_base.gd`、`tianqi_skills.gd`、`skill_rework.json`、`tusu.gd`、`全技能面板导出.tsv` | 前三个两边都留（`T1022` 放末尾）；`tusu.gd` 见下 |
-| T1025 `63ccf73da` | `tianqi_old_skills.gd`、`skill_rework.json` | 两边都留；`learn` 取 T1025、`new_states` 取本单 |
+| T1018 `ced5d9f35`（`luiluu/t1018b`，已含主线） | `tianqi_skills.gd`、`skill_rework.json`、`tusu.gd`、`全技能面板导出.tsv` | 前两个两边都留（`T1022` 放末尾）；`tusu.gd` 见下 |
+| T1029 `e4c19fbd4`（还没合主线） | 上面四个加 `tianqi_base.gd` | 同上，`tianqi_base.gd` 两边都留 |
+| T1025 `1fa1a6de6`（已含主线，远端还是旧头） | `skill_rework.json`、`tests/virtual_player/t984_group_b_boss.gd` | 两边都留：`learn` 取 T1025、`new_states` 取本单；台子两边各加了自己的字段 |
 
 - `tusu.gd`：T1018 那一段（按血量选武器）整段留，后面的 `if want != null:` 用本单的 `if want != null and not XTianqiRelicFx.yiwu_done(logic, a):`
 - 面板导出不手拼，合完跑 `03_转换工具/导出技能面板.py` 重导。
@@ -177,7 +198,7 @@
 
 ## 可优化（流程／工具／效率）
 
-- 无。
+- 状态详情左边的队员列表，状态图标到 4 个时会盖住等级数字（蕾姆那张图能看到）。老问题，不在本单范围，没改。
 
 ## 动了的共用函数和开关
 
@@ -185,21 +206,24 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XBattleLogic.execute_hp_damage` | 4 处（battle_logic.gd:3409、battle_logic.gd:3456、battle_logic.gd:3528、battle_logic.gd:4335；`git grep -nE '[^[:alnum:]_]execute_hp_damage[[:space:]]*\(' -- modes`） | 替伤多认四骑士的主招；一次攻击只用一条免死；别的入口不带招式，替伤仍不触发 |
-| `XBattleLogic._execute_hp_damage` | 1 处（battle_logic.gd:4531；`git grep -nE '[^[:alnum:]_]_execute_hp_damage[[:space:]]*\(' -- modes`） | 三笠的围巾在真要扣血那一步问；没穿围巾的人原样 |
+| `XBattleLogic.execute_hp_damage` | 4 处（battle_logic.gd:3411、battle_logic.gd:3458、battle_logic.gd:3530、battle_logic.gd:4337；`git grep -nE '[^[:alnum:]_]execute_hp_damage[[:space:]]*\(' -- modes`） | 替伤多认四骑士的主招；一次攻击只用一条免死；别的入口不带招式，替伤仍不触发 |
+| `XBattleLogic._execute_hp_damage` | 1 处（battle_logic.gd:4533；`git grep -nE '[^[:alnum:]_]_execute_hp_damage[[:space:]]*\(' -- modes`） | 三笠的围巾在真要扣血那一步问；没穿围巾的人原样 |
 | `XBattleLogic.horseman_strike` | 10 处（tianqi_abyss_weapons.gd:1101、tianqi_breaker_weapons.gd:1237、tianqi_breaker_weapons.gd:1260、tianqi_breaker_weapons.gd:1960、tianqi_gojo_trial.gd:576、tianqi_horsemen.gd:1507、tianqi_rewards.gd:607、tianqi_rewards.gd:618、tianqi_weak_b2a.gd:400、tianqi_weapon_rework.gd:181；`git grep -nE '[^[:alnum:]_]horseman_strike[[:space:]]*\(' -- modes`） | 四骑士主招打有「不死之躯」这类状态的人时，打完跑一遍脚本，追加普攻也跑；替伤只认主招。其余各处（遗物、武器附伤、五条试炼斩击）照旧不替也不跑 |
 | `XBattleLogic._skill_cost` | 2 处（battle_logic.gd:911、battle_logic.gd:920；`git grep -nE '[^[:alnum:]_]_skill_cost[[:space:]]*\(' -- modes`） | 两处是显示和真扣，同一个数；只改狂刀刀招、一护卍解大招的 TP |
-| `XBattleLogic._execute_body` | 1 处（battle_logic.gd:3105；`git grep -nE '[^[:alnum:]_]_execute_body[[:space:]]*\(' -- modes`） | 主动那一招开一帧记录，追加、反击、强制行动不开 |
-| `XBattleLogic._act_body` | 2 处（battle_logic.gd:1748、1752，另两行命中是注释；`git grep -nE '[^[:alnum:]_]_act_body[[:space:]]*\(' -- modes`） | 两处是同一次行动的审计开、关两支；行动前多清一次「1 回合」状态 |
-| `XBattleLogic.change_to` | 2 处（battle_logic.gd:3146、tianqi_relic_fx.gd:593；`git grep -nE '[^[:alnum:]_]change_to[[:space:]]*\(' -- modes`） | 出手和「移时」各一处；只有玉面狐狸的落尘定相笑会换季节 |
-| `XBattleLogic.item_cri_raw` | 2 处（battle_logic.gd:3923、tianqi_fukong_alien.gd:494；`git grep -nE '[^[:alnum:]_]item_cri_raw[[:space:]]*\(' -- modes`） | 一处是正常暴击率，一处是芙空异化读原始暴击率；只有蕾姆对记住的目标放「丢你」加 50% |
-| `XBattleLogic.end_turn` | 3 处（battle_logic.gd:2217、battle_scene.gd:1298、battle_replay.gd:151；`git grep -nE '[^[:alnum:]_]end_turn[[:space:]]*\(' -- modes`） | 战斗流程、画面、回放；其余命中是别的模块的同名函数；多收一次「移时」 |
-| `XTianqiSuits.cleanse_one_debuff` | 4 处（nanoha.gd:370、nanoha.gd:375、tianqi_relic_fx.gd:665、tianqi_suits.gd:1206；`git grep -nE '[^[:alnum:]_]cleanse_one_debuff[[:space:]]*\(' -- modes`） | 加了一个默认关的参数「先清剩余最久的」，奈叶和套装三处不传，原样；只有清愈灵微传 |
+| `XBattleLogic._execute_body` | 1 处（battle_logic.gd:3107；`git grep -nE '[^[:alnum:]_]_execute_body[[:space:]]*\(' -- modes`） | 主动那一招开一帧记录，追加、反击、强制行动不开 |
+| `XBattleLogic._act_body` | 2 处（battle_logic.gd:1750、1754，另两行命中是注释；`git grep -nE '[^[:alnum:]_]_act_body[[:space:]]*\(' -- modes`） | 两处是同一次行动的审计开、关两支；行动前多清一次「1 回合」状态 |
+| `XBattleLogic.change_to` | 2 处（battle_logic.gd:3148、tianqi_relic_fx.gd:601；`git grep -nE '[^[:alnum:]_]change_to[[:space:]]*\(' -- modes`） | 出手和「移时」各一处；只有玉面狐狸的落尘定相笑会换季节 |
+| `XBattleLogic.item_cri_raw` | 2 处（battle_logic.gd:3925、tianqi_fukong_alien.gd:494；`git grep -nE '[^[:alnum:]_]item_cri_raw[[:space:]]*\(' -- modes`） | 一处是正常暴击率，一处是芙空异化读原始暴击率；只有蕾姆对记住的目标放「丢你」加 50% |
+| `XBattleLogic.end_turn` | 3 处（battle_logic.gd:2219、battle_scene.gd:1298、battle_replay.gd:151；`git grep -nE '[^[:alnum:]_]end_turn[[:space:]]*\(' -- modes`） | 战斗流程、画面、回放；其余命中是别的模块的同名函数；多收一次「移时」 |
+| `XTianqiSuits.cleanse_one_debuff` | 4 处（nanoha.gd:370、nanoha.gd:375、tianqi_relic_fx.gd:673、tianqi_suits.gd:1206；`git grep -nE '[^[:alnum:]_]cleanse_one_debuff[[:space:]]*\(' -- modes`） | 加了一个默认关的参数「先清剩余最久的」，奈叶和套装三处不传，原样；只有清愈灵微传 |
 | `XTianqiOldSkills.edit` | 2 处（battle_common_event.gd:82、map_scene.gd:2497；`git grep -nE '[^[:alnum:]_]XTianqiOldSkills\.edit[[:space:]]*\(' -- modes`） | 战斗公共事件和地图各一处；只在天虎令追加时改剑思那两个事件，地图没有战斗记录，原样 |
-| `XTusu.meets` | 1 处（battle_logic.gd:1004；`git grep -nE '[^[:alnum:]_]XTusu\.meets[[:space:]]*\(' -- modes`） | 问能不能放的一处；只多一条「本回合免费易武过就不能再易武」 |
+| `XTusu.meets` | 1 处（battle_logic.gd:1006；`git grep -nE '[^[:alnum:]_]XTusu\.meets[[:space:]]*\(' -- modes`） | 问能不能放的一处；只多一条「本回合免费易武过就不能再易武」 |
 | `XTusu.auto_action` | 1 处（tusu.gd:1011；`git grep -n 'auto_action(' -- modes/xiyou/core/tusu.gd`） | 自动战斗选招一处；同上 |
 | `XStateEffects.PhaseValueProgram`（状态脚本扣血） | 1 处（state_effects.gd:197；`git grep -nE '[^[:alnum:]_]XTianqiRelicFx\.core_cost[[:space:]]*\(' -- modes`） | 只有爱莉「崩坏能」1306 改扣她自己，别的状态脚本原样 |
 | `XSkinSideStatus.info_text／_paint_now` | 2 处（skin_side_status.gd:196、warehouse.gd:118；`git grep -nE '[^[:alnum:]_]info_text[[:space:]]*\(' -- modes`） | 队伍栏一处改成新排法；仓库页那处是别的类的同名函数 |
+| `XTianqiRunewordSigs.on_native_shield_absorbed` | 3 处（alien_battle.gd:1875、battler.gd:378、shield_ledger.gd:231；`git grep -n 'on_native_shield_absorbed(' -- modes`） | 只在爱莉自扣那一下改成静默扣减，三处平时都原样 |
+| `XTianqiRunewordSigs.on_ledger_shield_broken` | 1 处（shield_ledger.gd:160；`git grep -n 'on_ledger_shield_broken(' -- modes`） | 同上 |
+| `XBattleLogic.can_use` | 多问一句「移时这回合换过没有」，只认 11715 这一招（battle_logic.gd:994） | 别的技能、西游档原样 |
 | `XTianqiBase.TUNE_T1022` | 沿用 T1027 的开关，没有新开关 | 两批一起关 |
 
 登记：`天启篇数据校验.py` 给卡面里的「钢琴卡」（是招式名，不是角色名）登记例外；`发行空壳特例.json` 加 `core_cost`、`cost`、`cri_bonus`、`season`、`sword_edit` 五个原样返回。
@@ -212,6 +236,6 @@
 - **合入主线 799a6dab5 之后重跑 39 场（两批改到同一处的、主线这批带来的新专项、骑士那几场）**：全过（含 T1028 63/63、T1027 106/106、减益命中 482/482、四骑士实战 155/155、状态脚本 32816/32816）。那 59 场里其余的没有在合并后重跑，留给合批。
 - `语法检查.py`、`天启篇数据校验.py`、`发行空壳.py check`、`切档缓存登记.py` 通过；面板 TSV 已重导。
 - 没跑云端选测：照公共规矩整套留给合批。云端只跑了量数：actions/runs/52977086450、52983853531、52986143435，分支和附件已删。
-- 实机图四张（1280×720，自己看过）在 `03_再刷重制_Godot/04_验证/T1028/`。
+- 实机图五张（1280×720，自己看过）在 `03_再刷重制_Godot/04_验证/T1028/`。
 - 没测：逐浪、移时的自动战斗；玉面狐狸、朵莉亚、屠苏的强度。
-- 玩家可见文字（16 条卡面、「移时」「星锤印」说明、返修改的两条状态说明）待小A 审。
+- 玩家可见文字：小A 审过，全部通过；「日息」「水息」已照小A 的定稿句改。
