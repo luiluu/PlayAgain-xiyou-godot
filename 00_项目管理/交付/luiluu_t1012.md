@@ -10,6 +10,7 @@
 - 玩家可见：吕布「鬼神连环击」、杰诺「破血狂攻」、惠惠三招爆裂、南宫恨「恨锁天地」放完带来的不能行动，符文之语「镇定」不再缩短，圣佑、九天玄女、穹极、涤尘等净化也不再解除；敌人给的控制照旧能减、能净化。吕布学会「鬼神」后照旧免疫。「净衣咒」说明补「自身招式带来的除外」。
 - 做法：按来源记账，不按状态号。`XBattler.self_costs`（状态号 → 代价还剩几回合）。出招者给自己挂状态的三条路（技能行 `self_states`、行动序列 `ADD STATE: user`、招里的公共事件 313）统一走 `XTianqiSkills.put_own_state`；净化统一在 `XBattler.remove_state` 拦下，只清敌人多给的回合。
 - 验证：见「四、测试」。西游档不进这条路（`cards_on()` 为假就不记账）。
+- 返修 1（小A 退回后）：技能卡上这几招的「眩晕」「趴下」点开写「不可净化」；倒下、清状态当场擦账；中了混乱、魅惑时打到自己的控制不算代价；云裳拆神、换锦、百厄成锦跳过自己放招换来的控制。
 - 没跑云端，留给合批（选测命中约 550 场，按公共规矩不推）。
 
 ## 交接板
@@ -21,6 +22,22 @@
 ## 进度账
 
 - 不动。
+
+## 〇、返修 1（小A 报告 P1-1、P2-1～P2-3）
+
+- **P1-1 弹窗**：对象改看数据。技能行 `self_states`，加行动序列里写明挂给 user 的控制；同名状态这一招也挂给目标时不认，退回原来的文字判断。
+  - 查的时候多发现一件事：164、2358、10006、10008 卡面上的「眩晕」原来根本点不开（状态全名是「眩晕（爆裂火球）」，和行里的字对不上），只有 10007 的「趴下」能点。现在去掉括号里的出处再认，点得开，也写对。
+  - 全库技能、武器、防具、物品卡面逐行比改前改后，26966 行里只变 7 行：上面 4 招，敌人用的 515、2430 同样改成自挂，另有 323 毒蛇钉刺的「中毒」变得可点（照旧「可净化」）。
+- **P2-1 擦账**：倒下和 `clear_states`（含 `recover_all`）逐个状态同步擦 `self_costs`。
+- **P2-2 误记**：行动序列的对象写明 USER／SUBJECT／ACTOR 才记账。魅惑下放 1274 打到自己不记、能净化；魅惑下放 164 照记。
+- **P2-3 云裳**：拆神、换锦（醒着全队转、没醒单换、自动战斗挑选、选单）都跳过。顺着同一个名单多补了「百厄成锦」：它收录自己的减益、命中时复制给敌人，有同样的漏洞。敌人给的照旧。
+- **重量**：判断仍是 0 格变，没重新量。报告已核过 B、C、D 组没有自晕角色和云裳同场，A 组不跑多回合。
+
+### 备忘（按派单不改）
+
+- P3-1：异化疫囊留住更长的敌方控制时再自晕，会把敌人多给的回合也算成代价。现有五个状态都是晕着出不了招，碰不到；以后加「自己封技、自己混乱」类代价时要改成只记本次挂上的回合。
+- P3-2：`modes/xiyou/core/resource_context.gd:359`、`modes/xiyou/core/liuying.gd:742` 直接擦 `state_ids`，不过净化总入口。现在没有漏口；以后新增免疫全部控制的状态，或给流萤加自晕招，要回来补。
+- 普攻格波动的根因（小A 查到，本单不改，归 T984 线）：`tests/virtual_player/t445_book_probe.gd:280-285` 建新局后没设 `s.orb_seed`，法宝「随击」会多出一段。
 
 ## 一、会放完自己受控的招（全库扫描，专项写死这份清单，多一条就红）
 
@@ -40,7 +57,7 @@
 ## 文字（待小A 审）
 
 - 5589 净衣咒：「全队解除控制」→「全队解除控制（自身招式带来的除外）」。
-- 状态小弹窗：对象是自己、又是控制类时，「净化」一栏写「不可净化」（原来写「可净化」）。
+- 状态小弹窗（真实技能卡已能点到）：对象是自己、又是控制类时，「净化」一栏写「不可净化」（原来写「可净化」）。
 - 没改：镇定卡面只写「免疫魅惑，愤怒及混乱效果」，没说所有控制；圣佑、九天玄女、涤尘写的是「1 个减益」或「可净化的减益」；穹极、两种咆哮只净化自己，而这几人没有自晕的招。
 
 ## 二、按来源分
@@ -63,6 +80,10 @@
 
 ## 四、测试
 
+- **返修 1**：专项 `xiyou_t1012_self_cost` 83/83（新增 20 条：真实技能卡点击 5 招、敌向眩晕反例 449 与 3926、同一状态 30 改挂目标、三种清账、魅惑两种、云裳各入口）。新增反证 10 处，改回去全部会红。
+- 返修 1 回归 40 场全过（本机并行 1，全部跑在返修后的代码 `a44854804` 上）：`xiyou_action_sequence` 117/117、`xiyou_alien_battle` 335/335、`xiyou_battle_common_events` 95/95、`xiyou_battle_events` 108/108、`xiyou_determinism` 372/372、`xiyou_passive` 361/361、`xiyou_skill_list_tap` 66/66、`xiyou_t1003_self_stun_and_cache` 17/17、`xiyou_t1012_self_cost` 83/83、`xiyou_t829_yunshang_dup_uid` 124/124、`xiyou_t903_tianqi_yunshang_global` 60/60、`xiyou_t947_icons` 74/74、`xiyou_t955_debuff_terms` 37/37、`xiyou_t957_state_tip_target` 29/29、`xiyou_t959_drop_detail` 55/55、`xiyou_t979_words` 157/157、`xiyou_t998_smart_ai_fix` 33/33、`xiyou_tianqi_gear_card` 140/140、`xiyou_tianqi_runeword_sigs` 48/48、`xiyou_tianqi_skill_category` 77/77、`xiyou_tianqi_skill_level` 57/57、`xiyou_tianqi_skills` 258/258、`xiyou_tianqi_state_live` 163/163、`xiyou_tianqi_state_text` 105/105、`xiyou_tianqi_t681_3c` 78/78、`xiyou_tianqi_t778_suit_signatures` 31/31、`xiyou_tianqi_t876` 265/265、`xiyou_tianqi_t902_team_help` 115/115、`xiyou_tianqi_t912` 119/119、`xiyou_tianqi_weak_0b` 124/124、`xiyou_tianqi_weak_b3a` 238/238、`xiyou_tianqi_weak_b5b` 229/229、`xiyou_tianqi_yunshang_affix` 149/149、`xiyou_xuan_battle` 272/272、`xiyou_yunshang` 1675/1675、`xiyou_yunshang_art` 181/181、`xiyou_yunshang_gear_load` 148/148、`xiyou_yunshang_shop` 458/458、`xiyou_yunshang_ui` 33/33、`xiyou_yunshang_wraps` 214/214。
+- 返修 1 另跑：`语法检查.py`、`天启篇数据校验.py`、`启封用词扫描.py`、`导出技能面板.py --check` 通过。云端没跑，留给合批。
+- 以下是首次交付时的记录。
 - 新专项 `xiyou_t1012_self_cost`：63/63。七个「角色＋招」逐个验：穿镇定、各条净化、敌我混挂、三种战果后清理；另有倒下、不愈、定星、全库扫描、文字。
 - 反证 13 处（镇定、净化总入口、挑选、按状态号一刀切、保底、逐回合减、战后清账、旧账、不愈、三条挂状态的路、定星），改回去全部会红。
 - 直接相关回归 31 场全过：`xiyou_action_sequence` 117/117、`xiyou_alien_battle` 335/335、`xiyou_battle_common_events` 95/95、`xiyou_battle_events` 108/108、`xiyou_determinism` 372/372、`xiyou_t1003_self_stun_and_cache` 17/17、`xiyou_t707_seq_ce` 195/195、`xiyou_t947_icons` 74/74、`xiyou_t955_debuff_terms` 37/37、`xiyou_t957_state_tip_target` 29/29、`xiyou_t979_words` 157/157、`xiyou_t998_smart_ai_fix` 33/33、`xiyou_tianqi_gear_card` 140/140、`xiyou_tianqi_heal_rec` 215/215、`xiyou_tianqi_runeword_sigs` 48/48、`xiyou_tianqi_skill_category` 77/77、`xiyou_tianqi_skill_level` 57/57、`xiyou_tianqi_skills` 258/258、`xiyou_tianqi_state_live` 163/163、`xiyou_tianqi_state_text` 105/105、`xiyou_tianqi_t570` 39/39、`xiyou_tianqi_t681_3c` 78/78、`xiyou_tianqi_t778_suit_signatures` 31/31、`xiyou_tianqi_t876` 265/265、`xiyou_tianqi_t912` 119/119、`xiyou_tianqi_t912_brand` 17/17、`xiyou_tianqi_weak_0b` 124/124、`xiyou_tianqi_weak_b3_mix` 26/26、`xiyou_tianqi_weak_b3a` 238/238、`xiyou_tianqi_weak_b5b` 229/229、`xiyou_xuan_battle` 272/272。首轮只红 `xiyou_tianqi_weak_b3a` 里杰诺那几条旧断言，改口径后全过；补定星之后重跑了第二批 10 场，其余场次跑在补定星之前。
@@ -70,21 +91,24 @@
 
 ## 可优化（流程／工具／效率）
 
-- 建议：A 组量数的普攻段数同种子不可复现，归重量台子（T984）那条线查随机来源。
+- 建议：A 组普攻段数同种子不可复现，根因见「〇、备忘」，归 T984 线补种子。
 
 ## 动了的共用函数和开关
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XBattler.remove_state` | 540 处（`git grep -nE '[^[:alnum:]_]remove_state[[:space:]]*\(' -- '*.gd'`，含测试） | 调用方 540 处：没有代价账的状态第一句就放行，行为不变；有账的只有上表五个状态，没有哪处代码按号移除它们，只有净化会碰到 |
-| `XTianqiWeakB3A.keeps` | 13 处（同上，换函数名） | 调用方 13 处：六处挑净化对象、一处搬状态，都是「不许洗」的意思，多跳过代价；其余是测试 |
+| `XTianqiWeakB3A.keeps` | 15 处（同上，换函数名） | 调用方 15 处：挑净化对象、搬状态、云裳转走与驱散，都是「不许洗」的意思，多跳过代价；其余是测试 |
 | `XTianqiSuits.cleanse_one_debuff` | 11 处（同上） | 调用方 11 处：返回值含义不变，多认一种「同号状态清掉了敌人那几回合」 |
 | `XBattleLogic._change_actor_state` | 5 处（同上） | 调用方 5 处：加了可选参数 `by`，只有战斗事件游标传，其余不变 |
 | `XTianqiRunewordSigs.on_state_added`／`blocks_state` | 4 处／21 处（同上，含别的模块同名函数） | 调用方逐处结论：只在挂代价的那一刻跳过镇定，其余不变 |
 | `XXuanBattle.blocks_state` | 21 处（同上，含别的模块同名函数） | 调用方逐处结论：挂代价时直接放行，其余不变 |
 | `XBattleLogic.setup`／`end_battle`／`_tick_states` | 2113／1798／20 处（同上，绝大多数是测试） | 调用方逐处结论：前两个只在开头清空代价账；后一个只在有账时多减一份、「不愈」里照常到期；没账的人行为不变 |
 | `XTianqiStateTip.popup_data` | 43 处（同上） | 调用方 43 处：只有对象是自己、又是控制状态时，「净化」一栏写不可净化 |
+| `XTianqiStateTip.skill_state_target` | 16 处（同上） | 调用方 16 处：只多认自挂的控制，全库卡面比过，只变 7 行 |
+| `XTianqiStateTip.find_spans` | 31 处（同上） | 调用方 31 处：多认「名字（出处）」的短名，只对本招自己的状态，变动含在上面 7 行里 |
+| `XBattler.add_new_state`／`clear_states` | 51／34 处（同上） | 调用方逐处结论：只多擦一份代价账，没账的行为不变 |
 
 ## 本分支提交
 
-- 见 `git log main..luiluu/t1012`。
+- 返修 1 的代码和测试：`cee3827a9`、`a44854804`；其后只改交付单。全部见 `git log main..luiluu/t1012`。
