@@ -68,7 +68,11 @@ func _run() -> void:
 	for line in str(log[0] if not log.is_empty() else "").split("\n"):
 		if line.begins_with("✗") or line.begins_with("GEAR") or line.begins_with("反查"):
 			print(line)
-	var ok := all.size() > 0 and rc == 0
+	var self_log := []
+	var self_rc := OS.execute("python3", [script.get_base_dir().path_join("测试装备卡核数.py")], self_log, true)  # T1032：核对规则自己的用例
+	if self_rc != 0:
+		print(self_log)
+	var ok := all.size() > 0 and rc == 0 and self_rc == 0
 	kit.teardown()
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1 if ok else 0, "total": 1, "count": all.size()}))
 	get_tree().quit.call_deferred(0 if ok else 1)

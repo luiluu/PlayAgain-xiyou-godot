@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/xiyou_t1032_bone_crush.gd" id="1"]
+
+[node name="XiyouT1032BoneCrush" type="Node"]
+script = ExtResource("1")
