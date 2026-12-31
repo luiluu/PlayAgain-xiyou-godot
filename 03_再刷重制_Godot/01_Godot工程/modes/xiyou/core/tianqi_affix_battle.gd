@@ -474,13 +474,10 @@ static func _damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var type := int(item.get("damage", {}).get("type", 0))
 	if type == 3:
-		var hm := 1.0
-		if a is XActor:
-			hm *= 1.0 + _pv(a, "heal_dealt") / 100.0
-		if b is XActor:
-			hm *= 1.0 + _pv(b, "heal_received") / 100.0
-		if hm != 1.0:
-			ops.append({"op": "mul", "field": "healingMultiplier", "value": hm})
+		for x in [[a, "heal_dealt", "healingMultiplier"], [b, "heal_received", "healingTaken"]]:
+			var hm := 1.0 + _pv(x[0], x[1]) / 100.0 if x[0] is XActor else 1.0
+			if hm != 1.0:
+				ops.append({"op": "mul", "field": x[2], "value": hm})
 		return ops
 	if not type in [1, 5]:
 		return ops

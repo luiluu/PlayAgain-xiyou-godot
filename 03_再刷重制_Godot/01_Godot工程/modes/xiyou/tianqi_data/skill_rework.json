@@ -6640,8 +6640,12 @@
   "T1032": {
   "_note": "T1032：原版只写了说明、没给引擎能读的标签的装备（承伤固定值、爆伤、伤害加成），以及坐骑不给的那句删字",
   "gear": {
-   "armor:1832": {"_note": "治疗值补标签；治疗结算等 T1034 接上才生效", "note_add": "\n<Element Amplify 10: +750>"},
-   "armor:2675": {"_note": "治疗值补标签；治疗结算等 T1034 接上才生效", "note_add": "\n<Element Amplify 10: +1250>"},
+   "armor:1832": {"_note": "治疗值补标签（T1034 接进结算）", "note_add": "\n<Element Amplify 10: +750>"},
+   "armor:2675": {"_note": "治疗值补标签（T1034 接进结算）", "note_add": "\n<Element Amplify 10: +1250>"},
+   "armor:3995": {"_note": "治疗值补标签（T1034）", "note_add": "\n<Element Amplify 10: +1000>"},
+   "armor:3996": {"_note": "治疗值补标签（T1034）", "note_add": "\n<Element Amplify 10: +1000>"},
+   "armor:3998": {"_note": "治疗值补标签（T1034）", "note_add": "\n<Element Amplify 10: +1500>"},
+   "weapon:1058": {"_note": "治疗值补标签（T1034）", "note_add": "\n<Element Amplify 10: +750>"},
    "armor:1094": {
     "_note": "受到的所有伤害 −600：照同类圆盾 1085 的标签补",
     "note_add": "\n<passiveHarmRe01:600>\n<passiveHarmRe02:600>\n<passiveHarmRe03:600>\n<passiveHarmRe04:600>\n<passiveHarmRe05:600>\n<passiveHarmRe06:600>\n<passiveHarmRe07:600>\n<passiveHarmRe08:600>\n<passiveHarmRe09:600>"

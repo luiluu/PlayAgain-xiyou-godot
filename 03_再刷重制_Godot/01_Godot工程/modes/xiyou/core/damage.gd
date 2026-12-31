@@ -487,7 +487,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		"elementAdd": {}, "elementMultiplier": {}, "flatMitigationAdd": {}, "finalAdd": final_add,
 		"finalMultiplier": 1.0, "growthMultiplier": 1.0, "settlementMultiplier": 1.0,
 		"physicalDefenseRate": 1.0, "magicalDefenseRate": 1.0, "physicalDamageMultiplier": 1.0, "magicalDamageMultiplier": 1.0,
-		"flatMitigationRate": 1.0, "healingMultiplier": 1.0, "physicalIncomingPierce": 0.0, "magicalIncomingPierce": 0.0,
+		"flatMitigationRate": 1.0, "healingMultiplier": 1.0, "healingTaken": 1.0, "physicalIncomingPierce": 0.0, "magicalIncomingPierce": 0.0,
 		"resistancePierce": 0.0, "incomingMultiplier": 1.0, "elements": null, "noElement": false, "categoryMax": false,
 		"resistancePierceByElement": XXmasGearBattle.pierce_by_element(item, a, XLiuying.pierce_by_element(item, a, _resistance_pierce_by_element(a)), options)}  # T801 天灾圣诞树自然／寒冰 +30% 穿透；流萤赤染之茧：火穿透取 max(原值, 33)
 	var registry: XModuleRegistry = options.get("moduleRegistry", XModuleRegistry.standard())
@@ -871,14 +871,15 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 		for e in es:
 			mult += _module_element_bonus(a, e, frame)
 		mult /= es.size()
-	var value: float = base * mult * maxf(0.0, frame.healingMultiplier) * maxf(0.0, b.rec)
+	var taken: float = maxf(0.0, frame.healingTaken) * maxf(0.0, b.rec)  # T1034：目标受疗合计，固定治疗值乘同一个数
+	var value: float = base * mult * maxf(0.0, frame.healingMultiplier) * taken
 	var eh := XTianqiNoX6.enemy_heal(item, a, b)  # 天启篇：敌人给敌人的绝对值回复跟血量同缩（O-470／O-469）
 	if eh != 1.0:
 		# T243 R1 P1-1：期四把公式固定底数换成了 b 生命上限的百分比（已含 1/6、守层者 k），这一截不再乘；只缩原公式剩下的属性项（如 a.mat×1000）
 		var part := minf(XTianqiBase.skill_abs_part(item, a, b), absf(base))
 		if part > 0.0:
 			var abs_v := -part if base < 0.0 else part
-			value = (value - abs_v * mult * maxf(0.0, frame.healingMultiplier) * maxf(0.0, b.rec)) * eh + abs_v * mult * maxf(0.0, frame.healingMultiplier) * maxf(0.0, b.rec)
+			value = (value - abs_v * mult * maxf(0.0, frame.healingMultiplier) * taken) * eh + abs_v * mult * maxf(0.0, frame.healingMultiplier) * taken
 		else:
 			value *= eh
 	# installDamageElementRuntime.healing：治疗被动在浮动与取整之前相乘。
@@ -894,6 +895,11 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 	var rounded := XPower.js_round(minf(0.0, value))
 	if int(item.damage.type) == 3 and value < 0.0 and XTianqiCombat.HEAL_REC_UNIFY and XTianqiCombat.on(_context_save(options)):
 		rounded = minf(-1.0, rounded)
+	if value < 0.0:
+		# T1034：装备「每次主动治疗 +N」，浮动与取整之后加（西游档恒 0）。开刃·书是施法者的加成，后面整笔乘，这里先除掉
+		var flat := XTianqiCombat.flat_heal(item, a, _context_save(options)) * taken
+		rounded -= floorf(flat + 1e-9) / XTusu.book_rate()
+		value -= flat / XTusu.book_rate()
 	return {"value": rounded, "settled": value, "critical": false, "breakdown": {"base": base, "elementMultiplier": mult}}  # Math.round
 
 

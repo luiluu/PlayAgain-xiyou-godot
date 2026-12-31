@@ -245,7 +245,7 @@ func _damage() -> void:
 	_wear(t, [_x("heal_received")])
 	_fresh(lg)
 	var heal := {"id": 99998, "scope": 7, "damage": {"type": 3, "elementId": 0, "critical": false, "variance": 0, "formula": "1"}, "effects": []}
-	_check("heal_mult", _near(_op(XTianqiAffixBattle.damage_ops(heal, a, t), "healingMultiplier"), 1.08 * 1.08))
+	_check("heal_mult", _near(_op(XTianqiAffixBattle.damage_ops(heal, a, t), "healingMultiplier"), 1.08) and _near(_op(XTianqiAffixBattle.damage_ops(heal, a, t), "healingTaken"), 1.08))
 	lg.end_battle(0)
 
 

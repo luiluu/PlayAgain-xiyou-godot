@@ -236,7 +236,7 @@ func _split() -> void:
 	var part := XTianqiBase.skill_abs_part(sk, e, e2)
 	var eh := XTianqiNoX6.enemy_heal(sk, e, e2)
 	var opt := {"rawValue": raw, "variance": false}
-	var frame := {"healingMultiplier": 1.0}
+	var frame := {"healingMultiplier": 1.0, "healingTaken": 1.0}
 	var full: float = XDamage._healing(sk, e, e2, opt, lg.vars(), frame).settled
 	var probe: Dictionary = sk.duplicate(true)
 	probe.damage.formula = "b.mhp"  # enemy_heal 见 mhp 不缩：量出 1 点回复的倍率（元素、rec）

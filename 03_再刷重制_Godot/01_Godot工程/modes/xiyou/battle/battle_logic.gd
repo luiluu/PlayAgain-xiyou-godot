@@ -4753,6 +4753,8 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				v1 += XTianqiSkillPeak.revive_add(u, r.skill)  # T884：复活招 11～13 级
 			var base := t.mhp * v1 + v2
 			var v := base * t.rec * (u.pha if is_item(r.skill) else 1.0) * XTianqiSkillPeak.heal_mult(u, r.skill)
+			if base > 0.0 and float(r.get("hp", 0.0)) >= 0.0:  # T1034：装备「每次主动治疗 +N」，这一下公式或前一个效果已经回过血就不再加
+				v += XTianqiCombat.flat_heal(r.skill, u, state) * t.rec
 			# 效果 22 先去阵亡时，目标已经算活着。用本次命中实际移除的状态区分固定复活与治疗。
 			if v > 0.0 and t.is_alive() and not _action_resources.result(t).removedStates.has(DEATH_STATE):
 				v *= XTianqiHorsemen.heal_mult(self, t)
