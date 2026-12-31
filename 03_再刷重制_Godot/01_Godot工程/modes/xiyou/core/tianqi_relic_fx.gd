@@ -865,7 +865,7 @@ static func ai_big(a, rec: Dictionary) -> bool:
 
 ## 不占行动、先放了再出手的招 free：放完之后自己最好的那一手能打几分（score 按换过的样子给一招打分）。不归这里管的返回 0
 static func ai_free(logic, u, free: Dictionary, score: Callable) -> float:
-	if int(free.get("id", 0)) != SHIFT or not ai_on(logic) or not worn(u, 82) or not u.skill_ids.has(SEASONS[0]):
+	if int(free.get("id", 0)) != SHIFT or not ai_on(logic) or not worn(u, 82) or not u.skills().any(func(s): return int(s.id) == SEASONS[0]):  # 按等级给的招不在 skill_ids 里
 		return 0.0
 	var f := fx(logic)
 	var was = f.get("season")

@@ -105,7 +105,7 @@ func _a96() -> void:
 	WHO[96] = 4558
 	# 逐浪：没开泳池会开，开着不重复；补之前从不主动放
 	for troop in [2, BOSS_TROOP]:
-		var lg := _fight(96, "on", [8150, 8152], troop)
+		var lg := _fight(96, "on", [], troop)
 		var u = lg.state.actor(96)
 		var out := []
 		for step in ["dry", "old", "pool"]:
@@ -210,13 +210,14 @@ func _a149() -> void:
 
 ## 移时：借各层守层者的弱抗表，下一季更克的才换，更不克的不换；换完接着放换过的那一招
 func _a82() -> void:
-	var lg := _fight(82, "on", [4938])
+	var lg := _fight(82, "on")
 	var u = lg.state.actor(82)
 	var e = lg.enemies[0]
 	for o in lg.enemies.slice(1):
 		o.hp = 0.0
 		o.add_state(1)
-	var seen := {"up": 0, "down": 0}
+	_check("82_by_level", not u.skill_ids.has(4938) and u.skills().any(func(s): return int(s.id) == 4938))  # 实战里这招是按等级给的，专项不手动学
+	var seen := {"up": 0, "down": 0, "full_hp": []}
 	var bad := []
 	for hp in [1.0, 0.7, 0.4, 0.2]:
 		for f in range(1, 34):
@@ -236,6 +237,8 @@ func _a82() -> void:
 				continue
 			if r[1] > r[0]:
 				seen.up += 1
+				if hp == 1.0:
+					seen.full_hp.append(f)
 				lg.act(u, pick.skill, pick.target)
 				var again := int(XSmartAI.choose(lg, u, false, false).get("skill", {}).get("id", 0))
 				if id != 11715 or again != 4938 or int(lg.change_to(u, _sk(4938)).id) != next:
@@ -247,7 +250,7 @@ func _a82() -> void:
 	_check("82_shift", bad.is_empty() and seen.up > 5 and seen.down > 5, [seen, bad.slice(0, 6)])
 	e.spar_floor = 0
 	for m in ["bare", "off"]:
-		var l2 := _fight(82, m, [4938])
+		var l2 := _fight(82, m)
 		_check("82_%s" % m, int(XSmartAI.choose(l2, l2.state.actor(82), false, false).get("skill", {}).get("id", 0)) != 11715)
 	# 估的是真放出去的那一季，问一遍不留痕迹
 	var had = Fx.fx(lg).get("season")
@@ -267,7 +270,7 @@ func _a0() -> void:
 	_check("switch", Fx.ai_casts(lg, u, _sk(5576), lg.enemies[0], lg.enemies, func(_r): return 4.0).is_empty() and Fx.ai_book(lg, u).is_empty() and Fx.ai_free(lg, u, _sk(11715), func(_r): return 1.0) == 0.0)
 	Fx.AI = true
 	# 看血量换招的估真放出去的那一招，不动随机；有随机条件的原样
-	var l2 := _fight(82, "bare", [4938])
+	var l2 := _fight(82, "bare")
 	var a = l2.state.actor(82)
 	a.hp = a.mhp * 0.2
 	_check("change_fixed", int(l2.change_to_fixed(a, _sk(4938)).id) == 4941 and int(XSmartAI.new(l2, a).valued(_sk(4938), false).id) == 4941)
