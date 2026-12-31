@@ -614,3 +614,54 @@ static func crit_after_cev(rate: float, u, skill: Dictionary, dt) -> float:
 	if SUBTRACTIVE_CEV and dt is XEnemy:
 		return maxf(rate - cev, 0.0) if rate > 0.0 else 0.0  # 攻击方这一项 ≤0 时按 0 算、不再减（installCritFloor 口径，同乘法 0×任何数＝0）：封顶关着时负暴击闪避也不负负得正（r2 P3-1）
 	return maxf(rate, 0.0) * (1.0 - cev)
+
+
+# ---- 附加状态、能力下降几率里的幸运（T1020）----
+
+## 开关：true＝启封里给自己人、自己挂的不看幸运；敌我互挂的，写「必定」或 100% 的不看幸运（只看抗性、免疫、首领减半），写明几率的按「标准幸运」比。
+## false＝照原版 1＋幸运差×0.001：20 层起首领幸运几千到上千万，我方减益全归零，敌人的减益乘上几百倍。西游档一律原版
+static var DEBUFF_LUCK := true
+
+
+static func debuff_luck_on(logic) -> bool:
+	return DEBUFF_LUCK and on(logic.state)
+
+
+## 启封里敌我互挂
+static func foe_debuff(logic, u, t) -> bool:
+	return (u is XActor) != (t is XActor) and debuff_luck_on(logic)
+
+
+## 写明几率的倍数＝1＋(出手方−目标)÷标准幸运×swing，限在 1±swing。敌人的幸运一律当成这一层的标准幸运，不读面板
+static func debuff_luck(logic, u, t, certain: bool) -> float:
+	if certain or (u is XActor) == (t is XActor):
+		return 1.0
+	var std := std_luck(logic)
+	var swing := float(_debuff_luck_rule().get("swing_pct", 25)) / 100.0
+	var ul: float = u.luk if u is XActor else std
+	var tl: float = t.luk if t is XActor else std
+	return clampf(1.0 + (ul - tl) / std * swing, 1.0 - swing, 1.0 + swing)
+
+
+static func _debuff_luck_rule() -> Dictionary:
+	return XTianqiBalance.data().get("combat_rules", {}).get("debuff_luck", {})
+
+
+## 这一场所在层的标准角色幸运：表里只量了几层，中间按直线连，两头取端点。每场算一次
+static func std_luck(logic) -> float:
+	if logic.has_meta("tq_std_luck") and int(logic.get_meta("tq_std_luck")[0]) == int(logic.troop_id):
+		return float(logic.get_meta("tq_std_luck")[1])
+	var f := int(XTianqiEnemyLine.floor_info(logic, logic.state).floor)
+	var v := std_luck_at(f)
+	logic.set_meta("tq_std_luck", [int(logic.troop_id), v])
+	return v
+
+
+static func std_luck_at(f: int) -> float:
+	var rows: Array = _debuff_luck_rule().get("std", [])
+	var prev: Array = rows[0]
+	for r in rows:
+		if f <= int(r[0]):
+			return float(r[1]) if int(r[0]) == int(prev[0]) else lerpf(float(prev[1]), float(r[1]), float(f - int(prev[0])) / float(int(r[0]) - int(prev[0])))
+		prev = r
+	return float(prev[1])

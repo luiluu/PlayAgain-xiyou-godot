@@ -313,10 +313,10 @@ static func _zhanchen(logic, c: Dictionary, u, t) -> void:
 	var turns := _p(c, "debuff_turns")
 	if t.buffs[pid] < 0:
 		# 已是弱化：只刷新回合，不往下压（上限 −1 级）；刷新也照常吃减益有效度、幸运差（T318 P3，同 add_debuff_effect 的掷法）
-		if logic._float("add_debuff") < t.debuff_rate(pid) * XBattleLogic._luk_rate(u, t):
+		if logic._float("add_debuff") < t.debuff_rate(pid) * logic._luk_rate(u, t):
 			t.buff_turns[pid] = maxi(t.buff_turns[pid], turns)
 		return
-	logic.add_debuff_effect(u, t, pid, turns)  # 照常吃减益有效度、幸运差
+	logic.add_debuff_effect(u, t, pid, turns, {}, false)  # 照常吃减益有效度、幸运差（写明几率的那一种，T1020）
 
 
 static func _tougu(logic, c: Dictionary, t, hp_before: float) -> void:

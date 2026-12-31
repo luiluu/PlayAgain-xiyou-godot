@@ -4673,9 +4673,10 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				# 指定状态（YEP_BattleEngineCore itemEffectAddNormalState）对必中（hitType 0）的技能／物品不乘状态有效度与幸运差
 				var chance := v1
 				if sid == 0:
-					chance *= state_rate(t, id) * by.attack_states_rate(id) * _luk_rate(u, t)
-				elif int(r.skill.get("hitType", 0)) != 0:
-					chance *= state_rate(t, id) * _luk_rate(u, t)
+					var atk_rate := by.attack_states_rate(id)
+					chance *= state_rate(t, id) * atk_rate * _luk_rate(u, t, v1 * atk_rate >= 1.0)
+				elif int(r.skill.get("hitType", 0)) != 0 or XTianqiCombat.foe_debuff(self, u, t):  # 启封（T1020）：对面挂的状态，必中的招也看目标抗性
+					chance *= state_rate(t, id) * _luk_rate(u, t, v1 >= 1.0)
 				if sid != 0 and v1 < 1.0 and chance > 0.0 and not is_item(r.skill):
 					chance *= XTianqiElementEffects.old_state_through(self, u, t, r.skill, id, r.get("best_row", {}))  # 启封（T891）：写明几率的旧状态看该系抗性；写必定的不动
 				var base_chance := chance
@@ -4827,8 +4828,9 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 
 
 ## Game_Action.itemEffectAddDebuff：减益有效度 × 幸运差掷一次，中了才加减益
-func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}) -> bool:
-	var base_rate := t.debuff_rate(pid) * _luk_rate(u, t) * XTianqiBrandRealm.debuff_rate(t) * XTianqiOrbSets.debuff_rate(t)  # 天启篇不染境底（T514）＋T764 曜岳异常抗性
+## certain：没写几率的（效果 32 都是）启封里不看幸运；自己先掷过几率的（心魔特点战颤）传 false
+func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}, certain := true) -> bool:
+	var base_rate := t.debuff_rate(pid) * _luk_rate(u, t, certain) * XTianqiBrandRealm.debuff_rate(t) * XTianqiOrbSets.debuff_rate(t)  # 天启篇不染境底（T514）＋T764 曜岳异常抗性
 	var rate := base_rate
 	var rw_add := 0.0
 	if u is XActor and t is XEnemy and base_rate > 0.0 and not item.is_empty():
@@ -4852,8 +4854,11 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 	return true
 
 
-## Game_Action.lukEffectRate：1 + (行动者幸运 − 目标幸运) × 0.001，不低于 0
-static func _luk_rate(u: XBattler, t: XBattler) -> float:
+## Game_Action.lukEffectRate：1 + (行动者幸运 − 目标幸运) × 0.001，不低于 0。启封走 XTianqiCombat.debuff_luck（T1020）；
+## certain＝写「必定」或几率 100%
+func _luk_rate(u: XBattler, t: XBattler, certain := false) -> float:
+	if XTianqiCombat.debuff_luck_on(self):
+		return XTianqiCombat.debuff_luck(self, u, t, certain)
 	return maxf(1.0 + (u.luk - t.luk) * 0.001, 0.0)
 
 

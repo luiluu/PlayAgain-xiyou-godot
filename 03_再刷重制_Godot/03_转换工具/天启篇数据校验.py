@@ -4589,6 +4589,15 @@ def combat_rules_phase4_rules(table: dict) -> list:
     cap = cr.get('boss_neg_hrg_cap_pct')
     if cap is not None and (not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= 100):
         bad.append('combat_rules.boss_neg_hrg_cap_pct 要是 1～100 的整数百分比：%r' % (cap,))
+    dl = cr.get('debuff_luck')  # T1020
+    num = lambda v: isinstance(v, int) and not isinstance(v, bool)
+    if not isinstance(dl, dict) or not num(dl.get('swing_pct')) or not 0 <= dl['swing_pct'] <= 100:
+        bad.append('combat_rules.debuff_luck.swing_pct 要是 0～100 的整数百分比：%r' % (dl,))
+    else:
+        std = dl.get('std')
+        if (not isinstance(std, list) or not std or not all(isinstance(r, list) and len(r) == 2 and num(r[0]) and num(r[1]) and r[1] > 0 for r in std)
+                or [r[0] for r in std] != sorted({r[0] for r in std})):
+            bad.append('combat_rules.debuff_luck.std 要是 [[层, 幸运], …]，层从小到大不重复、幸运是正整数：%r' % (std,))
     if 'boss_neg_hrg_cap_extdot_states' in cr:  # T944：不再点名，由 XExtDot.life_share 从换算表和公式认
         bad.append('combat_rules.boss_neg_hrg_cap_extdot_states 已停用（T944），删掉这一行')
     return bad
