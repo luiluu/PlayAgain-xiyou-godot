@@ -736,6 +736,7 @@ func _elements() -> void:
 		[r11, r12, r13, r15])
 
 	# 3) 开关关闭回退：不带元素、不乘抗性、不乘 elem_calib_pct
+	XState.current = lg_ds.state  # 层数按当前存档取（T1031：结算认战斗自己的存档，期望值也要用同一份）
 	XTianqiHorsemen.SKILL_ELEMENTS = false
 	var sk_off: Dictionary = XTianqiHorsemen._death_shadow_pick(lg_ds, XTianqiHorsemen.fight(lg_ds))[0]
 	var v_off := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)

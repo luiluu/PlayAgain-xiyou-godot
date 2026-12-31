@@ -19,7 +19,7 @@ func _run() -> void:
 	var failed := results.filter(func(r): return not r.passed)
 	for r in failed:
 		print("FAIL ", r.name, " ", r.detail)
-	print("T1031 专项 %d/%d" % [results.size() - failed.size(), results.size()])
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t1031_knight_hit", "passed": results.size() - failed.size(), "total": results.size()}))
 	get_tree().quit(0 if failed.is_empty() else 1)
 
 
@@ -230,7 +230,7 @@ func _marks() -> void:
 	x.end_battle(0)
 
 
-## 全知全能（2747）：同一招第二次免疫，换一招照打；暴击只乘一次 1.5
+## 全知全能（2747）：记住的那招（状态 2748 自然消失时记）下回合免疫，换一招照打；暴击只乘一次 1.5
 func _same_move() -> void:
 	var lg := _knight("war")
 	var kn = XTianqiHorsemen.fight(lg).knight
@@ -244,8 +244,10 @@ func _same_move() -> void:
 	_with(t, 2747, true)
 	var hits := []
 	for kind in ["bash", "bash", "crackle"]:
+		if hits.size() == 1:
+			lg.state.set_variable(1565, lg.state.variable(1566))
 		hits.append(float(XTianqiHorsemen._strike(lg, kn, t, _skill(false, 0, kind), 3000.0, false).state_value))
-	_check("same_move", hits[0] > 0.0 and hits[2] > 0.0, hits)
+	_check("same_move", hits[0] > 0.0 and hits[1] == 0.0 and hits[2] > 0.0, hits)
 	print("全知全能 同招、同招、换招：", hits)
 	lg.end_battle(0)
 
@@ -263,7 +265,7 @@ func _real_turns() -> void:
 				a.param_refresh()
 				a.recover_all()
 				_with(a, 1828, true)
-				_trait(a, 6, 0.5)
+				_trait(a, 6, 0.9)
 				_trait(a, 5, 0.5)
 			lg.turn = 0
 			var kinds := {}

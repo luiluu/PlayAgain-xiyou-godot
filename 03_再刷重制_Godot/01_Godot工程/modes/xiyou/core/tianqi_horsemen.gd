@@ -1498,9 +1498,10 @@ static func _hit(logic, u, t, skill: Dictionary, base: float, critical: bool) ->
 ## 结算用的那份招：命中类型照招式写物理／魔法（原来的 0 会让受击脚本认不出物理、魔法），
 ## 号用每招各自的负数（「全知全能」按招式号认同一招，全是 0 会把骑士所有招当成一招）
 static func cast_of(skill: Dictionary) -> Dictionary:
-	var cast := skill.duplicate()
+	var cast := skill.duplicate() if SKILL_ELEMENTS else _with_element(skill, 0)
 	cast["hitType"] = 2 if bool(skill.get("magical", false)) else 1
-	cast["id"] = -1 - SKILL_PERMIT.keys().find(str(skill.get("tianqi_horseman", "")))
+	var i := SKILL_PERMIT.keys().find(str(skill.get("tianqi_horseman", "")))
+	cast["id"] = -1 - (i if i >= 0 else SKILL_PERMIT.size())  # 不能是 0：0 是好几处「没有招」的默认值
 	return cast
 
 
