@@ -603,9 +603,9 @@ func _t938_review_fixes(_s: XState) -> void:
 	# T943：W:1063 普攻换成 884，必挂暗影印记，数值要上卡
 	var w1063: String = flat_txt.call("weapon", 1063)
 	_check("T943 暗影之击卡面写出暗影印记的承伤", w1063.contains("「暗影印记」：黑暗承伤 +20%，整场战斗"), w1063)
-	# P2-12＋T955：W:466 名刀 饮血按启封实际吸血倍率写 450%，并标每段回复上限
+	# P2-12＋T955＋T1024：W:466 名刀 饮血只写吸血（实回多少随怪的折血倍数变），并标每段回复上限
 	var w466: String = flat_txt.call("weapon", 466)
-	_check("T938 P2-12 名刀饮血普攻吸血按启封实算 450%", w466.contains("吸取造成伤害的 450% 生命，每段回复上限为最大生命 10%（与词条吸血共用上限）") and w466.count("回复上限") == 1 and not w466.contains("30%"), w466)
+	_check("T938 P2-12 名刀饮血普攻吸血不写百分比", w466.contains("吸血，每段最多回复最大生命 10%（与词条吸血共用上限）") and w466.count("最多回复") == 1 and w466.count("吸血") == 2 and not w466.contains("吸取造成伤害"), w466)
 	# P3-7＋T944：凡真受首领每回合 5% 封顶的敌方持续扣血均统一写「（对首领每回合上限 5%）」，不叠两遍、不留旧句「首领最多」；自身扣血不误加（A:4328 敌我全体合为单行并保留封顶注记）
 	var bad_37 := []
 	for pair in [
@@ -650,7 +650,13 @@ func _t938_review_fixes(_s: XState) -> void:
 	_check("T938 P3-8 我方状态元素承伤相加 +30%", w1843_38.contains("自然承伤 +30%") and not w1843_38.contains("32.25%") and w4002_38.contains("自然承伤 +30%") and not w4002_38.contains("32.25%"), [w1843_38, w4002_38])
 	# P3-9：W:4002 目标附加「天之帝王」超敌方暴击上限改写「暴击率提高到上限」（对照组 A:4329 50% 不超保留）
 	var a4329_39: String = flat_txt.call("armor", 4329)
-	_check("T938 P3-9 敌方超暴击上限写提高到上限、未超保留", w4002_38.contains("目标附加「天之帝王」\u3000暴击率提高到上限，3 回合") and not w4002_38.contains("+150%") and a4329_39.contains("暴击率 +50%"), [w4002_38, a4329_39])
+	# T1023 起极光剑一的天之帝王挂自己；这条考的是「挂给敌人超上限」的写法，关掉开关取旧数据当样例
+	XTianqiBase.TUNE_T1023 = false
+	XTianqiSkills.reload_table()
+	var w4002_foe: String = flat_txt.call("weapon", 4002)
+	XTianqiBase.TUNE_T1023 = true
+	XTianqiSkills.reload_table()
+	_check("T938 P3-9 敌方超暴击上限写提高到上限、未超保留", w4002_foe.contains("目标附加「天之帝王」\u3000暴击率提高到上限，3 回合") and not w4002_foe.contains("+150%") and w4002_38.contains("自身附加「天之帝王」\u3000暴击率 +150%") and a4329_39.contains("暴击率 +50%"), [w4002_foe, w4002_38, a4329_39])
 	# P3-10：W:1238、A:4105 极度冰寒补写「吸血 ×0.6」
 	var w1238_310: String = flat_txt.call("weapon", 1238)
 	var a4105_310: String = flat_txt.call("armor", 4105)

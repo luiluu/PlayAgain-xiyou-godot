@@ -43,7 +43,7 @@ def whole(pk, avg=1.0, high=1.0, sid=1):
 def split(won=True, can=10, on=6):
     side = lambda n, i, e: {'n': n, 'i': i, 'e': e, 's': 0, 'o': 0, 'g': 0, 'bal': 0}
     return {'foe': side(6000000, 0, 1344000), 'ours': side(300000, 100000, 0), 'kills': [[9, 80, '168', 3333, '0:532', 'n']] if won else [], 'acts': 80,
-            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'on': {'22': on, 'b3': 2}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'luck': 0, 'gone': 1, 'out': 1, 'dead': 0}},
+            'boss': {'0:532': {'can': can, 'act': can - 1, 'lost': 1, 'on': {'22': on, 'b3': 2}}}, 'put': {'22': {'add': 2, 'again': 3, 'immune': 1, 'miss': 0, 'gone': 1, 'out': 1, 'dead': 0}},
             'seal': {'168': {'turns': 9, 'stuck': 2, 'down': 0, 'mute': 1, 'self': 0}}}
 
 

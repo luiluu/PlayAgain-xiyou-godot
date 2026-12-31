@@ -116,7 +116,10 @@ static func trait_text(state: Dictionary) -> String:
 	return "，".join(out)
 
 
+## 启封按统一分类（XSideStatus.debuff_tab，T1020 返修 1），和界面页签同一个答案；西游档照下面的原版规则
 static func kind_of(state: Dictionary) -> String:
+	if XSideStatus.unified():
+		return "Debuff" if XSideStatus.debuff_tab(state) else "Buff"
 	var note := str(state.get("note", ""))
 	var type := _regex("(?i)<BuffType:\\s*([^>]+)>").search(note)
 	if type:
@@ -145,7 +148,7 @@ static var PANEL_TIANQI_KIND := true
 
 
 static func panel_kind(state: Dictionary) -> String:
-	if PANEL_TIANQI_KIND and str(state.get("tianqiKind", "")) == "异常":
+	if PANEL_TIANQI_KIND and not XSideStatus.unified() and str(state.get("tianqiKind", "")) == "异常":  # 统一分类后 kind_of 已含这条（T1020 返修 1）
 		return "Debuff"
 	return kind_of(state)
 

@@ -1386,7 +1386,7 @@ REWORK_FIELDS = {
         'hit_type', 'hp_equalize', 'hp_free_with', 'kill_grow', 'kill_tp', 'kind', 'mode', 'mp', 'mp_back', 'mp_drain', 'mp_pct', 'name', 'nanoha',
         'need_var', 'no_recast', 'note_add', 'note_remove', 'note_sub', 'pierce', 'prep', 'repeats', 'scope', 'seg_elements_of', 'self_heal',
         'self_hp_to', 'self_mp', 'self_states', 'self_states_on_hit', 'seq', 'setup_seq', 'shield', 'tags', 'terminal', 'terminal_hits', 'tp',
-        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'var_add', 'variance', 'variants',
+        'tp_act', 'tp_act_with', 'tp_drain', 'tp_gain', 'tp_once', 'var_add', 'variance', 'variants',
     )),
     'states': frozenset((
         'auto', 'battle_end', 'cast_grant', 'dot', 'dot_remove', 'effect_floor_hp_gain', 'effect_nums', 'effects_remove', 'end_down', 'end_on_act',
@@ -1451,7 +1451,7 @@ def skill_rework_rules(table: dict) -> list:
             if row.get('kind') in PASSIVE_KINDS:
                 bad.append('skills/%s tags 只给主动招打（被动、心法、领袖、血脉、光环、进阶、kind 为空的不打）' % sid)
         h = row.get('heal')
-        if h is not None and not all(0 <= float(v) <= 1 for v in h.values()):
+        if h is not None and not all(0 <= float(q) <= 1 for v in h.values() for q in (v.values() if isinstance(v, dict) else [v])):  # mhp_pct_with（T941）是 装备键 → 比例
             bad.append('skills/%s 治疗比例要在 0～1' % sid)
         if 'mp_pct' in row and not 0 < float(row['mp_pct']) <= 100:
             bad.append('skills/%s 魔法比例要在 0～100' % sid)
@@ -1627,7 +1627,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899', 'T935')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871', 'T899', 'T935', 'T941', 'T952', 'T1023', 'T1030')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T941、T952 加写了没生效的；T1023 加卡面对平；T1030 加术式精研；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1828,6 +1828,7 @@ INNATE_CAPS = {'skill': 30.0, 'elem': 30.0, 'harm': 30.0, 'crit': 50.0}
 INNATE_SHARED_ADV = frozenset(('1240', '1241', '1242', '1244'))  # 全员共用进阶线「超越极限 I～IV」，不算单角色自带
 INNATE_REALM_IDS = frozenset(('5707', '5714', '5777', '5778', '8083', '9976', '9982', '10018'))  # XTianqiBase.REALM_IDS 已停用
 INNATE_GEAR_SKILLS = frozenset(('4892',))  # 装备共享来的技能（麒麟啸风甲*御天麒麟），不是角色自带的配表；数照原版 +35%，战斗里由 XTianqiLedger._self_cap 夹到 +30%（T945）。有角色学到它时下面的角色合计照样拦
+INNATE_FOE_COPIES = frozenset(('10506', '10507'))  # 天虎令对手那份招的副本：启封领悟时换回本人的 7497／7500（XTianqiOldSkills.TIANHU_COPY），拿不到
 INNATE_DISABLED_ACTORS = frozenset(('141', '146', '152', '161'))  # CodexDisabledActor 停用角色
 INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4732', 'sk:4733', 'sk:4734')),
@@ -1947,7 +1948,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
     db_states = {str(x['id']): x for x in json.loads((db_dir / 'States.json').read_text(encoding='utf-8')) if x} if has_db else {}
 
     for sid, sp in skills_sr.items():
-        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS:
+        if not str(sid).isdigit() or not isinstance(sp, dict) or str(sid) in INNATE_SHARED_ADV | INNATE_GEAR_SKILLS | INNATE_FOE_COPIES:
             continue
         r = _scan_innate_note(_apply_note_edit(str(db_skills.get(str(sid), {}).get('note', '')), sp))
         if r['harm'] > INNATE_CAPS['harm'] + 1e-6:
@@ -2001,7 +2002,7 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
             if t.get('code') == 43:
                 actor_skills[aid].add(str(t['dataId']))
     for sid, sp in skills_sr.items():
-        if isinstance(sp, dict) and sp.get('actor') is not None:
+        if isinstance(sp, dict) and sp.get('actor') is not None and str(sid) not in INNATE_GEAR_SKILLS:  # actor 只是归属，装备共享招不算他自带
             actor_skills.setdefault(str(sp['actor']), set()).add(str(sid))
 
     for aid, branch in ((x, g) for x in sorted(base_actors, key=int) for g in (INNATE_BRANCHES if x == INNATE_BRANCH_ACTOR else (0,))):
@@ -2225,7 +2226,7 @@ def turns_tick_rules(rework: dict, books: dict, db_states: list) -> list:
     bad = []
     for name, table in (('skill_rework', rework), ('general_books', books)):
         for sid, sp in table.get('states', {}).items():
-            if not str(sid).isdigit() or not isinstance(sp, dict) or int(sp.get('turns', 99)) >= 99:
+            if not str(sid).isdigit() or not isinstance(sp, dict) or int(sp.get('turns', 99)) >= 99 or sp.get('next_strike'):  # next_strike（T952）：下一招用掉，不靠回合倒数
                 continue
             frm = (table.get('new_states', {}).get(str(sid)) or {}).get('from', sid)
             rec = base.get(int(frm))
@@ -3255,7 +3256,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
               isinstance(pov, dict) and all(str(k).isdigit() and isinstance(v, dict) for k, v in pov.items()),
               list(pov)[:5] if isinstance(pov, dict) else type(pov).__name__)
         if isinstance(pov, dict):
-            allow_k = {'desc', 'cost', 'revive', 'attach', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
+            allow_k = {'desc', 'cost', 'revive', 'attach', 'attach_t1021', 'cond', 'detail', 'detail_only', 'no_damage', 'rows'}  # 不许 damage：伤害行一律从实际公式取（T893 返修）
             bad_pov = []
             for k, v in pov.items():
                 if not isinstance(v, dict):
@@ -3269,7 +3270,7 @@ def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, bo
                 if 'rows' in v and not (isinstance(v['rows'], list) and v['rows'] and all(
                         isinstance(r, dict) and set(r) == {'label', 'text'} and len(r['label']) == 2 and r['text'] for r in v['rows'])):
                     bad_pov.append((k, 'rows', '每行要有两字名目和正文'))
-                for lst_k in ('attach', 'cond'):
+                for lst_k in ('attach', 'attach_t1021', 'cond'):
                     for line in v.get(lst_k, []):
                         if not isinstance(line, str) or len(line) > 30:
                             bad_pov.append((k, lst_k, line))
@@ -4593,13 +4594,65 @@ def combat_rules_phase4_rules(table: dict) -> list:
     cap = cr.get('boss_neg_hrg_cap_pct')
     if cap is not None and (not isinstance(cap, int) or isinstance(cap, bool) or not 1 <= cap <= 100):
         bad.append('combat_rules.boss_neg_hrg_cap_pct 要是 1～100 的整数百分比：%r' % (cap,))
+    dl = cr.get('debuff_luck')  # T1020
+    num = lambda v: isinstance(v, int) and not isinstance(v, bool)
+    if not isinstance(dl, dict) or not num(dl.get('swing_pct')) or not 0 <= dl['swing_pct'] <= 100:
+        bad.append('combat_rules.debuff_luck.swing_pct 要是 0～100 的整数百分比：%r' % (dl,))
+    else:
+        std = dl.get('std')
+        if (not isinstance(std, list) or not std or not all(isinstance(r, list) and len(r) == 2 and num(r[0]) and num(r[1]) and r[1] > 0 for r in std)
+                or [r[0] for r in std] != sorted({r[0] for r in std})):
+            bad.append('combat_rules.debuff_luck.std 要是 [[层, 幸运], …]，层从小到大不重复、幸运是正整数：%r' % (std,))
     if 'boss_neg_hrg_cap_extdot_states' in cr:  # T944：不再点名，由 XExtDot.life_share 从换算表和公式认
         bad.append('combat_rules.boss_neg_hrg_cap_extdot_states 已停用（T944），删掉这一行')
     return bad
 
 
+LUCK_BASELINE = PROJECT.parent / '00_设计' / '启封调怪' / '基准线_试算.json'
+
+
+def luck_anchors(baseline: dict) -> list:
+    """T1020 返修 1：基准线表各层 L → 运行时锚点 [[层, 幸运], …]：L 变了的那一层记一次。五档难度的 L 要一致（运行时不分难度）"""
+    out = []
+    for f in sorted(baseline['base'], key=int):
+        ls = {row['L'] for row in baseline['base'][f].values()}
+        if len(ls) != 1:
+            raise ValueError('基准线第 %s 层各难度的 L 不一致：%s' % (f, sorted(ls)))
+        v = ls.pop()
+        if not out or out[-1][1] != v:
+            out.append([int(f), v])
+    return out
+
+
+def debuff_luck_source_rules(table: dict, baseline: dict) -> list:
+    """运行时的标准幸运要和基准线表一致；摆幅锁 25（设计值，要改先改规则）"""
+    dl = table.get('combat_rules', {}).get('debuff_luck', {})
+    bad = []
+    try:
+        want = luck_anchors(baseline)
+    except (KeyError, TypeError, ValueError) as e:
+        return ['基准线表取不出标准幸运：%s' % e]
+    if dl.get('std') != want:
+        bad.append('combat_rules.debuff_luck.std 和 00_设计/启封调怪/基准线_试算.json 不一致，跑「天启篇数据校验.py --sync-luck」同步：现在 %r，应为 %r' % (dl.get('std'), want))
+    if dl.get('swing_pct') != 25:
+        bad.append('combat_rules.debuff_luck.swing_pct 定为 25（倍数 0.75～1.25）：%r' % (dl.get('swing_pct'),))
+    return bad
+
+
+def sync_luck() -> None:
+    """只换 balance_table.json 里 debuff_luck.std 那一段，别的字节不动"""
+    p = PROJECT / 'modes' / 'xiyou' / 'tianqi_data' / 'balance_table.json'
+    text = p.read_text(encoding='utf-8')
+    std = json.dumps(luck_anchors(json.loads(LUCK_BASELINE.read_text(encoding='utf-8'))))
+    new, n = re.subn(r'("debuff_luck": \{.*?"std": )\[\[.*?\]\]', lambda m: m.group(1) + std, text, count=1, flags=re.S)
+    if n != 1:
+        raise SystemExit('balance_table.json 里找不到 debuff_luck.std')
+    p.write_text(new, encoding='utf-8')
+    print('标准幸运%s：%s' % ('没变' if new == text else '已同步', std))
+
+
 def check_combat_rules_phase4(_args) -> bool:
-    return _run_table('balance_table.json', combat_rules_phase4_rules)
+    return _run_table('balance_table.json', lambda t: combat_rules_phase4_rules(t) + debuff_luck_source_rules(t, json.loads(LUCK_BASELINE.read_text(encoding='utf-8'))))
 
 
 def _int_pct(v, lo=-1, hi=100) -> bool:
@@ -9388,7 +9441,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='天启篇数据表校验')
     ap.add_argument('--params', help='设计仓库的 重制设定/数值测算/参数.json；不给就跳过和参数的对照')
     ap.add_argument('--affix-text', help='换一份 affix_text.json 检查（反向验证用）；不给就查工程里那份')
+    ap.add_argument('--sync-luck', action='store_true', help='按基准线表重写 balance_table.json 的标准幸运锚点，然后退出（T1020）')
     args = ap.parse_args(argv)
+    if args.sync_luck:
+        sync_luck()
+        return 0
     ok = True
     for name, fn in CHECKS:
         ok = fn(args) and ok

@@ -1200,6 +1200,8 @@ static func _is_negative_state(id: int) -> bool:
 	var st := XDB.rec("States", id)
 	if st.is_empty():
 		return false
+	if XSideStatus.unified():
+		return XSideStatus.debuff_tab(st)  # T1020 返修 1：启封统一分类
 	if int(st.get("restriction", 0)) >= 1:
 		return true
 	var bt := str(st.get("meta", {}).get("BuffType", "")).strip_edges()
@@ -1298,7 +1300,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		return
 	if t == null or not t.is_alive() or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
-	logic._state_add(t, ST_SPACE_VULN)
+	if XTianqiCombat.foe_lands(logic, u, t, ST_SPACE_VULN):
+		logic._state_add(t, ST_SPACE_VULN)
 
 
 ## 赫耀之翼（18 级被动）：每场 1 次，有龙气时受致命伤害 → 消耗全部龙气，保留 1 点生命，并预约反击攻击者

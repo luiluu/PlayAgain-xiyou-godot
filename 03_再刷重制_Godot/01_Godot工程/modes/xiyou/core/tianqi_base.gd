@@ -82,6 +82,15 @@ static var TUNE_T941 := true
 ## T952：状态上写了效果、实战没生效的接上（tune.T952，叠在最后）：<G_ShuXing> 多空格、没写进标签，重伤 53 禁疗，下一击类（next_strike），说明写错的改对。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T952 := true
+## T1021：朵莉亚、雷加尔、刘备、爽世的接线毛病（tune.T1021，叠在最后；逐浪先开泳池那半在 XTianqiOldSkills）。
+## false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T1021 := true
+## T1023（tune.T1023）：卡面没写还在生效的、和卡面相反的——2184 坐骑、雷降三招删隐藏加成，803 碎情、625 八门金锁、261 怨毒改回卡面写的符号，
+## 极光剑一两个增益改挂自己，地域烙印删开场给敌人的必中，五本血脉换效果，33 条无视抗性旧句换成无视双抗，坐骑卡写出教的招。
+## false＋XTianqiSkills.reload_table() 回退；血脉兑换道具卡的文字在 text_fix/rules.json，不随本开关回退
+static var TUNE_T1023 := true
+## T1030（tune.T1030）：术式精研三本每本让宿傩攻击招伤害 +5%（原版抬的术式威力启封不读），空间斩、次元斩卡面照实际写。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T1030 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
 ## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的
@@ -333,7 +342,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 			changed = true
 		out = buf + out.substr(pos)
 	# D. A、B各×M(%)
-	var re_each := RegEx.create_from_string("(" + _FOLD_NPAT + "(?:、" + _FOLD_NPAT + ")+)各×(\\d+(?:\\.\\d+)?)(%?)")
+	var re_each := RegEx.create_from_string("(" + _FOLD_NPAT + "(?:、" + _FOLD_NPAT + ")+)各\\s*×(\\d+(?:\\.\\d+)?)(%?)")
 	var md_all := re_each.search_all(out)
 	if not md_all.is_empty():
 		var buf := ""
@@ -405,7 +414,7 @@ static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of :=
 		out = buf + out.substr(pos)
 	# G. 独立 属性×M(%)
 	if not changed:
-		var re_s := RegEx.create_from_string("(" + _FOLD_NPAT + ")×(\\d+(?:\\.\\d+)?)(%?)")
+		var re_s := RegEx.create_from_string("(" + _FOLD_NPAT + ")\\s*×(\\d+(?:\\.\\d+)?)(%?)")
 		var ms_all := re_s.search_all(out)
 		if not ms_all.is_empty():
 			var buf := ""

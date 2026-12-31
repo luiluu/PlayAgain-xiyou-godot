@@ -5,7 +5,7 @@ extends RefCounted
 ##   kills      每个倒下只记一行 [回合, 行动序号, 来源, 招号, 倒下的人, 类别 n/i/e/s/o]
 ##   boss       每只敌人：can 本该行动几次（轮到的＋被控得排不进、被剔出的）、act 真出手几次（敌群事件强制出的招也算，顶掉的那一格不重复记）、lost 被控没轮到几次、on {减益: 那几次里有几次在身上}
 ##              覆盖率＝on ÷ can，别拿 put 里的命中次数当覆盖
-##   put        我方往敌人身上挂：add 新挂上、again 刷新、immune 挡掉（抗性、霸体、首领减半规则）、miss 没掷中、luck 运气比对方低 1000 以上几率压成 0、gone 没到期就没了、out 到期、dead 随倒下没了
+##   put        我方往敌人身上挂：add 新挂上、again 刷新、immune 挡掉（抗性、霸体、首领减半规则）、miss 没掷中（技能效果掷的；装备命中时挂的没掷中看不见）、gone 没到期就没了、out 到期、dead 随倒下没了
 ##   seal       每个角色：turns 开始时活着的回合、stuck 整回合没出手的、down 出手前倒下的、mute 出手时有招被封的、self 没出手的回合里自己放招付的控制（T1012 自晕）还在身上的
 ## 从简：即死＝倒下那一下战报里的数字解释不到一半掉血，或单下 ≥1e12（工程里即死固定扣血的写法）；哪天即死也弹正常数字了，再改成在战斗逻辑里打标。
 ## 从简：同一次行动里挂上又没了的减益看不见；要逐次看时在 _state_remove 也挂一笔。
@@ -150,7 +150,7 @@ func _why(b, cls: String) -> String:
 func _put(id, what: String) -> void:
 	var k := str(id)
 	if not put.has(k):
-		put[k] = {"add": 0, "again": 0, "immune": 0, "miss": 0, "luck": 0, "gone": 0, "out": 0, "dead": 0}
+		put[k] = {"add": 0, "again": 0, "immune": 0, "miss": 0, "gone": 0, "out": 0, "dead": 0}
 	put[k][what] += 1
 
 
@@ -278,9 +278,9 @@ func rolled() -> void:
 		print("SPLIT_RATE|t%d|#%d|%d|%s|resist=%s" % [L.turn, seq, id, r, b.traits_set(XBattler.TRAIT_STATE_RESIST).has(id)])
 	var no: bool = r <= 0.0 or b.traits_set(XBattler.TRAIT_STATE_RESIST).has(id)
 	_tried[[b, str(id)]] = true
-	var what := "immune" if no else "luck" if XBattleLogic._luk_rate(_user, b) <= 0.0 else "miss"
+	var what := "immune" if no else "miss"
 	_guess[[b, str(id)]] = what
-	_put(id, what)  # 挂上了由 added 改回来（必中招不看运气）
+	_put(id, what)  # 挂上了由 added 改回来
 
 
 func added(b, id: int, had: bool) -> void:

@@ -677,7 +677,8 @@ static func finish_action(logic, u: XBattler, _skill: Dictionary) -> Array:
 		for t in hit_targets:
 			if t is XBattler and t.is_alive():
 				if logic != null and logic.has_method("_state_add"):
-					logic._state_add(t, ST_SCORCH)
+					if XTianqiCombat.foe_lands(logic, u, t, ST_SCORCH):
+						logic._state_add(t, ST_SCORCH)
 				else:
 					t.add_state(ST_SCORCH)
 

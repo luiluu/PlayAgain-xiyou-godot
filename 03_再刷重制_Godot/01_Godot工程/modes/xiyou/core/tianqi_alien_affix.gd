@@ -198,7 +198,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		return
 	if t.traits_set(XBattler.TRAIT_STATE_RESIST).has(POISON):
 		return
-	if logic._float("tianqi_alien_venom") * 100.0 < minf(100.0, _benefit_value(u, "venom", "chance", 100.0)):
+	if XTianqiCombat.foe_lands(logic, u, t, POISON, minf(1.0, _benefit_value(u, "venom", "chance", 100.0) / 100.0), skill, {}, logic._float("tianqi_alien_venom")):
 		logic._state_add(t, POISON)
 
 

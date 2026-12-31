@@ -84,8 +84,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的；T952：状态上写了没生效的
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941, "T952": XTianqiBase.TUNE_T952}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871", "T899", "T935", "T941", "T952", "T1021", "T1023", "T1030"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强；T899：漏删的旧增益；T941：装备上写了没生效的；T952：状态上写了没生效的；T1021：四个角色的接线毛病；T1023：卡面没写的旧加成；T1030：术式精研
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871, "T899": XTianqiBase.TUNE_T899, "T935": XTianqiBase.TUNE_T935, "T941": XTianqiBase.TUNE_T941, "T952": XTianqiBase.TUNE_T952, "T1021": XTianqiBase.TUNE_T1021, "T1023": XTianqiBase.TUNE_T1023, "T1030": XTianqiBase.TUNE_T1030}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "states", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
@@ -310,6 +310,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 	if sp.has("tp_gain"):
 		r.tpGain = int(sp.tp_gain)
 		note = RegEx.create_from_string("(?i)<TP COST:[^>]*>").sub(note, "", true)
+	if bool(sp.get("tp_once", false)):
+		r.tpOnce = true  # T1021：tpGain 一次出手只回一次（BattleLogic._user_tp_gain）
 	if sp.has("mp_pct"):
 		r.mpCost = 0
 		note = RegEx.create_from_string("(?i)<MP COST:[^>]*>").sub(note, "", true)
@@ -2031,7 +2033,7 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 				if not pd.has(t):
 					pd.append(t)
 					f.pick_done = pd
-					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})):  # T891：看该系抗性
+					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})) and XTianqiCombat.foe_lands(logic, u, t, int(pk.foe)):  # T891：看该系抗性；T1020 返修 1：再看状态抗性、免疫
 						logic.sequence_add_state(t, int(pk.foe))
 			if pk.has("self") and not bool(f.get("pick_self_done", false)):
 				f.pick_self_done = true
@@ -2100,7 +2102,7 @@ static func boss_rule(e, id: int):
 		var need = data().get("actors", {}).get(str(int(u.actor_id)), {}).get("boss_control", "") if u is XActor else ""
 		return "ceil" if need != "" and owns(u, need) else "half"  # 角色行 boss_control：带着这件时控制按向上取整减半（唐三昊天锤：1 回合的也有效）
 	var dot = st.get("dot")
-	if XBossStatus.kind_of(st) == "Debuff" or (dot is Dictionary and not bool(dot.get("healing", false))):  # 持续伤害（卡里的 dot 状态没有减益标记）
+	if (XSideStatus.debuff_tab(st) if XSideStatus.unified() else XBossStatus.kind_of(st) == "Debuff") or (dot is Dictionary and not bool(dot.get("healing", false))):  # 持续伤害（卡里的 dot 状态没有减益标记）
 		return "ceil"
 	return ""
 
@@ -2335,6 +2337,7 @@ static func clear_self_costs(logic) -> void:
 ## 加深层数和「本回合已加重」两个记号进 FIGHT_MARKS，到期、净化、倒下、清状态、开战、战后都清。
 const WOUND_STACK_META := "xtq_wound_stack"
 const WOUND_TURN_META := "xtq_wound_turn"
+const WOUND_FULL_META := "xtq_wound_full"  # 这次挂上实际给了几回合（首领减半后比表里少，T1020 返修 1）；没记的按表
 
 
 static func heal_cut_cfg(id: int) -> Dictionary:
@@ -2365,6 +2368,10 @@ static func heal_cut_on_add(b, id: int, fresh: bool) -> void:
 		turns[id] = turn
 	b.set_meta(WOUND_STACK_META, stacks)
 	b.set_meta(WOUND_TURN_META, turns)
+	if b is XEnemy:
+		var full: Dictionary = b.get_meta(WOUND_FULL_META, {})
+		full[id] = int(b.state_turns.get(id, 1))
+		b.set_meta(WOUND_FULL_META, full)
 	XActor.read_touch()
 
 
@@ -2410,9 +2417,16 @@ static func heal_cut_pct(b, id: int) -> int:
 	var stack := maxi(0, int(stacks.get(id, 0)))
 	var peak := mini(cap, base + stack * step)
 	var max_t := maxi(1, int(XDB.rec("States", id).get("maxTurns", 2)))
+	if b.has_meta(WOUND_FULL_META):
+		max_t = maxi(1, int((b.get_meta(WOUND_FULL_META) as Dictionary).get(id, max_t)))
 	var cur_t := int(b.state_turns.get(id, max_t))
 	var elapsed := maxi(0, max_t - cur_t)
 	return clampi(peak - elapsed * decay, 0, cap)
+
+
+## 这份重伤挂上时就只给了 1 回合（首领减半）：回合末必掉，不会跨回合加深
+static func heal_cut_one_turn(b, id: int) -> bool:
+	return b != null and b.has_meta(WOUND_FULL_META) and int((b.get_meta(WOUND_FULL_META) as Dictionary).get(id, 0)) == 1
 
 
 ## 身上所有 heal_cut 状态的末段受疗乘区（乘在受疗装之后）
@@ -2596,9 +2610,9 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 			var base := int(XDB.rec("States", id).get("maxTurns", 0))
 			if t.is_state_affected(id) and int(t.state_turns.get(id, 0)) == base:
 				t.state_turns[id] = base + int(r.get("turns", 1))
-		if r.has("state") and t.is_alive() and logic._float("tianqi_skill_on_hit") < float(r.get("rate", 0.0)):
+		if r.has("state") and t.is_alive() and XTianqiCombat.foe_lands(logic, u, t, int(r.state), float(r.get("rate", 0.0)), skill, {}, logic._float("tianqi_skill_on_hit")):  # T1020 返修 1：和技能效果同一条判定
 			t.add_state(int(r.state))
-		if r.has("stack") and t.is_alive() and (not r.stack.has("rate") or logic._float("tianqi_skill_on_hit") < float(r.stack.rate)):  # 叠层（曹操霸道真气）：层数记在目标 state_data，封顶 cap（cap_with 专属物提高）；rate 按几率多叠（白晶晶毒吻）
+		if r.has("stack") and t.is_alive() and XTianqiCombat.foe_lands(logic, u, t, int(r.stack.state), float(r.stack.get("rate", 1.0)), skill, {}, logic._float("tianqi_skill_on_hit") if r.stack.has("rate") else -1.0):  # 叠层（曹操霸道真气）：层数记在目标 state_data，封顶 cap（cap_with 专属物提高）；rate 按几率多叠（白晶晶毒吻）
 			var sk: Dictionary = r.stack
 			var cap := int(sk.get("cap", 1))
 			for k in sk.get("cap_with", {}):
@@ -2609,9 +2623,11 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 				t.state_data[key] = 0
 			t.state_data[key] = mini(cap, int(t.state_data.get(key, 0)) + int(sk.get("add", 1)))
 			t.add_state(int(sk.state))
-		if r.has("pick") and t.is_alive() and not (r.pick as Array).is_empty() and logic._float("tianqi_skill_on_hit") < float(r.get("rate", 1.0)):
+		if r.has("pick") and t.is_alive() and not (r.pick as Array).is_empty() and (XTianqiCombat.foe_debuff(logic, u, t) or logic._float("tianqi_skill_on_hit") < float(r.get("rate", 1.0))):
 			var pick: Array = r.pick  # 从几个状态里随机挂一个（晴明尸鬼尽封随机封一项属性）
-			t.add_state(int(pick[mini(pick.size() - 1, int(logic._float("tianqi_skill_on_hit") * pick.size()))]))
+			var got := int(pick[mini(pick.size() - 1, int(logic._float("tianqi_skill_on_hit") * pick.size()))])
+			if not XTianqiCombat.foe_debuff(logic, u, t) or XTianqiCombat.foe_lands(logic, u, t, got, float(r.get("rate", 1.0)), skill):
+				t.add_state(got)
 	if not f.is_empty():
 		f.on_hit_done = done
 
@@ -2874,7 +2890,7 @@ static func _self_heal(u, skill: Dictionary, logic = null) -> void:
 ## - extend_self [{state, turns, need}]：打到目标、自己带着这个状态时多 turns 回合（巨剑术延长酒神，三剑只算主招这一次）
 ## - end_states [{state, need, to}]：放完挂状态，to＝target 挂给打到的目标（复活招要等人站起来才挂得上），不写挂自己
 ## - cast_grow 键：成长次数 +1，同一套 grow 规则（希格雯每 every 次涨 per）
-static func _end_self(u, f: Dictionary) -> void:
+static func _end_self(logic, u, f: Dictionary) -> void:
 	var sp := spec(int(f.skill.get("id", 0)))
 	for id in sp.get("consume_self", []):
 		if u.is_state_affected(int(id)):
@@ -2888,7 +2904,7 @@ static func _end_self(u, f: Dictionary) -> void:
 		if r.has("need") and not owns(u, r.need):
 			continue
 		for t in (f.targets if str(r.get("to", "")) == "target" else [u]):
-			if t.is_alive():
+			if t.is_alive() and XTianqiCombat.foe_lands(logic, u, t, int(r.state)):  # 挂给打到的敌人时看抗性、免疫（T1020 返修 1）；自己和队友照挂
 				t.add_state(int(r.state))
 	if sp.has("cast_grow") and u is XActor:
 		_grow_add(u, str(sp.cast_grow))
@@ -3001,7 +3017,7 @@ static func _foe_states(logic, u, skill: Dictionary) -> void:
 		return
 	for r in spec(int(skill.get("id", 0))).get("foe_states", []):
 		for e in logic.alive(logic.enemies):
-			if logic._float("tianqi_skill_on_hit") < float(r.get("rate", 1.0)):
+			if XTianqiCombat.foe_lands(logic, u, e, int(r.state), float(r.get("rate", 1.0)), skill, {}, logic._float("tianqi_skill_on_hit")):  # T1020 返修 1
 				e.add_state(int(r.state))
 
 
@@ -3186,7 +3202,7 @@ static func end_action(logic, u, skill) -> Array:
 			XTianqiWeakB1C.note_drain(logic, u, f.skill, float(u.tp))  # 弱者专属词条 天蓬「天蓬神力」（T857）：耗掉的 TP 一半存成余气
 			u.tp = 0.0  # 技能行 tp_drain：放完耗光 TP（天蓬神霄净世诀）
 		_consume(logic, u, f)
-		_end_self(u, f)
+		_end_self(logic, u, f)
 		_charge(logic, u, f)
 		_ally_state(logic, u, f.skill)
 		_foe_drain(logic, u, f.skill)
@@ -3389,7 +3405,7 @@ static func _deals_damage(logic, skill) -> bool:
 ## 本场标记（牛马之魂反击后加成）：开战（start_turns）和战斗结束（XBattleLogic.end_battle）清
 const MARKS := ["xtq_cnext", "xtq_cnext_on", "xtq_cnext_turn"]
 ## 只在开战、战斗结束清的（换下换上不清）：重伤加深层数与本回合已加重记号、挂状态流水号
-const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, PUT_META]
+const FIGHT_MARKS := [WOUND_STACK_META, WOUND_TURN_META, WOUND_FULL_META, PUT_META]
 
 
 ## 开战（XBattleLogic._start_battle_effects）和战斗结束：全队（含助力位、替补）和敌人一起清

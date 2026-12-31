@@ -477,6 +477,8 @@ static func finish(logic, u, id: int) -> Array:
 			enter_airborne(logic, u)
 			var n := 0
 			for e in logic.alive(logic.enemies):
+				if not XTianqiCombat.foe_lands(logic, u, e, ST_SCORCH):
+					continue
 				_scorch[e.get_instance_id()] = u.get_instance_id()
 				logic._state_add(e, ST_SCORCH)
 				n += 1
