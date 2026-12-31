@@ -89,6 +89,13 @@ static func chosen(ai: XSmartAI, skill) -> void:
 			w.uses_tp = ai.pool.any(func(s): return _tp(ai, s) > 0.0)
 		if w.uses_tp:
 			w.net += _gain(ai, skill) - _tp(ai, skill)
+			var book := XTianqiRelicFx.ai_book(ai.logic, ai.actor)
+			if not book.is_empty():  # T1037：法宝这一动会多回的也算「该有的」，不然下回合又当成行动外的进账，算两遍
+				w.net += XTianqiRelicFx.ai_step(book[0], book[1], _act_row(ai, skill))[2]
+
+
+static func _act_row(ai: XSmartAI, rec: Dictionary) -> Dictionary:
+	return {"id": int(rec.id), "c": XTianqiRelicFx.ai_full_tp(ai.logic, ai.actor, rec), "deal": _hurts(ai, rec), "atk": ai.actor.is_attack(rec), "big": XTianqiRelicFx.ai_big(ai.actor, rec)}
 
 
 static func _recent(ai: XSmartAI, key: String) -> float:
@@ -245,7 +252,7 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 		if not opts.has(o) and not opts.any(func(k): return k.d >= o.d and k.c <= o.c and k.g >= o.g and k.cd <= o.cd and k.turns <= o.turns):
 			opts.append(o)
 	var cds := opts.map(func(o): return o.cd)
-	var acts := [] if book.is_empty() else opts.map(func(o): return {"id": o.id, "c": XTianqiRelicFx.ai_full_tp(ai.logic, a, o.rec), "deal": true, "atk": a.is_attack(o.rec), "big": XTianqiRelicFx.ai_big(a, o.rec)})
+	var acts := [] if book.is_empty() else opts.map(func(o): return _act_row(ai, o.rec))
 	var env := {"opts": opts, "cap": float(a.max_tp()), "leak": leak, "memo": {}, "kind": book[0] if not book.is_empty() else "", "acts": acts}
 	var first := {}
 	var top := 0.0

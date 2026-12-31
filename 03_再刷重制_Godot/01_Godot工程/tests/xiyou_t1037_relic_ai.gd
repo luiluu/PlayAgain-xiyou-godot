@@ -157,6 +157,25 @@ func _a109() -> void:
 	_book("109_chain", 109, [5762, 5763, 5764], [5762, 5762, 5764, 5762, 5762, 5763, 5762, 5762, 1, 5762])
 
 
+	# 连肘多回的 TP 不当成行动外的进账（不然账里算两遍）
+	var lg := _fight(109, "on", [5762, 5763])
+	var u = lg.state.actor(109)
+	for i in 4:
+		lg.turn += 1
+		u.tp = 0.0
+		u.mp = u.mmp
+		var ai := XSmartAI.new(lg, u)
+		ai._choose(false, false)
+		XTianqiAutoPlan.watch(ai)
+		var w: Dictionary = lg.auto_seen[u]
+		w.uses_tp = true
+		w.net = 0.0
+		w.tp = u.tp
+		XTianqiAutoPlan.chosen(ai, _sk(5762))
+		lg.act(u, _sk(5762), lg.enemies[0])
+		_check("109_no_double_%d" % i, is_equal_approx(w.net, u.tp), [w.net, u.tp])
+
+
 func _a122() -> void:
 	_book("122_free", 122, [6021, 6022, 6023, 6024, 6025, 6026, 6027], [6022, 6023, 6022, 6023, 6024, 1, 6022, 6025, 6025, 6023, 6024, 6027, 6022])
 	# 免费只免一次：账里免掉这一招，往后照付
