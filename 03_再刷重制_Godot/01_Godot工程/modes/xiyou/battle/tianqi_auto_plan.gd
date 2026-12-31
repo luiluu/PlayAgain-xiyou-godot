@@ -32,7 +32,7 @@ static func pick(ai: XSmartAI, best: Dictionary) -> Dictionary:
 	var a: XActor = ai.actor
 	if str(XTianqiBase.line_data().get("actors", {}).get(str(int(a.actor_id)), {}).get("role", "")) in ["坦克", "辅助"]:
 		return {}
-	if ai.context.friends.any(func(t): return t.is_dead() or (t.hp + ai.shield_points(t)) / maxf(1.0, t.mhp) < WOUNDED):
+	if float(ai.context.worst) < WOUNDED:
 		return {}
 	var now := _est(ai, skill, foes)
 	if now <= 0.0 or foes.any(func(t): return ai.expected_damage(a, t, ai.valued(skill, false)) >= t.hp + ai.shield_points(t)):
@@ -82,7 +82,11 @@ static func watch(ai: XSmartAI) -> void:
 ## 选定之后：记下这一动该有的 TP 进出
 static func chosen(ai: XSmartAI, skill) -> void:
 	if ON and XSmartAI.tq_on() and ai.logic.auto_seen.has(ai.actor) and skill is Dictionary and not skill.is_empty() and not XSmartAI.is_item(skill):
-		ai.logic.auto_seen[ai.actor].net += _gain(ai, skill) - _tp(ai, skill)
+		var w: Dictionary = ai.logic.auto_seen[ai.actor]
+		if not w.has("uses_tp"):  # 没有一招耗 TP 的人不用记账
+			w.uses_tp = ai.pool.any(func(s): return _tp(ai, s) > 0.0)
+		if w.uses_tp:
+			w.net += _gain(ai, skill) - _tp(ai, skill)
 
 
 static func _recent(ai: XSmartAI, key: String) -> float:
@@ -196,35 +200,34 @@ static func _plan(ai: XSmartAI, skill: Dictionary, foes: Array, now: float, n: i
 	var leak := _recent(ai, "leak")
 	var atk := XTianqiReid.command_attack(ai.logic, a)
 	var far := mini(WAIT, n - 1)
-	var free := {}  # 净回 TP 最多的
-	var paid := false
-	for o in ready.values():
-		var c := _tp(ai, o.rec)
-		paid = paid or c > 0.0
-		var v := _gain(ai, o.rec) - c
-		if free.is_empty() or v > free.v:
-			free = {"id": int(o.rec.id), "v": v}
-	var net: float = free.v - leak
 	var blood := XBattleLogic.skill_hp_cost(a, skill)
 	var waits := []  # [招, 耗 TP]
 	for s in ai.pool + [atk]:
 		if ready.has(int(s.id)) or not int(s.get("damage", {}).get("type", 0)) in [1, 5] or int(s.get("occasion", 0)) > 1:
 			continue
 		var cd := a.cooldown_left(int(s.id))
-		var c := _tp(ai, s)
-		if cd > far or (cd <= 0 and c <= tp0) or _wait(c, tp0, net) > far:
-			continue
-		waits.append([s, c])
+		if cd <= far and (cd > 0 or _tp(ai, s) > tp0):
+			waits.append([s, _tp(ai, s)])
+	var paid := ready.values().any(func(o): return _tp(ai, o.rec) > 0.0)
+	if waits.is_empty() and (paid or ready.size() < 2):  # 没有要等的招、又有耗 TP 的招（或只有这一招能放）：照原来的选。伤害招都不耗 TP 的人（金狐）没有攒的事，直接比估伤
+		return {}
+	var free := {}  # 净回 TP 最多的
+	for o in ready.values():
+		var v := _gain(ai, o.rec) - _tp(ai, o.rec)
+		if free.is_empty() or v > free.v:
+			free = {"id": int(o.rec.id), "v": v}
+	var net: float = free.v - leak
+	waits = waits.filter(func(w): return _wait(w[1], tp0, net) <= far)
 	waits.sort_custom(func(x, y): return x[1] > y[1])  # 贵的在前；问「TP 够了能不能放」要走一整串条件，问够 MAX_BLOCKED 个就停
 	var asked := waits
 	waits = []
 	for w in asked:
 		if waits.size() < MAX_BLOCKED and _hurts(ai, w[0]) and XBattleLogic.skill_hp_cost(a, w[0]) <= blood and XTianqiSkills.prep_phase(ai.logic, a, w[0]) == "" and _legal_if_full(ai, w[0]):
 			waits.append(w)
-	if waits.is_empty() and paid:  # 没有要等的招、又有耗 TP 的招：照原来的选。伤害招都不耗 TP 的人（金狐）没有攒的事，直接比估伤
+	if waits.is_empty() and (paid or ready.size() < 2):
 		return {}
 	var known := _known(ai, waits.map(func(w): return w[0]), foes, ready, atk)
-	if known.is_empty() and paid:
+	if known.is_empty() and (paid or ready.size() < 2):
 		return {}
 	var all := ready.values().map(func(o): return _row(ai, o.rec, now if int(o.rec.id) == int(skill.id) else _est(ai, o.rec, foes)))
 	all.append_array(known.map(func(w): return _row(ai, w[0], w[1])))

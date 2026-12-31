@@ -1993,8 +1993,10 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	var hold := XTianqiWeakB5A.ai_hold(logic, actor)  # T900：陈手里两份凝神、升龙霸放得出来时，醉拳先不放（会把两份一起用掉）
 	if hold > 0 and candidates.any(func(c): return not c.item and int(c.rec.id) == XTianqiWeakB5A.dragon()):
 		candidates = candidates.filter(func(c): return c.item or int(c.rec.id) != hold)
-	var urgent := friends.any(func(t): return t.is_dead() or (t.hp + shield_points(t)) / maxf(1.0, t.mhp) < 0.25)
-	context = {"friends": friends, "foes": foes, "urgent": urgent, "longFight": false, "damageScale": 0.0}
+	var rates := friends.map(func(t): return 0.0 if t.is_dead() else (t.hp + shield_points(t)) / maxf(1.0, t.mhp))
+	var worst: float = rates.min() if not rates.is_empty() else 1.0  # 血量（含护盾）比例最低的队友，倒下的算 0
+	var urgent := worst < 0.25
+	context = {"friends": friends, "foes": foes, "urgent": urgent, "worst": worst, "longFight": false, "damageScale": 0.0}
 	var scale := 0.0
 	var big_first := eval_core().big_first()
 	for c in candidates:
