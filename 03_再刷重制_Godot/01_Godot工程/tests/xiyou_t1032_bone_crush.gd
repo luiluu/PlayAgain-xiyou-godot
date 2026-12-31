@@ -154,7 +154,7 @@ func _data(s: XState) -> void:
 	var fill := [["armor", 1763], ["armor", 3925], ["armor", 3932], ["armor", 3942], ["armor", 3949], ["armor", 3956], ["armor", 3963], ["armor", 3970], ["armor", 3977], ["armor", 4097],
 		["weapon", 1429], ["weapon", 1683], ["weapon", 1739], ["weapon", 1855], ["weapon", 1893], ["weapon", 1086]]
 	var card := func(x: Array) -> Dictionary: return XTianqiGearCard.build(XGear.template(x[0], x[1]))
-	var num := func(x: Array) -> Array: return card.call(x).nums.map(func(n): return ("%s%s" % [n.num, n.name]).replace("每次主动治疗", "每次治疗"))  # T1034 改的名目，两种都认
+	var num := func(x: Array) -> Array: return card.call(x).nums.map(func(n): return "%s%s" % [n.num, n.name])
 	var text := func(x: Array) -> String: return "\n".join(card.call(x).rows.map(func(r): return str(r.text)))
 	for on in [true, false]:
 		XTianqiBase.TUNE_T1032 = on
