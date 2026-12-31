@@ -698,7 +698,7 @@ static func attack_rows(note: String, actor) -> Array:
 		if _rx("(?i)<HP Life Steal:").search(str(XDB.rec("Skills", sid).get("note", ""))) != null:
 			var steal_txt := "吸血"
 			if XTianqiAffixBattle.WEAPON_STEAL_SKILLS.has(sid):
-				steal_txt += "，每段回复上限为最大生命 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
+				steal_txt += "，每段最多回复最大生命 %s%%（与词条吸血共用上限）" % _n(float(XTianqiAffixTable.affix("lifesteal").get("cap_per_hit_mhp", 10)))
 			out.append({"label": "普攻", "text": steal_txt, "color": XUiSkin.TEXT})
 	for m in _rx("<Weapon Unleash (\\d+)%:\\s*(\\d+)>").search_all(note):
 		if int(m.get_string(1)) >= 100 and _rx("<Replace Attack:\\s*%d>" % int(m.get_string(2))).search(note) != null:
@@ -2264,8 +2264,8 @@ static func parse(obj: Dictionary, lines: Array, own: Dictionary, note: String, 
 				if c.begins_with("专属伤害") and st.keys().any(func(k): return str(k).begins_with("skp:")):
 					_note("row", c)   # 已经写成「+n%「某招」伤害」
 					continue
-				if has_steal and _rx("吸取.*生命|回复上限为最大生命").search(c) != null:
-					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 按启封实算倍率另写
+				if has_steal and _rx("^吸血$|吸取.*生命|最多回复最大生命|回复上限为最大生命").search(c) != null:
+					_note("attack", c)  # P2-12：普攻吸血已由 attack_rows 另写
 					continue
 				if _rx("普通攻击|普攻|合计|每段.*×|^(?:(?:每段|每个目标)?(?:幸运|敏捷|行动速度|物理攻击|魔法攻击|物攻|魔攻|、|取高)+\\s*[×xX*]\\s*\\d+(?:\\.\\d+)?%?[＋+]?)+$|^[^，]{2,6}\\s*[×xX*]\\s*\\d+%?$|每次一段|属性同|^每段(?:物理|魔法)").search(c) == null:
 					keep.append(_clean(c))
@@ -2775,7 +2775,7 @@ static func build(obj: Dictionary, actor = null) -> Dictionary:
 			if int(t.get("code", 0)) == 43:
 				_add_id(taught, int(t.dataId))
 		if not taught.is_empty():
-			kv.append({"label": "习得", "text": "".join(PackedStringArray(taught.map(func(id): return "「%s」" % XDB.rec("Skills", id).name))), "color": XUiSkin.TEXT})
+			kv.append({"label": "习得", "text": "、".join(PackedStringArray(taught.map(func(id): return "「%s」" % XDB.rec("Skills", id).name))), "color": XUiSkin.TEXT})
 	kv = _tidy(kv)
 	for q in kv + suits:
 		if not q.has("state_target"):

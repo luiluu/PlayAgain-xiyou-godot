@@ -106,7 +106,7 @@ func _run() -> void:
 				var iid := int(en[1])
 				if iid >= 1668 and iid <= 1673:
 					fmt_ok = str(p[0]) == "镶嵌部位:灵兽" and str(p[1]) == "镶嵌部位:轻甲"
-				elif iid in [1262, 1263, 1789, 1792, 1795]:  # T1023 血脉道具卡
+				elif iid in [1261, 1262, 1263, 1789, 1792, 1795]:  # T1023 血脉道具卡
 					fmt_ok = str(p[1]).begins_with("\\c[1]效果：") and not str(p[1]).contains("＋")
 				elif iid in [816, 818]:  # T1024 血脉书头颅名
 					fmt_ok = str(p[1]).begins_with("头颅：") and str(p[1]).ends_with("兑换")

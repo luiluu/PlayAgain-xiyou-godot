@@ -567,7 +567,7 @@ static func _fix_price_text(r: Dictionary) -> void:
 	var said: RegEx
 	var to: String
 	if price.get_string(1).to_lower() == "item":
-		said = RegEx.create_from_string("需要\\d+(?=[个张][^\\n<>。，]{0,16}兑换)")
+		said = RegEx.create_from_string("需要\\d+(?=[个张颗枚份本][^\\n<>。，]{0,16}兑换)")
 		to = "需要" + price.get_string(3)
 	elif price.get_string(2) == "206":
 		said = RegEx.create_from_string("需要\\d+个心法(秘籍)?碎片兑换")

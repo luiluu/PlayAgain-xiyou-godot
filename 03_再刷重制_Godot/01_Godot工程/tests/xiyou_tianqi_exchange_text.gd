@@ -13,7 +13,7 @@ func _run() -> void:
 	var kit := Kit.new("xiyou_tianqi_exchange_text")
 	XState.current = Kit.new_game()
 	var price_rx := RegEx.create_from_string("(?i)<(item|variable) (\\d+) Buy Price: (\\d+)>")
-	var said_rx := RegEx.create_from_string("(\\d+)\\s*(?:[个张]|(?=肝帝积分))([^\\n<>。，\\d]{0,24}?)兑换")
+	var said_rx := RegEx.create_from_string("(\\d+)\\s*(?:[个张颗枚份本]|(?=肝帝积分))([^\\n<>。，\\d]{0,24}?)兑换")
 	var checked := 0
 	var bad := []
 	for db in ["Items", "Weapons", "Armors", "Skills"]:

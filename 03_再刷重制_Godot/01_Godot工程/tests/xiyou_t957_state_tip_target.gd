@@ -78,11 +78,15 @@ func _open_detail_hit(det: XSkinGearDetail, sid: int) -> Dictionary:
 	return {"opened": false, "hit": {}, "popup": {}, "all_hits": det.state_hits()}
 
 
+## T1023 起极光剑一的天之帝王挂自己；「挂给敌人」的样例只在读它那一条时关开关取旧数据
+func _old_data(old: bool) -> void:
+	if XTianqiBase.TUNE_T1023 == old:
+		XTianqiBase.TUNE_T1023 = not old
+		XTianqiSkills.reload_table()
+
+
 func _run() -> void:
 	var kit := Kit.new("t957_state_tip_target")
-	# T1023 起极光剑一的天之帝王挂自己；本场考的是「挂给敌人」这类提示，关掉开关取旧数据当样例
-	XTianqiBase.TUNE_T1023 = false
-	XTianqiSkills.reload_table()
 	var s := Kit.new_game()
 	s.map_id = 4
 	var lg := XBattleLogic.new()
@@ -119,8 +123,6 @@ func _run() -> void:
 	_test_xiyou_unchanged()
 
 	host.queue_free()
-	XTianqiBase.TUNE_T1023 = true
-	XTianqiSkills.reload_table()
 	kit.teardown()
 	print('TEST_RESULT={"passed":%d,"total":%d}' % [passed, total])
 	get_tree().quit.call_deferred(0 if passed == total else 1)
@@ -140,12 +142,15 @@ func _test_five_gears(a: XActor, mate: XActor, foe: XEnemy, lg: XBattleLogic, ca
 		{"kind": "armor", "gid": 3843, "sid": 411, "target": XTianqiStateTip.TARGET_ALLY, "want_sub": "爆伤 +60%", "crit_add": 0.60, "stat_pct": 0.22},
 		{"kind": "armor", "gid": 3864, "sid": 413, "target": XTianqiStateTip.TARGET_ALLY, "want_sub": "爆伤 +75%", "crit_add": 0.75, "stat_pct": 0.27},
 		{"kind": "weapon", "gid": 1658, "sid": 298, "target": XTianqiStateTip.TARGET_ENEMY, "want_sub": "伤害 +50%", "dmg_mult": 1.50},
-		{"kind": "weapon", "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_ENEMY, "want_sub": "暴击率提高到上限", "enemy_cri_cap": true},
+		{"kind": "weapon", "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_ENEMY, "want_sub": "暴击率提高到上限", "enemy_cri_cap": true, "old": true},
+		{"kind": "weapon", "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_SELF, "want_sub": "暴击率 +150%"},
 	]
 	for c in cases:
+		_old_data(c.has("old"))
 		var it := XGear.template(str(c.kind), int(c.gid))
 		var d := XHelpCard.skin_card_data(XHelpCard.content(it, str(c.kind), false, 300.0), it, a)
 		card.setup(d)
+		det._key = []  # 详情按装备内容缓存，测试中途换了开关要让它重画
 		det.set_data(it, a, null, false)
 		var card_res := await _open_card_hit(card, int(c.sid))
 		var det_res := await _open_detail_hit(det, int(c.sid))
@@ -200,6 +205,7 @@ func _test_five_gears(a: XActor, mate: XActor, foe: XEnemy, lg: XBattleLogic, ca
 				foe_cri > 0.0 and foe_cri < 1.0,
 				{"foe_cri": foe_cri})
 			_wear(foe, [])
+	_old_data(false)
 	card.close_state_popup()
 	det.close_state_popup()
 
@@ -231,11 +237,13 @@ func _test_drop_detail_panel(parent: Control) -> void:
 		{"kind": "weapon", "kind_int": 2, "gid": 1201, "sid": 145, "target": XTianqiStateTip.TARGET_SELF, "want": "火焰伤害 +30%"},
 		{"kind": "weapon", "kind_int": 2, "gid": 2003, "sid": 336, "target": XTianqiStateTip.TARGET_ALLY, "want": "爆伤 +200%"},
 		{"kind": "weapon", "kind_int": 2, "gid": 1658, "sid": 298, "target": XTianqiStateTip.TARGET_ENEMY, "want": "伤害 +50%"},
-		{"kind": "weapon", "kind_int": 2, "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_ENEMY, "want": "暴击率提高到上限"},
+		{"kind": "weapon", "kind_int": 2, "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_ENEMY, "want": "暴击率提高到上限", "old": true},
+		{"kind": "weapon", "kind_int": 2, "gid": 4002, "sid": 2729, "target": XTianqiStateTip.TARGET_SELF, "want": "暴击率 +150%"},
 		{"kind": "armor", "kind_int": 3, "gid": 3864, "sid": 413, "target": XTianqiStateTip.TARGET_ALLY, "want": "爆伤 +75%"},
 	]
 	var bad := []
 	for c in cases:
+		_old_data(c.has("old"))
 		var it := XGear.template(str(c.kind), int(c.gid))
 		panel.open_for({"kind": int(c.kind_int), "id": int(c.gid), "item": it, "rate": 0.05})
 		await get_tree().process_frame
@@ -263,6 +271,7 @@ func _test_drop_detail_panel(parent: Control) -> void:
 		if not tapped or panel.card.open_state_id() != int(c.sid) or panel.card.open_state_target() != str(c.target) or not eff.contains(str(c.want)):
 			bad.append([c.gid, c.sid, tapped, panel.card.open_state_id(), panel.card.open_state_target(), c.target, eff, c.want])
 		panel.card.close_state_popup()
+	_old_data(false)
 	panel.close()
 	panel.queue_free()
 	_check("掉落物详情面板点状态按行对象写数（self/ally/enemy 五件）", bad.is_empty(), bad)

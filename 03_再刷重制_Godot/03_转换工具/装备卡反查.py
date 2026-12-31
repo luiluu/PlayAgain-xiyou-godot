@@ -1018,8 +1018,8 @@ def check(d):
         for m_ra in re.finditer(r"<Replace Attack:\s*(\d+)>", v["note"]):
             if re.search(r"(?i)<HP Life Steal:", str(skills.get(int(m_ra.group(1)), {}).get("note", ""))):
                 atk_rows_txt = "；".join(b for a, b in card["rows"] if a == "普攻")
-                if "吸血" not in atk_rows_txt or "吸取造成伤害" in atk_rows_txt:
-                    put("miss", "普攻吸血（SK %s）" % m_ra.group(1), "应写「吸血」且不写百分比，卡面为「%s」" % atk_rows_txt[:80])
+                if sum(a == "普攻" and b.startswith("吸血") for a, b in card["rows"]) != 1 or "吸取造成伤害" in atk_rows_txt:
+                    put("miss", "普攻吸血（SK %s）" % m_ra.group(1), "应写一行「吸血」（不重复、不写百分比），卡面为「%s」" % atk_rows_txt[:80])
         # 一、标签
         for m in re.findall(r"<([^<>\n]+)>", v["note"]):
             tag = re.split(r"[:：]", m)[0].strip()

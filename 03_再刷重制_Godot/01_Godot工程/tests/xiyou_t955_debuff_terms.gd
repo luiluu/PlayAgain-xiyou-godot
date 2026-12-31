@@ -75,7 +75,7 @@ func _run() -> void:
 	var w466_rows := XTianqiGearCard.attack_rows(str(XDB.rec("Weapons", 466).get("note", "")), a0)
 	var w466_txt := "\n".join(w466_rows.map(func(r): return str(r.get("text", ""))))
 	# T1024：实回多少随怪的折血倍数变，卡上只写吸血和单段上限
-	_check("gear_w466_cap", w466_txt.contains("吸血，每段回复上限为最大生命 10%（与词条吸血共用上限）") and not w466_txt.contains("% 生命"), w466_txt)
+	_check("gear_w466_cap", w466_txt.contains("吸血，每段最多回复最大生命 10%（与词条吸血共用上限）") and not w466_txt.contains("% 生命"), w466_txt)
 
 	# ---- 3. 场景三：词条（≥3 处 ＋ 吸血短行不加括号、详情/Y展开两层封顶与回退开关） ----
 	var sr_line := XTianqiAffixText.line("state_resist", 4, "perfect")

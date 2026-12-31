@@ -82,7 +82,9 @@ static var TUNE_T941 := true
 ## T952：状态上写了效果、实战没生效的接上（tune.T952，叠在最后）：<G_ShuXing> 多空格、没写进标签，重伤 53 禁疗，下一击类（next_strike），说明写错的改对。
 ## false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T952 := true
-## T1023：2184 白马过隙删卡面没写的最终伤害、803 碎情照装备卡面改成敌人伤害 −10%（tune.T1023）。false＋XTianqiSkills.reload_table() 回退
+## T1023（tune.T1023）：卡面没写还在生效的、和卡面相反的——2184 坐骑、雷降三招删隐藏加成，803 碎情、625 八门金锁、261 怨毒改回卡面写的符号，
+## 极光剑一两个增益改挂自己，地域烙印删开场给敌人的必中，五本血脉换效果，33 条无视抗性旧句换成无视双抗，坐骑卡写出教的招。
+## false＋XTianqiSkills.reload_table() 回退；血脉兑换道具卡的文字在 text_fix/rules.json，不随本开关回退
 static var TUNE_T1023 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
